@@ -4,133 +4,215 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Krümelbruch Stilprobe</title>
-<meta name="claude:search" content="Animierte Stilprobe für ein niedliches Pixel-Art-Incremental-Game: Krümel hüpfen auf einem Würfel aus Blöcken und knabbern ihn ab, Kugeln fallen durch ein Nagelbrett und werden zu Erz, ein Booster-Pack öffnet sich. Darunter alle Sprites einzeln mit Palette. Ähnlich einem Sprite-Sheet oder Art-Style-Guide.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<meta name="claude:search" content="Animierte Stilprobe für ein Pixel-Art-Incremental-Game in gedämpften Farben: verschiedene Krümel-Arbeiter bauen einen großen Würfel aus Blöcken mit eigenen Fähigkeiten ab, der Würfel füllt sich wieder auf, Kugeln springen durch ein Nagelbrett und werden zu Erz. Mit Zoom, Arbeiter-Karten und allen Sprites samt Palette. Ähnlich einem Art-Style-Guide oder Sprite-Sheet.">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff6e8,#1d1730);--ink:light-dark(#2b2140,#fff6e8);--card:light-dark(#f3e6d2,#2b2140);--acc:#ff6b8b}
+:root{color-scheme:light dark;--bg:light-dark(#e9e4da,#1c1e24);--ink:light-dark(#241f2b,#e9e4da);--card:light-dark(#dcd5c8,#2a2d36);--acc:#c9a95a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
-header{background:#2f3863;color:#fff6e8;padding:20px 16px 0}
+header{background:#2a2d36;color:#e9e4da;padding:20px 0 12px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-h1{font:700 clamp(32px,6vw,52px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
-h2{font:700 28px/1.1 "Pixelify Sans",sans-serif;margin:40px 0 8px}
-header p{margin:0 0 16px;max-width:65ch;opacity:.9}
-#stage{display:block;margin:0 auto;image-rendering:pixelated;cursor:pointer;max-width:100%}
-.hint{text-align:center;font-size:14px;padding:8px 0 16px;opacity:.85}
+h1{font:700 clamp(32px,6vw,48px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
+h2{font:700 28px/1.1 "Pixelify Sans",sans-serif;margin:40px 0 6px}
+header p{margin:0 0 14px;max-width:70ch;opacity:.9}
+#view{position:relative;height:min(72vh,820px);background:#1f2128;border-radius:10px;overflow:hidden;touch-action:none}
+#stage{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;font-size:14px}
+button{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid #241f2b;background:#c9a95a;color:#241f2b;cursor:pointer}
+button.alt{background:#a3a7ad}
+button:focus-visible{outline:3px solid #e9e4da;outline-offset:2px}
+.bar span{opacity:.85}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{background:#a3a7ad}.tabs button.on{background:#c9a95a}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px}@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+.side{background:#2f323c;border-radius:10px;padding:12px 14px;font-size:14px;align-self:start}.side h3{margin:4px 0 8px;font:700 18px "Pixelify Sans",sans-serif}
+#ores{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-bottom:10px}#ores div{display:flex;gap:6px;align-items:center}#ores canvas{width:16px;height:16px;image-rendering:pixelated}
+.up{display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;margin:0 0 6px;text-align:left;background:#a3a7ad;font-size:14px;padding:6px 10px}.up[disabled]{opacity:.5;cursor:default}.up span{display:block;font-weight:400;font-size:12px}
+.side small{display:block;opacity:.7;margin-top:6px}
+.packwrap{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;background:#2f323c;border-radius:10px;padding:20px;min-height:420px}
+#packcv{width:192px;height:264px;image-rendering:pixelated}
+.packwrap p{max-width:50ch;margin:0 0 12px}
+.pulled{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.pulled div{text-align:center;font-size:14px}.pulled canvas{width:120px;height:168px;image-rendering:pixelated;display:block}
+.lead{max-width:70ch}
+.workers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.w{background:var(--card);border-radius:12px;padding:14px;display:flex;gap:14px;align-items:flex-start}
+.w canvas{image-rendering:pixelated;flex:none;width:120px;height:168px}
+.w h3{margin:0;font:700 20px "Pixelify Sans",sans-serif}
+.w .r{font-size:13px;font-weight:700;opacity:.8}
+.w p{margin:6px 0 0;font-size:15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 .sp{background:var(--card);border-radius:12px;padding:14px}
 .sp h3{margin:0 0 2px;font:700 18px "Pixelify Sans",sans-serif}
 .sp small{display:block;opacity:.75;margin-bottom:10px;font-size:13px}
-.sp .img{background:#7a9c8a;border-radius:8px;padding:10px;overflow-x:auto}
+.sp .img{background:#5d616c;border-radius:8px;padding:10px;overflow-x:auto}
 .sp img{image-rendering:pixelated;display:block}
 .sp .names{font-size:13px;margin-top:6px;opacity:.85}
 .pal{display:flex;flex-wrap:wrap;gap:6px}
-.pal div{width:44px;height:44px;border-radius:8px;border:2px solid #2b2140}
+.pal div{width:40px;height:40px;border-radius:8px;border:2px solid #241f2b}
 footer{padding:32px 0 48px;font-size:14px;opacity:.8}
-@media(prefers-reduced-motion:reduce){#stage{cursor:default}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-<h1>Krümelbruch: Stilprobe</h1>
-<p>Niedlich, wenig Detail, klare dunkle Umrisse. Die Krümel knabbern den Würfel ab, Brocken fallen als Kugeln durchs Nagelbrett und werden zu Erz. Tippe auf einen Block, um selbst mitzuhauen.</p>
-</div>
-<canvas id="stage" width="320" height="220"></canvas>
-<div class="hint">Alles hier ist echte Spielgrafik in 1:1 Pixeln, nur ganzzahlig vergrößert. Partikel und Screen-Shake kommen später.</div>
-</header>
+<h1>Krümelbruch: Stilprobe 2</h1>
+<p>Ruhigere Farben, ein großer Würfel und sechs Arbeiter-Arten mit eigenen Abbau-Fähigkeiten. Die Krümel laufen frei herum, der Würfel wächst von unten nach. Ziehen verschiebt die Ansicht, Mausrad oder Knöpfe zoomen, Tippen auf einen Block haut mit. Packs liegen im eigenen Menü.</p>
+<div class="tabs"><button id="tGame" class="on">Würfel</button><button id="tPack" class="alt">Packs <b id="pc">3</b></button></div>
+<section id="game"><div class="split">
+<div><div id="view"><canvas id="stage"></canvas></div>
+<div class="bar"><button id="zin">Reinzoomen</button><button id="zout" class="alt">Rauszoomen</button><button id="zfit" class="alt">Ganze Szene</button><span id="zl"></span></div></div>
+<aside class="side"><h3>Erz</h3><div id="ores"></div><h3>Upgrades</h3><div id="ups"></div><small>Kosten in Stein-Erz. Die Upgrades wirken hier wirklich, nur grob ausbalanciert.</small></aside>
+</div></section>
+<section id="packs" hidden><div class="packwrap"><canvas id="packcv" width="32" height="44"></canvas><div><p>Packs öffnest du hier in Ruhe, abseits vom Würfel. Für je 25 Splitter-Erz gibt es ein neues Pack.</p><button id="open">Pack öffnen</button><div id="pulled" class="pulled"></div></div></div></section>
+</div></header>
 <main class="wrap">
+<h2>Arbeiter, die man ziehen könnte</h2>
+<p class="lead">Jede Art ist derselbe Krümel-Körper mit anderem Teig und einem Hut oder Werkzeug. So lassen sich später schnell viele weitere Arten bauen, ohne dass der Stil auseinanderfällt.</p>
+<div class="workers" id="workers"></div>
 <h2>Alle Sprites</h2>
 <div class="grid" id="sheets"></div>
 <h2>Palette</h2>
 <div class="pal" id="pal"></div>
 </main>
-<footer class="wrap">Dateien im Repo unter assets/sprites/, Beschreibung der Frames in assets/sprites.json.</footer>
+<footer class="wrap">Dateien im Repo unter assets/sprites/, Frames und Arbeiter-Fähigkeiten in assets/sprites.json. Partikel und Screen-Shake im Spiel kommen später.</footer>
 <script>
 {
 const MAN=/*MANIFEST*/null, IMG=/*IMAGES*/null, PAL=/*PALETTE*/null;
-const INFO={krumel:["Krümel","12×12, Animationen idle, hop, mine"],block:["Würfelblöcke","16×16, ein Frame pro Sorte"],block_crack:["Risse","16×16 Overlay, 3 Stufen"],ball:["Kugeln","8×8, fallende Brocken je Blocksorte"],peg:["Nagel","6×6, normal und leuchtend beim Treffer"],ore:["Erz","8×8, Währungs-Icons"],pack:["Booster-Pack","32×44, zu, reißt, offen"],card_frame:["Kartenrahmen","40×56, vier Seltenheiten"]};
-const sheets=document.getElementById('sheets');
-sheets.innerHTML=Object.entries(MAN.sprites).map(([k,e])=>{const s=e.frameW>=32?3:5;const n=Object.keys(e.animations).join(', ');return `<div class="sp"><h3>${INFO[k][0]}</h3><small>${k}.png · ${INFO[k][1]}</small><div class="img"><img src="${IMG[k]}" alt="${INFO[k][0]}" width="${e.frameW*e.frames*s}" height="${e.frameH*s}"></div><div class="names">${n}</div></div>`}).join('');
-document.getElementById('pal').innerHTML=Object.entries(PAL).map(([n,c])=>`<div title="${n} ${c}" style="background:${c}"></div>`).join('');
-
-const cv=document.getElementById('stage'),cx=cv.getContext('2d');cx.imageSmoothingEnabled=false;
-const W=320,H=220;
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S=MAN.sprites, WK=MAN.workers;
+const NAMES={knabber:"Knabberer",bohrer:"Bohrer",saeger:"Säger",sprenger:"Sprenger",blitzer:"Blitzer",hammer:"Hammer"};
+const RAR={common:"Gewöhnlich",rare:"Selten",epic:"Episch",legendary:"Legendär"};
+const ABIL={knabber:"Knabbert den Block unter sich an.",bohrer:"Bohrt senkrecht: jeder Treffer geht auch in den Block darunter.",saeger:"Sägt waagerecht: trifft den Block unter sich und beide Nachbarn.",sprenger:"Wirft alle paar Sekunden eine Bombe, die 3×3 Blöcke trifft.",blitzer:"Ruft Blitze auf zufällige Blöcke irgendwo im Würfel.",hammer:"Seltener Riesenschlag: Block sofort kaputt, Nachbarn bekommen Risse."};
 const im={};for(const k in IMG){im[k]=new Image();im[k].src=IMG[k]}
-const S=MAN.sprites;
-function fit(){const sc=Math.max(1,Math.floor(Math.min(cv.parentElement.clientWidth-8,1100)/W));cv.style.width=W*sc+'px';cv.style.height=H*sc+'px'}
-addEventListener('resize',fit);fit();
-function spr(name,frame,x,y){const e=S[name];cx.drawImage(im[name],frame*e.frameW,0,e.frameW,e.frameH,Math.round(x),Math.round(y),e.frameW,e.frameH)}
-function fr(name,v){return S[name].animations[v].frames[0]}
-const kinds=['stone','stone','stone','copper','copper','crystal','gold','stardust','shard','bomb'];
-const COLS=8,ROWS=5,BX=96,BY=18;
-let grid=[];
-function fill(){grid=[];for(let c=0;c<COLS;c++){grid[c]=[];for(let r=0;r<ROWS;r++){let k=kinds[Math.random()*kinds.length|0];if(r==ROWS-1&&(c==3||c==4))k='core';grid[c][r]={k,hp:4}}}}
-fill();
-function top(c){for(let r=0;r<ROWS;r++)if(grid[c][r])return r;return -1}
-const crumbs=[];for(let i=0;i<5;i++)crumbs.push({c:i*2%COLS,state:'idle',t:Math.random()*2,x:0,y:0,f:0,from:0,to:0,ht:0});
-function colX(c){return BX+c*16+2}
-function colY(c){const r=top(c);return r<0?BY+ROWS*16-12:BY+r*16-12}
-crumbs.forEach(k=>{k.x=colX(k.c);k.y=colY(k.c)});
-const pegs=[];for(let r=0;r<5;r++)for(let i=0;i<(r%2?9:10);i++)pegs.push({x:98+i*13+(r%2?6.5:0),y:120+r*14,lit:0});
-const bins=[1,2,5,10,5,2,1];
-function nearest(r,x){let best=null,bd=1e9;for(const p of pegs){if(Math.round((p.y-120)/14)!=r)continue;const d=Math.abs(p.x+3-x);if(d<bd){bd=d;best=p}}return best}const BW=128/7;
-const balls=[],floats=[];
-function hit(c,r,power){const b=grid[c][r];if(!b)return;b.hp-=power;if(b.hp<=0){grid[c][r]=null;balls.push({x:BX+c*16+4,y:BY+r*16+4,vx:(Math.random()-.5),vy:-40,k:b.k});if(grid.every(col=>col.every(x=>!x)))setTimeout(fill,800)}}
-const oreOf={stone:'stone',copper:'copper',crystal:'crystal',gold:'copper',stardust:'stardust',shard:'shard',core:'stardust',bomb:'stone'};
-cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;const c=Math.floor((x-BX)/16),rr=Math.floor((y-BY)/16);if(c>=0&&c<COLS&&rr>=0&&rr<ROWS&&grid[c][rr])hit(c,rr,2)});
-let pack={t:0};
-let last=performance.now(),T=0;
-function step(dt){
- T+=dt;
- for(const k of crumbs){k.t+=dt;
-  if(k.state=='idle'&&k.t>.6){k.t=0;if(top(k.c)<0||Math.random()<.25){let n=k.c+(Math.random()<.5?-1:1);n=Math.max(0,Math.min(COLS-1,n));if(crumbs.some(o=>o!==k&&o.c==n)&&Math.random()<.7)n=k.c;k.state='hop';k.from=k.c;k.to=n;k.fx=k.x;k.fy=k.y}else k.state='mine'}
-  else if(k.state=='hop'){const p=Math.min(1,k.t/.5);const tx=colX(k.to),ty=colY(k.to);k.x=k.fx+(tx-k.fx)*p;k.y=k.fy+(ty-k.fy)*p-Math.sin(p*Math.PI)*10;if(p>=1){k.c=k.to;k.state='idle';k.t=0}}
-  else if(k.state=='mine'){if(k.t>.25){k.t=0;k.n=(k.n||0)+1;const r=top(k.c);if(r>=0)hit(k.c,r,1);if(k.n>5||top(k.c)<0){k.n=0;k.state='idle'}}k.x=colX(k.c);const ty=colY(k.c);k.y+=(ty-k.y)*Math.min(1,dt*12)}
-  else{k.x=colX(k.c);const ty=colY(k.c);k.y+=(ty-k.y)*Math.min(1,dt*12)}
- }
+document.getElementById('sheets').innerHTML=Object.entries(S).map(([k,e])=>{const s=e.frameW>=32?3:4;return `<div class="sp"><h3>${k}.png</h3><small>${e.frameW}×${e.frameH} pro Frame, ${e.frames} Frames</small><div class="img"><img src="${IMG[k]}" alt="${k}" width="${e.frameW*e.frames*s}" height="${e.frameH*s}"></div><div class="names">${Object.keys(e.animations).join(', ')}</div></div>`}).join('');
+document.getElementById('pal').innerHTML=Object.entries(PAL).map(([n,c])=>`<div title="${n} ${c}" style="background:${c}"></div>`).join('');
+document.getElementById('workers').innerHTML=Object.entries(WK).map(([k,w])=>`<div class="w"><canvas width="40" height="56" data-w="${k}"></canvas><div><h3>${NAMES[k]}</h3><div class="r">${RAR[w.rarity]}</div><p>${ABIL[k]}</p></div></div>`).join('');
+
+// ---------- Welt
+const W=416,H=444,COLS=24,ROWS=14,BX=16,BY=40,CB=BY+ROWS*16;
+const world=document.createElement('canvas');world.width=W;world.height=H;const g=world.getContext('2d');g.imageSmoothingEnabled=false;
+function spr(c,name,frame,x,y){const e=S[name];c.drawImage(im[name],frame*e.frameW,0,e.frameW,e.frameH,Math.round(x),Math.round(y),e.frameW,e.frameH)}
+const fr=(n,v)=>S[n].animations[v].frames[0];
+function anim(n,a,t){const A=S[n].animations[a];return A.frames[Math.floor(t*A.fps)%A.frames.length]}
+const HP={stone:4,copper:6,crystal:7,gold:7,stardust:9,shard:8,core:14,bomb:3};
+function kindAt(c,r){const d=r/ROWS,x=Math.random();if(r>=ROWS-2&&c>=10&&c<=13)return 'core';if(x<.04)return 'bomb';if(x<.04+d*.12)return 'stardust';if(x<.08+d*.18)return 'crystal';if(x<.1+d*.22)return 'shard';if(x<.16+d*.2)return 'gold';if(x<.32)return 'copper';return 'stone'}
+let grid=[];for(let c=0;c<COLS;c++){grid[c]=[];for(let r=0;r<ROWS;r++){const k=kindAt(c,r);grid[c][r]={k,hp:HP[k],max:HP[k],born:-1}}}
+function top(c){for(let r=0;r<ROWS;r++)if(grid[c][r])return r;return ROWS}
+const colX=c=>BX+c*16, colY=c=>BY+top(c)*16-14;
+const balls=[],floats=[],fx=[],bombs=[];let shake=0,T=0;const ore={};
+const U={dmg:1,refill:1,auto:0,pegs:0};
+function dmg(c,r,n){if(c<0||c>=COLS||r<0||r>=ROWS)return;const b=grid[c][r];if(!b)return;b.hp-=n*U.dmg;b.hit=T;if(b.hp<=0){grid[c][r]=null;if(balls.length<180)balls.push({x:BX+c*16+8,y:BY+r*16+8,vx:(Math.random()-.5)*80,vy:-60-Math.random()*60,k:b.k,lucky:Math.random()<.04});if(b.k=='bomb'){fx.push({t:0,x:BX+c*16+8,y:BY+r*16+8,big:1});for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(dx||dy)dmg(c+dx,r+dy,3)}}}
+// Arbeiter
+const mix=['knabber','knabber','knabber','knabber','knabber','bohrer','bohrer','bohrer','saeger','saeger','sprenger','sprenger','blitzer','hammer'];
+const colOf=x=>Math.max(0,Math.min(COLS-1,Math.floor((x+8-BX)/16)));
+function mk(t){const k={t,x:BX+Math.random()*(COLS*16-16),y:0,st:'idle',tm:0,wait:Math.random(),cd:Math.random()*3,n:0,sp:14+Math.random()*22,dir:1};k.c=colOf(k.x);k.y=colY(k.c);return k}
+const crumbs=mix.map(mk);
+const RATE={knabber:.3,bohrer:.35,saeger:.4,sprenger:.35,blitzer:.45,hammer:1.4};
+function act(k){const r=top(k.c);if(r>=ROWS)return;if(Math.random()<.06){dmg(k.c,r,4*U.dmg);fx.push({t:0,x:colX(k.c)+8,y:BY+r*16+8});return}
+ if(k.t=='hammer'){dmg(k.c,r,99);dmg(k.c-1,r,1);dmg(k.c+1,r,1);dmg(k.c,r+1,1);shake=.15;fx.push({t:0,x:colX(k.c)+8,y:BY+r*16+8,ring:1})}
+ else if(k.t=='bohrer'){dmg(k.c,r,1);dmg(k.c,r+1,1)}
+ else if(k.t=='saeger'){dmg(k.c,r,1);dmg(k.c-1,r,1);dmg(k.c+1,r,1)}
+ else dmg(k.c,r,1)}
+function special(k,dt){k.cd-=dt;if(k.cd>0)return;
+ if(k.t=='sprenger'){k.cd=3+Math.random()*2;let tc=Math.max(0,Math.min(COLS-1,k.c+Math.round((Math.random()-.5)*12)));bombs.push({x:k.x+8,y:k.y,sx:k.x+8,sy:k.y,tc,t:0})}
+ else if(k.t=='blitzer'){k.cd=1.6+Math.random();const opts=[];for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)if(grid[c][r])opts.push([c,r]);if(!opts.length)return;const [c,r]=opts[Math.random()*opts.length|0];const pts=[];let x0=k.x+8,y0=k.y+1,x1=BX+c*16+8,y1=BY+r*16+8;for(let i=0;i<=8;i++){const p=i/8;pts.push([x0+(x1-x0)*p+(i%8?(Math.random()-.5)*10:0),y0+(y1-y0)*p])}fx.push({t:0,bolt:pts});dmg(c,r,5);}
+ else k.cd=99}
+// Nagelbrett
+const PY=CB+24,pegs=[];for(let r=0;r<8;r++){const odd=r%2;for(let i=0;i<(odd?18:19);i++)pegs.push({x:26+i*20+(odd?10:0),y:PY+r*15,lit:0})}
+const BINY=PY+8*15+2,bins=[3,1,2,10,10,2,1,3],BW=384/8;
+let refillT=0;
+let autoT=0;
+function step(dt){T+=dt;shake=Math.max(0,shake-dt);if(U.auto){autoT+=dt*U.auto;while(autoT>1){autoT-=1;const c=Math.random()*COLS|0,r=top(c);if(r<ROWS){dmg(c,r,2);fx.push({t:0,x:BX+c*16+8,y:BY+r*16+8})}}}
+ for(const k of crumbs){k.tm+=dt;const c=colOf(k.x);k.c=c;const ty=colY(c);
+  if(k.st=='idle'){if(k.tm>k.wait){k.tm=0;const x=Math.random();if(top(c)>=ROWS||x<.45){k.st='walk';k.tx=Math.max(BX,Math.min(BX+COLS*16-16,k.x+(Math.random()-.5)*(60+Math.random()*160)))}else{k.st='mine';k.n=0;k.max=(k.t=='hammer'?1:3)+(Math.random()*8|0)}}}
+  else if(k.st=='walk'){const d=k.tx-k.x;k.dir=Math.sign(d)||1;k.x+=Math.sign(d)*Math.min(Math.abs(d),k.sp*dt);if(Math.abs(d)<1){k.st='idle';k.tm=0;k.wait=.2+Math.random()*1.2}}
+  else if(k.st=='mine'){if(k.tm>RATE[k.t]*(.7+Math.random()*.6)){k.tm=0;k.n++;act(k);if(k.n>=k.max||top(k.c)>=ROWS){k.st='idle';k.wait=Math.random()*.8}}}
+  // Gelaende folgen: hoch springen schnell, runter fallen
+  if(k.y>ty+1)k.y=Math.max(ty,k.y-dt*120);else if(k.y<ty-1){k.vy=(k.vy||0)+dt*500;k.y=Math.min(ty,k.y+k.vy*dt)}else{k.y=ty;k.vy=0}
+  special(k,dt)}
+ for(let i=bombs.length-1;i>=0;i--){const b=bombs[i];b.t+=dt;const p=Math.min(1,b.t/.7);const tx=colX(b.tc)+8,ty=BY+top(b.tc)*16;b.x=b.sx+(tx-b.sx)*p;b.y=b.sy+(ty-b.sy)*p-Math.sin(p*Math.PI)*40;if(p>=1){const r=top(b.tc);fx.push({t:0,x:tx,y:ty+8,big:1});for(let dx=-1;dx<=1;dx++)for(let dy=0;dy<=2;dy++)dmg(b.tc+dx,r+dy,2);bombs.splice(i,1)}}
+ // Nachwachsen von unten
+ refillT+=dt*U.refill*(.5+Math.random());while(refillT>.12){refillT-=.12;const opts=[];for(let c=0;c<COLS;c++)for(let r=ROWS-1;r>=0;r--){if(!grid[c][r]){if(r==ROWS-1||grid[c][r+1])opts.push([c,r]);break}}
+  if(opts.length&&Math.random()<.8){const [c,r]=opts[Math.random()*opts.length|0];const k=kindAt(c,r);grid[c][r]={k,hp:HP[k],max:HP[k],born:T}}}
+ // Kugeln
+ const sub=3,h=dt/sub;
  for(let i=balls.length-1;i>=0;i--){const b=balls[i];
-  if(b.row==null){b.vy+=dt*300;b.y+=b.vy*dt;b.x+=b.vx*dt*30;if(b.y>=112){b.row=0;b.t=0;const P=nearest(0,b.x+4);b.px=P.x;b.x=P.x+3-4;b.y=112;b.sx=b.x;b.dir=0;P.lit=.25}}
-  else{b.t+=dt;const d=.16,p=Math.min(1,b.t/d);
-   if(b.row<5){b.x=b.sx+b.dir*6.5*p;b.y=112+(b.row-1+p)*14-Math.sin(p*Math.PI)*5;if(b.row==0){b.x=b.sx;b.y=112}
-    if(p>=1){if(b.row>0){const P=nearest(b.row,b.x+4);P.lit=.25}b.row++;b.t=0;b.sx=b.x;const nx=b.x+4;b.dir=nx<102?1:nx>216?-1:(Math.random()<.5?-1:1)}}
-   else{b.vy=(b.vy||0)+dt*200;b.y+=Math.max(30,b.vy)*dt;if(b.y>194){const bi=Math.max(0,Math.min(6,Math.floor((b.x+4-96)/BW)));floats.push({x:96+bi*BW+BW/2-4,y:192,t:0,o:oreOf[b.k],m:bins[bi]});balls.splice(i,1)}}}}
+  for(let s=0;s<sub;s++){b.vy+=420*h;b.x+=b.vx*h;b.y+=b.vy*h;
+   if(b.y>PY-12){for(const p of pegs){const dx=b.x-(p.x+3),dy=b.y-(p.y+3);const d2=dx*dx+dy*dy;if(d2<49&&d2>0){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d;b.x+=nx*(7-d);b.y+=ny*(7-d);const vn=b.vx*nx+b.vy*ny;if(vn<0){const e=.35+Math.random()*.35;b.vx-=(1+e)*vn*nx;b.vy-=(1+e)*vn*ny;const kick=(Math.random()-.5)*70;b.vx+=-ny*kick;b.vy+=nx*kick;if(Math.abs(nx)<.15)b.vx+=(Math.random()<.5?-1:1)*(30+Math.random()*40)}p.lit=.2}}}
+   if(b.x<20){b.x=20;b.vx=Math.abs(b.vx)*.6}if(b.x>396){b.x=396;b.vx=-Math.abs(b.vx)*.6}
+   const sp=Math.hypot(b.vx,b.vy);if(sp>300){b.vx*=300/sp;b.vy*=300/sp}}
+  if(b.y>BINY+4){const bi=Math.max(0,Math.min(7,Math.floor((b.x-16)/BW)));const o=oreOf[b.k];const m=bins[bi]*(b.lucky?5:1);ore[o]=(ore[o]||0)+m;floats.push({x:16+bi*BW+BW/2-4,y:BINY,t:0,o,m,lucky:b.lucky});balls.splice(i,1)}}
  for(const p of pegs)p.lit=Math.max(0,p.lit-dt);
- for(let i=floats.length-1;i>=0;i--){floats[i].t+=dt;if(floats[i].t>1.2)floats.splice(i,1)}
- pack.t+=dt;if(pack.t>6)pack.t=0;
-}
-function anim(name,a,t){const A=S[name].animations[a];return A.frames[Math.floor(t*A.fps)%A.frames.length]}
+ for(let i=floats.length-1;i>=0;i--){floats[i].t+=dt;if(floats[i].t>1.1)floats.splice(i,1)}
+ for(let i=fx.length-1;i>=0;i--){fx[i].t+=dt;if(fx[i].t>.3)fx.splice(i,1)}
+ }
+const oreOf={stone:'stone',copper:'copper',crystal:'crystal',gold:'copper',stardust:'stardust',shard:'shard',core:'stardust',bomb:'stone'};
+
 function draw(){
- cx.fillStyle='#2f3863';cx.fillRect(0,0,W,H);
- cx.fillStyle='#3a4577';for(let i=0;i<14;i++){const x=(i*53+T*4)%W,y=(i*37)%110;cx.fillRect(x|0,y,1,1)}
- // Würfel-Sockel
- cx.fillStyle='#2b2140';cx.fillRect(BX-3,BY-3,COLS*16+6,ROWS*16+6);
- cx.fillStyle='#252d55';cx.fillRect(BX,BY,COLS*16,ROWS*16);
- for(const b of balls)if(b.y<BY+ROWS*16)spr('ball',fr('ball',b.k),b.x,b.y);
- for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){const b=grid[c][r];if(!b)continue;const x=BX+c*16,y=BY+r*16;spr('block',fr('block',b.k),x,y);if(b.hp<4)spr('block_crack',Math.min(2,3-b.hp),x,y)}
- for(const k of crumbs){let f;if(k.state=='hop')f=anim('krumel','hop',k.t);else if(k.state=='mine')f=anim('krumel','mine',T+k.c);else f=anim('krumel','idle',T+k.c*.37);spr('krumel',f,k.x,k.y)}
+ g.fillStyle='#2a2d36';g.fillRect(0,0,W,H);
+ g.fillStyle='#31343f';for(let i=0;i<30;i++)g.fillRect((i*67)%W,(i*41)%36+2,1,1);
+ // Würfel
+ g.fillStyle='#241f2b';g.fillRect(BX-3,BY-3,COLS*16+6,ROWS*16+6);g.fillStyle='#22242b';g.fillRect(BX,BY,COLS*16,ROWS*16);
+ for(const b of balls)if(b.y<CB)spr(g,'ball',fr('ball',b.k),b.x-4,b.y-4);
+ for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){const b=grid[c][r];if(!b)continue;let x=BX+c*16,y=BY+r*16;
+  const age=T-b.born;if(b.born>=0&&age<.25){const s=Math.max(2,Math.round(16*age/.25));g.drawImage(im.block,fr('block',b.k)*16,0,16,16,x+8-s/2|0,y+8-s/2|0,s,s);continue}
+  spr(g,'block',fr('block',b.k),x,y);const f=b.hp/b.max;if(f<.8)spr(g,'block_crack',f>.55?0:f>.3?1:2,x,y);
+  if(b.hit&&T-b.hit<.06){g.fillStyle='rgba(234,228,217,.35)';g.fillRect(x,y,16,16)}}
+ for(const f of fx){if(f.bolt){g.strokeStyle=f.t<.1?'#eae4d9':'#f0e2a0';g.lineWidth=1;g.beginPath();f.bolt.forEach(([x,y],i)=>i?g.lineTo(x|0,y|0):g.moveTo(x|0,y|0));g.stroke()}else{const r=(f.big?6:4)+f.t*(f.big?60:40);g.strokeStyle=`rgba(240,226,160,${1-f.t/.3})`;g.lineWidth=2;g.beginPath();g.arc(f.x,f.y,r,0,7);g.stroke()}}
+ for(const k of crumbs){const n=k.t=='knabber'?'krumel':'krumel_'+k.t;let f=k.st=='walk'?anim(n,'hop',T*.9+k.sp):k.st=='mine'?anim(n,'mine',T+k.sp):anim(n,'idle',T+k.sp);if(k.dir<0){g.save();g.translate(Math.round(k.x)+16,0);g.scale(-1,1);spr(g,n,f,0,k.y);g.restore()}else spr(g,n,f,k.x,k.y)}
+ for(const b of bombs)spr(g,'ball',fr('ball','bomb'),b.x-4,b.y-4);
  // Nagelbrett
- cx.fillStyle='#2b2140';cx.fillRect(93,110,134,104);cx.fillStyle='#252d55';cx.fillRect(95,112,130,100);
- for(const p of pegs)spr('peg',p.lit>0?1:0,p.x,p.y);
- for(let i=0;i<7;i++){const x=96+i*BW;cx.fillStyle=i%2?'#3a4577':'#323c6c';cx.fillRect(x|0,196,Math.ceil(BW),16);cx.fillStyle='#2b2140';cx.fillRect(x|0,196,1,16);
-  cx.fillStyle=bins[i]>=10?'#ffd166':bins[i]>=5?'#ff8fa3':'#c3d3ef';cx.font='8px "Pixelify Sans",monospace';cx.textAlign='center';cx.fillText('x'+bins[i],x+BW/2,207)}
- for(const b of balls)if(b.y>=BY+ROWS*16)spr('ball',fr('ball',b.k),b.x,b.y);
- for(const f of floats){const y=f.y-f.t*26;cx.globalAlpha=Math.max(0,1-f.t/1.2);spr('ore',fr('ore',f.o),f.x,y);cx.fillStyle='#fff6e8';cx.font='7px "Pixelify Sans",monospace';cx.textAlign='left';cx.fillText('+'+f.m,f.x+10,y+7);cx.globalAlpha=1}
- // Booster links
- const pt=pack.t;const pf=pt<2?0:pt<2.4?1:2;const bob=pf==0?Math.round(Math.sin(T*3)):0;
- spr('pack',pf,26,60+bob);
- if(pf==2){const p=Math.min(1,(pt-2.4)/.6);spr('card_frame',fr('card_frame',pt>4?'legendary':'rare'),22,60-p*48)}
- cx.fillStyle='#fff6e8';cx.font='8px "Pixelify Sans",monospace';cx.textAlign='center';cx.fillText('Booster',42,116);
- // Karten rechts
- ['common','rare','epic','legendary'].forEach((r,i)=>{const x=236+(i%2)*42,y=24+Math.floor(i/2)*62;spr('card_frame',fr('card_frame',r),x,y+(i==3?Math.round(Math.sin(T*2)):0))});
- cx.fillText('Karten',278,154);
- // Erz-Zähler
- ['stone','copper','crystal','stardust','shard'].forEach((o,i)=>spr('ore',fr('ore',o),240+i*14,168));
+ g.fillStyle='#241f2b';g.fillRect(13,PY-12,390,BINY-PY+42);g.fillStyle='#22242b';g.fillRect(15,PY-10,386,BINY-PY+38);
+ for(const p of pegs)spr(g,'peg',p.lit>0?1:0,p.x,p.y);
+ g.font='8px "Pixelify Sans",monospace';g.textAlign='center';
+ for(let i=0;i<8;i++){const x=16+i*BW;g.fillStyle=i%2?'#31343f':'#2c2f39';g.fillRect(x,BINY,BW,24);g.fillStyle='#241f2b';g.fillRect(x,BINY,1,24);g.fillStyle=bins[i]>=10?'#c9a95a':bins[i]>=3?'#c99a7a':'#a3a7ad';g.fillText('x'+bins[i],x+BW/2,BINY+15)}
+ for(const b of balls)if(b.y>=CB){spr(g,'ball',fr('ball',b.lucky?'gold':b.k),b.x-4,b.y-4);if(b.lucky&&(T*8|0)%2){g.fillStyle='#f0e2a0';g.fillRect(b.x-5|0,b.y-5|0,1,1);g.fillRect(b.x+4|0,b.y+3|0,1,1)}}
+ for(const f of floats){const y=f.y-f.t*24;g.globalAlpha=Math.max(0,1-f.t/1.1);spr(g,'ore',fr('ore',f.o),f.x,y);g.fillStyle='#eae4d9';g.textAlign='left';g.fillStyle=f.lucky?'#f0e2a0':'#eae4d9';g.fillText('+'+f.m+(f.lucky?'!':''),f.x+10,y+7);g.globalAlpha=1;g.textAlign='center'}
 }
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(reduce?dt*.5:dt);draw();requestAnimationFrame(loop)}
-Promise.all(Object.values(im).map(i=>i.decode().catch(()=>{}))).then(()=>{document.fonts&&document.fonts.ready.then(()=>{});requestAnimationFrame(loop)});
+// ---------- Kamera
+const cv=document.getElementById('stage'),cx=cv.getContext('2d'),view=document.getElementById('view');
+let z=1,camX=W/2,camY=H/2,fitZ=1;
+function size(){const d=devicePixelRatio||1;cv.width=Math.round(view.clientWidth*d);cv.height=Math.round(view.clientHeight*d);fitZ=Math.max(.5,Math.min(cv.width/W,cv.height/H))}
+function clampCam(){const hw=cv.width/z/2,hh=cv.height/z/2;camX=hw*2>=W?W/2:Math.max(hw,Math.min(W-hw,camX));camY=hh*2>=H?H/2:Math.max(hh,Math.min(H-hh,camY))}
+function setZ(n){z=Math.max(Math.min(1,fitZ),Math.min(Math.max(8,fitZ*4),n));clampCam();document.getElementById('zl').textContent='Zoom '+(Math.round(z*10)/10)+'×'}
+const up=()=>setZ(z<fitZ?fitZ:Math.floor(z)+1),dn=()=>setZ(Math.ceil(z)-1<fitZ&&z>fitZ?fitZ:Math.ceil(z)-1);
+size();setZ(Math.max(1,Math.round(fitZ*1.6)));camY=BY+40;clampCam();new ResizeObserver(()=>{size();setZ(z)}).observe(view);
+document.getElementById('zin').onclick=up;document.getElementById('zout').onclick=dn;document.getElementById('zfit').onclick=()=>{camX=W/2;camY=H/2;setZ(fitZ)};
+cv.addEventListener('wheel',e=>{e.preventDefault();e.deltaY<0?up():dn()},{passive:false});
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const d=devicePixelRatio||1;const dx=(e.clientX-drag.x)*d/z,dy=(e.clientY-drag.y)*d/z;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=1;camX=drag.cx-dx;camY=drag.cy-dy;clampCam()});
+cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;const wx=camX+((e.clientX-r.left)*d-cv.width/2)/z,wy=camY+((e.clientY-r.top)*d-cv.height/2)/z;const c=Math.floor((wx-BX)/16),rr=Math.floor((wy-BY)/16);if(c>=0&&c<COLS&&rr>=0&&rr<ROWS&&grid[c][rr])dmg(c,rr,2)}drag=null});
+function present(){cx.imageSmoothingEnabled=false;cx.fillStyle='#1f2128';cx.fillRect(0,0,cv.width,cv.height);const sx=shake>0?(Math.random()<.5?-1:1)*z:0;const ox=Math.round(cv.width/2-camX*z)+sx,oy=Math.round(cv.height/2-camY*z);cx.drawImage(world,ox,oy,Math.round(W*z),Math.round(H*z))}
+// Karten unten
+let cards=[...document.querySelectorAll('canvas[data-w]')];
+function drawCards(){for(const c of cards){const w=c.dataset.w,x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,40,56);spr(x,'card_frame',fr('card_frame',WK[w].rarity),0,0);const n=w=='knabber'?'krumel':'krumel_'+w;spr(x,n,anim(n,'idle',T+w.length*.4),12,15)}}
+let last=performance.now();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(reduce?dt*.5:dt);draw();if(!sG.hidden)present();else drawPack(dt);drawCards();requestAnimationFrame(loop)}
+window._dbg=()=>({balls:balls.length,ore,crumbs:crumbs.length});
+const ORES=['stone','copper','crystal','stardust','shard'],ON={stone:'Stein',copper:'Kupfer',crystal:'Kristall',stardust:'Sternenstaub',shard:'Splitter'};
+document.getElementById('ores').innerHTML=ORES.map(o=>`<div><canvas width="8" height="8" data-o="${o}"></canvas>${ON[o]} <b id="o_${o}">0</b></div>`).join('');
+const UPS=[{id:'crumb',n:'Neuer Krümel',d:'Ein Knabberer mehr',c:20,f:()=>crumbs.push(mk(Math.random()<.2?'bohrer':'knabber'))},
+{id:'dmg',n:'Schärfere Zähne',d:'Alle Treffer +25 %',c:40,f:()=>U.dmg*=1.25},
+{id:'refill',n:'Schnelleres Nachwachsen',d:'Würfel wächst +30 % schneller',c:60,f:()=>U.refill*=1.3},
+{id:'auto',n:'Hammer-Automatik',d:'Klickt jede Sekunde einmal für dich',c:80,f:()=>U.auto+=1}];
+const upsEl=document.getElementById('ups');
+function renderUps(){upsEl.innerHTML=UPS.map(u=>`<button class="up" data-u="${u.id}" ${(ore.stone||0)<u.c?'disabled':''}><div>${u.n}<span>${u.d}</span></div><b>${u.c}</b></button>`).join('')}
+upsEl.addEventListener('click',e=>{const b=e.target.closest('.up');if(!b)return;const u=UPS.find(x=>x.id==b.dataset.u);if((ore.stone||0)<u.c)return;ore.stone-=u.c;u.f();u.c=Math.ceil(u.c*1.6);renderUps()});
+renderUps();let packs=3,shardUsed=0;
+setInterval(()=>{for(const o of ORES)document.getElementById('o_'+o).textContent=ore[o]||0;const want=Math.floor((ore.shard||0)/25);if(want>shardUsed){packs+=want-shardUsed;shardUsed=want}document.getElementById('pc').textContent=packs;for(const b of upsEl.querySelectorAll('.up')){const u=UPS.find(x=>x.id==b.dataset.u);b.disabled=(ore.stone||0)<u.c}},250);
+for(const c of document.querySelectorAll('canvas[data-o]')){const x=c.getContext('2d');im.ore.decode().then(()=>spr(x,'ore',fr('ore',c.dataset.o),0,0))}
+// Tabs
+const tG=document.getElementById('tGame'),tP=document.getElementById('tPack'),sG=document.getElementById('game'),sP=document.getElementById('packs');
+tG.onclick=()=>{sG.hidden=false;sP.hidden=true;tG.className='on';tP.className='alt';size();setZ(z)};tP.onclick=()=>{sG.hidden=true;sP.hidden=false;tP.className='on';tG.className='alt'};
+// Pack-Menue
+const pcv=document.getElementById('packcv'),px=pcv.getContext('2d');let pState=0,pT=0;const pulled=document.getElementById('pulled');
+const RW={common:['knabber','bohrer'],rare:['saeger','sprenger'],epic:['blitzer'],legendary:['hammer']};
+function roll(){const x=Math.random();const r=x<.6?'common':x<.87?'rare':x<.97?'epic':'legendary';const l=RW[r];return l[Math.random()*l.length|0]}
+document.getElementById('open').onclick=()=>{if(packs<=0||pState)return;packs--;pState=1;pT=0;pulled.innerHTML=''};
+function drawPack(dt){pT+=dt;px.clearRect(0,0,32,44);let f=0;if(pState==1){f=pT<.4?0:pT<.8?1:2;if(pT>1){pState=0;const got=[roll(),roll(),roll()];pulled.innerHTML=got.map(w=>`<div><canvas width="40" height="56" data-w="${w}"></canvas>${NAMES[w]}</div>`).join('');cards.push(...pulled.querySelectorAll('canvas'));got.forEach(w=>crumbs.push(mk(w)))}}
+ const wob=pState==1&&pT<.4?Math.round(Math.sin(pT*60)):0;spr(px,'pack',f,wob,0)}
+
+Promise.all(Object.values(im).map(i=>i.decode().catch(()=>{}))).then(()=>requestAnimationFrame(loop));
 }
 </script>
 </body>
