@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krümelbruch</title>
+<meta name="claude:search" content="Krümelbruch ist ein Idle- und Incremental-Spiel im Pixel-Look. Ein Schwarm kleiner Krümel baut automatisch einen riesigen Würfel ab, die Blöcke fallen als Kugeln durch ein Nagelbrett (Plinko) und werden zu Erz. Mit Erz kauft man Upgrades, Booster-Packs bringen Karten mit neuen Krümel-Arten und Effekten.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="game" aria-label="Spielfeld: Würfel und Nagelbrett"></canvas>
+    <div id="hud">
+      <div class="res ore"><span class="ico" id="ico-ore"></span><b id="ore">0</b><small id="rate">0/s</small></div>
+      <div class="res shard"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span>
+        <span class="bar"><i id="shardbar"></i></span></div>
+    </div>
+    <div id="cubeinfo"><span id="cubename">Würfel 1</span><span id="cubeleft"></span></div>
+    <div id="zoom">
+      <button id="zin" title="Reinzoomen" aria-label="Reinzoomen">+</button>
+      <button id="zout" title="Rauszoomen" aria-label="Rauszoomen">−</button>
+    </div>
+    <div id="menu">
+      <button id="btn-packs" class="big"><span class="ico" id="ico-pack"></span>Packs<em id="packcount" hidden>0</em></button>
+      <button id="btn-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>
+    </div>
+    <p id="hint">Tipp auf den Würfel, um selbst zuzuschlagen.</p>
+  </main>
+  <aside id="side">
+    <header>
+      <h2>Upgrades</h2>
+      <div id="buymode" role="group" aria-label="Kaufmenge">
+        <button data-n="1">×1</button><button data-n="10">×10</button><button data-n="0">Max</button>
+      </div>
+    </header>
+    <div id="upgrades"></div>
+  </aside>
+</div>
+
+<div id="overlay" hidden>
+  <div id="panel" role="dialog" aria-modal="true"></div>
+</div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

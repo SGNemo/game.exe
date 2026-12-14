@@ -1,0 +1,90 @@
+// Upgrade-Liste in der Seitenleiste. Wird einmal gebaut und danach nur aktualisiert.
+import { bulkCost, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { fmt } from '../format';
+import type { Game } from '../world/game';
+
+interface Row { def: UpgradeDef; el: HTMLButtonElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+
+export class UpgradePanel {
+  private rows: Row[] = [];
+  private shown = new Set<string>();
+  private root = document.getElementById('upgrades')!;
+
+  constructor(private game: Game) {
+    const bm = document.getElementById('buymode')!;
+    bm.addEventListener('click', e => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      this.game.s.buyMode = Number(b.dataset.n);
+      this.update();
+    });
+    this.rebuild(true);
+  }
+
+  private visibleDefs() {
+    const s = this.game.s;
+    return UPGRADES.filter(u => s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0);
+  }
+
+  private rebuild(initial = false) {
+    const defs = this.visibleDefs();
+    this.root.innerHTML = '';
+    this.rows = [];
+    let group = '';
+    for (const def of defs) {
+      if (def.group !== group) {
+        group = def.group;
+        const h = document.createElement('div');
+        h.className = 'grp';
+        h.textContent = group;
+        this.root.appendChild(h);
+      }
+      const el = document.createElement('button');
+      el.className = 'up';
+      el.id = 'up-' + def.id;
+      el.innerHTML = `<span class="nm"></span><span class="ct"></span><span class="ef"></span>`;
+      el.querySelector('.nm')!.textContent = def.name;
+      const lv = document.createElement('span');
+      lv.className = 'lv';
+      el.querySelector('.nm')!.appendChild(lv);
+      if (!initial && !this.shown.has(def.id)) el.classList.add('new');
+      this.shown.add(def.id);
+      el.addEventListener('click', () => this.buy(def));
+      this.root.appendChild(el);
+      this.rows.push({ def, el, lv, ef: el.querySelector('.ef')!, ct: el.querySelector('.ct')! });
+    }
+    this.update();
+  }
+
+  private buy(def: UpgradeDef) {
+    const s = this.game.s;
+    const lvl = s.upgrades[def.id] || 0;
+    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode);
+    if (n === 0 || cost > s.ore) return;
+    s.ore -= cost;
+    s.upgrades[def.id] = lvl + n;
+    this.game.refreshStats();
+    this.update();
+  }
+
+  update() {
+    const s = this.game.s;
+    if (this.visibleDefs().length !== this.rows.length) { this.rebuild(); return; }
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
+    for (const r of this.rows) {
+      const lvl = s.upgrades[r.def.id] || 0;
+      const atMax = r.def.max !== undefined && lvl >= r.def.max;
+      const want = s.buyMode === 0 ? 0 : s.buyMode;
+      let { n, cost } = bulkCost(r.def, lvl, s.ore, want);
+      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1));
+      const can = !atMax && n > 0 && cost <= s.ore;
+      r.el.classList.toggle('can', can);
+      r.el.classList.toggle('max', atMax);
+      r.el.setAttribute('aria-disabled', String(!can));
+      r.lv.textContent = lvl ? ` Lv ${lvl}${r.def.max ? '/' + r.def.max : ''}` : '';
+      const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
+      r.ef.textContent = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
+      r.ct.textContent = atMax ? 'MAX' : (n > 1 ? `×${n} ` : '') + fmt(cost);
+    }
+  }
+}

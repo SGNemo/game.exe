@@ -1,0 +1,102 @@
+// Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
+import { fmt, pct } from '../format';
+
+export type UpgradeGroup = 'Krümel' | 'Klicken' | 'Würfel' | 'Nagelbrett' | 'Packs' | 'Offline';
+
+export interface UpgradeDef {
+  id: string;
+  name: string;
+  group: UpgradeGroup;
+  baseCost: number;
+  growth: number;
+  max?: number;
+  /** sichtbar ab so viel insgesamt gesammeltem Erz */
+  unlockOre: number;
+  /** Wirkung bei Stufe lvl, als kurzer Text */
+  effect: (lvl: number) => string;
+}
+
+const x = (v: number) => '×' + fmt(v);
+
+export const UPGRADES: UpgradeDef[] = [
+  // Krümel
+  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.2, unlockOre: 0,
+    effect: l => `+${l} Krümel im Schwarm` },
+  { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 2.4, unlockOre: 5,
+    effect: l => `Schaden ${x(Math.pow(1.25, l))}` },
+  { id: 'bite', name: 'Schnelle Bisse', group: 'Krümel', baseCost: 60, growth: 2.0, max: 20, unlockOre: 30,
+    effect: l => `Biss alle ${fmt(Math.max(0.2, Math.pow(0.92, l)))} s` },
+  { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
+    effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
+  { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 2.0, max: 20, unlockOre: 120,
+    effect: l => `${pct(0.02 * l)} Chance auf Volltreffer` },
+  { id: 'critm', name: 'Volltreffer-Wucht', group: 'Krümel', baseCost: 400, growth: 3.0, unlockOre: 300,
+    effect: l => `Volltreffer machen ${x(2 + 0.5 * l)} Schaden` },
+  { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 4, unlockOre: 3000,
+    effect: l => `+${pct(0.01 * l)} Schaden je Krümel` },
+  // Klicken
+  { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, unlockOre: 0,
+    effect: l => `Klick-Schaden ${x(Math.pow(1.4, l))}` },
+  { id: 'shock', name: 'Schockwelle', group: 'Klicken', baseCost: 120, growth: 2.1, max: 8, unlockOre: 80,
+    effect: l => `Klick trifft ${l} Nachbar-Blöcke mit` },
+  { id: 'auto', name: 'Klopf-Krümel', group: 'Klicken', baseCost: 250, growth: 2.6, unlockOre: 150,
+    effect: l => `klickt ${fmt(0.5 * l)}× pro Sekunde für dich` },
+  { id: 'clickdps', name: 'Krümel-Kraft', group: 'Klicken', baseCost: 1500, growth: 3.0, max: 10, unlockOre: 1000,
+    effect: l => `Klicks +${pct(0.02 * l)} des Schwarm-Schadens pro Sekunde` },
+  // Würfel
+  { id: 'veins', name: 'Reiche Adern', group: 'Würfel', baseCost: 80, growth: 2.6, unlockOre: 50,
+    effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
+  { id: 'goldblk', name: 'Gold-Blöcke', group: 'Würfel', baseCost: 300, growth: 1.9, max: 12, unlockOre: 200,
+    effect: l => `${pct(0.01 * l)} der Blöcke sind Gold (×10 Wert)` },
+  { id: 'bombblk', name: 'Bomben-Blöcke', group: 'Würfel', baseCost: 900, growth: 2, max: 10, unlockOre: 600,
+    effect: l => `${pct(0.01 * l)} der Blöcke sprengen Risse in ihre Nachbarn` },
+  { id: 'shardblk', name: 'Splitter-Blöcke', group: 'Würfel', baseCost: 500, growth: 2.5, max: 5, unlockOre: 400,
+    effect: l => `${pct(0.01 * l)} der Blöcke geben 2 Pack-Splitter` },
+  { id: 'core', name: 'Kernsprenger', group: 'Würfel', baseCost: 2000, growth: 3, unlockOre: 1500,
+    effect: l => `Schaden am Kern ${x(Math.pow(1.5, l))}` },
+  // Nagelbrett
+  { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 2.8, unlockOre: 60,
+    effect: l => `alle Fächer ${x(Math.pow(1.2, l))}` },
+  { id: 'edge', name: 'Rand-Jackpot', group: 'Nagelbrett', baseCost: 350, growth: 3.0, unlockOre: 250,
+    effect: l => `äußere Fächer ${x(1 + 0.5 * l)}` },
+  { id: 'goldpeg', name: 'Gold-Nägel', group: 'Nagelbrett', baseCost: 600, growth: 2.1, max: 12, unlockOre: 450,
+    effect: l => `${l} Gold-Nägel verdoppeln Kugeln` },
+  { id: 'splitpeg', name: 'Teiler-Nägel', group: 'Nagelbrett', baseCost: 1200, growth: 2.3, max: 8, unlockOre: 900,
+    effect: l => `${l} Nägel teilen Kugeln in zwei` },
+  { id: 'extraball', name: 'Kugel-Regen', group: 'Nagelbrett', baseCost: 800, growth: 2, max: 10, unlockOre: 700,
+    effect: l => `${pct(0.05 * l)} Chance auf eine Extra-Kugel` },
+  { id: 'shardbin', name: 'Splitter-Fächer', group: 'Nagelbrett', baseCost: 450, growth: 2.2, max: 9, unlockOre: 350,
+    effect: l => `★-Fächer geben ${1 + l} Splitter (8 % Chance)` },
+  // Packs
+  { id: 'packcost', name: 'Pack-Rabatt', group: 'Packs', baseCost: 700, growth: 2.3, max: 10, unlockOre: 500,
+    effect: l => `Packs kosten ${pct(Math.pow(0.93, l))} Splitter` },
+  { id: 'bigpack', name: 'Dicke Packs', group: 'Packs', baseCost: 5000, growth: 8, max: 2, unlockOre: 3000,
+    effect: l => `${3 + l} Karten pro Pack` },
+  { id: 'luck', name: 'Glücks-Feder', group: 'Packs', baseCost: 2500, growth: 2.4, max: 10, unlockOre: 2000,
+    effect: l => `seltene Karten +${pct(0.15 * l)} häufiger` },
+  // Offline
+  { id: 'night', name: 'Nachtschicht', group: 'Offline', baseCost: 1000, growth: 2.5, max: 5, unlockOre: 800,
+    effect: l => `offline ${pct(0.5 + 0.1 * l)} Tempo` },
+  { id: 'dreams', name: 'Lange Träume', group: 'Offline', baseCost: 1500, growth: 2.6, max: 10, unlockOre: 1200,
+    effect: l => `offline bis ${4 + 2 * l} Std` },
+];
+
+export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
+
+export function upgradeCost(u: UpgradeDef, lvl: number): number {
+  return Math.ceil(u.baseCost * Math.pow(u.growth, lvl));
+}
+
+/** Wie viele Stufen man sich mit `ore` leisten kann (höchstens `want`, 0 = so viele wie möglich) und was sie kosten. */
+export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number): { n: number; cost: number } {
+  let n = 0;
+  let cost = 0;
+  const limit = want > 0 ? want : 1000;
+  while (n < limit && (u.max === undefined || lvl + n < u.max)) {
+    const c = upgradeCost(u, lvl + n);
+    if (want === 0 && cost + c > ore) break;
+    cost += c;
+    n++;
+  }
+  return { n, cost };
+}
