@@ -1,0 +1,5871 @@
+{
+  "scale_hint": 3,
+  "smoothing": false,
+  "sprites": {
+    "krumel": {
+      "file": "sprites/krumel.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "block": {
+      "file": "sprites/block.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 72,
+      "animations": {
+        "grass": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 0
+        },
+        "dirt": {
+          "frames": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 0
+        },
+        "loam": {
+          "frames": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ],
+          "fps": 0
+        },
+        "stone": {
+          "frames": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 0
+        },
+        "hardstone": {
+          "frames": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "fps": 0
+        },
+        "obsidian": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "fps": 0
+        },
+        "magma": {
+          "frames": [
+            36,
+            37,
+            38,
+            39,
+            40,
+            41
+          ],
+          "fps": 0
+        },
+        "coal_poor": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "coal": {
+          "frames": [
+            43
+          ],
+          "fps": 1
+        },
+        "coal_rich": {
+          "frames": [
+            44
+          ],
+          "fps": 1
+        },
+        "copper_poor": {
+          "frames": [
+            45
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            46
+          ],
+          "fps": 1
+        },
+        "copper_rich": {
+          "frames": [
+            47
+          ],
+          "fps": 1
+        },
+        "iron_poor": {
+          "frames": [
+            48
+          ],
+          "fps": 1
+        },
+        "iron": {
+          "frames": [
+            49
+          ],
+          "fps": 1
+        },
+        "iron_rich": {
+          "frames": [
+            50
+          ],
+          "fps": 1
+        },
+        "crystal_poor": {
+          "frames": [
+            51
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            52
+          ],
+          "fps": 1
+        },
+        "crystal_rich": {
+          "frames": [
+            53
+          ],
+          "fps": 1
+        },
+        "gold_poor": {
+          "frames": [
+            54
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            55
+          ],
+          "fps": 1
+        },
+        "gold_rich": {
+          "frames": [
+            56
+          ],
+          "fps": 1
+        },
+        "emerald_poor": {
+          "frames": [
+            57
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            58
+          ],
+          "fps": 1
+        },
+        "emerald_rich": {
+          "frames": [
+            59
+          ],
+          "fps": 1
+        },
+        "stardust_poor": {
+          "frames": [
+            60
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            61
+          ],
+          "fps": 1
+        },
+        "stardust_rich": {
+          "frames": [
+            62
+          ],
+          "fps": 1
+        },
+        "shard_poor": {
+          "frames": [
+            63
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            64
+          ],
+          "fps": 1
+        },
+        "shard_rich": {
+          "frames": [
+            65
+          ],
+          "fps": 1
+        },
+        "core": {
+          "frames": [
+            66
+          ],
+          "fps": 1
+        },
+        "bomb": {
+          "frames": [
+            67
+          ],
+          "fps": 1
+        },
+        "laser": {
+          "frames": [
+            68
+          ],
+          "fps": 1
+        },
+        "coin": {
+          "frames": [
+            69
+          ],
+          "fps": 1
+        },
+        "treasure": {
+          "frames": [
+            70
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            71
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "block_giga": {
+      "file": "sprites/block_giga.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 11,
+      "animations": {
+        "stone": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "hardstone": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "obsidian": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "coal": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "iron": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "block_giga_crack": {
+      "file": "sprites/block_giga_crack.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 8,
+      "animations": {
+        "crack": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "block_crack": {
+      "file": "sprites/block_crack.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "animations": {
+        "crack": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "ball": {
+      "file": "sprites/ball.png",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 72,
+      "animations": {
+        "grass": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "grass1": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "grass2": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "grass3": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "grass4": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "grass5": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "dirt": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "dirt1": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "dirt2": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "dirt3": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "dirt4": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "dirt5": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        },
+        "loam": {
+          "frames": [
+            12
+          ],
+          "fps": 1
+        },
+        "loam1": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "loam2": {
+          "frames": [
+            14
+          ],
+          "fps": 1
+        },
+        "loam3": {
+          "frames": [
+            15
+          ],
+          "fps": 1
+        },
+        "loam4": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "loam5": {
+          "frames": [
+            17
+          ],
+          "fps": 1
+        },
+        "stone": {
+          "frames": [
+            18
+          ],
+          "fps": 1
+        },
+        "stone1": {
+          "frames": [
+            19
+          ],
+          "fps": 1
+        },
+        "stone2": {
+          "frames": [
+            20
+          ],
+          "fps": 1
+        },
+        "stone3": {
+          "frames": [
+            21
+          ],
+          "fps": 1
+        },
+        "stone4": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "stone5": {
+          "frames": [
+            23
+          ],
+          "fps": 1
+        },
+        "hardstone": {
+          "frames": [
+            24
+          ],
+          "fps": 1
+        },
+        "hardstone1": {
+          "frames": [
+            25
+          ],
+          "fps": 1
+        },
+        "hardstone2": {
+          "frames": [
+            26
+          ],
+          "fps": 1
+        },
+        "hardstone3": {
+          "frames": [
+            27
+          ],
+          "fps": 1
+        },
+        "hardstone4": {
+          "frames": [
+            28
+          ],
+          "fps": 1
+        },
+        "hardstone5": {
+          "frames": [
+            29
+          ],
+          "fps": 1
+        },
+        "obsidian": {
+          "frames": [
+            30
+          ],
+          "fps": 1
+        },
+        "obsidian1": {
+          "frames": [
+            31
+          ],
+          "fps": 1
+        },
+        "obsidian2": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "obsidian3": {
+          "frames": [
+            33
+          ],
+          "fps": 1
+        },
+        "obsidian4": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "obsidian5": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "magma": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "magma1": {
+          "frames": [
+            37
+          ],
+          "fps": 1
+        },
+        "magma2": {
+          "frames": [
+            38
+          ],
+          "fps": 1
+        },
+        "magma3": {
+          "frames": [
+            39
+          ],
+          "fps": 1
+        },
+        "magma4": {
+          "frames": [
+            40
+          ],
+          "fps": 1
+        },
+        "magma5": {
+          "frames": [
+            41
+          ],
+          "fps": 1
+        },
+        "coal_poor": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "coal": {
+          "frames": [
+            43
+          ],
+          "fps": 1
+        },
+        "coal_rich": {
+          "frames": [
+            44
+          ],
+          "fps": 1
+        },
+        "copper_poor": {
+          "frames": [
+            45
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            46
+          ],
+          "fps": 1
+        },
+        "copper_rich": {
+          "frames": [
+            47
+          ],
+          "fps": 1
+        },
+        "iron_poor": {
+          "frames": [
+            48
+          ],
+          "fps": 1
+        },
+        "iron": {
+          "frames": [
+            49
+          ],
+          "fps": 1
+        },
+        "iron_rich": {
+          "frames": [
+            50
+          ],
+          "fps": 1
+        },
+        "crystal_poor": {
+          "frames": [
+            51
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            52
+          ],
+          "fps": 1
+        },
+        "crystal_rich": {
+          "frames": [
+            53
+          ],
+          "fps": 1
+        },
+        "gold_poor": {
+          "frames": [
+            54
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            55
+          ],
+          "fps": 1
+        },
+        "gold_rich": {
+          "frames": [
+            56
+          ],
+          "fps": 1
+        },
+        "emerald_poor": {
+          "frames": [
+            57
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            58
+          ],
+          "fps": 1
+        },
+        "emerald_rich": {
+          "frames": [
+            59
+          ],
+          "fps": 1
+        },
+        "stardust_poor": {
+          "frames": [
+            60
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            61
+          ],
+          "fps": 1
+        },
+        "stardust_rich": {
+          "frames": [
+            62
+          ],
+          "fps": 1
+        },
+        "shard_poor": {
+          "frames": [
+            63
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            64
+          ],
+          "fps": 1
+        },
+        "shard_rich": {
+          "frames": [
+            65
+          ],
+          "fps": 1
+        },
+        "core": {
+          "frames": [
+            66
+          ],
+          "fps": 1
+        },
+        "bomb": {
+          "frames": [
+            67
+          ],
+          "fps": 1
+        },
+        "laser": {
+          "frames": [
+            68
+          ],
+          "fps": 1
+        },
+        "coin": {
+          "frames": [
+            69
+          ],
+          "fps": 1
+        },
+        "treasure": {
+          "frames": [
+            70
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            71
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "peg": {
+      "file": "sprites/peg.png",
+      "frameW": 6,
+      "frameH": 6,
+      "frames": 4,
+      "animations": {
+        "normal": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "lit": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "bonus": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "bonus_lit": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "relic": {
+      "file": "sprites/relic.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 6,
+      "animations": {
+        "chest": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 3
+        },
+        "fossil": {
+          "frames": [
+            2,
+            3
+          ],
+          "fps": 3
+        },
+        "gear": {
+          "frames": [
+            4,
+            5
+          ],
+          "fps": 3
+        }
+      }
+    },
+    "ultra": {
+      "file": "sprites/ultra.png",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 4,
+      "animations": {
+        "shine": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "explosion": {
+      "file": "sprites/explosion.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 6,
+      "animations": {
+        "boom": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 18
+        }
+      }
+    },
+    "laser_beam": {
+      "file": "sprites/laser_beam.png",
+      "frameW": 16,
+      "frameH": 8,
+      "frames": 3,
+      "animations": {
+        "beam": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 20
+        }
+      }
+    },
+    "torch": {
+      "file": "sprites/torch.png",
+      "frameW": 8,
+      "frameH": 16,
+      "frames": 4,
+      "animations": {
+        "burn": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            1,
+            2
+          ],
+          "fps": 9
+        }
+      }
+    },
+    "rays": {
+      "file": "sprites/rays.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "animations": {
+        "spin": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "env": {
+      "file": "sprites/env.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 29,
+      "animations": {
+        "house_a": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "house_b": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "house_c": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "tree": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "tree_round": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "tree_blossom": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "lamp": {
+          "frames": [
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            7
+          ],
+          "fps": 6
+        },
+        "well": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "fence": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "sign": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "bench": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        },
+        "smoke": {
+          "frames": [
+            12,
+            13,
+            14
+          ],
+          "fps": 4
+        },
+        "tavern": {
+          "frames": [
+            15
+          ],
+          "fps": 1
+        },
+        "smithy": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "stall": {
+          "frames": [
+            17
+          ],
+          "fps": 1
+        },
+        "campfire": {
+          "frames": [
+            18,
+            19,
+            20,
+            21
+          ],
+          "fps": 9
+        },
+        "shaft": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "barrel": {
+          "frames": [
+            23
+          ],
+          "fps": 1
+        },
+        "crate": {
+          "frames": [
+            24
+          ],
+          "fps": 1
+        },
+        "house_a_dark": {
+          "frames": [
+            25
+          ],
+          "fps": 1
+        },
+        "house_b_dark": {
+          "frames": [
+            26
+          ],
+          "fps": 1
+        },
+        "house_c_dark": {
+          "frames": [
+            27
+          ],
+          "fps": 1
+        },
+        "plot": {
+          "frames": [
+            28
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "block_lock": {
+      "file": "sprites/block_lock.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 3,
+      "animations": {
+        "deny": {
+          "frames": [
+            0,
+            0,
+            1,
+            2
+          ],
+          "fps": 10
+        }
+      }
+    },
+    "village": {
+      "file": "sprites/village.png",
+      "frameW": 320,
+      "frameH": 96,
+      "frames": 2,
+      "animations": {
+        "day": {
+          "frames": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "mountains": {
+      "file": "sprites/mountains.png",
+      "frameW": 480,
+      "frameH": 128,
+      "frames": 2,
+      "animations": {
+        "far": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "near": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "cave_wall": {
+      "file": "sprites/cave_wall.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 18,
+      "animations": {
+        "dirt": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 0
+        },
+        "loam": {
+          "frames": [
+            3,
+            4,
+            5
+          ],
+          "fps": 0
+        },
+        "stone": {
+          "frames": [
+            6,
+            7,
+            8
+          ],
+          "fps": 0
+        },
+        "hardstone": {
+          "frames": [
+            9,
+            10,
+            11
+          ],
+          "fps": 0
+        },
+        "obsidian": {
+          "frames": [
+            12,
+            13,
+            14
+          ],
+          "fps": 0
+        },
+        "magma": {
+          "frames": [
+            15,
+            16,
+            17
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "cave_deco": {
+      "file": "sprites/cave_deco.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 8,
+      "animations": {
+        "roots": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "mushroom": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "crystal_small": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "bones": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "cobweb": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "puddle": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "beam": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "pickaxe": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "shaft_wall": {
+      "file": "sprites/shaft_wall.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 8,
+      "animations": {
+        "wood": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 0
+        },
+        "ladder": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "post": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "beam": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "bedrock": {
+          "frames": [
+            6,
+            7
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "zzz": {
+      "file": "sprites/zzz.png",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 4,
+      "animations": {
+        "float": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            3
+          ],
+          "fps": 3
+        }
+      }
+    },
+    "ore": {
+      "file": "sprites/ore.png",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 12,
+      "animations": {
+        "stone": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "coal": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "iron": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "coin": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "relic": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "pack": {
+      "file": "sprites/pack.png",
+      "frameW": 32,
+      "frameH": 44,
+      "frames": 6,
+      "animations": {
+        "closed": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "shine": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "fps": 12
+        },
+        "tear": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "open": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "opening": {
+          "frames": [
+            0,
+            4,
+            5
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "card_frame": {
+      "file": "sprites/card_frame.png",
+      "frameW": 40,
+      "frameH": 56,
+      "frames": 4,
+      "animations": {
+        "common": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "rare": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "epic": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "legendary": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "card_back": {
+      "file": "sprites/card_back.png",
+      "frameW": 40,
+      "frameH": 56,
+      "frames": 1,
+      "animations": {
+        "back": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "krumel_bohrer": {
+      "file": "sprites/krumel_bohrer.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_saeger": {
+      "file": "sprites/krumel_saeger.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_sprenger": {
+      "file": "sprites/krumel_sprenger.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_blitzer": {
+      "file": "sprites/krumel_blitzer.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_hammer": {
+      "file": "sprites/krumel_hammer.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_maulwurf": {
+      "file": "sprites/krumel_maulwurf.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_fackler": {
+      "file": "sprites/krumel_fackler.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_sammler": {
+      "file": "sprites/krumel_sammler.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_shiny": {
+      "file": "sprites/krumel_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_bohrer_shiny": {
+      "file": "sprites/krumel_bohrer_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_saeger_shiny": {
+      "file": "sprites/krumel_saeger_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_sprenger_shiny": {
+      "file": "sprites/krumel_sprenger_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_blitzer_shiny": {
+      "file": "sprites/krumel_blitzer_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_hammer_shiny": {
+      "file": "sprites/krumel_hammer_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_maulwurf_shiny": {
+      "file": "sprites/krumel_maulwurf_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_fackler_shiny": {
+      "file": "sprites/krumel_fackler_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "krumel_sammler_shiny": {
+      "file": "sprites/krumel_sammler_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 23,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            4,
+            3,
+            2
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            6,
+            5,
+            5,
+            0
+          ],
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
+        },
+        "idle_2": {
+          "frames": [
+            0,
+            0,
+            20,
+            20,
+            20,
+            1,
+            0,
+            0
+          ],
+          "fps": 4
+        },
+        "idle_3": {
+          "frames": [
+            0,
+            22,
+            0,
+            2,
+            3,
+            4,
+            3,
+            2,
+            0,
+            0
+          ],
+          "fps": 10
+        },
+        "walk_2": {
+          "frames": [
+            9,
+            4,
+            11,
+            4
+          ],
+          "fps": 9
+        },
+        "walk_3": {
+          "frames": [
+            9,
+            10,
+            11,
+            10,
+            9,
+            10,
+            11,
+            7
+          ],
+          "fps": 13
+        },
+        "mine_2": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            0
+          ],
+          "fps": 12
+        },
+        "mine_3": {
+          "frames": [
+            6,
+            5,
+            0,
+            6,
+            5,
+            0
+          ],
+          "fps": 16
+        },
+        "cheer_2": {
+          "frames": [
+            12,
+            4,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "cheer_3": {
+          "frames": [
+            7,
+            12,
+            8,
+            12,
+            2,
+            0
+          ],
+          "fps": 8
+        },
+        "sleep_2": {
+          "frames": [
+            16,
+            17,
+            14,
+            14,
+            17,
+            16
+          ],
+          "fps": 2
+        },
+        "tired_2": {
+          "frames": [
+            15,
+            1,
+            15,
+            22
+          ],
+          "fps": 3
+        },
+        "place": {
+          "frames": [
+            0,
+            21,
+            21,
+            21,
+            2,
+            0
+          ],
+          "fps": 6
+        }
+      }
+    }
+  },
+  "workers": {
+    "knabber": {
+      "sprite": "krumel",
+      "rarity": "common",
+      "ability": "Knabbert den Block unter sich an."
+    },
+    "bohrer": {
+      "sprite": "krumel_bohrer",
+      "rarity": "common",
+      "ability": "Bohrt senkrecht: jeder Treffer geht auch in den Block darunter."
+    },
+    "saeger": {
+      "sprite": "krumel_saeger",
+      "rarity": "rare",
+      "ability": "Saegt waagerecht: trifft den Block unter sich und beide Nachbarn."
+    },
+    "sprenger": {
+      "sprite": "krumel_sprenger",
+      "rarity": "rare",
+      "ability": "Wirft alle paar Sekunden eine Bombe, die 3x3 Bloecke trifft."
+    },
+    "blitzer": {
+      "sprite": "krumel_blitzer",
+      "rarity": "epic",
+      "ability": "Ruft Blitze auf zufaellige Bloecke irgendwo im Wuerfel."
+    },
+    "hammer": {
+      "sprite": "krumel_hammer",
+      "rarity": "legendary",
+      "ability": "Seltener Riesenschlag: Block sofort kaputt, Nachbarn bekommen Risse."
+    },
+    "maulwurf": {
+      "sprite": "krumel_maulwurf",
+      "rarity": "common",
+      "ability": "Graebt Erde und Stein besonders schnell."
+    },
+    "fackler": {
+      "sprite": "krumel_fackler",
+      "rarity": "rare",
+      "ability": "Stellt Fackeln in dunkle Gaenge; Licht macht Arbeiter in der Naehe schneller."
+    },
+    "sammler": {
+      "sprite": "krumel_sammler",
+      "rarity": "epic",
+      "ability": "Holt mehr aus Erzadern: Erzbloecke geben zusaetzliche Kugeln."
+    }
+  }
+}
