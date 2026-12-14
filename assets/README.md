@@ -11,7 +11,8 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 
 | Datei | Frame | Animationen / Varianten |
 |---|---|---|
-| krumel.png | 12×12 | idle, hop, mine |
+| krumel.png | 16×16 | idle, hop, mine (Knabberer) |
+| krumel_bohrer/saeger/sprenger/blitzer/hammer.png | 16×16 | idle, hop, mine |
 | block.png | 16×16 | stone, copper, crystal, stardust, core, gold, bomb, shard |
 | block_crack.png | 16×16 | crack (3 Stufen, Overlay) |
 | ball.png | 8×8 | wie block |
@@ -23,3 +24,6 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 Die Grafik wird per Skript erzeugt: `python3 tools/make_sprites.py`
 (braucht Pillow). Die animierte Stilprobe baut `python3 tools/build_preview.py`
 nach `preview/index.html`.
+
+Arbeiter-Arten mit Seltenheit und Fähigkeit stehen in `sprites.json` unter `workers`.
+Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.

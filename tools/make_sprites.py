@@ -13,49 +13,69 @@ OUT = os.path.join(ROOT, "sprites")
 
 # ---------------------------------------------------------------- Palette
 PALETTE = {
-    "outline": "#2b2140",
-    "white": "#fff6e8",
-    "crumb_hi": "#ffe3b8",
-    "crumb": "#f2c48d",
-    "crumb_lo": "#d9905a",
-    "cheek": "#ff8fa3",
-    "stone_hi": "#c3d3ef",
-    "stone": "#8ea3c7",
-    "stone_lo": "#6177a8",
-    "stone_dk": "#3e4a7a",
-    "clay_hi": "#f5b38a",
-    "clay": "#d97a5b",
-    "clay_lo": "#a8504a",
-    "clay_dk": "#6e3344",
-    "moss_hi": "#b6eb8f",
-    "moss": "#6fc46a",
-    "moss_lo": "#3e8f5c",
-    "moss_dk": "#255a4c",
-    "gold_hi": "#fff1a8",
-    "gold": "#ffd166",
-    "gold_lo": "#e09a3e",
-    "gold_dk": "#8f5530",
-    "metal_hi": "#e8eef5",
-    "metal": "#b8c0cc",
-    "metal_lo": "#7a8494",
-    "teal_hi": "#c8fff0",
-    "teal": "#5ee0b5",
-    "teal_lo": "#2fa384",
-    "teal_dk": "#1d6b66",
-    "violet_hi": "#e9d1ff",
-    "violet": "#b48cf2",
-    "violet_lo": "#7a55c7",
-    "violet_dk": "#4b3591",
-    "pink_hi": "#ffc2d0",
-    "pink": "#ff6b8b",
-    "pink_lo": "#c94070",
-    "pink_dk": "#7d2a5a",
-    "night": "#2f3863",
-    "sky_hi": "#cdeeff",
-    "sky": "#7cc6f2",
-    "sky_lo": "#4a86c7",
-    "paper": "#fff6e8",
-    "paper_lo": "#e8d9c3",
+    # Grundtoene: gedaempft, wenig Saettigung
+    "outline": "#241f2b",
+    "white": "#eae4d9",
+    "night": "#2a2d36",
+    "paper": "#e3dccf",
+    "paper_lo": "#c4baa8",
+    # Kruemel-Teig (Grundarbeiter)
+    "crumb_hi": "#e6cfa8",
+    "crumb": "#c9a877",
+    "crumb_lo": "#9a7a52",
+    "cheek": "#b98a68",
+    # weitere Teigsorten fuer Arbeiter-Arten
+    "toast_hi": "#c99c6c",
+    "toast": "#a07648",
+    "toast_lo": "#6e5034",
+    "pale_hi": "#efe8d8",
+    "pale": "#d3c6aa",
+    "pale_lo": "#a3947a",
+    "choco_hi": "#9c7b63",
+    "choco": "#77594a",
+    "choco_lo": "#4f3b33",
+    "sage_hi": "#c3c9ab",
+    "sage": "#99a080",
+    "sage_lo": "#6d745c",
+    "dusk_hi": "#bcc0cb",
+    "dusk": "#9196a4",
+    "dusk_lo": "#686d7b",
+    # Materialien
+    "stone_hi": "#a9adb5",
+    "stone": "#80858f",
+    "stone_lo": "#5d616c",
+    "stone_dk": "#3d404a",
+    "clay_hi": "#c99a7a",
+    "clay": "#a8705a",
+    "clay_lo": "#7a4d44",
+    "clay_dk": "#4f3236",
+    "moss_hi": "#a9b88f",
+    "moss": "#7d8f6a",
+    "moss_lo": "#56664d",
+    "moss_dk": "#38443a",
+    "gold_hi": "#e8d59a",
+    "gold": "#c9a95a",
+    "gold_lo": "#96773e",
+    "gold_dk": "#5e4a2c",
+    "metal_hi": "#d2d4d8",
+    "metal": "#a3a7ad",
+    "metal_lo": "#6e7279",
+    "teal_hi": "#a9d6c8",
+    "teal": "#6fa898",
+    "teal_lo": "#487a6f",
+    "teal_dk": "#2f5450",
+    "violet_hi": "#c2b4d6",
+    "violet": "#8f7fae",
+    "violet_lo": "#655781",
+    "violet_dk": "#413a57",
+    "pink_hi": "#d8a8ae",
+    "pink": "#b07580",
+    "pink_lo": "#7f4f5c",
+    "pink_dk": "#52343f",
+    "sky_hi": "#b5c8d6",
+    "sky": "#7c97ab",
+    "sky_lo": "#566c80",
+    "spark": "#f0e2a0",
 }
 
 def rgba(name):
@@ -74,6 +94,7 @@ RAMPS = {
     "violet": ("violet_hi", "violet", "violet_lo", "violet_dk"),
     "pink": ("pink_hi", "pink", "pink_lo", "pink_dk"),
     "dark": ("stone_lo", "stone_dk", "night", "outline"),
+    "toast": ("toast_hi", "toast", "toast_lo", "outline"),
 }
 GEMS = {  # (glanz, mittel, schatten)
     "stone": ("stone_hi", "stone", "stone_lo"),
@@ -113,61 +134,117 @@ def shift(img, dy):
     return out
 
 
-# ---------------------------------------------------------------- Kruemel 12x12
-CRUMB_KEY = {"k": "outline", "h": "crumb_hi", "c": "crumb", "C": "crumb_lo",
-             "p": "cheek", "w": "white", "m": "outline"}
+# ---------------------------------------------------------------- Kruemel 16x16
+# Koerper 12 breit, unten im 16x16-Frame; oben bleibt Platz fuer Hut/Werkzeug.
 CRUMB = [
-    "............",
-    "............",
     "....kkkk....",
     "..kkhhhckk..",
     ".khhcccccCk.",
     ".khkcccckCk.",
     "kcckcccckcCk",
-    "kcpccmmccpCk",
+    "kcccc..ccCCk",
     "kcccccccccCk",
     ".kCcccccCCk.",
     "..kkCCCCkk..",
     "....kkkk....",
 ]
+SQUASH = [
+    "...kkkkkk...",
+    ".kkhhhhcckk.",
+    "khhkcccckcCk",
+    "kcckcccckcCk",
+    "kcccc..ccCCk",
+    "kcccccccccCk",
+    "kCcccccccCCk",
+    ".kkCCCCCCkk.",
+    "...kkkkkk...",
+]
+BODIES = {  # Teigsorte je Arbeiter: (hell, mittel, dunkel)
+    "crumb": ("crumb_hi", "crumb", "crumb_lo"),
+    "toast": ("toast_hi", "toast", "toast_lo"),
+    "pale": ("pale_hi", "pale", "pale_lo"),
+    "choco": ("choco_hi", "choco", "choco_lo"),
+    "sage": ("sage_hi", "sage", "sage_lo"),
+    "dusk": ("dusk_hi", "dusk", "dusk_lo"),
+}
+# Huete/Werkzeuge: unterste Zeile liegt auf der obersten Umrisszeile des Koerpers.
+HATS = {
+    "none": None,
+    "drill": (["......k.....", ".....kwk....", ".....kml....", "....kmmlk...",
+               "....kmmlk...", "...kmmmllk..", "..kkkkkkkkk."],
+              {"k": "outline", "w": "metal_hi", "m": "metal", "l": "metal_lo"}),
+    "bomb": (["........s...", ".......s....", "......k.....", "....kkkkk...",
+              "...kwkkkkk..", "...kkkkkkk..", "....kkkkk..."],
+             {"k": "outline", "w": "stone_lo", "s": "spark"}),
+    "antenna": (["......s.....", ".....sss....", "......s.....", "......k.....",
+                 "......k.....", "....kkkkk..."],
+                {"k": "outline", "s": "spark"}),
+    "helmet": (["....kkkk....", "..kkhggGkk..", ".khgggggGGk.", ".kggggggGGk.",
+                "kkkkkkkkkkkk"],
+               {"k": "outline", "h": "gold_hi", "g": "gold", "G": "gold_lo"}),
+    "saw": (["...k.k.k....", "..kmmmmmk...", ".kmmlklmmk..", ".kmmkkkmmk..",
+             "..kmmlmmk...", "...kkkkk...."],
+            {"k": "outline", "m": "metal", "l": "metal_lo"}),
+}
+# Arbeiter-Arten: Teig + Hut. Faehigkeiten stehen in sprites.json (workers).
+WORKERS = {
+    "knabber": ("crumb", "none", "common", "Knabbert den Block unter sich an."),
+    "bohrer": ("pale", "drill", "common", "Bohrt senkrecht: jeder Treffer geht auch in den Block darunter."),
+    "saeger": ("sage", "saw", "rare", "Saegt waagerecht: trifft den Block unter sich und beide Nachbarn."),
+    "sprenger": ("toast", "bomb", "rare", "Wirft alle paar Sekunden eine Bombe, die 3x3 Bloecke trifft."),
+    "blitzer": ("dusk", "antenna", "epic", "Ruft Blitze auf zufaellige Bloecke irgendwo im Wuerfel."),
+    "hammer": ("choco", "helmet", "legendary", "Seltener Riesenschlag: Block sofort kaputt, Nachbarn bekommen Risse."),
+}
 
 
-def crumb_variant(blink=False, mouth_open=False, squash=False, stretch=False):
-    rows = [list(r) for r in CRUMB]
-    if blink:
-        for x in range(12):
-            if rows[5][x] == "k" and 2 < x < 10:
-                rows[5][x] = "c"
-    if mouth_open:
-        rows[7][5] = "m"; rows[7][6] = "m"
-        rows[8][5] = "p"; rows[8][6] = "p"
-    else:
-        # kleines Laecheln: zwei Pixel, Mundwinkel eine Zeile hoeher
-        rows[7][5] = "C"; rows[7][6] = "C"
+def body_img(rows, body, blink=False, mouth_open=False):
+    hi, mid, lo = BODIES[body]
+    rows = [list(r) for r in rows]
+    # Augen sind die "k" in Zeile 2/3 bzw. 3/4 innerhalb des Koerpers
+    eye_rows = [i for i, r in enumerate(rows) if r[3] == "k" and r[8] == "k" and r[4] == "c"]
+    if blink and eye_rows:
+        r = rows[eye_rows[0]]
+        r[3] = r[8] = "c"
+    # Mund: ".." Platzhalter
+    for r in rows:
+        line = "".join(r)
+        if ".." in line[3:9]:
+            i = line.index("..", 3)
+            r[i] = r[i + 1] = ("k" if mouth_open else "C")
     rows = ["".join(r) for r in rows]
-    if squash:  # breiter und flacher
-        top = ["............", "............", "............",
-               "...kkkkkk...", ".kkhhhhcckk."]
-        bottom = ["kcccccccccCk", "kCcccccccCCk", ".kkCCCCCCkk.", "...kkkkkk..."]
-        mid = ["k" + rows[5][1:11].replace("h", "c") + "k", rows[6], rows[7]]
-        mid[0] = "khh" + mid[0][3:]
-        rows = top + mid + bottom
-    if stretch:  # eine Koerperzeile doppeln, oben abschneiden
-        rows = rows[1:9] + [rows[8]] + rows[9:]
-    return from_grid(rows, CRUMB_KEY)
+    return from_grid(rows, {"k": "outline", "h": hi, "c": mid, "C": lo})
 
 
-def make_crumb():
-    base = crumb_variant()
+def frame16(body_im, dy=0):
+    out = Image.new("RGBA", (16, 16), CLEAR)
+    out.alpha_composite(body_im, (2, 16 - body_im.height + dy))
+    return out
+
+
+def add_hat(frame, hat):
+    if HATS[hat] is None:
+        return frame
+    rows, key = HATS[hat]
+    hat_im = from_grid(rows, key)
+    # oberste Koerperzeile finden
+    top = next(y for y in range(16) if any(frame.getpixel((x, y))[3] for x in range(16)))
+    out = frame.copy()
+    out.alpha_composite(hat_im, (2, max(0, top - hat_im.height + 1)), (0, max(0, hat_im.height - 1 - top)))
+    return out
+
+
+def make_worker(body, hat):
+    stretch = CRUMB[:5] + [CRUMB[6]] + CRUMB[5:]
     frames = [
-        base,                                        # 0 normal
-        crumb_variant(blink=True),                   # 1 blinzeln
-        crumb_variant(squash=True),                  # 2 gestaucht
-        shift(crumb_variant(stretch=True), -1),      # 3 gestreckt, hoch
-        shift(base, -2),                             # 4 in der Luft
-        crumb_variant(squash=True, mouth_open=True), # 5 knabbern (Mund auf)
-        shift(crumb_variant(mouth_open=False), -1),  # 6 Kopf hoch
+        frame16(body_img(CRUMB, body)),                         # 0 normal
+        frame16(body_img(CRUMB, body, blink=True)),             # 1 blinzeln
+        frame16(body_img(SQUASH, body)),                        # 2 gestaucht
+        frame16(body_img(stretch, body), -1),                   # 3 gestreckt
+        frame16(body_img(CRUMB, body), -2),                     # 4 Luft
+        frame16(body_img(SQUASH, body, mouth_open=True)),       # 5 Schlag/Knabbern
+        frame16(body_img(CRUMB, body), -1),                     # 6 ausholen
     ]
+    frames = [add_hat(f, hat) for f in frames]
     return strip(frames), {
         "idle": {"frames": [0, 0, 0, 0, 0, 0, 1, 0], "fps": 6},
         "hop": {"frames": [2, 3, 4, 3, 2, 0], "fps": 12},
@@ -474,11 +551,11 @@ def main():
     rarities = ["common", "rare", "epic", "legendary"]
     packs = ["closed", "tear", "open"]
 
-    crumb, crumb_anims = make_crumb()
+    crumb, crumb_anims = make_worker("crumb", "none")
     pack_anims = named(packs)
     pack_anims["opening"] = {"frames": [0, 1, 2], "fps": 6}
     sheets = {
-        "krumel": (crumb, 12, 12, crumb_anims),
+        "krumel": (crumb, 16, 16, crumb_anims),
         "block": (strip([block_variant(b) for b in blocks]), 16, 16, named(blocks)),
         "block_crack": (make_cracks(), 16, 16, {"crack": {"frames": [0, 1, 2], "fps": 1}}),
         "ball": (make_balls(blocks), 8, 8, named(blocks)),
@@ -487,7 +564,14 @@ def main():
         "pack": (make_pack(), 32, 44, pack_anims),
         "card_frame": (make_cards(rarities), 40, 56, named(rarities)),
     }
-    manifest = {"scale_hint": 4, "smoothing": False, "sprites": {}}
+    for w, (body, hat, rarity, ability) in WORKERS.items():
+        if w == "knabber":
+            continue
+        img, anims = make_worker(body, hat)
+        sheets[f"krumel_{w}"] = (img, 16, 16, anims)
+    manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
+        w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
+        for w, (_, _, r, a) in WORKERS.items()}}
     for name, (img, fw, fh, anims) in sheets.items():
         img.save(os.path.join(OUT, f"{name}.png"))
         manifest["sprites"][name] = {"file": f"sprites/{name}.png", "frameW": fw, "frameH": fh,

@@ -1,11 +1,11 @@
 {
-  "scale_hint": 4,
+  "scale_hint": 3,
   "smoothing": false,
   "sprites": {
     "krumel": {
       "file": "sprites/krumel.png",
-      "frameW": 12,
-      "frameH": 12,
+      "frameW": 16,
+      "frameH": 16,
       "frames": 7,
       "animations": {
         "idle": {
@@ -292,6 +292,233 @@
           "fps": 1
         }
       }
+    },
+    "krumel_bohrer": {
+      "file": "sprites/krumel_bohrer.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_saeger": {
+      "file": "sprites/krumel_saeger.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_sprenger": {
+      "file": "sprites/krumel_sprenger.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_blitzer": {
+      "file": "sprites/krumel_blitzer.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_hammer": {
+      "file": "sprites/krumel_hammer.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    }
+  },
+  "workers": {
+    "knabber": {
+      "sprite": "krumel",
+      "rarity": "common",
+      "ability": "Knabbert den Block unter sich an."
+    },
+    "bohrer": {
+      "sprite": "krumel_bohrer",
+      "rarity": "common",
+      "ability": "Bohrt senkrecht: jeder Treffer geht auch in den Block darunter."
+    },
+    "saeger": {
+      "sprite": "krumel_saeger",
+      "rarity": "rare",
+      "ability": "Saegt waagerecht: trifft den Block unter sich und beide Nachbarn."
+    },
+    "sprenger": {
+      "sprite": "krumel_sprenger",
+      "rarity": "rare",
+      "ability": "Wirft alle paar Sekunden eine Bombe, die 3x3 Bloecke trifft."
+    },
+    "blitzer": {
+      "sprite": "krumel_blitzer",
+      "rarity": "epic",
+      "ability": "Ruft Blitze auf zufaellige Bloecke irgendwo im Wuerfel."
+    },
+    "hammer": {
+      "sprite": "krumel_hammer",
+      "rarity": "legendary",
+      "ability": "Seltener Riesenschlag: Block sofort kaputt, Nachbarn bekommen Risse."
     }
   }
 }
