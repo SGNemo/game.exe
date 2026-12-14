@@ -21,6 +21,8 @@ export interface Stats {
   valueMult: number;
   goldChance: number;
   bombChance: number;
+  laserChance: number;
+  gigaChance: number;
   shardChance: number;
   fieldCols: number;
   storeCap: number;
@@ -92,6 +94,8 @@ export function computeStats(s: GameState): Stats {
     valueMult: Math.pow(1.25, L('veins')),
     goldChance: 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.01 * (L('bombblk') + C('bombenblock')),
+    laserChance: 0.002 + 0.002 * L('bombblk'),
+    gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
     fieldCols: 40 + 4 * L('field'),
     fieldRows: 24 + 2 * L('field'),

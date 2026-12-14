@@ -170,6 +170,7 @@ const FALLBACK_TINT: Record<string, string> = {
   gold: '#ffcd3c', split: '#6fe0ff', magnet: '#ff5f6d', bomb: '#3b3550', bounce: '#7dff9a',
   copper: '#d9844a', crystal: '#55d0e6', stardust: '#9a6cf0', core: '#ff5f6d', shard: '#ff8fd0', lit: '#fff3a0',
   hardstone: '#4a4660', obsidian: '#231c30', treasure: '#f0d070', ultra: '#b6f0ff', relic: '#f0d070', bonus: '#f2a65a', bonus_lit: '#ffd9a0',
+  laser: '#ff5ad8',
 };
 
 export const sheets: Record<string, Sheet> = {};
@@ -236,7 +237,15 @@ export async function loadAssets(): Promise<string[]> {
     DEFS[name] = { ...DEFS.krumel, file: name + '.png' };
   }
   const loaded: string[] = [];
-  const optional: Record<string, Def> = { explosion: { file: 'explosion.png', frameW: 32, frameH: 32, frames: 1, paint: () => {}, animations: { boom: { frames: [0], fps: 12 } } } };
+  // Optionale Sheets: werden nur benutzt, wenn die Grafik da ist (sonst zeichnet das Spiel selbst etwas)
+  const opt = (file: string, w: number, h: number, anim: string): Def => ({ file, frameW: w, frameH: h, frames: 1, paint: () => {}, animations: { [anim]: { frames: [0], fps: 8 } } });
+  const optional: Record<string, Def> = {
+    explosion: opt('explosion.png', 32, 32, 'boom'),
+    block_giga: opt('block_giga.png', 32, 32, 'stone'),
+    block_giga_crack: opt('block_giga_crack.png', 32, 32, 'crack'),
+    torch: opt('torch.png', 8, 16, 'burn'),
+    laser_beam: opt('laser_beam.png', 16, 16, 'beam'),
+  };
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;
     const file = (m && typeof m.file === 'string' ? m.file : d.file).replace(/^sprites\//, '');
@@ -271,6 +280,14 @@ function tinted(name: string, sh: Sheet, tint: string): CanvasImageSource {
 }
 
 export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number; smooth?: boolean }
+
+/** Gibt es diese Animation wirklich im Sheet (nicht nur als eingefärbter Ersatz)? */
+export function hasAnim(name: string, anim: string): boolean {
+  return !!sheets[name]?.animations[anim];
+}
+export function hasSheet(name: string): boolean {
+  return !!sheets[name]?.custom;
+}
 
 /** Zeichnet ein Sprite mittig auf (x, y). time in Sekunden für Animationen. */
 export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: string, time: number, x: number, y: number, o: DrawOpts = {}) {

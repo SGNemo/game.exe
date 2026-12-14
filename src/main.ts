@@ -1,3 +1,4 @@
+import { isMuted, setMuted } from './sfx';
 import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
@@ -44,6 +45,8 @@ function settings() {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
+    <h3>Ton</h3>
+    <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button></div>
     <h3>Spielstand</h3>
     <p>Das Spiel speichert alle 10 Sekunden in diesem Browser. Mit dem Code kannst du deinen Spielstand sichern oder auf ein anderes Gerät mitnehmen.</p>
     <div class="row"><button id="exp">Code anzeigen und kopieren</button><span id="expmsg" style="color:var(--ok)"></span></div>
@@ -54,6 +57,10 @@ function settings() {
     <h3>Neu anfangen</h3>
     <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
   const code = p.querySelector<HTMLTextAreaElement>('#code')!;
+  $('mute').addEventListener('click', () => {
+    setMuted(!isMuted());
+    $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
+  });
   $('exp').addEventListener('click', async () => {
     game.saveField();
     code.value = exportSave(game.s);

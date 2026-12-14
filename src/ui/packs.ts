@@ -3,6 +3,7 @@ import { spriteCanvas } from '../assets';
 import { CARDS, RARITY, rollCard, type CardDef } from '../data/cards';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
+import { sfx } from '../sfx';
 import { esc, openModal } from './modal';
 
 interface Pull { def: CardDef; before: number; after: number; refund: number }
@@ -104,46 +105,88 @@ export function openPackMenu(game: Game) {
   p.querySelector('#p-all')?.addEventListener('click', () => openAll(game));
 }
 
+const RANK = { common: 0, rare: 1, epic: 2, legendary: 3 } as const;
+const RAYS = { common: '181,107,255', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80' } as const;
+
+function flashScreen(color: string, ms = 350) {
+  const d = document.createElement('div');
+  d.className = 'screenflash';
+  d.style.background = color;
+  document.body.appendChild(d);
+  d.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => d.remove();
+}
+
 function openingScene(game: Game) {
-  const p = openModal(`<div class="opening"><h2>Tippe auf das Pack!</h2><span class="pk" role="button" tabindex="0" aria-label="Pack aufreißen"></span><div class="reveal"></div><div class="row" id="after"></div></div>`, false);
+  // Karten schon vorher ziehen: das Pack glüht in der Farbe der besten Karte (Vorahnung!)
+  const pulls = openOnePack(game);
+  const best = pulls.reduce((b, pl) => Math.max(b, RANK[pl.def.rarity]), 0);
+  const bestR = (Object.keys(RANK) as (keyof typeof RANK)[])[best];
+  const p = openModal(`<div class="opening"><h2>Tippe auf das Pack!</h2><div class="stagepk"><div class="rays" style="--rc:${RAYS[bestR]}"></div><span class="pk" role="button" tabindex="0" aria-label="Pack aufreißen"></span></div><div class="reveal"></div><div class="row" id="after"></div></div>`, false);
   const pk = p.querySelector<HTMLElement>('.pk')!;
+  const rays = p.querySelector<HTMLElement>('.rays')!;
   pk.appendChild(spriteCanvas('pack', 'closed', 5));
-  let done = false;
+  pk.style.setProperty('--glow', RAYS[bestR]);
+  if (best >= 2) pk.classList.add('hot');
+  let done = false, taps = 0;
   const tear = () => {
     if (done) return;
     done = true;
     pk.innerHTML = '';
     pk.appendChild(spriteCanvas('pack', 'open', 5));
     pk.classList.add('tear');
+    rays.classList.add('burst');
+    sfx('tear');
+    flashScreen('#ffffff', 300);
     const r = pk.getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top + r.height / 2, 24);
-    const pulls = openOnePack(game);
+    confetti(r.left + r.width / 2, r.top + r.height / 2, 40 + best * 30);
     setTimeout(() => {
-      pk.remove();
+      p.querySelector('.stagepk')?.remove();
       p.querySelector('h2')!.textContent = 'Deine Karten';
       const reveal = p.querySelector('.reveal')!;
+      const step = 520;
       pulls.forEach((pl, i) => {
         const el = cardEl(pl.def, pl.after, tagFor(pl));
-        reveal.appendChild(el);
+        const wrap = document.createElement('div');
+        wrap.className = `cardwrap r-${pl.def.rarity}`;
+        wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
+        wrap.appendChild(el);
+        reveal.appendChild(wrap);
+        setTimeout(() => wrap.classList.add('show'), 60 + i * 120);
         setTimeout(() => {
           el.classList.add('in');
-          if (pl.def.rarity === 'epic' || pl.def.rarity === 'legendary') {
-            const rr = el.getBoundingClientRect();
-            confetti(rr.left + rr.width / 2, rr.top + 40, pl.def.rarity === 'legendary' ? 80 : 40);
+          wrap.classList.add('flip');
+          const rr = wrap.getBoundingClientRect();
+          const rar = pl.def.rarity;
+          if (rar === 'legendary') {
+            sfx('legendary'); flashScreen('#ffd75a', 600); confetti(rr.left + rr.width / 2, rr.top + 40, 140);
+            p.classList.add('quake'); setTimeout(() => p.classList.remove('quake'), 500);
+          } else if (rar === 'epic') {
+            sfx('epic'); flashScreen('#c86eff', 400); confetti(rr.left + rr.width / 2, rr.top + 40, 70);
+          } else {
+            sfx('card', 1 + i * 0.15); confetti(rr.left + rr.width / 2, rr.top + 40, rar === 'rare' ? 26 : 12);
           }
-        }, 250 + i * 380);
+        }, 450 + i * step);
       });
       setTimeout(() => {
         const after = p.querySelector('#after')!;
         after.innerHTML = `${game.s.packs > 0 ? `<button class="primary" id="again">Nächstes Pack (${game.s.packs})</button>` : ''}<button id="back">Fertig</button>`;
         after.querySelector('#again')?.addEventListener('click', () => openingScene(game));
         after.querySelector('#back')!.addEventListener('click', () => openPackMenu(game));
-      }, 250 + pulls.length * 380);
-    }, 330);
+      }, 450 + pulls.length * step);
+    }, 380);
   };
-  pk.addEventListener('click', tear);
-  pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') tear(); });
-  setTimeout(tear, 2500); // öffnet sich nach kurzer Zeit auch von selbst
+  // Antippen lädt das Pack auf (wackelt stärker), beim 3. Tipp reißt es
+  const tap = () => {
+    if (done) return;
+    taps++;
+    sfx('click', 1 + taps * 0.25);
+    pk.style.setProperty('--charge', String(taps));
+    pk.classList.remove('bump'); void pk.offsetWidth; pk.classList.add('bump');
+    if (taps >= 3) tear();
+  };
+  pk.addEventListener('click', tap);
+  pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') tap(); });
+  setTimeout(tear, 3500); // öffnet sich nach kurzer Zeit auch von selbst
 }
 
 function openAll(game: Game) {

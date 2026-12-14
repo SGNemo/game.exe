@@ -1,11 +1,12 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
-import { drawSprite, sheets } from '../assets';
+import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { WORKERS } from '../data/cards';
 import { RELICS } from '../data/treasure';
 import { fmt } from '../format';
+import { sfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { BLOCK, Field, oreAt, type SpecialChances } from './field';
+import { BLOCK, DENSITY_ANIM, Field, type SpecialChances } from './field';
 import { BALL_R, BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer';
@@ -39,7 +40,8 @@ interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; c
 
 const ORE_COLOR: Record<string, string> = {
   stone: '#a9a6b8', copper: '#d99a6c', crystal: '#9ad7e0', stardust: '#b6a2e0',
-  gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', treasure: '#f0d070', ultra: '#ffffff',
+  hardstone: '#8a7fa8', obsidian: '#6a4fa0',
+  gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', laser: '#ff5ad8', treasure: '#f0d070', ultra: '#ffffff',
 };
 const rnd = Math.random;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -57,6 +59,7 @@ export class Game {
   parts: Part[] = [];
   floaters: Floater[] = [];
   bolts: Bolt[] = [];
+  lasers: { x: number; y: number; life: number; w0: number; w1: number; h1: number }[] = [];
   shake = 0;
   hudPulse = { ore: 0, shard: 0, store: 0 };
   banner: { text: string; sub: string; life: number; color: string } | null = null;
@@ -104,7 +107,7 @@ export class Game {
   private emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, treasure: this.st.treasureChance };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, treasure: this.st.treasureChance, giga: this.st.gigaChance };
   }
 
   refreshStats() {
@@ -415,23 +418,38 @@ export class Game {
   hit(i: number, dmg: number) {
     const f = this.field;
     if (i < 0 || !f.isAlive(i) || !f.built(i)) return;
-    f.hp[i] -= dmg;
-    f.flash[i] = 1;
-    if (f.hp[i] <= 0) this.breakBlock(i);
+    if (f.damage(i, dmg)) this.breakBlock(f.anchor(i));
   }
 
   private breakBlock(i: number) {
     const f = this.field, st = this.st;
-    const [x, y] = f.center(i);
+    const giga = f.isGiga(i);
+    let [x, y] = f.center(i);
+    if (giga) { x += BLOCK / 2; y += BLOCK / 2; }
     const special = f.special[i];
-    const ore = f.ore(i);
+    const dens = f.density[i];
+    let value = f.value(i) * st.valueMult * st.oreMult;
     f.kill(i);
     this.dirty();
     this.s.totals.blocks++;
-    this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + 1);
+    this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.debris(x, y, this.colorOf(i));
-
-    let value = f.value(i) * st.valueMult * st.oreMult;
+    if (this.zoom > 2.5 && this.onScreen(x, y)) sfx('break', 0.7 + rnd() * 0.6);
+    if (giga) {
+      for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
+      this.boom(x, y, 34, 1.3);
+      this.sparkle(x, y, 20);
+      this.ring(x, y, '#ff7ae0', 30);
+      this.float(x, y - 14, 'GIGA ×8', '#ff9af0', 10);
+      if (this.onScreen(x, y)) sfx('giga');
+      this.shake = Math.max(this.shake, 6);
+      for (let n = 0; n < 3; n++) this.storeBall(value / 4, x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12);
+      value /= 4;
+    } else if (dens === 2) {
+      this.sparkle(x, y, 6);
+      this.float(x, y - 8, 'DICK ×3', '#7af0ff', 7);
+    }
+    if (special === 'laser') this.laser(i);
     if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', '#f0d070', 8); this.sparkle(x, y, 8); }
     if (special === 'shard') this.addShards(2, x, y);
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
@@ -439,7 +457,6 @@ export class Game {
     if (special === 'ultra') this.findUltra(x, y);
     this.storeBall(value, x, y);
     if (rnd() < st.extraBall) this.storeBall(value, x, y);
-    void ore;
     if (rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isAlive(j));
       if (nb.length) {
@@ -457,6 +474,7 @@ export class Game {
     this.s.relics[r.id] = (this.s.relics[r.id] || 0) + 1;
     this.sparkle(x, y, 24);
     this.ring(x, y, '#f0d070', 22);
+    sfx('relic');
     this.banner = { text: 'Fundstück!', sub: `${r.name}: ${r.effect(1)}`, life: 2.6, color: '#f0d070' };
     this.st = computeStats(this.s);
     this.emit('relic', r.id);
@@ -467,9 +485,32 @@ export class Game {
     this.boom(x, y, 40, 2);
     this.sparkle(x, y, 40);
     for (let n = 0; n < 3; n++) this.ring(x, y, ['#ffffff', '#b6f0ff', '#ffd6f0'][n], 30 + n * 20);
+    sfx('ultra');
     this.banner = { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
     this.shake = 8;
     this.emit('ultra');
+  }
+
+  /** Laser-Block: Strahl durch Reihe und Spalte. */
+  private laser(i: number) {
+    const f = this.field;
+    const x0 = f.x(i), y0 = f.y(i);
+    const [x, y] = f.center(i);
+    const dmg = this.st.dps * 2 + this.st.clickDmg;
+    const hitSet = new Set<number>();
+    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0) hitSet.add(f.anchor(f.at(xx, y0)));
+    for (let yy = 0; yy < f.rows; yy++) if (yy !== y0) hitSet.add(f.anchor(f.at(x0, yy)));
+    this.lasers.push({ x, y, life: 0.5, w0: f.left, w1: f.left + f.width, h1: f.height });
+    this.flash(x, y, '#ff5ad8', 18);
+    this.ring(x, y, '#ff5ad8', 40);
+    this.float(x, y - 10, 'LASER!', '#ff7ae0', 9);
+    sfx('laser');
+    this.shake = Math.max(this.shake, 5);
+    for (const j of hitSet) if (f.isAlive(j)) {
+      const [jx, jy] = f.center(j);
+      this.chips(jx, jy, '#ff8ae6', 2);
+      this.hit(j, dmg);
+    }
   }
 
   private explode(i: number) {
@@ -622,6 +663,7 @@ export class Game {
     }
     const gain = b.value * mult * (1 + st.pegBonus * b.hits);
     this.binFlash[bin] = 1;
+    sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(gain, b.x, this.binTop - 2);
     const big = this.bins[bin] >= 3;
     this.float(b.x, this.binTop - 8, '+' + fmt(gain), big ? '#ffe08a' : mult >= 1 ? '#ffffff' : '#a9a6b8', big ? 9 : 7);
@@ -700,6 +742,11 @@ export class Game {
     return true;
   }
 
+  private onScreen(wx: number, wy: number) {
+    const [sx, sy] = this.toScreen(wx, wy);
+    return sx > -40 && sy > -40 && sx < this.viewW + 40 && sy < this.viewH + 40;
+  }
+
   // ---------------- Effekte ----------------
   private push(p: Part) { if (this.parts.length < MAX_PARTS) this.parts.push(p); }
   private chips(x: number, y: number, color: string, n: number) {
@@ -721,6 +768,7 @@ export class Game {
     if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
     this.flash(x, y, '#fff2c8', r * 0.9);
     this.ring(x, y, '#ffb070', r);
+    if (this.onScreen(x, y)) sfx('boom');
     for (let k = 0; k < 14 * power; k++) {
       const a = rnd() * Math.PI * 2, sp = 80 + rnd() * 160 * power;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.3 + rnd() * 0.4, max: 0.7, color: rnd() < 0.5 ? '#ffd27a' : '#ff9a5a', size: 2, grav: 120 });
@@ -848,6 +896,8 @@ export class Game {
     this.floaters = this.floaters.filter(fl => fl.life > 0);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter(b => b.life > 0);
+    for (const l of this.lasers) l.life -= dt;
+    this.lasers = this.lasers.filter(l => l.life > 0);
     for (const p of this.pegs) if (p.lit > 0) p.lit = Math.max(0, p.lit - dt * 4);
     for (let i = 0; i < this.binCount; i++) this.binFlash[i] = Math.max(0, this.binFlash[i] - dt * 3);
     this.shake = Math.max(0, this.shake - dt * 20);
@@ -886,13 +936,17 @@ export class Game {
   render(ctx: CanvasRenderingContext2D) {
     const t = this.time, W = this.viewW, H = this.viewH;
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#231c33');
-    g.addColorStop(1, '#100c18');
+    g.addColorStop(0, '#1c1033');
+    g.addColorStop(0.6, '#0e0819');
+    g.addColorStop(1, '#07040d');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
+    // schwebender Staub (lila/pink), langsam
     for (const s of this.stars) {
-      ctx.fillStyle = `rgba(255,255,255,${0.15 + 0.2 * Math.sin(t * 1.4 + s.p)})`;
-      ctx.fillRect(Math.round(s.x * W - this.camX * 0.05) , Math.round(s.y * H), 1.5, 1.5);
+      const yy = ((s.y * H - t * (4 + s.p)) % H + H) % H;
+      const xx = ((s.x * W + Math.sin(t * 0.3 + s.p) * 8 - this.camX * 0.05) % W + W) % W;
+      ctx.fillStyle = s.p > 3 ? `rgba(255,120,220,${0.12 + 0.12 * Math.sin(t * 1.4 + s.p)})` : `rgba(170,130,255,${0.14 + 0.14 * Math.sin(t * 1.4 + s.p)})`;
+      ctx.fillRect(Math.round(xx), Math.round(yy), 2, 2);
     }
 
     ctx.save();
@@ -915,6 +969,17 @@ export class Game {
       drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, anim, t + k.phase, k.x, k.y + hopY - 4, { flip, smooth: true });
     }
 
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of this.lasers) {
+      const a = Math.min(1, l.life * 3);
+      const w = 2 + 10 * Math.max(0, l.life - 0.3) + Math.sin(t * 60) * 0.6;
+      for (const [ww, col] of [[w * 2.2, `rgba(255,60,200,${0.25 * a})`], [w, `rgba(255,120,230,${0.7 * a})`], [Math.max(1, w * 0.35), `rgba(255,255,255,${a})`]] as [number, string][]) {
+        ctx.fillStyle = col;
+        ctx.fillRect(l.w0 - 20, l.y - ww / 2, l.w1 - l.w0 + 40, ww);
+        ctx.fillRect(l.x - ww / 2, -20, ww, l.h1 + 40);
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
     for (const b of this.bolts) {
       ctx.strokeStyle = `rgba(${b.color},${Math.min(1, b.life * 6)})`;
       ctx.lineWidth = b.w ?? 1.5;
@@ -960,6 +1025,7 @@ export class Game {
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+    this.renderDark(ctx);
 
     // Zahlen und Banner in Bildschirmgröße
     ctx.textAlign = 'center';
@@ -1004,53 +1070,218 @@ export class Game {
   private renderField(ctx: CanvasRenderingContext2D) {
     const f = this.field, t = this.time;
     // dunkler Hintergrund = ausgegrabene Stollen
-    ctx.fillStyle = '#16111f';
+    ctx.fillStyle = '#0d0918';
     ctx.fillRect(f.left - 2, 0, f.width + 4, f.height + 2);
-    ctx.fillStyle = '#2b2340';
+    ctx.fillStyle = '#3a2160';
     ctx.fillRect(f.left - 4, -2, f.width + 8, 2);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.font = '6px Silkscreen, monospace';
     for (let r = 0; r < f.rows; r += 5) {
-      ctx.fillStyle = '#5a4f72';
-      ctx.fillText(`${f.depth0 + r}m`, f.left - 6, r * BLOCK + BLOCK / 2);
+      ctx.fillStyle = '#6a4f92';
+      ctx.fillText(`${f.depth0 + r}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
+    const crack = sheets.block_crack;
+    const nCrack = crack ? crack.animations.crack?.frames.length ?? 3 : 3;
+    const glows: [number, number, string, number][] = [];
     for (let i = 0; i < f.hp.length; i++) {
       if (!f.isAlive(i) || !f.built(i)) continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2;
       const y = f.y(i) * BLOCK + BLOCK / 2;
+      const fr = f.hp[i] / f.maxHp[i];
+      const crackFrame = fr < 0.85 ? Math.min(nCrack - 1, Math.floor((0.85 - fr) / 0.85 * nCrack)) : -1;
+      if (f.isGiga(i)) {
+        if (f.anchor(i) !== i) continue;
+        const gx = x + BLOCK / 2, gy = y + BLOCK / 2;
+        const ore = f.ore(i);
+        if (hasSheet('block_giga')) drawSprite(ctx, 'block_giga', hasAnim('block_giga', ore) ? ore : 'stone', t, gx, gy);
+        else {
+          drawSprite(ctx, 'block', this.blockAnim(i), t, gx, gy, { scale: 2 });
+          ctx.strokeStyle = 'rgba(255,122,224,0.55)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(gx - BLOCK + 0.5, gy - BLOCK + 0.5, BLOCK * 2 - 1, BLOCK * 2 - 1);
+        }
+        if (crackFrame >= 0) {
+          if (hasSheet('block_giga_crack')) drawSprite(ctx, 'block_giga_crack', 'crack', 0, gx, gy, { frame: crackFrame });
+          else drawSprite(ctx, 'block_crack', 'crack', 0, gx, gy, { frame: crackFrame, scale: 2 });
+        }
+        if (f.flash[i] > 0) {
+          ctx.globalAlpha = f.flash[i] * 0.4;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(gx - BLOCK, gy - BLOCK, BLOCK * 2, BLOCK * 2);
+          ctx.globalAlpha = 1;
+        }
+        if (Math.sin(t * 2 + i) > 0.6) glows.push([gx, gy, '255,122,224', 14 + 4 * Math.sin(t * 3 + i)]);
+        continue;
+      }
       const sp = f.special[i];
       const hidden = (sp === 'treasure' || sp === 'ultra') && !f.exposed[i];
-      drawSprite(ctx, 'block', sp && !hidden ? sp : f.ore(i), t, x, y);
-      const fr = f.hp[i] / f.maxHp[i];
-      if (fr < 0.75) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: fr < 0.25 ? 2 : fr < 0.5 ? 1 : 0 });
+      drawSprite(ctx, 'block', this.blockAnim(i), t, x, y);
+      if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
       if (f.flash[i] > 0) {
         ctx.globalAlpha = f.flash[i] * 0.5;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
         ctx.globalAlpha = 1;
       }
-      if (!hidden && (sp === 'gold' || sp === 'treasure' || sp === 'ultra') && Math.sin(t * 4 + i) > 0.93) {
+      // dickes Erz glitzert (wenn keine eigene Grafik da ist, zusätzlich Funken)
+      const d = f.density[i];
+      if (!sp && d === 2 && Math.sin(t * 3 + i * 1.7) > 0.8) {
+        ctx.fillStyle = '#c8fbff';
+        ctx.fillRect(x - 5 + ((i * 7) % 10), y - 5 + ((i * 5) % 10), 1, 1);
+      }
+      if (!sp && d === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
+        ctx.fillStyle = 'rgba(10,6,20,0.3)';
+        ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
+      }
+      if (sp === 'treasure' || sp === 'ultra') {
+        if (!hidden) {
+          glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 20 + 6 * Math.sin(t * 4 + i)]);
+          if (Math.sin(t * 5 + i) > 0.7) this.sparkle(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 1);
+        } else if (Math.sin(t * 1.3 + i * 2.1) > 0.985) {
+          // versteckt: ganz leichtes Schimmern durch den Stein
+          glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 8]);
+        }
+      } else if (sp === 'laser') glows.push([x, y, '255,90,216', 10 + 3 * Math.sin(t * 6 + i)]);
+      else if (sp === 'bomb') glows.push([x, y, '255,140,80', 8 + 2 * Math.sin(t * 8 + i)]);
+      else if (sp === 'gold' && Math.sin(t * 4 + i) > 0.93) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
       }
     }
+    // Leuchten (additiv)
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [gx, gy, col, r] of glows) {
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+      g.addColorStop(0, `rgba(${col},0.55)`);
+      g.addColorStop(0.4, `rgba(${col},0.22)`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
     // Aufbau-Kante leuchtet
     if (f.appear < 1) {
       const yy = f.height * (1 - f.appear);
-      ctx.fillStyle = 'rgba(255,230,170,0.35)';
+      ctx.fillStyle = 'rgba(200,140,255,0.45)';
       ctx.fillRect(f.left, yy - 1, f.width, 2);
     }
-    void oreAt;
+    this.renderTorches(ctx);
+  }
+
+  private darkCv: HTMLCanvasElement | null = null;
+  private lightCv: HTMLCanvasElement | null = null;
+  /** Dunkelheit mit Lichtinseln (Fackeln, Laternen der Krümel, Kugeln, Fächer). */
+  private renderDark(ctx: CanvasRenderingContext2D) {
+    const W = this.viewW, H = this.viewH;
+    if (!this.lightCv) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d')!;
+      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.5, 'rgba(0,0,0,0.6)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 64, 64);
+      this.lightCv = c;
+    }
+    const dpr = ctx.getTransform().a || 1;
+    if (!this.darkCv) this.darkCv = document.createElement('canvas');
+    const dc = this.darkCv;
+    const pw = Math.ceil(W / 2), ph = Math.ceil(H / 2); // halbe Auflösung reicht für weiches Licht
+    if (dc.width !== pw || dc.height !== ph) { dc.width = pw; dc.height = ph; }
+    const d = dc.getContext('2d')!;
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, pw, ph);
+    d.fillStyle = 'rgba(6,2,14,0.5)';
+    d.fillRect(0, 0, pw, ph);
+    d.globalCompositeOperation = 'destination-out';
+    const light = (wx: number, wy: number, r: number, a = 1) => {
+      const [sx, sy] = this.toScreen(wx, wy);
+      const R = r * this.zoom;
+      if (sx + R < 0 || sy + R < 0 || sx - R > W || sy - R > H) return;
+      d.globalAlpha = a;
+      d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
+    };
+    const t = this.time;
+    for (const [x, y] of this.torchSpots()) light(x, y - 4, 70 + Math.sin(t * 9 + x) * 3);
+    let n = 0;
+    for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
+    for (const b of this.balls) light(b.x, b.y, 12, 0.6);
+    for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));
+    light(0, (this.boardTop + this.binTop) / 2, Math.max(120, (this.boardRight - this.boardLeft) * 0.6), 0.6);
+    for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));
+    for (const l of this.lasers) { light(l.x, l.y, 120, Math.min(1, l.life * 2)); }
+    d.globalAlpha = 1;
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(dc, 0, 0, W, H);
+    // Vignette
+    const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(4,0,10,0.55)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
+  private blockAnim(i: number): string {
+    const f = this.field;
+    const sp = f.special[i];
+    if (sp && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
+    const ore = f.ore(i);
+    const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
+    return hasAnim('block', da) ? da : ore;
+  }
+
+  /** Fackeln am oberen Rand und an den Seiten des Feldes. */
+  torchSpots(): [number, number][] {
+    const f = this.field, out: [number, number][] = [];
+    const n = Math.max(2, Math.round(f.cols / 7));
+    for (let k = 0; k <= n; k++) out.push([f.left + (f.width * k) / n, -10]);
+    for (let r = 6; r < f.rows; r += 8) { out.push([f.left - 6, r * BLOCK]); out.push([f.left + f.width + 6, r * BLOCK]); }
+    return out;
+  }
+
+  private renderTorches(ctx: CanvasRenderingContext2D) {
+    const t = this.time;
+    const own = hasSheet('torch');
+    for (const [x, y] of this.torchSpots()) {
+      const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
+      ctx.globalCompositeOperation = 'lighter';
+      const r = 26 + fl * 3;
+      const g = ctx.createRadialGradient(x, y - 4, 0, x, y - 4, r);
+      g.addColorStop(0, 'rgba(255,170,90,0.35)');
+      g.addColorStop(0.5, 'rgba(200,90,160,0.12)');
+      g.addColorStop(1, 'rgba(120,60,200,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - 4 - r, r * 2, r * 2);
+      ctx.globalCompositeOperation = 'source-over';
+      if (own) { drawSprite(ctx, 'torch', 'burn', t, x, y); continue; }
+      ctx.fillStyle = '#4a3328';
+      ctx.fillRect(x - 1, y - 1, 2, 7);
+      ctx.fillStyle = '#2a1d2e';
+      ctx.fillRect(x - 2, y + 5, 4, 2);
+      const h = 4 + fl;
+      ctx.fillStyle = '#ff7a3c';
+      ctx.fillRect(x - 1.5, y - 1 - h, 3, h);
+      ctx.fillStyle = '#ffd36a';
+      ctx.fillRect(x - 0.75, y - h * 0.7, 1.5, h * 0.6);
+      if (rnd() < 0.04) this.push({ k: 'dot', x, y: y - h, vx: (rnd() - 0.5) * 6, vy: -12 - rnd() * 10, life: 0.8, max: 0.8, color: '#ffb36a', size: 1, grav: -4 });
+    }
   }
 
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     const L = this.boardLeft, R = this.boardRight;
-    ctx.fillStyle = 'rgba(8,6,14,0.45)';
+    ctx.fillStyle = 'rgba(6,3,14,0.55)';
     ctx.fillRect(L - 4, this.boardTop - 4, R - L + 8, this.binTop + BIN_H - this.boardTop + 8);
-    ctx.fillStyle = '#2b2340';
+    ctx.fillStyle = `rgba(160,90,255,${0.5 + 0.2 * Math.sin(t * 1.5)})`;
     ctx.fillRect(L - 4, this.boardTop - 4, R - L + 8, 1);
     ctx.fillRect(L - 4, this.boardTop - 4, 1, this.binTop + BIN_H - this.boardTop + 8);
     ctx.fillRect(R + 3, this.boardTop - 4, 1, this.binTop + BIN_H - this.boardTop + 8);
@@ -1083,8 +1314,20 @@ export class Game {
       const m = this.binMult(k);
       const hot = this.bins[k] >= 3;
       const star = k === 1 || k === this.binCount - 2;
-      ctx.fillStyle = hot ? '#463457' : this.bins[k] >= 1 ? '#2f2742' : '#221c31';
+      const neon = m >= 10 ? '255,210,90' : m >= 3 ? '90,220,255' : m >= 1 ? '255,90,216' : '140,90,230';
+      ctx.fillStyle = hot ? '#2c1a44' : '#140c22';
       ctx.fillRect(x0 + 1, this.binTop, this.binW - 2, BIN_H);
+      const pulse = 0.55 + 0.25 * Math.sin(t * 2 + k * 0.7) + 0.4 * (this.binFlash[k] || 0);
+      ctx.fillStyle = `rgba(${neon},${Math.min(1, pulse)})`;
+      ctx.fillRect(x0 + 2, this.binTop + BIN_H - 2, this.binW - 4, 2);
+      ctx.fillRect(x0 + 2, this.binTop, this.binW - 4, 1);
+      ctx.globalCompositeOperation = 'lighter';
+      const gg = ctx.createLinearGradient(0, this.binTop + BIN_H, 0, this.binTop);
+      gg.addColorStop(0, `rgba(${neon},${0.35 * pulse})`);
+      gg.addColorStop(1, `rgba(${neon},0)`);
+      ctx.fillStyle = gg;
+      ctx.fillRect(x0 + 1, this.binTop, this.binW - 2, BIN_H);
+      ctx.globalCompositeOperation = 'source-over';
       if (this.binFlash[k] > 0) {
         const a = this.binFlash[k];
         const grd = ctx.createLinearGradient(0, this.binTop - 40 * a, 0, this.binTop + BIN_H);
@@ -1093,14 +1336,14 @@ export class Game {
         ctx.fillStyle = grd;
         ctx.fillRect(x0 + 1, this.binTop - 40 * a, this.binW - 2, BIN_H + 40 * a);
       }
-      ctx.fillStyle = '#5c4f78';
+      ctx.fillStyle = '#4a2f78';
       ctx.fillRect(x0, this.binTop - 6, 1, BIN_H + 6);
       ctx.font = '7px Silkscreen, monospace';
-      ctx.fillStyle = hot ? '#ffe08a' : m >= 1 ? '#ffffff' : '#9c94b2';
+      ctx.fillStyle = hot ? '#ffe08a' : m >= 1 ? `rgb(${neon})` : '#9c94b2';
       ctx.fillText('×' + fmt(m), x0 + this.binW / 2, this.binTop + (star ? 8 : 13));
       if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + this.binW / 2, this.binTop + 19);
     }
-    ctx.fillStyle = '#5c4f78';
+    ctx.fillStyle = '#4a2f78';
     ctx.fillRect(R, this.binTop - 6, 1, BIN_H + 6);
     for (const b of this.balls) {
       // kurzer Schweif
