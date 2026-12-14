@@ -244,7 +244,8 @@ export async function loadAssets(): Promise<string[]> {
     block_giga: opt('block_giga.png', 32, 32, 'stone'),
     block_giga_crack: opt('block_giga_crack.png', 32, 32, 'crack'),
     torch: opt('torch.png', 8, 16, 'burn'),
-    laser_beam: opt('laser_beam.png', 16, 16, 'beam'),
+    laser_beam: opt('laser_beam.png', 16, 8, 'beam'),
+    card_back: opt('card_back.png', 40, 56, 'back'),
   };
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;

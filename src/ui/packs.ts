@@ -1,5 +1,5 @@
 // Packs-Menü: Packs öffnen (mit Animation) und die eigenen Karten ansehen.
-import { spriteCanvas } from '../assets';
+import { drawSprite, hasAnim, hasSheet, spriteCanvas } from '../assets';
 import { CARDS, RARITY, rollCard, type CardDef } from '../data/cards';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
@@ -124,7 +124,20 @@ function openingScene(game: Game) {
   const p = openModal(`<div class="opening"><h2>Tippe auf das Pack!</h2><div class="stagepk"><div class="rays" style="--rc:${RAYS[bestR]}"></div><span class="pk" role="button" tabindex="0" aria-label="Pack aufreißen"></span></div><div class="reveal"></div><div class="row" id="after"></div></div>`, false);
   const pk = p.querySelector<HTMLElement>('.pk')!;
   const rays = p.querySelector<HTMLElement>('.rays')!;
-  pk.appendChild(spriteCanvas('pack', 'closed', 5));
+  if (hasAnim('pack', 'shine')) {
+    // Glanzband läuft über das Pack, bis es aufgerissen wird
+    const c = spriteCanvas('pack', 'closed', 5);
+    const cx = c.getContext('2d')!;
+    const t0 = performance.now();
+    const loop = () => {
+      if (!c.isConnected && performance.now() - t0 > 500) return;
+      cx.clearRect(0, 0, c.width, c.height);
+      drawSprite(cx, 'pack', 'shine', (performance.now() - t0) / 1000, c.width / 2, c.height / 2, { scale: 5 });
+      requestAnimationFrame(loop);
+    };
+    pk.appendChild(c);
+    requestAnimationFrame(loop);
+  } else pk.appendChild(spriteCanvas('pack', 'closed', 5));
   pk.style.setProperty('--glow', RAYS[bestR]);
   if (best >= 2) pk.classList.add('hot');
   let done = false, taps = 0;
@@ -149,6 +162,11 @@ function openingScene(game: Game) {
         const wrap = document.createElement('div');
         wrap.className = `cardwrap r-${pl.def.rarity}`;
         wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
+        if (hasSheet('card_back')) {
+          const cb = wrap.querySelector<HTMLElement>('.cardback')!;
+          cb.classList.add('sprite');
+          cb.appendChild(spriteCanvas('card_back', 'back', 5));
+        }
         wrap.appendChild(el);
         reveal.appendChild(wrap);
         setTimeout(() => wrap.classList.add('show'), 60 + i * 120);

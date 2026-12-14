@@ -1082,15 +1082,16 @@ export class Game {
       ctx.fillStyle = '#6a4f92';
       ctx.fillText(`${f.depth0 + r}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
-    const crack = sheets.block_crack;
-    const nCrack = crack ? crack.animations.crack?.frames.length ?? 3 : 3;
+    const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
+    const nGigaCrack = hasSheet('block_giga_crack') ? sheets.block_giga_crack.animations.crack?.frames.length ?? 3 : nCrack;
+    const crackOf = (fr: number, n: number) => (fr < 0.85 ? Math.min(n - 1, Math.floor(((0.85 - fr) / 0.85) * n)) : -1);
     const glows: [number, number, string, number][] = [];
     for (let i = 0; i < f.hp.length; i++) {
       if (!f.isAlive(i) || !f.built(i)) continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2;
       const y = f.y(i) * BLOCK + BLOCK / 2;
       const fr = f.hp[i] / f.maxHp[i];
-      const crackFrame = fr < 0.85 ? Math.min(nCrack - 1, Math.floor((0.85 - fr) / 0.85 * nCrack)) : -1;
+      const crackFrame = crackOf(fr, nCrack);
       if (f.isGiga(i)) {
         if (f.anchor(i) !== i) continue;
         const gx = x + BLOCK / 2, gy = y + BLOCK / 2;
@@ -1103,7 +1104,7 @@ export class Game {
           ctx.strokeRect(gx - BLOCK + 0.5, gy - BLOCK + 0.5, BLOCK * 2 - 1, BLOCK * 2 - 1);
         }
         if (crackFrame >= 0) {
-          if (hasSheet('block_giga_crack')) drawSprite(ctx, 'block_giga_crack', 'crack', 0, gx, gy, { frame: crackFrame });
+          if (hasSheet('block_giga_crack')) drawSprite(ctx, 'block_giga_crack', 'crack', 0, gx, gy, { frame: crackOf(fr, nGigaCrack) });
           else drawSprite(ctx, 'block_crack', 'crack', 0, gx, gy, { frame: crackFrame, scale: 2 });
         }
         if (f.flash[i] > 0) {
@@ -1117,7 +1118,10 @@ export class Game {
       }
       const sp = f.special[i];
       const hidden = (sp === 'treasure' || sp === 'ultra') && !f.exposed[i];
-      drawSprite(ctx, 'block', this.blockAnim(i), t, x, y);
+      const anim = this.blockAnim(i);
+      const va = sheets.block?.animations[anim];
+      // Steinsorten haben mehrere Optik-Varianten (fps 0): fester Zufalls-Frame pro Block
+      drawSprite(ctx, 'block', anim, t, x, y, va && va.fps === 0 && va.frames.length > 1 ? { frame: ((i * 2654435761) >>> 0) % va.frames.length } : {});
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
       if (f.flash[i] > 0) {
         ctx.globalAlpha = f.flash[i] * 0.5;

@@ -144,6 +144,8 @@ body.collapsed #side { transform: translateX(288px); }
 .cardwrap .card.in { opacity: 1; transform: none; }
 .cardback { position: absolute; inset: 0; border-radius: 8px; border: 2px solid var(--neon); background:
   repeating-linear-gradient(45deg, #1e1233 0 6px, #2a1748 6px 12px); box-shadow: 0 0 14px rgba(181,107,255,.5); transition: transform .14s ease-in, opacity .14s; }
+.cardback.sprite { background: none; border: 0; box-shadow: none; filter: drop-shadow(0 0 10px rgba(181,107,255,.6)); }
+.cardback.sprite canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 .cardwrap.flip .cardback { transform: rotateY(90deg); opacity: 0; }
 .cardwrap.flip { animation: pop .4s cubic-bezier(.2,1.8,.4,1); }
 @keyframes pop { 40% { transform: scale(1.12); } }
