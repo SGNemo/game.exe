@@ -252,6 +252,11 @@ export async function loadAssets(): Promise<string[]> {
     village: opt('village.png', 320, 96, 'day'),
     env: opt('env.png', 32, 32, 'house_a'),
     block_lock: opt('block_lock.png', 16, 16, 'deny'),
+    mountains: opt('mountains.png', 480, 128, 'far'),
+    cave_wall: opt('cave_wall.png', 16, 16, 'stone'),
+    cave_deco: opt('cave_deco.png', 16, 16, 'roots'),
+    shaft_wall: opt('shaft_wall.png', 16, 16, 'wood'),
+    zzz: opt('zzz.png', 12, 12, 'float'),
   };
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;

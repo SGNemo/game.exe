@@ -28,6 +28,7 @@ interface Krumel {
   hits: number;
   path: number[]; pi: number;   // Wegpunkte (x, y, x, y, ...) durch offene Gänge
   rest: number; restMax: number; energy: number; // Pause/Schlaf und Arbeitszeit bis zur nächsten Müdigkeit
+  placing?: boolean;
   mode: 'work' | 'tobed' | 'sleep'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
@@ -579,6 +580,7 @@ export class Game {
     const [x, y] = f.center(c);
     for (const tc of f.torches) { const [tx, ty] = f.center(tc); if (Math.abs(tx - x) + Math.abs(ty - y) < BLOCK * 6) return; }
     f.torches.push(c);
+    k.rest = k.restMax = 1; k.placing = true; // Fackel aufstellen (eigene Animation, wenn vorhanden)
     this.sparkle(x, y, 6);
     this.float(x, y - 8, 'Fackel!', '#ffb36a', 6);
   }
@@ -1272,7 +1274,8 @@ export class Game {
       if (k.mode === 'sleep') continue; // schläft im Haus
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const sh = sheets[WORKERS[k.kind].sheet];
-      const anim = k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
+      if (k.rest <= 0) k.placing = false;
+      const anim = k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       const hopY = k.mining ? -k.bite * 12 : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
       const sheet = WORKERS[k.kind].sheet;
@@ -1582,7 +1585,7 @@ export class Game {
   /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
   private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
     const f = this.field;
-    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}|${hasSheet('cave_wall')}|${dark}`;
+    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
     const cache = dark ? this.cavePatC : this.earthPatC;
     if (cache.key === key && cache.pat) return cache.pat;
     const rows = SHAFT_ROWS + f.rows;
@@ -1596,10 +1599,13 @@ export class Game {
       for (let col = 0; col < 8; col++) {
         const fr0 = r - SHAFT_ROWS;
         const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.depth0 + fr0);
-        const a = sheets[sheet]?.animations[rock] ?? sheets[sheet]?.animations.stone;
         const h = (r * 7919 + col * 104729) >>> 0;
+        // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
+        const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');
+        const sh2 = bed ? 'shaft_wall' : sheet, an = bed ? 'bedrock' : sheets[sheet]?.animations[rock] ? rock : 'stone';
+        const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
-        drawSprite(x, sheet, sheets[sheet]?.animations[rock] ? rock : 'stone', 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
+        drawSprite(x, sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
       }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
@@ -1660,11 +1666,12 @@ export class Game {
     ctx.save();
     ctx.translate(0, GROUND_Y);
     // Berge (Parallaxe) und Dorf-Hintergrund, unten bündig auf dem Boden
-    for (const [layer, par] of [['far', 0.6], ['near', 0.3]] as [string, number][]) {
+    for (const [layer, par, lift] of [['far', 0.88, 14], ['near', 0.75, 0]] as [string, number, number][]) {
       if (!hasSheet('mountains') || !hasAnim('mountains', layer)) continue;
+      // Parallaxe: weit entfernte Berge wandern langsamer mit
       const sh = sheets.mountains, off = this.camX * par;
       for (let x = Math.floor((x0 - off) / sh.frameW) * sh.frameW; x < x1 - off + sh.frameW; x += sh.frameW)
-        drawSprite(ctx, 'mountains', layer, t, x + off + sh.frameW / 2, -sh.frameH / 2 - (layer === 'far' ? 30 : 10));
+        drawSprite(ctx, 'mountains', layer, t, x + off + sh.frameW / 2, -sh.frameH / 2 - lift);
     }
     if (hasSheet('village')) {
       const sh = sheets.village;
@@ -1697,8 +1704,10 @@ export class Game {
     const own = hasSheet('env');
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
-      if (own && hasAnim('env', p.kind)) {
-        drawSprite(ctx, 'env', p.kind, t + p.x * 0.01, p.x, -16);
+      const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
+      const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
+      if (own && hasAnim('env', kind)) {
+        drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
         if (/house/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40, { alpha: 0.7 });
       } else this.drawPropFallback(ctx, p.kind, p.x);
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
@@ -1720,10 +1729,14 @@ export class Game {
     }
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
-      if (rnd() < 0.02) this.float(h.x + 6, GROUND_Y - 30, 'z', '#b9a7e8', 6);
+      if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, -38);
+      else if (rnd() < 0.02) this.float(h.x + 6, GROUND_Y - 30, 'z', '#b9a7e8', 6);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = `rgba(255,200,120,${0.25 + 0.1 * Math.sin(t * 2 + h.x)})`;
-      ctx.fillRect(h.x - 10, -22, 20, 12);
+      const g = ctx.createRadialGradient(h.x - 6, -14, 0, h.x - 6, -14, 14);
+      g.addColorStop(0, `rgba(255,200,120,${0.45 + 0.1 * Math.sin(t * 2 + h.x)})`);
+      g.addColorStop(1, 'rgba(255,160,120,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(h.x - 20, -28, 28, 28);
       ctx.globalCompositeOperation = 'source-over';
     }
     ctx.restore();
@@ -1733,8 +1746,14 @@ export class Game {
   private renderShaft(ctx: CanvasRenderingContext2D) {
     const f = this.field, X0 = f.shaftX0, X1 = f.shaftX1;
     if (hasSheet('shaft_wall')) {
-      for (let r = 0; r < SHAFT_ROWS; r++) for (let c = 0; c < (X1 - X0) / BLOCK; c++)
-        drawSprite(ctx, 'shaft_wall', 'wood', 0, X0 + c * BLOCK + 8, GROUND_Y + r * BLOCK + 8, { frame: (r + c) % (sheets.shaft_wall.animations.wood?.frames.length || 1) });
+      const cols = (X1 - X0) / BLOCK, mid = Math.floor(cols / 2), nWood = sheets.shaft_wall.animations.wood?.frames.length || 1;
+      for (let r = 0; r < SHAFT_ROWS; r++) for (let c = 0; c < cols; c++) {
+        const x = X0 + c * BLOCK + 8, y = GROUND_Y + r * BLOCK + 8;
+        drawSprite(ctx, 'shaft_wall', 'wood', 0, x, y, { frame: (r * 3 + c * 7) % nWood });
+        if (c === 0 || c === cols - 1) drawSprite(ctx, 'shaft_wall', 'post', 0, x, y, { flip: c > 0 });
+        if (c === mid) drawSprite(ctx, 'shaft_wall', 'ladder', 0, x, y);
+        if (r === 0) drawSprite(ctx, 'shaft_wall', 'beam', 0, x, y);
+      }
       return;
     }
     ctx.fillStyle = '#0c0716';
