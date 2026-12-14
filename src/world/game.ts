@@ -1,55 +1,54 @@
-// Die laufende Spielwelt: Würfel, Krümel, Kugeln, Effekte. Simuliert und zeichnet.
-import { drawSprite } from '../assets';
+// Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { drawSprite, sheets } from '../assets';
 import { WORKERS } from '../data/cards';
+import { RELICS } from '../data/treasure';
 import { fmt } from '../format';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { Cube, valueBase } from './cube';
-import {
-  BALL_R, BIN_BASE, BIN_BOTTOM, BIN_COUNT, BIN_TOP, BIN_W, BLOCK, BOARD_LEFT, BOARD_RIGHT, BOARD_TOP,
-  CUBE_AREA_BOTTOM, CUBE_CX, CUBE_CY, H, HUD_ORE, HUD_SHARD, PEG_DX, PEG_DY, PEG_R, PEG_ROWS, PEG_Y0, SHARD_BINS, W,
-} from './layout';
+import { BLOCK, Field, oreAt, type SpecialChances } from './field';
+import { BALL_R, BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer';
 const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2 };
-/** Sekunden zwischen Spezial-Aktionen */
-const SPECIAL_EVERY: Partial<Record<KKind, number>> = { spreng: 3, magier: 4, hammer: 6 };
 const MAX_VISUAL_KRUMEL = 160;
-const MAX_BALLS = 220;
-const MAX_PARTS = 900;
+const MAX_BALLS = 260;
+const MAX_PARTS = 1400;
+const SHINY_MULT = 3;
 
 interface Krumel {
-  kind: KKind; weight: number;
+  kind: KKind; weight: number; shiny: boolean;
   x: number; y: number; vx: number; vy: number;
   target: number; tx: number; ty: number; sx: number; sy: number;
-  mining: boolean; t: number; zapT: number; phase: number; bite: number;
-  wander: number; wx: number; wy: number; hops: number;
+  mining: boolean; t: number; zapT: number; phase: number; bite: number; hop: number;
+  wander: number; wx: number; wy: number; hits: number;
 }
 interface Ball {
-  x: number; y: number; vx: number; vy: number;
+  x: number; y: number; px: number; py: number; vx: number; vy: number;
   value: number; ore: string; kind: '' | 'gold' | 'bomb' | 'bounce';
-  canSplit: boolean; goldHits: number; bounced: boolean;
+  canSplit: boolean; goldHits: number; bounced: boolean; hits: number;
 }
-interface Peg { x: number; y: number; type: 0 | 1 | 2; lit: number; row: number }
+interface Peg { x: number; y: number; type: 0 | 1 | 2; lit: number }
+type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite';
+type HudTarget = 'ore' | 'shard' | 'store';
 interface Part {
-  x: number; y: number; vx: number; vy: number; life: number; max: number;
-  color: string; size: number; grav: number; home?: { x: number; y: number }; sprite?: string; cube?: boolean;
+  k: PartKind; x: number; y: number; vx: number; vy: number; life: number; max: number;
+  color: string; size: number; grav: number; sprite?: string; target?: HudTarget;
 }
-interface Floater { x: number; y: number; text: string; color: string; life: number; size: number; cube?: boolean }
-interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean }
+interface Floater { x: number; y: number; text: string; color: string; life: number; size: number }
+interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number }
 
 const ORE_COLOR: Record<string, string> = {
-  stone: '#b4b1c6', copper: '#f2ad74', crystal: '#b6f3ff', stardust: '#cdb2ff', core: '#ffb0a0',
-  gold: '#ffe066', bomb: '#ff9b3d', shard: '#ffd0ee',
+  stone: '#a9a6b8', copper: '#d99a6c', crystal: '#9ad7e0', stardust: '#b6a2e0',
+  gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', treasure: '#f0d070', ultra: '#ffffff',
 };
 const rnd = Math.random;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export type GameEvent = 'pack' | 'cube' | 'stats';
+export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra';
 
 export class Game {
   st: Stats;
-  cube: Cube;
+  field: Field;
   time = 0;
   krumel: Krumel[] = [];
   balls: Ball[] = [];
@@ -58,82 +57,150 @@ export class Game {
   parts: Part[] = [];
   floaters: Floater[] = [];
   bolts: Bolt[] = [];
-  binFlash = new Array(BIN_COUNT).fill(0);
   shake = 0;
-  hudPulse = { ore: 0, shard: 0 };
-  banner: { text: string; sub: string; life: number } | null = null;
-  /** Kamera über dem Würfel: zoom = passend * userZoom */
-  zoom = 1;
-  userZoom = 1;
-  private inCube = false;
+  hudPulse = { ore: 0, shard: 0, store: 0 };
+  banner: { text: string; sub: string; life: number; color: string } | null = null;
+
+  // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
+  boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
+  bins: number[] = [];
+  binFlash: number[] = [];
+
+  // Kamera
+  viewW = 800; viewH = 600;
+  zoom = 1; userZoom = 1; camX = 0; camY = 0;
+  hudTargets = { ore: { x: 30, y: 24 }, shard: { x: 30, y: 60 }, store: { x: 400, y: 560 } };
+  /** Auto-Kamera: folgt nach ein paar Sekunden ohne Eingabe einem zufälligen Krümel */
+  follow: Krumel | null = null;
+  private idleT = 0;
+  private followT = 0;
+  private dropQueue = 0;
+  private dropEach = 0;
+  private dropT = 0;
+
   private autoT = 0;
-  private cubeDoneT = -1;
+  private clearT = -1;
   private bombs: { i: number; t: number }[] = [];
   private rateAcc = { ore: 0, shards: 0, t: 0 };
   private exposedCache: number[] | null = null;
+  private aliveCache: number[] | null = null;
   private stars: { x: number; y: number; p: number }[] = [];
-  private listeners: ((e: GameEvent) => void)[] = [];
+  private listeners: ((e: GameEvent, info?: string) => void)[] = [];
 
   constructor(public s: GameState) {
     this.st = computeStats(s);
-    this.cube = s.cube ? new Cube(s.cube.index, s.cube) : this.makeCube(0);
-    if (this.cube.alive === 0) this.cube = this.makeCube(this.cube.index + 1);
-    for (let i = 0; i < 40; i++) this.stars.push({ x: rnd() * W, y: rnd() * H, p: rnd() * 6 });
-    this.layoutPegs();
+    const f = s.field;
+    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances());
+    if (!f) this.field.appear = 0.6;
+    if (this.field.alive === 0) this.nextField();
+    this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
+    for (let i = 0; i < 70; i++) this.stars.push({ x: rnd(), y: rnd(), p: rnd() * 6 });
+    this.layout();
     this.syncKrumel();
     this.zoom = this.fitZoom();
   }
 
-  /** Zoom, bei dem der ganze Würfel samt Schwarm in den oberen Bereich passt. */
-  fitZoom(): number {
-    return Math.min(1.6, (CUBE_AREA_BOTTOM - 20) / (this.cube.n * BLOCK + 48));
-  }
-  zoomBy(f: number) {
-    this.userZoom = clamp(this.userZoom * f, 0.6, 4);
-  }
-  toScreen(x: number, y: number): [number, number] {
-    return [CUBE_CX + (x - CUBE_CX) * this.zoom, CUBE_CY + (y - CUBE_CY) * this.zoom];
-  }
-  toWorld(x: number, y: number): [number, number] {
-    return [CUBE_CX + (x - CUBE_CX) / this.zoom, CUBE_CY + (y - CUBE_CY) / this.zoom];
-  }
+  on(fn: (e: GameEvent, info?: string) => void) { this.listeners.push(fn); }
+  private emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
-  on(fn: (e: GameEvent) => void) { this.listeners.push(fn); }
-  private emit(e: GameEvent) { for (const fn of this.listeners) fn(e); }
+  private chances(): SpecialChances {
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, treasure: this.st.treasureChance };
+  }
 
   refreshStats() {
     this.st = computeStats(this.s);
-    this.layoutPegs();
+    if (this.field.appear >= 1 && (this.field.cols < this.st.fieldCols || this.field.rows < this.st.fieldRows)) {
+      this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
+      this.dirty();
+      this.ring(0, this.field.height / 2, '#ffffff', this.field.width / 2);
+    }
+    this.layout();
     this.syncKrumel();
     this.emit('stats');
   }
 
-  private makeCube(index: number) {
-    return new Cube(index, undefined, { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance });
-  }
+  private dirty() { this.exposedCache = null; this.aliveCache = null; }
 
-  // ---------------- Nagelbrett ----------------
-  private layoutPegs() {
-    const old = this.pegs;
+  // ---------------- Aufbau von Brett und Kamera ----------------
+  private layout() {
+    const f = this.field;
+    const bw = Math.max(300, Math.round(f.width * 0.7));
+    this.boardLeft = -bw / 2;
+    this.boardRight = bw / 2;
+    this.boardTop = f.height + FIELD_GAP;
+    const rows = this.st.boardRows;
+    const oldLit = this.pegs;
     this.pegs = [];
     this.pegRows = [];
-    for (let r = 0; r < PEG_ROWS; r++) {
-      const count = r % 2 === 0 ? 12 : 11;
-      const x0 = CUBE_CX - ((count - 1) * PEG_DX) / 2;
+    const inner = bw - 18;
+    for (let r = 0; r < rows; r++) {
+      const count = Math.floor(inner / PEG_DX) + 1 - (r % 2);
+      const x0 = -((count - 1) * PEG_DX) / 2;
       const row: Peg[] = [];
       for (let c = 0; c < count; c++) {
-        const jit = (((r * 31 + c * 17) % 7) - 3) * 0.7;
-        const p: Peg = { x: x0 + c * PEG_DX + jit, y: PEG_Y0 + r * PEG_DY, type: 0, lit: old[this.pegs.length]?.lit ?? 0, row: r };
+        const jit = (((r * 31 + c * 17) % 7) - 3) * 0.8;
+        const p: Peg = { x: x0 + c * PEG_DX + jit, y: this.boardTop + 12 + r * PEG_DY, type: 0, lit: oldLit[this.pegs.length]?.lit ?? 0 };
         row.push(p);
         this.pegs.push(p);
       }
       this.pegRows.push(row);
     }
-    // feste, gut verteilte Reihenfolge für Spezial-Nägel
-    const order = this.pegs.map((_, i) => i).sort((a, b) => ((a * 7919) % 97) - ((b * 7919) % 97));
+    const order = this.pegs.map((_, i) => i).sort((a, b) => ((a * 7919) % 101) - ((b * 7919) % 101));
     let k = 0;
     for (let g = 0; g < this.st.goldPegs && k < order.length; g++) this.pegs[order[k++]].type = 1;
     for (let g = 0; g < this.st.splitPegs && k < order.length; g++) this.pegs[order[k++]].type = 2;
+    this.binTop = this.boardTop + 12 + rows * PEG_DY + 4;
+    let count = Math.floor(bw / 26);
+    if (count % 2 === 0) count--;
+    this.binCount = Math.max(9, count);
+    this.binW = bw / this.binCount;
+    this.bins = Array.from({ length: this.binCount }, (_, i) => binBase(i, this.binCount));
+    if (this.binFlash.length !== this.binCount) this.binFlash = new Array(this.binCount).fill(0);
+  }
+
+  bounds() {
+    const f = this.field;
+    return { x0: Math.min(this.boardLeft, f.left) - 24, x1: Math.max(this.boardRight, f.left + f.width) + 24, y0: -SKY, y1: this.binTop + BIN_H + 70 }; // unten Platz für den Einwerfen-Knopf
+  }
+  fitZoom() {
+    const b = this.bounds();
+    return Math.min(this.viewW / (b.x1 - b.x0), this.viewH / (b.y1 - b.y0));
+  }
+  setView(w: number, h: number) {
+    this.viewW = w; this.viewH = h;
+  }
+  private clampCam() {
+    const b = this.bounds();
+    const hw = this.viewW / 2 / this.zoom, hh = this.viewH / 2 / this.zoom;
+    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    this.camX = b.x1 - b.x0 < 2 * hw ? cx : clamp(this.camX, b.x0 + hw, b.x1 - hw);
+    this.camY = b.y1 - b.y0 < 2 * hh ? cy : clamp(this.camY, b.y0 + hh, b.y1 - hh);
+  }
+  toWorld(sx: number, sy: number): [number, number] {
+    return [(sx - this.viewW / 2) / this.zoom + this.camX, (sy - this.viewH / 2) / this.zoom + this.camY];
+  }
+  toScreen(wx: number, wy: number): [number, number] {
+    return [(wx - this.camX) * this.zoom + this.viewW / 2, (wy - this.camY) * this.zoom + this.viewH / 2];
+  }
+  /** Zoomt um einen Bildschirmpunkt (z. B. Mauszeiger). */
+  zoomAt(f: number, sx = this.viewW / 2, sy = this.viewH / 2) {
+    const [wx, wy] = this.toWorld(sx, sy);
+    this.userZoom = clamp(this.userZoom * f, 1, 8);
+    this.zoom = this.fitZoom() * this.userZoom;
+    const [ax, ay] = this.toWorld(sx, sy);
+    this.camX += wx - ax;
+    this.camY += wy - ay;
+    this.clampCam();
+  }
+  /** Spieler hat etwas gemacht: Auto-Kamera aus. */
+  userActed() {
+    this.idleT = 0;
+    if (this.follow) { this.follow = null; }
+  }
+  pan(dx: number, dy: number) {
+    this.camX -= dx / this.zoom;
+    this.camY -= dy / this.zoom;
+    this.clampCam();
   }
 
   // ---------------- Krümel ----------------
@@ -147,17 +214,23 @@ export class Game {
     for (const [kind, n] of want) {
       const visual = n === 0 ? 0 : Math.max(1, Math.round(n * factor));
       const weight = visual ? n / visual : 1;
-      let mine = this.krumel.filter(k => k.kind === kind);
+      const mine = this.krumel.filter(k => k.kind === kind);
       while (mine.length > visual) {
         const k = mine.pop()!;
         this.krumel.splice(this.krumel.indexOf(k), 1);
       }
       while (mine.length < visual) {
-        const side = rnd() < 0.5 ? -10 : W + 10;
+        const shiny = rnd() < this.st.shinyChance;
         const k: Krumel = {
-          kind, weight, x: side, y: 20 + rnd() * 200, vx: 0, vy: 0, target: -1, tx: 0, ty: 0, sx: 0, sy: -1,
-          mining: false, t: 0, zapT: 2 + rnd() * 2, phase: rnd() * 10, bite: 0, wander: 0, wx: 0, wy: 0, hops: 0,
+          kind, weight, shiny, x: (rnd() - 0.5) * this.field.width, y: -SKY + 4, vx: 0, vy: 0,
+          target: -1, tx: 0, ty: 0, sx: 0, sy: -1, mining: false, t: 0, zapT: 1 + rnd() * 3,
+          phase: rnd() * 10, bite: 0, hop: 0, wander: 0, wx: 0, wy: 0, hits: 0,
         };
+        if (shiny) {
+          this.s.totals.shinies++;
+          this.float(k.x, k.y, 'SHINY!', '#ffe9a0', 10);
+          this.sparkle(k.x, k.y, 14);
+        }
         this.krumel.push(k);
         mine.push(k);
       }
@@ -166,288 +239,330 @@ export class Game {
   }
 
   private exposed(): number[] {
-    if (!this.exposedCache) this.exposedCache = this.cube.exposedList();
+    if (!this.exposedCache) {
+      const f = this.field;
+      this.exposedCache = [];
+      if (f.appear >= 1) for (let i = 0; i < f.exposed.length; i++) if (f.exposed[i]) this.exposedCache.push(i);
+    }
     return this.exposedCache;
+  }
+  private aliveList(): number[] {
+    if (!this.aliveCache) {
+      this.aliveCache = [];
+      for (let i = 0; i < this.field.hp.length; i++) if (this.field.hp[i] > 0) this.aliveCache.push(i);
+    }
+    return this.aliveCache;
   }
 
   private retarget(k: Krumel) {
     const ex = this.exposed();
     k.mining = false;
-    if (!ex.length || this.cubeDoneT >= 0 || this.cube.appear < 1) { k.target = -1; return; }
-    // manchmal macht ein Krümel einen kleinen Spaziergang um den Würfel
-    if (rnd() < 0.18) {
-      const rad = (this.cube.n * BLOCK) / 2;
-      const a = rnd() * Math.PI * 2;
-      k.wander = 0.6 + rnd() * 1.4;
-      k.wx = CUBE_CX + Math.cos(a) * (rad + 6 + rnd() * 20);
-      k.wy = CUBE_CY + Math.sin(a) * (rad + 6 + rnd() * 20);
+    k.hits = 0;
+    if (!ex.length) { k.target = -1; return; }
+    if (rnd() < 0.15) {
+      // kleiner Spaziergang über das Feld
+      k.wander = 0.6 + rnd() * 1.2;
+      k.wx = this.field.left + rnd() * this.field.width;
+      k.wy = -6 - rnd() * 20;
     }
     let best = -1, bd = Infinity;
-    const tries = rnd() < 0.3 ? 1 : 3; // nicht immer den nächsten Block, sonst wirkt es zu ordentlich
+    const tries = rnd() < 0.3 ? 1 : 3;
     for (let n = 0; n < tries; n++) {
       const i = ex[Math.floor(rnd() * ex.length)];
-      const [cx, cy] = this.cube.center(i);
+      const [cx, cy] = this.field.center(i);
       const d = (cx - k.x) ** 2 + (cy - k.y) ** 2;
       if (d < bd) { bd = d; best = i; }
     }
     k.target = best;
-    const [sx, sy] = this.cube.openSide(best);
-    k.sx = sx;
-    k.sy = sy;
+    const [sx, sy] = this.field.openSide(best);
+    k.sx = sx; k.sy = sy;
     const j = (rnd() - 0.5) * 8;
-    k.tx = sx * (BLOCK / 2 + 4) + (sy !== 0 ? j : 0);
-    k.ty = sy * (BLOCK / 2 + 4) + (sx !== 0 ? j : 0);
-  }
-
-  private bob() {
-    return Math.sin(this.time * 1.3) * 2;
+    k.tx = sx * (BLOCK / 2 + 5) + (sy !== 0 ? j : 0);
+    k.ty = sy * (BLOCK / 2 + 5) + (sx !== 0 ? j : 0);
   }
 
   private updateKrumel(dt: number) {
-    const st = this.st;
+    const st = this.st, f = this.field;
+    const sp = st.speed * (1 + f.cols / 24);
     for (const k of this.krumel) {
-      if (k.target < 0 || !this.cube.isAlive(k.target)) this.retarget(k);
-      // Arbeitsweg: Krümel zählen ein paar Bisse, dann suchen sie sich oft einen neuen Block
-      if (k.hops > 4 + (k.phase % 4) && rnd() < 0.02) { k.hops = 0; this.retarget(k); }
+      if (k.target < 0 || !f.isAlive(k.target) || (k.mining && !f.exposed[k.target])) this.retarget(k);
+      if (k.hits > 3 + (k.phase % 5) && rnd() < 0.03) this.retarget(k);
       let gx: number, gy: number;
       if (k.wander > 0) {
         k.wander -= dt;
         k.mining = false;
-        gx = k.wx;
-        gy = k.wy;
+        gx = k.wx; gy = k.wy;
       } else if (k.target < 0) {
-        const a = this.time * 0.6 + k.phase;
-        const rad = (this.cube.n * BLOCK) / 2 + 20;
-        gx = CUBE_CX + Math.cos(a) * rad;
-        gy = CUBE_CY + Math.sin(a * 1.3) * rad;
+        // Feld baut sich auf: Krümel warten oben und laufen hin und her
+        gx = f.left + ((Math.sin(this.time * 0.3 + k.phase) + 1) / 2) * f.width;
+        gy = f.appear < 1 ? f.height * (1 - f.appear) - 10 : -10;
       } else {
-        const [cx, cy] = this.cube.center(k.target, this.bob());
-        gx = cx + k.tx;
-        gy = cy + k.ty;
+        const [cx, cy] = f.center(k.target);
+        gx = cx + k.tx; gy = cy + k.ty;
       }
       if (k.mining) {
-        k.x += (gx - k.x) * Math.min(1, dt * 10);
-        k.y += (gy - k.y) * Math.min(1, dt * 10);
+        k.x += (gx - k.x) * Math.min(1, dt * 12);
+        k.y += (gy - k.y) * Math.min(1, dt * 12);
         k.bite = Math.max(0, k.bite - dt);
         k.t -= dt;
         if (k.t <= 0) {
-          k.t = st.biteInterval * (0.8 + rnd() * 0.4) * (k.kind === 'bohr' ? 1.3 : 1);
-          k.bite = 0.12;
-          k.hops++;
+          k.t = st.biteInterval * (0.8 + rnd() * 0.4);
+          k.bite = 0.14;
+          k.hits++;
           this.bite(k);
         }
       } else {
         const dx = gx - k.x, dy = gy - k.y;
         const d = Math.hypot(dx, dy);
-        if (d < 3 && k.target >= 0 && k.wander <= 0) {
+        if (d < 2.5 && k.target >= 0 && k.wander <= 0) {
           k.mining = true;
           k.t = rnd() * st.biteInterval * 0.5;
         } else {
-          const sp = (st.speed / Math.min(1, this.fitZoom())) * (k.target < 0 ? 0.6 : 1);
-          const ease = Math.min(1, dt * 5);
-          k.vx += ((dx / (d || 1)) * sp - k.vx) * ease;
-          k.vy += ((dy / (d || 1)) * sp - k.vy) * ease;
-          const wob = Math.sin(this.time * (6 + (k.phase % 5)) + k.phase) * (10 + (k.phase % 3) * 8);
-          k.x += k.vx * dt + (-dy / (d || 1)) * wob * dt;
-          k.y += k.vy * dt + (dx / (d || 1)) * wob * dt;
+          const v = Math.min(sp * (k.target < 0 ? 0.5 : 1), d / dt);
+          const ease = Math.min(1, dt * 8);
+          k.vx += ((dx / (d || 1)) * v - k.vx) * ease;
+          k.vy += ((dy / (d || 1)) * v - k.vy) * ease;
+          k.x += k.vx * dt;
+          k.y += k.vy * dt;
+          k.hop += (Math.hypot(k.vx, k.vy) * dt) / 14;
         }
       }
-      const every = SPECIAL_EVERY[k.kind];
+      const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : 0;
       if (every) {
         k.zapT -= dt;
-        if (k.zapT <= 0 && k.target >= 0 && k.mining) {
+        if (k.zapT <= 0 && k.mining) {
           k.zapT = every * (0.8 + rnd() * 0.4);
           if (k.kind === 'magier') this.zap(k);
           else if (k.kind === 'spreng') this.bomb(k);
           else this.smash(k);
         }
       }
+      if (k.shiny && rnd() < dt * 3) this.sparkle(k.x + (rnd() - 0.5) * 10, k.y - 6, 1);
     }
+  }
+
+  private power(k: Krumel) {
+    return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1);
   }
 
   private bite(k: Krumel) {
-    const st = this.st;
-    let dmg = st.dmg * KIND_MULT[k.kind] * k.weight;
+    const st = this.st, f = this.field;
+    let dmg = this.power(k);
     const crit = rnd() < st.critChance;
     if (crit) dmg *= st.critMult;
-    const [cx, cy] = this.cube.center(k.target, this.bob());
-    this.chips(cx - k.tx * 0.4, cy - k.ty * 0.4, ORE_COLOR[this.cube.special[k.target] || this.cube.ore[k.target]], crit ? 5 : 2);
-    if (crit) this.float(cx, cy - 6, 'KRIT!', '#ffe066', 7);
     const t = k.target;
-    this.hit(t, dmg, k.kind);
-    const c = this.cube, n = c.n, x0 = t % n, y0 = Math.floor(t / n);
+    const [cx, cy] = f.center(t);
+    this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
+    if (crit) this.float(cx, cy - 8, 'KRIT!', '#ffe08a', 7);
+    this.hit(t, dmg);
+    const x0 = f.x(t), y0 = f.y(t);
     if (k.kind === 'saeger') {
-      // sägt quer: trifft auch die beiden Nachbarn neben dem Block
       const px = k.sy !== 0 ? 1 : 0, py = k.sx !== 0 ? 1 : 0;
-      for (const d of [-1, 1]) {
-        const xx = x0 + px * d, yy = y0 + py * d;
-        if (xx >= 0 && yy >= 0 && xx < n && yy < n) this.hit(yy * n + xx, dmg * 0.8, 'saeger');
-      }
-      this.bolts.push({ x1: cx - px * BLOCK * 1.4, y1: cy - py * BLOCK * 1.4, x2: cx + px * BLOCK * 1.4, y2: cy + py * BLOCK * 1.4, life: 0.1, color: '159,227,160', straight: true });
+      for (let d = 1; d <= st.saegWidth; d++)
+        for (const s of [-1, 1]) this.hit(f.at(x0 + px * d * s, y0 + py * d * s), dmg * 0.8);
+      const w = st.saegWidth + 0.4;
+      this.bolts.push({ x1: cx - px * BLOCK * w, y1: cy - py * BLOCK * w, x2: cx + px * BLOCK * w, y2: cy + py * BLOCK * w, life: 0.1, color: '170,220,160', straight: true, w: 2 });
     }
     if (k.kind === 'bohr') {
-      // bohrt 2 Blöcke tiefer nach innen
       let ex = cx, ey = cy;
-      for (let d = 1; d <= 2; d++) {
-        const xx = x0 - k.sx * d, yy = y0 - k.sy * d;
-        if (xx < 0 || yy < 0 || xx >= n || yy >= n) break;
-        this.hit(yy * n + xx, dmg * 0.7, 'bohr');
+      for (let d = 1; d <= st.bohrDepth; d++) {
+        const j = f.at(x0 - k.sx * d, y0 - k.sy * d);
+        if (j < 0) break;
+        this.hit(j, dmg * 0.7);
         ex = cx - k.sx * d * BLOCK; ey = cy - k.sy * d * BLOCK;
       }
-      this.bolts.push({ x1: cx + k.sx * 6, y1: cy + k.sy * 6, x2: ex, y2: ey, life: 0.12, color: '143,211,255', straight: true });
+      this.bolts.push({ x1: cx + k.sx * 6, y1: cy + k.sy * 6, x2: ex, y2: ey, life: 0.12, color: '150,200,240', straight: true, w: 2 });
     }
-  }
-
-  /** Sprenger: Bombe auf 3x3 Blöcke um sein Ziel. */
-  private bomb(k: Krumel) {
-    const c = this.cube, n = c.n, t = k.target, x0 = t % n, y0 = Math.floor(t / n);
-    const [cx, cy] = c.center(t, this.bob());
-    const dmg = this.st.dmg * 5 * k.weight;
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const xx = x0 + dx, yy = y0 + dy;
-        if (xx >= 0 && yy >= 0 && xx < n && yy < n) this.hit(yy * n + xx, dmg, 'spreng');
-      }
-    this.ring(cx, cy, '#ff9b3d', 18);
-    this.chips(cx, cy, '#ffd166', 10);
-    this.shake = Math.max(this.shake, 2);
-  }
-
-  /** Hammer: Riesenschlag, Block sofort kaputt, Nachbarn bekommen Risse. */
-  private smash(k: Krumel) {
-    const c = this.cube, t = k.target;
-    const [cx, cy] = c.center(t, this.bob());
-    const core = c.ore[t] === 'core';
-    const nb = c.neighbors(t);
-    this.hit(t, core ? this.st.dmg * 40 * k.weight : c.maxHp[t] + 1, 'hammer');
-    for (const j of nb) if (c.isAlive(j)) this.hit(j, this.st.dmg * 10 * k.weight, 'hammer');
-    this.ring(cx, cy, '#ffffff', 24);
-    this.chips(cx, cy, '#ffffff', 12);
-    this.float(cx, cy - 12, 'BUMM!', '#ffd166', 9);
-    this.shake = Math.max(this.shake, 3.5);
   }
 
   private zap(k: Krumel) {
-    const ex = this.exposed().slice();
-    for (let n = 0; n < 5 && ex.length; n++) {
-      const i = ex.splice(Math.floor(rnd() * ex.length), 1)[0];
-      const [cx, cy] = this.cube.center(i, this.bob());
-      this.bolts.push({ x1: k.x, y1: k.y, x2: cx, y2: cy, life: 0.25, color: '213,155,255' });
-      this.hit(i, this.st.dmg * KIND_MULT.magier * 3 * k.weight, 'magier');
+    // Blitze auf zufällige Blöcke irgendwo im Feld (auch tief drinnen)
+    const all = this.aliveList();
+    for (let n = 0; n < this.st.blitzCount && all.length; n++) {
+      const i = all[Math.floor(rnd() * all.length)];
+      const [cx, cy] = this.field.center(i);
+      this.bolts.push({ x1: k.x, y1: k.y - 4, x2: cx, y2: cy, life: 0.28, color: '210,170,255' });
+      this.flash(cx, cy, '#e8d8ff', 10);
+      this.hit(i, this.power(k) * 3);
     }
+  }
+
+  private bomb(k: Krumel) {
+    const f = this.field, t = k.target, r = this.st.sprengRadius;
+    const x0 = f.x(t), y0 = f.y(t);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), this.power(k) * 5);
+    const [cx, cy] = f.center(t);
+    this.boom(cx, cy, 10 + r * 8, 1);
+  }
+
+  private smash(k: Krumel) {
+    const f = this.field, t = k.target;
+    const [cx, cy] = f.center(t);
+    this.hit(t, this.power(k) * 40);
+    for (const j of f.neighbors(t)) this.hit(j, this.power(k) * 10);
+    this.ring(cx, cy, '#ffffff', 26);
+    this.chips(cx, cy, '#ffffff', 14);
+    this.float(cx, cy - 12, 'BUMM!', '#ffd98a', 10);
+    this.shake = Math.max(this.shake, 4);
   }
 
   // ---------------- Blöcke ----------------
-  hit(i: number, dmg: number, src: string) {
-    const c = this.cube;
-    if (i < 0 || !c.isAlive(i)) return;
-    if (c.ore[i] === 'core') dmg *= this.st.coreMult;
-    c.hp[i] -= dmg;
-    c.flash[i] = 1;
-    if (c.hp[i] <= 0) this.breakBlock(i, src);
+  private colorOf(i: number) {
+    const sp = this.field.special[i];
+    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' ? sp : this.field.ore(i)];
   }
 
-  private breakBlock(i: number, _src: string) {
-    const c = this.cube, st = this.st;
-    const [x, y] = c.center(i, this.bob());
-    const ore = c.ore[i];
-    const special = c.special[i];
-    c.kill(i);
-    this.exposedCache = null;
-    this.s.totals.blocks++;
-    this.chips(x, y, ORE_COLOR[special || ore], 10);
-    if (ore === 'core') { this.completeCube(x, y); return; }
+  hit(i: number, dmg: number) {
+    const f = this.field;
+    if (i < 0 || !f.isAlive(i) || !f.built(i)) return;
+    f.hp[i] -= dmg;
+    f.flash[i] = 1;
+    if (f.hp[i] <= 0) this.breakBlock(i);
+  }
 
-    let value = c.value(i) * st.valueMult * st.oreMult;
-    if (special === 'gold') { value *= 10; this.ring(x, y, '#ffe066', 10); this.float(x, y - 8, 'GOLD ×10', '#ffe066', 8); }
+  private breakBlock(i: number) {
+    const f = this.field, st = this.st;
+    const [x, y] = f.center(i);
+    const special = f.special[i];
+    const ore = f.ore(i);
+    f.kill(i);
+    this.dirty();
+    this.s.totals.blocks++;
+    this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + 1);
+    this.debris(x, y, this.colorOf(i));
+
+    let value = f.value(i) * st.valueMult * st.oreMult;
+    if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', '#f0d070', 8); this.sparkle(x, y, 8); }
     if (special === 'shard') this.addShards(2, x, y);
-    if (special === 'bomb') this.bombs.push({ i, t: 0.15 });
-    this.spawnBall(x, y, value, ore);
-    if (rnd() < st.extraBall) this.spawnBall(x, y, value, ore);
+    if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
+    if (special === 'treasure') this.findRelic(x, y);
+    if (special === 'ultra') this.findUltra(x, y);
+    this.storeBall(value, x, y);
+    if (rnd() < st.extraBall) this.storeBall(value, x, y);
+    void ore;
     if (rnd() < st.chainChance) {
-      const nb = c.neighbors(i).filter(j => c.isAlive(j));
+      const nb = f.neighbors(i).filter(j => f.isAlive(j));
       if (nb.length) {
         const j = nb[Math.floor(rnd() * nb.length)];
-        const [jx, jy] = c.center(j, this.bob());
-        this.bolts.push({ x1: x, y1: y, x2: jx, y2: jy, life: 0.2, color: '255,224,102' });
-        this.hit(j, this.st.dmg * 6, 'kette');
+        const [jx, jy] = f.center(j);
+        this.bolts.push({ x1: x, y1: y, x2: jx, y2: jy, life: 0.2, color: '240,210,120' });
+        this.hit(j, st.dmg * 6);
       }
     }
+    if (f.alive === 0) this.fieldCleared();
+  }
+
+  private findRelic(x: number, y: number) {
+    const r = RELICS[Math.floor(rnd() * RELICS.length)];
+    this.s.relics[r.id] = (this.s.relics[r.id] || 0) + 1;
+    this.sparkle(x, y, 24);
+    this.ring(x, y, '#f0d070', 22);
+    this.banner = { text: 'Fundstück!', sub: `${r.name}: ${r.effect(1)}`, life: 2.6, color: '#f0d070' };
+    this.st = computeStats(this.s);
+    this.emit('relic', r.id);
+  }
+
+  private findUltra(x: number, y: number) {
+    this.s.ultra++;
+    this.boom(x, y, 40, 2);
+    this.sparkle(x, y, 40);
+    for (let n = 0; n < 3; n++) this.ring(x, y, ['#ffffff', '#b6f0ff', '#ffd6f0'][n], 30 + n * 20);
+    this.banner = { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
+    this.shake = 8;
+    this.emit('ultra');
   }
 
   private explode(i: number) {
-    const c = this.cube, n = c.n;
-    const x0 = i % n, y0 = Math.floor(i / n);
-    const [x, y] = c.center(i, this.bob());
-    this.ring(x, y, '#ff9b3d', 22);
-    this.chips(x, y, '#ffe066', 16);
-    this.shake = Math.max(this.shake, 4);
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const xx = x0 + dx, yy = y0 + dy;
-        if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue;
-        const j = yy * n + xx;
-        if (c.isAlive(j) && c.ore[j] !== 'core') this.hit(j, this.st.dps * 1.5 + this.st.clickDmg, 'bomb');
-      }
+    const f = this.field;
+    const x0 = f.x(i), y0 = f.y(i);
+    const [x, y] = f.center(i);
+    this.boom(x, y, 26, 1.5);
+    const dmg = this.st.dps * 1.5 + this.st.clickDmg;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
   }
 
-  private completeCube(x: number, y: number) {
-    const st = this.st;
-    this.s.totals.cubes++;
-    this.shake = 10;
-    for (let n = 0; n < 4; n++) this.ring(x, y, ['#ffe066', '#ff8fd0', '#8fd3ff', '#ffffff'][n], 20 + n * 18);
-    this.confetti(x, y, 90);
-    const reward = valueBase(this.cube.index) * 10 * st.valueMult * st.oreMult;
-    const wasCube = this.inCube;
-    this.inCube = false;
-    for (let n = 0; n < 20; n++) {
-      const bx = BOARD_LEFT + 20 + rnd() * (BOARD_RIGHT - BOARD_LEFT - 40);
-      this.spawnBall(bx, BOARD_TOP - 30 - rnd() * 60, reward, 'core', true);
-    }
-    this.inCube = wasCube;
+  private fieldCleared() {
+    this.s.totals.layers++;
     this.s.packs += 1;
-    this.banner = { text: `Würfel ${this.cube.index + 1} geschafft!`, sub: '+1 Booster-Pack', life: 3 };
-    this.cubeDoneT = 2;
+    const f = this.field;
+    this.shake = 10;
+    for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
+    this.confetti(0, f.height / 2, 120);
+    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: '+1 Booster-Pack · die nächste Ebene ist tiefer', life: 3.2, color: '#ffe08a' };
+    this.clearT = 1.6;
     this.emit('pack');
-    this.emit('cube');
+    this.emit('field');
+  }
+
+  private nextField() {
+    const f = this.field;
+    this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
+    this.dirty();
+    this.layout();
+    for (const k of this.krumel) k.target = -1;
   }
 
   // ---------------- Kugeln ----------------
+  /** Abgebaute Blöcke werden als Kugeln gesammelt. Ist der Speicher voll, rollen sie von selbst ins Brett. */
+  private storeBall(value: number, x: number, y: number) {
+    const st = this.s.store;
+    if (st.n >= this.st.storeCap) {
+      this.spawnBall(this.chuteX(), this.boardTop - 26, value, this.field.ore(0));
+    } else {
+      st.n++;
+      st.value += value;
+    }
+    if (this.parts.length < MAX_PARTS && rnd() < 0.5) {
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: this.field.ore(0), target: 'store' });
+    }
+  }
+  private chuteX() { return (rnd() - 0.5) * 40; }
+  /** Knopf „Einwerfen“: alle gesammelten Kugeln rollen nacheinander ins Nagelbrett. */
+  dropAll() {
+    const st = this.s.store;
+    if (st.n <= 0) return;
+    const total = this.dropQueue * this.dropEach + st.value;
+    this.dropQueue += st.n;
+    this.dropEach = total / this.dropQueue;
+    st.n = 0;
+    st.value = 0;
+    this.ring(0, this.boardTop - 24, '#ffe08a', 20);
+  }
+  get dropping() { return this.dropQueue; }
+
   private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false) {
     const st = this.st;
     this.s.totals.balls++;
     if (!forceNew && this.balls.length >= MAX_BALLS) {
-      // zu viele Kugeln: Wert auf eine fallende Kugel draufpacken
-      const b = this.balls[Math.floor(rnd() * this.balls.length)];
-      b.value += value;
+      this.balls[Math.floor(rnd() * this.balls.length)].value += value;
       return;
     }
-    if (this.inCube) [x, y] = this.toScreen(x, y);
     let kind: Ball['kind'] = '';
     const r = rnd();
     if (r < st.goldBall) { kind = 'gold'; value *= 5; }
     else if (r < st.goldBall + st.bombBall) kind = 'bomb';
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
-    this.balls.push({
-      x: clamp(x, BOARD_LEFT + 6, BOARD_RIGHT - 6), y, vx: (rnd() - 0.5) * 110, vy: -50 - rnd() * 60,
-      value, ore, kind, canSplit: true, goldHits: 0, bounced: false,
-    });
+    const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value, ore, kind, canSplit: true, goldHits: 0, bounced: false, hits: 0 });
   }
 
   private updateBalls(dt: number) {
     const st = this.st;
     const out: Ball[] = [];
     const add: Ball[] = [];
+    const pegTop = this.boardTop + 12;
     for (const b of this.balls) {
-      b.vy += 360 * dt;
-      if (b.y > BOARD_TOP && st.magnet) b.vx += Math.sign(b.x - CUBE_CX) * 22 * st.magnet * dt;
-      b.vx = clamp(b.vx, -170, 170);
+      b.px = b.x; b.py = b.y;
+      b.vy += 380 * dt;
+      if (b.y > this.boardTop && st.magnet) b.vx += Math.sign(b.x) * 22 * st.magnet * dt;
+      b.vx = clamp(b.vx, -180, 180);
+      b.vy = Math.min(b.vy, 420);
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (b.x < BOARD_LEFT + BALL_R) { b.x = BOARD_LEFT + BALL_R; b.vx = Math.abs(b.vx) * 0.6; }
-      if (b.x > BOARD_RIGHT - BALL_R) { b.x = BOARD_RIGHT - BALL_R; b.vx = -Math.abs(b.vx) * 0.6; }
-      if (b.y > PEG_Y0 - 10 && b.y < PEG_Y0 + PEG_ROWS * PEG_DY) {
-        const r0 = Math.round((b.y - PEG_Y0) / PEG_DY);
+      if (b.x < this.boardLeft + BALL_R) { b.x = this.boardLeft + BALL_R; b.vx = Math.abs(b.vx) * 0.6; }
+      if (b.x > this.boardRight - BALL_R) { b.x = this.boardRight - BALL_R; b.vx = -Math.abs(b.vx) * 0.6; }
+      if (b.y > pegTop - 10 && b.y < this.binTop) {
+        const r0 = Math.round((b.y - pegTop) / PEG_DY);
         for (let r = r0 - 1; r <= r0 + 1; r++) {
           const row = this.pegRows[r];
           if (!row) continue;
@@ -462,59 +577,63 @@ export class Game {
             b.y = p.y + ny * min;
             const vn = b.vx * nx + b.vy * ny;
             if (vn < 0) {
-              // unterschiedlich starker Abprall + seitlicher Schubs = mehr Zufall
-              const e = 1.45 + rnd() * 0.45;
+              // nah am klassischen Plinko: halb-elastischer Abprall, kleiner Zufalls-Schubs zur Seite
+              const e = 1.35 + rnd() * 0.2;
               b.vx -= e * vn * nx;
               b.vy -= e * vn * ny;
-              b.vx += (rnd() - 0.5) * 110;
+              b.vx += (rnd() - 0.5) * 45 + (Math.abs(nx) < 0.15 ? (rnd() < 0.5 ? -30 : 30) : 0);
+              b.hits++;
               p.lit = 1;
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
-                this.float(p.x, p.y - 6, '×2', '#ffe066', 6);
-                this.chips(p.x, p.y, '#ffe066', 3);
+                this.float(p.x, p.y - 6, '×2', '#f0d070', 6);
+                this.sparkle(p.x, p.y, 3);
               } else if (p.type === 2 && b.canSplit) {
                 b.canSplit = false;
                 add.push({ ...b, vx: -b.vx, canSplit: false });
-                this.chips(p.x, p.y, '#6fe0ff', 4);
+                this.chips(p.x, p.y, '#9ad7e0', 4);
+              } else if (st.pegBonus > 0 && rnd() < 0.15) {
+                this.chips(p.x, p.y, '#ffe9b0', 1);
               }
             }
           }
         }
       }
-      if (b.y >= BIN_TOP) {
-        if (this.land(b)) continue;
-      }
+      if (b.y >= this.binTop && this.land(b)) continue;
       out.push(b);
     }
     this.balls = out.concat(add);
   }
 
-  /** Kugel landet im Fach. true = Kugel ist weg. */
+  private binMult(k: number) {
+    const edge = k === 0 || k === this.binCount - 1;
+    return this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1);
+  }
+
   private land(b: Ball): boolean {
     const st = this.st;
-    const bin = clamp(Math.floor((b.x - BOARD_LEFT) / BIN_W), 0, BIN_COUNT - 1);
-    const binMult = (k: number) => BIN_BASE[k] * st.binMult * (k === 0 || k === BIN_COUNT - 1 ? st.edgeMult : 1);
-    let mult = binMult(bin);
+    const bin = clamp(Math.floor((b.x - this.boardLeft) / this.binW), 0, this.binCount - 1);
+    let mult = this.binMult(bin);
     if (b.kind === 'bomb') {
-      mult = binMult(bin) + (bin > 0 ? binMult(bin - 1) : 0) + (bin < BIN_COUNT - 1 ? binMult(bin + 1) : 0);
-      this.ring(b.x, BIN_TOP, '#ff9b3d', 14);
-      for (const k of [bin - 1, bin + 1]) if (k >= 0 && k < BIN_COUNT) this.binFlash[k] = 1;
+      mult += (bin > 0 ? this.binMult(bin - 1) : 0) + (bin < this.binCount - 1 ? this.binMult(bin + 1) : 0);
+      this.boom(b.x, this.binTop, 14, 0.6);
+      for (const k of [bin - 1, bin + 1]) if (k >= 0 && k < this.binCount) this.binFlash[k] = 1;
     }
-    const gain = b.value * mult;
+    const gain = b.value * mult * (1 + st.pegBonus * b.hits);
     this.binFlash[bin] = 1;
-    this.addOre(gain, b.x, BIN_TOP - 2);
-    const big = BIN_BASE[bin] >= 3;
-    this.float(b.x, BIN_TOP - 8, '+' + fmt(gain), big ? '#ffe066' : mult >= 1 ? '#ffffff' : '#b4b1c6', big ? 9 : 7);
-    if (SHARD_BINS.has(bin) && rnd() < 0.08) this.addShards(st.shardBin, b.x, BIN_TOP);
-    if (BIN_BASE[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, BIN_TOP, 18); }
+    this.addOre(gain, b.x, this.binTop - 2);
+    const big = this.bins[bin] >= 3;
+    this.float(b.x, this.binTop - 8, '+' + fmt(gain), big ? '#ffe08a' : mult >= 1 ? '#ffffff' : '#a9a6b8', big ? 9 : 7);
+    if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
+    if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
     if (b.kind === 'bounce' && !b.bounced) {
       b.bounced = true;
       b.value *= 1.5;
-      b.y = BIN_TOP - 4;
-      b.vy = -330 - rnd() * 40;
+      b.y = this.binTop - 4;
+      b.vy = -360 - rnd() * 60;
       b.vx = (rnd() - 0.5) * 80;
-      this.ring(b.x, BIN_TOP, '#7dff9a', 10);
+      this.ring(b.x, this.binTop, '#a0e0a0', 10);
       return false;
     }
     return true;
@@ -525,109 +644,171 @@ export class Game {
     this.s.ore += v;
     this.s.totals.ore += v;
     this.rateAcc.ore += v;
-    const flying = this.parts.filter(p => p.home).length;
-    if (flying < 120) {
-      this.parts.push({ x, y, vx: (rnd() - 0.5) * 60, vy: -40 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, home: HUD_ORE, sprite: 'stone' });
+    if (this.parts.length < MAX_PARTS && rnd() < 0.7) {
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 60, vy: -50 - rnd() * 40, life: 1.3, max: 1.3, color: '', size: 1, grav: 0, sprite: 'stone', target: 'ore' });
     }
   }
 
   addShards(n: number, x: number, y: number) {
-    if (this.inCube) [x, y] = this.toScreen(x, y);
+    n *= this.st.shardMult;
     this.s.shards += n;
     this.rateAcc.shards += n;
-    for (let k = 0; k < Math.min(n, 6); k++) {
-      this.parts.push({ x, y, vx: (rnd() - 0.5) * 80, vy: -60 - rnd() * 40, life: 1.3, max: 1.3, color: '', size: 1, grav: 0, home: HUD_SHARD, sprite: 'shard' });
+    for (let k = 0; k < Math.min(Math.ceil(n), 6); k++) {
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 80, vy: -60 - rnd() * 40, life: 1.4, max: 1.4, color: '', size: 1, grav: 0, sprite: 'shard', target: 'shard' });
     }
   }
 
   // ---------------- Klicken ----------------
-  /** Klick auf den Würfel. Ohne auto sind x/y Bildschirm-Koordinaten. */
-  click(x: number, y: number, auto = false) {
-    if (this.cubeDoneT >= 0 || this.cube.appear < 1) return;
-    if (!auto) {
-      if (y > CUBE_AREA_BOTTOM) return;
-      [x, y] = this.toWorld(x, y);
-    }
-    const prevCube = this.inCube;
-    this.inCube = true;
-    const c = this.cube;
-    let i = c.indexAt(x, y - this.bob());
-    if (i < 0 || !c.exposed[i]) {
-      if (!auto && (x < c.left - 24 || x > c.left + c.n * BLOCK + 24 || y < c.top - 24 || y > c.top + c.n * BLOCK + 24)) { this.inCube = prevCube; return; }
+  /** Klick mit Bildschirm-Koordinaten. Gibt true zurück, wenn der Würfel getroffen wurde. */
+  click(sx: number, sy: number): boolean {
+    const [x, y] = this.toWorld(sx, sy);
+    const f = this.field;
+    if (x < f.left - BLOCK || x > f.left + f.width + BLOCK || y < -BLOCK || y > f.height + BLOCK) return false;
+    return this.strike(x, y, false);
+  }
+
+  private strike(x: number, y: number, auto: boolean): boolean {
+    const f = this.field;
+    if (f.appear < 1 || this.clearT >= 0) return false;
+    let i = f.indexAt(x, y);
+    if (i < 0 || !f.exposed[i]) {
       let bd = Infinity;
       i = -1;
       for (const j of this.exposed()) {
-        const [cx, cy] = c.center(j, this.bob());
+        const [cx, cy] = f.center(j);
         const d = (cx - x) ** 2 + (cy - y) ** 2;
         if (d < bd) { bd = d; i = j; }
       }
-      if (i < 0) { this.inCube = prevCube; return; }
+      if (i < 0) return false;
     }
     const st = this.st;
     const dmg = st.clickDmg + st.clickFromDps * st.dps;
-    const [cx, cy] = c.center(i, this.bob());
-    this.ring(cx, cy, auto ? '#8fd3ff' : '#ffffff', auto ? 7 : 11);
-    this.chips(cx, cy, ORE_COLOR[c.special[i] || c.ore[i]], auto ? 4 : 8);
-    this.float(cx, cy - 10, fmt(dmg), auto ? '#8fd3ff' : '#ffffff', auto ? 6 : 8);
-    if (!auto) { this.shake = Math.max(this.shake, 1.5); this.s.totals.clicks++; }
-    const splash = this.exposed().filter(j => j !== i).sort(() => rnd() - 0.5).slice(0, st.clickSplash);
-    this.hit(i, dmg, 'click');
-    for (const j of splash) this.hit(j, dmg * 0.5, 'click');
-    this.inCube = prevCube;
+    const [cx, cy] = f.center(i);
+    this.ring(cx, cy, auto ? '#a8c8e8' : '#ffffff', auto ? 8 : 13);
+    this.chips(cx, cy, this.colorOf(i), auto ? 4 : 9);
+    this.float(cx, cy - 10, fmt(dmg), auto ? '#a8c8e8' : '#ffffff', auto ? 6 : 8);
+    if (!auto) { this.shake = Math.max(this.shake, 2); this.s.totals.clicks++; }
+    const ex = this.exposed();
+    const splash: number[] = [];
+    for (let n = 0; n < st.clickSplash * 3 && splash.length < st.clickSplash && ex.length > 1; n++) {
+      const j = ex[Math.floor(rnd() * ex.length)];
+      const [jx, jy] = f.center(j);
+      if (j !== i && Math.abs(jx - cx) + Math.abs(jy - cy) < BLOCK * 4 && !splash.includes(j)) splash.push(j);
+    }
+    this.hit(i, dmg);
+    for (const j of splash) this.hit(j, dmg * 0.5);
+    return true;
   }
 
   // ---------------- Effekte ----------------
+  private push(p: Part) { if (this.parts.length < MAX_PARTS) this.parts.push(p); }
   private chips(x: number, y: number, color: string, n: number) {
-    for (let k = 0; k < n && this.parts.length < MAX_PARTS; k++) {
-      const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 70;
-      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: 0.5 + rnd() * 0.4, max: 0.9, color, size: rnd() < 0.3 ? 2 : 1, grav: 220, cube: this.inCube });
+    for (let k = 0; k < n; k++) {
+      const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 80;
+      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.4 + rnd() * 0.4, max: 0.8, color, size: rnd() < 0.3 ? 2 : 1, grav: 260 });
+    }
+  }
+  /** Block zerbricht: Brocken, Staub und ein kurzer Blitz. */
+  private debris(x: number, y: number, color: string) {
+    for (let k = 0; k < 7; k++) {
+      const a = -Math.PI / 2 + (rnd() - 0.5) * 2.6, sp = 50 + rnd() * 110;
+      this.push({ k: 'dot', x: x + (rnd() - 0.5) * 10, y: y + (rnd() - 0.5) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 + rnd() * 0.5, max: 1.1, color, size: rnd() < 0.5 ? 3 : 2, grav: 420 });
+    }
+    this.push({ k: 'smoke', x, y, vx: (rnd() - 0.5) * 10, vy: -12, life: 0.6, max: 0.6, color: 'rgba(200,190,220,', size: 5, grav: 0 });
+    this.flash(x, y, '#ffffff', 9);
+  }
+  private boom(x: number, y: number, r: number, power: number) {
+    if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
+    this.flash(x, y, '#fff2c8', r * 0.9);
+    this.ring(x, y, '#ffb070', r);
+    for (let k = 0; k < 14 * power; k++) {
+      const a = rnd() * Math.PI * 2, sp = 80 + rnd() * 160 * power;
+      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.3 + rnd() * 0.4, max: 0.7, color: rnd() < 0.5 ? '#ffd27a' : '#ff9a5a', size: 2, grav: 120 });
+    }
+    for (let k = 0; k < 5 * power; k++) {
+      this.push({ k: 'smoke', x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r, vx: (rnd() - 0.5) * 20, vy: -15 - rnd() * 15, life: 0.8 + rnd() * 0.6, max: 1.4, color: 'rgba(120,110,140,', size: 4 + rnd() * r * 0.3, grav: 0 });
+    }
+    this.shake = Math.max(this.shake, 2 + power * 2);
+  }
+  private sparkle(x: number, y: number, n: number) {
+    for (let k = 0; k < n; k++) {
+      const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
+      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#ffffff' : '#ffe9a0', size: 1, grav: 30 });
     }
   }
   private confetti(x: number, y: number, n: number) {
-    const cols = ['#ff8fd0', '#ffe066', '#8fd3ff', '#7dff9a', '#c77dff', '#ffffff'];
-    for (let k = 0; k < n && this.parts.length < MAX_PARTS; k++) {
-      const a = -Math.PI / 2 + (rnd() - 0.5) * 2.4, sp = 80 + rnd() * 160;
-      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1 + rnd(), max: 2, color: cols[k % cols.length], size: 2, grav: 160, cube: this.inCube });
+    const cols = ['#e7a6c8', '#f0d070', '#9ad7e0', '#a0e0a0', '#b6a2e0', '#ffffff'];
+    for (let k = 0; k < n; k++) {
+      const a = -Math.PI / 2 + (rnd() - 0.5) * 2.4, sp = 80 + rnd() * 180;
+      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1 + rnd(), max: 2, color: cols[k % cols.length], size: 2, grav: 170 });
     }
   }
   private ring(x: number, y: number, color: string, r: number) {
-    this.parts.push({ x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, color, size: -r, grav: 0, cube: this.inCube });
+    this.push({ k: 'ring', x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, color, size: r, grav: 0 });
+  }
+  private flash(x: number, y: number, color: string, r: number) {
+    this.push({ k: 'flash', x, y, vx: 0, vy: 0, life: 0.15, max: 0.15, color, size: r, grav: 0 });
   }
   private float(x: number, y: number, text: string, color: string, size: number) {
-    if (this.floaters.length > 70) this.floaters.shift();
-    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, cube: this.inCube });
+    if (this.floaters.length > 80) this.floaters.shift();
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size });
   }
 
   // ---------------- Hauptschleife ----------------
   update(dt: number) {
     this.time += dt;
     this.s.totals.playSec += dt;
-    const c = this.cube;
-    if (c.appear < 1) c.appear = Math.min(1, c.appear + dt / (1 + c.n / 12));
-    const zt = this.fitZoom() * this.userZoom;
-    this.zoom += (zt - this.zoom) * Math.min(1, dt * 6);
-    for (let i = 0; i < c.flash.length; i++) if (c.flash[i] > 0) c.flash[i] = Math.max(0, c.flash[i] - dt * 6);
-
-    if (this.cubeDoneT >= 0) {
-      this.cubeDoneT -= dt;
-      if (this.cubeDoneT < 0) {
-        this.cube = this.makeCube(this.cube.index + 1);
-        this.exposedCache = null;
-        for (const k of this.krumel) k.target = -1;
-      }
+    const f = this.field;
+    if (f.appear < 1) {
+      f.appear = Math.min(1, f.appear + dt / (1.5 + f.rows / 10));
+      if (f.appear >= 1) { this.dirty(); f.refreshExposed(); }
+    }
+    for (let i = 0; i < f.flash.length; i++) if (f.flash[i] > 0) f.flash[i] = Math.max(0, f.flash[i] - dt * 6);
+    if (this.clearT >= 0) {
+      this.clearT -= dt;
+      if (this.clearT < 0) this.nextField();
     }
 
-    this.inCube = true;
+    // Auto-Kamera: nach 6 s ohne Eingabe einem zufälligen Krümel folgen, alle 9 s wechseln
+    this.idleT += dt;
+    if (this.idleT > 6 && this.krumel.length) {
+      this.followT -= dt;
+      if (!this.follow || this.followT <= 0 || !this.krumel.includes(this.follow)) {
+        this.follow = this.krumel[Math.floor(rnd() * this.krumel.length)];
+        this.followT = 9;
+      }
+    }
+    if (this.follow) {
+      const b = this.bounds();
+      const want = Math.max(1.5, (b.x1 - b.x0) / (BLOCK * 18));
+      this.userZoom += (want - this.userZoom) * Math.min(1, dt * 1.2);
+      this.camX += (this.follow.x - this.camX) * Math.min(1, dt * 2.5);
+      this.camY += (this.follow.y - this.camY) * Math.min(1, dt * 2.5);
+    }
+    const zt = this.fitZoom() * this.userZoom;
+    this.zoom += (zt - this.zoom) * Math.min(1, dt * 8);
+    this.clampCam();
+
+    // Einwurf
+    if (this.dropQueue > 0) {
+      this.dropT += dt * this.st.dropRate;
+      while (this.dropT >= 1 && this.dropQueue > 0) {
+        this.dropT -= 1;
+        this.dropQueue--;
+        this.spawnBall(this.chuteX(), this.boardTop - 26, this.dropEach, this.field.ore(0), true);
+      }
+    } else this.dropT = 0;
+
     this.updateKrumel(dt);
 
-    if (this.st.autoClicks > 0 && this.cubeDoneT < 0) {
+    if (this.st.autoClicks > 0) {
       this.autoT += dt * this.st.autoClicks;
       while (this.autoT >= 1) {
         this.autoT -= 1;
         const ex = this.exposed();
         if (ex.length) {
-          const [x, y] = this.cube.center(ex[Math.floor(rnd() * ex.length)], this.bob());
-          this.click(x, y, true);
+          const [x, y] = this.field.center(ex[Math.floor(rnd() * ex.length)]);
+          this.strike(x, y, true);
         }
       }
     }
@@ -636,44 +817,45 @@ export class Game {
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
     for (const b of ready) this.explode(b.i);
-    this.inCube = false;
 
     this.updateBalls(dt);
 
     for (const p of this.parts) {
       p.life -= dt;
-      if (p.home) {
+      if (p.k === 'home') {
         const t = 1 - p.life / p.max;
         if (t > 0.25) {
-          const k = Math.min(1, dt * (4 + t * 14));
-          p.x += (p.home.x - p.x) * k;
-          p.y += (p.home.y - p.y) * k;
-          if (Math.abs(p.home.x - p.x) < 3 && Math.abs(p.home.y - p.y) < 3) {
+          const [tx, ty] = this.toWorld(this.hudTargets[p.target!].x, this.hudTargets[p.target!].y);
+          const k = Math.min(1, dt * (4 + t * 16));
+          p.x += (tx - p.x) * k;
+          p.y += (ty - p.y) * k;
+          if (Math.abs(tx - p.x) * this.zoom < 4 && Math.abs(ty - p.y) * this.zoom < 4) {
             p.life = 0;
-            if (p.home === HUD_ORE) this.hudPulse.ore = 1; else this.hudPulse.shard = 1;
+            this.hudPulse[p.target!] = 1;
           }
         } else {
-          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 140 * dt;
         }
       } else {
         p.vy += p.grav * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
+        if (p.k === 'smoke') p.size += dt * 6;
       }
     }
     this.parts = this.parts.filter(p => p.life > 0);
-    for (const f of this.floaters) { f.life -= dt * 0.9; f.y -= dt * 18; }
-    this.floaters = this.floaters.filter(f => f.life > 0);
+    for (const fl of this.floaters) { fl.life -= dt * 0.9; fl.y -= dt * 20; }
+    this.floaters = this.floaters.filter(fl => fl.life > 0);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter(b => b.life > 0);
     for (const p of this.pegs) if (p.lit > 0) p.lit = Math.max(0, p.lit - dt * 4);
-    for (let i = 0; i < BIN_COUNT; i++) this.binFlash[i] = Math.max(0, this.binFlash[i] - dt * 3);
-    this.shake = Math.max(0, this.shake - dt * 18);
+    for (let i = 0; i < this.binCount; i++) this.binFlash[i] = Math.max(0, this.binFlash[i] - dt * 3);
+    this.shake = Math.max(0, this.shake - dt * 20);
     this.hudPulse.ore = Math.max(0, this.hudPulse.ore - dt * 4);
     this.hudPulse.shard = Math.max(0, this.hudPulse.shard - dt * 4);
+    this.hudPulse.store = Math.max(0, this.hudPulse.store - dt * 4);
     if (this.banner) { this.banner.life -= dt; if (this.banner.life <= 0) this.banner = null; }
 
-    // Tempo messen (für Anzeige und Offline-Fortschritt)
     this.rateAcc.t += dt;
     if (this.rateAcc.t >= 1) {
       const k = 1 / 20;
@@ -682,7 +864,6 @@ export class Game {
       this.rateAcc = { ore: 0, shards: 0, t: 0 };
     }
 
-    // Splitter werden automatisch zu Packs
     let cost = currentPackCost(this.s, this.st);
     while (this.s.shards >= cost) {
       this.s.shards -= cost;
@@ -692,219 +873,247 @@ export class Game {
     }
   }
 
-  /** Fortschritt des nächsten Packs (0..1) und Kosten. */
   packProgress(): { have: number; cost: number } {
     return { have: this.s.shards, cost: currentPackCost(this.s, this.st) };
   }
 
-  saveCube() {
-    this.s.cube = this.cube.toSave();
+  saveField() {
+    this.s.field = this.field.toSave();
   }
 
   // ---------------- Zeichnen ----------------
+  /** ctx ist auf CSS-Pixel skaliert (devicePixelRatio schon eingerechnet). */
   render(ctx: CanvasRenderingContext2D) {
-    const t = this.time;
+    const t = this.time, W = this.viewW, H = this.viewH;
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#2a1f45');
-    g.addColorStop(0.55, '#1c1630');
-    g.addColorStop(1, '#141024');
+    g.addColorStop(0, '#231c33');
+    g.addColorStop(1, '#100c18');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     for (const s of this.stars) {
-      const a = 0.25 + 0.25 * Math.sin(t * 1.5 + s.p);
-      ctx.fillStyle = `rgba(255,255,255,${a})`;
-      ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+      ctx.fillStyle = `rgba(255,255,255,${0.15 + 0.2 * Math.sin(t * 1.4 + s.p)})`;
+      ctx.fillRect(Math.round(s.x * W - this.camX * 0.05) , Math.round(s.y * H), 1.5, 1.5);
     }
 
     ctx.save();
-    if (this.shake > 0) ctx.translate(Math.round((rnd() - 0.5) * this.shake), Math.round((rnd() - 0.5) * this.shake));
-
-    // ---- Würfel-Ebene (mit Kamera-Zoom, oben abgeschnitten) ----
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, CUBE_AREA_BOTTOM);
-    ctx.clip();
-    ctx.translate(CUBE_CX, CUBE_CY);
+    const sh = this.shake;
+    ctx.translate(W / 2 + (sh ? (rnd() - 0.5) * sh : 0), H / 2 + (sh ? (rnd() - 0.5) * sh : 0));
     ctx.scale(this.zoom, this.zoom);
-    ctx.translate(-CUBE_CX, -CUBE_CY);
-    this.renderCube(ctx);
-    const ks = Math.max(1, Math.round(0.9 / this.zoom));
+    ctx.translate(-this.camX, -this.camY);
+
+    this.renderField(ctx);
+    this.renderBoard(ctx);
+
     for (const k of this.krumel) {
-      const anim = k.mining ? 'mine' : k.target < 0 ? 'idle' : 'hop';
-      const flip = k.mining ? k.tx > 0 : k.vx < 0;
-      const by = k.mining ? -k.bite * 10 : 0;
-      drawSprite(ctx, WORKERS[k.kind].sheet, anim, t + k.phase, k.x, k.y + by, { flip, scale: ks });
+      const moving = Math.hypot(k.vx, k.vy) >= 5;
+      const sh = sheets[WORKERS[k.kind].sheet];
+      const anim = k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? 'idle' : sh?.animations.walk && k.wander <= 0 ? 'walk' : 'hop';
+      const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
+      const hopY = k.mining ? -k.bite * 12 : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
+      const sheet = WORKERS[k.kind].sheet;
+      void sh;
+      drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, anim, t + k.phase, k.x, k.y + hopY - 4, { flip, smooth: true });
     }
+
     for (const b of this.bolts) {
-      ctx.strokeStyle = `rgba(${b.color},${Math.min(1, b.life * 5)})`;
-      ctx.lineWidth = (b.straight ? 3 : 1.5) / Math.min(1, this.zoom);
+      ctx.strokeStyle = `rgba(${b.color},${Math.min(1, b.life * 6)})`;
+      ctx.lineWidth = b.w ?? 1.5;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y1);
-      if (!b.straight) ctx.lineTo((b.x1 + b.x2) / 2 + (rnd() - 0.5) * 12, (b.y1 + b.y2) / 2 + (rnd() - 0.5) * 12);
+      if (!b.straight) {
+        const n = 4;
+        for (let s = 1; s < n; s++) ctx.lineTo(b.x1 + ((b.x2 - b.x1) * s) / n + (rnd() - 0.5) * 10, b.y1 + ((b.y2 - b.y1) * s) / n + (rnd() - 0.5) * 10);
+      }
       ctx.lineTo(b.x2, b.y2);
       ctx.stroke();
     }
-    this.renderParts(ctx, true);
-    ctx.restore();
 
-    this.renderBoard(ctx);
-    this.renderParts(ctx, false);
-
-    // fliegende Zahlen (immer in Bildschirmgröße)
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const f of this.floaters) {
-      const [fx, fy] = f.cube ? this.toScreen(f.x, f.y) : [f.x, f.y];
-      if (f.cube && fy > CUBE_AREA_BOTTOM) continue;
-      ctx.globalAlpha = Math.min(1, f.life * 2);
-      ctx.font = `${f.size}px Silkscreen, monospace`;
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#140f22';
-      ctx.strokeText(f.text, fx, fy);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, fx, fy);
-    }
-    ctx.globalAlpha = 1;
-    ctx.restore();
-
-    if (this.banner) {
-      const b = this.banner;
-      ctx.globalAlpha = Math.max(0, Math.min(1, b.life * 2, (3 - b.life) * 4));
-      ctx.fillStyle = 'rgba(20,15,34,0.75)';
-      ctx.fillRect(0, CUBE_CY - 28, W, 50);
-      ctx.textAlign = 'center';
-      ctx.font = '16px Silkscreen, monospace';
-      ctx.fillStyle = '#ffe066';
-      ctx.strokeStyle = '#140f22';
-      ctx.lineWidth = 3;
-      const sc = 1 + Math.max(0, b.life - 2.6) * 1.5;
-      ctx.save();
-      ctx.translate(W / 2, CUBE_CY - 10);
-      ctx.scale(sc, sc);
-      ctx.strokeText(b.text, 0, 0);
-      ctx.fillText(b.text, 0, 0);
-      ctx.restore();
-      ctx.font = '8px Silkscreen, monospace';
-      ctx.fillStyle = '#ff8fd0';
-      ctx.fillText(b.sub, W / 2, CUBE_CY + 10);
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  private renderParts(ctx: CanvasRenderingContext2D, cubeLayer: boolean) {
     for (const p of this.parts) {
-      if (!!p.cube !== cubeLayer) continue;
-      if (p.sprite) {
-        drawSprite(ctx, 'ore', p.sprite, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3) });
-      } else if (p.size < 0) {
-        const r = -p.size * (1 - p.life / p.max) + 2;
+      const a = Math.max(0, Math.min(1, (p.life / p.max) * 2));
+      if (p.k === 'sprite') {
+        const a = sheets.explosion.animations.boom;
+        const fr = Math.min(a.frames.length - 1, Math.floor((1 - p.life / p.max) * a.frames.length));
+        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true });
+      } else if (p.k === 'home') {
+        drawSprite(ctx, 'ore', p.sprite!, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3), smooth: true });
+      } else if (p.k === 'ring') {
         ctx.strokeStyle = p.color;
         ctx.globalAlpha = p.life / p.max;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size * (1 - p.life / p.max) + 2, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.globalAlpha = 1;
-      } else {
-        ctx.globalAlpha = Math.min(1, (p.life / p.max) * 2);
+      } else if (p.k === 'flash') {
+        ctx.globalAlpha = (p.life / p.max) * 0.8;
         ctx.fillStyle = p.color;
-        const sz = cubeLayer ? p.size / Math.min(1, this.zoom) : p.size;
-        ctx.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
-        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.k === 'smoke') {
+        ctx.fillStyle = p.color + (0.35 * (p.life / p.max)).toFixed(3) + ')';
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      } else {
+        ctx.globalAlpha = a;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
       }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // Zahlen und Banner in Bildschirmgröße
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fs = clamp(this.zoom * 0.9, 1.4, 2.6);
+    for (const fl of this.floaters) {
+      const [x, y] = this.toScreen(fl.x, fl.y);
+      ctx.globalAlpha = Math.min(1, fl.life * 2);
+      ctx.font = `${Math.round(fl.size * fs)}px Silkscreen, monospace`;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#120d1c';
+      ctx.strokeText(fl.text, x, y);
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.text, x, y);
+    }
+    ctx.globalAlpha = 1;
+    if (this.banner) {
+      const b = this.banner;
+      const [, by] = this.toScreen(0, this.field.height * 0.4);
+      const y = clamp(by, 90, H - 90);
+      ctx.globalAlpha = clamp(Math.min(b.life * 2, (3.2 - b.life) * 5), 0, 1);
+      ctx.fillStyle = 'rgba(16,12,24,0.78)';
+      ctx.fillRect(0, y - 40, W, 74);
+      const sc = 1 + Math.max(0, b.life - 2.8) * 1.2;
+      ctx.save();
+      ctx.translate(W / 2, y - 10);
+      ctx.scale(sc, sc);
+      ctx.font = '30px Silkscreen, monospace';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#120d1c';
+      ctx.strokeText(b.text, 0, 0);
+      ctx.fillStyle = b.color;
+      ctx.fillText(b.text, 0, 0);
+      ctx.restore();
+      ctx.font = '16px "Pixelify Sans", sans-serif';
+      ctx.fillStyle = '#e8e2f2';
+      ctx.fillText(b.sub, W / 2, y + 20);
+      ctx.globalAlpha = 1;
     }
   }
 
-  private renderCube(ctx: CanvasRenderingContext2D) {
-    const c = this.cube, t = this.time;
-    const bob = this.bob();
-    const size = c.n * BLOCK;
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.beginPath();
-    ctx.ellipse(CUBE_CX, CUBE_CY + size / 2 + 12, size / 2, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.save();
-    ctx.translate(0, bob);
-    const [kx, ky] = c.center(c.core);
-    if (c.isAlive(c.core)) {
-      const glow = ctx.createRadialGradient(kx, ky, 2, kx, ky, 26 + Math.sin(t * 3) * 3);
-      glow.addColorStop(0, 'rgba(255,120,120,0.55)');
-      glow.addColorStop(1, 'rgba(255,120,120,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(kx - 32, ky - 32, 64, 64);
+  private renderField(ctx: CanvasRenderingContext2D) {
+    const f = this.field, t = this.time;
+    // dunkler Hintergrund = ausgegrabene Stollen
+    ctx.fillStyle = '#16111f';
+    ctx.fillRect(f.left - 2, 0, f.width + 4, f.height + 2);
+    ctx.fillStyle = '#2b2340';
+    ctx.fillRect(f.left - 4, -2, f.width + 8, 2);
+    // Tiefen-Markierungen
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = '6px Silkscreen, monospace';
+    for (let r = 0; r < f.rows; r += 5) {
+      ctx.fillStyle = '#5a4f72';
+      ctx.fillText(`${f.depth0 + r}m`, f.left - 6, r * BLOCK + BLOCK / 2);
     }
-    for (let i = 0; i < c.hp.length; i++) {
-      if (!c.isAlive(i) || !c.built(i)) continue;
-      const x = c.left + (i % c.n) * BLOCK + BLOCK / 2;
-      const y = c.top + Math.floor(i / c.n) * BLOCK + BLOCK / 2;
-      drawSprite(ctx, 'block', c.special[i] || c.ore[i], t, x, y);
-      const f = c.hp[i] / c.maxHp[i];
-      if (f < 0.75) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: f < 0.25 ? 2 : f < 0.5 ? 1 : 0 });
-      if (c.flash[i] > 0) {
-        ctx.globalAlpha = c.flash[i] * 0.55;
+    for (let i = 0; i < f.hp.length; i++) {
+      if (!f.isAlive(i) || !f.built(i)) continue;
+      const x = f.left + f.x(i) * BLOCK + BLOCK / 2;
+      const y = f.y(i) * BLOCK + BLOCK / 2;
+      const sp = f.special[i];
+      const hidden = (sp === 'treasure' || sp === 'ultra') && !f.exposed[i];
+      drawSprite(ctx, 'block', sp && !hidden ? sp : f.ore(i), t, x, y);
+      const fr = f.hp[i] / f.maxHp[i];
+      if (fr < 0.75) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: fr < 0.25 ? 2 : fr < 0.5 ? 1 : 0 });
+      if (f.flash[i] > 0) {
+        ctx.globalAlpha = f.flash[i] * 0.5;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
         ctx.globalAlpha = 1;
       }
-      if (c.special[i] === 'gold' && Math.sin(t * 4 + i) > 0.95) {
+      if (!hidden && (sp === 'gold' || sp === 'treasure' || sp === 'ultra') && Math.sin(t * 4 + i) > 0.93) {
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 3 + ((i * 5) % 7), y - 4, 1, 1);
+        ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
       }
     }
-    if (c.isAlive(c.core) && c.exposed[c.core]) {
-      const f = c.hp[c.core] / c.maxHp[c.core];
-      ctx.fillStyle = '#140f22';
-      ctx.fillRect(kx - 14, ky - 14, 28, 4);
-      ctx.fillStyle = '#ff5f6d';
-      ctx.fillRect(kx - 13, ky - 13, Math.max(0, 26 * f), 2);
+    // Aufbau-Kante leuchtet
+    if (f.appear < 1) {
+      const yy = f.height * (1 - f.appear);
+      ctx.fillStyle = 'rgba(255,230,170,0.35)';
+      ctx.fillRect(f.left, yy - 1, f.width, 2);
     }
-    ctx.restore();
+    void oreAt;
   }
 
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
-    ctx.fillStyle = 'rgba(10,8,20,0.35)';
-    ctx.fillRect(BOARD_LEFT - 4, BOARD_TOP - 6, BOARD_RIGHT - BOARD_LEFT + 8, BIN_BOTTOM - BOARD_TOP + 10);
-    ctx.fillStyle = '#3a2f55';
-    ctx.fillRect(BOARD_LEFT - 4, BOARD_TOP - 6, BOARD_RIGHT - BOARD_LEFT + 8, 1);
+    const L = this.boardLeft, R = this.boardRight;
+    ctx.fillStyle = 'rgba(8,6,14,0.45)';
+    ctx.fillRect(L - 4, this.boardTop - 4, R - L + 8, this.binTop + BIN_H - this.boardTop + 8);
+    ctx.fillStyle = '#2b2340';
+    ctx.fillRect(L - 4, this.boardTop - 4, R - L + 8, 1);
+    ctx.fillRect(L - 4, this.boardTop - 4, 1, this.binTop + BIN_H - this.boardTop + 8);
+    ctx.fillRect(R + 3, this.boardTop - 4, 1, this.binTop + BIN_H - this.boardTop + 8);
+    // Trichter oben
+    const ty = this.boardTop - 30;
+    ctx.fillStyle = '#3a3052';
+    ctx.beginPath();
+    ctx.moveTo(-40, ty - 10); ctx.lineTo(40, ty - 10); ctx.lineTo(20, ty + 6); ctx.lineTo(-20, ty + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = this.dropQueue > 0 ? '#ffe08a' : '#5c4f78';
+    ctx.fillRect(-20, ty + 5, 40, 2);
     for (const p of this.pegs) {
-      const anim = p.type === 1 ? 'gold' : p.type === 2 ? 'split' : p.lit > 0.3 ? 'lit' : 'normal';
+      const bonus = this.st.pegBonus > 0 ? 'bonus' : '';
+      const anim = p.type === 1 ? 'gold' : p.type === 2 ? 'split' : bonus ? (p.lit > 0.3 ? 'bonus_lit' : 'bonus') : p.lit > 0.3 ? 'lit' : 'normal';
       drawSprite(ctx, 'peg', anim, t, p.x, p.y);
-      if (p.type && Math.sin(t * 3 + p.x) > 0.9) {
-        ctx.fillStyle = p.type === 1 ? '#fff3a6' : '#bdf3ff';
-        ctx.fillRect(Math.round(p.x) + 2, Math.round(p.y) - 4, 1, 1);
-      }
-    }
-    // Fächer
-    const st = this.st;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let k = 0; k < BIN_COUNT; k++) {
-      const x0 = BOARD_LEFT + k * BIN_W;
-      const m = BIN_BASE[k] * st.binMult * (k === 0 || k === BIN_COUNT - 1 ? st.edgeMult : 1);
-      const hot = BIN_BASE[k] >= 3;
-      const base = hot ? '#5a3a7a' : BIN_BASE[k] >= 1 ? '#3a2f55' : '#2a2340';
-      ctx.fillStyle = base;
-      ctx.fillRect(Math.round(x0) + 1, BIN_TOP, Math.round(BIN_W) - 2, BIN_BOTTOM - BIN_TOP);
-      if (this.binFlash[k] > 0) {
-        ctx.globalAlpha = this.binFlash[k] * 0.7;
-        ctx.fillStyle = hot ? '#ffe066' : '#ffffff';
-        ctx.fillRect(Math.round(x0) + 1, BIN_TOP, Math.round(BIN_W) - 2, BIN_BOTTOM - BIN_TOP);
+      if (p.lit > 0.5) {
+        ctx.globalAlpha = (p.lit - 0.5) * 0.8;
+        ctx.fillStyle = '#fff6d8';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = '#6a5a8f';
-      ctx.fillRect(Math.round(x0), BIN_TOP - 6, 1, BIN_BOTTOM - BIN_TOP + 6);
-      ctx.font = '7px Silkscreen, monospace';
-      ctx.fillStyle = hot ? '#ffe066' : m >= 1 ? '#ffffff' : '#a99cc8';
-      ctx.fillText('×' + fmt(m), x0 + BIN_W / 2, BIN_TOP + (SHARD_BINS.has(k) ? 8 : 13));
-      if (SHARD_BINS.has(k)) drawSprite(ctx, 'ore', 'shard', t, x0 + BIN_W / 2, BIN_TOP + 19);
     }
-    ctx.fillStyle = '#6a5a8f';
-    ctx.fillRect(BOARD_RIGHT, BIN_TOP - 6, 1, BIN_BOTTOM - BIN_TOP + 6);
-    // Kugeln
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k < this.binCount; k++) {
+      const x0 = L + k * this.binW;
+      const m = this.binMult(k);
+      const hot = this.bins[k] >= 3;
+      const star = k === 1 || k === this.binCount - 2;
+      ctx.fillStyle = hot ? '#463457' : this.bins[k] >= 1 ? '#2f2742' : '#221c31';
+      ctx.fillRect(x0 + 1, this.binTop, this.binW - 2, BIN_H);
+      if (this.binFlash[k] > 0) {
+        const a = this.binFlash[k];
+        const grd = ctx.createLinearGradient(0, this.binTop - 40 * a, 0, this.binTop + BIN_H);
+        grd.addColorStop(0, 'rgba(255,240,200,0)');
+        grd.addColorStop(1, hot ? `rgba(255,220,120,${0.8 * a})` : `rgba(255,255,255,${0.6 * a})`);
+        ctx.fillStyle = grd;
+        ctx.fillRect(x0 + 1, this.binTop - 40 * a, this.binW - 2, BIN_H + 40 * a);
+      }
+      ctx.fillStyle = '#5c4f78';
+      ctx.fillRect(x0, this.binTop - 6, 1, BIN_H + 6);
+      ctx.font = '7px Silkscreen, monospace';
+      ctx.fillStyle = hot ? '#ffe08a' : m >= 1 ? '#ffffff' : '#9c94b2';
+      ctx.fillText('×' + fmt(m), x0 + this.binW / 2, this.binTop + (star ? 8 : 13));
+      if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + this.binW / 2, this.binTop + 19);
+    }
+    ctx.fillStyle = '#5c4f78';
+    ctx.fillRect(R, this.binTop - 6, 1, BIN_H + 6);
     for (const b of this.balls) {
-      const anim = b.kind || b.ore;
-      drawSprite(ctx, 'ball', anim, t, b.x, b.y);
+      // kurzer Schweif
+      const dx = b.x - b.px, dy = b.y - b.py;
+      if (dx * dx + dy * dy > 1) {
+        ctx.strokeStyle = b.kind === 'gold' ? 'rgba(240,208,112,0.45)' : 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(b.x - dx * 2.5, b.y - dy * 2.5);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      drawSprite(ctx, 'ball', b.kind || b.ore, t, b.x, b.y, { smooth: true });
     }
   }
 }

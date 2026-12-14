@@ -22,7 +22,20 @@ export interface Stats {
   goldChance: number;
   bombChance: number;
   shardChance: number;
-  coreMult: number;
+  fieldCols: number;
+  storeCap: number;
+  dropRate: number;
+  fieldRows: number;
+  treasureChance: number;
+  boardRows: number;
+  pegBonus: number;
+  bohrDepth: number;
+  saegWidth: number;
+  sprengRadius: number;
+  blitzCount: number;
+  hammerEvery: number;
+  shinyChance: number;
+  shardMult: number;
   chainChance: number;
   binMult: number;
   edgeMult: number;
@@ -46,6 +59,8 @@ export interface Stats {
 export function computeStats(s: GameState): Stats {
   const L = (id: string) => s.upgrades[id] || 0;
   const C = (id: string) => s.cards[id] || 0;
+  const R = (id: string) => s.relics[id] || 0;
+  const U = (id: string) => s.ultraUps[id] || 0;
 
   const krumel = 3 + L('more') + 2 * C('flink');
   const bohr = C('bohr');
@@ -55,9 +70,9 @@ export function computeStats(s: GameState): Stats {
   const hammer = C('hammer');
   const total = krumel + bohr + saeger + spreng + magier + hammer;
 
-  const dmg = Math.pow(1.25, L('teeth')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total);
+  const dmg = Math.pow(1.25, L('teeth')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg'));
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
-  const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss'));
+  const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
   const critAvg = 1 + critChance * (critMult - 1);
   const weighted = krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer;
@@ -67,7 +82,7 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer,
     dmg,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')),
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder')),
     critChance,
     critMult,
     clickDmg: 3 * Math.pow(1.4, L('hammer')) * (1 + 0.5 * C('goldhammer')),
@@ -78,9 +93,22 @@ export function computeStats(s: GameState): Stats {
     goldChance: 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.01 * (L('bombblk') + C('bombenblock')),
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
-    coreMult: Math.pow(1.5, L('core')),
+    fieldCols: 40 + 4 * L('field'),
+    fieldRows: 24 + 2 * L('field'),
+    storeCap: Math.round(60 * Math.pow(1.5, L('store'))),
+    dropRate: 12 * Math.pow(1.3, L('droprate')),
+    treasureChance: 0.012,
+    boardRows: 8 + L('boardrows'),
+    pegBonus: 0.01 * L('peghit'),
+    bohrDepth: 2 + L('bohrtief'),
+    saegWidth: 1 + L('saegbreit'),
+    sprengRadius: 1 + L('sprengrad'),
+    blitzCount: 5 + 2 * L('blitzzahl'),
+    hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
+    shinyChance: 0.01 * Math.pow(2, U('u_shiny')),
+    shardMult: 1 + 0.1 * R('kompass'),
     chainChance: Math.min(0.8, 0.08 * C('kette')),
-    binMult: Math.pow(1.2, L('bins')),
+    binMult: Math.pow(1.2, L('bins')) * (1 + 0.08 * R('nagel')),
     edgeMult: 1 + 0.5 * L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),
     splitPegs: L('splitpeg') + C('teiler'),
@@ -91,11 +119,11 @@ export function computeStats(s: GameState): Stats {
     bombBall: Math.min(0.5, 0.03 * C('bombenkugel')),
     bounceBall: Math.min(0.5, 0.05 * C('springkugel')),
     packDiscount: Math.pow(0.93, L('packcost')),
-    cardsPerPack: 3 + L('bigpack'),
+    cardsPerPack: 3 + L('bigpack') + U('u_pack'),
     luck: 0.15 * L('luck') + 0.2 * C('klee'),
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams'),
-    oreMult: 1 + 0.5 * C('schatz'),
+    oreMult: (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')),
     dps,
   };
 }

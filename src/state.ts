@@ -1,13 +1,9 @@
 // Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
 
 export const SAVE_KEY = 'kruemelbruch-save';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-export interface CubeSave {
-  index: number;      // wievielter Würfel (0 = erster)
-  hp: number[];       // Rest-HP je Block, -1 = abgebaut
-  special: string[];  // '' | 'gold' | 'bomb' | 'shard'
-}
+import type { FieldSave } from './world/field';
 
 export interface GameState {
   version: number;
@@ -17,8 +13,12 @@ export interface GameState {
   packsOpened: number;
   upgrades: Record<string, number>;
   cards: Record<string, number>;
-  cube: CubeSave | null;
-  totals: { ore: number; blocks: number; cubes: number; clicks: number; balls: number; playSec: number };
+  field: FieldSave | null;
+  store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
+  ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
+  ultraUps: Record<string, number>;
+  relics: Record<string, number>;     // Fundstücke
+  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
@@ -34,8 +34,12 @@ export function newState(): GameState {
     packsOpened: 0,
     upgrades: {},
     cards: {},
-    cube: null,
-    totals: { ore: 0, blocks: 0, cubes: 0, clicks: 0, balls: 0, playSec: 0 },
+    field: null,
+    store: { n: 0, value: 0 },
+    ultra: 0,
+    ultraUps: {},
+    relics: {},
+    totals: { ore: 0, blocks: 0, layers: 0, clicks: 0, balls: 0, playSec: 0, maxDepth: 0, shinies: 0 },
     oreRate: 0,
     shardRate: 0,
     lastSave: Date.now(),
@@ -56,7 +60,11 @@ export function deserialize(raw: string): GameState | null {
     const s: GameState = { ...base, ...data, totals: { ...base.totals, ...(data.totals || {}) } };
     s.upgrades = { ...(data.upgrades || {}) };
     s.cards = { ...(data.cards || {}) };
-    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave'] as const) {
+    s.ultraUps = { ...(data.ultraUps || {}) };
+    s.relics = { ...(data.relics || {}) };
+    s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
+    if (!data.field || typeof data.field !== 'object') s.field = null;
+    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
       if (typeof s[k] !== 'number' || !isFinite(s[k])) s[k] = base[k];
     }
     s.version = SAVE_VERSION;

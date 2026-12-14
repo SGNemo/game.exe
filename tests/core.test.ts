@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { fmt } from '../src/format';
+import { computeOffline, deserialize, newState, serialize } from '../src/state';
+import { bulkCost, UPGRADES, upgradeCost } from '../src/data/upgrades';
+import { CARDS, packCost, rollCard } from '../src/data/cards';
+import { computeStats } from '../src/stats';
+import { Field, hpAt, valueAt } from '../src/world/field';
+
+describe('Zahlen-Format', () => {
+  it('kürzt große Zahlen', () => {
+    expect(fmt(5)).toBe('5');
+    expect(fmt(999)).toBe('999');
+    expect(fmt(1234)).toBe('1,23K');
+    expect(fmt(2_500_000)).toBe('2,5Mio');
+    expect(fmt(1e60)).toMatch(/e60$/);
+  });
+});
+
+describe('Spielstand', () => {
+  it('übersteht Speichern und Laden', () => {
+    const s = newState();
+    s.ore = 123.5;
+    s.upgrades.more = 3;
+    s.store = { n: 4, value: 10 };
+    const back = deserialize(serialize(s))!;
+    expect(back.ore).toBe(123.5);
+    expect(back.upgrades.more).toBe(3);
+    expect(back.store.n).toBe(4);
+  });
+  it('ergänzt fehlende Felder alter Spielstände', () => {
+    const back = deserialize(JSON.stringify({ ore: 5, cube: { index: 1 } }))!;
+    expect(back.field).toBeNull();
+    expect(back.relics).toEqual({});
+    expect(back.store).toEqual({ n: 0, value: 0 });
+  });
+  it('lehnt Unsinn ab', () => {
+    expect(deserialize('kein json')).toBeNull();
+  });
+  it('rechnet Offline-Fortschritt mit Deckel', () => {
+    const s = newState();
+    s.oreRate = 10;
+    s.lastSave = 0;
+    const r = computeOffline(s, 10 * 3600 * 1000, 4, 0.5);
+    expect(r.seconds).toBe(4 * 3600);
+    expect(r.ore).toBe(10 * 4 * 3600 * 0.5);
+    expect(r.giftPacks).toBe(3);
+  });
+});
+
+describe('Upgrades und Karten', () => {
+  it('Kosten steigen und Max-Stufen greifen', () => {
+    for (const u of UPGRADES) expect(upgradeCost(u, 1)).toBeGreaterThan(upgradeCost(u, 0));
+    const bite = UPGRADES.find(u => u.id === 'bite')!;
+    expect(bulkCost(bite, bite.max!, 1e300, 10).n).toBe(0);
+  });
+  it('mindestens 20 Upgrades und eindeutige IDs', () => {
+    expect(UPGRADES.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(UPGRADES.map(u => u.id)).size).toBe(UPGRADES.length);
+    expect(new Set(CARDS.map(c => c.id)).size).toBe(CARDS.length);
+  });
+  it('Pack-Kosten wachsen', () => {
+    expect(packCost(10, 1)).toBeGreaterThan(packCost(0, 1));
+  });
+  it('Karten ziehen liefert gültige Karten', () => {
+    for (let i = 0; i < 200; i++) expect(CARDS).toContain(rollCard(0.5));
+  });
+  it('Werte sind endlich', () => {
+    const s = newState();
+    for (const u of UPGRADES) s.upgrades[u.id] = u.max ?? 50;
+    for (const c of CARDS) s.cards[c.id] = 5;
+    const st = computeStats(s);
+    for (const [k, v] of Object.entries(st)) expect(Number.isFinite(v), k).toBe(true);
+  });
+});
+
+describe('Feld', () => {
+  it('tiefer ist härter', () => {
+    expect(hpAt(20)).toBeGreaterThan(hpAt(0));
+    expect(hpAt(20) / hpAt(0)).toBeGreaterThan(valueAt(20) / valueAt(0));
+  });
+  it('legt Blöcke frei, wenn Nachbarn wegfallen', () => {
+    const f = new Field(5, 5, 0, 0);
+    const mid = 2 * 5 + 2;
+    expect(f.exposed[mid]).toBe(false);
+    f.kill(1 * 5 + 2);
+    expect(f.exposed[mid]).toBe(true);
+    expect(f.alive).toBe(24);
+  });
+  it('wächst, ohne Fortschritt zu verlieren', () => {
+    const f = new Field(4, 3, 0, 0);
+    f.kill(0);
+    f.resize(8, 5, { gold: 0, bomb: 0, shard: 0, treasure: 0 });
+    expect(f.cols).toBe(8);
+    expect(f.rows).toBe(5);
+    expect(f.isAlive(2)).toBe(false); // alter Block 0 sitzt jetzt 2 Spalten weiter rechts
+    expect(f.alive).toBe(8 * 5 - 1);
+  });
+  it('speichert und lädt', () => {
+    const f = new Field(6, 4, 2, 48);
+    f.kill(3);
+    const g = new Field(6, 4, 2, 48, undefined, f.toSave());
+    expect(g.isAlive(3)).toBe(false);
+    expect(g.depth(0)).toBe(48);
+  });
+});

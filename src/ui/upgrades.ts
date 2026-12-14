@@ -23,7 +23,7 @@ export class UpgradePanel {
 
   private visibleDefs() {
     const s = this.game.s;
-    return UPGRADES.filter(u => s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0);
+    return UPGRADES.filter(u => (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0));
   }
 
   private rebuild(initial = false) {

@@ -169,11 +169,13 @@ const DEFS: Record<string, Def> = {
 const FALLBACK_TINT: Record<string, string> = {
   gold: '#ffcd3c', split: '#6fe0ff', magnet: '#ff5f6d', bomb: '#3b3550', bounce: '#7dff9a',
   copper: '#d9844a', crystal: '#55d0e6', stardust: '#9a6cf0', core: '#ff5f6d', shard: '#ff8fd0', lit: '#fff3a0',
+  hardstone: '#4a4660', obsidian: '#231c30', treasure: '#f0d070', ultra: '#b6f0ff', relic: '#f0d070', bonus: '#f2a65a', bonus_lit: '#ffd9a0',
 };
 
 export const sheets: Record<string, Sheet> = {};
 const WORKER_PLACEHOLDER: Record<string, string> = {
   krumel_bohrer: '#8fd3ff', krumel_saeger: '#9fe3a0', krumel_sprenger: '#ff6b5e', krumel_blitzer: '#d59bff', krumel_hammer: '#ffd166',
+  krumel_shiny: '#fff0a0', krumel_bohrer_shiny: '#fff0a0', krumel_saeger_shiny: '#fff0a0', krumel_sprenger_shiny: '#fff0a0', krumel_blitzer_shiny: '#fff0a0', krumel_hammer_shiny: '#fff0a0',
 };
 
 function paintPlaceholder(d: Def): HTMLCanvasElement {
@@ -234,7 +236,8 @@ export async function loadAssets(): Promise<string[]> {
     DEFS[name] = { ...DEFS.krumel, file: name + '.png' };
   }
   const loaded: string[] = [];
-  await Promise.all(Object.entries(DEFS).map(async ([name, d]) => {
+  const optional: Record<string, Def> = { explosion: { file: 'explosion.png', frameW: 32, frameH: 32, frames: 1, paint: () => {}, animations: { boom: { frames: [0], fps: 12 } } } };
+  await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;
     const file = (m && typeof m.file === 'string' ? m.file : d.file).replace(/^sprites\//, '');
     const img = await fetchImage(`./sprites/${file}`);
@@ -267,7 +270,7 @@ function tinted(name: string, sh: Sheet, tint: string): CanvasImageSource {
   return c;
 }
 
-export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number }
+export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number; smooth?: boolean }
 
 /** Zeichnet ein Sprite mittig auf (x, y). time in Sekunden für Animationen. */
 export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: string, time: number, x: number, y: number, o: DrawOpts = {}) {
@@ -285,7 +288,8 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
   const w = sh.frameW * s, h = sh.frameH * s;
   const sx = (fi % sh.cols) * sh.frameW;
   const sy = Math.floor(fi / sh.cols) * sh.frameH;
-  const dx = Math.round(x - w / 2), dy = Math.round(y - h / 2);
+  // bewegte Figuren (smooth) nicht auf ganze Welt-Pixel runden, sonst ruckeln sie beim Reinzoomen
+  const dx = o.smooth ? x - w / 2 : Math.round(x - w / 2), dy = o.smooth ? y - h / 2 : Math.round(y - h / 2);
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
   if (o.flip) {
     ctx.save();

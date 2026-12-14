@@ -1,7 +1,7 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
 import { fmt, pct } from '../format';
 
-export type UpgradeGroup = 'Krümel' | 'Klicken' | 'Würfel' | 'Nagelbrett' | 'Packs' | 'Offline';
+export type UpgradeGroup = 'Krümel' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline';
 
 export interface UpgradeDef {
   id: string;
@@ -12,6 +12,8 @@ export interface UpgradeDef {
   max?: number;
   /** sichtbar ab so viel insgesamt gesammeltem Erz */
   unlockOre: number;
+  /** nur sichtbar, wenn man diese Karte (Arbeiter-Art) besitzt */
+  needCard?: string;
   /** Wirkung bei Stufe lvl, als kurzer Text */
   effect: (lvl: number) => string;
 }
@@ -44,17 +46,36 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'clickdps', name: 'Krümel-Kraft', group: 'Klicken', baseCost: 1500, growth: 3.0, max: 10, unlockOre: 1000,
     effect: l => `Klicks +${pct(0.02 * l)} des Schwarm-Schadens pro Sekunde` },
   // Würfel
-  { id: 'veins', name: 'Reiche Adern', group: 'Würfel', baseCost: 80, growth: 2.6, unlockOre: 50,
+  { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 2.6, unlockOre: 50,
     effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
-  { id: 'goldblk', name: 'Gold-Blöcke', group: 'Würfel', baseCost: 300, growth: 1.9, max: 12, unlockOre: 200,
+  { id: 'goldblk', name: 'Gold-Blöcke', group: 'Feld', baseCost: 300, growth: 1.9, max: 12, unlockOre: 200,
     effect: l => `${pct(0.01 * l)} der Blöcke sind Gold (×10 Wert)` },
-  { id: 'bombblk', name: 'Bomben-Blöcke', group: 'Würfel', baseCost: 900, growth: 2, max: 10, unlockOre: 600,
+  { id: 'bombblk', name: 'Bomben-Blöcke', group: 'Feld', baseCost: 900, growth: 2, max: 10, unlockOre: 600,
     effect: l => `${pct(0.01 * l)} der Blöcke sprengen Risse in ihre Nachbarn` },
-  { id: 'shardblk', name: 'Splitter-Blöcke', group: 'Würfel', baseCost: 500, growth: 2.5, max: 5, unlockOre: 400,
+  { id: 'shardblk', name: 'Splitter-Blöcke', group: 'Feld', baseCost: 500, growth: 2.5, max: 5, unlockOre: 400,
     effect: l => `${pct(0.01 * l)} der Blöcke geben 2 Pack-Splitter` },
-  { id: 'core', name: 'Kernsprenger', group: 'Würfel', baseCost: 2000, growth: 3, unlockOre: 1500,
-    effect: l => `Schaden am Kern ${x(Math.pow(1.5, l))}` },
+  { id: 'field', name: 'Größeres Feld', group: 'Feld', baseCost: 400, growth: 3.2, max: 14, unlockOre: 250,
+    effect: l => `Feld ${40 + 4 * l} × ${24 + 2 * l} Blöcke` },
+  { id: 'store', name: 'Kugel-Speicher', group: 'Nagelbrett', baseCost: 120, growth: 2.2, max: 20, unlockOre: 40,
+    effect: l => `speichert ${fmt(Math.round(60 * Math.pow(1.5, l)))} Kugeln` },
+  { id: 'droprate', name: 'Schneller Einwurf', group: 'Nagelbrett', baseCost: 200, growth: 2.3, max: 10, unlockOre: 120,
+    effect: l => `${fmt(12 * Math.pow(1.3, l))} Kugeln pro Sekunde` },
+  // Spezial-Krümel (erst sichtbar, wenn man die Arbeiter-Art gezogen hat)
+  { id: 'bohrtief', name: 'Längerer Bohrer', group: 'Spezial-Krümel', baseCost: 300, growth: 2.6, max: 6, unlockOre: 0, needCard: 'bohr',
+    effect: l => `Bohrer bohren ${2 + l} Blöcke tief` },
+  { id: 'saegbreit', name: 'Breitere Säge', group: 'Spezial-Krümel', baseCost: 600, growth: 2.8, max: 5, unlockOre: 0, needCard: 'saeger',
+    effect: l => `Säger treffen ${1 + l} Blöcke je Seite` },
+  { id: 'sprengrad', name: 'Größere Bomben', group: 'Spezial-Krümel', baseCost: 900, growth: 5, max: 2, unlockOre: 0, needCard: 'spreng',
+    effect: l => `Bomben treffen ${3 + 2 * l}×${3 + 2 * l} Blöcke` },
+  { id: 'blitzzahl', name: 'Kettenblitz', group: 'Spezial-Krümel', baseCost: 1500, growth: 2.7, max: 8, unlockOre: 0, needCard: 'magier',
+    effect: l => `${5 + 2 * l} Blitze pro Zauber` },
+  { id: 'hammertakt', name: 'Schwerer Hammer', group: 'Spezial-Krümel', baseCost: 3000, growth: 3, max: 6, unlockOre: 0, needCard: 'hammer',
+    effect: l => `Riesenschlag alle ${fmt(6 * Math.pow(0.85, l))} s` },
   // Nagelbrett
+  { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 2.6, max: 12, unlockOre: 150,
+    effect: l => `${8 + l} Reihen Nägel` },
+  { id: 'peghit', name: 'Bumper-Nägel', group: 'Nagelbrett', baseCost: 300, growth: 2.4, max: 25, unlockOre: 200,
+    effect: l => `jeder Nagel-Treffer +${pct(0.01 * l)} Kugel-Wert` },
   { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 2.8, unlockOre: 60,
     effect: l => `alle Fächer ${x(Math.pow(1.2, l))}` },
   { id: 'edge', name: 'Rand-Jackpot', group: 'Nagelbrett', baseCost: 350, growth: 3.0, unlockOre: 250,
@@ -66,7 +87,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'extraball', name: 'Kugel-Regen', group: 'Nagelbrett', baseCost: 800, growth: 2, max: 10, unlockOre: 700,
     effect: l => `${pct(0.05 * l)} Chance auf eine Extra-Kugel` },
   { id: 'shardbin', name: 'Splitter-Fächer', group: 'Nagelbrett', baseCost: 450, growth: 2.2, max: 9, unlockOre: 350,
-    effect: l => `★-Fächer geben ${1 + l} Splitter (8 % Chance)` },
+    effect: l => `★-Fächer geben ${1 + l} Splitter (20 % Chance)` },
   // Packs
   { id: 'packcost', name: 'Pack-Rabatt', group: 'Packs', baseCost: 700, growth: 2.3, max: 10, unlockOre: 500,
     effect: l => `Packs kosten ${pct(Math.pow(0.93, l))} Splitter` },

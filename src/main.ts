@@ -1,20 +1,21 @@
 import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
+import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
 import { computeOffline, exportSave, importSave, loadLocal, newState, saveLocal, SAVE_KEY, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
-import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
+import { openTreasureMenu } from './ui/treasure';
 import { UpgradePanel } from './ui/upgrades';
 import { Game } from './world/game';
-import { H, W } from './world/layout';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const OFFLINE_MIN_SEC = 60;
 
 let game: Game;
 let panel: UpgradePanel;
+let resetting = false;
 
 function applyOffline(s: GameState, now: number) {
   const st = computeStats(s);
@@ -36,10 +37,11 @@ function applyOffline(s: GameState, now: number) {
     </div>
     ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="primary" id="ok">Weiter</button></div>`);
-  document.getElementById('ok')!.addEventListener('click', closeModal);
+  $('ok').addEventListener('click', closeModal);
 }
 
 function settings() {
+  const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
     <h3>Spielstand</h3>
@@ -48,25 +50,26 @@ function settings() {
     <textarea id="code" placeholder="Hier einen Spielstand-Code einfügen"></textarea>
     <div class="row" style="margin-top:8px"><button id="imp">Code laden</button><span id="impmsg"></span></div>
     <h3>Statistik</h3>
-    <p>Spielzeit ${fmtTime(game.s.totals.playSec)} · ${fmt(game.s.totals.ore)} Erz gesammelt · ${fmt(game.s.totals.blocks)} Blöcke · ${game.s.totals.cubes} Würfel · ${fmt(game.s.totals.clicks)} Klicks · ${game.s.packsOpened} Packs</p>
+    <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
     <h3>Neu anfangen</h3>
     <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
   const code = p.querySelector<HTMLTextAreaElement>('#code')!;
-  p.querySelector('#exp')!.addEventListener('click', async () => {
-    game.saveCube();
+  $('exp').addEventListener('click', async () => {
+    game.saveField();
     code.value = exportSave(game.s);
     code.select();
     try { await navigator.clipboard.writeText(code.value); $('expmsg').textContent = 'Kopiert!'; } catch { $('expmsg').textContent = 'Markiert, bitte selbst kopieren.'; }
   });
-  p.querySelector('#imp')!.addEventListener('click', () => {
+  $('imp').addEventListener('click', () => {
     const s = importSave(code.value);
     if (!s) { $('impmsg').textContent = 'Der Code ist ungültig.'; return; }
     s.lastSave = Date.now();
     saveLocal(s);
+    resetting = true;
     location.reload();
   });
   let armed = false;
-  p.querySelector('#reset')!.addEventListener('click', () => {
+  $('reset').addEventListener('click', () => {
     if (!armed) { armed = true; $('resetmsg').textContent = 'Sicher? Nochmal tippen zum Löschen.'; $('reset').textContent = 'Ja, wirklich löschen'; return; }
     try { localStorage.removeItem(SAVE_KEY); } catch { /* egal */ }
     resetting = true;
@@ -74,25 +77,15 @@ function settings() {
   });
 }
 
-let resetting = false;
 function save() {
   if (resetting) return;
-  game.saveCube();
+  game.saveField();
   saveLocal(game.s);
 }
 
-function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
-  const stage = $('stage');
-  const dpr = window.devicePixelRatio || 1;
-  let scale = Math.min(stage.clientWidth / W, (stage.clientHeight - 8) / H);
-  if (scale >= 2) scale = Math.floor(scale * dpr) / dpr; // möglichst ganzzahlige Pixel
-  canvas.style.width = Math.floor(W * scale) + 'px';
-  canvas.style.height = Math.floor(H * scale) + 'px';
-  canvas.width = Math.floor(W * scale * dpr);
-  canvas.height = Math.floor(H * scale * dpr);
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  return scale;
+function center(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
 async function start() {
@@ -108,25 +101,62 @@ async function start() {
 
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
-  const pk = spriteCanvas('pack', 'closed', 1);
-  $('ico-pack').appendChild(pk);
+  $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
+  $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
 
+  // Vollbild-Canvas, scharf auf jedem Bildschirm
   const canvas = $<HTMLCanvasElement>('game');
   const ctx = canvas.getContext('2d')!;
-  let scale = fitCanvas(canvas, ctx);
-  new ResizeObserver(() => { scale = fitCanvas(canvas, ctx); }).observe($('stage'));
+  function fit() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
+    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : 340;
+    game.setView(w - side, h);
+    game.hudTargets.ore = center($('ore'));
+    game.hudTargets.shard = center($('shardtxt'));
+    game.hudTargets.store = center($('drop'));
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  if (window.innerWidth <= 820) document.body.classList.add('collapsed');
+  $('sidetoggle').addEventListener('click', () => { document.body.classList.toggle('collapsed'); setTimeout(fit, 260); fit(); });
 
-  let clicks = 0;
+  // Eingabe: Tippen = Schlag, Ziehen = Kamera verschieben, Mausrad = Zoom
+  let down: { x: number; y: number; moved: boolean; id: number } | null = null;
   canvas.addEventListener('pointerdown', e => {
-    const r = canvas.getBoundingClientRect();
-    game.click((e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
-    if (++clicks === 5) $('hint').style.opacity = '0';
+    down = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+    canvas.setPointerCapture(e.pointerId);
+    game.userActed();
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); game.zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
-  $('zin').addEventListener('click', () => game.zoomBy(1.25));
-  $('zout').addEventListener('click', () => game.zoomBy(0.8));
+  canvas.addEventListener('pointermove', e => {
+    if (!down || down.id !== e.pointerId) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (!down.moved && Math.hypot(dx, dy) > 6) { down.moved = true; canvas.classList.add('drag'); }
+    if (down.moved) { game.pan(dx, dy); down.x = e.clientX; down.y = e.clientY; game.userActed(); }
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (down && !down.moved) game.click(e.clientX, e.clientY);
+    down = null;
+    canvas.classList.remove('drag');
+  });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
+  $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
+  $('zall').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 100); });
+  $('full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
+  $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-settings').addEventListener('click', settings);
+  $('drop').addEventListener('click', () => { game.dropAll(); });
+  window.addEventListener('keydown', e => { if (e.key === ' ' && !isModalOpen()) { e.preventDefault(); game.dropAll(); } });
 
   // Speichern
   setInterval(save, 10000);
@@ -135,19 +165,15 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { save(); hiddenAt = Date.now(); }
     else if (hiddenAt) {
-      // Tab war im Hintergrund: wie Offline-Zeit werten
       if (!isModalOpen()) applyOffline(game.s, Date.now());
       hiddenAt = 0;
     }
   });
 
-  // HUD
   const oreEl = $('ore'), rateEl = $('rate');
-  let lastOre = -1;
   function hud() {
     const s = game.s;
-    const o = fmt(s.ore);
-    if (o !== oreEl.textContent) oreEl.textContent = o;
+    oreEl.textContent = fmt(s.ore);
     oreEl.classList.toggle('pulse', game.hudPulse.ore > 0.5);
     rateEl.textContent = fmt(s.oreRate) + '/s';
     const { have, cost } = game.packProgress();
@@ -156,14 +182,21 @@ async function start() {
     const pc = $('packcount');
     pc.hidden = s.packs <= 0;
     pc.textContent = String(s.packs);
-    const c = game.cube;
-    $('cubename').textContent = `Würfel ${c.index + 1}`;
-    $('cubeleft').textContent = c.appear < 1 ? 'baut sich auf …' : `${c.alive} Blöcke übrig`;
-    if (Math.abs(s.ore - lastOre) > 0 || true) panel.update();
-    lastOre = s.ore;
+    const uc = $('ultracount');
+    uc.hidden = s.ultra <= 0;
+    uc.textContent = String(s.ultra);
+    const f = game.field;
+    $('fieldname').textContent = `Ebene ${f.layer + 1} · ${f.depth0} m tief`;
+    $('fieldleft').textContent = f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`;
+    const cap = game.st.storeCap;
+    $('dropn').textContent = fmt(s.store.n);
+    $('dropval').textContent = s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`;
+    $('dropfill').style.width = Math.min(100, (s.store.n / cap) * 100) + '%';
+    $('drop').classList.toggle('full', s.store.n >= cap);
+    $('camhint').classList.toggle('on', !!game.follow);
+    panel.update();
   }
 
-  // Hauptschleife mit festem Zeitschritt
   const STEP = 1 / 60;
   let acc = 0;
   let last = performance.now();
@@ -183,7 +216,7 @@ async function start() {
   }
   hud();
   requestAnimationFrame(frame);
-  // zum Testen in der Konsole / für automatische Tests
+  // zum Testen in der Konsole und für automatische Tests
   Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel } });
 }
 

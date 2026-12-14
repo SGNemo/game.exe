@@ -50,7 +50,7 @@ export const CARDS: CardDef[] = [
   { id: 'magier', name: 'Blitzer-Krümel', rarity: 'epic', kind: 'Krümel-Art',
     effect: l => `${l} Blitzer, Blitze auf 5 Blöcke irgendwo`, icon: wicon('magier') },
   { id: 'hammer', name: 'Hammer-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
-    effect: l => `${l} Hammer, Riesenschlag zerstört Blöcke sofort`, icon: wicon('hammer', 'mine') },
+    effect: l => `${l} Hammer, Riesenschlag mit 40× Schaden`, icon: wicon('hammer', 'mine') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
@@ -114,5 +114,5 @@ export function rollCard(luck: number, rnd: () => number = Math.random): CardDef
 }
 
 export function packCost(opened: number, discount: number): number {
-  return Math.max(3, Math.ceil(12 * Math.pow(1.18, opened) * discount));
+  return Math.max(3, Math.ceil(10 * Math.pow(1.12, opened) * discount));
 }

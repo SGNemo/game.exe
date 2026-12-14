@@ -4,41 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Krümelbruch</title>
-<meta name="claude:search" content="Krümelbruch ist ein Idle- und Incremental-Spiel im Pixel-Look. Ein Schwarm kleiner Krümel baut automatisch einen riesigen Würfel ab, die Blöcke fallen als Kugeln durch ein Nagelbrett (Plinko) und werden zu Erz. Mit Erz kauft man Upgrades, Booster-Packs bringen Karten mit neuen Krümel-Arten und Effekten.">
+<meta name="claude:search" content="Krümelbruch ist ein Idle- und Incremental-Spiel im Pixel-Look. Ein Schwarm kleiner Krümel baut automatisch ein riesiges Blockfeld ab, die Blöcke werden als Kugeln gesammelt und per Knopf durch ein Nagelbrett (Plinko) geworfen, das Erz bringt. Mit Erz kauft man Upgrades, Booster-Packs bringen Karten mit neuen Krümel-Arten, im Feld liegen Fundstücke und Ultra-Punkte.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
 </head>
 <body>
-<div id="app">
-  <main id="stage">
-    <canvas id="game" aria-label="Spielfeld: Würfel und Nagelbrett"></canvas>
-    <div id="hud">
-      <div class="res ore"><span class="ico" id="ico-ore"></span><b id="ore">0</b><small id="rate">0/s</small></div>
-      <div class="res shard"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span>
-        <span class="bar"><i id="shardbar"></i></span></div>
+<main id="stage">
+  <canvas id="game" aria-label="Spielfeld: Blockfeld und Nagelbrett"></canvas>
+  <div id="hud">
+    <div class="res ore"><span class="ico" id="ico-ore"></span><b id="ore">0</b><small id="rate">0/s</small></div>
+    <div class="res shard"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span><span class="bar"><i id="shardbar"></i></span></div>
+    <div class="row">
+      <button id="btn-packs" class="big"><span class="ico" id="ico-pack"></span>Packs<em id="packcount" hidden>0</em></button>
+      <button id="btn-treasure" class="big"><span class="ico" id="ico-ultra"></span>Schätze<em id="ultracount" hidden>0</em></button>
     </div>
-    <div id="cubeinfo"><span id="cubename">Würfel 1</span><span id="cubeleft"></span></div>
-    <div id="zoom">
+  </div>
+  <div id="topright">
+    <div id="fieldinfo"><span id="fieldname">Ebene 1</span><span id="fieldleft"></span></div>
+    <div class="row">
       <button id="zin" title="Reinzoomen" aria-label="Reinzoomen">+</button>
       <button id="zout" title="Rauszoomen" aria-label="Rauszoomen">−</button>
+      <button id="zall" title="Ganze Szene" aria-label="Ganze Szene">▣</button>
+      <button id="full" title="Vollbild" aria-label="Vollbild">⛶</button>
+      <button id="btn-settings" title="Einstellungen" aria-label="Einstellungen">⚙</button>
     </div>
-    <div id="menu">
-      <button id="btn-packs" class="big"><span class="ico" id="ico-pack"></span>Packs<em id="packcount" hidden>0</em></button>
-      <button id="btn-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>
-    </div>
-    <p id="hint">Tipp auf den Würfel, um selbst zuzuschlagen.</p>
-  </main>
+    <p id="camhint">Kamera folgt einem Krümel</p>
+  </div>
+  <button id="drop"><span class="fill" id="dropfill"></span><span class="lbl"><b id="dropn">0</b> Kugeln einwerfen</span><small id="dropval"></small></button>
   <aside id="side">
-    <header>
-      <h2>Upgrades</h2>
-      <div id="buymode" role="group" aria-label="Kaufmenge">
-        <button data-n="1">×1</button><button data-n="10">×10</button><button data-n="0">Max</button>
-      </div>
-    </header>
-    <div id="upgrades"></div>
+    <button id="sidetoggle" aria-label="Upgrades ein- oder ausklappen">Upgrades</button>
+    <div id="sidebody">
+      <header>
+        <div id="buymode" role="group" aria-label="Kaufmenge">
+          <button data-n="1">×1</button><button data-n="10">×10</button><button data-n="0">Max</button>
+        </div>
+      </header>
+      <div id="upgrades"></div>
+    </div>
   </aside>
-</div>
+</main>
 
 <div id="overlay" hidden>
   <div id="panel" role="dialog" aria-modal="true"></div>
