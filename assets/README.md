@@ -11,18 +11,22 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 
 | Datei | Frame | Animationen / Varianten |
 |---|---|---|
-| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine, cheer, fall, sleep, look (15 Frames; Arten: bohrer, saeger, sprenger, blitzer, hammer) |
+| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine, cheer, fall, sleep, look (Arten: bohrer, saeger, sprenger, blitzer, hammer) |
 | krumel_shiny.png, krumel_<art>_shiny.png | 16×16 | wie oben, Perlmutt-Teig mit Glitzer |
-| block.png | 16×16 | stone, copper, crystal, stardust, core, gold, bomb, shard, hardstone, obsidian, treasure, ultra |
-| block_crack.png | 16×16 | crack (3 Stufen, Overlay) |
+| block.png | 16×16 | stone, hardstone, obsidian (je 3 Varianten, fps 0 = zufällig wählen); copper, crystal, gold, stardust, shard jeweils mit _poor und _rich; core, bomb, laser, treasure, ultra |
+| block_giga.png | 32×32 | stone, hardstone, obsidian, copper, crystal, gold, stardust, shard |
+| block_crack.png / block_giga_crack.png | 16×16 / 32×32 | crack (4 Stufen, Overlay) |
 | ball.png | 8×8 | wie block |
 | peg.png | 6×6 | normal, lit, bonus, bonus_lit |
 | ore.png | 8×8 | stone, copper, crystal, stardust, shard, relic, ultra |
-| relic.png | 12×12 | chest, fossil, gear (Fundstücke) |
-| ultra.png | 10×10 | shine (Ultra-Punkt, 4 Frames) |
+| relic.png | 16×16 | chest, fossil, gear (je 2 Frames, leuchtend) |
+| ultra.png | 14×14 | shine (4 Frames, leuchtend) |
 | explosion.png | 24×24 | boom (6 Frames) |
-| pack.png | 32×44 | closed, tear, open, opening |
-| card_frame.png | 40×56 | common, rare, epic, legendary |
+| laser_beam.png | 16×8 | beam (kachelbar, 3 Frames) |
+| torch.png | 8×16 | burn |
+| rays.png | 48×48 | spin (Lichtstrahlen fürs Pack) |
+| pack.png | 32×44 | closed, shine, tear, open, opening |
+| card_frame.png / card_back.png | 40×56 | common, rare, epic, legendary / back |
 
 Die Grafik wird per Skript erzeugt: `python3 tools/make_sprites.py`
 (braucht Pillow). Die animierte Stilprobe baut `python3 tools/build_preview.py`

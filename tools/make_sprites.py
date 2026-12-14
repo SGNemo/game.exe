@@ -5,7 +5,9 @@ damit Farben und Formen jederzeit angepasst werden koennen.
 Aufruf:  python3 tools/make_sprites.py   (schreibt nach assets/)
 """
 import json
+import math
 import os
+import random
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "assets")
@@ -13,73 +15,83 @@ OUT = os.path.join(ROOT, "sprites")
 
 # ---------------------------------------------------------------- Palette
 PALETTE = {
-    # Grundtoene: gedaempft, wenig Saettigung
-    "outline": "#241f2b",
-    "white": "#eae4d9",
-    "night": "#2a2d36",
-    "paper": "#e3dccf",
-    "paper_lo": "#c4baa8",
-    # Kruemel-Teig (Grundarbeiter)
-    "crumb_hi": "#e6cfa8",
-    "crumb": "#c9a877",
-    "crumb_lo": "#9a7a52",
+    # Cozy-Neon: dunkles Lila als Grund, Neon-Akzente fuer Erze, warmes Fackellicht
+    "outline": "#120c1c",
+    "white": "#f6ecff",
+    "night": "#1d1530",
+    "bg": "#160f26",
+    "paper": "#2c2245",
+    "paper_lo": "#1f1834",
+    # Kruemel-Teig (warm, damit sie im Dunkeln gemuetlich wirken)
+    "crumb_hi": "#f0cf9e",
+    "crumb": "#cf9f6c",
+    "crumb_lo": "#93683f",
     "cheek": "#b98a68",
-    # weitere Teigsorten fuer Arbeiter-Arten
-    "toast_hi": "#c99c6c",
-    "toast": "#a07648",
-    "toast_lo": "#6e5034",
-    "pale_hi": "#efe8d8",
-    "pale": "#d3c6aa",
-    "pale_lo": "#a3947a",
-    "choco_hi": "#9c7b63",
-    "choco": "#77594a",
-    "choco_lo": "#4f3b33",
-    "sage_hi": "#c3c9ab",
-    "sage": "#99a080",
-    "sage_lo": "#6d745c",
-    "dusk_hi": "#bcc0cb",
-    "dusk": "#9196a4",
-    "dusk_lo": "#686d7b",
-    # Materialien
-    "stone_hi": "#a9adb5",
-    "stone": "#80858f",
-    "stone_lo": "#5d616c",
-    "stone_dk": "#3d404a",
-    "clay_hi": "#c99a7a",
-    "clay": "#a8705a",
-    "clay_lo": "#7a4d44",
-    "clay_dk": "#4f3236",
-    "moss_hi": "#a9b88f",
-    "moss": "#7d8f6a",
-    "moss_lo": "#56664d",
-    "moss_dk": "#38443a",
-    "gold_hi": "#e8d59a",
-    "gold": "#c9a95a",
-    "gold_lo": "#96773e",
-    "gold_dk": "#5e4a2c",
-    "metal_hi": "#d2d4d8",
-    "metal": "#a3a7ad",
-    "metal_lo": "#6e7279",
-    "teal_hi": "#a9d6c8",
-    "teal": "#6fa898",
-    "teal_lo": "#487a6f",
-    "teal_dk": "#2f5450",
-    "violet_hi": "#c2b4d6",
-    "violet": "#8f7fae",
-    "violet_lo": "#655781",
-    "violet_dk": "#413a57",
-    "pink_hi": "#d8a8ae",
-    "pink": "#b07580",
-    "pink_lo": "#7f4f5c",
-    "pink_dk": "#52343f",
-    "sky_hi": "#b5c8d6",
-    "sky": "#7c97ab",
-    "sky_lo": "#566c80",
-    "spark": "#f0e2a0",
-    "pearl_hi": "#f6f1e4",
-    "pearl": "#d8cbe6",
-    "pearl_lo": "#a693c2",
-    "smoke": "#4a4d58",
+    "toast_hi": "#d39a66",
+    "toast": "#a86e43",
+    "toast_lo": "#6d4429",
+    "pale_hi": "#f2e6d0",
+    "pale": "#cdbb9c",
+    "pale_lo": "#8f7c63",
+    "choco_hi": "#a07560",
+    "choco": "#77523f",
+    "choco_lo": "#4a3127",
+    "sage_hi": "#b9c79a",
+    "sage": "#8a9a6c",
+    "sage_lo": "#5b6948",
+    "dusk_hi": "#aab3d6",
+    "dusk": "#7a84ad",
+    "dusk_lo": "#4f577c",
+    # Gestein: Lila-Grau
+    "stone_hi": "#7a6f9c",
+    "stone": "#564c75",
+    "stone_lo": "#3d3457",
+    "stone_dk": "#2a2340",
+    "obs_hi": "#4a3570",
+    "obs": "#2b1d45",
+    "obs_lo": "#1c1230",
+    # Neon-Erze
+    "clay_hi": "#ffc59a",
+    "clay": "#ff8a4c",
+    "clay_lo": "#c4503a",
+    "clay_dk": "#6b2a2e",
+    "moss_hi": "#b8ffb0",
+    "moss": "#5cf07a",
+    "moss_lo": "#2b9c55",
+    "moss_dk": "#14503a",
+    "gold_hi": "#fff3a8",
+    "gold": "#ffd04d",
+    "gold_lo": "#d08a2a",
+    "gold_dk": "#6e4420",
+    "metal_hi": "#d6cfee",
+    "metal": "#9a92bb",
+    "metal_lo": "#625a82",
+    "teal_hi": "#c4fff8",
+    "teal": "#3ff0dc",
+    "teal_lo": "#1aa0b0",
+    "teal_dk": "#0f4f63",
+    "violet_hi": "#ecc4ff",
+    "violet": "#bd6bff",
+    "violet_lo": "#7d3cd0",
+    "violet_dk": "#3e1f78",
+    "pink_hi": "#ffc6ec",
+    "pink": "#ff4fb4",
+    "pink_lo": "#b52a82",
+    "pink_dk": "#5e1546",
+    "sky_hi": "#bfe0ff",
+    "sky": "#5aa2ff",
+    "sky_lo": "#2f5cc4",
+    "spark": "#fff4b8",
+    "pearl_hi": "#fffaff",
+    "pearl": "#e6ccff",
+    "pearl_lo": "#a98ad6",
+    "smoke": "#3a3052",
+    # Fackel
+    "torch_hi": "#fff0b0",
+    "torch": "#ffb14a",
+    "torch_lo": "#e8612c",
+    "wood": "#5a3a2c",
+    "wood_lo": "#38241e",
 }
 
 def rgba(name):
@@ -98,9 +110,10 @@ RAMPS = {
     "violet": ("violet_hi", "violet", "violet_lo", "violet_dk"),
     "pink": ("pink_hi", "pink", "pink_lo", "pink_dk"),
     "dark": ("stone_lo", "stone_dk", "night", "outline"),
+    "metal": ("metal_hi", "metal", "metal_lo", "outline"),
     "toast": ("toast_hi", "toast", "toast_lo", "outline"),
     "hard": ("stone", "stone_lo", "stone_dk", "outline"),
-    "obsidian": ("violet_lo", "violet_dk", "night", "outline"),
+    "obsidian": ("obs_hi", "obs", "obs_lo", "outline"),
 }
 GEMS = {  # (glanz, mittel, schatten)
     "stone": ("stone_hi", "stone", "stone_lo"),
@@ -318,33 +331,107 @@ def make_worker(body, hat, shiny=False):
     }
 
 
-# ---------------------------------------------------------------- Block 16x16
-def block(ramp):
+# ---------------------------------------------------------------- Bloecke
+def seed_of(*parts):
+    return sum((i + 1) * ord(ch) for i, ch in enumerate("|".join(map(str, parts))))
+
+
+def block(ramp, seed=0, size=16):
+    """Gestein mit Kante, Koernung und ein paar Kieseln. seed = Variante."""
     hi, mid, lo, dk = (rgba(n) for n in RAMPS[ramp])
-    img = Image.new("RGBA", (16, 16), mid)
-    for i in range(16):
+    rng = random.Random(seed_of(ramp, seed, size))
+    n = size
+    img = Image.new("RGBA", (n, n), mid)
+    # Koernung
+    for y in range(1, n - 1):
+        for x in range(1, n - 1):
+            v = rng.random()
+            if v < 0.13:
+                img.putpixel((x, y), lo)
+            elif v < 0.17:
+                img.putpixel((x, y), hi)
+    # Kiesel: hell oben links, dunkel unten rechts
+    for _ in range(rng.randint(2, 3) * (n // 16)):
+        w, h = rng.randint(2, 4), rng.randint(2, 3)
+        x0, y0 = rng.randint(2, n - 3 - w), rng.randint(2, n - 3 - h)
+        for y in range(h):
+            for x in range(w):
+                img.putpixel((x0 + x, y0 + y), mid)
+        for x in range(w):
+            img.putpixel((x0 + x, y0), hi)
+            img.putpixel((x0 + x, y0 + h), lo)
+        img.putpixel((x0 + w, y0 + h), dk)
+        for y in range(h):
+            img.putpixel((x0 + w, y0 + y + 1), lo)
+    # Haarriss
+    x, y = rng.randint(3, n - 5), rng.randint(3, n - 5)
+    for _ in range(rng.randint(2, 4)):
+        img.putpixel((x, y), dk)
+        x += rng.choice((0, 1)); y += 1
+        if x >= n - 2 or y >= n - 2:
+            break
+    # Kanten (Fase)
+    for i in range(n):
         img.putpixel((i, 0), hi); img.putpixel((0, i), hi)
-        img.putpixel((i, 15), dk); img.putpixel((15, i), dk)
-        if 0 < i < 15:
-            img.putpixel((i, 14), lo); img.putpixel((14, i), lo)
-    img.putpixel((1, 1), hi); img.putpixel((2, 1), hi); img.putpixel((1, 2), hi)
-    img.putpixel((0, 15), lo); img.putpixel((15, 0), lo)
-    # ein paar ruhige Sprenkel
-    for (x, y) in [(4, 5), (5, 5), (10, 3), (9, 10), (10, 10), (10, 11), (4, 11)]:
-        img.putpixel((x, y), lo)
-    for (x, y) in [(4, 4), (9, 9), (11, 3)]:
-        img.putpixel((x, y), hi)
+        img.putpixel((i, n - 1), dk); img.putpixel((n - 1, i), dk)
+        if 0 < i < n - 1:
+            img.putpixel((i, n - 2), lo); img.putpixel((n - 2, i), lo)
+    img.putpixel((1, 1), hi); img.putpixel((0, n - 1), lo); img.putpixel((n - 1, 0), lo)
     return img
 
 
-NUGGETS = [(3, 3), (10, 5), (5, 10), (11, 11)]
+ORE_GEM = {"copper": "copper", "crystal": "crystal", "gold": "gold", "stardust": "stardust", "shard": "shard"}
+ORE_BASE = {"copper": "stone", "crystal": "stone", "gold": "hard", "stardust": "obsidian", "shard": "hard"}
 
 
-def nugget(img, x, y, gem, shadow):
+def nugget(img, x, y, gem, size, rng):
     h, m, l = (rgba(n) for n in GEMS[gem])
-    img.putpixel((x, y), h); img.putpixel((x + 1, y), m)
-    img.putpixel((x, y + 1), m); img.putpixel((x + 1, y + 1), l)
-    img.putpixel((x + 2, y + 1), shadow); img.putpixel((x + 1, y + 2), shadow)
+    sh = rgba("outline")
+    if size == 1:
+        img.putpixel((x, y), m); img.putpixel((x + 1, y + 1), sh)
+        if rng.random() < .5:
+            img.putpixel((x + 1, y), l)
+        return
+    if size == 2:
+        pts = [(0, 0, h), (1, 0, m), (0, 1, m), (1, 1, l)]
+    else:  # dicker Brocken / Kristall
+        pts = [(1, 0, h), (0, 1, h), (1, 1, m), (2, 1, m), (1, 2, m), (2, 2, l), (0, 2, l), (2, 0, m), (3, 2, l), (2, 3, l)]
+    for dx, dy, c in pts:
+        if x + dx < img.width - 1 and y + dy < img.height - 1:
+            img.putpixel((x + dx, y + dy), c)
+    for dx, dy in [(size, size), (size + (1 if size == 3 else 0), size - 1)]:
+        if x + dx < img.width - 1 and y + dy < img.height - 1:
+            img.putpixel((x + dx, y + dy), sh)
+
+
+def ore_block(ore, density, variant=0, size=16):
+    base = ORE_BASE[ore]
+    img = block(base, seed_of(ore, density, variant), size)
+    rng = random.Random(seed_of("ore", ore, density, variant, size))
+    gem = ORE_GEM[ore]
+    if density == "poor":
+        spec = [1, 1, 2]
+    elif density == "normal":
+        spec = [2, 2, 2, 1, 1]
+    else:  # rich: Ader + dicke Brocken
+        spec = [3, 3, 2, 2, 2, 1, 1]
+        # Ader quer durch
+        h, m, l = (rgba(n) for n in GEMS[gem])
+        x, y = 2, rng.randint(4, size - 6)
+        while x < size - 2:
+            img.putpixel((x, y), l)
+            if rng.random() < .4:
+                img.putpixel((x, y - 1), m)
+            x += 1
+            y = max(3, min(size - 4, y + rng.choice((-1, 0, 0, 1))))
+    spec = spec * (size // 16) ** 2
+    for sz in spec:
+        x, y = rng.randint(2, size - 3 - sz), rng.randint(2, size - 3 - sz)
+        nugget(img, x, y, gem, sz, rng)
+    if density == "rich":
+        for _ in range(2):
+            img.putpixel((rng.randint(3, size - 4), rng.randint(3, size - 4)), rgba("white"))
+    return img
 
 
 def sparkle(img, x, y, c, center):
@@ -353,83 +440,210 @@ def sparkle(img, x, y, c, center):
     img.putpixel((x, y), center)
 
 
+def halo(icon, color, strength=1.0, pad=2):
+    """Leuchtrand um ein Icon (halbtransparente Pixel)."""
+    w, h = icon.size
+    out = Image.new("RGBA", (w + pad * 2, h + pad * 2), CLEAR)
+    r, g, b, _ = rgba(color)
+    solid = [(x, y) for y in range(h) for x in range(w) if icon.getpixel((x, y))[3]]
+    sset = set(solid)
+    for y in range(-pad, h + pad):
+        for x in range(-pad, w + pad):
+            if (x, y) in sset:
+                continue
+            d = min((abs(x - sx) + abs(y - sy) for sx, sy in solid), default=99)
+            if d <= pad:
+                a = int(255 * strength * (0.65 if d == 1 else 0.28))
+                out.putpixel((x + pad, y + pad), (r, g, b, min(255, a)))
+    out.alpha_composite(icon, (pad, pad))
+    return out
+
+
 def block_variant(name):
-    if name == "stone":
-        return block("stone")
-    if name == "treasure":
-        img = block("hard")
-        chest = from_grid(RELICS["chest"][0], RELICS["chest"][1])
-        img.alpha_composite(chest, (2, 3))
-        return img
-    if name == "ultra":
-        img = block("obsidian")
-        gem = from_grid(ULTRA, {"k": "outline", "w": "white", "a": "pearl_hi", "b": "pearl", "c": "violet"})
-        img.alpha_composite(gem, (3, 3))
-        return img
-    if name == "hardstone":
-        img = block("hard")
+    if name.startswith("stone"):
+        return block("stone", int(name[-1]) if name[-1].isdigit() else 0)
+    if name.startswith("hardstone"):
+        img = block("hard", int(name[-1]) if name[-1].isdigit() else 0)
         for (x, y) in [(3, 3), (12, 3), (3, 12), (12, 12)]:  # Nieten
             img.putpixel((x, y), rgba("stone_hi")); img.putpixel((x + 1, y + 1), rgba("outline"))
         return img
-    if name == "obsidian":
-        img = block("obsidian")
-        for (x, y) in [(4, 4), (5, 5), (6, 6), (10, 9), (11, 10), (9, 12)]:
-            img.putpixel((x, y), rgba("violet"))
-        img.putpixel((4, 3), rgba("violet_hi"))
+    if name.startswith("obsidian"):
+        v = int(name[-1]) if name[-1].isdigit() else 0
+        img = block("obsidian", v)
+        rng = random.Random(seed_of("obs", v))
+        x, y = rng.randint(3, 6), rng.randint(3, 6)
+        for i in range(5):  # Glanzkante
+            img.putpixel((x + i, y + i), rgba("violet_lo"))
+        img.putpixel((x, y), rgba("violet"))
         return img
-    if name in ("copper", "crystal", "gold"):
-        img = block("stone")
-        gem = {"copper": "copper", "crystal": "crystal", "gold": "gold"}[name]
-        for (x, y) in NUGGETS:
-            nugget(img, x, y, gem, rgba("stone_dk"))
+    for ore in ORE_GEM:
+        if name == ore or name.startswith(ore + "_"):
+            dens = "normal" if name == ore else name.split("_")[1]
+            return ore_block(ore, dens)
+    if name == "treasure":
+        img = block("hard", 7)
+        icon = from_grid(RELICS["chest"][0], RELICS["chest"][1])
+        img.alpha_composite(halo(icon, "gold", 1.0, 1), (1, 2))
         return img
-    if name == "stardust":
-        img = block("violet")
-        sparkle(img, 5, 5, rgba("violet_hi"), rgba("white"))
-        sparkle(img, 11, 10, rgba("violet_hi"), rgba("white"))
-        img.putpixel((11, 4), rgba("gold_hi")); img.putpixel((4, 11), rgba("gold_hi"))
+    if name == "ultra":
+        img = block("obsidian", 7)
+        gem = from_grid(ULTRA, {"k": "outline", "w": "white", "a": "pearl_hi", "b": "pearl", "c": "teal"})
+        img.alpha_composite(halo(gem, "teal", 1.0, 1), (2, 2))
         return img
     if name == "core":
-        img = block("pink")
+        img = block("obsidian", 3)
         glow = from_grid(["..kkkk..", ".kyYYyk.", "kyYwwYyk", "kYwwwwYk",
                           "kYwwwwYk", "kyYwwYyk", ".kyYYyk.", "..kkkk.."],
-                         {"k": "pink_lo", "y": "gold", "Y": "gold_hi", "w": "white"})
-        img.alpha_composite(glow, (4, 4))
+                         {"k": "pink_lo", "y": "pink_hi", "Y": "gold_hi", "w": "white"})
+        img.alpha_composite(halo(glow, "pink_hi", .8, 1), (3, 3))
         return img
     if name == "bomb":
-        img = block("dark")
+        img = block("dark", 2)
         bomb = from_grid(["......yy.", ".....k.y.", "...kkk...", "..kpkkk..",
                           ".kpkkkkk.", ".kkkkkkk.", ".kkkkkkk.", "..kkkkk..", "...kkk..."],
-                         {"k": "outline", "p": "pink", "y": "gold_hi"})
+                         {"k": "outline", "p": "clay", "y": "gold_hi"})
         img.alpha_composite(bomb, (3, 3))
+        for (x, y) in [(2, 2), (13, 2), (2, 13), (13, 13)]:
+            img.putpixel((x, y), rgba("clay"))
         return img
-    if name == "shard":
-        img = block("pink")
-        for (x, y) in [(4, 3), (10, 8), (5, 10)]:
-            for dy, row in enumerate([".w.", "whl", ".l."]):
-                for dx, ch in enumerate(row):
-                    if ch != ".":
-                        img.putpixel((x + dx, y + dy), rgba({"w": "white", "h": "pink_hi", "l": "pink_lo"}[ch]))
+    if name == "laser":
+        img = block("obsidian", 4)
+        lens = from_grid(["..t..", ".tkt.", "tkwkt", ".tkt.", "..t.."], {"t": "teal", "k": "teal_lo", "w": "white"})
+        img.alpha_composite(halo(lens, "teal", 1.0, 2), (4, 4))
+        for i in range(2, 5):  # Pfeile in vier Richtungen
+            for (x, y) in [(i - 1, 7), (i - 1, 8), (16 - i, 7), (16 - i, 8), (7, i - 1), (8, i - 1), (7, 16 - i), (8, 16 - i)]:
+                img.putpixel((x, y), rgba("teal_hi") if i == 2 else rgba("teal_lo"))
         return img
     raise ValueError(name)
 
 
-CRACKS = [
-    [(7, 6), (8, 7), (8, 8), (9, 9)],
-    [(7, 6), (8, 7), (8, 8), (9, 9), (6, 5), (5, 5), (4, 4), (9, 10), (10, 11), (8, 9), (7, 10)],
-    [(7, 6), (8, 7), (8, 8), (9, 9), (6, 5), (5, 5), (4, 4), (9, 10), (10, 11), (8, 9), (7, 10),
-     (6, 11), (6, 12), (10, 6), (11, 5), (12, 5), (3, 4), (2, 3), (11, 12), (12, 12), (9, 6)],
-]
+# ---------------------------------------------------------------- Giga-Block 32x32
+def giga(kind):
+    if kind == "stone":
+        return block("stone", 9, 32)
+    if kind == "hardstone":
+        img = block("hard", 9, 32)
+        for (x, y) in [(4, 4), (26, 4), (4, 26), (26, 26)]:
+            img.putpixel((x, y), rgba("stone_hi")); img.putpixel((x + 1, y + 1), rgba("outline"))
+        return img
+    if kind == "obsidian":
+        img = block("obsidian", 9, 32)
+        for i in range(10):
+            img.putpixel((7 + i, 6 + i), rgba("violet_lo"))
+        img.putpixel((7, 6), rgba("violet"))
+        return img
+    if kind in ORE_GEM:
+        img = ore_block(kind, "rich", 9, 32)
+        # grosser Kristall/Brocken in der Mitte
+        h, m, l = GEMS[ORE_GEM[kind]]
+        big = from_grid([
+            "....kk....", "...khmk...", "..khhmmk..", "..khmmlk..", ".khhmmllk.",
+            ".khmmmllk.", "khhmmmlllk", "khmmmllllk", ".kmmmlllk.", "..kkkkkk.."],
+            {"k": "outline", "h": h, "m": m, "l": l})
+        img.alpha_composite(halo(big, m, .9, 2), (9, 9))
+        return img
+    raise ValueError(kind)
 
 
+# ---------------------------------------------------------------- Risse 16x16, 4 Stufen
 def make_cracks():
+    rng = random.Random(42)
+    K = rgba("outline")
+    hl = rgba("stone_hi")
+    lines = []
+    # Hauptriss von der Mitte nach aussen, dann Verzweigungen
+    def walk(x, y, dx, dy, n):
+        pts = []
+        for _ in range(n):
+            pts.append((x, y))
+            if rng.random() < .45:
+                x += dx
+            if rng.random() < .45:
+                y += dy
+            if rng.random() < .3:
+                x += rng.choice((-1, 1)) if dx == 0 else 0
+            x, y = max(1, min(14, x)), max(1, min(14, y))
+        return pts
+    s1 = walk(7, 7, 1, 1, 4) + walk(7, 7, -1, -1, 3)
+    s2 = s1 + walk(9, 9, 1, 1, 5) + walk(5, 5, -1, -1, 4) + walk(8, 7, 1, -1, 4)
+    s3 = s2 + walk(11, 11, 1, 0, 3) + walk(4, 4, 0, -1, 3) + walk(6, 8, -1, 1, 5) + walk(10, 5, 1, -1, 3)
+    s4 = s3 + walk(3, 10, -1, 1, 4) + walk(12, 3, 1, -1, 3) + walk(7, 12, 0, 1, 3) + walk(2, 6, -1, 0, 2)
+    chips = {2: [(0, 0), (1, 0), (0, 1)], 3: [(0, 0), (1, 0), (0, 1), (15, 15), (14, 15), (15, 14)],
+             4: [(0, 0), (1, 0), (0, 1), (2, 0), (15, 15), (14, 15), (15, 14), (15, 0), (14, 0), (0, 15), (6, 15), (7, 15)]}
     frames = []
-    for pts in CRACKS:
+    for i, pts in enumerate([s1, s2, s3, s4], 1):
         img = Image.new("RGBA", (16, 16), CLEAR)
+        for (x, y) in pts:  # Lichtkante unter dem Riss
+            if (x + 1, y + 1) not in pts and x < 15 and y < 15:
+                img.putpixel((x + 1, y + 1), (hl[0], hl[1], hl[2], 150))
         for p in pts:
-            img.putpixel(p, rgba("outline"))
+            img.putpixel(p, K)
+        for p in chips.get(i, []):
+            img.putpixel(p, K)
+        if i == 4:  # kleine Loecher
+            for p in [(9, 9), (5, 5)]:
+                img.putpixel(p, rgba("bg")); img.putpixel((p[0] + 1, p[1]), K)
         frames.append(img)
     return strip(frames)
+
+
+# ---------------------------------------------------------------- Fackel 8x16
+def make_torch():
+    frames = []
+    flames = [
+        ["...y....", "..yYy...", "..yYY...", ".yYWYy..", ".yYWYy..", "..oYo...", "..ooo..."],
+        ["....y...", "...yY...", "..yYYy..", "..yWWy..", ".yYWYy..", "..oYo...", "..ooo..."],
+        ["........", "..y.....", "..yYy...", ".yYWYy..", ".yYWYy..", "..oYYo..", "..ooo..."],
+        ["...y....", "...Yy...", "..yYYy..", "..YWWy..", ".yYWYy..", "..oYo...", "..ooo..."],
+    ]
+    for fl in flames:
+        img = Image.new("RGBA", (8, 16), CLEAR)
+        img.alpha_composite(from_grid(fl, {"y": "torch", "Y": "torch_hi", "W": "white", "o": "torch_lo"}), (0, 0))
+        stick = from_grid(["..kkkk..", "..kmmk..", "...kwk..", "...kwk..", "...kwk..", "...kwk..",
+                           "..kkwkk.", "..kwwwk.", "...kkk.."], {"k": "outline", "m": "metal", "w": "wood"})
+        img.alpha_composite(stick, (0, 7))
+        frames.append(img)
+    return strip(frames), {"burn": {"frames": [0, 1, 2, 3, 1, 2], "fps": 9}}
+
+
+# ---------------------------------------------------------------- Laserstrahl 16x8
+def make_laser():
+    frames = []
+    for i in range(3):
+        img = Image.new("RGBA", (16, 8), CLEAR)
+        w = [3, 2, 3][i]
+        for x in range(16):
+            wob = (x + i) % 4 == 0
+            for y in range(8):
+                d = abs(y - 3.5)
+                if d < 0.6 + (0.5 if wob else 0):
+                    img.putpixel((x, y), rgba("white"))
+                elif d < w - .5:
+                    img.putpixel((x, y), rgba("teal_hi"))
+                elif d < w + .5:
+                    c = rgba("teal"); img.putpixel((x, y), (c[0], c[1], c[2], 160))
+        frames.append(img)
+    return strip(frames), {"beam": {"frames": [0, 1, 2], "fps": 20}}
+
+
+# ---------------------------------------------------------------- Lichtstrahlen 48x48
+def make_rays():
+    frames = []
+    for i in range(2):
+        img = Image.new("RGBA", (48, 48), CLEAR)
+        g = rgba("gold_hi")
+        for y in range(48):
+            for x in range(48):
+                dx, dy = x - 23.5, y - 23.5
+                d = math.hypot(dx, dy)
+                if d > 23 or d < 3:
+                    continue
+                ang = math.atan2(dy, dx) + i * math.pi / 12
+                if math.cos(ang * 6) > 0.55:
+                    a = int(200 * (1 - d / 23))
+                    img.putpixel((x, y), (g[0], g[1], g[2], a))
+        frames.append(img)
+    return strip(frames), {"spin": {"frames": [0, 1], "fps": 6}}
 
 
 # ---------------------------------------------------------------- Kugel 8x8
@@ -445,14 +659,14 @@ BALL = [
 ]
 
 
-BALL_RAMP = {"treasure": "hard", "ultra": "obsidian", "hardstone": "hard", "obsidian": "obsidian", "stone": "stone", "copper": "clay", "crystal": "teal", "stardust": "violet",
+BALL_RAMP = {"laser": "teal", "giga": "stone", "treasure": "hard", "ultra": "obsidian", "hardstone": "hard", "obsidian": "obsidian", "stone": "stone", "copper": "clay", "crystal": "teal", "stardust": "violet",
              "core": "pink", "gold": "gold", "bomb": "dark", "shard": "pink"}
 
 
 def make_balls(order):
     frames = []
     for name in order:
-        hi, mid, lo, dk = RAMPS[BALL_RAMP[name]]
+        hi, mid, lo, dk = RAMPS[BALL_RAMP.get(name.split("_")[0].rstrip("0123456789"), "stone")]
         frames.append(from_grid(BALL, {"k": "outline", "w": "white", "h": hi,
                                        "m": mid, "l": lo, "D": dk}))
     return strip(frames)
@@ -532,35 +746,49 @@ STAR = [
 ]
 
 
-def pack_body(frame):
+def pack_body(frame, shine=None):
     W, H = 32, 44
     img = Image.new("RGBA", (W, H), CLEAR)
-    K, hi, mid, lo = rgba("outline"), rgba("pink_hi"), rgba("pink"), rgba("pink_lo")
-    top = 5
-    if frame == 2:
-        top = 7  # Kopfteil ist ab
-    # Koerper
+    K, hi, mid, lo = rgba("outline"), rgba("violet_hi"), rgba("violet"), rgba("violet_lo")
+    top = 7 if frame == 2 else 5
     rect(img, 2, top, 29, 39, K)
     rect(img, 3, top + 1, 28, 38, mid)
-    rect(img, 3, top + 1, 4, 38, hi)        # Glanzkante links
-    rect(img, 26, top + 1, 28, 38, lo)      # Schatten rechts
-    rect(img, 7, top + 1, 7, 38, hi)        # Folienstreifen
+    # Holo-Folie: diagonale Streifen
+    for y in range(top + 1, 39):
+        for x in range(3, 29):
+            v = (x + y) % 7
+            if v == 0:
+                img.putpixel((x, y), rgba("pink"))
+            elif v == 1:
+                img.putpixel((x, y), rgba("violet_hi"))
+            elif v == 4 and (x * 3 + y) % 5 == 0:
+                img.putpixel((x, y), rgba("teal_hi"))
+    rect(img, 3, top + 1, 3, 38, hi)
+    rect(img, 27, top + 1, 28, 38, lo)
     # Banderole
-    rect(img, 3, 28, 28, 32, rgba("white"))
-    rect(img, 3, 33, 28, 33, rgba("paper_lo"))
-    for x in range(6, 26, 3):
-        img.putpixel((x, 30), rgba("pink_lo"))
-    # Stern
+    rect(img, 3, 28, 28, 32, rgba("outline"))
+    rect(img, 3, 29, 28, 31, rgba("paper"))
+    for x in range(5, 27, 3):
+        img.putpixel((x, 30), rgba("teal"))
+    # Stern mit Leuchtrand
     star = from_grid(STAR, {"k": "outline", "y": "gold"})
-    img.alpha_composite(star, (11, 14))
-    img.putpixel((15, 17), rgba("gold_hi")); img.putpixel((14, 18), rgba("gold_hi"))
-    # Crimp-Kanten (Zickzack) unten
+    img.alpha_composite(halo(star, "gold_hi", .9, 1), (10, 13))
+    img.putpixel((15, 17), rgba("gold_hi")); img.putpixel((14, 18), rgba("gold_hi")); img.putpixel((16, 16), rgba("white"))
+    # Glanzband
+    if shine is not None:
+        for y in range(top + 1, 39):
+            for x in range(3, 29):
+                d = (x - y * 0.6) - shine
+                if 0 <= d < 3:
+                    c = img.getpixel((x, y))
+                    w = rgba("white")
+                    img.putpixel((x, y), tuple(int(c[i] * .35 + w[i] * .65) for i in range(3)) + (255,))
+    # Crimp unten
     rect(img, 2, 39, 29, 41, K)
     rect(img, 3, 39, 28, 40, rgba("metal"))
     for x in range(3, 29, 2):
         img.putpixel((x, 41), CLEAR)
         img.putpixel((x, 40), rgba("metal_lo"))
-    # Crimp oben
     if frame == 0:
         rect(img, 2, 2, 29, 5, K)
         rect(img, 3, 3, 28, 4, rgba("metal"))
@@ -568,28 +796,44 @@ def pack_body(frame):
             img.putpixel((x, 2), CLEAR)
             img.putpixel((x, 3), rgba("metal_lo"))
     elif frame == 1:
-        # Kopfteil reisst schraeg ab und hebt sich
         rect(img, 4, 0, 31, 3, K)
         rect(img, 5, 1, 30, 2, rgba("metal"))
         for x in range(5, 31, 2):
             img.putpixel((x, 0), CLEAR)
-        # Risskante
         for x in range(2, 30):
             if x % 3 == 0:
                 img.putpixel((x, top), CLEAR)
-            img.putpixel((x, top + 1), K if x % 3 else hi)
+            img.putpixel((x, top + 1), K if x % 3 else rgba("gold_hi"))
     else:
-        # offen: Glanz kommt raus
         for x in range(3, 29):
             img.putpixel((x, top), K)
-        for (x, y) in [(15, 2), (16, 2), (15, 1), (10, 4), (21, 3), (22, 4), (16, 0), (6, 5), (26, 5)]:
+        for (x, y) in [(15, 2), (16, 2), (15, 1), (10, 4), (21, 3), (22, 4), (16, 0), (6, 5), (26, 5), (12, 1), (19, 0)]:
             img.putpixel((x, y), rgba("gold_hi"))
-        rect(img, 5, top + 1, 26, top + 1, rgba("gold_hi"))
+        rect(img, 5, top + 1, 26, top + 1, rgba("white"))
     return img
 
 
 def make_pack():
-    return strip([pack_body(0), pack_body(1), pack_body(2)])
+    frames = [pack_body(0), pack_body(0, -4), pack_body(0, 8), pack_body(0, 20), pack_body(1), pack_body(2)]
+    anims = {"closed": {"frames": [0], "fps": 1}, "shine": {"frames": [0, 1, 2, 3, 0, 0, 0, 0], "fps": 12},
+             "tear": {"frames": [4], "fps": 1}, "open": {"frames": [5], "fps": 1},
+             "opening": {"frames": [0, 4, 5], "fps": 6}}
+    return strip(frames), anims
+
+
+def card_back():
+    W, H = 40, 56
+    img = Image.new("RGBA", (W, H), CLEAR)
+    rect(img, 1, 0, W - 2, H - 1, rgba("outline")); rect(img, 0, 1, W - 1, H - 2, rgba("outline"))
+    rect(img, 1, 1, W - 2, H - 2, rgba("violet_lo"))
+    rect(img, 3, 3, W - 4, H - 4, rgba("violet_dk"))
+    for y in range(4, H - 4):
+        for x in range(4, W - 4):
+            if (x + y) % 6 == 0 or (x - y) % 6 == 0:
+                img.putpixel((x, y), rgba("obs_hi"))
+    star = from_grid(STAR, {"k": "outline", "y": "gold"})
+    img.alpha_composite(halo(star, "gold_hi", .8, 1), (14, 21))
+    return img
 
 
 # ---------------------------------------------------------------- Kartenrahmen 40x56
@@ -613,8 +857,12 @@ def card(rarity):
     rect(img, 2, H - 2, W - 2, H - 2, lo); rect(img, W - 2, 2, W - 2, H - 2, lo)
     # Bildfenster
     rect(img, 4, 6, W - 5, 33, K)
-    rect(img, 5, 7, W - 6, 32, rgba("sky_hi"))
-    rect(img, 5, 25, W - 6, 32, rgba("paper_lo"))
+    rect(img, 5, 7, W - 6, 32, rgba("night"))
+    for y in range(7, 33):  # weicher Lichtschein im Bildfenster
+        for x in range(5, W - 5):
+            if (x - 19.5) ** 2 / 2 + (y - 19) ** 2 < 60 and (x + y) % 2 == 0:
+                img.putpixel((x, y), rgba("paper"))
+    rect(img, 5, 29, W - 6, 32, rgba("paper"))
     # Textfeld
     rect(img, 4, 36, W - 5, H - 5, K)
     rect(img, 5, 37, W - 6, H - 6, rgba("paper"))
@@ -649,7 +897,7 @@ RELICS = {
     "fossil": (["............", "....kkkk....", "..kkhhhhkk..", ".khhhkhhhhk.", ".khhhkhhhhk.",
                 "khhhhhhkhhhk", "khkhhhhhhhhk", "khhhhhkhhhhk", ".khhhhhhhhk.", "..kkhhhhkk..",
                 "....kkkk....", "............"],
-               {"k": "outline", "h": "paper"}),
+               {"k": "outline", "h": "pearl"}),
     "gear": (["....k..k....", "...kmkkmk...", "..kmmmmmmk..", ".kmmmllmmmk.", "kmmmlkklmmmk",
               ".kmmlkklmmk.", ".kmmlkklmmk.", "kmmmllllmmmk", ".kmmmmmmmmk.", "..kmmmmmmk..",
               "...kmkkmk...", "....k..k...."],
@@ -657,8 +905,16 @@ RELICS = {
 }
 
 
+RELIC_GLOW = {"chest": "gold", "fossil": "pink_hi", "gear": "torch"}
+
+
 def make_relics():
-    return strip([from_grid(r, k) for r, k in RELICS.values()]), named(list(RELICS))
+    frames, anims = [], {}
+    for i, (name, (r, k)) in enumerate(RELICS.items()):
+        icon = from_grid(r, k)
+        frames += [halo(icon, RELIC_GLOW[name], .55, 2), halo(icon, RELIC_GLOW[name], 1.0, 2)]
+        anims[name] = {"frames": [2 * i, 2 * i + 1], "fps": 3}
+    return strip(frames), anims
 
 
 # ---------------------------------------------------------------- Ultra-Punkt 10x10
@@ -668,10 +924,11 @@ ULTRA = ["....kk....", "...kwak...", "..kwaabk..", ".kwaaabbk.", "kwaaaabbbk",
 
 def make_ultra():
     frames = []
-    shifts = [("pearl_hi", "pearl", "violet", "violet_lo"), ("white", "pearl_hi", "pearl", "violet"),
+    shifts = [("pearl_hi", "pearl", "teal", "violet_lo"), ("white", "pearl_hi", "pearl", "violet"),
               ("pearl_hi", "teal_hi", "pearl", "violet_lo"), ("pearl", "pearl_hi", "teal_hi", "violet")]
     for w, a, b, c in shifts:
-        frames.append(from_grid(ULTRA, {"k": "outline", "w": w, "a": a, "b": b, "c": c}))
+        gem = from_grid(ULTRA, {"k": "outline", "w": w, "a": a, "b": b, "c": c})
+        frames.append(halo(gem, ["teal", "pink_hi", "violet_hi", "teal_hi"][len(frames)], .9, 2))
     return strip(frames), {"shine": {"frames": [0, 1, 2, 3], "fps": 6}}
 
 
@@ -703,26 +960,38 @@ def named(names, fps=1):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    blocks = ["stone", "copper", "crystal", "stardust", "core", "gold", "bomb", "shard", "hardstone", "obsidian", "treasure", "ultra"]
+    ores_b = ["copper", "crystal", "gold", "stardust", "shard"]
+    blocks = (["stone", "stone1", "stone2", "hardstone", "hardstone1", "hardstone2", "obsidian", "obsidian1", "obsidian2"]
+              + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
+              + ["core", "bomb", "laser", "treasure", "ultra"])
     ores = ["stone", "copper", "crystal", "stardust", "shard", "relic", "ultra"]
     rarities = ["common", "rare", "epic", "legendary"]
-    packs = ["closed", "tear", "open"]
+    gigas = ["stone", "hardstone", "obsidian", "copper", "crystal", "gold", "stardust", "shard"]
 
     crumb, crumb_anims = make_worker("crumb", "none")
-    pack_anims = named(packs)
-    pack_anims["opening"] = {"frames": [0, 1, 2], "fps": 6}
+    block_anims = named(blocks)
+    for base in ("stone", "hardstone", "obsidian"):  # fps 0 = eine Variante zufaellig waehlen
+        block_anims[base] = {"frames": [blocks.index(base), blocks.index(base + "1"), blocks.index(base + "2")], "fps": 0}
+        del block_anims[base + "1"], block_anims[base + "2"]
+    pack_img, pack_anims = make_pack()
     sheets = {
         "krumel": (crumb, 16, 16, crumb_anims),
-        "block": (strip([block_variant(b) for b in blocks]), 16, 16, named(blocks)),
-        "block_crack": (make_cracks(), 16, 16, {"crack": {"frames": [0, 1, 2], "fps": 1}}),
-        "ball": (make_balls(blocks), 8, 8, named(blocks)),
+        "block": (strip([block_variant(b) for b in blocks]), 16, 16, block_anims),
+        "block_giga": (strip([giga(g) for g in gigas]), 32, 32, named(gigas)),
+        "block_giga_crack": (make_cracks().resize((128 * 2, 32), Image.NEAREST), 32, 32, {"crack": {"frames": [0, 1, 2, 3], "fps": 1}}),
+        "block_crack": (make_cracks(), 16, 16, {"crack": {"frames": [0, 1, 2, 3], "fps": 1}}),
+        "ball": (make_balls(blocks), 8, 8, named([b for b in blocks])),
         "peg": (make_pegs(), 6, 6, named(["normal", "lit", "bonus", "bonus_lit"])),
-        "relic": (make_relics()[0], 12, 12, make_relics()[1]),
-        "ultra": (make_ultra()[0], 10, 10, make_ultra()[1]),
+        "relic": (make_relics()[0], 16, 16, make_relics()[1]),
+        "ultra": (make_ultra()[0], 14, 14, make_ultra()[1]),
         "explosion": (make_boom()[0], 24, 24, make_boom()[1]),
+        "laser_beam": (make_laser()[0], 16, 8, make_laser()[1]),
+        "torch": (make_torch()[0], 8, 16, make_torch()[1]),
+        "rays": (make_rays()[0], 48, 48, make_rays()[1]),
         "ore": (make_ores(ores), 8, 8, named(ores)),
-        "pack": (make_pack(), 32, 44, pack_anims),
+        "pack": (pack_img, 32, 44, pack_anims),
         "card_frame": (make_cards(rarities), 40, 56, named(rarities)),
+        "card_back": (card_back(), 40, 56, {"back": {"frames": [0], "fps": 1}}),
     }
     for w, (body, hat, rarity, ability) in WORKERS.items():
         if w == "knabber":
