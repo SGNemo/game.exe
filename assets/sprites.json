@@ -6,47 +6,93 @@
       "file": "sprites/krumel.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -440,47 +486,93 @@
       "file": "sprites/krumel_bohrer.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -488,47 +580,93 @@
       "file": "sprites/krumel_saeger.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -536,47 +674,93 @@
       "file": "sprites/krumel_sprenger.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -584,47 +768,93 @@
       "file": "sprites/krumel_blitzer.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -632,47 +862,93 @@
       "file": "sprites/krumel_hammer.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -680,47 +956,93 @@
       "file": "sprites/krumel_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -728,47 +1050,93 @@
       "file": "sprites/krumel_bohrer_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -776,47 +1144,93 @@
       "file": "sprites/krumel_saeger_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -824,47 +1238,93 @@
       "file": "sprites/krumel_sprenger_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -872,47 +1332,93 @@
       "file": "sprites/krumel_blitzer_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     },
@@ -920,47 +1426,93 @@
       "file": "sprites/krumel_hammer_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 15,
       "animations": {
-        "walk": {
-          "frames": [
-            0,
-            6,
-            0,
-            2
-          ],
-          "fps": 8
-        },
         "idle": {
           "frames": [
             0,
             0,
             0,
             0,
-            0,
-            0,
             1,
+            0,
+            0,
+            7,
+            7,
+            0,
+            0,
+            8,
+            8,
             0
           ],
-          "fps": 6
+          "fps": 5
+        },
+        "walk": {
+          "frames": [
+            9,
+            10,
+            11,
+            10
+          ],
+          "fps": 10
         },
         "hop": {
           "frames": [
             2,
             3,
             4,
+            4,
             3,
-            2,
-            0
+            2
           ],
           "fps": 12
         },
         "mine": {
           "frames": [
             6,
-            5
+            6,
+            5,
+            5,
+            0
           ],
-          "fps": 8
+          "fps": 12
+        },
+        "cheer": {
+          "frames": [
+            2,
+            12,
+            12,
+            4,
+            2,
+            0
+          ],
+          "fps": 10
+        },
+        "fall": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "sleep": {
+          "frames": [
+            14,
+            14,
+            2,
+            2
+          ],
+          "fps": 2
+        },
+        "look": {
+          "frames": [
+            7,
+            7,
+            0,
+            8,
+            8,
+            0
+          ],
+          "fps": 3
         }
       }
     }

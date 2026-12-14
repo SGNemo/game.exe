@@ -11,7 +11,7 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 
 | Datei | Frame | Animationen / Varianten |
 |---|---|---|
-| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine (Arten: bohrer, saeger, sprenger, blitzer, hammer) |
+| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine, cheer, fall, sleep, look (15 Frames; Arten: bohrer, saeger, sprenger, blitzer, hammer) |
 | krumel_shiny.png, krumel_<art>_shiny.png | 16×16 | wie oben, Perlmutt-Teig mit Glitzer |
 | block.png | 16×16 | stone, copper, crystal, stardust, core, gold, bomb, shard, hardstone, obsidian, treasure, ultra |
 | block_crack.png | 16×16 | crack (3 Stufen, Overlay) |

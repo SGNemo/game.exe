@@ -98,7 +98,7 @@ const COL={stone:['#80858f','#a9adb5'],hardstone:['#5d616c','#80858f'],obsidian:
 let L=0,COLS,ROWS,BX=16,BY=40,CB,W,H,PY,PROWS,BINY,BW,bins=[],pegs=[],grid=[],relTot=0,relGot=0,ultTot=0,ultGot=0,total=0;
 const ore={stone:0,copper:0,crystal:0,stardust:0,shard:0};let ultra=0,packs=1,shardUsed=0;
 const U={dmg:1,spd:1,drill:1,saw:1,blast:1,chain:1,ham:1,bonus:0,combo:0,dbl:0};
-const balls=[],parts=[],booms=[],bolts=[],bombs=[],floats=[],flyers=[];let shake=0,T=0;
+const balls=[],parts=[],booms=[],bolts=[],bombs=[],floats=[],flyers=[];let shake=0,T=0,cheerT=0;
 function baseKind(f){return f<.4?'stone':f<.78?'hardstone':'obsidian'}
 function kindAt(c,r){const f=r/ROWS,x=Math.random();if(r>=ROWS-2&&Math.abs(c-(COLS-1)/2)<1.6)return 'core';if(x<.03)return 'bomb';if(x<.03+f*.08)return 'stardust';if(x<.06+f*.12)return 'crystal';if(x<.08+f*.12)return 'shard';if(x<.12+f*.1)return 'gold';if(x<.26)return 'copper';return baseKind(f)}
 const BASEHP={stone:3,hardstone:9,obsidian:22,core:40,bomb:2};
@@ -125,13 +125,13 @@ function dmg(c,r,n,src){if(c<0||c>=COLS||r<0||r>=ROWS)return;const b=grid[c][r];
  const x=BX+c*16+8,y=BY+r*16+8;if(Math.random()<.5)burst(x,y-4,COL[b.k],2,40);
  if(b.hp<=0){grid[c][r]=null;burst(x,y,COL[b.k].concat(['#241f2b']),10,90);booms.push({x,y,t:0,s:.55});
   const nb=1+(Math.random()<U.dbl?1:0);for(let i=0;i<nb&&balls.length<260;i++)balls.push({x,y,vx:rnd(-50,50),vy:rnd(-130,-60),k:b.k,hits:0,lucky:Math.random()<.04,trail:[]});
-  if(b.relic){flyers.push({x,y,t:0,k:b.relic});relGot++;const g=pick(REL);g.f();toast('Schatz! '+g.n)}
-  if(b.ultra){flyers.push({x,y,t:0,k:'ultra'});ultGot++;ultra++;toast('Ultra-Punkt gefunden!')}
+  if(b.relic){flyers.push({x,y,t:0,k:b.relic});relGot++;const g=pick(REL);g.f();toast('Schatz! '+g.n);cheerT=T+.6}
+  if(b.ultra){flyers.push({x,y,t:0,k:'ultra'});ultGot++;ultra++;toast('Ultra-Punkt gefunden!');cheerT=T+.6}
   if(b.k=='bomb'){boom(x,y,1.2);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(dx||dy)dmg(c+dx,r+dy,6)}
   if(--total<=0)cleared()}}
 const REL=[{n:'+15 % Schaden',f:()=>U.dmg*=1.15},{n:'+10 % Tempo',f:()=>U.spd*=1.1},{n:'neuer Knabberer',f:()=>crumbs.push(mk('knabber'))},{n:'+3 Bonus-Nägel',f:()=>{U.bonus+=3;placeBonus(3)}},{n:'+5 % Nagel-Combo',f:()=>U.combo+=.05}];
 function boom(x,y,s){booms.push({x,y,t:0,s});shake=Math.max(shake,.12*s);burst(x,y,['#f0e2a0','#c9a95a','#a8705a','#4a4d58'],14*s|0,140*s)}
-function cleared(){packs++;toast('Feld '+(L+1)+' geschafft! +1 Pack');for(let i=0;i<40;i++)setTimeout(()=>burst(BX+rnd(0,COLS*16),BY+rnd(0,ROWS*16),['#f0e2a0','#c2b4d6','#a9d6c8'],6,120),i*25);setTimeout(()=>{L++;build();toast('Feld '+(L+1)+': größer und härter')},2600)}
+function cleared(){packs++;cheerT=T+2.4;toast('Feld '+(L+1)+' geschafft! +1 Pack');for(let i=0;i<40;i++)setTimeout(()=>burst(BX+rnd(0,COLS*16),BY+rnd(0,ROWS*16),['#f0e2a0','#c2b4d6','#a9d6c8'],6,120),i*25);setTimeout(()=>{L++;build();toast('Feld '+(L+1)+': größer und härter')},2600)}
 // ---------------- Arbeiter
 const RATE={knabber:.32,bohrer:.4,saeger:.45,sprenger:.4,blitzer:.5,hammer:1.5};
 function mk(t,sh=false){return{t,sh,x:BX+rnd(0,(COLS||12)*16-16),y:0,vy:0,st:'idle',tm:0,wait:rnd(0,1),cd:rnd(0,3),n:0,sp:rnd(16,34),dir:1,land:0,ph:rnd(0,9)}}
@@ -192,8 +192,8 @@ function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=f
   if(f<.85)spr(g,'block_crack',f>.6?0:f>.3?1:2,x,y);
   if(T-b.hit<.07){g.fillStyle='rgba(234,228,217,.45)';g.fillRect(x,y,16,16)}}
  for(const k of crumbs){const n=sname(k.t,k.sh);let f,bob=0,sq=1;
-  if(k.st=='walk'){f=anim(n,'walk',T*U.spd*1.2+k.ph);bob=-Math.abs(Math.sin((T*U.spd+k.ph)*10))*1.5}else if(k.st=='mine'){f=T-(k.hitT||0)<.12?5:6}else f=anim(n,'idle',T+k.ph);
-  if(k.vy>0)f=4;const lt=T-k.land;if(lt<.12)f=2;
+  if(T<cheerT)f=anim(n,'cheer',T-cheerT+.6+k.ph*.05);else if(k.st=='walk'){f=anim(n,'walk',T*U.spd+k.ph)}else if(k.st=='mine'){const A=S[n].animations.mine.frames;const p=Math.min(.999,(T-(k.hitT||T-.2))/(RATE[k.t]/U.spd));f=A[Math.floor((p+.6)%1*A.length)]}else f=anim(n,'idle',T+k.ph);
+  if(k.vy>40)f=fr(n,'fall');const lt=T-k.land;if(lt<.1)f=2;
   if(k.dir<0){g.save();g.translate(k.x+16,0);g.scale(-1,1);spr(g,n,f,0,k.y+bob);g.restore()}else spr(g,n,f,k.x,k.y+bob)}
  for(const b of bombs){spr(g,'ball',fr('ball','bomb'),b.x-4,b.y-4);if((T*12|0)%2){g.fillStyle='#f0e2a0';g.fillRect(b.x+2,b.y-6,1,1)}}
  // Nagelbrett

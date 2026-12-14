@@ -204,14 +204,21 @@ WORKERS = {
 }
 
 
-def body_img(rows, body, blink=False, mouth_open=False):
+def body_img(rows, body, blink=False, mouth_open=False, look=0, sleep=False):
     hi, mid, lo = BODIES[body]
     rows = [list(r) for r in rows]
-    # Augen sind die "k" in Zeile 2/3 bzw. 3/4 innerhalb des Koerpers
+    # Augen: die "k" an Spalte 3 und 8 innerhalb des Koerpers
     eye_rows = [i for i, r in enumerate(rows) if r[3] == "k" and r[8] == "k" and r[4] == "c"]
-    if blink and eye_rows:
+    if look and eye_rows:  # Blick zur Seite: Augen 1 Pixel verschieben
+        for i in eye_rows:
+            r = rows[i]
+            r[3] = r[8] = "c"
+            r[3 + look] = r[8 + look] = "k"
+    if (blink or sleep) and eye_rows:
         r = rows[eye_rows[0]]
-        r[3] = r[8] = "c"
+        for x in range(2, 10):
+            if r[x] == "k":
+                r[x] = "c"
     # Mund: ".." Platzhalter
     for r in rows:
         line = "".join(r)
@@ -240,29 +247,74 @@ def add_hat(frame, hat):
     return out
 
 
+def frame_top(f):
+    return next(y for y in range(16) if any(f.getpixel((x, y))[3] for x in range(16)))
+
+
+def lean(f, dx, upto):
+    """Kippt alles oberhalb von Zeile `upto` um dx Pixel (Hut kippt mit)."""
+    if not dx:
+        return f
+    out = f.copy()
+    for y in range(upto):
+        row = [f.getpixel((x, y)) for x in range(16)]
+        for x in range(16):
+            sx = x - dx
+            out.putpixel((x, y), row[sx] if 0 <= sx < 16 else CLEAR)
+    return out
+
+
+def feet(f, xs, leg=()):
+    out = f.copy()
+    for x in xs:
+        out.putpixel((x, 15), rgba("outline"))
+    for x in leg:
+        out.putpixel((x, 14), rgba("outline"))
+    return out
+
+
+def zz(f):
+    out = f.copy()
+    for (x, y) in [(12, 1), (13, 1), (13, 2), (12, 3), (13, 3), (14, 0)]:
+        out.putpixel((x, y), rgba("white"))
+    return out
+
+
 def make_worker(body, hat, shiny=False):
     stretch = CRUMB[:5] + [CRUMB[6]] + CRUMB[5:]
+    B = lambda rows=CRUMB, **k: body_img(rows, body, **k)
+    H = lambda f: add_hat(f, hat)
     frames = [
-        frame16(body_img(CRUMB, body)),                         # 0 normal
-        frame16(body_img(CRUMB, body, blink=True)),             # 1 blinzeln
-        frame16(body_img(SQUASH, body)),                        # 2 gestaucht
-        frame16(body_img(stretch, body), -1),                   # 3 gestreckt
-        frame16(body_img(CRUMB, body), -2),                     # 4 Luft
-        frame16(body_img(SQUASH, body, mouth_open=True)),       # 5 Schlag/Knabbern
-        frame16(body_img(CRUMB, body), -1),                     # 6 ausholen
+        H(frame16(B())),                                   # 0 normal
+        H(frame16(B(blink=True))),                         # 1 blinzeln
+        H(frame16(B(SQUASH))),                             # 2 gestaucht (Landung)
+        H(frame16(B(stretch), -1)),                        # 3 gestreckt
+        H(frame16(B(), -2)),                               # 4 in der Luft
+        H(frame16(B(SQUASH, mouth_open=True))),           # 5 Schlag
+        H(frame16(B(stretch), -1)),                       # 6 ausholen (gestreckt)
+        H(frame16(B(look=-1))),                            # 7 schaut nach links
+        H(frame16(B(look=1))),                             # 8 schaut nach rechts
+        feet(H(frame16(B(), -1)), [4, 5, 9, 10]),          # 9 Laufen A
+        feet(H(frame16(B(look=1), -2)), [3, 4, 11], [5, 10]),    # 10 Laufen B (Schritt)
+        feet(H(frame16(B(SQUASH), -1)), [5, 6, 8, 9]),           # 11 Laufen C
+        H(frame16(B(stretch, mouth_open=True), -2)),       # 12 Jubel
+        H(frame16(B(stretch, mouth_open=True, look=1), -1)),  # 13 Fallen
+        zz(H(frame16(B(SQUASH, sleep=True)))),             # 14 Schlafen
     ]
-    frames = [add_hat(f, hat) for f in frames]
     if shiny:
-        spots = [[(1, 6), (14, 9)], [(2, 4)], [(13, 5), (1, 11)], [(14, 3)], [(1, 5), (13, 10)], [(2, 9)], [(14, 7)]]
-        for f, pts in zip(frames, spots):
-            for (x, y) in pts:
+        for i, f in enumerate(frames):
+            for (x, y) in [(1 + (i * 5) % 3, 4 + (i * 7) % 8), (13 + (i * 3) % 2, 2 + (i * 5) % 10)]:
                 if f.getpixel((x, y))[3] == 0:
                     f.putpixel((x, y), rgba("spark"))
     return strip(frames), {
-        "walk": {"frames": [0, 6, 0, 2], "fps": 8},
-        "idle": {"frames": [0, 0, 0, 0, 0, 0, 1, 0], "fps": 6},
-        "hop": {"frames": [2, 3, 4, 3, 2, 0], "fps": 12},
-        "mine": {"frames": [6, 5], "fps": 8},
+        "idle": {"frames": [0, 0, 0, 0, 1, 0, 0, 7, 7, 0, 0, 8, 8, 0], "fps": 5},
+        "walk": {"frames": [9, 10, 11, 10], "fps": 10},
+        "hop": {"frames": [2, 3, 4, 4, 3, 2], "fps": 12},
+        "mine": {"frames": [6, 6, 5, 5, 0], "fps": 12},
+        "cheer": {"frames": [2, 12, 12, 4, 2, 0], "fps": 10},
+        "fall": {"frames": [13], "fps": 1},
+        "sleep": {"frames": [14, 14, 2, 2], "fps": 2},
+        "look": {"frames": [7, 7, 0, 8, 8, 0], "fps": 3},
     }
 
 
