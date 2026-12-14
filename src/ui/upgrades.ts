@@ -6,7 +6,7 @@ import type { Game } from '../world/game';
 const WIP: [string, string][] = [
   ['Kernbruch (WIP)', 'Prestige: Neustart mit dauerhaftem Bonus'],
   ['Neue Dimension (WIP)', 'zweite Prestige-Ebene mit neuen Regeln'],
-  ['Dorf ausbauen (WIP)', 'Häuser, Lichter und Bewohner, die mithelfen'],
+  ['Dorf-Bewohner (WIP)', 'Händler, Köche und Gäste, die im Dorf mithelfen'],
   ['Sammelalbum (WIP)', 'alle Karten, Fundstücke und Shinys gesammelt'],
 ];
 
@@ -30,7 +30,9 @@ export class UpgradePanel {
 
   private visibleDefs() {
     const s = this.game.s;
-    return UPGRADES.filter(u => (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0));
+    const order = ['Krümel', 'Dorf', 'Spezial-Krümel', 'Klicken', 'Feld', 'Nagelbrett', 'Packs', 'Offline'];
+    return UPGRADES.filter(u => (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0))
+      .map((u, i) => ({ u, i })).sort((a, b) => order.indexOf(a.u.group) - order.indexOf(b.u.group) || a.i - b.i).map(e => e.u);
   }
 
   private rebuild(initial = false) {

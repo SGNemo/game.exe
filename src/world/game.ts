@@ -3,19 +3,21 @@ import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { WORKERS } from '../data/cards';
 import { RELICS } from '../data/treasure';
 import { fmt } from '../format';
-import { sfx } from '../sfx';
+import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { BLOCK, DENSITY_ANIM, Field, oreAt, type SpecialChances } from './field';
+import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
 import { BALL_R, BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 
-type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer';
-const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2 };
+type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler';
+const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2 };
 const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 const MAX_PARTS = 1400;
-const HARD_BITES = 40; // braucht ein Krümel mehr Bisse als das, ist der Block zu hart für ihn
-const ENV_W = 150; // Platz fürs Dorf links und rechts vom Feld
+const ENV_W = 150;
+/** Gebäude mit Funktion (Upgrade-Stufe > 0 = gebaut) und die Reihenfolge der Bauplätze im Dorf. */
+const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall'];
+const SLOTS = ['house', 'campfire', 'house', 'tavern', 'house', 'well', 'house', 'smithy', 'house', 'stall', 'house', 'house', 'house', 'house', 'house', 'house']; // Platz fürs Dorf links und rechts vom Feld
 const SHINY_MULT = 3;
 
 interface Krumel {
@@ -25,7 +27,8 @@ interface Krumel {
   mining: boolean; t: number; zapT: number; phase: number; bite: number; hop: number;
   hits: number;
   path: number[]; pi: number;   // Wegpunkte (x, y, x, y, ...) durch offene Gänge
-  rest: number; restMax: number; stamina: number; // Pause und Bisse bis zur nächsten Pause
+  rest: number; restMax: number; energy: number; // Pause/Schlaf und Arbeitszeit bis zur nächsten Müdigkeit
+  mode: 'work' | 'tobed' | 'sleep'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
 }
@@ -172,7 +175,8 @@ export class Game {
   bounds() {
     const f = this.field;
     // links und rechts Platz fürs Dorf, oben für Häuser und Himmel, unten für den Einwerfen-Knopf
-    return { x0: Math.min(this.boardLeft, f.left) - ENV_W, x1: Math.max(this.boardRight, f.left + f.width) + ENV_W, y0: -SKY - 70, y1: this.binTop + BIN_H + 70 };
+    const vw = Math.max(ENV_W, this.villageHalf - f.width / 2 + 20);
+    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70, y1: this.binTop + BIN_H + 70 };
   }
   fitZoom() {
     const b = this.bounds();
@@ -225,8 +229,8 @@ export class Game {
   focus(which: 'village' | 'field' | 'board') {
     const f = this.field;
     let x0: number, x1: number, y0: number, y1: number;
-    if (which === 'village') { x0 = -Math.max(160, f.width * 0.35); x1 = -x0; y0 = -SKY - 70; y1 = 3 * BLOCK; }
-    else if (which === 'field') { x0 = f.left - 8; x1 = f.left + f.width + 8; y0 = -24; y1 = f.height + 8; }
+    if (which === 'village') { x0 = -Math.max(180, Math.min(this.villageHalf, f.width * 0.45)); x1 = -x0; y0 = GROUND_Y - SKY - 60; y1 = 2 * BLOCK; }
+    else if (which === 'field') { x0 = f.left - 8; x1 = f.left + f.width + 8; y0 = GROUND_Y - 16; y1 = f.height + 8; }
     else { x0 = this.boardLeft - 8; x1 = this.boardRight + 8; y0 = this.boardTop - 44; y1 = this.binTop + BIN_H + 60; }
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
@@ -250,6 +254,7 @@ export class Game {
     const want: [KKind, number][] = [
       ['normal', this.st.krumel], ['bohr', this.st.bohr], ['saeger', this.st.saeger],
       ['spreng', this.st.spreng], ['magier', this.st.magier], ['hammer', this.st.hammer],
+      ['maulwurf', this.st.maulwurf], ['fackler', this.st.fackler], ['sammler', this.st.sammler],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     const factor = total > MAX_VISUAL_KRUMEL ? MAX_VISUAL_KRUMEL / total : 1;
@@ -259,15 +264,16 @@ export class Game {
       const mine = this.krumel.filter(k => k.kind === kind);
       while (mine.length > visual) {
         const k = mine.pop()!;
+        if (k.house >= 0 && this.houses[k.house]) this.houses[k.house].used--;
         this.krumel.splice(this.krumel.indexOf(k), 1);
       }
       while (mine.length < visual) {
         const shiny = rnd() < this.st.shinyChance;
         const k: Krumel = {
-          kind, weight, shiny, x: (rnd() - 0.5) * 80, y: -10, vx: 0, vy: 0,
+          kind, weight, shiny, x: (rnd() - 0.5) * 120, y: GROUND_Y - 8, vx: 0, vy: 0,
           target: -1, tx: 0, ty: 0, sx: 0, sy: -1, mining: false, t: 0, zapT: 1 + rnd() * 3,
           phase: rnd() * 10, bite: 0, hop: 0, hits: 0,
-          path: [], pi: 0, rest: 0, restMax: 0, stamina: 10 + Math.floor(rnd() * 8), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1, hardLimit: Infinity, retryT: 0,
+          path: [], pi: 0, rest: 0, restMax: 0, energy: 30 + rnd() * 40, mode: 'work', house: -1, rested: 0, warm: 0, biteN: 0, vari: Math.floor(rnd() * 3), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1, hardLimit: Infinity, retryT: 0,
         };
         if (shiny) {
           this.s.totals.shinies++;
@@ -316,10 +322,14 @@ export class Game {
     if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
     dist.fill(-1, 0, N);
-    const open = (ex: number, ey: number) => ey === 0 || (() => { const i = (ey - 1) * W + ex; return f.hp[i] <= 0 || !f.built(i); })();
+    // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
+    const open = (ex: number, ey: number) => (ey === 0 ? f.inShaft(ex) : (() => { const i = (ey - 1) * W + ex; return f.hp[i] <= 0 || !f.built(i); })());
+    const sc0 = Math.floor(W / 2);
     let sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     let sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
-    if (!open(sx, sy)) sy = 0; // steckt fest (z. B. nach Neuaufbau): von oben neu anfangen
+    const fromTop = k.y < 0;
+    if (fromTop) sx = clamp(sx, sc0 - 2, sc0 + 2);
+    if (!open(sx, sy)) { sy = 0; sx = clamp(sx, sc0 - 2, sc0 + 2); } // steckt fest (z. B. nach Neuaufbau): durch den Schacht neu anfangen
     let qh = 0, qt = 0;
     const s0 = sy * W + sx;
     q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
@@ -350,6 +360,8 @@ export class Game {
         else if (kind === 'spreng') sc = d * 0.3 + rnd() * 20;
         else if (kind === 'magier') sc += (ny - 1) * 0.5;
         else if (kind === 'hammer') sc += ssy === -1 ? -3 : 0;
+        else if (kind === 'maulwurf') sc += (f.vein[f.anchor(i)] ? 2 : -2) + (ssy === -1 ? -1 : 0);
+        else if (kind === 'sammler') sc += f.vein[f.anchor(i)] ? -6 : 0;
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
@@ -363,6 +375,12 @@ export class Game {
     const cells: number[] = [];
     for (let e = bestStand; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
     const path: number[] = [];
+    if (fromTop) {
+      // vom Dorf aus erst zum Schacht und hinunter
+      const cx0 = f.left + sx * BLOCK + BLOCK / 2;
+      if (k.y < GROUND_Y + 4) path.push(cx0, GROUND_Y - 8);
+      path.push(cx0, -8);
+    }
     for (let n = cells.length - 1; n >= 0; n--) {
       const e = cells[n], ex = e % W, ey = (e - ex) / W;
       path.push(f.left + ex * BLOCK + BLOCK / 2 + (rnd() - 0.5) * 4, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : 0));
@@ -377,15 +395,59 @@ export class Game {
     const st = this.st, f = this.field;
     const sp = st.speed * (1 + f.cols / 48);
     this.retargetBudget = 40;
+    let sleeping = 0;
+    for (const k of this.krumel) if (k.mode !== 'work') sleeping += k.weight;
     for (const k of this.krumel) {
+      if (k.rested > 0) k.rested -= dt;
+      if (k.warm > 0) k.warm -= dt;
+      if (k.mode === 'sleep') {
+        k.rest -= dt;
+        if (k.rest <= 0) {
+          // ausgeschlafen: fit, aufgewärmt und motiviert zurück an die Arbeit
+          const h = this.houses[k.house];
+          if (h) { h.used--; k.x = h.x; }
+          k.y = GROUND_Y - 8;
+          k.house = -1; k.mode = 'work';
+          k.energy = 110 + rnd() * 70;
+          k.rested = 60; k.warm = st.warmDur;
+          this.sparkle(k.x, k.y - 4, 6);
+          k.retryT = 0;
+        }
+        continue;
+      }
+      if (k.mode === 'tobed') {
+        const gx2 = k.path[k.pi * 2], gy2 = k.path[k.pi * 2 + 1];
+        if (gx2 === undefined) { k.mode = 'sleep'; k.rest = 7 * st.sleepMult * (0.8 + rnd() * 0.4); continue; }
+        this.walk(k, gx2, gy2, sp * 0.8, dt);
+        if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) k.pi++;
+        continue;
+      }
+      if (k.target >= 0 && k.rest <= 0 && (k.energy -= dt) <= 0) {
+        k.mining = false;
+        if (st.beds - sleeping >= k.weight * 0.5 && this.houses.length && f.appear >= 1) {
+          // freies Bett: ab nach Hause schlafen
+          let hi = 0;
+          for (let n = 1; n < this.houses.length; n++) if (this.houses[n].used < this.houses[hi].used) hi = n;
+          this.houses[hi].used++;
+          sleeping += k.weight;
+          k.house = hi; k.mode = 'tobed'; k.target = -1;
+          k.path = this.pathHome(k, this.houses[hi].x); k.pi = 0;
+          continue;
+        }
+        // kein Bett frei: kurz bei der Arbeit einnicken
+        k.rest = k.restMax = 3.2 * st.sleepMult * (0.8 + rnd() * 0.4);
+        k.energy = 20 + rnd() * 15;
+        this.voice(k, 'yawn');
+      }
       if (k.target >= 0 && !f.isAlive(k.target)) { k.lastCell = k.target; this.retarget(k); }
       else if (k.target < 0 && (k.rest <= 0 || this.clearT >= 0) && (k.retryT -= dt) <= 0) this.retarget(k);
       let gx: number, gy: number;
       if (k.target < 0) {
         // Feld baut sich auf oder Ebene geschafft: Krümel bummeln oben auf der Oberfläche
-        gx = f.left + ((Math.sin(this.time * 0.3 + k.phase) + 1) / 2) * f.width;
-        gy = f.appear < 1 ? f.height * (1 - f.appear) - 10 : -10;
-        if (f.appear >= 1 && k.y > 0) { gx = k.x; gy = k.y; } // im Gang: auf den nächsten Weg warten
+        gx = (f.shaftX0 + f.shaftX1) / 2 + Math.sin(this.time * 0.3 + k.phase) * Math.min(220, f.width / 2);
+        gy = GROUND_Y - 8;
+        if (f.appear >= 1 && k.y > GROUND_Y + 4) { gx = k.x; gy = k.y; } // im Gang: auf den nächsten Weg warten
+        else if (Math.abs(k.y - gy) > 4 && Math.abs(k.x - gx) > 4 && k.y > GROUND_Y) gx = k.x; // erst hochsteigen
       } else {
         gx = k.path[k.pi * 2]; gy = k.path[k.pi * 2 + 1];
       }
@@ -407,11 +469,6 @@ export class Game {
           k.bite = 0.14;
           k.hits++;
           this.bite(k);
-          if (--k.stamina <= 0) {
-            k.stamina = 10 + Math.floor(rnd() * 8);
-            k.rest = k.restMax = 2.4 * st.restMult * (0.75 + rnd() * 0.5);
-            k.bite = 0;
-          }
         }
       } else {
         const dx = gx - k.x, dy = gy - k.y;
@@ -420,15 +477,7 @@ export class Game {
         if (d < 2.5 && k.target >= 0) {
           if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; }
           else k.pi++;
-        } else {
-          const v = Math.min(sp * (k.target < 0 ? 0.4 : 1), d / dt);
-          const ease = Math.min(1, dt * 10);
-          k.vx += ((dx / (d || 1)) * v - k.vx) * ease;
-          k.vy += ((dy / (d || 1)) * v - k.vy) * ease;
-          k.x += k.vx * dt;
-          k.y += k.vy * dt;
-          k.hop += (Math.hypot(k.vx, k.vy) * dt) / 14;
-        }
+        } else this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1), dt);
       }
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : 0;
       if (every) {
@@ -444,8 +493,104 @@ export class Game {
     }
   }
 
+  private walk(k: Krumel, gx: number, gy: number, speed: number, dt: number) {
+    const dx = gx - k.x, dy = gy - k.y;
+    const d = Math.hypot(dx, dy);
+    const v = Math.min(speed, d / dt);
+    const ease = Math.min(1, dt * 10);
+    k.vx += ((dx / (d || 1)) * v - k.vx) * ease;
+    k.vy += ((dy / (d || 1)) * v - k.vy) * ease;
+    k.x += k.vx * dt;
+    k.y += k.vy * dt;
+    k.hop += (Math.hypot(k.vx, k.vy) * dt) / 14;
+  }
+
+  /** Weg aus dem Bau durch den Schacht hoch und zum Haus. */
+  private pathHome(k: Krumel, hx: number): number[] {
+    const f = this.field, W = f.cols, H = f.rows + 1;
+    const out: number[] = [];
+    const cx0 = (f.shaftX0 + f.shaftX1) / 2;
+    if (k.y >= -4) {
+      const N = W * H;
+      if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
+      const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
+      dist.fill(-1, 0, N);
+      const open = (ex: number, ey: number) => (ey === 0 ? f.inShaft(ex) : f.hp[(ey - 1) * W + ex] <= 0);
+      const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1), sy = clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
+      let qh = 0, qt = 0, goal = -1;
+      const s0 = sy * W + sx;
+      q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
+      while (qh < qt) {
+        const e = q[qh++];
+        if (e < W) { goal = e; break; }
+        const ex = e % W, ey = (e - ex) / W;
+        for (const [dx, dy] of DIRS) {
+          const nx = ex + dx, ny = ey + dy;
+          if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+          const ne = ny * W + nx;
+          if (dist[ne] >= 0 || !open(nx, ny)) continue;
+          dist[ne] = dist[e] + 1; prev[ne] = e; q[qt++] = ne;
+        }
+      }
+      const cells: number[] = [];
+      for (let e = goal; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
+      for (let n = cells.length - 1; n >= 0; n--) {
+        const e = cells[n], ex = e % W, ey = (e - ex) / W;
+        out.push(f.left + ex * BLOCK + BLOCK / 2, (ey - 1) * BLOCK + BLOCK / 2);
+      }
+    }
+    if (k.y > GROUND_Y - 2) out.push(cx0 + (rnd() - 0.5) * 30, -8, cx0 + (rnd() - 0.5) * 30, GROUND_Y - 8);
+    out.push(hx, GROUND_Y - 8);
+    return out;
+  }
+
+  hitter: Krumel | null = null;
+  /** Nur ein paar Krümel nahe der Bildmitte machen Geräusche, sonst wird es zu wuselig. */
+  private voiced = new Set<Krumel>();
+  private voiceT = 0;
+  private closeness = 0;
+  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn') {
+    if (!this.voiced.has(k)) return;
+    const p = ({ normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2 } as Record<KKind, number>)[k.kind];
+    if (ev === 'bite') { wsfx('dig', p * (0.9 + rnd() * 0.2)); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
+    else if (ev === 'step') wsfx('pip', p * (0.9 + rnd() * 0.3));
+    else wsfx('yawn', p);
+  }
+  private updateVoices(dt: number) {
+    this.closeness = clamp((this.userZoom - 1.6) / 2.5, 0, 1);
+    this.voiceT -= dt;
+    if (this.voiceT > 0) return;
+    this.voiceT = 0.8;
+    setCloseness(this.closeness);
+    this.voiced.clear();
+    if (this.closeness < 0.15) return;
+    const cand = this.krumel.filter(k => k.mode !== 'sleep').map(k => ({ k, d: Math.hypot(k.x - this.camX, k.y - this.camY) }));
+    cand.sort((a, b) => a.d - b.d);
+    for (const c of cand.slice(0, 3)) if (c.d * this.zoom < Math.min(this.viewW, this.viewH) * 0.6) this.voiced.add(c.k);
+  }
+  /** Im Dunkeln (tief im Bau) stellt ein Krümel ab und zu eine Fackel auf, wenn in der Nähe keine steht. */
+  private maybeTorch(k: Krumel) {
+    const f = this.field;
+    if (k.y < BLOCK * 6) return;
+    if (rnd() > (k.kind === 'fackler' ? 0.3 : 0.02)) return;
+    if (f.torches.length > (f.cols * f.rows) / 40) return;
+    const t = k.target, c = f.at(f.x(t) + k.sx, f.y(t) + k.sy);
+    if (c < 0 || f.isAlive(c)) return;
+    const [x, y] = f.center(c);
+    for (const tc of f.torches) { const [tx, ty] = f.center(tc); if (Math.abs(tx - x) + Math.abs(ty - y) < BLOCK * 6) return; }
+    f.torches.push(c);
+    this.sparkle(x, y, 6);
+    this.float(x, y - 8, 'Fackel!', '#ffb36a', 6);
+  }
+
   private power(k: Krumel) {
-    return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1);
+    return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1);
+  }
+
+  /** Steht der Krümel im Licht einer Fackel? */
+  private nearTorch(x: number, y: number) {
+    for (const [tx, ty] of this.torchSpots()) if (Math.abs(tx - x) + Math.abs(ty - y) < BLOCK * 4) return true;
+    return false;
   }
 
   private bite(k: Krumel) {
@@ -463,9 +608,18 @@ export class Game {
       this.retarget(k);
       return;
     }
+    k.biteN++;
+    if (st.comboMult > 1 && k.biteN % 5 === 0) { dmg *= st.comboMult; this.float(cx, cy - 10, 'COMBO!', '#7af0ff', 7); this.ring(cx, cy, '#7af0ff', 10); }
+    const a = f.anchor(t);
+    if (k.kind === 'maulwurf' && !f.vein[a] && !f.special[a]) dmg *= 3;
+    if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
     if (crit) this.float(cx, cy - 8, 'KRIT!', '#ffe08a', 7);
+    this.hitter = k;
     this.hit(t, dmg);
+    this.hitter = null;
+    this.voice(k, 'bite');
+    this.maybeTorch(k);
     const x0 = f.x(t), y0 = f.y(t);
     if (k.kind === 'saeger') {
       const px = k.sy !== 0 ? 1 : 0, py = k.sx !== 0 ? 1 : 0;
@@ -489,7 +643,7 @@ export class Game {
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   private tooHard(i: number, k: Krumel) {
     const f = this.field;
-    return f.isAlive(i) && f.maxHp[f.anchor(i)] > this.power(k) * this.st.critMult * HARD_BITES;
+    return f.isAlive(i) && f.maxHp[f.anchor(i)] > this.power(k) * this.st.critMult * this.st.hardReach;
   }
   denyFx = new Map<number, number>();
   private denyMsgT = 0;
@@ -558,7 +712,7 @@ export class Game {
     this.s.totals.blocks++;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.debris(x, y, this.colorOf(i));
-    if (this.zoom > 2.5 && this.onScreen(x, y)) sfx('break', 0.7 + rnd() * 0.6);
+    if (this.onScreen(x, y)) wsfx('break', 0.7 + rnd() * 0.6);
     if (giga) {
       for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
       this.boom(x, y, 34, 1.3);
@@ -579,6 +733,7 @@ export class Game {
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
     if (special === 'treasure') this.findRelic(x, y);
     if (special === 'ultra') this.findUltra(x, y);
+    if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value, x, y); this.sparkle(x, y, 3); }
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * 12;
@@ -673,6 +828,9 @@ export class Game {
     const f = this.field;
     this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
     this.denyFx.clear();
+    // Krümel aus dem alten Bau kommen per Schacht nach oben
+    const cx0 = (this.field.shaftX0 + this.field.shaftX1) / 2;
+    for (const k of this.krumel) if (k.mode !== 'sleep' && k.y > GROUND_Y) { k.x = cx0 + (rnd() - 0.5) * 60; k.y = GROUND_Y - 8; k.target = -1; k.path = []; k.mining = false; }
     this.dirty();
     this.layout();
     for (const k of this.krumel) k.target = -1;
@@ -998,6 +1156,7 @@ export class Game {
     } else this.dropT = 0;
 
     this.updateKrumel(dt);
+    this.updateVoices(dt);
 
     if (this.st.autoClicks > 0) {
       this.autoT += dt * this.st.autoClicks;
@@ -1110,14 +1269,21 @@ export class Game {
     this.renderBoard(ctx);
 
     for (const k of this.krumel) {
+      if (k.mode === 'sleep') continue; // schläft im Haus
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const sh = sheets[WORKERS[k.kind].sheet];
       const anim = k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       const hopY = k.mining ? -k.bite * 12 : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
       const sheet = WORKERS[k.kind].sheet;
-      void sh;
-      drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, anim, t + k.phase, k.x, k.y + hopY - 4, { flip, smooth: true });
+      // Varianten (mine_2, walk_3 ...): pro Krümel und Aufgabe verschieden
+      let va = anim;
+      if (sh) {
+        const opts = [anim, anim + '_2', anim + '_3'].filter(n => sh.animations[n]);
+        va = opts[(k.vari + (k.lastCell >>> 0)) % opts.length];
+      }
+      drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, va, t + k.phase, k.x, k.y + hopY - 4, { flip, smooth: true });
+      if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
     }
 
     ctx.globalCompositeOperation = 'lighter';
@@ -1221,10 +1387,11 @@ export class Game {
   private renderField(ctx: CanvasRenderingContext2D) {
     const f = this.field, t = this.time;
     // dunkler Hintergrund = ausgegrabene Stollen
-    ctx.fillStyle = '#0d0918';
-    ctx.fillRect(f.left - 2, 0, f.width + 4, f.height + 2);
-    ctx.fillStyle = '#3a2160';
-    ctx.fillRect(f.left - 4, -2, f.width + 8, 2);
+    // Rückwand der Höhle: ausgegrabene Stellen zeigen dunklen Fels statt Leere
+    const cave = this.rockPattern(ctx, true);
+    ctx.fillStyle = cave ?? '#0d0918';
+    ctx.fillRect(f.left, 0, f.width, f.height);
+    this.renderCaveDeco(ctx);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -1274,7 +1441,8 @@ export class Game {
       const anim = this.blockAnim(i);
       const va = sheets.block?.animations[anim];
       // Steinsorten haben mehrere Optik-Varianten (fps 0): fester Zufalls-Frame pro Block
-      drawSprite(ctx, 'block', anim, t, x, y, va && va.fps === 0 && va.frames.length > 1 ? { frame: ((i * 2654435761) >>> 0) % va.frames.length } : {});
+      const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
+      drawSprite(ctx, 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
       const dn = this.denyFx.get(i);
       if (dn !== undefined) this.drawDeny(ctx, x, y, dn);
@@ -1309,11 +1477,10 @@ export class Game {
         ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
       }
     }
-    // oben hell, unten dunkel (und tiefere Ebenen insgesamt dunkler)
-    const top = Math.min(0.35, f.depth0 / 300);
+    // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)
     const dg = ctx.createLinearGradient(0, 0, 0, f.height);
-    dg.addColorStop(0, `rgba(6,2,14,${top})`);
-    dg.addColorStop(1, `rgba(6,2,14,${Math.min(0.75, top + 0.5)})`);
+    dg.addColorStop(0, 'rgba(6,2,14,0)');
+    dg.addColorStop(1, `rgba(6,2,14,${Math.min(0.35, 0.15 + f.depth0 / 400)})`);
     ctx.fillStyle = dg;
     ctx.fillRect(f.left, 0, f.width, f.height);
     // Leuchten (additiv)
@@ -1363,6 +1530,18 @@ export class Game {
     d.clearRect(0, 0, pw, ph);
     d.fillStyle = 'rgba(6,2,14,0.5)';
     d.fillRect(0, 0, pw, ph);
+    {
+      // tiefer im Bau wird es richtig dunkel: Fackeln lohnen sich
+      const f = this.field;
+      const [, ty] = this.toScreen(0, 0), [, by] = this.toScreen(0, f.height);
+      const [lx] = this.toScreen(f.left, 0), [rx] = this.toScreen(f.left + f.width, 0);
+      const g = d.createLinearGradient(0, ty / 2, 0, by / 2);
+      g.addColorStop(0, 'rgba(4,1,10,0)');
+      g.addColorStop(0.25, 'rgba(4,1,10,0.25)');
+      g.addColorStop(1, `rgba(4,1,10,${Math.min(0.8, 0.55 + f.depth0 / 500)})`);
+      d.fillStyle = g;
+      d.fillRect(lx / 2, ty / 2, (rx - lx) / 2, (by - ty) / 2);
+    }
     d.globalCompositeOperation = 'destination-out';
     const light = (wx: number, wy: number, r: number, a = 1) => {
       const [sx, sy] = this.toScreen(wx, wy);
@@ -1373,7 +1552,7 @@ export class Game {
     };
     const t = this.time;
     for (const [x, y] of this.torchSpots()) light(x, y - 4, 70 + Math.sin(t * 9 + x) * 3);
-    for (const p of this.envProps) if (p.light) light(p.x, p.kind === 'lamp' ? -22 : -12, p.kind === 'lamp' ? 60 : 36, 0.8);
+    for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
     for (const b of this.balls) light(b.x, b.y, 12, 0.6);
@@ -1397,66 +1576,96 @@ export class Game {
   }
 
   // ---------------- Umgebung: Erdreich, Dorf, Lampen ----------------
-  private earthCv: HTMLCanvasElement | null = null;
-  private earthKey = '';
-  private earthPat: CanvasPattern | null = null;
   private envProps: { kind: string; x: number; light: boolean }[] = [];
   private envKey = '';
 
-  /** Erdreich links und rechts vom Feld: dieselben Schichten wie im Feld, abgedunkelt (Querschnitt). */
-  private earthPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
+  private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
     const f = this.field;
-    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}`;
-    if (key !== this.earthKey || !this.earthPat) {
-      const c = this.earthCv ?? (this.earthCv = document.createElement('canvas'));
-      c.width = BLOCK * 6;
-      c.height = f.rows * BLOCK;
-      const x = c.getContext('2d')!;
-      x.imageSmoothingEnabled = false;
-      x.clearRect(0, 0, c.width, c.height);
-      for (let r = 0; r < f.rows; r++)
-        for (let col = 0; col < 6; col++) {
-          const rock = r === 0 ? 'grass' : oreAt(f.depth0 + r);
-          const a = sheets.block?.animations[rock];
-          const fr = a && a.frames.length > 1 ? ((r * 7 + col * 13) % a.frames.length) : 0;
-          drawSprite(x, 'block', a ? rock : 'stone', 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr });
-        }
-      x.globalCompositeOperation = 'source-atop';
-      const g = x.createLinearGradient(0, 0, 0, c.height);
-      g.addColorStop(0, 'rgba(8,4,18,0.45)');
-      g.addColorStop(1, 'rgba(8,4,18,0.85)');
-      x.fillStyle = g;
-      x.fillRect(0, 0, c.width, c.height);
-      this.earthPat = ctx.createPattern(c, 'repeat-x');
-      this.earthKey = key;
-    }
-    return this.earthPat;
+    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}|${hasSheet('cave_wall')}|${dark}`;
+    const cache = dark ? this.cavePatC : this.earthPatC;
+    if (cache.key === key && cache.pat) return cache.pat;
+    const rows = SHAFT_ROWS + f.rows;
+    const c = document.createElement('canvas');
+    c.width = BLOCK * 8;
+    c.height = rows * BLOCK;
+    const x = c.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    const sheet = dark && hasSheet('cave_wall') ? 'cave_wall' : 'block';
+    for (let r = 0; r < rows; r++)
+      for (let col = 0; col < 8; col++) {
+        const fr0 = r - SHAFT_ROWS;
+        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.depth0 + fr0);
+        const a = sheets[sheet]?.animations[rock] ?? sheets[sheet]?.animations.stone;
+        const h = (r * 7919 + col * 104729) >>> 0;
+        const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
+        drawSprite(x, sheet, sheets[sheet]?.animations[rock] ? rock : 'stone', 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
+      }
+    x.globalCompositeOperation = 'source-atop';
+    const g = x.createLinearGradient(0, 0, 0, c.height);
+    const k = dark && sheet === 'block' ? 0.3 : 0;
+    g.addColorStop(0, `rgba(8,4,18,${0.45 + k})`);
+    g.addColorStop(1, `rgba(8,4,18,${Math.min(0.92, 0.85 + k)})`);
+    x.fillStyle = g;
+    x.fillRect(0, 0, c.width, c.height);
+    const pat = ctx.createPattern(c, 'repeat-x');
+    pat?.setTransform(new DOMMatrix().translate(0, GROUND_Y));
+    cache.key = key; cache.pat = pat;
+    return pat;
   }
+  private earthPatC: { key: string; pat: CanvasPattern | null } = { key: '', pat: null };
+  private cavePatC: { key: string; pat: CanvasPattern | null } = { key: '', pat: null };
 
-  /** Dorf auf der Oberfläche über dem Feld, in der Mitte der Schacht-Eingang. Fest verteilt. */
+  /** Häuser (mit Betten) im Dorf, wer gerade darin schläft. */
+  houses: { x: number; used: number }[] = [];
+  villageHalf = 0;
+
+  /** Dorf: Gebäude in fester Reihenfolge abwechselnd links und rechts vom Schacht; das nächste ungebaute zeigt ein Baufeld. */
   private layoutEnv() {
-    const f = this.field;
-    const key = `${f.cols}`;
+    const f = this.field, L = (id: string) => this.s.upgrades[id] || 0;
+    const key = `${f.cols}|${L('house')}|${BUILDINGS.map(b => L(b)).join(',')}`;
     if (key === this.envKey) return;
     this.envKey = key;
-    const order = ['lamp', 'house_a', 'tree', 'campfire', 'tavern', 'barrel', 'tree_round', 'well', 'smithy', 'crate', 'lamp', 'house_b', 'bench', 'stall', 'tree_blossom', 'house_c', 'fence', 'sign', 'tree'];
-    const width = (k: string) => (/house|tavern|smithy|stall/.test(k) ? 34 : /lamp|sign|barrel|crate/.test(k) ? 18 : 26);
-    this.envProps = [{ kind: 'shaft', x: 0, light: true }];
-    const end = f.width / 2 + ENV_W - 10;
-    for (const side of [-1, 1]) {
-      let x = side * 30, n = side > 0 ? 5 : 0;
-      while (Math.abs(x) < end) {
-        const kind = order[n++ % order.length];
-        this.envProps.push({ kind, x: x + (side * width(kind)) / 2, light: /lamp|house|tavern|smithy|campfire/.test(kind) });
-        x += side * width(kind);
-      }
+    const used = this.houses.map(h => h.used);
+    this.houses = [];
+    this.envProps = [{ kind: 'shaft', x: (f.shaftX0 + f.shaftX1) / 2, light: true }];
+    const decor = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
+    const width = (k: string) => (/house|tavern|smithy|stall|plot/.test(k) ? 36 : /lamp|sign|barrel|crate/.test(k) ? 16 : 26);
+    const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
+    let houseN = 0, unbuilt = 0, d = 0;
+    const place = (side: number, kind: string) => {
+      const si = side < 0 ? 0 : 1, w = width(kind);
+      const x = cur[si] + side * w / 2;
+      cur[si] += side * w;
+      this.envProps.push({ kind, x, light: /lamp|house|tavern|smithy|campfire/.test(kind) });
+      return x;
+    };
+    for (let k = 0; k < SLOTS.length && unbuilt < 2; k++) {
+      const side = k % 2 ? 1 : -1, b = SLOTS[k];
+      const built = b === 'house' ? houseN++ < L('house') : L(b) > 0;
+      place(side, decor[d++ % decor.length]);
+      if (!built) { place(side, 'plot'); unbuilt++; continue; }
+      const kind = b === 'house' ? ['house_a', 'house_b', 'house_c'][houseN % 3] : b;
+      const x = place(side, kind);
+      if (b === 'house') this.houses.push({ x, used: used[this.houses.length] ?? 0 });
     }
+    place(-1, 'tree'); place(1, 'tree_round');
+    this.villageHalf = Math.max(-cur[0], cur[1]) + 10;
   }
 
   private renderEnv(ctx: CanvasRenderingContext2D) {
     const f = this.field, t = this.time;
     const hw = this.viewW / this.zoom, x0 = this.camX - hw, x1 = this.camX + hw;
-    // Dorf-Hintergrund (kachelbar), unten bündig auf dem Boden
+    this.layoutEnv();
+    ctx.save();
+    ctx.translate(0, GROUND_Y);
+    // Berge (Parallaxe) und Dorf-Hintergrund, unten bündig auf dem Boden
+    for (const [layer, par] of [['far', 0.6], ['near', 0.3]] as [string, number][]) {
+      if (!hasSheet('mountains') || !hasAnim('mountains', layer)) continue;
+      const sh = sheets.mountains, off = this.camX * par;
+      for (let x = Math.floor((x0 - off) / sh.frameW) * sh.frameW; x < x1 - off + sh.frameW; x += sh.frameW)
+        drawSprite(ctx, 'mountains', layer, t, x + off + sh.frameW / 2, -sh.frameH / 2 - (layer === 'far' ? 30 : 10));
+    }
     if (hasSheet('village')) {
       const sh = sheets.village;
       ctx.globalAlpha = 0.9;
@@ -1464,49 +1673,90 @@ export class Game {
         drawSprite(ctx, 'village', 'day', t, x + sh.frameW / 2, -sh.frameH / 2);
       ctx.globalAlpha = 1;
     }
-    // Erdreich links und rechts
-    const pat = this.earthPattern(ctx);
+    ctx.restore();
+    // Erdreich: links und rechts vom Feld und über dem Feld (außer im Schacht)
+    const pat = this.rockPattern(ctx, false);
     if (pat) {
       ctx.fillStyle = pat;
-      ctx.fillRect(x0, 0, f.left - x0, f.height);
-      ctx.fillRect(f.left + f.width, 0, x1 - f.left - f.width, f.height);
+      ctx.fillRect(x0, GROUND_Y, f.left - x0, f.height - GROUND_Y);
+      ctx.fillRect(f.left + f.width, GROUND_Y, x1 - f.left - f.width, f.height - GROUND_Y);
+      ctx.fillRect(f.left, GROUND_Y, f.shaftX0 - f.left, -GROUND_Y);
+      ctx.fillRect(f.shaftX1, GROUND_Y, f.left + f.width - f.shaftX1, -GROUND_Y);
     }
-    // Schacht-Kante
+    this.renderShaft(ctx);
+    // Schacht-Kanten des Feldes
     ctx.fillStyle = 'rgba(181,107,255,0.25)';
     ctx.fillRect(f.left - 1, 0, 1, f.height);
     ctx.fillRect(f.left + f.width, 0, 1, f.height);
-    // Unterkante des Erdreichs
     ctx.fillStyle = '#1a0f2a';
     ctx.fillRect(x0, f.height, f.left - x0, 3);
     ctx.fillRect(f.left + f.width, f.height, x1 - f.left - f.width, 3);
-    // Häuser, Bäume, Lampen
-    this.layoutEnv();
+    // Gebäude, Bäume, Lampen
+    ctx.save();
+    ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
     for (const p of this.envProps) {
+      if (p.x < x0 - 40 || p.x > x1 + 40) continue;
       if (own && hasAnim('env', p.kind)) {
         drawSprite(ctx, 'env', p.kind, t + p.x * 0.01, p.x, -16);
-        if (p.kind.startsWith('house') && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40, { alpha: 0.7 });
+        if (/house/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40, { alpha: 0.7 });
       } else this.drawPropFallback(ctx, p.kind, p.x);
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
         ctx.fillStyle = '#ffd36a'; ctx.fillRect(p.x - 1, -1 - h * 0.6, 2, h * 0.6);
       }
-      if (p.kind === 'lamp' || p.kind === 'campfire') {
+      const glow = p.kind === 'lamp' ? [p.x, -22, 22] : p.kind === 'campfire' ? [p.x, -6, 30] : p.kind === 'smithy' ? [p.x + 8, -9, 16] : null;
+      if (glow) {
         ctx.globalCompositeOperation = 'lighter';
-        const r = 22 + Math.sin(t * 7 + p.x) * 1.5;
-        const g = ctx.createRadialGradient(p.x, -22, 0, p.x, -22, r);
-        g.addColorStop(0, 'rgba(255,190,110,0.4)');
+        const r = glow[2] + Math.sin(t * 7 + p.x) * 1.5;
+        const g = ctx.createRadialGradient(glow[0], glow[1], 0, glow[0], glow[1], r);
+        g.addColorStop(0, 'rgba(255,170,90,0.45)');
         g.addColorStop(1, 'rgba(255,120,180,0)');
         ctx.fillStyle = g;
-        ctx.fillRect(p.x - r, -22 - r, r * 2, r * 2);
+        ctx.fillRect(glow[0] - r, glow[1] - r, r * 2, r * 2);
         ctx.globalCompositeOperation = 'source-over';
       }
     }
+    // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
+    for (const h of this.houses) if (h.used > 0) {
+      if (rnd() < 0.02) this.float(h.x + 6, GROUND_Y - 30, 'z', '#b9a7e8', 6);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,200,120,${0.25 + 0.1 * Math.sin(t * 2 + h.x)})`;
+      ctx.fillRect(h.x - 10, -22, 20, 12);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+  }
+
+  /** Schacht unter dem Dorf: Holzstützen, Leiter, dunkle Rückwand. */
+  private renderShaft(ctx: CanvasRenderingContext2D) {
+    const f = this.field, X0 = f.shaftX0, X1 = f.shaftX1;
+    if (hasSheet('shaft_wall')) {
+      for (let r = 0; r < SHAFT_ROWS; r++) for (let c = 0; c < (X1 - X0) / BLOCK; c++)
+        drawSprite(ctx, 'shaft_wall', 'wood', 0, X0 + c * BLOCK + 8, GROUND_Y + r * BLOCK + 8, { frame: (r + c) % (sheets.shaft_wall.animations.wood?.frames.length || 1) });
+      return;
+    }
+    ctx.fillStyle = '#0c0716';
+    ctx.fillRect(X0, GROUND_Y, X1 - X0, -GROUND_Y);
+    ctx.fillStyle = '#4a3328';
+    ctx.fillRect(X0, GROUND_Y, 3, -GROUND_Y); ctx.fillRect(X1 - 3, GROUND_Y, 3, -GROUND_Y);
+    for (let y = GROUND_Y + 14; y < 0; y += 16) { ctx.fillStyle = '#5a3f30'; ctx.fillRect(X0, y, X1 - X0, 2); ctx.fillStyle = '#2a1a16'; ctx.fillRect(X0, y + 2, X1 - X0, 1); }
+    const lx = (X0 + X1) / 2 - 4;
+    ctx.fillStyle = '#7a5a3a';
+    ctx.fillRect(lx, GROUND_Y - 4, 1, -GROUND_Y + 4); ctx.fillRect(lx + 7, GROUND_Y - 4, 1, -GROUND_Y + 4);
+    for (let y = GROUND_Y; y < 0; y += 5) ctx.fillRect(lx, y, 8, 1);
   }
 
   /** Einfache Ersatz-Deko, solange es keine Grafik gibt. */
   private drawPropFallback(ctx: CanvasRenderingContext2D, kind: string, x: number) {
+    if (kind === 'plot') {
+      // leeres Baufeld mit Schild
+      ctx.fillStyle = '#3a2840'; ctx.fillRect(x - 14, -2, 28, 2);
+      ctx.fillStyle = '#5a4060'; for (let k = -12; k <= 12; k += 6) ctx.fillRect(x + k, -5, 1, 5);
+      ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x - 1, -14, 2, 12); ctx.fillStyle = '#8a6a4a'; ctx.fillRect(x - 6, -16, 12, 6);
+      return;
+    }
     if (kind === 'shaft') {
       // Förderturm über dem Schacht
       ctx.fillStyle = '#3a2a4a';
@@ -1558,6 +1808,32 @@ export class Game {
     ctx.fillRect(x - 1.5, y - 3, 1, 2); ctx.fillRect(x + 0.5, y - 3, 1, 2); ctx.fillRect(x - 1.5, y - 4, 3, 1);
   }
 
+  /** Kleine Deko an der Höhlenwand (Wurzeln, Pilze, Kristalle), fest je Zelle. */
+  private renderCaveDeco(ctx: CanvasRenderingContext2D) {
+    const f = this.field, t = this.time, own = hasSheet('cave_deco');
+    const kinds = ['roots', 'mushroom', 'crystal_small', 'bones', 'cobweb', 'puddle'];
+    const [vx0, vy0] = this.toWorld(0, 0), [vx1, vy1] = this.toWorld(this.viewW, this.viewH);
+    for (let i = 0; i < f.hp.length; i++) {
+      if (f.hp[i] > 0) continue;
+      const h = ((i + f.depth0 * 131) * 2654435761) >>> 0;
+      if (h % 9 !== 0) continue;
+      const [x, y] = f.center(i);
+      if (x < vx0 - 16 || x > vx1 + 16 || y < vy0 - 16 || y > vy1 + 16) continue;
+      const kind = kinds[(h >>> 8) % kinds.length];
+      if (own && hasAnim('cave_deco', kind)) { drawSprite(ctx, 'cave_deco', kind, t, x, y, { flip: (h & 16) > 0 }); continue; }
+      if (kind === 'mushroom') {
+        ctx.fillStyle = '#5a3a5a'; ctx.fillRect(x - 3, y + 5, 1, 3);
+        ctx.fillStyle = `rgba(255,120,220,${0.6 + 0.3 * Math.sin(t * 2 + i)})`; ctx.fillRect(x - 5, y + 3, 5, 2);
+      } else if (kind === 'crystal_small') {
+        ctx.fillStyle = `rgba(110,230,255,${0.5 + 0.3 * Math.sin(t * 3 + i)})`; ctx.fillRect(x + 3, y + 4, 2, 4); ctx.fillRect(x + 5, y + 6, 1, 2);
+      } else if (kind === 'roots') {
+        ctx.fillStyle = '#3a2a2a'; ctx.fillRect(x - 2, y - 8, 1, 6); ctx.fillRect(x - 1, y - 3, 1, 3); ctx.fillRect(x + 3, y - 8, 1, 4);
+      } else if (kind === 'bones') {
+        ctx.fillStyle = '#6a5a6a'; ctx.fillRect(x - 4, y + 6, 6, 1); ctx.fillRect(x - 4, y + 5, 1, 3); ctx.fillRect(x + 1, y + 5, 1, 3);
+      }
+    }
+  }
+
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
   private blockAnim(i: number): string {
     const f = this.field;
@@ -1571,7 +1847,8 @@ export class Game {
   /** Fackeln am oberen Rand und an den Seiten des Feldes. */
   torchSpots(): [number, number][] {
     const f = this.field, out: [number, number][] = [];
-    out.push([-BLOCK - 6, 6], [BLOCK + 6, 6]); // links und rechts vom Schacht
+    out.push([f.shaftX0 + 5, GROUND_Y + 22], [f.shaftX1 - 5, GROUND_Y + 22], [f.shaftX0 + 5, -10], [f.shaftX1 - 5, -10]); // im Schacht
+    for (const c of f.torches) { const [x, y] = f.center(c); out.push([x, y + 2]); } // von Krümeln aufgestellt
     for (let r = 6; r < f.rows; r += 8) { out.push([f.left - 6, r * BLOCK]); out.push([f.left + f.width + 6, r * BLOCK]); }
     return out;
   }

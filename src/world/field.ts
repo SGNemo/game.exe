@@ -1,6 +1,10 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
 export const BLOCK = 16;
+/** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
+export const SHAFT_COLS = 5;
+export const SHAFT_ROWS = 4;
+export const GROUND_Y = -SHAFT_ROWS * BLOCK;
 
 export type Rock = 'grass' | 'dirt' | 'loam' | 'stone' | 'hardstone' | 'obsidian' | 'magma';
 /** Erze, die als Adern im ganzen Feld vorkommen (freigeschaltet über das Upgrade „Neue Erze“). */
@@ -30,6 +34,7 @@ export interface FieldSave {
   special: string[];
   density?: number[];
   vein?: string[];   // Erz-Ader pro Zelle ('' = Gestein)
+  torches?: number[];
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
 }
 
@@ -42,8 +47,7 @@ export function valueAt(depth: number): number {
 }
 /** Gestein je Tiefe (die Erze kommen als Adern dazu). */
 export function oreAt(depth: number): Rock {
-  if (depth < 1) return 'grass';
-  if (depth < 6) return 'dirt';
+  if (depth < 6) return 'dirt'; // Gras gibt es nur oben im Dorf
   if (depth < 15) return 'loam';
   if (depth < 40) return 'stone';
   if (depth < 80) return 'hardstone';
@@ -78,6 +82,7 @@ export class Field {
       this.link.push(save?.link ? save.link[i] ?? -1 : -1);
       this.flash.push(0);
     }
+    if (save?.torches) this.torches = save.torches.filter(i => i >= 0 && i < n);
     if (!save && chances) {
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
@@ -194,8 +199,12 @@ export class Field {
     return out;
   }
 
-  /** Schacht-Eingang mitten im Dorf: nur hier kommt man von oben ins Feld. */
-  inShaft(x: number) { const c = Math.floor(this.cols / 2); return x === c - 1 || x === c; }
+  /** Schacht mitten im Dorf (SHAFT_COLS breit): nur hier kommt man von oben ins Feld. */
+  inShaft(x: number) { const c = Math.floor(this.cols / 2); return x >= c - 2 && x <= c + 2; }
+  get shaftX0() { return this.left + (Math.floor(this.cols / 2) - 2) * BLOCK; }
+  get shaftX1() { return this.shaftX0 + SHAFT_COLS * BLOCK; }
+  /** Fackeln, die Krümel in dunklen Gängen aufgestellt haben (Zellen-Index). */
+  torches: number[] = [];
 
   /** Freiliegend: unter dem Schacht oder ein Nachbar ist schon weg (Seiten und Oberfläche sind Erdreich/Dorf). */
   calcExposed(i: number): boolean {
@@ -269,6 +278,7 @@ export class Field {
         this.link.push(keep && old.link[oi] >= 0 ? remap(old.link[oi]) : -1);
         this.hp.push(keep ? old.hp[oi] : 0);
       }
+    this.torches = this.torches.map(remap);
     this.paintVeins(chances, i => fresh[i]);
     this.placeGiga(chances.giga, i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
@@ -294,7 +304,7 @@ export class Field {
     return {
       cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
-      density: this.density, vein: this.vein, link: this.link,
+      density: this.density, vein: this.vein, link: this.link, torches: this.torches,
     };
   }
 }

@@ -2,7 +2,7 @@
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 
-export type UpgradeGroup = 'Krümel' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline';
 
 export interface UpgradeDef {
   id: string;
@@ -26,11 +26,30 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.2, unlockOre: 0,
     effect: l => `+${l} Krümel im Schwarm` },
   { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 2.4, unlockOre: 5,
-    effect: l => `Schaden ${x(Math.pow(1.25, l))}` },
+    effect: l => `Schaden ${x(Math.pow(1.35, l))}` },
   { id: 'bite', name: 'Schnelle Bisse', group: 'Krümel', baseCost: 60, growth: 2.0, max: 20, unlockOre: 30,
     effect: l => `Biss alle ${fmt(Math.max(0.2, Math.pow(0.92, l)))} s` },
-  { id: 'rest', name: 'Kurze Pausen', group: 'Krümel', baseCost: 100, growth: 2.3, max: 10, unlockOre: 60,
-    effect: l => `Pause ${fmt(2.4 * Math.pow(0.85, l))} s statt 2,4 s` },
+  { id: 'rest', name: 'Kaffee', group: 'Krümel', baseCost: 100, growth: 2.3, max: 10, unlockOre: 60,
+    effect: l => `Einnicken und Schlafen ${pct(1 - Math.pow(0.85, l))} kürzer` },
+  { id: 'pick', name: 'Spitzhacken', group: 'Krümel', baseCost: 2000, growth: 9, max: 12, unlockOre: 1200,
+    effect: l => `Krümel-Schaden ${x(Math.pow(2, l))}` },
+  { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 3.5, max: 8, unlockOre: 500,
+    effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
+  // Dorf: Häuser (Betten) und Gebäude mit Funktion
+  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 2.1, max: 12, unlockOre: 0,
+    effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
+  { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
+    effect: l => `${2 + l} Betten pro Haus` },
+  { id: 'campfire', name: 'Lagerfeuer', group: 'Dorf', baseCost: 120, growth: 3, max: 8, unlockOre: 60,
+    effect: l => l ? `nach dem Schlafen ${20 + 15 * l} s lang +50 % Tempo` : 'Krümel wärmen sich nach dem Schlafen auf' },
+  { id: 'tavern', name: 'Taverne', group: 'Dorf', baseCost: 400, growth: 3.4, max: 10, unlockOre: 200,
+    effect: l => l ? `ausgeschlafene Krümel ${x(1 + 0.3 * l)} Schaden` : 'ausgeschlafene Krümel hauen fester zu' },
+  { id: 'well', name: 'Brunnen', group: 'Dorf', baseCost: 250, growth: 3, max: 8, unlockOre: 150,
+    effect: l => `Krümel ${pct(1 - Math.pow(0.8, l))} schneller ausgeschlafen` },
+  { id: 'smithy', name: 'Schmiede', group: 'Dorf', baseCost: 1500, growth: 4.5, max: 10, unlockOre: 800,
+    effect: l => l ? `Schaden ${x(1 + 0.25 * l)}, schafft ${pct(0.3 * l)} härtere Blöcke` : 'schärft Werkzeug: härtere Blöcke abbaubar' },
+  { id: 'stall', name: 'Marktstand', group: 'Dorf', baseCost: 900, growth: 3.8, max: 10, unlockOre: 500,
+    effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 2.0, max: 20, unlockOre: 120,
@@ -41,7 +60,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `+${pct(0.01 * l)} Schaden je Krümel` },
   // Klicken
   { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, unlockOre: 0,
-    effect: l => `Klick-Schaden ${x(Math.pow(1.4, l))}` },
+    effect: l => `Klick-Schaden ${x(Math.pow(1.6, l))}` },
   { id: 'shock', name: 'Schockwelle', group: 'Klicken', baseCost: 120, growth: 2.1, max: 8, unlockOre: 80,
     effect: l => `Klick trifft ${l} Nachbar-Blöcke mit` },
   { id: 'auto', name: 'Klopf-Krümel', group: 'Klicken', baseCost: 250, growth: 2.6, unlockOre: 150,
@@ -50,7 +69,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Klicks +${pct(0.02 * l)} des Schwarm-Schadens pro Sekunde` },
   // Würfel
   { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 2.6, unlockOre: 50,
-    effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
+    effect: l => `Block-Wert ${x(Math.pow(1.35, l))}` },
   { id: 'oreveins', name: 'Mehr Erzadern', group: 'Feld', baseCost: 40, growth: 2.2, max: 15, unlockOre: 15,
     effect: l => `${x(1 + 0.3 * l)} so viele Erzadern im Feld` },
   { id: 'newore', name: 'Neue Erze', group: 'Feld', baseCost: 150, growth: 9, max: 5, unlockOre: 80,

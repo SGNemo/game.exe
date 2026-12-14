@@ -34,6 +34,9 @@ export const WORKERS: Record<string, { sheet: string; tint: string }> = {
   spreng: { sheet: 'krumel_sprenger', tint: '#ff6b5e' },
   magier: { sheet: 'krumel_blitzer', tint: '#d59bff' },
   hammer: { sheet: 'krumel_hammer', tint: '#ffd166' },
+  maulwurf: { sheet: 'krumel_maulwurf', tint: '#b08a6a' },
+  fackler: { sheet: 'krumel_fackler', tint: '#ffb36a' },
+  sammler: { sheet: 'krumel_sammler', tint: '#7af0c8' },
 };
 const wicon = (k: string, anim = 'idle'): CardIcon => ({ sheet: WORKERS[k].sheet, anim });
 
@@ -51,6 +54,12 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Blitzer, Blitze auf 5 Blöcke irgendwo`, icon: wicon('magier') },
   { id: 'hammer', name: 'Hammer-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
     effect: l => `${l} Hammer, Riesenschlag mit 40× Schaden`, icon: wicon('hammer', 'mine') },
+  { id: 'fackler', name: 'Fackel-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Fackelträger: stellen im Dunkeln Fackeln auf, Licht gibt +${15 + 5 * l} % Schaden`, icon: wicon('fackler') },
+  { id: 'maulwurf', name: 'Maulwurf-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Maulwürfe, 3× Schaden auf Erde und Stein`, icon: wicon('maulwurf', 'mine') },
+  { id: 'sammler', name: 'Sammler-Krümel', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Sammler, suchen Erzadern, jedes Erz gibt eine Extra-Kugel`, icon: wicon('sammler') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },

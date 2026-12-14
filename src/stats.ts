@@ -10,6 +10,9 @@ export interface Stats {
   spreng: number;
   magier: number;
   hammer: number;
+  maulwurf: number;
+  fackler: number;
+  sammler: number;
   dmg: number;           // Schaden pro Biss (normaler Krümel)
   biteInterval: number;  // Sekunden
   speed: number;         // Pixel/s
@@ -27,6 +30,13 @@ export interface Stats {
   veins: number;
   oreTiers: number;
   restMult: number;
+  beds: number;
+  sleepMult: number;
+  warmDur: number;
+  restedMult: number;
+  hardReach: number;
+  comboMult: number;
+  torchBonus: number;
   gigaChance: number;
   shardChance: number;
   fieldCols: number;
@@ -75,30 +85,45 @@ export function computeStats(s: GameState): Stats {
   const spreng = C('spreng');
   const magier = C('magier');
   const hammer = C('hammer');
-  const total = krumel + bohr + saeger + spreng + magier + hammer;
+  const maulwurf = C('maulwurf');
+  const fackler = C('fackler');
+  const sammler = C('sammler');
+  const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler;
 
-  const dmg = Math.pow(1.25, L('teeth')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg'));
+  const dmg = Math.pow(1.35, L('teeth')) * Math.pow(2, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg'));
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
   const critAvg = 1 + critChance * (critMult - 1);
-  const weighted = krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer;
+  const weighted = krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler;
+  const comboMult = L('combo') ? 2 + L('combo') : 1;
+  const beds = L('house') * (2 + L('beds'));
+  const restedMult = 1 + 0.3 * L('tavern');
   // Krümel ruhen sich ab und zu kurz aus (ca. 14 Bisse Arbeit, dann Pause)
-  const work = 14 * biteInterval, rest = 2.4 * Math.pow(0.85, L('rest'));
-  const dps = ((weighted * dmg * critAvg) / biteInterval) * (work / (work + rest));
+  // grob: mit genug Betten ca. 94 % Arbeitszeit (+ Taverne), ohne Betten ca. 88 %
+  const bedShare = Math.min(1, beds / Math.max(1, total));
+  const uptime = 0.88 + 0.06 * bedShare;
+  const dps = ((weighted * dmg * critAvg * (1 + (comboMult - 1) / 5) * (1 + (restedMult - 1) * 0.5 * bedShare)) / biteInterval) * uptime;
 
   return {
-    krumel, bohr, saeger, spreng, magier, hammer,
+    krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
+    beds,
+    sleepMult: Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')),
+    warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
+    restedMult,
+    hardReach: 40 * (1 + 0.3 * L('smithy')),
+    comboMult,
+    torchBonus: 0.15 + 0.05 * fackler,
     dmg,
     biteInterval,
     speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder')),
     critChance,
     critMult,
-    clickDmg: 3 * Math.pow(1.4, L('hammer')) * (1 + 0.5 * C('goldhammer')),
+    clickDmg: 3 * Math.pow(1.6, L('hammer')) * (1 + 0.5 * C('goldhammer')),
     clickSplash: L('shock'),
     autoClicks: 0.5 * L('auto'),
     clickFromDps: 0.02 * L('clickdps'),
-    valueMult: Math.pow(1.25, L('veins')),
+    valueMult: Math.pow(1.35, L('veins')),
     goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
     coinChance: 0.004 + 0.008 * L('coinblk'),
@@ -138,7 +163,7 @@ export function computeStats(s: GameState): Stats {
     luck: 0.15 * L('luck') + 0.2 * C('klee'),
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams'),
-    oreMult: (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')),
+    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')),
     dps,
   };
 }

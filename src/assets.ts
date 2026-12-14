@@ -177,6 +177,8 @@ const FALLBACK_TINT: Record<string, string> = {
 export const sheets: Record<string, Sheet> = {};
 const WORKER_PLACEHOLDER: Record<string, string> = {
   krumel_bohrer: '#8fd3ff', krumel_saeger: '#9fe3a0', krumel_sprenger: '#ff6b5e', krumel_blitzer: '#d59bff', krumel_hammer: '#ffd166',
+  krumel_maulwurf: '#b08a6a', krumel_fackler: '#ffb36a', krumel_sammler: '#7af0c8',
+  krumel_maulwurf_shiny: '#fff0a0', krumel_fackler_shiny: '#fff0a0', krumel_sammler_shiny: '#fff0a0',
   krumel_shiny: '#fff0a0', krumel_bohrer_shiny: '#fff0a0', krumel_saeger_shiny: '#fff0a0', krumel_sprenger_shiny: '#fff0a0', krumel_blitzer_shiny: '#fff0a0', krumel_hammer_shiny: '#fff0a0',
 };
 

@@ -1,4 +1,4 @@
-import { isMuted, setMuted } from './sfx';
+import { isMuted, isMusicOn, setMuted, setMusic, unlockAudio } from './sfx';
 import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
@@ -46,7 +46,8 @@ function settings() {
   const p = openModal(`
     <h2>Einstellungen</h2>
     <h3>Ton</h3>
-    <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button></div>
+    <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
+    <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
     <h3>Spielstand</h3>
     <p>Das Spiel speichert alle 10 Sekunden in diesem Browser. Mit dem Code kannst du deinen Spielstand sichern oder auf ein anderes Gerät mitnehmen.</p>
     <div class="row"><button id="exp">Code anzeigen und kopieren</button><span id="expmsg" style="color:var(--ok)"></span></div>
@@ -57,6 +58,10 @@ function settings() {
     <h3>Neu anfangen</h3>
     <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
   const code = p.querySelector<HTMLTextAreaElement>('#code')!;
+  $('music').addEventListener('click', () => {
+    setMusic(!isMusicOn());
+    $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
+  });
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
@@ -141,6 +146,11 @@ async function start() {
     game.userActed();
     game.focus(b.dataset.view as 'village' | 'field' | 'board');
   });
+
+  // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
+  const unlock = () => { unlockAudio(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
 
   // Eingabe: Tippen = Schlag, Ziehen = Kamera verschieben, Mausrad = Zoom
   let down: { x: number; y: number; moved: boolean; id: number } | null = null;
