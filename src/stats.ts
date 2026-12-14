@@ -1,0 +1,173 @@
+import { BASE_ORE_TIERS } from './world/field';
+// Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
+import type { GameState } from './state';
+import { packCost } from './data/cards';
+
+export interface Stats {
+  krumel: number;        // normale Krümel
+  bohr: number;
+  saeger: number;
+  spreng: number;
+  magier: number;
+  hammer: number;
+  maulwurf: number;
+  fackler: number;
+  sammler: number;
+  dmg: number;           // Schaden pro Biss (normaler Krümel)
+  biteInterval: number;  // Sekunden
+  speed: number;         // Pixel/s
+  critChance: number;
+  critMult: number;
+  clickDmg: number;
+  clickSplash: number;
+  autoClicks: number;    // pro Sekunde
+  clickFromDps: number;  // Anteil Schwarm-DPS pro Klick
+  valueMult: number;
+  goldChance: number;
+  bombChance: number;
+  laserChance: number;
+  coinChance: number;
+  veins: number;
+  oreTiers: number;
+  restMult: number;
+  beds: number;
+  sleepMult: number;
+  warmDur: number;
+  restedMult: number;
+  hardReach: number;
+  comboMult: number;
+  torchBonus: number;
+  gigaChance: number;
+  shardChance: number;
+  fieldCols: number;
+  storeCap: number;
+  dropRate: number;
+  fieldRows: number;
+  treasureChance: number;
+  boardRows: number;
+  pegBonus: number;
+  bohrDepth: number;
+  saegWidth: number;
+  sprengRadius: number;
+  blitzCount: number;
+  hammerEvery: number;
+  shinyChance: number;
+  shardMult: number;
+  chainChance: number;
+  binMult: number;
+  edgeMult: number;
+  goldPegs: number;
+  splitPegs: number;
+  extraBall: number;
+  shardBin: number;
+  magnet: number;
+  goldBall: number;
+  bombBall: number;
+  bounceBall: number;
+  packDiscount: number;
+  cardsPerPack: number;
+  luck: number;
+  offlineEff: number;
+  offlineCapH: number;
+  oreMult: number;
+  dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
+}
+
+export function computeStats(s: GameState): Stats {
+  const L = (id: string) => s.upgrades[id] || 0;
+  const C = (id: string) => s.cards[id] || 0;
+  const R = (id: string) => s.relics[id] || 0;
+  const U = (id: string) => s.ultraUps[id] || 0;
+
+  const krumel = 3 + L('more') + 2 * C('flink');
+  const bohr = C('bohr');
+  const saeger = C('saeger');
+  const spreng = C('spreng');
+  const magier = C('magier');
+  const hammer = C('hammer');
+  const maulwurf = C('maulwurf');
+  const fackler = C('fackler');
+  const sammler = C('sammler');
+  const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler;
+
+  const dmg = Math.pow(1.35, L('teeth')) * Math.pow(2, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg'));
+  const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
+  const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
+  const critMult = 2 + 0.5 * L('critm');
+  const critAvg = 1 + critChance * (critMult - 1);
+  const weighted = krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler;
+  const comboMult = L('combo') ? 2 + L('combo') : 1;
+  const beds = L('house') * (2 + L('beds'));
+  const restedMult = 1 + 0.3 * L('tavern');
+  // Krümel ruhen sich ab und zu kurz aus (ca. 14 Bisse Arbeit, dann Pause)
+  // grob: mit genug Betten ca. 94 % Arbeitszeit (+ Taverne), ohne Betten ca. 88 %
+  const bedShare = Math.min(1, beds / Math.max(1, total));
+  const uptime = 0.88 + 0.06 * bedShare;
+  const dps = ((weighted * dmg * critAvg * (1 + (comboMult - 1) / 5) * (1 + (restedMult - 1) * 0.5 * bedShare)) / biteInterval) * uptime;
+
+  return {
+    krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
+    beds,
+    sleepMult: Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')),
+    warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
+    restedMult,
+    hardReach: 40 * (1 + 0.3 * L('smithy')),
+    comboMult,
+    torchBonus: 0.15 + 0.05 * fackler,
+    dmg,
+    biteInterval,
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder')),
+    critChance,
+    critMult,
+    clickDmg: 3 * Math.pow(1.6, L('hammer')) * (1 + 0.5 * C('goldhammer')),
+    clickSplash: L('shock'),
+    autoClicks: 0.5 * L('auto'),
+    clickFromDps: 0.02 * L('clickdps'),
+    valueMult: Math.pow(1.35, L('veins')),
+    goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
+    bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
+    coinChance: 0.004 + 0.008 * L('coinblk'),
+    veins: 1.6 * (1 + 0.3 * L('oreveins')),
+    oreTiers: BASE_ORE_TIERS + L('newore'),
+    restMult: Math.pow(0.85, L('rest')),
+    laserChance: 0.002 + 0.002 * L('bombblk'),
+    gigaChance: 0.012,
+    shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
+    fieldCols: 40 + 4 * L('field'),
+    fieldRows: 24 + 2 * L('field'),
+    storeCap: Math.round(60 * Math.pow(1.5, L('store'))),
+    dropRate: 12 * Math.pow(1.3, L('droprate')),
+    treasureChance: 0.012,
+    boardRows: 8 + L('boardrows'),
+    pegBonus: 0.01 * L('peghit'),
+    bohrDepth: 2 + L('bohrtief'),
+    saegWidth: 1 + L('saegbreit'),
+    sprengRadius: 1 + L('sprengrad'),
+    blitzCount: 5 + 2 * L('blitzzahl'),
+    hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
+    shinyChance: 0.01 * Math.pow(2, U('u_shiny')),
+    shardMult: 1 + 0.1 * R('kompass'),
+    chainChance: Math.min(0.8, 0.08 * C('kette')),
+    binMult: Math.pow(1.2, L('bins')) * (1 + 0.08 * R('nagel')),
+    edgeMult: 1 + 0.5 * L('edge'),
+    goldPegs: L('goldpeg') + C('doppel'),
+    splitPegs: L('splitpeg') + C('teiler'),
+    extraBall: Math.min(0.9, 0.05 * L('extraball')),
+    shardBin: 1 + L('shardbin'),
+    magnet: C('magnet'),
+    goldBall: Math.min(0.5, 0.03 * C('goldkugel')),
+    bombBall: Math.min(0.5, 0.03 * C('bombenkugel')),
+    bounceBall: Math.min(0.5, 0.05 * C('springkugel')),
+    packDiscount: Math.pow(0.93, L('packcost')),
+    cardsPerPack: 3 + L('bigpack') + U('u_pack'),
+    luck: 0.15 * L('luck') + 0.2 * C('klee'),
+    offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
+    offlineCapH: 4 + 2 * L('dreams'),
+    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')),
+    dps,
+  };
+}
+
+export function currentPackCost(s: GameState, st: Stats): number {
+  return packCost(s.packsOpened + s.packs, st.packDiscount);
+}

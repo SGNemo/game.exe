@@ -1,0 +1,126 @@
+// Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
+
+export const SAVE_KEY = 'kruemelbruch-save';
+export const SAVE_VERSION = 2;
+
+import type { FieldSave } from './world/field';
+
+export interface GameState {
+  version: number;
+  ore: number;
+  shards: number;
+  packs: number;
+  packsOpened: number;
+  upgrades: Record<string, number>;
+  cards: Record<string, number>;
+  field: FieldSave | null;
+  store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
+  ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
+  ultraUps: Record<string, number>;
+  relics: Record<string, number>;     // Fundstücke
+  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number };
+  oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
+  shardRate: number;  // Splitter pro Sekunde
+  lastSave: number;   // Date.now()
+  buyMode: number;    // 1, 10 oder 0 (=max)
+}
+
+export function newState(): GameState {
+  return {
+    version: SAVE_VERSION,
+    ore: 0,
+    shards: 0,
+    packs: 1, // Willkommens-Pack
+    packsOpened: 0,
+    upgrades: {},
+    cards: {},
+    field: null,
+    store: { n: 0, value: 0 },
+    ultra: 0,
+    ultraUps: {},
+    relics: {},
+    totals: { ore: 0, blocks: 0, layers: 0, clicks: 0, balls: 0, playSec: 0, maxDepth: 0, shinies: 0 },
+    oreRate: 0,
+    shardRate: 0,
+    lastSave: Date.now(),
+    buyMode: 1,
+  };
+}
+
+export function serialize(s: GameState): string {
+  return JSON.stringify(s);
+}
+
+/** Liest einen Spielstand; fehlende Felder (ältere Versionen) werden mit Standardwerten ergänzt. */
+export function deserialize(raw: string): GameState | null {
+  try {
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return null;
+    const base = newState();
+    const s: GameState = { ...base, ...data, totals: { ...base.totals, ...(data.totals || {}) } };
+    s.upgrades = { ...(data.upgrades || {}) };
+    s.cards = { ...(data.cards || {}) };
+    s.ultraUps = { ...(data.ultraUps || {}) };
+    s.relics = { ...(data.relics || {}) };
+    s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
+    if (!data.field || typeof data.field !== 'object') s.field = null;
+    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
+      if (typeof s[k] !== 'number' || !isFinite(s[k])) s[k] = base[k];
+    }
+    s.version = SAVE_VERSION;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+export function loadLocal(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? deserialize(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocal(s: GameState): void {
+  s.lastSave = Date.now();
+  try {
+    localStorage.setItem(SAVE_KEY, serialize(s));
+  } catch {
+    /* Speicher nicht verfügbar: Spiel läuft trotzdem */
+  }
+}
+
+export function exportSave(s: GameState): string {
+  return btoa(unescape(encodeURIComponent(serialize(s))));
+}
+
+export function importSave(code: string): GameState | null {
+  try {
+    return deserialize(decodeURIComponent(escape(atob(code.trim()))));
+  } catch {
+    return null;
+  }
+}
+
+export interface OfflineResult {
+  seconds: number;    // tatsächlich gewertete Zeit
+  away: number;       // echte Abwesenheit
+  ore: number;
+  shards: number;
+  giftPacks: number;
+}
+
+/** Offline-Fortschritt: Erz und Splitter nach letztem Tempo, gekappt und mit Effizienz. */
+export function computeOffline(s: GameState, now: number, capHours: number, efficiency: number): OfflineResult {
+  const away = Math.max(0, (now - s.lastSave) / 1000);
+  const seconds = Math.min(away, capHours * 3600);
+  return {
+    away,
+    seconds,
+    ore: s.oreRate * seconds * efficiency,
+    shards: s.shardRate * seconds * efficiency,
+    giftPacks: Math.min(3, Math.floor(seconds / 3600)),
+  };
+}

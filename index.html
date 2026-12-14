@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krümelbruch</title>
+<meta name="claude:search" content="Krümelbruch ist ein Idle- und Incremental-Spiel im Pixel-Look. Ein Schwarm kleiner Krümel baut automatisch ein riesiges Blockfeld ab, die Blöcke werden als Kugeln gesammelt und per Knopf durch ein Nagelbrett (Plinko) geworfen, das Erz bringt. Mit Erz kauft man Upgrades, Booster-Packs bringen Karten mit neuen Krümel-Arten, im Feld liegen Fundstücke und Ultra-Punkte.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Silkscreen&display=swap" rel="stylesheet">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" aria-label="Spielfeld: Blockfeld und Nagelbrett"></canvas>
+  <div id="hud">
+    <div class="res ore"><span class="ico" id="ico-ore"></span><b id="ore">0</b><small id="rate">0/s</small></div>
+    <div class="res shard"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span><span class="bar"><i id="shardbar"></i></span></div>
+    <div class="row">
+      <button id="btn-packs" class="big"><span class="ico" id="ico-pack"></span>Packs<em id="packcount" hidden>0</em></button>
+      <button id="btn-treasure" class="big"><span class="ico" id="ico-ultra"></span>Schätze<em id="ultracount" hidden>0</em></button>
+    </div>
+  </div>
+  <div id="topright">
+    <div id="fieldinfo"><span id="fieldname">Ebene 1</span><span id="fieldleft"></span></div>
+    <div class="row">
+      <button id="zin" title="Reinzoomen" aria-label="Reinzoomen">+</button>
+      <button id="zout" title="Rauszoomen" aria-label="Rauszoomen">−</button>
+      <button id="zall" title="Ganze Szene" aria-label="Ganze Szene">▣</button>
+      <button id="full" title="Vollbild" aria-label="Vollbild">⛶</button>
+      <button id="btn-settings" title="Einstellungen" aria-label="Einstellungen">⚙</button>
+    </div>
+    <div class="row" id="views" role="group" aria-label="Ansicht">
+      <button data-view="village" title="Zum Dorf (1)">Dorf</button>
+      <button data-view="field" title="Zum Feld (2)">Feld</button>
+      <button data-view="board" title="Zum Plinko (3)">Plinko</button>
+      <button id="sidebtn" title="Upgrades ein- und ausklappen (U)" aria-label="Upgrades ein- und ausklappen">⇥</button>
+    </div>
+    <p id="camhint">Kamera folgt einem Krümel</p>
+  </div>
+  <button id="drop"><span class="fill" id="dropfill"></span><span class="lbl"><b id="dropn">0</b> Kugeln einwerfen</span><small id="dropval"></small></button>
+  <aside id="side">
+    <button id="sidetoggle" aria-label="Upgrades ein- oder ausklappen">Upgrades</button>
+    <div id="sidebody">
+      <nav id="uptabs" role="tablist" aria-label="Upgrade-Bereiche"></nav>
+      <header>
+        <div id="buymode" role="group" aria-label="Kaufmenge">
+          <button data-n="1">×1</button><button data-n="10">×10</button><button data-n="0">Max</button>
+        </div>
+      </header>
+      <div id="upgrades"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="overlay" hidden>
+  <div id="panel" role="dialog" aria-modal="true"></div>
+</div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

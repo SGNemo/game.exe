@@ -1,0 +1,255 @@
+import { isMuted, isMusicOn, setMuted, setMusic, unlockAudio } from './sfx';
+import './style.css';
+import { loadAssets, spriteCanvas } from './assets';
+import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
+import { fmt, fmtTime } from './format';
+import { computeOffline, exportSave, importSave, loadLocal, newState, saveLocal, SAVE_KEY, type GameState } from './state';
+import { computeStats } from './stats';
+import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
+import { openOnePack, openPackMenu } from './ui/packs';
+import { openTreasureMenu } from './ui/treasure';
+import { UpgradePanel } from './ui/upgrades';
+import { Game } from './world/game';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const OFFLINE_MIN_SEC = 60;
+
+let game: Game;
+let panel: UpgradePanel;
+let resetting = false;
+
+function applyOffline(s: GameState, now: number) {
+  const st = computeStats(s);
+  const r = computeOffline(s, now, st.offlineCapH, st.offlineEff);
+  if (r.away < OFFLINE_MIN_SEC) return;
+  s.ore += r.ore;
+  s.totals.ore += r.ore;
+  s.shards += r.shards;
+  s.packs += r.giftPacks;
+  s.lastSave = now;
+  const capped = r.away > r.seconds;
+  openModal(`
+    <h2>Willkommen zurück!</h2>
+    <p>Du warst ${fmtTime(r.away)} weg. Deine Krümel haben ${capped ? `${fmtTime(r.seconds)} lang ` : ''}mit ${Math.round(st.offlineEff * 100)} % Tempo weitergearbeitet.</p>
+    <div class="packbox" style="margin-top:12px">
+      <div style="font-size:20px">+<b style="color:var(--ore)">${fmt(r.ore)}</b> Erz</div>
+      <div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>
+      ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
+    </div>
+    ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
+    <div class="row" style="margin-top:14px"><button class="primary" id="ok">Weiter</button></div>`);
+  $('ok').addEventListener('click', closeModal);
+}
+
+function settings() {
+  const t = game.s.totals;
+  const p = openModal(`
+    <h2>Einstellungen</h2>
+    <h3>Ton</h3>
+    <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
+    <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
+    <h3>Spielstand</h3>
+    <p>Das Spiel speichert alle 10 Sekunden in diesem Browser. Mit dem Code kannst du deinen Spielstand sichern oder auf ein anderes Gerät mitnehmen.</p>
+    <div class="row"><button id="exp">Code anzeigen und kopieren</button><span id="expmsg" style="color:var(--ok)"></span></div>
+    <textarea id="code" placeholder="Hier einen Spielstand-Code einfügen"></textarea>
+    <div class="row" style="margin-top:8px"><button id="imp">Code laden</button><span id="impmsg"></span></div>
+    <h3>Statistik</h3>
+    <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
+    <h3>Neu anfangen</h3>
+    <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
+  const code = p.querySelector<HTMLTextAreaElement>('#code')!;
+  $('music').addEventListener('click', () => {
+    setMusic(!isMusicOn());
+    $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
+  });
+  $('mute').addEventListener('click', () => {
+    setMuted(!isMuted());
+    $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
+  });
+  $('exp').addEventListener('click', async () => {
+    game.saveField();
+    code.value = exportSave(game.s);
+    code.select();
+    try { await navigator.clipboard.writeText(code.value); $('expmsg').textContent = 'Kopiert!'; } catch { $('expmsg').textContent = 'Markiert, bitte selbst kopieren.'; }
+  });
+  $('imp').addEventListener('click', () => {
+    const s = importSave(code.value);
+    if (!s) { $('impmsg').textContent = 'Der Code ist ungültig.'; return; }
+    s.lastSave = Date.now();
+    saveLocal(s);
+    resetting = true;
+    location.reload();
+  });
+  let armed = false;
+  $('reset').addEventListener('click', () => {
+    if (!armed) { armed = true; $('resetmsg').textContent = 'Sicher? Nochmal tippen zum Löschen.'; $('reset').textContent = 'Ja, wirklich löschen'; return; }
+    try { localStorage.removeItem(SAVE_KEY); } catch { /* egal */ }
+    resetting = true;
+    location.reload();
+  });
+}
+
+function save() {
+  if (resetting) return;
+  game.saveField();
+  saveLocal(game.s);
+}
+
+function center(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+async function start() {
+  initModal();
+  await loadAssets();
+  const now = Date.now();
+  const loaded = loadLocal();
+  const s = loaded ?? newState();
+  game = new Game(s);
+  panel = new UpgradePanel(game);
+  if (loaded) applyOffline(s, now);
+  else s.lastSave = now;
+
+  $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
+  $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
+  $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
+  $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
+
+  // Vollbild-Canvas, scharf auf jedem Bildschirm
+  const canvas = $<HTMLCanvasElement>('game');
+  const ctx = canvas.getContext('2d')!;
+  function fit() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
+    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : 340;
+    game.setView(w - side, h);
+    game.hudTargets.ore = center($('ore'));
+    game.hudTargets.shard = center($('shardtxt'));
+    game.hudTargets.store = center($('drop'));
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  if (window.innerWidth <= 820) document.body.classList.add('collapsed');
+  const toggleSide = () => { document.body.classList.toggle('collapsed'); $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥'; setTimeout(fit, 260); fit(); };
+  $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥';
+  $('sidetoggle').addEventListener('click', toggleSide);
+  $('sidebtn').addEventListener('click', toggleSide);
+  $('views').addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
+    if (!b) return;
+    game.userActed();
+    game.focus(b.dataset.view as 'village' | 'field' | 'board');
+    panel.setTab(b.dataset.view as 'village' | 'field' | 'board');
+  });
+
+  // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
+  const unlock = () => { unlockAudio(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+
+  // Eingabe: Tippen = Schlag, Ziehen = Kamera verschieben, Mausrad = Zoom
+  let down: { x: number; y: number; moved: boolean; id: number } | null = null;
+  canvas.addEventListener('pointerdown', e => {
+    down = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+    canvas.setPointerCapture(e.pointerId);
+    game.userActed();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!down || down.id !== e.pointerId) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (!down.moved && Math.hypot(dx, dy) > 6) { down.moved = true; canvas.classList.add('drag'); }
+    if (down.moved) { game.pan(dx, dy); down.x = e.clientX; down.y = e.clientY; game.userActed(); }
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (down && !down.moved) game.click(e.clientX, e.clientY);
+    down = null;
+    canvas.classList.remove('drag');
+  });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
+  $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
+  $('zall').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 100); });
+  $('full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+  $('btn-packs').addEventListener('click', () => openPackMenu(game));
+  $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
+  $('btn-settings').addEventListener('click', settings);
+  $('drop').addEventListener('click', () => { game.dropAll(); });
+  window.addEventListener('keydown', e => {
+    if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
+    if (e.key === ' ') { e.preventDefault(); game.dropAll(); }
+    else if (e.key === 'u' || e.key === 'U') toggleSide();
+    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setTab(v); }
+  });
+
+  // Speichern
+  setInterval(save, 10000);
+  window.addEventListener('beforeunload', save);
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { save(); hiddenAt = Date.now(); }
+    else if (hiddenAt) {
+      if (!isModalOpen()) applyOffline(game.s, Date.now());
+      hiddenAt = 0;
+    }
+  });
+
+  const oreEl = $('ore'), rateEl = $('rate');
+  function hud() {
+    const s = game.s;
+    oreEl.textContent = fmt(s.ore);
+    oreEl.classList.toggle('pulse', game.hudPulse.ore > 0.5);
+    rateEl.textContent = fmt(s.oreRate) + '/s';
+    const { have, cost } = game.packProgress();
+    $('shardtxt').textContent = `${fmt(have)} / ${fmt(cost)}`;
+    $('shardbar').style.width = Math.min(100, (have / cost) * 100) + '%';
+    const pc = $('packcount');
+    pc.hidden = s.packs <= 0;
+    pc.textContent = String(s.packs);
+    const uc = $('ultracount');
+    uc.hidden = s.ultra <= 0;
+    uc.textContent = String(s.ultra);
+    const f = game.field;
+    $('fieldname').textContent = `Ebene ${f.layer + 1} · ${f.depth0} m tief`;
+    $('fieldleft').textContent = f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`;
+    const cap = game.st.storeCap;
+    $('dropn').textContent = fmt(s.store.n);
+    $('dropval').textContent = s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`;
+    $('dropfill').style.width = Math.min(100, (s.store.n / cap) * 100) + '%';
+    $('drop').classList.toggle('full', s.store.n >= cap);
+    $('camhint').classList.toggle('on', !!game.follow);
+    panel.update();
+  }
+
+  const STEP = 1 / 60;
+  let acc = 0;
+  let last = performance.now();
+  let hudT = 0;
+  function frame(t: number) {
+    let dt = (t - last) / 1000;
+    last = t;
+    if (dt > 0.25) dt = 0.25;
+    acc += dt;
+    let steps = 0;
+    while (acc >= STEP && steps < 8) { game.update(STEP); acc -= STEP; steps++; }
+    if (steps === 8) acc = 0;
+    game.render(ctx);
+    hudT += dt;
+    if (hudT > 0.1) { hudT = 0; hud(); }
+    requestAnimationFrame(frame);
+  }
+  hud();
+  requestAnimationFrame(frame);
+  // zum Testen in der Konsole und für automatische Tests
+  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel } });
+}
+
+start();

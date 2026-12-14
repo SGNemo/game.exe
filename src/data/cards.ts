@@ -1,0 +1,127 @@
+// Booster-Karten. Doppelte Karten leveln die vorhandene auf. Seltenheit bestimmt Stärke und Max-Level.
+import { pct } from '../format';
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges';
+
+export const RARITY: Record<Rarity, { name: string; weight: number; maxLevel: number; color: string }> = {
+  common: { name: 'Gewöhnlich', weight: 70, maxLevel: 10, color: '#b9c3cf' },
+  rare: { name: 'Selten', weight: 23, maxLevel: 8, color: '#5ab0ff' },
+  epic: { name: 'Episch', weight: 6, maxLevel: 6, color: '#c77dff' },
+  legendary: { name: 'Legendär', weight: 1, maxLevel: 5, color: '#ffc94a' },
+};
+
+export interface CardIcon {
+  sheet: string;
+  anim: string;
+  tint?: string;
+}
+
+export interface CardDef {
+  id: string;
+  name: string;
+  rarity: Rarity;
+  kind: CardKind;
+  effect: (lvl: number) => string;
+  icon: CardIcon;
+}
+
+/** Arbeiter-Arten: Sprite-Datei (vom Grafik-Thread) und Farbe für Platzhalter. */
+export const WORKERS: Record<string, { sheet: string; tint: string }> = {
+  normal: { sheet: 'krumel', tint: '' },
+  bohr: { sheet: 'krumel_bohrer', tint: '#8fd3ff' },
+  saeger: { sheet: 'krumel_saeger', tint: '#9fe3a0' },
+  spreng: { sheet: 'krumel_sprenger', tint: '#ff6b5e' },
+  magier: { sheet: 'krumel_blitzer', tint: '#d59bff' },
+  hammer: { sheet: 'krumel_hammer', tint: '#ffd166' },
+  maulwurf: { sheet: 'krumel_maulwurf', tint: '#b08a6a' },
+  fackler: { sheet: 'krumel_fackler', tint: '#ffb36a' },
+  sammler: { sheet: 'krumel_sammler', tint: '#7af0c8' },
+};
+const wicon = (k: string, anim = 'idle'): CardIcon => ({ sheet: WORKERS[k].sheet, anim });
+
+export const CARDS: CardDef[] = [
+  // Krümel-Arten
+  { id: 'flink', name: 'Flinke Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `+${2 * l} normale Krümel`, icon: { sheet: 'krumel', anim: 'hop' } },
+  { id: 'bohr', name: 'Bohrer-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Bohrer, jeder Treffer geht 2 Blöcke tiefer`, icon: wicon('bohr', 'mine') },
+  { id: 'saeger', name: 'Säger-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Säger, treffen auch beide Nachbarn`, icon: wicon('saeger', 'mine') },
+  { id: 'spreng', name: 'Sprenger-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Sprenger, werfen Bomben auf 3×3 Blöcke`, icon: wicon('spreng') },
+  { id: 'magier', name: 'Blitzer-Krümel', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Blitzer, Blitze auf 5 Blöcke irgendwo`, icon: wicon('magier') },
+  { id: 'hammer', name: 'Hammer-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
+    effect: l => `${l} Hammer, Riesenschlag mit 40× Schaden`, icon: wicon('hammer', 'mine') },
+  { id: 'fackler', name: 'Fackel-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Fackelträger: stellen im Dunkeln Fackeln auf, Licht gibt +${15 + 5 * l} % Schaden`, icon: wicon('fackler') },
+  { id: 'maulwurf', name: 'Maulwurf-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Maulwürfe, 3× Schaden auf Erde und Stein`, icon: wicon('maulwurf', 'mine') },
+  { id: 'sammler', name: 'Sammler-Krümel', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Sammler, suchen Erzadern, jedes Erz gibt eine Extra-Kugel`, icon: wicon('sammler') },
+  // Werkzeuge
+  { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
+    effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
+  { id: 'gluecksbiss', name: 'Glücks-Biss', rarity: 'common', kind: 'Werkzeug',
+    effect: l => `+${pct(0.02 * l)} Volltreffer-Chance`, icon: { sheet: 'krumel', anim: 'mine' } },
+  { id: 'goldhammer', name: 'Goldener Hammer', rarity: 'rare', kind: 'Werkzeug',
+    effect: l => `Klick-Schaden ×${(1 + 0.5 * l).toString().replace('.', ',')}`, icon: { sheet: 'block', anim: 'gold' } },
+  { id: 'kette', name: 'Kettenreaktion', rarity: 'epic', kind: 'Werkzeug',
+    effect: l => `${pct(0.08 * l)} Chance: zerbrochene Blöcke beschädigen Nachbarn`, icon: { sheet: 'block', anim: 'bomb' } },
+  // Nägel
+  { id: 'doppel', name: 'Doppel-Nagel', rarity: 'common', kind: 'Nagel',
+    effect: l => `+${l} Gold-Nägel (×2)`, icon: { sheet: 'peg', anim: 'gold' } },
+  { id: 'teiler', name: 'Teiler-Nagel', rarity: 'rare', kind: 'Nagel',
+    effect: l => `+${l} Teiler-Nägel`, icon: { sheet: 'peg', anim: 'split' } },
+  { id: 'magnet', name: 'Magnet-Nagel', rarity: 'epic', kind: 'Nagel',
+    effect: l => `Kugeln driften ${l}× stärker zu den Rand-Fächern`, icon: { sheet: 'peg', anim: 'magnet' } },
+  // Kugel-Effekte
+  { id: 'goldkugel', name: 'Goldkugel', rarity: 'common', kind: 'Kugel-Effekt',
+    effect: l => `${pct(0.03 * l)} Chance auf Goldkugel (×5)`, icon: { sheet: 'ball', anim: 'gold' } },
+  { id: 'bombenkugel', name: 'Bombenkugel', rarity: 'rare', kind: 'Kugel-Effekt',
+    effect: l => `${pct(0.03 * l)} Chance: Kugel zählt 3 Fächer`, icon: { sheet: 'ball', anim: 'bomb' } },
+  { id: 'springkugel', name: 'Springkugel', rarity: 'epic', kind: 'Kugel-Effekt',
+    effect: l => `${pct(0.05 * l)} Chance: Kugel springt nochmal (×1,5)`, icon: { sheet: 'ball', anim: 'bounce' } },
+  // Würfel-Blöcke
+  { id: 'goldblock', name: 'Goldader', rarity: 'common', kind: 'Würfel-Block',
+    effect: l => `+${pct(0.01 * l)} Gold-Blöcke`, icon: { sheet: 'block', anim: 'gold' } },
+  { id: 'splitterblock', name: 'Splitter-Nest', rarity: 'common', kind: 'Würfel-Block',
+    effect: l => `+${pct(0.01 * l)} Splitter-Blöcke`, icon: { sheet: 'block', anim: 'shard' } },
+  { id: 'bombenblock', name: 'Pulverfass', rarity: 'rare', kind: 'Würfel-Block',
+    effect: l => `+${pct(0.01 * l)} Bomben-Blöcke`, icon: { sheet: 'block', anim: 'bomb' } },
+  // Sonstiges
+  { id: 'eule', name: 'Nachteule', rarity: 'common', kind: 'Sonstiges',
+    effect: l => `offline +${pct(0.1 * l)} Tempo`, icon: { sheet: 'ore', anim: 'stardust' } },
+  { id: 'klee', name: 'Glücksklee', rarity: 'rare', kind: 'Sonstiges',
+    effect: l => `seltene Karten +${pct(0.2 * l)} häufiger`, icon: { sheet: 'ore', anim: 'shard' } },
+  { id: 'schatz', name: 'Schatzkarte', rarity: 'legendary', kind: 'Sonstiges',
+    effect: l => `alles Erz +${pct(0.5 * l)}`, icon: { sheet: 'ore', anim: 'copper' } },
+];
+
+export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map(c => [c.id, c]));
+
+export function rollRarity(luck: number, rnd: () => number = Math.random): Rarity {
+  const w: [Rarity, number][] = [
+    ['common', RARITY.common.weight],
+    ['rare', RARITY.rare.weight * (1 + luck)],
+    ['epic', RARITY.epic.weight * (1 + 2 * luck)],
+    ['legendary', RARITY.legendary.weight * (1 + 3 * luck)],
+  ];
+  const total = w.reduce((a, [, v]) => a + v, 0);
+  let r = rnd() * total;
+  for (const [k, v] of w) {
+    if ((r -= v) < 0) return k;
+  }
+  return 'common';
+}
+
+export function rollCard(luck: number, rnd: () => number = Math.random): CardDef {
+  const rarity = rollRarity(luck, rnd);
+  const pool = CARDS.filter(c => c.rarity === rarity);
+  return pool[Math.floor(rnd() * pool.length)];
+}
+
+export function packCost(opened: number, discount: number): number {
+  return Math.max(3, Math.ceil(10 * Math.pow(1.12, opened) * discount));
+}
