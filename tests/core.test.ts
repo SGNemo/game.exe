@@ -86,6 +86,10 @@ describe('Feld', () => {
     expect(f.exposed[mid]).toBe(true);
     expect(f.alive).toBe(24);
   });
+  it('oben nur durch den Schacht in der Mitte erreichbar', () => {
+    const f = new Field(6, 4, 0, 0);
+    expect([0, 1, 2, 3, 4, 5].map(x => f.exposed[x])).toEqual([false, false, true, true, false, false]);
+  });
   it('wächst, ohne Fortschritt zu verlieren', () => {
     const f = new Field(4, 3, 0, 0);
     f.kill(0);

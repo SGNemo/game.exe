@@ -131,7 +131,16 @@ async function start() {
   window.addEventListener('resize', fit);
   fit();
   if (window.innerWidth <= 820) document.body.classList.add('collapsed');
-  $('sidetoggle').addEventListener('click', () => { document.body.classList.toggle('collapsed'); setTimeout(fit, 260); fit(); });
+  const toggleSide = () => { document.body.classList.toggle('collapsed'); $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥'; setTimeout(fit, 260); fit(); };
+  $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥';
+  $('sidetoggle').addEventListener('click', toggleSide);
+  $('sidebtn').addEventListener('click', toggleSide);
+  $('views').addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
+    if (!b) return;
+    game.userActed();
+    game.focus(b.dataset.view as 'village' | 'field' | 'board');
+  });
 
   // Eingabe: Tippen = Schlag, Ziehen = Kamera verschieben, Mausrad = Zoom
   let down: { x: number; y: number; moved: boolean; id: number } | null = null;
@@ -163,7 +172,12 @@ async function start() {
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-settings').addEventListener('click', settings);
   $('drop').addEventListener('click', () => { game.dropAll(); });
-  window.addEventListener('keydown', e => { if (e.key === ' ' && !isModalOpen()) { e.preventDefault(); game.dropAll(); } });
+  window.addEventListener('keydown', e => {
+    if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
+    if (e.key === ' ') { e.preventDefault(); game.dropAll(); }
+    else if (e.key === 'u' || e.key === 'U') toggleSide();
+    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); game.focus((['village', 'field', 'board'] as const)[Number(e.key) - 1]); }
+  });
 
   // Speichern
   setInterval(save, 10000);

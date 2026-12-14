@@ -14,6 +14,7 @@ const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, sp
 const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 const MAX_PARTS = 1400;
+const HARD_BITES = 40; // braucht ein Krümel mehr Bisse als das, ist der Block zu hart für ihn
 const ENV_W = 150; // Platz fürs Dorf links und rechts vom Feld
 const SHINY_MULT = 3;
 
@@ -26,6 +27,7 @@ interface Krumel {
   path: number[]; pi: number;   // Wegpunkte (x, y, x, y, ...) durch offene Gänge
   rest: number; restMax: number; stamina: number; // Pause und Bisse bis zur nächsten Pause
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
+  hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
 }
 interface Ball {
   x: number; y: number; px: number; py: number; vx: number; vy: number;
@@ -124,6 +126,7 @@ export class Game {
     }
     this.layout();
     this.syncKrumel();
+    for (const k of this.krumel) { k.hardLimit = Infinity; k.retryT = 0; } // nach Upgrades nochmal probieren
     this.emit('stats');
   }
 
@@ -214,7 +217,20 @@ export class Game {
   /** Spieler hat etwas gemacht: Auto-Kamera aus. */
   userActed() {
     this.idleT = 0;
+    this.camGoal = null;
     if (this.follow) { this.follow = null; }
+  }
+  private camGoal: { x: number; y: number; z: number } | null = null;
+  /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
+  focus(which: 'village' | 'field' | 'board') {
+    const f = this.field;
+    let x0: number, x1: number, y0: number, y1: number;
+    if (which === 'village') { x0 = -Math.max(160, f.width * 0.35); x1 = -x0; y0 = -SKY - 70; y1 = 3 * BLOCK; }
+    else if (which === 'field') { x0 = f.left - 8; x1 = f.left + f.width + 8; y0 = -24; y1 = f.height + 8; }
+    else { x0 = this.boardLeft - 8; x1 = this.boardRight + 8; y0 = this.boardTop - 44; y1 = this.binTop + BIN_H + 60; }
+    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
+    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
+    this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
   }
   private panT = -1;
   pan(dx: number, dy: number) {
@@ -248,10 +264,10 @@ export class Game {
       while (mine.length < visual) {
         const shiny = rnd() < this.st.shinyChance;
         const k: Krumel = {
-          kind, weight, shiny, x: (rnd() - 0.5) * this.field.width, y: -SKY + 4, vx: 0, vy: 0,
+          kind, weight, shiny, x: (rnd() - 0.5) * 80, y: -10, vx: 0, vy: 0,
           target: -1, tx: 0, ty: 0, sx: 0, sy: -1, mining: false, t: 0, zapT: 1 + rnd() * 3,
           phase: rnd() * 10, bite: 0, hop: 0, hits: 0,
-          path: [], pi: 0, rest: 0, restMax: 0, stamina: 10 + Math.floor(rnd() * 8), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1,
+          path: [], pi: 0, rest: 0, restMax: 0, stamina: 10 + Math.floor(rnd() * 8), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1, hardLimit: Infinity, retryT: 0,
         };
         if (shiny) {
           this.s.totals.shinies++;
@@ -320,7 +336,9 @@ export class Game {
         if (dist[ne] >= 0) continue;
         if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; q[qt++] = ne; continue; }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
+        if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
         const i = (ny - 1) * W + nx;
+        if (f.maxHp[f.anchor(i)] >= k.hardLimit) continue; // schon gemerkt: zu hart
         found++;
         const ssx = -dx, ssy = -dy; // Seite des Blocks, an der der Krümel steht
         let sc = d + rnd() * 3;
@@ -335,7 +353,7 @@ export class Game {
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
-    if (best < 0) return;
+    if (best < 0) { k.retryT = 1 + rnd(); return; }
     k.target = best;
     k.sx = bsx; k.sy = bsy;
     const jit = (rnd() - 0.5) * 6;
@@ -361,7 +379,7 @@ export class Game {
     this.retargetBudget = 40;
     for (const k of this.krumel) {
       if (k.target >= 0 && !f.isAlive(k.target)) { k.lastCell = k.target; this.retarget(k); }
-      else if (k.target < 0 && (k.rest <= 0 || this.clearT >= 0)) this.retarget(k);
+      else if (k.target < 0 && (k.rest <= 0 || this.clearT >= 0) && (k.retryT -= dt) <= 0) this.retarget(k);
       let gx: number, gy: number;
       if (k.target < 0) {
         // Feld baut sich auf oder Ebene geschafft: Krümel bummeln oben auf der Oberfläche
@@ -437,6 +455,14 @@ export class Game {
     if (crit) dmg *= st.critMult;
     const t = k.target;
     const [cx, cy] = f.center(t);
+    if (this.tooHard(t, k)) {
+      // zu hart: einmal draufhauen, rot aufleuchten, merken und etwas anderes suchen
+      this.deny(t);
+      k.hardLimit = Math.min(k.hardLimit, f.maxHp[f.anchor(t)]);
+      k.lastCell = -1;
+      this.retarget(k);
+      return;
+    }
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
     if (crit) this.float(cx, cy - 8, 'KRIT!', '#ffe08a', 7);
     this.hit(t, dmg);
@@ -444,7 +470,7 @@ export class Game {
     if (k.kind === 'saeger') {
       const px = k.sy !== 0 ? 1 : 0, py = k.sx !== 0 ? 1 : 0;
       for (let d = 1; d <= st.saegWidth; d++)
-        for (const s of [-1, 1]) this.hit(f.at(x0 + px * d * s, y0 + py * d * s), dmg * 0.8);
+        for (const s of [-1, 1]) { const j = f.at(x0 + px * d * s, y0 + py * d * s); if (j >= 0 && !this.tooHard(j, k)) this.hit(j, dmg * 0.8); }
       const w = st.saegWidth + 0.4;
       this.bolts.push({ x1: cx - px * BLOCK * w, y1: cy - py * BLOCK * w, x2: cx + px * BLOCK * w, y2: cy + py * BLOCK * w, life: 0.1, color: '170,220,160', straight: true, w: 2 });
     }
@@ -452,12 +478,28 @@ export class Game {
       let ex = cx, ey = cy;
       for (let d = 1; d <= st.bohrDepth; d++) {
         const j = f.at(x0 - k.sx * d, y0 - k.sy * d);
-        if (j < 0) break;
+        if (j < 0 || (f.isAlive(j) && this.tooHard(j, k))) break;
         this.hit(j, dmg * 0.7);
         ex = cx - k.sx * d * BLOCK; ey = cy - k.sy * d * BLOCK;
       }
       this.bolts.push({ x1: cx + k.sx * 6, y1: cy + k.sy * 6, x2: ex, y2: ey, life: 0.12, color: '150,200,240', straight: true, w: 2 });
     }
+  }
+
+  /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
+  private tooHard(i: number, k: Krumel) {
+    const f = this.field;
+    return f.isAlive(i) && f.maxHp[f.anchor(i)] > this.power(k) * this.st.critMult * HARD_BITES;
+  }
+  denyFx = new Map<number, number>();
+  private denyMsgT = 0;
+  private deny(i: number) {
+    const f = this.field;
+    for (const c of f.cellsOf(i)) this.denyFx.set(c, 0.6);
+    const [x, y] = f.center(i);
+    this.chips(x, y, '#ff5a7a', 3);
+    sfx('click', 0.5);
+    if (this.time - this.denyMsgT > 2.5) { this.denyMsgT = this.time; this.float(x, y - 10, 'zu hart!', '#ff7a9a', 7); }
   }
 
   private zap(k: Krumel) {
@@ -630,6 +672,7 @@ export class Game {
   private nextField() {
     const f = this.field;
     this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
+    this.denyFx.clear();
     this.dirty();
     this.layout();
     for (const k of this.krumel) k.target = -1;
@@ -904,6 +947,7 @@ export class Game {
       if (f.appear >= 1) { this.dirty(); f.refreshExposed(); }
     }
     for (let i = 0; i < f.flash.length; i++) if (f.flash[i] > 0) f.flash[i] = Math.max(0, f.flash[i] - dt * 6);
+    for (const [i, v] of this.denyFx) { if (v - dt <= 0) this.denyFx.delete(i); else this.denyFx.set(i, v - dt); }
     if (this.clearT >= 0) {
       this.clearT -= dt;
       if (this.clearT < 0) this.nextField();
@@ -925,9 +969,16 @@ export class Game {
       this.camX += (this.follow.x - this.camX) * Math.min(1, dt * 2.5);
       this.camY += (this.follow.y - this.camY) * Math.min(1, dt * 2.5);
     }
+    if (this.camGoal) {
+      const g = this.camGoal, k = Math.min(1, dt * 4);
+      this.camX += (g.x - this.camX) * k;
+      this.camY += (g.y - this.camY) * k;
+      this.userZoom += (g.z - this.userZoom) * k;
+      if (Math.abs(g.z - this.userZoom) < 0.01 && Math.abs(g.x - this.camX) < 1 && Math.abs(g.y - this.camY) < 1) this.camGoal = null;
+    }
     const zt = this.fitZoom() * this.userZoom;
     this.zoom += (zt - this.zoom) * Math.min(1, dt * 8);
-    if (this.time - this.panT > 0.12) {
+    if (this.time - this.panT > 0.12 && !this.camGoal) {
       // losgelassen: sanft zurück in die Spielwelt federn
       const [sx, sy] = this.softCam();
       const k = Math.min(1, dt * 7);
@@ -1207,6 +1258,8 @@ export class Game {
           if (hasSheet('block_giga_crack')) drawSprite(ctx, 'block_giga_crack', 'crack', 0, gx, gy, { frame: crackOf(fr, nGigaCrack) });
           else drawSprite(ctx, 'block_crack', 'crack', 0, gx, gy, { frame: crackFrame, scale: 2 });
         }
+        const dn = this.denyFx.get(i);
+        if (dn !== undefined) for (const [ox, oy] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) this.drawDeny(ctx, gx + ox, gy + oy, dn);
         if (f.flash[i] > 0) {
           ctx.globalAlpha = f.flash[i] * 0.4;
           ctx.fillStyle = '#ffffff';
@@ -1223,6 +1276,8 @@ export class Game {
       // Steinsorten haben mehrere Optik-Varianten (fps 0): fester Zufalls-Frame pro Block
       drawSprite(ctx, 'block', anim, t, x, y, va && va.fps === 0 && va.frames.length > 1 ? { frame: ((i * 2654435761) >>> 0) % va.frames.length } : {});
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
+      const dn = this.denyFx.get(i);
+      if (dn !== undefined) this.drawDeny(ctx, x, y, dn);
       if (f.flash[i] > 0) {
         ctx.globalAlpha = f.flash[i] * 0.5;
         ctx.fillStyle = '#ffffff';
@@ -1378,20 +1433,22 @@ export class Game {
     return this.earthPat;
   }
 
-  /** Dorf-Deko: Häuser, Bäume, Lampen links und rechts vom Feld (fest verteilt). */
+  /** Dorf auf der Oberfläche über dem Feld, in der Mitte der Schacht-Eingang. Fest verteilt. */
   private layoutEnv() {
     const f = this.field;
     const key = `${f.cols}`;
     if (key === this.envKey) return;
     this.envKey = key;
-    const order = ['lamp', 'house_a', 'tree', 'well', 'house_b', 'tree_round', 'lamp', 'bench', 'house_c', 'tree_blossom', 'fence', 'sign', 'house_a', 'tree'];
-    this.envProps = [];
+    const order = ['lamp', 'house_a', 'tree', 'campfire', 'tavern', 'barrel', 'tree_round', 'well', 'smithy', 'crate', 'lamp', 'house_b', 'bench', 'stall', 'tree_blossom', 'house_c', 'fence', 'sign', 'tree'];
+    const width = (k: string) => (/house|tavern|smithy|stall/.test(k) ? 34 : /lamp|sign|barrel|crate/.test(k) ? 18 : 26);
+    this.envProps = [{ kind: 'shaft', x: 0, light: true }];
+    const end = f.width / 2 + ENV_W - 10;
     for (const side of [-1, 1]) {
-      let x = side < 0 ? f.left - 14 : f.left + f.width + 14;
-      for (let n = 0; n < order.length; n++) {
-        const kind = order[(n + (side > 0 ? 3 : 0)) % order.length];
-        this.envProps.push({ kind, x, light: kind === 'lamp' || kind.startsWith('house') });
-        x += side * (kind.startsWith('house') ? 34 : kind === 'lamp' || kind === 'sign' ? 18 : 26);
+      let x = side * 30, n = side > 0 ? 5 : 0;
+      while (Math.abs(x) < end) {
+        const kind = order[n++ % order.length];
+        this.envProps.push({ kind, x: x + (side * width(kind)) / 2, light: /lamp|house|tavern|smithy|campfire/.test(kind) });
+        x += side * width(kind);
       }
     }
   }
@@ -1430,7 +1487,12 @@ export class Game {
         drawSprite(ctx, 'env', p.kind, t + p.x * 0.01, p.x, -16);
         if (p.kind.startsWith('house') && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40, { alpha: 0.7 });
       } else this.drawPropFallback(ctx, p.kind, p.x);
-      if (p.kind === 'lamp') {
+      if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
+        const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
+        ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
+        ctx.fillStyle = '#ffd36a'; ctx.fillRect(p.x - 1, -1 - h * 0.6, 2, h * 0.6);
+      }
+      if (p.kind === 'lamp' || p.kind === 'campfire') {
         ctx.globalCompositeOperation = 'lighter';
         const r = 22 + Math.sin(t * 7 + p.x) * 1.5;
         const g = ctx.createRadialGradient(p.x, -22, 0, p.x, -22, r);
@@ -1445,7 +1507,15 @@ export class Game {
 
   /** Einfache Ersatz-Deko, solange es keine Grafik gibt. */
   private drawPropFallback(ctx: CanvasRenderingContext2D, kind: string, x: number) {
-    if (kind.startsWith('house')) {
+    if (kind === 'shaft') {
+      // Förderturm über dem Schacht
+      ctx.fillStyle = '#3a2a4a';
+      ctx.fillRect(x - 17, -30, 2, 30); ctx.fillRect(x + 15, -30, 2, 30); ctx.fillRect(x - 17, -32, 34, 3);
+      ctx.fillStyle = '#5a4070'; ctx.beginPath(); ctx.arc(x, -32, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd08a'; ctx.fillRect(x - 1, -28, 1, 20);
+      return;
+    }
+    if (/house|tavern|smithy|stall/.test(kind)) {
       ctx.fillStyle = '#2a1d3e'; ctx.fillRect(x - 12, -18, 24, 18);
       ctx.fillStyle = '#3d2357';
       ctx.beginPath(); ctx.moveTo(x - 15, -18); ctx.lineTo(x, -30); ctx.lineTo(x + 15, -18); ctx.closePath(); ctx.fill();
@@ -1462,6 +1532,21 @@ export class Game {
     }
   }
 
+  /** Zu harter Block wurde getroffen: rotes Aufleuchten mit Schloss. */
+  private drawDeny(ctx: CanvasRenderingContext2D, x: number, y: number, v: number) {
+    const p = 1 - v / 0.6;
+    if (hasSheet('block_lock') && hasAnim('block_lock', 'deny')) { drawSprite(ctx, 'block_lock', 'deny', 0, x, y, { frame: Math.floor(p * 8) }); return; }
+    const a = Math.sin(p * Math.PI);
+    ctx.fillStyle = `rgba(255,60,100,${0.35 * a})`;
+    ctx.fillRect(x - 8, y - 8, 16, 16);
+    ctx.strokeStyle = `rgba(255,110,140,${a})`;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 7.5, y - 7.5, 15, 15);
+    ctx.fillStyle = `rgba(255,220,230,${a})`;
+    ctx.fillRect(x - 2.5, y - 1, 5, 4); // Schloss
+    ctx.fillRect(x - 1.5, y - 3, 1, 2); ctx.fillRect(x + 0.5, y - 3, 1, 2); ctx.fillRect(x - 1.5, y - 4, 3, 1);
+  }
+
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
   private blockAnim(i: number): string {
     const f = this.field;
@@ -1475,8 +1560,7 @@ export class Game {
   /** Fackeln am oberen Rand und an den Seiten des Feldes. */
   torchSpots(): [number, number][] {
     const f = this.field, out: [number, number][] = [];
-    const n = Math.max(2, Math.round(f.cols / 7));
-    for (let k = 0; k <= n; k++) out.push([f.left + (f.width * k) / n, -10]);
+    out.push([-BLOCK - 6, 6], [BLOCK + 6, 6]); // links und rechts vom Schacht
     for (let r = 6; r < f.rows; r += 8) { out.push([f.left - 6, r * BLOCK]); out.push([f.left + f.width + 6, r * BLOCK]); }
     return out;
   }

@@ -57,7 +57,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 @keyframes bounce { 50% { transform: translateY(-3px); } }
 
 #topright { position: absolute; top: 10px; right: 352px; display: grid; gap: 6px; justify-items: end; transition: right .25s; }
-body.collapsed #topright { right: 64px; }
+body.collapsed #topright { right: 44px; }
+#topright #views button { width: auto; padding: 0 10px; font: 13px Silkscreen, monospace; }
+#topright #views #sidebtn { width: 40px; font-size: 18px; }
 #fieldinfo { text-align: right; background: rgba(12,7,22,.82); border: 2px solid var(--line); border-radius: 8px; padding: 4px 10px; display: grid; pointer-events: none; }
 #fieldname { font: 14px Silkscreen, monospace; }
 #fieldleft { color: var(--dim); font-size: 13px; }
@@ -74,7 +76,7 @@ body.collapsed #topright { right: 64px; }
 #drop:disabled { opacity: .6; }
 
 #side { position: absolute; right: 0; top: 0; bottom: 0; width: 340px; background: rgba(14,8,26,.94); border-left: 2px solid var(--line); display: flex; flex-direction: column; transition: transform .25s; }
-body.collapsed #side { transform: translateX(288px); }
+body.collapsed #side { transform: translateX(100%); }
 #sidetoggle { position: absolute; left: -2px; top: 50%; transform: translate(-100%, -50%) rotate(180deg); writing-mode: vertical-rl; min-height: 0; padding: 12px 6px; border-radius: 0 8px 8px 0; font: 13px Silkscreen, monospace; background: rgba(30,18,51,.95); }
 #sidebody { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 #side header { display: flex; align-items: center; justify-content: flex-end; padding: 10px 12px; border-bottom: 2px solid var(--line); gap: 8px; }

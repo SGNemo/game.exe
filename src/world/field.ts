@@ -194,10 +194,13 @@ export class Field {
     return out;
   }
 
-  /** Freiliegend: oberste Reihe oder ein Nachbar ist schon weg (die Seiten stecken im Erdreich). */
+  /** Schacht-Eingang mitten im Dorf: nur hier kommt man von oben ins Feld. */
+  inShaft(x: number) { const c = Math.floor(this.cols / 2); return x === c - 1 || x === c; }
+
+  /** Freiliegend: unter dem Schacht oder ein Nachbar ist schon weg (Seiten und Oberfläche sind Erdreich/Dorf). */
   calcExposed(i: number): boolean {
     if (!this.isAlive(i)) return false;
-    if (this.y(i) === 0) return true;
+    if (this.y(i) === 0 && this.inShaft(this.x(i))) return true;
     return this.neighbors(i).some(j => !this.isAlive(j));
   }
   refreshExposed() {
@@ -207,7 +210,7 @@ export class Field {
   /** Seite, an der ein Krümel stehen kann (oben bevorzugt). */
   openSide(i: number): [number, number] {
     const x = this.x(i), y = this.y(i);
-    const up = y === 0 || !this.isAlive(this.at(x, y - 1));
+    const up = y === 0 ? this.inShaft(x) : !this.isAlive(this.at(x, y - 1));
     if (up && Math.random() < 0.75) return [0, -1];
     const opts: [number, number][] = [];
     if (up) opts.push([0, -1]);

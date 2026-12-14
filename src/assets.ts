@@ -249,6 +249,7 @@ export async function loadAssets(): Promise<string[]> {
     card_back: opt('card_back.png', 40, 56, 'back'),
     village: opt('village.png', 320, 96, 'day'),
     env: opt('env.png', 32, 32, 'house_a'),
+    block_lock: opt('block_lock.png', 16, 16, 'deny'),
   };
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;
