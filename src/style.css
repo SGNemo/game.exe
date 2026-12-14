@@ -94,6 +94,8 @@ body.collapsed #side { transform: translateX(288px); }
 .up:not(.can) .ct { color: #8a7f9e; }
 .up.max .ct { color: var(--ok); }
 .up.new { animation: glow 1.2s 3; }
+.up.wip { opacity: .55; border-style: dashed; cursor: default; }
+.up.wip .ct { color: var(--neon) !important; }
 @keyframes glow { 50% { box-shadow: 0 0 0 3px rgba(255,209,102,.5); } }
 
 #overlay { position: fixed; inset: 0; background: rgba(6,3,12,.86); display: grid; place-items: center; z-index: 10; padding: 16px; }

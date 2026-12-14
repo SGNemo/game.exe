@@ -3,6 +3,13 @@ import { bulkCost, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 
+const WIP: [string, string][] = [
+  ['Kernbruch (WIP)', 'Prestige: Neustart mit dauerhaftem Bonus'],
+  ['Neue Dimension (WIP)', 'zweite Prestige-Ebene mit neuen Regeln'],
+  ['Dorf ausbauen (WIP)', 'Häuser, Lichter und Bewohner, die mithelfen'],
+  ['Sammelalbum (WIP)', 'alle Karten, Fundstücke und Shinys gesammelt'],
+];
+
 interface Row { def: UpgradeDef; el: HTMLButtonElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 
 export class UpgradePanel {
@@ -52,6 +59,19 @@ export class UpgradePanel {
       el.addEventListener('click', () => this.buy(def));
       this.root.appendChild(el);
       this.rows.push({ def, el, lv, ef: el.querySelector('.ef')!, ct: el.querySelector('.ct')! });
+    }
+    // Ideen, die schon geplant, aber noch nicht spielbar sind
+    const h = document.createElement('div');
+    h.className = 'grp';
+    h.textContent = 'Bald (WIP)';
+    this.root.appendChild(h);
+    for (const [nm, ef] of WIP) {
+      const el = document.createElement('div');
+      el.className = 'up wip';
+      el.innerHTML = `<span class="nm"></span><span class="ct">WIP</span><span class="ef"></span>`;
+      el.querySelector('.nm')!.textContent = nm;
+      el.querySelector('.ef')!.textContent = ef;
+      this.root.appendChild(el);
     }
     this.update();
   }

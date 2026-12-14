@@ -1,5 +1,6 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
 import { fmt, pct } from '../format';
+import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 
 export type UpgradeGroup = 'Krümel' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline';
 
@@ -28,6 +29,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Schaden ${x(Math.pow(1.25, l))}` },
   { id: 'bite', name: 'Schnelle Bisse', group: 'Krümel', baseCost: 60, growth: 2.0, max: 20, unlockOre: 30,
     effect: l => `Biss alle ${fmt(Math.max(0.2, Math.pow(0.92, l)))} s` },
+  { id: 'rest', name: 'Kurze Pausen', group: 'Krümel', baseCost: 100, growth: 2.3, max: 10, unlockOre: 60,
+    effect: l => `Pause ${fmt(2.4 * Math.pow(0.85, l))} s statt 2,4 s` },
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 2.0, max: 20, unlockOre: 120,
@@ -48,10 +51,16 @@ export const UPGRADES: UpgradeDef[] = [
   // Würfel
   { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 2.6, unlockOre: 50,
     effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
+  { id: 'oreveins', name: 'Mehr Erzadern', group: 'Feld', baseCost: 40, growth: 2.2, max: 15, unlockOre: 15,
+    effect: l => `${x(1 + 0.3 * l)} so viele Erzadern im Feld` },
+  { id: 'newore', name: 'Neue Erze', group: 'Feld', baseCost: 150, growth: 9, max: 5, unlockOre: 80,
+    effect: l => 'Erze: ' + VEIN_ORES.slice(0, BASE_ORE_TIERS + l).map(o => ORE_NAME[o]).join(', ') },
+  { id: 'coinblk', name: 'Münz-Blöcke', group: 'Feld', baseCost: 200, growth: 2, max: 10, unlockOre: 120,
+    effect: l => `${pct(0.004 + 0.008 * l)} Münz-Blöcke (Erz sofort, ohne Kugel)` },
   { id: 'goldblk', name: 'Gold-Blöcke', group: 'Feld', baseCost: 300, growth: 1.9, max: 12, unlockOre: 200,
-    effect: l => `${pct(0.01 * l)} der Blöcke sind Gold (×10 Wert)` },
+    effect: l => `${pct(0.003 + 0.01 * l)} der Blöcke sind Gold (×10 Wert)` },
   { id: 'bombblk', name: 'Bomben- & Laser-Blöcke', group: 'Feld', baseCost: 900, growth: 2, max: 10, unlockOre: 600,
-    effect: l => `${pct(0.01 * l)} Bomben-, ${pct(0.002 + 0.002 * l)} Laser-Blöcke` },
+    effect: l => `${pct(0.003 + 0.01 * l)} Bomben-, ${pct(0.002 + 0.002 * l)} Laser-Blöcke` },
   { id: 'shardblk', name: 'Splitter-Blöcke', group: 'Feld', baseCost: 500, growth: 2.5, max: 5, unlockOre: 400,
     effect: l => `${pct(0.01 * l)} der Blöcke geben 2 Pack-Splitter` },
   { id: 'field', name: 'Größeres Feld', group: 'Feld', baseCost: 400, growth: 3.2, max: 14, unlockOre: 250,

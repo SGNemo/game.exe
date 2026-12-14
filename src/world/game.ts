@@ -6,7 +6,7 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { BLOCK, DENSITY_ANIM, Field, type SpecialChances } from './field';
+import { BLOCK, DENSITY_ANIM, Field, oreAt, type SpecialChances } from './field';
 import { BALL_R, BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer';
@@ -14,6 +14,7 @@ const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, sp
 const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 const MAX_PARTS = 1400;
+const ENV_W = 150; // Platz fürs Dorf links und rechts vom Feld
 const SHINY_MULT = 3;
 
 interface Krumel {
@@ -21,7 +22,10 @@ interface Krumel {
   x: number; y: number; vx: number; vy: number;
   target: number; tx: number; ty: number; sx: number; sy: number;
   mining: boolean; t: number; zapT: number; phase: number; bite: number; hop: number;
-  wander: number; wx: number; wy: number; hits: number;
+  hits: number;
+  path: number[]; pi: number;   // Wegpunkte (x, y, x, y, ...) durch offene Gänge
+  rest: number; restMax: number; stamina: number; // Pause und Bisse bis zur nächsten Pause
+  lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
 }
 interface Ball {
   x: number; y: number; px: number; py: number; vx: number; vy: number;
@@ -40,10 +44,11 @@ interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; c
 
 const ORE_COLOR: Record<string, string> = {
   stone: '#a9a6b8', copper: '#d99a6c', crystal: '#9ad7e0', stardust: '#b6a2e0',
-  hardstone: '#8a7fa8', obsidian: '#6a4fa0',
+  hardstone: '#8a7fa8', obsidian: '#6a4fa0', coin: '#ffd166',
   gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', laser: '#ff5ad8', treasure: '#f0d070', ultra: '#ffffff',
 };
 const rnd = Math.random;
+const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra';
@@ -107,7 +112,7 @@ export class Game {
   private emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, treasure: this.st.treasureChance, giga: this.st.gigaChance };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers };
   }
 
   refreshStats() {
@@ -163,7 +168,8 @@ export class Game {
 
   bounds() {
     const f = this.field;
-    return { x0: Math.min(this.boardLeft, f.left) - 24, x1: Math.max(this.boardRight, f.left + f.width) + 24, y0: -SKY, y1: this.binTop + BIN_H + 70 }; // unten Platz für den Einwerfen-Knopf
+    // links und rechts Platz fürs Dorf, oben für Häuser und Himmel, unten für den Einwerfen-Knopf
+    return { x0: Math.min(this.boardLeft, f.left) - ENV_W, x1: Math.max(this.boardRight, f.left + f.width) + ENV_W, y0: -SKY - 70, y1: this.binTop + BIN_H + 70 };
   }
   fitZoom() {
     const b = this.bounds();
@@ -172,12 +178,22 @@ export class Game {
   setView(w: number, h: number) {
     this.viewW = w; this.viewH = h;
   }
-  private clampCam() {
+  /** Wo die Kamera „hingehört“: innerhalb der Spielwelt (bei kleinem Zoom mittig). */
+  private softCam(): [number, number] {
     const b = this.bounds();
     const hw = this.viewW / 2 / this.zoom, hh = this.viewH / 2 / this.zoom;
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    this.camX = b.x1 - b.x0 < 2 * hw ? cx : clamp(this.camX, b.x0 + hw, b.x1 - hw);
-    this.camY = b.y1 - b.y0 < 2 * hh ? cy : clamp(this.camY, b.y0 + hh, b.y1 - hh);
+    return [
+      b.x1 - b.x0 < 2 * hw ? cx : clamp(this.camX, b.x0 + hw, b.x1 - hw),
+      b.y1 - b.y0 < 2 * hh ? cy : clamp(this.camY, b.y0 + hh, b.y1 - hh),
+    ];
+  }
+  /** Man darf ein Stück über den Rand wischen (federt danach zurück), aber nicht beliebig weit. */
+  private clampCam() {
+    const [sx, sy] = this.softCam();
+    const mx = (this.viewW / this.zoom) * 0.4, my = (this.viewH / this.zoom) * 0.4;
+    this.camX = clamp(this.camX, sx - mx, sx + mx);
+    this.camY = clamp(this.camY, sy - my, sy + my);
   }
   toWorld(sx: number, sy: number): [number, number] {
     return [(sx - this.viewW / 2) / this.zoom + this.camX, (sy - this.viewH / 2) / this.zoom + this.camY];
@@ -200,9 +216,16 @@ export class Game {
     this.idleT = 0;
     if (this.follow) { this.follow = null; }
   }
+  private panT = -1;
   pan(dx: number, dy: number) {
-    this.camX -= dx / this.zoom;
-    this.camY -= dy / this.zoom;
+    // Gummiband: je weiter über den Rand, desto zäher
+    const [sx, sy] = this.softCam();
+    const mx = (this.viewW / this.zoom) * 0.4, my = (this.viewH / this.zoom) * 0.4;
+    const fx = 1 - Math.min(0.85, Math.abs(this.camX - sx) / mx), fy = 1 - Math.min(0.85, Math.abs(this.camY - sy) / my);
+    const wx = dx / this.zoom, wy = dy / this.zoom;
+    this.camX -= Math.sign(wx) === Math.sign(this.camX - sx) || this.camX === sx ? wx * fx : wx;
+    this.camY -= Math.sign(wy) === Math.sign(this.camY - sy) || this.camY === sy ? wy * fy : wy;
+    this.panT = this.time;
     this.clampCam();
   }
 
@@ -227,7 +250,8 @@ export class Game {
         const k: Krumel = {
           kind, weight, shiny, x: (rnd() - 0.5) * this.field.width, y: -SKY + 4, vx: 0, vy: 0,
           target: -1, tx: 0, ty: 0, sx: 0, sy: -1, mining: false, t: 0, zapT: 1 + rnd() * 3,
-          phase: rnd() * 10, bite: 0, hop: 0, wander: 0, wx: 0, wy: 0, hits: 0,
+          phase: rnd() * 10, bite: 0, hop: 0, hits: 0,
+          path: [], pi: 0, rest: 0, restMax: 0, stamina: 10 + Math.floor(rnd() * 8), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1,
         };
         if (shiny) {
           this.s.totals.shinies++;
@@ -257,51 +281,103 @@ export class Game {
     return this.aliveCache;
   }
 
+  // Wegsuche: Breitensuche durch offene Zellen (Himmel-Reihe oben + abgebaute Blöcke).
+  private bfsPrev = new Int32Array(0);
+  private bfsDist = new Int32Array(0);
+  private bfsQueue = new Int32Array(0);
+  private retargetBudget = 0;
+
   private retarget(k: Krumel) {
-    const ex = this.exposed();
+    const f = this.field;
     k.mining = false;
     k.hits = 0;
-    if (!ex.length) { k.target = -1; return; }
-    if (rnd() < 0.15) {
-      // kleiner Spaziergang über das Feld
-      k.wander = 0.6 + rnd() * 1.2;
-      k.wx = this.field.left + rnd() * this.field.width;
-      k.wy = -6 - rnd() * 20;
+    k.target = -1;
+    k.path = []; k.pi = 0;
+    if (f.appear < 1 || this.clearT >= 0) return;
+    if (this.retargetBudget <= 0) return; // nächstes Bild weiter versuchen
+    this.retargetBudget--;
+    const W = f.cols, H = f.rows + 1, N = W * H;
+    if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
+    const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
+    dist.fill(-1, 0, N);
+    const open = (ex: number, ey: number) => ey === 0 || (() => { const i = (ey - 1) * W + ex; return f.hp[i] <= 0 || !f.built(i); })();
+    let sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
+    let sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
+    if (!open(sx, sy)) sy = 0; // steckt fest (z. B. nach Neuaufbau): von oben neu anfangen
+    let qh = 0, qt = 0;
+    const s0 = sy * W + sx;
+    q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
+    const kind = k.kind;
+    const want = kind === 'spreng' ? 28 : 14;
+    let best = -1, bestStand = -1, bestScore = Infinity, found = 0, bsx = 0, bsy = -1;
+    while (qh < qt && found < want && qh < 4000) {
+      const e = q[qh++];
+      const ex = e % W, ey = (e - ex) / W, d = dist[e];
+      for (const [dx, dy] of DIRS) {
+        const nx = ex + dx, ny = ey + dy;
+        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+        const ne = ny * W + nx;
+        if (dist[ne] >= 0) continue;
+        if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; q[qt++] = ne; continue; }
+        // geschlossener Nachbar = Block, an dem man von e aus graben kann
+        const i = (ny - 1) * W + nx;
+        found++;
+        const ssx = -dx, ssy = -dy; // Seite des Blocks, an der der Krümel steht
+        let sc = d + rnd() * 3;
+        const near = k.lastCell >= 0 && (Math.abs(f.x(k.lastCell) - nx) + Math.abs(f.y(k.lastCell) - (ny - 1)) <= 1);
+        if (near) sc -= 2;
+        if (kind === 'normal') sc += ssy === -1 ? -1.5 : ssy === 1 ? 1.5 : 0;
+        else if (kind === 'bohr') { sc += ssy === -1 ? -6 : 3; if (k.lastCell >= 0 && f.x(k.lastCell) === nx) sc -= 4; }
+        else if (kind === 'saeger') { sc += ssx !== 0 ? -5 : 1; if (dx === k.dirX) sc -= 3; }
+        else if (kind === 'spreng') sc = d * 0.3 + rnd() * 20;
+        else if (kind === 'magier') sc += (ny - 1) * 0.5;
+        else if (kind === 'hammer') sc += ssy === -1 ? -3 : 0;
+        if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
+      }
     }
-    let best = -1, bd = Infinity;
-    const tries = rnd() < 0.3 ? 1 : 3;
-    for (let n = 0; n < tries; n++) {
-      const i = ex[Math.floor(rnd() * ex.length)];
-      const [cx, cy] = this.field.center(i);
-      const d = (cx - k.x) ** 2 + (cy - k.y) ** 2;
-      if (d < bd) { bd = d; best = i; }
-    }
+    if (best < 0) return;
     k.target = best;
-    const [sx, sy] = this.field.openSide(best);
-    k.sx = sx; k.sy = sy;
-    const j = (rnd() - 0.5) * 8;
-    k.tx = sx * (BLOCK / 2 + 5) + (sy !== 0 ? j : 0);
-    k.ty = sy * (BLOCK / 2 + 5) + (sx !== 0 ? j : 0);
+    k.sx = bsx; k.sy = bsy;
+    const jit = (rnd() - 0.5) * 6;
+    k.tx = bsx * (BLOCK / 2 + 5) + (bsy !== 0 ? jit : 0);
+    k.ty = bsy * (BLOCK / 2 + 5) + (bsx !== 0 ? jit : 0);
+    // Weg vom Ziel-Standplatz zurück zum Start
+    const cells: number[] = [];
+    for (let e = bestStand; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
+    const path: number[] = [];
+    for (let n = cells.length - 1; n >= 0; n--) {
+      const e = cells[n], ex = e % W, ey = (e - ex) / W;
+      path.push(f.left + ex * BLOCK + BLOCK / 2 + (rnd() - 0.5) * 4, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : 0));
+    }
+    const [cx, cy] = f.center(best);
+    path.push(cx + k.tx, cy + k.ty);
+    k.path = path;
+    k.pi = 0;
   }
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 24);
+    const sp = st.speed * (1 + f.cols / 48);
+    this.retargetBudget = 40;
     for (const k of this.krumel) {
-      if (k.target < 0 || !f.isAlive(k.target) || (k.mining && !f.exposed[k.target])) this.retarget(k);
-      if (k.hits > 3 + (k.phase % 5) && rnd() < 0.03) this.retarget(k);
+      if (k.target >= 0 && !f.isAlive(k.target)) { k.lastCell = k.target; this.retarget(k); }
+      else if (k.target < 0 && (k.rest <= 0 || this.clearT >= 0)) this.retarget(k);
       let gx: number, gy: number;
-      if (k.wander > 0) {
-        k.wander -= dt;
-        k.mining = false;
-        gx = k.wx; gy = k.wy;
-      } else if (k.target < 0) {
-        // Feld baut sich auf: Krümel warten oben und laufen hin und her
+      if (k.target < 0) {
+        // Feld baut sich auf oder Ebene geschafft: Krümel bummeln oben auf der Oberfläche
         gx = f.left + ((Math.sin(this.time * 0.3 + k.phase) + 1) / 2) * f.width;
         gy = f.appear < 1 ? f.height * (1 - f.appear) - 10 : -10;
+        if (f.appear >= 1 && k.y > 0) { gx = k.x; gy = k.y; } // im Gang: auf den nächsten Weg warten
       } else {
-        const [cx, cy] = f.center(k.target);
-        gx = cx + k.tx; gy = cy + k.ty;
+        gx = k.path[k.pi * 2]; gy = k.path[k.pi * 2 + 1];
+      }
+      if (k.rest > 0) {
+        // kurze Pause: sitzen, schnaufen, Zzz
+        k.rest -= dt;
+        k.mining = false;
+        k.vx *= 0.8; k.vy *= 0.8;
+        if (rnd() < dt * 1.2) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
+        continue;
       }
       if (k.mining) {
         k.x += (gx - k.x) * Math.min(1, dt * 12);
@@ -313,16 +389,22 @@ export class Game {
           k.bite = 0.14;
           k.hits++;
           this.bite(k);
+          if (--k.stamina <= 0) {
+            k.stamina = 10 + Math.floor(rnd() * 8);
+            k.rest = k.restMax = 2.4 * st.restMult * (0.75 + rnd() * 0.5);
+            k.bite = 0;
+          }
         }
       } else {
         const dx = gx - k.x, dy = gy - k.y;
         const d = Math.hypot(dx, dy);
-        if (d < 2.5 && k.target >= 0 && k.wander <= 0) {
-          k.mining = true;
-          k.t = rnd() * st.biteInterval * 0.5;
+        const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
+        if (d < 2.5 && k.target >= 0) {
+          if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; }
+          else k.pi++;
         } else {
-          const v = Math.min(sp * (k.target < 0 ? 0.5 : 1), d / dt);
-          const ease = Math.min(1, dt * 8);
+          const v = Math.min(sp * (k.target < 0 ? 0.4 : 1), d / dt);
+          const ease = Math.min(1, dt * 10);
           k.vx += ((dx / (d || 1)) * v - k.vx) * ease;
           k.vy += ((dy / (d || 1)) * v - k.vy) * ease;
           k.x += k.vx * dt;
@@ -455,8 +537,18 @@ export class Game {
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
     if (special === 'treasure') this.findRelic(x, y);
     if (special === 'ultra') this.findUltra(x, y);
-    this.storeBall(value, x, y);
-    if (rnd() < st.extraBall) this.storeBall(value, x, y);
+    if (special === 'coin') {
+      // Münz-Block: Erz sofort, mit Münzregen
+      const v = value * 12;
+      this.addOre(v, x, y);
+      for (let n = 0; n < 7; n++) this.parts.length < MAX_PARTS && this.parts.push({ k: 'home', x: x + (rnd() - 0.5) * 8, y, vx: (rnd() - 0.5) * 120, vy: -80 - rnd() * 60, life: 1.1 + rnd() * 0.5, max: 1.6, color: '', size: 1, grav: 0, sprite: 'copper', target: 'ore' });
+      this.float(x, y - 10, '+' + fmt(v), '#ffd166', 9);
+      this.ring(x, y, '#ffd166', 16);
+      sfx('relic', 1.5);
+    } else {
+      this.storeBall(value, x, y);
+      if (rnd() < st.extraBall) this.storeBall(value, x, y);
+    }
     if (rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isAlive(j));
       if (nb.length) {
@@ -835,6 +927,13 @@ export class Game {
     }
     const zt = this.fitZoom() * this.userZoom;
     this.zoom += (zt - this.zoom) * Math.min(1, dt * 8);
+    if (this.time - this.panT > 0.12) {
+      // losgelassen: sanft zurück in die Spielwelt federn
+      const [sx, sy] = this.softCam();
+      const k = Math.min(1, dt * 7);
+      this.camX += (sx - this.camX) * k;
+      this.camY += (sy - this.camY) * k;
+    }
     this.clampCam();
 
     // Einwurf
@@ -955,13 +1054,14 @@ export class Game {
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
 
+    this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderBoard(ctx);
 
     for (const k of this.krumel) {
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const sh = sheets[WORKERS[k.kind].sheet];
-      const anim = k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? 'idle' : sh?.animations.walk && k.wander <= 0 ? 'walk' : 'hop';
+      const anim = k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       const hopY = k.mining ? -k.bite * 12 : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
       const sheet = WORKERS[k.kind].sheet;
@@ -1154,6 +1254,13 @@ export class Game {
         ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
       }
     }
+    // oben hell, unten dunkel (und tiefere Ebenen insgesamt dunkler)
+    const top = Math.min(0.35, f.depth0 / 300);
+    const dg = ctx.createLinearGradient(0, 0, 0, f.height);
+    dg.addColorStop(0, `rgba(6,2,14,${top})`);
+    dg.addColorStop(1, `rgba(6,2,14,${Math.min(0.75, top + 0.5)})`);
+    ctx.fillStyle = dg;
+    ctx.fillRect(f.left, 0, f.width, f.height);
     // Leuchten (additiv)
     ctx.globalCompositeOperation = 'lighter';
     for (const [gx, gy, col, r] of glows) {
@@ -1211,6 +1318,7 @@ export class Game {
     };
     const t = this.time;
     for (const [x, y] of this.torchSpots()) light(x, y - 4, 70 + Math.sin(t * 9 + x) * 3);
+    for (const p of this.envProps) if (p.light) light(p.x, p.kind === 'lamp' ? -22 : -12, p.kind === 'lamp' ? 60 : 36, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
     for (const b of this.balls) light(b.x, b.y, 12, 0.6);
@@ -1231,6 +1339,127 @@ export class Game {
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
+  }
+
+  // ---------------- Umgebung: Erdreich, Dorf, Lampen ----------------
+  private earthCv: HTMLCanvasElement | null = null;
+  private earthKey = '';
+  private earthPat: CanvasPattern | null = null;
+  private envProps: { kind: string; x: number; light: boolean }[] = [];
+  private envKey = '';
+
+  /** Erdreich links und rechts vom Feld: dieselben Schichten wie im Feld, abgedunkelt (Querschnitt). */
+  private earthPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+    const f = this.field;
+    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}`;
+    if (key !== this.earthKey || !this.earthPat) {
+      const c = this.earthCv ?? (this.earthCv = document.createElement('canvas'));
+      c.width = BLOCK * 6;
+      c.height = f.rows * BLOCK;
+      const x = c.getContext('2d')!;
+      x.imageSmoothingEnabled = false;
+      x.clearRect(0, 0, c.width, c.height);
+      for (let r = 0; r < f.rows; r++)
+        for (let col = 0; col < 6; col++) {
+          const rock = r === 0 ? 'grass' : oreAt(f.depth0 + r);
+          const a = sheets.block?.animations[rock];
+          const fr = a && a.frames.length > 1 ? ((r * 7 + col * 13) % a.frames.length) : 0;
+          drawSprite(x, 'block', a ? rock : 'stone', 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr });
+        }
+      x.globalCompositeOperation = 'source-atop';
+      const g = x.createLinearGradient(0, 0, 0, c.height);
+      g.addColorStop(0, 'rgba(8,4,18,0.45)');
+      g.addColorStop(1, 'rgba(8,4,18,0.85)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, c.width, c.height);
+      this.earthPat = ctx.createPattern(c, 'repeat-x');
+      this.earthKey = key;
+    }
+    return this.earthPat;
+  }
+
+  /** Dorf-Deko: Häuser, Bäume, Lampen links und rechts vom Feld (fest verteilt). */
+  private layoutEnv() {
+    const f = this.field;
+    const key = `${f.cols}`;
+    if (key === this.envKey) return;
+    this.envKey = key;
+    const order = ['lamp', 'house_a', 'tree', 'well', 'house_b', 'tree_round', 'lamp', 'bench', 'house_c', 'tree_blossom', 'fence', 'sign', 'house_a', 'tree'];
+    this.envProps = [];
+    for (const side of [-1, 1]) {
+      let x = side < 0 ? f.left - 14 : f.left + f.width + 14;
+      for (let n = 0; n < order.length; n++) {
+        const kind = order[(n + (side > 0 ? 3 : 0)) % order.length];
+        this.envProps.push({ kind, x, light: kind === 'lamp' || kind.startsWith('house') });
+        x += side * (kind.startsWith('house') ? 34 : kind === 'lamp' || kind === 'sign' ? 18 : 26);
+      }
+    }
+  }
+
+  private renderEnv(ctx: CanvasRenderingContext2D) {
+    const f = this.field, t = this.time;
+    const hw = this.viewW / this.zoom, x0 = this.camX - hw, x1 = this.camX + hw;
+    // Dorf-Hintergrund (kachelbar), unten bündig auf dem Boden
+    if (hasSheet('village')) {
+      const sh = sheets.village;
+      ctx.globalAlpha = 0.9;
+      for (let x = Math.floor(x0 / sh.frameW) * sh.frameW; x < x1 + sh.frameW; x += sh.frameW)
+        drawSprite(ctx, 'village', 'day', t, x + sh.frameW / 2, -sh.frameH / 2);
+      ctx.globalAlpha = 1;
+    }
+    // Erdreich links und rechts
+    const pat = this.earthPattern(ctx);
+    if (pat) {
+      ctx.fillStyle = pat;
+      ctx.fillRect(x0, 0, f.left - x0, f.height);
+      ctx.fillRect(f.left + f.width, 0, x1 - f.left - f.width, f.height);
+    }
+    // Schacht-Kante
+    ctx.fillStyle = 'rgba(181,107,255,0.25)';
+    ctx.fillRect(f.left - 1, 0, 1, f.height);
+    ctx.fillRect(f.left + f.width, 0, 1, f.height);
+    // Unterkante des Erdreichs
+    ctx.fillStyle = '#1a0f2a';
+    ctx.fillRect(x0, f.height, f.left - x0, 3);
+    ctx.fillRect(f.left + f.width, f.height, x1 - f.left - f.width, 3);
+    // Häuser, Bäume, Lampen
+    this.layoutEnv();
+    const own = hasSheet('env');
+    for (const p of this.envProps) {
+      if (own && hasAnim('env', p.kind)) {
+        drawSprite(ctx, 'env', p.kind, t + p.x * 0.01, p.x, -16);
+        if (p.kind.startsWith('house') && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40, { alpha: 0.7 });
+      } else this.drawPropFallback(ctx, p.kind, p.x);
+      if (p.kind === 'lamp') {
+        ctx.globalCompositeOperation = 'lighter';
+        const r = 22 + Math.sin(t * 7 + p.x) * 1.5;
+        const g = ctx.createRadialGradient(p.x, -22, 0, p.x, -22, r);
+        g.addColorStop(0, 'rgba(255,190,110,0.4)');
+        g.addColorStop(1, 'rgba(255,120,180,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(p.x - r, -22 - r, r * 2, r * 2);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+  }
+
+  /** Einfache Ersatz-Deko, solange es keine Grafik gibt. */
+  private drawPropFallback(ctx: CanvasRenderingContext2D, kind: string, x: number) {
+    if (kind.startsWith('house')) {
+      ctx.fillStyle = '#2a1d3e'; ctx.fillRect(x - 12, -18, 24, 18);
+      ctx.fillStyle = '#3d2357';
+      ctx.beginPath(); ctx.moveTo(x - 15, -18); ctx.lineTo(x, -30); ctx.lineTo(x + 15, -18); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffc46a'; ctx.fillRect(x - 7, -12, 4, 4); ctx.fillRect(x + 3, -12, 4, 4);
+    } else if (kind.startsWith('tree')) {
+      ctx.fillStyle = '#3a2830'; ctx.fillRect(x - 1, -10, 3, 10);
+      ctx.fillStyle = kind === 'tree_blossom' ? '#8a4a8a' : '#2e3a4e';
+      ctx.beginPath(); ctx.arc(x, -16, 9, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'lamp') {
+      ctx.fillStyle = '#3a2d4a'; ctx.fillRect(x - 1, -20, 2, 20);
+      ctx.fillStyle = '#ffd08a'; ctx.fillRect(x - 2, -24, 4, 4);
+    } else {
+      ctx.fillStyle = '#2f2342'; ctx.fillRect(x - 6, -6, 12, 6);
+    }
   }
 
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */

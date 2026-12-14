@@ -170,7 +170,8 @@ const FALLBACK_TINT: Record<string, string> = {
   gold: '#ffcd3c', split: '#6fe0ff', magnet: '#ff5f6d', bomb: '#3b3550', bounce: '#7dff9a',
   copper: '#d9844a', crystal: '#55d0e6', stardust: '#9a6cf0', core: '#ff5f6d', shard: '#ff8fd0', lit: '#fff3a0',
   hardstone: '#4a4660', obsidian: '#231c30', treasure: '#f0d070', ultra: '#b6f0ff', relic: '#f0d070', bonus: '#f2a65a', bonus_lit: '#ffd9a0',
-  laser: '#ff5ad8',
+  laser: '#ff5ad8', coin: '#ffcd3c', grass: '#5a8a4a', dirt: '#6a4a3a', loam: '#7a5a4a', magma: '#c84a3a',
+  coal: '#2a2430', iron: '#a8a0b8', emerald: '#3ad88a',
 };
 
 export const sheets: Record<string, Sheet> = {};
@@ -246,6 +247,8 @@ export async function loadAssets(): Promise<string[]> {
     torch: opt('torch.png', 8, 16, 'burn'),
     laser_beam: opt('laser_beam.png', 16, 8, 'beam'),
     card_back: opt('card_back.png', 40, 56, 'back'),
+    village: opt('village.png', 320, 96, 'day'),
+    env: opt('env.png', 32, 32, 'house_a'),
   };
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;

@@ -4,7 +4,7 @@ import { computeOffline, deserialize, newState, serialize } from '../src/state';
 import { bulkCost, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { CARDS, packCost, rollCard } from '../src/data/cards';
 import { computeStats } from '../src/stats';
-import { Field, hpAt, valueAt } from '../src/world/field';
+import { Field, hpAt, ORE_VALUE, valueAt } from '../src/world/field';
 
 describe('Zahlen-Format', () => {
   it('kürzt große Zahlen', () => {
@@ -89,7 +89,7 @@ describe('Feld', () => {
   it('wächst, ohne Fortschritt zu verlieren', () => {
     const f = new Field(4, 3, 0, 0);
     f.kill(0);
-    f.resize(8, 5, { gold: 0, bomb: 0, shard: 0, laser: 0, treasure: 0, giga: 0 });
+    f.resize(8, 5, { gold: 0, bomb: 0, shard: 0, laser: 0, coin: 0, treasure: 0, giga: 0, veins: 0, oreTiers: 1 });
     expect(f.cols).toBe(8);
     expect(f.rows).toBe(5);
     expect(f.isAlive(2)).toBe(false); // alter Block 0 sitzt jetzt 2 Spalten weiter rechts
@@ -103,7 +103,7 @@ describe('Feld', () => {
     expect(g.depth(0)).toBe(48);
   });
   it('Giga-Block: 2x2 mit gemeinsamen HP, bricht als Ganzes', () => {
-    const f = new Field(20, 20, 0, 0, { gold: 0, bomb: 0, shard: 0, laser: 0, treasure: 0, giga: 0.5 });
+    const f = new Field(20, 20, 0, 0, { gold: 0, bomb: 0, shard: 0, laser: 0, coin: 0, treasure: 0, giga: 0.5, veins: 2, oreTiers: 4 });
     const part = f.link.findIndex((a, i) => a >= 0 && a !== i);
     expect(part).toBeGreaterThanOrEqual(0);
     const a = f.anchor(part);
@@ -119,12 +119,15 @@ describe('Feld', () => {
     expect(g.link).toEqual(f.link);
     expect(g.density).toEqual(f.density);
   });
-  it('Erz-Dichte: dick gibt mehr, dünn weniger', () => {
-    const f = new Field(30, 30, 0, 0, { gold: 0, bomb: 0, shard: 0, laser: 0, treasure: 0, giga: 0 });
+  it('Erz-Adern: gemischte Erze, dick gibt mehr, dünn weniger', () => {
+    const f = new Field(30, 30, 0, 0, { gold: 0, bomb: 0, shard: 0, laser: 0, coin: 0, treasure: 0, giga: 0, veins: 4, oreTiers: 2 });
     const rich = f.density.findIndex(d => d === 2), poor = f.density.findIndex(d => d === 0);
     expect(rich).toBeGreaterThanOrEqual(0);
     expect(poor).toBeGreaterThanOrEqual(0);
-    expect(f.value(rich) / valueAt(f.depth(rich))).toBe(3);
-    expect(f.value(poor) / valueAt(f.depth(poor))).toBe(0.5);
+    expect(f.value(rich) / valueAt(f.depth(rich))).toBeCloseTo(ORE_VALUE[f.vein[rich]] * 3);
+    expect(f.value(poor) / valueAt(f.depth(poor))).toBeCloseTo(ORE_VALUE[f.vein[poor]] * 0.5);
+    expect(new Set(f.vein.filter(Boolean)).size).toBe(2); // Kohle und Kupfer
+    const plain = f.vein.findIndex(v => v === '');
+    expect(f.value(plain)).toBe(valueAt(f.depth(plain)));
   });
 });

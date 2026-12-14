@@ -2,8 +2,16 @@
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
 export const BLOCK = 16;
 
-export type Ore = 'stone' | 'copper' | 'crystal' | 'stardust' | 'hardstone' | 'obsidian';
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'treasure' | 'ultra';
+export type Rock = 'grass' | 'dirt' | 'loam' | 'stone' | 'hardstone' | 'obsidian' | 'magma';
+/** Erze, die als Adern im ganzen Feld vorkommen (freigeschaltet über das Upgrade „Neue Erze“). */
+export const VEIN_ORES = ['coal', 'copper', 'iron', 'crystal', 'gold', 'emerald', 'stardust'] as const;
+export const BASE_ORE_TIERS = 2;
+export type VeinOre = typeof VEIN_ORES[number];
+export type Ore = Rock | VeinOre;
+export const ORE_VALUE: Record<string, number> = { coal: 1.5, copper: 2, iron: 3, crystal: 4, gold: 7, emerald: 10, stardust: 14 };
+export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
+const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra';
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
 export type Density = 0 | 1 | 2;
 export const DENSITY_VALUE = [0.5, 1, 3];
@@ -21,6 +29,7 @@ export interface FieldSave {
   hp: number[];      // Rest-HP, -1 = abgebaut
   special: string[];
   density?: number[];
+  vein?: string[];   // Erz-Ader pro Zelle ('' = Gestein)
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
 }
 
@@ -31,22 +40,29 @@ export function hpAt(depth: number): number {
 export function valueAt(depth: number): number {
   return Math.pow(1.1, depth);
 }
-export function oreAt(depth: number): Ore {
-  if (depth < 12) return 'stone';
-  if (depth < 30) return 'copper';
-  if (depth < 55) return 'crystal';
-  if (depth < 85) return 'stardust';
-  if (depth < 120) return 'hardstone';
-  return 'obsidian';
+/** Gestein je Tiefe (die Erze kommen als Adern dazu). */
+export function oreAt(depth: number): Rock {
+  if (depth < 1) return 'grass';
+  if (depth < 6) return 'dirt';
+  if (depth < 15) return 'loam';
+  if (depth < 40) return 'stone';
+  if (depth < 80) return 'hardstone';
+  if (depth < 130) return 'obsidian';
+  return 'magma';
 }
 
-export interface SpecialChances { gold: number; bomb: number; shard: number; laser: number; treasure: number; giga: number }
+export interface SpecialChances {
+  gold: number; bomb: number; shard: number; laser: number; coin: number; treasure: number; giga: number;
+  /** Adern pro 100 Zellen und wie viele Erzsorten freigeschaltet sind (1..4) */
+  veins: number; oreTiers: number;
+}
 
 export class Field {
   hp: number[] = [];
   maxHp: number[] = [];
   special: Special[] = [];
   density: Density[] = [];
+  vein: ('' | VeinOre)[] = [];
   link: number[] = [];
   flash: number[] = [];
   exposed: boolean[] = [];
@@ -58,11 +74,12 @@ export class Field {
     for (let i = 0; i < n; i++) {
       this.special.push((save ? save.special[i] ?? '' : chances ? this.roll(chances) : '') as Special);
       this.density.push((save?.density ? save.density[i] ?? 1 : 1) as Density);
+      this.vein.push((save?.vein ? save.vein[i] ?? '' : '') as '' | VeinOre);
       this.link.push(save?.link ? save.link[i] ?? -1 : -1);
       this.flash.push(0);
     }
     if (!save && chances) {
-      this.paintVeins(() => true);
+      this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
       this.placeUltra();
     }
@@ -78,7 +95,7 @@ export class Field {
 
   private roll(c: SpecialChances): Special {
     let r = Math.random();
-    for (const k of ['treasure', 'gold', 'bomb', 'laser', 'shard'] as const) {
+    for (const k of ['treasure', 'gold', 'bomb', 'laser', 'coin', 'shard'] as const) {
       if (r < c[k]) return k;
       r -= c[k];
     }
@@ -87,20 +104,28 @@ export class Field {
 
   private calcMax(i: number): number {
     const a = this.link[i];
-    if (a >= 0) return hpAt(this.depth(a)) * DENSITY_HP[this.density[a]] * 4 * GIGA_HP;
-    return hpAt(this.depth(i)) * DENSITY_HP[this.density[i]];
+    const j = a >= 0 ? a : i;
+    const h = hpAt(this.depth(j)) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
+    return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 
-  /** Erz-Adern: zusammenhängende Flecken mit dickem oder dünnem Erz. */
-  private paintVeins(ok: (i: number) => boolean) {
-    const veins = Math.max(2, Math.round((this.cols * this.rows) / 45));
+  /** Erz-Adern: zusammenhängende Spuren einer Erzsorte, dünn, normal oder dick. Tiefer = seltenere Erze häufiger. */
+  private paintVeins(c: SpecialChances, ok: (i: number) => boolean) {
+    const veins = Math.max(1, Math.round((this.cols * this.rows * c.veins) / 100));
+    const ores = VEIN_ORES.slice(0, Math.max(1, Math.min(VEIN_ORES.length, c.oreTiers)));
     for (let v = 0; v < veins; v++) {
-      const d: Density = Math.random() < 0.45 ? 2 : 0;
       let x = Math.floor(Math.random() * this.cols), y = Math.floor(Math.random() * this.rows);
-      const len = 3 + Math.floor(Math.random() * (d === 2 ? 7 : 10));
+      const deep = (this.depth0 + y) / 40;
+      let tot = 0;
+      const w = ores.map((o, r) => { const ww = ORE_WEIGHT[o] * (1 + deep * r); tot += ww; return ww; });
+      let pick = Math.random() * tot, ore: VeinOre = ores[0];
+      for (let k = 0; k < ores.length; k++) { pick -= w[k]; if (pick <= 0) { ore = ores[k]; break; } }
+      const rr = Math.random();
+      const d: Density = rr < 0.25 ? 2 : rr < 0.55 ? 0 : 1;
+      const len = 3 + Math.floor(Math.random() * (d === 2 ? 5 : 9));
       for (let s = 0; s < len; s++) {
         const i = this.at(x, y);
-        if (i >= 0 && ok(i)) this.density[i] = d;
+        if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = d; this.vein[i] = ore; }
         if (Math.random() < 0.5) x += Math.random() < 0.5 ? -1 : 1;
         else y += Math.random() < 0.6 ? 1 : -1;
       }
@@ -115,7 +140,7 @@ export class Field {
       const x = Math.floor(Math.random() * (this.cols - 1)), y = Math.floor(Math.random() * (this.rows - 1));
       const cells = [this.at(x, y), this.at(x + 1, y), this.at(x, y + 1), this.at(x + 1, y + 1)];
       if (cells.some(c => c < 0 || !ok(c) || this.link[c] >= 0 || this.special[c] === 'ultra' || this.special[c] === 'treasure')) continue;
-      for (const c of cells) { this.link[c] = cells[0]; this.special[c] = ''; this.density[c] = this.density[cells[0]]; }
+      for (const c of cells) { this.link[c] = cells[0]; this.special[c] = ''; this.density[c] = this.density[cells[0]]; this.vein[c] = this.vein[cells[0]]; }
     }
   }
 
@@ -149,11 +174,13 @@ export class Field {
   x(i: number) { return i % this.cols; }
   y(i: number) { return Math.floor(i / this.cols); }
   depth(i: number) { return this.depth0 + this.y(i); }
-  ore(i: number): Ore { return oreAt(this.depth(i)); }
+  /** Sichtbares Material: Erz der Ader, sonst Gestein nach Tiefe. */
+  ore(i: number): Ore { return this.vein[this.anchor(i)] || oreAt(this.depth(i)); }
   /** Loot eines (ganzen) Blocks inkl. Dichte; Giga-Blöcke geben ×8. */
   value(i: number) {
     const a = this.anchor(i);
-    return valueAt(this.depth(a)) * DENSITY_VALUE[this.density[a]] * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1);
+    const v = this.vein[a];
+    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1);
   }
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
   at(x: number, y: number) { return x < 0 || y < 0 || x >= this.cols || y >= this.rows ? -1 : y * this.cols + x; }
@@ -167,11 +194,10 @@ export class Field {
     return out;
   }
 
-  /** Freiliegend: oberste Reihe, Seitenrand oder ein Nachbar ist schon weg. */
+  /** Freiliegend: oberste Reihe oder ein Nachbar ist schon weg (die Seiten stecken im Erdreich). */
   calcExposed(i: number): boolean {
     if (!this.isAlive(i)) return false;
-    const x = this.x(i), y = this.y(i);
-    if (y === 0 || x === 0 || x === this.cols - 1) return true;
+    if (this.y(i) === 0) return true;
     return this.neighbors(i).some(j => !this.isAlive(j));
   }
   refreshExposed() {
@@ -185,8 +211,8 @@ export class Field {
     if (up && Math.random() < 0.75) return [0, -1];
     const opts: [number, number][] = [];
     if (up) opts.push([0, -1]);
-    if (x === 0 || !this.isAlive(this.at(x - 1, y))) opts.push([-1, 0]);
-    if (x === this.cols - 1 || !this.isAlive(this.at(x + 1, y))) opts.push([1, 0]);
+    if (x > 0 && !this.isAlive(this.at(x - 1, y))) opts.push([-1, 0]);
+    if (x < this.cols - 1 && !this.isAlive(this.at(x + 1, y))) opts.push([1, 0]);
     if (y < this.rows - 1 && !this.isAlive(this.at(x, y + 1))) opts.push([0, 1]);
     return opts.length ? opts[Math.floor(Math.random() * opts.length)] : [0, -1];
   }
@@ -221,11 +247,11 @@ export class Field {
     cols = Math.max(cols, this.cols);
     rows = Math.max(rows, this.rows);
     const addL = Math.floor((cols - this.cols) / 2);
-    const old = { hp: this.hp, special: this.special, density: this.density, link: this.link, cols: this.cols, rows: this.rows };
+    const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
     this.cols = cols;
     this.rows = rows;
-    this.hp = []; this.maxHp = []; this.special = []; this.flash = []; this.density = []; this.link = [];
+    this.hp = []; this.maxHp = []; this.special = []; this.flash = []; this.density = []; this.vein = []; this.link = [];
     const fresh: boolean[] = [];
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
@@ -236,10 +262,11 @@ export class Field {
         this.flash.push(keep ? 0 : 1);
         this.special.push(keep ? old.special[oi] : this.roll(chances));
         this.density.push(keep ? old.density[oi] : 1);
+        this.vein.push(keep ? old.vein[oi] : '');
         this.link.push(keep && old.link[oi] >= 0 ? remap(old.link[oi]) : -1);
         this.hp.push(keep ? old.hp[oi] : 0);
       }
-    this.paintVeins(i => fresh[i]);
+    this.paintVeins(chances, i => fresh[i]);
     this.placeGiga(chances.giga, i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
@@ -264,7 +291,7 @@ export class Field {
     return {
       cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
-      density: this.density, link: this.link,
+      density: this.density, vein: this.vein, link: this.link,
     };
   }
 }

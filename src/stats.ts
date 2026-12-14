@@ -1,3 +1,4 @@
+import { BASE_ORE_TIERS } from './world/field';
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
 import type { GameState } from './state';
 import { packCost } from './data/cards';
@@ -22,6 +23,10 @@ export interface Stats {
   goldChance: number;
   bombChance: number;
   laserChance: number;
+  coinChance: number;
+  veins: number;
+  oreTiers: number;
+  restMult: number;
   gigaChance: number;
   shardChance: number;
   fieldCols: number;
@@ -78,7 +83,9 @@ export function computeStats(s: GameState): Stats {
   const critMult = 2 + 0.5 * L('critm');
   const critAvg = 1 + critChance * (critMult - 1);
   const weighted = krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer;
-  const dps = (weighted * dmg * critAvg) / biteInterval;
+  // Krümel ruhen sich ab und zu kurz aus (ca. 14 Bisse Arbeit, dann Pause)
+  const work = 14 * biteInterval, rest = 2.4 * Math.pow(0.85, L('rest'));
+  const dps = ((weighted * dmg * critAvg) / biteInterval) * (work / (work + rest));
 
   return {
     krumel, bohr, saeger, spreng, magier, hammer,
@@ -92,8 +99,12 @@ export function computeStats(s: GameState): Stats {
     autoClicks: 0.5 * L('auto'),
     clickFromDps: 0.02 * L('clickdps'),
     valueMult: Math.pow(1.25, L('veins')),
-    goldChance: 0.01 * (L('goldblk') + C('goldblock')),
-    bombChance: 0.01 * (L('bombblk') + C('bombenblock')),
+    goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
+    bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
+    coinChance: 0.004 + 0.008 * L('coinblk'),
+    veins: 1.6 * (1 + 0.3 * L('oreveins')),
+    oreTiers: BASE_ORE_TIERS + L('newore'),
+    restMult: Math.pow(0.85, L('rest')),
     laserChance: 0.002 + 0.002 * L('bombblk'),
     gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
