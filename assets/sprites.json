@@ -1,0 +1,297 @@
+{
+  "scale_hint": 4,
+  "smoothing": false,
+  "sprites": {
+    "krumel": {
+      "file": "sprites/krumel.png",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "block": {
+      "file": "sprites/block.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 8,
+      "animations": {
+        "stone": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "core": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "bomb": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "block_crack": {
+      "file": "sprites/block_crack.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 3,
+      "animations": {
+        "crack": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "ball": {
+      "file": "sprites/ball.png",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 8,
+      "animations": {
+        "stone": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "core": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "bomb": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "peg": {
+      "file": "sprites/peg.png",
+      "frameW": 6,
+      "frameH": 6,
+      "frames": 2,
+      "animations": {
+        "normal": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "lit": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "ore": {
+      "file": "sprites/ore.png",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 5,
+      "animations": {
+        "stone": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "copper": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "pack": {
+      "file": "sprites/pack.png",
+      "frameW": 32,
+      "frameH": 44,
+      "frames": 3,
+      "animations": {
+        "closed": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "tear": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "open": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "opening": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "card_frame": {
+      "file": "sprites/card_frame.png",
+      "frameW": 40,
+      "frameH": 56,
+      "frames": 4,
+      "animations": {
+        "common": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "rare": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "epic": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "legendary": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        }
+      }
+    }
+  }
+}
