@@ -37,7 +37,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .packbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;color:#cbb8ea}
 .workers{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
 .w{background:var(--card);padding:14px;display:flex;gap:10px;align-items:flex-start;border:3px solid var(--edge)}
-.w canvas{width:80px;height:112px;image-rendering:pixelated;display:block}
+.w canvas{flex:none;width:80px;height:112px;image-rendering:pixelated;display:block}
 .w h3{margin:0;font:700 17px Silkscreen,var(--px);color:#ffe7b0}.w .r{font-size:14px;opacity:.8}.w p{margin:6px 0 0;font-size:15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 .sp{background:var(--card);padding:12px;border:3px solid var(--edge)}.sp h3{margin:0 0 6px;font:700 15px Silkscreen,var(--px);color:#e6ccff}
@@ -51,8 +51,8 @@ footer{padding:32px 0 48px;font-size:15px;opacity:.7}
 </head>
 <body>
 <header><div class="wrap">
-<h1>Krümelbruch: Stilprobe 4</h1>
-<p>Cozy bei Nacht: dunkles Lila, Neon-Erze, Fackellicht. Neu sind Erz-Adern in drei Dichten, Giga-Blöcke (2×2), Laser-Blöcke, leuchtende Schätze und ein Pack-Öffnen mit mehr Wumms. Ziehen verschiebt, Mausrad zoomt, Tippen haut mit.</p>
+<h1>Krümelbruch: Stilprobe 5</h1>
+<p>Ein kleines Dorf bei Nacht, darunter wird gegraben: Gras, Erde, Lehm, Stein, Hartstein, Obsidian und Magma, oben hell und nach unten immer dunkler. Neu sind Münzblöcke, Kohle, Eisen und Smaragd, und die Krümel machen zwischendurch Pause. Ziehen verschiebt (am Rand federt es zurück), Mausrad zoomt, Tippen haut mit.</p>
 <div class="tabs"><button id="tGame">Feld</button><button id="tPack" class="alt">Packs <span id="pc">1</span></button></div>
 <section id="game"><div class="split">
 <div><div id="view"><canvas id="stage"></canvas><div id="toast"></div></div>
@@ -93,26 +93,27 @@ $('sheets').innerHTML=Object.entries(S).map(([k,e])=>{const s=e.frameW>=24?2:3;r
 $('pal').innerHTML=Object.entries(PAL).map(([n,c])=>`<div title="${n} ${c}" style="background:${c}"></div>`).join('');
 $('workers').innerHTML=Object.entries(WK).map(([k,w])=>`<div class="w"><canvas width="40" height="56" data-w="${k}"></canvas><canvas width="40" height="56" data-w="${k}" data-sh="1"></canvas><div><h3>${NAMES[k]}</h3><div class="r">${RAR[w.rarity]} · rechts Shiny</div><p>${ABIL[k]}</p></div></div>`).join('');
 const base=k=>k.split('_')[0];
-const COL={stone:['#564c75','#7a6f9c'],hardstone:['#3d3457','#564c75'],obsidian:['#2b1d45','#4a3570'],copper:['#ff8a4c','#564c75'],crystal:['#3ff0dc','#564c75'],gold:['#ffd04d','#3d3457'],stardust:['#bd6bff','#2b1d45'],shard:['#ff4fb4','#3d3457'],core:['#ff4fb4','#fff3a8'],bomb:['#3d3457','#ff8a4c'],laser:['#3ff0dc','#c4fff8'],treasure:['#ffd04d','#3d3457'],ultra:['#c4fff8','#2b1d45'],giga:['#7a6f9c','#ffd04d']};COL.hardstone=COL.hardstone;
-const GLOW={copper:'255,138,76',crystal:'63,240,220',gold:'255,208,77',stardust:'189,107,255',shard:'255,79,180',core:'255,79,180',laser:'63,240,220',treasure:'255,208,77',ultra:'196,255,248'};
+const COL={grass:['#4f9e70','#7e5f5a'],dirt:['#7e5f5a','#a68372'],loam:['#785672','#9c7491'],magma:['#4a1d36','#ff8a4c'],coal:['#2c2638','#5a5470'],iron:['#c7aa9a','#564c75'],emerald:['#5cf07a','#3d3457'],coin:['#ffd04d','#fff3a8'],stone:['#564c75','#7a6f9c'],hardstone:['#3d3457','#564c75'],obsidian:['#2b1d45','#4a3570'],copper:['#ff8a4c','#564c75'],crystal:['#3ff0dc','#564c75'],gold:['#ffd04d','#3d3457'],stardust:['#bd6bff','#2b1d45'],shard:['#ff4fb4','#3d3457'],core:['#ff4fb4','#fff3a8'],bomb:['#3d3457','#ff8a4c'],laser:['#3ff0dc','#c4fff8'],treasure:['#ffd04d','#3d3457'],ultra:['#c4fff8','#2b1d45'],giga:['#7a6f9c','#ffd04d']};COL.hardstone=COL.hardstone;
+const GLOW={emerald:'92,240,122',coin:'255,208,77',magma:'255,138,76',copper:'255,138,76',crystal:'63,240,220',gold:'255,208,77',stardust:'189,107,255',shard:'255,79,180',core:'255,79,180',laser:'63,240,220',treasure:'255,208,77',ultra:'196,255,248'};
 
 // ================= Spielzustand (Schaufenster, grobe Balance)
-let L=0,COLS,ROWS,BX=16,BY=64,CB,W,H,PY,PROWS,BINY,BW,bins=[],pegs=[],grid=[],relTot=0,relGot=0,ultTot=0,ultGot=0,total=0,torches=[];
-const ore={stone:0,copper:0,crystal:0,stardust:0,shard:0};let ultra=0,packs=2,shardUsed=0;
-const U={dmg:1,spd:1,drill:1,saw:1,blast:1,chain:1,ham:1,bonus:0,combo:0,dbl:0,auto:0};
+let L=0,COLS,ROWS,BX=170,BY=136,M=170,props=[],CB,W,H,PY,PROWS,BINY,BW,bins=[],pegs=[],grid=[],relTot=0,relGot=0,ultTot=0,ultGot=0,total=0,torches=[];
+const ore={stone:0,copper:0,crystal:0,stardust:0,shard:0,coin:0};let ultra=0,packs=2,shardUsed=0;
+const U={rest:1,dmg:1,spd:1,drill:1,saw:1,blast:1,chain:1,ham:1,bonus:0,combo:0,dbl:0,auto:0};
 const balls=[],parts=[],booms=[],bolts=[],bombs=[],floats=[],flyers=[],beams=[],flies=[];let shake=0,T=0,cheerT=0;
-function baseKind(f){return f<.4?'stone':f<.78?'hardstone':'obsidian'}
+function baseKind(f,r){return r===0?'grass':f<.16?'dirt':f<.3?'loam':f<.52?'stone':f<.72?'hardstone':f<.9?'obsidian':'magma'}
 function dens(){const x=Math.random();return x<.35?'_poor':x<.8?'':'_rich'}
-function kindAt(c,r){const f=r/ROWS,x=Math.random();if(r>=ROWS-2&&Math.abs(c-(COLS-1)/2)<1.6)return 'core';if(x<.025)return 'bomb';if(x<.04)return 'laser';
- let o=null;if(x<.04+f*.08)o='stardust';else if(x<.07+f*.12)o='crystal';else if(x<.09+f*.12)o='shard';else if(x<.13+f*.1)o='gold';else if(x<.28)o='copper';return o?o+dens():baseKind(f)}
-const BASEHP={stone:3,hardstone:9,obsidian:22,core:40,bomb:2,laser:4};
-function hpOf(k,r){const b=BASEHP[k]??(BASEHP[baseKind(r/ROWS)]+2);return Math.ceil(b*(1+r*.08)*Math.pow(1.7,L))}
+const OREDEPTH=[['coal',0,.35],['copper',.1,.5],['iron',.25,.7],['crystal',.35,.85],['gold',.5,1],['emerald',.55,1],['shard',.6,1],['stardust',.7,1]];
+function kindAt(c,r){const f=r/ROWS,x=Math.random();if(r>=ROWS-2&&Math.abs(c-(COLS-1)/2)<1.6)return 'core';if(r>0){if(x<.02)return 'bomb';if(x<.033)return 'laser';if(x<.05)return 'coin'}
+ if(r>0&&Math.random()<.2){const ok=OREDEPTH.filter(([o,a,b])=>f>=a&&f<=b);if(ok.length)return pick(ok)[0]+dens()}return baseKind(f,r)}
+const BASEHP={grass:1,dirt:2,loam:3,stone:4,hardstone:9,obsidian:18,magma:30,core:40,bomb:2,laser:4,coin:5};
+function hpOf(k,r){const b=BASEHP[k]??(BASEHP[baseKind(r/ROWS,r)]+2);return Math.ceil(b*(1+r*.08)*Math.pow(1.7,L))}
 function cell(k,r){const hp=hpOf(k,r);return{k,hp,max:hp,ox:0,oy:0,hit:-9,v:Math.random()*3|0}}
-function build(){COLS=16+6*L;ROWS=10+4*L;CB=BY+ROWS*16;PROWS=6+2*L;PY=CB+30;BINY=PY+PROWS*15+2;W=COLS*16+32;H=BINY+30;
+function build(){COLS=16+6*L;ROWS=12+4*L;CB=BY+ROWS*16;PROWS=6+2*L;PY=CB+30;BINY=PY+PROWS*15+2;W=COLS*16+2*M;H=BINY+40;
  grid=[];total=0;for(let c=0;c<COLS;c++){grid[c]=[];for(let r=0;r<ROWS;r++){grid[c][r]=cell(kindAt(c,r),r);total++}}
  // Giga-Blöcke 2x2
- for(let i=0;i<2+L*2;i++){const c=Math.random()*(COLS-1)|0,r=2+(Math.random()*(ROWS-3)|0);if([grid[c][r],grid[c+1][r],grid[c][r+1],grid[c+1][r+1]].some(b=>b.giga||b.k=='core'))continue;
-  const kind=pick(['stone','hardstone','copper','crystal','gold','stardust','shard']);const hp=hpOf('hardstone',r)*5;const g={k:kind,giga:1,hp,max:hp,c,r,ox:0,oy:0,hit:-9};grid[c][r]=grid[c+1][r]=grid[c][r+1]=grid[c+1][r+1]=g}
+ for(let i=0;i<2+L*2;i++){const c=Math.random()*(COLS-1)|0,r=2+(Math.random()*(ROWS-3)|0);if(r<2||[grid[c][r],grid[c+1][r],grid[c][r+1],grid[c+1][r+1]].some(b=>b.giga||b.k=='core'))continue;
+  const kind=pick(['stone','hardstone','coal','copper','iron','crystal','gold','emerald','stardust','shard']);const hp=hpOf('hardstone',r)*5;const g={k:kind,giga:1,hp,max:hp,c,r,ox:0,oy:0,hit:-9};grid[c][r]=grid[c+1][r]=grid[c][r+1]=grid[c+1][r+1]=g}
  relTot=2+L;relGot=0;ultTot=1+Math.floor(L/2);ultGot=0;
  const deep=[];for(let c=0;c<COLS;c++)for(let r=Math.floor(ROWS*.35);r<ROWS;r++)if(!grid[c][r].giga)deep.push([c,r]);
  for(let i=0;i<relTot;i++){const [c,r]=deep.splice(Math.random()*deep.length|0,1)[0];grid[c][r].relic=pick(['chest','fossil','gear'])}
@@ -120,8 +121,11 @@ function build(){COLS=16+6*L;ROWS=10+4*L;CB=BY+ROWS*16;PROWS=6+2*L;PY=CB+30;BINY
  pegs=[];const n=Math.floor((COLS*16-8)/20);for(let r=0;r<PROWS;r++){const odd=r%2;for(let i=0;i<n-(odd?1:0);i++)pegs.push({x:BX+6+i*20+(odd?10:0)+(COLS*16-8-(n-1)*20)/2,y:PY+r*15,lit:0,bonus:0,pulse:0})}
  placeBonus(U.bonus);
  const nb=Math.max(5,Math.floor(COLS*16/44));BW=COLS*16/nb;bins=[];const c0=(nb-1)/2;for(let i=0;i<nb;i++){const d=Math.abs(i-c0)/c0;bins.push(Math.max(1,Math.round((1+9*d**3)*(1+L*.5))))}
- torches=[];for(let x=BX+8;x<BX+COLS*16;x+=72)torches.push({x,y:BY-26,ph:rnd(0,9)});
- flies.length=0;for(let i=0;i<14+L*4;i++)flies.push({x:rnd(0,W),y:rnd(0,BY-10),ph:rnd(0,9),sp:rnd(.3,1)});
+ torches=[];for(let x=BX+8;x<BX+COLS*16;x+=96)torches.push({x,y:BY-16,ph:rnd(0,9)});
+ props=[];const L1=['house_a','tree','lamp','house_c','tree_blossom','well','house_b','bench','tree_round','sign','fence','lamp'];
+ let x=BX-36;for(let i=0;x>-20;i++){const n=L1[i%L1.length];props.push({n,x,ph:rnd(0,9)});x-=n.startsWith('house')?40:n=='fence'||n=='bench'?30:26}
+ x=BX+COLS*16+4;for(let i=3;x<W-10;i++){const n=L1[i%L1.length];props.push({n,x,ph:rnd(0,9)});x+=n.startsWith('house')?40:n=='fence'||n=='bench'?30:26}
+ flies.length=0;for(let i=0;i<22+L*4;i++)flies.push({x:rnd(0,W),y:rnd(BY-70,BY-4),ph:rnd(0,9),sp:rnd(.3,1)});
  balls.length=0;bombs.length=0;
  for(const k of crumbs){k.x=BX+rnd(0,COLS*16-16);k.y=BY-80-rnd(0,80);k.vy=0}
  setTimeout(()=>{size();fitView()},0)}
@@ -162,15 +166,17 @@ function special(k,dt){k.cd-=dt*U.spd;if(k.cd>0)return;
   bolts.push({pts:pts.map(([a,b])=>{const s=[];for(let i=0;i<=6;i++){const p=i/6;s.push([a[0]+(b[0]-a[0])*p+(i%6?rnd(-5,5):0),a[1]+(b[1]-a[1])*p+(i%6?rnd(-5,5):0)])}return s}),t:0})}
  else k.cd=99}
 function stepCrumbs(dt){for(const k of crumbs){k.tm+=dt*U.spd;const c=colOf(k.x),ty=colY(c);
- if(k.st=='idle'){if(k.tm>k.wait){k.tm=0;if(top(c)>=ROWS||Math.random()<.4){k.st='walk';let tx=k.x+rnd(-1,1)*rnd(30,200);if(Math.random()<.3){let best=null;for(let cc=0;cc<COLS;cc++)if(top(cc)<ROWS&&(best==null||Math.random()<.3))best=cc;if(best!=null)tx=BX+best*16}k.tx=Math.max(BX,Math.min(BX+COLS*16-16,tx))}else{k.st='mine';k.n=0;k.max=(k.t=='hammer'?1:2)+(Math.random()*7|0)}}}
+ if(k.st=='idle'){if(k.tm>k.wait){k.tm=0;if(top(c)>=ROWS||Math.random()<.4){k.st='walk';let tx=k.x+rnd(-1,1)*rnd(30,200);if(Math.random()<.3){let best=null;for(let cc=0;cc<COLS;cc++)if(top(cc)<ROWS&&(best==null||Math.random()<.3))best=cc;if(best!=null)tx=BX+best*16}k.tx=Math.max(BX,Math.min(BX+COLS*16-16,tx))}else{k.st='mine';k.n=0;k.max=(k.t=='hammer'?1:2)+(Math.random()*7|0)}}
+  if(k.st!='rest'&&(k.work=(k.work||0))>rnd(18,30)){k.st='rest';k.tm=0;k.work=0;k.restT=rnd(1.5,3)/U.rest}}
+ else if(k.st=='rest'){if(k.tm>k.restT){k.st='idle';k.tm=0;k.wait=.1}}
  else if(k.st=='walk'){const d=k.tx-k.x;k.dir=Math.sign(d)||k.dir;k.x+=Math.sign(d)*Math.min(Math.abs(d),k.sp*U.spd*dt);if(Math.abs(d)<.5){k.st='idle';k.tm=0;k.wait=rnd(.1,1)}}
- else if(k.st=='mine'){if(k.tm>RATE[k.t]*rnd(.75,1.25)){k.tm=0;k.n++;k.hitT=T;act(k);if(k.n>=k.max||top(colOf(k.x))>=ROWS){k.st='idle';k.wait=rnd(0,.6)}}}
+ else if(k.st=='mine'){if(k.tm>RATE[k.t]*rnd(.75,1.25)){k.tm=0;k.n++;k.work=(k.work||0)+1;k.hitT=T;act(k);if(k.n>=k.max||top(colOf(k.x))>=ROWS){k.st='idle';k.wait=rnd(0,.6)}}}
  if(k.y<ty-.5){k.vy+=dt*600;k.y=Math.min(ty,k.y+k.vy*dt);if(k.y>=ty){k.land=T;if(k.vy>150)burst(k.x+8,k.y+15,['#7a6f9c','#564c75'],4,40);k.vy=0}}else if(k.y>ty+.5){k.y=Math.max(ty,k.y-dt*160)}else{k.y=ty;k.vy=0}
  if(k.sh&&Math.random()<dt*3)parts.push({x:k.x+rnd(0,16),y:k.y+rnd(0,14),vx:0,vy:-15,c:'#fff4b8',t:0,life:.6,s:1,glow:1});
  special(k,dt)}}
 // ---------------- Kugeln
-const oreOf=k=>({stone:'stone',hardstone:'stone',obsidian:'stone',copper:'copper',crystal:'crystal',gold:'copper',stardust:'stardust',shard:'shard',core:'stardust',bomb:'stone',laser:'crystal',treasure:'stone',ultra:'stardust'})[base(k)]||'stone';
-const VAL={hardstone:2,obsidian:4,gold:3,core:5};
+const oreOf=k=>({grass:'stone',dirt:'stone',loam:'stone',magma:'stardust',coal:'stone',iron:'copper',emerald:'crystal',coin:'coin',stone:'stone',hardstone:'stone',obsidian:'stone',copper:'copper',crystal:'crystal',gold:'copper',stardust:'stardust',shard:'shard',core:'stardust',bomb:'stone',laser:'crystal',treasure:'stone',ultra:'stardust'})[base(k)]||'stone';
+const VAL={hardstone:2,obsidian:4,magma:6,gold:3,core:5,coal:2,iron:2,emerald:3,coin:5};
 function stepBalls(dt){const sub=4,h=dt/sub;
  for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.trail.unshift([b.x,b.y]);if(b.trail.length>5)b.trail.pop();
   for(let s=0;s<sub;s++){b.vy+=430*h;b.x+=b.vx*h;b.y+=b.vy*h;
@@ -199,11 +205,15 @@ function blockFrame(b){const A=S.block.animations[b.k];return A.frames[b.v%A.fra
 function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.fillStyle='#0f0a1a';g.fillRect(0,0,cv.width,cv.height);
  const sx=shake>0?rnd(-2,2):0,sy=shake>0?rnd(-2,2):0;g.setTransform(z,0,0,z,cv.width/2-camX*z+sx*z,cv.height/2-camY*z+sy*z);g.imageSmoothingEnabled=false;
  // Nachthimmel
- const sky=g.createLinearGradient(0,0,0,BY);sky.addColorStop(0,'#120c22');sky.addColorStop(1,'#2a1846');g.fillStyle=sky;g.fillRect(0,0,W,BY);
- g.fillStyle='#160f26';g.fillRect(0,BY,W,H-BY);
- for(let i=0;i<40;i++){const x=(i*97)%W,y=(i*53)%(BY-20);g.globalAlpha=.3+.7*Math.abs(Math.sin(T*.8+i));g.fillStyle=i%5?'#cbb8ea':'#fff4b8';g.fillRect(x,y,1,1)}g.globalAlpha=1;
- g.fillStyle='#f6ecff';const mx=W-40,my=14;g.beginPath();g.arc(mx,my,7,0,7);g.fill();g.fillStyle='#2a1846';g.beginPath();g.arc(mx+3,my-2,6,0,7);g.fill();
- g.fillStyle='#1d1233';for(let x=0;x<W;x+=4){const hgt=10+Math.sin(x*.03)*5+Math.sin(x*.11)*3;g.fillRect(x,BY-hgt-4,4,hgt+4)}
+ const VX0=camX-cv.width/2/z-4,VX1=camX+cv.width/2/z+4,VY0=Math.min(0,camY-cv.height/2/z-4),VY1=Math.max(H,camY+cv.height/2/z+4);
+ const sky=g.createLinearGradient(0,VY0,0,BY);sky.addColorStop(0,'#120c22');sky.addColorStop(1,'#2a1846');g.fillStyle=sky;g.fillRect(VX0,VY0,VX1-VX0,BY-VY0);
+ for(let i=0;i<80;i++){const x=VX0+(i*97)%(VX1-VX0),y=VY0+(i*53)%Math.max(10,BY-30-VY0);g.globalAlpha=.3+.7*Math.abs(Math.sin(T*.8+i));g.fillStyle=i%5?'#cbb8ea':'#fff4b8';g.fillRect(x,y,1,1)}g.globalAlpha=1;
+ g.fillStyle='#f6ecff';const mx=W-60,my=22;g.beginPath();g.arc(mx,my,8,0,7);g.fill();g.fillStyle='#211538';g.beginPath();g.arc(mx+3,my-2,7,0,7);g.fill();
+ const vf=anim('village','day',T),par=camX*.25;for(let x=Math.floor((VX0-par)/320)*320+par;x<VX1;x+=320)spr(g,'village',vf,Math.round(x),BY-96+4);
+ // Erdreich neben dem Feld (Querschnitt), oben Grasnarbe
+ const eg=g.createLinearGradient(0,BY,0,H);eg.addColorStop(0,'#3c2a38');eg.addColorStop(.3,'#2a1f34');eg.addColorStop(1,'#120c1c');g.fillStyle=eg;g.fillRect(VX0,BY,VX1-VX0,VY1-BY);
+ g.fillStyle='#4f9e70';g.fillRect(VX0,BY,VX1-VX0,2);g.fillStyle='#2f6552';g.fillRect(VX0,BY+2,VX1-VX0,1);
+ for(const p of props){const f=anim('env',p.n,T+p.ph);spr(g,'env',f,p.x,BY-32+1);if(p.n.startsWith('house')&&(T*4+p.ph|0)%9<3)spr(g,'env',anim('env','smoke',T+p.ph),p.x+6,BY-60+(p.n=='house_b'?-4:4))}
  g.fillStyle='#120c1c';g.fillRect(BX-3,BY-3,COLS*16+6,ROWS*16+6);g.fillStyle='#0f0a1a';g.fillRect(BX,BY,COLS*16,ROWS*16);
  for(const b of balls)if(b.y<CB)spr(g,'ball',fr('ball',b.k),b.x-4,b.y-4);
  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){const b=grid[c][r];if(!b)continue;
@@ -214,10 +224,10 @@ function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=f
   if(f<.85)spr(g,'block_crack',f>.6?0:f>.4?1:f>.2?2:3,x,y);
   if(T-b.hit<.07){g.fillStyle='rgba(246,236,255,.45)';g.fillRect(x,y,16,16)}}
  // Tiefe: unten dunkler
- for(let r=0;r<ROWS;r++){g.fillStyle=`rgba(10,6,20,${.12+.5*r/ROWS})`;g.fillRect(BX,BY+r*16,COLS*16,16)}
+ for(let r=0;r<ROWS;r++){g.fillStyle=`rgba(10,6,20,${.02+.55*(r/ROWS)**1.2})`;g.fillRect(BX,BY+r*16,COLS*16,16)}
  for(const t of torches)spr(g,'torch',anim('torch','burn',T+t.ph),t.x,t.y);
  for(const k of crumbs){const n=sname(k.t,k.sh);let f;
-  if(T<cheerT)f=anim(n,'cheer',T-cheerT+.6+k.ph*.05);else if(k.st=='walk')f=anim(n,'walk',T*U.spd+k.ph);else if(k.st=='mine'){const A=S[n].animations.mine.frames;const p=Math.min(.999,(T-(k.hitT||T-.2))/(RATE[k.t]/U.spd));f=A[Math.floor((p+.6)%1*A.length)]}else f=anim(n,'idle',T+k.ph);
+  if(T<cheerT)f=anim(n,'cheer',T-cheerT+.6+k.ph*.05);else if(k.st=='rest')f=k.tm<.6?anim(n,'tired',k.tm):anim(n,'rest',k.tm);else if(k.st=='walk')f=anim(n,'walk',T*U.spd+k.ph);else if(k.st=='mine'){const A=S[n].animations.mine.frames;const p=Math.min(.999,(T-(k.hitT||T-.2))/(RATE[k.t]/U.spd));f=A[Math.floor((p+.6)%1*A.length)]}else f=anim(n,'idle',T+k.ph);
   if(k.vy>40)f=fr(n,'fall');if(T-k.land<.1)f=2;
   if(k.dir<0){g.save();g.translate(k.x+16,0);g.scale(-1,1);spr(g,n,f,0,k.y);g.restore()}else spr(g,n,f,k.x,k.y)}
  for(const b of bombs)spr(g,'ball',fr('ball','bomb'),b.x-4,b.y-4);
@@ -235,6 +245,7 @@ function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=f
  for(const f of flyers){const p=f.t/1.4;const y=f.y-p*40;g.globalAlpha=1-Math.max(0,p-.7)/.3;const s=1+Math.sin(p*Math.PI)*.8;g.save();g.translate(f.x,y);g.scale(s,s);if(f.k=='ultra')spr(g,'ultra',anim('ultra','shine',T),-7,-7);else spr(g,'relic',anim('relic',f.k,T*3),-8,-8);g.restore();g.globalAlpha=1}
  // Licht (additiv)
  g.globalCompositeOperation='lighter';
+ for(const p of props){if(p.n=='lamp')glow(g,p.x+16,BY-23,40,'255,190,110',.45+.08*Math.sin(T*9+p.ph));if(p.n.startsWith('house')){glow(g,p.x+10,BY-14,26,'255,170,80',.35);if(p.n=='house_b')glow(g,p.x+16,BY-20,30,'255,170,80',.3)}}
  for(const t of torches){const fl=.5+.1*Math.sin(T*13+t.ph)+.06*Math.sin(T*31+t.ph);glow(g,t.x+4,t.y+4,46,'255,170,80',fl*.55);glow(g,t.x+4,t.y+4,12,'255,230,160',fl*.6)}
  for(const k of crumbs)glow(g,k.x+8,k.y+8,16,'255,190,120',.12);
  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){const b=grid[c][r];if(!b||b.giga&&(b.c!=c||b.r!=r))continue;const x=BX+c*16+8+(b.giga?8:0),y=BY+r*16+8+(b.giga?8:0);const pulse=.75+.25*Math.sin(T*3+c+r);
@@ -251,7 +262,9 @@ function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=f
  for(const f of floats){const y=f.y-f.t*22;g.globalAlpha=Math.max(0,1-f.t);if(f.o){spr(g,'ore',fr('ore',f.o),f.x-12,y-2)}g.fillStyle=f.col;g.textAlign=f.o?'left':'center';g.fillText(f.txt,f.o?f.x-2:f.x,y+6)}g.globalAlpha=1;g.textAlign='center'}
 // ---------------- Kamera
 function size(){const d=devicePixelRatio||1;cv.width=Math.round(view.clientWidth*d);cv.height=Math.round(view.clientHeight*d);fitZ=Math.min(cv.width/W,cv.height/H)*.98}
-function clampCam(){const hw=cv.width/z/2,hh=cv.height/z/2;camX=hw*2>=W?W/2:Math.max(hw,Math.min(W-hw,camX));camY=hh*2>=H?H/2:Math.max(hh,Math.min(H-hh,camY))}
+function lim(){const hw=cv.width/z/2,hh=cv.height/z/2;return[hw*2>=W?W/2:hw,hw*2>=W?W/2:W-hw,hh*2>=H?H/2:hh,hh*2>=H?H/2:H-hh]}
+function clampCam(soft){const [a,b,c,d]=lim();const m=soft?Math.min(cv.width,cv.height)/z*.35:0;camX=Math.max(a-m,Math.min(b+m,camX));camY=Math.max(c-m,Math.min(d+m,camY))}
+function spring(dt){if(drag)return;const [a,b,c,d]=lim();const tx=Math.max(a,Math.min(b,camX)),ty=Math.max(c,Math.min(d,camY));camX+=(tx-camX)*Math.min(1,dt*8);camY+=(ty-camY)*Math.min(1,dt*8)}
 function setZ(n){z=Math.max(Math.min(1,fitZ),Math.min(Math.max(8,fitZ*5),n));clampCam();$('zl').textContent='Zoom '+(Math.round(z*10)/10)+'×'}
 function fitView(){camX=W/2;camY=H/2;setZ(fitZ)}
 const up=()=>setZ(z<fitZ?fitZ:Math.floor(z+1e-6)+1),dn=()=>setZ(Math.ceil(z-1e-6)-1<fitZ?fitZ:Math.ceil(z-1e-6)-1);
@@ -259,11 +272,11 @@ $('zin').onclick=up;$('zout').onclick=dn;$('zfit').onclick=fitView;
 cv.addEventListener('wheel',e=>{e.preventDefault();e.deltaY<0?up():dn()},{passive:false});
 let drag=null;
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:0};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const d=devicePixelRatio||1;const dx=(e.clientX-drag.x)*d/z,dy=(e.clientY-drag.y)*d/z;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=1;camX=drag.cx-dx;camY=drag.cy-dy;clampCam()});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const d=devicePixelRatio||1;const dx=(e.clientX-drag.x)*d/z,dy=(e.clientY-drag.y)*d/z;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=1;camX=drag.cx-dx;camY=drag.cy-dy;clampCam(1)});
 cv.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;const wx=camX+((e.clientX-r.left)*d-cv.width/2)/z,wy=camY+((e.clientY-r.top)*d-cv.height/2)/z;const c=Math.floor((wx-BX)/16),rr=Math.floor((wy-BY)/16);if(c>=0&&c<COLS&&rr>=0&&rr<ROWS&&grid[c][rr]){dmg(c,rr,2+L*2);burst(wx,wy,['#f6ecff','#ffd04d'],5,60,1)}}drag=null});
 new ResizeObserver(()=>{if(!W)return;const was=z<=fitZ+.01;size();was?fitView():setZ(z)}).observe(view);
 // ---------------- Seitenleiste
-const ORES=['stone','copper','crystal','stardust','shard'],ON={stone:'Stein',copper:'Kupfer',crystal:'Kristall',stardust:'Sternenstaub',shard:'Splitter'};
+const ORES=['stone','copper','crystal','stardust','shard','coin'],ON={stone:'Stein',copper:'Kupfer',crystal:'Kristall',stardust:'Sternenstaub',shard:'Splitter',coin:'Münzen'};
 const icon=o=>`<canvas class="ico" width="8" height="8" data-o="${o}"></canvas>`;
 $('ores').innerHTML=ORES.map(o=>`<div>${icon(o)}${ON[o]} <b id="o_${o}">0</b></div>`).join('');
 const has=t=>crumbs.some(k=>k.t==t);
@@ -271,6 +284,7 @@ const UPS=[
 {g:'Krümel',id:'crumb',n:'Neuer Knabberer',d:'Ein Arbeiter mehr',c:15,o:'stone',f:()=>crumbs.push(mk('knabber'))},
 {g:'Krümel',id:'dmg',n:'Schärfere Zähne',d:'Alle Treffer +30 %',c:25,o:'stone',f:()=>U.dmg*=1.3},
 {g:'Krümel',id:'spd',n:'Zuckerschub',d:'Arbeiter +15 % schneller',c:40,o:'stone',f:()=>U.spd*=1.15},
+{g:'Krümel',id:'rest',n:'Kakaopause',d:'Arbeiter ruhen 30 % kürzer',c:30,o:'stone',f:()=>U.rest*=1.43},
 {g:'Krümel',id:'auto',n:'Hammer-Automatik',d:'Haut 2× pro Sekunde für dich',c:60,o:'stone',f:()=>U.auto++},
 {g:'Spezial',id:'drill',n:'Bohrtiefe',d:'Bohrer trifft 1 Block tiefer',c:12,o:'copper',f:()=>U.drill++,need:'bohrer'},
 {g:'Spezial',id:'saw',n:'Sägebreite',d:'Säger trifft 1 Spalte weiter',c:12,o:'copper',f:()=>U.saw++,need:'saeger'},
@@ -335,7 +349,7 @@ let cards=[...document.querySelectorAll('canvas[data-w]')];
 function drawCards(){for(const c of cards){const w=c.dataset.w,sh=!!c.dataset.sh,x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,40,56);spr(x,'card_frame',fr('card_frame',WK[w].rarity),0,0);const n=sname(w,sh);spr(x,n,anim(n,'idle',T+w.length*.4),12,12)}}
 // ---------------- Start
 let last=performance.now(),acc=0;
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);if(!sG.hidden)draw();else{stepPack(dt);drawPack()}drawCards();acc+=dt;if(acc>.25){acc=0;refresh()}requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);spring(dt);if(!sG.hidden)draw();else{stepPack(dt);drawPack()}drawCards();acc+=dt;if(acc>.25){acc=0;refresh()}requestAnimationFrame(loop)}
 window._dbg=()=>({L,total,balls:balls.length,ore:{...ore},crumbs:crumbs.length,pk:PK.st});window._clear=()=>{for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)dmg(c,r,1e6)};
 Promise.all(Object.values(im).map(i=>i.decode().catch(()=>{}))).then(()=>{build();renderUps();size();fitView();requestAnimationFrame(loop)});
 }

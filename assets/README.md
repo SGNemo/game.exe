@@ -11,14 +11,16 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 
 | Datei | Frame | Animationen / Varianten |
 |---|---|---|
-| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine, cheer, fall, sleep, look (Arten: bohrer, saeger, sprenger, blitzer, hammer) |
+| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine, cheer, fall, sleep, look, tired, rest (Arten: bohrer, saeger, sprenger, blitzer, hammer) |
 | krumel_shiny.png, krumel_<art>_shiny.png | 16×16 | wie oben, Perlmutt-Teig mit Glitzer |
-| block.png | 16×16 | stone, hardstone, obsidian (je 3 Varianten, fps 0 = zufällig wählen); copper, crystal, gold, stardust, shard jeweils mit _poor und _rich; core, bomb, laser, treasure, ultra |
-| block_giga.png | 32×32 | stone, hardstone, obsidian, copper, crystal, gold, stardust, shard |
+| block.png | 16×16 | Schichten grass, dirt, loam, stone, hardstone, obsidian, magma (je 3 Varianten, fps 0 = zufällig wählen); Erze coal, copper, iron, crystal, gold, emerald, stardust, shard jeweils mit _poor und _rich; core, bomb, laser, coin, treasure, ultra |
+| block_giga.png | 32×32 | stone, hardstone, obsidian, coal, copper, iron, crystal, gold, emerald, stardust, shard |
+| env.png | 32×32 | house_a, house_b, house_c, tree, tree_round, tree_blossom, lamp, well, fence, sign, bench, smoke (unten bündig) |
+| village.png | 320×96 | day (kachelbarer Hintergrund: Berge, Hügel, ferne Lichter) |
 | block_crack.png / block_giga_crack.png | 16×16 / 32×32 | crack (4 Stufen, Overlay) |
 | ball.png | 8×8 | wie block |
 | peg.png | 6×6 | normal, lit, bonus, bonus_lit |
-| ore.png | 8×8 | stone, copper, crystal, stardust, shard, relic, ultra |
+| ore.png | 8×8 | stone, coal, copper, iron, crystal, gold, emerald, stardust, shard, coin, relic, ultra |
 | relic.png | 16×16 | chest, fossil, gear (je 2 Frames, leuchtend) |
 | ultra.png | 14×14 | shine (4 Frames, leuchtend) |
 | explosion.png | 24×24 | boom (6 Frames) |

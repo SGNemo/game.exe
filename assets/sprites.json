@@ -6,7 +6,7 @@
       "file": "sprites/krumel.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -93,6 +93,27 @@
             0
           ],
           "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
         }
       }
     },
@@ -100,9 +121,9 @@
       "file": "sprites/block.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 29,
+      "frames": 51,
       "animations": {
-        "stone": {
+        "grass": {
           "frames": [
             0,
             1,
@@ -110,7 +131,7 @@
           ],
           "fps": 0
         },
-        "hardstone": {
+        "dirt": {
           "frames": [
             3,
             4,
@@ -118,7 +139,7 @@
           ],
           "fps": 0
         },
-        "obsidian": {
+        "loam": {
           "frames": [
             6,
             7,
@@ -126,123 +147,215 @@
           ],
           "fps": 0
         },
-        "copper_poor": {
+        "stone": {
           "frames": [
-            9
-          ],
-          "fps": 1
-        },
-        "copper": {
-          "frames": [
-            10
-          ],
-          "fps": 1
-        },
-        "copper_rich": {
-          "frames": [
+            9,
+            10,
             11
           ],
-          "fps": 1
+          "fps": 0
         },
-        "crystal_poor": {
+        "hardstone": {
           "frames": [
-            12
-          ],
-          "fps": 1
-        },
-        "crystal": {
-          "frames": [
-            13
-          ],
-          "fps": 1
-        },
-        "crystal_rich": {
-          "frames": [
+            12,
+            13,
             14
           ],
-          "fps": 1
+          "fps": 0
         },
-        "gold_poor": {
+        "obsidian": {
           "frames": [
-            15
-          ],
-          "fps": 1
-        },
-        "gold": {
-          "frames": [
-            16
-          ],
-          "fps": 1
-        },
-        "gold_rich": {
-          "frames": [
+            15,
+            16,
             17
           ],
-          "fps": 1
+          "fps": 0
         },
-        "stardust_poor": {
+        "magma": {
           "frames": [
-            18
-          ],
-          "fps": 1
-        },
-        "stardust": {
-          "frames": [
-            19
-          ],
-          "fps": 1
-        },
-        "stardust_rich": {
-          "frames": [
+            18,
+            19,
             20
           ],
-          "fps": 1
+          "fps": 0
         },
-        "shard_poor": {
+        "coal_poor": {
           "frames": [
             21
           ],
           "fps": 1
         },
-        "shard": {
+        "coal": {
           "frames": [
             22
           ],
           "fps": 1
         },
-        "shard_rich": {
+        "coal_rich": {
           "frames": [
             23
           ],
           "fps": 1
         },
-        "core": {
+        "copper_poor": {
           "frames": [
             24
           ],
           "fps": 1
         },
-        "bomb": {
+        "copper": {
           "frames": [
             25
           ],
           "fps": 1
         },
-        "laser": {
+        "copper_rich": {
           "frames": [
             26
           ],
           "fps": 1
         },
-        "treasure": {
+        "iron_poor": {
           "frames": [
             27
           ],
           "fps": 1
         },
-        "ultra": {
+        "iron": {
           "frames": [
             28
+          ],
+          "fps": 1
+        },
+        "iron_rich": {
+          "frames": [
+            29
+          ],
+          "fps": 1
+        },
+        "crystal_poor": {
+          "frames": [
+            30
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            31
+          ],
+          "fps": 1
+        },
+        "crystal_rich": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "gold_poor": {
+          "frames": [
+            33
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "gold_rich": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "emerald_poor": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            37
+          ],
+          "fps": 1
+        },
+        "emerald_rich": {
+          "frames": [
+            38
+          ],
+          "fps": 1
+        },
+        "stardust_poor": {
+          "frames": [
+            39
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            40
+          ],
+          "fps": 1
+        },
+        "stardust_rich": {
+          "frames": [
+            41
+          ],
+          "fps": 1
+        },
+        "shard_poor": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            43
+          ],
+          "fps": 1
+        },
+        "shard_rich": {
+          "frames": [
+            44
+          ],
+          "fps": 1
+        },
+        "core": {
+          "frames": [
+            45
+          ],
+          "fps": 1
+        },
+        "bomb": {
+          "frames": [
+            46
+          ],
+          "fps": 1
+        },
+        "laser": {
+          "frames": [
+            47
+          ],
+          "fps": 1
+        },
+        "coin": {
+          "frames": [
+            48
+          ],
+          "fps": 1
+        },
+        "treasure": {
+          "frames": [
+            49
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            50
           ],
           "fps": 1
         }
@@ -252,7 +365,7 @@
       "file": "sprites/block_giga.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 8,
+      "frames": 11,
       "animations": {
         "stone": {
           "frames": [
@@ -272,33 +385,51 @@
           ],
           "fps": 1
         },
-        "copper": {
+        "coal": {
           "frames": [
             3
           ],
           "fps": 1
         },
-        "crystal": {
+        "copper": {
           "frames": [
             4
           ],
           "fps": 1
         },
-        "gold": {
+        "iron": {
           "frames": [
             5
           ],
           "fps": 1
         },
-        "stardust": {
+        "crystal": {
           "frames": [
             6
           ],
           "fps": 1
         },
-        "shard": {
+        "gold": {
           "frames": [
             7
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            10
           ],
           "fps": 1
         }
@@ -342,179 +473,311 @@
       "file": "sprites/ball.png",
       "frameW": 8,
       "frameH": 8,
-      "frames": 29,
+      "frames": 51,
       "animations": {
-        "stone": {
+        "grass": {
           "frames": [
             0
           ],
           "fps": 1
         },
-        "stone1": {
+        "grass1": {
           "frames": [
             1
           ],
           "fps": 1
         },
-        "stone2": {
+        "grass2": {
           "frames": [
             2
           ],
           "fps": 1
         },
-        "hardstone": {
+        "dirt": {
           "frames": [
             3
           ],
           "fps": 1
         },
-        "hardstone1": {
+        "dirt1": {
           "frames": [
             4
           ],
           "fps": 1
         },
-        "hardstone2": {
+        "dirt2": {
           "frames": [
             5
           ],
           "fps": 1
         },
-        "obsidian": {
+        "loam": {
           "frames": [
             6
           ],
           "fps": 1
         },
-        "obsidian1": {
+        "loam1": {
           "frames": [
             7
           ],
           "fps": 1
         },
-        "obsidian2": {
+        "loam2": {
           "frames": [
             8
           ],
           "fps": 1
         },
-        "copper_poor": {
+        "stone": {
           "frames": [
             9
           ],
           "fps": 1
         },
-        "copper": {
+        "stone1": {
           "frames": [
             10
           ],
           "fps": 1
         },
-        "copper_rich": {
+        "stone2": {
           "frames": [
             11
           ],
           "fps": 1
         },
-        "crystal_poor": {
+        "hardstone": {
           "frames": [
             12
           ],
           "fps": 1
         },
-        "crystal": {
+        "hardstone1": {
           "frames": [
             13
           ],
           "fps": 1
         },
-        "crystal_rich": {
+        "hardstone2": {
           "frames": [
             14
           ],
           "fps": 1
         },
-        "gold_poor": {
+        "obsidian": {
           "frames": [
             15
           ],
           "fps": 1
         },
-        "gold": {
+        "obsidian1": {
           "frames": [
             16
           ],
           "fps": 1
         },
-        "gold_rich": {
+        "obsidian2": {
           "frames": [
             17
           ],
           "fps": 1
         },
-        "stardust_poor": {
+        "magma": {
           "frames": [
             18
           ],
           "fps": 1
         },
-        "stardust": {
+        "magma1": {
           "frames": [
             19
           ],
           "fps": 1
         },
-        "stardust_rich": {
+        "magma2": {
           "frames": [
             20
           ],
           "fps": 1
         },
-        "shard_poor": {
+        "coal_poor": {
           "frames": [
             21
           ],
           "fps": 1
         },
-        "shard": {
+        "coal": {
           "frames": [
             22
           ],
           "fps": 1
         },
-        "shard_rich": {
+        "coal_rich": {
           "frames": [
             23
           ],
           "fps": 1
         },
-        "core": {
+        "copper_poor": {
           "frames": [
             24
           ],
           "fps": 1
         },
-        "bomb": {
+        "copper": {
           "frames": [
             25
           ],
           "fps": 1
         },
-        "laser": {
+        "copper_rich": {
           "frames": [
             26
           ],
           "fps": 1
         },
-        "treasure": {
+        "iron_poor": {
           "frames": [
             27
           ],
           "fps": 1
         },
-        "ultra": {
+        "iron": {
           "frames": [
             28
+          ],
+          "fps": 1
+        },
+        "iron_rich": {
+          "frames": [
+            29
+          ],
+          "fps": 1
+        },
+        "crystal_poor": {
+          "frames": [
+            30
+          ],
+          "fps": 1
+        },
+        "crystal": {
+          "frames": [
+            31
+          ],
+          "fps": 1
+        },
+        "crystal_rich": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "gold_poor": {
+          "frames": [
+            33
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "gold_rich": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "emerald_poor": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "emerald": {
+          "frames": [
+            37
+          ],
+          "fps": 1
+        },
+        "emerald_rich": {
+          "frames": [
+            38
+          ],
+          "fps": 1
+        },
+        "stardust_poor": {
+          "frames": [
+            39
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            40
+          ],
+          "fps": 1
+        },
+        "stardust_rich": {
+          "frames": [
+            41
+          ],
+          "fps": 1
+        },
+        "shard_poor": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            43
+          ],
+          "fps": 1
+        },
+        "shard_rich": {
+          "frames": [
+            44
+          ],
+          "fps": 1
+        },
+        "core": {
+          "frames": [
+            45
+          ],
+          "fps": 1
+        },
+        "bomb": {
+          "frames": [
+            46
+          ],
+          "fps": 1
+        },
+        "laser": {
+          "frames": [
+            47
+          ],
+          "fps": 1
+        },
+        "coin": {
+          "frames": [
+            48
+          ],
+          "fps": 1
+        },
+        "treasure": {
+          "frames": [
+            49
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            50
           ],
           "fps": 1
         }
@@ -667,11 +930,117 @@
         }
       }
     },
+    "env": {
+      "file": "sprites/env.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 15,
+      "animations": {
+        "house_a": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "house_b": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "house_c": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "tree": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "tree_round": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "tree_blossom": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "lamp": {
+          "frames": [
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            7
+          ],
+          "fps": 6
+        },
+        "well": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "fence": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "sign": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "bench": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        },
+        "smoke": {
+          "frames": [
+            12,
+            13,
+            14
+          ],
+          "fps": 4
+        }
+      }
+    },
+    "village": {
+      "file": "sprites/village.png",
+      "frameW": 320,
+      "frameH": 96,
+      "frames": 2,
+      "animations": {
+        "day": {
+          "frames": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
     "ore": {
       "file": "sprites/ore.png",
       "frameW": 8,
       "frameH": 8,
-      "frames": 7,
+      "frames": 12,
       "animations": {
         "stone": {
           "frames": [
@@ -679,39 +1048,69 @@
           ],
           "fps": 1
         },
-        "copper": {
+        "coal": {
           "frames": [
             1
           ],
           "fps": 1
         },
-        "crystal": {
+        "copper": {
           "frames": [
             2
           ],
           "fps": 1
         },
-        "stardust": {
+        "iron": {
           "frames": [
             3
           ],
           "fps": 1
         },
-        "shard": {
+        "crystal": {
           "frames": [
             4
           ],
           "fps": 1
         },
-        "relic": {
+        "gold": {
           "frames": [
             5
           ],
           "fps": 1
         },
-        "ultra": {
+        "emerald": {
           "frames": [
             6
+          ],
+          "fps": 1
+        },
+        "stardust": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "shard": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "coin": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "relic": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            11
           ],
           "fps": 1
         }
@@ -814,7 +1213,7 @@
       "file": "sprites/krumel_bohrer.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -899,6 +1298,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -908,7 +1328,7 @@
       "file": "sprites/krumel_saeger.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -993,6 +1413,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1002,7 +1443,7 @@
       "file": "sprites/krumel_sprenger.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1087,6 +1528,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1096,7 +1558,7 @@
       "file": "sprites/krumel_blitzer.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1181,6 +1643,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1190,7 +1673,7 @@
       "file": "sprites/krumel_hammer.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1275,6 +1758,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1284,7 +1788,7 @@
       "file": "sprites/krumel_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1369,6 +1873,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1378,7 +1903,7 @@
       "file": "sprites/krumel_bohrer_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1463,6 +1988,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1472,7 +2018,7 @@
       "file": "sprites/krumel_saeger_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1557,6 +2103,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1566,7 +2133,7 @@
       "file": "sprites/krumel_sprenger_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1651,6 +2218,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
@@ -1660,7 +2248,7 @@
       "file": "sprites/krumel_blitzer_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1747,6 +2335,27 @@
             0
           ],
           "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
+          ],
+          "fps": 3
         }
       }
     },
@@ -1754,7 +2363,7 @@
       "file": "sprites/krumel_hammer_shiny.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 15,
+      "frames": 18,
       "animations": {
         "idle": {
           "frames": [
@@ -1839,6 +2448,27 @@
             8,
             8,
             0
+          ],
+          "fps": 3
+        },
+        "tired": {
+          "frames": [
+            15,
+            15,
+            1
+          ],
+          "fps": 4
+        },
+        "rest": {
+          "frames": [
+            16,
+            16,
+            17,
+            17,
+            14,
+            14,
+            17,
+            17
           ],
           "fps": 3
         }
