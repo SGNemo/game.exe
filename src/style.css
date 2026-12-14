@@ -80,6 +80,11 @@ body.collapsed #side { transform: translateX(100%); }
 #sidetoggle { position: absolute; left: -2px; top: 50%; transform: translate(-100%, -50%) rotate(180deg); writing-mode: vertical-rl; min-height: 0; padding: 12px 6px; border-radius: 0 8px 8px 0; font: 13px Silkscreen, monospace; background: rgba(30,18,51,.95); }
 #sidebody { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 #side header { display: flex; align-items: center; justify-content: flex-end; padding: 10px 12px; border-bottom: 2px solid var(--line); gap: 8px; }
+#uptabs { display: flex; gap: 4px; margin-bottom: 8px; }
+#uptabs button { flex: 1; min-height: 36px; font: 13px Silkscreen, monospace; position: relative; }
+#uptabs button.on { border-color: var(--neon); background: #2a1748; box-shadow: 0 0 8px rgba(181,107,255,.45); }
+#uptabs .dot { display: none; position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ore); box-shadow: 0 0 6px var(--ore); }
+#uptabs button.can .dot { display: block; }
 #buymode { display: flex; gap: 4px; }
 #buymode button { min-height: 32px; padding: 2px 10px; font: 13px Silkscreen, monospace; }
 #buymode button.on { background: var(--ore); color: #1a1226; border-color: var(--ore); }

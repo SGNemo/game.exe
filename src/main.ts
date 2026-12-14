@@ -145,6 +145,7 @@ async function start() {
     if (!b) return;
     game.userActed();
     game.focus(b.dataset.view as 'village' | 'field' | 'board');
+    panel.setTab(b.dataset.view as 'village' | 'field' | 'board');
   });
 
   // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
@@ -186,7 +187,7 @@ async function start() {
     if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
     if (e.key === ' ') { e.preventDefault(); game.dropAll(); }
     else if (e.key === 'u' || e.key === 'U') toggleSide();
-    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); game.focus((['village', 'field', 'board'] as const)[Number(e.key) - 1]); }
+    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setTab(v); }
   });
 
   // Speichern
