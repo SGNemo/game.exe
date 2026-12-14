@@ -111,5 +111,19 @@
   "mount": "#1b1430",
   "mount_hi": "#3b3266",
   "deny": "#ff4a5a",
-  "deny_hi": "#ffb0b6"
+  "deny_hi": "#ffb0b6",
+  "mole_hi": "#a596bd",
+  "mole": "#76688f",
+  "mole_lo": "#4d4266",
+  "ember_hi": "#ffc48a",
+  "ember": "#df8a54",
+  "ember_lo": "#9a5338",
+  "mint_hi": "#bff5dc",
+  "mint": "#6fc7aa",
+  "mint_lo": "#3d7f72",
+  "far": "#1f1836",
+  "far_hi": "#352a5a",
+  "snow": "#6f66a0",
+  "near": "#191230",
+  "near_hi": "#2e2452"
 }

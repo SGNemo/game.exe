@@ -136,6 +136,22 @@ PALETTE = {
     "mount_hi": "#3b3266",
     "deny": "#ff4a5a",
     "deny_hi": "#ffb0b6",
+    # neue Arbeiter-Teige
+    "mole_hi": "#a596bd",
+    "mole": "#76688f",
+    "mole_lo": "#4d4266",
+    "ember_hi": "#ffc48a",
+    "ember": "#df8a54",
+    "ember_lo": "#9a5338",
+    "mint_hi": "#bff5dc",
+    "mint": "#6fc7aa",
+    "mint_lo": "#3d7f72",
+    # Hintergrund-Berge
+    "far": "#1f1836",
+    "far_hi": "#352a5a",
+    "snow": "#6f66a0",
+    "near": "#191230",
+    "near_hi": "#2e2452",
 }
 
 def rgba(name):
@@ -238,6 +254,9 @@ BODIES = {  # Teigsorte je Arbeiter: (hell, mittel, dunkel)
     "sage": ("sage_hi", "sage", "sage_lo"),
     "dusk": ("dusk_hi", "dusk", "dusk_lo"),
     "pearl": ("pearl_hi", "pearl", "pearl_lo"),
+    "mole": ("mole_hi", "mole", "mole_lo"),
+    "ember": ("ember_hi", "ember", "ember_lo"),
+    "mint": ("mint_hi", "mint", "mint_lo"),
 }
 # Huete/Werkzeuge: unterste Zeile liegt auf der obersten Umrisszeile des Koerpers.
 HATS = {
@@ -257,6 +276,15 @@ HATS = {
     "saw": (["...k.k.k....", "..kmmmmmk...", ".kmmlklmmk..", ".kmmkkkmmk..",
              "..kmmlmmk...", "...kkkkk...."],
             {"k": "outline", "m": "metal", "l": "metal_lo"}),
+    "shovel": (["......kk....", ".....kwmk...", ".....kmmk...", ".....kmlk...", "......kk....",
+                "......dk....", "......dk....", "....kkkkk..."],
+               {"k": "outline", "w": "metal_hi", "m": "metal", "l": "metal_lo", "d": "wood"}),
+    "torch": (["......f.....", ".....fFf....", ".....fFf....", "......k.....", ".....kdk....",
+               ".....kdk....", "....kkkkk..."],
+              {"k": "outline", "f": "torch", "F": "torch_hi", "d": "wood"}),
+    "sack": ([".....kk.....", "....kddk....", "...kkkkkk...", "..ksssssSk..", "..ksgsssSk..",
+              "..kssssSSk..", "...kkkkkk..."],
+             {"k": "outline", "d": "wood", "s": "pale_lo", "S": "toast_lo", "g": "teal_hi"}),
 }
 # Arbeiter-Arten: Teig + Hut. Faehigkeiten stehen in sprites.json (workers).
 WORKERS = {
@@ -266,6 +294,9 @@ WORKERS = {
     "sprenger": ("toast", "bomb", "rare", "Wirft alle paar Sekunden eine Bombe, die 3x3 Bloecke trifft."),
     "blitzer": ("dusk", "antenna", "epic", "Ruft Blitze auf zufaellige Bloecke irgendwo im Wuerfel."),
     "hammer": ("choco", "helmet", "legendary", "Seltener Riesenschlag: Block sofort kaputt, Nachbarn bekommen Risse."),
+    "maulwurf": ("mole", "shovel", "common", "Graebt Erde und Stein besonders schnell."),
+    "fackler": ("ember", "torch", "rare", "Stellt Fackeln in dunkle Gaenge; Licht macht Arbeiter in der Naehe schneller."),
+    "sammler": ("mint", "sack", "epic", "Holt mehr aus Erzadern: Erzbloecke geben zusaetzliche Kugeln."),
 }
 
 
@@ -354,6 +385,14 @@ def zz(f):
     return out
 
 
+def hold_torch(f):
+    out = f.copy()
+    for (x, y, c) in [(14, 6, "torch_hi"), (14, 7, "torch"), (13, 7, "torch"), (14, 8, "outline"), (14, 9, "wood"),
+                      (14, 10, "wood"), (14, 11, "wood"), (15, 9, "outline"), (15, 10, "outline")]:
+        out.putpixel((x, y), rgba(c))
+    return out
+
+
 def make_worker(body, hat, shiny=False):
     stretch = CRUMB[:5] + [CRUMB[6]] + CRUMB[5:]
     B = lambda rows=CRUMB, **k: body_img(rows, body, **k)
@@ -376,7 +415,12 @@ def make_worker(body, hat, shiny=False):
         zz(H(frame16(B(SQUASH, sleep=True)))),             # 14 Schlafen
         sweat(H(frame16(B(blink=True, mouth_open=True)))), # 15 erschoepft, Schweisstropfen
         H(frame16(B(SQUASH, sleep=True), 0)),              # 16 verschnaufen (einatmen)
-        H(frame16(B(CRUMB, sleep=True), 0)),               # 17 verschnaufen (ausatmen)
+        H(frame16(B(CRUMB, sleep=True), 0)),              # 17 verschnaufen (ausatmen)
+        H(frame16(B(stretch, look=-1), -1)),               # 18 seitlich ausholen
+        H(frame16(B(SQUASH, mouth_open=True, look=1))),    # 19 seitlicher Schlag
+        H(frame16(B(stretch, sleep=True, mouth_open=True), -1)),  # 20 gaehnen
+        hold_torch(H(frame16(B(look=1)))),                 # 21 haelt Fackel
+        H(frame16(B(SQUASH, blink=True))),                 # 22 kurz ducken
     ]
     if shiny:
         for i, f in enumerate(frames):
@@ -394,6 +438,18 @@ def make_worker(body, hat, shiny=False):
         "look": {"frames": [7, 7, 0, 8, 8, 0], "fps": 3},
         "tired": {"frames": [15, 15, 1], "fps": 4},
         "rest": {"frames": [16, 16, 17, 17, 14, 14, 17, 17], "fps": 3},
+        # Varianten: pro Kruemel und Aktion zufaellig waehlen
+        "idle_2": {"frames": [0, 0, 20, 20, 20, 1, 0, 0], "fps": 4},          # gaehnen
+        "idle_3": {"frames": [0, 22, 0, 2, 3, 4, 3, 2, 0, 0], "fps": 10},    # huepft auf der Stelle
+        "walk_2": {"frames": [9, 4, 11, 4], "fps": 9},                       # huepfend
+        "walk_3": {"frames": [9, 10, 11, 10, 9, 10, 11, 7], "fps": 13},      # eilig, schaut sich um
+        "mine_2": {"frames": [18, 18, 19, 19, 0], "fps": 12},                # seitlicher Hieb
+        "mine_3": {"frames": [6, 5, 0, 6, 5, 0], "fps": 16},                 # Doppelschlag
+        "cheer_2": {"frames": [12, 4, 12, 4, 2, 0], "fps": 8},
+        "cheer_3": {"frames": [7, 12, 8, 12, 2, 0], "fps": 8},
+        "sleep_2": {"frames": [16, 17, 14, 14, 17, 16], "fps": 2},
+        "tired_2": {"frames": [15, 1, 15, 22], "fps": 3},
+        "place": {"frames": [0, 21, 21, 21, 2, 0], "fps": 6},               # stellt Fackel auf
     }
 
 
@@ -451,6 +507,7 @@ ORE_GEM = {"coal": "coal", "copper": "copper", "iron": "iron", "crystal": "cryst
 ORE_BASE = {"coal": "dirt", "copper": "loam", "iron": "stone", "crystal": "stone", "gold": "hard",
             "emerald": "hard", "stardust": "obsidian", "shard": "hard"}
 LAYERS = ["grass", "dirt", "loam", "stone", "hardstone", "obsidian", "magma"]
+VARS = ("", "1", "2", "3", "4", "5")
 
 
 def layer_block(layer, v):
@@ -494,13 +551,87 @@ def layer_block(layer, v):
         for i in range(5):
             img.putpixel((x + i, y + i), rgba("violet_lo"))
         img.putpixel((x, y), rgba("violet"))
-    elif layer == "magma":  # Glutadern
+    elif layer == "magma" and v < 3:  # Glutadern
         x, y = 1, rng.randint(5, 10)
         while x < 15:
             img.putpixel((x, y), rgba("clay_lo") if rng.random() < .6 else rgba("clay"))
             if rng.random() < .25:
                 img.putpixel((x, y - 1), rgba("gold"))
             x += 1; y = max(3, min(12, y + rng.choice((-1, 0, 1))))
+    if v >= 3:
+        layer_deco(img, layer, v, rng)
+    return img
+
+
+def layer_deco(img, layer, v, rng):
+    """Zusatz-Deko fuer Varianten 3-5: Kiesel, Adern, Wurzeln, Knochen, Pilze, Kristallsplitter."""
+    pools = {"grass": ["clover", "pebbles", "worm"], "dirt": ["pebbles", "worm", "root", "bone"],
+             "loam": ["strata", "pebbles", "bone", "shell"], "stone": ["strata", "vein", "pebbles", "moss"],
+             "hardstone": ["vein", "strata", "fleck", "rivet"], "obsidian": ["fleck", "vein", "glass"],
+             "magma": ["ember", "glass", "vein"]}
+    kind = pools[layer][v % len(pools[layer])]
+    ramp = {"grass": "dirt", "hardstone": "hard"}.get(layer, layer)
+    hi, mid, lo, dk = (rgba(n) for n in RAMPS[ramp])
+    P = img.putpixel
+    if kind == "pebbles":
+        for _ in range(rng.randint(3, 5)):
+            x, y = rng.randint(2, 12), rng.randint(4, 12)
+            P((x, y), hi); P((x + 1, y), mid); P((x, y + 1), lo); P((x + 1, y + 1), dk)
+    elif kind == "worm":
+        x, y = rng.randint(3, 8), rng.randint(6, 11)
+        for i in range(5):
+            P((x + i, y + (i % 2)), rgba("pink_lo") if i else rgba("pink"))
+    elif kind == "root":
+        x, y = rng.randint(8, 12), 1
+        while y < 11:
+            P((x, y), rgba("wood_lo")); y += 1; x += rng.choice((0, 1, -1)); x = max(2, min(13, x))
+            if rng.random() < .3:
+                P((x + 1, y), rgba("wood_lo"))
+    elif kind == "bone":
+        x, y = rng.randint(3, 7), rng.randint(5, 10)
+        for i in range(5):
+            P((x + i, y), rgba("pearl_lo"))
+        for (dx, dy) in [(-1, -1), (-1, 1), (5, -1), (5, 1)]:
+            P((x + dx, y + dy), rgba("pearl_lo"))
+    elif kind == "shell":
+        x, y = rng.randint(4, 9), rng.randint(5, 9)
+        for (dx, dy) in [(1, 0), (2, 0), (0, 1), (3, 1), (0, 2), (2, 2), (3, 2), (1, 3), (2, 3)]:
+            P((x + dx, y + dy), rgba("pearl_lo"))
+        P((x + 1, y + 1), lo)
+    elif kind == "strata":
+        y = rng.randint(4, 11)
+        for x in range(1, 15):
+            P((x, y), lo); P((x, y + 1), hi if x % 3 else mid)
+            y = max(3, min(12, y + (1 if rng.random() < .15 else -1 if rng.random() < .15 else 0)))
+    elif kind == "vein":
+        x, y = 2, rng.randint(3, 12)
+        while x < 14:
+            P((x, y), rgba("stone_hi") if layer in ("stone", "hardstone") else rgba("violet_lo") if layer == "obsidian" else rgba("clay_lo"))
+            x += 1; y = max(2, min(13, y + rng.choice((-1, 0, 0, 1))))
+    elif kind == "moss":
+        for x in range(rng.randint(6, 9), 14):
+            for y in range(13, 13 - rng.randint(1, 3), -1):
+                P((x, y), rgba("grass_lo"))
+    elif kind == "fleck":
+        for _ in range(rng.randint(4, 7)):
+            P((rng.randint(2, 13), rng.randint(2, 13)), rgba("violet") if layer == "obsidian" else hi)
+    elif kind == "rivet":
+        y = rng.randint(5, 10)
+        for x in range(2, 14):
+            P((x, y), dk)
+        P((rng.randint(3, 12), y - 1), hi)
+    elif kind == "glass":
+        x, y = rng.randint(4, 9), rng.randint(4, 9)
+        for i in range(4):
+            P((x + i, y + 3 - i), rgba("violet_hi") if i == 3 else rgba("violet_lo"))
+            P((x + i, y + 4 - i), rgba("outline"))
+    elif kind == "ember":
+        for _ in range(rng.randint(3, 5)):
+            x, y = rng.randint(2, 13), rng.randint(2, 13)
+            P((x, y), rgba("gold")); P((x + 1, y), rgba("clay"))
+    elif kind == "clover":
+        for (x, y, c) in [(11, 5, "grass_hi"), (12, 4, "grass_hi"), (13, 5, "grass_hi"), (12, 6, "grass_lo")]:
+            P((x, y), rgba(c))
     return img
 
 
@@ -1111,7 +1242,7 @@ def make_boom():
 
 
 # ---------------------------------------------------------------- Dorf / Umgebung
-def house(roof, two=False, shop=False):
+def house(roof, two=False, shop=False, lit=True):
     img = Image.new("RGBA", (32, 32), CLEAR)
     K = rgba("outline")
     wt = 6 if two else 14          # Wand oben
@@ -1136,8 +1267,8 @@ def house(roof, two=False, shop=False):
     # Fenster (leuchtend)
     def window(x, y):
         rect(img, x, y, x + 6, y + 6, K)
-        rect(img, x + 1, y + 1, x + 5, y + 5, rgba("torch"))
-        rect(img, x + 1, y + 1, x + 2, y + 2, rgba("torch_hi"))
+        rect(img, x + 1, y + 1, x + 5, y + 5, rgba("torch" if lit else "night"))
+        rect(img, x + 1, y + 1, x + 2, y + 2, rgba("torch_hi" if lit else "wall_lo"))
         rect(img, x + 3, y + 1, x + 3, y + 5, rgba("wood")); rect(img, x + 1, y + 3, x + 5, y + 3, rgba("wood"))
     window(7, wt + 5 if not two else 18)
     if two:
@@ -1362,7 +1493,9 @@ def make_env():
              ("tree", [tree("pine")]), ("tree_round", [tree("round")]), ("tree_blossom", [tree("blossom")]),
              ("lamp", [lamp(True), lamp(False)]), ("well", [well]), ("fence", [fence]), ("sign", [sign]),
              ("bench", [bench]), ("smoke", smokes), ("tavern", [tavern()]), ("smithy", [smithy()]),
-             ("stall", [stall()]), ("campfire", campfire()), ("shaft", [shaft()]), ("barrel", [barrels]), ("crate", [crates])]
+             ("stall", [stall()]), ("campfire", campfire()), ("shaft", [shaft()]), ("barrel", [barrels]), ("crate", [crates]),
+             ("house_a_dark", [house("roof", lit=False)]), ("house_b_dark", [house("roof2", two=True, lit=False)]),
+             ("house_c_dark", [house("roof", shop=True, lit=False)]), ("plot", [plot()])]
     frames, anims = [], {}
     for name, fs in items:
         anims[name] = {"frames": list(range(len(frames), len(frames) + len(fs))), "fps": {"lamp": 6, "smoke": 4, "campfire": 9}.get(name, 1)}
@@ -1411,6 +1544,222 @@ def make_village():
     return strip(frames), {"day": {"frames": [0, 0, 0, 1], "fps": 1}}
 
 
+def plot():
+    """Leeres Baufeld: Erdflaeche, Pflocke mit Schnur, Schild mit Hammer."""
+    img = Image.new("RGBA", (32, 32), CLEAR)
+    K = rgba("outline")
+    rect(img, 2, 29, 29, 31, K); rect(img, 3, 30, 28, 31, rgba("dirt_lo"))
+    for x in range(4, 28, 3):
+        img.putpixel((x, 30), rgba("dirt"))
+    for x in (3, 28):
+        rect(img, x - 1, 22, x, 29, K); img.putpixel((x - 1, 23), rgba("wood"))
+    for x in range(4, 28):
+        img.putpixel((x, 23 + (1 if 8 < x < 22 else 0)), rgba("pearl_lo"))
+    rect(img, 15, 18, 16, 29, K); rect(img, 15, 19, 15, 28, rgba("wood"))
+    rect(img, 9, 11, 22, 19, K); rect(img, 10, 12, 21, 18, rgba("wood"))
+    # Hammer-Symbol
+    rect(img, 13, 13, 18, 14, rgba("metal")); rect(img, 15, 15, 16, 17, rgba("wood_lo"))
+    img.putpixel((13, 13), rgba("metal_hi"))
+    return img
+
+
+def wrap_noise(W, step, lo, hi, seed):
+    rng = random.Random(seed)
+    pts = [rng.uniform(lo, hi) for _ in range(W // step)]
+    out = []
+    for x in range(W):
+        i, f = divmod(x, step)
+        a, b = pts[i % len(pts)], pts[(i + 1) % len(pts)]
+        out.append(a + (b - a) * (f / step))
+    return out
+
+
+def make_mountains():
+    """Zwei kachelbare Parallax-Ebenen (480x128, unten buendig): far = Gipfel mit Schnee, near = Waldhuegel."""
+    W, H = 480, 128
+    far = Image.new("RGBA", (W, H), CLEAR)
+    peaks = wrap_noise(W, 30, 40, 108, 3)
+    base = [36 + 10 * math.sin(x / W * 2 * math.pi * 2) for x in range(W)]
+    fine = wrap_noise(W, 6, -3, 3, 5)
+    smooth = [max(bb, p) for bb, p in zip(base, peaks)]
+    hts = [sm + f for sm, f in zip(smooth, fine)]
+    for x in range(W):
+        top = int(H - hts[x])
+        lit = smooth[(x + 2) % W] - smooth[x - 2] > 0.5     # Hang zur Mondseite
+        for y in range(top, H):
+            d = y - top
+            c = "far"
+            if hts[x] > 80 and d < (hts[x] - 76) * .4 + 2:
+                c = "snow" if lit else "far_hi"
+            elif lit and (d < 18 or (d < 30 and (x + y) % 2 == 0)):
+                c = "far_hi"
+            far.putpixel((x, y), rgba(c))
+    near = Image.new("RGBA", (W, H), CLEAR)
+    hill = [30 + 8 * math.sin(x / W * 2 * math.pi * 3 + 1) + 5 * math.sin(x / W * 2 * math.pi * 7) for x in range(W)]
+    for x in range(W):
+        top = int(H - hill[x])
+        near.putpixel((x, top), rgba("near_hi"))
+        for y in range(top + 1, H):
+            near.putpixel((x, y), rgba("near"))
+    rng = random.Random(9)
+    for tx in range(0, W, 7):
+        tx += rng.randint(-2, 2)
+        if rng.random() < .35:
+            continue
+        h = rng.randint(9, 18)
+        gy = int(H - hill[tx % W]) + 3
+        for i in range(h):
+            hw = (i % 5 + i // 2) // 2 if i > 1 else 0
+            for xx in range(-hw, hw + 1):
+                near.putpixel(((tx + xx) % W, gy - h + i), rgba("near_hi") if xx == -hw and i % 5 == 0 else rgba("near"))
+        near.putpixel((tx % W, gy - h - 1), rgba("near_hi"))
+    for wx in range(23, W, 61):  # ein paar warme Fenster im Wald
+        gy = int(H - hill[wx]) + 4
+        near.putpixel((wx, gy), rgba("torch")); near.putpixel((wx + 2, gy), rgba("torch_lo"))
+    return strip([far, near]), {"far": {"frames": [0], "fps": 1}, "near": {"frames": [1], "fps": 1}}
+
+
+CAVE_LAYERS = ["dirt", "loam", "stone", "hardstone", "obsidian", "magma"]
+
+
+def cave_wall(layer, v):
+    """Rueckwand in ausgegrabenen Stellen: dunkel, ohne Kante, kachelbar."""
+    ramp = {"hardstone": "hard"}.get(layer, layer)
+    hi, mid, lo, dk = (rgba(n) for n in RAMPS[ramp])
+    mix = lambda c, t: tuple(int(c[i] * (1 - t) + rgba("outline")[i] * t) for i in range(3)) + (255,)
+    base, spot, light = mix(lo, .45), mix(dk, .3), mix(mid, .45)
+    rng = random.Random(seed_of("cave", layer, v))
+    img = Image.new("RGBA", (16, 16), base)
+    for y in range(16):
+        for x in range(16):
+            r = rng.random()
+            if r < .16:
+                img.putpixel((x, y), spot)
+            elif r < .2:
+                img.putpixel((x, y), light)
+    # Schichtlinien / Brocken
+    if v == 1:
+        y = rng.randint(4, 11)
+        for x in range(16):
+            img.putpixel((x, y), spot); img.putpixel((x, y + 1), light if x % 4 else base)
+    if v == 2:
+        for _ in range(3):
+            x, y = rng.randint(1, 12), rng.randint(1, 12)
+            rect(img, x, y, x + 2, y + 1, light); rect(img, x, y + 2, x + 2, y + 2, spot)
+    if layer == "magma" and v != 1:
+        for _ in range(2):
+            img.putpixel((rng.randint(1, 14), rng.randint(1, 14)), mix(rgba("clay"), .35))
+    return img
+
+
+def make_cave_wall():
+    frames, anims = [], {}
+    for layer in CAVE_LAYERS:
+        anims[layer] = {"frames": list(range(len(frames), len(frames) + 3)), "fps": 0}
+        frames += [cave_wall(layer, v) for v in range(3)]
+    return strip(frames), anims
+
+
+def make_cave_deco():
+    K = rgba("outline")
+    names = ["roots", "mushroom", "crystal_small", "bones", "cobweb", "puddle", "beam", "pickaxe"]
+    fr = {n: Image.new("RGBA", (16, 16), CLEAR) for n in names}
+    P = lambda n, x, y, c: fr[n].putpixel((x, y), rgba(c))
+    for (x0, ln) in [(3, 7), (7, 11), (11, 5)]:  # Wurzeln von oben
+        x = x0
+        for y in range(ln):
+            P("roots", x, y, "wood_lo")
+            if y and y % 3 == 0:
+                x += 1 if x0 < 8 else -1
+        P("roots", x, ln, "wood")
+    for (x, h, c) in [(4, 4, "teal"), (8, 6, "teal_hi"), (11, 3, "teal")]:  # leuchtende Pilze
+        rect(fr["mushroom"], x, 15 - h, x, 15, rgba("pale_lo"))
+        rect(fr["mushroom"], x - 1, 15 - h - 1, x + 1, 15 - h - 1, rgba(c))
+        P("mushroom", x, 15 - h - 2, c)
+    for (x, h) in [(6, 6), (9, 8), (11, 4)]:  # Kristall-Cluster
+        for y in range(16 - h, 16):
+            P("crystal_small", x, y, "violet"); P("crystal_small", x + 1, y, "violet_lo")
+        P("crystal_small", x, 16 - h, "violet_hi"); P("crystal_small", x, 15 - h, K and "white")
+    for i in range(6):  # Knochen + Schaedelchen
+        P("bones", 3 + i, 14, "pearl_lo")
+    for (x, y) in [(2, 13), (2, 15), (9, 13), (9, 15)]:
+        P("bones", x, y, "pearl_lo")
+    rect(fr["bones"], 10, 11, 13, 14, rgba("pearl_lo")); P("bones", 11, 12, "outline"); P("bones", 13, 12, "outline")
+    for i in range(9):  # Spinnweben oben links
+        P("cobweb", i, 0, "pearl_lo"); P("cobweb", 0, i, "pearl_lo")
+        if i < 7:
+            P("cobweb", i, i, "smoke")
+    for (x, y) in [(5, 2), (4, 3), (3, 4), (2, 5), (8, 3), (7, 5), (5, 7), (3, 8)]:
+        P("cobweb", x, y, "smoke")
+    rect(fr["puddle"], 3, 14, 12, 15, rgba("teal_dk")); rect(fr["puddle"], 5, 14, 9, 14, rgba("teal_lo"))
+    P("puddle", 6, 14, "teal_hi")
+    for x in (1, 14):  # Grubenholz-Stuetze
+        rect(fr["beam"], x - 1, 2, x + 1, 15, K); rect(fr["beam"], x, 3, x, 15, rgba("wood"))
+    rect(fr["beam"], 0, 0, 15, 2, K); rect(fr["beam"], 1, 1, 14, 1, rgba("wood"))
+    for i in range(8):  # Spitzhacke an der Wand
+        P("pickaxe", 4 + i, 13 - i, "wood")
+    for (x, y) in [(8, 4), (9, 4), (10, 5), (11, 6), (12, 7), (13, 9), (7, 5), (6, 6), (5, 8)]:
+        P("pickaxe", x, y, "metal")
+    return strip([fr[n] for n in names]), named(names)
+
+
+def make_shaft_wall():
+    """Schacht unter dem Dorf: Holzrueckwand (3 Varianten), Leiter, Pfosten, Querbalken; dazu unabbaubarer Fels."""
+    K = rgba("outline")
+    frames = []
+    for v in range(3):
+        img = Image.new("RGBA", (16, 16), rgba("wall_lo"))
+        rng = random.Random(seed_of("shaft", v))
+        for y in (0, 5, 10, 15):
+            rect(img, 0, y, 15, y, rgba("night"))
+        for y in range(16):
+            if y % 5:
+                img.putpixel((rng.randint(0, 15), y), rgba("wood_lo"))
+        if v == 1:
+            img.putpixel((4, 2), rgba("metal")); img.putpixel((11, 7), rgba("metal"))
+        if v == 2:
+            rect(img, 9, 11, 12, 13, rgba("wood_lo"))
+        frames.append(img)
+    lad = frames[0].copy()
+    for x in (3, 12):
+        rect(lad, x, 0, x, 15, rgba("wood")); rect(lad, x + 1, 0, x + 1, 15, rgba("wood_lo"))
+    for y in (2, 7, 12):
+        rect(lad, 4, y, 11, y, rgba("wood")); rect(lad, 4, y + 1, 11, y + 1, rgba("wood_lo"))
+    frames.append(lad)
+    post = frames[0].copy()
+    rect(post, 5, 0, 10, 15, K); rect(post, 6, 0, 9, 15, rgba("wood")); rect(post, 8, 0, 9, 15, rgba("wood_lo"))
+    post.putpixel((7, 4), rgba("metal")); post.putpixel((7, 11), rgba("metal"))
+    frames.append(post)
+    beam = frames[0].copy()
+    rect(beam, 0, 5, 15, 10, K); rect(beam, 0, 6, 15, 9, rgba("wood")); rect(beam, 0, 8, 15, 9, rgba("wood_lo"))
+    frames.append(beam)
+    for v in range(2):  # Fels unterm Dorf: nicht abbaubar (Eisenbaender)
+        img = block("hard", 40 + v)
+        for y in (4, 11) if v == 0 else (7,):
+            rect(img, 0, y, 15, y, rgba("metal_lo")); img.putpixel((3, y), rgba("metal_hi")); img.putpixel((12, y), rgba("metal_hi"))
+        frames.append(img)
+    anims = {"wood": {"frames": [0, 1, 2], "fps": 0}, "ladder": {"frames": [3], "fps": 1},
+             "post": {"frames": [4], "fps": 1}, "beam": {"frames": [5], "fps": 1}, "bedrock": {"frames": [6, 7], "fps": 0}}
+    return strip(frames), anims
+
+
+def make_zzz():
+    frames = []
+    for i in range(4):
+        img = Image.new("RGBA", (12, 12), CLEAR)
+        for j, (x, y) in enumerate([(1, 9), (4, 5), (7, 1)]):
+            if j > i:
+                break
+            yy = y - (i - j)
+            if yy < 0:
+                continue
+            for (dx, dy) in [(0, 0), (1, 0), (2, 0), (1, 1), (0, 2), (1, 2), (2, 2)]:
+                if 0 <= yy + dy < 12:
+                    img.putpixel((x + dx, yy + dy), rgba("pearl") if j < 2 else rgba("white"))
+        frames.append(img)
+    return strip(frames), {"float": {"frames": [0, 1, 2, 3, 3], "fps": 3}}
+
+
 def named(names, fps=1):
     return {n: {"frames": [i], "fps": fps} for i, n in enumerate(names)}
 
@@ -1418,7 +1767,7 @@ def named(names, fps=1):
 def main():
     os.makedirs(OUT, exist_ok=True)
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
-    blocks = ([l + v for l in LAYERS for v in ("", "1", "2")]
+    blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
               + ["core", "bomb", "laser", "coin", "treasure", "ultra"])
     ores = ["stone", "coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard", "coin", "relic", "ultra"]
@@ -1428,8 +1777,9 @@ def main():
     crumb, crumb_anims = make_worker("crumb", "none")
     block_anims = named(blocks)
     for base in LAYERS:  # fps 0 = eine Variante zufaellig waehlen
-        block_anims[base] = {"frames": [blocks.index(base), blocks.index(base + "1"), blocks.index(base + "2")], "fps": 0}
-        del block_anims[base + "1"], block_anims[base + "2"]
+        block_anims[base] = {"frames": [blocks.index(base + v) for v in VARS], "fps": 0}
+        for v in VARS[1:]:
+            del block_anims[base + v]
     pack_img, pack_anims = make_pack()
     sheets = {
         "krumel": (crumb, 16, 16, crumb_anims),
@@ -1448,6 +1798,11 @@ def main():
         "env": (make_env()[0], 32, 32, make_env()[1]),
         "block_lock": (make_lock()[0], 16, 16, make_lock()[1]),
         "village": (make_village()[0], 320, 96, make_village()[1]),
+        "mountains": (make_mountains()[0], 480, 128, make_mountains()[1]),
+        "cave_wall": (make_cave_wall()[0], 16, 16, make_cave_wall()[1]),
+        "cave_deco": (make_cave_deco()[0], 16, 16, make_cave_deco()[1]),
+        "shaft_wall": (make_shaft_wall()[0], 16, 16, make_shaft_wall()[1]),
+        "zzz": (make_zzz()[0], 12, 12, make_zzz()[1]),
         "ore": (make_ores(ores), 8, 8, named(ores)),
         "pack": (pack_img, 32, 44, pack_anims),
         "card_frame": (make_cards(rarities), 40, 56, named(rarities)),
