@@ -51,8 +51,8 @@ footer{padding:32px 0 48px;font-size:15px;opacity:.7}
 </head>
 <body>
 <header><div class="wrap">
-<h1>Krümelbruch: Stilprobe 5</h1>
-<p>Ein kleines Dorf bei Nacht, darunter wird gegraben: Gras, Erde, Lehm, Stein, Hartstein, Obsidian und Magma, oben hell und nach unten immer dunkler. Neu sind Münzblöcke, Kohle, Eisen und Smaragd, und die Krümel machen zwischendurch Pause. Ziehen verschiebt (am Rand federt es zurück), Mausrad zoomt, Tippen haut mit.</p>
+<h1>Krümelbruch: Stilprobe 6</h1>
+<p>Das Dorf hat jetzt Taverne, Schmiede, Marktstand, Lagerfeuer, Fässer, Kisten und einen Schacht-Eingang. Obsidian und Magma sind zu hart: wer draufhaut, sieht rot blinkende Sperre und ein Schloss, der Krümel merkt sich das und gräbt woanders weiter. Mit dem Upgrade „Härtere Spitzen“ geht erst Obsidian, dann Magma. Ziehen verschiebt, Mausrad zoomt, Tippen haut mit.</p>
 <div class="tabs"><button id="tGame">Feld</button><button id="tPack" class="alt">Packs <span id="pc">1</span></button></div>
 <section id="game"><div class="split">
 <div><div id="view"><canvas id="stage"></canvas><div id="toast"></div></div>
@@ -99,7 +99,8 @@ const GLOW={emerald:'92,240,122',coin:'255,208,77',magma:'255,138,76',copper:'25
 // ================= Spielzustand (Schaufenster, grobe Balance)
 let L=0,COLS,ROWS,BX=170,BY=136,M=170,props=[],CB,W,H,PY,PROWS,BINY,BW,bins=[],pegs=[],grid=[],relTot=0,relGot=0,ultTot=0,ultGot=0,total=0,torches=[];
 const ore={stone:0,copper:0,crystal:0,stardust:0,shard:0,coin:0};let ultra=0,packs=2,shardUsed=0;
-const U={rest:1,dmg:1,spd:1,drill:1,saw:1,blast:1,chain:1,ham:1,bonus:0,combo:0,dbl:0,auto:0};
+const NEED={obsidian:1,magma:2};let curK=null;
+const U={pick:0,rest:1,dmg:1,spd:1,drill:1,saw:1,blast:1,chain:1,ham:1,bonus:0,combo:0,dbl:0,auto:0};
 const balls=[],parts=[],booms=[],bolts=[],bombs=[],floats=[],flyers=[],beams=[],flies=[];let shake=0,T=0,cheerT=0;
 function baseKind(f,r){return r===0?'grass':f<.16?'dirt':f<.3?'loam':f<.52?'stone':f<.72?'hardstone':f<.9?'obsidian':'magma'}
 function dens(){const x=Math.random();return x<.35?'_poor':x<.8?'':'_rich'}
@@ -122,9 +123,9 @@ function build(){COLS=16+6*L;ROWS=12+4*L;CB=BY+ROWS*16;PROWS=6+2*L;PY=CB+30;BINY
  placeBonus(U.bonus);
  const nb=Math.max(5,Math.floor(COLS*16/44));BW=COLS*16/nb;bins=[];const c0=(nb-1)/2;for(let i=0;i<nb;i++){const d=Math.abs(i-c0)/c0;bins.push(Math.max(1,Math.round((1+9*d**3)*(1+L*.5))))}
  torches=[];for(let x=BX+8;x<BX+COLS*16;x+=96)torches.push({x,y:BY-16,ph:rnd(0,9)});
- props=[];const L1=['house_a','tree','lamp','house_c','tree_blossom','well','house_b','bench','tree_round','sign','fence','lamp'];
- let x=BX-36;for(let i=0;x>-20;i++){const n=L1[i%L1.length];props.push({n,x,ph:rnd(0,9)});x-=n.startsWith('house')?40:n=='fence'||n=='bench'?30:26}
- x=BX+COLS*16+4;for(let i=3;x<W-10;i++){const n=L1[i%L1.length];props.push({n,x,ph:rnd(0,9)});x+=n.startsWith('house')?40:n=='fence'||n=='bench'?30:26}
+ props=[];const WID=n=>/house|tavern|smithy|shaft/.test(n)?40:n=='stall'?36:n=='fence'||n=='bench'?30:/barrel|crate/.test(n)?24:26;const L1=['shaft','campfire','tavern','lamp','house_a','tree','stall','barrel','smithy','crate','house_c','tree_blossom','well','house_b','bench','tree_round','sign','fence','lamp'];
+ let x=BX-36;for(let i=0;x>-20;i++){const n=L1[i%L1.length];props.push({n,x,ph:rnd(0,9)});x-=WID(n)}
+ x=BX+COLS*16+4;for(let i=3;x<W-10;i++){const n=L1[i%L1.length];props.push({n,x,ph:rnd(0,9)});x+=WID(n)}
  flies.length=0;for(let i=0;i<22+L*4;i++)flies.push({x:rnd(0,W),y:rnd(BY-70,BY-4),ph:rnd(0,9),sp:rnd(.3,1)});
  balls.length=0;bombs.length=0;
  for(const k of crumbs){k.x=BX+rnd(0,COLS*16-16);k.y=BY-80-rnd(0,80);k.vy=0}
@@ -135,7 +136,8 @@ const colOf=x=>Math.max(0,Math.min(COLS-1,Math.floor((x+8-BX)/16)));
 const colY=c=>BY+top(c)*16-14;
 function burst(x,y,cols,n,sp,glow){for(let i=0;i<n;i++){const a=rnd(0,6.28),v=rnd(.3,1)*sp;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.4,c:pick(cols),t:0,life:rnd(.4,.9),s:Math.random()<.3?2:1,glow})}}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)}
-function dmg(c,r,n){if(c<0||c>=COLS||r<0||r>=ROWS)return;const b=grid[c][r];if(!b)return;b.hp-=n*U.dmg;b.hit=T;b.ox=rnd(-1.5,1.5);b.oy=rnd(-1.5,1);
+function dmg(c,r,n){if(c<0||c>=COLS||r<0||r>=ROWS)return;const b=grid[c][r];if(!b)return;
+ if((NEED[base(b.k)]||0)>U.pick){b.lock=T;b.ox=rnd(-1,1);if(curK){(curK.bad=curK.bad||new Set).add(base(b.k));curK.blocked=1;floats.push({x:BX+c*16+8,y:BY+r*16,t:0,txt:'zu hart',col:'#ff4a5a'})}return}b.hp-=n*U.dmg;b.hit=T;b.ox=rnd(-1.5,1.5);b.oy=rnd(-1.5,1);
  const x=BX+c*16+8,y=BY+r*16+8;if(Math.random()<.5)burst(x,y-4,COL[base(b.k)]||COL.stone,2,40);
  if(b.hp<=0){if(b.giga){const g=b;for(const [dc,dr] of [[0,0],[1,0],[0,1],[1,1]])grid[g.c+dc][g.r+dr]=null;total-=4;const gx=BX+g.c*16+16,gy=BY+g.r*16+16;boom(gx,gy,1.6);burst(gx,gy,COL[g.k].concat(['#ffd04d','#fff3a8']),40,160,1);for(let i=0;i<8;i++)spawnBall(gx,gy,S.ball.animations[g.k+'_rich']?g.k+'_rich':g.k);floats.push({x:gx,y:gy-10,t:0,txt:'GIGA!',col:'#ffd04d'});if(total<=0)cleared();return}
   grid[c][r]=null;burst(x,y,(COL[base(b.k)]||COL.stone).concat(['#120c1c']),10,90,!!GLOW[base(b.k)]);booms.push({x,y,t:0,s:.55});
@@ -153,12 +155,14 @@ function cleared(){packs++;cheerT=T+2.4;toast('Feld '+(L+1)+' geschafft! +1 Pack
 const RATE={knabber:.32,bohrer:.4,saeger:.45,sprenger:.4,blitzer:.5,hammer:1.5};
 function mk(t,sh=false){return{t,sh,x:BX+rnd(0,(COLS||12)*16-16),y:0,vy:0,st:'idle',tm:0,wait:rnd(0,1),cd:rnd(0,3),n:0,sp:rnd(16,34),dir:1,land:0,ph:rnd(0,9)}}
 const crumbs=[mk('knabber'),mk('knabber'),mk('knabber'),mk('knabber'),mk('bohrer'),mk('sprenger'),mk('blitzer')];
-function act(k){const c=colOf(k.x),r=top(c);if(r>=ROWS)return;const p=k.sh?2:1;const crit=Math.random()<.07;const m=crit?4:1;
+function act(k){const c=colOf(k.x),r=top(c);if(r>=ROWS)return;curK=k;k.blocked=0;try{act2(k,c,r)}finally{curK=null}}
+function act2(k,c,r){const p=k.sh?2:1;const crit=Math.random()<.07;const m=crit?4:1;
  if(crit)floats.push({x:BX+c*16+8,y:BY+r*16,t:0,txt:'KRIT',col:'#fff4b8'});
  if(k.t=='hammer'){const pw=(3+3*U.ham)*p*m;dmg(c,r,pw*2);for(let d=1;d<=U.ham;d++){dmg(c-d,r,pw*.6);dmg(c+d,r,pw*.6);dmg(c,r+d,pw*.6)}boom(BX+c*16+8,BY+r*16+8,.8+U.ham*.2)}
  else if(k.t=='bohrer'){for(let d=0;d<=U.drill;d++)dmg(c,r+d,p*m*(d?.7:1))}
  else if(k.t=='saeger'){dmg(c,r,p*m);for(let d=1;d<=U.saw;d++){dmg(c-d,top(c-d),p*m*.7);dmg(c+d,top(c+d),p*m*.7)}}
  else dmg(c,r,p*m)}
+function bad(k,c){const r=top(c);return r<ROWS&&k.bad&&k.bad.has(base(grid[c][r].k))}
 function special(k,dt){k.cd-=dt*U.spd;if(k.cd>0)return;
  if(k.t=='sprenger'){k.cd=rnd(2.5,4)/Math.sqrt(U.blast);const tc=Math.max(0,Math.min(COLS-1,colOf(k.x)+Math.round(rnd(-6,6))));bombs.push({sx:k.x+8,sy:k.y,x:k.x+8,y:k.y,tc,t:0,sh:k.sh})}
  else if(k.t=='blitzer'){k.cd=rnd(1.4,2.4);const all=[];for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)if(grid[c][r])all.push([c,r]);if(!all.length)return;let cur=pick(all);let from=[k.x+8,k.y+2];const pts=[];
@@ -166,11 +170,11 @@ function special(k,dt){k.cd-=dt*U.spd;if(k.cd>0)return;
   bolts.push({pts:pts.map(([a,b])=>{const s=[];for(let i=0;i<=6;i++){const p=i/6;s.push([a[0]+(b[0]-a[0])*p+(i%6?rnd(-5,5):0),a[1]+(b[1]-a[1])*p+(i%6?rnd(-5,5):0)])}return s}),t:0})}
  else k.cd=99}
 function stepCrumbs(dt){for(const k of crumbs){k.tm+=dt*U.spd;const c=colOf(k.x),ty=colY(c);
- if(k.st=='idle'){if(k.tm>k.wait){k.tm=0;if(top(c)>=ROWS||Math.random()<.4){k.st='walk';let tx=k.x+rnd(-1,1)*rnd(30,200);if(Math.random()<.3){let best=null;for(let cc=0;cc<COLS;cc++)if(top(cc)<ROWS&&(best==null||Math.random()<.3))best=cc;if(best!=null)tx=BX+best*16}k.tx=Math.max(BX,Math.min(BX+COLS*16-16,tx))}else{k.st='mine';k.n=0;k.max=(k.t=='hammer'?1:2)+(Math.random()*7|0)}}
+ if(k.st=='idle'){if(k.tm>k.wait){k.tm=0;if(top(c)>=ROWS||bad(k,c)||Math.random()<.4){k.st='walk';let tx=k.x+rnd(-1,1)*rnd(30,200);if(Math.random()<.3){let best=null;for(let cc=0;cc<COLS;cc++)if(top(cc)<ROWS&&!bad(k,cc)&&(best==null||Math.random()<.3))best=cc;if(best!=null)tx=BX+best*16}k.tx=Math.max(BX,Math.min(BX+COLS*16-16,tx))}else{k.st='mine';k.n=0;k.max=(k.t=='hammer'?1:2)+(Math.random()*7|0)}}
   if(k.st!='rest'&&(k.work=(k.work||0))>rnd(18,30)){k.st='rest';k.tm=0;k.work=0;k.restT=rnd(1.5,3)/U.rest}}
  else if(k.st=='rest'){if(k.tm>k.restT){k.st='idle';k.tm=0;k.wait=.1}}
  else if(k.st=='walk'){const d=k.tx-k.x;k.dir=Math.sign(d)||k.dir;k.x+=Math.sign(d)*Math.min(Math.abs(d),k.sp*U.spd*dt);if(Math.abs(d)<.5){k.st='idle';k.tm=0;k.wait=rnd(.1,1)}}
- else if(k.st=='mine'){if(k.tm>RATE[k.t]*rnd(.75,1.25)){k.tm=0;k.n++;k.work=(k.work||0)+1;k.hitT=T;act(k);if(k.n>=k.max||top(colOf(k.x))>=ROWS){k.st='idle';k.wait=rnd(0,.6)}}}
+ else if(k.st=='mine'){if(k.tm>RATE[k.t]*rnd(.75,1.25)){k.tm=0;k.n++;k.work=(k.work||0)+1;k.hitT=T;act(k);if(k.blocked){k.st='idle';k.tm=0;k.wait=rnd(.4,.8);k.lookT=T}else if(k.n>=k.max||top(colOf(k.x))>=ROWS){k.st='idle';k.wait=rnd(0,.6)}}}
  if(k.y<ty-.5){k.vy+=dt*600;k.y=Math.min(ty,k.y+k.vy*dt);if(k.y>=ty){k.land=T;if(k.vy>150)burst(k.x+8,k.y+15,['#7a6f9c','#564c75'],4,40);k.vy=0}}else if(k.y>ty+.5){k.y=Math.max(ty,k.y-dt*160)}else{k.y=ty;k.vy=0}
  if(k.sh&&Math.random()<dt*3)parts.push({x:k.x+rnd(0,16),y:k.y+rnd(0,14),vx:0,vy:-15,c:'#fff4b8',t:0,life:.6,s:1,glow:1});
  special(k,dt)}}
@@ -222,12 +226,13 @@ function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=f
   if(b.relic){spr(g,'relic',anim('relic',b.relic,T+c),x,y)}
   if(b.ultra){spr(g,'ultra',anim('ultra','shine',T),x+1,y+1)}
   if(f<.85)spr(g,'block_crack',f>.6?0:f>.4?1:f>.2?2:3,x,y);
-  if(T-b.hit<.07){g.fillStyle='rgba(246,236,255,.45)';g.fillRect(x,y,16,16)}}
+  if(T-b.lock<.5)spr(g,'block_lock',anim('block_lock','deny',T-b.lock),x,y);
+  else if(T-b.hit<.07){g.fillStyle='rgba(246,236,255,.45)';g.fillRect(x,y,16,16)}}
  // Tiefe: unten dunkler
  for(let r=0;r<ROWS;r++){g.fillStyle=`rgba(10,6,20,${.02+.55*(r/ROWS)**1.2})`;g.fillRect(BX,BY+r*16,COLS*16,16)}
  for(const t of torches)spr(g,'torch',anim('torch','burn',T+t.ph),t.x,t.y);
  for(const k of crumbs){const n=sname(k.t,k.sh);let f;
-  if(T<cheerT)f=anim(n,'cheer',T-cheerT+.6+k.ph*.05);else if(k.st=='rest')f=k.tm<.6?anim(n,'tired',k.tm):anim(n,'rest',k.tm);else if(k.st=='walk')f=anim(n,'walk',T*U.spd+k.ph);else if(k.st=='mine'){const A=S[n].animations.mine.frames;const p=Math.min(.999,(T-(k.hitT||T-.2))/(RATE[k.t]/U.spd));f=A[Math.floor((p+.6)%1*A.length)]}else f=anim(n,'idle',T+k.ph);
+  if(T<cheerT)f=anim(n,'cheer',T-cheerT+.6+k.ph*.05);else if(k.st=='rest')f=k.tm<.6?anim(n,'tired',k.tm):anim(n,'rest',k.tm);else if(k.lookT&&T-k.lookT<.9)f=anim(n,'look',T-k.lookT);else if(k.st=='walk')f=anim(n,'walk',T*U.spd+k.ph);else if(k.st=='mine'){const A=S[n].animations.mine.frames;const p=Math.min(.999,(T-(k.hitT||T-.2))/(RATE[k.t]/U.spd));f=A[Math.floor((p+.6)%1*A.length)]}else f=anim(n,'idle',T+k.ph);
   if(k.vy>40)f=fr(n,'fall');if(T-k.land<.1)f=2;
   if(k.dir<0){g.save();g.translate(k.x+16,0);g.scale(-1,1);spr(g,n,f,0,k.y);g.restore()}else spr(g,n,f,k.x,k.y)}
  for(const b of bombs)spr(g,'ball',fr('ball','bomb'),b.x-4,b.y-4);
@@ -245,10 +250,16 @@ function draw(){const g=cx;g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=f
  for(const f of flyers){const p=f.t/1.4;const y=f.y-p*40;g.globalAlpha=1-Math.max(0,p-.7)/.3;const s=1+Math.sin(p*Math.PI)*.8;g.save();g.translate(f.x,y);g.scale(s,s);if(f.k=='ultra')spr(g,'ultra',anim('ultra','shine',T),-7,-7);else spr(g,'relic',anim('relic',f.k,T*3),-8,-8);g.restore();g.globalAlpha=1}
  // Licht (additiv)
  g.globalCompositeOperation='lighter';
- for(const p of props){if(p.n=='lamp')glow(g,p.x+16,BY-23,40,'255,190,110',.45+.08*Math.sin(T*9+p.ph));if(p.n.startsWith('house')){glow(g,p.x+10,BY-14,26,'255,170,80',.35);if(p.n=='house_b')glow(g,p.x+16,BY-20,30,'255,170,80',.3)}}
+ for(const p of props){if(p.n=='lamp')glow(g,p.x+16,BY-23,40,'255,190,110',.45+.08*Math.sin(T*9+p.ph));if(p.n.startsWith('house')){glow(g,p.x+10,BY-14,26,'255,170,80',.35);if(p.n=='house_b')glow(g,p.x+16,BY-20,30,'255,170,80',.3)}
+  if(p.n=='tavern'){glow(g,p.x+12,BY-16,32,'255,170,80',.4);glow(g,p.x+30,BY-20,14,'255,200,110',.4)}
+  if(p.n=='smithy')glow(g,p.x+24,BY-9,30,'255,120,60',.5+.12*Math.sin(T*7+p.ph));
+  if(p.n=='campfire'){const fl=.6+.12*Math.sin(T*11+p.ph)+.08*Math.sin(T*27);glow(g,p.x+16,BY-6,52,'255,150,70',fl*.6);glow(g,p.x+16,BY-6,14,'255,230,160',fl*.7)}
+  if(p.n=='stall')glow(g,p.x+16,BY-12,26,'255,190,120',.25);
+  if(p.n=='shaft')glow(g,p.x+4,BY-12,20,'255,190,110',.5)}
  for(const t of torches){const fl=.5+.1*Math.sin(T*13+t.ph)+.06*Math.sin(T*31+t.ph);glow(g,t.x+4,t.y+4,46,'255,170,80',fl*.55);glow(g,t.x+4,t.y+4,12,'255,230,160',fl*.6)}
  for(const k of crumbs)glow(g,k.x+8,k.y+8,16,'255,190,120',.12);
  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){const b=grid[c][r];if(!b||b.giga&&(b.c!=c||b.r!=r))continue;const x=BX+c*16+8+(b.giga?8:0),y=BY+r*16+8+(b.giga?8:0);const pulse=.75+.25*Math.sin(T*3+c+r);
+  if(T-(b.lock||-9)<.5)glow(g,x,y,24,'255,74,90',.6*(1-(T-b.lock)/.5));
   if(b.relic)glow(g,x,y,26,'255,208,77',.5*pulse);if(b.ultra)glow(g,x,y,26,'63,240,220',.55*pulse);
   const k=base(b.k);if(GLOW[k]&&(b.giga||b.k.endsWith('_rich')||k=='core'||k=='laser'))glow(g,x,y,b.giga?30:18,GLOW[k],.22*pulse)}
  for(const p of pegs)if(p.lit>0||p.bonus)glow(g,p.x+3,p.y+3,p.lit>0?12:7,p.bonus?'63,240,220':'255,208,77',p.lit>0?.6:.18);
@@ -285,6 +296,7 @@ const UPS=[
 {g:'Krümel',id:'dmg',n:'Schärfere Zähne',d:'Alle Treffer +30 %',c:25,o:'stone',f:()=>U.dmg*=1.3},
 {g:'Krümel',id:'spd',n:'Zuckerschub',d:'Arbeiter +15 % schneller',c:40,o:'stone',f:()=>U.spd*=1.15},
 {g:'Krümel',id:'rest',n:'Kakaopause',d:'Arbeiter ruhen 30 % kürzer',c:30,o:'stone',f:()=>U.rest*=1.43},
+{g:'Krümel',id:'pick',n:'Härtere Spitzen',d:'Knacken Obsidian, danach Magma',c:20,o:'crystal',f:()=>{U.pick++;for(const k of crumbs)k.bad=null;toast(U.pick==1?'Obsidian geht jetzt!':'Magma geht jetzt!')}},
 {g:'Krümel',id:'auto',n:'Hammer-Automatik',d:'Haut 2× pro Sekunde für dich',c:60,o:'stone',f:()=>U.auto++},
 {g:'Spezial',id:'drill',n:'Bohrtiefe',d:'Bohrer trifft 1 Block tiefer',c:12,o:'copper',f:()=>U.drill++,need:'bohrer'},
 {g:'Spezial',id:'saw',n:'Sägebreite',d:'Säger trifft 1 Spalte weiter',c:12,o:'copper',f:()=>U.saw++,need:'saeger'},
@@ -350,7 +362,7 @@ function drawCards(){for(const c of cards){const w=c.dataset.w,sh=!!c.dataset.sh
 // ---------------- Start
 let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);spring(dt);if(!sG.hidden)draw();else{stepPack(dt);drawPack()}drawCards();acc+=dt;if(acc>.25){acc=0;refresh()}requestAnimationFrame(loop)}
-window._dbg=()=>({L,total,balls:balls.length,ore:{...ore},crumbs:crumbs.length,pk:PK.st});window._clear=()=>{for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)dmg(c,r,1e6)};
+window._dbg=()=>({L,total,balls:balls.length,ore:{...ore},crumbs:crumbs.length,pk:PK.st});window._clear=()=>{for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)dmg(c,r,1e6)};window._hard=()=>{for(let c=0;c<COLS;c++){const r=top(c);if(r<ROWS&&!grid[c][r].giga){grid[c][r].k="obsidian";grid[c][r].v=0;grid[c][r].hp=grid[c][r].max=18}}};window._pick=()=>{U.pick++;for(const k of crumbs)k.bad=null};window._bad=()=>crumbs.map(k=>k.bad?[...k.bad].join():"-").join(" ");
 Promise.all(Object.values(im).map(i=>i.decode().catch(()=>{}))).then(()=>{build();renderUps();size();fitView();requestAnimationFrame(loop)});
 }
 </script>

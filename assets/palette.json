@@ -109,5 +109,7 @@
   "hill": "#241a3c",
   "hill_hi": "#30254f",
   "mount": "#1b1430",
-  "mount_hi": "#3b3266"
+  "mount_hi": "#3b3266",
+  "deny": "#ff4a5a",
+  "deny_hi": "#ffb0b6"
 }

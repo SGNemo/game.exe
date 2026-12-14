@@ -934,7 +934,7 @@
       "file": "sprites/env.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 15,
+      "frames": 25,
       "animations": {
         "house_a": {
           "frames": [
@@ -1016,6 +1016,68 @@
             14
           ],
           "fps": 4
+        },
+        "tavern": {
+          "frames": [
+            15
+          ],
+          "fps": 1
+        },
+        "smithy": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "stall": {
+          "frames": [
+            17
+          ],
+          "fps": 1
+        },
+        "campfire": {
+          "frames": [
+            18,
+            19,
+            20,
+            21
+          ],
+          "fps": 9
+        },
+        "shaft": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "barrel": {
+          "frames": [
+            23
+          ],
+          "fps": 1
+        },
+        "crate": {
+          "frames": [
+            24
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "block_lock": {
+      "file": "sprites/block_lock.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 3,
+      "animations": {
+        "deny": {
+          "frames": [
+            0,
+            0,
+            1,
+            2
+          ],
+          "fps": 10
         }
       }
     },

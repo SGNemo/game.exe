@@ -134,6 +134,8 @@ PALETTE = {
     "hill_hi": "#30254f",
     "mount": "#1b1430",
     "mount_hi": "#3b3266",
+    "deny": "#ff4a5a",
+    "deny_hi": "#ffb0b6",
 }
 
 def rgba(name):
@@ -720,6 +722,25 @@ def make_cracks():
     return strip(frames)
 
 
+# ---------------------------------------------------------------- "Zu hart"-Overlay 16x16
+def make_lock():
+    frames = []
+    lock = from_grid([".kkk.", "k...k", "kkkkk", "kwwwk", "kwkwk", "kwwwk", "kkkkk"], {"k": "outline", "w": "deny_hi"})
+    for a in (1.0, .65, .3):
+        img = Image.new("RGBA", (16, 16), CLEAR)
+        r, g, b, _ = rgba("deny")
+        for i in range(16):
+            for (x, y) in [(i, 0), (i, 15), (0, i), (15, i)]:
+                img.putpixel((x, y), (r, g, b, int(255 * a)))
+            for (x, y) in [(i, 1), (i, 14), (1, i), (14, i)]:
+                if 0 < i < 15:
+                    img.putpixel((x, y), (r, g, b, int(110 * a)))
+        if a > .5:
+            img.alpha_composite(lock, (5, 4))
+        frames.append(img)
+    return strip(frames), {"deny": {"frames": [0, 0, 1, 2], "fps": 10}}
+
+
 # ---------------------------------------------------------------- Fackel 8x16
 def make_torch():
     frames = []
@@ -1218,15 +1239,133 @@ def small_props():
     return well, fence, sign, bench, smokes
 
 
+def tavern():
+    img = house("roof2", two=True)
+    K = rgba("outline")
+    # Haengeschild mit Krug
+    rect(img, 24, 14, 31, 14, K)
+    rect(img, 25, 15, 31, 21, K); rect(img, 26, 16, 30, 20, rgba("wood"))
+    mug = from_grid(["kkk.", "kgkk", "kgk.", "kkk."], {"k": "outline", "g": "gold"})
+    img.alpha_composite(mug, (27, 16))
+    # Fass vor der Tuer
+    rect(img, 0, 25, 4, 31, K); rect(img, 1, 26, 3, 30, rgba("wood"))
+    rect(img, 1, 28, 3, 28, rgba("metal_lo"))
+    return img
+
+
+def smithy():
+    img = Image.new("RGBA", (32, 32), CLEAR)
+    K = rgba("outline")
+    # offene Werkstatt: Pfosten + Dach
+    for i, y in enumerate(range(6, 14)):
+        rect(img, 1 + i, y, 30 - i, y, K if i in (0, 7) else rgba("stone_lo" if i % 2 else "stone"))
+    rect(img, 1, 13, 30, 13, K)
+    rect(img, 3, 14, 4, 31, K); rect(img, 27, 14, 28, 31, K)
+    rect(img, 5, 14, 26, 31, rgba("wall_lo"))
+    # Esse mit Glut
+    rect(img, 18, 18, 26, 31, K); rect(img, 19, 19, 25, 31, rgba("stone_lo"))
+    rect(img, 20, 22, 24, 25, rgba("torch")); rect(img, 21, 23, 23, 24, rgba("torch_hi"))
+    rect(img, 21, 1, 24, 6, K); rect(img, 22, 2, 23, 6, rgba("stone_lo"))
+    # Amboss
+    anvil = from_grid(["kkkkkkk", "kmmmmmk", ".kkmkk.", "..kmk..", ".kkkkk."], {"k": "outline", "m": "metal"})
+    img.alpha_composite(anvil, (7, 25))
+    img.putpixel((9, 24), rgba("spark")); img.putpixel((11, 22), rgba("torch_hi"))
+    return img
+
+
+def stall():
+    img = Image.new("RGBA", (32, 32), CLEAR)
+    K = rgba("outline")
+    for x in range(2, 30):  # gestreifte Markise
+        for y in range(10, 15):
+            img.putpixel((x, y), rgba("blossom") if (x // 3) % 2 else rgba("pearl"))
+        img.putpixel((x, 15 + (x % 3 == 0)), K)
+    rect(img, 2, 9, 29, 9, K)
+    rect(img, 3, 16, 4, 31, K); rect(img, 27, 16, 28, 31, K)
+    rect(img, 4, 23, 27, 31, K); rect(img, 5, 24, 26, 30, rgba("wood"))
+    rect(img, 5, 26, 26, 26, rgba("wood_lo"))
+    for (x, c) in [(6, "clay"), (9, "moss"), (12, "gold"), (16, "clay"), (19, "pink"), (22, "moss")]:  # Obst/Waren
+        rect(img, x, 21, x + 2, 22, rgba(c)); img.putpixel((x, 21), rgba("white"))
+    return img
+
+
+def campfire():
+    frames = []
+    flames = [["...y....", "..yYy...", ".yYWYy..", ".yYWWy..", "..oYo..."],
+              ["....y...", "..yYy...", "..yWYy..", ".yYWWy..", "..oYo..."],
+              ["..y.....", "..yYy.y.", ".yYWYy..", ".yYWYy..", "..oYYo.."],
+              ["...y....", "...Yy...", ".yYWWy..", ".yYWYy..", "..oYo..."]]
+    for fl in flames:
+        img = Image.new("RGBA", (32, 32), CLEAR)
+        img.alpha_composite(from_grid(fl, {"y": "torch", "Y": "torch_hi", "W": "white", "o": "torch_lo"}), (12, 21))
+        logs = from_grid(["k.kkkkkk.k", "kwkwwwwkwk", ".kkkkkkkk."], {"k": "outline", "w": "wood"})
+        img.alpha_composite(logs, (11, 26))
+        for (x, c) in [(8, "stone_lo"), (10, "stone"), (21, "stone"), (23, "stone_lo")]:
+            rect(img, x, 29, x + 1, 30, rgba(c)); img.putpixel((x, 31), rgba("outline")); img.putpixel((x + 1, 31), rgba("outline"))
+        # Holzklotz zum Sitzen
+        rect(img, 1, 27, 6, 31, rgba("outline")); rect(img, 2, 28, 5, 30, rgba("wood"))
+        frames.append(img)
+    return frames
+
+
+def shaft():
+    img = Image.new("RGBA", (32, 32), CLEAR)
+    K = rgba("outline")
+    # Schachtoeffnung
+    rect(img, 8, 26, 23, 31, K); rect(img, 9, 27, 22, 31, rgba("bg"))
+    rect(img, 8, 25, 23, 25, rgba("wood")); rect(img, 8, 24, 23, 24, K)
+    # Foerderturm (A-Gestell), dicke Holzbeine
+    for i in range(21):
+        y = 24 - i
+        for side in (0, 1):
+            x = 5 + i // 3 if side == 0 else 24 - i // 3
+            img.putpixel((x, y), K); img.putpixel((x + 3, y), K)
+            img.putpixel((x + 1, y), rgba("wood")); img.putpixel((x + 2, y), rgba("wood_lo"))
+    for yy in (14, 20):
+        rect(img, 7, yy - 1, 24, yy + 1, K); rect(img, 8, yy, 23, yy, rgba("wood"))
+    # Bretter-Rand um die Oeffnung
+    rect(img, 6, 24, 25, 26, K); rect(img, 7, 25, 24, 25, rgba("wood"))
+    for x in (9, 14, 19):
+        img.putpixel((x, 25), rgba("wood_lo"))
+    # Rad
+    wheel = from_grid(["..kkkk..", ".k.mm.k.", "k.kmmk.k", "kmmkkmmk", "kmmkkmmk", "k.kmmk.k", ".k.mm.k.", "..kkkk.."],
+                      {"k": "outline", "m": "metal"})
+    img.alpha_composite(wheel, (12, 1))
+    # Seil + Laterne
+    rect(img, 15, 9, 15, 26, rgba("pale_lo"))
+    rect(img, 2, 17, 5, 22, K); rect(img, 3, 18, 4, 19, rgba("torch_hi")); rect(img, 3, 20, 4, 21, rgba("torch"))
+    rect(img, 3, 16, 4, 16, K)
+    return img
+
+
+def barrel_crate():
+    K = rgba("outline")
+    b = Image.new("RGBA", (32, 32), CLEAR)
+    for (x0, h) in [(6, 10), (16, 12)]:
+        rect(b, x0, 31 - h, x0 + 8, 31, K); rect(b, x0 + 1, 32 - h, x0 + 7, 31, rgba("wood"))
+        rect(b, x0 + 1, 31 - h + 3, x0 + 7, 31 - h + 3, rgba("metal_lo")); rect(b, x0 + 1, 28, x0 + 7, 28, rgba("metal_lo"))
+        rect(b, x0 + 2, 32 - h, x0 + 2, 30, rgba("toast_hi"))
+    c = Image.new("RGBA", (32, 32), CLEAR)
+    for (x0, y0, n) in [(4, 21, 10), (15, 19, 12), (9, 13, 8)]:
+        rect(c, x0, y0, x0 + n, y0 + n if y0 + n < 32 else 31, K)
+        rect(c, x0 + 1, y0 + 1, x0 + n - 1, min(30, y0 + n - 1), rgba("toast"))
+        for i in range(1, n - 1):
+            if y0 + i < 31:
+                c.putpixel((x0 + i, y0 + i), rgba("toast_lo")); c.putpixel((x0 + n - i, y0 + i), rgba("toast_lo"))
+    return b, c
+
+
 def make_env():
     well, fence, sign, bench, smokes = small_props()
+    barrels, crates = barrel_crate()
     items = [("house_a", [house("roof")]), ("house_b", [house("roof2", two=True)]), ("house_c", [house("roof", shop=True)]),
              ("tree", [tree("pine")]), ("tree_round", [tree("round")]), ("tree_blossom", [tree("blossom")]),
              ("lamp", [lamp(True), lamp(False)]), ("well", [well]), ("fence", [fence]), ("sign", [sign]),
-             ("bench", [bench]), ("smoke", smokes)]
+             ("bench", [bench]), ("smoke", smokes), ("tavern", [tavern()]), ("smithy", [smithy()]),
+             ("stall", [stall()]), ("campfire", campfire()), ("shaft", [shaft()]), ("barrel", [barrels]), ("crate", [crates])]
     frames, anims = [], {}
     for name, fs in items:
-        anims[name] = {"frames": list(range(len(frames), len(frames) + len(fs))), "fps": 6 if name == "lamp" else 4 if name == "smoke" else 1}
+        anims[name] = {"frames": list(range(len(frames), len(frames) + len(fs))), "fps": {"lamp": 6, "smoke": 4, "campfire": 9}.get(name, 1)}
         frames += fs
     anims["lamp"]["frames"] = [anims["lamp"]["frames"][0]] * 7 + [anims["lamp"]["frames"][1]]
     return strip(frames), anims
@@ -1307,6 +1446,7 @@ def main():
         "torch": (make_torch()[0], 8, 16, make_torch()[1]),
         "rays": (make_rays()[0], 48, 48, make_rays()[1]),
         "env": (make_env()[0], 32, 32, make_env()[1]),
+        "block_lock": (make_lock()[0], 16, 16, make_lock()[1]),
         "village": (make_village()[0], 320, 96, make_village()[1]),
         "ore": (make_ores(ores), 8, 8, named(ores)),
         "pack": (pack_img, 32, 44, pack_anims),
