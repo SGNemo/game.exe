@@ -11,13 +11,16 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 
 | Datei | Frame | Animationen / Varianten |
 |---|---|---|
-| krumel.png | 16×16 | idle, hop, mine (Knabberer) |
-| krumel_bohrer/saeger/sprenger/blitzer/hammer.png | 16×16 | idle, hop, mine |
-| block.png | 16×16 | stone, copper, crystal, stardust, core, gold, bomb, shard |
+| krumel.png, krumel_<art>.png | 16×16 | idle, walk, hop, mine (Arten: bohrer, saeger, sprenger, blitzer, hammer) |
+| krumel_shiny.png, krumel_<art>_shiny.png | 16×16 | wie oben, Perlmutt-Teig mit Glitzer |
+| block.png | 16×16 | stone, copper, crystal, stardust, core, gold, bomb, shard, hardstone, obsidian, treasure, ultra |
 | block_crack.png | 16×16 | crack (3 Stufen, Overlay) |
 | ball.png | 8×8 | wie block |
-| peg.png | 6×6 | normal, lit |
-| ore.png | 8×8 | stone, copper, crystal, stardust, shard |
+| peg.png | 6×6 | normal, lit, bonus, bonus_lit |
+| ore.png | 8×8 | stone, copper, crystal, stardust, shard, relic, ultra |
+| relic.png | 12×12 | chest, fossil, gear (Fundstücke) |
+| ultra.png | 10×10 | shine (Ultra-Punkt, 4 Frames) |
+| explosion.png | 24×24 | boom (6 Frames) |
 | pack.png | 32×44 | closed, tear, open, opening |
 | card_frame.png | 40×56 | common, rare, epic, legendary |
 

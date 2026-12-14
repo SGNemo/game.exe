@@ -8,6 +8,15 @@
       "frameH": 16,
       "frames": 7,
       "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
         "idle": {
           "frames": [
             0,
@@ -45,7 +54,7 @@
       "file": "sprites/block.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 8,
+      "frames": 12,
       "animations": {
         "stone": {
           "frames": [
@@ -92,6 +101,30 @@
         "shard": {
           "frames": [
             7
+          ],
+          "fps": 1
+        },
+        "hardstone": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "obsidian": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "treasure": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            11
           ],
           "fps": 1
         }
@@ -117,7 +150,7 @@
       "file": "sprites/ball.png",
       "frameW": 8,
       "frameH": 8,
-      "frames": 8,
+      "frames": 12,
       "animations": {
         "stone": {
           "frames": [
@@ -166,6 +199,30 @@
             7
           ],
           "fps": 1
+        },
+        "hardstone": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "obsidian": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "treasure": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            11
+          ],
+          "fps": 1
         }
       }
     },
@@ -173,7 +230,7 @@
       "file": "sprites/peg.png",
       "frameW": 6,
       "frameH": 6,
-      "frames": 2,
+      "frames": 4,
       "animations": {
         "normal": {
           "frames": [
@@ -186,6 +243,80 @@
             1
           ],
           "fps": 1
+        },
+        "bonus": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "bonus_lit": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "relic": {
+      "file": "sprites/relic.png",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 3,
+      "animations": {
+        "chest": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "fossil": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "gear": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "ultra": {
+      "file": "sprites/ultra.png",
+      "frameW": 10,
+      "frameH": 10,
+      "frames": 4,
+      "animations": {
+        "shine": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "explosion": {
+      "file": "sprites/explosion.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 6,
+      "animations": {
+        "boom": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 18
         }
       }
     },
@@ -193,7 +324,7 @@
       "file": "sprites/ore.png",
       "frameW": 8,
       "frameH": 8,
-      "frames": 5,
+      "frames": 7,
       "animations": {
         "stone": {
           "frames": [
@@ -222,6 +353,18 @@
         "shard": {
           "frames": [
             4
+          ],
+          "fps": 1
+        },
+        "relic": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "ultra": {
+          "frames": [
+            6
           ],
           "fps": 1
         }
@@ -299,6 +442,15 @@
       "frameH": 16,
       "frames": 7,
       "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
         "idle": {
           "frames": [
             0,
@@ -338,6 +490,15 @@
       "frameH": 16,
       "frames": 7,
       "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
         "idle": {
           "frames": [
             0,
@@ -377,6 +538,15 @@
       "frameH": 16,
       "frames": 7,
       "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
         "idle": {
           "frames": [
             0,
@@ -416,6 +586,15 @@
       "frameH": 16,
       "frames": 7,
       "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
         "idle": {
           "frames": [
             0,
@@ -455,6 +634,303 @@
       "frameH": 16,
       "frames": 7,
       "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_shiny": {
+      "file": "sprites/krumel_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_bohrer_shiny": {
+      "file": "sprites/krumel_bohrer_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_saeger_shiny": {
+      "file": "sprites/krumel_saeger_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_sprenger_shiny": {
+      "file": "sprites/krumel_sprenger_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_blitzer_shiny": {
+      "file": "sprites/krumel_blitzer_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
+        "idle": {
+          "frames": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "fps": 6
+        },
+        "hop": {
+          "frames": [
+            2,
+            3,
+            4,
+            3,
+            2,
+            0
+          ],
+          "fps": 12
+        },
+        "mine": {
+          "frames": [
+            6,
+            5
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "krumel_hammer_shiny": {
+      "file": "sprites/krumel_hammer_shiny.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 7,
+      "animations": {
+        "walk": {
+          "frames": [
+            0,
+            6,
+            0,
+            2
+          ],
+          "fps": 8
+        },
         "idle": {
           "frames": [
             0,

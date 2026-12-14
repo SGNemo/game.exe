@@ -57,5 +57,9 @@
   "sky_hi": "#b5c8d6",
   "sky": "#7c97ab",
   "sky_lo": "#566c80",
-  "spark": "#f0e2a0"
+  "spark": "#f0e2a0",
+  "pearl_hi": "#f6f1e4",
+  "pearl": "#d8cbe6",
+  "pearl_lo": "#a693c2",
+  "smoke": "#4a4d58"
 }

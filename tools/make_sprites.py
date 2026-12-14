@@ -76,6 +76,10 @@ PALETTE = {
     "sky": "#7c97ab",
     "sky_lo": "#566c80",
     "spark": "#f0e2a0",
+    "pearl_hi": "#f6f1e4",
+    "pearl": "#d8cbe6",
+    "pearl_lo": "#a693c2",
+    "smoke": "#4a4d58",
 }
 
 def rgba(name):
@@ -95,6 +99,8 @@ RAMPS = {
     "pink": ("pink_hi", "pink", "pink_lo", "pink_dk"),
     "dark": ("stone_lo", "stone_dk", "night", "outline"),
     "toast": ("toast_hi", "toast", "toast_lo", "outline"),
+    "hard": ("stone", "stone_lo", "stone_dk", "outline"),
+    "obsidian": ("violet_lo", "violet_dk", "night", "outline"),
 }
 GEMS = {  # (glanz, mittel, schatten)
     "stone": ("stone_hi", "stone", "stone_lo"),
@@ -166,6 +172,7 @@ BODIES = {  # Teigsorte je Arbeiter: (hell, mittel, dunkel)
     "choco": ("choco_hi", "choco", "choco_lo"),
     "sage": ("sage_hi", "sage", "sage_lo"),
     "dusk": ("dusk_hi", "dusk", "dusk_lo"),
+    "pearl": ("pearl_hi", "pearl", "pearl_lo"),
 }
 # Huete/Werkzeuge: unterste Zeile liegt auf der obersten Umrisszeile des Koerpers.
 HATS = {
@@ -233,7 +240,7 @@ def add_hat(frame, hat):
     return out
 
 
-def make_worker(body, hat):
+def make_worker(body, hat, shiny=False):
     stretch = CRUMB[:5] + [CRUMB[6]] + CRUMB[5:]
     frames = [
         frame16(body_img(CRUMB, body)),                         # 0 normal
@@ -245,7 +252,14 @@ def make_worker(body, hat):
         frame16(body_img(CRUMB, body), -1),                     # 6 ausholen
     ]
     frames = [add_hat(f, hat) for f in frames]
+    if shiny:
+        spots = [[(1, 6), (14, 9)], [(2, 4)], [(13, 5), (1, 11)], [(14, 3)], [(1, 5), (13, 10)], [(2, 9)], [(14, 7)]]
+        for f, pts in zip(frames, spots):
+            for (x, y) in pts:
+                if f.getpixel((x, y))[3] == 0:
+                    f.putpixel((x, y), rgba("spark"))
     return strip(frames), {
+        "walk": {"frames": [0, 6, 0, 2], "fps": 8},
         "idle": {"frames": [0, 0, 0, 0, 0, 0, 1, 0], "fps": 6},
         "hop": {"frames": [2, 3, 4, 3, 2, 0], "fps": 12},
         "mine": {"frames": [6, 5], "fps": 8},
@@ -290,6 +304,27 @@ def sparkle(img, x, y, c, center):
 def block_variant(name):
     if name == "stone":
         return block("stone")
+    if name == "treasure":
+        img = block("hard")
+        chest = from_grid(RELICS["chest"][0], RELICS["chest"][1])
+        img.alpha_composite(chest, (2, 3))
+        return img
+    if name == "ultra":
+        img = block("obsidian")
+        gem = from_grid(ULTRA, {"k": "outline", "w": "white", "a": "pearl_hi", "b": "pearl", "c": "violet"})
+        img.alpha_composite(gem, (3, 3))
+        return img
+    if name == "hardstone":
+        img = block("hard")
+        for (x, y) in [(3, 3), (12, 3), (3, 12), (12, 12)]:  # Nieten
+            img.putpixel((x, y), rgba("stone_hi")); img.putpixel((x + 1, y + 1), rgba("outline"))
+        return img
+    if name == "obsidian":
+        img = block("obsidian")
+        for (x, y) in [(4, 4), (5, 5), (6, 6), (10, 9), (11, 10), (9, 12)]:
+            img.putpixel((x, y), rgba("violet"))
+        img.putpixel((4, 3), rgba("violet_hi"))
+        return img
     if name in ("copper", "crystal", "gold"):
         img = block("stone")
         gem = {"copper": "copper", "crystal": "crystal", "gold": "gold"}[name]
@@ -358,7 +393,7 @@ BALL = [
 ]
 
 
-BALL_RAMP = {"stone": "stone", "copper": "clay", "crystal": "teal", "stardust": "violet",
+BALL_RAMP = {"treasure": "hard", "ultra": "obsidian", "hardstone": "hard", "obsidian": "obsidian", "stone": "stone", "copper": "clay", "crystal": "teal", "stardust": "violet",
              "core": "pink", "gold": "gold", "bomb": "dark", "shard": "pink"}
 
 
@@ -385,7 +420,9 @@ PEG = [
 def make_pegs():
     normal = from_grid(PEG, {"k": "outline", "w": "white", "h": "metal_hi", "m": "metal", "l": "metal_lo"})
     lit = from_grid(PEG, {"k": "outline", "w": "white", "h": "white", "m": "gold_hi", "l": "gold"})
-    return strip([normal, lit])
+    bonus = from_grid(PEG, {"k": "outline", "w": "white", "h": "teal_hi", "m": "teal", "l": "teal_lo"})
+    bonus_lit = from_grid(PEG, {"k": "outline", "w": "white", "h": "white", "m": "teal_hi", "l": "teal"})
+    return strip([normal, lit, bonus, bonus_lit])
 
 
 # ---------------------------------------------------------------- Erz 8x8
@@ -401,9 +438,20 @@ ORE = [
 ]
 
 
+ORE_EXTRA = {
+    "relic": (["........", ".kkkkkk.", "kgggggGk", "kkkkkkkk", "kbbkykbk", "kbbkkkbk", "kBBBBBBk", "kkkkkkkk"],
+              {"k": "outline", "g": "clay", "G": "clay_lo", "b": "clay_hi", "B": "clay_lo", "y": "gold_hi"}),
+    "ultra": (["...kk...", "..kwak..", ".kwaabk.", "kwaaabbk", "kaabbbck", ".kabbck.", "..kbck..", "...kk..."],
+              {"k": "outline", "w": "white", "a": "pearl_hi", "b": "pearl", "c": "violet"}),
+}
+
+
 def make_ores(order):
     frames = []
     for name in order:
+        if name in ORE_EXTRA:
+            frames.append(from_grid(*ORE_EXTRA[name]))
+            continue
         hi, mid, lo = GEMS[name]
         frames.append(from_grid(ORE, {"k": "outline", "w": "white", "h": hi, "m": mid, "l": lo}))
     return strip(frames)
@@ -540,14 +588,71 @@ def make_cards(order):
 
 
 # ---------------------------------------------------------------- Ausgabe
+# ---------------------------------------------------------------- Schaetze 12x12
+RELICS = {
+    "chest": (["............", "...kkkkkk...", "..kgGGGGgk..", ".kgggggggGk.", ".kkkkkkkkkk.",
+               ".kbbbkybbbk.", ".kbBbkkbBbk.", ".kbBbbbbBbk.", ".kBBBBBBBBk.", ".kkkkkkkkkk.",
+               "............", "............"],
+              {"k": "outline", "g": "clay", "G": "clay_lo", "b": "clay_hi", "B": "clay_lo", "y": "gold_hi"}),
+    "fossil": (["............", "....kkkk....", "..kkhhhhkk..", ".khhhkhhhhk.", ".khhhkhhhhk.",
+                "khhhhhhkhhhk", "khkhhhhhhhhk", "khhhhhkhhhhk", ".khhhhhhhhk.", "..kkhhhhkk..",
+                "....kkkk....", "............"],
+               {"k": "outline", "h": "paper"}),
+    "gear": (["....k..k....", "...kmkkmk...", "..kmmmmmmk..", ".kmmmllmmmk.", "kmmmlkklmmmk",
+              ".kmmlkklmmk.", ".kmmlkklmmk.", "kmmmllllmmmk", ".kmmmmmmmmk.", "..kmmmmmmk..",
+              "...kmkkmk...", "....k..k...."],
+             {"k": "outline", "m": "gold", "l": "gold_lo"}),
+}
+
+
+def make_relics():
+    return strip([from_grid(r, k) for r, k in RELICS.values()]), named(list(RELICS))
+
+
+# ---------------------------------------------------------------- Ultra-Punkt 10x10
+ULTRA = ["....kk....", "...kwak...", "..kwaabk..", ".kwaaabbk.", "kwaaaabbbk",
+         "kaaaabbbck", ".kabbbcck.", "..kbbcck..", "...kcck...", "....kk...."]
+
+
+def make_ultra():
+    frames = []
+    shifts = [("pearl_hi", "pearl", "violet", "violet_lo"), ("white", "pearl_hi", "pearl", "violet"),
+              ("pearl_hi", "teal_hi", "pearl", "violet_lo"), ("pearl", "pearl_hi", "teal_hi", "violet")]
+    for w, a, b, c in shifts:
+        frames.append(from_grid(ULTRA, {"k": "outline", "w": w, "a": a, "b": b, "c": c}))
+    return strip(frames), {"shine": {"frames": [0, 1, 2, 3], "fps": 6}}
+
+
+# ---------------------------------------------------------------- Explosion 24x24
+def make_boom():
+    import math
+    frames = []
+    steps = [(3, "white", None), (6, "spark", "white"), (8, "gold", "spark"), (10, "clay", "gold"),
+             (10, "smoke", "clay"), (11, None, "smoke")]
+    for i, (r, fill, inner) in enumerate(steps):
+        img = Image.new("RGBA", (24, 24), CLEAR)
+        for y in range(24):
+            for x in range(24):
+                d = math.hypot(x - 11.5, y - 11.5)
+                wob = 0.8 * math.sin(math.atan2(y - 11.5, x - 11.5) * 5 + i)
+                if fill and d < r + wob:
+                    img.putpixel((x, y), rgba(fill))
+                if inner and d < (r + wob) * 0.55:
+                    img.putpixel((x, y), rgba(inner))
+                if i == 5 and r - 1.5 < d + wob < r and (x + y) % 3:
+                    img.putpixel((x, y), rgba("smoke"))
+        frames.append(img)
+    return strip(frames), {"boom": {"frames": list(range(6)), "fps": 18}}
+
+
 def named(names, fps=1):
     return {n: {"frames": [i], "fps": fps} for i, n in enumerate(names)}
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    blocks = ["stone", "copper", "crystal", "stardust", "core", "gold", "bomb", "shard"]
-    ores = ["stone", "copper", "crystal", "stardust", "shard"]
+    blocks = ["stone", "copper", "crystal", "stardust", "core", "gold", "bomb", "shard", "hardstone", "obsidian", "treasure", "ultra"]
+    ores = ["stone", "copper", "crystal", "stardust", "shard", "relic", "ultra"]
     rarities = ["common", "rare", "epic", "legendary"]
     packs = ["closed", "tear", "open"]
 
@@ -559,7 +664,10 @@ def main():
         "block": (strip([block_variant(b) for b in blocks]), 16, 16, named(blocks)),
         "block_crack": (make_cracks(), 16, 16, {"crack": {"frames": [0, 1, 2], "fps": 1}}),
         "ball": (make_balls(blocks), 8, 8, named(blocks)),
-        "peg": (make_pegs(), 6, 6, named(["normal", "lit"])),
+        "peg": (make_pegs(), 6, 6, named(["normal", "lit", "bonus", "bonus_lit"])),
+        "relic": (make_relics()[0], 12, 12, make_relics()[1]),
+        "ultra": (make_ultra()[0], 10, 10, make_ultra()[1]),
+        "explosion": (make_boom()[0], 24, 24, make_boom()[1]),
         "ore": (make_ores(ores), 8, 8, named(ores)),
         "pack": (make_pack(), 32, 44, pack_anims),
         "card_frame": (make_cards(rarities), 40, 56, named(rarities)),
@@ -569,6 +677,9 @@ def main():
             continue
         img, anims = make_worker(body, hat)
         sheets[f"krumel_{w}"] = (img, 16, 16, anims)
+    for w, (body, hat, rarity, ability) in WORKERS.items():
+        img, anims = make_worker("pearl", hat, shiny=True)
+        sheets[("krumel" if w == "knabber" else f"krumel_{w}") + "_shiny"] = (img, 16, 16, anims)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
