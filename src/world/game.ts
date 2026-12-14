@@ -1535,8 +1535,19 @@ export class Game {
   /** Zu harter Block wurde getroffen: rotes Aufleuchten mit Schloss. */
   private drawDeny(ctx: CanvasRenderingContext2D, x: number, y: number, v: number) {
     const p = 1 - v / 0.6;
-    if (hasSheet('block_lock') && hasAnim('block_lock', 'deny')) { drawSprite(ctx, 'block_lock', 'deny', 0, x, y, { frame: Math.floor(p * 8) }); return; }
     const a = Math.sin(p * Math.PI);
+    if (hasSheet('block_lock') && hasAnim('block_lock', 'deny')) {
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 16);
+      g.addColorStop(0, `rgba(255,74,90,${0.5 * a})`);
+      g.addColorStop(1, 'rgba(255,74,90,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 16, y - 16, 32, 32);
+      ctx.globalCompositeOperation = 'source-over';
+      const n = sheets.block_lock.animations.deny.frames.length;
+      drawSprite(ctx, 'block_lock', 'deny', 0, x, y, { frame: Math.min(n - 1, Math.floor(p * n)) });
+      return;
+    }
     ctx.fillStyle = `rgba(255,60,100,${0.35 * a})`;
     ctx.fillRect(x - 8, y - 8, 16, 16);
     ctx.strokeStyle = `rgba(255,110,140,${a})`;
