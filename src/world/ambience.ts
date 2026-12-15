@@ -5,7 +5,7 @@
 import type { Game } from './game';
 import { BLOCK, GROUND_Y } from './field';
 import { dayPhase, daylight, twilight } from './sky';
-import { glow } from './glow';
+import { glow, glowCone, glowPx } from './glow';
 import { FX } from './fx';
 import { drawSprite, hasAnim } from '../assets';
 import type { AmbMix } from '../ambsound';
@@ -291,6 +291,7 @@ export class Ambience {
           const ly = def.hang ? T + 9 : T + BLOCK - 5;
           this.rest.push({ x: L + ox, y: ly, kind, light: def.light });
           this.lights.push([L + ox, ly, def.light * 1.6]);
+          glowPx(ctx, L + ox, ly, def.light * 0.45, kind === 'firefly_jar' ? 'moss' : kind === 'mushroom_lamp' ? 'cool' : 'warm', 0.3); // Runde 12: kleine Lichtinsel
         }
       }
     }
@@ -397,7 +398,11 @@ export class Ambience {
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
       glow(d, x, y - 4, 52 + fl * 4, WARM, 0.22);
       glow(d, x, y - 5, 14 + fl * 2, WARM_CORE, 0.35);
-      if (!lean) this.motes(d, x, y - 6, 22, 3, t);
+      // Runde 12: Lichtkegel nach unten mit Staub darin (Fackeln am Feldrand und an Gangwänden)
+      if (y > GROUND_Y + 30) {
+        glowCone(d, x, y - 2, 46, 64, WARM, 0.09);
+        if (!lean) this.coneDust(d, x, y - 2, 46, 64, 7, t);
+      } else if (!lean) this.motes(d, x, y - 6, 22, 3, t);
     }
     // Dorf: Lampen, Lagerfeuer, Schmiede, Fenster
     for (const p of g.envProps) {
@@ -427,6 +432,22 @@ export class Ambience {
     }
     // Mond
     for (const [x, y, r, a] of g.sky.lights) if (vis(x, y, r)) glow(d, x, y, r * 0.8, night > 0.5 ? MOON : '255,220,160', 0.06 * a);
+  }
+
+  /** Runde 12: Staub im Lichtkegel einer Fackel, sinkt langsam und taumelt (feste Bahnen, keine Partikel-Objekte). */
+  private coneDust(d: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, n: number, t: number) {
+    const a = 0.55 * FX.glow;
+    for (let i = 0; i < n; i++) {
+      const s = h3(x, y, 40 + i);
+      const u = (t * (0.025 + s * 0.03) + s * 5) % 1; // 0 oben .. 1 unten, sehr langsam
+      const side = h3(x, y, 60 + i) - 0.5;
+      const mx = x + side * w * (0.15 + u * 0.75) + Math.sin(t * 0.6 + i * 2.1) * 2;
+      const my = y + 4 + u * h * 0.85;
+      const al = a * Math.sin(u * Math.PI) * (0.6 + 0.4 * Math.sin(t * 1.1 + i * 1.7 + s * 6));
+      if (al < 0.03) continue;
+      d.fillStyle = `rgba(255,226,180,${al.toFixed(2)})`;
+      d.fillRect(mx, my, 1, 1);
+    }
   }
 
   /** Staub, der im Licht schwebt: feste Bahnen je Lichtquelle, keine Partikel-Objekte. */

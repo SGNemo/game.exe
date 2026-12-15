@@ -7,6 +7,7 @@ import { drawFish } from './cavelife';
 import { FX } from './fx';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { BLOCK, oreAt, type Rock } from './field';
+import { webGlint } from './cozy';
 import { glow } from './glow';
 import type { Game } from './game';
 import { CaveMap, SUB } from './cavemix';
@@ -730,6 +731,7 @@ export class Scenery {
           drawSprite(ctx, 'cave_deco', d.kind, t + (h % 97) / 13, cx, cy, { flip, frame: va && va.fps === 0 && va.frames.length > 1 ? (h >>> 3) % va.frames.length : undefined });
         }
         else drawFallback(ctx, d.kind, d.mount, cx, cy, t + h, flip);
+        if ((d.kind === 'cobweb' || d.kind === 'web_spider') && g.zoom >= 0.9) webGlint(ctx, cx, cy, h, t, flip); // Runde 12: leiser Schimmer
         const gl = GLOW[d.kind];
         if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);
         // Kristalle, Eis und Gold funkeln kurz auf
