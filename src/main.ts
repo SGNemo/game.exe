@@ -3,12 +3,12 @@ import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
-import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, newState, saveLocal, SAVE_KEY, type GameState } from './state';
+import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
-import { AutoRes, getGfx, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
+import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, setCinema, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { Game } from './world/game';
@@ -56,6 +56,9 @@ function settings(refit: () => void, res: AutoRes) {
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
+    <h3>Kino-Modus</h3>
+    <p>Wenn du nichts anfasst, folgt die Kamera nach einer Weile zufälligen Krümeln. Jede Bewegung, Taste oder jeder Kauf beendet das.</p>
+    <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <h3>Spielstand</h3>
     <p>Das Spiel speichert alle 10 Sekunden in diesem Browser. Mit dem Code kannst du deinen Spielstand sichern oder auf ein anderes Gerät mitnehmen.</p>
     <div class="row"><button id="exp">Code anzeigen und kopieren</button><span id="expmsg" style="color:var(--ok)"></span></div>
@@ -63,8 +66,9 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="row" style="margin-top:8px"><button id="imp">Code laden</button><span id="impmsg"></span></div>
     <h3>Statistik</h3>
     <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
-    <h3>Neu anfangen</h3>
-    <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
+    <h3>Vollständiger Reset</h3>
+    <p>Löscht wirklich alles: Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs und alle Einstellungen. Das Spiel startet danach wie beim allerersten Mal. Tipp: vorher oben den Code sichern.</p>
+    <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
   const code = p.querySelector<HTMLTextAreaElement>('#code')!;
   const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
@@ -72,6 +76,7 @@ function settings(refit: () => void, res: AutoRes) {
     for (const x of $(id).querySelectorAll('button')) x.classList.toggle('on', x === b);
     on(b.dataset.v!);
   });
+  seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
   seg('uisize', v => { setUiSize(Number(v) as UiSize); refit(); });
   seg('gfx', v => {
     res.mode = v as Gfx;
@@ -102,11 +107,26 @@ function settings(refit: () => void, res: AutoRes) {
     resetting = true;
     location.reload();
   });
-  let armed = false;
-  $('reset').addEventListener('click', () => {
-    if (!armed) { armed = true; $('resetmsg').textContent = 'Sicher? Nochmal tippen zum Löschen.'; $('reset').textContent = 'Ja, wirklich löschen'; return; }
-    try { localStorage.removeItem(SAVE_KEY); } catch { /* egal */ }
+  $('reset').addEventListener('click', () => confirmReset());
+}
+
+/** Vollständiger Reset mit eigener Bestätigung: man muss RESET eintippen. */
+function confirmReset() {
+  const p = openModal(`
+    <h2>Wirklich alles löschen?</h2>
+    <p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>
+    <p>Zum Bestätigen <b>RESET</b> eintippen:</p>
+    <input id="resetword" autocomplete="off" spellcheck="false" style="font:inherit;font-size:20px;padding:6px 10px;width:12em">
+    <div class="row" style="margin-top:14px"><button id="resetno" class="primary">Abbrechen</button><button id="resetyes" class="danger" disabled>Endgültig löschen</button></div>`);
+  const word = p.querySelector<HTMLInputElement>('#resetword')!;
+  const yes = p.querySelector<HTMLButtonElement>('#resetyes')!;
+  word.focus();
+  word.addEventListener('input', () => { yes.disabled = word.value.trim().toUpperCase() !== 'RESET'; });
+  p.querySelector('#resetno')!.addEventListener('click', closeModal);
+  yes.addEventListener('click', () => {
+    if (yes.disabled) return;
     resetting = true;
+    wipeAll();
     location.reload();
   });
 }
@@ -130,6 +150,7 @@ async function start() {
   const s = loaded ?? newState();
   game = new Game(s);
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
+  game.idleDelay = getCinema();
   panel = new UpgradePanel(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
@@ -190,6 +211,10 @@ async function start() {
     game.focus(b.dataset.view as 'village' | 'field' | 'board');
     panel.setTab(b.dataset.view as 'village' | 'field' | 'board');
   });
+
+  // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
+  const anyInput = () => game.noteInput();
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, anyInput, { capture: true, passive: true });
 
   // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
   const unlock = () => { unlockAudio(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };

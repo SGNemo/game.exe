@@ -30,6 +30,14 @@ export const setUiSize = (v: UiSize) => write(UI_KEY, v);
 export const getGfx = () => read<Gfx>(GFX_KEY, v => GFX_MODES.some(s => s.v === v), 'auto');
 export const setGfx = (v: Gfx) => write(GFX_KEY, v);
 
+/** Kino-Modus: Sekunden ohne Eingabe, bis die Kamera Krümeln folgt (0 = nie). */
+const CINEMA_KEY = 'kb-cinema';
+export const CINEMA_DELAYS: { v: number; label: string }[] = [
+  { v: 10, label: '10 s' }, { v: 20, label: '20 s' }, { v: 45, label: '45 s' }, { v: 90, label: '90 s' }, { v: 0, label: 'Nie' },
+];
+export const getCinema = () => read<number>(CINEMA_KEY, v => CINEMA_DELAYS.some(s => s.v === v), 20);
+export const setCinema = (v: number) => write(CINEMA_KEY, v);
+
 /**
  * UI-Faktor in halben Schritten (Pixel-Schrift bleibt so gleichmäßig):
  * 1 bis etwa 1600x900, 1.5 bei 1920x1080, 2 bei 2560x1440, 3 bei 4K.
