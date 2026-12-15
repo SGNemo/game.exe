@@ -55,9 +55,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 #game, #dark, #fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #game { image-rendering: pixelated; touch-action: none; cursor: grab; }
 #game.drag { cursor: grabbing; }
-#dark, #fx, #vignette { pointer-events: none; }
+#dark, #fx { pointer-events: none; }
 #fx { image-rendering: pixelated; }
-#vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(4,0,10,.55) 100%); }
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
 /* Alles UI wächst mit der Auflösung mit */
@@ -290,3 +289,11 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 .packsum { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; width: 100%; margin-bottom: 6px; }
 .confetti.star { width: auto; height: auto; image-rendering: pixelated; }
 @media (prefers-reduced-motion: reduce) { .cardwrap.charging, .quake2, .quake, .banner { animation-duration: .01s !important; } }
+
+/* ---------- UI Runde 2: Pixel-Look für Ziel-Leiste und Kern ---------- */
+#goal { border-radius: 0; clip-path: var(--notch); box-shadow: var(--bevel); background: rgba(12,7,22,.9); }
+#goal .bar { border-radius: 0; border: 2px solid #000; box-sizing: content-box; }
+#goal .bar i { background: repeating-linear-gradient(90deg, #6fd08a 0 6px, #c8f7a0 6px 8px); }
+.kernico { border-radius: 0; clip-path: var(--notch); }
+#uptabs .ic12 { width: 20px; height: 20px; }
+.cat > .hd .ic12 { width: 20px; height: 20px; }

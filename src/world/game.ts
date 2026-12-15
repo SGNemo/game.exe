@@ -1726,6 +1726,8 @@ export class Game {
       if (!this.floaters.length && !this.banner && !this.fxDirty) return;
       ctx.clearRect(0, 0, W, H);
       this.fxDirty = this.floaters.length > 0 || !!this.banner;
+      // leere Ebene gar nicht erst zusammensetzen lassen
+      ctx.canvas.style.visibility = this.fxDirty ? 'visible' : 'hidden';
     }
     const ui = this.uiScale;
     ctx.textAlign = 'center';
@@ -1891,6 +1893,21 @@ export class Game {
     this.renderTorches(ctx);
   }
 
+  private vigCv: HTMLCanvasElement | null = null;
+  /** Abgedunkelte Ränder, einmal pro Fenstergröße berechnet. */
+  private vignette(w: number, h: number): HTMLCanvasElement {
+    let c = this.vigCv;
+    if (c && c.width === w && c.height === h) return c;
+    c = this.vigCv = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d')!;
+    const v = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(4,0,10,0.55)');
+    x.fillStyle = v;
+    x.fillRect(0, 0, w, h);
+    return c;
+  }
   private darkCv: HTMLCanvasElement | null = null;
   private lightCv: HTMLCanvasElement | null = null;
   /** Dunkelheit mit Lichtinseln (Fackeln, Laternen der Krümel, Kugeln, Fächer). */
@@ -1951,8 +1968,12 @@ export class Game {
     for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));
     for (const l of this.lasers) { light(l.x, l.y, 120, Math.min(1, l.life * 2)); }
     d.globalAlpha = 1;
-    // eigene Ebene: der Browser skaliert sie beim Zusammensetzen hoch (Vignette kommt per CSS)
-    if (dc === this.layers.dark) return;
+    // eigene Ebene: der Browser skaliert sie beim Zusammensetzen hoch; Vignette als fertiges Bild dazu
+    if (dc === this.layers.dark) {
+      d.globalCompositeOperation = 'source-over';
+      d.drawImage(this.vignette(pw, ph), 0, 0);
+      return;
+    }
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
