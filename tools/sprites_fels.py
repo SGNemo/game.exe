@@ -341,7 +341,7 @@ def ore(name, dens, host, v):
     d = DENS.index(dens)
     # Ader-Richtung: Brocken liegen grob auf einer Linie, nicht auf einem Haufen
     ang = rng.uniform(0, math.pi)
-    cx, cy = rng.uniform(6, 10), rng.uniform(6, 10)
+    cx, cy = rng.uniform(6.5, 9.5), rng.uniform(6.5, 9.5)
     count = (3, 5, 7)[d] + rng.randint(0, 1)
     spots = []
     for k in range(count):
@@ -369,6 +369,14 @@ def ore(name, dens, host, v):
         for _ in range(2):
             x, y, _ = rng.choice(spots)
             P(x + rng.choice((-1, 0)), y - 1, hi)
+    # leichter Schimmer im Gestein rund um das Erz, damit die Ader auch von weitem auffällt
+    tint = np.array(hx(md), np.float32)
+    for (x, y) in list(out):
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                q = (x + dx, y + dy)
+                if q not in out and 1 <= q[0] < N - 1 and 1 <= q[1] < N - 1:
+                    arr[q[1], q[0], :3] = (arr[q[1], q[0], :3] * .72 + tint * .28).astype(np.uint8)
     for (x, y), c in out.items():
         arr[y, x, :3] = c
     return Image.fromarray(arr, "RGBA")

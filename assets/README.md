@@ -312,3 +312,15 @@ Gleiche Sprache für alle Gebäude mit Upgrades: Steinsockel mit Goldkante, Wimp
 | Sheet | Größe | Inhalt |
 |---|---|---|
 | alle krumel*-Sheets (auch Skins, Shiny) | wie bisher | Bäckchen; Gefühle je Animation (freudig: cheer/dance/jackpot/wave/juggle/snack/kick, angestrengt: mine/attack/belly/climb/rope, müde: tired/rest/sleep, erschrocken: fall); neu `scared`, `flee`, `walk_tired`; neuer `walk`/`walk_3` (6 Bilder); Spitzhacke in `mine*` für flitzer, knirps, riese, schatz |
+
+## Runde 12 Grafik: Wunder, Expeditions-Ziele, Gestein und Erze (`tools/sprites_wunder.py`, `tools/sprites_fels.py`, Maler `tools/wpaint.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `wonder` | 160×96, 8 Spalten | alle 13 Wunder `wonder_<id>` und goldene Fassung `wonder_<id>_gold` (fps 0, Bild wählt `wonderFrame()` in `src/world/wonders.ts`). Leuchtpunkte passen zu `lights` in `src/data/wonders.ts` |
+| `expedition2` | 16×16 | neu `goal_grotte` (Muschel, Koralle, Tang, Seestern) und `goal_bohrturm` (Gerüst, Zahnrad, Bohrkopf, Kiste), je 4 Varianten |
+| `block` | 16×16 | Gestein dirt/loam/stone/hardstone/obsidian/magma je 16 Varianten, `deep_<schicht>` je 8, Adern-Erze `<erz>[_poor/_rich]` je 4 auf ihrem Stamm-Gestein. Für den randlosen Fels gemalt: eine klare Grundfarbe, Merkmale nur innen |
+| `zone_ore` | 16×16 | Zonen-Erze je 4 Varianten auf ihrem Stamm-Gestein |
+| `ore_rock` | 16×16, 64 Spalten | Erz im Gestein drumherum: `<erz>[_poor/_rich]@<gestein>` (13 Erze × 3 Dichten × 12 Gesteine inkl. `deep_*`, je 3 Varianten). Spiel: `oreRockAnim` in `src/world/game.ts` |
+
+Neues Wunder: Funktion in `sprites_wunder.py` + Eintrag in `WONDERS` (dort und in `src/data/wonders.ts`). Neues Erz oder Gestein: in `ORES`/`ROCKS` von `sprites_fels.py` ergänzen, dann gibt es alle Paare automatisch.
