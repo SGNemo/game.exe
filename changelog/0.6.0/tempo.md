@@ -9,3 +9,6 @@
 - Ultra-Punkte wirken etwas schwächer und werden mit jeder Stufe teurer.
 - Fundstücke sind seltener, sie füllen sich nicht mehr schon beim ersten Kernbruch.
 - Der Glücksautomat gibt später im Spiel nicht mehr Hunderte Packs.
+- Erz-Boni wachsen zusammen nicht mehr ins Unendliche: ab etwa 50 Metern gibt es keinen plötzlichen Erz-Sprung mehr, das Tempo steigt gleichmäßig.
+- Jeder Kernbruch schiebt den Kern 10 Meter tiefer. Jeder neue Lauf muss also ein Stück weiter kommen.
+- Ab 80 Metern steigt die Härte wieder etwas sanfter, die lange Wand vor dem Kern ist kürzer.

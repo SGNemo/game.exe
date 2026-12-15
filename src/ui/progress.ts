@@ -1,5 +1,5 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
-import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, KERN_DEPTH, KERN_UPS, kernGain, phaseOf, PHASES } from '../data/progress';
+import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, kernDepth, KERN_UPS, kernGain, phaseOf, PHASES } from '../data/progress';
 import { fmt } from '../format';
 import { AUTOMATIONS, automationsOwned, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { sfx } from '../sfx';
@@ -61,7 +61,7 @@ export function openKernMenu(game: Game) {
     <h2 style="color:#ff9a5a">Kernbruch</h2>
     <p>${can
       ? `Du hast den Kern erreicht (${s.run.maxDepth} m). Ein Kernbruch gibt dir <b style="color:#ff9a5a">${fmt(gain)} Kernsplitter</b>. Je tiefer du vorher gräbst, desto mehr gibt es.`
-      : `Erreiche ${KERN_DEPTH} m Tiefe, dann kannst du den Kern brechen. Dein tiefster Punkt in diesem Lauf: ${s.run.maxDepth} m.`}</p>
+      : `Erreiche ${kernDepth(s)} m Tiefe, dann kannst du den Kern brechen. Dein tiefster Punkt in diesem Lauf: ${s.run.maxDepth} m.`}</p>
     <p>Beim Kernbruch starten Erz, Erz-Upgrades, Dorf und Feld neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter, Packs, Level, Krümel-Erfahrung und alles Freigeschaltete bleiben.</b></p>
     <ul class="kernperks">
       <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Upgrade-Stufen, die du schon einmal hattest, kosten nur ein Viertel.</li>
