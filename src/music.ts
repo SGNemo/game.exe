@@ -1,42 +1,11 @@
-// Lo-Fi-Musik, live erzeugt (keine Dateien, keine Lizenzfragen): mehrere Stücke mit eigener
+// Lo-Fi-Musik, live erzeugt (keine Dateien, keine Lizenzfragen): viele Stücke mit eigener
 // Tonart, eigenem Tempo und eigenen Instrumenten. Sie laufen endlos und gehen nahtlos ineinander
 // über: Das nächste Stück setzt auf einen Taktanfang ein, blendet über einige Takte ein, während das
-// alte ohne Schlagzeug ausklingt. Jede Runde variiert (Melodie, Schlagzeug, Füllungen).
-
-export interface Track {
-  name: string;
-  bpm: number;
-  /** ein Akkord pro Takt (MIDI-Noten, tiefste zuerst) */
-  chords: number[][];
-  /** Tonleiter für Melodie und Arpeggios */
-  scale: number[];
-  /** Klangfarbe der Flächen und Melodie */
-  pad: 'warm' | 'keys' | 'bell' | 'pluck' | 'glass';
-  lead: 'sparse' | 'arp' | 'motif' | 'bell';
-  drums: 'boom' | 'soft' | 'shuffle' | 'brush' | 'half';
-  swing: number;
-  /** Höhen-Filter in Hz: tiefer = dumpfer */
-  tone: number;
-  rain?: boolean;
-}
-
-// Akkorde: C4 = 60
-export const TRACKS: Track[] = [
-  { name: 'Krümel-Kaffee', bpm: 72, chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]],
-    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'warm', lead: 'sparse', drums: 'boom', swing: 0.12, tone: 1800 },
-  { name: 'Stollen-Regen', bpm: 68, chords: [[57, 60, 64, 67, 71], [53, 57, 60, 64], [48, 52, 55, 59, 62], [55, 59, 62, 64]],
-    scale: [57, 60, 62, 64, 67, 69, 72, 76], pad: 'keys', lead: 'motif', drums: 'soft', swing: 0.15, tone: 1500, rain: true },
-  { name: 'Fackelschein', bpm: 80, chords: [[50, 53, 57, 60, 64], [55, 59, 64, 65], [48, 52, 55, 59, 62], [57, 61, 64, 67, 70]],
-    scale: [62, 64, 65, 67, 69, 72, 74, 77], pad: 'keys', lead: 'arp', drums: 'shuffle', swing: 0.18, tone: 2000 },
-  { name: 'Kristallhöhle', bpm: 64, chords: [[51, 55, 58, 62], [48, 51, 55, 58], [44, 48, 51, 55], [46, 50, 53, 55]],
-    scale: [63, 65, 67, 70, 72, 75, 77, 79], pad: 'glass', lead: 'bell', drums: 'half', swing: 0.08, tone: 2400 },
-  { name: 'Dorfabend', bpm: 76, chords: [[55, 59, 62, 66], [59, 62, 66, 69], [48, 52, 55, 59], [48, 51, 55, 57]],
-    scale: [62, 64, 66, 67, 69, 71, 74, 76], pad: 'pluck', lead: 'motif', drums: 'brush', swing: 0.14, tone: 1700 },
-  { name: 'Tiefe Schächte', bpm: 70, chords: [[52, 55, 59, 62, 66], [48, 52, 55, 59], [45, 48, 52, 55, 59], [47, 51, 54, 57]],
-    scale: [59, 62, 64, 66, 67, 71, 74, 76], pad: 'warm', lead: 'sparse', drums: 'half', swing: 0.1, tone: 1300 },
-  { name: 'Sternenstaub', bpm: 74, chords: [[53, 57, 60, 64, 67], [55, 58, 62, 65], [50, 53, 57, 60], [52, 55, 58, 62]],
-    scale: [60, 62, 65, 67, 69, 72, 74, 77], pad: 'glass', lead: 'arp', drums: 'soft', swing: 0.12, tone: 2200 },
-];
+// alte ohne Schlagzeug ausklingt. Jede Runde variiert (Tonart, Tempo, Akkord-Start, Melodie, Füllungen).
+// Runde 10: Die Musik folgt dem Ort (Höhlen-Art, Oberwelt-Biom, Tageszeit, Wetter): Die Stücke und
+// Auswahl-Regeln stehen in data/music.ts, world/ambience.ts meldet den Ort über setMusicMood().
+import { MOOD_DEFAULT, TRACKS, bestScore, moodKey, pickTrack, trackScore, type MusicMood, type Track } from './data/music';
+export { TRACKS, type Track } from './data/music';
 
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 const rnd = Math.random;
@@ -46,7 +15,8 @@ const BARS_MIN = 24, BARS_MAX = 40;
 const XFADE = 4;
 
 interface Player {
-  tr: Track;
+  idx: number;        // Nummer in TRACKS
+  tr: Track;          // abgewandelte Kopie (Tonart, Tempo, Akkord-Start)
   out: GainNode;
   filt: BiquadFilterNode;
   step: number;       // Achtel seit Start
@@ -59,23 +29,81 @@ interface Player {
 }
 
 let ac: AudioContext | null = null;
-let bus: GainNode | null = null;
+let bus: AudioNode | null = null;
 let players: Player[] = [];
 let timer = 0;
-let order: number[] = [];
 let current = -1;
 let listeners: ((name: string) => void)[] = [];
 
 export function onTrackChange(fn: (name: string) => void) { listeners.push(fn); }
 export function currentTrack(): string { return current >= 0 ? TRACKS[current].name : ''; }
 
+// ---------------- Ort, Stimmung, gehörte Stücke ----------------
+const KEY_FOLLOW = 'kb-music-follow';
+const KEY_HEARD = 'kb-music-heard';
+let mood: MusicMood = { ...MOOD_DEFAULT };
+let moodSince = 0;          // seit wann (AudioContext-Zeit) der Ort gleich ist
+let moodKeyNow = moodKey(mood);
+let recent: number[] = [];
+let startedAt = 0;          // Start des aktuellen Stücks
+let moodFilt: BiquadFilterNode | null = null;
+let newListeners: ((name: string) => void)[] = [];
+/** Ort muss so lange gleich bleiben, bevor die Musik früher wechselt (Sekunden) */
+const MOOD_HOLD = 14;
+/** ein Stück läuft mindestens so lange, bevor der Ort es ablösen darf */
+const MIN_PLAY = 40;
+
+const store = (): Storage | null => (typeof localStorage !== 'undefined' ? localStorage : null);
+export function isFollowing(): boolean { return store()?.getItem(KEY_FOLLOW) !== '0'; }
+export function setFollowing(on: boolean) { store()?.setItem(KEY_FOLLOW, on ? '1' : '0'); }
+/** Namen der schon gehörten Stücke */
+export function heardTracks(): string[] {
+  try { const v = JSON.parse(store()?.getItem(KEY_HEARD) ?? '[]'); return Array.isArray(v) ? v.filter(n => TRACKS.some(t => t.name === n)) : []; } catch { return []; }
+}
+/** Meldet, wenn ein Stück zum ersten Mal läuft (nicht beim allerersten Stück überhaupt). */
+export function onNewTrack(fn: (name: string) => void) { newListeners.push(fn); }
+function noteHeard(name: string) {
+  const h = heardTracks();
+  if (h.includes(name)) return;
+  const first = h.length === 0;
+  h.push(name);
+  store()?.setItem(KEY_HEARD, JSON.stringify(h));
+  if (!first) for (const fn of newListeners) fn(name);
+}
+
+/** Wo die Kamera gerade ist: Höhle, Biom, Tageszeit, Wetter. Wird oft gerufen, ist billig. */
+export function setMusicMood(m: MusicMood) {
+  mood = m;
+  const k = moodKey(m);
+  if (k !== moodKeyNow) { moodKeyNow = k; moodSince = ac ? ac.currentTime : 0; }
+  applyShade(2);
+}
+/** Nachts und bei Unwetter klingt alles etwas weicher und dumpfer, tagsüber offener. */
+function applyShade(tc: number) {
+  if (!ac || !moodFilt) return;
+  const w = mood.place === 'dorf' ? mood.weather : '';
+  const storm = w === 'gewitter' || w === 'sturm' ? 0.7 : w === 'nebel' || w === 'regen' ? 0.85 : 1;
+  const f = 6000 * (1 - 0.45 * mood.night) * storm;
+  moodFilt.frequency.setTargetAtTime(Math.max(1800, f), ac.currentTime, tc);
+}
+/** Passt das laufende Stück zum Ort? (für die Einstellungen) */
+export function fitsMood(): boolean {
+  return current >= 0 && trackScore(TRACKS[current], mood) >= bestScore(mood) * 0.5;
+}
+
 function pickNext(): number {
-  // gemischte Reihenfolge, nie zweimal dasselbe hintereinander
-  if (!order.length) {
-    order = TRACKS.map((_, i) => i).sort(() => rnd() - 0.5);
-    if (order[0] === current && order.length > 1) order.push(order.shift()!);
-  }
-  return order.shift()!;
+  const i = pickTrack(mood, recent, isFollowing());
+  recent.push(i);
+  if (recent.length > 12) recent.shift();
+  return i;
+}
+
+/** Jede Runde etwas anders: Tonart ±2, Tempo ±4 %, Akkordfolge beginnt woanders. */
+function vary(tr: Track): Track {
+  const tp = Math.floor(rnd() * 5) - 2;
+  const rot = Math.floor(rnd() * tr.chords.length);
+  const chords = tr.chords.map((_, i) => tr.chords[(i + rot) % tr.chords.length].map(n => n + tp));
+  return { ...tr, bpm: tr.bpm * (0.96 + rnd() * 0.08), chords, scale: tr.scale.map(n => n + tp) };
 }
 
 function newMotif(tr: Track): number[] {
@@ -87,7 +115,7 @@ function newMotif(tr: Track): number[] {
 }
 
 function startPlayer(idx: number, at: number, fadeIn: number) {
-  const a = ac!, tr = TRACKS[idx];
+  const a = ac!, tr = vary(TRACKS[idx]);
   const out = a.createGain();
   const filt = a.createBiquadFilter();
   filt.type = 'lowpass';
@@ -101,8 +129,10 @@ function startPlayer(idx: number, at: number, fadeIn: number) {
     filt.frequency.exponentialRampToValueAtTime(tr.tone, at + fadeIn * 1.2);
   } else out.gain.value = 1;
   current = idx;
-  players.push({ tr, out, filt, step: 0, next: at, bars: BARS_MIN + Math.floor(rnd() * (BARS_MAX - BARS_MIN + 1)), motif: newMotif(tr), fill: false, handed: false, endAt: 0 });
+  startedAt = at;
+  players.push({ idx, tr, out, filt, step: 0, next: at, bars: BARS_MIN + Math.floor(rnd() * (BARS_MAX - BARS_MIN + 1)), motif: newMotif(tr), fill: false, handed: false, endAt: 0 });
   for (const fn of listeners) fn(tr.name);
+  noteHeard(tr.name);
 }
 
 // ---------------- Instrumente ----------------
@@ -136,6 +166,17 @@ function noise(dest: AudioNode, t: number, dur: number, vol: number, freq: numbe
   src.connect(f).connect(g).connect(dest);
   src.start(t, rnd() * 0.5, dur + 0.05);
 }
+function swell(dest: AudioNode, t: number, dur: number, vol: number) {
+  const a = ac!;
+  const src = a.createBufferSource(); src.buffer = noiseBuf(); src.loop = true;
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + dur * 0.4);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(dest);
+  src.start(t); src.stop(t + dur + 0.05);
+}
 function kick(dest: AudioNode, t: number, vol: number) {
   const a = ac!;
   const o = a.createOscillator(), g = a.createGain();
@@ -165,12 +206,35 @@ function chordStab(p: Player, t: number, chord: number[], len: number) {
     case 'bell':
       chord.forEach((n, i) => tone(d, t + i * 0.03, hz(n + 12), 1.6, 0.03, 'sine', 0, 0.005));
       break;
+    case 'organ': // weiche Orgel: Grundton + Oktave, langsamer Einsatz
+      chord.forEach(n => { tone(d, t, hz(n), len, 0.032, 'triangle', 0, 0.12); tone(d, t, hz(n + 12), len, 0.012, 'sine', 5, 0.15); });
+      break;
+    case 'choir': // Chor-Fläche: zwei leicht verstimmte Sinus, sehr langsam
+      chord.forEach((n, i) => { tone(d, t + i * 0.08, hz(n), len * 1.1, 0.028, 'sine', -9, 0.6); tone(d, t + i * 0.08, hz(n), len * 1.1, 0.028, 'sine', 9, 0.7); });
+      break;
   }
+}
+
+/** Flöte: Sinus mit sanftem Vibrato und etwas Atem */
+function flute(dest: AudioNode, t: number, f: number, len: number, vol: number) {
+  const a = ac!;
+  const o = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+  o.type = 'sine'; o.frequency.value = f;
+  lfo.frequency.value = 4.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.006, t + 0.35);
+  lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.09);
+  g.gain.setValueAtTime(vol, t + len * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(dest);
+  o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+  noise(dest, t, 0.12, vol * 0.25, f * 2, 'bandpass', 2);
 }
 
 function leadNote(p: Player, t: number, n: number, len: number, vol = 1) {
   const d = p.out;
   const f = hz(n);
+  if (p.tr.lead === 'flute') { flute(d, t, f, len, 0.04 * vol); return; }
   if (p.tr.lead === 'bell' || p.tr.pad === 'glass') { tone(d, t, f, 1.4, 0.035 * vol, 'sine', 0, 0.005); tone(d, t, f * 2.01, 0.6, 0.01 * vol, 'sine', 0, 0.005); }
   else if (p.tr.pad === 'keys') tone(d, t, f, len, 0.045 * vol, 'sine', 0, 0.01);
   else if (p.tr.pad === 'pluck') tone(d, t, f, 0.7, 0.05 * vol, 'triangle', 0, 0.005);
@@ -203,15 +267,21 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
   const sc = tr.scale;
   if (tr.lead === 'arp' && section >= 1) {
     if (pos % 2 === 0 || section === 2) leadNote(p, t, chord[(pos + bar) % chord.length] + 12, eighth * 1.5, 0.6);
-  } else if (tr.lead === 'motif' && section >= 1) {
+  } else if ((tr.lead === 'motif' || tr.lead === 'flute') && section >= 1) {
     const m = p.motif[pos % p.motif.length];
-    if (m >= 0 && (pos % 2 === 0 || section === 2) && rnd() < 0.8) leadNote(p, t, sc[m], eighth * 2);
+    if (m >= 0 && (pos % 2 === 0 || section === 2) && rnd() < (tr.lead === 'flute' ? 0.55 : 0.8)) leadNote(p, t, sc[m], eighth * (tr.lead === 'flute' ? 3 : 2));
   } else if (tr.lead === 'bell') {
     if ((pos === 0 || pos === 3 || pos === 6) && rnd() < (section === 0 ? 0.3 : 0.6)) leadNote(p, t, sc[Math.floor(rnd() * sc.length)], eighth * 4);
   } else if (rnd() < (section === 0 ? 0.08 : 0.18)) leadNote(p, t, sc[Math.floor(rnd() * sc.length)], eighth * 3);
 
   // Regen
   if (tr.rain && pos === 0) noise(d, t, eighth * 8.2, 0.025, 3500, 'bandpass', 0.4);
+  // Meereswellen: alle zwei Takte ein langes, weiches Rauschen
+  if (tr.waves && pos === 0 && bar % 2 === 0) swell(d, t, eighth * 14, 0.03);
+  // Schnee, Sterne, Kristall: ab und zu ein hohes Glöckchen obendrauf
+  const w = mood.place === 'dorf' ? mood.weather : '';
+  if ((w === 'schnee' || w === 'sterne' || w === 'regenbogen') && (pos === 2 || pos === 6) && rnd() < 0.12)
+    tone(d, t, hz(sc[Math.floor(rnd() * sc.length)] + 12), 1.2, 0.012, 'sine', 0, 0.005);
 
   if (!drums) return;
   // Schlagzeug
@@ -236,6 +306,10 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
       if (pos === 0 || pos === 4) kick(d, t, 0.13);
       noise(d, t, 0.12, 0.035, 4000, 'bandpass', 0.5);
       break;
+    case 'none': // fast ohne Schlagzeug: nur ein leises Klicken hin und wieder
+      if (pos === 0 && bar % 2 === 0 && section >= 1) kick(d, t, 0.08);
+      if (pos === 4 && rnd() < 0.3) noise(d, t, 0.02, 0.015, 9000, 'highpass');
+      break;
     case 'half':
       if (pos === 0 && bar % 2 === 0) kick(d, t, 0.2);
       if (pos === 4 && bar % 2 === 1) noise(d, t, 0.3, 0.1, 1400, 'bandpass');
@@ -250,6 +324,7 @@ function schedule() {
   if (!a || !bus) return;
   if (a.state !== 'running') { for (const p of players) p.next = a.currentTime + 0.1; return; }
   const horizon = a.currentTime + 0.35;
+  moodSwitch(a.currentTime);
   for (const p of [...players]) {
     const eighth = 60 / p.tr.bpm / 2;
     while (p.next < horizon && (!p.endAt || p.next < p.endAt)) {
@@ -280,11 +355,32 @@ function schedule() {
   }
 }
 
+/**
+ * Ort gewechselt und das laufende Stück passt gar nicht mehr (z. B. vom Dorf in die Magmakammer)?
+ * Dann kommt der Übergang früher, aber immer weich über ein paar Takte.
+ */
+function moodSwitch(now: number) {
+  if (!isFollowing() || players.length !== 1 || current < 0) return;
+  if (now - moodSince < MOOD_HOLD || now - startedAt < MIN_PLAY) return;
+  const p = players[0];
+  if (p.handed) return;
+  if (trackScore(TRACKS[current], mood) >= bestScore(mood) * 0.4) return;
+  const bar = Math.floor(p.step / 8);
+  p.bars = Math.min(p.bars, bar + 2 + XFADE);
+}
+
 /** startet die Musik auf dem Bus (einmalig) */
-export function startTracks(a: AudioContext, dest: GainNode) {
+export function startTracks(a: AudioContext, dest: AudioNode) {
   if (timer) return;
   ac = a;
-  bus = dest;
+  // Stimmungs-Filter zwischen den Stücken und dem Musik-Bus
+  moodFilt = a.createBiquadFilter();
+  moodFilt.type = 'lowpass';
+  moodFilt.frequency.value = 6000;
+  moodFilt.connect(dest);
+  bus = moodFilt;
+  moodSince = a.currentTime;
+  applyShade(0.01);
   startPlayer(pickNext(), a.currentTime + 0.2, 4);
   timer = window.setInterval(schedule, 100);
 }
