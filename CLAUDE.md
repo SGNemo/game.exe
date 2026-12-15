@@ -54,7 +54,8 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
 - `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `monsters.ts` (Monster, Jäger, Friedhof), `rewards.ts` (XP-Kugeln, Spieler- und Krümel-Level, Teamwork, Powerups, Meilensteine, Loot-Anzeige), `layout.ts`, `glow.ts`.
 - `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Monster/Friedhof, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
-- `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen.
+- `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen, Erfolge & Gem-Laden (`achievements.ts` + `achievements.css`).
+- Erfolge: `src/data/achievements.ts` (neuer Erfolg = Eintrag in `ACHIEVEMENTS`, Stufen-Reihen per `series()`), Gem-Laden: `src/data/cosmetics.ts` (Skins, UI-Themes, Titel). `s.ach`, `s.gems`, `s.look` bleiben für immer (auch über Kernbruch).
 - `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
 
 ## Grafik-Pipeline

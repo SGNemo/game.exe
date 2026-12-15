@@ -24,6 +24,8 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 ## Später (Ideen, noch nicht eingeplant)
 
+- Erfolge & Gems: echte Skin-Sprites (Hüte, Kostüme) statt Einfärbung, Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf
+
 - Worker: Teamwork-Boni, Karten-Fusion 3 gleiche → Shiny
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen
 - Plinko: Doppelt oder nichts, Rubbellose, zweites Brett, 4. Walze

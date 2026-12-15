@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { skinTint } from '../data/cosmetics';
 import { drawSprite, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { relicLevel, rollRelic } from '../data/treasure';
@@ -1956,14 +1957,15 @@ export class Game {
       const fh = (sh?.frameH ?? 16) * ws.scale;
       const wob = climbAnim && !sp('climb') ? Math.sin(k.hop * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
       const dy = k.y + hopY + 4 - fh / 2;
-      if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) this.drawGlieder(ctx, k, name, va, t, flip, ws.tint, moving);
+      const tint = ws.tint ?? skinTint(this.s.look, k.kind, t, k.phase); // Skin aus dem Gem-Laden
+      if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) this.drawGlieder(ctx, k, name, va, t, flip, tint, moving);
       else if (ws.sx !== 1) {
         ctx.save();
         ctx.translate(k.x + wob, dy);
         ctx.scale(ws.sx, 1);
-        drawSprite(ctx, name, va, t + k.phase, 0, 0, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint: ws.tint });
+        drawSprite(ctx, name, va, t + k.phase, 0, 0, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
         ctx.restore();
-      } else drawSprite(ctx, name, va, t + k.phase, k.x + wob, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint: ws.tint });
+      } else drawSprite(ctx, name, va, t + k.phase, k.x + wob, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', '#ff9ad0', 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);

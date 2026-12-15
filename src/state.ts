@@ -8,6 +8,7 @@ export let migratedOldBalance = false;
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
+import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
 
 export interface GameState {
@@ -40,6 +41,10 @@ export interface GameState {
   xp: PlayerXp;     // Spieler-Level: XP aus dem Abbau, jedes Level-Up gibt Packs (bleibt über Kernbruch)
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
+  ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
+  gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
+  gemsTotal: number;              // je verdiente Gems
+  look: LookState;                // gekaufte und angelegte Skins, UI-Themes, Titel
 }
 
 export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
@@ -76,6 +81,10 @@ export function newState(): GameState {
     xp: newPlayerXp(),
     crew: {},
     feats: {},
+    ach: {},
+    gems: 0,
+    gemsTotal: 0,
+    look: newLook(),
   };
 }
 
@@ -105,6 +114,9 @@ export function deserialize(raw: string): GameState | null {
     s.crew = {};
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
+    s.ach = {};
+    for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
+    s.look = loadLook(data.look);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
@@ -112,7 +124,7 @@ export function deserialize(raw: string): GameState | null {
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
-    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
+    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra', 'gems', 'gemsTotal'] as const) {
       if (typeof s[k] !== 'number' || !isFinite(s[k])) s[k] = base[k];
     }
     if ((Number(data.version) || 0) < 3) {

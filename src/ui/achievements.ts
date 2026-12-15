@@ -1,0 +1,305 @@
+// Erfolge und Gem-Laden: HUD-Knopf, Freischalt-Moment (große Karte, Gems fliegen zum Knopf),
+// Erfolgs-Liste und Laden für Skins, UI-Themes und Titel. Alles hier erzeugt, index.html bleibt unverändert.
+import './achievements.css';
+import { spriteCanvas } from '../assets';
+import {
+  ACH_CATS, ACHIEVEMENTS, achGems, achProgress, checkAchievements, nearest, TIERS, TOTAL_GEMS, type AchCtx, type AchDef,
+} from '../data/achievements';
+import { buyLook, equipLook, owns, SKINS, THEME_BY_ID, THEMES, TITLE_BY_ID, TITLES } from '../data/cosmetics';
+import { fmt } from '../format';
+import { sfx } from '../sfx';
+import type { Game } from '../world/game';
+import { kindIcon, type IconKind } from './icons';
+import { esc, isModalOpen, openModal } from './modal';
+
+const CAT_BY_ID = Object.fromEntries(ACH_CATS.map(c => [c.id, c]));
+const THEME_VARS = ['--bg', '--panel', '--panel2', '--line', '--line2', '--ink', '--neon', '--cyan', '--dim'];
+
+let game: Game;
+let btn: HTMLButtonElement;
+let gemEl: HTMLElement;
+let titleEl: HTMLElement;
+let popBox: HTMLElement;
+const queue: { list: AchDef[]; summary: boolean }[] = [];
+let showing = false;
+let tab: 'ach' | 'shop' = 'ach';
+let first = true;
+
+const ctxOf = (): AchCtx => ({ s: game.s, krumel: game.krumel.length });
+
+/** Gem-Symbol (Platzhalter per CSS, bis ein Sprite kommt) */
+const gemIco = (big = false) => `<i class="gemico${big ? ' big' : ''}"></i>`;
+
+export function initAchievements(g: Game) {
+  game = g;
+  // Knopf in der Knopf-Reihe (nach "Schätze")
+  btn = document.createElement('button');
+  btn.id = 'btn-ach';
+  btn.className = 'big';
+  btn.title = 'Erfolge und Gem-Laden';
+  btn.innerHTML = `<span class="ico achico"></span>Erfolge<em class="gems">${gemIco()}<b>0</b></em>`;
+  btn.querySelector('.achico')!.appendChild(kindIcon('level' as IconKind));
+  gemEl = btn.querySelector('em b')!;
+  const ref = document.getElementById('btn-treasure');
+  if (ref?.parentElement) ref.parentElement.insertBefore(btn, ref.nextSibling);
+  else document.getElementById('hud')!.appendChild(btn);
+  btn.addEventListener('click', () => openAchMenu());
+
+  // Titel neben dem Spieler-Level
+  titleEl = document.createElement('span');
+  titleEl.className = 'ptitle';
+  document.querySelector('#hud .res.xp')?.appendChild(titleEl);
+
+  popBox = document.createElement('div');
+  popBox.id = 'achpops';
+  document.getElementById('stage')!.appendChild(popBox);
+
+  applyLook();
+  tick();
+  setInterval(tick, 1000);
+}
+
+/** Theme-Farben und Titel anwenden */
+export function applyLook() {
+  const s = game.s, root = document.documentElement.style;
+  const th = THEME_BY_ID[s.look.theme] ?? THEME_BY_ID.standard;
+  for (const v of THEME_VARS) {
+    const val = th.vars[v];
+    if (val) root.setProperty(v, val); else root.removeProperty(v);
+  }
+  const t = TITLE_BY_ID[s.look.title];
+  titleEl.textContent = t ? t.name : '';
+  titleEl.style.color = t ? t.color : '';
+  titleEl.hidden = !t;
+  updateBtn();
+}
+
+function updateBtn() {
+  const v = fmt(game.s.gems);
+  if (gemEl.textContent !== v) gemEl.textContent = v;
+}
+
+function tick() {
+  if (!game) return;
+  const got = checkAchievements(ctxOf());
+  updateBtn();
+  if (!got.length) { first = false; next(); return; }
+  // alter Spielstand: was schon erreicht war, gesammelt in einer Karte nachreichen
+  if (first && got.length > 3) queue.push({ list: got, summary: true });
+  else for (const a of got) queue.push({ list: [a], summary: false });
+  first = false;
+  if (queue.length > 6 && !showing) { // viele auf einmal: zusammenfassen, damit es nicht ewig dauert
+    const all = queue.splice(0).flatMap(q => q.list);
+    queue.push({ list: all, summary: true });
+  }
+  next();
+}
+
+function next() {
+  if (showing || !queue.length) return;
+  // während anderer Fenster (Packs öffnen, Meldungen) warten, damit der Moment nicht untergeht
+  if (isModalOpen() && !document.querySelector('.achhead')) return; // tick() versucht es jede Sekunde wieder
+  // mittig über der Spielfläche (rechts liegt die Upgrade-Leiste)
+  popBox.style.left = Math.round(game.viewW / 2 / (game.uiScale || 1)) + 'px';
+  const item = queue.shift();
+  if (!item) return;
+  showing = true;
+  pop(item.list, item.summary, () => { showing = false; next(); });
+}
+
+/** Der Freischalt-Moment: Karte fällt herein, Strahlen, Glanz, Gems zählen hoch und fliegen zum Knopf. */
+function pop(list: AchDef[], summary: boolean, done: () => void) {
+  const a = list.reduce((x, y) => (y.tier > x.tier ? y : x), list[0]);
+  const tier = TIERS[a.tier];
+  const gems = list.reduce((n, x) => n + achGems(x), 0);
+  const cat = CAT_BY_ID[a.cat];
+  const el = document.createElement('div');
+  el.className = `achpop t${a.tier}`;
+  el.style.setProperty('--c', tier.color);
+  el.innerHTML = `<div class="rays"></div><div class="shine"></div>
+    <div class="ic"></div>
+    <div class="tx"><small>${summary ? `${list.length} ERFOLGE FREIGESCHALTET` : `ERFOLG · ${tier.name.toUpperCase()}`}</small>
+      <b>${esc(summary ? 'Erfolge nachgeholt!' : a.name)}</b>
+      <span>${esc(summary ? list.slice(0, 4).map(x => x.name).join(', ') + (list.length > 4 ? ' …' : '') : a.desc)}</span></div>
+    <div class="gm">${gemIco(true)}<b>+0</b></div>`;
+  const ic = kindIcon(cat.icon as IconKind);
+  el.querySelector('.ic')!.appendChild(ic);
+  el.addEventListener('click', () => openAchMenu());
+  popBox.appendChild(el);
+  // Sound und Konfetti im Spiel
+  sfx(a.tier >= 3 || summary ? 'legendary' : a.tier >= 2 ? 'epic' : 'holo');
+  try {
+    const [cx, cy] = game.toWorld(game.viewW / 2, game.viewH * 0.25);
+    game.confetti(cx, cy, 20 + a.tier * 20);
+  } catch { /* egal */ }
+  // Gems hochzählen
+  const gb = el.querySelector('.gm b')!;
+  const t0 = performance.now(), countMs = 600 + a.tier * 150;
+  const count = (t: number) => {
+    const p = Math.min(1, (t - t0 - 350) / countMs);
+    gb.textContent = '+' + Math.max(0, Math.round(gems * p));
+    if (p < 1) requestAnimationFrame(count);
+  };
+  requestAnimationFrame(count);
+  const stay = 2600 + a.tier * 450 + (summary ? 1200 : 0);
+  setTimeout(() => flyGems(el.querySelector('.gm .gemico') as HTMLElement, Math.min(14, 4 + a.tier * 2 + (summary ? 4 : 0))), stay - 700);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => { el.remove(); done(); }, 450);
+  }, stay);
+}
+
+/** Kleine Gems fliegen von der Karte zum Erfolge-Knopf. */
+function flyGems(from: HTMLElement | null, n: number) {
+  if (!from) return;
+  const a = from.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  if (!b.width) return;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.className = 'gemico fly';
+    const x0 = a.left + a.width / 2 + (Math.random() - 0.5) * 40, y0 = a.top + a.height / 2 + (Math.random() - 0.5) * 20;
+    p.style.left = x0 + 'px';
+    p.style.top = y0 + 'px';
+    document.body.appendChild(p);
+    const delay = i * 45;
+    const dx = b.left + b.width * 0.75 - x0, dy = b.top + b.height / 2 - y0;
+    const mid = { x: dx * 0.4 + (Math.random() - 0.5) * 120, y: dy * 0.4 - 60 - Math.random() * 60 };
+    p.animate([
+      { transform: 'translate(0,0) scale(1.4)', opacity: 1 },
+      { transform: `translate(${mid.x}px,${mid.y}px) scale(1.1) rotate(180deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${dx}px,${dy}px) scale(.6) rotate(360deg)`, opacity: 0.9 },
+    ], { duration: 650, delay, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' });
+    setTimeout(() => {
+      p.remove();
+      btn.classList.remove('gemhit');
+      void btn.offsetWidth;
+      btn.classList.add('gemhit');
+      if (i < 6) sfx('coin', 1 + i * 0.08);
+    }, 650 + delay);
+  }
+}
+
+// ---------------- Fenster ----------------
+export function openAchMenu(which = tab) {
+  tab = which;
+  const s = game.s, c = ctxOf();
+  const done = Object.keys(s.ach).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length;
+  const p = openModal(`
+    <div class="achhead">
+      <h2>Erfolge <span class="achcount">${done} / ${ACHIEVEMENTS.length}</span></h2>
+      <div class="gembank">${gemIco(true)}<b>${fmt(s.gems)}</b><small>Gems</small></div>
+    </div>
+    <div class="achbar"><i style="width:${((done / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
+    <nav class="achtabs"><button data-t="ach" class="${tab === 'ach' ? 'on' : ''}">Erfolge</button><button data-t="shop" class="${tab === 'shop' ? 'on' : ''}">Gem-Laden</button></nav>
+    <div id="achbody"></div>`);
+  p.querySelectorAll<HTMLButtonElement>('.achtabs button').forEach(b => b.addEventListener('click', () => openAchMenu(b.dataset.t as 'ach' | 'shop')));
+  const body = p.querySelector('#achbody') as HTMLElement;
+  if (tab === 'ach') renderList(body, c); else renderShop(body);
+}
+
+function achRow(a: AchDef, c: AchCtx): string {
+  const s = c.s, got = !!s.ach[a.id], tier = TIERS[a.tier];
+  const hide = a.secret && !got;
+  let v = 0;
+  try { v = a.get(c); } catch { v = 0; }
+  const p = achProgress(a, c);
+  const show = a.show ?? fmt;
+  return `<div class="ach${got ? ' got' : ''}${hide ? ' secret' : ''}" style="--c:${tier.color}">
+    <span class="tier">${tier.name}</span>
+    <b>${esc(hide ? '???' : a.name)}</b>
+    <small>${esc(hide ? 'Geheimer Erfolg' : a.desc)}</small>
+    ${got ? `<span class="ok">✓ ${new Date(s.ach[a.id]).toLocaleDateString('de-DE')}</span>`
+      : hide ? '' : `<span class="pbar"><i style="width:${(p * 100).toFixed(1)}%"></i><em>${esc(show(Math.min(v, a.goal)))} / ${esc(show(a.goal))}</em></span>`}
+    <span class="rw">${gemIco()}${achGems(a)}</span>
+  </div>`;
+}
+
+function renderList(body: HTMLElement, c: AchCtx) {
+  const near = nearest(c, 3);
+  let html = '';
+  if (near.length) html += `<h3>Fast geschafft</h3><div class="achs">${near.map(x => achRow(x.a, c)).join('')}</div>`;
+  html += `<p class="achnote">Erfolge bleiben für immer, auch nach dem Kernbruch. Insgesamt gibt es ${fmt(TOTAL_GEMS)} Gems zu verdienen.</p>`;
+  for (const cat of ACH_CATS) {
+    const list = ACHIEVEMENTS.filter(a => a.cat === cat.id);
+    const got = list.filter(a => c.s.ach[a.id]).length;
+    // erledigte nach hinten, offene nach Fortschritt
+    list.sort((x, y) => (c.s.ach[x.id] ? 1 : 0) - (c.s.ach[y.id] ? 1 : 0));
+    html += `<h3 class="cat" style="color:${cat.color}" data-cat="${cat.id}"><span class="ci"></span>${esc(cat.name)} <small>${got} / ${list.length}</small></h3>
+      <div class="achs">${list.map(a => achRow(a, c)).join('')}</div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll<HTMLElement>('h3.cat').forEach(h => {
+    const cat = CAT_BY_ID[h.dataset.cat!];
+    h.querySelector('.ci')!.appendChild(kindIcon(cat.icon as IconKind));
+  });
+}
+
+function shopBtn(key: string, cost: number, active: boolean): string {
+  const s = game.s;
+  if (active) return `<button class="on" disabled>Aktiv</button>`;
+  if (owns(s, key)) return `<button data-equip="${key}">Anlegen</button>`;
+  return `<button data-buy="${key}" ${s.gems < cost ? 'disabled' : ''}>${gemIco()}${cost}</button>`;
+}
+
+function renderShop(body: HTMLElement) {
+  const s = game.s;
+  let html = `<p class="achnote">Alles hier ist nur Schmuck: kein Vorteil, nur schöner. Gems gibt es für Erfolge. (Skins sind vorerst eingefärbt, eigene Skin-Grafiken folgen.)</p>`;
+  html += `<h3>Krümel-Skins</h3>
+    <label class="skinall"><input type="checkbox" id="skinall" ${s.look.skinAll ? 'checked' : ''}> Skin für alle Krümel-Arten (sonst nur die normalen Krümel)</label>
+    <div class="shop">${SKINS.map(x => `<div class="item${s.look.skin === x.id ? ' active' : ''}" data-skin="${x.id}">
+      <span class="pv"></span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('skin:' + x.id, x.cost, s.look.skin === x.id)}</div>`).join('')}</div>`;
+  html += `<h3>UI-Themes</h3><div class="shop">${THEMES.map(x => {
+    const v = { ...THEME_DEFAULTS, ...x.vars };
+    return `<div class="item${s.look.theme === x.id ? ' active' : ''}">
+      <span class="sw" style="background:${v['--bg']};border-color:${v['--line2']}"><i style="background:${v['--panel2']}"></i><i style="background:${v['--neon']}"></i><i style="background:${v['--cyan']}"></i></span>
+      <b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('theme:' + x.id, x.cost, s.look.theme === x.id)}</div>`;
+  }).join('')}</div>`;
+  html += `<h3>Titel <small>(steht neben deinem Level, nochmal klicken legt ihn ab)</small></h3><div class="shop titles">${TITLES.map(x => {
+    const key = 'title:' + x.id, active = s.look.title === x.id;
+    const b = active ? `<button data-equip="${key}">Ablegen</button>` : shopBtn(key, x.cost, false);
+    return `<div class="item${active ? ' active' : ''}"><b style="color:${x.color}">${esc(x.name)}</b>${b}</div>`;
+  }).join('')}</div>`;
+  body.innerHTML = html;
+  body.querySelectorAll<HTMLElement>('[data-skin]').forEach(el => {
+    const sk = SKINS.find(x => x.id === el.dataset.skin)!;
+    const cv = spriteCanvas('krumel', 'idle', 4, sk.tint ?? sk.tints?.[0]);
+    if (sk.tints) {
+      // bunte Skins: Vorschau wechselt die Farbe
+      let i = 0;
+      const t = setInterval(() => {
+        if (!el.isConnected) return clearInterval(t);
+        i = (i + 1) % sk.tints!.length;
+        const n = spriteCanvas('krumel', 'idle', 4, sk.tints![i]);
+        el.querySelector('.pv')!.replaceChildren(n);
+      }, 400);
+    }
+    el.querySelector('.pv')!.appendChild(cv);
+  });
+  body.querySelector<HTMLInputElement>('#skinall')!.addEventListener('change', e => {
+    s.look.skinAll = (e.target as HTMLInputElement).checked;
+  });
+  body.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach(b => b.addEventListener('click', () => {
+    const key = b.dataset.buy!;
+    if (!buyLook(s, key)) return;
+    equipLook(s, key);
+    sfx('legendary');
+    const r = b.getBoundingClientRect();
+    try { const [cx, cy] = game.toWorld(r.left, r.top); game.confetti(cx, cy, 30); } catch { /* egal */ }
+    applyLook();
+    openAchMenu('shop');
+    tick(); // "Neuer Look" / "Modebewusst"
+  }));
+  body.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach(b => b.addEventListener('click', () => {
+    if (!equipLook(s, b.dataset.equip!)) return;
+    sfx('card');
+    applyLook();
+    openAchMenu('shop');
+    tick();
+  }));
+}
+
+/** Standardfarben (wie in style.css) für die Theme-Vorschau */
+const THEME_DEFAULTS: Record<string, string> = {
+  '--bg': '#0b0714', '--panel': '#150d24', '--panel2': '#1e1233', '--line': '#3b2363', '--line2': '#5a3796',
+  '--ink': '#efe6ff', '--neon': '#b56bff', '--cyan': '#5ae0ff', '--dim': '#a08cc8',
+};

@@ -13,6 +13,7 @@ import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, setCinema, getUiSize, GFX_MO
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { initAchievements } from './ui/achievements';
 import { Game } from './world/game';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -158,6 +159,7 @@ async function start() {
   game.idleDelay = getCinema();
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
+  initAchievements(game); // Erfolge, Gems, Gem-Laden
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
     openModal(`

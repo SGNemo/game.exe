@@ -19,7 +19,8 @@ function trimDec(v: number, d: number): string {
   // abrunden, damit "1000" nie als "1000K" angezeigt wird
   const f = Math.pow(10, d);
   const s = (Math.floor(v * f + 1e-9) / f).toFixed(d);
-  return s.replace(/\.?0+$/, '').replace('.', ',');
+  // nur Nachkomma-Nullen streichen (vorher wurde aus "100K" fälschlich "1K")
+  return (s.includes('.') ? s.replace(/\.?0+$/, '') : s).replace('.', ',');
 }
 
 export function fmtTime(sec: number): string {
