@@ -85,7 +85,7 @@ function settings(refit: () => void, res: AutoRes) {
     <h2>Einstellungen</h2>
     <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="tomenu">Hauptmenü</button></div>
     <h3>Anzeige</h3>
-    <p>UI-Größe: Schrift, Knöpfe und Leisten. „Automatisch“ passt zu deiner Auflösung, der Regler macht alles frei größer oder kleiner.</p>
+    <p>UI-Größe (Schrift, Knöpfe, Leisten). „Automatisch“ passt zur Auflösung.</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
     <p>Breite der Upgrade-Leiste</p>
     <div class="slider"><input type="range" id="sidew" min="${SIDE_MIN}" max="${SIDE_MAX}" step="20" value="${getSideW()}" aria-label="Breite der Upgrade-Leiste"><b id="sidewv">${Math.round(getSideW() / SIDE_DEF * 100)} %</b><button id="sidew0">Standard</button></div>
@@ -110,18 +110,18 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="slider"><input type="range" id="vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="volav">${Math.round(getAmbVolume() * 100)} %</b></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
     <div class="row"><button id="follow">${isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus'}</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gehört: ${heardTracks().length} von ${TRACKS.length} Stücken</span></div>
-    <p>${TRACKS.length} ruhige Lo-Fi-Stücke laufen endlos und gehen nahtlos ineinander über. Wenn die Musik dem Ort folgt, passt sie sich der Höhle, dem Dorf, der Tageszeit und dem Wetter an. Rausgezoomt hörst du mehr Musik, reingezoomt die Krümel bei der Arbeit.</p>
+    <p>${TRACKS.length} Lo-Fi-Stücke, nahtlos. „Folgt dem Ort“ passt sie an Höhle, Dorf, Tageszeit und Wetter an.</p>
     <h3>Kino-Modus</h3>
-    <p>Wenn du nichts anfasst, folgt die Kamera nach einer Weile zufälligen Krümeln. Jede Bewegung, Taste oder jeder Kauf beendet das.</p>
+    <p>Ohne Eingabe folgt die Kamera nach einer Weile den Krümeln. Jede Eingabe beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <h3>Spielstand</h3>
-    <p>Das Spiel speichert alle 10 Sekunden auf diesem Gerät. Zum Umziehen zwischen Test-Website und Desktop-Version (oder auf einen anderen PC) nimmst du den Spielstand als Datei oder Code mit.</p>
+    <p>Speichert alle 10 s auf diesem Gerät. Umziehen (Website ↔ Desktop, anderer PC): als Datei oder Code.</p>
     <div class="row"><button id="xfer">Spielstand übertragen</button></div>
     <h3>Statistik</h3>
     <p>Spielzeit ${fmtTime(t.playSec)} · ${oreTxt(t.ore)} · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
     <p><b>Spielfortschritt ${Math.floor(completion(game.s) * 100)} %</b> · ${completionParts(game.s).map(p => `${p.name} ${Math.floor(p.prog * 100)} %`).join(' · ')}</p>
     <h3>Vollständiger Reset</h3>
-    <p>Löscht wirklich alles: Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs und alle Einstellungen. Das Spiel startet danach wie beim allerersten Mal. Tipp: vorher oben den Code sichern.</p>
+    <p>Löscht alles: Spielstand, Karten, Einstellungen. Danach wie beim ersten Start. Tipp: vorher den Code sichern.</p>
     <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
   const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
