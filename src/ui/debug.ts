@@ -18,6 +18,8 @@ type Goal = { label: string; done: (g: Game) => boolean; until?: number };
 export function autoPlay(g: Game) {
   const s = g.s;
   g.markActive(); // wie der Bot: Reinschauen zählt als Eingabe (sonst trödeln die Krümel)
+  // Einstiegs-Ziel „Klick ins Feld“ einmal erfüllen (sonst bleibt die Ziel-Kette dort stehen)
+  if (s.totals.clicks === 0) { const ex = g.exposed(); if (ex.length) { g.build.toggleMark(ex[0]); s.totals.clicks++; } }
   P.claimGoals(s);
   g.dropAll();
   while (g.luck.quickTicket() !== null) { /* Lose aufrubbeln */ }

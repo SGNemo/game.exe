@@ -1,5 +1,5 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
-import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, kernDepth, KERN_BY_ID, KERN_UPS, kernGain, kernUpOpen, phaseOf, PHASES } from '../data/progress';
+import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, KERN_BY_ID, KERN_UPS, kernGain, kernUpOpen, phaseOf, PHASES } from '../data/progress';
 import { bindMeisterSection, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
 import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
@@ -24,9 +24,13 @@ export function updateGoals(game: Game) {
     el.classList.remove('done'); void el.offsetWidth; el.classList.add('done');
     game.emitPack();
   }
-  const g = goalAt(s.goal);
+  const g = goalAt(currentGoal(s));
+  // gesperrtes Ziel (nur wenn gerade kein anderes machbar ist): sagen, was noch fehlt
+  const lock = goalLock(s, g);
+  const el = $('goal');
+  el.classList.toggle('locked', !!lock);
   $('goaltxt').textContent = g.text;
-  $('goalrew').textContent = goalRewardText(g, s.oreRate);
+  $('goalrew').textContent = lock ? `Geht noch nicht: ${lock}` : goalRewardText(g, s.oreRate);
   ($('goalbar') as HTMLElement).style.width = Math.round(g.prog(s) * 100) + '%';
 
   const ph = phaseOf(s);

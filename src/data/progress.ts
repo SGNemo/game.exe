@@ -8,6 +8,9 @@ import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } fr
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
+import { upgradeLockReasonId } from './lockinfo';
+import { isUnlocked } from './unlocks';
+import { UNLOCK_NEED } from './preview';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -207,9 +210,16 @@ export interface GoalDef {
   /** Fortschritt 0..1 */
   prog: (s: GameState) => number;
   reward: { packs?: number; shards?: number; oreSec?: number };
+  /** Warum das Ziel noch nicht machbar ist (null = machbar). Solange gesperrt, kommt erst ein späteres Ziel dran. */
+  lock?: (s: GameState) => string | null;
 }
 const lvl = (s: GameState, id: string) => s.upgrades[id] || 0;
 const frac = (v: number, goal: number) => Math.min(1, v / goal);
+/** Ziel braucht ein Upgrade aus dem Laden: gesperrt, solange es dort noch nicht steht. */
+const needUp = (id: string) => (s: GameState) => upgradeLockReasonId(s, id);
+/** Ziel braucht eine Freischaltung (z. B. Packs). */
+const needUnlock = (id: string, name: string) => (s: GameState) =>
+  isUnlocked(s, id) || s.kern?.count > 0 ? null : `${name} kommt ${UNLOCK_NEED[id]?.(s).text ?? 'bald'}`;
 const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs } });
 
 /** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
@@ -226,22 +236,22 @@ export const GOALS: GoalDef[] = [
   // Pack-Ziele erst ab 20 m (Pack-Freischaltung): vorher gab es hier ein Pack, das man nicht öffnen konnte,
   // und "Öffne 2 Packs" hing fest. Die Plätze 0..11 bleiben gleich lang, damit alte Spielstände passen.
   { text: 'Schaffe 5 Ebenen', prog: s => frac(s.totals.layers, 5), reward: { oreSec: 60 } },
-  { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 60 } },
+  { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 60 }, lock: needUp('house') },
   { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { oreSec: 90 } },
   depthGoal(PACKS_DEPTH),
-  { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 } },
-  { text: 'Kaufe Bessere Fächer', prog: s => frac(lvl(s, 'bins'), 1), reward: { oreSec: 60 } },
-  { text: 'Baue 3 Häuser', prog: s => frac(lvl(s, 'house'), 3), reward: { packs: 1 } },
+  { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 }, lock: needUnlock('packs', 'Booster-Packs') },
+  { text: 'Kaufe Bessere Fächer', prog: s => frac(lvl(s, 'bins'), 1), reward: { oreSec: 60 }, lock: needUp('bins') },
+  { text: 'Baue 3 Häuser', prog: s => frac(lvl(s, 'house'), 3), reward: { packs: 1 }, lock: needUp('house') },
   { text: 'Schaffe 7 Ebenen', prog: s => frac(s.totals.layers, 7), reward: { packs: 1 } },
   depthGoal(MID_DEPTH, 2),
-  { text: 'Öffne 10 Packs', prog: s => frac(s.packsOpened, 10), reward: { shards: 25 } },
+  { text: 'Öffne 10 Packs', prog: s => frac(s.packsOpened, 10), reward: { shards: 25 }, lock: needUnlock('packs', 'Booster-Packs') },
   depthGoal(60),
-  { text: 'Baue die Schmiede', prog: s => frac(lvl(s, 'smithy'), 1), reward: { oreSec: 120 } },
-  { text: 'Finde ein Fundstück', prog: s => frac(Object.values(s.relics).reduce((a, b) => a + b, 0), 1), reward: { packs: 1 } },
+  { text: 'Baue die Schmiede', prog: s => frac(lvl(s, 'smithy'), 1), reward: { oreSec: 120 }, lock: needUp('smithy') },
+  { text: 'Finde ein Fundstück', prog: s => frac(Object.values(s.relics).reduce((a, b) => a + b, 0), 1), reward: { packs: 1 }, lock: needUnlock('schaetze', 'Schätze') },
   depthGoal(80, 2),
-  { text: 'Kaufe 3 Spitzhacken', prog: s => frac(lvl(s, 'pick'), 3), reward: { oreSec: 300 } },
+  { text: 'Kaufe 3 Spitzhacken', prog: s => frac(lvl(s, 'pick'), 3), reward: { oreSec: 300 }, lock: needUp('pick') },
   depthGoal(100),
-  { text: 'Öffne 25 Packs', prog: s => frac(s.packsOpened, 25), reward: { packs: 2 } },
+  { text: 'Öffne 25 Packs', prog: s => frac(s.packsOpened, 25), reward: { packs: 2 }, lock: needUnlock('packs', 'Booster-Packs') },
   depthGoal(120),
   depthGoal(KERN_DEPTH, 3),
   { text: 'Kernbruch!', prog: s => frac(s.kern.count, 1), reward: { packs: 3 } },
@@ -268,16 +278,44 @@ export function goalRewardText(g: GoalDef, oreRate: number): string {
 }
 export function goalOre(sec: number, oreRate: number) { return Math.max(25 * sec / 30, oreRate * sec); }
 
+/** So viele Ziele schaut die Leiste voraus, wenn das aktuelle noch gesperrt ist. */
+const GOAL_LOOKAHEAD = 8;
+
+/** Warum Ziel g gerade nicht machbar ist (null = machbar). */
+export function goalLock(s: GameState, g: GoalDef): string | null {
+  return g.lock?.(s) ?? null;
+}
+
+/**
+ * Nummer des Ziels, das die Leiste gerade zeigt: das erste machbare ab s.goal (gesperrte warten und kommen
+ * zurück, sobald sie gehen). Ist in den nächsten Zielen keins machbar, bleibt es bei s.goal (mit Grund).
+ */
+export function currentGoal(s: GameState): number {
+  const ahead = s.goalAhead || [];
+  for (let i = s.goal; i < s.goal + GOAL_LOOKAHEAD; i++) {
+    if (ahead.includes(i)) continue;
+    if (!goalLock(s, goalAt(i))) return i;
+  }
+  return s.goal;
+}
+
 /** Hakt geschaffte Ziele ab (höchstens 3 auf einmal) und gibt die Belohnungen. Gibt die geschafften Ziele zurück. */
 export function claimGoals(s: GameState): GoalDef[] {
   const done: GoalDef[] = [];
-  for (let g = goalAt(s.goal); done.length < 3 && g.prog(s) >= 1; g = goalAt(s.goal)) {
+  if (!Array.isArray(s.goalAhead)) s.goalAhead = [];
+  while (done.length < 3) {
+    const i = currentGoal(s), g = goalAt(i);
+    if (goalLock(s, g) || g.prog(s) < 1) break;
     const r = g.reward;
     if (r.packs) s.packs += r.packs;
     if (r.shards) s.shards += r.shards;
     if (r.oreSec) { const v = goalOre(r.oreSec, s.oreRate); s.ore += v; s.totals.ore += v; s.run.ore += v; }
     done.push(g);
-    s.goal++;
+    if (i === s.goal) {
+      s.goal++;
+      // vorgezogene Ziele, die schon geschafft sind, überspringen
+      for (let k = s.goalAhead.indexOf(s.goal); k >= 0; k = s.goalAhead.indexOf(s.goal)) { s.goalAhead.splice(k, 1); s.goal++; }
+    } else s.goalAhead.push(i);
   }
   return done;
 }

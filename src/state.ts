@@ -57,6 +57,7 @@ export interface GameState {
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
+  goalAhead: number[]; // Ziele nach s.goal, die schon vorgezogen geschafft sind (weil s.goal noch gesperrt war)
   phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
   mats: Record<string, number>; // Materialien: holz (Bäume), glibber (Monster); Kernbruch setzt zurück
   monster: MonsterLog; // Monster-Statistik (bleibt für immer)
@@ -120,6 +121,7 @@ export function newState(): GameState {
     kern: newKern(),
     run: newRun(),
     goal: 0,
+    goalAhead: [],
     phaseSeen: 0,
     mats: {},
     monster: newMonsterLog(),
@@ -209,6 +211,7 @@ export function deserialize(raw: string): GameState | null {
     s.run = { ...newRun(), ...(data.run || {}) };
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
+    s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
@@ -218,7 +221,7 @@ export function deserialize(raw: string): GameState | null {
     if ((Number(data.version) || 0) < 3) {
       // neue Balance (Runde 1): der Lauf startet neu, Karten, Fundstücke, Ultra-Punkte und Packs bleiben
       startRun(s);
-      s.goal = 0;
+      s.goal = 0; s.goalAhead = [];
       migratedOldBalance = true;
     }
     // ältere Spielstände: was schon erreicht ist, still freischalten (keine Meldungs-Flut)

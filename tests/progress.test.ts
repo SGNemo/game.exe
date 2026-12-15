@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canKernbruch, claimGoals, doKernbruch, GOALS, goalAt, KERN_DEPTH, KERN_UPS, kernGain, kernStats, MID_DEPTH, phaseOf, START_ORE } from '../src/data/progress';
+import { canKernbruch, claimGoals, currentGoal, doKernbruch, GOALS, goalAt, goalLock, KERN_DEPTH, KERN_UPS, kernGain, kernStats, MID_DEPTH, phaseOf, START_ORE } from '../src/data/progress';
 import { relicLevel } from '../src/data/treasure';
 import { buyCheapest, costMult, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { deserialize, newState, serialize } from '../src/state';
@@ -78,6 +78,33 @@ describe('Ziel-Leiste', () => {
     expect(s.ore).toBeGreaterThan(0);
     expect(s.packs).toBe(packs);
     for (let i = GOALS.length; i < GOALS.length + 10; i++) expect(goalAt(i).text.length).toBeGreaterThan(0);
+  });
+  it('ein Ziel, das noch nicht geht, wartet und sagt warum (Baue ein Haus vor dem Dorf)', () => {
+    const s = newState();
+    const house = GOALS.findIndex(g => g.text === 'Baue ein Haus');
+    s.goal = house;
+    s.xp.lvl = 3; s.upgrades.more = 15; // 15 Krümel, aber Level zu klein fürs Dorf
+    const lock = goalLock(s, GOALS[house]);
+    expect(lock).toMatch(/Dorf kommt mit Level 5/);
+    // stattdessen kommt das nächste machbare Ziel dran und kann vorgezogen werden
+    expect(currentGoal(s)).toBe(house + 1);
+    const done = claimGoals(s);
+    expect(done.map(g => g.text)).toContain('Habe 15 Krümel');
+    expect(s.goal).toBe(house); // das Haus-Ziel bleibt offen
+    expect(s.goalAhead).toContain(house + 1);
+    // Dorf frei, Haus gebaut: Haus-Ziel zählt, das vorgezogene wird übersprungen
+    s.unlocked.dorf = 1; s.upgrades.house = 1;
+    claimGoals(s);
+    expect(s.goal).toBeGreaterThan(house + 1);
+    expect(s.goalAhead).not.toContain(house + 1);
+  });
+  it('jedes Ziel mit Sperre ist nach dem Kernbruch machbar', () => {
+    const s = newState();
+    s.kern.count = 1;
+    for (const k of Object.keys(s.unlocked || {})) s.unlocked[k] = 1;
+    for (const id of ['dorf', 'brett', 'packs', 'schaetze', 'feld']) s.unlocked[id] = 1;
+    s.xp.lvl = 30; s.totals.ore = 1e30; s.run.maxDepth = 200; s.totals.maxDepth = 200;
+    for (const g of GOALS) if (g.lock) expect(goalLock(s, g), g.text).toBeNull();
   });
 });
 

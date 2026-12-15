@@ -365,6 +365,8 @@ try {
     if (t >= next) {
       next = t + strat.every(t);
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
+      // Auch wer nie klickt, folgt dem Einstiegs-Ziel „Klick ins Feld“ einmal (sonst bleibt die ganze Ziel-Kette dort hängen)
+      if (!away && s.totals.clicks === 0) { const ex = g.exposed(); if (ex.length) { (g as any).build.toggleMark(ex[0]); s.totals.clicks++; } }
       checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
       if (away) { next = t + 60; checkNumbers(); trackStall(); track(); continue; }
       g.markActive(); // Runde 9: Reinschauen = Eingabe (dazwischen trödeln die Krümel, wenn es länger als AFK_AFTER dauert)
@@ -435,4 +437,6 @@ log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenz
 if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
 console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.gamble.tickets || 0, donWins: s.gamble.donWins || 0, donLost: s.gamble.donLost || 0, spins: s.gamble.spins, packsOpened: s.packsOpened }));
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
+// SAVEEND=datei.json: Spielstand am Ende speichern (zum Weiterspielen im Browser: Einstellungen → Spielstand übertragen)
+if (process.env.SAVEEND) { g.saveField(); writeFileSync(process.env.SAVEEND, serialize(s)); }
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));
