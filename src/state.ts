@@ -206,7 +206,17 @@ export interface OfflineResult {
   ore: number;
   shards: number;
   giftPacks: number;
+  /** Runde 6: Willkommens-Kugelregen aufs Nagelbrett (Anzahl und Gesamtwert, kommt zum Erz dazu) */
+  rainBalls: number;
+  rainValue: number;
 }
+
+/** Weggehen belohnen (Runde 6): ab so vielen Sekunden Abwesenheit regnet es Kugeln aufs Nagelbrett. */
+export const RAIN_MIN_SEC = 300;
+/** Eine Regen-Kugel je so viele Sekunden weg, höchstens RAIN_MAX Kugeln. */
+export const RAIN_EVERY = 30, RAIN_MAX = 240;
+/** Der Regen ist zusätzlich so viel wert wie dieser Anteil des Offline-Erzes (das Nagelbrett vervielfacht ihn noch). */
+export const RAIN_SHARE = 0.25;
 
 /** Offline-Fortschritt: Erz und Splitter nach letztem Tempo, gekappt und mit Effizienz. */
 export function computeOffline(s: GameState, now: number, capHours: number, efficiency: number): OfflineResult {
@@ -218,6 +228,8 @@ export function computeOffline(s: GameState, now: number, capHours: number, effi
     ore: s.oreRate * seconds * efficiency,
     shards: s.shardRate * seconds * efficiency,
     giftPacks: Math.min(3, Math.floor(seconds / 3600)),
+    rainBalls: seconds >= RAIN_MIN_SEC ? Math.min(RAIN_MAX, Math.floor(seconds / RAIN_EVERY)) : 0,
+    rainValue: seconds >= RAIN_MIN_SEC ? s.oreRate * seconds * efficiency * RAIN_SHARE : 0,
   };
 }
 

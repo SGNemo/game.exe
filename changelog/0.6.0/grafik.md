@@ -5,3 +5,4 @@
 - Sechs neue Höhlen-Arten mit eigenem Hintergrund: Moosgrotte, Bernsteinhöhle, Flüsterhalle, Jadegarten, Geisterhöhle, Schwefelquellen.
 - Seltene Wunder im Hintergrund: Riesen-Skelett, versunkenes Schiff, schlafender Drache, Stein-Golem, Weltenbaum-Wurzel und ein altes Runentor.
 - Neue Tiere zum Befreien: Maulwurf, Lichtmotte, Moos-Schildkröte und Kristall-Luchs. Dazu Monster-Nester, Fallen, Tierfutter und eine Krone für Bosse.
+- Expedition: Bilder für Ruinen, Leuchtpilze, Kristalle und altes Forscherlager, Wasser- und Gastaschen mit Pumpe und Lüfter, Zelte und Lagerfeuer im Basislager und eine Seilbahn-Gondel.
