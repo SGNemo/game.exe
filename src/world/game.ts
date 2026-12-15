@@ -186,7 +186,11 @@ const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flowe
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 /** Krümel-Fokus (Runde 6): Bonus für gleiches Erz und angefangene Blöcke, Strafe für Gedränge. */
 const FOCUS_SAME = 2.5, FOCUS_STARTED = 1.5;
-const CROWD_FREE = 2, CROWD_CELL = 2.5, CROWD_NEAR_FREE = 3, CROWD_NEAR = 0.8;
+// Runde 11 (Wunsch „Krümel klumpen zu sehr“): schon der zweite Krümel am selben Block kostet, Nachbarn zählen in alle 8 Richtungen,
+// und die Wegsuche schaut sich mehr Blöcke an (CROWD_WANT), damit es überhaupt freie Alternativen gibt.
+const CROWD_FREE = 1, CROWD_CELL = 4, CROWD_NEAR_FREE = 2, CROWD_NEAR = 1.2, CROWD_WANT = 8, CROWD_SIDE = 7;
+/** Seite eines Blocks, an der ein Krümel steht: 0 oben, 1 unten, 2 links, 3 rechts. */
+const sideOf = (sx: number, sy: number) => (sy < 0 ? 0 : sy > 0 ? 1 : sx < 0 ? 2 : 3);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock' | 'event';
@@ -683,28 +687,35 @@ export class Game {
   /** Wie viele Krümel gerade an jedem Block arbeiten (für "nicht alle auf einem Haufen"). */
   private claims = new Uint8Array(0);
 
+  /** Wie viele Krümel an jeder Seite eines Blocks stehen (4 je Block: oben, unten, links, rechts) – gegen Stapel auf einem Fleck. */
+  private sideClaims = new Uint8Array(0);
   private countClaims() {
     const n = this.field.hp.length;
-    if (this.claims.length !== n) this.claims = new Uint8Array(n); else this.claims.fill(0);
-    for (const k of this.krumel) if (k.target >= 0 && k.target < n && this.claims[k.target] < 255) this.claims[k.target]++;
+    if (this.claims.length !== n) { this.claims = new Uint8Array(n); this.sideClaims = new Uint8Array(n * 4); } else { this.claims.fill(0); this.sideClaims.fill(0); }
+    for (const k of this.krumel) if (k.target >= 0 && k.target < n && this.claims[k.target] < 255) {
+      this.claims[k.target]++;
+      const si = k.target * 4 + sideOf(k.sx, k.sy);
+      if (this.sideClaims[si] < 255) this.sideClaims[si]++;
+    }
   }
   /**
    * Runde 6 (Wunsch der Person): Krümel fokussieren eher Gleiches (gleiches Erz wie zuletzt, angefangene Blöcke),
    * aber nicht alle auf einem Haufen: Blöcke, an denen schon viele arbeiten, sind weniger beliebt.
    */
-  private focusScore(k: Krumel, i: number): number {
+  private focusScore(k: Krumel, i: number, ssx = 0, ssy = -1): number {
     const f = this.field, a = f.anchor(i), c = this.claims;
     let sc = 0;
+    sc += (this.sideClaims[i * 4 + sideOf(ssx, ssy)] || 0) * CROWD_SIDE; // genau auf demselben Fleck steht schon einer
     if (k.lastOre && f.ore(i) === k.lastOre) sc -= FOCUS_SAME;
     if (f.hp[a] < f.maxHp[a]) sc -= FOCUS_STARTED;
     const on = c[i] || 0;
     if (on >= CROWD_FREE) sc += (on - CROWD_FREE + 1) * CROWD_CELL;
     let near = 0;
     const W = f.cols, x = i % W;
-    if (x > 0) near += c[i - 1] || 0;
-    if (x < W - 1) near += c[i + 1] || 0;
-    if (i >= W) near += c[i - W] || 0;
-    near += c[i + W] || 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dy) || x + dx < 0 || x + dx >= W) continue;
+      near += c[i + dy * W + dx] || 0;
+    }
     if (near > CROWD_NEAR_FREE) sc += (near - CROWD_NEAR_FREE) * CROWD_NEAR;
     return sc;
   }
@@ -741,7 +752,7 @@ export class Game {
     } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; }
     const rootOf = (e: number) => { while (prev[e] >= 0) e = prev[e]; return e; };
     const kind = k.kind;
-    const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + (this.build.follows(k) ? 30 : 0);
+    const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + CROWD_WANT + (this.build.follows(k) ? 30 : 0);
     let best = -1, bestStand = -1, bestScore = Infinity, found = 0, bsx = 0, bsy = -1;
     while (qh < qt && found < want && qh < 4000) {
       const e = q[qh++];
@@ -783,7 +794,7 @@ export class Game {
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
-        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i);
+        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i, ssx, ssy);
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
@@ -791,6 +802,8 @@ export class Game {
     k.stuckN = 0;
     k.target = best;
     if (best < this.claims.length && this.claims[best] < 255) this.claims[best]++;
+    const bsi = best * 4 + sideOf(bsx, bsy);
+    if (bsi < this.sideClaims.length && this.sideClaims[bsi] < 255) this.sideClaims[bsi]++;
     k.idle = '';
     if (kind === 'sucher' && f.special[f.anchor(best)]) { const [bx, by] = f.center(best); this.float(bx, by - 10, '?!', '#e0b060', 7); }
     k.sx = bsx; k.sy = bsy;
@@ -3059,7 +3072,7 @@ export class Game {
     }
     ctx.textAlign = 'center';
     if (age > 0.5) {
-      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
       ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';

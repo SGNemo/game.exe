@@ -35,7 +35,7 @@
 .achpop .tx { display: grid; gap: 2px; }
 .achpop .tx small { font: 12px Silkscreen, monospace; color: var(--c); letter-spacing: 1px; }
 .achpop .tx b { font: 22px Silkscreen, monospace; color: #fff; text-shadow: 2px 2px 0 #000, 0 0 10px var(--c); }
-.achpop .tx span { font: 14px 'Pixelify Sans', sans-serif; color: #e8e2f2; }
+.achpop .tx span { font: 14px Tiny5, 'Pixelify Sans', sans-serif; color: #e8e2f2; }
 .achpop .gm { display: flex; align-items: center; gap: 4px; font: 24px Silkscreen, monospace; color: #bff4ff; text-shadow: 2px 2px 0 #000; }
 .achpop .gm b { min-width: 2.2em; }
 /* Glanz, der über die Karte streicht */

@@ -25,8 +25,8 @@ export function openCabinet(s: GameState, back?: () => void) {
   const n = curioCount(s);
   const p = openModal(`
     <h2>Kuriositäten-Kabinett</h2>
-    <p>Seltsame Dinge, die die Krümel unterwegs gefunden haben. Manche kommen einem irgendwie bekannt vor …
-    Jede Kuriosität bringt +${pct(CURIO_DMG)} Schaden (zusammen höchstens +${pct(CURIO_DMG_MAX)}), weil die Krümel beim Graben schmunzeln.</p>
+    <p>Seltsame Funde. Manche kommen einem bekannt vor …
+    Jede bringt +${pct(CURIO_DMG)} Schaden (höchstens +${pct(CURIO_DMG_MAX)}).</p>
     <div class="cabhead"><b>${n} / ${CURIOS.length} gefunden</b><span class="bar"><i style="width:${((n / CURIOS.length) * 100).toFixed(1)}%"></i></span>
       <b>Bonus: +${pct(curioDmg(s) - 1)} Schaden</b></div>
     <div class="cabgrid"></div>

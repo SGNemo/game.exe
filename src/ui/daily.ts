@@ -146,7 +146,7 @@ function openDaily() {
   refreshDaily(s);
   const p = openModal(`
     <h2 style="color:#ffe066">Tagesaufgaben</h2>
-    <p class="dailynote">Drei kleine Ziele für heute. Sie passieren meist von selbst beim Spielen. Verpasst? Egal: Morgen gibt es neue, nichts geht verloren.</p>
+    <p class="dailynote">3 kleine Ziele für heute, meist von selbst. Verpasst? Morgen gibt es neue.</p>
     <div id="dailybox"></div>
     <div class="dchest"><span id="dchestimg"></span><p class="dailynote" id="dailychest"></p></div>
     ${chalSummaryHtml()}`);
@@ -227,7 +227,7 @@ export function chalSectionHtml(g: Game): string {
     : fresh ? 'Der Lauf hat gerade erst begonnen: du kannst jetzt noch eine Regel wählen.'
       : 'Wähle eine Regel für den nächsten Lauf (gilt ab dem nächsten Kernbruch).';
   return `<h3>Lauf-Herausforderung <span style="color:var(--dim)">· ${total} von ${max} ★</span></h3>
-    <p style="color:var(--dim)">Freiwillig! Eine Regel macht den Lauf schwerer. Jede Stufe gibt einmalig Kernsplitter und Gems. Titel: ${esc(titles)}. ${intro}</p>
+    <p style="color:var(--dim)">Freiwillig: eine Regel macht den Lauf schwerer. Jede Stufe gibt einmal Kernsplitter und Gems. Titel: ${esc(titles)}. ${intro}</p>
     <div class="chals">${rows}</div>`;
 }
 

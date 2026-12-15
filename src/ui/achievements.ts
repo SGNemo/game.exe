@@ -261,12 +261,11 @@ const cls = (active: boolean, chest?: boolean) => `item${active ? ' active' : ''
 
 function renderShop(body: HTMLElement) {
   const s = game.s;
-  let html = `<p class="achnote">Alles hier ist nur Schmuck: kein Vorteil, nur schöner. Gems gibt es für Erfolge, Tagesaufgaben und Herausforderungen.</p>`;
+  let html = `<p class="achnote">Nur Schmuck, kein Vorteil. Gems gibt es für Erfolge und Aufgaben.</p>`;
   // 0.10.x: Gem-Truhe (Glück!) mit Dingen, die es nur hier gibt
   const left = chestLeft(s);
   const res = lastChest ? LOOK_BY_ID[lastChest.key] : null;
-  html += `<div class="gemchest"><span class="cimg"></span><div><b>Gem-Truhe</b><small>Ein zufälliges Ding, das es nur hier gibt. Schon da? Dann ${CHEST_REFUND} Gems zurück.
-    Noch ${left} von ${CHEST_POOL.length} zu finden.</small>${res ? `<em class="${lastChest!.dupe ? 'dupe' : 'new'}">${lastChest!.dupe ? `Doppelt: ${esc(res.name)} (+${CHEST_REFUND} Gems)` : `Neu: ${esc(res.name)}!`}</em>` : ''}</div>
+  html += `<div class="gemchest"><span class="cimg"></span><div><b>Gem-Truhe</b><small>Zufällig ein Ding, das es nur hier gibt. Doppelt = ${CHEST_REFUND} Gems zurück. Noch ${left} / ${CHEST_POOL.length}.</small>${res ? `<em class="${lastChest!.dupe ? 'dupe' : 'new'}">${lastChest!.dupe ? `Doppelt: ${esc(res.name)} (+${CHEST_REFUND} Gems)` : `Neu: ${esc(res.name)}!`}</em>` : ''}</div>
     <button id="openchest" ${left === 0 || s.gems < CHEST_COST ? 'disabled' : ''}>${left === 0 ? 'Alles gefunden' : `${gemIco()}${CHEST_COST}`}</button></div>`;
   html += `<h3>Krümel-Skins</h3>
     <label class="skinall"><input type="checkbox" id="skinall" ${s.look.skinAll ? 'checked' : ''}> Skin für alle Krümel-Arten (sonst nur die normalen Krümel)</label>

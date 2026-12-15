@@ -328,6 +328,36 @@ function track() {
 }
 const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · Gems ${s.gems}/${s.gemsTotal} (${Object.keys(s.ach).length} Erf.) · ${(completion(s) * 100).toFixed(1)} %`;
 
+// ---------- Klumpen-Messung (CLUMP=1): wie dicht arbeiten die Krümel beieinander? ----------
+const CLUMP = !!process.env.CLUMP;
+let clumpNext = 600;
+const stackKinds: Record<string, number> = {};
+const clump = { stack: 0, n: 0, near: 0, crowded: 0, same: 0, spread: 0, samples: 0, workers: 0, faces: 0 };
+function sampleClump() {
+  const f = g.field;
+  const ws = g.krumel.filter(k => k.mode === 'work' && k.mining && k.target >= 0);
+  if (ws.length < 6) return;
+  const xs = ws.map(k => f.x(k.target)), ys = ws.map(k => f.y(k.target));
+  for (let a = 0; a < ws.length; a++) {
+    let near = 0, same = 0, stack = 0;
+    for (let b = 0; b < ws.length; b++) {
+      if (a === b) continue;
+      if (ws[a].target === ws[b].target && ws[a].sx === ws[b].sx && ws[a].sy === ws[b].sy) { stack++; if (process.env.CLUMP === '2' && a < b) stackKinds[ws[a].kind + '+' + ws[b].kind + (ws[a].stubborn || ws[b].stubborn ? ' stur' : '')] = (stackKinds[ws[a].kind + '+' + ws[b].kind + (ws[a].stubborn || ws[b].stubborn ? ' stur' : '')] || 0) + 1; }
+      const d = Math.max(Math.abs(xs[a] - xs[b]), Math.abs(ys[a] - ys[b]));
+      if (d <= 1) near++;
+      if (d === 0) same++;
+    }
+    clump.n++; clump.near += near; if (near >= 3) clump.crowded++; if (same) clump.same++; if (stack) clump.stack++;
+  }
+  // belegte Zellen-Spalten im Verhältnis zur Feldbreite
+  clump.spread += new Set(xs).size / Math.min(f.cols, ws.length);
+  clump.workers += ws.length;
+  let faces = 0;
+  for (let i = 0; i < f.hp.length; i++) if (f.isAlive(i) && f.exposed[i]) faces++;
+  clump.faces += faces;
+  clump.samples++;
+}
+
 // ---------- Hauptschleife ----------
 const t0 = Date.now();
 let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
@@ -351,6 +381,7 @@ try {
     if (away && t >= awayUntil) { away = false; sessStart = t; next = t; }
     g.update(DT);
     t += DT;
+    if (CLUMP && t >= clumpNext) { clumpNext = t + 30; sampleClump(); }
     if (!away) activeT += DT;
     const cps = away ? 0 : strat.clicks(t);
     if (cps > 0) {
@@ -439,4 +470,6 @@ console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.g
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
 // SAVEEND=datei.json: Spielstand am Ende speichern (zum Weiterspielen im Browser: Einstellungen → Spielstand übertragen)
 if (process.env.SAVEEND) { g.saveField(); writeFileSync(process.env.SAVEEND, serialize(s)); }
+if (CLUMP) console.log('STACK', JSON.stringify(Object.entries(stackKinds).sort((a, b) => b[1] - a[1]).slice(0, 12)));
+if (CLUMP) console.log('CLUMP', JSON.stringify({ nah: +(clump.near / Math.max(1, clump.n)).toFixed(2), gedraengt: +(clump.crowded / Math.max(1, clump.n)).toFixed(3), gleicherFleck: +(clump.stack / Math.max(1, clump.n)).toFixed(3), gleicherBlock: +(clump.same / Math.max(1, clump.n)).toFixed(3), spalten: +(clump.spread / Math.max(1, clump.samples)).toFixed(3), kruemel: Math.round(clump.workers / Math.max(1, clump.samples)), freieBloecke: Math.round(clump.faces / Math.max(1, clump.samples)), proben: clump.samples }));
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));
