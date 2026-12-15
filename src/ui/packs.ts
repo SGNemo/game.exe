@@ -11,6 +11,9 @@ import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { packSfx, sfx } from '../sfx';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
+import { isUnlocked } from '../data/unlocks';
+import { fusedOf, setAllShiny, shinyStars } from '../data/fusion';
+import { addFuseButton, addShinyLook, fusionPanel, fuseAllScene } from './fusion';
 
 export interface Pull {
   def: CardDef;
@@ -67,9 +70,10 @@ function iconCanvas(icon: CardIcon, scale: number): HTMLCanvasElement {
 }
 
 /** Karte fürs Album im großen Karten-Look (wie auf der Pack-Bühne), nur kleiner. Unbekannte Karten: dunkel, Schattenriss, „???“. */
-function albumCard(def: CardDef, copies: number, level: number): HTMLElement {
+function albumCard(def: CardDef, copies: number, level: number, game?: Game): HTMLElement {
   const known = level > 0;
-  const el = bigCard(def, copies, level, ALBUM_U);
+  const fz = game ? fusedOf(game.s, def.id) : 0;
+  const el = bigCard(def, copies, level, ALBUM_U, false, shinyStars(fz));
   el.classList.add('acard');
   if (!known) {
     el.classList.add('unknown');
@@ -80,6 +84,7 @@ function albumCard(def: CardDef, copies: number, level: number): HTMLElement {
   } else {
     const pr = levelProgress(copies);
     el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';
+    if (game && isUnlocked(game.s, 'fusion')) addFuseButton(el, game, def);
   }
   requestAnimationFrame(() => fitCard(el));
   return el;
@@ -87,7 +92,7 @@ function albumCard(def: CardDef, copies: number, level: number): HTMLElement {
 /** Bildschirm-Pixel je Sprite-Pixel im Album (das Fenster wächst über die UI-Größe mit). */
 const ALBUM_U = 4;
 
-function cardUnit(n: number, vh = 0.44): number {
+export function cardUnit(n: number, vh = 0.44): number {
   // kleine Bildschirme (z. B. 1280x720): Karten anteilig größer, damit die Schrift lesbar bleibt
   if (window.innerHeight < 1000) vh *= 1.18;
   const byH = (window.innerHeight * vh) / 56;
@@ -96,7 +101,7 @@ function cardUnit(n: number, vh = 0.44): number {
 }
 
 /** Spielt eine Sprite-Animation in einem eigenen Canvas ab, solange es im Dokument hängt. */
-function loopCanvas(sheet: string, anim: string, scale: number): HTMLCanvasElement {
+export function loopCanvas(sheet: string, anim: string, scale: number): HTMLCanvasElement {
   const c = spriteCanvas(sheet, anim, scale);
   const cx = c.getContext('2d')!;
   cx.imageSmoothingEnabled = false;
@@ -116,9 +121,9 @@ function loopCanvas(sheet: string, anim: string, scale: number): HTMLCanvasEleme
  * alle Karten sind gleich groß, es gibt keinen Kasten drumherum, das Spiel scheint zwischen den Karten durch.
  * `u` = Bildschirm-Pixel je Sprite-Pixel. Aufbau: Bild im Fenster, Name im Streifen, Wirkung im Textfeld, Kopien-Balken unten.
  */
-function bigCard(def: CardDef, copies: number, level: number, u: number, holo = false): HTMLElement {
+export function bigCard(def: CardDef, copies: number, level: number, u: number, holo = false, stars = 0): HTMLElement {
   const el = document.createElement('div');
-  el.className = `pcard r-${def.rarity}${holo ? ' holo' : ''}`;
+  el.className = `pcard r-${def.rarity}${holo ? ' holo' : ''}${stars ? ' shiny' : ''}`;
   el.style.setProperty('--u', u + 'px');
   const r = RARITY[def.rarity];
   const pr = levelProgress(copies);
@@ -149,11 +154,12 @@ function bigCard(def: CardDef, copies: number, level: number, u: number, holo = 
     foil.className = 'pfoil';
     el.appendChild(foil);
   }
+  if (stars) addShinyLook(el, stars, u);
   return el;
 }
 
 /** Passt den Wirkungstext ein, sobald die Karte im Dokument hängt: Schrift schrumpft, bis nichts mehr abgeschnitten ist. */
-function fitCard(card: HTMLElement) {
+export function fitCard(card: HTMLElement) {
   const pe = card.querySelector<HTMLElement>('.pe');
   if (!pe) return;
   let fs = parseFloat(getComputedStyle(pe).fontSize);
@@ -173,7 +179,7 @@ const CONFETTI: Record<Rarity | 'all', string[]> = {
 };
 
 /** Pixel-Konfetti; Sterne (aus sparkle.png) mischen sich bei seltenen Karten mit rein. */
-function confetti(x: number, y: number, n: number, rar: Rarity | 'all' | string[] = 'all', stars = 0, power = 1) {
+export function confetti(x: number, y: number, n: number, rar: Rarity | 'all' | string[] = 'all', stars = 0, power = 1) {
   const cols = typeof rar === 'string' ? CONFETTI[rar] : rar;
   const sc = Math.max(1, Math.min(2.2, window.innerHeight / 720));
   for (let i = 0; i < n + stars; i++) {
@@ -198,7 +204,7 @@ function confetti(x: number, y: number, n: number, rar: Rarity | 'all' | string[
   }
 }
 
-function flashScreen(color: string, ms = 350, strength = 0.85) {
+export function flashScreen(color: string, ms = 350, strength = 0.85) {
   const d = document.createElement('div');
   d.className = 'screenflash';
   d.style.background = color;
@@ -206,14 +212,14 @@ function flashScreen(color: string, ms = 350, strength = 0.85) {
   d.animate([{ opacity: strength }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => d.remove();
 }
 
-function shake(el: HTMLElement, strong = false) {
+export function shake(el: HTMLElement, strong = false) {
   el.classList.remove('quake', 'quake2'); void el.offsetWidth;
   el.classList.add(strong ? 'quake2' : 'quake');
   setTimeout(() => el.classList.remove('quake', 'quake2'), strong ? 700 : 450);
 }
 
 /** Großer Schriftzug über der Szene ("EPISCH!", "GOLD-PACK!"). */
-function banner(host: HTMLElement, text: string, rgb: string, big = false) {
+export function banner(host: HTMLElement, text: string, rgb: string, big = false) {
   const b = document.createElement('div');
   b.className = 'banner' + (big ? ' big' : '');
   b.textContent = text;
@@ -316,6 +322,7 @@ export function openPackMenu(game: Game) {
     </div>
     <h3>Kartenalbum (${owned} von ${CARDS.length})</h3>
     <p>Jede Karte sammelt Kopien: Level 1, 2, 3, 4, 5, 6 … bei 1, 3, 5, 10, 25, 50 … Kopien. Volle Reihen sind Sets: hat jede Karte der Reihe mindestens Level X, gibt das Set Stufe X als Bonus.</p>
+    ${isUnlocked(s, 'fusion') ? fusionPanel(s) : ''}
     <div id="album"></div>`);
   p.querySelector('.pkimg')!.appendChild(animatedPack('', 3));
   const album = p.querySelector('#album')!;
@@ -326,22 +333,26 @@ export function openPackMenu(game: Game) {
     const tier = setTier(st, s.cards);
     const n = setOwned(st, s.cards);
     const row = document.createElement('section');
-    row.className = 'setrow' + (tier ? ' done' : '');
+    const allShiny = isUnlocked(s, 'fusion') && setAllShiny(st, s.fused);
+    row.className = 'setrow' + (tier ? ' done' : '') + (allShiny ? ' shinyset' : '');
     row.innerHTML = `<header><b>${esc(st.name)}</b><span class="setn">${n}/${st.cards.length}</span>
-      <span class="setstar">${tier ? `Stufe ${tier}` : 'unvollständig'}</span>
+      <span class="setstar">${tier ? `Stufe ${tier}` : 'unvollständig'}${allShiny ? ' <b class="rainbow">✦ Shiny-Set +20 %</b>' : ''}</span>
       <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}</span></header>
       <div class="cards"></div>`;
     const box = row.querySelector('.cards')!;
-    for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0));
+    for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game));
     album.appendChild(row);
   }
   if (loose.length) {
     const row = document.createElement('section');
     row.className = 'setrow';
     row.innerHTML = '<header><b>Weitere Karten</b></header><div class="cards"></div>';
-    for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0));
+    for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game));
     album.appendChild(row);
   }
+  p.querySelector('#f-all')?.addEventListener('click', () => fuseAllScene(game));
+  const fzi = p.querySelector('.fz-ico');
+  if (fzi) fzi.appendChild(hasAnim('card_fusion', 'ready') ? loopCanvas('card_fusion', 'ready', 2) : document.createTextNode('✦'));
   p.querySelector('#p-open')?.addEventListener('click', () => openingScene(game));
   p.querySelector('#p-all')?.addEventListener('click', () => openAll(game));
 }
@@ -350,7 +361,7 @@ export function openPackMenu(game: Game) {
 let stageEl: HTMLElement | null = null;
 
 /** Vollbild-Bühne über dem Spiel: kein Fenster, nur abgedunkelter Hintergrund und große Drops. */
-function makeStage(cls: string): HTMLElement {
+export function makeStage(cls: string): HTMLElement {
   if (isModalOpen()) closeModal();
   stageEl?.remove();
   const st = document.createElement('div');
@@ -364,7 +375,7 @@ function makeStage(cls: string): HTMLElement {
   return st;
 }
 
-function closeStage(then?: () => void) {
+export function closeStage(then?: () => void) {
   const st = stageEl;
   stageEl = null;
   if (!st) return then?.();

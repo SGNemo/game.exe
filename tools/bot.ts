@@ -40,6 +40,8 @@ const { writeFileSync } = await import('node:fs');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
 const { openOnePack } = await import('../src/ui/packs');
+const { fuseAll } = await import('../src/data/fusion');
+const { isUnlocked } = await import('../src/data/unlocks');
 const { fmt, fmtTime } = await import('../src/format');
 const P = await import('../src/data/progress');
 const { ULTRAS } = await import('../src/data/treasure');
@@ -344,6 +346,8 @@ try {
       if (strat.packs === true) while (g.luck.quickTicket() !== null) { /* weiter */ }
       if (g.luck.offer && !g.luck.offer.end && !g.luck.offer.flip) { if (strat.buy === 'zufall' || strat.clicks(t) > 3) g.luck.double(); else g.luck.take(); }
       if (strat.packs === true) while (s.packs > 0) openOnePack(g);
+      // Runde 7: wer Packs öffnet, fusioniert auch (Knopf "Alle fusionieren" im Album)
+      if (strat.packs === true && isUnlocked(s, 'fusion') && fuseAll(s).length) g.refreshStats();
       // Wer nur dem Tipp folgt: tut, was er sagt, bis er nichts mehr sagt (höchstens 30 Schritte)
       if (strat.buy === 'tipp') {
         for (let n = 0; n < 30 && hint; n++) {

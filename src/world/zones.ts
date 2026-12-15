@@ -2,8 +2,9 @@
 // Sporenflug, Einsturz, Quelle, Kristallregen, Erzriss und Lava-Fluss. Je Zone ein eigenes Ereignis,
 // tiefer kommen auch die Ereignisse der Zonen darüber vor.
 import { drawSprite, hasAnim } from '../assets';
-import { ZONE_BY_ORE, ZONE_EVENTS, ZONES, zoneBonusText, zoneLevel, zoneNeed, type ZoneEventDef, type ZoneEventId } from '../data/zones';
+import { STICKERS, stickersOf, ZONE_BY_ORE, ZONE_EVENTS, ZONES, zoneBonusText, zoneLevel, zoneNeed, type ZoneEventDef, type ZoneEventId } from '../data/zones';
 import { fmt } from '../format';
+import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
 import { BLOCK, hpAt, zoneIndex } from './field';
 import { glow } from './glow';
@@ -56,8 +57,22 @@ export class ZoneFx {
     if (!z) return;
     const g = this.g, s = g.s;
     const before = zoneLevel(s.zoneOre[ore] || 0);
+    if (!s.zoneGiga) s.zoneGiga = {};
+    const stBefore = stickersOf(s.zoneOre[ore] || 0, s.zoneGiga[ore] || 0);
     s.zoneOre[ore] = (s.zoneOre[ore] || 0) + (giga ? 4 : 1);
+    if (giga) s.zoneGiga[ore] = (s.zoneGiga[ore] || 0) + 1;
     const lvl = zoneLevel(s.zoneOre[ore]);
+    // Erz-Album (Runde 7): neuer Sticker = kleine Meldung; volle Seite = großer Moment
+    const stAfter = stickersOf(s.zoneOre[ore], s.zoneGiga[ore] || 0);
+    if (stAfter > stBefore && isUnlocked(s, 'album')) {
+      const st = STICKERS.filter(x => x.has(s.zoneOre[ore], s.zoneGiga[ore] || 0)).pop()!;
+      if (stAfter >= STICKERS.length) {
+        g.rewards.toast({ text: `Album-Seite ${z.name} voll!`, sub: `${zoneBonusText(z, 1)} extra · für immer`, color: z.color, life: 4 });
+        g.ring(x, y, z.color, 44);
+        sfx('relic', 1.6);
+        g.refreshStats();
+      } else g.rewards.toast({ text: `Neuer Sticker: ${st.name}`, sub: `Erz-Album · ${z.oreName} ${stAfter}/${STICKERS.length}`, color: z.color });
+    }
     g.sparkle(x, y, 6);
     if (rnd() < 0.5) g.float(x, y - 12, z.oreName + '!', z.color, 7);
     if (lvl > before) {

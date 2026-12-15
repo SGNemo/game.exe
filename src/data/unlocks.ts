@@ -15,6 +15,7 @@ export interface UnlockDef {
 }
 
 const has = (r: Record<string, number> | undefined) => !!r && Object.values(r).some(v => v > 0);
+const sum = (r: Record<string, number> | undefined) => (r ? Object.values(r).reduce((a, b) => a + (b || 0), 0) : 0);
 const lv = (s: GameState, id: string) => s.upgrades?.[id] || 0;
 /** Schon nach dem ersten Kernbruch? Dann ist alles Frühe ohnehin freigeschaltet. */
 const kern = (s: GameState) => (s.kern?.count || 0) > 0;
@@ -29,7 +30,7 @@ export const ERFOLGE_DEPTH = 45;
  * Runde 5 "Ranführen": Das Spiel startet ohne Haus, ohne Krümel und ohne Bewohner, nur mit Erz für genau
  * einen Krümel. Alles andere kommt Stück für Stück in dieser Reihenfolge dazu (grob nach Spielzeit):
  * Nagelbrett-Ausbau -> Feld -> Dorf -> Bauen -> Packs (spätestens mit dem ersten Monster) -> Monster ->
- * Schätze -> Powerups -> Shinys -> Erfolge -> Glücksspiel -> Expedition -> Nachtschicht -> Ultra-Punkte.
+ * Schätze -> Powerups -> Shinys -> Erz-Album -> Karten-Fusion -> Erfolge (-> Vitrine) -> Glücksspiel -> Expedition -> Nachtschicht -> Ultra-Punkte.
  * Wer eine Funktion schon benutzt hat (alter Spielstand), bekommt sie sofort.
  */
 export const UNLOCKS: UnlockDef[] = [
@@ -51,8 +52,14 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= 20 || kern(s) },
   { id: 'shiny', name: 'Shiny-Krümel', text: 'Ganz selten kommt jetzt ein glitzernder Shiny-Krümel mit Extra-Kraft.',
     when: s => depth(s) >= 25 || (s.totals.shinies || 0) > 0 || kern(s) },
+  { id: 'album', name: 'Erz-Album', text: 'Jede Zone hat eine Album-Seite. Zonen-Erz sammelt Sticker, eine volle Seite macht den Sammel-Bonus stärker.',
+    when: s => (depth(s) >= 22 && sum(s.zoneOre) >= 10) || kern(s) },
+  { id: 'fusion', name: 'Karten-Fusion', text: 'Drei gleiche Karten verschmelzen zu einer glitzernden Shiny-Karte. Dein Karten-Level bleibt dabei.',
+    when: s => (depth(s) >= 28 && s.packsOpened >= 20) || has(s.fused) || kern(s) },
   { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
     when: s => depth(s) >= ERFOLGE_DEPTH || (s.gemsTotal || 0) > 0 || kern(s) },
+  { id: 'vitrine', name: 'Erfolgs-Vitrine', text: 'Deine Pokale stehen jetzt in einer Vitrine. Zu finden im Erfolge-Fenster.',
+    when: s => !!s.unlocked?.erfolge && Object.keys(s.ach || {}).length >= 8 },
   { id: 'gamble', name: 'Glücksspiel', text: 'Jackpot-Fach, Glücks-Walzen und Kugel-Fieber.',
     when: s => depth(s) >= 32 || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen hinter Brücken und versteckte Fundstellen mit Zahnrädern.',
@@ -76,7 +83,7 @@ export const GROUP_UNLOCK: Record<string, string> = {
 };
 
 /** Neue Freischaltungen (Runde 5): alte Spielstände bekommen sie einmal still, damit keine Meldungs-Flut kommt. */
-export const UNLOCK_VERSION = 2;
+export const UNLOCK_VERSION = 3;
 
 export function isUnlocked(s: GameState, id: string): boolean {
   return !!s.unlocked?.[id];

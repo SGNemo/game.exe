@@ -8,6 +8,8 @@ import { RELICS } from './treasure';
 import { BUILDINGS } from './village';
 import { krumelLevel } from './rewards';
 import { fmt } from '../format';
+import { shinyCards, shinySets, totalStars } from './fusion';
+import { albumTotal } from './zones';
 
 export type AchCat = 'abbau' | 'tiefe' | 'kruemel' | 'plinko' | 'glueck' | 'packs' | 'dorf' | 'monster' | 'kern' | 'spieler' | 'geheim';
 
@@ -150,6 +152,12 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('legend', 'packs', ['Legendär!', 'Legenden-Trio', 'Ruhmeshalle'], g => `Besitze ${g} legendäre Karte${g > 1 ? 'n' : ''}`, c => cardsOf(c.s, 'legendary'), [1, 3, 6], { minTier: 2 }),
   ...series('sets', 'packs', ['Set komplett', 'Set-Sammler', 'Set-Meister'], g => `Vervollständige ${g} Karten-Set${g > 1 ? 's' : ''}`, c => setsDone(c.s), [1, 3, SETS.length], { minTier: 1 }),
   ...series('cardlvl', 'packs', 'Aufgelevelt', g => `Bring eine Karte auf Level ${g}`, c => Math.max(0, ...Object.values(c.s.cards)), [3, 5, 8, 10]),
+  // Runde 7: Karten-Fusion und Erz-Album
+  ...series('fuse', 'packs', ['Erste Fusion', 'Glitzer-Regal', 'Shiny-Galerie', 'Alles glänzt'], g => `Besitze ${g} Shiny-Karte${g > 1 ? 'n' : ''}`, c => shinyCards(c.s.fused), [1, 10, 25, CARDS.length], { minTier: 1 }),
+  ...series('stars', 'packs', 'Sternenstaub', g => `Sammle ${g} Shiny-Sterne`, c => totalStars(c.s.fused), [10, 50, 120]),
+  ...series('shinyset', 'packs', ['Glänzendes Set', 'Glanz-Kollektion'], g => `Mach ${g} Karten-Set${g > 1 ? 's' : ''} ganz zu Shinys`, c => shinySets(c.s.fused), [1, 4], { minTier: 2 }),
+  ...series('sticker', 'abbau', ['Sticker-Fan', 'Klebe-Profi', 'Sticker-Sammler', 'Album-Held'], g => `Sammle ${g} Sticker im Erz-Album`, c => albumTotal(c.s.zoneOre, c.s.zoneGiga).have, [3, 12, 30, 48]),
+  ...series('pages', 'abbau', ['Seite voll!', 'Halbes Album', 'Album komplett'], g => `Fülle ${g} Seite${g > 1 ? 'n' : ''} im Erz-Album`, c => albumTotal(c.s.zoneOre, c.s.zoneGiga).pages, [1, 3, 6], { minTier: 1 }),
   ...series('relics', 'packs', ['Schatzsucher', 'Museum', 'Alle Schätze'], g => `Finde ${g} verschiedene Fundstücke`, c => count(c.s.relics), [1, 6, RELICS.length], { minTier: 1 }),
 
   // ---- Dorf ----
