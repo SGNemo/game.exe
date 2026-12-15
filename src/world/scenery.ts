@@ -3,6 +3,7 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
+import { drawFish } from './cavelife';
 import { FX } from './fx';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { BLOCK, oreAt, type Rock } from './field';
@@ -611,9 +612,11 @@ export class Scenery {
       const k = Math.sin(x * 0.35 + t * 1.7) + Math.sin(x * 0.13 - t * 0.9);
       if (k > 0.6) { ctx.fillStyle = `rgba(170,255,240,${0.25 + 0.2 * (k - 0.6)})`; ctx.fillRect(x, top, 2, 1); }
     }
+    drawFish(ctx, x0, x1, top, bottom, t, false); // Runde 11: Leuchtfische
     ctx.restore();
     ctx.fillStyle = 'rgba(150,255,235,0.18)';
     ctx.fillRect(x0, top, w, 1);
+    drawFish(ctx, x0, x1, top, bottom, t, true);
     // Krümel im Wasser: kleine Ringe
     for (const k of this.g.krumel) {
       if (k.x < x0 || k.x > x1 || Math.abs(k.y - bottom) > 12) continue;
