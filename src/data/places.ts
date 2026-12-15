@@ -54,20 +54,41 @@ export interface Place { tab: PlaceTab; cat: string }
 export function placeOf(def: { id: string; group: string }, built: (kind: string) => boolean): Place {
   if (def.group === 'Dorf') {
     if (HOME_IDS.includes(def.id)) return { tab: 'homes', cat: 'Häuser' };
-    if (built(def.id)) return { tab: 'bldg', cat: 'b:' + def.id };
-    return { tab: 'village', cat: 'Neu bauen' };
+    // Runde 12b: auch noch nicht gebaute Gebäude stehen im Reiter Gebäude (bauen = dort freischalten)
+    return { tab: 'bldg', cat: 'b:' + def.id };
   }
   for (const [kind, ex] of Object.entries(BUILDING_EXTRA)) {
     if ((ex.groups?.includes(def.group) || ex.ids?.includes(def.id)) && built(kind)) return { tab: 'bldg', cat: 'b:' + kind };
   }
-  return { tab: GROUP_TAB[def.group] ?? 'feld', cat: def.group };
+  return { tab: GROUP_TAB[def.group] ?? 'feld', cat: SUBCAT[def.id] ?? def.group };
 }
+
+/**
+ * Runde 12b (Wunsch der Person): große Gruppen in Unterkategorien, oben im Reiter wählbar wie die Gebäude.
+ * Nicht gelistete Upgrades bleiben in ihrer Gruppe.
+ */
+const SUB: Record<string, string[]> = {
+  'Schwarm': ['more', 'swarm', 'teamgeist', 'lehrmeister', 'veteran'],
+  'Biss': ['teeth', 'bite', 'critc', 'critm', 'combo', 'pick', 'wut', 'glueckspilz'],
+  'Ausdauer': ['rest', 'brotzeit', 'eifer'],
+  'Klettern': ['wings', 'seile', 'kletterschuh'],
+  'Brett & Fächer': ['store', 'droprate', 'boardrows', 'bins', 'edge', 'hotbin', 'shardbin', 'quelle', 'quellgold', 'extraball'],
+  'Nägel': ['peghit', 'goldpeg', 'splitpeg', 'bumperpeg', 'luckypeg', 'multipeg', 'portalpeg', 'sternpeg', 'blitzpeg'],
+  'Kugeln': ['giantball', 'rainbowball', 'luckyball', 'schatzball', 'kometball'],
+  'Erz & Adern': ['veins', 'oreveins', 'newore', 'zonenerz'],
+  'Sonderblöcke': ['coinblk', 'goldblk', 'bombblk', 'shardblk'],
+  'Beben & Sprengen': ['field', 'beben', 'broeckeln', 'sprengmeister', 'meteor'],
+  'Ereignisse': ['hoehlenkunde', 'ereignisdauer', 'geschichten'],
+};
+export const SUBCAT: Record<string, string> = Object.fromEntries(Object.entries(SUB).flatMap(([c, ids]) => ids.map(id => [id, c])));
+/** Reihenfolge der Unterkategorien je Reiter (nach diesen Listen kommen die übrigen Gruppen). */
+export const SUB_ORDER = Object.keys(SUB);
 
 /** Welcher Reiter beim Klick auf etwas in der Welt aufgeht. */
 export function tabForProp(kind: string): { tab: PlaceTab; bld?: string } | null {
   if (kind === 'statue') return { tab: 'krumel' };
   if (kind.startsWith('house_')) return { tab: 'homes' };
-  if (kind === 'plot' || kind === 'plot_locked') return { tab: 'village' };
+  if (kind === 'plot' || kind === 'plot_locked') return { tab: 'bldg' };
   if (FUNCTION_BUILDINGS.includes(kind)) return { tab: 'bldg', bld: kind };
   return null;
 }

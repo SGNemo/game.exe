@@ -1,4 +1,5 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
+import { hasMats, payMats } from './buildmats';
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
@@ -359,10 +360,12 @@ export function buyCheapestIn(s: GameState, groups?: readonly string[]): string 
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= hardMax(s, u)) continue;
+    if (!hasMats(s, u.id)) continue; // Runde 12: Gebäude brauchen Baumaterial
     const c = levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
   if (!best || bc > s.ore) return null;
+  payMats(s, best.id);
   s.ore -= bc;
   s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;
   return best.id;

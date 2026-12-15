@@ -14,10 +14,10 @@ describe('Orte der Upgrades (Runde 12)', () => {
     const none = () => false;
     for (const u of UPGRADES) {
       const p = placeOf(u, none);
-      expect(p.tab).not.toBe('bldg');
+      if (u.group !== 'Dorf') expect(p.tab).not.toBe('bldg');
     }
     expect(placeOf({ id: 'packcost', group: 'Packs' }, none)).toEqual({ tab: 'village', cat: 'Packs' });
-    expect(placeOf({ id: 'campfire', group: 'Dorf' }, none)).toEqual({ tab: 'village', cat: 'Neu bauen' });
+    expect(placeOf({ id: 'campfire', group: 'Dorf' }, none)).toEqual({ tab: 'bldg', cat: 'b:campfire' });
   });
   it('gebautes Gebäude nimmt seine Upgrades auf', () => {
     const all = () => true;
