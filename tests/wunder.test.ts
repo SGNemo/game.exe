@@ -34,3 +34,22 @@ describe('Wunder Runde 11', () => {
     }
   });
 });
+
+import { EVENT_DUR_BASE, EVENT_RARITIES, eventEvery, rollEventRarity } from '../src/data/zones';
+describe('Ereignis-Seltenheit', () => {
+  it('Chancen ergeben 1, Würfeln trifft die Anteile', () => {
+    expect(EVENT_RARITIES.reduce((a, r) => a + r.chance, 0)).toBeCloseTo(1);
+    const n: Record<string, number> = {};
+    for (let i = 0; i < 10000; i++) { const r = rollEventRarity((i + 0.5) / 10000); n[r.id] = (n[r.id] || 0) + 1; }
+    for (const r of EVENT_RARITIES) expect(n[r.id] / 10000).toBeCloseTo(r.chance, 2);
+    expect(rollEventRarity(0.999).id).toBe('legendaer');
+    expect(rollEventRarity(0).id).toBe('normal');
+  });
+  it('Wirkung je Stunde bleibt etwa wie vorher (Häufigkeit × Dauer × Stärke)', () => {
+    const avg = EVENT_RARITIES.reduce((a, r) => a + r.chance * r.dur * r.power, 0);
+    const now = (3600 / eventEvery(0)) * EVENT_DUR_BASE * avg, before = 3600 / 150;
+    expect(now / before).toBeGreaterThan(0.85);
+    expect(now / before).toBeLessThan(1.25);
+    expect(3600 / eventEvery(0)).toBeLessThan(before); // seltener als vorher
+  });
+});

@@ -126,8 +126,39 @@ export const ZONE_EVENTS: Record<ZoneEventId, ZoneEventDef> = {
   lava: { id: 'lava', name: 'Lava-Fluss', sub: 'Lava schmilzt Blöcke und erstarrt zu wertvoller Kruste', dur: 16, color: '#ff8a3d', icon: 'ev_lava' },
 };
 
-/** Sekunden bis zum nächsten Ereignis (Zufall dazu kommt in der Welt). */
-export function eventEvery(lvl: number): number { return 150 * Math.pow(0.88, lvl); }
+/**
+ * Sekunden bis zum nächsten Ereignis (Zufall dazu kommt in der Welt). Seit 0.10.16 seltener (vorher 150 s),
+ * dafür dauern sie länger (EVENT_DUR_BASE) und haben eine Seltenheit.
+ */
+export function eventEvery(lvl: number): number { return 240 * Math.pow(0.88, lvl); }
+/** Grund-Dauer aller Ereignisse ×1,4 (Wunsch der Person: seltener, dafür länger). */
+export const EVENT_DUR_BASE = 1.4;
+
+// ---------------- Seltenheit der Ereignisse ----------------
+export type EventRarity = 'normal' | 'selten' | 'episch' | 'legendaer';
+export interface EventRarityDef { id: EventRarity; name: string; color: string; chance: number; dur: number; power: number }
+/**
+ * Jedes Ereignis würfelt eine Seltenheit. Seltenere dauern länger und wirken etwas stärker.
+ * Im Schnitt (Gewichte × Dauer × Wirkung) ≈ ×1,15; zusammen mit ×1,4 Dauer und ×1/1,6 Häufigkeit bleibt die
+ * Ereignis-Wirkung je Stunde etwa gleich wie vorher (Balancing).
+ */
+export const EVENT_RARITIES: EventRarityDef[] = [
+  { id: 'normal', name: '', color: '', chance: 0.7, dur: 1, power: 1 },
+  { id: 'selten', name: 'Selten', color: '#5aa0ff', chance: 0.22, dur: 1.3, power: 1.15 },
+  { id: 'episch', name: 'Episch', color: '#c77dff', chance: 0.07, dur: 1.7, power: 1.35 },
+  { id: 'legendaer', name: 'Legendär', color: '#ffd04d', chance: 0.01, dur: 2.2, power: 1.6 },
+];
+export const RARITY_BY_ID = Object.fromEntries(EVENT_RARITIES.map(r => [r.id, r])) as Record<EventRarity, EventRarityDef>;
+/** Seltenheit würfeln (r: 0..1). `luck` > 1 verschiebt etwas zu den seltenen (Höhlen-Geschichten, letzte Kapitel). */
+export function rollEventRarity(r: number, luck = 1): EventRarityDef {
+  let rest = 1 - r;
+  for (let i = EVENT_RARITIES.length - 1; i >= 1; i--) {
+    const d = EVENT_RARITIES[i];
+    rest -= d.chance * luck;
+    if (rest < 0) return d;
+  }
+  return EVENT_RARITIES[0];
+}
 /** Dauer-Faktor der Ereignisse. */
 export function eventDur(lvl: number): number { return 1 + 0.15 * lvl; }
 /** Wie stark die Ereignisse wirken (Wert/Schaden). */

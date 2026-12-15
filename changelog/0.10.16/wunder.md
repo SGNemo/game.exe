@@ -6,3 +6,4 @@
 - Krümel in der Nähe staunen laut, wenn ein Wunder auftaucht.
 - Fünf neue Höhlen-Geschichten für die Mitte und die große Tiefe, manche mit vier Kapiteln und einer goldenen Truhe.
 - Neue Erfolge rund um Wunder und goldene Geschichten.
+- Höhlen-Ereignisse kommen seltener, dauern dafür länger und haben jetzt eine Seltenheit: Selten, Episch oder ganz selten Legendär. Seltene dauern länger, wirken stärker und tauchen das Feld in ein ruhiges, farbiges Leuchten.
