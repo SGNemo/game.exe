@@ -135,7 +135,7 @@ function showTicket(game: Game, st: HTMLElement) {
     st.querySelector('.dim')!.addEventListener('click', closeScratch);
     return;
   }
-  const scale = Math.max(2, Math.floor(Math.min(window.innerHeight * 0.52, window.innerWidth * 0.8, 720) / SIZE));
+  const scale = Math.max(2, Math.floor(Math.min(window.innerHeight * 0.42, window.innerWidth * 0.8, 720) / SIZE));
   st.innerHTML = `<div class="dim"></div><div class="sc-card">
       <h2>Rubbellos</h2>
       <p class="sc-hint">Rubbel mit der Maus frei! Drei gleiche Bilder gewinnen.</p>

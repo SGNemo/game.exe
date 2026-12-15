@@ -669,7 +669,7 @@ body.collapsed #camctl { right: 44px; }
 .scratchstage { position: fixed; inset: 0; z-index: 13; display: flex; align-items: center; justify-content: center; }
 .scratchstage > .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(24,10,48,.72), rgba(4,2,10,.94)); }
 .sc-card { position: relative; display: grid; justify-items: center; gap: 1.2vh; padding: 2vh 3vh; background: var(--panel); border: 2px solid var(--line2); clip-path: var(--notch); box-shadow: var(--bevel);
-  font-size: clamp(14px, 1.8vh, 28px); max-width: 92vw; }
+  font-size: clamp(14px, 1.8vh, 28px); max-width: 92vw; max-height: 98vh; overflow: auto; }
 .sc-card h2 { margin: 0; font: clamp(20px, 3vh, 44px) Silkscreen, monospace; color: #7dffd0; text-shadow: 3px 3px 0 #000; }
 .sc-card p { margin: 0; color: var(--dim); text-align: center; }
 .sc-wrap { position: relative; image-rendering: pixelated; cursor: crosshair; touch-action: none; animation: sc-in .35s steps(4); }
