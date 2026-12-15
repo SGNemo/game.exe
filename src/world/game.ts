@@ -9,6 +9,7 @@ import { computeStats, currentPackCost, type Stats } from '../stats';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
+import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
@@ -71,16 +72,6 @@ const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
 const SPARKLY_ORE = new Set(['coal', 'copper', 'iron', 'crystal', 'gold', 'emerald', 'stardust', 'shard']);
 const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flower_blue', 'rock', 'bush', 'shroom_red', 'reeds', 'clover_patch'];
-const CAVE_DECO: string[][] = [
-  ['roots', 'mushroom', 'crystal_small', 'bones', 'cobweb', 'puddle'],
-  ['roots', 'roots', 'vine', 'mushroom', 'cobweb', 'puddle', 'bones', 'rails', 'barrel_old', 'candle', 'lantern', 'beam', 'pickaxe'],
-  ['stalactite', 'gems_teal', 'crystal_small', 'minecart', 'rails', 'skull', 'glowworms', 'fossil_shell', 'web_spider', 'mushroom_big', 'lantern', 'puddle', 'bones'],
-  ['crystal_big', 'gems_pink', 'gems_teal', 'gold_vein', 'glowworms', 'stalactite', 'skull', 'fossil_shell', 'lantern', 'mushroom_big'],
-];
-const DECO_GLOW: Record<string, string> = {
-  lantern: '255,177,74', candle: '255,200,120', mushroom: '63,240,220', mushroom_big: '255,79,180', crystal_small: '189,107,255',
-  gems_teal: '63,240,220', gems_pink: '255,79,180', crystal_big: '150,200,255', glowworms: '196,255,248', gold_vein: '255,208,77',
-};
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -103,6 +94,8 @@ export class Game {
   banner: { text: string; sub: string; life: number; color: string } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
   px: PlinkoExtras = new PlinkoExtras(this);
+  /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
+  scenery: Scenery = new Scenery(this);
 
   // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
   boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
@@ -1418,6 +1411,7 @@ export class Game {
     } else this.dropT = 0;
 
     this.village.update(dt);
+    this.scenery.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -1531,6 +1525,7 @@ export class Game {
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
+    this.scenery.renderFront(ctx);
     this.renderBoard(ctx);
 
     for (const k of this.krumel) {
@@ -1668,7 +1663,7 @@ export class Game {
     const cave = this.rockPattern(ctx, true);
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
-    this.renderCaveDeco(ctx);
+    this.scenery.renderBack(ctx);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -2083,51 +2078,6 @@ export class Game {
     ctx.fillStyle = `rgba(255,220,230,${a})`;
     ctx.fillRect(x - 2.5, y - 1, 5, 4); // Schloss
     ctx.fillRect(x - 1.5, y - 3, 1, 2); ctx.fillRect(x + 0.5, y - 3, 1, 2); ctx.fillRect(x - 1.5, y - 4, 3, 1);
-  }
-
-  /** Kleine Deko an der Höhlenwand (Wurzeln, Pilze, Kristalle), fest je Zelle. */
-  private renderCaveDeco(ctx: CanvasRenderingContext2D) {
-    const f = this.field, t = this.time, own = hasSheet('cave_deco');
-    const own2 = own && hasAnim('cave_deco', 'lantern');
-    const lights: [number, number, string, number][] = [];
-    const [vx0, vy0] = this.toWorld(0, 0), [vx1, vy1] = this.toWorld(this.viewW, this.viewH);
-    for (let i = 0; i < f.hp.length; i++) {
-      if (f.hp[i] > 0) continue;
-      const h = ((i + f.depth0 * 131) * 2654435761) >>> 0;
-      if (h % 9 !== 0) continue;
-      const [x, y] = f.center(i);
-      if (x < vx0 - 16 || x > vx1 + 16 || y < vy0 - 16 || y > vy1 + 16) continue;
-      // Deko je Tiefe: oben Wurzeln und Grubenzeug, mittig Kristalle und Loren, tief Edelsteine und Goldadern
-      const depth = f.depth0 + f.y(i);
-      const kinds = !own2 ? CAVE_DECO[0] : CAVE_DECO[depth < 12 ? 1 : depth < 40 ? 2 : 3];
-      const kind = kinds[(h >>> 8) % kinds.length];
-      if (own && hasAnim('cave_deco', kind)) {
-        drawSprite(ctx, 'cave_deco', kind, t, x, y, { flip: (h & 16) > 0 && kind !== 'rails' });
-        const gl = DECO_GLOW[kind];
-        if (gl) lights.push([x + (kind === 'lantern' ? 0 : (h & 16) > 0 ? 1 : -1), y + (kind === 'lantern' ? 0 : 4), gl, (kind === 'lantern' || kind === 'candle' ? 14 : 9) + 2 * Math.sin(t * (kind === 'candle' ? 9 : 2) + i)]);
-        continue;
-      }
-      if (kind === 'mushroom') {
-        ctx.fillStyle = '#5a3a5a'; ctx.fillRect(x - 3, y + 5, 1, 3);
-        ctx.fillStyle = `rgba(255,120,220,${0.6 + 0.3 * Math.sin(t * 2 + i)})`; ctx.fillRect(x - 5, y + 3, 5, 2);
-      } else if (kind === 'crystal_small') {
-        ctx.fillStyle = `rgba(110,230,255,${0.5 + 0.3 * Math.sin(t * 3 + i)})`; ctx.fillRect(x + 3, y + 4, 2, 4); ctx.fillRect(x + 5, y + 6, 1, 2);
-      } else if (kind === 'roots') {
-        ctx.fillStyle = '#3a2a2a'; ctx.fillRect(x - 2, y - 8, 1, 6); ctx.fillRect(x - 1, y - 3, 1, 3); ctx.fillRect(x + 3, y - 8, 1, 4);
-      } else if (kind === 'bones') {
-        ctx.fillStyle = '#6a5a6a'; ctx.fillRect(x - 4, y + 6, 6, 1); ctx.fillRect(x - 4, y + 5, 1, 3); ctx.fillRect(x + 1, y + 5, 1, 3);
-      }
-    }
-    if (!lights.length) return;
-    ctx.globalCompositeOperation = 'lighter';
-    for (const [gx, gy, col, r] of lights) {
-      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-      g.addColorStop(0, `rgba(${col},0.45)`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
-    }
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
