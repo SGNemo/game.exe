@@ -65,10 +65,26 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 | Rote und blaue Kugel | Matrix | nach dem 1. Kernbruch |
 | Blaue Zeitkabine | Doctor Who | Ambiente: taucht ab 50 m selten ~45 s im Stollen auf, nur per Klick (Bot findet sie nie) |
 
+**Runde 10 (v0.10.0, +11, jetzt 25):** neue Fundorte `sky` (nachts am Mond, `game.sky.moon`) und `plinko` (rollt über das Nagelbrett), Fortsetzungen über `after` (erst nach dem Vorgänger; im Kabinett „Fortsetzung von …“).
+
+| Kuriosität | Anspielung | Wo |
+|---|---|---|
+| Glimmendes Rastfeuer | Dark Souls (Leuchtfeuer) | Block ab 110 m |
+| Rot-weiße Kugel | Pokémon (Fangball) | Block ab 120 m |
+| Langer Viererstein | Tetris | Block ab 150 m |
+| Schwarze Platte | 2001 (Monolith) | Block ab 200 m (Glutmantel) |
+| Gefräßiger Kreis | Pac-Man | Nagelbrett, ab 90 m Rekord, ~alle 45 min Zuschauen, 14 s, nur per Klick |
+| Fahrrad vor dem Mond | E.T. | Nachthimmel, ab 110 m Rekord, ~alle 35 min wenn der Mond im Bild ist, 12 s, nur per Klick |
+| Planwagen-Tagebuch | Oregon Trail | nach dem 3. Kernbruch (Karawane) |
+| Hand aus dem See | Excalibur / Dame im See | nach dem 2. Kernbruch, Fortsetzung von Krümelibur |
+| Schwarzer Atemhelm | Star Wars („Ich bin dein Vater“) | Block ab 150 m, Fortsetzung von Leuchtstab |
+| Ring in der Glut | Herr der Ringe (Schicksalsberg) | Block ab 130 m, Fortsetzung vom Ring |
+| Kiste „Teil 3, wirklich“ | Half-Life 3 | Spieler-Level 45, Fortsetzung von „Teil 3“ |
+
 **Ideen für später (verbessern und neu):**
 
-- Folge-Funde (Loop): Star Wars Teil 2 (roter Leuchtstab im Kern, „Ich bin dein Vorarbeiter“), Krümelibur zurück in den See werfen (Dame im See gibt etwas), Ring in die Glut werfen (Kern-Zone), Teil 3 nach Level 60 „immer noch bald“, Zeitkabine besucht später das Dorf.
-- Ambiente: Punktefresser-Kugel mit Geisterchen im Plinko (Pac-Man), Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
+- Folge-Funde (Loop): Zeitkabine besucht später das Dorf, Teil 3 zum dritten Mal (Level 70), Fangkugel-Fortsetzung (Tierpfleger-Abzeichen), Rastfeuer in jedem Biom.
+- Ambiente: Geisterchen jagen den Gefräßigen Kreis, Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
 - Meilensteine: 1.000.000 Blöcke „Ein Ring, sie zu knechten“ … (Erfolg), Level 64 Retro-Konsole, 9 ¾ m Bahnsteig-Schild (Harry Potter), Wochentag Freitag der 13. (Hockey-Maske am Friedhof, nur Deko).
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.

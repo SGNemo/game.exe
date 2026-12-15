@@ -1,7 +1,7 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
-import { BIOME_LOOKS, CARAVAN_TIME, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
+import { BIOME_ANIMALS, BIOME_LOOKS, CARAVAN_TIME, animalCount, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
 import { GROUND_Y } from './field';
 import { FX } from './fx';
 import type { Game } from './game';
@@ -11,7 +11,7 @@ import { dayPhase, daylight } from './sky';
 const h1 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /** Ab welcher Stufe welcher Teil erscheint (Übersicht, die Stufen-Texte stehen in data/surface.ts). */
-export const PART_STAGE = { near: 1, lights: 1, backdrop: 2, deco: 2, shooting: 2, skyline: 3, aurora: 4, lanterns: 4, balloon: 5 };
+export const PART_STAGE = { near: 1, lights: 1, backdrop: 2, deco: 2, shooting: 2, skyline: 3, aurora: 4, lanterns: 4, balloon: 5, castle: 6, zeppelin: 7, observatory: 8 };
 
 export class Surface {
   /** Stufe mit Nachkomma (0..5) und Biom, jedes Bild neu aus dem Spielstand */
@@ -154,6 +154,9 @@ export class Surface {
     const tal = b.id === 'tal';
     const skyA = stageAlpha(L, tal ? PART_STAGE.skyline : PART_STAGE.backdrop);
     if (!tal) tile('skyline', 'mid_' + b.id, 0.82, 28, skyA);
+    // Runde 10: Burg (Stufe 6) und Sternwarte (Stufe 8) stehen fern auf den Hügeln, zwischen Bergen und Wald
+    this.renderLandmark(ctx, 'castle', PART_STAGE.castle, 300, 0.8, 18);
+    this.renderLandmark(ctx, 'observatory', PART_STAGE.observatory, -320, 0.8, 16);
     tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near));
     // alter Dorf-Hintergrund (Hügel mit Häuschen) gehört zum lila Tal
     if (b.id === 'tal' && hasSheet('village')) {
@@ -170,6 +173,58 @@ export class Surface {
     this.renderDrift(ctx, x0, x1);
     this.renderLanterns(ctx);
     this.renderBalloon(ctx);
+    this.renderZeppelin(ctx);
+  }
+
+  /** Ein fernes Bauwerk (Sheet surface_late): sitzt bei Kamera über dem Dorf `dx` neben dem Schacht, wandert mit Parallaxe. */
+  private renderLandmark(ctx: CanvasRenderingContext2D, anim: string, stage: number, dx: number, par: number, lift: number) {
+    const a = stageAlpha(this.level, stage);
+    if (a <= 0.01 || !hasSheet('surface_late') || !hasAnim('surface_late', anim)) return;
+    const g = this.g, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, sh = sheets.surface_late;
+    const x = cx + dx + (g.camX - cx) * par;
+    drawSprite(ctx, 'surface_late', anim, g.time, Math.round(x), -sh.frameH / 2 - lift, { alpha: a * 0.95 });
+    // nachts leuchten die Fenster ein wenig ins Land
+    const n = this.night();
+    if (n > 0.2) glow(ctx, x, -sh.frameH / 2 - lift + 8, 26, '255,190,110', 0.18 * a * n);
+  }
+
+  /** Zeppelin (Stufe 7): zieht langsam in Gegenrichtung zum Ballon, hoch über dem Dorf. */
+  private renderZeppelin(ctx: CanvasRenderingContext2D) {
+    const a = stageAlpha(this.level, PART_STAGE.zeppelin);
+    if (a <= 0.05 || !hasSheet('sky_zeppelin')) return;
+    const g = this.g, t = g.time, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, span = 1800;
+    const x = cx + span / 2 - ((t * 7 + 600) % span), y = -235 + Math.sin(t * 0.17) * 8;
+    drawSprite(ctx, 'sky_zeppelin', 'zeppelin', t, Math.round(x), Math.round(y), { alpha: a, flip: true });
+    glow(ctx, x, y + 11, 10, '255,200,120', 0.3 * a * (0.3 + 0.7 * this.night()));
+  }
+
+  /** Runde 10: Tiere je Biom streifen links und rechts vom Dorf umher (ab Stufe 1, eins mehr je Stufe). Boden = 0. */
+  renderAnimals(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const names = BIOME_ANIMALS[this.biome.id];
+    const n = animalCount(this.level);
+    if (!names || !n || !hasSheet('surface_animal')) return;
+    const g = this.g, t = g.time, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, half = Math.max(100, g.villageHalf);
+    const fh = sheets.surface_animal.frameH;
+    for (let i = 0; i < n; i++) {
+      const name = names[(i + (i >> 1)) % names.length];
+      const slow = name === 'glimmerschnecke' || name === 'eidechse';
+      const side = i % 2 ? -1 : 1;
+      const home = cx + side * (half + 50 + h1(i * 3 + 1) * 260);
+      const range = (slow ? 18 : 40) + h1(i * 5 + 2) * 50;
+      const per = (slow ? 50 : 22) + h1(i * 7 + 3) * 20;
+      const u = ((t / per + h1(i + 9)) % 1 + 1) % 1;
+      // Weg: rechts laufen, stehen, links laufen, stehen
+      let pos: number, walking: boolean, left: boolean;
+      if (u < 0.35) { pos = u / 0.35; walking = true; left = false; }
+      else if (u < 0.5) { pos = 1; walking = false; left = false; }
+      else if (u < 0.85) { pos = 1 - (u - 0.5) / 0.35; walking = true; left = true; }
+      else { pos = 0; walking = false; left = true; }
+      const x = home + (pos - 0.5) * range;
+      if (x < x0 - 30 || x > x1 + 30) continue;
+      const a = Math.min(1, this.level - i);
+      drawSprite(ctx, 'surface_animal', `${name}_${walking ? 'walk' : 'idle'}`, t + i * 0.37, Math.round(x), -fh / 2, { flip: left, alpha: a });
+      if (name === 'glimmerschnecke' && this.night() > 0.3) glow(ctx, x, -8, 8, '78,224,208', 0.25 * this.night());
+    }
   }
 
   /** Bodendeko je Biom (Blumen, Kürbisse, Kakteen, Muscheln, Kristalle): dichter mit jeder Stufe. Boden = 0. */

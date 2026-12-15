@@ -67,3 +67,32 @@ describe('Dorf je Biom', () => {
     for (const m of Object.values(BIOME_WEATHER)) for (const id of Object.keys(m)) expect(ids).toContain(id);
   });
 });
+
+import { BIOME_ANIMALS, animalCount } from '../src/data/surface';
+import { deepRock } from '../src/world/scenery';
+describe('Runde 10 Grafik: Tiere, späte Stufen, Kern-Gestein', () => {
+  const S = (sprites as { sprites: Record<string, { animations: Record<string, unknown> }> }).sprites;
+  it('jedes Biom hat Tiere mit Lauf- und Steh-Animation', () => {
+    for (const b of SURFACE_BIOMES) {
+      expect(BIOME_ANIMALS[b.id]?.length, b.id).toBeGreaterThan(0);
+      for (const a of BIOME_ANIMALS[b.id]) {
+        expect(S.surface_animal.animations[a + '_walk'], a).toBeTruthy();
+        expect(S.surface_animal.animations[a + '_idle'], a).toBeTruthy();
+      }
+    }
+    expect(animalCount(0)).toBe(0);
+    expect(animalCount(99)).toBe(6);
+  });
+  it('späte Stufen: Burg, Zeppelin, Sternwarte', () => {
+    expect(SURFACE_STAGES.map(s => s.name)).toEqual(expect.arrayContaining(['Burgstadt', 'Himmelshafen', 'Sternwarte']));
+    expect(S.surface_late.animations.castle).toBeTruthy();
+    expect(S.surface_late.animations.observatory).toBeTruthy();
+    expect(S.sky_zeppelin.animations.zeppelin).toBeTruthy();
+    expect(surfaceStage(st(170))).toBe(6);
+    expect(surfaceStage(st(300))).toBe(8);
+  });
+  it('Kern-Gestein je Schicht hat Sprites', () => {
+    expect(deepRock(199)).toBeNull();
+    for (const d of [200, 260, 310, 360, 410, 520]) expect(S.block.animations[deepRock(d)!], String(d)).toBeTruthy();
+  });
+});

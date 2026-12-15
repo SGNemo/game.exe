@@ -256,3 +256,14 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | `skyline` | 480×128 | `mid_tal`, `mid_herbst`, `mid_winter`, `mid_wueste`, `mid_kueste`, `mid_kristall`: ferne Siedlung (Mühle/Kirche, Scheunen/Silo, Chalets, Lehmhäuser/Turm, Leuchtturm/Hafen, Kristall-Türme), Fenster flackern langsam |
 | `surface_deco` | 16×16 | `<biom>_<n>` (fps 0): Bodendeko je Biom (Blumen, Pilze, Laub, Kürbis, Schneehaufen, Kaktus, Knochen, Muschel, Seestern, Kristalle) |
 | `sky_extra` | 32×32 | `balloon` (Heißluftballon, Flamme flackert), `lantern` (Himmelslaterne) |
+
+## Runde 10 Grafik: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere, späte Oberwelt (`tools/sprites_round13.py`, Galerie: `python3 tools/build_gallery_round10.py` -> `preview/runde10.html`)
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| block (Runde 10) | 16×16 | deep_kern, deep_stern, deep_leere, deep_urfeuer, deep_herz, deep_jenseits (je fps 0, 4 Varianten): Magma-Gestein je Kern-Schicht ab 200 m (`deepRock` in `world/scenery.ts`) |
+| biome_bg / biome_mid | 64×64 / 256×192 | bg_stern/urfeuer/herz/jenseits_1/_2 + mid_*: Höhlen Sternenader (250 m), Urfeuer (350 m), Weltenherz (400 m), Jenseits (500 m, im Wechsel mit der Leere); bg_uhr_1/_2, mid_uhr: Seitenhöhle „Uhrwerkhalle“ (obsidian) |
+| cave_deco (Runde 10) | 16×16 | star_geode (fps 0, 2), star_lantern (4), ember_flower (4), fire_pillar (4), core_spire (4), heart_vein (4), heart_root (fps 0, 2), heart_beat (4), prism (6), halo_ring (4), void_jelly (4), void_arch; Uhrwerk: gear_big (4), gear_small (4), pendulum (4), clock_face (4), steam_pipe (4), cog_pile, brass_lamp (4), cuckoo (6) |
+| surface_animal | 24×22 | je Tier `<name>_walk` (4) und `<name>_idle` (4: normal, Schwanz, Blinzeln, Grasen): reh, lamm, eichhorn, wildschwein, steinbock, schneeeule, kamel, eidechse, krabbe, moewe, kristallschaf, glimmerschnecke (Zuordnung `BIOME_ANIMALS` in `data/surface.ts`), schauen nach rechts |
+| surface_late | 96×80 | castle (4, Fahnen/Fenster, Oberwelt-Stufe 6), observatory (4, Teleskop schwenkt, Stufe 8), unten bündig |
+| sky_zeppelin | 64×32 | zeppelin (4, Propeller, Positionslicht; Stufe 7), Nase nach rechts |

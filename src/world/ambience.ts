@@ -13,6 +13,13 @@ import type { AmbMix } from '../ambsound';
 // Ton-Teil erst beim Spielen laden (braucht den Browser; Tests und Bot laufen ohne)
 let snd: typeof import('../ambsound') | null = null;
 let sndLoading = false;
+let mus: typeof import('../music') | null = null;
+let musLoading = false;
+/** Musik-Teil (Runde 10): Ort an die Musik melden, damit sie zu Höhle, Biom, Tageszeit und Wetter passt */
+function music(): typeof import('../music') | null {
+  if (!mus && !musLoading && typeof window !== 'undefined') { musLoading = true; void import('../music').then(m => { mus = m; }, () => {}); }
+  return mus;
+}
 function sound(): typeof import('../ambsound') | null {
   if (!snd && !sndLoading && typeof window !== 'undefined') { sndLoading = true; void import('../ambsound').then(m => { snd = m; }, () => {}); }
   return snd;
@@ -132,6 +139,11 @@ export class Ambience {
     if (this.soundT <= 0) {
       this.soundT = 0.25;
       sound()?.setAmbience(this.soundMix(cave), 0.25);
+      const f = g.field, cy = Math.max(0, Math.min(f.rows - 1, Math.floor(g.camY / BLOCK)));
+      music()?.setMusicMood({
+        place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
+        night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
+      });
     }
   }
 

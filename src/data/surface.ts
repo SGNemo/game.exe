@@ -1,6 +1,6 @@
 // Runde 10: Fortschritt oben sichtbar machen. Reine Regeln (ohne Zeichnen), damit Tests sie prüfen können.
-// - Oberwelt-Stufe 0..5: Die Oberwelt startet schlicht und wird mit der Tiefe des Laufs reicher (Berge, Wald,
-//   ferne Siedlung, Polarlicht, Himmelslaternen, Ballon). Alles, was es vor Runde 10 gab, ist ab Stufe 2 da.
+// - Oberwelt-Stufe 0..8: Die Oberwelt startet schlicht und wird mit der Tiefe des Laufs reicher (Berge, Wald,
+//   ferne Siedlung, Polarlicht, Himmelslaternen, Ballon, Burg, Zeppelin, Sternwarte). Alles, was es vor Runde 10 gab, ist ab Stufe 2 da.
 // - Oberwelt-Biom: Nach jedem Kernbruch zieht das Dorf weiter (Tal → Herbstwald → Schneeberge → Wüste → Küste → Kristalltal).
 // Nur Optik: keine Werte im Spiel hängen daran.
 import type { GameState } from '../state';
@@ -14,6 +14,10 @@ export const SURFACE_STAGES: SurfaceStage[] = [
   { at: 40, name: 'Dorf', text: 'Am Horizont wächst eine Nachbar-Siedlung.' },
   { at: 80, name: 'Marktflecken', text: 'Nachts tanzt Polarlicht, Himmelslaternen steigen auf.' },
   { at: 120, name: 'Bergstadt', text: 'Ein Heißluftballon kommt zu Besuch.' },
+  // Runde 10 (Grafik): späte Stufen für tiefe Läufe
+  { at: 160, name: 'Burgstadt', text: 'Auf dem Hügel steht jetzt eine Burg mit wehenden Fahnen.' },
+  { at: 220, name: 'Himmelshafen', text: 'Ein Zeppelin zieht seine Runden über dem Dorf.' },
+  { at: 300, name: 'Sternwarte', text: 'Auf der Felsnadel schaut eine Sternwarte in den Himmel.' },
 ];
 /** Wie viele Meter eine neue Stufe zum Einblenden braucht (weicher Übergang statt Sprung). */
 export const STAGE_FADE = 4;
@@ -36,6 +40,16 @@ export const SURFACE_BIOMES: SurfaceBiome[] = [
   { id: 'kueste', name: 'Sternenküste', text: 'Das Dorf zieht ans Meer, ein Leuchtturm wacht.', sheet: 'mountains_kueste', grass: ['#2e4a40', '#4a6a50', '#8ac8a0'], tint: { hi: [20, 34, 70], lo: [90, 140, 180], k: 0.35 } },
   { id: 'kristall', name: 'Kristalltal', text: 'Das Dorf zieht in ein Tal voller leuchtender Kristalle.', sheet: 'mountains_kristall', grass: ['#3a2e5e', '#5a4a8e', '#4ee0d0'], tint: { hi: [24, 20, 60], lo: [80, 180, 190], k: 0.35 } },
 ];
+
+/** Runde 10: Tiere, die je Biom um das Dorf streifen (Sheet surface_animal, `<name>_walk`/`_idle`). */
+export const BIOME_ANIMALS: Record<string, string[]> = {
+  tal: ['reh', 'lamm'], herbst: ['eichhorn', 'wildschwein'], winter: ['steinbock', 'schneeeule'],
+  wueste: ['kamel', 'eidechse'], kueste: ['krabbe', 'moewe'], kristall: ['kristallschaf', 'glimmerschnecke'],
+};
+/** Wie viele Tiere bei dieser Oberwelt-Stufe unterwegs sind (Lichtung: keins, dann eins mehr je Stufe, höchstens 6). */
+export function animalCount(level: number): number {
+  return Math.max(0, Math.min(6, Math.floor(level)));
+}
 
 /**
  * Biom des aktuellen Laufs: wechselt mit jedem Kernbruch, danach wieder von vorn.
