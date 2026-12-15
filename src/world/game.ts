@@ -12,6 +12,7 @@ import { buyCheapestKern, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, tailwind, type UnlockDef } from '../data/unlocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BoardArt } from './boardart';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
 import { glow } from './glow';
@@ -146,6 +147,7 @@ export class Game {
   time = 0;
   krumel: Krumel[] = [];
   balls: Ball[] = [];
+  art = new BoardArt(this);
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
@@ -1344,6 +1346,7 @@ export class Game {
     if (giga) { x += BLOCK / 2; y += BLOCK / 2; }
     const special = f.special[i];
     const dens = f.density[i];
+    const oreName = f.ore(i);
     let value = f.value(i) * st.valueMult * st.oreMult;
     value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     f.kill(i);
@@ -1387,7 +1390,7 @@ export class Game {
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
     if (special === 'treasure') this.findRelic(x, y);
     if (special === 'ultra') this.findUltra(x, y);
-    if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value * st.sammlerMult, x, y); this.sparkle(x, y, 3); }
+    if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value * st.sammlerMult, x, y, oreName); this.sparkle(x, y, 3); }
     if (this.hitter && (giga || special)) this.hitter.party = 1.2;
     if (this.hitter?.kind === 'sucher' && special) {
       value *= st.schatzMult;
@@ -1409,8 +1412,8 @@ export class Game {
       this.ring(x, y, '#ffd166', 16);
       sfx('relic', 1.5);
     } else {
-      this.storeBall(value, x, y);
-      if (rnd() < st.extraBall) this.storeBall(value, x, y);
+      this.storeBall(value, x, y, oreName);
+      if (rnd() < st.extraBall) this.storeBall(value, x, y, oreName);
     }
     if (this.chainDepth < 60 && rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isMinable(j));
@@ -1523,19 +1526,24 @@ export class Game {
 
   // ---------------- Kugeln ----------------
   /** Abgebaute Blöcke werden als Kugeln gesammelt. Ist der Speicher voll, rollen sie von selbst ins Brett. */
-  storeBall(value: number, x: number, y: number) {
+  storeBall(value: number, x: number, y: number, ore?: string) {
     const st = this.s.store;
+    if (ore) { this.oreRing[this.oreRingI] = ore; this.oreRingI = (this.oreRingI + 1) % 32; }
     if (st.n >= this.st.storeCap) {
-      this.spawnBall(this.chuteX(), this.boardTop - 26, value, this.field.ore(0));
+      this.spawnBall(this.chuteX(), this.boardTop - 26, value, ore || this.ballOre());
     } else {
       st.n++;
       st.value += value;
     }
     if (this.parts.length < MAX_PARTS && rnd() < 0.5) {
-      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: this.field.ore(0), target: 'store' });
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
     }
   }
   private chuteX() { return (rnd() - 0.5) * 40; }
+  /** Nur fürs Aussehen: die letzten abgebauten Erz-Arten, damit die Kugeln deren Farbe tragen. */
+  private oreRing: string[] = [];
+  private oreRingI = 0;
+  private ballOre(): string { const r = this.oreRing; return r.length ? r[Math.floor(rnd() * r.length)] : this.field.ore(0); }
   /** Knopf „Einwerfen“: alle gesammelten Kugeln rollen nacheinander ins Nagelbrett. */
   dropAll() {
     const st = this.s.store;
@@ -1614,6 +1622,7 @@ export class Game {
               b.vx += (rnd() - 0.5) * 45 + (Math.abs(nx) < 0.15 ? (rnd() < 0.5 ? -30 : 30) : 0);
               b.hits++;
               p.lit = 1;
+              p.hue = this.px.trailColor(b, this.time);
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
@@ -1638,7 +1647,7 @@ export class Game {
     this.balls = out.concat(add);
   }
 
-  private binMult(k: number) {
+  binMult(k: number) {
     const edge = k === 0 || k === this.binCount - 1;
     return this.px.binAdjust(k, this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1));
   }
@@ -1990,7 +1999,7 @@ export class Game {
       while (this.dropT >= 1 && this.dropQueue > 0) {
         this.dropT -= 1;
         this.dropQueue--;
-        this.spawnBall(this.chuteX(), this.boardTop - 26, this.dropEach, this.field.ore(0), true);
+        this.spawnBall(this.chuteX(), this.boardTop - 26, this.dropEach, this.ballOre(), true);
       }
     } else this.dropT = 0;
 
@@ -2966,91 +2975,53 @@ export class Game {
 
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
-    const L = this.boardLeft, R = this.boardRight;
-    ctx.fillStyle = 'rgba(6,3,14,0.55)';
-    ctx.fillRect(L - 4, this.boardTop - 4, R - L + 8, this.binTop + BIN_H - this.boardTop + 8);
-    ctx.fillStyle = `rgba(160,90,255,${0.5 + 0.2 * Math.sin(t * 1.5)})`;
-    ctx.fillRect(L - 4, this.boardTop - 4, R - L + 8, 1);
-    ctx.fillRect(L - 4, this.boardTop - 4, 1, this.binTop + BIN_H - this.boardTop + 8);
-    ctx.fillRect(R + 3, this.boardTop - 4, 1, this.binTop + BIN_H - this.boardTop + 8);
-    // Trichter oben
-    const ty = this.boardTop - 30;
-    ctx.fillStyle = '#3a3052';
-    ctx.beginPath();
-    ctx.moveTo(-40, ty - 10); ctx.lineTo(40, ty - 10); ctx.lineTo(20, ty + 6); ctx.lineTo(-20, ty + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = this.dropQueue > 0 ? '#ffe08a' : '#5c4f78';
-    ctx.fillRect(-20, ty + 5, 40, 2);
-    this.renderDropper(ctx, ty);
+    this.art.renderBack(ctx, t);
+    // Nägel: beim Treffer ein kurzer Pixel-Blitz in der Farbe der Kugel
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;
       this.px.pegGlow(ctx, p, t);
       drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
-      if (p.lit > 0.5) {
-        ctx.globalAlpha = (p.lit - 0.5) * 0.8;
-        ctx.fillStyle = '#fff6d8';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
     }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let k = 0; k < this.binCount; k++) {
-      const x0 = L + k * this.binW;
-      const m = this.binMult(k);
-      const hot = this.bins[k] >= 3;
-      const star = k === 1 || k === this.binCount - 2;
-      const neon = m >= 10 ? '255,210,90' : m >= 3 ? '90,220,255' : m >= 1 ? '255,90,216' : '140,90,230';
-      ctx.fillStyle = hot ? '#2c1a44' : '#140c22';
-      ctx.fillRect(x0 + 1, this.binTop, this.binW - 2, BIN_H);
-      const pulse = 0.55 + 0.25 * Math.sin(t * 2 + k * 0.7) + 0.4 * (this.binFlash[k] || 0);
-      ctx.fillStyle = `rgba(${neon},${Math.min(1, pulse)})`;
-      ctx.fillRect(x0 + 2, this.binTop + BIN_H - 2, this.binW - 4, 2);
-      ctx.fillRect(x0 + 2, this.binTop, this.binW - 4, 1);
-      ctx.globalCompositeOperation = 'lighter';
-      const gg = ctx.createLinearGradient(0, this.binTop + BIN_H, 0, this.binTop);
-      gg.addColorStop(0, `rgba(${neon},${0.35 * pulse})`);
-      gg.addColorStop(1, `rgba(${neon},0)`);
-      ctx.fillStyle = gg;
-      ctx.fillRect(x0 + 1, this.binTop, this.binW - 2, BIN_H);
-      ctx.globalCompositeOperation = 'source-over';
-      if (this.binFlash[k] > 0) {
-        const a = this.binFlash[k];
-        const grd = ctx.createLinearGradient(0, this.binTop - 40 * a, 0, this.binTop + BIN_H);
-        grd.addColorStop(0, 'rgba(255,240,200,0)');
-        grd.addColorStop(1, hot ? `rgba(255,220,120,${0.8 * a})` : `rgba(255,255,255,${0.6 * a})`);
-        ctx.fillStyle = grd;
-        ctx.fillRect(x0 + 1, this.binTop - 40 * a, this.binW - 2, BIN_H + 40 * a);
-      }
-      ctx.fillStyle = '#4a2f78';
-      ctx.fillRect(x0, this.binTop - 6, 1, BIN_H + 6);
-      ctx.font = '7px Silkscreen, monospace';
-      ctx.fillStyle = hot ? '#ffe08a' : m >= 1 ? `rgb(${neon})` : '#9c94b2';
-      if (this.px.isHot(k)) ctx.fillStyle = '#ffb36a';
-      ctx.fillText('×' + fmt(m), x0 + this.binW / 2, this.binTop + (star ? 8 : 13));
-      if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + this.binW / 2, this.binTop + 19);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of this.pegs) {
+      if (p.lit <= 0 || !this.inView(p.x, p.y, 10)) continue;
+      const a = p.lit, X = Math.round(p.x), Y = Math.round(p.y);
+      const n = 2 + Math.round((1 - a) * 3), c = p.hue || '#fff6d8';
+      ctx.globalAlpha = a;
+      ctx.fillStyle = a > 0.75 ? '#ffffff' : c;
+      ctx.fillRect(X - 1 - n, Y - 1, 2 + 2 * n, 2);
+      ctx.fillRect(X - 1, Y - 1 - n, 2, 2 + 2 * n);
+      ctx.fillStyle = c;
+      const m = 2 + Math.round((1 - a) * 3);
+      ctx.fillRect(X - 1 - m, Y - 1 - m, 1, 1); ctx.fillRect(X + m, Y - 1 - m, 1, 1);
+      ctx.fillRect(X - 1 - m, Y + m, 1, 1); ctx.fillRect(X + m, Y + m, 1, 1);
     }
-    ctx.fillStyle = '#4a2f78';
-    ctx.fillRect(R, this.binTop - 6, 1, BIN_H + 6);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    this.art.renderBins(ctx, t);
     this.px.renderBins(ctx, t);
     this.px.renderFever(ctx, t);
     this.px.renderSlot(ctx, t);
+    // Schweif in der Farbe der Kugel: drei kleiner werdende Pixel-Quadrate gegen die Flugrichtung
+    const segs = this.fxLean ? 2 : 3;
+    ctx.globalCompositeOperation = 'lighter';
     for (const b of this.balls) {
-      // kurzer Schweif
-      const dx = b.x - b.px, dy = b.y - b.py;
-      if (dx * dx + dy * dy > 1) {
-        ctx.strokeStyle = this.px.trailColor(b, t);
-        ctx.lineWidth = b.r * 0.9;
-        ctx.beginPath();
-        ctx.moveTo(b.x - dx * 2.5, b.y - dy * 2.5);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
+      if (b.vx * b.vx + b.vy * b.vy < 900 || !this.inView(b.x, b.y, 16)) continue;
+      ctx.fillStyle = this.px.trailColor(b, t);
+      for (let k = 1; k <= segs; k++) {
+        const s = b.r * (1.9 - 0.4 * k);
+        ctx.globalAlpha = 0.72 - 0.2 * k;
+        ctx.fillRect(b.x - b.vx * 0.026 * k - s / 2, b.y - b.vy * 0.026 * k - s / 2, s, s);
       }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    for (const b of this.balls) {
+      if (!this.inView(b.x, b.y, 16)) continue;
       const d = this.px.ballDraw(b, t);
       drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
+    this.art.renderFunnel(ctx, t);
+    this.renderDropper(ctx, this.boardTop - 30);
   }
 }
