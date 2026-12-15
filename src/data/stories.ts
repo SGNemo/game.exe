@@ -51,7 +51,7 @@ export const STORY_UPGRADES: UpgradeDef[] = [
 ];
 
 // ---------------- Wetter im Dorf ----------------
-export type WeatherId = 'klar' | 'regen' | 'schnee' | 'nebel' | 'sterne' | 'regenbogen';
+export type WeatherId = 'klar' | 'regen' | 'schnee' | 'nebel' | 'sterne' | 'regenbogen' | 'sturm' | 'gewitter';
 export interface WeatherDef {
   id: WeatherId;
   name: string;
@@ -68,16 +68,26 @@ export interface WeatherDef {
   dmg?: number;
   /** Zonen-Ereignisse kommen so viel schneller */
   events?: number;
+  /** Grund-Wind 0..1 (Rauch, Blätter, Fähnchen, Regen und Schnee wehen schräg) */
+  wind?: number;
 }
 
 export const WEATHER: Record<WeatherId, WeatherDef> = {
   klar: { id: 'klar', name: 'Klarer Himmel', sub: '', color: '#bfe6ff', dur: [150, 300], day: 4, night: 3 },
-  regen: { id: 'regen', name: 'Regen', sub: 'der Regen spült Erz frei: Erz +5 %', color: '#8fb8ff', dur: [120, 240], day: 3, night: 2, ore: 1.05 },
-  schnee: { id: 'schnee', name: 'Schnee', sub: 'frische kalte Luft: Schaden +5 %', color: '#ffffff', dur: [150, 270], day: 1, night: 2, dmg: 1.05 },
-  nebel: { id: 'nebel', name: 'Nebel', sub: 'geheimnisvoll: Zonen-Ereignisse kommen öfter', color: '#c9bfe0', dur: [100, 200], day: 1, night: 2, events: 1.25 },
+  regen: { id: 'regen', name: 'Regen', sub: 'der Regen spült Erz frei: Erz +5 %', color: '#8fb8ff', dur: [120, 240], day: 3, night: 2, ore: 1.05, wind: 0.3 },
+  schnee: { id: 'schnee', name: 'Schnee', sub: 'frische kalte Luft: Schaden +5 %', color: '#ffffff', dur: [150, 270], day: 1, night: 2, dmg: 1.05, wind: 0.28 },
+  nebel: { id: 'nebel', name: 'Nebel', sub: 'geheimnisvoll: Zonen-Ereignisse kommen öfter', color: '#c9bfe0', dur: [100, 200], day: 1, night: 2, events: 1.25, wind: 0.06 },
   sterne: { id: 'sterne', name: 'Sternschnuppen-Nacht', sub: 'Sternenstaub fällt ins Dorf: anklicken lohnt sich', color: '#ffe38a', dur: [90, 180], day: 0, night: 3 },
   regenbogen: { id: 'regenbogen', name: 'Regenbogen!', sub: 'nach dem Regen: Erz +10 %', color: '#ff9ad0', dur: [45, 75], day: 0, night: 0, ore: 1.1 },
+  sturm: { id: 'sturm', name: 'Sturm', sub: 'der Wind rüttelt am Berg: Zonen-Ereignisse kommen öfter', color: '#a9c4e8', dur: [90, 170], day: 1, night: 1, events: 1.15, wind: 0.9 },
+  gewitter: { id: 'gewitter', name: 'Gewitter', sub: 'Blitze schlagen ein und bringen Blitz-Erz', color: '#e6dcff', dur: [90, 160], day: 1, night: 1, wind: 0.55 },
 };
+/** Wind bei ruhigem Wetter (je nach Wetter etwas mehr, siehe WeatherDef.wind) */
+export const WIND_CALM = 0.18;
+/** Gewitter: alle so viele Sekunden ein Blitz */
+export const LIGHTNING_EVERY: [number, number] = [9, 22];
+/** Blitz-Erz: so viele Sekunden Erz-Rate je Einschlag (Bonus-Erz, klein) */
+export const LIGHTNING_ORE_SEC = 1.5;
 /** Chance auf einen Regenbogen, wenn Regen am Tag aufhört. */
 export const RAINBOW_CHANCE = 0.5;
 /** Sternenstaub: alle so viele Sekunden eine Sternschnuppe, die im Dorf landet */
