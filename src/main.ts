@@ -9,7 +9,8 @@ import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
-import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, getSideW, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
+import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
@@ -64,6 +65,9 @@ function settings(refit: () => void, res: AutoRes) {
     <p>Grafik</p>
     <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
+    <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
+    <div class="row seg" id="fxlvl">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p id="fxhint">${FX_LEVELS.find(o => o.v === FX.level)!.hint}</p>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
@@ -99,6 +103,7 @@ function settings(refit: () => void, res: AutoRes) {
   sw.addEventListener('input', () => setSw(Number(sw.value)));
   $('uisize0').addEventListener('click', () => setUi(0));
   $('sidew0').addEventListener('click', () => setSw(SIDE_DEF));
+  seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
   seg('gfx', v => {
     res.mode = v as Gfx;
     res.level = 0;
@@ -173,6 +178,7 @@ async function start() {
   game = new Game(s);
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
+  setFxLevel(getFx());
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
   initAchievements(game); // Erfolge, Gems, Gem-Laden

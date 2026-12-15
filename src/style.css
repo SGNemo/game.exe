@@ -580,3 +580,23 @@ body:has(.packstage) #lane { opacity: 0; }
 #lane .achpop .gm { font-size: 18px; }
 #lane .achpop.t2 .rays, .achpop.t3 .rays, .achpop.t4 .rays { width: 150px; height: 150px; margin: -75px 0 0 -75px; left: 28px; }
 @media (prefers-reduced-motion: reduce) { .toast, .toast.bump { animation: none; } }
+
+/* ---------- Grafik-Review Phase D: Karten-Album im Karten-Look, lebendige Kartenbilder ---------- */
+#album .cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.acard { transition: transform .12s steps(2); }
+.acard:hover { transform: translateY(-3px); }
+.acard.r-rare { filter: drop-shadow(0 0 4px rgba(90,170,255,.45)); }
+.acard.r-epic { filter: drop-shadow(0 0 5px rgba(199,125,255,.6)); }
+.acard.r-legendary { filter: drop-shadow(0 0 6px rgba(255,201,74,.7)); }
+.acard.unknown { filter: none; }
+.acard.unknown > canvas:first-child { filter: brightness(.42) saturate(.5); }
+.acard.unknown .pi canvas { filter: brightness(0) opacity(.75); animation: none; }
+.acard.unknown .pb, .acard.unknown .glint { display: none; }
+.acard.unknown .pn, .acard.unknown .pe { opacity: .6; }
+/* Kartenbild wippt in ganzen Pixel-Schritten, ab und zu läuft ein Glanz-Streifen durchs Bild-Fenster */
+.pcard .pi { overflow: hidden; }
+.pcard .pi.bob canvas { animation: pibob 2.8s steps(1) infinite; }
+@keyframes pibob { 0%, 100% { transform: none; } 30% { transform: translateY(calc(-1 * var(--u))); } 60% { transform: none; } 80% { transform: translateY(calc(.5 * var(--u))); } }
+.pcard .pi .glint { position: absolute; top: -20%; left: -30%; width: calc(4 * var(--u)); height: 140%; background: rgba(255,255,255,.3); transform: skewX(-22deg); pointer-events: none; animation: piglint 5s steps(10) infinite; }
+@keyframes piglint { 0%, 70% { left: -30%; } 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { .pcard .pi.bob canvas, .pcard .pi .glint { animation: none; } .pcard .pi .glint { display: none; } }

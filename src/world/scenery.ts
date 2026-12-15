@@ -3,6 +3,7 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
+import { FX } from './fx';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { BLOCK, oreAt, type Rock } from './field';
 import { glow } from './glow';
@@ -240,7 +241,7 @@ export class Scenery {
       const b = caveAt(f.rowDepth(cy));
       // zwei von drei Teilchen sind die Grundstimmung, der Rest die besonderen Animationen
       const k = b.amb.length && Math.random() < 0.34 ? b.amb[Math.floor(Math.random() * b.amb.length)] : b.particle;
-      if ((this.count[k] || 0) >= (MAX_OF[k] ?? 999)) continue;
+      if ((this.count[k] || 0) >= (MAX_OF[k] ?? 999) * FX.count) continue;
       const x = f.left + cx * BLOCK + Math.random() * BLOCK, y = cy * BLOCK + Math.random() * BLOCK;
       const before = this.parts.length;
       this.spawn(k, b.pColor, x, y, cy, cx);

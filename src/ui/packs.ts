@@ -61,30 +61,27 @@ function iconCanvas(icon: CardIcon, scale: number): HTMLCanvasElement {
   return spriteCanvas(icon.sheet, icon.anim, scale, icon.tint);
 }
 
-function cardEl(def: CardDef, copies: number, tag = '', holo = false, levelOverride?: number): HTMLElement {
-  const el = document.createElement('div');
-  const pr = levelProgress(copies);
-  const lvl = levelOverride ?? pr.level;
-  const known = lvl > 0;
-  el.className = `card r-${def.rarity}${known || tag ? '' : ' unknown'}${holo ? ' holo' : ''}${def.kind === 'Held' ? ' hero' : ''}`;
-  const r = RARITY[def.rarity];
-  const bar = known ? (pr.next
-    ? `<span class="cbar" title="${pr.have} von ${pr.next} Kopien bis Level ${lvl + 1}"><i style="width:${Math.round(pr.frac * 100)}%"></i><b>${pr.have}/${pr.next}</b></span>`
-    : '<span class="cbar max"><i style="width:100%"></i><b>MAX</b></span>') : '';
-  el.innerHTML = `
-    <span class="cl">${known ? `Lv ${lvl}` : ''}</span>
-    <span class="ic"></span>
-    <span class="cn">${esc(known || tag ? def.name : '???')}</span>
-    <span class="cr" style="color:${r.color}">${r.name} · ${esc(def.kind)}</span>
-    <span class="ce">${esc(known ? def.effect(lvl) : tag ? def.effect(1) : 'Noch nicht gefunden')}</span>
-    ${bar}${tag}${holo ? '<span class="holofoil"></span>' : ''}`;
-  const ic = iconCanvas(def.icon, 4);
-  if (!known && !tag) ic.style.filter = 'brightness(0)';
-  el.querySelector('.ic')!.appendChild(ic);
+/** Karte fürs Album im großen Karten-Look (wie auf der Pack-Bühne), nur kleiner. Unbekannte Karten: dunkel, Schattenriss, „???“. */
+function albumCard(def: CardDef, copies: number, level: number): HTMLElement {
+  const known = level > 0;
+  const el = bigCard(def, copies, level, ALBUM_U);
+  el.classList.add('acard');
+  if (!known) {
+    el.classList.add('unknown');
+    el.querySelector('.pn')!.textContent = '???';
+    el.querySelector('.pl')!.textContent = '';
+    el.querySelector('.pc')!.textContent = '';
+    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(RARITY[def.rarity].name)} · ${esc(def.kind)}</b>Noch nicht gefunden`;
+  } else {
+    const pr = levelProgress(copies);
+    el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';
+  }
+  requestAnimationFrame(() => fitCard(el));
   return el;
 }
+/** Bildschirm-Pixel je Sprite-Pixel im Album (das Fenster wächst über die UI-Größe mit). */
+const ALBUM_U = 4;
 
-/** Bildschirm-Pixel je Sprite-Pixel für die großen Karten: `n` Karten nebeneinander, etwa `vh` der Fensterhöhe hoch. */
 function cardUnit(n: number, vh = 0.44): number {
   const byH = (window.innerHeight * vh) / 56;
   const byW = (window.innerWidth * 0.92) / (Math.max(1, n) * 43);
@@ -133,7 +130,12 @@ function bigCard(def: CardDef, copies: number, level: number, u: number, holo = 
   el.prepend(spriteCanvas('card_frame', def.rarity, u));
   const probe = iconCanvas(def.icon, 1);
   const s = Math.max(1, Math.floor(Math.min((26 * u) / probe.width, (19 * u) / probe.height)));
-  el.querySelector('.pi')!.appendChild(iconCanvas(def.icon, s));
+  // Kartenbild lebt: hat das Sprite mehrere Bilder, läuft die Animation; sonst wippt es sacht (CSS)
+  const ic = def.icon, live = !ic.tint && hasAnim(ic.sheet, ic.anim) && (sheets[ic.sheet]?.animations[ic.anim]?.frames.length ?? 0) > 1;
+  const pi = el.querySelector('.pi')!;
+  pi.appendChild(live ? loopCanvas(ic.sheet, ic.anim, s) : iconCanvas(ic, s));
+  if (!live) pi.classList.add('bob');
+  pi.insertAdjacentHTML('beforeend', '<i class="glint"></i>');
   if (holo && hasAnim('card_holo', 'holo')) {
     const foil = loopCanvas('card_holo', 'holo', u);
     foil.className = 'pfoil';
@@ -322,14 +324,14 @@ export function openPackMenu(game: Game) {
       <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}</span></header>
       <div class="cards"></div>`;
     const box = row.querySelector('.cards')!;
-    for (const c of cards) box.appendChild(cardEl(c, s.cardCopies[c.id] || 0, '', false, s.cards[c.id] || 0));
+    for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0));
     album.appendChild(row);
   }
   if (loose.length) {
     const row = document.createElement('section');
     row.className = 'setrow';
     row.innerHTML = '<header><b>Weitere Karten</b></header><div class="cards"></div>';
-    for (const c of loose) row.querySelector('.cards')!.appendChild(cardEl(c, s.cardCopies[c.id] || 0, '', false, s.cards[c.id] || 0));
+    for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0));
     album.appendChild(row);
   }
   p.querySelector('#p-open')?.addEventListener('click', () => openingScene(game));

@@ -1,5 +1,7 @@
 // Vorberechnete weiche Lichtflecken. Ein neuer Radial-Verlauf pro Licht und Bild ist teuer,
 // ein fertiges Bild zu stempeln fast kostenlos.
+import { FX } from './fx';
+
 const cache = new Map<string, HTMLCanvasElement>();
 const SIZE = 64;
 
@@ -26,6 +28,7 @@ function sprite(rgb: string, shape: GlowShape): HTMLCanvasElement {
 
 /** Zeichnet additiv einen Lichtfleck mit Radius r und Stärke a (0..1) bei (x, y). */
 export function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a = 1, shape: GlowShape = 'soft') {
+  a *= FX.glow;
   if (r <= 0 || a <= 0.003) return;
   const pa = ctx.globalAlpha, op = ctx.globalCompositeOperation, sm = ctx.imageSmoothingEnabled;
   ctx.globalAlpha = pa * Math.min(1, a);
