@@ -13,6 +13,7 @@ import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, setCinema, getUiSize, GFX_MO
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { updateUnlockHud } from './ui/unlocks';
 import { Game } from './world/game';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -324,6 +325,7 @@ async function start() {
     if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
     if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }
     updateGoals(game);
+    updateUnlockHud(game, 0.1);
     rewardHud.update();
     panel.update();
   }

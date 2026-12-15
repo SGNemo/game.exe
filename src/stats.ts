@@ -1,4 +1,5 @@
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
+import { tailwind } from './data/unlocks';
 import { kernStats } from './data/progress';
 import { relicLevel } from './data/treasure';
 import { setBonuses } from './data/sets';
@@ -116,6 +117,7 @@ export interface Stats {
   offlineEff: number;
   offlineCapH: number;
   oreMult: number;
+  tailwind: number;      // Rückenwind-Faktor (1 = aus), steckt schon in dmg und oreMult
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
   build: BuildStats;     // Holz, Leitern, Brücken, Trampoline, Markierungen, Feld-Struktur
   aoe: AoeStats;         // Flächen-Schaden: Beben, Bröckeln, Sternschnuppen, Bomben-Radius
@@ -124,6 +126,12 @@ export interface Stats {
   monster: MonsterStats; // Monster und Friedhof
   rewards: RewardStats;  // Powerups, Teamwork, Krümel- und Spieler-XP
 }
+
+/** Klick-Stärke (Runde 4): Hammerschlag-Faktor je Stufe und Anteil Schwarm-DPS je Krümel-Kraft-Stufe. */
+export const CLICK_GROWTH = 1.5;
+export const CLICK_DPS_SHARE = 0.01;
+/** Mehr Klicks pro Sekunde bringen nichts extra. */
+export const CLICK_RATE = 5;
 
 export function computeStats(s: GameState): Stats {
   const L = (id: string) => s.upgrades[id] || 0;
@@ -163,7 +171,8 @@ export function computeStats(s: GameState): Stats {
   const ks = kernStats(s);
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
-  const dmg = Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg;
+  const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
+  const dmg = tw * Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg;
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
@@ -224,10 +233,11 @@ export function computeStats(s: GameState): Stats {
     speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed),
     critChance,
     critMult,
-    clickDmg: 3 * Math.pow(1.6, L('hammer')) * (1 + 0.5 * C('goldhammer')),
+    // Klicken (Runde 4 schwächer): am Anfang stark gegen den kleinen Schwarm, später Nebensache
+    clickDmg: 3 * Math.pow(CLICK_GROWTH, L('hammer')) * (1 + 0.5 * C('goldhammer')),
     clickSplash: L('shock'),
     autoClicks: 0.5 * L('auto'),
-    clickFromDps: 0.02 * L('clickdps'),
+    clickFromDps: CLICK_DPS_SHARE * L('clickdps'),
     valueMult: Math.pow(1.25, L('veins')) * (1 + SB.value),
     goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
@@ -239,12 +249,13 @@ export function computeStats(s: GameState): Stats {
     gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
     // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
-    fieldCols: Math.min(48, 20 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
-    fieldRows: Math.min(28, 10 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
+    fieldCols: Math.min(48, 16 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
+    fieldRows: Math.min(28, 8 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
     treasureChance: 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
-    boardRows: 8 + L('boardrows'),
+    // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
+    boardRows: 5 + Math.min(3, s.run?.layers || 0) + L('boardrows'),
     pegBonus: 0.01 * L('peghit'),
     bohrDepth: 2 + L('bohrtief'),
     saegWidth: 1 + L('saegbreit'),
@@ -269,7 +280,8 @@ export function computeStats(s: GameState): Stats {
     luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
-    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre,
+    tailwind: tw,
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre,
     dps,
     build: buildStats(L, s.run?.layers || 0),
     aoe: aoeStats(L),

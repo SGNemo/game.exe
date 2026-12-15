@@ -2,7 +2,7 @@
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
-import { bulkCost, capOf, costMult, isVisible, nextCapDepth, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bulkCost, capOf, costMult, isVisible, memOf, nextCapDepth, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
@@ -120,7 +120,7 @@ export class UpgradePanel {
     const atMax = def.max !== undefined && lvl >= def.max;
     const cap = capOf(s, def);
     const locked = !atMax && lvl >= cap;
-    const one = atMax || locked ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap).cost;
+    const one = atMax || locked ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap, memOf(s, def)).cost;
     return { lvl, atMax, locked, one, can: one <= s.ore };
   }
 
@@ -263,7 +263,7 @@ export class UpgradePanel {
   private buy(def: UpgradeDef) {
     const s = this.game.s;
     const lvl = s.upgrades[def.id] || 0;
-    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s), capOf(s, def));
+    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s), capOf(s, def), memOf(s, def));
     if (n === 0 || cost > s.ore) return;
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
@@ -280,6 +280,11 @@ export class UpgradePanel {
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
+    // Runde 4: Reiter erst zeigen, wenn dort etwas freigeschaltet ist (Plinko-Ausbau, Dorf ...)
+    for (const [id, b] of this.tabEls) {
+      const any = id === this.tab || vis.some(d => tabOf(d.group) === id);
+      if (b.hidden === any) { b.hidden = !any; if (any) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
+    }
     for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
     // Kategorie-Kopf: wie viel davon gerade kaufbar ist (auch wenn eingeklappt)
     for (const c of this.cats) {
@@ -294,8 +299,8 @@ export class UpgradePanel {
       const cap = capOf(s, r.def);
       const locked = !atMax && lvl >= cap; // Tiefen-Stufe: erst tiefer graben
       const want = s.buyMode === 0 ? 0 : s.buyMode;
-      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap);
-      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s), cap));
+      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap, memOf(s, r.def));
+      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s), cap, memOf(s, r.def)));
       const can = !atMax && !locked && n > 0 && cost <= s.ore;
       r.el.classList.toggle('can', can);
       r.el.classList.toggle('max', atMax);
@@ -308,6 +313,9 @@ export class UpgradePanel {
       if (r.ef.textContent !== efT) r.ef.textContent = efT;
       const ctT = atMax ? 'MAX' : locked ? `ab ${nextCapDepth(r.def, lvl)} m` : (n > 1 ? `×${n} ` : '') + fmt(cost);
       if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
+      // Erinnerung: Stufe schon in einem früheren Lauf gekauft -> billiger
+      const mem = !atMax && !locked && lvl < memOf(s, r.def);
+      if (r.ct.classList.contains('mem') !== mem) { r.ct.classList.toggle('mem', mem); r.ct.title = mem ? 'Erinnerung: kennst du schon aus dem letzten Lauf, kostet nur ein Viertel' : ''; }
     }
   }
 }
