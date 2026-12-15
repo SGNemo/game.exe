@@ -12,22 +12,34 @@
 import type { Prize } from './plinko';
 
 // ---------------- Rubbellose ----------------
-export type TicketSym = 'ore' | 'orebig' | 'ball' | 'shard' | 'key' | 'tools' | 'pack' | 'jackpot';
-export const TICKET_SYMS: TicketSym[] = ['ore', 'orebig', 'ball', 'shard', 'key', 'tools', 'pack', 'jackpot'];
+export type TicketSym = 'ore' | 'orebig' | 'ball' | 'shard' | 'key' | 'tools' | 'coin' | 'pack' | 'jackpot';
+export const TICKET_SYMS: TicketSym[] = ['ore', 'orebig', 'ball', 'shard', 'key', 'tools', 'coin', 'pack', 'jackpot'];
 
-export interface TicketPrizeDef { sym: TicketSym; weight: number; prize: Prize | { kind: 'scratchjack' }; name: string }
-/** Gewinn-Tabelle: jedes Los gewinnt etwas (Dopamin), große Sachen sind selten. */
+export interface TicketPrizeDef { sym: TicketSym; weight: number; goldWeight: number; prize: Prize | { kind: 'scratchjack' }; name: string }
+/**
+ * Gewinn-Tabelle: jedes Los gewinnt etwas (Dopamin), große Sachen sind selten.
+ * Runde 11 (Person: "Rubbellose wirken noch useless"): Gewinne etwa doppelt so groß, Automaten-Münzen neu
+ * (verbindet Lose und Automat), Pack öfter. Dazu Gold-Lose und Doppel-Gewinne (siehe unten).
+ * goldWeight = Gewicht auf einem Gold-Los (große Sachen öfter).
+ */
 export const TICKET_PRIZES: TicketPrizeDef[] = [
-  { sym: 'ore', weight: 36, prize: { kind: 'ore', secs: 20 }, name: 'Erz-Häufchen' },
-  { sym: 'orebig', weight: 10, prize: { kind: 'ore', secs: 90 }, name: 'Erz-Berg' },
-  { sym: 'ball', weight: 18, prize: { kind: 'balls', n: 15 }, name: 'Kugelregen' },
-  { sym: 'shard', weight: 14, prize: { kind: 'shards', packFrac: 0.15 }, name: 'Splitter' },
-  { sym: 'key', weight: 7, prize: { kind: 'key', n: 1 }, name: 'Tresor-Schlüssel' },
-  { sym: 'tools', weight: 8, prize: { kind: 'tools', secs: 30, fever: 0.5 }, name: 'Werkzeug-Fieber' },
-  { sym: 'pack', weight: 3, prize: { kind: 'pack', n: 1 }, name: 'Booster-Pack' },
-  { sym: 'jackpot', weight: 1, prize: { kind: 'scratchjack' }, name: 'RUBBEL-JACKPOT' },
+  { sym: 'ore', weight: 30, goldWeight: 14, prize: { kind: 'ore', secs: 45 }, name: 'Erz-Häufchen' },
+  { sym: 'orebig', weight: 10, goldWeight: 16, prize: { kind: 'ore', secs: 150 }, name: 'Erz-Berg' },
+  { sym: 'ball', weight: 16, goldWeight: 12, prize: { kind: 'balls', n: 30 }, name: 'Kugelregen' },
+  { sym: 'shard', weight: 13, goldWeight: 14, prize: { kind: 'shards', packFrac: 0.3 }, name: 'Splitter' },
+  { sym: 'key', weight: 6, goldWeight: 6, prize: { kind: 'key', n: 1 }, name: 'Tresor-Schlüssel' },
+  { sym: 'tools', weight: 7, goldWeight: 6, prize: { kind: 'tools', secs: 45, fever: 0.6 }, name: 'Werkzeug-Fieber' },
+  { sym: 'coin', weight: 12, goldWeight: 12, prize: { kind: 'tokens', n: 3 }, name: 'Automaten-Münzen' },
+  { sym: 'pack', weight: 4, goldWeight: 10, prize: { kind: 'pack', n: 1 }, name: 'Booster-Pack' },
+  { sym: 'jackpot', weight: 1, goldWeight: 4, prize: { kind: 'scratchjack' }, name: 'RUBBEL-JACKPOT' },
 ];
 const T_TOTAL = TICKET_PRIZES.reduce((a, p) => a + p.weight, 0);
+const T_GOLD = TICKET_PRIZES.reduce((a, p) => a + p.goldWeight, 0);
+/** So oft ist ein Los ein Gold-Los (goldener Rubbel-Belag, Gewinne ×GOLD_TICKET_MULT, große Sachen öfter). */
+export const GOLD_TICKET_CHANCE = 0.15;
+export const GOLD_TICKET_MULT = 2;
+/** Chance auf einen zweiten Drilling auf demselben Los (Gold-Los: höher). */
+export const doubleWinChance = (gold: boolean) => gold ? 0.3 : 0.12;
 export const SYM_NAME: Record<TicketSym, string> = Object.fromEntries(TICKET_PRIZES.map(p => [p.sym, p.name])) as Record<TicketSym, string>;
 /** Rubbel-Jackpot: so viele Sekunden Einkommen + 1 Pack + Schlüssel + Fieber. */
 export const SCRATCH_JACK_SECS = 400;
@@ -36,9 +48,9 @@ export const SCRATCH_JACK_KEYS = 2;
 /** Höchstens so viele ungeöffnete Lose. Weitere verfallen nicht, sie werden nur nicht mehr gezählt. */
 export const MAX_TICKETS = 12;
 
-export function rollTicketPrize(r: () => number = Math.random): TicketPrizeDef {
-  let v = r() * T_TOTAL;
-  for (const p of TICKET_PRIZES) { v -= p.weight; if (v < 0) return p; }
+export function rollTicketPrize(r: () => number = Math.random, gold = false): TicketPrizeDef {
+  let v = r() * (gold ? T_GOLD : T_TOTAL);
+  for (const p of TICKET_PRIZES) { v -= gold ? p.goldWeight : p.weight; if (v < 0) return p; }
   return TICKET_PRIZES[0];
 }
 
@@ -46,9 +58,10 @@ export function rollTicketPrize(r: () => number = Math.random): TicketPrizeDef {
  * Das 3×3-Feld eines Loses: das Gewinn-Symbol steht genau dreimal drin, jedes andere höchstens zweimal.
  * So gibt es immer genau einen Gewinn, aber oft "fast" einen zweiten (Spannung beim Rubbeln).
  */
-export function ticketGrid(win: TicketSym, r: () => number = Math.random): TicketSym[] {
-  const others = TICKET_SYMS.filter(s => s !== win);
+export function ticketGrid(win: TicketSym, r: () => number = Math.random, win2?: TicketSym): TicketSym[] {
+  const others = TICKET_SYMS.filter(s => s !== win && s !== win2);
   const cells: TicketSym[] = [win, win, win];
+  if (win2 && win2 !== win) cells.push(win2, win2, win2);
   const count: Partial<Record<TicketSym, number>> = {};
   while (cells.length < 9) {
     // seltene Symbole als Köder etwas öfter zeigen (Beinahe-Jackpot)
@@ -62,6 +75,13 @@ export function ticketGrid(win: TicketSym, r: () => number = Math.random): Ticke
     [cells[i], cells[j]] = [cells[j], cells[i]];
   }
   return cells;
+}
+
+/** Alle Symbole, die dreimal vorkommen. */
+export function gridWinners(cells: TicketSym[]): TicketSym[] {
+  const c: Partial<Record<TicketSym, number>> = {};
+  for (const s of cells) c[s] = (c[s] || 0) + 1;
+  return TICKET_SYMS.filter(s => (c[s] || 0) >= 3);
 }
 
 /** Das Symbol, das dreimal vorkommt (oder null). */

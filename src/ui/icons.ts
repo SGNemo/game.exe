@@ -30,7 +30,7 @@ const BY_ID: Record<string, IconKind> = {
   packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
   night: 'offline', dreams: 'offline',
   teamgeist: 'krumel', lehrmeister: 'xp', wissbegier: 'xp', puoft: 'powerup', pudauer: 'powerup', pustark: 'powerup', pumega: 'powerup',
-  fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
+  fever: 'gamble', slotpay: 'slot', slotluck: 'slot', slotbau: 'slot',
   jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
   friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
   axt: 'axe', gaertner: 'wood', leiterbau: 'ladder', brueckenbau: 'bridge', trampolin: 'trampoline', zimmerei: 'wood', markieren: 'mark',

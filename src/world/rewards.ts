@@ -441,19 +441,18 @@ export class Rewards {
       const [x, y] = f.center(i);
       if (!g.inView(x, y, 16)) continue;
       if (++n > 220) break;
-      const ph = t * 2.2 + (i % 17);
+      const ph = t * 1.1 + (i % 17); // Runde 11: ruhiger (weniger Blinken)
       if (sp && LOOT_ICON[sp]) {
         const bob = Math.sin(ph) * 1.5;
-        glow(ctx, x, y, 14 + 3 * Math.sin(ph * 1.3), LOOT_RGB[sp], 0.35);
-        if (hasAnim('loot_glint', 'glint')) drawSprite(ctx, 'loot_glint', 'glint', t + (i % 7) * 0.13, x, y);
+        glow(ctx, x, y, 14 + 1.5 * Math.sin(ph * 0.8), LOOT_RGB[sp], 0.3 + 0.06 * Math.sin(ph * 0.8));
+        if (hasAnim('loot_glint', 'glint')) drawSprite(ctx, 'loot_glint', 'glint', t * 0.35 + (i % 7) * 0.13, x, y, { alpha: 0.45 });
         if (hasAnim('loot', LOOT_ICON[sp])) drawSprite(ctx, 'loot', LOOT_ICON[sp], t, x, y - 12 + bob, { smooth: true });
         else this.drawLootIcon(ctx, LOOT_ICON[sp], x, y - 12 + bob);
       } else if (vein && f.density[i] >= 1) {
         // Erz-Block: kleine Plinko-Kugel, die rausspitzt (dicke Adern größer und heller)
         const big = f.density[i] === 2;
         const s = Math.sin(ph);
-        if (s < 0.2 && !big) continue;
-        ctx.globalAlpha = big ? 0.95 : 0.55 + 0.4 * s;
+        ctx.globalAlpha = big ? 0.9 : 0.6 + 0.12 * s; // immer da, atmet nur leicht (kein Ein-/Ausblinken)
         if (hasAnim('loot', 'ball')) drawSprite(ctx, 'loot', 'ball', t, x + 4, y - 4, { smooth: true, scale: big ? 1 : 0.7 });
         else {
           const r = big ? 2.5 : 1.8;
@@ -463,17 +462,17 @@ export class Rewards {
           ctx.beginPath(); ctx.arc(x + 4, y - 4, r, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
-        if (big) glow(ctx, x + 4, y - 4, 8, '255,209,102', 0.3 + 0.2 * s);
+        if (big) glow(ctx, x + 4, y - 4, 8, '255,209,102', 0.28 + 0.06 * s);
       }
     }
     // versteckte Schätze schimmern ab und zu durchs Gestein
     for (let i = 0; i < f.special.length; i++) {
       if (f.special[i] !== 'treasure' || f.exposed[i] || !f.isAlive(i)) continue;
-      const w = Math.sin(t * 1.3 + i * 0.7);
+      const w = Math.sin(t * 0.4 + i * 0.7);
       if (w < 0.85) continue;
       const [x, y] = f.center(i);
       if (!g.inView(x, y, 16)) continue;
-      glow(ctx, x, y, 12, '240,208,112', (w - 0.85) * 3);
+      glow(ctx, x, y, 12, '240,208,112', (w - 0.85) * 2);
     }
   }
 

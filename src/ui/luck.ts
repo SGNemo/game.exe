@@ -12,12 +12,12 @@ import { closeModal, esc, isModalOpen } from './modal';
 const CELL = 32, GAP = 4, PAD = 6;
 const SIZE = PAD * 2 + CELL * 3 + GAP * 2;
 const SYM_COLOR: Record<TicketSym, string> = {
-  ore: '#c9b48a', orebig: '#ffd166', ball: '#ffffff', shard: '#ff8fd0', key: '#ffe066', tools: '#7dff9a', pack: '#6fc8ff', jackpot: '#ff5f6d',
+  ore: '#c9b48a', orebig: '#ffd166', coin: '#ffe066', ball: '#ffffff', shard: '#ff8fd0', key: '#ffe066', tools: '#7dff9a', pack: '#6fc8ff', jackpot: '#ff5f6d',
 };
 /** Ersatz aus dem Glücksautomaten, bis der Grafik-Thread eigene Bilder liefert (Sheet "scratch_symbols"). */
-const SLOT_SYM: Record<TicketSym, string> = { ore: 'ore', orebig: 'ore', ball: 'ball', shard: 'shard', key: 'key', tools: 'clover', pack: 'star', jackpot: 'seven' };
+const SLOT_SYM: Record<TicketSym, string> = { ore: 'ore', orebig: 'ore', ball: 'ball', shard: 'shard', key: 'key', tools: 'clover', coin: 'seven', pack: 'star', jackpot: 'seven' };
 /** Bilder aus dem Grafik-Thread (Runde 7, Sheet scratch_symbols 14×14). Schlüssel kommt aus dem Automaten. */
-const SCRATCH_SYM: Partial<Record<TicketSym, string>> = { ore: 'muenze', orebig: 'diamant', ball: 'kugel', shard: 'gem', tools: 'kleeblatt', pack: 'pack', jackpot: 'krone' };
+const SCRATCH_SYM: Partial<Record<TicketSym, string>> = { ore: 'muenze', orebig: 'diamant', ball: 'kugel', shard: 'gem', tools: 'kleeblatt', coin: 'muenze', pack: 'pack', jackpot: 'krone' };
 
 function drawSym(ctx: CanvasRenderingContext2D, sym: TicketSym, cx: number, cy: number, t: number) {
   // eigene 24×24-Bilder (Grafik-Thread, Runde 7); ältere 14×14-Fassung über SCRATCH_SYM
@@ -45,19 +45,19 @@ function drawSym(ctx: CanvasRenderingContext2D, sym: TicketSym, cx: number, cy: 
 const symScale = () => (sheetFrame('scratch_symbols') >= 20 ? 1 : 2);
 const cellXY = (i: number): [number, number] => [PAD + (i % 3) * (CELL + GAP), PAD + Math.floor(i / 3) * (CELL + GAP)];
 
-function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: TicketSym | null, t: number) {
+function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: TicketSym[], t: number, gold = false) {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, SIZE, SIZE);
   // Los-Papier
-  ctx.fillStyle = '#f3e6c4';
+  ctx.fillStyle = gold ? '#ffe9a0' : '#f3e6c4';
   ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = '#d9c49a';
+  ctx.fillStyle = gold ? '#e8c060' : '#d9c49a';
   for (let y = 0; y < SIZE; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < SIZE; x += 4) ctx.fillRect(x, y, 1, 1);
-  ctx.fillStyle = '#7a4a9a';
+  ctx.fillStyle = gold ? '#c08020' : '#7a4a9a';
   ctx.fillRect(0, 0, SIZE, 2); ctx.fillRect(0, SIZE - 2, SIZE, 2); ctx.fillRect(0, 0, 2, SIZE); ctx.fillRect(SIZE - 2, 0, 2, SIZE);
   cells.forEach((sym, i) => {
     const [x, y] = cellXY(i);
-    const hit = win === sym;
+    const hit = win.includes(sym);
     ctx.fillStyle = hit ? (Math.floor(t * 4) % 2 ? '#ffe066' : '#ffb347') : '#2a1a40';
     ctx.fillRect(x, y, CELL, CELL);
     ctx.fillStyle = hit ? '#3a1e10' : '#1a1026';
@@ -133,7 +133,7 @@ function showTicket(game: Game, st: HTMLElement) {
   const tk = game.luck.openTicket();
   if (!tk) {
     st.innerHTML = `<div class="dim"></div><div class="sc-card"><h2>Keine Rubbellose</h2>
-      <p>Lose gibt es bei jedem Level-Up, als Stern-Paar am Glücksautomaten und mit dem Los-Fach im Jackpot-Fach.</p>
+      <p>Lose gibt es beim Level-Up, am Automaten (Stern-Paar) und im Los-Fach.</p>
       <div class="row"><button class="primary" id="sc-close">Weiterspielen</button></div></div>`;
     st.querySelector('#sc-close')!.addEventListener('click', closeScratch);
     st.querySelector('.dim')!.addEventListener('click', closeScratch);
@@ -141,8 +141,8 @@ function showTicket(game: Game, st: HTMLElement) {
   }
   const scale = Math.max(2, Math.floor(Math.min(window.innerHeight * 0.42, window.innerWidth * 0.8, 720) / SIZE));
   st.innerHTML = `<div class="dim"></div><div class="sc-card">
-      <h2>Rubbellos</h2>
-      <p class="sc-hint">Rubbel mit der Maus frei! Drei gleiche Bilder gewinnen.</p>
+      <h2>${tk.gold ? '<span style="color:#ffd166">GOLD-LOS</span> · Gewinne ×2' : 'Rubbellos'}</h2>
+      <p class="sc-hint">Rubbel frei! Drei gleiche gewinnen.</p>
       <div class="sc-wrap" style="width:${SIZE * scale}px;height:${SIZE * scale}px">
         <canvas class="sc-base" width="${SIZE}" height="${SIZE}"></canvas>
         <canvas class="sc-cover" width="${SIZE}" height="${SIZE}"></canvas>
@@ -157,7 +157,7 @@ function showTicket(game: Game, st: HTMLElement) {
   const base = st.querySelector<HTMLCanvasElement>('.sc-base')!.getContext('2d')!;
   const coverC = st.querySelector<HTMLCanvasElement>('.sc-cover')!;
   const cover = coverC.getContext('2d', { willReadFrequently: true })!;
-  drawCover(cover, tk.def.sym === 'jackpot' || tk.def.sym === 'pack' ? Math.random() < 0.7 : Math.random() < 0.08);
+  drawCover(cover, tk.gold);
   const result = st.querySelector<HTMLElement>('.sc-result')!;
   const next = st.querySelector<HTMLButtonElement>('#sc-next')!;
   const all = st.querySelector<HTMLButtonElement>('#sc-all')!;
@@ -170,11 +170,11 @@ function showTicket(game: Game, st: HTMLElement) {
     done = true;
     reveal.hidden = true;
     const label = game.luck.claimTicket();
-    const big = tk.def.sym === 'jackpot' || tk.def.sym === 'pack';
+    const big = tk.def.sym === 'jackpot' || tk.def.sym === 'pack' || tk.gold || !!tk.def2;
     const don = game.luck.offer && game.luck.offer.src === 'ticket' && !game.luck.offer.end;
     const name = SYM_NAME[tk.def.sym];
     const rest = label.toLowerCase().startsWith(name.toLowerCase()) ? label.slice(name.length).replace(/^[\s:!]+/, '') : label;
-    result.innerHTML = `<b style="color:${SYM_COLOR[tk.def.sym]}">${esc(name)}!</b> ${esc(don ? rest + ' · Doppelt oder nichts?' : rest)}`;
+    result.innerHTML = `${tk.def2 ? '<b style="color:#7dff9a">DOPPEL-GEWINN!</b> ' : ''}<b style="color:${SYM_COLOR[tk.def.sym]}">${esc(name)}!</b> ${esc(don ? rest + ' · Doppelt oder nichts?' : rest)}`;
     result.classList.add(big ? 'big' : 'win');
     const n = game.luck.tickets;
     next.hidden = n <= 0;
@@ -211,11 +211,11 @@ function showTicket(game: Game, st: HTMLElement) {
 
   const loop = () => {
     const t = (performance.now() - t0) / 1000;
-    drawBase(base, tk.cells, done ? tk.def.sym : null, t);
+    drawBase(base, tk.cells, done ? [tk.def.sym, ...(tk.def2 ? [tk.def2.sym] : [])] : [], t, tk.gold);
     if (!done && t - checkT > 0.15) {
       checkT = t;
       const c = clearedPerCell(cover);
-      const wins = tk.cells.map((s, i) => s === tk.def.sym ? c[i] : 1);
+      const wins = tk.cells.map((s, i) => s === tk.def.sym || s === tk.def2?.sym ? c[i] : 1);
       const total = c.reduce((a, b) => a + b, 0) / 9;
       if (wins.every(v => v > 0.5) || total > 0.7) { fade = 0.999; finish(); }
     }
@@ -237,7 +237,7 @@ function openAll(game: Game, st: HTMLElement) {
     const tk = game.luck.openTicket();
     if (!tk) break;
     if (tk.def.sym === 'jackpot') jack = true;
-    lines.push(`<li><b style="color:${SYM_COLOR[tk.def.sym]}">${esc(SYM_NAME[tk.def.sym])}</b> ${esc(game.luck.claimTicket(false))}</li>`);
+    lines.push(`<li>${tk.gold ? '<b style="color:#ffd166">Gold</b> ' : ''}<b style="color:${SYM_COLOR[tk.def.sym]}">${esc(SYM_NAME[tk.def.sym])}</b> ${esc(game.luck.claimTicket(false))}</li>`);
   }
   sfx(jack ? 'legendary' : 'epic');
   st.innerHTML = `<div class="dim"></div><div class="sc-card"><h2>${lines.length} Lose aufgedeckt</h2>
