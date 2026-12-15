@@ -44,6 +44,8 @@ export class Sky {
   lights: [number, number, number, number][] = [];
   /** Tageslicht 0..1 der letzten Zeichnung (hellt das Dorf am Tag auf) */
   day = 0;
+  /** Mond-Mitte der letzten Zeichnung und wie hell er ist (für die Kuriosität vor dem Mond), sonst null */
+  moon: [number, number, number] | null = null;
 
   constructor(private g: Game) {}
 
@@ -51,6 +53,7 @@ export class Sky {
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, v = g.view, t = g.time;
     this.lights.length = 0;
+    this.moon = null;
     const p = dayPhase(t), d = daylight(p), tw = twilight(p);
     this.day = d;
     if (v.y0 >= GROUND_Y) return;
@@ -108,6 +111,7 @@ export class Sky {
         const mx = cx + (np - 0.5) * 2 * half, my = GROUND_Y - 110 - Math.sin(np * Math.PI) * 120;
         glow(ctx, mx, my, 46, '200,190,255', 0.35 * night);
         this.lights.push([mx, my, 60, Math.min(1, night * 1.4)]);
+        this.moon = [mx, my, Math.min(1, night * 1.4)];
         drawSprite(ctx, 'sky', 'moon', 0, mx, my, { scale: 2, alpha: Math.min(1, night * 1.4) });
       }
       const dp = (p - NIGHT_END) / (NIGHT_START - NIGHT_END);

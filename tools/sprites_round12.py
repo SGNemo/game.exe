@@ -251,6 +251,181 @@ TEIL3_CRATE = [
 ]
 
 
+# ---------------- Runde 10: neue Kuriositäten und Fortsetzungen ----------------
+CURIO_ART_R10 = {
+    "rastfeuer": [
+        ".......kk.......",
+        "......kaAk......",
+        "......kaAk......",
+        "......kaAk......",
+        "......kaAk......",
+        ".....kkaAkk.....",
+        "....kmmkkmmk....",
+        "......kdk.......",
+        "..k...kdk..k....",
+        ".kfk.kfdFk.kfk..",
+        ".kFfkfFdfFkfFk..",
+        "kfFFffFkFfffFfk.",
+        "kffFFfffffFFffk.",
+        "kkeeekkeekkeeekk",
+        "keEeeEeeEeeEeEek",
+        "kkkkkkkkkkkkkkkk",
+    ],
+    "viererstein": [
+        ".w..w....w...w..",
+        "...w...w....w...",
+        "................",
+        "kkkkkkkkkkkkk",
+        "kwtkwtkwtkwtk",
+        "kttkttkttkttk",
+        "ktTktTktTktTk",
+        "kkkkkkkkkkkkk",
+    ],
+    "monolith": [
+        ".....kkkkkk.....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        ".....kvnnnxk....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        ".....knnnnxk....",
+        "..kkkknnnnxkkk..",
+        ".keEeknnnnxkeEk.",
+        "kkkkkkkkkkkkkkkk",
+    ],
+    "mondrad": [
+        "..........kk....",
+        ".....kk..kFkk...",
+        "....kkkk.kkkk...",
+        ".....kk...kk....",
+        "....kkkkkkkk....",
+        "...kkkk..k......",
+        "..kkk.kkkkk.kk..",
+        ".k...k....k..k..",
+        "k.....k..k....k.",
+        "k.....k..k....k.",
+        ".k...k....k..k..",
+        "..kkk......kk...",
+    ],
+    "planwagen": [
+        "....kkkkkkk.....",
+        "..kkaaaaaaakk...",
+        ".kaAaaAaaaAak...",
+        ".kaAaaAaaaAaak..",
+        "kaaAaaAaaaAaaak.",
+        "kAAAAAAAAAAAAAk.",
+        "kkkkkkkkkkkkkkk.",
+        "kdddddddddddddkk",
+        "kDDDDDDDDDDDDDk.",
+        ".kkkk.....kkkk..",
+        "kmMmmk...kmMmmk.",
+        "kMkkMk...kMkkMk.",
+        ".kmmk.....kmmk..",
+    ],
+    "seehand": [
+        ".......kk.......",
+        "......kaAk......",
+        "......kaAk......",
+        "......kaAk......",
+        "......kaAk......",
+        "....kkkaAkkk....",
+        "....kyyyyyyk....",
+        ".....kkhykk.....",
+        ".....kttttk.....",
+        "....ktttttTk....",
+        "....kttTtTtk....",
+        ".....ktttTk.....",
+        ".....ktttTk.....",
+        ".ksssksssTksssk.",
+        "ksSssssSsssssSsk",
+        "kkkkkkkkkkkkkkkk",
+    ],
+    "atemhelm": [
+        ".............kk.",
+        "....kkkkkk..kRk.",
+        "...knnnnnnk.kRk.",
+        "..knnxnnnnnkkrk.",
+        "..knnnnnnnnkkrk.",
+        ".knnkkkknnnnkrk.",
+        ".knkMMkkMMknkrk.",
+        ".knkkkxxkkknkrk.",
+        "..knnkmmknnkkrk.",
+        ".knnkmMMmknnkrk.",
+        "knnnkmmmmknnnkk.",
+        "knnkkkkkkkknnk..",
+        "kkkk......kkkk..",
+    ],
+    "schicksalsglut": [
+        ".....kkkkkk.....",
+        "....kyyhhyyk....",
+        "...kyk....kyk...",
+        "...khk....kyk...",
+        "...kyk....kYk...",
+        "....kyyYYyyk....",
+        ".....kkkkkk.....",
+        "..k.fk..kf..k...",
+        ".kfkFfkkfFkfk...",
+        "kfFfFFffFFfFfk..",
+        "kFFrFFrrFFrFFk..",
+        "krRrrRrrRrrRrk..",
+        "kkkkkkkkkkkkkk..",
+    ],
+}
+
+
+def fangkugel():
+    img = blank(16, 16)
+    disc(img, 7.5, 9.5, 6.0, "deny")
+    for y in range(10, 16):
+        for x in range(16):
+            if img.getpixel((x, y))[3]:
+                px(img, x, y, "pale_hi")
+    img = outline(img)
+    for x in range(1, 15):
+        if img.getpixel((x, 9))[3]:
+            px(img, x, 9, "outline")
+    for (x, y, c) in ((6, 8, "outline"), (7, 8, "outline"), (8, 8, "outline"), (9, 8, "outline"),
+                      (6, 10, "outline"), (7, 10, "outline"), (8, 10, "outline"), (9, 10, "outline"),
+                      (5, 9, "outline"), (10, 9, "outline"), (6, 9, "white"), (7, 9, "white"), (8, 9, "white"), (9, 9, "pale"),
+                      (4, 6, "deny_hi"), (5, 5, "white"), (4, 5, "deny_hi")):
+        px(img, x, y, c)
+    return img
+
+
+def mampfkreis(open_mouth):
+    img = blank(16, 16)
+    disc(img, 7.5, 8.5, 6.0, "gold")
+    if open_mouth:  # Mund nach rechts: Keil ausschneiden
+        for y in range(16):
+            for x in range(16):
+                dx, dy = x - 7.5, y - 8.5
+                if dx > 0 and abs(dy) < dx * 0.75:
+                    img.putpixel((x, y), (0, 0, 0, 0))
+    img = outline(img)
+    px(img, 7, 5, "outline")
+    px(img, 4, 6, "gold_hi"); px(img, 5, 5, "gold_hi")
+    return img
+
+
+def teil3b():
+    img = teil3()
+    # frischer Zettel vorne drauf
+    for y in range(8, 13):
+        for x in range(3, 9):
+            px(img, x, y, "pale_hi" if (x + y) % 5 else "pale")
+    for x in range(3, 9):
+        px(img, x, 7, "outline"); px(img, x, 13, "outline")
+    for y in range(7, 14):
+        px(img, 2, y, "outline"); px(img, 9, y, "outline")
+    for (x, y) in ((4, 9), (5, 9), (6, 9), (4, 11), (5, 11), (7, 11)):
+        px(img, x, y, "stone")
+    return img
+
+
 def art(rows):
     assert all(len(r) <= 16 for r in rows) and len(rows) <= 16, rows
     img = blank(16, 16)
@@ -289,13 +464,18 @@ def twinkle(img, sx, sy):
 
 SPARK_AT = {"frageblock": (12, 3), "holzschwert": (12, 2), "zischblock": (3, 2), "handtuch": (12, 4), "kruemelibur": (10, 6),
             "leuchtstab": (9, 2), "muecke": (5, 3), "ring": (5, 5), "zeitkondensator": (8, 7), "goetze": (6, 2), "kuchen": (8, 1),
-            "zeitkabine": (8, 1), "teil3": (3, 6), "zweikugeln": (8, 7)}
+            "zeitkabine": (8, 1), "teil3": (3, 6), "zweikugeln": (8, 7),
+            "rastfeuer": (7, 1), "fangkugel": (5, 5), "viererstein": (6, 9), "monolith": (8, 3), "mondrad": (11, 2),
+            "planwagen": (6, 4), "seehand": (7, 1), "atemhelm": (13, 1), "schicksalsglut": (8, 2), "teil3b": (3, 6)}
 
 
 def add_round12(sheets):
     imgs = {k: art(v) for k, v in CURIO_ART.items()}
     imgs["teil3"] = teil3()
     imgs["zweikugeln"] = zweikugeln()
+    imgs.update({k: art(v) for k, v in CURIO_ART_R10.items()})
+    imgs["fangkugel"] = fangkugel()
+    imgs["teil3b"] = teil3b()
     fr, an = [], {}
     for name, img in imgs.items():
         a = len(fr)
@@ -315,4 +495,8 @@ def add_round12(sheets):
                 px(alt, 8, y, "moss_hi")
         fr += [img, alt]
         an[name] = ([a, a, a, a + 1], 4)
+    # Gefräßiger Kreis: Mund auf, zu (eigener Takt)
+    a = len(fr)
+    fr += [mampfkreis(True), mampfkreis(False)]
+    an["mampfkreis"] = ([a, a + 1], 6)
     sheets["curio"] = sheet(fr, 16, 16, an)

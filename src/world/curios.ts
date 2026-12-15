@@ -3,18 +3,22 @@
 // Bewusst leise: ein Fund = Glitzern, das Ding schwebt hoch, eine Meldung. Kein Fenster, das das Spiel anhält.
 import { drawSprite, hasAnim } from '../assets';
 import {
-  AMBIENT_EVERY, AMBIENT_STAY, CURIO_BY_ID, CURIOS, curioCount, dueMilestone, pickDigCurio, type CurioDef,
+  AMBIENT_EVERY, AMBIENT_STAY, CURIO_BY_ID, CURIOS, curioCount, curioReady, dueMilestone, pickDigCurio, PLINKO_EVERY, PLINKO_STAY,
+  SKY_EVERY, SKY_STAY, type CurioDef,
 } from '../data/curios';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { BLOCK, type Field } from './field';
 import { glow } from './glow';
+import { PEG_DY } from './layout';
 import type { Game } from './game';
 
 const rnd = Math.random;
 
 interface Pop { x: number; y: number; t: number; id: string }
 interface Ambient { x: number; y: number; t: number; id: string }
+/** Runde 10: Fahrrad vor dem Mond (Weg relativ zum Mond) und Kreis auf dem Nagelbrett */
+interface Flyer { t: number; id: string; x: number; y: number; dir: number; row: number; chomp: number }
 
 /** Zeichnet ein Kuriositäten-Icon (Sprite oder einfacher Platzhalter). */
 function drawCurio(ctx: CanvasRenderingContext2D, id: string, t: number, x: number, y: number, alpha = 1, scale = 1) {
@@ -33,6 +37,10 @@ export class Curios {
   /** Sekunden bis zum nächsten Versuch der Zeitkabine */
   private ambT = AMBIENT_EVERY * (0.5 + rnd());
   private chk = 0;
+  private sky: Flyer | null = null;
+  private skyT = SKY_EVERY * (0.4 + rnd());
+  private pl: Flyer | null = null;
+  private plT = PLINKO_EVERY * (0.4 + rnd());
 
   constructor(private g: Game) {}
 
@@ -58,6 +66,8 @@ export class Curios {
       }
     }
     this.updateAmbient(dt);
+    this.updateSky(dt);
+    this.updatePlinko(dt);
     for (const p of this.pops) p.t += dt;
     if (this.pops.length) this.pops = this.pops.filter(p => p.t < 3);
   }
@@ -98,7 +108,7 @@ export class Curios {
     let id = this.c.next;
     if (!id || this.c.found[id]) {
       // geladenes Feld ohne gemerkte Kuriosität: irgendeine passende, die noch fehlt
-      const open = CURIOS.filter(d => d.where === 'dig' && !this.c.found[d.id] && (d.at ?? d.minDepth ?? 0) <= g.field.rowDepth(g.field.rows - 1) + 1);
+      const open = CURIOS.filter(d => d.where === 'dig' && curioReady(this.c, d) && (d.at ?? d.minDepth ?? 0) <= g.field.rowDepth(g.field.rows - 1) + 1);
       id = open.length ? open[Math.floor(rnd() * open.length)].id : '';
     }
     this.c.next = '';
@@ -142,7 +152,7 @@ export class Curios {
       return;
     }
     if (g.headless) return; // nur wer zuschaut, kann sie sehen
-    const open = CURIOS.filter(d => d.where === 'ambient' && !this.c.found[d.id] && (g.s.totals.maxDepth || 0) >= (d.need || 0));
+    const open = CURIOS.filter(d => d.where === 'ambient' && curioReady(this.c, d) && (g.s.totals.maxDepth || 0) >= (d.need || 0));
     if (!open.length) return;
     this.ambT -= dt;
     if (this.ambT > 0) return;
@@ -172,12 +182,78 @@ export class Curios {
 
   /** Klick auf die Zeitkabine. */
   click(x: number, y: number): boolean {
+    if (this.clickFlyer(this.sky, x, y, 18)) { this.sky = null; return true; }
+    if (this.clickFlyer(this.pl, x, y, 12)) { this.pl = null; return true; }
     const a = this.amb;
     if (!a || Math.abs(x - a.x) > 10 || Math.abs(y - a.y) > 12) return false;
     this.amb = null;
     const g = this.g;
     const k = g.krumel.length ? g.krumel.reduce((b, q) => (Math.hypot(q.x - x, q.y - y) < Math.hypot(b.x - x, b.y - y) ? q : b)) : null;
     this.find(a.id, a.x, a.y, k ? g.nameOf(k) : undefined);
+    sfx('portal');
+    return true;
+  }
+
+  // ---------------- Runde 10: Fahrrad vor dem Mond ----------------
+  private openOf(where: 'sky' | 'plinko') {
+    const g = this.g;
+    return CURIOS.filter(d => d.where === where && curioReady(this.c, d) && (g.s.totals.maxDepth || 0) >= (d.need || 0));
+  }
+
+  private updateSky(dt: number) {
+    const g = this.g;
+    if (this.sky) {
+      const m = g.sky.moon;
+      this.sky.t += dt;
+      if (m) { const k = this.sky.t / SKY_STAY; this.sky.x = m[0] + (k - 0.5) * 240; this.sky.y = m[1] + 30 - Math.sin(k * Math.PI) * 34; }
+      if (this.sky.t >= SKY_STAY || !m) this.sky = null;
+      return;
+    }
+    if (g.headless) return;
+    const open = this.openOf('sky');
+    if (!open.length) return;
+    this.skyT -= dt;
+    if (this.skyT > 0) return;
+    const m = g.sky.moon;
+    // nur, wenn der Mond hell und im Bild ist (sonst bald wieder versuchen)
+    if (!m || m[2] < 0.9 || !g.onScreen(m[0], m[1])) { this.skyT = 20; return; }
+    this.skyT = SKY_EVERY * (0.6 + 0.8 * rnd());
+    this.sky = { t: 0, id: open[0].id, x: m[0] - 120, y: m[1] + 30, dir: 1, row: 0, chomp: 0 };
+  }
+
+  // ---------------- Runde 10: Kreis auf dem Nagelbrett ----------------
+  private updatePlinko(dt: number) {
+    const g = this.g;
+    const p = this.pl;
+    if (p) {
+      p.t += dt;
+      const k = p.t / PLINKO_STAY, w = g.boardRight - g.boardLeft + 40;
+      p.x = p.dir > 0 ? g.boardLeft - 20 + k * w : g.boardRight + 20 - k * w;
+      p.y = g.boardTop + 12 + p.row * PEG_DY + PEG_DY / 2;
+      p.chomp -= dt;
+      if (p.chomp <= 0) {
+        p.chomp = 2.2;
+        if (g.onScreen(p.x, p.y)) g.float(p.x, p.y - 10, 'mampf', '#ffe14a', 6);
+      }
+      if (p.t >= PLINKO_STAY) this.pl = null;
+      return;
+    }
+    if (g.headless) return;
+    const open = this.openOf('plinko');
+    if (!open.length) return;
+    this.plT -= dt;
+    if (this.plT > 0) return;
+    const cx = (g.boardLeft + g.boardRight) / 2, cy = g.boardTop + 60;
+    if (!g.onScreen(cx, cy)) { this.plT = 20; return; }
+    this.plT = PLINKO_EVERY * (0.6 + 0.8 * rnd());
+    this.pl = { t: 0, id: open[0].id, x: 0, y: 0, dir: rnd() < 0.5 ? 1 : -1, row: 1 + Math.floor(rnd() * 4), chomp: 0.5 };
+  }
+
+  private clickFlyer(f: Flyer | null, x: number, y: number, r: number): boolean {
+    if (!f || Math.abs(x - f.x) > r || Math.abs(y - f.y) > r) return false;
+    const g = this.g;
+    const k = g.krumel.length ? g.krumel[Math.floor(rnd() * g.krumel.length)] : null;
+    this.find(f.id, f.x, f.y, k ? g.nameOf(k) : undefined);
     sfx('portal');
     return true;
   }
@@ -204,6 +280,20 @@ export class Curios {
       drawCurio(ctx, a.id, t, a.x, a.y, al);
       if (Math.sin(t * 4) > 0.6) glow(ctx, a.x, a.y - 9, 5, '255,255,220', 0.6 * al);
     }
+    if (this.sky) {
+      const f = this.sky, al = Math.min(1, f.t / 1.5, (SKY_STAY - f.t) / 1.5);
+      glow(ctx, f.x, f.y, 16, '255,242,176', 0.22 * al);
+      drawCurio(ctx, f.id, t, f.x, f.y + Math.sin(t * 5) * 1, al, 2);
+    }
+    if (this.pl) {
+      const f = this.pl, al = Math.min(1, f.t / 0.8, (PLINKO_STAY - f.t) / 0.8);
+      glow(ctx, f.x, f.y, 12, '255,225,74', 0.3 * al);
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      if (f.dir < 0) ctx.scale(-1, 1);
+      drawCurio(ctx, f.id, t, 0, 0, al);
+      ctx.restore();
+    }
     for (const p of this.pops) {
       // schwebt hoch, dreht eine kleine Runde und glitzert
       const k = Math.min(1, p.t / 1.2);
@@ -218,6 +308,7 @@ export class Curios {
   lights(): [number, number, number][] {
     const out: [number, number, number][] = [];
     if (this.amb) out.push([this.amb.x, this.amb.y, 26]);
+    if (this.pl) out.push([this.pl.x, this.pl.y, 20]);
     for (const p of this.pops) out.push([p.x, p.y - 20, 24]);
     return out;
   }

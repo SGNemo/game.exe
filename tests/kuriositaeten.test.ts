@@ -70,6 +70,35 @@ describe('Kuriositäten (Easter Eggs)', () => {
     expect(Object.keys(back.curio.found).length).toBe(CURIOS.length);
   });
 
+  it('Fortsetzungen kommen erst nach dem Vorgänger (Runde 10)', () => {
+    for (const c of CURIOS) if (c.after) expect(CURIOS.some(d => d.id === c.after), c.id).toBe(true);
+    const c = newCurio();
+    for (const d of CURIOS) if (d.where === 'dig' && d.id !== 'atemhelm') c.found[d.id] = 1;
+    // Leuchtstab fehlt: der Helm bleibt verborgen, auch wenn sonst nichts mehr passt
+    delete c.found.leuchtstab;
+    expect(pickDigCurio(c, 150, 160, 1e6, 0, 0)?.id).toBe('leuchtstab');
+    c.found.leuchtstab = 1;
+    expect(pickDigCurio(c, 150, 160, 1e6, 0, 0)?.id).toBe('atemhelm');
+    const s = newState();
+    s.totals.playSec = 1e6;
+    s.xp.lvl = 60;
+    s.curio.found.kuchen = 1;
+    expect(dueMilestone(s)).toBe('teil3');
+    s.curio.found.teil3 = 1;
+    expect(dueMilestone(s)).toBe('teil3b');
+  });
+
+  it('neue Funde der Runde 10 liegen alle im Mid/Late (ab 90 m, 2. Kernbruch, Level 45)', () => {
+    const r10 = ['rastfeuer', 'fangkugel', 'viererstein', 'monolith', 'mampfkreis', 'mondrad', 'planwagen', 'seehand', 'atemhelm', 'schicksalsglut', 'teil3b'];
+    for (const id of r10) {
+      const c = CURIOS.find(d => d.id === id)!;
+      expect(c, id).toBeTruthy();
+      if (c.where === 'dig' || c.where === 'sky' || c.where === 'plinko') expect(c.minDepth ?? c.need ?? 0, id).toBeGreaterThanOrEqual(90);
+      if (c.where === 'kern') expect(c.need, id).toBeGreaterThanOrEqual(2);
+      if (c.where === 'level') expect(c.need, id).toBeGreaterThanOrEqual(45);
+    }
+  });
+
   it('liest kaputte Daten sicher', () => {
     const c = readCurio({ found: { gibtsnicht: 5, ring: 'x' }, next: 'gibtsnicht', last: 'nope' });
     expect(c.found).toEqual({});
