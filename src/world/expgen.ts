@@ -54,7 +54,7 @@ export function placeGoal(f: Field, kind: string, caveCells: number[]): void {
     let bad = false;
     for (let y = y0; y < y0 + gh && !bad; y++) for (let x = x0; x < x0 + gw; x++) {
       const i = f.at(x, y);
-      if (i < 0 || f.isChasm(i)) { bad = true; break; }
+      if (i < 0 || f.isChasm(i) || f.edge?.[i]) { bad = true; break; }
       if (f.special[i] === 'treasure' || w.caches.includes(i)) continue; // Schatz/Fundstelle bleibt, gehört nur nicht zum Ziel
       cells.push(i);
     }
