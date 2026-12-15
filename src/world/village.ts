@@ -32,6 +32,8 @@ export interface Villager {
   x: number; tx: number; wait: number; inside: number; v: number; dir: number; variant: string; carry: Carry; phase: number; courier?: boolean;
   /** Runde 6: Job, Job-Schritt (go/work/carry, home, fest), Arbeits-Timer, Haus (Index), schläft, Nachtwächter */
   job?: JobDef; js?: string; jt?: number; home?: number; asleep?: boolean; watch?: boolean;
+  /** Runde 12: Nummer (Name/Wesen in data/villagers.ts), Tagesplan (für die Karte), Hüpfer (Freude) */
+  id?: number; plan?: string; hop?: number;
 }
 interface Fly { x0: number; y0: number; p: number; r: number }
 export interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' | 'dust' | 'spark' | 'chip' | 'confetti' | 'firework'; c?: string }
@@ -181,7 +183,8 @@ export class Village {
     const variants = ['', '_b', '_c'];
     while (this.villagers.filter(v => !v.courier).length < want) {
       const x = this.randomSpot();
-      this.villagers.push({ x, tx: x, wait: rnd() * 3, inside: 0, v: 9 + rnd() * 7, dir: 1, variant: variants[Math.floor(rnd() * 3)], carry: '', phase: rnd() * 6 });
+      const id = this.villagers.filter(v => !v.courier).length;
+      this.villagers.push({ id, x, tx: x, wait: rnd() * 3, inside: 0, v: 9 + rnd() * 7, dir: 1, variant: variants[Math.floor(rnd() * 3)], carry: '', phase: rnd() * 6 });
     }
     this.life.assign();
     this.flies = [];
@@ -399,7 +402,9 @@ export class Village {
         if (v.wait <= 0) {
           // manchmal ins Haus gehen, dann weiter zum nächsten Ziel, ab und zu mit Brot, Buch oder Münze
           if (rnd() < 0.35) v.inside = 2 + rnd() * 5;
-          v.tx = this.randomSpot();
+          // Runde 12: Tagesablauf (Lieblingsort, Freund besuchen, Feierabend am Feuer), sonst irgendwohin
+          const plan = this.life.idleTarget(v);
+          v.tx = plan ?? this.randomSpot();
           v.wait = 1 + rnd() * 4;
           const near = this.props.find(p => Math.abs(p.x - v.x) < 12)?.kind;
           v.carry = near === 'bakery' ? 'bread' : near === 'library' ? 'book' : near === 'bank' ? 'coin' : rnd() < 0.7 ? '' : v.carry;
@@ -646,6 +651,12 @@ export class Village {
       if (v.carry && job !== 'carry' && !job?.startsWith('carry')) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));
     }
     this.drawChat(ctx, x0, x1);
+    const sel = this.selected;
+    if (sel && this.villagers.includes(sel) && sel.inside <= 0) {
+      const x = Math.round(sel.x), y = -18 - Math.round(Math.abs(Math.sin(t * 3)) * 2) - this.life.lift(sel);
+      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x - 3, y - 1, 7, 2); ctx.fillRect(x - 2, y + 1, 5, 1); ctx.fillRect(x - 1, y + 2, 3, 1);
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 2, y - 1, 5, 1); ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y + 1, 1, 1);
+    }
     // Glühwürmchen um die Bäume
     ctx.globalCompositeOperation = 'lighter';
     for (const f of this.flies) {
@@ -982,6 +993,25 @@ export class Village {
     }
   }
 
+  /** Runde 12: angeklickter Bewohner (Karte offen) bekommt einen kleinen Pfeil über dem Kopf. */
+  selected: Villager | null = null;
+
+  /** Runde 12: Bewohner unter dem Mauszeiger (vor den Gebäuden, weil sie davor stehen). */
+  pickVillager(x: number, y: number): Villager | null {
+    const gy = y - GROUND_Y;
+    if (gy > 3 || gy < -16) return null;
+    let best: Villager | null = null, bd = 6;
+    for (const v of this.villagers) {
+      if (v.courier || v.inside > 0) continue;
+      const d = Math.abs(v.x - x);
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best;
+  }
+
+  /** Bewohner von links nach rechts (Karte durchklicken). */
+  people(): Villager[] { return this.villagers.filter(v => !v.courier && v.inside <= 0).sort((a, b) => a.x - b.x); }
+
   pick(x: number, y: number): EnvProp | null {
     const early = !isUnlocked(this.g.s, 'dorf') && !this.L('house');
     const gy = y - GROUND_Y;
@@ -1023,7 +1053,7 @@ export class Village {
       title = `Haus ${(p.n ?? 0) + 1}`;
       lines.push(`${(p.floors ?? 0) + 1} Stockwerk${p.floors ? 'e' : ''} · ${hs && hs.used > 0 ? `${hs.used} Krümel schlafen hier` : 'gerade schläft niemand hier'}`);
       const people = this.villagers.filter(v => !v.courier && this.life.homeX(v) === p.x);
-      if (people.length) lines.push(`Bewohner: ${people.map(v => (v.job ? v.job.name : 'Dorfkrümel') + ' (' + this.life.status(v) + ')').slice(0, 3).join(', ')}`);
+      if (people.length) lines.push(`Hier wohnen: ${people.slice(0, 3).map(v => this.life.nameOf(v) + (v.job ? ` (${v.job.name})` : '')).join(', ')}${people.length > 3 ? ' …' : ''}`);
       // Runde 10: Ausbaustufe und Stil (Stil per Klick wählbar, bleibt für immer)
       const i = p.n ?? 0, st = this.styleOf(i), own = s.home?.styles?.[i] !== undefined;
       lines.push(`${HOUSE_TIERS[Math.min(HOUSE_TIERS.length - 1, p.tier ?? 0)]} · Stil: ${HOUSE_STYLE_NAMES[st]}${own ? '' : ' (Zufall)'}`);
@@ -1084,7 +1114,7 @@ export class Village {
       else lines.push('Dorffeste gibt es ab 4 Häusern mit Lagerfeuer.');
     } else if (up && !timer && !p.kind.startsWith('house_')) lines.push('wirkt die ganze Zeit');
     // Wer arbeitet hier?
-    for (const w of this.life.workersAt(p).slice(0, 2)) lines.push(`Hier arbeitet: ${w.job!.name} (${this.life.status(w)})`);
+    for (const w of this.life.workersAt(p).slice(0, 2)) lines.push(`Hier arbeitet: ${this.life.nameOf(w)}, ${w.job!.name} (${this.life.status(w)})`);
     if (fest && !timer) lines.push(`Gerade: ${fest.def.name}!`);
     const d = daylight(dayPhase(g.time));
     if (p.kind === 'notice_board') lines.push(d < 0.12 ? 'Es ist Nacht: das Dorf schläft.' : 'Tagsüber wird gearbeitet, nachts geschlafen.');

@@ -78,6 +78,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel']),
   neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg']),
   neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra']),
+  neu('sterne', 'Jeden Tag und bei Meilensteinen kommt ein Stern. Volle Sternenbilder geben Boni.', 'Knopf ✦ bei den Zoom-Knöpfen, oder nach oben schieben', ['#skybtn']),
   neu('daily', 'Jeden Tag 3 kleine Aufgaben mit Belohnung.', 'Knopf „Aufgaben“', ['#btn-daily']),
   neu('chal', 'Freiwillige Regel für einen Lauf. Lohn: Splitter und Gems.', 'Knopf „Kern“', ['#btn-kern']),
   neu('doppelt', 'Gewinn verdoppeln oder alles verlieren. Nichts tun = behalten.', 'Erscheint nach Gewinnen', []),

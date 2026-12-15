@@ -7,7 +7,7 @@ import { mergeSize, splitWeights, mergeColor } from '../data/merge';
 import { relicLevel, rollRelic } from '../data/treasure';
 import { Heroes } from './heroes';
 import { fmt } from '../format';
-import { setCloseness, sfx, wsfx } from '../sfx';
+import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
@@ -22,11 +22,12 @@ import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, oreAt, ZONE_NOISE
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
+import { COSMOS_H, Cosmos } from './cosmos';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
-import { openBuildingInfo } from '../ui/buildinginfo';
+import { openBuildingInfo, openVillagerCard } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
@@ -144,6 +145,7 @@ export interface Krumel {
   idle: IdleAct; idleT: number; idleX: number; // Dorf-Leben: sitzen, schlafen, herumstehen, bummeln
   breakT: number;                             // Restzeit der Dorf-Pause
   stare: number;                              // Gliedermann: bleibt stehen und starrt (s)
+  scare?: number; fleeSeen?: boolean;         // Runde 12 (nur Optik): kurzer Schreck mit großen Augen (Animation 'scared')
   climbing: boolean;                          // gerade an Seil oder Wand am Klettern
   deadT?: number;                             // Restzeit im Grab (s)
   hunt?: number;                              // Jäger: Takt für Wegsuche und Schwerthiebe
@@ -235,6 +237,8 @@ export class Game {
   balls: Ball[] = [];
   art = new BoardArt(this);
   sky = new Sky(this);
+  /** Runde 12: Sternenhimmel über dem Himmel (Sternenbilder, Planeten) */
+  cosmos = new Cosmos(this);
   /** Gemütliche Atmosphäre: Licht-Ebene, Farbstimmung, Umgebungs-Geräusche, Rastplätze (Runde 9) */
   ambience = new Ambience(this);
   /** Runde 10: Oberwelt-Stufen und -Biome (world/surface.ts) */
@@ -499,7 +503,9 @@ export class Game {
   private looseBounds() {
     const b = this.bounds();
     const mx = (this.viewW / this.zoom) * CAM_FREE, my = (this.viewH / this.zoom) * CAM_FREE;
-    return { x0: b.x0 - mx, x1: b.x1 + mx, y0: b.y0 - my * 1.5, y1: b.y1 + my };
+    // Runde 12: mit offenem Sternenhimmel darf man weit nach oben ins All schauen
+    const space = this.cosmos.open ? COSMOS_H + 140 : 0;
+    return { x0: b.x0 - mx, x1: b.x1 + mx, y0: b.y0 - my * 1.5 - space, y1: b.y1 + my };
   }
   fitZoom() {
     const b = this.bounds();
@@ -578,7 +584,7 @@ export class Game {
     if (this.afkT >= AFK_AFTER && this.krumel.length) {
       const k = this.krumel[Math.floor(rnd() * this.krumel.length)];
       this.float(k.x, k.y - 16, 'Du bist zurück! Alle wieder fleißig!', '#ffe08a', 8);
-      for (const q of this.krumel) if (q.mode !== 'sleep' && rnd() < 0.3) this.float(q.x, q.y - 12, '!', '#ffe08a', 6);
+      for (const q of this.krumel) if (q.mode !== 'sleep' && rnd() < 0.3) { this.float(q.x, q.y - 12, '!', '#ffe08a', 6); q.scare = 0.6; }
     }
     this.afkT = 0;
   }
@@ -627,6 +633,12 @@ export class Game {
   /** Runde 12b: Kamera gleitet zu einem Punkt (Zoom bleibt, mindestens etwas nah). */
   lookAt(x: number, y: number) {
     this.camGoal = { x, y, z: Math.max(this.userZoom, 2) };
+    this.idleT = -6;
+  }
+  /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
+  lookSky() {
+    const [x, y] = this.cosmos.viewPoint();
+    this.camGoal = { x, y, z: Math.max(1.1, Math.min(this.userZoom, 1.6)) };
     this.idleT = -6;
   }
   /** „Ganze Szene“: fährt zur Mitte der Spielwelt und zeigt alles. */
@@ -1426,10 +1438,10 @@ export class Game {
   private voiced = new Set<Krumel>();
   private voiceT = 0;
   private closeness = 0;
-  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn') {
+  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn', cell = -1) {
     if (!this.voiced.has(k)) return;
     const p = VOICE[k.kind];
-    if (ev === 'bite') { wsfx('dig', p * (0.9 + rnd() * 0.2)); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
+    if (ev === 'bite') { wsfx('dig', (0.6 + 0.4 * p) * (0.9 + rnd() * 0.2), cell >= 0 ? matOf(this.field.ore(cell), this.field.special[cell]) : undefined); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
     else if (ev === 'step') wsfx('pip', p * (0.9 + rnd() * 0.3));
     else wsfx('yawn', p);
   }
@@ -1504,10 +1516,12 @@ export class Game {
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
     if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#fff2c8', 7); }
     this.hitter = k;
+    // Runde 12: Abbau-Klang je Gestein (vor dem Treffer merken, danach kann der Block weg sein)
+    const anc = f.anchor(t);
     this.hit(t, dmg);
     this.hitter = null;
     this.aoe.onBite(t, dmg);
-    this.voice(k, 'bite');
+    this.voice(k, 'bite', anc);
     this.maybeTorch(k);
     const x0 = f.x(t), y0 = f.y(t);
     if (k.kind === 'saeger') {
@@ -1946,7 +1960,7 @@ export class Game {
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.debris(x, y, this.colorOf(i));
-    if (this.onScreen(x, y)) wsfx('break', 0.7 + rnd() * 0.6);
+    if (this.onScreen(x, y)) wsfx('break', 0.85 + rnd() * 0.3, matOf(f.ore(i), special));
     if (giga) {
       for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
       this.boom(x, y, 34, 1.3);
@@ -2238,6 +2252,8 @@ export class Game {
               b.hits++;
               p.lit = 1;
               p.hue = this.px.trailColor(b, this.time);
+              // Runde 12: leises Glöckchen je Nagel (Ton aus der Lage, Pentatonik)
+              if (!this.headless && this.onScreen(p.x, p.y)) sfx('peg', Math.round(p.x / 9) + Math.round(p.y / 9) * 2);
               if (b.kind === 'komet') this.px.fun.kometHit(b, p);
               this.pegLevelHit(b, p);
               if (p.type === 1 && b.goldHits < 3) {
@@ -2380,7 +2396,11 @@ export class Game {
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
     if (this.curios.click(x, y)) { this.userActed(); return true; }
+    if (this.cosmos.click(x, y)) { this.userActed(); return true; }
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
+    // Runde 12: Bewohner anklicken = Karte mit Name, Job, Lieblingsort und Wunsch
+    const vp = this.village.pickVillager(x, y);
+    if (vp) { openVillagerCard(this, vp); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
     const f = this.field;
@@ -2769,6 +2789,7 @@ export class Game {
     this.blocks.update(dt);
     this.zoo.update(dt);
     this.curios.update(dt);
+    this.cosmos.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
@@ -2906,7 +2927,13 @@ export class Game {
       const sh = sheets[ws.sheet];
       if (k.rest <= 0) k.placing = false;
       const sp = (n: string) => !!sh?.animations[n];
-      const special = k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
+      // Gesicht je Zustand (Runde 12, nur Optik): Schreck beim Fluchtbeginn, müde auf dem Weg ins Bett, ängstlich auf der Flucht
+      if (k.mode === 'flee' && !k.fleeSeen) k.scare = 0.45;
+      k.fleeSeen = k.mode === 'flee';
+      if (k.scare && k.scare > 0) k.scare -= rdt;
+      const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : 'walk';
+      const special = k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
+        : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
         : k.mining && k.kind === 'trommler' && sp('drum') ? 'drum'
@@ -2932,7 +2959,7 @@ export class Game {
         : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
         : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
         : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
-      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
+      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
       const floorY = floorUnderK;
@@ -3517,6 +3544,7 @@ export class Game {
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
+    for (const [x, y, r, a] of this.cosmos.lights) light(x, y, r, a);
     for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
@@ -3629,6 +3657,7 @@ export class Game {
     const hw = this.viewW / this.zoom, x0 = this.camX - hw, x1 = this.camX + hw;
     this.layoutEnv();
     this.sky.render(ctx);
+    this.cosmos.render(ctx);
     this.weather.renderBack(ctx);
     this.villageFx.renderBack(ctx);
     ctx.save();

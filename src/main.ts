@@ -4,6 +4,7 @@ import { currentTrack, fitsMood, heardTracks, isFollowing, onNewTrack, setFollow
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
+import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
@@ -25,12 +26,13 @@ import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
 import { PeekBox } from './ui/preview';
-import { Juice } from './ui/juice';
+import { Juice, roll } from './ui/juice';
 import { HintBox } from './ui/hint';
 import { openLexicon, TutorialGuide } from './ui/tutorial';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
+import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
@@ -247,6 +249,7 @@ async function start() {
   guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
+  initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   crewHud = new CrewHud(game);
   // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
@@ -428,6 +431,8 @@ async function start() {
   });
 
   const oreEl = $('ore');
+  // Runde 12: Erz-Zähler rollt weich (nach einem Kauf zählt er sichtbar herunter statt zu springen)
+  let shownOre = game.s.ore;
   // DOM nur anfassen, wenn sich etwas ändert (spart Layout-Arbeit)
   const last = new Map<string, string>();
   const txt = (id: string, v: string) => { if (last.get(id) !== v) { last.set(id, v); $(id).textContent = v; } };
@@ -436,7 +441,7 @@ async function start() {
     const s = game.s;
     // Menü oder Pack-Szene offen = der Spieler schaut gerade hin: kein Kino-Modus
     if (isModalOpen() || document.querySelector('.packstage')) game.noteInput();
-    const oc = coinSplit(s.ore);
+    const oc = coinSplit(shownOre);
     txt('ore', fmt(oc.v));
     if (last.get('oreTier') !== String(oc.t)) {
       last.set('oreTier', String(oc.t));
@@ -496,6 +501,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateCollectHud(game);
+    updateCosmosHud(game);
     updateDaily(game);
     rewardHud.update();
     guide.update(0.1);
@@ -522,6 +528,8 @@ async function start() {
       for (let i = 0; i < steps; i++) game.update(dt / steps);
     }
     game.render(ctx);
+    const so = roll(shownOre, game.s.ore, dt);
+    if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
     hudT += dt;
     if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
     requestAnimationFrame(frame);
