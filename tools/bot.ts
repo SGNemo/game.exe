@@ -342,6 +342,9 @@ try {
       if (away) { next = t + 60; checkNumbers(); trackStall(); track(); continue; }
       let hint = stuckHint(s, g.st, g.stallInfo());
       if (strat.drop) g.dropAll();
+      // Runde 7: Rubbellose aufrubbeln (wer Packs öffnet, rubbelt auch); Zocker verdoppeln immer
+      if (strat.packs === true) while (g.luck.quickTicket() !== null) { /* weiter */ }
+      if (g.luck.offer && !g.luck.offer.end && !g.luck.offer.flip) { if (strat.buy === 'zufall' || strat.clicks(t) > 3) g.luck.double(); else g.luck.take(); }
       if (strat.packs === true) while (s.packs > 0) openOnePack(g);
       // Runde 7: wer Packs öffnet, fusioniert auch (Knopf "Alle fusionieren" im Album)
       if (strat.packs === true && isUnlocked(s, 'fusion') && fuseAll(s).length) g.refreshStats();
@@ -400,5 +403,6 @@ res.final = {
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
 if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
+console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.gamble.tickets || 0, donWins: s.gamble.donWins || 0, donLost: s.gamble.donLost || 0, spins: s.gamble.spins, packsOpened: s.packsOpened }));
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));

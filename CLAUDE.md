@@ -91,6 +91,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Neue Arbeiter: Schaden als `st.dmg × N`, keine eigene DPS.
 - Nach größeren Änderungen den Bot laufen lassen (`npm run bot:alle`). Zahlen-Fragen an den Balancing-Thread.
 - Spielfortschritt („100 %“): `src/data/completion.ts`. Neuer Spielbereich = neuer Teil in `COMPLETION_PARTS`.
+- Glück (Runde 7): Rubbellose und Doppelt oder nichts. Regeln und Zahlen `src/data/luck.ts` (Gewinn-Tabelle `TICKET_PRIZES`, `MAX_TICKETS`, Los-Fach-Pause `losCooldown`, `DON_CHANCE` = fair 0,5), Welt `src/world/luck.ts` (`game.luck`: Lose, Angebot `offer`, Fieber-Topf `feverCut`), Fenster `src/ui/luck.ts`. Doppelt oder nichts nur für zählbare Gewinne (`Payout`), immer Erwartungswert 1, und wer nicht antwortet, behält den Gewinn.
 - Nie festhängen: Kugel-Quelle (`springEvery`/`springValue` in `data/plinko.ts`, schneller bei Stillstand), Tipp „Warum geht's nicht weiter?“ (`data/hints.ts`, Anzeige `ui/hint.ts`), Berater für das beste Upgrade (`data/advisor.ts`, auch vom Bot genutzt).
 - Bot-Umgebung: `STEP`, `OVERCAP`, `HPZ=1.14,1.16,…` (Härte je Zone), `NOSPRING=1`, `DIAG=1` (Werte je Ebene), `DIAG=2` (jede Minute, inkl. Schaden-Faktoren `dmgParts`), `PACKSRC=1` (woher Packs und Splitter kommen).
 - Spielzeit-Modell (Person, Runde 5): ca. 12 h Gesamtzeit, davon nur 1–6 h aktiv, Rest idle. Weggehen wird belohnt. Wände ja, aber nie hart: über der Tiefen-Grenze (`levelCost`) kostet die erste Stufe ×`OVERCAP`, jede weitere zusätzlich ×Wachstum².

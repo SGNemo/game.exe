@@ -3,6 +3,7 @@
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
+import { losChance, losCooldown } from './luck';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -43,6 +44,9 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
     effect: l => `Fieber dauert ${fmt(feverDur(l))} s (alle Fächer ×2)` },
   { id: 'slotpay', name: 'Fette Gewinne', group: 'Glücksspiel', baseCost: 9000, growth: 2.7, max: 10, unlockOre: 5000,
     effect: l => `Automaten-Gewinne ${x(Math.pow(1.3, l))}` },
+  // Runde 7: Rubbellose aus dem Jackpot-Fach (gedeckelt über eine Pause, damit keine Los-Flut entsteht)
+  { id: 'losfach', name: 'Los-Fach', group: 'Glücksspiel', baseCost: 15000, growth: 2.8, max: 8, unlockOre: 8000, needDepth: 36,
+    effect: l => l ? `Jackpot-Fach: ${pct(losChance(l))} Chance auf ein Rubbellos (höchstens alle ${fmt(losCooldown(l) / 60)} min)` : 'das Jackpot-Fach wirft ab und zu ein Rubbellos aus' },
 ];
 
 export function hotBinCount(l: number) { return l <= 0 ? 0 : 1 + Math.floor(l / 4); }
@@ -59,6 +63,8 @@ export interface PlinkoStats {
   giantBall: number; rainbowBall: number; luckyBall: number;
   jackpot: boolean; tokenChance: number; jackpotSpeed: number;
   slotLuck: number; feverDur: number; slotPay: number;
+  /** Los-Fach (Runde 7): Stufe */
+  losfach: number;
   /** Kugel-Trichter: alle so viele Sekunden automatisch einwerfen (0 = aus, Knopf nötig) */
   autoDrop: number;
   /** Kugel-Quelle: alle so viele Sekunden eine Gratis-Kugel */
@@ -75,7 +81,7 @@ export function computePlinkoStats(s: GameState): PlinkoStats {
     multiPegs: L('multipeg'), portalPegs: L('portalpeg'),
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
     jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
-    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')),
+    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), losfach: L('losfach'),
     autoDrop: L('trichter') ? autoDropEvery(L('trichter')) : 0,
     springEvery: springEvery(L('quelle')),
     springValue: springValue(L('quellgold')),
@@ -129,7 +135,9 @@ export type Prize =
   /** Werkzeug-Fieber: alle gesperrten Blöcke (Eisenfels, Kristallpanzer, Glutkern, Tresor) kurz offen, dazu Kugel-Fieber */
   | { kind: 'tools'; secs: number; fever: number }
   /** Glücksader: dicke Ader des besten Erzes erscheint im Feld, dazu etwas Sofort-Erz */
-  | { kind: 'vein'; size: number; secs: number };
+  | { kind: 'vein'; size: number; secs: number }
+  /** Rubbellos (Runde 7, nach der Freischaltung; vorher Splitter) */
+  | { kind: 'ticket'; n: number };
 
 /** Schlüssel beim Jackpot (777) */
 export const JACKPOT_KEYS = 3;
@@ -158,7 +166,7 @@ export function prizeFor(reels: Sym[]): { prize: Prize; tier: 0 | 1 | 2 | 3 } {
     case 'ball': return { prize: { kind: 'balls', n: 10 }, tier: 1 };
     case 'shard': return { prize: { kind: 'shards', packFrac: 0.12 }, tier: 1 };
     case 'clover': return { prize: { kind: 'tools', secs: 25, fever: 0.4 }, tier: 1 };
-    case 'star': return { prize: { kind: 'shards', packFrac: 0.25 }, tier: 1 };
+    case 'star': return { prize: { kind: 'ticket', n: 1 }, tier: 1 };
     case 'seven': return { prize: { kind: 'key', n: 1 }, tier: 1 };
   }
 }

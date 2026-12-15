@@ -58,6 +58,10 @@ Sheet `animal` (waagerechte Frame-Streifen, ca. 16×16, Füße unten mittig), je
 `hase` (Mooshase), `igel` (Kiesel-Igel), `maus` (Höhlenmaus), `frosch` (Tropfsteinfrosch), `fuchs` (Glimmfuchs, leuchtender Schwanz), `kauz` (Grottenkauz), `otter` (Quellotter), `kroete` (Kristallkröte), `panda` (Pandabärchen), `axolotl` (Obsidian-Axolotl), `drache` (Glutdrachen-Baby), `fohlen` (Sternenfohlen).
 Dazu: `cage_block` (Käfig im Gestein), `cage_open` (Käfig mit Schloss, 3 Rüttel-Frames), `zoo_props` (Zaun, Tor, Schild „Tiergarten“, Teich, Futterkrippe, Heuballen), `heart` (Herz-Bläschen). Danach `drawAnimal` in `src/world/zoo.ts` gegen `drawSprite` tauschen.
 
+## Runde 7: Glück & Sammeln
+
+- Rubbellose und Doppelt oder nichts (fertig, Platzhalter-Bilder aus dem Glücksautomaten, eigene Sprites `scratch_symbols`/`scratch_ticket` beim Grafik-Thread bestellt): Lose ab 38 m (Freischaltung `rubbel`), Knopf „Lose“ im HUD, freirubbeln mit gedrückter Maus, 3×3-Feld, drei gleiche gewinnen, jedes Los gewinnt. Quellen: jedes Level-Up, Stern-Paar am Glücksautomaten (vorher Splitter), Upgrade „Los-Fach“ (Jackpot-Fach, mit Pause). Höchstens 12 Lose auf Vorrat. Doppelt oder nichts ab 60 m (Freischaltung `doppelt`): nach selbst gedrehten Automaten-Gewinnen, Rubbellosen und am Ende jedes Kugel-Fiebers (Fieber-Topf), fair 50:50, bis ×8, ohne Antwort nach 12 s genommen.
+
 ## Grafik-Review (Ideen für später)
 
 Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen A bis D erledigt (siehe unten). Übrig sind nur Ideen:
@@ -85,7 +89,8 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 - Worker: Teamwork-Boni
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen
-- Plinko: Doppelt oder nichts, Rubbellose, zweites Brett, 4. Walze
+- Plinko: zweites Brett, 4. Walze
+- Glück (Ideen nach Runde 7): Rubbellos-Sorten (Gold-Los mit 4×4-Feld, Zonen-Lose mit Zonen-Erz), Lose als Pack-Karte, Rubbel-Automatik (Lauf-Automatik, die Lose langsam selbst aufrubbelt), Doppelt oder nichts mit Glücks-Münzen statt 50:50 (Karte/Upgrade für einen Versuch mit Netz), Fieber-Topf mit Zielmarken (Topf voll = Bonus-Kugelregen), Verlauf der letzten Gewinne am Automaten
 - Ideen dazu (Plinko-Look): Kugel-Speicher als sichtbarer Glas-Tank über dem Trichter (füllt sich mit bunten Kugeln), großer Treffer (×10-Fach und mehr) mit Lichtwelle über den ganzen Rahmen, Rahmen-Stile im Gem-Laden (Holz, Gold, Neon), Fächer-Zähler „Treffer in Folge“ mit kleiner Flamme, Nägel wackeln beim Treffer kurz, Spezial-Kugeln mit eigenem Schweif-Muster (Regenbogen-Band, Funken bei Bombe)
 - Packs/Grafik: Sammelalbum mit Holo-Zähler, animierte Kartenbilder, Wetter
 - Welt: Parallax-Höhlenebenen, Boni je Zone

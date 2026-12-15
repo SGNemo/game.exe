@@ -1,7 +1,7 @@
 import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
-import { loadAssets, spriteCanvas } from './assets';
+import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
 import { isUnlocked } from './data/unlocks';
@@ -23,6 +23,7 @@ import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
 import { updateUnlockHud } from './ui/unlocks';
+import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
@@ -232,6 +233,7 @@ async function start() {
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
+  $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
   $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
@@ -323,6 +325,7 @@ async function start() {
     else document.documentElement.requestFullscreen?.().catch(() => {});
   });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
+  $('btn-rubbel').addEventListener('click', () => openScratch(game));
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res));
@@ -395,6 +398,7 @@ async function start() {
     if (!$('markbtn').hidden) $('markbtn').hidden = true;
     updateGoals(game);
     updateUnlockHud(game, 0.1);
+    updateLuckHud(game);
     updateCollectHud(game);
     rewardHud.update();
     peekBox.update();

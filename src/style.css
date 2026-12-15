@@ -665,6 +665,46 @@ body.collapsed #camctl { right: 44px; }
 #bldtip .bt-bar { height: calc(5px * var(--ui)); background: #0b0714; border: 1px solid var(--line); margin-top: 3px; }
 #bldtip .bt-bar i { display: block; height: 100%; background: var(--cyan); }
 
+/* ---------------- Runde 7: Rubbellose und Doppelt oder nichts ---------------- */
+.scratchstage { position: fixed; inset: 0; z-index: 13; display: flex; align-items: center; justify-content: center; }
+.scratchstage > .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(24,10,48,.72), rgba(4,2,10,.94)); }
+.sc-card { position: relative; display: grid; justify-items: center; gap: 1.2vh; padding: 2vh 3vh; background: var(--panel); border: 2px solid var(--line2); clip-path: var(--notch); box-shadow: var(--bevel);
+  font-size: clamp(14px, 1.8vh, 28px); max-width: 92vw; max-height: 98vh; overflow: auto; }
+.sc-card h2 { margin: 0; font: clamp(20px, 3vh, 44px) Silkscreen, monospace; color: #7dffd0; text-shadow: 3px 3px 0 #000; }
+.sc-card p { margin: 0; color: var(--dim); text-align: center; }
+.sc-wrap { position: relative; image-rendering: pixelated; cursor: crosshair; touch-action: none; animation: sc-in .35s steps(4); }
+.sc-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.sc-result { min-height: 1.6em; font: 1.2em Silkscreen, monospace; text-align: center; }
+.sc-result.win { animation: bounce .6s steps(2) 3; }
+.sc-result.big { font-size: 1.7em; color: #ffe066; animation: bounce .4s steps(2) 8; }
+.sc-card .row { display: flex; gap: 1vh; flex-wrap: wrap; justify-content: center; }
+.sc-card button { font-size: 1em; min-height: 2.6em; padding: .3em 1.2em; }
+.sc-list { margin: 0; padding: 0 0 0 1.2em; max-height: 50vh; overflow: auto; columns: 2; column-gap: 3em; }
+.sc-list li { margin: .2em 0; break-inside: avoid; }
+@keyframes sc-in { from { transform: scale(.6) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+#donbox { position: fixed; left: 50%; bottom: 16vh; transform: translateX(-50%); z-index: 20; min-width: min(560px, 90vw); max-width: 92vw;
+  display: grid; justify-items: center; gap: .6em; padding: 1em 1.6em; background: rgba(21,13,36,.97); border: 2px solid #ffe066; clip-path: var(--notch); box-shadow: var(--bevel);
+  font-size: clamp(13px, 1.6vh, 26px); animation: sc-in .3s steps(3); }
+#donbox[hidden] { display: none; }
+#donbox.inline { position: static; transform: none; min-width: 0; width: 100%; font-size: 1em; }
+#donbox h3 { margin: 0; font: 1.4em Silkscreen, monospace; color: #ffe066; text-shadow: 2px 2px 0 #000; }
+#donbox h3 small { font-size: .55em; color: var(--dim); margin-left: .5em; }
+#donbox p { margin: 0; text-align: center; }
+#donbox .don-win b { color: var(--ore); }
+#donbox .don-rule { color: var(--dim); font-size: .85em; max-width: 36em; }
+#donbox .row { display: flex; gap: 1em; }
+#donbox button { font-size: 1.05em; min-height: 2.4em; padding: .3em 1.4em; }
+#donbox .don-bar { display: block; width: 100%; height: 4px; background: #000; }
+#donbox .don-bar i { display: block; height: 100%; background: #ffe066; }
+#donbox .don-res { font: 2em Silkscreen, monospace; text-shadow: 3px 3px 0 #000; animation: bounce .4s steps(2) 3; }
+#donbox .don-res.won { color: #7dff9a; }
+#donbox .don-res.lost { color: #ff6b6b; }
+#donbox.don-lost { border-color: #ff6b6b; }
+#donbox.don-taken { border-color: #7dff9a; }
+#donbox .don-sprite { width: 4.5em; height: 4.5em; image-rendering: pixelated; }
+#donbox .don-coin { perspective: 200px; height: 3em; display: grid; place-items: center; }
+#donbox .don-coin i { display: block; width: 2.6em; height: 2.6em; background: radial-gradient(circle at 35% 35%, #fff6b0, #ffd166 45%, #b8860b); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 /* ---------- Runde 7: Vorfreude und kleine Belohnungs-Momente ---------- */
 /* Vorschau-Kasten unter der Ziel-Leiste: nächstes Level, nächste Freischaltung */
 #peek { width: 0; min-width: 100%; display: grid; gap: 3px; background: rgba(12,7,22,.9); border: 2px solid #5a4a86; clip-path: var(--notch); box-shadow: var(--bevel); padding: 4px 10px 5px; box-sizing: border-box; font: 12px Silkscreen, monospace; color: #e9e2f5; pointer-events: auto; cursor: help; }
