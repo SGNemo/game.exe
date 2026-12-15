@@ -22,7 +22,7 @@ interface VPart { x: number; y: number; vx: number; vy: number; life: number; ma
 
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
-  house: 36, house_d: 32, house_e: 28, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
+  house: 36, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
   bank: 36, cardshop: 32, observatory: 36, belltower: 28, campfire: 26, well: 26,
   lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
@@ -481,7 +481,7 @@ export class Village {
     // Wände
     ctx.fillStyle = P.wall; ctx.fillRect(x - half, top, w, -top);
     ctx.fillStyle = P.trim;
-    if (st === 'b') for (let yy = top + 2; yy < 0; yy += 4) for (let xx = -half + ((yy >> 2) & 1) * 3; xx < half - 1; xx += 6) ctx.fillRect(x + xx, yy, 4, 1);
+    if (st === 'b' || st === 'f') for (let yy = top + 2; yy < 0; yy += 4) for (let xx = -half + ((yy >> 2) & 1) * 3; xx < half - 1; xx += 6) ctx.fillRect(x + xx, yy, 4, 1);
     if (st === 'c') { for (let xx = -half; xx <= half - 1; xx += 8) ctx.fillRect(x + xx, top, 1, -top); ctx.fillRect(x - half, top, w, 1); }
     if (st === 'a') for (let xx = -half + 3; xx < half; xx += 5) ctx.fillRect(x + xx, top, 1, -top);
     // Stockwerk-Kanten
@@ -510,7 +510,7 @@ export class Village {
       ctx.beginPath(); ctx.ellipse(x, top, half + 4, P.roofH, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = '#e8d0d8';
       for (let k = 0; k < 4; k++) ctx.fillRect(x - half + 2 + ((h >>> (k * 3)) % (w - 2)), top - 2 - ((h >>> (k * 2)) % (P.roofH - 3)), 2, 2);
-    } else if (st === 'b') {
+    } else if (st === 'b' || st === 'f') {
       ctx.fillRect(x - half - 2, top - P.roofH, w + 4, P.roofH);
       ctx.fillStyle = P.trim; ctx.fillRect(x - half - 2, top - 1, w + 4, 1);
       for (let xx = -half; xx < half; xx += 4) ctx.fillRect(x + xx, top - P.roofH - 2, 2, 2); // Zinnen
@@ -524,15 +524,16 @@ export class Village {
 
   /** Kleinkram an Häusern: Blumenkasten, Wäscheleine, Katze, Wetterfahne, Schild (fest je Haus). */
   private houseDeco(ctx: CanvasRenderingContext2D, x: number, base: number, fl: number, storey: number, h: number, t: number, roofTop = base - fl * storey - 16, half = 12) {
-    const own = (k: string) => hasSheet('house_parts') && hasAnim('house_parts', k);
+    const own = (k: string) => hasSheet('house_deco') && hasAnim('house_deco', k);
+    const put = (k: string, dx: number, dy: number, flip = false) => drawSprite(ctx, 'house_deco', k, t + (h % 13), x + dx, dy, { flip });
     if ((h & 3) === 0 && fl > 0) { // Blumenkasten
       const wy = base - storey + 7;
-      if (own('deco_flowerbox')) drawSprite(ctx, 'house_parts', 'deco_flowerbox', t, x - half + 6, wy);
+      if (own('deco_flowerbox')) put('deco_flowerbox', -half + 7, wy - 3);
       else { ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - half + 3, wy, 6, 2); ctx.fillStyle = ['#ff8ad8', '#ffd36a', '#8af0ff'][h % 3]; ctx.fillRect(x - half + 3, wy - 1, 1, 1); ctx.fillRect(x - half + 6, wy - 1, 1, 1); ctx.fillRect(x - half + 8, wy - 1, 1, 1); }
     }
     if (((h >>> 2) & 3) === 1 && fl >= 2) { // Wäscheleine zwischen zwei Stockwerken
       const wy = base - storey * 1.5;
-      if (own('deco_laundry')) drawSprite(ctx, 'house_parts', 'deco_laundry', t, x + half + 6, wy);
+      if (own('deco_laundry')) put('deco_laundry', half + 6, wy + 4);
       else {
         ctx.fillStyle = '#8a7a9a'; ctx.fillRect(x + half, wy, 8, 1);
         const sw = Math.round(Math.sin(t * 2 + x) * 0.6);
@@ -541,7 +542,7 @@ export class Village {
       }
     }
     if (((h >>> 4) & 7) === 2) { // Katze auf dem Dach, wedelt mit dem Schwanz
-      if (own('deco_cat')) drawSprite(ctx, 'house_parts', 'deco_cat', t, x + 4, roofTop + 4);
+      if (own('deco_cat')) put('deco_cat', 5, roofTop + 2);
       else {
         const cy = roofTop + 3 + Math.round((half - 4) * 0.4);
         ctx.fillStyle = '#1a1020'; ctx.fillRect(x + 4, cy - 2, 3, 2); ctx.fillRect(x + 4, cy - 3, 1, 1); ctx.fillRect(x + 6, cy - 3, 1, 1);
@@ -549,13 +550,19 @@ export class Village {
         ctx.fillStyle = '#ffd76a'; ctx.fillRect(x + 5, cy - 2, 1, 1);
       }
     }
+    if (own('deco_ivy') && ((h >>> 12) & 3) === 0) put('deco_ivy', half - 5, -10, (h & 1) > 0); // Efeu an der Wand
+    if (own('deco_mailbox') && ((h >>> 14) & 3) === 1) put('deco_mailbox', half + 4, -8);
+    if (own('deco_pumpkin') && ((h >>> 16) & 7) === 2) put('deco_pumpkin', -half - 3, -8);
+    if (own('deco_lantern') && ((h >>> 18) & 3) === 3) put('deco_lantern', half + 3, -12);
+    if (own('deco_birdhouse') && fl >= 1 && ((h >>> 20) & 3) === 0) put('deco_birdhouse', -half - 4, base - storey * fl);
+    if (own('deco_antenna') && ((h >>> 22) & 3) === 1) { put('deco_antenna', -4, roofTop - 2); return; }
     if (((h >>> 7) & 3) === 3) { // Wetterfahne
       ctx.fillStyle = '#8a7a9a'; ctx.fillRect(x, roofTop - 5, 1, 5);
       const d = Math.sin(t * 0.4 + x) > 0 ? 1 : -1;
       ctx.fillStyle = '#c8a86a'; ctx.fillRect(d > 0 ? x + 1 : x - 3, roofTop - 5, 3, 1);
     }
     if (((h >>> 9) & 3) === 1) { // Schild an der Tür
-      if (own('deco_sign')) drawSprite(ctx, 'house_parts', 'deco_sign', t, x - half - 2, -8);
+      if (own('deco_sign')) put('deco_sign', -half - 4, -8);
       else { ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x - half - 4, -10, 5, 3); ctx.fillRect(x - half - 2, -7, 1, 7); }
     }
   }
@@ -566,8 +573,7 @@ export class Village {
     if (hasSheet('env') && hasAnim('env', 'plot')) drawSprite(ctx, 'env', 'plot', t, x, -16, { alpha: 0.45 });
     else { ctx.fillStyle = 'rgba(90,70,110,0.5)'; ctx.fillRect(x - 14, -2, 28, 2); ctx.fillRect(x - 14, -8, 1, 8); ctx.fillRect(x + 13, -8, 1, 8); }
     const bob = Math.round(Math.sin(t * 2 + x) * 0.6);
-    if (hasSheet('lock_sign') && hasAnim('lock_sign', 'idle')) drawSprite(ctx, 'lock_sign', 'idle', t, x, -12 + bob);
-    else if (hasSheet('house_parts') && hasAnim('house_parts', 'lock_sign')) drawSprite(ctx, 'house_parts', 'lock_sign', t, x, -12 + bob);
+    if (hasSheet('house_deco') && hasAnim('house_deco', 'lock_sign')) drawSprite(ctx, 'house_deco', 'lock_sign', t, x, -8 + bob);
     else {
       ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x, -10, 1, 10);
       ctx.fillStyle = '#7a6a4a'; ctx.fillRect(x - 6, -20 + bob, 13, 10);
@@ -585,7 +591,7 @@ export class Village {
   /** Baugerüst, während ein Stockwerk aufgesetzt wird. */
   private drawScaffold(ctx: CanvasRenderingContext2D, x: number, top: number, life: number) {
     const a = Math.min(1, life * 2);
-    if (hasSheet('house_parts') && hasAnim('house_parts', 'build_scaffold')) { drawSprite(ctx, 'house_parts', 'build_scaffold', this.g.time, x, top + 8, { alpha: a }); return; }
+    if (hasSheet('env') && hasAnim('env', 'build_scaffold')) { drawSprite(ctx, 'env', 'build_scaffold', this.g.time, x, top + 12, { alpha: a }); return; }
     ctx.globalAlpha = a;
     ctx.fillStyle = '#8a6a4a';
     ctx.fillRect(x - 15, top - 4, 1, 16); ctx.fillRect(x + 14, top - 4, 1, 16);
@@ -676,6 +682,7 @@ const HOUSE_LOOK: Record<string, { w: number; base: number; storey: number; roof
   c: { w: 24, base: 14, storey: 12, roofH: 11, wall: '#6a5a58', trim: '#2e1c1a', roof: '#7a2a32' },
   d: { w: 22, base: 13, storey: 10, roofH: 9, wall: '#6a5a62', trim: '#4a3a46', roof: '#a02a4a' },
   e: { w: 16, base: 15, storey: 12, roofH: 14, wall: '#2a3a3e', trim: '#1a2628', roof: '#2e5a5a' },
+  f: { w: 26, base: 14, storey: 11, roofH: 4, wall: '#34324a', trim: '#46445e', roof: '#26243a' },
 };
 
 function hashN(n: number): number {

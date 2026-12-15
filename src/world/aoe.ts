@@ -4,6 +4,7 @@
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { sfx } from '../sfx';
 import { BLOCK } from './field';
+import { glow } from './glow';
 import type { Game } from './game';
 
 const rnd = Math.random;
@@ -122,8 +123,8 @@ export class Aoe {
     const t = this.g.time;
     for (const w of this.waves) {
       const q = 1 - w.life / w.max;
-      if (hasSheet('fx_shockwave') && hasAnim('fx_shockwave', 'ring')) {
-        drawSprite(ctx, 'fx_shockwave', 'ring', 0, w.x, w.y, { frame: Math.floor(q * 5), scale: (w.r * 2) / 48, alpha: 1 - q * 0.5 });
+      if (hasSheet('fx_shockwave') && hasAnim('fx_shockwave', 'wave')) {
+        drawSprite(ctx, 'fx_shockwave', 'wave', 0, w.x, w.y, { frame: Math.floor(q * 5), scale: (w.r * 2) / 48, alpha: 1 - q * 0.5 });
         continue;
       }
       ctx.strokeStyle = `rgba(${w.color},${0.7 * (1 - q)})`;
@@ -142,9 +143,7 @@ export class Aoe {
         const s = Math.max(1, 4 - k * 0.3);
         ctx.fillRect(x - dx * k * 0.5 - s / 2, y - dy * k * 0.5 - s / 2, s, s);
       }
-      const gr = ctx.createRadialGradient(x, y, 0, x, y, 14 + Math.sin(t * 20) * 2);
-      gr.addColorStop(0, 'rgba(200,230,255,0.6)'); gr.addColorStop(1, 'rgba(200,230,255,0)');
-      ctx.fillStyle = gr; ctx.fillRect(x - 16, y - 16, 32, 32);
+      glow(ctx, x, y, 14 + Math.sin(t * 20) * 2, '200,230,255', 0.6);
     }
     ctx.globalCompositeOperation = 'source-over';
   }

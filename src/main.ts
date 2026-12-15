@@ -7,7 +7,8 @@ import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, 
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
-import { openTreasureMenu } from './ui/treasure';
+import { openTreasureMenu, openUltraMenu } from './ui/treasure';
+import { AutoRes, getGfx, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { Game } from './world/game';
@@ -42,10 +43,16 @@ function applyOffline(s: GameState, now: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-function settings() {
+function settings(refit: () => void, res: AutoRes) {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
+    <h3>Anzeige</h3>
+    <p>Schriftgröße (passt sich zusätzlich an deine Auflösung an)</p>
+    <div class="row seg" id="uisize">${UI_SIZES.map(o => `<button data-v="${o.v}" class="${o.v === getUiSize() ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p>Grafik</p>
+    <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
@@ -59,6 +66,20 @@ function settings() {
     <h3>Neu anfangen</h3>
     <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
   const code = p.querySelector<HTMLTextAreaElement>('#code')!;
+  const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
+    if (!b) return;
+    for (const x of $(id).querySelectorAll('button')) x.classList.toggle('on', x === b);
+    on(b.dataset.v!);
+  });
+  seg('uisize', v => { setUiSize(Number(v) as UiSize); refit(); });
+  seg('gfx', v => {
+    res.mode = v as Gfx;
+    res.level = 0;
+    setGfx(res.mode);
+    $('gfxhint').textContent = GFX_MODES.find(o => o.v === res.mode)!.hint;
+    refit();
+  });
   $('music').addEventListener('click', () => {
     setMusic(!isMusicOn());
     $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
@@ -125,19 +146,31 @@ async function start() {
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
+  $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
-  // Vollbild-Canvas, scharf auf jedem Bildschirm
+  // Vollbild-Canvas. Drei Ebenen: Spielwelt, Dunkelheit (halbe Auflösung) und Zahlen/Banner.
   const canvas = $<HTMLCanvasElement>('game');
   const ctx = canvas.getContext('2d')!;
+  const fxCanvas = $<HTMLCanvasElement>('fx');
+  const fx = fxCanvas.getContext('2d')!;
+  game.layers.dark = $<HTMLCanvasElement>('dark');
+  game.layers.fx = fx;
+  const res = new AutoRes(getGfx());
   function fit() {
-    const dpr = window.devicePixelRatio || 1;
     const w = window.innerWidth, h = window.innerHeight;
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
+    const ui = uiScaleFor(w, h, getUiSize());
+    document.documentElement.style.setProperty('--ui', String(ui));
+    game.uiScale = ui;
+    const dpr = (window.devicePixelRatio || 1) * res.scale;
+    for (const [c, x] of [[canvas, ctx], [fxCanvas, fx]] as const) {
+      c.width = Math.floor(w * dpr);
+      c.height = Math.floor(h * dpr);
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      x.imageSmoothingEnabled = false;
+    }
     // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
-    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : 340;
+    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : $('side').getBoundingClientRect().width;
     game.setView(w - side, h);
     game.hudTargets.ore = center($('ore'));
     game.hudTargets.shard = center($('shardtxt'));
@@ -191,8 +224,9 @@ async function start() {
   });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
+  $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
+  $('btn-settings').addEventListener('click', () => settings(fit, res));
   $('btn-kern').addEventListener('click', () => openKernMenu(game));
-  $('btn-settings').addEventListener('click', settings);
   $('drop').addEventListener('click', () => { game.dropAll(); });
   window.addEventListener('keydown', e => {
     if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
@@ -213,46 +247,52 @@ async function start() {
     }
   });
 
-  const oreEl = $('ore'), rateEl = $('rate');
+  const oreEl = $('ore');
+  // DOM nur anfassen, wenn sich etwas ändert (spart Layout-Arbeit)
+  const last = new Map<string, string>();
+  const txt = (id: string, v: string) => { if (last.get(id) !== v) { last.set(id, v); $(id).textContent = v; } };
+  const css = (id: string, k: 'width', v: string) => { const key = id + k; if (last.get(key) !== v) { last.set(key, v); $(id).style[k] = v; } };
   function hud() {
     const s = game.s;
-    oreEl.textContent = fmt(s.ore);
+    txt('ore', fmt(s.ore));
     oreEl.classList.toggle('pulse', game.hudPulse.ore > 0.5);
-    rateEl.textContent = fmt(s.oreRate) + '/s';
+    txt('rate', fmt(s.oreRate) + '/s');
     const { have, cost } = game.packProgress();
-    $('shardtxt').textContent = `${fmt(have)} / ${fmt(cost)}`;
-    $('shardbar').style.width = Math.min(100, (have / cost) * 100) + '%';
+    txt('shardtxt', `${fmt(have)} / ${fmt(cost)}`);
+    css('shardbar', 'width', Math.min(100, Math.round((have / cost) * 100)) + '%');
     const pc = $('packcount');
     pc.hidden = s.packs <= 0;
-    pc.textContent = String(s.packs);
+    txt('packcount', String(s.packs));
     const uc = $('ultracount');
     uc.hidden = s.ultra <= 0;
-    uc.textContent = String(s.ultra);
+    txt('ultracount', String(s.ultra));
     const f = game.field;
-    $('fieldname').textContent = `Ebene ${f.layer + 1} · ${f.depth0} m tief`;
-    $('fieldleft').textContent = f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`;
+    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m tief`);
+    txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`);
     const cap = game.st.storeCap;
-    $('dropn').textContent = fmt(s.store.n);
-    $('dropval').textContent = s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`;
-    $('dropfill').style.width = Math.min(100, (s.store.n / cap) * 100) + '%';
+    txt('dropn', fmt(s.store.n));
+    txt('dropval', s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`);
+    css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', !!game.follow);
     updateGoals(game);
     panel.update();
   }
 
+  // Simulation in Schritten von höchstens 1/60 s, aber genau so viel Zeit wie seit dem letzten Bild vergangen ist.
+  // So läuft alles auch auf 120/144-Hz-Bildschirmen gleichmäßig (vorher: mal 0, mal 1 Schritt pro Bild = Ruckeln).
   const STEP = 1 / 60;
-  let acc = 0;
-  let last = performance.now();
+  let lastT = performance.now();
   let hudT = 0;
   function frame(t: number) {
-    let dt = (t - last) / 1000;
-    last = t;
+    let dt = (t - lastT) / 1000;
+    lastT = t;
+    if (res.sample(dt)) fit();
     if (dt > 0.25) dt = 0.25;
-    acc += dt;
-    let steps = 0;
-    while (acc >= STEP && steps < 8) { game.update(STEP); acc -= STEP; steps++; }
-    if (steps === 8) acc = 0;
+    if (dt > 0) {
+      const steps = Math.min(8, Math.ceil(dt / STEP - 0.01));
+      for (let i = 0; i < steps; i++) game.update(dt / steps);
+    }
     game.render(ctx);
     hudT += dt;
     if (hudT > 0.1) { hudT = 0; hud(); }

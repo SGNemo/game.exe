@@ -49,7 +49,7 @@ describe('Szenerie', () => {
     for (let d = 1; d < 300; d++) expect(biomeIndex(d)).toBeGreaterThanOrEqual(biomeIndex(d - 1));
   });
   it('Deko sitzt nur an Decke, Boden oder Wand und ist fest', () => {
-    const solid = (x: number, y: number) => y === 5 || y === 0;
+    const solid = (_x: number, y: number) => y === 5 || y === 0;
     let n = 0;
     for (let x = 0; x < 40; x++) for (let y = 1; y < 5; y++) {
       const d = decoAt(40, 6, 20, x, y, solid);

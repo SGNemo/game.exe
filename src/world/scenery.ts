@@ -5,6 +5,7 @@
 // stehen nur auf Böden und kleben nur an Wänden.
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BLOCK, type Field, oreAt, type Rock } from './field';
+import { glow } from './glow';
 import type { Game } from './game';
 
 export type Mount = 'hang' | 'floor' | 'wall';
@@ -28,20 +29,20 @@ export const BIOMES: Biome[] = [
   { rock: 'dirt', name: 'Wurzelwerk', tint: '90,60,40', tintA: 0.2, sil: '#20140f', shape: 'roots', particle: 'dust', pColor: '200,170,130',
     themes: [
       { name: 'Wurzeln', hang: ['roots', 'roots_hang', 'vine', 'roots'], floor: ['mushroom', 'puddle'], wall: ['worm', 'roots'] },
-      { name: 'Pilznest', hang: ['roots', 'cobweb'], floor: ['mushroom', 'mushroom', 'shroom'], wall: ['worm'] },
-      { name: 'Krabbelgang', hang: ['cobweb', 'roots_hang'], floor: ['bones', 'puddle'], wall: ['worm', 'worm'] },
+      { name: 'Pilznest', hang: ['roots', 'cobweb'], floor: ['mushroom', 'mushroom_glow', 'mushroom', 'moss_patch'], wall: ['worm'] },
+      { name: 'Krabbelgang', hang: ['cobweb', 'roots_hang'], floor: ['bones', 'puddle', 'moss_patch'], wall: ['worm', 'worm'] },
     ] },
   { rock: 'loam', name: 'Lehmgrube', tint: '150,90,60', tintA: 0.18, sil: '#22140f', shape: 'layers', particle: 'dust', pColor: '220,170,120',
     themes: [
       { name: 'Alte Mine', hang: ['beam', 'lantern'], floor: ['rails', 'minecart', 'barrel_old', 'pickaxe', 'rails'], wall: ['beam', 'lantern'] },
       { name: 'Töpferhöhle', hang: ['roots', 'cobweb'], floor: ['clay_pot', 'candle', 'clay_pot'], wall: ['candle'] },
-      { name: 'Knochenfeld', hang: ['roots', 'cobweb'], floor: ['bones', 'skull', 'fossil_shell'], wall: ['fossil_fish', 'fossil_shell'] },
+      { name: 'Knochenfeld', hang: ['roots', 'cobweb'], floor: ['bones', 'skull', 'fossil_shell', 'bones_pile'], wall: ['fossil_fish', 'fossil_shell'] },
     ] },
   { rock: 'stone', name: 'Tropfsteinhöhle', tint: '70,90,150', tintA: 0.18, sil: '#0f1222', shape: 'drips', particle: 'drip', pColor: '140,200,255',
     themes: [
       { name: 'Tropfsteine', hang: ['stalactite', 'stalactite', 'drip'], floor: ['stalagmite', 'puddle', 'puddle'], wall: [] },
-      { name: 'Glühwürmchen-Grotte', hang: ['glowworms', 'glowworms', 'stalactite'], floor: ['mushroom_big', 'puddle'], wall: ['crystal_small'] },
-      { name: 'Spinnennest', hang: ['web_spider', 'cobweb'], floor: ['skull', 'bones'], wall: ['cobweb'] },
+      { name: 'Glühwürmchen-Grotte', hang: ['glowworms', 'glowworms', 'stalactite'], floor: ['mushroom_big', 'mushroom_glow', 'puddle', 'moss_patch'], wall: ['crystal_small'] },
+      { name: 'Spinnennest', hang: ['web_spider', 'cobweb'], floor: ['skull', 'bones', 'bones_pile'], wall: ['cobweb'] },
       { name: 'Verlassene Mine', hang: ['lantern', 'beam'], floor: ['rails', 'minecart', 'pickaxe'], wall: ['beam'] },
     ] },
   { rock: 'hardstone', name: 'Kristallgrotte', tint: '120,80,200', tintA: 0.2, sil: '#150f26', shape: 'crystals', particle: 'glint', pColor: '190,150,255',
@@ -59,7 +60,7 @@ export const BIOMES: Biome[] = [
   { rock: 'magma', name: 'Magmakammer', tint: '220,80,40', tintA: 0.24, sil: '#1e0a08', shape: 'lava', particle: 'ember', pColor: '255,150,60',
     themes: [
       { name: 'Lavaseen', hang: ['stalactite'], floor: ['lava_pool', 'ember_vent', 'lava_pool'], wall: ['gold_vein'] },
-      { name: 'Aschefeld', hang: ['stalactite'], floor: ['skull', 'bones', 'ember_vent'], wall: [] },
+      { name: 'Aschefeld', hang: ['stalactite'], floor: ['skull', 'bones_pile', 'ember_vent'], wall: [] },
       { name: 'Goldschmelze', hang: ['stalactite'], floor: ['lava_pool', 'gems_teal'], wall: ['gold_vein', 'gold_vein'] },
     ] },
 ];
@@ -70,7 +71,7 @@ export function biomeAt(depth: number): Biome { return BIOMES[biomeIndex(depth)]
 
 /** Leuchtende Deko: Farbe (rgb) und Radius. */
 const GLOW: Record<string, [string, number]> = {
-  lantern: ['255,177,74', 14], candle: ['255,200,120', 12], mushroom: ['63,240,220', 9], mushroom_big: ['255,79,180', 10], shroom: ['63,240,220', 8],
+  lantern: ['255,177,74', 14], candle: ['255,200,120', 12], mushroom: ['63,240,220', 9], mushroom_glow: ['120,255,200', 10], mushroom_big: ['255,79,180', 10], shroom: ['63,240,220', 8],
   crystal_small: ['189,107,255', 9], gems_teal: ['63,240,220', 9], gems_pink: ['255,79,180', 9], crystal_big: ['150,200,255', 11],
   crystal_cluster: ['170,140,255', 11], glowworms: ['196,255,248', 10], gold_vein: ['255,208,77', 9], geode: ['200,120,255', 10],
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
@@ -257,16 +258,7 @@ export class Scenery {
         const gl = GLOW[d.kind];
         if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);
       }
-    if (!lights.length) return;
-    ctx.globalCompositeOperation = 'lighter';
-    for (const [gx, gy, col, r] of lights) {
-      const gr = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-      gr.addColorStop(0, `rgba(${col},0.42)`);
-      gr.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = gr;
-      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    for (const [gx, gy, col, r] of lights) glow(ctx, gx, gy, r, col, 0.42, 'lin');
   }
 
   /** Einmal pro Feld vorgezeichnet: Farbschleier je Biom und große Hintergrund-Silhouetten. */
@@ -286,7 +278,25 @@ export class Scenery {
       x.fillStyle = `rgba(${b.tint},${b.tintA})`;
       x.fillRect(0, r * BLOCK, c.width, BLOCK);
     }
-    // Silhouetten auf einem groben Raster, je Zelle des Rasters mit Zufall verschoben
+    // Biom-Kacheln (64x64, kachelbar) als Rückwand: je Zone eigene Felswand, zwei Varianten gemischt
+    if (hasSheet('biome_bg')) {
+      x.globalCompositeOperation = 'destination-over';
+      for (let ty = 0; ty < c.height; ty += 64)
+        for (let tx = 0; tx < c.width; tx += 64) {
+          const b = biomeAt(f.depth0 + Math.floor((ty + 32) / BLOCK));
+          const h = hash(Math.floor(tx / 64), Math.floor((ty + f.depth0 * BLOCK) / 64), 13);
+          const sprite = `bg_${b.rock}_${1 + (h & 1)}`;
+          if (hasAnim('biome_bg', sprite)) drawSprite(x, 'biome_bg', sprite, 0, tx + 32, ty + 32, { frame: 0 });
+        }
+      // dunkler legen, damit Blöcke und Krümel davor gut lesbar bleiben
+      x.globalCompositeOperation = 'source-atop';
+      x.fillStyle = 'rgba(8,4,18,0.45)';
+      x.fillRect(0, 0, c.width, c.height);
+      x.globalCompositeOperation = 'source-over';
+      B.field = f; B.key = key; B.c = c; B.cols = f.cols; B.rows = f.rows;
+      return c;
+    }
+    // ohne Kacheln: Silhouetten auf einem groben Raster, je Zelle des Rasters mit Zufall verschoben
     const step = 4 * BLOCK;
     for (let gy = 0; gy < f.rows * BLOCK; gy += step)
       for (let gx = 0; gx < c.width; gx += step) {
@@ -294,12 +304,7 @@ export class Scenery {
         if (h % 100 > 45) continue;
         const px = gx + (h >>> 8) % step, py = gy + (h >>> 16) % step;
         const b = biomeAt(f.depth0 + Math.floor(py / BLOCK));
-        const sprite = `bg_${b.rock}_${1 + ((h >>> 4) & 1)}`;
-        if (hasSheet('biome_bg') && hasAnim('biome_bg', sprite)) {
-          x.globalAlpha = 0.55;
-          drawSprite(x, 'biome_bg', sprite, 0, px, py, { flip: (h & 32) > 0 });
-          x.globalAlpha = 1;
-        } else drawSilhouette(x, b, px, py, h);
+        drawSilhouette(x, b, px, py, h);
       }
     B.field = f; B.key = key; B.c = c; B.cols = f.cols; B.rows = f.rows;
     return c;

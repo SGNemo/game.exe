@@ -86,8 +86,8 @@ export function villageStats(L: (id: string) => number): VillageStats {
 }
 
 // ---------------- Häuser: Stil und Stockwerke ----------------
-/** Haus-Stile: a lila Holz, b blauer Stein, c Fachwerk, d Pilzhaus, e Turmhaus. */
-export const HOUSE_STYLES = ['a', 'b', 'c', 'd', 'e'] as const;
+/** Haus-Stile (Sprites aus house_parts): a, b, c Ziegel-Laden, d Fachwerk, e Pilzhaus, f Steinhaus. */
+export const HOUSE_STYLES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
 /** So viele Stockwerke kann ein Haus zusätzlich zum Erdgeschoss bekommen. */
 export const MAX_FLOORS = 4;
 /** Betten pro Stockwerk. */
