@@ -43,6 +43,11 @@ const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: 
 const LOOT_ICON: Record<string, string> = { gold: 'gold', coin: 'gold', shard: 'shard', bomb: 'bomb', laser: 'bomb', treasure: 'chest', ultra: 'ultra' };
 const LOOT_RGB: Record<string, string> = { gold: '255,209,102', coin: '255,209,102', shard: '255,138,208', bomb: '255,140,90', laser: '255,90,216', treasure: '240,208,112', ultra: '255,255,255' };
 
+/** Anteil eines Levels pro Sekunde, solange man richtig feststeckt (0,08 pro Minute = 1 Level in ~12 Min). */
+const STALL_XP = 0.08 / 60;
+/** Erst nach so vielen Sekunden ohne neue Tiefe (normales Graben braucht für einen Meter auch mal ein paar Minuten). */
+export const STALL_XP_AFTER = 600;
+
 export class Rewards {
   orbs: Orb[] = [];
   powers: Power[] = [];
@@ -200,6 +205,12 @@ export class Rewards {
     }
   }
 
+  /**
+   * Runde 9: Steckt man fest (STALL_XP_AFTER s keine neue Tiefe), tröpfelt langsam Spieler-XP (STALL_XP eines
+   * Levels pro Sekunde, ohne XP-Boni). So kommen auch ohne Abbau neue Laden-Stufen, und es gibt keine Sackgasse
+   * "kein Abbau -> kein Level -> keine stärkeren Upgrades -> kein Abbau".
+   */
+  stallXp(dt: number) { this.gainXp(xpNeed(this.g.s.xp.lvl) * STALL_XP * dt); }
   private gainXp(n: number) {
     const s = this.g.s;
     const ups = addXp(s.xp, n);
