@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 tools/__pycache__/
+tools/szenarien/
+tools/szenario-report.md

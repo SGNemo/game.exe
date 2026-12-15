@@ -5,6 +5,7 @@
 // Aufruf:  npm run turbo                         (Standard: klug, billig, faul, oft · 2 Läufe je Spielweise · bis 1. Kernbruch, höchstens 8 h)
 //          npm run turbo -- --hours=20 --seeds=3 --strats=klug,faul --weiter   (--weiter: nach dem Kernbruch weiterspielen)
 //          npm run turbo -- --dt=0.0333           (feine Schritte wie der alte Bot, zum Vergleichen)
+//          npm run turbo -- --start=late1 --hours=3   (ab Test-Szenario statt bei 0, siehe npm run szenario)
 // Bericht: tools/turbo-report.md (oder --out=datei.md)
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
@@ -19,6 +20,13 @@ const STRATS = opt('strats', 'klug,billig,faul,oft').split(',');
 const OUT = opt('out', 'tools/turbo-report.md');
 const PAR = Number(opt('par', String(Math.max(1, cpus().length))));
 const STOP = !flag('weiter');
+// --start=mid (Test-Szenario, src/data/scenarios.ts): alle Läufe starten dort statt bei 0, jeder mit dem Szenario seiner Saat
+const START = opt('start', '');
+if (START) { // Start-Spielstände vorher einmal erspielen (sonst täten es mehrere Läufe derselben Saat gleichzeitig)
+  const { buildScenarios } = await import('./szenario-cache');
+  const [id, sd] = START.split(':');
+  await buildScenarios([id], sd ? [Number(sd)] : Array.from({ length: Number(opt('seeds', '2')) }, (_, i) => i + 1), { log: m => process.stderr.write(m + '\n') });
+}
 
 interface Res {
   strat: string; seed: number; hours: number;
@@ -32,12 +40,13 @@ const jobs = STRATS.flatMap(st => Array.from({ length: SEEDS }, (_, i) => ({ st,
 const results: Res[] = [];
 const fails: string[] = [];
 const t0 = Date.now();
-process.stderr.write(`Turbo: ${jobs.length} Läufe (${STRATS.join(', ')} × ${SEEDS}), ${HOURS} h${STOP ? ' oder bis 1. Kernbruch' : ''}, Schritt ${DT} s, ${PAR} parallel\n`);
+process.stderr.write(`Turbo${START ? ` ab Szenario ${START}` : ''}: ${jobs.length} Läufe (${STRATS.join(', ')} × ${SEEDS}), ${HOURS} h${STOP ? ' oder bis 1. Kernbruch' : ''}, Schritt ${DT} s, ${PAR} parallel\n`);
 
 function run(job: { st: string; seed: number }): Promise<void> {
   return new Promise(done => {
     const args = ['tsx', 'tools/bot.ts', `--strat=${job.st}`, `--hours=${HOURS}`, `--seed=${job.seed}`, `--dt=${DT}`, '--json'];
     if (STOP) args.push('--stopkern');
+    if (START) args.push(`--start=${START.includes(':') ? START : `${START}:${job.seed}`}`);
     const p = spawn(process.execPath, ['--import', 'tsx', ...args.slice(1)], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
     let out = '', err = '';
     p.stdout.on('data', d => (out += d));

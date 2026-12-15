@@ -3,6 +3,8 @@
 // (NaN, negatives Erz), Stillstand (Hardstuck) und misst die Spielzeit bis zu Meilensteinen und 100 %.
 //
 // Aufruf:  npm run bot -- [--strat=klug] [--hours=30] [--seed=1] [--out=verlauf.txt] [--json] [--quiet] [--stopkern] [--full] [--detail]
+//          [--start=mid:2 | --start=stand.json]   (ab Test-Szenario, src/data/scenarios.ts, oder ab Spielstand-Datei)
+//          [--saveat=early,mid,… --savedir=ordner --stopsaved]   (unterwegs Szenarien speichern, tools/szenario-cache.ts)
 //          (--stopkern: nach dem 1. Kernbruch aufhören, --full: nach 100 % weiterspielen, --detail: jeden Kauf und Tipp zeigen)
 // Alle Spielweisen parallel mit Bericht: npm run bot:alle -- [Stunden] [Läufe je Spielweise]
 // Umgebung: DT=Schrittweite (Standard 1/30 s), STUCK_MIN=Minuten ohne Fortschritt bis „Hardstuck“ (Standard 30)
@@ -36,7 +38,7 @@ const mem: Record<string, string> = {};
 for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP', 'PW', 'PR', 'PD']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
 const { newState, serialize } = await import('../src/state');
-const { writeFileSync } = await import('node:fs');
+const { writeFileSync, readFileSync, existsSync, mkdirSync } = await import('node:fs');
 const { checkChallenge } = await import('../src/data/challenges');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
@@ -94,7 +96,26 @@ const strat = STRATS[STRAT];
 if (!strat) { console.error(`Unbekannte Strategie ${STRAT}. Möglich: ${Object.keys(STRATS).join(', ')}`); process.exit(2); }
 
 // ---------- Spiel ----------
-const s: S = newState();
+// --start=mid:2 (Test-Szenario, wird bei Bedarf erst erspielt und zwischengespeichert) oder --start=datei.json
+const START = arg('start', '');
+const { deserialize } = await import('../src/state');
+const SC = await import('../src/data/scenarios');
+async function loadStart(): Promise<S> {
+  let file = START;
+  const ps = SC.parseScenario(START);
+  if (ps) {
+    const C = await import('./szenario-cache');
+    file = C.scenarioFile(ps.sc.id, ps.seed);
+    if (!existsSync(file)) await C.buildScenarios([ps.sc.id], [ps.seed], { log: m => process.stderr.write(m + '\n') });
+    if (!existsSync(file)) { console.error(`Szenario ${START} wurde im Bot-Lauf nicht erreicht (höchstens ${ps.sc.maxHours} h).`); process.exit(3); }
+  }
+  const st = deserialize(readFileSync(file, 'utf8'));
+  if (!st) { console.error(`Spielstand ${file} lässt sich nicht laden.`); process.exit(3); }
+  st.lastSave = Date.now();
+  return st;
+}
+const s: S = START ? await loadStart() : newState();
+const start0 = { gems: s.gemsTotal || 0, depth: s.run.maxDepth, best: Math.max(s.kern.best, s.totals.maxDepth), kern: s.kern.count, lvl: s.xp.lvl, playSec: s.totals.playSec };
 // PACKSRC=1: zählt, woher Packs kommen (Aufrufer-Stelle), Ausgabe am Ende
 const packSrc: Record<string, number> = {};
 if (process.env.PACKSRC) {
@@ -240,6 +261,8 @@ function kernbruch(why: string) {
   const got = P.doKernbruch(s);
   if (got <= 0) return;
   g.restartRun();
+  rateHist.length = 0; rateNext = t + 600; // neue Erz-Rate nach dem Kernbruch (ab 0) ist keine Explosion: 10 min Anlauf
+  dugRun = 0;
   res.kernAt.push(Math.round(t));
   if (res.kernAt.length === 1) res.activeAt.k1 = Math.round(activeT);
   log(`*** KERNBRUCH #${s.kern.count} (${why}): +${got} Kernsplitter · Lauf ${fmtTime(lastKernT ? t - lastKernT : t)} · Rekord ${s.kern.best} m`);
@@ -262,6 +285,14 @@ const res = {
   bugs: [] as string[],
   final: {} as Record<string, unknown>,
   speed: 0,
+  start: START,
+  /** größter Anstieg der Erz-Rate in 10 min (×), wann und in welcher Tiefe */
+  boom: 1, boomAt: 0, boomDepth: 0,
+  /** am Ende: Offline-Erz pro Stunde im Verhältnis zur aktiven Erz-Rate (1 = gleich viel) */
+  offline: 0,
+  gemsPerH: 0,
+  /** gegrabene Meter (alle Läufe zusammen) */
+  dug: 0,
 };
 const DEPTHS = [10, 20, 40, 60, 80, 100, 140, 200, 300, 400, 600, 800, 1000];
 let lastKernT = 0, stuckOpen = false, lastLayer = -1, lastPh = -1, lastLog = 0;
@@ -359,10 +390,29 @@ function sampleClump() {
 }
 
 // ---------- Hauptschleife ----------
+// Szenarien unterwegs speichern (--saveat=alle oder Liste, --savedir=Ordner)
+const SAVEAT = (() => { const v = arg('saveat', ''); if (!v) return []; return v === 'alle' ? SC.SCENARIOS : v.split(',').map(id => SC.SCENARIO_BY_ID[id]).filter(Boolean); })();
+const SAVEDIR = arg('savedir', 'tools/szenarien/hand');
+const savedAt = new Set<string>();
+// Explosions-Messung: größter Anstieg der Erz-Rate in 10 Minuten (Stichprobe jede Minute)
+const rateHist: number[] = [];
+let rateNext = 0;
+let dugRun = s.run.maxDepth;
+function sampleRate() {
+  // gegrabene Meter über alle Läufe (nach dem Kernbruch zählt der neue Lauf wieder ab 0)
+  if (s.run.maxDepth > dugRun) { res.dug += s.run.maxDepth - dugRun; dugRun = s.run.maxDepth; }
+  if (t < rateNext) return;
+  rateNext = t + 60;
+  rateHist.push(Math.max(1e-9, s.oreRate));
+  if (rateHist.length > 10) {
+    const r = rateHist[rateHist.length - 1] / Math.max(1e-9, rateHist[rateHist.length - 11]);
+    if (r > res.boom) { res.boom = r; res.boomAt = Math.round(t); res.boomDepth = s.run.maxDepth; }
+  }
+}
 const t0 = Date.now();
 let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
 let away = false, lastDiag = 0;
-log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}`);
+log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}${START ? `, Start ${START} (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})` : ''}`);
 try {
   while (t < HOURS * 3600) {
     const S = strat.session;
@@ -439,6 +489,17 @@ try {
       checkNumbers();
       trackStall();
       track();
+      if (SAVEAT.length) {
+        for (const sc of SAVEAT) if (!savedAt.has(sc.id) && SC.scenarioReached(s, sc)) {
+          savedAt.add(sc.id); g.saveField(); mkdirSync(SAVEDIR, { recursive: true });
+          writeFileSync(`${SAVEDIR}/${sc.id}-${SEED}.json`, serialize(s));
+          log(`=== Szenario ${sc.id} gespeichert (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})`);
+        }
+        // schon vorbei (z. B. zu früh Kernbruch): nicht mehr erreichbar
+        for (const sc of SAVEAT) if (!savedAt.has(sc.id) && sc.id !== 'end' && s.kern.count > sc.kern) savedAt.add(sc.id);
+        if (flag('stopsaved') && savedAt.size >= SAVEAT.length) break;
+      }
+      sampleRate();
       for (const id of Object.keys(s.curio.found)) if (!curioSeen.has(id)) { curioSeen.add(id); log(`    Kuriosität: ${id} (${fmtTime(t)}, ${s.run.maxDepth} m, Level ${s.xp.lvl})`); }
       if (t - lastLog >= 3600) { lastLog = t; log(`-- ${line()}`); }
       if (process.env.DIAG === '2' && t - lastDiag >= 60) {
@@ -457,11 +518,17 @@ try {
   bug(`Absturz nach ${fmtTime(t)}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`);
 }
 res.active = Math.round(activeT);
+{ // Offline-Tempo am Ende: 1 h weg, so viel Erz wie aktiv in 1 h?
+  const r = computeOffline({ ...s, lastSave: 0 } as S, 3600 * 1000, g.st.offlineCapH, g.st.offlineEff);
+  res.offline = s.oreRate > 0 ? +((r.ore + r.rainValue) / (s.oreRate * 3600)).toFixed(3) : 0; // Regen-Kugeln ohne Brett-Bonus gerechnet
+  res.gemsPerH = +(((s.gemsTotal || 0) - start0.gems) / Math.max(1 / 60, t / 3600)).toFixed(1);
+}
 res.speed = Math.round(t / ((Date.now() - t0) / 1000));
 res.final = {
   t: Math.round(t), depth: s.run.maxDepth, best: Math.max(s.kern.best, s.totals.maxDepth), kern: s.kern.count, lvl: s.xp.lvl, packs: s.packsOpened,
   pct: +(completion(s) * 100).toFixed(1), parts: Object.fromEntries(completionParts(s).map(p => [p.id, +(p.prog * 100).toFixed(0)])),
   krumel: g.krumel.length, ore: s.ore,
+  from: start0,
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
