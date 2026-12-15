@@ -69,7 +69,7 @@ describe('Upgrades und Karten', () => {
     for (const u of UPGRADES) s.upgrades[u.id] = u.max ?? 50;
     for (const c of CARDS) s.cards[c.id] = 5;
     const st = computeStats(s);
-    for (const [k, v] of Object.entries(st)) expect(Number.isFinite(v), k).toBe(true);
+    for (const [k, v] of Object.entries(st).filter(([, v]) => typeof v === 'number')) expect(Number.isFinite(v), k).toBe(true);
   });
 });
 

@@ -1,8 +1,9 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
+import { PLINKO_UPGRADES } from './plinko';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel';
 
 export interface UpgradeDef {
   id: string;
@@ -128,6 +129,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `offline ${pct(0.5 + 0.1 * l)} Tempo` },
   { id: 'dreams', name: 'Lange Träume', group: 'Offline', baseCost: 1500, growth: 2.6, max: 10, unlockOre: 1200,
     effect: l => `offline bis ${4 + 2 * l} Std` },
+  // Plinko-Ausbau (Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat): siehe data/plinko.ts
+  ...PLINKO_UPGRADES,
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));

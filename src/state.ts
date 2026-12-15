@@ -23,6 +23,7 @@ export interface GameState {
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
+  gamble: { tokens: number; spins: number; jackpots: number; best: number }; // Glücksautomat
 }
 
 export function newState(): GameState {
@@ -44,6 +45,7 @@ export function newState(): GameState {
     shardRate: 0,
     lastSave: Date.now(),
     buyMode: 1,
+    gamble: { tokens: 0, spins: 0, jackpots: 0, best: 0 },
   };
 }
 
@@ -62,6 +64,8 @@ export function deserialize(raw: string): GameState | null {
     s.cards = { ...(data.cards || {}) };
     s.ultraUps = { ...(data.ultraUps || {}) };
     s.relics = { ...(data.relics || {}) };
+    const g = data.gamble || {};
+    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
     for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {

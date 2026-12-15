@@ -2,6 +2,7 @@ import { BASE_ORE_TIERS } from './world/field';
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
 import type { GameState } from './state';
 import { packCost } from './data/cards';
+import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 
 export interface Stats {
   krumel: number;        // normale Krümel
@@ -71,6 +72,7 @@ export interface Stats {
   offlineCapH: number;
   oreMult: number;
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
+  plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
 }
 
 export function computeStats(s: GameState): Stats {
@@ -165,6 +167,7 @@ export function computeStats(s: GameState): Stats {
     offlineCapH: 4 + 2 * L('dreams'),
     oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')),
     dps,
+    plinko: computePlinkoStats(s),
   };
 }
 

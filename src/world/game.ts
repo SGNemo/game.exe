@@ -7,7 +7,8 @@ import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
-import { BALL_R, BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
+import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
+import { PlinkoExtras, type Ball, type Peg } from './plinko';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler';
 const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2 };
@@ -33,12 +34,6 @@ interface Krumel {
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
 }
-interface Ball {
-  x: number; y: number; px: number; py: number; vx: number; vy: number;
-  value: number; ore: string; kind: '' | 'gold' | 'bomb' | 'bounce';
-  canSplit: boolean; goldHits: number; bounced: boolean; hits: number;
-}
-interface Peg { x: number; y: number; type: 0 | 1 | 2; lit: number }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite';
 type HudTarget = 'ore' | 'shard' | 'store';
 interface Part {
@@ -74,6 +69,8 @@ export class Game {
   shake = 0;
   hudPulse = { ore: 0, shard: 0, store: 0 };
   banner: { text: string; sub: string; life: number; color: string } | null = null;
+  /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
+  px: PlinkoExtras = new PlinkoExtras(this);
 
   // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
   boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
@@ -164,6 +161,14 @@ export class Game {
     let k = 0;
     for (let g = 0; g < this.st.goldPegs && k < order.length; g++) this.pegs[order[k++]].type = 1;
     for (let g = 0; g < this.st.splitPegs && k < order.length; g++) this.pegs[order[k++]].type = 2;
+    const pp = this.st.plinko;
+    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6]] as const) {
+      for (let g = 0; g < n && k < order.length; g++) {
+        const p = this.pegs[order[k++]];
+        if (type === 5 && p.y > this.boardTop + 12 + (rows - 2) * PEG_DY) { g--; continue; } // Portale nicht ganz unten
+        p.type = type;
+      }
+    }
     this.binTop = this.boardTop + 12 + rows * PEG_DY + 4;
     let count = Math.floor(bw / 26);
     if (count % 2 === 0) count--;
@@ -865,6 +870,13 @@ export class Game {
     this.ring(0, this.boardTop - 24, '#ffe08a', 20);
   }
   get dropping() { return this.dropQueue; }
+  /** Extra-Kugeln (z. B. Gewinn am Glücksautomaten) rollen mit den eingeworfenen ins Brett. */
+  addToDrop(n: number, value: number) {
+    const total = this.dropQueue * this.dropEach + n * value;
+    this.dropQueue += n;
+    this.dropEach = total / this.dropQueue;
+  }
+  emitPack() { this.emit('pack'); }
 
   private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false) {
     const st = this.st;
@@ -879,7 +891,8 @@ export class Game {
     else if (r < st.goldBall + st.bombBall) kind = 'bomb';
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
     const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value, ore, kind, canSplit: true, goldHits: 0, bounced: false, hits: 0 });
+    const sp = this.px.special(kind, value);
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: true, goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0 });
   }
 
   private updateBalls(dt: number) {
@@ -895,8 +908,8 @@ export class Game {
       b.vy = Math.min(b.vy, 420);
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (b.x < this.boardLeft + BALL_R) { b.x = this.boardLeft + BALL_R; b.vx = Math.abs(b.vx) * 0.6; }
-      if (b.x > this.boardRight - BALL_R) { b.x = this.boardRight - BALL_R; b.vx = -Math.abs(b.vx) * 0.6; }
+      if (b.x < this.boardLeft + b.r) { b.x = this.boardLeft + b.r; b.vx = Math.abs(b.vx) * 0.6; }
+      if (b.x > this.boardRight - b.r) { b.x = this.boardRight - b.r; b.vx = -Math.abs(b.vx) * 0.6; }
       if (b.y > pegTop - 10 && b.y < this.binTop) {
         const r0 = Math.round((b.y - pegTop) / PEG_DY);
         for (let r = r0 - 1; r <= r0 + 1; r++) {
@@ -904,7 +917,7 @@ export class Game {
           if (!row) continue;
           for (const p of row) {
             const dx = b.x - p.x, dy = b.y - p.y;
-            const min = PEG_R + BALL_R;
+            const min = PEG_R + b.r;
             const d2 = dx * dx + dy * dy;
             if (d2 >= min * min) continue;
             const d = Math.sqrt(d2) || 0.01;
@@ -929,6 +942,8 @@ export class Game {
                 b.canSplit = false;
                 add.push({ ...b, vx: -b.vx, canSplit: false });
                 this.chips(p.x, p.y, '#9ad7e0', 4);
+              } else if (p.type >= 3) {
+                this.px.pegHit(b, p, add);
               } else if (st.pegBonus > 0 && rnd() < 0.15) {
                 this.chips(p.x, p.y, '#ffe9b0', 1);
               }
@@ -944,7 +959,7 @@ export class Game {
 
   private binMult(k: number) {
     const edge = k === 0 || k === this.binCount - 1;
-    return this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1);
+    return this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1) * this.px.binExtra(k);
   }
 
   private land(b: Ball): boolean {
@@ -956,11 +971,11 @@ export class Game {
       this.boom(b.x, this.binTop, 14, 0.6);
       for (const k of [bin - 1, bin + 1]) if (k >= 0 && k < this.binCount) this.binFlash[k] = 1;
     }
-    const gain = b.value * mult * (1 + st.pegBonus * b.hits);
+    const gain = b.value * mult * (1 + st.pegBonus * b.hits) * this.px.onLand(b, bin);
     this.binFlash[bin] = 1;
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(gain, b.x, this.binTop - 2);
-    const big = this.bins[bin] >= 3;
+    const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     this.float(b.x, this.binTop - 8, '+' + fmt(gain), big ? '#ffe08a' : mult >= 1 ? '#ffffff' : '#a9a6b8', big ? 9 : 7);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
     if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
@@ -977,7 +992,7 @@ export class Game {
   }
 
   // ---------------- Währungen ----------------
-  private addOre(v: number, x: number, y: number) {
+  addOre(v: number, x: number, y: number) {
     this.s.ore += v;
     this.s.totals.ore += v;
     this.rateAcc.ore += v;
@@ -999,6 +1014,7 @@ export class Game {
   /** Klick mit Bildschirm-Koordinaten. Gibt true zurück, wenn der Würfel getroffen wurde. */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.px.click(x, y)) return true;
     const f = this.field;
     if (x < f.left - BLOCK || x > f.left + f.width + BLOCK || y < -BLOCK || y > f.height + BLOCK) return false;
     return this.strike(x, y, false);
@@ -1044,7 +1060,7 @@ export class Game {
 
   // ---------------- Effekte ----------------
   private push(p: Part) { if (this.parts.length < MAX_PARTS) this.parts.push(p); }
-  private chips(x: number, y: number, color: string, n: number) {
+  chips(x: number, y: number, color: string, n: number) {
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 80;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.4 + rnd() * 0.4, max: 0.8, color, size: rnd() < 0.3 ? 2 : 1, grav: 260 });
@@ -1059,7 +1075,7 @@ export class Game {
     this.push({ k: 'smoke', x, y, vx: (rnd() - 0.5) * 10, vy: -12, life: 0.6, max: 0.6, color: 'rgba(200,190,220,', size: 5, grav: 0 });
     this.flash(x, y, '#ffffff', 9);
   }
-  private boom(x: number, y: number, r: number, power: number) {
+  boom(x: number, y: number, r: number, power: number) {
     if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
     this.flash(x, y, '#fff2c8', r * 0.9);
     this.ring(x, y, '#ffb070', r);
@@ -1073,26 +1089,26 @@ export class Game {
     }
     this.shake = Math.max(this.shake, 2 + power * 2);
   }
-  private sparkle(x: number, y: number, n: number) {
+  sparkle(x: number, y: number, n: number) {
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#ffffff' : '#ffe9a0', size: 1, grav: 30 });
     }
   }
-  private confetti(x: number, y: number, n: number) {
+  confetti(x: number, y: number, n: number) {
     const cols = ['#e7a6c8', '#f0d070', '#9ad7e0', '#a0e0a0', '#b6a2e0', '#ffffff'];
     for (let k = 0; k < n; k++) {
       const a = -Math.PI / 2 + (rnd() - 0.5) * 2.4, sp = 80 + rnd() * 180;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1 + rnd(), max: 2, color: cols[k % cols.length], size: 2, grav: 170 });
     }
   }
-  private ring(x: number, y: number, color: string, r: number) {
+  ring(x: number, y: number, color: string, r: number) {
     this.push({ k: 'ring', x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, color, size: r, grav: 0 });
   }
-  private flash(x: number, y: number, color: string, r: number) {
+  flash(x: number, y: number, color: string, r: number) {
     this.push({ k: 'flash', x, y, vx: 0, vy: 0, life: 0.15, max: 0.15, color, size: r, grav: 0 });
   }
-  private float(x: number, y: number, text: string, color: string, size: number) {
+  float(x: number, y: number, text: string, color: string, size: number) {
     if (this.floaters.length > 80) this.floaters.shift();
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size });
   }
@@ -1178,6 +1194,7 @@ export class Game {
     for (const b of ready) this.explode(b.i);
 
     this.updateBalls(dt);
+    this.px.update(dt);
 
     for (const p of this.parts) {
       p.life -= dt;
@@ -1559,6 +1576,7 @@ export class Game {
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
     for (const b of this.balls) light(b.x, b.y, 12, 0.6);
+    for (const [x, y, r, a] of this.px.lights()) light(x, y, r, a);
     for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));
     light(0, (this.boardTop + this.binTop) / 2, Math.max(120, (this.boardRight - this.boardLeft) * 0.6), 0.6);
     for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));
@@ -1919,9 +1937,8 @@ export class Game {
     ctx.fillStyle = this.dropQueue > 0 ? '#ffe08a' : '#5c4f78';
     ctx.fillRect(-20, ty + 5, 40, 2);
     for (const p of this.pegs) {
-      const bonus = this.st.pegBonus > 0 ? 'bonus' : '';
-      const anim = p.type === 1 ? 'gold' : p.type === 2 ? 'split' : bonus ? (p.lit > 0.3 ? 'bonus_lit' : 'bonus') : p.lit > 0.3 ? 'lit' : 'normal';
-      drawSprite(ctx, 'peg', anim, t, p.x, p.y);
+      this.px.pegGlow(ctx, p, t);
+      drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
       if (p.lit > 0.5) {
         ctx.globalAlpha = (p.lit - 0.5) * 0.8;
         ctx.fillStyle = '#fff6d8';
@@ -1964,23 +1981,28 @@ export class Game {
       ctx.fillRect(x0, this.binTop - 6, 1, BIN_H + 6);
       ctx.font = '7px Silkscreen, monospace';
       ctx.fillStyle = hot ? '#ffe08a' : m >= 1 ? `rgb(${neon})` : '#9c94b2';
+      if (this.px.isHot(k)) ctx.fillStyle = '#ffb36a';
       ctx.fillText('×' + fmt(m), x0 + this.binW / 2, this.binTop + (star ? 8 : 13));
       if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + this.binW / 2, this.binTop + 19);
     }
     ctx.fillStyle = '#4a2f78';
     ctx.fillRect(R, this.binTop - 6, 1, BIN_H + 6);
+    this.px.renderBins(ctx, t);
+    this.px.renderFever(ctx, t);
+    this.px.renderSlot(ctx, t);
     for (const b of this.balls) {
       // kurzer Schweif
       const dx = b.x - b.px, dy = b.y - b.py;
       if (dx * dx + dy * dy > 1) {
-        ctx.strokeStyle = b.kind === 'gold' ? 'rgba(240,208,112,0.45)' : 'rgba(255,255,255,0.22)';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = this.px.trailColor(b, t);
+        ctx.lineWidth = b.r * 0.9;
         ctx.beginPath();
         ctx.moveTo(b.x - dx * 2.5, b.y - dy * 2.5);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
       }
-      drawSprite(ctx, 'ball', b.kind || b.ore, t, b.x, b.y, { smooth: true });
+      const d = this.px.ballDraw(b, t);
+      drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
   }
 }
