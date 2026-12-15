@@ -2983,11 +2983,15 @@ export class Game {
     for (let r = 0; r < rows; r++)
       for (let col = 0; col < 8; col++) {
         const fr0 = r - SHAFT_ROWS;
-        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
+        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
+        // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
+        const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
+        if (deep && hasAnim('block', deep)) rock = deep;
         const h = (r * 7919 + col * 104729) >>> 0;
         // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
         const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');
-        const sh2 = bed ? 'shaft_wall' : sheet, an = bed ? 'bedrock' : sheets[sheet]?.animations[rock] ? rock : 'stone';
+        const sh1 = rock.startsWith('deep_') ? 'block' : sheet;
+        const sh2 = bed ? 'shaft_wall' : sh1, an = bed ? 'bedrock' : sheets[sh1]?.animations[rock] ? rock : 'stone';
         const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
         drawSprite(x, sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });

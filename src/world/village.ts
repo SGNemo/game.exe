@@ -406,6 +406,12 @@ export class Village {
     if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
     if (!NEW_KINDS.has(p.kind)) return false;
+    // Runde 10 (Grafik): breite Gebäude (Gewächshaus, Wunschbrunnen, Rathaus) im Sheet env_wide, 48x40, Boden unten
+    if (hasSheet('env_wide') && hasAnim('env_wide', p.kind)) {
+      const anim = p.kind === 'greenhouse' && this.life.fest && hasAnim('env_wide', 'greenhouse_bloom') ? 'greenhouse_bloom' : p.kind;
+      drawSprite(ctx, 'env_wide', anim, t + p.x * 0.01, p.x, -20);
+      return true;
+    }
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
     if (hasSheet('env') && hasAnim('env', p.kind)) {
       drawSprite(ctx, 'env', ring ? 'belltower_ring' : p.kind, t + p.x * 0.01, p.x, -16);

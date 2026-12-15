@@ -1048,9 +1048,151 @@ def add_late(sheets):
     sheets["sky_zeppelin"] = sheet([zeppelin(f) for f in range(4)], 64, 32, {"zeppelin": ([0, 1, 2, 3], 6)})
 
 
+# =========================================================== Dorf: Gewächshaus, Wunschbrunnen, Rathaus (Bestellung Dorf-Thread, PR 81)
+EW, EH = 48, 40   # Sheet env_wide: Boden = unterste Reihe, Mitte x 24
+
+
+def planks(img, x0, y0, x1, y1):
+    rect(img, x0, y0, x1, y1, C("wall"))
+    for y in range(y0 + 2, y1 + 1, 3):
+        rect(img, x0, y, x1, y, C("wall_lo"))
+    rect(img, x0, y0, x0, y1, C("wall_hi"))
+
+
+def greenhouse(f, bloom=False):
+    img = blank(EW, EH)
+    K = OUT
+    # Sockel aus Stein
+    rect(img, 8, 35, 39, 39, K); rect(img, 9, 36, 38, 38, C("stone")); rect(img, 9, 36, 38, 36, C("stone_hi"))
+    # Glaswände und Satteldach (dunkles Türkis, innen Pflanzen)
+    glass, glass_hi = C("#24485a"), C("#3a6e80")
+    rect(img, 9, 20, 38, 34, glass)
+    for x in range(8, 40):
+        top = 20 - min(x - 8, 39 - x) * 10 // 16
+        rect(img, x, top, x, 20, glass)
+    # Pflanzen innen
+    cols = ["pink", "gold", "teal", "clay", "violet_hi"]
+    for k, x in enumerate(range(12, 37, 5)):
+        h = 6 + (k * 7) % 5 + (1 if (f + k) % 4 == 0 else 0)
+        sway = [0, 1, 0, -1][(f + k) % 4] if k % 2 else 0
+        for y in range(34, 34 - h, -1):
+            px(img, x + (sway if y < 34 - h // 2 else 0), y, "moss_lo")
+        px(img, x - 1, 31 - h // 3, "moss"); px(img, x + 1, 30 - h // 3, "moss")
+        bx, by = x + sway, 33 - h
+        if bloom:
+            for (dx, dy) in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+                px(img, bx + dx, by + dy, cols[(k + f) % 5])
+            px(img, bx, by, "white")
+        else:
+            px(img, bx, by, cols[k % 5])
+    # Topfbank
+    rect(img, 10, 33, 37, 34, C("wood"))
+    # Rahmen: Sprossen und Dachkanten
+    for x in (9, 16, 23, 24, 31, 38):
+        rect(img, x, 20, x, 34, C("metal_hi") if x != 24 else C("metal"))
+    rect(img, 8, 20, 39, 20, C("metal_hi"))
+    for x in range(8, 40):
+        top = 20 - min(x - 8, 39 - x) * 10 // 16
+        px(img, x, top, "metal_hi")
+        if x in (16, 31):
+            rect(img, x, top, x, 20, C("metal"))
+    # Tür
+    rect(img, 21, 26, 26, 34, C("#1a3040")); rect(img, 21, 26, 21, 34, C("metal_hi")); rect(img, 26, 26, 26, 34, C("metal_hi"))
+    px(img, 25, 30, "gold")
+    outline(img)
+    # Glanz zieht über das Glas
+    gx = 10 + f * 7
+    for k in range(4):
+        px(img, gx + k, 32 - k * 3, "white", 150); px(img, gx + k + 1, 32 - k * 3, "white", 80)
+    # Wetterfahne
+    px(img, 24, 8, "metal"); px(img, 24, 9, "metal"); rect(img, 24 + (1 if f % 2 else 0), 7, 26 + (1 if f % 2 else 0), 7, C("gold"))
+    return img
+
+
+def wishwell(f):
+    img = blank(EW, EH)
+    # Dach auf zwei Pfosten
+    rect(img, 13, 16, 14, 31, C("wood")); rect(img, 33, 16, 34, 31, C("wood_lo"))
+    for i in range(8):
+        rect(img, 24 - 3 - i * 2, 9 + i, 23 + 3 + i * 2, 9 + i, C("roof2" if i % 2 else "roof2_hi"))
+    rect(img, 9, 17, 38, 17, C("roof2_lo"))
+    # Kurbel mit Seil und Eimer (Eimer wippt)
+    rect(img, 15, 20, 32, 21, C("wood_lo")); px(img, 35, 20, "metal"); px(img, 36, 21, "metal"); px(img, 36, 22, "metal")
+    bob = [0, 1, 2, 1][f]
+    rect(img, 24, 22, 24, 24 + bob, C("pale_lo"))
+    rect(img, 22, 25 + bob, 26, 28 + bob, C("toast")); rect(img, 22, 25 + bob, 26, 25 + bob, C("metal_lo"))
+    # runder Steinrand
+    rect(img, 11, 30, 36, 39, C("stone"))
+    for y in range(30, 40, 3):
+        for x in range(11 + (y // 3 % 2) * 2, 37, 4):
+            px(img, x, y, "stone_lo")
+            rect(img, x + 1, y + 1, x + 3, y + 1, C("stone_lo")) if y + 1 < 40 and (x + y) % 3 == 0 else None
+    rect(img, 10, 29, 37, 30, C("stone_hi"))
+    # Wasser
+    rect(img, 13, 29, 34, 29, C("sky_lo"))
+    for k in range(3):
+        px(img, 15 + (f * 5 + k * 7) % 19, 29, "teal_hi")
+    outline(img)
+    # Münzen davor, eine blinkt
+    for k, x in enumerate((6, 9, 39, 42)):
+        px(img, x, 39, "gold"); px(img, x + 1, 39, "gold_lo")
+    star4(img, [7, 40, 10, 43][f], 37, 1, C("gold_hi"), "white")
+    # Lämpchen am Pfosten
+    px(img, 12, 19, "lamp_hi"); glow_dot(img, 12, 19, 4, "lamp", 70 + 20 * (f % 2))
+    return img
+
+
+def townhall(f):
+    img = blank(EW, EH)
+    K = OUT
+    # Treppe
+    rect(img, 1, 37, 46, 39, C("stone")); rect(img, 1, 37, 46, 37, C("stone_hi"))
+    # Hauswand
+    planks(img, 3, 18, 44, 36)
+    # Säulen
+    for x in (6, 14, 32, 40):
+        rect(img, x, 19, x + 1, 36, C("plaster_hi" if "plaster_hi" in M.PALETTE else "pale_hi"))
+        px(img, x + 1, 19, "pale")
+        rect(img, x - 1, 18, x + 2, 18, C("pale")); rect(img, x - 1, 36, x + 2, 36, C("pale"))
+    # Fenster (warm, flackern leicht)
+    wins = [(9, 22), (35, 22), (18, 22), (27, 22)]
+    for i, (x, y) in enumerate(wins):
+        rect(img, x, y, x + 2, y + 4, C("lamp" if (i + f) % 5 else "lamp_lo"))
+        px(img, x, y, "lamp_hi"); rect(img, x, y + 2, x + 2, y + 2, C("wall_lo"))
+    # Tür mit Bogen
+    rect(img, 21, 28, 26, 36, C("wood_lo")); rect(img, 22, 27, 25, 27, C("wood_lo"))
+    rect(img, 23, 29, 23, 36, C("wood")); px(img, 25, 32, "gold")
+    # Giebel (Dreieck) mit Uhr
+    for i in range(12):
+        rect(img, 24 - 2 - i * 2, 6 + i, 23 + 2 + i * 2, 6 + i, C("roof" if i < 11 else "roof_lo"))
+        px(img, 24 - 2 - i * 2, 6 + i, "roof_hi")
+    rect(img, 1, 17, 46, 17, C("roof_lo"))
+    disc(img, 24, 12, 3.6, "gold")
+    disc(img, 24, 12, 2.6, "pale_hi")
+    a = f / 4 * TAU - math.pi / 2
+    _line(img, 24, 12, round(24 + math.cos(a) * 2), round(12 + math.sin(a) * 2), "outline")
+    px(img, 24, 11, "outline")
+    outline(img)
+    # Fahnen
+    wave = [0, 1, 1, 0][f]
+    for fx, col in ((2, "pink"), (45, "sky")):
+        rect(img, fx, 4, fx, 16, C("metal"))
+        d = 1 if fx < 24 else -4
+        rect(img, fx + d, 4 + wave, fx + d + 3, 5 + wave, C(col))
+        px(img, fx + d + (3 if d > 0 else 0), 6 - wave, col)
+    return img
+
+
+def add_village(sheets):
+    fr = [greenhouse(f) for f in range(4)] + [greenhouse(f, True) for f in range(4)] + [wishwell(f) for f in range(4)] + [townhall(f) for f in range(4)]
+    sheets["env_wide"] = sheet(fr, EW, EH, {"greenhouse": ([0, 1, 2, 3], 2), "greenhouse_bloom": ([4, 5, 6, 7], 4),
+                                            "wishwell": ([8, 9, 10, 11], 3), "townhall": ([12, 13, 14, 15], 1)})
+
+
 # =========================================================== Einstieg
 def add_round13(sheets):
     add_deep_blocks(sheets)
     add_caves(sheets)
     add_animals(sheets)
     add_late(sheets)
+    add_village(sheets)

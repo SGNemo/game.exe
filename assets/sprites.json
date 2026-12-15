@@ -81134,6 +81134,50 @@
           "fps": 6
         }
       }
+    },
+    "env_wide": {
+      "file": "sprites/env_wide.png",
+      "frameW": 48,
+      "frameH": 40,
+      "frames": 16,
+      "animations": {
+        "greenhouse": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 2
+        },
+        "greenhouse_bloom": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 4
+        },
+        "wishwell": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 3
+        },
+        "townhall": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 1
+        }
+      }
     }
   },
   "workers": {
