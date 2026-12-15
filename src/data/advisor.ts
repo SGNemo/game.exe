@@ -5,7 +5,7 @@ import { computeStats, type Stats } from '../stats';
 import { capOf, costMult, hardMax, isVisible, levelCost, memOf, UPGRADES, type UpgradeDef } from './upgrades';
 
 /** Wie stark ist der Schwarm gerade? Schaden pro Sekunde. */
-export const dmgScore = (st: Stats) => st.dps + st.autoClicks * st.clickDmg;
+export const dmgScore = (st: Stats) => st.dps; // Runde 5: keine Klick-Upgrades mehr
 /** Wie hart darf ein Block höchstens sein (ein normaler Krümel, mit Krit und Schmiede)? */
 export const reachScore = (st: Stats) => st.dmg * st.critMult * st.hardReach;
 /** Wie viel Erz bringt ein Block (Wert, Erz-Multiplikator, Fächer)? */
@@ -38,7 +38,8 @@ export function rankUpgrades(s: GameState, metric: Metric = totalScore, base?: S
     s.upgrades[u.id] = lvl + 1;
     let v = b;
     try { v = metric(computeStats(s)); } finally { if (lvl) s.upgrades[u.id] = lvl; else delete s.upgrades[u.id]; }
-    const gain = b > 0 && isFinite(v) ? Math.max(0, v / b - 1) : 0;
+    // Runde 5: ohne Krümel ist alles 0, dann zählt jedes Upgrade, das überhaupt etwas bringt (z. B. der erste Krümel)
+    const gain = !isFinite(v) ? 0 : b > 0 ? Math.max(0, v / b - 1) : v > 0 ? 100 : 0;
     out.push({ u, cost, gain, ratio: gain / Math.max(1, cost) });
   }
   out.sort((a, b2) => b2.ratio - a.ratio || a.cost - b2.cost);
