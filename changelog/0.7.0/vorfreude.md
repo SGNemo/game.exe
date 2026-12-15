@@ -7,3 +7,4 @@
 - Erreicht dein Erz eine neue Marke (1K, 10K, 100K …), hüpft der Zähler und funkelt.
 - Meilensteine und jedes 5. Level zünden ein kleines Pixel-Feuerwerk über dem Spielfeld (folgt dem Regler „Effekte“).
 - Level-Zahl, Pack-Zähler und Erfolge-Knopf hüpfen kurz, wenn sie steigen.
+- Die Vorschau hat kleine Pixel-Icons, und neue Ausbau-Stufen tragen ein farbiges Stufen-Schild (II Silber, III Gold …) mit umlaufendem Goldglanz am Bild.
