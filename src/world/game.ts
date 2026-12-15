@@ -8,6 +8,7 @@ import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
+import { glow } from './glow';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { Village, type EnvProp } from './village';
 
@@ -225,6 +226,17 @@ export class Game {
   setView(w: number, h: number) {
     this.viewW = w; this.viewH = h;
   }
+  /** Zusätzliche Ebenen über dem Spielfeld: Dunkelheit (halbe Auflösung, vom Browser hochskaliert) und Zahlen/Banner. */
+  layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null } = { dark: null, fx: null };
+  /** Schriftgröße der Bildschirm-Texte (folgt der UI-Größe). */
+  uiScale = 1;
+  /** Sichtbarer Weltausschnitt dieses Bildes (für das Weglassen von Unsichtbarem). */
+  view = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  inView(x: number, y: number, m = 0) {
+    const v = this.view;
+    return x + m >= v.x0 && x - m <= v.x1 && y + m >= v.y0 && y - m <= v.y1;
+  }
+  private fxDirty = false;
   /** Wo die Kamera „hingehört“: innerhalb der Spielwelt (bei kleinem Zoom mittig). */
   private softCam(): [number, number] {
     const b = this.bounds();
@@ -1508,12 +1520,12 @@ export class Game {
   /** ctx ist auf CSS-Pixel skaliert (devicePixelRatio schon eingerechnet). */
   render(ctx: CanvasRenderingContext2D) {
     const t = this.time, W = this.viewW, H = this.viewH;
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#1c1033');
-    g.addColorStop(0.6, '#0e0819');
-    g.addColorStop(1, '#07040d');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    // Hintergrund-Verlauf und Vignette macht CSS (#stage), hier nur leeren
+    ctx.clearRect(0, 0, W, H);
+    {
+      const hw = W / 2 / this.zoom + 24, hh = H / 2 / this.zoom + 24;
+      this.view = { x0: this.camX - hw, y0: this.camY - hh, x1: this.camX + hw, y1: this.camY + hh };
+    }
     // schwebender Staub (lila/pink), langsam
     for (const s of this.stars) {
       const yy = ((s.y * H - t * (4 + s.p)) % H + H) % H;
@@ -1531,10 +1543,11 @@ export class Game {
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
-    this.renderBoard(ctx);
+    if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
 
     for (const k of this.krumel) {
       if (k.mode === 'sleep') continue; // schläft im Haus
+      if (!this.inView(k.x, k.y, 24)) continue;
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const sh = sheets[WORKERS[k.kind].sheet];
       if (k.rest <= 0) k.placing = false;
@@ -1620,13 +1633,25 @@ export class Game {
     }
     ctx.restore();
     this.renderDark(ctx);
+    this.renderFx(ctx);
+  }
 
-    // Zahlen und Banner in Bildschirmgröße
+  /** Zahlen und Banner in Bildschirmgröße, auf eigener Ebene über der Dunkelheit. */
+  private renderFx(main: CanvasRenderingContext2D) {
+    const W = this.viewW, H = this.viewH;
+    const ctx = this.layers.fx ?? main;
+    if (ctx !== main) {
+      if (!this.floaters.length && !this.banner && !this.fxDirty) return;
+      ctx.clearRect(0, 0, W, H);
+      this.fxDirty = this.floaters.length > 0 || !!this.banner;
+    }
+    const ui = this.uiScale;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fs = clamp(this.zoom * 0.9, 1.4, 2.6);
+    const fs = clamp(this.zoom * 0.9, 1.4, 2.6) * Math.max(1, ui * 0.8);
     for (const fl of this.floaters) {
       const [x, y] = this.toScreen(fl.x, fl.y);
+      if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
       ctx.globalAlpha = Math.min(1, fl.life * 2);
       ctx.font = `${Math.round(fl.size * fs)}px Silkscreen, monospace`;
       ctx.lineWidth = 3;
@@ -1642,10 +1667,10 @@ export class Game {
       const y = clamp(by, 90, H - 90);
       ctx.globalAlpha = clamp(Math.min(b.life * 2, (3.2 - b.life) * 5), 0, 1);
       ctx.fillStyle = 'rgba(16,12,24,0.78)';
-      ctx.fillRect(0, y - 40, W, 74);
-      const sc = 1 + Math.max(0, b.life - 2.8) * 1.2;
+      ctx.fillRect(0, y - 40 * ui, W, 74 * ui);
+      const sc = (1 + Math.max(0, b.life - 2.8) * 1.2) * ui;
       ctx.save();
-      ctx.translate(W / 2, y - 10);
+      ctx.translate(W / 2, y - 10 * ui);
       ctx.scale(sc, sc);
       ctx.font = '30px Silkscreen, monospace';
       ctx.lineWidth = 5;
@@ -1654,9 +1679,9 @@ export class Game {
       ctx.fillStyle = b.color;
       ctx.fillText(b.text, 0, 0);
       ctx.restore();
-      ctx.font = '16px "Pixelify Sans", sans-serif';
+      ctx.font = `${Math.round(16 * ui)}px "Pixelify Sans", sans-serif`;
       ctx.fillStyle = '#e8e2f2';
-      ctx.fillText(b.sub, W / 2, y + 20);
+      ctx.fillText(b.sub, W / 2, y + 20 * ui);
       ctx.globalAlpha = 1;
     }
   }
@@ -1681,7 +1706,11 @@ export class Game {
     const nGigaCrack = hasSheet('block_giga_crack') ? sheets.block_giga_crack.animations.crack?.frames.length ?? 3 : nCrack;
     const crackOf = (fr: number, n: number) => (fr < 0.85 ? Math.min(n - 1, Math.floor(((0.85 - fr) / 0.85) * n)) : -1);
     const glows: [number, number, string, number][] = [];
-    for (let i = 0; i < f.hp.length; i++) {
+    // nur sichtbare Zellen zeichnen (+1 Rand für 2x2-Giga-Blöcke)
+    const v = this.view;
+    const c0 = clamp(Math.floor((v.x0 - f.left) / BLOCK) - 1, 0, f.cols - 1), c1 = clamp(Math.ceil((v.x1 - f.left) / BLOCK), 0, f.cols - 1);
+    const r0 = clamp(Math.floor(v.y0 / BLOCK) - 1, 0, f.rows - 1), r1 = clamp(Math.ceil(v.y1 / BLOCK) + 1, 0, f.rows - 1);
+    for (let row = r0; row <= r1; row++) for (let i = row * f.cols + c0, ie = row * f.cols + c1; i <= ie; i++) {
       if (!f.isAlive(i) || !f.built(i)) continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2;
       const y = f.y(i) * BLOCK + BLOCK / 2;
@@ -1770,16 +1799,7 @@ export class Game {
     ctx.fillStyle = dg;
     ctx.fillRect(f.left, 0, f.width, f.height);
     // Leuchten (additiv)
-    ctx.globalCompositeOperation = 'lighter';
-    for (const [gx, gy, col, r] of glows) {
-      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-      g.addColorStop(0, `rgba(${col},0.55)`);
-      g.addColorStop(0.4, `rgba(${col},0.22)`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    for (const [gx, gy, col, r] of glows) glow(ctx, gx, gy, r, col, 0.55);
     // Aufbau-Kante leuchtet
     if (f.appear < 1) {
       const yy = f.height * (1 - f.appear);
@@ -1807,7 +1827,7 @@ export class Game {
       this.lightCv = c;
     }
     const dpr = ctx.getTransform().a || 1;
-    if (!this.darkCv) this.darkCv = document.createElement('canvas');
+    if (!this.darkCv) this.darkCv = this.layers.dark ?? document.createElement('canvas');
     const dc = this.darkCv;
     const pw = Math.ceil(W / 2), ph = Math.ceil(H / 2); // halbe Auflösung reicht für weiches Licht
     if (dc.width !== pw || dc.height !== ph) { dc.width = pw; dc.height = ph; }
@@ -1849,6 +1869,8 @@ export class Game {
     for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));
     for (const l of this.lasers) { light(l.x, l.y, 120, Math.min(1, l.life * 2)); }
     d.globalAlpha = 1;
+    // eigene Ebene: der Browser skaliert sie beim Zusammensetzen hoch (Vignette kommt per CSS)
+    if (dc === this.layers.dark) return;
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
@@ -1972,30 +1994,15 @@ export class Game {
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
         ctx.fillStyle = '#ffd36a'; ctx.fillRect(p.x - 1, -1 - h * 0.6, 2, h * 0.6);
       }
-      const glow = p.kind === 'lamp' ? [p.x, -22, 22] : p.kind === 'campfire' ? [p.x, -6, 30] : p.kind === 'smithy' ? [p.x + 8, -9, 16] : null;
-      if (glow) {
-        ctx.globalCompositeOperation = 'lighter';
-        const r = glow[2] + Math.sin(t * 7 + p.x) * 1.5;
-        const g = ctx.createRadialGradient(glow[0], glow[1], 0, glow[0], glow[1], r);
-        g.addColorStop(0, 'rgba(255,170,90,0.45)');
-        g.addColorStop(1, 'rgba(255,120,180,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(glow[0] - r, glow[1] - r, r * 2, r * 2);
-        ctx.globalCompositeOperation = 'source-over';
-      }
+      const gl = p.kind === 'lamp' ? [p.x, -22, 22] : p.kind === 'campfire' ? [p.x, -6, 30] : p.kind === 'smithy' ? [p.x + 8, -9, 16] : null;
+      if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
     }
     this.village.renderLife(ctx, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
       if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, -38);
       else if (rnd() < 0.02) this.float(h.x + 6, GROUND_Y - 30, 'z', '#b9a7e8', 6);
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(h.x - 6, -14, 0, h.x - 6, -14, 14);
-      g.addColorStop(0, `rgba(255,200,120,${0.45 + 0.1 * Math.sin(t * 2 + h.x)})`);
-      g.addColorStop(1, 'rgba(255,160,120,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(h.x - 20, -28, 28, 28);
-      ctx.globalCompositeOperation = 'source-over';
+      glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
   }
@@ -2119,15 +2126,7 @@ export class Game {
       }
     }
     if (!lights.length) return;
-    ctx.globalCompositeOperation = 'lighter';
-    for (const [gx, gy, col, r] of lights) {
-      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
-      g.addColorStop(0, `rgba(${col},0.45)`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    for (const [gx, gy, col, r] of lights) if (this.inView(gx, gy, r)) glow(ctx, gx, gy, r, col, 0.45, 'lin');
   }
 
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
@@ -2154,15 +2153,8 @@ export class Game {
     const own = hasSheet('torch');
     for (const [x, y] of this.torchSpots()) {
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
-      ctx.globalCompositeOperation = 'lighter';
-      const r = 26 + fl * 3;
-      const g = ctx.createRadialGradient(x, y - 4, 0, x, y - 4, r);
-      g.addColorStop(0, 'rgba(255,170,90,0.35)');
-      g.addColorStop(0.5, 'rgba(200,90,160,0.12)');
-      g.addColorStop(1, 'rgba(120,60,200,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r, y - 4 - r, r * 2, r * 2);
-      ctx.globalCompositeOperation = 'source-over';
+      if (!this.inView(x, y, 32)) continue;
+      glow(ctx, x, y - 4, 26 + fl * 3, '240,140,120', 0.35);
       if (own) { drawSprite(ctx, 'torch', 'burn', t, x, y); continue; }
       ctx.fillStyle = '#4a3328';
       ctx.fillRect(x - 1, y - 1, 2, 7);
@@ -2196,6 +2188,7 @@ export class Game {
     ctx.fillStyle = this.dropQueue > 0 ? '#ffe08a' : '#5c4f78';
     ctx.fillRect(-20, ty + 5, 40, 2);
     for (const p of this.pegs) {
+      if (!this.inView(p.x, p.y, 10)) continue;
       this.px.pegGlow(ctx, p, t);
       drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
       if (p.lit > 0.5) {

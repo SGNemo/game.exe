@@ -12,12 +12,16 @@
 <body>
 <main id="stage">
   <canvas id="game" aria-label="Spielfeld: Blockfeld und Nagelbrett"></canvas>
+  <canvas id="dark" aria-hidden="true"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
   <div id="hud">
     <div class="res ore"><span class="ico" id="ico-ore"></span><b id="ore">0</b><small id="rate">0/s</small></div>
     <div class="res shard"><span class="ico" id="ico-shard"></span><span id="shardtxt">0 / 10</span><span class="bar"><i id="shardbar"></i></span></div>
     <div class="row">
       <button id="btn-packs" class="big"><span class="ico" id="ico-pack"></span>Packs<em id="packcount" hidden>0</em></button>
-      <button id="btn-treasure" class="big"><span class="ico" id="ico-ultra"></span>Schätze<em id="ultracount" hidden>0</em></button>
+      <button id="btn-treasure" class="big"><span class="ico" id="ico-relic"></span>Schätze</button>
+      <button id="btn-ultra" class="big"><span class="ico" id="ico-ultra"></span>Ultra<em id="ultracount" hidden>0</em></button>
     </div>
   </div>
   <div id="topright">
