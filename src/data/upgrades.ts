@@ -14,6 +14,7 @@ import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './vi
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
+import { playerLevel, shopLevel, tierCap } from './shop';
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
 
@@ -224,7 +225,8 @@ export function capOf(s: GameState, u: UpgradeDef): number {
 }
 /** Echte Höchststufe (nicht die weiche Tiefen-Grenze): max des Upgrades, bei Stockwerken je Haus. */
 export function hardMax(s: GameState, u: UpgradeDef): number {
-  const max = u.max ?? Infinity;
+  // Ausbau-Stufen (Runde 6): die Höchststufe wächst mit dem Spieler-Level (data/shop.ts)
+  const max = Math.min(u.max ?? Infinity, tierCap(s, u.id));
   return u.id === 'floors' ? Math.min(max, MAX_FLOORS * (s.upgrades.house || 0)) : max;
 }
 
@@ -276,7 +278,8 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 /** Sichtbar in der Upgrade-Leiste? */
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
   return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && (!u.needDepth || (s.run?.maxDepth || 0) >= u.needDepth || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
-    && groupUnlocked(s, u.group);
+    && groupUnlocked(s, u.group)
+    && (playerLevel(s) >= shopLevel(u.id) || (s.upgrades[u.id] || 0) > 0);
 }
 
 /** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */
