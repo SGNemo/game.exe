@@ -58,6 +58,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 
 ## Code-Struktur
 
+- `src/ui/menu.ts` (+ `menu.css`): Hauptmenü vor dem Spielstart (Pixel-Szene, Weiterspielen/Neues Spiel mit Sicherung `kruemelbruch-backup`, Ruhmeshalle, Einstellungen, Was ist neu). `main.ts` wartet auf `showMainMenu()`.
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
 - `src/version.ts`: Versionsnummer (aus `package.json` + Build-Zeit, von `vite.config.ts` eingesetzt), Update-Hinweis über `version.json`, Cache-Schutz (`bust()` für Sprites, `_headers` für Cloudflare). Pro Runde die Version in `package.json` hochzählen (Runde 4 = 0.4.0, Runde 5 = 0.5.0).

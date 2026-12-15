@@ -40,6 +40,12 @@ Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wi
 - Härte: bis 40 m 1,21 je Meter, 40–80 m 1,1727 – bei 80 m genau so hart wie vorher, Mid/Late unverändert.
 - Bot (je 1 Lauf): klug 40 m nach ~1 h, 56 m nach ~2–2,5 h (vorher 40 m nach ~40 min, 48 m nach 1 h, Explosion ab ~1,5 h); faul 40 m nach ~1,5–2 h. Kein Stillstand bis 3,5 h.
 - Ideen dazu: Feld-Wachstum als kleine Animation (neue Spalten „wachsen“ an), Kugel-Bündel sichtbar (drei kleine Kugeln verschmelzen im Trichter), Zuschauer-Bonus-Anzeige („Krümel geben Gas, weil du zuschaust“), Trichter als Belohnung für ein Ziel statt im Laden, AFK-Grenze in den Einstellungen.
+## Runde 9: Hauptmenü und Pack-Fenster (fertig, v0.9.0)
+
+- Hauptmenü (Wunsch der Person: „aktuell startet das Spiel direkt“): `src/ui/menu.ts` + `menu.css`. `main.ts` wartet nach `loadAssets()` auf `showMainMenu(save)` und startet erst dann. Szene im eigenen Canvas (Pixel-Größe ≈ 270 Szenen-Pixel hoch): Sterne, Sternschnuppe, Mond, Wolken, Berge und Dorf-Hügel in Parallaxe, Dorfplatz mit Häusern, Laterne, Lagerfeuer, schlafendem Krümel, spazierenden Krümeln, Glühwürmchen; darunter der aufgeschnittene Würfel mit drei grabenden Krümeln (Block bricht, Funken, wächst nach). Mit Ruhmeshalle-Einträgen steht die Ruhmeshalle am Dorfrand.
+- Knöpfe: Weiterspielen (Karte mit Level, Tiefe, Spielzeit, Kernbrüchen, „zuletzt vor …“), Neues Spiel (Bestätigung, Code kopieren, alter Stand landet in `kruemelbruch-backup`, „Alten Spielstand zurückholen“ im Menü), Ruhmeshalle (startet das Spiel und öffnet die Halle, sobald andere Fenster zu sind), Einstellungen (Ton, Lautstärken, UI-Größe, Effekte), Was ist neu, Vollbild. Enter = Weiterspielen. Musik startet im Menü mit dem ersten Klick, das laufende Stück steht unten rechts. Im Spiel: Einstellungen → „Hauptmenü“.
+- Fehler behoben: Klick auf Packs öffnete das Fenster an der alten Scroll-Stelle (unten im Album). `openModal`/`closeModal` setzen die Scroll-Stelle zurück.
+- Ideen dazu: Menü-Szene passend zur Tageszeit/Wetter des Spielstands; eigene Krümel (Skins, Helden, Tiere) im Menü zeigen; mehrere Spielstände (Plätze 1–3); Menü-Titel-Musik als eigenes Stück; „Direkt weiterspielen“-Schalter für Tester; Jahreszeiten-Deko im Menü.
 
 ## Runde 8: Kernbruch-Rückblick, Automatik-Stufen, Ruhmeshalle (fertig, v0.8.0)
 
