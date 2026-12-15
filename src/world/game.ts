@@ -13,6 +13,7 @@ import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
+import { CAMP_HOUSE } from './expedition2';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
@@ -674,7 +675,7 @@ export class Game {
     const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
     this.retargetBudget = 40;
     let sleeping = 0;
-    for (const k of this.krumel) if (k.mode === 'tobed' || k.mode === 'sleep') sleeping += k.weight;
+    for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
@@ -691,6 +692,7 @@ export class Game {
           const h = this.houses[k.house];
           if (h) { h.used--; k.x = h.x; }
           k.y = GROUND_Y - 8;
+          if (k.house === CAMP_HOUSE) this.expedition.plus.wakeCamp(k); // Basislager unten im Schacht
           k.house = -1; k.mode = 'work';
           k.energy = (110 + rnd() * 70) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
           k.rested = 60; k.warm = st.warmDur;
@@ -724,6 +726,7 @@ export class Game {
       }
       if (k.target >= 0 && k.rest <= 0 && (k.energy -= dt) <= 0) {
         k.mining = false;
+        if (this.expedition.plus.toCamp(k)) continue; // Basislager: gleich unten schlafen
         if (st.beds - sleeping >= k.weight * 0.5 && this.houses.length && f.appear >= 1) {
           // freies Bett: ab nach Hause schlafen
           let hi = 0;
@@ -1806,7 +1809,7 @@ export class Game {
     const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
     const i = f.indexAt(x, y);
-    if (this.blocks.hint(i)) { this.userActed(); return true; }
+    if (this.blocks.hint(i) || this.expedition.plus.hint(i)) { this.userActed(); return true; }
     const msg = this.build.toggleMark(i);
     if (msg) this.float(x, y - 10, msg, '#ff9ad0', 6);
     if (i >= 0 && f.marks.includes(f.anchor(i))) this.s.totals.clicks++; // zählt gesetzte Markierungen

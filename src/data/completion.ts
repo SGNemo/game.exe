@@ -8,6 +8,7 @@ import { KERN_UPS } from './progress';
 import { RELICS } from './treasure';
 import { ANIMALS, friendLevel } from './zoo';
 import { ACHIEVEMENTS } from './achievements';
+import { GOALS } from './expedition';
 
 export interface CompletionPart {
   id: string;
@@ -29,6 +30,7 @@ export const COMPLETE = {
   playerLevel: 60,  // Spieler-Level
   animalLevel: 3,   // jedes Tier im Tiergarten auf Freundschaft 3 (6 befreit)
   achShare: 0.8,    // 80 % aller Erfolge
+  goals: 3,         // jedes Expeditions-Ziel 3-mal entdeckt
 };
 
 const clamp01 = (v: number) => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -49,6 +51,8 @@ export const COMPLETION_PARTS: CompletionPart[] = [
     prog: s => avg(ANIMALS.map(a => clamp01(friendLevel(s.zoo?.animals[a.id] || 0) / COMPLETE.animalLevel))) },
   { id: 'ach', name: 'Erfolge', weight: 1, goal: `${Math.round(COMPLETE.achShare * 100)} % der Erfolge`,
     prog: s => clamp01(Object.keys(s.ach || {}).length / (ACHIEVEMENTS.length * COMPLETE.achShare)) },
+  { id: 'expedition', name: 'Expedition', weight: 0.5, goal: `alle ${GOALS.length} Expeditions-Ziele je ${COMPLETE.goals}-mal entdeckt`,
+    prog: s => avg(GOALS.map(g => clamp01((s.expLog?.[g.id] || 0) / COMPLETE.goals))) },
   { id: 'level', name: 'Spieler-Level', weight: 1, goal: `Level ${COMPLETE.playerLevel}`, prog: s => clamp01((s.xp?.lvl ?? 1) / COMPLETE.playerLevel) },
 ];
 

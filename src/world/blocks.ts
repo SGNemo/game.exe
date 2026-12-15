@@ -57,7 +57,7 @@ export class BlockFx {
   /** Spieler klickt/markiert einen Block: bei gesperrten kurz sagen, was fehlt. true = Hinweis gezeigt. */
   hint(i: number): boolean {
     const g = this.g, f = g.field;
-    if (i < 0 || !f.isAlive(i) || !f.isLocked(i)) return false;
+    if (i < 0 || !f.isAlive(i) || !f.isLocked(i) || !f.kindOf(i)) return false; // Taschen: siehe expedition.hint
     const def = BLOCK_KINDS[f.kindOf(i) as BlockKind];
     const [x, y] = f.center(i);
     g.float(x, y - 10, def.hint, FC.bad, 6);
