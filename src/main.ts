@@ -1,4 +1,5 @@
 import { isMuted, isMusicOn, setMuted, setMusic, unlockAudio } from './sfx';
+import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
@@ -11,6 +12,7 @@ import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, setCinema, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
+import { RewardHud } from './ui/rewards';
 import { Game } from './world/game';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,6 +20,7 @@ const OFFLINE_MIN_SEC = 60;
 
 let game: Game;
 let panel: UpgradePanel;
+let rewardHud: RewardHud;
 let resetting = false;
 
 function applyOffline(s: GameState, now: number) {
@@ -55,7 +58,8 @@ function settings(refit: () => void, res: AutoRes) {
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
-    <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
+    <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
+    <p>${TRACKS.length} ruhige Lo-Fi-Stücke laufen endlos und gehen nahtlos ineinander über. Rausgezoomt hörst du mehr Musik, reingezoomt die Krümel bei der Arbeit.</p>
     <h3>Kino-Modus</h3>
     <p>Wenn du nichts anfasst, folgt die Kamera nach einer Weile zufälligen Krümeln. Jede Bewegung, Taste oder jeder Kauf beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
@@ -89,6 +93,7 @@ function settings(refit: () => void, res: AutoRes) {
     setMusic(!isMusicOn());
     $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
   });
+  $('skip').addEventListener('click', () => { skipTrack(); $('track').textContent = 'Wechselt gleich …'; });
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
@@ -152,6 +157,7 @@ async function start() {
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   panel = new UpgradePanel(game);
+  rewardHud = new RewardHud(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
     openModal(`
@@ -196,6 +202,7 @@ async function start() {
     game.hudTargets.ore = center($('ore'));
     game.hudTargets.shard = center($('shardtxt'));
     game.hudTargets.store = center($('drop'));
+    game.rewards.hudXp = rewardHud.target();
   }
   window.addEventListener('resize', fit);
   fit();
@@ -317,6 +324,7 @@ async function start() {
     if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
     if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }
     updateGoals(game);
+    rewardHud.update();
     panel.update();
   }
 

@@ -384,3 +384,27 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 /* Fundstücke mit Seltenheit */
 .card.relic .cr { font-size: 12px; }
 .fxburst { position: fixed; pointer-events: none; z-index: 13; image-rendering: pixelated; mix-blend-mode: screen; }
+
+/* ---- Belohnungen: Level-Leiste, Powerups, Meldungen (ui/rewards.ts) ---- */
+.res.xp { font: 13px Silkscreen, monospace; color: #7aff9a; transition: transform .1s; }
+.res.xp .lv { color: #c8ffd4; }
+.res.xp .lv b { font-size: 20px; color: #7aff9a; }
+.res.xp.pulse { transform: scale(1.04); }
+.res.xp small { color: #a8d8b0; }
+.bar.xpbar { width: 110px; }
+.bar.xpbar i { background: repeating-linear-gradient(90deg, #3ad86a 0 6px, #9affb4 6px 8px); }
+.boosts { display: grid; gap: 4px; pointer-events: none; }
+.boost { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; min-width: 190px; background: rgba(12,7,22,.88); border: 2px solid var(--c); padding: 3px 8px; font: 12px Silkscreen, monospace; color: var(--c); box-shadow: 0 0 10px -2px var(--c); animation: boostin .35s steps(4); }
+.boost .tm { color: #fff; }
+.boost .fl { grid-column: 1 / span 2; height: 4px; background: #0c0912; }
+.boost .fl i { display: block; height: 100%; background: var(--c); transition: width .2s linear; }
+.boost.mega { animation: boostin .35s steps(4), megapulse 0.8s steps(2) infinite; }
+.boost.ending { animation: blink .5s steps(2) infinite; }
+@keyframes boostin { from { transform: translateX(-40px); opacity: 0; } }
+@keyframes megapulse { 50% { box-shadow: 0 0 18px 2px var(--c); } }
+#toasts { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none; zoom: var(--ui); z-index: 5; }
+.toast { background: rgba(14,9,26,.92); border: 2px solid var(--c); box-shadow: 0 0 16px -4px var(--c), 3px 3px 0 #000; padding: 6px 16px; text-align: center; animation: toastin .4s cubic-bezier(.2,1.6,.4,1); transition: opacity .5s, transform .5s; }
+.toast b { display: block; font: 18px Silkscreen, monospace; color: var(--c); text-shadow: 2px 2px 0 #000; }
+.toast small { font: 13px "Pixelify Sans", sans-serif; color: #e8e2f2; }
+.toast.out { opacity: 0; transform: translateY(-12px); }
+@keyframes toastin { from { transform: scale(.4) translateY(-20px); opacity: 0; } }

@@ -9,6 +9,7 @@ import { aoeStats, type AoeStats } from './data/aoe';
 import { buildStats, type BuildStats } from './data/build';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
+import { rewardStats, type RewardStats } from './data/rewards';
 import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
 
 /** So viele (Volltreffer-)Bisse darf ein Block höchstens brauchen, sonst ist er „zu hart“. */
@@ -121,6 +122,7 @@ export interface Stats {
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
   monster: MonsterStats; // Monster und Friedhof
+  rewards: RewardStats;  // Powerups, Teamwork, Krümel- und Spieler-XP
 }
 
 export function computeStats(s: GameState): Stats {
@@ -274,6 +276,7 @@ export function computeStats(s: GameState): Stats {
     plinko: computePlinkoStats(s),
     village: vs,
     monster: ms,
+    rewards: rewardStats(L),
   };
 }
 

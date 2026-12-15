@@ -18,6 +18,7 @@ import { Builder } from './build';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
+import { Rewards } from './rewards';
 
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
@@ -138,6 +139,8 @@ export class Game {
   monsters: Monsters = new Monsters(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
+  /** XP, Level-Ups, Krümel-Erfahrung, Teamwork, Powerups, Meilensteine, Loot-Anzeige */
+  rewards: Rewards = new Rewards(this);
 
   // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
   boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
@@ -1008,7 +1011,7 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult;
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.rewards.powerMult(k);
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -1235,6 +1238,7 @@ export class Game {
     const special = f.special[i];
     const dens = f.density[i];
     let value = f.value(i) * st.valueMult * st.oreMult;
+    value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     f.kill(i);
     this.dirty();
     if (special === 'tree') {
@@ -1398,7 +1402,7 @@ export class Game {
 
   // ---------------- Kugeln ----------------
   /** Abgebaute Blöcke werden als Kugeln gesammelt. Ist der Speicher voll, rollen sie von selbst ins Brett. */
-  private storeBall(value: number, x: number, y: number) {
+  storeBall(value: number, x: number, y: number) {
     const st = this.s.store;
     if (st.n >= this.st.storeCap) {
       this.spawnBall(this.chuteX(), this.boardTop - 26, value, this.field.ore(0));
@@ -1575,7 +1579,7 @@ export class Game {
   }
 
   addShards(n: number, x: number, y: number) {
-    n *= this.st.shardMult;
+    n *= this.st.shardMult * this.rewards.shardMult();
     this.s.shards += n;
     this.rateAcc.shards += n;
     for (let k = 0; k < Math.min(Math.ceil(n), 6); k++) {
@@ -1587,6 +1591,7 @@ export class Game {
   /** Klick mit Bildschirm-Koordinaten. Gibt true zurück, wenn der Würfel getroffen wurde. */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.rewards.click(x, y)) return true;
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     const f = this.field;
@@ -1790,6 +1795,7 @@ export class Game {
     this.aoe.update(dt);
     this.monsters.update(dt);
     this.build.update(dt);
+    this.rewards.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -1904,6 +1910,7 @@ export class Game {
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.scenery.renderFront(ctx);
+    this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
 
@@ -2019,6 +2026,7 @@ export class Game {
       }
       ctx.globalAlpha = 1;
     }
+    this.rewards.render(ctx);
     ctx.restore();
     this.renderDark(ctx);
     this.renderFx(ctx);
@@ -2265,6 +2273,7 @@ export class Game {
     const t = this.time;
     for (const [x, y] of this.torchSpots()) light(x, y - 4, 70 + Math.sin(t * 9 + x) * 3);
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
+    for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
     let n = 0;

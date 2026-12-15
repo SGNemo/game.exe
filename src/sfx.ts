@@ -1,4 +1,5 @@
 // Kleine, weiche Synth-Sounds per WebAudio (keine Dateien). Gedrosselt, abschaltbar.
+import { startTracks } from './music';
 const KEY = 'kruemelbruch-mute';
 const KEY_MUSIC = 'kruemelbruch-music';
 let ac: AudioContext | null = null;
@@ -50,15 +51,8 @@ export function setCloseness(c: number) {
   if (musicBus && musicOn) musicBus.gain.setTargetAtTime(musicLevel, ac.currentTime, 0.6);
 }
 
-// ---------------- Ruhige Lo-Fi-Musik, live erzeugt ----------------
+// ---------------- Ruhige Lo-Fi-Musik, live erzeugt (mehrere Stücke, nahtlos): music.ts ----------------
 let musicTimer = 0;
-let step = 0;
-let nextTime = 0;
-const BPM = 72;
-// Fmaj7 - Em7 - Dm7 - Cmaj7 (je 2 Takte), weich und entspannt
-const CHORDS = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]];
-const SCALE = [60, 62, 64, 67, 69, 72, 74, 76];
-const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 function startMusic() {
   const a = ctx();
@@ -67,7 +61,7 @@ function startMusic() {
   musicBus.gain.value = 0;
   const lp = a.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 1800;
+  lp.frequency.value = 3200;
   musicBus.connect(lp).connect(master);
   musicBus.gain.setTargetAtTime(musicLevel, a.currentTime, 2);
   // Knistern wie von einer Platte
@@ -78,51 +72,8 @@ function startMusic() {
   const cg = a.createGain(); cg.gain.value = 0.25;
   crackle.connect(cg).connect(musicBus);
   crackle.start();
-  nextTime = a.currentTime + 0.2;
-  musicTimer = window.setInterval(schedule, 100);
-}
-
-function mtone(t: number, f: number, dur: number, vol: number, type: OscillatorType = 'sine', detune = 0) {
-  const a = ac!;
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.value = f; o.detune.value = detune;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.03);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(musicBus!);
-  o.start(t); o.stop(t + dur + 0.05);
-}
-function mnoise(t: number, dur: number, vol: number, freq: number, type: BiquadFilterType) {
-  const a = ac!;
-  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
-  const src = a.createBufferSource(); src.buffer = buf;
-  const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq;
-  const g = a.createGain(); g.gain.value = vol;
-  src.connect(f).connect(g).connect(musicBus!);
-  src.start(t);
-}
-
-function schedule() {
-  if (!ac || !musicBus) return;
-  if (ac.state !== 'running') { nextTime = ac.currentTime + 0.1; return; }
-  const eighth = 60 / BPM / 2;
-  while (nextTime < ac.currentTime + 0.3) {
-    const t = nextTime + (step % 2 ? eighth * 0.12 : 0); // leichter Swing
-    const bar = Math.floor(step / 8), pos = step % 8;
-    const chord = CHORDS[Math.floor(bar / 2) % CHORDS.length];
-    if (pos === 0) {
-      chord.forEach((n, i) => { mtone(t + i * 0.025, hz(n), eighth * 7, 0.05, 'triangle', -6); mtone(t + i * 0.025, hz(n), eighth * 7, 0.035, 'sine', 7); });
-      mtone(t, hz(chord[0] - 12), eighth * 6, 0.12, 'sine');
-    }
-    if (pos === 5 && bar % 2 === 1) mtone(t, hz(chord[0] - 5), eighth * 2, 0.08, 'sine');
-    if (pos === 0 || pos === 5) { mtone(t, 90, 0.25, 0.22, 'sine'); }
-    if (pos === 2 || pos === 6) mnoise(t, 0.18, 0.12, 1800, 'bandpass');
-    if (pos % 2 === 1 || Math.random() < 0.3) mnoise(t, 0.04, 0.05, 7000, 'highpass');
-    if (Math.random() < 0.18) mtone(t, hz(SCALE[Math.floor(Math.random() * SCALE.length)]), eighth * 3, 0.04, 'sine');
-    nextTime += eighth;
-    step++;
-  }
+  musicTimer = 1;
+  startTracks(a, musicBus);
 }
 
 /** Erste Nutzer-Geste: Ton und Musik starten (Browser erlauben vorher keinen Ton). */
