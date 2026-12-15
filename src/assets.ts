@@ -258,6 +258,13 @@ export async function loadAssets(): Promise<string[]> {
     shaft_wall: opt('shaft_wall.png', 16, 16, 'wood'),
     zzz: opt('zzz.png', 12, 12, 'float'),
   };
+  // Alle weiteren Sheets aus sprites.json laden sich automatisch (neue Grafik braucht keinen Code hier)
+  for (const [name, raw] of Object.entries(meta)) {
+    const m = raw as Record<string, unknown> | undefined;
+    if (DEFS[name] || optional[name] || !m || typeof m !== 'object') continue;
+    const fw = Number(m.frameW) || 16, fh = Number(m.frameH) || 16;
+    optional[name] = opt(typeof m.file === 'string' ? m.file : name + '.png', fw, fh, 'idle');
+  }
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;
     const file = (m && typeof m.file === 'string' ? m.file : d.file).replace(/^sprites\//, '');
