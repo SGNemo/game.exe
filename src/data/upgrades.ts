@@ -2,6 +2,7 @@
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { PLINKO_UPGRADES } from './plinko';
+import { VILLAGE_UPGRADES } from './village';
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel';
 
@@ -37,7 +38,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 3.5, max: 8, unlockOre: 500,
     effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
   // Dorf: Häuser (Betten) und Gebäude mit Funktion
-  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 2.1, max: 12, unlockOre: 0,
+  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 1.75, max: 24, unlockOre: 0,
     effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
   { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
     effect: l => `${2 + l} Betten pro Haus` },
@@ -51,6 +52,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => l ? `Schaden ${x(1 + 0.25 * l)}, schafft ${pct(0.3 * l)} härtere Blöcke` : 'schärft Werkzeug: härtere Blöcke abbaubar' },
   { id: 'stall', name: 'Marktstand', group: 'Dorf', baseCost: 900, growth: 3.8, max: 10, unlockOre: 500,
     effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
+  ...VILLAGE_UPGRADES,
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 2.0, max: 20, unlockOre: 120,

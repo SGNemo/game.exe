@@ -9,6 +9,7 @@ import { computeStats, currentPackCost, type Stats } from '../stats';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
+import { Village, type EnvProp } from './village';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher';
@@ -32,9 +33,6 @@ const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 const MAX_PARTS = 1400;
 const ENV_W = 150;
-/** Gebäude mit Funktion (Upgrade-Stufe > 0 = gebaut) und die Reihenfolge der Bauplätze im Dorf. */
-const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall'];
-const SLOTS = ['house', 'campfire', 'house', 'tavern', 'house', 'well', 'house', 'smithy', 'house', 'stall', 'house', 'house', 'house', 'house', 'house', 'house']; // Platz fürs Dorf links und rechts vom Feld
 const SHINY_MULT = 3;
 
 interface Krumel {
@@ -127,13 +125,15 @@ export class Game {
     if (this.field.alive === 0) this.nextField();
     this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
     for (let i = 0; i < 70; i++) this.stars.push({ x: rnd(), y: rnd(), p: rnd() * 6 });
+    this.village = new Village(this);
+    this.village.layout();
     this.layout();
     this.syncKrumel();
     this.zoom = this.fitZoom();
   }
 
   on(fn: (e: GameEvent, info?: string) => void) { this.listeners.push(fn); }
-  private emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
+  emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
     return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers };
@@ -432,7 +432,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48);
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult;
     this.retargetBudget = 40;
     let sleeping = 0;
     for (const k of this.krumel) if (k.mode !== 'work') sleeping += k.weight;
@@ -509,7 +509,7 @@ export class Game {
         k.bite = Math.max(0, k.bite - dt);
         k.t -= dt * this.tempo(k);
         if (k.t <= 0) {
-          k.t = st.biteInterval * (0.8 + rnd() * 0.4);
+          k.t = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4);
           k.bite = 0.14;
           k.hits++;
           this.bite(k);
@@ -807,7 +807,7 @@ export class Game {
 
   private power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1);
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult;
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -1404,6 +1404,7 @@ export class Game {
       }
     } else this.dropT = 0;
 
+    this.village.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -1815,6 +1816,7 @@ export class Game {
     };
     const t = this.time;
     for (const [x, y] of this.torchSpots()) light(x, y - 4, 70 + Math.sin(t * 9 + x) * 3);
+    for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
@@ -1840,8 +1842,6 @@ export class Game {
   }
 
   // ---------------- Umgebung: Erdreich, Dorf, Lampen ----------------
-  private envProps: { kind: string; x: number; light: boolean }[] = [];
-  private envKey = '';
 
   /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
   private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
@@ -1885,39 +1885,13 @@ export class Game {
 
   /** Häuser (mit Betten) im Dorf, wer gerade darin schläft. */
   houses: { x: number; used: number }[] = [];
-  villageHalf = 0;
+  /** Dorf: Gebäude, Bewohner und Gebäude-Effekte (siehe village.ts). */
+  village!: Village;
+  get villageHalf() { return this.village?.half ?? 0; }
+  get envProps(): EnvProp[] { return this.village?.props ?? []; }
 
-  /** Dorf: Gebäude in fester Reihenfolge abwechselnd links und rechts vom Schacht; das nächste ungebaute zeigt ein Baufeld. */
   private layoutEnv() {
-    const f = this.field, L = (id: string) => this.s.upgrades[id] || 0;
-    const key = `${f.cols}|${L('house')}|${BUILDINGS.map(b => L(b)).join(',')}`;
-    if (key === this.envKey) return;
-    this.envKey = key;
-    const used = this.houses.map(h => h.used);
-    this.houses = [];
-    this.envProps = [{ kind: 'shaft', x: (f.shaftX0 + f.shaftX1) / 2, light: true }];
-    const decor = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
-    const width = (k: string) => (/house|tavern|smithy|stall|plot/.test(k) ? 36 : /lamp|sign|barrel|crate/.test(k) ? 16 : 26);
-    const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
-    let houseN = 0, unbuilt = 0, d = 0;
-    const place = (side: number, kind: string) => {
-      const si = side < 0 ? 0 : 1, w = width(kind);
-      const x = cur[si] + side * w / 2;
-      cur[si] += side * w;
-      this.envProps.push({ kind, x, light: /lamp|house|tavern|smithy|campfire/.test(kind) });
-      return x;
-    };
-    for (let k = 0; k < SLOTS.length && unbuilt < 2; k++) {
-      const side = k % 2 ? 1 : -1, b = SLOTS[k];
-      const built = b === 'house' ? houseN++ < L('house') : L(b) > 0;
-      place(side, decor[d++ % decor.length]);
-      if (!built) { place(side, 'plot'); unbuilt++; continue; }
-      const kind = b === 'house' ? ['house_a', 'house_b', 'house_c'][houseN % 3] : b;
-      const x = place(side, kind);
-      if (b === 'house') this.houses.push({ x, used: used[this.houses.length] ?? 0 });
-    }
-    place(-1, 'tree'); place(1, 'tree_round');
-    this.villageHalf = Math.max(-cur[0], cur[1]) + 10;
+    this.village.layout();
   }
 
   private renderEnv(ctx: CanvasRenderingContext2D) {
@@ -1967,10 +1941,10 @@ export class Game {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
-      if (own && hasAnim('env', kind)) {
-        drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
-        if (/house/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40, { alpha: 0.7 });
-      } else this.drawPropFallback(ctx, p.kind, p.x);
+      if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
+      else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
+      else this.drawPropFallback(ctx, p.kind, p.x);
+      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40 - (p.tier ? 14 : 0), { alpha: 0.7 });
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
@@ -1988,6 +1962,7 @@ export class Game {
         ctx.globalCompositeOperation = 'source-over';
       }
     }
+    this.village.renderLife(ctx, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
       if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, -38);
