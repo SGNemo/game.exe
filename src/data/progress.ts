@@ -3,6 +3,7 @@ import { oreTxt } from '../coins';
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import { newExpedition } from './expedition';
+import { rankPerks } from './expquest';
 import { zoneStats } from './zones';
 import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
@@ -201,6 +202,9 @@ export function startRun(s: GameState) {
   s.village = {};
   // Holz-Grundstock für Hängebrücken, sobald die Expedition frei ist (sonst hängt man ohne Holz fest)
   s.mats = isUnlocked(s, 'expedition') ? { holz: EXP_START_WOOD } : {};
+  // Forscher-Rang „Kristallkundler“: kleiner Material-Grundstock für jeden Lauf
+  const sm = isUnlocked(s, 'expedition') ? rankPerks(s.expRank?.ruf || 0).startMats : null;
+  if (sm) { s.mats.kristall = sm.kristall; s.mats.zahnrad = sm.zahnrad; }
   s.exp = newExpedition();
   beginRun(s);
   startChallengeRun(s); // Runde 8: gewählte Lauf-Herausforderung wird aktiv

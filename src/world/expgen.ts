@@ -40,10 +40,13 @@ export function reachOk(f: Field, extra: Set<number>): boolean {
 export function placeGoal(f: Field, kind: string, caveCells: number[]): void {
   const w = f.wing;
   if (!w.wl || f.rows < 5) return;
-  const ww = w.wl - 2;
-  const gw = Math.min(4, ww), gh = f.rows >= 9 ? 3 : 2;
+  const gh = f.rows >= 9 ? 3 : 2;
   for (let tries = 0; tries < 16; tries++) {
     const side: -1 | 1 = rr() < 0.5 ? -1 : 1;
+    // Breite je Seite (die Stollen dürfen links und rechts verschieden breit sein)
+    const ww = (side < 0 ? w.wl : w.wr) - 2;
+    if (ww < 2) continue;
+    const gw = Math.min(4, ww);
     const xs = side < 0 ? 0 : f.cols - w.wr + 2;
     const x0 = xs + Math.floor(rr() * (ww - gw + 1));
     const y0 = 2 + Math.floor(rr() * Math.max(1, f.rows - gh - 2));

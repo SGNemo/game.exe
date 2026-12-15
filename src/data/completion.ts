@@ -1,6 +1,7 @@
 // Spielfortschritt in Prozent („100 %“): woran man misst, wie weit man im Spiel ist.
 // Genutzt von der Fortschritts-Anzeige und vom Balancing-Bot (Spielzeit bis 25/50/75/100 %).
 // Neue Spielbereiche (Tiergarten, Expedition, Achievements ...) hängen hier einfach einen Teil an.
+import { MAX_RANK, RANKS, rankOf } from './expquest';
 import type { GameState } from '../state';
 import { CARDS } from './cards';
 import { levelFor } from './levels';
@@ -52,8 +53,8 @@ export const COMPLETION_PARTS: CompletionPart[] = [
     prog: s => avg(BASE_ANIMALS.map(a => clamp01(friendLevel(friendPoints(s.zoo, a.id)) / COMPLETE.animalLevel))) },
   { id: 'ach', name: 'Erfolge', weight: 1, goal: `${Math.round(COMPLETE.achShare * 100)} % der Erfolge`,
     prog: s => clamp01(Object.keys(s.ach || {}).length / (ACHIEVEMENTS.length * COMPLETE.achShare)) },
-  { id: 'expedition', name: 'Expedition', weight: 0.5, goal: `alle ${GOALS.length} Expeditions-Ziele je ${COMPLETE.goals}-mal entdeckt`,
-    prog: s => avg(GOALS.map(g => clamp01((s.expLog?.[g.id] || 0) / COMPLETE.goals))) },
+  { id: 'expedition', name: 'Expedition', weight: 0.75, goal: `alle ${GOALS.length} Expeditions-Ziele je ${COMPLETE.goals}-mal entdeckt und Forscher-Rang „${RANKS[MAX_RANK].name}“`,
+    prog: s => 0.6 * avg(GOALS.map(g => clamp01((s.expLog?.[g.id] || 0) / COMPLETE.goals))) + 0.4 * clamp01(rankOf(s.expRank?.ruf || 0) / MAX_RANK) },
   { id: 'meister', name: 'Meister-Siegel', weight: 1, goal: `alle ${SEALS.length} Meister-Siegel`,
     prog: s => clamp01(Object.keys(s.meister?.seals || {}).length / SEALS.length) },
   { id: 'level', name: 'Spieler-Level', weight: 1, goal: `Level ${COMPLETE.playerLevel}`, prog: s => clamp01((s.xp?.lvl ?? 1) / COMPLETE.playerLevel) },
