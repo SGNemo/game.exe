@@ -13,8 +13,10 @@ import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, tailwind, type UnlockDef } from '../data/unlocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BoardArt } from './boardart';
+import { Sky } from './sky';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
+import { FX, fxN } from './fx';
 import { glow } from './glow';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { Aoe } from './aoe';
@@ -65,7 +67,7 @@ const TRAITS: Trait[] = ['', '', '', '', 'fleissig', 'flink', 'stark', 'traeumer
 const TRAIT_NAME: Record<Trait, string> = { '': '', fleissig: 'fleißig', flink: 'flink', stark: 'stark', traeumer: 'verträumt', mutig: 'mutig', gierig: 'gierig' };
 const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
-const MAX_PARTS = 1400;
+
 const ENV_W = 150;
 const SHINY_MULT = 3;
 const PLINKO_SOFT = 20;
@@ -148,6 +150,7 @@ export class Game {
   krumel: Krumel[] = [];
   balls: Ball[] = [];
   art = new BoardArt(this);
+  sky = new Sky(this);
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
@@ -627,7 +630,7 @@ export class Game {
       if (k.rested > 0) k.rested -= dt;
       if (k.warm > 0) k.warm -= dt;
       if (k.drum > 0) k.drum -= dt;
-      if (k.frenzy > 0) { k.frenzy -= dt; if (rnd() < dt * 12) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 6, y: k.y - 2, vx: (rnd() - 0.5) * 20, vy: -20 - rnd() * 20, life: 0.4, max: 0.4, color: '#ff9a4a', size: 1.5, grav: 0 }); }
+      if (k.frenzy > 0) { k.frenzy -= dt; if (rnd() < dt * 12) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 6, y: k.y - 2, vx: (rnd() - 0.5) * 20, vy: -20 - rnd() * 20, life: 0.4, max: 0.4, color: '#ff9a4a', size: 1.5, grav: 0 }); }
       if (k.rage > 0) k.rage -= dt;
       if (k.party > 0) k.party -= dt;
       if (this.monsters.updateKrumel(k, sp, dt)) continue; // Grab, Flucht, Jagd
@@ -831,7 +834,7 @@ export class Game {
     this.hit(i, this.power(k) * this.st.spuk);
     this.hitter = null;
     const [cx, cy] = f.center(i);
-    for (let n = 0; n < 3; n++) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 10, y: cy + (rnd() - 0.5) * 10, vx: 0, vy: -15, life: 0.5, max: 0.5, color: '#e8f0ff', size: 1.5, grav: 0 });
+    for (let n = 0; n < 3; n++) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 10, y: cy + (rnd() - 0.5) * 10, vx: 0, vy: -15, life: 0.5, max: 0.5, color: '#e8f0ff', size: 1.5, grav: 0 });
   }
 
   /** Wirbel: dreht sich ab und zu und trifft alles im Umkreis. */
@@ -917,7 +920,7 @@ export class Game {
       if (j < 0 || !f.isAlive(j)) continue;
       if (!this.frozen.has(j) && rnd() < 0.5) {
         const [cx, cy] = f.center(j);
-        this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 12, y: cy + (rnd() - 0.5) * 12, vx: (rnd() - 0.5) * 10, vy: -8, life: 0.6, max: 0.6, color: '#c8f4ff', size: 1.5, grav: 0 });
+        this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 12, y: cy + (rnd() - 0.5) * 12, vx: (rnd() - 0.5) * 10, vy: -8, life: 0.6, max: 0.6, color: '#c8f4ff', size: 1.5, grav: 0 });
       }
       this.frozen.set(j, st.frostDur);
     }
@@ -1407,7 +1410,7 @@ export class Game {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * 12;
       this.addOre(v, x, y);
-      for (let n = 0; n < 7; n++) this.parts.length < MAX_PARTS && this.parts.push({ k: 'home', x: x + (rnd() - 0.5) * 8, y, vx: (rnd() - 0.5) * 120, vy: -80 - rnd() * 60, life: 1.1 + rnd() * 0.5, max: 1.6, color: '', size: 1, grav: 0, sprite: 'copper', target: 'ore' });
+      for (let n = 0; n < 7; n++) this.parts.length < FX.cap && this.parts.push({ k: 'home', x: x + (rnd() - 0.5) * 8, y, vx: (rnd() - 0.5) * 120, vy: -80 - rnd() * 60, life: 1.1 + rnd() * 0.5, max: 1.6, color: '', size: 1, grav: 0, sprite: 'copper', target: 'ore' });
       this.floatNum(x, y - 10, v, FC.ore, 9);
       this.ring(x, y, '#ffd166', 16);
       sfx('relic', 1.5);
@@ -1535,7 +1538,7 @@ export class Game {
       st.n++;
       st.value += value;
     }
-    if (this.parts.length < MAX_PARTS && rnd() < 0.5) {
+    if (this.parts.length < FX.cap && rnd() < 0.5) {
       this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
     }
   }
@@ -1703,7 +1706,7 @@ export class Game {
     this.s.totals.ore += v;
     this.s.run.ore += v;
     if (!bonus) this.rateAcc.ore += v;
-    if (this.parts.length < MAX_PARTS && rnd() < 0.7) {
+    if (this.parts.length < FX.cap && rnd() < 0.7) {
       this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 60, vy: -50 - rnd() * 40, life: 1.3, max: 1.3, color: '', size: 1, grav: 0, sprite: 'stone', target: 'ore' });
     }
   }
@@ -1789,8 +1792,9 @@ export class Game {
   }
 
   // ---------------- Effekte ----------------
-  private push(p: Part) { if (this.parts.length < MAX_PARTS) this.parts.push(p); }
+  private push(p: Part) { if (this.parts.length < FX.cap) this.parts.push(p); }
   chips(x: number, y: number, color: string, n: number) {
+    n = fxN(n);
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 80;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.4 + rnd() * 0.4, max: 0.8, color, size: rnd() < 0.3 ? 2 : 1, grav: 260 });
@@ -1820,12 +1824,14 @@ export class Game {
     this.shake = Math.max(this.shake, 2 + power * 2);
   }
   sparkle(x: number, y: number, n: number) {
+    n = fxN(n);
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#ffffff' : '#ffe9a0', size: 1, grav: 30 });
     }
   }
   confetti(x: number, y: number, n: number) {
+    n = fxN(n);
     const cols = ['#e7a6c8', '#f0d070', '#9ad7e0', '#a0e0a0', '#b6a2e0', '#ffffff'];
     for (let k = 0; k < n; k++) {
       const a = -Math.PI / 2 + (rnd() - 0.5) * 2.4, sp = 80 + rnd() * 180;
@@ -2108,7 +2114,9 @@ export class Game {
     const now = performance.now();
     if (this.lastFrameAt) this.frameMs += (Math.min(100, now - this.lastFrameAt) - this.frameMs) * 0.04;
     this.lastFrameAt = now;
-    if (this.frameMs > 30) this.fxLean = true;
+    // Automatik: ruckelt es, werden Effekte sparsamer. Regler „wenig“ ist immer sparsam, „viel“ spart erst spät.
+    if (FX.level === 'low') this.fxLean = true;
+    else if (this.frameMs > (FX.level === 'high' ? 45 : 30)) this.fxLean = true;
     else if (this.frameMs < 21) this.fxLean = false;
     // Hintergrund-Verlauf und Vignette macht CSS (#stage), hier nur leeren
     ctx.clearRect(0, 0, W, H);
@@ -2125,7 +2133,7 @@ export class Game {
     }
 
     ctx.save();
-    const sh = this.shake;
+    const sh = this.shake * FX.shake;
     ctx.translate(W / 2 + (sh ? (rnd() - 0.5) * sh : 0), H / 2 + (sh ? (rnd() - 0.5) * sh : 0));
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
@@ -2163,11 +2171,14 @@ export class Game {
       const idleAnim = k.target < 0 && !moving && k.stare <= 0 && k.idle && k.idle !== 'stroll'
         ? (k.idle === 'sit' ? pick('sit', 'rest') : k.idle === 'nap' ? pick('sleep', 'rest') : k.idle === 'stretch' ? pick('stretch', 'tired', 'cheer') : k.idle === 'look' ? pick('look') : pick('idle'))
         : '';
-      const climbAnim = k.climbing && moving && !k.mining ? (sp('climb') ? 'climb' : 'hop') : '';
+      const floorUnderK = k.kind === 'geist' ? NaN : this.floorUnder(k);
+      // am Seil hängend (nicht auf dem Boden, unter Tage) wird immer geklettert, auch schräg; sonst nur beim Steigen
+      const onRope = k.kind !== 'geist' && k.y > 2 && floorUnderK !== floorUnderK && this.ropeTop(k) === this.ropeTop(k);
+      const climbAnim = (k.climbing || onRope) && moving && !k.mining ? (sp('climb') ? 'climb' : 'hop') : '';
       const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
-      const floorY = k.kind === 'geist' ? NaN : this.floorUnder(k);
+      const floorY = floorUnderK;
       const grounded = floorY === floorY && !(k.climbing && moving && !k.mining);
       const gTarget = grounded ? clamp(floorY - (k.y + 4), -2, 9) : 0;
       const gv = k.gv = k.gv === undefined ? gTarget : k.gv + (gTarget - k.gv) * Math.min(1, rdt * 16);
@@ -2189,7 +2200,7 @@ export class Game {
         ctx.fillStyle = 'rgba(4,1,10,0.22)';
         ctx.fillRect(k.x - 5, floorY, 10, 1);
         const stepN = Math.floor(k.hop * 2);
-        if (moving && !k.mining && stepN !== k.stepN && this.zoom > 1.5 && this.parts.length < MAX_PARTS * 0.6)
+        if (moving && !k.mining && stepN !== k.stepN && this.zoom > 1.5 && this.parts.length < FX.cap * 0.6)
           this.parts.push({ k: 'smoke', x: k.x - Math.sign(k.vx) * 3, y: floorY - 1, vx: -Math.sign(k.vx) * 7, vy: -5, life: 0.32, max: 0.32, color: 'rgba(214,196,176,', size: 1.5, grav: 0 });
         k.stepN = stepN;
       } else if (k.kind !== 'geist' && k.y > 2) {
@@ -2230,7 +2241,7 @@ export class Game {
         drawSprite(ctx, name, va, t + k.phase, 0, -fh / 2, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
-      if (k.rage > 0 && rnd() < 0.15) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
+      if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
     }
@@ -2629,6 +2640,12 @@ export class Game {
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
+    for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
+    {
+      // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
+      const [, gy] = this.toScreen(0, GROUND_Y);
+      if (gy > 0) { d.globalAlpha = 0.4 + 0.45 * this.sky.day; d.fillStyle = '#000'; d.fillRect(0, 0, pw, Math.min(ph, gy / 2)); }
+    }
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
@@ -2717,6 +2734,7 @@ export class Game {
     const f = this.field, t = this.time;
     const hw = this.viewW / this.zoom, x0 = this.camX - hw, x1 = this.camX + hw;
     this.layoutEnv();
+    this.sky.render(ctx);
     ctx.save();
     ctx.translate(0, GROUND_Y);
     // Berge (Parallaxe) und Dorf-Hintergrund, unten bündig auf dem Boden

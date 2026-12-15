@@ -15117,7 +15117,7 @@
       "file": "sprites/build.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 7,
+      "frames": 9,
       "animations": {
         "ladder": {
           "frames": [
@@ -15145,6 +15145,18 @@
             6
           ],
           "fps": 14
+        },
+        "ladder_slim": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "bridge_slim": {
+          "frames": [
+            8
+          ],
+          "fps": 1
         }
       }
     },
@@ -16258,6 +16270,80 @@
         "lit": {
           "frames": [
             1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "sky": {
+      "file": "sprites/sky.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 7,
+      "animations": {
+        "moon": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "sun": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "shooting": {
+          "frames": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "fps": 14
+        }
+      }
+    },
+    "sky_cloud": {
+      "file": "sprites/sky_cloud.png",
+      "frameW": 64,
+      "frameH": 24,
+      "frames": 6,
+      "animations": {
+        "night_1": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "night_2": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "night_3": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "day_1": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "day_2": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "day_3": {
+          "frames": [
+            5
           ],
           "fps": 1
         }

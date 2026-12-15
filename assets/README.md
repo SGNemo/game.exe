@@ -140,5 +140,8 @@ Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.
 | plinko_frame | 16×16 | tl, top, tr, left, right, bl, bottom, br (Rahmen-Balken 8 px breit, Ecken mit Messing-Kappe), back (Rückwand-Kachel, leicht durchsichtig) |
 | plinko_funnel | 96×32 | idle, lit (Leucht-Band am Auslauf, wenn Kugeln rollen): Trichter mittig über dem Brett |
 | plinko_post | 8×34 | normal, lit: Trennwand zwischen zwei Fächern mit Knauf |
+| sky (Phase D) | 24×24 | moon, sun, shooting (5, Sternschnuppe): Himmel über dem Dorf (`src/world/sky.ts`) |
+| sky_cloud | 64×24 | night_1..3, day_1..3 (Wolken für Nacht und Tag) |
+| build (Phase D) | 16×16 | zusätzlich ladder_slim, bridge_slim (dünner und dunkler; werden statt ladder/bridge gezeichnet) |
 
 Die 12 Höhlen-Arten stehen in `CAVES` (`src/world/scenery.ts`): je Zone zwei (Wurzelwerk/Pilzgarten, Lehmgrube/Knochenbett, Tropfsteinhöhle/Glühwurm-See, Kristallgrotte/Eishöhle, Obsidian-Tiefen/Sternenriss, Magmakammer/Aschefeld). Neue Höhlen-Art = Eintrag in `CAVES` + `bg_<id>_1/_2` + `mid_<mid>`.

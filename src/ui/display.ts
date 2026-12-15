@@ -1,4 +1,6 @@
 // Bildschirm-Einstellungen: UI-Größe (skaliert mit der Auflösung) und Grafik-Qualität (Render-Auflösung).
+import { FX_LEVELS, type FxLevel } from '../world/fx';
+
 const UI_KEY = 'kb-ui-size';
 const GFX_KEY = 'kb-gfx';
 
@@ -37,6 +39,11 @@ export const getGfx = () => read<Gfx>(GFX_KEY, v => GFX_MODES.some(s => s.v === 
 export const getSideW = () => read<number>(SIDE_KEY, v => typeof v === 'number' && v >= SIDE_MIN && v <= SIDE_MAX, SIDE_DEF);
 export const setSideW = (v: number) => write(SIDE_KEY, Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, v))));
 export const setGfx = (v: Gfx) => write(GFX_KEY, v);
+
+/** Regler „Effekte“: wenig / normal / viel (Faktoren in src/world/fx.ts). */
+const FX_KEY = 'kb-fx';
+export const getFx = () => read<FxLevel>(FX_KEY, v => FX_LEVELS.some(s => s.v === v), 'normal');
+export const setFx = (v: FxLevel) => write(FX_KEY, v);
 
 /** Kino-Modus: Sekunden ohne Eingabe, bis die Kamera Krümeln folgt (0 = nie). */
 const CINEMA_KEY = 'kb-cinema';

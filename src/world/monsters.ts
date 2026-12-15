@@ -611,6 +611,14 @@ export class Monsters {
     const moving = m.stun <= 0 && m.dying < 0;
     const sheet = 'monster_' + id;
     if (m.type.id === 'schnecke' || m.type.id === 'krabbe') glow(ctx, x, y - 5, 14, id === 'schnecke' ? '255,130,60' : '120,220,255', 0.35, 'soft');
+    // Schatten wie bei den Krümeln: zwei dunkle Pixel-Streifen unter den Füßen (Fledermaus fliegt: kleiner und blasser)
+    if (sink < 2) {
+      const fly = id === 'fledermaus', w = fly ? 3 : 5;
+      ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.2 : 0.34) * alpha).toFixed(2)})`;
+      ctx.fillRect(x - w + 1, y - 1, w * 2 - 2, 1);
+      ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.12 : 0.22) * alpha).toFixed(2)})`;
+      ctx.fillRect(x - w, y, w * 2, 1);
+    }
     if (hasSheet(sheet)) {
       const anim = m.dying >= 0 && hasAnim(sheet, 'die') ? 'die' : m.hurt > 0.5 && hasAnim(sheet, 'hurt') ? 'hurt' : moving && hasAnim(sheet, 'move') ? 'move' : 'idle';
       drawSprite(ctx, sheet, anim, t, x, y - 7, { flip: m.dir < 0, alpha });
