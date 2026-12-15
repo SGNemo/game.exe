@@ -7,6 +7,8 @@ import { copiesFor } from '../src/data/levels';
 import { springEvery, springValue } from '../src/data/plinko';
 import { KERN_UPS } from '../src/data/progress';
 import { RELICS } from '../src/data/treasure';
+import { ANIMALS } from '../src/data/zoo';
+import { ACHIEVEMENTS } from '../src/data/achievements';
 import { newState } from '../src/state';
 import { computeStats } from '../src/stats';
 
@@ -23,6 +25,8 @@ describe('Spielfortschritt in Prozent', () => {
     for (const c of CARDS) s.cardCopies[c.id] = copiesFor(COMPLETE.cardLevel);
     for (const r of RELICS) s.relics[r.id] = copiesFor(COMPLETE.relicLevel);
     s.xp.lvl = COMPLETE.playerLevel;
+    for (const a of ANIMALS) s.zoo.animals[a.id] = 99;
+    for (const a of ACHIEVEMENTS) s.ach[a.id] = 1;
     expect(completion(s)).toBeCloseTo(1, 6);
   });
   it('jeder Teil liegt zwischen 0 und 1', () => {

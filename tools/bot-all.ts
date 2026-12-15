@@ -51,7 +51,7 @@ const by = (st: string) => results.filter(r => r.strat === st);
 const L: string[] = [];
 L.push(`# Bot-Bericht`, '', `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · ${HOURS} h Spielzeit je Lauf · ${SEEDS} Läufe je Spielweise · Werte: Median`, '');
 L.push('| Spielweise | 40 m | 140 m (Kern) | 1. Kernbruch | 25 % | 50 % | 75 % | 100 % | Ende % | Kernbrüche | längster Stillstand | Hardstuck | Bugs |');
-L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const st of STRATS) {
   const rs = by(st);
   if (!rs.length) { L.push(`| ${st} | (kein Ergebnis) |||||||||||| |`); continue; }
@@ -68,10 +68,10 @@ if (allStuck.length) {
 }
 const allBugs = results.flatMap(r => r.bugs.map(b => `${r.strat}#${r.seed}: ${b}`)).concat(fails);
 L.push('## Bugs', '', ...(allBugs.length ? allBugs.map(b => `- ${b}`) : ['- keine gefunden']), '');
-L.push('## Fortschritt am Ende (Teile in %)', '', '| Lauf | Tiefe | Kernbrüche | Kern-Baum | Karten | Fundstücke | Level | gesamt |', '|---|---|---|---|---|---|---|---|');
+L.push('## Fortschritt am Ende (Teile in %)', '', '| Lauf | Tiefe | Kernbrüche | Kern-Baum | Karten | Fundstücke | Tiergarten | Erfolge | Level | gesamt |', '|---|---|---|---|---|---|---|---|---|---|');
 for (const r of results.sort((a, b) => a.strat.localeCompare(b.strat) || a.seed - b.seed)) {
   const p = r.final.parts || {};
-  L.push(`| ${r.strat}#${r.seed} | ${p.depth} | ${p.kern} | ${p.kerntree} | ${p.cards} | ${p.relics} | ${p.level} | ${r.final.pct} (${h(r.final.t)}) |`);
+  L.push(`| ${r.strat}#${r.seed} | ${p.depth} | ${p.kern} | ${p.kerntree} | ${p.cards} | ${p.relics} | ${p.zoo} | ${p.ach} | ${p.level} | ${r.final.pct} (${h(r.final.t)}) |`);
 }
 L.push('', `Rechenzeit ${Math.round((Date.now() - t0) / 1000)} s, Bot läuft ca. ${median(results.map(r => r.speed))}× schneller als echt.`);
 writeFileSync(OUT, L.join('\n') + '\n');

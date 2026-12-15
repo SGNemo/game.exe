@@ -6,6 +6,8 @@ import { CARDS } from './cards';
 import { levelFor } from './levels';
 import { KERN_UPS } from './progress';
 import { RELICS } from './treasure';
+import { ANIMALS, friendLevel } from './zoo';
+import { ACHIEVEMENTS } from './achievements';
 
 export interface CompletionPart {
   id: string;
@@ -25,6 +27,8 @@ export const COMPLETE = {
   cardLevel: 8,     // jede Karte auf Level 8 (100 Kopien)
   relicLevel: 6,    // jedes Fundstück auf Level 6
   playerLevel: 60,  // Spieler-Level
+  animalLevel: 3,   // jedes Tier im Tiergarten auf Freundschaft 3 (6 befreit)
+  achShare: 0.8,    // 80 % aller Erfolge
 };
 
 const clamp01 = (v: number) => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -41,6 +45,10 @@ export const COMPLETION_PARTS: CompletionPart[] = [
     prog: s => avg(CARDS.map(c => clamp01(levelFor(s.cardCopies[c.id] || 0) / COMPLETE.cardLevel))) },
   { id: 'relics', name: 'Fundstücke', weight: 1, goal: `alle ${RELICS.length} Fundstücke auf Level ${COMPLETE.relicLevel}`,
     prog: s => avg(RELICS.map(r => clamp01(levelFor(s.relics[r.id] || 0) / COMPLETE.relicLevel))) },
+  { id: 'zoo', name: 'Tiergarten', weight: 1, goal: `alle ${ANIMALS.length} Tiere auf Freundschaft ${COMPLETE.animalLevel}`,
+    prog: s => avg(ANIMALS.map(a => clamp01(friendLevel(s.zoo?.animals[a.id] || 0) / COMPLETE.animalLevel))) },
+  { id: 'ach', name: 'Erfolge', weight: 1, goal: `${Math.round(COMPLETE.achShare * 100)} % der Erfolge`,
+    prog: s => clamp01(Object.keys(s.ach || {}).length / (ACHIEVEMENTS.length * COMPLETE.achShare)) },
   { id: 'level', name: 'Spieler-Level', weight: 1, goal: `Level ${COMPLETE.playerLevel}`, prog: s => clamp01((s.xp?.lvl ?? 1) / COMPLETE.playerLevel) },
 ];
 

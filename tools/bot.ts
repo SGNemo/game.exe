@@ -43,6 +43,7 @@ const { ULTRAS } = await import('../src/data/treasure');
 const { rankUpgrades, nextCost, totalScore } = await import('../src/data/advisor');
 const { stuckHint } = await import('../src/data/hints');
 const { completion, completionParts } = await import('../src/data/completion');
+const { checkAchievements } = await import('../src/data/achievements');
 
 type Game = InstanceType<typeof Game>;
 type S = ReturnType<typeof newState>;
@@ -262,6 +263,7 @@ try {
     if (t >= next) {
       next = t + strat.every(t);
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
+      checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
       const hint = stuckHint(s, g.st, g.stallInfo());
       if (strat.drop || hint?.kind === 'store') g.dropAll();
       if (strat.packs === true || (strat.packs === 'tipp' && hint?.kind === 'packs')) while (s.packs > 0) openOnePack(g);
