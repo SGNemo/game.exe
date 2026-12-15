@@ -7,6 +7,7 @@ export let migratedOldBalance = false;
 
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
+import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
 
 export interface GameState {
@@ -34,6 +35,9 @@ export interface GameState {
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
+  xp: PlayerXp;     // Spieler-Level: XP aus dem Abbau, jedes Level-Up gibt Packs (bleibt über Kernbruch)
+  crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
+  feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
 }
 
 export function newState(): GameState {
@@ -62,6 +66,9 @@ export function newState(): GameState {
     run: newRun(),
     goal: 0,
     phaseSeen: 0,
+    xp: newPlayerXp(),
+    crew: {},
+    feats: {},
   };
 }
 
@@ -86,6 +93,10 @@ export function deserialize(raw: string): GameState | null {
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };
+    s.xp = { ...newPlayerXp(), ...(data.xp || {}) };
+    s.crew = {};
+    for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
+    s.feats = { ...(data.feats || {}) };
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };

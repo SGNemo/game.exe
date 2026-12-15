@@ -17,7 +17,7 @@ export type Tab = 'village' | 'field' | 'board';
 // Drei Bereiche wie die Kamera: Dorf oben, Krümel/Feld in der Mitte, Plinko unten
 const TABS: { id: Tab; label: string; icon: IconKind; groups: string[] }[] = [
   { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Packs', 'Offline'] },
-  { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Klicken', 'Feld'] },
+  { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Klicken', 'Feld', 'Powerups'] },
   { id: 'board', label: 'Plinko', icon: 'peg', groups: ['Nagelbrett', 'Glücksspiel'] },
 ];
 /** Anzeigename und Icon je Kategorie */
@@ -29,6 +29,7 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   'Spezial-Krümel': { label: 'Spezial-Krümel', icon: 'special' },
   Klicken: { label: 'Klicken', icon: 'click' },
   Feld: { label: 'Feld & Blöcke', icon: 'block' },
+  Powerups: { label: 'Powerups & XP', icon: 'luck' },
   Nagelbrett: { label: 'Nagelbrett', icon: 'peg' },
   'Glücksspiel': { label: 'Glücksspiel', icon: 'gamble' },
 };

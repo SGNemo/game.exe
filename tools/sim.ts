@@ -32,7 +32,7 @@ if (process.env.PROF) {
 let t = 0, next = 0, lastLayer = -1, lastLog = 0, lastPhase = 0;
 const log = (m: string) => console.log(`${fmtTime(t).padEnd(16)} ${m}`);
 const dbg = () => `val ${fmt(g.st.valueMult)} oreM ${fmt(g.st.oreMult)} bin ${fmt(g.st.binMult)} dmg ${fmt(g.st.dmg)} relics ${JSON.stringify(s.relics)} cards ${JSON.stringify(s.cards)} vs ${JSON.stringify(g.st.village)}`;
-const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Packs ${s.packsOpened}`;
+const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Packs ${s.packsOpened} · Lv ${s.xp.lvl}`;
 const t0 = Date.now();
 while (t < hours * 3600) {
   g.update(DT);

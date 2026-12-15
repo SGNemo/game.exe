@@ -28,11 +28,12 @@ const BY_ID: Record<string, IconKind> = {
   bins: 'bin', edge: 'bin', hotbin: 'bin', shardbin: 'bin', jackpot: 'bin',
   packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
   night: 'offline', dreams: 'offline',
+  teamgeist: 'krumel', lehrmeister: 'krumel', wissbegier: 'luck', puoft: 'luck', pudauer: 'speed', pustark: 'damage', pumega: 'luck',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
 };
 const BY_GROUP: Record<string, IconKind> = {
   'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
-  Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble',
+  Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Powerups: 'luck',
 };
 /** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
 const SPRITE_ID: Record<string, [string, string]> = {

@@ -11,6 +11,7 @@ import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { AutoRes, getGfx, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
+import { RewardHud } from './ui/rewards';
 import { Game } from './world/game';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,6 +19,7 @@ const OFFLINE_MIN_SEC = 60;
 
 let game: Game;
 let panel: UpgradePanel;
+let rewardHud: RewardHud;
 let resetting = false;
 
 function applyOffline(s: GameState, now: number) {
@@ -131,6 +133,7 @@ async function start() {
   game = new Game(s);
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   panel = new UpgradePanel(game);
+  rewardHud = new RewardHud(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
     openModal(`
@@ -175,6 +178,7 @@ async function start() {
     game.hudTargets.ore = center($('ore'));
     game.hudTargets.shard = center($('shardtxt'));
     game.hudTargets.store = center($('drop'));
+    game.rewards.hudXp = rewardHud.target();
   }
   window.addEventListener('resize', fit);
   fit();
@@ -277,6 +281,7 @@ async function start() {
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', !!game.follow);
     updateGoals(game);
+    rewardHud.update();
     panel.update();
   }
 
