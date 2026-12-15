@@ -91,7 +91,7 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 
 ## Tiefen-Krümel: neue Arten für Mid/Late/Endgame (fertig, v0.10.0)
 - Fünf Arten, Karte erst ab Rekordtiefe in Packs (`minDepth`, `DEEP_KINDS` in `data/cards.ts`): Kristall 45 m (Resonanz auf gleiches Erz ringsum), Glut 80 m (Brand, springt beim Zerbrechen weiter, max 60 Glutnester), Lanze 120 m (Speer durch eine Reihe), Stern 200 m (Sternschnuppe 3×3), Schatten 300 m (springt zu fernem freien Block, Aufprall auf Ziel + Nachbarn).
-- Upgrades (alle gedeckelt): Klangkristall, Glutkern, Wurfarm, Sternbild, Schattensprung. Set „Tiefenvolk“. Sprites `tools/sprites_round14.py` (läuft direkt nach Runde 2, damit Füße/Seil/Skins dazukommen).
+- Upgrades (alle gedeckelt): Klangkristall, Glutkern, Wurfarm, Sternbild, Schattensprung. Set „Tiefenvolk“. Sprites `tools/sprites_round15.py` (läuft direkt nach Runde 2, damit Füße/Seil/Skins dazukommen).
 - Ideen dazu: Tiefen-Krümel-Begegnung im Feld (verirrter Krümel will gerettet werden), Kombos zwischen Arten (Glut + Frost = Dampf-Explosion, Kristall + Stern = Sternklang), eigene Laute je Art, Lanze trifft Monster, Schatten nur nachts stärker.
 
 ## Runde 10: Fortschritt oben sichtbar machen (fertig, v0.10.0)
@@ -245,6 +245,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 - Worker: Teamwork-Boni
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen
+- Plinko-Spaß (Runde 10, fertig, Platzhalter-Grafik, Code `data/plinkofun.ts` + `world/plinkofun.ts` als `game.px.fun`): Schatz-Kugeln (öffnen sich im Fach), Sternen-Nägel (gehen ab und zu auf, erster Treffer ×6, dann aus), Kometen-Kugeln (+20 % je Nagel, Fach glüht nach), Blitz-Nägel (laden 10 Treffer, Blitz auf bis zu 4 Kugeln ×1,5), Fächer-Überraschung (Goldfach ×3, ?-Fach, Glücks-Ballon zum Abschießen, Kugelschauer), Serien im selben Fach (mit Pause). Erfolge Sterntreffer/Ballons. Ideen: Sprites `peg` star/blitz, `ball` schatz/komet, Ballon-Sheet; Ballon-Arten (Gold-Ballon mit Pack), Sternbild-Bonus (alle Sterne nacheinander treffen), Komet als Ereignis mit Einschlag-Krater, Serien-Anzeige über dem Fach, Glücksrad-Fach
 - Glück (Ideen nach Runde 7): Rubbellos-Sorten (Gold-Los mit 4×4-Feld, Zonen-Lose mit Zonen-Erz), Lose als Pack-Karte, Rubbel-Automatik (Lauf-Automatik, die Lose langsam selbst aufrubbelt), Doppelt oder nichts mit Glücks-Münzen statt 50:50 (Karte/Upgrade für einen Versuch mit Netz), Fieber-Topf mit Zielmarken (Topf voll = Bonus-Kugelregen), Verlauf der letzten Gewinne am Automaten
 - Ideen dazu (Plinko-Look): Kugel-Speicher als sichtbarer Glas-Tank über dem Trichter (füllt sich mit bunten Kugeln), großer Treffer (×10-Fach und mehr) mit Lichtwelle über den ganzen Rahmen, Rahmen-Stile im Gem-Laden (Holz, Gold, Neon), Fächer-Zähler „Treffer in Folge“ mit kleiner Flamme, Nägel wackeln beim Treffer kurz, Spezial-Kugeln mit eigenem Schweif-Muster (Regenbogen-Band, Funken bei Bombe)
 - Packs/Grafik: Sammelalbum mit Holo-Zähler, animierte Kartenbilder, Wetter

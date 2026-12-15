@@ -86,8 +86,8 @@ export class VillageFx {
           // Rauchfahne: nachts und bei Kälte heizt man mehr
           const rate = (0.55 + (1 - day) * 0.35 + wx.snowCover * 0.5) * many;
           if (rnd() < rate * dt) {
-            const y = GROUND_Y + g.village.topY(p) + 6;
-            this.parts.push({ x: p.x + 6 + (rnd() - 0.5) * 2, y, vx: 0, vy: -6 - rnd() * 3, life: 5 + rnd() * 2, max: 7, k: 'smoke', v: rnd(), rest: 0 });
+            const [cdx, cy] = g.village.chimney(p), y = GROUND_Y + cy;
+            this.parts.push({ x: p.x + cdx + (rnd() - 0.5) * 2, y, vx: 0, vy: -6 - rnd() * 3, life: 5 + rnd() * 2, max: 7, k: 'smoke', v: rnd(), rest: 0 });
           }
         } else if (p.kind === 'campfire') {
           if (rnd() < (4 - rainy * 3) * many * dt) this.parts.push({ x: p.x + (rnd() - 0.5) * 5, y: GROUND_Y - 6, vx: (rnd() - 0.5) * 6, vy: -18 - rnd() * 14, life: 0.9 + rnd() * 0.9, max: 1.8, k: 'ember', v: rnd(), rest: 0 });

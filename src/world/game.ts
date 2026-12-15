@@ -47,6 +47,8 @@ import { Monsters } from './monsters';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Rewards, STALL_XP_AFTER } from './rewards';
+/** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
+export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
 
@@ -275,6 +277,9 @@ export class Game {
   springT = 0;
   /** Sekunden ohne neuen Tiefenrekord in diesem Lauf (für Kugel-Quelle und „Warum geht's nicht weiter?“) */
   stallT = 0;
+  private stallCheckT = 0;
+  /** wie oft das Sicherheitsnetz die letzten Blöcke einstürzen ließ (für den Bot) */
+  collapses = 0;
   /** Sekunden seit dem letzten abgebauten Block */
   sinceBreak = 0;
   private stallDepth = -1;
@@ -404,7 +409,7 @@ export class Game {
     for (let g = 0; g < this.st.goldPegs && k < order.length; g++) this.pegs[order[k++]].type = 1;
     for (let g = 0; g < this.st.splitPegs && k < order.length; g++) this.pegs[order[k++]].type = 2;
     const pp = this.st.plinko;
-    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6]] as const) {
+    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6], [pp.starPegs, 7], [pp.blitzPegs, 8]] as const) {
       for (let g = 0; g < n && k < order.length; g++) {
         const p = this.pegs[order[k++]];
         if (type === 5 && p.y > this.boardTop + 12 + (rows - 2) * PEG_DY) { g--; continue; } // Portale nicht ganz unten
@@ -2065,6 +2070,7 @@ export class Game {
               b.hits++;
               p.lit = 1;
               p.hue = this.px.trailColor(b, this.time);
+              if (b.kind === 'komet') this.px.fun.kometHit(b, p);
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
@@ -2318,6 +2324,21 @@ export class Game {
     else this.stallT += dt;
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
+    // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
+    // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
+    if (this.stallT > 1800) {
+      this.stallCheckT += dt;
+      if (this.stallCheckT >= 60) {
+        this.stallCheckT -= 60;
+        const f = this.field;
+        f.sealUnreachable();
+        if (this.stallT > COLLAPSE_AFTER && f.alive > 0 && f.alive <= Math.max(COLLAPSE_MAX, Math.floor(f.cols * f.rows * 0.01)) && f.collapseRest() > 0) {
+          this.collapses++;
+          this.banner = { text: 'Die letzten Brocken stürzen ein!', sub: 'Weiter geht es in die Tiefe.', life: 3, color: '#ffd27a' };
+          this.checkCleared();
+        }
+      }
+    } else this.stallCheckT = 0;
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {
@@ -2839,13 +2860,16 @@ export class Game {
     const ui = this.uiScale;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fs = clamp(this.zoom * 0.9, 1.4, 2.6) * Math.max(1, ui * 0.8);
+    const fs = clamp(this.zoom * 0.9, 1.6, 2.6) * Math.max(1, ui * 0.8);
+    // Rand wächst mit der UI-Größe mit, sonst wirkt die Schrift auf 1440p wie ohne Umriss
+    const edge = Math.max(3, Math.round(2 * ui));
+    ctx.lineJoin = 'round';
     for (const fl of this.floaters) {
       const [x, y] = this.toScreen(fl.x, fl.y);
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
       ctx.globalAlpha = Math.min(1, fl.life * 2);
       ctx.font = `${Math.round(fl.size * fs * (1 + 0.3 * fl.pop))}px Silkscreen, monospace`;
-      ctx.lineWidth = fl.n > 1 ? 4 : 3;
+      ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
       ctx.strokeStyle = '#120d1c';
       const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
       ctx.strokeText(tx, x, y);
@@ -2900,6 +2924,8 @@ export class Game {
     ctx.textAlign = 'center';
     if (age > 0.5) {
       ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.lineWidth = Math.max(3, Math.round(2 * ui));
+      ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';
       ctx.fillText(b.sub, W / 2, cy + size * 0.82);
     }
@@ -2917,9 +2943,9 @@ export class Game {
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = '6px Silkscreen, monospace';
+    ctx.font = '8px Silkscreen, monospace';
     for (let r = 0; r < f.rows; r += 5) {
-      ctx.fillStyle = '#6a4f92';
+      ctx.fillStyle = '#a08ac8';
       ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
     const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
@@ -3003,7 +3029,17 @@ export class Game {
         drawSprite(ctx, 'zone_ore', anim, t, bx, by, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
         if (zc && Math.sin(t * 2.2 + i * 1.7) > 0.3) glows.push([x, y, zc, 9 + 3 * Math.sin(t * 3 + i)]);
-      } else drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
+      } else {
+        drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
+        // Runde 11: Gesteins-Schichten (helle und dunkle Bänder, nur Optik)
+        if (!sp && !f.vein[i]) {
+          const tn = f.tint(i);
+          if (tn) {
+            ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
+            ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK);
+          }
+        }
+      }
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
       if (rimOn) this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
@@ -3296,9 +3332,10 @@ export class Game {
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
+      else if (hasSheet('env_small') && hasAnim('env_small', p.kind)) drawSprite(ctx, 'env_small', p.kind, t + p.x * 0.01, p.x, -16); // Runde 11: detailreichere Deko
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
       else this.drawPropFallback(ctx, p.kind, p.x);
-      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
+      if (own && /house|bakery|smithy|tavern/.test(p.kind) && hasAnim('env', 'smoke')) { const [cdx, cy] = this.village.chimney(p); drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + cdx, cy - 6, { alpha: 0.7 }); }
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);

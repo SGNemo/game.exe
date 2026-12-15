@@ -228,7 +228,10 @@ export class UpgradePanel {
       if (b.hidden !== hide) { b.hidden = hide; if (!hide && !initial) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
     }
     const nTabs = TABS.filter(t => this.live.has(t.id)).length;
-    document.getElementById('uptabs')?.style.setProperty('--ntab', String(Math.max(1, nTabs)));
+    // Ab 6 Reitern zwei Reihen (Symbol neben dem Namen), damit die Namen nicht abgeschnitten werden
+    const tabsEl = document.getElementById('uptabs');
+    tabsEl?.style.setProperty('--ntab', String(Math.max(1, nTabs > 5 ? Math.ceil(nTabs / 2) : nTabs)));
+    tabsEl?.classList.toggle('two', nTabs > 5);
     const scroll = this.root.scrollTop;
     this.root.innerHTML = '';
     this.rows = [];

@@ -104,12 +104,12 @@
 .trophy.t3 canvas, .trophy.t4 canvas { animation: trophyshine 2.2s ease-in-out infinite; }
 @keyframes trophyshine { 50% { filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)) drop-shadow(0 0 8px var(--c)) brightness(1.2); } }
 .trophy b { font: 12px Silkscreen, monospace; color: var(--c); line-height: 1.1; }
-.trophy small { font-size: 11px; color: var(--dim); }
+.trophy small { font-size: 12px; color: var(--dim); }
 .trophy.none b { color: #5a4a70; }
 .vmedals { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 4px 2px; }
 .medal { width: 34px; height: 40px; display: grid; place-items: center; position: relative; }
 .medal canvas { image-rendering: pixelated; }
-.medal.fresh::after { content: 'NEU'; position: absolute; top: -6px; right: -8px; font: 9px Silkscreen, monospace; background: #ff4fb4; color: #fff; padding: 1px 3px; }
+.medal.fresh::after { content: 'NEU'; position: absolute; top: -6px; right: -8px; font: 12px Silkscreen, monospace; background: #ff4fb4; color: #fff; padding: 1px 3px; }
 .vstats { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 10px 0 6px; }
 .vstats span { border: 2px solid var(--line); padding: 4px 8px; background: #120822; }
 .vstats b { color: var(--neon); }
