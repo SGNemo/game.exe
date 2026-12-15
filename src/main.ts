@@ -1,3 +1,4 @@
+import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
 import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
@@ -96,6 +97,8 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="slider"><input type="range" id="volm" min="0" max="100" step="5" value="${Math.round(getVolumes().music * 100)}" aria-label="Lautstärke Musik"><b id="volmv">${Math.round(getVolumes().music * 100)} %</b></div>
     <p>Lautstärke Effekte (Krümel, Kugeln, Packs). Effekte sind immer etwas leiser gemischt als die Musik.</p>
     <div class="slider"><input type="range" id="vols" min="0" max="100" step="5" value="${Math.round(getVolumes().sfx * 100)}" aria-label="Lautstärke Effekte"><b id="volsv">${Math.round(getVolumes().sfx * 100)} %</b><button id="vol0">Standard</button></div>
+    <p>Lautstärke Umgebung (Wind, Grillen, Feuerknistern, Tropfen in der Höhle). Liegt immer leise unter der Musik.</p>
+    <div class="slider"><input type="range" id="vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="volav">${Math.round(getAmbVolume() * 100)} %</b></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
     <p>${TRACKS.length} ruhige Lo-Fi-Stücke laufen endlos und gehen nahtlos ineinander über. Rausgezoomt hörst du mehr Musik, reingezoomt die Krümel bei der Arbeit.</p>
     <h3>Kino-Modus</h3>
@@ -149,6 +152,10 @@ function settings(refit: () => void, res: AutoRes) {
   };
   vm.addEventListener('input', vol); vs.addEventListener('input', vol);
   $('vol0').addEventListener('click', () => { vm.value = String(VOL_DEF.music * 100); vs.value = String(VOL_DEF.sfx * 100); vol(); });
+  const va = p.querySelector<HTMLInputElement>('#vola')!;
+  const amb = () => { setAmbVolume(Number(va.value) / 100); $('volav').textContent = va.value + ' %'; };
+  va.addEventListener('input', amb);
+  $('vol0').addEventListener('click', () => { va.value = String(AMB_DEF * 100); amb(); });
   $('skip').addEventListener('click', () => { skipTrack(); $('track').textContent = 'Wechselt gleich …'; });
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
@@ -253,6 +260,7 @@ async function start() {
   const fxCanvas = $<HTMLCanvasElement>('fx');
   const fx = fxCanvas.getContext('2d')!;
   game.layers.dark = $<HTMLCanvasElement>('dark');
+  game.layers.light = document.getElementById('glowlayer') as HTMLCanvasElement | null;
   game.layers.fx = fx;
   const res = new AutoRes(getGfx());
   function fit() {
@@ -273,6 +281,8 @@ async function start() {
     // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
     const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : $('side').getBoundingClientRect().width;
     game.setView(w - side, h);
+    // Dunkel- und Licht-Ebene haben die Breite der Spielfläche, sonst sitzen die Lichtinseln verschoben (Runde 9)
+    for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) el.style.width = (w - side) + 'px'; }
     game.hudTargets.ore = center($('ore'));
     game.hudTargets.shard = center($('shardtxt'));
     game.hudTargets.store = center($('drop'));

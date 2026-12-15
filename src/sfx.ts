@@ -141,6 +141,11 @@ function startMusic() {
 }
 
 /** Erste Nutzer-Geste: Ton und Musik starten (Browser erlauben vorher keinen Ton). */
+/** Für die Umgebungs-Geräusche (ambsound.ts): Audio-Kontext und Ausgang, nur wenn der Ton schon läuft. */
+export function audioOut(): { ac: AudioContext; master: GainNode } | null {
+  return !muted && ac && master && ac.state === 'running' ? { ac, master } : null;
+}
+
 export function unlockAudio() {
   if (ctx()) startMusic();
 }
