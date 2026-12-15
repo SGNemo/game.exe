@@ -26,3 +26,17 @@ describe('Packs vor der Freischaltung', () => {
     expect(g.s.packs).toBeGreaterThan(0);
   });
 });
+
+describe('Ziele mit Packs', async () => {
+  const { GOALS } = await import('../src/data/progress');
+  const { PACKS_DEPTH } = await import('../src/data/unlocks');
+  it('vor dem 20-m-Ziel gibt es weder Pack-Ziele noch Packs oder Splitter als Belohnung', () => {
+    const i20 = GOALS.findIndex(g => g.text === `Grabe ${PACKS_DEPTH} m tief`);
+    expect(i20).toBeGreaterThan(0);
+    for (const g of GOALS.slice(0, i20)) {
+      expect(g.text).not.toMatch(/Pack/);
+      expect(g.reward.packs ?? 0).toBe(0);
+      expect(g.reward.shards ?? 0).toBe(0);
+    }
+  });
+});
