@@ -435,7 +435,7 @@ export class PlinkoExtras {
     if (b.kind === 'lucky') return { anim: 'lucky', scale: 1, tint: hasAnim('ball', 'lucky') ? undefined : '#f4f0ff' };
     if (b.kind === 'mini') return { anim: b.ore, scale: 0.6, tint: '#6fe0ff' };
     if (b.kind === 'schatz') return { anim: hasAnim('ball', 'schatz') ? 'schatz' : 'gold', scale: 1.15, tint: hasAnim('ball', 'schatz') ? undefined : Math.floor(t * 5) % 2 ? '#ffd25a' : '#fff2b0' };
-    if (b.kind === 'komet') return { anim: hasAnim('ball', 'komet') ? 'komet' : b.ore, scale: 1.15, tint: hasAnim('ball', 'komet') ? undefined : (b.kHits || 0) >= 3 ? '#ffe066' : '#ff7a3c' };
+    if (b.kind === 'komet') return { anim: hasAnim('ball', 'komet') ? ((b.kHits || 0) >= 3 && hasAnim('ball', 'komet_hot') ? 'komet_hot' : 'komet') : b.ore, scale: 1.15, tint: hasAnim('ball', 'komet') ? undefined : (b.kHits || 0) >= 3 ? '#ffe066' : '#ff7a3c' };
     return { anim: b.kind || b.ore, scale: 1 };
   }
   /** Farbe von Schweif und Nagel-Blitz: Spezial-Kugeln haben ihre eigene, sonst die des Erzes. */

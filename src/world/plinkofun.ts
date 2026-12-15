@@ -1,6 +1,7 @@
 // Plinko-Spaß (Runde 10): Sternen-Nägel, Blitz-Nägel, Schatz- und Kometen-Kugeln, Fächer-Überraschungen
 // (Goldfach, ?-Fach, Glücks-Ballon, Kugelschauer) und Serien. Zahlen in data/plinkofun.ts.
 // Hängt an PlinkoExtras (game.px.fun); alles hier ist selten und gedeckelt.
+import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { oreTxt } from '../coins';
 import { noteMoment } from '../data/recap';
 import {
@@ -17,6 +18,8 @@ import type { Ball, Peg, PlinkoExtras } from './plinko';
 
 const rnd = Math.random;
 const STAR_COL = '#fff3a0', BLITZ_COL = '#8fd8ff', GOLD_COL = '#ffd25a', GLUT_COL = '#ff6a2a', BALLOON_COLS = ['#ff6b8a', '#7dc8ff', '#ffe066', '#9dff8a', '#d08aff'];
+/** Sprite je Ballon-Farbe (Sheet 'balloon', gleiche Reihenfolge wie BALLOON_COLS). */
+const BALLOON_SPRITE = ['rot', 'blau', 'gelb', 'gruen', 'lila'];
 
 interface StarState { gap: number; lit: number }
 interface BinEvent { kind: BinEventKind; t: number; max: number; bin: number; x: number; y: number; col: string }
@@ -264,6 +267,19 @@ export class PlinkoFun {
     if (this.ps.starPegs > 0 || this.ps.blitzPegs > 0) for (const p of g.pegs) {
       if (p.type === 7) {
         const lit = this.star(p).lit > 0;
+        if (hasSheet('sparkle')) {
+          // Runde 11 Grafik: leuchtender Stern funkelt, verbrauchter Stern bleibt ruhig (Sprite 'peg/star')
+          if (lit) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 8);
+            ctx.fillStyle = STAR_COL;
+            ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            drawSprite(ctx, 'sparkle', 'twinkle', t + p.x * 0.1, p.x, p.y);
+          }
+          continue;
+        }
         ctx.fillStyle = lit ? STAR_COL : '#c8b45a';
         const r = lit ? 4 + Math.sin(t * 12) : 3;
         ctx.globalAlpha = lit ? 1 : 0.75;
@@ -328,15 +344,34 @@ export class PlinkoFun {
       ctx.strokeStyle = col;
       ctx.lineWidth = 1;
       if (Math.floor(t * 4) % 2 === 0 || ev.t > 3) ctx.strokeRect(Math.round(x - w / 2) + 0.5, y + 0.5, w - 1, BIN_H - 1);
-      ctx.font = '8px Silkscreen, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = col;
-      ctx.fillText(ev.kind === 'gold' ? `×${GOLD_MULT}` : '?', Math.round(x), Math.round(y - 12 + Math.sin(t * 4) * 1.5));
+      const by = Math.round(y - 12 + Math.sin(t * 4) * 1.5);
+      if (hasAnim('bin_bonus', ev.kind)) {
+        // Runde 11 Grafik: Münzstapel über dem Goldfach, Geschenk über dem ?-Fach
+        drawSprite(ctx, 'bin_bonus', ev.kind, t, Math.round(x), by - 4);
+        if (ev.kind === 'gold') {
+          ctx.font = '8px Silkscreen, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = col;
+          ctx.fillText(`×${GOLD_MULT}`, Math.round(x), by + 8);
+        }
+      } else {
+        ctx.font = '8px Silkscreen, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = col;
+        ctx.fillText(ev.kind === 'gold' ? `×${GOLD_MULT}` : '?', Math.round(x), by);
+      }
       ctx.globalAlpha = 1;
     } else if (ev.kind === 'balloon') {
       const x = Math.round(ev.x), y = Math.round(ev.y), r = BALLOON_R;
       ctx.globalAlpha = fade;
+      const bn = BALLOON_SPRITE[BALLOON_COLS.indexOf(ev.col)];
+      if (bn && hasAnim('balloon', bn)) {
+        drawSprite(ctx, 'balloon', bn, t, x, y);
+        ctx.globalAlpha = 1;
+        return;
+      }
       // Schnur
       ctx.fillStyle = '#d8d0f0';
       for (let k = 0; k < 8; k++) ctx.fillRect(x + Math.round(Math.sin(t * 3 + k * 0.7) * 1), y + r + k, 1, 1);
