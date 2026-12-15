@@ -25,6 +25,8 @@ export const SHOP_LEVEL: Record<string, number> = {
   luckyball: 9, bumperpeg: 9, extraball: 9, shardbin: 10,
   splitpeg: 10, giantball: 11, rainbowball: 12, luckypeg: 12,
   multipeg: 13, portalpeg: 15,
+  // Runde 10 Plinko-Spaß
+  schatzball: 9, sternpeg: 11, kometball: 13, blitzpeg: 14,
   // Feld
   oreveins: 2, veins: 4, coinblk: 4, field: 5, goldblk: 6,
   hoehlenkunde: 6, newore: 7, beben: 7, bombblk: 8,
@@ -43,7 +45,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   // Powerups
   puoft: 1, pudauer: 2, wissbegier: 9, pustark: 9, pumega: 11,
   // Glücksspiel
-  jackpot: 1, slotluck: 2, fever: 12, slotpay: 13, losfach: 13,
+  jackpot: 1, slotluck: 2, binevent: 10, fever: 12, slotpay: 13, losfach: 13,
   // Monster und Friedhof
   jaegerheuer: 1, schwert: 1, mut: 2, kopfgeld: 8, glibberbeutel: 10,
   friedhof: 1, schutzengel: 7, wiederkehr: 9, grabblumen: 10,

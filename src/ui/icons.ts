@@ -25,8 +25,8 @@ const BY_ID: Record<string, IconKind> = {
   beben: 'aoe', broeckeln: 'aoe', meteor: 'aoe', sprengmeister: 'block', trichter: 'drop', trichter_takt: 'drop', au_packs: 'pack', au_dorf: 'building', au_kruemel: 'krumel', au_brett: 'peg', au_feld: 'field', au_wache: 'monster', au_verwalter: 'offline', auto_takt: 'speed',
   fackelhell: 'light', lanterns: 'light',
   store: 'store', taschen: 'store',
-  extraball: 'ball', giantball: 'ball', rainbowball: 'ball', luckyball: 'ball',
-  bins: 'bin', edge: 'bin', hotbin: 'bin', shardbin: 'bin', jackpot: 'bin',
+  extraball: 'ball', giantball: 'ball', rainbowball: 'ball', luckyball: 'ball', schatzball: 'ball', kometball: 'ball',
+  bins: 'bin', edge: 'bin', hotbin: 'bin', shardbin: 'bin', jackpot: 'bin', binevent: 'bin',
   packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
   night: 'offline', dreams: 'offline',
   teamgeist: 'krumel', lehrmeister: 'xp', wissbegier: 'xp', puoft: 'powerup', pudauer: 'powerup', pustark: 'powerup', pumega: 'powerup',
@@ -47,7 +47,7 @@ const SPRITE_ID: Record<string, [string, string]> = {
   bank: ['env', 'bank'], cardshop: ['env', 'cardshop'], observatory: ['env', 'observatory'], belltower: ['env', 'belltower'],
   house: ['env', 'house_a'], houselvl: ['env', 'house_b'], lanterns: ['env', 'lamp'],
   peghit: ['peg', 'bonus_lit'], goldpeg: ['peg', 'gold_lit'], splitpeg: ['peg', 'split_lit'], bumperpeg: ['peg', 'bumper_lit'],
-  luckypeg: ['peg', 'lucky_lit'], multipeg: ['peg', 'multi_lit'], portalpeg: ['peg', 'portal_lit'],
+  sternpeg: ['peg', 'lucky_lit'], blitzpeg: ['peg', 'multi_lit'], luckypeg: ['peg', 'lucky_lit'], multipeg: ['peg', 'multi_lit'], portalpeg: ['peg', 'portal_lit'],
 };
 /** Ersatz-Sprite je Icon-Art aus den vorhandenen Spiel-Grafiken. */
 const SPRITE_KIND: Partial<Record<IconKind, [string, string]>> = {

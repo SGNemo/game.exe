@@ -20,7 +20,7 @@
 .rc-tile b { font: 20px/1.1 Silkscreen, monospace; color: var(--ink); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 .rc-tile small { color: var(--dim); font: 12px Silkscreen, monospace; }
 .rc-tile.rec { border-color: #ffd166; }
-.rc-tile .rc-stamp { position: absolute; right: 2px; bottom: 2px; font: 11px Silkscreen, monospace; font-style: normal; color: #120c1c; background: #ffd166;
+.rc-tile .rc-stamp { position: absolute; right: 2px; bottom: 2px; font: 12px Silkscreen, monospace; font-style: normal; color: #120c1c; background: #ffd166;
   padding: 1px 4px; transform: rotate(-6deg) scale(0); }
 .rc-tile.stamp .rc-stamp { animation: rcstamp .35s cubic-bezier(.2,1.8,.4,1) forwards; }
 .rc-tile.stamp { box-shadow: 0 0 12px rgba(255,209,102,.6), var(--bevel); }
@@ -140,7 +140,7 @@
 .rc-confetti { position: absolute; inset: 0; pointer-events: none; }
 .rc-confetti i { position: absolute; top: -8px; width: 4px; height: 6px; animation: rc-conf 2.6s linear forwards; }
 @keyframes rc-conf { to { transform: translate(var(--dx, 0), 260px) rotate(540deg); opacity: 0; } }
-.rc-delta { grid-column: 1 / -1; font: 11px Silkscreen, monospace; font-style: normal; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+.rc-delta { grid-column: 1 / -1; font: 12px Silkscreen, monospace; font-style: normal; opacity: 0; transition: opacity .4s; white-space: nowrap; }
 .rc-tile.in .rc-delta { opacity: 1; }
 .rc-delta.up { color: #7aff9a; }
 .rc-delta.down { color: #ff7a7a; }
