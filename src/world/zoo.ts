@@ -8,7 +8,7 @@
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
-import { ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
+import { asleep, BIOME_FAVS, FAV_PET_DUR, NIGHT_GLOW, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
@@ -16,12 +16,14 @@ import { drawSprite, hasAnim } from '../assets';
 import { openZooAlbum } from '../ui/zoo';
 import type { Game } from './game';
 import { outlined } from './label';
+import { dayPhase, daylight } from './sky';
+import { surfaceBiome } from '../data/surface';
 
 const rnd = Math.random;
 
 interface Cage { x: number; y: number; id: string; prog: number; shake: number; age: number; rare: boolean }
 interface Hopper { x0: number; y0: number; t: number; dur: number; id: string }
-interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number }
+interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number; sleep: number; yawn: number }
 /** Runde 6: ein Helfer-Tier unterwegs (hin, Aufgabe erledigen, zurück). */
 interface Errand { id: string; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; back: boolean; act: () => void; shiny: boolean }
 const FOOD_KINDS = ['beere', 'pilz', 'moos'];
@@ -42,6 +44,8 @@ export class Zoo {
   private hoppers: Hopper[] = [];
   private pets: Pet[] = [];
   private hearts: Heart[] = [];
+  /** Runde 12: Noten über Lieblingstieren */
+  private notes: { x: number; y: number; life: number }[] = [];
   private lastField: Field | null = null;
   /** Restzeit Streichel-Glück (s) */
   buff = 0;
@@ -85,8 +89,8 @@ export class Zoo {
    * Setzt einen offenen Käfig an Welt-Koordinaten ab (auch für die Expedition).
    * rare = seltenere Tiere wahrscheinlicher.
    */
-  spawnCage(x: number, y: number, depth: number, rare = false) {
-    const a = rollAnimal(Math.max(depth, ZOO_DEPTH), this.z.animals, rare);
+  spawnCage(x: number, y: number, depth: number, rare = false, forceId?: string) {
+    const a = (forceId && ANIMAL_BY_ID[forceId]) || rollAnimal(Math.max(depth, ZOO_DEPTH), this.z.animals, rare);
     this.cages.push({ x, y, id: a.id, prog: 0, shake: 0, age: 0, rare });
     this.syncPending();
     const g = this.g;
@@ -178,7 +182,7 @@ export class Zoo {
       const oi = pool.findIndex(p => p.id === w.id && p.baby === w.baby);
       const old = oi >= 0 ? pool.splice(oi, 1)[0] : null;
       if (old) { old.shiny = w.shiny; keep.push(old); continue; }
-      keep.push({ id: w.id, x: (rnd() - 0.5) * (GARDEN_W - 24), tx: (rnd() - 0.5) * (GARDEN_W - 24), wait: rnd() * 2, dir: 1, hop: 0, ready: first ? rnd() * PET_COOLDOWN : 0, love: 0, n, shiny: w.shiny, baby: w.baby, eat: 0 });
+      keep.push({ id: w.id, x: (rnd() - 0.5) * (GARDEN_W - 24), tx: (rnd() - 0.5) * (GARDEN_W - 24), wait: rnd() * 2, dir: 1, hop: 0, ready: first ? rnd() * PET_COOLDOWN : 0, love: 0, n, shiny: w.shiny, baby: w.baby, eat: 0, sleep: 0, yawn: 0 });
     }
     this.pets = keep;
   }
@@ -188,6 +192,8 @@ export class Zoo {
     const g = this.g, gx = this.gardenX();
     const x = gx + p.x, a = ANIMAL_BY_ID[p.id];
     const happy = p.ready <= 0;
+    // Runde 12: schlafende Tiere wachen kurz auf und gähnen (Streicheln wirkt trotzdem)
+    if (p.sleep > 0.5) { p.yawn = 1.4; g.float(x, GROUND_Y - 14, 'gääähn', '#c8c0e0', 6); }
     p.love = 1.2;
     p.hop = 0.6;
     for (let k = 0; k < (happy ? 7 : 2); k++) this.hearts.push({ x: x + (rnd() - 0.5) * 10, y: -10 - rnd() * 4, vy: -16 - rnd() * 14, life: 1.2 + rnd() * 0.6, big: happy && k < 2 });
@@ -195,9 +201,12 @@ export class Zoo {
     p.ready = PET_COOLDOWN * (0.8 + rnd() * 0.4);
     this.z.pets++;
     const st = g.st.zoo;
-    this.buff = Math.max(this.buff, st.petDur);
+    const fav = this.isFav(p.id);
+    const dur = st.petDur * (fav ? FAV_PET_DUR : 1);
+    this.buff = Math.max(this.buff, dur);
+    if (fav && !byKeeper) g.float(x, GROUND_Y - 40, `fühlt sich hier pudelwohl ♪`, '#9af07a', 6);
     g.float(x, GROUND_Y - 22, byKeeper ? `♥ Tierpfleger` : `♥ ${a.name}`, '#ff9ad0', byKeeper ? 6 : 8);
-    if (!byKeeper) g.float(x, GROUND_Y - 32, `Erz +${pct(st.petBuff)} · ${st.petDur} s`, '#ffd166', 7);
+    if (!byKeeper) g.float(x, GROUND_Y - 32, `Erz +${pct(st.petBuff)} · ${fmt(dur)} s`, '#ffd166', 7);
     sfx('card', byKeeper ? 1.6 : 1.9);
     if (!byKeeper) sfx('coin', 1.2);
   }
@@ -435,12 +444,19 @@ export class Zoo {
     // Tiere im Garten
     this.syncPets();
     const half = GARDEN_W / 2 - 10;
+    const night = this.night();
     for (const p of this.pets) {
       p.ready = Math.max(0, p.ready - dt);
       p.love = Math.max(0, p.love - dt);
       p.eat = Math.max(0, p.eat - dt);
       p.hop = Math.max(0, p.hop - dt);
-      if (p.love > 0) continue;
+      p.yawn = Math.max(0, p.yawn - dt);
+      // Runde 12: nachts schlafen die meisten Tiere (Nachteulen tagsüber), langsam ein- und ausdämmern
+      const wantSleep = asleep(p.id, night) && p.yawn <= 0 && p.eat <= 0;
+      p.sleep = Math.max(0, Math.min(1, p.sleep + (wantSleep ? dt / 2.5 : -dt / 1.2)));
+      if (p.love > 0 || p.sleep > 0) continue;
+      // Lieblingstiere im eigenen Biom hüpfen öfter vor Freude
+      if (p.hop <= 0 && this.isFav(p.id) && rnd() < dt * 0.12) { p.hop = 0.5; this.notes.push({ x: p.x, y: -16, life: 1.4 }); }
       p.wait -= dt;
       if (p.wait > 0) continue;
       const d = p.tx - p.x;
@@ -455,9 +471,13 @@ export class Zoo {
       if (this.keeperT >= every) {
         this.keeperT = 0;
         const ready = this.pets.filter(p => p.ready <= 0);
-        if (ready.length) this.pet(ready[Math.floor(rnd() * ready.length)], true);
+        const awake = ready.filter(p => p.sleep <= 0.5); // Schlafende lässt der Pfleger lieber in Ruhe
+        const pool = awake.length ? awake : ready;
+        if (pool.length) this.pet(pool[Math.floor(rnd() * pool.length)], true);
       }
     }
+    for (const nt of this.notes) { nt.y -= 10 * dt; nt.life -= dt; }
+    if (this.notes.length) this.notes = this.notes.filter(nt => nt.life > 0);
     for (const h of this.hearts) { h.y += h.vy * dt; h.life -= dt; }
     if (this.hearts.length) this.hearts = this.hearts.filter(h => h.life > 0);
   }
@@ -537,7 +557,14 @@ export class Zoo {
     ctx.globalAlpha = 1;
   }
 
-  private petMoving(p: Pet): boolean { return p.wait <= 0 && Math.abs(p.tx - p.x) >= 1; }
+  private petMoving(p: Pet): boolean { return p.sleep <= 0 && p.wait <= 0 && Math.abs(p.tx - p.x) >= 1; }
+
+  /** Runde 12: 0 = Tag, 1 = tiefe Nacht (Dorf-Himmel). */
+  night(): number { return 1 - daylight(dayPhase(this.g.time)); }
+  /** Lieblingstier im aktuellen Biom der Oberwelt? */
+  isFav(id: string): boolean { return (BIOME_FAVS[surfaceBiome(this.g.s).id] || []).includes(id); }
+  /** Lieblingstiere im aktuellen Biom, die schon im Tiergarten wohnen (für die Sammlung). */
+  favs(): string[] { return (BIOME_FAVS[surfaceBiome(this.g.s).id] || []).filter(id => (this.z.animals[id] || 0) > 0); }
 
   /** Tiergarten im Dorf (ctx steht auf Bodenhöhe). */
   drawGarden(ctx: CanvasRenderingContext2D, x: number) {
@@ -597,8 +624,24 @@ export class Zoo {
       ctx.font = '6px Silkscreen, monospace';
       outlined(ctx, fmt(this.z.food), x - half + 28, -16);
     }
+    const night = this.night();
     for (const p of this.pets) {
       const a = ANIMAL_BY_ID[p.id];
+      // Runde 12: Leuchte-Tiere nachts mit kleinem Schein
+      const gl = NIGHT_GLOW[p.id];
+      if (gl && night > 0.3) glow(ctx, x + p.x, -6, p.baby ? 10 : 14, gl, 0.35 * night * (0.85 + 0.15 * Math.sin(t * 2 + p.n)), 'soft');
+      if (p.sleep > 0.5) {
+        // schlafend: Augen zu (Blinzel-Bild), leises Atmen, Zzz steigen auf
+        const breath = Math.sin(t * 1.6 + p.n) > 0.6 ? 0.5 : 0;
+        drawAnimal(ctx, a, x + p.x, -1 + breath, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true });
+        const ph = ((t * 0.5 + p.n * 0.37) % 1);
+        ctx.globalAlpha = 0.7 * Math.min(1, (1 - ph) * 1.6) * Math.min(1, (p.sleep - 0.5) * 2);
+        ctx.fillStyle = '#d8d0ff';
+        ctx.font = `${ph < 0.5 ? 5 : 6}px Silkscreen, monospace`;
+        ctx.fillText('z', Math.round(x + p.x + 3 + ph * 5), Math.round(-12 - ph * 10));
+        ctx.globalAlpha = 1;
+        continue;
+      }
       const hop = p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0;
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
       const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
@@ -615,6 +658,12 @@ export class Zoo {
         r(x + p.x - 3, by - 1, 7, 6, '#ffffff');
         drawHeart(ctx, x + p.x, by + 2, '#ff5a9a');
       }
+    }
+    for (const nt of this.notes) {
+      ctx.globalAlpha = Math.min(1, nt.life);
+      ctx.fillStyle = '#9af07a';
+      ctx.font = '6px Silkscreen, monospace';
+      ctx.fillText('♪', Math.round(x + nt.x + 2), Math.round(nt.y));
     }
     for (const h of this.hearts) {
       ctx.globalAlpha = Math.min(1, h.life * 1.5);
@@ -642,7 +691,7 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, c: strin
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
  */
-export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean } = {}) {
+export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean } = {}) {
   // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)
   if (opts.shadow) {
     const w = a.shape === 'big' ? 6 : 4;
@@ -651,7 +700,7 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
     ctx.fillStyle = 'rgba(4,1,10,0.22)';
     ctx.fillRect(Math.round(x - w), Math.round(y), w * 2, 1);
   }
-  const anim = a.id + (happy > 0 ? '_happy' : opts.moving ? '_walk' : '_idle');
+  const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : '_idle');
   if (hasAnim('animal', anim)) {
     drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
     return;
@@ -663,7 +712,7 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
     ctx.fillRect(Math.round(x + X * s), Math.round(y + yy * s), Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)));
   };
   const step = Math.sin(t * 8) > 0 ? 1 : 0;
-  const eye = happy > 0 ? acc : '#1a1020';
+  const eye = happy > 0 ? acc : opts.sleep ? dark : '#1a1020';
   switch (a.shape) {
     case 'hop': // Hase / Frosch: Körper, langer Kopf, Ohren
       r(-4, -5, 7, 4, body); r(1, -8, 4, 4, body); r(-5, -4, 2, 2, acc);

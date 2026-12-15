@@ -2,6 +2,7 @@
 // Gems kauft man im Gem-Laden: Krümel-Skins, UI-Themes und Titel (data/cosmetics.ts).
 // Ein Erfolg = eine Kennzahl aus dem Spielstand + ein Ziel. Stufen-Reihen (I, II, III ...) erzeugt series().
 import { oreTxt } from '../coins';
+import { wardensBeaten } from './monsters';
 import type { GameState } from '../state';
 import { CARDS } from './cards';
 import { SETS, setOwned } from './sets';
@@ -183,6 +184,7 @@ export const ACHIEVEMENTS: AchDef[] = [
     g => `Besiege ${fmt(g)} Monster`, c => c.s.monster.kills, [1, 25, 100, 500, 2000]),
   ...series('revive', 'monster', ['Zweite Chance', 'Krümel-Doktor', 'Wiederbeleber'], g => `Hol ${g} Krümel vom Friedhof zurück`, c => c.s.monster.revived, [1, 25, 100]),
   ...series('boss', 'monster', ['Kronenjäger', 'Boss-Bezwinger', 'Königsmacher'], g => `Besiege ${g} Boss-Monster`, c => c.s.monster.bosses || 0, [1, 5, 25], { minTier: 1 }),
+  ...series('warden', 'monster', ['Wächter-Bezwinger', 'Schichten-Held', 'Hüter der Hüter'], g => `Besiege ${g} verschiedene Wächter der Kern-Schichten`, c => wardensBeaten(c.s), [1, 3, 6], { minTier: 1 }),
   ...series('nest', 'monster', ['Nesträumer', 'Höhlen-Putzer', 'Brutkasten-Schreck'], g => `Zerstöre ${g} Monster-Nester`, c => c.s.monster.nests || 0, [1, 10, 50]),
   ...series('trap', 'monster', ['Klebrige Sache', 'Fallensteller', 'Glibber-Ingenieur'], g => `Fang ${g} Monster mit Fallen`, c => c.s.monster.trapped || 0, [1, 25, 200]),
   // Tiergarten (Runde 6)

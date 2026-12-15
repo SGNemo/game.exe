@@ -28,6 +28,8 @@ export interface AnimalDef {
   shape: 'hop' | 'round' | 'long' | 'bird' | 'shell' | 'big';
   /** kurzer Text für die Sammlung */
   desc: string;
+  /** Runde 12: Tier einer Kern-Schicht (ab 200 m); zählt nicht für den Spielfortschritt „alle Tiere“ */
+  deep?: boolean;
 }
 
 export const ANIMALS: AnimalDef[] = [
@@ -48,7 +50,42 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'luchs', name: 'Kristall-Luchs', from: 132, rarity: 'epic', bonus: 'dmg', per: 0.05, col: ['#b0c8ff', '#6a6ab0', '#7ae8ff'], shape: 'long', desc: 'seine Pinselohren glitzern wie Kristall' },
   { id: 'drache', name: 'Glutdrachen-Baby', from: 145, rarity: 'legendary', bonus: 'dmg', per: 0.08, col: ['#ff7a4a', '#9a2a1a', '#ffe36a'], shape: 'big', desc: 'niest kleine Funken' },
   { id: 'fohlen', name: 'Sternenfohlen', from: 160, rarity: 'legendary', bonus: 'shard', per: 0.1, col: ['#e0d8ff', '#8a7ac8', '#ffd166'], shape: 'big', desc: 'hinterlässt Sternenstaub, wo es trabt' },
+  // Runde 12: je Kern-Schicht ein Tier (auch in den Käfigen der Wächter)
+  { id: 'glutferkel', name: 'Glutferkel', from: 200, rarity: 'rare', bonus: 'ore', per: 0.02, col: ['#ff9a6a', '#a8402a', '#ffe36a'], shape: 'round', desc: 'wälzt sich am liebsten in warmer Asche', deep: true },
+  { id: 'sternkatze', name: 'Sternenkätzchen', from: 250, rarity: 'epic', bonus: 'xp', per: 0.03, col: ['#3a3a7a', '#1e1a48', '#ffd25a'], shape: 'long', desc: 'im Fell funkeln kleine Sterne, nachts ist es wach', deep: true },
+  { id: 'leerqualle', name: 'Leere-Qualle', from: 300, rarity: 'epic', bonus: 'shard', per: 0.03, col: ['#c8a8ff', '#6a4ab0', '#f0e8ff'], shape: 'bird', desc: 'schwebt lautlos und schläft nie', deep: true },
+  { id: 'phoenix', name: 'Phönix-Küken', from: 350, rarity: 'legendary', bonus: 'dmg', per: 0.04, col: ['#ff6a4a', '#b02a2a', '#ffd27a'], shape: 'bird', desc: 'zündet beim Gähnen kleine Flämmchen', deep: true },
+  { id: 'weltenhirsch', name: 'Weltenhirsch-Kitz', from: 400, rarity: 'legendary', bonus: 'speed', per: 0.03, col: ['#e8c0d8', '#9a5a8a', '#7aff9a'], shape: 'big', desc: 'auf seinem Geweih sprießen winzige Blätter', deep: true },
+  { id: 'himmelswal', name: 'Himmelswal-Baby', from: 500, rarity: 'legendary', bonus: 'ore', per: 0.04, col: ['#9ad8ff', '#3a6aa8', '#ffffff'], shape: 'big', desc: 'singt ganz leise, wenn es satt ist', deep: true },
 ];
+/** Tiere für den Spielfortschritt „alle Tiere“ (ohne die Tiere der Kern-Schichten). */
+export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep);
+
+// ---------------- Runde 12: kleine Tiergarten-Momente ----------------
+/** Nachtaktive Tiere: schlafen tagsüber, sind nachts wach (alle anderen schlafen nachts). */
+export const NIGHT_ANIMALS = new Set(['kauz', 'motte', 'sternkatze', 'fuchs']);
+/** Tiere, die nie schlafen. */
+export const NO_SLEEP = new Set(['leerqualle']);
+/** Tiere, die nachts leuchten (RGB). */
+export const NIGHT_GLOW: Record<string, string> = {
+  fuchs: '255,190,110', motte: '255,240,170', sternkatze: '255,226,122', leerqualle: '200,170,255', phoenix: '255,140,90', himmelswal: '160,220,255',
+};
+/** Schläft das Tier gerade? night = 0 (Tag) … 1 (tiefe Nacht). */
+export function asleep(id: string, night: number): boolean {
+  if (NO_SLEEP.has(id)) return false;
+  return NIGHT_ANIMALS.has(id) ? night < 0.15 : night > 0.7;
+}
+/** Lieblingstiere je Biom der Oberwelt: hüpfen dort fröhlicher, Streicheln wirkt länger. */
+export const BIOME_FAVS: Record<string, string[]> = {
+  tal: ['hase', 'frosch', 'maus'],
+  herbst: ['igel', 'fuchs', 'maulwurf', 'glutferkel'],
+  winter: ['otter', 'luchs', 'kauz', 'leerqualle'],
+  wueste: ['kroete', 'drache', 'schildkroete', 'phoenix'],
+  kueste: ['otter', 'axolotl', 'himmelswal', 'frosch'],
+  kristall: ['kroete', 'luchs', 'fohlen', 'sternkatze', 'motte', 'weltenhirsch'],
+};
+/** Streicheln eines Lieblingstiers im eigenen Biom: so viel länger wirkt das Streichel-Glück. */
+export const FAV_PET_DUR = 1.5;
 export const ANIMAL_BY_ID: Record<string, AnimalDef> = Object.fromEntries(ANIMALS.map(a => [a.id, a]));
 
 export const RARITY_WEIGHT: Record<Rarity, number> = { common: 1, rare: 0.4, epic: 0.15, legendary: 0.05 };
@@ -159,11 +196,16 @@ export function animalsAt(depth: number): AnimalDef[] {
 export function rollAnimal(depth: number, have: Record<string, number>, rare = false, r: () => number = Math.random): AnimalDef {
   const pool = animalsAt(depth);
   if (!pool.length) return ANIMALS[0];
-  const w = pool.map(a => RARITY_WEIGHT[a.rarity] * (rare && a.rarity !== 'common' ? 3 : 1) * (have[a.id] ? 1 : 2.5));
+  // Runde 12: Tiere der aktuellen Kern-Schicht kommen dort deutlich öfter (Tiere je Zone)
+  const w = pool.map(a => RARITY_WEIGHT[a.rarity] * (rare && a.rarity !== 'common' ? 3 : 1) * (have[a.id] ? 1 : 2.5) * (a.deep && depth - a.from < DEEP_HOME ? DEEP_HOME_BOOST : 1));
   let x = r() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return pool[i]; }
   return pool[pool.length - 1];
 }
+
+/** Runde 12: Tiere einer Kern-Schicht kommen in den ersten so vielen Metern ab ihrer Schicht so viel öfter. */
+export const DEEP_HOME = 120;
+export const DEEP_HOME_BOOST = 6;
 
 /** Wie viele Käfige ein neues Feld bekommt (Erwartungswert, Rest per Zufall). */
 export function cagesPerField(depth: number, spur: number): number {
