@@ -66,6 +66,9 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 ## Erledigt
 
+- Runde 5, UI aufräumen (v0.5.0): 7 kleinere Upgrade-Reiter (erscheinen erst, wenn sie etwas zeigen), kompaktere Zeilen, keine WIP-Liste; rechts oben eine Knopfreihe, Zoom/Markieren rechts unten; Meldungen warten, solange ein Pack offen ist; Karten auf 1280×720 größer; Effekte leiser als Musik mit eigenen Reglern; Kamera freier (mehr Himmel, weiter rauszoomen, freier Rand); Changelog-System „Was ist neu“ (`changelog/<version>/<thema>.md`)
+- Ideen dazu (UI): Upgrade-Leiste per Ziehen am Rand verbreitern; Tooltips statt langer Wirkungs-Texte (noch kompakter); Kauf mit kleinen Partikeln; Klick auf Status-Zahl springt zu so einem Krümel; Ziel-Leiste und Krümel-Status in den Zahlen-Kasten links oben einklappen; Meldungs-Verlauf (letzte 20 Meldungen zum Nachlesen); Changelog-Fenster mit kleinen Bildern/GIFs; Lautstärke je Sound-Art (Packs, Plinko, Krümel)
+
 - v1 (in main): Grafik-Grundstock, spielbarer Prototyp
 - Runde 1: Fortschritt & Balancing (Phasen, Kernbruch), Worker & Upgrades, Dorf, Plinko & Glücksautomat, Packs & Grafik
 - Runde 2: UI-Skalierung 1440p & Performance, Packs mit Karten-Level und Sets, neue Arbeiter & Klettern, Welt/Feld/Dorf, Grafik

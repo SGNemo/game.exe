@@ -34,22 +34,23 @@
     </div>
   </div>
   <div id="topright">
-    <div class="row" id="toprow">
-      <button id="zin" title="Reinzoomen" aria-label="Reinzoomen">+</button>
-      <button id="zout" title="Rauszoomen" aria-label="Rauszoomen">−</button>
-      <button id="zall" title="Ganze Szene" aria-label="Ganze Szene">▣</button>
-      <button id="full" title="Vollbild" aria-label="Vollbild">⛶</button>
-      <button id="btn-settings" title="Einstellungen" aria-label="Einstellungen">⚙</button>
-      <button id="markbtn" hidden title="Markieren: Klick setzt ein Fähnchen, Krümel graben dorthin (geht auch immer mit Rechtsklick)" aria-label="Markieren">⚑</button>
-    </div>
     <div class="row" id="views" role="group" aria-label="Ansicht">
       <button data-view="village" title="Zum Dorf (1)">Dorf</button>
       <button data-view="field" title="Zum Feld (2)">Feld</button>
       <button data-view="board" title="Zum Plinko (3)">Plinko</button>
-      <button id="sidebtn" title="Upgrades ein- und ausklappen (U)" aria-label="Upgrades ein- und ausklappen">⇥</button>
+      <span class="gap"></span>
+      <button id="full" class="sq" title="Vollbild" aria-label="Vollbild">⛶</button>
+      <button id="btn-settings" class="sq" title="Einstellungen" aria-label="Einstellungen">⚙</button>
+      <button id="sidebtn" class="sq" title="Upgrades ein- und ausklappen (U)" aria-label="Upgrades ein- und ausklappen">⇥</button>
     </div>
     <p id="camhint">Kamera folgt einem Krümel</p>
     <div id="lane" aria-live="polite"></div>
+  </div>
+  <div id="camctl" role="group" aria-label="Kamera">
+    <button id="markbtn" hidden title="Markieren: Klick setzt ein Fähnchen, Krümel graben dorthin (geht auch immer mit Rechtsklick)" aria-label="Markieren">⚑</button>
+    <button id="zin" title="Reinzoomen (Mausrad)" aria-label="Reinzoomen">+</button>
+    <button id="zout" title="Rauszoomen (Mausrad)" aria-label="Rauszoomen">−</button>
+    <button id="zall" title="Ganze Szene" aria-label="Ganze Szene">▣</button>
   </div>
   <button id="drop"><span class="fill" id="dropfill"></span><span class="lbl"><b id="dropn">0</b> Kugeln einwerfen</span><small id="dropval"></small></button>
   <aside id="side">

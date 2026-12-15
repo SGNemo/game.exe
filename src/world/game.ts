@@ -69,6 +69,12 @@ const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 
 const ENV_W = 150;
+/** Extra Himmel über dem Dorf (Runde 5: „oben mehr sehen“). */
+const CAM_SKY = 100;
+/** Wie weit (Anteil der Bildbreite/-höhe) man frei über den Rand schauen darf, ohne Zurückfedern. */
+const CAM_FREE = 0.3;
+/** Kleinster Zoom: etwas weiter raus als „ganze Szene“. */
+const ZOOM_MIN = 0.7;
 const SHINY_MULT = 3;
 const PLINKO_SOFT = 20;
 
@@ -343,14 +349,32 @@ export class Game {
     const f = this.field;
     // links und rechts Platz fürs Dorf, oben für Häuser und Himmel, unten für den Einwerfen-Knopf
     const vw = Math.max(ENV_W, this.villageHalf - f.width / 2 + 20);
-    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70, y1: this.binTop + BIN_H + 70 };
+    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70 - CAM_SKY, y1: this.binTop + BIN_H + 110 };
+  }
+  /** Freier Kamera-Bereich: so weit darf man über die Spielwelt hinaus schauen, ohne dass die Kamera zurückfedert. */
+  private looseBounds() {
+    const b = this.bounds();
+    const mx = (this.viewW / this.zoom) * CAM_FREE, my = (this.viewH / this.zoom) * CAM_FREE;
+    return { x0: b.x0 - mx, x1: b.x1 + mx, y0: b.y0 - my * 1.5, y1: b.y1 + my };
   }
   fitZoom() {
     const b = this.bounds();
     return Math.min(this.viewW / (b.x1 - b.x0), this.viewH / (b.y1 - b.y0));
   }
+  private camInit = false;
+  /** Kamera-Mitte für „ganze Szene“: bleibt oben/unten Platz übrig, kommt der größere Teil oben hin (mehr Himmel). */
+  private homeCam(): [number, number] {
+    const b = this.bounds(), z = this.fitZoom();
+    const slack = Math.max(0, this.viewH / z - (b.y1 - b.y0));
+    return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 + slack * 0.3];
+  }
   setView(w: number, h: number) {
     this.viewW = w; this.viewH = h;
+    // erster Start: Kamera mittig auf die ganze Szene
+    if (!this.camInit) {
+      this.camInit = true;
+      [this.camX, this.camY] = this.homeCam();
+    }
   }
   /** Zusätzliche Ebenen über dem Spielfeld: Dunkelheit (halbe Auflösung, vom Browser hochskaliert) und Zahlen/Banner. */
   layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null } = { dark: null, fx: null };
@@ -363,15 +387,18 @@ export class Game {
     return x + m >= v.x0 && x - m <= v.x1 && y + m >= v.y0 && y - m <= v.y1;
   }
   private fxDirty = false;
-  /** Wo die Kamera „hingehört“: innerhalb der Spielwelt (bei kleinem Zoom mittig). */
+  /**
+   * Wo die Kamera „hingehört“: Solange man nicht weiter als den freien Rand (looseBounds) über die Spielwelt
+   * hinausschaut, bleibt sie, wo man sie hingeschoben hat. Passt die Welt ganz ins Bild, darf man sie im Bild verschieben.
+   */
   private softCam(): [number, number] {
-    const b = this.bounds();
+    const t = this.bounds(), l = this.looseBounds();
     const hw = this.viewW / 2 / this.zoom, hh = this.viewH / 2 / this.zoom;
-    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    return [
-      b.x1 - b.x0 < 2 * hw ? cx : clamp(this.camX, b.x0 + hw, b.x1 - hw),
-      b.y1 - b.y0 < 2 * hh ? cy : clamp(this.camY, b.y0 + hh, b.y1 - hh),
-    ];
+    const axis = (c: number, t0: number, t1: number, l0: number, l1: number, h: number) => {
+      const a = t0 + h, b = t1 - h;
+      return clamp(c, Math.min(a, b) - (t0 - l0), Math.max(a, b) + (l1 - t1));
+    };
+    return [axis(this.camX, t.x0, t.x1, l.x0, l.x1, hw), axis(this.camY, t.y0, t.y1, l.y0, l.y1, hh)];
   }
   /** Man darf ein Stück über den Rand wischen (federt danach zurück), aber nicht beliebig weit. */
   private clampCam() {
@@ -389,7 +416,7 @@ export class Game {
   /** Zoomt um einen Bildschirmpunkt (z. B. Mauszeiger). */
   zoomAt(f: number, sx = this.viewW / 2, sy = this.viewH / 2) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.userZoom = clamp(this.userZoom * f, 1, 8);
+    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, 8);
     this.zoom = this.fitZoom() * this.userZoom;
     const [ax, ay] = this.toWorld(sx, sy);
     this.camX += wx - ax;
@@ -430,6 +457,12 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /** „Ganze Szene“: fährt zur Mitte der Spielwelt und zeigt alles. */
+  showAll() {
+    const [x, y] = this.homeCam();
+    this.camGoal = { x, y, z: 1 };
+    this.idleT = -6;
   }
   private panT = -1;
   pan(dx: number, dy: number) {
