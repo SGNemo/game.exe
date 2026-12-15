@@ -1,7 +1,10 @@
 // Runde 8: Wetter im Dorf. Regen, Schnee, Nebel, Sternschnuppen-Nacht und Regenbogen wechseln sich ab, passend
 // zu Tag und Nacht (sky.ts). Viel Atmosphäre, nur leichte, zeitlich begrenzte Wirkung. Zahlen in data/stories.ts.
-import { drawSprite, hasAnim } from '../assets';
-import { RAINBOW_CHANCE, STAR_CLICK, STAR_EVERY, STAR_LIFE, STAR_ORE_SEC, WEATHER, WEATHER_FADE, nextWeather, type WeatherId } from '../data/stories';
+// Dorf beleben: Wind (weht Rauch, Blätter, Regen und Schnee schräg), Sturm mit ziehenden Wolken, Gewitter mit
+// Blitz und Donner, Pfützen nach dem Regen. Was der Wind im Dorf bewegt, zeichnet world/villagefx.ts.
+import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { thunder } from '../ambsound';
+import { LIGHTNING_EVERY, LIGHTNING_ORE_SEC, RAINBOW_CHANCE, STAR_CLICK, STAR_EVERY, STAR_LIFE, STAR_ORE_SEC, WEATHER, WEATHER_FADE, WIND_CALM, nextWeather, type WeatherId } from '../data/stories';
 import { sfx } from '../sfx';
 import { GROUND_Y } from './field';
 import { FX } from './fx';
@@ -13,6 +16,8 @@ const rnd = Math.random;
 const hash = (n: number) => { const x = Math.sin(n * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
 
 interface Star { x: number; y: number; tx: number; ty: number; t: number; land: number; life: number; ph: number }
+/** Ein Blitz: Zickzack-Linie vom Himmel bis zum Boden, mit einem Seitenast. */
+interface Bolt { x: number; pts: [number, number][]; branch: [number, number][]; t: number }
 
 export class Weather {
   id: WeatherId = 'klar';
@@ -22,8 +27,17 @@ export class Weather {
   left = 200 + rnd() * 120;
   private starT = 3;
   stars: Star[] = [];
-  /** Schnee bleibt eine Weile liegen (0..1) */
-  private snowCover = 0;
+  /** Schnee bleibt eine Weile liegen (0..1), auch auf Dächern und Bäumen */
+  snowCover = 0;
+  /** Nässe 0..1: Pfützen im Dorf nach Regen und Gewitter */
+  wet = 0;
+  /** Wind mit Richtung (−1..1): Stärke × Richtung, mit Böen */
+  wind = 0.1;
+  private windDir = 1;
+  /** Helligkeit des letzten Blitzes (0..1, klingt schnell ab) */
+  flash = 0;
+  bolts: Bolt[] = [];
+  private boltT = 6;
 
   constructor(private g: Game) {}
 
@@ -44,6 +58,8 @@ export class Weather {
     const d = WEATHER[id];
     this.left = d.dur[0] + rnd() * (d.dur[1] - d.dur[0]);
     this.k = 0;
+    if (rnd() < 0.35) this.windDir = -this.windDir;
+    this.boltT = 4 + rnd() * 4;
     if (id !== 'sterne') this.stars = this.stars.filter(s => s.land >= 0);
     if (quiet) return;
     if (d.sub) {
@@ -57,7 +73,7 @@ export class Weather {
     this.left -= dt;
     if (this.left <= 0) {
       const night = this.night();
-      if (this.id === 'regen' && !night && rnd() < RAINBOW_CHANCE) this.set('regenbogen');
+      if ((this.id === 'regen' || this.id === 'gewitter') && !night && rnd() < RAINBOW_CHANCE) this.set('regenbogen');
       else this.set(nextWeather(this.id, night, rnd()));
     }
     // Ein- und Ausblenden; Sternschnuppen enden, sobald es hell wird
@@ -65,6 +81,20 @@ export class Weather {
     this.k = Math.max(0, Math.min(1, this.k + (fading ? -dt : dt) / WEATHER_FADE));
     if (this.id === 'sterne' && !this.night() && this.k <= 0) this.left = 0;
     this.snowCover = Math.max(0, Math.min(1, this.snowCover + (this.id === 'schnee' ? dt / 90 * this.k : -dt / 60)));
+    const rainy = this.id === 'regen' || this.id === 'gewitter';
+    this.wet = Math.max(0, Math.min(1, this.wet + (rainy ? dt / 45 * this.k : -dt / 150)));
+    // Wind: Grundwind je Wetter, dazu langsame Böen; die Richtung wechselt ab und zu mit dem Wetter
+    const base = WIND_CALM + ((this.def.wind ?? WIND_CALM) - WIND_CALM) * this.k;
+    const gust = 0.75 + 0.25 * Math.sin(g.time * 0.37) + 0.2 * Math.sin(g.time * 1.3 + 2) * Math.max(0, Math.sin(g.time * 0.11));
+    this.wind += (this.windDir * base * gust - this.wind) * Math.min(1, dt * 0.8);
+    // Gewitter: Blitze schlagen ein
+    this.flash = Math.max(0, this.flash - dt * 3.5);
+    for (const b of this.bolts) b.t += dt;
+    this.bolts = this.bolts.filter(b => b.t < 0.45);
+    if (this.id === 'gewitter' && this.k > 0.5) {
+      this.boltT -= dt;
+      if (this.boltT <= 0) { this.boltT = LIGHTNING_EVERY[0] + rnd() * (LIGHTNING_EVERY[1] - LIGHTNING_EVERY[0]); this.strike(); }
+    }
 
     // Sternenstaub: Sternschnuppe fliegt herab und bleibt leuchtend im Dorf liegen
     if (this.id === 'sterne' && this.k > 0.5) {
@@ -87,6 +117,37 @@ export class Weather {
       }
     }
     this.stars = this.stars.filter(s => s.life > 0);
+  }
+
+  /** Blitz schlägt ins Dorf ein: helles Aufleuchten, Donner, ein bisschen Blitz-Erz. */
+  strike(at?: number) {
+    const g = this.g;
+    const half = Math.max(180, g.villageHalf + 60);
+    const x = at ?? (rnd() * 2 - 1) * half;
+    const v = Math.max(5, g.s.oreRate) * LIGHTNING_ORE_SEC;
+    g.addOre(v, x, GROUND_Y - 4, true);
+    if (!g.s.wx) g.s.wx = {};
+    g.s.wx.bolts = (g.s.wx.bolts || 0) + 1;
+    if (g.headless) return;
+    const pts: [number, number][] = [];
+    let px = x + (rnd() - 0.5) * 60;
+    const y0 = GROUND_Y - 320, n = 12;
+    for (let i = 0; i <= n; i++) {
+      const y = y0 + (GROUND_Y - y0) * i / n;
+      px = i === n ? x : px + (rnd() - 0.5) * 22 + (x - px) * 0.25;
+      pts.push([Math.round(px), Math.round(y)]);
+    }
+    const bi = 3 + Math.floor(rnd() * 4), dir = rnd() < 0.5 ? -1 : 1, branch: [number, number][] = [pts[bi]];
+    for (let i = 1; i <= 4; i++) branch.push([Math.round(pts[bi][0] + dir * i * (8 + rnd() * 6)), Math.round(pts[bi][1] + i * 14)]);
+    this.bolts.push({ x, pts, branch, t: 0 });
+    this.flash = 1;
+    g.floatNum(x, GROUND_Y - 16, v, '#e6dcff', 7);
+    g.sparkle(x, GROUND_Y - 3, 10);
+    g.ring(x, GROUND_Y - 3, '#e6dcff', 22);
+    // Donner: je weiter weg von der Kamera, desto leiser und später
+    const surf = Math.max(0, Math.min(1, (GROUND_Y + 60 - g.camY) / 160));
+    const dist = Math.abs(x - g.camX);
+    thunder((0.25 + 0.75 * surf) * Math.max(0.2, 1 - dist / 900), Math.min(2.5, dist / 340));
   }
 
   private collect(s: Star, clicked: boolean) {
@@ -114,13 +175,28 @@ export class Weather {
     const g = this.g, v = g.view;
     if (v.y0 >= GROUND_Y || this.k <= 0) return;
     const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - 600);
-    if (this.id === 'regen' || this.id === 'nebel' || this.id === 'schnee') {
-      // Wolkendecke: in Stufen grau-lila, oben dichter (Pixel-Look)
-      const col = this.id === 'schnee' ? '200,200,230' : this.id === 'nebel' ? '170,160,200' : '60,60,90';
+    const id = this.id;
+    if (id === 'regen' || id === 'nebel' || id === 'schnee' || id === 'sturm' || id === 'gewitter') {
+      // Wolkendecke: in Stufen grau-lila, oben dichter (Pixel-Look); beim Gewitter fast schwarz
+      const col = id === 'schnee' ? '200,200,230' : id === 'nebel' ? '170,160,200' : id === 'sturm' ? '70,74,110' : id === 'gewitter' ? '22,18,44' : '60,60,90';
+      const dense = id === 'gewitter' ? 2.5 : id === 'sturm' ? 1.7 : 1;
       for (let b = 0; b < 6; b++) {
         const y = top + (GROUND_Y - top) * b / 6;
-        ctx.fillStyle = `rgba(${col},${(0.28 - b * 0.04) * this.k})`;
+        ctx.fillStyle = `rgba(${col},${Math.min(0.68, (0.28 - b * 0.035) * dense) * this.k})`;
         ctx.fillRect(x0, y, w, (GROUND_Y - top) / 6 + 1);
+      }
+    }
+    // dicke Wolken ziehen mit dem Wind über den Himmel (Regen, Sturm, Gewitter)
+    if ((id === 'regen' || id === 'sturm' || id === 'gewitter') && hasSheet('sky_cloud')) {
+      const n = FX.level === 'low' ? 4 : id === 'regen' ? 6 : 10, span = Math.max(1200, w + 400);
+      const speed = 18 + Math.abs(this.wind) * 70, dir = Math.sign(this.wind) || 1;
+      for (let i = 0; i < n; i++) {
+        const x = ((hash(i + 30) * span + g.time * speed * dir * (0.7 + hash(i + 31) * 0.6) - g.camX * 0.15) % span + span) % span + x0 - 200;
+        const y = GROUND_Y - 115 - hash(i + 32) * 120;
+        if (y + 40 < top) continue;
+        const lit = this.flash > 0 && id === 'gewitter' ? this.flash : 0;
+        drawSprite(ctx, 'sky_cloud', 'night_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.85 * this.k });
+        if (lit > 0.05) drawSprite(ctx, 'sky_cloud', 'day_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.6 * lit * this.k });
       }
     }
     if (this.id === 'regenbogen') {
@@ -145,23 +221,40 @@ export class Weather {
       ctx.fillStyle = `rgba(240,244,255,${0.85 * this.snowCover})`;
       ctx.fillRect(x0, GROUND_Y - 1 - Math.round(this.snowCover * 2), w, 1 + Math.round(this.snowCover * 2));
     }
-    if (k > 0 && this.id === 'regen') {
-      const n = Math.round(140 * many * k), span = w + 80;
-      ctx.fillStyle = 'rgba(160,190,255,0.55)';
+    if (k > 0 && (this.id === 'regen' || this.id === 'gewitter')) {
+      const heavy = this.id === 'gewitter' ? 1.7 : 1;
+      const n = Math.round(140 * many * k * heavy), span = w + 160;
+      // der Wind treibt den Regen schräg: Tropfen wandern seitlich mit, schräge Striche ab mittlerem Wind
+      const drift = this.wind * 160, slant = Math.abs(this.wind) > 0.3 ? Math.sign(this.wind) : 0;
+      ctx.fillStyle = this.flash > 0.3 ? 'rgba(220,225,255,0.75)' : 'rgba(160,190,255,0.55)';
       for (let i = 0; i < n; i++) {
-        const sp = 260 + hash(i) * 120;
-        const x = ((hash(i + 3) * span + t * 40 - g.camX * 0.2) % span + span) % span + x0 - 40;
-        const y = ((hash(i + 7) * h + t * sp) % h) + top;
-        ctx.fillRect(Math.round(x), Math.round(y), 1, 5);
+        const sp = (260 + hash(i) * 120) * (heavy > 1 ? 1.25 : 1);
+        const fy = (hash(i + 7) * h + t * sp) % h;
+        const x = ((hash(i + 3) * span + t * 40 + fy / sp * drift - g.camX * 0.2) % span + span) % span + x0 - 80;
+        const y = fy + top;
+        if (slant) { ctx.fillRect(Math.round(x), Math.round(y), 1, 3); ctx.fillRect(Math.round(x) + slant, Math.round(y) + 3, 1, 3); }
+        else ctx.fillRect(Math.round(x), Math.round(y), 1, 5);
         if (y > GROUND_Y - 6 && i % 3 === 0) { ctx.fillRect(Math.round(x) - 1, GROUND_Y - 2, 1, 1); ctx.fillRect(Math.round(x) + 1, GROUND_Y - 2, 1, 1); }
+      }
+    }
+    if (k > 0 && this.id === 'sturm') {
+      // Windstreifen: helle, lange Striche jagen waagerecht durchs Bild
+      const n = Math.round(26 * many * k), span = w + 300, dir = Math.sign(this.wind) || 1;
+      for (let i = 0; i < n; i++) {
+        const len = 14 + hash(i + 50) * 30, sp = 220 + hash(i + 51) * 200;
+        const x = ((hash(i + 52) * span + t * sp * dir) % span + span) % span + x0 - 150;
+        const y = GROUND_Y - 6 - hash(i + 53) * Math.min(h, 220) + Math.sin(t * 2 + i) * 3;
+        ctx.fillStyle = `rgba(220,230,255,${0.1 + 0.12 * hash(i + 54)})`;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(len), 1);
       }
     }
     if (k > 0 && this.id === 'schnee') {
       const n = Math.round(110 * many * k), span = w + 80;
       for (let i = 0; i < n; i++) {
         const sp = 18 + hash(i) * 18;
-        const x = ((hash(i + 3) * span + Math.sin(t * 0.8 + i) * 10 - g.camX * 0.1) % span + span) % span + x0 - 40;
-        const y = ((hash(i + 7) * h + t * sp) % h) + top;
+        const fy = (hash(i + 7) * h + t * sp) % h;
+        const x = ((hash(i + 3) * span + Math.sin(t * 0.8 + i) * 10 + fy / sp * this.wind * 40 - g.camX * 0.1) % span + span) % span + x0 - 40;
+        const y = fy + top;
         ctx.fillStyle = i % 4 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(220,230,255,0.75)';
         const sz = i % 5 === 0 ? 2 : 1;
         if (hasAnim('weather', 'snow') && sz === 2) drawSprite(ctx, 'weather', 'snow', t + i, x, y);
@@ -180,6 +273,7 @@ export class Weather {
         }
       }
     }
+    this.renderBolts(ctx, x0, w, top);
     for (const s of this.stars) {
       if (s.land < 0) {
         const q = Math.min(1, s.t / 1.2), x = s.x + (s.tx - s.x) * q, y = s.y + (s.ty - s.y) * q;
@@ -202,6 +296,34 @@ export class Weather {
           ctx.globalAlpha = 1;
         }
       }
+    }
+  }
+
+  /** Blitze und das kurze Aufleuchten des ganzen Himmels. */
+  private renderBolts(ctx: CanvasRenderingContext2D, x0: number, w: number, top: number) {
+    if (this.flash > 0.02) {
+      ctx.fillStyle = `rgba(225,220,255,${(0.28 * this.flash).toFixed(3)})`;
+      ctx.fillRect(x0, top, w, GROUND_Y - top);
+    }
+    for (const b of this.bolts) {
+      // flackert zweimal: an, kurz aus, wieder an, dann weg
+      const on = b.t < 0.12 || (b.t > 0.18 && b.t < 0.34);
+      if (!on) continue;
+      const a = b.t < 0.12 ? 1 : 0.7;
+      const line = (pts: [number, number][], wd: number, col: string) => {
+        ctx.fillStyle = col;
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+          const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+          for (let s = 0; s <= steps; s++) ctx.fillRect(Math.round(ax + (bx - ax) * s / steps), Math.round(ay + (by - ay) * s / steps), wd, wd);
+        }
+      };
+      line(b.pts, 3, `rgba(170,150,255,${0.5 * a})`);
+      line(b.branch, 2, `rgba(170,150,255,${0.35 * a})`);
+      line(b.pts, 1, `rgba(255,255,255,${a})`);
+      line(b.branch, 1, `rgba(235,230,255,${0.8 * a})`);
+      glow(ctx, b.x, GROUND_Y - 4, 40, '230,220,255', 0.8 * a);
+      this.g.sky.lights.push([b.x, GROUND_Y - 60, 220, a]);
     }
   }
 }

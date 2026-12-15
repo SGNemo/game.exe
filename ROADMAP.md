@@ -63,6 +63,13 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
+## Feedback nach Runde 9: Dorf mit Bewegung und Wetter (fertig, v0.9.0)
+
+- Wunsch der Person: „etwas mehr Bewegung oben im Dorf, Rauch/Feuer/Wolken, mehr Events (Sturm, Regen, Donner, Schnee)“. Reine Optik, nur Gewitter bringt etwas Bonus-Erz.
+- `src/world/villagefx.ts` (`game.villageFx`, nur Optik, im Turbo/Bot aus): Rauchfahnen aus Schornsteinen (Häuser, Bäckerei, Schmiede, Taverne), Funken vom Lagerfeuer, Blätter/Blüten im Wind, Vogelschwärme (Tag) und Fledermäuse (Nacht), Schmetterlinge, Fähnchen auf dem rechten Lichterketten-Pfosten, Schnee auf Dächern/Bäumen (Oberkante des Sprites ausgemessen, `topProfile`), Schneemann am Lagerfeuer, Pfützen (`weather.wet`), Schirme der Bewohner (Sprite `env/umbrella`).
+- Wetter (`src/world/weather.ts`, Zahlen `WEATHER` in `src/data/stories.ts`): Wind `weather.wind` (−1..1, Böen, Richtung wechselt) treibt Rauch, Blätter, Regen und Schnee. Neu **Sturm** (Ereignisse ×1,15, ziehende dunkle Wolken, Windstreifen) und **Gewitter** (starker Regen, Blitz alle 9–22 s mit Blitz-Erz = 1,5 s Erz-Rate als Bonus-Erz, Donner über `thunder()` in `src/ambsound.ts`, Regenbogen danach möglich). Test: `game.weather.set('gewitter')`, `game.weather.strike()`.
+- Ideen dazu: Wetter je Oberwelt-Biom (Winter-Biom = mehr Schnee, Wüste = Sandsturm, Küste = Möwen), Blitz trifft den Glockenturm/Blitzableiter als eigenes Gebäude, Wäscheleine flattert, Wetterfahne auf dem Dach, Hagel, Jahreszeiten mit Herbstlaub, Nebel am Morgen, Regen tropft durch den Schacht, Bewohner bauen den Schneemann sichtbar, Pfützen-Spiegelung der Lichter, Windräder drehen schneller im Sturm.
+
 ## Runde 9: Early Game kleiner und langsamer (fertig, v0.9.0)
 
 Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wirkung haben; Feld wird zu schnell groß; immer noch zu viele Upgrades am Anfang; zu viele Automatiken kommen von selbst; AFK-Zeit soll weniger wert sein als aktive Zeit.
