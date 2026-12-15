@@ -23,6 +23,7 @@ export interface GameState {
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
+  village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
 }
 
 export function newState(): GameState {
@@ -44,6 +45,7 @@ export function newState(): GameState {
     shardRate: 0,
     lastSave: Date.now(),
     buyMode: 1,
+    village: {},
   };
 }
 
@@ -62,6 +64,7 @@ export function deserialize(raw: string): GameState | null {
     s.cards = { ...(data.cards || {}) };
     s.ultraUps = { ...(data.ultraUps || {}) };
     s.relics = { ...(data.relics || {}) };
+    s.village = { ...(data.village || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
     for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
