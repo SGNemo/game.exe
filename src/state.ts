@@ -10,6 +10,7 @@ import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { checkUnlocks } from './data/unlocks';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
+import { newZoo, readZoo, type ZooState } from './data/zoo';
 
 export interface GameState {
   version: number;
@@ -43,6 +44,7 @@ export interface GameState {
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   unlocked: Record<string, number>; // freigeschaltete Funktionen (Packs, Nagelbrett-Ausbau ...), bleibt für immer
   autoOff: Record<string, number>;  // abgeschaltete Lauf-Automatiken (Bautrupp, Pack-Bote ...)
+  zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
 }
 
 export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
@@ -81,6 +83,7 @@ export function newState(): GameState {
     feats: {},
     unlocked: {},
     autoOff: {},
+    zoo: newZoo(),
   };
 }
 
@@ -112,6 +115,7 @@ export function deserialize(raw: string): GameState | null {
     s.feats = { ...(data.feats || {}) };
     s.autoOff = { ...(data.autoOff || {}) };
     s.unlocked = { ...(data.unlocked || {}) };
+    s.zoo = readZoo(data.zoo);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };

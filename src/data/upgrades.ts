@@ -6,12 +6,13 @@ import { BUILD_UPGRADES } from './build';
 import { PLINKO_UPGRADES } from './plinko';
 import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
+import { ZOO_UPGRADES } from './zoo';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten';
 
 export interface UpgradeDef {
   id: string;
@@ -191,6 +192,7 @@ export const UPGRADES: UpgradeDef[] = [
   ...PLINKO_UPGRADES,
   // Monster und Friedhof: siehe data/monsters.ts
   ...MONSTER_UPGRADES,
+  ...ZOO_UPGRADES,
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
