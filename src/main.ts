@@ -1,4 +1,5 @@
 import { isMuted, isMusicOn, setMuted, setMusic, unlockAudio } from './sfx';
+import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
@@ -57,7 +58,8 @@ function settings(refit: () => void, res: AutoRes) {
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
-    <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
+    <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
+    <p>${TRACKS.length} ruhige Lo-Fi-Stücke laufen endlos und gehen nahtlos ineinander über. Rausgezoomt hörst du mehr Musik, reingezoomt die Krümel bei der Arbeit.</p>
     <h3>Kino-Modus</h3>
     <p>Wenn du nichts anfasst, folgt die Kamera nach einer Weile zufälligen Krümeln. Jede Bewegung, Taste oder jeder Kauf beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
@@ -91,6 +93,7 @@ function settings(refit: () => void, res: AutoRes) {
     setMusic(!isMusicOn());
     $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
   });
+  $('skip').addEventListener('click', () => { skipTrack(); $('track').textContent = 'Wechselt gleich …'; });
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';

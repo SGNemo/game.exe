@@ -53,6 +53,9 @@ export class RewardHud {
       this.txt.textContent = `${fmt(Math.floor(p.xp))} / ${fmt(need)}`;
     }
     this.box.classList.toggle('pulse', g.rewards.pulse > 0.4);
+    // Meldungen mittig über der Spielfläche (rechts liegt die Upgrade-Leiste)
+    const left = Math.round(g.viewW / 2 / (g.uiScale || 1)) + "px";
+    if (this.toasts.style.left !== left) this.toasts.style.left = left;
     // laufende Powerups
     const act = g.rewards.active;
     for (const [id, c] of this.chips) if (!act.has(id)) { c.el.remove(); this.chips.delete(id); }

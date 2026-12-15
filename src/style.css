@@ -402,7 +402,7 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 .boost.ending { animation: blink .5s steps(2) infinite; }
 @keyframes boostin { from { transform: translateX(-40px); opacity: 0; } }
 @keyframes megapulse { 50% { box-shadow: 0 0 18px 2px var(--c); } }
-#toasts { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none; zoom: var(--ui); z-index: 5; }
+#toasts { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none; zoom: var(--ui); z-index: 5; }
 .toast { background: rgba(14,9,26,.92); border: 2px solid var(--c); box-shadow: 0 0 16px -4px var(--c), 3px 3px 0 #000; padding: 6px 16px; text-align: center; animation: toastin .4s cubic-bezier(.2,1.6,.4,1); transition: opacity .5s, transform .5s; }
 .toast b { display: block; font: 18px Silkscreen, monospace; color: var(--c); text-shadow: 2px 2px 0 #000; }
 .toast small { font: 13px "Pixelify Sans", sans-serif; color: #e8e2f2; }

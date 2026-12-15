@@ -190,7 +190,6 @@ export class Rewards {
     g.shake = Math.max(g.shake, 5);
     for (const k of g.krumel) if (k.mode !== 'sleep' && rnd() < 0.6) k.party = 1.5 + rnd();
     sfx('legendary', 1.1);
-    this.toast({ text: `Level ${lvl} erreicht!`, sub: `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}`, color: '#7aff9a', icon: 'lvl' });
   }
 
   // ---------------- Powerups ----------------
@@ -450,7 +449,7 @@ export class Rewards {
       const bob = Math.sin(t * 3 + p.ph) * 2;
       const sc = (p.mega ? 1.4 : 1) * (1 + p.pop * 1.2);
       glow(ctx, p.x, p.y + bob, (p.mega ? 26 : 18) + 3 * Math.sin(t * 5 + p.ph), def.rgb, 0.7);
-      if (p.mega) glow(ctx, p.x, p.y + bob, 34, '255,255,255', 0.25 + 0.15 * Math.sin(t * 8));
+      if (p.mega) glow(ctx, p.x, p.y + bob, 30, '255,255,255', 0.12 + 0.08 * Math.sin(t * 8));
       if (hasAnim('powerup', p.kind)) drawSprite(ctx, 'powerup', p.kind, t, p.x, p.y + bob, { smooth: true, scale: sc });
       else this.drawPowerIcon(ctx, p.kind, p.x, p.y + bob, sc);
       // Restzeit als kleiner Bogen
