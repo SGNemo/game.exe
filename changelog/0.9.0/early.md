@@ -8,5 +8,6 @@
 - Automatiken muss man sich jetzt verdienen: den Kugel-Trichter gibt es ab Level 7, die Kugel-Quelle zum Ausbauen ab Level 3, die Nachtschicht-Upgrades nach 90 Minuten Spielzeit.
 - Booster-Packs gibt es ab 20 m, Holz und Bauen ab 10 m.
 - Dabei sein lohnt sich mehr als weg sein: offline arbeiten die Krümel mit 30 % Tempo (Nachtschicht +7 % je Stufe), der Willkommens-Regen ist etwas kleiner.
-- Ist das Spiel offen, aber 10 Minuten lang kommt keine Eingabe, trödeln die Krümel (gähnen, 60 % Kraft). Einmal die Maus bewegen, und alle legen wieder los.
+- Ist das Spiel offen, aber 10 Minuten lang kommt keine Eingabe, trödeln die Krümel (gähnen, 60 % Kraft). Einmal die Maus bewegen, und alle legen wieder los. Trödeln macht nur langsamer: welche Blöcke die Krümel schaffen, ändert sich dadurch nicht.
+- Steckt man über 10 Minuten an derselben Tiefe fest, gibt es langsam Erfahrung dazu (etwa ein Level in 12 Minuten). So kommen das nächste Level und neue Upgrades im Laden auch dann, wenn es gerade nicht tiefer geht.
 - Die Blöcke bis 40 m sind härter, dafür wird es zwischen 40 und 80 m sanfter härter. Ab 80 m ist alles wie vorher.

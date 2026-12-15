@@ -40,7 +40,7 @@ import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
-import { Rewards } from './rewards';
+import { Rewards, STALL_XP_AFTER } from './rewards';
 import { krumelName } from '../data/names';
 import { noteMoment } from '../data/recap';
 import { addFame } from '../data/fame';
@@ -1244,6 +1244,10 @@ export class Game {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
       * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor;
   }
+  /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“). */
+  private reachPower(k: Krumel) {
+    return this.power(k) / this.afkFactor;
+  }
 
   /** Steht der Krümel im Licht einer Fackel? */
   private nearTorch(x: number, y: number) {
@@ -1339,7 +1343,7 @@ export class Game {
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   private tooHard(i: number, k: Krumel) {
     const f = this.field;
-    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.power(k) * this.st.critMult * this.st.hardReach);
+    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.reachPower(k) * this.st.critMult * this.st.hardReach);
   }
   denyFx = new Map<number, number>();
   private denyMsgT = 0;
@@ -2039,6 +2043,7 @@ export class Game {
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
     else this.stallT += dt;
     this.sinceBreak += dt;
+    if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {

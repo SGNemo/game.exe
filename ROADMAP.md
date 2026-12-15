@@ -37,8 +37,9 @@ Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wi
 - Laden: `SHOP_LEVEL`/`SHOP_TIERS` (data/shop.ts) 1–3 Level später, kleinere erste Ausbau-Stufen; `xpNeed` Basis 220 statt 150; im ersten Lauf kostet ein Upgrade ×1,5 je Laden-Level (`levelPrice` in data/upgrades.ts, nach dem 1. Kernbruch aus).
 - Automatiken verdienen: Kugel-Trichter ab Lv 7, Kugel-Quelle (Ausbau) ab Lv 3, Nachtschicht-Freischaltung nach 90 min (`OFFLINE_PLAYSEC`), Packs ab 20 m (`PACKS_DEPTH`), Bauen ab 10 m, Dorf ab Lv 5.
 - AFK (`data/afk.ts`): offline 30 % + 7 % je Nachtschicht (vorher 50 % + 10 %), Willkommens-Regen 15 % statt 25 %. Spiel offen, aber 10 min ohne Eingabe: Krümel-Kraft ×0,6, sie gähnen sichtbar, eine Meldung sagt es; jede Eingabe weckt sie (`game.markActive()`, im Bot bei jedem Reinschauen).
-- Härte: bis 40 m 1,21 je Meter, 40–80 m 1,1727 – bei 80 m genau so hart wie vorher, Mid/Late unverändert.
-- Bot (je 1 Lauf): klug 40 m nach ~1 h, 56 m nach ~2–2,5 h (vorher 40 m nach ~40 min, 48 m nach 1 h, Explosion ab ~1,5 h); faul 40 m nach ~1,5–2 h. Kein Stillstand bis 3,5 h.
+- Härte: bis 40 m 1,2 je Meter, 40–80 m 1,182 – bei 80 m genau so hart wie vorher, Mid/Late unverändert. (Erst 1,21/1,1727 probiert: Langlauf-Bot hing 7 h bei 46 m fest, weil ohne Abbau kein Level kam und die Laden-Stufen zu blieben.)
+- Gegen Sackgassen: ab 10 min ohne neue Tiefe tröpfelt Spieler-XP (8 % eines Levels pro Minute, `stallXp`/`STALL_XP_AFTER` in world/rewards.ts). Erster Versuch je Gratis-Kugel ab 90 s war viel zu stark (Level 250 nach 4 h). Trödeln (AFK) senkt nur den Schaden, nicht die Reichweite (`reachPower` in world/game.ts).
+- Bot (Seeds 1–3, bis 6 h): klug/billig 40 m nach ~50–60 min, 54 m nach ~2 h, 65 m nach ~3 h (vorher 40 m nach ~40 min, 48 m nach 1 h, Explosion ab ~1,5 h); faul 40 m nach ~1,5 h; pendler (30 min da, 2,5 h weg) 40 m nach ~2,9 h. Weiche Wände von 30–40 min bei ~52 m und ~65 m, keine Sackgasse.
 - Ideen dazu: Feld-Wachstum als kleine Animation (neue Spalten „wachsen“ an), Kugel-Bündel sichtbar (drei kleine Kugeln verschmelzen im Trichter), Zuschauer-Bonus-Anzeige („Krümel geben Gas, weil du zuschaust“), Trichter als Belohnung für ein Ziel statt im Laden, AFK-Grenze in den Einstellungen.
 ## Runde 9: Hauptmenü und Pack-Fenster (fertig, v0.9.0)
 
