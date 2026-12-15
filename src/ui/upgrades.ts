@@ -2,7 +2,9 @@
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
-import { nextTierLevel, roman, tierIndex } from '../data/shop';
+import { nextTierLevel, roman, shopLevel, tierIndex } from '../data/shop';
+import { sfx } from '../sfx';
+import { sparks, tag } from './juice';
 import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
@@ -49,6 +51,11 @@ const groupRank = (g: string) => { const i = GROUP_ORDER.indexOf(g); return i < 
 const TEASERS = 1;
 
 const PREF_KEY = 'kb-upgrade-ui';
+/** Runde 7: welche Ausbau-Stufe je Upgrade der Spieler schon gesehen hat (für „NEU“ / „NEU II“-Glanz). */
+const SEEN_KEY = 'kb-shop-seen';
+function loadSeen(): Record<string, number> | null {
+  try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
+}
 interface Prefs { shut: string[]; all: boolean; open: string[] }
 function loadPrefs(): Prefs {
   try {
@@ -57,7 +64,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { def: UpgradeDef; el: HTMLButtonElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -70,6 +77,8 @@ export class UpgradePanel {
   private root = document.getElementById('upgrades')!;
   private tabEls = new Map<Tab, HTMLButtonElement>();
   private prefs = loadPrefs();
+  /** gesehene Ausbau-Stufe je Upgrade (null = alter Spielstand: einmal still alles Sichtbare merken) */
+  private seen = loadSeen();
   private key = '';
   tab: Tab = 'krumel';
   /** Reiter, die gerade etwas zeigen (die anderen sind ausgeblendet) */
@@ -108,7 +117,29 @@ export class UpgradePanel {
       bar.appendChild(b);
       this.tabEls.set(t.id, b);
     }
+    this.seedSeen();
     this.rebuild(true);
+  }
+
+  private tierOf(def: UpgradeDef) { return Math.max(1, tierIndex(this.game.s, def.id)); }
+  /** Neu im Laden (ab Level 2) oder als neue Ausbau-Stufe zurück, und noch nicht angeschaut? */
+  private isFresh(def: UpgradeDef) {
+    if (!this.seen) return false;
+    const t = this.tierOf(def);
+    return (this.seen[def.id] ?? 0) < t && (t > 1 || shopLevel(def.id) > 1);
+  }
+  private markSeen(def: UpgradeDef) {
+    if (!this.seen || !this.isFresh(def)) return;
+    this.seen[def.id] = this.tierOf(def);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen)); } catch { /* egal */ }
+  }
+  /** Erster Start mit Runde 7: alles, was schon im Laden steht, gilt als gesehen (keine NEU-Flut). */
+  private seedSeen() {
+    if (this.seen) return;
+    const s = this.game.s;
+    this.seen = {};
+    for (const u of UPGRADES) if (isVisible(s, u)) this.seen[u.id] = this.tierOf(u);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen)); } catch { /* egal */ }
   }
 
   private savePrefs() {
@@ -167,7 +198,7 @@ export class UpgradePanel {
         const st = this.state(d);
         if (st.can) this.sticky.add(d.id);
         if (st.atMax) { maxed++; if (showMax) rows.push(d); continue; }
-        if (st.lvl > 0 || st.can || this.sticky.has(d.id)) rows.push(d);
+        if (st.lvl > 0 || st.can || this.sticky.has(d.id) || this.isFresh(d)) rows.push(d);
         else rest.push({ d, cost: st.one });
       }
       rest.sort((a, b) => a.cost - b.cost);
@@ -274,8 +305,29 @@ export class UpgradePanel {
     if (!initial && !this.shown.has(def.id)) el.classList.add('new');
     this.shown.add(def.id);
     el.addEventListener('click', () => this.buy(def));
-    this.rows.push({ def, el, lv, ef, ct });
+    const row: Row = { def, el, lv, ef, ct };
+    // Runde 7: „NEU“ / „NEU II“ mit Glanz, bis man mit der Maus drüber war oder kauft
+    if (this.isFresh(def)) {
+      const t = this.tierOf(def);
+      const nb = document.createElement('span');
+      nb.className = 'nb';
+      nb.textContent = t > 1 ? 'NEUE STUFE' : 'NEU';
+      nm.appendChild(nb);
+      el.classList.add('fresh');
+      el.classList.toggle('tierup', t > 1);
+      row.nb = nb;
+      el.addEventListener('pointerleave', () => this.clearFresh(row), { once: true });
+    }
+    this.rows.push(row);
     return el;
+  }
+
+  private clearFresh(r: Row) {
+    this.markSeen(r.def);
+    this.sticky.add(r.def.id); // bleibt sichtbar, springt nicht weg
+    r.el.classList.remove('fresh', 'tierup');
+    r.nb?.remove();
+    r.nb = undefined;
   }
 
   private affordable(def: UpgradeDef) {
@@ -290,6 +342,15 @@ export class UpgradePanel {
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
     this.game.refreshStats();
+    // Runde 7: Kauf fühlt sich gut an: Funken am Knopf, bei voller Stufe ein „MAX!“
+    const row = this.rows.find(r => r.def.id === def.id);
+    if (row) {
+      this.clearFresh(row);
+      const full = lvl + n >= hardMax(s, def);
+      sparks(row.el, full ? 26 : 6 + 2 * Math.min(5, n), full ? ['#ffd04d', '#fff3a8', '#ffffff', '#ff9a4a'] : undefined);
+      if (full) tag(row.el.querySelector('.ct'), 'MAX!', '#ffd04d');
+      sfx('coin', full ? 1.3 : 0.8);
+    }
     this.update();
   }
 
@@ -301,7 +362,11 @@ export class UpgradePanel {
     }
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
-    for (const [id, b] of this.tabEls) b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
+    for (const [id, b] of this.tabEls) {
+      b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
+      // Runde 7: Glanz am Reiter, wenn dort etwas Neues oder eine neue Stufe wartet
+      b.classList.toggle('fresh', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.isFresh(d)));
+    }
     for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
     // Kategorie-Kopf: wie viel davon gerade kaufbar ist (auch wenn eingeklappt)
     for (const c of this.cats) {

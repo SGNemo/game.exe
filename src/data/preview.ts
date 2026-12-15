@@ -1,0 +1,107 @@
+// Vorfreude (Runde 7): Was bringt das nächste Level, was wird als Nächstes freigeschaltet?
+// Nur Anzeige: hier wird nichts gekauft, gezählt oder verändert. Die Anzeige steht in src/ui/preview.ts.
+import type { GameState } from '../state';
+import { canKernbruch, kernDepth } from './progress';
+import { levelPacks, POWERS } from './rewards';
+import { shopNews } from './shopnews';
+import { DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+
+const depth = (s: GameState) => s.totals.maxDepth || 0;
+const lvlOf = (s: GameState) => s.xp?.lvl ?? 1;
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const byDepth = (m: number) => (s: GameState) => ({ text: `ab ${m} m · noch ${Math.max(0, Math.ceil(m - depth(s)))} m`, prog: clamp(depth(s) / m) });
+
+/**
+ * Wie weit ist eine Freischaltung noch weg? text = kurzer Satz für die Anzeige, prog = 0..1.
+ * Neue Freischaltung in data/unlocks.ts = hier eine Zeile ergänzen (ein Test prüft das).
+ * Die Bedingungen spiegeln UnlockDef.when; die Zahlen dort sind maßgeblich.
+ */
+export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog: number }> = {
+  brett: s => ({ text: `nach 150 Kugeln · noch ${Math.max(0, 150 - s.totals.balls)}`, prog: clamp(s.totals.balls / 150) }),
+  feld: () => ({ text: 'wenn Ebene 1 leer ist', prog: 0.5 }),
+  dorf: s => {
+    const k = s.upgrades?.more || 0, l = lvlOf(s);
+    const miss: string[] = [];
+    if (l < DORF_LEVEL) miss.push(`Level ${DORF_LEVEL}`);
+    if (k < DORF_KRUMEL) miss.push(`${DORF_KRUMEL} Krümel (hast ${k})`);
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(l, DORF_LEVEL) / DORF_LEVEL + Math.min(k, DORF_KRUMEL) / DORF_KRUMEL) / 2) };
+  },
+  bauen: s => {
+    const l = lvlOf(s), lay = s.totals.layers;
+    const miss: string[] = [];
+    if (l < 3) miss.push('Level 3');
+    if (lay < 2 && (s.mats?.holz || 0) < 15) miss.push('Ebene 3');
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(l, 3) / 3 + Math.min(lay, 2) / 2) / 2) };
+  },
+  packs: s => ({ text: `ab Ebene 4 · noch ${Math.max(0, 3 - s.totals.layers)} ${3 - s.totals.layers === 1 ? 'Ebene' : 'Ebenen'}`, prog: clamp(s.totals.layers / 3) }),
+  monster: () => ({ text: 'irgendwo da unten regt sich etwas …', prog: 0 }),
+  schaetze: byDepth(15),
+  powerups: byDepth(20),
+  shiny: byDepth(25),
+  erfolge: byDepth(ERFOLGE_DEPTH),
+  gamble: byDepth(32),
+  expedition: byDepth(36),
+  offline: s => ({ text: `nach 30 Minuten Spielzeit · noch ${Math.max(1, Math.ceil((1800 - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / 1800) }),
+  ultra: byDepth(40),
+};
+
+export interface UnlockSoon { name: string; text: string; prog: number; def?: UnlockDef }
+
+/**
+ * Die Freischaltung, die am nächsten dran ist (größter Fortschritt; bei Gleichstand die frühere in der Liste).
+ * Sind alle frei: was der nächste Kernbruch an Automatik bringt. Sonst null.
+ */
+export function unlockSoon(s: GameState): UnlockSoon | null {
+  let best: UnlockSoon | null = null;
+  for (const u of UNLOCKS) {
+    if (isUnlocked(s, u.id)) continue;
+    const need = UNLOCK_NEED[u.id];
+    if (!need) continue;
+    const n = need(s);
+    if (u.id === 'monster') continue; // Überraschung: das erste Monster wird nicht angekündigt
+    if (!best || n.prog > best.prog) best = { name: u.name, text: n.text, prog: n.prog, def: u };
+  }
+  if (best) return best;
+  const a = nextAutomation(s);
+  if (!a) return null;
+  const kd = kernDepth(s), d = s.run?.maxDepth || 0;
+  return {
+    name: `${a.name} (Automatik)`,
+    text: canKernbruch(s) ? `mit dem nächsten Kernbruch · ${a.text}` : `Kernbruch ab ${kd} m · ${a.text}`,
+    prog: clamp(d / kd),
+  };
+}
+
+export interface LevelPreview {
+  /** Level, um das es geht (meist das nächste) */
+  lvl: number;
+  /** Packs für dieses Level (0, solange Packs noch nicht frei sind) */
+  packs: number;
+  /** Neu im Laden (Upgrade-Namen, Ausbau-Stufen mit „II“, „III“ …) und neue Powerup-Sorten */
+  items: string[];
+}
+
+/** Was bringt Level lvl? (shopNews braucht den Stand „auf diesem Level“, darum eine flache Kopie.) */
+export function levelBrings(s: GameState, lvl: number): LevelPreview {
+  const at = { ...s, xp: { ...s.xp, lvl } } as GameState;
+  const items = shopNews(at, lvl);
+  if (isUnlocked(s, 'powerups')) {
+    const prev = lvl - 1;
+    for (const p of POWERS) if (p.minLvl > 0 && p.minLvl <= lvl && p.minLvl > prev) items.push(`Powerup ${p.name}`);
+  }
+  return { lvl, packs: isUnlocked(s, 'packs') ? levelPacks(lvl) : 0, items };
+}
+
+/** Das nächste Level; bringt es nichts Neues im Laden, zusätzlich das nächste Level mit Neuem (bis 8 Level weit). */
+export function nextLevelPreview(s: GameState): { next: LevelPreview; later: LevelPreview | null } {
+  const cur = lvlOf(s);
+  const next = levelBrings(s, cur + 1);
+  let later: LevelPreview | null = null;
+  if (!next.items.length) {
+    for (let l = cur + 2; l <= cur + 8; l++) {
+      const p = levelBrings(s, l);
+      if (p.items.length) { later = p; break; }
+    }
+  }
+  return { next, later };
+}
