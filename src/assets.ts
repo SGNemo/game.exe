@@ -178,6 +178,8 @@ export const sheets: Record<string, Sheet> = {};
 const WORKER_PLACEHOLDER: Record<string, string> = {
   krumel_bohrer: '#8fd3ff', krumel_saeger: '#9fe3a0', krumel_sprenger: '#ff6b5e', krumel_blitzer: '#d59bff', krumel_hammer: '#ffd166',
   krumel_maulwurf: '#b08a6a', krumel_fackler: '#ffb36a', krumel_sammler: '#7af0c8',
+  krumel_geist: '#e8f0ff', krumel_frost: '#9ae8ff', krumel_trommler: '#ff9ad0', krumel_glueck: '#8af07a', krumel_wirbel: '#7aa8ff', krumel_schatz: '#e0b060',
+  krumel_geist_shiny: '#fff0a0', krumel_frost_shiny: '#fff0a0', krumel_trommler_shiny: '#fff0a0', krumel_glueck_shiny: '#fff0a0', krumel_wirbel_shiny: '#fff0a0', krumel_schatz_shiny: '#fff0a0',
   krumel_maulwurf_shiny: '#fff0a0', krumel_fackler_shiny: '#fff0a0', krumel_sammler_shiny: '#fff0a0',
   krumel_shiny: '#fff0a0', krumel_bohrer_shiny: '#fff0a0', krumel_saeger_shiny: '#fff0a0', krumel_sprenger_shiny: '#fff0a0', krumel_blitzer_shiny: '#fff0a0', krumel_hammer_shiny: '#fff0a0',
 };
