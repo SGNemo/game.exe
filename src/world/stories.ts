@@ -160,7 +160,8 @@ export class Stories {
     const sq = c.bounce > 0 ? 1 + c.bounce : 1;
     const al = c.open ? Math.max(0, 1 - (c.t - 3) / 2.5) : 1;
     glow(ctx, c.x, c.y, 22 + 4 * Math.sin(t * 5), hexRgb(c.def.color), 0.5 * al);
-    if (hasAnim('story_chest', c.open ? 'open' : 'closed')) drawSprite(ctx, 'story_chest', c.open ? 'open' : 'closed', c.t, c.x, c.y, { alpha: al });
+    const anim = !c.open ? 'closed' : c.t - 3 < 0.6 ? 'open' : 'opened';
+    if (hasAnim('story_chest', anim)) drawSprite(ctx, 'story_chest', anim, c.open ? c.t - 3 : c.t, c.x, c.y, { alpha: al });
     else {
       // Platzhalter: kleine Pixel-Truhe
       ctx.globalAlpha = al;
