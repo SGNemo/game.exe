@@ -80235,7 +80235,7 @@
       "file": "sprites/curio.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 28,
+      "frames": 50,
       "animations": {
         "frageblock": {
           "frames": [
@@ -80362,6 +80362,103 @@
             27
           ],
           "fps": 4
+        },
+        "rastfeuer": {
+          "frames": [
+            28,
+            28,
+            28,
+            29
+          ],
+          "fps": 4
+        },
+        "viererstein": {
+          "frames": [
+            30,
+            30,
+            30,
+            31
+          ],
+          "fps": 4
+        },
+        "monolith": {
+          "frames": [
+            32,
+            32,
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "mondrad": {
+          "frames": [
+            34,
+            34,
+            34,
+            35
+          ],
+          "fps": 4
+        },
+        "planwagen": {
+          "frames": [
+            36,
+            36,
+            36,
+            37
+          ],
+          "fps": 4
+        },
+        "seehand": {
+          "frames": [
+            38,
+            38,
+            38,
+            39
+          ],
+          "fps": 4
+        },
+        "atemhelm": {
+          "frames": [
+            40,
+            40,
+            40,
+            41
+          ],
+          "fps": 4
+        },
+        "schicksalsglut": {
+          "frames": [
+            42,
+            42,
+            42,
+            43
+          ],
+          "fps": 4
+        },
+        "fangkugel": {
+          "frames": [
+            44,
+            44,
+            44,
+            45
+          ],
+          "fps": 4
+        },
+        "teil3b": {
+          "frames": [
+            46,
+            46,
+            46,
+            47
+          ],
+          "fps": 4
+        },
+        "mampfkreis": {
+          "frames": [
+            48,
+            49
+          ],
+          "fps": 6
         }
       }
     },

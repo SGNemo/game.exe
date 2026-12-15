@@ -7,9 +7,12 @@
 //  - 'level':   taucht beim Erreichen eines Spieler-Levels auf.
 //  - 'kern':    nach dem n-ten Kernbruch.
 //  - 'ambient': erscheint selten irgendwo im Stollen und verschwindet wieder; nur wer hinsieht und klickt, bekommt sie.
+//  - 'sky':     zieht selten nachts am Mond über dem Dorf vorbei (anklicken).
+//  - 'plinko':  rollt selten quer über das Nagelbrett (anklicken).
+// Runde 10: Fortsetzungen (`after`): kommen erst, wenn die Vorgänger-Kuriosität gefunden ist (Geschichten gehen weiter).
 import type { GameState } from '../state';
 
-export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient';
+export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient' | 'sky' | 'plinko';
 
 export interface CurioDef {
   id: string;
@@ -20,8 +23,10 @@ export interface CurioDef {
   minDepth?: number;
   /** dig: genau auf dieser Tiefe (m) – kommt dort sicher, sobald man hinkommt */
   at?: number;
-  /** level: Spieler-Level; kern: Anzahl Kernbrüche; ambient: ab dieser Tiefe */
+  /** level: Spieler-Level; kern: Anzahl Kernbrüche; ambient/sky/plinko: ab dieser Rekordtiefe (m) */
   need?: number;
+  /** Fortsetzung: erst wenn diese Kuriosität gefunden ist */
+  after?: string;
   /** Anekdote im Kabinett. {name} = Name des Krümels, der sie gefunden hat. */
   text: string;
   /** vager Tipp, solange sie fehlt (verrät nichts) */
@@ -90,6 +95,54 @@ export const CURIOS: CurioDef[] = [
   { id: 'zeitkabine', name: 'Blaue Zeitkabine', where: 'ambient', need: 50, color: '#5aa2ff',
     hint: 'Taucht manchmal kurz im Stollen auf. Wer hinsieht und klickt, hat Glück.',
     text: 'Mitten im Stollen stand plötzlich eine blaue Kabine mit einem Lämpchen obendrauf. {name} schwört, innen sei sie viel größer als außen. Bevor jemand nachsehen konnte, war sie mit einem „Wwwrrr…“ wieder weg.' },
+
+  // ---------------- Runde 10: neue Funde (Mid–Late) ----------------
+  // Dark Souls: Leuchtfeuer mit Schwert, Monster kommen wieder
+  { id: 'rastfeuer', name: 'Glimmendes Rastfeuer', where: 'dig', minDepth: 110, color: '#ff9a3c', shout: 'Feuer entfacht',
+    hint: 'Ein kleines Feuer mit einem Schwert darin. Ganz tief unten.',
+    text: 'Ein Häufchen Glut, ein Schwert steckt mittendrin. {name} setzte sich davor und fühlte sich sofort ausgeruht. Dann merkten alle, dass sämtliche Monster im Stollen wieder da waren. {name} findet das trotzdem gemütlich.' },
+  // Pokémon: rot-weißer Fangball, wackelt dreimal
+  { id: 'fangkugel', name: 'Rot-weiße Kugel', where: 'dig', minDepth: 120, color: '#ff5a5a', shout: 'wackel … wackel … klick!',
+    hint: 'Eine Kugel, die wackelt. Zweifarbig.',
+    text: 'Eine rot-weiße Kugel mit Knopf in der Mitte. Sie wackelte dreimal, dann machte es „klick“. Drin war ein Glühwurm. Der Tierpfleger hat ihn freigelassen und {name} erklärt, dass man Tiere nicht in Kugeln steckt. Auch nicht, um sie zu sammeln.' },
+  // Tetris: das lange gerade Teil
+  { id: 'viererstein', name: 'Langer Viererstein', where: 'dig', minDepth: 150, color: '#4ae0ff', shout: 'REIHE!',
+    hint: 'Vier Blöcke in einer Reihe. Endlich.',
+    text: 'Seit Stunden hatten die Krümel eine Lücke gelassen, genau vier Blöcke tief. {name} fand das lange gerade Stück und ließ es hineinfallen. Die ganze Reihe blinkte und war weg. Es lief eine Melodie, die seitdem niemand mehr aus dem Kopf bekommt.' },
+  // 2001: Odyssee im Weltraum, der schwarze Monolith
+  { id: 'monolith', name: 'Schwarze Platte', where: 'dig', minDepth: 200, color: '#b9b2d8', shout: 'DAAA … DAAA … DAAA …',
+    hint: 'Ganz glatt, ganz schwarz, ganz still. Im glühenden Kern.',
+    text: 'Eine glatte schwarze Platte, viel zu gerade für einen Stein. Die Krümel standen lange davor und kreischten ein bisschen. Dann nahm {name} eine Spitzhacke und warf sie hoch in die Luft. Seitdem graben alle irgendwie schlauer.' },
+  // Pac-Man: gelber Kreis frisst Punkte
+  { id: 'mampfkreis', name: 'Gefräßiger Kreis', where: 'plinko', need: 90, color: '#ffe14a',
+    hint: 'Rollt manchmal quer über das Nagelbrett und hat Hunger.',
+    text: 'Ein gelber Kreis mit großem Mund rollte quer über das Nagelbrett und machte „mampf, mampf, mampf“. Er hielt die Nägel für Punkte. Vier bunte Gespenster haben ihn gesucht, aber er war schon weg. {name} hat ihn dabei gesehen.' },
+  // E.T.: Fahrrad vor dem Mond
+  { id: 'mondrad', name: 'Fahrrad vor dem Mond', where: 'sky', need: 110, color: '#fff2b0',
+    hint: 'Nachts, wenn der Mond groß ist, fliegt manchmal etwas vorbei.',
+    text: 'Nachts flog ein Fahrrad vor dem Mond vorbei. Im Körbchen saß etwas Kleines mit einem leuchtenden Finger. {name} winkte. Es zeigte nach oben und sagte „Nach Hause“. Die Krümel haben ihm vorsichtshalber ein paar Süßigkeiten auf den Brunnen gelegt.' },
+  // Oregon Trail: Planwagen-Tagebuch, „an der Ruhr gestorben“
+  { id: 'planwagen', name: 'Planwagen-Tagebuch', where: 'kern', need: 3, color: '#e0c08a',
+    hint: 'Wer oft genug umzieht, schreibt irgendwann alles auf.',
+    text: 'Ein Tagebuch aus der Karawane. Tag 1: Fluss überquert. Tag 2: Ein Ochse ist weggelaufen. Tag 3: {name} hat Bauchweh vom Reiseproviant. Tag 4: {name} ist NICHT gestorben, nur sehr dramatisch. Tag 5: angekommen.' },
+
+  // ---------------- Runde 10: Fortsetzungen ----------------
+  // Excalibur zurück zur Dame im See
+  { id: 'seehand', name: 'Hand aus dem See', where: 'kern', need: 2, after: 'kruemelibur', color: '#9fe8ff', shout: 'platsch',
+    hint: 'Krümelibur gehört eigentlich jemandem. Vielleicht im Wasser?',
+    text: 'Nach dem Umzug warf {name} Krümelibur feierlich in den Glühwurm-See. Eine glitzernde Hand fing es auf, winkte kurz und tauchte ab. Seitdem ist {name} offiziell König. Von genau einem Fass.' },
+  // Star Wars: schwarzer Helm mit Atemgeräusch, „Ich bin dein Vater“
+  { id: 'atemhelm', name: 'Schwarzer Atemhelm', where: 'dig', minDepth: 150, after: 'leuchtstab', color: '#ff4a5a', shout: 'Kchhh … Pfff …',
+    hint: 'Zum grünen Leuchtstab gibt es auch einen roten. Und jemanden, der schwer atmet.',
+    text: 'Ein schwarzer Helm, der sehr laut atmet, und daneben ein roter Leuchtstab. Eine tiefe Stimme sagte zu {name}: „Ich bin dein Bäcker.“ {name} war erst geschockt und dann sehr gerührt. Krümel kommen nämlich wirklich vom Bäcker.' },
+  // Herr der Ringe: Ring ins Feuer
+  { id: 'schicksalsglut', name: 'Ring in der Glut', where: 'dig', minDepth: 130, after: 'ring', color: '#ff7a3c', shout: 'Zisch!',
+    hint: 'Der schlichte Ring muss irgendwohin, wo es sehr heiß ist.',
+    text: 'Zwei kleine Krümel trugen den Ring den ganzen Weg bis zur glühenden Glut. Es dauerte ewig, alle wurden sehr müde, und am Ende wollte {name} ihn fast behalten. Dann ist er aber doch reingefallen. Ein großer Vogel hat alle wieder nach oben gebracht.' },
+  // Half-Life 3: und wieder nicht
+  { id: 'teil3b', name: 'Kiste: „Teil 3, wirklich“', where: 'level', need: 45, after: 'teil3', color: '#ff8a4c',
+    hint: 'Die lang erwartete Lieferung hatte doch einen Nachtrag?',
+    text: 'Eine zweite Kiste kam an: „Teil 3, diesmal wirklich“. Darin lag nur ein Zettel: „Bald (genauer).“ {name} hat ihn sorgfältig neben den ersten Zettel gehängt. Es ist eine sehr schöne Sammlung geworden.' },
 ];
 
 export const CURIO_BY_ID: Record<string, CurioDef> = Object.fromEntries(CURIOS.map(c => [c.id, c]));
@@ -130,6 +183,13 @@ export const CURIO_FIELD_CHANCE = 0.35;
 export const CURIO_GAP_MILESTONE = 10 * 60;
 /** Zeitkabine: mittlere Zeit (s) zwischen zwei Auftritten und wie lange sie bleibt. */
 export const AMBIENT_EVERY = 40 * 60, AMBIENT_STAY = 45;
+/** Runde 10: Fahrrad vor dem Mond (nur nachts, wer zuschaut) und Kreis auf dem Nagelbrett: mittlere Zeit (s) zwischen Auftritten. */
+export const SKY_EVERY = 35 * 60, PLINKO_EVERY = 45 * 60;
+/** So lange (s) braucht das Fahrrad am Mond vorbei, so lange der Kreis über das Brett. */
+export const SKY_STAY = 12, PLINKO_STAY = 14;
+
+/** Darf diese Kuriosität schon kommen? (Fortsetzungen erst nach dem Vorgänger) */
+export const curioReady = (c: CurioState, d: CurioDef) => !c.found[d.id] && (!d.after || !!c.found[d.after]);
 
 // ---------------------------------------------------------------- Bonus (winzig, gedeckelt)
 /** Jede Kuriosität: +0,5 % Schaden (die Krümel schmunzeln und arbeiten lieber). Höchstens +8 %. */
@@ -140,7 +200,7 @@ export const curioDmg = (s: Pick<GameState, 'curio'>) => 1 + Math.min(CURIO_DMG_
 
 /** Welche Block-Kuriosität passt in ein Feld von depth0 bis depth1 (m)? Feste Tiefen haben Vorrang. */
 export function pickDigCurio(c: CurioState, depth0: number, depth1: number, playSec: number, roll: number, pick: number): { id: string; at?: number } | null {
-  const open = CURIOS.filter(d => d.where === 'dig' && !c.found[d.id]);
+  const open = CURIOS.filter(d => d.where === 'dig' && curioReady(c, d));
   const fixed = open.find(d => d.at !== undefined && d.at >= depth0 && d.at < depth1);
   if (fixed) return { id: fixed.id, at: fixed.at }; // feste Tiefe: immer (sonst wäre die Stelle für diesen Lauf verpasst)
   if (playSec - c.last < CURIO_GAP || roll >= CURIO_FIELD_CHANCE) return null;
@@ -154,7 +214,7 @@ export function dueMilestone(s: GameState): string | null {
   const c = s.curio;
   if (!c || (s.totals.playSec || 0) - c.last < CURIO_GAP_MILESTONE) return null;
   for (const d of CURIOS) {
-    if (c.found[d.id]) continue;
+    if (!curioReady(c, d)) continue;
     if (d.where === 'level' && (s.xp?.lvl || 0) >= (d.need || 0)) return d.id;
     if (d.where === 'kern' && (s.kern?.count || 0) >= (d.need || 0)) return d.id;
   }
