@@ -141,5 +141,5 @@ export function rollCard(luck: number, rnd: () => number = Math.random): CardDef
 }
 
 export function packCost(opened: number, discount: number): number {
-  return Math.max(3, Math.ceil(10 * Math.pow(1.12, opened) * discount));
+  return Math.max(3, Math.ceil(10 * Math.pow(1.14, opened) * discount));
 }
