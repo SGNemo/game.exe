@@ -394,6 +394,8 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 body:has(.packstage) #toasts { opacity: 0; }
 .packstage > .dim { background: radial-gradient(ellipse at 50% 45%, rgba(20,9,40,.44), rgba(4,2,10,.84)); }
 .packstage.dimmed > .dim { background: rgba(3,1,8,.9); }
+/* Hinweis steht fest über dem Pack, damit er die Reiß-Kante nicht verdeckt */
+.packstage:not(.all) > .hint:not(.dim):not(.banner):not(.stagepk) { position: absolute; top: 13vh; left: 0; right: 0; text-align: center; }
 /* Pack: der Riss kommt aus dem Sprite (tearline), ein Funke läuft an der Spitze mit, die Lasche fliegt im Bogen weg */
 .packstage .pkbody canvas { clip-path: none; }
 .packstage .flap { opacity: 0; transform-origin: 50% 8%; }
