@@ -13,7 +13,8 @@ describe('Zahlen-Format', () => {
     expect(fmt(999)).toBe('999');
     expect(fmt(1234)).toBe('1,23K');
     expect(fmt(2_500_000)).toBe('2,5Mio');
-    expect(fmt(1e60)).toMatch(/e60$/);
+    expect(fmt(1e60)).toBe('1 Sternen'); // jenseits der Kürzel: Münzstufen-Namen statt e-Schreibweise
+    expect(fmt(1e300)).toMatch(/e300$/);
   });
 });
 

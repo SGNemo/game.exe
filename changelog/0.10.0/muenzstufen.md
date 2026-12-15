@@ -4,3 +4,4 @@
 - Wenn du eine neue Stufe zum ersten Mal erreichst, gibt es eine Meldung mit Feuerwerk.
 - In den Einstellungen unter Anzeige kannst du zur alten Schreibweise (Mio, Mrd …) zurückschalten und siehst, welche Stufen du schon erreicht hast.
 - Dein Erz und alle Preise bleiben genau gleich, es ändert sich nur die Anzeige.
+- Auch Splitter, Kernsplitter und XP zeigen riesige Zahlen jetzt in Münzstufen mit kleinem Icon statt als „3,29e63“.

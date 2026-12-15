@@ -1,4 +1,5 @@
 // Runde 9: Endgame im Kern-Menü: Meister-Siegel (lange Ziele) und Kern-Schichten.
+import { numHtml } from './coinart';
 import { MEISTER_KERN, meister, meisterOn, SEAL_KERN, SEALS, sealCount, sealKernMult, STRATA, stratumAt } from '../data/endgame';
 import { fmt } from '../format';
 import { drawSprite, hasAnim } from '../assets';
@@ -26,7 +27,7 @@ export function meisterSectionHtml(game: Game): string {
       <span class="ms-ico" data-icon="${d.icon}"></span>
       <span class="ms-txt"><b>${esc(d.name)}</b><small>${esc(d.text)}</small>
         <span class="ms-bar"><i style="width:${p}%"></i></span></span>
-      <span class="ms-rew">${got ? '✓' : `+${fmt(d.shards)} ✧`}</span></div>`;
+      <span class="ms-rew">${got ? '✓' : `+${numHtml(d.shards)} ✧`}</span></div>`;
   }).join('');
   return `<h3>Meister-Siegel <span style="color:#ffd25a">· ${n} von ${SEALS.length}</span>
       <span style="color:var(--dim)">· jedes Siegel +${Math.round(SEAL_KERN * 100)} % Kernsplitter (jetzt +${Math.round((sealKernMult(s) - 1) * 100)} %)</span></h3>

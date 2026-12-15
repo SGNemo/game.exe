@@ -1,7 +1,8 @@
 // Pixel-Icons der Münzstufen (src/coins.ts), im Code gezeichnet: 10×10-Pixelkarten mit 4 Tönen.
 // o = Umriss, d = dunkel, m = mittel, h = hell, . = durchsichtig.
 // Liefert Canvas-Bilder fürs Spielfeld (Schwebe-Zahlen) und CSS-Klassen .coin.c<N> fürs HUD.
-import { COIN_TIERS, type CoinTier } from '../coins';
+import { COIN_TIERS, coinSplit, type CoinTier } from '../coins';
+import { fmt } from '../format';
 
 const MAPS: Record<CoinTier['shape'], string[]> = {
   // Erz-Brocken (Stufe 0)
@@ -124,4 +125,10 @@ export function installCoinCss() {
 /** HTML: Zahl + Icon, z. B. für Fenster und Meldungen. */
 export function coinHtml(value: string, t: number): string {
   return `<span class="coinnum" style="color:${COIN_TIERS[t].color}">${value}</span><i class="coin c${t}" title="${COIN_TIERS[t].name}"></i>`;
+}
+
+/** Beliebige große Zahl als HTML: ab 1 Mio in Münzstufen mit kleinem Icon (Splitter, XP, Kernsplitter …). */
+export function numHtml(n: number): string {
+  const { t, v } = coinSplit(n);
+  return t ? `${fmt(v)}<i class="coin sm c${t}" title="${COIN_TIERS[t].name}"></i>` : fmt(v);
 }

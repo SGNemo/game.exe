@@ -1,6 +1,8 @@
 // Runde 8: Kernbruch-Rückblick (nach jedem Kernbruch) und Lauf-Chronik (alle bisherigen Läufe im Kern-Menü).
 // Aussehen: recap.css (wird in main.ts geladen).
 // Daten: data/recap.ts. Symbole: Sheet 'recap_icons' (Grafik-Thread), sonst kleine Text-Zeichen.
+import { numHtml } from './coinart';
+import { oreTxt } from '../coins';
 import { hasAnim, hasSheet, spriteCanvas } from '../assets';
 import { workerSheet } from '../data/cards';
 import { displayName, FAME_REASONS, honoredInRun } from '../data/fame';
@@ -138,7 +140,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     const card = document.createElement('div');
     card.className = 'rc-herocard';
     card.appendChild(krumelPic(r.hero.kind, 5));
-    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${fmt(r.hero.xp)} Erfahrung</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
+    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
     hb.appendChild(card);
     if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
       hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
@@ -158,7 +160,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   // Das bleibt
   const chips = p.querySelector('.rc-chips');
   if (chips) {
-    const ch: [string, string][] = [['shard', `+${fmt(r.shards)} Kernsplitter`]];
+    const ch: [string, string][] = [['shard', `+${oreTxt(r.shards, 'Kernsplitter')}`]];
     if (r.auto) ch.push(['record', `Neue Automatik: ${r.auto}`]);
     if (r.chal) ch.push(['record', `Herausforderung: ${r.chal}`]);
     ch.push(['pack', `${Object.values(s.cards).filter(v => v > 0).length} Karten${r.cards ? ` (+${r.cards} neu)` : ''}`]);
@@ -231,7 +233,7 @@ export function chronicleHtml(s: GameState): string {
   const h = s.kern.hist || [];
   if (!h.length) return '';
   const rows = h.slice().reverse().slice(0, 12).map(r => `<button class="rc-row" data-recap="${r.n}">
-    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${fmt(r.shards)} ✧</span>${r.records.length ? '<span class="rc-mini">★ Rekord</span>' : '<span></span>'}</button>`).join('');
+    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${numHtml(r.shards)} ✧</span>${r.records.length ? '<span class="rc-mini">★ Rekord</span>' : '<span></span>'}</button>`).join('');
   const rec = s.kern.rec || {};
   const best = [
     rec.depth !== undefined ? `tiefster Lauf ${rec.depth} m` : '',

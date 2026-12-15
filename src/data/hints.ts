@@ -30,7 +30,7 @@ export const HINT_AFTER_SEC = 150;
 export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = false): Hint | null {
   if (!force && info.stallSec < HINT_AFTER_SEC && info.sinceBreak < HINT_AFTER_SEC / 2) return null;
   if (canKernbruch(s) && kernGain(s) > 0 && info.stallSec > HINT_AFTER_SEC * 2) {
-    return { kind: 'kern', text: `Du bist am Kern! Ein Kernbruch fängt den Lauf neu an, gibt dir aber ${fmt(kernGain(s))} Kernsplitter für dauerhafte Upgrades. Danach geht alles viel schneller.` };
+    return { kind: 'kern', text: `Du bist am Kern! Ein Kernbruch fängt den Lauf neu an, gibt dir aber ${oreTxt(kernGain(s), 'Kernsplitter')} für dauerhafte Upgrades. Danach geht alles viel schneller.` };
   }
   if (st.krumel <= 0) { // Runde 5: Start ohne Krümel
     return { kind: 'slow', upgrade: 'more', text: 'Du hast noch keinen Krümel. Kauf „Mehr Krümel“ im Krümel-Reiter, dann wird gegraben.' };
