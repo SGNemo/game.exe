@@ -469,7 +469,9 @@ if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS
 console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.gamble.tickets || 0, donWins: s.gamble.donWins || 0, donLost: s.gamble.donLost || 0, spins: s.gamble.spins, packsOpened: s.packsOpened }));
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
 // SAVEEND=datei.json: Spielstand am Ende speichern (zum Weiterspielen im Browser: Einstellungen → Spielstand übertragen)
-if (process.env.SAVEEND) { g.saveField(); writeFileSync(process.env.SAVEEND, serialize(s)); }
+// --menudemo (npm run menudemo): Schau-Spielstand für den Hauptmenü-Hintergrund ohne eigenen Spielstand
+const saveEnd = process.env.SAVEEND || (flag('menudemo') ? 'src/data/menudemo.json' : '');
+if (saveEnd) { g.saveField(); writeFileSync(saveEnd, serialize(s)); }
 if (CLUMP) console.log('STACK', JSON.stringify(Object.entries(stackKinds).sort((a, b) => b[1] - a[1]).slice(0, 12)));
 if (CLUMP) console.log('CLUMP', JSON.stringify({ nah: +(clump.near / Math.max(1, clump.n)).toFixed(2), gedraengt: +(clump.crowded / Math.max(1, clump.n)).toFixed(3), gleicherFleck: +(clump.stack / Math.max(1, clump.n)).toFixed(3), gleicherBlock: +(clump.same / Math.max(1, clump.n)).toFixed(3), spalten: +(clump.spread / Math.max(1, clump.samples)).toFixed(3), kruemel: Math.round(clump.workers / Math.max(1, clump.samples)), freieBloecke: Math.round(clump.faces / Math.max(1, clump.samples)), proben: clump.samples }));
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));

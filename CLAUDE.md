@@ -63,7 +63,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 
 ## Code-Struktur
 
-- `src/ui/menu.ts` (+ `menu.css`): Hauptmenü vor dem Spielstart (Pixel-Szene, Weiterspielen/Neues Spiel mit Sicherung `kruemelbruch-backup`, Ruhmeshalle, Einstellungen, Was ist neu). `main.ts` wartet auf `showMainMenu()`.
+- `src/ui/menu.ts` (+ `menu.css`): Hauptmenü vor dem Spielstart (Pixel-Szene, Weiterspielen/Neues Spiel mit Sicherung `kruemelbruch-backup`, Ruhmeshalle, Einstellungen, Was ist neu). `main.ts` wartet auf `showMainMenu()`. Hintergrund = **echte Spielwelt** (`src/ui/menuworld.ts`): eigene `Game`-Instanz auf einer Kopie des Spielstands (nie gespeichert, Effekt-Töne per `hushSfx`, Schwebe-Zahlen ausgeblendet), Kamera-Fahrten Dorf/Feld/Brett/Krümel, Zufalls-Wetter und -Ereignisse. Ohne Spielstand: Schau-Spielstand `src/data/menudemo.json` (neu erzeugen mit `npm run menudemo`, z. B. nach großen Spielstand-Änderungen). Das gezeichnete Bild (`MenuScene`) ist nur noch Rückfall/Ladebild.
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
 - Spielstand übertragen (Website ↔ Desktop): `src/savefile.ts` (rein: Datei `.kruemel` mit Kopf, Code `KB1-…`, alte Base64-Codes, prüft Version: neuere `SAVE_VERSION` wird abgelehnt, ältere über `deserialize` migriert) und Fenster `src/ui/savexfer.ts` (Hauptmenü + Einstellungen; vor dem Überschreiben Rückfrage, alter Stand → `BACKUP_KEY`). **Neues Spielstand-Feld, das alte Stände nicht kennen = in `deserialize` absichern**; bei inkompatiblen Änderungen `SAVE_VERSION` hochzählen.
