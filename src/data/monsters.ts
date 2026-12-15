@@ -102,6 +102,10 @@ export interface MonsterStats {
   angel: number;        // Chance, gerettet zu werden
   reviveFrenzy: number; // s Eifer nach der Rückkehr (0 = aus)
   flowerSec: number;    // Erz-Sekunden je Rückkehr
+  trapMax: number;      // Runde 6: so viele Fallen gleichzeitig (0 = keine)
+  trapDmg: number;      // Anteil Leben, den eine Falle nimmt
+  trapStun: number;     // s festkleben
+  lootMult: number;     // Beute-Faktor für Bosse und Nester
 }
 
 export function monsterStats(L: (id: string) => number, C: (id: string) => number): MonsterStats {
@@ -115,6 +119,7 @@ export function monsterStats(L: (id: string) => number, C: (id: string) => numbe
     angel: angelChance(L('schutzengel')),
     reviveFrenzy: L('wiederkehr') ? 8 + 4 * L('wiederkehr') : 0,
     flowerSec: 5 * L('grabblumen'),
+    ...monsterExtra(L),
   };
 }
 
@@ -122,4 +127,61 @@ export function monsterStats(L: (id: string) => number, C: (id: string) => numbe
 export function deathChance(angel: number, jaeger: boolean, deadShare: number): number {
   if (deadShare >= 0.2) return 0;
   return (jaeger ? 0.08 : 0.3) * (1 - angel);
+}
+
+// ---------------- Runde 6: Bosse, Nester, Fallen ----------------
+/** Boss-Name je Monster-Art (der Boss ist eine riesige Krone tragende Ausgabe der Zonen-Art). */
+export const BOSS_NAME: Record<string, string> = {
+  schleim: 'Schleimkönig', wurm: 'Urwurm', fledermaus: 'Fledermaus-Gräfin',
+  krabbe: 'Kristall-Kaiserkrabbe', kaefer: 'Obsidian-Koloss', schnecke: 'Lava-Mutter',
+};
+/** Ab dieser Tiefe (m) kann ein Boss auftauchen. */
+export const BOSS_DEPTH = 14;
+/** Chance, dass ein aufwachendes Monster ein Boss ist (höchstens einer je Ebene). */
+export const BOSS_CHANCE = 0.07;
+/** Boss: so viel mal mehr Lebenspunkte und so lange wach (s). Bosse erschrecken nur, sie schicken niemanden ins Grab. */
+export const BOSS_HP = 10;
+export const BOSS_LIFE = 240;
+/** Beute: Erz für so viele Sekunden, dazu ein Pack, ein Tresor-Schlüssel und viel Glibber. */
+export const BOSS_ORE_SEC = 120;
+export const bossGlibber = (t: MonsterType) => 5 + t.glibber * 6;
+
+/** Monster-Nester in Höhlen: ab dieser Tiefe, Erwartungswert je Feld, Eier je Nest. */
+export const NEST_DEPTH = 20;
+export function nestsPerField(depth: number): number {
+  return depth < NEST_DEPTH ? 0 : Math.min(2, 0.45 + (depth - NEST_DEPTH) / 120);
+}
+export const NEST_EGGS: [number, number] = [4, 6];
+/** Sekunden zwischen zwei Monstern aus einem wachen Nest. */
+export const NEST_EVERY: [number, number] = [32, 50];
+/** Nest-Lebenspunkte im Verhältnis zu einem Grund-Monster. */
+export const NEST_HP = 6;
+/** Beute für ein zerstörtes Nest: Glibber, Erz-Sekunden; ein leer geschlüpftes Nest gibt die Hälfte. */
+export const NEST_GLIBBER = 8;
+export const NEST_ORE_SEC = 40;
+
+/** Fallen aus Holz und Glibber: Kosten, Ladungen, Wirkung. */
+export const TRAP_COST = { holz: 2, glibber: 1 };
+export const TRAP_USES = 3;
+export const trapMax = (l: number) => (l > 0 ? 1 + l : 0);
+export const trapDmg = (l: number) => 0.3 + 0.06 * l;
+export const trapStun = (l: number) => 3 + 0.6 * l;
+
+MONSTER_UPGRADES.push(
+  { id: 'fallenbau', name: 'Fallenbau', group: 'Monster', baseCost: 2500, growth: 2.6, max: 8, unlockOre: 0, depthStep: 0,
+    effect: l => `Krümel stellen bis zu ${trapMax(Math.max(1, l))} Klebefallen auf (je ${TRAP_COST.holz} Holz + ${TRAP_COST.glibber} Glibber)` },
+  { id: 'klebglibber', name: 'Extra-Klebglibber', group: 'Monster', baseCost: 4000, growth: 2.8, max: 6, unlockOre: 0, depthStep: 0,
+    effect: l => `Fallen halten ${fmt(trapStun(l))} s fest und nehmen ${pct(trapDmg(l))} Leben` },
+  { id: 'trophaee', name: 'Boss-Trophäen', group: 'Monster', baseCost: 8000, growth: 3, max: 6, unlockOre: 0, depthStep: 0,
+    effect: l => `besiegte Bosse und Nester geben ×${fmt(1 + 0.5 * l)} Beute` },
+);
+Object.assign(BUILD_REQ, {
+  fallenbau: { text: '5 Monster besiegt', ok: (s: GameState) => kills(s) >= 5 },
+  klebglibber: { text: 'erste Falle hat zugeschnappt', ok: (s: GameState) => (s.monster?.trapped || 0) >= 1 },
+  trophaee: { text: 'ersten Boss oder ein Nest besiegt', ok: (s: GameState) => (s.monster?.bosses || 0) + (s.monster?.nests || 0) >= 1 },
+});
+
+interface MonsterExtra { trapMax: number; trapDmg: number; trapStun: number; lootMult: number }
+export function monsterExtra(L: (id: string) => number): MonsterExtra {
+  return { trapMax: trapMax(L('fallenbau')), trapDmg: trapDmg(L('klebglibber')), trapStun: trapStun(L('klebglibber')), lootMult: 1 + 0.5 * L('trophaee') };
 }

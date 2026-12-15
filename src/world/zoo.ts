@@ -7,7 +7,8 @@
 // Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde, Namen siehe ROADMAP.md).
 import { sfx } from '../sfx';
 import { pct } from '../format';
-import { ANIMAL_BY_ID, ANIMALS, cagesPerField, friendLevel, BONUS_NAME, RARITY_COLOR, RARITY_NAME, rollAnimal, ZOO_DEPTH, type AnimalDef } from '../data/zoo';
+import { ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
+import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
@@ -18,7 +19,13 @@ const rnd = Math.random;
 
 interface Cage { x: number; y: number; id: string; prog: number; shake: number; age: number; rare: boolean }
 interface Hopper { x0: number; y0: number; t: number; dur: number; id: string }
-interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number }
+interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number }
+/** Runde 6: ein Helfer-Tier unterwegs (hin, Aufgabe erledigen, zurück). */
+interface Errand { id: string; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; back: boolean; act: () => void; shiny: boolean }
+const FOOD_KINDS = ['beere', 'pilz', 'moos'];
+const FOOD_COL: Record<string, string> = { beere: '#ff5a7a', pilz: '#e0a070', moos: '#7ad07a' };
+/** Shiny-Tiere: goldene Tönung. */
+const SHINY_TINT = '#ffe08a';
 interface Heart { x: number; y: number; vy: number; life: number; big: boolean }
 
 /** Breite des Tiergartens im Dorf (Welt-Pixel). */
@@ -39,6 +46,10 @@ export class Zoo {
   private keeperT = 0;
   private petKey = '';
   private loaded = false;
+  private feedT = 0;
+  private helpT: Record<string, number> = {};
+  private errands: Errand[] = [];
+  private foodPops: { x: number; y: number; vy: number; life: number; kind: string }[] = [];
 
   constructor(private g: Game) {}
 
@@ -105,16 +116,24 @@ export class Zoo {
     const g = this.g, z = this.z, a = ANIMAL_BY_ID[id];
     if (!a) return;
     const before = z.animals[id] || 0;
+    const ptsBefore = friendPoints(z, id);
     z.animals[id] = before + 1;
     z.freed++;
-    const lvlBefore = friendLevel(before), lvl = friendLevel(before + 1);
+    const shiny = rnd() < SHINY_CHANCE;
+    if (shiny) z.shiny[id] = (z.shiny[id] || 0) + 1;
+    const lvlBefore = friendLevel(ptsBefore), lvl = friendLevel(friendPoints(z, id));
     g.refreshStats();
     g.emit('stats');
     const gx = this.gardenX();
     g.confetti(gx, GROUND_Y - 10, 40);
     g.sparkle(gx, GROUND_Y - 10, 12);
     for (let k = 0; k < 6; k++) this.hearts.push({ x: gx + (rnd() - 0.5) * 30, y: -10, vy: -14 - rnd() * 10, life: 1.6, big: true });
-    if (!before) {
+    if (shiny) {
+      g.banner = { text: 'SHINY-TIER!', sub: `Ein goldener ${a.name} glitzert im Tiergarten · zählt wie ${3} Tiere für die Freundschaft`, life: 4.5, color: '#ffe08a' };
+      for (let k = 0; k < 3; k++) g.ring(gx, GROUND_Y - 10, ['#ffe08a', '#ffffff', '#ffd166'][k], 30 + k * 18);
+      g.sparkle(gx, GROUND_Y - 10, 40);
+      sfx('legendary');
+    } else if (!before) {
       g.banner = { text: 'NEUES TIER!', sub: `${a.name} (${RARITY_NAME[a.rarity]}) zieht in den Tiergarten · ${BONUS_NAME[a.bonus]} +${pct(a.per)} für immer`, life: 3.6, color: RARITY_COLOR[a.rarity] };
       sfx('holo');
     } else if (lvl > lvlBefore) {
@@ -135,21 +154,28 @@ export class Zoo {
   /** Sichtbare Tiere: je Art eins, bei vielen Freunden zwei (höchstens 16). */
   private syncPets() {
     const z = this.z;
-    const key = ANIMALS.map(a => z.animals[a.id] || 0).join(',');
+    const key = ANIMALS.map(a => `${z.animals[a.id] || 0}.${z.babies[a.id] || 0}.${z.shiny[a.id] || 0}`).join(',');
     if (key === this.petKey) return;
     const first = !this.petKey;
     this.petKey = key;
-    const want: string[] = [];
+    // je Art: ein Tier (Shiny, wenn vorhanden), bei vielen ein zweites, dazu bis zu 2 Babys
+    const want: { id: string; shiny: boolean; baby: boolean }[] = [];
     for (const a of ANIMALS) {
       const n = z.animals[a.id] || 0;
-      if (n > 0) want.push(a.id);
-      if (n >= 6) want.push(a.id);
+      if (!n) continue;
+      const sh = z.shiny[a.id] || 0;
+      want.push({ id: a.id, shiny: sh > 0, baby: false });
+      if (n >= 6 || sh >= 2) want.push({ id: a.id, shiny: sh >= 2, baby: false });
     }
+    for (const a of ANIMALS) for (let b = 0; b < Math.min(2, z.babies[a.id] || 0); b++) want.push({ id: a.id, shiny: false, baby: true });
     const keep: Pet[] = [];
-    for (const id of want.slice(0, 16)) {
-      const n = keep.filter(p => p.id === id).length;
-      const old = this.pets.filter(p => p.id === id)[n];
-      keep.push(old ?? { id, x: (rnd() - 0.5) * (GARDEN_W - 24), tx: (rnd() - 0.5) * (GARDEN_W - 24), wait: rnd() * 2, dir: 1, hop: 0, ready: first ? rnd() * PET_COOLDOWN : 0, love: 0, n });
+    const pool = [...this.pets];
+    for (const w of want.slice(0, 26)) {
+      const n = keep.filter(p => p.id === w.id).length;
+      const oi = pool.findIndex(p => p.id === w.id && p.baby === w.baby);
+      const old = oi >= 0 ? pool.splice(oi, 1)[0] : null;
+      if (old) { old.shiny = w.shiny; keep.push(old); continue; }
+      keep.push({ id: w.id, x: (rnd() - 0.5) * (GARDEN_W - 24), tx: (rnd() - 0.5) * (GARDEN_W - 24), wait: rnd() * 2, dir: 1, hop: 0, ready: first ? rnd() * PET_COOLDOWN : 0, love: 0, n, shiny: w.shiny, baby: w.baby, eat: 0 });
     }
     this.pets = keep;
   }
@@ -197,6 +223,158 @@ export class Zoo {
     return true;
   }
 
+  // ---------------- Runde 6: Futter ----------------
+  /** Gibt es schon Tiere, die Futter brauchen? */
+  feedable(): boolean { return (this.z?.freed || 0) > 0; }
+
+  /** Futter gefunden (Welt-Koordinaten für die kleine Anzeige). */
+  addFood(n: number, x: number, y: number) {
+    if (!this.feedable() || n <= 0) return;
+    const z = this.z, first = !z.food && !Object.keys(z.fed).length;
+    z.food += n;
+    const kind = FOOD_KINDS[Math.floor(rnd() * FOOD_KINDS.length)];
+    for (let k = 0; k < Math.min(4, n); k++) this.foodPops.push({ x: x + (rnd() - 0.5) * 8, y, vy: -30 - rnd() * 20, life: 1.2, kind });
+    this.g.float(x, y - 10, `+${n} Tierfutter`, FOOD_COL[kind], 6);
+    if (first) this.g.rewards.toast({ text: 'Tierfutter gefunden!', sub: 'Beeren, Pilze und Moos aus dem Untergrund. Die Tiere fressen es an der Krippe: mehr Freundschaft, später Tierbabys.', color: '#7ad07a' });
+  }
+
+  /** Ein Block ist abgebaut: manchmal liegt Futter darin; Bäume tragen immer Beeren. */
+  onDig(x: number, y: number, tree: boolean) {
+    if (!this.feedable()) return;
+    if (tree) { this.addFood(1, x, y); return; }
+    if (rnd() < this.g.st.zoo.foodChance) this.addFood(1, x, y);
+  }
+
+  /** An der Krippe: ein Tier frisst, Freundschaft wächst, manchmal gibt es Nachwuchs. */
+  private feed() {
+    const g = this.g, z = this.z;
+    const adults = this.pets.filter(p => !p.baby && p.eat <= 0);
+    if (!adults.length || z.food <= 0) return;
+    // wer am wenigsten bekommen hat, frisst zuerst
+    adults.sort((a, b) => (z.fed[a.id] || 0) - (z.fed[b.id] || 0) + (rnd() - 0.5));
+    const p = adults[0], a = ANIMAL_BY_ID[p.id];
+    z.food--;
+    const lvlBefore = friendLevel(friendPoints(z, p.id));
+    z.fed[p.id] = (z.fed[p.id] || 0) + 1;
+    const lvl = friendLevel(friendPoints(z, p.id));
+    p.eat = 1.6; p.love = 0; p.wait = 1.6;
+    const x = this.gardenX() + p.x;
+    g.float(x, GROUND_Y - 20, ['Mampf!', 'Nom nom', 'Lecker!', 'Schmatz'][Math.floor(rnd() * 4)], '#c8ffb0', 6);
+    for (let k = 0; k < 3; k++) this.hearts.push({ x: x + (rnd() - 0.5) * 8, y: -10, vy: -12 - rnd() * 8, life: 1, big: false });
+    if (g.onScreen(x, GROUND_Y)) sfx('tick', 1.6);
+    if ((z.fed[p.id] % FEED_PER) === 0) {
+      if (lvl > lvlBefore) {
+        g.refreshStats(); g.emit('stats');
+        g.rewards.toast({ text: `Freundschaft mit ${a.name}: Stufe ${lvl}!`, sub: `durchs Füttern · ${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)} für immer`, color: RARITY_COLOR[a.rarity] });
+        sfx('win');
+      } else g.float(x, GROUND_Y - 30, '♥ Freundschaft +1', '#ff9ad0', 7);
+    }
+    // Nachwuchs
+    const babies = z.babies[p.id] || 0;
+    if (lvl >= BABY_LEVEL && babies < BABY_MAX && rnd() < g.st.zoo.babyChance) {
+      z.babies[p.id] = babies + 1;
+      const shiny = rnd() < SHINY_CHANCE;
+      if (shiny) z.shiny[p.id] = (z.shiny[p.id] || 0) + 1;
+      g.refreshStats(); g.emit('stats');
+      g.confetti(x, GROUND_Y - 10, 40);
+      g.sparkle(x, GROUND_Y - 10, 16);
+      for (let k = 0; k < 8; k++) this.hearts.push({ x: x + (rnd() - 0.5) * 24, y: -10, vy: -14 - rnd() * 12, life: 1.8, big: true });
+      g.banner = { text: shiny ? 'SHINY-NACHWUCHS!' : 'NACHWUCHS!', sub: `Ein kleines ${a.name}-Baby im Tiergarten · zählt für die Freundschaft`, life: 4, color: shiny ? '#ffe08a' : '#ff9ad0' };
+      sfx(shiny ? 'legendary' : 'holo');
+    }
+  }
+
+  // ---------------- Runde 6: Helfer-Tiere ----------------
+  private updateHelpers(dt: number) {
+    const g = this.g, z = this.z;
+    for (const h of HELPERS) {
+      if (!(z.animals[h.id] > 0) || this.errands.some(e => e.id === h.id)) continue;
+      const every = helperEvery(h, friendLevel(friendPoints(z, h.id)), g.st.zoo.helperUp);
+      const t = (this.helpT[h.id] ?? rnd() * every * 0.5) + dt;
+      this.helpT[h.id] = t;
+      if (t < every) continue;
+      if (this.startErrand(h)) this.helpT[h.id] = 0;
+      else this.helpT[h.id] = every - 5; // gerade nichts zu tun: gleich nochmal schauen
+    }
+    for (const e of this.errands) {
+      e.t += dt;
+      if (e.t < e.dur) continue;
+      if (!e.back) { e.act(); e.back = true; e.t = 0; [e.x0, e.y0, e.x1, e.y1] = [e.x1, e.y1, e.x0, e.y0]; }
+    }
+    this.errands = this.errands.filter(e => !(e.back && e.t >= e.dur));
+  }
+
+  /** Schickt ein Helfer-Tier los. false = gerade nichts zu tun. */
+  private startErrand(h: HelperDef): boolean {
+    const g = this.g, f = g.field, z = this.z, st = g.st;
+    const gx = this.gardenX(), gy = GROUND_Y - 4;
+    let tx = 0, ty = 0, act: () => void;
+    const done = (text: string, x: number, y: number, col = '#ffe08a') => {
+      z.helped++;
+      g.float(x, y - 14, text, col, 7);
+      g.sparkle(x, y, 6);
+      if (z.helped === 1) g.rewards.toast({ text: `${ANIMAL_BY_ID[h.id].name} hilft jetzt mit!`, sub: `Helfer-Tiere: ${ANIMAL_BY_ID[h.id].name} ${h.text}. Mehr Freundschaft = öfter.`, color: '#ff9ad0' });
+    };
+    if (h.id === 'maus') {
+      if (!(g.s.oreRate > 0)) return false;
+      tx = 0; ty = g.boardTop - 26;
+      act = () => {
+        const n = 3, v = g.s.oreRate * 1.5;
+        g.addToDrop(n, v);
+        done(`Maus bringt ${n} Kugeln`, tx, ty);
+      };
+    } else if (h.id === 'kauz') {
+      const cand: number[] = [];
+      for (let i = 0; i < f.hp.length; i++) if (f.isMinable(i) && !f.special[i] && f.link[i] < 0 && !f.isLocked(i) && f.y(i) >= 1) cand.push(i);
+      if (!cand.length) return false;
+      const i = cand[Math.floor(rnd() * cand.length)];
+      [tx, ty] = f.center(i);
+      act = () => {
+        if (rnd() < 0.35 && f === g.field && f.isMinable(i) && !f.special[i]) {
+          f.special[i] = 'treasure';
+          g.dirty();
+          g.ring(tx, ty, '#e0b060', 20);
+          done('Kauz entdeckt einen Schatz!', tx, ty);
+        } else {
+          const n = 2 + Math.floor(rnd() * 3);
+          g.addShards(n, tx, ty);
+          done(`Kauz findet ${n} Pack-Splitter`, tx, ty);
+        }
+      };
+    } else if (h.id === 'otter') {
+      tx = (f.shaftX0 + f.shaftX1) / 2; ty = -6;
+      act = () => {
+        const n = 2 + Math.floor(rnd() * 3) + Math.floor(friendLevel(friendPoints(z, 'otter')) / 2);
+        g.s.mats.holz = (g.s.mats.holz || 0) + n;
+        done(`Otter bringt ${n} Holz`, tx, ty, '#e0c090');
+      };
+    } else if (h.id === 'maulwurf') {
+      const ex: number[] = [];
+      for (let i = 0; i < f.hp.length; i++) if (f.exposed[i] && f.isMinable(i) && !f.isLocked(i) && !f.solid[i]) ex.push(i);
+      if (!ex.length) return false;
+      const i = ex[Math.floor(rnd() * ex.length)];
+      [tx, ty] = f.center(i);
+      act = () => {
+        if (f !== g.field) return;
+        const cells = [i, ...f.neighbors(i)].filter(j => f.isMinable(j));
+        for (const j of cells.slice(0, 3)) g.hit(j, st.dmg * 25);
+        g.chips(tx, ty, '#6a4a3a', 12);
+        done('Maulwurf buddelt mit!', tx, ty, '#d8c0a0');
+      };
+    } else if (h.id === 'igel') {
+      const m = g.monsters.list.find(o => o.dying < 0 && o.burrow < 0 && o.rise <= 0);
+      if (!m) return false;
+      tx = m.x; ty = m.y;
+      act = () => {
+        const hit = g.monsters.poke(tx, ty);
+        if (hit) done('Igel pikst!', hit[0], hit[1], '#ffd8b0');
+      };
+    } else return false;
+    const dist = Math.hypot(tx - gx, ty - gy);
+    this.errands.push({ id: h.id, x0: gx, y0: gy, x1: tx, y1: ty, t: 0, dur: Math.min(5, 1.2 + dist / 260), back: false, act, shiny: (z.shiny[h.id] || 0) > 0 });
+    return true;
+  }
+
   // ---------------- Ablauf ----------------
   update(dt: number) {
     const g = this.g;
@@ -215,6 +393,13 @@ export class Zoo {
       if (g.field.appear < 1) this.seed(g.field); // frisch erzeugt (geladene Felder haben ihre Käfige schon)
     }
     this.buff = Math.max(0, this.buff - dt);
+    if (this.feedable()) {
+      this.updateHelpers(dt);
+      this.feedT += dt;
+      if (this.feedT >= FEED_EVERY) { this.feedT = 0; this.feed(); }
+    }
+    for (const fp of this.foodPops) { fp.life -= dt; fp.y += fp.vy * dt; fp.vy += 40 * dt; }
+    if (this.foodPops.length) this.foodPops = this.foodPops.filter(fp => fp.life > 0);
     // Schlösser knacken: von selbst langsam, mit Krümeln daneben schneller
     if (this.cages.length) {
       const lock = g.st.zoo.lockTime;
@@ -246,6 +431,7 @@ export class Zoo {
     for (const p of this.pets) {
       p.ready = Math.max(0, p.ready - dt);
       p.love = Math.max(0, p.love - dt);
+      p.eat = Math.max(0, p.eat - dt);
       p.hop = Math.max(0, p.hop - dt);
       if (p.love > 0) continue;
       p.wait -= dt;
@@ -253,7 +439,7 @@ export class Zoo {
       const d = p.tx - p.x;
       if (Math.abs(d) < 1) { p.wait = 1 + rnd() * 4; p.tx = (rnd() * 2 - 1) * half; if (rnd() < 0.3) p.hop = 0.4; continue; }
       p.dir = Math.sign(d);
-      p.x += Math.sign(d) * Math.min(Math.abs(d), dt * (ANIMAL_BY_ID[p.id].shape === 'bird' ? 14 : 8));
+      p.x += Math.sign(d) * Math.min(Math.abs(d), dt * (ANIMAL_BY_ID[p.id].shape === 'bird' ? 14 : 8) * (p.baby ? 1.3 : 1));
     }
     // Tierpfleger streichelt von selbst
     const every = g.st.zoo.keeperEvery;
@@ -302,6 +488,22 @@ export class Zoo {
         ctx.fillStyle = '#8a5a1a';
         ctx.fillRect(Math.round(c.x + sx), Math.round(c.y + 2), 1, 1);
       }
+    }
+    for (const e of this.errands) {
+      const a = ANIMAL_BY_ID[e.id];
+      const p = Math.min(1, e.t / e.dur);
+      const x = e.x0 + (e.x1 - e.x0) * p;
+      const y = e.y0 + (e.y1 - e.y0) * p - Math.sin(p * Math.PI) * Math.min(60, 20 + Math.abs(e.x1 - e.x0) * 0.2);
+      if (!this.g.inView(x, y, 20)) continue;
+      glow(ctx, x, y, 12, '255,200,230', 0.35);
+      drawAnimal(ctx, a, x, y + 4, t * 1.5, e.x1 >= e.x0 ? 1 : -1, 0, 1, { moving: true, shiny: e.shiny });
+      if (rnd() < 0.25) this.g.sparkle(x, y, 1);
+    }
+    for (const fp of this.foodPops) {
+      ctx.globalAlpha = Math.min(1, fp.life * 2);
+      if (hasAnim('item_food', fp.kind)) drawSprite(ctx, 'item_food', fp.kind, 0, fp.x, fp.y);
+      else { ctx.fillStyle = FOOD_COL[fp.kind]; ctx.fillRect(Math.round(fp.x) - 1, Math.round(fp.y) - 1, 3, 3); }
+      ctx.globalAlpha = 1;
     }
     for (const h of this.hoppers) {
       const a = ANIMAL_BY_ID[h.id];
@@ -370,13 +572,27 @@ export class Zoo {
       return;
     }
     if (this.buff > 0) glow(ctx, x, -8, 40, '255,154,208', 0.25 + 0.05 * Math.sin(t * 3), 'lin');
+    if (this.z.food > 0) {
+      // Futter in der Krippe
+      for (let k = 0; k < Math.min(5, this.z.food); k++) r(x - half + 30 + k * 2, -12 - (k % 2), 2, 2, FOOD_COL[FOOD_KINDS[k % 3]]);
+      ctx.fillStyle = '#e0ffd0';
+      ctx.font = '6px Silkscreen, monospace';
+      ctx.fillText(fmt(this.z.food), x - half + 28, -16);
+    }
     for (const p of this.pets) {
       const a = ANIMAL_BY_ID[p.id];
       const hop = p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0;
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
-      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop, t + p.n, p.dir, p.love > 0 ? 1 : 0, 1, { moving: this.petMoving(p), shadow: hop < 1 });
+      const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
+      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny });
+      if (p.shiny && Math.sin(t * 5 + p.n * 2) > 0.85) this.g.sparkle(this.gardenX() + p.x + (rnd() - 0.5) * 8, GROUND_Y - 6 - rnd() * 8, 1);
+      if (p.eat > 0) {
+        const kind = FOOD_KINDS[p.n % FOOD_KINDS.length];
+        if (hasAnim('item_food', kind)) drawSprite(ctx, 'item_food', kind, 0, x + p.x + p.dir * 6, -4);
+        else r(x + p.x + p.dir * 6 - 1, -4, 3, 2, FOOD_COL[kind]);
+      }
       // Herz-Bläschen: will gestreichelt werden
-      if (p.ready <= 0 && p.love <= 0) {
+      if (p.ready <= 0 && p.love <= 0 && !p.baby) {
         const by = -18 + Math.sin(t * 3 + p.x) * 1.5;
         r(x + p.x - 3, by - 1, 7, 6, '#ffffff');
         drawHeart(ctx, x + p.x, by + 2, '#ff5a9a');
@@ -408,7 +624,7 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, c: strin
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
  */
-export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean } = {}) {
+export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean } = {}) {
   // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)
   if (opts.shadow) {
     const w = a.shape === 'big' ? 6 : 4;
@@ -419,10 +635,10 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
   }
   const anim = a.id + (happy > 0 ? '_happy' : opts.moving ? '_walk' : '_idle');
   if (hasAnim('animal', anim)) {
-    drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true });
+    drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
     return;
   }
-  const [body, dark, acc] = a.col;
+  const [body, dark, acc] = opts.shiny ? [SHINY_TINT, '#c8a040', a.col[2]] : a.col;
   const r = (xx: number, yy: number, w: number, h: number, c: string) => {
     ctx.fillStyle = c;
     const X = dir >= 0 ? xx : -xx - w;

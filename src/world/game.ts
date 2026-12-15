@@ -1408,6 +1408,7 @@ export class Game {
     if (special === 'tree') {
       // Baum: Holz statt Erz
       this.build.onTree(i, x, y);
+      this.zoo.onDig(x, y, true);
       this.aoe.onBreak(i);
       if (f.alive === 0) this.fieldCleared();
       return;
@@ -1457,6 +1458,7 @@ export class Game {
     this.monsters.onBreak(i);
     this.expedition.onBreak(i, x, y);
     if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
+    else this.zoo.onDig(x, y, false);
     value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
