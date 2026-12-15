@@ -2,6 +2,7 @@
 // freigeschaltet wird. Zwei kurze Zeilen; der volle Text steht im Tooltip. Zahlen aus data/preview.ts.
 import { nextLevelPreview, unlockSoon, type LevelPreview } from '../data/preview';
 import { xpNeed } from '../data/rewards';
+import { hasAnim, spriteCanvas } from '../assets';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 
@@ -38,6 +39,13 @@ export class PeekBox {
     this.unL = un.querySelector('.pl')!;
     this.unT = un.querySelector('.pt')!;
     this.unBar = un.querySelector('i')!;
+    // Grafik Runde 7: kleine Icons vor den Zeilen (fehlt das Sheet, bleibt es beim Text)
+    for (const [row, icon] of [[lv, 'next_level'], [un, 'unlock_soon']] as const) {
+      if (!hasAnim('ui_icons', icon)) continue;
+      const c = spriteCanvas('ui_icons', icon, 2);
+      c.className = 'pi';
+      row.querySelector('.pl')!.prepend(c);
+    }
     const goal = document.getElementById('goal');
     if (goal?.parentElement) goal.parentElement.insertBefore(this.el, goal.nextSibling);
     else document.getElementById('hud')?.appendChild(this.el);
@@ -66,12 +74,13 @@ export class PeekBox {
     if (key === this.last) return;
     const prevUn = this.last.split('|')[2];
     this.last = key;
-    this.lvL.textContent = lvLabel;
+    if (this.lvL.lastChild?.nodeType === 3) this.lvL.lastChild.textContent = lvLabel; else this.lvL.append(lvLabel);
     this.lvT.textContent = lvText;
     this.lvL.parentElement!.title = lvTip;
     this.unRow.hidden = !un;
     if (un) {
-      this.unL.textContent = un.def ? 'Bald' : 'Kern';
+      const lb = un.def ? 'Bald' : 'Kern';
+      if (this.unL.lastChild?.nodeType === 3) this.unL.lastChild.textContent = lb; else this.unL.append(lb);
       this.unT.innerHTML = '';
       const b = document.createElement('b');
       b.textContent = un.name;
