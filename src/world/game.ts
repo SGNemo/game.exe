@@ -7,9 +7,10 @@ import { Heroes } from './heroes';
 import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
-import { computeStats, currentPackCost, type Stats } from '../stats';
-import { kernStats } from '../data/progress';
-import { buyCheapest, UPGRADE_BY_ID } from '../data/upgrades';
+import { CLICK_RATE, computeStats, currentPackCost, type Stats } from '../stats';
+import { buyCheapestKern, kernStats } from '../data/progress';
+import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
+import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, tailwind, type UnlockDef } from '../data/unlocks';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { glow } from './glow';
@@ -114,7 +115,7 @@ const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flowe
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra';
+export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock';
 
 export class Game {
   st: Stats;
@@ -1628,6 +1629,7 @@ export class Game {
     return true;
   }
 
+  private clickTimes: number[] = [];
   private strike(x: number, y: number, auto: boolean): boolean {
     const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
@@ -1643,7 +1645,14 @@ export class Game {
       if (i < 0) return false;
     }
     const st = this.st;
-    const dmg = st.clickDmg + st.clickFromDps * st.dps;
+    let dmg = st.clickDmg + st.clickFromDps * st.dps;
+    if (!auto) {
+      // Dauerklicken lohnt nicht: mehr als CLICK_RATE Klicks pro Sekunde teilen sich den Schaden
+      const now = this.time;
+      this.clickTimes = this.clickTimes.filter(c => now - c < 1);
+      this.clickTimes.push(now);
+      if (this.clickTimes.length > CLICK_RATE) dmg *= CLICK_RATE / this.clickTimes.length;
+    }
     const [cx, cy] = f.center(i);
     this.ring(cx, cy, auto ? '#a8c8e8' : '#ffffff', auto ? 8 : 13);
     this.chips(cx, cy, this.colorOf(i), auto ? 4 : 9);
@@ -1734,7 +1743,36 @@ export class Game {
         if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
       }
     }
+    // Runde 4: Lauf-Automatiken (eine neue je Kernbruch), Freischaltungen, Rückenwind
+    this.runAutoT += dt;
+    if (this.runAutoT >= AUTOMATION_EVERY) {
+      this.runAutoT = 0;
+      let changed = false;
+      for (const a of automationsOwned(this.s)) {
+        if (!a.groups.length || !automationOn(this.s, a.id)) continue;
+        const id = buyCheapestIn(this.s, a.groups);
+        if (!id) continue;
+        changed = true;
+        const u = UPGRADE_BY_ID[id];
+        if (u) this.float((rnd() - 0.5) * BLOCK * 6, -BLOCK * 2, a.name + ': ' + u.name, '#9fe3a0', 6);
+      }
+      if (automationOn(this.s, 'a_kern') && buyCheapestKern(this.s)) changed = true;
+      if (Math.abs(tailwind(this.s) - this.st.tailwind) > 0.05) changed = true;
+      if (changed) this.refreshStats();
+      for (const u of checkUnlocks(this.s)) {
+        this.unlockQueue.push(u);
+        this.emit('unlock', u.id);
+      }
+    }
+    if (this.unlockQueue.length && !(this.banner && this.banner.life > 0.6)) {
+      const u = this.unlockQueue.shift()!;
+      this.banner = { text: 'Neu: ' + u.name + '!', sub: u.text, life: 3.4, color: '#8fd3ff' };
+      this.confetti(0, -BLOCK * 3, 60);
+      sfx('relic', 1.1);
+    }
   }
+  private runAutoT = 0;
+  private unlockQueue: UnlockDef[] = [];
 
   // ---------------- Hauptschleife ----------------
   update(dt: number) {

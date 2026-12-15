@@ -158,6 +158,8 @@ body.collapsed #side { transform: translateX(100%); }
 .up:not(.can) .ct { color: #8a7f9e; }
 .up:not(.can):not(.wip) { background: #170e28; }
 .up.max .ct { color: var(--ok); }
+/* Erinnerung (Runde 4): Stufe aus früherem Lauf, kostet weniger */
+.up .ct.mem::before { content: '↺ '; color: #9fe3a0; }
 .up.new { animation: glow 1.2s steps(4) 3; }
 .up.wip { opacity: .55; border-style: dashed; cursor: default; clip-path: none; }
 .up.wip .ct { color: var(--neon) !important; }
@@ -431,3 +433,17 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 .toast small { font: 13px "Pixelify Sans", sans-serif; color: #e8e2f2; }
 .toast.out { opacity: 0; transform: translateY(-12px); }
 @keyframes toastin { from { transform: scale(.4) translateY(-20px); opacity: 0; } }
+
+/* Runde 4: frisch freigeschalteter Knopf leuchtet kurz auf */
+#hud .newly, #uptabs .newly { animation: newly 1.6s ease-out 2; }
+@keyframes newly { 0% { box-shadow: 0 0 0 0 #8fd3ff; filter: brightness(1.8); } 100% { box-shadow: 0 0 0 14px rgba(143,211,255,0); filter: brightness(1); } }
+
+/* hidden-Attribut gilt immer, auch bei display:flex-Regeln */
+[hidden] { display: none !important; }
+
+/* Runde 4: Kernbruch-Vorteile und Automatik-Schalter */
+.kernperks { margin: 6px 0 10px; padding-left: 18px; line-height: 1.5; }
+.autolist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.autolist .auto { display: block; padding: 6px 8px; background: rgba(30,18,51,.8); border: 2px solid var(--line); cursor: pointer; }
+.autolist .auto b { color: #9fe3a0; }
+#tailwind { color: #8fd3ff; font: 13px Silkscreen, monospace; text-shadow: 2px 2px 0 #000; }

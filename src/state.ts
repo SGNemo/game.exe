@@ -9,6 +9,7 @@ import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
+import { checkUnlocks } from './data/unlocks';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
 
@@ -46,6 +47,8 @@ export interface GameState {
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
   gemsTotal: number;              // je verdiente Gems
   look: LookState;                // gekaufte und angelegte Skins, UI-Themes, Titel
+  unlocked: Record<string, number>; // freigeschaltete Funktionen (Packs, Nagelbrett-Ausbau ...), bleibt für immer
+  autoOff: Record<string, number>;  // abgeschaltete Lauf-Automatiken (Bautrupp, Pack-Bote ...)
   zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
 }
 
@@ -87,6 +90,8 @@ export function newState(): GameState {
     gems: 0,
     gemsTotal: 0,
     look: newLook(),
+    unlocked: {},
+    autoOff: {},
     zoo: newZoo(),
   };
 }
@@ -120,9 +125,11 @@ export function deserialize(raw: string): GameState | null {
     s.ach = {};
     for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
     s.look = loadLook(data.look);
+    s.autoOff = { ...(data.autoOff || {}) };
+    s.unlocked = { ...(data.unlocked || {}) };
     s.zoo = readZoo(data.zoo);
     const k = data.kern || {};
-    s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
+    s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
@@ -137,6 +144,8 @@ export function deserialize(raw: string): GameState | null {
       s.goal = 0;
       migratedOldBalance = true;
     }
+    // ältere Spielstände: was schon erreicht ist, still freischalten (keine Meldungs-Flut)
+    if (!data.unlocked) checkUnlocks(s);
     s.version = SAVE_VERSION;
     return s;
   } catch {

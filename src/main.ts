@@ -14,6 +14,7 @@ import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
 import { initAchievements } from './ui/achievements';
+import { updateUnlockHud } from './ui/unlocks';
 import { CrewHud } from './ui/status';
 import { Game } from './world/game';
 import { reloadFresh, versionText, watchForUpdates } from './version';
@@ -346,6 +347,7 @@ async function start() {
     if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
     if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }
     updateGoals(game);
+    updateUnlockHud(game, 0.1);
     rewardHud.update();
     crewHud.update();
     panel.update();
