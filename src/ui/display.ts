@@ -1,0 +1,75 @@
+// Bildschirm-Einstellungen: UI-Größe (skaliert mit der Auflösung) und Grafik-Qualität (Render-Auflösung).
+const UI_KEY = 'kb-ui-size';
+const GFX_KEY = 'kb-gfx';
+
+export type UiSize = -1 | 0 | 1 | 2;
+export type Gfx = 'auto' | 'sharp' | 'fast';
+export const UI_SIZES: { v: UiSize; label: string }[] = [
+  { v: -1, label: 'Klein' }, { v: 0, label: 'Normal' }, { v: 1, label: 'Groß' }, { v: 2, label: 'Riesig' },
+];
+export const GFX_MODES: { v: Gfx; label: string; hint: string }[] = [
+  { v: 'auto', label: 'Automatisch', hint: 'senkt die Auflösung, wenn es ruckelt' },
+  { v: 'sharp', label: 'Scharf', hint: 'immer volle Auflösung' },
+  { v: 'fast', label: 'Flüssig', hint: 'halbe Auflösung, sehr schnell' },
+];
+
+function read<T>(key: string, ok: (v: unknown) => boolean, def: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return def;
+    const v = JSON.parse(raw);
+    return ok(v) ? (v as T) : def;
+  } catch { return def; }
+}
+function write(key: string, v: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* egal */ }
+}
+
+export const getUiSize = () => read<UiSize>(UI_KEY, v => UI_SIZES.some(s => s.v === v), 0);
+export const setUiSize = (v: UiSize) => write(UI_KEY, v);
+export const getGfx = () => read<Gfx>(GFX_KEY, v => GFX_MODES.some(s => s.v === v), 'auto');
+export const setGfx = (v: Gfx) => write(GFX_KEY, v);
+
+/**
+ * UI-Faktor in halben Schritten (Pixel-Schrift bleibt so gleichmäßig):
+ * 1 bis etwa 1600x900, 1.5 bei 1920x1080, 2 bei 2560x1440, 3 bei 4K.
+ */
+export function uiScaleFor(w: number, h: number, size: UiSize): number {
+  if (w <= 820) return 1;
+  const base = Math.max(1, Math.round(Math.min(w / 1280, h / 720) * 2) / 2);
+  return Math.max(0.75, base + size * 0.5);
+}
+
+/**
+ * Passt die Render-Auflösung an die Bildrate an. Gemessen wird die mittlere Bildzeit;
+ * ist sie über längere Zeit zu hoch, geht es eine Stufe runter. Hoch geht es höchstens einmal,
+ * damit es nicht hin und her springt.
+ */
+export class AutoRes {
+  static readonly STEPS = [1, 0.75, 0.5];
+  level = 0;
+  private acc = 0;
+  private n = 0;
+  private wentUp = false;
+  private goodFor = 0;
+  constructor(public mode: Gfx) {}
+  get scale() {
+    if (this.mode === 'sharp') return 1;
+    if (this.mode === 'fast') return 0.5;
+    return AutoRes.STEPS[this.level];
+  }
+  /** Bildzeit in Sekunden melden; gibt true zurück, wenn sich die Auflösung ändern soll. */
+  sample(dt: number): boolean {
+    if (this.mode !== 'auto' || dt > 0.2) return false; // Tab im Hintergrund o. ä.
+    this.acc += dt; this.n++;
+    if (this.acc < 2) return false;
+    const avg = this.acc / this.n;
+    this.acc = 0; this.n = 0;
+    if (avg > 1 / 42 && this.level < AutoRes.STEPS.length - 1) { this.level++; this.goodFor = 0; return true; }
+    if (avg < 1 / 75 && this.level > 0 && !this.wentUp) {
+      this.goodFor += 2;
+      if (this.goodFor >= 10) { this.level--; this.wentUp = true; this.goodFor = 0; return true; }
+    } else this.goodFor = 0;
+    return false;
+  }
+}

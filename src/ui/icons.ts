@@ -1,0 +1,128 @@
+// Kleine Pixel-Icons für die Upgrade-Leiste: ein Icon pro Art von Upgrade.
+// Reihenfolge: Grafik-Sheet "ui_icons" (vom Grafik-Thread) > passendes Spiel-Sprite > eingebaute 8x8-Pixelkarte.
+import { hasAnim, hasSheet, sheets, drawSprite } from '../assets';
+import { WORKERS } from '../data/cards';
+import type { UpgradeDef } from '../data/upgrades';
+
+export type IconKind =
+  | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
+  | 'block' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot';
+
+/** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
+const BOX = 24;
+
+const BY_ID: Record<string, IconKind> = {
+  more: 'krumel', swarm: 'krumel', veteran: 'krumel',
+  teeth: 'damage', pick: 'damage', critm: 'damage', wut: 'damage',
+  bite: 'speed', wings: 'speed', eifer: 'speed', droprate: 'drop',
+  rest: 'sleep', brotzeit: 'sleep', beds: 'house', house: 'house', houselvl: 'house',
+  critc: 'crit', combo: 'crit', glueckspilz: 'luck', luck: 'luck',
+  hammer: 'click', shock: 'click', auto: 'click', clickdps: 'click',
+  veins: 'ore', oreveins: 'ore', newore: 'ore',
+  coinblk: 'block', goldblk: 'block', bombblk: 'block', shardblk: 'block',
+  field: 'field', boardrows: 'field',
+  fackelhell: 'light', lanterns: 'light',
+  store: 'store', taschen: 'store',
+  extraball: 'ball', giantball: 'ball', rainbowball: 'ball', luckyball: 'ball',
+  bins: 'bin', edge: 'bin', hotbin: 'bin', shardbin: 'bin', jackpot: 'bin',
+  packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
+  night: 'offline', dreams: 'offline',
+  fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
+};
+const BY_GROUP: Record<string, IconKind> = {
+  'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
+  Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble',
+};
+/** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
+const SPRITE_ID: Record<string, [string, string]> = {
+  campfire: ['env', 'campfire'], tavern: ['env', 'tavern'], well: ['env', 'well'], smithy: ['env', 'smithy'], stall: ['env', 'stall'],
+  storehouse: ['env', 'storehouse'], bakery: ['env', 'bakery'], library: ['env', 'library'], windmill: ['env', 'windmill'],
+  bank: ['env', 'bank'], cardshop: ['env', 'cardshop'], observatory: ['env', 'observatory'], belltower: ['env', 'belltower'],
+  house: ['env', 'house_a'], houselvl: ['env', 'house_b'], lanterns: ['env', 'lamp'],
+  peghit: ['peg', 'bonus_lit'], goldpeg: ['peg', 'gold_lit'], splitpeg: ['peg', 'split_lit'], bumperpeg: ['peg', 'bumper_lit'],
+  luckypeg: ['peg', 'lucky_lit'], multipeg: ['peg', 'multi_lit'], portalpeg: ['peg', 'portal_lit'],
+};
+/** Ersatz-Sprite je Icon-Art aus den vorhandenen Spiel-Grafiken. */
+const SPRITE_KIND: Partial<Record<IconKind, [string, string]>> = {
+  krumel: ['krumel', 'idle'], sleep: ['zzz', 'float'], crit: ['slot_symbols', 'star'], luck: ['slot_symbols', 'clover'],
+  house: ['env', 'house_a'], building: ['env', 'tavern'], ore: ['ore', 'gold'], block: ['block', 'gold_rich'],
+  special: ['krumel_bohrer', 'idle'], light: ['torch', 'burn'], drop: ['slot_symbols', 'ball'], peg: ['peg', 'lit'],
+  ball: ['slot_symbols', 'ball'], pack: ['pack', 'closed'], gamble: ['slot_symbols', 'seven'], slot: ['slot_symbols', 'seven'],
+};
+
+// 8x8-Pixelkarten für Arten ohne passendes Sprite
+const PAL: Record<string, string> = {
+  w: '#f4eeff', s: '#9aa0c8', g: '#ffd166', b: '#7a4a2a', y: '#ffd166', o: '#ff9a5a', k: '#1a1226', p: '#b56bff',
+  m: '#d8d0ff', c: '#5ae0ff', B: '#c08a50', r: '#ff5a7a',
+};
+const MAPS: Partial<Record<IconKind, string[]>> = {
+  damage: ['......ww', '.....wsw', '....wsw.', '.g.wsw..', '..gsw...', '..bg....', '.b..g...', 'b.......'],
+  speed: ['....yy..', '...yy...', '..yy....', '.yyyyyo.', '...yyo..', '..yyo...', '.yo.....', 'yo......'],
+  click: ['kk......', 'kwk.....', 'kwwk....', 'kwwwk...', 'kwwwwk..', 'kwwkkk..', 'kkkwk...', '...kk...'],
+  field: ['pp....pp', 'p......p', '..pppp..', '..p..p..', '..p..p..', '..pppp..', 'p......p', 'pp....pp'],
+  offline: ['..mmm...', '.mm.....', 'mm......', 'mm...y..', 'mm......', 'mm....m.', '.mm..mm.', '..mmmm..'],
+  bin: ['c......c', 'c......c', 'c.yyyy.c', 'cyyyyyyc', 'cyyyyyyc', '.cyyyyc.', '..cccc..', '.cccccc.'],
+  store: ['...BB...', '..B..B..', '...BB...', '.BBBBBB.', 'BBBggBBB', 'BBBggBBB', 'BBBBBBBB', '.BBBBBB.'],
+  drop: ['...cc...', '..cwwc..', '..cccc..', '...cc...', '.y.cc.y.', '..yyyy..', '...yy...', '........'],
+  ball: ['..rrrr..', '.rwrrrr.', 'rwrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrkr', '.rrrrkr.', '..rrrr..'],
+  gamble: ['wwwwwwww', 'wkwwwwkw', 'wwwwwwww', 'wwwkkwww', 'wwwkkwww', 'wwwwwwww', 'wkwwwwkw', 'wwwwwwww'],
+};
+
+export function iconKind(def: Pick<UpgradeDef, 'id' | 'group'>): IconKind {
+  return BY_ID[def.id] ?? BY_GROUP[def.group] ?? 'krumel';
+}
+
+function box(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = c.height = BOX;
+  c.className = 'ic12';
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  return [c, x];
+}
+
+/** Zeichnet ein Sprite möglichst groß, aber in ganzzahliger Vergrößerung, mittig in die Icon-Fläche. */
+function spriteInto(x: CanvasRenderingContext2D, sheet: string, anim: string, tint?: string): boolean {
+  const sh = sheets[sheet];
+  if (!sh || !sh.animations[anim]) return false;
+  const m = Math.max(sh.frameW, sh.frameH);
+  const sc = m <= BOX ? Math.max(1, Math.floor(BOX / m)) : BOX / m;
+  if (sc < 1) x.imageSmoothingEnabled = true;
+  drawSprite(x, sheet, anim, 0, BOX / 2, BOX / 2, { scale: sc, frame: 0, tint });
+  return true;
+}
+
+function mapInto(x: CanvasRenderingContext2D, map: string[]) {
+  const px = Math.floor(BOX / 8), off = (BOX - px * 8) / 2;
+  for (let r = 0; r < map.length; r++)
+    for (let c = 0; c < map[r].length; c++) {
+      const col = PAL[map[r][c]];
+      if (!col) continue;
+      x.fillStyle = col;
+      x.fillRect(off + c * px, off + r * px, px, px);
+    }
+}
+
+/** Icon für eine Icon-Art (für Kategorie-Köpfe und Reiter). */
+export function kindIcon(kind: IconKind): HTMLCanvasElement {
+  const [c, x] = box();
+  if (hasSheet('ui_icons') && hasAnim('ui_icons', kind)) { spriteInto(x, 'ui_icons', kind); return c; }
+  const m = MAPS[kind];
+  const sp = SPRITE_KIND[kind];
+  if (sp && spriteInto(x, sp[0], sp[1])) return c;
+  if (m) mapInto(x, m);
+  return c;
+}
+
+/** Icon für ein bestimmtes Upgrade: eigenes Sprite (Gebäude, Nagel, Arbeiter-Art) oder das der Art. */
+export function upgradeIcon(def: Pick<UpgradeDef, 'id' | 'group' | 'needCard'>): HTMLCanvasElement {
+  const kind = iconKind(def);
+  if (hasSheet('ui_icons') && hasAnim('ui_icons', 'up_' + def.id)) { const [c, x] = box(); spriteInto(x, 'ui_icons', 'up_' + def.id); return c; }
+  const sp = SPRITE_ID[def.id];
+  if (sp) { const [c, x] = box(); if (spriteInto(x, sp[0], sp[1])) return c; }
+  if (def.needCard && WORKERS[def.needCard]) {
+    const [c, x] = box();
+    if (spriteInto(x, WORKERS[def.needCard].sheet, 'idle')) return c;
+  }
+  return kindIcon(kind);
+}

@@ -1,0 +1,70 @@
+// Karten-Sets: eine volle Reihe gibt Boni. Stufe des Sets = kleinstes Level aller Karten im Set.
+// Stufe 1 = jede Karte der Reihe gefunden, Stufe 3 = alle mindestens Level 3 usw.
+import { pct } from '../format';
+import { CARD_BY_ID, type CardDef } from './cards';
+
+export type SetBonus = 'dmg' | 'speed' | 'ore' | 'bins' | 'drop' | 'luck' | 'shard' | 'value';
+
+export interface SetDef {
+  id: string;
+  name: string;
+  cards: string[];
+  bonus: Partial<Record<SetBonus, number>>; // pro Stufe
+  text: (tier: number) => string;
+}
+
+const fx = (b: Partial<Record<SetBonus, number>>, tier: number): string => {
+  const t = Math.max(1, tier);
+  const parts: string[] = [];
+  if (b.dmg) parts.push(`Schaden +${pct(b.dmg * t)}`);
+  if (b.speed) parts.push(`Tempo +${pct(b.speed * t)}`);
+  if (b.ore) parts.push(`Erz +${pct(b.ore * t)}`);
+  if (b.value) parts.push(`Blockwert +${pct(b.value * t)}`);
+  if (b.bins) parts.push(`Fächer +${pct(b.bins * t)}`);
+  if (b.drop) parts.push(`Kugeln +${pct(b.drop * t)} schneller`);
+  if (b.luck) parts.push(`seltene Karten +${pct(b.luck * t)}`);
+  if (b.shard) parts.push(`Splitter +${pct(b.shard * t)}`);
+  return parts.join(', ');
+};
+const set = (id: string, name: string, cards: string[], bonus: Partial<Record<SetBonus, number>>): SetDef =>
+  ({ id, name, cards, bonus, text: tier => fx(bonus, tier) });
+
+export const SETS: SetDef[] = [
+  set('graeber', 'Gräber-Trupp', ['flink', 'bohr', 'saeger', 'maulwurf', 'wirbel', 'hammer', 'geist'], { dmg: 0.15, speed: 0.05 }),
+  set('helfer', 'Helfer-Bande', ['fackler', 'glueck', 'frost', 'sucher', 'spreng', 'sammler', 'magier', 'trommler'], { dmg: 0.1, value: 0.1 }),
+  set('werkbank', 'Werkbank', ['diamant', 'gluecksbiss', 'goldhammer', 'kette'], { dmg: 0.2 }),
+  set('nagelbrett', 'Nagelkiste', ['doppel', 'teiler', 'magnet'], { bins: 0.2 }),
+  set('kugelbahn', 'Kugelbahn', ['goldkugel', 'bombenkugel', 'springkugel'], { drop: 0.1, bins: 0.1 }),
+  set('bergbau', 'Bergbau', ['goldblock', 'splitterblock', 'bombenblock'], { value: 0.2 }),
+  set('allerlei', 'Allerlei', ['eule', 'klee', 'schatz'], { luck: 0.1, shard: 0.1 }),
+  set('sonderlinge', 'Sonderlinge', ['riese', 'flitzer', 'knirps', 'dicker', 'glieder'], { speed: 0.1, dmg: 0.1 }),
+  set('helden', 'Heldenhalle', ['h_koenig', 'h_ritter', 'h_hexe', 'h_drache'], { ore: 0.5, dmg: 0.25 }),
+];
+
+export const SET_OF: Record<string, SetDef> = {};
+for (const st of SETS) for (const c of st.cards) SET_OF[c] = st;
+
+/** Stufe eines Sets: kleinstes Level der Karten (0, solange eine fehlt). */
+export function setTier(st: SetDef, cards: Record<string, number>): number {
+  return Math.min(...st.cards.map(id => cards[id] || 0));
+}
+
+/** Wie viele Karten des Sets man schon hat. */
+export function setOwned(st: SetDef, cards: Record<string, number>): number {
+  return st.cards.filter(id => (cards[id] || 0) > 0).length;
+}
+
+/** Summe aller Set-Boni (für stats.ts). */
+export function setBonuses(cards: Record<string, number>): Record<SetBonus, number> {
+  const out: Record<SetBonus, number> = { dmg: 0, speed: 0, ore: 0, bins: 0, drop: 0, luck: 0, shard: 0, value: 0 };
+  for (const st of SETS) {
+    const t = setTier(st, cards);
+    if (!t) continue;
+    for (const [k, v] of Object.entries(st.bonus) as [SetBonus, number][]) out[k] += v * t;
+  }
+  return out;
+}
+
+export function setCards(st: SetDef): CardDef[] {
+  return st.cards.map(id => CARD_BY_ID[id]).filter(Boolean);
+}

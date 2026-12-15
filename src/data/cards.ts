@@ -1,20 +1,23 @@
 // Booster-Karten. Doppelte Karten leveln die vorhandene auf. Seltenheit bestimmt Stärke und Max-Level.
 import { pct } from '../format';
+import { MAX_LEVEL } from './levels';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges';
+export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges' | 'Held';
 
 export const RARITY: Record<Rarity, { name: string; weight: number; maxLevel: number; color: string }> = {
-  common: { name: 'Gewöhnlich', weight: 70, maxLevel: 10, color: '#b9c3cf' },
-  rare: { name: 'Selten', weight: 23, maxLevel: 8, color: '#5ab0ff' },
-  epic: { name: 'Episch', weight: 6, maxLevel: 6, color: '#c77dff' },
-  legendary: { name: 'Legendär', weight: 1, maxLevel: 5, color: '#ffc94a' },
+  common: { name: 'Gewöhnlich', weight: 70, maxLevel: MAX_LEVEL, color: '#b9c3cf' },
+  rare: { name: 'Selten', weight: 23, maxLevel: MAX_LEVEL, color: '#5ab0ff' },
+  epic: { name: 'Episch', weight: 6, maxLevel: MAX_LEVEL, color: '#c77dff' },
+  legendary: { name: 'Legendär', weight: 1, maxLevel: MAX_LEVEL, color: '#ffc94a' },
 };
 
 export interface CardIcon {
   sheet: string;
   anim: string;
   tint?: string;
+  /** Ersatz, solange das eigentliche Sprite noch fehlt. */
+  alt?: { sheet: string; anim: string; tint?: string };
 }
 
 export interface CardDef {
@@ -56,6 +59,13 @@ export function workerSheet(kind: string, has: (n: string) => boolean): { sheet:
   if (has(w.sheet) || !w.fallback) return { sheet: w.sheet, scale: 1, sx: 1 };
   return { sheet: w.fallback, tint: w.tint, scale: w.scale ?? 1, sx: w.sx ?? 1 };
 }
+/** Legendäre Helden im Dorf. Boni wirken in stats.ts über das Karten-Level. */
+export const HEROES: { id: string; name: string; anim: string; tint: string; effect: (l: number) => string }[] = [
+  { id: 'h_koenig', name: 'Krümel-König', anim: 'koenig', tint: '#ffd04d', effect: l => `Held im Dorf: alles Erz +${pct(0.25 * l)}` },
+  { id: 'h_ritter', name: 'Ritter Bröselbart', anim: 'ritter', tint: '#cfd8e8', effect: l => `Held im Dorf: Schaden +${pct(0.25 * l)}` },
+  { id: 'h_hexe', name: 'Kräuterhexe Mira', anim: 'hexe', tint: '#c77dff', effect: l => `Held im Dorf: seltene Karten +${pct(0.15 * l)} häufiger, Fundstücke +${pct(0.1 * l)}` },
+  { id: 'h_drache', name: 'Drachi', anim: 'drache', tint: '#5cf07a', effect: l => `Held im Dorf: alle Fächer +${pct(0.2 * l)}, Kugeln +${pct(0.1 * l)} schneller` },
+];
 const wicon = (k: string, anim = 'idle'): CardIcon => ({ sheet: WORKERS[k].sheet, anim });
 
 export const CARDS: CardDef[] = [
@@ -137,6 +147,9 @@ export const CARDS: CardDef[] = [
     effect: l => `seltene Karten +${pct(0.2 * l)} häufiger`, icon: { sheet: 'ore', anim: 'shard' } },
   { id: 'schatz', name: 'Schatzkarte', rarity: 'legendary', kind: 'Sonstiges',
     effect: l => `alles Erz +${pct(0.5 * l)}`, icon: { sheet: 'ore', anim: 'copper' } },
+  // Helden: legendäre Arbeiter, die im Dorf herumlaufen und nur Boni geben (bleiben für immer, auch nach Kernbruch)
+  ...HEROES.map(h => ({ id: h.id, name: h.name, rarity: 'legendary' as Rarity, kind: 'Held' as CardKind, effect: h.effect,
+    icon: { sheet: 'hero', anim: h.anim + '_idle', alt: { sheet: 'krumel', anim: 'idle', tint: h.tint } } })),
 ];
 
 export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map(c => [c.id, c]));
