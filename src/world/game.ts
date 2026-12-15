@@ -3900,7 +3900,7 @@ export class Game {
       if (!this.inView(x, y, 32)) continue;
       // warmes Feuerlicht: weiter, weicher Schein in Orange, heller Kern in Gelb
       glow(ctx, x, y - 4, 64 + fl * 5, '255,138,60', 0.16);
-      glowPx(ctx, x, y - 4, 26, 'warm', 0.32); // Runde 12: Pixel-Licht statt Verlauf (ruhig, ohne Flackern)
+      glowPx(ctx, x, y - 4, 32, 'warm', 0.42); // Runde 12: Pixel-Licht statt Verlauf (ruhig, ohne Flackern)
       if (rnd() < 0.05 && this.zoom > 1.5) this.push({ k: 'dot', x: x + (rnd() - 0.5) * 2, y: y - 6, vx: (rnd() - 0.5) * 8, vy: -14 - rnd() * 12, life: 0.9, max: 0.9, color: rnd() < 0.5 ? '#ffb36a' : '#ffe08a', size: 1, grav: -6 });
       if (own) { drawSprite(ctx, 'torch', 'burn', t, x, y); continue; }
       ctx.fillStyle = '#4a3328';

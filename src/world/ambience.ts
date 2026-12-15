@@ -400,7 +400,7 @@ export class Ambience {
       glow(d, x, y - 5, 14 + fl * 2, WARM_CORE, 0.35);
       // Runde 12: Lichtkegel nach unten mit Staub darin (Fackeln am Feldrand und an Gangwänden)
       if (y > GROUND_Y + 30) {
-        glowCone(d, x, y - 2, 46, 64, WARM, 0.09);
+        glowCone(d, x, y - 2, 50, 70, WARM, 0.14);
         if (!lean) this.coneDust(d, x, y - 2, 46, 64, 7, t);
       } else if (!lean) this.motes(d, x, y - 6, 22, 3, t);
     }
