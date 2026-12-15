@@ -25,6 +25,7 @@ import { RewardHud } from './ui/rewards';
 import { PeekBox } from './ui/preview';
 import { Juice } from './ui/juice';
 import { HintBox } from './ui/hint';
+import { openLexicon, TutorialGuide } from './ui/tutorial';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
@@ -49,6 +50,7 @@ let rewardHud: RewardHud;
 let peekBox: PeekBox;
 let juice: Juice;
 let hintBox: HintBox;
+let guide: TutorialGuide;
 let crewHud: CrewHud;
 let resetting = false;
 
@@ -111,6 +113,9 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
     <div class="row"><button id="follow">${isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus'}</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gehört: ${heardTracks().length} von ${TRACKS.length} Stücken</span></div>
     <p>${TRACKS.length} Lo-Fi-Stücke, nahtlos. „Folgt dem Ort“ passt sie an Höhle, Dorf, Tageszeit und Wetter an.</p>
+    <h3>Tipps</h3>
+    <p>Kurze Erklärungen mit Pfeil, sobald etwas Neues dazukommt. Nachschlagen jederzeit über „?“ oben.</p>
+    <div class="row"><button id="tipslex">Tipps und Erklärungen</button></div>
     <h3>Kino-Modus</h3>
     <p>Ohne Eingabe folgt die Kamera nach einer Weile den Krümeln. Jede Eingabe beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
@@ -184,6 +189,7 @@ function settings(refit: () => void, res: AutoRes) {
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
+  $('tipslex').addEventListener('click', () => openLexicon(game, guide));
   $('tomenu').addEventListener('click', () => { save(); resetting = true; location.reload(); });
 }
 
@@ -236,6 +242,7 @@ async function start() {
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
   hintBox = new HintBox(game);
+  guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
@@ -464,6 +471,7 @@ async function start() {
     updateCollectHud(game);
     updateDaily(game);
     rewardHud.update();
+    guide.update(0.1);
     peekBox.update();
     juice.update();
     crewHud.update();

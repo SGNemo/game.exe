@@ -24,6 +24,7 @@ import { newDaily, readDaily, type DailyState } from './data/daily';
 import type { MeisterState } from './data/endgame';
 import { newCurio, readCurio, type CurioState } from './data/curios';
 import { newPity, readPity, type PackPity } from './data/packs';
+import { readTips } from './data/tutorial';
 
 export interface GameState {
   version: number;
@@ -48,6 +49,8 @@ export interface GameState {
   gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
+  /** Start-Tutorial und Erklär-Tipps: gesehene Tipps (data/tutorial.ts), bleibt für immer */
+  tips?: Record<string, number>;
   /** entdeckte Wunder (`id@tiefe`) und Seitenhöhlen (`cave:id`) -> Zeitpunkt; bleibt für immer (world/wonders.ts) */
   wonders?: Record<string, number>;
   /** Runde 8: erlebte Höhlen-Geschichten (id -> Anzahl) und Wetter-Zähler (stars = angeklickter Sternenstaub); bleiben für immer */
@@ -140,6 +143,7 @@ export function newState(): GameState {
     gemsTotal: 0,
     look: newLook(),
     unlocked: {},
+    tips: {},
     autoOff: {},
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
@@ -235,6 +239,7 @@ export function deserialize(raw: string): GameState | null {
     // ältere Spielstände: was schon erreicht ist, still freischalten (keine Meldungs-Flut)
     if (!data.unlocked || (Number(data.unlockVer) || 0) < UNLOCK_VERSION) checkUnlocks(s);
     s.unlockVer = UNLOCK_VERSION;
+    s.tips = readTips(data.tips, s); // alter Spielstand: kein Start-Tutorial, schon Bekanntes gilt als gesehen
     if (typeof s.packPromise !== 'string') s.packPromise = '';
     // Münzstufen: alter Spielstand = was er schon hat, gilt als bekannt (keine Meldung beim Laden)
     if (typeof data.coinTop !== 'number' || !isFinite(data.coinTop)) s.coinTop = coinTierOf(s.ore);
