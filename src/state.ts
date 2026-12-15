@@ -9,6 +9,7 @@ import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
+import { newZoo, readZoo, type ZooState } from './data/zoo';
 
 export interface GameState {
   version: number;
@@ -40,6 +41,7 @@ export interface GameState {
   xp: PlayerXp;     // Spieler-Level: XP aus dem Abbau, jedes Level-Up gibt Packs (bleibt über Kernbruch)
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
+  zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
 }
 
 export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
@@ -76,6 +78,7 @@ export function newState(): GameState {
     xp: newPlayerXp(),
     crew: {},
     feats: {},
+    zoo: newZoo(),
   };
 }
 
@@ -105,6 +108,7 @@ export function deserialize(raw: string): GameState | null {
     s.crew = {};
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
+    s.zoo = readZoo(data.zoo);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
