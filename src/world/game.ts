@@ -12,7 +12,7 @@ import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
-import { pegLevel, pegLvMult, PEG_LV_COLOR, PEG_LV_MAX } from '../data/plinkofun';
+import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
@@ -186,15 +186,27 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock' | 'event';
 
-/** Runder Pixel-Ring (Radius 4) um einen Nagel für die Nagel-Level-Farbe. */
+/** Runder Pixel-Ring dicht um einen Nagel (Rand ab Nagel-Level 3). */
 const PEG_RING: [number, number][] = (() => {
   const out: [number, number][] = [];
   for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
-    const d = Math.hypot(dx, dy);
-    if (d >= 3.5 && d < 4.5) out.push([dx, dy]);
+    const e = Math.hypot(dx + 0.5, dy + 0.5);
+    if (e >= 3.05 && e < 4.05) out.push([dx, dy]);
   }
   return out;
 })();
+/** Pixel-Scheibe eines Nagels (Durchmesser 6): [dx, dy, Licht 1 / Schatten -1 / 0]. */
+const PEG_DISC: [number, number, number][] = (() => {
+  const out: [number, number, number][] = [];
+  for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) {
+    const cx = dx + 0.5, cy = dy + 0.5;
+    if (cx * cx + cy * cy > 9.2) continue;
+    const d = cx + cy;
+    out.push([dx, dy, d < -1.5 ? 1 : d > 1.5 ? -1 : 0]);
+  }
+  return out;
+})();
+const PEG_RAINBOW = ['#ff6b6b', '#ffb36a', '#ffe66a', '#7dff9a', '#6fc8ff', '#c08aff'];
 
 export class Game {
   st: Stats;
@@ -2129,8 +2141,10 @@ export class Game {
     if (lv === p.lv) return;
     p.lv = lv;
     if (this.headless || !this.inView(p.x, p.y, 20)) return;
-    this.float(p.x, p.y - 7, `Nagel Lv ${lv}`, PEG_LV_COLOR[lv], 6);
-    this.ring(p.x, p.y, PEG_LV_COLOR[lv], 8 + 2 * lv);
+    const kind = pegKind(p.key, lv);
+    const col = !kind || kind.color === 'rainbow' ? '#ffe66a' : kind.color;
+    this.float(p.x, p.y - 7, kind ? `${kind.name}-Nagel!` : `Nagel Lv ${lv}`, col, 6);
+    this.ring(p.x, p.y, col, 8 + 2 * lv);
     this.sparkle(p.x, p.y, 2 + lv);
   }
 
@@ -3644,15 +3658,39 @@ export class Game {
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;
       this.px.pegGlow(ctx, p, t);
-      // Nagel-Level: runder Pixel-Ring hinter dem Nagel (Bronze, Silber, Gold, Smaragd, Lila); Höchststufe funkelt
-      if (p.lv) {
-        const X = Math.round(p.x), Y = Math.round(p.y);
-        ctx.globalAlpha = p.lv >= PEG_LV_MAX ? 0.6 + 0.3 * Math.sin(t * 4 + p.x * 0.3) : 0.8;
-        ctx.fillStyle = PEG_LV_COLOR[p.lv];
-        for (const [dx, dy] of PEG_RING) ctx.fillRect(X + dx, Y + dy, 1, 1);
+      // Nagel-Level (nur normale Nägel): Lv 1-2 nur Farbe, ab Lv 3 heller Rand, ab Lv 4 Leuchten, Lv 5 funkelt
+      const kind = p.lv && p.type === 0 && p.key ? pegKind(p.key, p.lv) : null;
+      if (kind) {
+        const col = kind.color === 'rainbow' ? PEG_RAINBOW[Math.floor(t * 3 + p.x * 0.05) % PEG_RAINBOW.length] : kind.color;
+        const X = Math.round(p.x), Y = Math.round(p.y), lv = p.lv!;
+        if (lv >= 4) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = (lv >= 5 ? 0.32 : 0.22) + 0.1 * Math.sin(t * 3 + p.x * 0.2);
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(p.x, p.y, lv >= 5 ? 5.5 : 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        // eigener Pixel-Nagel in der Farbe der Art: Licht oben links, Schatten unten rechts, beim Treffer heller
+        for (const [dx, dy, sh] of PEG_DISC) {
+          ctx.fillStyle = sh > 0 ? '#ffffff' : sh < 0 ? '#000000' : col;
+          ctx.globalAlpha = sh > 0 ? 0.55 : sh < 0 ? 0.35 : 1;
+          if (sh) { ctx.fillStyle = col; ctx.globalAlpha = 1; ctx.fillRect(X + dx, Y + dy, 1, 1); ctx.fillStyle = sh > 0 ? '#ffffff' : '#000000'; ctx.globalAlpha = sh > 0 ? 0.5 : 0.35; }
+          ctx.fillRect(X + dx, Y + dy, 1, 1);
+        }
         ctx.globalAlpha = 1;
-      }
-      drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
+        if (p.lit > 0.3) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.5 * p.lit; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.globalAlpha = 1; }
+        if (lv >= 3) {
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = kind.edge;
+          for (const [dx, dy] of PEG_RING) ctx.fillRect(X + dx, Y + dy, 1, 1);
+          ctx.globalAlpha = 1;
+        }
+        if (lv >= 5 && Math.sin(t * 2.3 + p.x * 1.7 + p.y) > 0.92) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(X + 2, Y - 3, 1, 1); ctx.fillRect(X + 1, Y - 3, 3, 1); ctx.fillRect(X + 2, Y - 4, 1, 3);
+        }
+      } else drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
     }
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.pegs) {

@@ -156,3 +156,19 @@ describe('Nagel-Level', () => {
     expect(p.lv || 0).toBe(0);
   });
 });
+
+describe('Nagel-Arten je Level', () => {
+  it('jeder Nagel bekommt fest eine Art seiner Stufe, und es gibt Abwechslung', () => {
+    expect(F.pegKind('3:4', 0)).toBe(null);
+    for (let lv = 1; lv <= F.PEG_LV_MAX; lv++) {
+      const names = new Set<string>();
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+        const k = F.pegKind(`${r}:${c}`, lv)!;
+        expect(F.PEG_KINDS[lv]).toContain(k);
+        expect(F.pegKind(`${r}:${c}`, lv)).toBe(k);
+        names.add(k.name);
+      }
+      expect(names.size).toBeGreaterThan(1);
+    }
+  });
+});
