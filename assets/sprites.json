@@ -1823,7 +1823,7 @@
       "file": "sprites/cave_deco.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 48,
+      "frames": 78,
       "animations": {
         "roots": {
           "frames": [
@@ -2067,6 +2067,56 @@
             47
           ],
           "fps": 8
+        },
+        "icicle": {
+          "frames": [
+            63
+          ],
+          "fps": 1
+        },
+        "ice_block": {
+          "frames": [
+            64
+          ],
+          "fps": 1
+        },
+        "giant_shroom": {
+          "frames": [
+            65,
+            66
+          ],
+          "fps": 2
+        },
+        "lily": {
+          "frames": [
+            67,
+            68,
+            69,
+            70
+          ],
+          "fps": 3
+        },
+        "star_shard": {
+          "frames": [
+            71,
+            72,
+            73,
+            74
+          ],
+          "fps": 4
+        },
+        "ash_pile": {
+          "frames": [
+            75,
+            76
+          ],
+          "fps": 3
+        },
+        "ribs": {
+          "frames": [
+            77
+          ],
+          "fps": 1
         }
       }
     },
@@ -12956,7 +13006,7 @@
       "file": "sprites/biome_bg.png",
       "frameW": 64,
       "frameH": 64,
-      "frames": 18,
+      "frames": 42,
       "animations": {
         "bg_dirt_1": {
           "frames": [
@@ -13035,6 +13085,78 @@
             17
           ],
           "fps": 6
+        },
+        "bg_pilz_1": {
+          "frames": [
+            30
+          ],
+          "fps": 1
+        },
+        "bg_pilz_2": {
+          "frames": [
+            31
+          ],
+          "fps": 1
+        },
+        "bg_knochen_1": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "bg_knochen_2": {
+          "frames": [
+            33
+          ],
+          "fps": 1
+        },
+        "bg_see_1": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "bg_see_2": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "bg_eis_1": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "bg_eis_2": {
+          "frames": [
+            37
+          ],
+          "fps": 1
+        },
+        "bg_riss_1": {
+          "frames": [
+            38
+          ],
+          "fps": 1
+        },
+        "bg_riss_2": {
+          "frames": [
+            39
+          ],
+          "fps": 1
+        },
+        "bg_asche_1": {
+          "frames": [
+            40
+          ],
+          "fps": 1
+        },
+        "bg_asche_2": {
+          "frames": [
+            41
+          ],
+          "fps": 1
         }
       }
     },
@@ -15855,6 +15977,149 @@
         "sonnenstein": {
           "frames": [
             5
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "biome_mid": {
+      "file": "sprites/biome_mid.png",
+      "frameW": 256,
+      "frameH": 192,
+      "frames": 12,
+      "animations": {
+        "mid_wurzel": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "mid_pilz": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "mid_lehm": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "mid_knochen": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "mid_tropf": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "mid_see": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "mid_kristall": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "mid_eis": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "mid_obsidian": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "mid_riss": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "mid_magma": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "mid_asche": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "cave_fx": {
+      "file": "sprites/cave_fx.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 15,
+      "animations": {
+        "firefly": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 8
+        },
+        "bubble": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "fps": 7
+        },
+        "sparkle": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 9
+        },
+        "flake": {
+          "frames": [
+            13,
+            14
+          ],
+          "fps": 3
+        }
+      }
+    },
+    "cave_mist": {
+      "file": "sprites/cave_mist.png",
+      "frameW": 64,
+      "frameH": 16,
+      "frames": 2,
+      "animations": {
+        "mist_1": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "mist_2": {
+          "frames": [
+            1
           ],
           "fps": 1
         }
