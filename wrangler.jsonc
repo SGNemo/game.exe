@@ -1,0 +1,11 @@
+// Cloudflare-Website (Workers mit statischen Dateien): liefert nur den fertigen Build aus dist/ aus.
+// Einrichtung siehe README.md, Abschnitt "Website (Cloudflare)". Keine Geheimnisse in diesem Repo.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "kruemelbruch",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
