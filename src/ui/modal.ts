@@ -3,8 +3,18 @@ const overlay = () => document.getElementById('overlay')!;
 const panel = () => document.getElementById('panel')!;
 let onClose: (() => void) | null = null;
 
+import { sfx } from '../sfx';
+
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function openModal(html: string, closable = true, closeCb?: () => void): HTMLElement {
   const p = panel();
+  // Runde 12: nur beim echten Aufgehen weich einblenden (nicht, wenn ein offenes Fenster neu gezeichnet wird)
+  if (overlay().hidden) {
+    const o = overlay();
+    o.classList.remove('fadein'); void o.offsetWidth; o.classList.add('fadein');
+    sfx('open');
+  }
   p.innerHTML = (closable ? '<button class="close" aria-label="Schließen">✕</button>' : '') + html;
   overlay().hidden = false;
   // Neues Fenster immer oben anfangen: sonst behält das Fenster die Scroll-Stelle des vorigen (z. B. Packs öffnete unten im Album)
@@ -15,12 +25,37 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
 }
 
 export function closeModal() {
+  if (!overlay().hidden) fadeOut();
   overlay().hidden = true;
   panel().innerHTML = '';
   panel().scrollTop = 0;
   const cb = onClose;
   onClose = null;
   cb?.();
+}
+
+/**
+ * Runde 12: Schließen blendet weich aus. Das echte Fenster ist sofort zu (Logik unverändert);
+ * eine Kopie ohne Klicks und ohne Ids verblasst darüber. Geht gleich ein neues Fenster auf, entfällt sie.
+ */
+function fadeOut() {
+  const o = overlay();
+  if (calm() || !o.parentElement) return;
+  const ghost = o.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute('id');
+  ghost.classList.remove('fadein');
+  ghost.classList.add('mghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.querySelectorAll('[id]').forEach(e => { if (e.id !== 'panel') e.removeAttribute('id'); });
+  const gp = ghost.querySelector('#panel') as HTMLElement | null;
+  const st = panel().scrollTop;
+  queueMicrotask(() => {
+    if (!o.hidden) return; // sofort ein neues Fenster: kein Ausblenden, kein Ton
+    o.parentElement?.appendChild(ghost);
+    if (gp) gp.scrollTop = st;
+    sfx('close');
+    window.setTimeout(() => ghost.remove(), 200);
+  });
 }
 
 export function isModalOpen() {
