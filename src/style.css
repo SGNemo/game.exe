@@ -700,3 +700,7 @@ body.collapsed #camctl { right: 44px; }
 @keyframes jbump { 40% { transform: scale(1.35); } }
 @keyframes jbumpbig { 30% { transform: scale(1.6); filter: brightness(1.8); } 60% { transform: scale(.92); } }
 @media (prefers-reduced-motion: reduce) { #peek.almost, .up.tierup, .up .nb, .jbump, .jbumpbig { animation: none; } }
+/* Grafik Runde 7: Icons im Vorschau-Kasten, Stufen-Schild und Goldglanz in der Upgrade-Leiste */
+#peek .pi { width: 12px; height: 12px; image-rendering: pixelated; vertical-align: -2px; margin-right: 4px; }
+.up .nb .tb { width: 16px; height: 9px; image-rendering: pixelated; vertical-align: -1px; margin-right: 3px; }
+.up > .tglow { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; pointer-events: none; image-rendering: pixelated; z-index: 1; }
