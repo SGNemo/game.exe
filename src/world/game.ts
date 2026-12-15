@@ -1,6 +1,6 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
 import { skinTint } from '../data/cosmetics';
-import { drawSprite, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
+import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { relicLevel, rollRelic } from '../data/treasure';
 import { Heroes } from './heroes';
@@ -2293,9 +2293,9 @@ export class Game {
       // climb ist an der rechten Wand gezeichnet: je nach Krümel mal links, mal rechts klettern
       const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : climbAnim === 'climb' ? k.phase % 2 > 1 : climbAnim.startsWith('rope') ? false : flip;
       const alpha = k.kind === 'geist' ? 0.55 + 0.2 * Math.sin(t * 3 + k.phase) : undefined;
-      // Gem-Skin: der normale Krümel hat echte Skin-Sprites (Farbe + Hut); andere Arten werden eingefärbt
-      const skinSheet = !k.shiny && sheet === 'krumel' && this.s.look.skin !== 'none' ? 'krumel_skin_' + this.s.look.skin : '';
-      const name = skinSheet && hasSheet(skinSheet) ? skinSheet : k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
+      // Gem-Skin: jede Art hat echte Skin-Sprites (Farbe + Hut, Sheet <art>_skin_<id>, bei anderen Arten erst bei Bedarf geladen); fehlt eins, wird eingefärbt
+      const skinSheet = !k.shiny && sheet.startsWith('krumel') && this.s.look.skin !== 'none' ? sheet + '_skin_' + this.s.look.skin : '';
+      const name = skinSheet && ensureSheet(skinSheet) ? skinSheet : k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
       const fh = (sh?.frameH ?? 16) * ws.scale;
       const wob = climbAnim && !sp('climb') ? Math.sin(k.hop * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
       const dy = k.y + hopY + gv + 4 - fh / 2;
