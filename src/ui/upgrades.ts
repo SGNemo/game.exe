@@ -59,6 +59,8 @@ const TEASERS = 1;
 const PREF_KEY = 'kb-upgrade-ui';
 /** Runde 7: welche Ausbau-Stufe je Upgrade der Spieler schon gesehen hat (für „NEU“ / „NEU II“-Glanz). */
 const SEEN_KEY = 'kb-shop-seen';
+/** So lange (Sekunden) steht „NEU“ sichtbar in der offenen Leiste, dann gilt es als gesehen. */
+const FRESH_SECONDS = 6;
 function loadSeen(): Record<string, number> | null {
   try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
 }
@@ -70,7 +72,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -420,6 +422,15 @@ export class UpgradePanel {
       c.el.classList.toggle('has', k > 0);
     }
     const now = performance.now() / 1000;
+    // Runde 11: „NEU“/„NEUE STUFE“ gilt als angeschaut, wenn die Zeile ein paar Sekunden offen zu sehen war
+    const open = !document.body.classList.contains('collapsed') && !document.hidden;
+    for (const r of this.rows) {
+      const vr = r.nb && open && r.el.offsetParent ? r.el.getBoundingClientRect() : null;
+      if (vr && vr.bottom > 0 && vr.top < innerHeight - vr.height / 2) {
+        r.seenFor ??= now;
+        if (now - r.seenFor > FRESH_SECONDS) this.clearFresh(r);
+      } else if (r.nb) r.seenFor = undefined;
+    }
     for (const r of this.rows) {
       if (r.glow) { const x = r.glow.getContext('2d')!; x.clearRect(0, 0, 24, 24); x.imageSmoothingEnabled = false; drawSprite(x, 'tier_glow', 'glow', now, 12, 12, { scale: 1 }); }
       const lvl = s.upgrades[r.def.id] || 0;

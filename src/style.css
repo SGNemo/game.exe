@@ -832,3 +832,12 @@ body.flip #lane { justify-items: start; margin: 4px 0 0 26px; }
 body.flip #lane #achpops { justify-items: start; }
 body.flip #camctl { right: auto; left: calc(var(--side-w) + 12px); transition: left .25s; }
 body.flip.collapsed #camctl { left: 44px; }
+
+/* Runde 11: Materialien brechen um statt rechts abgeschnitten zu werden (z. B. Leuchtkristalle) */
+#hudmain .res.mats { flex-wrap: wrap; row-gap: 2px; column-gap: 12px; max-width: 100%; }
+#hudmain .res.mats > span { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+/* Doppelt oder nichts: mittig in der Lücke zwischen Zoom-Knöpfen und HUD, nicht über Leiste, Zoom oder Ziel */
+#donbox:not(.inline) { left: calc(50vw - (var(--side-w) - 276px) * var(--ui) / 2); --donw: calc(100vw - (var(--side-w) + 396px) * var(--ui)); max-width: var(--donw); min-width: min(560px, var(--donw)); }
+body.flip #donbox:not(.inline) { left: calc(50vw + (var(--side-w) - 276px) * var(--ui) / 2); }
+body.collapsed #donbox:not(.inline) { left: 50%; --donw: calc(100vw - 680px * var(--ui)); }
+@media (max-width: 820px) { #donbox:not(.inline), body.flip #donbox:not(.inline) { left: 50%; max-width: 92vw; } }
