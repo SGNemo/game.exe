@@ -1,6 +1,7 @@
 // Runde 7 "Glück & Sammeln" in der Welt: Rubbellose (Vorrat, Öffnen, Auszahlen) und "Doppelt oder nichts"
 // (ein Angebot zur Zeit, nach Glücksautomat, Rubbellos oder Kugel-Fieber). Die Fenster dazu: src/ui/luck.ts.
 // Regeln und Zahlen: src/data/luck.ts.
+import { oreTxt } from '../coins';
 import {
   DON_MAX_STEPS, DON_TIMEOUT, donEligible, donFlip, gridWinner, losChance, losCooldown, MAX_TICKETS, rollTicketPrize,
   scalePayout, SCRATCH_JACK_KEYS, SCRATCH_JACK_SECS, ticketGrid, type Payout, type TicketPrizeDef, type TicketSym,
@@ -94,7 +95,7 @@ export class LuckSystem {
       const ore = g.px.oreFor(SCRATCH_JACK_SECS, 1);
       g.px.applyPayout({ ore, packs: 1, keys: SCRATCH_JACK_KEYS }, at);
       g.px.startFever(g.st.plinko.feverDur, 3);
-      g.banner = { text: 'RUBBEL-JACKPOT!', sub: `+${fmt(ore)} Erz · +1 Booster-Pack · +${SCRATCH_JACK_KEYS} Schlüssel · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
+      g.banner = { text: 'RUBBEL-JACKPOT!', sub: `+${oreTxt(ore)} · +1 Booster-Pack · +${SCRATCH_JACK_KEYS} Schlüssel · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
       g.confetti(at[0], at[1], 90);
       g.shake = Math.max(g.shake, 8);
       sfx('legendary');
@@ -230,7 +231,7 @@ export class LuckSystem {
 /** Kurzer Text für einen zählbaren Gewinn (ohne ihn auszuzahlen). */
 export function describePayout(p: Payout): string {
   const out: string[] = [];
-  if (p.ore) out.push(`${fmt(p.ore)} Erz`);
+  if (p.ore) out.push(`${oreTxt(p.ore)}`);
   if (p.balls && p.balls.n > 0) out.push(`${p.balls.n} Kugeln`);
   if (p.shards) out.push(`${fmt(p.shards)} Splitter`);
   if (p.packs) out.push(`${p.packs} Booster-${p.packs > 1 ? 'Packs' : 'Pack'}`);
