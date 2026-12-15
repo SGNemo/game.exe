@@ -2,6 +2,7 @@
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
+import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './afk';
 import { BUILD_UPGRADES } from './build';
 import { EXPEDITION_UPGRADES } from './expedition';
 import { PLINKO_UPGRADES } from './plinko';
@@ -17,6 +18,20 @@ import type { GameState } from '../state';
 import { autoDiscount, groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
 import { activeChallenge } from './challenges';
+
+
+// Runde 9 (Early Game kleiner): Feldgröße und Kugel-Speicher, auch von stats.ts benutzt
+/** Feldgröße je geschaffter Ebene (ohne „Größeres Feld“). Start 10 × 6, volle Größe 48 × 28. */
+export const fieldColsFor = (layers: number) => Math.min(48, 10 + 3 * layers);
+export const fieldRowsFor = (layers: number) => Math.min(28, 6 + 2 * layers);
+/** Meter pro Ebene: wächst langsamer als die Reihen (Start 2 m, ab Ebene 12 dann 12 m), früh also mehr Blöcke je Meter. */
+export const layerSpanFor = (layers: number) => Math.min(12, 2 + Math.floor(layers * 0.9));
+/** Gratis-Pack für neues Gebiet: eins je so viele Meter (vorher eins je Ebene; kleine Ebenen sind jetzt kürzer). */
+export const PACK_METERS = 12;
+/** „Größeres Feld“ je Stufe */
+export const FIELD_UP_COLS = 2, FIELD_UP_ROWS = 1;
+/** Kugel-Speicher ohne Upgrade (Runde 9: wenige, dafür gewichtige Kugeln) */
+export const STORE_BASE = 12;
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
 
@@ -111,7 +126,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'shardblk', name: 'Splitter-Blöcke', group: 'Feld', baseCost: 500, growth: 2.5, max: 5, unlockOre: 400,
     effect: l => `${pct(0.01 * l)} der Blöcke geben 2 Pack-Splitter` },
   { id: 'field', name: 'Größeres Feld', group: 'Feld', baseCost: 400, growth: 2.7, max: 16, unlockOre: 250,
-    effect: l => `Feld ${40 + 6 * l} × ${24 + 3 * l} Blöcke` },
+    effect: l => `Feld +${FIELD_UP_COLS * l} Spalten, +${FIELD_UP_ROWS * l} Reihen` },
   // Flächen-Schaden (Beben, Bröckeln, Sternschnuppen, Sprengmeister): siehe data/aoe.ts
   ...AOE_UPGRADES,
   // Zonen: Ereignisse und Zonen-Erz (Runde 3)
@@ -123,7 +138,7 @@ export const UPGRADES: UpgradeDef[] = [
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
   ...REWARD_UPGRADES,
   { id: 'store', name: 'Kugel-Speicher', group: 'Nagelbrett', baseCost: 120, growth: 2.2, max: 20, unlockOre: 40,
-    effect: l => `speichert ${fmt(Math.round(60 * Math.pow(1.5, l)))} Kugeln` },
+    effect: l => `speichert ${fmt(Math.round(STORE_BASE * Math.pow(1.5, l)))} Kugeln` },
   { id: 'droprate', name: 'Schneller Einwurf', group: 'Nagelbrett', baseCost: 200, growth: 2.3, max: 10, unlockOre: 120,
     effect: l => `${fmt(12 * Math.pow(1.3, l))} Kugeln pro Sekunde` },
   // Spezial-Krümel (erst sichtbar, wenn man die Arbeiter-Art gezogen hat)
@@ -189,7 +204,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `seltene Karten +${pct(0.15 * l)} häufiger` },
   // Offline
   { id: 'night', name: 'Nachtschicht', group: 'Offline', baseCost: 1000, growth: 2.5, max: 5, unlockOre: 800,
-    effect: l => `offline ${pct(0.5 + 0.1 * l)} Tempo` },
+    effect: l => `offline ${pct(OFFLINE_BASE + OFFLINE_PER_NIGHT * l)} Tempo` },
   { id: 'dreams', name: 'Lange Träume', group: 'Offline', baseCost: 1500, growth: 2.6, max: 10, unlockOre: 1200,
     effect: l => `offline bis ${4 + 2 * l} Std` },
   // Plinko-Ausbau (Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat): siehe data/plinko.ts
@@ -238,7 +253,18 @@ export function hardMax(s: GameState, u: UpgradeDef): number {
 /** Kosten-Faktor für alle Erz-Upgrades (Kern-Rabatt). */
 /** Preis-Faktor: Kern-Baum, und mit Upgrade auch der Rabatt der zuständigen Automatik (Runde 8). */
 export function costMult(s: GameState, u?: UpgradeDef): number {
-  return kernStats(s).costMult * (u ? autoDiscount(s, u.group) : 1);
+  return kernStats(s).costMult * (u ? autoDiscount(s, u.group) * levelPrice(s, u) : 1);
+}
+/**
+ * Runde 9 (Wunsch der Person: "immer noch zu viele Upgrades am Anfang"): Im ersten Lauf kostet ein Upgrade mehr,
+ * je später es im Laden erscheint (×SHOP_PRICE_GROWTH je Spieler-Level). Vorher waren späte Upgrades beim
+ * Erscheinen spottbillig, und man kaufte nach einem Level-Up zwanzig Stück in einer Minute.
+ * Nach dem ersten Kernbruch fällt der Aufschlag weg (Kern-Läufe sind fein abgestimmt und sollen flott starten).
+ */
+export const SHOP_PRICE_GROWTH = 1.5;
+export function levelPrice(s: GameState, u: UpgradeDef): number {
+  if ((s.kern?.count || 0) > 0) return 1;
+  return Math.pow(SHOP_PRICE_GROWTH, Math.max(0, shopLevel(u.id) - 1));
 }
 
 /** Kosten der Stufe lvl+1. Stufen unter memLvl (Erinnerung an frühere Läufe) kosten nur MEMORY_COST. */

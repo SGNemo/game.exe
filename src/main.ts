@@ -292,7 +292,7 @@ async function start() {
   });
 
   // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
-  const anyInput = () => game.noteInput();
+  const anyInput = () => { game.noteInput(); game.markActive(); };
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, anyInput, { capture: true, passive: true });
 
   // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)

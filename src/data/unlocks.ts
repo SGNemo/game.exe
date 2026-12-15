@@ -23,11 +23,17 @@ const kern = (s: GameState) => (s.kern?.count || 0) > 0;
 const depth = (s: GameState) => s.totals.maxDepth || 0;
 const plv = (s: GameState) => s.xp?.lvl ?? 1;
 /** Runde 6 (Wunsch der Person): Dorf und Erfolge deutlich später. */
-export const DORF_LEVEL = 4;
+export const DORF_LEVEL = 5;
 export const DORF_KRUMEL = 8;
 export const ERFOLGE_DEPTH = 45;
 /** Runde 8: Tagesaufgaben ab dieser Tiefe (Mid Game, Early bleibt überschaubar). */
 export const DAILY_DEPTH = 34;
+/** Runde 9 (Early Game kleiner): kleines Feld = mehr, aber kürzere Ebenen. Darum hängen Packs und Bauen jetzt an der Tiefe. */
+export const BRETT_BALLS = 60;
+export const BAUEN_DEPTH = 10;
+export const PACKS_DEPTH = 20;
+/** Nachtschicht-Upgrades (Offline) erst nach so viel Spielzeit: Weggehen ist im Early weniger wert als Spielen. */
+export const OFFLINE_PLAYSEC = 5400;
 
 /**
  * Runde 5 "Ranführen": Das Spiel startet ohne Haus, ohne Krümel und ohne Bewohner, nur mit Erz für genau
@@ -38,15 +44,15 @@ export const DAILY_DEPTH = 34;
  */
 export const UNLOCKS: UnlockDef[] = [
   { id: 'brett', name: 'Nagelbrett-Ausbau', text: 'Mach das Nagelbrett länger und die Fächer wertvoller.',
-    when: s => s.totals.balls >= 150 || kern(s) },
+    when: s => s.totals.balls >= BRETT_BALLS || kern(s) },
   { id: 'feld', name: 'Feld-Upgrades', text: 'Mehr Erzadern, reichere Blöcke und ein größeres Feld.',
     when: s => s.totals.layers >= 1 || kern(s) },
   { id: 'dorf', name: 'Dorf', text: 'Deine Krümel sind müde. Baue das erste Haus: ausgeschlafene Krümel arbeiten länger.',
     when: s => (plv(s) >= DORF_LEVEL && lv(s, 'more') >= DORF_KRUMEL) || lv(s, 'house') > 0 || kern(s) },
   { id: 'bauen', name: 'Holz und Bauen', text: 'Mit Holz aus den Höhlen bauen deine Krümel Leitern und Brücken.',
-    when: s => (plv(s) >= 3 && (s.totals.layers >= 2 || (s.mats?.holz || 0) >= 15)) || kern(s) },
+    when: s => (plv(s) >= 3 && (depth(s) >= BAUEN_DEPTH || (s.mats?.holz || 0) >= 15)) || kern(s) },
   { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: neue Krümel, Nägel und Kräfte. Ab jetzt sammelst du auch XP und steigst im Level auf.',
-    when: s => s.totals.layers >= 3 || (s.monster?.seen || 0) > 0 || s.packsOpened > 0 || kern(s) },
+    when: s => depth(s) >= PACKS_DEPTH || (s.monster?.seen || 0) > 0 || s.packsOpened > 0 || kern(s) },
   { id: 'monster', name: 'Monster', text: 'Im Untergrund wachen Monster auf. Jäger-Krümel halten sie in Schach.',
     when: s => (s.monster?.seen || 0) > 0 || kern(s) },
   { id: 'schaetze', name: 'Schätze', text: 'In tiefen Blöcken stecken jetzt Fundstücke für deine Schatzkammer.',
@@ -71,7 +77,7 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'rubbel', name: 'Rubbellose', text: 'Rubbellose! Rubbel mit der Maus frei: drei gleiche Bilder gewinnen. Lose gibt es bei jedem Level-Up und am Glücksautomaten.',
     when: s => depth(s) >= 38 || (s.gamble?.scratched || 0) > 0 || kern(s) },
   { id: 'offline', name: 'Nachtschicht', text: 'Deine Krümel arbeiten auch, wenn du weg bist. Mach es besser!',
-    when: s => s.totals.playSec >= 1800 || kern(s) },
+    when: s => s.totals.playSec >= OFFLINE_PLAYSEC || kern(s) },
   { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten sind jetzt seltene Ultra-Punkte versteckt. Sie kaufen starke dauerhafte Upgrades.',
     when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
   // Runde 8 "Jeder Lauf anders": Tagesaufgaben im Mid Game, Lauf-Herausforderungen nach dem ersten Kernbruch

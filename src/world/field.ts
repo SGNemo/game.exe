@@ -95,7 +95,9 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
   if (env) return String(env).split(',').map(Number);
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.14, 1.16, 1.18, 1.22, 1.19, 1.2];
+  // Runde 9 (Early länger): bis 40 m 1,21 je Meter (vorher 1,14/1,16/1,18), dafür 40-80 m sanfter (1,1727 statt 1,22),
+  // sodass die Härte bei 80 m genau wie vorher ist. Mid und Late bleiben unverändert.
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.21, 1.21, 1.21, 1.1727, 1.19, 1.2];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone

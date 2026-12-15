@@ -40,7 +40,7 @@ describe('Vorfreude (Runde 7)', () => {
     s.unlocked = { packs: 1 };
     const p = levelBrings(s, 6);
     expect(p.packs).toBe(1);
-    expect(p.items).toContain('Schnelle Bisse II');
+    expect(p.items).toContain('Eifer-Funke');
     expect(levelBrings(s, 10).packs).toBe(3);
     // ändert den Spielstand nicht
     expect(s.xp.lvl).toBe(5);
