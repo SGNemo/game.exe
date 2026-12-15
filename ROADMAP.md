@@ -41,16 +41,14 @@ Dazu: `cage_block` (Käfig im Gestein), `cage_open` (Käfig mit Schloss, 3 Rütt
 
 ## Grafik-Review (offen, nach Priorität)
 
-Aus dem Pixel-Art-/Game-Design-Review (Dezember 2026). Teil 1 und Phase A (Hintergrund-Biome) sind erledigt (siehe unten), das hier ist der Rest, in dieser Reihenfolge (Phase B bis D):
+Aus dem Pixel-Art-/Game-Design-Review (Dezember 2026). Teil 1, Phase A (Hintergrund-Biome) und Phase B (HUD und Meldungen) sind erledigt (siehe unten), das hier ist der Rest, in dieser Reihenfolge (Phase C und D):
 
-- HUD aufräumen: weniger Kästen über dem Dorf, eigene Meldungs-Spur (Meldungen überdecken nichts mehr)
 - Kugeln/Plinko: Kugeln in Erz-Farbe mit Schweif, Nagel-Blitz beim Treffer, schönerer Rahmen und Trichter
-- Schwebe-Texte bündeln (viele kleine Zahlen zu einer großen), Farben je Art
 - Dorf-Himmel: Sterne, Mond, Wolken, Tag/Nacht-Stimmung
 - Leitern/Brücken ruhiger: im späten Spiel weniger Gitter-Wirkung (dunkler, dünner, nur wo nötig)
-- Zonen-Wechsel groß feiern (Schriftzug + kurzer Farbwechsel)
 - Regler „Effekte“ (wenig / normal / viel) in den Einstellungen
 - Ideen dazu (Höhlen): weicher Übergang zwischen zwei Höhlen-Arten (Raster-Kante statt harter Linie), seltene „Wunder“ im Hintergrund (Riesen-Skelett, versunkenes Schiff, schlafender Drache) als einmalige große Silhouette, Höhlen-Art färbt die Lo-Fi-Musik leicht (z. B. Hall in der Eishöhle), Wasserfläche mit Spiegelung im Glühwurm-See, eigener Lavafall für das Aschefeld, Höhlen-Arten nebeneinander statt nur untereinander
+- Ideen dazu (HUD/Meldungen): Meldungs-Verlauf zum Nachlesen (Klick auf die Spur öffnet die letzten 30 Meldungen), Meldungs-Arten in den Einstellungen einzeln abschaltbar, eigener kurzer Ton je Meldungs-Art, großer Schriftzug auch für Kernbruch und Jackpot 777 (dafür Kern-Menü erst danach öffnen), HUD-Zahlen zählen sichtbar hoch (Zähl-Animation), Kästen links einklappbar (ein Klick = nur Erz sichtbar), Klick auf eine Meldung springt zur Stelle (z. B. Käfig, Monster)
 - Ideen dazu: Krümel-Animationen fürs Klettern am Seil, Schatten auch für Monster, Karten-Album im neuen Karten-Look, animierte Kartenbilder, eigener Reiß-Sound je Pack-Sorte
 
 ## Später (Ideen, noch nicht eingeplant)
@@ -75,3 +73,4 @@ Aus dem Pixel-Art-/Game-Design-Review (Dezember 2026). Teil 1 und Phase A (Hinte
 - Runde 2: UI-Skalierung 1440p & Performance, Packs mit Karten-Level und Sets, neue Arbeiter & Klettern, Welt/Feld/Dorf, Grafik
 - Runde 3, Grafik-Review Teil 1: Erz/Magma/Sonderblöcke leuchten und blinken und scheinen durch die Dunkelheit, warmes Fackellicht mit Funken, hellere Höhle, Kantenlicht an Höhlenrändern, Krümel stehen mit Schatten und Staub auf dem Boden (Seil im freien Schacht), Treffer-Wackeln und Volltreffer-Blitz, Pack reißt sichtbar auf (Riss wandert, Lasche fliegt weg, Papierfetzen), große gleich hohe Sprite-Karten ohne Kasten, Meldungen während des Öffnens ausgeblendet
 - Grafik-Review Teil 2, Phase A (v0.4.1): 12 Höhlen-Arten statt 6 (je Zone zwei, nur Optik: Pilzgarten, Knochenbett, Glühwurm-See, Eishöhle, Sternenriss, Aschefeld sind neu; ab 130 m wechseln Magmakammer und Aschefeld alle 40 m), drei Parallaxe-Ebenen (ferne Felswand, mittlere Silhouetten, Deko vorn), kleine Animationen (Glühwürmchen, Lava-Blasen, Nebel, Schneeflocken, Kristall-Funkeln, Tropfen), Deko wirft farbiges Licht auf den Fels ringsum, 7 neue Deko-Teile, Hintergrund passt jetzt genau zum Gestein der Reihe
+- Grafik-Review Teil 2, Phase B (v0.4.2): HUD kompakt (links ein Zahlen-Kasten für Erz, Splitter, Level, Ebene und Material statt fünf Kästen; kleine Knöpfe mit Text darunter; Krümel-Status als schmale Zeile; rechts nur noch zwei Knopf-Reihen), eigene Meldungs-Spur rechts oben (alle Meldungen samt Erfolgen an einem festen Platz, höchstens 4 gleichzeitig, gleiche werden gezählt „×2“, der Rest wartet), Schwebe-Texte gebündelt (viele kleine Zahlen werden zu einer großen, gleiche Rufe zu „KRIT! ×4“, Gemurmel ausgedünnt) mit festen Farben je Art (`src/world/fc.ts`), Zonen-Wechsel mit großem Schriftzug und kurzem Farbwechsel (neue Höhlen-Art nur als kleine Meldung)

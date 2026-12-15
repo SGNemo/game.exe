@@ -13,6 +13,7 @@ import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, tailwind, type UnlockDef } from '../data/unlocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
+import { FC } from './fc';
 import { glow } from './glow';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { Aoe } from './aoe';
@@ -105,7 +106,14 @@ interface Part {
   k: PartKind; x: number; y: number; vx: number; vy: number; life: number; max: number;
   color: string; size: number; grav: number; sprite?: string; target?: HudTarget;
 }
-interface Floater { x: number; y: number; text: string; color: string; life: number; size: number }
+interface Floater {
+  x: number; y: number; text: string; color: string; life: number; size: number;
+  /** gebündelt: so viele gleiche Texte/Zahlen stecken drin; val = Summe der Zahlen; pre/suf = Text davor/danach */
+  n: number; val?: number; pre?: string; suf?: string;
+  /** kurzer „Plopp“ beim Dazukommen (1 → 0) */
+  pop: number;
+}
+
 interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number }
 
 const ORE_COLOR: Record<string, string> = {
@@ -153,7 +161,16 @@ export class Game {
   private lastFrameAt = 0;
   private fxLean = false;
   hudPulse = { ore: 0, shard: 0, store: 0 };
-  banner: { text: string; sub: string; life: number; color: string } | null = null;
+  /**
+   * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
+   * und überdeckt weder HUD noch Feld-Mitte. `game.banner = {...}` bleibt als Schreibweise gültig.
+   */
+  set banner(b: { text: string; sub: string; life: number; color: string } | null) {
+    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2 });
+  }
+  get banner(): { text: string; sub: string; life: number; color: string } | null { return null; }
+  /** Großer Schriftzug mit kurzem Farbwechsel des ganzen Bildes: nur für den Zonen-Wechsel. */
+  splash: { label: string; text: string; sub: string; color: string; life: number; max: number } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
   px: PlinkoExtras = new PlinkoExtras(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
@@ -646,7 +663,7 @@ export class Game {
           k.mode = 'work'; k.idle = ''; k.retryT = 0;
           k.energy = (45 + rnd() * 30) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
           k.warm = Math.max(k.warm, st.warmDur * 0.5);
-          if (rnd() < 0.3) this.float(k.x, k.y - 14, ['weiter!', 'auf gehts!', 'so!'][Math.floor(rnd() * 3)], '#ffe9a0', 6);
+          if (rnd() < 0.3) this.float(k.x, k.y - 14, ['weiter!', 'auf gehts!', 'so!'][Math.floor(rnd() * 3)], FC.talk, 6);
         }
         continue;
       }
@@ -694,7 +711,7 @@ export class Game {
         if (k.stare > 0) { k.stare -= dt; k.mining = false; k.vx *= 0.7; k.vy *= 0.7; continue; }
         if (!k.mining && k.rest <= 0 && rnd() < dt * 0.05) {
           k.stare = 1.2 + rnd() * 1.6;
-          if (rnd() < 0.5) this.float(k.x, k.y - 26, '...', '#d8c8c8', 6);
+          if (rnd() < 0.5) this.float(k.x, k.y - 26, '...', FC.talk, 6);
           continue;
         }
       }
@@ -770,7 +787,7 @@ export class Game {
       if (cand.length) {
         const k = cand[Math.floor(rnd() * cand.length)];
         k.frenzy = st.eiferDur * (0.8 + rnd() * 0.4);
-        this.float(k.x, k.y - 12, 'EIFER!', '#ff9a4a', 9);
+        this.float(k.x, k.y - 12, 'EIFER!', FC.shout, 9);
         this.ring(k.x, k.y, '#ff9a4a', 16);
         this.sparkle(k.x, k.y - 4, 8);
         if (this.onScreen(k.x, k.y)) wsfx('pip', 1.6);
@@ -840,7 +857,7 @@ export class Game {
       k.zapT = 5 * (0.7 + rnd() * 0.6);
       k.spin = st.spinDur;
       k.spinT = 0;
-      if (rnd() < 0.4) this.float(k.x, k.y - 12, 'WIRBEL!', '#9ac0ff', 7);
+      if (rnd() < 0.4) this.float(k.x, k.y - 12, 'WIRBEL!', FC.shout, 7);
     }
   }
 
@@ -856,7 +873,7 @@ export class Game {
     }
     this.ring(k.x, k.y, '#ff9ad0', R * 0.5);
     this.ring(k.x, k.y, '#ff9ad0', R);
-    if (n > 1 && rnd() < 0.5) this.float(k.x, k.y - 12, 'TAM-TAM!', '#ff9ad0', 7);
+    if (n > 1 && rnd() < 0.5) this.float(k.x, k.y - 12, 'TAM-TAM!', FC.shout, 7);
   }
 
   /** Glücks-Krümel würfeln bei jedem Biss: Pech, ×3, ×10 oder MEGA-JACKPOT. */
@@ -866,7 +883,7 @@ export class Game {
     const mega = 0.006 * (1 + 0.4 * lv), jack = 0.04 * (1 + 0.4 * lv), good = 0.18 * (1 + 0.2 * lv), pech = Math.max(0.01, 0.08 - 0.007 * lv);
     let r = rnd();
     if ((r -= mega) < 0) {
-      this.float(cx, cy - 16, 'MEGA-JACKPOT ×50', '#ffe066', 11);
+      this.float(cx, cy - 16, 'MEGA-JACKPOT ×50', FC.mult, 11);
       this.sparkle(cx, cy, 30);
       this.ring(cx, cy, '#ffe066', 34);
       this.ring(cx, cy, '#8af07a', 22);
@@ -878,15 +895,15 @@ export class Game {
       return 50;
     }
     if ((r -= jack) < 0) {
-      this.float(cx, cy - 12, 'JACKPOT ×10', '#ffd166', 9);
+      this.float(cx, cy - 12, 'JACKPOT ×10', FC.mult, 9);
       this.sparkle(cx, cy, 12);
       this.ring(cx, cy, '#ffd166', 18);
       if (this.onScreen(cx, cy)) sfx('relic', 1.6);
       k.party = 1;
       return 10;
     }
-    if ((r -= good) < 0) { this.float(cx, cy - 8, '×3', '#8af07a', 7); return 3; }
-    if ((r -= pech) < 0) { this.float(cx, cy - 8, 'Pech!', '#8a86a0', 6); return 0; }
+    if ((r -= good) < 0) { this.float(cx, cy - 8, '×3', FC.mult, 7); return 3; }
+    if ((r -= pech) < 0) { this.float(cx, cy - 8, 'Pech!', FC.bad, 6); return 0; }
     return 1;
   }
 
@@ -945,7 +962,7 @@ export class Game {
       k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : 1.5 + rnd() * 3;
       if (act === 'stroll') k.idleX = this.villageSpot();
       if (act === 'stretch') this.voice(k, 'yawn');
-      if (act === 'look' && k.kind === 'glieder') { k.stare = k.idleT; if (rnd() < 0.4) this.float(k.x, k.y - 26, '...', '#d8c8c8', 6); }
+      if (act === 'look' && k.kind === 'glieder') { k.stare = k.idleT; if (rnd() < 0.4) this.float(k.x, k.y - 26, '...', FC.talk, 6); }
     }
     const gy = GROUND_Y - 8;
     if (k.idle === 'stroll' || Math.abs(k.y - gy) > 3) {
@@ -957,7 +974,7 @@ export class Game {
     k.vx *= 0.8; k.vy *= 0.8;
     k.x += k.vx * dt;
     if (k.idle === 'nap' && rnd() < dt * 0.9) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
-    if (k.idle === 'sit' && rnd() < dt * 0.08) this.float(k.x + 3, k.y - 12, '♪', '#ffd6a0', 5);
+    if (k.idle === 'sit' && rnd() < dt * 0.08) this.float(k.x + 3, k.y - 12, '♪', FC.talk, 5);
   }
 
   walk(k: Krumel, gx: number, gy: number, speed: number, dt: number) {
@@ -1112,19 +1129,19 @@ export class Game {
       this.deny(t);
       k.hardLimit = Math.min(k.hardLimit, f.maxHp[f.anchor(t)]);
       k.lastCell = -1;
-      if (this.st.rageMult > 1 && k.rage <= 0) { k.rage = 6; this.float(k.x, k.y - 12, 'GRRR!', '#ff5a5a', 7); }
+      if (this.st.rageMult > 1 && k.rage <= 0) { k.rage = 6; this.float(k.x, k.y - 12, 'GRRR!', FC.shout, 7); }
       this.retarget(k);
       return;
     }
     k.biteN++;
-    if (st.comboMult > 1 && k.biteN % 5 === 0) { dmg *= st.comboMult; this.float(cx, cy - 10, 'COMBO!', '#7af0ff', 7); this.ring(cx, cy, '#7af0ff', 10); }
+    if (st.comboMult > 1 && k.biteN % 5 === 0) { dmg *= st.comboMult; this.float(cx, cy - 10, 'COMBO!', FC.combo, 7); this.ring(cx, cy, '#7af0ff', 10); }
     const a = f.anchor(t);
     if (k.kind === 'maulwurf' && !f.vein[a] && !f.special[a]) dmg *= st.moleMult;
     if (k.kind === 'glueck') dmg *= this.rollLuck(k, t);
     if (k.kind === 'frost') this.freeze(t);
     if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
-    if (crit) { this.float(cx, cy - 8, 'KRIT!', '#ffe08a', 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#fff2c8', 7); }
+    if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#fff2c8', 7); }
     this.hitter = k;
     this.hit(t, dmg);
     this.hitter = null;
@@ -1181,7 +1198,7 @@ export class Game {
       k.stubborn = true;
       k.hardLimit = Infinity;
       k.retryT = 0.2;
-      if (rnd() < 0.3) this.float(k.x, k.y - 12, 'stur!', '#ffb36a', 6);
+      if (rnd() < 0.3) this.float(k.x, k.y - 12, 'stur!', FC.talk, 6);
     }
   }
 
@@ -1198,7 +1215,7 @@ export class Game {
     const [x, y] = f.center(i);
     this.chips(x, y, '#ff5a7a', 3);
     sfx('click', 0.5);
-    if (this.time - this.denyMsgT > 2.5) { this.denyMsgT = this.time; this.float(x, y - 10, 'zu hart!', '#ff7a9a', 7); }
+    if (this.time - this.denyMsgT > 2.5) { this.denyMsgT = this.time; this.float(x, y - 10, 'zu hart!', FC.bad, 7); }
   }
 
   private zap(k: Krumel) {
@@ -1341,8 +1358,8 @@ export class Game {
     value *= this.build.onBreak(i, x, y);
     // Zonen (Runde 3): Erzriss, Geröll, Basalt-Kruste, Zonen-Erz
     value *= this.zones.valueMult(i);
-    if (special === 'rubble') { value *= RUBBLE_VALUE; if (rnd() < 0.4) this.float(x, y - 8, 'GERÖLL ×' + RUBBLE_VALUE, '#e0c09a', 7); }
-    if (special === 'crust') { value *= CRUST_VALUE; this.float(x, y - 8, 'KRUSTE ×' + CRUST_VALUE, '#ff9a5a', 7); this.sparkle(x, y, 4); }
+    if (special === 'rubble') { value *= RUBBLE_VALUE; if (rnd() < 0.4) this.float(x, y - 8, 'GERÖLL ×' + RUBBLE_VALUE, FC.mult, 7); }
+    if (special === 'crust') { value *= CRUST_VALUE; this.float(x, y - 8, 'KRUSTE ×' + CRUST_VALUE, FC.mult, 7); this.sparkle(x, y, 4); }
     const zv = f.vein[f.anchor(i)];
     if (zv && ZONE_BY_ORE[zv]) this.zones.onZoneOre(zv, x, y, giga);
     this.s.totals.blocks++;
@@ -1355,17 +1372,17 @@ export class Game {
       this.boom(x, y, 34, 1.3);
       this.sparkle(x, y, 20);
       this.ring(x, y, '#ff7ae0', 30);
-      this.float(x, y - 14, 'GIGA ×8', '#ff9af0', 10);
+      this.float(x, y - 14, 'GIGA ×8', FC.mult, 10);
       if (this.onScreen(x, y)) sfx('giga');
       this.shake = Math.max(this.shake, 6);
       for (let n = 0; n < 3; n++) this.storeBall(value / 4, x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12);
       value /= 4;
     } else if (dens === 2) {
       this.sparkle(x, y, 6);
-      this.float(x, y - 8, 'DICK ×3', '#7af0ff', 7);
+      this.float(x, y - 8, 'DICK ×3', FC.mult, 7);
     }
     if (special === 'laser') this.laser(i);
-    if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', '#f0d070', 8); this.sparkle(x, y, 8); }
+    if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', FC.mult, 8); this.sparkle(x, y, 8); }
     if (special === 'shard') this.addShards(2, x, y);
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
     if (special === 'treasure') this.findRelic(x, y);
@@ -1374,7 +1391,7 @@ export class Game {
     if (this.hitter && (giga || special)) this.hitter.party = 1.2;
     if (this.hitter?.kind === 'sucher' && special) {
       value *= st.schatzMult;
-      this.float(x, y - 18, 'SCHATZ ×' + fmt(st.schatzMult), '#e0b060', 8);
+      this.float(x, y - 18, 'SCHATZ ×' + fmt(st.schatzMult), FC.mult, 8);
       this.ring(x, y, '#e0b060', 18);
       this.sparkle(x, y, 10);
     }
@@ -1388,7 +1405,7 @@ export class Game {
       const v = value * 12;
       this.addOre(v, x, y);
       for (let n = 0; n < 7; n++) this.parts.length < MAX_PARTS && this.parts.push({ k: 'home', x: x + (rnd() - 0.5) * 8, y, vx: (rnd() - 0.5) * 120, vy: -80 - rnd() * 60, life: 1.1 + rnd() * 0.5, max: 1.6, color: '', size: 1, grav: 0, sprite: 'copper', target: 'ore' });
-      this.float(x, y - 10, '+' + fmt(v), '#ffd166', 9);
+      this.floatNum(x, y - 10, v, FC.ore, 9);
       this.ring(x, y, '#ffd166', 16);
       sfx('relic', 1.5);
     } else {
@@ -1600,7 +1617,7 @@ export class Game {
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
-                this.float(p.x, p.y - 6, '×2', '#f0d070', 6);
+                this.float(p.x, p.y - 6, '×2', FC.mult, 6);
                 this.sparkle(p.x, p.y, 3);
               } else if (p.type === 2 && b.canSplit) {
                 b.canSplit = false;
@@ -1652,7 +1669,7 @@ export class Game {
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(gain, b.x, this.binTop - 2);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
-    this.float(b.x, this.binTop - 8, '+' + fmt(gain), big ? '#ffe08a' : mult >= 1 ? '#ffffff' : '#a9a6b8', big ? 9 : 7);
+    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 9 : 7);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
     if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
     if (b.kind === 'bounce' && !b.bounced) {
@@ -1743,7 +1760,7 @@ export class Game {
     const [cx, cy] = f.center(i);
     this.ring(cx, cy, auto ? '#a8c8e8' : '#ffffff', auto ? 8 : 13);
     this.chips(cx, cy, this.colorOf(i), auto ? 4 : 9);
-    this.float(cx, cy - 10, fmt(dmg), auto ? '#a8c8e8' : '#ffffff', auto ? 6 : 8);
+    this.floatNum(cx, cy - 10, dmg, auto ? FC.dmgAuto : FC.dmg, auto ? 6 : 8, '');
     if (!auto) { this.shake = Math.max(this.shake, 2); this.s.totals.clicks++; }
     const ex = this.exposed();
     const splash: number[] = [];
@@ -1812,9 +1829,46 @@ export class Game {
   flash(x: number, y: number, color: string, r: number) {
     this.push({ k: 'flash', x, y, vx: 0, vy: 0, life: 0.15, max: 0.15, color, size: r, grav: 0 });
   }
+  /**
+   * Schwebe-Text. Gleiche Texte dicht beieinander werden gebündelt („KRIT! ×4“) statt sich zu stapeln.
+   */
   float(x: number, y: number, text: string, color: string, size: number) {
+    const o = this.nearFloater(x, y, color, text);
+    if (o) {
+      // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
+      if (size < 7) return;
+      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + 4, Math.max(o.size, size) + 0.4);
+      return;
+    }
     if (this.floaters.length > 80) this.floaters.shift();
-    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size });
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0 });
+  }
+  /**
+   * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
+   */
+  floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '') {
+    const o = this.nearFloater(x, y, color, undefined, pre + suf);
+    if (o) {
+      o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
+      o.size = Math.min(size + 5, Math.max(o.size, size) + 0.5);
+      o.text = pre + fmt(o.val!) + suf;
+      return;
+    }
+    if (this.floaters.length > 80) this.floaters.shift();
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text: pre + fmt(val) + suf, color, life: 1, size, n: 1, val, pre, suf, pop: 0 });
+  }
+  /** Ein frischer Schwebe-Text derselben Art in der Nähe (Abstand in Bildschirm-Pixeln, also zoom-abhängig). */
+  private nearFloater(x: number, y: number, color: string, text?: string, numKey?: string): Floater | null {
+    const r = 46 / Math.max(0.2, this.zoom), r2 = r * r;
+    const fl = this.floaters;
+    for (let i = fl.length - 1; i >= 0; i--) {
+      const o = fl[i];
+      if (o.life < 0.45 || o.color !== color) continue;
+      if (text !== undefined ? (o.val !== undefined || o.text !== text) : (o.val === undefined || (o.pre || '') + (o.suf || '') !== numKey)) continue;
+      const dx = o.x - x, dy = o.y - y;
+      if (dx * dx + dy * dy <= r2) return o;
+    }
+    return null;
   }
 
   // ---------------- Kern-Automatik (Late Game) ----------------
@@ -1851,7 +1905,7 @@ export class Game {
         this.emit('unlock', u.id);
       }
     }
-    if (this.unlockQueue.length && !(this.banner && this.banner.life > 0.6)) {
+    if (this.unlockQueue.length) {
       const u = this.unlockQueue.shift()!;
       this.banner = { text: 'Neu: ' + u.name + '!', sub: u.text, life: 3.4, color: '#8fd3ff' };
       this.confetti(0, -BLOCK * 3, 60);
@@ -1997,7 +2051,7 @@ export class Game {
       }
     }
     this.parts = this.parts.filter(p => p.life > 0);
-    for (const fl of this.floaters) { fl.life -= dt * 0.9; fl.y -= dt * 20; }
+    for (const fl of this.floaters) { fl.life -= dt * 0.9; fl.y -= dt * 20; if (fl.pop > 0) fl.pop = Math.max(0, fl.pop - dt * 6); }
     this.floaters = this.floaters.filter(fl => fl.life > 0);
     for (const b of this.bolts) b.life -= dt;
     this.bolts = this.bolts.filter(b => b.life > 0);
@@ -2009,7 +2063,7 @@ export class Game {
     this.hudPulse.ore = Math.max(0, this.hudPulse.ore - dt * 4);
     this.hudPulse.shard = Math.max(0, this.hudPulse.shard - dt * 4);
     this.hudPulse.store = Math.max(0, this.hudPulse.store - dt * 4);
-    if (this.banner) { this.banner.life -= dt; if (this.banner.life <= 0) this.banner = null; }
+    if (this.splash) { this.splash.life -= dt; if (this.splash.life <= 0) this.splash = null; }
 
     this.rateAcc.t += dt;
     if (this.rateAcc.t >= 1) {
@@ -2168,7 +2222,7 @@ export class Game {
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
-      if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', '#ff9ad0', 5);
+      if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
     }
 
@@ -2241,9 +2295,9 @@ export class Game {
     const W = this.viewW, H = this.viewH;
     const ctx = this.layers.fx ?? main;
     if (ctx !== main) {
-      if (!this.floaters.length && !this.banner && !this.fxDirty) return;
+      if (!this.floaters.length && !this.splash && !this.fxDirty) return;
       ctx.clearRect(0, 0, W, H);
-      this.fxDirty = this.floaters.length > 0 || !!this.banner;
+      this.fxDirty = this.floaters.length > 0 || !!this.splash;
       // leere Ebene gar nicht erst zusammensetzen lassen
       ctx.canvas.style.visibility = this.fxDirty ? 'visible' : 'hidden';
     }
@@ -2255,37 +2309,66 @@ export class Game {
       const [x, y] = this.toScreen(fl.x, fl.y);
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
       ctx.globalAlpha = Math.min(1, fl.life * 2);
-      ctx.font = `${Math.round(fl.size * fs)}px Silkscreen, monospace`;
-      ctx.lineWidth = 3;
+      ctx.font = `${Math.round(fl.size * fs * (1 + 0.3 * fl.pop))}px Silkscreen, monospace`;
+      ctx.lineWidth = fl.n > 1 ? 4 : 3;
       ctx.strokeStyle = '#120d1c';
-      ctx.strokeText(fl.text, x, y);
-      ctx.fillStyle = fl.color;
-      ctx.fillText(fl.text, x, y);
+      const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
+      ctx.strokeText(tx, x, y);
+      ctx.fillStyle = fl.pop > 0.5 ? '#ffffff' : fl.color;
+      ctx.fillText(tx, x, y);
     }
     ctx.globalAlpha = 1;
-    if (this.banner) {
-      const b = this.banner;
-      const [, by] = this.toScreen(0, this.field.height * 0.4);
-      const y = clamp(by, 90, H - 90);
-      ctx.globalAlpha = clamp(Math.min(b.life * 2, (3.2 - b.life) * 5), 0, 1);
-      ctx.fillStyle = 'rgba(16,12,24,0.78)';
-      ctx.fillRect(0, y - 40 * ui, W, 74 * ui);
-      const sc = (1 + Math.max(0, b.life - 2.8) * 1.2) * ui;
-      ctx.save();
-      ctx.translate(W / 2, y - 10 * ui);
-      ctx.scale(sc, sc);
-      ctx.font = '30px Silkscreen, monospace';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#120d1c';
-      ctx.strokeText(b.text, 0, 0);
-      ctx.fillStyle = b.color;
-      ctx.fillText(b.text, 0, 0);
-      ctx.restore();
-      ctx.font = `${Math.round(16 * ui)}px "Pixelify Sans", sans-serif`;
-      ctx.fillStyle = '#e8e2f2';
-      ctx.fillText(b.sub, W / 2, y + 20 * ui);
-      ctx.globalAlpha = 1;
+    if (this.splash) this.renderSplash(ctx, W, H, ui);
+  }
+
+  /** Zonen-Wechsel: das Bild färbt sich kurz in der Farbe der Zone, der Name erscheint Buchstabe für Buchstabe. */
+  private renderSplash(ctx: CanvasRenderingContext2D, W: number, H: number, ui: number) {
+    const b = this.splash!, age = b.max - b.life;
+    const out = clamp(b.life / 0.5, 0, 1);
+    // Farbwechsel: erst kräftig, dann in drei Stufen weg (Pixel-Look statt weichem Verlauf)
+    const fl = age < 0.9 ? Math.ceil((1 - age / 0.9) * 4) / 4 : 0;
+    if (fl > 0) { ctx.globalAlpha = 0.32 * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
+    const cy = Math.round(H * 0.5);
+    const size = Math.round(Math.min(64 * ui, (W * 0.86) / Math.max(6, b.text.length) / 0.84));
+    ctx.globalAlpha = out;
+    // dunkles Band nur hinter der Schrift, Kanten als Raster
+    const bh = Math.round(size * 2.1), by = cy - Math.round(bh * 0.52);
+    ctx.fillStyle = 'rgba(12,7,22,0.72)';
+    ctx.fillRect(0, by, W, bh);
+    ctx.fillStyle = b.color;
+    const grow = clamp(age / 0.35, 0, 1), lw = Math.round(W * 0.5 * grow), px = Math.max(2, Math.round(2 * ui));
+    ctx.fillRect(W / 2 - lw, by, lw * 2, px);
+    ctx.fillRect(W / 2 - lw, by + bh - px, lw * 2, px);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `${Math.round(size * 0.3)}px Silkscreen, monospace`;
+    ctx.lineWidth = Math.max(3, size * 0.06);
+    ctx.strokeStyle = '#120d1c';
+    ctx.strokeText(b.label, W / 2, cy - size * 0.66);
+    ctx.fillStyle = '#e8e2f2';
+    ctx.fillText(b.label, W / 2, cy - size * 0.66);
+    // Name: Buchstaben ploppen nacheinander auf, die ersten Momente blinkt die Schrift zwischen Weiß und Zonen-Farbe
+    ctx.font = `${size}px Silkscreen, monospace`;
+    const shown = Math.min(b.text.length, Math.floor(age / 0.045));
+    const full = ctx.measureText(b.text).width;
+    ctx.textAlign = 'left';
+    ctx.lineWidth = Math.max(5, size * 0.12);
+    let x = W / 2 - full / 2;
+    for (let i = 0; i < shown; i++) {
+      const ch = b.text[i], w = ctx.measureText(ch).width;
+      const fresh = age - i * 0.045 < 0.12;
+      const yy = cy + size * 0.12 - (fresh ? Math.round(size * 0.12) : 0);
+      ctx.strokeText(ch, x, yy);
+      ctx.fillStyle = fresh || (age < 0.9 && Math.floor(age * 12) % 2 === 0) ? '#ffffff' : b.color;
+      ctx.fillText(ch, x, yy);
+      x += w;
     }
+    ctx.textAlign = 'center';
+    if (age > 0.5) {
+      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.fillStyle = '#e8e2f2';
+      ctx.fillText(b.sub, W / 2, cy + size * 0.82);
+    }
+    ctx.globalAlpha = 1;
   }
 
   private renderField(ctx: CanvasRenderingContext2D) {
