@@ -11,7 +11,7 @@ import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
-import { autoEvery, automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
+import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
@@ -2124,7 +2124,7 @@ export class Game {
     // Runde 4: Lauf-Automatiken (eine neue je Kernbruch), Freischaltungen, Rückenwind
     // Runde 8: jede Automatik hat ihren eigenen Takt (Automatik-Stufen machen ihn schneller)
     let changed = false;
-    for (const a of automationsOwned(this.s)) {
+    for (const a of automationsActive(this.s)) {
       if (!a.groups.length || !automationOn(this.s, a.id)) continue;
       const at = (this.autoT[a.id] || 0) + dt;
       if (at < autoEvery(this.s, a.id)) { this.autoT[a.id] = at; continue; }

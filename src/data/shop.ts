@@ -21,7 +21,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   // Nagelbrett (erst nach der Brett-Freischaltung): Speicher und Fächer zuerst, Automatiken später
   store: 1, bins: 1, quelle: 3,
   droprate: 3, boardrows: 4, peghit: 4,
-  edge: 5, hotbin: 6, trichter: 7, goldpeg: 7, quellgold: 8,
+  edge: 5, hotbin: 6, goldpeg: 7, quellgold: 8,
   luckyball: 9, bumperpeg: 9, extraball: 9, shardbin: 10,
   splitpeg: 10, giantball: 11, rainbowball: 12, luckypeg: 12,
   multipeg: 13, portalpeg: 15,
@@ -48,6 +48,10 @@ export const SHOP_LEVEL: Record<string, number> = {
   friedhof: 1, schutzengel: 7, wiederkehr: 9, grabblumen: 10,
   // Nachtschicht (Offline): Weggehen ist im Early weniger wert als Spielen (Runde 9)
   night: 8, dreams: 9,
+  // Automatik (Runde 9, eigener Reiter): erst der Trichter, dann alle ein, zwei Level ein neuer Helfer
+  trichter: 7, trichter_takt: 7,
+  au_kruemel: 9, au_brett: 10, au_packs: 11, au_dorf: 12, auto_takt: 12,
+  au_feld: 13, au_wache: 14, au_verwalter: 15,
 };
 
 /**
@@ -68,7 +72,8 @@ export const SHOP_TIERS: Record<string, [number, number][]> = {
   droprate: [[3, 3], [6, 6], [10, 8]],
   boardrows: [[1, 4], [2, 6], [4, 8], [6, 11]],
   peghit: [[2, 4], [4, 6], [6, 8], [10, 12]],
-  trichter: [[2, 7], [4, 9], [6, 11]],
+  trichter_takt: [[1, 7], [3, 9], [5, 11]],
+  auto_takt: [[2, 12], [4, 15]],
   goldpeg: [[3, 7], [6, 10]],
   hotbin: [[3, 6], [6, 8], [12, 10]],
   oreveins: [[3, 2], [6, 5], [10, 7], [15, 10]],
