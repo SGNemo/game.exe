@@ -1,10 +1,10 @@
 // Runde 8: Ereignis-Ketten („Höhlen-Geschichten“). Endet ein Zonen-Ereignis, kann ein Folge-Ereignis starten;
 // zwei bis drei Kapitel ergeben eine kleine Geschichte, am Ende fällt eine Truhe mit Belohnung ins Feld.
 // Die Kette beobachtet nur ZoneFx.active (kein Eingriff in die Ereignisse selbst).
+import { oreTxt } from '../coins';
 import { drawSprite, hasAnim } from '../assets';
 import { STORIES, STORY_BY_ID, STORY_PAUSE, storiesFor, storyOreSec, storyShards, type StoryDef } from '../data/stories';
 import { ZONE_EVENTS, type ZoneEventId } from '../data/zones';
-import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { BLOCK, zoneIndex } from './field';
 import { glow } from './glow';
@@ -149,7 +149,7 @@ export class Stories {
     const first = !s.stories[def.id];
     s.stories[def.id] = (s.stories[def.id] || 0) + 1;
     const known = STORIES.filter(d => s.stories![d.id]).length;
-    g.rewards.toast({ text: `Geschichte geschafft: ${def.name}`, sub: `+${fmt(ore)} Erz · ${first ? `neue Geschichte (${known}/${STORIES.length})` : `${s.stories[def.id]}× erlebt`}`, color: def.color, life: 4 });
+    g.rewards.toast({ text: `Geschichte geschafft: ${def.name}`, sub: `+${oreTxt(ore)} · ${first ? `neue Geschichte (${known}/${STORIES.length})` : `${s.stories[def.id]}× erlebt`}`, color: def.color, life: 4 });
     sfx('relic', 1.2);
   }
 

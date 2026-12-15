@@ -1,9 +1,9 @@
 // Block-Arten im Feld (Runde 5): zähe Blöcke, gesperrte Blöcke (Werkzeug/Schlüssel), Werkzeug-Fieber
 // und die Glücksader aus dem Glücksautomaten. Zahlen in data/blocks.ts, Feld-Teil in field.ts
 // (kindOf, isLocked, effHp, setOpenKinds). game.ts ruft nur this.blocks.* auf.
+import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { BLOCK_KINDS, TRESOR_SECS, isBlockKind, openKinds, type BlockKind } from '../data/blocks';
-import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { BLOCK, VEIN_ORES, type VeinOre } from './field';
 import { FC } from './fc';
@@ -84,7 +84,7 @@ export class BlockFx {
       if (usedKey) { s.packs += 1; g.emitPack(); }
       g.confetti(x, y, 40);
       sfx('relic', 1.2);
-      g.rewards.toast({ text: 'Tresor geknackt!', sub: usedKey ? `+1 Booster-Pack · +${fmt(v)} Erz` : `+${fmt(v)} Erz`, color: def.color });
+      g.rewards.toast({ text: 'Tresor geknackt!', sub: usedKey ? `+1 Booster-Pack · +${oreTxt(v)}` : `+${oreTxt(v)}`, color: def.color });
       this.sync();
     }
   }

@@ -1,5 +1,6 @@
 // Plinko-Ausbau in der Welt: Spezial-Nägel, Spezial-Kugeln, heiße Fächer, wanderndes Jackpot-Fach,
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
+import { oreTxt } from '../coins';
 import { noteMoment } from '../data/recap';
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
@@ -209,7 +210,7 @@ export class PlinkoExtras {
     if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); return true; }
     const cost = spinCost(s.oreRate);
     if (s.ore < cost) {
-      this.g.float(sx, sy - SLOT_H / 2 - 6, `braucht ${fmt(cost)} Erz`, '#ff8a8a', 6);
+      this.g.float(sx, sy - SLOT_H / 2 - 6, `braucht ${oreTxt(cost)}`, '#ff8a8a', 6);
       return true;
     }
     s.ore -= cost;
@@ -252,7 +253,7 @@ export class PlinkoExtras {
     const g = this.g, s = g.s;
     const [x, y] = at ?? this.slotPos();
     const out: string[] = [];
-    if (p.ore) { g.addOre(p.ore, x, y, true); out.push(`+${fmt(p.ore)} Erz`); }
+    if (p.ore) { g.addOre(p.ore, x, y, true); out.push(`+${oreTxt(p.ore)}`); }
     if (p.balls && p.balls.n > 0) { g.addToDrop(p.balls.n, p.balls.v); out.push(`Kugelregen: ${p.balls.n} Kugeln`); }
     if (p.shards) { g.addShards(p.shards, x, y); out.push(`+${fmt(p.shards)} Splitter`); }
     if (p.packs) { s.packs += p.packs; g.emitPack(); out.push(`+${p.packs} Booster-${p.packs > 1 ? 'Packs' : 'Pack'}`); }
@@ -285,7 +286,7 @@ export class PlinkoExtras {
         const n = g.blocks?.luckyVein(Math.round(prize.size * Math.min(2, mul)));
         const v = oreFor(prize.secs);
         g.addOre(v, x, y, true);
-        return n ? `Glücksader: ${n} dicke Erz-Blöcke · +${fmt(v)} Erz` : `+${fmt(v)} Erz`;
+        return n ? `Glücksader: ${n} dicke Erz-Blöcke · +${oreTxt(v)}` : `+${oreTxt(v)}`;
       }
       case 'jackpot': {
         s.packs += 1;
@@ -297,7 +298,7 @@ export class PlinkoExtras {
         g.addOre(v, x, y, true);
         this.startFever(this.ps.feverDur, 3);
         noteMoment(s, 'jackpot', 'Jackpot 777!', 35, '#ff5f6d');
-        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
+        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${oreTxt(v)} · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
         return 'JACKPOT!';
       }
       case 'ticket': {
@@ -512,7 +513,7 @@ export class PlinkoExtras {
     const pot = g.luck.pot;
     if (pot > 0) {
       ctx.fillStyle = '#ffe066';
-      outlined(ctx, `TOPF ${fmt(pot)} Erz`, 54, T - 26 + Math.round(Math.sin(t * 6)));
+      outlined(ctx, `TOPF ${oreTxt(pot)}`, 54, T - 26 + Math.round(Math.sin(t * 6)));
     }
   }
 
@@ -579,7 +580,7 @@ export class PlinkoExtras {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
-    ctx.fillText(s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${fmt(this.spinCost())} Erz`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9));
+    ctx.fillText(s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9));
     ctx.fillStyle = '#ff9ad8';
     ctx.fillText('GLÜCKSAUTOMAT', cx, y0 - 5);
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist

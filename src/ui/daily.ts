@@ -1,5 +1,6 @@
 // Runde 8: Tagesaufgaben (HUD-Knopf "Aufgaben", Fenster, Auszahlen) und die HUD-Zeile der Lauf-Herausforderung.
 // Logik: src/data/daily.ts und src/data/challenges.ts.
+import { oreTxt } from '../coins';
 import './daily.css';
 import {
   CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TITLES, CHALLENGE_BY_ID, CHALLENGES, chalStars, checkChallenge, giveUpChallenge,
@@ -50,7 +51,7 @@ export function initDaily(g: Game) {
 const REWARD_NAME: Record<DailyRewardKind, string> = { ore: 'Erz', pack: 'Booster-Pack', ticket: 'Rubbellos', gems: 'Gems' };
 function rewardText(r: DailyRewardKind, chest = false): string {
   const s = game.s;
-  if (r === 'ore') return `${fmt(oreFor(chest ? CHEST_ORE_SECS : DAILY_ORE_SECS, s.oreRate))} Erz`;
+  if (r === 'ore') return `${oreTxt(oreFor(chest ? CHEST_ORE_SECS : DAILY_ORE_SECS, s.oreRate))}`;
   if (r === 'gems') return `${chest ? CHEST_GEMS : DAILY_GEMS} Gems`;
   return '1 ' + REWARD_NAME[r];
 }

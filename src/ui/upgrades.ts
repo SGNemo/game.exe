@@ -2,6 +2,7 @@
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
+import { coinSplit, oreTxt } from '../coins';
 import { nextTierLevel, roman, shopLevel, tierIndex } from '../data/shop';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { sfx } from '../sfx';
@@ -242,7 +243,7 @@ export class UpgradePanel {
       if (c.hidden > 0) {
         const m = document.createElement('button');
         m.className = 'more';
-        m.textContent = `+${c.hidden} weitere${isFinite(c.nextCost) ? ` · ab ${fmt(c.nextCost)} Erz` : ''}`;
+        m.textContent = `+${c.hidden} weitere${isFinite(c.nextCost) ? ` · ab ${oreTxt(c.nextCost)}` : ''}`;
         m.title = 'Alle Upgrades zeigen';
         m.addEventListener('click', () => { this.prefs.all = true; document.getElementById('showall')?.classList.add('on'); this.savePrefs(); this.rebuild(true); });
         body.appendChild(m);
@@ -442,8 +443,15 @@ export class UpgradePanel {
       const efT = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
       if (r.ef.textContent !== efT) r.ef.textContent = efT;
       const nextT = atMax ? nextTierLevel(s, r.def.id) : null;
-      const ctT = atMax ? (nextT ? `mehr ab Lv ${nextT}` : 'MAX') : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
-      if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
+      // Münzstufen: Preis in seiner Stufe (z. B. „406K“ + Silber-Icon)
+      const cc = coinSplit(cost);
+      const ctT = atMax ? (nextT ? `mehr ab Lv ${nextT}` : 'MAX') : (n > 1 ? `×${n} ` : '') + fmt(cc.v) + (over ? ' ▲' : '');
+      const ctTier = atMax || !cc.t ? '' : String(cc.t);
+      if (r.ct.textContent !== ctT || (r.ct.dataset.coin || '') !== ctTier) {
+        r.ct.dataset.coin = ctTier;
+        if (ctTier) r.ct.innerHTML = `${(n > 1 ? `×${n} ` : '') + fmt(cc.v)}<i class="coin c${ctTier}"></i>${over ? ' ▲' : ''}`;
+        else r.ct.textContent = ctT;
+      }
       r.el.classList.toggle('over', over);
       if (r.def.autoOf && lvl > 0) {
         const on = !s.autoOff[r.def.autoOf];
