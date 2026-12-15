@@ -122,3 +122,37 @@ describe('Plinko-Spaß im Spiel', () => {
     expect(g.s.gamble.streakBest).toBe(5);
   });
 });
+
+describe('Nagel-Level', () => {
+  it('Level steigt mit Treffern und ist gedeckelt', () => {
+    expect(F.pegLevel(0)).toBe(0);
+    expect(F.pegLevel(F.PEG_LV_XP[0])).toBe(1);
+    expect(F.pegLevel(1e9)).toBe(F.PEG_LV_MAX);
+    // 14 Reihen, alle auf Höchststufe: höchstens etwa ×2
+    expect(F.pegLvMult(14 * F.PEG_LV_MAX)).toBeLessThanOrEqual(2);
+    expect(F.pegLvMult(1e6)).toBe(F.PEG_LV_CAP);
+  });
+  it('getroffene Nägel sammeln Treffer im Spielstand, die Kugel trägt die Level mit', () => {
+    const g = game();
+    (g as any).layout();
+    const p = g.pegs[0];
+    const b: any = { x: p.x, y: p.y, value: 1, kind: '', r: 3 };
+    for (let i = 0; i < F.PEG_LV_XP[0]; i++) (g as any).pegLevelHit(b, p);
+    expect(p.lv).toBe(1);
+    expect(g.s.run.pegXp?.[p.key!]).toBe(F.PEG_LV_XP[0]);
+    const b2: any = { x: p.x, y: p.y, value: 1, kind: '', r: 3 };
+    (g as any).pegLevelHit(b2, p);
+    expect(b2.lvSum).toBe(1);
+    // nach dem Neuaufbau des Bretts (z. B. mehr Reihen) bleibt das Level
+    (g as any).layout();
+    expect(g.pegs[0].lv).toBe(1);
+  });
+  it('vor der Brett-Freischaltung gibt es keine Nagel-Level', () => {
+    const g = game();
+    g.s.unlocked.brett = 0 as any;
+    (g as any).layout();
+    const p = g.pegs[0];
+    for (let i = 0; i < 100; i++) (g as any).pegLevelHit({ kind: '' }, p);
+    expect(p.lv || 0).toBe(0);
+  });
+});

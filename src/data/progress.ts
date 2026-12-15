@@ -60,6 +60,8 @@ export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
   /** Runde 8: Zähler beim Laufstart, Krümel-Erfahrung beim Laufstart, beste Momente (für den Rückblick) */
   t0?: RunSnap; crew0?: Record<string, number[]>; moments?: Moment[];
+  /** Nagel-Level (Plinko): Treffer je Nagel, Schlüssel "Reihe:Spalte". Kernbruch setzt zurück. */
+  pegXp?: Record<string, number>;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }

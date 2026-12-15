@@ -12,6 +12,7 @@ import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
+import { pegLevel, pegLvMult, PEG_LV_COLOR, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
@@ -393,7 +394,8 @@ export class Game {
       const row: Peg[] = [];
       for (let c = 0; c < count; c++) {
         const jit = (((r * 31 + c * 17) % 7) - 3) * 0.8;
-        const p: Peg = { x: x0 + c * PEG_DX + jit, y: this.boardTop + 12 + r * PEG_DY, type: 0, lit: oldLit[this.pegs.length]?.lit ?? 0 };
+        const key = `${r}:${c}`, xp = this.s.run.pegXp?.[key] || 0;
+        const p: Peg = { x: x0 + c * PEG_DX + jit, y: this.boardTop + 12 + r * PEG_DY, type: 0, lit: oldLit[this.pegs.length]?.lit ?? 0, key, xp, lv: pegLevel(xp) };
         row.push(p);
         this.pegs.push(p);
       }
@@ -1843,6 +1845,7 @@ export class Game {
               p.lit = 1;
               p.hue = this.px.trailColor(b, this.time);
               if (b.kind === 'komet') this.px.fun.kometHit(b, p);
+              this.pegLevelHit(b, p);
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
@@ -1865,6 +1868,25 @@ export class Game {
       out.push(b);
     }
     this.balls = out.concat(add);
+  }
+
+  /**
+   * Nagel-Level: jeder Treffer zählt für den Nagel (Mini-Kugeln nicht), Level steigt mit den Treffern.
+   * Die Kugel merkt sich die Summe der Level, beim Landen gibt das ×(1 + 1,5 % × Summe) (data/plinkofun.ts).
+   */
+  private pegLevelHit(b: Ball, p: Peg) {
+    if (!p.key || !isUnlocked(this.s, 'brett')) return;
+    if (p.lv) b.lvSum = (b.lvSum || 0) + p.lv;
+    if (b.kind === 'mini' || (p.lv || 0) >= PEG_LV_MAX) return;
+    p.xp = (p.xp || 0) + 1;
+    (this.s.run.pegXp ??= {})[p.key] = p.xp;
+    const lv = pegLevel(p.xp);
+    if (lv === p.lv) return;
+    p.lv = lv;
+    if (this.headless || !this.inView(p.x, p.y, 20)) return;
+    this.float(p.x, p.y - 7, `Nagel Lv ${lv}`, PEG_LV_COLOR[lv], 6);
+    this.ring(p.x, p.y, PEG_LV_COLOR[lv], 8 + 2 * lv);
+    this.sparkle(p.x, p.y, 2 + lv);
   }
 
   binMult(k: number) {
@@ -1895,7 +1917,7 @@ export class Game {
       this.boom(b.x, this.binTop, 14, 0.6);
       for (const k of [bin - 1, bin + 1]) if (k >= 0 && k < this.binCount) this.binFlash[k] = 1;
     }
-    const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * this.px.onLand(b, bin));
+    const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * pegLvMult(b.lvSum || 0) * this.px.onLand(b, bin));
     this.binFlash[bin] = 1;
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2);
@@ -3333,6 +3355,15 @@ export class Game {
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;
       this.px.pegGlow(ctx, p, t);
+      // Nagel-Level: farbiger Rahmen hinter dem Nagel (Bronze, Silber, Gold, Smaragd, Lila); Höchststufe funkelt
+      if (p.lv) {
+        const X = Math.round(p.x), Y = Math.round(p.y), r = 3 + (p.lv >= 3 ? 1 : 0);
+        ctx.globalAlpha = p.lv >= PEG_LV_MAX ? 0.6 + 0.3 * Math.sin(t * 4 + p.x * 0.3) : 0.75;
+        ctx.fillStyle = PEG_LV_COLOR[p.lv];
+        ctx.fillRect(X - r, Y - r, 2 * r + 1, 1); ctx.fillRect(X - r, Y + r, 2 * r + 1, 1);
+        ctx.fillRect(X - r, Y - r, 1, 2 * r + 1); ctx.fillRect(X + r, Y - r, 1, 2 * r + 1);
+        ctx.globalAlpha = 1;
+      }
       drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
     }
     ctx.globalCompositeOperation = 'lighter';
