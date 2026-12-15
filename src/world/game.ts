@@ -238,8 +238,10 @@ export class Game {
 
   constructor(public s: GameState) {
     this.st = computeStats(s);
-    const f = s.field;
-    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
+    // kaputte Spielstände (Seitenstollen waren endlos gewachsen): Ebene neu anlegen
+    const broken = s.field && (s.field.cols > 200 || s.field.rows > 200) ? s.field : null;
+    const f = broken ? null : s.field;
+    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, broken?.layer ?? 0, broken?.depth0 ?? 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
     this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
@@ -288,7 +290,8 @@ export class Game {
 
   refreshStats() {
     this.st = computeStats(this.s);
-    if (this.field.appear >= 1 && (this.field.mainCols < this.st.fieldCols || this.field.rows < this.st.fieldRows)) {
+    // Mit Seitenstollen wächst nur die Tiefe (Reihen); breiter wird erst die nächste Ebene (sonst wuchsen die Stollen endlos)
+    if (this.field.appear >= 1 && ((!this.field.wing.wl && this.field.mainCols < this.st.fieldCols) || this.field.rows < this.st.fieldRows)) {
       this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
       this.dirty();
       this.ring(0, this.field.height / 2, '#ffffff', this.field.width / 2);

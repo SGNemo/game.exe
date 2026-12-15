@@ -704,6 +704,9 @@ export class Field {
 
   /** Feld vergrößern: neue Spalten links und rechts, neue Reihen unten. Bisheriger Fortschritt bleibt. */
   resize(cols: number, rows: number, chances: SpecialChances) {
+    // Mit Seitenstollen bleibt die Breite: neue Spalten landeten früher in den Stollen, das Hauptfeld wuchs nie
+    // und jedes Neuberechnen vergrößerte das Feld wieder (endlos breit, Spiel wurde langsam und hing fest).
+    if (this.wing.wl || this.wing.wr) cols = this.cols;
     if (cols <= this.cols && rows <= this.rows) return;
     cols = Math.max(cols, this.cols);
     rows = Math.max(rows, this.rows);

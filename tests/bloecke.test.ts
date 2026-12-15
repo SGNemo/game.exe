@@ -126,3 +126,14 @@ describe('Glücksautomat mit Sinn', () => {
     expect(isVisible(s, u)).toBe(true);
   });
 });
+
+describe('Feld mit Seitenstollen', () => {
+  it('wird beim Vergrößern nicht endlos breiter', () => {
+    const f = new Field(40, 16, 2, 50, chances({ blocks: 0, wing: 6, wingLoot: 2 }), undefined, 24);
+    const cols = f.cols;
+    expect(f.wing.wl).toBeGreaterThan(0);
+    for (let n = 0; n < 5; n++) f.resize(f.cols + 6, 28, chances({ blocks: 0 }));
+    expect(f.cols).toBe(cols);
+    expect(f.rows).toBe(28);
+  });
+});

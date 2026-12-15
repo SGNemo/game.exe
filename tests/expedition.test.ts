@@ -85,7 +85,7 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
     expect(g.isChasm(g.at(W - 1, 0))).toBe(true);
   });
 
-  it('Vergrößern hält die Schlucht an derselben Stelle', () => {
+  it('Vergrößern hält die Schlucht an derselben Stelle (mit Stollen wächst nur die Tiefe)', () => {
     const f = new Field(40 + 2 * W, 24, 2, 40, chances());
     const chasmBefore: [number, number][] = [];
     for (let i = 0; i < f.hp.length; i++) if (f.isChasm(i) && f.y(i) === 0) chasmBefore.push([f.x(i), f.y(i)]);
@@ -93,7 +93,8 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
     expect(f.mainCols).toBe(40);
     const after: number[] = [];
     for (let i = 0; i < f.hp.length; i++) if (f.isChasm(i) && f.y(i) === 0) after.push(f.x(i));
-    expect(after).toEqual(chasmBefore.map(([x]) => x + 3));
+    expect(f.rows).toBe(27);
+    expect(after).toEqual(chasmBefore.map(([x]) => x));
     for (let i = 0; i < f.hp.length; i++) if (f.isChasm(i)) expect(f.solid[i]).toBe(true);
   });
 
