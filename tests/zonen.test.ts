@@ -61,13 +61,16 @@ describe('Zonen-Ereignisse', () => {
 });
 
 describe('Balancing Runde 3', () => {
-  it('Härte steigt stetig, im Mid Game am steilsten (Runde 6: ab 80 m wieder sanfter)', () => {
+  it('Härte steigt stetig, ohne Sprünge (Runde 9: Early steiler, 40-80 m sanfter, ab 80 m wie vorher)', () => {
     for (let d = 1; d < 300; d++) expect(hpAt(d)).toBeGreaterThan(hpAt(d - 1));
     // keine Sprünge an den Zonen-Grenzen
     for (const z of HP_ZONE_DEPTH.slice(1)) expect(hpAt(z) / hpAt(z - 1)).toBeLessThan(1.6);
     const g = (d: number) => hpAt(d + 1) / hpAt(d);
-    expect(g(50)).toBeGreaterThan(g(140));
-    expect(g(140)).toBeGreaterThan(g(3));
+    expect(g(3)).toBeGreaterThan(g(50));
+    // bei 80 m so hart wie vor Runde 9 (Mid/Late-Balancing bleibt gültig)
+    const old = 2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 40);
+    expect(hpAt(80) / old).toBeGreaterThan(0.95);
+    expect(hpAt(80) / old).toBeLessThan(1.05);
   });
   it('Ebenen-Meter hängen nicht an der Feldgröße', () => {
     const f = new Field(10, 48, 3, 51, undefined, undefined, 24);

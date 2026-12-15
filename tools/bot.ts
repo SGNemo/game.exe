@@ -15,7 +15,7 @@ const HOURS = Number(arg('hours', '30'));
 const SEED = Number(arg('seed', '1'));
 const JSON_OUT = flag('json');
 const QUIET = flag('quiet') || JSON_OUT;
-const DT = Number(process.env.DT || 1 / 30);
+const DT = Number(arg('dt', '') || process.env.DT || 1 / 30); // Schrittweite in s (Turbo: 0.1–0.25)
 const STUCK_MIN = Number(process.env.STUCK_MIN || 30);
 
 // ---------- Zufall mit Startwert (vor dem Laden des Spiels, das Math.random beim Import merkt) ----------
@@ -123,6 +123,8 @@ if (process.env.PACKSRC) {
   };
 }
 g.viewW = 1280; g.viewH = 800;
+// Ohne Bildschirm: Optik (Partikel, Schwebe-Texte, Kamera, Stimmen) aus. --optik schaltet sie zum Vergleichen wieder an.
+if (!flag('optik')) { g.headless = true; const { FX } = await import('../src/world/fx'); FX.cap = 0; FX.count = 0; }
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
 let t = 0;
@@ -251,6 +253,8 @@ const res = {
   depthAt: {} as Record<number, number>,
   pctAt: {} as Record<number, number>,
   kernAt: [] as number[],
+  lvlAt: {} as Record<number, number>,     // Spieler-Level -> Spielzeit (s)
+  unlockAt: {} as Record<string, number>,  // Freischaltung -> Spielzeit (s)
   stucks: [] as Stuck[],
   maxStallMin: 0,
   bugs: [] as string[],
@@ -296,6 +300,8 @@ function trackStall() {
 }
 
 function track() {
+  for (let l = 2; l <= s.xp.lvl; l++) if (res.lvlAt[l] === undefined) res.lvlAt[l] = Math.round(t);
+  for (const id in s.unlocked) if (res.unlockAt[id] === undefined) res.unlockAt[id] = Math.round(t);
   for (const d of DEPTHS) if (res.depthAt[d] === undefined && Math.max(s.run.maxDepth, s.kern.best) >= d) res.depthAt[d] = Math.round(t);
   const pc = completion(s) * 100;
   for (const p of [10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100]) if (res.pctAt[p] === undefined && pc >= p - 1e-9) { res.pctAt[p] = Math.round(t); res.activeAt['p' + p] = Math.round(activeT); log(`=== ${p} % Spielfortschritt`); }
@@ -353,6 +359,7 @@ try {
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
       checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
       if (away) { next = t + 60; checkNumbers(); trackStall(); track(); continue; }
+      g.markActive(); // Runde 9: Reinschauen = Eingabe (dazwischen trödeln die Krümel, wenn es länger als AFK_AFTER dauert)
       let hint = stuckHint(s, g.st, g.stallInfo());
       if (strat.drop) g.dropAll();
       // Runde 7: Rubbellose aufrubbeln (wer Packs öffnet, rubbelt auch); Zocker verdoppeln immer

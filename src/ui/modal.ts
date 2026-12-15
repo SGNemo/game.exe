@@ -7,6 +7,8 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
   const p = panel();
   p.innerHTML = (closable ? '<button class="close" aria-label="Schließen">✕</button>' : '') + html;
   overlay().hidden = false;
+  // Neues Fenster immer oben anfangen: sonst behält das Fenster die Scroll-Stelle des vorigen (z. B. Packs öffnete unten im Album)
+  p.scrollTop = 0;
   onClose = closeCb ?? null;
   p.querySelector('.close')?.addEventListener('click', closeModal);
   return p;
@@ -15,6 +17,7 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
 export function closeModal() {
   overlay().hidden = true;
   panel().innerHTML = '';
+  panel().scrollTop = 0;
   const cb = onClose;
   onClose = null;
   cb?.();

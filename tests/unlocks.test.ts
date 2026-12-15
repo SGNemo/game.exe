@@ -21,7 +21,7 @@ describe('Freischalten Stück für Stück', () => {
     const s = newState();
     s.totals.balls = 150;
     expect(checkUnlocks(s).map(u => u.id)).toContain('brett');
-    s.totals.layers = 3;
+    s.totals.maxDepth = 20;
     expect(checkUnlocks(s).map(u => u.id)).toContain('packs');
     expect(checkUnlocks(s)).toEqual([]); // nur einmal melden
     s.run.maxDepth = KERN_DEPTH;

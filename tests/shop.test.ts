@@ -40,19 +40,19 @@ describe('Laden Stück für Stück (Runde 6)', () => {
   });
   it('Ausbau-Stufen heben die Höchststufe mit dem Level', () => {
     const s = newState();
-    expect(tierCap(s, 'bite')).toBe(5);
-    expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(5);
-    s.xp.lvl = 6;
-    expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(10);
+    expect(tierCap(s, 'bite')).toBe(3);
+    expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(3);
+    s.xp.lvl = 5;
+    expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(6);
     s.xp.lvl = 99;
     expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(20);
     expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(Infinity);
   });
   it('meldet beim Level-Up, was neu im Laden ist', () => {
-    const n = newAtLevel(6);
+    const n = newAtLevel(5);
     expect(n.tiers.some(t => t.id === 'bite' && t.tier === 2)).toBe(true);
     const s = newState();
-    s.totals.ore = 1e9; s.xp.lvl = 6;
-    expect(shopNews(s, 6)).toContain('Schnelle Bisse II');
+    s.totals.ore = 1e9; s.xp.lvl = 5;
+    expect(shopNews(s, 5)).toContain('Schnelle Bisse II');
   });
 });

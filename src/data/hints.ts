@@ -45,7 +45,7 @@ export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = fals
   const why = hard ? 'Die Blöcke hier sind zu hart für deine Krümel.' : 'Es geht gerade nur langsam voran.';
   if (now) return { kind: hard ? 'hard' : 'slow', upgrade: now.u.id, text: `${why} Kauf „${now.u.name}“, das hilft jetzt am meisten.` };
   if (info.store >= info.storeCap && st.plinko.autoDrop <= 0) {
-    return { kind: 'store', text: 'Dein Kugel-Speicher ist voll. Drück „Kugeln einwerfen“ oder kauf den Kugel-Trichter, dann geht das von selbst.' };
+    return { kind: 'store', text: 'Dein Kugel-Speicher ist voll. Drück „Kugeln einwerfen“. Später gibt es den Kugel-Trichter, dann geht das von selbst.' };
   }
   if (later && info.store > 0 && st.plinko.autoDrop <= 0) {
     return { kind: 'store', upgrade: later.u.id, text: `Wirf deine ${fmt(info.store)} gesammelten Kugeln ein („Kugeln einwerfen“): das Erz brauchst du für „${later.u.name}“.` };

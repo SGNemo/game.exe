@@ -1,6 +1,6 @@
 {
   "name": "kruemelbruch",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "description": "Krümelbruch: Idle-Spiel mit Würfel, Krümel-Schwarm, Nagelbrett und Booster-Packs",
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "check": "tsc --noEmit",
     "bot": "tsx tools/bot.ts",
-    "bot:alle": "tsx tools/bot-all.ts"
+    "bot:alle": "tsx tools/bot-all.ts",
+    "turbo": "tsx tools/turbo.ts"
   },
   "devDependencies": {
     "tsx": "^4.23.16",

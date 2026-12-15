@@ -8,6 +8,8 @@ import { shinyDmg } from './data/fusion';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
+import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './data/afk';
+import { FIELD_UP_COLS, FIELD_UP_ROWS, STORE_BASE, fieldColsFor, fieldRowsFor, layerSpanFor } from './data/upgrades';
 import { aoeStats, type AoeStats } from './data/aoe';
 import { buildStats, type BuildStats } from './data/build';
 import { expeditionStats, type ExpeditionStats } from './data/expedition';
@@ -259,11 +261,12 @@ export function computeStats(s: GameState): Stats {
     laserChance: 0.002 + 0.002 * L('bombblk'),
     gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
-    // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
-    fieldCols: Math.min(48, 16 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
-    fieldRows: Math.min(28, 8 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
-    layerSpan: Math.min(12, 5 + 4 * (s.run?.layers || 0)), // Runde 5: 1 Meter = ca. 2 Reihen, Zonen dauern doppelt so lange
-    storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
+    // Early Game (Runde 9, Wunsch der Person): das Feld fängt wirklich klein an und wächst langsam,
+    // erst nach ~13 Ebenen volle Größe. Meter pro Ebene wachsen mit (1 Meter = ca. 2 Reihen).
+    fieldCols: fieldColsFor(s.run?.layers || 0) + FIELD_UP_COLS * L('field'),
+    fieldRows: fieldRowsFor(s.run?.layers || 0) + FIELD_UP_ROWS * L('field'),
+    layerSpan: layerSpanFor(s.run?.layers || 0),
+    storeCap: Math.round(STORE_BASE * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
     treasureChance: !on('schaetze') ? 0 : 0.0005 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
     // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
@@ -296,7 +299,7 @@ export function computeStats(s: GameState): Stats {
     packDiscount: Math.pow(0.93, L('packcost')),
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
     luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
-    offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
+    offlineEff: OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
     tailwind: tw,
     oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore,

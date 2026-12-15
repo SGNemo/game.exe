@@ -278,6 +278,7 @@ export class Scenery {
     }
     this.wonders.update(dt);
     this.updateMood(dt);
+    if (g.headless) return; // Turbo-Sim: Höhlen-Partikel sind reine Optik
     // Partikel je Höhlen-Art in sichtbaren, freien Zellen
     const t = g.time;
     const cnt: Partial<Record<PKind, number>> = {};
@@ -336,7 +337,7 @@ export class Scenery {
     const b = inside ? this.caveCell(Math.max(0, Math.min(f.cols - 1, cx)), Math.max(0, Math.min(f.rows - 1, cy))) : null;
     const m = b ? caveMood(b) : [0.06, 0, 1] as [number, number, number];
     // erst beim Spielen laden (der Ton-Teil braucht den Browser, Tests laufen ohne)
-    void import('../sfx').then(x => x.setCaveMood(m), () => {});
+    if (!g.headless) void import('../sfx').then(x => x.setCaveMood(m), () => {});
     // Seitenhöhle im Bild, an einer offenen Stelle? Dann einmalig ein Hinweis
     const v = this.view();
     if (!v) return;

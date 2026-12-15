@@ -29,6 +29,9 @@ import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
+import { DebugPanel, debugAllowed } from './ui/debug';
+import { showMainMenu } from './ui/menu';
+import { openFameHall } from './ui/fame';
 import { reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -74,7 +77,7 @@ function settings(refit: () => void, res: AutoRes) {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button></div>
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="tomenu">Hauptmenü</button></div>
     <h3>Anzeige</h3>
     <p>UI-Größe: Schrift, Knöpfe und Leisten. „Automatisch“ passt zu deiner Auflösung, der Regler macht alles frei größer oder kleiner.</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
@@ -166,6 +169,7 @@ function settings(refit: () => void, res: AutoRes) {
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
+  $('tomenu').addEventListener('click', () => { save(); resetting = true; location.reload(); });
 }
 
 /** Vollständiger Reset mit eigener Bestätigung: man muss RESET eintippen. */
@@ -203,8 +207,10 @@ function center(el: HTMLElement) {
 async function start() {
   initModal();
   await loadAssets();
+  // Runde 9: Hauptmenü vor dem Spiel (Weiterspielen, Neues Spiel, Einstellungen, Was ist neu, Ruhmeshalle)
+  const choice = await showMainMenu(loadLocal());
   const now = Date.now();
-  const loaded = loadLocal();
+  const loaded = choice === 'new' ? null : loadLocal();
   const s = loaded ?? newState();
   game = new Game(s);
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
@@ -287,7 +293,7 @@ async function start() {
   });
 
   // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
-  const anyInput = () => game.noteInput();
+  const anyInput = () => { game.noteInput(); game.markActive(); };
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, anyInput, { capture: true, passive: true });
 
   // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
@@ -414,6 +420,8 @@ async function start() {
   // Simulation in Schritten von höchstens 1/60 s, aber genau so viel Zeit wie seit dem letzten Bild vergangen ist.
   // So läuft alles auch auf 120/144-Hz-Bildschirmen gleichmäßig (vorher: mal 0, mal 1 Schritt pro Bild = Ruckeln).
   const STEP = 1 / 60;
+  // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
+  const debug = debugAllowed() ? new DebugPanel(game) : null;
   let lastT = performance.now();
   let hudT = 0;
   function frame(t: number) {
@@ -421,7 +429,7 @@ async function start() {
     lastT = t;
     if (res.sample(dt)) fit();
     if (dt > 0.25) dt = 0.25;
-    if (dt > 0) {
+    if (dt > 0 && !debug?.run(dt)) {
       const steps = Math.min(8, Math.ceil(dt / STEP - 0.01));
       for (let i = 0; i < steps; i++) game.update(dt / steps);
     }
@@ -441,6 +449,9 @@ async function start() {
     b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
     $('stage').appendChild(b);
   });
+  // Ruhmeshalle aus dem Hauptmenü: öffnet, sobald Willkommens-/Update-Fenster zu sind
+  const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
+  if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
   Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel } });
 }

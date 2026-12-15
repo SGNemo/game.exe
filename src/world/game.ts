@@ -9,7 +9,7 @@ import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
-import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
+import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
@@ -28,7 +28,8 @@ import { FX, fxN } from './fx';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
-import { SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { Aoe } from './aoe';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
@@ -39,7 +40,7 @@ import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
-import { Rewards } from './rewards';
+import { Rewards, STALL_XP_AFTER } from './rewards';
 import { krumelName } from '../data/names';
 import { noteMoment } from '../data/recap';
 import { addFame } from '../data/fame';
@@ -179,6 +180,11 @@ export class Game {
   pegRows: Peg[][] = [];
   parts: Part[] = [];
   floaters: Floater[] = [];
+  /**
+   * Ohne Bildschirm (Bot/Turbo-Simulation, tools/turbo.ts): Schwebe-Texte, Kamera, Stimmen und reine Optik-Partikel
+   * werden übersprungen. Spiel-Logik bleibt gleich. Im Browser immer false.
+   */
+  headless = false;
   bolts: Bolt[] = [];
   lasers: { x: number; y: number; life: number; w0: number; w1: number; h1: number }[] = [];
   shake = 0;
@@ -473,6 +479,19 @@ export class Game {
   }
   /** Sekunden ohne jede Eingabe, bis der Kino-Modus (Kamera folgt Krümeln) startet; 0 = nie. */
   idleDelay = 20;
+  /** Runde 9: Sekunden seit der letzten echten Eingabe (für „AFK ist weniger wert“, data/afk.ts). */
+  afkT = 0;
+  /** Krümel-Kraft gerade (1 = jemand schaut zu, AFK_MULT = alle weg). */
+  get afkFactor() { return afkMult(this.afkT); }
+  /** Echte Eingabe (Maus, Taste, Klick): Krümel legen wieder los. */
+  markActive() {
+    if (this.afkT >= AFK_AFTER && this.krumel.length) {
+      const k = this.krumel[Math.floor(rnd() * this.krumel.length)];
+      this.float(k.x, k.y - 16, 'Du bist zurück! Alle wieder fleißig!', '#ffe08a', 8);
+      for (const q of this.krumel) if (q.mode !== 'sleep' && rnd() < 0.3) this.float(q.x, q.y - 12, '!', '#ffe08a', 6);
+    }
+    this.afkT = 0;
+  }
   /** Irgendeine Eingabe irgendwo (Maus, Taste, Upgrade-Kauf): Kino-Modus aus, Timer von vorn. Kamera-Fahrten laufen weiter. */
   noteInput() {
     this.idleT = Math.min(this.idleT, 0);
@@ -491,6 +510,7 @@ export class Game {
   /** Spieler hat etwas gemacht: Auto-Kamera aus. */
   userActed() {
     this.idleT = 0;
+    this.markActive();
     this.camGoal = null;
     if (this.follow) { this.follow = null; }
   }
@@ -636,7 +656,8 @@ export class Game {
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
     dist.fill(-1, 0, N);
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
-    const open = (ex: number, ey: number) => (ey === 0 ? f.isEntry(ex) : (() => { const i = (ey - 1) * W + ex; return !f.solid[i] && (f.hp[i] <= 0 || !f.built(i)); })());
+    const solid = f.solid, hp = f.hp;
+    const open = (ex: number, ey: number) => { if (ey === 0) return f.isEntry(ex); const i = (ey - 1) * W + ex; return !solid[i] && (hp[i] <= 0 || !f.built(i)); };
     const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
     const fromTop = k.y < -BLOCK / 2;
@@ -733,7 +754,7 @@ export class Game {
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
     const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
-    this.retargetBudget = 40;
+    this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
@@ -847,23 +868,35 @@ export class Game {
         k.y += (gy - k.y) * Math.min(1, dt * 12);
         k.bite = Math.max(0, k.bite - dt);
         k.t -= dt * this.tempo(k);
-        if (k.t <= 0) {
-          k.t = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4) * (KIND_BITE[k.kind] ?? 1);
+        // Grobe Schritte (Turbo-Sim, dt > 1/40 s): mehrere Bisse pro Schritt, Rest wird mitgenommen
+        // (+1/120 s je Biss = der mittlere Verlust, den das Spiel bei 60 Bildern/s hat). Im Browser genau wie bisher.
+        const coarse = dt > 1 / 40;
+        for (let nb = 0; k.t <= 0 && nb < (coarse ? 12 : 1); nb++) {
+          const iv = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4) * (KIND_BITE[k.kind] ?? 1);
+          k.t = coarse ? k.t + iv + this.tempo(k) / 120 : iv;
           k.bite = 0.14;
           k.hits++;
           this.bite(k);
+          if (!coarse || !k.mining || k.target < 0 || !f.isAlive(k.target)) break;
         }
+        if (k.t < -1) k.t = 0;
       } else {
-        const dx = gx - k.x, dy = gy - k.y;
-        const d = Math.hypot(dx, dy);
-        const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
-        if (d < 2.5 && k.target >= 0) {
-          if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; }
-          else k.pi++;
-        } else {
-          this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1) * this.kindSpeed(k), dt);
-          if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
-          else if (k.target >= 0 && k.y > 0 && k.kind !== 'geist') this.build.maybeBuild(k, dt);
+        // Laufen: im Browser ein Schritt; bei groben Schritten (Turbo-Sim) in 1/60-s-Teilen, damit Wegpunkte nicht bremsen
+        const n = dt > 1 / 40 ? Math.ceil(dt * 60) : 1, sub = dt / n;
+        for (let w = 0; w < n; w++) {
+          if (w > 0 && k.target >= 0) { gx = k.path[k.pi * 2]; gy = k.path[k.pi * 2 + 1]; if (gx === undefined) break; }
+          const dx = gx - k.x, dy = gy - k.y;
+          const d = Math.hypot(dx, dy);
+          const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
+          if (d < 2.5 && k.target >= 0) {
+            if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; break; }
+            else k.pi++;
+          } else {
+            this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1) * this.kindSpeed(k), sub);
+            if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
+            else if (k.target >= 0 && k.y > 0 && k.kind !== 'geist') this.build.maybeBuild(k, sub);
+          }
+          if (k.mining || k.target < 0 && d < 1) break;
         }
       }
       if (k.kind === 'wirbel') this.updateSpin(k, dt);
@@ -1227,7 +1260,11 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k);
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor;
+  }
+  /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“). */
+  private reachPower(k: Krumel) {
+    return this.power(k) / this.afkFactor;
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -1324,7 +1361,7 @@ export class Game {
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   private tooHard(i: number, k: Krumel) {
     const f = this.field;
-    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.power(k) * this.st.critMult * this.st.hardReach);
+    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.reachPower(k) * this.st.critMult * this.st.hardReach);
   }
   denyFx = new Map<number, number>();
   private denyMsgT = 0;
@@ -1533,8 +1570,8 @@ export class Game {
       this.ring(x, y, '#ffd166', 16);
       sfx('relic', 1.5);
     } else {
-      this.storeBall(value, x, y, oreName);
-      if (rnd() < st.extraBall) this.storeBall(value, x, y, oreName);
+      this.bundleBall(value, x, y, oreName);
+      if (rnd() < st.extraBall) this.bundleBall(value, x, y, oreName);
     }
     if (this.chainDepth < 60 && rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isMinable(j));
@@ -1625,7 +1662,10 @@ export class Game {
     const packsOn = isUnlocked(this.s, 'packs');
     const kp = packsOn ? kernStats(this.s).packsPerLayer : 0;
     // Gratis-Pack nur in neuem Gebiet (tiefer als der Rekord früherer Läufe), sonst Pack-Flut nach jedem Kernbruch
-    const gain = packsOn ? (this.field.depth0 >= this.s.kern.best ? 1 : 0) + kp : 0;
+    // Runde 9: Gebiets-Pack je PACK_METERS Meter statt je Ebene (die ersten Ebenen sind klein und kurz), Kern-Packs erst ab großen Ebenen
+    const f0 = this.field, newLand = f0.depth0 >= this.s.kern.best;
+    const meterPacks = newLand ? Math.floor((f0.depth0 + f0.span) / PACK_METERS) - Math.floor(f0.depth0 / PACK_METERS) : 0;
+    const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
     const f = this.field;
@@ -1666,6 +1706,19 @@ export class Game {
       st.value += value;
     }
     if (this.parts.length < FX.cap && rnd() < 0.5) {
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
+    }
+  }
+  /** Runde 9: BALL_BUNDLE abgebaute Blöcke ergeben zusammen eine Kugel (weniger Kugeln, jede mehr wert). */
+  private bundle = { n: 0, value: 0 };
+  bundleBall(value: number, x: number, y: number, ore?: string) {
+    const b = this.bundle;
+    b.n++;
+    b.value += value;
+    if (b.n >= BALL_BUNDLE) {
+      this.storeBall(b.value, x, y, ore);
+      b.n = 0; b.value = 0;
+    } else if (this.parts.length < FX.cap && rnd() < 0.5) {
       this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
     }
   }
@@ -1819,7 +1872,12 @@ export class Game {
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
-    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 9 : 7);
+    // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
+    if (b.kind !== 'mini' && this.inView(b.x, this.binTop, 30)) {
+      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 16 : 11);
+      this.sparkle(b.x, this.binTop - 4, big ? 5 : 2);
+    }
+    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 10 : 8);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
     if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
     if (b.kind === 'bounce' && !b.bounced) {
@@ -1958,6 +2016,7 @@ export class Game {
    * Schwebe-Text. Gleiche Texte dicht beieinander werden gebündelt („KRIT! ×4“) statt sich zu stapeln.
    */
   float(x: number, y: number, text: string, color: string, size: number) {
+    if (this.headless) return;
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
@@ -1972,6 +2031,7 @@ export class Game {
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
    */
   floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '') {
+    if (this.headless) return;
     const o = this.nearFloater(x, y, color, undefined, pre + suf);
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
@@ -2003,6 +2063,7 @@ export class Game {
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
     else this.stallT += dt;
     this.sinceBreak += dt;
+    if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {
@@ -2120,6 +2181,17 @@ export class Game {
 
     // Kino-Modus: erst bei echter Abwesenheit (idleDelay s ohne Maus/Taste/Klick) einem zufälligen Krümel folgen, alle 9 s wechseln
     this.idleT += dt;
+    const wasAfk = this.afkT >= AFK_AFTER;
+    this.afkT += dt;
+    if (this.afkT >= AFK_AFTER) {
+      // Runde 9: niemand schaut zu, die Krümel trödeln (sichtbar, damit ein stiller Zuschauer weiß: kurz die Maus bewegen)
+      if (!wasAfk) this.rewards.toast({ text: 'Deine Krümel trödeln', sub: 'Keiner schaut zu, also machen sie langsam. Beweg kurz die Maus, dann legen sie wieder los.', color: '#b8a8ff' });
+      if (this.krumel.length && rnd() < dt / 4) {
+        const k = this.krumel[Math.floor(rnd() * this.krumel.length)];
+        if (k.mode !== 'sleep') this.float(k.x, k.y - 12, rnd() < 0.5 ? 'gähn …' : 'z z z', '#b8a8ff', 6);
+      }
+    }
+    if (!this.headless) {
     if (this.watchBallsT > 0) {
       // eigene Kugeln fallen noch: aktiv. Erst wenn alle eingeworfen sind, läuft der Nachlauf ab.
       if (this.dropQueue <= 0) this.watchBallsT -= dt;
@@ -2158,6 +2230,7 @@ export class Game {
       this.camY += (sy - this.camY) * k;
     }
     this.clampCam();
+    }
 
     // Kugel-Trichter: wirft gesammelte Kugeln von selbst ein (Early Game: nur per Knopf)
     const every = this.st.plinko.autoDrop;
@@ -2190,18 +2263,19 @@ export class Game {
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
-    this.updateVoices(dt);
+    if (!this.headless) this.updateVoices(dt);
 
     for (const b of this.bombs) b.t -= dt;
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
     for (const b of ready) this.explode(b.i);
 
-    this.updateBalls(dt);
+    // Kugeln: bei groben Schritten (Turbo-Sim) in Teilschritten von höchstens 1/30 s, sonst fliegen sie durch die Nägel
+    { const n = Math.max(1, Math.ceil(dt * 30 - 1e-9)); for (let i = 0; i < n; i++) this.updateBalls(dt / n); }
     this.px.update(dt);
     this.luck.update(dt);
 
-    for (const p of this.parts) {
+    if (!this.headless) for (const p of this.parts) {
       p.life -= dt;
       if (p.k === 'home') {
         const t = 1 - p.life / p.max;
@@ -3108,8 +3182,13 @@ export class Game {
   }
 
   /** Fackeln am oberen Rand und an den Seiten des Feldes. */
+  private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
   torchSpots(): [number, number][] {
-    const f = this.field, out: [number, number][] = [];
+    const f = this.field, c = this.torchCache;
+    // zwischengespeichert, bis sich Feld, Fackeln oder Schacht ändern (wird pro Biss abgefragt)
+    if (c && c.f === f && c.arr === f.torches && c.n === f.torches.length && c.rows === f.rows && c.x0 === f.shaftX0 && c.x1 === f.shaftX1) return c.out;
+    const out: [number, number][] = [];
+    this.torchCache = { f, arr: f.torches, n: f.torches.length, rows: f.rows, x0: f.shaftX0, x1: f.shaftX1, out };
     out.push([f.shaftX0 + 5, GROUND_Y + 22], [f.shaftX1 - 5, GROUND_Y + 22], [f.shaftX0 + 5, -10], [f.shaftX1 - 5, -10]); // im Schacht
     for (const c of f.torches) { const [x, y] = f.center(c); out.push([x, y + 2]); } // von Krümeln aufgestellt
     for (let r = 6; r < f.rows; r += 8) { out.push([f.left - 6, r * BLOCK]); out.push([f.left + f.width + 6, r * BLOCK]); }
