@@ -35,7 +35,8 @@ const mem: Record<string, string> = {};
 (globalThis as any).window = globalThis;
 for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
-const { newState } = await import('../src/state');
+const { newState, serialize } = await import('../src/state');
+const { writeFileSync } = await import('node:fs');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
 const { openOnePack } = await import('../src/ui/packs');
@@ -45,6 +46,7 @@ const { ULTRAS } = await import('../src/data/treasure');
 const { rankUpgrades, nextCost, totalScore } = await import('../src/data/advisor');
 const { stuckHint } = await import('../src/data/hints');
 const { completion, completionParts } = await import('../src/data/completion');
+const { computeOffline } = await import('../src/state');
 const { checkAchievements } = await import('../src/data/achievements');
 
 type Game = InstanceType<typeof Game>;
@@ -64,6 +66,8 @@ interface Strat {
   kern: 'klug' | 'sofort' | 'tipp' | 'nie';
   kernTree: boolean;       // kauft Kern-Upgrades
   ultra: boolean;          // gibt Ultra-Punkte aus
+  /** Spiel-Sitzungen: so viele Sekunden aktiv, dann so lange weg (Spiel läuft weiter oder ist zu = offline) */
+  session?: { active: number; away: number; offline: boolean };
 }
 const KRUMEL_TAB = ['Krümel', 'Spezial-Krümel', 'Bauen', 'Monster', 'Klicken', 'Feld', 'Powerups'];
 const PLINKO_TAB = ['Nagelbrett', 'Glücksspiel'];
@@ -78,6 +82,9 @@ const STRATS: Record<string, Strat> = {
   nurkruemel: { desc: 'kauft nur im Krümel-Reiter', every: early(15, 120), clicks: early(1, 0), drop: true, packs: true, buy: { groups: KRUMEL_TAB }, kern: 'klug', kernTree: true, ultra: true },
   nurplinko: { desc: 'kauft nur Plinko-Upgrades (und Krümel nur, wenn nichts anderes geht)', every: early(15, 120), clicks: early(1, 0), drop: true, packs: true, buy: { groups: PLINKO_TAB }, kern: 'klug', kernTree: true, ultra: true },
   klicker: { desc: 'klickt ständig (6/s), schaut alle 10 s rein', every: () => 10, clicks: () => 6, drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true },
+  pendler: { desc: '30 Min aktiv (jede Minute), dann 2,5 h weg, Spiel läuft weiter', every: () => 60, clicks: () => 0, drop: true, packs: true, buy: 'billig', kern: 'klug', kernTree: true, ultra: true, session: { active: 1800, away: 9000, offline: false } },
+  oft: { desc: 'jede Stunde 10 Min reinschauen, Spiel läuft weiter', every: () => 60, clicks: () => 0, drop: true, packs: true, buy: 'billig', kern: 'klug', kernTree: true, ultra: true, session: { active: 600, away: 3000, offline: false } },
+  feierabend: { desc: '45 Min aktiv, dann 8 h zu (offline)', every: () => 60, clicks: () => 0, drop: true, packs: true, buy: 'billig', kern: 'klug', kernTree: true, ultra: true, session: { active: 2700, away: 28800, offline: true } },
   nopacks: { desc: 'öffnet nie Packs', every: early(15, 120), clicks: early(1, 0), drop: true, packs: false, buy: 'billig', kern: 'klug', kernTree: true, ultra: true },
 };
 const strat = STRATS[STRAT];
@@ -85,7 +92,33 @@ if (!strat) { console.error(`Unbekannte Strategie ${STRAT}. Möglich: ${Object.k
 
 // ---------- Spiel ----------
 const s: S = newState();
+// PACKSRC=1: zählt, woher Packs kommen (Aufrufer-Stelle), Ausgabe am Ende
+const packSrc: Record<string, number> = {};
+if (process.env.PACKSRC) {
+  let packs = s.packs;
+  Object.defineProperty(s, 'packs', {
+    get: () => packs, enumerable: true, configurable: true,
+    set: (v: number) => {
+      if (v > packs) {
+        const line = (new Error().stack || '').split('\n')[2] || '?';
+        const key = (line.match(/src\/[^)]+?:\d+/) || [line.trim()])[0];
+        packSrc[key] = (packSrc[key] || 0) + (v - packs);
+      }
+      packs = v;
+    },
+  });
+}
 const g: Game = new Game(s);
+const shardSrc: Record<string, number> = {};
+if (process.env.PACKSRC) {
+  const orig = g.addShards.bind(g);
+  (g as any).addShards = (n: number, ...rest: any[]) => {
+    const line = (new Error().stack || '').split('\n')[2] || '?';
+    const key = (line.match(/src\/[^)]+?:\d+/) || [line.trim()])[0];
+    shardSrc[key] = (shardSrc[key] || 0) + n / Math.max(1, (globalThis as any).__packCostNow || 1);
+    return orig(n, ...rest);
+  };
+}
 g.viewW = 1280; g.viewH = 800;
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
@@ -189,6 +222,7 @@ function kernbruch(why: string) {
   if (got <= 0) return;
   g.restartRun();
   res.kernAt.push(Math.round(t));
+  if (res.kernAt.length === 1) res.activeAt.k1 = Math.round(activeT);
   log(`*** KERNBRUCH #${s.kern.count} (${why}): +${got} Kernsplitter · Lauf ${fmtTime(lastKernT ? t - lastKernT : t)} · Rekord ${s.kern.best} m`);
   lastKernT = t;
 }
@@ -196,6 +230,8 @@ function kernbruch(why: string) {
 // ---------- Messen ----------
 interface Stuck { at: number; min: number; depth: number; layer: number; hardShare: number; ore: number; rate: number; hint: string; best: string }
 const res = {
+  activeAt: {} as Record<string, number>, // aktive Spielzeit (Sitzungen) bei Meilensteinen: 'k1' = 1. Kernbruch, 'p50' = 50 %
+  active: 0,
   strat: STRAT, seed: SEED, hours: HOURS,
   depthAt: {} as Record<number, number>,
   pctAt: {} as Record<number, number>,
@@ -237,6 +273,7 @@ function trackStall() {
     const r = rankUpgrades(s, totalScore).find(a => a.gain > 0);
     const st: Stuck = { at: Math.round(t), min: Math.round(min), depth: s.run.maxDepth, layer: g.field.layer, hardShare: +g.hardShare().toFixed(2), ore: s.ore, rate: s.oreRate, hint: h?.text ?? '-', best: r ? `${r.u.id} (${fmt(r.cost)})` : '-' };
     res.stucks.push(st);
+    if (process.env.SAVESTALL && st.hardShare < 0.5) writeFileSync(process.env.SAVESTALL, serialize(s));
     log(`!!! STILLSTAND seit ${st.min} min bei ${st.depth} m (Ebene ${st.layer + 1}), zu hart ${Math.round(st.hardShare * 100)} %, Erz ${fmt(st.ore)}, Rate ${fmt(st.rate)}/s, bestes ${st.best}`);
     log(`    Tipp im Spiel: ${st.hint}`);
   }
@@ -246,7 +283,7 @@ function trackStall() {
 function track() {
   for (const d of DEPTHS) if (res.depthAt[d] === undefined && Math.max(s.run.maxDepth, s.kern.best) >= d) res.depthAt[d] = Math.round(t);
   const pc = completion(s) * 100;
-  for (const p of [10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100]) if (res.pctAt[p] === undefined && pc >= p - 1e-9) { res.pctAt[p] = Math.round(t); log(`=== ${p} % Spielfortschritt`); }
+  for (const p of [10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100]) if (res.pctAt[p] === undefined && pc >= p - 1e-9) { res.pctAt[p] = Math.round(t); res.activeAt['p' + p] = Math.round(activeT); log(`=== ${p} % Spielfortschritt`); }
   const ph = P.phaseOf(s);
   if (ph !== lastPh) { lastPh = ph; log(`=== Phase: ${P.PHASES[ph].name}`); }
   if (g.field.layer !== lastLayer) {
@@ -254,6 +291,7 @@ function track() {
     if (process.env.DIAG) {
       const st: any = g.st;
       log(`    dmg ${fmt(st.dmg)} biss ${fmt(st.biteInterval)} krit ${fmt(st.critMult)} reach ${fmt(st.hardReach)} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} kern ${JSON.stringify(s.kern.ups)} zoo ${JSON.stringify(s.zoo.animals)}`);
+        log(`DIAG teile ${Object.entries(st.dmgParts).filter(([, v]) => Math.abs((v as number) - 1) > 0.01).map(([k, v]) => k + ' ' + fmt(v as number)).join(' · ')}`);
       log(`    ups ${Object.entries(s.upgrades).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join(' ')}`);
       log(`    cards ${Object.entries(s.cards).map(([k, v]) => k + ':' + v).join(' ')}`);
     }
@@ -263,13 +301,29 @@ const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt
 
 // ---------- Hauptschleife ----------
 const t0 = Date.now();
-let next = 0, clickAcc = 0;
+let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
+let away = false, lastDiag = 0;
 log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}`);
 try {
   while (t < HOURS * 3600) {
+    const S = strat.session;
+    if (S && !away && t >= sessStart + S.active) {
+      if (S.offline) {
+        // Spiel zu: Offline-Fortschritt wie beim Wiederkommen (main.ts applyOffline), Feld steht still
+        s.lastSave = 0;
+        const r = computeOffline(s, S.away * 1000, g.st.offlineCapH, g.st.offlineEff);
+        s.ore += r.ore; s.totals.ore += r.ore; s.run.ore += r.ore; s.shards += r.shards; s.packs += r.giftPacks;
+        log(`(offline ${fmtTime(S.away)}: +${fmt(r.ore)} Erz, +${r.giftPacks} Packs)`);
+        t += S.away; sessStart = t; next = t;
+        continue;
+      }
+      away = true; awayUntil = t + S.away;
+    }
+    if (away && t >= awayUntil) { away = false; sessStart = t; next = t; }
     g.update(DT);
     t += DT;
-    const cps = strat.clicks(t);
+    if (!away) activeT += DT;
+    const cps = away ? 0 : strat.clicks(t);
     if (cps > 0) {
       clickAcc += cps * DT;
       while (clickAcc >= 1) {
@@ -283,6 +337,7 @@ try {
       next = t + strat.every(t);
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
       checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
+      if (away) { next = t + 60; checkNumbers(); trackStall(); track(); continue; }
       let hint = stuckHint(s, g.st, g.stallInfo());
       if (strat.drop) g.dropAll();
       if (strat.packs === true) while (s.packs > 0) openOnePack(g);
@@ -316,6 +371,14 @@ try {
       trackStall();
       track();
       if (t - lastLog >= 3600) { lastLog = t; log(`-- ${line()}`); }
+      if (process.env.DIAG === '2' && t - lastDiag >= 60) {
+        lastDiag = t;
+        const st: any = g.st, f = g.field;
+        let over = 0, lv = 0;
+        for (const u of U.UPGRADES) { const l = s.upgrades[u.id] || 0; lv += l; over += Math.max(0, l - U.capOf(s, u)); }
+        const ex = g.exposed(); let bv = 0, hp = 0; for (const i of ex.slice(0, 50)) { bv += f.value(i); hp += f.maxHp[f.anchor(i)]; } bv /= Math.max(1, Math.min(50, ex.length)); hp /= Math.max(1, Math.min(50, ex.length));
+        log(`DIAG d${s.run.maxDepth} rate ${fmt(s.oreRate)} blockWert ${fmt(bv)} blockHP ${fmt(hp)} dmg ${fmt(st.dmg)} dps ${fmt(st.dps)} n ${g.krumel.length} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} lvls ${lv} über ${over} cards ${Object.values(s.cards).reduce((a: number, b: any) => a + b, 0)} lvl ${s.xp.lvl} balls ${g.balls.length} ultra ${JSON.stringify(s.ultraUps)} relics ${Object.values(s.relics).reduce((a: number, b: any) => a + b, 0)} zoo ${JSON.stringify(s.zoo.animals)}`);
+      }
       if (res.pctAt[100] !== undefined && !flag('full')) break;
       if (flag('stopkern') && s.kern.count > 0) break;
     }
@@ -323,6 +386,7 @@ try {
 } catch (e) {
   bug(`Absturz nach ${fmtTime(t)}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`);
 }
+res.active = Math.round(activeT);
 res.speed = Math.round(t / ((Date.now() - t0) / 1000));
 res.final = {
   t: Math.round(t), depth: s.run.maxDepth, best: Math.max(s.kern.best, s.totals.maxDepth), kern: s.kern.count, lvl: s.xp.lvl, packs: s.packsOpened,
@@ -331,5 +395,6 @@ res.final = {
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
+if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));

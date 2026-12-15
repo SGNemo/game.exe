@@ -71,11 +71,11 @@ describe('Meldungs-Spur', () => {
     g.rewards.onToast(t => got.push(t));
     g.scenery.update(0.1); // merkt sich den Start (kein Schriftzug beim Laden)
     expect(g.splash).toBeNull();
-    g.s.run.maxDepth = 5; // Pilzgarten: gleiche Zone, neue Höhlen-Art
+    g.s.run.maxDepth = 7; // Pilzgarten: gleiche Zone, neue Höhlen-Art
     g.scenery.update(0.1);
     expect(g.splash).toBeNull();
     expect(got.some(t => t.text.includes('Pilzgarten'))).toBe(true);
-    g.s.run.maxDepth = 8; // Lehmgrube: neue Zone
+    g.s.run.maxDepth = 12; // Lehmgrube: neue Zone
     g.scenery.update(0.1);
     expect(g.splash?.text).toBe('Lehmgrube');
     expect(got.some(t => t.text.includes('Lehmgrube'))).toBe(false);

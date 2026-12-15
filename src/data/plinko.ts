@@ -166,3 +166,12 @@ export function prizeFor(reels: Sym[]): { prize: Prize; tier: 0 | 1 | 2 | 3 } {
 /** Ein Dreh ohne Münze kostet so viel Erz (ca. 15 s Einkommen, mindestens 25). */
 export function spinCost(oreRate: number) { return Math.max(25, Math.ceil(oreRate * 15)); }
 export const MAX_TOKENS = 25;
+
+/**
+ * Splitter-Gewinn am Glücksautomaten. Balancing Runde 5: nicht mehr ein fester Anteil eines Packs
+ * (sonst gab der Automat im Mid Game Hunderte Packs, Bot: 512 Packs bis zum Kern), sondern Preis^0,75:
+ * am Anfang fast wie vorher, später ein immer kleinerer Teil eines Packs.
+ */
+export function slotShards(packCost: number, packFrac: number, mul: number): number {
+  return packFrac * Math.min(mul, 3) * Math.pow(10, 0.25) * Math.pow(Math.max(1, packCost), 0.75);
+}

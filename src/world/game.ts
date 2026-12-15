@@ -1598,7 +1598,8 @@ export class Game {
     // Runde 5: vor der Freischaltung "Packs" gibt es für eine Ebene noch kein Pack (der Start bleibt ruhig)
     const packsOn = isUnlocked(this.s, 'packs');
     const kp = packsOn ? kernStats(this.s).packsPerLayer : 0;
-    const gain = packsOn ? 1 + kp : 0;
+    // Gratis-Pack nur in neuem Gebiet (tiefer als der Rekord früherer Läufe), sonst Pack-Flut nach jedem Kernbruch
+    const gain = packsOn ? (this.field.depth0 >= this.s.kern.best ? 1 : 0) + kp : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
     const f = this.field;

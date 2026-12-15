@@ -58,7 +58,7 @@ describe('Szenerie', () => {
     for (let d = 1; d < 130; d++) expect(caveIndex(d)).toBeGreaterThanOrEqual(caveIndex(d - 1));
     expect(new Set(Array.from({ length: 130 }, (_, d) => caveIndex(d))).size).toBe(10);
     expect(caveAt(0).name).toBe('Wurzelwerk');
-    expect(caveAt(4).name).toBe('Pilzgarten');
+    expect(caveAt(6).name).toBe('Pilzgarten');
     expect(caveAt(140).name).toBe('Magmakammer');
     expect(caveAt(180).name).toBe('Aschefeld');
     expect(caveAt(220).name).toBe('Magmakammer');

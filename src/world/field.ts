@@ -90,12 +90,12 @@ export const VALUE_GROWTH = 1.03;
  * So kann die Stärke, die tiefere Upgrade-Stufen freischalten, nicht davonlaufen (vorher: Schneeball ab ~75 m).
  * Grenzen wie oreAt: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte, Obsidian, Magma.
  */
-export const HP_ZONE_DEPTH = [0, 6, 15, 40, 80, 130];
+export const HP_ZONE_DEPTH = [0, 10, 24, 40, 80, 130];
 export const HP_ZONE_GROWTH: number[] = (() => {
   const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
   if (env) return String(env).split(',').map(Number);
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.12, 1.14, 1.2, 1.3, 1.36, 1.36];
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.14, 1.16, 1.18, 1.22, 1.23, 1.24];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
@@ -117,8 +117,8 @@ export function valueAt(depth: number): number {
 }
 /** Gestein je Tiefe (die Erze kommen als Adern dazu). */
 export function oreAt(depth: number): Rock {
-  if (depth < 6) return 'dirt'; // Gras gibt es nur oben im Dorf
-  if (depth < 15) return 'loam';
+  if (depth < 10) return 'dirt'; // Gras gibt es nur oben im Dorf
+  if (depth < 24) return 'loam';
   if (depth < 40) return 'stone';
   if (depth < 80) return 'hardstone';
   if (depth < 130) return 'obsidian';

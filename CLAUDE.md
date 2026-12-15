@@ -50,7 +50,7 @@ Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
 | `npm test` | Unit-Tests (vitest) |
 | `npm run build` | Fertige Dateien nach `dist/` |
 | `npm run bot -- --strat=klug --hours=10 --out=verlauf.txt` | **Text-Simulation**: ein Bot spielt das echte Spiel ohne Grafik ca. 30–100× so schnell und schreibt einen lesbaren Verlauf (`--detail` zeigt jeden Kauf und Tipp, `--stopkern` endet nach dem 1. Kernbruch) |
-| `npm run bot:alle -- 10 2` | Alle 10 Spielweisen (klug, billig, zufall, geizig, faul, ahnungslos, nurkruemel, nurplinko, klicker, nopacks) parallel, Bericht nach `tools/bot-report.md`: Zeit bis 40 m / Kern / Kernbruch / 25–100 %, Stillstände, Bugs |
+| `npm run bot:alle -- 10 2` | Alle 13 Spielweisen (klug, billig, zufall, geizig, faul, ahnungslos, nurkruemel, nurplinko, klicker, nopacks und die Sitzungs-Spieler pendler, oft, feierabend mit „davon aktiv“) parallel, Bericht nach `tools/bot-report.md`: Zeit bis 40 m / Kern / Kernbruch / 25–100 %, Stillstände, Bugs |
 | `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | ältere Balancing-Simulation (Diagnose: HITPROF, DIAG) |
 | `python3 tools/make_sprites.py` | Alle Sprites neu erzeugen |
 
@@ -90,7 +90,9 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Nach größeren Änderungen den Bot laufen lassen (`npm run bot:alle`). Zahlen-Fragen an den Balancing-Thread.
 - Spielfortschritt („100 %“): `src/data/completion.ts`. Neuer Spielbereich = neuer Teil in `COMPLETION_PARTS`.
 - Nie festhängen: Kugel-Quelle (`springEvery`/`springValue` in `data/plinko.ts`, schneller bei Stillstand), Tipp „Warum geht's nicht weiter?“ (`data/hints.ts`, Anzeige `ui/hint.ts`), Berater für das beste Upgrade (`data/advisor.ts`, auch vom Bot genutzt).
-- Bot-Umgebung: `STEP`, `OVERCAP`, `HPZ=1.12,1.14,…` (Härte je Zone), `NOSPRING=1`, `DIAG=1` (Werte je Ebene).
+- Bot-Umgebung: `STEP`, `OVERCAP`, `HPZ=1.14,1.16,…` (Härte je Zone), `NOSPRING=1`, `DIAG=1` (Werte je Ebene), `DIAG=2` (jede Minute, inkl. Schaden-Faktoren `dmgParts`), `PACKSRC=1` (woher Packs und Splitter kommen).
+- Spielzeit-Modell (Person, Runde 5): ca. 12 h Gesamtzeit, davon nur 1–6 h aktiv, Rest idle. Weggehen wird belohnt. Wände ja, aber nie hart: über der Tiefen-Grenze (`levelCost`) kostet die erste Stufe ×`OVERCAP`, jede weitere zusätzlich ×Wachstum².
+- Größter Hebel gegen Explosionen: Erz darf nie im Überfluss sein. Neue Erz-Multiplikatoren sparsam, Gewinne mit festem Pack-Anteil (z. B. Glücksautomat) wachsen langsamer als der Pack-Preis (`slotShards`).
 
 ## Testen und Website
 

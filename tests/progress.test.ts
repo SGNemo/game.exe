@@ -88,7 +88,7 @@ describe('Balancing-Leitplanken', () => {
   it('unbegrenzte Multiplikator-Upgrades bleiben im Budget', () => {
     // Elastizität ln(Wirkung)/ln(Kostenwachstum) der wichtigsten unbegrenzten Multiplikatoren
     const e = (mult: number, id: string) => Math.log(mult) / Math.log(UPGRADES.find(u => u.id === id)!.growth);
-    const sum = e(1.25, 'teeth') + e(1.25, 'veins') + e(1.12, 'bins');
+    const sum = e(1.15, 'teeth') + e(1.15, 'veins') + e(1.3, 'bins');
     expect(sum).toBeLessThan(0.6);
   });
   it('Fundstücke wirken mit abnehmendem Ertrag (Level über Kopien-Schwellen)', () => {

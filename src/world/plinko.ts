@@ -2,7 +2,7 @@
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, rollReels, spinCost, type Prize, type Sym } from '../data/plinko';
+import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, rollReels, slotShards, spinCost, type Prize, type Sym } from '../data/plinko';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { currentPackCost } from '../stats';
@@ -208,7 +208,7 @@ export class PlinkoExtras {
       case 'none': return 'knapp daneben';
       case 'ore': { const v = oreFor(prize.secs); g.addOre(v, x, y, true); return `+${fmt(v)} Erz`; }
       case 'balls': { const n = Math.round(prize.n * Math.min(3, mul)); g.addToDrop(n, Math.max(1, this.avgBall) * mul); return `Kugelregen: ${n} Kugeln`; }
-      case 'shards': { const v = Math.max(1, Math.round(currentPackCost(s, g.st) * prize.packFrac * mul)); g.addShards(v, x, y); return `+${fmt(v)} Splitter`; }
+      case 'shards': { const v = Math.max(1, Math.round(slotShards(currentPackCost(s, g.st), prize.packFrac, mul))); g.addShards(v, x, y); return `+${fmt(v)} Splitter`; }
       case 'fever': {
         this.startFever(this.ps.feverDur * prize.frac, prize.mult);
         return `Kugel-Fieber ${Math.round(this.fever)} s`;

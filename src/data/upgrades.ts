@@ -41,17 +41,17 @@ const x = (v: number) => '×' + fmt(v);
 
 export const UPGRADES: UpgradeDef[] = [
   // Krümel
-  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.2, unlockOre: 0, depthStep: 1.5,
+  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.45, unlockOre: 0, depthStep: 1.5,
     effect: l => `+${l} Krümel im Schwarm` },
-  { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 3.2, unlockOre: 5,
-    effect: l => `Schaden ${x(Math.pow(1.25, l))}` },
-  { id: 'bite', name: 'Schnelle Bisse', group: 'Krümel', baseCost: 60, growth: 2.0, max: 20, unlockOre: 30,
+  { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 7.5, unlockOre: 5,
+    effect: l => `Schaden ${x(Math.pow(1.15, l))}` },
+  { id: 'bite', name: 'Schnelle Bisse', group: 'Krümel', baseCost: 60, growth: 3.2, max: 20, unlockOre: 30,
     effect: l => `Biss alle ${fmt(Math.max(0.2, Math.pow(0.92, l)))} s` },
   { id: 'rest', name: 'Kaffee', group: 'Krümel', baseCost: 100, growth: 2.3, max: 10, unlockOre: 60,
     effect: l => `Einnicken und Schlafen ${pct(1 - Math.pow(0.85, l))} kürzer` },
-  { id: 'pick', name: 'Spitzhacken', group: 'Krümel', baseCost: 5000, growth: 7, max: 10, unlockOre: 3000,
-    effect: l => `Krümel-Schaden ${x(Math.pow(1.6, l))}` },
-  { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 3.5, max: 8, unlockOre: 500,
+  { id: 'pick', name: 'Spitzhacken', group: 'Krümel', baseCost: 5000, growth: 40, max: 10, unlockOre: 3000,
+    effect: l => `Krümel-Schaden ${x(Math.pow(1.3, l))}` },
+  { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 7, max: 8, unlockOre: 500,
     effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
   // Dorf: Häuser (Betten) und Gebäude mit Funktion
   { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 1.75, max: 24, unlockOre: 0, depthStep: 4,
@@ -61,23 +61,23 @@ export const UPGRADES: UpgradeDef[] = [
   FLOOR_UPGRADE,
   { id: 'campfire', name: 'Lagerfeuer', group: 'Dorf', baseCost: 120, growth: 3, max: 8, unlockOre: 60,
     effect: l => l ? `nach dem Schlafen ${20 + 15 * l} s lang +50 % Tempo` : 'Krümel wärmen sich nach dem Schlafen auf' },
-  { id: 'tavern', name: 'Taverne', group: 'Dorf', baseCost: 400, growth: 3.4, max: 10, unlockOre: 200,
+  { id: 'tavern', name: 'Taverne', group: 'Dorf', baseCost: 400, growth: 6.5, max: 10, unlockOre: 200,
     effect: l => l ? `ausgeschlafene Krümel ${x(1 + 0.3 * l)} Schaden` : 'ausgeschlafene Krümel hauen fester zu' },
   { id: 'well', name: 'Brunnen', group: 'Dorf', baseCost: 250, growth: 3, max: 8, unlockOre: 150,
     effect: l => `Krümel ${pct(1 - Math.pow(0.8, l))} schneller ausgeschlafen` },
-  { id: 'smithy', name: 'Schmiede', group: 'Dorf', baseCost: 1500, growth: 4.5, max: 10, unlockOre: 800,
+  { id: 'smithy', name: 'Schmiede', group: 'Dorf', baseCost: 1500, growth: 8, max: 10, unlockOre: 800,
     effect: l => l ? `Schaden ${x(1 + 0.25 * l)}, schafft ${pct(0.3 * l)} härtere Blöcke` : 'schärft Werkzeug: härtere Blöcke abbaubar' },
-  { id: 'stall', name: 'Marktstand', group: 'Dorf', baseCost: 900, growth: 3.8, max: 10, unlockOre: 500,
+  { id: 'stall', name: 'Marktstand', group: 'Dorf', baseCost: 900, growth: 7, max: 10, unlockOre: 500,
     effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
   ...VILLAGE_UPGRADES,
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
-  { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 2.0, max: 20, unlockOre: 120,
+  { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 3.5, max: 20, unlockOre: 120,
     effect: l => `${pct(0.02 * l)} Chance auf Volltreffer` },
-  { id: 'critm', name: 'Volltreffer-Wucht', group: 'Krümel', baseCost: 400, growth: 3.0, unlockOre: 300,
+  { id: 'critm', name: 'Volltreffer-Wucht', group: 'Krümel', baseCost: 400, growth: 3.8, unlockOre: 300,
     effect: l => `Volltreffer machen ${x(2 + 0.5 * l)} Schaden` },
-  { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 6, unlockOre: 3000,
-    effect: l => `+${pct(0.01 * l)} Schaden je Krümel` },
+  { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 16, unlockOre: 3000,
+    effect: l => `+${pct(0.25 * l)} Schaden bei 100 Krümeln (wächst mit dem Schwarm)` },
   { id: 'brotzeit', name: 'Brotzeitdose', group: 'Krümel', baseCost: 180, growth: 2.2, max: 10, unlockOre: 100,
     effect: l => `Krümel arbeiten ${pct(0.25 * l)} länger, bevor sie müde werden` },
   { id: 'eifer', name: 'Eifer-Funke', group: 'Krümel', baseCost: 350, growth: 2.4, max: 12, unlockOre: 200,
@@ -94,8 +94,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'kletterschuh', name: 'Kletterschuhe', group: 'Krümel', baseCost: 150, growth: 2.3, max: 10, unlockOre: 80,
     effect: l => `Krümel klettern ${x(1 + 0.15 * l)} so schnell` },
   // Klicken (Runde 5): keine Klick-Upgrades mehr, Klicken markiert nur noch Blöcke (Markier-Fähnchen unter Bauen)
-  { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 3.4, unlockOre: 50,
-    effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
+  { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 7.5, unlockOre: 50,
+    effect: l => `Block-Wert ${x(Math.pow(1.15, l))}` },
   { id: 'oreveins', name: 'Mehr Erzadern', group: 'Feld', baseCost: 40, growth: 2.2, max: 15, unlockOre: 15,
     effect: l => `${x(1 + 0.3 * l)} so viele Erzadern im Feld` },
   { id: 'newore', name: 'Neue Erze', group: 'Feld', baseCost: 150, growth: 9, max: 5, unlockOre: 80,
@@ -161,19 +161,19 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'greifarm', name: 'Lange Arme', group: 'Spezial-Krümel', baseCost: 2500, growth: 3, max: 6, unlockOre: 0, needCard: 'glieder',
     effect: l => `der Gliedermann greift ${2 + l} Blöcke auf einmal` },
   // Nagelbrett
-  { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 2.6, max: 12, unlockOre: 150,
+  { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
     effect: l => `${8 + l} Reihen Nägel` },
-  { id: 'peghit', name: 'Bumper-Nägel', group: 'Nagelbrett', baseCost: 300, growth: 2.4, max: 25, unlockOre: 200,
-    effect: l => `jeder Nagel-Treffer +${pct(0.01 * l)} Kugel-Wert` },
-  { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 3.2, unlockOre: 60,
-    effect: l => `alle Fächer ${x(Math.pow(1.12, l))}` },
-  { id: 'edge', name: 'Rand-Jackpot', group: 'Nagelbrett', baseCost: 350, growth: 3.0, unlockOre: 250,
-    effect: l => `äußere Fächer ${x(1 + 0.5 * l)}` },
-  { id: 'goldpeg', name: 'Gold-Nägel', group: 'Nagelbrett', baseCost: 600, growth: 2.1, max: 12, unlockOre: 450,
+  { id: 'peghit', name: 'Bumper-Nägel', group: 'Nagelbrett', baseCost: 300, growth: 3, max: 10, unlockOre: 200,
+    effect: l => `jeder Nagel-Treffer +${pct(0.03 * l)} Kugel-Wert` },
+  { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 30, unlockOre: 60,
+    effect: l => `alle Fächer ${x(Math.pow(1.3, l))}` },
+  { id: 'edge', name: 'Rand-Jackpot', group: 'Nagelbrett', baseCost: 350, growth: 6, unlockOre: 250,
+    effect: l => `äußere Fächer ${x(1 + l)}` },
+  { id: 'goldpeg', name: 'Gold-Nägel', group: 'Nagelbrett', baseCost: 600, growth: 3, max: 6, unlockOre: 450,
     effect: l => `${l} Gold-Nägel verdoppeln Kugeln` },
-  { id: 'splitpeg', name: 'Teiler-Nägel', group: 'Nagelbrett', baseCost: 1200, growth: 2.3, max: 8, unlockOre: 900,
+  { id: 'splitpeg', name: 'Teiler-Nägel', group: 'Nagelbrett', baseCost: 1200, growth: 3, max: 5, unlockOre: 900,
     effect: l => `${l} Nägel teilen Kugeln in zwei` },
-  { id: 'extraball', name: 'Kugel-Regen', group: 'Nagelbrett', baseCost: 800, growth: 2, max: 10, unlockOre: 700,
+  { id: 'extraball', name: 'Kugel-Regen', group: 'Nagelbrett', baseCost: 800, growth: 3, max: 10, unlockOre: 700,
     effect: l => `${pct(0.05 * l)} Chance auf eine Extra-Kugel` },
   { id: 'shardbin', name: 'Splitter-Fächer', group: 'Nagelbrett', baseCost: 450, growth: 2.2, max: 9, unlockOre: 350,
     effect: l => `★-Fächer geben ${1 + l} Splitter (20 % Chance)` },
@@ -249,10 +249,14 @@ export function memOf(s: GameState, u: UpgradeDef): number {
  * darüber kostet ×OVERCAP extra. So gibt es nie eine harte Wand, an der man nichts mehr kaufen kann,
  * und tieferes Graben bleibt trotzdem der günstige Weg.
  */
-export const OVERCAP = Number((globalThis as { SIM_OVERCAP?: number }).SIM_OVERCAP) || 12;
+export const OVERCAP = Number((globalThis as { SIM_OVERCAP?: number }).SIM_OVERCAP) || 1000;
 export function levelCost(u: UpgradeDef, lvl: number, mult = 1, cap = Infinity, memLvl = 0): number {
   const c = upgradeCost(u, lvl, mult, memLvl);
-  return lvl >= cap ? c * Math.pow(OVERCAP, lvl - cap + 1) : c;
+  // Runde 5: über der Tiefen-Grenze kostet die erste Stufe ×OVERCAP, jede weitere zusätzlich ×Preis-Wachstum²
+  // (Wachstum quadriert = halbe Wirkung pro Erz). So gibt es nie eine harte Wand (Bot: Wand bei 99 m),
+  // aber das viele Erz im Mid Game kauft auch nicht alles weit über die Grenze (vorher Schaden ×20.000 in 6 Min).
+  if (lvl < cap) return c;
+  return c * OVERCAP * Math.pow(u.growth, 2 * (lvl - cap));
 }
 /** Liegt Stufe lvl über der Tiefen-Grenze? */
 export function isOverCap(lvl: number, cap: number) { return lvl >= cap; }
