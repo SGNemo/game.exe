@@ -13,7 +13,8 @@
     "check": "tsc --noEmit",
     "bot": "tsx tools/bot.ts",
     "bot:alle": "tsx tools/bot-all.ts",
-    "turbo": "tsx tools/turbo.ts"
+    "turbo": "tsx tools/turbo.ts",
+    "menudemo": "tsx tools/bot.ts --strat=klug --hours=2.5 --seed=3 --dt=0.2 --quiet --stopkern --menudemo"
   },
   "devDependencies": {
     "tsx": "^4.23.16",
