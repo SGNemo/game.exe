@@ -235,10 +235,15 @@ async function start() {
     if (down.moved) { game.pan(dx, dy); down.x = e.clientX; down.y = e.clientY; game.userActed(); }
   });
   canvas.addEventListener('pointerup', e => {
-    if (down && !down.moved) game.click(e.clientX, e.clientY);
+    if (down && !down.moved) {
+      if (e.button === 2 || game.markMode) game.mark(e.clientX, e.clientY);
+      else game.click(e.clientX, e.clientY);
+    }
     down = null;
     canvas.classList.remove('drag');
   });
+  canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
+  $('markbtn').addEventListener('click', () => { game.markMode = !game.markMode; $('markbtn').classList.toggle('on', game.markMode); });
   canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
@@ -301,6 +306,16 @@ async function start() {
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', !!game.follow);
+    // Materialien (Holz aus Bäumen, Glibber von Monstern)
+    const holz = s.mats.holz || 0, gl = s.mats.glibber || 0;
+    $('mats').hidden = !holz && !gl && !game.st.build.ladder;
+    $('mat-holz').hidden = !holz && !game.st.build.ladder;
+    $('mat-glibber').hidden = !gl;
+    txt('holz', fmt(holz));
+    txt('glibber', fmt(gl));
+    const mb = $('markbtn');
+    if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
+    if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }
     updateGoals(game);
     panel.update();
   }

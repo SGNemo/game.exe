@@ -6,6 +6,7 @@ import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
 import { aoeStats, type AoeStats } from './data/aoe';
+import { buildStats, type BuildStats } from './data/build';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
 
@@ -113,6 +114,7 @@ export interface Stats {
   offlineCapH: number;
   oreMult: number;
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
+  build: BuildStats;     // Holz, Leitern, Brücken, Trampoline, Markierungen, Feld-Struktur
   aoe: AoeStats;         // Flächen-Schaden: Beben, Bröckeln, Sternschnuppen, Bomben-Radius
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
@@ -230,8 +232,8 @@ export function computeStats(s: GameState): Stats {
     gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
     // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
-    fieldCols: Math.min(40, 20 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
-    fieldRows: Math.min(24, 10 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
+    fieldCols: Math.min(48, 20 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
+    fieldRows: Math.min(28, 10 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
     treasureChance: 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
@@ -262,6 +264,7 @@ export function computeStats(s: GameState): Stats {
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
     oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre,
     dps,
+    build: buildStats(L, s.run?.layers || 0),
     aoe: aoeStats(L),
     plinko: computePlinkoStats(s),
     village: vs,

@@ -34,6 +34,7 @@ export interface GameState {
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
+  mats: Record<string, number>; // Materialien: holz (Bäume), glibber (Monster); Kernbruch setzt zurück
 }
 
 export function newState(): GameState {
@@ -62,6 +63,7 @@ export function newState(): GameState {
     run: newRun(),
     goal: 0,
     phaseSeen: 0,
+    mats: {},
   };
 }
 
@@ -86,6 +88,7 @@ export function deserialize(raw: string): GameState | null {
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };
+    s.mats = { ...(data.mats || {}) };
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
