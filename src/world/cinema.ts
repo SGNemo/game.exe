@@ -69,7 +69,7 @@ export class Cinema {
     const vs = g.village.villagers.filter(v => !v.inside && !v.asleep);
     if (vs.length) {
       const v = vs[Math.floor(rnd() * vs.length)];
-      others.push({ kind: 'villager', pos: () => (g.village.villagers.includes(v) ? [v.x, GROUND_Y - 8] : null), z: 3, label: '', dur: CINE_SHOT_OTHER });
+      others.push({ kind: 'villager', pos: () => (g.village.villagers.includes(v) ? [v.x, GROUND_Y - 8] : null), z: 3, label: g.village.life.nameOf(v), dur: CINE_SHOT_OTHER });
     }
     // Ereignisse und Bosse sind selten und spannend: die bekommen Vorrang
     const hot = others.filter(o => (o.kind === 'event' || (o.kind === 'monster' && o.label)) && o.kind !== this.lastKind);

@@ -4,6 +4,8 @@ import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { FEST_FIRST, festGap, openJobs, possibleFests, type FestDef, type JobDef, type WorkAnim } from '../data/villagelife';
 import { sfx } from '../sfx';
 import { VILLAGE_LOG_WOOD } from '../data/build';
+import { BUILDINGS } from '../data/village';
+import { currentWish, favPlace, persona, villagerLine, PLACE_NAME, type Persona } from '../data/villagers';
 import { GROUND_Y } from './field';
 import { fxN } from './fx';
 import { daylight, dayPhase } from './sky';
@@ -28,8 +30,128 @@ export class VillageLife {
   private rockets: { x: number; y: number; vy: number; c: string; t: number }[] = [];
   private rocketT = 0;
   private wasNight = false;
+  /** Runde 12: Wesen je Bewohner-Nummer (fest je Spielstand) */
+  private people = new Map<number, Persona>();
+  private peopleSeed = -1;
+  /** gebaute Gebäude beim letzten Blick (für „Wunsch erfüllt!“) */
+  private built: Set<string> | null = null;
+  private builtT = 0;
+  /** Abstand bis zur nächsten Sprechblase mit Text irgendwo im Dorf */
+  private sayT = 20;
 
   constructor(private v: Village) {}
+
+  // ---------------- Runde 12: Namen, Wesen, Tagesablauf ----------------
+  /** Wesen eines Bewohners (null für Boten). */
+  who(p: Villager): Persona | null {
+    if (p.courier || p.id === undefined) return null;
+    const seed = this.g.s.nameSeed || 0;
+    if (seed !== this.peopleSeed) { this.people.clear(); this.peopleSeed = seed; }
+    let q = this.people.get(p.id);
+    if (!q) { q = persona(seed, p.id); this.people.set(p.id, q); }
+    return q;
+  }
+  /** Name eines Bewohners („Dorfkrümel“ für Boten). */
+  nameOf(p: Villager): string { return this.who(p)?.name ?? 'Bote'; }
+
+  /** Gibt es diese Art Ort im Dorf? (Bäume zählen in allen Sorten, der Schacht immer.) */
+  private hasPlace(kind: string): boolean {
+    if (kind === 'shaft') return true;
+    if (kind === 'tree') return this.v.props.some(q => q.kind.startsWith('tree'));
+    return this.v.props.some(q => q.kind === kind);
+  }
+  private placeX(kind: string, near: number): number | null {
+    if (kind === 'shaft') return (this.g.field.shaftX0 + this.g.field.shaftX1) / 2;
+    const ps = this.v.props.filter(q => kind === 'tree' ? q.kind.startsWith('tree') : q.kind === kind).sort((a, b) => Math.abs(a.x - near) - Math.abs(b.x - near));
+    return ps.length ? ps[0].x : null;
+  }
+  fav(p: Villager): string | null { const q = this.who(p); return q ? favPlace(q, k => this.hasPlace(k)) : null; }
+  favName(p: Villager): string { const f = this.fav(p); return f ? PLACE_NAME[f] ?? f : 'überall'; }
+  friendOf(p: Villager): Villager | undefined {
+    const q = this.who(p);
+    return q ? this.v.villagers.find(o => !o.courier && o.id === q.friend) : undefined;
+  }
+  wish(p: Villager): { id: string | null; text: string } | null {
+    const q = this.who(p);
+    return q ? currentWish(q, id => this.L(id) > 0) : null;
+  }
+  /** Ein Satz, passend zur Lage (wechselt etwa jede Minute). */
+  line(p: Villager): string {
+    const q = this.who(p);
+    if (!q) return '';
+    if (p.asleep) return 'Chrrr … zzz …';
+    if (this.fest) return 'Was für ein Fest!';
+    if (p.plan === 'eule') return 'Schlafen? Später.';
+    return villagerLine(q, Math.floor(this.g.time / 60), p.job?.id);
+  }
+
+  /** Tagesablauf ohne Job: Ziel-x oder null (dann geht es irgendwohin). Setzt p.plan für die Karte. */
+  idleTarget(p: Villager): number | null {
+    p.plan = undefined;
+    const q = this.who(p);
+    if (!q || p.job) return null;
+    const ph = dayPhase(this.g.time);
+    const r = rnd();
+    // abends: Feierabend am Lagerfeuer oder in der Taverne
+    if (ph >= 0.86 && r < 0.6) {
+      const k = this.hasPlace('campfire') ? 'campfire' : this.hasPlace('tavern') ? 'tavern' : null;
+      const x = k ? this.placeX(k, p.x) : null;
+      if (x != null) { p.plan = 'feierabend'; return x + (rnd() - 0.5) * 30; }
+    }
+    // mittags gern zum Freund
+    if (ph >= 0.6 && ph < 0.75 && r < 0.4) {
+      const f = this.friendOf(p);
+      if (f && f.inside <= 0 && !f.asleep) { p.plan = 'freund'; return f.x + (f.x > p.x ? -5 : 5); }
+    }
+    // sonst oft zum Lieblingsort
+    if (r < 0.45) {
+      const k = this.fav(p), x = k ? this.placeX(k, p.x) : null;
+      if (x != null) { p.plan = 'fav'; return x + (rnd() - 0.5) * 14; }
+    }
+    return null;
+  }
+
+  /** Kleiner Freudensprung mit Sternchen (Wunsch erfüllt, gegrüßt). */
+  cheer(p: Villager, text?: string) {
+    p.hop = 1.2;
+    for (let k = 0; k < 6; k++) this.v.parts.push({ x: p.x, y: -12, vx: (rnd() - 0.5) * 30, vy: -20 - rnd() * 20, life: 1, max: 1, kind: k % 2 ? 'star' : 'confetti', c: CONFETTI[k % CONFETTI.length] });
+    if (text) this.g.float(p.x, GROUND_Y - 16, text, '#ffe9c8', 6);
+  }
+
+  /** Klick „Hallo!“ auf der Karte: der Bewohner freut sich und sagt etwas. */
+  greet(p: Villager) {
+    if (p.asleep) { this.g.float(p.x, GROUND_Y - 16, 'zzz …', '#c8b0ff', 6); return; }
+    this.cheer(p, `${this.line(p)}`);
+  }
+
+  /** Runde 12: Wünsche, Sprüche, Hüpfer (nur Optik). */
+  private updatePeople(dt: number) {
+    for (const p of this.v.villagers) if (p.hop) p.hop = Math.max(0, p.hop - dt);
+    // Wunsch erfüllt? (einmal pro Sekunde nachsehen)
+    this.builtT -= dt;
+    if (this.builtT <= 0) {
+      this.builtT = 1;
+      const now = new Set(BUILDINGS.filter(b => this.L(b) > 0));
+      if (this.built) {
+        for (const b of now) if (!this.built.has(b)) {
+          for (const p of this.v.villagers) {
+            const q = this.who(p);
+            if (q && q.wishOrder.find(w => !this.built!.has(w)) === b && !p.asleep) this.cheer(p, 'Mein Wunsch! Juhu!');
+          }
+        }
+      }
+      this.built = now;
+    }
+    // ab und zu sagt jemand etwas (selten, kurz)
+    if (this.g.headless) return;
+    this.sayT -= dt;
+    if (this.sayT <= 0) {
+      this.sayT = 35 + rnd() * 50;
+      const awake = this.v.villagers.filter(p => !p.courier && p.inside <= 0 && !p.asleep);
+      const p = awake[Math.floor(rnd() * awake.length)];
+      if (p) this.g.float(p.x, GROUND_Y - 16, this.line(p), '#ffe9c8', 5);
+    }
+  }
 
   private get g() { return this.v.game; }
   private get T() { return this.g.s.village; }
@@ -110,9 +232,10 @@ export class VillageLife {
     const g = this.g, T = this.T;
     const d = daylight(dayPhase(g.time));
     this.night = d < 0.12;
-    // Morgens wachen die Schläfer nach und nach auf
+    this.updatePeople(dt);
+    // Morgens wachen die Schläfer nach und nach auf (Runde 12: Frühaufsteher ohne Job zuerst, Gemütliche zuletzt)
     if (!this.night) {
-      for (const p of this.v.villagers) if (p.asleep && rnd() < dt * (d > 0.5 ? 2 : 0.4)) {
+      for (const p of this.v.villagers) if (p.asleep && rnd() < dt * this.wakeRate(p, d)) {
         p.asleep = false; p.inside = 0; p.js = undefined; p.wait = rnd() * 2;
         if (rnd() < 0.15) g.float(p.x, GROUND_Y - 14, rnd() < 0.5 ? '*gähn*' : 'Guten Morgen!', '#ffe9c8', 5);
       }
@@ -176,9 +299,15 @@ export class VillageLife {
         if (arrived) { p.tx = p.x > 0 ? -this.v.half + 12 : this.v.half - 12; p.v = 7; }
         return true;
       }
+      // Runde 12: Nachteulen ohne Job bleiben am Anfang der Nacht noch am Feuer
+      if (!p.job && !p.asleep && this.who(p)?.trait.id === 'eule' && (dayPhase(this.g.time) >= 0.96 || dayPhase(this.g.time) < 0.05)) {
+        const x = this.placeX(this.hasPlace('campfire') ? 'campfire' : 'shaft', p.x);
+        if (x !== null && p.plan !== 'eule') { p.plan = 'eule'; p.js = undefined; p.tx = x + (rnd() - 0.5) * 24; }
+        return true;
+      }
       const hx = this.homeX(p);
       if (hx === null) return false;
-      if (p.js !== 'home') { p.js = 'home'; p.tx = hx; }
+      if (p.js !== 'home') { p.js = 'home'; p.tx = hx; p.plan = undefined; }
       else if (arrived) { p.asleep = true; p.inside = 1e9; p.carry = ''; }
       return true;
     }
@@ -220,6 +349,15 @@ export class VillageLife {
       return true;
     }
     return false;
+  }
+
+  /** Aufwach-Tempo am Morgen. Nur Bewohner ohne Job haben eigene Zeiten (Arbeit bleibt wie sie ist). */
+  private wakeRate(p: Villager, d: number): number {
+    const base = d > 0.5 ? 2 : 0.4;
+    const t = p.job ? undefined : this.who(p)?.trait.id;
+    if (t === 'frueh') return 3;
+    if (t === 'gemuetlich' || t === 'eule') return d > 0.8 ? 1.5 : 0.1;
+    return base;
   }
 
   private faceDir(j: JobDef, p: Villager): number {
@@ -285,6 +423,7 @@ export class VillageLife {
   /** Hüpfen beim Tanzen (Pixel nach oben). */
   lift(p: Villager): number {
     if (p.js === 'fest' && Math.abs(p.tx - p.x) < 1) return Math.round(Math.abs(Math.sin(p.phase * 7)) * 3);
+    if (p.hop) return Math.round(Math.abs(Math.sin(p.hop * 8)) * 4);
     return 0;
   }
 
@@ -369,7 +508,11 @@ export class VillageLife {
     if (p.js === 'work' && p.job) return VERB[p.job.work];
     if (p.js === 'carry' && p.carry) return `bringt ${CARRY_NAME[p.carry] ?? 'etwas'}`;
     if (p.js === 'go') return 'ist auf dem Weg';
-    return 'macht Pause';
+    if (p.plan === 'eule') return 'bleibt noch auf';
+    if (p.plan === 'feierabend') return 'macht Feierabend';
+    if (p.plan === 'freund') { const f = this.friendOf(p); return f ? `besucht ${this.nameOf(f)}` : 'besucht jemanden'; }
+    if (p.plan === 'fav') return Math.abs(p.tx - p.x) < 1 ? 'genießt den Lieblingsort' : 'geht zum Lieblingsort';
+    return Math.abs(p.tx - p.x) < 1 ? 'macht Pause' : 'bummelt herum';
   }
 
   /** Bewohner, die an diesem Ort arbeiten. */
