@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doKernbruch, KERN_DEPTH, startRun } from '../src/data/progress';
+import { doKernbruch, KERN_DEPTH, kernDepth, startRun } from '../src/data/progress';
 import { buyCheapestIn, isVisible, UPGRADE_BY_ID, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { AUTOMATIONS, automationOn, automationsOwned, checkUnlocks, groupUnlocked, isUnlocked, MEMORY_COST, nextAutomation, tailwind, TAILWIND_MAX, UNLOCKS } from '../src/data/unlocks';
 import { deserialize, newState, serialize } from '../src/state';
@@ -47,7 +47,7 @@ describe('Reset ohne Frust', () => {
     expect(automationsOwned(s)).toEqual([]);
     expect(nextAutomation(s)?.id).toBe(AUTOMATIONS[0].id);
     for (let n = 1; n <= 3; n++) {
-      s.run.maxDepth = KERN_DEPTH;
+      s.run.maxDepth = kernDepth(s);
       doKernbruch(s);
       expect(automationsOwned(s).length).toBe(n);
     }

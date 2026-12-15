@@ -3,7 +3,7 @@ import { fmt } from '../src/format';
 import { computeOffline, deserialize, newState, serialize } from '../src/state';
 import { bulkCost, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { CARDS, packCost, rollCard } from '../src/data/cards';
-import { computeStats } from '../src/stats';
+import { computeStats, ORE_EXP } from '../src/stats';
 import { BUILDINGS, NO_SLOT, SLOTS, VILLAGE_UPGRADES } from '../src/data/village';
 import { Field, hpAt, ORE_VALUE, valueAt } from '../src/world/field';
 
@@ -97,7 +97,7 @@ describe('Dorf', () => {
     expect(b.beds).toBe(4 * 4);
     expect(b.storeCap).toBe(a.storeCap * 2);
     expect(b.treasureChance).toBeCloseTo(a.treasureChance * 1.5);
-    expect(b.oreMult).toBeCloseTo(a.oreMult * 1.08);
+    expect(b.oreMult).toBeCloseTo(a.oreMult * Math.pow(1.08, ORE_EXP)); // Erz-Dämpfer
     expect(b.offlineCapH).toBe(a.offlineCapH + 2);
     expect(b.village.rushEvery).toBeGreaterThan(0);
     expect(b.village.packEveryMin).toBe(30);

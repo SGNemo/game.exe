@@ -57,12 +57,19 @@ export function newRun(): RunState { return { maxDepth: 0, ore: 0, sec: 0, layer
 /** Kernsplitter für einen Kernbruch: ab dem Kern, jeder Meter tiefer gibt spürbar mehr. */
 export function kernGain(s: GameState): number {
   const d = s.run.maxDepth;
-  if (d < KERN_DEPTH) return 0;
+  if (d < kernDepth(s)) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
   return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre).kern);
 }
-export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= KERN_DEPTH; }
+/**
+ * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 6 m tiefer
+ * (höchstens 30-mal). Vorher gab es nach dem ersten Kernbruch alle 30 Minuten einen neuen (Bot: 7 in 8 h),
+ * jetzt muss jeder Lauf ein Stück tiefer kommen.
+ */
+export const KERN_STEP = 6;
+export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(s.kern?.count || 0, 30); }
+export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 
 export interface KernUpDef { id: string; name: string; max?: number; cost: (l: number) => number; effect: (l: number) => string }
 const x = (v: number) => '×' + fmt(v);

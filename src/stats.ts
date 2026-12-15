@@ -203,7 +203,7 @@ export function computeStats(s: GameState): Stats {
   const uptime = 0.88 + 0.06 * bedShare;
   const dps = ((weighted * dmg * critAvg * (1 + (comboMult - 1) / 5) * (1 + (restedMult - 1) * 0.5 * bedShare)) / biteInterval) * uptime;
 
-  return {
+  const st: Stats = {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
@@ -302,6 +302,18 @@ export function computeStats(s: GameState): Stats {
     zoo: zs,
     expedition: expeditionStats(L),
   };
+  return dampOre(st);
+}
+
+/**
+ * Erz-Dämpfer (Balancing Runde 6): Wert × Erz × Fächer zusammen wirken nur hoch ORE_EXP.
+ * Viele kleine Erz-Boni multiplizieren sich sonst ab ca. 50 m zu ×1.000.000 in 25 Minuten.
+ */
+export const ORE_EXP = Number((globalThis as { SIM_OREEXP?: number }).SIM_OREEXP) || 0.7;
+function dampOre(st: Stats): Stats {
+  const p = st.valueMult * st.oreMult * st.binMult;
+  if (ORE_EXP < 1 && p > 1) st.oreMult *= Math.pow(p, ORE_EXP - 1);
+  return st;
 }
 
 export function currentPackCost(s: GameState, st: Stats): number {

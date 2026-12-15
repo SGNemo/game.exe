@@ -95,7 +95,7 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
   if (env) return String(env).split(',').map(Number);
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.14, 1.16, 1.18, 1.22, 1.23, 1.24];
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.14, 1.16, 1.18, 1.24, 1.245, 1.25];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
