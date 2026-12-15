@@ -42,6 +42,8 @@ export class PlinkoExtras {
   spin: Spin | null = null;
   /** gleitender Schnitt des Kugel-Werts (für Kugelregen-Gewinne) */
   avgBall = 1;
+  /** Neuer Lauf (Kernbruch): Durchschnittswert der Kugeln vergessen. */
+  resetRun() { this.avgBall = 1; }
   private coinFly: { x: number; y: number; t: number }[] = [];
   private lastReels: Sym[] = ['seven', 'seven', 'seven'];
 

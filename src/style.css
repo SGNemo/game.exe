@@ -280,6 +280,7 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 @keyframes kernglow { 50% { box-shadow: 0 0 14px #ff9a5a; } }
 .up.locked .ct { color: #8fd3ff; font-size: 11px; }
 .up.locked { opacity: .8; }
+.up.over .ct { color: #ffb36a; }
 /* ---------- Packs Runde 1: mehr Dopamin ---------- */
 .opening { position: relative; }
 .opening .dim { position: fixed; inset: 0; background: #05020c; opacity: 0; pointer-events: none; transition: opacity .35s; z-index: 0; }

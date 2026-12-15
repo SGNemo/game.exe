@@ -16,6 +16,8 @@ import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout'
 import { glow } from './glow';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { Aoe } from './aoe';
+import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
+import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
@@ -109,6 +111,7 @@ const ORE_COLOR: Record<string, string> = {
   stone: '#a9a6b8', copper: '#d99a6c', crystal: '#9ad7e0', stardust: '#b6a2e0',
   hardstone: '#8a7fa8', obsidian: '#6a4fa0', coin: '#ffd166',
   gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', laser: '#ff5ad8', treasure: '#f0d070', ultra: '#ffffff',
+  bernstein: '#ffb347', jade: '#5fd38a', saphir: '#5aa0ff', rubin: '#ff4f6d', leerkristall: '#b98cff', sonnenstein: '#ffd23f', rubble: '#b89a7a', crust: '#5a3a32',
 };
 const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
@@ -126,7 +129,7 @@ const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flowe
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock';
+export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock' | 'event';
 
 export class Game {
   st: Stats;
@@ -156,6 +159,8 @@ export class Game {
   scenery: Scenery = new Scenery(this);
   /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
   aoe: Aoe = new Aoe(this);
+  /** Zonen-Erz und Zonen-Ereignisse (Runde 3) */
+  zones: ZoneFx = new ZoneFx(this);
   /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
@@ -196,7 +201,7 @@ export class Game {
   constructor(public s: GameState) {
     this.st = computeStats(s);
     const f = s.field;
-    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances());
+    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
     this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
@@ -211,13 +216,17 @@ export class Game {
   /** Neuer Lauf nach dem Kernbruch: frisches Feld, Dorf und Krümel. Der Spielstand wurde schon zurückgesetzt. */
   restartRun() {
     this.st = computeStats(this.s);
-    this.field = new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances());
+    this.field = new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
     this.balls = [];
     this.dropQueue = 0;
     this.clearT = -1;
+    // Erz-Rate des alten Laufs vergessen (sonst zahlen Ziele, Automat und Zinsen im neuen Lauf mit alter Rate)
+    this.rateAcc.ore = 0; this.rateAcc.shards = 0; this.rateAcc.t = 0;
+    this.px.resetRun();
     this.bombs = [];
     this.monsters.reset();
+    this.zones.reset();
     this.denyFx.clear();
     this.dirty();
     this.village = new Village(this);
@@ -235,7 +244,7 @@ export class Game {
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees } };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees } };
   }
 
   refreshStats() {
@@ -251,7 +260,7 @@ export class Game {
     this.emit('stats');
   }
 
-  private dirty() { this.exposedCache = null; this.aliveCache = null; }
+  dirty() { this.exposedCache = null; this.aliveCache = null; }
 
   // ---------------- Aufbau von Brett und Kamera ----------------
   private layout() {
@@ -515,6 +524,7 @@ export class Game {
         if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; q[qt++] = ne; continue; }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
         if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
+        if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
         const i = (ny - 1) * W + nx;
         if (f.solid[i] || f.maxHp[f.anchor(i)] >= k.hardLimit) continue; // Fels oder schon gemerkt: zu hart
         found++;
@@ -580,7 +590,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult;
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
     this.retargetBudget = 40;
     let sleeping = 0;
     for (const k of this.krumel) if (k.mode === 'tobed' || k.mode === 'sleep') sleeping += k.weight;
@@ -1309,6 +1319,12 @@ export class Game {
       return;
     }
     value *= this.build.onBreak(i, x, y);
+    // Zonen (Runde 3): Erzriss, Geröll, Basalt-Kruste, Zonen-Erz
+    value *= this.zones.valueMult(i);
+    if (special === 'rubble') { value *= RUBBLE_VALUE; if (rnd() < 0.4) this.float(x, y - 8, 'GERÖLL ×' + RUBBLE_VALUE, '#e0c09a', 7); }
+    if (special === 'crust') { value *= CRUST_VALUE; this.float(x, y - 8, 'KRUSTE ×' + CRUST_VALUE, '#ff9a5a', 7); this.sparkle(x, y, 4); }
+    const zv = f.vein[f.anchor(i)];
+    if (zv && ZONE_BY_ORE[zv]) this.zones.onZoneOre(zv, x, y, giga);
     this.s.totals.blocks++;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, f.depth(i) + (giga ? 2 : 1));
@@ -1450,8 +1466,9 @@ export class Game {
 
   private nextField() {
     const f = this.field;
-    this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
+    this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(), undefined, this.st.layerSpan);
     this.denyFx.clear();
+    this.zones.onNewField();
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
     // Krümel aus dem alten Bau kommen per Schacht nach oben
@@ -1898,6 +1915,7 @@ export class Game {
     this.heroes.update(dt, this.s, this.villageHalf);
     this.scenery.update(dt);
     this.aoe.update(dt);
+    this.zones.update(dt);
     this.monsters.update(dt);
     this.zoo.update(dt);
     this.build.update(dt);
@@ -2025,6 +2043,7 @@ export class Game {
     this.scenery.renderFront(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
+    this.zones.render(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
 
     for (const k of this.krumel) {
@@ -2253,7 +2272,7 @@ export class Game {
     ctx.font = '6px Silkscreen, monospace';
     for (let r = 0; r < f.rows; r += 5) {
       ctx.fillStyle = '#6a4f92';
-      ctx.fillText(`${f.depth0 + r}m`, f.left - 12, r * BLOCK + BLOCK / 2);
+      ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
     const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
     const nGigaCrack = hasSheet('block_giga_crack') ? sheets.block_giga_crack.animations.crack?.frames.length ?? 3 : nCrack;
@@ -2294,7 +2313,8 @@ export class Game {
         if (f.anchor(i) !== i) continue;
         const gx = x + BLOCK / 2, gy = y + BLOCK / 2;
         const ore = f.ore(i);
-        if (hasSheet('block_giga')) drawSprite(ctx, 'block_giga', hasAnim('block_giga', ore) ? ore : 'stone', t, gx, gy);
+        if (hasAnim('zone_ore_giga', ore)) drawSprite(ctx, 'zone_ore_giga', ore, t, gx, gy);
+        else if (hasSheet('block_giga')) drawSprite(ctx, 'block_giga', hasAnim('block_giga', ore) ? ore : 'stone', t, gx, gy);
         else {
           drawSprite(ctx, 'block', this.blockAnim(i), t, gx, gy, { scale: 2 });
           ctx.strokeStyle = 'rgba(255,122,224,0.55)';
@@ -2327,7 +2347,13 @@ export class Game {
       // Treffer: der Block ruckt kurz (klingt mit dem weißen Blitz ab)
       const fl = f.flash[i];
       const bx = fl > 0 ? x + Math.sin(t * 85 + i) * fl * 1.3 : x, by = fl > 0 ? y + Math.cos(t * 67 + i) * fl * 0.7 : y;
-      drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
+      if (sp === 'rubble' || sp === 'crust') ZoneFx.drawBlock(ctx, sp, i, bx, by);
+      else if (!sp && hasAnim('zone_ore', anim)) {
+        // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
+        drawSprite(ctx, 'zone_ore', anim, t, bx, by, { flip: (hh & 64) > 0 });
+        const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
+        if (zc && Math.sin(t * 2.2 + i * 1.7) > 0.3) glows.push([x, y, zc, 9 + 3 * Math.sin(t * 3 + i)]);
+      } else drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
       if (rimOn) this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
@@ -2527,7 +2553,7 @@ export class Game {
     for (let r = 0; r < rows; r++)
       for (let col = 0; col < 8; col++) {
         const fr0 = r - SHAFT_ROWS;
-        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.depth0 + fr0);
+        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
         const h = (r * 7919 + col * 104729) >>> 0;
         // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
         const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');
@@ -2766,6 +2792,7 @@ export class Game {
     if (sp && sp !== 'cage' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
     const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
+    if (hasAnim('zone_ore', da)) return da;
     return hasAnim('block', da) ? da : ore;
   }
 
