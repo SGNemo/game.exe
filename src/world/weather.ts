@@ -34,6 +34,10 @@ export class Weather {
   wet = 0;
   /** Wind mit Richtung (−1..1): Stärke × Richtung, mit Böen */
   wind = 0.1;
+  /** Runde 11: aufsummierter Weg der dicken Wolken (px) */
+  private cloudX = 0;
+  /** träger Wind für die Wolken (hoch oben dreht der Wind langsamer) */
+  private cloudWind = 0.1;
   private windDir = 1;
   /** Helligkeit des letzten Blitzes (0..1, klingt schnell ab) */
   flash = 0;
@@ -100,6 +104,10 @@ export class Weather {
     const base = WIND_CALM + ((this.def.wind ?? WIND_CALM) - WIND_CALM) * this.k;
     const gust = 0.75 + 0.25 * Math.sin(g.time * 0.37) + 0.2 * Math.sin(g.time * 1.3 + 2) * Math.max(0, Math.sin(g.time * 0.11));
     this.wind += (this.windDir * base * gust - this.wind) * Math.min(1, dt * 0.8);
+    // Runde 11: Wolken-Versatz wird aufsummiert (statt Zeit × Wind): kein Springen, wenn Wind oder Richtung wechseln,
+    // Wolken werden langsam langsamer und drehen sanft um
+    this.cloudWind += (this.wind - this.cloudWind) * Math.min(1, dt * 0.12);
+    this.cloudX += dt * (this.cloudWind * 30 + (this.cloudWind >= 0 ? 3 : -3));
     // Gewitter: Blitze schlagen ein
     this.flash = Math.max(0, this.flash - dt * 3.5);
     for (const b of this.bolts) b.t += dt;
@@ -203,9 +211,8 @@ export class Weather {
     // dicke Wolken ziehen mit dem Wind über den Himmel (Regen, Sturm, Gewitter)
     if ((id === 'regen' || id === 'sturm' || id === 'gewitter') && hasSheet('sky_cloud')) {
       const n = FX.level === 'low' ? 4 : id === 'regen' ? 6 : 10, span = Math.max(1200, w + 400);
-      const speed = 18 + Math.abs(this.wind) * 70, dir = Math.sign(this.wind) || 1;
       for (let i = 0; i < n; i++) {
-        const x = ((hash(i + 30) * span + g.time * speed * dir * (0.7 + hash(i + 31) * 0.6) - g.camX * 0.15) % span + span) % span + x0 - 200;
+        const x = ((hash(i + 30) * span + this.cloudX * (0.75 + hash(i + 31) * 0.5) - g.camX * 0.15) % span + span) % span + x0 - 200;
         const y = GROUND_Y - 115 - hash(i + 32) * 120;
         if (y + 40 < top) continue;
         const lit = this.flash > 0 && id === 'gewitter' ? this.flash : 0;
