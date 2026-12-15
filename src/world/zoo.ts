@@ -43,6 +43,8 @@ export class Zoo {
   cages: Cage[] = [];
   private hoppers: Hopper[] = [];
   private pets: Pet[] = [];
+  /** Runde 11: wo die Tiere im Dorf gerade stehen (für den Kino-Modus). */
+  petSpots(): { x: number }[] { return this.pets; }
   private hearts: Heart[] = [];
   /** Runde 12: Noten über Lieblingstieren */
   private notes: { x: number; y: number; life: number }[] = [];
