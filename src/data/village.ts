@@ -20,7 +20,7 @@ export const VILLAGE_UPGRADES: UpgradeDef[] = [
     effect: l => `${['Hütten', 'Häuschen mit Dachboden', 'Fachwerkhäuser', 'Villen'][l]}: +${2 * l} Betten je Haus, Schlaf ${pct(1 - Math.pow(0.9, l))} kürzer` },
   { id: 'library', name: 'Bibliothek', group: 'Dorf', baseCost: 3000, growth: 3.2, max: 10, unlockOre: 1800,
     effect: l => `Fundstücke ${x(1 + 0.25 * l)} häufiger` },
-  { id: 'windmill', name: 'Windmühle', group: 'Dorf', baseCost: 5000, growth: 4.6, max: 8, unlockOre: 3500,
+  { id: 'windmill', name: 'Windmühle', group: 'Dorf', baseCost: 5000, growth: 7, max: 8, unlockOre: 3500,
     effect: l => `+${pct(0.01 * l)} Erz je Haus im Dorf` },
   { id: 'bank', name: 'Schatzkammer', group: 'Dorf', baseCost: 12000, growth: 4, max: 8, unlockOre: 8000,
     effect: l => `alle 60 s Zinsen: ${pct(0.01 * l)} deines Erzes (höchstens ${fmt(30 * l)} s Ertrag)` },

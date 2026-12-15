@@ -178,7 +178,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmg = tw * Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmgMult * zn.dmg;
+  const dmg = tw * Math.pow(1.15, L('teeth')) * Math.pow(1.3, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmgMult * zn.dmg;
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
@@ -223,12 +223,12 @@ export function computeStats(s: GameState): Stats {
     drumMult,
     drumR: 60 + 15 * L('trommelwirbel'),
     spuk: 0.4 * L('spuk'),
-    energyMult: 1 + 0.25 * L('brotzeit'),
+    energyMult: 0.7 * (1 + 0.25 * L('brotzeit')), // Runde 5: am Anfang öfter müde (Brotzeit hilft)
     eiferEvery: L('eifer') ? Math.max(3, 20 * Math.pow(0.85, L('eifer') - 1)) : 0,
     eiferDur: 5 + L('eifer'),
     rageMult: L('wut') ? 1.5 + 0.5 * L('wut') : 1,
     beds,
-    sleepMult: Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult,
+    sleepMult: 1.6 * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
     hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
@@ -239,7 +239,7 @@ export function computeStats(s: GameState): Stats {
     speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed,
     critChance,
     critMult,
-    valueMult: Math.pow(1.25, L('veins')) * (1 + SB.value),
+    valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
     goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
     coinChance: 0.004 + 0.008 * L('coinblk'),
@@ -252,7 +252,7 @@ export function computeStats(s: GameState): Stats {
     // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
     fieldCols: Math.min(48, 16 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
     fieldRows: Math.min(28, 8 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
-    layerSpan: Math.min(24, 10 + 7 * (s.run?.layers || 0)),
+    layerSpan: Math.min(12, 5 + 4 * (s.run?.layers || 0)), // Runde 5: 1 Meter = ca. 2 Reihen, Zonen dauern doppelt so lange
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
     treasureChance: !on('schaetze') ? 0 : 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),

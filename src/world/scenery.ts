@@ -38,28 +38,28 @@ export const CAVES: Biome[] = [
       { name: 'Wurzeln', hang: ['roots', 'roots_hang', 'vine', 'roots'], floor: ['mushroom', 'puddle'], wall: ['worm', 'roots'] },
       { name: 'Krabbelgang', hang: ['cobweb', 'roots_hang'], floor: ['bones', 'puddle', 'moss_patch'], wall: ['worm', 'worm'] },
     ] },
-  { rock: 'dirt', name: 'Pilzgarten', id: 'pilz', mid: 'pilz', from: 3, tint: '150,60,150', tintA: 0.16, particle: 'spore', pColor: '255,150,230', amb: ['firefly'],
+  { rock: 'dirt', name: 'Pilzgarten', id: 'pilz', mid: 'pilz', from: 5, tint: '150,60,150', tintA: 0.16, particle: 'spore', pColor: '255,150,230', amb: ['firefly'],
     themes: [
       { name: 'Pilznest', hang: ['roots', 'cobweb'], floor: ['mushroom', 'mushroom_glow', 'giant_shroom', 'moss_patch'], wall: ['worm'] },
       { name: 'Riesenpilze', hang: ['roots_hang', 'vine'], floor: ['giant_shroom', 'mushroom_big', 'mushroom_glow'], wall: ['roots'] },
     ] },
-  { rock: 'loam', name: 'Lehmgrube', id: 'loam', mid: 'lehm', from: 6, tint: '150,90,60', tintA: 0.18, particle: 'dust', pColor: '220,170,120', amb: [],
+  { rock: 'loam', name: 'Lehmgrube', id: 'loam', mid: 'lehm', from: 10, tint: '150,90,60', tintA: 0.18, particle: 'dust', pColor: '220,170,120', amb: [],
     themes: [
       { name: 'Alte Mine', hang: ['beam', 'lantern'], floor: ['rails', 'minecart', 'barrel_old', 'pickaxe', 'rails'], wall: ['beam', 'lantern'] },
       { name: 'Töpferhöhle', hang: ['roots', 'cobweb'], floor: ['clay_pot', 'candle', 'clay_pot'], wall: ['candle'] },
     ] },
-  { rock: 'loam', name: 'Knochenbett', id: 'knochen', mid: 'knochen', from: 10, tint: '170,150,120', tintA: 0.12, particle: 'dust', pColor: '230,220,190', amb: ['mist'],
+  { rock: 'loam', name: 'Knochenbett', id: 'knochen', mid: 'knochen', from: 17, tint: '170,150,120', tintA: 0.12, particle: 'dust', pColor: '230,220,190', amb: ['mist'],
     themes: [
       { name: 'Knochenfeld', hang: ['roots', 'cobweb'], floor: ['bones', 'skull', 'ribs', 'bones_pile'], wall: ['fossil_fish', 'fossil_shell'] },
       { name: 'Urtier', hang: ['cobweb'], floor: ['ribs', 'ribs', 'skull', 'candle'], wall: ['fossil_shell', 'fossil_fish'] },
     ] },
-  { rock: 'stone', name: 'Tropfsteinhöhle', id: 'stone', mid: 'tropf', from: 15, tint: '70,90,150', tintA: 0.18, particle: 'drip', pColor: '140,200,255', amb: ['mist'],
+  { rock: 'stone', name: 'Tropfsteinhöhle', id: 'stone', mid: 'tropf', from: 24, tint: '70,90,150', tintA: 0.18, particle: 'drip', pColor: '140,200,255', amb: ['mist'],
     themes: [
       { name: 'Tropfsteine', hang: ['stalactite', 'stalactite', 'drip'], floor: ['stalagmite', 'puddle', 'puddle'], wall: [] },
       { name: 'Spinnennest', hang: ['web_spider', 'cobweb'], floor: ['skull', 'bones', 'bones_pile'], wall: ['cobweb'] },
       { name: 'Verlassene Mine', hang: ['lantern', 'beam'], floor: ['rails', 'minecart', 'pickaxe'], wall: ['beam'] },
     ] },
-  { rock: 'stone', name: 'Glühwurm-See', id: 'see', mid: 'see', from: 27, tint: '40,150,150', tintA: 0.16, particle: 'drip', pColor: '150,255,235', amb: ['firefly', 'firefly', 'mist'],
+  { rock: 'stone', name: 'Glühwurm-See', id: 'see', mid: 'see', from: 32, tint: '40,150,150', tintA: 0.16, particle: 'drip', pColor: '150,255,235', amb: ['firefly', 'firefly', 'mist'],
     themes: [
       { name: 'Glühwürmchen-Grotte', hang: ['glowworms', 'glowworms', 'stalactite'], floor: ['mushroom_big', 'mushroom_glow', 'puddle', 'lily'], wall: ['crystal_small'] },
       { name: 'Seeufer', hang: ['glowworms', 'drip'], floor: ['lily', 'lily', 'puddle', 'moss_patch'], wall: [] },
