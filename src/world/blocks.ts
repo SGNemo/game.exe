@@ -75,14 +75,16 @@ export class BlockFx {
     else if (sp === 'zaeh') g.shake = Math.max(g.shake, 2);
     if (sp === 'tresor') {
       const s = g.s;
-      if (this.keys > 0 && this.toolT <= 0) s.gamble.keys = this.keys - 1;
+      // Balancing Runde 7: ein Pack nur, wenn ein Schlüssel verbraucht wurde. Im Werkzeug-Fieber (ohne Schlüssel)
+      // gab es sonst Hunderte Gratis-Packs (Bot: 386 bis 606 Packs aus Tresoren in 14 h).
+      const usedKey = this.keys > 0 && this.toolT <= 0;
+      if (usedKey) s.gamble.keys = this.keys - 1;
       const v = Math.max(s.oreRate, 2) * TRESOR_SECS;
       g.addOre(v, x, y, true);
-      s.packs += 1;
-      g.emitPack();
+      if (usedKey) { s.packs += 1; g.emitPack(); }
       g.confetti(x, y, 40);
       sfx('relic', 1.2);
-      g.rewards.toast({ text: 'Tresor geknackt!', sub: `+1 Booster-Pack · +${fmt(v)} Erz`, color: def.color });
+      g.rewards.toast({ text: 'Tresor geknackt!', sub: usedKey ? `+1 Booster-Pack · +${fmt(v)} Erz` : `+${fmt(v)} Erz`, color: def.color });
       this.sync();
     }
   }

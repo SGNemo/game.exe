@@ -82,7 +82,7 @@ export const KERN_UPS: KernUpDef[] = [
   { id: 'k_reach', name: 'Kern-Härte', max: 10, cost: l => Math.ceil(5 * Math.pow(1.9, l)), effect: l => `Krümel schaffen ${x(1 + 0.5 * l)} härtere Blöcke` },
   { id: 'k_shards', name: 'Kern-Splitter', max: 5, cost: l => Math.ceil(6 * Math.pow(2, l)), effect: l => `Pack-Splitter ${x(1 + 0.5 * l)}` },
   { id: 'k_buyer', name: 'Vorarbeiter', max: 5, cost: l => Math.ceil(10 * Math.pow(2.5, l)), effect: l => l ? `kauft alle ${autoBuyEvery(l)} s das günstigste Upgrade` : 'kauft Upgrades automatisch' },
-  { id: 'k_packs', name: 'Kern-Packs', max: 5, cost: l => Math.ceil(8 * Math.pow(2.2, l)), effect: l => `+${l} Pack pro geschaffter Ebene` },
+  { id: 'k_packs', name: 'Kern-Packs', max: 2, cost: l => Math.ceil(8 * Math.pow(2.2, l)), effect: l => `+${l} Pack pro geschaffter Ebene` },
   { id: 'k_gain', name: 'Tiefensinn', max: 10, cost: l => Math.ceil(12 * Math.pow(2, l)), effect: l => `Kernsplitter ${x(1 + 0.25 * l)}` },
 ];
 export const KERN_BY_ID: Record<string, KernUpDef> = Object.fromEntries(KERN_UPS.map(k => [k.id, k]));
@@ -119,7 +119,7 @@ export function kernStats(s: GameState): KernStats {
     startKrumel: 5 * K('k_start'),
     shardMult: 1 + 0.5 * K('k_shards'),
     autoBuyEvery: K('k_buyer') ? autoBuyEvery(K('k_buyer')) : 0,
-    packsPerLayer: K('k_packs'),
+    packsPerLayer: Math.min(2, K('k_packs')), // Runde 7: max 2 (alte Spielstände hatten bis 5)
     gainMult: 1 + 0.25 * K('k_gain'),
   };
 }
