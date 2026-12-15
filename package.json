@@ -14,6 +14,7 @@
     "bot": "tsx tools/bot.ts",
     "bot:alle": "tsx tools/bot-all.ts",
     "turbo": "tsx tools/turbo.ts",
+    "szenario": "tsx tools/szenario.ts",
     "menudemo": "tsx tools/bot.ts --strat=klug --hours=2.5 --seed=3 --dt=0.2 --quiet --stopkern --menudemo"
   },
   "devDependencies": {

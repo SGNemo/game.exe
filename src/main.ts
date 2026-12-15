@@ -509,7 +509,7 @@ async function start() {
   // So läuft alles auch auf 120/144-Hz-Bildschirmen gleichmäßig (vorher: mal 0, mal 1 Schritt pro Bild = Ruckeln).
   const STEP = 1 / 60;
   // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
-  const debug = debugAllowed() ? new DebugPanel(game) : null;
+  const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
   let lastT = performance.now();
   let hudT = 0;
   function frame(t: number) {
