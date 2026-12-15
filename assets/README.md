@@ -35,6 +35,26 @@ Alle Sprites sind 1:1-Pixel-PNGs mit Transparenz. Im Spiel ganzzahlig skalieren
 | rays.png | 48×48 | spin (Lichtstrahlen fürs Pack) |
 | pack.png | 32×44 | closed, shine, tear, open, opening |
 | card_frame.png / card_back.png | 40×56 | common, rare, epic, legendary / back |
+| krumel_geist/_frost/_trommler/_glueck/_wirbel/_schatz (+ _shiny) | 16×16 | wie krumel, dazu je eine Extra-Animation: phase, cast, drum, jackpot, spin, sniff |
+| fx_frost.png | 16×16 | ice (Eis-Overlay auf einem Block) |
+| peg.png (Runde 1) | 6×6 | zusätzlich gold, split, bumper, lucky, portal (4 Frames), multi, je mit _lit |
+| ball.png (Runde 1) | 8×8 | zusätzlich giant, rainbow (6 Frames), lucky |
+| slot_machine.png | 64×48 | idle, spin, win; Symbolfenster mittig bei x = 15 / 29 / 43, y = 21 (vom Frame-Ursprung oben links) |
+| slot_symbols.png | 12×12 | ore, shard, ball, clover, star, seven |
+| bin_fire.png / bin_jackpot.png | 16×16 | burn / glow |
+| env.png (Runde 1) | 32×32 | library, storehouse, bakery, windmill (+ windmill_blades, 4 Frames, an dieselbe Stelle), bank, cardshop, observatory, belltower (+ belltower_ring, 4 Frames), steam; alle Gebäude auch _dark |
+| env_tall.png | 32×48 | house_a_2 … house_c_3 (Ausbaustufen 2 und 3, Fachwerk), je _dark; unten bündig |
+| villager.png | 12×12 | idle, walk, idle_b, walk_b, idle_c, walk_c |
+| firefly.png | 4×4 | glow |
+| ore.png (Runde 1) | 8×8 | zusätzlich bread |
+| pack.png (Runde 1) | 32×44 | alle Animationen auch als _gold, _holo, _moon (Pack-Sorten) |
+| card_holo.png | 40×56 | holo (6 Frames, Regenbogen-Folie als Overlay) |
+| sparkle.png | 8×8 | twinkle (6 Frames), star |
+| cave_deco.png (Runde 1) | 16×16 | zusätzlich lantern, gems_teal, gems_pink, stalactite, vine, minecart, rails, skull, glowworms, fossil_shell, crystal_big, barrel_old, mushroom_big, candle, web_spider, gold_vein |
+| flora.png | 16×16 | tuft, tuft_tall, flower_pink, flower_gold, flower_blue, rock, bush, shroom_red, reeds, clover_patch (Oberfläche, unten bündig) |
+
+Jedes Sheet aus `sprites.json` lädt das Spiel automatisch (`hasSheet` / `hasAnim` prüfen).
+Neue Sprites der Iterationsrunde 1 stehen in `tools/sprites_round1.py`.
 
 Die Grafik wird per Skript erzeugt: `python3 tools/make_sprites.py`
 (braucht Pillow). Die animierte Stilprobe baut `python3 tools/build_preview.py`
