@@ -1,9 +1,9 @@
 // Vorfreude-Kasten (Runde 7) unter der Ziel-Leiste: was das nächste Level bringt und was als Nächstes
 // freigeschaltet wird. Zwei kurze Zeilen; der volle Text steht im Tooltip. Zahlen aus data/preview.ts.
+import { oreTxt } from '../coins';
 import { nextLevelPreview, unlockSoon, type LevelPreview } from '../data/preview';
 import { xpNeed } from '../data/rewards';
 import { hasAnim, spriteCanvas } from '../assets';
-import { fmt } from '../format';
 import type { Game } from '../world/game';
 
 /** Ab so viel Anteil an der XP-Leiste glänzt die Level-Zeile („gleich!“). */
@@ -67,8 +67,8 @@ export class PeekBox {
       lvTip += `\nNeu im Laden ab Level ${later.lvl}: ${lt}`;
     }
     const left = Math.max(0, xpNeed(s.xp.lvl) - s.xp.xp);
-    if (!lvText) lvText = `noch ${fmt(Math.ceil(left))} XP`;
-    lvTip += `\nNoch ${fmt(Math.ceil(left))} XP bis Level ${next.lvl}.`;
+    if (!lvText) lvText = `noch ${oreTxt(Math.ceil(left), 'XP')}`;
+    lvTip += `\nNoch ${oreTxt(Math.ceil(left), 'XP')} bis Level ${next.lvl}.`;
     const un = unlockSoon(s);
     const key = `${lvLabel}|${lvText}|${un?.name}|${un?.text}|${un ? Math.round(un.prog * 50) : -1}`;
     if (key === this.last) return;

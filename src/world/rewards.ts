@@ -1,6 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import {
   addXp, blockXp, krumelLevel, krumelLvlMult, krumelXpFor, levelPacks, POWER_BY_ID, POWERS, powerValue, RANKS, rankOf,
@@ -231,7 +232,7 @@ export class Rewards {
     if (packs) g.emitPack();
     g.luck.onLevelUp();
     const news = shopNews(s, lvl);
-    const sub = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : (news.length ? 'Neu im Laden!' : `nächstes Level bei ${fmt(xpNeed(lvl))} XP`);
+    const sub = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : (news.length ? 'Neu im Laden!' : `nächstes Level bei ${oreTxt(xpNeed(lvl), 'XP')}`);
     g.banner = { text: `LEVEL ${lvl}!`, sub, life: 3.2, color: '#7aff9a' };
     if (news.length) this.toast({ text: 'Neu im Laden', sub: news.slice(0, 4).join(' · ') + (news.length > 4 ? ` · +${news.length - 4}` : ''), color: '#ffd36a', icon: 'feat' });
     const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH / 2);
@@ -409,7 +410,7 @@ export class Rewards {
         if (have < 0 && idx > 0 && s.totals.playSec > 60) { /* alter Spielstand: nur die letzte Stufe feiern */ }
         const bonus = xpNeed(s.xp.lvl) * 0.06;
         this.pendingXp += bonus;
-        this.toast({ text: ft.text(ft.steps[idx]), sub: `Meilenstein · +${fmt(bonus)} XP`, color: '#ffe08a', icon: 'feat' });
+        this.toast({ text: ft.text(ft.steps[idx]), sub: `Meilenstein · +${oreTxt(bonus, 'XP')}`, color: '#ffe08a', icon: 'feat' });
         const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH * 0.3);
         g.confetti(cx, cy, 30);
         sfx('win', 1.2);

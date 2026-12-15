@@ -1,6 +1,9 @@
 // Zahlen hübsch kurz: 1.234 -> "1,23K", riesige Zahlen mit Exponent.
 const SUFFIXES = ['', 'K', 'Mio', 'Mrd', 'Bio', 'Brd', 'Tri', 'Trd', 'Qua', 'Qud', 'Qui', 'Qid'];
 
+/** Namen der Münzstufen (je ×1 Mio), gleiche Reihenfolge wie COIN_TIERS in coins.ts */
+export const TIER_NAMES = ['Erz', 'Bronze', 'Silber', 'Gold', 'Platin', 'Smaragd', 'Rubin', 'Saphir', 'Amethyst', 'Kristall', 'Sternen', 'Kosmos'];
+
 export function fmt(n: number): string {
   if (!isFinite(n)) return '∞';
   if (n < 0) return '-' + fmt(-n);
@@ -11,8 +14,11 @@ export function fmt(n: number): string {
     const v = n / Math.pow(1000, tier);
     return trimDec(v, v < 10 ? 2 : v < 100 ? 1 : 0) + SUFFIXES[tier];
   }
-  const exp = Math.floor(Math.log10(n));
-  return trimDec(n / Math.pow(10, exp), 2) + 'e' + exp;
+  // jenseits der Kürzel: Münzstufen-Namen (je ×1 Mio) statt „3,29e63“
+  const t = Math.min(TIER_NAMES.length - 1, Math.floor(Math.log10(n) / 6 + 1e-9));
+  const v = n / Math.pow(1e6, t);
+  if (v >= 1e6) { const exp = Math.floor(Math.log10(n)); return trimDec(n / Math.pow(10, exp), 2) + 'e' + exp; }
+  return fmt(v) + ' ' + TIER_NAMES[t];
 }
 
 function trimDec(v: number, d: number): string {

@@ -2,6 +2,7 @@
 // Ablauf beim Öffnen: Pack fällt groß ins Bild -> man reißt es auf (wischen oder tippen, sonst reißt es von selbst)
 // -> Lasche fliegt weg, Licht schießt raus -> Karten fliegen einzeln heraus und landen verdeckt
 // -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
+import { numHtml } from './coinart';
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
 import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
@@ -365,7 +366,7 @@ export function openPackMenu(game: Game) {
       <div>
         <div style="font-size:1.4em"><b>${s.packs}</b> ${s.packs === 1 ? 'Pack' : 'Packs'} bereit</div>
         <div class="row" style="margin:6px 0"><span class="bar"><i style="width:${Math.min(100, (have / cost) * 100)}%"></i></span>
-        <span style="color:var(--shard)">${fmt(have)} / ${fmt(cost)} bis zum nächsten</span></div>
+        <span style="color:var(--shard)">${numHtml(have)} / ${numHtml(cost)} bis zum nächsten</span></div>
         <div class="row">
           <button class="primary" id="p-open" ${s.packs ? '' : 'disabled'}>Öffnen</button>
           ${s.packs > 1 ? `<button id="p-all">Alle öffnen (${Math.min(s.packs, 50)})</button>` : ''}

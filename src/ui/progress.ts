@@ -1,4 +1,6 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
+import { numHtml } from './coinart';
+import { oreTxt } from '../coins';
 import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, KERN_BY_ID, KERN_UPS, kernGain, kernUpOpen, phaseOf, PHASES } from '../data/progress';
 import { bindMeisterSection, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
@@ -45,7 +47,9 @@ export function updateGoals(game: Game) {
   const can = canKernbruch(s);
   kb.hidden = !can && s.kern.count === 0;
   kb.classList.toggle('ready', can);
-  $('kerncount').textContent = can ? '+' + fmt(kernGain(s)) : fmt(s.kern.shards);
+  const kc = can ? '+' + numHtml(kernGain(s)) : numHtml(s.kern.shards);
+  const kce = $('kerncount');
+  if (kce.dataset.h !== kc) { kce.dataset.h = kc; kce.innerHTML = kc; }
 }
 
 function showPhaseIntro(ph: number) {
@@ -69,7 +73,7 @@ export function openKernMenu(game: Game): HTMLElement {
   const autoRow = (a: (typeof AUTOMATIONS)[number]) => {
     const l = autoLevel(s, a.id), c = autoUpCost(s, a.id), col = AUTO_TIER_COLORS[l - 1];
     const up = l >= AUTO_MAX ? '<button class="al-up max" disabled>MAX</button>'
-      : `<button class="al-up" data-autoup="${a.id}" ${s.kern.shards < c ? 'disabled' : ''} title="Stufe ${l + 1}: ${esc(autoLevelText(a, l + 1))}">↑ ${fmt(c)} ✧</button>`;
+      : `<button class="al-up" data-autoup="${a.id}" ${s.kern.shards < c ? 'disabled' : ''} title="Stufe ${l + 1}: ${esc(autoLevelText(a, l + 1))}">↑ ${numHtml(c)} ✧</button>`;
     return `<label class="auto"><input type="checkbox" data-auto="${a.id}" ${s.autoOff[a.id] ? '' : 'checked'}>
       <span class="al-tier" data-tier="${l}" style="border-color:${col};color:${col}">${l}/${AUTO_MAX} ${esc(AUTO_TIERS[l - 1])}</span>
       <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}<small>${esc(autoLevelText(a, l))}</small></span>${up}</label>`;
@@ -80,7 +84,7 @@ export function openKernMenu(game: Game): HTMLElement {
   const p = openModal(`
     <h2 style="color:#ff9a5a">Kernbruch</h2>
     <p>${can
-      ? `Du hast den Kern erreicht (${s.run.maxDepth} m). Ein Kernbruch gibt dir <b style="color:#ff9a5a">${fmt(gain)} Kernsplitter</b>. Je tiefer du vorher gräbst, desto mehr gibt es.`
+      ? `Du hast den Kern erreicht (${s.run.maxDepth} m). Ein Kernbruch gibt dir <b style="color:#ff9a5a">${oreTxt(gain, 'Kernsplitter')}</b>. Je tiefer du vorher gräbst, desto mehr gibt es.`
       : `Erreiche ${kernDepth(s)} m Tiefe, dann kannst du den Kern brechen. Dein tiefster Punkt in diesem Lauf: ${s.run.maxDepth} m.`}</p>
     <p>Beim Kernbruch starten Erz, Erz-Upgrades, Dorf und Feld neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter, Packs, Level, Krümel-Erfahrung und alles Freigeschaltete bleiben.</b></p>
     <ul class="kernperks">
@@ -93,7 +97,7 @@ export function openKernMenu(game: Game): HTMLElement {
       ${isUnlocked(s, 'ruhm') ? '<button id="kb-fame">Ruhmeshalle</button>' : ''}</div>
     ${chalSectionHtml(game)}
     ${chronicleHtml(s)}
-    <h3>Kern-Baum <span style="color:#ff9a5a">· ${fmt(s.kern.shards)} Kernsplitter</span></h3>
+    <h3>Kern-Baum <span style="color:#ff9a5a">· ${oreTxt(s.kern.shards, 'Kernsplitter')}</span></h3>
     <p style="color:var(--dim)">Kern-Upgrades bleiben für immer. Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</p>
     <div class="cards" id="kernups"></div>
     ${s.kern.count > 0 ? `<h3>Tiefer Kern <span style="color:#ff9ad8">· Stufe 2 des Kern-Baums</span> <span style="color:var(--dim)">· ab dem 3. Kernbruch</span></h3>
@@ -113,7 +117,7 @@ export function openKernMenu(game: Game): HTMLElement {
     el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl + (u.max ? '/' + u.max : '') : ''}</span><span class="cn">${esc(u.name)}</span>
       <span class="ce">${esc(lvl ? u.effect(lvl) : u.effect(1))}${max || !lvl ? '' : ` → ${esc(u.effect(lvl + 1))}`}</span>
       ${need ? `<span class="ck-need">${esc(need)}</span>` : ''}
-      <button ${max || !open || s.kern.shards < cost ? 'disabled' : ''}>${max ? 'MAX' : `${fmt(cost)} Kernsplitter`}</button>`;
+      <button ${max || !open || s.kern.shards < cost ? 'disabled' : ''}>${max ? 'MAX' : `${oreTxt(cost, 'Kernsplitter')}`}</button>`;
     el.querySelector('button')!.addEventListener('click', () => {
       if (s.kern.shards < cost || max || !kernUpOpen(s, u)) return;
       s.kern.shards -= cost;
@@ -169,7 +173,7 @@ export function openKernMenu(game: Game): HTMLElement {
     game.restartRun();
     sfx('ultra');
     const fresh = AUTOMATIONS[s.kern.count - 1];
-    game.banner = { text: 'KERNBRUCH!', sub: `+${fmt(got)} Kernsplitter · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
+    game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
     // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
     const rc = s.kern.hist?.[s.kern.hist.length - 1];
     if (rc) openRecap(game, rc, true, () => openKernMenu(game));
