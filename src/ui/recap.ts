@@ -3,8 +3,7 @@
 // Daten: data/recap.ts. Symbole: Sheet 'recap_icons' (Grafik-Thread), sonst kleine Text-Zeichen.
 import { hasAnim, hasSheet, spriteCanvas } from '../assets';
 import { workerSheet } from '../data/cards';
-import { FAME_REASONS } from '../data/fame';
-import { krumelName } from '../data/names';
+import { displayName, FAME_REASONS, honoredInRun } from '../data/fame';
 import { fmtDur, fmtShort, RECORDS, type Recap, type RecordId } from '../data/recap';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -106,6 +105,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
         <div class="rc-hero"></div>
         <div class="rc-moments"><h3>Beste Momente</h3><ol></ol></div>
       </div>
+      <div class="rc-honor-slot"></div>
       ${fresh ? '<div class="rc-keep"><h3>Das bleibt für immer</h3><div class="rc-chips"></div></div>' : ''}
       <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? 'Weiter zum Kern-Baum' : 'Schließen'}</button></div>
     </div>`, true, after);
@@ -114,6 +114,9 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   if (hasAnim('recap_ribbon', 'ribbon')) { const rb = loopCanvas('recap_ribbon', 'shine', 4); rb.className = 'rc-ribbon'; tw.prepend(rb); }
   if (fresh && hasAnim('recap_core', 'spin')) { const cc = loopCanvas('recap_core', 'spin', 2); cc.className = 'rc-core'; tw.before(cc); }
   const box = p.querySelector('.rc-tiles')!;
+  // Runde 9: Vergleich mit dem Lauf davor (+/- je Zahl)
+  const prevR = (s.kern.hist || []).find(h => h.n === r.n - 1);
+  const prevTiles = prevR ? new Map(tiles(prevR).map(tl => [tl.id, tl.value])) : null;
   for (const tl of tiles(r)) {
     const el = document.createElement('div');
     const rec = tl.rec && r.records.includes(tl.rec);
@@ -122,12 +125,14 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     el.dataset.kind = tl.id;
     el.appendChild(recapIcon(tl.icon));
     el.insertAdjacentHTML('beforeend', `<b>0</b><small>${esc(tl.label)}</small>${rec ? '<i class="rc-stamp">REKORD!</i>' : ''}`);
+    const pv = prevTiles?.get(tl.id);
+    if (pv !== undefined) el.insertAdjacentHTML('beforeend', deltaHtml(tl.id, tl.value, pv));
     box.appendChild(el);
   }
   // Held des Laufs
   const hb = p.querySelector('.rc-hero')!;
   if (r.hero) {
-    const name = krumelName(s.nameSeed, r.hero.kind, r.hero.slot);
+    const name = displayName(s, r.hero.kind, r.hero.slot);
     hb.innerHTML = `<h3>Held des Laufs</h3>`;
     const card = document.createElement('div');
     card.className = 'rc-herocard';
@@ -135,9 +140,11 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${fmt(r.hero.xp)} Erfahrung</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
     hb.appendChild(card);
     if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
-      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(krumelName(s.nameSeed, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
     }
   } else hb.innerHTML = `<h3>Held des Laufs</h3><p class="rc-dim">Diesmal hat niemand besonders herausgeragt.</p>`;
+  // Runde 9: Ehrungs-Szene – wer in diesem Lauf in die Ruhmeshalle kam, verbeugt sich (Konfetti)
+  honorScene(s, r.n, p.querySelector('.rc-honor-slot') as HTMLElement, fresh);
   // Momente
   const ol = p.querySelector('.rc-moments ol')!;
   if (!r.moments.length) ol.outerHTML = '<p class="rc-dim">Ein ruhiger Lauf: keine besonderen Momente.</p>';
@@ -170,6 +177,49 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   p.querySelector('#rc-ok')!.addEventListener('click', () => { const pp = p.querySelector('.close') as HTMLElement | null; pp?.click(); });
   if (fresh) sfx('legendary');
   animate(p);
+}
+
+/** Kleine Zeile unter einer Kachel: Vergleich mit dem Lauf davor. Bei der Laufzeit ist weniger besser. */
+function deltaHtml(id: string, v: number, prev: number): string {
+  const better = id === 'time' ? v < prev : v > prev;
+  if (Math.abs(v - prev) < 1e-9 || (prev > 0 && Math.abs(v - prev) / prev < 0.005)) return '<i class="rc-delta same">wie zuvor</i>';
+  const pct = prev > 0 ? Math.round((v / prev - 1) * 100) : 0;
+  const txt = id === 'time' ? `${v < prev ? '−' : '+'}${fmtShort(Math.abs(v - prev))}`
+    : id === 'depth' ? `${v > prev ? '+' : '−'}${Math.round(Math.abs(v - prev))} m`
+    : prev > 0 && Math.abs(pct) < 1000 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %` : `${v > prev ? '+' : '−'}${fmt(Math.abs(v - prev))}`;
+  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="Vergleich mit dem Lauf davor">${txt} zum Vorlauf</i>`;
+}
+
+/** Ehrung: neue Einträge der Ruhmeshalle aus diesem Lauf als Statuen/Porträts, die sich verbeugen. */
+function honorScene(s: GameState, run: number, slot: HTMLElement, fresh: boolean) {
+  const list = honoredInRun(s, run).slice(0, 5);
+  if (!list.length) { slot.remove(); return; }
+  slot.className = 'rc-honor';
+  slot.innerHTML = `<h3>Ehrung in der Ruhmeshalle</h3><div class="rc-honor-row"></div>`;
+  const row = slot.querySelector('.rc-honor-row')!;
+  list.forEach(({ e, why }, i) => {
+    const el = document.createElement('div');
+    el.className = 'rc-honoree';
+    el.style.animationDelay = `${0.4 + i * 0.25}s`;
+    const c = krumelPic(e.kind, 5);
+    c.style.animationDelay = `${i * 0.4}s`;
+    el.appendChild(c);
+    el.insertAdjacentHTML('beforeend', `<b>${esc(displayName(s, e.kind, e.slot))}</b>${why.map(w => `<small style="color:${FAME_REASONS[w].color}">${esc(FAME_REASONS[w].name)}</small>`).join('')}`);
+    row.appendChild(el);
+  });
+  if (!fresh) return;
+  const conf = document.createElement('div');
+  conf.className = 'rc-confetti';
+  const cols = ['#ffd166', '#ff8af0', '#8ae8ff', '#9fe3a0', '#ff9a5a', '#ffe9a0'];
+  for (let i = 0; i < 46; i++) {
+    const q = document.createElement('i');
+    q.style.left = `${(i * 23 + 7) % 100}%`;
+    q.style.background = cols[i % cols.length];
+    q.style.animationDelay = `${0.5 + (i % 12) * 0.12}s`;
+    q.style.setProperty('--dx', `${((i * 37) % 60) - 30}px`);
+    conf.appendChild(q);
+  }
+  slot.appendChild(conf);
 }
 
 /** Lauf-Chronik als HTML-Liste (im Kern-Menü). Klick öffnet den Rückblick. */
