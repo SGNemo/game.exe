@@ -4,6 +4,7 @@
 // - Nach jedem Kernbruch: eine neue Gratis-Automatik, Erinnerung (Rabatt auf schon einmal gekaufte Stufen)
 //   und Rückenwind (am Laufstart stärker, bis zur halben Rekordtiefe).
 import type { GameState } from '../state';
+import { chalLocksGroup, chalNoAuto } from './challenges';
 
 // ---------------- Freischaltungen ----------------
 export interface UnlockDef {
@@ -25,6 +26,8 @@ const plv = (s: GameState) => s.xp?.lvl ?? 1;
 export const DORF_LEVEL = 4;
 export const DORF_KRUMEL = 8;
 export const ERFOLGE_DEPTH = 45;
+/** Runde 8: Tagesaufgaben ab dieser Tiefe (Mid Game, Early bleibt überschaubar). */
+export const DAILY_DEPTH = 34;
 
 /**
  * Runde 5 "Ranführen": Das Spiel startet ohne Haus, ohne Krümel und ohne Bewohner, nur mit Erz für genau
@@ -71,6 +74,11 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => s.totals.playSec >= 1800 || kern(s) },
   { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten sind jetzt seltene Ultra-Punkte versteckt. Sie kaufen starke dauerhafte Upgrades.',
     when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
+  // Runde 8 "Jeder Lauf anders": Tagesaufgaben im Mid Game, Lauf-Herausforderungen nach dem ersten Kernbruch
+  { id: 'daily', name: 'Tagesaufgaben', text: 'Jeden Tag drei kleine Aufgaben mit Belohnung. Ganz ohne Druck: Verpasstes ist egal, morgen gibt es neue.',
+    when: s => depth(s) >= DAILY_DEPTH || (s.daily?.doneTotal || 0) > 0 || kern(s) },
+  { id: 'chal', name: 'Lauf-Herausforderungen', text: 'Im Kern-Menü wählst du jetzt eine freiwillige Regel für einen Lauf. Wer damit tief kommt, bekommt Kernsplitter, Gems und Titel.',
+    when: s => kern(s) },
   { id: 'doppelt', name: 'Doppelt oder nichts', text: 'Nach einem Gewinn darfst du jetzt verdoppeln: 50:50, sonst ist der Gewinn weg. Freiwillig! Wer nichts tut, behält den Gewinn.',
     when: s => depth(s) >= 60 || (s.gamble?.donWins || 0) > 0 || kern(s) },
 ];
@@ -90,6 +98,7 @@ export function isUnlocked(s: GameState, id: string): boolean {
 }
 export function groupUnlocked(s: GameState, group: string): boolean {
   const id = GROUP_UNLOCK[group];
+  if (s.chal && chalLocksGroup(s, group)) return false; // Runde 8: Lauf-Herausforderung sperrt die Gruppe
   return !id || isUnlocked(s, id);
 }
 
@@ -134,6 +143,7 @@ export function automationsOwned(s: GameState): AutomationDef[] {
 }
 export function automationOn(s: GameState, id: string): boolean {
   const i = AUTOMATIONS.findIndex(a => a.id === id);
+  if (s.chal && chalNoAuto(s)) return false; // Runde 8: Handarbeit
   return i >= 0 && i < s.kern.count && !s.autoOff?.[id];
 }
 /** Was der nächste Kernbruch an neuer Automatik bringt (oder null, wenn alle da sind). */

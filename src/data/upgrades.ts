@@ -15,6 +15,7 @@ import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
+import { activeChallenge } from './challenges';
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
 
@@ -226,7 +227,9 @@ export function capOf(s: GameState, u: UpgradeDef): number {
 /** Echte Höchststufe (nicht die weiche Tiefen-Grenze): max des Upgrades, bei Stockwerken je Haus. */
 export function hardMax(s: GameState, u: UpgradeDef): number {
   // Ausbau-Stufen (Runde 6): die Höchststufe wächst mit dem Spieler-Level (data/shop.ts)
-  const max = Math.min(u.max ?? Infinity, tierCap(s, u.id));
+  let max = Math.min(u.max ?? Infinity, tierCap(s, u.id));
+  // Runde 8: Lauf-Herausforderung "Kleiner Trupp" deckelt die normalen Krümel
+  if (u.id === 'more') { const cap = activeChallenge(s)?.krumelCap; if (cap !== undefined) max = Math.min(max, cap); }
   return u.id === 'floors' ? Math.min(max, MAX_FLOORS * (s.upgrades.house || 0)) : max;
 }
 

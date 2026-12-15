@@ -4,7 +4,7 @@ import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
-import { DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { DAILY_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
 
 const depth = (s: GameState) => s.totals.maxDepth || 0;
 const lvlOf = (s: GameState) => s.xp?.lvl ?? 1;
@@ -36,6 +36,8 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   packs: s => ({ text: `ab Ebene 4 · noch ${Math.max(0, 3 - s.totals.layers)} ${3 - s.totals.layers === 1 ? 'Ebene' : 'Ebenen'}`, prog: clamp(s.totals.layers / 3) }),
   monster: () => ({ text: 'irgendwo da unten regt sich etwas …', prog: 0 }),
   schaetze: byDepth(15),
+  daily: byDepth(DAILY_DEPTH),
+  chal: s => ({ text: 'nach dem ersten Kernbruch', prog: Math.min(1, (s.run?.maxDepth || 0) / Math.max(1, kernDepth(s))) }),
   powerups: byDepth(20),
   shiny: byDepth(25),
   album: s => {

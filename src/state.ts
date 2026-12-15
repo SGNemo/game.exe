@@ -13,6 +13,8 @@ import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
 import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
+import { newChal, readChal, type ChalState } from './data/challenges';
+import { newDaily, readDaily, type DailyState } from './data/daily';
 
 export interface GameState {
   version: number;
@@ -61,6 +63,8 @@ export interface GameState {
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
   fused: Record<string, number>;    // Runde 7: Karten-Fusionen je Karte (Shiny-Sterne, data/fusion.ts), bleibt für immer
   zoneGiga: Record<string, number>; // Runde 7: gefundene Riesenbrocken je Zonen-Erz (Erz-Album), bleibt für immer
+  chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
+  daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
@@ -112,6 +116,8 @@ export function newState(): GameState {
     packPromise: '',
     fused: {},
     zoneGiga: {},
+    chal: newChal(),
+    daily: newDaily(),
   };
 }
 
@@ -155,6 +161,8 @@ export function deserialize(raw: string): GameState | null {
     s.autoOff = { ...(data.autoOff || {}) };
     s.unlocked = { ...(data.unlocked || {}) };
     s.zoo = readZoo(data.zoo);
+    s.chal = readChal(data.chal);
+    s.daily = readDaily(data.daily);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };

@@ -16,7 +16,7 @@ export const newLook = (): LookState => ({ owned: [], skin: 'none', skinAll: fal
 
 export interface SkinDef { id: string; name: string; cost: number; desc: string; tint?: string; tints?: string[] }
 export interface ThemeDef { id: string; name: string; cost: number; desc: string; vars: Record<string, string> }
-export interface TitleDef { id: string; name: string; cost: number; color: string }
+export interface TitleDef { id: string; name: string; cost: number; color: string; /** Runde 8: nur verdienbar (nicht kaufbar), Text sagt wofür */ earn?: string }
 
 /** Krümel-Skins (Farben per Code; echte Varianten-Sprites kommen in einer Grafik-Runde). */
 export const SKINS: SkinDef[] = [
@@ -66,10 +66,17 @@ export const TITLES: TitleDef[] = [
   { id: 'legende', name: 'Lebende Legende', cost: 400, color: '#b8a0ff' },
 ];
 
+/** Runde 8: Titel, die man nur verdienen kann (Lauf-Herausforderungen, Tagesaufgaben). Nicht im Gem-Laden kaufbar. */
+export const EARN_TITLES: TitleDef[] = [
+  { id: 'mutprobe', name: 'Mutprobe', cost: Infinity, color: '#7dffd0', earn: 'Schaffe die erste Stufe einer Lauf-Herausforderung' },
+  { id: 'regelbrecher', name: 'Regelbrecher', cost: Infinity, color: '#ff8a4a', earn: 'Schaffe alle Lauf-Herausforderungen bis Stufe 3' },
+  { id: 'fleissbiene', name: 'Fleißbiene', cost: Infinity, color: '#ffe066', earn: 'Schaffe an 7 Tagen alle Tagesaufgaben (keine Serie nötig)' },
+];
+
 export const LOOK_BY_ID: Record<string, { kind: LookKind; cost: number; name: string }> = {};
 for (const x of SKINS) LOOK_BY_ID['skin:' + x.id] = { kind: 'skin', cost: x.cost, name: x.name };
 for (const x of THEMES) LOOK_BY_ID['theme:' + x.id] = { kind: 'theme', cost: x.cost, name: x.name };
-for (const x of TITLES) LOOK_BY_ID['title:' + x.id] = { kind: 'title', cost: x.cost, name: x.name };
+for (const x of [...TITLES, ...EARN_TITLES]) LOOK_BY_ID['title:' + x.id] = { kind: 'title', cost: x.cost, name: x.name };
 
 /** Besitzt man es? Kostenlose Dinge immer. key = 'skin:gold', 'theme:nacht', 'title:kumpel' */
 export function owns(s: GameState, key: string): boolean {
@@ -98,7 +105,7 @@ export function equipLook(s: GameState, key: string): boolean {
 
 const SKIN_BY_ID: Record<string, SkinDef> = Object.fromEntries(SKINS.map(x => [x.id, x]));
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map(x => [x.id, x]));
-export const TITLE_BY_ID: Record<string, TitleDef> = Object.fromEntries(TITLES.map(x => [x.id, x]));
+export const TITLE_BY_ID: Record<string, TitleDef> = Object.fromEntries([...TITLES, ...EARN_TITLES].map(x => [x.id, x]));
 
 /**
  * Farbe für einen Krümel mit aktivem Skin (undefined = nicht einfärben).

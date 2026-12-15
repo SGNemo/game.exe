@@ -5,6 +5,7 @@ import { AUTOMATIONS, automationsOwned, nextAutomation, TAILWIND_MAX, tailwindDe
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
+import { bindChalSection, chalSectionHtml } from './daily';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -70,6 +71,7 @@ export function openKernMenu(game: Game) {
     </ul>
     ${autoHtml}
     <div class="row"><button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button></div>
+    ${chalSectionHtml(game)}
     <h3>Kern-Baum <span style="color:#ff9a5a">· ${fmt(s.kern.shards)} Kernsplitter</span></h3>
     <p style="color:var(--dim)">Kern-Upgrades bleiben für immer. Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</p>
     <div class="cards" id="kernups"></div>`);
@@ -93,6 +95,7 @@ export function openKernMenu(game: Game) {
     });
     box.appendChild(el);
   }
+  bindChalSection(p, game, () => openKernMenu(game));
   for (const el of p.querySelectorAll<HTMLInputElement>('input[data-auto]')) {
     el.addEventListener('change', () => {
       const id = el.dataset.auto!;

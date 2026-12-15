@@ -1,5 +1,6 @@
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
 import { isUnlocked, tailwind } from './data/unlocks';
+import { activeChallenge } from './data/challenges';
 import { kernStats } from './data/progress';
 import { relicLevel } from './data/treasure';
 import { setBonuses } from './data/sets';
@@ -148,30 +149,33 @@ export function computeStats(s: GameState): Stats {
   const U = (id: string) => s.ultraUps[id] || 0;
 
   // Runde 5: Start ohne Krümel, jeder Krümel wird gekauft (Startgeld reicht für genau einen)
-  const krumel = L('more') + 2 * C('flink');
+  // Runde 8: Lauf-Herausforderung (Regel für diesen Lauf, macht es nur schwerer)
+  const ch = s.chal ? activeChallenge(s) : null;
+  const SC = (n: number) => (ch?.specialCap !== undefined ? Math.min(n, ch.specialCap) : n);
+  const krumel = ch?.krumelCap !== undefined ? Math.min(ch.krumelCap, L('more') + 2 * C('flink')) : L('more') + 2 * C('flink');
   /** Freigeschaltet? (alte Tests ohne unlocked: alles an) */
   const on = (id: string) => !s.unlocked || isUnlocked(s, id);
-  const bohr = C('bohr');
-  const saeger = C('saeger');
-  const spreng = C('spreng');
-  const magier = C('magier');
-  const hammer = C('hammer');
-  const maulwurf = C('maulwurf');
-  const fackler = C('fackler');
-  const sammler = C('sammler');
-  const geist = C('geist');
-  const frost = C('frost');
-  const trommler = C('trommler');
-  const glueck = C('glueck');
-  const wirbel = C('wirbel');
-  const sucher = C('sucher');
-  const riese = C('riese');
-  const flitzer = C('flitzer');
-  const knirps = 3 * C('knirps');
-  const dicker = C('dicker');
-  const glieder = C('glieder');
+  const bohr = SC(C('bohr'));
+  const saeger = SC(C('saeger'));
+  const spreng = SC(C('spreng'));
+  const magier = SC(C('magier'));
+  const hammer = SC(C('hammer'));
+  const maulwurf = SC(C('maulwurf'));
+  const fackler = SC(C('fackler'));
+  const sammler = SC(C('sammler'));
+  const geist = SC(C('geist'));
+  const frost = SC(C('frost'));
+  const trommler = SC(C('trommler'));
+  const glueck = SC(C('glueck'));
+  const wirbel = SC(C('wirbel'));
+  const sucher = SC(C('sucher'));
+  const riese = SC(C('riese'));
+  const flitzer = SC(C('flitzer'));
+  const knirps = SC(3 * C('knirps'));
+  const dicker = SC(C('dicker'));
+  const glieder = SC(C('glieder'));
   const ms = monsterStats(L, C);
-  const jaeger = ms.jaeger;
+  const jaeger = SC(ms.jaeger);
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
     + riese + flitzer + knirps + dicker + glieder + jaeger;
   const ks = kernStats(s);
@@ -180,7 +184,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused) };
+  const dmgParts = { tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1 };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
@@ -303,7 +307,9 @@ export function computeStats(s: GameState): Stats {
     zoo: zs,
     expedition: expeditionStats(L),
   };
-  return dampOre(st);
+  const out = dampOre(st);
+  if (ch?.oreMult) out.oreMult *= ch.oreMult; // nach dem Dämpfer, damit die Regel voll wirkt
+  return out;
 }
 
 /**

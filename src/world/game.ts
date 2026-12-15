@@ -10,6 +10,7 @@ import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
+import { chalNoAuto } from '../data/challenges';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
@@ -2026,7 +2027,7 @@ export class Game {
   /** Kern-Upgrade Vorarbeiter: kauft regelmäßig das günstigste Upgrade. */
   private automate(dt: number) {
     const ks = kernStats(this.s);
-    if (ks.autoBuyEvery > 0) {
+    if (ks.autoBuyEvery > 0 && !chalNoAuto(this.s)) {
       this.autoBuyT += dt;
       if (this.autoBuyT >= ks.autoBuyEvery) {
         this.autoBuyT = 0;
