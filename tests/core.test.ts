@@ -71,7 +71,7 @@ describe('Upgrades und Karten', () => {
     for (const c of CARDS) s.cards[c.id] = 5;
     const st = computeStats(s);
     for (const [k, v] of Object.entries(st)) {
-      if (typeof v === 'object') for (const [k2, v2] of Object.entries(v)) expect(Number.isFinite(v2), `${k}.${k2}`).toBe(true);
+      if (typeof v === 'object') for (const [k2, v2] of Object.entries(v)) { if (typeof v2 !== 'boolean') expect(Number.isFinite(v2), `${k}.${k2}`).toBe(true); }
       else expect(Number.isFinite(v), k).toBe(true);
     }
   });

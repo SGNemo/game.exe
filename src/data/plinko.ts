@@ -1,0 +1,124 @@
+// Plinko-Ausbau: Spezial-Nägel, Spezial-Kugeln, wechselnde Fächer und der Glücksautomat.
+// Hier stehen Upgrades, ausgerechnete Werte und die Walzen-Logik (ohne Grafik, damit testbar).
+import { fmt, pct } from '../format';
+import type { GameState } from '../state';
+import type { UpgradeDef } from './upgrades';
+
+const x = (v: number) => '×' + fmt(v);
+
+export const PLINKO_UPGRADES: UpgradeDef[] = [
+  // Wechselnde Fächer
+  { id: 'hotbin', name: 'Heiße Fächer', group: 'Nagelbrett', baseCost: 600, growth: 2.4, max: 12, unlockOre: 300,
+    effect: l => `${hotBinCount(l) === 1 ? '1 Fach brennt' : hotBinCount(l) + ' Fächer brennen'} (${x(hotBinMult(l))}), wechseln alle ${fmt(hotBinEvery(l))} s` },
+  // Spezial-Nägel
+  { id: 'bumperpeg', name: 'Sprung-Nägel', group: 'Nagelbrett', baseCost: 900, growth: 2.2, max: 10, unlockOre: 500,
+    effect: l => `${2 * l} Nägel schleudern Kugeln hoch (+10 % Wert je Sprung)` },
+  { id: 'luckypeg', name: 'Klee-Nägel', group: 'Nagelbrett', baseCost: 3500, growth: 2.3, max: 10, unlockOre: 2000,
+    effect: l => `${l} Nägel: ${pct(luckyPegChance(l))} Chance auf ×5` },
+  { id: 'multipeg', name: 'Kugelregen-Nägel', group: 'Nagelbrett', baseCost: 8000, growth: 2.4, max: 8, unlockOre: 4000,
+    effect: l => `${l} Nägel lassen Mini-Kugeln regnen` },
+  { id: 'portalpeg', name: 'Portal-Nägel', group: 'Nagelbrett', baseCost: 15000, growth: 2.8, max: 5, unlockOre: 6000,
+    effect: l => `${l} Portale werfen Kugeln wieder nach oben (×1,25)` },
+  // Spezial-Kugeln
+  { id: 'giantball', name: 'Riesen-Kugeln', group: 'Nagelbrett', baseCost: 2000, growth: 2.2, max: 10, unlockOre: 1200,
+    effect: l => `${pct(0.02 * l)} der Kugeln sind riesig (×4 Wert)` },
+  { id: 'rainbowball', name: 'Regenbogen-Kugeln', group: 'Nagelbrett', baseCost: 4500, growth: 2.3, max: 10, unlockOre: 2500,
+    effect: l => `${pct(0.02 * l)} Regenbogen-Kugeln: +15 % Wert pro Nagel` },
+  { id: 'luckyball', name: 'Würfel-Kugeln', group: 'Nagelbrett', baseCost: 1500, growth: 2.2, max: 10, unlockOre: 800,
+    effect: l => `${pct(0.03 * l)} Würfel-Kugeln: Münzwurf ×4 oder ×½` },
+  // Glücksspiel
+  { id: 'jackpot', name: 'Jackpot-Fach', group: 'Glücksspiel', baseCost: 2500, growth: 2.5, max: 15, unlockOre: 1500,
+    effect: l => `wanderndes Fach gibt ${pct(tokenChance(l))} Chance auf eine Automaten-Münze` },
+  { id: 'slotluck', name: 'Glücks-Walzen', group: 'Glücksspiel', baseCost: 5000, growth: 2.6, max: 10, unlockOre: 3000,
+    effect: l => `Drillinge ${pct(nudge(l) / nudge(0))} so oft` },
+  { id: 'fever', name: 'Kugel-Fieber', group: 'Glücksspiel', baseCost: 6000, growth: 2.5, max: 10, unlockOre: 3000,
+    effect: l => `Fieber dauert ${fmt(feverDur(l))} s (alle Fächer ×2)` },
+  { id: 'slotpay', name: 'Fette Gewinne', group: 'Glücksspiel', baseCost: 9000, growth: 2.7, max: 10, unlockOre: 5000,
+    effect: l => `Automaten-Gewinne ${x(Math.pow(1.3, l))}` },
+];
+
+export function hotBinCount(l: number) { return l <= 0 ? 0 : 1 + Math.floor(l / 4); }
+export function hotBinMult(l: number) { return l <= 0 ? 1 : 3 + 0.5 * (l - 1); }
+export function hotBinEvery(l: number) { return Math.max(6, 14 - 0.5 * l); }
+export function luckyPegChance(l: number) { return Math.min(0.2, 0.06 + 0.01 * l); }
+export function tokenChance(l: number) { return l <= 0 ? 0 : Math.min(0.5, 0.06 + 0.02 * l); }
+export function nudge(l: number) { return 0.18 + 0.04 * l; }
+export function feverDur(l: number) { return 10 + 3 * l; }
+
+export interface PlinkoStats {
+  hotBins: number; hotMult: number; hotEvery: number;
+  bumperPegs: number; luckyPegs: number; luckyChance: number; multiPegs: number; portalPegs: number;
+  giantBall: number; rainbowBall: number; luckyBall: number;
+  jackpot: boolean; tokenChance: number; jackpotSpeed: number;
+  slotLuck: number; feverDur: number; slotPay: number;
+}
+
+export function computePlinkoStats(s: GameState): PlinkoStats {
+  const L = (id: string) => s.upgrades[id] || 0;
+  return {
+    hotBins: hotBinCount(L('hotbin')), hotMult: hotBinMult(L('hotbin')), hotEvery: hotBinEvery(L('hotbin')),
+    bumperPegs: 2 * L('bumperpeg'), luckyPegs: L('luckypeg'), luckyChance: luckyPegChance(L('luckypeg')),
+    multiPegs: L('multipeg'), portalPegs: L('portalpeg'),
+    giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
+    jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
+    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')),
+  };
+}
+
+// ---------------- Glücksautomat ----------------
+export type Sym = 'ore' | 'ball' | 'shard' | 'clover' | 'star' | 'seven';
+export const SYMS: Sym[] = ['ore', 'ball', 'shard', 'clover', 'star', 'seven'];
+const WEIGHT: Record<Sym, number> = { ore: 30, ball: 24, shard: 18, clover: 14, star: 9, seven: 5 };
+const TOTAL_W = SYMS.reduce((a, k) => a + WEIGHT[k], 0);
+
+export function rollSym(r: () => number = Math.random): Sym {
+  let v = r() * TOTAL_W;
+  for (const k of SYMS) { v -= WEIGHT[k]; if (v < 0) return k; }
+  return 'ore';
+}
+
+/** Drei Walzen. Die zweite folgt der ersten öfter, die dritte „rutscht nach“ (Glücks-Walzen). */
+export function rollReels(luck: number, r: () => number = Math.random): [Sym, Sym, Sym] {
+  const a = rollSym(r);
+  const b = r() < 0.22 ? a : rollSym(r);
+  const c = a === b && r() < luck ? a : rollSym(r);
+  return [a, b, c];
+}
+
+export type Prize =
+  | { kind: 'none' }
+  | { kind: 'ore'; secs: number }
+  | { kind: 'balls'; n: number }
+  | { kind: 'shards'; packFrac: number }
+  | { kind: 'fever'; frac: number; mult: number }
+  | { kind: 'pack'; n: number }
+  | { kind: 'jackpot' };
+
+/** Was die Walzen auszahlen: Drilling = groß, Paar (zwei gleiche irgendwo) = klein. */
+export function prizeFor(reels: Sym[]): { prize: Prize; tier: 0 | 1 | 2 | 3 } {
+  const [a, b, c] = reels;
+  if (a === b && b === c) {
+    switch (a) {
+      case 'ore': return { prize: { kind: 'ore', secs: 90 }, tier: 2 };
+      case 'ball': return { prize: { kind: 'balls', n: 40 }, tier: 2 };
+      case 'shard': return { prize: { kind: 'shards', packFrac: 0.6 }, tier: 2 };
+      case 'clover': return { prize: { kind: 'fever', frac: 1, mult: 2 }, tier: 2 };
+      case 'star': return { prize: { kind: 'pack', n: 1 }, tier: 2 };
+      case 'seven': return { prize: { kind: 'jackpot' }, tier: 3 };
+    }
+  }
+  const pair = a === b || a === c ? a : b === c ? b : null;
+  if (!pair) return { prize: { kind: 'none' }, tier: 0 };
+  switch (pair) {
+    case 'ore': return { prize: { kind: 'ore', secs: 12 }, tier: 1 };
+    case 'ball': return { prize: { kind: 'balls', n: 10 }, tier: 1 };
+    case 'shard': return { prize: { kind: 'shards', packFrac: 0.12 }, tier: 1 };
+    case 'clover': return { prize: { kind: 'fever', frac: 0.4, mult: 2 }, tier: 1 };
+    case 'star': return { prize: { kind: 'shards', packFrac: 0.25 }, tier: 1 };
+    case 'seven': return { prize: { kind: 'ore', secs: 40 }, tier: 1 };
+  }
+}
+
+/** Ein Dreh ohne Münze kostet so viel Erz (ca. 15 s Einkommen, mindestens 25). */
+export function spinCost(oreRate: number) { return Math.max(25, Math.ceil(oreRate * 15)); }
+export const MAX_TOKENS = 25;

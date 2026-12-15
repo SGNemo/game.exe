@@ -15,7 +15,7 @@ export type Tab = 'village' | 'field' | 'board';
 const TABS: { id: Tab; label: string; groups: string[] }[] = [
   { id: 'village', label: 'Dorf', groups: ['Dorf', 'Packs', 'Offline'] },
   { id: 'field', label: 'Krümel', groups: ['Krümel', 'Spezial-Krümel', 'Klicken', 'Feld'] },
-  { id: 'board', label: 'Plinko', groups: ['Nagelbrett'] },
+  { id: 'board', label: 'Plinko', groups: ['Nagelbrett', 'Glücksspiel'] },
 ];
 const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'field';
 
