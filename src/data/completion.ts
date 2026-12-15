@@ -6,7 +6,7 @@ import { CARDS } from './cards';
 import { levelFor } from './levels';
 import { KERN_UPS } from './progress';
 import { RELICS } from './treasure';
-import { ANIMALS, friendLevel } from './zoo';
+import { ANIMALS, friendLevel, friendPoints } from './zoo';
 import { ACHIEVEMENTS } from './achievements';
 import { GOALS } from './expedition';
 
@@ -48,7 +48,7 @@ export const COMPLETION_PARTS: CompletionPart[] = [
   { id: 'relics', name: 'Fundstücke', weight: 1, goal: `alle ${RELICS.length} Fundstücke auf Level ${COMPLETE.relicLevel}`,
     prog: s => avg(RELICS.map(r => clamp01(levelFor(s.relics[r.id] || 0) / COMPLETE.relicLevel))) },
   { id: 'zoo', name: 'Tiergarten', weight: 1, goal: `alle ${ANIMALS.length} Tiere auf Freundschaft ${COMPLETE.animalLevel}`,
-    prog: s => avg(ANIMALS.map(a => clamp01(friendLevel(s.zoo?.animals[a.id] || 0) / COMPLETE.animalLevel))) },
+    prog: s => avg(ANIMALS.map(a => clamp01(friendLevel(friendPoints(s.zoo, a.id)) / COMPLETE.animalLevel))) },
   { id: 'ach', name: 'Erfolge', weight: 1, goal: `${Math.round(COMPLETE.achShare * 100)} % der Erfolge`,
     prog: s => clamp01(Object.keys(s.ach || {}).length / (ACHIEVEMENTS.length * COMPLETE.achShare)) },
   { id: 'expedition', name: 'Expedition', weight: 0.5, goal: `alle ${GOALS.length} Expeditions-Ziele je ${COMPLETE.goals}-mal entdeckt`,

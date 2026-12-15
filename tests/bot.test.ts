@@ -70,7 +70,7 @@ describe('Tipp: Warum geht es nicht weiter?', () => {
 describe('Berater', () => {
   it('findet ein Upgrade mit Zuwachs und ändert den Spielstand nicht', () => {
     const s = newState();
-    s.totals.ore = 1e6; s.ore = 1e6;
+    s.totals.ore = 1e6; s.ore = 1e6; s.xp.lvl = 10; // Runde 6: Laden wächst mit dem Spieler-Level
     const before = JSON.stringify(s.upgrades);
     expect(rankUpgrades(s).length).toBeGreaterThan(3);
     expect(bestUpgrade(s, undefined, true)).not.toBeNull();

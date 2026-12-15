@@ -31,7 +31,7 @@ describe('Freischalten Stück für Stück', () => {
   });
   it('alte Spielstände schalten still frei, was schon erreicht ist', () => {
     const s = newState();
-    s.totals.layers = 5; s.totals.balls = 500; s.totals.ore = 1e5; s.packsOpened = 4; s.upgrades.more = 8;
+    s.totals.layers = 5; s.totals.balls = 500; s.totals.ore = 1e5; s.packsOpened = 4; s.upgrades.more = 8; s.xp.lvl = 6;
     const raw = JSON.parse(serialize(s));
     delete raw.unlocked;
     const back = deserialize(JSON.stringify(raw))!;
