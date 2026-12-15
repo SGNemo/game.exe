@@ -75,3 +75,15 @@
 .auto .al-txt small { display: block; color: var(--dim); }
 .auto canvas { image-rendering: pixelated; }
 .rc-dim { color: var(--dim); }
+
+.fame-grid { padding: 10px; }
+.fame-portrait { image-rendering: pixelated; }
+.fame-card .fame-deco { image-rendering: pixelated; margin-bottom: -6px; }
+.fame-h { display: flex; align-items: center; gap: 10px; }
+.fame-hico canvas { image-rendering: pixelated; height: 40px; width: auto; }
+.recap .rc-core { display: block; margin: -4px auto -8px; image-rendering: pixelated; }
+.recap .rc-ribbon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; opacity: .85; pointer-events: none; }
+.recap .rc-titlewrap { position: relative; padding: 6px 0; }
+.auto .al-tier { position: relative; }
+.auto .al-tier canvas { vertical-align: middle; margin-right: 4px; }
+.auto .al-tier .al-burst { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; margin: 0; }

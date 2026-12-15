@@ -5,12 +5,13 @@ import { hasAnim, hasSheet, spriteCanvas } from '../assets';
 import { workerSheet } from '../data/cards';
 import { FAME_REASONS } from '../data/fame';
 import { krumelName } from '../data/names';
-import { fmtDur, RECORDS, type Recap, type RecordId } from '../data/recap';
+import { fmtDur, fmtShort, RECORDS, type Recap, type RecordId } from '../data/recap';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { GameState } from '../state';
 import { KIND_NAME, type Game, type KKind } from '../world/game';
 import { esc, openModal } from './modal';
+import { loopCanvas } from './packs';
 
 const GLYPH: Record<string, [string, string]> = {
   depth: ['▼', '#8fd3ff'], time: ['◷', '#c8c0e0'], ore: ['◆', '#ffd166'], blocks: ['■', '#b08a6a'], layers: ['≡', '#9fe3a0'],
@@ -74,7 +75,7 @@ function animate(root: HTMLElement) {
       const p = Math.max(0, Math.min(1, (now - start) / dur));
       if (p < 1) busy = true;
       const v = Number(el.dataset.v) * (1 - Math.pow(1 - p, 3));
-      const fmtd = el.dataset.kind === 'time' ? fmtDur(v) : el.dataset.kind === 'depth' ? `${Math.round(v)} m` : fmt(Math.round(v));
+      const fmtd = el.dataset.kind === 'time' ? fmtShort(v) : el.dataset.kind === 'depth' ? `${Math.round(v)} m` : fmt(Math.round(v));
       const b = el.querySelector('b')!;
       if (b.textContent !== fmtd) b.textContent = fmtd;
       if (p >= 1 && el.classList.contains('rec') && !el.classList.contains('stamp')) {
@@ -98,7 +99,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   const p = openModal(`
     <div class="recap ${fresh ? 'fresh' : ''}">
       <div class="rc-rays"></div>
-      <h2 class="rc-title">Kernbruch #${r.n}</h2>
+      <div class="rc-titlewrap"><h2 class="rc-title">Kernbruch #${r.n}</h2></div>
       <p class="rc-sub">${fresh ? 'Lauf geschafft!' : 'Rückblick'} · ${r.depth} m in ${esc(fmtDur(r.sec))}${recs.length ? ` · <b class="rc-newrec">${recs.length === 1 ? 'Neuer Rekord!' : recs.length + ' neue Rekorde!'}</b>` : ''}</p>
       <div class="rc-tiles"></div>
       <div class="rc-cols">
@@ -108,6 +109,10 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
       ${fresh ? '<div class="rc-keep"><h3>Das bleibt für immer</h3><div class="rc-chips"></div></div>' : ''}
       <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? 'Weiter zum Kern-Baum' : 'Schließen'}</button></div>
     </div>`, true, after);
+  // Sprites vom Grafik-Thread: Samtband hinter der Überschrift, kreisender Kern-Splitter darüber (nur frisch)
+  const tw = p.querySelector('.rc-titlewrap')!;
+  if (hasAnim('recap_ribbon', 'ribbon')) { const rb = loopCanvas('recap_ribbon', 'shine', 4); rb.className = 'rc-ribbon'; tw.prepend(rb); }
+  if (fresh && hasAnim('recap_core', 'spin')) { const cc = loopCanvas('recap_core', 'spin', 2); cc.className = 'rc-core'; tw.before(cc); }
   const box = p.querySelector('.rc-tiles')!;
   for (const tl of tiles(r)) {
     const el = document.createElement('div');

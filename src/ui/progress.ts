@@ -4,6 +4,7 @@ import { fmt } from '../format';
 import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { bindChronicle, chronicleHtml, openRecap } from './recap';
+import { loopCanvas } from './packs';
 import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
@@ -52,7 +53,7 @@ function showPhaseIntro(ph: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-export function openKernMenu(game: Game) {
+export function openKernMenu(game: Game): HTMLElement {
   const s = game.s;
   const gain = kernGain(s);
   const can = canKernbruch(s);
@@ -121,10 +122,19 @@ export function openKernMenu(game: Game) {
   for (const b of p.querySelectorAll<HTMLButtonElement>('button[data-autoup]')) {
     b.addEventListener('click', e => {
       e.preventDefault();
-      if (!buyAutoLevel(s, b.dataset.autoup!)) return;
+      const id = b.dataset.autoup!;
+      if (!buyAutoLevel(s, id)) return;
       sfx('relic', 1.2);
       game.refreshStats();
-      openKernMenu(game);
+      const np = openKernMenu(game);
+      // kleiner Zahnrad-Blitz an der neuen Stufe (Sprite auto_levelup)
+      const tag = np.querySelector(`input[data-auto="${id}"]`)?.closest('.auto')?.querySelector('.al-tier');
+      if (tag && hasAnim('auto_levelup', 'burst')) {
+        const c = loopCanvas('auto_levelup', 'burst', 2);
+        c.className = 'al-burst';
+        tag.appendChild(c);
+        setTimeout(() => c.remove(), 900);
+      }
     });
   }
   p.querySelector('#kb-fame')?.addEventListener('click', () => openFameHall(game, () => openKernMenu(game)));
@@ -147,4 +157,5 @@ export function openKernMenu(game: Game) {
     if (rc) openRecap(game, rc, true, () => openKernMenu(game));
     else openKernMenu(game);
   });
+  return p;
 }

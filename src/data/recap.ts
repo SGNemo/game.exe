@@ -141,3 +141,10 @@ export function fmtDur(sec: number): string {
   if (m > 0) return `${m} min ${String(x).padStart(2, '0')} s`;
   return `${x} s`;
 }
+/** Kurz für Kacheln: "1 h 05", "50 min", "42 s". */
+export function fmtShort(sec: number): string {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if (h > 0) return `${h} h ${String(m).padStart(2, '0')}`;
+  if (m > 0) return `${m} min`;
+  return `${Math.floor(sec)} s`;
+}
