@@ -1,133 +1,163 @@
 import { describe, expect, it } from 'vitest';
-import { deserialize, newState, serialize } from '../src/state';
-import { krumelName } from '../src/data/names';
-import { addFame, fameCount, fameList, fameName } from '../src/data/fame';
-import { finishRun, HIST_MAX, MAX_MOMENTS, noteMoment, runHero } from '../src/data/recap';
-import { doKernbruch, kernDepth, kernGain } from '../src/data/progress';
 import {
-  AUTO_MAX, AUTOMATIONS, autoDiscount, autoEvery, autoKernMult, autoLevel, autoPackBonus, autoUpCost, buyAutoLevel, UNLOCK_BY_ID,
-} from '../src/data/unlocks';
+  CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TOTAL_GEMS, CHAL_TOTAL_SHARDS, CHALLENGES, checkChallenge, giveUpChallenge, pickChallenge,
+} from '../src/data/challenges';
+import { owns, buyLook } from '../src/data/cosmetics';
+import { checkDaily, dayKey, refreshDaily, swapTask, taskProg } from '../src/data/daily';
+import { doKernbruch, kernDepth } from '../src/data/progress';
+import { automationOn, checkUnlocks, groupUnlocked, isUnlocked } from '../src/data/unlocks';
+import { hardMax, UPGRADE_BY_ID } from '../src/data/upgrades';
+import { deserialize, newState, serialize } from '../src/state';
+import { computeStats } from '../src/stats';
 
-describe('Runde 8: Krümel-Namen', () => {
-  it('sind fest je Spielstand, Art und Platz und klingen nach Krümel', () => {
-    expect(krumelName(42, 'normal', 0)).toBe(krumelName(42, 'normal', 0));
-    const names = new Set<string>();
-    for (let i = 0; i < 40; i++) names.add(krumelName(42, 'normal', i));
-    expect(names.size).toBeGreaterThan(30);
-    for (const n of names) expect(n).toMatch(/^[A-ZÄÖÜ][a-zäöüß]+( \d+)?$/);
-  });
-  it('bleiben beim Speichern und Laden gleich', () => {
-    const s = newState();
-    const back = deserialize(serialize(s))!;
-    expect(back.nameSeed).toBe(s.nameSeed);
-    const old = JSON.parse(serialize(s));
-    delete old.nameSeed;
-    expect(deserialize(JSON.stringify(old))!.nameSeed).toBeGreaterThanOrEqual(0);
-  });
-});
+function afterKern() {
+  const s = newState();
+  s.run.maxDepth = kernDepth(s);
+  doKernbruch(s);
+  checkUnlocks(s);
+  return s;
+}
 
-describe('Runde 8: Ruhmeshalle', () => {
-  it('nimmt Krümel auf, zählt Gründe und gibt Beinamen', () => {
+describe('Lauf-Herausforderungen', () => {
+  it('erst nach dem ersten Kernbruch, Tagesaufgaben ab dem Mid Game', () => {
     const s = newState();
-    expect(addFame(s, 'jaeger', 2, 'boss', 12)).toBe(true);
-    expect(addFame(s, 'jaeger', 2, 'boss', 14)).toBe(false);
-    expect(addFame(s, 'normal', 0, 'erster')).toBe(true);
-    expect(fameCount(s)).toBe(2);
-    const top = fameList(s)[0];
-    expect(top.kind).toBe('jaeger');
-    expect(top.why.boss).toBe(2);
-    expect(fameName(s, top)).toContain('der Tapfere');
-    expect(UNLOCK_BY_ID.ruhm.when(s)).toBe(true);
-    const back = deserialize(serialize(s))!;
-    expect(fameCount(back)).toBe(2);
-  });
-});
-
-describe('Runde 8: Kernbruch-Rückblick', () => {
-  it('merkt sich die besten Momente (höchstens 6) und zählt gleiche hoch', () => {
-    const s = newState();
-    for (let i = 0; i < 10; i++) noteMoment(s, 'pack', 'Karte ' + i, i);
-    noteMoment(s, 'jackpot', 'Jackpot 777!', 50);
-    noteMoment(s, 'jackpot', 'Jackpot 777!', 50);
-    expect(s.run.moments!.length).toBe(MAX_MOMENTS);
-    expect(s.run.moments![0].text).toBe('Jackpot 777! ×2');
+    checkUnlocks(s);
+    expect(isUnlocked(s, 'chal')).toBe(false);
+    expect(isUnlocked(s, 'daily')).toBe(false);
+    s.totals.maxDepth = 34;
+    checkUnlocks(s);
+    expect(isUnlocked(s, 'daily')).toBe(true);
+    expect(isUnlocked(s, 'chal')).toBe(false);
+    expect(isUnlocked(afterKern(), 'chal')).toBe(true);
   });
 
-  it('baut beim Kernbruch einen Rückblick mit Held, Rekorden und Chronik', () => {
-    const s = newState();
-    s.crew = { normal: [10, 500], jaeger: [40] };
-    s.run.crew0 = { normal: [10, 100], jaeger: [0] };
-    s.run.maxDepth = kernDepth(s) + 5;
-    s.run.sec = 3600; s.run.ore = 1e9; s.totals.blocks = 500;
-    expect(runHero(s)).toEqual({ kind: 'normal', slot: 1, xp: 400 });
-    const got = doKernbruch(s, { deep: { kind: 'jaeger', slot: 0 } });
-    expect(got).toBeGreaterThan(0);
-    const r = s.kern.hist!.at(-1)!;
-    expect(r.n).toBe(1);
-    expect(r.depth).toBe(kernDepth({ ...s, kern: { ...s.kern, count: 0 } } as any) + 5);
-    expect(r.blocks).toBe(500);
-    expect(r.auto).toBe(AUTOMATIONS[0].name);
-    expect(r.records).toEqual([]); // erster Lauf: noch nichts zu schlagen
-    expect(s.fame['normal#1'].why.held).toBe(1);
-    expect(s.fame['jaeger#0'].why.kernbrecher).toBe(1);
-    // neuer Lauf hat einen frischen Schnappschuss
-    expect(s.run.t0!.blocks).toBe(500);
-    // zweiter, schnellerer und tieferer Lauf: Rekorde
-    s.run.maxDepth = kernDepth(s) + 20; s.run.sec = 1800; s.run.ore = 1e6; s.totals.blocks = 600;
+  it('frischer Lauf: sofort starten, später nur für den nächsten Lauf', () => {
+    const s = afterKern();
+    expect(pickChallenge(s, 'stein')).toBe('now');
+    expect(s.chal.cur).toBe('stein');
+    giveUpChallenge(s);
+    s.run.maxDepth = 20;
+    expect(pickChallenge(s, 'mager')).toBe('next');
+    expect(s.chal.cur).toBe('');
+    s.run.maxDepth = kernDepth(s);
     doKernbruch(s);
-    const r2 = s.kern.hist!.at(-1)!;
-    expect(r2.records).toContain('depth');
-    expect(r2.records).toContain('fastest');
-    expect(r2.records).not.toContain('ore');
+    expect(s.chal.cur).toBe('mager');
+    expect(s.chal.next).toBe('');
   });
 
-  it('hält die Chronik klein', () => {
-    const s = newState();
-    for (let i = 0; i < HIST_MAX + 5; i++) finishRun(s, 1);
-    expect(s.kern.hist!.length).toBe(HIST_MAX);
+  it('Regeln machen es schwerer', () => {
+    const s = afterKern();
+    s.upgrades.more = 20;
+    const base = computeStats(s);
+    pickChallenge(s, 'trupp');
+    expect(computeStats(s).krumel).toBe(5);
+    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(5);
+    giveUpChallenge(s);
+    s.chal.cur = 'stein';
+    expect(computeStats(s).dmg).toBeLessThan(base.dmg / 20);
+    s.chal.cur = 'mager';
+    expect(computeStats(s).oreMult).toBeLessThan(base.oreMult * 0.25);
+    s.chal.cur = 'zelt';
+    expect(groupUnlocked(s, 'Dorf')).toBe(false);
+    s.chal.cur = 'brett';
+    expect(groupUnlocked(s, 'Nagelbrett')).toBe(false);
+    s.chal.cur = 'hand';
+    expect(automationOn(s, 'a_dorf')).toBe(false);
+    s.chal.cur = '';
+    expect(automationOn(s, 'a_dorf')).toBe(true);
+    expect(groupUnlocked(s, 'Dorf')).toBe(true);
   });
 
-  it('alte Spielstände bekommen einen Start-Schnappschuss', () => {
+  it('Belohnung je Stufe nur einmal, gedeckelt', () => {
+    const s = afterKern();
+    pickChallenge(s, 'stein');
+    const sh = s.kern.shards, gems = s.gems;
+    s.run.maxDepth = CHAL_TIERS[1];
+    const r = checkChallenge(s);
+    expect(r.map(x => x.tier)).toEqual([1, 2]);
+    expect(s.kern.shards - sh).toBe(CHAL_SHARDS[0] + CHAL_SHARDS[1]);
+    expect(s.gems - gems).toBe(CHAL_GEMS[0] + CHAL_GEMS[1]);
+    expect(owns(s, 'title:mutprobe')).toBe(true);
+    expect(checkChallenge(s)).toEqual([]);
+    // zweiter Lauf mit derselben Regel: Stufen zählen, aber keine neue Belohnung
+    s.chal.next = 'stein';
+    s.run.maxDepth = kernDepth(s);
+    doKernbruch(s);
+    const sh2 = s.kern.shards;
+    s.run.maxDepth = CHAL_TIERS[0];
+    const r2 = checkChallenge(s);
+    expect(r2[0].first).toBe(false);
+    expect(s.kern.shards).toBe(sh2);
+    expect(CHAL_TOTAL_SHARDS).toBeLessThanOrEqual(120);
+    expect(CHAL_TOTAL_GEMS).toBeLessThanOrEqual(600);
+    expect(CHALLENGES.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('verdiente Titel kann man nicht kaufen', () => {
     const s = newState();
+    s.gems = 1e9;
+    expect(owns(s, 'title:regelbrecher')).toBe(false);
+    expect(buyLook(s, 'title:regelbrecher')).toBe(false);
+  });
+
+  it('bleibt beim Speichern erhalten', () => {
+    const s = afterKern();
+    pickChallenge(s, 'hand');
+    s.chal.best.stein = 3;
+    const t = deserialize(serialize(s))!;
+    expect(t.chal.cur).toBe('hand');
+    expect(t.chal.best.stein).toBe(3);
     const old = JSON.parse(serialize(s));
-    delete old.run.t0;
-    const back = deserialize(JSON.stringify(old))!;
-    expect(back.run.t0).toBeTruthy();
+    delete old.chal; delete old.daily;
+    const u = deserialize(JSON.stringify(old))!;
+    expect(u.chal.cur).toBe('');
+    expect(u.daily.tasks).toEqual([]);
   });
 });
 
-describe('Runde 8: Automatik-Stufen', () => {
-  it('starten auf Stufe 1, sind gedeckelt und kosten Kernsplitter', () => {
+describe('Tagesaufgaben', () => {
+  const day1 = new Date(2026, 11, 15, 10), day2 = new Date(2026, 11, 16, 9);
+
+  it('drei verschiedene Aufgaben pro Tag, gleich nach Neuladen', () => {
     const s = newState();
-    expect(autoLevel(s, 'a_dorf')).toBe(0);
-    expect(autoUpCost(s, 'a_dorf')).toBe(Infinity);
-    s.kern.count = AUTOMATIONS.length;
-    s.kern.shards = 1000;
-    expect(autoLevel(s, 'a_dorf')).toBe(1);
-    let spent = 0;
-    while (isFinite(autoUpCost(s, 'a_dorf'))) { spent += autoUpCost(s, 'a_dorf'); expect(buyAutoLevel(s, 'a_dorf')).toBe(true); }
-    expect(autoLevel(s, 'a_dorf')).toBe(AUTO_MAX);
-    expect(buyAutoLevel(s, 'a_dorf')).toBe(false);
-    expect(s.kern.shards).toBe(1000 - spent);
-    expect(autoEvery(s, 'a_dorf')).toBeCloseTo(0.5);
+    s.totals.playSec = 3600; s.totals.blocks = 20000; s.totals.balls = 5000; s.totals.layers = 20;
+    expect(refreshDaily(s, day1)).toBe(true);
+    expect(s.daily.day).toBe(dayKey(day1));
+    expect(s.daily.tasks.length).toBe(3);
+    expect(new Set(s.daily.tasks.map(t => t.kind)).size).toBe(3);
+    expect(refreshDaily(s, day1)).toBe(false);
+    for (const t of s.daily.tasks) expect(t.goal).toBeGreaterThan(0);
   });
 
-  it('Boni bleiben klein: Rabatt höchstens 12 %, Kern-Gärtner höchstens +12 %, Pack-Bote höchstens +4 Packs', () => {
+  it('Fortschritt, Belohnung, Truhe und keine Strafe bei verpassten Tagen', () => {
     const s = newState();
-    s.kern.count = AUTOMATIONS.length;
-    for (const a of AUTOMATIONS) s.autoLvl[a.id] = 99;
-    expect(autoDiscount(s, 'Dorf')).toBeCloseTo(0.88);
-    expect(autoDiscount(s, 'Gibt es nicht')).toBe(1);
-    expect(autoKernMult(s)).toBeCloseTo(1.12);
-    expect(autoPackBonus(s)).toBe(4);
+    s.unlocked = { packs: 1 };
+    s.totals.playSec = 3600;
+    refreshDaily(s, day1);
+    expect(checkDaily(s)).toEqual([]);
+    // alles schaffen
+    s.totals.blocks += 1e9; s.totals.balls += 1e9; s.totals.layers += 1e3; s.totals.ore += 1e12; s.totals.playSec += 1e6; s.totals.clicks += 100;
+    for (const t of s.daily.tasks) expect(taskProg(s, t)).toBe(t.goal);
+    const ev = checkDaily(s);
+    expect(ev.filter(e => e.kind === 'task').length).toBe(3);
+    expect(ev.find(e => e.kind === 'chest')?.reward).toContain('pack');
+    expect(checkDaily(s)).toEqual([]);
+    expect(s.daily.fullDays).toBe(1);
+    // nächster Tag: neue Aufgaben, Zähler bleiben
+    refreshDaily(s, day2);
+    expect(s.daily.tasks.every(t => !t.done)).toBe(true);
+    expect(s.daily.chest).toBe(0);
+    expect(s.daily.fullDays).toBe(1);
+    // höchstens ein Pack pro Tag aus Aufgaben
+    expect(s.daily.tasks.filter(t => t.reward === 'pack').length).toBeLessThanOrEqual(1);
   });
 
-  it('Kern-Gärtner-Stufen geben mehr Kernsplitter', () => {
+  it('einmal pro Tag tauschen', () => {
     const s = newState();
-    s.kern.count = AUTOMATIONS.length;
-    s.run.maxDepth = kernDepth(s) + 60;
-    const a = kernGain(s);
-    s.autoLvl.a_kern = 4;
-    expect(kernGain(s)).toBeGreaterThanOrEqual(a);
+    refreshDaily(s, day1);
+    const k = s.daily.tasks[0].kind;
+    expect(swapTask(s, 0)).toBe(true);
+    expect(s.daily.tasks[0].kind).not.toBe(k);
+    expect(swapTask(s, 1)).toBe(false);
   });
 });

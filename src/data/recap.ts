@@ -3,6 +3,7 @@
 // Beim Kernbruch entsteht daraus ein Rückblick (Recap) mit Rekorden, der in der Lauf-Chronik (s.kern.hist) landet.
 import type { GameState } from '../state';
 import { addFame, type FameWhy } from './fame';
+import { CHALLENGE_BY_ID } from './challenges';
 
 export interface RunSnap {
   blocks: number; kills: number; bosses: number; packs: number; jackpots: number; shinies: number;
@@ -100,7 +101,8 @@ export function finishRun(s: GameState, shards: number, opts: { deep?: { kind: s
   const t0 = s.run.t0 || snapRun(s);
   const now = snapRun(s);
   const d = (k: keyof RunSnap) => Math.max(0, now[k] - t0[k]);
-  const chalId = (s as any).chal?.cur as string | undefined;
+  const chalId = s.chal?.cur;
+  const chalName = chalId ? CHALLENGE_BY_ID[chalId]?.name ?? chalId : undefined;
   const r: Recap = {
     n: s.kern.count + 1,
     at: Date.now(),
@@ -113,7 +115,7 @@ export function finishRun(s: GameState, shards: number, opts: { deep?: { kind: s
     moments: (s.run.moments || []).slice(),
     records: [],
     auto: opts.auto,
-    chal: chalId || undefined,
+    chal: chalName,
   };
   // Rekorde: gegen alle bisherigen Läufe der Chronik bzw. die gespeicherten Bestwerte
   const rec = (s.kern.rec ||= {});

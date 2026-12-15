@@ -16,6 +16,8 @@ import { newZoo, readZoo, type ZooState } from './data/zoo';
 import { readFame, type FameEntry } from './data/fame';
 import { newNameSeed } from './data/names';
 import { beginRun } from './data/recap';
+import { newChal, readChal, type ChalState } from './data/challenges';
+import { newDaily, readDaily, type DailyState } from './data/daily';
 
 export interface GameState {
   version: number;
@@ -70,6 +72,8 @@ export interface GameState {
   nameSeed: number;  // Runde 8: Zufalls-Samen für Krümel-Namen (data/names.ts), bleibt für immer
   fame: Record<string, FameEntry>; // Runde 8: Ruhmeshalle (data/fame.ts), bleibt für immer
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
+  chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
+  daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
@@ -124,6 +128,8 @@ export function newState(): GameState {
     nameSeed: newNameSeed(),
     fame: {},
     autoLvl: {},
+    chal: newChal(),
+    daily: newDaily(),
   };
   beginRun(s); // Start-Schnappschuss für den Kernbruch-Rückblick
   return s;
@@ -173,6 +179,8 @@ export function deserialize(raw: string): GameState | null {
     if (!(Number(data.nameSeed) >= 0)) s.nameSeed = newNameSeed();
     s.unlocked = { ...(data.unlocked || {}) };
     s.zoo = readZoo(data.zoo);
+    s.chal = readChal(data.chal);
+    s.daily = readDaily(data.daily);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };

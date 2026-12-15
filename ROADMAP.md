@@ -36,6 +36,12 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Krümel-Namen (`data/names.ts`): fest je Spielstand (`s.nameSeed`), Art und Platz im Schwarm; `game.nameOf(k)`.
 - Ruhmeshalle (`data/fame.ts`, `s.fame`, Fenster `ui/fame.ts`, Dorf-Gebäude in `world/village.ts`): Freischaltung `ruhm` nach dem ersten Kernbruch oder dem ersten Meister. Gründe: Der Erste, Meister/Großmeister/Legende (Level 20/35/50), Bosstöter, Held des Laufs, Kernbrecher. Porträt mit Rahmen je Ehre, Beiname nach der seltensten Ehre.
 
+## Runde 8: Jeder Lauf anders – Lauf-Herausforderungen und Tagesaufgaben (fertig, v0.8.0)
+
+- Tagesaufgaben ab 34 m (Freischaltung `daily`, Knopf „Aufgaben“): 3 Ziele pro Tag (Ortszeit), gemessen als Zuwachs eines Zählers (Blöcke, Kugeln, Ebenen, Erz, Spielzeit, Markierungen, Monster, Streicheln, Lose, Packs). Tempo-Ziele richten sich nach dem eigenen Schnitt (ca. 15 Min Spielen). Belohnung sofort (Erz, Pack, Los oder Gems, höchstens 1 Pack pro Tag aus Aufgaben), alle drei = Tages-Truhe. Keine Serie, keine Strafe; einmal am Tag tauschen. Code: `data/daily.ts`, `ui/daily.ts`.
+- Lauf-Herausforderungen nach dem 1. Kernbruch (Freischaltung `chal`, Abschnitt im Kern-Menü): 6 Regeln (Kleiner Trupp, Steinhart, Magere Adern, Nacktes Brett, Zeltlager, Handarbeit). Wahl im frischen Lauf sofort, sonst für den nächsten Lauf. Stufen bei 60/100/140/170/200 m, ohne Rückenwind, je Stufe einmalig Kernsplitter (1–6) und Gems (5–30), gesamt gedeckelt. Titel „Mutprobe“, „Regelbrecher“ (nur verdienbar, `EARN_TITLES`), „Fleißbiene“ für 7 volle Tage. Code: `data/challenges.ts`, HUD-Zeile und Kern-Abschnitt in `ui/daily.ts`. Bot: `CHAL=stein npm run bot -- …` spielt jeden Lauf nach dem 1. Kernbruch mit der Regel.
+- Ideen: wöchentliche Herausforderung mit wechselnder Regel-Kombination; Regeln kombinieren (zwei Regeln = doppelte Belohnung); eigene Rangliste je Regel (beste Tiefe); Tagesaufgaben-Kalender mit Stempeln (rein optisch); Aufgabe des Tages passend zur Zone; Herausforderungs-Abzeichen am Krümel-Hut (Grafik).
+
 ## Runde 7: Vorfreude & Belohnungsgefühl (fertig, v0.7.0)
 
 - Vorschau-Kasten unter dem Ziel: „LV n“ zeigt, was das nächste Level bringt (Packs, neu im Laden, neue Ausbau-Stufen, neue Powerup-Sorten; bringt es nichts, das nächste Level mit Neuem); „Bald“ zeigt die Freischaltung, die am nächsten dran ist, mit Leiste (danach die nächste Kernbruch-Automatik). Kurz vor dem Level-Up leuchtet er („gleich!“). Code: `data/preview.ts` (`UNLOCK_NEED` braucht je neue Freischaltung eine Zeile, Test prüft das), `ui/preview.ts`.
@@ -96,7 +102,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 ## Später (Ideen, noch nicht eingeplant)
 
-- Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine auch als Dorf-Gebäude
+- Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, Erfolgs-Vitrine auch als Dorf-Gebäude
 - Tiergarten: Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude mit Platz für mehr Tiere; Tier des Tages mit Extra-Bonus; saisonale Tiere; Babys wachsen nach einer Weile zu Großen heran; Lieblingsfutter je Art (doppelte Freundschaft); Helfer für die übrigen Tiere (Fuchs leuchtet dunkle Gänge aus, Frosch fängt Fledermäuse, Motte lockt XP-Kugeln an); Shiny-Vitrine; Tier-Fotoalbum
 - Reset/Freischalten: Budget-Regler für Automatiken (z. B. nur bis 50 % des Erzes ausgeben); Erinnerung auch für Dorf-Baupläne und Holz
 - Rückblick & Ruhmeshalle (Ideen aus Runde 8): Krümel umbenennen per Klick; Statuen der Ruhmeshalle draußen vor der Halle (Sprite `fame_statue` gibt es schon); Rückblick als Bild teilen/speichern; Vergleich mit dem Vorlauf (+/- je Zahl); Ruhmeshalle-Boni (kleiner Bonus je geehrtem Krümel, gedeckelt); Abschieds-Szene, wenn ein geehrter Krümel beim Kernbruch winkt; Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele

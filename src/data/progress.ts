@@ -5,6 +5,7 @@ import { newExpedition } from './expedition';
 import { zoneStats } from './zones';
 import { AUTOMATIONS, autoKernMult, autoPackBonus, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
+import { startChallengeRun } from './challenges';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -164,6 +165,7 @@ export function startRun(s: GameState) {
   s.mats = {};
   s.exp = newExpedition();
   beginRun(s);
+  startChallengeRun(s); // Runde 8: gewählte Lauf-Herausforderung wird aktiv
 }
 
 // ---------------- Ziel-Leiste ----------------
