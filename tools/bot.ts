@@ -263,7 +263,7 @@ try {
       next = t + strat.every(t);
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
       const hint = stuckHint(s, g.st, g.stallInfo());
-      if (strat.drop) g.dropAll();
+      if (strat.drop || hint?.kind === 'store') g.dropAll();
       if (strat.packs === true || (strat.packs === 'tipp' && hint?.kind === 'packs')) while (s.packs > 0) openOnePack(g);
       if (strat.buy === 'tipp' && hint?.upgrade) { if (buyLevel(hint.upgrade)) g.refreshStats(); }
       shop();
