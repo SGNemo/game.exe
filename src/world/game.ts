@@ -54,6 +54,19 @@ const ORE_COLOR: Record<string, string> = {
   gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', laser: '#ff5ad8', treasure: '#f0d070', ultra: '#ffffff',
 };
 const rnd = Math.random;
+// Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
+const SPARKLY_ORE = new Set(['coal', 'copper', 'iron', 'crystal', 'gold', 'emerald', 'stardust', 'shard']);
+const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flower_blue', 'rock', 'bush', 'shroom_red', 'reeds', 'clover_patch'];
+const CAVE_DECO: string[][] = [
+  ['roots', 'mushroom', 'crystal_small', 'bones', 'cobweb', 'puddle'],
+  ['roots', 'roots', 'vine', 'mushroom', 'cobweb', 'puddle', 'bones', 'rails', 'barrel_old', 'candle', 'lantern', 'beam', 'pickaxe'],
+  ['stalactite', 'gems_teal', 'crystal_small', 'minecart', 'rails', 'skull', 'glowworms', 'fossil_shell', 'web_spider', 'mushroom_big', 'lantern', 'puddle', 'bones'],
+  ['crystal_big', 'gems_pink', 'gems_teal', 'gold_vein', 'glowworms', 'stalactite', 'skull', 'fossil_shell', 'lantern', 'mushroom_big'],
+];
+const DECO_GLOW: Record<string, string> = {
+  lantern: '255,177,74', candle: '255,200,120', mushroom: '63,240,220', mushroom_big: '255,79,180', crystal_small: '189,107,255',
+  gems_teal: '63,240,220', gems_pink: '255,79,180', crystal_big: '150,200,255', glowworms: '196,255,248', gold_vein: '255,208,77',
+};
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -1455,11 +1468,20 @@ export class Game {
         ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
         ctx.globalAlpha = 1;
       }
-      // dickes Erz glitzert (wenn keine eigene Grafik da ist, zusätzlich Funken)
+      // Erz glitzert: dicke Adern oft, normale ab und zu (Funkel-Sprite, sonst ein Pixel)
       const d = f.density[i];
-      if (!sp && d === 2 && Math.sin(t * 3 + i * 1.7) > 0.8) {
-        ctx.fillStyle = '#c8fbff';
-        ctx.fillRect(x - 5 + ((i * 7) % 10), y - 5 + ((i * 5) % 10), 1, 1);
+      if (!sp && d >= 1 && SPARKLY_ORE.has(f.ore(i))) {
+        const ph = (t * (0.35 + d * 0.25) + (hh % 997) / 97) % (d === 2 ? 1.6 : 3.2);
+        if (ph < 0.5) {
+          const sx = x - 5 + (hh % 11), sy = y - 5 + ((hh >>> 5) % 11);
+          if (hasSheet('sparkle')) drawSprite(ctx, 'sparkle', 'twinkle', 0, sx, sy, { frame: Math.floor(ph * 12) });
+          else { ctx.fillStyle = '#c8fbff'; ctx.fillRect(sx, sy, 1, 1); }
+        }
+      }
+      // Oberfläche: Gras, Blumen und Steinchen auf der obersten Reihe
+      if (f.y(i) === 0 && f.depth0 === 0 && hasSheet('flora') && anim.startsWith('grass') && hh % 3 !== 0) {
+        const kind = FLORA[(hh >>> 9) % FLORA.length];
+        drawSprite(ctx, 'flora', kind, t, x + ((hh >>> 3) % 5) - 2, y - BLOCK, { flip: (hh & 2) > 0 });
       }
       if (!sp && d === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
         ctx.fillStyle = 'rgba(10,6,20,0.3)';
@@ -1830,7 +1852,8 @@ export class Game {
   /** Kleine Deko an der Höhlenwand (Wurzeln, Pilze, Kristalle), fest je Zelle. */
   private renderCaveDeco(ctx: CanvasRenderingContext2D) {
     const f = this.field, t = this.time, own = hasSheet('cave_deco');
-    const kinds = ['roots', 'mushroom', 'crystal_small', 'bones', 'cobweb', 'puddle'];
+    const own2 = own && hasAnim('cave_deco', 'lantern');
+    const lights: [number, number, string, number][] = [];
     const [vx0, vy0] = this.toWorld(0, 0), [vx1, vy1] = this.toWorld(this.viewW, this.viewH);
     for (let i = 0; i < f.hp.length; i++) {
       if (f.hp[i] > 0) continue;
@@ -1838,8 +1861,16 @@ export class Game {
       if (h % 9 !== 0) continue;
       const [x, y] = f.center(i);
       if (x < vx0 - 16 || x > vx1 + 16 || y < vy0 - 16 || y > vy1 + 16) continue;
+      // Deko je Tiefe: oben Wurzeln und Grubenzeug, mittig Kristalle und Loren, tief Edelsteine und Goldadern
+      const depth = f.depth0 + f.y(i);
+      const kinds = !own2 ? CAVE_DECO[0] : CAVE_DECO[depth < 12 ? 1 : depth < 40 ? 2 : 3];
       const kind = kinds[(h >>> 8) % kinds.length];
-      if (own && hasAnim('cave_deco', kind)) { drawSprite(ctx, 'cave_deco', kind, t, x, y, { flip: (h & 16) > 0 }); continue; }
+      if (own && hasAnim('cave_deco', kind)) {
+        drawSprite(ctx, 'cave_deco', kind, t, x, y, { flip: (h & 16) > 0 && kind !== 'rails' });
+        const gl = DECO_GLOW[kind];
+        if (gl) lights.push([x + (kind === 'lantern' ? 0 : (h & 16) > 0 ? 1 : -1), y + (kind === 'lantern' ? 0 : 4), gl, (kind === 'lantern' || kind === 'candle' ? 14 : 9) + 2 * Math.sin(t * (kind === 'candle' ? 9 : 2) + i)]);
+        continue;
+      }
       if (kind === 'mushroom') {
         ctx.fillStyle = '#5a3a5a'; ctx.fillRect(x - 3, y + 5, 1, 3);
         ctx.fillStyle = `rgba(255,120,220,${0.6 + 0.3 * Math.sin(t * 2 + i)})`; ctx.fillRect(x - 5, y + 3, 5, 2);
@@ -1851,6 +1882,16 @@ export class Game {
         ctx.fillStyle = '#6a5a6a'; ctx.fillRect(x - 4, y + 6, 6, 1); ctx.fillRect(x - 4, y + 5, 1, 3); ctx.fillRect(x + 1, y + 5, 1, 3);
       }
     }
+    if (!lights.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [gx, gy, col, r] of lights) {
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+      g.addColorStop(0, `rgba(${col},0.45)`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */

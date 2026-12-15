@@ -618,7 +618,7 @@
       "file": "sprites/ball.png",
       "frameW": 8,
       "frameH": 8,
-      "frames": 80,
+      "frames": 81,
       "animations": {
         "grass": {
           "frames": [
@@ -1074,6 +1074,12 @@
             79
           ],
           "fps": 1
+        },
+        "bounce": {
+          "frames": [
+            80
+          ],
+          "fps": 1
         }
       }
     },
@@ -1081,7 +1087,7 @@
       "file": "sprites/peg.png",
       "frameW": 6,
       "frameH": 6,
-      "frames": 22,
+      "frames": 24,
       "animations": {
         "normal": {
           "frames": [
@@ -1184,6 +1190,18 @@
             21
           ],
           "fps": 8
+        },
+        "magnet": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "magnet_lit": {
+          "frames": [
+            23
+          ],
+          "fps": 1
         }
       }
     },

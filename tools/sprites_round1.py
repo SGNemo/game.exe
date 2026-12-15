@@ -278,6 +278,12 @@ def make_peg_extras():
             idx.append(len(frames))
             frames.append(img)
         rel["portal" + suffix] = ([i for i in idx], 8)
+    # Magnet-Nagel (Karten-Icon und Brett): rot-silbernes Hufeisen
+    for suffix, red in (("", "flame_red"), ("_lit", "pink_hi")):
+        img = from_grid([".kkkk.", "krkkmk", "krkkmk", "krrrmk", ".kkkk.", "......"],
+                        {"k": "outline", "r": red, "m": "metal_hi"})
+        rel["magnet" + suffix] = ([len(frames)], 1)
+        frames.append(img)
     return frames, rel
 
 
@@ -304,6 +310,10 @@ def make_ball_extras():
     put(lucky, [(5, 2), (2, 5)], "pink")
     rel["lucky"] = ([len(frames)], 1)
     frames.append(lucky)
+    bounce = from_grid(M.BALL, {"k": "outline", "w": "white", "h": "moss_hi", "m": "moss", "l": "moss_lo", "D": "moss_dk"})
+    put(bounce, [(3, 2), (4, 2), (2, 3), (5, 3)], "white")
+    rel["bounce"] = ([len(frames)], 1)
+    frames.append(bounce)
     return frames, rel
 
 

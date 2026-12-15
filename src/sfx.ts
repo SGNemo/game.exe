@@ -179,7 +179,7 @@ export function wsfx(name: Parameters<typeof sfx>[0] | 'pip' | 'dig' | 'yawn', p
 }
 
 /** Spielt einen Sound, höchstens alle `gap` Sekunden pro Name. */
-export function sfx(name: 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | 'relic' | 'tear' | 'card' | 'epic' | 'legendary' | 'bin' | 'click', pitch = 1) {
+export function sfx(name: 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | 'relic' | 'tear' | 'card' | 'epic' | 'legendary' | 'bin' | 'click' | 'riser' | 'heartbeat' | 'holo', pitch = 1) {
   const now = performance.now() / 1000;
   const gap = name === 'tick' ? 0.05 : name === 'break' || name === 'bin' ? 0.07 : 0.02;
   if (now - (last[name] ?? 0) < gap) return;
@@ -198,6 +198,9 @@ export function sfx(name: 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra'
     case 'tear': noise(0.25, 0.35, 900); tone(200, 0.3, 'triangle', 0.2, 3); break;
     case 'card': tone(700 * p, 0.12, 'triangle', 0.12, 1.5); break;
     case 'epic': [587, 740, 880, 1175].forEach((f, i) => tone(f, 0.4, 'sine', 0.13, 1, i * 0.06)); break;
+    case 'riser': tone(300 * p, 0.35, 'sawtooth', 0.05, 2.2); tone(600 * p, 0.35, 'sine', 0.06, 2); break;
+    case 'heartbeat': tone(70 * p, 0.12, 'sine', 0.45, 0.7); tone(62 * p, 0.14, 'sine', 0.35, 0.7, 0.16); break;
+    case 'holo': [1047, 1319, 1568, 2093, 1568, 2637].forEach((f, i) => tone(f * p, 0.18, 'sine', 0.08, 1, i * 0.045)); break;
     case 'legendary': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.6, 'triangle', 0.13, 1, i * 0.07)); noise(0.5, 0.15, 3000); break;
   }
 }
