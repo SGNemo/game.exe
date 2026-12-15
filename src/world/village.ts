@@ -896,11 +896,13 @@ export class Village {
   private drawHouse(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
     const st = p.kind.slice(-1), fl = p.floors ?? 0, x = p.x, t = this.g.time;
     const h = hashN(p.n ?? 0);
-    if (hasSheet('house_parts') && hasAnim('house_parts', 'house_base_' + st)) {
-      const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim('house_parts', n + '_dark') ? n + '_dark' : n; };
-      drawSprite(ctx, 'house_parts', pick('base'), t, x, -8);
-      for (let k = 0; k < fl; k++) drawSprite(ctx, 'house_parts', pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
-      drawSprite(ctx, 'house_parts', pick('roof'), t, x, -24 - 16 * fl, { pal: this.g.surface?.pal('roof') });
+    // Runde 11 (Polish): detailreichere Hausteile aus house_parts2, sonst die alten aus house_parts
+    const hp = hasSheet('house_parts2') && hasAnim('house_parts2', 'house_base_' + st) ? 'house_parts2' : 'house_parts';
+    if (hasSheet(hp) && hasAnim(hp, 'house_base_' + st)) {
+      const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim(hp, n + '_dark') ? n + '_dark' : n; };
+      drawSprite(ctx, hp, pick('base'), t, x, -8);
+      for (let k = 0; k < fl; k++) drawSprite(ctx, hp, pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
+      drawSprite(ctx, hp, pick('roof'), t, x, -24 - 16 * fl, { pal: this.g.surface?.pal('roof') });
       this.houseDeco(ctx, x, -16, fl, 16, h, t);
       return;
     }

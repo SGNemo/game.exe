@@ -81374,6 +81374,302 @@
           "fps": 1
         }
       }
+    },
+    "house_parts2": {
+      "file": "sprites/house_parts2.png",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 48,
+      "animations": {
+        "house_base_a": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "house_base_a_dark": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "house_mid_a": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "house_mid_a_dark": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "house_roof_a": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "house_roof_a_dark": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "house_base_b": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "house_base_b_dark": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "house_mid_b": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "house_mid_b_dark": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "house_roof_b": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "house_roof_b_dark": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        },
+        "house_base_c": {
+          "frames": [
+            12
+          ],
+          "fps": 1
+        },
+        "house_base_c_dark": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "house_mid_c": {
+          "frames": [
+            14
+          ],
+          "fps": 1
+        },
+        "house_mid_c_dark": {
+          "frames": [
+            15
+          ],
+          "fps": 1
+        },
+        "house_roof_c": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "house_roof_c_dark": {
+          "frames": [
+            17
+          ],
+          "fps": 1
+        },
+        "house_base_d": {
+          "frames": [
+            18
+          ],
+          "fps": 1
+        },
+        "house_base_d_dark": {
+          "frames": [
+            19
+          ],
+          "fps": 1
+        },
+        "house_mid_d": {
+          "frames": [
+            20
+          ],
+          "fps": 1
+        },
+        "house_mid_d_dark": {
+          "frames": [
+            21
+          ],
+          "fps": 1
+        },
+        "house_roof_d": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "house_roof_d_dark": {
+          "frames": [
+            23
+          ],
+          "fps": 1
+        },
+        "house_base_e": {
+          "frames": [
+            24
+          ],
+          "fps": 1
+        },
+        "house_base_e_dark": {
+          "frames": [
+            25
+          ],
+          "fps": 1
+        },
+        "house_mid_e": {
+          "frames": [
+            26
+          ],
+          "fps": 1
+        },
+        "house_mid_e_dark": {
+          "frames": [
+            27
+          ],
+          "fps": 1
+        },
+        "house_roof_e": {
+          "frames": [
+            28
+          ],
+          "fps": 1
+        },
+        "house_roof_e_dark": {
+          "frames": [
+            29
+          ],
+          "fps": 1
+        },
+        "house_base_f": {
+          "frames": [
+            30
+          ],
+          "fps": 1
+        },
+        "house_base_f_dark": {
+          "frames": [
+            31
+          ],
+          "fps": 1
+        },
+        "house_mid_f": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "house_mid_f_dark": {
+          "frames": [
+            33
+          ],
+          "fps": 1
+        },
+        "house_roof_f": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "house_roof_f_dark": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "house_base_g": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "house_base_g_dark": {
+          "frames": [
+            37
+          ],
+          "fps": 1
+        },
+        "house_mid_g": {
+          "frames": [
+            38
+          ],
+          "fps": 1
+        },
+        "house_mid_g_dark": {
+          "frames": [
+            39
+          ],
+          "fps": 1
+        },
+        "house_roof_g": {
+          "frames": [
+            40
+          ],
+          "fps": 1
+        },
+        "house_roof_g_dark": {
+          "frames": [
+            41
+          ],
+          "fps": 1
+        },
+        "house_base_h": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "house_base_h_dark": {
+          "frames": [
+            43
+          ],
+          "fps": 1
+        },
+        "house_mid_h": {
+          "frames": [
+            44
+          ],
+          "fps": 1
+        },
+        "house_mid_h_dark": {
+          "frames": [
+            45
+          ],
+          "fps": 1
+        },
+        "house_roof_h": {
+          "frames": [
+            46
+          ],
+          "fps": 1
+        },
+        "house_roof_h_dark": {
+          "frames": [
+            47
+          ],
+          "fps": 1
+        }
+      }
     }
   },
   "workers": {

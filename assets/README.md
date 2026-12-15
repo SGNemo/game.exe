@@ -275,3 +275,4 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 |---|---|---|
 | env_detail | 48×40 | tavern, smithy, stall, campfire, well, library, storehouse, bakery, windmill (Flügel im Bild), bank, cardshop, observatory, belltower, belltower_ring – je 4 Bilder, unten bündig, gezeichnet bei y = -20 |
 | env_small | 24×32 | lamp (flackert), bench, sign, fence, barrel, crate – Dorf-Deko, gezeichnet bei y = -16 |
+| house_parts2 | 32×16 | house_base/mid/roof_<a–h> (+ _dark): detailreichere Wohnhäuser, gleiche Namen wie house_parts |

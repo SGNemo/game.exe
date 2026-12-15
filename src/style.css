@@ -542,7 +542,9 @@ body:has(.packstage) #toasts { opacity: 0; }
 #hudmain .res.mats { font-size: 12px; gap: 12px; }
 #hudmain .res.mats[hidden] { display: none; }
 #hudmain .res.mats b { font-size: 14px; text-shadow: 2px 2px 0 #000; }
-#hudbtns { gap: 4px; flex-wrap: nowrap; align-items: stretch; }
+/* Runde 11: Knöpfe brechen in die zweite Reihe um, statt rechts über das Dorf zu ragen (Breite = Ressourcen-Kasten) */
+#hudbtns { gap: 4px; flex-wrap: wrap; align-items: stretch; width: 100%; }
+#hudbtns > .big { flex: 1 1 auto; }
 #hudbtns .big { flex-direction: column; gap: 1px; min-height: 46px; min-width: 60px; padding: 4px 6px 3px; font-size: 12px; justify-content: center; }
 #hudbtns .big em { position: absolute; top: -2px; right: -2px; font-size: 12px; padding: 0 4px; }
 #hudbtns .big[hidden] { display: none; }

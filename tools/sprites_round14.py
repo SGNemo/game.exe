@@ -772,6 +772,220 @@ def add_small(sheets):
     sheets["env_small"] = sheet(frames, SW, SH, anims)
 
 
+# ------------------------------------------------------------------ Wohnhäuser (Sheet house_parts2, 32x16 je Teil)
+# Gleiche Namen wie house_parts (house_base_<st>, house_mid_<st>, house_roof_<st>, je mit _dark), damit
+# drawHouse einfach das neue Sheet nehmen kann. Wand x 4..27, Boden des Erdgeschosses = Reihe 15.
+HW, HH = 32, 16
+STYLE = {
+    # Wand-Art, Wandfarben (base, lo, hi), Dach (base, lo, hi), Fensterläden, Blumenfarbe
+    "a": ("planks", ("wall", "wall_lo", "wall_hi"), ("roof", "roof_lo", "roof_hi"), "roof_lo", "pink"),
+    "b": ("planks", ("wall", "wall_lo", "wall_hi"), ("roof2", "roof2_lo", "roof2_hi"), "roof2_lo", "gold"),
+    "c": ("brick", ("brick", "brick_lo", "brick_hi"), ("roof2", "roof2_lo", "roof2_hi"), "roof2", "sky_hi"),
+    "d": ("timber", ("pale_hi", "pale", "white"), ("roof", "roof_lo", "roof_hi"), "wood", "pink"),
+    "e": ("round", ("pale", "pale_lo", "pale_hi"), ("roof", "roof_lo", "roof_hi"), "wood", "gold"),
+    "f": ("stone", ("stone", "stone_lo", "stone_hi"), ("stone_lo", "stone_dk", "stone_hi"), "roof_lo", "violet_hi"),
+    "g": ("logs", ("toast_lo", "wood", "toast"), ("gold", "gold_lo", "gold_hi"), "wood_lo", "clay"),
+    "h": ("tower", ("pearl", "pearl_lo", "white"), ("teal", "teal_lo", "teal_hi"), "teal_lo", "pink"),
+}
+
+
+def _span(st):
+    return {"e": (8, 23), "h": (10, 21)}.get(st, (4, 27))
+
+
+def _wall(img, st, y0, y1, seed):
+    kind, (b, lo, hi), *_ = STYLE[st]
+    a, z = _span(st)
+    R(img, a, y0, z, y1, b)
+    if kind == "planks":
+        for y in range(y0 + 1, y1 + 1, 3):
+            hline(img, a, z, y, lo)
+            for x in range(a + 1 + (y + seed) % 4, z, 7):
+                px(img, x, y - 1, hi)
+    elif kind == "brick":
+        for y in range(y0 + 1, y1 + 1, 2):
+            hline(img, a, z, y, lo)
+            for x in range(a + (y // 2 % 2) * 2, z + 1, 4):
+                px(img, x, y - 1, lo)
+        for i in range(3):
+            px(img, a + (seed * 7 + i * 9) % (z - a), y0 + (seed + i * 5) % max(1, y1 - y0), hi)
+    elif kind == "timber":
+        plaster(img, a, y0, z, y1, b, lo, hi, seed=seed)
+        for x in (a, a + 7, z - 7, z):
+            vline(img, x, y0, y1, "wood")
+        hline(img, a, z, (y0 + y1) // 2 + 3, "wood")
+    elif kind == "round":
+        plaster(img, a, y0, z, y1, b, lo, hi, seed=seed)
+        vline(img, a, y0, y1, lo); vline(img, z, y0, y1, lo); vline(img, a + 1, y0, y1, hi)
+        for i in range(2):
+            R(img, a + 2 + (seed * 5 + i * 7) % 9, y0 + 2 + (seed + i * 4) % 8, a + 3 + (seed * 5 + i * 7) % 9, y0 + 2 + (seed + i * 4) % 8, lo)
+    elif kind == "stone":
+        for y in range(y0, y1 + 1, 3):
+            hline(img, a, z, y, lo)
+            for x in range(a + ((y // 3) % 2) * 3, z + 1, 6):
+                vline(img, x, y, min(y1, y + 2), lo)
+                px(img, x + 1, y + 1, hi)
+    elif kind == "logs":
+        for y in range(y0, y1 + 1, 2):
+            hline(img, a, z, y, b); hline(img, a, z, y + 1, lo)
+            px(img, a, y, hi); px(img, z, y, hi)
+            px(img, a + (y * 5 + seed) % (z - a), y, hi)
+    elif kind == "tower":
+        plaster(img, a, y0, z, y1, b, lo, hi, seed=seed)
+        vline(img, a, y0, y1, hi); vline(img, z, y0, y1, lo)
+    vline(img, a, y0, y1, hi) if kind not in ("logs", "round") else None
+    vline(img, z, y0, y1, lo) if kind not in ("logs",) else None
+
+
+def _win(img, x, y, w, h, dark, f=0, k=0, shut=None, box=None, round_=False):
+    glass = "obs" if dark else lit(f, k)
+    R(img, x - 1, y - 1, x + w, y + h, "wood_lo")
+    R(img, x, y, x + w - 1, y + h - 1, glass)
+    if not dark:
+        px(img, x, y, "lamp_hi")
+    else:
+        px(img, x + w - 1, y, "obs_hi")
+    if round_:
+        px(img, x - 1, y - 1, "outline"); px(img, x + w, y - 1, "outline"); px(img, x - 1, y + h, "outline"); px(img, x + w, y + h, "outline")
+    else:
+        vline(img, x + w // 2, y, y + h - 1, "wood_lo")
+        if h >= 4:
+            hline(img, x, x + w - 1, y + h // 2 - (0 if h % 2 else 1), "wood_lo")
+    hline(img, x - 1, x + w, y + h + 1, "pale_lo")
+    if shut:
+        vline(img, x - 2, y - 1, y + h - 1, shut); vline(img, x + w + 1, y - 1, y + h - 1, shut)
+    if box:
+        hline(img, x - 1, x + w, y + h + 1, "wood")
+        for i in range(w + 2):
+            px(img, x - 1 + i, y + h, ("moss", box, "moss_lo")[i % 3])
+
+
+def house_base(st, dark):
+    img = blank(HW, HH)
+    kind, wc, rc, shut, flower = STYLE[st]
+    a, z = _span(st)
+    seed = ord(st)
+    _wall(img, st, 0, 13, seed)
+    # Sockel aus Stein
+    R(img, a, 13, z, 15, "stone"); hline(img, a, z, 13, "stone_hi")
+    for x in range(a + 1, z, 3):
+        px(img, x, 14 + (x % 2), "stone_lo")
+    if st in ("e", "h"):
+        door(img, (a + z) // 2 - 2, 6, 5, 9, col="wood") if False else None
+        dx = (a + z) // 2 - 2
+        R(img, dx, 6, dx + 4, 15, "wood"); vline(img, dx + 2, 7, 15, "wood_lo"); hline(img, dx, dx + 4, 5, "outline")
+        px(img, dx + 3, 10, "gold"); hline(img, dx - 1, dx + 5, 15, "stone_hi")
+        if st == "e":
+            _win(img, a + 2, 3, 2, 2, dark, k=1, round_=True)
+            _win(img, z - 3, 3, 2, 2, dark, k=2, round_=True)
+        return _finish(img)
+    # Tür mit Vordach, Stufe und Lämpchen
+    dx = 18
+    R(img, dx, 6, dx + 5, 15, "wood")
+    for x in range(dx + 1, dx + 5, 2):
+        vline(img, x, 7, 14, "wood_lo")
+    hline(img, dx - 1, dx + 6, 5, "outline"); hline(img, dx - 2, dx + 7, 4, rc[0]); hline(img, dx - 1, dx + 6, 3, rc[2])
+    px(img, dx + 4, 10, "gold")
+    hline(img, dx - 1, dx + 6, 15, "stone_hi")
+    px(img, dx - 2, 7, "metal"); px(img, dx - 2, 8, "lamp_hi" if not dark else "lamp_lo")
+    # großes Fenster mit Laden und Kasten
+    _win(img, 7, 4, 6, 5, dark, k=0, shut=shut, box=flower)
+    if kind == "brick":  # Markise über dem Fenster (Laden im Erdgeschoss)
+        for x in range(5, 16):
+            px(img, x, 2, "white" if x % 2 else "sky"); px(img, x, 3, "sky_lo" if x % 2 else "white")
+    # Pflanze/Krug an der Wand
+    px(img, z - 1, 12, "moss"); px(img, z - 1, 11, "moss_lo"); px(img, z - 2, 12, "moss_lo")
+    return _finish(img)
+
+
+def house_mid(st, dark, f=0):
+    img = blank(HW, HH)
+    kind, wc, rc, shut, flower = STYLE[st]
+    a, z = _span(st)
+    _wall(img, st, 0, 15, ord(st) + 3)
+    # Stockwerk-Gesims
+    hline(img, a - 1, z + 1, 15, "wood_lo" if kind != "stone" else "stone_dk")
+    if st == "e":
+        _win(img, (a + z) // 2 - 1, 5, 3, 4, dark, k=3)
+        return _finish(img)
+    if st == "h":
+        _win(img, (a + z) // 2 - 1, 4, 3, 5, dark, k=3, round_=True)
+        hline(img, a, z, 12, "teal_lo")
+        return _finish(img)
+    _win(img, 7, 4, 5, 6, dark, k=1, shut=shut, box=flower)
+    _win(img, 19, 4, 5, 6, dark, k=2, shut=shut)
+    # kleiner Balkon-Rest/Wäscheleine-Haken bzw. Efeu an einer Seite
+    if kind in ("planks", "timber"):
+        for y in range(1, 14, 2):
+            px(img, a + 1 + (y // 2) % 2, y, "moss_lo")
+    return _finish(img)
+
+
+def house_roof(st, dark):
+    img = blank(HW, HH)
+    kind, wc, rc, shut, flower = STYLE[st]
+    b, lo, hi = rc
+    if st == "e":  # Pilzhut mit Punkten
+        for y in range(4, 16):
+            r = math.sqrt(max(0, 15.5 ** 2 - (16 - y) ** 2 * 1.7))
+            R(img, round(15.5 - r), y, round(15.5 + r), y, b if y < 13 else lo)
+        hline(img, 2, 29, 15, lo)
+        for (x, y) in ((9, 6), (19, 5), (14, 10), (24, 10), (5, 12)):
+            R(img, x, y, x + 1, y + 1, "white"); px(img, x + 1, y + 1, "pale")
+        hline(img, 12, 19, 4, hi)
+        return _finish(img)
+    if st == "h":  # Zwiebelkuppel
+        for y in range(3, 15):
+            r = 6.5 * math.sin(min(math.pi, (y - 1) / 13 * math.pi)) + 0.5
+            R(img, round(15.5 - r), y, round(15.5 + r), y, b)
+            px(img, round(15.5 - r), y, hi); px(img, round(15.5 + r), y, lo)
+        R(img, 9, 15, 22, 15, "pearl_lo")
+        vline(img, 15, 0, 2, "gold"); px(img, 16, 1, "gold_hi")
+        return _finish(img)
+    # Satteldach mit Schindeln, Schornstein und Gaube
+    if kind == "logs":  # Strohdach: hängt über, Halme
+        for y in range(3, 16):
+            k = (15 - y)
+            R(img, 1 + k, y, 30 - k, y, b)
+            for x in range(1 + k, 31 - k, 3):
+                px(img, x + (y % 2), y, lo if y % 3 else hi)
+        hline(img, 1, 30, 15, lo)
+        R(img, 13, 8, 18, 12, "wood_lo"); _win(img, 14, 9, 3, 2, dark, k=4)
+        return _finish(img)
+    chimney(img, 21, 1, 9, w=3)
+    for y in range(4, 16):
+        k = (15 - y)
+        x0, x1 = 2 + k, 29 - k
+        if x0 > x1:
+            continue
+        row = (15 - y) % 3
+        R(img, x0, y, x1, y, b if row else lo)
+        if row == 2:
+            for x in range(x0 + (y % 2) * 2, x1 + 1, 4):
+                px(img, x, y, hi)
+        px(img, x0, y, hi); px(img, x1, y, lo)
+    hline(img, 1, 30, 15, lo)
+    # Gaube
+    R(img, 12, 8, 18, 13, wc[0]); hline(img, 11, 19, 7, b); hline(img, 12, 18, 6, hi)
+    _win(img, 14, 9, 3, 3, dark, k=5)
+    return _finish(img)
+
+
+def _finish(img):
+    outline(img)
+    return img
+
+
+def add_houses(sheets):
+    frames, anims = [], {}
+    for st in "abcdefgh":
+        for part, fn in (("base", house_base), ("mid", house_mid), ("roof", house_roof)):
+            for d in (False, True):
+                anims[f"house_{part}_{st}{'_dark' if d else ''}"] = ([len(frames)], 1)
+                frames.append(fn(st, d))
+    sheets["house_parts2"] = sheet(frames, HW, HH, anims)
+
+
 NAMES = ["tavern", "smithy", "stall", "campfire", "well", "library", "storehouse", "bakery", "windmill", "bank",
          "cardshop", "observatory", "belltower"]
 FPS = {"tavern": 2, "smithy": 6, "stall": 3, "campfire": 8, "well": 2, "library": 2, "storehouse": 2, "bakery": 2,
@@ -788,6 +1002,7 @@ def add_round14(sheets):
     frames += [belltower(f, ring=True) for f in range(4)]
     sheets["env_detail"] = sheet(frames, W, H, anims)
     add_small(sheets)
+    add_houses(sheets)
 
 
 if __name__ == "__main__":
@@ -811,3 +1026,13 @@ if __name__ == "__main__":
         tile = img.crop((fr * fw, 0, fr * fw + fw, fh))
         out.paste(tile, (i * (fw + 2) + 1, 1), tile)
     out.resize((out.width * 6, out.height * 6), Image.NEAREST).save("/tmp/env_small.png")
+    img, fw, fh, an = sh["house_parts2"]
+    out = Image.new("RGBA", (8 * (fw + 4) * 2, fh * 5 + 4), (70, 60, 100, 255))
+    for i, st in enumerate("abcdefgh"):
+        for d, suf in enumerate(("", "_dark")):
+            parts = ["roof", "mid", "mid", "base"]
+            for j, part in enumerate(parts):
+                fr = an[f"house_{part}_{st}{suf}"]["frames"][0]
+                tile = img.crop((fr * fw, 0, fr * fw + fw, fh))
+                out.paste(tile, ((i * 2 + d) * (fw + 4) + 2, 2 + j * fh), tile)
+    out.resize((out.width * 3, out.height * 3), Image.NEAREST).save("/tmp/houses2.png")
