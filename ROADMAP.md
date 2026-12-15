@@ -29,11 +29,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Reset ohne Frust & Freischalten (fertig): Funktionen erscheinen nacheinander (Dorf, Nagelbrett-Ausbau, Packs nach Ebene 1, Schätze, Ultra, Glücksspiel, Nachtschicht), Feld und Plinko starten klein, Klicken schwächer (Hammerschlag gedeckelt, Dauerklicken über 5/s bringt nichts). Nach jedem Kernbruch: neue Gratis-Automatik (8 Stück), Erinnerung (alte Stufen kosten ein Viertel), Rückenwind.
 - Expedition (fertig, Platzhalter-Grafik; ab 30 m freigeschaltet, Reiter Krümel → „Expedition“): **Seitenstollen** links und rechts hinter einer **Schlucht** (Upgrade „Seitenstollen“, ab der nächsten Ebene, Loot dort ×2,25–3, je ein Schatz). Erreichen Krümel die Schlucht, bauen sie eine **Hängebrücke** aus Holz (ab Ebene 3 auch **Zahnräder**); fehlt Material, zeigt ein Schild, was fehlt. Die Ebene wartet, bis eine begonnene Brücke fertig ist. **Fundstellen** (versteckt in jedem Feld) geben Zahnräder und Bonus-Erz; der **Schatz-Scanner** schickt Pulse von einem Krümel aus und ortet sie (geortet = ×3, Krümel graben gezielt hin). **Förderkorb**: Aufzug im Hauptschacht (Bau einmal je Lauf: 12 Holz + 2 Zahnräder), fährt mit dem Schacht nach unten, Krümel fahren darin schneller. Ab 70 m liegt hinter einer neuen Brücke manchmal ein seltener Tier-Käfig. Laser enden an der Schlucht; tiefe Ketten-/Laser-Reaktionen laufen im nächsten Bild weiter (vorher Absturz möglich).
 
-### Für die Grafik-Runde: Expeditions-Sprites
+### Expeditions-Sprites (erledigt in Runde 5, Sheets `expedition` + `chasm`)
 
 Sheet `expedition`: `chasm` (Abgrund-Kachel 16×16, 2–3 Varianten, Staub), `chasm_edge_l`/`chasm_edge_r`, `rope_bridge` (Hängebrücke, 2 Zellen breit, mit Seilen), `scaffold` (Brücke im Bau, 4 Frames Fortschritt), `fog_wing` (Nebel über unerforschtem Stollen), `cache_ping` (geortete Fundstelle, 4 Frames Puls), `scan_wave`, `lift_cabin` (Förderkorb 16×10), `lift_wheel` (Umlenkrad, 4 Frames), `cog` (Zahnrad-Icon für HUD und Loot). Danach die Platzhalter in `src/world/expedition.ts` (`render`, `renderWing`, `renderLift`) gegen `drawSprite` tauschen.
 
-### Für die Grafik-Runde: benötigte Tier-Sprites
+### Tier-Sprites (erledigt in Runde 5, Sheets `animal`, `cage`, `zoo_props`, `zoo_heart`)
 
 Sheet `animal` (waagerechte Frame-Streifen, ca. 16×16, Füße unten mittig), je Tier die Animationen `<id>_idle` (2–4 Frames), `<id>_walk` (4 Frames), `<id>_happy` (2 Frames, Augen zu, Herzchen):
 `hase` (Mooshase), `igel` (Kiesel-Igel), `maus` (Höhlenmaus), `frosch` (Tropfsteinfrosch), `fuchs` (Glimmfuchs, leuchtender Schwanz), `kauz` (Grottenkauz), `otter` (Quellotter), `kroete` (Kristallkröte), `panda` (Pandabärchen), `axolotl` (Obsidian-Axolotl), `drache` (Glutdrachen-Baby), `fohlen` (Sternenfohlen).
@@ -45,12 +45,18 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 - Ideen dazu (Höhlen): weicher Übergang zwischen zwei Höhlen-Arten (Raster-Kante statt harter Linie), seltene „Wunder“ im Hintergrund (Riesen-Skelett, versunkenes Schiff, schlafender Drache) als einmalige große Silhouette, Höhlen-Art färbt die Lo-Fi-Musik leicht (z. B. Hall in der Eishöhle), Wasserfläche mit Spiegelung im Glühwurm-See, eigener Lavafall für das Aschefeld, Höhlen-Arten nebeneinander statt nur untereinander
 - Ideen dazu (HUD/Meldungen): Meldungs-Verlauf zum Nachlesen (Klick auf die Spur öffnet die letzten 30 Meldungen), Meldungs-Arten in den Einstellungen einzeln abschaltbar, eigener kurzer Ton je Meldungs-Art, großer Schriftzug auch für Kernbruch und Jackpot 777 (dafür Kern-Menü erst danach öffnen), HUD-Zahlen zählen sichtbar hoch (Zähl-Animation), Kästen links einklappbar (ein Klick = nur Erz sichtbar), Klick auf eine Meldung springt zur Stelle (z. B. Käfig, Monster)
-- Ideen dazu (Karten): eigener Reiß-Sound je Pack-Sorte, Album-Karte anklicken für große Ansicht mit allen Stufen, seltene Karten mit Glanz-Folie (Regenbogen-Schimmer), Set-Rahmen ums Album wenn ein Set voll ist
-- Ideen dazu (Welt): Wetter im Dorf (Regen, Schnee, Glühwürmchen in der Nacht), Dorf-Fenster leuchten nachts und gehen morgens aus, Krümel schlafen nachts kurz am Lagerfeuer, Mondphasen (Vollmond = kleines Ereignis), Sternbilder als Erfolge, Uhrzeit-Anzeige im HUD mit Sonne/Mond, eigene Regler für Leuchten/Partikel/Wackeln einzeln, Seil-Kletter-Sprite mit Händen am Seil je Krümel-Art, Monster-Schatten wächst beim Sprung
+- Ideen dazu (Karten): Album-Karte anklicken für große Ansicht mit allen Stufen, seltene Karten mit Glanz-Folie (Regenbogen-Schimmer), Set-Rahmen ums Album wenn ein Set voll ist
+- Ideen dazu (Welt): Wetter im Dorf (Regen, Schnee, Glühwürmchen in der Nacht), Dorf-Fenster leuchten nachts und gehen morgens aus, Krümel schlafen nachts kurz am Lagerfeuer, Mondphasen (Vollmond = kleines Ereignis), Sternbilder als Erfolge, Uhrzeit-Anzeige im HUD mit Sonne/Mond, eigene Regler für Leuchten/Partikel/Wackeln einzeln, Monster-Schatten wächst beim Sprung
+
+## Balancing (dauerhafter Thread, ab Runde 4)
+
+- Erledigt Runde 4: Bot mit 10 Spielweisen, Kugel-Quelle, Tipp bei Stillstand, Spielfortschritt in %. Erster Bericht: `tools/bot-report.md`.
+- Befund Runde 4: kluge Spieler schaffen den Kernbruch schon nach ca. 1 h (Ziel 4–5 h): 0 bis 100 m in 15 Min, dann Wand bei 120–140 m. Faule Spieler hängen bei ca. 135 m fest. Karten und Fundstücke sind nach wenigen Stunden voll (zu viele Gratis-Packs).
+- Als Nächstes (Wunsch der Person): Tempo bremsen besonders Early, Blöcke stärker, starke Upgrades steiler im Preis, Plinko langsamer aber wirkungsvoller, Abstand fleißig/faul verkleinern.
 
 ## Später (Ideen, noch nicht eingeplant)
 
-- Erfolge & Gems: echte Skin-Sprites (Hüte, Kostüme) statt Einfärbung, Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf
+- Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf
 - Tiergarten: Futter aus dem Untergrund (Pilze, Beeren) für mehr Freundschaft; Tier-Babys bei hoher Freundschaft; Tiere helfen mit (Maus sammelt Kugeln, Kauz findet Schätze, Otter bringt Holz); goldene Käfige mit Monster-Schlüssel (Jäger); Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude; saisonale/seltene Shiny-Tiere; Tier des Tages mit Extra-Bonus
 - Reset/Freischalten: Vorschau „Als Nächstes freigeschaltet“ in der Ziel-Leiste; Automatik-Stufen (schneller kaufen, Budget-Regler); Erinnerung auch für Dorf-Baupläne und Holz; Kernbruch-Rückblick (Statistik des letzten Laufs mit Rekorden); Lauf-Herausforderungen (z. B. ohne Klicken) mit Bonus-Kernsplittern
 
@@ -65,6 +71,8 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Desktop-Build (Tauri oder Electron, gleicher Code)
 
 ## Erledigt
+
+- Runde 5, Grafik nach Fable (v0.5.0): Seil-Klettern Hand über Hand (`rope`, `rope_idle` in allen krumel-Sheets), Schatten für Dorfbewohner und Tiere, eigener Reiß-Sound je Pack-Sorte (`packSfx(name, pitch, kind)`), Erdschichten 10 / Erze 4 / Zonen-Erze 3 Bild-Varianten, Block-Arten `block_kind` (zaeh, urgestein, eisen, panzer, glut, tresor, lock) + Slot-Symbol `key`, echte Tier-Sprites (12 Tiere, Käfige, Tiergarten-Deko), Expeditions-Sprites (Abgrund, Nebel, Gerüst, Fundstelle, Förderkorb), Gem-Skins als echte Sprites mit Hut (`krumel_skin_<id>`). Galerie: `preview/runde5.html`.
 
 - v1 (in main): Grafik-Grundstock, spielbarer Prototyp
 - Runde 1: Fortschritt & Balancing (Phasen, Kernbruch), Worker & Upgrades, Dorf, Plinko & Glücksautomat, Packs & Grafik
