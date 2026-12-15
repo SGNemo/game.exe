@@ -454,7 +454,7 @@ export class Village {
 
   /** Runde 12: Krümel-Statue (Stein, ab 5 Krümel Bronze, ab 15 Gold) auf großem Sockel mit goldenem Schild. */
   private drawStatue(ctx: CanvasRenderingContext2D, p: EnvProp) {
-    const x = Math.round(p.x), n = this.g.krumel.length;
+    const x = Math.round(p.x), n = this.g.crewSize();
     const mat = n >= 15 ? 'gold' : n >= 5 ? 'bronze' : 'stone';
     // Stufen und Sockel
     ctx.fillStyle = '#3a3450'; ctx.fillRect(x - 15, -3, 30, 3);
@@ -1033,7 +1033,7 @@ export class Village {
         ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),
       ] };
     } else if (p.kind === 'statue') {
-      const n = this.g.krumel.length;
+      const n = this.g.crewSize();
       title = 'Krümel-Statue';
       lines.push(`${fmt(n)} Krümel im Trupp`, 'Hier gibt es alle Arbeiter-Upgrades (links in der Leiste).');
       lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);

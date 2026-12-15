@@ -30,7 +30,7 @@ let showing = false;
 let tab: 'ach' | 'shop' | 'vitrine' = 'ach';
 let first = true;
 
-const ctxOf = (): AchCtx => ({ s: game.s, krumel: game.krumel.length });
+const ctxOf = (): AchCtx => ({ s: game.s, krumel: game.crewSize() });
 
 /** Gem-Symbol (Platzhalter per CSS, bis ein Sprite kommt) */
 const gemIco = (big = false) => `<i class="gemico${big ? ' big' : ''}"></i>`;
