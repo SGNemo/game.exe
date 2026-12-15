@@ -37,6 +37,8 @@ export interface GameState {
   gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
+  /** entdeckte Wunder (`id@tiefe`) und Seitenhöhlen (`cave:id`) -> Zeitpunkt; bleibt für immer (world/wonders.ts) */
+  wonders?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
