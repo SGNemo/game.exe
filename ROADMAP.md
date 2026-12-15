@@ -214,10 +214,11 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Welt: Parallax-Höhlenebenen, Boni je Zone
 - Monster: Monster-Sammelalbum (gesehene Arten und Bosse mit Trophäen im Dorf), Friedhof-Geister, die nachts spuken und helfen, Boss-Angriffe mit kleinen Mustern (Stampfen, Schleim-Pfützen, die nur bremsen), Fallen-Arten (Netz, Wippe, Glibber-Kanone), Nest-Eier ausbrüten zu zahmen Monstern
 - Expedition: Basislager-Plattform (Krümel schlafen unten statt im Dorf), Seilbahn zwischen den Stollen, besondere Expeditions-Ziele (Ruinen, Kristallhöhle, alter Bohrturm) mit eigener Karte, Tiefen-Scanner für Ultra-Punkte, Wasser/Gas-Taschen, die man erst sichern muss
-- Desktop-Build (Tauri oder Electron, gleicher Code)
+- Desktop: Auto-Update über GitHub Releases, Mac/Linux-Build, Steam-Version, Spielstand exportieren/importieren
 
 ## Erledigt
 
+- Erste Desktop-Version (v0.10.0): Windows-Spiel mit Electron (`desktop/`), portable .exe + Installer per GitHub Action, Vorab-Release `desktop-develop` nach jedem Merge in develop, F11/Alt+Enter Vollbild, Spielstand lokal in `%APPDATA%\Krümelbruch`
 - Schneller testen (Runde 8, Wunsch der Person „Simulieren dauert zu lange“): `npm run turbo` = Schnell-Check mit Kurzbericht (Level-, Tiefen-, Kernbruch- und Freischalt-Zeiten, Wände, Bugs), Bot ohne Optik und mit groben Zeitschritten, die dasselbe Spiel ergeben (Abgleich mit 60 Bildern/s in CLAUDE.md). Test-Menü im Browser (lokal oder `?debug`, Taste F9): Zeitraffer bis ×1000 und Sprung zu +10 min / +1 h / 40 m / Kern / nach dem Kernbruch, spielt dabei selbst wie der Bot „klug“.
 - Ideen dazu: Spielstand-Schnappschüsse je Phase zum Laden im Test-Menü; Turbo-Bericht als Verlauf über Runden (Vergleich mit dem letzten Bericht); Wegsuche der Krümel cachen (kostet in der Simulation am meisten)
 

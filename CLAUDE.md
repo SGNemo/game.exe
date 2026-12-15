@@ -8,7 +8,7 @@ Diese Datei ist das Gedächtnis des Projekts. Wer (Mensch oder Claude) neu einst
 - Kern: Ein Schwarm Krümel-Arbeiter baut einen riesigen Block-Würfel unter einem Dorf ab. Abgebaute Blöcke werden zu Kugeln, die durch ein Plinko-Nagelbrett fallen und zu Erz werden. Booster-Packs bringen Karten (Upgrades, neue Krümel-Arten, Nägel, Kugel-Effekte) – Glück und Gamble sind zentral.
 - Phasen: Frühe Stollen → Tiefe Schächte (ab 40 m) → Kernzeit (nach dem ersten Kernbruch, Prestige). Ziel: ~5 h bis zum ersten Kernbruch, 10–30 h für die erste Version, langfristig 100+ h.
 - Stil: Pixel-Art, cozy Lo-Fi, dunkle Lila-Palette mit Neon-Erzen und warmem Fackellicht (Vorbilder: Gnorp Apologue, Tower Wizard, All Hail the Orb, A Thousand Cloys, 10 Million Pixels).
-- Plattform: Browser zuerst, später Desktop-App (Tauri/Electron, gleicher Code).
+- Plattform: Browser zuerst; Desktop-Version für Windows (Electron-Hülle um denselben Code, Ordner `desktop/`, siehe „Desktop-Version“).
 
 ## Rollen
 
@@ -55,6 +55,8 @@ Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
 | Test-Menü im Browser | Nur lokal (`npm start`/`npm run dev`) oder mit `?debug` hinter der Adresse; Taste **F9** blendet es aus/ein. Zeitraffer ×10/×60/×300/×1000 und Springen (+10 min, +1 h, bis 40 m, bis Kern, bis nach dem Kernbruch); „spielt selbst“ kauft dabei wie der Bot „klug“. Code: `src/ui/debug.ts` |
 | `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | ältere Balancing-Simulation (Diagnose: HITPROF, DIAG) |
 | `python3 tools/make_sprites.py` | Alle Sprites neu erzeugen |
+| `npm run build`, dann `cd desktop && npm install && npm start` | Desktop-Version lokal starten (Electron) |
+| `cd desktop && npm run dist:win` | Windows-.exe bauen (auf Windows; sonst macht das die GitHub Action) |
 
 Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Browser (Playwright) prüfen.
 
@@ -112,6 +114,15 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Lokal: siehe Befehle oben, ein Doppelklick reicht.
 - **Website (Haupt-Testlink):** https://kruemelbruch.nemo-adhd-helper.workers.dev/ – Cloudflare Workers Builds baut automatisch bei jedem Merge in `develop` (Worker-Name `kruemelbruch`, muss zu `wrangler.jsonc` passen).
 - Zusätzlicher Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
+
+## Desktop-Version (Windows)
+
+- **Electron** statt Tauri: gleiches Chromium wie im Test-Browser (Canvas, WebAudio, Pixel-Schrift verhalten sich überall gleich), kein Rust-Toolchain nötig, Build per GitHub Action auf `windows-latest`. Nachteil: größere Datei (~80 MB), egal für ein Spiel.
+- Code: `desktop/main.cjs` (Fenster, Tasten, eigenes Protokoll), `desktop/prepare.mjs` (kopiert `dist/` nach `desktop/app/` und übernimmt die Version aus `package.json`), `desktop/package.json` (electron-builder: portable .exe + Setup.exe), Symbol `desktop/build/icon.png` (`python3 desktop/make_icon.py`).
+- **Spiel-Code bleibt unverändert**: Die Hülle lädt das fertige `dist/` über `app://kruemel/`. Feste Herkunft = `localStorage` (Spielstand) liegt dauerhaft in `%APPDATA%\Krümelbruch` und bleibt bei Updates und Neuinstallation erhalten. Nur eine Instanz gleichzeitig (sonst überschreiben sich Spielstände).
+- Tasten: **F11** oder **Alt+Enter** = Vollbild/Fenster (Erststart im Vollbild, danach wie zuletzt; Fenstergröße in `fenster.json`), **F12** = Entwicklerwerkzeuge. Der Vollbild-Knopf im Spiel funktioniert ebenfalls.
+- Build: `.github/workflows/desktop.yml`. Jeder Push auf `develop` ersetzt das Vorab-Release **`desktop-develop`** (fester Link: https://github.com/SGNemo/game.exe/releases/tag/desktop-develop). Tag `v*` = richtiges Release. Von Hand: Actions → „Desktop-Version (Windows)“ → Run workflow. Die .exe ist nicht signiert: Windows SmartScreen fragt beim ersten Start („Weitere Informationen“ → „Trotzdem ausführen“).
+- Ideen: Auto-Update (electron-updater über GitHub Releases), Steam-Version (Steamworks, Erfolge), Spielstand-Ordner öffnen/exportieren, Mac/Linux-Build.
 
 ## Spieler-Wünsche, die immer gelten
 
