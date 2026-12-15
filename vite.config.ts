@@ -1,10 +1,48 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 declare const process: { env: Record<string, string | undefined> };
+
+// Versionsnummer + Build-Kennung: steht klein im Spiel (unten links) und in dist/version.json.
+// Das Spiel fragt version.json regelmäßig ab und zeigt einen Hinweis, wenn es eine neuere gibt.
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+function gitSha(): string {
+  const env = process.env.WORKERS_CI_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA;
+  if (env) return env.slice(0, 7);
+  try { return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'lokal'; }
+}
+const now = new Date();
+const BUILD = {
+  version: pkg.version,
+  id: `${gitSha()}-${now.getTime().toString(36)}`,
+  // Anzeige in deutscher Zeit, z. B. "15.12. 02:50"
+  time: new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(now).replace(',', ''),
+};
+
+/** Schreibt version.json und _headers (Cloudflare: HTML, Sprites und version.json immer frisch prüfen, js/ mit Hash ewig cachen). */
+function versionFiles(): Plugin {
+  return {
+    name: 'kruemel-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(BUILD) + '\n' });
+      this.emitFile({
+        type: 'asset', fileName: '_headers', source: [
+          '# von vite.config.ts erzeugt: alles ohne Hash im Namen immer beim Server nachfragen (ETag, kostet fast nichts)',
+          '/*', '  Cache-Control: no-cache', '',
+          '/js/*', '  ! Cache-Control', '  Cache-Control: public, max-age=31536000, immutable', '',
+        ].join('\n'),
+      });
+    },
+  };
+}
 
 // assets/ (Pixel-Art vom Grafik-Thread) wird unverändert neben index.html kopiert:
 // assets/sprites.json -> ./sprites.json, assets/sprites/x.png -> ./sprites/x.png
 export default defineConfig({
   base: './',
   publicDir: process.env.ASSETS_DIR || 'assets',
+  define: { __BUILD__: JSON.stringify(BUILD) },
+  plugins: [versionFiles()],
   build: { outDir: 'dist', assetsDir: 'js', target: 'es2022' },
 });
