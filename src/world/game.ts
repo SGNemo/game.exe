@@ -343,6 +343,16 @@ export class Game {
     this.idleT = Math.min(this.idleT, 0);
     this.follow = null;
   }
+  /** Sekunden, die nach einem eigenen Einwurf noch als „aktiv“ zählen (Kugeln rollen noch). */
+  private watchBallsT = 0;
+  /** Spieler wirft selbst ein: solange die Kugeln rollen (und kurz danach), startet kein Kino-Modus. */
+  playerDrop() {
+    this.dropAll();
+    if (this.dropQueue > 0) this.watchBallsT = 8;
+    this.noteInput();
+  }
+  /** Zählt gerade etwas als Spieler-Aktivität, auch ohne Eingabe? (eigene Kugeln rollen noch) */
+  get watching() { return this.watchBallsT > 0; }
   /** Spieler hat etwas gemacht: Auto-Kamera aus. */
   userActed() {
     this.idleT = 0;
@@ -1745,6 +1755,11 @@ export class Game {
 
     // Kino-Modus: erst bei echter Abwesenheit (idleDelay s ohne Maus/Taste/Klick) einem zufälligen Krümel folgen, alle 9 s wechseln
     this.idleT += dt;
+    if (this.watchBallsT > 0) {
+      // eigene Kugeln fallen noch: aktiv. Erst wenn alle eingeworfen sind, läuft der Nachlauf ab.
+      if (this.dropQueue <= 0) this.watchBallsT -= dt;
+      this.idleT = Math.min(this.idleT, 0);
+    }
     if (this.idleDelay > 0 && this.idleT > this.idleDelay && this.krumel.length) {
       this.followT -= dt;
       if (!this.follow || this.followT <= 0 || !this.krumel.includes(this.follow)) {
