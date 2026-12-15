@@ -1,6 +1,7 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
+import { zoneStats } from './zones';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -52,7 +53,7 @@ export function kernGain(s: GameState): number {
   if (d < KERN_DEPTH) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult);
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre).kern);
 }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= KERN_DEPTH; }
 

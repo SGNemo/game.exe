@@ -23,7 +23,8 @@ export interface GameState {
   store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
   ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
   ultraUps: Record<string, number>;
-  relics: Record<string, number>;     // Fundstücke: gefundene Kopien (Level über Schwellen)
+  relics: Record<string, number>;
+  zoneOre: Record<string, number>;    // gesammeltes Zonen-Erz (für immer, Sammel-Boni)     // Fundstücke: gefundene Kopien (Level über Schwellen)
   totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
@@ -60,6 +61,7 @@ export function newState(): GameState {
     ultra: 0,
     ultraUps: {},
     relics: {},
+    zoneOre: {},
     totals: { ore: 0, blocks: 0, layers: 0, clicks: 0, balls: 0, playSec: 0, maxDepth: 0, shinies: 0 },
     oreRate: 0,
     shardRate: 0,
@@ -97,6 +99,7 @@ export function deserialize(raw: string): GameState | null {
     for (const [id, lvl] of Object.entries(s.cards)) if (!(id in s.cardCopies)) s.cardCopies[id] = copiesFor(lvl);
     s.ultraUps = { ...(data.ultraUps || {}) };
     s.relics = { ...(data.relics || {}) };
+    s.zoneOre = { ...(data.zoneOre || {}) };
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };

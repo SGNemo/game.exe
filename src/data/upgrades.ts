@@ -6,6 +6,7 @@ import { BUILD_UPGRADES } from './build';
 import { PLINKO_UPGRADES } from './plinko';
 import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
+import { ZONE_UPGRADES } from './zones';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
@@ -113,6 +114,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Feld ${40 + 6 * l} × ${24 + 3 * l} Blöcke` },
   // Flächen-Schaden (Beben, Bröckeln, Sternschnuppen, Sprengmeister): siehe data/aoe.ts
   ...AOE_UPGRADES,
+  // Zonen: Ereignisse und Zonen-Erz (Runde 3)
+  ...ZONE_UPGRADES,
   ...BUILD_UPGRADES,
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
   ...REWARD_UPGRADES,

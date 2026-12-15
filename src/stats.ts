@@ -10,6 +10,7 @@ import { buildStats, type BuildStats } from './data/build';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
 import { rewardStats, type RewardStats } from './data/rewards';
+import { eventDur, eventEvery, eventPower, zoneOreShare, zoneStats, type ZoneStats } from './data/zones';
 import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
 
 /** So viele (Volltreffer-)Bisse darf ein Block höchstens brauchen, sonst ist er „zu hart“. */
@@ -100,6 +101,11 @@ export interface Stats {
   hammerEvery: number;
   shinyChance: number;
   shardMult: number;
+  zone: ZoneStats;       // Sammel-Boni der Zonen-Erze (Runde 3)
+  zoneShare: number;     // Anteil Zonen-Erz an den Adern
+  eventEvery: number;    // Sekunden zwischen Zonen-Ereignissen
+  eventDur: number;      // Dauer-Faktor
+  eventPower: number;    // Wirkungs-Faktor
   chainChance: number;
   binMult: number;
   edgeMult: number;
@@ -162,9 +168,10 @@ export function computeStats(s: GameState): Stats {
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
     + riese + flitzer + knirps + dicker + glieder + jaeger;
   const ks = kernStats(s);
+  const zs = zoneStats(s.zoneOre);
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
-  const dmg = Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg;
+  const dmg = Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmg;
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
@@ -222,7 +229,7 @@ export function computeStats(s: GameState): Stats {
     torchBonus: 0.15 + 0.05 * fackler + 0.1 * L('fackelhell') + vs.torchBonus + 0.05 * R('laterne'),
     dmg,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed),
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speed,
     critChance,
     critMult,
     clickDmg: 3 * Math.pow(1.6, L('hammer')) * (1 + 0.5 * C('goldhammer')),
@@ -254,9 +261,14 @@ export function computeStats(s: GameState): Stats {
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
     shinyChance: 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult * (1 + 0.25 * R('krone')),
-    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard),
+    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * zs.shards,
+    zone: zs,
+    zoneShare: zoneOreShare(L('zonenerz')),
+    eventEvery: eventEvery(L('hoehlenkunde')),
+    eventDur: eventDur(L('ereignisdauer')),
+    eventPower: eventPower(L('ereignisdauer')),
     chainChance: Math.min(0.8, 0.08 * C('kette')),
-    binMult: Math.pow(1.12, L('bins')) * (1 + 0.08 * R('nagel')) * heroBins,
+    binMult: Math.pow(1.12, L('bins')) * (1 + 0.08 * R('nagel')) * heroBins * zs.bins,
     edgeMult: 1 + 0.5 * L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),
     splitPegs: L('splitpeg') + C('teiler'),
@@ -271,7 +283,7 @@ export function computeStats(s: GameState): Stats {
     luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
-    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre,
+    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.ore,
     dps,
     build: buildStats(L, s.run?.layers || 0),
     aoe: aoeStats(L),

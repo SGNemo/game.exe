@@ -1,5 +1,6 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
+import { ZONES, type ZoneOre } from '../data/zones';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -11,11 +12,16 @@ export type Rock = 'grass' | 'dirt' | 'loam' | 'stone' | 'hardstone' | 'obsidian
 export const VEIN_ORES = ['coal', 'copper', 'iron', 'crystal', 'gold', 'emerald', 'stardust'] as const;
 export const BASE_ORE_TIERS = 2;
 export type VeinOre = typeof VEIN_ORES[number];
-export type Ore = Rock | VeinOre;
-export const ORE_VALUE: Record<string, number> = { coal: 1.5, copper: 2, iron: 3, crystal: 4, gold: 7, emerald: 10, stardust: 14 };
+export type Ore = Rock | VeinOre | ZoneOre;
+export const ORE_VALUE: Record<string, number> = { coal: 1.5, copper: 2, iron: 3, crystal: 4, gold: 7, emerald: 10, stardust: 14, ...Object.fromEntries(ZONES.map(z => [z.ore, z.value])) };
+const ROCK_ORDER: Rock[] = ['dirt', 'loam', 'stone', 'hardstone', 'obsidian', 'magma'];
+/** Zone (0..5) einer Tiefe, wie die Biome in scenery.ts. */
+export function zoneIndex(depth: number): number { return Math.max(0, ROCK_ORDER.indexOf(oreAt(depth))); }
+/** Das eigene Erz der Zone in dieser Tiefe (Bernstein, Jade, Saphir, Rubin, Leerkristall, Sonnenstein). */
+export function zoneOreAt(depth: number): ZoneOre { return ZONES[zoneIndex(depth)].ore; }
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree';
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'rubble' | 'crust';
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
 export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
@@ -102,6 +108,8 @@ export interface SpecialChances {
   veins: number; oreTiers: number;
   /** Fels, Höhlen und Bäume (fehlt = keine Struktur) */
   structure?: Structure;
+  /** Anteil der Adern aus dem Zonen-Erz der Tiefe (Runde 3, fehlt = keine) */
+  zoneShare?: number;
 }
 
 export class Field {
@@ -109,7 +117,7 @@ export class Field {
   maxHp: number[] = [];
   special: Special[] = [];
   density: Density[] = [];
-  vein: ('' | VeinOre)[] = [];
+  vein: ('' | VeinOre | ZoneOre)[] = [];
   link: number[] = [];
   flash: number[] = [];
   exposed: boolean[] = [];
@@ -133,7 +141,7 @@ export class Field {
     for (let i = 0; i < n; i++) {
       this.special.push((save ? save.special[i] ?? '' : chances ? this.roll(chances) : '') as Special);
       this.density.push((save?.density ? save.density[i] ?? 1 : 1) as Density);
-      this.vein.push((save?.vein ? save.vein[i] ?? '' : '') as '' | VeinOre);
+      this.vein.push((save?.vein ? save.vein[i] ?? '' : '') as '' | VeinOre | ZoneOre);
       this.link.push(save?.link ? save.link[i] ?? -1 : -1);
       this.flash.push(0);
       this.solid.push(false);
@@ -187,8 +195,9 @@ export class Field {
       const deep = this.rowDepth(y) / 40;
       let tot = 0;
       const w = ores.map((o, r) => { const ww = ORE_WEIGHT[o] * (1 + deep * r); tot += ww; return ww; });
-      let pick = Math.random() * tot, ore: VeinOre = ores[0];
+      let pick = Math.random() * tot, ore: VeinOre | ZoneOre = ores[0];
       for (let k = 0; k < ores.length; k++) { pick -= w[k]; if (pick <= 0) { ore = ores[k]; break; } }
+      if (c.zoneShare && Math.random() < c.zoneShare) ore = zoneOreAt(this.rowDepth(y));
       const rr = Math.random();
       const d: Density = rr < 0.25 ? 2 : rr < 0.55 ? 0 : 1;
       const len = 3 + Math.floor(Math.random() * (d === 2 ? 5 : 9));
@@ -429,6 +438,20 @@ export class Field {
       this.exposed[c] = false;
     }
     for (const c of this.cellsOf(i)) for (const j of this.neighbors(c)) this.exposed[j] = this.calcExposed(j);
+  }
+
+  /**
+   * Zonen-Ereignisse (Runde 3): eine offene Zelle wird wieder zu einem Block (Geröll beim Einsturz,
+   * Basalt-Kruste nach dem Lava-Fluss). Gibt false zurück, wenn die Zelle nicht frei ist.
+   */
+  revive(i: number, hp: number, special: Special): boolean {
+    if (!this.isOpen(i) || this.build[i] || this.link[i] >= 0) return false;
+    this.hp[i] = hp; this.maxHp[i] = hp;
+    this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
+    this.alive++;
+    this.exposed[i] = this.calcExposed(i);
+    for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
+    return true;
   }
 
   /** Während des Aufbaus: ist Block i schon nachgewachsen? */
