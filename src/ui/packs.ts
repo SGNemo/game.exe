@@ -379,7 +379,7 @@ export function openPackMenu(game: Game) {
       </div>
     </div>
     <h3>Kartenalbum (${owned} von ${CARDS.length})</h3>
-    <p>Jede Karte sammelt Kopien: Level 1, 2, 3, 4, 5, 6 … bei 1, 3, 5, 10, 25, 50 … Kopien. Volle Reihen sind Sets: hat jede Karte der Reihe mindestens Level X, gibt das Set Stufe X als Bonus.</p>
+    <p>Kopien heben das Level (1, 3, 5, 10, 25, 50 …). Set = ganze Reihe mindestens Level X, gibt Bonus-Stufe X.</p>
     ${isUnlocked(s, 'fusion') ? fusionPanel(s) : ''}
     <div id="album"></div>`);
   p.querySelector('.pkimg')!.appendChild(animatedPack('', 3));

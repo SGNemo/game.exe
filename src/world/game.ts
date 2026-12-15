@@ -3053,7 +3053,7 @@ export class Game {
     }
     ctx.textAlign = 'center';
     if (age > 0.5) {
-      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
       ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';

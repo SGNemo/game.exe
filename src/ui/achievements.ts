@@ -250,7 +250,7 @@ function shopBtn(key: string, cost: number, active: boolean): string {
 
 function renderShop(body: HTMLElement) {
   const s = game.s;
-  let html = `<p class="achnote">Alles hier ist nur Schmuck: kein Vorteil, nur schöner. Gems gibt es für Erfolge. (Skins sind vorerst eingefärbt, eigene Skin-Grafiken folgen.)</p>`;
+  let html = `<p class="achnote">Nur Schmuck, kein Vorteil. Gems gibt es für Erfolge.</p>`;
   html += `<h3>Krümel-Skins</h3>
     <label class="skinall"><input type="checkbox" id="skinall" ${s.look.skinAll ? 'checked' : ''}> Skin für alle Krümel-Arten (sonst nur die normalen Krümel)</label>
     <div class="shop">${SKINS.map(x => `<div class="item${s.look.skin === x.id ? ' active' : ''}" data-skin="${x.id}">
