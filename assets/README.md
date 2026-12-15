@@ -241,3 +241,9 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | slot_reel4 | 22×48 | idle (2), spin (3), win (2): vierte Walze LINKS am Glücksautomaten, Fenster mittig x 11, y 21 (innen 12×14) |
 | slot_symbols (Runde 9) | 12×12 | x2, x3, crown, free, blank |
 | endgame_icons | 16×16 | kern_shard, board2, infinity, crown_core, void_eye, ascend, core_heart, star_forge (je auch _glow) |
+
+## Kuriositäten (Easter Eggs, `tools/sprites_round12.py`)
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| `curio` | 16×16 | je Kuriosität eine Animation (Name = id in `src/data/curios.ts`), 2 Frames: normal / kurzes Glitzern (Röhren, Lämpchen, Klinge blinken): frageblock, holzschwert, zischblock, handtuch, kruemelibur, leuchtstab, muecke, ring, zeitkondensator, goetze, kuchen, teil3, zweikugeln, zeitkabine |

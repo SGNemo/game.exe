@@ -29,6 +29,40 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Reset ohne Frust & Freischalten (fertig): Funktionen erscheinen nacheinander (Dorf, Nagelbrett-Ausbau, Packs nach Ebene 1, Schätze, Ultra, Glücksspiel, Nachtschicht), Feld und Plinko starten klein, Klicken schwächer (Hammerschlag gedeckelt, Dauerklicken über 5/s bringt nichts). Nach jedem Kernbruch: neue Gratis-Automatik (8 Stück), Erinnerung (alte Stufen kosten ein Viertel), Rückenwind.
 - Expedition (fertig, Platzhalter-Grafik; ab 30 m freigeschaltet, Reiter Krümel → „Expedition“): **Seitenstollen** links und rechts hinter einer **Schlucht** (Upgrade „Seitenstollen“, ab der nächsten Ebene, Loot dort ×2,25–3, je ein Schatz). Erreichen Krümel die Schlucht, bauen sie eine **Hängebrücke** aus Holz (ab Ebene 3 auch **Zahnräder**); fehlt Material, zeigt ein Schild, was fehlt. Die Ebene wartet, bis eine begonnene Brücke fertig ist. **Fundstellen** (versteckt in jedem Feld) geben Zahnräder und Bonus-Erz; der **Schatz-Scanner** schickt Pulse von einem Krümel aus und ortet sie (geortet = ×3, Krümel graben gezielt hin). **Förderkorb**: Aufzug im Hauptschacht (Bau einmal je Lauf: 12 Holz + 2 Zahnräder), fährt mit dem Schacht nach unten, Krümel fahren darin schneller. Ab 70 m liegt hinter einer neuen Brücke manchmal ein seltener Tier-Käfig. Laser enden an der Schlucht; tiefe Ketten-/Laser-Reaktionen laufen im nächsten Bild weiter (vorher Absturz möglich).
 
+## Dauerthema: Kuriositäten (Easter Eggs)
+
+Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme, Serien und Spiele, kleine Anekdoten, Items/Ambiente, die sich übers ganze Spiel verteilen (beim Freigraben, bei Meilensteinen, zufällig im Ambiente), vor allem Mid bis Late. **Nicht spammen**: nur manchmal schmunzeln. Nur Parodie: eigene Pixel-Sprites und eigene Texte, keine Original-Logos, -Grafiken, -Musik, -Figuren oder 1:1-Zitate. Bestehende in späteren Runden verbessern (z. B. Folge-Funde), neue ergänzen.
+
+- Code: Daten/Regeln `src/data/curios.ts` (`CURIOS`, Abstand `CURIO_GAP` 20 min Spielzeit, Chance je Feld (Ebene) `CURIO_FIELD_CHANCE` 0,35, feste Tiefen kommen immer, Bonus +0,5 % Schaden je Stück, max. +8 %), Welt `src/world/curios.ts` (`game.curios`: Block `Field.special 'curio'`, Meilensteine, Zeitkabine), Kabinett `src/ui/curios.ts` (Knopf im Erz-Album), Sprites `tools/sprites_round12.py` (Sheet `curio`, 16×16, 2 Frames). Spielstand `s.curio` bleibt für immer. Test: `tests/kuriositaeten.test.ts`. Neue Kuriosität = Eintrag in `CURIOS` + Sprite gleichen Namens + Zeile hier.
+- Changelog nie spoilern (keine Namen der Anspielungen).
+
+**Umgesetzt (v0.9.0, 14 Stück):**
+
+| Kuriosität | Anspielung | Wo |
+|---|---|---|
+| ?-Block | Super Mario | Block ab 25 m |
+| Holzschwert vom Alten | Zelda („allein gefährlich“) | Block ab 30 m |
+| Zischender Block | Minecraft (Creeper) | Block ab 35 m |
+| Ordentliches Handtuch | Per Anhalter durch die Galaxis (42) | Block genau auf 42 m |
+| Krümelibur | Excalibur / Schwert im Stein | Block ab 45 m |
+| Summender Leuchtstab | Star Wars | Block ab 60 m |
+| Mücke im Bernstein | Jurassic Park | Block ab 70 m |
+| Ein schlichter Ring | Herr der Ringe | Block ab 80 m |
+| Zeit-Kondensator | Zurück in die Zukunft (88) | Block genau auf 88 m |
+| Goldener Götze | Indiana Jones | Block ab 100 m |
+| Der versprochene Kuchen | Portal | Spieler-Level 20 |
+| Kiste „Teil 3“ | Half-Life 3 | Spieler-Level 30 |
+| Rote und blaue Kugel | Matrix | nach dem 1. Kernbruch |
+| Blaue Zeitkabine | Doctor Who | Ambiente: taucht ab 50 m selten ~45 s im Stollen auf, nur per Klick (Bot findet sie nie) |
+
+**Ideen für später (verbessern und neu):**
+
+- Folge-Funde (Loop): Star Wars Teil 2 (roter Leuchtstab im Kern, „Ich bin dein Vorarbeiter“), Krümelibur zurück in den See werfen (Dame im See gibt etwas), Ring in die Glut werfen (Kern-Zone), Teil 3 nach Level 60 „immer noch bald“, Zeitkabine besucht später das Dorf.
+- Ambiente: Punktefresser-Kugel mit Geisterchen im Plinko (Pac-Man), Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
+- Meilensteine: 1.000.000 Blöcke „Ein Ring, sie zu knechten“ … (Erfolg), Level 64 Retro-Konsole, 9 ¾ m Bahnsteig-Schild (Harry Potter), Wochentag Freitag der 13. (Hockey-Maske am Friedhof, nur Deko).
+- Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
+- Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
+
 ## Runde 9: Early Game kleiner und langsamer (fertig, v0.9.0)
 
 Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wirkung haben; Feld wird zu schnell groß; immer noch zu viele Upgrades am Anfang; zu viele Automatiken kommen von selbst; AFK-Zeit soll weniger wert sein als aktive Zeit.

@@ -41,6 +41,7 @@ import { Village, type EnvProp } from './village';
 import { Ambience } from './ambience';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
+import { Curios } from './curios';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
@@ -226,6 +227,8 @@ export class Game {
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
   zoo: Zoo = new Zoo(this);
+  /** Kuriositäten (Easter Eggs, world/curios.ts) */
+  curios: Curios = new Curios(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   /** Expedition: Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb */
@@ -1474,7 +1477,7 @@ export class Game {
   // ---------------- Blöcke ----------------
   private colorOf(i: number) {
     const sp = this.field.special[i];
-    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' ? sp : this.field.ore(i)];
+    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'curio' ? sp : this.field.ore(i)];
   }
 
   private chainDepth = 0;
@@ -1562,6 +1565,7 @@ export class Game {
     this.expedition.onBreak(i, x, y);
     if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
     else this.zoo.onDig(x, y, false);
+    if (special === 'curio') this.curios.onBreak(x, y);
     value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
@@ -1932,6 +1936,7 @@ export class Game {
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
+    if (this.curios.click(x, y)) { this.userActed(); return true; }
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.userActed(); return true; }
@@ -2263,6 +2268,7 @@ export class Game {
     this.expedition.update(dt);
     this.blocks.update(dt);
     this.zoo.update(dt);
+    this.curios.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
@@ -2492,6 +2498,7 @@ export class Game {
 
     this.monsters.render(ctx);
     this.zoo.render(ctx);
+    this.curios.render(ctx);
 
     ctx.globalCompositeOperation = 'lighter';
     for (const l of this.lasers) {
@@ -2885,6 +2892,7 @@ export class Game {
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.expedition.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
+    for (const [x, y, r] of this.curios.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
@@ -3182,7 +3190,7 @@ export class Game {
   private blockAnim(i: number): string {
     const f = this.field;
     const sp = f.special[i];
-    if (sp && sp !== 'cage' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
+    if (sp && sp !== 'cage' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
     const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
     if (hasAnim('zone_ore', da)) return da;
