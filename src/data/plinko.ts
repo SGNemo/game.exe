@@ -55,6 +55,9 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
     effect: l => `Fieber dauert ${fmt(feverDur(l))} s (alle Fächer ×2)` },
   { id: 'slotpay', name: 'Fette Gewinne', group: 'Glücksspiel', baseCost: 9000, growth: 2.7, max: 10, unlockOre: 5000,
     effect: l => `Automaten-Gewinne ${x(Math.pow(1.3, l))}` },
+  // Runde 11: großer Automat (3 Reihen, Gewinnlinien, Bonus-Runde). Zahlen und Regeln in data/slots.ts.
+  { id: 'slotbau', name: 'Automat-Ausbau', group: 'Glücksspiel', baseCost: 40000, growth: 4.5, max: 4, unlockOre: 20000, needDepth: 30,
+    effect: l => ['1 Gewinnlinie', 'großer Automat: 3 Reihen, 3 Gewinnlinien', '5 Gewinnlinien (2 schräge)', '5 Linien · 3 Sterne = 4 Freispiele ×2', '5 Linien · 3 Sterne = 6 Freispiele ×3'][Math.min(l, 4)] },
   // Runde 7: Rubbellose aus dem Jackpot-Fach (gedeckelt über eine Pause, damit keine Los-Flut entsteht)
   { id: 'losfach', name: 'Los-Fach', group: 'Glücksspiel', baseCost: 15000, growth: 2.8, max: 8, unlockOre: 8000, needDepth: 36,
     effect: l => l ? `Jackpot-Fach: ${pct(losChance(l))} Chance auf ein Rubbellos (höchstens alle ${fmt(losCooldown(l) / 60)} min)` : 'das Jackpot-Fach wirft ab und zu ein Rubbellos aus' },
@@ -73,7 +76,7 @@ export interface PlinkoStats {
   bumperPegs: number; luckyPegs: number; luckyChance: number; multiPegs: number; portalPegs: number;
   giantBall: number; rainbowBall: number; luckyBall: number;
   jackpot: boolean; tokenChance: number; jackpotSpeed: number;
-  slotLuck: number; feverDur: number; slotPay: number;
+  slotLuck: number; feverDur: number; slotPay: number; slotBuild: number;
   /** Los-Fach (Runde 7): Stufe */
   losfach: number;
   /** Runde 10 Plinko-Spaß: Stufen (Zahlen in data/plinkofun.ts) */
@@ -94,7 +97,7 @@ export function computePlinkoStats(s: GameState): PlinkoStats {
     multiPegs: L('multipeg'), portalPegs: L('portalpeg'),
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
     jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
-    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), losfach: L('losfach'),
+    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), slotBuild: L('slotbau'), losfach: L('losfach'),
     starPegs: starPegs(L('sternpeg')), blitzPegs: blitzPegs(L('blitzpeg')), blitzLvl: L('blitzpeg'),
     schatzBall: schatzChance(L('schatzball')), kometBall: kometChance(L('kometball')), binEvent: L('binevent'),
     autoDrop: L('trichter') && !s.autoOff?.trichter ? autoDropEvery(1 + L('trichter_takt')) : 0,
@@ -158,7 +161,9 @@ export type Prize =
   /** Glücksader: dicke Ader des besten Erzes erscheint im Feld, dazu etwas Sofort-Erz */
   | { kind: 'vein'; size: number; secs: number }
   /** Rubbellos (Runde 7, nach der Freischaltung; vorher Splitter) */
-  | { kind: 'ticket'; n: number };
+  | { kind: 'ticket'; n: number }
+  /** Automaten-Münzen (Runde 11, aus Rubbellosen) */
+  | { kind: 'tokens'; n: number };
 
 /** Schlüssel beim Jackpot (777) */
 export const JACKPOT_KEYS = 3;

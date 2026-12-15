@@ -3,7 +3,7 @@
 // Regeln und Zahlen: src/data/luck.ts.
 import { oreTxt } from '../coins';
 import {
-  DON_MAX_STEPS, DON_TIMEOUT, donEligible, donFlip, gridWinner, losChance, losCooldown, MAX_TICKETS, rollTicketPrize,
+  DON_MAX_STEPS, DON_TIMEOUT, donEligible, donFlip, doubleWinChance, GOLD_TICKET_CHANCE, GOLD_TICKET_MULT, gridWinner, losChance, losCooldown, MAX_TICKETS, rollTicketPrize,
   scalePayout, SCRATCH_JACK_KEYS, SCRATCH_JACK_SECS, ticketGrid, type Payout, type TicketPrizeDef, type TicketSym,
 } from '../data/luck';
 import type { Prize } from '../data/plinko';
@@ -25,7 +25,11 @@ export interface DonOffer {
   /** Ende: 'lost' zeigt kurz "Weg!", 'taken' kurz "Gewonnen" */
   end: { kind: 'lost' | 'taken'; t: number; label: string } | null;
 }
-export interface OpenTicket { def: TicketPrizeDef; cells: TicketSym[]; claimed: boolean; label: string }
+export interface OpenTicket {
+  def: TicketPrizeDef; cells: TicketSym[]; claimed: boolean; label: string;
+  /** Runde 11: Gold-Los (Gewinne ×GOLD_TICKET_MULT) und zweiter Drilling auf demselben Los */
+  gold: boolean; def2: TicketPrizeDef | null;
+}
 
 /** So lange dreht sich die Münze. */
 export const FLIP_SECS = 0.9;
@@ -76,8 +80,14 @@ export class LuckSystem {
     if (this.ticket && !this.ticket.claimed) return this.ticket;
     if ((gs.tickets || 0) <= 0) return null;
     gs.tickets = (gs.tickets || 0) - 1;
-    const def = rollTicketPrize();
-    this.ticket = { def, cells: ticketGrid(def.sym), claimed: false, label: '' };
+    const gold = Math.random() < GOLD_TICKET_CHANCE;
+    const def = rollTicketPrize(Math.random, gold);
+    // zweiter Drilling: ein anderes Symbol, nie zweimal Jackpot
+    let def2: TicketPrizeDef | null = null;
+    if (def.sym !== 'jackpot' && Math.random() < doubleWinChance(gold)) {
+      for (let i = 0; i < 8 && !def2; i++) { const d = rollTicketPrize(Math.random, gold); if (d.sym !== def.sym && d.sym !== 'jackpot') def2 = d; }
+    }
+    this.ticket = { def, cells: ticketGrid(def.sym, Math.random, def2?.sym), claimed: false, label: '', gold, def2 };
     return this.ticket;
   }
 
@@ -102,15 +112,21 @@ export class LuckSystem {
       return tk.label;
     }
     const prize = tk.def.prize as Prize;
-    const pp = allowDon && this.donOn() && donEligible(prize) && !this.offer ? g.px.toPayout(prize, 1) : null;
+    const mul = tk.gold ? GOLD_TICKET_MULT : 1;
+    // zweiter Drilling wird immer sofort ausgezahlt (Doppelt oder nichts nur für den ersten)
+    const second = tk.def2 ? g.px.pay(tk.def2.prize as Prize, mul, [at[0], at[1] + 10]) : '';
+    if (tk.def2) { gs.doubleWins = (gs.doubleWins || 0) + 1; g.confetti(at[0], at[1], 30); }
+    if (tk.gold) gs.goldTickets = (gs.goldTickets || 0) + 1;
+    const pp = allowDon && this.donOn() && donEligible(prize) && !this.offer ? g.px.toPayout(prize, mul) : null;
     if (pp) {
       this.offerDon(pp, 'ticket', at);
       tk.label = describePayout(pp);
     } else {
-      tk.label = g.px.pay(prize, 1, at);
-      sfx(win === 'pack' ? 'epic' : 'win');
-      g.sparkle(at[0], at[1], 14);
+      tk.label = g.px.pay(prize, mul, at);
+      sfx(win === 'pack' || tk.def2 || tk.gold ? 'epic' : 'win');
+      g.sparkle(at[0], at[1], tk.gold ? 30 : 14);
     }
+    if (second) tk.label += ` · ${second}`;
     return tk.label;
   }
 
