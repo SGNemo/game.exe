@@ -15,6 +15,8 @@ import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setC
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { HintBox } from './ui/hint';
+import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { updateUnlockHud } from './ui/unlocks';
 import { CrewHud } from './ui/status';
@@ -27,6 +29,7 @@ const OFFLINE_MIN_SEC = 60;
 let game: Game;
 let panel: UpgradePanel;
 let rewardHud: RewardHud;
+let hintBox: HintBox;
 let crewHud: CrewHud;
 let resetting = false;
 
@@ -84,6 +87,7 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="row" style="margin-top:8px"><button id="imp">Code laden</button><span id="impmsg"></span></div>
     <h3>Statistik</h3>
     <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
+    <p><b>Spielfortschritt ${Math.floor(completion(game.s) * 100)} %</b> · ${completionParts(game.s).map(p => `${p.name} ${Math.floor(p.prog * 100)} %`).join(' · ')}</p>
     <h3>Vollständiger Reset</h3>
     <p>Löscht wirklich alles: Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs und alle Einstellungen. Das Spiel startet danach wie beim allerersten Mal. Tipp: vorher oben den Code sichern.</p>
     <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
@@ -183,6 +187,7 @@ async function start() {
   setFxLevel(getFx());
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
+  hintBox = new HintBox(game);
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   crewHud = new CrewHud(game);
   if (loaded && migratedOldBalance) {
@@ -379,7 +384,7 @@ async function start() {
     }
     game.render(ctx);
     hudT += dt;
-    if (hudT > 0.1) { hudT = 0; hud(); }
+    if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
     requestAnimationFrame(frame);
   }
   hud();

@@ -499,6 +499,13 @@ body:has(.packstage) #toasts { opacity: 0; }
 @keyframes boostin { from { transform: translateX(-40px); opacity: 0; } }
 @keyframes megapulse { 50% { box-shadow: 0 0 18px 2px var(--c); } }
 
+/* Tipp „Warum geht's nicht weiter?“ (ui/hint.ts) */
+#stuckhint { position: relative; max-width: 300px; background: rgba(30,18,8,.92); border: 2px solid #ffb36a; clip-path: var(--notch); box-shadow: var(--bevel); padding: 6px 26px 7px 10px; font: 13px 'Pixelify Sans', sans-serif; color: #fff2e0; line-height: 1.3; pointer-events: auto; }
+#stuckhint[hidden] { display: none; }
+#stuckhint .hl { display: block; font: 11px Silkscreen, monospace; color: #ffb36a; margin-bottom: 3px; }
+#stuckhint .hx { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-width: 0; font-size: 14px; line-height: 18px; }
+#stuckhint.pop { animation: hintpop .5s ease-out; }
+@keyframes hintpop { 0% { transform: translateY(-6px); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* Runde 4: frisch freigeschalteter Knopf leuchtet kurz auf */
 #hud .newly, #uptabs .newly { animation: newly 1.6s ease-out 2; }
 @keyframes newly { 0% { box-shadow: 0 0 0 0 #8fd3ff; filter: brightness(1.8); } 100% { box-shadow: 0 0 0 14px rgba(143,211,255,0); filter: brightness(1); } }
