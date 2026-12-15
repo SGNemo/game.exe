@@ -1,5 +1,6 @@
 // „Warum geht's nicht weiter?“: erkennt Stillstand und schlägt in einfachen Worten vor, was hilft.
 // Reine Logik (testbar, auch vom Balancing-Bot genutzt). Anzeige: src/ui/hint.ts.
+import { oreTxt } from '../coins';
 import type { GameState } from '../state';
 import type { Stats } from '../stats';
 import { fmt } from '../format';
@@ -52,7 +53,7 @@ export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = fals
   }
   if (later) {
     return { kind: hard ? 'hard' : 'slow', upgrade: later.u.id,
-      text: `${why} Spar auf „${later.u.name}“ (noch ${fmt(Math.max(0, later.cost - s.ore))} Erz). Die Kugel-Quelle wirft dir dabei Gratis-Kugeln ins Brett.` };
+      text: `${why} Spar auf „${later.u.name}“ (noch ${oreTxt(Math.max(0, later.cost - s.ore))}). Die Kugel-Quelle wirft dir dabei Gratis-Kugeln ins Brett.` };
   }
   return { kind: hard ? 'hard' : 'slow', text: `${why} Lass die Krümel einfach weiterarbeiten: Gratis-Kugeln aus der Kugel-Quelle bringen Erz, und Packs aus Level-Ups bringen neue Karten.` };
 }

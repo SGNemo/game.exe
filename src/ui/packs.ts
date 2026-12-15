@@ -55,14 +55,16 @@ export function openPack(game: Game): PackResult {
   const kind = betterKind(rolledKind, giftFor(s.packsOpened));
   const gift = kind !== rolledKind;
   const pulls: Pull[] = [];
-  const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck);
+  // Tiefen-Karten (Runde 11) erst ab Rekordtiefe
+  const depth = Math.max(s.totals.maxDepth || 0, s.run?.maxDepth || 0);
+  const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck, Math.random, depth);
   // Versprochene Karte (z. B. Jäger beim ersten Monster) kommt sicher mit
   const promised = s.packPromise ? CARD_BY_ID[s.packPromise] : undefined;
   s.packPromise = '';
   if (promised && !rolled.some(r => r.def.id === promised.id)) rolled[rolled.length - 1] = { def: promised, holo: false };
   // Glückszähler: zu lange Pech gehabt -> diese Karte ist sicher (die versprochene bleibt)
   const due = pityDue(s.packPity);
-  const pity = applyPity(rolled, due, Math.random, promised?.id) ? due : null;
+  const pity = applyPity(rolled, due, Math.random, promised?.id, depth) ? due : null;
   const setTiers = new Map(SETS.map(st => [st.id, { tier: setTier(st, s.cards), owned: setOwned(st, s.cards) }]));
   for (const { def, holo } of rolled) {
     const copiesBefore = s.cardCopies[def.id] || 0;
@@ -115,7 +117,7 @@ function albumCard(def: CardDef, copies: number, level: number, game?: Game): HT
     el.querySelector('.pn')!.textContent = '???';
     el.querySelector('.pl')!.textContent = '';
     el.querySelector('.pc')!.textContent = '';
-    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(def.kind)}</b>Noch nicht gefunden`;
+    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(def.kind)}</b>${def.minDepth && game && Math.max(game.s.totals.maxDepth || 0, game.s.run?.maxDepth || 0) < def.minDepth ? `Tiefen-Karte: erst ab ${def.minDepth} m in Packs` : 'Noch nicht gefunden'}`;
   } else {
     const pr = levelProgress(copies);
     el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';

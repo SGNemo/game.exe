@@ -48,6 +48,24 @@ export interface Stats {
   dicker: number;
   glieder: number;
   jaeger: number;        // Runde 3: Jäger-Krümel jagen Monster
+  kristall: number;      // Runde 11: Tiefen-Krümel (Karten erst ab Rekordtiefe)
+  glut: number;
+  lanze: number;
+  stern: number;
+  schatten: number;
+  resoEvery: number;     // Kristall: Sekunden zwischen Resonanzen
+  resoN: number;         // Kristall: so viele gleiche Blöcke klingen mit
+  resoMult: number;      // Kristall: Schaden je Block (× eigener Schaden)
+  burnDps: number;       // Glut: Brand-Schaden je Sekunde (× Schaden des Glut-Krümels)
+  burnDur: number;       // Glut: Brenndauer in s
+  burnJump: number;      // Glut: Chance, dass das Feuer beim Zerbrechen auf einen Nachbarn springt
+  lanceEvery: number;    // Lanze: Sekunden zwischen Würfen
+  lanceLen: number;      // Lanze: so viele Blöcke durchbohrt der Speer
+  lanceMult: number;     // Lanze: Schaden je Block
+  starEvery: number;     // Stern: Sekunden zwischen Sternschnuppen
+  starMult: number;      // Stern: Schaden je Block im 3×3
+  shadeMult: number;     // Schatten: Schaden des Aufpralls nach dem Sprung (Ziel + Nachbarn)
+  shadeEvery: number;    // Schatten: Sekunden zwischen Sprüngen
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -182,15 +200,20 @@ export function computeStats(s: GameState): Stats {
   const glieder = SC(C('glieder'));
   const ms = monsterStats(L, C);
   const jaeger = SC(ms.jaeger);
+  const kristall = SC(C('kristall'));
+  const glut = SC(C('glut'));
+  const lanze = SC(C('lanze'));
+  const stern = SC(C('stern'));
+  const schatten = SC(C('schatten'));
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder + jaeger;
+    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) };
+  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
@@ -203,7 +226,8 @@ export function computeStats(s: GameState): Stats {
   const frostBoost = frost ? 1 + (frostMult - 1) * Math.min(0.5, (frost * 4) / Math.max(1, total)) : 1;
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
-    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger) * drumBoost * frostBoost;
+    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger
+    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -218,6 +242,20 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
+    kristall, glut, lanze, stern, schatten,
+    resoEvery: 6 * Math.pow(0.9, L('klangkristall')),
+    resoN: 4 + L('klangkristall'),
+    resoMult: 2 + 0.25 * L('klangkristall'),
+    burnDps: 0.5 + 0.12 * L('glutkern'),
+    burnDur: 4 + 0.5 * L('glutkern'),
+    burnJump: Math.min(0.9, 0.5 + 0.05 * L('glutkern')),
+    lanceEvery: 6 * Math.pow(0.92, L('wurfarm')),
+    lanceLen: 5 + L('wurfarm'),
+    lanceMult: 4,
+    starEvery: 11 * Math.pow(0.88, L('sternbild')),
+    starMult: 7 + L('sternbild'),
+    shadeMult: 6 + 2 * L('schattensprung'),
+    shadeEvery: 8 * Math.pow(0.9, L('schattensprung')),
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),
@@ -236,12 +274,12 @@ export function computeStats(s: GameState): Stats {
     drumMult,
     drumR: 60 + 15 * L('trommelwirbel'),
     spuk: 0.4 * L('spuk'),
-    energyMult: 0.7 * (1 + 0.25 * L('brotzeit')), // Runde 5: am Anfang öfter müde (Brotzeit hilft)
+    energyMult: 0.7 * PAUSE_WORK * (1 + 0.25 * L('brotzeit')), // Runde 5: am Anfang öfter müde (Brotzeit hilft)
     eiferEvery: L('eifer') ? Math.max(3, 20 * Math.pow(0.85, L('eifer') - 1)) : 0,
     eiferDur: 5 + L('eifer'),
     rageMult: L('wut') ? 1.5 + 0.5 * L('wut') : 1,
     beds,
-    sleepMult: 1.6 * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
+    sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
     hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
@@ -324,6 +362,10 @@ export function computeStats(s: GameState): Stats {
  * Erz-Dämpfer (Balancing Runde 6): Wert × Erz × Fächer zusammen wirken nur hoch ORE_EXP.
  * Viele kleine Erz-Boni multiplizieren sich sonst ab ca. 50 m zu ×1.000.000 in 25 Minuten.
  */
+/** Runde 10 (Wunsch Person): einzelne Krümel stärker, dafür öfter und länger Pause.
+ *  Arbeitszeit ×PAUSE_WORK, Schlaf/Pause ×PAUSE_REST, Biss ×PAUSE_DMG (gleicht die Pausen ungefähr aus, Bot-Abgleich). */
+const simEnv = (k: string) => (globalThis as Record<string, unknown>)[k];
+export const PAUSE_WORK = Number(simEnv("SIM_PW")) || 0.6, PAUSE_REST = Number(simEnv("SIM_PR")) || 1.5, PAUSE_DMG = Number(simEnv("SIM_PD")) || 1.6;
 export const ORE_EXP = Number((globalThis as { SIM_OREEXP?: number }).SIM_OREEXP) || 0.7;
 function dampOre(st: Stats): Stats {
   const p = st.valueMult * st.oreMult * st.binMult;

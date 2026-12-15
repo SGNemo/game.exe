@@ -7,6 +7,7 @@ export const BACKUP_KEY = 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
+import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
@@ -71,6 +72,8 @@ export interface GameState {
   unlocked: Record<string, number>; // freigeschaltete Funktionen (Packs, Nagelbrett-Ausbau ...), bleibt für immer
   autoOff: Record<string, number>;  // abgeschaltete Lauf-Automatiken (Bautrupp, Pack-Bote ...)
   zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
+  /** Münzstufen (Runde 11): höchste je erreichte Stufe des Erz-Zählers, nur für die Erst-Meldung (bleibt für immer) */
+  coinTop?: number;
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
   fused: Record<string, number>;    // Runde 7: Karten-Fusionen je Karte (Shiny-Sterne, data/fusion.ts), bleibt für immer
   zoneGiga: Record<string, number>; // Runde 7: gefundene Riesenbrocken je Zonen-Erz (Erz-Album), bleibt für immer
@@ -222,6 +225,8 @@ export function deserialize(raw: string): GameState | null {
     if (!data.unlocked || (Number(data.unlockVer) || 0) < UNLOCK_VERSION) checkUnlocks(s);
     s.unlockVer = UNLOCK_VERSION;
     if (typeof s.packPromise !== 'string') s.packPromise = '';
+    // Münzstufen: alter Spielstand = was er schon hat, gilt als bekannt (keine Meldung beim Laden)
+    if (typeof data.coinTop !== 'number' || !isFinite(data.coinTop)) s.coinTop = coinTierOf(s.ore);
     s.packPity = readPity(data.packPity);
     s.version = SAVE_VERSION;
     return s;

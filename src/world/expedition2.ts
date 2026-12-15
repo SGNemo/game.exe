@@ -6,6 +6,7 @@
 // - Wasser- und Gastaschen: gesperrt, bis Krümel eine Pumpe/einen Lüfter gebaut haben. Nie ein Hindernis für die Ebene.
 // Knappe Materialien als Tor: Holz, Zahnräder und Leuchtkristalle (aus Kristallhöhlen, selten aus tiefen Fundstellen).
 // Grafik: Sprites aus Sheet 'expedition2', solange es fehlt Platzhalter.
+import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
@@ -237,7 +238,7 @@ export class ExpeditionPlus {
     if (g.onScreen(x, y)) sfx('relic', water ? 1 : 1.15);
     g.rewards.toast({
       text: water ? 'Wassertasche gesichert!' : 'Gastasche gesichert!',
-      sub: `${water ? 'Frisches Quellwasser: alle Krümel sind aufgewärmt' : 'Leuchtgas abgefüllt: alle Krümel sind erholt'} · +${fmt(ore)} Erz`,
+      sub: `${water ? 'Frisches Quellwasser: alle Krümel sind aufgewärmt' : 'Leuchtgas abgefüllt: alle Krümel sind erholt'} · +${oreTxt(ore)}`,
       color: water ? '#7ac8ff' : '#a0f070',
     });
     g.emit('field');
@@ -288,7 +289,7 @@ export class ExpeditionPlus {
     }
     const ore = Math.max(40, s.oreRate * 15);
     g.addOre(ore, x, y, true);
-    parts.push(`+${fmt(ore)} Erz`);
+    parts.push(`+${oreTxt(ore)}`);
     const first = !s.expLog[kind];
     s.expLog[kind] = (s.expLog[kind] || 0) + 1;
     g.confetti(x, y, 90);
