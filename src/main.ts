@@ -9,11 +9,14 @@ import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
-import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, setCinema, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
+import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, getSideW, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { updateUnlockHud } from './ui/unlocks';
+import { CrewHud } from './ui/status';
 import { Game } from './world/game';
+import { reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const OFFLINE_MIN_SEC = 60;
@@ -21,6 +24,7 @@ const OFFLINE_MIN_SEC = 60;
 let game: Game;
 let panel: UpgradePanel;
 let rewardHud: RewardHud;
+let crewHud: CrewHud;
 let resetting = false;
 
 function applyOffline(s: GameState, now: number) {
@@ -50,9 +54,12 @@ function settings(refit: () => void, res: AutoRes) {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
+    <p>Krümelbruch ${versionText()}</p>
     <h3>Anzeige</h3>
-    <p>Schriftgröße (passt sich zusätzlich an deine Auflösung an)</p>
-    <div class="row seg" id="uisize">${UI_SIZES.map(o => `<button data-v="${o.v}" class="${o.v === getUiSize() ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p>UI-Größe: Schrift, Knöpfe und Leisten. „Automatisch“ passt zu deiner Auflösung, der Regler macht alles frei größer oder kleiner.</p>
+    <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
+    <p>Breite der Upgrade-Leiste</p>
+    <div class="slider"><input type="range" id="sidew" min="${SIDE_MIN}" max="${SIDE_MAX}" step="20" value="${getSideW()}" aria-label="Breite der Upgrade-Leiste"><b id="sidewv">${Math.round(getSideW() / SIDE_DEF * 100)} %</b><button id="sidew0">Standard</button></div>
     <p>Grafik</p>
     <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
@@ -81,7 +88,16 @@ function settings(refit: () => void, res: AutoRes) {
     on(b.dataset.v!);
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
-  seg('uisize', v => { setUiSize(Number(v) as UiSize); refit(); });
+  // Regler wirken sofort (beim Ziehen), gespeichert wird bei jeder Änderung
+  const uis = p.querySelector<HTMLInputElement>('#uisize')!, sw = p.querySelector<HTMLInputElement>('#sidew')!;
+  const setUi = (v: number) => { uis.value = String(v); setUiSize(v); $('uisizev').textContent = uiSizeLabel(innerWidth, innerHeight, v); refit(); };
+  const setSw = (v: number) => { sw.value = String(v); setSideW(v); $('sidewv').textContent = Math.round(v / SIDE_DEF * 100) + ' %'; refit(); };
+  // UI-Größe erst beim Loslassen anwenden (sonst wächst der Regler unter der Maus weg), Anzeige schon beim Ziehen
+  uis.addEventListener('input', () => { $('uisizev').textContent = uiSizeLabel(innerWidth, innerHeight, Number(uis.value)); });
+  uis.addEventListener('change', () => setUi(Number(uis.value)));
+  sw.addEventListener('input', () => setSw(Number(sw.value)));
+  $('uisize0').addEventListener('click', () => setUi(0));
+  $('sidew0').addEventListener('click', () => setSw(SIDE_DEF));
   seg('gfx', v => {
     res.mode = v as Gfx;
     res.level = 0;
@@ -158,6 +174,7 @@ async function start() {
   game.idleDelay = getCinema();
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
+  crewHud = new CrewHud(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
     openModal(`
@@ -188,6 +205,8 @@ async function start() {
     // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
     const ui = uiScaleFor(w, h, getUiSize());
     document.documentElement.style.setProperty('--ui', String(ui));
+    // Upgrade-Leiste nie breiter als 42 % des Bildschirms, sonst überdeckt sie das Spiel und die Knöpfe oben
+    document.documentElement.style.setProperty('--side-w', Math.round(Math.min(getSideW(), (w * 0.42) / ui)) + 'px');
     game.uiScale = ui;
     const dpr = (window.devicePixelRatio || 1) * res.scale;
     for (const [c, x] of [[canvas, ctx], [fxCanvas, fx]] as const) {
@@ -264,10 +283,10 @@ async function start() {
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res));
   $('btn-kern').addEventListener('click', () => openKernMenu(game));
-  $('drop').addEventListener('click', () => { game.dropAll(); });
+  $('drop').addEventListener('click', () => { game.playerDrop(); });
   window.addEventListener('keydown', e => {
     if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
-    if (e.key === ' ') { e.preventDefault(); game.dropAll(); }
+    if (e.key === ' ') { e.preventDefault(); game.playerDrop(); }
     else if (e.key === 'u' || e.key === 'U') toggleSide();
     else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setTab(v); }
   });
@@ -291,6 +310,8 @@ async function start() {
   const css = (id: string, k: 'width', v: string) => { const key = id + k; if (last.get(key) !== v) { last.set(key, v); $(id).style[k] = v; } };
   function hud() {
     const s = game.s;
+    // Menü oder Pack-Szene offen = der Spieler schaut gerade hin: kein Kino-Modus
+    if (isModalOpen() || document.querySelector('.packstage')) game.noteInput();
     txt('ore', fmt(s.ore));
     oreEl.classList.toggle('pulse', game.hudPulse.ore > 0.5);
     txt('rate', fmt(s.oreRate) + '/s');
@@ -327,7 +348,9 @@ async function start() {
     if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
     if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }
     updateGoals(game);
+    updateUnlockHud(game, 0.1);
     rewardHud.update();
+    crewHud.update();
     panel.update();
   }
 
@@ -352,6 +375,20 @@ async function start() {
   }
   hud();
   requestAnimationFrame(frame);
+
+  // Versionsnummer klein im Spiel; Hinweis, sobald auf dem Server eine neuere liegt
+  const ver = document.createElement('p');
+  ver.id = 'version';
+  ver.textContent = versionText();
+  ver.title = 'Spiel-Version (Datum = wann sie gebaut wurde)';
+  $('topright').appendChild(ver);
+  watchForUpdates(r => {
+    const b = document.createElement('button');
+    b.id = 'updatebar';
+    b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} · Klicken zum Neuladen (dein Spielstand bleibt)`;
+    b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
+    $('stage').appendChild(b);
+  });
   // zum Testen in der Konsole und für automatische Tests
   Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel } });
 }

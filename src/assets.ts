@@ -2,6 +2,8 @@
 // Fehlt eine Datei, zeichnet das Spiel einen Platzhalter in derselben Größe.
 // Format: waagerechter Streifen gleich großer Frames; Animationen = Name -> Frame-Indizes + fps.
 
+import { bust } from './version';
+
 export interface Anim { frames: number[]; fps: number }
 export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean }
 
@@ -230,7 +232,7 @@ export async function loadAssets(): Promise<string[]> {
   }
   let meta: Record<string, unknown> = {};
   try {
-    const res = await fetch('./sprites.json');
+    const res = await fetch(bust('./sprites.json'));
     if (res.ok && (res.headers.get('content-type') || '').includes('json')) {
       const j = await res.json();
       meta = (j && typeof j === 'object' && 'sprites' in j ? (j as { sprites: Record<string, unknown> }).sprites : j) || {};
@@ -276,7 +278,7 @@ export async function loadAssets(): Promise<string[]> {
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;
     const file = (m && typeof m.file === 'string' ? m.file : d.file).replace(/^sprites\//, '');
-    const img = await fetchImage(`./sprites/${file}`);
+    const img = await fetchImage(bust(`./sprites/${file}`));
     if (!img) return;
     const frameW = Number(m?.frameW) || d.frameW;
     const frameH = Number(m?.frameH) || d.frameH;

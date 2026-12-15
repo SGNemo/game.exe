@@ -1,6 +1,7 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
 import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, KERN_DEPTH, KERN_UPS, kernGain, phaseOf, PHASES } from '../data/progress';
 import { fmt } from '../format';
+import { AUTOMATIONS, automationsOwned, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
@@ -50,12 +51,22 @@ export function openKernMenu(game: Game) {
   const s = game.s;
   const gain = kernGain(s);
   const can = canKernbruch(s);
+  const next = nextAutomation(s);
+  const owned = automationsOwned(s);
+  const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length}</span></h3>
+    <div class="autolist">${owned.map(a => `<label class="auto"><input type="checkbox" data-auto="${a.id}" ${s.autoOff[a.id] ? '' : 'checked'}> <b>${esc(a.name)}</b> ${esc(a.text)}</label>`).join('')}</div>` : '';
   const p = openModal(`
     <h2 style="color:#ff9a5a">Kernbruch</h2>
     <p>${can
       ? `Du hast den Kern erreicht (${s.run.maxDepth} m). Ein Kernbruch gibt dir <b style="color:#ff9a5a">${fmt(gain)} Kernsplitter</b>. Je tiefer du vorher gräbst, desto mehr gibt es.`
       : `Erreiche ${KERN_DEPTH} m Tiefe, dann kannst du den Kern brechen. Dein tiefster Punkt in diesem Lauf: ${s.run.maxDepth} m.`}</p>
-    <p>Beim Kernbruch starten Erz, Erz-Upgrades, Dorf und Feld neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter und Packs bleiben.</b></p>
+    <p>Beim Kernbruch starten Erz, Erz-Upgrades, Dorf und Feld neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter, Packs, Level, Krümel-Erfahrung und alles Freigeschaltete bleiben.</b></p>
+    <ul class="kernperks">
+      <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Upgrade-Stufen, die du schon einmal hattest, kosten nur ein Viertel.</li>
+      <li><b style="color:#8fd3ff">Rückenwind:</b> Der neue Lauf startet mit ×${TAILWIND_MAX} Schaden und Erz, bis zur halben Rekordtiefe${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * 0.5)} m)` : ''}.</li>
+      ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
+    </ul>
+    ${autoHtml}
     <div class="row"><button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button></div>
     <h3>Kern-Baum <span style="color:#ff9a5a">· ${fmt(s.kern.shards)} Kernsplitter</span></h3>
     <p style="color:var(--dim)">Kern-Upgrades bleiben für immer. Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</p>
@@ -80,12 +91,19 @@ export function openKernMenu(game: Game) {
     });
     box.appendChild(el);
   }
+  for (const el of p.querySelectorAll<HTMLInputElement>('input[data-auto]')) {
+    el.addEventListener('change', () => {
+      const id = el.dataset.auto!;
+      if (el.checked) delete s.autoOff[id]; else s.autoOff[id] = 1;
+    });
+  }
   p.querySelector('#kb')?.addEventListener('click', () => {
     if (!canKernbruch(s)) return;
     const got = doKernbruch(s);
     game.restartRun();
     sfx('ultra');
-    game.banner = { text: 'KERNBRUCH!', sub: `+${fmt(got)} Kernsplitter · ein neuer Lauf beginnt`, life: 4, color: '#ff9a5a' };
+    const fresh = AUTOMATIONS[s.kern.count - 1];
+    game.banner = { text: 'KERNBRUCH!', sub: `+${fmt(got)} Kernsplitter · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
     openKernMenu(game);
   });
 }

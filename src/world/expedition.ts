@@ -8,14 +8,13 @@
 // Platzhalter-Grafik (Rechtecke/Text), bis es echte Sprites gibt.
 import { fmt } from '../format';
 import { sfx } from '../sfx';
+import { isUnlocked } from '../data/unlocks';
 import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD } from '../data/expedition';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import type { Game } from './game';
 
 const rnd = Math.random;
-/** Ab so viel Erz insgesamt liegen Fundstellen im Feld (vorher wäre es nur Verwirrung). */
-export const CACHE_UNLOCK_ORE = 600;
 
 interface Pulse { x: number; y: number; r: number; max: number }
 interface Need { row: number; holz: number; zahnrad: number }
@@ -52,7 +51,8 @@ export class Expedition {
   chances() {
     const st = this.g.st, ex = st.expedition;
     const wing = this.wingFor(st.fieldCols);
-    const caches = this.g.s.totals.ore >= CACHE_UNLOCK_ORE ? cachesFor(st.fieldCols, st.fieldRows) : 0;
+    // Fundstellen erst mit der Freischaltung „Expedition“ (vorher wäre es nur Verwirrung)
+    const caches = isUnlocked(this.g.s, 'expedition') ? cachesFor(st.fieldCols, st.fieldRows) : 0;
     return { wing, wingLoot: ex.wingLoot, caches };
   }
 
@@ -176,12 +176,11 @@ export class Expedition {
     sfx('win');
     g.banner = { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
     for (const kr of g.krumel) kr.retryT = 0;
-    // Tiergarten (eigener Thread): seltener Käfig hinter der Brücke, sobald es ihn gibt
-    const zoo = (g as unknown as { zoo?: { spawnCage?: (wx: number, wy: number, depth: number, rare?: boolean) => void } }).zoo;
-    if (zoo?.spawnCage && f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
+    // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
+    if (f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
       const lx = k === 0 ? f.wing.wl - 3 : f.cols - f.wing.wr + 2;
       const [cx, cy] = f.center(f.at(lx, row));
-      zoo.spawnCage(cx, cy, f.depth(f.at(lx, row)), true);
+      g.zoo.spawnCage(cx, cy, f.depth(f.at(lx, row)), true);
     }
     g.emit('field');
   }
