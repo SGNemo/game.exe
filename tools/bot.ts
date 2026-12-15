@@ -37,6 +37,7 @@ for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP']) if (proces
 
 const { newState, serialize } = await import('../src/state');
 const { writeFileSync } = await import('node:fs');
+const { checkChallenge } = await import('../src/data/challenges');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
 const { openOnePack } = await import('../src/ui/packs');
@@ -219,7 +220,15 @@ function ultraShop() {
   }
   g.refreshStats();
 }
+/** Runde 8: CHAL=stein (o. ä.) spielt jeden Lauf nach dem 1. Kernbruch mit dieser Lauf-Herausforderung. */
+function chalLog() {
+  if (!s.chal?.cur) return;
+  const r = checkChallenge(s);
+  if (r.length) log(`Herausforderung ${s.chal.cur}: Stufe ${s.chal.tier} (${s.run.maxDepth} m)${r.some(x => x.first) ? ' – neue Belohnung' : ''}`);
+}
 function kernbruch(why: string) {
+  chalLog();
+  if (process.env.CHAL) s.chal.next = process.env.CHAL;
   const got = P.doKernbruch(s);
   if (got <= 0) return;
   g.restartRun();
@@ -374,6 +383,7 @@ try {
         for (const k in bought) delete bought[k];
         if (hint) log(`    Tipp im Spiel: ${hint.text}`);
       }
+      chalLog();
       checkNumbers();
       trackStall();
       track();

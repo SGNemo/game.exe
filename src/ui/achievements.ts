@@ -6,7 +6,7 @@ import { hasSheet, spriteCanvas } from '../assets';
 import {
   ACH_CATS, ACHIEVEMENTS, achGems, achProgress, checkAchievements, nearest, TIERS, TOTAL_GEMS, type AchCtx, type AchDef,
 } from '../data/achievements';
-import { buyLook, equipLook, owns, SKINS, THEME_BY_ID, THEMES, TITLE_BY_ID, TITLES } from '../data/cosmetics';
+import { buyLook, EARN_TITLES, equipLook, owns, SKINS, THEME_BY_ID, THEMES, TITLE_BY_ID, TITLES } from '../data/cosmetics';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
@@ -265,6 +265,11 @@ function renderShop(body: HTMLElement) {
     const key = 'title:' + x.id, active = s.look.title === x.id;
     const b = active ? `<button data-equip="${key}">Ablegen</button>` : shopBtn(key, x.cost, false);
     return `<div class="item${active ? ' active' : ''}"><b style="color:${x.color}">${esc(x.name)}</b>${b}</div>`;
+  }).join('')}${EARN_TITLES.map(x => {
+    // Runde 8: verdiente Titel (nicht kaufbar)
+    const key = 'title:' + x.id, active = s.look.title === x.id, own = owns(s, key);
+    const b = active ? `<button data-equip="${key}">Ablegen</button>` : own ? `<button data-equip="${key}">Anlegen</button>` : `<button disabled title="${esc(x.earn || '')}">verdienen</button>`;
+    return `<div class="item earn${active ? ' active' : ''}"><b style="color:${own ? x.color : 'var(--dim)'}">${esc(x.name)}</b><small>${esc(x.earn || '')}</small>${b}</div>`;
   }).join('')}</div>`;
   body.innerHTML = html;
   body.querySelectorAll<HTMLElement>('[data-skin]').forEach(el => {

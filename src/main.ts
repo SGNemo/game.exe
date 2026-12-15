@@ -22,6 +22,7 @@ import { HintBox } from './ui/hint';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
+import { initDaily, updateDaily } from './ui/daily';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
@@ -213,6 +214,7 @@ async function start() {
   hintBox = new HintBox(game);
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
+  initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   crewHud = new CrewHud(game);
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
@@ -400,6 +402,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateCollectHud(game);
+    updateDaily(game);
     rewardHud.update();
     peekBox.update();
     juice.update();
