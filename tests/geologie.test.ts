@@ -56,4 +56,14 @@ describe('Geologie (Runde 11)', () => {
     expect(val / cells).toBeGreaterThan(0.33);
     expect(val / cells).toBeLessThan(0.38);
   });
+
+  it('Vergrößern öffnet nie Fels mit unendlichen HP (Hänger aus dem Turbo-Bot)', () => {
+    for (let s = 0; s < 80; s++) {
+      const f = new Field(16, 10, 3, 20, CH, undefined, 6);
+      for (const [c, r] of [[19, 12], [22, 14], [28, 18], [34, 22]]) {
+        f.resize(c, r, CH);
+        for (let i = 0; i < f.cols * f.rows; i++) if (!f.solid[i] && f.hp[i] > 0) expect(Number.isFinite(f.hp[i])).toBe(true);
+      }
+    }
+  });
 });

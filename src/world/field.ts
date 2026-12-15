@@ -867,6 +867,8 @@ export class Field {
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
+      // fixReach kann beim Wachsen alten Fels öffnen: der hatte unendliche HP und wäre sonst nie abbaubar (Hänger)
+      else if (!this.solid[i] && this.hp[i] > 0 && !Number.isFinite(this.hp[i])) this.hp[i] = this.maxHp[i];
     }
     for (const i of this.caveCells) this.hp[i] = -1;
     this.caveCells = [];
