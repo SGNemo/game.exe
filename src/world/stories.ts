@@ -6,7 +6,7 @@ import { STORIES, STORY_BY_ID, STORY_PAUSE, storiesFor, storyOreSec, storyShards
 import { ZONE_EVENTS, type ZoneEventId } from '../data/zones';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
-import { zoneIndex } from './field';
+import { BLOCK, zoneIndex } from './field';
 import { glow } from './glow';
 import type { Game } from './game';
 
@@ -95,12 +95,20 @@ export class Stories {
   // ---------------- Truhe ----------------
   private dropChest(def: StoryDef) {
     const g = this.g, f = g.field;
-    const ex = g.exposed();
+    // am liebsten auf festem Boden in einem offenen Gang, sonst oben auf einem freiliegenden Block
+    const floor: number[] = [];
+    for (let i = 0; i < f.hp.length; i++) {
+      if (!f.isOpen(i) || f.build[i]) continue;
+      const below = f.at(f.x(i), f.y(i) + 1);
+      if (below >= 0 && f.isAlive(below)) floor.push(i);
+    }
     let x = f.left + f.width / 2, ty = Math.max(30, f.height * 0.2);
-    if (ex.length) {
-      const c = ex[Math.floor(rnd() * ex.length)];
-      const [cx, cy] = f.center(c);
-      x = cx; ty = cy - 14;
+    if (floor.length) {
+      const [cx, cy] = f.center(floor[Math.floor(rnd() * floor.length)]);
+      x = cx; ty = cy + BLOCK / 2 - 6;
+    } else {
+      const ex = g.exposed();
+      if (ex.length) { const [cx, cy] = f.center(ex[Math.floor(rnd() * ex.length)]); x = cx; ty = cy - BLOCK / 2 - 6; }
     }
     this.chest = { x, y: ty - 220, ty, vy: 0, t: 0, def, open: false, bounce: 0 };
     g.float(x, ty - 30, 'Eine Truhe fällt!', def.color, 9);
@@ -130,7 +138,7 @@ export class Stories {
   private openChest() {
     const c = this.chest!, g = this.g, s = g.s, def = c.def, n = def.steps.length;
     c.open = true; c.t = 3;
-    const ore = Math.max(20, s.oreRate) * storyOreSec(n);
+    const ore = Math.max(5, s.oreRate) * storyOreSec(n);
     g.addOre(ore, c.x, c.y, true);
     g.addShards(storyShards(n), c.x, c.y);
     if (rnd() < 0.5) g.luck.addTicket(1, c.x, c.y);

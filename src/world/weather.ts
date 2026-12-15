@@ -124,11 +124,11 @@ export class Weather {
       }
     }
     if (this.id === 'regenbogen') {
-      const cx = g.camX * 0.9, r0 = 240;
+      const cx = (v.x0 + v.x1) / 2 + 60 - g.camX * 0.05, r0 = Math.max(180, Math.min(320, w * 0.32));
       const cols = ['255,90,90', '255,170,80', '255,230,110', '120,220,130', '110,170,255', '170,120,255'];
       ctx.lineWidth = 5;
       for (let i = 0; i < cols.length; i++) {
-        ctx.strokeStyle = `rgba(${cols[i]},${0.32 * this.k})`;
+        ctx.strokeStyle = `rgba(${cols[i]},${0.4 * this.k})`;
         ctx.beginPath(); ctx.arc(cx, GROUND_Y + 40, r0 - i * 5, Math.PI, 2 * Math.PI); ctx.stroke();
       }
     }
@@ -175,7 +175,7 @@ export class Weather {
         const x = ((hash(i + 11) * span + t * (6 + hash(i + 2) * 8)) % span + span) % span + x0 - bw;
         const y = GROUND_Y - 8 - hash(i + 5) * 70;
         for (let s = 0; s < 3; s++) {
-          ctx.fillStyle = `rgba(210,200,235,${(0.12 - s * 0.03) * k})`;
+          ctx.fillStyle = `rgba(210,200,235,${(0.08 - s * 0.02) * k})`;
           ctx.fillRect(Math.round(x + s * 12), Math.round(y - 6 + s * 3), Math.round(bw - s * 24), 10 - s * 3);
         }
       }
