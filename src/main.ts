@@ -8,7 +8,7 @@ import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
 import { isUnlocked } from './data/unlocks';
-import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
+import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
@@ -33,6 +33,7 @@ import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
+import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { reloadFresh, versionText, watchForUpdates } from './version';
 
@@ -106,17 +107,14 @@ function settings(refit: () => void, res: AutoRes) {
     <p>Wenn du nichts anfasst, folgt die Kamera nach einer Weile zufälligen Krümeln. Jede Bewegung, Taste oder jeder Kauf beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <h3>Spielstand</h3>
-    <p>Das Spiel speichert alle 10 Sekunden in diesem Browser. Mit dem Code kannst du deinen Spielstand sichern oder auf ein anderes Gerät mitnehmen.</p>
-    <div class="row"><button id="exp">Code anzeigen und kopieren</button><span id="expmsg" style="color:var(--ok)"></span></div>
-    <textarea id="code" placeholder="Hier einen Spielstand-Code einfügen"></textarea>
-    <div class="row" style="margin-top:8px"><button id="imp">Code laden</button><span id="impmsg"></span></div>
+    <p>Das Spiel speichert alle 10 Sekunden auf diesem Gerät. Zum Umziehen zwischen Test-Website und Desktop-Version (oder auf einen anderen PC) nimmst du den Spielstand als Datei oder Code mit.</p>
+    <div class="row"><button id="xfer">Spielstand übertragen</button></div>
     <h3>Statistik</h3>
     <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
     <p><b>Spielfortschritt ${Math.floor(completion(game.s) * 100)} %</b> · ${completionParts(game.s).map(p => `${p.name} ${Math.floor(p.prog * 100)} %`).join(' · ')}</p>
     <h3>Vollständiger Reset</h3>
     <p>Löscht wirklich alles: Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs und alle Einstellungen. Das Spiel startet danach wie beim allerersten Mal. Tipp: vorher oben den Code sichern.</p>
     <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
-  const code = p.querySelector<HTMLTextAreaElement>('#code')!;
   const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
     if (!b) return;
@@ -166,19 +164,9 @@ function settings(refit: () => void, res: AutoRes) {
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
   });
-  $('exp').addEventListener('click', async () => {
-    game.saveField();
-    code.value = exportSave(game.s);
-    code.select();
-    try { await navigator.clipboard.writeText(code.value); $('expmsg').textContent = 'Kopiert!'; } catch { $('expmsg').textContent = 'Markiert, bitte selbst kopieren.'; }
-  });
-  $('imp').addEventListener('click', () => {
-    const s = importSave(code.value);
-    if (!s) { $('impmsg').textContent = 'Der Code ist ungültig.'; return; }
-    s.lastSave = Date.now();
-    saveLocal(s);
-    resetting = true;
-    location.reload();
+  $('xfer').addEventListener('click', () => {
+    save();
+    openSaveTransfer({ current: () => { game.saveField(); return game.s; }, lock: () => { save(); resetting = true; } });
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
