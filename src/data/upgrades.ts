@@ -10,6 +10,7 @@ import { ZOO_UPGRADES } from './zoo';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
+import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten';
 
@@ -87,14 +88,14 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'kletterschuh', name: 'Kletterschuhe', group: 'Krümel', baseCost: 150, growth: 2.3, max: 10, unlockOre: 80,
     effect: l => `Krümel klettern ${x(1 + 0.15 * l)} so schnell` },
   // Klicken
-  { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, unlockOre: 0,
-    effect: l => `Klick-Schaden ${x(Math.pow(1.6, l))}` },
+  { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, max: 15, unlockOre: 0,
+    effect: l => `Klick-Schaden ${x(Math.pow(1.5, l))}` },
   { id: 'shock', name: 'Schockwelle', group: 'Klicken', baseCost: 120, growth: 2.1, max: 8, unlockOre: 80,
     effect: l => `Klick trifft ${l} Nachbar-Blöcke mit` },
   { id: 'auto', name: 'Klopf-Krümel', group: 'Klicken', baseCost: 250, growth: 2.6, unlockOre: 150,
     effect: l => `klickt ${fmt(0.5 * l)}× pro Sekunde für dich` },
   { id: 'clickdps', name: 'Krümel-Kraft', group: 'Klicken', baseCost: 1500, growth: 3.0, max: 10, unlockOre: 1000,
-    effect: l => `Klicks +${pct(0.02 * l)} des Schwarm-Schadens pro Sekunde` },
+    effect: l => `Klicks +${pct(0.01 * l)} des Schwarm-Schadens pro Sekunde` },
   // Würfel
   { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 3.4, unlockOre: 50,
     effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
@@ -227,17 +228,22 @@ export function costMult(s: GameState): number {
   return kernStats(s).costMult;
 }
 
-export function upgradeCost(u: UpgradeDef, lvl: number, mult = 1): number {
-  return Math.ceil(u.baseCost * Math.pow(u.growth, lvl) * mult);
+/** Kosten der Stufe lvl+1. Stufen unter memLvl (Erinnerung an frühere Läufe) kosten nur MEMORY_COST. */
+export function upgradeCost(u: UpgradeDef, lvl: number, mult = 1, memLvl = 0): number {
+  return Math.ceil(u.baseCost * Math.pow(u.growth, lvl) * mult * (lvl < memLvl ? MEMORY_COST : 1));
+}
+/** Erinnerungs-Stufe eines Upgrades (aus früheren Läufen). */
+export function memOf(s: GameState, u: UpgradeDef): number {
+  return memoryLevel(s, u.id);
 }
 
 /** Wie viele Stufen man sich mit `ore` leisten kann (höchstens `want`, 0 = so viele wie möglich) und was sie kosten. */
-export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, mult = 1, cap = u.max ?? Infinity): { n: number; cost: number } {
+export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, mult = 1, cap = u.max ?? Infinity, memLvl = 0): { n: number; cost: number } {
   let n = 0;
   let cost = 0;
   const limit = want > 0 ? want : 1000;
   while (n < limit && lvl + n < cap) {
-    const c = upgradeCost(u, lvl + n, mult);
+    const c = upgradeCost(u, lvl + n, mult, memLvl);
     if (want === 0 && cost + c > ore) break;
     cost += c;
     n++;
@@ -247,18 +253,24 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 
 /** Sichtbar in der Upgrade-Leiste? */
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
-  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s);
+  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
+    && groupUnlocked(s, u.group);
 }
 
 /** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */
 export function buyCheapest(s: GameState): string | null {
+  return buyCheapestIn(s);
+}
+/** Wie buyCheapest, aber nur in diesen Gruppen (Lauf-Automatiken). Ohne Gruppen: alle. */
+export function buyCheapestIn(s: GameState, groups?: readonly string[]): string | null {
   const m = costMult(s);
   let best: UpgradeDef | null = null, bc = Infinity;
   for (const u of UPGRADES) {
+    if (groups && !groups.includes(u.group)) continue;
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= capOf(s, u)) continue;
-    const c = upgradeCost(u, lvl, m);
+    const c = upgradeCost(u, lvl, m, memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
   if (!best || bc > s.ore) return null;
