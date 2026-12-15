@@ -1,18 +1,54 @@
-// Schätze-Menü: gefundene Fundstücke und der Ultra-Laden.
-import { spriteCanvas } from '../assets';
+// Schätze-Menü (Fundstücke mit Seltenheit und Level) und, getrennt davon, der Ultra-Laden.
+import { hasAnim, spriteCanvas } from '../assets';
+import { RARITY } from '../data/cards';
+import { levelProgress } from '../data/levels';
 import { RELICS, ULTRAS } from '../data/treasure';
 import type { Game } from '../world/game';
 import { esc, openModal } from './modal';
 
+const ORDER = ['legendary', 'epic', 'rare', 'common'] as const;
+
+/** Icon eines Fundstücks: eigenes Sprite (Sheet "relic"), sonst das allgemeine Fundstück-Erz. */
+export function relicIcon(id: string, scale: number): HTMLCanvasElement {
+  return hasAnim('relic', id) ? spriteCanvas('relic', id, scale) : spriteCanvas('ore', 'relic', scale);
+}
+
 export function openTreasureMenu(game: Game) {
   const s = game.s;
+  const found = RELICS.filter(r => s.relics[r.id]).length;
   const p = openModal(`
-    <h2>Schätze</h2>
-    <p>Im Feld sind Fundstücke vergraben und pro Feld nur wenige Ultra-Punkte versteckt. Beides siehst du erst, wenn die Krümel den Block freilegen.</p>
-    <h3>Ultra-Laden <span style="color:#b6f0ff">· ${s.ultra} Ultra-Punkte</span></h3>
-    <div class="cards" id="ultras"></div>
-    <h3>Fundstücke</h3>
-    <div class="cards" id="relics"></div>`);
+    <h2>Fundstücke</h2>
+    <p>Im Feld sind Fundstücke vergraben. Jedes kann mehrfach gefunden werden und steigt dann im Level (1, 3, 5, 10, 25 … Funde).
+    Je seltener, desto stärker. Gefunden: ${found} von ${RELICS.length}.</p>
+    <div class="cards" id="relics"></div>
+    <div class="row" style="margin-top:12px"><button id="to-ultra">Zum Ultra-Laden (${s.ultra} Ultra-Punkte)</button></div>`);
+  p.querySelector('#to-ultra')!.addEventListener('click', () => openUltraMenu(game));
+  const rl = p.querySelector('#relics')!;
+  const list = [...RELICS].sort((a, b) => ORDER.indexOf(a.rarity) - ORDER.indexOf(b.rarity));
+  for (const r of list) {
+    const copies = s.relics[r.id] || 0;
+    const pr = levelProgress(copies);
+    const rr = RARITY[r.rarity];
+    const el = document.createElement('div');
+    el.className = `card relic r-${r.rarity}` + (copies ? '' : ' unknown');
+    el.innerHTML = `<span class="cl">${copies ? 'Lv ' + pr.level : ''}</span><span class="ic"></span>
+      <span class="cn">${esc(copies ? r.name : '???')}</span>
+      <span class="cr" style="color:${rr.color}">${rr.name}</span>
+      <span class="ce">${esc(copies ? r.effect(pr.level) : 'noch nicht gefunden')}</span>
+      ${copies ? `<span class="cbar${pr.next ? '' : ' max'}"><i style="width:${Math.round(pr.frac * 100)}%"></i><b>${pr.next ? `${copies}/${pr.next}` : 'MAX'}</b></span>` : ''}`;
+    const ic = relicIcon(r.id, 4);
+    if (!copies) ic.style.filter = 'brightness(0)';
+    el.querySelector('.ic')!.appendChild(ic);
+    rl.appendChild(el);
+  }
+}
+
+export function openUltraMenu(game: Game) {
+  const s = game.s;
+  const p = openModal(`
+    <h2>Ultra-Laden <span style="color:#b6f0ff">· ${s.ultra} Ultra-Punkte</span></h2>
+    <p>Pro Feld sind nur wenige Ultra-Punkte versteckt. Man sieht sie erst, wenn die Krümel den Block freilegen.</p>
+    <div class="cards" id="ultras"></div>`);
   const ul = p.querySelector('#ultras')!;
   for (const u of ULTRAS) {
     const lvl = s.ultraUps[u.id] || 0;
@@ -28,19 +64,8 @@ export function openTreasureMenu(game: Game) {
       s.ultra -= cost;
       s.ultraUps[u.id] = lvl + 1;
       game.refreshStats();
-      openTreasureMenu(game);
+      openUltraMenu(game);
     });
     ul.appendChild(el);
-  }
-  const rl = p.querySelector('#relics')!;
-  for (const r of RELICS) {
-    const n = s.relics[r.id] || 0;
-    const el = document.createElement('div');
-    el.className = 'card' + (n ? ' r-legendary' : ' unknown');
-    el.innerHTML = `<span class="cl">${n ? '×' + n : ''}</span><span class="ic"></span><span class="cn">${esc(n ? r.name : '???')}</span><span class="ce">${esc(n ? r.effect(n) : 'noch nicht gefunden')}</span>`;
-    const ic = spriteCanvas('ore', 'relic', 4);
-    if (!n) ic.style.filter = 'brightness(0)';
-    el.querySelector('.ic')!.appendChild(ic);
-    rl.appendChild(el);
   }
 }

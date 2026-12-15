@@ -1,7 +1,9 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { WORKERS } from '../data/cards';
-import { RELICS } from '../data/treasure';
+import { relicLevel, rollRelic } from '../data/treasure';
+import { RARITY } from '../data/cards';
+import { Heroes } from './heroes';
 import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
@@ -1060,12 +1062,18 @@ export class Game {
   }
 
   private findRelic(x: number, y: number) {
-    const r = RELICS[Math.floor(rnd() * RELICS.length)];
+    const r = rollRelic(this.st.luck * 0.5, rnd);
+    const before = relicLevel(this.s.relics, r.id);
     this.s.relics[r.id] = (this.s.relics[r.id] || 0) + 1;
-    this.sparkle(x, y, 24);
-    this.ring(x, y, '#f0d070', 22);
-    sfx('relic');
-    this.banner = { text: 'Fundstück!', sub: `${r.name}: ${r.effect(1)}`, life: 2.6, color: '#f0d070' };
+    const lvl = relicLevel(this.s.relics, r.id);
+    const col = RARITY[r.rarity].color;
+    const big = r.rarity === 'epic' || r.rarity === 'legendary';
+    this.sparkle(x, y, big ? 60 : 24);
+    this.ring(x, y, col, big ? 40 : 22);
+    if (big) this.ring(x, y, '#ffffff', 60);
+    sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
+    const head = before === 0 ? `${RARITY[r.rarity].name}es Fundstück!` : lvl > before ? `Fundstück Level ${lvl}!` : 'Fundstück!';
+    this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col };
     this.st = computeStats(this.s);
     this.emit('relic', r.id);
   }
@@ -1512,6 +1520,7 @@ export class Game {
     } else this.dropT = 0;
 
     this.village.update(dt);
+    this.heroes.update(dt, this.s, this.villageHalf);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -2034,6 +2043,7 @@ export class Game {
   houses: { x: number; used: number }[] = [];
   /** Dorf: Gebäude, Bewohner und Gebäude-Effekte (siehe village.ts). */
   village!: Village;
+  heroes = new Heroes();
   get villageHalf() { return this.village?.half ?? 0; }
   get envProps(): EnvProp[] { return this.village?.props ?? []; }
 
@@ -2101,6 +2111,7 @@ export class Game {
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
     }
     this.village.renderLife(ctx, x0, x1);
+    this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
       if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, -38);

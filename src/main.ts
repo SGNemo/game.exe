@@ -7,7 +7,7 @@ import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, 
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
-import * as treasure from './ui/treasure';
+import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { AutoRes, getGfx, getUiSize, GFX_MODES, setGfx, setUiSize, uiScaleFor, UI_SIZES, type Gfx, type UiSize } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
@@ -222,10 +222,8 @@ async function start() {
     else document.documentElement.requestFullscreen?.().catch(() => {});
   });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
-  $('btn-treasure').addEventListener('click', () => treasure.openTreasureMenu(game));
-  // Ultra-Laden ist ein eigenes Menü (kommt aus dem Packs-Thread; bis dahin das alte Schätze-Menü)
-  const openUltra = (treasure as unknown as { openUltraMenu?: (g: Game) => void }).openUltraMenu ?? treasure.openTreasureMenu;
-  $('btn-ultra').addEventListener('click', () => openUltra(game));
+  $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
+  $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res));
   $('btn-kern').addEventListener('click', () => openKernMenu(game));
   $('drop').addEventListener('click', () => { game.dropAll(); });

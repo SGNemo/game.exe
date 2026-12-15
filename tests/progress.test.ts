@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canKernbruch, claimGoals, doKernbruch, GOALS, goalAt, KERN_DEPTH, KERN_UPS, kernGain, kernStats, MID_DEPTH, phaseOf } from '../src/data/progress';
-import { relicEff } from '../src/data/treasure';
+import { relicLevel } from '../src/data/treasure';
 import { buyCheapest, costMult, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { deserialize, newState, serialize } from '../src/state';
 import { computeStats } from '../src/stats';
@@ -91,10 +91,10 @@ describe('Balancing-Leitplanken', () => {
     const sum = e(1.25, 'teeth') + e(1.25, 'veins') + e(1.12, 'bins');
     expect(sum).toBeLessThan(0.6);
   });
-  it('Fundstücke wirken mit abnehmendem Ertrag', () => {
-    expect(relicEff(0)).toBe(0);
-    expect(relicEff(1)).toBeCloseTo(0.95, 1);
-    expect(relicEff(100)).toBeLessThan(30);
+  it('Fundstücke wirken mit abnehmendem Ertrag (Level über Kopien-Schwellen)', () => {
+    expect(relicLevel({}, 'zahn')).toBe(0);
+    expect(relicLevel({ zahn: 1 }, 'zahn')).toBe(1);
+    expect(relicLevel({ zahn: 100 }, 'zahn')).toBeLessThan(10);
   });
   it('Vorarbeiter kauft das günstigste Upgrade', () => {
     const s = newState();
