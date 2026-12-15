@@ -77,11 +77,12 @@ describe('Balancing Runde 3', () => {
     const g = new Field(10, 48, 3, 51, undefined, f.toSave());
     expect(g.span).toBe(24);
   });
-  it('Tiefen-Grenze: eine Stufe darüber kaufbar (×OVERCAP), danach erst tiefer graben', () => {
+  it('Tiefen-Grenze: darüber ×OVERCAP, jede weitere Stufe zusätzlich ×Wachstum² (nie harte Wand)', () => {
     const u = UPGRADE_BY_ID.teeth;
     expect(levelCost(u, 4, 1, 5)).toBe(levelCost(u, 4, 1, Infinity));
     expect(levelCost(u, 5, 1, 5) / levelCost(u, 5, 1, Infinity)).toBeCloseTo(OVERCAP, 3);
-    expect(levelCost(u, 6, 1, 5)).toBe(Infinity);
+    expect(levelCost(u, 6, 1, 5) / levelCost(u, 6, 1, Infinity)).toBeCloseTo(OVERCAP * u.growth * u.growth, 3);
+    expect(isFinite(levelCost(u, 9, 1, 5))).toBe(true);
     const max = UPGRADE_BY_ID.bite; // echte Höchststufe bleibt hart
     expect(bulkCost(max, max.max!, Infinity, 1, 1, 0).n).toBe(0);
   });

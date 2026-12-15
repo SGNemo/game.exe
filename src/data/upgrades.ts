@@ -76,7 +76,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'critm', name: 'Volltreffer-Wucht', group: 'Krümel', baseCost: 400, growth: 3.8, unlockOre: 300,
     effect: l => `Volltreffer machen ${x(2 + 0.5 * l)} Schaden` },
   { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 16, unlockOre: 3000,
-    effect: l => `+${pct(0.01 * l)} Schaden je Krümel` },
+    effect: l => `+${pct(0.25 * l)} Schaden bei 100 Krümeln (wächst mit dem Schwarm)` },
   { id: 'brotzeit', name: 'Brotzeitdose', group: 'Krümel', baseCost: 180, growth: 2.2, max: 10, unlockOre: 100,
     effect: l => `Krümel arbeiten ${pct(0.25 * l)} länger, bevor sie müde werden` },
   { id: 'eifer', name: 'Eifer-Funke', group: 'Krümel', baseCost: 350, growth: 2.4, max: 12, unlockOre: 200,
@@ -250,10 +250,11 @@ export function memOf(s: GameState, u: UpgradeDef): number {
 export const OVERCAP = Number((globalThis as { SIM_OVERCAP?: number }).SIM_OVERCAP) || 1000;
 export function levelCost(u: UpgradeDef, lvl: number, mult = 1, cap = Infinity, memLvl = 0): number {
   const c = upgradeCost(u, lvl, mult, memLvl);
-  // Runde 5: höchstens EINE Stufe über der Tiefen-Grenze (teuer), danach erst tiefer graben.
-  // Sonst kauft das viele Erz im Mid Game alle Upgrades weit über die Grenze (Bot: Schaden ×20.000 in 6 Min).
-  if (lvl > cap) return Infinity;
-  return lvl === cap ? c * OVERCAP : c;
+  // Runde 5: über der Tiefen-Grenze kostet die erste Stufe ×OVERCAP, jede weitere zusätzlich ×Preis-Wachstum²
+  // (Wachstum quadriert = halbe Wirkung pro Erz). So gibt es nie eine harte Wand (Bot: Wand bei 99 m),
+  // aber das viele Erz im Mid Game kauft auch nicht alles weit über die Grenze (vorher Schaden ×20.000 in 6 Min).
+  if (lvl < cap) return c;
+  return c * OVERCAP * Math.pow(u.growth, 2 * (lvl - cap));
 }
 /** Liegt Stufe lvl über der Tiefen-Grenze? */
 export function isOverCap(lvl: number, cap: number) { return lvl >= cap; }
