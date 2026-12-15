@@ -180,6 +180,11 @@ export class Game {
   pegRows: Peg[][] = [];
   parts: Part[] = [];
   floaters: Floater[] = [];
+  /**
+   * Ohne Bildschirm (Bot/Turbo-Simulation, tools/turbo.ts): Schwebe-Texte, Kamera, Stimmen und reine Optik-Partikel
+   * werden übersprungen. Spiel-Logik bleibt gleich. Im Browser immer false.
+   */
+  headless = false;
   bolts: Bolt[] = [];
   lasers: { x: number; y: number; life: number; w0: number; w1: number; h1: number }[] = [];
   shake = 0;
@@ -651,7 +656,8 @@ export class Game {
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
     dist.fill(-1, 0, N);
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
-    const open = (ex: number, ey: number) => (ey === 0 ? f.isEntry(ex) : (() => { const i = (ey - 1) * W + ex; return !f.solid[i] && (f.hp[i] <= 0 || !f.built(i)); })());
+    const solid = f.solid, hp = f.hp;
+    const open = (ex: number, ey: number) => { if (ey === 0) return f.isEntry(ex); const i = (ey - 1) * W + ex; return !solid[i] && (hp[i] <= 0 || !f.built(i)); };
     const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
     const fromTop = k.y < -BLOCK / 2;
@@ -748,7 +754,7 @@ export class Game {
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
     const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
-    this.retargetBudget = 40;
+    this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
@@ -862,23 +868,35 @@ export class Game {
         k.y += (gy - k.y) * Math.min(1, dt * 12);
         k.bite = Math.max(0, k.bite - dt);
         k.t -= dt * this.tempo(k);
-        if (k.t <= 0) {
-          k.t = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4) * (KIND_BITE[k.kind] ?? 1);
+        // Grobe Schritte (Turbo-Sim, dt > 1/40 s): mehrere Bisse pro Schritt, Rest wird mitgenommen
+        // (+1/120 s je Biss = der mittlere Verlust, den das Spiel bei 60 Bildern/s hat). Im Browser genau wie bisher.
+        const coarse = dt > 1 / 40;
+        for (let nb = 0; k.t <= 0 && nb < (coarse ? 12 : 1); nb++) {
+          const iv = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4) * (KIND_BITE[k.kind] ?? 1);
+          k.t = coarse ? k.t + iv + this.tempo(k) / 120 : iv;
           k.bite = 0.14;
           k.hits++;
           this.bite(k);
+          if (!coarse || !k.mining || k.target < 0 || !f.isAlive(k.target)) break;
         }
+        if (k.t < -1) k.t = 0;
       } else {
-        const dx = gx - k.x, dy = gy - k.y;
-        const d = Math.hypot(dx, dy);
-        const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
-        if (d < 2.5 && k.target >= 0) {
-          if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; }
-          else k.pi++;
-        } else {
-          this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1) * this.kindSpeed(k), dt);
-          if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
-          else if (k.target >= 0 && k.y > 0 && k.kind !== 'geist') this.build.maybeBuild(k, dt);
+        // Laufen: im Browser ein Schritt; bei groben Schritten (Turbo-Sim) in 1/60-s-Teilen, damit Wegpunkte nicht bremsen
+        const n = dt > 1 / 40 ? Math.ceil(dt * 60) : 1, sub = dt / n;
+        for (let w = 0; w < n; w++) {
+          if (w > 0 && k.target >= 0) { gx = k.path[k.pi * 2]; gy = k.path[k.pi * 2 + 1]; if (gx === undefined) break; }
+          const dx = gx - k.x, dy = gy - k.y;
+          const d = Math.hypot(dx, dy);
+          const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
+          if (d < 2.5 && k.target >= 0) {
+            if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; break; }
+            else k.pi++;
+          } else {
+            this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1) * this.kindSpeed(k), sub);
+            if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
+            else if (k.target >= 0 && k.y > 0 && k.kind !== 'geist') this.build.maybeBuild(k, sub);
+          }
+          if (k.mining || k.target < 0 && d < 1) break;
         }
       }
       if (k.kind === 'wirbel') this.updateSpin(k, dt);
@@ -1998,6 +2016,7 @@ export class Game {
    * Schwebe-Text. Gleiche Texte dicht beieinander werden gebündelt („KRIT! ×4“) statt sich zu stapeln.
    */
   float(x: number, y: number, text: string, color: string, size: number) {
+    if (this.headless) return;
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
@@ -2012,6 +2031,7 @@ export class Game {
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
    */
   floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '') {
+    if (this.headless) return;
     const o = this.nearFloater(x, y, color, undefined, pre + suf);
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
@@ -2171,6 +2191,7 @@ export class Game {
         if (k.mode !== 'sleep') this.float(k.x, k.y - 12, rnd() < 0.5 ? 'gähn …' : 'z z z', '#b8a8ff', 6);
       }
     }
+    if (!this.headless) {
     if (this.watchBallsT > 0) {
       // eigene Kugeln fallen noch: aktiv. Erst wenn alle eingeworfen sind, läuft der Nachlauf ab.
       if (this.dropQueue <= 0) this.watchBallsT -= dt;
@@ -2209,6 +2230,7 @@ export class Game {
       this.camY += (sy - this.camY) * k;
     }
     this.clampCam();
+    }
 
     // Kugel-Trichter: wirft gesammelte Kugeln von selbst ein (Early Game: nur per Knopf)
     const every = this.st.plinko.autoDrop;
@@ -2241,18 +2263,19 @@ export class Game {
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
-    this.updateVoices(dt);
+    if (!this.headless) this.updateVoices(dt);
 
     for (const b of this.bombs) b.t -= dt;
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
     for (const b of ready) this.explode(b.i);
 
-    this.updateBalls(dt);
+    // Kugeln: bei groben Schritten (Turbo-Sim) in Teilschritten von höchstens 1/30 s, sonst fliegen sie durch die Nägel
+    { const n = Math.max(1, Math.ceil(dt * 30 - 1e-9)); for (let i = 0; i < n; i++) this.updateBalls(dt / n); }
     this.px.update(dt);
     this.luck.update(dt);
 
-    for (const p of this.parts) {
+    if (!this.headless) for (const p of this.parts) {
       p.life -= dt;
       if (p.k === 'home') {
         const t = 1 - p.life / p.max;
@@ -3159,8 +3182,13 @@ export class Game {
   }
 
   /** Fackeln am oberen Rand und an den Seiten des Feldes. */
+  private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
   torchSpots(): [number, number][] {
-    const f = this.field, out: [number, number][] = [];
+    const f = this.field, c = this.torchCache;
+    // zwischengespeichert, bis sich Feld, Fackeln oder Schacht ändern (wird pro Biss abgefragt)
+    if (c && c.f === f && c.arr === f.torches && c.n === f.torches.length && c.rows === f.rows && c.x0 === f.shaftX0 && c.x1 === f.shaftX1) return c.out;
+    const out: [number, number][] = [];
+    this.torchCache = { f, arr: f.torches, n: f.torches.length, rows: f.rows, x0: f.shaftX0, x1: f.shaftX1, out };
     out.push([f.shaftX0 + 5, GROUND_Y + 22], [f.shaftX1 - 5, GROUND_Y + 22], [f.shaftX0 + 5, -10], [f.shaftX1 - 5, -10]); // im Schacht
     for (const c of f.torches) { const [x, y] = f.center(c); out.push([x, y + 2]); } // von Krümeln aufgestellt
     for (let r = 6; r < f.rows; r += 8) { out.push([f.left - 6, r * BLOCK]); out.push([f.left + f.width + 6, r * BLOCK]); }

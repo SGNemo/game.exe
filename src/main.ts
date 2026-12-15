@@ -29,6 +29,7 @@ import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
+import { DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
 import { openFameHall } from './ui/fame';
 import { reloadFresh, versionText, watchForUpdates } from './version';
@@ -419,6 +420,8 @@ async function start() {
   // Simulation in Schritten von höchstens 1/60 s, aber genau so viel Zeit wie seit dem letzten Bild vergangen ist.
   // So läuft alles auch auf 120/144-Hz-Bildschirmen gleichmäßig (vorher: mal 0, mal 1 Schritt pro Bild = Ruckeln).
   const STEP = 1 / 60;
+  // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
+  const debug = debugAllowed() ? new DebugPanel(game) : null;
   let lastT = performance.now();
   let hudT = 0;
   function frame(t: number) {
@@ -426,7 +429,7 @@ async function start() {
     lastT = t;
     if (res.sample(dt)) fit();
     if (dt > 0.25) dt = 0.25;
-    if (dt > 0) {
+    if (dt > 0 && !debug?.run(dt)) {
       const steps = Math.min(8, Math.ceil(dt / STEP - 0.01));
       for (let i = 0; i < steps; i++) game.update(dt / steps);
     }
