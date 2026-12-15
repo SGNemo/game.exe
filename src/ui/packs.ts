@@ -168,6 +168,29 @@ function tagFor(p: Pull): string {
   return `<span class="tag dup">+${p.copiesAfter - p.copiesBefore} Kopie${p.copiesAfter - p.copiesBefore > 1 ? 'n' : ''}</span>${h}`;
 }
 
+/** Sprite-Explosion (fx_burst) groß über einer Karte, falls die Grafik da ist. */
+function burstFx(cx: number, cy: number, rar: Rarity) {
+  if (!hasAnim('fx_burst', rar)) return;
+  const scale = Math.max(4, Math.round(window.innerHeight / 120)) * (rar === 'legendary' ? 2 : 1);
+  const c = document.createElement('canvas');
+  c.width = c.height = 48 * scale;
+  c.className = 'fxburst';
+  c.style.left = cx - c.width / 2 + 'px';
+  c.style.top = cy - c.height / 2 + 'px';
+  document.body.appendChild(c);
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  const t0 = performance.now();
+  const loop = () => {
+    const t = (performance.now() - t0) / 1000;
+    if (t > 0.6) return c.remove();
+    x.clearRect(0, 0, c.width, c.height);
+    drawSprite(x, 'fx_burst', rar, 0, c.width / 2, c.height / 2, { scale, frame: Math.floor(t * 10) });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 // ---------------------------------------------------------------- Menü (Album)
 export function openPackMenu(game: Game) {
   const s = game.s;
@@ -456,6 +479,7 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pk: HTMLElemen
       const rr = sl.wrap.getBoundingClientRect();
       const cx = rr.left + rr.width / 2, cy = rr.top + rr.height * 0.3;
       packSfx(rar);
+      if (rank >= 1) burstFx(cx, rr.top + rr.height / 2, rar);
       if (rar === 'legendary') {
         flashScreen('#ffd04d', 800); banner(scene, sl.pl.def.kind === 'Held' ? 'HELD!!' : BANNER.legendary, RGB.legendary, true);
         confetti(cx, cy, 160, 'legendary', 24, 1.4); setTimeout(() => confetti(cx, cy, 90, 'all', 14, 1.6), 350);
