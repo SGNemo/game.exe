@@ -16,9 +16,12 @@ const SYM_COLOR: Record<TicketSym, string> = {
 };
 /** Ersatz aus dem Glücksautomaten, bis der Grafik-Thread eigene Bilder liefert (Sheet "scratch_symbols"). */
 const SLOT_SYM: Record<TicketSym, string> = { ore: 'ore', orebig: 'ore', ball: 'ball', shard: 'shard', key: 'key', tools: 'clover', pack: 'star', jackpot: 'seven' };
+/** Bilder aus dem Grafik-Thread (Runde 7, Sheet scratch_symbols 14×14). Schlüssel kommt aus dem Automaten. */
+const SCRATCH_SYM: Partial<Record<TicketSym, string>> = { ore: 'muenze', orebig: 'diamant', ball: 'kugel', shard: 'gem', tools: 'kleeblatt', pack: 'pack', jackpot: 'krone' };
 
 function drawSym(ctx: CanvasRenderingContext2D, sym: TicketSym, cx: number, cy: number, t: number) {
-  if (hasSheet('scratch_symbols') && hasAnim('scratch_symbols', sym)) { drawSprite(ctx, 'scratch_symbols', sym, t, cx, cy); return; }
+  const a = SCRATCH_SYM[sym];
+  if (a && hasAnim('scratch_symbols', a)) { drawSprite(ctx, 'scratch_symbols', a, t, cx, cy, { scale: 2 }); return; }
   if (sym === 'pack' && hasSheet('pack')) { drawSprite(ctx, 'pack', 'closed', t, cx, cy, { scale: 0.5 }); return; }
   if (hasSheet('slot_symbols')) {
     if (sym === 'orebig') {
@@ -56,11 +59,12 @@ function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: Ticket
     ctx.fillStyle = hit ? '#3a1e10' : '#1a1026';
     ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
     drawSym(ctx, sym, x + CELL / 2, y + CELL / 2, t);
+    if (hit && hasAnim('scratch_symbols', 'win')) drawSprite(ctx, 'scratch_symbols', 'win', t, x + CELL / 2, y + CELL / 2, { scale: 2 });
   });
 }
 
 /** Silberne Rubbel-Schicht mit kleinem Muster und Fragezeichen. */
-function drawCover(ctx: CanvasRenderingContext2D) {
+function drawCover(ctx: CanvasRenderingContext2D, gold = false) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, SIZE, SIZE);
   for (let i = 0; i < 9; i++) {
@@ -71,6 +75,7 @@ function drawCover(ctx: CanvasRenderingContext2D) {
     for (let yy = 0; yy < CELL; yy += 3) for (let xx = (yy / 3) % 2 ? 1 : 0; xx < CELL; xx += 3) ctx.fillRect(x + xx, y + yy, 1, 1);
     ctx.fillStyle = '#e8e6f2';
     ctx.fillRect(x - 1, y - 1, CELL + 2, 1);
+    if (hasAnim('scratch_cover', 'cover')) { drawSprite(ctx, 'scratch_cover', gold ? 'cover_gold' : 'cover', 0, x + CELL / 2, y + CELL / 2, { scale: 2, frame: i % 3 }); continue; }
     ctx.fillStyle = '#7d7990';
     ctx.font = '16px Silkscreen, monospace';
     ctx.textAlign = 'center';
@@ -148,7 +153,7 @@ function showTicket(game: Game, st: HTMLElement) {
   const base = st.querySelector<HTMLCanvasElement>('.sc-base')!.getContext('2d')!;
   const coverC = st.querySelector<HTMLCanvasElement>('.sc-cover')!;
   const cover = coverC.getContext('2d', { willReadFrequently: true })!;
-  drawCover(cover);
+  drawCover(cover, tk.def.sym === 'jackpot' || tk.def.sym === 'pack' ? Math.random() < 0.7 : Math.random() < 0.08);
   const result = st.querySelector<HTMLElement>('.sc-result')!;
   const next = st.querySelector<HTMLButtonElement>('#sc-next')!;
   const all = st.querySelector<HTMLButtonElement>('#sc-all')!;
@@ -291,6 +296,7 @@ export function updateLuckHud(game: Game) {
       <p class="don-rule">${Math.round(DON_CHANCE * 100)}:${Math.round((1 - DON_CHANCE) * 100)} – klappt es, verdoppelt sich der Gewinn${o.step < DON_MAX_STEPS ? ` (bis ×${Math.pow(2, DON_MAX_STEPS)})` : ''}. Sonst ist er weg. Nichts tun = behalten.</p>
       <div class="row"><button id="don-take">Nehmen</button><button class="primary" id="don-double" ${o.step >= DON_MAX_STEPS ? 'disabled' : ''}>Doppelt! (×${mult * 2})</button></div>
       <span class="don-bar"><i></i></span>`;
+    if (hasSheet('double_coin')) body = `<canvas class="don-sprite" width="48" height="48"></canvas>` + body.replace('<div class="don-coin"><i></i></div>', '');
     el.className = 'don-' + state;
     el.innerHTML = `<h3>Doppelt oder nichts? <small>${from}</small></h3>${body}`;
     if (state === 'ask') sfx('coin', 1.1);
@@ -302,6 +308,14 @@ export function updateLuckHud(game: Game) {
   el.hidden = false;
   const bar = el.querySelector<HTMLElement>('.don-bar i');
   if (bar) bar.style.width = Math.max(0, 100 - (o.t / DON_TIMEOUT) * 100) + '%';
+  const cv = el.querySelector<HTMLCanvasElement>('.don-sprite');
+  if (cv) {
+    const c = cv.getContext('2d')!;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, 48, 48);
+    const anim = o.flip ? 'spin' : o.end?.kind === 'lost' ? 'lose' : o.end ? 'win' : 'idle';
+    drawSprite(c, 'double_coin', anim, o.flip ? o.flip.t : performance.now() / 1000, 24, 24, { scale: 2 });
+  }
   const coin = el.querySelector<HTMLElement>('.don-coin i');
   if (coin && o.flip) coin.style.transform = `rotateY(${Math.round((o.flip.t / FLIP_SECS) * 1440)}deg)`;
 }

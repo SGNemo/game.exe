@@ -145,3 +145,34 @@ Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.
 | build (Phase D) | 16×16 | zusätzlich ladder_slim, bridge_slim (dünner und dunkler; werden statt ladder/bridge gezeichnet) |
 
 Die 12 Höhlen-Arten stehen in `CAVES` (`src/world/scenery.ts`): je Zone zwei (Wurzelwerk/Pilzgarten, Lehmgrube/Knochenbett, Tropfsteinhöhle/Glühwurm-See, Kristallgrotte/Eishöhle, Obsidian-Tiefen/Sternenriss, Magmakammer/Aschefeld). Neue Höhlen-Art = Eintrag in `CAVES` + `bg_<id>_1/_2` + `mid_<mid>`.
+
+## Runde 7 „Glück & Sammeln“ (`tools/sprites_round9.py`)
+
+Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAnim`-Check), daher dürfen Threads schon vorher bauen.
+
+| Sheet | Frame | Animationen |
+|---|---|---|
+| card_shiny | 40×56 | shiny (8, fps 12): goldig-regenbogen Glitzerfolie mit wanderndem Glanzstreifen und Sternen, halbtransparent über die Karte legen · border (6): Regenbogen-Rand · sparkle (6): nur Sterne · badge: Shiny-Stern rechts oben |
+| card_fusion | 64×64 | fuse (16, fps 14): 3 Karten kreisen, Blitz (Frame 9–10), Strahlenkranz mit neuer Shiny-Karte · ready (4): 3 gestapelte Karten mit pulsierendem Ring (Fusion möglich) |
+| album_slot | 40×56 | slot_empty (gestrichelt mit ?), slot_locked (Schloss), slot_new (4, goldener Puls), slot_shiny (6, Regenbogen-Strichel) |
+| album_book | 64×48 | closed (Ledereinband, Goldecken, Karten-Emblem), open (zwei Seiten mit Mini-Plätzen), turn (4, Seite blättert) |
+| album_deco | 8×8 | corner_tl, corner_tr, corner_bl, corner_br (Fotoecken gold), tape, pin, star, heart |
+| album_sticker | 20×20 | frame (weißer, gezackter Sticker-Rand), empty (gestrichelter Platz) |
+| vitrine | 48×64 | idle (6, Glanz wandert übers Glas), empty: Holz-Vitrine mit 2 Böden |
+| vitrine_shelf | 96×12 | wood: Holzbrett mit Messing-Haltern, waagerecht kachelbar |
+| vitrine_dome | 24×24 | dome (4): Glasglocke auf Holzsockel (z. B. Shiny-Tier, Lieblingskarte) |
+| trophy | 24×24 | bronze, silber, gold, platin, diamant (je 4 Frames Glitzern), leer (dunkler Umriss) |
+| scratch_ticket | 64×40 | bronze, silber, gold, holo (6): Rubbellos; drei Felder 14×14 bei x = 6, 25, 44 und y = 17 |
+| scratch_cover | 14×14 | cover, cover_gold (je 3 Varianten, fps 0): Rubbelschicht für ein Feld |
+| scratch_symbols | 14×14 | kleeblatt, muenze, stern, krone, herz, sieben, diamant, pack, kugel, gem, niete · win (4): goldener Gewinn-Rahmen über dem Feld |
+| scratch_fx | 8×8 | dust (4): Rubbel-Krümel fallen |
+| scratch_coin | 12×12 | idle, scratch (4): Rubbel-Münze als Zeiger |
+| double_coin | 24×24 | spin (12, fps 16): Münzwurf, idle (4, Glitzern), win („x2“-Seite), lose (gesprungene, traurige Seite) |
+| double_button | 48×20 | idle, hover, press, off, glow (4): roter Knopf „x2 ?“ mit Münze |
+| ui_icons (Runde 7) | 12×12 | next_level, gift, mystery, unlock_soon, next_pack, next_shop, tier2, fusion, album, scratch, double, shiny (je auch _glow) |
+| tier_badge | 16×9 | I (Bronze), II (Silber), III (Gold), IV (Lila), V (6, Regenbogen): Stufen-Schild |
+| tier_glow | 24×24 | glow (8, fps 10): umlaufender Goldglanz für Upgrades der Stufe II+ (über das Icon-Feld legen) |
+| block (Runde 7) | 16×16 | je Gesteinsschicht 4 weitere Varianten (Kiesel, Haarrisse, Glimmer, Muschel/Wurzel) |
+| block_kind (Runde 7) | 16×16 | zaeh, urgestein, eisen, panzer, glut, tresor je eine 4. Variante |
+| cave_deco (Runde 7) | 16×16 | Varianten (fps 0, Spiel wählt per Hash): mushroom, mushroom_big, mushroom_glow, crystal_small, crystal_big, crystal_cluster, gems_teal, gems_pink, geode, clay_pot, lantern, moss_patch, obsidian_shard, barrel_old, candle, stalagmite, bones, skull · neu: coin_pile, chest_old, clover_glow (4), card_lost, idol, coin_garland (3, hängt) |
+| biome_bg / biome_mid | 64×64 / 256×192 | bg_schatz_1/_2, mid_schatz: neue Seitenhöhle „Schatzgrotte“ (Gestein stone, neben der Flüsterhalle) |

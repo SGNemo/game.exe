@@ -25,6 +25,8 @@ interface KData { xp: number; lvl: number; slot: number; team: number }
 interface Heart { x: number; y: number; life: number }
 interface Burst { x: number; y: number; t: number; sheet: string; anim: string; scale: number; dur: number }
 /** Eine Meldung für die Meldungs-Spur. life = Sekunden sichtbar (ohne Angabe 3,6). */
+/** Anlass zum Feiern (nur Anzeige). step = Stufe des Meilensteins (0 = erste). */
+export interface Celebrate { kind: 'level' | 'feat'; lvl?: number; step?: number; last?: boolean }
 export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
@@ -63,6 +65,10 @@ export class Rewards {
 
   onToast(fn: (t: Toast) => void) { this.toastFns.push(fn); }
   toast(t: Toast) { for (const fn of this.toastFns) fn(t); }
+  /** Runde 7 „alles belohnen“: die Anzeige (ui/juice.ts) hängt hier Feuerwerk und Zähler-Pops an. Nur Optik. */
+  private partyFns: ((c: Celebrate) => void)[] = [];
+  onCelebrate(fn: (c: Celebrate) => void) { this.partyFns.push(fn); }
+  private celebrate(c: Celebrate) { for (const fn of this.partyFns) fn(c); }
 
   // ---------------- Boosts ----------------
   boost(id: PowerKind): number {
@@ -203,6 +209,7 @@ export class Rewards {
     g.shake = Math.max(g.shake, 5);
     for (const k of g.krumel) if (k.mode !== 'sleep' && rnd() < 0.6) k.party = 1.5 + rnd();
     sfx('legendary', 1.1);
+    this.celebrate({ kind: 'level', lvl });
   }
 
   // ---------------- Powerups ----------------
@@ -375,6 +382,7 @@ export class Rewards {
         const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH * 0.3);
         g.confetti(cx, cy, 30);
         sfx('win', 1.2);
+        this.celebrate({ kind: 'feat', step: idx, last: idx === ft.steps.length - 1 });
       }
     }
   }

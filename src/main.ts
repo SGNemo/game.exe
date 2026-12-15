@@ -1,7 +1,7 @@
 import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
-import { hasSheet, loadAssets, spriteCanvas } from './assets';
+import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
 import { isUnlocked } from './data/unlocks';
@@ -16,6 +16,8 @@ import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setC
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { PeekBox } from './ui/preview';
+import { Juice } from './ui/juice';
 import { HintBox } from './ui/hint';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
@@ -32,6 +34,8 @@ const OFFLINE_MIN_SEC = 60;
 let game: Game;
 let panel: UpgradePanel;
 let rewardHud: RewardHud;
+let peekBox: PeekBox;
+let juice: Juice;
 let hintBox: HintBox;
 let crewHud: CrewHud;
 let resetting = false;
@@ -208,6 +212,8 @@ async function start() {
   hintBox = new HintBox(game);
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   crewHud = new CrewHud(game);
+  peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
+  juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
     openModal(`
@@ -225,7 +231,7 @@ async function start() {
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
-  $('ico-rubbel').appendChild(spriteCanvas(hasSheet('scratch_ticket') ? 'scratch_ticket' : 'slot_symbols', hasSheet('scratch_ticket') ? 'icon' : 'clover', 2));
+  $('ico-rubbel').appendChild(hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
   $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
@@ -392,6 +398,8 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     rewardHud.update();
+    peekBox.update();
+    juice.update();
     crewHud.update();
     panel.update();
   }

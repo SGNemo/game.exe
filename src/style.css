@@ -702,5 +702,41 @@ body.collapsed #camctl { right: 44px; }
 #donbox .don-res.lost { color: #ff6b6b; }
 #donbox.don-lost { border-color: #ff6b6b; }
 #donbox.don-taken { border-color: #7dff9a; }
+#donbox .don-sprite { width: 4.5em; height: 4.5em; image-rendering: pixelated; }
 #donbox .don-coin { perspective: 200px; height: 3em; display: grid; place-items: center; }
 #donbox .don-coin i { display: block; width: 2.6em; height: 2.6em; background: radial-gradient(circle at 35% 35%, #fff6b0, #ffd166 45%, #b8860b); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+/* ---------- Runde 7: Vorfreude und kleine Belohnungs-Momente ---------- */
+/* Vorschau-Kasten unter der Ziel-Leiste: nächstes Level, nächste Freischaltung */
+#peek { width: 0; min-width: 100%; display: grid; gap: 3px; background: rgba(12,7,22,.9); border: 2px solid #5a4a86; clip-path: var(--notch); box-shadow: var(--bevel); padding: 4px 10px 5px; box-sizing: border-box; font: 12px Silkscreen, monospace; color: #e9e2f5; pointer-events: auto; cursor: help; }
+#peek .pk { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 8px; align-items: baseline; }
+#peek .pk[hidden] { display: none; }
+#peek .pl { color: #7aff9a; white-space: nowrap; }
+#peek .pk-un .pl { color: #8fd3ff; }
+#peek .pt { font: 13px/1.25 "Pixelify Sans", sans-serif; color: #d8cfe8; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+#peek .pt b { font-weight: normal; color: #fff; }
+#peek .bar { grid-column: 1 / -1; display: block; width: auto; height: 4px; background: #20152e; border: 2px solid #000; box-sizing: content-box; overflow: hidden; }
+#peek .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #5ab0ff 0 6px, #bfe0ff 6px 8px); transition: width .4s; }
+#peek.almost { border-color: #7aff9a; animation: peekalmost 1.4s steps(4) infinite; }
+#peek.almost .pk-lv .pl::after { content: ' gleich!'; color: #fff3a8; }
+#peek .pk.newly { animation: newly 1.6s ease-out 2; }
+@keyframes peekalmost { 50% { box-shadow: var(--bevel), 0 0 12px rgba(122,255,154,.55); } }
+
+/* „NEU“ / „NEU II“ in der Upgrade-Leiste: Glanz, bis man drüberfährt oder kauft */
+.up .nb { display: inline-block; margin-left: 6px; padding: 1px 4px 0; font: 10px Silkscreen, monospace; color: #1a0f2c; background: #8fd3ff; vertical-align: 2px; animation: blink2 1s steps(2) infinite; }
+.up.tierup .nb { background: linear-gradient(90deg, #ffd04d, #fff3a8, #ffd04d); background-size: 200% 100%; animation: nbshine 1.2s linear infinite; }
+.up.fresh { border-color: #8fd3ff; position: relative; }
+.up.tierup { border-color: var(--ore); background-image: linear-gradient(105deg, transparent 35%, rgba(255,230,140,.22) 48%, rgba(255,255,255,.35) 50%, rgba(255,230,140,.22) 52%, transparent 65%); background-size: 260% 100%; animation: tiershine 2.2s steps(22) infinite; }
+@keyframes tiershine { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+@keyframes nbshine { to { background-position: -200% 0; } }
+#uptabs button.fresh::after { content: ''; position: absolute; top: 4px; left: 5px; width: 6px; height: 6px; background: #ffd04d; box-shadow: 0 0 0 1px #000, 0 0 6px #ffd04d; animation: blink2 .6s steps(2) infinite; }
+
+/* Pixel-Teilchen (Funken, Feuerwerk) und aufsteigende Schriftzüge */
+.jbit { position: fixed; pointer-events: none; z-index: 21; image-rendering: pixelated; }
+.jrocket { box-shadow: 0 6px 0 -1px rgba(255,255,255,.35); }
+.jtag { position: fixed; pointer-events: none; z-index: 22; font: calc(16px * var(--ui)) Silkscreen, monospace; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+/* Zähler-Pop */
+.jbump { animation: jbump .3s steps(4); display: inline-block; }
+.jbumpbig { animation: jbumpbig .55s steps(6); display: inline-block; }
+@keyframes jbump { 40% { transform: scale(1.35); } }
+@keyframes jbumpbig { 30% { transform: scale(1.6); filter: brightness(1.8); } 60% { transform: scale(.92); } }
+@media (prefers-reduced-motion: reduce) { #peek.almost, .up.tierup, .up .nb, .jbump, .jbumpbig { animation: none; } }
