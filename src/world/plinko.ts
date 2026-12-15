@@ -7,7 +7,6 @@ import { drawSprite, hasAnim, hasSheet } from '../assets';
 import type { Payout } from '../data/luck';
 import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, prizeFor4, rollReels, rollSym4, slotShards, spinCost, VIER_KERN, VIER_PACKS, type Prize, type Sym, type Sym4 } from '../data/plinko';
 import { meister } from '../data/endgame';
-import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { currentPackCost } from '../stats';
 import type { Game } from './game';
@@ -257,7 +256,7 @@ export class PlinkoExtras {
     const out: string[] = [];
     if (p.ore) { g.addOre(p.ore, x, y, true); out.push(`+${oreTxt(p.ore)}`); }
     if (p.balls && p.balls.n > 0) { g.addToDrop(p.balls.n, p.balls.v); out.push(`Kugelregen: ${p.balls.n} Kugeln`); }
-    if (p.shards) { g.addShards(p.shards, x, y); out.push(`+${fmt(p.shards)} Splitter`); }
+    if (p.shards) { g.addShards(p.shards, x, y); out.push(`+${oreTxt(p.shards, 'Splitter')}`); }
     if (p.packs) { s.packs += p.packs; g.emitPack(); out.push(`+${p.packs} Booster-${p.packs > 1 ? 'Packs' : 'Pack'}`); }
     if (p.keys) {
       s.gamble.keys = (s.gamble.keys || 0) + p.keys;

@@ -9,7 +9,7 @@ import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
 import { COIN_TIERS, coinsEnabled, coinSplit, oreTxt, setCoinsEnabled } from './coins';
 const COIN_COLOR = COIN_TIERS.map(t => t.color), COIN_NAME = COIN_TIERS.map(t => t.name);
-import { installCoinCss } from './ui/coinart';
+import { installCoinCss, numHtml } from './ui/coinart';
 import { isUnlocked } from './data/unlocks';
 import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
@@ -70,7 +70,7 @@ function applyOffline(s: GameState, now: number) {
     <p>Du warst ${fmtTime(r.away)} weg. Deine Krümel haben ${capped ? `${fmtTime(r.seconds)} lang ` : ''}mit ${Math.round(st.offlineEff * 100)} % Tempo weitergearbeitet.</p>
     <div class="packbox" style="margin-top:12px">
       <div style="font-size:20px">+<b style="color:var(--ore)">${oreTxt(r.ore)}</b></div>
-      ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>` : ''}
+      ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${oreTxt(r.shards, 'Splitter')}</b></div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
       ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Regen: <b style="color:var(--ore)">${r.rainBalls}</b> Kugeln fallen aufs Nagelbrett!</div>` : ''}
     </div>
@@ -420,7 +420,8 @@ async function start() {
       $('rate').innerHTML = rc.t ? `${fmt(rc.v)}<i class="coin sm c${rc.t}"></i>/s` : `${fmt(rc.v)}/s`;
     }
     const { have, cost } = game.packProgress();
-    txt('shardtxt', `${fmt(have)} / ${fmt(cost)}`);
+    const shKey = `${numHtml(have)} / ${numHtml(cost)}`;
+    if (last.get('shardtxt') !== shKey) { last.set('shardtxt', shKey); $('shardtxt').innerHTML = shKey; }
     css('shardbar', 'width', Math.min(100, Math.round((have / cost) * 100)) + '%');
     const pc = $('packcount');
     pc.hidden = s.packs <= 0;

@@ -2,8 +2,8 @@
 // Meldungs-Spur: fester Platz rechts oben unter den Kamera-Knöpfen. Alle Meldungen des Spiels (auch
 // `game.banner = …`) landen hier, stapeln sich, gleiche werden zusammengezählt, zu viele warten in einer Schlange.
 // Die Elemente werden hier erzeugt, damit index.html unverändert bleiben kann.
+import { numHtml } from './coinart';
 import { POWER_BY_ID, xpNeed, type PowerKind } from '../data/rewards';
-import { fmt } from '../format';
 import type { Game } from '../world/game';
 import type { Toast } from '../world/rewards';
 
@@ -59,7 +59,7 @@ export class RewardHud {
       this.last = key;
       this.lvl.textContent = String(p.lvl);
       this.bar.style.width = Math.min(100, (p.xp / need) * 100).toFixed(1) + '%';
-      this.txt.textContent = `${fmt(Math.floor(p.xp))} / ${fmt(need)}`;
+      this.txt.innerHTML = `${numHtml(Math.floor(p.xp))} / ${numHtml(need)}`;
       this.box.title = `Spieler-Level ${p.lvl}: ${this.txt.textContent} XP · XP fallen beim Abbauen, jedes Level gibt ein Booster-Pack`;
     }
     this.box.classList.toggle('pulse', g.rewards.pulse > 0.4);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fmt, TIER_NAMES } from '../src/format';
 import { COIN_STEP, COIN_TIERS, coinSplit, coinTierOf, fmtCoin, oreTxt } from '../src/coins';
 
 describe('Münzstufen', () => {
@@ -28,6 +29,8 @@ describe('Münzstufen', () => {
     const t = coinSplit(1e200).t;
     expect(t).toBe(COIN_TIERS.length - 1);
     expect(fmtCoin(1e200)).toMatch(/e\d+/);
+    expect(fmt(3.29e63)).toBe('3,29K Sternen');
+    expect(COIN_TIERS.map(c => c.name)).toEqual(TIER_NAMES);
     expect(coinTierOf(Infinity)).toBe(COIN_TIERS.length - 1);
     expect(coinTierOf(NaN)).toBe(0);
   });

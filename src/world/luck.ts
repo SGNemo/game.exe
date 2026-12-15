@@ -8,7 +8,6 @@ import {
 } from '../data/luck';
 import type { Prize } from '../data/plinko';
 import { isUnlocked } from '../data/unlocks';
-import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from './game';
 
@@ -233,7 +232,7 @@ export function describePayout(p: Payout): string {
   const out: string[] = [];
   if (p.ore) out.push(`${oreTxt(p.ore)}`);
   if (p.balls && p.balls.n > 0) out.push(`${p.balls.n} Kugeln`);
-  if (p.shards) out.push(`${fmt(p.shards)} Splitter`);
+  if (p.shards) out.push(`${oreTxt(p.shards, 'Splitter')}`);
   if (p.packs) out.push(`${p.packs} Booster-${p.packs > 1 ? 'Packs' : 'Pack'}`);
   if (p.keys) out.push(`${p.keys} Schlüssel`);
   return out.join(' · ') || 'nichts';
