@@ -3,11 +3,12 @@ import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
-import { computeOffline, exportSave, importSave, loadLocal, newState, saveLocal, SAVE_KEY, type GameState } from './state';
+import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, newState, saveLocal, SAVE_KEY, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu } from './ui/treasure';
+import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { Game } from './world/game';
 
@@ -108,7 +109,15 @@ async function start() {
   const s = loaded ?? newState();
   game = new Game(s);
   panel = new UpgradePanel(game);
-  if (loaded) applyOffline(s, now);
+  if (loaded && migratedOldBalance) {
+    s.lastSave = now;
+    openModal(`
+      <h2>Neue Balance!</h2>
+      <p>Das Spiel hat jetzt Phasen (Frühe Stollen, Tiefe Schächte, Kernzeit), eine Ziel-Leiste und den Kernbruch. Die Zahlen sind neu ausgelegt, damit es viel länger trägt.</p>
+      <p>Dein Lauf startet deshalb neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter und Packs bleiben.</b></p>
+      <div class="row" style="margin-top:14px"><button class="primary" id="ok">Los geht's</button></div>`);
+    $('ok').addEventListener('click', closeModal);
+  } else if (loaded) applyOffline(s, now);
   else s.lastSave = now;
 
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
@@ -181,6 +190,7 @@ async function start() {
   });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
+  $('btn-kern').addEventListener('click', () => openKernMenu(game));
   $('btn-settings').addEventListener('click', settings);
   $('drop').addEventListener('click', () => { game.dropAll(); });
   window.addEventListener('keydown', e => {
@@ -226,6 +236,7 @@ async function start() {
     $('dropfill').style.width = Math.min(100, (s.store.n / cap) * 100) + '%';
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', !!game.follow);
+    updateGoals(game);
     panel.update();
   }
 

@@ -208,3 +208,116 @@ export function sfx(name: 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra'
     case 'legendary': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.6, 'triangle', 0.13, 1, i * 0.07)); noise(0.5, 0.15, 3000); break;
   }
 }
+
+// ---------------- Pack-Öffnen: gestaffeltes Sounddesign ----------------
+// gewöhnlich = kurzer Zupfer, selten = Glöckchen, episch = Arpeggio + Wumms, legendär = Fanfare mit Chor-Fläche.
+
+/** Weiche Fläche (mehrere verstimmte Sägezähne durch einen sich öffnenden Tiefpass). */
+function pad(freqs: number[], dur: number, vol: number, delay = 0) {
+  const a = ctx();
+  if (!a || !master) return;
+  const t0 = a.currentTime + delay;
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(300, t0);
+  f.frequency.exponentialRampToValueAtTime(4200, t0 + dur * 0.4);
+  f.frequency.exponentialRampToValueAtTime(800, t0 + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.4, dur * 0.25));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  f.connect(g).connect(master);
+  for (const fr of freqs) for (const det of [-9, 0, 8]) {
+    const o = a.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = fr;
+    o.detune.value = det;
+    o.connect(f);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+}
+
+/** Glocke: Grundton + unharmonischer Oberton, lang ausklingend. */
+function bell(freq: number, vol: number, delay = 0, dur = 1.2) {
+  tone(freq, dur, 'sine', vol, 1, delay);
+  tone(freq * 2.76, dur * 0.5, 'sine', vol * 0.35, 1, delay);
+  tone(freq * 5.4, dur * 0.25, 'sine', vol * 0.15, 1, delay);
+}
+
+/** Rauschen mit Bandpass, das von f0 nach f1 gleitet (Reißen, Woosh). */
+function sweep(dur: number, vol: number, f0: number, f1: number, delay = 0, q = 1.5) {
+  const a = ctx();
+  if (!a || !master) return;
+  const t0 = a.currentTime + delay;
+  const len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t0);
+  f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.2);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t0);
+}
+
+/** Musik kurz leiser machen, damit ein großer Moment Platz hat. */
+function duck(sec: number) {
+  if (!ac || !musicBus || !musicOn) return;
+  musicBus.gain.setTargetAtTime(0.05, ac.currentTime, 0.08);
+  musicBus.gain.setTargetAtTime(musicLevel, ac.currentTime + sec, 0.8);
+}
+
+export type PackSound = 'land' | 'rip' | 'ripdone' | 'fly' | 'common' | 'rare' | 'epic' | 'legendary' | 'tease';
+
+export function packSfx(name: PackSound, pitch = 1) {
+  const now = performance.now() / 1000;
+  const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : 0.02;
+  if (now - (last['pk_' + name] ?? 0) < gap) return;
+  last['pk_' + name] = now;
+  const p = pitch * (0.97 + Math.random() * 0.06);
+  switch (name) {
+    case 'land': tone(110, 0.25, 'sine', 0.35, 0.5); noise(0.08, 0.15, 500); break;
+    case 'rip': sweep(0.07, 0.35, 1500 * p, 3200 * p, 0, 0.9); break;
+    case 'ripdone': sweep(0.35, 0.5, 800, 5000, 0, 0.7); tone(180, 0.3, 'triangle', 0.25, 2.5); noise(0.2, 0.2, 2500); break;
+    case 'fly': sweep(0.18, 0.12, 600 * p, 2400 * p, 0, 2); break;
+    case 'tease': tone(880 * p, 0.08, 'sine', 0.05, 1.3); break;
+    case 'common':
+      tone(660 * p, 0.12, 'triangle', 0.12, 1.4);
+      break;
+    case 'rare':
+      tone(700 * p, 0.12, 'triangle', 0.12, 1.4);
+      bell(1175 * p, 0.12, 0.05); bell(1568 * p, 0.09, 0.14);
+      sweep(0.3, 0.08, 3000, 9000, 0.05, 3);
+      break;
+    case 'epic':
+      duck(1.5);
+      tone(80, 0.4, 'sine', 0.45, 0.5); noise(0.15, 0.2, 200);
+      [587, 740, 880, 1175, 1480].forEach((f, i) => bell(f * p, 0.11, 0.05 + i * 0.07, 0.9));
+      pad([294, 370, 440], 1.4, 0.035, 0.05);
+      sweep(0.6, 0.12, 2000, 12000, 0.1, 2);
+      break;
+    case 'legendary':
+      duck(4);
+      // Wumms
+      tone(55, 0.9, 'sine', 0.6, 0.4); noise(0.4, 0.35, 60);
+      // Chor-Fläche C-Dur, groß und warm
+      pad([131, 262, 330, 392, 523], 3.2, 0.05, 0.05);
+      // Glocken-Arpeggio über zwei Oktaven
+      [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.12, 0.1 + i * 0.09, 1.4));
+      // Fanfare
+      [[784, 0.85], [988, 1.0], [1175, 1.15], [1568, 1.35]].forEach(([f, d]) => { tone(f, 0.5, 'square', 0.05, 1, d); tone(f / 2, 0.5, 'triangle', 0.08, 1, d); });
+      // Glitzer-Regen
+      for (let i = 0; i < 14; i++) tone(2000 + Math.random() * 3000, 0.12, 'sine', 0.04, 1, 0.4 + i * 0.12);
+      sweep(1.6, 0.14, 1500, 14000, 0.2, 1.2);
+      break;
+  }
+}
