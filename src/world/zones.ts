@@ -289,7 +289,7 @@ export class ZoneFx {
         const [cx, cy] = f.center(c);
         if (hasAnim('lava_flow', 'flow')) drawSprite(ctx, 'lava_flow', 'flow', t + c * 0.07, cx, cy);
         else { ctx.fillStyle = '#ff7a2a'; ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK); }
-        if (c % 3 === 0) glow(ctx, cx, cy, 16 + 3 * Math.sin(t * 5 + c), '255,120,40', 0.5);
+        if (c % 3 === 0) glow(ctx, cx, cy, 16 + 2 * Math.sin(t * 1.5 + c), '255,120,40', 0.45);
       }
     }
     for (const d of this.drops) {
