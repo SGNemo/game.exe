@@ -38,7 +38,7 @@ EMO = {
     "scared": ["fall"],
 }
 # Arten, die beim Abbauen eine kleine Spitzhacke halten (die anderen haben Werkzeug am Hut oder beißen)
-PICK_KINDS = {"krumel_flitzer", "krumel_knirps", "krumel_riese", "krumel_schatz", "krumel_jaeger_x"}
+PICK_KINDS = {"krumel_flitzer", "krumel_knirps", "krumel_riese", "krumel_schatz"}
 SKIP = {"krumel_glieder"}  # bewusst unheimlich: Gesicht bleibt starr
 
 
