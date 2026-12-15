@@ -1510,7 +1510,9 @@ export class Game {
     this.s.totals.layers++;
     this.s.run.layers++;
     const kp = kernStats(this.s).packsPerLayer;
-    this.s.packs += 1 + kp;
+    // Gratis-Pack nur für Ebenen in neuem Gebiet (tiefer als der Rekord früherer Läufe), sonst gibt es nach
+    // jedem Kernbruch eine Pack-Flut und die Karten sind nach wenigen Stunden voll (Bot-Befund Runde 4)
+    this.s.packs += (this.field.depth0 >= this.s.kern.best ? 1 : 0) + kp;
     this.st = computeStats(this.s);
     const f = this.field;
     this.shake = 10;
