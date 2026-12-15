@@ -30,13 +30,13 @@ export const HINT_AFTER_SEC = 150;
 export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = false): Hint | null {
   if (!force && info.stallSec < HINT_AFTER_SEC && info.sinceBreak < HINT_AFTER_SEC / 2) return null;
   if (canKernbruch(s) && kernGain(s) > 0 && info.stallSec > HINT_AFTER_SEC * 2) {
-    return { kind: 'kern', text: `Du bist am Kern! Ein Kernbruch fängt den Lauf neu an, gibt dir aber ${oreTxt(kernGain(s), 'Kernsplitter')} für dauerhafte Upgrades. Danach geht alles viel schneller.` };
+    return { kind: 'kern', text: `Am Kern! Kernbruch = Neustart mit ${oreTxt(kernGain(s), 'Kernsplitter')} für dauerhafte Upgrades.` };
   }
   if (st.krumel <= 0) { // Runde 5: Start ohne Krümel
-    return { kind: 'slow', upgrade: 'more', text: 'Du hast noch keinen Krümel. Kauf „Mehr Krümel“ im Krümel-Reiter, dann wird gegraben.' };
+    return { kind: 'slow', upgrade: 'more', text: 'Noch kein Krümel: kauf „Mehr Krümel“.' };
   }
   if (s.packs > 0) {
-    return { kind: 'packs', text: `Du hast ${s.packs} ${s.packs === 1 ? 'Pack' : 'Packs'}, die noch zu ${s.packs === 1 ? 'ist' : 'sind'}. Neue Karten machen deine Krümel stärker: öffne sie!` };
+    return { kind: 'packs', text: `${s.packs} ${s.packs === 1 ? 'Pack' : 'Packs'} zu. Öffnen macht die Krümel stärker!` };
   }
   const hard = info.hardShare >= 0.5 || info.sinceBreak > 60;
   const metric = hard ? (x: Stats) => dmgScore(x) * reachScore(x) : totalScore;
@@ -46,14 +46,14 @@ export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = fals
   const why = hard ? 'Die Blöcke hier sind zu hart für deine Krümel.' : 'Es geht gerade nur langsam voran.';
   if (now) return { kind: hard ? 'hard' : 'slow', upgrade: now.u.id, text: `${why} Kauf „${now.u.name}“, das hilft jetzt am meisten.` };
   if (info.store >= info.storeCap && st.plinko.autoDrop <= 0) {
-    return { kind: 'store', text: 'Dein Kugel-Speicher ist voll. Drück „Kugeln einwerfen“. Später gibt es den Kugel-Trichter, dann geht das von selbst.' };
+    return { kind: 'store', text: 'Kugel-Speicher voll: „Kugeln einwerfen“ drücken.' };
   }
   if (later && info.store > 0 && st.plinko.autoDrop <= 0) {
-    return { kind: 'store', upgrade: later.u.id, text: `Wirf deine ${fmt(info.store)} gesammelten Kugeln ein („Kugeln einwerfen“): das Erz brauchst du für „${later.u.name}“.` };
+    return { kind: 'store', upgrade: later.u.id, text: `Wirf deine ${fmt(info.store)} Kugeln ein: das Erz reicht für „${later.u.name}“.` };
   }
   if (later) {
     return { kind: hard ? 'hard' : 'slow', upgrade: later.u.id,
-      text: `${why} Spar auf „${later.u.name}“ (noch ${oreTxt(Math.max(0, later.cost - s.ore))}). Die Kugel-Quelle wirft dir dabei Gratis-Kugeln ins Brett.` };
+      text: `${why} Spar auf „${later.u.name}“ (noch ${oreTxt(Math.max(0, later.cost - s.ore))}).` };
   }
-  return { kind: hard ? 'hard' : 'slow', text: `${why} Lass die Krümel einfach weiterarbeiten: Gratis-Kugeln aus der Kugel-Quelle bringen Erz, und Packs aus Level-Ups bringen neue Karten.` };
+  return { kind: hard ? 'hard' : 'slow', text: `${why} Einfach weiterlaufen lassen: Gratis-Kugeln und Level-Packs helfen.` };
 }
