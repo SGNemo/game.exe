@@ -137,3 +137,34 @@ describe('Feld', () => {
     expect(f.value(plain)).toBe(valueAt(f.depth(plain)));
   });
 });
+
+describe('Neue Krümel-Arten', () => {
+  const kinds = ['geist', 'frost', 'trommler', 'glueck', 'wirbel', 'sucher'];
+  it('haben Karte, Upgrade und zählen im Schwarm', () => {
+    const s = newState();
+    const base = computeStats(s);
+    for (const k of kinds) {
+      expect(CARDS.some(c => c.id === k)).toBe(true);
+      expect(UPGRADES.some(u => u.needCard === k)).toBe(true);
+      s.cards[k] = 1;
+    }
+    const st = computeStats(s);
+    for (const k of kinds) expect((st as unknown as Record<string, number>)[k]).toBe(1);
+    expect(st.dps).toBeGreaterThan(base.dps);
+  });
+  it('Worker-Upgrades wirken und haben Max-Stufen', () => {
+    const s = newState();
+    for (const id of ['brotzeit', 'eifer', 'wut', 'glueckspilz', 'veteran', 'schaufel', 'fackelhell', 'taschen', 'gluecksspiel', 'wirbelzeit', 'eiskalt', 'spuernase', 'trommelwirbel', 'spuk']) {
+      const u = UPGRADES.find(x => x.id === id)!;
+      expect(u.max).toBeGreaterThan(0);
+    }
+    const a = computeStats(s);
+    s.upgrades.brotzeit = 2; s.upgrades.eifer = 1; s.upgrades.wut = 1; s.upgrades.eiskalt = 3;
+    const b = computeStats(s);
+    expect(b.energyMult).toBeGreaterThan(a.energyMult);
+    expect(a.eiferEvery).toBe(0);
+    expect(b.eiferEvery).toBeGreaterThan(0);
+    expect(b.rageMult).toBeGreaterThan(1);
+    expect(b.frostMult).toBeGreaterThan(a.frostMult);
+  });
+});

@@ -37,6 +37,12 @@ export const WORKERS: Record<string, { sheet: string; tint: string }> = {
   maulwurf: { sheet: 'krumel_maulwurf', tint: '#b08a6a' },
   fackler: { sheet: 'krumel_fackler', tint: '#ffb36a' },
   sammler: { sheet: 'krumel_sammler', tint: '#7af0c8' },
+  geist: { sheet: 'krumel_geist', tint: '#e8f0ff' },
+  frost: { sheet: 'krumel_frost', tint: '#9ae8ff' },
+  trommler: { sheet: 'krumel_trommler', tint: '#ff9ad0' },
+  glueck: { sheet: 'krumel_glueck', tint: '#8af07a' },
+  wirbel: { sheet: 'krumel_wirbel', tint: '#7aa8ff' },
+  sucher: { sheet: 'krumel_schatz', tint: '#e0b060' },
 };
 const wicon = (k: string, anim = 'idle'): CardIcon => ({ sheet: WORKERS[k].sheet, anim });
 
@@ -60,6 +66,18 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Maulwürfe, 3× Schaden auf Erde und Stein`, icon: wicon('maulwurf', 'mine') },
   { id: 'sammler', name: 'Sammler-Krümel', rarity: 'epic', kind: 'Krümel-Art',
     effect: l => `${l} Sammler, suchen Erzadern, jedes Erz gibt eine Extra-Kugel`, icon: wicon('sammler') },
+  { id: 'glueck', name: 'Glücks-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Glückspilze, würfeln bei jedem Biss: Pech, ×3, ×10 oder JACKPOT ×50`, icon: wicon('glueck') },
+  { id: 'wirbel', name: 'Wirbel-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Wirbel, drehen sich ab und zu wie ein Kreisel und treffen alles rundherum`, icon: wicon('wirbel') },
+  { id: 'frost', name: 'Frost-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Frost-Krümel, frieren Blöcke ein: alle Krümel machen darauf ×2 Schaden`, icon: wicon('frost') },
+  { id: 'sucher', name: 'Schatzsucher-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Schatzsucher, wittern Spezial-Blöcke und Schätze, holen ×3 Wert raus`, icon: wicon('sucher') },
+  { id: 'trommler', name: 'Trommler-Krümel', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Trommler, feuern Krümel in der Nähe an: +50 % Tempo`, icon: wicon('trommler') },
+  { id: 'geist', name: 'Geister-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
+    effect: l => `${l} Geister, schweben durch Wände und knabbern Blöcke tief im Inneren`, icon: wicon('geist') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
