@@ -164,7 +164,11 @@ export function unlockAudio() {
 }
 
 let routeWorld = false;
+/** Hauptmenü: die Welt im Hintergrund läuft stumm (Effekte aus), Musik und Umgebung bleiben. Wird nicht gespeichert. */
+let hushed = false;
+export function hushSfx(on: boolean) { hushed = on; }
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, slide = 0, delay = 0) {
+  if (hushed) return;
   const a = ctx();
   if (!a || !master) return;
   const out = routeWorld && worldBus ? worldBus : sfxBus!;
@@ -182,6 +186,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
 }
 
 function noise(dur: number, vol: number, hp = 400) {
+  if (hushed) return;
   const a = ctx();
   if (!a || !master) return;
   const len = Math.floor(a.sampleRate * dur);

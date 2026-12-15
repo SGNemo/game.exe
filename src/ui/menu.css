@@ -26,3 +26,14 @@ body.inmenu #stage { visibility: hidden; }
 .mm-track { color: #c9b6ee; }
 
 @media (prefers-reduced-motion: reduce) { .mm-title span { animation: none; } }
+
+/* Polish: echte Spielwelt hinter dem Menü (ui/menuworld.ts), blendet über das gezeichnete Bild ein */
+#mainmenu .mm-world { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease;
+  background: linear-gradient(#1c1033, #0e0819 60%, #07040d); }
+#mainmenu .mm-world.on { opacity: 1; }
+#mainmenu .mm-world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#mainmenu .mm-world canvas:first-child, #mainmenu .mm-world .mm-fx { image-rendering: pixelated; }
+#mainmenu .mm-world .mm-light { mix-blend-mode: screen; }
+/* dunkler Schleier links, damit Titel und Knöpfe auf der lebendigen Welt gut lesbar bleiben */
+#mainmenu .mm-world::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(8,4,16,.72), rgba(8,4,16,.35) 30%, rgba(8,4,16,0) 48%); }

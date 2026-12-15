@@ -3,7 +3,8 @@
 // ein aufgeschnittener Würfel, in dem Krümel graben. Die Musik startet mit dem ersten Klick.
 import './menu.css';
 import { drawSprite, hasAnim, sheets } from '../assets';
-import { BACKUP_KEY, SAVE_KEY, type GameState } from '../state';
+import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
+import { MenuWorld } from './menuworld';
 import { openSaveTransfer } from './savexfer';
 import { makeCode } from '../savefile';
 import { fmtTime } from '../format';
@@ -414,20 +415,37 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   document.body.appendChild(root);
   document.body.classList.add('inmenu');
 
+  // Polish: Hintergrund = die echte Spielwelt (eigenes Dorf oder Schau-Dorf). Bis sie bereit ist (oder falls sie nicht
+  // startet), zeigt das gezeichnete Bild von Runde 9 die Szene.
   const scene = new MenuScene(cv, fame > 0);
+  let world: MenuWorld | null = null;
+  const menuW = () => ui.getBoundingClientRect().right + 24;
   let alive = true, last = performance.now(), ambT = 0;
   const frame = (now: number) => {
     if (!alive) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    scene.update(dt);
-    scene.render();
-    // leise Nacht-Geräusche am Lagerfeuer (Wind, Grillen, Knistern)
-    if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45 }); }
+    if (world) {
+      world.update(dt);
+      world.render();
+    } else {
+      scene.update(dt);
+      scene.render();
+      // leise Nacht-Geräusche am Lagerfeuer (Wind, Grillen, Knistern); mit der Spielwelt mischt die Welt selbst
+      if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45 }); }
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  const onResize = () => { scene.fit(); applyUi(); };
+  // eigene Kopie des Spielstands: die Welt im Menü darf ihn verändern, gespeichert wird davon nichts
+  void MenuWorld.create(save ? loadLocal() : null).then(w => {
+    if (!w || !alive) return;
+    world = w;
+    root.insertBefore(w.root, cv.nextSibling);
+    w.fit(menuW());
+    requestAnimationFrame(() => { w.root.classList.add('on'); setTimeout(() => { if (world) cv.hidden = true; }, 1300); });
+  });
+  const onResize = () => { scene.fit(); applyUi(); world?.fit(menuW()); };
   addEventListener('resize', onResize);
 
   // Musik startet schon im Menü, sobald der Browser Ton erlaubt (erster Klick oder Taste)
