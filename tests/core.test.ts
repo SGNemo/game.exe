@@ -178,6 +178,28 @@ describe('Feld', () => {
   });
 });
 
+import { rollPackKind, rollPackCards, PACK_KINDS } from '../src/data/packs';
+
+describe('Pack-Sorten', () => {
+  it('würfelt meistens normale Packs, selten besondere', () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const n: Record<string, number> = { normal: 0, moon: 0, gold: 0, holo: 0 };
+    for (let i = 0; i < 20000; i++) n[rollPackKind(0, rnd)]++;
+    expect(n.normal).toBeGreaterThan(n.moon);
+    expect(n.moon).toBeGreaterThan(n.gold);
+    expect(n.gold).toBeGreaterThan(n.holo);
+    expect(n.holo).toBeGreaterThan(0);
+  });
+  it('Holo-Pack hat mehr Karten und mindestens eine epische', () => {
+    for (let i = 0; i < 50; i++) {
+      const cards = rollPackCards('holo', 3, 0);
+      expect(cards.length).toBe(3 + PACK_KINDS.holo.extraCards);
+      expect(cards.some(c => c.def.rarity === 'epic' || c.def.rarity === 'legendary')).toBe(true);
+    }
+  });
+});
+
 describe('Neue Krümel-Arten', () => {
   const kinds = ['geist', 'frost', 'trommler', 'glueck', 'wirbel', 'sucher'];
   it('haben Karte, Upgrade und zählen im Schwarm', () => {
