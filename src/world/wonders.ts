@@ -19,12 +19,12 @@ export interface WonderDef {
 export const WONDER_W = 160, WONDER_H = 96;
 
 export const WONDERS: WonderDef[] = [
-  { id: 'skelett', name: 'Riesen-Skelett', sub: 'Ein uraltes Wesen, größer als das ganze Dorf', from: 0, lights: [[30, 50, '255,220,150', 10]] },
-  { id: 'wurzel', name: 'Weltenbaum-Wurzel', sub: 'Irgendwo ganz oben steht ein riesiger Baum', from: 0, to: 110, lights: [[40, 60, '150,255,170', 8], [96, 74, '150,255,170', 8], [128, 50, '150,255,170', 7]] },
-  { id: 'schiff', name: 'Versunkenes Schiff', sub: 'Wie kommt ein Schiff so tief unter die Erde?', from: 15, lights: [[70, 58, '255,190,90', 9], [96, 58, '255,190,90', 9]] },
-  { id: 'golem', name: 'Schlafender Golem', sub: 'Er schnarcht ganz leise im Stein', from: 30, lights: [[72, 30, '120,255,240', 7], [86, 30, '120,255,240', 7]] },
-  { id: 'tor', name: 'Uraltes Tor', sub: 'Runen leuchten. Wohin führt es?', from: 45, lights: [[80, 40, '200,120,255', 16], [44, 30, '200,120,255', 6], [116, 30, '200,120,255', 6]] },
-  { id: 'drache', name: 'Schlafender Drache', sub: 'Pssst … nicht wecken!', from: 60, lights: [[44, 56, '255,140,60', 10], [112, 58, '255,90,160', 8]] },
+  { id: 'skelett', name: 'Riesen-Skelett', sub: 'Ein uraltes Wesen, größer als das ganze Dorf', from: 0, lights: [[29, 58, '255,220,150', 9]] },
+  { id: 'wurzel', name: 'Weltenbaum-Wurzel', sub: 'Irgendwo ganz oben steht ein riesiger Baum', from: 0, to: 110, lights: [[64, 40, '150,255,230', 7], [90, 62, '150,255,230', 7], [56, 82, '150,255,230', 6]] },
+  { id: 'schiff', name: 'Versunkenes Schiff', sub: 'Wie kommt ein Schiff so tief unter die Erde?', from: 15, lights: [[51, 58, '150,220,255', 7], [73, 56, '150,220,255', 7], [116, 53, '150,220,255', 7]] },
+  { id: 'golem', name: 'Schlafender Golem', sub: 'Er schnarcht ganz leise im Stein', from: 30, lights: [[72, 20, '120,255,240', 6], [87, 20, '120,255,240', 6], [80, 45, '120,255,240', 5]] },
+  { id: 'tor', name: 'Uraltes Tor', sub: 'Runen leuchten. Wohin führt es?', from: 45, lights: [[80, 50, '200,120,255', 18], [44, 40, '200,120,255', 6], [116, 40, '200,120,255', 6]] },
+  { id: 'drache', name: 'Schlafender Drache', sub: 'Pssst … nicht wecken!', from: 60, lights: [[12, 76, '255,140,60', 7], [100, 70, '255,200,120', 8]] },
 ];
 
 /** Alle so viele Meter ein Platz für ein Wunder; die ersten drei Plätze haben sicher eins, bis 200 m drei von vier, danach knapp jeder zweite. */
@@ -275,7 +275,7 @@ export class Wonders {
       g.addOre(v, x, y, true);
       g.confetti(x, y, 50);
       g.sparkle(x, y, 24);
-      if (g.onScreen(x, y)) void import('../sfx').then(m => m.sfx('relic', 0.8));
+      if (g.onScreen(x, y)) void import('../sfx').then(m => m.sfx('relic', 0.8), () => {});
       g.rewards.toast({ text: `Wunder entdeckt: ${p.def.name}`, sub: `${first ? p.def.sub + ' · ' : ''}+${fmt(v)} Erz`, color: '#ffd27a' });
     }
   }
@@ -289,8 +289,9 @@ export class Wonders {
       const anim = `wonder_${p.def.id}`;
       const frame = p.def.id === 'drache' ? Math.floor(t / 1.6) % 2 : p.def.id === 'schiff' ? Math.floor(t / 2) % 2 : 0;
       ctx.save();
-      ctx.globalAlpha = 0.62;
-      if (hasSheet('wonder') && hasAnim('wonder', anim)) drawSprite(ctx, 'wonder', anim, t, x, y);
+      const own = hasSheet('wonder') && hasAnim('wonder', anim);
+      ctx.globalAlpha = own ? 0.75 : 0.62;
+      if (own) drawSprite(ctx, 'wonder', anim, t, x, y);
       else { const img = wonderImage(p.def.id, frame); if (img) ctx.drawImage(img, Math.round(x - WONDER_W / 2), Math.round(y - WONDER_H / 2)); }
       ctx.restore();
       for (const [lx, ly, col, r] of p.def.lights) {
@@ -305,7 +306,7 @@ export class Wonders {
         ctx.textAlign = 'center';
         for (let n = 0; n < 3; n++) {
           const k = (t * 0.35 + n / 3) % 1;
-          const zx = x - WONDER_W / 2 + (p.def.id === 'drache' ? 18 : 80) + k * 14 + Math.sin(k * 6 + n) * 2, zy = y - WONDER_H / 2 + (p.def.id === 'drache' ? 50 : 14) - k * 26;
+          const zx = x - WONDER_W / 2 + (p.def.id === 'drache' ? 18 : 80) + k * 14 + Math.sin(k * 6 + n) * 2, zy = y - WONDER_H / 2 + (p.def.id === 'drache' ? 66 : 12) - k * 26;
           ctx.fillStyle = `rgba(220,210,255,${0.6 * Math.sin(k * Math.PI)})`;
           ctx.fillText('z', zx, zy);
         }

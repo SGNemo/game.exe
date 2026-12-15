@@ -326,7 +326,7 @@ export class Scenery {
     const b = inside ? this.caveCell(Math.max(0, Math.min(f.cols - 1, cx)), Math.max(0, Math.min(f.rows - 1, cy))) : null;
     const m = b ? caveMood(b) : [0.06, 0, 1] as [number, number, number];
     // erst beim Spielen laden (der Ton-Teil braucht den Browser, Tests laufen ohne)
-    void import('../sfx').then(x => x.setCaveMood(m));
+    void import('../sfx').then(x => x.setCaveMood(m), () => {});
     // Seitenhöhle im Bild, an einer offenen Stelle? Dann einmalig ein Hinweis
     const v = this.view();
     if (!v) return;
