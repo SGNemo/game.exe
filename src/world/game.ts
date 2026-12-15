@@ -16,14 +16,15 @@ import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { Aoe } from './aoe';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
+import { Monsters } from './monsters';
 
-type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
+export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
-  | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder';
+  | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder' | 'jaeger';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
-  riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2,
+  riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2, jaeger: 1,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
 const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4 };
@@ -41,12 +42,12 @@ const IDLE_ACTS: [IdleAct, number][] = [['stroll', 32], ['sit', 22], ['stand', 1
 const KIND_NAME: Record<KKind, string> = {
   normal: 'Krümel', bohr: 'Bohrer', saeger: 'Säger', spreng: 'Sprenger', magier: 'Blitzer', hammer: 'Hammer', maulwurf: 'Maulwurf',
   fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
-  riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann',
+  riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann', jaeger: 'Jäger',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
   geist: 1.5, frost: 1.15, trommler: 0.85, glueck: 1.25, wirbel: 1.4, sucher: 0.95,
-  riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5,
+  riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5, jaeger: 0.9,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -59,7 +60,7 @@ const ENV_W = 150;
 const SHINY_MULT = 3;
 const PLINKO_SOFT = 20;
 
-interface Krumel {
+export interface Krumel {
   kind: KKind; weight: number; shiny: boolean;
   x: number; y: number; vx: number; vy: number;
   target: number; tx: number; ty: number; sx: number; sy: number;
@@ -69,7 +70,8 @@ interface Krumel {
   rest: number; restMax: number; energy: number; // Pause/Schlaf und Arbeitszeit bis zur nächsten Müdigkeit
   placing?: boolean;
   /** break = Pause oben im Dorf (kein Bett frei) */
-  mode: 'work' | 'tobed' | 'sleep' | 'break'; house: number; rested: number; warm: number; biteN: number; vari: number;
+  /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
+  mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
   stuckN?: number; stubborn?: boolean; // findet nichts mehr: beißt sich dann stur auch durch zu harte Blöcke (langsam)
@@ -82,6 +84,9 @@ interface Krumel {
   breakT: number;                             // Restzeit der Dorf-Pause
   stare: number;                              // Gliedermann: bleibt stehen und starrt (s)
   climbing: boolean;                          // gerade an Seil oder Wand am Klettern
+  deadT?: number;                             // Restzeit im Grab (s)
+  hunt?: number;                              // Jäger: Takt für Wegsuche und Schwerthiebe
+  huntOn?: boolean;                           // Jäger: gerade auf Monsterjagd
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite';
 type HudTarget = 'ore' | 'shard' | 'store';
@@ -127,6 +132,8 @@ export class Game {
   scenery: Scenery = new Scenery(this);
   /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
   aoe: Aoe = new Aoe(this);
+  /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
+  monsters: Monsters = new Monsters(this);
 
   // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
   boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
@@ -180,6 +187,7 @@ export class Game {
     this.dropQueue = 0;
     this.clearT = -1;
     this.bombs = [];
+    this.monsters.reset();
     this.denyFx.clear();
     this.dirty();
     this.village = new Village(this);
@@ -358,6 +366,7 @@ export class Game {
       ['geist', this.st.geist], ['frost', this.st.frost], ['trommler', this.st.trommler],
       ['glueck', this.st.glueck], ['wirbel', this.st.wirbel], ['sucher', this.st.sucher],
       ['riese', this.st.riese], ['flitzer', this.st.flitzer], ['knirps', this.st.knirps], ['dicker', this.st.dicker], ['glieder', this.st.glieder],
+      ['jaeger', this.st.jaeger],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     const factor = total > MAX_VISUAL_KRUMEL ? MAX_VISUAL_KRUMEL / total : 1;
@@ -415,7 +424,7 @@ export class Game {
   private bfsQueue = new Int32Array(0);
   private retargetBudget = 0;
 
-  private retarget(k: Krumel) {
+  retarget(k: Krumel) {
     const f = this.field;
     k.mining = false;
     k.hits = 0;
@@ -463,7 +472,7 @@ export class Game {
         if (f.maxHp[f.anchor(i)] >= k.hardLimit) continue; // schon gemerkt: zu hart
         found++;
         const ssx = -dx, ssy = -dy; // Seite des Blocks, an der der Krümel steht
-        let sc = d + rnd() * 3 + (multi ? surfCost(rootOf(e)) : 0);
+        let sc = d + rnd() * 3 + (multi ? surfCost(rootOf(e)) : 0) + this.monsters.danger(nx, ny - 1);
         const near = k.lastCell >= 0 && (Math.abs(f.x(k.lastCell) - nx) + Math.abs(f.y(k.lastCell) - (ny - 1)) <= 1);
         if (near) sc -= 2;
         if (kind === 'normal') sc += ssy === -1 ? -1.5 : ssy === 1 ? 1.5 : 0;
@@ -535,6 +544,7 @@ export class Game {
       if (k.frenzy > 0) { k.frenzy -= dt; if (rnd() < dt * 12) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 6, y: k.y - 2, vx: (rnd() - 0.5) * 20, vy: -20 - rnd() * 20, life: 0.4, max: 0.4, color: '#ff9a4a', size: 1.5, grav: 0 }); }
       if (k.rage > 0) k.rage -= dt;
       if (k.party > 0) k.party -= dt;
+      if (this.monsters.updateKrumel(k, sp, dt)) continue; // Grab, Flucht, Jagd
       if (k.mode === 'sleep') {
         k.rest -= dt;
         if (k.rest <= 0) {
@@ -842,7 +852,7 @@ export class Game {
     }
   }
 
-  private kindSpeed(k: Krumel) {
+  kindSpeed(k: Krumel) {
     return k.kind === 'flitzer' ? this.st.turbo : KIND_SPEED[k.kind] ?? 1;
   }
 
@@ -882,7 +892,7 @@ export class Game {
     if (k.idle === 'sit' && rnd() < dt * 0.08) this.float(k.x + 3, k.y - 12, '♪', '#ffd6a0', 5);
   }
 
-  private walk(k: Krumel, gx: number, gy: number, speed: number, dt: number) {
+  walk(k: Krumel, gx: number, gy: number, speed: number, dt: number) {
     const dx = gx - k.x, dy = gy - k.y;
     const d = Math.hypot(dx, dy);
     // Klettern: senkrecht im Seil-Schacht, im Hauptschacht oder in Gängen
@@ -898,7 +908,7 @@ export class Game {
   }
 
   /** Weg aus dem Bau durch den Schacht hoch und zum Haus. */
-  private pathHome(k: Krumel, hx: number): number[] {
+  pathHome(k: Krumel, hx: number): number[] {
     const f = this.field, W = f.cols, H = f.rows + 1;
     const out: number[] = [];
     const cx0 = (f.shaftX0 + f.shaftX1) / 2;
@@ -982,7 +992,7 @@ export class Game {
     this.float(x, y - 8, 'Fackel!', '#ffb36a', 6);
   }
 
-  private power(k: Krumel) {
+  power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
       * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult;
   }
@@ -1246,6 +1256,7 @@ export class Game {
       this.sparkle(x, y, 10);
     }
     this.frozen.delete(i);
+    this.monsters.onBreak(i);
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * 12;
@@ -1554,6 +1565,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.px.click(x, y)) return true;
+    if (this.monsters.click(x, y)) return true;
     const f = this.field;
     if (x < f.left - BLOCK || x > f.left + f.width + BLOCK || y < -BLOCK || y > f.height + BLOCK) return false;
     return this.strike(x, y, false);
@@ -1741,6 +1753,7 @@ export class Game {
     this.heroes.update(dt, this.s, this.villageHalf);
     this.scenery.update(dt);
     this.aoe.update(dt);
+    this.monsters.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -1859,7 +1872,7 @@ export class Game {
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
 
     for (const k of this.krumel) {
-      if (k.mode === 'sleep') continue; // schläft im Haus
+      if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (!this.inView(k.x, k.y, 24)) continue;
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const ws = workerSheet(k.kind, hasSheet);
@@ -1911,6 +1924,8 @@ export class Game {
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', '#ff9ad0', 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
     }
+
+    this.monsters.render(ctx);
 
     ctx.globalCompositeOperation = 'lighter';
     for (const l of this.lasers) {

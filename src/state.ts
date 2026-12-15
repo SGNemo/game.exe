@@ -34,7 +34,12 @@ export interface GameState {
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
+  mats: Record<string, number>; // Materialien des Laufs: 'holz', 'glibber' (Kernbruch setzt zurück)
+  monster: MonsterLog; // Monster-Statistik (bleibt für immer)
 }
+
+export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
+export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0 });
 
 export function newState(): GameState {
   return {
@@ -62,6 +67,8 @@ export function newState(): GameState {
     run: newRun(),
     goal: 0,
     phaseSeen: 0,
+    mats: {},
+    monster: newMonsterLog(),
   };
 }
 
@@ -90,6 +97,8 @@ export function deserialize(raw: string): GameState | null {
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
+    s.mats = { ...(data.mats || {}) };
+    s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
     for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {

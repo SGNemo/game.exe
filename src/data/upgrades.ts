@@ -3,11 +3,12 @@ import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
 import { PLINKO_UPGRADES } from './plinko';
+import { MONSTER_UPGRADES } from './monsters';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof';
 
 export interface UpgradeDef {
   id: string;
@@ -182,6 +183,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `offline bis ${4 + 2 * l} Std` },
   // Plinko-Ausbau (Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat): siehe data/plinko.ts
   ...PLINKO_UPGRADES,
+  // Monster und Friedhof: siehe data/monsters.ts
+  ...MONSTER_UPGRADES,
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
