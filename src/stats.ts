@@ -5,8 +5,9 @@ import { setBonuses } from './data/sets';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
+import { aoeStats, type AoeStats } from './data/aoe';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
-import { villageStats, type VillageStats } from './data/village';
+import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
 
 /** So viele (Volltreffer-)Bisse darf ein Block höchstens brauchen, sonst ist er „zu hart“. */
 export const HARD_REACH = Number((globalThis as { SIM_REACH?: number }).SIM_REACH) || 60;
@@ -112,6 +113,7 @@ export interface Stats {
   offlineCapH: number;
   oreMult: number;
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
+  aoe: AoeStats;         // Flächen-Schaden: Beben, Bröckeln, Sternschnuppen, Bomben-Radius
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
 }
@@ -167,7 +169,7 @@ export function computeStats(s: GameState): Stats {
     + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
-  const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse);
+  const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
   const restedMult = 1 + 0.3 * L('tavern');
   // Krümel ruhen sich ab und zu kurz aus (ca. 14 Bisse Arbeit, dann Pause)
   // grob: mit genug Betten ca. 94 % Arbeitszeit (+ Taverne), ohne Betten ca. 88 %
@@ -228,8 +230,8 @@ export function computeStats(s: GameState): Stats {
     gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
     // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
-    fieldCols: Math.min(40, 20 + 10 * (s.run?.layers || 0)) + 4 * L('field'),
-    fieldRows: Math.min(24, 10 + 7 * (s.run?.layers || 0)) + 2 * L('field'),
+    fieldCols: Math.min(40, 20 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
+    fieldRows: Math.min(24, 10 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
     treasureChance: 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
@@ -260,6 +262,7 @@ export function computeStats(s: GameState): Stats {
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
     oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre,
     dps,
+    aoe: aoeStats(L),
     plinko: computePlinkoStats(s),
     village: vs,
   };

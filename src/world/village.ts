@@ -1,18 +1,24 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILDINGS, NO_SLOT, SLOTS } from '../data/village';
+import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLES, houseFloors, houseStyle, NO_SLOT, SLOTS } from '../data/village';
 import { UPGRADE_BY_ID } from '../data/upgrades';
 import { fmt } from '../format';
 import { GROUND_Y } from './field';
 import type { Game } from './game';
 
 const rnd = Math.random;
-export interface EnvProp { kind: string; x: number; light: boolean; w: number; tier?: number }
+export interface EnvProp {
+  kind: string; x: number; light: boolean; w: number; tier?: number;
+  /** Häuser: Stockwerke über dem Erdgeschoss und Nummer (für Zufalls-Deko) */
+  floors?: number; n?: number;
+  /** Gesperrter Bauplatz: Name und Bedingung */
+  lockName?: string; lockText?: string;
+}
 
 interface Villager { x: number; tx: number; wait: number; inside: number; v: number; dir: number; variant: string; carry: '' | 'bread' | 'pack' | 'book' | 'coin'; phase: number; courier?: boolean }
 interface Fly { x0: number; y0: number; p: number; r: number }
-interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' }
+interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' | 'dust' }
 
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
@@ -37,6 +43,9 @@ export class Village {
   private rushT = 0;
   private bellT = 0;
   private bellRing = 0;
+  /** Stockwerke je Haus beim letzten Layout (für die Bau-Animation) */
+  private floorMem = new Map<number, number>();
+  private buildFx: { x: number; top: number; t: number }[] = [];
 
   constructor(private g: Game) {}
 
@@ -46,7 +55,8 @@ export class Village {
   /** Gebäude abwechselnd links und rechts vom Schacht; nur Gebautes rückt zusammen, außen je ein Baufeld. */
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${BUILDINGS.map(b => L(b)).join(',')}`;
+    const s = this.g.s;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -55,6 +65,8 @@ export class Village {
     const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
     let d = 0, n = 0, houseN = 0;
     const tier = L('houselvl');
+    const floors = houseFloors(L('house'), floorsBuilt(L));
+    let locked: string | null = null;
     const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
       const si = side < 0 ? 0 : 1, w = WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
       const x = cur[si] + side * w / 2;
@@ -69,7 +81,9 @@ export class Village {
       if (!built) {
         // nächstes Baufeld: ein Haus oder ein Gebäude, das man schon sehen kann
         const def = UPGRADE_BY_ID[b];
-        const seen = b === 'house' ? houseN === L('house') && houseN < (def?.max ?? 99) : def && this.g.s.totals.ore >= def.unlockOre;
+        const seen = b === 'house' ? houseN === L('house') && houseN < (def?.max ?? 99) : def && s.totals.ore >= def.unlockOre;
+        // Baupläne: noch gesperrte Gebäude zeigen einen Bauplatz mit Schloss (nur das nächste)
+        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked) locked = b; continue; }
         if (seen && next.length < 2 && !next.includes(b)) next.push(b);
         if (b === 'house') houseN++;
         continue;
@@ -77,13 +91,18 @@ export class Village {
       const side = n++ % 2 ? 1 : -1;
       place(side, DECOR[d++ % DECOR.length]);
       if (b === 'house') {
-        const kind = ['house_a', 'house_b', 'house_c'][houseN % 3];
-        const x = place(side, kind, { tier });
+        const kind = 'house_' + HOUSE_STYLES[houseStyle(houseN)];
+        const fl = floors[houseN] ?? 0;
+        const x = place(side, kind, { tier, floors: fl, n: houseN });
+        const before = this.floorMem.get(houseN);
+        if (before !== undefined && fl > before) this.buildFx.push({ x, top: -this.houseTop(kind, fl), t: 1.4 });
+        this.floorMem.set(houseN, fl);
         this.g.houses.push({ x, used: used[this.g.houses.length] ?? 0 });
         houseN++;
       } else place(side, b);
     }
     for (let k = 0; k < next.length; k++) place(n++ % 2 ? 1 : -1, 'plot');
+    if (locked) place(n++ % 2 ? 1 : -1, 'plot_locked', { lockName: UPGRADE_BY_ID[locked]?.name ?? locked, lockText: BUILD_REQ[locked]?.text ?? '' });
     place(-1, 'tree'); place(1, 'tree_round');
     place(-1, 'tree_blossom'); place(1, 'tree');
     this.half = Math.max(-cur[0], cur[1]) + 10;
@@ -112,7 +131,13 @@ export class Village {
   // ---------------- Effekte ----------------
   update(dt: number) {
     const g = this.g, vs = g.st.village, T = g.s.village;
+    this.checkPlans();
     this.layout();
+    for (const b of this.buildFx) {
+      b.t -= dt;
+      if (rnd() < dt * 20) this.parts.push({ x: b.x + (rnd() - 0.5) * 24, y: b.top + rnd() * 6, vx: (rnd() - 0.5) * 20, vy: -10 - rnd() * 10, life: 0.8, max: 0.8, kind: 'dust' });
+    }
+    this.buildFx = this.buildFx.filter(b => b.t > 0);
     // Kuchen-Rausch: die Bäckerei verteilt Kuchen, alle Krümel arbeiten doppelt so schnell
     if (vs.rushEvery > 0) {
       T.rush = (T.rush || 0) + dt;
@@ -139,6 +164,41 @@ export class Village {
       if (T.pack >= vs.packEveryMin * 60) { T.pack = 0; this.freePack(); }
     }
     this.updateLife(dt);
+  }
+
+  /** Neue Baupläne: einmal ein Banner, wenn ein Gebäude freigeschaltet wird. */
+  private planT = 0;
+  private checkPlans() {
+    const g = this.g, s = g.s;
+    if ((this.planT -= 1) > 0) return; // nicht jedes Bild prüfen
+    this.planT = 30;
+    let fresh: string | null = null;
+    for (const id of Object.keys(BUILD_REQ)) {
+      const k = 'plan_' + id;
+      if (s.village[k] || !buildUnlocked(id, s)) continue;
+      s.village[k] = 1;
+      if (s.totals.playSec > 5) fresh = id; // beim Laden keine Banner-Flut
+    }
+    if (!fresh) return;
+    const name = UPGRADE_BY_ID[fresh]?.name ?? fresh;
+    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0' };
+    g.emit('stats');
+  }
+
+  /** Höhe eines Hauses über dem Boden (bis zur Dachspitze). */
+  houseTop(kind: string, floors: number): number {
+    const st = kind.slice(-1), P = HOUSE_LOOK[st] ?? HOUSE_LOOK.a;
+    const sprite = hasSheet('house_parts') && hasAnim('house_parts', 'house_base_' + st);
+    return sprite ? 16 * (floors + 2) : P.base + floors * P.storey + P.roofH;
+  }
+  /** Wo Rauch und Zzz über einem Gebäude starten (y relativ zum Boden, negativ). */
+  topY(p: EnvProp): number {
+    if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
+    return -40 - (p.tier ? 14 : 0);
+  }
+  topAt(x: number): number {
+    const p = this.props.find(q => q.x === x);
+    return p ? this.topY(p) : -38;
   }
 
   /** Sekunden bis zum nächsten Ereignis eines Gebäudes (für Anzeigen), sonst -1. */
@@ -243,15 +303,12 @@ export class Village {
   /** Zeichnet ein Gebäude mit Sprite oder Platzhalter. false = nicht zuständig (Game zeichnet es). ctx steht auf Bodenhöhe. */
   drawProp(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
     const t = this.g.time;
-    if (p.kind.startsWith('house_') && p.tier) {
-      const lvl = p.tier >= 2 ? 3 : 2;
-      const name = `${p.kind}_${lvl}`;
-      const anim = dark && hasAnim('env_tall', name + '_dark') ? name + '_dark' : name;
-      if (hasSheet('env_tall') && hasAnim('env_tall', anim)) drawSprite(ctx, 'env_tall', anim, t + p.x * 0.01, p.x, -24);
-      else this.drawTallHouse(ctx, p.x, p.tier, dark);
-      if (p.tier >= 3) this.drawGarden(ctx, p.x);
+    if (p.kind.startsWith('house_')) {
+      this.drawHouse(ctx, p, dark);
+      if ((p.tier ?? 0) >= 3) this.drawGarden(ctx, p.x);
       return true;
     }
+    if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
     if (!NEW_KINDS.has(p.kind)) return false;
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
     if (hasSheet('env') && hasAnim('env', p.kind)) {
@@ -268,6 +325,7 @@ export class Village {
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
     this.drawLanterns(ctx, t);
+    for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
     for (const v of this.villagers) {
       if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
       const moving = Math.abs(v.tx - v.x) >= 1;
@@ -309,7 +367,10 @@ export class Village {
     ctx.globalCompositeOperation = 'source-over';
     for (const p of this.parts) {
       const a = Math.min(1, p.life / p.max * 2);
-      if (p.kind === 'steam') {
+      if (p.kind === 'dust') {
+        ctx.fillStyle = `rgba(200,180,160,${0.5 * p.life / p.max})`;
+        ctx.fillRect(p.x, p.y, 2, 2);
+      } else if (p.kind === 'steam') {
         ctx.fillStyle = `rgba(230,220,255,${0.25 * p.life / p.max})`;
         const s = 3 + (1 - p.life / p.max) * 5;
         ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
@@ -403,17 +464,142 @@ export class Village {
     ctx.fillStyle = '#5a4070'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
   }
 
-  private drawTallHouse(ctx: CanvasRenderingContext2D, x: number, tier: number, dark: boolean) {
-    const h = tier >= 2 ? 30 : 24, w = tier >= 3 ? 28 : 24;
-    ctx.fillStyle = tier >= 2 ? '#3a2648' : '#2a1d3e'; ctx.fillRect(x - w / 2, -h, w, h);
-    if (tier >= 2) { ctx.fillStyle = '#5a3a5a'; for (let k = -w / 2; k < w / 2; k += 6) ctx.fillRect(x + k, -h, 1, h); ctx.fillRect(x - w / 2, -h / 2, w, 1); }
-    ctx.fillStyle = '#4a2a66';
-    ctx.beginPath(); ctx.moveTo(x - w / 2 - 3, -h); ctx.lineTo(x, -h - 13); ctx.lineTo(x + w / 2 + 3, -h); ctx.closePath(); ctx.fill();
-    const win = dark ? '#3a2a50' : '#ffc46a';
-    ctx.fillStyle = win;
-    for (let r = 0; r < (tier >= 2 ? 2 : 1) + 1; r++) { ctx.fillRect(x - 7, -h + 5 + r * 9, 4, 4); ctx.fillRect(x + 3, -h + 5 + r * 9, 4, 4); }
-    ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 2, -7, 4, 7);
-    if (tier >= 3) { ctx.fillStyle = '#4a2a66'; ctx.fillRect(x + w / 2 - 5, -h - 18, 5, 14); ctx.fillStyle = win; ctx.fillRect(x + w / 2 - 4, -h - 14, 3, 3); }
+  /** Haus aus Erdgeschoss, Stockwerken und Dach; Stil und Kleinkram per Zufall je Haus (fest). */
+  private drawHouse(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
+    const st = p.kind.slice(-1), fl = p.floors ?? 0, x = p.x, t = this.g.time;
+    const h = hashN(p.n ?? 0);
+    if (hasSheet('house_parts') && hasAnim('house_parts', 'house_base_' + st)) {
+      const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim('house_parts', n + '_dark') ? n + '_dark' : n; };
+      drawSprite(ctx, 'house_parts', pick('base'), t, x, -8);
+      for (let k = 0; k < fl; k++) drawSprite(ctx, 'house_parts', pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
+      drawSprite(ctx, 'house_parts', pick('roof'), t, x, -24 - 16 * fl);
+      this.houseDeco(ctx, x, -16, fl, 16, h, t);
+      return;
+    }
+    const P = HOUSE_LOOK[st] ?? HOUSE_LOOK.a, w = P.w, half = w / 2;
+    const top = -(P.base + fl * P.storey);
+    // Wände
+    ctx.fillStyle = P.wall; ctx.fillRect(x - half, top, w, -top);
+    ctx.fillStyle = P.trim;
+    if (st === 'b' || st === 'f') for (let yy = top + 2; yy < 0; yy += 4) for (let xx = -half + ((yy >> 2) & 1) * 3; xx < half - 1; xx += 6) ctx.fillRect(x + xx, yy, 4, 1);
+    if (st === 'c') { for (let xx = -half; xx <= half - 1; xx += 8) ctx.fillRect(x + xx, top, 1, -top); ctx.fillRect(x - half, top, w, 1); }
+    if (st === 'a') for (let xx = -half + 3; xx < half; xx += 5) ctx.fillRect(x + xx, top, 1, -top);
+    // Stockwerk-Kanten
+    ctx.fillStyle = P.trim;
+    for (let k = 0; k < fl; k++) ctx.fillRect(x - half - 1, -P.base - k * P.storey, w + 2, 1);
+    // Fenster: Erdgeschoss 1, jedes Stockwerk 2 (manchmal ein rundes)
+    const lit = (k: number) => !dark || ((h >>> (k + 3)) & 3) === 0;
+    const win = (wx: number, wy: number, k: number, round = false) => {
+      ctx.fillStyle = lit(k) ? (Math.sin(t * 0.7 + k + x) > 0.97 ? '#ffe0a0' : '#ffc46a') : '#2a2040';
+      if (round) { ctx.fillRect(x + wx, wy + 1, 4, 2); ctx.fillRect(x + wx + 1, wy, 2, 4); }
+      else ctx.fillRect(x + wx, wy, 4, 4);
+      ctx.fillStyle = P.trim; ctx.fillRect(x + wx + 1.5, wy, 1, 4);
+    };
+    win(st === 'e' ? -2 : -half + 4, -P.base + 3, 0);
+    for (let k = 0; k < fl; k++) {
+      const wy = -P.base - (k + 1) * P.storey + 3;
+      if (st === 'e') win(-2, wy, k + 1, ((h >>> k) & 3) === 0);
+      else { win(-half + 4, wy, k * 2 + 1, ((h >>> (k * 2)) & 7) === 0); win(half - 8, wy, k * 2 + 2); }
+    }
+    // Tür
+    ctx.fillStyle = '#1a1028'; ctx.fillRect(x + (st === 'e' ? -2 : 2), -7, 4, 7);
+    ctx.fillStyle = '#ffd76a'; ctx.fillRect(x + (st === 'e' ? 1 : 5), -4, 1, 1);
+    // Dach
+    ctx.fillStyle = P.roof;
+    if (st === 'd') {
+      ctx.beginPath(); ctx.ellipse(x, top, half + 4, P.roofH, 0, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#e8d0d8';
+      for (let k = 0; k < 4; k++) ctx.fillRect(x - half + 2 + ((h >>> (k * 3)) % (w - 2)), top - 2 - ((h >>> (k * 2)) % (P.roofH - 3)), 2, 2);
+    } else if (st === 'b' || st === 'f') {
+      ctx.fillRect(x - half - 2, top - P.roofH, w + 4, P.roofH);
+      ctx.fillStyle = P.trim; ctx.fillRect(x - half - 2, top - 1, w + 4, 1);
+      for (let xx = -half; xx < half; xx += 4) ctx.fillRect(x + xx, top - P.roofH - 2, 2, 2); // Zinnen
+    } else {
+      ctx.beginPath(); ctx.moveTo(x - half - 3, top); ctx.lineTo(x, top - P.roofH); ctx.lineTo(x + half + 3, top); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.moveTo(x, top - P.roofH); ctx.lineTo(x + half + 3, top); ctx.lineTo(x + half - 1, top); ctx.closePath(); ctx.fill();
+    }
+    this.houseDeco(ctx, x, -P.base, fl, P.storey, h, t, top - P.roofH, half);
+  }
+
+  /** Kleinkram an Häusern: Blumenkasten, Wäscheleine, Katze, Wetterfahne, Schild (fest je Haus). */
+  private houseDeco(ctx: CanvasRenderingContext2D, x: number, base: number, fl: number, storey: number, h: number, t: number, roofTop = base - fl * storey - 16, half = 12) {
+    const own = (k: string) => hasSheet('house_deco') && hasAnim('house_deco', k);
+    const put = (k: string, dx: number, dy: number, flip = false) => drawSprite(ctx, 'house_deco', k, t + (h % 13), x + dx, dy, { flip });
+    if ((h & 3) === 0 && fl > 0) { // Blumenkasten
+      const wy = base - storey + 7;
+      if (own('deco_flowerbox')) put('deco_flowerbox', -half + 7, wy - 3);
+      else { ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - half + 3, wy, 6, 2); ctx.fillStyle = ['#ff8ad8', '#ffd36a', '#8af0ff'][h % 3]; ctx.fillRect(x - half + 3, wy - 1, 1, 1); ctx.fillRect(x - half + 6, wy - 1, 1, 1); ctx.fillRect(x - half + 8, wy - 1, 1, 1); }
+    }
+    if (((h >>> 2) & 3) === 1 && fl >= 2) { // Wäscheleine zwischen zwei Stockwerken
+      const wy = base - storey * 1.5;
+      if (own('deco_laundry')) put('deco_laundry', half + 6, wy + 4);
+      else {
+        ctx.fillStyle = '#8a7a9a'; ctx.fillRect(x + half, wy, 8, 1);
+        const sw = Math.round(Math.sin(t * 2 + x) * 0.6);
+        ctx.fillStyle = '#c86a8a'; ctx.fillRect(x + half + 1 + sw, wy + 1, 2, 3);
+        ctx.fillStyle = '#6ab0d8'; ctx.fillRect(x + half + 5 + sw, wy + 1, 2, 2);
+      }
+    }
+    if (((h >>> 4) & 7) === 2) { // Katze auf dem Dach, wedelt mit dem Schwanz
+      if (own('deco_cat')) put('deco_cat', 5, roofTop + 2);
+      else {
+        const cy = roofTop + 3 + Math.round((half - 4) * 0.4);
+        ctx.fillStyle = '#1a1020'; ctx.fillRect(x + 4, cy - 2, 3, 2); ctx.fillRect(x + 4, cy - 3, 1, 1); ctx.fillRect(x + 6, cy - 3, 1, 1);
+        ctx.fillRect(x + 7 + Math.round(Math.sin(t * 3 + x)), cy - 3, 1, 2);
+        ctx.fillStyle = '#ffd76a'; ctx.fillRect(x + 5, cy - 2, 1, 1);
+      }
+    }
+    if (own('deco_ivy') && ((h >>> 12) & 3) === 0) put('deco_ivy', half - 5, -10, (h & 1) > 0); // Efeu an der Wand
+    if (own('deco_mailbox') && ((h >>> 14) & 3) === 1) put('deco_mailbox', half + 4, -8);
+    if (own('deco_pumpkin') && ((h >>> 16) & 7) === 2) put('deco_pumpkin', -half - 3, -8);
+    if (own('deco_lantern') && ((h >>> 18) & 3) === 3) put('deco_lantern', half + 3, -12);
+    if (own('deco_birdhouse') && fl >= 1 && ((h >>> 20) & 3) === 0) put('deco_birdhouse', -half - 4, base - storey * fl);
+    if (own('deco_antenna') && ((h >>> 22) & 3) === 1) { put('deco_antenna', -4, roofTop - 2); return; }
+    if (((h >>> 7) & 3) === 3) { // Wetterfahne
+      ctx.fillStyle = '#8a7a9a'; ctx.fillRect(x, roofTop - 5, 1, 5);
+      const d = Math.sin(t * 0.4 + x) > 0 ? 1 : -1;
+      ctx.fillStyle = '#c8a86a'; ctx.fillRect(d > 0 ? x + 1 : x - 3, roofTop - 5, 3, 1);
+    }
+    if (((h >>> 9) & 3) === 1) { // Schild an der Tür
+      if (own('deco_sign')) put('deco_sign', -half - 4, -8);
+      else { ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x - half - 4, -10, 5, 3); ctx.fillRect(x - half - 2, -7, 1, 7); }
+    }
+  }
+
+  /** Gesperrter Bauplatz: Pflöcke, Schloss-Schild und die Bedingung als kleine Schrift. */
+  private drawLockedPlot(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const t = this.g.time, x = p.x;
+    if (hasSheet('env') && hasAnim('env', 'plot')) drawSprite(ctx, 'env', 'plot', t, x, -16, { alpha: 0.45 });
+    else { ctx.fillStyle = 'rgba(90,70,110,0.5)'; ctx.fillRect(x - 14, -2, 28, 2); ctx.fillRect(x - 14, -8, 1, 8); ctx.fillRect(x + 13, -8, 1, 8); }
+    const bob = Math.round(Math.sin(t * 2 + x) * 0.6);
+    if (hasSheet('house_deco') && hasAnim('house_deco', 'lock_sign')) drawSprite(ctx, 'house_deco', 'lock_sign', t, x, -8 + bob);
+    else {
+      ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x, -10, 1, 10);
+      ctx.fillStyle = '#7a6a4a'; ctx.fillRect(x - 6, -20 + bob, 13, 10);
+      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x - 2, -16 + bob, 5, 4);
+      ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, -18.5 + bob, 3, 3);
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.font = '5px Silkscreen, monospace';
+    ctx.fillStyle = 'rgba(255,217,160,0.85)';
+    ctx.fillText(p.lockName ?? '', x, -30);
+    ctx.fillStyle = 'rgba(200,180,230,0.7)';
+    ctx.fillText('braucht: ' + (p.lockText ?? ''), x, -24);
+  }
+
+  /** Baugerüst, während ein Stockwerk aufgesetzt wird. */
+  private drawScaffold(ctx: CanvasRenderingContext2D, x: number, top: number, life: number) {
+    const a = Math.min(1, life * 2);
+    if (hasSheet('env') && hasAnim('env', 'build_scaffold')) { drawSprite(ctx, 'env', 'build_scaffold', this.g.time, x, top + 12, { alpha: a }); return; }
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#8a6a4a';
+    ctx.fillRect(x - 15, top - 4, 1, 16); ctx.fillRect(x + 14, top - 4, 1, 16);
+    ctx.fillRect(x - 15, top - 4, 30, 1); ctx.fillRect(x - 15, top + 4, 30, 1);
+    ctx.fillStyle = '#ffd76a';
+    const hx = x - 10 + ((this.g.time * 30) % 20);
+    ctx.fillRect(hx, top - 7 + Math.round(Math.abs(Math.sin(this.g.time * 12)) * -2), 2, 2);
+    ctx.globalAlpha = 1;
   }
 
   private drawGarden(ctx: CanvasRenderingContext2D, x: number) {
@@ -487,4 +673,20 @@ export class Village {
       }
     }
   }
+}
+
+/** Aussehen der Haus-Stile ohne Sprite: Breite, Höhen und Farben. */
+const HOUSE_LOOK: Record<string, { w: number; base: number; storey: number; roofH: number; wall: string; trim: string; roof: string }> = {
+  a: { w: 24, base: 14, storey: 11, roofH: 12, wall: '#3a2648', trim: '#2a1a38', roof: '#6a2a5a' },
+  b: { w: 26, base: 14, storey: 11, roofH: 4, wall: '#2a3048', trim: '#3a4262', roof: '#232740' },
+  c: { w: 24, base: 14, storey: 12, roofH: 11, wall: '#6a5a58', trim: '#2e1c1a', roof: '#7a2a32' },
+  d: { w: 22, base: 13, storey: 10, roofH: 9, wall: '#6a5a62', trim: '#4a3a46', roof: '#a02a4a' },
+  e: { w: 16, base: 15, storey: 12, roofH: 14, wall: '#2a3a3e', trim: '#1a2628', roof: '#2e5a5a' },
+  f: { w: 26, base: 14, storey: 11, roofH: 4, wall: '#34324a', trim: '#46445e', roof: '#26243a' },
+};
+
+function hashN(n: number): number {
+  let h = Math.imul(n + 1, 2654435761) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
 }
