@@ -52,6 +52,17 @@ Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wi
 - Umgebungs-Geräusche (`setAmbience`, ~4× pro Sekunde): Wind, Vögel, Grillen, Regen, Feuerknistern, Tropfen mit Echo, Brummen, Lava-Blubbern. Eigener Bus direkt am Master mit Regler „Umgebung“ (`kb-vol-amb`, Standard 50 %, gemischt ×0,32: leiser als Musik und Effekte). Hauptmenü spielt Nacht am Lagerfeuer.
 - Ideen dazu: Licht-Sprites `light_glow` statt Verläufen; Wasserfall-Rauschen und Leuchtfische am See; Regen tropft durch den Schacht; Rastplätze wachsen mit der Zeit (Hängematte, Zelt, Teekessel); Krümel setzen sich in Pausen an Rastplätze; Glühwürmchen im Dorf nur im Sommer/Jahreszeiten; Nebelschwaden am Boden bei Nebel-Wetter; Zonen-eigene Ambient-Klänge (Kristall-Klingeln, Geister-Hauchen); Kamera-Tiefe ändert Musik-Tonart.
 
+## Runde 9: Ruhmeshalle ausgebaut (fertig, v0.9.0)
+
+Wunsch der Person: „Ruhmeshalle gefällt mir gut, ausbauen/verschönern.“
+- Dorf (`world/village.ts`, `drawHall`, Aufbau `hallParts`): Halle wächst mit Einträgen (`HALL_STAGES` 4/8/12 in `data/fame.ts`): linker Flügel, rechter Flügel, Turm (Sprite `fame_wing`). Fahnenmasten mit Bannern der häufigsten Ehren (`fame_banner`), Statuen der drei Besten davor (`fame_statue` Gold/Bronze/Stein). Neuer Eintrag: Konfetti und Glanz an der Halle (`village.hallParty`, aus `rewards.fameToast`).
+- Fenster (`ui/fame.ts`): Halle mit Tapete und Teppich, Staub im Licht, Podest mit Statuen der Top 3 (Krümel-Form in Gold/Bronze/Stein auf `fame_pedestal`), Galerie mit Porträts im Lichtkegel (`fame_fx` spotlight) und Namensschild (`name_plate`).
+- Lebenslauf je Krümel (Klick auf Bild): Level, Blöcke seit der Ehrung, tiefster Abbau, Lieblings-Erz, Bosse, Läufe als Held, Taten nach Lauf. Daten in `FameEntry` (`blocks`, `deep`, `fav`, `log`, gezählt in `world/rewards.ts onBreak` über `fameDig`).
+- Umbenennen: `renameFame`/`displayName` (eigener Name `nick` im Eintrag, gilt überall über `game.nameOf`).
+- Vorbilder-Bonus: +1 % Schaden je Geehrtem, höchstens +10 % (`fameDmg`, Teil `fame` in `dmgParts`). Turbo: vor dem 1. Kernbruch 1–3 Einträge, kaum spürbar.
+- Kernbruch-Rückblick: Ehrungs-Szene (alle in diesem Lauf Geehrten verbeugen sich auf Sockeln, Konfetti; `honoredInRun`) und Vergleich mit dem Vorlauf (▲/▼ unter jeder Kachel).
+- Ideen dazu: Krümel auch außerhalb der Halle umbenennen (Klick auf Krümel); Rückblick als Bild speichern; Halle innen begehbar (eigene Szene mit laufenden Besuchern); Ehren-Fest im Dorf bei 10/25/50 Einträgen; Gedenktafel für Krümel, die ein Monster erwischt hat (Friedhof ↔ Halle); Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele; Porträt-Hintergrund nach Lieblings-Erz.
+
 ## Runde 9: Hauptmenü und Pack-Fenster (fertig, v0.9.0)
 
 - Hauptmenü (Wunsch der Person: „aktuell startet das Spiel direkt“): `src/ui/menu.ts` + `menu.css`. `main.ts` wartet nach `loadAssets()` auf `showMainMenu(save)` und startet erst dann. Szene im eigenen Canvas (Pixel-Größe ≈ 270 Szenen-Pixel hoch): Sterne, Sternschnuppe, Mond, Wolken, Berge und Dorf-Hügel in Parallaxe, Dorfplatz mit Häusern, Laterne, Lagerfeuer, schlafendem Krümel, spazierenden Krümeln, Glühwürmchen; darunter der aufgeschnittene Würfel mit drei grabenden Krümeln (Block bricht, Funken, wächst nach). Mit Ruhmeshalle-Einträgen steht die Ruhmeshalle am Dorfrand.
@@ -135,7 +146,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, Erfolgs-Vitrine auch als Dorf-Gebäude
 - Tiergarten: Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude mit Platz für mehr Tiere; Tier des Tages mit Extra-Bonus; saisonale Tiere; Babys wachsen nach einer Weile zu Großen heran; Lieblingsfutter je Art (doppelte Freundschaft); Helfer für die übrigen Tiere (Fuchs leuchtet dunkle Gänge aus, Frosch fängt Fledermäuse, Motte lockt XP-Kugeln an); Shiny-Vitrine; Tier-Fotoalbum
 - Reset/Freischalten: Budget-Regler für Automatiken (z. B. nur bis 50 % des Erzes ausgeben); Erinnerung auch für Dorf-Baupläne und Holz
-- Rückblick & Ruhmeshalle (Ideen aus Runde 8): Krümel umbenennen per Klick; Statuen der Ruhmeshalle draußen vor der Halle (Sprite `fame_statue` gibt es schon); Rückblick als Bild teilen/speichern; Vergleich mit dem Vorlauf (+/- je Zahl); Ruhmeshalle-Boni (kleiner Bonus je geehrtem Krümel, gedeckelt); Abschieds-Szene, wenn ein geehrter Krümel beim Kernbruch winkt; Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele
+- Rückblick & Ruhmeshalle (Ideen aus Runde 8, Rest nach Runde 9): Rückblick als Bild teilen/speichern; Krümel außerhalb der Halle umbenennen; Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele
 
 - Worker: Teamwork-Boni
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen

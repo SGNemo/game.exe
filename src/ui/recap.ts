@@ -117,6 +117,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   // Runde 9: Vergleich mit dem Lauf davor (+/- je Zahl)
   const prevR = (s.kern.hist || []).find(h => h.n === r.n - 1);
   const prevTiles = prevR ? new Map(tiles(prevR).map(tl => [tl.id, tl.value])) : null;
+  if (prevR) p.querySelector('.rc-sub')!.insertAdjacentHTML('beforeend', ` · <span class="rc-dim">▲▼ = Vergleich mit Lauf #${prevR.n}</span>`);
   for (const tl of tiles(r)) {
     const el = document.createElement('div');
     const rec = tl.rec && r.records.includes(tl.rec);
@@ -187,7 +188,7 @@ function deltaHtml(id: string, v: number, prev: number): string {
   const txt = id === 'time' ? `${v < prev ? '−' : '+'}${fmtShort(Math.abs(v - prev))}`
     : id === 'depth' ? `${v > prev ? '+' : '−'}${Math.round(Math.abs(v - prev))} m`
     : prev > 0 && Math.abs(pct) < 1000 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %` : `${v > prev ? '+' : '−'}${fmt(Math.abs(v - prev))}`;
-  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="Vergleich mit dem Lauf davor">${txt} zum Vorlauf</i>`;
+  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="Vergleich mit dem Lauf davor">${better ? "▲" : "▼"} ${txt}</i>`;
 }
 
 /** Ehrung: neue Einträge der Ruhmeshalle aus diesem Lauf als Statuen/Porträts, die sich verbeugen. */
@@ -204,6 +205,9 @@ function honorScene(s: GameState, run: number, slot: HTMLElement, fresh: boolean
     const c = krumelPic(e.kind, 5);
     c.style.animationDelay = `${i * 0.4}s`;
     el.appendChild(c);
+    // Sockel unter dem Geehrten (Sprite fame_pedestal vom Grafik-Thread)
+    const ped = why.includes('legende') ? 'legend' : why.some(w => w === 'boss' || w === 'grossmeister') ? 'gold' : why.some(w => w === 'meister' || w === 'kernbrecher') ? 'bronze' : 'stone';
+    if (hasAnim('fame_pedestal', ped)) { const pc = loopCanvas('fame_pedestal', ped, 4); pc.className = 'rc-ped'; el.appendChild(pc); }
     el.insertAdjacentHTML('beforeend', `<b>${esc(displayName(s, e.kind, e.slot))}</b>${why.map(w => `<small style="color:${FAME_REASONS[w].color}">${esc(FAME_REASONS[w].name)}</small>`).join('')}`);
     row.appendChild(el);
   });

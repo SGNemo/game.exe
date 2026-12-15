@@ -140,8 +140,9 @@
 .rc-confetti { position: absolute; inset: 0; pointer-events: none; }
 .rc-confetti i { position: absolute; top: -8px; width: 4px; height: 6px; animation: rc-conf 2.6s linear forwards; }
 @keyframes rc-conf { to { transform: translate(var(--dx, 0), 260px) rotate(540deg); opacity: 0; } }
-.rc-delta { display: block; font: 11px Silkscreen, monospace; opacity: 0; transition: opacity .4s; }
+.rc-delta { grid-column: 1 / -1; font: 11px Silkscreen, monospace; font-style: normal; opacity: 0; transition: opacity .4s; white-space: nowrap; }
 .rc-tile.in .rc-delta { opacity: 1; }
 .rc-delta.up { color: #7aff9a; }
 .rc-delta.down { color: #ff7a7a; }
 .rc-delta.same { color: var(--dim); }
+.rc-honoree .rc-ped { animation: none; margin-top: -10px; }
