@@ -1,5 +1,6 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
-import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, kernDepth, KERN_UPS, kernGain, phaseOf, PHASES } from '../data/progress';
+import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, kernDepth, KERN_BY_ID, KERN_UPS, kernGain, kernUpOpen, phaseOf, PHASES } from '../data/progress';
+import { bindMeisterSection, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
 import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
@@ -90,27 +91,36 @@ export function openKernMenu(game: Game): HTMLElement {
     ${chronicleHtml(s)}
     <h3>Kern-Baum <span style="color:#ff9a5a">· ${fmt(s.kern.shards)} Kernsplitter</span></h3>
     <p style="color:var(--dim)">Kern-Upgrades bleiben für immer. Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</p>
-    <div class="cards" id="kernups"></div>`);
-  const box = p.querySelector('#kernups')!;
+    <div class="cards" id="kernups"></div>
+    ${s.kern.count > 0 ? `<h3>Tiefer Kern <span style="color:#ff9ad8">· Stufe 2 des Kern-Baums</span> <span style="color:var(--dim)">· ab dem 3. Kernbruch</span></h3>
+    <div class="cards" id="kernups2"></div>` : ''}
+    ${meisterSectionHtml(game)}`);
+  const box = p.querySelector('#kernups')!, box2 = p.querySelector('#kernups2');
   for (const u of KERN_UPS) {
     const lvl = s.kern.ups[u.id] || 0;
     const max = u.max !== undefined && lvl >= u.max;
     const cost = u.cost(lvl);
+    const open = kernUpOpen(s, u);
+    const deep = !!u.needKern;
+    if (deep && !box2) continue;
     const el = document.createElement('div');
-    el.className = 'card r-legendary';
+    el.className = 'card r-legendary' + (deep ? ' k-deep' : '') + (open ? '' : ' k-locked');
+    const need = open ? '' : u.needKern && s.kern.count < u.needKern ? `ab dem ${u.needKern}. Kernbruch` : u.needUp ? `braucht ${KERN_BY_ID[u.needUp]?.name ?? ''}` : '';
     el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl + (u.max ? '/' + u.max : '') : ''}</span><span class="cn">${esc(u.name)}</span>
       <span class="ce">${esc(lvl ? u.effect(lvl) : u.effect(1))}${max || !lvl ? '' : ` → ${esc(u.effect(lvl + 1))}`}</span>
-      <button ${max || s.kern.shards < cost ? 'disabled' : ''}>${max ? 'MAX' : `${fmt(cost)} Kernsplitter`}</button>`;
+      ${need ? `<span class="ck-need">${esc(need)}</span>` : ''}
+      <button ${max || !open || s.kern.shards < cost ? 'disabled' : ''}>${max ? 'MAX' : `${fmt(cost)} Kernsplitter`}</button>`;
     el.querySelector('button')!.addEventListener('click', () => {
-      if (s.kern.shards < cost || max) return;
+      if (s.kern.shards < cost || max || !kernUpOpen(s, u)) return;
       s.kern.shards -= cost;
       s.kern.ups[u.id] = lvl + 1;
       sfx('relic');
       game.refreshStats();
       openKernMenu(game);
     });
-    box.appendChild(el);
+    (deep ? box2! : box).appendChild(el);
   }
+  bindMeisterSection(p);
   for (const el of p.querySelectorAll<HTMLElement>('span.al-tier')) {
     const l = Number(el.dataset.tier);
     if (hasAnim('auto_badge', 'idle')) {

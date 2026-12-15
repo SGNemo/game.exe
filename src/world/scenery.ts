@@ -104,6 +104,17 @@ export const CAVES: Biome[] = [
       { name: 'Aschehaufen', hang: ['stalactite'], floor: ['ash_pile', 'ash_pile', 'skull', 'ember_vent'], wall: [] },
       { name: 'Glutreste', hang: [], floor: ['ash_pile', 'bones_pile', 'ember_vent', 'lava_pool'], wall: ['gold_vein'] },
     ] },
+  // Runde 9 (Endgame): Kern-Schichten ab 200 m (nur Optik, Gestein bleibt Magma; Namen wie STRATA in data/endgame.ts)
+  { rock: 'magma', name: 'Glutmantel', id: 'kern', mid: 'kern', from: 200, tint: '255,90,60', tintA: 0.22, particle: 'ember', pColor: '255,170,90', amb: ['bubble', 'ember'], mood: [0.15, 0.05, 0.6],
+    themes: [
+      { name: 'Kernglut', hang: ['stalactite'], floor: ['core_vent', 'core_crystal', 'lava_pool'], wall: ['gold_vein'] },
+      { name: 'Herzkammer', hang: [], floor: ['core_crystal', 'core_crystal', 'core_vent'], wall: ['gold_vein'] },
+    ] },
+  { rock: 'magma', name: 'Die Leere', id: 'leere', mid: 'leere', from: 300, tint: '150,100,255', tintA: 0.2, particle: 'glint', pColor: '200,170,255', amb: ['firefly', 'mist'], mood: [0.7, 0.45, 1.1],
+    themes: [
+      { name: 'Sternenstaub', hang: [], floor: ['void_shard', 'void_rift', 'star_shard'], wall: [] },
+      { name: 'Stille', hang: [], floor: ['void_rift', 'void_shard'], wall: [] },
+    ] },
 ];
 
 /**
@@ -166,6 +177,8 @@ const MOOD: Record<string, [number, number, number]> = {
   see: [0.45, 0.3, 1.05], hardstone: [0.4, 0.12, 1.15], eis: [0.65, 0.2, 1.2], obsidian: [0.3, 0.1, 0.8], riss: [0.5, 0.35, 1.1],
   magma: [0.1, 0, 0.6], asche: [0.2, 0.05, 0.7],
 };
+// Runde 9: Kern-Deko leuchtet
+const KERN_GLOW: Record<string, [string, number]> = { core_crystal: ['255,120,80', 11], core_vent: ['255,150,60', 12], void_rift: ['180,120,255', 13], void_shard: ['200,170,255', 9] };
 export function caveMood(b: Biome): [number, number, number] { return b.mood ?? MOOD[b.id] ?? [0.1, 0, 1]; }
 
 /** Die 6 Zonen: jeweils die erste Höhlen-Art ihres Gesteins (Namen wie ZONES in data/zones.ts). */
@@ -175,11 +188,18 @@ const BY_ROCK: Record<string, number> = Object.fromEntries(BIOMES.map((b, i) => 
 export function biomeIndex(depth: number): number { return BY_ROCK[oreAt(depth)] ?? 0; }
 export function biomeAt(depth: number): Biome { return BIOMES[biomeIndex(depth)]; }
 
-/** Ab hier wechseln sich Magmakammer und Aschefeld endlos ab (alle 40 m). */
+/** Ab hier wechseln sich Magmakammer und Aschefeld ab (alle 40 m). */
 const LATE_FROM = 130, LATE_STEP = 40;
-/** Höhlen-Art (0..11) einer Tiefe. Wächst mit der Tiefe; ganz unten wechseln sich die letzten beiden ab. */
+/** Index der Magmakammer (danach Aschefeld); Runde 9: dahinter die Kern-Schichten Glutmantel und Leere. */
+export const LATE_CAVE = CAVES.findIndex(c => c.id === 'magma');
+const KERN_CAVE = CAVES.findIndex(c => c.id === 'kern');
+/** Runde 9: ab 200 m Glutmantel, ab 300 m wechseln Leere und Glutmantel alle 50 m (Leere zuerst). */
+const KERN_FROM = 200, VOID_FROM = 300, VOID_STEP = 50;
+/** Höhlen-Art einer Tiefe. Wächst mit der Tiefe; unten wechseln sich je zwei ab. */
 export function caveIndex(depth: number): number {
-  if (depth >= LATE_FROM) return CAVES.length - 2 + (Math.floor((depth - LATE_FROM) / LATE_STEP) & 1);
+  if (depth >= VOID_FROM) return KERN_CAVE + 1 - (Math.floor((depth - VOID_FROM) / VOID_STEP) & 1);
+  if (depth >= KERN_FROM) return KERN_CAVE;
+  if (depth >= LATE_FROM) return LATE_CAVE + (Math.floor((depth - LATE_FROM) / LATE_STEP) & 1);
   let i = 0;
   while (i + 1 < CAVES.length && depth >= CAVES[i + 1].from) i++;
   return i;
@@ -192,6 +212,7 @@ const GLOW: Record<string, [string, number]> = {
   crystal_small: ['189,107,255', 9], gems_teal: ['63,240,220', 9], gems_pink: ['255,79,180', 9], crystal_big: ['150,200,255', 11],
   crystal_cluster: ['170,140,255', 11], glowworms: ['196,255,248', 10], gold_vein: ['255,208,77', 9], coin_pile: ['255,208,77', 10], chest_old: ['255,190,80', 9], idol: ['255,208,77', 8], clover_glow: ['120,255,140', 10], geode: ['200,120,255', 10],
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
+  ...KERN_GLOW,
   giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
 
@@ -281,7 +302,7 @@ export class Scenery {
     const cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
     if (g.s.village.cave === undefined) g.s.village.cave = cave;
     if (cave !== g.s.village.cave) {
-      if (cave > g.s.village.cave || cave >= CAVES.length - 2) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
+      if (cave > g.s.village.cave || cave >= LATE_CAVE) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
       g.s.village.cave = cave;
     }
     this.wonders.update(dt);

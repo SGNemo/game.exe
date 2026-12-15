@@ -4,7 +4,8 @@ import { noteMoment } from '../data/recap';
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import type { Payout } from '../data/luck';
-import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, rollReels, slotShards, spinCost, type Prize, type Sym } from '../data/plinko';
+import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, prizeFor4, rollReels, rollSym4, slotShards, spinCost, VIER_KERN, VIER_PACKS, type Prize, type Sym, type Sym4 } from '../data/plinko';
+import { meister } from '../data/endgame';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { currentPackCost } from '../stats';
@@ -37,7 +38,7 @@ const rnd = Math.random;
 
 export const SLOT_W = 64, SLOT_H = 48;
 
-interface Spin { reels: Sym[]; stops: number[]; t: number; done: boolean; show: number; paid: boolean; tier: number; label: string; manual: boolean }
+interface Spin { reels: Sym[]; stops: number[]; t: number; done: boolean; show: number; paid: boolean; tier: number; label: string; manual: boolean; /** Runde 9: vierte Walze (null = nicht gebaut) */ r4: Sym4 | null }
 
 export class PlinkoExtras {
   hot: number[] = [];
@@ -193,12 +194,19 @@ export class PlinkoExtras {
     return true;
   }
   spinCost() { return spinCost(this.g.s.oreRate); }
+  /** Runde 9: vierte Walze (Kern-Upgrade). */
+  reel4On(): boolean { return (this.g.s.kern?.ups?.k_reel4 || 0) > 0; }
+  private lastR4: Sym4 = 'crown';
 
   private startSpin(manual: boolean) {
     const reels = rollReels(this.ps.slotLuck);
     // Spannung: wenn die ersten zwei gleich sind, dreht die dritte Walze länger
     const tense = reels[0] === reels[1];
-    this.spin = { reels, stops: [0.8, 1.3, tense ? 2.6 : 1.8], t: 0, done: false, show: 0, paid: false, tier: 0, label: '', manual };
+    const stops = [0.8, 1.3, tense ? 2.6 : 1.8];
+    // Runde 9: vierte Walze dreht als letzte (bei einem Drilling extra lang: Krone = Vierling?)
+    const r4 = this.reel4On() ? rollSym4() : null;
+    if (r4) stops.push(stops[2] + (reels[0] === reels[1] && reels[1] === reels[2] ? 1.6 : 0.7));
+    this.spin = { reels, stops, t: 0, done: false, show: 0, paid: false, tier: 0, label: '', manual, r4 };
     this.g.s.gamble.spins++;
     sfx('click', 1.4);
   }
@@ -279,6 +287,20 @@ export class PlinkoExtras {
     return '';
   }
 
+  /** Runde 9: Vierling (Drilling + Krone): Packs, Kernsplitter, Schriftzug. Der Drillings-Gewinn selbst kommt ×VIER_MULT dazu. */
+  private payVier(sym: Sym): string {
+    const g = this.g, s = g.s, m = meister(s);
+    m.vier++;
+    s.packs += VIER_PACKS;
+    g.emitPack();
+    const kern = s.kern.count > 0 ? VIER_KERN : 0;
+    if (kern) { s.kern.shards += kern; s.kern.total += kern; }
+    noteMoment(s, 'vier', 'Vierling!', 40, '#ffe066');
+    const sub = `+${VIER_PACKS} Booster-Pack${kern ? ` · +${kern} Kernsplitter` : ''} · Drillings-Gewinn ×4`;
+    g.banner = { text: sym === 'seven' ? 'MEGA-JACKPOT 7777!' : 'VIERLING!', sub, life: 4, color: '#ffe066' };
+    return 'VIERLING';
+  }
+
   startFever(secs: number, mult: number) {
     this.fever = Math.max(this.fever, secs);
     this.feverMax = Math.max(this.fever, 1);
@@ -316,23 +338,35 @@ export class PlinkoExtras {
     if (sp) {
       const before = sp.t;
       sp.t += dt;
-      for (let i = 0; i < 3; i++) if (before < sp.stops[i] && sp.t >= sp.stops[i]) sfx('tick', 0.6 + i * 0.25);
+      for (let i = 0; i < sp.stops.length; i++) if (before < sp.stops[i] && sp.t >= sp.stops[i]) sfx('tick', 0.6 + i * 0.25);
       if (!sp.done && sp.t > 0.1 && Math.floor(sp.t * 14) !== Math.floor(before * 14)) sfx('tick', 1.6);
-      if (!sp.done && sp.t >= sp.stops[2]) {
+      if (!sp.done && sp.t >= sp.stops[sp.stops.length - 1]) {
         sp.done = true;
         this.lastReels = sp.reels;
-        const { prize, tier } = prizeFor(sp.reels);
+        let { prize, tier } = prizeFor(sp.reels) as { prize: Prize; tier: number };
+        let mul = this.ps.slotPay, vier = false, extra = '';
+        if (sp.r4) {
+          // Runde 9: Bonus-Walze
+          this.lastR4 = sp.r4;
+          const r = prizeFor4(sp.reels, sp.r4);
+          prize = r.prize; tier = r.tier; mul *= r.mul; vier = r.vier;
+          if (r.free && s.gamble.tokens < MAX_TOKENS) { s.gamble.tokens++; extra = ' · Freispiel!'; }
+          else if (r.mul > 1 && !vier && tier > 0) extra = ` · ×${r.mul}`;
+        }
         sp.tier = tier;
         // Runde 7: selbst gedrehte, zählbare Gewinne -> Doppelt oder nichts anbieten
-        const pp = sp.manual && g.luck.donOn() && !g.luck.offer ? this.toPayout(prize) : null;
+        const pp = sp.manual && !vier && g.luck.donOn() && !g.luck.offer ? this.toPayout(prize, mul) : null;
         if (pp) { g.luck.offerDon(pp, 'slot', this.slotPos()); sp.label = 'Doppelt oder nichts?'; }
-        else sp.label = this.pay(prize);
-        s.gamble.best = Math.max(s.gamble.best, tier);
+        else sp.label = this.pay(prize, mul) + extra;
+        if (vier) sp.label = this.payVier(sp.reels[0]) + ' · ' + sp.label;
+        s.gamble.best = Math.max(s.gamble.best, Math.min(3, tier));
         const [x, y] = this.slotPos();
-        if (tier === 3) { sfx('legendary'); g.shake = Math.max(g.shake, 8); g.confetti(x, y - 20, 80); g.boom(x, y - 10, 30, 1.2); }
+        if (tier === 4) { sfx('legendary'); sfx('holo'); g.shake = Math.max(g.shake, 10); g.confetti(x, y - 20, 120); g.boom(x, y - 10, 40, 1.4); }
+        else if (tier === 3) { sfx('legendary'); g.shake = Math.max(g.shake, 8); g.confetti(x, y - 20, 80); g.boom(x, y - 10, 30, 1.2); }
         else if (tier === 2) { sfx('epic'); g.shake = Math.max(g.shake, 4); g.confetti(x, y - 20, 40); g.flash(x, y, '#fff2c8', 30); }
         else if (tier === 1) { sfx('win'); g.sparkle(x, y - 10, 12); }
-        if (tier >= 2 && prize.kind !== 'jackpot') g.banner = { text: 'DRILLING!', sub: sp.label, life: 2.6, color: SYM_COLOR[sp.reels[0]] };
+        if (vier) { /* Schriftzug kommt aus payVier */ }
+        else if (tier >= 2 && prize.kind !== 'jackpot') g.banner = { text: 'DRILLING!', sub: sp.label, life: 2.6, color: SYM_COLOR[sp.reels[0]] };
         g.float(x, y - SLOT_H / 2 - 8, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#ffffff' : '#8a86a0', tier >= 2 ? 10 : 7);
       }
       if (sp.done) {
@@ -508,6 +542,7 @@ export class PlinkoExtras {
         ctx.strokeRect(rx - 0.5, ry - rh / 2 - 0.5, rw + 1, rh + 1);
       }
     }
+    if (this.reel4On()) this.renderReel4(ctx, t, x0 - 24, y0, art ? rh : 16); // links am Automaten (rechts sitzt der Hebel, dahinter das Brett)
     // Münzen und Preis
     const s = this.g.s;
     ctx.font = '6px Silkscreen, monospace';
@@ -529,6 +564,54 @@ export class PlinkoExtras {
       const x = c.x + (cx - c.x) * e, y = c.y + (cy - c.y) * e - Math.sin(c.t * Math.PI) * 30;
       ctx.fillStyle = '#ffe066';
       ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+    }
+  }
+
+  /** Runde 9: vierte Walze als Anbau rechts neben dem Hebel (Sprite slot_reel4, sonst gezeichnet). */
+  private renderReel4(ctx: CanvasRenderingContext2D, t: number, bx: number, y0: number, rh: number) {
+    const sp = this.spin;
+    const w = 22, cx = bx + w / 2, wy = y0 + 21;
+    const win = !!(sp?.done && sp.r4 && sp.r4 !== 'blank' && sp.tier > 0);
+    if (hasSheet('slot_reel4')) drawSprite(ctx, 'slot_reel4', win ? 'win' : sp && !sp.done ? 'spin' : 'idle', t, cx, y0 + SLOT_H / 2);
+    else {
+      ctx.fillStyle = '#2a1a44'; ctx.fillRect(bx, y0 + 6, w, SLOT_H - 12);
+      ctx.fillStyle = win ? '#ffe066' : '#6a3fa8'; ctx.fillRect(bx, y0 + 6, w, 2); ctx.fillRect(bx, y0 + SLOT_H - 8, w, 2);
+      ctx.fillStyle = '#efe8ff'; ctx.fillRect(cx - 7, wy - rh / 2, 14, rh);
+    }
+    // mit Grafik: Fenster innen 12x14 (Symbole 12x12)
+    const ww = hasSheet('slot_reel4') ? 12 : 14, wh = hasSheet('slot_reel4') ? 14 : rh;
+    rh = wh;
+    let sym: Sym4 = this.lastR4, off = 0;
+    const stop = sp?.stops[3];
+    if (sp && sp.r4 && stop !== undefined && sp.t < stop) {
+      const v = sp.t * 18 + 1.7;
+      sym = SYMS4_ORDER[Math.floor(v) % SYMS4_ORDER.length];
+      off = (v % 1) * rh - rh / 2;
+    } else if (sp?.r4) sym = sp.r4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - ww / 2, wy - rh / 2, ww, rh);
+    ctx.clip();
+    this.drawSym4(ctx, sym, cx, wy + off, t);
+    ctx.restore();
+    if (win && Math.floor(t * 6) % 2 === 0) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1; ctx.strokeRect(cx - ww / 2 - 0.5, wy - rh / 2 - 0.5, ww + 1, rh + 1); }
+  }
+  private drawSym4(ctx: CanvasRenderingContext2D, sym: Sym4, x: number, y: number, t: number) {
+    if (hasAnim('slot_symbols', sym)) { drawSprite(ctx, 'slot_symbols', sym, t, x, y, { smooth: true }); return; }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '7px Silkscreen, monospace';
+    switch (sym) {
+      case 'blank': ctx.fillStyle = '#b8b0cc'; ctx.fillRect(x - 3, y, 6, 1); break;
+      case 'x2': ctx.fillStyle = '#5adcff'; ctx.fillText('×2', x, y); break;
+      case 'x3': ctx.fillStyle = '#ff5ad8'; ctx.fillText('×3', x, y); break;
+      case 'free': ctx.fillStyle = '#7dff9a'; ctx.font = '5px Silkscreen, monospace'; ctx.fillText('FREI', x, y); break;
+      case 'crown':
+        ctx.fillStyle = '#ffd25a';
+        ctx.fillRect(x - 4, y, 9, 3);
+        ctx.fillRect(x - 4, y - 3, 1, 3); ctx.fillRect(x, y - 4, 1, 4); ctx.fillRect(x + 4, y - 3, 1, 3);
+        ctx.fillStyle = '#ff5f6d'; ctx.fillRect(x, y + 1, 1, 1);
+        break;
     }
   }
 
@@ -561,3 +644,4 @@ export class PlinkoExtras {
 }
 
 const SYMS_ORDER: Sym[] = ['seven', 'ore', 'clover', 'ball', 'star', 'shard', 'ore', 'ball'];
+const SYMS4_ORDER: Sym4[] = ['blank', 'x2', 'crown', 'blank', 'x3', 'free', 'blank', 'x2'];

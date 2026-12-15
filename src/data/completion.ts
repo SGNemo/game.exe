@@ -9,6 +9,7 @@ import { RELICS } from './treasure';
 import { ANIMALS, friendLevel, friendPoints } from './zoo';
 import { ACHIEVEMENTS } from './achievements';
 import { GOALS } from './expedition';
+import { SEALS } from './endgame';
 
 export interface CompletionPart {
   id: string;
@@ -53,6 +54,8 @@ export const COMPLETION_PARTS: CompletionPart[] = [
     prog: s => clamp01(Object.keys(s.ach || {}).length / (ACHIEVEMENTS.length * COMPLETE.achShare)) },
   { id: 'expedition', name: 'Expedition', weight: 0.5, goal: `alle ${GOALS.length} Expeditions-Ziele je ${COMPLETE.goals}-mal entdeckt`,
     prog: s => avg(GOALS.map(g => clamp01((s.expLog?.[g.id] || 0) / COMPLETE.goals))) },
+  { id: 'meister', name: 'Meister-Siegel', weight: 1, goal: `alle ${SEALS.length} Meister-Siegel`,
+    prog: s => clamp01(Object.keys(s.meister?.seals || {}).length / SEALS.length) },
   { id: 'level', name: 'Spieler-Level', weight: 1, goal: `Level ${COMPLETE.playerLevel}`, prog: s => clamp01((s.xp?.lvl ?? 1) / COMPLETE.playerLevel) },
 ];
 

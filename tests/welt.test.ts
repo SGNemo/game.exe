@@ -48,11 +48,11 @@ describe('Szenerie', () => {
     expect(biomeAt(200).name).toBe('Magmakammer');
     for (let d = 1; d < 300; d++) expect(biomeIndex(d)).toBeGreaterThanOrEqual(biomeIndex(d - 1));
   });
-  it('12 Höhlen-Arten: zwei je Zone, passend zum Gestein, ganz unten im Wechsel', () => {
-    expect(CAVES.length).toBe(12);
+  it('12 Höhlen-Arten (+2 Kern-Schichten ab 200 m): zwei je Zone, passend zum Gestein, ganz unten im Wechsel', () => {
+    expect(CAVES.length).toBe(14);
     expect(BIOMES.length).toBe(6);
-    expect(new Set(CAVES.map(c => c.name)).size).toBe(12);
-    for (const b of BIOMES) expect(CAVES.filter(c => c.rock === b.rock).length).toBe(2);
+    expect(new Set(CAVES.map(c => c.name)).size).toBe(14);
+    for (const b of BIOMES) expect(CAVES.filter(c => c.rock === b.rock).length).toBe(b.rock === 'magma' ? 4 : 2);
     // die Höhlen-Art gehört immer zur Zone der Tiefe (Gestein und Zonen-Erz bleiben, nur die Optik wechselt)
     for (let d = 0; d < 400; d++) expect(caveAt(d).rock).toBe(biomeAt(d).rock);
     for (let d = 1; d < 130; d++) expect(caveIndex(d)).toBeGreaterThanOrEqual(caveIndex(d - 1));
@@ -61,7 +61,12 @@ describe('Szenerie', () => {
     expect(caveAt(6).name).toBe('Pilzgarten');
     expect(caveAt(140).name).toBe('Magmakammer');
     expect(caveAt(180).name).toBe('Aschefeld');
-    expect(caveAt(220).name).toBe('Magmakammer');
+    expect(caveAt(195).name).toBe('Aschefeld');
+    // Runde 9: Kern-Schichten
+    expect(caveAt(220).name).toBe('Glutmantel');
+    expect(caveAt(310).name).toBe('Die Leere');
+    expect(caveAt(360).name).toBe('Glutmantel');
+    expect(caveAt(410).name).toBe('Die Leere');
   });
   it('Deko sitzt nur an Decke, Boden oder Wand und ist fest', () => {
     const solid = (_x: number, y: number) => y === 5 || y === 0;

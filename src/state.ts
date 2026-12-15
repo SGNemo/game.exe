@@ -18,6 +18,7 @@ import { newNameSeed } from './data/names';
 import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
+import type { MeisterState } from './data/endgame';
 import { newCurio, readCurio, type CurioState } from './data/curios';
 
 export interface GameState {
@@ -75,6 +76,8 @@ export interface GameState {
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
   chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
   daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
+  /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
+  meister?: MeisterState;
   curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }

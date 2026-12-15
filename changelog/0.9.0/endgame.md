@@ -1,0 +1,11 @@
+# Endgame: Tiefer Kern, Tiefbrett und vierte Walze
+- Nach dem 3. Kernbruch wächst der Kern-Baum: „Tiefer Kern“ ist eine zweite Stufe mit neuen, starken Kern-Upgrades.
+- Neu im Tiefen Kern: das Tiefbrett, ein zweites Nagelbrett unter dem ersten. Das schwache Mittel-Fach oben wird zur Falltür, und die Kugeln fallen hinunter ins Tiefbrett.
+- Im Tiefbrett hängen große Glocken statt Nägeln. Jeder Treffer klingt einen Ton und macht die Kugel etwas wertvoller. Unten warten Preis-Fächer: Erz, Münzen für den Glücksautomaten, Rubbellose und in der Mitte das Glocken-Fach.
+- Trifft das Glocken-Fach oft genug, kommt der Glockenschlag: ein Goldregen aus vielen Kugeln fällt oben ins Nagelbrett.
+- „Breite Falltür“ lässt mehr Mittel-Fächer ins Tiefbrett fallen, „Glockengießer“ bringt den Glockenschlag schneller und mit mehr Kugeln.
+- „Tiefen-Echo“ lässt den Rückenwind nach einem Kernbruch weiter reichen: bis zu 80 % der Rekordtiefe statt bis zur Hälfte.
+- Ab dem 5. Kernbruch: die vierte Walze am Glücksautomaten. Sie zeigt ×2, ×3, ein Freispiel oder ganz selten die Krone. Die Krone ist ein Joker: aus einem Paar wird ein Drilling, aus einem Drilling ein Vierling mit Pack, Kernsplittern und vierfachem Gewinn.
+- Meister-Siegel ab dem 2. Kernbruch: 24 lange Ziele über viele Läufe, zum Beispiel 600 m Tiefe, 30 Kernbrüche, 10.000 Kugeln im Tiefbrett oder zehn Vierlinge. Jedes Siegel gibt Kernsplitter und für immer 3 % mehr Kernsplitter.
+- Kern-Schichten ab 200 m: Glutmantel, Sternenader, Die Leere, Urfeuer, Weltenherz und Jenseits. Jede wird beim ersten Mal groß angekündigt.
+- Ab 200 m sieht die Höhle anders aus: glühender Glutmantel, ab 300 m wechselt er sich mit der violetten, sternenklaren Leere ab.

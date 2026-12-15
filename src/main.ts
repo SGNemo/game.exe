@@ -3,6 +3,7 @@ import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockA
 import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
+import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';

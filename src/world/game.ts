@@ -8,7 +8,7 @@ import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { buyCheapestKern, kernStats } from '../data/progress';
+import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
@@ -29,6 +29,8 @@ import { FX, fxN } from './fx';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
+import { DeepBoard } from './deepboard';
+import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
 import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
@@ -217,6 +219,8 @@ export class Game {
   px: PlinkoExtras = new PlinkoExtras(this);
   /** Runde 7: Rubbellose und Doppelt oder nichts */
   luck: LuckSystem = new LuckSystem(this);
+  /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
+  deep: DeepBoard = new DeepBoard(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
   scenery: Scenery = new Scenery(this);
   /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
@@ -316,6 +320,7 @@ export class Game {
     // Erz-Rate des alten Laufs vergessen (sonst zahlen Ziele, Automat und Zinsen im neuen Lauf mit alter Rate)
     this.rateAcc.ore = 0; this.rateAcc.shards = 0; this.rateAcc.t = 0;
     this.px.resetRun();
+    this.deep.balls = []; this.deep.charge = 0;
     this.luck.resetRun();
     this.bombs = [];
     this.monsters.reset();
@@ -408,13 +413,16 @@ export class Game {
     this.binW = bw / this.binCount;
     this.bins = Array.from({ length: this.binCount }, (_, i) => binBase(i, this.binCount));
     if (this.binFlash.length !== this.binCount) this.binFlash = new Array(this.binCount).fill(0);
+    this.deep.layout();
   }
+  /** Unterkante der Plinko-Bretter (mit Tiefbrett tiefer). */
+  boardBottom() { return this.deep.on ? this.deep.bottom + 12 : this.binTop + BIN_H; }
 
   bounds() {
     const f = this.field;
     // links und rechts Platz fürs Dorf, oben für Häuser und Himmel, unten für den Einwerfen-Knopf
     const vw = Math.max(ENV_W, this.villageHalf - f.width / 2 + 20);
-    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70 - CAM_SKY, y1: this.binTop + BIN_H + 110 };
+    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70 - CAM_SKY, y1: this.boardBottom() + 110 };
   }
   /** Freier Kamera-Bereich: so weit darf man über die Spielwelt hinaus schauen, ohne dass die Kamera zurückfedert. */
   private looseBounds() {
@@ -532,7 +540,7 @@ export class Game {
     let x0: number, x1: number, y0: number, y1: number;
     if (which === 'village') { x0 = -Math.max(180, Math.min(this.villageHalf, f.width * 0.45)); x1 = -x0; y0 = GROUND_Y - SKY - 60; y1 = 2 * BLOCK; }
     else if (which === 'field') { x0 = f.left - 8; x1 = f.left + f.width + 8; y0 = GROUND_Y - 16; y1 = f.height + 8; }
-    else { x0 = this.boardLeft - 8; x1 = this.boardRight + 8; y0 = this.boardTop - 44; y1 = this.binTop + BIN_H + 60; }
+    else { x0 = this.boardLeft - 8; x1 = this.boardRight + 8; y0 = this.boardTop - 44; y1 = this.boardBottom() + 60; }
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
@@ -1863,7 +1871,7 @@ export class Game {
    * heiße Fächer, Rand ...). Über ×PLINKO_SOFT (ohne „Bessere Fächer“) wächst der Gewinn nur noch langsam,
    * sonst explodiert die Wirtschaft (Simulation: ×500.000 pro Kugel). Große Treffer fühlen sich trotzdem groß an.
    */
-  private capPlinko(b: Ball, gain: number): number {
+  capPlinko(b: Ball, gain: number): number {
     const base = (b.v0 ?? b.value) * this.st.binMult;
     if (base <= 0) return gain;
     const m = gain / base;
@@ -1873,6 +1881,8 @@ export class Game {
   private land(b: Ball): boolean {
     const st = this.st;
     const bin = clamp(Math.floor((b.x - this.boardLeft) / this.binW), 0, this.binCount - 1);
+    // Runde 9: Falltür ins Tiefbrett (statt des mageren Mittel-Fachs)
+    if (this.deep.isTrap(bin)) { this.binFlash[bin] = 1; this.deep.take(b); return true; }
     let mult = this.binMult(bin);
     if (b.kind === 'bomb') {
       mult += (bin > 0 ? this.binMult(bin - 1) : 0) + (bin < this.binCount - 1 ? this.binMult(bin + 1) : 0);
@@ -2160,6 +2170,15 @@ export class Game {
         this.unlockQueue.push(u);
         this.emit('unlock', u.id);
       }
+      // Runde 9: Endgame – Kern-Schichten, schnellster Lauf, Meister-Siegel
+      const st = checkStrata(this.s);
+      if (st) { this.splash = { label: 'Neue Kern-Schicht', text: st.name, sub: `${st.depth} m · ${st.text}`, color: st.color, life: 3.6, max: 3.6 }; sfx('ultra'); }
+      if (canKernbruch(this.s)) noteKernReached(this.s);
+      for (const d of claimSeals(this.s)) {
+        this.banner = { text: 'Meister-Siegel: ' + d.name, sub: `${d.text} · +${d.shards} Kernsplitter`, life: 3.6, color: '#ffd25a' };
+        this.confetti(0, -BLOCK * 3, 40);
+        sfx('ultra');
+      }
     }
     if (changed) this.refreshStats();
     if (this.unlockQueue.length) {
@@ -2293,6 +2312,7 @@ export class Game {
     // Kugeln: bei groben Schritten (Turbo-Sim) in Teilschritten von höchstens 1/30 s, sonst fliegen sie durch die Nägel
     { const n = Math.max(1, Math.ceil(dt * 30 - 1e-9)); for (let i = 0; i < n; i++) this.updateBalls(dt / n); }
     this.px.update(dt);
+    this.deep.update(dt);
     this.luck.update(dt);
 
     if (!this.headless) for (const p of this.parts) {
@@ -2402,6 +2422,7 @@ export class Game {
     this.zones.render(ctx);
     this.stories.render(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
+    this.deep.render(ctx, this.time);
 
     for (const k of this.krumel) {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
@@ -2918,6 +2939,7 @@ export class Game {
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
     for (const b of this.balls) light(b.x, b.y, 12, 0.6);
     for (const [x, y, r, a] of this.px.lights()) light(x, y, r, a);
+    for (const [x, y, r, a] of this.deep.lights()) light(x, y, r, a);
     for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));
     light(0, (this.boardTop + this.binTop) / 2, Math.max(120, (this.boardRight - this.boardLeft) * 0.6), 0.6);
     for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));
@@ -3286,6 +3308,7 @@ export class Game {
     this.px.renderBins(ctx, t);
     this.px.renderFever(ctx, t);
     this.px.renderSlot(ctx, t);
+    this.deep.renderTraps(ctx, t);
     // Schweif in der Farbe der Kugel: drei kleiner werdende Pixel-Quadrate gegen die Flugrichtung
     const segs = this.fxLean ? 2 : 3;
     ctx.globalCompositeOperation = 'lighter';
