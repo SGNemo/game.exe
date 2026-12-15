@@ -31,7 +31,7 @@ export interface ChallengeDef {
 export const CHALLENGES: ChallengeDef[] = [
   { id: 'trupp', name: 'Kleiner Trupp', rule: 'Höchstens 3 normale Krümel und keine Spezial-Krümel.', krumelCap: 3, specialCap: 0 },
   { id: 'stein', name: 'Steinhart', rule: 'Alle Blöcke sind steinhart: Krümel machen nur ein Fünfzigstel Schaden.', dmgMult: 1 / 50 },
-  { id: 'mager', name: 'Magere Adern', rule: 'Jeder Block bringt nur ein Hundertstel Erz.', oreMult: 0.01 },
+  { id: 'mager', name: 'Magere Adern', rule: 'Jeder Block bringt nur ein Zehntausendstel Erz.', oreMult: 0.0001 },
   { id: 'brett', name: 'Nacktes Brett', rule: 'Kein Nagelbrett-Ausbau und kein Glücksspiel-Laden. Das Brett bleibt, wie es ist.', lockGroups: ['Nagelbrett', 'Glücksspiel'] },
   { id: 'zelt', name: 'Zeltlager', rule: 'Kein Dorf: keine Häuser und keine Gebäude in diesem Lauf.', lockGroups: ['Dorf'] },
   { id: 'hand', name: 'Handarbeit', rule: 'Alle Automatiken und der Vorarbeiter machen Pause. Du kaufst alles selbst.', noAuto: true },
