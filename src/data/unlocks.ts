@@ -19,6 +19,11 @@ const lv = (s: GameState, id: string) => s.upgrades?.[id] || 0;
 /** Schon nach dem ersten Kernbruch? Dann ist alles Frühe ohnehin freigeschaltet. */
 const kern = (s: GameState) => (s.kern?.count || 0) > 0;
 const depth = (s: GameState) => s.totals.maxDepth || 0;
+const plv = (s: GameState) => s.xp?.lvl ?? 1;
+/** Runde 6 (Wunsch der Person): Dorf und Erfolge deutlich später. */
+export const DORF_LEVEL = 4;
+export const DORF_KRUMEL = 8;
+export const ERFOLGE_DEPTH = 45;
 
 /**
  * Runde 5 "Ranführen": Das Spiel startet ohne Haus, ohne Krümel und ohne Bewohner, nur mit Erz für genau
@@ -33,9 +38,9 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'feld', name: 'Feld-Upgrades', text: 'Mehr Erzadern, reichere Blöcke und ein größeres Feld.',
     when: s => s.totals.layers >= 1 || kern(s) },
   { id: 'dorf', name: 'Dorf', text: 'Deine Krümel sind müde. Baue das erste Haus: ausgeschlafene Krümel arbeiten länger.',
-    when: s => (lv(s, 'more') >= 4 && s.totals.ore >= 150) || lv(s, 'house') > 0 || kern(s) },
+    when: s => (plv(s) >= DORF_LEVEL && lv(s, 'more') >= DORF_KRUMEL) || lv(s, 'house') > 0 || kern(s) },
   { id: 'bauen', name: 'Holz und Bauen', text: 'Mit Holz aus den Höhlen bauen deine Krümel Leitern und Brücken.',
-    when: s => s.totals.layers >= 2 || (s.mats?.holz || 0) >= 15 || kern(s) },
+    when: s => (plv(s) >= 3 && (s.totals.layers >= 2 || (s.mats?.holz || 0) >= 15)) || kern(s) },
   { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: neue Krümel, Nägel und Kräfte. Ab jetzt sammelst du auch XP und steigst im Level auf.',
     when: s => s.totals.layers >= 3 || (s.monster?.seen || 0) > 0 || s.packsOpened > 0 || kern(s) },
   { id: 'monster', name: 'Monster', text: 'Im Untergrund wachen Monster auf. Jäger-Krümel halten sie in Schach.',
@@ -47,7 +52,7 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'shiny', name: 'Shiny-Krümel', text: 'Ganz selten kommt jetzt ein glitzernder Shiny-Krümel mit Extra-Kraft.',
     when: s => depth(s) >= 25 || (s.totals.shinies || 0) > 0 || kern(s) },
   { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
-    when: s => depth(s) >= 28 || (s.gemsTotal || 0) > 0 || kern(s) },
+    when: s => depth(s) >= ERFOLGE_DEPTH || (s.gemsTotal || 0) > 0 || kern(s) },
   { id: 'gamble', name: 'Glücksspiel', text: 'Jackpot-Fach, Glücks-Walzen und Kugel-Fieber.',
     when: s => depth(s) >= 32 || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen hinter Brücken und versteckte Fundstellen mit Zahnrädern.',
