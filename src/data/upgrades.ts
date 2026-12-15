@@ -8,6 +8,7 @@ import { PLINKO_UPGRADES } from './plinko';
 import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
 import { ZONE_UPGRADES } from './zones';
+import { STORY_UPGRADES } from './stories';
 import { ZOO_UPGRADES } from './zoo';
 import { BLOCK_UPGRADES } from './blocks';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
@@ -114,6 +115,7 @@ export const UPGRADES: UpgradeDef[] = [
   ...AOE_UPGRADES,
   // Zonen: Ereignisse und Zonen-Erz (Runde 3)
   ...ZONE_UPGRADES,
+  ...STORY_UPGRADES,
   ...BUILD_UPGRADES,
   ...EXPEDITION_UPGRADES,
   ...BLOCK_UPGRADES,

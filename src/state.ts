@@ -39,6 +39,9 @@ export interface GameState {
   seenBlocks?: Record<string, number>;
   /** entdeckte Wunder (`id@tiefe`) und Seitenhöhlen (`cave:id`) -> Zeitpunkt; bleibt für immer (world/wonders.ts) */
   wonders?: Record<string, number>;
+  /** Runde 8: erlebte Höhlen-Geschichten (id -> Anzahl) und Wetter-Zähler (stars = angeklickter Sternenstaub); bleiben für immer */
+  stories?: Record<string, number>;
+  wx?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
