@@ -1886,7 +1886,8 @@ export class Game {
       const sh = sheets[ws.sheet];
       if (k.rest <= 0) k.placing = false;
       const sp = (n: string) => !!sh?.animations[n];
-      const special = k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
+      const special = k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
+        : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : sp('cheer') ? 'cheer' : '')
         : k.mining && k.kind === 'trommler' && sp('drum') ? 'drum'
         : k.mining && k.kind === 'frost' && k.vari === 0 && sp('cast') ? 'cast'

@@ -32,7 +32,7 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Nagelbrett: { label: 'Nagelbrett', icon: 'peg' },
   'Glücksspiel': { label: 'Glücksspiel', icon: 'gamble' },
   Monster: { label: 'Monster', icon: 'monster' },
-  Friedhof: { label: 'Friedhof', icon: 'grave' },
+  Friedhof: { label: 'Friedhof', icon: 'friedhof' },
 };
 const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'field';
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */

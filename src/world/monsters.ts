@@ -20,6 +20,7 @@ const SPAWN_PAUSE = 25;   // s zwischen zwei Monstern
 const CHASE_R = 5;        // Blöcke: so nah sieht ein Monster einen Krümel
 const SAFE_DIST = 6;      // Blöcke: so weit rennt ein Krümel weg
 export const GRAVEYARD_W = 64;
+const STONES = ['cross', 'round', 'plank', 'shroom'];
 
 export interface Monster {
   type: MonsterType;
@@ -324,11 +325,11 @@ export class Monsters {
     if (near) {
       if (!k.huntOn) { k.huntOn = true; k.path = []; }
       k.mining = false; k.target = -1;
-      k.vx *= 0.7; k.vy *= 0.7;
+      k.vx = near.x < k.x ? -0.5 : 0.5; k.vy = 0; // zum Monster schauen
       k.bite = Math.max(0, k.bite - dt);
       if (k.hunt <= 0) {
         k.hunt = 0.7 * (0.85 + rnd() * 0.3);
-        k.bite = 0.14;
+        k.bite = 0.4; // Schwert-Animation
         this.damage(near, g.power(k) * g.st.monster.swordMult, k);
         near.stun = Math.max(near.stun, 0.25);
         if (rnd() < 0.35) g.float(near.x, near.y - 12, ['Zack!', 'Hah!', 'Pock!'][Math.floor(rnd() * 3)], '#ffe0a0', 6);
@@ -480,7 +481,7 @@ export class Monsters {
   private gravePos(k: Krumel): [number, number] {
     const slot = this.graveSlot(k);
     const [dx, dy] = slotOffset(slot);
-    return [this.graveyardX() + dx, GROUND_Y - 6 + dy];
+    return [this.graveyardX() + dx, GROUND_Y - 8 + dy];
   }
   private graveSlot(k: Krumel): number {
     let n = 0;
@@ -496,14 +497,40 @@ export class Monsters {
     // Boden: etwas dunkleres Gras
     r(x - half, -2, GRAVEYARD_W, 2, '#2c4a36');
     // Trauerweide links
-    r(x - half + 4, -26, 3, 24, '#5a3a2a');
-    for (let i = 0; i < 7; i++) {
-      const sw = Math.sin(t * 1.2 + i) * 1.2;
-      r(x - half + i * 2 + sw, -30 + (i % 2), 2, 14 + (i % 3) * 3, i % 2 ? '#4a8a5a' : '#5aa06a');
+    const props = hasSheet('friedhof_props');
+    if (props) drawSprite(ctx, 'friedhof_props', 'willow', 0, x - half + 6, -10, { scale: 1.5 });
+    else {
+      r(x - half + 4, -26, 3, 24, '#5a3a2a');
+      for (let i = 0; i < 7; i++) {
+        const sw = Math.sin(t * 1.2 + i) * 1.2;
+        r(x - half + i * 2 + sw, -30 + (i % 2), 2, 14 + (i % 3) * 3, i % 2 ? '#4a8a5a' : '#5aa06a');
+      }
+      r(x - half - 2, -32, 16, 5, '#5aa06a');
     }
-    r(x - half - 2, -32, 16, 5, '#5aa06a');
+    // Zaun und Tor
+    if (props) {
+      for (let fx = x - half + 18; fx <= x + half - 6; fx += 16) if (Math.abs(fx - (x + 6)) >= 10) drawSprite(ctx, 'friedhof_props', 'fence', 0, fx, -10);
+      drawSprite(ctx, 'friedhof_props', 'gate', 0, x + 6, -10);
+    } else for (let fx = x - half + 10; fx <= x + half; fx += 6) {
+      if (Math.abs(fx - (x + 6)) < 5) continue; // Tor
+      r(fx, -9, 2, 9, '#4a3a5a');
+      r(fx, -10, 2, 1, '#6a5a7a');
+    }
+    if (!props) {
+      r(x - half + 10, -7, GRAVEYARD_W - 10, 1, '#4a3a5a');
+      r(x - half + 10, -3, GRAVEYARD_W - 10, 1, '#4a3a5a');
+      r(x + 1, -14, 1, 14, '#6a5a7a'); r(x + 11, -14, 1, 14, '#6a5a7a');
+      r(x + 1, -15, 11, 1, '#8a7a9a');
+    }
+    // Laterne und Blumen mit dem Pflege-Upgrade
+    if (lvl >= 1) {
+      if (props) drawSprite(ctx, 'friedhof_props', 'lantern', 0, x + half - 4, -10);
+      else { r(x + half - 4, -18, 1, 18, '#3a3048'); r(x + half - 6, -22, 5, 4, '#ffcf7a'); }
+      glow(ctx, x + half - 4, -20, 14 + Math.sin(t * 5) * 1, '255,190,120', 0.5, 'lin');
+    }
+    for (let i = 0; i < Math.min(8, lvl); i++) r(x - half + 12 + i * 6, -2, 2, 2, ['#ff9ad0', '#ffd166', '#9ad7ff', '#c8a0ff'][i % 4]);
     // alte Grabsteine (Deko)
-    for (const [ox, kind] of [[-14, 0], [18, 1], [26, 2]] as [number, number][]) this.drawStone(ctx, x + ox, 0, kind, 0.85);
+    for (const [ox, kind] of [[-22, 0], [29, 1]] as [number, number][]) this.drawStone(ctx, x + ox, 0, kind, 0.85);
     // Gräber der Krümel, die gerade hier liegen
     let n = 0;
     for (const k of g.krumel) {
@@ -512,45 +539,26 @@ export class Monsters {
       const gx = x + dx, gy = dy;
       const done = 1 - Math.max(0, k.deadT ?? 0) / Math.max(1, g.st.monster.graveTime);
       const wob = (k.deadT ?? 0) < 1.5 ? Math.sin(t * 40) * 0.8 : 0;
-      // Erdhügel mit Blume
-      r(gx - 5 + wob, gy - 2, 10, 2, '#6a4a3a');
-      r(gx - 4 + wob, gy - 3, 8, 1, '#7a5a42');
-      r(gx + 3, gy - 5, 1, 2, '#5aa06a');
-      r(gx + 2, gy - 6, 3, 1, ['#ff9ad0', '#ffd166', '#9ad7ff'][n % 3]);
-      this.drawStone(ctx, gx - 2 + wob, gy - 2, n % 4, 1);
+      // Grabstein und frischer Erdhügel mit Blume
+      this.drawStone(ctx, gx + wob, gy - 5, n % 4, 1);
+      if (hasSheet('grave_fresh')) drawSprite(ctx, 'grave_fresh', 'fresh', 0, gx + wob, gy - 6);
+      else {
+        r(gx - 5 + wob, gy - 2, 10, 2, '#6a4a3a');
+        r(gx - 4 + wob, gy - 3, 8, 1, '#7a5a42');
+        r(gx + 3, gy - 5, 1, 2, '#5aa06a');
+        r(gx + 2, gy - 6, 3, 1, ['#ff9ad0', '#ffd166', '#9ad7ff'][n % 3]);
+      }
       // Fortschritt: kleines Licht im Stein
-      r(gx - 4, gy - 15, 6, 1, '#2a2040');
-      r(gx - 4, gy - 15, Math.round(6 * done), 1, '#c8b0ff');
+      r(gx - 3, gy - 20, 6, 1, '#2a2040');
+      r(gx - 3, gy - 20, Math.round(6 * done), 1, '#c8b0ff');
       // Geistchen schwebt über dem Grab (wenn es schon angekommen ist)
-      if (!this.souls.some(s => s.k === k)) this.drawGhost(ctx, gx, gy - 22 + Math.sin(t * 2 + n) * 2, 0.6, t + n);
+      if (!this.souls.some(s => s.k === k)) this.drawGhost(ctx, gx, gy - 28 + Math.sin(t * 2 + n) * 2, 0.6, t + n);
     }
-    // Zaun und Tor
-    for (let fx = x - half + 10; fx <= x + half; fx += 6) {
-      if (Math.abs(fx - (x + 6)) < 5) continue; // Tor
-      r(fx, -9, 2, 9, '#4a3a5a');
-      r(fx, -10, 2, 1, '#6a5a7a');
-    }
-    r(x - half + 10, -7, GRAVEYARD_W - 10, 1, '#4a3a5a');
-    r(x - half + 10, -3, GRAVEYARD_W - 10, 1, '#4a3a5a');
-    r(x + 1, -14, 1, 14, '#6a5a7a'); r(x + 11, -14, 1, 14, '#6a5a7a');
-    r(x + 1, -15, 11, 1, '#8a7a9a');
-    // Laterne und Blumen mit dem Pflege-Upgrade
-    if (lvl >= 1) {
-      r(x + half - 4, -18, 1, 18, '#3a3048');
-      r(x + half - 6, -22, 5, 4, '#ffcf7a');
-      glow(ctx, x + half - 4, -20, 14 + Math.sin(t * 5) * 1, '255,190,120', 0.5, 'lin');
-    }
-    for (let i = 0; i < Math.min(8, lvl); i++) r(x - half + 12 + i * 6, -2, 2, 2, ['#ff9ad0', '#ffd166', '#9ad7ff', '#c8a0ff'][i % 4]);
-    // Schild
-    r(x - 6, -30, 14, 7, '#7a5a3a');
-    ctx.fillStyle = '#f0e0c0';
-    ctx.font = '5px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('R.I.P.', x + 1, -25);
   }
 
   private drawStone(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, a: number) {
-    if (hasSheet('grave') && hasAnim('grave', 'v' + kind)) { drawSprite(ctx, 'grave', 'v' + kind, 0, x, y - 7, { alpha: a }); return; }
+    const name = STONES[kind % 4];
+    if (hasSheet('grave') && hasAnim('grave', name)) { drawSprite(ctx, 'grave', name, 0, x, y - 7, { alpha: a }); return; }
     const r = (xx: number, yy: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(Math.round(xx), Math.round(yy), w, h); };
     ctx.globalAlpha = a;
     if (kind === 0) { r(x - 3, y - 11, 6, 11, '#8a8aa8'); r(x - 2, y - 12, 4, 1, '#8a8aa8'); r(x - 1, y - 10, 2, 6, '#5a5a78'); r(x - 2, y - 8, 4, 1, '#5a5a78'); }
@@ -577,7 +585,9 @@ export class Monsters {
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g;
     for (const m of this.list) if (g.inView(m.x, m.y, 20)) this.drawMonster(ctx, m);
+    const item = hasSheet('item_glibber');
     for (const d of this.drops) {
+      if (item) { drawSprite(ctx, 'item_glibber', 'glibber', 0, d.x, d.y); continue; }
       ctx.fillStyle = '#9af07a';
       ctx.fillRect(Math.round(d.x) - 1, Math.round(d.y) - 1, 3, 3);
       ctx.fillStyle = '#eaffd0';
@@ -682,6 +692,6 @@ export class Monsters {
 
 /** Grab-Plätze: zwei Reihen hinter dem Zaun, versetzt. */
 function slotOffset(n: number): [number, number] {
-  const row = Math.floor(n / 6) % 2, col = n % 6;
-  return [-12 + col * 7 + row * 3, -row * 3];
+  const row = Math.floor(n / 5) % 2, col = n % 5;
+  return [-16 + col * 9 + row * 4, -row * 3];
 }

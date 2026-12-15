@@ -17,7 +17,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 - Testen & Ruleset: Start mit einem Befehl, Website (Cloudflare), CLAUDE.md + ROADMAP.md, vollständiger Reset, Kino-Modus nur bei echter Abwesenheit
 - Holz & Bauen: Bäume in Höhlen fällen, Brücken, Leitern, später Trampoline; unabbaubare Flächen / enge Gänge, dafür größeres Feld; Blöcke markieren (Arbeiter fokussieren oder bohren dorthin)
-- Monster & Friedhof: Arbeiter fliehen, können sterben, Friedhof mit eigenen Upgrades, Angriffs-Arbeiter
+- Monster & Friedhof: Arbeiter fliehen, können sterben, Friedhof mit eigenen Upgrades, Angriffs-Arbeiter (fertig: 6 Monster-Arten je Zone, Jäger-Krümel, Friedhof, Glibber)
 - Krümel-XP & Belohnungen: XP auch beim Abbau, Level-Up gibt ein Pack, Powerups auf dem Feld (Dauer/Stärke upgradebar)
 - Zonen & Balancing: Zonen-Ereignisse und -Erze, erster Kernbruch zu früh
 - Grafik: Füße für Arbeiter, Loot in Blöcken besser sichtbar, Sprites für die anderen Bereiche
@@ -29,6 +29,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Plinko: Doppelt oder nichts, Rubbellose, zweites Brett, 4. Walze
 - Packs/Grafik: Sammelalbum mit Holo-Zähler, animierte Kartenbilder, Wetter
 - Welt: Parallax-Höhlenebenen, Boni je Zone
+- Monster: Boss-Monster je Zone (selten, große Beute), Monster-Nester in Höhlen, Fallen bauen (Holz + Glibber), Monster-Karten/Sammelalbum, Friedhof-Geister, die nachts spuken und helfen
 - Desktop-Build (Tauri oder Electron, gleicher Code)
 
 ## Erledigt

@@ -51,8 +51,8 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
 - `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
-- `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `layout.ts`, `glow.ts`.
-- `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
+- `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `monsters.ts` (Monster, Jäger, Friedhof), `layout.ts`, `glow.ts`.
+- `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Monster/Friedhof, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
 - `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen.
 - `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
 

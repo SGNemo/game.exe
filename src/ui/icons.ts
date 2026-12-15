@@ -6,7 +6,7 @@ import type { UpgradeDef } from '../data/upgrades';
 
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
-  | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot' | 'monster' | 'grave';
+  | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot' | 'monster' | 'friedhof';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -30,11 +30,11 @@ const BY_ID: Record<string, IconKind> = {
   night: 'offline', dreams: 'offline',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
   jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
-  friedhof: 'grave', schutzengel: 'grave', wiederkehr: 'speed', grabblumen: 'grave',
+  friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
 };
 const BY_GROUP: Record<string, IconKind> = {
   'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
-  Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'grave',
+  Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'friedhof',
 };
 /** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
 const SPRITE_ID: Record<string, [string, string]> = {
@@ -70,7 +70,7 @@ const MAPS: Partial<Record<IconKind, string[]>> = {
   ball: ['..rrrr..', '.rwrrrr.', 'rwrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrkr', '.rrrrkr.', '..rrrr..'],
   aoe: ['o..o..o.', '.o.o.o..', '..ooo...', 'ooo.ooo.', '..ooo...', '.o.o.o..', 'o..o..o.', '........'],
   monster: ['..GGGG..', '.GGGGGG.', 'GwkGGwkG', 'GwwGGwwG', 'GGGGGGGG', 'GG.GG.GG', '.GGGGGG.', 'G.G..G.G'],
-  grave: ['..ssss..', '.ssssss.', '.ssksss.', '.skkkss.', '.ssksss.', '.ssksss.', 'GssssssG', 'bbbbbbbb'],
+  friedhof: ['..ssss..', '.ssssss.', '.ssksss.', '.skkkss.', '.ssksss.', '.ssksss.', 'GssssssG', 'bbbbbbbb'],
   gamble: ['wwwwwwww', 'wkwwwwkw', 'wwwwwwww', 'wwwkkwww', 'wwwkkwww', 'wwwwwwww', 'wkwwwwkw', 'wwwwwwww'],
 };
 
