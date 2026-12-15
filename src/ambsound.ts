@@ -72,11 +72,12 @@ function build(): Nodes | null {
   const fireBp = ac.createBiquadFilter(); fireBp.type = 'bandpass'; fireBp.frequency.value = 700; fireBp.Q.value = 0.6;
   const fire = ac.createGain(); fire.gain.value = 0;
   fireBp.connect(fire).connect(bus); loop(ac, white, fireBp);
-  // Regen: helles, weiches Rauschen
-  const rainHp = ac.createBiquadFilter(); rainHp.type = 'highpass'; rainHp.frequency.value = 1800;
-  const rainLp = ac.createBiquadFilter(); rainLp.type = 'lowpass'; rainLp.frequency.value = 6500;
+  // Regen (Runde 11, Wunsch der Person: weniger Rauschen): nur ein tiefes, weiches Rauschen als ferner Regen,
+  // darüber einzelne Tropfen (siehe raindrops in setAmbience). Kein helles Weiß-Rauschen mehr.
+  const rainHp = ac.createBiquadFilter(); rainHp.type = 'highpass'; rainHp.frequency.value = 180;
+  const rainLp = ac.createBiquadFilter(); rainLp.type = 'lowpass'; rainLp.frequency.value = 1100; rainLp.Q.value = 0.5;
   const rain = ac.createGain(); rain.gain.value = 0;
-  rainHp.connect(rainLp).connect(rain).connect(bus); loop(ac, white, rainHp);
+  rainHp.connect(rainLp).connect(rain).connect(bus); loop(ac, brown, rainHp);
   nodes = { ac, bus, echoIn, wind, windLp, hum, fire, rain, noise: white };
   return nodes;
 }
@@ -106,6 +107,30 @@ function crack(n: Nodes, at: number, vol: number) {
   s.start(at, Math.random() * 2, d + 0.01);
 }
 
+/** Ein Regentropfen: meist ein leises Tippen, manchmal ein heller „Plink“ in einer Pfütze, selten ein Plopp aufs Dach. */
+function raindrop(n: Nodes, at: number, vol: number) {
+  const r = Math.random();
+  if (r < 0.62) {
+    // Tippen auf Blätter und Steine: ganz kurzes, gefiltertes Knistern
+    const s = n.ac.createBufferSource(), f = n.ac.createBiquadFilter(), g = n.ac.createGain();
+    s.buffer = n.noise;
+    f.type = 'bandpass'; f.frequency.value = 1400 + Math.random() * 2200; f.Q.value = 2.5;
+    const d = 0.006 + Math.random() * 0.012;
+    g.gain.setValueAtTime(vol * 0.9, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+    s.connect(f).connect(g).connect(n.bus);
+    s.start(at, Math.random() * 2, d + 0.01);
+  } else if (r < 0.95) {
+    // Plink: Wassertropfen, Tonhöhe steigt kurz an
+    const f = 1300 + Math.random() * 1500;
+    blip(n, at, f, f * 1.7, 0.035 + Math.random() * 0.02, vol * 0.5);
+  } else {
+    // Plopp: dicker Tropfen vom Dach
+    const f = 420 + Math.random() * 260;
+    blip(n, at, f, f * 1.9, 0.07, vol * 0.9);
+  }
+}
+
 /**
  * Vom Spiel etwa viermal pro Sekunde gerufen: setzt die Dauer-Geräusche und plant die kleinen
  * Einzel-Geräusche für die nächsten `win` Sekunden. Kommt länger nichts (Tab weg, Menü), blendet alles aus.
@@ -121,11 +146,17 @@ export function setAmbience(m: AmbMix, win = 0.25) {
   n.windLp.frequency.setTargetAtTime(300 + 500 * gust, now, 1);
   n.hum.gain.setTargetAtTime(m.hum * 0.7, now, 1.2);
   n.fire.gain.setTargetAtTime(m.fire * 0.05, now, 0.5);
-  n.rain.gain.setTargetAtTime(m.rain * 0.18, now, 1.5);
+  n.rain.gain.setTargetAtTime(m.rain * 0.22, now, 1.5);
   // Einzel-Geräusche: Erwartungswert je Sekunde × Fenster
   const ev = (perSec: number) => r() < perSec * win;
   const at = () => now + 0.05 + r() * win;
   if (m.fire > 0.02) for (let k = 0; k < 3; k++) if (ev(m.fire * 5)) crack(n, at(), 0.25 * m.fire * (0.4 + r()));
+  if (m.rain > 0.02) {
+    // Tropfen: bei Regen etwa 18 je Sekunde, bei Gewitter mehr
+    const k = m.rain * 18 * win;
+    const cnt = Math.floor(k) + (r() < k - Math.floor(k) ? 1 : 0);
+    for (let i = 0; i < cnt; i++) raindrop(n, at(), 0.035 * Math.min(1.2, m.rain) * (0.4 + r() * 0.8));
+  }
   if (m.drip > 0.02 && ev(m.drip * 0.9)) {
     const f = 900 + r() * 900;
     blip(n, at(), f, f * 2.2, 0.09, 0.22 * m.drip, 'sine', n.echoIn);

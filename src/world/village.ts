@@ -411,6 +411,8 @@ export class Village {
       return true;
     }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
+    // Runde 11 (Polish): großer Förderturm über dem Schacht, Seilscheiben drehen sich
+    if (p.kind === 'shaft' && hasSheet('env_shaft')) { drawSprite(ctx, 'env_shaft', 'tower', t, p.x, -42); return true; }
     if (p.kind === 'friedhof') { this.g.monsters.drawGraveyard(ctx, p); return true; }
     if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
     if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
@@ -624,6 +626,9 @@ export class Village {
     if (lan) for (const [x, y] of this.lanternBulbs(0)) out.push([x, y, 18]);
     const b = this.find('bakery');
     if (b && this.rushT > 0) out.push([b.x, -14, 90]);
+    // Runde 11 (Polish): Laternen am Förderturm
+    const sh = this.find('shaft');
+    if (sh && hasSheet('env_shaft')) { out.push([sh.x - 32, -24, 16]); out.push([sh.x + 32, -24, 16]); }
     // Runde 11 (Polish): warmes Licht aus der Ruhmeshalle
     const hall = this.find('ruhmeshalle');
     if (hall) out.push([hall.x + hallParts(this.g.s).off, -14, 30]);
