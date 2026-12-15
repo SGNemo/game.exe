@@ -213,7 +213,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) };
+  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
@@ -274,12 +274,12 @@ export function computeStats(s: GameState): Stats {
     drumMult,
     drumR: 60 + 15 * L('trommelwirbel'),
     spuk: 0.4 * L('spuk'),
-    energyMult: 0.7 * (1 + 0.25 * L('brotzeit')), // Runde 5: am Anfang öfter müde (Brotzeit hilft)
+    energyMult: 0.7 * PAUSE_WORK * (1 + 0.25 * L('brotzeit')), // Runde 5: am Anfang öfter müde (Brotzeit hilft)
     eiferEvery: L('eifer') ? Math.max(3, 20 * Math.pow(0.85, L('eifer') - 1)) : 0,
     eiferDur: 5 + L('eifer'),
     rageMult: L('wut') ? 1.5 + 0.5 * L('wut') : 1,
     beds,
-    sleepMult: 1.6 * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
+    sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
     hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
@@ -362,6 +362,10 @@ export function computeStats(s: GameState): Stats {
  * Erz-Dämpfer (Balancing Runde 6): Wert × Erz × Fächer zusammen wirken nur hoch ORE_EXP.
  * Viele kleine Erz-Boni multiplizieren sich sonst ab ca. 50 m zu ×1.000.000 in 25 Minuten.
  */
+/** Runde 10 (Wunsch Person): einzelne Krümel stärker, dafür öfter und länger Pause.
+ *  Arbeitszeit ×PAUSE_WORK, Schlaf/Pause ×PAUSE_REST, Biss ×PAUSE_DMG (gleicht die Pausen ungefähr aus, Bot-Abgleich). */
+const simEnv = (k: string) => (globalThis as Record<string, unknown>)[k];
+export const PAUSE_WORK = Number(simEnv("SIM_PW")) || 0.6, PAUSE_REST = Number(simEnv("SIM_PR")) || 1.5, PAUSE_DMG = Number(simEnv("SIM_PD")) || 1.6;
 export const ORE_EXP = Number((globalThis as { SIM_OREEXP?: number }).SIM_OREEXP) || 0.7;
 function dampOre(st: Stats): Stats {
   const p = st.valueMult * st.oreMult * st.binMult;

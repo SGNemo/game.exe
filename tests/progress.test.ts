@@ -3,7 +3,7 @@ import { canKernbruch, claimGoals, doKernbruch, GOALS, goalAt, KERN_DEPTH, KERN_
 import { relicLevel } from '../src/data/treasure';
 import { buyCheapest, costMult, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { deserialize, newState, serialize } from '../src/state';
-import { computeStats } from '../src/stats';
+import { computeStats, PAUSE_DMG } from '../src/stats';
 import { hpAt, valueAt } from '../src/world/field';
 
 describe('Phasen', () => {
@@ -59,7 +59,7 @@ describe('Kernbruch', () => {
     const ks = kernStats(s);
     expect(ks.dmgMult).toBeCloseTo(2.56);
     expect(costMult(s)).toBeCloseTo(0.729);
-    expect(computeStats(s).dmg).toBeCloseTo(2.56);
+    expect(computeStats(s).dmg).toBeCloseTo(2.56 * PAUSE_DMG);
     doKernbruch(Object.assign(s, { run: { ...s.run, maxDepth: 150 } }));
     expect(s.ore).toBe(1000);
     expect(s.upgrades.more).toBe(5);
