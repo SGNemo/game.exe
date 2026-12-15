@@ -11,6 +11,7 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
 import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD } from '../data/expedition';
+import { RUF } from '../data/expquest';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
@@ -118,7 +119,7 @@ export class Expedition {
   private reward(x: number, y: number, found: boolean) {
     const g = this.g, s = g.s, f = g.field;
     const mult = found ? FOUND_MULT : 1;
-    const cogs = cacheCogs(f.layer) * mult;
+    const cogs = cacheCogs(f.layer) * mult + this.plus.perks().cacheCogs;
     s.mats.zahnrad = (s.mats.zahnrad || 0) + cogs;
     // tief unten (ab 60 m) steckt manchmal ein Leuchtkristall in der Fundstelle
     const crystal = f.depth0 >= 60 && rnd() < (found ? 0.45 : 0.2) ? 1 : 0;
@@ -132,6 +133,9 @@ export class Expedition {
     g.ring(x, y, '#8af0ff', found ? 26 : 14);
     g.sparkle(x, y, found ? 16 : 6);
     if (g.onScreen(x, y)) sfx('relic', found ? 1.2 : 1);
+    this.plus.addRuf(found ? RUF.found : RUF.find, x, y);
+    this.plus.note('finds', undefined, x, y);
+    if (found) this.plus.note('found', undefined, x, y);
     g.emit('stats');
   }
 
@@ -171,7 +175,7 @@ export class Expedition {
         if (rnd() < 0.35) sfx('tick', 0.7 + rnd() * 0.3);
         if (rnd() < 0.08) g.float(x, y - 12, ['klopf', 'hämmer', 'fast!'][Math.floor(rnd() * 3)], '#e0c090', 6);
       }
-      if (w.bProg[k] >= g.st.expedition.bridgeTime) this.finishBridge(k);
+      if (w.bProg[k] >= g.st.expedition.bridgeTime * this.plus.perks().bridgeTime) this.finishBridge(k);
       return;
     }
     if (this.fxT > 0) return;
@@ -204,6 +208,8 @@ export class Expedition {
     g.ring(x, y, '#ffe08a', 40);
     g.shake = Math.max(g.shake, 4);
     sfx('win');
+    this.plus.addRuf(RUF.bridge, x, y);
+    this.plus.note('bridges', undefined, x, y);
     g.banner = { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
     for (const kr of g.krumel) kr.retryT = 0;
     // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
@@ -374,7 +380,7 @@ export class Expedition {
     // Brücke im Bau: Gerüst + Fortschritt
     if (w.bRow[k] >= 0 && !w.open[k]) {
       const [bx, by] = this.bridgePos(k, w.bRow[k]);
-      const q = Math.min(1, w.bProg[k] / g.st.expedition.bridgeTime);
+      const q = Math.min(1, w.bProg[k] / (g.st.expedition.bridgeTime * this.plus.perks().bridgeTime));
       const L = bx - BLOCK, W = BLOCK * 2;
       if (hasAnim('expedition', 'scaffold')) {
         // Gerüst: Bretter kommen Stück für Stück dazu (von der Feld-Seite aus)

@@ -14,6 +14,7 @@ import {
   CABLE_COGS, CABLE_CRYSTAL, CABLE_WOOD, CAMP_COGS, CAMP_WOOD, DEEP_COGS, DEEP_CRYSTAL, GOAL_BY_ID, SECURE_TIME,
   cableLoot, cableMult, campRest, campShare, deepEvery, goalReward, pickGoal, pocketCost, pocketReward, pocketsFor, secureTimeMult, ultraExtra,
 } from '../data/expedition';
+import { MAX_RANK, RANKS, RUF, goalRuf, progressQuests, questText, rankOf, rankPerks, rewardText, rollQuest, type Quest, type QuestKind } from '../data/expquest';
 import { BLOCK, type Field } from './field';
 import type { Pocket } from './expgen';
 import { glow } from './glow';
@@ -39,8 +40,84 @@ export class ExpeditionPlus {
   private gondolaDir = 1;
   private needs: Need[] = [];
   private buildMsgT = 0;
+  private questT = 0;
+  private perkRuf = -1;
+  private perkCache = rankPerks(0);
 
   constructor(private g: Game) {}
+
+  // ---------------- Forscher-Ruf, Rang, Aufträge (Expedition 3) ----------------
+  /** Rang-Vorteile (gecacht, ändern sich nur mit dem Ruf) */
+  perks() {
+    const ruf = this.g.s.expRank?.ruf || 0;
+    if (ruf !== this.perkRuf) { this.perkRuf = ruf; this.perkCache = rankPerks(ruf); }
+    return this.perkCache;
+  }
+
+  /** Ruf gutschreiben; neuer Rang = Feier */
+  addRuf(n: number, x?: number, y?: number) {
+    const g = this.g, e = g.s.expRank;
+    if (!e || n <= 0) return;
+    const before = rankOf(e.ruf);
+    e.ruf += n;
+    if (x !== undefined && y !== undefined) g.float(x, y - 30, `+${n} Ruf`, '#f0c8ff', 7);
+    const after = rankOf(e.ruf);
+    if (after > before) {
+      const r = RANKS[after];
+      g.banner = { text: `Forscher-Rang: ${r.name}!`, sub: r.perk, life: 4.5, color: '#f0c8ff' };
+      const cx = (g.field.shaftX0 + g.field.shaftX1) / 2;
+      g.confetti(cx, -10, 120);
+      g.ring(cx, -10, '#f0c8ff', 50);
+      sfx('epic');
+      g.emit('stats');
+    }
+  }
+
+  /** Ereignis für Aufträge melden; fertige Aufträge zahlen sofort aus. */
+  note(kind: QuestKind, arg?: string, x?: number, y?: number) {
+    const g = this.g, e = g.s.expRank;
+    if (!e?.quests.length) return;
+    for (const q of progressQuests(e, kind, arg)) this.payQuest(q, x, y);
+  }
+
+  private payQuest(q: Quest, x?: number, y?: number) {
+    const g = this.g, s = g.s, e = s.expRank, r = q.reward;
+    e.done++;
+    if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
+    if (r.zahnrad) s.mats.zahnrad = (s.mats.zahnrad || 0) + r.zahnrad;
+    if (r.kristall) s.mats.kristall = (s.mats.kristall || 0) + r.kristall;
+    if (r.packs) { s.packs += r.packs; g.emitPack(); }
+    g.rewards.toast({ text: 'Auftrag erledigt: ' + questText(q), sub: `+${q.ruf} Ruf · ${rewardText(r)}`, color: '#f0c8ff' });
+    if (x !== undefined && y !== undefined) { g.confetti(x, y, 50); g.ring(x, y, '#f0c8ff', 28); }
+    sfx('win');
+    this.addRuf(q.ruf);
+    this.questT = 4; // kurz durchatmen, dann kommt der nächste Auftrag
+    g.emit('stats');
+  }
+
+  /** Freie Auftrags-Plätze auffüllen */
+  fillQuests() {
+    const g = this.g, s = g.s, e = s.expRank, ex = g.st.expedition;
+    if (!e || !isUnlocked(s, 'expedition')) return;
+    const ctx = {
+      depth: Math.max(s.run?.maxDepth || 0, g.field ? g.field.depth0 : 0),
+      wing: ex.wing > 0, scanner: ex.scanner > 0, goals: ex.goal > 0,
+    };
+    const slots = this.perks().slots;
+    while (e.quests.length < slots) {
+      const q = rollQuest(ctx, e.done, e.quests);
+      if (!q) break;
+      e.quests.push(q);
+    }
+  }
+
+  /** Rang-Anzeige für Karte/HUD */
+  rankInfo() {
+    const ruf = this.g.s.expRank?.ruf || 0, r = rankOf(ruf);
+    const next = r < MAX_RANK ? RANKS[r + 1] : null;
+    const lo = RANKS[r].ruf;
+    return { ruf, rank: r, name: RANKS[r].name, next, prog: next ? (ruf - lo) / (next.ruf - lo) : 1 };
+  }
 
   private sync() {
     const f = this.g.field;
@@ -59,7 +136,7 @@ export class ExpeditionPlus {
     const out: { goal?: string; pockets?: { wasser: number; gas: number }; ultraExtra?: number; wingLoot: number } = { wingLoot };
     if (s.exp.cableBuilt && ex.cable) out.wingLoot = wingLoot * cableLoot(ex.cable);
     if (!isUnlocked(s, 'expedition')) return out;
-    if (wing && ex.goal && rnd() < ex.goal) out.goal = pickGoal(depth, s.mats.kristall || 0);
+    if (wing && ex.goal && rnd() < ex.goal + this.perks().goalChance) out.goal = pickGoal(depth, s.mats.kristall || 0);
     out.pockets = pocketsFor(depth, g.st.fieldCols * g.st.fieldRows);
     if (ex.deep && s.exp.deepBuilt && isUnlocked(s, 'ultra')) out.ultraExtra = ultraExtra(ex.deep);
     return out;
@@ -130,6 +207,7 @@ export class ExpeditionPlus {
       if (k.mode === 'sleep') k.rest -= dt * faster;
     }
     this.campUsed = used;
+    if ((this.questT -= dt) <= 0) { this.questT = 2; this.fillQuests(); }
     if (f.appear < 1) return;
     this.fxT -= dt;
     this.buildMsgT -= dt;
@@ -187,7 +265,7 @@ export class ExpeditionPlus {
 
   private updatePockets(dt: number) {
     const g = this.g, f = g.field, s = g.s, ex = g.st.expedition;
-    const time = SECURE_TIME * secureTimeMult(ex.secure);
+    const time = SECURE_TIME * secureTimeMult(ex.secure) * this.perks().secureTime;
     if (this.fxT <= 0) this.needs = [];
     for (const p of f.wing.pockets!) {
       if (p.secured) continue;
@@ -224,7 +302,7 @@ export class ExpeditionPlus {
     f.securePocket(p);
     g.dirty();
     s.exp.secured++;
-    const mult = pocketReward(st.expedition.secure);
+    const mult = pocketReward(st.expedition.secure) * this.perks().pocketReward;
     const water = p.kind === 'wasser';
     const ore = Math.max(30, s.oreRate * (water ? 8 : 12)) * mult;
     g.addOre(ore, x, y, true);
@@ -241,6 +319,8 @@ export class ExpeditionPlus {
       sub: `${water ? 'Frisches Quellwasser: alle Krümel sind aufgewärmt' : 'Leuchtgas abgefüllt: alle Krümel sind erholt'} · +${oreTxt(ore)}`,
       color: water ? '#7ac8ff' : '#a0f070',
     });
+    this.addRuf(RUF.pocket, x, y);
+    this.note('secure', undefined, x, y);
     g.emit('field');
   }
 
@@ -278,6 +358,8 @@ export class ExpeditionPlus {
   private goalReward(kind: string, x: number, y: number) {
     const g = this.g, s = g.s, f = g.field, def = GOAL_BY_ID[kind];
     const r = goalReward(kind, f.layer);
+    const gm = this.perks().goalMats;
+    if (gm > 1) for (const k of ['holz', 'zahnrad', 'kristall'] as const) if (r[k]) r[k] = Math.round(r[k]! * gm);
     const parts: string[] = [];
     if (r.holz) { s.mats.holz = (s.mats.holz || 0) + r.holz; parts.push(`+${r.holz} Holz`); }
     if (r.zahnrad) { s.mats.zahnrad = (s.mats.zahnrad || 0) + r.zahnrad; parts.push(`+${r.zahnrad} Zahnräder`); }
@@ -298,6 +380,9 @@ export class ExpeditionPlus {
     g.shake = Math.max(g.shake, 5);
     sfx(first ? 'epic' : 'relic');
     g.banner = { text: (first ? 'Neu entdeckt: ' : '') + def.name + '!', sub: parts.join(' · '), life: 3.6, color: def.color };
+    this.addRuf(goalRuf(kind), x, y);
+    this.note('goal', kind, x, y);
+    this.note('anygoal', undefined, x, y);
     g.emit('stats');
   }
 
@@ -439,6 +524,19 @@ export class ExpeditionPlus {
       const p = 0.5 + 0.5 * Math.sin(t * 3 + c);
       ctx.fillStyle = `rgba(160,245,255,${0.4 + 0.4 * p})`;
       ctx.fillRect(x - 2 + (hh % 5) - 2, y - 5, 3, 8); ctx.fillRect(x + 2, y - 2, 2, 5);
+    } else if (kind === 'grotte') {
+      // stilles Wasser mit Wellen und einer schimmernden Perle
+      ctx.fillStyle = 'rgba(40,120,160,0.55)'; ctx.fillRect(x - h + 1, y - 1, BLOCK - 2, h);
+      const w = Math.sin(t * 2 + c) * 2;
+      ctx.fillStyle = 'rgba(160,230,255,0.7)'; ctx.fillRect(x - 5 + w, y - 1, 4, 1); ctx.fillRect(x + 1 - w, y + 2, 4, 1);
+      if (hh % 3 === 0) { const p = 0.6 + 0.4 * Math.sin(t * 3 + c); ctx.fillStyle = `rgba(255,245,250,${p})`; ctx.fillRect(x - 1, y - 4, 3, 3); }
+    } else if (kind === 'bohrturm') {
+      // rostiges Gerüst mit drehendem Zahnrad
+      ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 5, y - h + 1, 2, BLOCK - 2); ctx.fillRect(x + 3, y - h + 1, 2, BLOCK - 2);
+      ctx.fillStyle = '#a0603a'; ctx.fillRect(x - 5, y - 4 + (hh % 3) * 3, 10, 1);
+      const a = t * 2 + c, r = 3;
+      ctx.fillStyle = '#c8a070';
+      for (let n = 0; n < 4; n++) ctx.fillRect(Math.round(x + Math.cos(a + n * 1.57) * r) - 1, Math.round(y + Math.sin(a + n * 1.57) * r) - 1, 2, 2);
     } else if (kind === 'lager') {
       ctx.fillStyle = '#8a5a30'; ctx.fillRect(x - 5, y - 3, 10, 8);
       ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, y, 10, 1);
