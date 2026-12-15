@@ -7,6 +7,7 @@ import type { GameState } from '../state';
 import { chalLocksGroup, chalNoAuto } from './challenges';
 import { echoShare } from './endgame'; // nicht aus progress: Kreis-Import (progress braucht PACKS_DEPTH beim Laden)
 import { AUTO_SWITCH, autoTaktMult } from './autoshop';
+import { cosmosOpen } from './cosmos';
 
 // ---------------- Freischaltungen ----------------
 export interface UnlockDef {
@@ -83,6 +84,9 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten liegen Ultra-Punkte für starke, dauerhafte Upgrades.',
     when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
   // Runde 8 "Jeder Lauf anders": Tagesaufgaben im Mid Game, Lauf-Herausforderungen nach dem ersten Kernbruch
+  // Runde 12: Sternenhimmel über dem Dorf (Tagesstern, Sternenbilder mit kleinen Dauer-Boni)
+  { id: 'sterne', name: 'Sternenhimmel', text: 'Über dem Himmel funkeln Sternenbilder. Jeder Tag und jeder Meilenstein bringt einen Stern.',
+    when: s => cosmosOpen(s) },
   { id: 'daily', name: 'Tagesaufgaben', text: 'Jeden Tag 3 kleine Aufgaben. Verpasst? Egal, morgen gibt es neue.',
     when: s => depth(s) >= DAILY_DEPTH || (s.daily?.doneTotal || 0) > 0 || kern(s) },
   { id: 'chal', name: 'Lauf-Herausforderungen', text: 'Kern-Menü: freiwillige Regel für einen Lauf. Lohn: Kernsplitter, Gems, Titel.',
@@ -107,7 +111,7 @@ export const GROUP_UNLOCK: Record<string, string> = {
 };
 
 /** Neue Freischaltungen (Runde 5): alte Spielstände bekommen sie einmal still, damit keine Meldungs-Flut kommt. */
-export const UNLOCK_VERSION = 3;
+export const UNLOCK_VERSION = 4;
 
 export function isUnlocked(s: GameState, id: string): boolean {
   return !!s.unlocked?.[id];

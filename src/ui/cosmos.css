@@ -1,0 +1,25 @@
+/* Runde 12: Sternenhimmel – Knopf bei den Zoom-Knöpfen und Fenster „Sternenkarte“ */
+#skybtn { position: relative; color: #bfe0ff; }
+#skybtn.wait { color: #fff0b8; animation: skywait 2.4s ease-in-out infinite; }
+#skybtn em { position: absolute; top: -6px; right: -6px; min-width: 16px; padding: 0 3px; font: 11px Silkscreen, monospace; font-style: normal; background: #ffe08a; color: #1a0f2a; border: 2px solid #000; line-height: 14px; }
+#skybtn em[hidden] { display: none; }
+@keyframes skywait { 0%, 100% { box-shadow: 0 0 0 rgba(255,240,184,0); } 50% { box-shadow: 0 0 10px rgba(255,240,184,.6); } }
+.ctitle { color: #bfe0ff; }
+.cnote { color: var(--dim); }
+.cbonus { color: #ffe08a; }
+.csrc { display: grid; gap: 6px; margin: 10px 0; }
+.csrc div { display: flex; flex-direction: column; gap: 2px; background: var(--panel2); border: 2px solid var(--line2); padding: 6px 10px; clip-path: var(--notch); }
+.csrc b { color: #cfe0ff; font-weight: normal; }
+.csrc small { color: var(--dim); }
+#cplace { margin: 4px 0 10px; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.ccard { display: flex; gap: 10px; align-items: center; background: #0c0818; border: 2px solid #2c2448; padding: 8px; clip-path: var(--notch); }
+.ccard.cur { border-color: #8fb8ff; }
+.ccard.full { border-color: #ffe08a; }
+.ccard.far { opacity: .55; }
+.ccard div { display: flex; flex-direction: column; gap: 2px; }
+.ccard b { color: #e6eeff; font-weight: normal; }
+.ccard.full b { color: #ffe08a; }
+.ccard small { color: var(--dim); }
+.ccard small.cbon { color: #9fe3a0; }
+.cmini { image-rendering: pixelated; width: auto; height: 64px; background: #07040f; }

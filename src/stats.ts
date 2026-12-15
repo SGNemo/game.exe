@@ -8,6 +8,7 @@ import { shinyDmg } from './data/fusion';
 import { fameDmg } from './data/fame';
 import { curioDmg } from './data/curios';
 import { wonderSpeed } from './data/wonders';
+import { cosmosBonus } from './data/cosmos';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
@@ -214,7 +215,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) };
+  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s), cosmos: 1 + cosmosBonus(s).dmg };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
@@ -289,7 +290,7 @@ export function computeStats(s: GameState): Stats {
     dmg,
     dmgParts,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s),
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed),
     critChance,
     critMult,
     valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
@@ -341,16 +342,16 @@ export function computeStats(s: GameState): Stats {
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
     luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
     offlineEff: OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule'),
-    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
+    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH,
     tailwind: tw,
-    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore,
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore),
     dps,
     build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),
     plinko: computePlinkoStats(s),
     village: vs,
     monster: ms,
-    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult; return r; })(),
+    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp); return r; })(),
     zoo: zs,
     expedition: expeditionStats(L),
   };
