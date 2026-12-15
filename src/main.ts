@@ -271,7 +271,8 @@ async function start() {
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`);
     const cap = game.st.storeCap;
     txt('dropn', fmt(s.store.n));
-    txt('dropval', s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`);
+    const auto = game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto in ${Math.max(0, Math.ceil(game.st.plinko.autoDrop - game.autoDropT))} s` : '';
+    txt('dropval', (s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', !!game.follow);

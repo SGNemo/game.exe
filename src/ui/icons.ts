@@ -6,7 +6,7 @@ import type { UpgradeDef } from '../data/upgrades';
 
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
-  | 'block' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot';
+  | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -21,6 +21,7 @@ const BY_ID: Record<string, IconKind> = {
   veins: 'ore', oreveins: 'ore', newore: 'ore',
   coinblk: 'block', goldblk: 'block', bombblk: 'block', shardblk: 'block',
   field: 'field', boardrows: 'field',
+  beben: 'aoe', broeckeln: 'aoe', meteor: 'aoe', sprengmeister: 'block', trichter: 'drop',
   fackelhell: 'light', lanterns: 'light',
   store: 'store', taschen: 'store',
   extraball: 'ball', giantball: 'ball', rainbowball: 'ball', luckyball: 'ball',
@@ -65,6 +66,7 @@ const MAPS: Partial<Record<IconKind, string[]>> = {
   store: ['...BB...', '..B..B..', '...BB...', '.BBBBBB.', 'BBBggBBB', 'BBBggBBB', 'BBBBBBBB', '.BBBBBB.'],
   drop: ['...cc...', '..cwwc..', '..cccc..', '...cc...', '.y.cc.y.', '..yyyy..', '...yy...', '........'],
   ball: ['..rrrr..', '.rwrrrr.', 'rwrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrkr', '.rrrrkr.', '..rrrr..'],
+  aoe: ['o..o..o.', '.o.o.o..', '..ooo...', 'ooo.ooo.', '..ooo...', '.o.o.o..', 'o..o..o.', '........'],
   gamble: ['wwwwwwww', 'wkwwwwkw', 'wwwwwwww', 'wwwkkwww', 'wwwkkwww', 'wwwwwwww', 'wkwwwwkw', 'wwwwwwww'],
 };
 
