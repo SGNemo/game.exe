@@ -33,7 +33,7 @@ const rand = Math.random;
 const mem: Record<string, string> = {};
 (globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, key: () => null, length: 0 };
 (globalThis as any).window = globalThis;
-for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
+for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP', 'PW', 'PR', 'PD']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
 const { newState, serialize } = await import('../src/state');
 const { writeFileSync } = await import('node:fs');

@@ -1,6 +1,7 @@
 // Plinko-Spaß (Runde 10): Sternen-Nägel, Blitz-Nägel, Schatz- und Kometen-Kugeln, Fächer-Überraschungen
 // (Goldfach, ?-Fach, Glücks-Ballon, Kugelschauer) und Serien. Zahlen in data/plinkofun.ts.
 // Hängt an PlinkoExtras (game.px.fun); alles hier ist selten und gedeckelt.
+import { oreTxt } from '../coins';
 import { noteMoment } from '../data/recap';
 import {
   BALLOON_DUR, BALLOON_PACK, BALLOON_R, BIN_EVENTS, binEventEvery, BLITZ_CHARGE, BLITZ_MULT, blitzTargets, EVENT_ORE_SECS,
@@ -145,7 +146,7 @@ export class PlinkoFun {
     this.streakPause = STREAK_PAUSE;
     const v = this.px.oreFor(streakSecs(n), 1);
     g.addOre(v, x, y - 8, true);
-    let sub = `+${fmt(v)} Erz`;
+    let sub = `+${oreTxt(v)}`;
     if (n >= STREAK_COIN && this.px.addCoin(x, y)) sub += ' · +1 Münze';
     g.float(x, y - 30, `SERIE ×${n}! ${sub}`, '#7dffd0', 9);
     g.ring(x, y - 2, '#7dffd0', 14 + 2 * n);
@@ -162,7 +163,7 @@ export class PlinkoFun {
     if (t.kind === 'ore') {
       const v = ore ?? this.px.oreFor(t.secs, 1);
       g.addOre(v, x, y, true);
-      return `+${fmt(v)} Erz`;
+      return `+${oreTxt(v)}`;
     }
     return this.px.pay(t, 1, [x, y]);
   }
@@ -271,7 +272,7 @@ export class PlinkoFun {
         if (lit) {
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 8);
-          ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 2), 5, 5);
+          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
           ctx.globalCompositeOperation = 'source-over';
         }
         ctx.globalAlpha = 1;

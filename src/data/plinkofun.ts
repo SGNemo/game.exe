@@ -98,3 +98,25 @@ export const streakSecs = (n: number) => n < STREAK_MIN ? 0 : 3 + 2 * (n - STREA
 export const STREAK_PAUSE = 60;
 /** Ab dieser Länge gibt es zusätzlich eine Automaten-Münze. */
 export const STREAK_COIN = 6;
+
+// ---------------- Nagel-Level (Wunsch der Person: längeres Brett soll etwas bringen) ----------------
+/**
+ * Jeder Nagel sammelt Treffer und steigt im Level. Jeder Treffer auf einen Nagel mit Level L macht die Kugel
+ * um PEG_LV_BONUS × L wertvoller (zusammengezählt, nicht multipliziert). Mehr Reihen = mehr Treffer = mehr Erz.
+ * Gedeckelt über PEG_LV_MAX und den Plinko-Deckel (capPlinko). Gilt erst ab der Freischaltung „Nagelbrett-Ausbau“.
+ */
+export const PEG_LV_XP = [20, 80, 250, 700, 1800];
+export const PEG_LV_MAX = PEG_LV_XP.length;
+export const PEG_LV_BONUS = 0.01;
+/** Level eines Nagels mit so vielen Treffern. */
+export function pegLevel(xp: number): number {
+  let l = 0;
+  while (l < PEG_LV_MAX && xp >= PEG_LV_XP[l]) l++;
+  return l;
+}
+/** Wert-Faktor einer Kugel nach Treffern mit dieser Level-Summe. */
+/** Höchstens ×PEG_LV_CAP, auch wenn eine Kugel durch Sprung-Nägel/Portale sehr viele Nägel trifft (Absprache Balancing-Thread). */
+export const PEG_LV_CAP = 2;
+export const pegLvMult = (lvSum: number) => Math.min(PEG_LV_CAP, 1 + PEG_LV_BONUS * lvSum);
+/** Farbe je Nagel-Level (0 = normal): Bronze, Silber, Gold, Smaragd, Regenbogen-Lila. */
+export const PEG_LV_COLOR = ['', '#c8874a', '#c8d0e0', '#ffd25a', '#5aff96', '#d08aff'];

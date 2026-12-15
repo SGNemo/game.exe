@@ -6,6 +6,7 @@ import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './afk';
 import { BUILD_UPGRADES } from './build';
 import { EXPEDITION_UPGRADES } from './expedition';
 import { PLINKO_UPGRADES } from './plinko';
+import { PEG_LV_BONUS } from './plinkofun';
 import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
 import { ZONE_UPGRADES } from './zones';
@@ -187,9 +188,20 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Dicke platschen alle ${fmt(7 * Math.pow(0.88, l))} s mit ${x(8 + 2 * l)} Schaden auf 3 Blöcke` },
   { id: 'greifarm', name: 'Lange Arme', group: 'Spezial-Krümel', baseCost: 2500, growth: 3, max: 6, unlockOre: 0, needCard: 'glieder',
     effect: l => `der Gliedermann greift ${2 + l} Blöcke auf einmal` },
+  // Runde 11: Tiefen-Krümel (Karte erst ab Rekordtiefe, darum auch die Upgrades erst dann)
+  { id: 'klangkristall', name: 'Klangkristall', group: 'Spezial-Krümel', baseCost: 50000, growth: 3, max: 8, unlockOre: 0, needCard: 'kristall',
+    effect: l => `Resonanz alle ${fmt(6 * Math.pow(0.9, l))} s, ${4 + l} gleiche Blöcke klingen mit ${x(2 + 0.25 * l)}` },
+  { id: 'glutkern', name: 'Glutkern', group: 'Spezial-Krümel', baseCost: 2e6, growth: 3, max: 8, unlockOre: 0, needCard: 'glut',
+    effect: l => `Glut brennt ${fmt(4 + 0.5 * l)} s mit ${x(0.5 + 0.12 * l)} Schaden je Sekunde, springt zu ${pct(Math.min(0.9, 0.5 + 0.05 * l))} weiter` },
+  { id: 'wurfarm', name: 'Wurfarm', group: 'Spezial-Krümel', baseCost: 5e8, growth: 3.2, max: 6, unlockOre: 0, needCard: 'lanze',
+    effect: l => `Speer alle ${fmt(6 * Math.pow(0.92, l))} s durch ${5 + l} Blöcke` },
+  { id: 'sternbild', name: 'Sternbild', group: 'Spezial-Krümel', baseCost: 2e10, growth: 3.2, max: 8, unlockOre: 0, needCard: 'stern',
+    effect: l => `Sternschnuppe alle ${fmt(11 * Math.pow(0.88, l))} s mit ${x(7 + l)} auf 3×3 Blöcke` },
+  { id: 'schattensprung', name: 'Schattensprung', group: 'Spezial-Krümel', baseCost: 1e12, growth: 3.5, max: 6, unlockOre: 0, needCard: 'schatten',
+    effect: l => `Schattensprung alle ${fmt(8 * Math.pow(0.9, l))} s, Aufprall ${x(6 + 2 * l)} auf das Ziel und seine Nachbarn` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
-    effect: l => `${8 + l} Reihen Nägel` },
+    effect: l => `+${l} Reihen Nägel: jede Kugel trifft mehr Nägel, und jeder Nagel steigt mit seinen Treffern im Level (+${pct(PEG_LV_BONUS)} Kugel-Wert je Level und Treffer)` },
   { id: 'peghit', name: 'Bumper-Nägel', group: 'Nagelbrett', baseCost: 300, growth: 3, max: 10, unlockOre: 200,
     effect: l => `jeder Nagel-Treffer +${pct(0.03 * l)} Kugel-Wert` },
   { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 30, unlockOre: 60,

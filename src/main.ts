@@ -7,6 +7,9 @@ import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
+import { COIN_TIERS, coinsEnabled, coinSplit, oreTxt, setCoinsEnabled } from './coins';
+const COIN_COLOR = COIN_TIERS.map(t => t.color), COIN_NAME = COIN_TIERS.map(t => t.name);
+import { installCoinCss } from './ui/coinart';
 import { isUnlocked } from './data/unlocks';
 import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
@@ -15,7 +18,7 @@ import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
@@ -66,7 +69,7 @@ function applyOffline(s: GameState, now: number) {
     <h2>Willkommen zurück!</h2>
     <p>Du warst ${fmtTime(r.away)} weg. Deine Krümel haben ${capped ? `${fmtTime(r.seconds)} lang ` : ''}mit ${Math.round(st.offlineEff * 100)} % Tempo weitergearbeitet.</p>
     <div class="packbox" style="margin-top:12px">
-      <div style="font-size:20px">+<b style="color:var(--ore)">${fmt(r.ore)}</b> Erz</div>
+      <div style="font-size:20px">+<b style="color:var(--ore)">${oreTxt(r.ore)}</b></div>
       ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
       ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Regen: <b style="color:var(--ore)">${r.rainBalls}</b> Kugeln fallen aufs Nagelbrett!</div>` : ''}
@@ -86,12 +89,17 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
     <p>Breite der Upgrade-Leiste</p>
     <div class="slider"><input type="range" id="sidew" min="${SIDE_MIN}" max="${SIDE_MAX}" step="20" value="${getSideW()}" aria-label="Breite der Upgrade-Leiste"><b id="sidewv">${Math.round(getSideW() / SIDE_DEF * 100)} %</b><button id="sidew0">Standard</button></div>
+    <p>Upgrade-Leiste</p>
+    <div class="row seg" id="sideleft"><button data-v="1" class="${getSideLeft() ? 'on' : ''}">Links</button><button data-v="0" class="${getSideLeft() ? '' : 'on'}">Rechts</button></div>
     <p>Grafik</p>
     <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
     <div class="row seg" id="fxlvl">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fxhint">${FX_LEVELS.find(o => o.v === FX.level)!.hint}</p>
+    <p>Große Zahlen: Münzstufen fangen alle 1 Mio wieder bei 1 an, mit eigenem Icon (1 Bronze = 1 Mio Erz, 1 Silber = 1 Mio Bronze …)</p>
+    <div class="row seg" id="coins"><button data-v="1" class="${coinsEnabled() ? 'on' : ''}">Münzstufen</button><button data-v="0" class="${coinsEnabled() ? '' : 'on'}">Normal (Mio, Mrd …)</button></div>
+    <div class="cointable">${COIN_TIERS.map((c, i) => `<div class="${i <= (game.s.coinTop || 0) ? 'got' : ''}"><i class="coin c${i}"></i><span style="color:${c.color}">${i <= (game.s.coinTop || 0) || i === 1 ? c.name : '???'}</span></div>`).join('')}</div>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Lautstärke Musik</p>
@@ -110,7 +118,7 @@ function settings(refit: () => void, res: AutoRes) {
     <p>Das Spiel speichert alle 10 Sekunden auf diesem Gerät. Zum Umziehen zwischen Test-Website und Desktop-Version (oder auf einen anderen PC) nimmst du den Spielstand als Datei oder Code mit.</p>
     <div class="row"><button id="xfer">Spielstand übertragen</button></div>
     <h3>Statistik</h3>
-    <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
+    <p>Spielzeit ${fmtTime(t.playSec)} · ${oreTxt(t.ore)} · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
     <p><b>Spielfortschritt ${Math.floor(completion(game.s) * 100)} %</b> · ${completionParts(game.s).map(p => `${p.name} ${Math.floor(p.prog * 100)} %`).join(' · ')}</p>
     <h3>Vollständiger Reset</h3>
     <p>Löscht wirklich alles: Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs und alle Einstellungen. Das Spiel startet danach wie beim allerersten Mal. Tipp: vorher oben den Code sichern.</p>
@@ -122,6 +130,8 @@ function settings(refit: () => void, res: AutoRes) {
     on(b.dataset.v!);
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
+  seg('coins', v => setCoinsEnabled(v === '1'));
+  seg('sideleft', v => { setSideLeft(v === '1'); refit(); window.dispatchEvent(new Event('resize')); });
   // Regler wirken sofort (beim Ziehen), gespeichert wird bei jeder Änderung
   const uis = p.querySelector<HTMLInputElement>('#uisize')!, sw = p.querySelector<HTMLInputElement>('#sidew')!;
   const setUi = (v: number) => { uis.value = String(v); setUiSize(v); $('uisizev').textContent = uiSizeLabel(innerWidth, innerHeight, v); refit(); };
@@ -242,7 +252,10 @@ async function start() {
   const showNews = () => { if (isModalOpen()) setTimeout(showNews, 500); else showChangelogIfNew(!loaded); };
   showNews();
 
+  installCoinCss();
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
+  // Münzstufen: ab 1 Mio Erz zeigt das HUD Bronze/Silber/Gold … mit eigenem Icon statt des Erz-Brockens
+  $('ico-ore').insertAdjacentHTML('beforeend', '<i class="coin big" id="ore-coin" hidden></i>');
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
   $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
@@ -267,27 +280,40 @@ async function start() {
     document.documentElement.style.setProperty('--side-w', Math.round(Math.min(getSideW(), (w * 0.42) / ui)) + 'px');
     game.uiScale = ui;
     const dpr = (window.devicePixelRatio || 1) * res.scale;
+    // Runde 11: Leiste links (Standard) oder rechts; links = Spielfläche beginnt rechts neben der Leiste
+    const flip = getSideLeft() && w > 820;
+    document.body.classList.toggle('flip', flip);
+    // Das Upgrade-Panel deckt eine Seite ab: Spielfläche ist der freie Teil (Breite aus CSS, nicht aus der Animation)
+    const sideW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) * ui;
+    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : sideW;
+    const vx = flip ? Math.round(side) : 0;
+    game.viewX = vx;
     for (const [c, x] of [[canvas, ctx], [fxCanvas, fx]] as const) {
-      c.width = Math.floor(w * dpr);
+      c.width = Math.floor((w - vx) * dpr);
       c.height = Math.floor(h * dpr);
+      c.style.left = vx + 'px';
+      c.style.width = (w - vx) + 'px';
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.imageSmoothingEnabled = false;
     }
-    // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
-    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : $('side').getBoundingClientRect().width;
     game.setView(w - side, h);
     // Dunkel- und Licht-Ebene haben die Breite der Spielfläche, sonst sitzen die Lichtinseln verschoben (Runde 9)
-    for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) el.style.width = (w - side) + 'px'; }
-    game.hudTargets.ore = center($('ore'));
-    game.hudTargets.shard = center($('shardtxt'));
-    game.hudTargets.store = center($('drop'));
-    game.rewards.hudXp = rewardHud.target();
+    for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) { el.style.width = (w - side) + 'px'; el.style.left = vx + 'px'; } }
+    // Ziele für fliegende Erz-/XP-Funken in Spielflächen-Koordinaten
+    const local = (p: { x: number; y: number }) => ({ x: p.x - vx, y: p.y });
+    game.hudTargets.ore = local(center($('ore')));
+    game.hudTargets.shard = local(center($('shardtxt')));
+    game.hudTargets.store = local(center($('drop')));
+    game.rewards.hudXp = local(rewardHud.target());
   }
   window.addEventListener('resize', fit);
   fit();
   if (window.innerWidth <= 820) document.body.classList.add('collapsed');
-  const toggleSide = () => { document.body.classList.toggle('collapsed'); $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥'; setTimeout(fit, 260); fit(); };
-  $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥';
+  // Pfeil zeigt, wohin die Leiste fährt (Leiste links = Pfeile gespiegelt)
+  const sideArrow = () => { const c = document.body.classList.contains('collapsed'), l = document.body.classList.contains('flip'); $('sidebtn').textContent = c !== l ? '⇤' : '⇥'; };
+  const toggleSide = () => { document.body.classList.toggle('collapsed'); sideArrow(); setTimeout(fit, 260); fit(); };
+  sideArrow();
+  window.addEventListener('resize', sideArrow);
   $('sidetoggle').addEventListener('click', toggleSide);
   $('sidebtn').addEventListener('click', toggleSide);
   $('views').addEventListener('click', e => {
@@ -322,15 +348,15 @@ async function start() {
   });
   canvas.addEventListener('pointerup', e => {
     if (down && !down.moved) {
-      if (e.button === 2 || game.markMode) game.mark(e.clientX, e.clientY);
-      else game.click(e.clientX, e.clientY);
+      if (e.button === 2 || game.markMode) game.mark(e.clientX - game.viewX, e.clientY);
+      else game.click(e.clientX - game.viewX, e.clientY);
     }
     down = null;
     canvas.classList.remove('drag');
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
   $('markbtn').addEventListener('click', () => { game.markMode = !game.markMode; $('markbtn').classList.toggle('on', game.markMode); });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - game.viewX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
   $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
@@ -374,9 +400,25 @@ async function start() {
     const s = game.s;
     // Menü oder Pack-Szene offen = der Spieler schaut gerade hin: kein Kino-Modus
     if (isModalOpen() || document.querySelector('.packstage')) game.noteInput();
-    txt('ore', fmt(s.ore));
+    const oc = coinSplit(s.ore);
+    txt('ore', fmt(oc.v));
+    if (last.get('oreTier') !== String(oc.t)) {
+      last.set('oreTier', String(oc.t));
+      const coin = $('ore-coin');
+      coin.hidden = oc.t === 0;
+      coin.className = `coin big c${oc.t}`;
+      const stone = $('ico-ore').querySelector('canvas');
+      if (stone) stone.style.display = oc.t ? 'none' : '';
+      oreEl.style.color = oc.t ? COIN_COLOR[oc.t] : '';
+      $('ico-ore').title = oc.t ? `${COIN_NAME[oc.t]}: 1 ${COIN_NAME[oc.t]} = 1 Mio ${COIN_NAME[oc.t - 1]}` : 'Erz';
+    }
     oreEl.classList.toggle('pulse', game.hudPulse.ore > 0.5);
-    txt('rate', fmt(s.oreRate) + '/s');
+    const rc = coinSplit(s.oreRate);
+    const rateKey = fmt(rc.v) + '|' + rc.t;
+    if (last.get('rate') !== rateKey) {
+      last.set('rate', rateKey);
+      $('rate').innerHTML = rc.t ? `${fmt(rc.v)}<i class="coin sm c${rc.t}"></i>/s` : `${fmt(rc.v)}/s`;
+    }
     const { have, cost } = game.packProgress();
     txt('shardtxt', `${fmt(have)} / ${fmt(cost)}`);
     css('shardbar', 'width', Math.min(100, Math.round((have / cost) * 100)) + '%');
@@ -392,7 +434,7 @@ async function start() {
     const cap = game.st.storeCap;
     txt('dropn', fmt(s.store.n));
     const auto = game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto in ${Math.max(0, Math.ceil(game.st.plinko.autoDrop - game.autoDropT))} s` : '';
-    txt('dropval', (s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
+    txt('dropval', (s.store.n ? `zusammen ${oreTxt(s.store.value, 'Erz-Wert')} · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
     $('camhint').classList.toggle('on', !!game.follow);

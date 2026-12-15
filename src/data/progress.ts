@@ -1,4 +1,5 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
+import { oreTxt } from '../coins';
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import { newExpedition } from './expedition';
@@ -63,6 +64,8 @@ export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
   /** Runde 8: Zähler beim Laufstart, Krümel-Erfahrung beim Laufstart, beste Momente (für den Rückblick) */
   t0?: RunSnap; crew0?: Record<string, number[]>; moments?: Moment[];
+  /** Nagel-Level (Plinko): Treffer je Nagel, Schlüssel "Reihe:Spalte". Kernbruch setzt zurück. */
+  pegXp?: Record<string, number>;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
@@ -96,7 +99,7 @@ const x = (v: number) => '×' + fmt(v);
 export const KERN_UPS: KernUpDef[] = [
   { id: 'k_power', name: 'Kern-Kraft', cost: l => Math.ceil(3 * Math.pow(1.7, l)), effect: l => `Schaden ${x(Math.pow(1.6, l))}` },
   { id: 'k_value', name: 'Kern-Glanz', cost: l => Math.ceil(3 * Math.pow(1.7, l)), effect: l => `alles Erz ${x(Math.pow(1.5, l))}` },
-  { id: 'k_start', name: 'Frühstart', max: 8, cost: l => Math.ceil(2 * Math.pow(2, l)), effect: l => `jeder Lauf startet mit ${fmt(kernStartOre(l))} Erz und ${5 * l} Krümeln` },
+  { id: 'k_start', name: 'Frühstart', max: 8, cost: l => Math.ceil(2 * Math.pow(2, l)), effect: l => `jeder Lauf startet mit ${oreTxt(kernStartOre(l))} und ${5 * l} Krümeln` },
   { id: 'k_cheap', name: 'Kern-Rabatt', max: 10, cost: l => Math.ceil(4 * Math.pow(1.8, l)), effect: l => `Erz-Upgrades kosten ${pct(Math.pow(0.9, l))}` },
   { id: 'k_reach', name: 'Kern-Härte', max: 10, cost: l => Math.ceil(5 * Math.pow(1.9, l)), effect: l => `Krümel schaffen ${x(1 + 0.5 * l)} härtere Blöcke` },
   { id: 'k_shards', name: 'Kern-Splitter', max: 5, cost: l => Math.ceil(6 * Math.pow(2, l)), effect: l => `Pack-Splitter ${x(1 + 0.5 * l)}` },
@@ -270,7 +273,7 @@ export function goalRewardText(g: GoalDef, oreRate: number): string {
   const r = g.reward, out: string[] = [];
   if (r.packs) out.push(`${r.packs} ${r.packs === 1 ? 'Pack' : 'Packs'}`);
   if (r.shards) out.push(`${r.shards} Splitter`);
-  if (r.oreSec) out.push(`${fmt(goalOre(r.oreSec, oreRate))} Erz`);
+  if (r.oreSec) out.push(`${oreTxt(goalOre(r.oreSec, oreRate))}`);
   return out.join(' + ');
 }
 export function goalOre(sec: number, oreRate: number) { return Math.max(25 * sec / 30, oreRate * sec); }

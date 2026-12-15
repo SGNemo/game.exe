@@ -1,5 +1,6 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, NO_SLOT, SLOTS, wishRoll } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
@@ -13,6 +14,7 @@ import { VillageLife } from './villagelife';
 import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
+import { outlined } from './label';
 
 const rnd = Math.random;
 export interface EnvProp {
@@ -332,7 +334,7 @@ export class Village {
     if (r.kind === 'pack') { g.s.packs++; g.emit('pack'); text = 'ein Pack!'; }
     else if (r.kind === 'shards' && isUnlocked(g.s, 'packs')) { g.addShards(r.n, x, GROUND_Y - 20); text = `${r.n} Splitter`; }
     else if (r.kind === 'rain') { g.rainBalls(r.balls, rate * r.sec); text = `Kugel-Regen (${r.balls} Kugeln)`; }
-    else { const v = rate * (r.kind === 'ore' ? r.sec : 40); g.addOre(v, x, GROUND_Y - 20, true); text = `+${fmt(v)} Erz`; }
+    else { const v = rate * (r.kind === 'ore' ? r.sec : 40); g.addOre(v, x, GROUND_Y - 20, true); text = `+${oreTxt(v)}`; }
     if (g.headless) return;
     g.float(x, GROUND_Y - 40, 'Wunsch erfüllt!', '#9fe8ff', 8);
     g.rewards?.toast({ text: `Wunschbrunnen: ${text}`, sub: 'ein Bewohner hat eine Münze geworfen', color: '#9fe8ff', life: 3.5 });
@@ -837,7 +839,7 @@ export class Village {
     } else if (p.kind === 'belltower' && vs.bellEvery > 0) next('Nächster Weckruf', vs.bellEvery - (T.bell || 0), vs.bellEvery);
     else if (p.kind === 'bank' && vs.bankPct > 0) {
       next('Nächste Zinsen', vs.bankEvery - (T.bank || 0), vs.bankEvery);
-      lines.push(`etwa +${fmt(Math.min(s.ore * vs.bankPct, Math.max(1, s.oreRate) * vs.bankCapSec))} Erz`);
+      lines.push(`etwa +${oreTxt(Math.min(s.ore * vs.bankPct, Math.max(1, s.oreRate) * vs.bankCapSec))}`);
     } else if (p.kind === 'cardshop' && vs.packEveryMin > 0) next('Nächstes Gratis-Pack', vs.packEveryMin * 60 - (T.pack || 0), vs.packEveryMin * 60);
     else if (p.kind === 'wishwell' && vs.wishEveryMin > 0) {
       next('Nächster Münzwurf', vs.wishEveryMin * 60 - (T.wish || 0), vs.wishEveryMin * 60);
@@ -1028,13 +1030,11 @@ export class Village {
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     // Lesbarkeit: dunkler Rand um die kleine Schrift (steht vor Bergen und Himmel)
     ctx.font = '6px Silkscreen, monospace';
-    ctx.lineJoin = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(14,8,24,0.9)';
     const need = 'braucht: ' + (p.lockText ?? '');
-    ctx.strokeText(p.lockName ?? '', x, -31); ctx.strokeText(need, x, -24);
     ctx.fillStyle = '#ffe0a8';
-    ctx.fillText(p.lockName ?? '', x, -31);
+    outlined(ctx, p.lockName ?? '', x, -31);
     ctx.fillStyle = '#ddd0f4';
-    ctx.fillText(need, x, -24);
+    outlined(ctx, need, x, -24);
   }
 
   /** Baugerüst, während ein Stockwerk aufgesetzt wird. */

@@ -4,7 +4,7 @@
 //   Level-Zahl und Pack-Zähler hüpfen, wenn sie steigen
 // - Funken beim Kaufen eines Upgrades (mehr beim letzten Stufen-Kauf)
 // Alles folgt dem Regler „Effekte“ (FX.count) und prefers-reduced-motion.
-import { fmt } from '../format';
+import { COIN_TIERS, coinSplit, coinTierOf, fmtCoin } from '../coins';
 import { sfx } from '../sfx';
 import { FX, fxN } from '../world/fx';
 import type { Game } from '../world/game';
@@ -112,9 +112,12 @@ export class Juice {
   private oreTop: number;
   private packs: number;
   private gems: number;
+  /** Münzstufe, die das HUD gerade zeigt */
+  private coinNow: number;
 
   constructor(private game: Game) {
     const s = game.s;
+    this.coinNow = coinSplit(s.ore).t;
     this.oreTop = this.mark(s.ore);
     this.packs = s.packs;
     this.gems = s.gems || 0;
@@ -123,6 +126,30 @@ export class Juice {
 
   /** Höchste schon erreichte Zehnerpotenz (ab 1.000). */
   private mark(v: number) { return v >= 1000 ? Math.pow(10, Math.floor(Math.log10(v))) : 100; }
+
+  /**
+   * Münzstufen: springt die Erz-Anzeige auf eine höhere Stufe (Bronze, Silber, …), knallt der Zähler.
+   * Zum allerersten Mal (s.coinTop, bleibt für immer): große Meldung mit Feuerwerk.
+   */
+  private coinStep() {
+    const s = this.game.s;
+    const t = coinSplit(s.ore).t;
+    if (t <= this.coinNow) { this.coinNow = t; return; }
+    this.coinNow = t;
+    const tier = COIN_TIERS[t], prev = COIN_TIERS[t - 1];
+    const el = document.getElementById('ore');
+    const cols = [tier.color, tier.pal[3], tier.pal[2], '#ffffff'];
+    if (el && !isModalOpen()) { bump(el, 'jbumpbig'); sparks(el, 26, cols); sparks(document.getElementById('ore-coin'), 18, cols); }
+    // erstes Mal je Stufe (für immer gemerkt), auch wenn die Anzeige aus ist
+    const real = coinTierOf(s.ore);
+    if (real > (s.coinTop || 0)) {
+      s.coinTop = real;
+      this.game.banner = { text: `${tier.name.toUpperCase()}${t < 5 ? '-MÜNZEN' : ''}!`, sub: `Neue Münzstufe: 1 ${tier.name} = 1 Mio ${prev.name} · dein Erz zählt jetzt in ${tier.name}`, life: 4.5, color: tier.color };
+      sfx('chime');
+      sfx('coin', 0.8);
+      fireworks(this.game, Math.min(8, 2 + t));
+    } else sfx('coin', 1.1);
+  }
 
   private party(c: Celebrate) {
     const g = this.game;
@@ -147,10 +174,12 @@ export class Juice {
       if (el && !isModalOpen()) {
         bump(el, 'jbumpbig');
         sparks(el, 18);
-        tag(el, `${fmt(this.oreTop)}!`, '#ffd04d');
+        const t = coinSplit(this.oreTop).t;
+        tag(el, `${fmtCoin(this.oreTop)}${t ? ' ' + COIN_TIERS[t].name : ''}!`, t ? COIN_TIERS[t].color : '#ffd04d');
         sfx('coin', 1.2);
       }
     }
+    this.coinStep();
     if (s.packs > this.packs) bump(document.getElementById('packcount'));
     this.packs = s.packs;
     const gems = s.gems || 0;

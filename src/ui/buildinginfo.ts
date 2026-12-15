@@ -61,7 +61,7 @@ export function openBuildingInfo(g: Game, prop: EnvProp) {
     const html = `<b>${esc(info.title)}</b>${info.lines.map(l => `<div>${esc(l)}</div>`).join('')}${bar}${btns}`;
     if (html !== last) { el.innerHTML = html; last = html; } // nur bei Änderung neu bauen (Knöpfe bleiben klickbar)
     const [sx, sy] = g.toScreen(p.x, GROUND_Y + g.village.topY(p));
-    el.style.left = `${Math.round(sx)}px`;
+    el.style.left = `${Math.round(sx + g.viewX)}px`;
     el.style.top = `${Math.round(sy)}px`;
   };
   // jedes Bild: Blase folgt der Kamera; Text nur alle paar Bilder neu (zählt live herunter)
@@ -71,7 +71,7 @@ export function openBuildingInfo(g: Game, prop: EnvProp) {
     const p = find();
     if (!p || !el) return;
     const [sx, sy] = g.toScreen(p.x, GROUND_Y + g.village.topY(p));
-    el.style.left = `${Math.round(sx)}px`;
+    el.style.left = `${Math.round(sx + g.viewX)}px`;
     el.style.top = `${Math.round(sy)}px`;
   };
   loop();
