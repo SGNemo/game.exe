@@ -1789,6 +1789,7 @@ def main():
     import sprites_dorf2  # Runde 11 Polish: Dorfbäume, Friedhof, Tiergarten, Anlaufstellen
     import sprites_berge  # Runde 11 Polish: ferne Bergkette (Tal, Schneeberge) ohne Spalten-Schatten
     import sprites_round16  # Runde 11 Grafik: Nagel-Arten, Plinko-Spaß, Regenbogen-Pack
+    import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1858,6 +1859,7 @@ def main():
     sprites_dorf2.add_dorf2(sheets)
     sprites_berge.add_berge(sheets)
     sprites_round16.add_round16(sheets)
+    sprites_round17.add_round17(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}

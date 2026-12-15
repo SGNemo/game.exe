@@ -92,8 +92,13 @@ export interface GameState {
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
-export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number; bosses: number; nests: number; trapped: number }
-export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0 });
+export interface MonsterLog {
+  seen: number; kills: number; deaths: number; revived: number; bosses: number; nests: number; trapped: number;
+  /** Runde 12: besiegte Wächter je Monster-Art; welche Wächter in diesem Lauf (Kernbruch-Zähler k) schon auftraten */
+  wardens: Record<string, number>;
+  wardenRun?: { k: number; ids: string[] };
+}
+export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0, wardens: {} });
 
 export function newState(): GameState {
   const s: GameState = {
@@ -213,6 +218,9 @@ export function deserialize(raw: string): GameState | null {
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
+    if (!s.monster.wardens || typeof s.monster.wardens !== 'object') s.monster.wardens = {};
+    const wr = s.monster.wardenRun;
+    if (wr && (typeof wr.k !== 'number' || !Array.isArray(wr.ids))) delete s.monster.wardenRun;
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
     for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra', 'gems', 'gemsTotal'] as const) {

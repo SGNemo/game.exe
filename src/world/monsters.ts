@@ -7,7 +7,7 @@
 // Ton: cozy, nie frustrierend. Höchstens 20 % des Schwarms liegen gleichzeitig im Grab.
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
+import { markWarden, WARDEN_BLOCKS, WARDEN_BY_TYPE, WARDEN_HP, WARDEN_INTRO, WARDEN_LIFE, WARDEN_ORE, WARDEN_ROAR, wardenDue, MONSTER_BY_ID, type WardenDef, BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
 import { ZOO_DEPTH } from '../data/zoo';
 import { addFame } from '../data/fame';
 import { noteMoment } from '../data/recap';
@@ -23,6 +23,7 @@ const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const SPAWN_PAUSE = 25;   // s zwischen zwei Monstern
 const CHASE_R = 5;        // Blöcke: so nah sieht ein Monster einen Krümel
 const SAFE_DIST = 6;      // Blöcke: so weit rennt ein Krümel weg
+const WARDEN_CALL_MAX = 3; // Runde 12: so viele kleine Monster darf ein rufender Wächter um sich haben
 export const GRAVEYARD_W = 64;
 const STONES = ['cross', 'round', 'plank', 'shroom'];
 
@@ -41,6 +42,9 @@ export interface Monster {
   chasing: boolean;
   rise: number;              // Auftauch-Animation (s)
   boss: boolean;             // Runde 6: seltener Boss (doppelt so groß, Krone, große Beute)
+  /** Runde 12: Wächter einer Kern-Schicht (Boss mit eigenem Auftritt und Brüllen) */
+  warden?: WardenDef;
+  roarT?: number;
 }
 /** Runde 6: Monster-Nest auf dem Boden einer Höhle. Wacht auf, wenn Krümel in die Nähe kommen, und brütet ein paar Monster aus. */
 export interface Nest { cell: number; x: number; y: number; hp: number; maxHp: number; eggs: number; next: number; active: boolean; hurt: number; dying: number; t: number }
@@ -49,6 +53,12 @@ export interface Trap { cell: number; x: number; y: number; uses: number; cd: nu
 type Target = { x: number; y: number; cell: number; m?: Monster; n?: Nest };
 interface Soul { k: Krumel; x: number; y: number; x0: number; y0: number; t: number; dur: number }
 interface Drop { x: number; y: number; vx: number; vy: number; life: number }
+
+/** '#ff7a3c' -> '255,122,60' (für glow). */
+function hexRgb(h: string): string {
+  const n = parseInt(h.slice(1), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}
 
 /** Begehbare Zelle für Monster und Fluchtwege: abgebaut und kein unabbaubarer Fels (Holz-Thread: Field.solid). */
 export function walkable(f: Field, i: number): boolean {
@@ -66,6 +76,9 @@ export class Monsters {
   private trapT = 4;
   /** schon ein Boss auf dieser Ebene? (höchstens einer je Ebene) */
   private bossHere = false;
+  /** Runde 12: abgebaute Blöcke in der Schicht, deren Wächter noch fällig ist */
+  private wardenBlocks = 0;
+  private wardenFor = '';
   private prev = new Int32Array(0);
   private dist = new Int32Array(0);
   private queue = new Int32Array(0);
@@ -94,6 +107,12 @@ export class Monsters {
     const g = this.g, f = g.field;
     if (f !== this.fieldRef) return;
     const depth = f.depth(i);
+    // Runde 12: Betritt man eine neue Kern-Schicht, kommt ihr Wächter nach ein paar Blöcken sicher (einmal je Lauf)
+    const due = this.bossHere ? null : wardenDue(this.g.s, depth);
+    if (due) {
+      if (this.wardenFor !== due.type) { this.wardenFor = due.type; this.wardenBlocks = 0; }
+      if (++this.wardenBlocks >= WARDEN_BLOCKS && walkable(f, i)) { this.spawn(MONSTER_BY_ID[due.type], i, true); return; }
+    }
     if (this.spawnT > 0 || this.list.length >= maxMonsters(depth) || rnd() >= spawnChance(depth)) return;
     const types = monstersAt(depth);
     if (!types.length || !walkable(f, i)) return;
@@ -104,12 +123,15 @@ export class Monsters {
   spawn(type: MonsterType, cell: number, boss = false, fromNest = false) {
     const g = this.g, f = g.field;
     const [x, y] = f.center(cell);
-    const maxHp = this.baseHp() * type.hp * (1 + f.depth(cell) / 120) * (boss ? BOSS_HP : 1);
+    const warden = boss && type.deep ? WARDEN_BY_TYPE[type.id] : undefined;
+    const maxHp = this.baseHp() * type.hp * (1 + f.depth(cell) / 120) * (boss ? BOSS_HP : 1) * (warden ? WARDEN_HP : 1);
     this.list.push({
-      type, x, y, cell, next: cell, hp: maxHp, maxHp, t: rnd() * 5, cd: 2.5, life: boss ? BOSS_LIFE : 70 + rnd() * 40, hurt: 0, stun: 0,
-      dir: rnd() < 0.5 ? -1 : 1, dying: -1, burrow: -1, chasing: false, rise: boss ? 1.6 : 0.8, boss,
+      type, x, y, cell, next: cell, hp: maxHp, maxHp, t: rnd() * 5, cd: 2.5, life: warden ? WARDEN_LIFE : boss ? BOSS_LIFE : 70 + rnd() * 40, hurt: 0, stun: 0,
+      dir: rnd() < 0.5 ? -1 : 1, dying: -1, burrow: -1, chasing: false, rise: warden ? WARDEN_INTRO : boss ? 1.6 : 0.8, boss,
+      warden, roarT: WARDEN_ROAR[0] * 0.6,
     });
     if (!fromNest) this.spawnT = SPAWN_PAUSE * (0.7 + rnd() * 0.6);
+    if (warden) { this.wardenIntro(type, warden, x, y); markWarden(g.s, type.id); this.bossHere = true; this.logSeen(); return; }
     g.chips(x, y, type.col[0], boss ? 30 : 10);
     g.ring(x, y, type.col[0], boss ? 40 : 16);
     if (boss) {
@@ -121,6 +143,12 @@ export class Monsters {
       if (g.onScreen(x, y)) sfx('epic', 0.7);
     } else g.float(x, y - 12, type.name + '!', type.col[0], 7);
     if (g.onScreen(x, y)) sfx('heartbeat', boss ? 0.9 : 1.4);
+    this.logSeen();
+  }
+
+  /** Erstes Monster: Pack mit garantiertem Jäger und Tipp. Zählt gesehene Monster. */
+  private logSeen() {
+    const g = this.g;
     const log = g.s.monster;
     if (!log.seen) {
       // Runde 5: beim ersten Monster gibt es ein Pack mit garantiertem Jäger-Krümel und einen klaren Tipp
@@ -129,6 +157,57 @@ export class Monsters {
       g.rewards.toast({ text: 'Ein Monster ist aufgewacht!', sub: promise ? 'Tipp: Öffne jetzt ein Pack (oben links), um Monster zu bekämpfen. Darin wartet ein Jäger-Krümel!' : 'Krümel rennen weg und graben woanders weiter · Jäger-Krümel helfen', life: 9, color: '#ff9a7a', icon: 'pack' });
     }
     log.seen++;
+  }
+
+  /** Runde 12: Auftritt eines Wächters: Grollen, Lichtsäule, Name mit Titel. Das Auftauchen selbst läuft in update/draw. */
+  private wardenIntro(type: MonsterType, w: WardenDef, x: number, y: number) {
+    const g = this.g;
+    const name = BOSS_NAME[type.id] || type.name;
+    g.ring(x, y, w.color, 30);
+    g.shake = Math.max(g.shake, 3);
+    g.rewards.toast({ text: `Ein Wächter erwacht: ${name}!`, sub: `${w.title}. Er erschreckt nur, er tut keinem was. Besiegt ihn für große Beute und einen goldenen Käfig!`, life: 9, color: w.color, icon: 'monster' });
+    if (g.onScreen(x, y)) sfx('heartbeat', 0.6);
+  }
+
+  /** Runde 12: Wächter ist ganz aufgetaucht (Ende des Grollens). */
+  private wardenArrive(m: Monster) {
+    const g = this.g, w = m.warden!;
+    g.ring(m.x, m.y, w.color, 70);
+    g.ring(m.x, m.y, '#ffffff', 40);
+    g.chips(m.x, m.y, m.type.col[0], 36);
+    g.sparkle(m.x, m.y - 10, 24);
+    g.boom(m.x, m.y, 20, 0.6);
+    if (g.onScreen(m.x, m.y)) { g.shake = Math.max(g.shake, 7); sfx('epic', 0.6); }
+    g.float(m.x, m.y - 46, (BOSS_NAME[m.type.id] || m.type.name).toUpperCase(), w.color, 12);
+    g.float(m.x, m.y - 34, w.title, '#ffffff', 8);
+  }
+
+  /** Runde 12: Brüllen des Wächters in Abständen: Krümel wegschubsen, kleine Monster rufen oder Funken regnen lassen. */
+  private roar(m: Monster) {
+    const g = this.g, f = g.field, w = m.warden!;
+    const on = g.onScreen(m.x, m.y);
+    g.ring(m.x, m.y, w.color, 46);
+    g.ring(m.x, m.y, w.color, 26);
+    if (on) { g.shake = Math.max(g.shake, 3); sfx('heartbeat', 0.5); }
+    const words: Record<WardenDef['roar'], string[]> = { push: ['WUMMS!', 'BRUMM!'], call: ['Kommt her, Kinder!', 'HUUUH!'], sparks: ['FAUCH!', 'Funkenregen!'] };
+    const list = words[w.roar];
+    g.float(m.x, m.y - 40, list[Math.floor(rnd() * list.length)], w.color, 9);
+    if (w.roar === 'call') {
+      // ruft bis zu zwei kleine Monster seiner Art (nur wenn noch Platz ist)
+      const room = Math.min(maxMonsters(f.depth(m.cell)), WARDEN_CALL_MAX + 1) - this.list.length;
+      for (let n = 0; n < Math.min(2, room); n++) this.spawn(m.type, m.cell, false, true);
+      return;
+    }
+    if (w.roar === 'sparks') {
+      g.sparkle(m.x, m.y - 16, 24);
+      g.chips(m.x, m.y - 10, m.type.col[2], 20);
+    }
+    // Krümel in der Nähe rennen kurz weg (keiner kommt ins Grab)
+    const r = (w.roar === 'push' ? 5 : 4) * BLOCK;
+    for (const k of g.krumel) {
+      if (k.mode !== 'work' || k.kind === 'jaeger' || k.kind === 'geist') continue;
+      if (Math.abs(k.x - m.x) < r && Math.abs(k.y - m.y) < r) this.flee(k, m);
+    }
   }
 
   /** Lebenspunkte eines Grund-Monsters: so viel wie ca. 10 Jäger-Hiebe ohne Upgrades. */
@@ -158,7 +237,16 @@ export class Monsters {
     for (const m of this.list) {
       m.t += dt;
       m.hurt = Math.max(0, m.hurt - dt * 4);
-      if (m.rise > 0) { m.rise -= dt; continue; }
+      if (m.rise > 0) {
+        // Wächter: grollt erst im Boden, dann bricht er heraus
+        if (m.warden) {
+          if (rnd() < dt * 14) g.chips(m.x + (rnd() - 0.5) * 28, m.y + 4, m.type.col[1], 1);
+          if (m.rise > 1.2 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 1.5 + (WARDEN_INTRO - m.rise) * 1.2);
+          if (m.rise > 1.2 && m.rise - dt <= 1.2) this.wardenArrive(m);
+        }
+        m.rise -= dt;
+        continue;
+      }
       if (m.dying >= 0) { m.dying += dt; continue; }
       if (m.burrow >= 0) { m.burrow += dt; if (rnd() < dt * 10) g.chips(m.x, m.y + 4, m.type.col[1], 1); continue; }
       if (!walkable(f, m.cell)) { m.burrow = 0; continue; }
@@ -172,6 +260,10 @@ export class Monsters {
       if (m.stun > 0) { m.stun -= dt; continue; }
       this.move(m, dt);
       this.scare(m);
+      if (m.warden) {
+        m.roarT = (m.roarT ?? 0) - dt;
+        if (m.roarT <= 0) { m.roarT = WARDEN_ROAR[0] + rnd() * (WARDEN_ROAR[1] - WARDEN_ROAR[0]); this.roar(m); }
+      }
     }
     this.list = this.list.filter(m => m.dying < 0.6 && m.burrow < 1.2);
     // Geistchen schweben zum Friedhof
@@ -457,14 +549,15 @@ export class Monsters {
     const g = this.g, ms = g.st.monster, s = g.s, f = g.field;
     const lm = ms.lootMult;
     const depth = f.depth(m.cell);
-    const n = Math.round((bossGlibber(m.type) + ms.glibberBonus) * lm);
+    const w = m.warden;
+    const n = Math.round((bossGlibber(m.type) + ms.glibberBonus) * lm * (w ? 1.5 : 1));
     s.mats.glibber = (s.mats.glibber || 0) + n;
     s.monster.kills++;
     s.monster.bosses++;
     for (let i = 0; i < 14; i++) this.drops.push({ x: m.x, y: m.y, vx: (rnd() - 0.5) * 160, vy: -90 - rnd() * 110, life: 1 + rnd() * 0.6 });
     const loot: string[] = [`+${n} Glibber`];
     if (s.oreRate > 0) {
-      const v = s.oreRate * BOSS_ORE_SEC * lm;
+      const v = s.oreRate * BOSS_ORE_SEC * lm * (w ? WARDEN_ORE : 1);
       g.addOre(v, m.x, m.y, true);
       loot.push(`+${oreTxt(v)}`);
       g.float(m.x, m.y - 34, '+' + oreTxt(v), '#ffd166', 10);
@@ -472,7 +565,15 @@ export class Monsters {
     s.packs += 1; g.emitPack(); loot.push('1 Pack');
     s.gamble.keys = (s.gamble.keys || 0) + 1; loot.push('1 Tresor-Schlüssel');
     if (g.zoo.feedable()) { g.zoo.addFood(3, m.x, m.y); loot.push('3 Tierfutter'); }
-    if (depth >= ZOO_DEPTH) { g.zoo.spawnCage(m.x, m.y - 4, depth, true); loot.push('ein goldener Käfig'); }
+    if (depth >= ZOO_DEPTH) { g.zoo.spawnCage(m.x, m.y - 4, depth, true, w?.animal); loot.push('ein goldener Käfig'); }
+    let firstWarden = false;
+    if (w) {
+      const wl = s.monster.wardens || (s.monster.wardens = {});
+      firstWarden = !wl[m.type.id];
+      wl[m.type.id] = (wl[m.type.id] || 0) + 1;
+      g.ring(m.x, m.y, w.color, 110);
+      g.sparkle(m.x, m.y - 12, 40);
+    }
     g.float(m.x, m.y - 22, `+${n} Glibber`, '#9af07a', 10);
     g.confetti(m.x, m.y, 70);
     g.sparkle(m.x, m.y, 30);
@@ -492,7 +593,8 @@ export class Monsters {
     const heroName = hero ? g.nameOf(hero) : '';
     if (hero && addFame(s, hero.kind, g.rewards.data(hero).slot, 'boss', g.rewards.level(hero))) g.rewards.fameToast(heroName, 'boss');
     noteMoment(s, 'boss', heroName ? `${heroName} besiegte ${bossName}` : `${bossName} besiegt`, 60, '#ffd166');
-    g.banner = { text: `BOSS BESIEGT: ${bossName}!`, sub: (heroName ? `Held: ${heroName} · ` : '') + loot.join(' · '), life: 5, color: '#ffd166' };
+    if (w) g.banner = { text: `WÄCHTER BESIEGT: ${bossName}!`, sub: (firstWarden ? `Zum ersten Mal! ${w.title} ist bezwungen · ` : '') + (heroName ? `Held: ${heroName} · ` : '') + loot.join(' · '), life: 6, color: w.color };
+    else g.banner = { text: `BOSS BESIEGT: ${bossName}!`, sub: (heroName ? `Held: ${heroName} · ` : '') + loot.join(' · '), life: 5, color: '#ffd166' };
     sfx('legendary');
   }
 
@@ -926,17 +1028,37 @@ export class Monsters {
 
   private drawMonster(ctx: CanvasRenderingContext2D, m: Monster) {
     if (m.boss) {
-      // Boss: doppelt so groß, mit Krone und Namen
+      // Boss: doppelt so groß, mit Krone und Namen; Wächter (Runde 12) noch größer, in ihrer Farbe, mit Auftritt
       const fy = m.y + 6;
-      glow(ctx, m.x, fy - 12, 30 + Math.sin(m.t * 3) * 3, '255,209,102', 0.3, 'soft');
+      const w = m.warden, sc = w ? 2.5 : 2;
+      const wc = w ? hexRgb(w.color) : '255,209,102';
+      if (w && m.rise > 0) {
+        // Auftritt: Lichtsäule aus dem Boden, Risse, erst danach bricht der Wächter heraus
+        const p = 1 - m.rise / WARDEN_INTRO;
+        const hgt = 30 + p * 90;
+        ctx.save();
+        ctx.globalAlpha = 0.25 + 0.35 * Math.sin(p * Math.PI);
+        ctx.fillStyle = w.color;
+        const bw = 4 + p * 14;
+        ctx.fillRect(Math.round(m.x - bw / 2), Math.round(fy - hgt), Math.round(bw), Math.round(hgt));
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(m.x - bw / 6), Math.round(fy - hgt), Math.max(1, Math.round(bw / 3)), Math.round(hgt));
+        ctx.restore();
+        glow(ctx, m.x, fy - 8, 20 + p * 30, wc, 0.5, 'soft');
+        ctx.fillStyle = '#1a1226';
+        for (let k = -3; k <= 3; k++) if (k) ctx.fillRect(Math.round(m.x + k * 4 * p * 2), Math.round(fy - 1 - (Math.abs(k) % 2)), 3, 1);
+        if (m.rise > 1.2) return;
+      }
+      glow(ctx, m.x, fy - 12, (w ? 40 : 30) + Math.sin(m.t * 3) * 3, wc, w ? 0.4 : 0.3, 'soft');
       ctx.save();
       ctx.translate(m.x, fy);
-      ctx.scale(2, 2);
+      ctx.scale(sc, sc);
       ctx.translate(-m.x, -fy);
       this.drawMonsterBody(ctx, m);
       ctx.restore();
       const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
-      const x = Math.round(m.x), top = Math.round(fy - 30 + (m.rise > 0 ? m.rise * 10 : 0) + (m.burrow >= 0 ? m.burrow * 8 : 0));
+      const x = Math.round(m.x), top = Math.round(fy - (w ? 37 : 30) + (m.rise > 0 ? Math.min(1.6, m.rise) * 10 : 0) + (m.burrow >= 0 ? m.burrow * 8 : 0));
       if (hasSheet('boss_crown')) drawSprite(ctx, 'boss_crown', 'idle', m.t, x, top - 3, { alpha });
       else {
         ctx.globalAlpha = alpha;
@@ -950,12 +1072,17 @@ export class Monsters {
       if (m.dying < 0 && m.burrow < 0) {
         ctx.fillStyle = 'rgba(20,10,30,0.85)';
         ctx.fillRect(x - 15, top - 11, 30, 4);
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = w ? w.color : '#ffd166';
         ctx.fillRect(x - 14, top - 10, Math.max(1, Math.round(28 * m.hp / m.maxHp)), 2);
         ctx.font = '6px Silkscreen, monospace';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffe9a0';
+        ctx.fillStyle = w ? w.color : '#ffe9a0';
         ctx.fillText(BOSS_NAME[m.type.id] || m.type.name, x, top - 13);
+        if (w) {
+          ctx.font = '5px Silkscreen, monospace';
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.fillText(w.title, x, top - 20);
+        }
         ctx.textAlign = 'left';
       }
       return;
@@ -966,14 +1093,14 @@ export class Monsters {
   private drawMonsterBody(ctx: CanvasRenderingContext2D, m: Monster) {
     const t = m.t, id = m.type.id, [c0, c1, c2] = m.type.col;
     const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
-    const sink = m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? m.rise * 10 : 0;
+    const sink = m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? Math.min(1.6, m.rise) * 10 : 0;
     const x = Math.round(m.x), y = Math.round(m.y + 6 + sink); // y = Füße
     const moving = m.stun <= 0 && m.dying < 0;
     const sheet = 'monster_' + id;
-    if (m.type.id === 'schnecke' || m.type.id === 'krabbe') glow(ctx, x, y - 5, 14, id === 'schnecke' ? '255,130,60' : '120,220,255', 0.35, 'soft');
+    if (m.type.glow || id === 'krabbe') glow(ctx, x, y - 5, 14, m.type.glow || '120,220,255', 0.35, 'soft');
     // Schatten wie bei den Krümeln: zwei dunkle Pixel-Streifen unter den Füßen (Fledermaus fliegt: kleiner und blasser)
     if (sink < 2) {
-      const fly = id === 'fledermaus', w = fly ? 3 : 5;
+      const fly = !!m.type.fly, w = fly ? 3 : 5;
       ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.2 : 0.34) * alpha).toFixed(2)})`;
       ctx.fillRect(x - w + 1, y - 1, w * 2 - 2, 1);
       ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.12 : 0.22) * alpha).toFixed(2)})`;

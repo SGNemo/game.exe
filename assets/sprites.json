@@ -20653,7 +20653,7 @@
       "file": "sprites/animal.png",
       "frameW": 20,
       "frameH": 18,
-      "frames": 160,
+      "frames": 220,
       "animations": {
         "hase_idle": {
           "frames": [
@@ -21086,6 +21086,300 @@
             159
           ],
           "fps": 4
+        },
+        "glutferkel_idle": {
+          "frames": [
+            160,
+            161,
+            160,
+            162,
+            160,
+            163
+          ],
+          "fps": 3
+        },
+        "glutferkel_walk": {
+          "frames": [
+            164,
+            165,
+            166,
+            167
+          ],
+          "fps": 8
+        },
+        "glutferkel_happy": {
+          "frames": [
+            168,
+            169
+          ],
+          "fps": 4
+        },
+        "sternkatze_idle": {
+          "frames": [
+            170,
+            171,
+            170,
+            172,
+            170,
+            173
+          ],
+          "fps": 3
+        },
+        "sternkatze_walk": {
+          "frames": [
+            174,
+            175,
+            176,
+            177
+          ],
+          "fps": 8
+        },
+        "sternkatze_happy": {
+          "frames": [
+            178,
+            179
+          ],
+          "fps": 4
+        },
+        "leerqualle_idle": {
+          "frames": [
+            180,
+            181,
+            180,
+            182,
+            180,
+            183
+          ],
+          "fps": 3
+        },
+        "leerqualle_walk": {
+          "frames": [
+            184,
+            185,
+            186,
+            187
+          ],
+          "fps": 8
+        },
+        "leerqualle_happy": {
+          "frames": [
+            188,
+            189
+          ],
+          "fps": 4
+        },
+        "phoenix_idle": {
+          "frames": [
+            190,
+            191,
+            190,
+            192,
+            190,
+            193
+          ],
+          "fps": 3
+        },
+        "phoenix_walk": {
+          "frames": [
+            194,
+            195,
+            196,
+            197
+          ],
+          "fps": 8
+        },
+        "phoenix_happy": {
+          "frames": [
+            198,
+            199
+          ],
+          "fps": 4
+        },
+        "weltenhirsch_idle": {
+          "frames": [
+            200,
+            201,
+            200,
+            202,
+            200,
+            203
+          ],
+          "fps": 3
+        },
+        "weltenhirsch_walk": {
+          "frames": [
+            204,
+            205,
+            206,
+            207
+          ],
+          "fps": 8
+        },
+        "weltenhirsch_happy": {
+          "frames": [
+            208,
+            209
+          ],
+          "fps": 4
+        },
+        "himmelswal_idle": {
+          "frames": [
+            210,
+            211,
+            210,
+            212,
+            210,
+            213
+          ],
+          "fps": 3
+        },
+        "himmelswal_walk": {
+          "frames": [
+            214,
+            215,
+            216,
+            217
+          ],
+          "fps": 8
+        },
+        "himmelswal_happy": {
+          "frames": [
+            218,
+            219
+          ],
+          "fps": 4
+        },
+        "hase_sleep": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "igel_sleep": {
+          "frames": [
+            12
+          ],
+          "fps": 1
+        },
+        "maus_sleep": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "frosch_sleep": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "fuchs_sleep": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "kauz_sleep": {
+          "frames": [
+            52
+          ],
+          "fps": 1
+        },
+        "otter_sleep": {
+          "frames": [
+            62
+          ],
+          "fps": 1
+        },
+        "kroete_sleep": {
+          "frames": [
+            72
+          ],
+          "fps": 1
+        },
+        "panda_sleep": {
+          "frames": [
+            82
+          ],
+          "fps": 1
+        },
+        "axolotl_sleep": {
+          "frames": [
+            92
+          ],
+          "fps": 1
+        },
+        "drache_sleep": {
+          "frames": [
+            102
+          ],
+          "fps": 1
+        },
+        "fohlen_sleep": {
+          "frames": [
+            112
+          ],
+          "fps": 1
+        },
+        "maulwurf_sleep": {
+          "frames": [
+            122
+          ],
+          "fps": 1
+        },
+        "motte_sleep": {
+          "frames": [
+            132
+          ],
+          "fps": 1
+        },
+        "schildkroete_sleep": {
+          "frames": [
+            142
+          ],
+          "fps": 1
+        },
+        "luchs_sleep": {
+          "frames": [
+            152
+          ],
+          "fps": 1
+        },
+        "glutferkel_sleep": {
+          "frames": [
+            162
+          ],
+          "fps": 1
+        },
+        "sternkatze_sleep": {
+          "frames": [
+            172
+          ],
+          "fps": 1
+        },
+        "leerqualle_sleep": {
+          "frames": [
+            182
+          ],
+          "fps": 1
+        },
+        "phoenix_sleep": {
+          "frames": [
+            192
+          ],
+          "fps": 1
+        },
+        "weltenhirsch_sleep": {
+          "frames": [
+            202
+          ],
+          "fps": 1
+        },
+        "himmelswal_sleep": {
+          "frames": [
+            212
+          ],
+          "fps": 1
         }
       }
     },
@@ -93653,6 +93947,252 @@
             7
           ],
           "fps": 5
+        }
+      }
+    },
+    "monster_glutkobold": {
+      "file": "sprites/monster_glutkobold.png",
+      "frameW": 16,
+      "frameH": 14,
+      "frames": 13,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "move": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "die": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "monster_sternwicht": {
+      "file": "sprites/monster_sternwicht.png",
+      "frameW": 16,
+      "frameH": 14,
+      "frames": 13,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "move": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "die": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "monster_leerling": {
+      "file": "sprites/monster_leerling.png",
+      "frameW": 16,
+      "frameH": 14,
+      "frames": 13,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "move": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "die": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "monster_salamander": {
+      "file": "sprites/monster_salamander.png",
+      "frameW": 16,
+      "frameH": 14,
+      "frames": 13,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "move": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "die": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "monster_pochling": {
+      "file": "sprites/monster_pochling.png",
+      "frameW": 16,
+      "frameH": 14,
+      "frames": 13,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "move": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "die": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "monster_irrlicht": {
+      "file": "sprites/monster_irrlicht.png",
+      "frameW": 16,
+      "frameH": 14,
+      "frames": 13,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "move": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "hurt": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "die": {
+          "frames": [
+            9,
+            10,
+            11,
+            12
+          ],
+          "fps": 8
         }
       }
     }
