@@ -9,7 +9,7 @@ import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
-import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
+import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
@@ -28,7 +28,8 @@ import { FX, fxN } from './fx';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
-import { SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { Aoe } from './aoe';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
@@ -39,7 +40,7 @@ import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
-import { Rewards } from './rewards';
+import { Rewards, STALL_XP_AFTER } from './rewards';
 import { krumelName } from '../data/names';
 import { noteMoment } from '../data/recap';
 import { addFame } from '../data/fame';
@@ -478,6 +479,19 @@ export class Game {
   }
   /** Sekunden ohne jede Eingabe, bis der Kino-Modus (Kamera folgt Krümeln) startet; 0 = nie. */
   idleDelay = 20;
+  /** Runde 9: Sekunden seit der letzten echten Eingabe (für „AFK ist weniger wert“, data/afk.ts). */
+  afkT = 0;
+  /** Krümel-Kraft gerade (1 = jemand schaut zu, AFK_MULT = alle weg). */
+  get afkFactor() { return afkMult(this.afkT); }
+  /** Echte Eingabe (Maus, Taste, Klick): Krümel legen wieder los. */
+  markActive() {
+    if (this.afkT >= AFK_AFTER && this.krumel.length) {
+      const k = this.krumel[Math.floor(rnd() * this.krumel.length)];
+      this.float(k.x, k.y - 16, 'Du bist zurück! Alle wieder fleißig!', '#ffe08a', 8);
+      for (const q of this.krumel) if (q.mode !== 'sleep' && rnd() < 0.3) this.float(q.x, q.y - 12, '!', '#ffe08a', 6);
+    }
+    this.afkT = 0;
+  }
   /** Irgendeine Eingabe irgendwo (Maus, Taste, Upgrade-Kauf): Kino-Modus aus, Timer von vorn. Kamera-Fahrten laufen weiter. */
   noteInput() {
     this.idleT = Math.min(this.idleT, 0);
@@ -496,6 +510,7 @@ export class Game {
   /** Spieler hat etwas gemacht: Auto-Kamera aus. */
   userActed() {
     this.idleT = 0;
+    this.markActive();
     this.camGoal = null;
     if (this.follow) { this.follow = null; }
   }
@@ -1245,7 +1260,11 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k);
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor;
+  }
+  /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“). */
+  private reachPower(k: Krumel) {
+    return this.power(k) / this.afkFactor;
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -1342,7 +1361,7 @@ export class Game {
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   private tooHard(i: number, k: Krumel) {
     const f = this.field;
-    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.power(k) * this.st.critMult * this.st.hardReach);
+    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.reachPower(k) * this.st.critMult * this.st.hardReach);
   }
   denyFx = new Map<number, number>();
   private denyMsgT = 0;
@@ -1551,8 +1570,8 @@ export class Game {
       this.ring(x, y, '#ffd166', 16);
       sfx('relic', 1.5);
     } else {
-      this.storeBall(value, x, y, oreName);
-      if (rnd() < st.extraBall) this.storeBall(value, x, y, oreName);
+      this.bundleBall(value, x, y, oreName);
+      if (rnd() < st.extraBall) this.bundleBall(value, x, y, oreName);
     }
     if (this.chainDepth < 60 && rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isMinable(j));
@@ -1643,7 +1662,10 @@ export class Game {
     const packsOn = isUnlocked(this.s, 'packs');
     const kp = packsOn ? kernStats(this.s).packsPerLayer : 0;
     // Gratis-Pack nur in neuem Gebiet (tiefer als der Rekord früherer Läufe), sonst Pack-Flut nach jedem Kernbruch
-    const gain = packsOn ? (this.field.depth0 >= this.s.kern.best ? 1 : 0) + kp : 0;
+    // Runde 9: Gebiets-Pack je PACK_METERS Meter statt je Ebene (die ersten Ebenen sind klein und kurz), Kern-Packs erst ab großen Ebenen
+    const f0 = this.field, newLand = f0.depth0 >= this.s.kern.best;
+    const meterPacks = newLand ? Math.floor((f0.depth0 + f0.span) / PACK_METERS) - Math.floor(f0.depth0 / PACK_METERS) : 0;
+    const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
     const f = this.field;
@@ -1684,6 +1706,19 @@ export class Game {
       st.value += value;
     }
     if (this.parts.length < FX.cap && rnd() < 0.5) {
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
+    }
+  }
+  /** Runde 9: BALL_BUNDLE abgebaute Blöcke ergeben zusammen eine Kugel (weniger Kugeln, jede mehr wert). */
+  private bundle = { n: 0, value: 0 };
+  bundleBall(value: number, x: number, y: number, ore?: string) {
+    const b = this.bundle;
+    b.n++;
+    b.value += value;
+    if (b.n >= BALL_BUNDLE) {
+      this.storeBall(b.value, x, y, ore);
+      b.n = 0; b.value = 0;
+    } else if (this.parts.length < FX.cap && rnd() < 0.5) {
       this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
     }
   }
@@ -1837,7 +1872,12 @@ export class Game {
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
-    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 9 : 7);
+    // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
+    if (b.kind !== 'mini' && this.inView(b.x, this.binTop, 30)) {
+      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 16 : 11);
+      this.sparkle(b.x, this.binTop - 4, big ? 5 : 2);
+    }
+    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 10 : 8);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
     if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
     if (b.kind === 'bounce' && !b.bounced) {
@@ -2023,6 +2063,7 @@ export class Game {
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
     else this.stallT += dt;
     this.sinceBreak += dt;
+    if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {
@@ -2140,6 +2181,16 @@ export class Game {
 
     // Kino-Modus: erst bei echter Abwesenheit (idleDelay s ohne Maus/Taste/Klick) einem zufälligen Krümel folgen, alle 9 s wechseln
     this.idleT += dt;
+    const wasAfk = this.afkT >= AFK_AFTER;
+    this.afkT += dt;
+    if (this.afkT >= AFK_AFTER) {
+      // Runde 9: niemand schaut zu, die Krümel trödeln (sichtbar, damit ein stiller Zuschauer weiß: kurz die Maus bewegen)
+      if (!wasAfk) this.rewards.toast({ text: 'Deine Krümel trödeln', sub: 'Keiner schaut zu, also machen sie langsam. Beweg kurz die Maus, dann legen sie wieder los.', color: '#b8a8ff' });
+      if (this.krumel.length && rnd() < dt / 4) {
+        const k = this.krumel[Math.floor(rnd() * this.krumel.length)];
+        if (k.mode !== 'sleep') this.float(k.x, k.y - 12, rnd() < 0.5 ? 'gähn …' : 'z z z', '#b8a8ff', 6);
+      }
+    }
     if (!this.headless) {
     if (this.watchBallsT > 0) {
       // eigene Kugeln fallen noch: aktiv. Erst wenn alle eingeworfen sind, läuft der Nachlauf ab.

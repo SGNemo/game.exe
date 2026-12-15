@@ -4,9 +4,9 @@ import { fmt, pct } from '../format';
 import type { UpgradeDef } from './upgrades';
 
 // ---------------- Spieler-Level ----------------
-/** XP, die man von Level lvl auf lvl+1 braucht (lvl startet bei 1). Am Anfang schnell, dann langsamer. */
+/** XP, die man von Level lvl auf lvl+1 braucht (lvl startet bei 1). Am Anfang schnell, dann langsamer. Runde 9: Basis 220 statt 150 (Laden kommt langsamer). */
 export function xpNeed(lvl: number): number {
-  return Math.round(150 * Math.pow(1.5, lvl - 1));
+  return Math.round(220 * Math.pow(1.5, lvl - 1));
 }
 /** XP für einen abgebauten Block in dieser Tiefe (Meter). Tiefere Blöcke bringen mehr. */
 export function blockXp(depth: number): number {

@@ -17,6 +17,7 @@ type Goal = { label: string; done: (g: Game) => boolean; until?: number };
 /** Ein Schritt „klug spielen“ (wie tools/bot.ts --strat=klug, vereinfacht). */
 export function autoPlay(g: Game) {
   const s = g.s;
+  g.markActive(); // wie der Bot: Reinschauen zählt als Eingabe (sonst trödeln die Krümel)
   P.claimGoals(s);
   g.dropAll();
   while (g.luck.quickTicket() !== null) { /* Lose aufrubbeln */ }

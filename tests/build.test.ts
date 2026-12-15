@@ -108,9 +108,14 @@ describe('Holz und Bauen', () => {
     expect(markShare(5)).toBeLessThan(1);
   });
 
-  it('Feld wird größer als vorher', () => {
+  it('Feld fängt klein an und wächst langsam bis zur vollen Größe (Runde 9)', () => {
     const s = newState();
+    const st0 = computeStats(s);
+    expect(st0.fieldCols * st0.fieldRows).toBeLessThanOrEqual(60);
     s.run.layers = 5;
+    const st5 = computeStats(s);
+    expect(st5.fieldCols).toBeLessThan(48);
+    s.run.layers = 20;
     const st = computeStats(s);
     expect(st.fieldCols).toBe(48);
     expect(st.fieldRows).toBe(28);
