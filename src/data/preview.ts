@@ -38,7 +38,25 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   schaetze: byDepth(15),
   powerups: byDepth(20),
   shiny: byDepth(25),
+  album: s => {
+    const z = Object.values(s.zoneOre || {}).reduce((a, b) => a + (b || 0), 0), d = s.totals.maxDepth || 0;
+    const miss: string[] = [];
+    if (d < 22) miss.push('22 m');
+    if (z < 10) miss.push(`10 Brocken Zonen-Erz (hast ${z})`);
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 22) / 22 + Math.min(z, 10) / 10) / 2) };
+  },
+  fusion: s => {
+    const d = s.totals.maxDepth || 0, p = s.packsOpened;
+    const miss: string[] = [];
+    if (d < 28) miss.push('28 m');
+    if (p < 20) miss.push(`20 geöffneten Packs (hast ${p})`);
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 28) / 28 + Math.min(p, 20) / 20) / 2) };
+  },
   erfolge: byDepth(ERFOLGE_DEPTH),
+  vitrine: s => {
+    const n = Object.keys(s.ach || {}).length;
+    return { text: `nach 8 Erfolgen · noch ${Math.max(0, 8 - n)}`, prog: clamp(n / 8) };
+  },
   gamble: byDepth(32),
   expedition: byDepth(36),
   offline: s => ({ text: `nach 30 min Spielzeit · noch ${Math.max(1, Math.ceil((1800 - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / 1800) }),

@@ -52,10 +52,67 @@ export function zoneBonusText(z: ZoneDef, lvl: number): string {
 }
 
 export interface ZoneStats { speed: number; ore: number; bins: number; dmg: number; shards: number; kern: number }
-export function zoneStats(counts: Record<string, number> | undefined, mult = 1): ZoneStats {
+/** `giga` = gefundene Riesenbrocken je Erz (Erz-Album); eine volle Album-Seite zählt wie eine Sammel-Stufe mehr. */
+export function zoneStats(counts: Record<string, number> | undefined, mult = 1, giga?: Record<string, number>): ZoneStats {
   const out: ZoneStats = { speed: 1, ore: 1, bins: 1, dmg: 1, shards: 1, kern: 1 };
-  for (const z of ZONES) out[z.bonus] += ZONE_BONUS_PER_LVL * mult * zoneLevel(counts?.[z.ore] || 0);
+  for (const z of ZONES) {
+    const extra = giga && pageDone(z, counts?.[z.ore] || 0, giga[z.ore] || 0) ? ALBUM_PAGE_BONUS : 0;
+    out[z.bonus] += ZONE_BONUS_PER_LVL * mult * (zoneLevel(counts?.[z.ore] || 0) + extra);
+  }
   return out;
+}
+
+// ---------------- Erz-Album (Runde 7) ----------------
+/**
+ * Jede Zone hat eine Album-Seite mit Stickern. Sticker kommen von selbst beim Sammeln (erster Fund, Sammel-Stufen,
+ * Riesenbrocken). Eine volle Seite zählt für den Sammel-Bonus wie eine Stufe mehr (gedeckelt: eine Stufe je Zone).
+ */
+export const ALBUM_PAGE_BONUS = 1;
+export interface StickerDef {
+  id: string;
+  name: string;
+  /** Was man dafür tun muss */
+  need: string;
+  /** Sprite: Sheet + Animation (`{ore}` wird ersetzt) */
+  sheet: string;
+  anim: string;
+  /** Schon da? count = gesammelte Brocken, giga = Riesenbrocken */
+  has: (count: number, giga: number) => boolean;
+  /** Fortschritt 0..1 */
+  frac: (count: number, giga: number) => number;
+}
+const stage = (lvl: number, name: string, sheet: string, anim: string): StickerDef => ({
+  id: 'l' + lvl, name, need: `${fmt(zoneNeed(lvl))} Brocken (Sammel-Stufe ${lvl})`, sheet, anim,
+  has: c => c >= zoneNeed(lvl), frac: c => Math.min(1, c / zoneNeed(lvl)),
+});
+export const STICKERS: StickerDef[] = [
+  { id: 'first', name: 'Erster Fund', need: 'Den ersten Brocken abbauen', sheet: 'zone_ore', anim: '{ore}_poor',
+    has: c => c >= 1, frac: c => Math.min(1, c) },
+  stage(1, 'Kleine Sammlung', 'zone_ore', '{ore}'),
+  stage(2, 'Volle Tasche', 'zone_ore', '{ore}_rich'),
+  { id: 'giga', name: 'Riesenbrocken', need: 'Einen Riesenbrocken finden', sheet: 'zone_ore_giga', anim: '{ore}',
+    has: (_c, g) => g >= 1, frac: (_c, g) => Math.min(1, g) },
+  stage(3, 'Schatzkiste', 'ore', '{ore}'),
+  stage(4, 'Sammler-Stolz', 'zone_ore_giga', '{ore}'),
+  { id: 'giga5', name: 'Riesen-Fünf', need: '5 Riesenbrocken finden', sheet: 'zone_ore_giga', anim: '{ore}',
+    has: (_c, g) => g >= 5, frac: (_c, g) => Math.min(1, g / 5) },
+  stage(5, 'Erz-Meister', 'zone_ore', '{ore}_rich'),
+];
+export function stickersOf(count: number, giga: number): number {
+  return STICKERS.filter(st => st.has(count, giga)).length;
+}
+export function pageDone(_z: ZoneDef, count: number, giga: number): boolean {
+  return stickersOf(count, giga) >= STICKERS.length;
+}
+/** Album gesamt: Sticker gesammelt / alle. */
+export function albumTotal(counts: Record<string, number> | undefined, giga: Record<string, number> | undefined): { have: number; all: number; pages: number } {
+  let have = 0, pages = 0;
+  for (const z of ZONES) {
+    const c = counts?.[z.ore] || 0, g = giga?.[z.ore] || 0;
+    have += stickersOf(c, g);
+    if (pageDone(z, c, g)) pages++;
+  }
+  return { have, all: ZONES.length * STICKERS.length, pages };
 }
 
 // ---------------- Ereignisse ----------------

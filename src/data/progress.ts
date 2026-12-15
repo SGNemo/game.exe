@@ -60,7 +60,7 @@ export function kernGain(s: GameState): number {
   if (d < kernDepth(s)) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre).kern);
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern);
 }
 /**
  * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer

@@ -36,6 +36,13 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Kleine Dopamin-Momente ohne Zahlen-Boni (`ui/juice.ts`): Kauf-Funken + „MAX!“, Erz-Zähler-Pop bei 1K/10K/100K …, Pixel-Feuerwerk bei Meilensteinen und jedem 5. Level (`game.rewards.onCelebrate`), Level-Zahl/Pack-Zähler/Erfolge-Knopf hüpfen. Folgt Regler „Effekte“ und reduzierter Bewegung.
 - Ideen dazu: Meilenstein-Vorschau („noch 12 Blöcke bis …“), Kombo-Zähler bei schnellen Käufen, Set-Fortschritt im Vorschau-Kasten („1 Karte fehlt“), kleine Fanfare-Variationen je Level, Feuerwerk auch über dem Dorf als echte Welt-Partikel.
 
+## Runde 7: Glück & Sammeln – Fusion, Erz-Album, Vitrine (fertig, v0.7.0)
+
+- **Karten-Fusion** (ab 28 m und 20 Packs): je 3 freie Kopien (alles über der ersten Karte) → 1 Fusion; Kopien und Karten-Level bleiben (`s.fused`, `data/fusion.ts`). Shiny-Sterne bei 1/3/8/20/50 Fusionen, je Stern Schaden +0,2 % (gedeckelt, max. ~+40 %), Set ganz in Shiny ×1,2 (`SET_SHINY_MULT` in `data/sets.ts`). Album: Fusions-Kasten, Knopf je Karte, „Alle fusionieren“; große Animation auf der Pack-Bühne (`ui/fusion.ts`), Zähler am Pack-Knopf. Der Bot fusioniert mit.
+- **Erz-Album** (ab 22 m + 10 Brocken Zonen-Erz, HUD-Knopf „Album“): je Zone 8 Sticker (`STICKERS` in `data/zones.ts`: erster Fund, Sammel-Stufen 1–5, 1 und 5 Riesenbrocken `s.zoneGiga`). Volle Seite = +1 Sammel-Stufe (`ALBUM_PAGE_BONUS`). Meldung bei neuem Sticker (`world/zones.ts`). UI `ui/collect.ts`.
+- **Erfolgs-Vitrine** (nach 8 Erfolgen, Reiter im Erfolge-Fenster): Pokal je Kategorie in der Farbe der besten Stufe, Medaillen-Wand nach Datum, Glanzstücke (Platin/Diamant). 16 neue Erfolge (Shiny, Sterne, Shiny-Sets, Sticker, Album-Seiten).
+- Ideen dazu: Vitrine als Dorf-Gebäude (Krümel bestaunen Pokale), Shiny-Helden mit goldener Aura im Dorf, Fusion auch für Fundstücke, Album-Seiten für Wunder/Tiere/Monster, Sticker-Tausch gegen Gems, seltene „Glitzer-Sticker“ mit Zufall, Fusions-Kette mit Kombo-Bonus.
+
 ## Runde 6: Expedition 2 (fertig)
 
 - Basislager (Zelte + Lagerfeuer unten im Schacht, Krümel schlafen dort; Plätze = Anteil der Dorf-Betten), Seilbahn (Gondel über dem Feld, schneller quer, Stollen-Loot höher), Expeditions-Ziele im Seitenstollen (Pilzgrotte, Alte Ruine, Kristallhöhle, ab 80 m Verlassenes Lager; Sammlung bleibt für immer und zählt zu 100 %), Tiefen-Scanner (ortet Ultra-Punkte, ab Stufe 3 mehr davon), Wasser-/Gastaschen (gesperrt bis Pumpe/Lüfter gebaut), neues Material Leuchtkristalle, Expeditions-Karte (Knopf ⌖).
@@ -72,11 +79,11 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 ## Später (Ideen, noch nicht eingeplant)
 
-- Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf
+- Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine auch als Dorf-Gebäude
 - Tiergarten: Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude mit Platz für mehr Tiere; Tier des Tages mit Extra-Bonus; saisonale Tiere; Babys wachsen nach einer Weile zu Großen heran; Lieblingsfutter je Art (doppelte Freundschaft); Helfer für die übrigen Tiere (Fuchs leuchtet dunkle Gänge aus, Frosch fängt Fledermäuse, Motte lockt XP-Kugeln an); Shiny-Vitrine; Tier-Fotoalbum
 - Reset/Freischalten: Vorschau „Als Nächstes freigeschaltet“ in der Ziel-Leiste; Automatik-Stufen (schneller kaufen, Budget-Regler); Erinnerung auch für Dorf-Baupläne und Holz; Kernbruch-Rückblick (Statistik des letzten Laufs mit Rekorden); Lauf-Herausforderungen (z. B. ohne Klicken) mit Bonus-Kernsplittern
 
-- Worker: Teamwork-Boni, Karten-Fusion 3 gleiche → Shiny
+- Worker: Teamwork-Boni
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen
 - Plinko: Doppelt oder nichts, Rubbellose, zweites Brett, 4. Walze
 - Ideen dazu (Plinko-Look): Kugel-Speicher als sichtbarer Glas-Tank über dem Trichter (füllt sich mit bunten Kugeln), großer Treffer (×10-Fach und mehr) mit Lichtwelle über den ganzen Rahmen, Rahmen-Stile im Gem-Laden (Holz, Gold, Neon), Fächer-Zähler „Treffer in Folge“ mit kleiner Flamme, Nägel wackeln beim Treffer kurz, Spezial-Kugeln mit eigenem Schweif-Muster (Regenbogen-Band, Funken bei Bombe)

@@ -12,6 +12,7 @@ import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { kindIcon, type IconKind } from './icons';
 import { esc, isModalOpen, openModal } from './modal';
+import { renderVitrine } from './collect';
 
 const CAT_BY_ID = Object.fromEntries(ACH_CATS.map(c => [c.id, c]));
 const THEME_VARS = ['--bg', '--panel', '--panel2', '--line', '--line2', '--ink', '--neon', '--cyan', '--dim'];
@@ -23,7 +24,7 @@ let titleEl: HTMLElement;
 let popBox: HTMLElement;
 const queue: { list: AchDef[]; summary: boolean }[] = [];
 let showing = false;
-let tab: 'ach' | 'shop' = 'ach';
+let tab: 'ach' | 'shop' | 'vitrine' = 'ach';
 let first = true;
 
 const ctxOf = (): AchCtx => ({ s: game.s, krumel: game.krumel.length });
@@ -186,8 +187,9 @@ function flyGems(from: HTMLElement | null, n: number) {
 
 // ---------------- Fenster ----------------
 export function openAchMenu(which = tab) {
-  tab = which;
   const s = game.s, c = ctxOf();
+  const vit = isUnlocked(s, 'vitrine');
+  tab = which === 'vitrine' && !vit ? 'ach' : which;
   const done = Object.keys(s.ach).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length;
   const p = openModal(`
     <div class="achhead">
@@ -195,11 +197,11 @@ export function openAchMenu(which = tab) {
       <div class="gembank">${gemIco(true)}<b>${fmt(s.gems)}</b><small>Gems</small></div>
     </div>
     <div class="achbar"><i style="width:${((done / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
-    <nav class="achtabs"><button data-t="ach" class="${tab === 'ach' ? 'on' : ''}">Erfolge</button><button data-t="shop" class="${tab === 'shop' ? 'on' : ''}">Gem-Laden</button></nav>
+    <nav class="achtabs"><button data-t="ach" class="${tab === 'ach' ? 'on' : ''}">Erfolge</button>${vit ? `<button data-t="vitrine" class="${tab === 'vitrine' ? 'on' : ''}">Vitrine</button>` : ''}<button data-t="shop" class="${tab === 'shop' ? 'on' : ''}">Gem-Laden</button></nav>
     <div id="achbody"></div>`);
-  p.querySelectorAll<HTMLButtonElement>('.achtabs button').forEach(b => b.addEventListener('click', () => openAchMenu(b.dataset.t as 'ach' | 'shop')));
+  p.querySelectorAll<HTMLButtonElement>('.achtabs button').forEach(b => b.addEventListener('click', () => openAchMenu(b.dataset.t as 'ach' | 'shop' | 'vitrine')));
   const body = p.querySelector('#achbody') as HTMLElement;
-  if (tab === 'ach') renderList(body, c); else renderShop(body);
+  if (tab === 'ach') renderList(body, c); else if (tab === 'vitrine') renderVitrine(body, s); else renderShop(body);
 }
 
 function achRow(a: AchDef, c: AchCtx): string {
