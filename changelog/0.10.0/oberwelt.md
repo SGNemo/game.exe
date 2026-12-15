@@ -4,3 +4,4 @@
 - Ab 80 m tanzt nachts Polarlicht und Himmelslaternen steigen aus dem Dorf auf, ab 120 m zieht ein Heißluftballon vorbei.
 - Jede neue Stufe meldet sich kurz: „Die Oberwelt wächst“.
 - Nach jedem Kernbruch zieht das Dorf weiter: Herbstwald, Schneeberge, Rote Wüste, Sternenküste und Kristalltal, jedes mit eigenen Bergen, Himmelsfarbe, Gras und Bodendeko.
+- In den Schneebergen schneit es, statt zu regnen.

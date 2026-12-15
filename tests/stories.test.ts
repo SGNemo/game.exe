@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORIES, WEATHER, nextWeather, storiesFor, storyChance, type WeatherId } from '../src/data/stories';
+import { LIGHTNING_EVERY, LIGHTNING_ORE_SEC, STORIES, WEATHER, nextWeather, storiesFor, storyChance, type WeatherId } from '../src/data/stories';
 import { ZONES, ZONE_EVENTS } from '../src/data/zones';
 
 describe('Höhlen-Geschichten', () => {
@@ -42,5 +42,15 @@ describe('Wetter', () => {
     }
     expect(seen.has('sterne')).toBe(true);
     expect(seen.has('klar')).toBe(false);
+  });
+  it('Sturm und Gewitter kommen vor, Blitz-Erz bleibt klein', () => {
+    const seen = new Set<WeatherId>();
+    for (let i = 0; i < 200; i++) { seen.add(nextWeather('klar', false, i / 200)); seen.add(nextWeather('klar', true, i / 200)); }
+    expect(seen.has('sturm')).toBe(true);
+    expect(seen.has('gewitter')).toBe(true);
+    // im Schnitt höchstens ~10 % mehr Erz während eines Gewitters
+    const avgGap = (LIGHTNING_EVERY[0] + LIGHTNING_EVERY[1]) / 2;
+    expect(LIGHTNING_ORE_SEC / avgGap).toBeLessThanOrEqual(0.1);
+    for (const w of Object.values(WEATHER)) expect(w.wind ?? 0).toBeLessThanOrEqual(1);
   });
 });

@@ -151,10 +151,10 @@ export class Ambience {
     const lava = cave && (cave.particle === 'ember' || cave.amb.includes('bubble') || cave.rock === 'magma') ? 1 : 0;
     const wet = cave && (cave.particle === 'drip' || cave.amb.includes('drip')) ? 1 : 0.45;
     return {
-      wind: surf * (0.35 + (w === 'schnee' || w === 'nebel' ? 0.35 : 0) + 0.15 * (1 - near)),
-      birds: surf * this.day * (w === 'regen' ? 0.2 : 1) * (0.4 + 0.6 * near),
-      crickets: surf * (1 - this.day) * (w === 'schnee' ? 0 : 1) * (0.4 + 0.6 * near),
-      rain: surf * (w === 'regen' ? 1 : 0),
+      wind: surf * Math.min(1, 0.35 + (w === 'schnee' || w === 'nebel' ? 0.35 : 0) + Math.abs(g.weather.wind) * 0.5 + 0.15 * (1 - near)),
+      birds: surf * this.day * (w === 'regen' ? 0.2 : w === 'sturm' || w === 'gewitter' ? 0 : 1) * (0.4 + 0.6 * near),
+      crickets: surf * (1 - this.day) * (w === 'schnee' || w === 'gewitter' || w === 'sturm' ? 0 : 1) * (0.4 + 0.6 * near),
+      rain: surf * (w === 'regen' ? 1 : w === 'gewitter' ? 1.4 : 0) * g.weather.k,
       fire: fire * (0.35 + 0.65 * near),
       drip: under * wet * (0.5 + 0.5 * near),
       hum: under * Math.min(1, 0.25 + deep / 120),

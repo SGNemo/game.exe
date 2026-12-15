@@ -20,6 +20,7 @@ import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { Stories } from './stories';
 import { Weather } from './weather';
+import { VillageFx } from './villagefx';
 import { openBuildingInfo } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
@@ -226,6 +227,8 @@ export class Game {
   stories: Stories = new Stories(this);
   /** Wetter im Dorf (Runde 8, world/weather.ts) */
   weather: Weather = new Weather(this);
+  /** Bewegung im Dorf: Rauch, Funken, Blätter, Vögel, Fähnchen, Schnee auf Dächern (world/villagefx.ts) */
+  villageFx: VillageFx = new VillageFx(this);
   /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
@@ -2269,6 +2272,7 @@ export class Game {
     this.zones.update(dt);
     this.stories.update(dt);
     this.weather.update(dt);
+    this.villageFx.update(dt);
     this.ambience.update(dt);
     this.surface.update();
     this.monsters.update(dt);
@@ -2999,6 +3003,7 @@ export class Game {
     this.layoutEnv();
     this.sky.render(ctx);
     this.weather.renderBack(ctx);
+    this.villageFx.renderBack(ctx);
     ctx.save();
     ctx.translate(0, GROUND_Y);
     // Berge (Parallaxe), ferne Siedlung und Dorf-Hintergrund, unten bündig auf dem Boden: je nach Oberwelt-Stufe und Biom
@@ -3053,6 +3058,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
+    this.villageFx.render(ctx);
     this.weather.renderFront(ctx);
   }
 
