@@ -10,6 +10,7 @@ import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
+import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
@@ -307,6 +308,7 @@ async function start() {
   canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
+  $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
   $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
   $('full').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -370,8 +372,11 @@ async function start() {
     $('camhint').classList.toggle('on', !!game.follow);
     // Materialien (Holz aus Bäumen, Glibber von Monstern)
     const holz = s.mats.holz || 0, gl = s.mats.glibber || 0;
-    const zr = s.mats.zahnrad || 0;
-    $('mats').hidden = !holz && !gl && !zr && !game.st.build.ladder;
+    const zr = s.mats.zahnrad || 0, kr = s.mats.kristall || 0;
+    $('mats').hidden = !holz && !gl && !zr && !kr && !game.st.build.ladder;
+    $('mat-kristall').hidden = !kr;
+    txt('kristall', fmt(kr));
+    $('expmap').hidden = !isUnlocked(s, 'expedition');
     $('mat-holz').hidden = !holz && !game.st.build.ladder;
     $('mat-glibber').hidden = !gl;
     $('mat-zahnrad').hidden = !zr;

@@ -50,6 +50,7 @@ export interface GameState {
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
+  expLog: Record<string, number>; // entdeckte Expeditions-Ziele je Art (Ruinen, Kristallhöhlen …), bleibt für immer
   ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
   gemsTotal: number;              // je verdiente Gems
@@ -97,6 +98,7 @@ export function newState(): GameState {
     crew: {},
     feats: {},
     exp: newExpedition(),
+    expLog: {},
     ach: {},
     gems: 0,
     gemsTotal: 0,
@@ -137,6 +139,8 @@ export function deserialize(raw: string): GameState | null {
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
     s.exp = { ...newExpedition(), ...(data.exp || {}) };
+    s.expLog = {};
+    for (const [k, v] of Object.entries(data.expLog || {})) if (Number(v) > 0) s.expLog[k] = Number(v);
     s.ach = {};
     for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
     s.look = loadLook(data.look);
