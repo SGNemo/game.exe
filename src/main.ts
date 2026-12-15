@@ -19,6 +19,7 @@ import { RewardHud } from './ui/rewards';
 import { HintBox } from './ui/hint';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
+import { initCollect, updateCollectHud } from './ui/collect';
 import { updateUnlockHud } from './ui/unlocks';
 import { CrewHud } from './ui/status';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
@@ -206,6 +207,7 @@ async function start() {
   rewardHud = new RewardHud(game);
   hintBox = new HintBox(game);
   initAchievements(game); // Erfolge, Gems, Gem-Laden
+  initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   crewHud = new CrewHud(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
@@ -387,6 +389,7 @@ async function start() {
     if (!$('markbtn').hidden) $('markbtn').hidden = true;
     updateGoals(game);
     updateUnlockHud(game, 0.1);
+    updateCollectHud(game);
     rewardHud.update();
     crewHud.update();
     panel.update();

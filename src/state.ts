@@ -59,6 +59,8 @@ export interface GameState {
   autoOff: Record<string, number>;  // abgeschaltete Lauf-Automatiken (Bautrupp, Pack-Bote ...)
   zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
+  fused: Record<string, number>;    // Runde 7: Karten-Fusionen je Karte (Shiny-Sterne, data/fusion.ts), bleibt für immer
+  zoneGiga: Record<string, number>; // Runde 7: gefundene Riesenbrocken je Zonen-Erz (Erz-Album), bleibt für immer
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
@@ -108,6 +110,8 @@ export function newState(): GameState {
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
     packPromise: '',
+    fused: {},
+    zoneGiga: {},
   };
 }
 
@@ -130,6 +134,10 @@ export function deserialize(raw: string): GameState | null {
     s.ultraUps = { ...(data.ultraUps || {}) };
     s.relics = { ...(data.relics || {}) };
     s.zoneOre = { ...(data.zoneOre || {}) };
+    s.fused = {};
+    for (const [k, v] of Object.entries(data.fused || {})) if (Number(v) > 0) s.fused[k] = Math.floor(Number(v));
+    s.zoneGiga = {};
+    for (const [k, v] of Object.entries(data.zoneGiga || {})) if (Number(v) > 0) s.zoneGiga[k] = Number(v);
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0 };
     s.village = { ...(data.village || {}) };

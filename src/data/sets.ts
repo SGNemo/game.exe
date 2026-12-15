@@ -54,13 +54,17 @@ export function setOwned(st: SetDef, cards: Record<string, number>): number {
   return st.cards.filter(id => (cards[id] || 0) > 0).length;
 }
 
-/** Summe aller Set-Boni (für stats.ts). */
-export function setBonuses(cards: Record<string, number>): Record<SetBonus, number> {
+/** Runde 7: Set ganz in Shiny (Karten-Fusion) = Set-Bonus +20 % (Zahl auch in data/fusion.ts). */
+export const SET_SHINY_MULT = 1.2;
+
+/** Summe aller Set-Boni (für stats.ts). `fused` = Fusionen je Karte (Shiny-Sets wirken stärker). */
+export function setBonuses(cards: Record<string, number>, fused?: Record<string, number>): Record<SetBonus, number> {
   const out: Record<SetBonus, number> = { dmg: 0, speed: 0, ore: 0, bins: 0, drop: 0, luck: 0, shard: 0, value: 0 };
   for (const st of SETS) {
     const t = setTier(st, cards);
     if (!t) continue;
-    for (const [k, v] of Object.entries(st.bonus) as [SetBonus, number][]) out[k] += v * t;
+    const m = fused && st.cards.every(id => (fused[id] || 0) > 0) ? SET_SHINY_MULT : 1;
+    for (const [k, v] of Object.entries(st.bonus) as [SetBonus, number][]) out[k] += v * t * m;
   }
   return out;
 }
