@@ -10,8 +10,8 @@ import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { newExpedition, type ExpeditionState } from './data/expedition';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
-import { checkUnlocks } from './data/unlocks';
-import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
+import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
+import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
 
 export interface GameState {
@@ -53,6 +53,8 @@ export interface GameState {
   unlocked: Record<string, number>; // freigeschaltete Funktionen (Packs, Nagelbrett-Ausbau ...), bleibt für immer
   autoOff: Record<string, number>;  // abgeschaltete Lauf-Automatiken (Bautrupp, Pack-Bote ...)
   zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
+  unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
+  packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
 export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
@@ -61,9 +63,9 @@ export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, 
 export function newState(): GameState {
   return {
     version: SAVE_VERSION,
-    ore: 0,
+    ore: START_ORE, // Runde 5: genau genug für den ersten Krümel, sonst nichts
     shards: 0,
-    packs: 1, // Willkommens-Pack
+    packs: 0, // Packs kommen erst später (Freischaltung "packs")
     packsOpened: 0,
     upgrades: {},
     cards: {},
@@ -98,6 +100,8 @@ export function newState(): GameState {
     unlocked: {},
     autoOff: {},
     zoo: newZoo(),
+    unlockVer: UNLOCK_VERSION,
+    packPromise: '',
   };
 }
 
@@ -152,7 +156,9 @@ export function deserialize(raw: string): GameState | null {
       migratedOldBalance = true;
     }
     // ältere Spielstände: was schon erreicht ist, still freischalten (keine Meldungs-Flut)
-    if (!data.unlocked) checkUnlocks(s);
+    if (!data.unlocked || (Number(data.unlockVer) || 0) < UNLOCK_VERSION) checkUnlocks(s);
+    s.unlockVer = UNLOCK_VERSION;
+    if (typeof s.packPromise !== 'string') s.packPromise = '';
     s.version = SAVE_VERSION;
     return s;
   } catch {

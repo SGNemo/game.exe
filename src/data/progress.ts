@@ -131,9 +131,12 @@ export function doKernbruch(s: GameState): number {
 }
 
 /** Setzt alles zurück, was zu einem Lauf gehört, und gibt den Kern-Startbonus. */
+/** Startgeld (Runde 5): genau ein Krümel ("Mehr Krümel" kostet 10), auch nach jedem Kernbruch mindestens das. */
+export const START_ORE = 10;
+
 export function startRun(s: GameState) {
   const ks = kernStats(s);
-  s.ore = ks.startOre;
+  s.ore = Math.max(START_ORE, ks.startOre);
   s.upgrades = ks.startKrumel ? { more: ks.startKrumel } : {};
   s.field = null;
   s.store = { n: 0, value: 0 };
@@ -157,16 +160,21 @@ const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief
 
 /** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
 export const GOALS: GoalDef[] = [
-  { text: 'Kaufe 3 Krümel', prog: s => frac(lvl(s, 'more'), 3), reward: { oreSec: 30 } },
-  { text: 'Wirf Kugeln ins Nagelbrett', prog: s => frac(s.totals.balls, 20), reward: { shards: 5 } },
-  { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 30 } },
-  { text: 'Schaffe die erste Ebene', prog: s => frac(s.totals.layers, 1), reward: { packs: 1 } },
+  // Runde 5: die ersten Ziele führen ins Spiel ein (ein Schritt nach dem anderen)
+  { text: 'Hol deinen ersten Krümel', prog: s => frac(lvl(s, 'more'), 1), reward: { oreSec: 12 } },
+  { text: 'Klick ins Feld: markiere einen Block', prog: s => frac(s.totals.clicks, 1), reward: { oreSec: 15 } },
+  { text: 'Habe 3 Krümel', prog: s => frac(lvl(s, 'more'), 3), reward: { oreSec: 20 } },
+  { text: 'Lass 50 Kugeln durchs Nagelbrett rollen', prog: s => frac(s.totals.balls, 50), reward: { oreSec: 30 } },
+  { text: 'Schaffe die erste Ebene', prog: s => frac(s.totals.layers, 1), reward: { oreSec: 45 } },
+  { text: 'Habe 6 Krümel', prog: s => frac(lvl(s, 'more'), 6), reward: { oreSec: 45 } },
+  { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 60 } },
+  { text: 'Schaffe 3 Ebenen', prog: s => frac(s.totals.layers, 3), reward: { packs: 1 } },
   { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 } },
-  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more') + 3, 15), reward: { shards: 10 } },
+  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { shards: 10 } },
   depthGoal(20),
   { text: 'Kaufe Bessere Fächer', prog: s => frac(lvl(s, 'bins'), 1), reward: { oreSec: 60 } },
   { text: 'Baue 3 Häuser', prog: s => frac(lvl(s, 'house'), 3), reward: { packs: 1 } },
-  { text: 'Schaffe 3 Ebenen', prog: s => frac(s.totals.layers, 3), reward: { packs: 1 } },
+  { text: 'Schaffe 6 Ebenen', prog: s => frac(s.totals.layers, 6), reward: { packs: 1 } },
   depthGoal(MID_DEPTH, 2),
   { text: 'Baue die Schmiede', prog: s => frac(lvl(s, 'smithy'), 1), reward: { oreSec: 120 } },
   { text: 'Öffne 10 Packs', prog: s => frac(s.packsOpened, 10), reward: { shards: 25 } },

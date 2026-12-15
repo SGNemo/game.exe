@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canKernbruch, claimGoals, doKernbruch, GOALS, goalAt, KERN_DEPTH, KERN_UPS, kernGain, kernStats, MID_DEPTH, phaseOf } from '../src/data/progress';
+import { canKernbruch, claimGoals, doKernbruch, GOALS, goalAt, KERN_DEPTH, KERN_UPS, kernGain, kernStats, MID_DEPTH, phaseOf, START_ORE } from '../src/data/progress';
 import { relicLevel } from '../src/data/treasure';
 import { buyCheapest, costMult, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { deserialize, newState, serialize } from '../src/state';
@@ -41,7 +41,7 @@ describe('Kernbruch', () => {
     expect(got).toBeGreaterThan(0);
     expect(s.kern.count).toBe(1);
     expect(s.kern.shards).toBe(got);
-    expect(s.ore).toBe(0);
+    expect(s.ore).toBe(START_ORE); // Runde 5: immer genug für den ersten Krümel
     expect(s.upgrades).toEqual({});
     expect(s.village).toEqual({});
     expect(s.field).toBeNull();
@@ -107,7 +107,7 @@ describe('Balancing-Leitplanken', () => {
     old.version = 2; old.ore = 1e40; old.upgrades = { teeth: 90 }; old.cards = { bohr: 3 };
     delete old.kern; delete old.run;
     const s = deserialize(JSON.stringify(old))!;
-    expect(s.ore).toBe(0);
+    expect(s.ore).toBe(START_ORE);
     expect(s.upgrades).toEqual({});
     expect(s.cards).toEqual({ bohr: 3 });
     expect(s.kern.count).toBe(0);

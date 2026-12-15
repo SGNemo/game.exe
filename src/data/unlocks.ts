@@ -15,32 +15,58 @@ export interface UnlockDef {
 }
 
 const has = (r: Record<string, number> | undefined) => !!r && Object.values(r).some(v => v > 0);
+const lv = (s: GameState, id: string) => s.upgrades?.[id] || 0;
+/** Schon nach dem ersten Kernbruch? Dann ist alles Frühe ohnehin freigeschaltet. */
+const kern = (s: GameState) => (s.kern?.count || 0) > 0;
+const depth = (s: GameState) => s.totals.maxDepth || 0;
 
+/**
+ * Runde 5 "Ranführen": Das Spiel startet ohne Haus, ohne Krümel und ohne Bewohner, nur mit Erz für genau
+ * einen Krümel. Alles andere kommt Stück für Stück in dieser Reihenfolge dazu (grob nach Spielzeit):
+ * Nagelbrett-Ausbau -> Feld -> Dorf -> Bauen -> Packs (spätestens mit dem ersten Monster) -> Monster ->
+ * Schätze -> Powerups -> Shinys -> Erfolge -> Glücksspiel -> Expedition -> Nachtschicht -> Ultra-Punkte.
+ * Wer eine Funktion schon benutzt hat (alter Spielstand), bekommt sie sofort.
+ */
 export const UNLOCKS: UnlockDef[] = [
-  { id: 'dorf', name: 'Dorf', text: 'Baue Häuser: ausgeschlafene Krümel arbeiten länger.',
-    when: s => s.totals.ore >= 20 || (s.upgrades.house || 0) > 0 },
   { id: 'brett', name: 'Nagelbrett-Ausbau', text: 'Mach das Nagelbrett länger und die Fächer wertvoller.',
-    when: s => s.totals.balls >= 10 },
-  { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: neue Krümel, Nägel und Kräfte. Oben links öffnen!',
-    when: s => s.totals.layers >= 1 || s.packsOpened > 0 },
-  { id: 'schaetze', name: 'Schätze', text: 'Fundstücke aus den Blöcken landen in deiner Schatzkammer.',
-    when: s => s.totals.layers >= 2 || has(s.relics) },
-  { id: 'ultra', name: 'Ultra-Punkte', text: 'Seltene Ultra-Punkte kaufen starke dauerhafte Upgrades.',
-    when: s => s.ultra > 0 || has(s.ultraUps) },
+    when: s => s.totals.balls >= 150 || kern(s) },
+  { id: 'feld', name: 'Feld-Upgrades', text: 'Mehr Erzadern, reichere Blöcke und ein größeres Feld.',
+    when: s => s.totals.layers >= 1 || kern(s) },
+  { id: 'dorf', name: 'Dorf', text: 'Deine Krümel sind müde. Baue das erste Haus: ausgeschlafene Krümel arbeiten länger.',
+    when: s => (lv(s, 'more') >= 4 && s.totals.ore >= 150) || lv(s, 'house') > 0 || kern(s) },
+  { id: 'bauen', name: 'Holz und Bauen', text: 'Mit Holz aus den Höhlen bauen deine Krümel Leitern und Brücken.',
+    when: s => s.totals.layers >= 2 || (s.mats?.holz || 0) >= 15 || kern(s) },
+  { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: neue Krümel, Nägel und Kräfte. Ab jetzt sammelst du auch XP und steigst im Level auf.',
+    when: s => s.totals.layers >= 3 || (s.monster?.seen || 0) > 0 || s.packsOpened > 0 || kern(s) },
+  { id: 'monster', name: 'Monster', text: 'Im Untergrund wachen Monster auf. Jäger-Krümel halten sie in Schach.',
+    when: s => (s.monster?.seen || 0) > 0 || kern(s) },
+  { id: 'schaetze', name: 'Schätze', text: 'In tiefen Blöcken stecken jetzt Fundstücke für deine Schatzkammer.',
+    when: s => depth(s) >= 15 || has(s.relics) || kern(s) },
+  { id: 'powerups', name: 'Powerups', text: 'Leuchtende Powerups tauchen im Feld auf. Krümel schnappen sie, du auch per Klick.',
+    when: s => depth(s) >= 20 || kern(s) },
+  { id: 'shiny', name: 'Shiny-Krümel', text: 'Ganz selten kommt jetzt ein glitzernder Shiny-Krümel mit Extra-Kraft.',
+    when: s => depth(s) >= 25 || (s.totals.shinies || 0) > 0 || kern(s) },
+  { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
+    when: s => depth(s) >= 28 || (s.gemsTotal || 0) > 0 || kern(s) },
   { id: 'gamble', name: 'Glücksspiel', text: 'Jackpot-Fach, Glücks-Walzen und Kugel-Fieber.',
-    when: s => s.totals.maxDepth >= 20 || s.kern.count > 0 },
-  { id: 'offline', name: 'Nachtschicht', text: 'Deine Krümel arbeiten auch, wenn du weg bist. Mach es besser!',
-    when: s => s.totals.playSec >= 900 },
+    when: s => depth(s) >= 32 || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen hinter Brücken und versteckte Fundstellen mit Zahnrädern.',
-    when: s => s.totals.maxDepth >= 30 || s.kern.count > 0 },
+    when: s => depth(s) >= 36 || kern(s) },
+  { id: 'offline', name: 'Nachtschicht', text: 'Deine Krümel arbeiten auch, wenn du weg bist. Mach es besser!',
+    when: s => s.totals.playSec >= 1800 || kern(s) },
+  { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten sind jetzt seltene Ultra-Punkte versteckt. Sie kaufen starke dauerhafte Upgrades.',
+    when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 
 /** Welche Upgrade-Gruppe braucht welche Freischaltung. */
 export const GROUP_UNLOCK: Record<string, string> = {
   Dorf: 'dorf', Nagelbrett: 'brett', Packs: 'packs', 'Glücksspiel': 'gamble', Offline: 'offline',
-  Expedition: 'expedition',
+  Expedition: 'expedition', Feld: 'feld', Bauen: 'bauen', Monster: 'monster', Friedhof: 'monster', Powerups: 'powerups',
 };
+
+/** Neue Freischaltungen (Runde 5): alte Spielstände bekommen sie einmal still, damit keine Meldungs-Flut kommt. */
+export const UNLOCK_VERSION = 2;
 
 export function isUnlocked(s: GameState, id: string): boolean {
   return !!s.unlocked?.[id];
@@ -48,6 +74,11 @@ export function isUnlocked(s: GameState, id: string): boolean {
 export function groupUnlocked(s: GameState, group: string): boolean {
   const id = GROUP_UNLOCK[group];
   return !id || isUnlocked(s, id);
+}
+
+/** Welche Freischaltung kommt als Nächstes? (für einen Hinweis im HUD) */
+export function nextUnlock(s: GameState): UnlockDef | null {
+  return UNLOCKS.find(u => !s.unlocked?.[u.id]) ?? null;
 }
 
 /** Prüft alle Freischaltungen und gibt die neu freigeschalteten zurück. */
