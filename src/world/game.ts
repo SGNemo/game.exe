@@ -16,7 +16,7 @@ import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
-import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, ZONE_NOISE_SEED, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
@@ -417,7 +417,9 @@ export class Game {
   /** Spalten eines Feldes: Hauptfeld plus Seitenstollen (bei einem bestehenden Feld dessen Stollen, sonst aus den Upgrades). */
   private fieldCols(f?: Field) {
     const w = f ? f.wing.wl + f.wing.wr : 2 * this.expedition.wingFor(this.st.fieldCols);
-    return this.st.fieldCols + w;
+    // Runde 11d: unregelmäßige Feldform: etwas breiter, der Rand nimmt die Spalten im Schnitt wieder weg
+    const pad = this.st.build.rock && this.st.fieldCols + w >= EDGE_MIN_COLS - EDGE_PAD ? EDGE_PAD : 0;
+    return this.st.fieldCols + w + pad;
   }
 
   // ---------------- Aufbau von Brett und Kamera ----------------
@@ -3092,6 +3094,12 @@ export class Game {
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
     this.scenery.renderBack(ctx);
+    // Runde 11d: Zellen außerhalb der Feldform zeigen das Erdreich wie neben dem Feld
+    if (f.edge.length) {
+      const earth = this.rockPattern(ctx, false);
+      ctx.fillStyle = earth ?? '#1a1226';
+      for (let i = 0; i < f.edge.length; i++) if (f.edge[i]) ctx.fillRect(f.left + f.x(i) * BLOCK, f.y(i) * BLOCK, BLOCK, BLOCK);
+    }
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
