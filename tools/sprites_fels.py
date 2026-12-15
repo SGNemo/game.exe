@@ -331,7 +331,7 @@ def hash_s(s):
 
 
 # ------------------------------------------------------------------ Erze
-def ore(name, dens, host, v):
+def ore(name, dens, host, v, drop=0):
     t = Tile(ROCKS[host], 0)
     base = rock(host, v + 40, plain=True)
     arr = np.array(base)
@@ -342,7 +342,7 @@ def ore(name, dens, host, v):
     # Ader-Richtung: Brocken liegen grob auf einer Linie, nicht auf einem Haufen
     ang = rng.uniform(0, math.pi)
     cx, cy = rng.uniform(6.5, 9.5), rng.uniform(6.5, 9.5)
-    count = (3, 5, 7)[d] + rng.randint(0, 1)
+    count = (3, 5, 7)[d] + rng.randint(0, 1) - drop
     spots = []
     for k in range(count):
         s = (k - (count - 1) / 2) * (3.0 if d < 2 else 2.3)
@@ -369,17 +369,42 @@ def ore(name, dens, host, v):
         for _ in range(2):
             x, y, _ = rng.choice(spots)
             P(x + rng.choice((-1, 0)), y - 1, hi)
-    # leichter Schimmer im Gestein rund um das Erz, damit die Ader auch von weitem auffällt
+    # leichter Schimmer im Gestein rund um das Erz, damit die Ader auch von weitem auffällt.
+    # Danach muss die Grundfarbe des Gesteins innen die häufigste bleiben (randloser Fels nimmt sie für den Rand),
+    # sonst ohne Schimmer.
+    plain_arr = arr.copy()
+    halo(arr, out, md)
+    if not base_wins(arr, out, host):
+        arr = plain_arr
+        if not base_wins(arr, out, host) and count > 2:
+            return ore(name, dens, host, v, drop + 1)   # zu dicht: ein Brocken weniger
+    for (x, y), c in out.items():
+        arr[y, x, :3] = c
+    return Image.fromarray(arr, "RGBA")
+
+
+def base_wins(arr, out, host):
+    a = arr.copy()
+    for (x, y), c in out.items():
+        a[y, x, :3] = c
+    inner = a[2:14, 2:14, :3].reshape(-1, 3)
+    vals, cnt = np.unique(inner, axis=0, return_counts=True)
+    return tuple(vals[cnt.argmax()]) == hx(ROCKS[host][2])
+
+
+def halo(arr, out, md):
     tint = np.array(hx(md), np.float32)
     for (x, y) in list(out):
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 q = (x + dx, y + dy)
                 if q not in out and 1 <= q[0] < N - 1 and 1 <= q[1] < N - 1:
-                    arr[q[1], q[0], :3] = (arr[q[1], q[0], :3] * .72 + tint * .28).astype(np.uint8)
-    for (x, y), c in out.items():
-        arr[y, x, :3] = c
-    return Image.fromarray(arr, "RGBA")
+                    k = (.2, .28, .34)[(q[0] + q[1]) % 3]
+                    arr[q[1], q[0], :3] = (plain(arr, q) * (1 - k) + tint * k).astype(np.uint8)
+
+
+def plain(arr, q):
+    return arr[q[1], q[0], :3].astype(np.float32)
 
 
 def blob(P, x, y, rx, ry, c, glint=None):
@@ -524,5 +549,10 @@ def add_fels(sheets):
         for d in DENS:
             for host in BASE_ROCKS + DEEP_ROCKS:
                 anims[f"{o}{d}@{host}"] = {"frames": list(range(len(frames), len(frames) + 3)), "fps": 0}
-                frames += [ore(o, d, host, v) for v in range(3)]
+                fr = [ore(o, d, host, v) for v in range(3)]
+                for im in fr:   # randloser Fels nimmt die häufigste Innenfarbe für den Rand: muss das Gestein sein
+                    inner = np.array(im)[2:14, 2:14, :3].reshape(-1, 3)
+                    vals, cnt = np.unique(inner, axis=0, return_counts=True)
+                    assert tuple(vals[cnt.argmax()]) == hx(ROCKS[host][2]), (o, d, host)
+                frames += fr
     sheets["ore_rock"] = grid(frames, anims)
