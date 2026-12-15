@@ -37,7 +37,7 @@ export function initAchievements(g: Game) {
   btn.id = 'btn-ach';
   btn.className = 'big';
   btn.title = 'Erfolge und Gem-Laden';
-  btn.innerHTML = `<span class="ico achico"></span>Erfolge<em class="gems">${gemIco()}<b>0</b></em>`;
+  btn.innerHTML = `<span class="ico achico"></span><span class="lbl">Erfolge</span><em class="gems">${gemIco()}<b>0</b></em>`;
   btn.querySelector('.achico')!.appendChild(kindIcon('level' as IconKind));
   gemEl = btn.querySelector('em b')!;
   const ref = document.getElementById('btn-treasure');

@@ -10,6 +10,8 @@
   filter: drop-shadow(0 0 4px #7af0ff); }
 
 #btn-ach .achico canvas { display: block; }
+/* schmal halten, damit die Knopf-Reihe neben der Upgrade-Leiste Platz hat (Name steht im Tooltip) */
+#btn-ach .lbl { display: none; }
 #btn-ach em.gems { background: #12304a; color: #bff4ff; animation: none; display: inline-flex; align-items: center; }
 #btn-ach em.gems b { font: inherit; color: inherit; }
 #btn-ach.gemhit { animation: gemhit .25s ease-out; }

@@ -50,11 +50,12 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
+- `src/version.ts`: Versionsnummer (aus `package.json` + Build-Zeit, von `vite.config.ts` eingesetzt), Update-Hinweis über `version.json`, Cache-Schutz (`bust()` für Sprites, `_headers` für Cloudflare). Pro Runde die Version in `package.json` hochzählen (Runde 4 = 0.4.0).
 - `src/music.ts`: prozedurale Lo-Fi-Musik, mehrere Stücke mit nahtlosen Übergängen (neues Stück = Eintrag in `TRACKS`).
 - `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
 - `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `monsters.ts` (Monster, Jäger, Friedhof), `rewards.ts` (XP-Kugeln, Spieler- und Krümel-Level, Teamwork, Powerups, Meilensteine, Loot-Anzeige), `layout.ts`, `glow.ts`.
 - `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Monster/Friedhof, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
-- `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen, Erfolge & Gem-Laden (`achievements.ts` + `achievements.css`).
+- `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Krümel-Status (`status.ts`), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen, Erfolge & Gem-Laden (`achievements.ts` + `achievements.css`).
 - Erfolge: `src/data/achievements.ts` (neuer Erfolg = Eintrag in `ACHIEVEMENTS`, Stufen-Reihen per `series()`), Gem-Laden: `src/data/cosmetics.ts` (Skins, UI-Themes, Titel). `s.ach`, `s.gems`, `s.look` bleiben für immer (auch über Kernbruch).
 - `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
 
@@ -80,6 +81,6 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 ## Spieler-Wünsche, die immer gelten
 
 - So wenig wie nötig tun müssen; alles läuft automatisch.
-- Kino-Modus (Kamera folgt Krümeln) nur bei echter Abwesenheit; jede Eingabe beendet ihn.
+- Kino-Modus (Kamera folgt Krümeln) nur bei echter Abwesenheit; jede Eingabe beendet ihn. Offene Menüs/Pack-Szene und selbst eingeworfene Kugeln, die noch rollen, zählen als aktiv.
 - Halbfertige Ideen dürfen als „(WIP)“ sichtbar sein.
 - Sounds: nah = Krümel-Töne (nur einige), fern = ruhige Lo-Fi-Musik.
