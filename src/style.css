@@ -83,6 +83,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 .matico.cog { background: #c8c0b0; border: 2px dashed #6a6050; border-radius: 6px; }
 .matico.crystal { background: #8af0ff; border: 2px solid #3a8aa0; border-radius: 2px; transform: rotate(45deg) scale(.8); }
 .matico.glibber { background: #6ee07a; border: 2px solid #2e7a3a; border-radius: 6px 6px 3px 3px; }
+.matico.stone { background: #9a94a8; border: 2px solid #4a4458; border-radius: 1px; }
+.res.mats #mat-stein, .res.mats #mat-stein b { color: #d0cadc; }
 /* Krümel-Status (src/ui/status.ts) */
 .res.crew { font: 13px Silkscreen, monospace; color: var(--dim); gap: 12px; pointer-events: auto; cursor: help; flex-wrap: wrap; max-width: 520px; }
 .res.crew .cs { display: inline-flex; align-items: center; gap: 5px; }
@@ -893,3 +895,21 @@ body.cine #camctl, body.flip.cine #camctl { right: 12px; left: auto; }
 body.flip.cine #camctl { left: 12px; right: auto; }
 #cinebtn svg { display: block; margin: auto; }
 #cinebtn.on { border-color: var(--ore); color: var(--ore); }
+/* Runde 12b: Baumaterial an der Upgrade-Zeile, Unterkategorien oben im Reiter, gesperrte/ungebaute Gebäude */
+.up .mc { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 10px; font: 12px Silkscreen, monospace; color: #d0cadc; }
+.up .mc[hidden] { display: none; }
+.up .mc i { font-style: normal; display: inline-flex; align-items: center; }
+.up .mc i.miss { color: #ff9a9a; }
+.up .mc .matico { width: 9px; height: 9px; margin-right: 4px; }
+.subbar { gap: 4px; }
+.subchip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 2px; min-height: 30px; position: relative; font: 12px Silkscreen, monospace; background: #120a20; border-color: #26173f; color: var(--dim); }
+.subchip .ic12 { width: 16px; height: 16px; }
+.subchip.on { border-color: var(--neon); background: #2a1748; color: #fff; box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
+.subchip.can { border-color: var(--ore); color: #fff3c8; }
+.subchip .dot { display: none; position: absolute; top: -5px; right: -3px; min-width: 14px; padding: 1px 3px 0; font: 11px/1 Silkscreen, monospace; font-style: normal; color: #1a0f2c; background: var(--ore); text-align: center; box-shadow: 0 0 0 1px #000; }
+.subchip.can .dot { display: block; }
+.bldchip.todo canvas { opacity: .45; filter: grayscale(.6); }
+.bldchip.todo::after { content: 'BAU'; position: absolute; left: 2px; bottom: 1px; font: 10px Silkscreen, monospace; color: #ffd166; text-shadow: 1px 1px 0 #000; }
+.bldchip.lock canvas { opacity: .25; filter: grayscale(1); }
+.bldchip .lk { position: absolute; inset: auto 0 2px 0; text-align: center; font: 11px Silkscreen, monospace; color: #ffe0a8; text-shadow: 1px 1px 0 #000; }
+.bld-info { margin: 6px 4px; font-size: 15px; color: #cdbfea; }

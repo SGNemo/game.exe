@@ -11,7 +11,10 @@ import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVE
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
-import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, type Place, type PlaceTab } from '../data/places';
+import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
+import { hasMats, matCost, MAT_NAME, payMats, type Mat } from '../data/buildmats';
+import { BUILD_REQ, buildUnlocked } from '../data/village';
+import { isUnlocked } from '../data/unlocks';
 import { hasSheet } from '../assets';
 
 export type Tab = PlaceTab;
@@ -24,8 +27,8 @@ export type Area = 'village' | 'field' | 'board';
 const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string[]; tip: string }[] = [
   { id: 'krumel', label: 'Arbeiter', icon: 'krumel', area: 'field', groups: ['Krümel', 'Klicken', 'Spezial-Krümel'], tip: 'Krümel-Statue: alles für deine Arbeiter' },
   { id: 'board', label: 'Plinko', icon: 'peg', area: 'board', groups: ['Nagelbrett', 'Glücksspiel'], tip: 'Nagelbrett und Glücksautomat' },
-  { id: 'village', label: 'Dorf', icon: 'building', area: 'village', groups: ['Neu bauen', 'Packs', 'Tiergarten'], tip: 'Neue Gebäude bauen' },
-  { id: 'bldg', label: 'Gebäude', icon: 'store', area: 'village', groups: [], tip: 'Gebäude mit Funktion: jedes hat eigene Upgrades (auch per Klick im Dorf)' },
+  { id: 'village', label: 'Dorf', icon: 'building', area: 'village', groups: ['Packs', 'Tiergarten'], tip: 'Packs und Tiergarten (solange es Kartenladen und Tiergarten noch nicht gibt)' },
+  { id: 'bldg', label: 'Gebäude', icon: 'store', area: 'village', groups: [], tip: 'Gebäude bauen (mit Stein und anderem Material) und ausbauen: jedes hat eigene Upgrades (auch per Klick im Dorf)' },
   { id: 'homes', label: 'Häuser', icon: 'house', area: 'village', groups: ['Häuser', 'Offline'], tip: 'Wohnhäuser: Betten, Stockwerke, Ausbau, Nachtschicht' },
   { id: 'feld', label: 'Feld', icon: 'block', area: 'field', groups: ['Feld', 'Werkzeug', 'Powerups'], tip: 'Feld, Blöcke und Powerups' },
   { id: 'bau', label: 'Bauen', icon: 'wood', area: 'field', groups: ['Bauen', 'Expedition'], tip: 'Holz, Bauen und Expedition' },
@@ -37,6 +40,11 @@ const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string
 const CATS: Record<string, { label: string; icon: IconKind }> = {
   Dorf: { label: 'Dorf & Gebäude', icon: 'building' },
   'Neu bauen': { label: 'Neu bauen', icon: 'building' },
+  // Runde 12b: Unterkategorien (src/data/places.ts)
+  Schwarm: { label: 'Schwarm', icon: 'krumel' }, Biss: { label: 'Biss', icon: 'damage' }, Ausdauer: { label: 'Ausdauer', icon: 'sleep' },
+  Klettern: { label: 'Klettern', icon: 'speed' }, 'Brett & Fächer': { label: 'Brett & Fächer', icon: 'bin' }, 'Nägel': { label: 'Nägel', icon: 'peg' },
+  Kugeln: { label: 'Kugeln', icon: 'ball' }, 'Erz & Adern': { label: 'Erz & Adern', icon: 'ore' }, 'Sonderblöcke': { label: 'Sonderblöcke', icon: 'block' },
+  'Beben & Sprengen': { label: 'Beben & Sprengen', icon: 'aoe' }, Ereignisse: { label: 'Ereignisse', icon: 'luck' },
   'Häuser': { label: 'Wohnhäuser', icon: 'house' },
   Packs: { label: 'Packs', icon: 'pack' },
   Offline: { label: 'Offline', icon: 'offline' },
@@ -58,9 +66,16 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
 };
 /** Reihenfolge der Gruppen: wie in TABS, unbekannte Gruppen hinten. */
 const GROUP_ORDER = TABS.flatMap(t => t.groups);
+/** Reihenfolge der Kategorien im Reiter: erst Unterkategorien, dann Gruppen, Gebäude in Dorf-Reihenfolge. */
+const CAT_ORDER = [...SUB_ORDER, ...GROUP_ORDER, ...FUNCTION_BUILDINGS.map(b => 'b:' + b)];
+const catRank = (c: string) => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i; };
+/** Kurz-Bedingung für gesperrte Gebäude: nur die Tiefe („20 m“), sonst nichts (Text beim Anklicken). */
+export const lockShort = (id: string) => /(\d+) m tief/.exec(BUILD_REQ[id]?.text ?? '')?.[1] ?? '';
 const groupRank = (g: string) => { const i = GROUP_ORDER.indexOf(g); return i < 0 ? GROUP_ORDER.length : i; };
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
 const TEASERS = 1;
+/** Icon-Klasse je Material (wie im HUD). */
+const MAT_ICO: Record<Mat, string> = { stein: 'stone', holz: 'wood', glibber: 'glibber', zahnrad: 'cog', kristall: 'crystal' };
 
 const PREF_KEY = 'kb-upgrade-ui';
 /** Runde 7: welche Ausbau-Stufe je Upgrade der Spieler schon gesehen hat (für „NEU“ / „NEU II“-Glanz). */
@@ -78,7 +93,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -100,8 +115,9 @@ export class UpgradePanel {
   /** Runde 12: Ort je sichtbarem Upgrade (Reiter + Kategorie), neu berechnet in plan() */
   private places = new Map<string, Place>();
   /** Gebäude, die gerade etwas anbieten, und das gewählte im Reiter „Gebäude“ */
-  private blds: string[] = [];
-  bld = '';
+  /** Runde 12b: Kategorien des Reiters (Reihe oben) und die gewählte je Reiter ('' = alle zeigen) */
+  private catList: string[] = [];
+  private sel: Partial<Record<Tab, string>> = {};
   private chips = new Map<string, HTMLButtonElement>();
   /** Runde 12: kaufbare Upgrades je Ort in der Welt (Gebäude-Art, 'statue', 'homes', 'board'): Pfeil darüber */
   readonly hints = new Map<string, number>();
@@ -180,27 +196,58 @@ export class UpgradePanel {
     return (def?.name ?? PLACE_NAME[kind] ?? kind) + (def && lv ? ` · Stufe ${lv}` : '');
   }
 
-  /** Reihe mit allen Gebäuden (Reiter „Gebäude“): Klick = hineingehen, Zahl = was dort kaufbar ist. */
-  private buildingBar() {
+  /**
+   * Runde 12b: Reihe oben im Reiter mit allen Kategorien (bei Gebäuden: die Gebäude).
+   * Klick = nur diese zeigen, nochmal Klick = abwählen (alle zeigen). Zahl = was dort kaufbar ist.
+   */
+  private catBar() {
     const bar = document.createElement('div');
-    bar.className = 'bldbar';
+    bar.className = 'bldbar' + (this.tab === 'bldg' ? '' : ' subbar');
     this.chips.clear();
-    for (const k of this.blds) {
+    const cur = this.sel[this.tab] ?? '';
+    for (const c of this.catList) {
       const b = document.createElement('button');
-      b.className = 'bldchip' + (k === this.bld ? ' on' : '');
-      b.dataset.bld = k;
-      b.dataset.tip = 'bld-' + k;
-      b.title = this.bldName(k);
-      const sheet = ['env_detail', 'env_wide', 'env'].find(n => hasSheet(n) && hasAnim(n, k));
-      b.appendChild(sheet ? spriteCanvas(sheet, k, 1) : kindIcon(k === 'friedhof' ? 'friedhof' : k === 'tiergarten' ? 'luck' : 'building'));
+      const k = c.replace(/^(b|lock):/, '');
+      const bld = c.startsWith('b:') || c.startsWith('lock:');
+      b.className = (bld ? 'bldchip' : 'subchip') + (c === cur ? ' on' : '');
+      b.dataset.cat = c;
+      if (bld) {
+        b.dataset.bld = k;
+        b.dataset.tip = 'bld-' + k;
+        b.title = c.startsWith('lock:') ? 'Bauplan: ' + this.bldName(k) : this.bldName(k);
+        const sheet = ['env_detail', 'env_wide', 'env'].find(n => hasSheet(n) && hasAnim(n, k));
+        b.appendChild(sheet ? spriteCanvas(sheet, k, 1) : kindIcon(k === 'friedhof' ? 'friedhof' : k === 'tiergarten' ? 'luck' : 'building'));
+        if (c.startsWith('lock:')) {
+          b.classList.add('lock');
+          const l = document.createElement('span');
+          l.className = 'lk';
+          const d = lockShort(k);
+          l.textContent = '🔒' + (d ? ` ${d} m` : '');
+          b.appendChild(l);
+        } else if (!(this.game.s.upgrades[k] || 0) && !PLACE_NAME[k]) b.classList.add('todo');
+      } else {
+        b.appendChild(kindIcon(CATS[c]?.icon ?? 'krumel'));
+        const t = document.createElement('span');
+        t.textContent = CATS[c]?.label ?? c;
+        b.appendChild(t);
+      }
       const dot = document.createElement('i');
       dot.className = 'dot';
       b.appendChild(dot);
-      b.addEventListener('click', () => this.openPlace('bldg', k, false));
+      b.addEventListener('click', () => { this.sel[this.tab] = (this.sel[this.tab] ?? '') === c ? '' : c; this.rebuild(true); });
       bar.appendChild(b);
-      this.chips.set(k, b);
+      this.chips.set(c, b);
     }
     this.root.appendChild(bar);
+  }
+
+  /** Gesperrtes Gebäude gewählt: was es braucht (erst hier steht der Text). */
+  private lockInfo(kind: string) {
+    const body = this.section('lock:' + kind, 'Bauplan: ' + this.bldName(kind), 'building', false);
+    const p = document.createElement('p');
+    p.className = 'bld-info';
+    p.textContent = `Gesperrt. Braucht: ${BUILD_REQ[kind]?.text ?? '?'}.`;
+    body.appendChild(p);
   }
 
   /**
@@ -208,8 +255,8 @@ export class UpgradePanel {
    * flash = Leiste kurz aufleuchten lassen, damit man sieht, wo es hingeht.
    */
   openPlace(tab: Tab, bld?: string, flash = true) {
-    const same = tab === this.tab && (!bld || bld === this.bld);
-    if (bld) this.bld = bld;
+    const same = tab === this.tab && (!bld || this.sel[tab] === 'b:' + bld);
+    if (bld) this.sel[tab] = 'b:' + bld;
     this.tab = tab;
     this.rebuild(true);
     if (!same) this.root.scrollTop = 0;
@@ -248,7 +295,7 @@ export class UpgradePanel {
     // weiche Tiefen-Grenze (Runde 3): über der Tiefen-Stufe kaufbar, aber teurer
     const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
     const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s, def), cap, memOf(s, def), max).cost;
-    return { lvl, atMax, locked, one, can: one <= s.ore };
+    return { lvl, atMax, locked, one, can: one <= s.ore && hasMats(s, def.id) };
   }
 
   /** Was pro Kategorie im aktuellen Reiter gezeigt wird. */
@@ -262,11 +309,18 @@ export class UpgradePanel {
     const defs = all.filter(d => this.places.get(d.id)!.tab === this.tab);
     const tab = TABS.find(t => t.id === this.tab)!;
     const catOf = (d: UpgradeDef) => this.places.get(d.id)!.cat;
-    // Reiter „Gebäude“: oben eine Reihe mit allen Gebäuden, darunter nur das gewählte (wie „hineingehen“)
-    this.blds = FUNCTION_BUILDINGS.filter(b => all.some(d => this.places.get(d.id)!.cat === 'b:' + b));
-    if (!this.blds.includes(this.bld)) this.bld = this.blds[0] ?? '';
-    const cats = this.tab === 'bldg' ? (this.bld ? ['b:' + this.bld] : [])
-      : [...tab.groups, ...[...new Set(defs.map(catOf))].filter(g => !tab.groups.includes(g))];
+    // Runde 12b: Kategorien des Reiters als Reihe oben; gewählt = nur diese, sonst alle
+    this.catList = [...new Set(defs.map(catOf))].sort((a, b) => catRank(a) - catRank(b));
+    // Gebäude: die nächsten gesperrten als Schloss dazu (Bedingung erst beim Anklicken)
+    if (this.tab === 'bldg' && isUnlocked(this.game.s, 'dorf')) {
+      const locked = FUNCTION_BUILDINGS.filter(b => UPGRADES.some(u => u.id === b) && !buildUnlocked(b, this.game.s)).slice(0, 2);
+      this.catList.push(...locked.map(b => 'lock:' + b));
+    }
+    if (this.tab === 'bldg' && !this.live.has('bldg') && this.catList.length) this.live.add('bldg');
+    let cur = this.sel[this.tab] ?? '';
+    if (cur && !this.catList.includes(cur)) cur = this.sel[this.tab] = '';
+    const cats = cur ? [cur] : this.catList.filter(c => !c.startsWith('lock:'));
+    void tab;
     const out: Plan[] = [];
     for (const g of cats) {
       const list = defs.filter(d => catOf(d) === g);
@@ -292,7 +346,7 @@ export class UpgradePanel {
   }
 
   private planKey(p: Plan[]) {
-    return this.tab + '|' + this.bld + ':' + this.blds.join(',') + '|' + [...this.live].join(',') + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
+    return this.tab + '|' + (this.sel[this.tab] ?? '') + ':' + this.catList.join(',') + '|' + [...this.live].join(',') + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
   }
 
   private rebuild(initial = false, plan = this.plan()) {
@@ -312,7 +366,9 @@ export class UpgradePanel {
     this.root.innerHTML = '';
     this.rows = [];
     this.cats = [];
-    if (this.tab === 'bldg') this.buildingBar();
+    if (this.catList.length > 1 || this.tab === 'bldg') this.catBar();
+    const cur = this.sel[this.tab] ?? '';
+    if (cur.startsWith('lock:')) this.lockInfo(cur.slice(5));
     for (const c of plan) {
       const bk = c.group.startsWith('b:') ? c.group.slice(2) : '';
       const body = bk ? this.section(c.group, this.bldName(bk), 'building') : this.section(c.group, CATS[c.group]?.label ?? c.group, CATS[c.group]?.icon ?? 'krumel');
@@ -390,6 +446,10 @@ export class UpgradePanel {
     const ef = document.createElement('span');
     ef.className = 'ef';
     el.append(nm, ct, ef);
+    // Runde 12b: Baumaterial (nur beim Bauen eines Gebäudes)
+    const mc = document.createElement('span');
+    mc.className = 'mc';
+    el.appendChild(mc);
     // Runde 9: Automatik anders markiert: Schalter (0/1) mit „AUTO“-Schild, Ausbau mit „AUSBAU“-Schild
     if (def.group === 'Automatik' || def.group === 'Automatik-Ausbau') {
       const sw = def.group === 'Automatik';
@@ -402,7 +462,7 @@ export class UpgradePanel {
     if (!initial && !this.shown.has(def.id)) el.classList.add('new');
     this.shown.add(def.id);
     el.addEventListener('click', () => this.buy(def));
-    const row: Row = { def, el, lv, ef, ct };
+    const row: Row = { def, el, lv, ef, ct, mc };
     // Runde 7: „NEU“ / „NEU II“ mit Glanz, bis man mit der Maus drüber war oder kauft
     if (this.isFresh(def)) {
       const t = this.tierOf(def);
@@ -455,6 +515,9 @@ export class UpgradePanel {
     }
     const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
     if (n === 0 || cost > s.ore) return;
+    // Runde 12b: Gebäude bauen braucht Material aus dem Untergrund
+    if (!hasMats(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), 'Material fehlt', '#ff8a8a'); sfx('coin', 0.4); return; }
+    payMats(s, def.id);
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
     this.game.refreshStats();
@@ -493,11 +556,14 @@ export class UpgradePanel {
     for (const d of vis) {
       if (!this.affordable(d)) continue;
       const p = this.placeOf(d);
-      const key = p.cat.startsWith('b:') ? p.cat.slice(2) : p.tab === 'krumel' ? 'statue' : p.tab === 'homes' ? 'homes' : p.tab === 'board' ? 'board' : p.tab === 'village' ? 'plot' : '';
+      const bk = p.cat.startsWith('b:') ? p.cat.slice(2) : '';
+      const key = bk ? (this.built(bk) ? bk : 'plot') : p.tab === 'krumel' ? 'statue' : p.tab === 'homes' ? 'homes' : p.tab === 'board' ? 'board' : p.tab === 'village' ? 'plot' : '';
       if (key) this.hints.set(key, (this.hints.get(key) ?? 0) + 1);
     }
+    const perCat = new Map<string, number>();
+    for (const d of vis) if (this.affordable(d)) { const c = this.placeOf(d).cat; perCat.set(c, (perCat.get(c) ?? 0) + 1); }
     for (const [k, b] of this.chips) {
-      const n = k === this.bld ? 0 : this.hints.get(k) ?? 0;
+      const n = k === (this.sel[this.tab] ?? '') ? 0 : perCat.get(k) ?? 0;
       b.classList.toggle('can', n > 0);
       const dot = b.querySelector<HTMLElement>('.dot');
       if (dot) { const t = n > 9 ? '9+' : n ? String(n) : ''; if (dot.textContent !== t) dot.textContent = t; }
@@ -553,6 +619,12 @@ export class UpgradePanel {
         else r.ct.textContent = ctT;
       }
       r.el.classList.toggle('over', over);
+      if (r.mc) {
+        const need = matCost(s, r.def.id) as Partial<Record<Mat, number>>;
+        const html = (Object.entries(need) as [Mat, number][]).map(([m, k]) => `<i class="${(s.mats[m] || 0) >= k ? '' : 'miss'}"><span class="matico ${MAT_ICO[m]}"></span>${fmt(Math.floor(s.mats[m] || 0))}/${fmt(k)} ${MAT_NAME[m]}</i>`).join('');
+        if (r.mc.innerHTML !== html) r.mc.innerHTML = html;
+        r.mc.hidden = !html;
+      }
       if (r.def.autoOf && lvl > 0) {
         const on = !s.autoOff[r.def.autoOf];
         const t2 = on ? 'AN' : 'AUS';
