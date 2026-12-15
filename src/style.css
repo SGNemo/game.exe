@@ -764,3 +764,32 @@ body.collapsed #camctl { right: 44px; }
 .up.auto-sw.on .ct { color: #0d2624; background: #5ae0d0; padding: 2px 6px; text-shadow: none; }
 .up.auto-sw.off .ct { color: #8a9a9e; box-shadow: inset 0 0 0 1px #5a6a6e; padding: 2px 6px; }
 .up.auto-sw.off { opacity: .8; }
+
+/* ---------- Runde 10: Packs spannender (Glückszähler, Geschenke, Regenbogen-Pack, Farb-Aufstieg, Sets) */
+.packstage .packno { position: absolute !important; top: calc(13vh + clamp(26px, 3.6vh, 54px)); left: 0; right: 0; display: flex; justify-content: center; gap: 1.2vh; flex-wrap: wrap;
+  font: clamp(13px, 1.7vh, 26px) Silkscreen, monospace; color: #cbbde6; text-shadow: 2px 2px 0 #120c1c; pointer-events: none; transition: opacity .3s; }
+.packstage.dealt .packno { opacity: 0; }
+.gifttag { color: #fff; padding: .1em .6em; background: rgba(var(--rc), .35); box-shadow: 0 0 14px rgba(var(--rc), .8), inset 0 0 0 2px rgba(var(--rc), 1); animation: giftpulse 1s ease-in-out infinite; }
+@keyframes giftpulse { 50% { box-shadow: 0 0 26px rgba(var(--rc), 1), inset 0 0 0 2px rgba(255,255,255,.9); } }
+.luckstrip { display: flex; flex-wrap: wrap; gap: .5em 1em; align-items: center; justify-content: center; font-size: clamp(12px, 1.4vh, 22px); margin: .4em 0; }
+.luckstrip.big { justify-content: flex-start; font-size: 1em; }
+.luckbar { position: relative; display: inline-flex; align-items: center; gap: .5em; min-width: 15em; height: 1.7em; padding: 0 .6em; background: #1b1230; box-shadow: inset 0 0 0 2px rgba(var(--rc), .7); overflow: hidden; }
+.luckbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(var(--rc), .35), rgba(var(--rc), .75)); transition: width .6s; }
+.luckstrip b, .luckstrip em, .luckstrip span { font: inherit; letter-spacing: normal; text-transform: none; background: none; padding: 0; margin: 0; }
+.luckstrip .luckbar { padding: 0 .6em; background: #1b1230; }
+.luckbar > b, .luckbar > em { position: relative; font-style: normal; color: #fff; text-shadow: 1px 1px 0 #120c1c; white-space: nowrap; }
+.luckstrip .luckbar > em { margin-left: auto; color: rgb(var(--rc)); filter: brightness(1.4); }
+.luckbar.full { animation: giftpulse .8s ease-in-out infinite; }
+.giftnext { color: #e6dcff; white-space: nowrap; }
+.giftnext b { color: rgb(var(--rc)); }
+.tag.settag { background: #2c4a36; color: #bff5cf; }
+.tag.settag.done { background: linear-gradient(90deg, #5cf07a, #ffd04d); color: #120c1c; animation: giftpulse 1s ease-in-out infinite; --rc: 143,227,168; }
+/* Farb-Aufstieg beim Aufdecken: jede Stufe ein Ruck nach oben */
+.cardwrap.lvlup .cardback { animation: lvlup .35s cubic-bezier(.2,1.8,.4,1); }
+@keyframes lvlup { 0% { transform: scale(1); filter: brightness(2.6); } 40% { transform: scale(1.12) translateY(-4%); } 100% { transform: scale(1); filter: brightness(1.4); } }
+.cardwrap .cardback { transition: box-shadow .25s; }
+/* Regenbogen-Pack: Holo-Optik mit wandernden Farben */
+.packstage.k-regen .pk canvas { animation: huecycle 1.6s linear infinite; }
+.packstage.k-regen .rays { animation: spin 2.5s linear infinite, huecycle 1.2s linear infinite; }
+.packstage.k-regen > .dim { background: radial-gradient(ellipse at 50% 45%, rgba(80,20,70,.75), rgba(4,2,10,.94)); }
+@media (prefers-reduced-motion: reduce) { .gifttag, .luckbar.full, .tag.settag.done, .cardwrap.lvlup .cardback { animation: none; } }
