@@ -6,6 +6,7 @@ import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { thunder } from '../ambsound';
 import { LIGHTNING_EVERY, LIGHTNING_ORE_SEC, RAINBOW_CHANCE, STAR_CLICK, STAR_EVERY, STAR_LIFE, STAR_ORE_SEC, WEATHER, WEATHER_FADE, WIND_CALM, nextWeather, type WeatherId } from '../data/stories';
 import { sfx } from '../sfx';
+import { DESERT_SANDSTORM, weatherLook } from '../data/surface';
 import { GROUND_Y } from './field';
 import { FX } from './fx';
 import type { Game } from './game';
@@ -49,6 +50,11 @@ export class Weather {
   /** Zonen-Ereignisse kommen so viel schneller (Nebel) */
   get eventMult(): number { return 1 + ((this.def.events ?? 1) - 1) * this.k; }
 
+  /** Aussehen des Wetters im aktuellen Oberwelt-Biom (Sandsturm, Schneesturm, Seenebel …): gleiche Wirkung. */
+  get look() { return weatherLook(this.g.surface?.biome.id, this.id); }
+  /** Name für Anzeigen (Biom-Variante, sonst Standard). */
+  get name(): string { return this.look.name ?? this.def.name; }
+
   private night(): boolean { return daylight(dayPhase(this.g.time)) < 0.5; }
 
   /** Wetter gezielt setzen (Test: window.game.weather.set('regen')). */
@@ -63,7 +69,7 @@ export class Weather {
     if (id !== 'sterne') this.stars = this.stars.filter(s => s.land >= 0);
     if (quiet) return;
     if (d.sub) {
-      this.g.rewards.toast({ text: d.name, sub: d.sub, color: d.color, life: 3 });
+      this.g.rewards.toast({ text: this.look.name ?? d.name, sub: d.sub, color: d.color, life: 3 });
       if (id === 'regenbogen' || id === 'sterne') sfx('relic', 2);
     } else if (prev !== 'klar') this.g.rewards.toast({ text: 'Der Himmel klart auf', sub: 'das Wetter ist wieder ruhig', color: d.color, life: 2 });
   }
@@ -78,6 +84,8 @@ export class Weather {
         let w = nextWeather(this.id, night, rnd());
         // Runde 10: in den Schneebergen (Oberwelt-Biom nach dem 2. Kernbruch) schneit es statt zu regnen
         if (w === 'regen' && g.surface?.biome.id === 'winter' && this.id !== 'schnee') w = 'schnee';
+        // in der Wüste kommt statt Regen oft ein Sandsturm
+        else if (w === 'regen' && g.surface?.biome.id === 'wueste' && this.id !== 'sturm' && rnd() < DESERT_SANDSTORM) w = 'sturm';
         this.set(w);
       }
     }
@@ -85,7 +93,7 @@ export class Weather {
     const fading = this.left < WEATHER_FADE || (this.id === 'sterne' && !this.night());
     this.k = Math.max(0, Math.min(1, this.k + (fading ? -dt : dt) / WEATHER_FADE));
     if (this.id === 'sterne' && !this.night() && this.k <= 0) this.left = 0;
-    this.snowCover = Math.max(0, Math.min(1, this.snowCover + (this.id === 'schnee' ? dt / 90 * this.k : -dt / 60)));
+    this.snowCover = Math.max(0, Math.min(1, this.snowCover + (this.id === 'schnee' || this.look.style === 'blizzard' ? dt / 90 * this.k : -dt / 60)));
     const rainy = this.id === 'regen' || this.id === 'gewitter';
     this.wet = Math.max(0, Math.min(1, this.wet + (rainy ? dt / 45 * this.k : -dt / 150)));
     // Wind: Grundwind je Wetter, dazu langsame Böen; die Richtung wechselt ab und zu mit dem Wetter
@@ -183,7 +191,8 @@ export class Weather {
     const id = this.id;
     if (id === 'regen' || id === 'nebel' || id === 'schnee' || id === 'sturm' || id === 'gewitter') {
       // Wolkendecke: in Stufen grau-lila, oben dichter (Pixel-Look); beim Gewitter fast schwarz
-      const col = id === 'schnee' ? '200,200,230' : id === 'nebel' ? '170,160,200' : id === 'sturm' ? '70,74,110' : id === 'gewitter' ? '22,18,44' : '60,60,90';
+      const st = this.look.style;
+      const col = st === 'sand' ? '190,120,80' : st === 'blizzard' ? '200,210,240' : st === 'seafog' ? '150,175,210' : st === 'shimmer' ? '170,140,230' : st === 'glitter' ? '120,170,210' : id === 'schnee' ? '200,200,230' : id === 'nebel' ? '170,160,200' : id === 'sturm' ? '70,74,110' : id === 'gewitter' ? '22,18,44' : '60,60,90';
       const dense = id === 'gewitter' ? 2.5 : id === 'sturm' ? 1.7 : 1;
       for (let b = 0; b < 6; b++) {
         const y = top + (GROUND_Y - top) * b / 6;
@@ -221,6 +230,7 @@ export class Weather {
     if (v.y0 >= GROUND_Y) return;
     const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - 600), h = GROUND_Y - top;
     const many = FX.level === 'low' ? 0.4 : FX.level === 'high' ? 1.6 : 1;
+    const style = this.look.style;
     if (this.snowCover > 0) {
       // liegender Schnee auf dem Boden
       ctx.fillStyle = `rgba(240,244,255,${0.85 * this.snowCover})`;
@@ -233,6 +243,7 @@ export class Weather {
       const drift = this.wind * 160, slant = Math.abs(this.wind) > 0.3 ? Math.sign(this.wind) : 0;
       ctx.fillStyle = this.flash > 0.3 ? 'rgba(220,225,255,0.75)' : 'rgba(160,190,255,0.55)';
       for (let i = 0; i < n; i++) {
+        if (style === 'glitter') ctx.fillStyle = i % 3 === 0 ? 'rgba(200,150,255,0.7)' : 'rgba(120,240,230,0.6)';
         const sp = (260 + hash(i) * 120) * (heavy > 1 ? 1.25 : 1);
         const fy = (hash(i + 7) * h + t * sp) % h;
         const x = ((hash(i + 3) * span + t * 40 + fy / sp * drift - g.camX * 0.2) % span + span) % span + x0 - 80;
@@ -249,19 +260,24 @@ export class Weather {
         const len = 14 + hash(i + 50) * 30, sp = 220 + hash(i + 51) * 200;
         const x = ((hash(i + 52) * span + t * sp * dir) % span + span) % span + x0 - 150;
         const y = GROUND_Y - 6 - hash(i + 53) * Math.min(h, 220) + Math.sin(t * 2 + i) * 3;
-        ctx.fillStyle = `rgba(220,230,255,${0.1 + 0.12 * hash(i + 54)})`;
+        const sc = style === 'sand' ? '240,170,110' : style === 'spray' ? '190,225,255' : '220,230,255';
+        ctx.fillStyle = `rgba(${sc},${(style === 'sand' || style === 'blizzard' ? 0.18 : 0.1) + 0.12 * hash(i + 54)})`;
         ctx.fillRect(Math.round(x), Math.round(y), Math.round(len), 1);
       }
     }
     if (k > 0 && this.id === 'schnee') {
-      const n = Math.round(110 * many * k), span = w + 80;
+      const n = Math.round(110 * many * k * (style === 'heavysnow' ? 1.8 : style === 'frost' ? 0.5 : 1)), span = w + 80;
       for (let i = 0; i < n; i++) {
         const sp = 18 + hash(i) * 18;
         const fy = (hash(i + 7) * h + t * sp) % h;
         const x = ((hash(i + 3) * span + Math.sin(t * 0.8 + i) * 10 + fy / sp * this.wind * 40 - g.camX * 0.1) % span + span) % span + x0 - 40;
         const y = fy + top;
         ctx.fillStyle = i % 4 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(220,230,255,0.75)';
-        const sz = i % 5 === 0 ? 2 : 1;
+        if (style === 'glitter') {
+          const tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 1.7);
+          ctx.fillStyle = i % 2 ? `rgba(126,240,224,${(0.4 + 0.6 * tw).toFixed(2)})` : `rgba(200,168,255,${(0.4 + 0.6 * tw).toFixed(2)})`;
+        } else if (style === 'frost') ctx.fillStyle = 'rgba(200,225,255,0.7)';
+        const sz = style === 'frost' ? 1 : i % 5 === 0 ? 2 : 1;
         if (hasAnim('weather', 'snow') && sz === 2) drawSprite(ctx, 'weather', 'snow', t + i, x, y);
         else ctx.fillRect(Math.round(x), Math.round(y), sz, sz);
       }
@@ -273,11 +289,13 @@ export class Weather {
         const x = ((hash(i + 11) * span + t * (6 + hash(i + 2) * 8)) % span + span) % span + x0 - bw;
         const y = GROUND_Y - 8 - hash(i + 5) * 70;
         for (let s = 0; s < 3; s++) {
-          ctx.fillStyle = `rgba(210,200,235,${(0.08 - s * 0.02) * k})`;
+          const nc = style === 'seafog' ? '190,215,240' : style === 'shimmer' ? '200,170,255' : style === 'frost' ? '225,240,255' : '210,200,235';
+          ctx.fillStyle = `rgba(${nc},${(0.08 - s * 0.02) * k * (style === 'seafog' ? 1.6 : 1)})`;
           ctx.fillRect(Math.round(x + s * 12), Math.round(y - 6 + s * 3), Math.round(bw - s * 24), 10 - s * 3);
         }
       }
     }
+    if (k > 0 && style) this.renderStyle(ctx, style, x0, w, top, h, many);
     this.renderBolts(ctx, x0, w, top);
     for (const s of this.stars) {
       if (s.land < 0) {
@@ -301,6 +319,72 @@ export class Weather {
           ctx.globalAlpha = 1;
         }
       }
+    }
+  }
+
+  /** Biom-Wetter: Sandsturm, Schneesturm, Laubwirbel, Gischt, Glitzern (nur Optik, Runde 10). */
+  private renderStyle(ctx: CanvasRenderingContext2D, style: string, x0: number, w: number, top: number, h: number, many: number) {
+    const g = this.g, t = g.time, k = this.k, dir = Math.sign(this.wind) || 1;
+    if (style === 'sand') {
+      // warmer Staubschleier, unten dichter, dazu fliegende Sandkörner
+      for (let b = 0; b < 5; b++) {
+        ctx.fillStyle = `rgba(215,140,85,${(0.07 + b * 0.05) * k})`;
+        ctx.fillRect(x0, GROUND_Y - 44 * (5 - b), w, 44);
+      }
+      const n = Math.round(260 * many * k), span = w + 200;
+      for (let i = 0; i < n; i++) {
+        const sp = 160 + hash(i + 70) * 220;
+        const x = ((hash(i + 71) * span + t * sp * dir) % span + span) % span + x0 - 100;
+        const y = GROUND_Y - 2 - hash(i + 72) * Math.min(h, 160) + Math.sin(t * 3 + i) * 4;
+        ctx.fillStyle = i % 3 ? 'rgba(240,190,120,0.7)' : 'rgba(200,120,70,0.7)';
+        ctx.fillRect(Math.round(x), Math.round(y), i % 4 ? 2 : 4, 1);
+      }
+    } else if (style === 'blizzard') {
+      ctx.fillStyle = `rgba(230,238,255,${0.18 * k})`;
+      ctx.fillRect(x0, top, w, h);
+      const n = Math.round(240 * many * k), span = w + 200;
+      for (let i = 0; i < n; i++) {
+        const sp = 140 + hash(i + 80) * 160;
+        const fy = (hash(i + 81) * h + t * (30 + hash(i) * 30)) % h;
+        const x = ((hash(i + 82) * span + t * sp * dir) % span + span) % span + x0 - 100;
+        ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.85)' : 'rgba(210,225,255,0.7)';
+        ctx.fillRect(Math.round(x), Math.round(fy + top), i % 5 ? 3 : 5, i % 3 ? 1 : 2);
+      }
+    } else if (style === 'leaves') {
+      // bunte Blätter wirbeln durchs Dorf (beim Herbststurm viele, beim Herbstregen ein paar)
+      const n = Math.round((this.id === 'sturm' ? 90 : 24) * many * k), span = w + 160;
+      const cols = ['#c0702a', '#a04a2a', '#d08a3a', '#e0b040'];
+      for (let i = 0; i < n; i++) {
+        const sp = (this.id === 'sturm' ? 120 : 30) + hash(i + 90) * 60;
+        const x = ((hash(i + 91) * span + t * sp * dir) % span + span) % span + x0 - 80;
+        const y = GROUND_Y - 4 - ((hash(i + 92) * Math.min(h, 200) + Math.sin(t * 2 + i) * 18 + t * 12) % Math.min(h, 200));
+        ctx.fillStyle = cols[i % 4];
+        const flip = Math.sin(t * 6 + i) > 0;
+        ctx.fillRect(Math.round(x), Math.round(y), flip ? 3 : 2, flip ? 2 : 3);
+      }
+    } else if (style === 'spray') {
+      // Gischt: feine Tropfen fliegen tief über den Boden
+      const n = Math.round(90 * many * k), span = w + 200;
+      for (let i = 0; i < n; i++) {
+        const sp = 200 + hash(i + 100) * 160;
+        const x = ((hash(i + 101) * span + t * sp * dir) % span + span) % span + x0 - 100;
+        const y = GROUND_Y - 3 - hash(i + 102) * 70 - Math.abs(Math.sin(t * 2 + i)) * 10;
+        ctx.fillStyle = i % 2 ? 'rgba(220,240,255,0.6)' : 'rgba(150,200,240,0.5)';
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      }
+    } else if (style === 'shimmer' || (style === 'glitter' && this.id === 'regen')) {
+      // Kristall-Glitzern blitzt im Nebel / Regen auf
+      const n = Math.round(40 * many * k);
+      for (let i = 0; i < n; i++) {
+        const tw = Math.sin(t * 3 + i * 2.3);
+        if (tw < 0.6) continue;
+        const x = x0 + hash(i + 110) * w, y = GROUND_Y - 4 - hash(i + 111) * Math.min(h, 160);
+        ctx.fillStyle = i % 2 ? '#7ef0e0' : '#e0c8ff';
+        ctx.globalAlpha = (tw - 0.6) * 2.5 * k;
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+        ctx.fillRect(Math.round(x) - 1, Math.round(y), 3, 1); ctx.fillRect(Math.round(x), Math.round(y) - 1, 1, 3);
+      }
+      ctx.globalAlpha = 1;
     }
   }
 

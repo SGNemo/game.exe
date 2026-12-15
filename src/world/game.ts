@@ -2274,7 +2274,7 @@ export class Game {
     this.weather.update(dt);
     this.villageFx.update(dt);
     this.ambience.update(dt);
-    this.surface.update();
+    this.surface.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
     this.blocks.update(dt);
@@ -3038,7 +3038,7 @@ export class Game {
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
-      else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
+      else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
       else this.drawPropFallback(ctx, p.kind, p.x);
       if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
@@ -3050,6 +3050,7 @@ export class Game {
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
     }
     this.village.renderLife(ctx, x0, x1);
+    this.surface.renderFront(ctx);
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {

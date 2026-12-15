@@ -796,7 +796,7 @@ export class Village {
       const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim('house_parts', n + '_dark') ? n + '_dark' : n; };
       drawSprite(ctx, 'house_parts', pick('base'), t, x, -8);
       for (let k = 0; k < fl; k++) drawSprite(ctx, 'house_parts', pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
-      drawSprite(ctx, 'house_parts', pick('roof'), t, x, -24 - 16 * fl);
+      drawSprite(ctx, 'house_parts', pick('roof'), t, x, -24 - 16 * fl, { pal: this.g.surface?.pal('roof') });
       this.houseDeco(ctx, x, -16, fl, 16, h, t);
       return;
     }
