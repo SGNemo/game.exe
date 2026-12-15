@@ -63,6 +63,13 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
+## Runde 10: Fortschritt oben sichtbar machen (fertig, v0.10.0)
+- Wunsch der Person: Von Early bis Late muss sich optisch mehr verändern; anfangs ruhiger, später anderer Hintergrund, Dorf wächst, Ambiente wird schöner. Nichts Bestehendes verlieren.
+- Oberwelt-Stufen 0–5 nach Rekordtiefe des Laufs (`SURFACE_STAGES` in `src/data/surface.ts`, weich über `STAGE_FADE` m): Lichtung (0 m: nur weite Berge, wenige Sterne/Wolken, blasser Himmel) → Lager (6 m: Wald, Lichterkette) → Weiler (20 m: alter Dorf-Hintergrund, Blumen/Bodendeko, Sternschnuppen) → Dorf (40 m: ferne Nachbar-Siedlung) → Marktflecken (80 m: Polarlicht, Himmelslaternen) → Bergstadt (120 m: Heißluftballon). Alles von vor Runde 10 ist ab Stufe 2 wieder da.
+- Oberwelt-Biome nach Kernbruch (`SURFACE_BIOMES`, Kernbrüche % 6): Lila Tal → Herbstwald → Schneeberge → Rote Wüste → Sternenküste → Kristalltal. Eigene Berge, ferne Siedlung, Himmels-Tönung, Gras-Farbe, Bodendeko, Treibgut (Blätter, Pulverschnee, Funken), Meer-Glitzern. Nach einem Umzug startet die Oberwelt bei Stufe 1–2.
+- Code: `src/world/surface.ts` (`game.surface`, Meldungen „Die Oberwelt wächst“ / „Das Dorf zieht weiter“), Hooks in `sky.ts` (Tönung, Sterne, Wolken) und `ambience.ts` (Gras, Lichterkette). Testen: `?oberwelt=0..5&biom=0..5` oder Test-Menü „Oberwelt“.
+- Ideen: Dorf-Bäume und Häuser je Biom einfärben (Herbstlaub, Schnee auf Dächern), Biom selbst wählen (Wegweiser nach dem Kernbruch), Umzugs-Animation (Krümel-Karawane), Hauptmenü-Szene im aktuellen Biom, mehr Stufen für den Late-Run (Burg am Berg, Zeppelin, Sternwarte), Leuchtturm-Lichtkegel, Tiere je Biom in der Oberwelt.
+
 ## Runde 9: Early Game kleiner und langsamer (fertig, v0.9.0)
 
 Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wirkung haben; Feld wird zu schnell groß; immer noch zu viele Upgrades am Anfang; zu viele Automatiken kommen von selbst; AFK-Zeit soll weniger wert sein als aktive Zeit.

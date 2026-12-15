@@ -1782,6 +1782,7 @@ def main():
     import sprites_round10  # Runde 8: Herausforderungen, Tagesaufgaben, Wetter, Ketten, Rückblick, Ruhmeshalle, Automatik, Korallengrotte
     import sprites_round11  # Runde 9: Ruhmeshalle-Ausbau, gemütliche Welt, Wurzelstube, Tiefbrett, Endgame, Kern-Zonen
     import sprites_round12  # Kuriositäten (Easter Eggs)
+    import sprites_oberwelt  # Runde 10: Oberwelt-Biome (Dorf zieht nach Kernbruch um) und Oberwelt-Stufen
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1844,6 +1845,7 @@ def main():
     sprites_round10.add_round10(sheets)
     sprites_round11.add_round11(sheets)
     sprites_round12.add_round12(sheets)
+    sprites_oberwelt.add_oberwelt(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
