@@ -3744,7 +3744,12 @@ export class Game {
       this.px.pegGlow(ctx, p, t);
       // Nagel-Level (nur normale Nägel): Lv 1-2 nur Farbe, ab Lv 3 heller Rand, ab Lv 4 Leuchten, Lv 5 funkelt
       const kind = p.lv && p.type === 0 && p.key ? pegKind(p.key, p.lv) : null;
-      if (kind) {
+      const kid = kind ? kind.name.toLowerCase() : '';
+      if (kind && hasAnim('peg_kind', kid)) {
+        // Runde 11 Grafik: eigene Pixel-Nägel je Art (Niete, Schraube, gefasster Knopf, Edelstein, Kristall …)
+        // Schein ist im Sprite (ab Lv 4), Lv 5 bewegt sich selbst
+        drawSprite(ctx, 'peg_kind', p.lit > 0.3 ? kid + '_lit' : kid, t + (p.x * 0.37 + p.y * 0.11) % 3, p.x, p.y);
+      } else if (kind) {
         const col = kind.color === 'rainbow' ? PEG_RAINBOW[Math.floor(t * 3 + p.x * 0.05) % PEG_RAINBOW.length] : kind.color;
         const X = Math.round(p.x), Y = Math.round(p.y), lv = p.lv!;
         if (lv >= 4) {
