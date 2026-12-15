@@ -63,11 +63,11 @@ export function kernGain(s: GameState): number {
   return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre).kern);
 }
 /**
- * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 6 m tiefer
+ * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer
  * (höchstens 30-mal). Vorher gab es nach dem ersten Kernbruch alle 30 Minuten einen neuen (Bot: 7 in 8 h),
  * jetzt muss jeder Lauf ein Stück tiefer kommen.
  */
-export const KERN_STEP = 6;
+export const KERN_STEP = 10;
 export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(s.kern?.count || 0, 30); }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 

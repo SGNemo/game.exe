@@ -92,6 +92,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Nie festhängen: Kugel-Quelle (`springEvery`/`springValue` in `data/plinko.ts`, schneller bei Stillstand), Tipp „Warum geht's nicht weiter?“ (`data/hints.ts`, Anzeige `ui/hint.ts`), Berater für das beste Upgrade (`data/advisor.ts`, auch vom Bot genutzt).
 - Bot-Umgebung: `STEP`, `OVERCAP`, `HPZ=1.14,1.16,…` (Härte je Zone), `NOSPRING=1`, `DIAG=1` (Werte je Ebene), `DIAG=2` (jede Minute, inkl. Schaden-Faktoren `dmgParts`), `PACKSRC=1` (woher Packs und Splitter kommen).
 - Spielzeit-Modell (Person, Runde 5): ca. 12 h Gesamtzeit, davon nur 1–6 h aktiv, Rest idle. Weggehen wird belohnt. Wände ja, aber nie hart: über der Tiefen-Grenze (`levelCost`) kostet die erste Stufe ×`OVERCAP`, jede weitere zusätzlich ×Wachstum².
+- Erz-Dämpfer: `ORE_EXP` (0,7) in `src/stats.ts` – Wert × Erz × Fächer wirken zusammen nur hoch 0,7 (die Effekt-Texte zeigen die rohen Werte). Kern-Tiefe steigt je Kernbruch um `KERN_STEP` (10 m), immer `kernDepth(s)` statt `KERN_DEPTH` benutzen.
 - Größter Hebel gegen Explosionen: Erz darf nie im Überfluss sein. Neue Erz-Multiplikatoren sparsam, Gewinne mit festem Pack-Anteil (z. B. Glücksautomat) wachsen langsamer als der Pack-Preis (`slotShards`).
 
 ## Testen und Website

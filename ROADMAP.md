@@ -59,8 +59,9 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Erledigt Runde 4: Bot mit 10 Spielweisen, Kugel-Quelle, Tipp bei Stillstand, Spielfortschritt in %. Erster Bericht: `tools/bot-report.md`.
 - Befund Runde 4: kluge Spieler schaffen den Kernbruch schon nach ca. 1 h (Ziel 4–5 h): 0 bis 100 m in 15 Min, dann Wand bei 120–140 m. Faule Spieler hängen bei ca. 135 m fest. Karten und Fundstücke sind nach wenigen Stunden voll (zu viele Gratis-Packs).
 - Runde 5/6 erledigt: Zonen tiefer, Meter doppelt so lang, Krümel früh öfter müde, starke Upgrades steiler, Schwarm-Geist mit Wurzel der Krümel-Zahl, Ultra ×1,5, Fundstücke seltener, Glücksautomat ohne Pack-Flut, Härte je Zone sanfter (1,14–1,24 pro Meter), über der Tiefen-Grenze teuer aber immer kaufbar.
-- Messung Runde 6 (Bot, 1 Saat): erster Kernbruch Dauerspieler 2,9–3,8 h, „oft“ (10 Min pro Stunde) 6 h, „pendler“ (30 Min alle 3 h) 9 h, „feierabend“ (45 Min pro Tag) noch nicht nach 17 h (132 m). 50 % nach ca. 7–9 h, 75 % nach ca. 14 h.
-- Offen: Erz-Explosion ab ca. 40 m (in 2 Min ×100, viele billige Stufen auf einmal); nach dem Kernbruch blieb im Bot eine Ebene bei 78 m stundenlang hängen (Blöcke nicht zu hart, Ursache noch unklar); Erfolge schon zu 80 % beim ersten Kernbruch.
+- Runde 6 Nachtrag: Erz-Dämpfer (`ORE_EXP` 0,7), Härte ab 80 m sanfter (1,19/1,20), Kern je Kernbruch 10 m tiefer.
+- Messung (Bot, Saaten 2-3): erster Kernbruch Dauerspieler 2–3,5 h, „oft“ (10 Min pro Stunde, ca. 1 h aktiv) 5–6 h, „pendler“ (30 Min alle 3 h, ca. 1,5 h aktiv) 9 h, „feierabend“ (45 Min pro Tag) nach 17 h bei 134 m. Danach Läufe von 30 Min wachsend auf über 3 h. 50 % kurz nach dem ersten Kernbruch, 75 % nach 9–12 h.
+- Offen: Wand bei 120–135 m (je 30–60 Min Stillstand, mit Erz vom Weggehen lösbar); einmaliger Bot-Hänger bei 78 m nach dem Kernbruch (nicht wieder aufgetreten); Erfolge zu 80 % beim ersten Kernbruch; Spielfortschritt springt beim ersten Kernbruch auf ca. 45 %.
 
 ## Später (Ideen, noch nicht eingeplant)
 
