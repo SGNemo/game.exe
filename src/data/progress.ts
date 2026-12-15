@@ -3,7 +3,7 @@ import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import { newExpedition } from './expedition';
 import { zoneStats } from './zones';
-import { AUTOMATIONS, autoKernMult, autoPackBonus, rememberRun } from './unlocks';
+import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
 import { sealKernMult } from './endgame';
@@ -220,11 +220,13 @@ export const GOALS: GoalDef[] = [
   { text: 'Habe 6 Krümel', prog: s => frac(lvl(s, 'more'), 6), reward: { oreSec: 45 } },
   // Runde 6: Spieler-Level schaltet den Laden Stück für Stück frei, das Dorf kommt später
   { text: 'Erreiche Spieler-Level 3', prog: s => frac(s.xp?.lvl ?? 1, 3), reward: { oreSec: 60 } },
-  { text: 'Schaffe 5 Ebenen', prog: s => frac(s.totals.layers, 5), reward: { packs: 1 } },
-  { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 } },
+  // Pack-Ziele erst ab 20 m (Pack-Freischaltung): vorher gab es hier ein Pack, das man nicht öffnen konnte,
+  // und "Öffne 2 Packs" hing fest. Die Plätze 0..11 bleiben gleich lang, damit alte Spielstände passen.
+  { text: 'Schaffe 5 Ebenen', prog: s => frac(s.totals.layers, 5), reward: { oreSec: 60 } },
   { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 60 } },
-  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { shards: 10 } },
-  depthGoal(20),
+  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { oreSec: 90 } },
+  depthGoal(PACKS_DEPTH),
+  { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 } },
   { text: 'Kaufe Bessere Fächer', prog: s => frac(lvl(s, 'bins'), 1), reward: { oreSec: 60 } },
   { text: 'Baue 3 Häuser', prog: s => frac(lvl(s, 'house'), 3), reward: { packs: 1 } },
   { text: 'Schaffe 7 Ebenen', prog: s => frac(s.totals.layers, 7), reward: { packs: 1 } },

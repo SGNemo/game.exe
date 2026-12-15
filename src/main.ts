@@ -464,7 +464,7 @@ async function start() {
   const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
   if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
-  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel } });
+  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug } });
 }
 
 start();

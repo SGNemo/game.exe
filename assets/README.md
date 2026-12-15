@@ -247,3 +247,12 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | Sheet | Frame | Inhalt |
 |---|---|---|
 | `curio` | 16×16 | je Kuriosität eine Animation (Name = id in `src/data/curios.ts`), 2 Frames: normal / kurzes Glitzern (Röhren, Lämpchen, Klinge blinken): frageblock, holzschwert, zischblock, handtuch, kruemelibur, leuchtstab, muecke, ring, zeitkondensator, goetze, kuchen, teil3, zweikugeln, zeitkabine |
+
+## Runde 10: Oberwelt-Biome und -Stufen (`tools/sprites_oberwelt.py`)
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| `mountains_herbst` / `_winter` / `_wueste` / `_kueste` / `_kristall` | 480×128 | wie `mountains` (= Tal): `far` (Gipfel, Tafelberge, Inseln mit Meer, Kristall-Türme) und `near` (Herbstwald, verschneiter Tannenwald, Dünen mit Kakteen, Strandhafer mit Palmen, Kristall-Büschel), kachelbar, unten bündig |
+| `skyline` | 480×128 | `mid_tal`, `mid_herbst`, `mid_winter`, `mid_wueste`, `mid_kueste`, `mid_kristall`: ferne Siedlung (Mühle/Kirche, Scheunen/Silo, Chalets, Lehmhäuser/Turm, Leuchtturm/Hafen, Kristall-Türme), Fenster flackern langsam |
+| `surface_deco` | 16×16 | `<biom>_<n>` (fps 0): Bodendeko je Biom (Blumen, Pilze, Laub, Kürbis, Schneehaufen, Kaktus, Knochen, Muschel, Seestern, Kristalle) |
+| `sky_extra` | 32×32 | `balloon` (Heißluftballon, Flamme flackert), `lantern` (Himmelslaterne) |

@@ -26,7 +26,8 @@ function show(id: string, on: boolean) {
 /** Läuft mit dem HUD (10x pro Sekunde). dt in Sekunden. */
 export function updateUnlockHud(game: Game, dt: number) {
   const s = game.s;
-  show('btn-packs', isUnlocked(s, 'packs'));
+  // Sicherheitsnetz: wer ein Pack besitzt, kann es immer öffnen, auch wenn es vor der Freischaltung kam
+  show('btn-packs', isUnlocked(s, 'packs') || s.packs > 0);
   const shard = document.querySelector<HTMLElement>('#hud .res.shard');
   if (shard && shard.hidden !== !isUnlocked(s, 'packs')) shard.hidden = !isUnlocked(s, 'packs');
   show('btn-treasure', isUnlocked(s, 'schaetze'));

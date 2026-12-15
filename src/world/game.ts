@@ -20,6 +20,7 @@ import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { Stories } from './stories';
 import { Weather } from './weather';
+import { VillageFx } from './villagefx';
 import { openBuildingInfo } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
@@ -40,6 +41,7 @@ import { Builder } from './build';
 import { Expedition } from './expedition';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
+import { Surface } from './surface';
 import { Ambience } from './ambience';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
@@ -181,6 +183,8 @@ export class Game {
   sky = new Sky(this);
   /** Gemütliche Atmosphäre: Licht-Ebene, Farbstimmung, Umgebungs-Geräusche, Rastplätze (Runde 9) */
   ambience = new Ambience(this);
+  /** Runde 10: Oberwelt-Stufen und -Biome (world/surface.ts) */
+  surface = new Surface(this);
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
@@ -227,6 +231,8 @@ export class Game {
   stories: Stories = new Stories(this);
   /** Wetter im Dorf (Runde 8, world/weather.ts) */
   weather: Weather = new Weather(this);
+  /** Bewegung im Dorf: Rauch, Funken, Blätter, Vögel, Fähnchen, Schnee auf Dächern (world/villagefx.ts) */
+  villageFx: VillageFx = new VillageFx(this);
   /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
@@ -1924,6 +1930,9 @@ export class Game {
   }
 
   addShards(n: number, x: number, y: number) {
+    // Splitter gibt es erst mit der Freischaltung "Packs" (vorher ist die Splitter-Leiste unsichtbar und es kamen
+    // heimlich Packs, die man nicht öffnen konnte)
+    if (!isUnlocked(this.s, 'packs')) return;
     n *= this.st.shardMult * this.rewards.shardMult();
     if (!(n > 0) || !isFinite(n)) return;
     this.s.shards += n;
@@ -2282,7 +2291,9 @@ export class Game {
     this.zones.update(dt);
     this.stories.update(dt);
     this.weather.update(dt);
+    this.villageFx.update(dt);
     this.ambience.update(dt);
+    this.surface.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
     this.blocks.update(dt);
@@ -2351,7 +2362,7 @@ export class Game {
     }
 
     let cost = currentPackCost(this.s, this.st);
-    while (this.s.shards >= cost) {
+    while (isUnlocked(this.s, 'packs') && this.s.shards >= cost) {
       this.s.shards -= cost;
       this.s.packs++;
       this.emit('pack');
@@ -3014,23 +3025,11 @@ export class Game {
     this.layoutEnv();
     this.sky.render(ctx);
     this.weather.renderBack(ctx);
+    this.villageFx.renderBack(ctx);
     ctx.save();
     ctx.translate(0, GROUND_Y);
-    // Berge (Parallaxe) und Dorf-Hintergrund, unten bündig auf dem Boden
-    for (const [layer, par, lift] of [['far', 0.88, 14], ['near', 0.75, 0]] as [string, number, number][]) {
-      if (!hasSheet('mountains') || !hasAnim('mountains', layer)) continue;
-      // Parallaxe: weit entfernte Berge wandern langsamer mit
-      const sh = sheets.mountains, off = this.camX * par;
-      for (let x = Math.floor((x0 - off) / sh.frameW) * sh.frameW; x < x1 - off + sh.frameW; x += sh.frameW)
-        drawSprite(ctx, 'mountains', layer, t, x + off + sh.frameW / 2, -sh.frameH / 2 - lift);
-    }
-    if (hasSheet('village')) {
-      const sh = sheets.village;
-      ctx.globalAlpha = 0.9;
-      for (let x = Math.floor(x0 / sh.frameW) * sh.frameW; x < x1 + sh.frameW; x += sh.frameW)
-        drawSprite(ctx, 'village', 'day', t, x + sh.frameW / 2, -sh.frameH / 2);
-      ctx.globalAlpha = 1;
-    }
+    // Berge (Parallaxe), ferne Siedlung und Dorf-Hintergrund, unten bündig auf dem Boden: je nach Oberwelt-Stufe und Biom
+    this.surface.renderBack(ctx, x0, x1);
     ctx.restore();
     // Erdreich: links und rechts vom Feld und über dem Feld (außer im Schacht)
     const pat = this.rockPattern(ctx, false);
@@ -3055,12 +3054,13 @@ export class Game {
     ctx.save();
     ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
+    this.surface.renderGround(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
-      else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
+      else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
       else this.drawPropFallback(ctx, p.kind, p.x);
       if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
@@ -3072,6 +3072,7 @@ export class Game {
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
     }
     this.village.renderLife(ctx, x0, x1);
+    this.surface.renderFront(ctx);
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
@@ -3080,6 +3081,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
+    this.villageFx.render(ctx);
     this.weather.renderFront(ctx);
   }
 

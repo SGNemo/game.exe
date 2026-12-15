@@ -1,0 +1,38 @@
+{
+  "name": "kruemelbruch-desktop",
+  "productName": "Krümelbruch",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Krümelbruch als Desktop-Spiel (Electron-Hülle um das Browser-Spiel)",
+  "main": "main.cjs",
+  "author": "SGNemo",
+  "scripts": {
+    "prepare-app": "node prepare.mjs",
+    "start": "node prepare.mjs && electron .",
+    "dist:win": "node prepare.mjs && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "de.sgnemo.kruemelbruch",
+    "productName": "Krümelbruch",
+    "artifactName": "Kruemelbruch-${version}-${arch}.${ext}",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "app/**/*", "package.json"],
+    "win": {
+      "target": [
+        { "target": "portable", "arch": ["x64"] },
+        { "target": "nsis", "arch": ["x64"] }
+      ]
+    },
+    "portable": { "artifactName": "Kruemelbruch-${version}-portable.exe" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Kruemelbruch-${version}-Setup.exe",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

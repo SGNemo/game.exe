@@ -327,7 +327,42 @@ function tinted(name: string, sh: Sheet, tint: string): CanvasImageSource {
   return c;
 }
 
-export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number; smooth?: boolean }
+/** Runde 10: Farbtausch je Pixel (z. B. Bäume und Dächer je Oberwelt-Biom). Gibt null zurück = Pixel bleibt. */
+export type Recolor = (r: number, g: number, b: number) => [number, number, number] | null;
+const recolorFns = new Map<string, Recolor>();
+const recolorCache = new Map<string, CanvasImageSource>();
+/** Farbtausch unter einem Schlüssel anmelden; drawSprite(…, { pal: key }) nutzt ihn. */
+export function registerRecolor(key: string, fn: Recolor) {
+  if (recolorFns.get(key) === fn) return;
+  recolorFns.set(key, fn);
+  for (const k of [...recolorCache.keys()]) if (k.endsWith('|' + key)) recolorCache.delete(k);
+}
+function recolored(name: string, sh: Sheet, key: string): CanvasImageSource {
+  const ck = name + '|' + key;
+  let c = recolorCache.get(ck);
+  if (c) return c;
+  const fn = recolorFns.get(key);
+  const src = sh.img as HTMLCanvasElement;
+  if (!fn || typeof document === 'undefined') return sh.img;
+  const cv = document.createElement('canvas');
+  cv.width = src.width || sh.cols * sh.frameW;
+  cv.height = src.height || sh.frameH;
+  const x = cv.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(sh.img, 0, 0);
+  try {
+    const d = x.getImageData(0, 0, cv.width, cv.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 3] === 0) continue;
+      const o = fn(a[i], a[i + 1], a[i + 2]);
+      if (o) { a[i] = o[0]; a[i + 1] = o[1]; a[i + 2] = o[2]; }
+    }
+    x.putImageData(d, 0, 0);
+  } catch { return sh.img; }
+  recolorCache.set(ck, cv);
+  return cv;
+}
+
+export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number; smooth?: boolean; pal?: string }
 
 /** Gibt es diese Animation wirklich im Sheet (nicht nur als eingefärbter Ersatz)? */
 export function hasAnim(name: string, anim: string): boolean {
@@ -352,7 +387,7 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
     tint = tint || FALLBACK_TINT[anim];
   }
   const fi = o.frame !== undefined ? a.frames[Math.min(o.frame, a.frames.length - 1)] : a.frames[Math.floor(time * a.fps) % a.frames.length];
-  const img = tint ? tinted(name, sh, tint) : sh.img;
+  const img = tint ? tinted(name, sh, tint) : o.pal ? recolored(name, sh, o.pal) : sh.img;
   const s = o.scale ?? 1;
   const w = sh.frameW * s, h = sh.frameH * s;
   const sx = (fi % sh.cols) * sh.frameW;

@@ -8,7 +8,7 @@ Diese Datei ist das Gedächtnis des Projekts. Wer (Mensch oder Claude) neu einst
 - Kern: Ein Schwarm Krümel-Arbeiter baut einen riesigen Block-Würfel unter einem Dorf ab. Abgebaute Blöcke werden zu Kugeln, die durch ein Plinko-Nagelbrett fallen und zu Erz werden. Booster-Packs bringen Karten (Upgrades, neue Krümel-Arten, Nägel, Kugel-Effekte) – Glück und Gamble sind zentral.
 - Phasen: Frühe Stollen → Tiefe Schächte (ab 40 m) → Kernzeit (nach dem ersten Kernbruch, Prestige). Ziel: ~5 h bis zum ersten Kernbruch, 10–30 h für die erste Version, langfristig 100+ h.
 - Stil: Pixel-Art, cozy Lo-Fi, dunkle Lila-Palette mit Neon-Erzen und warmem Fackellicht (Vorbilder: Gnorp Apologue, Tower Wizard, All Hail the Orb, A Thousand Cloys, 10 Million Pixels).
-- Plattform: Browser zuerst, später Desktop-App (Tauri/Electron, gleicher Code).
+- Plattform: Browser zuerst; Desktop-Version für Windows (Electron-Hülle um denselben Code, Ordner `desktop/`, siehe „Desktop-Version“).
 
 ## Rollen
 
@@ -55,6 +55,8 @@ Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
 | Test-Menü im Browser | Nur lokal (`npm start`/`npm run dev`) oder mit `?debug` hinter der Adresse; Taste **F9** blendet es aus/ein. Zeitraffer ×10/×60/×300/×1000 und Springen (+10 min, +1 h, bis 40 m, bis Kern, bis nach dem Kernbruch); „spielt selbst“ kauft dabei wie der Bot „klug“. Code: `src/ui/debug.ts` |
 | `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | ältere Balancing-Simulation (Diagnose: HITPROF, DIAG) |
 | `python3 tools/make_sprites.py` | Alle Sprites neu erzeugen |
+| `npm run build`, dann `cd desktop && npm install && npm start` | Desktop-Version lokal starten (Electron) |
+| `cd desktop && npm run dist:win` | Windows-.exe bauen (auf Windows; sonst macht das die GitHub Action) |
 
 Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Browser (Playwright) prüfen.
 
@@ -79,7 +81,8 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Sammeln (Runde 7): Karten-Fusion `src/data/fusion.ts` (`s.fused`, Sterne, Glanz-Bonus; Kopien/Level bleiben) + `src/ui/fusion.ts` (Bühne, Knöpfe im Album), Erz-Album (`STICKERS`/`albumTotal` in `data/zones.ts`, Riesenbrocken `s.zoneGiga`), HUD-Knopf „Album“ und Erfolgs-Vitrine in `src/ui/collect.ts` + `collect.css` (Vitrine = Reiter im Erfolge-Fenster). `s.fused` und `s.zoneGiga` bleiben für immer.
 - Dorfleben (Runde 6): `src/data/villagelife.ts` (Jobs `JOBS`, Dorffeste `FESTS`, Anlaufstellen `SPOTS`), `src/world/villagelife.ts` (`village.life`: Jobs vergeben und ablaufen lassen, nachts heim + Nachtwächter, Feste mit Feuerwerk; Fest-Schub über `village.speedMult/dmgMult/oreBoost`), Info-Blase beim Klick auf ein Gebäude `src/ui/buildinginfo.ts` (Inhalt aus `village.info(p)`; neues Gebäude mit Zeitgeber = dort einen Countdown ergänzen).
 - Rückblick & Ruhmeshalle (Runde 8): `src/data/recap.ts` (Lauf-Schnappschuss, `noteMoment` für beste Momente – neue Highlights dort melden, Rekorde, Chronik), `src/data/fame.ts` + `src/data/names.ts` (Ruhmeshalle, Krümel-Namen), Fenster `src/ui/recap.ts`, `src/ui/fame.ts`. Runde 9: Halle wächst im Dorf (`hallParts` in `world/village.ts`, Stufen `HALL_STAGES`), Lebenslauf/Umbenennen im Eintrag (`nick`, `log`, `fameDig`); **Krümel-Namen immer über `displayName(s, kind, slot)` bzw. `game.nameOf(k)`**, nie direkt `krumelName` (sonst fehlt der eigene Name). Vorbilder-Bonus `fameDmg` ist gedeckelt (max +10 %). Automatik-Stufen in `src/data/unlocks.ts` (`autoLevel`, `autoDiscount`, alles gedeckelt). Runde 9: Automatik auch im Laden (Reiter „Automatik“, `src/data/autoshop.ts`): Schalter 0/1 je Automatik (`autoOf`, kommt über `SHOP_LEVEL`), Ausbau-Upgrades in Gruppe `Automatik-Ausbau`; dauerhafte (Kernbruch) vs. in diesem Lauf gekaufte: `autoPermanent`/`autoBought`/`automationsActive`. Neue Automatik = Eintrag in `AUTOMATIONS` + Schalter in `AUTO_UPGRADES` + `SHOP_LEVEL`.
-- Höhlen-Geschichten & Wetter (Runde 8): Zahlen/Texte `src/data/stories.ts` (`STORIES` = Ereignis-Ketten, `WEATHER`), Welt `src/world/stories.ts` (`game.stories`: beobachtet `zones.active`, startet Folge-Ereignisse, Truhe am Ende; solange `busy`, wartet der normale Ereignis-Zeitgeber) und `src/world/weather.ts` (`game.weather`: Wetter über dem Dorf, Wirkung über `oreMult`/`dmgMult`/`eventMult`, Sternenstaub zum Anklicken). Wirkungen leicht und zeitlich begrenzt halten. Test im Browser: `game.stories.begin('quelle')`, `game.weather.set('regen')`.
+- Höhlen-Geschichten & Wetter (Runde 8): Zahlen/Texte `src/data/stories.ts` (`STORIES` = Ereignis-Ketten, `WEATHER`), Welt `src/world/stories.ts` (`game.stories`: beobachtet `zones.active`, startet Folge-Ereignisse, Truhe am Ende; solange `busy`, wartet der normale Ereignis-Zeitgeber) und `src/world/weather.ts` (`game.weather`: Wetter über dem Dorf, Wirkung über `oreMult`/`dmgMult`/`eventMult`, Sternenstaub zum Anklicken). Wirkungen leicht und zeitlich begrenzt halten. Test im Browser: `game.stories.begin('quelle')`, `game.weather.set('regen')`. Wind (`weather.wind`), Sturm, Gewitter (Blitz-Erz, Donner `thunder()` in `ambsound.ts`). Bewegung im Dorf (Rauch, Funken, Blätter, Vögel, Fähnchen, Schnee auf Dächern, Pfützen, Schirme) nur Optik in `src/world/villagefx.ts` (`game.villageFx`).
+- Oberwelt (Runde 10): `src/data/surface.ts` (Stufen `SURFACE_STAGES` nach Rekordtiefe, Biome `SURFACE_BIOMES` je Kernbruch, nur Optik) und `src/world/surface.ts` (`game.surface`: Berge/ferne Siedlung/Bodendeko/Polarlicht/Laternen/Ballon). Neue Oberwelt-Deko an eine Stufe hängen (`PART_STAGE`), damit das Early schlicht bleibt. Sprites `tools/sprites_oberwelt.py`. Testen: `?oberwelt=N&biom=N`.
 - Kuriositäten (Easter Eggs, Dauerthema): `src/data/curios.ts` (Liste `CURIOS`, Seltenheit `CURIO_GAP`/`CURIO_FIELD_CHANCE`, Bonus gedeckelt), `src/world/curios.ts` (`game.curios`), Kabinett `src/ui/curios.ts` im Erz-Album, Sprites `tools/sprites_round12.py` (Sheet `curio`). Nur Parodie mit eigenen Sprites/Texten, selten, eher Mid/Late, im Changelog nie spoilern. Liste umgesetzt/Ideen in ROADMAP.md.
 - `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
 
@@ -112,6 +115,15 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Lokal: siehe Befehle oben, ein Doppelklick reicht.
 - **Website (Haupt-Testlink):** https://kruemelbruch.nemo-adhd-helper.workers.dev/ – Cloudflare Workers Builds baut automatisch bei jedem Merge in `develop` (Worker-Name `kruemelbruch`, muss zu `wrangler.jsonc` passen).
 - Zusätzlicher Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
+
+## Desktop-Version (Windows)
+
+- **Electron** statt Tauri: gleiches Chromium wie im Test-Browser (Canvas, WebAudio, Pixel-Schrift verhalten sich überall gleich), kein Rust-Toolchain nötig, Build per GitHub Action auf `windows-latest`. Nachteil: größere Datei (~80 MB), egal für ein Spiel.
+- Code: `desktop/main.cjs` (Fenster, Tasten, eigenes Protokoll), `desktop/prepare.mjs` (kopiert `dist/` nach `desktop/app/` und übernimmt die Version aus `package.json`), `desktop/package.json` (electron-builder: portable .exe + Setup.exe), Symbol `desktop/build/icon.png` (`python3 desktop/make_icon.py`).
+- **Spiel-Code bleibt unverändert**: Die Hülle lädt das fertige `dist/` über `app://kruemel/`. Feste Herkunft = `localStorage` (Spielstand) liegt dauerhaft in `%APPDATA%\Krümelbruch` und bleibt bei Updates und Neuinstallation erhalten. Nur eine Instanz gleichzeitig (sonst überschreiben sich Spielstände).
+- Tasten: **F11** oder **Alt+Enter** = Vollbild/Fenster (Erststart im Vollbild, danach wie zuletzt; Fenstergröße in `fenster.json`), **F12** = Entwicklerwerkzeuge. Der Vollbild-Knopf im Spiel funktioniert ebenfalls.
+- Build: `.github/workflows/desktop.yml`. Jeder Push auf `develop` ersetzt das Vorab-Release **`desktop-develop`** (fester Link: https://github.com/SGNemo/game.exe/releases/tag/desktop-develop). Tag `v*` = richtiges Release. Von Hand: Actions → „Desktop-Version (Windows)“ → Run workflow. Die .exe ist nicht signiert: Windows SmartScreen fragt beim ersten Start („Weitere Informationen“ → „Trotzdem ausführen“).
+- Ideen: Auto-Update (electron-updater über GitHub Releases), Steam-Version (Steamworks, Erfolge), Spielstand-Ordner öffnen/exportieren, Mac/Linux-Build.
 
 ## Spieler-Wünsche, die immer gelten
 

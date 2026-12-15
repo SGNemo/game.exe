@@ -150,3 +150,28 @@ export function setAmbience(m: AmbMix, win = 0.25) {
     for (const g of [n.wind, n.hum, n.fire, n.rain]) g.gain.setTargetAtTime(0, t, 0.6);
   }, 1200);
 }
+
+/**
+ * Donner nach einem Blitz: erst ein heller Knall (nur wenn nah), dann tiefes Grollen, das langsam ausrollt.
+ * near 0..1 (1 = Blitz direkt im Bild), delay = Sekunden bis der Donner ankommt. Läuft über den Umgebungs-Regler.
+ */
+export function thunder(near: number, delay = 0) {
+  const n = build();
+  if (!n || near <= 0.02) return;
+  const ac = n.ac, at = ac.currentTime + 0.05 + delay, r = Math.random;
+  const dur = 2.4 + r() * 1.6;
+  // tiefes Grollen: Rauschen durch einen sehr tiefen Filter, die Lautstärke rumpelt ein paar Mal
+  const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = n.noise; s.loop = true;
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(240 + near * 200, at); lp.frequency.exponentialRampToValueAtTime(70, at + dur);
+  lp.Q.value = 0.8;
+  const v = 0.55 * (0.35 + 0.65 * near);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(v, at + 0.08 + (1 - near) * 0.3);
+  let tt = at + 0.3;
+  for (let k = 0; k < 3; k++) { tt += 0.25 + r() * 0.4; g.gain.exponentialRampToValueAtTime(v * (0.35 + r() * 0.5), tt); }
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  s.connect(lp).connect(g).connect(n.bus);
+  s.start(at, r() * 2); s.stop(at + dur + 0.1);
+  if (near > 0.6) crack(n, at, 0.5 * near);
+}

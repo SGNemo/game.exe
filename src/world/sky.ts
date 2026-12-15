@@ -56,9 +56,14 @@ export class Sky {
     if (v.y0 >= GROUND_Y) return;
     const x0 = v.x0, w = v.x1 - v.x0, top = v.y0;
     // Farbverlauf in Stufen: oben dunkel, am Horizont heller; nachts fast nur der CSS-Hintergrund
-    const hi = mixc(mixc(NIGHT_TOP, DAY_TOP, d), DUSK_TOP, tw * 0.6);
-    const lo = mixc(mixc(NIGHT_LOW, DAY_LOW, d), DUSK_LOW, tw * 0.75);
-    ctx.globalAlpha = 0.55 + 0.4 * Math.max(d, tw);
+    let hi = mixc(mixc(NIGHT_TOP, DAY_TOP, d), DUSK_TOP, tw * 0.6);
+    let lo = mixc(mixc(NIGHT_LOW, DAY_LOW, d), DUSK_LOW, tw * 0.75);
+    // Runde 10: Himmel-Tönung je Oberwelt-Biom (nach Kernbruch zieht das Dorf um)
+    const sf = g.surface, tint = sf?.biome.tint;
+    if (tint && tint.k > 0) { hi = mixc(hi, tint.hi, tint.k * (0.5 + 0.5 * d)); lo = mixc(lo, tint.lo, tint.k * (0.35 + 0.65 * Math.max(d, tw))); }
+    // Frühe Oberwelt-Stufen: Himmel ruhiger und blasser, wird mit dem Fortschritt satter
+    const rich = sf ? 0.75 + 0.25 * Math.min(1, sf.level / 2) : 1;
+    ctx.globalAlpha = (0.55 + 0.4 * Math.max(d, tw)) * rich;
     const y1 = GROUND_Y, yTop = Math.max(top, GROUND_Y - SKY_H);
     if (top < yTop) { ctx.fillStyle = `rgb(${hi.map(Math.round).join(',')})`; ctx.fillRect(x0, top, w, yTop - top); }
     const bh = SKY_H / BANDS;
@@ -74,7 +79,8 @@ export class Sky {
     // Sterne: feste Plätze am Himmel, wandern kaum mit der Kamera, funkeln
     const night = 1 - d;
     if (night > 0.05) {
-      const n = FX.level === 'low' ? 40 : FX.level === 'high' ? 120 : 80;
+      // Runde 10: anfangs nur wenige Sterne, ab Stufe 3 alle
+      const n = Math.round((FX.level === 'low' ? 40 : FX.level === 'high' ? 120 : 80) * (sf ? 0.35 + 0.65 * Math.min(1, sf.level / 3) : 1));
       const px = Math.max(1, Math.round(Math.max(3, g.zoom)) / g.zoom); // mindestens drei Bildschirm-Pixel groß
       const high = Math.max(SKY_H, GROUND_Y - top) - 20; // Sterne bis zum oberen Bildrand
       const span = Math.max(900, w + 200);
@@ -91,7 +97,7 @@ export class Sky {
         if (big === 2 && tw2 > 0.85) { ctx.fillRect(sx - px, sy + px / 2, px * 4, px / 2); ctx.fillRect(sx + px * 0.75, sy - px, px / 2, px * 4); }
       }
       ctx.globalAlpha = 1;
-      this.renderShooting(ctx, night, x0, w, top);
+      if (!sf || sf.level >= 2) this.renderShooting(ctx, night, x0, w, top); // Sternschnuppen ab dem Weiler
     }
 
     if (hasSheet('sky')) {
@@ -115,7 +121,7 @@ export class Sky {
 
     // Wolken: ziehen langsam, nachts dunkel, am Tag hell (weich überblendet)
     if (hasSheet('sky_cloud')) {
-      const n = FX.level === 'low' ? 4 : 7;
+      const n = Math.max(2, Math.round((FX.level === 'low' ? 4 : 7) * (sf ? 0.45 + 0.55 * Math.min(1, sf.level / 2) : 1)));
       const span = Math.max(1100, w + 300);
       for (let i = 0; i < n; i++) {
         const sp = 2.5 + hash(i + 40) * 4, par = 0.12 + hash(i + 60) * 0.1;

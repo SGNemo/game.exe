@@ -85,13 +85,19 @@ export class DebugPanel {
     r3.appendChild(btn('Kern', () => this.jump({ label: 'bis Kern', done: g => P.canKernbruch(g.s) })));
     r3.appendChild(btn('nach Kernbruch', () => { const k = g.s.kern.count + 1; this.jump({ label: `bis Kernbruch ${k}`, done: g => g.s.kern.count >= k }); }));
     r3.appendChild(btn('Stopp', () => { this.goal = null; this.speed = 1; }));
+    // Runde 10: Oberwelt-Stufen und -Biome ansehen (nur Anzeige, Spielstand bleibt)
+    const r4 = row('Oberwelt');
+    const sf = g.surface;
+    r4.appendChild(btn('Stufe +', () => { sf.force.level = ((Math.floor(sf.level) + 1) % 6); }));
+    r4.appendChild(btn('Biom +', () => { sf.force.biome = ((sf.force.biome ?? g.s.kern.count) + 1) % 6; }));
+    r4.appendChild(btn('echt', () => { sf.force = {}; }));
     this.info = document.createElement('div');
     el.appendChild(this.info);
     document.body.appendChild(el);
     window.addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); el.hidden = !el.hidden; } });
   }
 
-  private jump(goal: Goal) { this.goal = goal; }
+  jump(goal: Goal) { this.goal = goal; }
 
   /** Ersetzt die normale Simulation dieses Bildes, wenn Zeitraffer oder Sprung läuft. Gibt false zurück, wenn nicht. */
   run(dt: number): boolean {

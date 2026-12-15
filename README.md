@@ -2,11 +2,13 @@
 
 Idle-/Incremental-Spiel: Ein Krümel-Schwarm baut einen riesigen Würfel ab, die Blöcke fallen als Kugeln durch ein Nagelbrett und werden zu Erz. Booster-Packs bringen Karten mit Upgrades, neuen Krümel-Arten, Nägeln und Kugel-Effekten.
 
-Läuft im Browser (TypeScript + Canvas) und wird später als Desktop-App verpackt.
+Läuft im Browser (TypeScript + Canvas) und als Windows-Desktop-Spiel (Electron, Ordner `desktop/`).
 
 ## Spielen
 
 **Im Browser, ohne Installation:** https://kruemelbruch.nemo-adhd-helper.workers.dev/ (immer der neueste Stand von `develop`).
+
+**Als Windows-Spiel:** https://github.com/SGNemo/game.exe/releases/tag/desktop-develop – `Kruemelbruch-…-portable.exe` herunterladen und starten (oder `…-Setup.exe` zum Installieren). Windows warnt beim ersten Start, weil die Datei nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“. F11 oder Alt+Enter schaltet zwischen Vollbild und Fenster. Der Spielstand liegt in `%APPDATA%\Krümelbruch` und bleibt bei Updates erhalten.
 
 ### Lokal (ein Befehl)
 

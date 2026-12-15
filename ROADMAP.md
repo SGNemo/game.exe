@@ -73,6 +73,20 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
+## Runde 10: Fortschritt oben sichtbar machen (fertig, v0.10.0)
+- Wunsch der Person: Von Early bis Late muss sich optisch mehr verändern; anfangs ruhiger, später anderer Hintergrund, Dorf wächst, Ambiente wird schöner. Nichts Bestehendes verlieren.
+- Oberwelt-Stufen 0–5 nach Rekordtiefe des Laufs (`SURFACE_STAGES` in `src/data/surface.ts`, weich über `STAGE_FADE` m): Lichtung (0 m: nur weite Berge, wenige Sterne/Wolken, blasser Himmel) → Lager (6 m: Wald, Lichterkette) → Weiler (20 m: alter Dorf-Hintergrund, Blumen/Bodendeko, Sternschnuppen) → Dorf (40 m: ferne Nachbar-Siedlung) → Marktflecken (80 m: Polarlicht, Himmelslaternen) → Bergstadt (120 m: Heißluftballon). Alles von vor Runde 10 ist ab Stufe 2 wieder da.
+- Oberwelt-Biome nach Kernbruch (`SURFACE_BIOMES`, Kernbrüche % 6): Lila Tal → Herbstwald → Schneeberge → Rote Wüste → Sternenküste → Kristalltal. Eigene Berge, ferne Siedlung, Himmels-Tönung, Gras-Farbe, Bodendeko, Treibgut (Blätter, Pulverschnee, Funken), Meer-Glitzern. Nach einem Umzug startet die Oberwelt bei Stufe 1–2.
+- Code: `src/world/surface.ts` (`game.surface`, Meldungen „Die Oberwelt wächst“ / „Das Dorf zieht weiter“), Hooks in `sky.ts` (Tönung, Sterne, Wolken) und `ambience.ts` (Gras, Lichterkette). Testen: `?oberwelt=0..5&biom=0..5` oder Test-Menü „Oberwelt“.
+- Ideen: Dorf-Bäume und Häuser je Biom einfärben (Herbstlaub, Schnee auf Dächern), Biom selbst wählen (Wegweiser nach dem Kernbruch), Umzugs-Animation (Krümel-Karawane), Hauptmenü-Szene im aktuellen Biom, mehr Stufen für den Late-Run (Burg am Berg, Zeppelin, Sternwarte), Leuchtturm-Lichtkegel, Tiere je Biom in der Oberwelt.
+
+## Feedback nach Runde 9: Dorf mit Bewegung und Wetter (fertig, v0.9.0)
+
+- Wunsch der Person: „etwas mehr Bewegung oben im Dorf, Rauch/Feuer/Wolken, mehr Events (Sturm, Regen, Donner, Schnee)“. Reine Optik, nur Gewitter bringt etwas Bonus-Erz.
+- `src/world/villagefx.ts` (`game.villageFx`, nur Optik, im Turbo/Bot aus): Rauchfahnen aus Schornsteinen (Häuser, Bäckerei, Schmiede, Taverne), Funken vom Lagerfeuer, Blätter/Blüten im Wind, Vogelschwärme (Tag) und Fledermäuse (Nacht), Schmetterlinge, Fähnchen auf dem rechten Lichterketten-Pfosten, Schnee auf Dächern/Bäumen (Oberkante des Sprites ausgemessen, `topProfile`), Schneemann am Lagerfeuer, Pfützen (`weather.wet`), Schirme der Bewohner (Sprite `env/umbrella`).
+- Wetter (`src/world/weather.ts`, Zahlen `WEATHER` in `src/data/stories.ts`): Wind `weather.wind` (−1..1, Böen, Richtung wechselt) treibt Rauch, Blätter, Regen und Schnee. Neu **Sturm** (Ereignisse ×1,15, ziehende dunkle Wolken, Windstreifen) und **Gewitter** (starker Regen, Blitz alle 9–22 s mit Blitz-Erz = 1,5 s Erz-Rate als Bonus-Erz, Donner über `thunder()` in `src/ambsound.ts`, Regenbogen danach möglich). Test: `game.weather.set('gewitter')`, `game.weather.strike()`.
+- Ideen dazu: Wetter je Oberwelt-Biom (Winter-Biom = mehr Schnee, Wüste = Sandsturm, Küste = Möwen), Blitz trifft den Glockenturm/Blitzableiter als eigenes Gebäude, Wäscheleine flattert, Wetterfahne auf dem Dach, Hagel, Jahreszeiten mit Herbstlaub, Nebel am Morgen, Regen tropft durch den Schacht, Bewohner bauen den Schneemann sichtbar, Pfützen-Spiegelung der Lichter, Windräder drehen schneller im Sturm.
+
 ## Runde 9: Early Game kleiner und langsamer (fertig, v0.9.0)
 
 Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wirkung haben; Feld wird zu schnell groß; immer noch zu viele Upgrades am Anfang; zu viele Automatiken kommen von selbst; AFK-Zeit soll weniger wert sein als aktive Zeit.
@@ -209,10 +223,11 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Welt: Parallax-Höhlenebenen, Boni je Zone
 - Monster: Monster-Sammelalbum (gesehene Arten und Bosse mit Trophäen im Dorf), Friedhof-Geister, die nachts spuken und helfen, Boss-Angriffe mit kleinen Mustern (Stampfen, Schleim-Pfützen, die nur bremsen), Fallen-Arten (Netz, Wippe, Glibber-Kanone), Nest-Eier ausbrüten zu zahmen Monstern
 - Expedition: Basislager-Plattform (Krümel schlafen unten statt im Dorf), Seilbahn zwischen den Stollen, besondere Expeditions-Ziele (Ruinen, Kristallhöhle, alter Bohrturm) mit eigener Karte, Tiefen-Scanner für Ultra-Punkte, Wasser/Gas-Taschen, die man erst sichern muss
-- Desktop-Build (Tauri oder Electron, gleicher Code)
+- Desktop: Auto-Update über GitHub Releases, Mac/Linux-Build, Steam-Version, Spielstand exportieren/importieren
 
 ## Erledigt
 
+- Erste Desktop-Version (v0.10.0): Windows-Spiel mit Electron (`desktop/`), portable .exe + Installer per GitHub Action, Vorab-Release `desktop-develop` nach jedem Merge in develop, F11/Alt+Enter Vollbild, Spielstand lokal in `%APPDATA%\Krümelbruch`
 - Schneller testen (Runde 8, Wunsch der Person „Simulieren dauert zu lange“): `npm run turbo` = Schnell-Check mit Kurzbericht (Level-, Tiefen-, Kernbruch- und Freischalt-Zeiten, Wände, Bugs), Bot ohne Optik und mit groben Zeitschritten, die dasselbe Spiel ergeben (Abgleich mit 60 Bildern/s in CLAUDE.md). Test-Menü im Browser (lokal oder `?debug`, Taste F9): Zeitraffer bis ×1000 und Sprung zu +10 min / +1 h / 40 m / Kern / nach dem Kernbruch, spielt dabei selbst wie der Bot „klug“.
 - Ideen dazu: Spielstand-Schnappschüsse je Phase zum Laden im Test-Menü; Turbo-Bericht als Verlauf über Runden (Vergleich mit dem letzten Bericht); Wegsuche der Krümel cachen (kostet in der Simulation am meisten)
 
