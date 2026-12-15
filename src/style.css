@@ -374,3 +374,4 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 
 /* Fundstücke mit Seltenheit */
 .card.relic .cr { font-size: 12px; }
+.fxburst { position: fixed; pointer-events: none; z-index: 13; image-rendering: pixelated; mix-blend-mode: screen; }

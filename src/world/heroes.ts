@@ -66,7 +66,7 @@ export class Heroes {
       ctx.fillStyle = g;
       ctx.fillRect(e.x - r, y - r, r * 2, r * 2);
       ctx.globalCompositeOperation = 'source-over';
-      const own = e.anim + '_' + (e.mode === 'walk' ? 'walk' : e.mode === 'sit' ? 'sit' : 'idle');
+      const own = e.anim + '_' + (e.mode === 'walk' ? 'walk' : e.mode === 'sit' ? 'sit' : e.mode === 'wave' ? 'wave' : 'idle');
       if (hasAnim('hero', own)) drawSprite(ctx, 'hero', own, e.phase, e.x, y, { flip: e.dir < 0, smooth: true });
       else {
         const k = e.mode === 'walk' ? 'walk' : e.mode === 'sit' ? 'rest' : e.mode === 'wave' ? 'cheer' : 'idle';
