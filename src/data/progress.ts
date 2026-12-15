@@ -1,6 +1,8 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
+import { zoneStats } from './zones';
+import { rememberRun } from './unlocks';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -28,6 +30,7 @@ export const PHASES: PhaseDef[] = [
     intro: [
       'Der Kern ist gebrochen! Jeder neue Lauf geht schneller und tiefer.',
       'Kernsplitter kaufen dauerhafte Kern-Upgrades: mehr Kraft, Startbonus und Automatik.',
+      'Jeder Kernbruch bringt eine neue Gratis-Automatik. Upgrades, die du schon kanntest, kosten nur ein Viertel, und Rückenwind trägt dich schnell nach unten.',
       'Je tiefer du vor dem nächsten Kernbruch gräbst, desto mehr Kernsplitter gibt es.',
     ],
   },
@@ -40,10 +43,14 @@ export function phaseOf(s: GameState): Phase {
 }
 
 // ---------------- Kernbruch ----------------
-export interface KernState { count: number; shards: number; total: number; best: number; ups: Record<string, number> }
+export interface KernState {
+  count: number; shards: number; total: number; best: number; ups: Record<string, number>;
+  /** Erinnerung: höchste Upgrade-Stufe aus früheren Läufen (diese Stufen kosten danach weniger) */
+  mem: Record<string, number>;
+}
 export interface RunState { maxDepth: number; ore: number; sec: number; layers: number }
 
-export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {} }; }
+export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
 export function newRun(): RunState { return { maxDepth: 0, ore: 0, sec: 0, layers: 0 }; }
 
 /** Kernsplitter für einen Kernbruch: ab dem Kern, jeder Meter tiefer gibt spürbar mehr. */
@@ -52,7 +59,7 @@ export function kernGain(s: GameState): number {
   if (d < KERN_DEPTH) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult);
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre).kern);
 }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= KERN_DEPTH; }
 
@@ -72,6 +79,20 @@ export const KERN_UPS: KernUpDef[] = [
 export const KERN_BY_ID: Record<string, KernUpDef> = Object.fromEntries(KERN_UPS.map(k => [k.id, k]));
 
 export function kernStartOre(l: number) { return l <= 0 ? 0 : 100 * Math.pow(10, l); }
+/** Kauft das günstigste Kern-Upgrade, wenn genug Kernsplitter da sind (Kern-Gärtner). */
+export function buyCheapestKern(s: GameState): string | null {
+  let best: KernUpDef | null = null, bc = Infinity;
+  for (const u of KERN_UPS) {
+    const l = s.kern.ups[u.id] || 0;
+    if (u.max !== undefined && l >= u.max) continue;
+    const c = u.cost(l);
+    if (c < bc) { bc = c; best = u; }
+  }
+  if (!best || bc > s.kern.shards) return null;
+  s.kern.shards -= bc;
+  s.kern.ups[best.id] = (s.kern.ups[best.id] || 0) + 1;
+  return best.id;
+}
 export function autoBuyEvery(l: number) { return Math.max(2, 12 - 2 * l); }
 
 export interface KernStats {
@@ -102,6 +123,7 @@ export function doKernbruch(s: GameState): number {
   s.kern.shards += gain;
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);
+  rememberRun(s);
   s.packs += 2; // kleines Geschenk zum Neustart
   startRun(s);
   return gain;

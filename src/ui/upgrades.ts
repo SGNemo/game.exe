@@ -2,7 +2,7 @@
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
-import { bulkCost, capOf, costMult, isVisible, nextCapDepth, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
@@ -16,7 +16,7 @@ const WIP: [string, string][] = [
 export type Tab = 'village' | 'field' | 'board';
 // Drei Bereiche wie die Kamera: Dorf oben, Krümel/Feld in der Mitte, Plinko unten
 const TABS: { id: Tab; label: string; icon: IconKind; groups: string[] }[] = [
-  { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Friedhof', 'Packs', 'Offline'] },
+  { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Friedhof', 'Tiergarten', 'Packs', 'Offline'] },
   { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Bauen', 'Monster', 'Klicken', 'Feld', 'Powerups'] },
   { id: 'board', label: 'Plinko', icon: 'peg', groups: ['Nagelbrett', 'Glücksspiel'] },
 ];
@@ -35,6 +35,7 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   'Glücksspiel': { label: 'Glücksspiel', icon: 'gamble' },
   Monster: { label: 'Monster', icon: 'monster' },
   Friedhof: { label: 'Friedhof', icon: 'friedhof' },
+  Tiergarten: { label: 'Tiergarten', icon: 'luck' },
 };
 const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'field';
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
@@ -117,10 +118,12 @@ export class UpgradePanel {
 
   private state(def: UpgradeDef) {
     const s = this.game.s, lvl = s.upgrades[def.id] || 0;
-    const atMax = def.max !== undefined && lvl >= def.max;
+    const max = hardMax(s, def);
+    const atMax = lvl >= max;
     const cap = capOf(s, def);
-    const locked = !atMax && lvl >= cap;
-    const one = atMax || locked ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap).cost;
+    // weiche Tiefen-Grenze (Runde 3): über der Tiefen-Stufe kaufbar, aber teurer
+    const locked = false;
+    const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap, memOf(s, def), max).cost;
     return { lvl, atMax, locked, one, can: one <= s.ore };
   }
 
@@ -263,7 +266,7 @@ export class UpgradePanel {
   private buy(def: UpgradeDef) {
     const s = this.game.s;
     const lvl = s.upgrades[def.id] || 0;
-    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s), capOf(s, def));
+    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s), capOf(s, def), memOf(s, def), hardMax(s, def));
     if (n === 0 || cost > s.ore) return;
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
@@ -280,6 +283,11 @@ export class UpgradePanel {
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
+    // Runde 4: Reiter erst zeigen, wenn dort etwas freigeschaltet ist (Plinko-Ausbau, Dorf ...)
+    for (const [id, b] of this.tabEls) {
+      const any = id === this.tab || vis.some(d => tabOf(d.group) === id);
+      if (b.hidden === any) { b.hidden = !any; if (any) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
+    }
     for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
     // Kategorie-Kopf: wie viel davon gerade kaufbar ist (auch wenn eingeklappt)
     for (const c of this.cats) {
@@ -290,12 +298,14 @@ export class UpgradePanel {
     }
     for (const r of this.rows) {
       const lvl = s.upgrades[r.def.id] || 0;
-      const atMax = r.def.max !== undefined && lvl >= r.def.max;
+      const max = hardMax(s, r.def);
+      const atMax = lvl >= max;
       const cap = capOf(s, r.def);
-      const locked = !atMax && lvl >= cap; // Tiefen-Stufe: erst tiefer graben
+      const locked = false;
+      const over = !atMax && lvl >= cap; // über der Tiefen-Stufe: kaufbar, aber ×OVERCAP teurer
       const want = s.buyMode === 0 ? 0 : s.buyMode;
-      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap);
-      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s), cap));
+      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap, memOf(s, r.def), max);
+      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s), cap, memOf(s, r.def), max));
       const can = !atMax && !locked && n > 0 && cost <= s.ore;
       r.el.classList.toggle('can', can);
       r.el.classList.toggle('max', atMax);
@@ -306,8 +316,14 @@ export class UpgradePanel {
       const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
       const efT = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
       if (r.ef.textContent !== efT) r.ef.textContent = efT;
-      const ctT = atMax ? 'MAX' : locked ? `ab ${nextCapDepth(r.def, lvl)} m` : (n > 1 ? `×${n} ` : '') + fmt(cost);
+      const ctT = atMax ? 'MAX' : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
       if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
+      r.el.classList.toggle('over', over);
+      const tip = over ? `Tiefen-Stufe erreicht: jede weitere Stufe kostet ×${OVERCAP}. Ab ${nextCapDepth(r.def, lvl)} m wieder normal.` : '';
+      if (r.el.title !== tip) r.el.title = tip;
+      // Erinnerung: Stufe schon in einem früheren Lauf gekauft -> billiger
+      const mem = !atMax && !locked && lvl < memOf(s, r.def);
+      if (r.ct.classList.contains('mem') !== mem) { r.ct.classList.toggle('mem', mem); r.ct.title = mem ? 'Erinnerung: kennst du schon aus dem letzten Lauf, kostet nur ein Viertel' : ''; }
     }
   }
 }
