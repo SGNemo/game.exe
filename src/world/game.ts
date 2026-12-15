@@ -399,7 +399,7 @@ export class Game {
     for (let g = 0; g < this.st.goldPegs && k < order.length; g++) this.pegs[order[k++]].type = 1;
     for (let g = 0; g < this.st.splitPegs && k < order.length; g++) this.pegs[order[k++]].type = 2;
     const pp = this.st.plinko;
-    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6]] as const) {
+    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6], [pp.starPegs, 7], [pp.blitzPegs, 8]] as const) {
       for (let g = 0; g < n && k < order.length; g++) {
         const p = this.pegs[order[k++]];
         if (type === 5 && p.y > this.boardTop + 12 + (rows - 2) * PEG_DY) { g--; continue; } // Portale nicht ganz unten
@@ -1837,6 +1837,7 @@ export class Game {
               b.hits++;
               p.lit = 1;
               p.hue = this.px.trailColor(b, this.time);
+              if (b.kind === 'komet') this.px.fun.kometHit(b, p);
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
