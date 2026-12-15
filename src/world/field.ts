@@ -211,6 +211,28 @@ export class Field {
 
   /** Schacht mitten im Dorf (SHAFT_COLS breit): nur hier kommt man von oben ins Feld. */
   inShaft(x: number) { const c = Math.floor(this.cols / 2); return x >= c - 2 && x <= c + 2; }
+  /** Kletterseile: Spalten, in denen ein schmaler Seil-Schacht durchs Erdreich ins Feld führt (Upgrade „Kletterseile“). */
+  ropeCols: number[] = [];
+  /** Kommt man in Spalte x von oben ins Feld? (Hauptschacht oder Kletterseil) */
+  isEntry(x: number) { return this.inShaft(x) || this.ropeCols.includes(x); }
+  /** Seil-Spalten für eine Upgrade-Stufe: 1 = beide Ränder, 2 = + Viertel, 3 = + Achtel. */
+  static ropeColsFor(cols: number, lvl: number): number[] {
+    if (lvl <= 0) return [];
+    const fr = lvl >= 3 ? [0, 1 / 8, 1 / 4, 3 / 8, 5 / 8, 3 / 4, 7 / 8, 1] : lvl >= 2 ? [0, 1 / 4, 3 / 4, 1] : [0, 1];
+    const c = Math.floor(cols / 2), out: number[] = [];
+    for (const q of fr) {
+      const x = Math.min(cols - 1, Math.round(q * (cols - 1)));
+      if (x >= c - 3 && x <= c + 3) continue; // nicht direkt neben den Hauptschacht
+      if (!out.includes(x)) out.push(x);
+    }
+    return out;
+  }
+  setRopes(cols: number[]) {
+    if (cols.length === this.ropeCols.length && cols.every((v, i) => v === this.ropeCols[i])) return false;
+    this.ropeCols = cols;
+    this.refreshExposed();
+    return true;
+  }
   get shaftX0() { return this.left + (Math.floor(this.cols / 2) - 2) * BLOCK; }
   get shaftX1() { return this.shaftX0 + SHAFT_COLS * BLOCK; }
   /** Fackeln, die Krümel in dunklen Gängen aufgestellt haben (Zellen-Index). */
@@ -219,7 +241,7 @@ export class Field {
   /** Freiliegend: unter dem Schacht oder ein Nachbar ist schon weg (Seiten und Oberfläche sind Erdreich/Dorf). */
   calcExposed(i: number): boolean {
     if (!this.isAlive(i)) return false;
-    if (this.y(i) === 0 && this.inShaft(this.x(i))) return true;
+    if (this.y(i) === 0 && this.isEntry(this.x(i))) return true;
     return this.neighbors(i).some(j => !this.isAlive(j));
   }
   refreshExposed() {
@@ -229,7 +251,7 @@ export class Field {
   /** Seite, an der ein Krümel stehen kann (oben bevorzugt). */
   openSide(i: number): [number, number] {
     const x = this.x(i), y = this.y(i);
-    const up = y === 0 ? this.inShaft(x) : !this.isAlive(this.at(x, y - 1));
+    const up = y === 0 ? this.isEntry(x) : !this.isAlive(this.at(x, y - 1));
     if (up && Math.random() < 0.75) return [0, -1];
     const opts: [number, number][] = [];
     if (up) opts.push([0, -1]);

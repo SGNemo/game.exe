@@ -30,7 +30,7 @@ export interface CardDef {
 }
 
 /** Arbeiter-Arten: Sprite-Datei (vom Grafik-Thread) und Farbe für Platzhalter. */
-export const WORKERS: Record<string, { sheet: string; tint: string }> = {
+export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: string; scale?: number; sx?: number }> = {
   normal: { sheet: 'krumel', tint: '' },
   bohr: { sheet: 'krumel_bohrer', tint: '#8fd3ff' },
   saeger: { sheet: 'krumel_saeger', tint: '#9fe3a0' },
@@ -46,7 +46,19 @@ export const WORKERS: Record<string, { sheet: string; tint: string }> = {
   glueck: { sheet: 'krumel_glueck', tint: '#8af07a' },
   wirbel: { sheet: 'krumel_wirbel', tint: '#7aa8ff' },
   sucher: { sheet: 'krumel_schatz', tint: '#e0b060' },
+  // Runde 2: solange der Grafik-Thread die eigenen Sheets noch nicht geliefert hat, gefärbte/skalierte Platzhalter
+  riese: { sheet: 'krumel_riese', tint: '#c9a27a', fallback: 'krumel_hammer', scale: 1.5 },
+  flitzer: { sheet: 'krumel_flitzer', tint: '#ffe36a', fallback: 'krumel', scale: 0.9 },
+  knirps: { sheet: 'krumel_knirps', tint: '#ffb0d8', fallback: 'krumel', scale: 0.55 },
+  dicker: { sheet: 'krumel_dicker', tint: '#f0a070', fallback: 'krumel', scale: 1.15, sx: 1.45 },
+  glieder: { sheet: 'krumel_glieder', tint: '#e8d8c8', fallback: 'krumel', scale: 0.8 },
 };
+/** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
+export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
+  const w = WORKERS[kind];
+  if (has(w.sheet) || !w.fallback) return { sheet: w.sheet, scale: 1, sx: 1 };
+  return { sheet: w.fallback, tint: w.tint, scale: w.scale ?? 1, sx: w.sx ?? 1 };
+}
 /** Legendäre Helden im Dorf. Boni wirken in stats.ts über das Karten-Level. */
 export const HEROES: { id: string; name: string; anim: string; tint: string; effect: (l: number) => string }[] = [
   { id: 'h_koenig', name: 'Krümel-König', anim: 'koenig', tint: '#ffd04d', effect: l => `Held im Dorf: alles Erz +${pct(0.25 * l)}` },
@@ -70,6 +82,16 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Blitzer, Blitze auf 5 Blöcke irgendwo`, icon: wicon('magier') },
   { id: 'hammer', name: 'Hammer-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
     effect: l => `${l} Hammer, Riesenschlag mit 40× Schaden`, icon: wicon('hammer', 'mine') },
+  { id: 'riese', name: 'Riesen-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Riesen: langsam, aber ×4 Schaden, zerbröseln den Block dahinter mit`, icon: wicon('riese', 'mine') },
+  { id: 'flitzer', name: 'Flitzer-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Flitzer: rennen doppelt so schnell, holen die fernen Ecken`, icon: wicon('flitzer', 'walk') },
+  { id: 'knirps', name: 'Knirps-Bande', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${3 * l} Knirpse: winzig, klettern flink, knabbern die obersten Reihen`, icon: wicon('knirps', 'hop') },
+  { id: 'dicker', name: 'Dicker Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Dicke: Bauchplatscher trifft 3 Blöcke mit ×8 Schaden`, icon: wicon('dicker', 'mine') },
+  { id: 'glieder', name: 'Der Gliedermann', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Gliedermänner: lange Arme greifen mehrere Blöcke, lange Beine laufen schnell. Er starrt manchmal.`, icon: wicon('glieder', 'idle') },
   { id: 'fackler', name: 'Fackel-Krümel', rarity: 'common', kind: 'Krümel-Art',
     effect: l => `${l} Fackelträger: stellen im Dunkeln Fackeln auf, Licht gibt +${15 + 5 * l} % Schaden`, icon: wicon('fackler') },
   { id: 'maulwurf', name: 'Maulwurf-Krümel', rarity: 'rare', kind: 'Krümel-Art',

@@ -28,6 +28,18 @@ export interface Stats {
   glueck: number;
   wirbel: number;
   sucher: number;
+  riese: number;         // Runde 2: große, schnelle, kleine, dicke und der unheimliche Gliedermann
+  flitzer: number;
+  knirps: number;
+  dicker: number;
+  glieder: number;
+  ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
+  climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
+  rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
+  plumpEvery: number;    // Dicker: Sekunden zwischen Bauchplatschern
+  plumpMult: number;     // Dicker: Schaden des Bauchplatschers (× eigener Schaden)
+  turbo: number;         // Flitzer: Lauf-Tempo-Faktor
+  reach: number;         // Gliedermann: so viele Blöcke greift er zusätzlich
   moleMult: number;      // Maulwurf-Schaden auf Erde/Stein
   sammlerMult: number;   // Wert der Extra-Kugeln der Sammler
   luckyLvl: number;      // Glücks-Krümel: gezinkte Würfel
@@ -132,7 +144,13 @@ export function computeStats(s: GameState): Stats {
   const glueck = C('glueck');
   const wirbel = C('wirbel');
   const sucher = C('sucher');
-  const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher;
+  const riese = C('riese');
+  const flitzer = C('flitzer');
+  const knirps = 3 * C('knirps');
+  const dicker = C('dicker');
+  const glieder = C('glieder');
+  const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
+    + riese + flitzer + knirps + dicker + glieder;
   const ks = kernStats(s);
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
@@ -147,7 +165,8 @@ export function computeStats(s: GameState): Stats {
   const frostMult = 2 + 0.4 * L('eiskalt');
   const frostBoost = frost ? 1 + (frostMult - 1) * Math.min(0.5, (frost * 4) / Math.max(1, total)) : 1;
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
-    + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher) * drumBoost * frostBoost;
+    + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
+    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -161,6 +180,14 @@ export function computeStats(s: GameState): Stats {
   return {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
+    riese, flitzer, knirps, dicker, glieder,
+    ropes: L('seile'),
+    climbMult: 1 + 0.15 * L('kletterschuh'),
+    rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),
+    plumpEvery: 7 * Math.pow(0.88, L('platsch')),
+    plumpMult: 8 + 2 * L('platsch'),
+    turbo: 2 + 0.15 * L('turbo'),
+    reach: 2 + L('greifarm'),
     moleMult: 3 + L('schaufel'),
     sammlerMult: 1 + 0.5 * L('taschen'),
     luckyLvl: L('gluecksspiel'),
