@@ -256,7 +256,7 @@ export function isPackStageOpen() {
   return !!stageEl;
 }
 
-document.addEventListener('keydown', e => {
+if (typeof document !== 'undefined') document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !stageEl || !stageEl.classList.contains('finished')) return;
   closeStage();
 });

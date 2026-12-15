@@ -18,7 +18,7 @@ export const RELICS: RelicDef[] = [
   { id: 'wuerfel', name: 'Gezinkter Würfel', rarity: 'epic', effect: n => `seltene Karten +${pct(0.08 * n)} häufiger`, icon: 'crystal' },
   { id: 'auge', name: 'Schatzauge', rarity: 'epic', effect: n => `Fundstücke im Feld +${pct(0.1 * n)}`, icon: 'gold' },
   { id: 'krone', name: 'Krümelkrone', rarity: 'legendary', effect: n => `Shiny-Chance ×${(1 + 0.25 * n).toFixed(2).replace('.', ',')}`, icon: 'gold' },
-  { id: 'herz', name: 'Herz des Berges', rarity: 'legendary', effect: n => `Erz und Schaden +${pct(0.25 * n)}`, icon: 'stardust' },
+  { id: 'herz', name: 'Herz des Berges', rarity: 'legendary', effect: n => `Erz und Schaden +${pct(0.15 * n)}`, icon: 'stardust' },
 ];
 export const RELIC_BY_ID: Record<string, RelicDef> = Object.fromEntries(RELICS.map(r => [r.id, r]));
 

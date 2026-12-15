@@ -1,10 +1,13 @@
 // Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
 
 export const SAVE_KEY = 'kruemelbruch-save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+/** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
+export let migratedOldBalance = false;
 
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
+import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
 
 export interface GameState {
   version: number;
@@ -27,6 +30,10 @@ export interface GameState {
   buyMode: number;    // 1, 10 oder 0 (=max)
   gamble: { tokens: number; spins: number; jackpots: number; best: number }; // Glücksautomat
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
+  kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
+  run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
+  goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
+  phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
 }
 
 export function newState(): GameState {
@@ -51,6 +58,10 @@ export function newState(): GameState {
     buyMode: 1,
     gamble: { tokens: 0, spins: 0, jackpots: 0, best: 0 },
     village: {},
+    kern: newKern(),
+    run: newRun(),
+    goal: 0,
+    phaseSeen: 0,
   };
 }
 
@@ -75,10 +86,20 @@ export function deserialize(raw: string): GameState | null {
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };
+    const k = data.kern || {};
+    s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
+    s.run = { ...newRun(), ...(data.run || {}) };
+    for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
     for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
       if (typeof s[k] !== 'number' || !isFinite(s[k])) s[k] = base[k];
+    }
+    if ((Number(data.version) || 0) < 3) {
+      // neue Balance (Runde 1): der Lauf startet neu, Karten, Fundstücke, Ultra-Punkte und Packs bleiben
+      startRun(s);
+      s.goal = 0;
+      migratedOldBalance = true;
     }
     s.version = SAVE_VERSION;
     return s;
