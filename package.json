@@ -12,7 +12,8 @@
     "test": "vitest run",
     "check": "tsc --noEmit",
     "bot": "tsx tools/bot.ts",
-    "bot:alle": "tsx tools/bot-all.ts"
+    "bot:alle": "tsx tools/bot-all.ts",
+    "turbo": "tsx tools/turbo.ts"
   },
   "devDependencies": {
     "tsx": "^4.23.16",

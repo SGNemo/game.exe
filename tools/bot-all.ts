@@ -1,6 +1,6 @@
 // Lässt alle Bot-Spielweisen (tools/bot.ts) parallel laufen und schreibt einen Bericht:
 // Spielzeit bis zu Tiefen, Kernbrüchen und 25/50/75/100 %, Stillstände (Hardstuck) und Bugs.
-// Aufruf: npx tsx tools/bot-all.ts [Stunden=30] [Seeds=2] [--strats=klug,faul] [--out=tools/bot-report.md]
+// Aufruf: npx tsx tools/bot-all.ts [Stunden=30] [Seeds=2] [--strats=klug,faul] [--out=tools/bot-report.md] [--dt=0.2 = Turbo-Schritte]
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { writeFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ const t0 = Date.now();
 
 function run(job: { st: string; seed: number }): Promise<void> {
   return new Promise(done => {
-    const p = spawn('npx', ['tsx', 'tools/bot.ts', `--strat=${job.st}`, `--hours=${HOURS}`, `--seed=${job.seed}`, '--json'], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+    const p = spawn('npx', ['tsx', 'tools/bot.ts', `--strat=${job.st}`, `--hours=${HOURS}`, `--seed=${job.seed}`, '--json', ...(opt('dt') ? [`--dt=${opt('dt')}`] : [])], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
     let out = '', err = '';
     p.stdout.on('data', d => (out += d));
     p.stderr.on('data', d => (err += d));
