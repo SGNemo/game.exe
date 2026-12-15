@@ -53,7 +53,7 @@ describe('Geologie (Runde 11)', () => {
       }
     }
     // Runde 11c: weniger Adern (VEIN_SHARE), dafür reicher (VEIN_RICH): Ader-Wert inkl. Reichtum wie vorher 0,353 oder etwas weniger
-    expect((val * VEIN_RICH) / cells).toBeGreaterThan(0.29);
+    expect((val * VEIN_RICH) / cells).toBeGreaterThan(0.25); // Runde 11d: Rand-Zellen zählen mit (Feld ist dafür breiter)
     expect((val * VEIN_RICH) / cells).toBeLessThan(0.36);
   });
 
@@ -65,5 +65,41 @@ describe('Geologie (Runde 11)', () => {
         for (let i = 0; i < f.cols * f.rows; i++) if (!f.solid[i] && f.hp[i] > 0) expect(Number.isFinite(f.hp[i])).toBe(true);
       }
     }
+  });
+
+  it('Feldform: unregelmäßiger Rand, alles erreichbar, bleibt beim Speichern und Wachsen stimmig', () => {
+    let shaped = 0;
+    for (let s = 0; s < 60; s++) {
+      const f = new Field(24, 14, 3, 20, CH, undefined, 6);
+      const n = f.cols * f.rows;
+      for (let i = 0; i < n; i++) if (f.edge[i]) { shaped++; expect(f.solid[i]).toBe(true); expect(f.y(i)).toBeGreaterThan(2); }
+      // Einstieg oben frei
+      for (let x = 0; x < f.cols; x++) expect(f.edge[x]).toBe(0);
+      const g = new Field(f.cols, f.rows, f.layer, f.depth0, undefined, JSON.parse(JSON.stringify(f.toSave())));
+      expect([...g.edge]).toEqual([...f.edge]);
+      f.resize(30, 18, CH);
+      for (let i = 0; i < f.cols * f.rows; i++) {
+        if (f.edge[i]) expect(f.solid[i]).toBe(true);
+        if (!f.solid[i] && f.hp[i] > 0) expect(Number.isFinite(f.hp[i])).toBe(true);
+      }
+      const N = f.cols * f.rows, seen = new Uint8Array(N), q: number[] = [];
+      const lock = (i: number) => { const k = f.kindOf(i); return !!k && !!BLOCK_KINDS[k].need; };
+      const wall = (i: number) => f.solid[i] || lock(i);
+      for (let x = 0; x < f.cols; x++) if (!wall(x)) { seen[x] = 1; q.push(x); }
+      for (let h = 0; h < q.length; h++) for (const j of f.neighbors(q[h])) if (!seen[j] && !wall(j)) { seen[j] = 1; q.push(j); }
+      for (let i = 0; i < N; i++) if (!f.solid[i] && !lock(i)) expect(seen[i]).toBe(1);
+    }
+    expect(shaped).toBeGreaterThan(60 * 10);
+  });
+
+  it('Seitenstollen links und rechts verschieden breit, zusammen gleich', () => {
+    const widths = new Set<string>();
+    for (let s = 0; s < 40; s++) {
+      const f = new Field(40, 14, 3, 40, { ...CH, wing: 8, wingLoot: 2 }, undefined, 6);
+      expect(f.wing.wl + f.wing.wr).toBe(16);
+      expect(Math.min(f.wing.wl, f.wing.wr)).toBeGreaterThanOrEqual(5);
+      widths.add(`${f.wing.wl}/${f.wing.wr}`);
+    }
+    expect(widths.size).toBeGreaterThan(2);
   });
 });

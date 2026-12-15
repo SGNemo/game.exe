@@ -129,7 +129,7 @@ export class BlockFx {
       this.placeholder(ctx, k, x - h, y - h, t, hh);
     }
     if (locked) {
-      if (hasAnim('block_kind', 'lock')) drawSprite(ctx, 'block_kind', 'lock', t, x, y);
+      if (hasAnim('block_kind', 'lock')) drawSprite(ctx, 'block_kind', 'lock', t * 0.25, x, y);
       else {
         // Kette quer drüber und ein kleines Schloss
         ctx.fillStyle = 'rgba(10,6,20,0.35)';
@@ -146,7 +146,7 @@ export class BlockFx {
       }
     } else if (this.toolT > 0 && BLOCK_KINDS[k].need) {
       // Werkzeug-Fieber: offene Sperr-Blöcke schimmern
-      ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 8 + i);
+      ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 2 + i); // sanft statt flackernd
       ctx.fillStyle = '#7dff9a';
       ctx.fillRect(x - h, y - h, BLOCK, BLOCK);
       ctx.globalAlpha = 1;

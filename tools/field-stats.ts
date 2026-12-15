@@ -3,7 +3,10 @@
  * Sonderblöcke, Fels und Höhlen. So bleibt die Erz-Menge gleich, wenn die Feld-Erzeugung sich ändert.
  * Aufruf: npx tsx tools/field-stats.ts [Felder je Tiefe]
  */
-import { Field, ORE_VALUE, DENSITY_VALUE, valueAt } from '../src/world/field';
+import * as FM from '../src/world/field';
+const { Field, ORE_VALUE, DENSITY_VALUE, valueAt } = FM;
+// Runde 11d: neue Felder sind ab EDGE_MIN_COLS um EDGE_PAD breiter (wie game.fieldCols)
+const pad = (c: number) => ((FM as any).EDGE_PAD && c + 2 >= (FM as any).EDGE_MIN_COLS ? (FM as any).EDGE_PAD : 0);
 
 const N = Number(process.argv[2] || 400);
 // Grund-Chancen wie im Spiel ohne Upgrades (aus stats.ts), über STATS=alt die Werte vor Runde 11c
@@ -16,9 +19,9 @@ const ONLY = process.argv[3]; const cfgs0 = [
 ];
 const cfgs = ONLY ? cfgs0.slice(0, Number(ONLY)) : cfgs0;
 for (const c of cfgs) {
-  let tot = 0, plain = 0, ore = 0, val = 0, sp = 0, solid = 0, cave = 0, cells = 0, rich = 0, poor = 0, blocks = 0;
+  let nblk = 0, lootSum = 0, tot = 0, plain = 0, ore = 0, val = 0, sp = 0, solid = 0, cave = 0, cells = 0, rich = 0, poor = 0, blocks = 0;
   for (let n = 0; n < N; n++) {
-    const f = new Field(c.cols, c.rows, 3, c.depth0, {
+    const f = new Field(c.cols + pad(c.cols), c.rows, 3, c.depth0, {
       ...CH,
       veins: 1.6, oreTiers: c.tiers, zoneShare: c.zone, blocks: 1, structure: { rock: c.rock, caves: c.caves, trees: 1 },
     }, undefined, c.span);
@@ -26,6 +29,7 @@ for (const c of cfgs) {
       cells++;
       if (f.solid[i]) { solid++; continue; }
       if (f.hp[i] <= 0) { cave++; continue; }
+      nblk++; lootSum += f.value(i) / valueAt(f.depth(i));
       if (f.anchor(i) === i || f.link[i] < 0) tot += f.value(i) / valueAt(f.depth(i)) / (f.link[i] >= 0 ? 1 : 1);
       if (!f.special[i] && !f.vein[i] && f.link[i] < 0) plain++;
       if (f.special[i]) { sp++; if (f.kindOf(i)) blocks++; }
@@ -34,5 +38,5 @@ for (const c of cfgs) {
     }
   }
   const p = (x: number) => (100 * x / cells).toFixed(2).padStart(6) + ' %';
-  console.log(`${c.name.padEnd(18)} Loot/Zelle ${(tot / cells).toFixed(3)}  normal ${p(plain)}  Erz ${p(ore)}  Wert/Zelle ${(val / cells).toFixed(3)}  reich ${p(rich)} arm ${p(poor)}  Sonder ${p(sp)} (Arten ${p(blocks)})  Fels ${p(solid)}  Höhle ${p(cave)}`);
+  console.log(`${c.name.padEnd(18)} Blöcke/Feld ${(nblk / N).toFixed(1)}  Loot/Feld ${(lootSum / N).toFixed(1)}  Loot/Zelle ${(tot / cells).toFixed(3)}  normal ${p(plain)}  Erz ${p(ore)}  Wert/Zelle ${(val / cells).toFixed(3)}  reich ${p(rich)} arm ${p(poor)}  Sonder ${p(sp)} (Arten ${p(blocks)})  Fels ${p(solid)}  Höhle ${p(cave)}`);
 }
