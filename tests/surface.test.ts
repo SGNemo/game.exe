@@ -42,3 +42,28 @@ describe('Oberwelt-Biome (Runde 10)', () => {
     expect(S.sky_extra.animations.lantern).toBeTruthy();
   });
 });
+
+import { BIOME_LOOKS, BIOME_WEATHER, SURFACE_BIOMES as SB, recolorPixel, weatherLook } from '../src/data/surface';
+describe('Dorf je Biom', () => {
+  it('jedes Biom hat einen Look, das Tal bleibt original', () => {
+    for (const b of SB) expect(BIOME_LOOKS[b.id]).toBeDefined();
+    expect(recolorPixel(BIOME_LOOKS.tal.tree, 0x2a, 0x5f, 0x5c)).toBeNull();
+  });
+  it('Laub wird im Herbst orange, Umriss und Stamm bleiben', () => {
+    const o = recolorPixel(BIOME_LOOKS.herbst.tree, 0x3f, 0x8a, 0x7a)!;
+    expect(o[0]).toBeGreaterThan(o[2]);
+    expect(recolorPixel(BIOME_LOOKS.herbst.tree, 0x12, 0x0c, 0x1c)).toBeNull();
+    expect(recolorPixel(BIOME_LOOKS.herbst.tree, 0x5a, 0x3a, 0x2c)).toBeNull();
+  });
+  it('rote und türkise Dächer werden getauscht, Gold-Dach nicht', () => {
+    expect(recolorPixel(BIOME_LOOKS.kueste.roof, 0x7a, 0x34, 0x56)).not.toBeNull();
+    expect(recolorPixel(BIOME_LOOKS.wueste.roof, 0x33, 0x64, 0x73)).not.toBeNull();
+    expect(recolorPixel(BIOME_LOOKS.wueste.roof, 0xff, 0xd0, 0x4d)).toBeNull();
+  });
+  it('Biom-Wetter: nur Name/Aussehen, nur bekannte Wetter', () => {
+    expect(weatherLook('wueste', 'sturm').name).toBe('Sandsturm');
+    expect(weatherLook('tal', 'sturm')).toEqual({});
+    const ids = ['klar', 'regen', 'schnee', 'nebel', 'sterne', 'regenbogen', 'sturm', 'gewitter'];
+    for (const m of Object.values(BIOME_WEATHER)) for (const id of Object.keys(m)) expect(ids).toContain(id);
+  });
+});
