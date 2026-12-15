@@ -13,7 +13,7 @@ export const FUSE_COST = 3;
 export const SHINY_STEPS = [1, 3, 8, 20, 50];
 export const SHINY_MAX = SHINY_STEPS.length;
 /** Schaden je Shiny-Stern über alle Karten (gedeckelt: höchstens Kartenzahl × 5 Sterne). */
-export const SHINY_DMG_PER_STAR = 0.005;
+export const SHINY_DMG_PER_STAR = 0.002;
 /** Set ganz in Shiny (jede Karte mindestens 1 Stern): Set-Bonus +20 %. */
 export const SHINY_SET_BONUS = SET_SHINY_MULT - 1;
 
