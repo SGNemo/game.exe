@@ -82,11 +82,13 @@ export class Builder {
     const below = f.at(x, y + 1), above = f.at(x, y - 1);
     const vertical = Math.abs(k.vy) > Math.abs(k.vx) * 1.2;
     let type = 0;
+    // mit Trampolin-Bau und Glibber: etwas Holz fürs nächste Trampolin zurücklegen
+    const reserve = b.tramp && this.glibber >= TRAMP_GLIBBER ? TRAMP_WOOD : 0;
     if (b.tramp && vertical && k.vy < 0 && (f.build[c] === 0 || f.build[c] === LADDER) && this.wood >= TRAMP_WOOD && this.glibber >= TRAMP_GLIBBER
       && (below < 0 || !f.isOpen(below)) && this.openRun(f, x, y) >= 4 && !this.trampNear(f, c)) type = TRAMPOLINE;
     else if (f.build[c] !== 0) return;
-    else if (b.ladder && vertical && this.wood >= LADDER_COST && (above < 0 ? y === 0 : f.isOpen(above) || y === 0)) type = LADDER;
-    else if (b.bridge && !vertical && Math.abs(k.vx) > 5 && this.wood >= BRIDGE_COST && below >= 0 && f.isOpen(below) && f.build[below] !== LADDER) type = BRIDGE;
+    else if (b.ladder && vertical && this.wood >= LADDER_COST + reserve && (above < 0 ? y === 0 : f.isOpen(above) || y === 0)) type = LADDER;
+    else if (b.bridge && !vertical && Math.abs(k.vx) > 5 && this.wood >= BRIDGE_COST + reserve && below >= 0 && f.isOpen(below) && f.build[below] !== LADDER) type = BRIDGE;
     if (!type) return;
     if (type === TRAMPOLINE) this.pay(TRAMP_WOOD, TRAMP_GLIBBER);
     else this.pay(type === LADDER ? LADDER_COST : BRIDGE_COST);
