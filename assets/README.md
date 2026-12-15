@@ -276,3 +276,15 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | env_detail | 48×40 | tavern, smithy, stall, campfire, well, library, storehouse, bakery, windmill (Flügel im Bild), bank, cardshop, observatory, belltower, belltower_ring – je 4 Bilder, unten bündig, gezeichnet bei y = -20 |
 | env_small | 24×32 | lamp (flackert), bench, sign, fence, barrel, crate – Dorf-Deko, gezeichnet bei y = -16 |
 | house_parts2 | 32×16 | house_base/mid/roof_<a–h> (+ _dark): detailreichere Wohnhäuser, gleiche Namen wie house_parts |
+
+## Runde 11 Grafik „Nur Optik“ (`tools/sprites_round16.py`)
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| peg_kind | 10×10 | Nagel-Arten je Nagel-Level (Name klein aus `PEG_KINDS`): kupfer, bronze, holz (Lv 1 Nieten), silber, eisen, zinn (Lv 2 Schrauben/Mutter), gold, rotgold, messing (Lv 3 gefasst mit Rahmen), smaragd, saphir, rubin, amethyst (Lv 4 Edelsteine mit Schein, 4 Bilder Glanz), kristall, sternen, regenbogen, nebel (Lv 5, animiert); je `<id>_lit` beim Treffer |
+| peg | 6×6 | zusätzlich blitz, blitz_lit (Blitz-Nagel Typ 8) |
+| ball | 8×8 | zusätzlich schatz (4), komet (4), komet_hot (4, ab 3 Treffern) |
+| balloon | 16×32 | rot, blau, gelb, gruen, lila (je 4, schaukelt; Körper-Mitte = Frame-Mitte) |
+| bin_bonus | 16×16 | gold (Münzstapel), mystery (Geschenk), je 4 |
+| ui_icons | 12×12 | gear, up_sternpeg, up_blitzpeg, up_schatzball, up_kometball, up_binevent (je auch _glow) |
+| pack | 32×44 | alle `*_holo`-Animationen auch als `*_regen` (Regenbogen-Pack) |
