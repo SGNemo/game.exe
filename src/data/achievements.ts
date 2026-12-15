@@ -32,13 +32,13 @@ export const ACH_CATS: { id: AchCat; name: string; icon: string; color: string }
   { id: 'geheim', name: 'Geheim', icon: 'special', color: '#e8f0ff' },
 ];
 
-/** Stufen: Farbe und Gems. Höhere Stufe = größerer Freischalt-Moment. */
+/** Stufen: Farbe und Gems. Höhere Stufe = größerer Freischalt-Moment. 0.10.x: etwas weniger Gems (vorher 5/10/20/40/75), der Laden war zu schnell leer. */
 export const TIERS = [
-  { name: 'Bronze', color: '#d08a50', gems: 5 },
-  { name: 'Silber', color: '#c8d4e0', gems: 10 },
-  { name: 'Gold', color: '#ffd04d', gems: 20 },
-  { name: 'Platin', color: '#7af0e0', gems: 40 },
-  { name: 'Diamant', color: '#b8a0ff', gems: 75 },
+  { name: 'Bronze', color: '#d08a50', gems: 4 },
+  { name: 'Silber', color: '#c8d4e0', gems: 8 },
+  { name: 'Gold', color: '#ffd04d', gems: 15 },
+  { name: 'Platin', color: '#7af0e0', gems: 30 },
+  { name: 'Diamant', color: '#b8a0ff', gems: 60 },
 ] as const;
 export type Tier = 0 | 1 | 2 | 3 | 4;
 
@@ -217,7 +217,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   one('sec_night', 'geheim', 'Nachteule', 'Spiele zwischen 0 und 4 Uhr nachts', 1, c => { const h = (c.now ?? new Date()).getHours(); return h < 4 ? 1 : 0; }, 1, true),
   one('sec_early', 'geheim', 'Frühaufsteher', 'Spiele zwischen 5 und 7 Uhr morgens', 1, c => { const h = (c.now ?? new Date()).getHours(); return h >= 5 && h < 7 ? 1 : 0; }, 1, true),
   one('sec_weekend', 'geheim', 'Wochenend-Gräber', 'Spiele am Wochenende', 0, c => { const d = (c.now ?? new Date()).getDay(); return d === 0 || d === 6 ? 1 : 0; }, 1, true),
-  one('sec_style', 'geheim', 'Neuer Look', 'Ändere den Look im Gem-Laden', 1, c => (c.s.look.theme !== 'standard' || c.s.look.skin !== 'none' || c.s.look.title !== '') ? 1 : 0, 1, true),
+  one('sec_style', 'geheim', 'Neuer Look', 'Ändere den Look im Gem-Laden', 1, c => (c.s.look.theme !== 'standard' || c.s.look.skin !== 'none' || c.s.look.title !== '' || c.s.look.trail !== 'none' || c.s.look.back !== 'none' || c.s.look.glow !== 'none') ? 1 : 0, 1, true),
   one('sec_fashion', 'geheim', 'Modebewusst', 'Besitze 8 Dinge aus dem Gem-Laden', 2, c => c.s.look.owned.length, 8, true),
   one('sec_rich', 'geheim', 'Gem-Drache', 'Habe 500 Gems auf einmal', 3, c => c.s.gems, 500, true),
   one('sec_meta', 'geheim', 'Erfolgs-Sammler', 'Schalte 50 Erfolge frei', 3, c => Object.keys(c.s.ach).length, 50, true),

@@ -11,6 +11,7 @@ import { echoShare, sealKernMult } from './endgame';
 import { upgradeLockReasonId } from './lockinfo';
 import { isUnlocked } from './unlocks';
 import { UNLOCK_NEED } from './preview';
+import { EXP_START_WOOD } from './build';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -198,7 +199,8 @@ export function startRun(s: GameState) {
   s.oreRate = 0;
   s.run = newRun();
   s.village = {};
-  s.mats = {};
+  // Holz-Grundstock für Hängebrücken, sobald die Expedition frei ist (sonst hängt man ohne Holz fest)
+  s.mats = isUnlocked(s, 'expedition') ? { holz: EXP_START_WOOD } : {};
   s.exp = newExpedition();
   beginRun(s);
   startChallengeRun(s); // Runde 8: gewählte Lauf-Herausforderung wird aktiv

@@ -116,6 +116,17 @@ export function setCaveMood(m: [number, number, number]) {
 
 // ---------------- Ruhige Lo-Fi-Musik, live erzeugt (mehrere Stücke, nahtlos): music.ts ----------------
 let musicTimer = 0;
+const KEY_CRACKLE = 'kb-music-crackle';
+const CRACKLE_MIX = 0.12;
+let crackleOn = typeof localStorage !== 'undefined' && localStorage.getItem(KEY_CRACKLE) === '1';
+let crackleGain: GainNode | null = null;
+export function isCrackleOn() { return crackleOn; }
+/** Plattenknistern unter der Musik an/aus (Standard: aus) */
+export function setCrackle(on: boolean) {
+  crackleOn = on;
+  localStorage.setItem(KEY_CRACKLE, on ? '1' : '0');
+  if (crackleGain && ac) crackleGain.gain.setTargetAtTime(on ? CRACKLE_MIX : 0, ac.currentTime, 0.3);
+}
 
 function startMusic() {
   const a = ctx();
@@ -128,13 +139,15 @@ function startMusic() {
   musicBus.connect(lp);
   caveFx(a, lp, master);
   musicBus.gain.setTargetAtTime(musicTarget(), a.currentTime, 2);
-  // Knistern wie von einer Platte
+  // Knistern wie von einer Platte: nur vereinzelte leise Knackser, kein Dauer-Rauschen.
+  // Wunsch der Person (Runde 11): weniger Rauschen, daher standardmäßig aus (Schalter in den Einstellungen).
   const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = Math.random() < 0.0015 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.015;
+  for (let i = 0; i < len; i++) d[i] = Math.random() < 0.0006 ? (Math.random() * 2 - 1) * 0.35 : 0;
   const crackle = a.createBufferSource();
   crackle.buffer = buf; crackle.loop = true;
-  const cg = a.createGain(); cg.gain.value = 0.25;
-  crackle.connect(cg).connect(musicBus);
+  crackleGain = a.createGain(); crackleGain.gain.value = crackleOn ? CRACKLE_MIX : 0;
+  const clp = a.createBiquadFilter(); clp.type = 'lowpass'; clp.frequency.value = 2500;
+  crackle.connect(clp).connect(crackleGain).connect(musicBus);
   crackle.start();
   musicTimer = 1;
   startTracks(a, musicBus);
@@ -151,7 +164,11 @@ export function unlockAudio() {
 }
 
 let routeWorld = false;
+/** Hauptmenü: die Welt im Hintergrund läuft stumm (Effekte aus), Musik und Umgebung bleiben. Wird nicht gespeichert. */
+let hushed = false;
+export function hushSfx(on: boolean) { hushed = on; }
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, slide = 0, delay = 0) {
+  if (hushed) return;
   const a = ctx();
   if (!a || !master) return;
   const out = routeWorld && worldBus ? worldBus : sfxBus!;
@@ -169,6 +186,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
 }
 
 function noise(dur: number, vol: number, hp = 400) {
+  if (hushed) return;
   const a = ctx();
   if (!a || !master) return;
   const len = Math.floor(a.sampleRate * dur);

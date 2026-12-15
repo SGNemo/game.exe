@@ -730,7 +730,7 @@ export class Monsters {
     if (this.trapT > 0) return;
     this.trapT = 5 + rnd() * 4;
     if (this.traps.length >= ms.trapMax || f.appear < 1) return;
-    if ((s.mats.holz || 0) < TRAP_COST.holz || (s.mats.glibber || 0) < TRAP_COST.glibber) return;
+    if ((s.mats.holz || 0) - g.expedition.woodReserve() < TRAP_COST.holz || (s.mats.glibber || 0) < TRAP_COST.glibber) return;
     const spots: number[] = [];
     for (const m of this.awake()) if (m.rise <= 0) spots.push(m.cell);
     for (const n of this.nests) if (n.active && n.dying < 0) spots.push(n.cell);

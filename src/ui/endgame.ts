@@ -14,7 +14,7 @@ export function meisterSectionHtml(game: Game): string {
   if ((s.kern?.count || 0) < 1) return '';
   if (!meisterOn(s)) {
     return `<h3>Meister-Siegel <span style="color:var(--dim)">· ab dem ${MEISTER_KERN}. Kernbruch</span></h3>
-      <p style="color:var(--dim)">Lange Ziele für viele Läufe: Kern-Schichten tief unten, viele Kernbrüche, das Tiefbrett, die vierte Walze. Jedes Siegel bringt Kernsplitter.</p>`;
+      <p style="color:var(--dim)">Lange Ziele über viele Läufe. Jedes Siegel bringt Kernsplitter.</p>`;
   }
   const m = meister(s), n = sealCount(s);
   const here = stratumAt(Math.max(s.kern.best, s.run.maxDepth));

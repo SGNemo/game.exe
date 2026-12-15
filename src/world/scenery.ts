@@ -573,15 +573,25 @@ export class Scenery {
   private renderLake(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, v = this.view(), t = g.time;
     if (!v) return;
-    const solid = (x: number, y: number) => { const j = f.at(x, y); return j < 0 || f.hp[j] > 0 || f.solid[j]; };
+    // Runde 11: Wasser nur in echten Mulden. Fester Boden = sichtbarer Fels: keine Schlucht, kein Baum,
+    // kein noch nicht aufgebauter Block. Und links und rechts muss eine Wand stehen, sonst schwebt das Wasser
+    // über einer Kante (Spanne über den ganzen Feldrand prüfen, nicht nur im Bild).
+    const solid = (x: number, y: number) => {
+      const j = f.at(x, y);
+      if (j < 0) return true;
+      if (f.solid[j]) return !f.isChasm(j);
+      return f.hp[j] > 0 && f.built(j) && f.special[j] !== 'tree';
+    };
+    const open = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] <= 0 && !f.solid[j]; };
     for (let y = v.r0; y <= Math.min(v.r1, f.rows - 2); y++) {
-      let x = v.c0;
-      while (x <= v.c1) {
-        const wet = (xx: number) => xx <= v.c1 && !solid(xx, y) && solid(xx, y + 1) && this.caveCell(xx, y).id === 'see';
+      let x = 0;
+      while (x < f.cols) {
+        const wet = (xx: number) => xx < f.cols && open(xx, y) && solid(xx, y + 1) && this.caveCell(xx, y).id === 'see';
         if (!wet(x)) { x++; continue; }
         let e = x;
         while (wet(e + 1)) e++;
-        this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
+        const walled = solid(x - 1, y) && solid(e + 1, y);
+        if (walled && e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
         x = e + 1;
       }
     }

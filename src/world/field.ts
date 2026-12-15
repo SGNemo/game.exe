@@ -26,7 +26,8 @@ export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfe
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
 export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'curio' | 'rubble' | 'crust' | BlockKind;
 /** Sonderblöcke kommen in kleinen Nestern (natürlicher Zufall): Nest-Größe min..max je Art. */
-const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 3], bomb: [2, 4], shard: [1, 3], laser: [1, 2], coin: [2, 4], treasure: [1, 1] };
+// Runde 11c: Sonderblöcke kleiner, oft auch einzeln (Menge über die Chancen gleich)
+const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 2], bomb: [1, 3], shard: [1, 2], laser: [1, 1], coin: [1, 3], treasure: [1, 1] };
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
 export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
@@ -36,7 +37,13 @@ export const DENSITY_HP = [0.8, 1, 1.5];
 export const DENSITY_ANIM = ['_poor', '', '_rich'];
 /** Giga-Block (2x2): gemeinsame HP und Wert gegenüber 4 Einzelblöcken. */
 export const GIGA_HP = 1.5;
-export const GIGA_VALUE = 2; // pro Zelle, also ×8 gegenüber einem Einzelblock
+export const GIGA_VALUE = 3; // pro Zelle, also ×12 gegenüber einem Einzelblock (Runde 11c: seltener, dafür reicher)
+/**
+ * Runde 11c (Wunsch der Person: weniger Belohnungsblöcke, mehr normale Blöcke): nur noch dieser Anteil der Erz-Adern,
+ * dafür ist jeder Erz-Block um VEIN_RICH reicher. Erz je Feld bleibt so im Schnitt gleich (etwas weniger).
+ */
+export const VEIN_SHARE = 0.6;
+export const VEIN_RICH = 1.55;
 
 export interface FieldSave {
   cols: number;
@@ -76,6 +83,8 @@ export const WING_HP_MULT = 1.3;
 
 /** Aufbauten der Krümel in offenen Zellen (aus Holz). */
 export const LADDER = 1, BRIDGE = 2, TRAMPOLINE = 3;
+/** build-Wert: nachgewachsener Baum auf einem alten Stumpf (zählt nicht für „Ebene geschafft“). 4 = Stumpf (world/build.ts) */
+export const REGROWN = 5;
 
 /** Wie viel Struktur ein Feld bekommt (aus Upgrades und Ebene). */
 export interface Structure { rock: boolean; caves: number; trees: number }
@@ -336,7 +345,7 @@ export class Field {
    * Die Menge Erz-Zellen bleibt ungefähr wie vorher (ca. 6-7 Zellen je Ader). Tiefer = seltenere Erze häufiger.
    */
   private paintVeins(c: SpecialChances, ok: (i: number) => boolean) {
-    const veins = Math.max(1, Math.round((this.cols * this.rows * c.veins) / 100));
+    const veins = Math.max(1, Math.round((this.cols * this.rows * c.veins * VEIN_SHARE) / 100));
     const ores = VEIN_ORES.slice(0, Math.max(1, Math.min(VEIN_ORES.length, c.oreTiers)));
     const pickOre = (y: number): VeinOre => {
       const deep = this.rowDepth(y) / 40;
@@ -367,12 +376,16 @@ export class Field {
       const put = (i: number, dd: number = d) => { if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = clampN(dd, 0, 2) as Density; this.vein[i] = ore; } };
       const g = this.geo;
       const shape = Math.random();
-      if (shape < 0.3) {
+      if (shape < 0.18) {
+        // Runde 11c: Einzelfund, nur ein oder zwei Erz-Blöcke mitten im Gestein
+        put(this.at(x, y), d + (d < 2 ? 1 : 0));
+        if (Math.random() < 0.35) put(this.at(x + (Math.random() < 0.5 ? -1 : 1), y), d);
+      } else if (shape < 0.42) {
         // Nest: dicker Klumpen, innen reich, außen arm (wächst von innen nach außen)
         const size = (d === 2 ? 3 : 4) + Math.floor(Math.random() * 4);
         let k = 0;
         this.growNest(this.at(x, y), size, i => ok(i) && !this.special[i], i => { put(i, k === 0 ? d + 1 : k >= size - 2 ? d - 1 : d); k++; });
-      } else if (shape < 0.5) {
+      } else if (shape < 0.6) {
         // Schicht: folgt den schrägen, welligen Gesteins-Schichten, in der Mitte etwas dicker
         const len = 5 + Math.floor(Math.random() * (d === 2 ? 4 : 7));
         const dir = Math.random() < 0.5 ? -1 : 1;
@@ -467,6 +480,7 @@ export class Field {
   /** Zählt Block i für „Ebene geschafft“? Seitenstollen erst, wenn ihre Brücke gebaut wird. */
   counts(i: number): boolean {
     if (this.isLocked(i)) return false;
+    if (this.build[i] === REGROWN) return false;
     const s = this.side(this.x(i));
     if (s === 0) return true;
     if (s === -2 || s === 2) return false;
@@ -724,7 +738,7 @@ export class Field {
     const a = this.anchor(i);
     const v = this.vein[a];
     const k = this.special[a];
-    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1) * (isBlockKind(k) ? BLOCK_KINDS[k].value : 1)
+    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] * VEIN_RICH : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1) * (isBlockKind(k) ? BLOCK_KINDS[k].value : 1)
       * (this.wing.wl && this.side(this.x(a)) ? this.wing.loot : 1);
   }
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
@@ -820,6 +834,17 @@ export class Field {
     this.hp[i] = hp; this.maxHp[i] = hp;
     this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
     this.alive++;
+    this.exposed[i] = this.calcExposed(i);
+    for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
+    return true;
+  }
+
+  /** Ein Baumstumpf (offene Zelle) treibt neu aus: wieder ein Baum, der Holz gibt, aber nicht zur Ebene zählt. */
+  regrowTree(i: number): boolean {
+    if (i < 0 || i >= this.hp.length || this.hp[i] > 0 || this.solid[i] || this.link[i] >= 0) return false;
+    this.special[i] = 'tree'; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
+    this.build[i] = REGROWN;
+    this.maxHp[i] = this.hp[i] = this.calcMax(i);
     this.exposed[i] = this.calcExposed(i);
     for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
     return true;

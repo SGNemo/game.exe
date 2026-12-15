@@ -4,7 +4,7 @@
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
-import { TRAMP_GLIBBER, TRAMP_WOOD, LADDER_COST, BRIDGE_COST } from '../data/build';
+import { TRAMP_GLIBBER, TRAMP_WOOD, LADDER_COST, BRIDGE_COST, TREE_REGROW_SEC } from '../data/build';
 import { BLOCK, BRIDGE, LADDER, TRAMPOLINE, type Field } from './field';
 import { glow } from './glow';
 import type { Game } from './game';
@@ -41,8 +41,34 @@ export class Builder {
     if (glibber) m.glibber = (m.glibber || 0) - glibber;
   }
 
+  /** Baumstümpfe, die neu austreiben: Zelle -> Sekunden bis dahin */
+  private regrow = new Map<number, number>();
+  private scanT = 0;
+
   private sync() {
-    if (this.field !== this.g.field) { this.field = this.g.field; this.falling = []; this.bounce.clear(); }
+    if (this.field !== this.g.field) { this.field = this.g.field; this.falling = []; this.bounce.clear(); this.regrow.clear(); this.scanT = 0; }
+  }
+
+  /** Stümpfe treiben nach TREE_REGROW_SEC neu aus (auch nach dem Laden: Stümpfe ohne Zeitgeber bekommen einen). */
+  private updateRegrow(dt: number) {
+    const g = this.g, f = g.field;
+    if ((this.scanT -= dt) <= 0) {
+      this.scanT = 5;
+      for (let i = 0; i < f.build.length; i++) if (f.build[i] === STUMP && f.hp[i] <= 0 && !this.regrow.has(i)) this.regrow.set(i, TREE_REGROW_SEC * (0.8 + 0.4 * rnd()));
+    }
+    for (const [i, left] of this.regrow) {
+      if (f.build[i] !== STUMP || f.hp[i] > 0) { this.regrow.delete(i); continue; }
+      if (left - dt > 0) { this.regrow.set(i, left - dt); continue; }
+      // nicht in einen Krümel hineinwachsen: kurz warten
+      if (g.krumel.some(k => f.indexAt(k.x, k.y) === i)) { this.regrow.set(i, 3); continue; }
+      this.regrow.delete(i);
+      if (!f.regrowTree(i)) continue;
+      if (!g.headless) {
+        const [x, y] = f.center(i);
+        g.chips(x, y, '#6ee0a0', 8);
+        if (g.onScreen(x, y)) g.float(x, y - 14, 'Baum wächst nach', '#8af07a', 7);
+      }
+    }
   }
 
   // ---------------- Bewegung ----------------
@@ -83,7 +109,8 @@ export class Builder {
     const vertical = Math.abs(k.vy) > Math.abs(k.vx) * 1.2;
     let type = 0;
     // mit Trampolin-Bau und Glibber: etwas Holz fürs nächste Trampolin zurücklegen
-    const reserve = b.tramp && this.glibber >= TRAMP_GLIBBER ? TRAMP_WOOD : 0;
+    // … und Holz für eine wartende Hängebrücke der Expedition (sonst frisst der Kleinkram alles auf)
+    const reserve = (b.tramp && this.glibber >= TRAMP_GLIBBER ? TRAMP_WOOD : 0) + this.g.expedition.woodReserve();
     if (b.tramp && vertical && k.vy < 0 && (f.build[c] === 0 || f.build[c] === LADDER) && this.wood >= TRAMP_WOOD && this.glibber >= TRAMP_GLIBBER
       && (below < 0 || !f.isOpen(below)) && this.openRun(f, x, y) >= 4 && !this.trampNear(f, c)) type = TRAMPOLINE;
     else if (f.build[c] !== 0) return;
@@ -197,6 +224,7 @@ export class Builder {
   // ---------------- Zeichnen ----------------
   update(dt: number) {
     this.sync();
+    this.updateRegrow(dt);
     for (const k of this.g.krumel) if (k.boing && k.boing > 0) k.boing -= dt;
     for (const ft of this.falling) ft.t += dt;
     this.falling = this.falling.filter(ft => ft.t < 1.4);

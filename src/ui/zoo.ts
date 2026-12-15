@@ -26,13 +26,9 @@ export function openZooAlbum(game: Game) {
   const favs = game.zoo.favs();
   const p = openModal(`
     <h2>Tiergarten</h2>
-    <p>Ab ${ZOO_DEPTH} m stecken Tiere in Käfigen im Untergrund. Die Krümel graben sie frei und knacken das Schloss, ein Klick auf den Käfig hilft mit.
-    Befreite Tiere wohnen für immer hier, auch nach dem Kernbruch. Jede Art gibt einen kleinen Bonus, der mit der Freundschaft wächst
-    (Stufen bei ${FRIEND_STEPS.join(', ')} Punkten: jedes Tier, jedes Baby und Füttern zählt). Klick auf ein Tier mit Herz-Bläschen: streicheln, dann gibt es eine Weile ${pct(st.petBuff)} mehr Erz.</p>
-    <p>Futter (Beeren, Pilze, Moos aus dem Untergrund) fressen die Tiere von selbst an der Krippe: alle ${FEED_PER} Fütterungen +1 Freundschaft.
-    Ab Freundschaft ${BABY_LEVEL} gibt es manchmal Nachwuchs. Ganz selten ist ein Tier golden (Shiny, zählt ${SHINY_POINTS}-fach). Manche Tiere helfen unten mit.</p>
-    <p>Nachts schlafen die meisten Tiere (Nachteulen wie Kauz und Motte dafür tagsüber). Jedes Biom hat Lieblingstiere: Sie hüpfen dort vor Freude, und Streicheln wirkt bei ihnen länger.${favs.length ? ` Hier fühlen sich gerade besonders wohl: ${favs.map(id => esc(ANIMAL_BY_ID[id].name)).join(', ')}.` : ''}
-    Ganz tief unten, in den Kern-Schichten, bewachen Wächter die seltensten Tiere.</p>
+    <p>Ab ${ZOO_DEPTH} m warten Tiere in Käfigen. Befreit bleiben sie für immer und geben einen Bonus, der mit der Freundschaft wächst (${FRIEND_STEPS.join(', ')} Punkte).</p>
+    <p>Herz-Bläschen = streicheln (${pct(st.petBuff)} Erz). Futter an der Krippe: alle ${FEED_PER} Mal +1 Freundschaft. Ab ${BABY_LEVEL} Babys, selten golden (${SHINY_POINTS}-fach).</p>
+    <p>Nachts schlafen die meisten Tiere, Nachteulen am Tag. Lieblingstiere im Biom hüpfen vor Freude, Streicheln wirkt länger.${favs.length ? ` Gerade: ${favs.map(id => esc(ANIMAL_BY_ID[id].name)).join(', ')}.` : ''} Tief unten bewachen Wächter seltene Tiere.</p>
     <p>Arten: ${species} von ${ANIMALS.length} · befreit: ${z.freed} · gestreichelt: ${z.pets} · Futter: ${fmt(z.food)} · Babys: ${Object.values(z.babies).reduce((a, b) => a + b, 0)} · Shiny: ${Object.values(z.shiny).reduce((a, b) => a + b, 0)}</p>
     <div class="cards" id="zoo-cards"></div>`);
   const box = p.querySelector('#zoo-cards')!;

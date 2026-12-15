@@ -93614,6 +93614,23 @@
         }
       }
     },
+    "env_shaft": {
+      "file": "sprites/env_shaft.png",
+      "frameW": 112,
+      "frameH": 84,
+      "frames": 4,
+      "animations": {
+        "tower": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 4
+        }
+      }
+    },
     "peg_kind": {
       "file": "sprites/peg_kind.png",
       "frameW": 10,
