@@ -176,3 +176,46 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | block_kind (Runde 7) | 16×16 | zaeh, urgestein, eisen, panzer, glut, tresor je eine 4. Variante |
 | cave_deco (Runde 7) | 16×16 | Varianten (fps 0, Spiel wählt per Hash): mushroom, mushroom_big, mushroom_glow, crystal_small, crystal_big, crystal_cluster, gems_teal, gems_pink, geode, clay_pot, lantern, moss_patch, obsidian_shard, barrel_old, candle, stalagmite, bones, skull · neu: coin_pile, chest_old, clover_glow (4), card_lost, idol, coin_garland (3, hängt) |
 | biome_bg / biome_mid | 64×64 / 256×192 | bg_schatz_1/_2, mid_schatz: neue Seitenhöhle „Schatzgrotte“ (Gestein stone, neben der Flüsterhalle) |
+
+## Runde 8 „Jeder Lauf anders“ (`tools/sprites_round10.py`)
+
+Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAnim`-Check). `fps 0` = Varianten (Spiel wählt per Hash oder per Frame-Index).
+
+| Sheet | Frame | Animationen |
+|---|---|---|
+| ui_icons (Runde 8) | 12×12 | challenge, ch_tempo, ch_nopack, ch_solo, ch_dunkel, ch_hart, ch_monster, ch_done, daily, daily_done, streak, auto_up, wx_rain, wx_snow, wx_fog, wx_star, wx_sun, chain, recap, fame, portrait (je auch _glow) |
+| challenge_badge | 24×24 | tempo, nopack, solo, dunkel, hart, monster, flag, chain (Bronze-Schild mit Symbol), done (6, Gold mit Glanz), locked |
+| daily_card | 32×40 | open (Zettel mit 4 Kästchen), done (grüner Haken-Stempel), new (4, goldener Rand blinkt) |
+| daily_chest | 24×24 | closed (4, wippt/funkelt), open (6, Deckel auf, Strahlen) |
+| streak_flame | 16×16 | small, mid, big (blau) je 4 Frames |
+| auto_badge | 12×12 | idle (5 Frames, fps 0 = Stufe 1–5: Bronze, Silber, Gold, Lila, Diamant), tier_1 … tier_5, spin_1 (4), spin_5 (6), off |
+| auto_levelup | 32×32 | burst (8): Zahnrad wächst Bronze → Lila mit Strahlen |
+| weather | 8×8 | rain_a/b/c, rain (fps 0), splash (4), snow_a/b/c, flakes (fps 0), snow (4, große Flocke dreht), stardust (4, Sternenstaub-Brocken #ffe38a), leaf_green/leaf_red/leaf_gold (4), drip (5, Dachtropfen) |
+| weather_ground | 32×8 | puddle_a/b/c, puddle (fps 0), ripple (4), snow_a/b/c, snow (fps 0, Schneedecke), snowcap_a/b/c, snowcap (fps 0, Schneehaube oben auf 32er-Gebäude) |
+| weather_fog | 128×32 | fog_1/2/3, fog (fps 0): waagerecht kachelbare Nebelbänder (Raster-Pixel, im Code einfärben/transparent) |
+| weather_cloud | 64×24 | rain_1/2/3 (dunkle Regenwolken), snow_1/2 (helle Schneewolken) |
+| sky (Runde 8) | 24×24 | shooting_gold (8, goldene Wunsch-Sternschnuppe), wish (4, Funkel-Ring beim Wünschen) |
+| env (Runde 8) | 32×32 | snowman, umbrella |
+| story_chest | 16×16 | closed (4, leises Funkeln), open (6, Deckel auf, Licht strömt), opened (letzter Frame) |
+| chain_fx | 32×32 | spin (6, goldenes Kettenglied dreht), snap (6, Glied bricht mit Funken), ring (8, Regenbogen-Kombo-Ring), next (6, drei Pfeile) |
+| chain_badge | 20×11 | x2 … x9 (Metall → Bronze → Gold → Lila → Pink → Regenbogen) |
+| chain_step | 10×10 | empty, done (Glied), active (4, Puls) |
+| event_fx | 16×16 | drop_cave (6, Tropfen von der Decke), steam (6), glimmer (6, Glücks-Funkeln) |
+| recap_icons | 16×16 | depth, time, ore, blocks, boss, pack, jackpot, record, hero (je 1 Frame, fps 0, mit Leuchtrand) |
+| recap_frame | 16×16 | tl, top, tr, left, mid, right, bl, bottom, br: 9-Slice-Rahmen (dunkelviolett, Goldkante, Kern-Steine in den Ecken) |
+| recap_ribbon | 96×20 | ribbon, shine (8): Samtband für die Überschrift |
+| recap_core | 48×48 | spin (8): gesprengter Kern mit kreisenden Splittern |
+| recap_seal | 32×32 | idle, shine (5): Kernbruch-Siegel |
+| ruhmeshalle | 48×40 | idle (4, Fackeln flackern), dark (Nacht/ungebaut): Marmor-Halle mit goldenem Krümel-Standbild, Boden unten mittig |
+| fame_plaque | 16×16 | idle (6, Glanz), still: Ehren-Medaille mit Bändern |
+| fame_statue | 16×24 | stone, bronze, gold (4, Glitzern): Krümel-Standbild auf Sockel |
+| portrait_frame | 24×28 | wood, silver, gold, legend (6, Regenbogen): Innenfläche 16×20 ab x=4, y=4 ist durchsichtig |
+| portrait_bg | 16×20 | bg_a … bg_f, bg (fps 0): Hintergrund hinter dem Krümel im Porträt |
+| name_plate | 48×10 | wood, brass, silver, gold, legend (6): Namensschild, Schrift kommt im Code |
+| fame_deco | 24×12 | laurel, ribbon, stars (über einem Porträt) |
+| fame_wall | 32×32 | wall (Tapete), floor (Parkett), carpet (Läufer): kachelbar fürs Ruhmeshallen-Fenster |
+| cave_tree (Runde 8) | 16×32 | tree_d (rosa), tree_e (orange) |
+| grave (Runde 8) | 12×14 | 3 Moos-Varianten in der Zufalls-Gruppe grave |
+| house_deco (Runde 8) | 16×16 | deco_flowerbox_snow, deco_chime (4, Windspiel), deco_rainbarrel |
+| cave_deco (Runde 8) | 16×16 | coral_pink, coral_teal (je 2 Varianten, fps 0), shell_big, starfish, kelp (4), clam_pearl (4), bubbles (5) |
+| biome_bg / biome_mid | 64×64 / 256×192 | bg_koralle_1/_2, mid_koralle: neue Seitenhöhle „Korallengrotte“ (Gestein hardstone, neben dem Jadegarten) |
