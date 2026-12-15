@@ -15,6 +15,10 @@ export interface StoryDef {
   /** erst ab dieser Zone (Index in ZONES), damit keine Lava im Wurzelwerk fließt */
   minZone: number;
   color: string;
+  /** erst ab dieser Tiefe (m, Mitte der Ebene): Geschichten für Mitte und Endgame */
+  minDepth?: number;
+  /** goldene Truhe am Ende: sicheres Rubbellos und mehr Splitter */
+  gold?: boolean;
 }
 
 export const STORIES: StoryDef[] = [
@@ -30,13 +34,29 @@ export const STORIES: StoryDef[] = [
     texts: ['Wasser trifft auf Lava: zischend steigt Dampf auf', 'Der Dampf sprengt einen Erzriss frei'] },
   { id: 'tiefenbeben', name: 'Das Tiefenbeben', steps: ['rift', 'quake', 'lava'], minZone: 5, color: '#ffd23f',
     texts: ['Der Riss lässt den Berg beben', 'Aus der Tiefe quillt Lava nach'] },
+  // Runde 11: mehr Geschichten für die Mitte und tief unten (4 Kapitel, goldene Truhe)
+  { id: 'irrlichter', name: 'Die Irrlichter', steps: ['spore', 'spring', 'crystal'], minZone: 3, minDepth: 45, color: '#a8ffe0',
+    texts: ['Die Lichter tanzen zum Wasser hinunter', 'Wo sie ins Wasser tauchen, wachsen Kristalle'] },
+  { id: 'zwergenschmiede', name: 'Die vergessene Schmiede', steps: ['crystal', 'quake', 'rift', 'crystal'], minZone: 4, minDepth: 85, color: '#ffc66a', gold: true,
+    texts: ['Hammerschläge im Stein? Die Wand bricht auf!', 'Dahinter glüht eine alte Erzader', 'Die Schmiede ist wach: frische Kristalle!'] },
+  { id: 'feuerkristall', name: 'Der Feuerkristall', steps: ['lava', 'crystal', 'rift'], minZone: 5, minDepth: 150, color: '#ff6a4a',
+    texts: ['Die Lava kühlt ab und funkelt', 'Ein Kristall voller Feuer sprengt den Fels'] },
+  { id: 'erwachen', name: 'Das Erwachen der Tiefe', steps: ['quake', 'rift', 'lava', 'crystal'], minZone: 5, minDepth: 200, color: '#ff6a8a', gold: true,
+    texts: ['Etwas Großes dreht sich im Schlaf um', 'Es atmet aus: heiße Lava steigt auf', 'Es schläft wieder ein und hinterlässt Kristalle'] },
+  { id: 'sternenkern', name: 'Der Sternenkern', steps: ['crystal', 'spring', 'lava', 'rift'], minZone: 5, minDepth: 240, color: '#fff2a0', gold: true,
+    texts: ['Die Kristalle spiegeln ein fernes Sternenlicht', 'Glühend heiß: hier ist ein Stern eingeschlagen', 'Der Stern bricht auf und zeigt sein Herz'] },
 ];
 export const STORY_BY_ID: Record<string, StoryDef> = Object.fromEntries(STORIES.map(d => [d.id, d]));
 
 /** Geschichten, die nach diesem Ereignis in dieser Zone beginnen können. */
-export function storiesFor(ev: ZoneEventId, zone: number): StoryDef[] {
-  return STORIES.filter(d => d.steps[0] === ev && zone >= d.minZone);
+export function storiesFor(ev: ZoneEventId, zone: number, depth = Infinity, rnd = Math.random()): StoryDef[] {
+  const ok = STORIES.filter(d => d.steps[0] === ev && zone >= d.minZone && depth >= (d.minDepth ?? 0));
+  // tief unten haben die neuen Tiefen-Geschichten Vorrang (die alten kommen trotzdem noch vor)
+  const deep = ok.filter(d => d.minDepth && depth - d.minDepth < 120);
+  return deep.length && rnd < 0.6 ? deep : ok;
 }
+/** Goldene Truhe: so viele Splitter mehr */
+export const GOLD_CHEST_SHARDS = 3;
 /** Chance, dass nach einem Ereignis eine Geschichte beginnt (Upgrade „Höhlen-Geschichten“). Gedeckelt. */
 export function storyChance(lvl: number): number { return Math.min(0.6, 0.25 + 0.07 * lvl); }
 /** Pause zwischen zwei Kapiteln (Sekunden). */

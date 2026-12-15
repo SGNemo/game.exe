@@ -7,6 +7,7 @@ import { setBonuses } from './data/sets';
 import { shinyDmg } from './data/fusion';
 import { fameDmg } from './data/fame';
 import { curioDmg } from './data/curios';
+import { wonderSpeed } from './data/wonders';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
@@ -288,7 +289,7 @@ export function computeStats(s: GameState): Stats {
     dmg,
     dmgParts,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed,
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s),
     critChance,
     critMult,
     valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
