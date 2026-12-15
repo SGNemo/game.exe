@@ -158,15 +158,19 @@ export function refreshDaily(s: GameState, now: Date = new Date()): boolean {
 }
 
 /** Eine offene Aufgabe gegen eine andere tauschen (einmal pro Tag). */
-export function swapTask(s: GameState, i: number): boolean {
+/** 0.10.x: Nach dem freien Tausch kostet jeder weitere Tausch Gems (Gem-Senke, kein Vorteil beim Erz). */
+export const SWAP_GEMS = 15;
+export function swapTask(s: GameState, i: number, pay = false): boolean {
   const d = s.daily, t = d.tasks[i];
-  if (!t || t.done || d.swapped) return false;
+  if (!t || t.done || (d.swapped && (!pay || (s.gems || 0) < SWAP_GEMS))) return false;
+  const paid = !!d.swapped;
   const used = new Set(d.tasks.map(x => x.kind));
   const r = seeded(d.day + 'swap' + i + s.totals.blocks);
   const kinds = KINDS.filter(k => !used.has(k) && DAILY_KINDS[k].ok(s));
   if (!kinds.length) return false;
   const k = kinds[Math.floor(r() * kinds.length)];
   d.tasks[i] = makeTask(s, k, t.reward);
+  if (paid) s.gems -= SWAP_GEMS;
   d.swapped = 1;
   return true;
 }

@@ -96,3 +96,23 @@
 .shop .sw { display: flex; gap: 4px; padding: 8px; border: 2px solid; width: 100%; height: 44px; }
 .shop .sw i { flex: 1; }
 .skinall { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--dim); font-size: 13px; }
+
+/* 0.10.x: Gem-Truhe, Truhen-Dinge, Glanz-Titel */
+.gemchest { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; margin: 6px 0 12px;
+  background: linear-gradient(90deg, #2a1440, #120a20); border: 2px solid #c77dff; box-shadow: 0 0 14px -4px #c77dff; }
+.gemchest .cimg { width: 72px; height: 72px; display: grid; place-items: center; }
+.gemchest .cimg canvas { image-rendering: pixelated; }
+.gemchest b { font: 15px Silkscreen, monospace; color: #ffd04d; display: block; }
+.gemchest small { font-size: 12px; color: var(--dim); display: block; }
+.gemchest em { display: block; font: 13px Silkscreen, monospace; font-style: normal; margin-top: 4px; }
+.gemchest em.new { color: #8af07a; animation: chestpop .5s ease-out; }
+.gemchest em.dupe { color: #ffb36a; }
+.gemchest button { display: inline-flex; align-items: center; gap: 2px; font: 15px Silkscreen, monospace; padding: 8px 16px; }
+@keyframes chestpop { from { transform: scale(1.4); } to { transform: scale(1); } }
+.shop .item.chest { border-style: dashed; border-color: #c77dff; }
+.shop .sw.dots { background: #0b0714; justify-content: space-around; align-items: center; }
+.shop .sw.dots i { flex: none; width: 6px; height: 6px; }
+.shine { background: linear-gradient(90deg, currentColor 0 35%, #ffffff 50%, currentColor 65% 100%); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: titleshine 3s linear infinite; }
+.res.xp .ptitle.shine { text-shadow: none; filter: drop-shadow(1px 1px 0 #000); }
+@keyframes titleshine { from { background-position: 100% 0; } to { background-position: -50% 0; } }

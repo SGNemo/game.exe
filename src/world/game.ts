@@ -1,5 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
-import { skinTint } from '../data/cosmetics';
+import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { relicLevel, rollRelic } from '../data/treasure';
@@ -2766,6 +2766,7 @@ export class Game {
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     this.deep.render(ctx, this.time);
 
+    const glowDef = GLOW_BY_ID[this.s.look.glow], glow = glowDef && glowDef.rate > 0 ? glowDef : null, gdt = rdt * FX.count;
     for (const k of this.krumel) {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (!this.inView(k.x, k.y, 24)) continue;
@@ -2870,6 +2871,11 @@ export class Game {
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
+      if (glow && rnd() < glow.rate * gdt && this.parts.length < FX.cap) {
+        // Krümel-Glanz aus dem Gem-Laden: kleine Funken (nur Optik)
+        this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 10, y: k.y - 4 - rnd() * 8, vx: (rnd() - 0.5) * 8, vy: glow.rise ? -14 - rnd() * 8 : -4, life: 0.9, max: 0.9,
+          color: glow.colors[Math.floor(rnd() * glow.colors.length)], size: 1 + rnd(), grav: 0 });
+      }
     }
 
     this.monsters.render(ctx);
@@ -3810,7 +3816,9 @@ export class Game {
     for (const b of this.balls) {
       if (b.vx * b.vx + b.vy * b.vy < 900 || !this.inView(b.x, b.y, 16)) continue;
       ctx.fillStyle = this.px.trailColor(b, t);
+      const own = !b.kind && this.s.look.trail !== 'none'; // Kugel-Schweif aus dem Gem-Laden (nur normale Kugeln)
       for (let k = 1; k <= segs; k++) {
+        if (own) ctx.fillStyle = trailTint(this.s.look, k, t, b.x * 0.01) ?? ctx.fillStyle;
         const s = b.r * (1.9 - 0.4 * k);
         ctx.globalAlpha = 0.72 - 0.2 * k;
         ctx.fillRect(b.x - b.vx * 0.026 * k - s / 2, b.y - b.vy * 0.026 * k - s / 2, s, s);

@@ -8,7 +8,7 @@ import {
 } from '../data/challenges';
 import { TITLE_BY_ID } from '../data/cosmetics';
 import {
-  CHEST_GEMS, CHEST_ORE_SECS, checkDaily, DAILY_GEMS, DAILY_ORE_SECS, DAILY_TITLES, refreshDaily, swapTask, taskProg, taskText,
+  CHEST_GEMS, CHEST_ORE_SECS, checkDaily, DAILY_GEMS, DAILY_ORE_SECS, DAILY_TITLES, refreshDaily, SWAP_GEMS, swapTask, taskProg, taskText,
   type DailyRewardKind,
 } from '../data/daily';
 import { isUnlocked } from '../data/unlocks';
@@ -160,7 +160,8 @@ function renderDailyRows() {
   if (!box) return;
   const html = s.daily.tasks.map((t, i) => {
     const pr = taskProg(s, t), pc = Math.round((pr / t.goal) * 100);
-    const swap = !t.done && !s.daily.swapped ? `<button class="swap" data-swap="${i}" title="Einmal am Tag darfst du eine Aufgabe tauschen">Tauschen</button>` : '';
+    const swap = t.done ? '' : !s.daily.swapped ? `<button class="swap" data-swap="${i}" title="Einmal am Tag darfst du eine Aufgabe tauschen">Tauschen</button>`
+      : (s.gemsTotal || 0) > 0 ? `<button class="swap" data-swap="${i}" data-pay="1" ${(s.gems || 0) < SWAP_GEMS ? 'disabled' : ''} title="Noch einmal tauschen kostet ${SWAP_GEMS} Gems">Tauschen · ${SWAP_GEMS} Gems</button>` : '';
     return `<div class="dtask${t.done ? ' done' : ''}"><span class="dchk">${t.done ? '✔' : ''}</span>
       <b>${esc(taskText(t))}</b><small>${t.done ? 'geschafft' : t.kind === 'play' ? `${Math.floor(pr / 60)} / ${Math.round(t.goal / 60)} Min` : `${fmt(pr)} / ${fmt(t.goal)}`} · Belohnung: ${esc(rewardText(t.reward))}</small>
       <span class="bar"><i style="width:${pc}%"></i></span>${swap}</div>`;
@@ -174,7 +175,7 @@ function renderDailyRows() {
       el.appendChild(spriteCanvas('ui_icons', s.daily.tasks[i]?.done ? 'daily_done' : 'daily', 2));
     });
     box.querySelectorAll<HTMLButtonElement>('[data-swap]').forEach(b => b.addEventListener('click', () => {
-      if (swapTask(s, Number(b.dataset.swap))) { sfx('click'); renderDailyRows(); }
+      if (swapTask(s, Number(b.dataset.swap), b.dataset.pay === '1')) { sfx('click'); renderDailyRows(); }
     }));
   }
   const ch = document.getElementById('dailychest');
