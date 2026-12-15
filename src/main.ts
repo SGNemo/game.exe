@@ -16,6 +16,8 @@ import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setC
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { PeekBox } from './ui/preview';
+import { Juice } from './ui/juice';
 import { HintBox } from './ui/hint';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
@@ -32,6 +34,8 @@ const OFFLINE_MIN_SEC = 60;
 let game: Game;
 let panel: UpgradePanel;
 let rewardHud: RewardHud;
+let peekBox: PeekBox;
+let juice: Juice;
 let hintBox: HintBox;
 let crewHud: CrewHud;
 let resetting = false;
@@ -209,6 +213,8 @@ async function start() {
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   crewHud = new CrewHud(game);
+  peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
+  juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
     openModal(`
@@ -391,6 +397,8 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateCollectHud(game);
     rewardHud.update();
+    peekBox.update();
+    juice.update();
     crewHud.update();
     panel.update();
   }

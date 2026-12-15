@@ -294,7 +294,7 @@
       "file": "sprites/block.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 172,
+      "frames": 200,
       "animations": {
         "grass": {
           "frames": [
@@ -307,7 +307,11 @@
             72,
             73,
             74,
-            75
+            75,
+            172,
+            173,
+            174,
+            175
           ],
           "fps": 0
         },
@@ -322,7 +326,11 @@
             76,
             77,
             78,
-            79
+            79,
+            176,
+            177,
+            178,
+            179
           ],
           "fps": 0
         },
@@ -337,7 +345,11 @@
             80,
             81,
             82,
-            83
+            83,
+            180,
+            181,
+            182,
+            183
           ],
           "fps": 0
         },
@@ -352,7 +364,11 @@
             84,
             85,
             86,
-            87
+            87,
+            184,
+            185,
+            186,
+            187
           ],
           "fps": 0
         },
@@ -367,7 +383,11 @@
             88,
             89,
             90,
-            91
+            91,
+            188,
+            189,
+            190,
+            191
           ],
           "fps": 0
         },
@@ -382,7 +402,11 @@
             92,
             93,
             94,
-            95
+            95,
+            192,
+            193,
+            194,
+            195
           ],
           "fps": 0
         },
@@ -397,7 +421,11 @@
             96,
             97,
             98,
-            99
+            99,
+            196,
+            197,
+            198,
+            199
           ],
           "fps": 0
         },
@@ -2011,7 +2039,7 @@
       "file": "sprites/cave_deco.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 63,
+      "frames": 101,
       "animations": {
         "roots": {
           "frames": [
@@ -2021,21 +2049,27 @@
         },
         "mushroom": {
           "frames": [
-            1
+            1,
+            63,
+            64
           ],
-          "fps": 1
+          "fps": 0
         },
         "crystal_small": {
           "frames": [
-            2
+            2,
+            69,
+            70,
+            71
           ],
-          "fps": 1
+          "fps": 0
         },
         "bones": {
           "frames": [
-            3
+            3,
+            88
           ],
-          "fps": 1
+          "fps": 0
         },
         "cobweb": {
           "frames": [
@@ -2063,21 +2097,24 @@
         },
         "lantern": {
           "frames": [
-            8
+            8,
+            81
           ],
-          "fps": 1
+          "fps": 0
         },
         "gems_teal": {
           "frames": [
-            9
+            9,
+            76
           ],
-          "fps": 1
+          "fps": 0
         },
         "gems_pink": {
           "frames": [
-            10
+            10,
+            77
           ],
-          "fps": 1
+          "fps": 0
         },
         "stalactite": {
           "frames": [
@@ -2105,9 +2142,10 @@
         },
         "skull": {
           "frames": [
-            15
+            15,
+            89
           ],
-          "fps": 1
+          "fps": 0
         },
         "glowworms": {
           "frames": [
@@ -2123,27 +2161,34 @@
         },
         "crystal_big": {
           "frames": [
-            18
+            18,
+            72,
+            73
           ],
-          "fps": 1
+          "fps": 0
         },
         "barrel_old": {
           "frames": [
-            19
+            19,
+            84
           ],
-          "fps": 1
+          "fps": 0
         },
         "mushroom_big": {
           "frames": [
-            20
+            20,
+            65,
+            66
           ],
-          "fps": 1
+          "fps": 0
         },
         "candle": {
           "frames": [
-            21
+            21,
+            85,
+            86
           ],
-          "fps": 1
+          "fps": 0
         },
         "web_spider": {
           "frames": [
@@ -2171,9 +2216,11 @@
         },
         "clay_pot": {
           "frames": [
-            26
+            26,
+            79,
+            80
           ],
-          "fps": 1
+          "fps": 0
         },
         "fossil_fish": {
           "frames": [
@@ -2183,27 +2230,32 @@
         },
         "stalagmite": {
           "frames": [
-            28
+            28,
+            87
           ],
-          "fps": 1
+          "fps": 0
         },
         "geode": {
           "frames": [
-            29
+            29,
+            78
           ],
-          "fps": 1
+          "fps": 0
         },
         "crystal_cluster": {
           "frames": [
-            30
+            30,
+            74,
+            75
           ],
-          "fps": 1
+          "fps": 0
         },
         "obsidian_shard": {
           "frames": [
-            31
+            31,
+            83
           ],
-          "fps": 1
+          "fps": 0
         },
         "purple_vent": {
           "frames": [
@@ -2213,9 +2265,11 @@
         },
         "mushroom_glow": {
           "frames": [
-            33
+            33,
+            67,
+            68
           ],
-          "fps": 1
+          "fps": 0
         },
         "bones_pile": {
           "frames": [
@@ -2225,9 +2279,10 @@
         },
         "moss_patch": {
           "frames": [
-            35
+            35,
+            82
           ],
-          "fps": 1
+          "fps": 0
         },
         "drip": {
           "frames": [
@@ -2305,6 +2360,47 @@
             62
           ],
           "fps": 1
+        },
+        "coin_pile": {
+          "frames": [
+            90
+          ],
+          "fps": 1
+        },
+        "chest_old": {
+          "frames": [
+            91
+          ],
+          "fps": 1
+        },
+        "clover_glow": {
+          "frames": [
+            92,
+            93,
+            94,
+            95
+          ],
+          "fps": 4
+        },
+        "card_lost": {
+          "frames": [
+            96
+          ],
+          "fps": 1
+        },
+        "idol": {
+          "frames": [
+            97
+          ],
+          "fps": 1
+        },
+        "coin_garland": {
+          "frames": [
+            98,
+            99,
+            100
+          ],
+          "fps": 3
         }
       }
     },
@@ -13962,7 +14058,7 @@
       "file": "sprites/biome_bg.png",
       "frameW": 64,
       "frameH": 64,
-      "frames": 42,
+      "frames": 44,
       "animations": {
         "bg_dirt_1": {
           "frames": [
@@ -14185,6 +14281,18 @@
             41
           ],
           "fps": 1
+        },
+        "bg_schatz_1": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "bg_schatz_2": {
+          "frames": [
+            43
+          ],
+          "fps": 1
         }
       }
     },
@@ -14313,7 +14421,7 @@
       "file": "sprites/ui_icons.png",
       "frameW": 12,
       "frameH": 12,
-      "frames": 122,
+      "frames": 146,
       "animations": {
         "speed": {
           "frames": [
@@ -15020,6 +15128,150 @@
         "zone_ore_glow": {
           "frames": [
             121
+          ],
+          "fps": 1
+        },
+        "next_level": {
+          "frames": [
+            122
+          ],
+          "fps": 1
+        },
+        "next_level_glow": {
+          "frames": [
+            123
+          ],
+          "fps": 1
+        },
+        "gift": {
+          "frames": [
+            124
+          ],
+          "fps": 1
+        },
+        "gift_glow": {
+          "frames": [
+            125
+          ],
+          "fps": 1
+        },
+        "mystery": {
+          "frames": [
+            126
+          ],
+          "fps": 1
+        },
+        "mystery_glow": {
+          "frames": [
+            127
+          ],
+          "fps": 1
+        },
+        "unlock_soon": {
+          "frames": [
+            128
+          ],
+          "fps": 1
+        },
+        "unlock_soon_glow": {
+          "frames": [
+            129
+          ],
+          "fps": 1
+        },
+        "next_pack": {
+          "frames": [
+            130
+          ],
+          "fps": 1
+        },
+        "next_pack_glow": {
+          "frames": [
+            131
+          ],
+          "fps": 1
+        },
+        "next_shop": {
+          "frames": [
+            132
+          ],
+          "fps": 1
+        },
+        "next_shop_glow": {
+          "frames": [
+            133
+          ],
+          "fps": 1
+        },
+        "tier2": {
+          "frames": [
+            134
+          ],
+          "fps": 1
+        },
+        "tier2_glow": {
+          "frames": [
+            135
+          ],
+          "fps": 1
+        },
+        "fusion": {
+          "frames": [
+            136
+          ],
+          "fps": 1
+        },
+        "fusion_glow": {
+          "frames": [
+            137
+          ],
+          "fps": 1
+        },
+        "album": {
+          "frames": [
+            138
+          ],
+          "fps": 1
+        },
+        "album_glow": {
+          "frames": [
+            139
+          ],
+          "fps": 1
+        },
+        "scratch": {
+          "frames": [
+            140
+          ],
+          "fps": 1
+        },
+        "scratch_glow": {
+          "frames": [
+            141
+          ],
+          "fps": 1
+        },
+        "double": {
+          "frames": [
+            142
+          ],
+          "fps": 1
+        },
+        "double_glow": {
+          "frames": [
+            143
+          ],
+          "fps": 1
+        },
+        "shiny": {
+          "frames": [
+            144
+          ],
+          "fps": 1
+        },
+        "shiny_glow": {
+          "frames": [
+            145
           ],
           "fps": 1
         }
@@ -17098,7 +17350,7 @@
       "file": "sprites/biome_mid.png",
       "frameW": 256,
       "frameH": 192,
-      "frames": 18,
+      "frames": 19,
       "animations": {
         "mid_wurzel": {
           "frames": [
@@ -17205,6 +17457,12 @@
         "mid_schwefel": {
           "frames": [
             17
+          ],
+          "fps": 1
+        },
+        "mid_schatz": {
+          "frames": [
+            18
           ],
           "fps": 1
         }
@@ -17453,13 +17711,14 @@
       "file": "sprites/block_kind.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 20,
+      "frames": 26,
       "animations": {
         "zaeh": {
           "frames": [
             0,
             1,
-            2
+            2,
+            20
           ],
           "fps": 0
         },
@@ -17467,7 +17726,8 @@
           "frames": [
             3,
             4,
-            5
+            5,
+            21
           ],
           "fps": 0
         },
@@ -17475,7 +17735,8 @@
           "frames": [
             6,
             7,
-            8
+            8,
+            22
           ],
           "fps": 0
         },
@@ -17483,7 +17744,8 @@
           "frames": [
             9,
             10,
-            11
+            11,
+            23
           ],
           "fps": 0
         },
@@ -17491,7 +17753,8 @@
           "frames": [
             12,
             13,
-            14
+            14,
+            24
           ],
           "fps": 0
         },
@@ -17499,7 +17762,8 @@
           "frames": [
             15,
             16,
-            17
+            17,
+            25
           ],
           "fps": 0
         },
@@ -76325,6 +76589,688 @@
             35
           ],
           "fps": 2
+        }
+      }
+    },
+    "card_shiny": {
+      "file": "sprites/card_shiny.png",
+      "frameW": 40,
+      "frameH": 56,
+      "frames": 21,
+      "animations": {
+        "shiny": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 12
+        },
+        "border": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "fps": 8
+        },
+        "sparkle": {
+          "frames": [
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 8
+        },
+        "badge": {
+          "frames": [
+            20
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "card_fusion": {
+      "file": "sprites/card_fusion.png",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 20,
+      "animations": {
+        "fuse": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 14
+        },
+        "ready": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "album_slot": {
+      "file": "sprites/album_slot.png",
+      "frameW": 40,
+      "frameH": 56,
+      "frames": 12,
+      "animations": {
+        "slot_empty": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "slot_locked": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "slot_new": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 6
+        },
+        "slot_shiny": {
+          "frames": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "album_book": {
+      "file": "sprites/album_book.png",
+      "frameW": 64,
+      "frameH": 48,
+      "frames": 6,
+      "animations": {
+        "closed": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "open": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "turn": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10
+        }
+      }
+    },
+    "album_deco": {
+      "file": "sprites/album_deco.png",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 8,
+      "animations": {
+        "corner_tl": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "corner_tr": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "corner_bl": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "corner_br": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "tape": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "pin": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "star": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "heart": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "album_sticker": {
+      "file": "sprites/album_sticker.png",
+      "frameW": 20,
+      "frameH": 20,
+      "frames": 2,
+      "animations": {
+        "frame": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "empty": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "vitrine": {
+      "file": "sprites/vitrine.png",
+      "frameW": 48,
+      "frameH": 64,
+      "frames": 7,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 4
+        },
+        "empty": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "vitrine_shelf": {
+      "file": "sprites/vitrine_shelf.png",
+      "frameW": 96,
+      "frameH": 12,
+      "frames": 1,
+      "animations": {
+        "wood": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "vitrine_dome": {
+      "file": "sprites/vitrine_dome.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4,
+      "animations": {
+        "dome": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 4
+        }
+      }
+    },
+    "trophy": {
+      "file": "sprites/trophy.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 21,
+      "animations": {
+        "bronze": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 4
+        },
+        "silber": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 4
+        },
+        "gold": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 4
+        },
+        "platin": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 4
+        },
+        "diamant": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 4
+        },
+        "leer": {
+          "frames": [
+            20
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "scratch_ticket": {
+      "file": "sprites/scratch_ticket.png",
+      "frameW": 64,
+      "frameH": 40,
+      "frames": 9,
+      "animations": {
+        "bronze": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "silber": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "holo": {
+          "frames": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "scratch_cover": {
+      "file": "sprites/scratch_cover.png",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 6,
+      "animations": {
+        "cover": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 0
+        },
+        "cover_gold": {
+          "frames": [
+            3,
+            4,
+            5
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "scratch_symbols": {
+      "file": "sprites/scratch_symbols.png",
+      "frameW": 14,
+      "frameH": 14,
+      "frames": 15,
+      "animations": {
+        "kleeblatt": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "muenze": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "stern": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "krone": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "herz": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "sieben": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "diamant": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "pack": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "kugel": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "gem": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "niete": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "win": {
+          "frames": [
+            11,
+            12,
+            13,
+            14
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "scratch_fx": {
+      "file": "sprites/scratch_fx.png",
+      "frameW": 8,
+      "frameH": 8,
+      "frames": 4,
+      "animations": {
+        "dust": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 12
+        }
+      }
+    },
+    "scratch_coin": {
+      "file": "sprites/scratch_coin.png",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 3,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "scratch": {
+          "frames": [
+            1,
+            0,
+            2,
+            0
+          ],
+          "fps": 12
+        }
+      }
+    },
+    "double_coin": {
+      "file": "sprites/double_coin.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 18,
+      "animations": {
+        "spin": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 16
+        },
+        "idle": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 5
+        },
+        "win": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "lose": {
+          "frames": [
+            17
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "double_button": {
+      "file": "sprites/double_button.png",
+      "frameW": 48,
+      "frameH": 20,
+      "frames": 8,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "hover": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "press": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "off": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "glow": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "tier_badge": {
+      "file": "sprites/tier_badge.png",
+      "frameW": 16,
+      "frameH": 9,
+      "frames": 10,
+      "animations": {
+        "I": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "II": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "III": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "IV": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "V": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "tier_glow": {
+      "file": "sprites/tier_glow.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 8,
+      "animations": {
+        "glow": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 10
         }
       }
     }
