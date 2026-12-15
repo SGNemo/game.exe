@@ -6,6 +6,8 @@ import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
+import { kernStats } from '../data/progress';
+import { buyCheapest, UPGRADE_BY_ID } from '../data/upgrades';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
@@ -34,6 +36,7 @@ const MAX_BALLS = 260;
 const MAX_PARTS = 1400;
 const ENV_W = 150;
 const SHINY_MULT = 3;
+const PLINKO_SOFT = 20;
 
 interface Krumel {
   kind: KKind; weight: number; shiny: boolean;
@@ -47,6 +50,7 @@ interface Krumel {
   mode: 'work' | 'tobed' | 'sleep'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
+  stuckN?: number; stubborn?: boolean; // findet nichts mehr: beißt sich dann stur auch durch zu harte Blöcke (langsam)
   trait: Trait;
   drum: number; frenzy: number; rage: number; // Anfeuern (Trommler), Eifer-Fieber, Wut: Restzeit in s
   spin: number; spinT: number;                // Wirbel: Restdauer der Drehung, Takt der Treffer
@@ -132,6 +136,28 @@ export class Game {
     this.zoom = this.fitZoom();
   }
 
+  /** Neuer Lauf nach dem Kernbruch: frisches Feld, Dorf und Krümel. Der Spielstand wurde schon zurückgesetzt. */
+  restartRun() {
+    this.st = computeStats(this.s);
+    this.field = new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances());
+    this.field.appear = 0.3;
+    this.balls = [];
+    this.dropQueue = 0;
+    this.clearT = -1;
+    this.bombs = [];
+    this.denyFx.clear();
+    this.dirty();
+    this.village = new Village(this);
+    this.village.layout();
+    this.layout();
+    this.krumel = [];
+    this.syncKrumel();
+    this.shake = 12;
+    this.confetti(0, 0, 160);
+    this.emit('stats');
+    this.emit('field');
+  }
+
   on(fn: (e: GameEvent, info?: string) => void) { this.listeners.push(fn); }
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
@@ -148,7 +174,7 @@ export class Game {
     }
     this.layout();
     this.syncKrumel();
-    for (const k of this.krumel) { k.hardLimit = Infinity; k.retryT = 0; } // nach Upgrades nochmal probieren
+    for (const k of this.krumel) { k.hardLimit = Infinity; k.retryT = 0; k.stubborn = false; k.stuckN = 0; } // nach Upgrades nochmal probieren
     this.emit('stats');
   }
 
@@ -403,7 +429,8 @@ export class Game {
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
-    if (best < 0) { k.retryT = 1 + rnd(); return; }
+    if (best < 0) { this.stuck(k); return; }
+    k.stuckN = 0;
     k.target = best;
     if (kind === 'sucher' && f.special[f.anchor(best)]) { const [bx, by] = f.center(best); this.float(bx, by - 10, '?!', '#e0b060', 7); }
     k.sx = bsx; k.sy = bsy;
@@ -584,7 +611,8 @@ export class Game {
       const sc = (f.exposed[i] ? 30 : 0) + Math.hypot(cx - k.x, cy - k.y) / BLOCK + rnd() * 12;
       if (sc < bestSc) { bestSc = sc; best = i; }
     }
-    if (best < 0) { k.retryT = 1 + rnd(); return; }
+    if (best < 0) { this.stuck(k); return; }
+    k.stuckN = 0;
     k.target = best;
     k.sx = 0; k.sy = -1;
     k.tx = (rnd() - 0.5) * 4; k.ty = -3;
@@ -823,7 +851,7 @@ export class Game {
     if (crit) dmg *= st.critMult;
     const t = k.target;
     const [cx, cy] = f.center(t);
-    if (this.tooHard(t, k)) {
+    if (!k.stubborn && this.tooHard(t, k)) {
       // zu hart: einmal draufhauen, rot aufleuchten, merken und etwas anderes suchen
       this.deny(t);
       k.hardLimit = Math.min(k.hardLimit, f.maxHp[f.anchor(t)]);
@@ -863,6 +891,18 @@ export class Game {
         ex = cx - k.sx * d * BLOCK; ey = cy - k.sy * d * BLOCK;
       }
       this.bolts.push({ x1: cx + k.sx * 6, y1: cy + k.sy * 6, x2: ex, y2: ey, life: 0.12, color: '150,200,240', straight: true, w: 2 });
+    }
+  }
+
+  /** Nichts Machbares mehr gefunden: nach ein paar Versuchen beißt er sich stur durch zu harte Blöcke. So bleibt nie alles stehen. */
+  private stuck(k: Krumel) {
+    k.retryT = 1 + rnd();
+    k.stuckN = (k.stuckN || 0) + 1;
+    if (k.stuckN >= 3 && !k.stubborn) {
+      k.stubborn = true;
+      k.hardLimit = Infinity;
+      k.retryT = 0.2;
+      if (rnd() < 0.3) this.float(k.x, k.y - 12, 'stur!', '#ffb36a', 6);
     }
   }
 
@@ -938,6 +978,7 @@ export class Game {
     this.dirty();
     this.s.totals.blocks++;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
+    this.s.run.maxDepth = Math.max(this.s.run.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.debris(x, y, this.colorOf(i));
     if (this.onScreen(x, y)) wsfx('break', 0.7 + rnd() * 0.6);
     if (giga) {
@@ -1020,7 +1061,7 @@ export class Game {
     const f = this.field;
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
-    const dmg = this.st.dps * 2 + this.st.clickDmg;
+    const dmg = this.st.dmg * 30 + this.st.clickDmg; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
     for (let xx = 0; xx < f.cols; xx++) if (xx !== x0) hitSet.add(f.anchor(f.at(xx, y0)));
     for (let yy = 0; yy < f.rows; yy++) if (yy !== y0) hitSet.add(f.anchor(f.at(x0, yy)));
@@ -1042,18 +1083,21 @@ export class Game {
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
     this.boom(x, y, 26, 1.5);
-    const dmg = this.st.dps * 1.5 + this.st.clickDmg;
+    const dmg = this.st.dmg * 20 + this.st.clickDmg;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
   }
 
   private fieldCleared() {
     this.s.totals.layers++;
-    this.s.packs += 1;
+    this.s.run.layers++;
+    const kp = kernStats(this.s).packsPerLayer;
+    this.s.packs += 1 + kp;
+    this.st = computeStats(this.s);
     const f = this.field;
     this.shake = 10;
     for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
     this.confetti(0, f.height / 2, 120);
-    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: '+1 Booster-Pack · die nächste Ebene ist tiefer', life: 3.2, color: '#ffe08a' };
+    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: `+${1 + kp} Booster-${kp ? 'Packs' : 'Pack'} · die nächste Ebene ist tiefer`, life: 3.2, color: '#ffe08a' };
     this.clearT = 1.6;
     this.emit('pack');
     this.emit('field');
@@ -1063,6 +1107,7 @@ export class Game {
     const f = this.field;
     this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
     this.denyFx.clear();
+    for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
     // Krümel aus dem alten Bau kommen per Schacht nach oben
     const cx0 = (this.field.shaftX0 + this.field.shaftX1) / 2;
@@ -1111,17 +1156,20 @@ export class Game {
     const st = this.st;
     this.s.totals.balls++;
     if (!forceNew && this.balls.length >= MAX_BALLS) {
-      this.balls[Math.floor(rnd() * this.balls.length)].value += value;
+      const o = this.balls[Math.floor(rnd() * this.balls.length)];
+      o.v0 = (o.v0 ?? o.value) + value;
+      o.value += value;
       return;
     }
     let kind: Ball['kind'] = '';
+    const v0 = value;
     const r = rnd();
     if (r < st.goldBall) { kind = 'gold'; value *= 5; }
     else if (r < st.goldBall + st.bombBall) kind = 'bomb';
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
     const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
     const sp = this.px.special(kind, value);
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: true, goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0 });
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: true, goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0 });
   }
 
   private updateBalls(dt: number) {
@@ -1191,6 +1239,18 @@ export class Game {
     return this.px.binAdjust(k, this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1));
   }
 
+  /**
+   * Deckel für Plinko: viele Kugel- und Fach-Effekte multiplizieren sich pro Kugel (Gold-Nägel, Klee, Fieber,
+   * heiße Fächer, Rand ...). Über ×PLINKO_SOFT (ohne „Bessere Fächer“) wächst der Gewinn nur noch langsam,
+   * sonst explodiert die Wirtschaft (Simulation: ×500.000 pro Kugel). Große Treffer fühlen sich trotzdem groß an.
+   */
+  private capPlinko(b: Ball, gain: number): number {
+    const base = (b.v0 ?? b.value) * this.st.binMult;
+    if (base <= 0) return gain;
+    const m = gain / base;
+    return m <= PLINKO_SOFT ? gain : base * PLINKO_SOFT * Math.pow(m / PLINKO_SOFT, 0.3);
+  }
+
   private land(b: Ball): boolean {
     const st = this.st;
     const bin = clamp(Math.floor((b.x - this.boardLeft) / this.binW), 0, this.binCount - 1);
@@ -1200,7 +1260,7 @@ export class Game {
       this.boom(b.x, this.binTop, 14, 0.6);
       for (const k of [bin - 1, bin + 1]) if (k >= 0 && k < this.binCount) this.binFlash[k] = 1;
     }
-    const gain = b.value * mult * (1 + st.pegBonus * b.hits) * this.px.onLand(b, bin);
+    const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * this.px.onLand(b, bin));
     this.binFlash[bin] = 1;
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(gain, b.x, this.binTop - 2);
@@ -1221,10 +1281,15 @@ export class Game {
   }
 
   // ---------------- Währungen ----------------
-  addOre(v: number, x: number, y: number) {
+  /**
+   * bonus = true für Gewinne, die selbst aus der Erz-Rate berechnet werden (Automat, Zinsen):
+   * die zählen nicht in die Rate, sonst schaukelt sich die Rate von selbst endlos hoch.
+   */
+  addOre(v: number, x: number, y: number, bonus = false) {
     this.s.ore += v;
     this.s.totals.ore += v;
-    this.rateAcc.ore += v;
+    this.s.run.ore += v;
+    if (!bonus) this.rateAcc.ore += v;
     if (this.parts.length < MAX_PARTS && rnd() < 0.7) {
       this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 60, vy: -50 - rnd() * 40, life: 1.3, max: 1.3, color: '', size: 1, grav: 0, sprite: 'stone', target: 'ore' });
     }
@@ -1342,10 +1407,27 @@ export class Game {
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size });
   }
 
+  // ---------------- Kern-Automatik (Late Game) ----------------
+  private autoBuyT = 0;
+  /** Kern-Upgrade Vorarbeiter: kauft regelmäßig das günstigste Upgrade. */
+  private automate(dt: number) {
+    const ks = kernStats(this.s);
+    if (ks.autoBuyEvery > 0) {
+      this.autoBuyT += dt;
+      if (this.autoBuyT >= ks.autoBuyEvery) {
+        this.autoBuyT = 0;
+        const id = buyCheapest(this.s);
+        if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
+      }
+    }
+  }
+
   // ---------------- Hauptschleife ----------------
   update(dt: number) {
     this.time += dt;
     this.s.totals.playSec += dt;
+    this.s.run.sec += dt;
+    this.automate(dt);
     const f = this.field;
     if (f.appear < 1) {
       f.appear = Math.min(1, f.appear + dt / (1.5 + f.rows / 10));

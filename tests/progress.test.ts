@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { canKernbruch, claimGoals, doKernbruch, GOALS, goalAt, KERN_DEPTH, KERN_UPS, kernGain, kernStats, MID_DEPTH, phaseOf } from '../src/data/progress';
+import { relicEff } from '../src/data/treasure';
+import { buyCheapest, costMult, UPGRADES, upgradeCost } from '../src/data/upgrades';
+import { deserialize, newState, serialize } from '../src/state';
+import { computeStats } from '../src/stats';
+import { hpAt, valueAt } from '../src/world/field';
+
+describe('Phasen', () => {
+  it('Early -> Mid über die Tiefe, Late nach dem ersten Kernbruch', () => {
+    const s = newState();
+    expect(phaseOf(s)).toBe(0);
+    s.run.maxDepth = MID_DEPTH;
+    expect(phaseOf(s)).toBe(1);
+    s.kern.count = 1;
+    expect(phaseOf(s)).toBe(2);
+  });
+});
+
+describe('Kernbruch', () => {
+  it('erst ab dem Kern, tiefer gibt mehr, aber nicht explosiv', () => {
+    const s = newState();
+    s.run.maxDepth = KERN_DEPTH - 1;
+    expect(canKernbruch(s)).toBe(false);
+    expect(kernGain(s)).toBe(0);
+    s.run.maxDepth = KERN_DEPTH;
+    const a = kernGain(s);
+    s.run.maxDepth = KERN_DEPTH + 60;
+    const b = kernGain(s);
+    s.run.maxDepth = KERN_DEPTH + 400;
+    const c = kernGain(s);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeLessThan(1000);
+  });
+  it('setzt den Lauf zurück, Karten und Schätze bleiben', () => {
+    const s = newState();
+    s.ore = 1e9; s.upgrades = { teeth: 5, house: 3 }; s.cards = { bohr: 2 }; s.relics = { zahn: 3 }; s.ultra = 4;
+    s.village = { bank: 10 }; s.run.maxDepth = 150; s.shards = 7; s.packs = 1;
+    const got = doKernbruch(s);
+    expect(got).toBeGreaterThan(0);
+    expect(s.kern.count).toBe(1);
+    expect(s.kern.shards).toBe(got);
+    expect(s.ore).toBe(0);
+    expect(s.upgrades).toEqual({});
+    expect(s.village).toEqual({});
+    expect(s.field).toBeNull();
+    expect(s.run.maxDepth).toBe(0);
+    expect(s.cards).toEqual({ bohr: 2 });
+    expect(s.relics).toEqual({ zahn: 3 });
+    expect(s.ultra).toBe(4);
+    expect(s.shards).toBe(7);
+    expect(s.packs).toBe(3);
+  });
+  it('Kern-Upgrades wirken und haben steigende Kosten', () => {
+    const s = newState();
+    for (const u of KERN_UPS) expect(u.cost(1)).toBeGreaterThanOrEqual(u.cost(0));
+    s.kern.ups = { k_power: 2, k_cheap: 3, k_start: 1 };
+    const ks = kernStats(s);
+    expect(ks.dmgMult).toBeCloseTo(2.56);
+    expect(costMult(s)).toBeCloseTo(0.729);
+    expect(computeStats(s).dmg).toBeCloseTo(2.56);
+    doKernbruch(Object.assign(s, { run: { ...s.run, maxDepth: 150 } }));
+    expect(s.ore).toBe(1000);
+    expect(s.upgrades.more).toBe(5);
+  });
+});
+
+describe('Ziel-Leiste', () => {
+  it('gibt Belohnungen und geht endlos weiter', () => {
+    const s = newState();
+    expect(claimGoals(s)).toHaveLength(0);
+    s.upgrades.more = 3;
+    const packs = s.packs;
+    const done = claimGoals(s);
+    expect(done[0].text).toBe(GOALS[0].text);
+    expect(s.goal).toBe(1);
+    expect(s.ore).toBeGreaterThan(0);
+    expect(s.packs).toBe(packs);
+    for (let i = GOALS.length; i < GOALS.length + 10; i++) expect(goalAt(i).text.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Balancing-Leitplanken', () => {
+  it('Tiefe wird schneller härter als wertvoller', () => {
+    for (const d of [10, 50, 100, 200]) expect(hpAt(d + 10) / hpAt(d)).toBeGreaterThan(valueAt(d + 10) / valueAt(d));
+  });
+  it('unbegrenzte Multiplikator-Upgrades bleiben im Budget', () => {
+    // Elastizität ln(Wirkung)/ln(Kostenwachstum) der wichtigsten unbegrenzten Multiplikatoren
+    const e = (mult: number, id: string) => Math.log(mult) / Math.log(UPGRADES.find(u => u.id === id)!.growth);
+    const sum = e(1.25, 'teeth') + e(1.25, 'veins') + e(1.12, 'bins');
+    expect(sum).toBeLessThan(0.6);
+  });
+  it('Fundstücke wirken mit abnehmendem Ertrag', () => {
+    expect(relicEff(0)).toBe(0);
+    expect(relicEff(1)).toBeCloseTo(0.95, 1);
+    expect(relicEff(100)).toBeLessThan(30);
+  });
+  it('Vorarbeiter kauft das günstigste Upgrade', () => {
+    const s = newState();
+    s.ore = 12;
+    expect(buyCheapest(s)).toBe('more');
+    expect(s.ore).toBe(12 - upgradeCost(UPGRADES.find(u => u.id === 'more')!, 0));
+  });
+  it('alte Spielstände starten mit neuer Balance neu, Karten bleiben', () => {
+    const old = newState() as unknown as Record<string, unknown>;
+    old.version = 2; old.ore = 1e40; old.upgrades = { teeth: 90 }; old.cards = { bohr: 3 };
+    delete old.kern; delete old.run;
+    const s = deserialize(JSON.stringify(old))!;
+    expect(s.ore).toBe(0);
+    expect(s.upgrades).toEqual({});
+    expect(s.cards).toEqual({ bohr: 3 });
+    expect(s.kern.count).toBe(0);
+    const again = deserialize(serialize(s))!;
+    expect(again.kern).toEqual(s.kern);
+  });
+});

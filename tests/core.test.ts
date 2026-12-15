@@ -100,7 +100,7 @@ describe('Dorf', () => {
     expect(b.oreMult).toBeCloseTo(a.oreMult * 1.08);
     expect(b.offlineCapH).toBe(a.offlineCapH + 2);
     expect(b.village.rushEvery).toBeGreaterThan(0);
-    expect(b.village.packEveryMin).toBe(20);
+    expect(b.village.packEveryMin).toBe(30);
     expect(a.village.rushEvery).toBe(0);
   });
   it('Dorf-Zeitgeber überstehen Speichern und Laden', () => {
