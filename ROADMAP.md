@@ -39,8 +39,23 @@ Sheet `animal` (waagerechte Frame-Streifen, ca. 16×16, Füße unten mittig), je
 `hase` (Mooshase), `igel` (Kiesel-Igel), `maus` (Höhlenmaus), `frosch` (Tropfsteinfrosch), `fuchs` (Glimmfuchs, leuchtender Schwanz), `kauz` (Grottenkauz), `otter` (Quellotter), `kroete` (Kristallkröte), `panda` (Pandabärchen), `axolotl` (Obsidian-Axolotl), `drache` (Glutdrachen-Baby), `fohlen` (Sternenfohlen).
 Dazu: `cage_block` (Käfig im Gestein), `cage_open` (Käfig mit Schloss, 3 Rüttel-Frames), `zoo_props` (Zaun, Tor, Schild „Tiergarten“, Teich, Futterkrippe, Heuballen), `heart` (Herz-Bläschen). Danach `drawAnimal` in `src/world/zoo.ts` gegen `drawSprite` tauschen.
 
+## Grafik-Review (offen, nach Priorität)
+
+Aus dem Pixel-Art-/Game-Design-Review (Dezember 2026). Teil 1 ist erledigt (siehe unten), das hier ist der Rest:
+
+- Mehr Hintergrund-Biome: von 6 auf 10–12 Höhlen-Arten, 2–3 Parallaxe-Ebenen, kleine Animationen (Tropfen, Glühwürmchen, Lava-Blasen, Nebel)
+- HUD aufräumen: weniger Kästen über dem Dorf, eigene Meldungs-Spur (Meldungen überdecken nichts mehr)
+- Kugeln/Plinko: Kugeln in Erz-Farbe mit Schweif, Nagel-Blitz beim Treffer, schönerer Rahmen und Trichter
+- Schwebe-Texte bündeln (viele kleine Zahlen zu einer großen), Farben je Art
+- Dorf-Himmel: Sterne, Mond, Wolken, Tag/Nacht-Stimmung
+- Leitern/Brücken ruhiger: im späten Spiel weniger Gitter-Wirkung (dunkler, dünner, nur wo nötig)
+- Zonen-Wechsel groß feiern (Schriftzug + kurzer Farbwechsel)
+- Regler „Effekte“ (wenig / normal / viel) in den Einstellungen
+- Ideen dazu: Krümel-Animationen fürs Klettern am Seil, Schatten auch für Monster, Karten-Album im neuen Karten-Look, animierte Kartenbilder, eigener Reiß-Sound je Pack-Sorte
+
 ## Später (Ideen, noch nicht eingeplant)
 
+- Erfolge & Gems: echte Skin-Sprites (Hüte, Kostüme) statt Einfärbung, Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf
 - Tiergarten: Futter aus dem Untergrund (Pilze, Beeren) für mehr Freundschaft; Tier-Babys bei hoher Freundschaft; Tiere helfen mit (Maus sammelt Kugeln, Kauz findet Schätze, Otter bringt Holz); goldene Käfige mit Monster-Schlüssel (Jäger); Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude; saisonale/seltene Shiny-Tiere; Tier des Tages mit Extra-Bonus
 - Reset/Freischalten: Vorschau „Als Nächstes freigeschaltet“ in der Ziel-Leiste; Automatik-Stufen (schneller kaufen, Budget-Regler); Erinnerung auch für Dorf-Baupläne und Holz; Kernbruch-Rückblick (Statistik des letzten Laufs mit Rekorden); Lauf-Herausforderungen (z. B. ohne Klicken) mit Bonus-Kernsplittern
 
@@ -58,3 +73,4 @@ Dazu: `cage_block` (Käfig im Gestein), `cage_open` (Käfig mit Schloss, 3 Rütt
 - v1 (in main): Grafik-Grundstock, spielbarer Prototyp
 - Runde 1: Fortschritt & Balancing (Phasen, Kernbruch), Worker & Upgrades, Dorf, Plinko & Glücksautomat, Packs & Grafik
 - Runde 2: UI-Skalierung 1440p & Performance, Packs mit Karten-Level und Sets, neue Arbeiter & Klettern, Welt/Feld/Dorf, Grafik
+- Runde 3, Grafik-Review Teil 1: Erz/Magma/Sonderblöcke leuchten und blinken und scheinen durch die Dunkelheit, warmes Fackellicht mit Funken, hellere Höhle, Kantenlicht an Höhlenrändern, Krümel stehen mit Schatten und Staub auf dem Boden (Seil im freien Schacht), Treffer-Wackeln und Volltreffer-Blitz, Pack reißt sichtbar auf (Riss wandert, Lasche fliegt weg, Papierfetzen), große gleich hohe Sprite-Karten ohne Kasten, Meldungen während des Öffnens ausgeblendet

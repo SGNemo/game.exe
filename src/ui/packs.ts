@@ -2,7 +2,7 @@
 // Ablauf beim Öffnen: Pack fällt groß ins Bild -> man reißt es auf (wischen oder tippen, sonst reißt es von selbst)
 // -> Lasche fliegt weg, Licht schießt raus -> Karten fliegen einzeln heraus und landen verdeckt
 // -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
-import { drawSprite, hasAnim, hasSheet, spriteCanvas } from '../assets';
+import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
 import { CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
 import { PACK_KINDS, RANK, rollPackCards, rollPackKind, type PackKind } from '../data/packs';
@@ -84,6 +84,75 @@ function cardEl(def: CardDef, copies: number, tag = '', holo = false, levelOverr
   return el;
 }
 
+/** Bildschirm-Pixel je Sprite-Pixel für die großen Karten: `n` Karten nebeneinander, etwa `vh` der Fensterhöhe hoch. */
+function cardUnit(n: number, vh = 0.44): number {
+  const byH = (window.innerHeight * vh) / 56;
+  const byW = (window.innerWidth * 0.92) / (Math.max(1, n) * 43);
+  return Math.max(3, Math.floor(Math.min(byH, byW)));
+}
+
+/** Spielt eine Sprite-Animation in einem eigenen Canvas ab, solange es im Dokument hängt. */
+function loopCanvas(sheet: string, anim: string, scale: number): HTMLCanvasElement {
+  const c = spriteCanvas(sheet, anim, scale);
+  const cx = c.getContext('2d')!;
+  cx.imageSmoothingEnabled = false;
+  const t0 = performance.now();
+  const loop = () => {
+    if (!c.isConnected && performance.now() - t0 > 3000) return;
+    cx.clearRect(0, 0, c.width, c.height);
+    drawSprite(cx, sheet, anim, (performance.now() - t0) / 1000, c.width / 2, c.height / 2, { scale });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  return c;
+}
+
+/**
+ * Große Karte für die Pack-Bühne, gebaut aus dem Sprite `card_frame` (40x56):
+ * alle Karten sind gleich groß, es gibt keinen Kasten drumherum, das Spiel scheint zwischen den Karten durch.
+ * `u` = Bildschirm-Pixel je Sprite-Pixel. Aufbau: Bild im Fenster, Name im Streifen, Wirkung im Textfeld, Kopien-Balken unten.
+ */
+function bigCard(def: CardDef, copies: number, level: number, u: number, holo = false): HTMLElement {
+  const el = document.createElement('div');
+  el.className = `pcard r-${def.rarity}${holo ? ' holo' : ''}`;
+  el.style.setProperty('--u', u + 'px');
+  const r = RARITY[def.rarity];
+  const pr = levelProgress(copies);
+  const lvl = Math.max(1, level);
+  const nameFs = Math.min(2.9, 30 / (def.name.length * 0.82));
+  // Wirkungstext so groß wie möglich: kurze Texte groß, lange kleiner, damit alles ins Textfeld passt
+  const fx = def.effect(lvl);
+  const fxFs = Math.max(1.9, Math.min(3.2, Math.sqrt(430 / Math.max(1, fx.length))));
+  const kind = `${r.name} · ${def.kind}`;
+  const kindFs = Math.min(1.7, 28 / (kind.length * 0.8));
+  el.innerHTML = `<span class="pl">Lv ${lvl}</span><span class="pc">${pr.next ? `${pr.have}/${pr.next}` : 'MAX'}</span>
+    <span class="pi"></span>
+    <span class="pn" style="font-size:calc(${nameFs.toFixed(2)} * var(--u))">${esc(def.name)}</span>
+    <span class="pe" style="font-size:max(9px, calc(${fxFs.toFixed(2)} * var(--u)))"><b style="color:${r.color};font-size:max(7px, calc(${kindFs.toFixed(2)} * var(--u)))">${esc(kind)}</b>${esc(fx)}</span>
+    <span class="pb${pr.next ? '' : ' max'}"><i style="width:${Math.round((pr.next ? pr.frac : 1) * 100)}%"></i></span>`;
+  el.prepend(spriteCanvas('card_frame', def.rarity, u));
+  const probe = iconCanvas(def.icon, 1);
+  const s = Math.max(1, Math.floor(Math.min((26 * u) / probe.width, (19 * u) / probe.height)));
+  el.querySelector('.pi')!.appendChild(iconCanvas(def.icon, s));
+  if (holo && hasAnim('card_holo', 'holo')) {
+    const foil = loopCanvas('card_holo', 'holo', u);
+    foil.className = 'pfoil';
+    el.appendChild(foil);
+  }
+  return el;
+}
+
+/** Passt den Wirkungstext ein, sobald die Karte im Dokument hängt: Schrift schrumpft, bis nichts mehr abgeschnitten ist. */
+function fitCard(card: HTMLElement) {
+  const pe = card.querySelector<HTMLElement>('.pe');
+  if (!pe) return;
+  let fs = parseFloat(getComputedStyle(pe).fontSize);
+  for (let i = 0; i < 14 && fs > 9 && pe.scrollHeight > pe.clientHeight + 1; i++) {
+    fs = Math.max(9, fs * 0.93);
+    pe.style.fontSize = fs + 'px';
+  }
+}
+
 // ---------------------------------------------------------------- Effekte
 const CONFETTI: Record<Rarity | 'all', string[]> = {
   all: ['#f29ac8', '#ffd166', '#8fd3ff', '#8fe3a8', '#c77dff', '#ffffff'],
@@ -94,8 +163,8 @@ const CONFETTI: Record<Rarity | 'all', string[]> = {
 };
 
 /** Pixel-Konfetti; Sterne (aus sparkle.png) mischen sich bei seltenen Karten mit rein. */
-function confetti(x: number, y: number, n: number, rar: Rarity | 'all' = 'all', stars = 0, power = 1) {
-  const cols = CONFETTI[rar];
+function confetti(x: number, y: number, n: number, rar: Rarity | 'all' | string[] = 'all', stars = 0, power = 1) {
+  const cols = typeof rar === 'string' ? CONFETTI[rar] : rar;
   const sc = Math.max(1, Math.min(2.2, window.innerHeight / 720));
   for (let i = 0; i < n + stars; i++) {
     const star = i >= n;
@@ -145,19 +214,40 @@ function banner(host: HTMLElement, text: string, rgb: string, big = false) {
 
 /** Lauf-Glanz über einem Pack-Sprite (shine-Animation), bis das Canvas weg ist. */
 function animatedPack(anim: string, scale: number): HTMLCanvasElement {
+  return hasAnim('pack', 'shine' + anim) ? loopCanvas('pack', 'shine' + anim, scale) : spriteCanvas('pack', 'closed' + anim, scale);
+}
+
+/** Papierfarben je Pack-Sorte (für die Fetzen beim Aufreißen). */
+const PAPER: Record<PackKind, string[]> = {
+  normal: ['#b56bff', '#d9a8ff', '#ff6ad5', '#8f4fd0', '#fff2c8'],
+  moon: ['#8fb4ff', '#d6e4ff', '#5a6fd0', '#fff2c8', '#b9c3cf'],
+  gold: ['#ffd04d', '#fff3a8', '#e09a2a', '#ffffff', '#ff8a4c'],
+  holo: ['#ff4fb4', '#ffd04d', '#5cf07a', '#3ff0dc', '#bd6bff', '#ffffff'],
+};
+
+/**
+ * Das Pack als ein Canvas, das seinen Zustand selbst zeichnet:
+ * zu (mit Lauf-Glanz) -> der Riss wandert Bild für Bild über die Oberkante (tearline) -> offen (open).
+ */
+function tearPack(anim: string, scale: number): { c: HTMLCanvasElement; set(p: number): void; open(): void } {
   const c = spriteCanvas('pack', 'closed' + anim, scale);
-  if (!hasAnim('pack', 'shine' + anim)) return c;
   const cx = c.getContext('2d')!;
   cx.imageSmoothingEnabled = false;
+  const steps = sheets.pack?.animations['tearline' + anim]?.frames.length ?? 0;
   const t0 = performance.now();
+  let prog = 0, open = false;
   const loop = () => {
-    if (!c.isConnected && performance.now() - t0 > 500) return;
+    if (!c.isConnected && performance.now() - t0 > 3000) return;
+    const t = (performance.now() - t0) / 1000;
     cx.clearRect(0, 0, c.width, c.height);
-    drawSprite(cx, 'pack', 'shine' + anim, (performance.now() - t0) / 1000, c.width / 2, c.height / 2, { scale });
+    const o = { scale };
+    if (open && hasAnim('pack', 'open' + anim)) drawSprite(cx, 'pack', 'open' + anim, t, c.width / 2, c.height / 2, o);
+    else if (prog > 0 && steps) drawSprite(cx, 'pack', 'tearline' + anim, 0, c.width / 2, c.height / 2, { scale, frame: Math.min(steps - 1, Math.floor(prog * steps)) });
+    else drawSprite(cx, 'pack', (hasAnim('pack', 'shine' + anim) ? 'shine' : 'closed') + anim, t, c.width / 2, c.height / 2, o);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  return c;
+  return { c, set: p => { prog = p; }, open: () => { open = true; } };
 }
 
 function tagFor(p: Pull): string {
@@ -316,8 +406,13 @@ function openingScene(game: Game) {
   const sc = packScale(0.5);
   const body = scene.querySelector<HTMLElement>('.pkbody')!;
   const flap = scene.querySelector<HTMLElement>('.flap')!;
-  body.appendChild(animatedPack(anim, sc));
-  flap.appendChild(spriteCanvas('pack', 'closed' + anim, sc));
+  // Das Pack zeichnet den Riss selbst (tearline-Bilder); die abgerissene Lasche ist ein eigenes Sprite und fliegt später weg.
+  const tp = tearPack(anim, sc);
+  body.appendChild(tp.c);
+  const hasFlap = hasAnim('pack', 'flap' + anim);
+  flap.appendChild(spriteCanvas('pack', (hasFlap ? 'flap' : 'closed') + anim, sc));
+  if (!hasFlap) flap.classList.add('clip');
+  const paper = PAPER[kind];
   // Vorahnung: das Pack glüht leicht in der Farbe der besten Karte (nur ab episch spürbar)
   pk.style.setProperty('--glow', best >= 2 ? RGB[RARITIES[best]] : pk0.color);
   if (best >= 2) pk.classList.add('hot');
@@ -339,12 +434,16 @@ function openingScene(game: Game) {
     const old = prog;
     prog = Math.min(1, Math.max(prog, v));
     if (prog === old) return;
+    tp.set(prog);
+    pk.classList.add('ripping');
     tearline.style.setProperty('--p', String(prog));
     pk.style.setProperty('--charge', String(prog * 3));
     if (Math.floor(prog * 14) > Math.floor(old * 14)) {
       packSfx('rip', 0.8 + prog * 0.6);
-      const r = pk.getBoundingClientRect();
-      confetti(r.left + r.width * (0.08 + 0.84 * prog), r.top + r.height * 0.16, 3, 'all', 1, 0.4);
+      // kleiner Ruck in Reiß-Richtung + Papierfetzen in Pack-Farbe an der Riss-Spitze
+      pk.classList.remove('jerk'); void pk.offsetWidth; pk.classList.add('jerk');
+      const r = body.getBoundingClientRect();
+      confetti(r.left + r.width * (0.06 + 0.88 * prog), r.top + r.height * 0.1, 4, paper, 0, 0.45);
     }
     if (prog >= 1) tear();
   };
@@ -353,6 +452,9 @@ function openingScene(game: Game) {
     done = true;
     clearTimeout(autoT);
     hint.classList.add('gone');
+    tp.set(1);
+    tp.open();
+    pk.classList.remove('jerk', 'bump');
     pk.classList.add('torn');
     rays.classList.add('burst');
     beam.classList.add('on');
@@ -360,9 +462,10 @@ function openingScene(game: Game) {
     packSfx('ripdone');
     flashScreen(best >= 2 ? `rgb(${RGB[RARITIES[best]]})` : '#ffffff', 300, 0.7);
     shake(scene, best >= 3);
-    const r = pk.getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top + r.height * 0.15, 40 + best * 25, 'all', 4 + best * 4);
-    setTimeout(() => dealCards(game, scene, pulls, pk), 420);
+    const r = body.getBoundingClientRect();
+    confetti(r.left + r.width / 2, r.top + r.height * 0.12, 34, paper, 0, 0.8);
+    confetti(r.left + r.width / 2, r.top + r.height * 0.15, 20 + best * 25, 'all', 4 + best * 4);
+    setTimeout(() => dealCards(game, scene, pulls, body), 480);
   };
   // Wischen
   let dragged = 0;
@@ -408,15 +511,18 @@ function openingScene(game: Game) {
 }
 
 /** Karten fliegen aus dem Pack, landen verdeckt in einer großen Reihe, dann wird aufgedeckt. */
-function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pk: HTMLElement) {
+function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pkBody: HTMLElement) {
+  const pk = pkBody.parentElement!;
   const reveal = scene.querySelector<HTMLElement>('.reveal')!;
   scene.classList.add('dealt');
   // gewöhnliche zuerst, die besten zuletzt (Spannung)
   const ordered = [...pulls].sort((a, b) => RANK[a.def.rarity] - RANK[b.def.rarity] || (a.holo ? 1 : 0) - (b.holo ? 1 : 0));
   reveal.style.setProperty('--n', String(ordered.length));
-  const from = pk.getBoundingClientRect();
+  const u = cardUnit(ordered.length);
+  reveal.style.setProperty('--u', u + 'px');
+  const from = pkBody.getBoundingClientRect();
   const slots = ordered.map((pl, i) => {
-    const el = cardEl(pl.def, pl.copiesAfter, tagFor(pl), pl.holo, pl.after);
+    const el = bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo);
     const wrap = document.createElement('div');
     wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}`;
     wrap.style.setProperty('--rc', RGB[pl.def.rarity]);
@@ -424,18 +530,23 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pk: HTMLElemen
     if (hasSheet('card_back')) {
       const cb = wrap.querySelector<HTMLElement>('.cardback')!;
       cb.classList.add('sprite');
-      cb.appendChild(spriteCanvas('card_back', 'back', 5));
+      cb.appendChild(spriteCanvas('card_back', 'back', u));
     }
     if (RANK[pl.def.rarity] >= 1 || pl.holo) wrap.classList.add('tease');
     wrap.appendChild(el);
+    const tags = document.createElement('div');
+    tags.className = 'ptags';
+    tags.innerHTML = tagFor(pl);
+    wrap.appendChild(tags);
     reveal.appendChild(wrap);
+    fitCard(el);
     return { wrap, el, pl, open: false, busy: false, i };
   });
   // Flug aus der Pack-Öffnung an den Platz (FLIP): erst Endposition messen, dann von dort einfliegen
   slots.forEach(sl => {
     const to = sl.wrap.getBoundingClientRect();
     const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-    const dy = from.top + from.height * 0.2 - (to.top + to.height / 2);
+    const dy = from.top + from.height * 0.14 - (to.top + to.height / 2);
     sl.wrap.style.opacity = '0';
     setTimeout(() => {
       sl.wrap.style.opacity = '';
@@ -551,12 +662,21 @@ function openAll(game: Game) {
   const reveal = scene.querySelector('.reveal')!;
   const list = [...agg.values()].sort((a, b) => RANK[b.def.rarity] - RANK[a.def.rarity]);
   const best = list.length ? RANK[list[0].def.rarity] : 0;
+  const u = cardUnit(Math.min(list.length, 9), 0.27);
+  (reveal as HTMLElement).style.setProperty('--u', u + 'px');
   list.forEach((pl, i) => {
     const tag = (pl.before === 0 ? '<span class="tag">NEU!</span>' : pl.after > pl.before ? `<span class="tag up2">Lv ${pl.before} → ${pl.after}</span>` : '') +
       (pl.holo ? '<span class="tag holo">HOLO</span>' : '') +
       (pl.refund ? `<span class="tag dup">+${pl.refund} Splitter</span>` : '') + (pl.count > 1 ? ` <span class="tag dup">×${pl.count}</span>` : '');
-    const el = cardEl(pl.def, pl.copiesAfter, tag || ' ', pl.holo, pl.after);
+    const el = document.createElement('div');
+    el.className = `pslot r-${pl.def.rarity}`;
+    el.appendChild(bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo));
+    const tags = document.createElement('div');
+    tags.className = 'ptags';
+    tags.innerHTML = tag;
+    el.appendChild(tags);
     reveal.appendChild(el);
+    fitCard(el);
     setTimeout(() => { el.classList.add('in'); if (i < 8) packSfx(i < 3 && best >= 1 ? pl.def.rarity : 'common', 1 + i * 0.05); }, 80 + i * 70);
   });
   if (best >= 2) setTimeout(() => {

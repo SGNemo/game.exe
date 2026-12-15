@@ -9,6 +9,7 @@ import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { newExpedition, type ExpeditionState } from './data/expedition';
+import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks } from './data/unlocks';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
@@ -26,7 +27,8 @@ export interface GameState {
   store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
   ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
   ultraUps: Record<string, number>;
-  relics: Record<string, number>;     // Fundstücke: gefundene Kopien (Level über Schwellen)
+  relics: Record<string, number>;
+  zoneOre: Record<string, number>;    // gesammeltes Zonen-Erz (für immer, Sammel-Boni)     // Fundstücke: gefundene Kopien (Level über Schwellen)
   totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
@@ -44,6 +46,10 @@ export interface GameState {
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
+  ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
+  gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
+  gemsTotal: number;              // je verdiente Gems
+  look: LookState;                // gekaufte und angelegte Skins, UI-Themes, Titel
   unlocked: Record<string, number>; // freigeschaltete Funktionen (Packs, Nagelbrett-Ausbau ...), bleibt für immer
   autoOff: Record<string, number>;  // abgeschaltete Lauf-Automatiken (Bautrupp, Pack-Bote ...)
   zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
@@ -67,6 +73,7 @@ export function newState(): GameState {
     ultra: 0,
     ultraUps: {},
     relics: {},
+    zoneOre: {},
     totals: { ore: 0, blocks: 0, layers: 0, clicks: 0, balls: 0, playSec: 0, maxDepth: 0, shinies: 0 },
     oreRate: 0,
     shardRate: 0,
@@ -84,6 +91,10 @@ export function newState(): GameState {
     crew: {},
     feats: {},
     exp: newExpedition(),
+    ach: {},
+    gems: 0,
+    gemsTotal: 0,
+    look: newLook(),
     unlocked: {},
     autoOff: {},
     zoo: newZoo(),
@@ -108,6 +119,7 @@ export function deserialize(raw: string): GameState | null {
     for (const [id, lvl] of Object.entries(s.cards)) if (!(id in s.cardCopies)) s.cardCopies[id] = copiesFor(lvl);
     s.ultraUps = { ...(data.ultraUps || {}) };
     s.relics = { ...(data.relics || {}) };
+    s.zoneOre = { ...(data.zoneOre || {}) };
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };
@@ -117,6 +129,9 @@ export function deserialize(raw: string): GameState | null {
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
     s.exp = { ...newExpedition(), ...(data.exp || {}) };
+    s.ach = {};
+    for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
+    s.look = loadLook(data.look);
     s.autoOff = { ...(data.autoOff || {}) };
     s.unlocked = { ...(data.unlocked || {}) };
     s.zoo = readZoo(data.zoo);
@@ -127,7 +142,7 @@ export function deserialize(raw: string): GameState | null {
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
-    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
+    for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra', 'gems', 'gemsTotal'] as const) {
       if (typeof s[k] !== 'number' || !isFinite(s[k])) s[k] = base[k];
     }
     if ((Number(data.version) || 0) < 3) {

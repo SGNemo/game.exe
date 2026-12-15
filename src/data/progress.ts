@@ -2,6 +2,7 @@
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import { newExpedition } from './expedition';
+import { zoneStats } from './zones';
 import { rememberRun } from './unlocks';
 
 // ---------------- Phasen ----------------
@@ -59,7 +60,7 @@ export function kernGain(s: GameState): number {
   if (d < KERN_DEPTH) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult);
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre).kern);
 }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= KERN_DEPTH; }
 

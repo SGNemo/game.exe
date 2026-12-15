@@ -12,6 +12,7 @@ import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
 import { rewardStats, type RewardStats } from './data/rewards';
+import { eventDur, eventEvery, eventPower, zoneOreShare, zoneStats, type ZoneStats } from './data/zones';
 import { zooStats, type ZooStats } from './data/zoo';
 import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
 
@@ -92,6 +93,7 @@ export interface Stats {
   storeCap: number;
   dropRate: number;
   fieldRows: number;
+  layerSpan: number;     // Meter pro Ebene (ohne „Größeres Feld“)
   treasureChance: number;
   boardRows: number;
   pegBonus: number;
@@ -102,6 +104,11 @@ export interface Stats {
   hammerEvery: number;
   shinyChance: number;
   shardMult: number;
+  zone: ZoneStats;       // Sammel-Boni der Zonen-Erze (Runde 3)
+  zoneShare: number;     // Anteil Zonen-Erz an den Adern
+  eventEvery: number;    // Sekunden zwischen Zonen-Ereignissen
+  eventDur: number;      // Dauer-Faktor
+  eventPower: number;    // Wirkungs-Faktor
   chainChance: number;
   binMult: number;
   edgeMult: number;
@@ -174,10 +181,11 @@ export function computeStats(s: GameState): Stats {
     + riese + flitzer + knirps + dicker + glieder + jaeger;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
+  const zn = zoneStats(s.zoneOre); // Zonen-Erz-Sammlung (Runde 3)
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmg = tw * Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmgMult;
+  const dmg = tw * Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmgMult * zn.dmg;
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
@@ -235,7 +243,7 @@ export function computeStats(s: GameState): Stats {
     torchBonus: 0.15 + 0.05 * fackler + 0.1 * L('fackelhell') + vs.torchBonus + 0.05 * R('laterne'),
     dmg,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult,
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed,
     critChance,
     critMult,
     // Klicken (Runde 4 schwächer): am Anfang stark gegen den kleinen Schwarm, später Nebensache
@@ -256,6 +264,7 @@ export function computeStats(s: GameState): Stats {
     // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
     fieldCols: Math.min(48, 16 + 10 * (s.run?.layers || 0)) + 6 * L('field'),
     fieldRows: Math.min(28, 8 + 7 * (s.run?.layers || 0)) + 3 * L('field'),
+    layerSpan: Math.min(24, 10 + 7 * (s.run?.layers || 0)),
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
     treasureChance: 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
@@ -268,9 +277,14 @@ export function computeStats(s: GameState): Stats {
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
     shinyChance: 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult * (1 + 0.25 * R('krone')),
-    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * zs.shardMult,
+    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * zs.shardMult * zn.shards,
+    zone: zn,
+    zoneShare: zoneOreShare(L('zonenerz')),
+    eventEvery: eventEvery(L('hoehlenkunde')),
+    eventDur: eventDur(L('ereignisdauer')),
+    eventPower: eventPower(L('ereignisdauer')),
     chainChance: Math.min(0.8, 0.08 * C('kette')),
-    binMult: Math.pow(1.12, L('bins')) * (1 + 0.08 * R('nagel')) * heroBins,
+    binMult: Math.pow(1.12, L('bins')) * (1 + 0.08 * R('nagel')) * heroBins * zn.bins,
     edgeMult: 1 + 0.5 * L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),
     splitPegs: L('splitpeg') + C('teiler'),
@@ -286,7 +300,7 @@ export function computeStats(s: GameState): Stats {
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
     tailwind: tw,
-    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult,
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore,
     dps,
     build: buildStats(L, s.run?.layers || 0),
     aoe: aoeStats(L),

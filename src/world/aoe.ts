@@ -47,7 +47,8 @@ export class Aoe {
     const f = this.g.field;
     for (const c of f.cellsOf(cell)) for (const j of f.neighbors(c)) {
       if (!f.isAlive(j) || rnd() >= a.crumble) continue;
-      this.push(j, f.maxHp[f.anchor(j)] * 0.35, 0.08 + rnd() * 0.08, this.gen + 1);
+      // höchstens so viel wie 15 Bisse: sonst bricht die Kette auch Blöcke, die viel zu hart sind (Balancing Runde 3)
+      this.push(j, Math.min(f.maxHp[f.anchor(j)] * 0.35, this.g.st.dmg * 15), 0.08 + rnd() * 0.08, this.gen + 1);
     }
   }
 
