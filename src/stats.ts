@@ -8,6 +8,7 @@ import type { GameState } from './state';
 import { packCost } from './data/cards';
 import { aoeStats, type AoeStats } from './data/aoe';
 import { buildStats, type BuildStats } from './data/build';
+import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
 import { rewardStats, type RewardStats } from './data/rewards';
@@ -134,6 +135,7 @@ export interface Stats {
   monster: MonsterStats; // Monster und Friedhof
   rewards: RewardStats;  // Powerups, Teamwork, Krümel- und Spieler-XP
   zoo: ZooStats;         // Tiergarten: dauerhafte Tier-Boni und Käfig-Werte
+  expedition: ExpeditionStats; // Seitenstollen, Brücken, Scanner, Förderkorb
 }
 
 /** Klick-Stärke (Runde 4): Hammerschlag-Faktor je Stufe und Anteil Schwarm-DPS je Krümel-Kraft-Stufe. */
@@ -307,6 +309,7 @@ export function computeStats(s: GameState): Stats {
     monster: ms,
     rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult; return r; })(),
     zoo: zs,
+    expedition: expeditionStats(L),
   };
 }
 

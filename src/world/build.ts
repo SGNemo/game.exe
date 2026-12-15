@@ -213,7 +213,7 @@ export class Builder {
       if (!f.built(i)) continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2, y = f.y(i) * BLOCK + BLOCK / 2;
       const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
-      if (f.solid[i]) { this.drawRock(ctx, f, i, x, y, hh); continue; }
+      if (f.solid[i]) { if (!f.isChasm(i)) this.drawRock(ctx, f, i, x, y, hh); continue; }
       if (f.special[i] === 'tree' && f.hp[i] > 0) { this.drawTree(ctx, x, y, TREE_VARIANTS[i % 3], t + (hh % 7), f.flash[i]); continue; }
       const b = f.build[i];
       if (!b || f.hp[i] > 0) continue;

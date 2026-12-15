@@ -3,6 +3,7 @@ import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
 import { BUILD_UPGRADES } from './build';
+import { EXPEDITION_UPGRADES } from './expedition';
 import { PLINKO_UPGRADES } from './plinko';
 import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
@@ -13,7 +14,7 @@ import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition';
 
 export interface UpgradeDef {
   id: string;
@@ -119,6 +120,7 @@ export const UPGRADES: UpgradeDef[] = [
   // Zonen: Ereignisse und Zonen-Erz (Runde 3)
   ...ZONE_UPGRADES,
   ...BUILD_UPGRADES,
+  ...EXPEDITION_UPGRADES,
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
   ...REWARD_UPGRADES,
   { id: 'store', name: 'Kugel-Speicher', group: 'Nagelbrett', baseCost: 120, growth: 2.2, max: 20, unlockOre: 40,
