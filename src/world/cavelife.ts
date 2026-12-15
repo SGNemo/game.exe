@@ -11,7 +11,7 @@ import type { Game } from './game';
 import { BLOCK } from './field';
 import { h3 } from './ambience';
 import { drawSprite, hasAnim } from '../assets';
-import { glow } from './glow';
+import { glow, glowPx } from './glow';
 import { FX } from './fx';
 
 /** Große Lager-Plätze (Sheet cozy_big, 32×32) und ihr Licht-Radius. */
@@ -94,7 +94,7 @@ export class CaveLife {
             const ly = camp === 'bench_lamp' ? T - 6 : camp === 'lantern_line' ? T - 8 : T + 6;
             const lx = camp === 'bench_lamp' ? L + BLOCK + 6 : L + BLOCK;
             g.ambience.lights.push([lx, ly, def.light * fl]);
-            glow(ctx, lx, ly, def.light * 0.35 * fl, def.col!, 0.35);
+            glowPx(ctx, lx, ly, def.light * 0.32, 'warm', 0.4); // Runde 12: Pixel-Licht (ruhig)
           }
         }
         if (!detail) continue;

@@ -35,6 +35,8 @@ import { coinSplit } from '../coins';
 import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
+import { Cozy } from './cozy';
+import { glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
@@ -53,7 +55,7 @@ import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Surface } from './surface';
-import { Ambience } from './ambience';
+import { Ambience, h3 } from './ambience';
 import { Monsters } from './monsters';
 import { Cinema } from './cinema';
 import { Zoo } from './zoo';
@@ -125,6 +127,8 @@ export interface Krumel {
   path: number[]; pi: number;   // Wegpunkte (x, y, x, y, ...) durch offene Gänge
   rest: number; restMax: number; energy: number; // Pause/Schlaf und Arbeitszeit bis zur nächsten Müdigkeit
   placing?: boolean;
+  /** Runde 12 (nur Optik): Sitzplatz am Lagerfeuer/Rastplatz in einer Pause (NaN = keiner) und wo die Wärme ist */
+  seat?: number; seatFire?: number;
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
@@ -970,6 +974,7 @@ export class Game {
           continue;
         }
         k.rest = k.restMax = 3.2 * st.sleepMult * (0.8 + rnd() * 0.4);
+        k.seat = undefined; // neuen Sitzplatz suchen (nur Optik)
         k.energy = (20 + rnd() * 15) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
         this.voice(k, 'yawn');
       }
@@ -1002,6 +1007,7 @@ export class Game {
         k.rest -= dt;
         k.mining = false;
         k.vx *= 0.8; k.vy *= 0.8;
+        if (!this.headless && this.cozy.seatStep(k, dt)) continue; // Runde 12: erst zum Feuer gehen, dann sitzen
         if (!k.placing && rnd() < dt * 1.2) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
         continue;
       }
@@ -1262,18 +1268,31 @@ export class Game {
       k.idle = act;
       k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : act === 'juggle' || act === 'snack' || act === 'dance' ? 2.5 + rnd() * 3 : 1.5 + rnd() * 3;
       if (act === 'stroll') k.idleX = this.villageSpot();
+      // Runde 12 (nur Optik, nie im Bot): zum Sitzen gern ans Lagerfeuer im Dorf
+      k.seat = NaN;
+      if (act === 'sit' && !this.headless) {
+        const fire = this.envProps.find(p => p.kind === 'campfire');
+        if (fire && h3(k.phase * 13.7, this.time | 0) < 0.65) {
+          const side = h3(k.phase, 3) < 0.5 ? -1 : 1;
+          k.seat = fire.x + side * (12 + Math.floor(h3(k.phase, 5) * 20)); k.seatFire = fire.x;
+          k.idleT += 4; // Weg zum Feuer nicht von der Sitzzeit abziehen
+        }
+      }
       if (act === 'stretch') this.voice(k, 'yawn');
       if (act === 'look' && k.kind === 'glieder') { k.stare = k.idleT; if (rnd() < 0.4) this.float(k.x, k.y - 26, '...', FC.talk, 6); }
     }
     const gy = GROUND_Y - 8;
-    if (k.idle === 'stroll' || Math.abs(k.y - gy) > 3) {
-      const gx = k.idle === 'stroll' ? k.idleX : k.x;
+    const toSeat = k.idle === 'sit' && k.seat !== undefined && k.seat === k.seat && Math.abs(k.seat - k.x) > 2;
+    if (k.idle === 'stroll' || toSeat || Math.abs(k.y - gy) > 3) {
+      const gx = k.idle === 'stroll' ? k.idleX : toSeat ? k.seat! : k.x;
+      if (toSeat && Math.abs(gx - k.x) < 3 && Math.abs(k.y - gy) < 3) { k.x = gx; return; }
       if (Math.abs(gx - k.x) < 3 && Math.abs(k.y - gy) < 3) { k.idleT = 0; return; }
       this.walk(k, gx, gy, sp * 0.35 * this.kindSpeed(k), dt);
       return;
     }
     k.vx *= 0.8; k.vy *= 0.8;
     k.x += k.vx * dt;
+    if (k.idle === 'sit' && k.seatFire !== undefined && k.seat === k.seat && k.seat !== undefined) k.vx = k.seatFire < k.x ? -0.1 : 0.1; // Blick ins Feuer
     if (k.idle === 'nap' && rnd() < dt * 0.9) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
     if (k.idle === 'sit' && rnd() < dt * 0.08) this.float(k.x + 3, k.y - 12, '♪', FC.talk, 5);
     if (k.idle === 'dance' && rnd() < dt * 0.5) this.float(k.x + (rnd() - 0.5) * 8, k.y - 12, '♪', FC.talk, 5);
@@ -2891,6 +2910,7 @@ export class Game {
     this.scenery.renderFront(ctx);
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
+    this.cozy.render(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
     this.zones.render(ctx);
@@ -2939,7 +2959,7 @@ export class Game {
         : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
         : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
         : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
-      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
+      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
       const floorY = floorUnderK;
@@ -3880,6 +3900,8 @@ export class Game {
   private seams = new Seams();
   /** Runde 11: Kanten-Details, Tropfen, Lager in den Gängen (nur Optik) */
   caveLife = new CaveLife(this);
+  /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
+  cozy = new Cozy(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
   torchSpots(): [number, number][] {
     const f = this.field, c = this.torchCache;
@@ -3901,7 +3923,7 @@ export class Game {
       if (!this.inView(x, y, 32)) continue;
       // warmes Feuerlicht: weiter, weicher Schein in Orange, heller Kern in Gelb
       glow(ctx, x, y - 4, 64 + fl * 5, '255,138,60', 0.16);
-      glow(ctx, x, y - 4, 30 + fl * 3, '255,176,96', 0.3);
+      glowPx(ctx, x, y - 4, 32, 'warm', 0.42); // Runde 12: Pixel-Licht statt Verlauf (ruhig, ohne Flackern)
       if (rnd() < 0.05 && this.zoom > 1.5) this.push({ k: 'dot', x: x + (rnd() - 0.5) * 2, y: y - 6, vx: (rnd() - 0.5) * 8, vy: -14 - rnd() * 12, life: 0.9, max: 0.9, color: rnd() < 0.5 ? '#ffb36a' : '#ffe08a', size: 1, grav: -6 });
       if (own) { drawSprite(ctx, 'torch', 'burn', t, x, y); continue; }
       ctx.fillStyle = '#4a3328';
