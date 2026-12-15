@@ -1,7 +1,8 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
-import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
-import { SURFACE_STAGES, stageAlpha, surfaceBiome, surfaceLevel, type SurfaceBiome } from '../data/surface';
+import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
+import { BIOME_LOOKS, CARAVAN_TIME, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
+import { GROUND_Y } from './field';
 import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
@@ -27,15 +28,23 @@ export class Surface {
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
     if (q?.has('oberwelt')) this.force.level = Number(q.get('oberwelt'));
     if (q?.has('biom')) this.force.biome = Number(q.get('biom'));
+    if (q?.has('karawane')) this.caravanT = 0;
   }
 
-  update() {
+  update(dt = 0) {
     const s = this.g.s;
+    if (this.caravanT >= 0) {
+      const T0 = this.caravanT;
+      this.caravanT += dt;
+      if (T0 < this.caravanArrive() && this.caravanT >= this.caravanArrive()) this.caravanArrived();
+      if (this.caravanT > CARAVAN_TIME) this.caravanT = -1;
+    }
     this.level = this.force.level ?? surfaceLevel(s);
     this.biome = this.force.biome !== undefined ? surfaceBiomeAt(this.force.biome) : surfaceBiome(s);
     const st = Math.min(SURFACE_STAGES.length - 1, Math.floor(this.level + 1e-9));
     if (this.g.headless) { this.seenStage = st; this.seenBiome = this.biome.id; return; }
     if (this.seenBiome && this.biome.id !== this.seenBiome) {
+      this.startCaravan();
       this.g.rewards?.toast({ text: `Das Dorf zieht weiter: ${this.biome.name}`, sub: this.biome.text, color: '#ffd36a', life: 7 });
     } else if (this.seenStage >= 0 && st > this.seenStage) {
       const S = SURFACE_STAGES[st];
@@ -43,6 +52,86 @@ export class Surface {
     }
     this.seenStage = st;
     this.seenBiome = this.biome.id;
+  }
+
+  /** Farbtausch-Schlüssel für Bäume/Dächer im Dorf im aktuellen Biom (undefined = Original, z. B. im Tal). */
+  pal(part: keyof BiomeLook): string | undefined {
+    const id = this.biome.id, rules = BIOME_LOOKS[id]?.[part];
+    if (!rules?.length) return undefined;
+    const key = `biome_${id}_${part}`;
+    if (!this.pals.has(key)) { this.pals.add(key); registerRecolor(key, (r, g, b) => recolorPixel(rules, r, g, b)); }
+    return key;
+  }
+  private pals = new Set<string>();
+
+  // ---------------- Umzugs-Karawane (nach dem Kernbruch, nur Optik) ----------------
+  /** Sekunden seit Start der Karawane (−1 = keine unterwegs) */
+  caravanT = -1;
+  /** Karawane starten (Test: window.game.surface.startCaravan()) */
+  startCaravan() { if (!this.g.headless) this.caravanT = 0; }
+
+  /** Vor den Gebäuden: Karawane zieht von links ins Dorf, hält an, die Leute packen aus und verteilen sich. Boden = 0. */
+  /** Weg der Karawane: Start weit links außerhalb, Halt links vom Schacht im Dorf. */
+  private caravanPath() {
+    const g = this.g, cx = (g.field.shaftX0 + g.field.shaftX1) / 2, half = Math.max(120, g.villageHalf);
+    return { stop: cx - half * 0.45, start: cx - half - 340, speed: 22 };
+  }
+  private caravanArrive() { const p = this.caravanPath(); return (p.stop - p.start) / p.speed; }
+  private caravanArrived() {
+    const g = this.g;
+    if (g.headless) return;
+    g.rewards?.toast({ text: 'Die Karawane ist angekommen', sub: `Willkommen im ${this.biome.name}!`, color: '#ffd36a', life: 4 });
+    const { stop } = this.caravanPath();
+    for (let i = 0; i < 6; i++) g.sparkle(stop - i * 30, GROUND_Y - 10, 6);
+  }
+
+  renderFront(ctx: CanvasRenderingContext2D) {
+    if (this.caravanT < 0) return;
+    const T = this.caravanT, g = this.g, t = g.time;
+    const { start, speed } = this.caravanPath();
+    const arrive = this.caravanArrive();
+    const head = start + Math.min(T, arrive) * speed;
+    const moving = T < arrive;
+    const fade = Math.min(1, (CARAVAN_TIME - T) / 3);
+    // Reihenfolge von vorne nach hinten: Fahnenträger, Fohlen + Planwagen, Leute, Handkarren, Krümel
+    const walk = (dx: number) => head - dx;
+    const bob = (i: number) => moving ? Math.round(Math.abs(Math.sin(t * 8 + i)) * 1) : 0;
+    ctx.globalAlpha = fade;
+    // Fahnenträger mit Biom-Fahne
+    const fx = walk(0);
+    if (hasSheet('villager')) drawSprite(ctx, 'villager', moving ? 'walk' : 'idle', t, fx, -6 - bob(0), { alpha: fade });
+    ctx.fillStyle = '#d8c8e8'; ctx.fillRect(Math.round(fx + 3), -24 - bob(0), 1, 16);
+    const wave = Math.round(Math.sin(t * 6) * 1);
+    ctx.fillStyle = this.biome.grass[2]; ctx.fillRect(Math.round(fx + 4), -24 - bob(0) + wave, 6, 2);
+    ctx.fillStyle = this.biome.grass[1]; ctx.fillRect(Math.round(fx + 4), -22 - bob(0) + wave, 5, 2);
+    // Fohlen zieht den Planwagen
+    const hx = walk(22);
+    if (hasSheet('animal') && hasAnim('animal', 'fohlen_walk')) drawSprite(ctx, 'animal', moving ? 'fohlen_walk' : 'fohlen_idle', t, hx, -9, { alpha: fade });
+    if (hasSheet('caravan')) drawSprite(ctx, 'caravan', 'wagon', moving ? t : 0, walk(50), -12, { alpha: fade });
+    // Leute neben dem Wagen
+    const people = ['walk_b', 'walk_c', 'walk'];
+    for (let i = 0; i < people.length; i++) {
+      const px = walk(82 + i * 16);
+      const anim = moving ? people[i] : people[i].replace('walk', 'idle');
+      if (hasSheet('villager')) drawSprite(ctx, 'villager', anim, t + i, px, -6 - bob(i + 1), { alpha: fade });
+    }
+    if (hasSheet('caravan')) drawSprite(ctx, 'caravan', 'cart', moving ? t : 0, walk(140), -12, { alpha: fade });
+    // ein paar Krümel hüpfen hinterher
+    for (let i = 0; i < 3; i++) {
+      const kx = walk(166 + i * 14);
+      if (hasSheet('krumel')) drawSprite(ctx, 'krumel', moving ? 'walk' : 'cheer', t + i * 0.3, kx, -8 - (moving ? 0 : Math.round(Math.abs(Math.sin(t * 5 + i)) * 2)), { alpha: fade });
+    }
+    ctx.globalAlpha = 1;
+    // Staubwölkchen hinter den Rädern
+    if (moving && FX.level !== 'low') {
+      ctx.fillStyle = 'rgba(200,180,160,0.35)';
+      for (let i = 0; i < 6; i++) {
+        const u = (t * 1.5 + i / 6) % 1, bx = walk(i < 3 ? 62 : 146) - u * 14 - (i % 3) * 3;
+        ctx.globalAlpha = fade * (1 - u);
+        ctx.fillRect(Math.round(bx), Math.round(-2 - u * 5), 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   /** Berge, ferne Siedlung, Wald und Dorf-Hintergrund. ctx ist schon um GROUND_Y verschoben (Boden = 0). */

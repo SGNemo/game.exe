@@ -80430,6 +80430,28 @@
           "fps": 4
         }
       }
+    },
+    "caravan": {
+      "file": "sprites/caravan.png",
+      "frameW": 40,
+      "frameH": 24,
+      "frames": 4,
+      "animations": {
+        "wagon": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 4
+        },
+        "cart": {
+          "frames": [
+            2,
+            3
+          ],
+          "fps": 4
+        }
+      }
     }
   },
   "workers": {

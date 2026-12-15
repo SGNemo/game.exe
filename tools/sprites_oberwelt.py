@@ -617,6 +617,71 @@ def sky_extra():
     return strip(frames), anims
 
 
+def caravan():
+    """Umzugs-Karawane nach dem Kernbruch: Planwagen (vom Fohlen gezogen) und Handkarren mit Hausrat. 40x24."""
+    OUT, WOOD, WOOD_HI, WOOD_DK = "#120c1c", "#7a4a2a", "#a87040", "#4a2c22"
+    CLOTH, CLOTH_HI, CLOTH_DK = "#e8dcc8", "#fff4e0", "#b8a890"
+    frames, anims = [], {}
+
+    def wheel(img, cx, cy, f):
+        for a in range(0, 360, 10):
+            r = math.radians(a)
+            px(img, round(cx + 4 * math.cos(r)), round(cy + 4 * math.sin(r)), OUT)
+        for a in range(0, 360, 12):
+            r = math.radians(a)
+            px(img, round(cx + 3 * math.cos(r)), round(cy + 3 * math.sin(r)), WOOD)
+        for k in range(4):
+            r = math.radians(k * 45 + f * 22.5)
+            for d in (1, 2):
+                px(img, round(cx + d * math.cos(r)), round(cy + d * math.sin(r)), WOOD_HI)
+                px(img, round(cx - d * math.cos(r)), round(cy - d * math.sin(r)), WOOD_HI)
+        px(img, cx, cy, "#d8c8e8")
+
+    # Planwagen
+    for f in range(2):
+        img = blank(40, 24)
+        for x in range(6, 35):  # Wagenkasten
+            for y in range(13, 18):
+                px(img, x, y, OUT if y in (13, 17) or x in (6, 34) else (WOOD_HI if y == 14 else WOOD if (x // 4) % 2 else WOOD_DK))
+        for x in range(8, 33):  # Plane als Bogen
+            dx = (x - 20) / 13
+            top = round(4 + 5 * dx * dx)
+            for y in range(top, 13):
+                c = OUT if y == top else (CLOTH_HI if y == top + 1 else CLOTH_DK if x % 6 == 0 else CLOTH)
+                px(img, x, y, c)
+        for y in range(6, 13):  # Öffnung hinten (dunkel) mit warmem Licht
+            px(img, 9, y, OUT); px(img, 10, y, "#3a2440")
+        px(img, 10, 10, "#ffb45a"); px(img, 10, 11, "#ffd890")
+        for x in range(34, 39):  # Deichsel
+            px(img, x, 15, WOOD_DK)
+        px(img, 5, 12, "#5a3a2c"); px(img, 5, 13, "#ffd36a" if f == 0 else "#ffb45a")  # Laterne hinten
+        wheel(img, 12, 19, f); wheel(img, 28, 19, f)
+        frames.append(img)
+    anims["wagon"] = {"frames": [0, 1], "fps": 4}
+    # Handkarren mit Kisten, Fass und Topfpflanze
+    for f in range(2):
+        img = blank(40, 24)
+        for x in range(12, 30):
+            for y in range(16, 19):
+                px(img, x, y, OUT if y == 18 or x in (12, 29) else WOOD)
+        for x in range(29, 36):
+            px(img, x, 15 - (x - 29) // 3, WOOD_DK)
+        for x in range(13, 20):  # Kiste
+            for y in range(10, 16):
+                px(img, x, y, OUT if x in (13, 19) or y in (10, 15) else ("#b08850" if (x + y) % 5 else "#8a6a3a"))
+        for x in range(21, 27):  # Fass
+            for y in range(9, 16):
+                px(img, x, y, OUT if x in (21, 26) or y == 9 else ("#6a4a32" if y in (11, 14) else "#8a5a3a"))
+        px(img, 16, 8, "#3e7a3a"); px(img, 15, 7, "#6fc98a"); px(img, 17, 7, "#6fc98a"); px(img, 16, 6, "#ff9ad0")  # Pflanze
+        for y in range(5, 10):
+            px(img, 24, y, "#d8c8e8")  # kleine Fahne
+        px(img, 25, 5, "#ffd36a"); px(img, 26, 5, "#ffd36a"); px(img, 25, 6, "#ffb14a")
+        wheel(img, 20, 19, f)
+        frames.append(img)
+    anims["cart"] = {"frames": [2, 3], "fps": 4}
+    return strip(frames), anims
+
+
 def add_oberwelt(sheets):
     builders = {"herbst": (far_herbst, near_herbst), "winter": (far_winter, near_winter), "wueste": (far_wueste, near_wueste),
                 "kueste": (far_kueste, near_kueste), "kristall": (far_kristall, near_kristall)}
@@ -636,3 +701,5 @@ def add_oberwelt(sheets):
     sheets["surface_deco"] = (strip(frames), 16, 16, anims)
     img, anims = sky_extra()
     sheets["sky_extra"] = (img, 32, 32, {k: v for k, v in anims.items()})
+    img, anims = caravan()
+    sheets["caravan"] = (img, 40, 24, anims)
