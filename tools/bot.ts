@@ -330,6 +330,7 @@ const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt
 
 // ---------- Klumpen-Messung (CLUMP=1): wie dicht arbeiten die Krümel beieinander? ----------
 const CLUMP = !!process.env.CLUMP;
+let kcountNext = 0;
 let clumpNext = 600;
 const stackKinds: Record<string, number> = {};
 const clump = { stack: 0, n: 0, near: 0, crowded: 0, same: 0, spread: 0, samples: 0, workers: 0, faces: 0 };
@@ -382,6 +383,7 @@ try {
     g.update(DT);
     t += DT;
     if (CLUMP && t >= clumpNext) { clumpNext = t + 30; sampleClump(); }
+    if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
     if (!away) activeT += DT;
     const cps = away ? 0 : strat.clicks(t);
     if (cps > 0) {

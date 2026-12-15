@@ -2,6 +2,8 @@
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
+import { outlined } from './label';
+import { mergeSize, splitWeights, mergeColor } from '../data/merge';
 import { relicLevel, rollRelic } from '../data/treasure';
 import { Heroes } from './heroes';
 import { fmt } from '../format';
@@ -98,7 +100,6 @@ const VOICE: Record<KKind, number> = {
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
 const TRAITS: Trait[] = ['', '', '', '', 'fleissig', 'flink', 'stark', 'traeumer', 'mutig', 'gierig'];
 const TRAIT_NAME: Record<Trait, string> = { '': '', fleissig: 'fleißig', flink: 'flink', stark: 'stark', traeumer: 'verträumt', mutig: 'mutig', gierig: 'gierig' };
-const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 
 const ENV_W = 150;
@@ -630,20 +631,22 @@ export class Game {
       ['kristall', this.st.kristall], ['glut', this.st.glut], ['lanze', this.st.lanze], ['stern', this.st.stern], ['schatten', this.st.schatten],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
-    const factor = total > MAX_VISUAL_KRUMEL ? MAX_VISUAL_KRUMEL / total : 1;
+    // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
+    const before = this.mergeN;
+    const size = this.mergeN = mergeSize(total, this.mergeN);
     for (const [kind, n] of want) {
-      const visual = n === 0 ? 0 : Math.max(1, Math.round(n * factor));
-      const weight = visual ? n / visual : 1;
+      const weights = splitWeights(n, size), visual = weights.length;
       const mine = this.krumel.filter(k => k.kind === kind);
       while (mine.length > visual) {
         const k = mine.pop()!;
+        if (size > before && this.time > 1) this.mergeFx(k, mine, size);
         if (k.house >= 0 && this.houses[k.house]) this.houses[k.house].used--;
         this.krumel.splice(this.krumel.indexOf(k), 1);
       }
       while (mine.length < visual) {
         const shiny = rnd() < this.st.shinyChance;
         const k: Krumel = {
-          kind, weight, shiny, x: (rnd() - 0.5) * 120, y: GROUND_Y - 8, vx: 0, vy: 0,
+          kind, weight: 1, shiny, x: (rnd() - 0.5) * 120, y: GROUND_Y - 8, vx: 0, vy: 0,
           target: -1, tx: 0, ty: 0, sx: 0, sy: -1, mining: false, t: 0, zapT: 1 + rnd() * 3,
           phase: rnd() * 10, bite: 0, hop: 0, hits: 0,
           path: [], pi: 0, rest: 0, restMax: 0, energy: 30 + rnd() * 40, mode: 'work', house: -1, rested: 0, warm: 0, biteN: 0, vari: Math.floor(rnd() * 3), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1, hardLimit: Infinity, retryT: 0,
@@ -660,8 +663,22 @@ export class Game {
         if (shiny && this.time > 5) noteMoment(this.s, 'shiny', `Shiny-${KIND_NAME[kind]} ${this.nameOf(k)} kam dazu`, 25, '#ffe9a0');
         mine.push(k);
       }
-      for (const k of mine) k.weight = weight;
+      mine.forEach((k, i) => { k.weight = weights[i]; });
     }
+    if (size > before && before > 0 && this.time > 1 && !this.headless) {
+      this.rewards.toast({ text: `Krümel-Bündel: je ${size} in 1`, sub: 'Gleiche Stärke, weniger Gewusel', color: mergeColor(size), icon: 'feat' });
+    }
+  }
+  /** Bündel-Größe gerade (1 = jeder Krümel einzeln). */
+  mergeN = 0;
+  /** Ein Krümel geht in einem anderen seiner Art auf: kleiner Funkenstrich zum Partner. */
+  private mergeFx(k: Krumel, rest: Krumel[], size: number) {
+    if (this.headless || !rest.length) return;
+    const o = rest[Math.floor(rnd() * rest.length)];
+    this.bolts.push({ x1: k.x, y1: k.y - 4, x2: o.x, y2: o.y - 4, life: 0.35, color: '255,233,160', straight: true, w: 1 });
+    this.sparkle(k.x, k.y - 4, 4);
+    o.party = Math.max(o.party, 0.8);
+    if (this.inView(o.x, o.y, 24)) this.float(o.x, o.y - 14, `×${size}`, mergeColor(size), 7);
   }
 
   exposed(): number[] {
@@ -1354,9 +1371,10 @@ export class Game {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
       * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor;
   }
-  /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“). */
+  /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“).
+   *  Je einzelnem Krümel, nicht je Bündel: ein Bündel schafft keine härteren Blöcke als seine Krümel einzeln. */
   private reachPower(k: Krumel) {
-    return this.power(k) / this.afkFactor;
+    return this.power(k) / this.afkFactor / Math.max(1, k.weight);
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -2839,6 +2857,13 @@ export class Game {
         ctx.fillRect(k.x - 4, floorY - 1, 8, 1);
         ctx.fillStyle = 'rgba(4,1,10,0.22)';
         ctx.fillRect(k.x - 5, floorY, 10, 1);
+        if (k.weight > 1) {
+          // Bündel: farbiger Ring unter den Füßen (Farbe = Größe), so sieht man auch weit draußen, dass er mehrere zählt
+          ctx.globalAlpha = 0.75;
+          ctx.fillStyle = mergeColor(k.weight);
+          ctx.fillRect(k.x - 6, floorY, 2, 1); ctx.fillRect(k.x + 4, floorY, 2, 1); ctx.fillRect(k.x - 4, floorY + 1, 8, 1);
+          ctx.globalAlpha = 1;
+        }
         const stepN = Math.floor(k.hop * 2);
         if (moving && !k.mining && stepN !== k.stepN && this.zoom > 1.5 && this.parts.length < FX.cap * 0.6)
           this.parts.push({ k: 'smoke', x: k.x - Math.sign(k.vx) * 3, y: floorY - 1, vx: -Math.sign(k.vx) * 7, vy: -5, life: 0.32, max: 0.32, color: 'rgba(214,196,176,', size: 1.5, grav: 0 });
@@ -2884,6 +2909,13 @@ export class Game {
         drawSprite(ctx, name, va, t + k.phase, 0, -fh / 2, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
+      if (k.weight > 1 && this.zoom >= 2 && k.stare <= 0) {
+        // Bündel-Zahl über dem Kopf (nur nah dran, sonst reicht der Ring)
+        ctx.font = '6px Tiny5, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = mergeColor(k.weight);
+        outlined(ctx, `×${k.weight}`, k.x + 7, dy - fh / 2 + 3, 1.4);
+      }
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
