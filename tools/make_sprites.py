@@ -154,6 +154,10 @@ PALETTE = {
     "near_hi": "#2e2452",
 }
 
+# Sheets, die das Spiel erst bei Bedarf lädt (z. B. Skins anderer Arten)
+LAZY = set()
+
+
 def rgba(name):
     h = PALETTE[name].lstrip("#")
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
@@ -1773,6 +1777,7 @@ def main():
     import sprites_round5  # Grafik-Review Teil 2: Plinko-Rahmen, Trichter, Kugeln der Zonen-Erze
     import sprites_round6  # Grafik-Review Teil 2: Himmel (Mond, Sonne, Wolken), schmale Leiter und Bruecke
     import sprites_round7  # Runde 5: Seil-Klettern, Block-Varianten, Tiergarten, Expedition, Gem-Skins, Block-Arten
+    import sprites_round8  # Runde 6: Skins für alle Arten, Höhlen-Wunder, Expedition 2, Bosse, Tiergarten 2, Dorfleben
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1830,6 +1835,7 @@ def main():
     sprites_round5.add_round5(sheets)
     sprites_round6.add_round6(sheets)
     sprites_round7.add_round7(sheets)
+    sprites_round8.add_round8(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
@@ -1837,6 +1843,8 @@ def main():
         img.save(os.path.join(OUT, f"{name}.png"))
         manifest["sprites"][name] = {"file": f"sprites/{name}.png", "frameW": fw, "frameH": fh,
                                      "frames": img.width // fw, "animations": anims}
+        if name in LAZY:
+            manifest["sprites"][name]["lazy"] = True  # lädt das Spiel erst bei Bedarf (ensureSheet)
     with open(os.path.join(ROOT, "sprites.json"), "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")

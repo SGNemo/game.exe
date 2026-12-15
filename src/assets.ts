@@ -272,6 +272,7 @@ export async function loadAssets(): Promise<string[]> {
   for (const [name, raw] of Object.entries(meta)) {
     const m = raw as Record<string, unknown> | undefined;
     if (DEFS[name] || optional[name] || !m || typeof m !== 'object') continue;
+    if (m.lazy) { lazyMeta[name] = m; continue; } // erst bei Bedarf laden (ensureSheet)
     const fw = Number(m.frameW) || 16, fh = Number(m.frameH) || 16;
     optional[name] = opt(typeof m.file === 'string' ? m.file : name + '.png', fw, fh, 'idle');
   }
@@ -287,6 +288,24 @@ export async function loadAssets(): Promise<string[]> {
     loaded.push(file);
   }));
   return loaded;
+}
+
+// Sheets, die erst bei Bedarf geladen werden (z. B. Gem-Skins der anderen Krümel-Arten)
+const lazyMeta: Record<string, Record<string, unknown>> = {};
+const lazyLoading = new Set<string>();
+/** Lädt ein "lazy"-Sheet im Hintergrund nach. Bis es da ist, gibt hasSheet() false zurück. */
+export function ensureSheet(name: string): boolean {
+  if (sheets[name]?.custom) return true;
+  const m = lazyMeta[name];
+  if (!m || lazyLoading.has(name)) return false;
+  lazyLoading.add(name);
+  const file = String(m.file ?? name + '.png').replace(/^sprites\//, '');
+  void fetchImage(bust(`./sprites/${file}`)).then(img => {
+    if (!img) return;
+    const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16;
+    sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / frameW)), custom: true };
+  });
+  return false;
 }
 
 const tintCache = new Map<string, HTMLCanvasElement>();
