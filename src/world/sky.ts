@@ -85,7 +85,7 @@ export class Sky {
       // Runde 10: anfangs nur wenige Sterne, ab Stufe 3 alle
       const n = Math.round((FX.level === 'low' ? 40 : FX.level === 'high' ? 120 : 80) * (sf ? 0.35 + 0.65 * Math.min(1, sf.level / 3) : 1));
       const px = Math.max(1, Math.round(Math.max(3, g.zoom)) / g.zoom); // mindestens drei Bildschirm-Pixel groß
-      const high = Math.max(SKY_H, GROUND_Y - top) - 20; // Sterne bis zum oberen Bildrand
+      const high = SKY_H - 20; // Runde 12: darüber übernimmt der Sternenhimmel (cosmos.ts)
       const span = Math.max(900, w + 200);
       for (let i = 0; i < n; i++) {
         // auf ganze Bildschirm-Pixel legen, sonst verschwimmen die kleinen Punkte

@@ -22,6 +22,7 @@ import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, oreAt, ZONE_NOISE
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
+import { COSMOS_H, Cosmos } from './cosmos';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
@@ -231,6 +232,8 @@ export class Game {
   balls: Ball[] = [];
   art = new BoardArt(this);
   sky = new Sky(this);
+  /** Runde 12: Sternenhimmel über dem Himmel (Sternenbilder, Planeten) */
+  cosmos = new Cosmos(this);
   /** Gemütliche Atmosphäre: Licht-Ebene, Farbstimmung, Umgebungs-Geräusche, Rastplätze (Runde 9) */
   ambience = new Ambience(this);
   /** Runde 10: Oberwelt-Stufen und -Biome (world/surface.ts) */
@@ -495,7 +498,9 @@ export class Game {
   private looseBounds() {
     const b = this.bounds();
     const mx = (this.viewW / this.zoom) * CAM_FREE, my = (this.viewH / this.zoom) * CAM_FREE;
-    return { x0: b.x0 - mx, x1: b.x1 + mx, y0: b.y0 - my * 1.5, y1: b.y1 + my };
+    // Runde 12: mit offenem Sternenhimmel darf man weit nach oben ins All schauen
+    const space = this.cosmos.open ? COSMOS_H + 140 : 0;
+    return { x0: b.x0 - mx, x1: b.x1 + mx, y0: b.y0 - my * 1.5 - space, y1: b.y1 + my };
   }
   fitZoom() {
     const b = this.bounds();
@@ -623,6 +628,12 @@ export class Game {
   /** Runde 12b: Kamera gleitet zu einem Punkt (Zoom bleibt, mindestens etwas nah). */
   lookAt(x: number, y: number) {
     this.camGoal = { x, y, z: Math.max(this.userZoom, 2) };
+    this.idleT = -6;
+  }
+  /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
+  lookSky() {
+    const [x, y] = this.cosmos.viewPoint();
+    this.camGoal = { x, y, z: Math.max(1.1, Math.min(this.userZoom, 1.6)) };
     this.idleT = -6;
   }
   /** „Ganze Szene“: fährt zur Mitte der Spielwelt und zeigt alles. */
@@ -2361,6 +2372,7 @@ export class Game {
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
     if (this.curios.click(x, y)) { this.userActed(); return true; }
+    if (this.cosmos.click(x, y)) { this.userActed(); return true; }
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
@@ -2750,6 +2762,7 @@ export class Game {
     this.blocks.update(dt);
     this.zoo.update(dt);
     this.curios.update(dt);
+    this.cosmos.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
@@ -3497,6 +3510,7 @@ export class Game {
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
+    for (const [x, y, r, a] of this.cosmos.lights) light(x, y, r, a);
     for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
@@ -3609,6 +3623,7 @@ export class Game {
     const hw = this.viewW / this.zoom, x0 = this.camX - hw, x1 = this.camX + hw;
     this.layoutEnv();
     this.sky.render(ctx);
+    this.cosmos.render(ctx);
     this.weather.renderBack(ctx);
     this.villageFx.renderBack(ctx);
     ctx.save();

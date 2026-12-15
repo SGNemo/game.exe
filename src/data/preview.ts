@@ -5,6 +5,7 @@ import { canKernbruch, kernDepth } from './progress';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
 import { BAUEN_DEPTH, BRETT_BALLS, DAILY_DEPTH, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { COSMOS_DEPTH } from './cosmos';
 
 const depth = (s: GameState) => s.totals.maxDepth || 0;
 const lvlOf = (s: GameState) => s.xp?.lvl ?? 1;
@@ -37,6 +38,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   monster: () => ({ text: 'irgendwo da unten regt sich etwas …', prog: 0 }),
   schaetze: byDepth(15),
   daily: byDepth(DAILY_DEPTH),
+  sterne: byDepth(COSMOS_DEPTH),
   chal: s => ({ text: 'nach dem ersten Kernbruch', prog: Math.min(1, (s.run?.maxDepth || 0) / Math.max(1, kernDepth(s))) }),
   powerups: byDepth(20),
   shiny: byDepth(25),
