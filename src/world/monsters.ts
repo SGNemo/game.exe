@@ -763,9 +763,13 @@ export class Monsters {
     const half = GRAVEYARD_W / 2;
     // Boden: etwas dunkleres Gras
     r(x - half, -2, GRAVEYARD_W, 2, '#2c4a36');
+    // Runde 11 (Polish): ganzer Hintergrund als ein Bild (Weide, Mauer, Zaun, Torbogen, Gruft, Rabe)
+    const bg = hasSheet('friedhof_bg');
+    if (bg) drawSprite(ctx, 'friedhof_bg', 'idle', t + x * 0.1, x, -22);
     // Trauerweide links
     const props = hasSheet('friedhof_props');
-    if (props) drawSprite(ctx, 'friedhof_props', 'willow', 0, x - half + 6, -10, { scale: 1.5 });
+    if (bg) { /* schon im Hintergrund */ }
+    else if (props) drawSprite(ctx, 'friedhof_props', 'willow', 0, x - half + 6, -10, { scale: 1.5 });
     else {
       r(x - half + 4, -26, 3, 24, '#5a3a2a');
       for (let i = 0; i < 7; i++) {
@@ -775,7 +779,8 @@ export class Monsters {
       r(x - half - 2, -32, 16, 5, '#5aa06a');
     }
     // Zaun und Tor
-    if (props) {
+    if (bg) { /* Zaun und Tor im Hintergrund */ }
+    else if (props) {
       for (let fx = x - half + 18; fx <= x + half - 6; fx += 16) if (Math.abs(fx - (x + 6)) >= 10) drawSprite(ctx, 'friedhof_props', 'fence', 0, fx, -10);
       drawSprite(ctx, 'friedhof_props', 'gate', 0, x + 6, -10);
     } else for (let fx = x - half + 10; fx <= x + half; fx += 6) {
@@ -783,7 +788,7 @@ export class Monsters {
       r(fx, -9, 2, 9, '#4a3a5a');
       r(fx, -10, 2, 1, '#6a5a7a');
     }
-    if (!props) {
+    if (!props && !bg) {
       r(x - half + 10, -7, GRAVEYARD_W - 10, 1, '#4a3a5a');
       r(x - half + 10, -3, GRAVEYARD_W - 10, 1, '#4a3a5a');
       r(x + 1, -14, 1, 14, '#6a5a7a'); r(x + 11, -14, 1, 14, '#6a5a7a');

@@ -276,3 +276,14 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | env_detail | 48×40 | tavern, smithy, stall, campfire, well, library, storehouse, bakery, windmill (Flügel im Bild), bank, cardshop, observatory, belltower, belltower_ring – je 4 Bilder, unten bündig, gezeichnet bei y = -20 |
 | env_small | 24×32 | lamp (flackert), bench, sign, fence, barrel, crate – Dorf-Deko, gezeichnet bei y = -16 |
 | house_parts2 | 32×16 | house_base/mid/roof_<a–h> (+ _dark): detailreichere Wohnhäuser, gleiche Namen wie house_parts |
+
+## Runde 11 Polish: Dorf weiter verschönern (`tools/sprites_dorf2.py`, Vorschau: `python3 tools/sprites_dorf2.py` -> /tmp/dorf2_*.png)
+
+Nur Optik; die alten Fassungen bleiben als Rückfall. Laub der Bäume nur in `leaf*`/`blossom*`-Farbtönen, damit die Biom-Umfärbung greift.
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| env_tree | 40×48 | tree_0..2, tree_round_0..2, tree_blossom_0..2 – je 4 Bilder Wiegen, Variante fest je Platz (`village.drawTree`), gezeichnet bei y = -24 |
+| friedhof_bg | 80×44 | idle: Hintergrund des Friedhofs (Weide, Mauer, Zaun, Torbogen, Gruft, Rabe), gezeichnet bei y = -22 |
+| zoo_bg | 136×48 | idle: Hintergrund des Tiergartens (Stall, Zaun, Torbogen ohne Schrift, Hundehütte, Vogelhaus, Baum, Pumpe), gezeichnet bei y = -24 |
+| env_spot | 32×48 | woodpile, garden_patch, notice_board, notice_board_fest, maypole, signpost – gezeichnet bei y = -24 (Scheite und Maibaum-Bänder macht der Code) |
