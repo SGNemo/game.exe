@@ -1,7 +1,7 @@
 // Seltene „Wunder“ im Hintergrund der Höhlen: Riesen-Skelett, versunkenes Schiff, schlafender Drache …
 // Sie liegen fest an einer Tiefe (gleich in jedem Lauf), hinter den Blöcken, und tauchen beim Graben langsam auf.
 // Wer eins zum ersten Mal freilegt, bekommt eine Meldung und einen kleinen Erz-Fund.
-// Bild: Sprite `wonder_<id>` (Sheet `wonder`), sonst ein im Code gemaltes Pixel-Bild.
+// Bild: Sprite `wonder_<id>` bzw. `wonder_<id>_gold` (Sheet `wonder`, tools/sprites_wunder.py), sonst ein im Code gemaltes Pixel-Bild.
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BLOCK } from './field';
@@ -339,15 +339,27 @@ function paint(id: string, frame: number): Painter {
 /** Bild-Nummer der kleinen Bewegung (Atmen, Schwanz, Zahnräder, Blinzeln). */
 export function wonderFrame(id: string, t: number): number {
   switch (id) {
+    case 'skelett': return t % 3.1 < 0.5 ? 1 : 0;
+    case 'wurzel': return Math.floor(t / 1.4) % 2;
+    case 'golem': return Math.floor(t / 2.2) % 2;
+    case 'tor': return Math.floor(t / 0.35) % 4;
     case 'drache': return Math.floor(t / 1.6) % 2;
     case 'schiff': return Math.floor(t / 2) % 2;
     case 'wal': return Math.floor(t / 1.8) % 2;
     case 'pilzwald': return Math.floor(t / 1.2) % 2;
+    case 'stadt': return Math.floor(t / 1.7) % 2;
     case 'stern': return Math.floor(t / 0.45) % 2;
     case 'uhrwerk': return Math.floor(t / 0.3) % 8;
+    case 'schildkroete': return Math.floor(t / 2.5) % 2;
     case 'waechter': return t % 7 < 0.22 ? 1 : 0;
     default: return 0;
   }
+}
+
+/** Sprite-Name (Sheet `wonder`, Runde 12: alle 13 Arten, auch golden) oder null, wenn das Bild fehlt. */
+export function wonderAnim(id: string, gold: boolean): string | null {
+  const a = `wonder_${id}${gold ? '_gold' : ''}`;
+  return hasSheet('wonder') && hasAnim('wonder', a) ? a : null;
 }
 
 const cache = new Map<string, HTMLCanvasElement>();
@@ -452,13 +464,11 @@ export class Wonders {
     const [vx0, vy0] = g.toWorld(0, 0), [vx1, vy1] = g.toWorld(g.viewW, g.viewH);
     for (const { p, x, y } of this.placed()) {
       if (x + WONDER_W / 2 < vx0 || x - WONDER_W / 2 > vx1 || y + WONDER_H / 2 < vy0 || y - WONDER_H / 2 > vy1) continue;
-      const anim = `wonder_${p.def.id}`;
+      const anim = wonderAnim(p.def.id, p.gold);
       const frame = wonderFrame(p.def.id, t);
       ctx.save();
-      // goldene Wunder immer als gemaltes Bild in Gold (Sprites gibt es nur in normal)
-      const own = !p.gold && hasSheet('wonder') && hasAnim('wonder', anim);
-      ctx.globalAlpha = own ? 0.75 : p.gold ? 0.8 : 0.62;
-      if (own) drawSprite(ctx, 'wonder', anim, t, x, y);
+      ctx.globalAlpha = anim ? (p.gold ? 0.85 : 0.75) : p.gold ? 0.8 : 0.62;
+      if (anim) drawSprite(ctx, 'wonder', anim, t, x, y, { frame });
       else { const img = wonderImage(p.def.id, frame, p.gold); if (img) ctx.drawImage(img, Math.round(x - WONDER_W / 2), Math.round(y - WONDER_H / 2)); }
       ctx.restore();
       if (p.gold) {
@@ -485,7 +495,7 @@ export class Wonders {
         ctx.textAlign = 'center';
         for (let n = 0; n < 3; n++) {
           const k = (t * 0.35 + n / 3) % 1;
-          const zx = x - WONDER_W / 2 + (p.def.id === 'drache' ? 18 : 80) + k * 14 + Math.sin(k * 6 + n) * 2, zy = y - WONDER_H / 2 + (p.def.id === 'drache' ? 66 : 12) - k * 26;
+          const zx = x - WONDER_W / 2 + (p.def.id === 'drache' ? 30 : 80) + k * 14 + Math.sin(k * 6 + n) * 2, zy = y - WONDER_H / 2 + (p.def.id === 'drache' ? 58 : 8) - k * 26;
           ctx.fillStyle = `rgba(220,210,255,${0.6 * Math.sin(k * Math.PI)})`;
           ctx.fillText('z', zx, zy);
         }

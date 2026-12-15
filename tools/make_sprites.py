@@ -1791,6 +1791,8 @@ def main():
     import sprites_grand  # Runde 12: große Funktionsgebäude (env_grand 64x56)
     import sprites_round16  # Runde 11 Grafik: Nagel-Arten, Plinko-Spaß, Regenbogen-Pack
     import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
+    import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
+    import sprites_fels  # Runde 12 Grafik: Gestein und Erze je Zone neu, Erz passend zum Fels (ore_rock)
     import sprites_round18  # Flatter-Flügel statt Höhlen-Seile, mehr Ruhe-Animationen (Krümel, Helden, Tiere)
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
@@ -1864,6 +1866,9 @@ def main():
     sprites_round16.add_round16(sheets)
     sprites_round17.add_round17(sheets)
     sprites_round18.add_round18(sheets)
+    sprites_wunder.add_wonders(sheets)
+    sprites_wunder.add_goals(sheets)
+    sprites_fels.add_fels(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
