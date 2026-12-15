@@ -353,6 +353,7 @@ try {
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
       checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
       if (away) { next = t + 60; checkNumbers(); trackStall(); track(); continue; }
+      g.markActive(); // Runde 9: Reinschauen = Eingabe (dazwischen trödeln die Krümel, wenn es länger als AFK_AFTER dauert)
       let hint = stuckHint(s, g.st, g.stallInfo());
       if (strat.drop) g.dropAll();
       // Runde 7: Rubbellose aufrubbeln (wer Packs öffnet, rubbelt auch); Zocker verdoppeln immer

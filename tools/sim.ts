@@ -79,6 +79,7 @@ const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt
 const t0 = Date.now();
 while (t < hours * 3600) {
   g.update(DT);
+  g.afkT = 0; // die Simulation schaut immer zu
   t += DT;
   // aktiver Start: in den ersten 10 Minuten klickt man ab und zu (1 Klick/s)
   if (t >= next) {

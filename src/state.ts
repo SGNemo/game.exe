@@ -255,7 +255,7 @@ export const RAIN_MIN_SEC = 300;
 /** Eine Regen-Kugel je so viele Sekunden weg, höchstens RAIN_MAX Kugeln. */
 export const RAIN_EVERY = 30, RAIN_MAX = 240;
 /** Der Regen ist zusätzlich so viel wert wie dieser Anteil des Offline-Erzes (das Nagelbrett vervielfacht ihn noch). */
-export const RAIN_SHARE = 0.25;
+export const RAIN_SHARE = 0.15;
 
 /** Offline-Fortschritt: Erz und Splitter nach letztem Tempo, gekappt und mit Effizienz. */
 export function computeOffline(s: GameState, now: number, capHours: number, efficiency: number): OfflineResult {

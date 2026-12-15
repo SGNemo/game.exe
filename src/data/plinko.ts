@@ -99,6 +99,12 @@ export const springValue = (l: number) => 1 + 0.5 * l;
 export const SPRING_STALL_SEC = 90;
 export const SPRING_STALL_BOOST = 4;
 
+/**
+ * Runde 9 (Wunsch der Person: "60 Kugeln am Anfang zu viel, 1 Kugel mehr Impact"): so viele abgebaute Blöcke
+ * ergeben zusammen EINE Kugel mit ihrem gemeinsamen Wert. Weniger Kugeln, jede zählt mehr.
+ */
+export const BALL_BUNDLE = 3;
+
 /** Kugel-Trichter: Abstand zwischen zwei automatischen Einwürfen. */
 export const autoDropEvery = (l: number) => [0, 15, 9, 6, 4, 2.5, 1.5][Math.min(6, l)];
 
