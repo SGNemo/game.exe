@@ -546,7 +546,16 @@ export class Zoo {
     // Wiese, Teich, Futterkrippe
     r(x - half, -2, GARDEN_W, 2, '#3a7a4a');
     for (let k = 0; k < 14; k++) r(x - half + 3 + k * 6.5, -3 - (k % 3), 1, 2 + (k % 2), '#5ab06a');
-    if (hasAnim('zoo_props', 'fence')) {
+    const bg = hasAnim('zoo_bg', 'idle');
+    if (bg) {
+      // Runde 11 (Polish): Hintergrund als ein Bild (Stall, Zaun, Torbogen, Hundehütte, Vogelhaus, Baum, Pumpe)
+      drawSprite(ctx, 'zoo_bg', 'idle', t + x * 0.1, x, -24);
+      if (hasAnim('zoo_props', 'hay')) {
+        drawSprite(ctx, 'zoo_props', 'hay', 0, x - half + 12, -11);
+        drawSprite(ctx, 'zoo_props', 'trough', 0, x - half + 34, -11);
+        drawSprite(ctx, 'zoo_props', 'pond', 0, x + half - 20, -11);
+      }
+    } else if (hasAnim('zoo_props', 'fence')) {
       // Pixel-Sprites: Zaun hinten, Heu, Krippe, Teich (je 32x24, Unterkante = Boden)
       for (let fx = x - half + 16; fx <= x + half - 16; fx += 30) drawSprite(ctx, 'zoo_props', 'fence', 0, fx, -14, { alpha: 0.9 });
       drawSprite(ctx, 'zoo_props', 'hay', 0, x - half + 14, -11);
@@ -560,10 +569,12 @@ export class Zoo {
       r(x - half + 2, -8, GARDEN_W - 4, 1, '#b07a50');
       r(x - half + 2, -4, GARDEN_W - 4, 1, '#b07a50');
     }
-    // Schild
-    r(x - 1, -22, 2, 12, '#7a5a3a');
-    r(x - 13, -27, 26, 7, '#c89a6a');
-    r(x - 12, -26, 24, 5, '#e8c890');
+    // Schild (beim Hintergrund-Bild hängt es am Torbogen, hier nur die Schrift)
+    if (!bg) {
+      r(x - 1, -22, 2, 12, '#7a5a3a');
+      r(x - 13, -27, 26, 7, '#c89a6a');
+      r(x - 12, -26, 24, 5, '#e8c890');
+    }
     ctx.fillStyle = '#5a3a2a';
     ctx.font = '6px Silkscreen, monospace';
     ctx.textAlign = 'center';

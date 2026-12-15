@@ -440,6 +440,102 @@ export class Village {
     return true;
   }
 
+  /**
+   * Runde 11 (Polish): Plausch. Stehen zwei Bewohner ohne Arbeit nebeneinander, erzählen sie sich abwechselnd etwas:
+   * kleine Sprechblase mit Herz, Note, Münze, Stern, Blume oder Punkten. Nur Optik.
+   */
+  private drawChat(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const t = this.g.time;
+    const idle = this.villagers.filter(v => v.inside <= 0 && !v.asleep && !v.job && !v.courier && Math.abs(v.tx - v.x) < 1 && v.x > x0 - 10 && v.x < x1 + 10);
+    if (idle.length < 2) return;
+    idle.sort((a, b) => a.x - b.x);
+    for (let i = 0; i + 1 < idle.length; i++) {
+      const a = idle[i], b = idle[i + 1];
+      if (b.x - a.x > 14 || b.x - a.x < 3) continue;
+      const seed = hash01(Math.round(a.phase * 100) + Math.round(b.phase * 37));
+      const q = t / 2.6 + seed * 5, slot = Math.floor(q), f = q - slot;
+      if (f > 0.7) continue;
+      const who = slot % 2 ? a : b;
+      this.drawBubble(ctx, Math.round(who.x), -22 - Math.round(Math.sin(f * Math.PI) * 1), Math.floor(hash01(slot + seed * 13) * 6), Math.min(1, f * 8, (0.7 - f) * 8));
+      i++; // ein Bewohner plauscht nur mit einem Nachbarn
+    }
+  }
+
+  private drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, icon: number, a: number) {
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#1d1530'; ctx.fillRect(x - 5, y - 1, 11, 8); ctx.fillRect(x - 1, y + 7, 3, 1); ctx.fillRect(x, y + 8, 1, 1);
+    ctx.fillStyle = '#f6ecff'; ctx.fillRect(x - 4, y, 9, 6); ctx.fillRect(x, y + 6, 1, 1);
+    const P = (dx: number, dy: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + dy, 1, 1); };
+    if (icon === 0) { for (const [dx, dy] of [[-2, 1], [-1, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [-1, 3], [0, 3], [1, 3], [0, 4]]) P(dx, dy, '#ff4fb4'); }
+    else if (icon === 1) { for (const [dx, dy] of [[1, 1], [1, 2], [1, 3], [2, 1], [-1, 3], [0, 3], [-1, 4], [0, 4]]) P(dx, dy, '#7d3cd0'); }
+    else if (icon === 2) { for (const [dx, dy] of [[-1, 1], [0, 1], [1, 1], [-2, 2], [2, 2], [-2, 3], [2, 3], [-1, 4], [0, 4], [1, 4]]) P(dx, dy, '#d08a2a'); P(-1, 2, '#ffd04d'); P(0, 2, '#ffd04d'); P(1, 2, '#ffd04d'); P(-1, 3, '#ffd04d'); P(0, 3, '#ffd04d'); P(1, 3, '#ffd04d'); }
+    else if (icon === 3) { for (const [dx, dy] of [[0, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [-1, 3], [0, 3], [1, 3], [-1, 4], [1, 4]]) P(dx, dy, '#ffd04d'); }
+    else if (icon === 4) { for (const [dx, dy] of [[0, 1], [-1, 2], [1, 2], [0, 3]]) P(dx, dy, '#ff8a4c'); P(0, 2, '#fff3a8'); P(0, 4, '#4f9e70'); P(1, 4, '#4f9e70'); }
+    else { P(-2, 3, '#7a84ad'); P(0, 3, '#7a84ad'); P(2, 3, '#7a84ad'); }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Runde 11 (Polish): Dorfbäume aus env_tree, drei Varianten je Art (fest je Platz), gespiegelt, je Biom umgefärbt. */
+  drawTree(ctx: CanvasRenderingContext2D, p: EnvProp): boolean {
+    const v = Math.floor(hash01(p.x * 0.73 + 3) * 3), anim = `${p.kind}_${v}`;
+    if (!hasSheet('env_tree') || !hasAnim('env_tree', anim)) return false;
+    const kind = p.kind as 'tree' | 'tree_round' | 'tree_blossom';
+    drawSprite(ctx, 'env_tree', anim, this.g.time + hash01(p.x) * 7, p.x, -24, { flip: hash01(p.x * 1.7 + 11) < 0.5, pal: this.g.surface?.pal(kind) });
+    return true;
+  }
+
+  /**
+   * Runde 11 (Polish): gepflasterter Dorfweg im Gras, vom äußersten Gebäude links bis rechts (nicht über dem Schacht).
+   * Steine fest je Platz, mal größer, mal kleiner, mit Fugen, Moos und Gras am Rand. ctx steht auf Bodenhöhe.
+   */
+  drawPath(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    if (!isUnlocked(this.g.s, 'dorf')) return;
+    let a = Infinity, b = -Infinity;
+    for (const p of this.props) {
+      if (p.kind === 'shaft' || p.kind.startsWith('tree') || p.kind === 'friedhof' || p.kind === 'tiergarten') continue;
+      a = Math.min(a, p.x - p.w / 2); b = Math.max(b, p.x + p.w / 2);
+    }
+    if (!(b > a)) return;
+    const f = this.g.field, s0 = f.shaftX0 - 2, s1 = f.shaftX1 + 2;
+    const from = Math.max(Math.floor(a), Math.floor(x0)), to = Math.min(Math.ceil(b), Math.ceil(x1));
+    // vor der Ruhmeshalle: helle Marmorplatten und ein roter Teppich
+    const hall = this.find('ruhmeshalle');
+    const h0 = hall ? hall.x - hall.w / 2 + 4 : 0, h1 = hall ? hall.x + hall.w / 2 - 4 : 0;
+    let x = from;
+    // Steine reihen sich aneinander: Breite 3-6 px, je Platz fest
+    while (x < to) {
+      if (hall && x + 6 > h0 && x < h1) {
+        const m = Math.floor((x - h0) / 6) % 2;
+        ctx.fillStyle = '#5a5070'; ctx.fillRect(x, 0, 6, 3);
+        ctx.fillStyle = m ? '#cfc6e0' : '#b9b0cc'; ctx.fillRect(x, 0, 5, 2);
+        ctx.fillStyle = '#efe8fa'; ctx.fillRect(x, 0, 4, 1);
+        x += 6;
+        continue;
+      }
+      const w = 3 + Math.floor(hash01(Math.floor(x) * 0.91 + 4) * 4);
+      if (x + w > s0 && x < s1) { x = s1; continue; }
+      // zu den Enden hin lückenhafter (Weg läuft aus)
+      const edge = Math.min(x - a, b - x);
+      const r = hash01(x * 1.31 + 9);
+      if (edge > 14 || r < edge / 14) {
+        const tone = r < 0.33 ? '#8c8198' : r < 0.66 ? '#7a6f88' : '#9a8ea4';
+        const h = r > 0.5 ? 2 : 3;
+        ctx.fillStyle = '#3e3448'; ctx.fillRect(x, 0, w, h + 1);                     // Fuge/Schatten
+        ctx.fillStyle = tone; ctx.fillRect(x, 0, w - 1, h);
+        ctx.fillStyle = '#b4a8bc'; ctx.fillRect(x, 0, Math.max(1, w - 2), 1);       // Licht von oben
+        ctx.fillStyle = 'rgba(30,20,40,0.35)'; ctx.fillRect(x + w - 2, 1, 1, h - 1); // Schatten rechts
+        if (r > 0.86) { ctx.fillStyle = '#4f7a5a'; ctx.fillRect(x + w - 1, 0, 1, 1); } // Moos in der Fuge
+      }
+      x += w;
+    }
+    if (hall) {
+      const hx = Math.round(hall.x + hallParts(this.g.s).off);
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(hx - 5, 0, 10, 2);
+      ctx.fillStyle = '#a8304e'; ctx.fillRect(hx - 4, 0, 8, 2);
+      ctx.fillStyle = '#d04a6a'; ctx.fillRect(hx - 4, 0, 8, 1);
+    }
+  }
+
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
@@ -462,6 +558,7 @@ export class Village {
       if (!job) this.life.drawTool(ctx, v, -lift);
       if (v.carry && job !== 'carry' && !job?.startsWith('carry')) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));
     }
+    this.drawChat(ctx, x0, x1);
     // Glühwürmchen um die Bäume
     ctx.globalCompositeOperation = 'lighter';
     for (const f of this.flies) {
@@ -527,6 +624,9 @@ export class Village {
     if (lan) for (const [x, y] of this.lanternBulbs(0)) out.push([x, y, 18]);
     const b = this.find('bakery');
     if (b && this.rushT > 0) out.push([b.x, -14, 90]);
+    // Runde 11 (Polish): warmes Licht aus der Ruhmeshalle
+    const hall = this.find('ruhmeshalle');
+    if (hall) out.push([hall.x + hallParts(this.g.s).off, -14, 30]);
     this.life.lights(out);
     return out;
   }
@@ -573,6 +673,13 @@ export class Village {
   // ---------------- Anlaufstellen ----------------
   private drawSpot(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const t = this.g.time, x = p.x;
+    // Runde 11 (Polish): detailreiche Fassungen im Sheet env_spot (32x48, Boden unten); Scheite und Bänder zeichnet der Code dazu
+    const spot = p.kind === 'notice_board' && this.life.fest ? 'notice_board_fest' : p.kind;
+    const fine = hasSheet('env_spot') && hasAnim('env_spot', spot);
+    if (fine && p.kind !== 'woodpile') {
+      drawSprite(ctx, 'env_spot', spot, t + x * 0.13, x, -24);
+      if (p.kind !== 'maypole') return;
+    }
     if (p.kind === 'signpost') {
       // Runde 10: Wegweiser mit drei Schildern, das oberste wackelt im Wind
       const w = Math.round(Math.sin(t * 1.4 + x) * 0.6 + (this.g.weather?.wind ?? 0) * 0.6);
@@ -591,7 +698,8 @@ export class Village {
     }
     if (p.kind === 'woodpile') {
       const logs = Math.min(18, this.g.s.village.logs || 0);
-      if (hasSheet('env') && hasAnim('env', 'woodpile')) drawSprite(ctx, 'env', 'woodpile', t, x, -16);
+      if (fine) drawSprite(ctx, 'env_spot', 'woodpile', t + x * 0.13, x, -24);
+      else if (hasSheet('env') && hasAnim('env', 'woodpile')) drawSprite(ctx, 'env', 'woodpile', t, x, -16);
       else {
         // Hackklotz mit Axt
         ctx.fillStyle = '#6a4a32'; ctx.fillRect(x - 11, -4, 5, 4);
@@ -608,7 +716,7 @@ export class Village {
       }
       return;
     }
-    if (hasSheet('env') && hasAnim('env', p.kind)) { drawSprite(ctx, 'env', p.kind, t + x * 0.01, x, -16); return; }
+    if (!fine && hasSheet('env') && hasAnim('env', p.kind)) { drawSprite(ctx, 'env', p.kind, t + x * 0.01, x, -16); return; }
     if (p.kind === 'garden_patch') {
       ctx.fillStyle = '#3a2620'; ctx.fillRect(x - 13, -2, 26, 2);
       for (let k = -11; k <= 11; k += 4) {
@@ -623,8 +731,10 @@ export class Village {
       ctx.fillStyle = '#e8e0d0'; ctx.fillRect(x - 5, -14, 4, 4); ctx.fillRect(x + 1, -13, 4, 5);
       ctx.fillStyle = this.life.fest ? '#ffd36a' : '#ff8ad8'; ctx.fillRect(x - 4, -13, 2, 1);
     } else if (p.kind === 'maypole') {
-      ctx.fillStyle = '#c8a070'; ctx.fillRect(x, -40, 1, 40);
-      ctx.fillStyle = '#3e7a3a'; ctx.fillRect(x - 3, -42, 7, 3);
+      if (!fine) {
+        ctx.fillStyle = '#c8a070'; ctx.fillRect(x, -40, 1, 40);
+        ctx.fillStyle = '#3e7a3a'; ctx.fillRect(x - 3, -42, 7, 3);
+      }
       const cols = ['#ff8ad8', '#ffd36a', '#8af0ff', '#b98aff'];
       const spin = t * (this.life.fest ? 2.5 : 0.3);
       for (let k = 0; k < 4; k++) {
@@ -750,6 +860,16 @@ export class Village {
       banner(px + side * 3, -26, bw[i], i);
     }
     wings.forEach((wx, j) => { const why = bw[2 + j] ?? bw[j]; if (why) banner(wx + (j ? -4 : 4), -24, why, 2 + j); });
+    // Runde 11 (Polish): Blumenkübel links und rechts der Treppe
+    for (const side of [-1, 1]) {
+      const ux = Math.round(x + side * 27);
+      ctx.fillStyle = '#8a82a0'; ctx.fillRect(ux - 3, -5, 6, 5);
+      ctx.fillStyle = '#c8c0dc'; ctx.fillRect(ux - 4, -6, 8, 1); ctx.fillRect(ux - 3, -5, 1, 4);
+      ctx.fillStyle = '#3e7a4a'; ctx.fillRect(ux - 3, -9, 6, 3);
+      ctx.fillStyle = '#5ab06a'; ctx.fillRect(ux - 2, -10, 3, 1);
+      const cols = ['#ff8ad8', '#ffd166', '#ffffff'];
+      for (let k = 0; k < 3; k++) { ctx.fillStyle = cols[(k + (side > 0 ? 1 : 0)) % 3]; ctx.fillRect(ux - 3 + k * 2 + (k === 2 ? 1 : 0), -10 + (k % 2), 1, 1); }
+    }
     // Statuen der drei Besten vor der Halle
     hp.statues.forEach((sx, i) => {
       const mat = STATUE_MATS[i];
@@ -1293,4 +1413,10 @@ export function hallParts(s: Parameters<typeof hallStage>[0]) {
   if (ns >= 2) statues.push(24 + pole + wingR + 8);
   if (ns >= 3) statues.push(-(24 + pole + wingL + 24));
   return { stage, w: L + R + 2, off: (L - R) / 2, pole, wingL: wingL ? wingL - 2 : 0, wingR: wingR ? wingR - 2 : 0, banners, statues };
+}
+
+/** Fester Zufall 0..1 je Zahl (für Varianten, die bei jedem Bild gleich bleiben). */
+function hash01(n: number): number {
+  const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return v - Math.floor(v);
 }
