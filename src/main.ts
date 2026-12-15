@@ -249,6 +249,9 @@ async function start() {
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   crewHud = new CrewHud(game);
+  // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
+  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#hudbtns > button, #mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
+  hudTitles(); setInterval(hudTitles, 3000);
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {

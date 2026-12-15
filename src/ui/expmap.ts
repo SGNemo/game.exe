@@ -7,6 +7,7 @@ import type { Game } from '../world/game';
 import { BUILD_COSTS } from '../world/expedition2';
 import { ORE_VALUE } from '../world/field';
 import { esc, isModalOpen, openModal } from './modal';
+import { RANKS, questText, rewardText } from '../data/expquest';
 
 const CELL = 4;
 
@@ -49,6 +50,18 @@ export function drawExpMap(game: Game): HTMLCanvasElement {
     const sd = f.side(f.x(i));
     if ((sd === -1 && !w.open[0]) || (sd === 1 && !w.open[1])) { ctx.fillStyle = 'rgba(18,12,28,0.55)'; ctx.fillRect(x, y, CELL, CELL); }
   }
+  // Ziel klar markieren: pulsierender Rahmen + Fähnchen darüber
+  if (w.goal && !w.goal.done && w.goal.cells.length) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (const i of w.goal.cells) { x0 = Math.min(x0, f.x(i)); x1 = Math.max(x1, f.x(i)); y0 = Math.min(y0, f.y(i)); y1 = Math.max(y1, f.y(i)); }
+    const p = 0.5 + 0.5 * Math.sin(performance.now() / 160);
+    ctx.strokeStyle = `rgba(255,255,255,${0.45 + 0.5 * p})`;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0 * CELL - 1.5, y0 * CELL + oy - 1.5, (x1 - x0 + 1) * CELL + 3, (y1 - y0 + 1) * CELL + 3);
+    const fx = Math.round((x0 + x1 + 1) * CELL / 2), fy = y0 * CELL + oy - 3;
+    ctx.fillStyle = '#e8e0f0'; ctx.fillRect(fx, fy - 7, 1, 7);
+    ctx.fillStyle = game.expedition.plus.perks().flag ? '#ffd166' : goalCol; ctx.fillRect(fx + 1, fy - 7, 4, 3);
+  }
   // Krümel als Punkte
   ctx.fillStyle = '#ffd166';
   for (const k of game.krumel) {
@@ -81,12 +94,30 @@ export function openExpMap(game: Game) {
       <span class="cn" style="color:${n ? g.color : 'inherit'}">${esc(n ? g.name : '???')}</span>
       <span class="ce">${esc(n || g.minDepth === 0 ? g.text : `ab ${g.minDepth} m`)}</span></div>`;
   }).join('');
+  const plus = game.expedition.plus;
+  plus.fillQuests();
+  const ri = plus.rankInfo();
+  const rankHtml = `<div class="exprank">
+      <div class="exprank-top"><b>Forscher-Rang ${ri.rank}: ${esc(ri.name)}</b><span>${fmt(Math.floor(ri.ruf))} Ruf${ri.next ? ` / ${fmt(ri.next.ruf)}` : ''}</span></div>
+      <div class="expbar"><i style="width:${Math.round(ri.prog * 100)}%"></i></div>
+      <div class="exprank-next">${ri.next ? `Nächster Rang „${esc(ri.next.name)}“: ${esc(ri.next.perk)}` : 'Höchster Rang erreicht!'}</div>
+    </div>`;
+  const quests = s.expRank.quests;
+  const questHtml = quests.length
+    ? quests.map(q => `<li><div class="expq-top"><span>${esc(questText(q))}</span><span>${q.have}/${q.need}</span></div>
+        <div class="expbar small"><i style="width:${Math.round(q.have / q.need * 100)}%"></i></div>
+        <div class="expq-rew">+${q.ruf} Ruf · ${esc(rewardText(q.reward))}</div></li>`).join('')
+    : '<li class="off">Aufträge gibt es, sobald Seitenstollen gekauft sind.</li>';
+  const perkHtml = RANKS.slice(1).map((r, n) => `<li class="${ri.rank > n ? 'got' : 'off'}">${ri.rank > n ? '✔' : '·'} <b>${esc(r.name)}</b> (${fmt(r.ruf)} Ruf): ${esc(r.perk)}</li>`).join('');
   const p = openModal(`
     <h2>Expeditions-Karte · Ebene ${f.layer + 1} (${f.depth0}–${f.depth0 + f.span} m)</h2>
+    ${rankHtml}
     <div class="expmap" id="expmap-box"></div>
     <p class="legend"><span style="color:#c08a50">■ Brücke</span> <span style="color:#5aaaff">■ Wasser</span> <span style="color:#96e65a">■ Gas</span>
-      <span style="color:#8af0ff">■ Fundstelle</span> <span style="color:#fff">■ Ultra</span> <span style="color:#ffd166">· Krümel</span></p>
+      <span style="color:#8af0ff">■ Fundstelle</span> <span style="color:#fff">■ Ultra</span> <span style="color:#ffd166">· Krümel</span> <span style="color:#f0c8ff">⚑ Ziel</span></p>
     <p><b>Ziel:</b> ${esc(goalTxt)}</p>
+    <h3>Aufträge <small>(${s.expRank.done} erledigt)</small></h3>
+    <ul class="expquests">${questHtml}</ul>
     <p><b>Taschen:</b> ${pTxt}</p>
     <p><b>Material:</b> ${fmt(Math.floor(m.holz || 0))} Holz · ${fmt(Math.floor(m.zahnrad || 0))} Zahnräder · ${fmt(Math.floor(m.kristall || 0))} Leuchtkristalle</p>
     <ul class="expbuild">
@@ -95,7 +126,9 @@ export function openExpMap(game: Game) {
       ${buildRow('Tiefen-Scanner', ex.deep, s.exp.deepBuilt, BUILD_COSTS.deep, s.exp.deepBuilt ? ` · ${game.expedition.plus.ultraFound.size} Ultra-Punkte geortet` : '')}
     </ul>
     <h3>Entdeckte Ziele</h3>
-    <div class="cards">${known}</div>`);
+    <div class="cards">${known}</div>
+    <h3>Rang-Vorteile</h3>
+    <ul class="expperks">${perkHtml}</ul>`);
   const box = p.querySelector('#expmap-box')!;
   box.appendChild(drawExpMap(game));
   // Karte lebt: alle 0,5 s neu zeichnen, solange das Fenster offen ist

@@ -29,6 +29,7 @@ describe('Spielfortschritt in Prozent', () => {
     s.xp.lvl = COMPLETE.playerLevel;
     for (const a of ANIMALS) s.zoo.animals[a.id] = 99;
     for (const g of GOALS) s.expLog[g.id] = 9;
+    s.expRank.ruf = 1e6;
     for (const a of ACHIEVEMENTS) s.ach[a.id] = 1;
     s.meister = { seals: Object.fromEntries(SEALS.map(d => [d.id, 1])), deep: { balls: 0, bells: 0, chimes: 0 }, vier: 0, strata: 0, fastRun: 0 }; // Runde 9
     expect(completion(s)).toBeCloseTo(1, 6);
