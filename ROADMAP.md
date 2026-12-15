@@ -12,6 +12,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Packs mit mehr Dopamin (Animation, Farben, Rarity)
 - Permanente Lo-Fi-Musik: mehr Tracks, nahtlos ineinander übergehend
 - Angenehmes Early Game
+- Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 
 ## Runde 3 (läuft, gestartet 2026-12-15)
 
@@ -21,6 +22,17 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Krümel-XP & Belohnungen: XP auch beim Abbau, Level-Up gibt ein Pack, Powerups auf dem Feld (Dauer/Stärke upgradebar)
 - Zonen & Balancing: Zonen-Ereignisse und -Erze, erster Kernbruch zu früh
 - Grafik: Füße für Arbeiter, Loot in Blöcken besser sichtbar, Sprites für die anderen Bereiche
+
+## Runde 4 (läuft, gestartet 2026-12-15)
+
+- Tiergarten (fertig, Platzhalter-Grafik): ab 70 m Käfig-Blöcke im Feld; Krümel knacken das Schloss von selbst, ein Klick rüttelt mit; das Tier hüpft ins Dorf. Tiergarten am rechten Dorfrand (ab 50 m als leerer Vorgeschmack), Tiere laufen herum, Herz-Bläschen = will gestreichelt werden (Streichel-Glück: mehr Erz für eine Weile). 12 Arten in 4 Seltenheiten, jede gibt einen kleinen dauerhaften Bonus, der mit Freundschaft (mehr Tiere derselben Art) wächst. Tiere bleiben über den Kernbruch. Klick auf den Garten (neben ein Tier) öffnet die Sammlung. Upgrades (Dorf-Reiter): Dietrich-Set, Käfig-Spur, Leckerli-Dose, Tierpfleger (streichelt von selbst). Für die Expedition: `game.zoo.spawnCage(x, y, tiefe, selten)`.
+- Reset ohne Frust & Freischalten (fertig): Funktionen erscheinen nacheinander (Dorf, Nagelbrett-Ausbau, Packs nach Ebene 1, Schätze, Ultra, Glücksspiel, Nachtschicht), Feld und Plinko starten klein, Klicken schwächer (Hammerschlag gedeckelt, Dauerklicken über 5/s bringt nichts). Nach jedem Kernbruch: neue Gratis-Automatik (8 Stück), Erinnerung (alte Stufen kosten ein Viertel), Rückenwind.
+
+### Für die Grafik-Runde: benötigte Tier-Sprites
+
+Sheet `animal` (waagerechte Frame-Streifen, ca. 16×16, Füße unten mittig), je Tier die Animationen `<id>_idle` (2–4 Frames), `<id>_walk` (4 Frames), `<id>_happy` (2 Frames, Augen zu, Herzchen):
+`hase` (Mooshase), `igel` (Kiesel-Igel), `maus` (Höhlenmaus), `frosch` (Tropfsteinfrosch), `fuchs` (Glimmfuchs, leuchtender Schwanz), `kauz` (Grottenkauz), `otter` (Quellotter), `kroete` (Kristallkröte), `panda` (Pandabärchen), `axolotl` (Obsidian-Axolotl), `drache` (Glutdrachen-Baby), `fohlen` (Sternenfohlen).
+Dazu: `cage_block` (Käfig im Gestein), `cage_open` (Käfig mit Schloss, 3 Rüttel-Frames), `zoo_props` (Zaun, Tor, Schild „Tiergarten“, Teich, Futterkrippe, Heuballen), `heart` (Herz-Bläschen). Danach `drawAnimal` in `src/world/zoo.ts` gegen `drawSprite` tauschen.
 
 ## Grafik-Review (offen, nach Priorität)
 
@@ -37,6 +49,9 @@ Aus dem Pixel-Art-/Game-Design-Review (Dezember 2026). Teil 1 ist erledigt (sieh
 - Ideen dazu: Krümel-Animationen fürs Klettern am Seil, Schatten auch für Monster, Karten-Album im neuen Karten-Look, animierte Kartenbilder, eigener Reiß-Sound je Pack-Sorte
 
 ## Später (Ideen, noch nicht eingeplant)
+
+- Tiergarten: Futter aus dem Untergrund (Pilze, Beeren) für mehr Freundschaft; Tier-Babys bei hoher Freundschaft; Tiere helfen mit (Maus sammelt Kugeln, Kauz findet Schätze, Otter bringt Holz); goldene Käfige mit Monster-Schlüssel (Jäger); Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude; saisonale/seltene Shiny-Tiere; Tier des Tages mit Extra-Bonus
+- Reset/Freischalten: Vorschau „Als Nächstes freigeschaltet“ in der Ziel-Leiste; Automatik-Stufen (schneller kaufen, Budget-Regler); Erinnerung auch für Dorf-Baupläne und Holz; Kernbruch-Rückblick (Statistik des letzten Laufs mit Rekorden); Lauf-Herausforderungen (z. B. ohne Klicken) mit Bonus-Kernsplittern
 
 - Worker: Teamwork-Boni, Karten-Fusion 3 gleiche → Shiny
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen

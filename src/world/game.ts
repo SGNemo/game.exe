@@ -6,9 +6,10 @@ import { Heroes } from './heroes';
 import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
-import { computeStats, currentPackCost, type Stats } from '../stats';
-import { kernStats } from '../data/progress';
-import { buyCheapest, UPGRADE_BY_ID } from '../data/upgrades';
+import { CLICK_RATE, computeStats, currentPackCost, type Stats } from '../stats';
+import { buyCheapestKern, kernStats } from '../data/progress';
+import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
+import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, tailwind, type UnlockDef } from '../data/unlocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { glow } from './glow';
@@ -18,6 +19,7 @@ import { Builder } from './build';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
+import { Zoo } from './zoo';
 import { Rewards } from './rewards';
 
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
@@ -123,7 +125,7 @@ const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flowe
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra';
+export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock';
 
 export class Game {
   st: Stats;
@@ -155,6 +157,8 @@ export class Game {
   aoe: Aoe = new Aoe(this);
   /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
   monsters: Monsters = new Monsters(this);
+  /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
+  zoo: Zoo = new Zoo(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   /** XP, Level-Ups, Krümel-Erfahrung, Teamwork, Powerups, Meilensteine, Loot-Anzeige */
@@ -1274,7 +1278,7 @@ export class Game {
   // ---------------- Blöcke ----------------
   private colorOf(i: number) {
     const sp = this.field.special[i];
-    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' ? sp : this.field.ore(i)];
+    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' ? sp : this.field.ore(i)];
   }
 
   hit(i: number, dmg: number) {
@@ -1339,6 +1343,8 @@ export class Game {
     }
     this.frozen.delete(i);
     this.monsters.onBreak(i);
+    if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
+    value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * 12;
@@ -1649,6 +1655,7 @@ export class Game {
     if (this.rewards.click(x, y)) return true;
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
+    if (this.zoo.click(x, y)) { this.userActed(); return true; }
     const f = this.field;
     if (x < f.left - BLOCK || x > f.left + f.width + BLOCK || y < -BLOCK || y > f.height + BLOCK) return false;
     return this.strike(x, y, false);
@@ -1666,6 +1673,7 @@ export class Game {
     return true;
   }
 
+  private clickTimes: number[] = [];
   private strike(x: number, y: number, auto: boolean): boolean {
     const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
@@ -1681,7 +1689,14 @@ export class Game {
       if (i < 0) return false;
     }
     const st = this.st;
-    const dmg = st.clickDmg + st.clickFromDps * st.dps;
+    let dmg = st.clickDmg + st.clickFromDps * st.dps;
+    if (!auto) {
+      // Dauerklicken lohnt nicht: mehr als CLICK_RATE Klicks pro Sekunde teilen sich den Schaden
+      const now = this.time;
+      this.clickTimes = this.clickTimes.filter(c => now - c < 1);
+      this.clickTimes.push(now);
+      if (this.clickTimes.length > CLICK_RATE) dmg *= CLICK_RATE / this.clickTimes.length;
+    }
     const [cx, cy] = f.center(i);
     this.ring(cx, cy, auto ? '#a8c8e8' : '#ffffff', auto ? 8 : 13);
     this.chips(cx, cy, this.colorOf(i), auto ? 4 : 9);
@@ -1772,7 +1787,36 @@ export class Game {
         if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
       }
     }
+    // Runde 4: Lauf-Automatiken (eine neue je Kernbruch), Freischaltungen, Rückenwind
+    this.runAutoT += dt;
+    if (this.runAutoT >= AUTOMATION_EVERY) {
+      this.runAutoT = 0;
+      let changed = false;
+      for (const a of automationsOwned(this.s)) {
+        if (!a.groups.length || !automationOn(this.s, a.id)) continue;
+        const id = buyCheapestIn(this.s, a.groups);
+        if (!id) continue;
+        changed = true;
+        const u = UPGRADE_BY_ID[id];
+        if (u) this.float((rnd() - 0.5) * BLOCK * 6, -BLOCK * 2, a.name + ': ' + u.name, '#9fe3a0', 6);
+      }
+      if (automationOn(this.s, 'a_kern') && buyCheapestKern(this.s)) changed = true;
+      if (Math.abs(tailwind(this.s) - this.st.tailwind) > 0.05) changed = true;
+      if (changed) this.refreshStats();
+      for (const u of checkUnlocks(this.s)) {
+        this.unlockQueue.push(u);
+        this.emit('unlock', u.id);
+      }
+    }
+    if (this.unlockQueue.length && !(this.banner && this.banner.life > 0.6)) {
+      const u = this.unlockQueue.shift()!;
+      this.banner = { text: 'Neu: ' + u.name + '!', sub: u.text, life: 3.4, color: '#8fd3ff' };
+      this.confetti(0, -BLOCK * 3, 60);
+      sfx('relic', 1.1);
+    }
   }
+  private runAutoT = 0;
+  private unlockQueue: UnlockDef[] = [];
 
   // ---------------- Hauptschleife ----------------
   update(dt: number) {
@@ -1854,6 +1898,7 @@ export class Game {
     this.scenery.update(dt);
     this.aoe.update(dt);
     this.monsters.update(dt);
+    this.zoo.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
@@ -2077,6 +2122,7 @@ export class Game {
     }
 
     this.monsters.render(ctx);
+    this.zoo.render(ctx);
 
     ctx.globalCompositeOperation = 'lighter';
     for (const l of this.lasers) {
@@ -2428,6 +2474,7 @@ export class Game {
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
     for (const [x, y, r] of this.scenery.lights) light(x, y, r * 2.4, 0.6);
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
+    for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
@@ -2714,7 +2761,7 @@ export class Game {
   private blockAnim(i: number): string {
     const f = this.field;
     const sp = f.special[i];
-    if (sp && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
+    if (sp && sp !== 'cage' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
     const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
     return hasAnim('block', da) ? da : ore;
