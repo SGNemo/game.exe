@@ -81,7 +81,6 @@ while (t < hours * 3600) {
   g.update(DT);
   t += DT;
   // aktiver Start: in den ersten 10 Minuten klickt man ab und zu (1 Klick/s)
-  if (t < 600 && Math.random() < DT) (g as any).strike(g.field.left + Math.random() * g.field.width, Math.random() * g.field.height, false);
   if (t >= next) {
     next += t < 600 ? 10 : every;
     g.dropAll();

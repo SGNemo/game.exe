@@ -275,7 +275,8 @@ try {
       while (clickAcc >= 1) {
         clickAcc--;
         const ex = g.exposed();
-        if (ex.length) { const [x, y] = g.field.center(ex[Math.floor(rand() * ex.length)]); (g as any).strike(x, y, false); }
+        // Runde 5: Klicken schlägt nicht mehr zu, sondern markiert einen Block (Krümel graben dorthin)
+        if (ex.length) { const i = ex[Math.floor(rand() * ex.length)]; if (!g.field.marks.includes(g.field.anchor(i))) { (g as any).build.toggleMark(i); s.totals.clicks++; } }
       }
     }
     if (t >= next) {

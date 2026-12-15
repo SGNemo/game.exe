@@ -72,6 +72,8 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 ## Erledigt
 
+- Runde 5, UI aufräumen (v0.5.0): 7 kleinere Upgrade-Reiter (erscheinen erst, wenn sie etwas zeigen), kompaktere Zeilen, keine WIP-Liste; rechts oben eine Knopfreihe, Zoom/Markieren rechts unten; Meldungen warten, solange ein Pack offen ist; Karten auf 1280×720 größer; Effekte leiser als Musik mit eigenen Reglern; Kamera freier (mehr Himmel, weiter rauszoomen, freier Rand); Changelog-System „Was ist neu“ (`changelog/<version>/<thema>.md`)
+- Ideen dazu (UI): Upgrade-Leiste per Ziehen am Rand verbreitern; Tooltips statt langer Wirkungs-Texte (noch kompakter); Kauf mit kleinen Partikeln; Klick auf Status-Zahl springt zu so einem Krümel; Ziel-Leiste und Krümel-Status in den Zahlen-Kasten links oben einklappen; Meldungs-Verlauf (letzte 20 Meldungen zum Nachlesen); Changelog-Fenster mit kleinen Bildern/GIFs; Lautstärke je Sound-Art (Packs, Plinko, Krümel)
 - Runde 5, Grafik nach Fable (v0.5.0): Seil-Klettern Hand über Hand (`rope`, `rope_idle` in allen krumel-Sheets), Schatten für Dorfbewohner und Tiere, eigener Reiß-Sound je Pack-Sorte (`packSfx(name, pitch, kind)`), Erdschichten 10 / Erze 4 / Zonen-Erze 3 Bild-Varianten, Block-Arten `block_kind` (zaeh, urgestein, eisen, panzer, glut, tresor, lock) + Slot-Symbol `key`, echte Tier-Sprites (12 Tiere, Käfige, Tiergarten-Deko), Expeditions-Sprites (Abgrund, Nebel, Gerüst, Fundstelle, Förderkorb), Gem-Skins als echte Sprites mit Hut (`krumel_skin_<id>`). Galerie: `preview/runde5.html`.
 
 - v1 (in main): Grafik-Grundstock, spielbarer Prototyp

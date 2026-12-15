@@ -3,6 +3,7 @@
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLES, houseFloors, houseStyle, NO_SLOT, SLOTS } from '../data/village';
 import { UPGRADE_BY_ID } from '../data/upgrades';
+import { isUnlocked } from '../data/unlocks';
 import { fmt } from '../format';
 import { GROUND_Y } from './field';
 import type { Game } from './game';
@@ -56,7 +57,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -101,8 +102,10 @@ export class Village {
         houseN++;
       } else place(side, b);
     }
-    for (let k = 0; k < next.length; k++) place(n++ % 2 ? 1 : -1, 'plot');
-    if (locked) place(n++ % 2 ? 1 : -1, 'plot_locked', { lockName: UPGRADE_BY_ID[locked]?.name ?? locked, lockText: BUILD_REQ[locked]?.text ?? '' });
+    // Runde 5: vor der Freischaltung "Dorf" keine Bauplätze, nur der Schacht und ein paar Bäume
+    const dorf = isUnlocked(s, 'dorf');
+    if (dorf) for (let k = 0; k < next.length; k++) place(n++ % 2 ? 1 : -1, 'plot');
+    if (dorf && locked) place(n++ % 2 ? 1 : -1, 'plot_locked', { lockName: UPGRADE_BY_ID[locked]?.name ?? locked, lockText: BUILD_REQ[locked]?.text ?? '' });
     // Friedhof (Runde 3): nach dem ersten Krümel, den ein Monster erwischt hat, am linken Dorfrand
     if (this.g.monsters.hasGraveyard()) place(-1, 'friedhof');
     // Tiergarten (Runde 4): ab 50 m als Vorgeschmack, nach dem ersten befreiten Tier mit Tieren, am rechten Dorfrand
@@ -115,8 +118,10 @@ export class Village {
   }
 
   private spawnLife() {
+    // Runde 5: Bewohner gibt es erst, wenn es Häuser gibt (vorher: woher sollten sie kommen?)
     const built = BUILDINGS.filter(b => this.L(b) > 0 && !NO_SLOT.has(b)).length;
-    const want = Math.min(32, 2 + built + Math.floor(this.L('house') / 2));
+    const houses = this.L('house');
+    const want = houses ? Math.min(32, 1 + houses + Math.floor(built / 2)) : 0;
     const variants = ['', '_b', '_c'];
     while (this.villagers.filter(v => !v.courier).length < want) {
       const x = this.randomSpot();

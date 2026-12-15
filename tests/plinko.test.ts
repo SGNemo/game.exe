@@ -69,7 +69,7 @@ describe('Glücksautomat in der Welt', () => {
     const { PlinkoExtras } = await import('../src/world/plinko');
     const { computeStats } = await import('../src/stats');
     const s = newState();
-    s.upgrades.jackpot = 5; s.upgrades.fever = 2; s.upgrades.hotbin = 4; s.oreRate = 10;
+    s.upgrades.jackpot = 5; s.upgrades.fever = 2; s.upgrades.hotbin = 4; s.oreRate = 10; s.unlocked.gamble = 1;
     const calls: string[] = [];
     const g = {
       s, st: computeStats(s), binCount: 15, binW: 20, boardLeft: -150, boardRight: 150, boardTop: 0, binTop: 200, shake: 0, banner: null as unknown,
@@ -86,7 +86,7 @@ describe('Glücksautomat in der Welt', () => {
       for (let i = 0; i < 400; i++) px.update(0.016);
     } finally { Math.random = orig; }
     expect(s.gamble.jackpots).toBe(1);
-    expect(s.packs).toBe(2);
+    expect(s.packs).toBe(1); // Runde 5: kein Willkommens-Pack mehr
     expect(s.ore).toBeGreaterThan(0);
     expect(px.hot.length).toBe(2);
     expect(px.binAdjust(px.hot[0], 0.3)).toBeGreaterThan(3);

@@ -48,7 +48,7 @@ export const BLOCK_KINDS: Record<BlockKind, BlockKindDef> = {
     hint: 'braucht einen Diamantbohrer' },
   glut: { id: 'glut', name: 'Glutkern', hp: 3, value: 12, reachDiv: 3, minDepth: 80, per100: 0.7, cluster: [2, 4], need: 'tool_glut', color: '#ff7a3c',
     hint: 'braucht einen Kühlmantel' },
-  tresor: { id: 'tresor', name: 'Tresor', hp: 1.5, value: 6, reachDiv: 1.5, minDepth: 8, per100: 0.12, cluster: [1, 1], need: 'key', color: '#e0b060',
+  tresor: { id: 'tresor', name: 'Tresor', hp: 1.5, value: 6, reachDiv: 1.5, minDepth: 32, per100: 0.12, cluster: [1, 1], need: 'key', color: '#e0b060',
     hint: 'braucht einen Schlüssel aus dem Glücksautomaten' },
 };
 export const BLOCK_KIND_IDS = Object.keys(BLOCK_KINDS) as BlockKind[];
@@ -59,11 +59,11 @@ export const TRESOR_SECS = 60;
 
 /** Werkzeug-Upgrades: je eine Stufe, sichtbar ab der Tiefe des Blocks. */
 export const BLOCK_UPGRADES: UpgradeDef[] = [
-  { id: 'tool_eisen', name: 'Stahlspitzen', group: 'Feld', baseCost: 1500, growth: 2, max: 1, unlockOre: 0, needDepth: 15, depthStep: 0,
+  { id: 'tool_eisen', name: 'Stahlspitzen', group: 'Werkzeug', baseCost: 1500, growth: 2, max: 1, unlockOre: 0, needDepth: 15, depthStep: 0,
     effect: l => l ? 'Krümel knacken Eisenfels' : 'Krümel können Eisenfels knacken (×4 Erz)' },
-  { id: 'tool_panzer', name: 'Diamantbohrer', group: 'Feld', baseCost: 60000, growth: 2, max: 1, unlockOre: 0, needDepth: 40, depthStep: 0,
+  { id: 'tool_panzer', name: 'Diamantbohrer', group: 'Werkzeug', baseCost: 60000, growth: 2, max: 1, unlockOre: 0, needDepth: 40, depthStep: 0,
     effect: l => l ? 'Krümel knacken Kristallpanzer' : 'Krümel können Kristallpanzer knacken (×8 Erz)' },
-  { id: 'tool_glut', name: 'Kühlmantel', group: 'Feld', baseCost: 5e6, growth: 2, max: 1, unlockOre: 0, needDepth: 80, depthStep: 0,
+  { id: 'tool_glut', name: 'Kühlmantel', group: 'Werkzeug', baseCost: 5e6, growth: 2, max: 1, unlockOre: 0, needDepth: 80, depthStep: 0,
     effect: l => l ? 'Krümel knacken Glutkerne' : 'Krümel können Glutkerne knacken (×12 Erz)' },
 ];
 

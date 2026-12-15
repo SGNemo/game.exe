@@ -15,7 +15,7 @@ import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
 
 export interface UpgradeDef {
   id: string;
@@ -92,16 +92,7 @@ export const UPGRADES: UpgradeDef[] = [
       : l === 1 ? 'Seile am linken und rechten Feldrand' : l === 2 ? '4 Kletterseile über das Feld verteilt' : '8 Kletterseile über das Feld verteilt' },
   { id: 'kletterschuh', name: 'Kletterschuhe', group: 'Krümel', baseCost: 150, growth: 2.3, max: 10, unlockOre: 80,
     effect: l => `Krümel klettern ${x(1 + 0.15 * l)} so schnell` },
-  // Klicken
-  { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, max: 15, unlockOre: 0,
-    effect: l => `Klick-Schaden ${x(Math.pow(1.5, l))}` },
-  { id: 'shock', name: 'Schockwelle', group: 'Klicken', baseCost: 120, growth: 2.1, max: 8, unlockOre: 80,
-    effect: l => `Klick trifft ${l} Nachbar-Blöcke mit` },
-  { id: 'auto', name: 'Klopf-Krümel', group: 'Klicken', baseCost: 250, growth: 2.6, unlockOre: 150,
-    effect: l => `klickt ${fmt(0.5 * l)}× pro Sekunde für dich` },
-  { id: 'clickdps', name: 'Krümel-Kraft', group: 'Klicken', baseCost: 1500, growth: 3.0, max: 10, unlockOre: 1000,
-    effect: l => `Klicks +${pct(0.01 * l)} des Schwarm-Schadens pro Sekunde` },
-  // Würfel
+  // Klicken (Runde 5): keine Klick-Upgrades mehr, Klicken markiert nur noch Blöcke (Markier-Fähnchen unter Bauen)
   { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 3.4, unlockOre: 50,
     effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
   { id: 'oreveins', name: 'Mehr Erzadern', group: 'Feld', baseCost: 40, growth: 2.2, max: 15, unlockOre: 15,

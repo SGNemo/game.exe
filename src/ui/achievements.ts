@@ -1,6 +1,7 @@
 // Erfolge und Gem-Laden: HUD-Knopf, Freischalt-Moment (große Karte, Gems fliegen zum Knopf),
 // Erfolgs-Liste und Laden für Skins, UI-Themes und Titel. Alles hier erzeugt, index.html bleibt unverändert.
 import './achievements.css';
+import { isUnlocked } from '../data/unlocks';
 import { hasSheet, spriteCanvas } from '../assets';
 import {
   ACH_CATS, ACHIEVEMENTS, achGems, achProgress, checkAchievements, nearest, TIERS, TOTAL_GEMS, type AchCtx, type AchDef,
@@ -83,11 +84,15 @@ function updateBtn() {
 
 function tick() {
   if (!game) return;
+  // Runde 5: Erfolge kommen erst nach dem frühen Einstieg (Freischaltung "erfolge")
+  const open = isUnlocked(game.s, 'erfolge');
+  if (btn.hidden !== !open) btn.hidden = !open;
+  if (!open) { first = true; return; }
   const got = checkAchievements(ctxOf());
   updateBtn();
   if (!got.length) { first = false; next(); return; }
   // alter Spielstand: was schon erreicht war, gesammelt in einer Karte nachreichen
-  if (first && got.length > 3) queue.push({ list: got, summary: true });
+  if (first && got.length > 1) queue.push({ list: got, summary: true });
   else for (const a of got) queue.push({ list: [a], summary: false });
   first = false;
   if (queue.length > 6 && !showing) { // viele auf einmal: zusammenfassen, damit es nicht ewig dauert

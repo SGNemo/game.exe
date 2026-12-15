@@ -31,6 +31,9 @@ export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = fals
   if (canKernbruch(s) && kernGain(s) > 0 && info.stallSec > HINT_AFTER_SEC * 2) {
     return { kind: 'kern', text: `Du bist am Kern! Ein Kernbruch fängt den Lauf neu an, gibt dir aber ${fmt(kernGain(s))} Kernsplitter für dauerhafte Upgrades. Danach geht alles viel schneller.` };
   }
+  if (st.krumel <= 0) { // Runde 5: Start ohne Krümel
+    return { kind: 'slow', upgrade: 'more', text: 'Du hast noch keinen Krümel. Kauf „Mehr Krümel“ im Krümel-Reiter, dann wird gegraben.' };
+  }
   if (s.packs > 0) {
     return { kind: 'packs', text: `Du hast ${s.packs} ${s.packs === 1 ? 'Pack' : 'Packs'}, die noch zu ${s.packs === 1 ? 'ist' : 'sind'}. Neue Karten machen deine Krümel stärker: öffne sie!` };
   }

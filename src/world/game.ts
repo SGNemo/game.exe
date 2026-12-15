@@ -7,10 +7,10 @@ import { Heroes } from './heroes';
 import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
-import { CLICK_RATE, computeStats, currentPackCost, type Stats } from '../stats';
+import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
-import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, tailwind, type UnlockDef } from '../data/unlocks';
+import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
@@ -73,6 +73,12 @@ const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 
 const ENV_W = 150;
+/** Extra Himmel über dem Dorf (Runde 5: „oben mehr sehen“). */
+const CAM_SKY = 100;
+/** Wie weit (Anteil der Bildbreite/-höhe) man frei über den Rand schauen darf, ohne Zurückfedern. */
+const CAM_FREE = 0.3;
+/** Kleinster Zoom: etwas weiter raus als „ganze Szene“. */
+const ZOOM_MIN = 0.7;
 const SHINY_MULT = 3;
 const PLINKO_SOFT = 20;
 
@@ -227,7 +233,6 @@ export class Game {
   sinceBreak = 0;
   private stallDepth = -1;
 
-  private autoT = 0;
   private clearT = -1;
   private bombs: { i: number; t: number }[] = [];
   private rateAcc = { ore: 0, shards: 0, t: 0 };
@@ -285,7 +290,7 @@ export class Game {
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ...this.expedition.chances() };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), ...this.expedition.chances() };
   }
 
   refreshStats() {
@@ -361,14 +366,32 @@ export class Game {
     const f = this.field;
     // links und rechts Platz fürs Dorf, oben für Häuser und Himmel, unten für den Einwerfen-Knopf
     const vw = Math.max(ENV_W, this.villageHalf - f.width / 2 + 20);
-    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70, y1: this.binTop + BIN_H + 70 };
+    return { x0: Math.min(this.boardLeft, f.left) - vw, x1: Math.max(this.boardRight, f.left + f.width) + vw, y0: GROUND_Y - SKY - 70 - CAM_SKY, y1: this.binTop + BIN_H + 110 };
+  }
+  /** Freier Kamera-Bereich: so weit darf man über die Spielwelt hinaus schauen, ohne dass die Kamera zurückfedert. */
+  private looseBounds() {
+    const b = this.bounds();
+    const mx = (this.viewW / this.zoom) * CAM_FREE, my = (this.viewH / this.zoom) * CAM_FREE;
+    return { x0: b.x0 - mx, x1: b.x1 + mx, y0: b.y0 - my * 1.5, y1: b.y1 + my };
   }
   fitZoom() {
     const b = this.bounds();
     return Math.min(this.viewW / (b.x1 - b.x0), this.viewH / (b.y1 - b.y0));
   }
+  private camInit = false;
+  /** Kamera-Mitte für „ganze Szene“: bleibt oben/unten Platz übrig, kommt der größere Teil oben hin (mehr Himmel). */
+  private homeCam(): [number, number] {
+    const b = this.bounds(), z = this.fitZoom();
+    const slack = Math.max(0, this.viewH / z - (b.y1 - b.y0));
+    return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 + slack * 0.3];
+  }
   setView(w: number, h: number) {
     this.viewW = w; this.viewH = h;
+    // erster Start: Kamera mittig auf die ganze Szene
+    if (!this.camInit) {
+      this.camInit = true;
+      [this.camX, this.camY] = this.homeCam();
+    }
   }
   /** Zusätzliche Ebenen über dem Spielfeld: Dunkelheit (halbe Auflösung, vom Browser hochskaliert) und Zahlen/Banner. */
   layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null } = { dark: null, fx: null };
@@ -381,15 +404,18 @@ export class Game {
     return x + m >= v.x0 && x - m <= v.x1 && y + m >= v.y0 && y - m <= v.y1;
   }
   private fxDirty = false;
-  /** Wo die Kamera „hingehört“: innerhalb der Spielwelt (bei kleinem Zoom mittig). */
+  /**
+   * Wo die Kamera „hingehört“: Solange man nicht weiter als den freien Rand (looseBounds) über die Spielwelt
+   * hinausschaut, bleibt sie, wo man sie hingeschoben hat. Passt die Welt ganz ins Bild, darf man sie im Bild verschieben.
+   */
   private softCam(): [number, number] {
-    const b = this.bounds();
+    const t = this.bounds(), l = this.looseBounds();
     const hw = this.viewW / 2 / this.zoom, hh = this.viewH / 2 / this.zoom;
-    const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    return [
-      b.x1 - b.x0 < 2 * hw ? cx : clamp(this.camX, b.x0 + hw, b.x1 - hw),
-      b.y1 - b.y0 < 2 * hh ? cy : clamp(this.camY, b.y0 + hh, b.y1 - hh),
-    ];
+    const axis = (c: number, t0: number, t1: number, l0: number, l1: number, h: number) => {
+      const a = t0 + h, b = t1 - h;
+      return clamp(c, Math.min(a, b) - (t0 - l0), Math.max(a, b) + (l1 - t1));
+    };
+    return [axis(this.camX, t.x0, t.x1, l.x0, l.x1, hw), axis(this.camY, t.y0, t.y1, l.y0, l.y1, hh)];
   }
   /** Man darf ein Stück über den Rand wischen (federt danach zurück), aber nicht beliebig weit. */
   private clampCam() {
@@ -407,7 +433,7 @@ export class Game {
   /** Zoomt um einen Bildschirmpunkt (z. B. Mauszeiger). */
   zoomAt(f: number, sx = this.viewW / 2, sy = this.viewH / 2) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.userZoom = clamp(this.userZoom * f, 1, 8);
+    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, 8);
     this.zoom = this.fitZoom() * this.userZoom;
     const [ax, ay] = this.toWorld(sx, sy);
     this.camX += wx - ax;
@@ -448,6 +474,12 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /** „Ganze Szene“: fährt zur Mitte der Spielwelt und zeigt alles. */
+  showAll() {
+    const [x, y] = this.homeCam();
+    this.camGoal = { x, y, z: 1 };
+    this.idleT = -6;
   }
   private panT = -1;
   pan(dx: number, dy: number) {
@@ -1486,7 +1518,7 @@ export class Game {
     const f = this.field;
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
-    const dmg = this.st.dmg * 30 + this.st.clickDmg; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
+    const dmg = this.st.dmg * 30; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
     // der Strahl endet an einer Schlucht (Seitenstollen)
     for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx) === f.side(x0)) hitSet.add(f.anchor(f.at(xx, y0)));
@@ -1509,7 +1541,7 @@ export class Game {
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
     this.boom(x, y, 26, 1.5);
-    const dmg = this.st.dmg * 20 + this.st.clickDmg;
+    const dmg = this.st.dmg * 20;
     const r = this.st.aoe.bombR;
     if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
@@ -1523,14 +1555,17 @@ export class Game {
   private fieldCleared() {
     this.s.totals.layers++;
     this.s.run.layers++;
-    const kp = kernStats(this.s).packsPerLayer;
-    this.s.packs += 1 + kp;
+    // Runde 5: vor der Freischaltung "Packs" gibt es für eine Ebene noch kein Pack (der Start bleibt ruhig)
+    const packsOn = isUnlocked(this.s, 'packs');
+    const kp = packsOn ? kernStats(this.s).packsPerLayer : 0;
+    const gain = packsOn ? 1 + kp : 0;
+    this.s.packs += gain;
     this.st = computeStats(this.s);
     const f = this.field;
     this.shake = 10;
     for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
     this.confetti(0, f.height / 2, 120);
-    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: `+${1 + kp} Booster-${kp ? 'Packs' : 'Pack'} · die nächste Ebene ist tiefer`, life: 3.2, color: '#ffe08a' };
+    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: gain ? `+${gain} Booster-${gain > 1 ? 'Packs' : 'Pack'} · die nächste Ebene ist tiefer` : 'Die nächste Ebene ist tiefer und härter', life: 3.2, color: '#ffe08a' };
     this.clearT = 1.6;
     this.emit('pack');
     this.emit('field');
@@ -1747,7 +1782,11 @@ export class Game {
   }
 
   // ---------------- Klicken ----------------
-  /** Klick mit Bildschirm-Koordinaten. Gibt true zurück, wenn der Würfel getroffen wurde. */
+  /**
+   * Klick mit Bildschirm-Koordinaten. Runde 5: Klicken schlägt nicht mehr selbst zu, sondern markiert
+   * den Block, zu dem die Krümel graben sollen (Powerups, Monster, Tiere kann man weiter anklicken).
+   * Gibt true zurück, wenn etwas getroffen wurde.
+   */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.rewards.click(x, y)) return true;
@@ -1755,62 +1794,23 @@ export class Game {
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
     const f = this.field;
-    if (x < f.left - BLOCK || x > f.left + f.width + BLOCK || y < -BLOCK || y > f.height + BLOCK) return false;
-    return this.strike(x, y, false);
+    if (x < f.left || x > f.left + f.width || y < 0 || y > f.height) return false;
+    return this.mark(sx, sy);
   }
 
-  /** Markier-Modus (Knopf): Linksklick setzt Fähnchen statt zu schlagen. */
+  /** Alter Markier-Modus-Knopf (Klick markiert ohnehin immer). */
   markMode = false;
-  /** Block unter dem Mauszeiger markieren (Rechtsklick oder Markier-Modus). */
+  /** Block unter dem Mauszeiger markieren (Linksklick oder Rechtsklick). */
   mark(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     const f = this.field;
-    if (this.blocks.hint(f.indexAt(x, y))) { this.userActed(); return true; }
-    const msg = this.build.toggleMark(f.indexAt(x, y));
-    if (msg) this.float(x, y - 10, msg, '#ff9ad0', 6);
-    this.userActed();
-    return true;
-  }
-
-  private clickTimes: number[] = [];
-  private strike(x: number, y: number, auto: boolean): boolean {
-    const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
-    let i = f.indexAt(x, y);
-    if (!auto && this.blocks.hint(i)) return true;
-    if (i < 0 || !f.exposed[i]) {
-      let bd = Infinity;
-      i = -1;
-      for (const j of this.exposed()) {
-        const [cx, cy] = f.center(j);
-        const d = (cx - x) ** 2 + (cy - y) ** 2;
-        if (d < bd) { bd = d; i = j; }
-      }
-      if (i < 0) return false;
-    }
-    const st = this.st;
-    let dmg = st.clickDmg + st.clickFromDps * st.dps;
-    if (!auto) {
-      // Dauerklicken lohnt nicht: mehr als CLICK_RATE Klicks pro Sekunde teilen sich den Schaden
-      const now = this.time;
-      this.clickTimes = this.clickTimes.filter(c => now - c < 1);
-      this.clickTimes.push(now);
-      if (this.clickTimes.length > CLICK_RATE) dmg *= CLICK_RATE / this.clickTimes.length;
-    }
-    const [cx, cy] = f.center(i);
-    this.ring(cx, cy, auto ? '#a8c8e8' : '#ffffff', auto ? 8 : 13);
-    this.chips(cx, cy, this.colorOf(i), auto ? 4 : 9);
-    this.floatNum(cx, cy - 10, dmg, auto ? FC.dmgAuto : FC.dmg, auto ? 6 : 8, '');
-    if (!auto) { this.shake = Math.max(this.shake, 2); this.s.totals.clicks++; }
-    const ex = this.exposed();
-    const splash: number[] = [];
-    for (let n = 0; n < st.clickSplash * 3 && splash.length < st.clickSplash && ex.length > 1; n++) {
-      const j = ex[Math.floor(rnd() * ex.length)];
-      const [jx, jy] = f.center(j);
-      if (j !== i && Math.abs(jx - cx) + Math.abs(jy - cy) < BLOCK * 4 && !splash.includes(j)) splash.push(j);
-    }
-    this.hit(i, dmg);
-    for (const j of splash) this.hit(j, dmg * 0.5);
+    const i = f.indexAt(x, y);
+    if (this.blocks.hint(i)) { this.userActed(); return true; }
+    const msg = this.build.toggleMark(i);
+    if (msg) this.float(x, y - 10, msg, '#ff9ad0', 6);
+    if (i >= 0 && f.marks.includes(f.anchor(i))) this.s.totals.clicks++; // zählt gesetzte Markierungen
+    this.userActed();
     return true;
   }
 
@@ -2100,18 +2100,6 @@ export class Game {
     this.rewards.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
-
-    if (this.st.autoClicks > 0) {
-      this.autoT += dt * this.st.autoClicks;
-      while (this.autoT >= 1) {
-        this.autoT -= 1;
-        const ex = this.exposed();
-        if (ex.length) {
-          const [x, y] = this.field.center(ex[Math.floor(rnd() * ex.length)]);
-          this.strike(x, y, true);
-        }
-      }
-    }
 
     for (const b of this.bombs) b.t -= dt;
     const ready = this.bombs.filter(b => b.t <= 0);

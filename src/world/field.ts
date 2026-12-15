@@ -134,6 +134,8 @@ export interface SpecialChances {
   zoneShare?: number;
   /** Block-Arten (zähe und gesperrte Blöcke, data/blocks.ts): Mengen-Faktor (fehlt/0 = keine) */
   blocks?: number;
+  /** Ultra-Punkte verstecken (Runde 5: erst nach der Freischaltung; fehlt = ja) */
+  ultra?: boolean;
 }
 
 export class Field {
@@ -190,7 +192,7 @@ export class Field {
       this.placeSpecials(chances, () => true);
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
-      this.placeUltra();
+      if (chances.ultra !== false) this.placeUltra();
       if (chances.blocks) { this.placeBlocks(chances.blocks, () => true); this.fixReach(); }
       if (chances.structure) this.carve(chances.structure, () => true);
       if (chances.wing) this.makeWings(chances.wing, chances.wing, chances, () => true);

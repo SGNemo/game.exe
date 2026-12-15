@@ -1,5 +1,6 @@
 // Plinko-Ausbau in der Welt: Spezial-Nägel, Spezial-Kugeln, heiße Fächer, wanderndes Jackpot-Fach,
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
+import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, rollReels, spinCost, type Prize, type Sym } from '../data/plinko';
 import { fmt } from '../format';
@@ -157,7 +158,7 @@ export class PlinkoExtras {
     if (bin === this.jackBin()) {
       f *= 2;
       g.sparkle(b.x, g.binTop, 5);
-      if (rnd() < this.ps.tokenChance && this.g.s.gamble.tokens < MAX_TOKENS) {
+      if (rnd() < this.ps.tokenChance && this.g.s.gamble.tokens < MAX_TOKENS && this.slotOn()) {
         this.g.s.gamble.tokens++;
         this.coinFly.push({ x: b.x, y: g.binTop, t: 0 });
         g.float(b.x, g.binTop - 14, '+1 Münze', '#ffe066', 8);
@@ -169,8 +170,11 @@ export class PlinkoExtras {
 
   // ---------------- Glücksautomat ----------------
   slotPos(): [number, number] { return [this.g.boardLeft - 16 - SLOT_W / 2, this.g.binTop - 6]; }
+  /** Runde 5: der Automat steht erst nach der Freischaltung "Glücksspiel" neben dem Brett. */
+  slotOn(): boolean { return isUnlocked(this.g.s, 'gamble'); }
   /** Klick in Welt-Koordinaten. true, wenn der Automat getroffen wurde. */
   click(wx: number, wy: number): boolean {
+    if (!this.slotOn()) return false;
     const [sx, sy] = this.slotPos();
     if (Math.abs(wx - sx) > SLOT_W / 2 + 4 || Math.abs(wy - sy) > SLOT_H / 2 + 14) return false;
     if (this.spin && !this.spin.done) return true;
@@ -273,7 +277,7 @@ export class PlinkoExtras {
     for (const c of this.coinFly) c.t += dt * 1.6;
     this.coinFly = this.coinFly.filter(c => c.t < 1);
     // Automat: Münzen drehen von selbst
-    if (!this.spin && s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); }
+    if (!this.spin && s.gamble.tokens > 0 && this.slotOn()) { s.gamble.tokens--; this.startSpin(false); }
     const sp = this.spin;
     if (sp) {
       const before = sp.t;
@@ -406,6 +410,7 @@ export class PlinkoExtras {
   }
 
   renderSlot(ctx: CanvasRenderingContext2D, t: number) {
+    if (!this.slotOn()) return;
     const [cx, cy] = this.slotPos();
     const sp = this.spin;
     const x0 = Math.round(cx - SLOT_W / 2), y0 = Math.round(cy - SLOT_H / 2);
@@ -506,7 +511,7 @@ export class PlinkoExtras {
   /** Lichtpunkte für die Dunkelheit. */
   lights(): [number, number, number, number][] {
     const [x, y] = this.slotPos();
-    const out: [number, number, number, number][] = [[x, y, 70, this.spin ? 1 : 0.7]];
+    const out: [number, number, number, number][] = this.slotOn() ? [[x, y, 70, this.spin ? 1 : 0.7]] : [];
     for (const k of this.hot) out.push([this.binX(k), this.g.binTop, 40, 0.9]);
     return out;
   }

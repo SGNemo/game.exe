@@ -64,7 +64,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
 /* Alles UI wächst mit der Auflösung mit */
-#hud, #topright, #drop, #side, #panel { zoom: var(--ui); }
+#hud, #topright, #camctl, #drop, #side, #panel { zoom: var(--ui); }
 
 #hud { position: absolute; left: 12px; top: 10px; display: grid; gap: 6px; justify-items: start; }
 .res { display: flex; align-items: center; gap: 8px; background: rgba(12,7,22,.9); border: 2px solid var(--line); clip-path: var(--notch); box-shadow: var(--bevel); padding: 4px 10px 4px 6px; pointer-events: none; }
@@ -607,3 +607,43 @@ body:has(.packstage) #lane { opacity: 0; }
 .pcard .pi .glint { position: absolute; top: -20%; left: -30%; width: calc(4 * var(--u)); height: 140%; background: rgba(255,255,255,.3); transform: skewX(-22deg); pointer-events: none; animation: piglint 5s steps(10) infinite; }
 @keyframes piglint { 0%, 70% { left: -30%; } 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .pcard .pi.bob canvas, .pcard .pi .glint { animation: none; } .pcard .pi .glint { display: none; } }
+
+/* ---------- Runde 5: UI aufgeräumt ---------- */
+/* Rechts oben nur noch eine Zeile: Ansicht + Vollbild/Einstellungen/Leiste. Zoom wandert nach rechts unten. */
+#topright #views { flex-wrap: nowrap; gap: 4px; }
+#topright #views .gap { width: 6px; }
+#topright #views button.sq { width: 40px; padding: 0; font-size: 18px; }
+#camctl { position: absolute; right: calc(var(--side-w) + 12px); bottom: 14px; display: grid; gap: 4px; transition: right .25s; }
+body.collapsed #camctl { right: 44px; }
+#camctl button { width: 40px; min-height: 36px; padding: 0; font-size: 18px; background: rgba(30,18,51,.9); }
+#camctl button[hidden] { display: none; }
+#version { display: none; }
+
+/* Upgrade-Reiter: kleine Kacheln (Icon über Name), so viele wie sichtbar, in einer Reihe */
+#uptabs { display: grid; grid-template-columns: repeat(var(--ntab, 3), minmax(0, 1fr)); gap: 4px; padding: 8px 8px 0; }
+#uptabs button { flex-direction: column; gap: 2px; min-height: 48px; padding: 4px 2px 3px; font: 11px Silkscreen, monospace; }
+#uptabs button[hidden] { display: none; }
+#uptabs button .tl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#uptabs button.on { box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
+
+/* Upgrade-Zeilen kompakter: weniger Rand, Name und Preis oben, Wirkung darunter */
+.cat { margin: 6px 0 2px; }
+.cat > .hd { min-height: 30px; }
+.up { margin: 3px 0; padding: 4px 8px; gap: 0 8px; }
+.up .nm { font-size: 13px; }
+.up .ef { font-size: 15px; line-height: 1.2; }
+.up .ct { font-size: 13px; }
+.more { min-height: 26px; margin: 2px 0; }
+
+/* Was ist neu (Changelog) */
+.chlog { display: grid; gap: 10px; margin-top: 10px; }
+.chlog section { background: var(--panel2); clip-path: var(--notch); padding: 8px 12px 10px; }
+.chlog h3 { margin: 0 0 2px !important; }
+.chlog h4 { margin: 8px 0 2px; font: 14px Silkscreen, monospace; color: var(--ore); }
+.chlog ul { margin: 2px 0 0; padding-left: 20px; }
+.chlog li { margin: 2px 0; color: var(--ink); line-height: 1.3; }
+.chlog .when { color: var(--dim); font: 11px Silkscreen, monospace; }
+@media (max-width: 820px) {
+  #camctl, body.collapsed #camctl { right: 12px; bottom: calc(46vh + 44px); }
+  body.collapsed #camctl { bottom: 44px; }
+}
