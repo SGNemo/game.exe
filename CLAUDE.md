@@ -32,6 +32,14 @@ Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
 - Claude darf eigene PRs selbst in `develop` mergen, wenn `npm run check` und `npm test` grün sind. Vorher `develop` in den Branch holen und Konflikte lösen.
 - Keine Geheimnisse (Tokens, Passwörter) ins Repo.
 
+## Changelog (Pflicht bei jedem Update)
+
+- Jede Änderung, die der Spieler merkt, bekommt einen Changelog-Eintrag. Das Spiel zeigt nach einem Update automatisch „Was ist neu“ (einmal pro Version, Einstellungen → „Was ist neu?“ zeigt alles).
+- **Jeder Thread schreibt seine eigene Datei** (keine Merge-Konflikte): `changelog/<version>/<thema>.md`, z. B. `changelog/0.5.0/ui.md`. Ordner = Version aus `package.json` (pro Runde hochzählen: Runde 5 = 0.5.0).
+- Format: erste Zeile `# Kurzer Titel`, danach Stichpunkte `- Satz in einfachem Deutsch, was der Spieler merkt`. Keine Code-Namen, keine Dateipfade. Ein Test (`tests/changelog.test.ts`) prüft das Format.
+- Der Ergebnis-Post einer Runde nimmt dieselben Punkte als Changelog für die Person.
+- Code: `src/data/changelog.ts` (liest alle Dateien per `import.meta.glob`), `src/ui/changelog.ts` (Fenster, gesehene Version in `kb-seen-version`).
+
 ## Befehle
 
 | Befehl | Wofür |
@@ -52,13 +60,13 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
-- `src/version.ts`: Versionsnummer (aus `package.json` + Build-Zeit, von `vite.config.ts` eingesetzt), Update-Hinweis über `version.json`, Cache-Schutz (`bust()` für Sprites, `_headers` für Cloudflare). Pro Runde die Version in `package.json` hochzählen (Runde 4 = 0.4.0).
+- `src/version.ts`: Versionsnummer (aus `package.json` + Build-Zeit, von `vite.config.ts` eingesetzt), Update-Hinweis über `version.json`, Cache-Schutz (`bust()` für Sprites, `_headers` für Cloudflare). Pro Runde die Version in `package.json` hochzählen (Runde 4 = 0.4.0, Runde 5 = 0.5.0).
 - `src/music.ts`: prozedurale Lo-Fi-Musik, mehrere Stücke mit nahtlosen Übergängen (neues Stück = Eintrag in `TRACKS`).
 - `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
 - `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `boardart.ts` (Aussehen des Nagelbretts: Rahmen, Trichter, Fächer; Kugel-Farben in `BALL_COLOR` in `plinko.ts`), `village.ts`, `scenery.ts` (12 Höhlen-Arten in `CAVES`, Parallaxe, Deko, Partikel), `heroes.ts`, `aoe.ts`, `monsters.ts` (Monster, Jäger, Friedhof), `zoo.ts` (Tiergarten: Käfige im Untergrund, befreite Tiere im Dorf, Streicheln), `expedition.ts` (Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb; Zahlen in `data/expedition.ts`, Feld-Teil in `Field.wing`), `rewards.ts` (XP-Kugeln, Spieler- und Krümel-Level, Teamwork, Powerups, Meilensteine, Loot-Anzeige), `layout.ts`, `glow.ts`, `sky.ts` (Dorf-Himmel: Tag/Nacht, Sterne, Mond, Sonne, Wolken), `fx.ts` (Regler „Effekte“ Wenig/Normal/Viel: Stärke von Leuchten, Partikeln, Bildwackeln in `FX`; gespeichert als `kb-fx`).
 - Meldungen: `game.banner = {…}` oder `game.rewards.toast({…})` landen beide in der Meldungs-Spur rechts oben (`#lane`, `src/ui/rewards.ts`: stapelt, zählt gleiche, Warteschlange). Großer Schriftzug nur für den Zonen-Wechsel: `game.splash`. Schwebe-Texte: `game.float(…)` für Text, `game.floatNum(…)` für Zahlen (werden gebündelt); Farben aus `FC` in `src/world/fc.ts` (feste Farbe je Art).
 - `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Monster/Friedhof, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
-- `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Krümel-Status (`status.ts`), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen, Erfolge & Gem-Laden (`achievements.ts` + `achievements.css`).
+- `src/ui/`: Upgrade-Leiste (`upgrades.ts`, Reiter Krümel / Spezial / Feld / Bauen / Kampf / Dorf / Plinko in `TABS`; ein Reiter erscheint erst, wenn er etwas zeigt; neue Upgrade-Gruppe = in `TABS` einem Reiter zuordnen und in `CATS` Name/Icon geben, sonst landet sie unter „Feld“), Krümel-Status (`status.ts`), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen, Erfolge & Gem-Laden (`achievements.ts` + `achievements.css`).
 - Erfolge: `src/data/achievements.ts` (neuer Erfolg = Eintrag in `ACHIEVEMENTS`, Stufen-Reihen per `series()`), Gem-Laden: `src/data/cosmetics.ts` (Skins, UI-Themes, Titel). `s.ach`, `s.gems`, `s.look` bleiben für immer (auch über Kernbruch).
 - `src/data/unlocks.ts`: Freischalten Stück für Stück (`s.unlocked`, Reihenfolge in `UNLOCKS`, Upgrade-Gruppen hinter Freischaltungen in `GROUP_UNLOCK`; neue Freischaltung = Eintrag in `UNLOCKS` und `UNLOCK_VERSION` hochzählen, dann bekommen alte Spielstände sie still). Runde 5: Start ohne Krümel/Haus/Bewohner mit `START_ORE` (`data/progress.ts`), Klick markiert nur noch (keine Klick-Upgrades), erstes Monster gibt ein Pack mit sicherem Jäger (`s.packPromise`) und Reset ohne Frust: Lauf-Automatiken (eine neue je Kernbruch, abschaltbar in `s.autoOff`), Erinnerung (`s.kern.mem`, alte Stufen kosten ein Viertel), Rückenwind (Laufstart ×3 bis halbe Rekordtiefe). HUD-Teil: `src/ui/unlocks.ts`.
 - `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
@@ -90,5 +98,9 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 
 - So wenig wie nötig tun müssen; alles läuft automatisch.
 - Kino-Modus (Kamera folgt Krümeln) nur bei echter Abwesenheit; jede Eingabe beendet ihn. Offene Menüs/Pack-Szene und selbst eingeworfene Kugeln, die noch rollen, zählen als aktiv.
-- Halbfertige Ideen dürfen als „(WIP)“ sichtbar sein.
+- Unfertiges kommt eher nach hinten im Spiel (Runde 5). Keine WIP-Liste mehr in der Upgrade-Leiste; nur wo es wirklich hilft, darf etwas als „(WIP)“ sichtbar sein.
 - Sounds: nah = Krümel-Töne (nur einige), fern = ruhige Lo-Fi-Musik.
+- Soundeffekte sind immer leiser als die Musik: alle Effekte laufen über `sfxBus` in `src/sfx.ts` (Regler „Effekte“, `kb-vol-sfx`), die Musik über `musicBus` (Regler „Musik“, `kb-vol-music`). Neue Sounds nie direkt an `master` hängen.
+- Solange ein Pack offen ist, zeigt das Spiel keine Meldungen; sie warten und kommen danach (`packOpen()` in `src/ui/rewards.ts`).
+- UI-Ordnung: links oben Ressourcen/Knöpfe/Ziel, rechts oben eine Knopfreihe (Ansicht, Vollbild, Einstellungen, Leiste), rechts unten am Spielfeld Zoom/Markieren (`#camctl`), Meldungen rechts oben darunter. Neue Knöpfe dort einsortieren, nicht frei über das Bild verteilen.
+- Kamera: `bounds()` ist die Spielwelt (mit extra Himmel `CAM_SKY`), `looseBounds()` der freie Rand, in dem die Kamera nicht zurückfedert; Zoom geht bis `ZOOM_MIN` raus.

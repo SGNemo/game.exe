@@ -1,4 +1,4 @@
-import { isMuted, isMusicOn, setMuted, setMusic, unlockAudio } from './sfx';
+import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
@@ -20,6 +20,7 @@ import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { updateUnlockHud } from './ui/unlocks';
 import { CrewHud } from './ui/status';
+import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { reloadFresh, versionText, watchForUpdates } from './version';
 
@@ -61,7 +62,7 @@ function settings(refit: () => void, res: AutoRes) {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <p>Krümelbruch ${versionText()}</p>
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button></div>
     <h3>Anzeige</h3>
     <p>UI-Größe: Schrift, Knöpfe und Leisten. „Automatisch“ passt zu deiner Auflösung, der Regler macht alles frei größer oder kleiner.</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
@@ -75,6 +76,10 @@ function settings(refit: () => void, res: AutoRes) {
     <p id="fxhint">${FX_LEVELS.find(o => o.v === FX.level)!.hint}</p>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
+    <p>Lautstärke Musik</p>
+    <div class="slider"><input type="range" id="volm" min="0" max="100" step="5" value="${Math.round(getVolumes().music * 100)}" aria-label="Lautstärke Musik"><b id="volmv">${Math.round(getVolumes().music * 100)} %</b></div>
+    <p>Lautstärke Effekte (Krümel, Kugeln, Packs). Effekte sind immer etwas leiser gemischt als die Musik.</p>
+    <div class="slider"><input type="range" id="vols" min="0" max="100" step="5" value="${Math.round(getVolumes().sfx * 100)}" aria-label="Lautstärke Effekte"><b id="volsv">${Math.round(getVolumes().sfx * 100)} %</b><button id="vol0">Standard</button></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
     <p>${TRACKS.length} ruhige Lo-Fi-Stücke laufen endlos und gehen nahtlos ineinander über. Rausgezoomt hörst du mehr Musik, reingezoomt die Krümel bei der Arbeit.</p>
     <h3>Kino-Modus</h3>
@@ -121,6 +126,13 @@ function settings(refit: () => void, res: AutoRes) {
     setMusic(!isMusicOn());
     $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
   });
+  const vm = p.querySelector<HTMLInputElement>('#volm')!, vs = p.querySelector<HTMLInputElement>('#vols')!;
+  const vol = () => {
+    setVolumes({ music: Number(vm.value) / 100, sfx: Number(vs.value) / 100 });
+    $('volmv').textContent = vm.value + ' %'; $('volsv').textContent = vs.value + ' %';
+  };
+  vm.addEventListener('input', vol); vs.addEventListener('input', vol);
+  $('vol0').addEventListener('click', () => { vm.value = String(VOL_DEF.music * 100); vs.value = String(VOL_DEF.sfx * 100); vol(); });
   $('skip').addEventListener('click', () => { skipTrack(); $('track').textContent = 'Wechselt gleich …'; });
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
@@ -141,6 +153,7 @@ function settings(refit: () => void, res: AutoRes) {
     location.reload();
   });
   $('reset').addEventListener('click', () => confirmReset());
+  $('news').addEventListener('click', () => openChangelog());
 }
 
 /** Vollständiger Reset mit eigener Bestätigung: man muss RESET eintippen. */
@@ -200,6 +213,9 @@ async function start() {
     $('ok').addEventListener('click', closeModal);
   } else if (loaded) applyOffline(s, now);
   else s.lastSave = now;
+  // nach einem Update einmal „Was ist neu“ zeigen (wartet, bis ein anderes Fenster zu ist)
+  const showNews = () => { if (isModalOpen()) setTimeout(showNews, 500); else showChangelogIfNew(!loaded); };
+  showNews();
 
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
@@ -250,7 +266,7 @@ async function start() {
     if (!b) return;
     game.userActed();
     game.focus(b.dataset.view as 'village' | 'field' | 'board');
-    panel.setTab(b.dataset.view as 'village' | 'field' | 'board');
+    panel.setArea(b.dataset.view as 'village' | 'field' | 'board');
   });
 
   // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
@@ -288,7 +304,7 @@ async function start() {
   canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
-  $('zall').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 100); });
+  $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
   $('full').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -303,7 +319,7 @@ async function start() {
     if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
     if (e.key === ' ') { e.preventDefault(); game.playerDrop(); }
     else if (e.key === 'u' || e.key === 'U') toggleSide();
-    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setTab(v); }
+    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setArea(v); }
   });
 
   // Speichern
@@ -390,12 +406,7 @@ async function start() {
   hud();
   requestAnimationFrame(frame);
 
-  // Versionsnummer klein im Spiel; Hinweis, sobald auf dem Server eine neuere liegt
-  const ver = document.createElement('p');
-  ver.id = 'version';
-  ver.textContent = versionText();
-  ver.title = 'Spiel-Version (Datum = wann sie gebaut wurde)';
-  $('topright').insertBefore(ver, $('lane'));
+  // Versionsnummer steht in den Einstellungen (Runde 5: nicht mehr über dem Himmel); Hinweis, sobald auf dem Server eine neuere liegt
   watchForUpdates(r => {
     const b = document.createElement('button');
     b.id = 'updatebar';

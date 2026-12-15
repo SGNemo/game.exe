@@ -76,7 +76,7 @@ function albumCard(def: CardDef, copies: number, level: number): HTMLElement {
     el.querySelector('.pn')!.textContent = '???';
     el.querySelector('.pl')!.textContent = '';
     el.querySelector('.pc')!.textContent = '';
-    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(RARITY[def.rarity].name)} · ${esc(def.kind)}</b>Noch nicht gefunden`;
+    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(def.kind)}</b>Noch nicht gefunden`;
   } else {
     const pr = levelProgress(copies);
     el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';
@@ -88,6 +88,8 @@ function albumCard(def: CardDef, copies: number, level: number): HTMLElement {
 const ALBUM_U = 4;
 
 function cardUnit(n: number, vh = 0.44): number {
+  // kleine Bildschirme (z. B. 1280x720): Karten anteilig größer, damit die Schrift lesbar bleibt
+  if (window.innerHeight < 1000) vh *= 1.18;
   const byH = (window.innerHeight * vh) / 56;
   const byW = (window.innerWidth * 0.92) / (Math.max(1, n) * 43);
   return Math.max(3, Math.floor(Math.min(byH, byW)));
@@ -125,12 +127,13 @@ function bigCard(def: CardDef, copies: number, level: number, u: number, holo = 
   // Wirkungstext so groß wie möglich: kurze Texte groß, lange kleiner, damit alles ins Textfeld passt
   const fx = def.effect(lvl);
   const fxFs = Math.max(1.9, Math.min(3.2, Math.sqrt(430 / Math.max(1, fx.length))));
-  const kind = `${r.name} · ${def.kind}`;
-  const kindFs = Math.min(1.7, 28 / (kind.length * 0.8));
+  // Seltenheit zeigt schon die Rahmenfarbe; im Textfeld steht nur die Art (passt auch bei kleinen Karten ganz rein)
+  const kind = def.kind;
+  const kindFs = Math.min(2, 28 / (kind.length * 0.8));
   el.innerHTML = `<span class="pl">Lv ${lvl}</span><span class="pc">${pr.next ? `${pr.have}/${pr.next}` : 'MAX'}</span>
     <span class="pi"></span>
     <span class="pn" style="font-size:calc(${nameFs.toFixed(2)} * var(--u))">${esc(def.name)}</span>
-    <span class="pe" style="font-size:max(9px, calc(${fxFs.toFixed(2)} * var(--u)))"><b style="color:${r.color};font-size:max(7px, calc(${kindFs.toFixed(2)} * var(--u)))">${esc(kind)}</b>${esc(fx)}</span>
+    <span class="pe" style="font-size:max(12px, calc(${fxFs.toFixed(2)} * var(--u)))"><b style="color:${r.color};font-size:max(9px, calc(${kindFs.toFixed(2)} * var(--u)))" title="${esc(r.name)}">${esc(kind)}</b>${esc(fx)}</span>
     <span class="pb${pr.next ? '' : ' max'}"><i style="width:${Math.round((pr.next ? pr.frac : 1) * 100)}%"></i></span>`;
   el.prepend(spriteCanvas('card_frame', def.rarity, u));
   const probe = iconCanvas(def.icon, 1);
@@ -154,8 +157,8 @@ function fitCard(card: HTMLElement) {
   const pe = card.querySelector<HTMLElement>('.pe');
   if (!pe) return;
   let fs = parseFloat(getComputedStyle(pe).fontSize);
-  for (let i = 0; i < 14 && fs > 9 && pe.scrollHeight > pe.clientHeight + 1; i++) {
-    fs = Math.max(9, fs * 0.93);
+  for (let i = 0; i < 14 && fs > 10 && pe.scrollHeight > pe.clientHeight + 1; i++) {
+    fs = Math.max(10, fs * 0.93);
     pe.style.fontSize = fs + 'px';
   }
 }
