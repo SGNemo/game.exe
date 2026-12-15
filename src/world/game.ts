@@ -1917,6 +1917,9 @@ export class Game {
   }
 
   addShards(n: number, x: number, y: number) {
+    // Splitter gibt es erst mit der Freischaltung "Packs" (vorher ist die Splitter-Leiste unsichtbar und es kamen
+    // heimlich Packs, die man nicht öffnen konnte)
+    if (!isUnlocked(this.s, 'packs')) return;
     n *= this.st.shardMult * this.rewards.shardMult();
     if (!(n > 0) || !isFinite(n)) return;
     this.s.shards += n;
@@ -2335,7 +2338,7 @@ export class Game {
     }
 
     let cost = currentPackCost(this.s, this.st);
-    while (this.s.shards >= cost) {
+    while (isUnlocked(this.s, 'packs') && this.s.shards >= cost) {
       this.s.shards -= cost;
       this.s.packs++;
       this.emit('pack');
