@@ -45,7 +45,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   // Powerups
   puoft: 1, pudauer: 2, wissbegier: 9, pustark: 9, pumega: 11,
   // Glücksspiel
-  jackpot: 1, slotluck: 2, binevent: 10, fever: 12, slotpay: 13, losfach: 13,
+  jackpot: 1, slotluck: 2, binevent: 10, fever: 12, slotpay: 13, losfach: 13, slotbau: 14,
   // Monster und Friedhof
   jaegerheuer: 1, schwert: 1, mut: 2, kopfgeld: 8, glibberbeutel: 10,
   friedhof: 1, schutzengel: 7, wiederkehr: 9, grabblumen: 10,

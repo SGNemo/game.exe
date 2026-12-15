@@ -26,6 +26,7 @@ import { RewardHud } from './ui/rewards';
 import { PeekBox } from './ui/preview';
 import { Juice } from './ui/juice';
 import { HintBox } from './ui/hint';
+import { openLexicon, TutorialGuide } from './ui/tutorial';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
@@ -50,6 +51,7 @@ let rewardHud: RewardHud;
 let peekBox: PeekBox;
 let juice: Juice;
 let hintBox: HintBox;
+let guide: TutorialGuide;
 let crewHud: CrewHud;
 let resetting = false;
 
@@ -112,6 +114,9 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
     <div class="row"><button id="follow">${isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus'}</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gehört: ${heardTracks().length} von ${TRACKS.length} Stücken</span></div>
     <p>${TRACKS.length} Lo-Fi-Stücke, nahtlos. „Folgt dem Ort“ passt sie an Höhle, Dorf, Tageszeit und Wetter an.</p>
+    <h3>Tipps</h3>
+    <p>Kurze Erklärungen mit Pfeil, sobald etwas Neues dazukommt. Nachschlagen jederzeit über „?“ oben.</p>
+    <div class="row"><button id="tipslex">Tipps und Erklärungen</button></div>
     <h3>Kino-Modus</h3>
     <p>Ohne Eingabe folgt die Kamera nach einer Weile den Krümeln. Jede Eingabe beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
@@ -185,6 +190,7 @@ function settings(refit: () => void, res: AutoRes) {
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
+  $('tipslex').addEventListener('click', () => openLexicon(game, guide));
   $('tomenu').addEventListener('click', () => { save(); resetting = true; location.reload(); });
 }
 
@@ -237,6 +243,7 @@ async function start() {
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
   hintBox = new HintBox(game);
+  guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
@@ -290,7 +297,7 @@ async function start() {
     document.body.classList.toggle('flip', flip);
     // Das Upgrade-Panel deckt eine Seite ab: Spielfläche ist der freie Teil (Breite aus CSS, nicht aus der Animation)
     const sideW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) * ui;
-    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : sideW;
+    const side = document.body.classList.contains('collapsed') || document.body.classList.contains('cine') || w <= 820 ? 0 : sideW;
     const vx = flip ? Math.round(side) : 0;
     game.viewX = vx;
     for (const [c, x] of [[canvas, ctx], [fxCanvas, fx]] as const) {
@@ -360,6 +367,8 @@ async function start() {
     if (down.moved) { game.pan(dx, dy); down.x = e.clientX; down.y = e.clientY; game.userActed(); }
   });
   canvas.addEventListener('pointerup', e => {
+    // Kino per Knopf: ein Klick ins Bild (Feld, Gebäude) beendet ihn, der Klick zählt trotzdem
+    if (game.cinema.forced) setCine(false);
     if (down && !down.moved) {
       if (e.button === 2 || game.markMode) game.mark(e.clientX - game.viewX, e.clientY);
       else game.click(e.clientX - game.viewX, e.clientY);
@@ -368,6 +377,15 @@ async function start() {
     canvas.classList.remove('drag');
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
+  // Runde 11: Kino-Modus per Knopf (unten am Spielfeld): blendet die UI aus, nur die Kamera-Knöpfe bleiben
+  function setCine(on: boolean) {
+    game.setCinema(on);
+    document.body.classList.toggle('cine', on);
+    $('cinebtn').classList.toggle('on', on);
+    fit();
+  }
+  $('cinebtn').addEventListener('click', () => setCine(!game.cinema.forced));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && game.cinema.forced) setCine(false); });
   $('markbtn').addEventListener('click', () => { game.markMode = !game.markMode; $('markbtn').classList.toggle('on', game.markMode); });
   canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - game.viewX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
@@ -451,7 +469,7 @@ async function start() {
     txt('dropval', (s.store.n ? `zusammen ${oreTxt(s.store.value, 'Erz-Wert')} · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
-    $('camhint').classList.toggle('on', !!game.follow);
+    $('camhint').classList.toggle('on', game.cinema.active);
     // Materialien (Holz aus Bäumen, Glibber von Monstern)
     const holz = s.mats.holz || 0, gl = s.mats.glibber || 0;
     const zr = s.mats.zahnrad || 0, kr = s.mats.kristall || 0;
@@ -473,6 +491,7 @@ async function start() {
     updateCollectHud(game);
     updateDaily(game);
     rewardHud.update();
+    guide.update(0.1);
     peekBox.update();
     juice.update();
     crewHud.update();

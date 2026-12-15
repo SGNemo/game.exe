@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DON_CHANCE, donEligible, gridWinner, losCooldown, MAX_TICKETS, rollTicketPrize, scalePayout, TICKET_PRIZES, ticketGrid, TICKET_SYMS } from '../src/data/luck';
+import { DON_CHANCE, donEligible, doubleWinChance, GOLD_TICKET_CHANCE, gridWinner, gridWinners, losCooldown, MAX_TICKETS, rollTicketPrize, scalePayout, TICKET_PRIZES, ticketGrid, TICKET_SYMS } from '../src/data/luck';
 import { prizeFor } from '../src/data/plinko';
 import { UNLOCK_BY_ID } from '../src/data/unlocks';
 import { newState } from '../src/state';
@@ -22,6 +22,17 @@ describe('Rubbellose', () => {
     for (let i = 0; i < 2000; i++) if (rollTicketPrize().sym === 'jackpot') n++;
     expect(n).toBeLessThan(60);
     expect(MAX_TICKETS).toBeLessThanOrEqual(20);
+    // Runde 11: mit Gold-Losen im Schnitt höchstens ~0,08 Packs je Los
+    const gTotal = TICKET_PRIZES.reduce((a, p) => a + p.goldWeight, 0);
+    const gPacks = TICKET_PRIZES.filter(p => p.sym === 'pack' || p.sym === 'jackpot').reduce((a, p) => a + p.goldWeight, 0);
+    const per = (1 - GOLD_TICKET_CHANCE) * (packs / total) * (1 + doubleWinChance(false)) + GOLD_TICKET_CHANCE * (gPacks / gTotal) * (1 + doubleWinChance(true));
+    expect(per).toBeLessThan(0.08);
+  });
+  it('Gold-Lose und Doppel-Gewinn: zwei Drillinge auf einem Los', () => {
+    const cells = ticketGrid('ore', Math.random, 'pack');
+    expect(cells.length).toBe(9);
+    expect(gridWinners(cells).sort()).toEqual(['ore', 'pack']);
+    for (let i = 0; i < 200; i++) expect(gridWinners(ticketGrid('ball')).length).toBe(1);
   });
   it('Los-Fach hat eine Pause zwischen zwei Losen', () => {
     expect(losCooldown(0)).toBe(Infinity);

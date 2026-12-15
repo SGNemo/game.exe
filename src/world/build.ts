@@ -257,7 +257,7 @@ export class Builder {
       const [x, y] = f.center(m);
       const s = f.isGiga(m) ? BLOCK * 2 : BLOCK;
       const ox = f.isGiga(m) ? BLOCK / 2 : 0;
-      const p = 0.5 + 0.5 * Math.sin(t * 5 + m);
+      const p = 0.5 + 0.5 * Math.sin(t * 2.2 + m);
       ctx.strokeStyle = `rgba(255,122,176,${0.55 + 0.4 * p})`;
       ctx.lineWidth = 1;
       ctx.strokeRect(x + ox - s / 2 + 0.5 - p, y + ox - s / 2 + 0.5 - p, s - 1 + 2 * p, s - 1 + 2 * p);
