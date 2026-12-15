@@ -2,7 +2,7 @@
 // und vom Hinweis „Warum geht's nicht weiter?“. Rechnet nur mit Zahlen (computeStats), kein Bildschirm.
 import type { GameState } from '../state';
 import { computeStats, type Stats } from '../stats';
-import { capOf, costMult, isVisible, upgradeCost, UPGRADES, type UpgradeDef } from './upgrades';
+import { capOf, costMult, hardMax, isVisible, levelCost, memOf, UPGRADES, type UpgradeDef } from './upgrades';
 
 /** Wie stark ist der Schwarm gerade? Schaden pro Sekunde. */
 export const dmgScore = (st: Stats) => st.dps + st.autoClicks * st.clickDmg;
@@ -20,8 +20,8 @@ export type Metric = (st: Stats) => number;
 export function nextCost(s: GameState, u: UpgradeDef): number {
   if (!isVisible(s, u)) return Infinity;
   const lvl = s.upgrades[u.id] || 0;
-  if (lvl >= capOf(s, u)) return Infinity;
-  return upgradeCost(u, lvl, costMult(s));
+  if (lvl >= hardMax(s, u)) return Infinity;
+  return levelCost(u, lvl, costMult(s), capOf(s, u), memOf(s, u));
 }
 
 /**
