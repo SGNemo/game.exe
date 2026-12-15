@@ -10,9 +10,12 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "bot": "tsx tools/bot.ts",
+    "bot:alle": "tsx tools/bot-all.ts"
   },
   "devDependencies": {
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

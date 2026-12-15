@@ -48,6 +48,12 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Ideen dazu (Karten): eigener Reiß-Sound je Pack-Sorte, Album-Karte anklicken für große Ansicht mit allen Stufen, seltene Karten mit Glanz-Folie (Regenbogen-Schimmer), Set-Rahmen ums Album wenn ein Set voll ist
 - Ideen dazu (Welt): Wetter im Dorf (Regen, Schnee, Glühwürmchen in der Nacht), Dorf-Fenster leuchten nachts und gehen morgens aus, Krümel schlafen nachts kurz am Lagerfeuer, Mondphasen (Vollmond = kleines Ereignis), Sternbilder als Erfolge, Uhrzeit-Anzeige im HUD mit Sonne/Mond, eigene Regler für Leuchten/Partikel/Wackeln einzeln, Seil-Kletter-Sprite mit Händen am Seil je Krümel-Art, Monster-Schatten wächst beim Sprung
 
+## Balancing (dauerhafter Thread, ab Runde 4)
+
+- Erledigt Runde 4: Bot mit 10 Spielweisen, Kugel-Quelle, Tipp bei Stillstand, Spielfortschritt in %. Erster Bericht: `tools/bot-report.md`.
+- Befund Runde 4: kluge Spieler schaffen den Kernbruch schon nach ca. 1 h (Ziel 4–5 h): 0 bis 100 m in 15 Min, dann Wand bei 120–140 m. Faule Spieler hängen bei ca. 135 m fest. Karten und Fundstücke sind nach wenigen Stunden voll (zu viele Gratis-Packs).
+- Als Nächstes (Wunsch der Person): Tempo bremsen besonders Early, Blöcke stärker, starke Upgrades steiler im Preis, Plinko langsamer aber wirkungsvoller, Abstand fleißig/faul verkleinern.
+
 ## Später (Ideen, noch nicht eingeplant)
 
 - Erfolge & Gems: echte Skin-Sprites (Hüte, Kostüme) statt Einfärbung, Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf

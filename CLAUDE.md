@@ -41,7 +41,9 @@ Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
 | `npm run check` | TypeScript prüfen |
 | `npm test` | Unit-Tests (vitest) |
 | `npm run build` | Fertige Dateien nach `dist/` |
-| `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | Balancing-Simulation ohne Bildschirm |
+| `npm run bot -- --strat=klug --hours=10 --out=verlauf.txt` | **Text-Simulation**: ein Bot spielt das echte Spiel ohne Grafik ca. 30–100× so schnell und schreibt einen lesbaren Verlauf (`--detail` zeigt jeden Kauf und Tipp, `--stopkern` endet nach dem 1. Kernbruch) |
+| `npm run bot:alle -- 10 2` | Alle 10 Spielweisen (klug, billig, zufall, geizig, faul, ahnungslos, nurkruemel, nurplinko, klicker, nopacks) parallel, Bericht nach `tools/bot-report.md`: Zeit bis 40 m / Kern / Kernbruch / 25–100 %, Stillstände, Bugs |
+| `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | ältere Balancing-Simulation (Diagnose: HITPROF, DIAG) |
 | `python3 tools/make_sprites.py` | Alle Sprites neu erzeugen |
 
 Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Browser (Playwright) prüfen.
@@ -72,7 +74,10 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Neue unbegrenzte Multiplikatoren: ln(Effekt)/ln(Kostenwachstum) ≤ 0,1, Summe aller < ~0,6 (ein Test erzwingt das).
 - Bonus-Erz (Zinsen, Automat) mit `addOre(..., true)`, zählt nicht in `oreRate`.
 - Neue Arbeiter: Schaden als `st.dmg × N`, keine eigene DPS.
-- Nach größeren Änderungen die Simulation laufen lassen.
+- Nach größeren Änderungen den Bot laufen lassen (`npm run bot:alle`). Zahlen-Fragen an den Balancing-Thread.
+- Spielfortschritt („100 %“): `src/data/completion.ts`. Neuer Spielbereich = neuer Teil in `COMPLETION_PARTS`.
+- Nie festhängen: Kugel-Quelle (`springEvery`/`springValue` in `data/plinko.ts`, schneller bei Stillstand), Tipp „Warum geht's nicht weiter?“ (`data/hints.ts`, Anzeige `ui/hint.ts`), Berater für das beste Upgrade (`data/advisor.ts`, auch vom Bot genutzt).
+- Bot-Umgebung: `STEP`, `OVERCAP`, `HPZ=1.12,1.14,…` (Härte je Zone), `NOSPRING=1`, `DIAG=1` (Werte je Ebene).
 
 ## Testen und Website
 

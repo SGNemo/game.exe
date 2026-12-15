@@ -2,8 +2,9 @@
 // (klug, billig, zufällig, faul, ahnungslos, einseitig, Dauerklicker ...). Findet Abstürze, kaputte Zahlen
 // (NaN, negatives Erz), Stillstand (Hardstuck) und misst die Spielzeit bis zu Meilensteinen und 100 %.
 //
-// Aufruf:  npx tsx tools/bot.ts [--strat=klug] [--hours=30] [--seed=1] [--json] [--quiet]
-// Alle Strategien parallel mit Bericht: npx tsx tools/bot-all.ts
+// Aufruf:  npm run bot -- [--strat=klug] [--hours=30] [--seed=1] [--out=verlauf.txt] [--json] [--quiet] [--stopkern] [--full] [--detail]
+//          (--stopkern: nach dem 1. Kernbruch aufhören, --full: nach 100 % weiterspielen, --detail: jeden Kauf und Tipp zeigen)
+// Alle Spielweisen parallel mit Bericht: npm run bot:alle -- [Stunden] [Läufe je Spielweise]
 // Umgebung: DT=Schrittweite (Standard 1/30 s), STUCK_MIN=Minuten ohne Fortschritt bis „Hardstuck“ (Standard 30)
 
 // ---------- Argumente ----------
@@ -89,15 +90,21 @@ g.viewW = 1280; g.viewH = 800;
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
 let t = 0;
-const log = (m: string) => { if (!QUIET) console.log(`${fmtTime(t).padEnd(16)} ${m}`); };
+const OUT = arg('out', '');
+const outLines: string[] = [];
+const log = (m: string) => { const l = `${fmtTime(t).padEnd(16)} ${m}`; if (OUT) outLines.push(l); if (!QUIET) console.log(l); };
 
 // ---------- Kaufen ----------
+const DETAIL = flag('detail');
+const bought: Record<string, number> = {};
+function note(id: string | null) { if (id) bought[id] = (bought[id] || 0) + 1; return id; }
 function buyLevel(id: string): boolean {
   const u = U.UPGRADE_BY_ID[id];
   const c = nextCost(s, u);
   if (!isFinite(c) || c > s.ore) return false;
   s.ore -= c;
   s.upgrades[id] = (s.upgrades[id] || 0) + 1;
+  note(id);
   return true;
 }
 function buyIn(groups: string[]): boolean {
@@ -112,7 +119,7 @@ function buyIn(groups: string[]): boolean {
 function shop(): number {
   let n = 0;
   const m = strat.buy;
-  if (m === 'billig') { while (n < 400 && U.buyCheapest(s)) n++; }
+  if (m === 'billig') { while (n < 400 && note(U.buyCheapest(s))) n++; }
   else if (m === 'geizig') {
     for (; n < 400; n++) {
       const all = U.UPGRADES.map(u => ({ u, c: nextCost(s, u) })).filter(x => isFinite(x.c)).sort((a, b) => a.c - b.c);
@@ -143,10 +150,10 @@ function shop(): number {
       break;
     }
   } else if (m === 'tipp') {
-    if (U.buyCheapest(s)) n++;
+    if (note(U.buyCheapest(s))) n++;
   } else {
     while (n < 400 && buyIn(m.groups)) n++;
-    if (!n) while (n < 400 && U.buyCheapest(s)) n++; // nichts mehr im Lieblings-Reiter: dann eben billig
+    if (!n) while (n < 400 && note(U.buyCheapest(s))) n++; // nichts mehr im Lieblings-Reiter: dann eben billig
   }
   if (n) g.refreshStats();
   return n;
@@ -298,6 +305,12 @@ try {
         else if (strat.kern === 'klug' && (s.run.sec > 1800 || gain > 2 * Math.max(5, s.kern.total)) && g.stallT > 120) kernbruch('klug');
         else if (strat.kern === 'tipp' && hint?.kind === 'kern') kernbruch('Tipp');
       }
+      if (DETAIL) {
+        const b = Object.entries(bought).map(([id, n]) => `${U.UPGRADE_BY_ID[id]?.name ?? id}${n > 1 ? ' ×' + n : ''}`);
+        if (b.length) log(`    kauft: ${b.join(', ')}`);
+        for (const k in bought) delete bought[k];
+        if (hint) log(`    Tipp im Spiel: ${hint.text}`);
+      }
       checkNumbers();
       trackStall();
       track();
@@ -317,4 +330,5 @@ res.final = {
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
+if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));
