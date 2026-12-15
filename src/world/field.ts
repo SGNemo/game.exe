@@ -76,6 +76,8 @@ export const WING_HP_MULT = 1.3;
 
 /** Aufbauten der Krümel in offenen Zellen (aus Holz). */
 export const LADDER = 1, BRIDGE = 2, TRAMPOLINE = 3;
+/** build-Wert: nachgewachsener Baum auf einem alten Stumpf (zählt nicht für „Ebene geschafft“). 4 = Stumpf (world/build.ts) */
+export const REGROWN = 5;
 
 /** Wie viel Struktur ein Feld bekommt (aus Upgrades und Ebene). */
 export interface Structure { rock: boolean; caves: number; trees: number }
@@ -467,6 +469,7 @@ export class Field {
   /** Zählt Block i für „Ebene geschafft“? Seitenstollen erst, wenn ihre Brücke gebaut wird. */
   counts(i: number): boolean {
     if (this.isLocked(i)) return false;
+    if (this.build[i] === REGROWN) return false;
     const s = this.side(this.x(i));
     if (s === 0) return true;
     if (s === -2 || s === 2) return false;
@@ -820,6 +823,17 @@ export class Field {
     this.hp[i] = hp; this.maxHp[i] = hp;
     this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
     this.alive++;
+    this.exposed[i] = this.calcExposed(i);
+    for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
+    return true;
+  }
+
+  /** Ein Baumstumpf (offene Zelle) treibt neu aus: wieder ein Baum, der Holz gibt, aber nicht zur Ebene zählt. */
+  regrowTree(i: number): boolean {
+    if (i < 0 || i >= this.hp.length || this.hp[i] > 0 || this.solid[i] || this.link[i] >= 0) return false;
+    this.special[i] = 'tree'; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
+    this.build[i] = REGROWN;
+    this.maxHp[i] = this.hp[i] = this.calcMax(i);
     this.exposed[i] = this.calcExposed(i);
     for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
     return true;

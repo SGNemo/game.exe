@@ -25,6 +25,13 @@ export const BRIDGE_COST = 1;
 export const TRAMP_WOOD = 4;
 export const TRAMP_GLIBBER = 2;
 
+/** Holz, das nie ausgeht (Feedback: Brücken kaufbar, aber kein Holz mehr):
+ *  Baumstümpfe treiben nach so vielen Sekunden (±20 %) neu aus, ein nachgewachsener Baum zählt nicht für „Ebene geschafft“. */
+export const TREE_REGROW_SEC = 150;
+/** Holz-Grundstock, sobald Hängebrücken gebaut werden (Expedition frei) und nach jedem Kernbruch: reicht für ein paar Brücken. */
+export const EXP_START_WOOD = 40;
+/** Holz je Stamm, den ein Holzfäller im Dorf zum Holzplatz trägt. */
+export const VILLAGE_LOG_WOOD = 1;
 export const woodPerTree = (l: number) => Math.round(3 * (1 + 0.5 * l));
 export const treeHpMult = (l: number) => Math.pow(0.88, l);
 export const caveCount = (l: number, layers: number) => (layers <= 0 ? 1 : 2 + l);

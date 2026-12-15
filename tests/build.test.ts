@@ -121,3 +121,38 @@ describe('Holz und Bauen', () => {
     expect(st.fieldRows).toBe(28);
   });
 });
+
+describe('Holz geht nicht aus', () => {
+  it('ein Stumpf treibt neu aus: Baum mit Holz, zählt aber nicht für „Ebene geschafft“', () => {
+    let f = new Field(48, 28, 3, 60, chances());
+    for (let n = 0; n < 20 && !f.special.includes('tree'); n++) f = new Field(48, 28, 3, 60, chances());
+    const i = f.special.indexOf('tree');
+    expect(i).toBeGreaterThanOrEqual(0);
+    const alive = f.alive;
+    f.kill(i);
+    expect(f.alive).toBe(alive - 1);
+    f.build[i] = 4; // Stumpf
+    expect(f.regrowTree(i)).toBe(true);
+    expect(f.special[i]).toBe('tree');
+    expect(f.hp[i]).toBeGreaterThan(0);
+    expect(f.alive).toBe(alive - 1);
+    f.countAlive();
+    expect(f.alive).toBe(alive - 1);
+    f.kill(i);
+    expect(f.alive).toBe(alive - 1);
+    expect(f.regrowTree(i)).toBe(true); // geht nur auf offener Zelle
+    expect(f.regrowTree(i)).toBe(false);
+  });
+  it('nach dem Kernbruch gibt es Holz für ein paar Brücken, wenn die Expedition frei ist', async () => {
+    const { doKernbruch, KERN_DEPTH } = await import('../src/data/progress');
+    const { EXP_START_WOOD } = await import('../src/data/build');
+    const { bridgeCost } = await import('../src/data/expedition');
+    const s = newState();
+    s.unlocked.expedition = 1;
+    s.run.maxDepth = KERN_DEPTH; s.totals.maxDepth = KERN_DEPTH;
+    s.mats.holz = 0;
+    doKernbruch(s);
+    expect(s.mats.holz).toBe(EXP_START_WOOD);
+    expect(EXP_START_WOOD).toBeGreaterThanOrEqual(2 * bridgeCost(7, 0).holz - 5);
+  });
+});
