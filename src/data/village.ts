@@ -6,6 +6,9 @@ import type { UpgradeDef } from './upgrades';
 
 const x = (v: number) => '×' + fmt(v);
 
+/** Ausbaustufen der Häuser (Upgrade „Häuser ausbauen“); Runde 10: zwei neue Stufen, jede sieht man am Haus. */
+export const HOUSE_TIERS = ['Hütten', 'Häuschen mit Dachboden', 'Fachwerkhäuser', 'Villen', 'Herrenhäuser', 'Schlösschen'];
+
 /** Upgrades der neuen Dorf-Gebäude (Reiter Dorf). Stufe 1 = Gebäude bauen, jede weitere = ausbauen. */
 export const VILLAGE_UPGRADES: UpgradeDef[] = [
   { id: 'lanterns', name: 'Laternenweg', group: 'Dorf', baseCost: 400, growth: 2.5, max: 10, unlockOre: 250,
@@ -16,8 +19,8 @@ export const VILLAGE_UPGRADES: UpgradeDef[] = [
     effect: l => `Kuchen-Rausch alle ${fmt(bakeryEvery(l))} s: ${fmt(bakeryDur(l))} s doppeltes Tempo` },
   { id: 'belltower', name: 'Glockenturm', group: 'Dorf', baseCost: 2500, growth: 3.5, max: 8, unlockOre: 1500,
     effect: l => `Weckruf alle ${fmt(bellEvery(l))} s: alle wach, 6 s ${x(bellMult(l))} Schaden` },
-  { id: 'houselvl', name: 'Häuser ausbauen', group: 'Dorf', baseCost: 2000, growth: 7, max: 3, unlockOre: 1200,
-    effect: l => `${['Hütten', 'Häuschen mit Dachboden', 'Fachwerkhäuser', 'Villen'][l]}: +${2 * l} Betten je Haus, Schlaf ${pct(1 - Math.pow(0.9, l))} kürzer` },
+  { id: 'houselvl', name: 'Häuser ausbauen', group: 'Dorf', baseCost: 2000, growth: 7, max: HOUSE_TIERS.length - 1, unlockOre: 1200,
+    effect: l => `${HOUSE_TIERS[l]}: +${2 * l} Betten je Haus, Schlaf ${pct(1 - Math.pow(0.9, l))} kürzer` },
   { id: 'library', name: 'Bibliothek', group: 'Dorf', baseCost: 3000, growth: 3.2, max: 10, unlockOre: 1800,
     effect: l => `Fundstücke ${x(1 + 0.25 * l)} häufiger` },
   { id: 'windmill', name: 'Windmühle', group: 'Dorf', baseCost: 5000, growth: 7, max: 8, unlockOre: 3500,
@@ -28,7 +31,32 @@ export const VILLAGE_UPGRADES: UpgradeDef[] = [
     effect: l => `alle ${fmt(cardshopMin(l))} min ein Gratis-Pack` },
   { id: 'observatory', name: 'Sternwarte', group: 'Dorf', baseCost: 40000, growth: 5, max: 6, unlockOre: 30000,
     effect: l => `Shiny-Krümel ${x(1 + 0.5 * l)} häufiger` },
+  // Runde 10: späte Anlaufstellen, das Dorf wächst weiter
+  { id: 'greenhouse', name: 'Gewächshaus', group: 'Dorf', baseCost: 15000, growth: 4.5, max: 6, unlockOre: 10000,
+    effect: l => `Dorffeste ${pct(GH_POWER * l)} stärker und ${pct(1 - ghGap(l))} öfter` },
+  { id: 'wishwell', name: 'Wunschbrunnen', group: 'Dorf', baseCost: 30000, growth: 4.5, max: 8, unlockOre: 20000,
+    effect: l => `alle ${fmt(wishMin(l))} min ein Münzwurf: Erz, Kugel-Regen, Splitter oder ein Pack` },
+  { id: 'townhall', name: 'Rathaus', group: 'Dorf', baseCost: 80000, growth: 5, max: 5, unlockOre: 50000,
+    effect: l => `Bäckerei, Glocke, Zinsen, Kartenladen und Brunnen ${pct(TOWN_SPEED * l)} schneller` },
 ];
+
+
+/** Gewächshaus: Fest-Schub stärker (nur der Bonus-Anteil) und kürzere Pausen zwischen Festen. */
+export const GH_POWER = 0.05;
+export const ghGap = (l: number) => 1 - 0.04 * l;
+/** Wunschbrunnen: Minuten zwischen zwei Münzwürfen. */
+export const wishMin = (l: number) => Math.max(8, 20 - 1.5 * (l - 1));
+/** Rathaus: alle Dorf-Zeitgeber so viel schneller je Stufe. */
+export const TOWN_SPEED = 0.08;
+
+/** Was der Wunschbrunnen bringt: r = Zufall 0..1. Erz in Sekunden Erz-Rate (Bonus), Kugeln in Sekunden Erz-Rate Wert. */
+export type Wish = { kind: 'ore'; sec: number } | { kind: 'rain'; balls: number; sec: number } | { kind: 'shards'; n: number } | { kind: 'pack' };
+export function wishRoll(r: number, l: number): Wish {
+  if (r < 0.05) return { kind: 'pack' };
+  if (r < 0.2) return { kind: 'shards', n: 2 + Math.floor(l / 2) };
+  if (r < 0.45) return { kind: 'rain', balls: 20 + 3 * l, sec: 30 + 5 * l };
+  return { kind: 'ore', sec: 30 + 6 * l };
+}
 
 export const bakeryEvery = (l: number) => 120 * Math.pow(0.9, Math.max(0, l - 1));
 export const bakeryDur = (l: number) => 8 + 2 * l;
@@ -37,7 +65,7 @@ export const bellMult = (l: number) => 1.5 + 0.25 * l;
 export const cardshopMin = (l: number) => Math.max(8, 30 - 2 * (l - 1));
 
 /** Alle Gebäude mit Funktion (Stufe > 0 = steht im Dorf). */
-export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory'];
+export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall'];
 
 /**
  * Reihenfolge im Dorf: von innen (am Schacht) nach außen, abwechselnd links und rechts.
@@ -46,8 +74,8 @@ export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lant
 export const SLOTS = [
   'house', 'campfire', 'house', 'tavern', 'house', 'well', 'house', 'bakery', 'house', 'smithy',
   'house', 'stall', 'house', 'storehouse', 'house', 'belltower', 'house', 'library', 'house', 'windmill',
-  'house', 'bank', 'house', 'cardshop', 'house', 'observatory', 'house', 'house', 'house', 'house',
-  'house', 'house', 'house', 'house', 'house', 'house', 'house', 'house',
+  'house', 'bank', 'house', 'cardshop', 'house', 'observatory', 'house', 'greenhouse', 'house', 'wishwell',
+  'house', 'townhall', 'house', 'house', 'house', 'house', 'house', 'house', 'house', 'house',
 ];
 /** Laternenweg ist kein eigenes Haus, sondern Lichterketten zwischen den Häusern. */
 export const NO_SLOT = new Set(['lanterns']);
@@ -66,9 +94,15 @@ export interface VillageStats {
   bellEvery: number; bellMult: number;
   bankPct: number; bankCapSec: number;
   packEveryMin: number;
+  /** Runde 10: Bank-Takt (s), Wunschbrunnen (min), Fest-Stärke (×Bonus-Anteil) und Fest-Pausen (×) */
+  bankEvery: number;
+  wishEveryMin: number;
+  festPower: number;
+  festGapMult: number;
 }
 
 export function villageStats(L: (id: string) => number): VillageStats {
+  const tm = 1 + TOWN_SPEED * L('townhall');
   return {
     bedsPerHouse: 2 * L('houselvl'),
     sleepMult: Math.pow(0.9, L('houselvl')),
@@ -78,10 +112,14 @@ export function villageStats(L: (id: string) => number): VillageStats {
     oreMult: 1 + 0.01 * L('windmill') * L('house'),
     shinyMult: 1 + 0.5 * L('observatory'),
     torchBonus: 0.03 * L('lanterns'),
-    rushEvery: L('bakery') ? bakeryEvery(L('bakery')) : 0, rushDur: bakeryDur(L('bakery')),
-    bellEvery: L('belltower') ? bellEvery(L('belltower')) : 0, bellMult: bellMult(L('belltower')),
+    rushEvery: L('bakery') ? bakeryEvery(L('bakery')) / tm : 0, rushDur: bakeryDur(L('bakery')),
+    bellEvery: L('belltower') ? bellEvery(L('belltower')) / tm : 0, bellMult: bellMult(L('belltower')),
     bankPct: 0.01 * L('bank'), bankCapSec: 30 * L('bank'),
-    packEveryMin: L('cardshop') ? cardshopMin(L('cardshop')) : 0,
+    packEveryMin: L('cardshop') ? cardshopMin(L('cardshop')) / tm : 0,
+    bankEvery: 60 / tm,
+    wishEveryMin: L('wishwell') ? wishMin(L('wishwell')) / tm : 0,
+    festPower: 1 + GH_POWER * L('greenhouse'),
+    festGapMult: ghGap(L('greenhouse')),
   };
 }
 
@@ -91,6 +129,8 @@ export function villageStats(L: (id: string) => number): VillageStats {
  * g Holzhütte mit Strohdach, h Türmchenhaus mit Zwiebeldach (Runde 6).
  */
 export const HOUSE_STYLES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+/** Runde 10: Namen der Stile für die Wahl per Klick. */
+export const HOUSE_STYLE_NAMES = ['Giebelhaus', 'Stadthaus', 'Ziegelhaus', 'Fachwerkhaus', 'Pilzhaus', 'Steinhaus', 'Holzhütte', 'Türmchenhaus'];
 /** So viele Stockwerke kann ein Haus zusätzlich zum Erdgeschoss bekommen. */
 export const MAX_FLOORS = 4;
 /** Betten pro Stockwerk. */
@@ -177,6 +217,9 @@ export const BUILD_REQ: Record<string, BuildReq> = {
   bank: { text: '40 m tief graben', ok: s => depth(s) >= 40 },
   cardshop: { text: '10 Packs geöffnet', ok: s => (s.packsOpened || 0) >= 10 },
   observatory: { text: 'einen Shiny-Krümel gesehen', ok: s => (s.totals.shinies || 0) >= 1 },
+  greenhouse: { text: '3 Dorffeste gefeiert', ok: s => (s.village.fests || 0) >= 3 },
+  wishwell: { text: 'Brunnen Stufe 4 und 60 m tief', ok: s => lv(s, 'well') >= 4 && depth(s) >= 60 },
+  townhall: { text: '18 Häuser und Glockenturm', ok: s => lv(s, 'house') >= 18 && lv(s, 'belltower') >= 1 },
 };
 
 /** Darf dieses Upgrade/Gebäude schon gekauft werden? (ohne Bauplan-Regel immer ja; Gekauftes bleibt) */

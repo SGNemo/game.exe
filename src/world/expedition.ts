@@ -15,6 +15,7 @@ import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
+import { outlined } from './label';
 
 const rnd = Math.random;
 
@@ -344,7 +345,7 @@ export class Expedition {
       }
       if (!building) {
         ctx.fillStyle = 'rgba(200,180,240,0.7)';
-        ctx.fillText('UNERFORSCHT', x0 + ww * BLOCK / 2, BLOCK * 1.5);
+        outlined(ctx, 'UNERFORSCHT', x0 + ww * BLOCK / 2, BLOCK * 1.5);
         ctx.fillText('?', x0 + ww * BLOCK / 2, BLOCK * 2.5 + Math.sin(t * 2 + k) * 2);
       }
     }

@@ -39,7 +39,7 @@ import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
 import { Expedition } from './expedition';
-import { Scenery } from './scenery';
+import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Surface } from './surface';
 import { Ambience } from './ambience';
@@ -404,7 +404,7 @@ export class Game {
     for (let g = 0; g < this.st.goldPegs && k < order.length; g++) this.pegs[order[k++]].type = 1;
     for (let g = 0; g < this.st.splitPegs && k < order.length; g++) this.pegs[order[k++]].type = 2;
     const pp = this.st.plinko;
-    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6]] as const) {
+    for (const [n, type] of [[pp.bumperPegs, 3], [pp.luckyPegs, 4], [pp.portalPegs, 5], [pp.multiPegs, 6], [pp.starPegs, 7], [pp.blitzPegs, 8]] as const) {
       for (let g = 0; g < n && k < order.length; g++) {
         const p = this.pegs[order[k++]];
         if (type === 5 && p.y > this.boardTop + 12 + (rows - 2) * PEG_DY) { g--; continue; } // Portale nicht ganz unten
@@ -1842,6 +1842,7 @@ export class Game {
               b.hits++;
               p.lit = 1;
               p.hue = this.px.trailColor(b, this.time);
+              if (b.kind === 'komet') this.px.fun.kometHit(b, p);
               if (p.type === 1 && b.goldHits < 3) {
                 b.goldHits++;
                 b.value *= 2;
@@ -2628,13 +2629,16 @@ export class Game {
     const ui = this.uiScale;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fs = clamp(this.zoom * 0.9, 1.4, 2.6) * Math.max(1, ui * 0.8);
+    const fs = clamp(this.zoom * 0.9, 1.6, 2.6) * Math.max(1, ui * 0.8);
+    // Rand wächst mit der UI-Größe mit, sonst wirkt die Schrift auf 1440p wie ohne Umriss
+    const edge = Math.max(3, Math.round(2 * ui));
+    ctx.lineJoin = 'round';
     for (const fl of this.floaters) {
       const [x, y] = this.toScreen(fl.x, fl.y);
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
       ctx.globalAlpha = Math.min(1, fl.life * 2);
       ctx.font = `${Math.round(fl.size * fs * (1 + 0.3 * fl.pop))}px Silkscreen, monospace`;
-      ctx.lineWidth = fl.n > 1 ? 4 : 3;
+      ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
       ctx.strokeStyle = '#120d1c';
       const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
       ctx.strokeText(tx, x, y);
@@ -2689,6 +2693,8 @@ export class Game {
     ctx.textAlign = 'center';
     if (age > 0.5) {
       ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.lineWidth = Math.max(3, Math.round(2 * ui));
+      ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';
       ctx.fillText(b.sub, W / 2, cy + size * 0.82);
     }
@@ -2706,9 +2712,9 @@ export class Game {
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = '6px Silkscreen, monospace';
+    ctx.font = '8px Silkscreen, monospace';
     for (let r = 0; r < f.rows; r += 5) {
-      ctx.fillStyle = '#6a4f92';
+      ctx.fillStyle = '#a08ac8';
       ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
     const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
@@ -2792,7 +2798,17 @@ export class Game {
         drawSprite(ctx, 'zone_ore', anim, t, bx, by, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
         if (zc && Math.sin(t * 2.2 + i * 1.7) > 0.3) glows.push([x, y, zc, 9 + 3 * Math.sin(t * 3 + i)]);
-      } else drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
+      } else {
+        drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
+        // Runde 11: Gesteins-Schichten (helle und dunkle Bänder, nur Optik)
+        if (!sp && !f.vein[i]) {
+          const tn = f.tint(i);
+          if (tn) {
+            ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
+            ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK);
+          }
+        }
+      }
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
       if (rimOn) this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
@@ -3003,11 +3019,15 @@ export class Game {
     for (let r = 0; r < rows; r++)
       for (let col = 0; col < 8; col++) {
         const fr0 = r - SHAFT_ROWS;
-        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
+        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
+        // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
+        const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
+        if (deep && hasAnim('block', deep)) rock = deep;
         const h = (r * 7919 + col * 104729) >>> 0;
         // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
         const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');
-        const sh2 = bed ? 'shaft_wall' : sheet, an = bed ? 'bedrock' : sheets[sheet]?.animations[rock] ? rock : 'stone';
+        const sh1 = rock.startsWith('deep_') ? 'block' : sheet;
+        const sh2 = bed ? 'shaft_wall' : sh1, an = bed ? 'bedrock' : sheets[sh1]?.animations[rock] ? rock : 'stone';
         const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
         drawSprite(x, sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
@@ -3075,14 +3095,16 @@ export class Game {
     ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
     this.surface.renderGround(ctx, x0, x1);
+    this.surface.renderAnimals(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
+      else if (hasSheet('env_small') && hasAnim('env_small', p.kind)) drawSprite(ctx, 'env_small', p.kind, t + p.x * 0.01, p.x, -16); // Runde 11: detailreichere Deko
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
       else this.drawPropFallback(ctx, p.kind, p.x);
-      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
+      if (own && /house|bakery|smithy|tavern/.test(p.kind) && hasAnim('env', 'smoke')) { const [cdx, cy] = this.village.chimney(p); drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + cdx, cy - 6, { alpha: 0.7 }); }
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
@@ -3236,6 +3258,11 @@ export class Game {
     const sp = f.special[i];
     if (sp && sp !== 'cage' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
+    // Runde 10: ab 200 m hat jede Kern-Schicht ihr eigenes Gestein (nur Optik, bleibt Magma)
+    if (!sp && ore === 'magma' && f.depth0 + f.span >= 200) {
+      const dk = deepRock(f.rowDepth(f.y(i)));
+      if (dk && hasAnim('block', dk)) return dk;
+    }
     const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
     if (hasAnim('zone_ore', da)) return da;
     return hasAnim('block', da) ? da : ore;

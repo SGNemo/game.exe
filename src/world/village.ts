@@ -1,7 +1,9 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLES, houseFloors, houseStyle, NO_SLOT, SLOTS } from '../data/village';
+import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, NO_SLOT, SLOTS, wishRoll } from '../data/village';
+import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
+import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
 import { isUnlocked } from '../data/unlocks';
 import { fmt } from '../format';
@@ -20,6 +22,8 @@ export interface EnvProp {
   /** Gesperrter Bauplatz: Name und Bedingung */
   lockName?: string; lockText?: string;
 }
+/** Knopf in der Info-Blase (Runde 10: Haus-Stil, Biom-Wahl). */
+export interface InfoButton { label: string; on?: boolean; act: () => void }
 
 export interface Villager {
   x: number; tx: number; wait: number; inside: number; v: number; dir: number; variant: string; carry: Carry; phase: number; courier?: boolean;
@@ -31,14 +35,17 @@ export interface VPart { x: number; y: number; vx: number; vy: number; life: num
 
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
-  house: 36, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
-  bank: 36, cardshop: 32, observatory: 36, belltower: 28, campfire: 26, well: 26,
+  // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
+  house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
+  bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
-const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall/;
+const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
-const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole']);
-const NEW_KINDS = new Set(['library', 'storehouse', 'bakery', 'windmill', 'bank', 'cardshop', 'observatory', 'belltower']);
+const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
+/** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
+const DETAIL_CHIMNEY: Record<string, [number, number]> = { tavern: [12, -38], smithy: [0, -39], bakery: [10, -39] };
+const NEW_KINDS = new Set(['library', 'storehouse', 'bakery', 'windmill', 'bank', 'cardshop', 'observatory', 'belltower', 'greenhouse', 'wishwell', 'townhall']);
 
 export class Village {
   props: EnvProp[] = [];
@@ -71,7 +78,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -106,7 +113,7 @@ export class Village {
       const side = n++ % 2 ? 1 : -1;
       place(side, DECOR[d++ % DECOR.length]);
       if (b === 'house') {
-        const kind = 'house_' + HOUSE_STYLES[houseStyle(houseN)];
+        const kind = 'house_' + HOUSE_STYLES[this.styleOf(houseN)];
         const fl = floors[houseN] ?? 0;
         const x = place(side, kind, { tier, floors: fl, n: houseN });
         const before = this.floorMem.get(houseN);
@@ -133,6 +140,8 @@ export class Village {
       for (const sp of SPOTS) if (hs >= sp.minHouses) { place(side, sp.kind); side = -side; }
       if ((s.village.fests || 0) > 0) place(-1, MAYPOLE.kind);
     }
+    // Runde 10: Wegweiser nach dem ersten Kernbruch – hier wählt man, wohin das Dorf zieht
+    if (dorf && s.kern.count > 0) place(1, 'signpost');
     place(-1, 'tree'); place(1, 'tree_round');
     place(-1, 'tree_blossom'); place(1, 'tree');
     this.half = Math.max(-cur[0], cur[1]) + 10;
@@ -190,7 +199,13 @@ export class Village {
     // Zinsen aus der Schatzkammer
     if (vs.bankPct > 0) {
       T.bank = (T.bank || 0) + dt;
-      if (T.bank >= 60) { T.bank = 0; this.interest(); }
+      if (T.bank >= vs.bankEvery) { T.bank = Math.min(T.bank - vs.bankEvery, vs.bankEvery); this.interest(); }
+    }
+    // Runde 10: Wunschbrunnen – ab und zu wirft ein Bewohner eine Münze hinein
+    if (vs.wishEveryMin > 0) {
+      T.wish = (T.wish || 0) + dt;
+      const every = vs.wishEveryMin * 60;
+      if (T.wish >= every) { T.wish = Math.min(T.wish - every, every); this.wish(); }
     }
     // Kartenladen: ab und zu ein Gratis-Pack
     if (vs.packEveryMin > 0) {
@@ -230,15 +245,20 @@ export class Village {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
     return -40 - (p.tier ? 14 : 0);
   }
+  /** Runde 11: Schornstein der detailreichen Gebäude (env_detail), versetzt zur Mitte und y relativ zum Boden. */
+  chimney(p: EnvProp): [number, number] {
+    const c = hasSheet('env_detail') && hasAnim('env_detail', p.kind) ? DETAIL_CHIMNEY[p.kind] : undefined;
+    return c ?? [6, this.topY(p) + 6];
+  }
   topAt(x: number): number {
     const p = this.props.find(q => q.x === x);
     return p ? this.topY(p) : -38;
   }
 
   /** Sekunden bis zum nächsten Ereignis eines Gebäudes (für Anzeigen), sonst -1. */
-  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack'): number {
+  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack' | 'wish'): number {
     const vs = this.g.st.village, T = this.g.s.village;
-    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? 60 : 0) : vs.packEveryMin * 60;
+    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? vs.bankEvery : 0) : kind === 'wish' ? vs.wishEveryMin * 60 : vs.packEveryMin * 60;
     return every > 0 ? Math.max(0, every - (T[kind] || 0)) : -1;
   }
 
@@ -282,6 +302,40 @@ export class Village {
     g.addOre(gain, x, GROUND_Y - 20, true);
     for (let k = 0; k < 16; k++) this.parts.push({ x, y: -20, vx: (rnd() - 0.5) * 70, vy: -60 - rnd() * 50, life: 1.2, max: 1.2, kind: 'coin' });
     g.float(x, GROUND_Y - 44, `+${fmt(gain)} Zinsen`, '#ffd76a', 8);
+  }
+
+  /** Runde 10: Stil eines Hauses – selbst gewählt (bleibt über den Kernbruch) oder der feste Zufall. */
+  styleOf(i: number): number {
+    const v = this.g.s.home?.styles?.[i];
+    return typeof v === 'number' && v >= 0 && v < HOUSE_STYLES.length ? v : houseStyle(i);
+  }
+  setStyle(i: number, st: number | null) {
+    const s = this.g.s;
+    s.home = s.home ?? {};
+    const m = { ...(s.home.styles ?? {}) };
+    if (st === null) delete m[i]; else m[i] = ((st % HOUSE_STYLES.length) + HOUSE_STYLES.length) % HOUSE_STYLES.length;
+    s.home.styles = m;
+    this.layout();
+    const p = this.props.find(q => q.n === i && q.kind.startsWith('house_'));
+    if (p) this.buildFx.push({ x: p.x, top: -this.houseTop(p.kind, p.floors ?? 0), t: 0.8 });
+  }
+
+  /** Wunschbrunnen: Münze fliegt hinein, dann ein Zufalls-Geschenk (alles klein, kein Multiplikator). */
+  private wish() {
+    const g = this.g, w = this.find('wishwell');
+    const x = w ? w.x : 0;
+    const r = wishRoll(rnd(), this.L('wishwell'));
+    const rate = Math.max(1, g.s.oreRate);
+    for (let k = 0; k < fxN(18); k++) this.parts.push({ x, y: -14, vx: (rnd() - 0.5) * 50, vy: -50 - rnd() * 50, life: 1.2, max: 1.2, kind: k % 3 ? 'star' : 'coin' });
+    g.s.village.wishes = (g.s.village.wishes || 0) + 1;
+    let text = '';
+    if (r.kind === 'pack') { g.s.packs++; g.emit('pack'); text = 'ein Pack!'; }
+    else if (r.kind === 'shards' && isUnlocked(g.s, 'packs')) { g.addShards(r.n, x, GROUND_Y - 20); text = `${r.n} Splitter`; }
+    else if (r.kind === 'rain') { g.rainBalls(r.balls, rate * r.sec); text = `Kugel-Regen (${r.balls} Kugeln)`; }
+    else { const v = rate * (r.kind === 'ore' ? r.sec : 40); g.addOre(v, x, GROUND_Y - 20, true); text = `+${fmt(v)} Erz`; }
+    if (g.headless) return;
+    g.float(x, GROUND_Y - 40, 'Wunsch erfüllt!', '#9fe8ff', 8);
+    g.rewards?.toast({ text: `Wunschbrunnen: ${text}`, sub: 'ein Bewohner hat eine Münze geworfen', color: '#9fe8ff', life: 3.5 });
   }
 
   private freePack() {
@@ -351,7 +405,7 @@ export class Village {
     const t = this.g.time;
     if (p.kind.startsWith('house_')) {
       this.drawHouse(ctx, p, dark && !this.life.litHome(p.x));
-      if ((p.tier ?? 0) >= 3) this.drawGarden(ctx, p.x);
+      this.drawTier(ctx, p, dark);
       return true;
     }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
@@ -359,7 +413,20 @@ export class Village {
     if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
     if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
+    // Runde 11 (Polish): detailreiche Fassungen der Gebäude, 48x40, Boden unten
+    if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
+      const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_detail', 'belltower_ring');
+      const tt = p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t;
+      drawSprite(ctx, 'env_detail', ring ? 'belltower_ring' : p.kind, tt + p.x * 0.01, p.x, -20);
+      return true;
+    }
     if (!NEW_KINDS.has(p.kind)) return false;
+    // Runde 10 (Grafik): breite Gebäude (Gewächshaus, Wunschbrunnen, Rathaus) im Sheet env_wide, 48x40, Boden unten
+    if (hasSheet('env_wide') && hasAnim('env_wide', p.kind)) {
+      const anim = p.kind === 'greenhouse' && this.life.fest && hasAnim('env_wide', 'greenhouse_bloom') ? 'greenhouse_bloom' : p.kind;
+      drawSprite(ctx, 'env_wide', anim, t + p.x * 0.01, p.x, -20);
+      return true;
+    }
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
     if (hasSheet('env') && hasAnim('env', p.kind)) {
       drawSprite(ctx, 'env', ring ? 'belltower_ring' : p.kind, t + p.x * 0.01, p.x, -16);
@@ -504,6 +571,22 @@ export class Village {
   // ---------------- Anlaufstellen ----------------
   private drawSpot(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const t = this.g.time, x = p.x;
+    if (p.kind === 'signpost') {
+      // Runde 10: Wegweiser mit drei Schildern, das oberste wackelt im Wind
+      const w = Math.round(Math.sin(t * 1.4 + x) * 0.6 + (this.g.weather?.wind ?? 0) * 0.6);
+      ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - 1, -22, 3, 22);
+      ctx.fillStyle = '#7a5236'; ctx.fillRect(x, -22, 1, 22);
+      const sign = (y: number, dir: number, c: string, dx = 0) => {
+        const x0 = dir > 0 ? x + 1 : x - 9;
+        ctx.fillStyle = c; ctx.fillRect(x0 + dx, y, 9, 4);
+        ctx.fillRect(dir > 0 ? x0 + 9 + dx : x0 - 1 + dx, y + 1, 1, 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0 + dx, y + 3, 9, 1);
+        ctx.fillStyle = '#f0e0c0'; ctx.fillRect(x0 + 2 + dx, y + 1, 5, 1);
+      };
+      sign(-21, 1, '#c89a5a', w); sign(-15, -1, '#a8784a'); sign(-9, 1, '#8a6a9a');
+      ctx.fillStyle = '#2e5a3e'; ctx.fillRect(x - 4, -1, 2, 1); ctx.fillRect(x + 3, -1, 2, 1);
+      return;
+    }
     if (p.kind === 'woodpile') {
       const logs = Math.min(18, this.g.s.village.logs || 0);
       if (hasSheet('env') && hasAnim('env', 'woodpile')) drawSprite(ctx, 'env', 'woodpile', t, x, -16);
@@ -702,7 +785,7 @@ export class Village {
   }
 
   /** Was die Info-Blase zu einem Gebäude zeigt; live neu berechnet. */
-  info(p: EnvProp): { title: string; lines: string[]; timer?: { text: string; frac: number } } | null {
+  info(p: EnvProp): { title: string; lines: string[]; timer?: { text: string; frac: number }; buttons?: InfoButton[] } | null {
     const g = this.g, s = g.s, vs = g.st.village, T = s.village;
     const lines: string[] = [];
     let timer: { text: string; frac: number } | undefined;
@@ -716,10 +799,27 @@ export class Village {
       lines.push(`${(p.floors ?? 0) + 1} Stockwerk${p.floors ? 'e' : ''} · ${hs && hs.used > 0 ? `${hs.used} Krümel schlafen hier` : 'gerade schläft niemand hier'}`);
       const people = this.villagers.filter(v => !v.courier && this.life.homeX(v) === p.x);
       if (people.length) lines.push(`Bewohner: ${people.map(v => (v.job ? v.job.name : 'Dorfkrümel') + ' (' + this.life.status(v) + ')').slice(0, 3).join(', ')}`);
+      // Runde 10: Ausbaustufe und Stil (Stil per Klick wählbar, bleibt für immer)
+      const i = p.n ?? 0, st = this.styleOf(i), own = s.home?.styles?.[i] !== undefined;
+      lines.push(`${HOUSE_TIERS[Math.min(HOUSE_TIERS.length - 1, p.tier ?? 0)]} · Stil: ${HOUSE_STYLE_NAMES[st]}${own ? '' : ' (Zufall)'}`);
+      return { title, lines, buttons: [
+        { label: '◀', act: () => this.setStyle(i, st - 1) },
+        { label: 'Stil ▶', act: () => this.setStyle(i, st + 1) },
+        ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),
+      ] };
     } else if (p.kind === 'plot') {
       title = 'Bauplatz'; lines.push('Hier kann als Nächstes gebaut werden: schau im Reiter Dorf.');
     } else if (p.kind === 'plot_locked') {
       title = `Bauplan: ${p.lockName ?? ''}`; lines.push(`braucht: ${p.lockText ?? ''}`);
+    } else if (p.kind === 'signpost') {
+      title = 'Wegweiser';
+      const pick = s.home?.biome;
+      lines.push('Wohin soll das Dorf ziehen? Nur Orte, an denen ihr schon wart.');
+      lines.push(pick === undefined ? 'Gerade: nach jedem Kernbruch weiterziehen' : `Gerade: das Dorf bleibt hier (${SURFACE_BIOMES[pick].name})`);
+      return { title, lines, buttons: [
+        { label: 'Weiterziehen', on: pick === undefined, act: () => { const h = { ...(s.home ?? {}) }; delete h.biome; s.home = h; } },
+        ...biomeChoices(s).map(i => ({ label: SURFACE_BIOMES[i].name, on: pick === i, act: () => { s.home = { ...(s.home ?? {}), biome: i }; } })),
+      ] };
     } else if (p.kind === MAYPOLE.kind) {
       title = MAYPOLE.name; lines.push(MAYPOLE.text, `${T.fests || 0} Dorffeste gefeiert`);
     } else if (SPOT_KINDS.has(p.kind)) {
@@ -736,9 +836,13 @@ export class Village {
       else next('Nächster Kuchen-Rausch', vs.rushEvery - (T.rush || 0), vs.rushEvery);
     } else if (p.kind === 'belltower' && vs.bellEvery > 0) next('Nächster Weckruf', vs.bellEvery - (T.bell || 0), vs.bellEvery);
     else if (p.kind === 'bank' && vs.bankPct > 0) {
-      next('Nächste Zinsen', 60 - (T.bank || 0), 60);
+      next('Nächste Zinsen', vs.bankEvery - (T.bank || 0), vs.bankEvery);
       lines.push(`etwa +${fmt(Math.min(s.ore * vs.bankPct, Math.max(1, s.oreRate) * vs.bankCapSec))} Erz`);
     } else if (p.kind === 'cardshop' && vs.packEveryMin > 0) next('Nächstes Gratis-Pack', vs.packEveryMin * 60 - (T.pack || 0), vs.packEveryMin * 60);
+    else if (p.kind === 'wishwell' && vs.wishEveryMin > 0) {
+      next('Nächster Münzwurf', vs.wishEveryMin * 60 - (T.wish || 0), vs.wishEveryMin * 60);
+      if (T.wishes) lines.push(`${fmt(T.wishes)} Wünsche erfüllt (in diesem Lauf)`);
+    }
     else if (p.kind === 'campfire' || p.kind === 'notice_board' || p.kind === MAYPOLE.kind) {
       const left = this.life.nextFestIn();
       if (fest) timer = { text: `${fest.def.name} läuft noch ${fmtLeft(fest.left)}`, frac: 1 - fest.left / fest.def.dur };
@@ -792,11 +896,13 @@ export class Village {
   private drawHouse(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
     const st = p.kind.slice(-1), fl = p.floors ?? 0, x = p.x, t = this.g.time;
     const h = hashN(p.n ?? 0);
-    if (hasSheet('house_parts') && hasAnim('house_parts', 'house_base_' + st)) {
-      const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim('house_parts', n + '_dark') ? n + '_dark' : n; };
-      drawSprite(ctx, 'house_parts', pick('base'), t, x, -8);
-      for (let k = 0; k < fl; k++) drawSprite(ctx, 'house_parts', pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
-      drawSprite(ctx, 'house_parts', pick('roof'), t, x, -24 - 16 * fl, { pal: this.g.surface?.pal('roof') });
+    // Runde 11 (Polish): detailreichere Hausteile aus house_parts2, sonst die alten aus house_parts
+    const hp = hasSheet('house_parts2') && hasAnim('house_parts2', 'house_base_' + st) ? 'house_parts2' : 'house_parts';
+    if (hasSheet(hp) && hasAnim(hp, 'house_base_' + st)) {
+      const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim(hp, n + '_dark') ? n + '_dark' : n; };
+      drawSprite(ctx, hp, pick('base'), t, x, -8);
+      for (let k = 0; k < fl; k++) drawSprite(ctx, hp, pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
+      drawSprite(ctx, hp, pick('roof'), t, x, -24 - 16 * fl, { pal: this.g.surface?.pal('roof') });
       this.houseDeco(ctx, x, -16, fl, 16, h, t);
       return;
     }
@@ -920,11 +1026,15 @@ export class Village {
       ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, -18.5 + bob, 3, 3);
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.font = '5px Silkscreen, monospace';
-    ctx.fillStyle = 'rgba(255,217,160,0.85)';
-    ctx.fillText(p.lockName ?? '', x, -30);
-    ctx.fillStyle = 'rgba(200,180,230,0.7)';
-    ctx.fillText('braucht: ' + (p.lockText ?? ''), x, -24);
+    // Lesbarkeit: dunkler Rand um die kleine Schrift (steht vor Bergen und Himmel)
+    ctx.font = '6px Silkscreen, monospace';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(14,8,24,0.9)';
+    const need = 'braucht: ' + (p.lockText ?? '');
+    ctx.strokeText(p.lockName ?? '', x, -31); ctx.strokeText(need, x, -24);
+    ctx.fillStyle = '#ffe0a8';
+    ctx.fillText(p.lockName ?? '', x, -31);
+    ctx.fillStyle = '#ddd0f4';
+    ctx.fillText(need, x, -24);
   }
 
   /** Baugerüst, während ein Stockwerk aufgesetzt wird. */
@@ -939,6 +1049,65 @@ export class Village {
     const hx = x - 10 + ((this.g.time * 30) % 20);
     ctx.fillRect(hx, top - 7 + Math.round(Math.abs(Math.sin(this.g.time * 12)) * -2), 2, 2);
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Runde 10: Die Ausbaustufe sieht man am Haus. 1 Schornstein, 2 Vordach über der Tür, 3 Garten mit Zaun,
+   * 4 Fahne (und Balkon ab 1 Stockwerk), 5 goldene Dachspitze mit Lichterkette. Pixel-Kleinkram über dem Haus-Sprite.
+   */
+  private drawTier(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
+    const tier = p.tier ?? 0, x = p.x, t = this.g.time;
+    if (tier <= 0) return;
+    const fl = p.floors ?? 0, top = -this.houseTop(p.kind, fl), h = hashN((p.n ?? 0) + 99);
+    const look = HOUSE_LOOK[p.kind.slice(-1)] ?? HOUSE_LOOK.a;
+    const side = (h & 1) ? 1 : -1, half = Math.floor(look.w / 2) - 1, eave = top + 16;
+    // 1: Schornstein, raucht, wenn jemand zuhause ist (oder tagsüber)
+    const cx = x + side * Math.min(7, half - 3), cy = eave - 5;
+    ctx.fillStyle = '#4a2e36'; ctx.fillRect(cx - 2, cy - 5, 4, 6);
+    ctx.fillStyle = '#7a4a52'; ctx.fillRect(cx - 3, cy - 6, 6, 2);
+    if (!dark || this.life.litHome(x)) {
+      for (let k = 0; k < 3; k++) {
+        const ph = (t * 0.5 + k / 3 + (h % 7) * 0.13) % 1;
+        ctx.fillStyle = `rgba(210,200,230,${0.45 * (1 - ph)})`;
+        ctx.fillRect(Math.round(cx - 1 + Math.sin(ph * 5 + k) * 2), Math.round(cy - 8 - ph * 12), 2, 2);
+      }
+    }
+    if (tier >= 2) { // Vordach über der Tür auf zwei Pfosten
+      const d = Math.min(5, half - 1);
+      ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - d, -9, 1, 9); ctx.fillRect(x + d, -9, 1, 9);
+      ctx.fillStyle = '#8a3a4a'; ctx.fillRect(x - d - 1, -11, 2 * d + 3, 2);
+      ctx.fillStyle = '#c06a7a'; ctx.fillRect(x - d - 1, -11, 2 * d + 3, 1);
+    }
+    if (tier >= 3) { // Garten mit Zaun
+      this.drawGarden(ctx, x);
+      ctx.fillStyle = '#9a7a5a';
+      for (let k = -17; k <= 17; k += 3) ctx.fillRect(x + k, -3, 1, 3);
+      ctx.fillRect(x - 17, -2, 35, 1);
+    }
+    if (tier >= 4) { // Fahne auf dem Dach, Balkon am obersten Stockwerk
+      const fx = x - side * 4, fy = top + 2;
+      ctx.fillStyle = '#9a8aaa'; ctx.fillRect(fx, fy - 10, 1, 10);
+      const wave = Math.sin(t * 3 + x) > 0 ? 1 : 0;
+      ctx.fillStyle = ['#ff6a8a', '#6ad0ff', '#ffd36a'][h % 3];
+      ctx.fillRect(fx + 1, fy - 10 + wave, 5, 2); ctx.fillRect(fx + 1, fy - 8 + wave, 3, 1);
+      if (fl >= 1) {
+        const by = eave + 12, bx = side > 0 ? x - half - 5 : x + half - 1;
+        ctx.fillStyle = '#3a2a3a'; ctx.fillRect(bx, by, 7, 1);
+        ctx.fillStyle = '#d0b8a8';
+        ctx.fillRect(bx, by - 4, 7, 1);
+        for (let k = 0; k < 7; k += 2) ctx.fillRect(bx + k, by - 3, 1, 3);
+      }
+    }
+    if (tier >= 5) { // goldene Spitze und bunte Lichterkette unter dem Dach
+      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x, top - 4, 1, 5); ctx.fillRect(x - 1, top - 5, 3, 2);
+      if (Math.sin(t * 2 + x) > 0.7) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 2, top - 5, 1, 1); ctx.fillRect(x + 2, top - 5, 1, 1); }
+      const cols = ['#ffd36a', '#ff8ad8', '#8af0ff'];
+      for (let k = -half - 1, i = 0; k <= half + 1; k += 3, i++) {
+        const on = ((i + Math.floor(t * 2.5)) % 4) !== 0;
+        ctx.fillStyle = on ? cols[i % 3] : '#4a3a5a';
+        ctx.fillRect(x + k, eave + 1 + (i & 1), 1, 1);
+      }
+    }
   }
 
   private drawGarden(ctx: CanvasRenderingContext2D, x: number) {
@@ -956,6 +1125,72 @@ export class Village {
     };
     const win = (wx: number, wy: number, c = '#ffc46a') => { ctx.fillStyle = c; ctx.fillRect(x + wx, wy, 4, 4); };
     switch (kind) {
+      case 'greenhouse': {
+        // Runde 10: Gewächshaus aus Glas mit Pflanzen, die bei Festen blühen
+        ctx.fillStyle = '#3a2a3a'; ctx.fillRect(x - 15, -3, 30, 3);
+        ctx.fillStyle = 'rgba(150,230,220,0.28)'; ctx.fillRect(x - 14, -18, 28, 15);
+        ctx.beginPath(); ctx.moveTo(x - 15, -18); ctx.lineTo(x, -27); ctx.lineTo(x + 15, -18); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#d8e8f0';
+        for (const k of [-14, -7, 0, 7, 13]) ctx.fillRect(x + k, -18, 1, 15);
+        ctx.fillRect(x - 15, -18, 30, 1);
+        ctx.beginPath(); ctx.moveTo(x - 15, -18); ctx.lineTo(x, -27); ctx.lineTo(x + 1, -26); ctx.lineTo(x - 14, -17); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + 15, -18); ctx.lineTo(x, -27); ctx.lineTo(x - 1, -26); ctx.lineTo(x + 14, -17); ctx.closePath(); ctx.fill();
+        const bloom = this.life.fest ? 1 : 0;
+        for (let k = 0; k < 6; k++) {
+          const px = x - 12 + k * 5, ph = 4 + ((hashN(k + 7) >>> 3) % 6) + Math.round(Math.sin(t * 0.8 + k) * 0.5);
+          ctx.fillStyle = '#3e8a4e'; ctx.fillRect(px, -3 - ph, 1, ph); ctx.fillRect(px - 1, -5 - ph / 2, 1, 1); ctx.fillRect(px + 1, -6 - ph / 3, 1, 1);
+          ctx.fillStyle = ['#ff8ad8', '#ffd36a', '#8af0ff', '#ff6a6a'][(k + bloom * Math.floor(t * 2)) % 4];
+          ctx.fillRect(px - (bloom ? 1 : 0), -4 - ph, 1 + bloom * 2, 1 + bloom);
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 11, -16, 1, 4); ctx.fillRect(x + 3, -16, 1, 3);
+        break;
+      }
+      case 'wishwell': {
+        // Runde 10: Wunschbrunnen: runder Steinrand, Dach, Wasser glitzert, Münzen am Boden
+        ctx.fillStyle = '#4a4466'; ctx.fillRect(x - 10, -8, 20, 8);
+        ctx.fillStyle = '#6a6488';
+        for (let k = -10; k < 10; k += 4) ctx.fillRect(x + k + ((k >> 2) & 1), -8, 3, 2);
+        ctx.fillRect(x - 11, -9, 22, 1);
+        ctx.fillStyle = '#2a6a9a'; ctx.fillRect(x - 8, -9, 16, 1);
+        if (Math.sin(t * 3 + x) > 0.4) { ctx.fillStyle = '#c8f0ff'; ctx.fillRect(x - 3 + Math.round(Math.sin(t) * 4), -9, 1, 1); }
+        ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - 9, -22, 2, 13); ctx.fillRect(x + 7, -22, 2, 13);
+        ctx.fillStyle = '#3a6a8a';
+        ctx.beginPath(); ctx.moveTo(x - 13, -21); ctx.lineTo(x, -29); ctx.lineTo(x + 13, -21); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#5a9ab8'; ctx.fillRect(x - 12, -21, 24, 1);
+        ctx.fillStyle = '#8a6a4a'; ctx.fillRect(x - 7, -17, 14, 1);
+        ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x - 1, -16, 2, 3); // Eimer
+        ctx.fillStyle = '#ffd76a';
+        for (let k = 0; k < 3; k++) ctx.fillRect(x - 14 + k * 2 + ((hashN(k) >>> 2) & 1), -1, 1, 1);
+        if (Math.sin(t * 5 + x) > 0.85) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 13, -2, 1, 1); }
+        break;
+      }
+      case 'townhall': {
+        // Runde 10: Rathaus: breites Haus mit Säulen, Uhr im Giebel und Fahnen
+        ctx.fillStyle = '#3a2e52'; ctx.fillRect(x - 20, -22, 40, 22);
+        ctx.fillStyle = '#4e4070'; ctx.fillRect(x - 21, -23, 42, 2); ctx.fillRect(x - 22, -2, 44, 2);
+        ctx.fillStyle = '#6a5a8a'; for (const k of [-17, -9, 7, 15]) ctx.fillRect(x + k, -21, 2, 19);
+        ctx.fillStyle = '#5a2a5a';
+        ctx.beginPath(); ctx.moveTo(x - 23, -23); ctx.lineTo(x, -36); ctx.lineTo(x + 23, -23); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7a3a6a'; ctx.fillRect(x - 22, -24, 44, 1);
+        // Uhr mit goldenem Rand; Zeiger drehen sich mit der Spielzeit
+        ctx.fillStyle = '#c8a050'; ctx.fillRect(x - 3, -33, 7, 9); ctx.fillRect(x - 4, -32, 9, 7);
+        ctx.fillStyle = '#f0e6cc'; ctx.fillRect(x - 2, -32, 5, 7); ctx.fillRect(x - 3, -31, 7, 5);
+        ctx.fillStyle = '#2a1a38';
+        ctx.fillRect(x, -32, 1, 1); ctx.fillRect(x, -26, 1, 1); ctx.fillRect(x - 3, -29, 1, 1); ctx.fillRect(x + 3, -29, 1, 1);
+        const a = t * 0.6 - Math.PI / 2;
+        for (let k = 0; k <= 2; k++) ctx.fillRect(x + Math.round(Math.cos(a) * k), -29 + Math.round(Math.sin(a) * k), 1, 1);
+        ctx.fillStyle = '#8a3a4a'; ctx.fillRect(x, -29, 1, 1); ctx.fillRect(x + 1, -29, 1, 1);
+        win(-14, -17); win(-5, -17); win(2, -17); win(11, -17);
+        ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 3, -10, 6, 10);
+        ctx.fillStyle = '#ffd76a'; ctx.fillRect(x + 1, -6, 1, 1);
+        ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x - 5, -1, 10, 1);
+        const wave = Math.sin(t * 3 + x) > 0 ? 1 : 0;
+        for (const fx of [-20, 19]) {
+          ctx.fillStyle = '#9a8aaa'; ctx.fillRect(x + fx, -34, 1, 11);
+          ctx.fillStyle = fx < 0 ? '#ff6a8a' : '#6ad0ff'; ctx.fillRect(x + fx + (fx < 0 ? 1 : -4), -34 + wave, 4, 2);
+        }
+        break;
+      }
       case 'library':
         box(26, 20, '#2a2448', '#3a3a7a');
         win(-10, -15, '#8ab0ff'); win(6, -15, '#8ab0ff');

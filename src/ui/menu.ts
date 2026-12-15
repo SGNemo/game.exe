@@ -3,7 +3,9 @@
 // ein aufgeschnittener Würfel, in dem Krümel graben. Die Musik startet mit dem ersten Klick.
 import './menu.css';
 import { drawSprite, hasAnim, sheets } from '../assets';
-import { SAVE_KEY, exportSave, type GameState } from '../state';
+import { BACKUP_KEY, SAVE_KEY, type GameState } from '../state';
+import { openSaveTransfer } from './savexfer';
+import { makeCode } from '../savefile';
 import { fmtTime } from '../format';
 import { fameCount } from '../data/fame';
 import { versionText } from '../version';
@@ -18,8 +20,7 @@ import { glow } from '../world/glow';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
 
-/** Sicherung des letzten Spielstands nach „Neues Spiel“ (fällt beim vollständigen Reset mit weg). */
-export const BACKUP_KEY = 'kruemelbruch-backup';
+export { BACKUP_KEY };
 /** Spielstand-nahe Einstellungen, die ein neues Spiel mit löscht (Ton, Anzeige usw. bleiben). */
 const NEW_GAME_KEYS = [SAVE_KEY, 'kb-shop-seen'];
 
@@ -367,7 +368,7 @@ function confirmNew(save: GameState, go: () => void) {
     <div class="row" style="margin-top:8px"><button id="nc-code">Spielstand-Code kopieren</button><span id="nc-msg" style="color:var(--ok)"></span></div>
     <div class="row" style="margin-top:14px"><button class="primary" id="nc-no">Lieber weiterspielen</button><button class="danger" id="nc-yes">Ja, neu anfangen</button></div>`, true);
   p.querySelector('#nc-code')!.addEventListener('click', async () => {
-    const code = exportSave(save);
+    const code = makeCode(save);
     const msg = p.querySelector('#nc-msg')!;
     try { await navigator.clipboard.writeText(code); msg.textContent = 'Kopiert!'; } catch { msg.textContent = 'Kopieren ging nicht, nutze die Sicherung.'; }
   });
@@ -400,6 +401,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
       ${save && fame ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
       <button data-a="settings">Einstellungen</button>
+      <button data-a="xfer">Spielstand übertragen</button>
       <button data-a="news">Was ist neu?</button>
       <button data-a="full">Vollbild</button>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
@@ -457,12 +459,13 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       else if (a === 'new' && save) confirmNew(save, () => done('new'));
       else if (a === 'fame') done('fame');
       else if (a === 'settings') menuSettings();
+      else if (a === 'xfer') openSaveTransfer({ current: () => save });
       else if (a === 'news') openChangelog();
       else if (a === 'full') {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else document.documentElement.requestFullscreen?.().catch(() => {});
       } else if (a === 'restore') {
-        const p = openModal(`<h2>Alten Spielstand zurückholen?</h2><p>Das Spiel lädt die Sicherung von vor deinem letzten „Neues Spiel“. ${save ? 'Dein jetziger Spielstand wird dabei ersetzt.' : ''}</p>
+        const p = openModal(`<h2>Alten Spielstand zurückholen?</h2><p>Das Spiel lädt die Sicherung von vor deinem letzten „Neues Spiel“ oder dem letzten Laden eines Spielstands. ${save ? 'Dein jetziger Spielstand wird dabei ersetzt.' : ''}</p>
           <div class="row" style="margin-top:14px"><button id="rb-no">Abbrechen</button><button class="primary" id="rb-yes">Zurückholen</button></div>`);
         p.querySelector('#rb-no')!.addEventListener('click', closeModal);
         p.querySelector('#rb-yes')!.addEventListener('click', () => { if (restoreBackup()) location.reload(); });

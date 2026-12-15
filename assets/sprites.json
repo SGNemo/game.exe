@@ -294,7 +294,7 @@
       "file": "sprites/block.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 200,
+      "frames": 224,
       "animations": {
         "grass": {
           "frames": [
@@ -680,6 +680,60 @@
             71
           ],
           "fps": 1
+        },
+        "deep_kern": {
+          "frames": [
+            200,
+            201,
+            202,
+            203
+          ],
+          "fps": 0
+        },
+        "deep_stern": {
+          "frames": [
+            204,
+            205,
+            206,
+            207
+          ],
+          "fps": 0
+        },
+        "deep_leere": {
+          "frames": [
+            208,
+            209,
+            210,
+            211
+          ],
+          "fps": 0
+        },
+        "deep_urfeuer": {
+          "frames": [
+            212,
+            213,
+            214,
+            215
+          ],
+          "fps": 0
+        },
+        "deep_herz": {
+          "frames": [
+            216,
+            217,
+            218,
+            219
+          ],
+          "fps": 0
+        },
+        "deep_jenseits": {
+          "frames": [
+            220,
+            221,
+            222,
+            223
+          ],
+          "fps": 0
         }
       }
     },
@@ -2099,7 +2153,7 @@
       "file": "sprites/cave_deco.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 163,
+      "frames": 237,
       "animations": {
         "roots": {
           "frames": [
@@ -2633,6 +2687,180 @@
             162
           ],
           "fps": 3
+        },
+        "star_geode": {
+          "frames": [
+            163,
+            164
+          ],
+          "fps": 0
+        },
+        "star_lantern": {
+          "frames": [
+            165,
+            166,
+            167,
+            168
+          ],
+          "fps": 4
+        },
+        "ember_flower": {
+          "frames": [
+            169,
+            170,
+            171,
+            172
+          ],
+          "fps": 5
+        },
+        "fire_pillar": {
+          "frames": [
+            173,
+            174,
+            175,
+            176
+          ],
+          "fps": 8
+        },
+        "heart_vein": {
+          "frames": [
+            177,
+            178,
+            179,
+            180
+          ],
+          "fps": 4
+        },
+        "heart_root": {
+          "frames": [
+            181,
+            182
+          ],
+          "fps": 0
+        },
+        "heart_beat": {
+          "frames": [
+            183,
+            184,
+            185,
+            186
+          ],
+          "fps": 3
+        },
+        "prism": {
+          "frames": [
+            187,
+            188,
+            189,
+            190,
+            191,
+            192
+          ],
+          "fps": 6
+        },
+        "halo_ring": {
+          "frames": [
+            193,
+            194,
+            195,
+            196
+          ],
+          "fps": 4
+        },
+        "void_jelly": {
+          "frames": [
+            197,
+            198,
+            199,
+            200
+          ],
+          "fps": 3
+        },
+        "void_arch": {
+          "frames": [
+            201
+          ],
+          "fps": 1
+        },
+        "core_spire": {
+          "frames": [
+            202,
+            203,
+            204,
+            205
+          ],
+          "fps": 4
+        },
+        "gear_big": {
+          "frames": [
+            206,
+            207,
+            208,
+            209
+          ],
+          "fps": 4
+        },
+        "gear_small": {
+          "frames": [
+            210,
+            211,
+            212,
+            213
+          ],
+          "fps": 6
+        },
+        "pendulum": {
+          "frames": [
+            214,
+            215,
+            216,
+            217
+          ],
+          "fps": 3
+        },
+        "clock_face": {
+          "frames": [
+            218,
+            219,
+            220,
+            221
+          ],
+          "fps": 1
+        },
+        "steam_pipe": {
+          "frames": [
+            222,
+            223,
+            224,
+            225
+          ],
+          "fps": 5
+        },
+        "cog_pile": {
+          "frames": [
+            226
+          ],
+          "fps": 1
+        },
+        "brass_lamp": {
+          "frames": [
+            227,
+            228,
+            229,
+            230
+          ],
+          "fps": 3
+        },
+        "cuckoo": {
+          "frames": [
+            231,
+            232,
+            233,
+            234,
+            235,
+            236
+          ],
+          "fps": 1
         }
       }
     },
@@ -14341,7 +14569,7 @@
       "file": "sprites/biome_bg.png",
       "frameW": 64,
       "frameH": 64,
-      "frames": 52,
+      "frames": 62,
       "animations": {
         "bg_dirt_1": {
           "frames": [
@@ -14622,6 +14850,66 @@
         "bg_leere_2": {
           "frames": [
             51
+          ],
+          "fps": 1
+        },
+        "bg_stern_1": {
+          "frames": [
+            52
+          ],
+          "fps": 1
+        },
+        "bg_stern_2": {
+          "frames": [
+            53
+          ],
+          "fps": 1
+        },
+        "bg_urfeuer_1": {
+          "frames": [
+            54
+          ],
+          "fps": 1
+        },
+        "bg_urfeuer_2": {
+          "frames": [
+            55
+          ],
+          "fps": 1
+        },
+        "bg_herz_1": {
+          "frames": [
+            56
+          ],
+          "fps": 1
+        },
+        "bg_herz_2": {
+          "frames": [
+            57
+          ],
+          "fps": 1
+        },
+        "bg_jenseits_1": {
+          "frames": [
+            58
+          ],
+          "fps": 1
+        },
+        "bg_jenseits_2": {
+          "frames": [
+            59
+          ],
+          "fps": 1
+        },
+        "bg_uhr_1": {
+          "frames": [
+            60
+          ],
+          "fps": 1
+        },
+        "bg_uhr_2": {
+          "frames": [
+            61
           ],
           "fps": 1
         }
@@ -17954,7 +18242,7 @@
       "file": "sprites/biome_mid.png",
       "frameW": 256,
       "frameH": 192,
-      "frames": 23,
+      "frames": 28,
       "animations": {
         "mid_wurzel": {
           "frames": [
@@ -18091,6 +18379,36 @@
         "mid_leere": {
           "frames": [
             22
+          ],
+          "fps": 1
+        },
+        "mid_stern": {
+          "frames": [
+            23
+          ],
+          "fps": 1
+        },
+        "mid_urfeuer": {
+          "frames": [
+            24
+          ],
+          "fps": 1
+        },
+        "mid_herz": {
+          "frames": [
+            25
+          ],
+          "fps": 1
+        },
+        "mid_jenseits": {
+          "frames": [
+            26
+          ],
+          "fps": 1
+        },
+        "mid_uhr": {
+          "frames": [
+            27
           ],
           "fps": 1
         }
@@ -79917,7 +80235,7 @@
       "file": "sprites/curio.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 28,
+      "frames": 50,
       "animations": {
         "frageblock": {
           "frames": [
@@ -80044,6 +80362,103 @@
             27
           ],
           "fps": 4
+        },
+        "rastfeuer": {
+          "frames": [
+            28,
+            28,
+            28,
+            29
+          ],
+          "fps": 4
+        },
+        "viererstein": {
+          "frames": [
+            30,
+            30,
+            30,
+            31
+          ],
+          "fps": 4
+        },
+        "monolith": {
+          "frames": [
+            32,
+            32,
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "mondrad": {
+          "frames": [
+            34,
+            34,
+            34,
+            35
+          ],
+          "fps": 4
+        },
+        "planwagen": {
+          "frames": [
+            36,
+            36,
+            36,
+            37
+          ],
+          "fps": 4
+        },
+        "seehand": {
+          "frames": [
+            38,
+            38,
+            38,
+            39
+          ],
+          "fps": 4
+        },
+        "atemhelm": {
+          "frames": [
+            40,
+            40,
+            40,
+            41
+          ],
+          "fps": 4
+        },
+        "schicksalsglut": {
+          "frames": [
+            42,
+            42,
+            42,
+            43
+          ],
+          "fps": 4
+        },
+        "fangkugel": {
+          "frames": [
+            44,
+            44,
+            44,
+            45
+          ],
+          "fps": 4
+        },
+        "teil3b": {
+          "frames": [
+            46,
+            46,
+            46,
+            47
+          ],
+          "fps": 4
+        },
+        "mampfkreis": {
+          "frames": [
+            48,
+            49
+          ],
+          "fps": 6
         }
       }
     },
@@ -80450,6 +80865,809 @@
             3
           ],
           "fps": 4
+        }
+      }
+    },
+    "surface_animal": {
+      "file": "sprites/surface_animal.png",
+      "frameW": 24,
+      "frameH": 22,
+      "frames": 96,
+      "animations": {
+        "reh_walk": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 6
+        },
+        "reh_idle": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 2
+        },
+        "lamm_walk": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 6
+        },
+        "lamm_idle": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 2
+        },
+        "eichhorn_walk": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 6
+        },
+        "eichhorn_idle": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 2
+        },
+        "wildschwein_walk": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 6
+        },
+        "wildschwein_idle": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 2
+        },
+        "steinbock_walk": {
+          "frames": [
+            32,
+            33,
+            34,
+            35
+          ],
+          "fps": 6
+        },
+        "steinbock_idle": {
+          "frames": [
+            36,
+            37,
+            38,
+            39
+          ],
+          "fps": 2
+        },
+        "schneeeule_walk": {
+          "frames": [
+            40,
+            41,
+            42,
+            43
+          ],
+          "fps": 6
+        },
+        "schneeeule_idle": {
+          "frames": [
+            44,
+            45,
+            46,
+            47
+          ],
+          "fps": 2
+        },
+        "kamel_walk": {
+          "frames": [
+            48,
+            49,
+            50,
+            51
+          ],
+          "fps": 6
+        },
+        "kamel_idle": {
+          "frames": [
+            52,
+            53,
+            54,
+            55
+          ],
+          "fps": 2
+        },
+        "eidechse_walk": {
+          "frames": [
+            56,
+            57,
+            58,
+            59
+          ],
+          "fps": 6
+        },
+        "eidechse_idle": {
+          "frames": [
+            60,
+            61,
+            62,
+            63
+          ],
+          "fps": 2
+        },
+        "krabbe_walk": {
+          "frames": [
+            64,
+            65,
+            66,
+            67
+          ],
+          "fps": 6
+        },
+        "krabbe_idle": {
+          "frames": [
+            68,
+            69,
+            70,
+            71
+          ],
+          "fps": 2
+        },
+        "moewe_walk": {
+          "frames": [
+            72,
+            73,
+            74,
+            75
+          ],
+          "fps": 6
+        },
+        "moewe_idle": {
+          "frames": [
+            76,
+            77,
+            78,
+            79
+          ],
+          "fps": 2
+        },
+        "kristallschaf_walk": {
+          "frames": [
+            80,
+            81,
+            82,
+            83
+          ],
+          "fps": 6
+        },
+        "kristallschaf_idle": {
+          "frames": [
+            84,
+            85,
+            86,
+            87
+          ],
+          "fps": 2
+        },
+        "glimmerschnecke_walk": {
+          "frames": [
+            88,
+            89,
+            90,
+            91
+          ],
+          "fps": 3
+        },
+        "glimmerschnecke_idle": {
+          "frames": [
+            92,
+            93,
+            94,
+            95
+          ],
+          "fps": 2
+        }
+      }
+    },
+    "surface_late": {
+      "file": "sprites/surface_late.png",
+      "frameW": 96,
+      "frameH": 80,
+      "frames": 8,
+      "animations": {
+        "castle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 2
+        },
+        "observatory": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 2
+        }
+      }
+    },
+    "sky_zeppelin": {
+      "file": "sprites/sky_zeppelin.png",
+      "frameW": 64,
+      "frameH": 32,
+      "frames": 4,
+      "animations": {
+        "zeppelin": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "env_wide": {
+      "file": "sprites/env_wide.png",
+      "frameW": 48,
+      "frameH": 40,
+      "frames": 16,
+      "animations": {
+        "greenhouse": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 2
+        },
+        "greenhouse_bloom": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 4
+        },
+        "wishwell": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 3
+        },
+        "townhall": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "env_detail": {
+      "file": "sprites/env_detail.png",
+      "frameW": 48,
+      "frameH": 40,
+      "frames": 56,
+      "animations": {
+        "tavern": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 2
+        },
+        "smithy": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 6
+        },
+        "stall": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 3
+        },
+        "campfire": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "well": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 2
+        },
+        "library": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 2
+        },
+        "storehouse": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 2
+        },
+        "bakery": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 2
+        },
+        "windmill": {
+          "frames": [
+            32,
+            33,
+            34,
+            35
+          ],
+          "fps": 6
+        },
+        "bank": {
+          "frames": [
+            36,
+            37,
+            38,
+            39
+          ],
+          "fps": 3
+        },
+        "cardshop": {
+          "frames": [
+            40,
+            41,
+            42,
+            43
+          ],
+          "fps": 3
+        },
+        "observatory": {
+          "frames": [
+            44,
+            45,
+            46,
+            47
+          ],
+          "fps": 2
+        },
+        "belltower": {
+          "frames": [
+            48,
+            49,
+            50,
+            51
+          ],
+          "fps": 1
+        },
+        "belltower_ring": {
+          "frames": [
+            52,
+            53,
+            54,
+            55
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "env_small": {
+      "file": "sprites/env_small.png",
+      "frameW": 24,
+      "frameH": 32,
+      "frames": 24,
+      "animations": {
+        "lamp": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 4
+        },
+        "bench": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 1
+        },
+        "sign": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 1
+        },
+        "fence": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 1
+        },
+        "barrel": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 1
+        },
+        "crate": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "house_parts2": {
+      "file": "sprites/house_parts2.png",
+      "frameW": 32,
+      "frameH": 16,
+      "frames": 48,
+      "animations": {
+        "house_base_a": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "house_base_a_dark": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "house_mid_a": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "house_mid_a_dark": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "house_roof_a": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "house_roof_a_dark": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "house_base_b": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "house_base_b_dark": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "house_mid_b": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "house_mid_b_dark": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "house_roof_b": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "house_roof_b_dark": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        },
+        "house_base_c": {
+          "frames": [
+            12
+          ],
+          "fps": 1
+        },
+        "house_base_c_dark": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "house_mid_c": {
+          "frames": [
+            14
+          ],
+          "fps": 1
+        },
+        "house_mid_c_dark": {
+          "frames": [
+            15
+          ],
+          "fps": 1
+        },
+        "house_roof_c": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "house_roof_c_dark": {
+          "frames": [
+            17
+          ],
+          "fps": 1
+        },
+        "house_base_d": {
+          "frames": [
+            18
+          ],
+          "fps": 1
+        },
+        "house_base_d_dark": {
+          "frames": [
+            19
+          ],
+          "fps": 1
+        },
+        "house_mid_d": {
+          "frames": [
+            20
+          ],
+          "fps": 1
+        },
+        "house_mid_d_dark": {
+          "frames": [
+            21
+          ],
+          "fps": 1
+        },
+        "house_roof_d": {
+          "frames": [
+            22
+          ],
+          "fps": 1
+        },
+        "house_roof_d_dark": {
+          "frames": [
+            23
+          ],
+          "fps": 1
+        },
+        "house_base_e": {
+          "frames": [
+            24
+          ],
+          "fps": 1
+        },
+        "house_base_e_dark": {
+          "frames": [
+            25
+          ],
+          "fps": 1
+        },
+        "house_mid_e": {
+          "frames": [
+            26
+          ],
+          "fps": 1
+        },
+        "house_mid_e_dark": {
+          "frames": [
+            27
+          ],
+          "fps": 1
+        },
+        "house_roof_e": {
+          "frames": [
+            28
+          ],
+          "fps": 1
+        },
+        "house_roof_e_dark": {
+          "frames": [
+            29
+          ],
+          "fps": 1
+        },
+        "house_base_f": {
+          "frames": [
+            30
+          ],
+          "fps": 1
+        },
+        "house_base_f_dark": {
+          "frames": [
+            31
+          ],
+          "fps": 1
+        },
+        "house_mid_f": {
+          "frames": [
+            32
+          ],
+          "fps": 1
+        },
+        "house_mid_f_dark": {
+          "frames": [
+            33
+          ],
+          "fps": 1
+        },
+        "house_roof_f": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "house_roof_f_dark": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "house_base_g": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "house_base_g_dark": {
+          "frames": [
+            37
+          ],
+          "fps": 1
+        },
+        "house_mid_g": {
+          "frames": [
+            38
+          ],
+          "fps": 1
+        },
+        "house_mid_g_dark": {
+          "frames": [
+            39
+          ],
+          "fps": 1
+        },
+        "house_roof_g": {
+          "frames": [
+            40
+          ],
+          "fps": 1
+        },
+        "house_roof_g_dark": {
+          "frames": [
+            41
+          ],
+          "fps": 1
+        },
+        "house_base_h": {
+          "frames": [
+            42
+          ],
+          "fps": 1
+        },
+        "house_base_h_dark": {
+          "frames": [
+            43
+          ],
+          "fps": 1
+        },
+        "house_mid_h": {
+          "frames": [
+            44
+          ],
+          "fps": 1
+        },
+        "house_mid_h_dark": {
+          "frames": [
+            45
+          ],
+          "fps": 1
+        },
+        "house_roof_h": {
+          "frames": [
+            46
+          ],
+          "fps": 1
+        },
+        "house_roof_h_dark": {
+          "frames": [
+            47
+          ],
+          "fps": 1
         }
       }
     }

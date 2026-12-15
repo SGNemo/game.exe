@@ -65,10 +65,26 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 | Rote und blaue Kugel | Matrix | nach dem 1. Kernbruch |
 | Blaue Zeitkabine | Doctor Who | Ambiente: taucht ab 50 m selten ~45 s im Stollen auf, nur per Klick (Bot findet sie nie) |
 
+**Runde 10 (v0.10.0, +11, jetzt 25):** neue Fundorte `sky` (nachts am Mond, `game.sky.moon`) und `plinko` (rollt über das Nagelbrett), Fortsetzungen über `after` (erst nach dem Vorgänger; im Kabinett „Fortsetzung von …“).
+
+| Kuriosität | Anspielung | Wo |
+|---|---|---|
+| Glimmendes Rastfeuer | Dark Souls (Leuchtfeuer) | Block ab 110 m |
+| Rot-weiße Kugel | Pokémon (Fangball) | Block ab 120 m |
+| Langer Viererstein | Tetris | Block ab 150 m |
+| Schwarze Platte | 2001 (Monolith) | Block ab 200 m (Glutmantel) |
+| Gefräßiger Kreis | Pac-Man | Nagelbrett, ab 90 m Rekord, ~alle 45 min Zuschauen, 14 s, nur per Klick |
+| Fahrrad vor dem Mond | E.T. | Nachthimmel, ab 110 m Rekord, ~alle 35 min wenn der Mond im Bild ist, 12 s, nur per Klick |
+| Planwagen-Tagebuch | Oregon Trail | nach dem 3. Kernbruch (Karawane) |
+| Hand aus dem See | Excalibur / Dame im See | nach dem 2. Kernbruch, Fortsetzung von Krümelibur |
+| Schwarzer Atemhelm | Star Wars („Ich bin dein Vater“) | Block ab 150 m, Fortsetzung von Leuchtstab |
+| Ring in der Glut | Herr der Ringe (Schicksalsberg) | Block ab 130 m, Fortsetzung vom Ring |
+| Kiste „Teil 3, wirklich“ | Half-Life 3 | Spieler-Level 45, Fortsetzung von „Teil 3“ |
+
 **Ideen für später (verbessern und neu):**
 
-- Folge-Funde (Loop): Star Wars Teil 2 (roter Leuchtstab im Kern, „Ich bin dein Vorarbeiter“), Krümelibur zurück in den See werfen (Dame im See gibt etwas), Ring in die Glut werfen (Kern-Zone), Teil 3 nach Level 60 „immer noch bald“, Zeitkabine besucht später das Dorf.
-- Ambiente: Punktefresser-Kugel mit Geisterchen im Plinko (Pac-Man), Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
+- Folge-Funde (Loop): Zeitkabine besucht später das Dorf, Teil 3 zum dritten Mal (Level 70), Fangkugel-Fortsetzung (Tierpfleger-Abzeichen), Rastfeuer in jedem Biom.
+- Ambiente: Geisterchen jagen den Gefräßigen Kreis, Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
 - Meilensteine: 1.000.000 Blöcke „Ein Ring, sie zu knechten“ … (Erfolg), Level 64 Retro-Konsole, 9 ¾ m Bahnsteig-Schild (Harry Potter), Wochentag Freitag der 13. (Hockey-Maske am Friedhof, nur Deko).
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
@@ -79,6 +95,13 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Oberwelt-Biome nach Kernbruch (`SURFACE_BIOMES`, Kernbrüche % 6): Lila Tal → Herbstwald → Schneeberge → Rote Wüste → Sternenküste → Kristalltal. Eigene Berge, ferne Siedlung, Himmels-Tönung, Gras-Farbe, Bodendeko, Treibgut (Blätter, Pulverschnee, Funken), Meer-Glitzern. Nach einem Umzug startet die Oberwelt bei Stufe 1–2.
 - Code: `src/world/surface.ts` (`game.surface`, Meldungen „Die Oberwelt wächst“ / „Das Dorf zieht weiter“), Hooks in `sky.ts` (Tönung, Sterne, Wolken) und `ambience.ts` (Gras, Lichterkette). Testen: `?oberwelt=0..5&biom=0..5` oder Test-Menü „Oberwelt“.
 - Ideen: Dorf-Bäume und Häuser je Biom einfärben (Herbstlaub, Schnee auf Dächern), Biom selbst wählen (Wegweiser nach dem Kernbruch), Umzugs-Animation (Krümel-Karawane), Hauptmenü-Szene im aktuellen Biom, mehr Stufen für den Late-Run (Burg am Berg, Zeppelin, Sternwarte), Leuchtturm-Lichtkegel, Tiere je Biom in der Oberwelt.
+
+## Runde 10: Dorf wächst mit Häusern (fertig, v0.10.0)
+- Haus-Stil per Klick: Info-Blase am Haus hat Knöpfe ◀ / Stil ▶ / Zufall (`village.setStyle`, gespeichert in `s.home.styles`, bleibt über den Kernbruch). Knöpfe in der Info-Blase allgemein: `info(p).buttons` (`InfoButton` in `world/village.ts`, Anzeige `ui/buildinginfo.ts`).
+- „Häuser ausbauen“ bis Stufe 5 (`HOUSE_TIERS`: Hütten … Herrenhäuser, Schlösschen; `SHOP_TIERS` Lv 10/14/17). Sichtbar am Haus (`drawTier`): Schornstein mit Rauch, Vordach, Garten mit Zaun, Fahne + Balkon, goldene Spitze + Lichterkette.
+- Neue Gebäude (gezeichnet in `drawFallback`, Sprite `env/<id>` würde automatisch genommen): Gewächshaus (Feste stärker/öfter, `festPower`/`festGapMult`, Bauplan 3 Feste, Lv 14), Wunschbrunnen (alle 20→8 min Zufalls-Geschenk `wishRoll`: Erz, Kugel-Regen, Splitter, 5 % Pack; Bauplan Brunnen 4 + 60 m, Lv 15), Rathaus (alle Dorf-Zeitgeber +8 %/Stufe, Bauplan 18 Häuser + Glockenturm, Lv 17).
+- Wegweiser im Dorf nach dem 1. Kernbruch: Biom fest wählen (nur besuchte, `biomeChoices`) oder „Weiterziehen“ (`s.home.biome`, `surfaceBiome`).
+- Ideen: Sprites für Gewächshaus/Wunschbrunnen/Rathaus/Wegweiser beim Grafik-Thread, Stil für alle Häuser auf einmal, Haus-Farbe wählen, zweite Dorf-Ebene am Hügel, Wanderhändler/Nachtmarkt, Bewohner-Namen, Fest-Erfolge, Wunschbrunnen-Erfolge.
 
 ## Feedback nach Runde 9: Dorf mit Bewegung und Wetter (fertig, v0.9.0)
 
@@ -217,6 +240,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 - Worker: Teamwork-Boni
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen
+- Plinko-Spaß (Runde 10, fertig, Platzhalter-Grafik, Code `data/plinkofun.ts` + `world/plinkofun.ts` als `game.px.fun`): Schatz-Kugeln (öffnen sich im Fach), Sternen-Nägel (gehen ab und zu auf, erster Treffer ×6, dann aus), Kometen-Kugeln (+20 % je Nagel, Fach glüht nach), Blitz-Nägel (laden 10 Treffer, Blitz auf bis zu 4 Kugeln ×1,5), Fächer-Überraschung (Goldfach ×3, ?-Fach, Glücks-Ballon zum Abschießen, Kugelschauer), Serien im selben Fach (mit Pause). Erfolge Sterntreffer/Ballons. Ideen: Sprites `peg` star/blitz, `ball` schatz/komet, Ballon-Sheet; Ballon-Arten (Gold-Ballon mit Pack), Sternbild-Bonus (alle Sterne nacheinander treffen), Komet als Ereignis mit Einschlag-Krater, Serien-Anzeige über dem Fach, Glücksrad-Fach
 - Glück (Ideen nach Runde 7): Rubbellos-Sorten (Gold-Los mit 4×4-Feld, Zonen-Lose mit Zonen-Erz), Lose als Pack-Karte, Rubbel-Automatik (Lauf-Automatik, die Lose langsam selbst aufrubbelt), Doppelt oder nichts mit Glücks-Münzen statt 50:50 (Karte/Upgrade für einen Versuch mit Netz), Fieber-Topf mit Zielmarken (Topf voll = Bonus-Kugelregen), Verlauf der letzten Gewinne am Automaten
 - Ideen dazu (Plinko-Look): Kugel-Speicher als sichtbarer Glas-Tank über dem Trichter (füllt sich mit bunten Kugeln), großer Treffer (×10-Fach und mehr) mit Lichtwelle über den ganzen Rahmen, Rahmen-Stile im Gem-Laden (Holz, Gold, Neon), Fächer-Zähler „Treffer in Folge“ mit kleiner Flamme, Nägel wackeln beim Treffer kurz, Spezial-Kugeln mit eigenem Schweif-Muster (Regenbogen-Band, Funken bei Bombe)
 - Packs/Grafik: Sammelalbum mit Holo-Zähler, animierte Kartenbilder, Wetter

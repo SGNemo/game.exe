@@ -2,6 +2,8 @@
 
 export const SAVE_KEY = 'kruemelbruch-save';
 export const SAVE_VERSION = 3;
+/** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
+export const BACKUP_KEY = 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
@@ -20,6 +22,7 @@ import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
 import type { MeisterState } from './data/endgame';
 import { newCurio, readCurio, type CurioState } from './data/curios';
+import { newPity, readPity, type PackPity } from './data/packs';
 
 export interface GameState {
   version: number;
@@ -41,7 +44,7 @@ export interface GameState {
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
-  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
+  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
   /** entdeckte Wunder (`id@tiefe`) und Seitenhöhlen (`cave:id`) -> Zeitpunkt; bleibt für immer (world/wonders.ts) */
@@ -79,6 +82,9 @@ export interface GameState {
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
   meister?: MeisterState;
   curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
+  /** Runde 10: selbst gewählte Haus-Stile (Hausnummer -> Stil) und festes Biom am Wegweiser; bleibt für immer */
+  home?: { styles?: Record<string, number>; biome?: number };
+  packPity: PackPity; // Runde 10: Packs seit der letzten epischen/legendären Karte (Glückszähler)
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
@@ -127,6 +133,7 @@ export function newState(): GameState {
     autoOff: {},
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
+    packPity: newPity(),
     packPromise: '',
     fused: {},
     zoneGiga: {},
@@ -165,7 +172,7 @@ export function deserialize(raw: string): GameState | null {
     s.zoneGiga = {};
     for (const [k, v] of Object.entries(data.zoneGiga || {})) if (Number(v) > 0) s.zoneGiga[k] = Number(v);
     const g = data.gamble || {};
-    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0 };
+    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0 };
     s.village = { ...(data.village || {}) };
     s.mats = { ...(data.mats || {}) };
     s.xp = { ...newPlayerXp(), ...(data.xp || {}) };
@@ -188,6 +195,7 @@ export function deserialize(raw: string): GameState | null {
     s.chal = readChal(data.chal);
     s.daily = readDaily(data.daily);
     s.curio = readCurio(data.curio);
+    s.home = readHome(data.home);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
@@ -214,6 +222,7 @@ export function deserialize(raw: string): GameState | null {
     if (!data.unlocked || (Number(data.unlockVer) || 0) < UNLOCK_VERSION) checkUnlocks(s);
     s.unlockVer = UNLOCK_VERSION;
     if (typeof s.packPromise !== 'string') s.packPromise = '';
+    s.packPity = readPity(data.packPity);
     s.version = SAVE_VERSION;
     return s;
   } catch {
@@ -293,4 +302,17 @@ export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = 
   }
   for (const k of keys) { try { store.removeItem(k); } catch { /* egal */ } }
   return keys.length;
+}
+
+/** Runde 10: Haus-Stile und Biom-Wahl sicher einlesen. */
+export function readHome(d: unknown): GameState['home'] {
+  const out: NonNullable<GameState['home']> = {};
+  if (!d || typeof d !== 'object') return out;
+  const h = d as { styles?: Record<string, unknown>; biome?: unknown };
+  if (h.styles && typeof h.styles === 'object') {
+    out.styles = {};
+    for (const [k, v] of Object.entries(h.styles)) if (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < 8) out.styles[k] = Number(v);
+  }
+  if (Number.isInteger(h.biome) && (h.biome as number) >= 0) out.biome = h.biome as number;
+  return out;
 }

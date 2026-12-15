@@ -3,6 +3,7 @@
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
+import { bandTint, geoFor, lensAt, strataShift, type Geo } from './geology';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -360,31 +361,48 @@ export class Field {
       let ore: VeinOre | ZoneOre = Math.random() < 0.67 ? provAt(x, y) : pickOre(y);
       if (c.zoneShare && Math.random() < c.zoneShare) ore = zoneOreAt(this.rowDepth(y));
       const rr = Math.random();
-      const d: Density = rr < 0.25 ? 2 : rr < 0.55 ? 0 : 1;
-      const put = (i: number) => { if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = d; this.vein[i] = ore; } };
+      // Runde 11: etwas weniger arme Adern, weil die Ränder jetzt auslaufen (gleicher Erz-Wert im Schnitt)
+      const d: Density = rr < 0.255 ? 2 : rr < 0.53 ? 0 : 1;
+      // Runde 11: Erz ist innen dichter und läuft am Rand aus (Kern reicher, Enden ärmer)
+      const put = (i: number, dd: number = d) => { if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = clampN(dd, 0, 2) as Density; this.vein[i] = ore; } };
+      const g = this.geo;
       const shape = Math.random();
       if (shape < 0.3) {
-        // Nest: dicker Klumpen (dicke Adern kleiner)
-        this.growNest(this.at(x, y), (d === 2 ? 3 : 4) + Math.floor(Math.random() * 4), i => ok(i) && !this.special[i], put);
+        // Nest: dicker Klumpen, innen reich, außen arm (wächst von innen nach außen)
+        const size = (d === 2 ? 3 : 4) + Math.floor(Math.random() * 4);
+        let k = 0;
+        this.growNest(this.at(x, y), size, i => ok(i) && !this.special[i], i => { put(i, k === 0 ? d + 1 : k >= size - 2 ? d - 1 : d); k++; });
       } else if (shape < 0.5) {
-        // Schicht: flaches Band, leicht wellig
+        // Schicht: folgt den schrägen, welligen Gesteins-Schichten, in der Mitte etwas dicker
         const len = 5 + Math.floor(Math.random() * (d === 2 ? 4 : 7));
         const dir = Math.random() < 0.5 ? -1 : 1;
-        let yy = y;
+        const s0 = strataShift(g, this.xc(x), y);
         for (let s = 0; s < len; s++) {
-          put(this.at(x + s * dir, yy));
-          if (Math.random() < 0.25) yy += Math.random() < 0.5 ? -1 : 1;
+          const xx = x + s * dir;
+          const yy = Math.round(y + s0 - strataShift(g, this.xc(xx), y));
+          const mid = s > len * 0.3 && s < len * 0.7;
+          put(this.at(xx, yy), s === 0 || s === len - 1 ? d - 1 : mid && Math.random() < 0.3 ? d + 1 : d);
+          if (mid && Math.random() < 0.3) put(this.at(xx, yy + 1), d - 1);
         }
       } else {
-        // Ader: gewundene Spur mit Richtungs-Gedächtnis, manchmal mit Abzweig
+        // Ader: schlägt in der Kluft-Richtung des Feldes durchs Gestein, leicht gewunden, manchmal mit Abzweig
         const len = 4 + Math.floor(Math.random() * (d === 2 ? 4 : 8));
-        let xx = x, yy = y, dx = Math.random() < 0.5 ? -1 : 1, dy = 1;
-        for (let s = 0; s < len; s++) {
-          put(this.at(xx, yy));
-          if (Math.random() < 0.6) xx += dx; else yy += Math.random() < 0.7 ? dy : -dy;
-          if (Math.random() < 0.15) dx = -dx;
-          if (s === 3 && Math.random() < 0.3) put(this.at(xx, yy + 1));
-        }
+        const walk = (x0: number, y0: number, ang: number, n: number, dd: number) => {
+          let xx = x0, yy = y0, ex = 0, ey = 0;
+          const cx = Math.abs(Math.cos(ang)), cy = Math.abs(Math.sin(ang)), sx = Math.cos(ang) < 0 ? -1 : 1, sy = Math.sin(ang) < 0 ? -1 : 1;
+          for (let s = 0; s < n; s++) {
+            ex += cx + (Math.random() - 0.5) * 0.5; ey += cy + (Math.random() - 0.5) * 0.5;
+            if (ex >= ey) { xx += sx; ex -= 1; } else { yy += sy; ey -= 1; }
+            put(this.at(xx, yy), s === n - 1 ? dd - 1 : dd);
+          }
+        };
+        const ang = g.vein + (Math.random() - 0.5) * 0.6;
+        const half = Math.floor(len / 2);
+        // von der Mitte aus in beide Richtungen: die Mitte ist am dicksten
+        put(this.at(x, y), d + (d < 2 && Math.random() < 0.5 ? 1 : 0));
+        walk(x, y, ang, half, d);
+        walk(x, y, ang + Math.PI, len - half - 1, d);
+        if (len >= 7 && Math.random() < 0.35) walk(x, y, ang + (Math.random() < 0.5 ? -0.8 : 0.8), 2 + Math.floor(Math.random() * 2), d - 1);
       }
     }
   }
@@ -526,46 +544,62 @@ export class Field {
   private carve(st: Structure, ok: (i: number) => boolean) {
     const W = this.cols, H = this.rows, rr = Math.random;
     const free = (i: number) => i >= 0 && ok(i) && this.y(i) >= 2 && !this.special[i] && this.link[i] < 0;
+    const g = this.geo;
+    /** Reihe, in der die Schicht von (x0, y0) an Spalte x liegt */
+    const follow = (x0: number, y0: number, x: number) => Math.round(y0 + strataShift(g, this.xc(x0), y0) - strataShift(g, this.xc(x), y0));
     if (st.rock && H >= 8) {
-      // Felsinseln: kleine Klumpen, die man umgraben muss
+      // Felsinseln: flache Klumpen entlang der Schichten (wie harte Bänke im Gestein), die man umgraben muss
       const islands = Math.round((W * H) / 110);
       for (let n = 0; n < islands; n++) {
-        let x = Math.floor(rr() * W), y = 2 + Math.floor(rr() * (H - 2));
+        const x0 = Math.floor(rr() * W), y0 = 2 + Math.floor(rr() * (H - 2));
         const len = 3 + Math.floor(rr() * 7);
+        let x = x0, dy = 0;
+        const dir = rr() < 0.5 ? -1 : 1;
         for (let s = 0; s < len; s++) {
+          const y = clampN(follow(x0, y0, x) + dy, 2, H - 1);
           const i = this.at(x, y);
           if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
-          if (rr() < 0.55) x += rr() < 0.5 ? -1 : 1; else y += rr() < 0.5 ? -1 : 1;
-          x = clampN(x, 0, W - 1); y = clampN(y, 2, H - 1);
+          if (rr() < 0.7) x = clampN(x + dir, 0, W - 1); else dy += rr() < 0.5 ? -1 : 1;
+          dy = clampN(dy, -1, 1);
         }
       }
-      // Felsbänder mit engen Gängen: waagerechte Riegel mit 1-2 schmalen Lücken
+      // Felsbänder mit engen Gängen: harte Schicht, die der Neigung folgt, mit 1-2 schmalen Lücken
       const bands = H >= 14 ? 1 + Math.floor(H / 16) : 0;
       for (let n = 0; n < bands; n++) {
         const y = 4 + Math.floor(rr() * (H - 7));
         const x0 = Math.floor(rr() * W * 0.3), x1 = W - 1 - Math.floor(rr() * W * 0.3);
         const gaps: number[] = [];
         const ng = 1 + (x1 - x0 > 16 ? 1 : 0);
-        for (let g = 0; g < ng; g++) gaps.push(x0 + 2 + Math.floor(rr() * Math.max(1, x1 - x0 - 4)));
-        const thick = rr() < 0.4 ? 2 : 1;
+        for (let g2 = 0; g2 < ng; g2++) gaps.push(x0 + 2 + Math.floor(rr() * Math.max(1, x1 - x0 - 4)));
+        let thick = rr() < 0.4 ? 2 : 1;
         for (let x = x0; x <= x1; x++) {
-          if (gaps.some(g => Math.abs(g - x) <= 0)) continue;
-          for (let t = 0; t < thick; t++) { const i = this.at(x, y + t); if (free(i)) { this.solid[i] = true; this.vein[i] = ''; } }
+          // die Bank wird mal dicker, mal dünner (wie eine echte Gesteinsschicht)
+          if (rr() < 0.15) thick = clampN(thick + (rr() < 0.5 ? -1 : 1), 1, 2);
+          if (gaps.some(g2 => Math.abs(g2 - x) <= 0)) continue;
+          const yy = follow(x0, y, x);
+          if (yy < 3 || yy > H - 2) continue;
+          for (let t = 0; t < thick; t++) { const i = this.at(x, yy + t); if (free(i)) { this.solid[i] = true; this.vein[i] = ''; } }
         }
       }
     }
-    // Höhlen: offene Taschen im Feld, erst durch Graben erreichbar. Auf dem Höhlenboden wachsen Bäume.
+    // Höhlen: offene Taschen im Feld, erst durch Graben erreichbar. Unregelmäßig und eher breit als hoch
+    // (wie ausgewaschene Hohlräume), auf dem Höhlenboden wachsen Bäume.
     for (let n = 0; n < st.caves; n++) {
       if (H < 6) break;
-      const cw = 2 + Math.floor(rr() * 3), ch = 2 + (rr() < 0.4 ? 1 : 0);
-      const cx = 1 + Math.floor(rr() * Math.max(1, W - cw - 2)), cy = Math.max(3, Math.floor(H * 0.35 + rr() * (H * 0.65 - ch - 1)));
+      const size = 3 + Math.floor(rr() * 6) + (rr() < 0.25 ? 2 : 0);
+      const cx = 1 + Math.floor(rr() * Math.max(1, W - 4)), cy = Math.max(3, Math.floor(H * 0.35 + rr() * (H * 0.65 - 3)));
+      const okCave = (i: number) => i >= 0 && ok(i) && this.y(i) >= 3 && this.y(i) < H - 1 && this.special[i] !== 'ultra' && this.special[i] !== 'treasure' && this.special[i] !== 'tree' && this.link[i] < 0 && !this.caveCells.includes(i);
       const cells: number[] = [];
-      for (let y = cy; y < cy + ch; y++) for (let x = cx; x < cx + cw; x++) {
-        // runde Ecken: oben links/rechts manchmal zu lassen
-        if (y === cy && (x === cx || x === cx + cw - 1) && rr() < 0.5) continue;
-        const i = this.at(x, y);
-        if (i < 0 || !ok(i) || this.special[i] === 'ultra' || this.special[i] === 'treasure' || this.special[i] === 'tree' || this.link[i] >= 0 || this.caveCells.includes(i)) continue;
+      const front = [this.at(cx, cy)];
+      while (front.length && cells.length < size) {
+        const i = front.splice(Math.floor(rr() * front.length), 1)[0];
+        if (cells.includes(i) || !okCave(i)) continue;
         cells.push(i);
+        for (const j of this.neighbors(i)) {
+          // waagerecht wächst die Höhle gern, nach oben und unten seltener
+          if (cells.includes(j)) continue;
+          if (this.y(j) === this.y(i) || rr() < 0.4) front.push(j);
+        }
       }
       if (cells.length < 3) continue;
       for (const i of cells) { this.solid[i] = false; this.special[i] = ''; this.vein[i] = ''; this.caveCells.push(i); }
@@ -647,7 +681,42 @@ export class Field {
    * Gestein einer Zelle mit weichem Übergang (nur Optik): an Zonen-Grenzen greift das Gestein der
    * Nachbar-Zone in welligen Zungen ein paar Meter hinüber, statt einer geraden Linie.
    */
-  rock(i: number): Rock { return oreAt(Math.max(0, this.depth(i) + rockWobble(this.x(i), this.y(i), this.seed))); }
+  rock(i: number): Rock { this.ensureGeo(); return this.rockOf[i] ?? oreAt(this.depth(i)); }
+  /** Helligkeit eines Gesteins-Blocks nach Schicht (nur Optik, -0,14 … +0,1). */
+  tint(i: number): number { this.ensureGeo(); return this.tintOf[i] || 0; }
+  /** Geologie dieses Feldes (Schichten, Verwerfung, Linsen, Kluft-Richtung) aus der Saat. */
+  get geo(): Geo { return geoFor(this.seed); }
+  /** Spalte relativ zur Feld-Mitte (bleibt beim Vergrößern ungefähr gleich). */
+  xc(x: number): number { return x - Math.floor(this.cols / 2); }
+  private rockOf: Rock[] = [];
+  private tintOf: Float32Array = new Float32Array(0);
+  private geoKey: number[] = [];
+  /**
+   * Gestein und Helligkeit je Zelle (Runde 11): Zonen-Grenzen folgen den schrägen, welligen Schichten,
+   * dazu Linsen aus Nachbar-Gestein und helle/dunkle Bänder. Wird gemerkt, bis das Feld wächst.
+   */
+  private ensureGeo() {
+    // schneller Vergleich ohne Text (wird für jeden Block in jedem Bild gefragt)
+    const k = this.geoKey;
+    if (k[0] === this.cols && k[1] === this.rows && k[2] === this.seed && k[3] === this.depth0 && k[4] === this.span) return;
+    this.geoKey = [this.cols, this.rows, this.seed, this.depth0, this.span];
+    const g = this.geo, n = this.cols * this.rows, mPerRow = this.span / this.rows;
+    this.rockOf = new Array(n);
+    this.tintOf = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = this.x(i), y = this.y(i), xc = this.xc(x);
+      const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow), -3, 3);
+      let rock = oreAt(Math.max(0, this.depth(i) + Math.round(off) + rockGrain(x, y, this.seed)));
+      const l = lensAt(g, xc, y);
+      if (l) {
+        // Linse aus dem Gestein direkt über oder unter der Zone dieser Tiefe (nie zwei Zonen weit weg)
+        const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l;
+        if (k >= 0 && k < ROCK_ORDER.length) rock = ROCK_ORDER[k];
+      }
+      this.rockOf[i] = rock;
+      this.tintOf[i] = bandTint(g, xc, y, this.seed);
+    }
+  }
   /** Loot eines (ganzen) Blocks inkl. Dichte; Giga-Blöcke geben ×8. */
   value(i: number) {
     const a = this.anchor(i);
@@ -808,6 +877,8 @@ export class Field {
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
+      // fixReach kann beim Wachsen alten Fels öffnen: der hatte unendliche HP und wäre sonst nie abbaubar (Hänger)
+      else if (!this.solid[i] && this.hp[i] > 0 && !Number.isFinite(this.hp[i])) this.hp[i] = this.maxHp[i];
     }
     for (const i of this.caveCells) this.hp[i] = -1;
     this.caveCells = [];
@@ -845,6 +916,12 @@ export class Field {
 }
 
 function clampN(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
+
+/** Körnung am Gesteins-Übergang: einzelne Blöcke greifen einen Meter hinüber. */
+export function rockGrain(x: number, y: number, seed: number): number {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ seed) >>> 0) % 100;
+  return h < 12 ? -1 : h > 88 ? 1 : 0;
+}
 
 /** Welliger Versatz (in Metern, etwa -3..3) für den Gesteins-Übergang: glatte Wellen plus etwas Körnung. */
 export function rockWobble(x: number, y: number, seed: number): number {

@@ -25,6 +25,8 @@ export const SHOP_LEVEL: Record<string, number> = {
   luckyball: 9, bumperpeg: 9, extraball: 9, shardbin: 10,
   splitpeg: 10, giantball: 11, rainbowball: 12, luckypeg: 12,
   multipeg: 13, portalpeg: 15,
+  // Runde 10 Plinko-Spaß
+  schatzball: 9, sternpeg: 11, kometball: 13, blitzpeg: 14,
   // Feld
   oreveins: 2, veins: 4, coinblk: 4, field: 5, goldblk: 6,
   hoehlenkunde: 6, newore: 7, beben: 7, bombblk: 8,
@@ -35,6 +37,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   tavern: 8, storehouse: 8, stall: 9, bakery: 9, smithy: 10,
   houselvl: 10, belltower: 11, library: 11, windmill: 12,
   bank: 13, cardshop: 14, observatory: 16,
+  greenhouse: 14, wishwell: 15, townhall: 17,
   // Bauen
   axt: 1, leiterbau: 1, markieren: 6, brueckenbau: 6, gaertner: 8, zimmerei: 9, trampolin: 11,
   // Packs
@@ -42,7 +45,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   // Powerups
   puoft: 1, pudauer: 2, wissbegier: 9, pustark: 9, pumega: 11,
   // Glücksspiel
-  jackpot: 1, slotluck: 2, fever: 12, slotpay: 13, losfach: 13,
+  jackpot: 1, slotluck: 2, binevent: 10, fever: 12, slotpay: 13, losfach: 13,
   // Monster und Friedhof
   jaegerheuer: 1, schwert: 1, mut: 2, kopfgeld: 8, glibberbeutel: 10,
   friedhof: 1, schutzengel: 7, wiederkehr: 9, grabblumen: 10,
@@ -84,6 +87,7 @@ export const SHOP_TIERS: Record<string, [number, number][]> = {
   campfire: [[4, 6], [8, 10]],
   well: [[4, 6], [8, 10]],
   tavern: [[5, 8], [10, 11]],
+  houselvl: [[3, 10], [4, 14], [5, 17]],
   lanterns: [[5, 7], [10, 11]],
   leiterbau: [[3, 1], [8, 8]],
   axt: [[3, 1], [6, 6], [10, 8]],
