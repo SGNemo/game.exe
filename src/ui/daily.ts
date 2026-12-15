@@ -11,6 +11,7 @@ import {
   type DailyRewardKind,
 } from '../data/daily';
 import { isUnlocked } from '../data/unlocks';
+import { hasAnim, spriteCanvas } from '../assets';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
@@ -29,7 +30,10 @@ export function initDaily(g: Game) {
   btn.className = 'big';
   btn.title = 'Tagesaufgaben: drei kleine Ziele pro Tag';
   btn.hidden = true;
-  btn.innerHTML = '<span class="ico dailyico">✔</span>Aufgaben<em id="dailycount" hidden>0</em>';
+  btn.innerHTML = '<span class="ico dailyico"></span>Aufgaben<em id="dailycount" hidden>0</em>';
+  const ico = btn.querySelector('.ico')!;
+  if (hasAnim('ui_icons', 'daily')) ico.appendChild(spriteCanvas('ui_icons', 'daily', 2));
+  else ico.textContent = '✔';
   const ref = document.getElementById('btn-rubbel') ?? document.getElementById('btn-packs');
   if (ref?.parentElement) ref.parentElement.insertBefore(btn, ref.nextSibling);
   btn.addEventListener('click', () => openDaily());
@@ -143,7 +147,7 @@ function openDaily() {
     <h2 style="color:#ffe066">Tagesaufgaben</h2>
     <p class="dailynote">Drei kleine Ziele für heute. Sie passieren meist von selbst beim Spielen. Verpasst? Egal: Morgen gibt es neue, nichts geht verloren.</p>
     <div id="dailybox"></div>
-    <p class="dailynote" id="dailychest"></p>
+    <div class="dchest"><span id="dchestimg"></span><p class="dailynote" id="dailychest"></p></div>
     ${chalSummaryHtml()}`);
   modalOpen = true;
   renderDailyRows();
@@ -163,6 +167,11 @@ function renderDailyRows() {
   if (box.dataset.h !== html) {
     box.dataset.h = html;
     box.innerHTML = html;
+    if (hasAnim('ui_icons', 'daily_done')) box.querySelectorAll<HTMLElement>('.dchk').forEach((el, i) => {
+      el.textContent = '';
+      el.classList.add('spr');
+      el.appendChild(spriteCanvas('ui_icons', s.daily.tasks[i]?.done ? 'daily_done' : 'daily', 2));
+    });
     box.querySelectorAll<HTMLButtonElement>('[data-swap]').forEach(b => b.addEventListener('click', () => {
       if (swapTask(s, Number(b.dataset.swap))) { sfx('click'); renderDailyRows(); }
     }));
@@ -172,6 +181,8 @@ function renderDailyRows() {
     const t = s.daily.chest ? `Tages-Truhe heute schon geöffnet. Tage mit allen drei Aufgaben: ${s.daily.fullDays}.`
       : `Alle drei geschafft = Tages-Truhe (Booster-Pack und mehr). Tage mit allen drei Aufgaben: ${s.daily.fullDays}.`;
     if (ch.textContent !== t) ch.textContent = t;
+    const img = document.getElementById('dchestimg'), a = s.daily.chest ? 'open' : 'closed';
+    if (img && img.dataset.a !== a && hasAnim('daily_chest', a)) { img.dataset.a = a; img.replaceChildren(spriteCanvas('daily_chest', a, 2)); }
   }
 }
 
@@ -189,6 +200,9 @@ function chalSummaryHtml(): string {
 // ---------------- Abschnitt im Kern-Menü ----------------
 const stars = (n: number) => `<i class="on">${'★'.repeat(n)}</i><i class="off">${'★'.repeat(CHAL_TIERS.length - n)}</i>`;
 
+/** Bilder aus dem Grafik-Thread (Runde 8, Sheet challenge_badge 24×24). */
+const BADGE: Record<string, string> = { trupp: 'solo', stein: 'hart', mager: 'dunkel', brett: 'chain', zelt: 'flag', hand: 'tempo' };
+
 export function chalSectionHtml(g: Game): string {
   const s = g.s;
   if (!isUnlocked(s, 'chal') && s.kern.count <= 0) return '';
@@ -203,7 +217,7 @@ export function chalSectionHtml(g: Game): string {
     else if (fresh) b = `<button class="primary" data-chal="${c.id}">Jetzt starten</button>`;
     else if (s.chal.next === c.id) b = `<button class="on" data-chal="">Gewählt ✓</button>`;
     else b = `<button data-chal="${c.id}">Nächster Lauf</button>`;
-    return `<div class="chal${s.chal.cur === c.id ? ' active' : ''}"><b>${esc(c.name)} <span class="stars">${stars(best)}</span></b>
+    return `<div class="chal${s.chal.cur === c.id ? ' active' : ''}"><span class="cbadge" data-badge="${best >= CHAL_TIERS.length ? 'done' : BADGE[c.id] ?? 'flag'}"></span><b>${esc(c.name)} <span class="stars">${stars(best)}</span></b>
       <small>${esc(c.rule)}</small><small class="rw">${esc(nextRw)}</small>${b}</div>`;
   }).join('');
   const cur = CHALLENGE_BY_ID[s.chal.cur];
@@ -216,6 +230,11 @@ export function chalSectionHtml(g: Game): string {
 }
 
 export function bindChalSection(p: HTMLElement, g: Game, reopen: () => void) {
+  p.querySelectorAll<HTMLElement>('[data-badge]').forEach(el => {
+    const a = el.dataset.badge!;
+    if (hasAnim('challenge_badge', a)) el.appendChild(spriteCanvas('challenge_badge', a, 2));
+    else el.remove();
+  });
   p.querySelectorAll<HTMLButtonElement>('[data-chal]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.chal || '';
     const r = pickChallenge(g.s, id);

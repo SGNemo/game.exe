@@ -30,3 +30,10 @@
 .chal small.rw { color: #9fe3a0; }
 .chal button { align-self: flex-start; margin-top: auto; }
 .shop.titles .item.earn small { display: block; color: var(--dim); font-size: 11px; }
+.chal:has(.cbadge) { display: grid; grid-template-columns: 48px 1fr; column-gap: 10px; align-content: start; }
+.chal:has(.cbadge) > * { grid-column: 2; }
+.chal .cbadge { grid-column: 1 !important; grid-row: 1 / span 4; width: 48px; height: 48px; }
+.chal:has(.cbadge) button { justify-self: start; margin-top: 4px; }
+.chal .cbadge canvas, .dtask .dchk canvas, .dchest canvas, #btn-daily .ico canvas { image-rendering: pixelated; display: block; }
+.dtask .dchk.spr { border: 0; }
+.dchest { display: flex; align-items: center; gap: 10px; }
