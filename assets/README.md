@@ -267,3 +267,4 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | surface_animal | 24×22 | je Tier `<name>_walk` (4) und `<name>_idle` (4: normal, Schwanz, Blinzeln, Grasen): reh, lamm, eichhorn, wildschwein, steinbock, schneeeule, kamel, eidechse, krabbe, moewe, kristallschaf, glimmerschnecke (Zuordnung `BIOME_ANIMALS` in `data/surface.ts`), schauen nach rechts |
 | surface_late | 96×80 | castle (4, Fahnen/Fenster, Oberwelt-Stufe 6), observatory (4, Teleskop schwenkt, Stufe 8), unten bündig |
 | sky_zeppelin | 64×32 | zeppelin (4, Propeller, Positionslicht; Stufe 7), Nase nach rechts |
+| env_wide | 48×40 | greenhouse (4), greenhouse_bloom (4, beim Dorffest), wishwell (4), townhall (4, Uhr dreht sich): Dorf-Gebäude aus Runde 10, unten bündig, gezeichnet bei y = -20 (`drawProp` in `world/village.ts`) |

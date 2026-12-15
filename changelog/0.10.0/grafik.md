@@ -5,3 +5,5 @@
 - Neue Seitenhöhle neben den Obsidian-Tiefen: die Uhrwerkhalle mit drehenden Zahnrädern, Pendeln und einer Kuckucksuhr.
 - Rund um das Dorf streifen jetzt Tiere herum, passend zur Gegend: Rehe und Lämmer, Eichhörnchen, Steinböcke, Kamele, Krabben, Kristallschafe und mehr.
 - Für sehr tiefe Läufe wächst die Oberwelt weiter: eine Burg auf dem Hügel, ein Zeppelin am Himmel und eine Sternwarte.
+- Gewächshaus, Wunschbrunnen und Rathaus im Dorf sind jetzt richtig gezeichnet. Bei Dorffesten blüht es im Gewächshaus.
+- Ganz unten passt jetzt auch das Gestein links und rechts neben dem Feld zur Kern-Schicht.
