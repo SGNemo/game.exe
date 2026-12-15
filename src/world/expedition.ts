@@ -12,6 +12,7 @@ import { isUnlocked } from '../data/unlocks';
 import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD } from '../data/expedition';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
+import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 
 const rnd = Math.random;
@@ -246,7 +247,7 @@ export class Expedition {
     if (this.cab <= 0) { this.cab = 0; this.cabDir = 1; }
   }
 
-  // ---------------- Zeichnen (Platzhalter) ----------------
+  // ---------------- Zeichnen (Pixel-Sprites aus Sheet expedition/chasm, sonst Platzhalter) ----------------
   render(ctx: CanvasRenderingContext2D) {
     this.sync();
     const g = this.g, f = g.field, w = f.wing, t = g.time, v = g.view;
@@ -259,9 +260,15 @@ export class Expedition {
         for (let y = r0; y <= r1; y++) {
           const i = f.at(x, y);
           if (i < 0 || !f.solid[i] || !f.built(i)) continue;
-          ctx.fillStyle = '#040108';
-          ctx.fillRect(wx, y * BLOCK, BLOCK, BLOCK);
           const h = ((i * 2654435761) >>> 0) % 97;
+          const edgeL = x === w.wl - 2, edgeR = x === f.cols - w.wr + 1;
+          if (hasAnim('chasm', 'chasm')) {
+            // Pixel-Kacheln: Abgrund mit Varianten, Felskante zur Stollen-Seite
+            drawSprite(ctx, 'chasm', edgeL ? 'edge_l' : edgeR ? 'edge_r' : 'chasm', 0, wx + BLOCK / 2, y * BLOCK + BLOCK / 2, { frame: edgeL || edgeR ? undefined : h % 3 });
+          } else {
+            ctx.fillStyle = '#040108';
+            ctx.fillRect(wx, y * BLOCK, BLOCK, BLOCK);
+          }
           ctx.fillStyle = 'rgba(120,90,160,0.25)';
           ctx.fillRect(wx + (h % 13) + 1, y * BLOCK + ((h * 7 + t * 9) % BLOCK), 1, 1);
         }
@@ -279,12 +286,17 @@ export class Expedition {
       if (!g.inView(x, y, BLOCK)) continue;
       const p = 0.5 + 0.5 * Math.sin(t * 5 + c);
       glow(ctx, x, y, 9 + 3 * p, '120,240,255', 0.35);
-      ctx.strokeStyle = `rgba(138,240,255,${0.5 + 0.4 * p})`;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x - BLOCK / 2 + 0.5 - p, y - BLOCK / 2 + 0.5 - p, BLOCK - 1 + 2 * p, BLOCK - 1 + 2 * p);
-      ctx.fillStyle = '#8af0ff';
-      ctx.font = '8px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('?', x, y - BLOCK + Math.sin(t * 4 + c) * 1.5);
+      if (hasAnim('expedition', 'cache_ping')) {
+        drawSprite(ctx, 'expedition', 'cache_ping', t + c * 0.1, x, y);
+        drawSprite(ctx, 'expedition', 'cog', t, x, y - BLOCK + Math.sin(t * 4 + c) * 1.5, { alpha: 0.9 });
+      } else {
+        ctx.strokeStyle = `rgba(138,240,255,${0.5 + 0.4 * p})`;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - BLOCK / 2 + 0.5 - p, y - BLOCK / 2 + 0.5 - p, BLOCK - 1 + 2 * p, BLOCK - 1 + 2 * p);
+        ctx.fillStyle = '#8af0ff';
+        ctx.font = '8px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('?', x, y - BLOCK + Math.sin(t * 4 + c) * 1.5);
+      }
     }
     // Scanner-Pulse
     for (const p of this.pulses) {
@@ -309,6 +321,13 @@ export class Expedition {
       const building = w.bRow[k] >= 0;
       ctx.fillStyle = building ? 'rgba(10,6,20,0.3)' : 'rgba(10,6,20,0.55)';
       ctx.fillRect(x0, 0, ww * BLOCK, f.height);
+      if (!building && hasAnim('chasm', 'fog')) {
+        // wabernder Pixel-Nebel über dem unerforschten Stollen (nur sichtbare Reihen)
+        const v = g.view;
+        const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
+        for (let yy = r0; yy <= r1; yy++) for (let xx = 0; xx < ww; xx++)
+          drawSprite(ctx, 'chasm', 'fog', t + (xx * 3 + yy * 5) * 0.37, x0 + xx * BLOCK + BLOCK / 2, yy * BLOCK + BLOCK / 2, { alpha: 0.7 });
+      }
       if (!building) {
         ctx.fillStyle = 'rgba(200,180,240,0.7)';
         ctx.fillText('UNERFORSCHT', x0 + ww * BLOCK / 2, BLOCK * 1.5);
@@ -320,11 +339,16 @@ export class Expedition {
       const [bx, by] = this.bridgePos(k, w.bRow[k]);
       const q = Math.min(1, w.bProg[k] / g.st.expedition.bridgeTime);
       const L = bx - BLOCK, W = BLOCK * 2;
-      ctx.fillStyle = '#6e4230';
-      const len = Math.round(W * q);
-      ctx.fillRect(k === 0 ? L + W - len : L, by + BLOCK / 2 - 3, len, 3);
-      ctx.fillStyle = '#c08a50';
-      for (let p = 0; p < len; p += 4) ctx.fillRect((k === 0 ? L + W - len : L) + p, by + BLOCK / 2 - 3, 3, 1);
+      if (hasAnim('expedition', 'scaffold')) {
+        // Gerüst: Bretter kommen Stück für Stück dazu (von der Feld-Seite aus)
+        drawSprite(ctx, 'expedition', 'scaffold', 0, bx, by + BLOCK / 2 - 3, { frame: Math.min(3, Math.floor(q * 4)), flip: k === 0 });
+      } else {
+        ctx.fillStyle = '#6e4230';
+        const len = Math.round(W * q);
+        ctx.fillRect(k === 0 ? L + W - len : L, by + BLOCK / 2 - 3, len, 3);
+        ctx.fillStyle = '#c08a50';
+        for (let p = 0; p < len; p += 4) ctx.fillRect((k === 0 ? L + W - len : L) + p, by + BLOCK / 2 - 3, 3, 1);
+      }
       ctx.fillStyle = '#0c0912'; ctx.fillRect(L, by - BLOCK, W, 4);
       ctx.fillStyle = '#ffe08a'; ctx.fillRect(L + 1, by - BLOCK + 1, Math.round((W - 2) * q), 2);
     }
@@ -360,6 +384,12 @@ export class Expedition {
     ctx.fillRect(cx + 8, top, 1, bot - top + 6);
     ctx.fillStyle = '#b8a890';
     ctx.fillRect(cx, top - 6, 1, cy - top + 2);
+    if (hasAnim('expedition', 'lift_cabin')) {
+      // Kabine und Umlenkrad als Pixel-Sprites; das Rad dreht sich, während der Korb fährt
+      drawSprite(ctx, 'expedition', 'lift_cabin', 0, cx, cy + 0.5);
+      drawSprite(ctx, 'expedition', 'lift_wheel', g.time * (this.cabDir > 0 ? 1 : -1), cx + 0.5, top - 8);
+      return;
+    }
     // Kabine
     ctx.fillStyle = '#5a3420'; ctx.fillRect(cx - 8, cy - 4, 16, 9);
     ctx.fillStyle = '#a8703f'; ctx.fillRect(cx - 7, cy - 3, 14, 2);

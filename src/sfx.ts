@@ -254,7 +254,10 @@ function duck(sec: number) {
 
 export type PackSound = 'land' | 'rip' | 'ripdone' | 'fly' | 'common' | 'rare' | 'epic' | 'legendary' | 'tease';
 
-export function packSfx(name: PackSound, pitch = 1) {
+/** Pack-Sorte für eigene Reiß-Sounds (normal = Papier, moon = weich und luftig, gold = knisternde Folie, holo = glitzerndes Plastik). */
+export type PackTearKind = 'normal' | 'moon' | 'gold' | 'holo';
+
+export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal') {
   const now = performance.now() / 1000;
   const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : 0.02;
   if (now - (last['pk_' + name] ?? 0) < gap) return;
@@ -262,8 +265,33 @@ export function packSfx(name: PackSound, pitch = 1) {
   const p = pitch * (0.97 + Math.random() * 0.06);
   switch (name) {
     case 'land': tone(110, 0.25, 'sine', 0.35, 0.5); noise(0.08, 0.15, 500); break;
-    case 'rip': sweep(0.07, 0.35, 1500 * p, 3200 * p, 0, 0.9); break;
-    case 'ripdone': sweep(0.35, 0.5, 800, 5000, 0, 0.7); tone(180, 0.3, 'triangle', 0.25, 2.5); noise(0.2, 0.2, 2500); break;
+    case 'rip':
+      if (kind === 'moon') {
+        // weiches Seidenpapier, ab und zu ein leises Glöckchen
+        sweep(0.1, 0.24, 700 * p, 1700 * p, 0, 0.7);
+        if (Math.random() < 0.35) bell(2093 * p, 0.018, 0.02, 0.6);
+      } else if (kind === 'gold') {
+        // Metallfolie: drei kurze, helle Knister-Stöße
+        for (let i = 0; i < 3; i++) sweep(0.03, 0.2, 3800 * p, 6200 * p, i * 0.018, 6);
+        tone(3100 * p, 0.04, 'square', 0.012, 1.2);
+      } else if (kind === 'holo') {
+        // glattes Plastik mit Glitzer
+        sweep(0.06, 0.28, 2400 * p, 7000 * p, 0, 1.3);
+        tone(1800 + Math.random() * 2400, 0.09, 'sine', 0.025, 1.5);
+      } else sweep(0.07, 0.35, 1500 * p, 3200 * p, 0, 0.9);
+      break;
+    case 'ripdone':
+      if (kind === 'moon') {
+        sweep(0.5, 0.4, 500, 3000, 0, 0.6); noise(0.15, 0.12, 1500);
+        [659, 988, 1319].forEach((f, i) => bell(f, 0.04, 0.05 + i * 0.08, 1));
+      } else if (kind === 'gold') {
+        sweep(0.3, 0.42, 2500, 8000, 0, 4); noise(0.15, 0.2, 4000);
+        tone(180, 0.3, 'triangle', 0.22, 2.5); bell(1568, 0.05, 0.08, 0.9);
+      } else if (kind === 'holo') {
+        sweep(0.4, 0.42, 1200, 9000, 0, 1); tone(180, 0.3, 'triangle', 0.2, 2.5);
+        for (let i = 0; i < 6; i++) tone(1400 + i * 420, 0.1, 'sine', 0.025, 1.3, 0.05 + i * 0.05);
+      } else { sweep(0.35, 0.5, 800, 5000, 0, 0.7); tone(180, 0.3, 'triangle', 0.25, 2.5); noise(0.2, 0.2, 2500); }
+      break;
     case 'fly': sweep(0.18, 0.12, 600 * p, 2400 * p, 0, 2); break;
     case 'tease': tone(880 * p, 0.08, 'sine', 0.05, 1.3); break;
     case 'common':
