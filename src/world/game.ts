@@ -3124,12 +3124,10 @@ export class Game {
       if (!og || hh % og[2] !== 0 || (thin > 1 && (hh >>> 3) % thin !== 0)) return;
       const rich = dens === 2 ? 1 : dens === 1 ? 0.7 : 0.45;
       const ex = f.exposed[i] ? 1 : 0.6;
-      const pulse = 0.5 + 0.5 * Math.sin(t * (1.1 + (hh % 7) * 0.22) + (hh % 628) / 100);
-      // ab und zu blitzt eine Ader kurz hell auf (reiche öfter)
-      const bp = (t * (dens === 2 ? 0.5 : 0.27) + (hh % 1000) / 1000) % 1;
-      const blink = bp < 0.07 ? 1 - bp / 0.07 : 0;
-      const a = og[1] * rich * ex * (0.34 + 0.3 * pulse) + blink * 0.55 * rich;
-      const r = (9 + dens * 2.5 + pulse * 2 + blink * 5) * size * (thin > 1 ? 1.25 : 1);
+      // Runde 11 (Wunsch Person: weniger Blinken): langsames, sanftes Atmen statt Aufblitzen
+      const pulse = 0.5 + 0.5 * Math.sin(t * (0.45 + (hh % 7) * 0.06) + (hh % 628) / 100);
+      const a = og[1] * rich * ex * (0.36 + 0.16 * pulse);
+      const r = (9 + dens * 2.5 + pulse * 1.5) * size * (thin > 1 ? 1.25 : 1);
       glows.push([x, y, og[0], r, Math.min(0.9, a)]);
       ol.push(x, y, r * 1.5, Math.min(1, 0.3 + a * 0.75));
     };
@@ -3163,7 +3161,7 @@ export class Game {
           ctx.fillRect(gx - BLOCK, gy - BLOCK, BLOCK * 2, BLOCK * 2);
           ctx.globalAlpha = 1;
         }
-        if (Math.sin(t * 2 + i) > 0.6) glows.push([gx, gy, '255,122,224', 14 + 4 * Math.sin(t * 3 + i)]);
+        glows.push([gx, gy, '255,122,224', 14 + 2 * Math.sin(t * 0.8 + i), 0.3 + 0.1 * Math.sin(t * 0.8 + i)]);
         selfGlow(i, gx, gy, ore, 0, 2, 1.7);
         if (rimOn) for (const c of f.cellsOf(i)) this.rim(ctx, f, c);
         continue;
@@ -3187,7 +3185,7 @@ export class Game {
         const shz = DEPTH_SHADE[odist[i]] ?? 0;
         if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
-        if (zc && Math.sin(t * 2.2 + i * 1.7) > 0.3) glows.push([x, y, zc, 9 + 3 * Math.sin(t * 3 + i)]);
+        if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
       } else {
         // Runde 11: gewöhnliches Gestein randlos, damit es wie gewachsener Fels wirkt (Sonderblöcke bleiben Kacheln)
         const smooth = !sp && seamB !== 'block' && !anim.startsWith('grass');
@@ -3221,7 +3219,7 @@ export class Game {
       // Erz glitzert: dicke Adern oft, normale ab und zu (Funkel-Sprite, sonst ein Pixel)
       const d = f.density[i];
       if (!sp && d >= 1 && SPARKLY_ORE.has(f.ore(i))) {
-        const ph = (t * (0.35 + d * 0.25) + (hh % 997) / 97) % (d === 2 ? 1.6 : 3.2);
+        const ph = (t * (0.35 + d * 0.25) + (hh % 997) / 97) % (d === 2 ? 7 : 16); // selten, nicht dauernd
         if (ph < 0.5) {
           const sx = x - 5 + (hh % 11), sy = y - 5 + ((hh >>> 5) % 11);
           if (hasSheet('sparkle')) drawSprite(ctx, 'sparkle', 'twinkle', 0, sx, sy, { frame: Math.floor(ph * 12) });
@@ -3230,8 +3228,8 @@ export class Game {
       }
       // Runde 11: Glanz-Streifen wandert ab und zu schräg über Erz (reiche Adern öfter)
       if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
-        const gp = (t * (d === 2 ? 0.22 : 0.11) + ((hh >>> 11) % 1000) / 1000) % 1;
-        if (gp < 0.09) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.09);
+        const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
+        if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
       }
       // Oberfläche: Gras, Blumen und Steinchen auf der obersten Reihe
       if (f.y(i) === 0 && f.depth0 === 0 && hasSheet('flora') && anim.startsWith('grass') && hh % 3 !== 0) {
@@ -3244,15 +3242,16 @@ export class Game {
       }
       if (sp === 'treasure' || sp === 'ultra') {
         if (!hidden) {
-          glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 20 + 6 * Math.sin(t * 4 + i)]);
-          if (Math.sin(t * 5 + i) > 0.7) this.sparkle(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 1);
-        } else if (Math.sin(t * 1.3 + i * 2.1) > 0.985) {
-          // versteckt: ganz leichtes Schimmern durch den Stein
-          glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 8]);
+          glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 20 + 3 * Math.sin(t * 1.1 + i), 0.45 + 0.1 * Math.sin(t * 1.1 + i)]);
+          if (rnd() < 0.012) this.sparkle(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 1);
+        } else {
+          // versteckt: ganz leichtes, langsames Schimmern durch den Stein
+          const sh = Math.max(0, Math.sin(t * 0.35 + i * 2.1));
+          if (sh > 0.6) glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 8, (sh - 0.6) * 0.5]);
         }
-      } else if (sp === 'laser') glows.push([x, y, '255,90,216', 10 + 3 * Math.sin(t * 6 + i)]);
-      else if (sp === 'bomb') glows.push([x, y, '255,140,80', 8 + 2 * Math.sin(t * 8 + i)]);
-      else if (sp === 'gold' && Math.sin(t * 4 + i) > 0.93) {
+      } else if (sp === 'laser') glows.push([x, y, '255,90,216', 10 + 1.5 * Math.sin(t * 1.2 + i)]);
+      else if (sp === 'bomb') glows.push([x, y, '255,140,80', 8 + 1 * Math.sin(t * 1.6 + i)]);
+      else if (sp === 'gold' && Math.sin(t * 1.1 + i) > 0.97) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
       }
@@ -3286,9 +3285,9 @@ export class Game {
     for (let k = 0; k < BLOCK; k++) {
       const yy = pos - k;
       if (yy < 0 || yy >= BLOCK) continue;
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.fillRect(L + k, T + yy, 1, 1);
-      if (yy + 1 < BLOCK) { ctx.fillStyle = 'rgba(255,250,230,0.22)'; ctx.fillRect(L + k, T + yy + 1, 1, 1); }
+      if (yy + 1 < BLOCK) { ctx.fillStyle = 'rgba(255,250,230,0.12)'; ctx.fillRect(L + k, T + yy + 1, 1, 1); }
     }
   }
 
