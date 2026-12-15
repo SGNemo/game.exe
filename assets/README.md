@@ -306,3 +306,9 @@ Gleiche Sprache für alle Gebäude mit Upgrades: Steinsockel mit Goldkante, Wimp
 | bin_bonus | 16×16 | gold (Münzstapel), mystery (Geschenk), je 4 |
 | ui_icons | 12×12 | gear, up_sternpeg, up_blitzpeg, up_schatzball, up_kometball, up_binevent (je auch _glow) |
 | pack | 32×44 | alle `*_holo`-Animationen auch als `*_regen` (Regenbogen-Pack) |
+
+## Krümel-Gesichter (Runde 12, `tools/sprites_kruemel_gesicht.py`, läuft als letztes)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| alle krumel*-Sheets (auch Skins, Shiny) | wie bisher | Bäckchen; Gefühle je Animation (freudig: cheer/dance/jackpot/wave/juggle/snack/kick, angestrengt: mine/attack/belly/climb/rope, müde: tired/rest/sleep, erschrocken: fall); neu `scared`, `flee`, `walk_tired`; neuer `walk`/`walk_3` (6 Bilder); Spitzhacke in `mine*` für flitzer, knirps, riese, schatz |

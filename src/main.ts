@@ -4,6 +4,7 @@ import { currentTrack, fitsMood, heardTracks, isFollowing, onNewTrack, setFollow
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
+import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
@@ -25,7 +26,7 @@ import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
 import { PeekBox } from './ui/preview';
-import { Juice } from './ui/juice';
+import { Juice, roll } from './ui/juice';
 import { HintBox } from './ui/hint';
 import { openLexicon, TutorialGuide } from './ui/tutorial';
 import { completion, completionParts } from './data/completion';
@@ -430,6 +431,8 @@ async function start() {
   });
 
   const oreEl = $('ore');
+  // Runde 12: Erz-Zähler rollt weich (nach einem Kauf zählt er sichtbar herunter statt zu springen)
+  let shownOre = game.s.ore;
   // DOM nur anfassen, wenn sich etwas ändert (spart Layout-Arbeit)
   const last = new Map<string, string>();
   const txt = (id: string, v: string) => { if (last.get(id) !== v) { last.set(id, v); $(id).textContent = v; } };
@@ -438,7 +441,7 @@ async function start() {
     const s = game.s;
     // Menü oder Pack-Szene offen = der Spieler schaut gerade hin: kein Kino-Modus
     if (isModalOpen() || document.querySelector('.packstage')) game.noteInput();
-    const oc = coinSplit(s.ore);
+    const oc = coinSplit(shownOre);
     txt('ore', fmt(oc.v));
     if (last.get('oreTier') !== String(oc.t)) {
       last.set('oreTier', String(oc.t));
@@ -525,6 +528,8 @@ async function start() {
       for (let i = 0; i < steps; i++) game.update(dt / steps);
     }
     game.render(ctx);
+    const so = roll(shownOre, game.s.ore, dt);
+    if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
     hudT += dt;
     if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
     requestAnimationFrame(frame);

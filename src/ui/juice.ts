@@ -66,6 +66,39 @@ export function tag(el: Element | null, text: string, color: string) {
     { transform: 'translateY(-26px) scale(1)', opacity: 0 }], { duration: 1600, easing: 'ease-out' }).onfinish = () => t.remove();
 }
 
+/**
+ * Runde 12: Kauf zieht sichtbar Erz ab: unter dem Erz-Zähler gleitet „−Preis“ ruhig nach unten und verblasst,
+ * der Zähler selbst sinkt kurz ein (die Zahl rollt in main.ts weich auf den neuen Wert).
+ */
+export function spent(cost: number) {
+  const el = document.getElementById('ore');
+  if (!el || !(cost > 0)) return;
+  bump(el, 'jspend');
+  if (reduced()) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const t = document.createElement('div');
+  t.className = 'jtag jminus';
+  const ct = coinSplit(cost).t;
+  t.textContent = '−' + fmtCoin(cost) + (ct ? ' ' + COIN_TIERS[ct].name : '');
+  t.style.cssText = `left:${r.left}px;top:${r.bottom}px`;
+  document.body.appendChild(t);
+  t.animate([{ transform: 'translateY(-4px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1, offset: 0.15 },
+    { transform: 'translateY(14px)', opacity: 0 }], { duration: 1100, easing: 'ease-out' }).onfinish = () => t.remove();
+}
+
+/**
+ * Runde 12: Zähler rollen weich auf ihren Wert, statt zu springen (vor allem nach einem Kauf).
+ * Großer Sprung (Kernbruch, Laden, ×1000) = sofort, damit nichts ewig hinterherläuft.
+ */
+export function roll(shown: number, target: number, dt: number) {
+  if (!isFinite(shown) || reduced() || shown <= 0 || target <= 0) return target;
+  const r = target / shown;
+  if (r > 1000 || r < 0.001) return target;
+  const next = shown + (target - shown) * (1 - Math.exp(-dt * 9));
+  return Math.abs(next - target) <= Math.max(0.5, target * 1e-4) ? target : next;
+}
+
 let fwBusy = 0;
 /**
  * Feuerwerk über dem Spielfeld: n Raketen steigen auf und zerplatzen in Pixel-Sternen.
