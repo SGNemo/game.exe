@@ -35,9 +35,11 @@ export class VillageLife {
   private L(id: string) { return this.g.s.upgrades[id] || 0; }
 
   // ---------------- Faktoren für die Krümel ----------------
-  get speed() { return this.fest ? this.fest.def.speed : 1; }
-  get dmg() { return this.fest ? this.fest.def.dmg : 1; }
-  get ore() { return this.fest ? this.fest.def.ore : 1; }
+  // Runde 10: das Gewächshaus macht nur den Bonus-Anteil stärker
+  private boost(v: number) { return 1 + (v - 1) * (this.g.st.village.festPower || 1); }
+  get speed() { return this.fest ? this.boost(this.fest.def.speed) : 1; }
+  get dmg() { return this.fest ? this.boost(this.fest.def.dmg) : 1; }
+  get ore() { return this.fest ? this.boost(this.fest.def.ore) : 1; }
 
   /** Leuchten die Fenster dieses Hauses (es schläft ein Bewohner darin)? */
   litHome(x: number) { return this.lit.has(x); }
@@ -239,7 +241,7 @@ export class VillageLife {
   private startFest(def: FestDef) {
     const g = this.g, T = this.T;
     T.fest = 0;
-    T.festNext = festGap(rnd());
+    T.festNext = festGap(rnd()) * (g.st.village.festGapMult || 1);
     const x = this.festX();
     this.fest = { def, left: def.dur, x };
     for (const p of this.v.villagers) if (!p.courier) { p.asleep = false; p.inside = 0; p.js = undefined; p.watch = false; }

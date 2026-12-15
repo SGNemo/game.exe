@@ -37,10 +37,21 @@ export const SURFACE_BIOMES: SurfaceBiome[] = [
   { id: 'kristall', name: 'Kristalltal', text: 'Das Dorf zieht in ein Tal voller leuchtender Kristalle.', sheet: 'mountains_kristall', grass: ['#3a2e5e', '#5a4a8e', '#4ee0d0'], tint: { hi: [24, 20, 60], lo: [80, 180, 190], k: 0.35 } },
 ];
 
-/** Biom des aktuellen Laufs: wechselt mit jedem Kernbruch, danach wieder von vorn. */
-export function surfaceBiome(s: Pick<GameState, 'kern'>): SurfaceBiome {
+/**
+ * Biom des aktuellen Laufs: wechselt mit jedem Kernbruch, danach wieder von vorn.
+ * Runde 10: am Wegweiser im Dorf kann man ein schon besuchtes Biom fest wählen (s.home.biome, bleibt für immer).
+ */
+export function surfaceBiome(s: Pick<GameState, 'kern'> & { home?: GameState['home'] }): SurfaceBiome {
   const n = Math.max(0, s.kern.count | 0);
+  const pick = s.home?.biome;
+  if (typeof pick === 'number' && biomeChoices(s).includes(pick)) return SURFACE_BIOMES[pick];
   return SURFACE_BIOMES[n % SURFACE_BIOMES.length];
+}
+
+/** Biome, an denen das Dorf schon war (Index in SURFACE_BIOMES): nach n Kernbrüchen die ersten n+1. */
+export function biomeChoices(s: Pick<GameState, 'kern'>): number[] {
+  const n = Math.min(SURFACE_BIOMES.length - 1, Math.max(0, s.kern.count | 0));
+  return Array.from({ length: n + 1 }, (_, i) => i);
 }
 
 /** Stufe mit Nachkomma (für weiches Einblenden): 2,5 = Stufe 2 voll, Stufe 3 halb da. */

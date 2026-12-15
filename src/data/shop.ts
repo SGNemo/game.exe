@@ -35,6 +35,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   tavern: 8, storehouse: 8, stall: 9, bakery: 9, smithy: 10,
   houselvl: 10, belltower: 11, library: 11, windmill: 12,
   bank: 13, cardshop: 14, observatory: 16,
+  greenhouse: 14, wishwell: 15, townhall: 17,
   // Bauen
   axt: 1, leiterbau: 1, markieren: 6, brueckenbau: 6, gaertner: 8, zimmerei: 9, trampolin: 11,
   // Packs
@@ -84,6 +85,7 @@ export const SHOP_TIERS: Record<string, [number, number][]> = {
   campfire: [[4, 6], [8, 10]],
   well: [[4, 6], [8, 10]],
   tavern: [[5, 8], [10, 11]],
+  houselvl: [[3, 10], [4, 14], [5, 17]],
   lanterns: [[5, 7], [10, 11]],
   leiterbau: [[3, 1], [8, 8]],
   axt: [[3, 1], [6, 6], [10, 8]],
