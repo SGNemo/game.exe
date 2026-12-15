@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Field, ORE_VALUE, DENSITY_VALUE, oreAt, type SpecialChances } from '../src/world/field';
+import { Field, ORE_VALUE, DENSITY_VALUE, VEIN_RICH, oreAt, type SpecialChances } from '../src/world/field';
 import { BLOCK_KINDS } from '../src/data/blocks';
 import { bandTint, geoFor, lensAt, strataY } from '../src/world/geology';
 
@@ -52,9 +52,9 @@ describe('Geologie (Runde 11)', () => {
         if (v) val += ORE_VALUE[v] * DENSITY_VALUE[f.density[i]];
       }
     }
-    // vorher (develop, 5000 Felder): 0,353 je Zelle
-    expect(val / cells).toBeGreaterThan(0.33);
-    expect(val / cells).toBeLessThan(0.38);
+    // Runde 11c: weniger Adern (VEIN_SHARE), dafür reicher (VEIN_RICH): Ader-Wert inkl. Reichtum wie vorher 0,353 oder etwas weniger
+    expect((val * VEIN_RICH) / cells).toBeGreaterThan(0.29);
+    expect((val * VEIN_RICH) / cells).toBeLessThan(0.36);
   });
 
   it('Vergrößern öffnet nie Fels mit unendlichen HP (Hänger aus dem Turbo-Bot)', () => {
