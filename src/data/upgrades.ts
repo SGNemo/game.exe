@@ -246,7 +246,10 @@ export function memOf(s: GameState, u: UpgradeDef): number {
 export const OVERCAP = Number((globalThis as { SIM_OVERCAP?: number }).SIM_OVERCAP) || 1000;
 export function levelCost(u: UpgradeDef, lvl: number, mult = 1, cap = Infinity, memLvl = 0): number {
   const c = upgradeCost(u, lvl, mult, memLvl);
-  return lvl >= cap ? c * Math.pow(OVERCAP, lvl - cap + 1) : c;
+  // Runde 5: höchstens EINE Stufe über der Tiefen-Grenze (teuer), danach erst tiefer graben.
+  // Sonst kauft das viele Erz im Mid Game alle Upgrades weit über die Grenze (Bot: Schaden ×20.000 in 6 Min).
+  if (lvl > cap) return Infinity;
+  return lvl === cap ? c * OVERCAP : c;
 }
 /** Liegt Stufe lvl über der Tiefen-Grenze? */
 export function isOverCap(lvl: number, cap: number) { return lvl >= cap; }

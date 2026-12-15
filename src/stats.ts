@@ -178,7 +178,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmg = tw * Math.pow(1.15, L('teeth')) * Math.pow(1.3, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmgMult * zn.dmg;
+  const dmg = tw * Math.pow(1.15, L('teeth')) * Math.pow(1.3, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(1.5, U('u_dmg')) * veteran * ks.dmgMult * heroDmg * zs.dmgMult * zn.dmg;
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
@@ -255,7 +255,7 @@ export function computeStats(s: GameState): Stats {
     layerSpan: Math.min(12, 5 + 4 * (s.run?.layers || 0)), // Runde 5: 1 Meter = ca. 2 Reihen, Zonen dauern doppelt so lange
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
-    treasureChance: !on('schaetze') ? 0 : 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
+    treasureChance: !on('schaetze') ? 0 : 0.0015 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
     // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
     boardRows: 5 + Math.min(3, s.run?.layers || 0) + L('boardrows'),
     pegBonus: 0.03 * L('peghit'),
@@ -288,7 +288,7 @@ export function computeStats(s: GameState): Stats {
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr'),
     tailwind: tw,
-    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore,
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore,
     dps,
     build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),

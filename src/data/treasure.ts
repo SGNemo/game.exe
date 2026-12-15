@@ -1,6 +1,6 @@
 // Fundstücke (aus vergrabenen Schatz-Blöcken) und Ultra-Upgrades (mit Ultra-Punkten).
 // Fundstücke haben eine Seltenheit und steigen mit jeder weiteren Kopie im Level (gleiche Schwellen wie Karten).
-import { pct } from '../format';
+import { fmt, pct } from '../format';
 import type { Rarity } from './cards';
 import { levelFor } from './levels';
 
@@ -48,8 +48,8 @@ export function relicLevel(relics: Record<string, number>, id: string): number {
 export interface UltraDef { id: string; name: string; effect: (l: number) => string; cost: (l: number) => number; max?: number }
 
 export const ULTRAS: UltraDef[] = [
-  { id: 'u_dmg', name: 'Ultra-Kraft', effect: l => `Schaden ×${2 ** l}`, cost: l => 1 + l },
-  { id: 'u_val', name: 'Ultra-Glanz', effect: l => `Erz ×${2 ** l}`, cost: l => 1 + l },
+  { id: 'u_dmg', name: 'Ultra-Kraft', effect: l => `Schaden ×${fmt(1.5 ** l)}`, cost: l => (1 + l) * (1 + l) },
+  { id: 'u_val', name: 'Ultra-Glanz', effect: l => `Erz ×${fmt(1.5 ** l)}`, cost: l => (1 + l) * (1 + l) },
   { id: 'u_shiny', name: 'Shiny-Magnet', effect: l => `Shiny-Chance ${pct(0.01 * 2 ** l)}`, cost: l => 2 + l, max: 5 },
   { id: 'u_pack', name: 'Ultra-Packs', effect: l => `+${l} Karte pro Pack`, cost: l => 3 + 2 * l, max: 3 },
 ];

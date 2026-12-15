@@ -348,7 +348,7 @@ try {
         let over = 0, lv = 0;
         for (const u of U.UPGRADES) { const l = s.upgrades[u.id] || 0; lv += l; over += Math.max(0, l - U.capOf(s, u)); }
         const ex = g.exposed(); let bv = 0, hp = 0; for (const i of ex.slice(0, 50)) { bv += f.value(i); hp += f.maxHp[f.anchor(i)]; } bv /= Math.max(1, Math.min(50, ex.length)); hp /= Math.max(1, Math.min(50, ex.length));
-        log(`DIAG d${s.run.maxDepth} rate ${fmt(s.oreRate)} blockWert ${fmt(bv)} blockHP ${fmt(hp)} dmg ${fmt(st.dmg)} dps ${fmt(st.dps)} n ${g.krumel.length} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} lvls ${lv} über ${over} cards ${Object.values(s.cards).reduce((a: number, b: any) => a + b, 0)} lvl ${s.xp.lvl} balls ${g.balls.length}`);
+        log(`DIAG d${s.run.maxDepth} rate ${fmt(s.oreRate)} blockWert ${fmt(bv)} blockHP ${fmt(hp)} dmg ${fmt(st.dmg)} dps ${fmt(st.dps)} n ${g.krumel.length} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} lvls ${lv} über ${over} cards ${Object.values(s.cards).reduce((a: number, b: any) => a + b, 0)} lvl ${s.xp.lvl} balls ${g.balls.length} ultra ${JSON.stringify(s.ultraUps)} relics ${Object.values(s.relics).reduce((a: number, b: any) => a + b, 0)} zoo ${JSON.stringify(s.zoo.animals)}`);
       }
       if (res.pctAt[100] !== undefined && !flag('full')) break;
       if (flag('stopkern') && s.kern.count > 0) break;

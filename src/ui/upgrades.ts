@@ -140,7 +140,7 @@ export class UpgradePanel {
     const atMax = lvl >= max;
     const cap = capOf(s, def);
     // weiche Tiefen-Grenze (Runde 3): über der Tiefen-Stufe kaufbar, aber teurer
-    const locked = false;
+    const locked = !atMax && lvl > cap;
     const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap, memOf(s, def), max).cost;
     return { lvl, atMax, locked, one, can: one <= s.ore };
   }
@@ -314,7 +314,7 @@ export class UpgradePanel {
       const max = hardMax(s, r.def);
       const atMax = lvl >= max;
       const cap = capOf(s, r.def);
-      const locked = false;
+      const locked = !atMax && lvl > cap; // Runde 5: nur eine Stufe über der Tiefen-Grenze, dann erst tiefer graben
       const over = !atMax && lvl >= cap; // über der Tiefen-Stufe: kaufbar, aber ×OVERCAP teurer
       const want = s.buyMode === 0 ? 0 : s.buyMode;
       let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap, memOf(s, r.def), max);
@@ -329,10 +329,10 @@ export class UpgradePanel {
       const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
       const efT = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
       if (r.ef.textContent !== efT) r.ef.textContent = efT;
-      const ctT = atMax ? 'MAX' : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
+      const ctT = atMax ? 'MAX' : locked ? `ab ${nextCapDepth(r.def, lvl)} m` : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
       if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
       r.el.classList.toggle('over', over);
-      const tip = over ? `Tiefen-Stufe erreicht: jede weitere Stufe kostet ×${OVERCAP}. Ab ${nextCapDepth(r.def, lvl)} m wieder normal.` : '';
+      const tip = locked ? `Grab tiefer: die nächste Stufe gibt es ab ${nextCapDepth(r.def, lvl)} m.` : over ? `Tiefen-Stufe erreicht: eine Stufe mehr kostet ×${fmt(OVERCAP)}, danach erst ab ${nextCapDepth(r.def, lvl + 1)} m.` : '';
       if (r.el.title !== tip) r.el.title = tip;
       // Erinnerung: Stufe schon in einem früheren Lauf gekauft -> billiger
       const mem = !atMax && !locked && lvl < memOf(s, r.def);
