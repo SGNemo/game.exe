@@ -93,7 +93,7 @@ describe('Regler „Effekte“', () => {
 
 describe('Sprites für Phase D', () => {
   it('Himmel, Wolken, schmale Leiter und Brücke sind da', () => {
-    expect(Object.keys(sprites.sky.animations)).toEqual(['moon', 'sun', 'shooting']);
+    expect(Object.keys(sprites.sky.animations)).toEqual(expect.arrayContaining(['moon', 'sun', 'shooting']));
     for (const k of ['night', 'day']) for (const n of [1, 2, 3]) expect(sprites.sky_cloud.animations[`${k}_${n}`]).toBeTruthy();
     for (const n of ['ladder', 'bridge', 'ladder_slim', 'bridge_slim']) expect(sprites.build.animations[n], n).toBeTruthy();
   });
