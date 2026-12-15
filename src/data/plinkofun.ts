@@ -118,5 +118,24 @@ export function pegLevel(xp: number): number {
 /** Höchstens ×PEG_LV_CAP, auch wenn eine Kugel durch Sprung-Nägel/Portale sehr viele Nägel trifft (Absprache Balancing-Thread). */
 export const PEG_LV_CAP = 2;
 export const pegLvMult = (lvSum: number) => Math.min(PEG_LV_CAP, 1 + PEG_LV_BONUS * lvSum);
-/** Farbe je Nagel-Level (0 = normal): Bronze, Silber, Gold, Smaragd, Regenbogen-Lila. */
-export const PEG_LV_COLOR = ['', '#c8874a', '#c8d0e0', '#ffd25a', '#5aff96', '#d08aff'];
+/**
+ * Nagel-Arten je Level (Wunsch der Person: Nagel selbst ändert die Farbe, dann Umrandung, dann Leuchten, mit Zufall).
+ * Beim Aufstieg würfelt jeder Nagel fest (aus seinem Platz) eine Art seiner Stufe. Nur Optik, der Bonus hängt am Level.
+ */
+export interface PegKind { name: string; color: string; edge: string }
+export const PEG_KINDS: PegKind[][] = [
+  [],
+  [{ name: 'Kupfer', color: '#e08a50', edge: '#8a4a28' }, { name: 'Bronze', color: '#c8874a', edge: '#7a4a20' }, { name: 'Holz', color: '#c89a68', edge: '#6a4a2a' }],
+  [{ name: 'Silber', color: '#e8eef8', edge: '#8a96b0' }, { name: 'Eisen', color: '#a8b8d0', edge: '#5a6680' }, { name: 'Zinn', color: '#d0d0c0', edge: '#7a7a6a' }],
+  [{ name: 'Gold', color: '#ffd25a', edge: '#fff2b0' }, { name: 'Rotgold', color: '#ffa080', edge: '#ffe0d0' }, { name: 'Messing', color: '#e8c060', edge: '#fff0b0' }],
+  [{ name: 'Smaragd', color: '#4cff8c', edge: '#c8ffd8' }, { name: 'Saphir', color: '#5a8cff', edge: '#c8d8ff' }, { name: 'Rubin', color: '#ff4a6a', edge: '#ffc8d0' }, { name: 'Amethyst', color: '#c07aff', edge: '#ecd0ff' }],
+  [{ name: 'Kristall', color: '#8af4ff', edge: '#ffffff' }, { name: 'Sternen', color: '#fff3a0', edge: '#ffffff' }, { name: 'Regenbogen', color: 'rainbow', edge: '#ffffff' }, { name: 'Nebel', color: '#e08aff', edge: '#ffffff' }],
+];
+/** Feste Wahl der Art je Nagel-Platz und Level (gleich nach dem Neuladen). */
+export function pegKind(key: string, lv: number): PegKind | null {
+  const list = PEG_KINDS[Math.min(lv, PEG_KINDS.length - 1)];
+  if (!list || !list.length) return null;
+  let h = 2166136261 ^ lv;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return list[(h >>> 0) % list.length];
+}
