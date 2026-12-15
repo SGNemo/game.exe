@@ -8,6 +8,7 @@ import { packCost } from './data/cards';
 import { aoeStats, type AoeStats } from './data/aoe';
 import { buildStats, type BuildStats } from './data/build';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
+import { monsterStats, type MonsterStats } from './data/monsters';
 import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
 
 /** So viele (Volltreffer-)Bisse darf ein Block höchstens brauchen, sonst ist er „zu hart“. */
@@ -34,6 +35,7 @@ export interface Stats {
   knirps: number;
   dicker: number;
   glieder: number;
+  jaeger: number;        // Runde 3: Jäger-Krümel jagen Monster
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -118,6 +120,7 @@ export interface Stats {
   aoe: AoeStats;         // Flächen-Schaden: Beben, Bröckeln, Sternschnuppen, Bomben-Radius
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
+  monster: MonsterStats; // Monster und Friedhof
 }
 
 export function computeStats(s: GameState): Stats {
@@ -151,8 +154,10 @@ export function computeStats(s: GameState): Stats {
   const knirps = 3 * C('knirps');
   const dicker = C('dicker');
   const glieder = C('glieder');
+  const ms = monsterStats(L, C);
+  const jaeger = ms.jaeger;
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder;
+    + riese + flitzer + knirps + dicker + glieder + jaeger;
   const ks = kernStats(s);
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
@@ -168,7 +173,7 @@ export function computeStats(s: GameState): Stats {
   const frostBoost = frost ? 1 + (frostMult - 1) * Math.min(0.5, (frost * 4) / Math.max(1, total)) : 1;
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
-    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder) * drumBoost * frostBoost;
+    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -182,7 +187,7 @@ export function computeStats(s: GameState): Stats {
   return {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
-    riese, flitzer, knirps, dicker, glieder,
+    riese, flitzer, knirps, dicker, glieder, jaeger,
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),
@@ -268,6 +273,7 @@ export function computeStats(s: GameState): Stats {
     aoe: aoeStats(L),
     plinko: computePlinkoStats(s),
     village: vs,
+    monster: ms,
   };
 }
 

@@ -7,7 +7,7 @@ import type { UpgradeDef } from '../data/upgrades';
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
   | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot'
-  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe';
+  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -30,11 +30,13 @@ const BY_ID: Record<string, IconKind> = {
   packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
   night: 'offline', dreams: 'offline',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
+  jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
+  friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
   axt: 'axe', gaertner: 'wood', leiterbau: 'ladder', brueckenbau: 'bridge', trampolin: 'trampoline', zimmerei: 'wood', markieren: 'mark',
 };
 const BY_GROUP: Record<string, IconKind> = {
   'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
-  Bauen: 'wood', Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble',
+  Bauen: 'wood', Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'friedhof',
 };
 /** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
 const SPRITE_ID: Record<string, [string, string]> = {
@@ -69,6 +71,8 @@ const MAPS: Partial<Record<IconKind, string[]>> = {
   drop: ['...cc...', '..cwwc..', '..cccc..', '...cc...', '.y.cc.y.', '..yyyy..', '...yy...', '........'],
   ball: ['..rrrr..', '.rwrrrr.', 'rwrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrkr', '.rrrrkr.', '..rrrr..'],
   aoe: ['o..o..o.', '.o.o.o..', '..ooo...', 'ooo.ooo.', '..ooo...', '.o.o.o..', 'o..o..o.', '........'],
+  monster: ['..GGGG..', '.GGGGGG.', 'GwkGGwkG', 'GwwGGwwG', 'GGGGGGGG', 'GG.GG.GG', '.GGGGGG.', 'G.G..G.G'],
+  friedhof: ['..ssss..', '.ssssss.', '.ssksss.', '.skkkss.', '.ssksss.', '.ssksss.', 'GssssssG', 'bbbbbbbb'],
   wood: ['........', '..BBBBB.', '.BbbbbBB', 'BgbBbbBb', 'BbbbbBbb', '.BBBBBbb', '..bbbbb.', '........'],
   ladder: ['b....b..', 'bbbbbb..', 'b....b..', 'b....b..', 'bbbbbb..', 'b....b..', 'b....b..', 'bbbbbb..'],
   bridge: ['........', 'w......w', '.w....w.', '..wwww..', 'BbBbBbBb', 'b......b', 'b......b', '........'],
