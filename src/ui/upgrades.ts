@@ -1,10 +1,9 @@
 // Upgrade-Liste in der Seitenleiste. Wird einmal gebaut und danach nur aktualisiert.
-import { bulkCost, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bulkCost, capOf, costMult, isVisible, nextCapDepth, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 
 const WIP: [string, string][] = [
-  ['Kernbruch (WIP)', 'Prestige: Neustart mit dauerhaftem Bonus'],
   ['Neue Dimension (WIP)', 'zweite Prestige-Ebene mit neuen Regeln'],
   ['Dorf-Bewohner (WIP)', 'Händler, Köche und Gäste, die im Dorf mithelfen'],
   ['Sammelalbum (WIP)', 'alle Karten, Fundstücke und Shinys gesammelt'],
@@ -57,7 +56,7 @@ export class UpgradePanel {
   private visibleDefs() {
     const s = this.game.s;
     const order = TABS.flatMap(t => t.groups);
-    return UPGRADES.filter(u => (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0))
+    return UPGRADES.filter(u => isVisible(s, u))
       .map((u, i) => ({ u, i })).sort((a, b) => order.indexOf(a.u.group) - order.indexOf(b.u.group) || a.i - b.i).map(e => e.u);
   }
 
@@ -108,14 +107,14 @@ export class UpgradePanel {
 
   private affordable(def: UpgradeDef) {
     const s = this.game.s, lvl = s.upgrades[def.id] || 0;
-    if (def.max !== undefined && lvl >= def.max) return false;
-    return bulkCost(def, lvl, Infinity, 1).cost <= s.ore;
+    if (lvl >= capOf(s, def)) return false;
+    return bulkCost(def, lvl, Infinity, 1, costMult(s)).cost <= s.ore;
   }
 
   private buy(def: UpgradeDef) {
     const s = this.game.s;
     const lvl = s.upgrades[def.id] || 0;
-    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode);
+    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s), capOf(s, def));
     if (n === 0 || cost > s.ore) return;
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
@@ -133,17 +132,20 @@ export class UpgradePanel {
     for (const r of this.rows) {
       const lvl = s.upgrades[r.def.id] || 0;
       const atMax = r.def.max !== undefined && lvl >= r.def.max;
+      const cap = capOf(s, r.def);
+      const locked = !atMax && lvl >= cap; // Tiefen-Stufe: erst tiefer graben
       const want = s.buyMode === 0 ? 0 : s.buyMode;
-      let { n, cost } = bulkCost(r.def, lvl, s.ore, want);
-      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1));
-      const can = !atMax && n > 0 && cost <= s.ore;
+      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap);
+      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s), cap));
+      const can = !atMax && !locked && n > 0 && cost <= s.ore;
       r.el.classList.toggle('can', can);
       r.el.classList.toggle('max', atMax);
+      r.el.classList.toggle('locked', locked);
       r.el.setAttribute('aria-disabled', String(!can));
       r.lv.textContent = lvl ? ` Lv ${lvl}${r.def.max ? '/' + r.def.max : ''}` : '';
       const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
       r.ef.textContent = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
-      r.ct.textContent = atMax ? 'MAX' : (n > 1 ? `×${n} ` : '') + fmt(cost);
+      r.ct.textContent = atMax ? 'MAX' : locked ? `ab ${nextCapDepth(r.def, lvl)} m` : (n > 1 ? `×${n} ` : '') + fmt(cost);
     }
   }
 }
