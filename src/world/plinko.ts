@@ -12,6 +12,7 @@ import { currentPackCost } from '../stats';
 import type { Game } from './game';
 import { BIN_H } from './layout';
 import { PlinkoFun } from './plinkofun';
+import { outlined } from './label';
 
 export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet';
 export interface Ball {
@@ -505,13 +506,13 @@ export class PlinkoExtras {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffb36a';
-    ctx.fillText(`FIEBER ×${this.feverMult}  ${Math.ceil(this.fever)} s`, 54, T - 16);
+    outlined(ctx, `FIEBER ×${this.feverMult}  ${Math.ceil(this.fever)} s`, 54, T - 16);
     ctx.fillRect(54, T - 10, Math.round(84 * (this.fever / this.feverMax)), 1);
     // Runde 7: Fieber-Topf (Bonus wird am Ende ausgezahlt, Doppelt oder nichts)
     const pot = g.luck.pot;
     if (pot > 0) {
       ctx.fillStyle = '#ffe066';
-      ctx.fillText(`TOPF ${fmt(pot)} Erz`, 54, T - 26 + Math.round(Math.sin(t * 6)));
+      outlined(ctx, `TOPF ${fmt(pot)} Erz`, 54, T - 26 + Math.round(Math.sin(t * 6)));
     }
   }
 

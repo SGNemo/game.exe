@@ -2633,14 +2633,32 @@ export class Game {
     // Rand wächst mit der UI-Größe mit, sonst wirkt die Schrift auf 1440p wie ohne Umriss
     const edge = Math.max(3, Math.round(2 * ui));
     ctx.lineJoin = 'round';
-    for (const fl of this.floaters) {
-      const [x, y] = this.toScreen(fl.x, fl.y);
+    // Runde 11 (Lesbarkeit beim Rauszoomen): Mindestgröße am Bildschirm, wichtige Texte zuerst,
+    // Überlappungen weichen nach oben aus; beim Rauszoomen fällt leises Gemurmel (kleine Einzel-Texte) weg.
+    const far = this.zoom < this.fitZoom() * 1.05;
+    const minPx = Math.round(13 * Math.max(1, ui * 0.8));
+    const weight = (fl: Floater) => fl.size + (fl.val !== undefined ? 3 : 0) + Math.min(4, fl.n - 1);
+    const order = this.floaters.filter(fl => !(far && fl.size < 7 && fl.n === 1 && fl.val === undefined)).sort((a, b) => weight(b) - weight(a));
+    const placed: number[] = [];
+    const hits = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let i = 0; i < placed.length; i += 4) if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) return true;
+      return false;
+    };
+    for (const fl of order) {
+      let [x, y] = this.toScreen(fl.x, fl.y);
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
+      const px = Math.max(minPx, Math.round(fl.size * fs * (1 + 0.3 * fl.pop)));
+      ctx.font = `${px}px Silkscreen, monospace`;
+      const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
+      const hw = ctx.measureText(tx).width / 2 + 2, hh = px * 0.55;
+      let tries = 0;
+      while (hits(x - hw, y - hh, x + hw, y + hh) && tries < 4) { y -= hh * 2.2; tries++; }
+      // immer noch im Gedränge: lieber weglassen als übereinander (Wichtigeres steht schon da)
+      if (tries === 4 && hits(x - hw, y - hh, x + hw, y + hh)) continue;
+      placed.push(x - hw, y - hh, x + hw, y + hh);
       ctx.globalAlpha = Math.min(1, fl.life * 2);
-      ctx.font = `${Math.round(fl.size * fs * (1 + 0.3 * fl.pop))}px Silkscreen, monospace`;
       ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
       ctx.strokeStyle = '#120d1c';
-      const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
       ctx.strokeText(tx, x, y);
       ctx.fillStyle = fl.pop > 0.5 ? '#ffffff' : fl.color;
       ctx.fillText(tx, x, y);
