@@ -15,7 +15,8 @@ import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlo
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
-import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, ZONE_NOISE_SEED, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { Stories } from './stories';
@@ -3274,20 +3275,23 @@ export class Game {
   /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
   private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
     const f = this.field;
-    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
+    const key = `${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
     const cache = dark ? this.cavePatC : this.earthPatC;
     if (cache.key === key && cache.pat) return cache.pat;
     const rows = SHAFT_ROWS + f.rows;
     const c = document.createElement('canvas');
-    c.width = BLOCK * 8;
+    // Runde 11b: 24 statt 8 Spalten, damit sich das Gestein neben dem Feld nicht sichtbar wiederholt
+    const PW = 24;
+    c.width = BLOCK * PW;
     c.height = rows * BLOCK;
     const x = c.getContext('2d')!;
     x.imageSmoothingEnabled = false;
     const sheet = dark && hasSheet('cave_wall') ? 'cave_wall' : 'block';
     for (let r = 0; r < rows; r++)
-      for (let col = 0; col < 8; col++) {
+      for (let col = 0; col < PW; col++) {
         const fr0 = r - SHAFT_ROWS;
-        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
+        // Zonen greifen auch hier in weichen Zungen ineinander (gleiches Rauschen wie im Feld)
+        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
         // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
         const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
         if (deep && hasAnim('block', deep)) rock = deep;
@@ -3299,6 +3303,11 @@ export class Game {
         const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
         drawSprite(x, sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
+        // Schicht-Bänder wie im Feld
+        if (!bed && fr0 >= 0) {
+          const tn = bandTint(geoFor(f.seed), col + 60, fr0, f.seed);
+          if (tn) { x.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`; x.fillRect(col * BLOCK, r * BLOCK, BLOCK, BLOCK); }
+        }
       }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
