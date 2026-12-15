@@ -1,0 +1,334 @@
+// Balancing-Bot: spielt das echte Spiel ohne Bildschirm sehr schnell, mit wählbarer Spielweise
+// (klug, billig, zufällig, faul, ahnungslos, einseitig, Dauerklicker ...). Findet Abstürze, kaputte Zahlen
+// (NaN, negatives Erz), Stillstand (Hardstuck) und misst die Spielzeit bis zu Meilensteinen und 100 %.
+//
+// Aufruf:  npm run bot -- [--strat=klug] [--hours=30] [--seed=1] [--out=verlauf.txt] [--json] [--quiet] [--stopkern] [--full] [--detail]
+//          (--stopkern: nach dem 1. Kernbruch aufhören, --full: nach 100 % weiterspielen, --detail: jeden Kauf und Tipp zeigen)
+// Alle Spielweisen parallel mit Bericht: npm run bot:alle -- [Stunden] [Läufe je Spielweise]
+// Umgebung: DT=Schrittweite (Standard 1/30 s), STUCK_MIN=Minuten ohne Fortschritt bis „Hardstuck“ (Standard 30)
+
+// ---------- Argumente ----------
+const arg = (k: string, d: string) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
+const flag = (k: string) => process.argv.includes(`--${k}`);
+const STRAT = arg('strat', 'klug');
+const HOURS = Number(arg('hours', '30'));
+const SEED = Number(arg('seed', '1'));
+const JSON_OUT = flag('json');
+const QUIET = flag('quiet') || JSON_OUT;
+const DT = Number(process.env.DT || 1 / 30);
+const STUCK_MIN = Number(process.env.STUCK_MIN || 30);
+
+// ---------- Zufall mit Startwert (vor dem Laden des Spiels, das Math.random beim Import merkt) ----------
+let seed = (SEED * 2654435761) >>> 0 || 1;
+Math.random = () => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let t = seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const rand = Math.random;
+
+// ---------- Browser-Ersatz ----------
+const mem: Record<string, string> = {};
+(globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, key: () => null, length: 0 };
+(globalThis as any).window = globalThis;
+for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
+
+const { newState } = await import('../src/state');
+const { Game } = await import('../src/world/game');
+const U = await import('../src/data/upgrades');
+const { openOnePack } = await import('../src/ui/packs');
+const { fmt, fmtTime } = await import('../src/format');
+const P = await import('../src/data/progress');
+const { ULTRAS } = await import('../src/data/treasure');
+const { rankUpgrades, nextCost, totalScore } = await import('../src/data/advisor');
+const { stuckHint } = await import('../src/data/hints');
+const { completion, completionParts } = await import('../src/data/completion');
+const { checkAchievements } = await import('../src/data/achievements');
+
+type Game = InstanceType<typeof Game>;
+type S = ReturnType<typeof newState>;
+
+// ---------- Spielweisen ----------
+type BuyMode = 'klug' | 'billig' | 'zufall' | 'geizig' | 'tipp' | { groups: string[] };
+interface Strat {
+  desc: string;
+  /** Sekunden zwischen zwei Mal Reinschauen (t = Spielzeit) */
+  every: (t: number) => number;
+  /** Klicks pro Sekunde, während man zuschaut (t = Spielzeit) */
+  clicks: (t: number) => number;
+  drop: boolean;           // drückt „Einwerfen“
+  packs: boolean | 'tipp'; // öffnet Packs (oder nur, wenn der Tipp es sagt)
+  buy: BuyMode;
+  kern: 'klug' | 'sofort' | 'tipp' | 'nie';
+  kernTree: boolean;       // kauft Kern-Upgrades
+  ultra: boolean;          // gibt Ultra-Punkte aus
+}
+const KRUMEL_TAB = ['Krümel', 'Spezial-Krümel', 'Bauen', 'Monster', 'Klicken', 'Feld', 'Powerups'];
+const PLINKO_TAB = ['Nagelbrett', 'Glücksspiel'];
+const early = (a: number, b: number) => (t: number) => (t < 600 ? a : b);
+const STRATS: Record<string, Strat> = {
+  klug: { desc: 'schaut jede Minute rein, kauft das Upgrade mit dem meisten Zuwachs pro Erz', every: early(10, 60), clicks: early(2, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true },
+  billig: { desc: 'kauft immer das billigste Upgrade', every: early(15, 120), clicks: early(1, 0), drop: true, packs: true, buy: 'billig', kern: 'klug', kernTree: true, ultra: true },
+  zufall: { desc: 'kauft zufällige Upgrades, die es sich leisten kann', every: early(20, 90), clicks: early(1, 0), drop: true, packs: true, buy: 'zufall', kern: 'sofort', kernTree: true, ultra: true },
+  geizig: { desc: 'kauft nur, wenn es das Zehnfache hat (spart ewig)', every: early(30, 300), clicks: () => 0, drop: true, packs: true, buy: 'geizig', kern: 'klug', kernTree: true, ultra: false },
+  faul: { desc: 'schaut nur alle 20 Minuten rein, klickt nie', every: early(120, 1200), clicks: () => 0, drop: true, packs: true, buy: 'billig', kern: 'sofort', kernTree: true, ultra: false },
+  ahnungslos: { desc: 'alle 30 Min, wirft nie selbst ein, tut nur, was der Tipp sagt (+1 billiges Upgrade)', every: early(300, 1800), clicks: () => 0, drop: false, packs: 'tipp', buy: 'tipp', kern: 'tipp', kernTree: true, ultra: false },
+  nurkruemel: { desc: 'kauft nur im Krümel-Reiter', every: early(15, 120), clicks: early(1, 0), drop: true, packs: true, buy: { groups: KRUMEL_TAB }, kern: 'klug', kernTree: true, ultra: true },
+  nurplinko: { desc: 'kauft nur Plinko-Upgrades (und Krümel nur, wenn nichts anderes geht)', every: early(15, 120), clicks: early(1, 0), drop: true, packs: true, buy: { groups: PLINKO_TAB }, kern: 'klug', kernTree: true, ultra: true },
+  klicker: { desc: 'klickt ständig (6/s), schaut alle 10 s rein', every: () => 10, clicks: () => 6, drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true },
+  nopacks: { desc: 'öffnet nie Packs', every: early(15, 120), clicks: early(1, 0), drop: true, packs: false, buy: 'billig', kern: 'klug', kernTree: true, ultra: true },
+};
+const strat = STRATS[STRAT];
+if (!strat) { console.error(`Unbekannte Strategie ${STRAT}. Möglich: ${Object.keys(STRATS).join(', ')}`); process.exit(2); }
+
+// ---------- Spiel ----------
+const s: S = newState();
+const g: Game = new Game(s);
+g.viewW = 1280; g.viewH = 800;
+// NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
+if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
+let t = 0;
+const OUT = arg('out', '');
+const outLines: string[] = [];
+const log = (m: string) => { const l = `${fmtTime(t).padEnd(16)} ${m}`; if (OUT) outLines.push(l); if (!QUIET) console.log(l); };
+
+// ---------- Kaufen ----------
+const DETAIL = flag('detail');
+const bought: Record<string, number> = {};
+function note(id: string | null) { if (id) bought[id] = (bought[id] || 0) + 1; return id; }
+function buyLevel(id: string): boolean {
+  const u = U.UPGRADE_BY_ID[id];
+  const c = nextCost(s, u);
+  if (!isFinite(c) || c > s.ore) return false;
+  s.ore -= c;
+  s.upgrades[id] = (s.upgrades[id] || 0) + 1;
+  note(id);
+  return true;
+}
+function buyIn(groups: string[]): boolean {
+  let best: string | null = null, bc = Infinity;
+  for (const u of U.UPGRADES) {
+    if (!groups.includes(u.group)) continue;
+    const c = nextCost(s, u);
+    if (c < bc) { bc = c; best = u.id; }
+  }
+  return !!best && buyLevel(best);
+}
+function shop(): number {
+  let n = 0;
+  const m = strat.buy;
+  if (m === 'billig') { while (n < 400 && note(U.buyCheapest(s))) n++; }
+  else if (m === 'geizig') {
+    for (; n < 400; n++) {
+      const all = U.UPGRADES.map(u => ({ u, c: nextCost(s, u) })).filter(x => isFinite(x.c)).sort((a, b) => a.c - b.c);
+      if (!all.length || all[0].c * 10 > s.ore) break;
+      buyLevel(all[0].u.id);
+    }
+  } else if (m === 'zufall') {
+    for (let tries = 0; tries < 60 && s.ore > 0; tries++) {
+      const ok = U.UPGRADES.filter(u => nextCost(s, u) <= s.ore);
+      if (!ok.length) break;
+      if (buyLevel(ok[Math.floor(rand() * ok.length)].id)) n++;
+      if (rand() < 0.15) break;
+    }
+  } else if (m === 'klug') {
+    // bestes Verhältnis Zuwachs/Kosten; Kleinkram (unter 2 % des Erzes) nebenbei
+    for (; n < 200; n++) {
+      const r = rankUpgrades(s, totalScore);
+      const pick = r.find(a => a.gain > 0 && a.cost <= s.ore);
+      const best = r.find(a => a.gain > 0);
+      if (pick && best && pick !== best && best.cost <= s.ore * 4) { /* auf das Beste sparen, wenn es bald geht */
+        const small = r.find(a => a.cost <= s.ore * 0.02);
+        if (!small || !buyLevel(small.u.id)) break;
+        continue;
+      }
+      if (pick && buyLevel(pick.u.id)) { g.refreshStats(); continue; }
+      const small = r.filter(a => a.cost <= s.ore * 0.02).sort((a, b) => a.cost - b.cost)[0];
+      if (small && buyLevel(small.u.id)) continue;
+      break;
+    }
+  } else if (m === 'tipp') {
+    if (note(U.buyCheapest(s))) n++;
+  } else {
+    while (n < 400 && buyIn(m.groups)) n++;
+    if (!n) while (n < 400 && note(U.buyCheapest(s))) n++; // nichts mehr im Lieblings-Reiter: dann eben billig
+  }
+  if (n) g.refreshStats();
+  return n;
+}
+function kernShop() {
+  for (;;) {
+    let best: any = null, bc = Infinity;
+    for (const u of P.KERN_UPS) {
+      const l = s.kern.ups[u.id] || 0;
+      if (u.max !== undefined && l >= u.max) continue;
+      if (u.cost(l) < bc) { bc = u.cost(l); best = u; }
+    }
+    if (!best || bc > s.kern.shards) break;
+    s.kern.shards -= bc; s.kern.ups[best.id] = (s.kern.ups[best.id] || 0) + 1;
+  }
+  g.refreshStats();
+}
+function ultraShop() {
+  for (;;) {
+    let best: any = null, bc = Infinity;
+    for (const u of ULTRAS) {
+      const l = s.ultraUps[u.id] || 0;
+      if (u.max !== undefined && l >= u.max) continue;
+      if (u.cost(l) < bc) { bc = u.cost(l); best = u; }
+    }
+    if (!best || bc > s.ultra) break;
+    s.ultra -= bc; s.ultraUps[best.id] = (s.ultraUps[best.id] || 0) + 1;
+  }
+  g.refreshStats();
+}
+function kernbruch(why: string) {
+  const got = P.doKernbruch(s);
+  if (got <= 0) return;
+  g.restartRun();
+  res.kernAt.push(Math.round(t));
+  log(`*** KERNBRUCH #${s.kern.count} (${why}): +${got} Kernsplitter · Lauf ${fmtTime(lastKernT ? t - lastKernT : t)} · Rekord ${s.kern.best} m`);
+  lastKernT = t;
+}
+
+// ---------- Messen ----------
+interface Stuck { at: number; min: number; depth: number; layer: number; hardShare: number; ore: number; rate: number; hint: string; best: string }
+const res = {
+  strat: STRAT, seed: SEED, hours: HOURS,
+  depthAt: {} as Record<number, number>,
+  pctAt: {} as Record<number, number>,
+  kernAt: [] as number[],
+  stucks: [] as Stuck[],
+  maxStallMin: 0,
+  bugs: [] as string[],
+  final: {} as Record<string, unknown>,
+  speed: 0,
+};
+const DEPTHS = [10, 20, 40, 60, 80, 100, 140, 200, 300, 400, 600, 800, 1000];
+let lastKernT = 0, stuckOpen = false, lastLayer = -1, lastPh = -1, lastLog = 0;
+const bug = (m: string) => { if (res.bugs.length < 30 && !res.bugs.includes(m)) { res.bugs.push(m); log('!!! BUG: ' + m); } };
+
+function checkNumbers() {
+  const nums: [string, number][] = [
+    ['ore', s.ore], ['shards', s.shards], ['oreRate', s.oreRate], ['packs', s.packs], ['ultra', s.ultra],
+    ['st.dps', g.st.dps], ['st.dmg', g.st.dmg], ['st.valueMult', g.st.valueMult], ['st.oreMult', g.st.oreMult],
+    ['kern.shards', s.kern.shards], ['xp', s.xp.xp], ['maxDepth', s.run.maxDepth],
+  ];
+  for (const [k, v] of nums) {
+    if (typeof v !== 'number' || Number.isNaN(v)) bug(`${k} ist NaN`);
+    else if (!isFinite(v)) bug(`${k} ist unendlich`);
+    else if (v < -1e-6 * Math.max(1, Math.abs(s.totals.ore))) bug(`${k} ist negativ (${v})`);
+  }
+  for (const [k, v] of Object.entries(s.upgrades)) if (!(v >= 0) || v !== Math.floor(v)) bug(`Upgrade ${k} hat Stufe ${v}`);
+  if (g.krumel.length === 0 && t > 5) bug('keine Krümel mehr da');
+  if (g.balls.length > 3000) bug(`zu viele Kugeln (${g.balls.length})`);
+  const hp = g.field.hp;
+  for (let i = 0; i < hp.length; i += 7) if (Number.isNaN(hp[i])) { bug('Block-HP ist NaN'); break; }
+}
+
+function trackStall() {
+  const min = g.stallT / 60;
+  res.maxStallMin = Math.max(res.maxStallMin, min);
+  if (min >= STUCK_MIN && !stuckOpen) {
+    stuckOpen = true;
+    const h = stuckHint(s, g.st, g.stallInfo(), true);
+    const r = rankUpgrades(s, totalScore).find(a => a.gain > 0);
+    const st: Stuck = { at: Math.round(t), min: Math.round(min), depth: s.run.maxDepth, layer: g.field.layer, hardShare: +g.hardShare().toFixed(2), ore: s.ore, rate: s.oreRate, hint: h?.text ?? '-', best: r ? `${r.u.id} (${fmt(r.cost)})` : '-' };
+    res.stucks.push(st);
+    log(`!!! STILLSTAND seit ${st.min} min bei ${st.depth} m (Ebene ${st.layer + 1}), zu hart ${Math.round(st.hardShare * 100)} %, Erz ${fmt(st.ore)}, Rate ${fmt(st.rate)}/s, bestes ${st.best}`);
+    log(`    Tipp im Spiel: ${st.hint}`);
+  }
+  if (min < 1) stuckOpen = false;
+}
+
+function track() {
+  for (const d of DEPTHS) if (res.depthAt[d] === undefined && Math.max(s.run.maxDepth, s.kern.best) >= d) res.depthAt[d] = Math.round(t);
+  const pc = completion(s) * 100;
+  for (const p of [10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100]) if (res.pctAt[p] === undefined && pc >= p - 1e-9) { res.pctAt[p] = Math.round(t); log(`=== ${p} % Spielfortschritt`); }
+  const ph = P.phaseOf(s);
+  if (ph !== lastPh) { lastPh = ph; log(`=== Phase: ${P.PHASES[ph].name}`); }
+  if (g.field.layer !== lastLayer) {
+    lastLayer = g.field.layer; log(`Ebene ${g.field.layer + 1} (${g.field.depth0} m) · ${line()}`);
+    if (process.env.DIAG) {
+      const st: any = g.st;
+      log(`    dmg ${fmt(st.dmg)} biss ${fmt(st.biteInterval)} krit ${fmt(st.critMult)} reach ${fmt(st.hardReach)} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} kern ${JSON.stringify(s.kern.ups)} zoo ${JSON.stringify(s.zoo.animals)}`);
+      log(`    ups ${Object.entries(s.upgrades).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join(' ')}`);
+      log(`    cards ${Object.entries(s.cards).map(([k, v]) => k + ':' + v).join(' ')}`);
+    }
+  }
+}
+const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · ${(completion(s) * 100).toFixed(1)} %`;
+
+// ---------- Hauptschleife ----------
+const t0 = Date.now();
+let next = 0, clickAcc = 0;
+log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}`);
+try {
+  while (t < HOURS * 3600) {
+    g.update(DT);
+    t += DT;
+    const cps = strat.clicks(t);
+    if (cps > 0) {
+      clickAcc += cps * DT;
+      while (clickAcc >= 1) {
+        clickAcc--;
+        const ex = g.exposed();
+        if (ex.length) { const [x, y] = g.field.center(ex[Math.floor(rand() * ex.length)]); (g as any).strike(x, y, false); }
+      }
+    }
+    if (t >= next) {
+      next = t + strat.every(t);
+      P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
+      checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
+      let hint = stuckHint(s, g.st, g.stallInfo());
+      if (strat.drop) g.dropAll();
+      if (strat.packs === true) while (s.packs > 0) openOnePack(g);
+      // Wer nur dem Tipp folgt: tut, was er sagt, bis er nichts mehr sagt (höchstens 30 Schritte)
+      if (strat.buy === 'tipp') {
+        for (let n = 0; n < 30 && hint; n++) {
+          if (hint.kind === 'packs') while (s.packs > 0) openOnePack(g);
+          else if (hint.kind === 'store') g.dropAll();
+          else if (hint.kind === 'kern') break;
+          else if (!hint.upgrade || !buyLevel(hint.upgrade)) break;
+          g.refreshStats();
+          hint = stuckHint(s, g.st, g.stallInfo());
+        }
+      }
+      shop();
+      if (strat.ultra) ultraShop();
+      if (strat.kernTree) kernShop();
+      if (P.canKernbruch(s)) {
+        const gain = P.kernGain(s);
+        if (strat.kern === 'sofort' && s.run.sec > 600) kernbruch('sofort');
+        else if (strat.kern === 'klug' && (s.run.sec > 1800 || gain > 2 * Math.max(5, s.kern.total)) && g.stallT > 120) kernbruch('klug');
+        else if (strat.kern === 'tipp' && hint?.kind === 'kern') kernbruch('Tipp');
+      }
+      if (DETAIL) {
+        const b = Object.entries(bought).map(([id, n]) => `${U.UPGRADE_BY_ID[id]?.name ?? id}${n > 1 ? ' ×' + n : ''}`);
+        if (b.length) log(`    kauft: ${b.join(', ')}`);
+        for (const k in bought) delete bought[k];
+        if (hint) log(`    Tipp im Spiel: ${hint.text}`);
+      }
+      checkNumbers();
+      trackStall();
+      track();
+      if (t - lastLog >= 3600) { lastLog = t; log(`-- ${line()}`); }
+      if (res.pctAt[100] !== undefined && !flag('full')) break;
+      if (flag('stopkern') && s.kern.count > 0) break;
+    }
+  }
+} catch (e) {
+  bug(`Absturz nach ${fmtTime(t)}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`);
+}
+res.speed = Math.round(t / ((Date.now() - t0) / 1000));
+res.final = {
+  t: Math.round(t), depth: s.run.maxDepth, best: Math.max(s.kern.best, s.totals.maxDepth), kern: s.kern.count, lvl: s.xp.lvl, packs: s.packsOpened,
+  pct: +(completion(s) * 100).toFixed(1), parts: Object.fromEntries(completionParts(s).map(p => [p.id, +(p.prog * 100).toFixed(0)])),
+  krumel: g.krumel.length, ore: s.ore,
+};
+log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
+log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
+if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
+if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));
