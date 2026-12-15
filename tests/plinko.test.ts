@@ -60,3 +60,36 @@ describe('Plinko-Ausbau', () => {
     expect(old.gamble.tokens).toBe(0);
   });
 });
+
+describe('Glücksautomat in der Welt', () => {
+  it('zahlt Jackpot, Fieber und Münzen ohne Fehler aus', async () => {
+    const mem: Record<string, string> = {};
+    (globalThis as Record<string, unknown>).localStorage ??= { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; } };
+    (globalThis as Record<string, unknown>).window ??= {}; // kein AudioContext: Sounds bleiben stumm
+    const { PlinkoExtras } = await import('../src/world/plinko');
+    const { computeStats } = await import('../src/stats');
+    const s = newState();
+    s.upgrades.jackpot = 5; s.upgrades.fever = 2; s.upgrades.hotbin = 4; s.oreRate = 10;
+    const calls: string[] = [];
+    const g = {
+      s, st: computeStats(s), binCount: 15, binW: 20, boardLeft: -150, boardRight: 150, boardTop: 0, binTop: 200, shake: 0, banner: null as unknown,
+      ring() {}, flash() {}, sparkle() {}, confetti() {}, boom() {}, chips() {}, float(_x: number, _y: number, t: string) { calls.push(t); },
+      addOre(v: number) { s.ore += v; }, addShards(n: number) { s.shards += n; }, addToDrop() { calls.push('drop'); }, emitPack() { calls.push('pack'); },
+    };
+    const px = new PlinkoExtras(g as never);
+    const orig = Math.random;
+    try {
+      Math.random = () => 0.9999; // alle Walzen auf 7
+      s.gamble.tokens = 1;
+      px.update(0.01);
+      Math.random = orig;
+      for (let i = 0; i < 400; i++) px.update(0.016);
+    } finally { Math.random = orig; }
+    expect(s.gamble.jackpots).toBe(1);
+    expect(s.packs).toBe(2);
+    expect(s.ore).toBeGreaterThan(0);
+    expect(px.hot.length).toBe(2);
+    expect(px.binAdjust(px.hot[0], 0.3)).toBeGreaterThan(3);
+    expect(calls).toContain('JACKPOT!');
+  });
+});

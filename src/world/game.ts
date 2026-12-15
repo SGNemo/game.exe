@@ -959,7 +959,7 @@ export class Game {
 
   private binMult(k: number) {
     const edge = k === 0 || k === this.binCount - 1;
-    return this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1) * this.px.binExtra(k);
+    return this.px.binAdjust(k, this.bins[k] * this.st.binMult * (edge ? this.st.edgeMult : 1));
   }
 
   private land(b: Ball): boolean {

@@ -51,13 +51,15 @@ export class PlinkoExtras {
   jackBin() { return this.ps.jackpot ? Math.round(this.jackPos) : -1; }
   isHot(k: number) { return this.hot.includes(k); }
   /** Zusatz-Multiplikator eines Fachs durch heiße Fächer und Fieber. */
-  binExtra(k: number) {
-    return (this.isHot(k) ? this.ps.hotMult : 1) * (this.fever > 0 ? this.feverMult : 1);
+  binAdjust(k: number, m: number) {
+    // heißes Fach: ×hotMult, auch ein mageres Mittel-Fach wird mindestens so gut wie ein ×1-Fach mal hotMult
+    if (this.isHot(k)) m = Math.max(m, this.g.st.binMult) * this.ps.hotMult;
+    return m * (this.fever > 0 ? this.feverMult : 1);
   }
   private reshuffleHot() {
     const n = Math.min(this.ps.hotBins, this.g.binCount - 1);
     const pick: number[] = [];
-    while (pick.length < n) {
+    for (let tries = 0; pick.length < n && tries < 200; tries++) {
       const k = Math.floor(rnd() * this.g.binCount);
       if (!pick.includes(k) && !this.hot.includes(k)) pick.push(k);
     }
@@ -225,7 +227,7 @@ export class PlinkoExtras {
     // heiße Fächer wechseln
     if (p.hotBins > 0) {
       this.hotT -= dt;
-      if (this.hotT <= 0 || this.hot.length !== Math.min(p.hotBins, g.binCount - 1) || this.hot.some(k => k >= g.binCount)) {
+      if (this.hotT <= 0 || this.hot.length === 0 || this.hot.some(k => k >= g.binCount)) {
         this.hotT = p.hotEvery;
         this.reshuffleHot();
       }
@@ -398,12 +400,16 @@ export class PlinkoExtras {
       ctx.fillRect(x0 + SLOT_W, y0 + 7 + pull, 4, 4);
     }
     // Walzen
-    const rw = 14, rh = 16, gap = 4;
-    const rx0 = Math.round(cx - (3 * rw + 2 * gap) / 2), ry = Math.round(cy - 6);
+    // mit Grafik: Symbolfenster mittig bei x 15/29/43, y 21 (relativ zur Ecke des Frames)
+    const art = hasSheet('slot_machine');
+    const rw = art ? 13 : 14, rh = art ? 15 : 16, gap = art ? 1 : 4;
+    const rx0 = art ? x0 + 15 - Math.floor(rw / 2) : Math.round(cx - (3 * rw + 2 * gap) / 2), ry = art ? y0 + 21 : Math.round(cy - 6);
     for (let i = 0; i < 3; i++) {
       const rx = rx0 + i * (rw + gap);
-      ctx.fillStyle = '#efe8ff';
-      ctx.fillRect(rx, ry - rh / 2, rw, rh);
+      if (!art) {
+        ctx.fillStyle = '#efe8ff';
+        ctx.fillRect(rx, ry - rh / 2, rw, rh);
+      }
       let sym: Sym, off = 0;
       if (sp && sp.t < sp.stops[i]) {
         const v = sp.t * 16 + i * 2.3;
@@ -428,7 +434,7 @@ export class PlinkoExtras {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
-    ctx.fillText(s.gamble.tokens > 0 ? `${s.gamble.tokens} Münzen` : `Dreh: ${fmt(this.spinCost())} Erz`, cx, y0 + SLOT_H - 9);
+    ctx.fillText(s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${fmt(this.spinCost())} Erz`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9));
     ctx.fillStyle = '#ff9ad8';
     ctx.fillText('GLÜCKSAUTOMAT', cx, y0 - 5);
     // fliegende Münzen
