@@ -1,0 +1,78 @@
+# Baut die Windows-Desktop-Version (Electron) von Krümelbruch.
+# - Jeder Push auf develop/main und jeder PR, der desktop/ oder diese Datei ändert: Build als Artefakt.
+# - Push auf develop: zusätzlich Vorab-Release "desktop-develop" (fester Download-Link, wird jedes Mal ersetzt).
+# - Tag v*: richtiges Release mit .exe-Dateien.
+# - Von Hand: Actions -> "Desktop-Version (Windows)" -> Run workflow.
+name: Desktop-Version (Windows)
+
+on:
+  push:
+    branches: [develop, main]
+    tags: ['v*']
+  pull_request:
+    branches: [develop]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Spiel bauen
+        run: |
+          npm ci
+          npm run build
+
+      - name: Desktop-Paket bauen (portable .exe + Installer)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npm run dist:win
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kruemelbruch-Windows
+          path: |
+            desktop/release/*.exe
+          if-no-files-found: error
+
+      - name: Vorab-Release "desktop-develop" ersetzen
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete desktop-develop --cleanup-tag --yes || true
+          gh release create desktop-develop desktop/release/*.exe \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Krümelbruch Desktop (neuester develop-Stand)" \
+            --notes "Automatisch gebaut aus develop (${GITHUB_SHA::7}). Portable .exe: einfach starten. Setup.exe: installiert mit Startmenü-Eintrag. Spielstand liegt in %APPDATA%\\Krümelbruch und bleibt bei Updates erhalten."
+
+      - name: Release für Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" desktop/release/*.exe --title "Krümelbruch $GITHUB_REF_NAME" --generate-notes || \
+          gh release upload "$GITHUB_REF_NAME" desktop/release/*.exe --clobber
