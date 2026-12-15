@@ -1,6 +1,7 @@
 import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, skipTrack, TRACKS } from './music';
 import './style.css';
+import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';

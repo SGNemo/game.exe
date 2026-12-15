@@ -3,7 +3,8 @@ import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import { newExpedition } from './expedition';
 import { zoneStats } from './zones';
-import { rememberRun } from './unlocks';
+import { AUTOMATIONS, autoKernMult, autoPackBonus, rememberRun } from './unlocks';
+import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -48,8 +49,16 @@ export interface KernState {
   count: number; shards: number; total: number; best: number; ups: Record<string, number>;
   /** Erinnerung: höchste Upgrade-Stufe aus früheren Läufen (diese Stufen kosten danach weniger) */
   mem: Record<string, number>;
+  /** Runde 8: Bestwerte über alle Läufe (Rückblick zeigt "Neuer Rekord!") */
+  rec?: Partial<Record<string, number>>;
+  /** Runde 8: Lauf-Chronik, die letzten Rückblicke */
+  hist?: Recap[];
 }
-export interface RunState { maxDepth: number; ore: number; sec: number; layers: number }
+export interface RunState {
+  maxDepth: number; ore: number; sec: number; layers: number;
+  /** Runde 8: Zähler beim Laufstart, Krümel-Erfahrung beim Laufstart, beste Momente (für den Rückblick) */
+  t0?: RunSnap; crew0?: Record<string, number[]>; moments?: Moment[];
+}
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
 export function newRun(): RunState { return { maxDepth: 0, ore: 0, sec: 0, layers: 0 }; }
@@ -60,7 +69,7 @@ export function kernGain(s: GameState): number {
   if (d < kernDepth(s)) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern);
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s));
 }
 /**
  * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer
@@ -124,15 +133,17 @@ export function kernStats(s: GameState): KernStats {
 }
 
 /** Kernbruch: Erz, Erz-Upgrades, Dorf und Feld starten neu. Karten, Fundstücke, Ultra-Punkte, Splitter und Packs bleiben. */
-export function doKernbruch(s: GameState): number {
+export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: number } } = {}): number {
   const gain = kernGain(s);
   if (gain <= 0) return 0;
+  // Runde 8: Rückblick vor dem Zurücksetzen (landet in s.kern.hist)
+  finishRun(s, gain, { deep: opts.deep, auto: AUTOMATIONS[s.kern.count]?.name });
   s.kern.count++;
   s.kern.shards += gain;
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);
   rememberRun(s);
-  s.packs += 2; // kleines Geschenk zum Neustart
+  s.packs += 2 + autoPackBonus(s); // kleines Geschenk zum Neustart (Pack-Bote ab Stufe 2: mehr)
   startRun(s);
   return gain;
 }
@@ -152,6 +163,7 @@ export function startRun(s: GameState) {
   s.village = {};
   s.mats = {};
   s.exp = newExpedition();
+  beginRun(s);
 }
 
 // ---------------- Ziel-Leiste ----------------

@@ -1,7 +1,7 @@
 // HUD-Teil für Freischaltungen (Runde 4): Knöpfe erscheinen erst, wenn ihre Funktion freigeschaltet ist,
 // und der Pack-Bote (Lauf-Automatik) öffnet Packs von selbst.
 import { RARITY } from '../data/cards';
-import { automationOn, isUnlocked, tailwindDepth } from '../data/unlocks';
+import { autoEvery, automationOn, isUnlocked, PACK_BOT_EVERY, tailwindDepth } from '../data/unlocks';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
@@ -10,7 +10,6 @@ import { openOnePack } from './packs';
 
 const RANK: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 /** Wie oft der Pack-Bote ein Pack öffnet (Sekunden). */
-export const PACK_BOT_EVERY = 4;
 
 let botT = 0;
 const shown = new Map<string, boolean>();
@@ -52,7 +51,7 @@ export function updateUnlockHud(game: Game, dt: number) {
   // Pack-Bote: öffnet von selbst, aber nicht, während ein Fenster offen ist
   if (automationOn(s, 'a_packs') && isUnlocked(s, 'packs') && s.packs > 0 && !isModalOpen()) {
     botT += dt;
-    if (botT >= PACK_BOT_EVERY) {
+    if (botT >= autoEvery(s, 'a_packs', PACK_BOT_EVERY)) {
       botT = 0;
       const pulls = openOnePack(game);
       if (pulls.length) {

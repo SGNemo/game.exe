@@ -21,7 +21,7 @@ export function nextCost(s: GameState, u: UpgradeDef): number {
   if (!isVisible(s, u)) return Infinity;
   const lvl = s.upgrades[u.id] || 0;
   if (lvl >= hardMax(s, u)) return Infinity;
-  return levelCost(u, lvl, costMult(s), capOf(s, u), memOf(s, u));
+  return levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
 }
 
 /**

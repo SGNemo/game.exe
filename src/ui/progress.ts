@@ -1,7 +1,10 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
 import { canKernbruch, claimGoals, doKernbruch, goalAt, goalRewardText, kernDepth, KERN_UPS, kernGain, phaseOf, PHASES } from '../data/progress';
 import { fmt } from '../format';
-import { AUTOMATIONS, automationsOwned, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
+import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
+import { drawSprite, hasAnim, spriteCanvas } from '../assets';
+import { bindChronicle, chronicleHtml, openRecap } from './recap';
+import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
@@ -55,8 +58,17 @@ export function openKernMenu(game: Game) {
   const can = canKernbruch(s);
   const next = nextAutomation(s);
   const owned = automationsOwned(s);
-  const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length}</span></h3>
-    <div class="autolist">${owned.map(a => `<label class="auto"><input type="checkbox" data-auto="${a.id}" ${s.autoOff[a.id] ? '' : 'checked'}> <b>${esc(a.name)}</b> ${esc(a.text)}</label>`).join('')}</div>` : '';
+  // Runde 8: Automatik-Stufen (Lehrling .. Großmeister), Ausbau mit Kernsplittern
+  const autoRow = (a: (typeof AUTOMATIONS)[number]) => {
+    const l = autoLevel(s, a.id), c = autoUpCost(s, a.id), col = AUTO_TIER_COLORS[l - 1];
+    const up = l >= AUTO_MAX ? '<button class="al-up max" disabled>MAX</button>'
+      : `<button class="al-up" data-autoup="${a.id}" ${s.kern.shards < c ? 'disabled' : ''} title="Stufe ${l + 1}: ${esc(autoLevelText(a, l + 1))}">↑ ${fmt(c)} ✧</button>`;
+    return `<label class="auto"><input type="checkbox" data-auto="${a.id}" ${s.autoOff[a.id] ? '' : 'checked'}>
+      <span class="al-tier" data-tier="${l}" style="border-color:${col};color:${col}">${l}/${AUTO_MAX} ${esc(AUTO_TIERS[l - 1])}</span>
+      <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}<small>${esc(autoLevelText(a, l))}</small></span>${up}</label>`;
+  };
+  const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · Stufen mit Kernsplittern ausbauen</span></h3>
+    <div class="autolist">${owned.map(autoRow).join('')}</div>` : '';
   const p = openModal(`
     <h2 style="color:#ff9a5a">Kernbruch</h2>
     <p>${can
@@ -69,7 +81,9 @@ export function openKernMenu(game: Game) {
       ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
     </ul>
     ${autoHtml}
-    <div class="row"><button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button></div>
+    <div class="row"><button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button>
+      ${isUnlocked(s, 'ruhm') ? '<button id="kb-fame">Ruhmeshalle</button>' : ''}</div>
+    ${chronicleHtml(s)}
     <h3>Kern-Baum <span style="color:#ff9a5a">· ${fmt(s.kern.shards)} Kernsplitter</span></h3>
     <p style="color:var(--dim)">Kern-Upgrades bleiben für immer. Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</p>
     <div class="cards" id="kernups"></div>`);
@@ -93,6 +107,28 @@ export function openKernMenu(game: Game) {
     });
     box.appendChild(el);
   }
+  for (const el of p.querySelectorAll<HTMLElement>('span.al-tier')) {
+    const l = Number(el.dataset.tier);
+    if (hasAnim('auto_badge', 'idle')) {
+      // Stufe = Frame (fps 0): Frames 0..4 = Stufen 1..5
+      const c = spriteCanvas('auto_badge', 'idle', 2);
+      const cx = c.getContext('2d')!;
+      cx.clearRect(0, 0, c.width, c.height);
+      drawSprite(cx, 'auto_badge', 'idle', 0, c.width / 2, c.height / 2, { scale: 2, frame: l - 1 });
+      el.prepend(c);
+    }
+  }
+  for (const b of p.querySelectorAll<HTMLButtonElement>('button[data-autoup]')) {
+    b.addEventListener('click', e => {
+      e.preventDefault();
+      if (!buyAutoLevel(s, b.dataset.autoup!)) return;
+      sfx('relic', 1.2);
+      game.refreshStats();
+      openKernMenu(game);
+    });
+  }
+  p.querySelector('#kb-fame')?.addEventListener('click', () => openFameHall(game, () => openKernMenu(game)));
+  bindChronicle(game, p, () => openKernMenu(game));
   for (const el of p.querySelectorAll<HTMLInputElement>('input[data-auto]')) {
     el.addEventListener('change', () => {
       const id = el.dataset.auto!;
@@ -101,11 +137,14 @@ export function openKernMenu(game: Game) {
   }
   p.querySelector('#kb')?.addEventListener('click', () => {
     if (!canKernbruch(s)) return;
-    const got = doKernbruch(s);
+    const got = doKernbruch(s, { deep: game.deepestKrumel() });
     game.restartRun();
     sfx('ultra');
     const fresh = AUTOMATIONS[s.kern.count - 1];
     game.banner = { text: 'KERNBRUCH!', sub: `+${fmt(got)} Kernsplitter · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
-    openKernMenu(game);
+    // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
+    const rc = s.kern.hist?.[s.kern.hist.length - 1];
+    if (rc) openRecap(game, rc, true, () => openKernMenu(game));
+    else openKernMenu(game);
   });
 }

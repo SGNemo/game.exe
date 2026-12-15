@@ -13,7 +13,7 @@ import { BLOCK_UPGRADES } from './blocks';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
-import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
+import { autoDiscount, groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
@@ -231,8 +231,9 @@ export function hardMax(s: GameState, u: UpgradeDef): number {
 }
 
 /** Kosten-Faktor für alle Erz-Upgrades (Kern-Rabatt). */
-export function costMult(s: GameState): number {
-  return kernStats(s).costMult;
+/** Preis-Faktor: Kern-Baum, und mit Upgrade auch der Rabatt der zuständigen Automatik (Runde 8). */
+export function costMult(s: GameState, u?: UpgradeDef): number {
+  return kernStats(s).costMult * (u ? autoDiscount(s, u.group) : 1);
 }
 
 /** Kosten der Stufe lvl+1. Stufen unter memLvl (Erinnerung an frühere Läufe) kosten nur MEMORY_COST. */
@@ -288,14 +289,13 @@ export function buyCheapest(s: GameState): string | null {
 }
 /** Wie buyCheapest, aber nur in diesen Gruppen (Lauf-Automatiken). Ohne Gruppen: alle. */
 export function buyCheapestIn(s: GameState, groups?: readonly string[]): string | null {
-  const m = costMult(s);
   let best: UpgradeDef | null = null, bc = Infinity;
   for (const u of UPGRADES) {
     if (groups && !groups.includes(u.group)) continue;
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= hardMax(s, u)) continue;
-    const c = levelCost(u, lvl, m, capOf(s, u), memOf(s, u));
+    const c = levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
   if (!best || bc > s.ore) return null;

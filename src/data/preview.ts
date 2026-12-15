@@ -63,6 +63,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   offline: s => ({ text: `nach 30 min Spielzeit · noch ${Math.max(1, Math.ceil((1800 - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / 1800) }),
   ultra: byDepth(40),
   doppelt: byDepth(60),
+  ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
 };
 
 export interface UnlockSoon { name: string; text: string; prog: number; def?: UnlockDef }

@@ -1,0 +1,77 @@
+/* Runde 8: Kernbruch-Rückblick, Lauf-Chronik, Ruhmeshalle, Automatik-Stufen. Pixel-Look, keine runden Ecken. */
+
+.recap { position: relative; overflow: hidden; }
+.recap .rc-rays { position: absolute; left: 50%; top: -220px; width: 520px; height: 520px; margin-left: -260px; pointer-events: none; opacity: .0;
+  background: repeating-conic-gradient(from 0deg, rgba(255,154,90,.16) 0 8deg, transparent 8deg 22deg); }
+.recap.fresh .rc-rays { opacity: 1; animation: spin 14s linear infinite; }
+.recap > * { position: relative; }
+.recap .rc-title { color: #ff9a5a; text-align: center; font-size: 30px !important; letter-spacing: 2px; }
+.recap.fresh .rc-title { animation: rcpop .6s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes rcpop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.recap .rc-sub { text-align: center; margin: 2px 0 12px; color: var(--dim); font-size: 17px; }
+.recap .rc-newrec { color: #ffd166; animation: fzpulse 1s ease-in-out infinite; padding: 0 4px; }
+
+.rc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.rc-tile { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  background: var(--panel2); border: 2px solid var(--line); clip-path: var(--notch); box-shadow: var(--bevel); padding: 6px 8px;
+  opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
+.rc-tile.in { opacity: 1; transform: none; }
+.rc-tile .rc-ico { grid-row: span 2; }
+.rc-tile b { font: 20px/1.1 Silkscreen, monospace; color: var(--ink); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+.rc-tile small { color: var(--dim); font: 12px Silkscreen, monospace; }
+.rc-tile.rec { border-color: #ffd166; }
+.rc-tile .rc-stamp { position: absolute; right: 2px; bottom: 2px; font: 11px Silkscreen, monospace; font-style: normal; color: #120c1c; background: #ffd166;
+  padding: 1px 4px; transform: rotate(-6deg) scale(0); }
+.rc-tile.stamp .rc-stamp { animation: rcstamp .35s cubic-bezier(.2,1.8,.4,1) forwards; }
+.rc-tile.stamp { box-shadow: 0 0 12px rgba(255,209,102,.6), var(--bevel); }
+@keyframes rcstamp { to { transform: rotate(-6deg) scale(1); } }
+
+.rc-ico { image-rendering: pixelated; display: inline-block; vertical-align: middle; }
+.rc-glyph { font: 20px/1 Silkscreen, monospace; width: 24px; text-align: center; text-shadow: 2px 2px 0 #000; }
+
+.rc-cols { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
+@media (max-width: 700px) { .rc-cols { grid-template-columns: 1fr; } }
+.recap h3 { margin: 6px 0; font: 15px Silkscreen, monospace; color: #ffe08a; }
+.rc-herocard { display: flex; gap: 10px; align-items: center; background: linear-gradient(90deg, #2a1a10, var(--panel2)); border: 2px solid #9fe3a0;
+  clip-path: var(--notch); padding: 6px 10px; }
+.rc-herocard b { display: block; font: 18px Silkscreen, monospace; color: #ffe9a0; }
+.rc-herocard small { display: block; color: var(--dim); }
+.rc-kpic { image-rendering: pixelated; flex: none; }
+.recap.fresh .rc-herocard .rc-kpic { animation: rchop 1s ease-in-out infinite; }
+@keyframes rchop { 50% { transform: translateY(-4px); } }
+.rc-deep { color: var(--dim); font-size: 14px; }
+.rc-moments ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rc-moments li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: var(--panel2); padding: 3px 8px; border-left: 3px solid var(--line2); }
+.rc-moments li small { color: var(--dim); white-space: nowrap; }
+.rc-keep { margin-top: 10px; }
+.rc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-chip { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--line); background: #120a20; padding: 2px 8px 2px 4px; }
+.rc-btns { justify-content: center; margin-top: 14px; }
+
+/* Lauf-Chronik im Kern-Menü */
+.rc-chron { display: grid; gap: 3px; margin-bottom: 10px; max-height: 240px; overflow-y: auto; }
+.rc-row { display: grid; grid-template-columns: 50px 70px 1fr 90px 90px; gap: 8px; align-items: center; text-align: left; min-height: 30px; width: 100%; }
+.rc-row b { color: #ff9a5a; font-family: Silkscreen, monospace; }
+.rc-mini { color: #ffd166; font: 12px Silkscreen, monospace; }
+
+/* Ruhmeshalle */
+.fame-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 10px 0; }
+.fame-card { position: relative; display: grid; justify-items: center; gap: 4px; text-align: center; padding: 10px 8px;
+  background: linear-gradient(#2a2040, var(--panel2)); border: 2px solid #ffd166; clip-path: var(--notch); box-shadow: var(--bevel); }
+.fame-card .rc-kpic { margin-top: 4px; }
+.fame-card .fame-plaque { position: absolute; left: 6px; top: 6px; image-rendering: pixelated; }
+.fame-name { font: 16px Silkscreen, monospace; color: #ffe9a0; }
+.fame-card small { color: var(--dim); }
+.fame-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.fame-tag { border: 2px solid; padding: 0 5px; font: 12px Silkscreen, monospace; background: #120a20; }
+.fame-how { font-size: 13px; }
+
+/* Automatik-Stufen im Kern-Menü (eine Zeile je Automatik) */
+.autolist { grid-template-columns: 1fr; }
+.autolist .auto { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; }
+.auto .al-tier { font: 12px Silkscreen, monospace; padding: 1px 5px; border: 2px solid; background: #120a20; white-space: nowrap; }
+.auto .al-up { min-height: 30px; padding: 2px 8px; white-space: nowrap; font-size: 14px; }
+.auto .al-up.max { color: var(--dim); }
+.auto .al-txt small { display: block; color: var(--dim); }
+.auto canvas { image-rendering: pixelated; }
+.rc-dim { color: var(--dim); }

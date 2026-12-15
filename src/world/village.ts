@@ -32,7 +32,7 @@ export interface VPart { x: number; y: number; vx: number; vy: number; life: num
 const WIDTH: Record<string, number> = {
   house: 36, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
   bank: 36, cardshop: 32, observatory: 36, belltower: 28, campfire: 26, well: 26,
-  friedhof: 64, tiergarten: 128, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
+  friedhof: 64, tiergarten: 128, ruhmeshalle: 50, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
 const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
@@ -70,7 +70,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -119,6 +119,8 @@ export class Village {
     const dorf = isUnlocked(s, 'dorf');
     if (dorf) for (let k = 0; k < next.length; k++) place(n++ % 2 ? 1 : -1, 'plot');
     if (dorf && locked) place(n++ % 2 ? 1 : -1, 'plot_locked', { lockName: UPGRADE_BY_ID[locked]?.name ?? locked, lockText: BUILD_REQ[locked]?.text ?? '' });
+    // Ruhmeshalle (Runde 8): Ehrenplatz für besondere Krümel, links neben den Gebäuden
+    if (isUnlocked(s, 'ruhm')) place(-1, 'ruhmeshalle');
     // Friedhof (Runde 3): nach dem ersten Krümel, den ein Monster erwischt hat, am linken Dorfrand
     if (this.g.monsters.hasGraveyard()) place(-1, 'friedhof');
     // Tiergarten (Runde 4): ab 50 m als Vorgeschmack, nach dem ersten befreiten Tier mit Tieren, am rechten Dorfrand
@@ -354,6 +356,7 @@ export class Village {
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
     if (p.kind === 'friedhof') { this.g.monsters.drawGraveyard(ctx, p); return true; }
     if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
+    if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p.x); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
     if (!NEW_KINDS.has(p.kind)) return false;
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
@@ -548,6 +551,51 @@ export class Village {
 
   // ---------------- Gebäude-Info (Klick) ----------------
   /** Gebäude/Platz unter einem Klick (Welt-Koordinaten). */
+  /** Runde 8: Klick auf die Ruhmeshalle? */
+  hallAt(x: number, y: number): boolean {
+    const p = this.find('ruhmeshalle');
+    if (!p) return false;
+    return Math.abs(p.x - x) <= p.w / 2 && y <= GROUND_Y + 3 && y >= GROUND_Y - 44;
+  }
+
+  /** Runde 8: Ruhmeshalle. Sprite 'ruhmeshalle' vom Grafik-Thread, sonst Platzhalter: Säulenhalle mit goldenem Standbild. */
+  private drawHall(ctx: CanvasRenderingContext2D, x: number) {
+    const t = this.g.time, s = this.g.s;
+    const n = Math.min(6, s.fame ? Object.keys(s.fame).length : 0);
+    if (hasSheet('ruhmeshalle')) {
+      drawSprite(ctx, 'ruhmeshalle', 'idle', t, x, -20);
+    } else {
+      // Stufen, Säulen, Giebel
+      ctx.fillStyle = '#4a4260'; ctx.fillRect(x - 24, -3, 48, 3);
+      ctx.fillStyle = '#5a5274'; ctx.fillRect(x - 22, -5, 44, 2);
+      ctx.fillStyle = '#2a2240'; ctx.fillRect(x - 20, -27, 40, 22);
+      ctx.fillStyle = '#b8b0d0';
+      for (const cx of [-19, -11, 8, 16]) { ctx.fillRect(x + cx, -27, 3, 22); ctx.fillStyle = '#d8d0ec'; ctx.fillRect(x + cx, -27, 1, 22); ctx.fillStyle = '#b8b0d0'; }
+      ctx.fillStyle = '#c8c0dc'; ctx.fillRect(x - 23, -30, 46, 3);
+      ctx.fillStyle = '#8a7aa8';
+      ctx.beginPath(); ctx.moveTo(x - 24, -30); ctx.lineTo(x, -41); ctx.lineTo(x + 24, -30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 1, -37, 3, 3); // Stern im Giebel
+      // goldenes Krümel-Standbild in der Mitte
+      ctx.fillStyle = '#6a5a3a'; ctx.fillRect(x - 4, -9, 9, 4);
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 3, -18, 7, 9);
+      ctx.fillStyle = '#fff0b0'; ctx.fillRect(x - 2, -17, 2, 2);
+      ctx.fillStyle = '#c89a3a'; ctx.fillRect(x + 2, -14, 2, 5);
+    }
+    // Ehrentafeln: je besonderer Krümel ein leuchtendes Plättchen (max. 6) unter dem Giebel
+    for (let i = 0; i < n; i++) {
+      const px = x - 16 + i * 6 + (i >= 3 ? 8 : 0);
+      ctx.fillStyle = Math.sin(t * 2 + i) > 0.6 ? '#fff0b0' : '#ffd166';
+      ctx.fillRect(px, -24, 3, 3);
+    }
+    // Fackeln links und rechts
+    for (const fx of [-25, 25]) {
+      ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x + fx, -14, 1, 6);
+      const fl = Math.sin(t * 13 + fx) > 0 ? 1 : 0;
+      ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x + fx - 1, -17 - fl, 3, 3);
+      ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + fx, -16 - fl, 1, 1);
+    }
+  }
+
   pick(x: number, y: number): EnvProp | null {
     if (!isUnlocked(this.g.s, 'dorf') && !this.L('house')) return null;
     const gy = y - GROUND_Y;
