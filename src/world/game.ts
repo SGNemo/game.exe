@@ -13,6 +13,8 @@ import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, ty
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { glow } from './glow';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
+import { SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import type { StallInfo } from '../data/hints';
 import { Aoe } from './aoe';
 import { Builder } from './build';
 import { Scenery } from './scenery';
@@ -160,6 +162,13 @@ export class Game {
   private dropT = 0;
   /** Kugel-Trichter: Zeit seit dem letzten automatischen Einwurf */
   autoDropT = 0;
+  /** Kugel-Quelle: Zeit bis zur nächsten Gratis-Kugel */
+  springT = 0;
+  /** Sekunden ohne neuen Tiefenrekord in diesem Lauf (für Kugel-Quelle und „Warum geht's nicht weiter?“) */
+  stallT = 0;
+  /** Sekunden seit dem letzten abgebauten Block */
+  sinceBreak = 0;
+  private stallDepth = -1;
 
   private autoT = 0;
   private clearT = -1;
@@ -193,6 +202,7 @@ export class Game {
     this.balls = [];
     this.dropQueue = 0;
     this.clearT = -1;
+    this.stallT = 0; this.stallDepth = -1; this.sinceBreak = 0;
     this.bombs = [];
     this.monsters.reset();
     this.denyFx.clear();
@@ -1232,6 +1242,7 @@ export class Game {
 
   private breakBlock(i: number) {
     const f = this.field, st = this.st;
+    this.sinceBreak = 0;
     const giga = f.isGiga(i);
     let [x, y] = f.center(i);
     if (giga) { x += BLOCK / 2; y += BLOCK / 2; }
@@ -1704,6 +1715,55 @@ export class Game {
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size });
   }
 
+  // ---------------- Kugel-Quelle und Stillstand ----------------
+  /** Steht der Fortschritt? stallT zählt Sekunden ohne neuen Tiefenrekord (Kernbruch setzt zurück). */
+  private updateStall(dt: number) {
+    const d = this.s.run.maxDepth;
+    if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
+    else this.stallT += dt;
+    this.sinceBreak += dt;
+  }
+  /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
+  private updateSpring(dt: number) {
+    this.updateStall(dt);
+    const p = this.st.plinko;
+    if (!(p.springEvery > 0)) return;
+    const stalled = this.stallT > SPRING_STALL_SEC || this.sinceBreak > SPRING_STALL_SEC / 3;
+    this.springT += dt * (stalled ? SPRING_STALL_BOOST : 1);
+    if (this.springT < p.springEvery) return;
+    this.springT = 0;
+    const v = this.blockWorth() * p.springValue * (stalled ? 2 : 1);
+    if (!(v > 0)) return;
+    this.spawnBall(this.chuteX(), this.boardTop - 26, v, this.field.ore(0), true);
+  }
+  /** Anteil der freiliegenden Blöcke, die für einen normalen Krümel zu hart sind. */
+  hardShare(): number {
+    const ex = this.exposed(), f = this.field;
+    if (!ex.length) return 0;
+    const reach = this.st.dmg * this.st.critMult * this.st.hardReach;
+    let n = 0, hard = 0;
+    for (let j = 0; j < ex.length; j += Math.max(1, Math.floor(ex.length / 40))) {
+      const i = ex[j];
+      if (f.solid[i]) continue;
+      n++;
+      if (f.maxHp[f.anchor(i)] > reach) hard++;
+    }
+    return n ? hard / n : 0;
+  }
+  /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
+  stallInfo(): StallInfo {
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap };
+  }
+  /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
+  blockWorth(): number {
+    const ex = this.exposed();
+    const f = this.field;
+    let v = 0;
+    if (ex.length) { for (let n = 0; n < 3; n++) v += f.value(ex[Math.floor(rnd() * ex.length)]); v /= 3; }
+    else if (f.hp.length) v = f.value(f.hp.length - 1);
+    return v * this.st.valueMult * this.st.oreMult;
+  }
+
   // ---------------- Kern-Automatik (Late Game) ----------------
   private autoBuyT = 0;
   /** Kern-Upgrade Vorarbeiter: kauft regelmäßig das günstigste Upgrade. */
@@ -1779,6 +1839,7 @@ export class Game {
       this.autoDropT += dt;
       if (this.autoDropT >= every) { this.autoDropT = 0; if (this.s.store.n > 0) this.dropAll(); }
     } else this.autoDropT = 0;
+    this.updateSpring(dt);
     // Einwurf
     if (this.dropQueue > 0) {
       this.dropT += dt * this.st.dropRate;

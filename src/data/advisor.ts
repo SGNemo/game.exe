@@ -1,0 +1,56 @@
+// Berater: welches Upgrade bringt gerade am meisten? Genutzt vom Balancing-Bot (tools/bot.ts)
+// und vom Hinweis „Warum geht's nicht weiter?“. Rechnet nur mit Zahlen (computeStats), kein Bildschirm.
+import type { GameState } from '../state';
+import { computeStats, type Stats } from '../stats';
+import { capOf, costMult, isVisible, upgradeCost, UPGRADES, type UpgradeDef } from './upgrades';
+
+/** Wie stark ist der Schwarm gerade? Schaden pro Sekunde. */
+export const dmgScore = (st: Stats) => st.dps + st.autoClicks * st.clickDmg;
+/** Wie hart darf ein Block höchstens sein (ein normaler Krümel, mit Krit und Schmiede)? */
+export const reachScore = (st: Stats) => st.dmg * st.critMult * st.hardReach;
+/** Wie viel Erz bringt ein Block (Wert, Erz-Multiplikator, Fächer)? */
+export const valueScore = (st: Stats) => st.valueMult * st.oreMult * st.binMult * (1 + 0.3 * (st.edgeMult - 1)) * (1 + st.extraBall);
+/** Gesamt: Erz pro Sekunde ungefähr Schaden × Wert, plus etwas Reichweite (harte Blöcke). */
+export const totalScore = (st: Stats) => dmgScore(st) * valueScore(st) * Math.sqrt(reachScore(st));
+
+export interface Advice { u: UpgradeDef; cost: number; gain: number; ratio: number }
+export type Metric = (st: Stats) => number;
+
+/** Kosten der nächsten Stufe (oder Infinity, wenn gerade nicht kaufbar). */
+export function nextCost(s: GameState, u: UpgradeDef): number {
+  if (!isVisible(s, u)) return Infinity;
+  const lvl = s.upgrades[u.id] || 0;
+  if (lvl >= capOf(s, u)) return Infinity;
+  return upgradeCost(u, lvl, costMult(s));
+}
+
+/**
+ * Alle kaufbaren nächsten Stufen mit ihrem relativen Zuwachs (gain = neu/alt - 1) für eine Kennzahl,
+ * sortiert nach Zuwachs pro Erz. Upgrades ohne messbaren Zuwachs bekommen gain 0.
+ */
+export function rankUpgrades(s: GameState, metric: Metric = totalScore, base?: Stats): Advice[] {
+  const b = metric(base ?? computeStats(s));
+  const out: Advice[] = [];
+  for (const u of UPGRADES) {
+    const cost = nextCost(s, u);
+    if (!isFinite(cost)) continue;
+    const lvl = s.upgrades[u.id] || 0;
+    s.upgrades[u.id] = lvl + 1;
+    let v = b;
+    try { v = metric(computeStats(s)); } finally { if (lvl) s.upgrades[u.id] = lvl; else delete s.upgrades[u.id]; }
+    const gain = b > 0 && isFinite(v) ? Math.max(0, v / b - 1) : 0;
+    out.push({ u, cost, gain, ratio: gain / Math.max(1, cost) });
+  }
+  out.sort((a, b2) => b2.ratio - a.ratio || a.cost - b2.cost);
+  return out;
+}
+
+/** Bestes Upgrade für eine Kennzahl (nur solche mit Zuwachs). affordable: nur, was man sich leisten kann. */
+export function bestUpgrade(s: GameState, metric: Metric = totalScore, affordable = false): Advice | null {
+  for (const a of rankUpgrades(s, metric)) {
+    if (a.gain <= 0) continue;
+    if (affordable && a.cost > s.ore) continue;
+    return a;
+  }
+  return null;
+}
