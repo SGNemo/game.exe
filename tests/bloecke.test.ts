@@ -81,6 +81,13 @@ describe('Block-Arten', () => {
     expect(f.solid[c]).toBe(true);
     expect(f.counts(c) && !f.solid[c]).toBe(false);
   });
+
+  it('Sicherheitsnetz: die letzten Blöcke stürzen ein, dann ist die Ebene geschafft', () => {
+    const f = new Field(20, 12, 1, 10, chances({ blocks: 0, structure: undefined, giga: 0 }), undefined, 24);
+    expect(f.alive).toBeGreaterThan(0);
+    expect(f.collapseRest()).toBeGreaterThan(0);
+    expect(f.alive).toBe(0);
+  });
 });
 
 describe('Natürlicher Zufall', () => {
