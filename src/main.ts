@@ -32,6 +32,7 @@ import { openLexicon, TutorialGuide } from './ui/tutorial';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
+import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
@@ -248,6 +249,7 @@ async function start() {
   guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
+  initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   crewHud = new CrewHud(game);
   // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
@@ -499,6 +501,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateCollectHud(game);
+    updateCosmosHud(game);
     updateDaily(game);
     rewardHud.update();
     guide.update(0.1);
