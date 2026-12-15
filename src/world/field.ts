@@ -1,6 +1,7 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
 import { ZONES, type ZoneOre } from '../data/zones';
+import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -21,7 +22,9 @@ export function zoneIndex(depth: number): number { return Math.max(0, ROCK_ORDER
 export function zoneOreAt(depth: number): ZoneOre { return ZONES[zoneIndex(depth)].ore; }
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'rubble' | 'crust';
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'rubble' | 'crust' | BlockKind;
+/** Sonderblöcke kommen in kleinen Nestern (natürlicher Zufall): Nest-Größe min..max je Art. */
+const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 3], bomb: [2, 4], shard: [1, 3], laser: [1, 2], coin: [2, 4], treasure: [1, 1] };
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
 export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
@@ -49,6 +52,7 @@ export interface FieldSave {
   build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
   marks?: number[];  // markierte Blöcke
   exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
+  seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
 }
 
 /** Expedition im Feld: Seitenstollen links/rechts hinter einer Schlucht (Spalten am inneren Rand). */
@@ -128,6 +132,8 @@ export interface SpecialChances {
   wing?: number; wingLoot?: number; caches?: number;
   /** Anteil der Adern aus dem Zonen-Erz der Tiefe (Runde 3, fehlt = keine) */
   zoneShare?: number;
+  /** Block-Arten (zähe und gesperrte Blöcke, data/blocks.ts): Mengen-Faktor (fehlt/0 = keine) */
+  blocks?: number;
 }
 
 export class Field {
@@ -145,6 +151,10 @@ export class Field {
   build: number[] = [];
   /** markierte Blöcke (Krümel graben dorthin) */
   marks: number[] = [];
+  /** Gesperrte Block-Arten, die gerade offen sind (Werkzeug gekauft, Schlüssel da). Setzt das Spiel. */
+  openKinds: Set<string> = new Set(BLOCK_KIND_IDS);
+  /** Zufalls-Saat für die Optik */
+  seed = 0;
   alive = 0;
   appear = 1; // 0..1 Aufbau von unten nach oben
   /** Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen */
@@ -157,9 +167,10 @@ export class Field {
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
+    this.seed = save ? save.seed ?? (depth0 * 7919 + 17) % 100000 : Math.floor(Math.random() * 100000);
     const n = cols * rows;
     for (let i = 0; i < n; i++) {
-      this.special.push((save ? save.special[i] ?? '' : chances ? this.roll(chances) : '') as Special);
+      this.special.push((save ? save.special[i] ?? '' : '') as Special);
       this.density.push((save?.density ? save.density[i] ?? 1 : 1) as Density);
       this.vein.push((save?.vein ? save.vein[i] ?? '' : '') as '' | VeinOre | ZoneOre);
       this.link.push(save?.link ? save.link[i] ?? -1 : -1);
@@ -176,9 +187,11 @@ export class Field {
         caches: (e.caches || []).filter(i => i >= 0 && i < n), scanned: (e.scanned || []).filter(i => i >= 0 && i < n) };
     }
     if (!save && chances) {
+      this.placeSpecials(chances, () => true);
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
       this.placeUltra();
+      if (chances.blocks) { this.placeBlocks(chances.blocks, () => true); this.fixReach(); }
       if (chances.structure) this.carve(chances.structure, () => true);
       if (chances.wing) this.makeWings(chances.wing, chances.wing, chances, () => true);
       this.placeCaches(chances.caches || 0, () => true);
@@ -195,18 +208,90 @@ export class Field {
     if (!save) this.appear = 0;
   }
 
-  private roll(c: SpecialChances): Special {
-    let r = Math.random();
+  /**
+   * Sonderblöcke mit natürlichem Zufall: statt jede Zelle einzeln zu würfeln, gibt es kleine Nester
+   * (Münzen und Bomben zu 2-4, Gold zu 1-3 ...). Die erwartete Menge bleibt wie beim Einzel-Würfeln.
+   */
+  private placeSpecials(c: SpecialChances, ok: (i: number) => boolean) {
+    const cells: number[] = [];
+    for (let i = 0; i < this.special.length; i++) if (ok(i)) cells.push(i);
+    if (!cells.length) return;
     for (const k of ['treasure', 'gold', 'bomb', 'laser', 'coin', 'shard'] as const) {
-      if (r < c[k]) return k;
-      r -= c[k];
+      const [a, b] = SPECIAL_NEST[k];
+      const exp = (cells.length * c[k]) / ((a + b) / 2);
+      const nests = Math.floor(exp) + (Math.random() < exp - Math.floor(exp) ? 1 : 0);
+      for (let n = 0; n < nests; n++) {
+        const start = cells[Math.floor(Math.random() * cells.length)];
+        this.growNest(start, a + Math.floor(Math.random() * (b - a + 1)), i => ok(i) && !this.special[i], i => { this.special[i] = k; });
+      }
     }
-    return '';
+  }
+
+  /** Lässt ein Nest von start aus wachsen (Nachbarn, leicht zufällig), bis size Zellen gesetzt sind. */
+  private growNest(start: number, size: number, can: (i: number) => boolean, put: (i: number) => void): number {
+    if (!can(start)) return 0;
+    const done: number[] = [];
+    const front = [start];
+    while (front.length && done.length < size) {
+      const i = front.splice(Math.floor(Math.random() * front.length), 1)[0];
+      if (done.includes(i) || !can(i)) continue;
+      put(i); done.push(i);
+      for (const j of this.neighbors(i)) if (!done.includes(j)) front.push(j);
+    }
+    return done.length;
+  }
+
+  /**
+   * Zähe und gesperrte Blöcke (data/blocks.ts) als Nester ab ihrer Tiefe. Nicht in den obersten zwei Reihen,
+   * nicht auf Sonderblöcken, Giga-Blöcken oder in der Schlucht.
+   */
+  private placeBlocks(scale: number, ok: (i: number) => boolean) {
+    for (const k of BLOCK_KIND_IDS) {
+      const def = BLOCK_KINDS[k];
+      const cand: number[] = [];
+      for (let i = 0; i < this.special.length; i++) if (ok(i) && this.y(i) >= 2 && this.rowDepth(this.y(i)) >= def.minDepth) cand.push(i);
+      if (!cand.length) continue;
+      const nests = nestCount({ ...def, per100: def.per100 * scale }, cand.length);
+      const can = (i: number) => ok(i) && this.y(i) >= 2 && !this.special[i] && this.link[i] < 0 && !this.solid[i] && this.rowDepth(this.y(i)) >= def.minDepth;
+      for (let n = 0; n < nests; n++) {
+        const size = def.cluster[0] + Math.floor(Math.random() * (def.cluster[1] - def.cluster[0] + 1));
+        this.growNest(cand[Math.floor(Math.random() * cand.length)], size, can, i => { this.special[i] = k; this.vein[i] = ''; this.density[i] = 1; });
+      }
+    }
+  }
+
+  /**
+   * Glücksader (Glücksautomat): ab start werden bis zu size normale Gesteins-Blöcke zu einer dicken Ader
+   * dieses Erzes. Rest-HP bleibt anteilig erhalten. Gibt die Zahl der Zellen zurück.
+   */
+  paintLucky(start: number, size: number, ore: VeinOre | ZoneOre): number {
+    return this.growNest(start, size, i => this.isAlive(i) && !this.solid[i] && !this.special[i] && this.link[i] < 0, i => {
+      const fr = this.hp[i] / this.maxHp[i];
+      this.vein[i] = ore; this.density[i] = 2; this.flash[i] = 1;
+      this.maxHp[i] = this.calcMax(i);
+      this.hp[i] = Math.max(0.01, this.maxHp[i] * fr);
+    });
+  }
+
+  /** Art eines zähen/gesperrten Blocks ('' = keiner). */
+  kindOf(i: number): BlockKind | '' { const sp = this.special[this.anchor(i)]; return isBlockKind(sp) ? sp : ''; }
+  /** Gesperrt: braucht ein Werkzeug oder einen Schlüssel, der fehlt. */
+  isLocked(i: number): boolean { const k = this.kindOf(i); return !!k && !!BLOCK_KINDS[k].need && !this.openKinds.has(k); }
+  /** Härte, wie ein Krümel sie empfindet: zähe Blöcke schrecken nicht ab (sie sind nur langwierig). */
+  effHp(i: number): number { const a = this.anchor(i), k = this.kindOf(a); return k ? this.maxHp[a] / BLOCK_KINDS[k].reachDiv : this.maxHp[a]; }
+  /** Werkzeug gekauft / Schlüssel bekommen: neue offene Arten setzen. Gibt true zurück, wenn sich etwas geändert hat. */
+  setOpenKinds(open: Set<string>): boolean {
+    if (open.size === this.openKinds.size && [...open].every(k => this.openKinds.has(k))) return false;
+    this.openKinds = open;
+    this.countAlive();
+    return true;
   }
 
   private calcMax(i: number): number {
     if (this.solid[i]) return Infinity;
     if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
+    const kind = this.special[i];
+    if (isBlockKind(kind)) return hpAt(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.side(this.x(i)) ? WING_HP_MULT : 1);
     const a = this.link[i];
     const j = a >= 0 ? a : i;
     const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? hpAt(this.depth0) * rowRamp(this.y(j), this.rows) : hpAt(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
@@ -214,26 +299,64 @@ export class Field {
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 
-  /** Erz-Adern: zusammenhängende Spuren einer Erzsorte, dünn, normal oder dick. Tiefer = seltenere Erze häufiger. */
+  /**
+   * Erz-Adern mit natürlichem Zufall (Runde 5):
+   * - Erz-Provinzen: das Feld ist grob in Gebiete (ca. 10x7 Zellen) geteilt, jedes hat ein Lieblings-Erz.
+   *   Zwei von drei Adern nehmen das Erz ihres Gebiets, so liegen gleiche Erze beieinander.
+   * - Drei Formen: Ader (lange, gewundene Spur), Nest (dicker Klumpen), Schicht (flaches, welliges Band).
+   * Die Menge Erz-Zellen bleibt ungefähr wie vorher (ca. 6-7 Zellen je Ader). Tiefer = seltenere Erze häufiger.
+   */
   private paintVeins(c: SpecialChances, ok: (i: number) => boolean) {
     const veins = Math.max(1, Math.round((this.cols * this.rows * c.veins) / 100));
     const ores = VEIN_ORES.slice(0, Math.max(1, Math.min(VEIN_ORES.length, c.oreTiers)));
-    for (let v = 0; v < veins; v++) {
-      let x = Math.floor(Math.random() * this.cols), y = Math.floor(Math.random() * this.rows);
+    const pickOre = (y: number): VeinOre => {
       const deep = this.rowDepth(y) / 40;
       let tot = 0;
       const w = ores.map((o, r) => { const ww = ORE_WEIGHT[o] * (1 + deep * r); tot += ww; return ww; });
-      let pick = Math.random() * tot, ore: VeinOre | ZoneOre = ores[0];
-      for (let k = 0; k < ores.length; k++) { pick -= w[k]; if (pick <= 0) { ore = ores[k]; break; } }
+      let pick = Math.random() * tot;
+      for (let k = 0; k < ores.length; k++) { pick -= w[k]; if (pick <= 0) return ores[k]; }
+      return ores[0];
+    };
+    // Provinzen: grobes Raster, je Feld ein Lieblings-Erz
+    const PW = 10, PH = 7;
+    const pc = Math.ceil(this.cols / PW), pr = Math.ceil(this.rows / PH);
+    const prov: VeinOre[] = [];
+    for (let py = 0; py < pr; py++) for (let px = 0; px < pc; px++) prov.push(pickOre(Math.min(this.rows - 1, py * PH + (PH >> 1))));
+    // Provinz-Grenzen leicht verwackeln, damit keine geraden Kanten entstehen
+    const provAt = (x: number, y: number) => {
+      const jx = x + Math.round(Math.sin(y * 0.7 + this.seed) * 2), jy = y + Math.round(Math.cos(x * 0.6 + this.seed) * 2);
+      return prov[clampN(Math.floor(jy / PH), 0, pr - 1) * pc + clampN(Math.floor(jx / PW), 0, pc - 1)];
+    };
+    for (let v = 0; v < veins; v++) {
+      const x = Math.floor(Math.random() * this.cols), y = Math.floor(Math.random() * this.rows);
+      let ore: VeinOre | ZoneOre = Math.random() < 0.67 ? provAt(x, y) : pickOre(y);
       if (c.zoneShare && Math.random() < c.zoneShare) ore = zoneOreAt(this.rowDepth(y));
       const rr = Math.random();
       const d: Density = rr < 0.25 ? 2 : rr < 0.55 ? 0 : 1;
-      const len = 3 + Math.floor(Math.random() * (d === 2 ? 5 : 9));
-      for (let s = 0; s < len; s++) {
-        const i = this.at(x, y);
-        if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = d; this.vein[i] = ore; }
-        if (Math.random() < 0.5) x += Math.random() < 0.5 ? -1 : 1;
-        else y += Math.random() < 0.6 ? 1 : -1;
+      const put = (i: number) => { if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = d; this.vein[i] = ore; } };
+      const shape = Math.random();
+      if (shape < 0.3) {
+        // Nest: dicker Klumpen (dicke Adern kleiner)
+        this.growNest(this.at(x, y), (d === 2 ? 3 : 4) + Math.floor(Math.random() * 4), i => ok(i) && !this.special[i], put);
+      } else if (shape < 0.5) {
+        // Schicht: flaches Band, leicht wellig
+        const len = 5 + Math.floor(Math.random() * (d === 2 ? 4 : 7));
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        let yy = y;
+        for (let s = 0; s < len; s++) {
+          put(this.at(x + s * dir, yy));
+          if (Math.random() < 0.25) yy += Math.random() < 0.5 ? -1 : 1;
+        }
+      } else {
+        // Ader: gewundene Spur mit Richtungs-Gedächtnis, manchmal mit Abzweig
+        const len = 4 + Math.floor(Math.random() * (d === 2 ? 4 : 8));
+        let xx = x, yy = y, dx = Math.random() < 0.5 ? -1 : 1, dy = 1;
+        for (let s = 0; s < len; s++) {
+          put(this.at(xx, yy));
+          if (Math.random() < 0.6) xx += dx; else yy += Math.random() < 0.7 ? dy : -dy;
+          if (Math.random() < 0.15) dx = -dx;
+          if (s === 3 && Math.random() < 0.3) put(this.at(xx, yy + 1));
+        }
       }
     }
   }
@@ -245,7 +368,7 @@ export class Field {
     for (let n = 0; n < tries; n++) {
       const x = Math.floor(Math.random() * (this.cols - 1)), y = Math.floor(Math.random() * (this.rows - 1));
       const cells = [this.at(x, y), this.at(x + 1, y), this.at(x, y + 1), this.at(x + 1, y + 1)];
-      if (cells.some(c => c < 0 || !ok(c) || this.link[c] >= 0 || this.special[c] === 'ultra' || this.special[c] === 'treasure')) continue;
+      if (cells.some(c => c < 0 || !ok(c) || this.link[c] >= 0 || this.special[c] === 'ultra' || this.special[c] === 'treasure' || isBlockKind(this.special[c]))) continue;
       for (const c of cells) { this.link[c] = cells[0]; this.special[c] = ''; this.density[c] = this.density[cells[0]]; this.vein[c] = this.vein[cells[0]]; }
     }
   }
@@ -271,6 +394,7 @@ export class Field {
   isChasm(i: number) { const s = this.side(this.x(i)); return s === -2 || s === 2; }
   /** Zählt Block i für „Ebene geschafft“? Seitenstollen erst, wenn ihre Brücke gebaut wird. */
   counts(i: number): boolean {
+    if (this.isLocked(i)) return false;
     const s = this.side(this.x(i));
     if (s === 0) return true;
     if (s === -2 || s === 2) return false;
@@ -338,7 +462,7 @@ export class Field {
   /** Begehbar: abgebaut (oder Höhle) und kein Fels. */
   isOpen(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] <= 0 && !this.solid[i]; }
   /** Abbaubarer Block (lebt und ist kein Fels). */
-  isMinable(i: number) { return this.isAlive(i) && !this.solid[i]; }
+  isMinable(i: number) { return this.isAlive(i) && !this.solid[i] && !this.isLocked(i); }
 
   /**
    * Feld-Struktur mit kontrolliertem Zufall: Felsinseln, Felsbänder mit engen Durchgängen,
@@ -410,14 +534,22 @@ export class Field {
     const W = this.cols, N = W * this.rows;
     for (let round = 0; round < 12; round++) {
       const seen = new Uint8Array(N), q: number[] = [];
-      for (let x = 0; x < W; x++) if (!this.solid[x]) { seen[x] = 1; q.push(x); }
-      for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && !this.solid[j]) { seen[j] = 1; q.push(j); }
+      // gesperrte Blöcke zählen hier wie Fels: alles dahinter muss auch ohne Werkzeug erreichbar sein
+      const wall = (i: number) => this.solid[i] || this.lockable(i);
+      for (let x = 0; x < W; x++) if (!wall(x)) { seen[x] = 1; q.push(x); }
+      for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && !wall(j)) { seen[j] = 1; q.push(j); }
       let changed = false;
-      for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i])
-        for (const j of this.neighbors(i)) if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; changed = true; }
+      for (let i = 0; i < N; i++) if (!seen[i] && !wall(i))
+        for (const j of this.neighbors(i)) {
+          if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; changed = true; }
+          else if (this.lockable(j)) { this.special[j] = ''; changed = true; }
+        }
       if (!changed) return;
     }
   }
+
+  /** Block-Art, die (irgendwann) gesperrt sein kann */
+  private lockable(i: number) { const k = this.special[i]; return isBlockKind(k) && !!BLOCK_KINDS[k].need; }
 
   /** Alle Zellen, die zum selben Block gehören (1 oder 4). */
   cellsOf(i: number): number[] {
@@ -452,12 +584,18 @@ export class Field {
   rowDepth(y: number) { return this.depth0 + Math.floor((y * this.span) / this.rows); }
   depth(i: number) { return this.rowDepth(this.y(i)); }
   /** Sichtbares Material: Erz der Ader, sonst Gestein nach Tiefe. */
-  ore(i: number): Ore { return this.vein[this.anchor(i)] || oreAt(this.depth(i)); }
+  ore(i: number): Ore { return this.vein[this.anchor(i)] || this.rock(i); }
+  /**
+   * Gestein einer Zelle mit weichem Übergang (nur Optik): an Zonen-Grenzen greift das Gestein der
+   * Nachbar-Zone in welligen Zungen ein paar Meter hinüber, statt einer geraden Linie.
+   */
+  rock(i: number): Rock { return oreAt(Math.max(0, this.depth(i) + rockWobble(this.x(i), this.y(i), this.seed))); }
   /** Loot eines (ganzen) Blocks inkl. Dichte; Giga-Blöcke geben ×8. */
   value(i: number) {
     const a = this.anchor(i);
     const v = this.vein[a];
-    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1)
+    const k = this.special[a];
+    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1) * (isBlockKind(k) ? BLOCK_KINDS[k].value : 1)
       * (this.wing.wl && this.side(this.x(a)) ? this.wing.loot : 1);
   }
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
@@ -526,7 +664,7 @@ export class Field {
 
   /** Schaden auf einen Block (bei Giga auf alle 4 Zellen gemeinsam). Gibt true zurück, wenn er zerbricht. */
   damage(i: number, dmg: number): boolean {
-    if (this.solid[i]) return false;
+    if (this.solid[i] || this.isLocked(i)) return false;
     const cells = this.cellsOf(i);
     const hp = this.hp[cells[0]] - dmg;
     for (const c of cells) { this.hp[c] = hp; this.flash[c] = 1; }
@@ -585,7 +723,7 @@ export class Field {
         const oi = y * old.cols + ox;
         fresh.push(!keep);
         this.flash.push(keep ? 0 : 1);
-        this.special.push(keep ? old.special[oi] : this.roll(chances));
+        this.special.push(keep ? old.special[oi] : '');
         this.density.push(keep ? old.density[oi] : 1);
         this.vein.push(keep ? old.vein[oi] : '');
         this.link.push(keep && old.link[oi] >= 0 ? remap(old.link[oi]) : -1);
@@ -597,10 +735,13 @@ export class Field {
     this.marks = this.marks.map(remap);
     this.wing.caches = this.wing.caches.map(remap);
     this.wing.scanned = this.wing.scanned.map(remap);
+    this.placeSpecials(chances, i => fresh[i]);
     this.paintVeins(chances, i => fresh[i]);
     this.placeGiga(chances.giga, i => fresh[i]);
+    if (chances.blocks) this.placeBlocks(chances.blocks, i => fresh[i]);
     if (chances.structure) this.carve({ ...chances.structure, caves: Math.round(chances.structure.caves * 0.5) }, i => fresh[i]);
     if (this.wing.wl) this.paintChasm(i => fresh[i]);
+    else if (chances.blocks) this.fixReach();
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
@@ -631,8 +772,16 @@ export class Field {
       build: this.build.some(b => b) ? this.build : undefined,
       marks: this.marks,
       exp: this.wing.wl || this.wing.caches.length ? this.wing : undefined,
+      seed: this.seed,
     };
   }
 }
 
 function clampN(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
+
+/** Welliger Versatz (in Metern, etwa -3..3) für den Gesteins-Übergang: glatte Wellen plus etwas Körnung. */
+export function rockWobble(x: number, y: number, seed: number): number {
+  const w = Math.sin(x * 0.31 + seed * 0.001) * 1.6 + Math.sin(x * 0.83 + seed * 0.0037 + y * 0.2) * 0.9;
+  const h = (((x * 73856093) ^ (y * 19349663) ^ seed) >>> 0) % 100;
+  return Math.round(w + (h < 12 ? -1 : h > 88 ? 1 : 0));
+}
