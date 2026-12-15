@@ -1,6 +1,7 @@
 // Dorf: neue Gebäude mit eigener Funktion und ihre Upgrades.
 // Die Zahlen sind ein erster Vorschlag; Feinschliff macht das Balancing.
 import { fmt, pct } from '../format';
+import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
 
 const x = (v: number) => '×' + fmt(v);
@@ -82,4 +83,88 @@ export function villageStats(L: (id: string) => number): VillageStats {
     bankPct: 0.01 * L('bank'), bankCapSec: 30 * L('bank'),
     packEveryMin: L('cardshop') ? cardshopMin(L('cardshop')) : 0,
   };
+}
+
+// ---------------- Häuser: Stil und Stockwerke ----------------
+/** Haus-Stile (Sprites aus house_parts): a, b, c Ziegel-Laden, d Fachwerk, e Pilzhaus, f Steinhaus. */
+export const HOUSE_STYLES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
+/** So viele Stockwerke kann ein Haus zusätzlich zum Erdgeschoss bekommen. */
+export const MAX_FLOORS = 4;
+/** Betten pro Stockwerk. */
+export const BEDS_PER_FLOOR = 2;
+
+function mix(a: number, b: number): number {
+  let h = (a * 374761393 + b * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** Stil von Haus i: zufällig, aber nie zwei gleiche nebeneinander (Nachbarn im Dorf sind i-2 und i+2, da abwechselnd links/rechts). */
+export function houseStyle(i: number): number {
+  const n = HOUSE_STYLES.length;
+  let st = mix(i, 77) % n;
+  if (i >= 2 && st === houseStyle(i - 2)) st = (st + 1 + (mix(i, 5) % (n - 1))) % n;
+  return st;
+}
+
+/**
+ * Verteilt `floors` Stockwerke auf `houses` Häuser: grob reihum, aber mit Zufall pro Haus,
+ * damit die Dachlinie abwechslungsreich ist (Unterschied meist 1-2 Stockwerke).
+ * Das k-te Stockwerk von Haus i kommt an die Reihe bei k + Zufall(i, k) * 1.5.
+ */
+export function houseFloors(houses: number, floors: number): number[] {
+  const out = new Array(houses).fill(0);
+  if (houses <= 0 || floors <= 0) return out;
+  const order: [number, number][] = [];
+  for (let i = 0; i < houses; i++) for (let k = 0; k < MAX_FLOORS; k++) order.push([k + ((mix(i, k + 1) % 1000) / 1000) * 1.5, i]);
+  order.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (let n = 0; n < Math.min(floors, order.length); n++) out[order[n][1]]++;
+  return out;
+}
+
+/** Wie viele Stockwerke wirklich stehen (mehr geht erst mit mehr Häusern). */
+export function floorsBuilt(L: (id: string) => number): number {
+  return Math.min(L('floors'), MAX_FLOORS * L('house'));
+}
+
+/** Upgrade „Stockwerk aufsetzen“: jedes Haus wächst in die Höhe, jedes Stockwerk = mehr Betten. */
+export const FLOOR_UPGRADE: UpgradeDef = {
+  id: 'floors', name: 'Stockwerk aufsetzen', group: 'Dorf', baseCost: 150, growth: 1.3, max: MAX_FLOORS * 24, unlockOre: 0, depthStep: 1,
+  effect: l => `${l} Stockwerk${l === 1 ? '' : 'e'} im Dorf · +${BEDS_PER_FLOOR * l} Betten (bis ${MAX_FLOORS} pro Haus)`,
+};
+
+// ---------------- Baupläne: Gebäude müssen erst freigeschaltet werden ----------------
+export interface BuildReq { text: string; ok: (s: GameState) => boolean }
+const lv = (s: GameState, id: string) => s.upgrades[id] || 0;
+const depth = (s: GameState) => s.run?.maxDepth || 0;
+const relics = (s: GameState) => Object.values(s.relics || {}).reduce((a, b) => a + b, 0);
+
+/**
+ * Bedingungen, bevor ein Gebäude im Dorf gebaut werden kann. Vorher steht dort nur ein Bauplatz mit Schloss.
+ * Reihenfolge grob: erst Häuser und Lagerfeuer, dann Tiefe, Funde und Packs.
+ */
+export const BUILD_REQ: Record<string, BuildReq> = {
+  floors: { text: '2 Häuser', ok: s => lv(s, 'house') >= 2 },
+  campfire: { text: '2 Häuser', ok: s => lv(s, 'house') >= 2 },
+  well: { text: '8 m tief graben', ok: s => depth(s) >= 8 },
+  tavern: { text: 'Lagerfeuer und 4 Häuser', ok: s => lv(s, 'campfire') >= 1 && lv(s, 'house') >= 4 },
+  beds: { text: 'Taverne', ok: s => lv(s, 'tavern') >= 1 },
+  lanterns: { text: 'Lagerfeuer Stufe 2', ok: s => lv(s, 'campfire') >= 2 },
+  stall: { text: 'erste Ebene geschafft', ok: s => (s.run?.layers || 0) >= 1 },
+  bakery: { text: 'Taverne und 6 Häuser', ok: s => lv(s, 'tavern') >= 1 && lv(s, 'house') >= 6 },
+  smithy: { text: '20 m tief graben', ok: s => depth(s) >= 20 },
+  storehouse: { text: '1000 Kugeln eingeworfen', ok: s => (s.totals.balls || 0) >= 1000 },
+  houselvl: { text: '8 Stockwerke', ok: s => lv(s, 'floors') >= 8 },
+  belltower: { text: '10 Häuser', ok: s => lv(s, 'house') >= 10 },
+  library: { text: 'ein Fundstück gefunden', ok: s => relics(s) >= 1 },
+  windmill: { text: 'Bäckerei und 12 Häuser', ok: s => lv(s, 'bakery') >= 1 && lv(s, 'house') >= 12 },
+  bank: { text: '40 m tief graben', ok: s => depth(s) >= 40 },
+  cardshop: { text: '10 Packs geöffnet', ok: s => (s.packsOpened || 0) >= 10 },
+  observatory: { text: 'einen Shiny-Krümel gesehen', ok: s => (s.totals.shinies || 0) >= 1 },
+};
+
+/** Darf dieses Upgrade/Gebäude schon gekauft werden? (ohne Bauplan-Regel immer ja; Gekauftes bleibt) */
+export function buildUnlocked(id: string, s: GameState): boolean {
+  const r = BUILD_REQ[id];
+  return !r || lv(s, id) > 0 || r.ok(s);
 }

@@ -14,6 +14,8 @@ import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialCh
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { glow } from './glow';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
+import { Aoe } from './aoe';
+import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
@@ -78,16 +80,6 @@ const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
 const SPARKLY_ORE = new Set(['coal', 'copper', 'iron', 'crystal', 'gold', 'emerald', 'stardust', 'shard']);
 const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flower_blue', 'rock', 'bush', 'shroom_red', 'reeds', 'clover_patch'];
-const CAVE_DECO: string[][] = [
-  ['roots', 'mushroom', 'crystal_small', 'bones', 'cobweb', 'puddle'],
-  ['roots', 'roots', 'vine', 'mushroom', 'cobweb', 'puddle', 'bones', 'rails', 'barrel_old', 'candle', 'lantern', 'beam', 'pickaxe'],
-  ['stalactite', 'gems_teal', 'crystal_small', 'minecart', 'rails', 'skull', 'glowworms', 'fossil_shell', 'web_spider', 'mushroom_big', 'lantern', 'puddle', 'bones'],
-  ['crystal_big', 'gems_pink', 'gems_teal', 'gold_vein', 'glowworms', 'stalactite', 'skull', 'fossil_shell', 'lantern', 'mushroom_big'],
-];
-const DECO_GLOW: Record<string, string> = {
-  lantern: '255,177,74', candle: '255,200,120', mushroom: '63,240,220', mushroom_big: '255,79,180', crystal_small: '189,107,255',
-  gems_teal: '63,240,220', gems_pink: '255,79,180', crystal_big: '150,200,255', glowworms: '196,255,248', gold_vein: '255,208,77',
-};
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -110,6 +102,10 @@ export class Game {
   banner: { text: string; sub: string; life: number; color: string } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
   px: PlinkoExtras = new PlinkoExtras(this);
+  /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
+  scenery: Scenery = new Scenery(this);
+  /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
+  aoe: Aoe = new Aoe(this);
 
   // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
   boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
@@ -127,6 +123,8 @@ export class Game {
   private dropQueue = 0;
   private dropEach = 0;
   private dropT = 0;
+  /** Kugel-Trichter: Zeit seit dem letzten automatischen Einwurf */
+  autoDropT = 0;
 
   private autoT = 0;
   private clearT = -1;
@@ -371,7 +369,7 @@ export class Game {
     }
   }
 
-  private exposed(): number[] {
+  exposed(): number[] {
     if (!this.exposedCache) {
       const f = this.field;
       this.exposedCache = [];
@@ -899,6 +897,7 @@ export class Game {
     this.hitter = k;
     this.hit(t, dmg);
     this.hitter = null;
+    this.aoe.onBite(t, dmg);
     this.voice(k, 'bite');
     this.maybeTorch(k);
     const x0 = f.x(t), y0 = f.y(t);
@@ -1058,6 +1057,7 @@ export class Game {
         this.hit(j, st.dmg * 6);
       }
     }
+    this.aoe.onBreak(i);
     if (f.alive === 0) this.fieldCleared();
   }
 
@@ -1117,7 +1117,9 @@ export class Game {
     const [x, y] = f.center(i);
     this.boom(x, y, 26, 1.5);
     const dmg = this.st.dmg * 20 + this.st.clickDmg;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
+    const r = this.st.aoe.bombR;
+    if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
   }
 
   private fieldCleared() {
@@ -1380,7 +1382,7 @@ export class Game {
     return true;
   }
 
-  private onScreen(wx: number, wy: number) {
+  onScreen(wx: number, wy: number) {
     const [sx, sy] = this.toScreen(wx, wy);
     return sx > -40 && sy > -40 && sx < this.viewW + 40 && sy < this.viewH + 40;
   }
@@ -1509,6 +1511,12 @@ export class Game {
     }
     this.clampCam();
 
+    // Kugel-Trichter: wirft gesammelte Kugeln von selbst ein (Early Game: nur per Knopf)
+    const every = this.st.plinko.autoDrop;
+    if (every > 0) {
+      this.autoDropT += dt;
+      if (this.autoDropT >= every) { this.autoDropT = 0; if (this.s.store.n > 0) this.dropAll(); }
+    } else this.autoDropT = 0;
     // Einwurf
     if (this.dropQueue > 0) {
       this.dropT += dt * this.st.dropRate;
@@ -1521,6 +1529,8 @@ export class Game {
 
     this.village.update(dt);
     this.heroes.update(dt, this.s, this.villageHalf);
+    this.scenery.update(dt);
+    this.aoe.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -1634,6 +1644,8 @@ export class Game {
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
+    this.scenery.renderFront(ctx);
+    this.aoe.render(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
 
     for (const k of this.krumel) {
@@ -1786,7 +1798,7 @@ export class Game {
     const cave = this.rockPattern(ctx, true);
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
-    this.renderCaveDeco(ctx);
+    this.scenery.renderBack(ctx);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -2101,7 +2113,7 @@ export class Game {
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
       else this.drawPropFallback(ctx, p.kind, p.x);
-      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40 - (p.tier ? 14 : 0), { alpha: 0.7 });
+      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
@@ -2114,7 +2126,7 @@ export class Game {
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
-      if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, -38);
+      if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, this.village.topAt(h.x) + 2);
       else if (rnd() < 0.02) this.float(h.x + 6, GROUND_Y - 30, 'z', '#b9a7e8', 6);
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
@@ -2206,43 +2218,6 @@ export class Game {
     ctx.fillRect(x - 1.5, y - 3, 1, 2); ctx.fillRect(x + 0.5, y - 3, 1, 2); ctx.fillRect(x - 1.5, y - 4, 3, 1);
   }
 
-  /** Kleine Deko an der Höhlenwand (Wurzeln, Pilze, Kristalle), fest je Zelle. */
-  private renderCaveDeco(ctx: CanvasRenderingContext2D) {
-    const f = this.field, t = this.time, own = hasSheet('cave_deco');
-    const own2 = own && hasAnim('cave_deco', 'lantern');
-    const lights: [number, number, string, number][] = [];
-    const [vx0, vy0] = this.toWorld(0, 0), [vx1, vy1] = this.toWorld(this.viewW, this.viewH);
-    for (let i = 0; i < f.hp.length; i++) {
-      if (f.hp[i] > 0) continue;
-      const h = ((i + f.depth0 * 131) * 2654435761) >>> 0;
-      if (h % 9 !== 0) continue;
-      const [x, y] = f.center(i);
-      if (x < vx0 - 16 || x > vx1 + 16 || y < vy0 - 16 || y > vy1 + 16) continue;
-      // Deko je Tiefe: oben Wurzeln und Grubenzeug, mittig Kristalle und Loren, tief Edelsteine und Goldadern
-      const depth = f.depth0 + f.y(i);
-      const kinds = !own2 ? CAVE_DECO[0] : CAVE_DECO[depth < 12 ? 1 : depth < 40 ? 2 : 3];
-      const kind = kinds[(h >>> 8) % kinds.length];
-      if (own && hasAnim('cave_deco', kind)) {
-        drawSprite(ctx, 'cave_deco', kind, t, x, y, { flip: (h & 16) > 0 && kind !== 'rails' });
-        const gl = DECO_GLOW[kind];
-        if (gl) lights.push([x + (kind === 'lantern' ? 0 : (h & 16) > 0 ? 1 : -1), y + (kind === 'lantern' ? 0 : 4), gl, (kind === 'lantern' || kind === 'candle' ? 14 : 9) + 2 * Math.sin(t * (kind === 'candle' ? 9 : 2) + i)]);
-        continue;
-      }
-      if (kind === 'mushroom') {
-        ctx.fillStyle = '#5a3a5a'; ctx.fillRect(x - 3, y + 5, 1, 3);
-        ctx.fillStyle = `rgba(255,120,220,${0.6 + 0.3 * Math.sin(t * 2 + i)})`; ctx.fillRect(x - 5, y + 3, 5, 2);
-      } else if (kind === 'crystal_small') {
-        ctx.fillStyle = `rgba(110,230,255,${0.5 + 0.3 * Math.sin(t * 3 + i)})`; ctx.fillRect(x + 3, y + 4, 2, 4); ctx.fillRect(x + 5, y + 6, 1, 2);
-      } else if (kind === 'roots') {
-        ctx.fillStyle = '#3a2a2a'; ctx.fillRect(x - 2, y - 8, 1, 6); ctx.fillRect(x - 1, y - 3, 1, 3); ctx.fillRect(x + 3, y - 8, 1, 4);
-      } else if (kind === 'bones') {
-        ctx.fillStyle = '#6a5a6a'; ctx.fillRect(x - 4, y + 6, 6, 1); ctx.fillRect(x - 4, y + 5, 1, 3); ctx.fillRect(x + 1, y + 5, 1, 3);
-      }
-    }
-    if (!lights.length) return;
-    for (const [gx, gy, col, r] of lights) if (this.inView(gx, gy, r)) glow(ctx, gx, gy, r, col, 0.45, 'lin');
-  }
-
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
   private blockAnim(i: number): string {
     const f = this.field;
@@ -2283,6 +2258,26 @@ export class Game {
     }
   }
 
+  /** Kugel-Trichter (Auto-Einwurf): Zahnräder drehen sich, Balken zeigt die Zeit bis zum nächsten Einwurf. */
+  private renderDropper(ctx: CanvasRenderingContext2D, ty: number) {
+    const every = this.st.plinko.autoDrop, t = this.time;
+    if (every <= 0) return;
+    const q = Math.min(1, this.autoDropT / every);
+    if (hasSheet('ball_dropper') && hasAnim('ball_dropper', 'idle')) {
+      drawSprite(ctx, 'ball_dropper', this.dropQueue > 0 && hasAnim('ball_dropper', 'drop') ? 'drop' : 'idle', t, 0, ty - 22);
+    } else {
+      for (const [gx, dir] of [[-30, 1], [30, -1]] as const) {
+        const a = t * 3 * dir;
+        ctx.fillStyle = '#8a7aa8';
+        for (let k = 0; k < 6; k++) { const qq = a + (k * Math.PI) / 3; ctx.fillRect(gx + Math.cos(qq) * 5 - 1, ty - 14 + Math.sin(qq) * 5 - 1, 2, 2); }
+        ctx.fillStyle = '#5c4f78'; ctx.fillRect(gx - 3, ty - 17, 6, 6);
+        ctx.fillStyle = '#ffd76a'; ctx.fillRect(gx - 1, ty - 15, 2, 2);
+      }
+    }
+    ctx.fillStyle = 'rgba(20,12,36,0.8)'; ctx.fillRect(-20, ty - 16, 40, 3);
+    ctx.fillStyle = q > 0.9 ? '#ffe08a' : '#7af0c8'; ctx.fillRect(-20, ty - 16, 40 * q, 3);
+  }
+
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     const L = this.boardLeft, R = this.boardRight;
@@ -2301,6 +2296,7 @@ export class Game {
     ctx.fill();
     ctx.fillStyle = this.dropQueue > 0 ? '#ffe08a' : '#5c4f78';
     ctx.fillRect(-20, ty + 5, 40, 2);
+    this.renderDropper(ctx, ty);
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;
       this.px.pegGlow(ctx, p, t);

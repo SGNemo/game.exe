@@ -1,8 +1,9 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
+import { AOE_UPGRADES } from './aoe';
 import { PLINKO_UPGRADES } from './plinko';
-import { VILLAGE_UPGRADES } from './village';
+import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 
@@ -46,6 +47,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
   { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
     effect: l => `${2 + l} Betten pro Haus` },
+  FLOOR_UPGRADE,
   { id: 'campfire', name: 'Lagerfeuer', group: 'Dorf', baseCost: 120, growth: 3, max: 8, unlockOre: 60,
     effect: l => l ? `nach dem Schlafen ${20 + 15 * l} s lang +50 % Tempo` : 'Krümel wärmen sich nach dem Schlafen auf' },
   { id: 'tavern', name: 'Taverne', group: 'Dorf', baseCost: 400, growth: 3.4, max: 10, unlockOre: 200,
@@ -99,8 +101,10 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${pct(0.003 + 0.01 * l)} Bomben-, ${pct(0.002 + 0.002 * l)} Laser-Blöcke` },
   { id: 'shardblk', name: 'Splitter-Blöcke', group: 'Feld', baseCost: 500, growth: 2.5, max: 5, unlockOre: 400,
     effect: l => `${pct(0.01 * l)} der Blöcke geben 2 Pack-Splitter` },
-  { id: 'field', name: 'Größeres Feld', group: 'Feld', baseCost: 400, growth: 3.2, max: 14, unlockOre: 250,
-    effect: l => `Feld ${40 + 4 * l} × ${24 + 2 * l} Blöcke` },
+  { id: 'field', name: 'Größeres Feld', group: 'Feld', baseCost: 400, growth: 2.7, max: 16, unlockOre: 250,
+    effect: l => `Feld ${40 + 6 * l} × ${24 + 3 * l} Blöcke` },
+  // Flächen-Schaden (Beben, Bröckeln, Sternschnuppen, Sprengmeister): siehe data/aoe.ts
+  ...AOE_UPGRADES,
   { id: 'store', name: 'Kugel-Speicher', group: 'Nagelbrett', baseCost: 120, growth: 2.2, max: 20, unlockOre: 40,
     effect: l => `speichert ${fmt(Math.round(60 * Math.pow(1.5, l)))} Kugeln` },
   { id: 'droprate', name: 'Schneller Einwurf', group: 'Nagelbrett', baseCost: 200, growth: 2.3, max: 10, unlockOre: 120,
@@ -190,7 +194,9 @@ export function nextCapDepth(u: UpgradeDef, lvl: number): number | null {
   return Math.max(0, lvl + 1 - FREE_LEVELS) * step;
 }
 export function capOf(s: GameState, u: UpgradeDef): number {
-  return levelCap(u, s.run.maxDepth);
+  const cap = levelCap(u, s.run.maxDepth);
+  // Stockwerke: höchstens MAX_FLOORS pro gebautem Haus
+  return u.id === 'floors' ? Math.min(cap, MAX_FLOORS * (s.upgrades.house || 0)) : cap;
 }
 
 /** Kosten-Faktor für alle Erz-Upgrades (Kern-Rabatt). */
@@ -218,7 +224,7 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 
 /** Sichtbar in der Upgrade-Leiste? */
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
-  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0);
+  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s);
 }
 
 /** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */
