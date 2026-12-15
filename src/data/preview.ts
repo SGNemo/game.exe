@@ -42,7 +42,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   gamble: byDepth(32),
   expedition: byDepth(36),
   rubbel: byDepth(38),
-  offline: s => ({ text: `nach 30 Minuten Spielzeit · noch ${Math.max(1, Math.ceil((1800 - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / 1800) }),
+  offline: s => ({ text: `nach 30 min Spielzeit · noch ${Math.max(1, Math.ceil((1800 - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / 1800) }),
   ultra: byDepth(40),
   doppelt: byDepth(60),
 };

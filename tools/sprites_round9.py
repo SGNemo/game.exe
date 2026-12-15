@@ -673,32 +673,177 @@ def sym(name):
     return g
 
 
+SY = 24   # Frame der Rubbel-Symbole (Felder im Spiel sind 32x32)
+
+
+def center24(g, dy=0):
+    img = blank(SY, SY)
+    img.alpha_composite(g, ((SY - g.width) // 2, (SY - g.height) // 2 + dy))
+    return img
+
+
 def scratch_symbol(name):
-    S = 14
-    img = blank(S, S)
     g = sym(name)
-    sc = 1
-    if sc > 1:
-        g = g.resize((g.width * sc, g.height * sc), Image.NEAREST)
     if name != "niete":
         g = halo(g, {"kleeblatt": "moss_hi", "herz": "pink_hi", "sieben": "deny_hi", "diamant": "teal_hi",
                      "pack": "violet_hi", "kugel": "sky_hi", "gem": "pink_hi"}.get(name, "gold_hi"), .6, 1)
-    img.alpha_composite(g, ((S - g.width) // 2, (S - g.height) // 2))
+    return center24(g)
+
+
+def sheet_frame(sheets, name, anim, i=0):
+    img, fw, fh, anims = sheets[name]
+    f = anims[anim]["frames"][i]
+    return img.crop((f * fw, 0, f * fw + fw, fh))
+
+
+def ore_pile(sheets, kinds, f=0):
+    """Erz-Häufchen aus den 8x8-Erz-Bildern des Spiels."""
+    img = blank(SY, SY)
+    n = len(kinds)
+    rows = [[], [], []]
+    for i, k in enumerate(kinds):
+        rows[0 if i >= n - 1 else 1 if i >= n - 3 else 2].append(k)
+    y = SY - 9
+    for r in (rows[2], rows[1], rows[0]):
+        x0 = (SY - len(r) * 6 - 2) // 2
+        for j, k in enumerate(r):
+            img.alpha_composite(sheet_frame(sheets, "ore", k), (x0 + j * 6, y))
+        y -= 5
+    if f:
+        sx, sy = [(6, 8), (15, 6), (18, 12), (9, 13)][f % 4]
+        star4(img, sx, sy, 2, C("white", 230), C("white"))
+    return img
+
+
+def sym_ball():
+    img = blank(SY, SY)
+    disc(img, 12, 12, 8, "sky_lo")
+    disc(img, 11.5, 11.5, 7, "sky")
+    disc(img, 10, 10, 4, "sky_hi")
+    put(img, [(8, 8), (9, 8), (8, 9)], "white")
+    outline(img)
+    return halo(img.crop(img.getbbox()), "sky_hi", .6, 1)
+
+
+def sym_shard():
+    m = R8Mask()
+    m.poly([(12, 2), (17, 9), (15, 21), (9, 21), (7, 9)], "p")
+    img = blank(SY, SY)
+    for (x, y) in m:
+        img.putpixel((x, y), C("pink"))
+    for y in range(3, 21):   # Facetten
+        px(img, 12, y, "pink_hi" if y < 12 else "pink_lo")
+    for (x, y) in m:
+        if x < 10 and y < 14:
+            img.putpixel((x, y), C("pink_hi"))
+        if x > 14:
+            img.putpixel((x, y), C("pink_lo"))
+    put(img, [(11, 5), (11, 6), (10, 8)], "white")
+    outline(img)
+    return halo(img.crop(img.getbbox()), "pink_hi", .7, 1)
+
+
+class R8Mask(set):
+    def poly(self, pts, c):
+        ys = [p[1] for p in pts]
+        for y in range(int(min(ys)), int(max(ys)) + 1):
+            xs = []
+            for i in range(len(pts)):
+                (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % len(pts)]
+                if (y1 <= y + .5 < y2) or (y2 <= y + .5 < y1):
+                    xs.append(x1 + (y + .5 - y1) * (x2 - x1) / (y2 - y1))
+            xs.sort()
+            for a, b in zip(xs[::2], xs[1::2]):
+                for x in range(int(round(a)), int(round(b))):
+                    self.add((x, y))
+
+
+def sym_key(sheets):
+    g = sheet_frame(sheets, "slot_symbols", "key")
+    g = g.crop(g.getbbox())
+    return halo(g, "gold_hi", .7, 1)
+
+
+def sym_tools(f=0):
+    img = blank(SY, SY)
+    # Stiel diagonal
+    for i in range(14):
+        x, y = 6 + i, 19 - i
+        px(img, x, y, "wood"); px(img, x + 1, y, "wood_lo")
+    # Kopf der Spitzhacke
+    head = [(5, 5), (6, 4), (7, 4), (8, 4), (9, 4), (10, 5), (11, 5), (12, 6), (13, 6), (14, 7), (15, 7), (16, 8),
+            (17, 9), (18, 10), (19, 11), (19, 12)]
+    for (x, y) in head:
+        px(img, x - 1, y + 1, "metal"); px(img, x - 1, y + 2, "metal_lo")
+        px(img, x - 1, y, "metal_hi")
+    outline(img)
+    for k, (sx, sy) in enumerate(((4, 3), (20, 9), (3, 9), (21, 3))):
+        if (k + f) % 2 == 0:
+            star4(img, sx, sy, 2 if k % 2 == f % 2 else 1, C("torch_hi"), C("white"))
+    return img
+
+
+def sym_pack():
+    W, H = 14, 19
+    img = blank(W, H)
+    rect(img, 0, 2, W - 1, H - 1, OUT)
+    rect(img, 1, 3, W - 2, H - 2, C("violet"))
+    rect(img, 1, 3, 1, H - 2, C("violet_hi")); rect(img, W - 2, 3, W - 2, H - 2, C("violet_lo"))
+    for x in range(0, W):   # Reißkante oben (Zacken)
+        y = 1 + (x % 2)
+        px(img, x, y, "outline")
+        if 0 < x < W - 1:
+            px(img, x, y + 1, "violet_hi")
+    rect(img, 1, 8, W - 2, 11, C("gold")); rect(img, 1, 8, W - 2, 8, C("gold_hi")); rect(img, 1, 11, W - 2, 11, C("gold_lo"))
+    star4(img, W // 2, 15, 1, C("gold_hi"), C("white"))
+    return halo(img, "violet_hi", .6, 1)
+
+
+SEVEN = ["kkkkkkk", "krrrrrk", "krRRrrk", "kkkkrrk", "...krrk", "..krrk.", "..krrk.", ".krrk..", ".krrk..", ".kkkk.."]
+
+
+def sym_jackpot(f=0):
+    img = blank(SY, SY)
+    g = grid(SEVEN, {"k": OUT, "r": C("deny"), "R": C("deny_hi")})
+    for i in range(3):
+        img.alpha_composite(g, (1 + i * 7 + (0 if i < 2 else 0), 9 - (2 if i == 1 else 0)))
+    crown = grid(["k..k..k", "kyky kyk".replace(" ", "y"), "kyyyyyk", "kkkkkkk"], {"k": OUT, "y": C("gold")})
+    img.alpha_composite(crown, (SY // 2 - 3, 2))
+    for i in range(SY):   # Goldleiste unten
+        if 1 <= i <= SY - 2:
+            px(img, i, 20, "gold" if (i + f) % 3 else "gold_hi"); px(img, i, 21, "gold_lo")
+    spots = [(2, 4), (21, 5), (3, 19), (20, 18)]
+    sx, sy = spots[f % 4]
+    star4(img, sx, sy, 2, C("gold_hi"), C("white"))
     return img
 
 
 def win_ring(f):
-    S = 14
+    S = SY
     img = blank(S, S)
     per = [(x, 0) for x in range(S)] + [(S - 1, y) for y in range(1, S)] + [(x, S - 1) for x in range(S - 2, -1, -1)] \
         + [(0, y) for y in range(S - 2, 0, -1)]
     for i, (x, y) in enumerate(per):
-        if (i + f * 2) % 6 < 3:
+        if (i + f * 3) % 8 < 4:
             px(img, x, y, "gold_hi")
         else:
             px(img, x, y, "gold_lo", 200)
     for (x, y) in ((0, 0), (S - 1, 0), (0, S - 1), (S - 1, S - 1)):
         star4(img, x, y, 1 + f % 2, C("white"), C("white"))
+    return img
+
+
+def ticket_icon():
+    """Kleines Rubbellos (16x16) für den HUD-Knopf."""
+    img = blank(16, 16)
+    rect(img, 0, 3, 15, 12, OUT)
+    rect(img, 1, 4, 14, 11, C("gold"))
+    rect(img, 1, 4, 14, 4, C("gold_hi")); rect(img, 1, 11, 14, 11, C("gold_lo"))
+    for y in (6, 8, 10):
+        px(img, 0, y, "gold_lo")
+    rect(img, 3, 6, 7, 9, C("#c8cce0")); rect(img, 9, 6, 12, 9, C("#c8cce0"))
+    put(img, [(4, 7), (5, 8), (10, 7), (11, 7)], C("#7a80a0"))   # Kratzspuren
+    star4(img, 13, 2, 2, C("gold_hi"), C("white"))
     return img
 
 
@@ -731,14 +876,33 @@ def add_scratch(sheets):
         fr.append(ticket(k))
     an["holo"] = (range(len(fr), len(fr) + 6), 8)
     fr += [ticket("holo", f) for f in range(6)]
+    ic = blank(64, 40)
+    ic.alpha_composite(ticket_icon(), (24, 12))
+    an["icon"] = ([len(fr)], 1)   # 16x16 mittig im 64x40-Frame; einzeln: Sheet scratch_icon
+    fr.append(ic)
     sheets["scratch_ticket"] = sheet(fr, 64, 40, an)
     sheets["scratch_cover"] = sheet([scratch_cover(v) for v in range(3)] + [scratch_cover(v, True) for v in range(3)], 14, 14,
                                     {"cover": ([0, 1, 2], 0), "cover_gold": ([3, 4, 5], 0)})
-    names = list(SYMS)
-    fr = [scratch_symbol(n) for n in names] + [win_ring(f) for f in range(4)]
-    an = {n: ([i], 1) for i, n in enumerate(names)}
-    an["win"] = (range(len(names), len(names) + 4), 8)
-    sheets["scratch_symbols"] = sheet(fr, 14, 14, an)
+    fr, an = [], {}
+
+    def add(name, imgs, fps=1):
+        an[name] = (range(len(fr), len(fr) + len(imgs)), fps)
+        fr.extend(imgs)
+    # Bestellung Rubbellos-Thread (Felder 32x32): ore, orebig, ball, shard, key, tools, pack, jackpot
+    add("ore", [ore_pile(sheets, ["copper", "coal", "iron"])])
+    add("orebig", [ore_pile(sheets, ["gold", "crystal", "gold", "gold", "emerald", "gold"], f) for f in range(4)], 6)
+    add("ball", [center24(sym_ball())])
+    add("shard", [center24(sym_shard())])
+    add("key", [center24(sym_key(sheets))])
+    add("tools", [sym_tools(f) for f in range(2)], 4)
+    add("pack", [center24(sym_pack())])
+    add("jackpot", [sym_jackpot(f) for f in range(4)], 6)
+    for n in SYMS:   # weitere Symbole
+        if n not in an:
+            add(n, [scratch_symbol(n)])
+    add("win", [win_ring(f) for f in range(4)], 8)
+    sheets["scratch_symbols"] = sheet(fr, SY, SY, an)
+    sheets["scratch_icon"] = sheet([ticket_icon()], 16, 16, {"icon": ([0], 1)})
     sheets["scratch_fx"] = sheet(scratch_fx(), 8, 8, {"dust": (range(4), 12)})
     sheets["scratch_coin"] = sheet([scratch_coin(0), scratch_coin(-1), scratch_coin(1)], 12, 12,
                                    {"idle": ([0], 1), "scratch": ([1, 0, 2, 0], 12)})

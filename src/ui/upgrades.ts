@@ -3,6 +3,7 @@
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
 import { nextTierLevel, roman, shopLevel, tierIndex } from '../data/shop';
+import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { sfx } from '../sfx';
 import { sparks, tag } from './juice';
 import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
@@ -64,7 +65,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -312,7 +313,16 @@ export class UpgradePanel {
       const nb = document.createElement('span');
       nb.className = 'nb';
       nb.textContent = t > 1 ? 'NEUE STUFE' : 'NEU';
+      // Grafik Runde 7: Stufen-Schild (II Silber, III Gold …) vor dem Text, umlaufender Goldglanz übers Icon
+      if (t > 1 && hasAnim('tier_badge', roman(t))) { const b = spriteCanvas('tier_badge', roman(t), 3); b.className = 'tb'; nb.prepend(b); }
       nm.appendChild(nb);
+      if (t > 1 && hasAnim('tier_glow', 'glow')) {
+        const g = document.createElement('canvas');
+        g.width = g.height = 24;
+        g.className = 'tglow';
+        el.insertBefore(g, el.firstChild!.nextSibling);
+        row.glow = g;
+      }
       el.classList.add('fresh');
       el.classList.toggle('tierup', t > 1);
       row.nb = nb;
@@ -328,6 +338,8 @@ export class UpgradePanel {
     r.el.classList.remove('fresh', 'tierup');
     r.nb?.remove();
     r.nb = undefined;
+    r.glow?.remove();
+    r.glow = undefined;
   }
 
   private affordable(def: UpgradeDef) {
@@ -375,7 +387,9 @@ export class UpgradePanel {
       if (c.n.textContent !== t) c.n.textContent = t;
       c.el.classList.toggle('has', k > 0);
     }
+    const now = performance.now() / 1000;
     for (const r of this.rows) {
+      if (r.glow) { const x = r.glow.getContext('2d')!; x.clearRect(0, 0, 24, 24); x.imageSmoothingEnabled = false; drawSprite(x, 'tier_glow', 'glow', now, 12, 12, { scale: 1 }); }
       const lvl = s.upgrades[r.def.id] || 0;
       const max = hardMax(s, r.def);
       const atMax = lvl >= max;

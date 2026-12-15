@@ -1,6 +1,6 @@
 // Runde 7: Rubbellose (Bühne zum Freirubbeln mit der Maus) und das Fenster "Doppelt oder nichts".
 // Logik: src/world/luck.ts, Regeln/Zahlen: src/data/luck.ts.
-import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { drawSprite, hasAnim, hasSheet, sheetFrame } from '../assets';
 import { DON_CHANCE, DON_MAX_STEPS, DON_TIMEOUT, SYM_NAME, type TicketSym } from '../data/luck';
 import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
@@ -20,8 +20,10 @@ const SLOT_SYM: Record<TicketSym, string> = { ore: 'ore', orebig: 'ore', ball: '
 const SCRATCH_SYM: Partial<Record<TicketSym, string>> = { ore: 'muenze', orebig: 'diamant', ball: 'kugel', shard: 'gem', tools: 'kleeblatt', pack: 'pack', jackpot: 'krone' };
 
 function drawSym(ctx: CanvasRenderingContext2D, sym: TicketSym, cx: number, cy: number, t: number) {
+  // eigene 24×24-Bilder (Grafik-Thread, Runde 7); ältere 14×14-Fassung über SCRATCH_SYM
+  if (hasAnim('scratch_symbols', sym)) { drawSprite(ctx, 'scratch_symbols', sym, t, cx, cy, { scale: symScale() }); return; }
   const a = SCRATCH_SYM[sym];
-  if (a && hasAnim('scratch_symbols', a)) { drawSprite(ctx, 'scratch_symbols', a, t, cx, cy, { scale: 2 }); return; }
+  if (a && hasAnim('scratch_symbols', a)) { drawSprite(ctx, 'scratch_symbols', a, t, cx, cy, { scale: symScale() }); return; }
   if (sym === 'pack' && hasSheet('pack')) { drawSprite(ctx, 'pack', 'closed', t, cx, cy, { scale: 0.5 }); return; }
   if (hasSheet('slot_symbols')) {
     if (sym === 'orebig') {
@@ -39,6 +41,8 @@ function drawSym(ctx: CanvasRenderingContext2D, sym: TicketSym, cx: number, cy: 
   ctx.textBaseline = 'middle';
   ctx.fillText(sym === 'jackpot' ? '777' : sym.slice(0, 3).toUpperCase(), cx, cy);
 }
+/** 24er-Bilder einfach, 14er doppelt. */
+const symScale = () => (sheetFrame('scratch_symbols') >= 20 ? 1 : 2);
 const cellXY = (i: number): [number, number] => [PAD + (i % 3) * (CELL + GAP), PAD + Math.floor(i / 3) * (CELL + GAP)];
 
 function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: TicketSym | null, t: number) {
@@ -59,7 +63,7 @@ function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: Ticket
     ctx.fillStyle = hit ? '#3a1e10' : '#1a1026';
     ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
     drawSym(ctx, sym, x + CELL / 2, y + CELL / 2, t);
-    if (hit && hasAnim('scratch_symbols', 'win')) drawSprite(ctx, 'scratch_symbols', 'win', t, x + CELL / 2, y + CELL / 2, { scale: 2 });
+    if (hit && hasAnim('scratch_symbols', 'win')) drawSprite(ctx, 'scratch_symbols', 'win', t, x + CELL / 2, y + CELL / 2, { scale: symScale() });
   });
 }
 

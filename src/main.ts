@@ -231,7 +231,7 @@ async function start() {
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
-  $('ico-rubbel').appendChild(hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
+  $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
   $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 

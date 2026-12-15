@@ -333,6 +333,10 @@ export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha
 export function hasAnim(name: string, anim: string): boolean {
   return !!sheets[name]?.animations[anim];
 }
+/** Breite eines Frames (0, wenn das Sheet fehlt). */
+export function sheetFrame(name: string): number {
+  return sheets[name]?.frameW ?? 0;
+}
 export function hasSheet(name: string): boolean {
   return !!sheets[name]?.custom;
 }
