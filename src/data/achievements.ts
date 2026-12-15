@@ -10,6 +10,7 @@ import { krumelLevel } from './rewards';
 import { fmt } from '../format';
 import { shinyCards, shinySets, totalStars } from './fusion';
 import { albumTotal } from './zones';
+import { STORIES } from './stories';
 
 export type AchCat = 'abbau' | 'tiefe' | 'kruemel' | 'plinko' | 'glueck' | 'packs' | 'dorf' | 'monster' | 'kern' | 'spieler' | 'geheim';
 
@@ -158,6 +159,10 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('shinyset', 'packs', ['Glänzendes Set', 'Glanz-Kollektion'], g => `Mach ${g} Karten-Set${g > 1 ? 's' : ''} ganz zu Shinys`, c => shinySets(c.s.fused), [1, 4], { minTier: 2 }),
   ...series('sticker', 'abbau', ['Sticker-Fan', 'Klebe-Profi', 'Sticker-Sammler', 'Album-Held'], g => `Sammle ${g} Sticker im Erz-Album`, c => albumTotal(c.s.zoneOre, c.s.zoneGiga).have, [3, 12, 30, 48]),
   ...series('pages', 'abbau', ['Seite voll!', 'Halbes Album', 'Album komplett'], g => `Fülle ${g} Seite${g > 1 ? 'n' : ''} im Erz-Album`, c => albumTotal(c.s.zoneOre, c.s.zoneGiga).pages, [1, 3, 6], { minTier: 1 }),
+  // Runde 8: Höhlen-Geschichten und Wetter
+  ...series('story', 'abbau', ['Es war einmal …', 'Geschichten-Erzähler', 'Höhlen-Chronist', 'Sagen-Sammler'], g => `Erlebe ${g} Höhlen-Geschichte${g > 1 ? 'n' : ''} bis zur Truhe`, c => Object.values(c.s.stories || {}).reduce((a, b) => a + b, 0), [1, 10, 40, 100]),
+  ...series('storyall', 'abbau', ['Neue Kapitel', 'Alle Geschichten'], g => `Erlebe ${g} verschiedene Höhlen-Geschichten`, c => count(c.s.stories || {}), [3, STORIES.length], { minTier: 1 }),
+  ...series('stardust', 'dorf', ['Sternenfänger', 'Wunschkind', 'Sternenhüter'], g => `Klicke ${g}× auf Sternenstaub im Dorf`, c => c.s.wx?.stars || 0, [1, 15, 60]),
   ...series('relics', 'packs', ['Schatzsucher', 'Museum', 'Alle Schätze'], g => `Finde ${g} verschiedene Fundstücke`, c => count(c.s.relics), [1, 6, RELICS.length], { minTier: 1 }),
 
   // ---- Dorf ----
