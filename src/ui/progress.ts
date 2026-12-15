@@ -71,7 +71,8 @@ export function openKernMenu(game: Game): HTMLElement {
       <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}<small>${esc(autoLevelText(a, l))}</small></span>${up}</label>`;
   };
   const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · Stufen mit Kernsplittern ausbauen</span></h3>
-    <div class="autolist">${owned.map(autoRow).join('')}</div>` : '';
+    <div class="autolist">${owned.map(autoRow).join('')}</div>
+    <p style="color:var(--dim)">Die übrigen Automatiken gibt es im Laden (Reiter „Automatik“) für einen Lauf zu kaufen.</p>` : '';
   const p = openModal(`
     <h2 style="color:#ff9a5a">Kernbruch</h2>
     <p>${can

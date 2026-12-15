@@ -107,6 +107,15 @@ Wunsch der Person: „Ruhmeshalle gefällt mir gut, ausbauen/verschönern.“
 - Kernbruch-Rückblick: Ehrungs-Szene (alle in diesem Lauf Geehrten verbeugen sich auf Sockeln, Konfetti; `honoredInRun`) und Vergleich mit dem Vorlauf (▲/▼ unter jeder Kachel).
 - Ideen dazu: Krümel auch außerhalb der Halle umbenennen (Klick auf Krümel); Rückblick als Bild speichern; Halle innen begehbar (eigene Szene mit laufenden Besuchern); Ehren-Fest im Dorf bei 10/25/50 Einträgen; Gedenktafel für Krümel, die ein Monster erwischt hat (Friedhof ↔ Halle); Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele; Porträt-Hintergrund nach Lieblings-Erz.
 
+## Runde 9: Automatik Stück für Stück freischalten (fertig, v0.9.0)
+
+Wunsch der Person: „Automatisierungs-Upgrades Stück für Stück freischalten, generelles Upgrade 0/1 fürs Automatisieren und dann Verbesserungen, beides anders markiert als normale Upgrades.“
+- Eigener Reiter „Automatik“ (türkis, Zahnrad) mit den Gruppen `Automatik` (Schalter, max 1, Schild „⚙ AUTO“, gekauft = AN/AUS-Knopf über `s.autoOff`) und `Automatik-Ausbau` (gedeckelte Verbesserungen, Schild „⚙ AUSBAU“). Code: `src/data/autoshop.ts` (`AUTO_UPGRADES`, `AUTO_SWITCH`), Sichtbarkeit `autoVisible` in `data/upgrades.ts` (Felder `needUnlock`, `needUp`, `needAnyAuto`, `autoOf`), Laden-Level in `data/shop.ts`.
+- Schalter: Kugel-Trichter (Lv 7), Krümel-Werber (9), Brett-Meister (10), Pack-Bote (11), Bautrupp (12), Feld-Planer (13), Monster-Wache (14), Verwalter (15). Ausbau: Trichter-Takt (5 Stufen, Kosten wie früher Trichter 2–6), Flinke Helfer (Takt ×0,88 je Stufe, max 4).
+- Integration ohne Doppel: Die Kernbruch-Automatiken bleiben dauerhaft (`autoPermanent`); ihr Schalter verschwindet dann. Im Laden gekaufte laufen nur in diesem Lauf (`autoBought`, Stufe 1, Kern-Stufen Lehrling–Großmeister nur für dauerhafte). `automationsActive` statt `automationsOwned` in `game.automate`. Kern-Gärtner gibt es nur dauerhaft.
+- Trichter: alte Stufen 2–6 werden beim Laden in `trichter_takt` umgezogen (`state.ts`). Abschalten über `s.autoOff.trichter`.
+- Ideen dazu: Budget-Regler je Automatik (nur bis x % des Erzes), „Kluge Automatik“ (bestes Preis-Leistung statt billigstes), Rubbel-Automatik, Automatik-Werkstatt im Dorf mit kleinen Zahnrad-Krümeln, eigenes Sprite-Icon `ui_icons/gear`.
+
 ## Runde 9: Hauptmenü und Pack-Fenster (fertig, v0.9.0)
 
 - Hauptmenü (Wunsch der Person: „aktuell startet das Spiel direkt“): `src/ui/menu.ts` + `menu.css`. `main.ts` wartet nach `loadAssets()` auf `showMainMenu(save)` und startet erst dann. Szene im eigenen Canvas (Pixel-Größe ≈ 270 Szenen-Pixel hoch): Sterne, Sternschnuppe, Mond, Wolken, Berge und Dorf-Hügel in Parallaxe, Dorfplatz mit Häusern, Laterne, Lagerfeuer, schlafendem Krümel, spazierenden Krümeln, Glühwürmchen; darunter der aufgeschnittene Würfel mit drei grabenden Krümeln (Block bricht, Funken, wächst nach). Mit Ruhmeshalle-Einträgen steht die Ruhmeshalle am Dorfrand.

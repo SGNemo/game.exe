@@ -7,7 +7,7 @@ import type { UpgradeDef } from '../data/upgrades';
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
   | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot'
-  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup';
+  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup' | 'gear';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -22,7 +22,7 @@ const BY_ID: Record<string, IconKind> = {
   veins: 'ore', oreveins: 'ore', newore: 'ore',
   coinblk: 'block', goldblk: 'block', bombblk: 'block', shardblk: 'block',
   field: 'field', boardrows: 'field',
-  beben: 'aoe', broeckeln: 'aoe', meteor: 'aoe', sprengmeister: 'block', trichter: 'drop',
+  beben: 'aoe', broeckeln: 'aoe', meteor: 'aoe', sprengmeister: 'block', trichter: 'drop', trichter_takt: 'drop', au_packs: 'pack', au_dorf: 'building', au_kruemel: 'krumel', au_brett: 'peg', au_feld: 'field', au_wache: 'monster', au_verwalter: 'offline', auto_takt: 'speed',
   fackelhell: 'light', lanterns: 'light',
   store: 'store', taschen: 'store',
   extraball: 'ball', giantball: 'ball', rainbowball: 'ball', luckyball: 'ball',
@@ -37,6 +37,7 @@ const BY_ID: Record<string, IconKind> = {
 };
 const BY_GROUP: Record<string, IconKind> = {
   'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
+  Automatik: 'gear', 'Automatik-Ausbau': 'gear',
   Bauen: 'wood', Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'friedhof', Powerups: 'powerup', Tiergarten: 'luck', Expedition: 'bridge',
 };
 /** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
@@ -80,6 +81,7 @@ const MAPS: Partial<Record<IconKind, string[]>> = {
   trampoline: ['........', '...y....', '..yyy...', '...y....', 'GGGGGGGG', 'b.GGGG.b', 'b......b', 'b......b'],
   mark: ['.r......', '.rrrr...', '.rrrrrr.', '.rrrr...', '.r......', '.r......', '.r......', 'kkk.....'],
   axe: ['..ss....', '.ssss...', '.sssB...', '..s.B...', '....B...', '.....B..', '......B.', '.......B'],
+  gear: ['.c.cc.c.', '..cccc..', 'cccwwccc', '.cw..wc.', '.cw..wc.', 'cccwwccc', '..cccc..', '.c.cc.c.'],
   gamble: ['wwwwwwww', 'wkwwwwkw', 'wwwwwwww', 'wwwkkwww', 'wwwkkwww', 'wwwwwwww', 'wkwwwwkw', 'wwwwwwww'],
 };
 

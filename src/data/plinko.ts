@@ -4,13 +4,12 @@ import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
 import { losChance, losCooldown } from './luck';
+import { autoDropEvery } from './autoshop';
 
 const x = (v: number) => '×' + fmt(v);
 
 export const PLINKO_UPGRADES: UpgradeDef[] = [
-  // Auto-Einwurf: im Early Game wirft man per Knopf ein, danach übernimmt der Trichter
-  { id: 'trichter', name: 'Kugel-Trichter', group: 'Nagelbrett', baseCost: 180, growth: 2.6, max: 6, unlockOre: 100, depthStep: 6,
-    effect: l => l ? `wirft gesammelte Kugeln alle ${fmt(autoDropEvery(l))} s von selbst ein` : 'wirft gesammelte Kugeln von selbst ein' },
+  // Auto-Einwurf (Kugel-Trichter): seit Runde 9 im Automatik-Reiter, siehe data/autoshop.ts
   // Kugel-Quelle: passive Kugeln, die von selbst ins Brett rollen (auch wenn gerade nichts abgebaut wird)
   { id: 'quelle', name: 'Kugel-Quelle', group: 'Nagelbrett', baseCost: 40, growth: 2.3, max: 12, unlockOre: 30, depthStep: 6,
     effect: l => `alle ${fmt(springEvery(l))} s rollt eine Gratis-Kugel ins Brett` },
@@ -82,7 +81,7 @@ export function computePlinkoStats(s: GameState): PlinkoStats {
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
     jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
     slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), losfach: L('losfach'),
-    autoDrop: L('trichter') ? autoDropEvery(L('trichter')) : 0,
+    autoDrop: L('trichter') && !s.autoOff?.trichter ? autoDropEvery(1 + L('trichter_takt')) : 0,
     springEvery: springEvery(L('quelle')),
     springValue: springValue(L('quellgold')),
   };
@@ -106,7 +105,7 @@ export const SPRING_STALL_BOOST = 4;
 export const BALL_BUNDLE = 3;
 
 /** Kugel-Trichter: Abstand zwischen zwei automatischen Einwürfen. */
-export const autoDropEvery = (l: number) => [0, 15, 9, 6, 4, 2.5, 1.5][Math.min(6, l)];
+export { autoDropEvery };
 
 // ---------------- Glücksautomat ----------------
 export type Sym = 'ore' | 'ball' | 'shard' | 'clover' | 'star' | 'seven';

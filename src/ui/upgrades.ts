@@ -11,7 +11,7 @@ import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
 
-export type Tab = 'krumel' | 'special' | 'feld' | 'bau' | 'kampf' | 'village' | 'board';
+export type Tab = 'krumel' | 'special' | 'feld' | 'bau' | 'kampf' | 'village' | 'board' | 'auto';
 /** Kamera-Bereiche (Dorf oben, Feld in der Mitte, Plinko unten) und welche Reiter dazu gehören. */
 export type Area = 'village' | 'field' | 'board';
 // Runde 5: mehr, kleinere Reiter statt drei langer Listen (weniger Scrollen). Ein Reiter erscheint erst,
@@ -24,6 +24,8 @@ const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string
   { id: 'kampf', label: 'Kampf', icon: 'monster', area: 'field', groups: ['Monster', 'Friedhof'] },
   { id: 'village', label: 'Dorf', icon: 'house', area: 'village', groups: ['Dorf', 'Packs', 'Tiergarten', 'Offline'] },
   { id: 'board', label: 'Plinko', icon: 'peg', area: 'board', groups: ['Nagelbrett', 'Glücksspiel'] },
+  // Runde 9: Automatik bekommt einen eigenen Reiter (türkis, Zahnrad), damit man sie nicht mit normalen Upgrades verwechselt
+  { id: 'auto', label: 'Auto', icon: 'gear', area: 'field', groups: ['Automatik', 'Automatik-Ausbau'] },
 ];
 /** Anzeigename und Icon je Kategorie */
 const CATS: Record<string, { label: string; icon: IconKind }> = {
@@ -43,6 +45,8 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Monster: { label: 'Monster', icon: 'monster' },
   Friedhof: { label: 'Friedhof', icon: 'friedhof' },
   Tiergarten: { label: 'Tiergarten', icon: 'luck' },
+  Automatik: { label: 'Automatik · an/aus', icon: 'gear' },
+  'Automatik-Ausbau': { label: 'Automatik-Ausbau', icon: 'gear' },
 };
 const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'feld';
 /** Reihenfolge der Gruppen: wie in TABS, unbekannte Gruppen hinten. */
@@ -114,6 +118,7 @@ export class UpgradePanel {
       const dot = document.createElement('i');
       dot.className = 'dot';
       b.appendChild(dot);
+      if (t.id === 'auto') b.classList.add('tab-auto');
       b.addEventListener('click', () => this.setTab(t.id));
       bar.appendChild(b);
       this.tabEls.set(t.id, b);
@@ -198,6 +203,7 @@ export class UpgradePanel {
       for (const d of list) {
         const st = this.state(d);
         if (st.can) this.sticky.add(d.id);
+        if (d.autoOf && st.lvl > 0) { rows.push(d); continue; } // gekaufter Schalter bleibt stehen (an/aus)
         if (st.atMax) { maxed++; if (showMax) rows.push(d); continue; }
         if (st.lvl > 0 || st.can || this.sticky.has(d.id) || this.isFresh(d)) rows.push(d);
         else rest.push({ d, cost: st.one });
@@ -303,6 +309,15 @@ export class UpgradePanel {
     const ef = document.createElement('span');
     ef.className = 'ef';
     el.append(nm, ct, ef);
+    // Runde 9: Automatik anders markiert: Schalter (0/1) mit „AUTO“-Schild, Ausbau mit „AUSBAU“-Schild
+    if (def.group === 'Automatik' || def.group === 'Automatik-Ausbau') {
+      const sw = def.group === 'Automatik';
+      el.classList.add(sw ? 'auto-sw' : 'auto-up');
+      const ab = document.createElement('span');
+      ab.className = 'ab';
+      ab.textContent = sw ? '⚙ AUTO' : '⚙ AUSBAU';
+      nm.insertBefore(ab, lv);
+    }
     if (!initial && !this.shown.has(def.id)) el.classList.add('new');
     this.shown.add(def.id);
     el.addEventListener('click', () => this.buy(def));
@@ -349,6 +364,14 @@ export class UpgradePanel {
   private buy(def: UpgradeDef) {
     const s = this.game.s;
     const lvl = s.upgrades[def.id] || 0;
+    // Runde 9: gekaufter Automatik-Schalter: Klick schaltet an/aus
+    if (def.autoOf && lvl > 0) {
+      if (s.autoOff[def.autoOf]) delete s.autoOff[def.autoOf]; else s.autoOff[def.autoOf] = 1;
+      this.game.refreshStats();
+      sfx('coin', s.autoOff[def.autoOf] ? 0.6 : 1.1);
+      this.update();
+      return;
+    }
     const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
     if (n === 0 || cost > s.ore) return;
     s.ore -= cost;
@@ -358,6 +381,7 @@ export class UpgradePanel {
     const row = this.rows.find(r => r.def.id === def.id);
     if (row) {
       this.clearFresh(row);
+      if (def.autoOf) { sparks(row.el, 22, ['#5ae0d0', '#b8fff4', '#ffffff', '#ffd04d']); tag(row.el.querySelector('.ct'), 'AN!', '#5ae0d0'); }
       const full = lvl + n >= hardMax(s, def);
       sparks(row.el, full ? 26 : 6 + 2 * Math.min(5, n), full ? ['#ffd04d', '#fff3a8', '#ffffff', '#ff9a4a'] : undefined);
       if (full) tag(row.el.querySelector('.ct'), 'MAX!', '#ffd04d');
@@ -414,6 +438,20 @@ export class UpgradePanel {
       const ctT = atMax ? (nextT ? `mehr ab Lv ${nextT}` : 'MAX') : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
       if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
       r.el.classList.toggle('over', over);
+      if (r.def.autoOf && lvl > 0) {
+        const on = !s.autoOff[r.def.autoOf];
+        const t2 = on ? 'AN' : 'AUS';
+        if (r.ct.textContent !== t2) r.ct.textContent = t2;
+        const e2 = r.def.effect(1) + (on ? ' · läuft' : ' · aus');
+        if (r.ef.textContent !== e2) r.ef.textContent = e2;
+        if (r.lv.textContent) r.lv.textContent = '';
+        r.el.classList.toggle('on', on);
+        r.el.classList.toggle('off', !on);
+        r.el.classList.remove('max', 'can');
+        r.el.setAttribute('aria-disabled', 'false');
+        r.el.title = on ? 'Klick: ausschalten' : 'Klick: wieder einschalten';
+        continue;
+      }
       const tip = locked ? `Grab tiefer: die nächste Stufe gibt es ab ${nextCapDepth(r.def, lvl)} m.` : over ? `Tiefen-Stufe erreicht: jede Stufe mehr kostet ×${fmt(OVERCAP)} und mehr. Ab ${nextCapDepth(r.def, lvl)} m wird sie wieder normal teuer.` : '';
       if (r.el.title !== tip) r.el.title = tip;
       // Erinnerung: Stufe schon in einem früheren Lauf gekauft -> billiger

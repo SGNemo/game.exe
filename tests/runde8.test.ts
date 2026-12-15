@@ -50,8 +50,8 @@ describe('Lauf-Herausforderungen', () => {
     s.upgrades.more = 20;
     const base = computeStats(s);
     pickChallenge(s, 'trupp');
-    expect(computeStats(s).krumel).toBe(5);
-    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(5);
+    expect(computeStats(s).krumel).toBe(3);
+    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(3);
     giveUpChallenge(s);
     s.chal.cur = 'stein';
     expect(computeStats(s).dmg).toBeLessThan(base.dmg / 20);

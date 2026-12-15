@@ -12,10 +12,11 @@ import { ZONE_UPGRADES } from './zones';
 import { STORY_UPGRADES } from './stories';
 import { ZOO_UPGRADES } from './zoo';
 import { BLOCK_UPGRADES } from './blocks';
+import { AUTO_UPGRADES } from './autoshop';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
-import { autoDiscount, groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
+import { anyBuyerActive, autoDiscount, autoPermanent, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
 import { activeChallenge } from './challenges';
 
@@ -33,7 +34,7 @@ export const FIELD_UP_COLS = 2, FIELD_UP_ROWS = 1;
 /** Kugel-Speicher ohne Upgrade (Runde 9: wenige, dafür gewichtige Kugeln) */
 export const STORE_BASE = 12;
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug' | 'Automatik' | 'Automatik-Ausbau';
 
 export interface UpgradeDef {
   id: string;
@@ -50,6 +51,14 @@ export interface UpgradeDef {
   needCard?: string;
   /** Tiefen-Freischaltung: alle so viele Meter eine Stufe mehr (Standard DEPTH_STEP, 0 = ohne Tiefen-Grenze) */
   depthStep?: number;
+  /** Runde 9 Automatik: nur sichtbar mit dieser Freischaltung (data/unlocks.ts UNLOCKS) */
+  needUnlock?: string;
+  /** nur sichtbar, wenn dieses Upgrade gekauft ist (Ausbau einer Automatik) */
+  needUp?: string;
+  /** nur sichtbar, wenn eine Kauf-Automatik läuft (gekauft oder dauerhaft) */
+  needAnyAuto?: boolean;
+  /** Schalter-Upgrade (0/1) für diese Automatik; verschwindet, wenn sie dauerhaft da ist */
+  autoOf?: string;
   /** Wirkung bei Stufe lvl, als kurzer Text */
   effect: (lvl: number) => string;
 }
@@ -212,6 +221,8 @@ export const UPGRADES: UpgradeDef[] = [
   // Monster und Friedhof: siehe data/monsters.ts
   ...MONSTER_UPGRADES,
   ...ZOO_UPGRADES,
+  // Runde 9: Automatik-Schalter (0/1) und Automatik-Ausbau, eigener Reiter: siehe data/autoshop.ts
+  ...AUTO_UPGRADES,
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
@@ -311,7 +322,17 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
   return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && (!u.needDepth || (s.run?.maxDepth || 0) >= u.needDepth || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
     && groupUnlocked(s, u.group)
+    && autoVisible(s, u)
     && (playerLevel(s) >= shopLevel(u.id) || (s.upgrades[u.id] || 0) > 0);
+}
+
+/** Runde 9: Automatik-Schalter und -Ausbau Stück für Stück (eigene Freischaltung, Schalter vorher gekauft, nicht schon dauerhaft). */
+function autoVisible(s: GameState, u: UpgradeDef): boolean {
+  if (u.needUnlock && !isUnlocked(s, u.needUnlock)) return false;
+  if (u.needUp && !(s.upgrades[u.needUp] || 0)) return false;
+  if (u.needAnyAuto && !anyBuyerActive(s)) return false;
+  if (u.autoOf && !(s.upgrades[u.id] || 0) && autoPermanent(s, u.autoOf)) return false;
+  return true;
 }
 
 /** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */

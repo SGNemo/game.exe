@@ -6,6 +6,7 @@
 import type { GameState } from '../state';
 import { chalLocksGroup, chalNoAuto } from './challenges';
 import { echoShare } from './progress';
+import { AUTO_SWITCH, autoTaktMult } from './autoshop';
 
 // ---------------- Freischaltungen ----------------
 export interface UnlockDef {
@@ -149,6 +150,9 @@ export const AUTOMATIONS: AutomationDef[] = [
   { id: 'a_verwalter', name: 'Verwalter', text: 'kauft Pack- und Offline-Upgrades von selbst', groups: ['Packs', 'Offline'] },
   { id: 'a_kern', name: 'Kern-Gärtner', text: 'kauft Kern-Upgrades von selbst', groups: [] },
 ];
+/** Runde 9: Lauf-Automatik -> Schalter-Upgrade im Laden (Kern-Gärtner gibt es nur dauerhaft). */
+export const AUTO_SHOP_ID: Record<string, string> = Object.fromEntries(
+  Object.entries(AUTO_SWITCH).filter(([, a]) => a.startsWith('a_')).map(([up, a]) => [a, up]));
 /** Wie oft (Sekunden) jede Automatik etwas kauft (Stufe 1). */
 export const AUTOMATION_EVERY = 1.5;
 
@@ -168,14 +172,24 @@ export const AUTO_DISCOUNT = 0.03;
 /** Kern-Gärtner: mehr Kernsplitter je Stufe über 1. */
 export const AUTO_KERN_BONUS = 0.03;
 
-/** Stufe einer Automatik (0 = noch nicht freigeschaltet). */
-export function autoLevel(s: GameState, id: string): number {
+/** Dauerhaft da (Geschenk eines Kernbruchs)? */
+export function autoPermanent(s: GameState, id: string): boolean {
   const i = AUTOMATIONS.findIndex(a => a.id === id);
-  if (i < 0 || i >= (s.kern?.count || 0)) return 0;
-  return Math.min(AUTO_MAX, 1 + (s.autoLvl?.[id] || 0));
+  return i >= 0 && i < (s.kern?.count || 0);
+}
+/** Runde 9: in diesem Lauf im Laden gekauft (Schalter-Upgrade, data/autoshop.ts)? */
+export function autoBought(s: GameState, id: string): boolean {
+  const up = AUTO_SHOP_ID[id];
+  return !!up && (s.upgrades?.[up] || 0) > 0;
+}
+/** Stufe einer Automatik (0 = weder dauerhaft noch in diesem Lauf gekauft). Gekaufte laufen auf Stufe 1. */
+export function autoLevel(s: GameState, id: string): number {
+  if (autoPermanent(s, id)) return Math.min(AUTO_MAX, 1 + (s.autoLvl?.[id] || 0));
+  return autoBought(s, id) ? 1 : 0;
 }
 /** Kosten der nächsten Stufe (Infinity = max oder nicht freigeschaltet). */
 export function autoUpCost(s: GameState, id: string): number {
+  if (!autoPermanent(s, id)) return Infinity; // Stufen nur für dauerhafte Automatiken
   const l = autoLevel(s, id);
   return l <= 0 || l >= AUTO_MAX ? Infinity : AUTO_COST[l];
 }
@@ -193,10 +207,10 @@ export function buyCheapestAuto(s: GameState): string | null {
   for (const a of AUTOMATIONS) { const c = autoUpCost(s, a.id); if (c < bc) { bc = c; best = a.id; } }
   return best && buyAutoLevel(s, best) ? best : null;
 }
-/** Takt in Sekunden: Stufe 1 = 1,5 s, Stufe 5 = 0,5 s. */
+/** Takt in Sekunden: Stufe 1 = 1,5 s, Stufe 5 = 0,5 s; „Flinke Helfer“ im Laden macht ihn kürzer (Runde 9). */
 export function autoEvery(s: GameState, id: string, base = AUTOMATION_EVERY): number {
   const l = Math.max(1, autoLevel(s, id));
-  return base / (1 + 0.5 * (l - 1));
+  return base / (1 + 0.5 * (l - 1)) * autoTaktMult(s.upgrades?.auto_takt || 0);
 }
 /** Preis-Faktor für ein Upgrade der Gruppe (Rabatt der zuständigen Automatik, auch wenn sie gerade aus ist). */
 export function autoDiscount(s: GameState, group: string): number {
@@ -219,14 +233,21 @@ export function autoLevelText(a: AutomationDef, l: number): string {
   return `kauft alle ${every} s · ${Math.round(AUTO_DISCOUNT * 100 * (l - 1))} % billiger`;
 }
 
-/** Freigeschaltete Automatiken (unabhängig davon, ob abgeschaltet). */
+/** Dauerhaft freigeschaltete Automatiken (unabhängig davon, ob abgeschaltet). */
 export function automationsOwned(s: GameState): AutomationDef[] {
   return AUTOMATIONS.slice(0, Math.min(AUTOMATIONS.length, s.kern.count));
 }
+/** Runde 9: alle, die in diesem Lauf laufen können (dauerhaft oder im Laden gekauft). */
+export function automationsActive(s: GameState): AutomationDef[] {
+  return AUTOMATIONS.filter(a => autoPermanent(s, a.id) || autoBought(s, a.id));
+}
 export function automationOn(s: GameState, id: string): boolean {
-  const i = AUTOMATIONS.findIndex(a => a.id === id);
   if (s.chal && chalNoAuto(s)) return false; // Runde 8: Handarbeit
-  return i >= 0 && i < s.kern.count && !s.autoOff?.[id];
+  return (autoPermanent(s, id) || autoBought(s, id)) && !s.autoOff?.[id];
+}
+/** Läuft irgendeine Kauf-Automatik oder der Pack-Bote (für „Flinke Helfer“)? */
+export function anyBuyerActive(s: GameState): boolean {
+  return automationsActive(s).some(a => a.id !== 'a_kern');
 }
 /** Was der nächste Kernbruch an neuer Automatik bringt (oder null, wenn alle da sind). */
 export function nextAutomation(s: GameState): AutomationDef | null {
