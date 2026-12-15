@@ -578,6 +578,9 @@ export class PlinkoExtras {
       ctx.fillStyle = win ? '#ffe066' : '#6a3fa8'; ctx.fillRect(bx, y0 + 6, w, 2); ctx.fillRect(bx, y0 + SLOT_H - 8, w, 2);
       ctx.fillStyle = '#efe8ff'; ctx.fillRect(cx - 7, wy - rh / 2, 14, rh);
     }
+    // mit Grafik: Fenster innen 12x14 (Symbole 12x12)
+    const ww = hasSheet('slot_reel4') ? 12 : 14, wh = hasSheet('slot_reel4') ? 14 : rh;
+    rh = wh;
     let sym: Sym4 = this.lastR4, off = 0;
     const stop = sp?.stops[3];
     if (sp && sp.r4 && stop !== undefined && sp.t < stop) {
@@ -587,11 +590,11 @@ export class PlinkoExtras {
     } else if (sp?.r4) sym = sp.r4;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(cx - 7, wy - rh / 2, 14, rh);
+    ctx.rect(cx - ww / 2, wy - rh / 2, ww, rh);
     ctx.clip();
     this.drawSym4(ctx, sym, cx, wy + off, t);
     ctx.restore();
-    if (win && Math.floor(t * 6) % 2 === 0) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1; ctx.strokeRect(cx - 7.5, wy - rh / 2 - 0.5, 15, rh + 1); }
+    if (win && Math.floor(t * 6) % 2 === 0) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1; ctx.strokeRect(cx - ww / 2 - 0.5, wy - rh / 2 - 0.5, ww + 1, rh + 1); }
   }
   private drawSym4(ctx: CanvasRenderingContext2D, sym: Sym4, x: number, y: number, t: number) {
     if (hasAnim('slot_symbols', sym)) { drawSprite(ctx, 'slot_symbols', sym, t, x, y, { smooth: true }); return; }

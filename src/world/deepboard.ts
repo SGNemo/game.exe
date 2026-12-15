@@ -19,7 +19,7 @@ import { BIN_H } from './layout';
 import type { Ball } from './plinko';
 
 const GAP = 46;           // Abstand zwischen erstem Brett und Tiefbrett (Falltür-Schacht)
-const ROWS = 5, DX = 34, DY = 24, BELL_R = 4.5, DBIN_H = 30;
+const ROWS = 5, DX = 34, DY = 24, BELL_R = 5.5, DBIN_H = 30;
 const MAX_DEEP = 120;
 /** Pentatonik für die Glocken (Tonhöhe je Spalte). */
 const NOTES = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
@@ -265,34 +265,36 @@ export class DeepBoard {
     ctx.font = '7px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // unter dem Rahmen: Name und Ladebalken für den Glockenschlag
+    const ly = B + 22, bwid = Math.min(120, R - L - 40);
     ctx.fillStyle = '#ff9ad8';
-    ctx.fillText('TIEFBRETT', 0, T - 18);
+    ctx.fillText(`TIEFBRETT · GLOCKENSCHLAG ${this.charge}/${need}`, 0, ly);
     ctx.fillStyle = '#2b1d45';
-    ctx.fillRect(R - 64, T - 21, 60, 4);
+    ctx.fillRect(-bwid / 2, ly + 6, bwid, 3);
     ctx.fillStyle = '#ff9ad8';
-    ctx.fillRect(R - 64, T - 21, Math.round(60 * Math.min(1, this.charge / need)), 4);
-    ctx.font = '5px Silkscreen, monospace';
-    ctx.fillText(`GLOCKE ${this.charge}/${need}`, R - 34, T - 27);
+    ctx.fillRect(-bwid / 2, ly + 6, Math.round(bwid * Math.min(1, this.charge / need)), 3);
     // Glocken
     for (const p of this.bells) {
       if (!g.inView(p.x, p.y, 10)) continue;
       const lit = p.lit > 0.3;
-      if (hasAnim('peg', 'bell')) drawSprite(ctx, 'peg', lit && hasAnim('peg', 'bell_lit') ? 'bell_lit' : 'bell', t, p.x, p.y);
+      // Glocke schwingt nach einem Treffer kurz hin und her
+      const sw = Math.round(Math.sin(t * 24) * p.lit * 1.5);
+      if (hasAnim('peg', 'bell')) drawSprite(ctx, 'peg', lit && hasAnim('peg', 'bell_lit') ? 'bell_lit' : 'bell', t, p.x + sw, p.y, { scale: 2 });
       else {
-        const sw = Math.round(Math.sin(t * 20) * p.lit * 1.5);
         ctx.fillStyle = lit ? '#fff2b0' : '#d8a040';
         ctx.fillRect(p.x - 3 + sw, p.y - 3, 6, 5);
         ctx.fillRect(p.x - 2 + sw, p.y - 4, 4, 1);
         ctx.fillStyle = '#7a4a18';
         ctx.fillRect(p.x - 1 + sw, p.y + 2, 2, 2);
       }
-      if (p.lit > 0) {
+      if (p.lit > 0.2) {
+        // Klang: zwei kleine Pixel-Bögen links und rechts, die nach außen wandern
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = p.lit * 0.8;
-        ctx.strokeStyle = '#ffe9a0';
-        ctx.lineWidth = 1;
-        const rr = 5 + (1 - p.lit) * 8;
-        ctx.strokeRect(Math.round(p.x - rr) + 0.5, Math.round(p.y - rr) + 0.5, Math.round(2 * rr), Math.round(2 * rr));
+        ctx.fillStyle = '#ffe9a0';
+        const d = 7 + Math.round((1 - p.lit) * 6), X = Math.round(p.x), Y = Math.round(p.y);
+        ctx.fillRect(X - d, Y - 2, 1, 4); ctx.fillRect(X + d, Y - 2, 1, 4);
+        ctx.fillRect(X - d - 2, Y - 3, 1, 6); ctx.fillRect(X + d + 2, Y - 3, 1, 6);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -311,13 +313,16 @@ export class DeepBoard {
       const up = Math.round(3 * a);
       if (hasAnim('board2_bins', bin.kind)) drawSprite(ctx, 'board2_bins', bin.kind, t, cx, top + 10 - up);
       else this.binIcon(ctx, bin.kind, cx, top + 10 - up, t);
-      ctx.font = '6px Silkscreen, monospace';
+      ctx.font = '7px Silkscreen, monospace';
       ctx.fillStyle = a > 0.5 ? '#ffffff' : BIN_COL[bin.kind];
       ctx.fillText('×' + fmt(bin.m), cx, top + 22);
-      ctx.fillStyle = '#5a1a3a';
-      ctx.fillRect(Math.round(x0), top - 4, 1, DBIN_H + 4);
     }
-    ctx.fillRect(Math.round(R) - 1, top - 4, 1, DBIN_H + 4);
+    // Trennwände (eine mehr als Fächer)
+    for (let k = 0; k <= DEEP_BINS.length; k++) {
+      const x = L + k * bw, lit = Math.max(this.flash[k] || 0, this.flash[k - 1] || 0) > 0.45;
+      if (hasSheet('plinko2_post')) drawSprite(ctx, 'plinko2_post', lit ? 'lit' : 'normal', t, x, top + DBIN_H - 17);
+      else { ctx.fillStyle = '#5a1a3a'; ctx.fillRect(Math.round(x), top - 4, 1, DBIN_H + 4); }
+    }
     // Kugeln
     for (const b of this.balls) {
       if (!g.inView(b.x, b.y, 16)) continue;

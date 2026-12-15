@@ -29,7 +29,7 @@ export function meisterSectionHtml(game: Game): string {
       <span class="ms-rew">${got ? '✓' : `+${fmt(d.shards)} ✧`}</span></div>`;
   }).join('');
   return `<h3>Meister-Siegel <span style="color:#ffd25a">· ${n} von ${SEALS.length}</span>
-      <span style="color:var(--dim)">· jedes Siegel +${Math.round(SEAL_KERN * 100)} % Kernsplitter (jetzt ×${fmt(sealKernMult(s))})</span></h3>
+      <span style="color:var(--dim)">· jedes Siegel +${Math.round(SEAL_KERN * 100)} % Kernsplitter (jetzt +${Math.round((sealKernMult(s) - 1) * 100)} %)</span></h3>
     <p style="color:var(--dim)">Kern-Schicht: <b style="color:${here?.color ?? 'var(--ink)'}">${esc(here?.name ?? 'noch keine (ab 200 m)')}</b>${next ? ` · nächste: ${esc(next.name)} bei ${next.depth} m` : ''}
       · Tiefbrett: ${fmt(m.deep.balls)} Kugeln, ${fmt(m.deep.chimes)} Glockenschläge · Vierlinge: ${fmt(m.vier)}</p>
     <div class="ms-grid">${rows}</div>`;
