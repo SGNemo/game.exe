@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_REQ, buildUnlocked, floorsBuilt, houseFloors, houseStyle, MAX_FLOORS } from '../src/data/village';
 import { aoeStats } from '../src/data/aoe';
 import { autoDropEvery } from '../src/data/plinko';
-import { biomeAt, biomeIndex, decoAt } from '../src/world/scenery';
+import { BIOMES, CAVES, biomeAt, biomeIndex, caveAt, caveIndex, decoAt } from '../src/world/scenery';
 import { newState } from '../src/state';
 
 describe('Häuser', () => {
@@ -47,6 +47,21 @@ describe('Szenerie', () => {
     expect(biomeAt(0).name).toBe('Wurzelwerk');
     expect(biomeAt(200).name).toBe('Magmakammer');
     for (let d = 1; d < 300; d++) expect(biomeIndex(d)).toBeGreaterThanOrEqual(biomeIndex(d - 1));
+  });
+  it('12 Höhlen-Arten: zwei je Zone, passend zum Gestein, ganz unten im Wechsel', () => {
+    expect(CAVES.length).toBe(12);
+    expect(BIOMES.length).toBe(6);
+    expect(new Set(CAVES.map(c => c.name)).size).toBe(12);
+    for (const b of BIOMES) expect(CAVES.filter(c => c.rock === b.rock).length).toBe(2);
+    // die Höhlen-Art gehört immer zur Zone der Tiefe (Gestein und Zonen-Erz bleiben, nur die Optik wechselt)
+    for (let d = 0; d < 400; d++) expect(caveAt(d).rock).toBe(biomeAt(d).rock);
+    for (let d = 1; d < 130; d++) expect(caveIndex(d)).toBeGreaterThanOrEqual(caveIndex(d - 1));
+    expect(new Set(Array.from({ length: 130 }, (_, d) => caveIndex(d))).size).toBe(10);
+    expect(caveAt(0).name).toBe('Wurzelwerk');
+    expect(caveAt(4).name).toBe('Pilzgarten');
+    expect(caveAt(140).name).toBe('Magmakammer');
+    expect(caveAt(180).name).toBe('Aschefeld');
+    expect(caveAt(220).name).toBe('Magmakammer');
   });
   it('Deko sitzt nur an Decke, Boden oder Wand und ist fest', () => {
     const solid = (_x: number, y: number) => y === 5 || y === 0;

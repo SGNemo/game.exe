@@ -1,73 +1,120 @@
-// Untergrund-Szenerie: Biome je Tiefe (Wurzelwerk bis Magmakammer) mit eigener Deko,
-// Hintergrund-Silhouetten, Farbstimmung und schwebenden Partikeln.
+// Untergrund-Szenerie: 12 Höhlen-Arten je Tiefe (Wurzelwerk bis Aschefeld) mit eigener Deko,
+// drei Parallaxe-Ebenen, Farbstimmung, farbigem Licht und kleinen Animationen.
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
-import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BLOCK, type Field, oreAt, type Rock } from './field';
+import { FX } from './fx';
+import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
+import { BLOCK, oreAt, type Rock } from './field';
 import { glow } from './glow';
 import type { Game } from './game';
 
 export type Mount = 'hang' | 'floor' | 'wall';
 interface Theme { name: string; hang: string[]; floor: string[]; wall: string[] }
-type PKind = 'dust' | 'spore' | 'drip' | 'glint' | 'ash' | 'ember';
+type PKind = 'dust' | 'spore' | 'drip' | 'glint' | 'ash' | 'ember' | 'firefly' | 'bubble' | 'mist' | 'flake';
 
+/**
+ * Eine Höhlen-Art. Die 6 Zonen (Spiel-Logik: Gestein, Zonen-Erz, Ereignisse) bleiben, jede Zone hat
+ * aber zwei Höhlen-Arten nach Tiefe, damit sich der Untergrund öfter verändert (nur Optik).
+ */
 export interface Biome {
   rock: Rock;
   name: string;
+  /** Kürzel: Rückwand `bg_<id>_1/_2` (Sheet biome_bg) und Mittel-Ebene `mid_<mid>` (Sheet biome_mid) */
+  id: string; mid: string;
+  /** ab dieser Tiefe (m) */
+  from: number;
   /** Farbschleier über der Rückwand (rgb) und wie stark */
   tint: string; tintA: number;
-  /** Farbe der großen Hintergrund-Silhouetten */
-  sil: string;
-  /** Art der Hintergrund-Silhouetten (Platzhalter, bis die Sprites da sind) */
-  shape: 'roots' | 'layers' | 'drips' | 'crystals' | 'pillars' | 'lava';
   particle: PKind; pColor: string;
+  /** zusätzliche kleine Animationen: Glühwürmchen, Lava-Blasen, Nebel, Flocken … */
+  amb: PKind[];
   themes: Theme[];
 }
 
-export const BIOMES: Biome[] = [
-  { rock: 'dirt', name: 'Wurzelwerk', tint: '90,60,40', tintA: 0.2, sil: '#20140f', shape: 'roots', particle: 'dust', pColor: '200,170,130',
+export const CAVES: Biome[] = [
+  { rock: 'dirt', name: 'Wurzelwerk', id: 'dirt', mid: 'wurzel', from: 0, tint: '90,60,40', tintA: 0.2, particle: 'dust', pColor: '200,170,130', amb: [],
     themes: [
       { name: 'Wurzeln', hang: ['roots', 'roots_hang', 'vine', 'roots'], floor: ['mushroom', 'puddle'], wall: ['worm', 'roots'] },
-      { name: 'Pilznest', hang: ['roots', 'cobweb'], floor: ['mushroom', 'mushroom_glow', 'mushroom', 'moss_patch'], wall: ['worm'] },
       { name: 'Krabbelgang', hang: ['cobweb', 'roots_hang'], floor: ['bones', 'puddle', 'moss_patch'], wall: ['worm', 'worm'] },
     ] },
-  { rock: 'loam', name: 'Lehmgrube', tint: '150,90,60', tintA: 0.18, sil: '#22140f', shape: 'layers', particle: 'dust', pColor: '220,170,120',
+  { rock: 'dirt', name: 'Pilzgarten', id: 'pilz', mid: 'pilz', from: 3, tint: '150,60,150', tintA: 0.16, particle: 'spore', pColor: '255,150,230', amb: ['firefly'],
+    themes: [
+      { name: 'Pilznest', hang: ['roots', 'cobweb'], floor: ['mushroom', 'mushroom_glow', 'giant_shroom', 'moss_patch'], wall: ['worm'] },
+      { name: 'Riesenpilze', hang: ['roots_hang', 'vine'], floor: ['giant_shroom', 'mushroom_big', 'mushroom_glow'], wall: ['roots'] },
+    ] },
+  { rock: 'loam', name: 'Lehmgrube', id: 'loam', mid: 'lehm', from: 6, tint: '150,90,60', tintA: 0.18, particle: 'dust', pColor: '220,170,120', amb: [],
     themes: [
       { name: 'Alte Mine', hang: ['beam', 'lantern'], floor: ['rails', 'minecart', 'barrel_old', 'pickaxe', 'rails'], wall: ['beam', 'lantern'] },
       { name: 'Töpferhöhle', hang: ['roots', 'cobweb'], floor: ['clay_pot', 'candle', 'clay_pot'], wall: ['candle'] },
-      { name: 'Knochenfeld', hang: ['roots', 'cobweb'], floor: ['bones', 'skull', 'fossil_shell', 'bones_pile'], wall: ['fossil_fish', 'fossil_shell'] },
     ] },
-  { rock: 'stone', name: 'Tropfsteinhöhle', tint: '70,90,150', tintA: 0.18, sil: '#0f1222', shape: 'drips', particle: 'drip', pColor: '140,200,255',
+  { rock: 'loam', name: 'Knochenbett', id: 'knochen', mid: 'knochen', from: 10, tint: '170,150,120', tintA: 0.12, particle: 'dust', pColor: '230,220,190', amb: ['mist'],
+    themes: [
+      { name: 'Knochenfeld', hang: ['roots', 'cobweb'], floor: ['bones', 'skull', 'ribs', 'bones_pile'], wall: ['fossil_fish', 'fossil_shell'] },
+      { name: 'Urtier', hang: ['cobweb'], floor: ['ribs', 'ribs', 'skull', 'candle'], wall: ['fossil_shell', 'fossil_fish'] },
+    ] },
+  { rock: 'stone', name: 'Tropfsteinhöhle', id: 'stone', mid: 'tropf', from: 15, tint: '70,90,150', tintA: 0.18, particle: 'drip', pColor: '140,200,255', amb: ['mist'],
     themes: [
       { name: 'Tropfsteine', hang: ['stalactite', 'stalactite', 'drip'], floor: ['stalagmite', 'puddle', 'puddle'], wall: [] },
-      { name: 'Glühwürmchen-Grotte', hang: ['glowworms', 'glowworms', 'stalactite'], floor: ['mushroom_big', 'mushroom_glow', 'puddle', 'moss_patch'], wall: ['crystal_small'] },
       { name: 'Spinnennest', hang: ['web_spider', 'cobweb'], floor: ['skull', 'bones', 'bones_pile'], wall: ['cobweb'] },
       { name: 'Verlassene Mine', hang: ['lantern', 'beam'], floor: ['rails', 'minecart', 'pickaxe'], wall: ['beam'] },
     ] },
-  { rock: 'hardstone', name: 'Kristallgrotte', tint: '120,80,200', tintA: 0.2, sil: '#150f26', shape: 'crystals', particle: 'glint', pColor: '190,150,255',
+  { rock: 'stone', name: 'Glühwurm-See', id: 'see', mid: 'see', from: 27, tint: '40,150,150', tintA: 0.16, particle: 'drip', pColor: '150,255,235', amb: ['firefly', 'firefly', 'mist'],
+    themes: [
+      { name: 'Glühwürmchen-Grotte', hang: ['glowworms', 'glowworms', 'stalactite'], floor: ['mushroom_big', 'mushroom_glow', 'puddle', 'lily'], wall: ['crystal_small'] },
+      { name: 'Seeufer', hang: ['glowworms', 'drip'], floor: ['lily', 'lily', 'puddle', 'moss_patch'], wall: [] },
+    ] },
+  { rock: 'hardstone', name: 'Kristallgrotte', id: 'hardstone', mid: 'kristall', from: 40, tint: '120,80,200', tintA: 0.2, particle: 'glint', pColor: '190,150,255', amb: [],
     themes: [
       { name: 'Kristallnest', hang: ['stalactite', 'crystal_cluster'], floor: ['crystal_big', 'crystal_small', 'gems_teal', 'crystal_cluster'], wall: ['gems_pink', 'gems_teal'] },
       { name: 'Geoden', hang: ['glowworms'], floor: ['geode', 'gems_pink', 'crystal_small'], wall: ['gold_vein', 'geode'] },
       { name: 'Goldader', hang: ['lantern'], floor: ['rails', 'minecart', 'gems_teal'], wall: ['gold_vein', 'gold_vein'] },
     ] },
-  { rock: 'obsidian', name: 'Obsidian-Tiefen', tint: '150,60,200', tintA: 0.22, sil: '#120a1c', shape: 'pillars', particle: 'ash', pColor: '200,160,230',
+  { rock: 'hardstone', name: 'Eishöhle', id: 'eis', mid: 'eis', from: 60, tint: '90,150,230', tintA: 0.18, particle: 'flake', pColor: '220,245,255', amb: ['glint', 'mist'],
+    themes: [
+      { name: 'Eiszapfen', hang: ['icicle', 'icicle', 'stalactite'], floor: ['ice_block', 'crystal_big', 'stalagmite'], wall: ['gems_teal'] },
+      { name: 'Frostnest', hang: ['icicle'], floor: ['ice_block', 'ice_block', 'crystal_small', 'bones'], wall: ['crystal_small'] },
+    ] },
+  { rock: 'obsidian', name: 'Obsidian-Tiefen', id: 'obsidian', mid: 'obsidian', from: 80, tint: '150,60,200', tintA: 0.22, particle: 'ash', pColor: '200,160,230', amb: [],
     themes: [
       { name: 'Glasspitzen', hang: ['stalactite'], floor: ['obsidian_shard', 'obsidian_shard', 'crystal_big'], wall: ['gems_pink'] },
       { name: 'Violette Schlote', hang: ['glowworms'], floor: ['purple_vent', 'gems_pink'], wall: ['gems_pink'] },
       { name: 'Urzeit', hang: ['cobweb'], floor: ['skull', 'fossil_shell', 'bones'], wall: ['fossil_fish', 'fossil_shell'] },
     ] },
-  { rock: 'magma', name: 'Magmakammer', tint: '220,80,40', tintA: 0.24, sil: '#1e0a08', shape: 'lava', particle: 'ember', pColor: '255,150,60',
+  { rock: 'obsidian', name: 'Sternenriss', id: 'riss', mid: 'riss', from: 105, tint: '90,70,220', tintA: 0.16, particle: 'glint', pColor: '220,200,255', amb: ['firefly', 'mist'],
+    themes: [
+      { name: 'Sternsplitter', hang: ['glowworms'], floor: ['star_shard', 'star_shard', 'obsidian_shard'], wall: ['gems_pink'] },
+      { name: 'Leere', hang: [], floor: ['star_shard', 'purple_vent', 'geode'], wall: ['geode'] },
+    ] },
+  { rock: 'magma', name: 'Magmakammer', id: 'magma', mid: 'magma', from: 130, tint: '220,80,40', tintA: 0.24, particle: 'ember', pColor: '255,150,60', amb: ['bubble', 'bubble'],
     themes: [
       { name: 'Lavaseen', hang: ['stalactite'], floor: ['lava_pool', 'ember_vent', 'lava_pool'], wall: ['gold_vein'] },
-      { name: 'Aschefeld', hang: ['stalactite'], floor: ['skull', 'bones_pile', 'ember_vent'], wall: [] },
       { name: 'Goldschmelze', hang: ['stalactite'], floor: ['lava_pool', 'gems_teal'], wall: ['gold_vein', 'gold_vein'] },
     ] },
+  { rock: 'magma', name: 'Aschefeld', id: 'asche', mid: 'asche', from: 170, tint: '120,90,100', tintA: 0.2, particle: 'ash', pColor: '210,190,200', amb: ['ember', 'mist'],
+    themes: [
+      { name: 'Aschehaufen', hang: ['stalactite'], floor: ['ash_pile', 'ash_pile', 'skull', 'ember_vent'], wall: [] },
+      { name: 'Glutreste', hang: [], floor: ['ash_pile', 'bones_pile', 'ember_vent', 'lava_pool'], wall: ['gold_vein'] },
+    ] },
 ];
+
+/** Die 6 Zonen: jeweils die erste Höhlen-Art ihres Gesteins (Namen wie ZONES in data/zones.ts). */
+export const BIOMES: Biome[] = CAVES.filter((c, i) => CAVES.findIndex(o => o.rock === c.rock) === i);
 
 const BY_ROCK: Record<string, number> = Object.fromEntries(BIOMES.map((b, i) => [b.rock, i]));
 export function biomeIndex(depth: number): number { return BY_ROCK[oreAt(depth)] ?? 0; }
 export function biomeAt(depth: number): Biome { return BIOMES[biomeIndex(depth)]; }
+
+/** Ab hier wechseln sich Magmakammer und Aschefeld endlos ab (alle 40 m). */
+const LATE_FROM = 130, LATE_STEP = 40;
+/** Höhlen-Art (0..11) einer Tiefe. Wächst mit der Tiefe; ganz unten wechseln sich die letzten beiden ab. */
+export function caveIndex(depth: number): number {
+  if (depth >= LATE_FROM) return CAVES.length - 2 + (Math.floor((depth - LATE_FROM) / LATE_STEP) & 1);
+  let i = 0;
+  while (i + 1 < CAVES.length && depth >= CAVES[i + 1].from) i++;
+  return i;
+}
+export function caveAt(depth: number): Biome { return CAVES[caveIndex(depth)]; }
 
 /** Leuchtende Deko: Farbe (rgb) und Radius. */
 const GLOW: Record<string, [string, number]> = {
@@ -75,6 +122,7 @@ const GLOW: Record<string, [string, number]> = {
   crystal_small: ['189,107,255', 9], gems_teal: ['63,240,220', 9], gems_pink: ['255,79,180', 9], crystal_big: ['150,200,255', 11],
   crystal_cluster: ['170,140,255', 11], glowworms: ['196,255,248', 10], gold_vein: ['255,208,77', 9], geode: ['200,120,255', 10],
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
+  giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
 
 /** Deterministischer Hash (gleiches Feld = gleiche Deko, auch nach Neuladen). */
@@ -91,7 +139,7 @@ export interface DecoPick { kind: string; mount: Mount; theme: string }
  * Was an Zelle i (wenn sie frei ist) als Deko sitzt. solid(x, y) sagt, ob dort Fels ist.
  * Kontrollierter Zufall: Region bestimmt Thema und Dichte, die Lage (Decke, Boden, Wand) bestimmt die Liste.
  */
-export function decoAt(cols: number, rows: number, depth0: number, x: number, y: number, solid: (x: number, y: number) => boolean, has: (k: string) => boolean = () => true): DecoPick | null {
+export function decoAt(cols: number, rows: number, depth0: number, x: number, y: number, solid: (x: number, y: number) => boolean, has: (k: string) => boolean = () => true, depthOf?: (y: number) => number): DecoPick | null {
   const depth = depth0 + y;
   const rx = Math.floor(x / REGION), ry = Math.floor((depth) / REGION);
   const rh = hash(rx, ry, 7);
@@ -101,7 +149,7 @@ export function decoAt(cols: number, rows: number, depth0: number, x: number, y:
   if ((h % 1000) / 1000 >= dens) return null;
   // Abstand halten: keine zwei Deko-Teile direkt nebeneinander in einer Reihe
   if (x > 0 && (hash(x - 1, depth, 3) % 1000) / 1000 < dens && (h & 1)) return null;
-  const b = biomeAt(depth);
+  const b = caveAt(depthOf ? depthOf(y) : depth);
   const theme = b.themes[(rh >>> 4) % b.themes.length];
   const up = y === 0 || solid(x, y - 1), down = y === rows - 1 || solid(x, y + 1);
   const side = solid(x - 1, y) || solid(x + 1, y) || x === 0 || x === cols - 1;
@@ -116,12 +164,22 @@ export function decoAt(cols: number, rows: number, depth0: number, x: number, y:
   return { kind: list[(h >>> 14) % list.length], mount, theme: theme.name };
 }
 
-interface SPart { x: number; y: number; vx: number; vy: number; life: number; max: number; k: PKind; c: string }
+interface SPart { x: number; y: number; vx: number; vy: number; life: number; max: number; k: PKind; c: string; seed: number }
+
+/** Parallaxe: so viel der Kamerabewegung macht die Ebene mit (0 = klebt an der Welt, 1 = klebt am Bildschirm). */
+const PAR_FAR = 0.3, PAR_MID = 0.14;
+/** Höchstens so viele gleichzeitig (große oder leuchtende Teilchen sind teurer als Staub). */
+const MAX_OF: Partial<Record<PKind, number>> = { mist: 7, firefly: 16, bubble: 8 };
+/** Kristalle und Eis funkeln ab und zu. */
+const SPARKLY = new Set(['crystal_small', 'crystal_big', 'crystal_cluster', 'gems_teal', 'gems_pink', 'geode', 'icicle', 'ice_block', 'star_shard', 'gold_vein', 'obsidian_shard']);
 
 export class Scenery {
   private parts: SPart[] = [];
-  private back: { field: Field | null; cols: number; rows: number; key: string; c: HTMLCanvasElement | null } = { field: null, cols: 0, rows: 0, key: '', c: null };
+  private count: Partial<Record<PKind, number>> = {};
+  private pats = new Map<string, HTMLCanvasElement>();
   private spawnAcc = 0;
+  /** farbige Lichter dieses Bildes (Deko, Glühwürmchen, Lava-Blasen): x, y, Farbe, Radius */
+  private colLights: [number, number, string, number][] = [];
 
   constructor(private g: Game) {}
 
@@ -137,55 +195,97 @@ export class Scenery {
     if (zone > seen) {
       g.s.village.zone = zone;
       const b = BIOMES[zone];
-      g.banner = { text: `Neue Zone: ${b.name}`, sub: 'neue Deko, neue Stimmung, neue Schätze', life: 3.2, color: `rgb(${b.pColor})` };
+      g.splash = { label: 'Neue Zone', text: b.name, sub: 'neue Deko, neue Stimmung, neue Schätze', color: `rgb(${b.pColor})`, life: 3.6, max: 3.6 };
+      g.s.village.cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
     }
-    // Partikel je Biom in sichtbaren, freien Zellen
+    // neue Höhlen-Art innerhalb der Zone: nur eine kleine Meldung
+    const cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
+    if (g.s.village.cave === undefined) g.s.village.cave = cave;
+    if (cave !== g.s.village.cave) {
+      if (cave > g.s.village.cave || cave >= CAVES.length - 2) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
+      g.s.village.cave = cave;
+    }
+    // Partikel je Höhlen-Art in sichtbaren, freien Zellen
+    const t = g.time;
+    const cnt: Partial<Record<PKind, number>> = {};
+    let n = 0;
     for (const p of this.parts) {
-      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.k === 'drip') { p.vy += 160 * dt; if (p.life < 0.05 && p.max > 0) this.splash(p); }
-      if (p.k === 'spore' || p.k === 'dust') p.vx = Math.sin(g.time * 0.8 + p.max * 9) * 4;
-      if (p.k === 'ember') p.vx += (Math.random() - 0.5) * 30 * dt;
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      switch (p.k) {
+        case 'drip': p.vy += 160 * dt; if (p.life < 0.05 && p.max > 0) this.splash(p); break;
+        case 'spore': case 'dust': p.vx = Math.sin(t * 0.8 + p.seed * 9) * 4; break;
+        case 'flake': p.vx = Math.sin(t * 1.3 + p.seed * 9) * 6; break;
+        case 'ember': p.vx += (Math.random() - 0.5) * 30 * dt; break;
+        case 'firefly':
+          // gemütliches Herumschwirren: zwei überlagerte Schwingungen je Tier
+          p.vx = Math.sin(t * 0.7 + p.seed * 40) * 7 + Math.sin(t * 1.9 + p.seed * 13) * 4;
+          p.vy = Math.cos(t * 0.9 + p.seed * 23) * 5 + Math.sin(t * 2.3 + p.seed * 7) * 2;
+          break;
+      }
+      cnt[p.k] = (cnt[p.k] || 0) + 1;
+      this.parts[n++] = p;
     }
-    this.parts = this.parts.filter(p => p.life > 0);
-    this.spawnAcc += dt * 14;
+    this.parts.length = n;
+    this.count = cnt;
+    this.spawnAcc += dt * 16;
     const view = this.view();
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
-      if (this.parts.length > 90 || !view) continue;
+      if (this.parts.length > 130 || !view) continue;
       const cx = view.c0 + Math.floor(Math.random() * (view.c1 - view.c0 + 1));
       const cy = view.r0 + Math.floor(Math.random() * (view.r1 - view.r0 + 1));
       const i = f.at(cx, cy);
       if (i < 0 || f.isAlive(i)) continue;
-      const b = biomeAt(f.depth0 + cy);
+      const b = caveAt(f.rowDepth(cy));
+      // zwei von drei Teilchen sind die Grundstimmung, der Rest die besonderen Animationen
+      const k = b.amb.length && Math.random() < 0.34 ? b.amb[Math.floor(Math.random() * b.amb.length)] : b.particle;
+      if ((this.count[k] || 0) >= (MAX_OF[k] ?? 999) * FX.count) continue;
       const x = f.left + cx * BLOCK + Math.random() * BLOCK, y = cy * BLOCK + Math.random() * BLOCK;
-      this.spawn(b, x, y, cy, cx);
+      const before = this.parts.length;
+      this.spawn(k, b.pColor, x, y, cy, cx);
+      if (this.parts.length > before) this.count[k] = (this.count[k] || 0) + 1;
     }
   }
 
-  private spawn(b: Biome, x: number, y: number, cy: number, cx: number) {
+  private spawn(k: PKind, c: string, x: number, y: number, cy: number, cx: number) {
     const f = this.g.field;
-    const k = b.particle;
-    const c = b.pColor;
+    const seed = Math.random();
+    const free = (xx: number, yy: number) => { const j = f.at(xx, yy); return j >= 0 && !f.isAlive(j); };
     switch (k) {
       case 'drip': {
         // Tropfen fallen nur von der Decke
-        if (cy > 0 && !f.isAlive(f.at(cx, cy - 1))) return;
+        if (cy > 0 && free(cx, cy - 1)) return;
         let fall = 1; // wie viele freie Zellen darunter
-        while (fall < 8 && cy + fall < f.rows && !f.isAlive(f.at(cx, cy + fall))) fall++;
+        while (fall < 8 && cy + fall < f.rows && free(cx, cy + fall)) fall++;
         const yy = cy * BLOCK + 1, dist = fall * BLOCK - 2;
-        this.parts.push({ x, y: yy, vx: 0, vy: 0, life: Math.sqrt(2 * dist / 160) + 0.4, max: 1, k, c });
+        this.parts.push({ x, y: yy, vx: 0, vy: 0, life: Math.sqrt(2 * dist / 160) + 0.4, max: 1, k, c, seed });
         break;
       }
-      case 'ember': this.parts.push({ x, y, vx: (Math.random() - 0.5) * 8, vy: -10 - Math.random() * 14, life: 1.5 + Math.random() * 2, max: 3.5, k, c }); break;
-      case 'ash': this.parts.push({ x, y, vx: (Math.random() - 0.5) * 4, vy: 4 + Math.random() * 5, life: 2 + Math.random() * 2, max: 4, k, c }); break;
-      case 'glint': this.parts.push({ x, y, vx: 0, vy: 0, life: 0.6 + Math.random() * 0.6, max: 1.2, k, c }); break;
-      default: this.parts.push({ x, y, vx: 0, vy: k === 'spore' ? -4 : -1.5 - Math.random() * 2, life: 2.5 + Math.random() * 3, max: Math.random(), k, c });
+      case 'bubble': {
+        // Lava-Blasen steigen nur aus dem Boden
+        if (cy < f.rows - 1 && free(cx, cy + 1)) return;
+        this.parts.push({ x, y: (cy + 1) * BLOCK - 8, vx: 0, vy: 0, life: 0.9, max: 0.9, k, c: '255,140,50', seed });
+        break;
+      }
+      case 'mist': {
+        const life = 12 + Math.random() * 10;
+        this.parts.push({ x, y: (cy + 0.5) * BLOCK + (Math.random() - 0.5) * 6, vx: (seed < 0.5 ? -1 : 1) * (1.5 + Math.random() * 2.5), vy: 0, life, max: life, k, c, seed });
+        break;
+      }
+      case 'firefly': { const life = 7 + Math.random() * 6; this.parts.push({ x, y, vx: 0, vy: 0, life, max: life, k, c, seed }); break; }
+      case 'flake': { const life = 4 + Math.random() * 3; this.parts.push({ x, y, vx: 0, vy: 5 + Math.random() * 5, life, max: life, k, c, seed }); break; }
+      case 'ember': this.parts.push({ x, y, vx: (Math.random() - 0.5) * 8, vy: -10 - Math.random() * 14, life: 1.5 + Math.random() * 2, max: 3.5, k, c: '255,150,60', seed }); break;
+      case 'ash': this.parts.push({ x, y, vx: (Math.random() - 0.5) * 4, vy: 4 + Math.random() * 5, life: 2 + Math.random() * 2, max: 4, k, c, seed }); break;
+      case 'glint': this.parts.push({ x, y, vx: 0, vy: 0, life: 0.6 + Math.random() * 0.6, max: 1.2, k, c, seed }); break;
+      default: this.parts.push({ x, y, vx: 0, vy: k === 'spore' ? -4 : -1.5 - Math.random() * 2, life: 2.5 + Math.random() * 3, max: 1, k, c, seed });
     }
   }
 
   private splash(p: SPart) {
     p.max = 0;
-    for (let n = 0; n < 3; n++) this.parts.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 20, life: 0.3, max: 0, k: 'glint', c: p.c });
+    for (let n = 0; n < 3; n++) this.parts.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 20, life: 0.3, max: 0, k: 'glint', c: p.c, seed: 0 });
   }
 
   /** Sichtbarer Zellbereich des Feldes. */
@@ -201,59 +301,116 @@ export class Scenery {
   lights: [number, number, number][] = [];
 
   // ---------------- Zeichnen ----------------
-  /** Hinter den Blöcken: Biom-Farbe, große Silhouetten, Zonen-Grenzen. Danach Deko und Partikel. */
+  /**
+   * Hinter den Blöcken, drei Ebenen mit Parallaxe: ferne Felswand, mittlere Silhouetten
+   * (Tropfsteine, Säulen, Kristalle …) und vorn die Deko, die fest an der Welt sitzt.
+   */
   renderBack(ctx: CanvasRenderingContext2D) {
-    const f = this.g.field;
-    const c = this.backCanvas(f);
-    if (c) ctx.drawImage(c, f.left, 0);
-    this.renderDeco(ctx);
+    const g = this.g, f = g.field, v = this.view();
+    this.lights.length = 0;
+    this.colLights.length = 0;
+    if (!v) return;
+    // ganze Bildschirm-Pixel, sonst flimmern die Kacheln beim Scrollen
+    const snap = (n: number) => Math.round(n * g.zoom) / g.zoom;
+    const x0 = f.left + v.c0 * BLOCK, w = (v.c1 - v.c0 + 1) * BLOCK;
+    for (let r = v.r0; r <= v.r1;) {
+      const ci = caveIndex(f.rowDepth(r));
+      let e = r + 1;
+      while (e <= v.r1 && caveIndex(f.rowDepth(e)) === ci) e++;
+      const cave = CAVES[ci], y = r * BLOCK, h = (e - r) * BLOCK;
+      const far = this.layer(cave, 'far');
+      if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), x0, y, w, h);
+      else {
+        ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`;
+        ctx.fillRect(x0, y, w, h);
+      }
+      // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
+      const mid = g.zoom >= 0.5 ? this.layer(cave, 'mid') : null;
+      if (mid) tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), x0, y, w, h);
+      r = e;
+    }
+    this.renderDeco(ctx, v);
   }
 
-  /** Vor den Blöcken: Partikel und Zonen-Namen am Rand. */
+  /** Vor den Blöcken: farbiges Licht der Deko auf dem Fels, Partikel, Namen der Höhlen-Arten am Rand. */
   renderFront(ctx: CanvasRenderingContext2D) {
     const f = this.g.field, t = this.g.time;
+    const fx = hasSheet('cave_fx'), mistOk = hasSheet('cave_mist');
     for (const p of this.parts) {
       const a = Math.min(1, p.life * 2);
-      if (p.k === 'drip') { ctx.fillStyle = `rgba(${p.c},${0.8 * a})`; ctx.fillRect(p.x, p.y, 1, 2); continue; }
-      if (p.k === 'glint') {
-        const s = Math.sin((p.life / Math.max(0.01, p.max || 1)) * Math.PI);
-        ctx.fillStyle = `rgba(${p.c},${0.9 * s})`; ctx.fillRect(p.x, p.y, 1, 1);
-        if (s > 0.7) { ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3); }
-        continue;
+      switch (p.k) {
+        case 'drip': ctx.fillStyle = `rgba(${p.c},${0.8 * a})`; ctx.fillRect(p.x, p.y, 1, 2); break;
+        case 'glint': {
+          const s = Math.sin((p.life / Math.max(0.01, p.max || 1)) * Math.PI);
+          ctx.fillStyle = `rgba(${p.c},${0.9 * s})`; ctx.fillRect(p.x, p.y, 1, 1);
+          if (s > 0.7) { ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3); }
+          break;
+        }
+        case 'ember': ctx.fillStyle = `rgba(${p.c},${0.9 * a})`; ctx.fillRect(p.x, p.y, 1, 1); break;
+        case 'firefly': {
+          // blinkt langsam, wirft einen kleinen farbigen Schein
+          const fade = Math.min(1, p.life, p.max - p.life);
+          const on = (0.45 + 0.55 * Math.max(0, Math.sin(t * 2.2 + p.seed * 50))) * fade;
+          if (fx) drawSprite(ctx, 'cave_fx', 'firefly', t + p.seed * 5, p.x, p.y, { alpha: 0.5 + 0.5 * on, smooth: true });
+          else { ctx.fillStyle = `rgba(${p.c},${on})`; ctx.fillRect(p.x, p.y, 1, 1); }
+          glow(ctx, p.x, p.y, 7, p.c, 0.5 * on, 'lin');
+          this.colLights.push([p.x, p.y, p.c, 7 * on]);
+          this.lights.push([p.x, p.y, 8 * on]);
+          break;
+        }
+        case 'bubble': {
+          const k = 1 - p.life / p.max;
+          if (fx) drawSprite(ctx, 'cave_fx', 'bubble', 0, p.x, p.y, { frame: Math.min(4, Math.floor(k * 5)) });
+          else { ctx.fillStyle = `rgba(${p.c},${1 - k})`; ctx.fillRect(p.x - 1, p.y + 4 - k * 4, 3, 2); }
+          this.colLights.push([p.x, p.y + 4, p.c, 6 + 6 * k]);
+          break;
+        }
+        case 'mist': {
+          if (!mistOk) break;
+          const fade = Math.min(1, p.life / 3, (p.max - p.life) / 3);
+          drawSprite(ctx, 'cave_mist', p.seed < 0.5 ? 'mist_1' : 'mist_2', 0, p.x, p.y, { alpha: 0.1 * fade, tint: `rgb(${p.c})`, flip: p.seed * 4 % 1 < 0.5 });
+          break;
+        }
+        case 'flake':
+          if (fx) drawSprite(ctx, 'cave_fx', 'flake', t + p.seed * 3, p.x, p.y, { alpha: 0.8 * a });
+          else { ctx.fillStyle = `rgba(${p.c},${0.8 * a})`; ctx.fillRect(p.x, p.y, 1, 1); }
+          break;
+        default:
+          ctx.fillStyle = `rgba(${p.c},${(p.k === 'spore' ? 0.6 : 0.35) * a})`;
+          ctx.fillRect(p.x, p.y, 1, 1);
       }
-      if (p.k === 'ember') { ctx.fillStyle = `rgba(${p.c},${0.9 * a})`; ctx.fillRect(p.x, p.y, 1, 1); continue; }
-      ctx.fillStyle = `rgba(${p.c},${(p.k === 'spore' ? 0.6 : 0.35) * a})`;
-      ctx.fillRect(p.x, p.y, 1, 1);
     }
-    // Zonen-Grenze im Feld: Name am linken Rand
-    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    // farbiges Licht: liegt über den Blöcken, färbt also den Fels ringsum (bei sehr vielen Lichtern nur jedes zweite)
+    const cl = this.colLights, step = cl.length > 140 ? 2 : 1;
+    for (let n = 0; n < cl.length; n += step) glow(ctx, cl[n][0], cl[n][1], cl[n][3] * 3.2, cl[n][2], 0.16 * step);
+    // Grenze zwischen zwei Höhlen-Arten: Name am linken Rand
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'right';
     ctx.font = '6px Silkscreen, monospace';
     for (let r = 1; r < f.rows; r++) {
-      const a = biomeIndex(f.depth0 + r - 1), b = biomeIndex(f.depth0 + r);
+      const a = caveIndex(f.rowDepth(r - 1)), b = caveIndex(f.rowDepth(r));
       if (a === b) continue;
       const y = r * BLOCK;
-      const bm = BIOMES[b];
+      const bm = CAVES[b];
       ctx.fillStyle = `rgba(${bm.pColor},${0.5 + 0.2 * Math.sin(t * 2)})`;
       ctx.fillRect(f.left - 10, y, 6, 1);
-      ctx.textAlign = 'right';
       ctx.fillText(bm.name, f.left - 12, y - 1);
-      ctx.textAlign = 'left';
     }
+    ctx.textAlign = 'left';
   }
 
   /** Deko in sichtbaren, freien Zellen (nur der sichtbare Ausschnitt wird geprüft). */
-  private renderDeco(ctx: CanvasRenderingContext2D) {
-    const g = this.g, f = g.field, t = g.time, v = this.view();
-    this.lights.length = 0;
-    if (!v) return;
+  private renderDeco(ctx: CanvasRenderingContext2D, v: { c0: number; c1: number; r0: number; r1: number }) {
+    const g = this.g, f = g.field, t = g.time;
     const solid = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] > 0; };
-    const lights: [number, number, string, number][] = [];
-    const own = hasSheet('cave_deco');
+    const depthOf = (y: number) => f.rowDepth(y);
+    const lights = this.colLights;
+    const own = hasSheet('cave_deco'), fx = hasSheet('cave_fx');
     for (let y = v.r0; y <= v.r1; y++)
       for (let x = v.c0; x <= v.c1; x++) {
         const i = y * f.cols + x;
         if (f.hp[i] > 0) continue;
-        const d = decoAt(f.cols, f.rows, f.depth0, x, y, solid, this.has);
+        const d = decoAt(f.cols, f.rows, f.depth0, x, y, solid, this.has, depthOf);
         if (!d) continue;
         const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
         const h = hash(x, f.depth0 + y, 5);
@@ -262,62 +419,68 @@ export class Scenery {
         else drawFallback(ctx, d.kind, d.mount, cx, cy, t + h, flip);
         const gl = GLOW[d.kind];
         if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);
+        // Kristalle, Eis und Gold funkeln kurz auf
+        if (fx && SPARKLY.has(d.kind)) {
+          const ph = (t * 0.45 + (h % 1000) / 1000) % 1;
+          if (ph < 0.09) drawSprite(ctx, 'cave_fx', 'sparkle', 0, cx - 4 + (h >>> 4) % 9, cy - 3 + (h >>> 8) % 8, { frame: Math.floor(ph / 0.09 * 4) });
+        }
       }
     for (const [gx, gy, col, r] of lights) {
       glow(ctx, gx, gy, r, col, 0.42, 'lin');
-      glow(ctx, gx, gy, r * 2.6, col, 0.12); // weiter farbiger Schein auf Fels und Rückwand
       this.lights.push([gx, gy, r]);
     }
   }
 
-  /** Einmal pro Feld vorgezeichnet: Farbschleier je Biom und große Hintergrund-Silhouetten. */
-  private backCanvas(f: Field): HTMLCanvasElement | null {
-    const key = `${f.depth0}|${f.cols}|${f.rows}|${hasSheet('biome_bg')}`;
-    const B = this.back;
-    if (B.field === f && B.key === key && B.c) return B.c;
-    if (typeof document === 'undefined') return null;
-    const c = B.c && B.c.width === f.width && B.c.height === f.height ? B.c : document.createElement('canvas');
-    c.width = f.width; c.height = f.height;
+  /**
+   * Fertig gemischte Kachel je Höhlen-Art. 'far': Felswand aus zwei Kachel-Varianten, abgedunkelt und
+   * in der Farbe der Höhle; 'mid': die durchsichtige Silhouetten-Ebene. Animierte Kacheln (Lavafall) je Frame.
+   */
+  private layer(cave: Biome, layer: 'far' | 'mid'): HTMLCanvasElement | null {
+    const sheet = layer === 'far' ? 'biome_bg' : 'biome_mid';
+    if (!hasSheet(sheet) || typeof document === 'undefined') return null;
+    const anim = layer === 'far' ? `bg_${cave.id}_1` : `mid_${cave.mid}`;
+    const a = sheets[sheet].animations[anim];
+    if (!a) return null;
+    const fr = a.frames.length > 1 ? Math.floor(this.g.time * a.fps) % a.frames.length : 0;
+    const key = `${layer}|${cave.id}|${fr}`;
+    if (this.pats.has(key)) return this.pats.get(key)!;
+    const c = document.createElement('canvas');
     const x = c.getContext('2d')!;
-    x.imageSmoothingEnabled = false;
-    x.clearRect(0, 0, c.width, c.height);
-    // Farbschleier, Reihe für Reihe, weich ineinander
-    for (let r = 0; r < f.rows; r++) {
-      const b = biomeAt(f.depth0 + r);
-      x.fillStyle = `rgba(${b.tint},${b.tintA})`;
-      x.fillRect(0, r * BLOCK, c.width, BLOCK);
-    }
-    // Biom-Kacheln (64x64, kachelbar) als Rückwand: je Zone eigene Felswand, zwei Varianten gemischt
-    if (hasSheet('biome_bg')) {
-      x.globalCompositeOperation = 'destination-over';
-      for (let ty = 0; ty < c.height; ty += 64)
-        for (let tx = 0; tx < c.width; tx += 64) {
-          const b = biomeAt(f.depth0 + Math.floor((ty + 32) / BLOCK));
-          const h = hash(Math.floor(tx / 64), Math.floor((ty + f.depth0 * BLOCK) / 64), 13);
-          const sprite = `bg_${b.rock}_${1 + (h & 1)}`;
-          if (hasAnim('biome_bg', sprite)) drawSprite(x, 'biome_bg', sprite, 0, tx + 32, ty + 32, { frame: 0 });
+    if (layer === 'far') {
+      c.width = 512; c.height = 256;
+      x.imageSmoothingEnabled = false;
+      for (let ty = 0; ty < 4; ty++)
+        for (let tx = 0; tx < 8; tx++) {
+          const v2 = `bg_${cave.id}_${1 + (hash(tx, ty, 13 + cave.from) & 1)}`;
+          drawSprite(x, sheet, hasAnim(sheet, v2) ? v2 : anim, 0, tx * 64 + 32, ty * 64 + 32, { frame: fr });
         }
-      // dunkler legen, damit Blöcke und Krümel davor gut lesbar bleiben
-      x.globalCompositeOperation = 'source-atop';
+      // dunkler legen, damit Blöcke und Krümel davor gut lesbar bleiben, dann der Farbschleier der Höhle
       x.fillStyle = 'rgba(8,4,18,0.45)';
       x.fillRect(0, 0, c.width, c.height);
-      x.globalCompositeOperation = 'source-over';
-      B.field = f; B.key = key; B.c = c; B.cols = f.cols; B.rows = f.rows;
-      return c;
+      x.fillStyle = `rgba(${cave.tint},${cave.tintA})`;
+      x.fillRect(0, 0, c.width, c.height);
+    } else {
+      const sh = sheets[sheet];
+      c.width = sh.frameW; c.height = sh.frameH;
+      x.imageSmoothingEnabled = false;
+      x.globalAlpha = 0.65;
+      drawSprite(x, sheet, anim, 0, c.width / 2, c.height / 2, { frame: 0 });
     }
-    // ohne Kacheln: Silhouetten auf einem groben Raster, je Zelle des Rasters mit Zufall verschoben
-    const step = 4 * BLOCK;
-    for (let gy = 0; gy < f.rows * BLOCK; gy += step)
-      for (let gx = 0; gx < c.width; gx += step) {
-        const h = hash(Math.floor(gx / step) + f.cols * 17, Math.floor((gy / BLOCK + f.depth0) / 4), 11);
-        if (h % 100 > 45) continue;
-        const px = gx + (h >>> 8) % step, py = gy + (h >>> 16) % step;
-        const b = biomeAt(f.depth0 + Math.floor(py / BLOCK));
-        drawSilhouette(x, b, px, py, h);
-      }
-    B.field = f; B.key = key; B.c = c; B.cols = f.cols; B.rows = f.rows;
+    this.pats.set(key, c);
     return c;
   }
+}
+
+/** Füllt das Rechteck (x, y, w, h) mit der Kachel c, verschoben um (ox, oy). Wenige große Bilder sind schneller als ein Muster. */
+function tile(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number) {
+  const tw = c.width, th = c.height;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  for (let ty = oy + Math.floor((y - oy) / th) * th; ty < y + h; ty += th)
+    for (let tx = ox + Math.floor((x - ox) / tw) * tw; tx < x + w; tx += tw) ctx.drawImage(c, tx, ty);
+  ctx.restore();
 }
 
 /** Deko ohne Sprite: einfache Pixel-Formen. */
@@ -354,48 +517,5 @@ function drawFallback(ctx: CanvasRenderingContext2D, kind: string, mount: Mount,
     case 'candle': px(0, 4, 2, 4, '#e8d8c0'); px(0, 2 + Math.round(Math.sin(t * 9)), 2, 2, '#ffb44a'); break;
     case 'puddle': px(-5, 7, 10, 1, `rgba(90,140,220,${0.5 + 0.2 * Math.sin(t)})`); break;
     case 'cobweb': px(-7, -8, 6, 1, 'rgba(200,200,220,0.35)'); px(-7, -8, 1, 6, 'rgba(200,200,220,0.35)'); px(-6, -7, 4, 4, 'rgba(200,200,220,0.12)'); break;
-  }
-}
-
-/** Große Hintergrund-Formen ohne Sprite: Wurzelgeflecht, Schichten, Tropfsteine, Kristalle, Säulen, Lava-Risse. */
-function drawSilhouette(x: CanvasRenderingContext2D, b: Biome, px: number, py: number, h: number) {
-  // etwas heller als die Rückwand, in der Farbe des Bioms
-  x.fillStyle = `rgba(${b.tint},0.2)`;
-  const r = (n: number) => (h >>> n) % 8;
-  switch (b.shape) {
-    case 'roots':
-      for (let k = 0; k < 4; k++) {
-        let cx = px + k * 7 - 10, cy = py - 20;
-        for (let s = 0; s < 14; s++) { x.fillRect(cx, cy, 2, 3); cy += 3; cx += ((h >>> (s + k)) & 1) ? 1 : -1; }
-      }
-      break;
-    case 'layers':
-      for (let k = 0; k < 3; k++) x.fillRect(px - 30, py + k * 7 - 8 + r(k * 3) % 3, 60 + r(k), 3);
-      x.fillStyle = 'rgba(200,170,140,0.08)'; x.fillRect(px - 4, py - 2, 8, 3); // Fossil
-      break;
-    case 'drips':
-      for (let k = 0; k < 5; k++) {
-        const w = 4 + r(k * 2) % 4, len = 10 + r(k * 3) * 3, cx = px + k * 9 - 20;
-        for (let s = 0; s < len; s += 2) x.fillRect(cx + Math.floor(s * w / len / 2), py - 24 + s, Math.max(1, w - Math.floor(s * w / len)), 2);
-      }
-      break;
-    case 'crystals':
-      for (let k = 0; k < 4; k++) {
-        const w = 3 + r(k * 2) % 3, len = 10 + r(k * 3) * 2, cx = px + k * 8 - 14;
-        for (let s = 0; s < len; s++) x.fillRect(cx + Math.floor(s / 3) * (k % 2 ? 1 : -1), py + 16 - s, w, 1);
-        x.fillStyle = 'rgba(190,150,255,0.1)'; x.fillRect(cx, py + 16 - len, w, len); x.fillStyle = `rgba(${b.tint},0.2)`;
-      }
-      break;
-    case 'pillars':
-      for (let k = 0; k < 3; k++) x.fillRect(px + k * 12 - 16, py - 30 + r(k) * 2, 6, 56 - r(k) * 3);
-      x.fillStyle = 'rgba(200,120,255,0.07)'; x.fillRect(px - 15, py - 28, 1, 50);
-      break;
-    case 'lava':
-      for (let s = 0; s < 22; s++) {
-        x.fillStyle = s % 3 ? 'rgba(255,110,40,0.12)' : 'rgba(255,170,60,0.18)';
-        x.fillRect(px - 18 + s * 2, py + Math.round(Math.sin(s * 0.7 + h) * 4), 2, 1);
-      }
-      x.fillStyle = `rgba(${b.tint},0.2)`; x.fillRect(px - 20, py + 6, 40, 4);
-      break;
   }
 }

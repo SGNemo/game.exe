@@ -213,11 +213,11 @@ export class Builder {
       if (!f.built(i)) continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2, y = f.y(i) * BLOCK + BLOCK / 2;
       const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
-      if (f.solid[i]) { this.drawRock(ctx, f, i, x, y, hh); continue; }
+      if (f.solid[i]) { if (!f.isChasm(i)) this.drawRock(ctx, f, i, x, y, hh); continue; }
       if (f.special[i] === 'tree' && f.hp[i] > 0) { this.drawTree(ctx, x, y, TREE_VARIANTS[i % 3], t + (hh % 7), f.flash[i]); continue; }
       const b = f.build[i];
       if (!b || f.hp[i] > 0) continue;
-      if (b === LADDER) this.drawLadder(ctx, x, y);
+      if (b === LADDER) this.drawLadder(ctx, x, y, f.build[i - 1] === LADDER || f.build[i + 1] === LADDER);
       else if (b === BRIDGE) this.drawBridge(ctx, x, y, f.isOpen(f.at(f.x(i) - 1, f.y(i))) && f.build[i - 1] === BRIDGE, f.x(i) < f.cols - 1 && f.build[i + 1] === BRIDGE);
       else if (b === TRAMPOLINE) this.drawTramp(ctx, x, y, this.bounce.get(i) ?? 0, t);
       else if (b === STUMP) this.drawStump(ctx, x, y);
@@ -308,7 +308,9 @@ export class Builder {
     if (p >= 1 && ft.t < 0.75) { this.g.chips(ft.x + ft.dir * 14, ft.y + 4, '#8af0c8', 6); this.g.shake = Math.max(this.g.shake, 2); }
   }
 
-  private drawLadder(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  /** Schmale Strickleiter. Stehen Leitern dicht nebeneinander, werden sie blasser (sonst wirkt es wie ein Gitter). */
+  private drawLadder(ctx: CanvasRenderingContext2D, x: number, y: number, dense = false) {
+    if (hasSheet('build') && hasAnim('build', 'ladder_slim')) { drawSprite(ctx, 'build', 'ladder_slim', 0, x, y, dense ? { alpha: 0.5 } : undefined); return; }
     if (hasSheet('build') && hasAnim('build', 'ladder')) { drawSprite(ctx, 'build', 'ladder', 0, x, y); return; }
     const L = Math.round(x - 4), T = y - BLOCK / 2;
     ctx.fillStyle = '#8a5a3c'; ctx.fillRect(L, T, 1, BLOCK); ctx.fillRect(L + 7, T, 1, BLOCK);
@@ -316,6 +318,7 @@ export class Builder {
   }
 
   private drawBridge(ctx: CanvasRenderingContext2D, x: number, y: number, _l: boolean, _r: boolean) {
+    if (hasSheet('build') && hasAnim('build', 'bridge_slim')) { drawSprite(ctx, 'build', 'bridge_slim', 0, x, y); return; }
     if (hasSheet('build') && hasAnim('build', 'bridge')) { drawSprite(ctx, 'build', 'bridge', 0, x, y); return; }
     const L = x - BLOCK / 2, by = y + BLOCK / 2;
     ctx.fillStyle = '#6e4230'; ctx.fillRect(L, by - 3, BLOCK, 3);

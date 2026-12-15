@@ -19,11 +19,17 @@ export interface Ball {
 }
 /** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen */
 export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-export interface Peg { x: number; y: number; type: PegType; lit: number }
+export interface Peg { x: number; y: number; type: PegType; lit: number; /** Farbe des letzten Treffers (nur Anzeige) */ hue?: string }
 export const PEG_ANIM = ['normal', 'gold', 'split', 'bumper', 'lucky', 'portal', 'multi'] as const;
 const PEG_COLOR = ['#ffffff', '#f0d070', '#9ad7e0', '#ff7ad0', '#7dff9a', '#c08aff', '#6fe0ff'];
 const RAINBOW = ['#ff6b6b', '#ffb36a', '#ffe66a', '#7dff9a', '#6fc8ff', '#c08aff'];
 const SYM_COLOR: Record<Sym, string> = { ore: '#a9a6b8', ball: '#ffffff', shard: '#ff8fd0', clover: '#7dff9a', star: '#ffe066', seven: '#ff5f6d' };
+/** Leuchtfarbe je Erz für Schweif und Nagel-Blitz (passend zu den Kugel-Sprites). */
+export const BALL_COLOR: Record<string, string> = {
+  grass: '#7dc86a', dirt: '#c89a6a', loam: '#d8a070', stone: '#b9b4d0', hardstone: '#9a90c0', obsidian: '#9a6cf0', magma: '#ff7a3c',
+  coal: '#8a86a0', copper: '#ff9a5a', iron: '#c8d0f0', crystal: '#6ef0ff', gold: '#ffd05a', emerald: '#5aff96', stardust: '#be8cff',
+  bernstein: '#ffab3a', jade: '#4fd69a', saphir: '#4f7dff', rubin: '#ff3a5c', leerkristall: '#9a5cff', sonnenstein: '#fff27a',
+};
 const rnd = Math.random;
 
 export const SLOT_W = 64, SLOT_H = 48;
@@ -310,14 +316,17 @@ export class PlinkoExtras {
     if (b.kind === 'mini') return { anim: b.ore, scale: 0.6, tint: '#6fe0ff' };
     return { anim: b.kind || b.ore, scale: 1 };
   }
+  /** Farbe von Schweif und Nagel-Blitz: Spezial-Kugeln haben ihre eigene, sonst die des Erzes. */
   trailColor(b: Ball, t: number): string {
     switch (b.kind) {
-      case 'gold': return 'rgba(240,208,112,0.45)';
+      case 'gold': return '#f0d070';
       case 'rainbow': return RAINBOW[Math.floor(t * 8 + b.x) % RAINBOW.length];
-      case 'giant': return 'rgba(255,179,106,0.4)';
-      case 'lucky': return 'rgba(255,255,255,0.45)';
-      case 'mini': return 'rgba(111,224,255,0.3)';
-      default: return 'rgba(255,255,255,0.22)';
+      case 'giant': return '#ffb36a';
+      case 'lucky': return '#ffffff';
+      case 'mini': return '#6fe0ff';
+      case 'bomb': return '#ff7a3c';
+      case 'bounce': return '#7dff9a';
+      default: return BALL_COLOR[b.ore] ?? '#d8d0f0';
     }
   }
 
@@ -370,11 +379,12 @@ export class PlinkoExtras {
     ctx.fillRect(L - 5, T, 2, B - T);
     ctx.fillRect(R + 3, T, 2, B - T);
     ctx.font = '8px Silkscreen, monospace';
-    ctx.textAlign = 'center';
+    // Anzeige rechts neben dem Trichter (der Trichter sitzt in der Mitte)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffb36a';
-    ctx.fillText(`FIEBER ×${this.feverMult}  ${Math.ceil(this.fever)} s`, (L + R) / 2, T - 8);
-    const w = (R - L) * (this.fever / this.feverMax);
-    ctx.fillRect((L + R) / 2 - w / 2, T - 3, w, 1);
+    ctx.fillText(`FIEBER ×${this.feverMult}  ${Math.ceil(this.fever)} s`, 54, T - 16);
+    ctx.fillRect(54, T - 10, Math.round(84 * (this.fever / this.feverMax)), 1);
   }
 
   renderSlot(ctx: CanvasRenderingContext2D, t: number) {

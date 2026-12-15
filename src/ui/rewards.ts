@@ -1,11 +1,15 @@
-// HUD für Belohnungen: Level-Leiste (XP), laufende Powerups mit Restzeit und kleine Meldungen (Toasts).
+// HUD für Belohnungen: Level-Leiste (XP), laufende Powerups mit Restzeit und die Meldungs-Spur.
+// Meldungs-Spur: fester Platz rechts oben unter den Kamera-Knöpfen. Alle Meldungen des Spiels (auch
+// `game.banner = …`) landen hier, stapeln sich, gleiche werden zusammengezählt, zu viele warten in einer Schlange.
 // Die Elemente werden hier erzeugt, damit index.html unverändert bleiben kann.
 import { POWER_BY_ID, xpNeed, type PowerKind } from '../data/rewards';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 import type { Toast } from '../world/rewards';
 
-const MAX_TOASTS = 4;
+/** So viele Meldungen sind gleichzeitig zu sehen, der Rest wartet (höchstens MAX_QUEUE, die ältesten fallen weg). */
+const MAX_TOASTS = 4, MAX_QUEUE = 8;
+interface Shown { el: HTMLElement; text: string; n: number; out: number; gone: number }
 
 export class RewardHud {
   private lvl: HTMLElement;
@@ -16,6 +20,9 @@ export class RewardHud {
   private toasts: HTMLElement;
   private chips = new Map<PowerKind, { el: HTMLElement; fill: HTMLElement; t: HTMLElement }>();
   private last = '';
+  private shown: Shown[] = [];
+  private queue: Toast[] = [];
+  private hold = false;
 
   constructor(private game: Game) {
     const hud = document.getElementById('hud')!;
@@ -27,13 +34,13 @@ export class RewardHud {
     this.bar = this.box.querySelector('i')!;
     this.txt = this.box.querySelector('small')!;
     const shard = hud.querySelector('.res.shard');
-    if (shard?.nextSibling) hud.insertBefore(this.box, shard.nextSibling); else hud.appendChild(this.box);
+    if (shard?.parentElement) shard.parentElement.insertBefore(this.box, shard.nextSibling); else hud.appendChild(this.box);
     this.boosts = document.createElement('div');
     this.boosts.className = 'boosts';
-    hud.insertBefore(this.boosts, this.box.nextSibling);
+    hud.insertBefore(this.boosts, document.getElementById('hudmain')?.nextSibling ?? null);
     this.toasts = document.createElement('div');
     this.toasts.id = 'toasts';
-    document.getElementById('stage')!.appendChild(this.toasts);
+    (document.getElementById('lane') ?? document.getElementById('stage')!).appendChild(this.toasts);
     game.rewards.onToast(t => this.toast(t));
   }
 
@@ -51,11 +58,17 @@ export class RewardHud {
       this.lvl.textContent = String(p.lvl);
       this.bar.style.width = Math.min(100, (p.xp / need) * 100).toFixed(1) + '%';
       this.txt.textContent = `${fmt(Math.floor(p.xp))} / ${fmt(need)}`;
+      this.box.title = `Spieler-Level ${p.lvl}: ${this.txt.textContent} XP · XP fallen beim Abbauen, jedes Level gibt ein Booster-Pack`;
     }
     this.box.classList.toggle('pulse', g.rewards.pulse > 0.4);
-    // Meldungen mittig über der Spielfläche (rechts liegt die Upgrade-Leiste)
-    const left = Math.round(g.viewW / 2 / (g.uiScale || 1)) + "px";
-    if (this.toasts.style.left !== left) this.toasts.style.left = left;
+    // großer Zonen-Schriftzug läuft: die Spur macht kurz Platz, Meldungen warten so lange
+    const hold = !!g.splash;
+    if (hold !== this.hold) {
+      this.hold = hold;
+      this.toasts.parentElement?.classList.toggle('hold', hold);
+      if (hold) for (const o of this.shown) this.arm(o, g.splash!.life + 2.5);
+      else while (this.shown.length < MAX_TOASTS && this.queue.length) this.toast(this.queue.shift()!);
+    }
     // laufende Powerups
     const act = g.rewards.active;
     for (const [id, c] of this.chips) if (!act.has(id)) { c.el.remove(); this.chips.delete(id); }
@@ -81,15 +94,46 @@ export class RewardHud {
   }
 
   private toast(t: Toast) {
+    // dieselbe Meldung nochmal: zählen statt stapeln
+    const same = this.shown.find(o => o.text === t.text && !o.el.classList.contains('out'));
+    if (same) {
+      same.n++;
+      same.el.querySelector('em')!.textContent = '×' + same.n;
+      same.el.querySelector('small')!.textContent = t.sub;
+      same.el.classList.remove('bump'); void same.el.offsetWidth; same.el.classList.add('bump');
+      this.arm(same, t.life);
+      return;
+    }
+    if (this.shown.length >= MAX_TOASTS || this.hold) {
+      const q = this.queue.find(o => o.text === t.text);
+      if (q) { q.sub = t.sub; return; }
+      this.queue.push(t);
+      if (this.queue.length > MAX_QUEUE) this.queue.shift();
+      return;
+    }
     const el = document.createElement('div');
     el.className = 'toast';
     el.style.setProperty('--c', t.color);
-    el.innerHTML = `<b></b><small></small>`;
-    el.querySelector('b')!.textContent = t.text;
+    el.innerHTML = `<b><span></span><em></em></b><small></small>`;
+    el.querySelector('span')!.textContent = t.text;
     el.querySelector('small')!.textContent = t.sub;
-    this.toasts.prepend(el);
-    while (this.toasts.children.length > MAX_TOASTS) this.toasts.lastElementChild!.remove();
-    setTimeout(() => el.classList.add('out'), 3600);
-    setTimeout(() => el.remove(), 4200);
+    this.toasts.appendChild(el);
+    const o: Shown = { el, text: t.text, n: 1, out: 0, gone: 0 };
+    this.shown.push(o);
+    this.arm(o, t.life);
+  }
+
+  /** Startet (oder verlängert) die Zeit, nach der die Meldung verschwindet und die nächste nachrückt. */
+  private arm(o: Shown, life = 3.6) {
+    clearTimeout(o.out); clearTimeout(o.gone);
+    // wartet schon etwas? Dann zügiger durchblättern
+    const ms = Math.max(1600, life * 1000 * (this.queue.length > 2 ? 0.6 : 1));
+    o.out = window.setTimeout(() => o.el.classList.add('out'), ms);
+    o.gone = window.setTimeout(() => {
+      o.el.remove();
+      this.shown = this.shown.filter(x => x !== o);
+      const nx = this.hold ? undefined : this.queue.shift();
+      if (nx) this.toast(nx);
+    }, ms + 350);
   }
 }

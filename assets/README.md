@@ -126,3 +126,22 @@ Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.
 | lava_flow | 16×16 | flow (4), waagerecht kachelbar |
 | fx_event | 16×16 | rubble / lava_cool (je 3 Varianten, fps 0; einzeln rubble_a… / lava_cool_a…), spore (4), spring (4), rift (4) |
 | ui_icons (Runde 3) | 12×12 | wood, ladder, bridge, trampoline, mark, axe, friedhof, monster, xp, powerup, ev_quake, ev_crystal, ev_lava, ev_spore, ev_spring, ev_rift, zone_ore (je auch _glow) |
+
+## Grafik-Review Teil 2, Phase A (`tools/sprites_round4.py`): Höhlen-Arten
+
+| Sheet | Frame | Animationen |
+|---|---|---|
+| biome_bg (Phase A) | 64×64 | zusätzlich bg_pilz, bg_knochen, bg_see, bg_eis, bg_riss, bg_asche je _1/_2 (deckend, kachelbar): ferne Parallaxe-Ebene |
+| biome_mid | 256×192 | mid_wurzel, mid_pilz, mid_lehm, mid_knochen, mid_tropf, mid_see, mid_kristall, mid_eis, mid_obsidian, mid_riss, mid_magma, mid_asche: durchsichtig, kachelbar, mittlere Parallaxe-Ebene (große Silhouetten) |
+| cave_fx | 16×16 | firefly (4), bubble (5, Lava-Blase wächst und platzt), sparkle (4, Kristall-Funkeln), flake (2) |
+| cave_mist | 64×16 | mist_1, mist_2: weiße Nebelschwaden aus Raster-Pixeln, werden im Code eingefärbt und fast durchsichtig gezeichnet |
+| cave_deco (Phase A) | 16×16 | zusätzlich icicle, ice_block, ribs; animiert giant_shroom (2), lily (4), star_shard (4), ash_pile (2) |
+| ball (Phase C) | 8×8 | zusätzlich bernstein, jade, saphir, rubin, leerkristall, sonnenstein (Kugeln der Zonen-Erze) |
+| plinko_frame | 16×16 | tl, top, tr, left, right, bl, bottom, br (Rahmen-Balken 8 px breit, Ecken mit Messing-Kappe), back (Rückwand-Kachel, leicht durchsichtig) |
+| plinko_funnel | 96×32 | idle, lit (Leucht-Band am Auslauf, wenn Kugeln rollen): Trichter mittig über dem Brett |
+| plinko_post | 8×34 | normal, lit: Trennwand zwischen zwei Fächern mit Knauf |
+| sky (Phase D) | 24×24 | moon, sun, shooting (5, Sternschnuppe): Himmel über dem Dorf (`src/world/sky.ts`) |
+| sky_cloud | 64×24 | night_1..3, day_1..3 (Wolken für Nacht und Tag) |
+| build (Phase D) | 16×16 | zusätzlich ladder_slim, bridge_slim (dünner und dunkler; werden statt ladder/bridge gezeichnet) |
+
+Die 12 Höhlen-Arten stehen in `CAVES` (`src/world/scenery.ts`): je Zone zwei (Wurzelwerk/Pilzgarten, Lehmgrube/Knochenbett, Tropfsteinhöhle/Glühwurm-See, Kristallgrotte/Eishöhle, Obsidian-Tiefen/Sternenriss, Magmakammer/Aschefeld). Neue Höhlen-Art = Eintrag in `CAVES` + `bg_<id>_1/_2` + `mid_<mid>`.
