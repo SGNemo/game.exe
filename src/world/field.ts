@@ -41,7 +41,23 @@ export interface FieldSave {
   solid?: number[];  // unabbaubarer Fels (Zellen-Index)
   build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
   marks?: number[];  // markierte Blöcke
+  exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
 }
+
+/** Expedition im Feld: Seitenstollen links/rechts hinter einer Schlucht (Spalten am inneren Rand). */
+export interface WingSave {
+  wl: number; wr: number;     // Spalten je Seite inkl. Schlucht
+  loot: number;               // Loot-Faktor im Seitenstollen
+  open: [boolean, boolean];   // Brücke fertig (links, rechts)
+  bRow: [number, number];     // Reihe der Brücke im Bau / fertig (-1 = keine)
+  bProg: [number, number];    // Bau-Fortschritt in s
+  caches: number[];           // versteckte Fundstellen (Zellen)
+  scanned: number[];          // davon schon geortet
+}
+/** Schlucht-Breite in Spalten (siehe data/expedition.ts CHASM_W) */
+export const CHASM = 2;
+/** Seitenstollen sind etwas härter */
+export const WING_HP_MULT = 1.3;
 
 /** Aufbauten der Krümel in offenen Zellen (aus Holz). */
 export const LADDER = 1, BRIDGE = 2, TRAMPOLINE = 3;
@@ -82,6 +98,8 @@ export interface SpecialChances {
   veins: number; oreTiers: number;
   /** Fels, Höhlen und Bäume (fehlt = keine Struktur) */
   structure?: Structure;
+  /** Expedition: Spalten je Seite inkl. Schlucht (0 = keine), Loot-Faktor dort, Zahl versteckter Fundstellen */
+  wing?: number; wingLoot?: number; caches?: number;
 }
 
 export class Field {
@@ -101,6 +119,8 @@ export class Field {
   marks: number[] = [];
   alive = 0;
   appear = 1; // 0..1 Aufbau von unten nach oben
+  /** Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen */
+  wing: WingSave = { wl: 0, wr: 0, loot: 1, open: [false, false], bRow: [-1, -1], bProg: [0, 0], caches: [], scanned: [] };
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave) {
     const n = cols * rows;
@@ -116,11 +136,18 @@ export class Field {
     if (save?.solid) for (const i of save.solid) if (i >= 0 && i < n) this.solid[i] = true;
     if (save?.marks) this.marks = save.marks.filter(i => i >= 0 && i < n);
     if (save?.torches) this.torches = save.torches.filter(i => i >= 0 && i < n);
+    if (save?.exp) {
+      const e = save.exp;
+      this.wing = { wl: e.wl | 0, wr: e.wr | 0, loot: e.loot || 1, open: [!!e.open?.[0], !!e.open?.[1]], bRow: [e.bRow?.[0] ?? -1, e.bRow?.[1] ?? -1], bProg: [e.bProg?.[0] || 0, e.bProg?.[1] || 0],
+        caches: (e.caches || []).filter(i => i >= 0 && i < n), scanned: (e.scanned || []).filter(i => i >= 0 && i < n) };
+    }
     if (!save && chances) {
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
       this.placeUltra();
       if (chances.structure) this.carve(chances.structure, () => true);
+      if (chances.wing) this.makeWings(chances.wing, chances.wing, chances, () => true);
+      this.placeCaches(chances.caches || 0, () => true);
     }
     for (let i = 0; i < n; i++) {
       const max = this.calcMax(i);
@@ -148,7 +175,8 @@ export class Field {
     if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
     const a = this.link[i];
     const j = a >= 0 ? a : i;
-    const h = hpAt(this.depth0) * rowRamp(this.y(j), this.rows) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
+    const h = hpAt(this.depth0) * rowRamp(this.y(j), this.rows) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
+      * (this.side(this.x(j)) ? WING_HP_MULT : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 
@@ -193,8 +221,83 @@ export class Field {
   /** Zählt abbaubare Blöcke (ohne Fels). */
   countAlive() {
     let n = 0;
-    for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i]) n++;
+    for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i] && this.counts(i)) n++;
     this.alive = n;
+  }
+
+  // ---------------- Expedition: Seitenstollen und Schluchten ----------------
+  /** Spalte x: 0 = Hauptfeld, -1/1 = Seitenstollen links/rechts, -2/2 = Schlucht links/rechts. */
+  side(x: number): number {
+    const { wl, wr } = this.wing;
+    if (wl && x < wl) return x >= wl - CHASM ? -2 : -1;
+    if (wr && x >= this.cols - wr) return x < this.cols - wr + CHASM ? 2 : 1;
+    return 0;
+  }
+  isChasm(i: number) { const s = this.side(this.x(i)); return s === -2 || s === 2; }
+  /** Zählt Block i für „Ebene geschafft“? Seitenstollen erst, wenn ihre Brücke gebaut wird. */
+  counts(i: number): boolean {
+    const s = this.side(this.x(i));
+    if (s === 0) return true;
+    if (s === -2 || s === 2) return false;
+    const k = s < 0 ? 0 : 1;
+    return this.wing.open[k] || this.wing.bRow[k] >= 0;
+  }
+  /** Linke/rechte Spalte des Hauptfeldes (für Seile und Schacht) */
+  get mainCols() { return this.cols - this.wing.wl - this.wing.wr; }
+  get mainLeft() { return this.left + this.wing.wl * BLOCK; }
+  get mainWidth() { return this.mainCols * BLOCK; }
+
+  /** Seitenstollen anlegen: Schlucht-Spalten werden zu Abgrund (wie Fels), dahinter reicher Loot. */
+  private makeWings(wl: number, wr: number, c: SpecialChances, ok: (i: number) => boolean) {
+    if (this.cols - wl - wr < 8) return;
+    this.wing.wl = wl; this.wing.wr = wr; this.wing.loot = c.wingLoot || 2;
+    this.paintChasm(ok);
+    // Seitenstollen: mehr und dickere Erzadern, je ein Schatz
+    const inWing = (i: number) => ok(i) && (this.side(this.x(i)) === -1 || this.side(this.x(i)) === 1);
+    this.paintVeins({ ...c, veins: c.veins * 1.6 + 2 }, i => inWing(i) && !this.solid[i]);
+    for (const s of [-1, 1]) {
+      const cand: number[] = [];
+      for (let i = 0; i < this.solid.length; i++) if (inWing(i) && this.side(this.x(i)) === s && !this.solid[i] && !this.special[i] && this.link[i] < 0 && this.y(i) >= 2 && !this.caveCells.includes(i)) cand.push(i);
+      if (cand.length) this.special[cand[Math.floor(Math.random() * cand.length)]] = 'treasure';
+    }
+  }
+
+  /** Schlucht-Spalten: Abgrund (zählt wie Fels), Giga-Blöcke darin werden aufgelöst. */
+  private paintChasm(ok: (i: number) => boolean) {
+    for (let i = 0; i < this.solid.length; i++) {
+      if (!ok(i) || !this.isChasm(i)) continue;
+      if (this.link[i] >= 0) for (const c of this.cellsOf(i)) this.link[c] = -1;
+      this.caveCells = this.caveCells.filter(c => c !== i);
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.build[i] = 0;
+    }
+    this.fixReach();
+  }
+
+  /** Versteckte Fundstellen: normale Blöcke, die beim Abbau Zahnräder und Bonus-Erz geben (Scanner ortet sie). */
+  private placeCaches(n: number, ok: (i: number) => boolean) {
+    const wingN = this.wing.wl ? 2 : 0;
+    const pick = (want: (i: number) => boolean, count: number) => {
+      const cand: number[] = [];
+      for (let i = 0; i < this.solid.length; i++) if (ok(i) && want(i) && !this.solid[i] && !this.special[i] && this.y(i) >= 2 && !this.caveCells.includes(i) && !this.wing.caches.includes(i)) cand.push(i);
+      for (let k = 0; k < count && cand.length; k++) this.wing.caches.push(cand.splice(Math.floor(Math.random() * cand.length), 1)[0]);
+    };
+    pick(i => this.side(this.x(i)) === 0, n);
+    pick(i => this.side(this.x(i)) === -1, wingN);
+    pick(i => this.side(this.x(i)) === 1, wingN);
+  }
+
+  /** Brücke über die Schlucht in Reihe y fertig: Abgrund-Zellen werden begehbar (Brücke). */
+  openBridge(side: 0 | 1, y: number) {
+    const w = this.wing;
+    const xs = side === 0 ? [w.wl - 2, w.wl - 1] : [this.cols - w.wr, this.cols - w.wr + 1];
+    for (const x of xs) {
+      const i = this.at(x, y);
+      if (i < 0) continue;
+      this.solid[i] = false; this.hp[i] = -1; this.maxHp[i] = 1; this.build[i] = BRIDGE; this.special[i] = '';
+    }
+    w.open[side] = true; w.bRow[side] = y; w.bProg[side] = 0;
+    this.countAlive();
+    this.refreshExposed();
   }
 
   /** Begehbar: abgebaut (oder Höhle) und kein Fels. */
@@ -276,7 +379,7 @@ export class Field {
       for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && !this.solid[j]) { seen[j] = 1; q.push(j); }
       let changed = false;
       for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i])
-        for (const j of this.neighbors(i)) if (this.solid[j]) { this.solid[j] = false; changed = true; }
+        for (const j of this.neighbors(i)) if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; changed = true; }
       if (!changed) return;
     }
   }
@@ -317,7 +420,8 @@ export class Field {
   value(i: number) {
     const a = this.anchor(i);
     const v = this.vein[a];
-    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1);
+    return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1)
+      * (this.wing.wl && this.side(this.x(a)) ? this.wing.loot : 1);
   }
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
   at(x: number, y: number) { return x < 0 || y < 0 || x >= this.cols || y >= this.rows ? -1 : y * this.cols + x; }
@@ -396,8 +500,8 @@ export class Field {
     if (this.solid[i]) return;
     for (const c of this.cellsOf(i)) {
       if (this.hp[c] === -1 && this.exposed[c] === false) continue;
+      if (this.counts(c)) this.alive--;
       this.hp[c] = -1;
-      this.alive--;
       this.exposed[c] = false;
     }
     for (const c of this.cellsOf(i)) for (const j of this.neighbors(c)) this.exposed[j] = this.calcExposed(j);
@@ -417,6 +521,8 @@ export class Field {
     const addL = Math.floor((cols - this.cols) / 2);
     const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
+    // mit Seitenstollen: neue Spalten wachsen außen an die Stollen, die Schlucht bleibt, wo sie ist
+    if (this.wing.wl) { this.wing.wl += addL; this.wing.wr += cols - old.cols - addL; }
     this.cols = cols;
     this.rows = rows;
     this.hp = []; this.maxHp = []; this.special = []; this.flash = []; this.density = []; this.vein = []; this.link = []; this.solid = []; this.build = [];
@@ -438,9 +544,12 @@ export class Field {
       }
     this.torches = this.torches.map(remap);
     this.marks = this.marks.map(remap);
+    this.wing.caches = this.wing.caches.map(remap);
+    this.wing.scanned = this.wing.scanned.map(remap);
     this.paintVeins(chances, i => fresh[i]);
     this.placeGiga(chances.giga, i => fresh[i]);
     if (chances.structure) this.carve({ ...chances.structure, caves: Math.round(chances.structure.caves * 0.5) }, i => fresh[i]);
+    if (this.wing.wl) this.paintChasm(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
@@ -470,6 +579,7 @@ export class Field {
       solid: this.solid.flatMap((v, i) => (v ? [i] : [])),
       build: this.build.some(b => b) ? this.build : undefined,
       marks: this.marks,
+      exp: this.wing.wl || this.wing.caches.length ? this.wing : undefined,
     };
   }
 }

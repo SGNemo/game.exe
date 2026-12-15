@@ -8,6 +8,7 @@ export let migratedOldBalance = false;
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
+import { newExpedition, type ExpeditionState } from './data/expedition';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
 
 export interface GameState {
@@ -40,6 +41,7 @@ export interface GameState {
   xp: PlayerXp;     // Spieler-Level: XP aus dem Abbau, jedes Level-Up gibt Packs (bleibt über Kernbruch)
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
+  exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
 }
 
 export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
@@ -76,6 +78,7 @@ export function newState(): GameState {
     xp: newPlayerXp(),
     crew: {},
     feats: {},
+    exp: newExpedition(),
   };
 }
 
@@ -105,6 +108,7 @@ export function deserialize(raw: string): GameState | null {
     s.crew = {};
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
+    s.exp = { ...newExpedition(), ...(data.exp || {}) };
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };

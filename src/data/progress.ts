@@ -1,6 +1,7 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
+import { newExpedition } from './expedition';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -118,6 +119,7 @@ export function startRun(s: GameState) {
   s.run = newRun();
   s.village = {};
   s.mats = {};
+  s.exp = newExpedition();
 }
 
 // ---------------- Ziel-Leiste ----------------

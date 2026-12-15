@@ -7,6 +7,7 @@ import type { GameState } from './state';
 import { packCost } from './data/cards';
 import { aoeStats, type AoeStats } from './data/aoe';
 import { buildStats, type BuildStats } from './data/build';
+import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
 import { rewardStats, type RewardStats } from './data/rewards';
@@ -122,7 +123,8 @@ export interface Stats {
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
   monster: MonsterStats; // Monster und Friedhof
-  rewards: RewardStats;  // Powerups, Teamwork, Krümel- und Spieler-XP
+  rewards: RewardStats;
+  expedition: ExpeditionStats; // Seitenstollen, Brücken, Scanner, Förderkorb  // Powerups, Teamwork, Krümel- und Spieler-XP
 }
 
 export function computeStats(s: GameState): Stats {
@@ -277,6 +279,7 @@ export function computeStats(s: GameState): Stats {
     village: vs,
     monster: ms,
     rewards: rewardStats(L),
+    expedition: expeditionStats(L),
   };
 }
 
