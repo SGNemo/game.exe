@@ -26,8 +26,11 @@
 .cab small { color: var(--dim); }
 .cabback { margin-top: 12px; }
 #btn-album { position: relative; }
-#btn-album.curionew::after { content: '★'; position: absolute; right: -6px; top: -8px; font: 14px/1 Silkscreen, monospace; padding: 3px 5px;
-  color: #120c1c; background: #ffd04d; animation: cabpulse 1s ease-in-out infinite; pointer-events: none; }
+/* Runde 11: Stern als Pixel-Bild im Eckchen (das ★-Zeichen fehlt in der Pixel-Schrift und wurde vom Knopf-Rand abgeschnitten) */
+#btn-album.curionew::after { content: ''; position: absolute; right: -2px; top: -2px; width: 18px; height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges' fill='%23120c1c'%3E%3Crect x='3' y='0' width='1' height='1'/%3E%3Crect x='3' y='1' width='1' height='1'/%3E%3Crect x='0' y='2' width='1' height='1'/%3E%3Crect x='1' y='2' width='1' height='1'/%3E%3Crect x='2' y='2' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='4' y='2' width='1' height='1'/%3E%3Crect x='5' y='2' width='1' height='1'/%3E%3Crect x='6' y='2' width='1' height='1'/%3E%3Crect x='1' y='3' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='5' y='3' width='1' height='1'/%3E%3Crect x='2' y='4' width='1' height='1'/%3E%3Crect x='3' y='4' width='1' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3Crect x='1' y='5' width='1' height='1'/%3E%3Crect x='2' y='5' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='5' y='5' width='1' height='1'/%3E%3Crect x='1' y='6' width='1' height='1'/%3E%3Crect x='5' y='6' width='1' height='1'/%3E%3C/svg%3E") center / 14px 14px no-repeat, #ffd04d; box-shadow: 0 0 0 1px #000; image-rendering: pixelated;
+  animation: starpulse 1s steps(2) infinite; pointer-events: none; }
+@keyframes starpulse { 50% { background-color: #fff0a0; } }
 #panel .cab.locked h3 { color: var(--dim); }
 /* Wunder-Galerie (ui/wonders.ts) */
 .wonbtn { border-color: #ffd04d; color: #ffe9a8; }

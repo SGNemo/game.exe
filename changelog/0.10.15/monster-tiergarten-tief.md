@@ -1,0 +1,12 @@
+# Wächter und Tiere der Tiefe
+- In jeder Kern-Schicht ab 200 m wohnt jetzt eine eigene Monster-Art: Glutkobold, Sternwicht, Leerling, Urfeuer-Salamander, Pochling und Irrlicht.
+- Jede Kern-Schicht hat einen Wächter mit großem Auftritt: Erst grollt der Boden, eine Lichtsäule steigt auf, dann bricht er mit Namen und Titel heraus.
+- Wächter brüllen ab und zu: Je nach Art schubsen sie Krümel weg, rufen kleine Monster herbei oder lassen Funken regnen. Ins Grab schicken sie niemanden.
+- Betritt man eine neue Kern-Schicht, kommt ihr Wächter in jedem Lauf einmal sicher. Danach taucht er wie ein normaler Boss nur selten auf.
+- Ein besiegter Wächter lässt mehr Beute fallen als ein Boss und immer einen goldenen Käfig mit dem Tier seiner Schicht.
+- Sechs neue Tiere für den Tiergarten: Glutferkel, Sternenkätzchen, Leere-Qualle, Phönix-Küken, Weltenhirsch-Kitz und Himmelswal-Baby. In ihrer eigenen Schicht stecken sie viel öfter in den Käfigen.
+- Nachts schlafen die meisten Tiere im Tiergarten, kleine Zzz steigen auf. Kauz, Motte, Glimmfuchs und Sternenkätzchen sind dafür nachts wach und schlafen am Tag.
+- Streichelt man ein schlafendes Tier, gähnt es kurz und freut sich trotzdem.
+- Leuchtende Tiere wie Glimmfuchs, Motte oder Phönix-Küken schimmern nachts sanft.
+- Jedes Biom hat Lieblingstiere: Sie hüpfen dort mit kleinen Noten vor Freude, und Streicheln wirkt bei ihnen anderthalbmal so lange.
+- Drei neue Erfolge für besiegte Wächter.

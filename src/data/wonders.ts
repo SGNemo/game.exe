@@ -27,7 +27,7 @@ export const WONDERS: WonderDef[] = [
   { id: 'uhrwerk', name: 'Riesen-Uhrwerk', sub: 'Tick … tack … Was zählt es?', from: 120, color: '#ffd04d', lights: [[54, 50, '255,210,120', 8], [112, 40, '255,210,120', 7]] },
   { id: 'stern', name: 'Gefallener Stern', sub: 'Er ist noch warm und summt leise', from: 150, color: '#fff2a0', lights: [[80, 56, '255,245,180', 20], [80, 56, '255,255,255', 7]] },
   { id: 'schildkroete', name: 'Ur-Schildkröte', sub: 'Auf ihrem Panzer wächst ein kleiner Wald', from: 190, color: '#9ae07a', lights: [[84, 22, '255,220,140', 5], [60, 30, '170,255,150', 5]] },
-  { id: 'waechter', name: 'Kern-Wächter', sub: 'Ein Auge aus Stein. Es hat dich gesehen.', from: 230, color: '#ff6a8a', lights: [[80, 46, '255,90,130', 14], [80, 46, '255,220,230', 4]] },
+  { id: 'waechter', name: 'Steinernes Auge', sub: 'Ein Auge aus Stein. Es hat dich gesehen.', from: 230, color: '#ff6a8a', lights: [[80, 46, '255,90,130', 14], [80, 46, '255,220,230', 4]] },
 ];
 export const WONDER_BY_ID: Record<string, WonderDef> = Object.fromEntries(WONDERS.map(w => [w.id, w]));
 

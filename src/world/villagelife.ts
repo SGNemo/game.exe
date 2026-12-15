@@ -3,6 +3,7 @@
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { FEST_FIRST, festGap, openJobs, possibleFests, type FestDef, type JobDef, type WorkAnim } from '../data/villagelife';
 import { sfx } from '../sfx';
+import { VILLAGE_LOG_WOOD } from '../data/build';
 import { GROUND_Y } from './field';
 import { fxN } from './fx';
 import { daylight, dayPhase } from './sky';
@@ -207,7 +208,12 @@ export class VillageLife {
     if (p.js === 'carry') {
       // abgeliefert: kleiner Staub-Puff, beim Holzplatz wächst der Stapel
       for (let k = 0; k < 4; k++) this.v.parts.push({ x: p.x + (rnd() - 0.5) * 6, y: -3, vx: (rnd() - 0.5) * 14, vy: -6 - rnd() * 6, life: 0.6, max: 0.6, kind: 'dust' });
-      if (j.to[0] === 'woodpile' && this.v.props.some(q => q.kind === 'woodpile')) this.T.logs = (this.T.logs || 0) + 1;
+      if (j.to[0] === 'woodpile' && this.v.props.some(q => q.kind === 'woodpile')) {
+        this.T.logs = (this.T.logs || 0) + 1;
+        // der Stamm kommt wirklich an: ein bisschen Holz für Leitern und Brücken
+        const m = this.g.s.mats;
+        m.holz = (m.holz || 0) + VILLAGE_LOG_WOOD;
+      }
       p.carry = '';
       p.js = undefined;
       if (rnd() < 0.3) p.inside = 1 + rnd() * 2;

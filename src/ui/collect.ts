@@ -84,8 +84,7 @@ export function openOreAlbum(g: Game) {
   const tot = albumTotal(s.zoneOre, s.zoneGiga);
   const p = openModal(`
     <h2 class="eahead"><span class="ebook"></span>Erz-Album</h2>
-    <p>Jede Zone hat ihr eigenes Erz. Gesammelte Brocken bleiben für immer und bringen Sticker. Eine volle Seite zählt wie eine
-    Sammel-Stufe mehr (+${pct(ZONE_BONUS_PER_LVL)} auf den Bonus der Zone).</p>
+    <p>Zonen-Erz bringt Sticker, für immer. Volle Seite = +${pct(ZONE_BONUS_PER_LVL)} auf den Zonen-Bonus.</p>
     <div class="ealbumhead"><b>${tot.have} / ${tot.all} Sticker</b><span class="bar"><i style="width:${((tot.have / tot.all) * 100).toFixed(1)}%"></i></span>
       <b>${tot.pages} / ${ZONES.length} Seiten voll</b></div>
     <div class="ealbum" id="ealbum"></div>`);

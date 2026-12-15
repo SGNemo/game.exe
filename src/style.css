@@ -29,7 +29,7 @@ body {
   font-smooth: never;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.4 'Pixelify Sans', system-ui, sans-serif;
+  font: 16px/1.4 Tiny5, 'Pixelify Sans', system-ui, sans-serif;
   overflow: hidden;
   -webkit-user-select: none;
   user-select: none;
@@ -509,7 +509,7 @@ body:has(.packstage) #toasts { opacity: 0; }
 @keyframes megapulse { 50% { box-shadow: 0 0 18px 2px var(--c); } }
 
 /* Tipp „Warum geht's nicht weiter?“ (ui/hint.ts) */
-#stuckhint { position: relative; max-width: 300px; background: rgba(30,18,8,.92); border: 2px solid #ffb36a; clip-path: var(--notch); box-shadow: var(--bevel); padding: 6px 26px 7px 10px; font: 13px 'Pixelify Sans', sans-serif; color: #fff2e0; line-height: 1.3; pointer-events: auto; }
+#stuckhint { position: relative; max-width: 300px; background: rgba(30,18,8,.92); border: 2px solid #ffb36a; clip-path: var(--notch); box-shadow: var(--bevel); padding: 6px 26px 7px 10px; font: 13px Tiny5, 'Pixelify Sans', sans-serif; color: #fff2e0; line-height: 1.3; pointer-events: auto; }
 #stuckhint[hidden] { display: none; }
 #stuckhint .hl { display: block; font: 12px Silkscreen, monospace; color: #ffb36a; margin-bottom: 3px; }
 #stuckhint .hx { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-width: 0; font-size: 14px; line-height: 18px; }
@@ -538,7 +538,7 @@ body:has(.packstage) #toasts { opacity: 0; }
 #hudmain .res.ore b { font-size: 26px; }
 #hudmain .hudsub { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 #hudmain .res.shard, #hudmain .res.xp { font-size: 12px; gap: 5px; }
-#hudmain #shardtxt { font: 13px "Pixelify Sans", sans-serif; }
+#hudmain #shardtxt { font: 13px Tiny5, "Pixelify Sans", sans-serif; }
 #hudmain .res.shard[hidden] { display: none; }
 #hudmain .bar { width: 44px; height: 6px; }
 #hudmain .bar.xpbar { width: 52px; }
@@ -566,7 +566,7 @@ body:has(.packstage) #toasts { opacity: 0; }
 #fieldinfo { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; text-align: left; background: none; border: 0; clip-path: none; box-shadow: none; padding: 0; font: 12px Silkscreen, monospace; }
 #fieldname { font: inherit; color: var(--ink); text-shadow: 2px 2px 0 #000; }
 #fieldinfo #phase { display: none; }
-#fieldleft { font: 12px "Pixelify Sans", sans-serif; color: var(--dim); }
+#fieldleft { font: 12px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); }
 #tailwind { font-size: 12px; }
 #topright { gap: 4px; }
 #toprow { flex-wrap: nowrap; gap: 4px; }
@@ -582,7 +582,7 @@ body:has(.packstage) #lane { opacity: 0; }
 .toast { width: 100%; background: rgba(14,9,26,.94); border: 2px solid var(--line); border-left: 6px solid var(--c); clip-path: var(--notch); box-shadow: var(--bevel); padding: 4px 10px 5px; text-align: left; animation: toastin .3s steps(5); transition: opacity .3s steps(4), transform .3s steps(4); }
 .toast b { display: flex; justify-content: space-between; gap: 8px; font: 13px/1.25 Silkscreen, monospace; color: var(--c); text-shadow: 2px 2px 0 #000; }
 .toast b em { font-style: normal; color: #fff; white-space: nowrap; }
-.toast small { display: block; font: 12px/1.25 "Pixelify Sans", sans-serif; color: #e8e2f2; }
+.toast small { display: block; font: 12px/1.25 Tiny5, "Pixelify Sans", sans-serif; color: #e8e2f2; }
 .toast small:empty { display: none; }
 .toast.out { opacity: 0; transform: translateX(24px); }
 .toast.bump { animation: toastbump .25s steps(4); }
@@ -729,7 +729,7 @@ body.collapsed #camctl { right: 44px; }
 #peek .pk[hidden] { display: none; }
 #peek .pl { color: #7aff9a; white-space: nowrap; }
 #peek .pk-un .pl { color: #8fd3ff; }
-#peek .pt { font: 13px/1.25 "Pixelify Sans", sans-serif; color: #d8cfe8; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+#peek .pt { font: 13px/1.25 Tiny5, "Pixelify Sans", sans-serif; color: #d8cfe8; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 #peek .pt b { font-weight: normal; color: #fff; }
 #peek .bar { grid-column: 1 / -1; display: block; width: auto; height: 4px; background: #20152e; border: 2px solid #000; box-sizing: content-box; overflow: hidden; }
 #peek .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #5ab0ff 0 6px, #bfe0ff 6px 8px); transition: width .4s; }

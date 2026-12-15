@@ -17,6 +17,10 @@ export interface MonsterType {
   speed: number;    // Blöcke pro Sekunde
   glibber: number;  // Glibber beim Besiegen
   fly?: boolean;
+  /** Leuchten um den Körper (RGB), z. B. für glühende Tiefen-Monster */
+  glow?: string;
+  /** Runde 12: Monster der Kern-Schichten ab 200 m (Wächter statt gewöhnlicher Bosse) */
+  deep?: boolean;
   /** Platzhalter-Farben: Körper, Schatten, Augen/Akzent */
   col: [string, string, string];
 }
@@ -26,8 +30,15 @@ export const MONSTERS: MonsterType[] = [
   { id: 'wurm', name: 'Lehmwurm', from: 10, to: 55, hp: 1.4, speed: 0.9, glibber: 1, col: ['#d79a6a', '#8a5a3a', '#ffe0c0'] },
   { id: 'fledermaus', name: 'Tropf-Fledermaus', from: 18, to: 85, hp: 0.9, speed: 1.9, glibber: 2, fly: true, col: ['#8a7ac8', '#4a3a7a', '#ffd0f0'] },
   { id: 'krabbe', name: 'Kristallkrabbe', from: 40, to: 135, hp: 1.8, speed: 1.2, glibber: 3, col: ['#7ae8ff', '#3a8ab0', '#ffffff'] },
-  { id: 'kaefer', name: 'Obsidian-Käfer', from: 80, to: 1e9, hp: 2.4, speed: 1.0, glibber: 4, col: ['#5a4a7a', '#241a3a', '#c89aff'] },
-  { id: 'schnecke', name: 'Lava-Schnecke', from: 130, to: 1e9, hp: 3, speed: 0.7, glibber: 6, col: ['#ff8a4a', '#9a3a1a', '#ffe36a'] },
+  { id: 'kaefer', name: 'Obsidian-Käfer', from: 80, to: 280, hp: 2.4, speed: 1.0, glibber: 4, col: ['#5a4a7a', '#241a3a', '#c89aff'] },
+  { id: 'schnecke', name: 'Lava-Schnecke', from: 130, to: 330, hp: 3, speed: 0.7, glibber: 6, glow: '255,130,60', col: ['#ff8a4a', '#9a3a1a', '#ffe36a'] },
+  // Runde 12: eine eigene Art je Kern-Schicht (Glutmantel, Sternenader, Leere, Urfeuer, Weltenherz, Jenseits)
+  { id: 'glutkobold', name: 'Glutkobold', from: 200, to: 310, hp: 3.4, speed: 1.3, glibber: 8, deep: true, glow: '255,120,50', col: ['#ff7a3c', '#8a2a1a', '#ffe36a'] },
+  { id: 'sternwicht', name: 'Sternwicht', from: 250, to: 370, hp: 2.6, speed: 2, glibber: 9, fly: true, deep: true, glow: '255,226,122', col: ['#ffd25a', '#6a5ab0', '#ffffff'] },
+  { id: 'leerling', name: 'Leerling', from: 300, to: 430, hp: 3.8, speed: 1.1, glibber: 10, deep: true, glow: '185,140,255', col: ['#5a3a9a', '#1a0e3a', '#e0c8ff'] },
+  { id: 'salamander', name: 'Urfeuer-Salamander', from: 350, to: 1e9, hp: 4.4, speed: 1.2, glibber: 12, deep: true, glow: '255,95,109', col: ['#ff5f6d', '#8a1a2a', '#ffd27a'] },
+  { id: 'pochling', name: 'Pochling', from: 400, to: 1e9, hp: 4.8, speed: 0.9, glibber: 14, deep: true, glow: '255,154,216', col: ['#ff9ad8', '#9a3a6a', '#ffe0f0'] },
+  { id: 'irrlicht', name: 'Irrlicht', from: 500, to: 1e9, hp: 4, speed: 1.8, glibber: 16, fly: true, deep: true, glow: '138,232,255', col: ['#8ae8ff', '#3a6a9a', '#ffffff'] },
 ];
 export const MONSTER_BY_ID: Record<string, MonsterType> = Object.fromEntries(MONSTERS.map(m => [m.id, m]));
 
@@ -134,7 +145,69 @@ export function deathChance(angel: number, jaeger: boolean, deadShare: number): 
 export const BOSS_NAME: Record<string, string> = {
   schleim: 'Schleimkönig', wurm: 'Urwurm', fledermaus: 'Fledermaus-Gräfin',
   krabbe: 'Kristall-Kaiserkrabbe', kaefer: 'Obsidian-Koloss', schnecke: 'Lava-Mutter',
+  // Runde 12: Wächter der Kern-Schichten
+  glutkobold: 'Glutfürst', sternwicht: 'Sternenhüterin', leerling: 'Der Stille',
+  salamander: 'Flammenahn', pochling: 'Herzwächter', irrlicht: 'Laternenkönigin',
 };
+
+// ---------------- Runde 12: Wächter der Kern-Schichten ----------------
+/**
+ * In den Kern-Schichten (ab 200 m) sind Bosse Wächter: größer, mit eigenem Auftritt (Grollen, Lichtsäule,
+ * Titel), Brüllen in Abständen und Beute mit einem goldenen Käfig, in dem das Tier ihrer Schicht sitzt.
+ * Jeder Wächter kommt einmal je Lauf sicher, wenn man seine Schicht betritt; danach wie ein normaler Boss.
+ */
+export interface WardenDef {
+  /** Monster-Art, deren Boss er ist */
+  type: string;
+  /** Titel unter dem Namen */
+  title: string;
+  /** Farbe von Lichtsäule, Aura und Namen */
+  color: string;
+  /** Tier der Schicht (goldener Käfig in der Beute) */
+  animal: string;
+  /** Was das Brüllen macht: Krümel wegschubsen, kleine Monster rufen oder Funken regnen lassen */
+  roar: 'push' | 'call' | 'sparks';
+}
+export const WARDENS: WardenDef[] = [
+  { type: 'glutkobold', title: 'Hüter des Glutmantels', color: '#ff7a3c', animal: 'glutferkel', roar: 'sparks' },
+  { type: 'sternwicht', title: 'Hüterin der Sternenader', color: '#ffd25a', animal: 'sternkatze', roar: 'call' },
+  { type: 'leerling', title: 'Hüter der Leere', color: '#b98cff', animal: 'leerqualle', roar: 'push' },
+  { type: 'salamander', title: 'Hüter des Urfeuers', color: '#ff5f6d', animal: 'phoenix', roar: 'sparks' },
+  { type: 'pochling', title: 'Hüter des Weltenherzens', color: '#ff9ad8', animal: 'weltenhirsch', roar: 'push' },
+  { type: 'irrlicht', title: 'Herrin des Jenseits', color: '#8ae8ff', animal: 'himmelswal', roar: 'call' },
+];
+export const WARDEN_BY_TYPE: Record<string, WardenDef> = Object.fromEntries(WARDENS.map(w => [w.type, w]));
+/** Wächter: so viel mal mehr Leben als ein normaler Boss, so lange wach (s), so viel mehr Erz-Sekunden als Beute. */
+export const WARDEN_HP = 1.5;
+export const WARDEN_LIFE = 330;
+export const WARDEN_ORE = 1.5;
+/** Brüllen alle so viele Sekunden; Auftritt (Grollen vor dem Auftauchen) so lange. */
+export const WARDEN_ROAR: [number, number] = [11, 16];
+export const WARDEN_INTRO = 2.6;
+/** Nach so vielen abgebauten Blöcken in einer neuen Schicht kommt ihr Wächter sicher (einmal je Lauf). */
+export const WARDEN_BLOCKS = 40;
+/** Wächter der Schicht in dieser Tiefe (Art mit dem höchsten from ≤ Tiefe). */
+export function wardenAt(depth: number): WardenDef | null {
+  let out: WardenDef | null = null;
+  for (const w of WARDENS) if (depth >= (MONSTER_BY_ID[w.type]?.from ?? 1e9)) out = w;
+  return out;
+}
+/** Wächter, der in diesem Lauf noch seinen sicheren Auftritt hat (null = keiner fällig). */
+export function wardenDue(s: Pick<GameState, 'monster' | 'kern'>, depth: number): WardenDef | null {
+  const w = wardenAt(depth);
+  if (!w) return null;
+  const run = s.monster.wardenRun;
+  const done = run && run.k === s.kern.count ? run.ids : [];
+  return done.includes(w.type) ? null : w;
+}
+/** Merkt: Wächter hatte in diesem Lauf seinen Auftritt (setzt sich mit jedem Kernbruch zurück). */
+export function markWarden(s: Pick<GameState, 'monster' | 'kern'>, type: string) {
+  const run = s.monster.wardenRun;
+  if (!run || run.k !== s.kern.count) s.monster.wardenRun = { k: s.kern.count, ids: [type] };
+  else if (!run.ids.includes(type)) run.ids.push(type);
+}
+/** Wie viele verschiedene Wächter schon besiegt wurden (für Erfolge). */
+export const wardensBeaten = (s: Pick<GameState, 'monster'>) => Object.keys(s.monster.wardens || {}).filter(k => WARDEN_BY_TYPE[k]).length;
 /** Ab dieser Tiefe (m) kann ein Boss auftauchen. */
 export const BOSS_DEPTH = 14;
 /** Chance, dass ein aufwachendes Monster ein Boss ist (höchstens einer je Ebene). */

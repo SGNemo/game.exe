@@ -4,6 +4,8 @@ import { BUILD } from '../version';
 import { closeModal, openModal } from './modal';
 
 const SEEN_KEY = 'kb-seen-version';
+/** Nach einem Update zeigt das Fenster höchstens so viele Versionen. */
+const POPUP_MAX = 3;
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 function render(list: ChangeVersion[], title: string, intro: string) {
@@ -32,9 +34,12 @@ export function showChangelogIfNew(isNewPlayer: boolean): boolean {
   // Spielstand von vor dem Changelog: zeigen, was diese Version bringt
   const from = seen ?? previousVersion(cur);
   if (cmpVersion(cur, from) <= 0) return false;
-  const list = newSince(CHANGELOG, from, cur);
-  if (!list.length) return false;
-  render(list, 'Update! Was ist neu', `Du spielst jetzt Version ${cur}. Das hat sich geändert:`);
+  const all = newSince(CHANGELOG, from, cur);
+  if (!all.length) return false;
+  // Kein großer Haufen: höchstens die letzten Versionen, der Rest steht in Einstellungen → „Was ist neu?“
+  const list = all.slice(0, POPUP_MAX);
+  const more = all.length > list.length ? ` Ältere Änderungen: Einstellungen → „Was ist neu?“.` : '';
+  render(list, 'Update! Was ist neu', `Du spielst jetzt Version ${cur}.${more}`);
   return true;
 }
 

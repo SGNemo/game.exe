@@ -114,9 +114,10 @@ describe('Gem-Laden', () => {
     expect(cols.size).toBeGreaterThan(2);
   });
 
-  it('Gems reichen für den Laden, aber nicht für alles sofort', () => {
-    const shop = [...SKINS, ...THEMES, ...TITLES].reduce((a, b) => a + b.cost, 0);
-    expect(TOTAL_GEMS).toBeGreaterThan(shop * 0.8);
+  it('Gems reichen für viel im Laden, aber nicht für alles (0.10.x: mehr Gem-Senken)', () => {
+    const shop = [...SKINS, ...THEMES, ...TITLES].filter(x => isFinite(x.cost)).reduce((a, b) => a + b.cost, 0);
+    expect(TOTAL_GEMS).toBeGreaterThan(shop * 0.6);
+    expect(TOTAL_GEMS).toBeLessThan(shop + 4880);
     // das erste Teil ist früh erreichbar
     expect(Math.min(...[...SKINS, ...THEMES, ...TITLES].filter(x => x.cost > 0).map(x => x.cost))).toBeLessThanOrEqual(20);
   });

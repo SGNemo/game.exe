@@ -1,5 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
-import { skinTint } from '../data/cosmetics';
+import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { relicLevel, rollRelic } from '../data/treasure';
@@ -44,6 +44,7 @@ import { Aoe } from './aoe';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
+import { EXP_START_WOOD } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
@@ -186,7 +187,11 @@ const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flowe
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 /** Krümel-Fokus (Runde 6): Bonus für gleiches Erz und angefangene Blöcke, Strafe für Gedränge. */
 const FOCUS_SAME = 2.5, FOCUS_STARTED = 1.5;
-const CROWD_FREE = 2, CROWD_CELL = 2.5, CROWD_NEAR_FREE = 3, CROWD_NEAR = 0.8;
+// Runde 11 (Wunsch „Krümel klumpen zu sehr“): schon der zweite Krümel am selben Block kostet, Nachbarn zählen in alle 8 Richtungen,
+// und die Wegsuche schaut sich mehr Blöcke an (CROWD_WANT), damit es überhaupt freie Alternativen gibt.
+const CROWD_FREE = 1, CROWD_CELL = 4, CROWD_NEAR_FREE = 2, CROWD_NEAR = 1.2, CROWD_WANT = 8, CROWD_SIDE = 7;
+/** Seite eines Blocks, an der ein Krümel steht: 0 oben, 1 unten, 2 links, 3 rechts. */
+const sideOf = (sx: number, sy: number) => (sy < 0 ? 0 : sy > 0 ? 1 : sx < 0 ? 2 : 3);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock' | 'event';
@@ -683,28 +688,35 @@ export class Game {
   /** Wie viele Krümel gerade an jedem Block arbeiten (für "nicht alle auf einem Haufen"). */
   private claims = new Uint8Array(0);
 
+  /** Wie viele Krümel an jeder Seite eines Blocks stehen (4 je Block: oben, unten, links, rechts) – gegen Stapel auf einem Fleck. */
+  private sideClaims = new Uint8Array(0);
   private countClaims() {
     const n = this.field.hp.length;
-    if (this.claims.length !== n) this.claims = new Uint8Array(n); else this.claims.fill(0);
-    for (const k of this.krumel) if (k.target >= 0 && k.target < n && this.claims[k.target] < 255) this.claims[k.target]++;
+    if (this.claims.length !== n) { this.claims = new Uint8Array(n); this.sideClaims = new Uint8Array(n * 4); } else { this.claims.fill(0); this.sideClaims.fill(0); }
+    for (const k of this.krumel) if (k.target >= 0 && k.target < n && this.claims[k.target] < 255) {
+      this.claims[k.target]++;
+      const si = k.target * 4 + sideOf(k.sx, k.sy);
+      if (this.sideClaims[si] < 255) this.sideClaims[si]++;
+    }
   }
   /**
    * Runde 6 (Wunsch der Person): Krümel fokussieren eher Gleiches (gleiches Erz wie zuletzt, angefangene Blöcke),
    * aber nicht alle auf einem Haufen: Blöcke, an denen schon viele arbeiten, sind weniger beliebt.
    */
-  private focusScore(k: Krumel, i: number): number {
+  private focusScore(k: Krumel, i: number, ssx = 0, ssy = -1): number {
     const f = this.field, a = f.anchor(i), c = this.claims;
     let sc = 0;
+    sc += (this.sideClaims[i * 4 + sideOf(ssx, ssy)] || 0) * CROWD_SIDE; // genau auf demselben Fleck steht schon einer
     if (k.lastOre && f.ore(i) === k.lastOre) sc -= FOCUS_SAME;
     if (f.hp[a] < f.maxHp[a]) sc -= FOCUS_STARTED;
     const on = c[i] || 0;
     if (on >= CROWD_FREE) sc += (on - CROWD_FREE + 1) * CROWD_CELL;
     let near = 0;
     const W = f.cols, x = i % W;
-    if (x > 0) near += c[i - 1] || 0;
-    if (x < W - 1) near += c[i + 1] || 0;
-    if (i >= W) near += c[i - W] || 0;
-    near += c[i + W] || 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dy) || x + dx < 0 || x + dx >= W) continue;
+      near += c[i + dy * W + dx] || 0;
+    }
     if (near > CROWD_NEAR_FREE) sc += (near - CROWD_NEAR_FREE) * CROWD_NEAR;
     return sc;
   }
@@ -741,7 +753,7 @@ export class Game {
     } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; }
     const rootOf = (e: number) => { while (prev[e] >= 0) e = prev[e]; return e; };
     const kind = k.kind;
-    const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + (this.build.follows(k) ? 30 : 0);
+    const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + CROWD_WANT + (this.build.follows(k) ? 30 : 0);
     let best = -1, bestStand = -1, bestScore = Infinity, found = 0, bsx = 0, bsy = -1;
     while (qh < qt && found < want && qh < 4000) {
       const e = q[qh++];
@@ -783,7 +795,7 @@ export class Game {
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
-        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i);
+        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i, ssx, ssy);
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
@@ -791,6 +803,8 @@ export class Game {
     k.stuckN = 0;
     k.target = best;
     if (best < this.claims.length && this.claims[best] < 255) this.claims[best]++;
+    const bsi = best * 4 + sideOf(bsx, bsy);
+    if (bsi < this.sideClaims.length && this.sideClaims[bsi] < 255) this.sideClaims[bsi]++;
     k.idle = '';
     if (kind === 'sucher' && f.special[f.anchor(best)]) { const [bx, by] = f.center(best); this.float(bx, by - 10, '?!', '#e0b060', 7); }
     k.sx = bsx; k.sy = bsy;
@@ -2507,6 +2521,8 @@ export class Game {
       for (const u of checkUnlocks(this.s)) {
         // Runde 8: der allererste Krümel bekommt mit der Ruhmeshalle seinen Ehrenplatz
         if (u.id === 'ruhm' && (this.s.crew.normal?.length || 0) > 0) addFame(this.s, 'normal', 0, 'erster');
+        // Hängebrücken brauchen Holz: zum Start der Expedition ein Grundstock
+        if (u.id === 'expedition') this.s.mats.holz = Math.max(this.s.mats.holz || 0, EXP_START_WOOD);
         this.unlockQueue.push(u);
         this.emit('unlock', u.id);
       }
@@ -2766,6 +2782,7 @@ export class Game {
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     this.deep.render(ctx, this.time);
 
+    const glowDef = GLOW_BY_ID[this.s.look.glow], glow = glowDef && glowDef.rate > 0 ? glowDef : null, gdt = rdt * FX.count;
     for (const k of this.krumel) {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (!this.inView(k.x, k.y, 24)) continue;
@@ -2870,6 +2887,11 @@ export class Game {
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
+      if (glow && rnd() < glow.rate * gdt && this.parts.length < FX.cap) {
+        // Krümel-Glanz aus dem Gem-Laden: kleine Funken (nur Optik)
+        this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 10, y: k.y - 4 - rnd() * 8, vx: (rnd() - 0.5) * 8, vy: glow.rise ? -14 - rnd() * 8 : -4, life: 0.9, max: 0.9,
+          color: glow.colors[Math.floor(rnd() * glow.colors.length)], size: 1 + rnd(), grav: 0 });
+      }
     }
 
     this.monsters.render(ctx);
@@ -3053,7 +3075,7 @@ export class Game {
     }
     ctx.textAlign = 'center';
     if (age > 0.5) {
-      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
       ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';
@@ -3810,7 +3832,9 @@ export class Game {
     for (const b of this.balls) {
       if (b.vx * b.vx + b.vy * b.vy < 900 || !this.inView(b.x, b.y, 16)) continue;
       ctx.fillStyle = this.px.trailColor(b, t);
+      const own = !b.kind && this.s.look.trail !== 'none'; // Kugel-Schweif aus dem Gem-Laden (nur normale Kugeln)
       for (let k = 1; k <= segs; k++) {
+        if (own) ctx.fillStyle = trailTint(this.s.look, k, t, b.x * 0.01) ?? ctx.fillStyle;
         const s = b.r * (1.9 - 0.4 * k);
         ctx.globalAlpha = 0.72 - 0.2 * k;
         ctx.fillRect(b.x - b.vx * 0.026 * k - s / 2, b.y - b.vy * 0.026 * k - s / 2, s, s);

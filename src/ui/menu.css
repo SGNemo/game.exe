@@ -10,19 +10,30 @@ body.inmenu #stage { visibility: hidden; }
 .mm-title span { display: block; animation: mm-bob 3.2s steps(8) infinite; }
 .mm-title span + span { color: #ff9ad8; text-shadow: 4px 4px 0 #3b1340, 8px 8px 0 rgba(0,0,0,.55); padding-left: 1.2em; animation-delay: -1.6s; }
 @keyframes mm-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.mm-sub { margin: 10px 0 22px; font: 16px "Pixelify Sans", sans-serif; color: #d8c8f0; text-shadow: 2px 2px 0 #000; }
+.mm-sub { margin: 10px 0 22px; font: 16px Tiny5, "Pixelify Sans", sans-serif; color: #d8c8f0; text-shadow: 2px 2px 0 #000; }
 
 .mm-box { display: flex; flex-direction: column; gap: 10px; width: 330px; padding: 16px; background: rgba(21,13,36,.88);
   border: 2px solid var(--line2); clip-path: var(--notch); box-shadow: var(--bevel); }
 .mm-box button { font: 18px Silkscreen, monospace; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between; }
 .mm-box button.mm-main { font-size: 22px; padding: 14px; }
-.mm-box button.mm-small { font: 14px "Pixelify Sans", sans-serif; color: var(--dim); }
+.mm-box button.mm-small { font: 14px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); }
 .mm-box button em { font-style: normal; background: var(--ore); color: #1a1226; padding: 0 6px; font-size: 14px; box-shadow: 2px 2px 0 #000; }
-.mm-save { display: grid; gap: 2px; padding: 8px 10px; background: #0f0a1a; border: 2px solid var(--line); font: 15px "Pixelify Sans", sans-serif; color: var(--ink); }
+.mm-save { display: grid; gap: 2px; padding: 8px 10px; background: #0f0a1a; border: 2px solid var(--line); font: 15px Tiny5, "Pixelify Sans", sans-serif; color: var(--ink); }
 .mm-save b { font: 14px Silkscreen, monospace; color: var(--ore); }
 .mm-save small { color: var(--dim); font-size: 13px; }
 
-.mm-foot { position: absolute; right: 16px; bottom: 10px; zoom: var(--ui); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font: 13px "Pixelify Sans", sans-serif; color: var(--dim); text-shadow: 2px 2px 0 #000; }
+.mm-foot { position: absolute; right: 16px; bottom: 10px; zoom: var(--ui); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font: 13px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); text-shadow: 2px 2px 0 #000; }
 .mm-track { color: #c9b6ee; }
 
 @media (prefers-reduced-motion: reduce) { .mm-title span { animation: none; } }
+
+/* Polish: echte Spielwelt hinter dem Menü (ui/menuworld.ts), blendet über das gezeichnete Bild ein */
+#mainmenu .mm-world { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease;
+  background: linear-gradient(#1c1033, #0e0819 60%, #07040d); }
+#mainmenu .mm-world.on { opacity: 1; }
+#mainmenu .mm-world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#mainmenu .mm-world canvas:first-child, #mainmenu .mm-world .mm-fx { image-rendering: pixelated; }
+#mainmenu .mm-world .mm-light { mix-blend-mode: screen; }
+/* dunkler Schleier links, damit Titel und Knöpfe auf der lebendigen Welt gut lesbar bleiben */
+#mainmenu .mm-world::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(8,4,16,.72), rgba(8,4,16,.35) 30%, rgba(8,4,16,0) 48%); }

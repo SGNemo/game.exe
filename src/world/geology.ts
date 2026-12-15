@@ -68,7 +68,7 @@ export function geoFor(seed: number): Geo {
   // dazu kleine helle Knollen (rund)
   const n = 4 + Math.floor(r() * 6);
   for (let k = 0; k < n; k++)
-    g.lenses.push({ x: (r() - 0.5) * 60, y: r() * 30, rx: 2.5 + r() * 4.5, ry: 0.9 + r() * 1.3, step: side() });
+    g.lenses.push({ x: (r() - 0.5) * 60, y: r() * 30, rx: 3 + r() * 6, ry: 1 + r() * 1.6, step: side() });
   const knots = Math.floor(r() * 7);
   for (let k = 0; k < knots; k++) { const rad = 0.7 + r() * 0.8; g.lenses.push({ x: (r() - 0.5) * 60, y: r() * 30, rx: rad * 1.3, ry: rad, step: 0 }); }
   if (cache.size > 64) cache.clear();
