@@ -280,7 +280,8 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
   } else if (rnd() < (section === 0 ? 0.08 : 0.18)) leadNote(p, t, sc[Math.floor(rnd() * sc.length)], eighth * 3);
 
   // Regen
-  if (tr.rain && pos === 0) noise(d, t, eighth * 8.2, 0.012, 2200, 'bandpass', 0.6);
+  // Regen im Stück: keine Rausch-Fläche mehr, nur ein paar leise Tropfen (Runde 11)
+  if (tr.rain && rnd() < 0.3) tone(d, t + rnd() * eighth, hz(84 + Math.floor(rnd() * 10)), 0.06, 0.006, 'sine', 0, 0.003);
   // Meereswellen: alle zwei Takte ein langes, weiches Rauschen
   if (tr.waves && pos === 0 && bar % 2 === 0) swell(d, t, eighth * 14, 0.016);
   // Schnee, Sterne, Kristall: ab und zu ein hohes Glöckchen obendrauf
