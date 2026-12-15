@@ -34,7 +34,7 @@ export interface GameState {
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
-  mats: Record<string, number>; // Materialien des Laufs: 'holz', 'glibber' (Kernbruch setzt zurück)
+  mats: Record<string, number>; // Materialien: holz (Bäume), glibber (Monster); Kernbruch setzt zurück
   monster: MonsterLog; // Monster-Statistik (bleibt für immer)
 }
 
@@ -93,11 +93,11 @@ export function deserialize(raw: string): GameState | null {
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };
+    s.mats = { ...(data.mats || {}) };
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
-    s.mats = { ...(data.mats || {}) };
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;

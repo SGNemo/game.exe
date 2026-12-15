@@ -42,9 +42,7 @@ interface Drop { x: number; y: number; vx: number; vy: number; life: number }
 
 /** Begehbare Zelle für Monster und Fluchtwege: abgebaut und kein unabbaubarer Fels (Holz-Thread: Field.solid). */
 export function walkable(f: Field, i: number): boolean {
-  if (i < 0 || i >= f.hp.length || f.hp[i] > 0) return false;
-  const solid = (f as unknown as { solid?: ArrayLike<boolean | number> }).solid;
-  return !(solid && solid[i]);
+  return f.isOpen(i);
 }
 
 export class Monsters {
