@@ -15,6 +15,7 @@ import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villag
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
+import { FUNCTION_BUILDINGS } from '../data/places';
 
 const rnd = Math.random;
 export interface EnvProp {
@@ -39,8 +40,22 @@ export interface VPart { x: number; y: number; vx: number; vy: number; life: num
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
+  statue: 34, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
+};
+/** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
+const YARD = 9;
+/**
+ * Runde 12: größere Fassungen der Gebäude mit Funktion (Sheet env_grand, 64x56, Boden unten), sobald die Grafik sie liefert.
+ * Bis dahin die normalen 48x40-Sprites.
+ */
+const GRAND_W = 62;
+const grand = (kind: string) => hasSheet('env_grand') && hasAnim('env_grand', kind);
+/** Farbe des Schilds je Gebäude (Runde 12). */
+const SIGN_COLOR: Record<string, string> = {
+  campfire: '#ff8a3c', tavern: '#e0a040', well: '#6ab8ff', bakery: '#ffcf8a', smithy: '#c8c8e0', stall: '#ff7aa8',
+  storehouse: '#c8a070', belltower: '#ffd166', library: '#9a8aff', windmill: '#f0f0d0', bank: '#ffd166', cardshop: '#ff9ad0',
+  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
 const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
@@ -87,12 +102,14 @@ export class Village {
     this.g.houses = [];
     this.props = [{ kind: 'shaft', x: (f.shaftX0 + f.shaftX1) / 2, light: true, w: 0 }];
     const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
+    // Runde 12: Krümel-Statue gleich neben dem Schacht (von Anfang an da): hier gibt es die Arbeiter-Upgrades
+    { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     let d = 0, n = 0, houseN = 0;
     const tier = L('houselvl');
     const floors = houseFloors(L('house'), floorsBuilt(L));
     let locked: string | null = null;
     const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
-      const si = side < 0 ? 0 : 1, w = kind === 'ruhmeshalle' ? hallParts(s).w : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
+      const si = side < 0 ? 0 : 1, w = kind === 'ruhmeshalle' ? hallParts(s).w : grand(kind) ? GRAND_W : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
       const x = cur[si] + side * w / 2;
       cur[si] += side * w;
       this.props.push({ kind, x, light: LIT.test(kind), w, ...extra });
@@ -123,7 +140,12 @@ export class Village {
         this.floorMem.set(houseN, fl);
         this.g.houses.push({ x, used: used[this.g.houses.length] ?? 0 });
         houseN++;
-      } else place(side, b);
+      } else {
+        // Runde 12: Gebäude mit Funktion bekommen einen eigenen Platz (Pflaster, Schild) mit Abstand zu den Wohnhäusern
+        cur[side < 0 ? 0 : 1] += side * YARD;
+        place(side, b);
+        cur[side < 0 ? 0 : 1] += side * YARD;
+      }
     }
     // Runde 5: vor der Freischaltung "Dorf" keine Bauplätze, nur der Schacht und ein paar Bäume
     const dorf = isUnlocked(s, 'dorf');
@@ -245,6 +267,8 @@ export class Village {
   /** Wo Rauch und Zzz über einem Gebäude starten (y relativ zum Boden, negativ). */
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
+    if (p.kind === 'statue') return -44;
+    if (grand(p.kind)) return -56;
     return -40 - (p.tier ? 14 : 0);
   }
   /** Runde 11: Schornstein der detailreichen Gebäude (env_detail), versetzt zur Mitte und y relativ zum Boden. */
@@ -404,7 +428,68 @@ export class Village {
   // ---------------- Zeichnen ----------------
   /** Zeichnet ein Gebäude mit Sprite oder Platzhalter. false = nicht zuständig (Game zeichnet es). ctx steht auf Bodenhöhe. */
   drawProp(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
+    // Runde 12: Gebäude mit Funktion heben sich ab (eigener gepflasterter Platz, Schild), Statue für die Arbeiter
+    const fn = FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten';
+    if (fn) this.drawYard(ctx, p);
+    if (p.kind === 'statue') this.drawStatue(ctx, p);
+    const done = p.kind === 'statue' || this.drawPropInner(ctx, p, dark);
+    if (done) this.drawHint(ctx, p);
+    return done;
+  }
+
+  /** Runde 12: Pflaster-Platz und Schild mit Farbe des Gebäudes. Nur Optik. */
+  private drawYard(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const half = Math.round(p.w / 2) + YARD - 2, x0 = Math.round(p.x) - half;
+    ctx.fillStyle = '#4a4260'; ctx.fillRect(x0, -1, half * 2, 2);
+    ctx.fillStyle = '#6e6688';
+    for (let k = 1; k < half * 2 - 1; k += 3) ctx.fillRect(x0 + k, -1, 2, 1);
+    ctx.fillStyle = '#2a2238'; ctx.fillRect(x0, 1, half * 2, 1);
+    // Schild an einem Pfosten links vom Gebäude
+    const c = SIGN_COLOR[p.kind] ?? '#ffd166', sx = x0 + 2;
+    ctx.fillStyle = '#5a3e2a'; ctx.fillRect(sx, -12, 1, 11);
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(sx - 3, -14, 8, 6);
+    ctx.fillStyle = '#8a5a3a'; ctx.fillRect(sx - 2, -13, 6, 4);
+    ctx.fillStyle = c; ctx.fillRect(sx, -12, 2, 2);
+  }
+
+  /** Runde 12: Krümel-Statue (Stein, ab 5 Krümel Bronze, ab 15 Gold) auf großem Sockel mit goldenem Schild. */
+  private drawStatue(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const x = Math.round(p.x), n = this.g.crewSize();
+    const mat = n >= 15 ? 'gold' : n >= 5 ? 'bronze' : 'stone';
+    // Stufen und Sockel
+    ctx.fillStyle = '#3a3450'; ctx.fillRect(x - 15, -3, 30, 3);
+    ctx.fillStyle = '#5a5478'; ctx.fillRect(x - 15, -3, 30, 1);
+    ctx.fillStyle = '#4a4466'; ctx.fillRect(x - 11, -13, 22, 10);
+    ctx.fillStyle = '#6e6890'; ctx.fillRect(x - 11, -13, 22, 1); ctx.fillRect(x - 11, -13, 1, 10);
+    ctx.fillStyle = '#2a2440'; ctx.fillRect(x + 10, -12, 1, 9);
+    ctx.fillStyle = '#c89a38'; ctx.fillRect(x - 6, -10, 12, 4);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, -9, 10, 2);
+    if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, this.g.time, x, -13 - 22, { scale: 2 });
+    else { ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0'; ctx.fillRect(x - 8, -33, 16, 20); }
+    if (mat === 'gold' && Math.sin(this.g.time * 2.3) > 0.85) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); }
+  }
+
+  /** Runde 12: goldener Pfeil über einem Ort, an dem gerade etwas kaufbar ist (sanft auf und ab, kein Blinken). */
+  private drawHint(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const h = this.g.placeHints;
+    if (!h || !h.size) return;
+    const key = p.kind.startsWith('house_') ? (p.n === 0 ? 'homes' : '') : p.kind === 'plot' ? 'plot' : p.kind;
+    if (!key || !(h.get(key)! > 0)) return;
+    const x = Math.round(p.x), y = Math.round(this.topY(p) - 2 + Math.sin(this.g.time * 2.4 + p.x) * 1.5);
+    ctx.fillStyle = '#1a0f2c';
+    ctx.fillRect(x - 4, y - 5, 9, 2); ctx.fillRect(x - 3, y - 3, 7, 1); ctx.fillRect(x - 2, y - 2, 5, 1); ctx.fillRect(x - 1, y - 1, 3, 1);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(x - 3, y - 5, 7, 1); ctx.fillRect(x - 2, y - 4, 5, 1); ctx.fillRect(x - 1, y - 3, 3, 1); ctx.fillRect(x, y - 2, 1, 1);
+    ctx.fillStyle = '#fff3c8'; ctx.fillRect(x - 3, y - 5, 2, 1);
+  }
+
+  private drawPropInner(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
     const t = this.g.time;
+    if (grand(p.kind)) {
+      const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_grand', 'belltower_ring');
+      drawSprite(ctx, 'env_grand', ring ? 'belltower_ring' : p.kind, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, -28);
+      return true;
+    }
     if (p.kind.startsWith('house_')) {
       this.drawHouse(ctx, p, dark && !this.life.litHome(p.x));
       this.drawTier(ctx, p, dark);
@@ -898,12 +983,12 @@ export class Village {
   }
 
   pick(x: number, y: number): EnvProp | null {
-    if (!isUnlocked(this.g.s, 'dorf') && !this.L('house')) return null;
+    const early = !isUnlocked(this.g.s, 'dorf') && !this.L('house');
     const gy = y - GROUND_Y;
     if (gy > 3) return null;
     let best: EnvProp | null = null, bd = 1e9;
     for (const p of this.props) {
-      if (!infoKind(p.kind)) continue;
+      if (!infoKind(p.kind) || (early && p.kind !== 'statue')) continue;
       const half = Math.max(8, p.w / 2 - 2), d = Math.abs(p.x - x);
       if (d > half || gy < this.topY(p) - 2) continue;
       if (d < bd) { bd = d; best = p; }
@@ -934,6 +1019,15 @@ export class Village {
         { label: 'Stil ▶', act: () => this.setStyle(i, st + 1) },
         ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),
       ] };
+    } else if (p.kind === 'statue') {
+      const n = this.g.crewSize();
+      title = 'Krümel-Statue';
+      lines.push(`${fmt(n)} Krümel im Trupp`, 'Hier gibt es alle Arbeiter-Upgrades (links in der Leiste).');
+      lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);
+    } else if (p.kind === 'friedhof') {
+      title = 'Friedhof'; lines.push('Hier ruhen Krümel, die ein Monster erwischt hat. Die Friedhof-Upgrades stehen links.');
+    } else if (p.kind === 'tiergarten') {
+      title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
     } else if (p.kind === 'plot') {
       title = 'Bauplatz'; lines.push('Hier kann als Nächstes gebaut werden: schau im Reiter Dorf.');
     } else if (p.kind === 'plot_locked') {
@@ -1394,7 +1488,8 @@ function hashN(n: number): number {
 
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
-  return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked';
+  return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
+    || kind === 'statue' || kind === 'friedhof' || kind === 'tiergarten';
 }
 
 /**

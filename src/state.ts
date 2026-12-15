@@ -12,6 +12,7 @@ import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { newExpedition, type ExpeditionState } from './data/expedition';
+import { loadExpRank, newExpRank, type ExpRank } from './data/expquest';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
 import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
@@ -24,6 +25,7 @@ import { newDaily, readDaily, type DailyState } from './data/daily';
 import type { MeisterState } from './data/endgame';
 import { newCurio, readCurio, type CurioState } from './data/curios';
 import { newPity, readPity, type PackPity } from './data/packs';
+import { readTips } from './data/tutorial';
 
 export interface GameState {
   version: number;
@@ -45,9 +47,11 @@ export interface GameState {
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
-  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
+  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number; goldTickets?: number; doubleWins?: number; bonusRounds?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
+  /** Start-Tutorial und Erklär-Tipps: gesehene Tipps (data/tutorial.ts), bleibt für immer */
+  tips?: Record<string, number>;
   /** entdeckte Wunder (`id@tiefe`) und Seitenhöhlen (`cave:id`) -> Zeitpunkt; bleibt für immer (world/wonders.ts) */
   wonders?: Record<string, number>;
   /** Runde 8: erlebte Höhlen-Geschichten (id -> Anzahl) und Wetter-Zähler (stars = angeklickter Sternenstaub); bleiben für immer */
@@ -65,6 +69,7 @@ export interface GameState {
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
+  expRank: ExpRank; // Forscher-Ruf, Rang und Expeditions-Aufträge (bleibt für immer)
   expLog: Record<string, number>; // entdeckte Expeditions-Ziele je Art (Ruinen, Kristallhöhlen …), bleibt für immer
   ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
@@ -135,11 +140,13 @@ export function newState(): GameState {
     feats: {},
     exp: newExpedition(),
     expLog: {},
+    expRank: newExpRank(),
     ach: {},
     gems: 0,
     gemsTotal: 0,
     look: newLook(),
     unlocked: {},
+    tips: {},
     autoOff: {},
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
@@ -182,7 +189,7 @@ export function deserialize(raw: string): GameState | null {
     s.zoneGiga = {};
     for (const [k, v] of Object.entries(data.zoneGiga || {})) if (Number(v) > 0) s.zoneGiga[k] = Number(v);
     const g = data.gamble || {};
-    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0 };
+    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0, goldTickets: Number(g.goldTickets) || 0, doubleWins: Number(g.doubleWins) || 0, bonusRounds: Number(g.bonusRounds) || 0 };
     s.village = { ...(data.village || {}) };
     s.mats = { ...(data.mats || {}) };
     s.xp = { ...newPlayerXp(), ...(data.xp || {}) };
@@ -190,6 +197,7 @@ export function deserialize(raw: string): GameState | null {
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
     s.exp = { ...newExpedition(), ...(data.exp || {}) };
+    s.expRank = loadExpRank(data.expRank);
     s.expLog = {};
     for (const [k, v] of Object.entries(data.expLog || {})) if (Number(v) > 0) s.expLog[k] = Number(v);
     s.ach = {};
@@ -235,6 +243,7 @@ export function deserialize(raw: string): GameState | null {
     // ältere Spielstände: was schon erreicht ist, still freischalten (keine Meldungs-Flut)
     if (!data.unlocked || (Number(data.unlockVer) || 0) < UNLOCK_VERSION) checkUnlocks(s);
     s.unlockVer = UNLOCK_VERSION;
+    s.tips = readTips(data.tips, s); // alter Spielstand: kein Start-Tutorial, schon Bekanntes gilt als gesehen
     if (typeof s.packPromise !== 'string') s.packPromise = '';
     // Münzstufen: alter Spielstand = was er schon hat, gilt als bekannt (keine Meldung beim Laden)
     if (typeof data.coinTop !== 'number' || !isFinite(data.coinTop)) s.coinTop = coinTierOf(s.ore);

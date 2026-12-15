@@ -12,7 +12,7 @@ interface Hero {
   x: number;
   tx: number;
   dir: number;
-  mode: 'walk' | 'idle' | 'sit' | 'wave';
+  mode: 'walk' | 'idle' | 'sit' | 'wave' | 'hop' | 'look' | 'dance';
   wait: number;
   phase: number;
   lvl: number;
@@ -42,7 +42,7 @@ export class Heroes {
         const d = e.tx - e.x;
         e.dir = Math.sign(d) || e.dir;
         const sp = e.anim === 'drache' ? 22 : 14;
-        if (Math.abs(d) < 1) { e.mode = pickRest(); e.wait = 3 + Math.random() * 8; }
+        if (Math.abs(d) < 1) { e.mode = pickRest(); e.wait = e.mode === 'hop' ? 1.2 + Math.random() * 1.5 : 3 + Math.random() * 8; }
         else e.x += Math.sign(d) * Math.min(Math.abs(d), sp * dt);
       } else if ((e.wait -= dt) <= 0) {
         e.mode = 'walk';
@@ -66,10 +66,10 @@ export class Heroes {
       ctx.fillStyle = g;
       ctx.fillRect(e.x - r, y - r, r * 2, r * 2);
       ctx.globalCompositeOperation = 'source-over';
-      const own = e.anim + '_' + (e.mode === 'walk' ? 'walk' : e.mode === 'sit' ? 'sit' : e.mode === 'wave' ? 'wave' : 'idle');
+      const own = e.anim + '_' + (e.mode === 'walk' ? 'walk' : e.mode === 'idle' ? 'idle' : hasAnim('hero', e.anim + '_' + e.mode) ? e.mode : 'idle');
       if (hasAnim('hero', own)) drawSprite(ctx, 'hero', own, e.phase, e.x, y, { flip: e.dir < 0, smooth: true });
       else {
-        const k = e.mode === 'walk' ? 'walk' : e.mode === 'sit' ? 'rest' : e.mode === 'wave' ? 'cheer' : 'idle';
+        const k = e.mode === 'walk' ? 'walk' : e.mode === 'sit' ? 'rest' : e.mode === 'wave' || e.mode === 'hop' ? 'cheer' : e.mode === 'dance' ? 'dance' : e.mode === 'look' ? 'look' : 'idle';
         drawSprite(ctx, 'krumel', k, e.phase, e.x, y, { flip: e.dir < 0, tint: e.tint, scale: 1.25, smooth: true });
         // Krone als Erkennungszeichen
         const bob = e.mode === 'walk' ? Math.abs(Math.sin(e.phase * 10)) : 0;
@@ -93,5 +93,6 @@ export class Heroes {
 
 function pickRest(): Hero['mode'] {
   const r = Math.random();
-  return r < 0.45 ? 'idle' : r < 0.8 ? 'sit' : 'wave';
+  // nur Optik: Ruhe-Arten der Helden
+  return r < 0.32 ? 'idle' : r < 0.58 ? 'sit' : r < 0.7 ? 'wave' : r < 0.8 ? 'look' : r < 0.9 ? 'hop' : 'dance';
 }
