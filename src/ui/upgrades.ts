@@ -1,7 +1,11 @@
-// Upgrade-Liste in der Seitenleiste. Wird einmal gebaut und danach nur aktualisiert.
+// Upgrade-Leiste: Reiter (Dorf/Krümel/Plinko) > einklappbare Kategorien mit Icon > Upgrades.
+// Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
+// gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
+// fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
 import { bulkCost, capOf, costMult, isVisible, nextCapDepth, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
+import { kindIcon, upgradeIcon, type IconKind } from './icons';
 
 const WIP: [string, string][] = [
   ['Neue Dimension (WIP)', 'zweite Prestige-Ebene mit neuen Regeln'],
@@ -11,20 +15,50 @@ const WIP: [string, string][] = [
 
 export type Tab = 'village' | 'field' | 'board';
 // Drei Bereiche wie die Kamera: Dorf oben, Krümel/Feld in der Mitte, Plinko unten
-const TABS: { id: Tab; label: string; groups: string[] }[] = [
-  { id: 'village', label: 'Dorf', groups: ['Dorf', 'Packs', 'Offline'] },
-  { id: 'field', label: 'Krümel', groups: ['Krümel', 'Spezial-Krümel', 'Klicken', 'Feld'] },
-  { id: 'board', label: 'Plinko', groups: ['Nagelbrett', 'Glücksspiel'] },
+const TABS: { id: Tab; label: string; icon: IconKind; groups: string[] }[] = [
+  { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Packs', 'Offline'] },
+  { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Klicken', 'Feld'] },
+  { id: 'board', label: 'Plinko', icon: 'peg', groups: ['Nagelbrett', 'Glücksspiel'] },
 ];
+/** Anzeigename und Icon je Kategorie */
+const CATS: Record<string, { label: string; icon: IconKind }> = {
+  Dorf: { label: 'Dorf & Gebäude', icon: 'building' },
+  Packs: { label: 'Packs', icon: 'pack' },
+  Offline: { label: 'Offline', icon: 'offline' },
+  'Krümel': { label: 'Krümel', icon: 'krumel' },
+  'Spezial-Krümel': { label: 'Spezial-Krümel', icon: 'special' },
+  Klicken: { label: 'Klicken', icon: 'click' },
+  Feld: { label: 'Feld & Blöcke', icon: 'block' },
+  Nagelbrett: { label: 'Nagelbrett', icon: 'peg' },
+  'Glücksspiel': { label: 'Glücksspiel', icon: 'gamble' },
+};
 const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'field';
+/** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
+const TEASERS = 1;
+
+const PREF_KEY = 'kb-upgrade-ui';
+interface Prefs { shut: string[]; all: boolean; open: string[] }
+function loadPrefs(): Prefs {
+  try {
+    const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+    return { shut: Array.isArray(p.shut) ? p.shut : ['Bald (WIP)'], all: !!p.all, open: Array.isArray(p.open) ? p.open : [] };
+  } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
+}
 
 interface Row { def: UpgradeDef; el: HTMLButtonElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Cat { group: string; el: HTMLElement; n: HTMLElement }
+interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
 export class UpgradePanel {
   private rows: Row[] = [];
+  private cats: Cat[] = [];
   private shown = new Set<string>();
+  /** einmal bezahlbar gewesen = bleibt sichtbar (Liste springt nicht hin und her) */
+  private sticky = new Set<string>();
   private root = document.getElementById('upgrades')!;
   private tabEls = new Map<Tab, HTMLButtonElement>();
+  private prefs = loadPrefs();
+  private key = '';
   tab: Tab = 'field';
 
   constructor(private game: Game) {
@@ -35,11 +69,23 @@ export class UpgradePanel {
       this.game.s.buyMode = Number(b.dataset.n);
       this.update();
     });
+    // „Alle“: auch Gesperrtes/zu Teures und Fertiges zeigen
+    const all = document.createElement('button');
+    all.id = 'showall';
+    all.title = 'Auch zu teure und fertige Upgrades zeigen';
+    all.textContent = 'Alle';
+    all.classList.toggle('on', this.prefs.all);
+    all.addEventListener('click', () => { this.prefs.all = !this.prefs.all; all.classList.toggle('on', this.prefs.all); this.savePrefs(); this.rebuild(true); });
+    bm.parentElement!.insertBefore(all, bm);
     const bar = document.getElementById('uptabs')!;
     for (const t of TABS) {
       const b = document.createElement('button');
       b.dataset.tab = t.id;
-      b.innerHTML = `${t.label}<i class="dot"></i>`;
+      b.appendChild(kindIcon(t.icon));
+      b.append(t.label);
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      b.appendChild(dot);
       b.addEventListener('click', () => this.setTab(t.id));
       bar.appendChild(b);
       this.tabEls.set(t.id, b);
@@ -47,10 +93,15 @@ export class UpgradePanel {
     this.rebuild(true);
   }
 
+  private savePrefs() {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify(this.prefs)); } catch { /* egal */ }
+  }
+
   setTab(t: Tab) {
     if (t === this.tab) return;
     this.tab = t;
     this.rebuild(true);
+    this.root.scrollTop = 0;
   }
 
   private visibleDefs() {
@@ -60,55 +111,149 @@ export class UpgradePanel {
       .map((u, i) => ({ u, i })).sort((a, b) => order.indexOf(a.u.group) - order.indexOf(b.u.group) || a.i - b.i).map(e => e.u);
   }
 
-  private rebuild(initial = false) {
+  private state(def: UpgradeDef) {
+    const s = this.game.s, lvl = s.upgrades[def.id] || 0;
+    const atMax = def.max !== undefined && lvl >= def.max;
+    const cap = capOf(s, def);
+    const locked = !atMax && lvl >= cap;
+    const one = atMax || locked ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap).cost;
+    return { lvl, atMax, locked, one, can: one <= s.ore };
+  }
+
+  /** Was pro Kategorie im aktuellen Reiter gezeigt wird. */
+  private plan(): Plan[] {
     const defs = this.visibleDefs().filter(d => tabOf(d.group) === this.tab);
+    const out: Plan[] = [];
+    for (const g of TABS.find(t => t.id === this.tab)!.groups) {
+      const list = defs.filter(d => d.group === g);
+      if (!list.length) continue;
+      if (this.prefs.all) { out.push({ group: g, rows: list, hidden: 0, nextCost: Infinity, maxed: 0 }); continue; }
+      const showMax = this.prefs.open.includes(g);
+      const rows: UpgradeDef[] = [], rest: { d: UpgradeDef; cost: number }[] = [];
+      let maxed = 0;
+      for (const d of list) {
+        const st = this.state(d);
+        if (st.can) this.sticky.add(d.id);
+        if (st.atMax) { maxed++; if (showMax) rows.push(d); continue; }
+        if (st.lvl > 0 || st.can || this.sticky.has(d.id)) rows.push(d);
+        else rest.push({ d, cost: st.one });
+      }
+      rest.sort((a, b) => a.cost - b.cost);
+      for (const r of rest.splice(0, TEASERS)) rows.push(r.d);
+      const keep = new Set(rows.map(r => r.id));
+      out.push({ group: g, rows: list.filter(d => keep.has(d.id)), hidden: rest.length, nextCost: rest[0]?.cost ?? Infinity, maxed: showMax ? 0 : maxed });
+    }
+    return out;
+  }
+
+  private planKey(p: Plan[]) {
+    return this.tab + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
+  }
+
+  private rebuild(initial = false, plan = this.plan()) {
+    this.key = this.planKey(plan);
     for (const [id, b] of this.tabEls) b.classList.toggle('on', id === this.tab);
+    const scroll = this.root.scrollTop;
     this.root.innerHTML = '';
     this.rows = [];
-    let group = '';
-    for (const def of defs) {
-      if (def.group !== group) {
-        group = def.group;
-        const h = document.createElement('div');
-        h.className = 'grp';
-        h.textContent = group;
-        this.root.appendChild(h);
+    this.cats = [];
+    for (const c of plan) {
+      const body = this.section(c.group, CATS[c.group]?.label ?? c.group, CATS[c.group]?.icon ?? 'krumel');
+      for (const def of c.rows) body.appendChild(this.row(def, initial));
+      if (c.hidden > 0) {
+        const m = document.createElement('button');
+        m.className = 'more';
+        m.textContent = `+${c.hidden} weitere${isFinite(c.nextCost) ? ` · ab ${fmt(c.nextCost)} Erz` : ''}`;
+        m.title = 'Alle Upgrades zeigen';
+        m.addEventListener('click', () => { this.prefs.all = true; document.getElementById('showall')?.classList.add('on'); this.savePrefs(); this.rebuild(true); });
+        body.appendChild(m);
       }
-      const el = document.createElement('button');
-      el.className = 'up';
-      el.id = 'up-' + def.id;
-      el.innerHTML = `<span class="nm"></span><span class="ct"></span><span class="ef"></span>`;
-      el.querySelector('.nm')!.textContent = def.name;
-      const lv = document.createElement('span');
-      lv.className = 'lv';
-      el.querySelector('.nm')!.appendChild(lv);
-      if (!initial && !this.shown.has(def.id)) el.classList.add('new');
-      this.shown.add(def.id);
-      el.addEventListener('click', () => this.buy(def));
-      this.root.appendChild(el);
-      this.rows.push({ def, el, lv, ef: el.querySelector('.ef')!, ct: el.querySelector('.ct')! });
+      if (c.maxed > 0 || (!this.prefs.all && this.prefs.open.includes(c.group))) {
+        const open = this.prefs.open.includes(c.group);
+        const m = document.createElement('button');
+        m.className = 'more';
+        m.textContent = open ? 'fertige ausblenden' : `${c.maxed} fertig (MAX) zeigen`;
+        m.addEventListener('click', () => {
+          this.prefs.open = open ? this.prefs.open.filter(g => g !== c.group) : [...this.prefs.open, c.group];
+          this.savePrefs();
+          this.rebuild(true);
+        });
+        if (open || c.maxed > 0) body.appendChild(m);
+      }
     }
     // Ideen, die schon geplant, aber noch nicht spielbar sind
-    if (this.tab !== 'village') { this.update(); return; }
-    const h = document.createElement('div');
-    h.className = 'grp';
-    h.textContent = 'Bald (WIP)';
-    this.root.appendChild(h);
-    for (const [nm, ef] of WIP) {
-      const el = document.createElement('div');
-      el.className = 'up wip';
-      el.innerHTML = `<span class="nm"></span><span class="ct">WIP</span><span class="ef"></span>`;
-      el.querySelector('.nm')!.textContent = nm;
-      el.querySelector('.ef')!.textContent = ef;
-      this.root.appendChild(el);
+    if (this.tab === 'village') {
+      const body = this.section('Bald (WIP)', 'Bald (WIP)', 'building', false);
+      for (const [nm, ef] of WIP) {
+        const el = document.createElement('div');
+        el.className = 'up wip';
+        el.innerHTML = `<span class="nm"></span><span class="ct">WIP</span><span class="ef"></span>`;
+        el.querySelector('.nm')!.textContent = nm;
+        el.querySelector('.ef')!.textContent = ef;
+        body.appendChild(el);
+      }
     }
-    this.update();
+    this.root.scrollTop = scroll;
+    this.update(false);
+  }
+
+  /** Kategorie-Kasten mit klickbarem Kopf (einklappen merkt sich das Spiel). */
+  private section(group: string, label: string, icon: IconKind, count = true): HTMLElement {
+    const cat = document.createElement('section');
+    cat.className = 'cat';
+    cat.classList.toggle('shut', this.prefs.shut.includes(group));
+    const hd = document.createElement('button');
+    hd.className = 'hd';
+    hd.setAttribute('aria-expanded', String(!cat.classList.contains('shut')));
+    hd.appendChild(kindIcon(icon));
+    const t = document.createElement('span');
+    t.className = 't';
+    t.textContent = label;
+    const n = document.createElement('span');
+    n.className = 'n';
+    const ar = document.createElement('span');
+    ar.className = 'ar';
+    ar.textContent = '▾';
+    hd.append(t, n, ar);
+    hd.addEventListener('click', () => {
+      const shut = cat.classList.toggle('shut');
+      hd.setAttribute('aria-expanded', String(!shut));
+      this.prefs.shut = shut ? [...this.prefs.shut, group] : this.prefs.shut.filter(g => g !== group);
+      this.savePrefs();
+    });
+    const bd = document.createElement('div');
+    bd.className = 'bd';
+    cat.append(hd, bd);
+    this.root.appendChild(cat);
+    if (count) this.cats.push({ group, el: cat, n });
+    return bd;
+  }
+
+  private row(def: UpgradeDef, initial: boolean): HTMLButtonElement {
+    const el = document.createElement('button');
+    el.className = 'up';
+    el.id = 'up-' + def.id;
+    el.appendChild(upgradeIcon(def));
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = def.name;
+    const lv = document.createElement('span');
+    lv.className = 'lv';
+    nm.appendChild(lv);
+    const ct = document.createElement('span');
+    ct.className = 'ct';
+    const ef = document.createElement('span');
+    ef.className = 'ef';
+    el.append(nm, ct, ef);
+    if (!initial && !this.shown.has(def.id)) el.classList.add('new');
+    this.shown.add(def.id);
+    el.addEventListener('click', () => this.buy(def));
+    this.rows.push({ def, el, lv, ef, ct });
+    return el;
   }
 
   private affordable(def: UpgradeDef) {
-    const s = this.game.s, lvl = s.upgrades[def.id] || 0;
-    if (lvl >= capOf(s, def)) return false;
-    return bulkCost(def, lvl, Infinity, 1, costMult(s)).cost <= s.ore;
+    return this.state(def).can;
   }
 
   private buy(def: UpgradeDef) {
@@ -122,13 +267,23 @@ export class UpgradePanel {
     this.update();
   }
 
-  update() {
+  update(check = true) {
     const s = this.game.s;
+    if (check) {
+      const p = this.plan();
+      if (this.planKey(p) !== this.key) { this.rebuild(false, p); return; }
+    }
     const vis = this.visibleDefs();
-    if (vis.filter(d => tabOf(d.group) === this.tab).length !== this.rows.length) { this.rebuild(); return; }
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
     for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
+    // Kategorie-Kopf: wie viel davon gerade kaufbar ist (auch wenn eingeklappt)
+    for (const c of this.cats) {
+      const k = vis.filter(d => d.group === c.group && this.affordable(d)).length;
+      const t = k ? `${k} kaufbar` : '';
+      if (c.n.textContent !== t) c.n.textContent = t;
+      c.el.classList.toggle('has', k > 0);
+    }
     for (const r of this.rows) {
       const lvl = s.upgrades[r.def.id] || 0;
       const atMax = r.def.max !== undefined && lvl >= r.def.max;
@@ -142,10 +297,13 @@ export class UpgradePanel {
       r.el.classList.toggle('max', atMax);
       r.el.classList.toggle('locked', locked);
       r.el.setAttribute('aria-disabled', String(!can));
-      r.lv.textContent = lvl ? ` Lv ${lvl}${r.def.max ? '/' + r.def.max : ''}` : '';
+      const lvT = lvl ? ` Lv ${lvl}${r.def.max ? '/' + r.def.max : ''}` : '';
+      if (r.lv.textContent !== lvT) r.lv.textContent = lvT;
       const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
-      r.ef.textContent = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
-      r.ct.textContent = atMax ? 'MAX' : locked ? `ab ${nextCapDepth(r.def, lvl)} m` : (n > 1 ? `×${n} ` : '') + fmt(cost);
+      const efT = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
+      if (r.ef.textContent !== efT) r.ef.textContent = efT;
+      const ctT = atMax ? 'MAX' : locked ? `ab ${nextCapDepth(r.def, lvl)} m` : (n > 1 ? `×${n} ` : '') + fmt(cost);
+      if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
     }
   }
 }
