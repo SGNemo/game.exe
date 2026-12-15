@@ -14,6 +14,7 @@ import type { Game } from '../world/game';
 import { esc, openModal } from './modal';
 import { loopCanvas } from './packs';
 import { cabinetButton, openCabinet } from './curios';
+import { galleryButton, openGallery, wondersFresh } from './wonders';
 
 let game: Game;
 let albumBtn: HTMLButtonElement | null = null;
@@ -21,6 +22,8 @@ let badge: HTMLElement | null = null;
 /** Sticker, die beim letzten Öffnen schon da waren (neue hüpfen beim Öffnen rein). */
 const seenStickers = new Set<string>();
 let seenInit = false;
+let lastWon = 0, wonFresh = false;
+const now = () => performance.now();
 
 export function initCollect(g: Game) {
   game = g;
@@ -50,7 +53,9 @@ export function updateCollectHud(g: Game) {
   }
   // neue Kuriosität: kleiner Stern am Album-Knopf, bis man das Kabinett ansieht
   if (albumBtn && s.curio) {
-    const fresh = Object.keys(s.curio.found).some(id => !s.curio.seen[id]);
+    // neue Wunder: nur alle 2 s nachsehen (liest localStorage)
+    if (now() - lastWon > 2000) { lastWon = now(); wonFresh = wondersFresh(s); }
+    const fresh = wonFresh || Object.keys(s.curio.found).some(id => !s.curio.seen[id]);
     if (albumBtn.classList.contains('curionew') !== fresh) albumBtn.classList.toggle('curionew', fresh);
   }
   // "Fusion bereit" am Pack-Knopf
@@ -88,6 +93,8 @@ export function openOreAlbum(g: Game) {
   else if (hasAnim('album_book', 'open')) bk.appendChild(spriteCanvas('album_book', 'open', 2));
   const cab = cabinetButton(s, () => openCabinet(s, () => openOreAlbum(g)));
   if (cab) p.querySelector('.ealbumhead')!.after(cab);
+  const gal = galleryButton(s, () => openGallery(s, () => openOreAlbum(g)));
+  if (gal) (cab ?? p.querySelector('.ealbumhead')!).after(gal);
   const box = p.querySelector('#ealbum')!;
   const first = !seenInit;
   ZONES.forEach((z, zi) => box.appendChild(zonePage(s, z, zi, first)));

@@ -32,3 +32,12 @@
   animation: starpulse 1s steps(2) infinite; pointer-events: none; }
 @keyframes starpulse { 50% { background-color: #fff0a0; } }
 #panel .cab.locked h3 { color: var(--dim); }
+/* Wunder-Galerie (ui/wonders.ts) */
+.wonbtn { border-color: #ffd04d; color: #ffe9a8; }
+.wonbtn .cico { font: 18px/1 Silkscreen, monospace; color: #ffd04d; }
+.wongrid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.cab.won { grid-template-columns: 1fr; }
+.cab.won .cpic { width: 100%; height: auto; aspect-ratio: 5 / 3; }
+.cab.won .cpic canvas { width: 100%; height: 100%; }
+.cab.won.gold { box-shadow: 0 0 16px rgba(255, 208, 77, .55); }
+.wgold { font: 12px Silkscreen, monospace; color: #ffd04d; }

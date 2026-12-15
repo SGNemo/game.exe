@@ -3,7 +3,7 @@
 // tiefer kommen auch die Ereignisse der Zonen darüber vor.
 import { noteMoment } from '../data/recap';
 import { drawSprite, hasAnim } from '../assets';
-import { STICKERS, stickersOf, ZONE_BY_ORE, ZONE_EVENTS, ZONES, zoneBonusText, zoneLevel, zoneNeed, type ZoneEventDef, type ZoneEventId } from '../data/zones';
+import { EVENT_DUR_BASE, RARITY_BY_ID, rollEventRarity, STICKERS, stickersOf, ZONE_BY_ORE, ZONE_EVENTS, ZONES, zoneBonusText, zoneLevel, zoneNeed, type EventRarity, type EventRarityDef, type ZoneEventDef, type ZoneEventId } from '../data/zones';
 import { fmt } from '../format';
 import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
@@ -27,6 +27,7 @@ interface Spore { x: number; y: number; vx: number; vy: number; life: number; ph
 
 interface Active {
   def: ZoneEventDef;
+  rarity: EventRarityDef;
   t: number;      // vergangene Zeit
   dur: number;
   power: number;
@@ -97,7 +98,7 @@ export class ZoneFx {
   get speedMult(): number { return this.active?.def.id === 'spore' ? 1 + 0.5 * this.active.power : 1; }
 
   /** Startet ein Ereignis (Zufall nach Zone, oder gezielt für Tests). */
-  start(id?: ZoneEventId): boolean {
+  start(id?: ZoneEventId, rarity?: EventRarity): boolean {
     const g = this.g, f = g.field;
     if (f.appear < 1) return false;
     if (this.active) this.finish(this.active);
@@ -108,7 +109,11 @@ export class ZoneFx {
       id = ZONES[zi].event;
     }
     const def = ZONE_EVENTS[id];
-    const a: Active = { def, t: 0, dur: def.dur * g.st.eventDur, power: g.st.eventPower, cells: [], front: [], y0: 0, y1: 0, acc: 0 };
+    // Seltenheit: Geschichten bekommen im letzten Kapitel etwas mehr Glück
+    const story = g.stories.run;
+    const luck = story && story.step >= story.def.steps.length - 1 ? 2 : 1;
+    const rar = rarity ? RARITY_BY_ID[rarity] : rollEventRarity(rnd(), luck);
+    const a: Active = { def, rarity: rar, t: 0, dur: def.dur * EVENT_DUR_BASE * rar.dur * g.st.eventDur, power: g.st.eventPower * rar.power, cells: [], front: [], y0: 0, y1: 0, acc: 0 };
     const ex = g.exposed();
     if (id === 'quake') {
       // offene Zellen mit Boden darunter: dort landet Geröll
@@ -154,7 +159,15 @@ export class ZoneFx {
       a.cells = [c]; a.front = [c]; this.lavaSet = new Set([c]);
     }
     this.active = a;
-    g.banner = { text: def.name, sub: def.sub, life: 3, color: def.color };
+    if (rar.id === 'normal') g.banner = { text: def.name, sub: def.sub, life: 3, color: def.color };
+    else {
+      // seltene Ereignisse: Seltenheit im Titel, in ihrer Farbe, länger zu sehen; ab Episch ein Leucht-Ring übers Feld
+      g.banner = { text: `${rar.name}: ${def.name}!`, sub: `${def.sub} · dauert länger, wirkt stärker`, life: rar.id === 'selten' ? 3.5 : 4.5, color: rar.color };
+      if (rar.id !== 'selten') {
+        g.ring(f.left + f.width / 2, f.height / 2, rar.color, Math.max(60, f.width / 2));
+        if (rar.id === 'legendaer') { g.confetti(f.left + f.width / 2, f.height * 0.3, 80); noteMoment(g.s, 'stern', `Legendäres Ereignis: ${def.name}`, 30, rar.color); }
+      }
+    }
     sfx(id === 'quake' ? 'giga' : 'relic', id === 'quake' ? 0.7 : 1.4);
     g.emit('event', id);
     return true;
@@ -266,6 +279,13 @@ export class ZoneFx {
   // ---------------- Zeichnen ----------------
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, t = g.time, a = this.active;
+    // seltenes Ereignis: ein ruhiges, langsam atmendes Leuchten in seiner Farbe über dem Feld (kein Blinken)
+    if (a && a.rarity.id !== 'normal') {
+      const q = Math.min(1, a.t / 2, (a.dur - a.t) / 2);
+      const n = parseInt(a.rarity.color.slice(1), 16), rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+      const k = a.rarity.id === 'selten' ? 0.06 : a.rarity.id === 'episch' ? 0.09 : 0.12;
+      glow(ctx, f.left + f.width / 2, f.height / 2, Math.max(f.width, f.height) * 0.7, rgb, k * q * (0.85 + 0.15 * Math.sin(t * 0.8)));
+    }
     if (a?.def.id === 'rift') {
       const q = Math.min(1, a.t / 0.6, (a.dur - a.t) / 0.8);
       for (let x = 0; x < f.cols; x++) for (let y = a.y0; y <= a.y1; y++) {

@@ -3,7 +3,7 @@
 // Die Kette beobachtet nur ZoneFx.active (kein Eingriff in die Ereignisse selbst).
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim } from '../assets';
-import { STORIES, STORY_BY_ID, STORY_PAUSE, storiesFor, storyOreSec, storyShards, type StoryDef } from '../data/stories';
+import { GOLD_CHEST_SHARDS, STORIES, STORY_BY_ID, STORY_PAUSE, storiesFor, storyOreSec, storyShards, type StoryDef } from '../data/stories';
 import { ZONE_EVENTS, type ZoneEventId } from '../data/zones';
 import { sfx } from '../sfx';
 import { BLOCK, zoneIndex } from './field';
@@ -63,8 +63,9 @@ export class Stories {
   private maybeStart(ev: ZoneEventId) {
     const g = this.g, f = g.field;
     if (f.appear < 1) return;
-    const zone = zoneIndex(Math.max(0, f.depth0 + Math.floor(f.span / 2)));
-    const opts = storiesFor(ev, zone);
+    const mid = Math.max(0, f.depth0 + Math.floor(f.span / 2));
+    const zone = zoneIndex(mid);
+    const opts = storiesFor(ev, zone, mid);
     if (!opts.length || rnd() >= g.st.storyChance) return;
     const def = opts[Math.floor(rnd() * opts.length)];
     this.run = { def, step: 1, live: false, wait: STORY_PAUSE, tries: 0 };
@@ -111,7 +112,7 @@ export class Stories {
       if (ex.length) { const [cx, cy] = f.center(ex[Math.floor(rnd() * ex.length)]); x = cx; ty = cy - BLOCK / 2 - 6; }
     }
     this.chest = { x, y: ty - 220, ty, vy: 0, t: 0, def, open: false, bounce: 0 };
-    g.float(x, ty - 30, 'Eine Truhe fällt!', def.color, 9);
+    g.float(x, ty - 30, def.gold ? 'Eine GOLDENE Truhe fällt!' : 'Eine Truhe fällt!', def.gold ? '#ffd04d' : def.color, def.gold ? 11 : 9);
   }
 
   private updateChest(dt: number) {
@@ -140,8 +141,9 @@ export class Stories {
     c.open = true; c.t = 3;
     const ore = Math.max(5, s.oreRate) * storyOreSec(n);
     g.addOre(ore, c.x, c.y, true);
-    g.addShards(storyShards(n), c.x, c.y);
-    if (rnd() < 0.5) g.luck.addTicket(1, c.x, c.y);
+    g.addShards(storyShards(n) + (def.gold ? GOLD_CHEST_SHARDS : 0), c.x, c.y);
+    if (def.gold || rnd() < 0.5) g.luck.addTicket(1, c.x, c.y);
+    if (def.gold) { g.confetti(c.x, c.y, 60); g.shake = Math.max(g.shake, 3); }
     g.floatNum(c.x, c.y - 16, ore, def.color, 10);
     g.ring(c.x, c.y, def.color, 40);
     g.sparkle(c.x, c.y, 24);
@@ -160,13 +162,14 @@ export class Stories {
     const sq = c.bounce > 0 ? 1 + c.bounce : 1;
     const al = c.open ? Math.max(0, 1 - (c.t - 3) / 2.5) : 1;
     glow(ctx, c.x, c.y, 22 + 4 * Math.sin(t * 5), hexRgb(c.def.color), 0.5 * al);
+    if (c.def.gold) glow(ctx, c.x, c.y, 34 + 6 * Math.sin(t * 3), '255,210,90', 0.35 * al);
     const anim = !c.open ? 'closed' : c.t - 3 < 0.6 ? 'open' : 'opened';
     if (hasAnim('story_chest', anim)) drawSprite(ctx, 'story_chest', anim, c.open ? c.t - 3 : c.t, c.x, c.y, { alpha: al });
     else {
       // Platzhalter: kleine Pixel-Truhe
       ctx.globalAlpha = al;
       const w = 16, h = 11 / sq;
-      ctx.fillStyle = '#6b3f1f'; ctx.fillRect(c.x - w / 2, c.y - h / 2, w, h);
+      ctx.fillStyle = c.def.gold ? '#c8962a' : '#6b3f1f'; ctx.fillRect(c.x - w / 2, c.y - h / 2, w, h);
       ctx.fillStyle = '#ffd23f'; ctx.fillRect(c.x - w / 2, c.y - h / 2 + 3, w, 2); ctx.fillRect(c.x - 1, c.y - h / 2 + 2, 2, 4);
       if (c.open) { ctx.fillStyle = c.def.color; ctx.fillRect(c.x - w / 2 + 2, c.y - h / 2 - 4, w - 4, 3); }
       else { ctx.fillStyle = '#8a5a2f'; ctx.fillRect(c.x - w / 2, c.y - h / 2 - 3, w, 3); }

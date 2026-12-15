@@ -14,6 +14,7 @@ import { shinyCards, shinySets, totalStars } from './fusion';
 import { albumTotal } from './zones';
 import { STORIES } from './stories';
 import { CURIOS } from './curios';
+import { WONDERS, wonderGolds, wonderKinds } from './wonders';
 
 export type AchCat = 'abbau' | 'tiefe' | 'kruemel' | 'plinko' | 'glueck' | 'packs' | 'dorf' | 'monster' | 'kern' | 'spieler' | 'geheim';
 
@@ -170,6 +171,9 @@ export const ACHIEVEMENTS: AchDef[] = [
   // Runde 8: Höhlen-Geschichten und Wetter
   ...series('story', 'abbau', ['Es war einmal …', 'Geschichten-Erzähler', 'Höhlen-Chronist', 'Sagen-Sammler'], g => `Erlebe ${g} Höhlen-Geschichte${g > 1 ? 'n' : ''} bis zur Truhe`, c => Object.values(c.s.stories || {}).reduce((a, b) => a + b, 0), [1, 10, 40, 100]),
   ...series('storyall', 'abbau', ['Neue Kapitel', 'Alle Geschichten'], g => `Erlebe ${g} verschiedene Höhlen-Geschichten`, c => count(c.s.stories || {}), [3, STORIES.length], { minTier: 1 }),
+  // Runde 11: Wunder-Galerie
+  ...series('wonder', 'abbau', ['Staunen', 'Wunder-Wanderer', 'Wunder-Kenner', 'Alle Wunder!'], g => `Entdecke ${g} verschiedene Wunder in den Höhlen`, c => wonderKinds(c.s).size, [1, 4, 8, WONDERS.length]),
+  ...series('storydeep', 'abbau', ['Tiefe Sagen', 'Sagen der Tiefe'], g => `Erlebe ${g} goldene Höhlen-Geschichten`, c => STORIES.filter(d => d.gold).reduce((a, d) => a + (c.s.stories?.[d.id] || 0), 0), [1, 10], { minTier: 1 }),
   ...series('stardust', 'dorf', ['Sternenfänger', 'Wunschkind', 'Sternenhüter'], g => `Klicke ${g}× auf Sternenstaub im Dorf`, c => c.s.wx?.stars || 0, [1, 15, 60]),
   ...series('relics', 'packs', ['Schatzsucher', 'Museum', 'Alle Schätze'], g => `Finde ${g} verschiedene Fundstücke`, c => count(c.s.relics), [1, 6, RELICS.length], { minTier: 1 }),
 
@@ -194,6 +198,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   one('curio_1', 'geheim', 'Moment mal …', 'Finde eine Kuriosität', 1, c => Object.keys(c.s.curio?.found || {}).length, 1, true),
   one('curio_2', 'geheim', 'Kenn ich doch irgendwoher', 'Finde 5 Kuriositäten', 2, c => Object.keys(c.s.curio?.found || {}).length, 5, true),
   one('curio_3', 'geheim', 'Kurator des Kuriosen', `Finde alle ${CURIOS.length} Kuriositäten`, 4, c => Object.keys(c.s.curio?.found || {}).length, CURIOS.length, true),
+  one('wonder_gold', 'geheim', 'Alles Gold, was glänzt', 'Lege ein goldenes Wunder frei', 3, c => wonderGolds(c.s).size, 1, true),
   one('zoo_shiny', 'geheim', 'Es glitzert!', 'Finde ein goldenes Shiny-Tier', 3, c => Object.values(c.s.zoo?.shiny || {}).reduce((a, b) => a + b, 0), 1, true),
 
   // ---- Kern ----
