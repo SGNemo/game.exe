@@ -136,5 +136,9 @@ Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.
 | cave_fx | 16×16 | firefly (4), bubble (5, Lava-Blase wächst und platzt), sparkle (4, Kristall-Funkeln), flake (2) |
 | cave_mist | 64×16 | mist_1, mist_2: weiße Nebelschwaden aus Raster-Pixeln, werden im Code eingefärbt und fast durchsichtig gezeichnet |
 | cave_deco (Phase A) | 16×16 | zusätzlich icicle, ice_block, ribs; animiert giant_shroom (2), lily (4), star_shard (4), ash_pile (2) |
+| ball (Phase C) | 8×8 | zusätzlich bernstein, jade, saphir, rubin, leerkristall, sonnenstein (Kugeln der Zonen-Erze) |
+| plinko_frame | 16×16 | tl, top, tr, left, right, bl, bottom, br (Rahmen-Balken 8 px breit, Ecken mit Messing-Kappe), back (Rückwand-Kachel, leicht durchsichtig) |
+| plinko_funnel | 96×32 | idle, lit (Leucht-Band am Auslauf, wenn Kugeln rollen): Trichter mittig über dem Brett |
+| plinko_post | 8×34 | normal, lit: Trennwand zwischen zwei Fächern mit Knauf |
 
 Die 12 Höhlen-Arten stehen in `CAVES` (`src/world/scenery.ts`): je Zone zwei (Wurzelwerk/Pilzgarten, Lehmgrube/Knochenbett, Tropfsteinhöhle/Glühwurm-See, Kristallgrotte/Eishöhle, Obsidian-Tiefen/Sternenriss, Magmakammer/Aschefeld). Neue Höhlen-Art = Eintrag in `CAVES` + `bg_<id>_1/_2` + `mid_<mid>`.
