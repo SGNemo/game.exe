@@ -2609,13 +2609,16 @@ export class Game {
     const ui = this.uiScale;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const fs = clamp(this.zoom * 0.9, 1.4, 2.6) * Math.max(1, ui * 0.8);
+    const fs = clamp(this.zoom * 0.9, 1.6, 2.6) * Math.max(1, ui * 0.8);
+    // Rand wächst mit der UI-Größe mit, sonst wirkt die Schrift auf 1440p wie ohne Umriss
+    const edge = Math.max(3, Math.round(2 * ui));
+    ctx.lineJoin = 'round';
     for (const fl of this.floaters) {
       const [x, y] = this.toScreen(fl.x, fl.y);
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
       ctx.globalAlpha = Math.min(1, fl.life * 2);
       ctx.font = `${Math.round(fl.size * fs * (1 + 0.3 * fl.pop))}px Silkscreen, monospace`;
-      ctx.lineWidth = fl.n > 1 ? 4 : 3;
+      ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
       ctx.strokeStyle = '#120d1c';
       const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
       ctx.strokeText(tx, x, y);
@@ -2670,6 +2673,8 @@ export class Game {
     ctx.textAlign = 'center';
     if (age > 0.5) {
       ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px "Pixelify Sans", sans-serif`;
+      ctx.lineWidth = Math.max(3, Math.round(2 * ui));
+      ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';
       ctx.fillText(b.sub, W / 2, cy + size * 0.82);
     }
@@ -2687,9 +2692,9 @@ export class Game {
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = '6px Silkscreen, monospace';
+    ctx.font = '8px Silkscreen, monospace';
     for (let r = 0; r < f.rows; r += 5) {
-      ctx.fillStyle = '#6a4f92';
+      ctx.fillStyle = '#a08ac8';
       ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
     const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
@@ -3066,9 +3071,10 @@ export class Game {
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
+      else if (hasSheet('env_small') && hasAnim('env_small', p.kind)) drawSprite(ctx, 'env_small', p.kind, t + p.x * 0.01, p.x, -16); // Runde 11: detailreichere Deko
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
       else this.drawPropFallback(ctx, p.kind, p.x);
-      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
+      if (own && /house|bakery|smithy|tavern/.test(p.kind) && hasAnim('env', 'smoke')) { const [cdx, cy] = this.village.chimney(p); drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + cdx, cy - 6, { alpha: 0.7 }); }
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);

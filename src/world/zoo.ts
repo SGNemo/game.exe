@@ -15,6 +15,7 @@ import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
 import { openZooAlbum } from '../ui/zoo';
 import type { Game } from './game';
+import { outlined } from './label';
 
 const rnd = Math.random;
 
@@ -566,14 +567,14 @@ export class Zoo {
     ctx.fillStyle = '#5a3a2a';
     ctx.font = '6px Silkscreen, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('TIERGARTEN', x, -22);
+    outlined(ctx, 'TIERGARTEN', x, -22);
     ctx.textAlign = 'left';
     if (!this.pets.length) {
       // Vorgeschmack: leer, mit Hinweis
       ctx.fillStyle = 'rgba(255,240,210,0.8)';
       ctx.font = '6px Silkscreen, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`ab ${ZOO_DEPTH} m: Tiere befreien`, x, -32 + Math.sin(t * 2) * 1);
+      outlined(ctx, `ab ${ZOO_DEPTH} m: Tiere befreien`, x, -32 + Math.sin(t * 2) * 1);
       ctx.textAlign = 'left';
       return;
     }
@@ -583,7 +584,7 @@ export class Zoo {
       for (let k = 0; k < Math.min(5, this.z.food); k++) r(x - half + 30 + k * 2, -12 - (k % 2), 2, 2, FOOD_COL[FOOD_KINDS[k % 3]]);
       ctx.fillStyle = '#e0ffd0';
       ctx.font = '6px Silkscreen, monospace';
-      ctx.fillText(fmt(this.z.food), x - half + 28, -16);
+      outlined(ctx, fmt(this.z.food), x - half + 28, -16);
     }
     for (const p of this.pets) {
       const a = ANIMAL_BY_ID[p.id];

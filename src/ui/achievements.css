@@ -74,10 +74,10 @@
 .ach { position: relative; display: grid; gap: 3px; padding: 8px 10px; background: #120a20; border: 2px solid var(--line); border-left: 6px solid var(--c); opacity: .78; }
 .ach.got { opacity: 1; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, #120a20), #120a20); box-shadow: 0 0 10px -4px var(--c); }
 .ach.secret { opacity: .5; border-left-color: #555; }
-.ach .tier { font: 10px Silkscreen, monospace; color: var(--c); }
+.ach .tier { font: 12px Silkscreen, monospace; color: var(--c); }
 .ach b { font: 14px Silkscreen, monospace; color: #fff; }
 .ach small { font-size: 13px; color: var(--dim); }
-.ach .ok { font: 11px Silkscreen, monospace; color: var(--ok); }
+.ach .ok { font: 12px Silkscreen, monospace; color: var(--ok); }
 .ach .rw { position: absolute; right: 8px; top: 6px; font: 12px Silkscreen, monospace; color: #bff4ff; display: flex; align-items: center; }
 .ach .pbar { position: relative; display: block; height: 14px; background: #000; border: 1px solid var(--line); }
 .ach .pbar i { display: block; height: 100%; background: var(--c); opacity: .75; }

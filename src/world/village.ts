@@ -35,13 +35,16 @@ export interface VPart { x: number; y: number; vx: number; vy: number; life: num
 
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
-  house: 36, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
-  bank: 36, cardshop: 32, observatory: 36, belltower: 28, campfire: 26, well: 26, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
+  // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
+  house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
+  bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
 const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
 const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
+/** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
+const DETAIL_CHIMNEY: Record<string, [number, number]> = { tavern: [12, -38], smithy: [0, -39], bakery: [10, -39] };
 const NEW_KINDS = new Set(['library', 'storehouse', 'bakery', 'windmill', 'bank', 'cardshop', 'observatory', 'belltower', 'greenhouse', 'wishwell', 'townhall']);
 
 export class Village {
@@ -242,6 +245,11 @@ export class Village {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
     return -40 - (p.tier ? 14 : 0);
   }
+  /** Runde 11: Schornstein der detailreichen Gebäude (env_detail), versetzt zur Mitte und y relativ zum Boden. */
+  chimney(p: EnvProp): [number, number] {
+    const c = hasSheet('env_detail') && hasAnim('env_detail', p.kind) ? DETAIL_CHIMNEY[p.kind] : undefined;
+    return c ?? [6, this.topY(p) + 6];
+  }
   topAt(x: number): number {
     const p = this.props.find(q => q.x === x);
     return p ? this.topY(p) : -38;
@@ -405,6 +413,13 @@ export class Village {
     if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
     if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
+    // Runde 11 (Polish): detailreiche Fassungen der Gebäude, 48x40, Boden unten
+    if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
+      const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_detail', 'belltower_ring');
+      const tt = p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t;
+      drawSprite(ctx, 'env_detail', ring ? 'belltower_ring' : p.kind, tt + p.x * 0.01, p.x, -20);
+      return true;
+    }
     if (!NEW_KINDS.has(p.kind)) return false;
     // Runde 10 (Grafik): breite Gebäude (Gewächshaus, Wunschbrunnen, Rathaus) im Sheet env_wide, 48x40, Boden unten
     if (hasSheet('env_wide') && hasAnim('env_wide', p.kind)) {
@@ -1009,11 +1024,15 @@ export class Village {
       ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, -18.5 + bob, 3, 3);
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.font = '5px Silkscreen, monospace';
-    ctx.fillStyle = 'rgba(255,217,160,0.85)';
-    ctx.fillText(p.lockName ?? '', x, -30);
-    ctx.fillStyle = 'rgba(200,180,230,0.7)';
-    ctx.fillText('braucht: ' + (p.lockText ?? ''), x, -24);
+    // Lesbarkeit: dunkler Rand um die kleine Schrift (steht vor Bergen und Himmel)
+    ctx.font = '6px Silkscreen, monospace';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(14,8,24,0.9)';
+    const need = 'braucht: ' + (p.lockText ?? '');
+    ctx.strokeText(p.lockName ?? '', x, -31); ctx.strokeText(need, x, -24);
+    ctx.fillStyle = '#ffe0a8';
+    ctx.fillText(p.lockName ?? '', x, -31);
+    ctx.fillStyle = '#ddd0f4';
+    ctx.fillText(need, x, -24);
   }
 
   /** Baugerüst, während ein Stockwerk aufgesetzt wird. */
