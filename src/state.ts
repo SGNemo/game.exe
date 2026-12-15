@@ -80,6 +80,8 @@ export interface GameState {
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
   meister?: MeisterState;
   curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
+  /** Runde 10: selbst gewählte Haus-Stile (Hausnummer -> Stil) und festes Biom am Wegweiser; bleibt für immer */
+  home?: { styles?: Record<string, number>; biome?: number };
   packPity: PackPity; // Runde 10: Packs seit der letzten epischen/legendären Karte (Glückszähler)
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
@@ -191,6 +193,7 @@ export function deserialize(raw: string): GameState | null {
     s.chal = readChal(data.chal);
     s.daily = readDaily(data.daily);
     s.curio = readCurio(data.curio);
+    s.home = readHome(data.home);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
@@ -297,4 +300,17 @@ export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = 
   }
   for (const k of keys) { try { store.removeItem(k); } catch { /* egal */ } }
   return keys.length;
+}
+
+/** Runde 10: Haus-Stile und Biom-Wahl sicher einlesen. */
+export function readHome(d: unknown): GameState['home'] {
+  const out: NonNullable<GameState['home']> = {};
+  if (!d || typeof d !== 'object') return out;
+  const h = d as { styles?: Record<string, unknown>; biome?: unknown };
+  if (h.styles && typeof h.styles === 'object') {
+    out.styles = {};
+    for (const [k, v] of Object.entries(h.styles)) if (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < 8) out.styles[k] = Number(v);
+  }
+  if (Number.isInteger(h.biome) && (h.biome as number) >= 0) out.biome = h.biome as number;
+  return out;
 }

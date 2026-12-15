@@ -96,6 +96,13 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Code: `src/world/surface.ts` (`game.surface`, Meldungen „Die Oberwelt wächst“ / „Das Dorf zieht weiter“), Hooks in `sky.ts` (Tönung, Sterne, Wolken) und `ambience.ts` (Gras, Lichterkette). Testen: `?oberwelt=0..5&biom=0..5` oder Test-Menü „Oberwelt“.
 - Ideen: Dorf-Bäume und Häuser je Biom einfärben (Herbstlaub, Schnee auf Dächern), Biom selbst wählen (Wegweiser nach dem Kernbruch), Umzugs-Animation (Krümel-Karawane), Hauptmenü-Szene im aktuellen Biom, mehr Stufen für den Late-Run (Burg am Berg, Zeppelin, Sternwarte), Leuchtturm-Lichtkegel, Tiere je Biom in der Oberwelt.
 
+## Runde 10: Dorf wächst mit Häusern (fertig, v0.10.0)
+- Haus-Stil per Klick: Info-Blase am Haus hat Knöpfe ◀ / Stil ▶ / Zufall (`village.setStyle`, gespeichert in `s.home.styles`, bleibt über den Kernbruch). Knöpfe in der Info-Blase allgemein: `info(p).buttons` (`InfoButton` in `world/village.ts`, Anzeige `ui/buildinginfo.ts`).
+- „Häuser ausbauen“ bis Stufe 5 (`HOUSE_TIERS`: Hütten … Herrenhäuser, Schlösschen; `SHOP_TIERS` Lv 10/14/17). Sichtbar am Haus (`drawTier`): Schornstein mit Rauch, Vordach, Garten mit Zaun, Fahne + Balkon, goldene Spitze + Lichterkette.
+- Neue Gebäude (gezeichnet in `drawFallback`, Sprite `env/<id>` würde automatisch genommen): Gewächshaus (Feste stärker/öfter, `festPower`/`festGapMult`, Bauplan 3 Feste, Lv 14), Wunschbrunnen (alle 20→8 min Zufalls-Geschenk `wishRoll`: Erz, Kugel-Regen, Splitter, 5 % Pack; Bauplan Brunnen 4 + 60 m, Lv 15), Rathaus (alle Dorf-Zeitgeber +8 %/Stufe, Bauplan 18 Häuser + Glockenturm, Lv 17).
+- Wegweiser im Dorf nach dem 1. Kernbruch: Biom fest wählen (nur besuchte, `biomeChoices`) oder „Weiterziehen“ (`s.home.biome`, `surfaceBiome`).
+- Ideen: Sprites für Gewächshaus/Wunschbrunnen/Rathaus/Wegweiser beim Grafik-Thread, Stil für alle Häuser auf einmal, Haus-Farbe wählen, zweite Dorf-Ebene am Hügel, Wanderhändler/Nachtmarkt, Bewohner-Namen, Fest-Erfolge, Wunschbrunnen-Erfolge.
+
 ## Feedback nach Runde 9: Dorf mit Bewegung und Wetter (fertig, v0.9.0)
 
 - Wunsch der Person: „etwas mehr Bewegung oben im Dorf, Rauch/Feuer/Wolken, mehr Events (Sturm, Regen, Donner, Schnee)“. Reine Optik, nur Gewitter bringt etwas Bonus-Erz.
