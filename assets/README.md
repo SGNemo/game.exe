@@ -219,3 +219,25 @@ Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAn
 | house_deco (Runde 8) | 16×16 | deco_flowerbox_snow, deco_chime (4, Windspiel), deco_rainbarrel |
 | cave_deco (Runde 8) | 16×16 | coral_pink, coral_teal (je 2 Varianten, fps 0), shell_big, starfish, kelp (4), clam_pearl (4), bubbles (5) |
 | biome_bg / biome_mid | 64×64 / 256×192 | bg_koralle_1/_2, mid_koralle: neue Seitenhöhle „Korallengrotte“ (Gestein hardstone, neben dem Jadegarten) |
+
+## Runde 9 „Gemütlich, Ruhm und Endgame“ (`tools/sprites_round11.py`, Galerie: `python3 tools/build_gallery_round9.py` -> `preview/runde9.html`)
+
+Fehlt ein Sheet oder eine Animation, zeichnet der Code einen Platzhalter (`hasAnim`-Check). `fps 0` = Varianten.
+
+| Sheet | Frame | Animationen |
+|---|---|---|
+| fame_wing | 32×40 | left, right (je 4, Fenster flackern): Seitenflügel, Boden unten bündig wie ruhmeshalle, Hallenseite ohne Säule; tower (4, Stern funkelt): schmaler Turm mittig mit goldener Kuppel |
+| fame_banner | 8×20 | erster, meister, grossmeister, legende (Regenbogen), boss, held, kernbrecher (je 4, weht): Stange oben, Symbol drauf |
+| fame_pedestal | 24×12 | stone, bronze, gold, legend (6, Regenbogen-Leiste schimmert) |
+| fame_fx | 32×48 | spotlight (6, Lichtkegel mit Staub, halbtransparent), confetti (8, einmal abspielen) |
+| cozy | 16×16 | lantern_hang (4), string_lights (4), candle_jar (4), flower_pot (fps 0, 4 Varianten), cat_sleep (4), mug_steam (4), firefly_jar (4), birds_wire (4), wind_spinner (4), mushroom_lamp (4), depth_sign (fps 0, 2; Schriftfläche x 2–13, y 4–10), roots_hang (fps 0, 4), grass_lip (fps 0, 4) |
+| cozy_big | 32×32 | campfire (6), lantern_line (4, Lichterkette zwischen zwei Pfosten), tea_stand (4), bench_lamp (4), bonfire_seats (6, Feuer mit Baumstamm-Sitzen) |
+| light_glow | 32×32 | warm, cool, pink, moss, core, void (je 4, pulsiert): weicher Halo zum additiven Zeichnen |
+| cave_deco (Runde 9) | 16×16 | lantern_wall (4), miner_tent, tea_kettle (4), rug (fps 0, 2), bookshelf, hammock (4), root_lamp (4), round_door, round_window (4), honey_pot, jar_shelf (3); Kern-Zonen: core_crystal (fps 0, 2), core_vent (4), void_rift (4), void_shard (4) |
+| biome_bg / biome_mid | 64×64 / 256×192 | bg_stube_1/_2, mid_stube: neue Seitenhöhle „Wurzelstube“ (Erde, neben der Moosgrotte); bg_kern_1/_2, mid_kern (Glutkern), bg_leere_1/_2, mid_leere (Die Leere) |
+| plinko2_frame / plinko2_funnel / plinko2_post | 16×16 / 96×32 / 8×34 | wie plinko_frame/_funnel/_post, in Kern-Farben (Tiefbrett) |
+| peg (Runde 9) | 6×6 | bell, bell_lit, core, core_lit, void, void_lit, star, star_lit |
+| board2_bins | 16×16 | mult, coin, ticket, bell (4, schwingt), trapdoor (fps 0: 0 = zu, 1 = offen) |
+| slot_reel4 | 22×48 | idle (2), spin (3), win (2): vierte Walze LINKS am Glücksautomaten, Fenster mittig x 11, y 21 (innen 12×14) |
+| slot_symbols (Runde 9) | 12×12 | x2, x3, crown, free, blank |
+| endgame_icons | 16×16 | kern_shard, board2, infinity, crown_core, void_eye, ascend, core_heart, star_forge (je auch _glow) |

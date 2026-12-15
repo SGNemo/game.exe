@@ -53,6 +53,7 @@ export const CAVES: Biome[] = [
     themes: [
       { name: 'Alte Mine', hang: ['beam', 'lantern'], floor: ['rails', 'minecart', 'barrel_old', 'pickaxe', 'rails'], wall: ['beam', 'lantern'] },
       { name: 'Töpferhöhle', hang: ['roots', 'cobweb'], floor: ['clay_pot', 'candle', 'clay_pot'], wall: ['candle'] },
+      { name: 'Krümel-Rast', hang: ['roots_hang', 'lantern'], floor: ['miner_tent', 'tea_kettle', 'rug', 'candle'], wall: ['lantern_wall', 'bookshelf'] },
     ] },
   { rock: 'loam', name: 'Knochenbett', id: 'knochen', mid: 'knochen', from: 17, tint: '170,150,120', tintA: 0.12, particle: 'dust', pColor: '230,220,190', amb: ['mist'],
     themes: [
@@ -64,6 +65,7 @@ export const CAVES: Biome[] = [
       { name: 'Tropfsteine', hang: ['stalactite', 'stalactite', 'drip'], floor: ['stalagmite', 'puddle', 'puddle'], wall: [] },
       { name: 'Spinnennest', hang: ['web_spider', 'cobweb'], floor: ['skull', 'bones', 'bones_pile'], wall: ['cobweb'] },
       { name: 'Verlassene Mine', hang: ['lantern', 'beam'], floor: ['rails', 'minecart', 'pickaxe'], wall: ['beam'] },
+      { name: 'Bergmanns-Lager', hang: ['hammock', 'lantern'], floor: ['miner_tent', 'tea_kettle', 'barrel_old', 'rug'], wall: ['lantern_wall'] },
     ] },
   { rock: 'stone', name: 'Glühwurm-See', id: 'see', mid: 'see', from: 32, tint: '40,150,150', tintA: 0.16, particle: 'drip', pColor: '150,255,235', amb: ['firefly', 'firefly', 'mist'],
     themes: [
@@ -106,7 +108,7 @@ export const CAVES: Biome[] = [
 
 /**
  * Seitenhöhlen (Runde 6): liegen als Taschen neben der Haupthöhle derselben Zone (nie als eigene Tiefe),
- * in den Seitenstollen der Expedition besonders oft. Je Zone eine.
+ * in den Seitenstollen der Expedition besonders oft. Je Zone eine oder zwei (Runde 9: Wurzelstube).
  */
 export const SIDE_CAVES: Biome[] = [
   { rock: 'dirt', name: 'Moosgrotte', id: 'moos', mid: 'moos', bg: 'pilz', midAlt: 'wurzel', from: 0, tint: '70,160,80', tintA: 0.22, particle: 'spore', pColor: '160,255,150', amb: ['firefly'], mood: [0.12, 0, 0.85],
@@ -148,6 +150,11 @@ export const SIDE_CAVES: Biome[] = [
     themes: [
       { name: 'Korallenriff', hang: ['drip', 'glowworms'], floor: ['coral_pink', 'coral_teal', 'kelp', 'starfish'], wall: ['gems_teal'] },
       { name: 'Perlenbank', hang: ['drip'], floor: ['clam_pearl', 'shell_big', 'bubbles', 'kelp', 'coral_pink'], wall: ['gems_teal', 'gems_pink'] },
+    ] },
+  { rock: 'dirt', name: 'Wurzelstube', id: 'stube', mid: 'stube', bg: 'stube', midAlt: 'wurzel', from: 0, tint: '255,170,90', tintA: 0.16, particle: 'spore', pColor: '255,210,140', amb: ['firefly'], mood: [0.1, 0, 0.8],
+    themes: [
+      { name: 'Wohnstube', hang: ['root_lamp', 'roots_hang', 'root_lamp'], floor: ['rug', 'bookshelf', 'honey_pot', 'tea_kettle'], wall: ['round_window', 'round_door', 'lantern_wall'] },
+      { name: 'Vorratskammer', hang: ['root_lamp', 'hammock'], floor: ['honey_pot', 'jar_shelf', 'clay_pot', 'candle'], wall: ['jar_shelf', 'round_window'] },
     ] },
 ];
 /** Alle Höhlen-Arten: erst die 12 nach Tiefe, dann die Seitenhöhlen. */
