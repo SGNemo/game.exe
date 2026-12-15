@@ -1788,6 +1788,7 @@ def main():
     import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
     import sprites_dorf2  # Runde 11 Polish: Dorfbäume, Friedhof, Tiergarten, Anlaufstellen
     import sprites_berge  # Runde 11 Polish: ferne Bergkette (Tal, Schneeberge) ohne Spalten-Schatten
+    import sprites_grand  # Runde 12: große Funktionsgebäude (env_grand 64x56)
     import sprites_round16  # Runde 11 Grafik: Nagel-Arten, Plinko-Spaß, Regenbogen-Pack
     import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
@@ -1858,6 +1859,7 @@ def main():
     sprites_round14.add_round14(sheets)
     sprites_dorf2.add_dorf2(sheets)
     sprites_berge.add_berge(sheets)
+    sprites_grand.add_grand(sheets)
     sprites_round16.add_round16(sheets)
     sprites_round17.add_round17(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
