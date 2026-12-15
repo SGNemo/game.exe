@@ -24,6 +24,10 @@ const rnd = Math.random;
 interface Pulse { x: number; y: number; r: number; max: number }
 interface Need { row: number; holz: number; zahnrad: number }
 
+/** Förderkorb-Optik: Grundtempo und Zuschlag je Ausbau-Faktor, in Pixeln pro Sekunde. */
+const LIFT_VIEW_SPEED = 14;
+const LIFT_VIEW_STEP = 3;
+
 export class Expedition {
   private field: Field | null = null;
   private pulses: Pulse[] = [];
@@ -33,8 +37,11 @@ export class Expedition {
   private scanned = new Set<number>();
   /** Unterkante des Förderkorb-Schachts (Welt-y) und Kabinen-Position 0..1 */
   liftBottom = 0;
-  private cab = 0;
+  /** Kabine: Höhe in Pixeln unter der Oberkante (fährt ruhig, wartet kurz an den Enden) */
+  private cabY = 0;
   private cabDir = 1;
+  private cabWait = 0;
+  private cabSpin = 0;
 
   /** Expedition 2 (Runde 6): Basislager, Seilbahn, Ziele, Tiefen-Scanner, Taschen */
   plus: ExpeditionPlus;
@@ -252,10 +259,11 @@ export class Expedition {
   private updateLift(dt: number) {
     const g = this.g, f = g.field, s = g.s;
     if (!g.st.expedition.lift) return;
-    // Schacht-Tiefe: so weit die mittlere Schacht-Spalte schon offen ist (der Korb fährt mit nach unten)
+    // Schacht-Tiefe: so weit der Hauptschacht (mittlere drei Spalten) von oben her offen ist; der Korb fährt mit nach unten
     const c = Math.floor(f.cols / 2);
+    const open = (y: number) => [c - 1, c, c + 1].some(x => x >= 0 && x < f.cols && f.isOpen(f.at(x, y)));
     let y = 0;
-    while (y < f.rows && f.isOpen(f.at(c, y))) y++;
+    while (y < f.rows && open(y)) y++;
     this.liftBottom = y * BLOCK - BLOCK / 2;
     if (!s.exp.liftBuilt) {
       if ((s.mats.holz || 0) >= LIFT_WOOD && (s.mats.zahnrad || 0) >= LIFT_COGS) {
@@ -269,10 +277,16 @@ export class Expedition {
       }
       return;
     }
-    const span = Math.max(1, this.liftBottom - (GROUND_Y - 6));
-    this.cab += this.cabDir * dt * 60 * g.st.expedition.lift / span;
-    if (this.cab >= 1) { this.cab = 1; this.cabDir = -1; }
-    if (this.cab <= 0) { this.cab = 0; this.cabDir = 1; }
+    // Nur Optik: ruhiges Tempo (wird mit dem Ausbau etwas schneller), kurze Pause oben und unten.
+    // Die Kabine merkt sich ihre Höhe in Pixeln: wird der Schacht tiefer oder flacher, springt sie nicht.
+    const span = Math.max(8, this.liftBottom - (GROUND_Y - 6));
+    if (this.cabY > span) this.cabY = span;
+    if (this.cabWait > 0) { this.cabWait = Math.max(0, this.cabWait - dt); return; }
+    const v = LIFT_VIEW_SPEED + LIFT_VIEW_STEP * g.st.expedition.lift;
+    this.cabY += this.cabDir * dt * v;
+    this.cabSpin += this.cabDir * dt;
+    if (this.cabY >= span) { this.cabY = span; this.cabDir = -1; this.cabWait = 1.5; }
+    if (this.cabY <= 0) { this.cabY = 0; this.cabDir = 1; this.cabWait = 1.5; }
   }
 
   // ---------------- Zeichnen (Pixel-Sprites aus Sheet expedition/chasm, sonst Platzhalter) ----------------
@@ -405,7 +419,7 @@ export class Expedition {
     if (!g.st.expedition.lift || !g.s.exp.liftBuilt) return;
     const cx = (f.shaftX0 + f.shaftX1) / 2;
     const top = GROUND_Y - 6, bot = Math.max(top + 8, this.liftBottom);
-    const cy = top + (bot - top) * this.cab;
+    const cy = Math.round(top + Math.min(this.cabY, bot - top));
     if (!g.inView(cx, cy, 80) && !g.inView(cx, top, 40)) return;
     // Führungsschienen und Seil
     ctx.fillStyle = 'rgba(90,70,60,0.7)';
@@ -416,7 +430,7 @@ export class Expedition {
     if (hasAnim('expedition', 'lift_cabin')) {
       // Kabine und Umlenkrad als Pixel-Sprites; das Rad dreht sich, während der Korb fährt
       drawSprite(ctx, 'expedition', 'lift_cabin', 0, cx, cy + 0.5);
-      drawSprite(ctx, 'expedition', 'lift_wheel', g.time * (this.cabDir > 0 ? 1 : -1), cx + 0.5, top - 8);
+      drawSprite(ctx, 'expedition', 'lift_wheel', this.cabSpin, cx + 0.5, top - 8);
       return;
     }
     // Kabine

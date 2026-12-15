@@ -377,6 +377,12 @@ export function hasSheet(name: string): boolean {
 }
 
 /** Zeichnet ein Sprite mittig auf (x, y). time in Sekunden für Animationen. */
+/** Bild-Nummer einer Animation zur Zeit time; auch bei negativer Zeit immer gültig (sonst blinkt das Sprite). */
+export function frameAt(time: number, fps: number, len: number): number {
+  const n = Math.floor(time * fps) % len;
+  return n < 0 ? n + len : n || 0;
+}
+
 export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: string, time: number, x: number, y: number, o: DrawOpts = {}) {
   const sh = sheets[name];
   if (!sh) return;
@@ -386,7 +392,8 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
     a = sh.animations.default || Object.values(sh.animations)[0] || one(0);
     tint = tint || FALLBACK_TINT[anim];
   }
-  const fi = o.frame !== undefined ? a.frames[Math.min(o.frame, a.frames.length - 1)] : a.frames[Math.floor(time * a.fps) % a.frames.length];
+  // negative Zeit (z. B. t + x * k links vom Schacht) darf kein leeres Bild ergeben, sonst blinkt das Sprite
+  const fi = o.frame !== undefined ? a.frames[Math.min(o.frame, a.frames.length - 1)] : a.frames[frameAt(time, a.fps, a.frames.length)];
   const img = tint ? tinted(name, sh, tint) : o.pal ? recolored(name, sh, o.pal) : sh.img;
   const s = o.scale ?? 1;
   const w = sh.frameW * s, h = sh.frameH * s;
