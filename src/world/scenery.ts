@@ -139,8 +139,13 @@ export const SIDE_CAVES: Biome[] = [
       { name: 'Gelbe Krusten', hang: ['stalactite'], floor: ['ember_vent', 'gold_vein', 'puddle'], wall: ['gold_vein'] },
       { name: 'Dampflöcher', hang: ['drip'], floor: ['purple_vent', 'ember_vent', 'ash_pile'], wall: ['gold_vein'] },
     ] },
+  { rock: 'stone', name: 'Schatzgrotte', id: 'schatz', mid: 'schatz', bg: 'stone', midAlt: 'tropf', from: 0, tint: '255,190,70', tintA: 0.2, particle: 'glint', pColor: '255,220,120', amb: ['firefly'], mood: [0.4, 0.2, 1.05],
+    themes: [
+      { name: 'Münzberge', hang: ['coin_garland', 'stalactite'], floor: ['coin_pile', 'coin_pile', 'chest_old', 'idol'], wall: ['gold_vein', 'gold_vein'] },
+      { name: 'Glücksnest', hang: ['coin_garland', 'glowworms'], floor: ['clover_glow', 'card_lost', 'coin_pile', 'clover_glow'], wall: ['gold_vein', 'gems_pink'] },
+    ] },
 ];
-/** Alle Höhlen-Arten: erst die 12 nach Tiefe, dann die 6 Seitenhöhlen. */
+/** Alle Höhlen-Arten: erst die 12 nach Tiefe, dann die Seitenhöhlen. */
 export const ALL_CAVES: Biome[] = [...CAVES, ...SIDE_CAVES];
 
 /** Klang je Höhlen-Art (Hall, Echo, Helligkeit), z. B. viel Hall in der Eishöhle, dumpf in der Magmakammer. */
@@ -173,7 +178,7 @@ export function caveAt(depth: number): Biome { return CAVES[caveIndex(depth)]; }
 const GLOW: Record<string, [string, number]> = {
   lantern: ['255,177,74', 14], candle: ['255,200,120', 12], mushroom: ['63,240,220', 9], mushroom_glow: ['120,255,200', 10], mushroom_big: ['255,79,180', 10], shroom: ['63,240,220', 8],
   crystal_small: ['189,107,255', 9], gems_teal: ['63,240,220', 9], gems_pink: ['255,79,180', 9], crystal_big: ['150,200,255', 11],
-  crystal_cluster: ['170,140,255', 11], glowworms: ['196,255,248', 10], gold_vein: ['255,208,77', 9], geode: ['200,120,255', 10],
+  crystal_cluster: ['170,140,255', 11], glowworms: ['196,255,248', 10], gold_vein: ['255,208,77', 9], coin_pile: ['255,208,77', 10], chest_old: ['255,190,80', 9], idol: ['255,208,77', 8], clover_glow: ['120,255,140', 10], geode: ['200,120,255', 10],
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
   giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
@@ -224,7 +229,7 @@ const PAR_FAR = 0.3, PAR_MID = 0.14;
 /** Höchstens so viele gleichzeitig (große oder leuchtende Teilchen sind teurer als Staub). */
 const MAX_OF: Partial<Record<PKind, number>> = { mist: 7, firefly: 16, bubble: 8 };
 /** Kristalle und Eis funkeln ab und zu. */
-const SPARKLY = new Set(['crystal_small', 'crystal_big', 'crystal_cluster', 'gems_teal', 'gems_pink', 'geode', 'icicle', 'ice_block', 'star_shard', 'gold_vein', 'obsidian_shard']);
+const SPARKLY = new Set(['crystal_small', 'crystal_big', 'crystal_cluster', 'gems_teal', 'gems_pink', 'geode', 'icicle', 'ice_block', 'star_shard', 'gold_vein', 'obsidian_shard', 'coin_pile', 'idol', 'card_lost']);
 
 export class Scenery {
   private parts: SPart[] = [];
@@ -620,7 +625,11 @@ export class Scenery {
         const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
         const h = hash(x, f.depth0 + y, 5);
         const flip = (h & 2) > 0 && d.kind !== 'rails';
-        if (own && hasAnim('cave_deco', d.kind)) drawSprite(ctx, 'cave_deco', d.kind, t + (h % 97) / 13, cx, cy, { flip });
+        if (own && hasAnim('cave_deco', d.kind)) {
+          // fps 0 = Bild-Varianten (Runde 7): fest per Hash eine wählen
+          const va = sheets.cave_deco?.animations[d.kind];
+          drawSprite(ctx, 'cave_deco', d.kind, t + (h % 97) / 13, cx, cy, { flip, frame: va && va.fps === 0 && va.frames.length > 1 ? (h >>> 3) % va.frames.length : undefined });
+        }
         else drawFallback(ctx, d.kind, d.mount, cx, cy, t + h, flip);
         const gl = GLOW[d.kind];
         if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);

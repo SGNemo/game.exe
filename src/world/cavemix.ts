@@ -31,8 +31,9 @@ const POCKET_MAIN = 0.67, POCKET_WING = 0.44;
 function pocketCave(base: number, rx: number, ry: number): number {
   const b = ALL_CAVES[base];
   const h = hash(rx, ry, 47);
-  const side = SIDE_CAVES.findIndex(c => c.rock === b.rock);
-  if (side >= 0 && h % 10 < 7) return CAVES.length + side;
+  // mehrere Seitenhöhlen je Gestein möglich (Runde 7: Schatzgrotte neben der Flüsterhalle)
+  const sides = SIDE_CAVES.map((c, i) => c.rock === b.rock ? i : -1).filter(i => i >= 0);
+  if (sides.length && h % 10 < 7) return CAVES.length + sides[Math.floor(h / 10) % sides.length];
   const sister = CAVES.findIndex((c, i) => c.rock === b.rock && i !== base);
   return sister >= 0 ? sister : base;
 }
