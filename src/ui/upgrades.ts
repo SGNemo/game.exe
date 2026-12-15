@@ -2,6 +2,7 @@
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
+import { nextTierLevel, roman, tierIndex } from '../data/shop';
 import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
@@ -324,12 +325,14 @@ export class UpgradePanel {
       r.el.classList.toggle('max', atMax);
       r.el.classList.toggle('locked', locked);
       r.el.setAttribute('aria-disabled', String(!can));
-      const lvT = lvl ? ` Lv ${lvl}${r.def.max ? '/' + r.def.max : ''}` : '';
+      const tier = tierIndex(s, r.def.id);
+      const lvT = (tier > 1 ? ` ${roman(tier)}` : '') + (lvl ? ` Lv ${lvl}${Number.isFinite(max) ? '/' + max : ''}` : '');
       if (r.lv.textContent !== lvT) r.lv.textContent = lvT;
       const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
       const efT = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
       if (r.ef.textContent !== efT) r.ef.textContent = efT;
-      const ctT = atMax ? 'MAX' : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
+      const nextT = atMax ? nextTierLevel(s, r.def.id) : null;
+      const ctT = atMax ? (nextT ? `mehr ab Lv ${nextT}` : 'MAX') : (n > 1 ? `×${n} ` : '') + fmt(cost) + (over ? ' ▲' : '');
       if (r.ct.textContent !== ctT) r.ct.textContent = ctT;
       r.el.classList.toggle('over', over);
       const tip = over ? `Tiefen-Stufe erreicht: jede weitere Stufe kostet ×${OVERCAP}. Ab ${nextCapDepth(r.def, lvl)} m wieder normal.` : '';

@@ -76,6 +76,44 @@ export function setCloseness(c: number) {
   if (musicBus && musicOn) musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime, 0.6);
 }
 
+// ---------------- Höhlen-Klang: die Höhle färbt die Musik (Hall, Echo, hell/dumpf) ----------------
+let caveNodes: { lp: BiquadFilterNode; dry: GainNode; wet: GainNode; echo: GainNode } | null = null;
+let caveMood: [number, number, number] = [0.06, 0, 1];
+
+/** Hall (künstlicher Raum aus abklingendem Rauschen) und Echo zwischen Musik-Filter und Ausgang. */
+function caveFx(a: AudioContext, lp: BiquadFilterNode, out: AudioNode) {
+  const dry = a.createGain(), wet = a.createGain(), echo = a.createGain();
+  const rev = a.createConvolver();
+  const len = Math.floor(a.sampleRate * 2.6), ir = a.createBuffer(2, len, a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+  }
+  rev.buffer = ir;
+  const del = a.createDelay(1), fb = a.createGain(), dlp = a.createBiquadFilter();
+  del.delayTime.value = 0.42; fb.gain.value = 0.38; dlp.type = 'lowpass'; dlp.frequency.value = 1600;
+  lp.connect(dry).connect(out);
+  lp.connect(rev).connect(wet).connect(out);
+  lp.connect(del); del.connect(dlp).connect(fb).connect(del);
+  dlp.connect(echo).connect(out);
+  caveNodes = { lp, dry, wet, echo };
+  applyCaveMood(0.01);
+}
+function applyCaveMood(tc: number) {
+  if (!ac || !caveNodes) return;
+  const [w, e, tone] = caveMood, now = ac.currentTime;
+  caveNodes.wet.gain.setTargetAtTime(w * 0.5, now, tc);
+  caveNodes.dry.gain.setTargetAtTime(1 - w * 0.3, now, tc);
+  caveNodes.echo.gain.setTargetAtTime(e * 0.3, now, tc);
+  caveNodes.lp.frequency.setTargetAtTime(Math.max(900, Math.min(5000, 3200 * tone)), now, tc);
+}
+/** Höhle in der Bildmitte: [Hall 0..1, Echo 0..1, Helligkeit (1 = normal)]. Wechselt sanft über ein paar Sekunden. */
+export function setCaveMood(m: [number, number, number]) {
+  if (m[0] === caveMood[0] && m[1] === caveMood[1] && m[2] === caveMood[2]) return;
+  caveMood = m;
+  applyCaveMood(1.5);
+}
+
 // ---------------- Ruhige Lo-Fi-Musik, live erzeugt (mehrere Stücke, nahtlos): music.ts ----------------
 let musicTimer = 0;
 
@@ -87,7 +125,8 @@ function startMusic() {
   const lp = a.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 3200;
-  musicBus.connect(lp).connect(master);
+  musicBus.connect(lp);
+  caveFx(a, lp, master);
   musicBus.gain.setTargetAtTime(musicTarget(), a.currentTime, 2);
   // Knistern wie von einer Platte
   const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);

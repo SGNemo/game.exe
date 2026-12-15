@@ -6,7 +6,8 @@
 // - Nach einer Weile werden Monster müde und buddeln sich wieder ein, damit nichts ewig blockiert.
 // Ton: cozy, nie frustrierend. Höchstens 20 % des Schwarms liegen gleichzeitig im Grab.
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { deathChance, maxMonsters, monstersAt, spawnChance, type MonsterType } from '../data/monsters';
+import { BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
+import { ZOO_DEPTH } from '../data/zoo';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
 import { BLOCK, GROUND_Y, type Field } from './field';
@@ -36,7 +37,13 @@ export interface Monster {
   burrow: number;            // >= 0: buddelt sich ein (s)
   chasing: boolean;
   rise: number;              // Auftauch-Animation (s)
+  boss: boolean;             // Runde 6: seltener Boss (doppelt so groß, Krone, große Beute)
 }
+/** Runde 6: Monster-Nest auf dem Boden einer Höhle. Wacht auf, wenn Krümel in die Nähe kommen, und brütet ein paar Monster aus. */
+export interface Nest { cell: number; x: number; y: number; hp: number; maxHp: number; eggs: number; next: number; active: boolean; hurt: number; dying: number; t: number }
+/** Runde 6: Klebefalle aus Holz und Glibber. */
+export interface Trap { cell: number; x: number; y: number; uses: number; cd: number; snap: number; t: number }
+type Target = { x: number; y: number; cell: number; m?: Monster; n?: Nest };
 interface Soul { k: Krumel; x: number; y: number; x0: number; y0: number; t: number; dur: number }
 interface Drop { x: number; y: number; vx: number; vy: number; life: number }
 
@@ -51,6 +58,11 @@ export class Monsters {
   private drops: Drop[] = [];
   private spawnT = 10;
   private fieldRef: Field | null = null;
+  nests: Nest[] = [];
+  traps: Trap[] = [];
+  private trapT = 4;
+  /** schon ein Boss auf dieser Ebene? (höchstens einer je Ebene) */
+  private bossHere = false;
   private prev = new Int32Array(0);
   private dist = new Int32Array(0);
   private queue = new Int32Array(0);
@@ -63,6 +75,9 @@ export class Monsters {
     this.drops = [];
     this.spawnT = 10;
     this.fieldRef = null;
+    this.nests = [];
+    this.traps = [];
+    this.bossHere = false;
   }
 
   /** Friedhof steht im Dorf, sobald der erste Krümel gestorben ist. */
@@ -79,22 +94,30 @@ export class Monsters {
     if (this.spawnT > 0 || this.list.length >= maxMonsters(depth) || rnd() >= spawnChance(depth)) return;
     const types = monstersAt(depth);
     if (!types.length || !walkable(f, i)) return;
-    this.spawn(types[Math.floor(rnd() * types.length)], i);
+    const boss = depth >= BOSS_DEPTH && !this.bossHere && rnd() < BOSS_CHANCE;
+    this.spawn(types[Math.floor(rnd() * types.length)], i, boss);
   }
 
-  spawn(type: MonsterType, cell: number) {
+  spawn(type: MonsterType, cell: number, boss = false, fromNest = false) {
     const g = this.g, f = g.field;
     const [x, y] = f.center(cell);
-    const maxHp = this.baseHp() * type.hp * (1 + f.depth(cell) / 120);
+    const maxHp = this.baseHp() * type.hp * (1 + f.depth(cell) / 120) * (boss ? BOSS_HP : 1);
     this.list.push({
-      type, x, y, cell, next: cell, hp: maxHp, maxHp, t: rnd() * 5, cd: 2.5, life: 70 + rnd() * 40, hurt: 0, stun: 0,
-      dir: rnd() < 0.5 ? -1 : 1, dying: -1, burrow: -1, chasing: false, rise: 0.8,
+      type, x, y, cell, next: cell, hp: maxHp, maxHp, t: rnd() * 5, cd: 2.5, life: boss ? BOSS_LIFE : 70 + rnd() * 40, hurt: 0, stun: 0,
+      dir: rnd() < 0.5 ? -1 : 1, dying: -1, burrow: -1, chasing: false, rise: boss ? 1.6 : 0.8, boss,
     });
-    this.spawnT = SPAWN_PAUSE * (0.7 + rnd() * 0.6);
-    g.chips(x, y, type.col[0], 10);
-    g.ring(x, y, type.col[0], 16);
-    g.float(x, y - 12, type.name + '!', type.col[0], 7);
-    if (g.onScreen(x, y)) sfx('heartbeat', 1.4);
+    if (!fromNest) this.spawnT = SPAWN_PAUSE * (0.7 + rnd() * 0.6);
+    g.chips(x, y, type.col[0], boss ? 30 : 10);
+    g.ring(x, y, type.col[0], boss ? 40 : 16);
+    if (boss) {
+      this.bossHere = true;
+      g.ring(x, y, '#ffd166', 60);
+      g.shake = Math.max(g.shake, 5);
+      g.float(x, y - 22, 'BOSS: ' + (BOSS_NAME[type.id] || type.name) + '!', '#ffd166', 10);
+      g.rewards.toast({ text: `Ein Boss ist aufgewacht: ${BOSS_NAME[type.id] || type.name}!`, sub: 'Er erschreckt nur, er tut keinem was. Jäger, Fallen und Klicks besiegen ihn: große Beute!', life: 8, color: '#ffd166', icon: 'monster' });
+      if (g.onScreen(x, y)) sfx('epic', 0.7);
+    } else g.float(x, y - 12, type.name + '!', type.col[0], 7);
+    if (g.onScreen(x, y)) sfx('heartbeat', boss ? 0.9 : 1.4);
     const log = g.s.monster;
     if (!log.seen) {
       // Runde 5: beim ersten Monster gibt es ein Pack mit garantiertem Jäger-Krümel und einen klaren Tipp
@@ -121,8 +144,14 @@ export class Monsters {
       // neues Feld (Ebene geschafft, Feld vergrößert, Kernbruch): alte Monster sind weg
       this.fieldRef = f;
       this.list = [];
+      this.nests = [];
+      this.traps = [];
+      this.bossHere = false;
+      if (f.appear < 1) this.seedNests(f);
     }
     this.spawnT -= dt;
+    this.updateNests(dt);
+    this.updateTraps(dt);
     for (const m of this.list) {
       m.t += dt;
       m.hurt = Math.max(0, m.hurt - dt * 4);
@@ -134,7 +163,7 @@ export class Monsters {
       m.life -= dt;
       if (m.life <= 0) {
         m.burrow = 0;
-        g.float(m.x, m.y - 12, 'gähn ... buddelt sich ein', '#c8c0e0', 6);
+        g.float(m.x, m.y - 12, m.boss ? 'Der Boss zieht weiter ...' : 'gähn ... buddelt sich ein', '#c8c0e0', m.boss ? 8 : 6);
         continue;
       }
       if (m.stun > 0) { m.stun -= dt; continue; }
@@ -154,7 +183,7 @@ export class Monsters {
     const f = this.g.field;
     const [tx, ty] = f.center(m.next);
     const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
-    const v = m.type.speed * BLOCK * (m.chasing ? 1.25 : 1) * dt;
+    const v = m.type.speed * BLOCK * (m.chasing ? 1.25 : 1) * (m.boss ? 0.7 : 1) * dt;
     if (d > v) {
       m.x += (dx / d) * v; m.y += (dy / d) * v;
       if (Math.abs(dx) > 0.5) m.dir = dx > 0 ? 1 : -1;
@@ -196,22 +225,22 @@ export class Monsters {
       if (Math.abs(k.x - m.x) > 10 || Math.abs(k.y - m.y) > 10) continue;
       m.cd = 2.2;
       if (k.kind === 'jaeger') {
-        // Jäger stecken einen Treffer meist weg
-        if (rnd() < deathChance(ms.angel, true, this.deadShare())) { this.kill(k, m); return; }
+        // Jäger stecken einen Treffer meist weg (Bosse erschrecken nur)
+        if (!m.boss && rnd() < deathChance(ms.angel, true, this.deadShare())) { this.kill(k, m); return; }
         k.x -= m.dir * -6;
         g.float(k.x, k.y - 12, 'Bonk!', '#ffd0a0', 6);
         return;
       }
       const brave = ms.brave + (k.trait === 'mutig' ? 0.25 : 0);
       if (rnd() < brave) {
-        this.damage(m, m.maxHp * 0.25, k);
+        this.damage(m, m.maxHp * (m.boss ? 0.04 : 0.25), k);
         m.stun = 1.2;
         g.float(k.x, k.y - 12, 'Schubs!', '#ffe9a0', 7);
         g.ring(m.x, m.y, '#ffe9a0', 12);
         k.party = 0.8;
         return;
       }
-      if (rnd() < deathChance(0, false, this.deadShare())) {
+      if (!m.boss && rnd() < deathChance(0, false, this.deadShare())) {
         if (rnd() < ms.angel) {
           g.float(k.x, k.y - 18, 'Schutzengel!', '#fff4c0', 8);
           g.sparkle(k.x, k.y - 8, 10);
@@ -316,14 +345,15 @@ export class Monsters {
   /** Jäger: läuft zum nächsten erreichbaren Monster und haut mit dem Holzschwert drauf. */
   private hunt(k: Krumel, sp: number, dt: number): boolean {
     const g = this.g, f = g.field;
-    const prey = this.awake().filter(m => m.rise <= 0);
+    const prey: Target[] = this.awake().filter(m => m.rise <= 0).map(m => ({ x: m.x, y: m.y, cell: m.cell, m }));
+    for (const n of this.nests) if (n.active && n.dying < 0) prey.push({ x: n.x, y: n.y, cell: n.cell, n });
     k.hunt = (k.hunt ?? 0) - dt;
     if (!prey.length || f.appear < 1) {
       if (k.huntOn) { k.huntOn = false; k.path = []; k.target = -1; k.retryT = 0; }
       return false;
     }
     // nah genug: zuschlagen
-    let near: Monster | null = null;
+    let near: Target | null = null;
     for (const m of prey) if (Math.abs(m.x - k.x) < 13 && Math.abs(m.y - k.y) < 13) { near = m; break; }
     if (near) {
       if (!k.huntOn) { k.huntOn = true; k.path = []; }
@@ -333,8 +363,8 @@ export class Monsters {
       if (k.hunt <= 0) {
         k.hunt = 0.7 * (0.85 + rnd() * 0.3);
         k.bite = 0.4; // Schwert-Animation
-        this.damage(near, g.power(k) * g.st.monster.swordMult, k);
-        near.stun = Math.max(near.stun, 0.25);
+        const dmg = g.power(k) * g.st.monster.swordMult;
+        if (near.m) { this.damage(near.m, dmg, k); near.m.stun = Math.max(near.m.stun, 0.25); } else if (near.n) this.damageNest(near.n, dmg, k);
         if (rnd() < 0.35) g.float(near.x, near.y - 12, ['Zack!', 'Hah!', 'Pock!'][Math.floor(rnd() * 3)], '#ffe0a0', 6);
       }
       return true;
@@ -376,6 +406,7 @@ export class Monsters {
   private defeat(m: Monster, by: Krumel | null) {
     const g = this.g, ms = g.st.monster, s = g.s;
     m.dying = 0;
+    if (m.boss) { this.defeatBoss(m, by); return; }
     const n = m.type.glibber + ms.glibberBonus;
     s.mats.glibber = (s.mats.glibber || 0) + n;
     s.monster.kills++;
@@ -400,14 +431,234 @@ export class Monsters {
   click(x: number, y: number): boolean {
     for (const m of this.awake()) {
       if (m.rise > 0 || Math.abs(m.x - x) > 11 || Math.abs(m.y - y) > 11) continue;
-      this.damage(m, m.maxHp * 0.3, null);
+      this.damage(m, m.maxHp * (m.boss ? 0.04 : 0.3), null);
       m.stun = Math.max(m.stun, 0.6);
       this.g.ring(m.x, m.y, '#ffffff', 14);
       this.g.float(m.x, m.y - 12, 'Stups!', '#ffffff', 7);
       this.g.shake = Math.max(this.g.shake, 2);
       return true;
     }
+    for (const n of this.nests) {
+      if (n.dying >= 0 || Math.abs(n.x - x) > 12 || Math.abs(n.y - y) > 10) continue;
+      this.damageNest(n, n.maxHp * 0.15, null);
+      n.active = true;
+      this.g.float(n.x, n.y - 12, 'Stups!', '#ffffff', 7);
+      return true;
+    }
     return false;
+  }
+
+  // ---------------- Runde 6: Boss-Beute ----------------
+  /** Boss besiegt: viel Glibber, Erz, ein Pack, ein Tresor-Schlüssel, Tierfutter und ab 70 m ein goldener Käfig. */
+  private defeatBoss(m: Monster, by: Krumel | null) {
+    const g = this.g, ms = g.st.monster, s = g.s, f = g.field;
+    const lm = ms.lootMult;
+    const depth = f.depth(m.cell);
+    const n = Math.round((bossGlibber(m.type) + ms.glibberBonus) * lm);
+    s.mats.glibber = (s.mats.glibber || 0) + n;
+    s.monster.kills++;
+    s.monster.bosses++;
+    for (let i = 0; i < 14; i++) this.drops.push({ x: m.x, y: m.y, vx: (rnd() - 0.5) * 160, vy: -90 - rnd() * 110, life: 1 + rnd() * 0.6 });
+    const loot: string[] = [`+${n} Glibber`];
+    if (s.oreRate > 0) {
+      const v = s.oreRate * BOSS_ORE_SEC * lm;
+      g.addOre(v, m.x, m.y, true);
+      loot.push(`+${fmt(v)} Erz`);
+      g.float(m.x, m.y - 34, '+' + fmt(v) + ' Erz', '#ffd166', 10);
+    }
+    s.packs += 1; g.emitPack(); loot.push('1 Pack');
+    s.gamble.keys = (s.gamble.keys || 0) + 1; loot.push('1 Tresor-Schlüssel');
+    if (g.zoo.feedable()) { g.zoo.addFood(3, m.x, m.y); loot.push('3 Tierfutter'); }
+    if (depth >= ZOO_DEPTH) { g.zoo.spawnCage(m.x, m.y - 4, depth, true); loot.push('ein goldener Käfig'); }
+    g.float(m.x, m.y - 22, `+${n} Glibber`, '#9af07a', 10);
+    g.confetti(m.x, m.y, 70);
+    g.sparkle(m.x, m.y, 30);
+    g.ring(m.x, m.y, '#ffd166', 50);
+    g.ring(m.x, m.y, '#ffffff', 80);
+    g.boom(m.x, m.y, 30, 1);
+    g.shake = Math.max(g.shake, 7);
+    if (by) by.party = 2.5;
+    for (const k of g.krumel) if (k.mode === 'work' && Math.abs(k.x - m.x) < BLOCK * 8 && Math.abs(k.y - m.y) < BLOCK * 8) k.party = 2;
+    g.banner = { text: `BOSS BESIEGT: ${BOSS_NAME[m.type.id] || m.type.name}!`, sub: loot.join(' · '), life: 5, color: '#ffd166' };
+    sfx('legendary');
+  }
+
+  // ---------------- Runde 6: Nester ----------------
+  /** Neues Feld: Nester auf Höhlenböden (offene Zelle mit festem Block darunter). */
+  private seedNests(f: Field) {
+    const depth = f.depth0 + f.rows / 2;
+    const want0 = nestsPerField(depth);
+    let want = Math.floor(want0) + (rnd() < want0 - Math.floor(want0) ? 1 : 0);
+    if (!want) return;
+    const cand: number[] = [];
+    for (let i = 0; i < f.hp.length; i++) {
+      if (!f.isOpen(i) || f.y(i) < 3 || f.depth(i) < NEST_DEPTH) continue;
+      const below = f.at(f.x(i), f.y(i) + 1);
+      if (below < 0 || f.isOpen(below) || f.special[i] === 'tree') continue;
+      cand.push(i);
+    }
+    while (want-- > 0 && cand.length) {
+      const i = cand.splice(Math.floor(rnd() * cand.length), 1)[0];
+      if (this.nests.some(n => Math.abs(f.x(n.cell) - f.x(i)) + Math.abs(f.y(n.cell) - f.y(i)) < 6)) continue;
+      const [x, y] = f.center(i);
+      const hp = this.baseHp() * NEST_HP * (1 + f.depth(i) / 120);
+      const eggs = NEST_EGGS[0] + Math.floor(rnd() * (NEST_EGGS[1] - NEST_EGGS[0] + 1));
+      this.nests.push({ cell: i, x, y: y + BLOCK / 2 - 1, hp, maxHp: hp, eggs, next: 6, active: false, hurt: 0, dying: -1, t: rnd() * 5 });
+    }
+  }
+
+  private updateNests(dt: number) {
+    if (!this.nests.length) return;
+    const g = this.g, f = g.field;
+    for (const n of this.nests) {
+      n.t += dt;
+      n.hurt = Math.max(0, n.hurt - dt * 3);
+      if (n.dying >= 0) { n.dying += dt; continue; }
+      if (!n.active) {
+        // wacht auf, sobald ein Krümel in der Nähe gräbt
+        for (const k of g.krumel) {
+          if (k.mode !== 'work' || k.y < 0) continue;
+          if (Math.abs(k.x - n.x) < BLOCK * 6 && Math.abs(k.y - n.y) < BLOCK * 5) { n.active = true; break; }
+        }
+        if (!n.active) continue;
+        g.float(n.x, n.y - 14, 'Ein Monster-Nest!', '#ffb09a', 8);
+        g.ring(n.x, n.y - 4, '#ffb09a', 20);
+        if (!g.s.monster.nests && !this.nests.some(o => o !== n && o.active)) g.rewards.toast({ text: 'Ein Monster-Nest in der Höhle!', sub: 'Daraus schlüpfen ein paar Monster. Jäger oder Klicks zerstören es: Glibber und Erz als Beute.', life: 7, color: '#ffb09a', icon: 'monster' });
+        if (g.onScreen(n.x, n.y)) sfx('heartbeat', 1.1);
+      }
+      n.next -= dt;
+      if (n.next > 0) continue;
+      const depth = f.depth(n.cell);
+      if (this.list.length >= maxMonsters(depth) + 1) { n.next = 5; continue; }
+      const types = monstersAt(depth);
+      if (!types.length) { n.next = 10; continue; }
+      n.eggs--;
+      n.next = NEST_EVERY[0] + rnd() * (NEST_EVERY[1] - NEST_EVERY[0]);
+      n.hurt = 0.5;
+      // das letzte Ei ist manchmal ein Boss
+      const boss = n.eggs <= 0 && depth >= BOSS_DEPTH && !this.bossHere && rnd() < 0.25;
+      this.spawn(types[Math.floor(rnd() * types.length)], n.cell, boss, true);
+      if (n.eggs <= 0) {
+        // leer geschlüpft: zerfällt von selbst, ein bisschen Glibber bleibt liegen
+        n.dying = 0;
+        const gl = Math.max(1, Math.round(NEST_GLIBBER / 3));
+        g.s.mats.glibber = (g.s.mats.glibber || 0) + gl;
+        g.float(n.x, n.y - 14, `leeres Nest · +${gl} Glibber`, '#9af07a', 7);
+        g.chips(n.x, n.y, '#8a6a4a', 10);
+      }
+    }
+    this.nests = this.nests.filter(n => n.dying < 1);
+  }
+
+  private damageNest(n: Nest, dmg: number, by: Krumel | null) {
+    if (n.dying >= 0) return;
+    const g = this.g;
+    n.hp -= dmg;
+    n.hurt = 1;
+    g.chips(n.x, n.y - 3, '#8a6a4a', 3);
+    if (n.hp > 0) return;
+    // Nest zerstört: volle Beute
+    const ms = g.st.monster, s = g.s;
+    n.dying = 0;
+    s.monster.nests++;
+    const gl = Math.round((NEST_GLIBBER + ms.glibberBonus) * ms.lootMult);
+    s.mats.glibber = (s.mats.glibber || 0) + gl;
+    for (let i = 0; i < 9; i++) this.drops.push({ x: n.x, y: n.y - 4, vx: (rnd() - 0.5) * 110, vy: -80 - rnd() * 80, life: 0.9 + rnd() * 0.5 });
+    let sub = `+${gl} Glibber`;
+    if (s.oreRate > 0) {
+      const v = s.oreRate * NEST_ORE_SEC * ms.lootMult;
+      g.addOre(v, n.x, n.y, true);
+      sub += ` · +${fmt(v)} Erz`;
+    }
+    if (g.zoo.feedable()) { g.zoo.addFood(2, n.x, n.y); sub += ' · 2 Tierfutter'; }
+    g.float(n.x, n.y - 16, 'NEST ZERSTÖRT!', '#ffd166', 9);
+    g.float(n.x, n.y - 26, sub, '#9af07a', 7);
+    g.confetti(n.x, n.y, 30);
+    g.ring(n.x, n.y, '#9af07a', 30);
+    g.shake = Math.max(g.shake, 3);
+    if (by) by.party = 1.6;
+    if (s.monster.nests === 1) g.banner = { text: 'Erstes Nest zerstört!', sub, life: 4, color: '#9af07a' };
+    if (g.onScreen(n.x, n.y)) sfx('win', 0.9);
+  }
+
+  // ---------------- Runde 6: Fallen ----------------
+  /** Krümel stellen Klebefallen auf (Holz + Glibber), vor Monster und Nester; Monster, die drüberlaufen, kleben fest. */
+  private updateTraps(dt: number) {
+    const g = this.g, f = g.field, ms = g.st.monster, s = g.s;
+    for (const tr of this.traps) { tr.t += dt; tr.cd = Math.max(0, tr.cd - dt); tr.snap = Math.max(0, tr.snap - dt); }
+    // zuschnappen
+    if (this.traps.length) {
+      for (const m of this.list) {
+        if (m.rise > 0 || m.dying >= 0 || m.burrow >= 0 || m.stun > 0) continue;
+        const flyHigh = m.type.fly && !m.boss;
+        for (const tr of this.traps) {
+          if (tr.uses <= 0 || tr.cd > 0 || flyHigh && rnd() < 0.5) continue;
+          if (Math.abs(m.x - tr.x) > 5 || Math.abs(m.y - tr.y) > 6) continue;
+          tr.uses--;
+          tr.snap = 0.6;
+          tr.cd = ms.trapStun + 1.5;
+          m.stun = ms.trapStun * (m.boss ? 0.5 : 1);
+          s.monster.trapped++;
+          g.float(m.x, m.y - 14, ['Klebt!', 'Pitsch!', 'Erwischt!'][Math.floor(rnd() * 3)], '#9af07a', 8);
+          g.chips(tr.x, tr.y, '#9af07a', 8);
+          g.ring(tr.x, tr.y, '#9af07a', 14);
+          if (s.monster.trapped === 1) g.banner = { text: 'Die erste Falle hat zugeschnappt!', sub: 'Monster kleben fest und verlieren Leben', life: 3.5, color: '#9af07a' };
+          if (g.onScreen(tr.x, tr.y)) sfx('click', 0.7);
+          this.damage(m, m.maxHp * ms.trapDmg * (m.boss ? 0.2 : 1), null);
+          break;
+        }
+      }
+      this.traps = this.traps.filter(tr => tr.uses > 0 || tr.snap > 0);
+    }
+    // aufstellen
+    this.trapT -= dt;
+    if (this.trapT > 0) return;
+    this.trapT = 5 + rnd() * 4;
+    if (this.traps.length >= ms.trapMax || f.appear < 1) return;
+    if ((s.mats.holz || 0) < TRAP_COST.holz || (s.mats.glibber || 0) < TRAP_COST.glibber) return;
+    const spots: number[] = [];
+    for (const m of this.awake()) if (m.rise <= 0) spots.push(m.cell);
+    for (const n of this.nests) if (n.active && n.dying < 0) spots.push(n.cell);
+    if (!spots.length) return;
+    const c0 = spots[Math.floor(rnd() * spots.length)];
+    const x0 = f.x(c0), y0 = f.y(c0);
+    const cand: number[] = [];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy);
+      if (d < 2 || d > 4) continue;
+      const i = f.at(x0 + dx, y0 + dy);
+      if (i < 0 || !walkable(f, i) || this.traps.some(t => t.cell === i)) continue;
+      cand.push(i);
+    }
+    if (!cand.length) return;
+    const cell = cand[Math.floor(rnd() * cand.length)];
+    const [x, y] = f.center(cell);
+    // ein Krümel in der Nähe baut sie
+    let builder: Krumel | null = null, bd = BLOCK * 12;
+    for (const k of g.krumel) {
+      if (k.mode !== 'work' || k.y < 0) continue;
+      const d = Math.hypot(k.x - x, k.y - y);
+      if (d < bd) { bd = d; builder = k; }
+    }
+    if (!builder) return;
+    s.mats.holz -= TRAP_COST.holz;
+    s.mats.glibber -= TRAP_COST.glibber;
+    this.traps.push({ cell, x, y: y + BLOCK / 2 - 2, uses: TRAP_USES, cd: 0, snap: 0, t: 0 });
+    builder.party = 0.8;
+    g.float(builder.x, builder.y - 12, 'Falle gestellt!', '#e0c090', 6);
+    g.chips(x, y + 4, '#a0703a', 6);
+    if (g.onScreen(x, y)) wsfx('pip', 1.2);
+  }
+
+  /** Helfer-Igel (Tiergarten): pikst das wache Monster, das (x, y) am nächsten ist. Zurück: wo, oder null. */
+  poke(x: number, y: number): [number, number] | null {
+    let best: Monster | null = null, bd = Infinity;
+    for (const m of this.awake()) { const d = Math.hypot(m.x - x, m.y - y); if (m.rise <= 0 && d < bd) { bd = d; best = m; } }
+    if (!best) return null;
+    this.damage(best, best.maxHp * (best.boss ? 0.03 : 0.2), null);
+    best.stun = Math.max(best.stun, 1);
+    this.g.ring(best.x, best.y, '#ffd8b0', 12);
+    return [best.x, best.y];
   }
 
   /** Strafe für die Wegsuche: Blöcke nahe einem wachen Monster meiden die Krümel. */
@@ -587,7 +838,9 @@ export class Monsters {
   // ---------------- Zeichnen im Feld ----------------
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g;
-    for (const m of this.list) if (g.inView(m.x, m.y, 20)) this.drawMonster(ctx, m);
+    for (const n of this.nests) if (g.inView(n.x, n.y, 20)) this.drawNest(ctx, n);
+    for (const tr of this.traps) if (g.inView(tr.x, tr.y, 12)) this.drawTrap(ctx, tr);
+    for (const m of this.list) if (g.inView(m.x, m.y, m.boss ? 40 : 20)) this.drawMonster(ctx, m);
     const item = hasSheet('item_glibber');
     for (const d of this.drops) {
       if (item) { drawSprite(ctx, 'item_glibber', 'glibber', 0, d.x, d.y); continue; }
@@ -608,7 +861,91 @@ export class Monsters {
     }
   }
 
+  /** Nest: Zweige, Glibber und Eier (Sprite monster_nest, sonst Platzhalter). (x, y) = Boden. */
+  private drawNest(ctx: CanvasRenderingContext2D, n: Nest) {
+    const t = this.g.time + n.t;
+    const alpha = n.dying >= 0 ? Math.max(0, 1 - n.dying) : 1;
+    const x = Math.round(n.x + (n.hurt > 0.5 ? Math.sin(t * 50) : 0)), y = Math.round(n.y);
+    if (n.active && n.dying < 0) glow(ctx, x, y - 4, 16 + Math.sin(t * 3) * 2, '255,140,120', 0.3, 'soft');
+    if (hasSheet('monster_nest')) {
+      const anim = n.dying >= 0 && hasAnim('monster_nest', 'empty') ? 'empty' : n.hurt > 0.5 && hasAnim('monster_nest', 'hurt') ? 'hurt' : 'idle';
+      drawSprite(ctx, 'monster_nest', anim, t, x, y - 8, { alpha });
+    } else {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const r = (xx: number, yy: number, w: number, h: number, c: string) => { ctx.fillStyle = n.hurt > 0.7 ? '#ffffff' : c; ctx.fillRect(Math.round(xx), Math.round(yy), w, h); };
+      r(x - 9, y - 4, 18, 4, '#6a4a2a');
+      r(x - 10, y - 5, 3, 2, '#8a6a3a'); r(x + 7, y - 5, 3, 2, '#8a6a3a'); r(x - 5, y - 6, 10, 2, '#7a5a32');
+      r(x - 8, y - 2, 16, 1, '#4a3420');
+      r(x - 6, y - 5, 12, 1, '#7ae07a');
+      const eggs = n.dying >= 0 ? 0 : Math.min(3, n.eggs);
+      for (let e = 0; e < eggs; e++) {
+        const ex = x - 5 + e * 4, wob = n.next < 4 ? Math.round(Math.sin(t * 20 + e)) : 0;
+        r(ex + wob, y - 9, 3, 4, '#f0e6c8'); r(ex + wob, y - 10, 2, 1, '#f0e6c8'); r(ex + 1 + wob, y - 8, 1, 1, '#c8a0e0');
+      }
+      ctx.restore();
+    }
+    if (n.hp < n.maxHp && n.dying < 0) {
+      ctx.fillStyle = 'rgba(20,10,30,0.8)';
+      ctx.fillRect(x - 9, y - 16, 18, 3);
+      ctx.fillStyle = '#ffb09a';
+      ctx.fillRect(x - 8, y - 15, Math.max(1, Math.round(16 * n.hp / n.maxHp)), 1);
+    }
+  }
+
+  /** Klebefalle: Holzrahmen mit Glibber (Sprite trap, sonst Platzhalter). (x, y) = Boden. */
+  private drawTrap(ctx: CanvasRenderingContext2D, tr: Trap) {
+    const t = this.g.time + tr.t, x = Math.round(tr.x), y = Math.round(tr.y);
+    if (hasSheet('trap')) { drawSprite(ctx, 'trap', tr.snap > 0 && hasAnim('trap', 'snap') ? 'snap' : 'set', tr.snap > 0 ? 0.6 - tr.snap : t, x, y - 6); return; }
+    const r = (xx: number, yy: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(xx, yy, w, h); };
+    const shut = tr.snap > 0 ? 2 : 0;
+    r(x - 6, y - 1, 12, 2, '#8a5a2a');
+    r(x - 6, y - 5 + shut, 1, 5 - shut, '#a0703a'); r(x + 5, y - 5 + shut, 1, 5 - shut, '#a0703a');
+    r(x - 5, y - 2, 10, 1, Math.sin(t * 4) > 0.6 ? '#c8ffb0' : '#7ae07a');
+    r(x - 3, y - 3, 6, 1, '#9af07a');
+    for (let u = 0; u < tr.uses; u++) r(x - 3 + u * 3, y + 2, 2, 1, '#e0c090');
+  }
+
   private drawMonster(ctx: CanvasRenderingContext2D, m: Monster) {
+    if (m.boss) {
+      // Boss: doppelt so groß, mit Krone und Namen
+      const fy = m.y + 6;
+      glow(ctx, m.x, fy - 12, 30 + Math.sin(m.t * 3) * 3, '255,209,102', 0.3, 'soft');
+      ctx.save();
+      ctx.translate(m.x, fy);
+      ctx.scale(2, 2);
+      ctx.translate(-m.x, -fy);
+      this.drawMonsterBody(ctx, m);
+      ctx.restore();
+      const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
+      const x = Math.round(m.x), top = Math.round(fy - 30 + (m.rise > 0 ? m.rise * 10 : 0) + (m.burrow >= 0 ? m.burrow * 8 : 0));
+      if (hasSheet('boss_crown')) drawSprite(ctx, 'boss_crown', 'idle', m.t, x, top - 3, { alpha });
+      else {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(x - 5, top - 2, 10, 3);
+        ctx.fillRect(x - 5, top - 5, 2, 3); ctx.fillRect(x - 1, top - 6, 2, 4); ctx.fillRect(x + 3, top - 5, 2, 3);
+        ctx.fillStyle = Math.sin(m.t * 4) > 0 ? '#ff5a9a' : '#ffffff';
+        ctx.fillRect(x - 1, top - 1, 2, 1);
+        ctx.globalAlpha = 1;
+      }
+      if (m.dying < 0 && m.burrow < 0) {
+        ctx.fillStyle = 'rgba(20,10,30,0.85)';
+        ctx.fillRect(x - 15, top - 11, 30, 4);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(x - 14, top - 10, Math.max(1, Math.round(28 * m.hp / m.maxHp)), 2);
+        ctx.font = '6px Silkscreen, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe9a0';
+        ctx.fillText(BOSS_NAME[m.type.id] || m.type.name, x, top - 13);
+        ctx.textAlign = 'left';
+      }
+      return;
+    }
+    this.drawMonsterBody(ctx, m);
+  }
+
+  private drawMonsterBody(ctx: CanvasRenderingContext2D, m: Monster) {
     const t = m.t, id = m.type.id, [c0, c1, c2] = m.type.col;
     const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
     const sink = m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? m.rise * 10 : 0;
@@ -687,13 +1024,13 @@ export class Monsters {
       ctx.restore();
     }
     // Lebensbalken nach dem ersten Treffer, Ausrufezeichen beim Verfolgen
-    if (m.hp < m.maxHp && m.dying < 0) {
+    if (m.hp < m.maxHp && m.dying < 0 && !m.boss) {
       ctx.fillStyle = 'rgba(20,10,30,0.8)';
       ctx.fillRect(x - 7, y - 18, 14, 3);
       ctx.fillStyle = '#9af07a';
       ctx.fillRect(x - 6, y - 17, Math.max(1, Math.round(12 * m.hp / m.maxHp)), 1);
     }
-    if (m.chasing && m.dying < 0 && m.burrow < 0 && Math.floor(m.t * 3) % 2 === 0) {
+    if (m.chasing && !m.boss && m.dying < 0 && m.burrow < 0 && Math.floor(m.t * 3) % 2 === 0) {
       ctx.fillStyle = '#ff7a7a';
       ctx.fillRect(x - 1, y - 24, 2, 4);
       ctx.fillRect(x - 1, y - 19, 2, 1);
