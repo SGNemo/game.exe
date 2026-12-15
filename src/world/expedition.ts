@@ -306,7 +306,7 @@ export class Expedition {
       if (!f.isAlive(c)) continue;
       const [x, y] = f.center(c);
       if (!g.inView(x, y, BLOCK)) continue;
-      const p = 0.5 + 0.5 * Math.sin(t * 5 + c);
+      const p = 0.5 + 0.5 * Math.sin(t * 2 + c);
       glow(ctx, x, y, 9 + 3 * p, '120,240,255', 0.35);
       if (hasAnim('expedition', 'cache_ping')) {
         drawSprite(ctx, 'expedition', 'cache_ping', t + c * 0.1, x, y);
