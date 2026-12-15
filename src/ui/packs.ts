@@ -4,6 +4,7 @@
 // -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
 import { numHtml } from './coinart';
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
+import { backTint } from '../data/cosmetics';
 import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
 import {
@@ -379,7 +380,7 @@ export function openPackMenu(game: Game) {
       </div>
     </div>
     <h3>Kartenalbum (${owned} von ${CARDS.length})</h3>
-    <p>Jede Karte sammelt Kopien: Level 1, 2, 3, 4, 5, 6 … bei 1, 3, 5, 10, 25, 50 … Kopien. Volle Reihen sind Sets: hat jede Karte der Reihe mindestens Level X, gibt das Set Stufe X als Bonus.</p>
+    <p>Kopien heben das Level (1, 3, 5, 10, 25, 50 …). Set = ganze Reihe mindestens Level X, gibt Bonus-Stufe X.</p>
     ${isUnlocked(s, 'fusion') ? fusionPanel(s) : ''}
     <div id="album"></div>`);
   p.querySelector('.pkimg')!.appendChild(animatedPack('', 3));
@@ -638,7 +639,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     if (hasSheet('card_back')) {
       const cb = wrap.querySelector<HTMLElement>('.cardback')!;
       cb.classList.add('sprite');
-      cb.appendChild(spriteCanvas('card_back', 'back', u));
+      cb.appendChild(spriteCanvas('card_back', 'back', u, backTint(game.s.look, i) || undefined)); // Kartenrücken aus dem Gem-Laden
     }
     if (RANK[pl.def.rarity] >= 1 || pl.holo) wrap.classList.add('tease');
     wrap.appendChild(el);

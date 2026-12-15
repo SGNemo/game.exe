@@ -611,6 +611,104 @@ def add_spots(sheets):
     sheets["env_spot"] = sheet(frames, SW, SH, anims)
 
 
+# ------------------------------------------------------------------ Förderturm über dem Schacht
+FTW, FTH = 112, 84
+FTG = FTH - 1
+FTC = 56
+
+
+def beam(img, x0, y0, x1, y1, c, c2=None):
+    """Balken (2 px breit) von (x0,y0) nach (x1,y1); c2 = zweite, dunklere Spur."""
+    n = max(abs(x1 - x0), abs(y1 - y0)) or 1
+    for i in range(n + 1):
+        x = round(x0 + (x1 - x0) * i / n); y = round(y0 + (y1 - y0) * i / n)
+        px(img, x, y, c); px(img, x + 1, y, c2 or c)
+
+
+def sheave(img, cx, cy, r, f, rim="metal", spoke="metal_lo", hub="metal_hi"):
+    for a in range(0, 360, 6):
+        t = math.radians(a)
+        px(img, round(cx + r * math.cos(t)), round(cy + r * math.sin(t)), rim)
+        px(img, round(cx + (r - 1) * math.cos(t)), round(cy + (r - 1) * math.sin(t)), "metal_lo" if a % 24 else rim)
+    for k in range(3):
+        t = math.radians(k * 60 + f * 15)
+        for d in range(-(r - 2), r - 1):
+            px(img, round(cx + d * math.cos(t)), round(cy + d * math.sin(t)), spoke)
+    R(img, cx - 1, cy - 1, cx + 1, cy + 1, hub); px(img, cx, cy, "outline")
+
+
+def shaft_tower(f):
+    """Großer Förderturm: zwei Stützen mit Kreuzstreben, Bühne mit Geländer, Seilscheiben (drehen sich),
+    Dach mit Glocke, Laternen, Schild, Bretterkranz um die Öffnung. Die Öffnung selbst bleibt frei."""
+    img = blank(FTW, FTH)
+    top = FTG - 52           # Querträger unter den Scheiben
+    deck = FTG - 30
+    # Stützen: von den Rändern der Öffnung schräg nach innen
+    for side in (-1, 1):
+        xb, xt = FTC + side * 38, FTC + side * 18
+        beam(img, xb - (1 if side > 0 else 0), FTG, xt, top, "toast", "toast_lo")
+        beam(img, xb - (1 if side > 0 else 0) - side * 3, FTG, xt - side * 3, top, "wood", "wood_lo")
+        # Fußplatte aus Stein
+        R(img, xb - 4, FTG - 2, xb + 3, FTG, "stone"); hline(img, xb - 4, xb + 3, FTG - 2, "stone_hi")
+    # Kreuzstreben zwischen den Stützen (zwei Felder unter der Bühne, eins darüber)
+    def leg_x(side, y):
+        q = (FTG - y) / (FTG - top)
+        return round(FTC + side * (38 - 20 * q))
+    for (ya, yb) in ((FTG - 6, deck + 2), (deck - 2, top + 2)):
+        for side in (-1, 1):
+            beam(img, leg_x(-side, ya), ya, leg_x(side, yb), yb, "wood_lo")
+        if ya < FTG - 10:
+            hline(img, leg_x(-1, ya), leg_x(1, ya), ya, "wood")
+    # Bühne mit Geländer
+    R(img, leg_x(-1, deck) - 6, deck, leg_x(1, deck) + 6, deck + 2, "toast"); hline(img, leg_x(-1, deck) - 6, leg_x(1, deck) + 6, deck, "toast_hi")
+    for x in range(leg_x(-1, deck) - 6, leg_x(1, deck) + 7, 4):
+        vline(img, x, deck - 5, deck - 1, "wood")
+    hline(img, leg_x(-1, deck) - 6, leg_x(1, deck) + 6, deck - 5, "toast")
+    # Kopf: Querträger, zwei Seilscheiben, Dach mit Glocke
+    R(img, FTC - 22, top - 2, FTC + 22, top, "toast"); hline(img, FTC - 22, FTC + 22, top - 2, "toast_hi")
+    sheave(img, FTC - 9, top - 9, 8, f)
+    sheave(img, FTC + 9, top - 9, 8, (f + 2) % 4)
+    for x in range(FTC - 24, FTC + 25):
+        yy = top - 19 - (7 - abs(x - FTC) * 7 // 25)
+        vline(img, x, yy, yy + 3, "roof" if x % 3 else "roof_lo"); px(img, x, yy, "roof_hi")
+        if abs(x - FTC) in (10, 18):
+            vline(img, x, yy + 4, top - 2, "wood")
+    R(img, FTC - 3, top - 31, FTC + 3, top - 27, "wood"); px(img, FTC, top - 32, "gold_hi")
+    bell = [0, 1, 0, -1][f]
+    R(img, FTC - 1 + bell, top - 30, FTC + 1 + bell, top - 28, "gold"); px(img, FTC + bell, top - 27, "gold_lo")
+    # Seile von den Scheiben in den Schacht
+    for x in (FTC - 1, FTC + 1):
+        vline(img, x, top - 9, FTG - 2, "pale_lo")
+    for k, y in enumerate(range(top - 4, FTG - 2, 5)):
+        px(img, FTC - 1, y + (f + k) % 2, "pale")
+    # Schild an der Bühne (Spitzhacke und Krümel)
+    sx = FTC
+    R(img, sx - 9, deck + 4, sx + 9, deck + 11, "toast_hi"); R(img, sx - 8, deck + 5, sx + 8, deck + 10, "khaki_hi")
+    for i in range(5):
+        px(img, sx - 4 + i, deck + 9 - i, "wood"); px(img, sx + 4 - i, deck + 9 - i, "metal_lo")
+    hline(img, sx - 6, sx - 3, deck + 5, "metal"); hline(img, sx + 3, sx + 6, deck + 5, "wood")
+    vline(img, sx - 9, deck + 2, deck + 4, "metal_lo"); vline(img, sx + 9, deck + 2, deck + 4, "metal_lo")
+    # Laternen links und rechts unter der Bühne
+    for side in (-1, 1):
+        lx = leg_x(side, deck) + side * 5
+        vline(img, lx, deck + 3, deck + 4, "metal_lo")
+        R(img, lx - 1, deck + 5, lx + 1, deck + 8, ("lamp", "lamp_hi", "lamp", "lamp_lo")[(f + (side > 0)) % 4])
+        hline(img, lx - 1, lx + 1, deck + 4, "metal"); hline(img, lx - 1, lx + 1, deck + 9, "metal")
+    # Bretterkranz an den Rändern der Öffnung und Lore auf Schienen links
+    for side in (-1, 1):
+        x0 = FTC + side * 40
+        R(img, min(x0, x0 + side * 8), FTG - 1, max(x0, x0 + side * 8), FTG, "toast")
+        hline(img, min(x0, x0 + side * 8), max(x0, x0 + side * 8), FTG - 1, "toast_hi")
+    lx = FTC - 50
+    hline(img, lx - 4, lx + 6, FTG, "metal_lo")
+    R(img, lx - 3, FTG - 6, lx + 5, FTG - 2, "metal_lo"); hline(img, lx - 3, lx + 5, FTG - 6, "metal")
+    for k in range(3):
+        px(img, lx - 2 + k * 3, FTG - 7, ("gold", "teal", "pink")[k]); px(img, lx - 1 + k * 3, FTG - 7, ("gold_hi", "teal_hi", "pink_hi")[k])
+    px(img, lx - 2, FTG - 1, "outline"); px(img, lx + 4, FTG - 1, "outline")
+    outline(img)
+    return img
+
+
 def add_dorf2(sheets):
     add_trees(sheets)
     frames = []
@@ -626,6 +724,7 @@ def add_dorf2(sheets):
         frames.append(img)
     sheets["zoo_bg"] = sheet(frames, ZW, ZH, {"idle": ([0, 1, 2, 3], 2)})
     add_spots(sheets)
+    sheets["env_shaft"] = sheet([shaft_tower(f) for f in range(4)], FTW, FTH, {"tower": ([0, 1, 2, 3], 4)})
 
 
 if __name__ == "__main__":
@@ -633,7 +732,7 @@ if __name__ == "__main__":
     from PIL import Image
     sh = {}
     add_dorf2(sh)
-    for name, scale in (("env_tree", 5), ("friedhof_bg", 5), ("zoo_bg", 4), ("env_spot", 5)):
+    for name, scale in (("env_tree", 5), ("friedhof_bg", 5), ("zoo_bg", 4), ("env_spot", 5), ("env_shaft", 5)):
         img, fw, fh, an = sh[name]
         names = list(an)
         out = Image.new("RGBA", (len(names) * (fw + 2), fh + 2), (70, 80, 110, 255))

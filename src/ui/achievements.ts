@@ -2,11 +2,14 @@
 // Erfolgs-Liste und Laden für Skins, UI-Themes und Titel. Alles hier erzeugt, index.html bleibt unverändert.
 import './achievements.css';
 import { isUnlocked } from '../data/unlocks';
-import { hasSheet, spriteCanvas } from '../assets';
+import { hasSheet, sheets, spriteCanvas } from '../assets';
 import {
   ACH_CATS, ACHIEVEMENTS, achGems, achProgress, checkAchievements, nearest, TIERS, TOTAL_GEMS, type AchCtx, type AchDef,
 } from '../data/achievements';
-import { buyLook, EARN_TITLES, equipLook, owns, SKINS, THEME_BY_ID, THEMES, TITLE_BY_ID, TITLES } from '../data/cosmetics';
+import {
+  BACKS, buyLook, CHEST_COST, CHEST_POOL, CHEST_REFUND, chestLeft, EARN_TITLES, equipLook, GLOWS, LOOK_BY_ID, openChest, owns, SKINS, THEME_BY_ID, THEMES, TITLE_BY_ID, TITLES, TRAILS,
+  type ChestResult,
+} from '../data/cosmetics';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
@@ -74,6 +77,7 @@ export function applyLook() {
   const t = TITLE_BY_ID[s.look.title];
   titleEl.textContent = t ? t.name : '';
   titleEl.style.color = t ? t.color : '';
+  titleEl.classList.toggle('shine', !!t?.shine);
   titleEl.hidden = !t;
   updateBtn();
 }
@@ -245,26 +249,44 @@ function shopBtn(key: string, cost: number, active: boolean): string {
   const s = game.s;
   if (active) return `<button class="on" disabled>Aktiv</button>`;
   if (owns(s, key)) return `<button data-equip="${key}">Anlegen</button>`;
+  if (!isFinite(cost)) return `<button disabled title="Nur aus der Gem-Truhe">Truhe</button>`;
   return `<button data-buy="${key}" ${s.gems < cost ? 'disabled' : ''}>${gemIco()}${cost}</button>`;
 }
 
+let lastChest: ChestResult | null = null;
+
+/** Kleine Farbstreifen als Vorschau (Schweif, Glanz). */
+const stripes = (cols: string[], dots = false) => `<span class="sw${dots ? ' dots' : ''}" style="border-color:var(--line2)">${(cols.length ? cols : ['#8a7aa8']).map(c => `<i style="background:${c}"></i>`).join('')}</span>`;
+const cls = (active: boolean, chest?: boolean) => `item${active ? ' active' : ''}${chest ? ' chest' : ''}`;
+
 function renderShop(body: HTMLElement) {
   const s = game.s;
-  let html = `<p class="achnote">Alles hier ist nur Schmuck: kein Vorteil, nur schöner. Gems gibt es für Erfolge. (Skins sind vorerst eingefärbt, eigene Skin-Grafiken folgen.)</p>`;
+  let html = `<p class="achnote">Nur Schmuck, kein Vorteil. Gems gibt es für Erfolge und Aufgaben.</p>`;
+  // 0.10.x: Gem-Truhe (Glück!) mit Dingen, die es nur hier gibt
+  const left = chestLeft(s);
+  const res = lastChest ? LOOK_BY_ID[lastChest.key] : null;
+  html += `<div class="gemchest"><span class="cimg"></span><div><b>Gem-Truhe</b><small>Zufällig ein Ding, das es nur hier gibt. Doppelt = ${CHEST_REFUND} Gems zurück. Noch ${left} / ${CHEST_POOL.length}.</small>${res ? `<em class="${lastChest!.dupe ? 'dupe' : 'new'}">${lastChest!.dupe ? `Doppelt: ${esc(res.name)} (+${CHEST_REFUND} Gems)` : `Neu: ${esc(res.name)}!`}</em>` : ''}</div>
+    <button id="openchest" ${left === 0 || s.gems < CHEST_COST ? 'disabled' : ''}>${left === 0 ? 'Alles gefunden' : `${gemIco()}${CHEST_COST}`}</button></div>`;
   html += `<h3>Krümel-Skins</h3>
     <label class="skinall"><input type="checkbox" id="skinall" ${s.look.skinAll ? 'checked' : ''}> Skin für alle Krümel-Arten (sonst nur die normalen Krümel)</label>
     <div class="shop">${SKINS.map(x => `<div class="item${s.look.skin === x.id ? ' active' : ''}" data-skin="${x.id}">
       <span class="pv"></span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('skin:' + x.id, x.cost, s.look.skin === x.id)}</div>`).join('')}</div>`;
   html += `<h3>UI-Themes</h3><div class="shop">${THEMES.map(x => {
     const v = { ...THEME_DEFAULTS, ...x.vars };
-    return `<div class="item${s.look.theme === x.id ? ' active' : ''}">
+    return `<div class="${cls(s.look.theme === x.id, x.chest)}">
       <span class="sw" style="background:${v['--bg']};border-color:${v['--line2']}"><i style="background:${v['--panel2']}"></i><i style="background:${v['--neon']}"></i><i style="background:${v['--cyan']}"></i></span>
       <b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('theme:' + x.id, x.cost, s.look.theme === x.id)}</div>`;
   }).join('')}</div>`;
+  html += `<h3>Kugel-Schweife <small>(für normale Kugeln im Nagelbrett)</small></h3><div class="shop">${TRAILS.map(x =>
+    `<div class="${cls(s.look.trail === x.id, x.chest)}">${stripes(x.colors)}<b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('trail:' + x.id, x.cost, s.look.trail === x.id)}</div>`).join('')}</div>`;
+  html += `<h3>Kartenrücken <small>(beim Pack-Öffnen)</small></h3><div class="shop">${BACKS.map(x =>
+    `<div class="${cls(s.look.back === x.id, x.chest)}" data-back="${x.id}"><span class="pv"></span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('back:' + x.id, x.cost, s.look.back === x.id)}</div>`).join('')}</div>`;
+  html += `<h3>Krümel-Glanz <small>(kleine Funken um alle Krümel)</small></h3><div class="shop">${GLOWS.map(x =>
+    `<div class="${cls(s.look.glow === x.id, x.chest)}">${stripes(x.colors, true)}<b>${esc(x.name)}</b><small>${esc(x.desc)}</small>${shopBtn('glow:' + x.id, x.cost, s.look.glow === x.id)}</div>`).join('')}</div>`;
   html += `<h3>Titel <small>(steht neben deinem Level, nochmal klicken legt ihn ab)</small></h3><div class="shop titles">${TITLES.map(x => {
     const key = 'title:' + x.id, active = s.look.title === x.id;
     const b = active ? `<button data-equip="${key}">Ablegen</button>` : shopBtn(key, x.cost, false);
-    return `<div class="item${active ? ' active' : ''}"><b style="color:${x.color}">${esc(x.name)}</b>${b}</div>`;
+    return `<div class="${cls(active, x.chest)}"><b class="${x.shine ? 'shine' : ''}" style="color:${x.color}">${esc(x.name)}</b>${b}</div>`;
   }).join('')}${EARN_TITLES.map(x => {
     // Runde 8: verdiente Titel (nicht kaufbar)
     const key = 'title:' + x.id, active = s.look.title === x.id, own = owns(s, key);
@@ -288,6 +310,22 @@ function renderShop(body: HTMLElement) {
       }, 400);
     }
     el.querySelector('.pv')!.appendChild(cv);
+  });
+  body.querySelectorAll<HTMLElement>('[data-back]').forEach(el => {
+    const b = BACKS.find(x => x.id === el.dataset.back)!;
+    if (hasSheet('card_back')) el.querySelector('.pv')!.appendChild(spriteCanvas('card_back', 'back', 1, b.tints?.[0] ?? (b.tint || undefined)));
+  });
+  const ci = body.querySelector('.gemchest .cimg');
+  if (ci && hasSheet('daily_chest')) ci.appendChild(spriteCanvas('daily_chest', Object.keys(sheets.daily_chest?.animations ?? {})[0] ?? 'idle', 3));
+  body.querySelector<HTMLButtonElement>('#openchest')?.addEventListener('click', () => {
+    const r = openChest(s);
+    if (!r) return;
+    lastChest = r;
+    if (!r.dupe) { equipLook(s, r.key); applyLook(); sfx('legendary'); } else sfx('card');
+    const btnR = body.querySelector('#openchest')!.getBoundingClientRect();
+    if (!r.dupe) try { const [cx, cy] = game.toWorld(btnR.left - game.viewX, btnR.top); game.confetti(cx, cy, 40); } catch { /* egal */ }
+    openAchMenu('shop');
+    tick();
   });
   body.querySelector<HTMLInputElement>('#skinall')!.addEventListener('change', e => {
     s.look.skinAll = (e.target as HTMLInputElement).checked;

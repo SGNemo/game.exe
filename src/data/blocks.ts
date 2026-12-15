@@ -38,15 +38,15 @@ export interface BlockKindDef {
 }
 
 export const BLOCK_KINDS: Record<BlockKind, BlockKindDef> = {
-  zaeh: { id: 'zaeh', name: 'Zäher Brocken', hp: 6, value: 5, reachDiv: 6, minDepth: 6, per100: 1.4, cluster: [2, 5], color: '#8a7a9a',
+  zaeh: { id: 'zaeh', name: 'Zäher Brocken', hp: 6, value: 5, reachDiv: 6, minDepth: 6, per100: 1.4, cluster: [4, 10], color: '#8a7a9a',
     hint: 'dauert lange, gibt viel Erz' },
-  urgestein: { id: 'urgestein', name: 'Urgestein', hp: 30, value: 25, reachDiv: 30, minDepth: 40, per100: 0.35, cluster: [1, 3], color: '#c0a070',
+  urgestein: { id: 'urgestein', name: 'Urgestein', hp: 30, value: 25, reachDiv: 30, minDepth: 40, per100: 0.35, cluster: [2, 5], color: '#c0a070',
     hint: 'uralt und sehr hart: Krümel brauchen ewig, dafür riesige Beute' },
-  eisen: { id: 'eisen', name: 'Eisenfels', hp: 2, value: 4, reachDiv: 2, minDepth: 15, per100: 1.0, cluster: [2, 4], need: 'tool_eisen', color: '#9aa4b4',
+  eisen: { id: 'eisen', name: 'Eisenfels', hp: 2, value: 4, reachDiv: 2, minDepth: 15, per100: 1.0, cluster: [3, 8], need: 'tool_eisen', color: '#9aa4b4',
     hint: 'braucht Stahlspitzen' },
-  panzer: { id: 'panzer', name: 'Kristallpanzer', hp: 2.5, value: 8, reachDiv: 2.5, minDepth: 40, per100: 0.8, cluster: [2, 4], need: 'tool_panzer', color: '#8a7cff',
+  panzer: { id: 'panzer', name: 'Kristallpanzer', hp: 2.5, value: 8, reachDiv: 2.5, minDepth: 40, per100: 0.8, cluster: [3, 8], need: 'tool_panzer', color: '#8a7cff',
     hint: 'braucht einen Diamantbohrer' },
-  glut: { id: 'glut', name: 'Glutkern', hp: 3, value: 12, reachDiv: 3, minDepth: 80, per100: 0.7, cluster: [2, 4], need: 'tool_glut', color: '#ff7a3c',
+  glut: { id: 'glut', name: 'Glutkern', hp: 3, value: 12, reachDiv: 3, minDepth: 80, per100: 0.7, cluster: [3, 8], need: 'tool_glut', color: '#ff7a3c',
     hint: 'braucht einen Kühlmantel' },
   tresor: { id: 'tresor', name: 'Tresor', hp: 1.5, value: 6, reachDiv: 1.5, minDepth: 32, per100: 0.12, cluster: [1, 1], need: 'key', color: '#e0b060',
     hint: 'braucht einen Schlüssel aus dem Glücksautomaten' },
@@ -77,6 +77,7 @@ export function openKinds(upgrades: Record<string, number>, keys: number, toolFe
   return out;
 }
 
+/** Runde 11c (Wunsch der Person): gewöhnliche Block-Arten in größeren Vorkommen, gleiche Menge (weniger, aber größere Nester). */
 /** Erwartete Nest-Anzahl für ein Feld: Zellen × per100 / mittlere Nest-Größe (Tiefe außerhalb des Bereichs zählt halb). */
 export function nestCount(def: BlockKindDef, cells: number, rnd: () => number = Math.random): number {
   const avg = (def.cluster[0] + def.cluster[1]) / 2;

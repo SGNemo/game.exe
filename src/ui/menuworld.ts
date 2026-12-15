@@ -1,0 +1,206 @@
+// Hauptmenü-Hintergrund (Polish nach Runde 11): die echte Spielwelt läuft hinter dem Menü.
+// Mit Spielstand sieht man das eigene Dorf, ohne einen Schau-Spielstand (Mid-Game, siehe tools: npm run menudemo).
+// Gezeichnet wird mit der normalen Spiel-Engine (Game.update/render), also immer mit den aktuellen Sprites, Bauten,
+// Wetter, Biomen und Höhlen. Nur Anzeige: es wird nie gespeichert, Effekt-Töne sind stumm (Musik und Umgebung bleiben).
+import { Game } from '../world/game';
+import { BLOCK, GROUND_Y } from '../world/field';
+import { SKY } from '../world/layout';
+import { DAY_LEN } from '../world/sky';
+import { deserialize, type GameState } from '../state';
+import { hushSfx } from '../sfx';
+import type { WeatherId } from '../data/stories';
+
+type Shot = 'village' | 'krumel' | 'field' | 'board';
+interface Rect { x0: number; y0: number; x1: number; y1: number }
+
+/** Wetter, das im Menü zwischendurch aufzieht (zufällig, damit jedes Öffnen anders aussieht). */
+const MENU_WEATHER: WeatherId[] = ['klar', 'regen', 'schnee', 'nebel', 'sterne', 'sturm', 'klar', 'sterne'];
+/** Reihenfolge der Kamera-Fahrten (Krümel-Nahaufnahmen dazwischen). */
+const SHOTS: Shot[] = ['village', 'krumel', 'field', 'krumel', 'board', 'village', 'krumel', 'field'];
+
+/** Schau-Spielstand für das erste Öffnen ohne eigenes Dorf (eigener Chunk, lädt nur bei Bedarf). */
+async function demoState(): Promise<GameState | null> {
+  try {
+    const m = await import('../data/menudemo.json');
+    const s = deserialize(JSON.stringify(m.default ?? m));
+    if (s) s.lastSave = Date.now();
+    return s;
+  } catch { return null; }
+}
+
+export class MenuWorld {
+  readonly root = document.createElement('div');
+  private cv = document.createElement('canvas');
+  private dark = document.createElement('canvas');
+  private light = document.createElement('canvas');
+  private fxCv = document.createElement('canvas');
+  private ctx = this.cv.getContext('2d')!;
+  private fx = this.fxCv.getContext('2d')!;
+  private g: Game;
+  /** Breite des Menüs links in CSS-Pixeln: die Kamera zeigt die Welt im freien Teil rechts daneben. */
+  private menuW = 0;
+  private shotI = 0;
+  private shotT = 0;
+  private shot: Shot = 'village';
+  private cam = { x: 0, y: 0, z: 1 };
+  private camSet = false;
+  private eventT = 25;
+  private t = 0;
+  private names = new Set<string>();
+  private shotLen = 13;
+  private focusX = 0;
+  private focusY = 0;
+
+  private constructor(s: GameState, own: boolean) {
+    this.root.className = 'mm-world';
+    for (const c of [this.cv, this.dark, this.light, this.fxCv]) this.root.appendChild(c);
+    this.dark.className = 'mm-dark';
+    this.light.className = 'mm-light';
+    this.fxCv.className = 'mm-fx';
+    this.g = new Game(s);
+    const g = this.g;
+    g.idleDelay = 0; // Kino-Modus macht hier die Menü-Kamera
+    g.layers.dark = this.dark;
+    g.layers.light = this.light;
+    g.layers.fx = this.fx;
+    // Tageszeit zufällig (eigenes Dorf: wie es gerade ist, plus etwas Zufall), damit jedes Öffnen anders aussieht
+    g.time = Math.random() * DAY_LEN * (own ? 0.5 : 1);
+    if (Math.random() < 0.5) g.weather.set(MENU_WEATHER[Math.floor(Math.random() * MENU_WEATHER.length)], true);
+    this.shotI = Math.floor(Math.random() * 2) * 2; // mal im Dorf, mal im Feld anfangen
+    this.shot = SHOTS[this.shotI];
+    this.shotT = 12;
+  }
+
+  /** Baut die Welt aus dem eigenen Spielstand (Kopie!) oder dem Schau-Spielstand. null = ging nicht (altes Bild bleibt). */
+  static async create(own: GameState | null): Promise<MenuWorld | null> {
+    const s = own ?? await demoState();
+    if (!s) return null;
+    try {
+      const w = new MenuWorld(s, !!own);
+      // ein paar Sekunden vorlaufen lassen: Krümel sind unterwegs, Kugeln rollen schon
+      hushSfx(true);
+      try { for (let i = 0; i < 90; i++) w.g.update(1 / 30); } finally { hushSfx(false); }
+      w.aim();
+      return w;
+    } catch (e) {
+      console.warn('Hauptmenü: Spielwelt konnte nicht starten', e);
+      hushSfx(false);
+      return null;
+    }
+  }
+
+  fit(menuW: number) {
+    this.menuW = menuW;
+    const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
+    for (const c of [this.cv, this.fxCv]) { c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr); }
+    for (const x of [this.ctx, this.fx]) { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.imageSmoothingEnabled = false; }
+    this.g.setView(w, h);
+  }
+
+  update(dt: number) {
+    const g = this.g;
+    this.t += dt;
+    hushSfx(true);
+    try {
+      g.markActive(); // im Menü schaut man zu: Krümel arbeiten normal (kein Trödeln)
+      const steps = Math.min(4, Math.ceil(dt * 60 - 0.01));
+      for (let i = 0; i < steps; i++) g.update(dt / steps);
+      this.events(dt);
+      // Schwebe-Zahlen (Krit, Combo …) sind im Menü nur Unruhe: weg damit, nur der Krümel-Name bleibt
+      if (g.floaters.length) g.floaters = g.floaters.filter(f => this.names.has(f.text));
+    } finally { hushSfx(false); }
+    this.director(dt);
+  }
+
+  render() {
+    hushSfx(true);
+    try { this.g.render(this.ctx); } finally { hushSfx(false); }
+  }
+
+  /** Kleine Zufalls-Ereignisse, damit immer etwas passiert: Wetter zieht auf, Kugeln fallen, Funkenregen. */
+  private events(dt: number) {
+    const g = this.g;
+    if ((this.eventT -= dt) > 0) return;
+    this.eventT = 25 + Math.random() * 30;
+    const r = Math.random();
+    if (r < 0.4) g.weather.set(MENU_WEATHER[Math.floor(Math.random() * MENU_WEATHER.length)], true);
+    else if (r < 0.7) g.dropAll();
+    else if (r < 0.85) { const k = this.pickKrumel(); if (k) g.confetti(k.x, k.y - 8, 40); }
+    else g.stories.begin();
+  }
+
+  /** Merkt sich, wo gerade gegraben wird (für die Feld-Einstellung). */
+  private aim() {
+    const k = this.pickKrumel(), f = this.g.field;
+    this.focusX = k ? k.x : f.left + f.width / 2;
+    this.focusY = k ? k.y : f.height / 2;
+  }
+
+  private pickKrumel() {
+    const ks = this.g.krumel.filter(k => k.mode !== 'dead' && k.mode !== 'sleep');
+    return ks.length ? ks[Math.floor(Math.random() * ks.length)] : this.g.krumel[0];
+  }
+
+  /** Rechteck der Welt, das eine Einstellung zeigen soll. */
+  private rectFor(shot: Shot): Rect | null {
+    const g = this.g, f = g.field;
+    const aspect = g.viewH / Math.max(1, g.viewW - this.menuW);
+    const p = 1 - Math.max(0, this.shotT) / this.shotLen; // Fortschritt der Einstellung 0..1
+    if (shot === 'village') {
+      // Dorf nah genug, dass man die Häuser erkennt; bei großen Dörfern langsam von links nach rechts fahren
+      const half = Math.max(170, g.villageHalf), hw = Math.min(half, 11 * BLOCK);
+      const cx = half > hw ? (-half + hw) + (2 * (half - hw)) * (this.shotI % 2 ? 1 - p : p) : 0;
+      const y1 = GROUND_Y + 5 * BLOCK, h = Math.max(2 * hw * aspect, SKY * 0.6);
+      return { x0: cx - hw, x1: cx + hw, y0: y1 - h, y1 };
+    }
+    if (shot === 'field') {
+      const hw = Math.min(f.width / 2 + 12, 17 * BLOCK);
+      const cx = Math.max(f.left + hw - 12, Math.min(f.left + f.width - hw + 12, this.focusX));
+      const cy = Math.max(GROUND_Y + hw * aspect - 30, this.focusY);
+      return { x0: cx - hw, x1: cx + hw, y0: cy - hw * aspect, y1: cy + hw * aspect };
+    }
+    if (shot === 'board') return { x0: g.boardLeft - 10, x1: g.boardRight + 10, y0: g.boardTop - 50, y1: g.boardBottom() + 30 };
+    const k = g.follow;
+    if (!k) return null;
+    const hw = 9 * BLOCK;
+    return { x0: k.x - hw, x1: k.x + hw, y0: k.y - hw * aspect, y1: k.y + hw * aspect };
+  }
+
+  /** Langsame Kamerafahrten zwischen Dorf, Feld, Nagelbrett und einzelnen Krümeln. */
+  private director(dt: number) {
+    const g = this.g;
+    this.shotT -= dt;
+    if (this.shotT <= 0 || (this.shot === 'krumel' && (!g.follow || !g.krumel.includes(g.follow)))) {
+      this.shotI = (this.shotI + 1) % SHOTS.length;
+      this.shot = SHOTS[this.shotI];
+      this.shotT = this.shotLen = this.shot === 'krumel' ? 9 : 14;
+      g.follow = null;
+      this.names.clear();
+      // Feld: dort hinschauen, wo gerade gegraben wird (große Felder nicht ganz zeigen, sonst ist alles winzig)
+      this.aim();
+      if (this.shot === 'krumel') {
+        const k = this.pickKrumel();
+        if (k) { g.follow = k; const n = g.nameOf(k); this.names.add(n); g.float(k.x, k.y - 16, n, '#ffffff', 7); }
+        else { this.shot = 'village'; }
+      }
+      if (this.shot === 'board' && g.s.store.n > 0) g.dropAll();
+    }
+    const r = this.rectFor(this.shot) ?? this.rectFor('village')!;
+    // freie Fläche rechts vom Menü (auf schmalen Bildschirmen das ganze Bild)
+    const W = g.viewW, H = g.viewH;
+    const free = W - this.menuW > W * 0.45 ? W - this.menuW : W;
+    const z = Math.max(0.6, Math.min(free / (r.x1 - r.x0), H / (r.y1 - r.y0)));
+    const sway = Math.sin(this.t * 0.13) * 6;
+    const tx = (r.x0 + r.x1) / 2 + sway, ty = (r.y0 + r.y1) / 2;
+    if (!this.camSet) { this.cam = { x: tx, y: ty, z }; this.camSet = true; }
+    const k = Math.min(1, dt * (this.shot === 'krumel' ? 0.9 : 0.45));
+    this.cam.x += (tx - this.cam.x) * k;
+    this.cam.y += (ty - this.cam.y) * k;
+    this.cam.z += (z - this.cam.z) * k * 0.8;
+    // Bildmitte des freien Bereichs auf das Ziel legen
+    const offX = (W - free) / 2;
+    g.zoom = this.cam.z;
+    g.camX = this.cam.x - offX / this.cam.z;
+    g.camY = this.cam.y;
+  }
+}

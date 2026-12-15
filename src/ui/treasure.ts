@@ -18,8 +18,7 @@ export function openTreasureMenu(game: Game) {
   const found = RELICS.filter(r => s.relics[r.id]).length;
   const p = openModal(`
     <h2>Fundstücke</h2>
-    <p>Im Feld sind Fundstücke vergraben. Jedes kann mehrfach gefunden werden und steigt dann im Level (1, 3, 5, 10, 25 … Funde).
-    Je seltener, desto stärker. Gefunden: ${found} von ${RELICS.length}.</p>
+    <p>Fundstücke im Feld steigen mit jedem Fund im Level (1, 3, 5, 10, 25 …). Gefunden: ${found} von ${RELICS.length}.</p>
     <div class="cards" id="relics"></div>
     <div class="row" style="margin-top:12px"><button id="to-ultra">Zum Ultra-Laden (${s.ultra} Ultra-Punkte)</button></div>`);
   p.querySelector('#to-ultra')!.addEventListener('click', () => openUltraMenu(game));

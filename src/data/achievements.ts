@@ -2,6 +2,7 @@
 // Gems kauft man im Gem-Laden: Krümel-Skins, UI-Themes und Titel (data/cosmetics.ts).
 // Ein Erfolg = eine Kennzahl aus dem Spielstand + ein Ziel. Stufen-Reihen (I, II, III ...) erzeugt series().
 import { oreTxt } from '../coins';
+import { wardensBeaten } from './monsters';
 import type { GameState } from '../state';
 import { CARDS } from './cards';
 import { SETS, setOwned } from './sets';
@@ -31,13 +32,13 @@ export const ACH_CATS: { id: AchCat; name: string; icon: string; color: string }
   { id: 'geheim', name: 'Geheim', icon: 'special', color: '#e8f0ff' },
 ];
 
-/** Stufen: Farbe und Gems. Höhere Stufe = größerer Freischalt-Moment. */
+/** Stufen: Farbe und Gems. Höhere Stufe = größerer Freischalt-Moment. 0.10.x: etwas weniger Gems (vorher 5/10/20/40/75), der Laden war zu schnell leer. */
 export const TIERS = [
-  { name: 'Bronze', color: '#d08a50', gems: 5 },
-  { name: 'Silber', color: '#c8d4e0', gems: 10 },
-  { name: 'Gold', color: '#ffd04d', gems: 20 },
-  { name: 'Platin', color: '#7af0e0', gems: 40 },
-  { name: 'Diamant', color: '#b8a0ff', gems: 75 },
+  { name: 'Bronze', color: '#d08a50', gems: 4 },
+  { name: 'Silber', color: '#c8d4e0', gems: 8 },
+  { name: 'Gold', color: '#ffd04d', gems: 15 },
+  { name: 'Platin', color: '#7af0e0', gems: 30 },
+  { name: 'Diamant', color: '#b8a0ff', gems: 60 },
 ] as const;
 export type Tier = 0 | 1 | 2 | 3 | 4;
 
@@ -183,6 +184,7 @@ export const ACHIEVEMENTS: AchDef[] = [
     g => `Besiege ${fmt(g)} Monster`, c => c.s.monster.kills, [1, 25, 100, 500, 2000]),
   ...series('revive', 'monster', ['Zweite Chance', 'Krümel-Doktor', 'Wiederbeleber'], g => `Hol ${g} Krümel vom Friedhof zurück`, c => c.s.monster.revived, [1, 25, 100]),
   ...series('boss', 'monster', ['Kronenjäger', 'Boss-Bezwinger', 'Königsmacher'], g => `Besiege ${g} Boss-Monster`, c => c.s.monster.bosses || 0, [1, 5, 25], { minTier: 1 }),
+  ...series('warden', 'monster', ['Wächter-Bezwinger', 'Schichten-Held', 'Hüter der Hüter'], g => `Besiege ${g} verschiedene Wächter der Kern-Schichten`, c => wardensBeaten(c.s), [1, 3, 6], { minTier: 1 }),
   ...series('nest', 'monster', ['Nesträumer', 'Höhlen-Putzer', 'Brutkasten-Schreck'], g => `Zerstöre ${g} Monster-Nester`, c => c.s.monster.nests || 0, [1, 10, 50]),
   ...series('trap', 'monster', ['Klebrige Sache', 'Fallensteller', 'Glibber-Ingenieur'], g => `Fang ${g} Monster mit Fallen`, c => c.s.monster.trapped || 0, [1, 25, 200]),
   // Tiergarten (Runde 6)
@@ -215,7 +217,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   one('sec_night', 'geheim', 'Nachteule', 'Spiele zwischen 0 und 4 Uhr nachts', 1, c => { const h = (c.now ?? new Date()).getHours(); return h < 4 ? 1 : 0; }, 1, true),
   one('sec_early', 'geheim', 'Frühaufsteher', 'Spiele zwischen 5 und 7 Uhr morgens', 1, c => { const h = (c.now ?? new Date()).getHours(); return h >= 5 && h < 7 ? 1 : 0; }, 1, true),
   one('sec_weekend', 'geheim', 'Wochenend-Gräber', 'Spiele am Wochenende', 0, c => { const d = (c.now ?? new Date()).getDay(); return d === 0 || d === 6 ? 1 : 0; }, 1, true),
-  one('sec_style', 'geheim', 'Neuer Look', 'Ändere den Look im Gem-Laden', 1, c => (c.s.look.theme !== 'standard' || c.s.look.skin !== 'none' || c.s.look.title !== '') ? 1 : 0, 1, true),
+  one('sec_style', 'geheim', 'Neuer Look', 'Ändere den Look im Gem-Laden', 1, c => (c.s.look.theme !== 'standard' || c.s.look.skin !== 'none' || c.s.look.title !== '' || c.s.look.trail !== 'none' || c.s.look.back !== 'none' || c.s.look.glow !== 'none') ? 1 : 0, 1, true),
   one('sec_fashion', 'geheim', 'Modebewusst', 'Besitze 8 Dinge aus dem Gem-Laden', 2, c => c.s.look.owned.length, 8, true),
   one('sec_rich', 'geheim', 'Gem-Drache', 'Habe 500 Gems auf einmal', 3, c => c.s.gems, 500, true),
   one('sec_meta', 'geheim', 'Erfolgs-Sammler', 'Schalte 50 Erfolge frei', 3, c => Object.keys(c.s.ach).length, 50, true),
