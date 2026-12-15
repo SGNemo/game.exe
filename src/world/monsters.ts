@@ -23,6 +23,7 @@ const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 const SPAWN_PAUSE = 25;   // s zwischen zwei Monstern
 const CHASE_R = 5;        // Blöcke: so nah sieht ein Monster einen Krümel
 const SAFE_DIST = 6;      // Blöcke: so weit rennt ein Krümel weg
+const WARDEN_CALL_MAX = 3; // Runde 12: so viele kleine Monster darf ein rufender Wächter um sich haben
 export const GRAVEYARD_W = 64;
 const STONES = ['cross', 'round', 'plank', 'shroom'];
 
@@ -193,7 +194,7 @@ export class Monsters {
     g.float(m.x, m.y - 40, list[Math.floor(rnd() * list.length)], w.color, 9);
     if (w.roar === 'call') {
       // ruft bis zu zwei kleine Monster seiner Art (nur wenn noch Platz ist)
-      const room = maxMonsters(f.depth(m.cell)) + 2 - this.list.length;
+      const room = Math.min(maxMonsters(f.depth(m.cell)), WARDEN_CALL_MAX + 1) - this.list.length;
       for (let n = 0; n < Math.min(2, room); n++) this.spawn(m.type, m.cell, false, true);
       return;
     }
