@@ -120,7 +120,7 @@ export const CARDS: CardDef[] = [
   { id: 'gluecksbiss', name: 'Glücks-Biss', rarity: 'common', kind: 'Werkzeug',
     effect: l => `+${pct(0.02 * l)} Volltreffer-Chance`, icon: { sheet: 'krumel', anim: 'mine' } },
   { id: 'goldhammer', name: 'Goldener Hammer', rarity: 'rare', kind: 'Werkzeug',
-    effect: l => `Klick-Schaden ×${(1 + 0.5 * l).toString().replace('.', ',')}`, icon: { sheet: 'block', anim: 'gold' } },
+    effect: l => `Markierte Blöcke: Loot +${25 * l} %`, icon: { sheet: 'block', anim: 'gold' } },
   { id: 'kette', name: 'Kettenreaktion', rarity: 'epic', kind: 'Werkzeug',
     effect: l => `${pct(0.08 * l)} Chance: zerbrochene Blöcke beschädigen Nachbarn`, icon: { sheet: 'block', anim: 'bomb' } },
   // Nägel

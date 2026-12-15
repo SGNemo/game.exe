@@ -31,6 +31,9 @@ export function updateUnlockHud(game: Game, dt: number) {
   const shard = document.querySelector<HTMLElement>('#hud .res.shard');
   if (shard && shard.hidden !== !isUnlocked(s, 'packs')) shard.hidden = !isUnlocked(s, 'packs');
   show('btn-treasure', isUnlocked(s, 'schaetze'));
+  // Runde 5: Spieler-Level (XP-Leiste) erst mit den Packs; der alte Markier-Knopf entfällt (Klick markiert immer)
+  const xp = document.querySelector<HTMLElement>('#hud .res.xp');
+  if (xp && xp.hidden !== !isUnlocked(s, 'packs')) xp.hidden = !isUnlocked(s, 'packs');
   show('btn-ultra', isUnlocked(s, 'ultra'));
 
   // Rückenwind-Anzeige oben rechts

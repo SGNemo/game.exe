@@ -104,7 +104,7 @@ export class Aoe {
   private impact(m: Meteor) {
     const g = this.g, f = g.field, r = g.st.aoe.meteorR;
     const x0 = f.x(m.cell), y0 = f.y(m.cell);
-    const dmg = g.st.dps * 4 + g.st.clickDmg * 3;
+    const dmg = g.st.dps * 4;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (dx * dx + dy * dy > r * r + 1) continue;
       const j = f.at(x0 + dx, y0 + dy);

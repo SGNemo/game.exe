@@ -3,7 +3,7 @@
 // -> Lasche fliegt weg, Licht schießt raus -> Karten fliegen einzeln heraus und landen verdeckt
 // -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
-import { CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
+import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
 import { PACK_KINDS, RANK, rollPackCards, rollPackKind, type PackKind } from '../data/packs';
 import { SET_OF, SETS, setOwned, setTier } from '../data/sets';
@@ -32,7 +32,12 @@ export function openPack(game: Game): { kind: PackKind; pulls: Pull[] } {
   s.packsOpened++;
   const kind = rollPackKind(game.st.luck);
   const pulls: Pull[] = [];
-  for (const { def, holo } of rollPackCards(kind, game.st.cardsPerPack, game.st.luck)) {
+  const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck);
+  // Versprochene Karte (z. B. Jäger beim ersten Monster) kommt sicher mit
+  const promised = s.packPromise ? CARD_BY_ID[s.packPromise] : undefined;
+  s.packPromise = '';
+  if (promised && !rolled.some(r => r.def.id === promised.id)) rolled[rolled.length - 1] = { def: promised, holo: false };
+  for (const { def, holo } of rolled) {
     const copiesBefore = s.cardCopies[def.id] || 0;
     const before = s.cards[def.id] || 0;
     const gain = holo ? 2 : 1;

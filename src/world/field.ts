@@ -128,6 +128,8 @@ export interface SpecialChances {
   wing?: number; wingLoot?: number; caches?: number;
   /** Anteil der Adern aus dem Zonen-Erz der Tiefe (Runde 3, fehlt = keine) */
   zoneShare?: number;
+  /** Ultra-Punkte verstecken (Runde 5: erst nach der Freischaltung; fehlt = ja) */
+  ultra?: boolean;
 }
 
 export class Field {
@@ -178,7 +180,7 @@ export class Field {
     if (!save && chances) {
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
-      this.placeUltra();
+      if (chances.ultra !== false) this.placeUltra();
       if (chances.structure) this.carve(chances.structure, () => true);
       if (chances.wing) this.makeWings(chances.wing, chances.wing, chances, () => true);
       this.placeCaches(chances.caches || 0, () => true);

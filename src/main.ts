@@ -4,6 +4,7 @@ import './style.css';
 import { loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
+import { isUnlocked } from './data/unlocks';
 import { computeOffline, exportSave, importSave, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
@@ -33,6 +34,7 @@ function applyOffline(s: GameState, now: number) {
   const st = computeStats(s);
   const r = computeOffline(s, now, st.offlineCapH, st.offlineEff);
   if (r.away < OFFLINE_MIN_SEC) return;
+  if (!isUnlocked(s, 'packs')) { r.giftPacks = 0; r.shards = 0; } // Runde 5: Packs und Splitter erst nach der Freischaltung
   s.ore += r.ore;
   s.totals.ore += r.ore;
   s.shards += r.shards;
@@ -44,7 +46,7 @@ function applyOffline(s: GameState, now: number) {
     <p>Du warst ${fmtTime(r.away)} weg. Deine Krümel haben ${capped ? `${fmtTime(r.seconds)} lang ` : ''}mit ${Math.round(st.offlineEff * 100)} % Tempo weitergearbeitet.</p>
     <div class="packbox" style="margin-top:12px">
       <div style="font-size:20px">+<b style="color:var(--ore)">${fmt(r.ore)}</b> Erz</div>
-      <div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>
+      ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
     </div>
     ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
@@ -352,9 +354,8 @@ async function start() {
     txt('holz', fmt(holz));
     txt('glibber', fmt(gl));
     txt('zahnrad', fmt(zr));
-    const mb = $('markbtn');
-    if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
-    if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }
+    // Runde 5: Linksklick markiert immer, der Markier-Knopf wird nicht mehr gebraucht
+    if (!$('markbtn').hidden) $('markbtn').hidden = true;
     updateGoals(game);
     updateUnlockHud(game, 0.1);
     rewardHud.update();
