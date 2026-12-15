@@ -1,5 +1,5 @@
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
-import { getVolumes, isMuted, isMusicOn, setMuted, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
+import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, heardTracks, isFollowing, onNewTrack, setFollowing, skipTrack, TRACKS } from './music';
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
@@ -109,7 +109,7 @@ function settings(refit: () => void, res: AutoRes) {
     <p>Lautstärke Umgebung (Wind, Grillen, Feuerknistern, Tropfen in der Höhle). Liegt immer leise unter der Musik.</p>
     <div class="slider"><input type="range" id="vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="volav">${Math.round(getAmbVolume() * 100)} %</b></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
-    <div class="row"><button id="follow">${isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus'}</button><span>Gehört: ${heardTracks().length} von ${TRACKS.length} Stücken</span></div>
+    <div class="row"><button id="follow">${isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus'}</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gehört: ${heardTracks().length} von ${TRACKS.length} Stücken</span></div>
     <p>${TRACKS.length} ruhige Lo-Fi-Stücke laufen endlos und gehen nahtlos ineinander über. Wenn die Musik dem Ort folgt, passt sie sich der Höhle, dem Dorf, der Tageszeit und dem Wetter an. Rausgezoomt hörst du mehr Musik, reingezoomt die Krümel bei der Arbeit.</p>
     <h3>Kino-Modus</h3>
     <p>Wenn du nichts anfasst, folgt die Kamera nach einer Weile zufälligen Krümeln. Jede Bewegung, Taste oder jeder Kauf beendet das.</p>
@@ -166,6 +166,10 @@ function settings(refit: () => void, res: AutoRes) {
   va.addEventListener('input', amb);
   $('vol0').addEventListener('click', () => { va.value = String(AMB_DEF * 100); amb(); });
   $('skip').addEventListener('click', () => { skipTrack(); $('track').textContent = 'Wechselt gleich …'; });
+  $('crackle').addEventListener('click', () => {
+    setCrackle(!isCrackleOn());
+    $('crackle').textContent = isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus';
+  });
   $('follow').addEventListener('click', () => {
     setFollowing(!isFollowing());
     $('follow').textContent = isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus';

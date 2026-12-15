@@ -8,3 +8,4 @@
 - Auf breiten Böden schlagen die Krümel ab und zu ein kleines Lager auf: Lagerfeuer, Bank mit Laterne, Teestand oder Lichterkette.
 - Im Glühwurm-See schwimmen Leuchtfische, ab und zu springt einer aus dem Wasser.
 - Das Gestein neben dem Feld passt sich dem neuen Fels-Aussehen an.
+- Wasser im Glühwurm-See liegt nur noch in echten Mulden mit Wänden auf beiden Seiten und schwebt nicht mehr über Kanten, Schluchten oder Bäumen.
