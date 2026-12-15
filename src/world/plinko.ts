@@ -2,7 +2,7 @@
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { MAX_TOKENS, prizeFor, rollReels, spinCost, type Prize, type Sym } from '../data/plinko';
+import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, rollReels, spinCost, type Prize, type Sym } from '../data/plinko';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { currentPackCost } from '../stats';
@@ -214,14 +214,32 @@ export class PlinkoExtras {
         return `Kugel-Fieber ${Math.round(this.fever)} s`;
       }
       case 'pack': s.packs += prize.n; g.emitPack(); return `+${prize.n} Booster-Pack`;
+      case 'key': {
+        s.gamble.keys = (s.gamble.keys || 0) + prize.n;
+        g.blocks?.sync();
+        return prize.n === 1 ? '+1 Schlüssel für einen Tresor' : `+${prize.n} Schlüssel`;
+      }
+      case 'tools': {
+        g.blocks?.toolFever(prize.secs * mul);
+        this.startFever(this.ps.feverDur * prize.fever, 2);
+        return `Werkzeug-Fieber ${Math.round(prize.secs * mul)} s: alles knackbar!`;
+      }
+      case 'vein': {
+        const n = g.blocks?.luckyVein(Math.round(prize.size * Math.min(2, mul)));
+        const v = oreFor(prize.secs);
+        g.addOre(v, x, y, true);
+        return n ? `Glücksader: ${n} dicke Erz-Blöcke · +${fmt(v)} Erz` : `+${fmt(v)} Erz`;
+      }
       case 'jackpot': {
         s.packs += 1;
         s.gamble.jackpots++;
+        s.gamble.keys = (s.gamble.keys || 0) + JACKPOT_KEYS;
+        g.blocks?.sync();
         g.emitPack();
         const v = oreFor(180);
         g.addOre(v, x, y, true);
         this.startFever(this.ps.feverDur, 3);
-        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
+        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
         return 'JACKPOT!';
       }
     }
@@ -456,6 +474,12 @@ export class PlinkoExtras {
     ctx.fillText(s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${fmt(this.spinCost())} Erz`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9));
     ctx.fillStyle = '#ff9ad8';
     ctx.fillText('GLÜCKSAUTOMAT', cx, y0 - 5);
+    // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
+    const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
+    ctx.fillStyle = keys ? '#e0b060' : '#8a86a0';
+    ctx.fillText(keys === 1 ? '1 Schlüssel' : `${keys} Schlüssel`, cx, y0 + SLOT_H + 6);
+    if (tool > 0) { ctx.fillStyle = '#7dff9a'; ctx.fillText(`Werkzeug ${Math.ceil(tool)} s`, cx, y0 + SLOT_H + 13); }
+    else { ctx.fillStyle = '#6a6680'; ctx.fillText('77 Schlüssel · Klee Werkzeug', cx, y0 + SLOT_H + 13); }
     // fliegende Münzen
     for (const c of this.coinFly) {
       const e = c.t * c.t;

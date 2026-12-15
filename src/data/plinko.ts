@@ -123,17 +123,30 @@ export type Prize =
   | { kind: 'shards'; packFrac: number }
   | { kind: 'fever'; frac: number; mult: number }
   | { kind: 'pack'; n: number }
-  | { kind: 'jackpot' };
+  | { kind: 'jackpot' }
+  /** Schlüssel für Tresor-Blöcke im Feld (gibt es nur hier) */
+  | { kind: 'key'; n: number }
+  /** Werkzeug-Fieber: alle gesperrten Blöcke (Eisenfels, Kristallpanzer, Glutkern, Tresor) kurz offen, dazu Kugel-Fieber */
+  | { kind: 'tools'; secs: number; fever: number }
+  /** Glücksader: dicke Ader des besten Erzes erscheint im Feld, dazu etwas Sofort-Erz */
+  | { kind: 'vein'; size: number; secs: number };
 
-/** Was die Walzen auszahlen: Drilling = groß, Paar (zwei gleiche irgendwo) = klein. */
+/** Schlüssel beim Jackpot (777) */
+export const JACKPOT_KEYS = 3;
+
+/**
+ * Was die Walzen auszahlen: Drilling = groß, Paar (zwei gleiche irgendwo) = klein.
+ * Runde 5: Der Automat ist die einzige Quelle für Schlüssel (Tresore) und Werkzeug-Fieber (gesperrte Blöcke)
+ * und malt Glücksadern ins Feld. So hat er einen festen Platz im Abbau.
+ */
 export function prizeFor(reels: Sym[]): { prize: Prize; tier: 0 | 1 | 2 | 3 } {
   const [a, b, c] = reels;
   if (a === b && b === c) {
     switch (a) {
-      case 'ore': return { prize: { kind: 'ore', secs: 90 }, tier: 2 };
+      case 'ore': return { prize: { kind: 'vein', size: 12, secs: 45 }, tier: 2 };
       case 'ball': return { prize: { kind: 'balls', n: 40 }, tier: 2 };
       case 'shard': return { prize: { kind: 'shards', packFrac: 0.6 }, tier: 2 };
-      case 'clover': return { prize: { kind: 'fever', frac: 1, mult: 2 }, tier: 2 };
+      case 'clover': return { prize: { kind: 'tools', secs: 90, fever: 1 }, tier: 2 };
       case 'star': return { prize: { kind: 'pack', n: 1 }, tier: 2 };
       case 'seven': return { prize: { kind: 'jackpot' }, tier: 3 };
     }
@@ -141,12 +154,12 @@ export function prizeFor(reels: Sym[]): { prize: Prize; tier: 0 | 1 | 2 | 3 } {
   const pair = a === b || a === c ? a : b === c ? b : null;
   if (!pair) return { prize: { kind: 'none' }, tier: 0 };
   switch (pair) {
-    case 'ore': return { prize: { kind: 'ore', secs: 12 }, tier: 1 };
+    case 'ore': return { prize: { kind: 'vein', size: 4, secs: 8 }, tier: 1 };
     case 'ball': return { prize: { kind: 'balls', n: 10 }, tier: 1 };
     case 'shard': return { prize: { kind: 'shards', packFrac: 0.12 }, tier: 1 };
-    case 'clover': return { prize: { kind: 'fever', frac: 0.4, mult: 2 }, tier: 1 };
+    case 'clover': return { prize: { kind: 'tools', secs: 25, fever: 0.4 }, tier: 1 };
     case 'star': return { prize: { kind: 'shards', packFrac: 0.25 }, tier: 1 };
-    case 'seven': return { prize: { kind: 'ore', secs: 40 }, tier: 1 };
+    case 'seven': return { prize: { kind: 'key', n: 1 }, tier: 1 };
   }
 }
 
