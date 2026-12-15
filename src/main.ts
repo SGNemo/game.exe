@@ -108,6 +108,7 @@ async function start() {
   const loaded = loadLocal();
   const s = loaded ?? newState();
   game = new Game(s);
+  if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   panel = new UpgradePanel(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;

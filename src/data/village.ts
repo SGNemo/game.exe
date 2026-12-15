@@ -129,14 +129,14 @@ export function floorsBuilt(L: (id: string) => number): number {
 
 /** Upgrade „Stockwerk aufsetzen“: jedes Haus wächst in die Höhe, jedes Stockwerk = mehr Betten. */
 export const FLOOR_UPGRADE: UpgradeDef = {
-  id: 'floors', name: 'Stockwerk aufsetzen', group: 'Dorf', baseCost: 150, growth: 1.3, max: MAX_FLOORS * 24, unlockOre: 0,
+  id: 'floors', name: 'Stockwerk aufsetzen', group: 'Dorf', baseCost: 150, growth: 1.3, max: MAX_FLOORS * 24, unlockOre: 0, depthStep: 1,
   effect: l => `${l} Stockwerk${l === 1 ? '' : 'e'} im Dorf · +${BEDS_PER_FLOOR * l} Betten (bis ${MAX_FLOORS} pro Haus)`,
 };
 
 // ---------------- Baupläne: Gebäude müssen erst freigeschaltet werden ----------------
 export interface BuildReq { text: string; ok: (s: GameState) => boolean }
 const lv = (s: GameState, id: string) => s.upgrades[id] || 0;
-const depth = (s: GameState) => s.totals.maxDepth || 0;
+const depth = (s: GameState) => s.run?.maxDepth || 0;
 const relics = (s: GameState) => Object.values(s.relics || {}).reduce((a, b) => a + b, 0);
 
 /**
@@ -150,7 +150,7 @@ export const BUILD_REQ: Record<string, BuildReq> = {
   tavern: { text: 'Lagerfeuer und 4 Häuser', ok: s => lv(s, 'campfire') >= 1 && lv(s, 'house') >= 4 },
   beds: { text: 'Taverne', ok: s => lv(s, 'tavern') >= 1 },
   lanterns: { text: 'Lagerfeuer Stufe 2', ok: s => lv(s, 'campfire') >= 2 },
-  stall: { text: 'erste Ebene geschafft', ok: s => (s.totals.layers || 0) >= 1 },
+  stall: { text: 'erste Ebene geschafft', ok: s => (s.run?.layers || 0) >= 1 },
   bakery: { text: 'Taverne und 6 Häuser', ok: s => lv(s, 'tavern') >= 1 && lv(s, 'house') >= 6 },
   smithy: { text: '20 m tief graben', ok: s => depth(s) >= 20 },
   storehouse: { text: '1000 Kugeln eingeworfen', ok: s => (s.totals.balls || 0) >= 1000 },

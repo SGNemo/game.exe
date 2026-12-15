@@ -25,38 +25,38 @@ export interface Biome {
 }
 
 export const BIOMES: Biome[] = [
-  { rock: 'dirt', name: 'Wurzelwerk', tint: '90,60,40', tintA: 0.12, sil: '#20140f', shape: 'roots', particle: 'dust', pColor: '200,170,130',
+  { rock: 'dirt', name: 'Wurzelwerk', tint: '90,60,40', tintA: 0.2, sil: '#20140f', shape: 'roots', particle: 'dust', pColor: '200,170,130',
     themes: [
       { name: 'Wurzeln', hang: ['roots', 'roots_hang', 'vine', 'roots'], floor: ['mushroom', 'puddle'], wall: ['worm', 'roots'] },
       { name: 'Pilznest', hang: ['roots', 'cobweb'], floor: ['mushroom', 'mushroom', 'shroom'], wall: ['worm'] },
       { name: 'Krabbelgang', hang: ['cobweb', 'roots_hang'], floor: ['bones', 'puddle'], wall: ['worm', 'worm'] },
     ] },
-  { rock: 'loam', name: 'Lehmgrube', tint: '150,90,60', tintA: 0.1, sil: '#22140f', shape: 'layers', particle: 'dust', pColor: '220,170,120',
+  { rock: 'loam', name: 'Lehmgrube', tint: '150,90,60', tintA: 0.18, sil: '#22140f', shape: 'layers', particle: 'dust', pColor: '220,170,120',
     themes: [
       { name: 'Alte Mine', hang: ['beam', 'lantern'], floor: ['rails', 'minecart', 'barrel_old', 'pickaxe', 'rails'], wall: ['beam', 'lantern'] },
       { name: 'Töpferhöhle', hang: ['roots', 'cobweb'], floor: ['clay_pot', 'candle', 'clay_pot'], wall: ['candle'] },
       { name: 'Knochenfeld', hang: ['roots', 'cobweb'], floor: ['bones', 'skull', 'fossil_shell'], wall: ['fossil_fish', 'fossil_shell'] },
     ] },
-  { rock: 'stone', name: 'Tropfsteinhöhle', tint: '70,90,150', tintA: 0.1, sil: '#0f1222', shape: 'drips', particle: 'drip', pColor: '140,200,255',
+  { rock: 'stone', name: 'Tropfsteinhöhle', tint: '70,90,150', tintA: 0.18, sil: '#0f1222', shape: 'drips', particle: 'drip', pColor: '140,200,255',
     themes: [
       { name: 'Tropfsteine', hang: ['stalactite', 'stalactite', 'drip'], floor: ['stalagmite', 'puddle', 'puddle'], wall: [] },
       { name: 'Glühwürmchen-Grotte', hang: ['glowworms', 'glowworms', 'stalactite'], floor: ['mushroom_big', 'puddle'], wall: ['crystal_small'] },
       { name: 'Spinnennest', hang: ['web_spider', 'cobweb'], floor: ['skull', 'bones'], wall: ['cobweb'] },
       { name: 'Verlassene Mine', hang: ['lantern', 'beam'], floor: ['rails', 'minecart', 'pickaxe'], wall: ['beam'] },
     ] },
-  { rock: 'hardstone', name: 'Kristallgrotte', tint: '120,80,200', tintA: 0.13, sil: '#150f26', shape: 'crystals', particle: 'glint', pColor: '190,150,255',
+  { rock: 'hardstone', name: 'Kristallgrotte', tint: '120,80,200', tintA: 0.2, sil: '#150f26', shape: 'crystals', particle: 'glint', pColor: '190,150,255',
     themes: [
       { name: 'Kristallnest', hang: ['stalactite', 'crystal_cluster'], floor: ['crystal_big', 'crystal_small', 'gems_teal', 'crystal_cluster'], wall: ['gems_pink', 'gems_teal'] },
       { name: 'Geoden', hang: ['glowworms'], floor: ['geode', 'gems_pink', 'crystal_small'], wall: ['gold_vein', 'geode'] },
       { name: 'Goldader', hang: ['lantern'], floor: ['rails', 'minecart', 'gems_teal'], wall: ['gold_vein', 'gold_vein'] },
     ] },
-  { rock: 'obsidian', name: 'Obsidian-Tiefen', tint: '150,60,200', tintA: 0.16, sil: '#120a1c', shape: 'pillars', particle: 'ash', pColor: '200,160,230',
+  { rock: 'obsidian', name: 'Obsidian-Tiefen', tint: '150,60,200', tintA: 0.22, sil: '#120a1c', shape: 'pillars', particle: 'ash', pColor: '200,160,230',
     themes: [
       { name: 'Glasspitzen', hang: ['stalactite'], floor: ['obsidian_shard', 'obsidian_shard', 'crystal_big'], wall: ['gems_pink'] },
       { name: 'Violette Schlote', hang: ['glowworms'], floor: ['purple_vent', 'gems_pink'], wall: ['gems_pink'] },
       { name: 'Urzeit', hang: ['cobweb'], floor: ['skull', 'fossil_shell', 'bones'], wall: ['fossil_fish', 'fossil_shell'] },
     ] },
-  { rock: 'magma', name: 'Magmakammer', tint: '220,80,40', tintA: 0.18, sil: '#1e0a08', shape: 'lava', particle: 'ember', pColor: '255,150,60',
+  { rock: 'magma', name: 'Magmakammer', tint: '220,80,40', tintA: 0.24, sil: '#1e0a08', shape: 'lava', particle: 'ember', pColor: '255,150,60',
     themes: [
       { name: 'Lavaseen', hang: ['stalactite'], floor: ['lava_pool', 'ember_vent', 'lava_pool'], wall: ['gold_vein'] },
       { name: 'Aschefeld', hang: ['stalactite'], floor: ['skull', 'bones', 'ember_vent'], wall: [] },
@@ -95,7 +95,7 @@ export function decoAt(cols: number, rows: number, depth0: number, x: number, y:
   const rx = Math.floor(x / REGION), ry = Math.floor((depth) / REGION);
   const rh = hash(rx, ry, 7);
   // Dichte je Region: manche Ecken sind üppig, manche fast leer
-  const dens = [0.05, 0.1, 0.16, 0.24, 0.34][rh % 5];
+  const dens = [0.08, 0.14, 0.2, 0.28, 0.38][rh % 5];
   const h = hash(x, depth, 3);
   if ((h % 1000) / 1000 >= dens) return null;
   // Abstand halten: keine zwei Deko-Teile direkt nebeneinander in einer Reihe
@@ -130,7 +130,7 @@ export class Scenery {
   /** Neue Zone erreicht? Dann ein Banner (einmal pro Lauf und Zone). */
   update(dt: number) {
     const g = this.g, f = g.field;
-    const zone = biomeIndex(Math.max(0, g.s.totals.maxDepth - 1));
+    const zone = biomeIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
     const seen = g.s.village.zone ?? 0;
     if (zone > seen) {
       g.s.village.zone = zone;
@@ -345,7 +345,8 @@ function drawFallback(ctx: CanvasRenderingContext2D, kind: string, mount: Mount,
 
 /** Große Hintergrund-Formen ohne Sprite: Wurzelgeflecht, Schichten, Tropfsteine, Kristalle, Säulen, Lava-Risse. */
 function drawSilhouette(x: CanvasRenderingContext2D, b: Biome, px: number, py: number, h: number) {
-  x.fillStyle = b.sil;
+  // etwas heller als die Rückwand, in der Farbe des Bioms
+  x.fillStyle = `rgba(${b.tint},0.2)`;
   const r = (n: number) => (h >>> n) % 8;
   switch (b.shape) {
     case 'roots':
@@ -368,7 +369,7 @@ function drawSilhouette(x: CanvasRenderingContext2D, b: Biome, px: number, py: n
       for (let k = 0; k < 4; k++) {
         const w = 3 + r(k * 2) % 3, len = 10 + r(k * 3) * 2, cx = px + k * 8 - 14;
         for (let s = 0; s < len; s++) x.fillRect(cx + Math.floor(s / 3) * (k % 2 ? 1 : -1), py + 16 - s, w, 1);
-        x.fillStyle = 'rgba(190,150,255,0.07)'; x.fillRect(cx, py + 16 - len, w, len); x.fillStyle = b.sil;
+        x.fillStyle = 'rgba(190,150,255,0.1)'; x.fillRect(cx, py + 16 - len, w, len); x.fillStyle = `rgba(${b.tint},0.2)`;
       }
       break;
     case 'pillars':
@@ -380,7 +381,7 @@ function drawSilhouette(x: CanvasRenderingContext2D, b: Biome, px: number, py: n
         x.fillStyle = s % 3 ? 'rgba(255,110,40,0.12)' : 'rgba(255,170,60,0.18)';
         x.fillRect(px - 18 + s * 2, py + Math.round(Math.sin(s * 0.7 + h) * 4), 2, 1);
       }
-      x.fillStyle = b.sil; x.fillRect(px - 20, py + 6, 40, 4);
+      x.fillStyle = `rgba(${b.tint},0.2)`; x.fillRect(px - 20, py + 6, 40, 4);
       break;
   }
 }

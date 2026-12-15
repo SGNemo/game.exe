@@ -193,7 +193,7 @@ export class Village {
   }
   /** Wo Rauch und Zzz über einem Gebäude starten (y relativ zum Boden, negativ). */
   topY(p: EnvProp): number {
-    if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 2;
+    if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
     return -40 - (p.tier ? 14 : 0);
   }
   topAt(x: number): number {

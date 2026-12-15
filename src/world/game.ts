@@ -11,6 +11,7 @@ import { buyCheapest, UPGRADE_BY_ID } from '../data/upgrades';
 import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
+import { Aoe } from './aoe';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 
@@ -100,6 +101,8 @@ export class Game {
   px: PlinkoExtras = new PlinkoExtras(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
   scenery: Scenery = new Scenery(this);
+  /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
+  aoe: Aoe = new Aoe(this);
 
   // Brett-Maße (Welt-Koordinaten), hängen von Feldgröße und Upgrades ab
   boardTop = 0; boardLeft = 0; boardRight = 0; binTop = 0; binCount = 9; binW = 0;
@@ -117,6 +120,8 @@ export class Game {
   private dropQueue = 0;
   private dropEach = 0;
   private dropT = 0;
+  /** Kugel-Trichter: Zeit seit dem letzten automatischen Einwurf */
+  autoDropT = 0;
 
   private autoT = 0;
   private clearT = -1;
@@ -350,7 +355,7 @@ export class Game {
     }
   }
 
-  private exposed(): number[] {
+  exposed(): number[] {
     if (!this.exposedCache) {
       const f = this.field;
       this.exposedCache = [];
@@ -878,6 +883,7 @@ export class Game {
     this.hitter = k;
     this.hit(t, dmg);
     this.hitter = null;
+    this.aoe.onBite(t, dmg);
     this.voice(k, 'bite');
     this.maybeTorch(k);
     const x0 = f.x(t), y0 = f.y(t);
@@ -1037,6 +1043,7 @@ export class Game {
         this.hit(j, st.dmg * 6);
       }
     }
+    this.aoe.onBreak(i);
     if (f.alive === 0) this.fieldCleared();
   }
 
@@ -1090,7 +1097,9 @@ export class Game {
     const [x, y] = f.center(i);
     this.boom(x, y, 26, 1.5);
     const dmg = this.st.dmg * 20 + this.st.clickDmg;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
+    const r = this.st.aoe.bombR;
+    if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
   }
 
   private fieldCleared() {
@@ -1353,7 +1362,7 @@ export class Game {
     return true;
   }
 
-  private onScreen(wx: number, wy: number) {
+  onScreen(wx: number, wy: number) {
     const [sx, sy] = this.toScreen(wx, wy);
     return sx > -40 && sy > -40 && sx < this.viewW + 40 && sy < this.viewH + 40;
   }
@@ -1482,6 +1491,12 @@ export class Game {
     }
     this.clampCam();
 
+    // Kugel-Trichter: wirft gesammelte Kugeln von selbst ein (Early Game: nur per Knopf)
+    const every = this.st.plinko.autoDrop;
+    if (every > 0) {
+      this.autoDropT += dt;
+      if (this.autoDropT >= every) { this.autoDropT = 0; if (this.s.store.n > 0) this.dropAll(); }
+    } else this.autoDropT = 0;
     // Einwurf
     if (this.dropQueue > 0) {
       this.dropT += dt * this.st.dropRate;
@@ -1494,6 +1509,7 @@ export class Game {
 
     this.village.update(dt);
     this.scenery.update(dt);
+    this.aoe.update(dt);
     this.updateKrumel(dt);
     this.updateVoices(dt);
 
@@ -1608,6 +1624,7 @@ export class Game {
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.scenery.renderFront(ctx);
+    this.aoe.render(ctx);
     this.renderBoard(ctx);
 
     for (const k of this.krumel) {
@@ -2043,7 +2060,7 @@ export class Game {
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16);
       else this.drawPropFallback(ctx, p.kind, p.x);
-      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, -40 - (p.tier ? 14 : 0), { alpha: 0.7 });
+      if (own && /house|bakery|smithy/.test(p.kind) && hasAnim('env', 'smoke')) drawSprite(ctx, 'env', 'smoke', t + p.x, p.x + 6, this.village.topY(p), { alpha: 0.7 });
       if (p.kind === 'campfire' && !(own && hasAnim('env', 'campfire'))) {
         const h = 4 + Math.sin(t * 11 + p.x) * 1.5;
         ctx.fillStyle = '#ff7a3c'; ctx.fillRect(p.x - 3, -2 - h, 6, h);
@@ -2064,7 +2081,7 @@ export class Game {
     this.village.renderLife(ctx, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
-      if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, -38);
+      if (hasSheet('zzz')) drawSprite(ctx, 'zzz', 'float', t + h.x, h.x + 8, this.village.topAt(h.x) + 2);
       else if (rnd() < 0.02) this.float(h.x + 6, GROUND_Y - 30, 'z', '#b9a7e8', 6);
       ctx.globalCompositeOperation = 'lighter';
       const g = ctx.createRadialGradient(h.x - 6, -14, 0, h.x - 6, -14, 14);
@@ -2209,6 +2226,26 @@ export class Game {
     }
   }
 
+  /** Kugel-Trichter (Auto-Einwurf): Zahnräder drehen sich, Balken zeigt die Zeit bis zum nächsten Einwurf. */
+  private renderDropper(ctx: CanvasRenderingContext2D, ty: number) {
+    const every = this.st.plinko.autoDrop, t = this.time;
+    if (every <= 0) return;
+    const q = Math.min(1, this.autoDropT / every);
+    if (hasSheet('ball_dropper') && hasAnim('ball_dropper', 'idle')) {
+      drawSprite(ctx, 'ball_dropper', this.dropQueue > 0 && hasAnim('ball_dropper', 'drop') ? 'drop' : 'idle', t, 0, ty - 22);
+    } else {
+      for (const [gx, dir] of [[-30, 1], [30, -1]] as const) {
+        const a = t * 3 * dir;
+        ctx.fillStyle = '#8a7aa8';
+        for (let k = 0; k < 6; k++) { const qq = a + (k * Math.PI) / 3; ctx.fillRect(gx + Math.cos(qq) * 5 - 1, ty - 14 + Math.sin(qq) * 5 - 1, 2, 2); }
+        ctx.fillStyle = '#5c4f78'; ctx.fillRect(gx - 3, ty - 17, 6, 6);
+        ctx.fillStyle = '#ffd76a'; ctx.fillRect(gx - 1, ty - 15, 2, 2);
+      }
+    }
+    ctx.fillStyle = 'rgba(20,12,36,0.8)'; ctx.fillRect(-20, ty - 16, 40, 3);
+    ctx.fillStyle = q > 0.9 ? '#ffe08a' : '#7af0c8'; ctx.fillRect(-20, ty - 16, 40 * q, 3);
+  }
+
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     const L = this.boardLeft, R = this.boardRight;
@@ -2227,6 +2264,7 @@ export class Game {
     ctx.fill();
     ctx.fillStyle = this.dropQueue > 0 ? '#ffe08a' : '#5c4f78';
     ctx.fillRect(-20, ty + 5, 40, 2);
+    this.renderDropper(ctx, ty);
     for (const p of this.pegs) {
       this.px.pegGlow(ctx, p, t);
       drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);

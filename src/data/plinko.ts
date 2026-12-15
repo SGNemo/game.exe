@@ -7,6 +7,9 @@ import type { UpgradeDef } from './upgrades';
 const x = (v: number) => '×' + fmt(v);
 
 export const PLINKO_UPGRADES: UpgradeDef[] = [
+  // Auto-Einwurf: im Early Game wirft man per Knopf ein, danach übernimmt der Trichter
+  { id: 'trichter', name: 'Kugel-Trichter', group: 'Nagelbrett', baseCost: 180, growth: 2.6, max: 6, unlockOre: 100, depthStep: 6,
+    effect: l => l ? `wirft gesammelte Kugeln alle ${fmt(autoDropEvery(l))} s von selbst ein` : 'wirft gesammelte Kugeln von selbst ein' },
   // Wechselnde Fächer
   { id: 'hotbin', name: 'Heiße Fächer', group: 'Nagelbrett', baseCost: 600, growth: 2.4, max: 12, unlockOre: 300,
     effect: l => `${hotBinCount(l) === 1 ? '1 Fach brennt' : hotBinCount(l) + ' Fächer brennen'} (${x(hotBinMult(l))}), wechseln alle ${fmt(hotBinEvery(l))} s` },
@@ -51,6 +54,8 @@ export interface PlinkoStats {
   giantBall: number; rainbowBall: number; luckyBall: number;
   jackpot: boolean; tokenChance: number; jackpotSpeed: number;
   slotLuck: number; feverDur: number; slotPay: number;
+  /** Kugel-Trichter: alle so viele Sekunden automatisch einwerfen (0 = aus, Knopf nötig) */
+  autoDrop: number;
 }
 
 export function computePlinkoStats(s: GameState): PlinkoStats {
@@ -62,8 +67,12 @@ export function computePlinkoStats(s: GameState): PlinkoStats {
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
     jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
     slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')),
+    autoDrop: L('trichter') ? autoDropEvery(L('trichter')) : 0,
   };
 }
+
+/** Kugel-Trichter: Abstand zwischen zwei automatischen Einwürfen. */
+export const autoDropEvery = (l: number) => [0, 15, 9, 6, 4, 2.5, 1.5][Math.min(6, l)];
 
 // ---------------- Glücksautomat ----------------
 export type Sym = 'ore' | 'ball' | 'shard' | 'clover' | 'star' | 'seven';
