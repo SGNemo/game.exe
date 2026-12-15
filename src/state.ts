@@ -10,6 +10,7 @@ import { copiesFor } from './data/levels';
 import { newPlayerXp, type PlayerXp } from './data/rewards';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { newKern, newRun, startRun, type KernState, type RunState } from './data/progress';
+import { newZoo, readZoo, type ZooState } from './data/zoo';
 
 export interface GameState {
   version: number;
@@ -45,6 +46,7 @@ export interface GameState {
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
   gemsTotal: number;              // je verdiente Gems
   look: LookState;                // gekaufte und angelegte Skins, UI-Themes, Titel
+  zoo: ZooState;    // Tiergarten: befreite Tiere (bleibt für immer, auch über den Kernbruch)
 }
 
 export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
@@ -85,6 +87,7 @@ export function newState(): GameState {
     gems: 0,
     gemsTotal: 0,
     look: newLook(),
+    zoo: newZoo(),
   };
 }
 
@@ -117,6 +120,7 @@ export function deserialize(raw: string): GameState | null {
     s.ach = {};
     for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
     s.look = loadLook(data.look);
+    s.zoo = readZoo(data.zoo);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
