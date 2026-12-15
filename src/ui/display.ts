@@ -39,6 +39,10 @@ export const getGfx = () => read<Gfx>(GFX_KEY, v => GFX_MODES.some(s => s.v === 
 export const getSideW = () => read<number>(SIDE_KEY, v => typeof v === 'number' && v >= SIDE_MIN && v <= SIDE_MAX, SIDE_DEF);
 export const setSideW = (v: number) => write(SIDE_KEY, Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, v))));
 export const setGfx = (v: Gfx) => write(GFX_KEY, v);
+/** Seite der Upgrade-Leiste (Runde 11, Wunsch der Person: Upgrades links, Rest rechts). */
+const SIDE_LEFT_KEY = 'kb-side-left';
+export const getSideLeft = () => read<boolean>(SIDE_LEFT_KEY, v => typeof v === 'boolean', true);
+export const setSideLeft = (v: boolean) => write(SIDE_LEFT_KEY, v);
 
 /** Regler „Effekte“: wenig / normal / viel (Faktoren in src/world/fx.ts). */
 const FX_KEY = 'kb-fx';
