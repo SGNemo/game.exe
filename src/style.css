@@ -22,6 +22,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
+html { background: #0b0714; }
 body {
   -webkit-font-smoothing: none;
   -moz-osx-font-smoothing: unset;
