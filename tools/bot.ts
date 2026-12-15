@@ -91,7 +91,33 @@ if (!strat) { console.error(`Unbekannte Strategie ${STRAT}. Möglich: ${Object.k
 
 // ---------- Spiel ----------
 const s: S = newState();
+// PACKSRC=1: zählt, woher Packs kommen (Aufrufer-Stelle), Ausgabe am Ende
+const packSrc: Record<string, number> = {};
+if (process.env.PACKSRC) {
+  let packs = s.packs;
+  Object.defineProperty(s, 'packs', {
+    get: () => packs, enumerable: true, configurable: true,
+    set: (v: number) => {
+      if (v > packs) {
+        const line = (new Error().stack || '').split('\n')[2] || '?';
+        const key = (line.match(/src\/[^)]+?:\d+/) || [line.trim()])[0];
+        packSrc[key] = (packSrc[key] || 0) + (v - packs);
+      }
+      packs = v;
+    },
+  });
+}
 const g: Game = new Game(s);
+const shardSrc: Record<string, number> = {};
+if (process.env.PACKSRC) {
+  const orig = g.addShards.bind(g);
+  (g as any).addShards = (n: number, ...rest: any[]) => {
+    const line = (new Error().stack || '').split('\n')[2] || '?';
+    const key = (line.match(/src\/[^)]+?:\d+/) || [line.trim()])[0];
+    shardSrc[key] = (shardSrc[key] || 0) + n / Math.max(1, (globalThis as any).__packCostNow || 1);
+    return orig(n, ...rest);
+  };
+}
 g.viewW = 1280; g.viewH = 800;
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
@@ -263,6 +289,7 @@ function track() {
     if (process.env.DIAG) {
       const st: any = g.st;
       log(`    dmg ${fmt(st.dmg)} biss ${fmt(st.biteInterval)} krit ${fmt(st.critMult)} reach ${fmt(st.hardReach)} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} kern ${JSON.stringify(s.kern.ups)} zoo ${JSON.stringify(s.zoo.animals)}`);
+        log(`DIAG teile ${Object.entries(st.dmgParts).filter(([, v]) => Math.abs((v as number) - 1) > 0.01).map(([k, v]) => k + ' ' + fmt(v as number)).join(' · ')}`);
       log(`    ups ${Object.entries(s.upgrades).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join(' ')}`);
       log(`    cards ${Object.entries(s.cards).map(([k, v]) => k + ':' + v).join(' ')}`);
     }
@@ -366,5 +393,6 @@ res.final = {
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
+if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
 if (OUT) (await import('node:fs')).writeFileSync(OUT, outLines.join('\n') + '\n');
 if (JSON_OUT) console.log('BOTJSON ' + JSON.stringify(res));
