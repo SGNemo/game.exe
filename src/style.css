@@ -256,9 +256,9 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
   opacity: 0; transition: opacity .2s; overflow: hidden; --cw: min(330px, 30vh, calc(86vw / var(--n, 4) - 24px)); }
 .packstage.on { opacity: 1; }
 .packstage.off { opacity: 0; pointer-events: none; }
-.packstage > .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(20,8,40,.55), rgba(4,2,10,.9)); transition: background .35s; }
+.packstage > .dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(24,10,48,.72), rgba(4,2,10,.94)); transition: background .35s; }
 .packstage.dimmed > .dim { background: rgba(3,1,8,.93); }
-.packstage > *:not(.dim):not(.banner) { position: relative; z-index: 1; }
+.packstage > *:not(.dim):not(.banner):not(.stagepk) { position: relative; z-index: 1; }
 .packstage .hint { font: clamp(18px, 2.6vh, 40px) Silkscreen, monospace; color: #fff; text-shadow: 0 0 12px rgba(181,107,255,.9), 3px 3px 0 #120c1c; transition: opacity .3s; }
 .packstage .hint.gone { opacity: 0; }
 .packstage .stagepk { width: 60vh; height: 60vh; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }

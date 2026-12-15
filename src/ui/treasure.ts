@@ -20,7 +20,9 @@ export function openTreasureMenu(game: Game) {
     <h2>Fundstücke</h2>
     <p>Im Feld sind Fundstücke vergraben. Jedes kann mehrfach gefunden werden und steigt dann im Level (1, 3, 5, 10, 25 … Funde).
     Je seltener, desto stärker. Gefunden: ${found} von ${RELICS.length}.</p>
-    <div class="cards" id="relics"></div>`);
+    <div class="cards" id="relics"></div>
+    <div class="row" style="margin-top:12px"><button id="to-ultra">Zum Ultra-Laden (${s.ultra} Ultra-Punkte)</button></div>`);
+  p.querySelector('#to-ultra')!.addEventListener('click', () => openUltraMenu(game));
   const rl = p.querySelector('#relics')!;
   const list = [...RELICS].sort((a, b) => ORDER.indexOf(a.rarity) - ORDER.indexOf(b.rarity));
   for (const r of list) {

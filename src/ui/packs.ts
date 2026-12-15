@@ -360,7 +360,7 @@ function openingScene(game: Game) {
     setProg(prog + 0.34);
   });
   pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setProg(prog + 0.34); } });
-  pk.focus();
+  pk.focus({ preventScroll: true });
   // Idle-Spiel: wer nichts tut, dem reißt das Pack nach kurzer Zeit von selbst auf
   const auto = () => {
     if (done) return;
@@ -430,7 +430,7 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pk: HTMLElemen
     after.querySelector('#album')!.addEventListener('click', () => closeStage(() => openPackMenu(game)));
     after.querySelector('#back')!.addEventListener('click', () => closeStage());
     scene.querySelector('.dim')!.addEventListener('click', () => closeStage());
-    (after.querySelector<HTMLElement>('#again') || after.querySelector<HTMLElement>('#back'))?.focus();
+    (after.querySelector<HTMLElement>('#again') || after.querySelector<HTMLElement>('#back'))?.focus({ preventScroll: true });
   };
   const flip = (k: number) => {
     const sl = slots[k];
