@@ -135,6 +135,9 @@ export const GOALS: GoalDef[] = [
   { id: 'ruine', name: 'Alte Ruine', minDepth: 0, weight: 1, color: '#e0c890', text: 'Mauern aus alter Zeit: ein Booster-Pack und Zahnräder' },
   { id: 'kristall', name: 'Kristallhöhle', minDepth: 0, weight: 1.4, color: '#8af0ff', text: 'Leuchtkristalle für Seilbahn und Tiefen-Scanner' },
   { id: 'lager', name: 'Verlassenes Lager', minDepth: 80, weight: 0.6, color: '#ffd166', text: 'Kisten alter Forscher: ein Ultra-Punkt' },
+  // Expedition 3
+  { id: 'grotte', name: 'Unterwasser-Grotte', minDepth: 100, weight: 0.6, color: '#5ad0e0', text: 'Perlen im stillen Wasser: zwei Booster-Packs' },
+  { id: 'bohrturm', name: 'Alter Bohrturm', minDepth: 140, weight: 0.5, color: '#d08a50', text: 'Rostiges Bohrwerk: Kisten voller Zahnräder und Leuchtkristalle' },
 ];
 export const GOAL_BY_ID: Record<string, GoalDef> = Object.fromEntries(GOALS.map(g => [g.id, g]));
 /** Zufälliges Ziel für diese Tiefe (wenig Leuchtkristalle = Kristallhöhle wahrscheinlicher). */
@@ -152,6 +155,8 @@ export function goalReward(id: string, layer: number): { holz?: number; zahnrad?
     case 'ruine': return { packs: 1, zahnrad: 2 + Math.floor(layer / 4) };
     case 'kristall': return { kristall: 2 + Math.floor(layer / 6) };
     case 'lager': return { ultra: 1, kristall: 1 };
+    case 'grotte': return { packs: 2, holz: 8 };
+    case 'bohrturm': return { zahnrad: 6 + Math.floor(layer / 3), kristall: 3 };
   }
   return {};
 }

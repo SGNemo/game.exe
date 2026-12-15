@@ -1,6 +1,7 @@
 // „Klug spielen“ in einem Schritt (wie tools/bot.ts --strat=klug, vereinfacht): Ziele abholen, Packs öffnen,
 // bestes Upgrade pro Erz kaufen, Ultra- und Kern-Upgrades, Kernbruch. Genutzt vom Test-Menü (ui/debug.ts)
 // und vom Schnellvorlauf (world/warp.ts).
+import { payMats } from '../data/buildmats';
 import { rankUpgrades, nextCost, totalScore } from '../data/advisor';
 import { UPGRADE_BY_ID } from '../data/upgrades';
 import { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } from '../data/unlocks';
@@ -41,6 +42,7 @@ export function autoPlay(g: Game, opts: AutoPlayOpts = {}) {
     if (!pick) break;
     const u = UPGRADE_BY_ID[pick.u.id], c = nextCost(s, u);
     if (!isFinite(c) || c > s.ore) break;
+    payMats(s, u.id);
     s.ore -= c;
     s.upgrades[u.id] = (s.upgrades[u.id] || 0) + 1;
     g.refreshStats();

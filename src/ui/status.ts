@@ -22,9 +22,9 @@ export function crewState(k: Pick<Krumel, 'mode' | 'huntOn' | 'rest' | 'target'>
   return 'work';
 }
 
-export function countCrew(list: readonly Pick<Krumel, 'mode' | 'huntOn' | 'rest' | 'target'>[]): Record<CrewState, number> {
+export function countCrew(list: readonly (Pick<Krumel, 'mode' | 'huntOn' | 'rest' | 'target'> & { weight?: number })[]): Record<CrewState, number> {
   const n: Record<CrewState, number> = { work: 0, rest: 0, wait: 0, fight: 0, flee: 0, grave: 0 };
-  for (const k of list) n[crewState(k)]++;
+  for (const k of list) n[crewState(k)] += k.weight ?? 1; // ein Bündel zählt alle seine Krümel
   return n;
 }
 

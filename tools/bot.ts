@@ -42,6 +42,7 @@ const { writeFileSync, readFileSync, existsSync, mkdirSync } = await import('nod
 const { checkChallenge } = await import('../src/data/challenges');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
+const { payMats } = await import('../src/data/buildmats');
 const { openOnePack } = await import('../src/ui/packs');
 const { fuseAll } = await import('../src/data/fusion');
 const { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } = await import('../src/data/unlocks');
@@ -162,6 +163,7 @@ function buyLevel(id: string): boolean {
   const u = U.UPGRADE_BY_ID[id];
   const c = nextCost(s, u);
   if (!isFinite(c) || c > s.ore) return false;
+  payMats(s, id); // Runde 12: Baumaterial (nextCost prüft schon, ob es reicht)
   s.ore -= c;
   s.upgrades[id] = (s.upgrades[id] || 0) + 1;
   note(id);
@@ -361,6 +363,7 @@ const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt
 
 // ---------- Klumpen-Messung (CLUMP=1): wie dicht arbeiten die Krümel beieinander? ----------
 const CLUMP = !!process.env.CLUMP;
+let kcountNext = 0;
 let clumpNext = 600;
 const stackKinds: Record<string, number> = {};
 const clump = { stack: 0, n: 0, near: 0, crowded: 0, same: 0, spread: 0, samples: 0, workers: 0, faces: 0 };
@@ -432,6 +435,7 @@ try {
     g.update(DT);
     t += DT;
     if (CLUMP && t >= clumpNext) { clumpNext = t + 30; sampleClump(); }
+    if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
     if (!away) activeT += DT;
     const cps = away ? 0 : strat.clicks(t);
     if (cps > 0) {
@@ -531,6 +535,7 @@ res.final = {
   from: start0,
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
+if (process.env.EXPRANK) console.log(`Expedition: Ruf ${Math.floor(s.expRank.ruf)} · Aufträge ${s.expRank.done} · Ziele ${JSON.stringify(s.expLog)} · Brücken ${s.exp.bridges} · Fundstellen ${s.exp.finds} · Taschen ${s.exp.secured}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
 if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
 console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.gamble.tickets || 0, donWins: s.gamble.donWins || 0, donLost: s.gamble.donLost || 0, spins: s.gamble.spins, packsOpened: s.packsOpened }));

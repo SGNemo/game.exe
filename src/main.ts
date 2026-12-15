@@ -20,6 +20,7 @@ import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
+import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
@@ -248,6 +249,9 @@ async function start() {
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   crewHud = new CrewHud(game);
+  // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
+  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#hudbtns > button, #mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
+  hudTitles(); setInterval(hudTitles, 3000);
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {
@@ -330,6 +334,7 @@ async function start() {
   $('sidebtn').addEventListener('click', toggleSide);
   // Runde 12: Klick auf Gebäude, Statue, Haus oder Nagelbrett öffnet dessen Upgrades in der Leiste
   game.placeHints = panel.hints;
+  game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
     const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
     if (!t) return;
@@ -472,8 +477,10 @@ async function start() {
     $('camhint').classList.toggle('on', game.cinema.active);
     // Materialien (Holz aus Bäumen, Glibber von Monstern)
     const holz = s.mats.holz || 0, gl = s.mats.glibber || 0;
-    const zr = s.mats.zahnrad || 0, kr = s.mats.kristall || 0;
-    $('mats').hidden = !holz && !gl && !zr && !kr && !game.st.build.ladder;
+    const zr = s.mats.zahnrad || 0, kr = s.mats.kristall || 0, st = s.mats.stein || 0;
+    $('mats').hidden = !holz && !gl && !zr && !kr && !st && !game.st.build.ladder;
+    $('mat-stein').hidden = !st;
+    txt('stein', fmt(st));
     $('mat-kristall').hidden = !kr;
     txt('kristall', fmt(kr));
     $('expmap').hidden = !isUnlocked(s, 'expedition');

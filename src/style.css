@@ -83,6 +83,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 .matico.cog { background: #c8c0b0; border: 2px dashed #6a6050; border-radius: 6px; }
 .matico.crystal { background: #8af0ff; border: 2px solid #3a8aa0; border-radius: 2px; transform: rotate(45deg) scale(.8); }
 .matico.glibber { background: #6ee07a; border: 2px solid #2e7a3a; border-radius: 6px 6px 3px 3px; }
+.matico.stone { background: #9a94a8; border: 2px solid #4a4458; border-radius: 1px; }
+.res.mats #mat-stein, .res.mats #mat-stein b { color: #d0cadc; }
 /* Krümel-Status (src/ui/status.ts) */
 .res.crew { font: 13px Silkscreen, monospace; color: var(--dim); gap: 12px; pointer-events: auto; cursor: help; flex-wrap: wrap; max-width: 520px; }
 .res.crew .cs { display: inline-flex; align-items: center; gap: 5px; }
@@ -669,6 +671,19 @@ body.collapsed #camctl { right: 44px; }
 .expbuild { margin: 6px 0 10px 18px; padding: 0; }
 .expbuild li.off { opacity: .55; }
 .expbuild b.ok { color: var(--ok); }
+.exprank { margin: 6px 0 4px; padding: 8px 10px; background: #1e1430; border: 2px solid #5a3a7a; }
+.exprank-top, .expq-top { display: flex; justify-content: space-between; gap: 12px; }
+.exprank-top b { color: #f0c8ff; }
+.exprank-next, .expq-rew { color: var(--dim); font-size: .9em; margin-top: 3px; }
+.expbar { height: 8px; background: #120c1c; border: 1px solid #5a3a7a; margin-top: 5px; }
+.expbar.small { height: 5px; }
+.expbar i { display: block; height: 100%; background: linear-gradient(90deg, #b070e0, #f0c8ff); }
+.expquests { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 6px; }
+.expquests li { padding: 6px 8px; background: #1a1228; border-left: 3px solid #b070e0; }
+.expquests li.off, .expperks li.off { opacity: .55; }
+.expperks { list-style: none; margin: 4px 0; padding: 0; }
+.expperks li { margin: 3px 0; }
+.expperks li.got b { color: #f0c8ff; }
 
 /* Gebäude-Info im Dorf (Runde 6, src/ui/buildinginfo.ts) */
 #bldtip { position: absolute; z-index: 30; transform: translate(-50%, calc(-100% - 10px)); max-width: calc(300px * var(--ui)); padding: calc(6px * var(--ui)) calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); line-height: 1.3; color: var(--ink); pointer-events: auto; }
@@ -893,3 +908,39 @@ body.cine #camctl, body.flip.cine #camctl { right: 12px; left: auto; }
 body.flip.cine #camctl { left: 12px; right: auto; }
 #cinebtn svg { display: block; margin: auto; }
 #cinebtn.on { border-color: var(--ore); color: var(--ore); }
+/* Runde 12b: Baumaterial an der Upgrade-Zeile, Unterkategorien oben im Reiter, gesperrte/ungebaute Gebäude */
+.up .mc { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 10px; font: 12px Silkscreen, monospace; color: #d0cadc; }
+.up .mc[hidden] { display: none; }
+.up .mc i { font-style: normal; display: inline-flex; align-items: center; }
+.up .mc i.miss { color: #ff9a9a; }
+.up .mc .matico { width: 9px; height: 9px; margin-right: 4px; }
+.subbar { gap: 4px; }
+.subchip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 2px; min-height: 30px; position: relative; font: 12px Silkscreen, monospace; background: #120a20; border-color: #26173f; color: var(--dim); }
+.subchip .ic12 { width: 16px; height: 16px; }
+.subchip.on { border-color: var(--neon); background: #2a1748; color: #fff; box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
+.subchip.can { border-color: var(--ore); color: #fff3c8; }
+.subchip .dot { display: none; position: absolute; top: -5px; right: -3px; min-width: 14px; padding: 1px 3px 0; font: 11px/1 Silkscreen, monospace; font-style: normal; color: #1a0f2c; background: var(--ore); text-align: center; box-shadow: 0 0 0 1px #000; }
+.subchip.can .dot { display: block; }
+.bldchip.todo canvas { opacity: .45; filter: grayscale(.6); }
+.bldchip.todo::after { content: 'BAU'; position: absolute; left: 2px; bottom: 1px; font: 10px Silkscreen, monospace; color: #ffd166; text-shadow: 1px 1px 0 #000; }
+.bldchip.lock canvas { opacity: .25; filter: grayscale(1); }
+.bldchip .lk { position: absolute; inset: auto 0 2px 0; text-align: center; font: 11px Silkscreen, monospace; color: #ffe0a8; text-shadow: 1px 1px 0 #000; }
+.bld-info { margin: 6px 4px; font-size: 15px; color: #cdbfea; }
+
+/* Runde 11: kompakteres HUD (Wunsch der Person: nimmt zu viel Platz). Knöpfe als eine Reihe Icon-Kacheln
+   (Name als Tooltip, Zahlen-Badges bleiben), Materialien nur Icon + Zahl, schmaler, weniger Abstand. */
+#hud { max-width: 272px; gap: 3px; }
+#hudmain { padding: 2px 8px 4px 5px; gap: 1px; }
+#hudmain .res.ore b { font-size: 22px; }
+#hudmain .res.mats { column-gap: 10px; }
+#hudmain .res.mats > span { font-size: 0; gap: 3px; }
+#hudmain .res.mats > span b { font-size: 13px; }
+#hudbtns { flex-wrap: nowrap; gap: 3px; }
+#hudbtns > .big { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 3px 1px 2px; font-size: 0; gap: 0; }
+#hudbtns .big em { font-size: 11px; top: -3px; right: -3px; padding: 0 3px; }
+#hudbtns #btn-ach em.gems { position: absolute; top: auto; bottom: -3px; right: -3px; font-size: 11px; padding: 0 2px; }
+#hudbtns .big .ico canvas, #hudbtns .big > canvas { max-height: 20px; width: auto; }
+#goal { padding: 3px 8px 4px; gap: 1px 6px; }
+#goal #goaltxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek { padding: 3px 8px 4px; gap: 2px; }
+#peek .pt { -webkit-line-clamp: 1; line-clamp: 1; }
