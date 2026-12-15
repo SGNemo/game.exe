@@ -40,6 +40,7 @@ const { writeFileSync } = await import('node:fs');
 const { checkChallenge } = await import('../src/data/challenges');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
+const { payMats } = await import('../src/data/buildmats');
 const { openOnePack } = await import('../src/ui/packs');
 const { fuseAll } = await import('../src/data/fusion');
 const { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } = await import('../src/data/unlocks');
@@ -141,6 +142,7 @@ function buyLevel(id: string): boolean {
   const u = U.UPGRADE_BY_ID[id];
   const c = nextCost(s, u);
   if (!isFinite(c) || c > s.ore) return false;
+  payMats(s, id); // Runde 12: Baumaterial (nextCost prüft schon, ob es reicht)
   s.ore -= c;
   s.upgrades[id] = (s.upgrades[id] || 0) + 1;
   note(id);

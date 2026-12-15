@@ -23,6 +23,7 @@ import { Sky } from './sky';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
+import { STONE_CHANCE } from '../data/buildmats';
 import { openBuildingInfo } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
@@ -337,6 +338,8 @@ export class Game {
   private listeners: ((e: GameEvent, info?: string) => void)[] = [];
   /** Runde 12: Klick auf einen Ort in der Welt (Gebäude, Statue, Haus, 'board') -> Upgrade-Leiste öffnet ihn. */
   onPlace?: (kind: string) => void;
+  /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
+  onBrowse?: (p: EnvProp) => void;
   /** Runde 12: kaufbare Upgrades je Ort (von der Upgrade-Leiste), für den goldenen Pfeil über Gebäuden. */
   placeHints?: Map<string, number>;
 
@@ -615,6 +618,11 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /** Runde 12b: Kamera gleitet zu einem Punkt (Zoom bleibt, mindestens etwas nah). */
+  lookAt(x: number, y: number) {
+    this.camGoal = { x, y, z: Math.max(this.userZoom, 2) };
+    this.idleT = -6;
   }
   /** „Ganze Szene“: fährt zur Mitte der Spielwelt und zeigt alles. */
   showAll() {
@@ -1894,6 +1902,8 @@ export class Game {
     const zv = f.vein[f.anchor(i)];
     if (zv && ZONE_BY_ORE[zv]) this.zones.onZoneOre(zv, x, y, giga);
     this.s.totals.blocks++;
+    // Runde 12: Bruchstein zum Bauen von Gebäuden (ab der Dorf-Freischaltung)
+    if (rnd() < STONE_CHANCE && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.debris(x, y, this.colorOf(i));

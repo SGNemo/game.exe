@@ -996,6 +996,19 @@ export class Village {
     return best;
   }
 
+  /** Runde 12b: Statue und Gebäude mit Funktion von links nach rechts (zum Durchklicken). */
+  tour(): EnvProp[] {
+    return this.props.filter(q => q.kind === 'statue' || FUNCTION_BUILDINGS.includes(q.kind)).sort((a, b) => a.x - b.x);
+  }
+  /** Nächstes/voriges Gebäude: Kamera fährt hin, Blase und Upgrade-Leiste wechseln mit. */
+  browse(p: EnvProp, dir: number) {
+    const t = this.tour(), i = t.indexOf(p);
+    const q = t[(i + dir + t.length) % t.length];
+    if (!q) return;
+    this.g.lookAt(q.x, GROUND_Y - 24);
+    this.g.onBrowse?.(q);
+  }
+
   /** Was die Info-Blase zu einem Gebäude zeigt; live neu berechnet. */
   info(p: EnvProp): { title: string; lines: string[]; timer?: { text: string; frac: number }; buttons?: InfoButton[] } | null {
     const g = this.g, s = g.s, vs = g.st.village, T = s.village;
@@ -1075,7 +1088,13 @@ export class Village {
     if (fest && !timer) lines.push(`Gerade: ${fest.def.name}!`);
     const d = daylight(dayPhase(g.time));
     if (p.kind === 'notice_board') lines.push(d < 0.12 ? 'Es ist Nacht: das Dorf schläft.' : 'Tagsüber wird gearbeitet, nachts geschlafen.');
-    return { title, lines: lines.filter(Boolean), timer };
+    // Runde 12b (Wunsch der Person): durch die Gebäude mit Funktion durchklicken
+    const tour = this.tour();
+    const buttons = tour.includes(p) && tour.length > 1 ? [
+      { label: '◀', act: () => this.browse(p, -1) },
+      { label: '▶', act: () => this.browse(p, 1) },
+    ] : undefined;
+    return { title, lines: lines.filter(Boolean), timer, buttons };
   }
 
   // ---------------- Platzhalter-Grafik (bis die Sprites da sind) ----------------
@@ -1246,14 +1265,14 @@ export class Village {
       ctx.fillStyle = '#ffd76a'; ctx.fillRect(x - 2, -16 + bob, 5, 4);
       ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1; ctx.strokeRect(x - 1.5, -18.5 + bob, 3, 3);
     }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    // Lesbarkeit: dunkler Rand um die kleine Schrift (steht vor Bergen und Himmel)
-    ctx.font = '6px Silkscreen, monospace';
-    const need = 'braucht: ' + (p.lockText ?? '');
-    ctx.fillStyle = '#ffe0a8';
-    outlined(ctx, p.lockName ?? '', x, -31);
-    ctx.fillStyle = '#ddd0f4';
-    outlined(ctx, need, x, -24);
+    // Runde 12b (Wunsch der Person): nur Schloss und Tiefe, der Text steht in der Blase beim Anklicken
+    const d = /(\d+) m tief/.exec(p.lockText ?? '')?.[1];
+    if (d) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = '6px Silkscreen, monospace';
+      ctx.fillStyle = '#ffe0a8';
+      outlined(ctx, `${d} m`, x, -24);
+    }
   }
 
   /** Baugerüst, während ein Stockwerk aufgesetzt wird. */
