@@ -65,6 +65,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - `src/ui/menu.ts` (+ `menu.css`): Hauptmenü vor dem Spielstart (Pixel-Szene, Weiterspielen/Neues Spiel mit Sicherung `kruemelbruch-backup`, Ruhmeshalle, Einstellungen, Was ist neu). `main.ts` wartet auf `showMainMenu()`.
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
+- Spielstand übertragen (Website ↔ Desktop): `src/savefile.ts` (rein: Datei `.kruemel` mit Kopf, Code `KB1-…`, alte Base64-Codes, prüft Version: neuere `SAVE_VERSION` wird abgelehnt, ältere über `deserialize` migriert) und Fenster `src/ui/savexfer.ts` (Hauptmenü + Einstellungen; vor dem Überschreiben Rückfrage, alter Stand → `BACKUP_KEY`). **Neues Spielstand-Feld, das alte Stände nicht kennen = in `deserialize` absichern**; bei inkompatiblen Änderungen `SAVE_VERSION` hochzählen.
 - `src/version.ts`: Versionsnummer (aus `package.json` + Build-Zeit, von `vite.config.ts` eingesetzt), Update-Hinweis über `version.json`, Cache-Schutz (`bust()` für Sprites, `_headers` für Cloudflare). Pro Runde die Version in `package.json` hochzählen (Runde 4 = 0.4.0, Runde 5 = 0.5.0).
 - `src/music.ts`: prozedurale Lo-Fi-Musik (Abspielen, nahtlose Übergänge, Abwandlung je Durchgang, Stimmungs-Filter). Stücke und Auswahl in `src/data/music.ts` (Runde 10): **neues Stück = Eintrag in `TRACKS` mit `tags`** (Höhlen-Id, Biom-Id, Wetter, dorf/hoehle, tag/abend/nacht, tief). `world/ambience.ts` meldet den Ort per `setMusicMood`; passt das Stück lange nicht, kommt der Übergang früher. Gehörte Stücke `kb-music-heard`, Schalter „Musik folgt dem Ort“ `kb-music-follow`.
 - `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
@@ -126,7 +127,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - **Spiel-Code bleibt unverändert**: Die Hülle lädt das fertige `dist/` über `app://kruemel/`. Feste Herkunft = `localStorage` (Spielstand) liegt dauerhaft in `%APPDATA%\Krümelbruch` und bleibt bei Updates und Neuinstallation erhalten. Nur eine Instanz gleichzeitig (sonst überschreiben sich Spielstände).
 - Tasten: **F11** oder **Alt+Enter** = Vollbild/Fenster (Erststart im Vollbild, danach wie zuletzt; Fenstergröße in `fenster.json`), **F12** = Entwicklerwerkzeuge. Der Vollbild-Knopf im Spiel funktioniert ebenfalls.
 - Build: `.github/workflows/desktop.yml`. Jeder Push auf `develop` ersetzt das Vorab-Release **`desktop-develop`** (fester Link: https://github.com/SGNemo/game.exe/releases/tag/desktop-develop). Tag `v*` = richtiges Release. Von Hand: Actions → „Desktop-Version (Windows)“ → Run workflow. Die .exe ist nicht signiert: Windows SmartScreen fragt beim ersten Start („Weitere Informationen“ → „Trotzdem ausführen“).
-- Ideen: Auto-Update (electron-updater über GitHub Releases), Steam-Version (Steamworks, Erfolge), Spielstand-Ordner öffnen/exportieren, Mac/Linux-Build.
+- Ideen: Auto-Update (electron-updater über GitHub Releases), Steam-Version (Steamworks, Erfolge), Mac/Linux-Build. Spielstand umziehen: Hauptmenü → „Spielstand übertragen“ (Datei oder Code).
 
 ## Spieler-Wünsche, die immer gelten
 

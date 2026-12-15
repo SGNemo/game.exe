@@ -2,6 +2,8 @@
 
 export const SAVE_KEY = 'kruemelbruch-save';
 export const SAVE_VERSION = 3;
+/** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
+export const BACKUP_KEY = 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
