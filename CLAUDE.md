@@ -72,8 +72,8 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 ## Testen und Website
 
 - Lokal: siehe Befehle oben, ein Doppelklick reicht.
-- Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
-- Website über Cloudflare: `wrangler.jsonc` liefert `dist/` aus; Einrichtung siehe README.md.
+- **Website (Haupt-Testlink):** https://kruemelbruch.nemo-adhd-helper.workers.dev/ – Cloudflare Workers Builds baut automatisch bei jedem Merge in `develop` (Worker-Name `kruemelbruch`, muss zu `wrangler.jsonc` passen).
+- Zusätzlicher Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
 
 ## Spieler-Wünsche, die immer gelten
 
