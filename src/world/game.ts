@@ -39,6 +39,7 @@ import { Builder } from './build';
 import { Expedition } from './expedition';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
+import { Surface } from './surface';
 import { Ambience } from './ambience';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
@@ -180,6 +181,8 @@ export class Game {
   sky = new Sky(this);
   /** Gemütliche Atmosphäre: Licht-Ebene, Farbstimmung, Umgebungs-Geräusche, Rastplätze (Runde 9) */
   ambience = new Ambience(this);
+  /** Runde 10: Oberwelt-Stufen und -Biome (world/surface.ts) */
+  surface = new Surface(this);
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
@@ -2271,6 +2274,7 @@ export class Game {
     this.weather.update(dt);
     this.villageFx.update(dt);
     this.ambience.update(dt);
+    this.surface.update();
     this.monsters.update(dt);
     this.expedition.update(dt);
     this.blocks.update(dt);
@@ -3002,21 +3006,8 @@ export class Game {
     this.villageFx.renderBack(ctx);
     ctx.save();
     ctx.translate(0, GROUND_Y);
-    // Berge (Parallaxe) und Dorf-Hintergrund, unten bündig auf dem Boden
-    for (const [layer, par, lift] of [['far', 0.88, 14], ['near', 0.75, 0]] as [string, number, number][]) {
-      if (!hasSheet('mountains') || !hasAnim('mountains', layer)) continue;
-      // Parallaxe: weit entfernte Berge wandern langsamer mit
-      const sh = sheets.mountains, off = this.camX * par;
-      for (let x = Math.floor((x0 - off) / sh.frameW) * sh.frameW; x < x1 - off + sh.frameW; x += sh.frameW)
-        drawSprite(ctx, 'mountains', layer, t, x + off + sh.frameW / 2, -sh.frameH / 2 - lift);
-    }
-    if (hasSheet('village')) {
-      const sh = sheets.village;
-      ctx.globalAlpha = 0.9;
-      for (let x = Math.floor(x0 / sh.frameW) * sh.frameW; x < x1 + sh.frameW; x += sh.frameW)
-        drawSprite(ctx, 'village', 'day', t, x + sh.frameW / 2, -sh.frameH / 2);
-      ctx.globalAlpha = 1;
-    }
+    // Berge (Parallaxe), ferne Siedlung und Dorf-Hintergrund, unten bündig auf dem Boden: je nach Oberwelt-Stufe und Biom
+    this.surface.renderBack(ctx, x0, x1);
     ctx.restore();
     // Erdreich: links und rechts vom Feld und über dem Feld (außer im Schacht)
     const pat = this.rockPattern(ctx, false);
@@ -3041,6 +3032,7 @@ export class Game {
     ctx.save();
     ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
+    this.surface.renderGround(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;

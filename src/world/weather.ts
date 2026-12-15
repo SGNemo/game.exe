@@ -74,7 +74,12 @@ export class Weather {
     if (this.left <= 0) {
       const night = this.night();
       if ((this.id === 'regen' || this.id === 'gewitter') && !night && rnd() < RAINBOW_CHANCE) this.set('regenbogen');
-      else this.set(nextWeather(this.id, night, rnd()));
+      else {
+        let w = nextWeather(this.id, night, rnd());
+        // Runde 10: in den Schneebergen (Oberwelt-Biom nach dem 2. Kernbruch) schneit es statt zu regnen
+        if (w === 'regen' && g.surface?.biome.id === 'winter' && this.id !== 'schnee') w = 'schnee';
+        this.set(w);
+      }
     }
     // Ein- und Ausblenden; Sternschnuppen enden, sobald es hell wird
     const fading = this.left < WEATHER_FADE || (this.id === 'sterne' && !this.night());

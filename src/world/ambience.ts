@@ -171,13 +171,14 @@ export class Ambience {
     const x0 = Math.floor(v.x0 / 4) * 4, x1 = v.x1;
     const S0 = f.shaftX0, S1 = f.shaftX1;
     const inShaft = (x: number) => x > S0 - 2 && x < S1 + 2;
+    const gr = g.surface?.biome.grass ?? ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
     for (let x = x0; x < x1; x += 4) {
       const r = h3(x, 3);
       // Gras hängt ein, zwei Pixel über die Kante
       if (!inShaft(x)) {
-        ctx.fillStyle = r < 0.5 ? '#2f6e4f' : '#3f8a5c';
+        ctx.fillStyle = r < 0.5 ? gr[0] : gr[1];
         ctx.fillRect(x, GROUND_Y + 1, 4, 1 + (r < 0.3 ? 1 : 0));
-        if (r > 0.82) { ctx.fillStyle = '#6fc98a'; ctx.fillRect(x + 1, GROUND_Y - 2, 1, 2); }
+        if (r > 0.82) { ctx.fillStyle = gr[2]; ctx.fillRect(x + 1, GROUND_Y - 2, 1, 2); }
       }
       // Wurzeln: dünne, krumme Fäden nach unten
       if (!inShaft(x) && r > 0.86) {
@@ -205,11 +206,13 @@ export class Ambience {
     for (const [ex, dir] of [[S0, 1], [S1, -1]] as const) {
       for (let k = 0; k < 4; k++) {
         const len = 2 + Math.floor(h3(ex, k) * 4);
-        ctx.fillStyle = k % 2 ? '#3f8a5c' : '#2f6e4f';
+        ctx.fillStyle = k % 2 ? gr[1] : gr[0];
         ctx.fillRect(dir > 0 ? ex + k : ex - k - 1, GROUND_Y, 1, len);
       }
     }
-    this.renderStringLights(ctx, t);
+    // Lichterkette erst ab Oberwelt-Stufe 1 (Runde 10: die Lichtung startet schlicht)
+    const la = Math.max(0, Math.min(1, g.surface?.level ?? 1));
+    if (la > 0.02) { ctx.globalAlpha = la; this.renderStringLights(ctx, t); ctx.globalAlpha = 1; }
   }
 
   /** Lichterkette über dem Schacht-Eingang: zwei Pfosten, durchhängende Schnur, warme Birnchen. */
