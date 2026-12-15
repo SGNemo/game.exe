@@ -4,14 +4,28 @@ Idle-/Incremental-Spiel: Ein Krümel-Schwarm baut einen riesigen Würfel ab, die
 
 Läuft im Browser (TypeScript + Canvas) und wird später als Desktop-App verpackt.
 
-## Spielen und entwickeln
+## Spielen (ein Befehl)
+
+**Windows:** `Spiel-starten.bat` doppelklicken. Beim ersten Mal wird Node.js angeboten (falls es fehlt) und alles Nötige installiert; danach öffnet sich das Spiel im Browser.
+**Mac:** `spiel-starten.command` doppelklicken. **Überall:** `npm start`.
+
+Den Code holt man sich von GitHub: grüner Knopf „Code“ → „Download ZIP“ (Branch `develop` für den neuesten Stand), entpacken, Startdatei doppelklicken. Zum Beenden das schwarze Fenster schließen.
+
+## Entwickeln
 
 ```bash
-npm install
-npm run dev      # startet das Spiel unter http://localhost:5173
+npm start        # installiert bei Bedarf und öffnet das Spiel (http://localhost:5173)
+npm run dev      # nur den Entwicklungsserver starten
+npm run check    # TypeScript prüfen
 npm test         # Unit-Tests
 npm run build    # fertige Dateien in dist/
 ```
+
+Regeln, Ablauf und Struktur stehen in [CLAUDE.md](CLAUDE.md), offene Pläne in [ROADMAP.md](ROADMAP.md).
+
+## Website (Cloudflare)
+
+`wrangler.jsonc` beschreibt eine statische Cloudflare-Website (Workers mit statischen Dateien aus `dist/`). Einrichtung einmalig im Cloudflare-Dashboard, ohne Geheimnisse im Repo: Workers & Pages → Erstellen → Repository importieren → `SGNemo/game.exe`, Branch `develop`, Build-Befehl `npm run build`, Deploy-Befehl `npx wrangler deploy`. Danach baut Cloudflare bei jedem Merge in `develop` neu, die Adresse ist `kruemelbruch.<konto>.workers.dev`.
 
 ## Aufbau
 
