@@ -2,11 +2,11 @@
 // Sie liegen fest an einer Tiefe (gleich in jedem Lauf), hinter den Blöcken, und tauchen beim Graben langsam auf.
 // Wer eins zum ersten Mal freilegt, bekommt eine Meldung und einen kleinen Erz-Fund.
 // Bild: Sprite `wonder_<id>` (Sheet `wonder`), sonst ein im Code gemaltes Pixel-Bild.
+import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BLOCK } from './field';
 import { glow } from './glow';
 import { hash } from './scenery';
-import { fmt } from '../format';
 import type { Game } from './game';
 
 export interface WonderDef {
@@ -276,7 +276,7 @@ export class Wonders {
       g.confetti(x, y, 50);
       g.sparkle(x, y, 24);
       if (g.onScreen(x, y)) void import('../sfx').then(m => m.sfx('relic', 0.8), () => {});
-      g.rewards.toast({ text: `Wunder entdeckt: ${p.def.name}`, sub: `${first ? p.def.sub + ' · ' : ''}+${fmt(v)} Erz`, color: '#ffd27a' });
+      g.rewards.toast({ text: `Wunder entdeckt: ${p.def.name}`, sub: `${first ? p.def.sub + ' · ' : ''}+${oreTxt(v)}`, color: '#ffd27a' });
     }
   }
 

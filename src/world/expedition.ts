@@ -6,6 +6,7 @@
 // - Förderkorb: Aufzug im Hauptschacht, der mit dem Schacht nach unten wächst; Krümel fahren darin schneller.
 // game.ts ruft nur Haken auf: chances, wingFor, scoreBias, moveMult, onBreak, update, render.
 // Platzhalter-Grafik (Rechtecke/Text), bis es echte Sprites gibt.
+import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
@@ -112,7 +113,7 @@ export class Expedition {
     g.addOre(ore, x, y, true);
     s.exp.finds++;
     g.float(x, y - 22, found ? 'FUNDSTELLE ×' + FOUND_MULT + '!' : 'Fundstelle!', '#8af0ff', found ? 10 : 8);
-    g.float(x, y - 10, `+${cogs} Zahnrad${crystal ? ' · +1 Leuchtkristall' : ''} · +${fmt(ore)} Erz`, '#e0d0a0', 7);
+    g.float(x, y - 10, `+${cogs} Zahnrad${crystal ? ' · +1 Leuchtkristall' : ''} · +${oreTxt(ore)}`, '#e0d0a0', 7);
     g.confetti(x, y, found ? 50 : 20);
     g.ring(x, y, '#8af0ff', found ? 26 : 14);
     g.sparkle(x, y, found ? 16 : 6);

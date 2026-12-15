@@ -5,6 +5,7 @@
 // - Jäger-Krümel jagen Monster mit dem Holzschwert; besiegte Monster lassen Glibber fallen (s.mats.glibber, z. B. für Trampoline).
 // - Nach einer Weile werden Monster müde und buddeln sich wieder ein, damit nichts ewig blockiert.
 // Ton: cozy, nie frustrierend. Höchstens 20 % des Schwarms liegen gleichzeitig im Grab.
+import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
 import { ZOO_DEPTH } from '../data/zoo';
@@ -318,7 +319,7 @@ export class Monsters {
     if (ms.flowerSec > 0 && g.s.oreRate > 0) {
       const v = g.s.oreRate * ms.flowerSec;
       g.addOre(v, k.x, k.y, true);
-      g.float(k.x, k.y - 24, '+' + fmt(v) + ' Erz', '#ffd166', 7);
+      g.float(k.x, k.y - 24, '+' + oreTxt(v), '#ffd166', 7);
     }
     if (g.onScreen(k.x, k.y)) sfx('relic', 1.3);
   }
@@ -465,8 +466,8 @@ export class Monsters {
     if (s.oreRate > 0) {
       const v = s.oreRate * BOSS_ORE_SEC * lm;
       g.addOre(v, m.x, m.y, true);
-      loot.push(`+${fmt(v)} Erz`);
-      g.float(m.x, m.y - 34, '+' + fmt(v) + ' Erz', '#ffd166', 10);
+      loot.push(`+${oreTxt(v)}`);
+      g.float(m.x, m.y - 34, '+' + oreTxt(v), '#ffd166', 10);
     }
     s.packs += 1; g.emitPack(); loot.push('1 Pack');
     s.gamble.keys = (s.gamble.keys || 0) + 1; loot.push('1 Tresor-Schlüssel');
@@ -580,7 +581,7 @@ export class Monsters {
     if (s.oreRate > 0) {
       const v = s.oreRate * NEST_ORE_SEC * ms.lootMult;
       g.addOre(v, n.x, n.y, true);
-      sub += ` · +${fmt(v)} Erz`;
+      sub += ` · +${oreTxt(v)}`;
     }
     if (g.zoo.feedable()) { g.zoo.addFood(2, n.x, n.y); sub += ' · 2 Tierfutter'; }
     g.float(n.x, n.y - 16, 'NEST ZERSTÖRT!', '#ffd166', 9);
