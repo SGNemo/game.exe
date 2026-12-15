@@ -64,6 +64,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 ## Grafik-Pipeline
 
 - Sprites werden per Python erzeugt: `tools/make_sprites.py` (ruft `sprites_round1.py`, `sprites_round2.py` … auf). Neue Runde = neue Datei `tools/sprites_roundN.py`.
+- Bild-Varianten: Animationen mit `fps: 0` sind Varianten, das Spiel wählt pro Block fest zufällig eine (block, zone_ore, block_kind, chasm). Gem-Skins: Sheet `krumel_skin_<id>` ersetzt beim normalen Krümel die Einfärbung.
 - Ausgabe: `assets/sprites/*.png` (waagerechte Frame-Streifen) + `assets/sprites.json` (frameW, frameH, animations). `loadAssets` lädt jedes Sheet aus sprites.json automatisch; fehlt ein Sprite, zeichnet das Spiel einen Platzhalter. Übersicht: `assets/README.md`.
 - Pixel-Regeln: ganzzahlig skalieren, `imageSmoothingEnabled = false`, keine runden Ecken in der UI (`--notch`, `.px-box`).
 

@@ -336,6 +336,11 @@ export class Village {
       if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
       const moving = Math.abs(v.tx - v.x) >= 1;
       const anim = (moving ? 'walk' : 'idle') + v.variant;
+      // Schatten wie bei Krümeln und Monstern: zwei dunkle Pixel-Streifen unter den Füßen
+      ctx.fillStyle = 'rgba(4,1,10,0.34)';
+      ctx.fillRect(Math.round(v.x) - 3, -1, 6, 1);
+      ctx.fillStyle = 'rgba(4,1,10,0.22)';
+      ctx.fillRect(Math.round(v.x) - 4, 0, 8, 1);
       if (hasSheet('villager') && hasAnim('villager', anim)) drawSprite(ctx, 'villager', anim, v.phase, v.x, -6, { flip: v.dir < 0 });
       else this.drawVillager(ctx, v, moving);
       if (v.carry) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));

@@ -2174,7 +2174,9 @@ export class Game {
       const floorUnderK = k.kind === 'geist' ? NaN : this.floorUnder(k);
       // am Seil hängend (nicht auf dem Boden, unter Tage) wird immer geklettert, auch schräg; sonst nur beim Steigen
       const onRope = k.kind !== 'geist' && k.y > 2 && floorUnderK !== floorUnderK && this.ropeTop(k) === this.ropeTop(k);
-      const climbAnim = (k.climbing || onRope) && moving && !k.mining ? (sp('climb') ? 'climb' : 'hop') : '';
+      // am Seil: Hand über Hand hoch (rope), sonst ruhig mit beiden Händen hängen (rope_idle); an Wänden: climb
+      const climbAnim = onRope && !k.mining && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
+        : (k.climbing || onRope) && moving && !k.mining ? (sp('climb') ? 'climb' : 'hop') : '';
       const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
@@ -2207,10 +2209,11 @@ export class Game {
         // in der Luft ohne Leiter: der Krümel hängt an einem Kletterseil von der Decke
         const top = this.ropeTop(k);
         if (top === top) {
+          const rx = climbAnim.startsWith('rope') ? k.x : k.x - 0.5; // eigene Seil-Sprites haben das Seil genau in der Mitte
           ctx.fillStyle = 'rgba(150,112,78,0.75)';
-          ctx.fillRect(k.x - 0.5, top, 1, Math.max(0, k.y - 6 - top));
+          ctx.fillRect(rx, top, 1, Math.max(0, k.y - 6 - top));
           ctx.fillStyle = 'rgba(214,180,130,0.6)';
-          for (let ry = Math.ceil(top / 4) * 4; ry < k.y - 6; ry += 4) ctx.fillRect(k.x - 0.5, ry, 1, 1);
+          for (let ry = Math.ceil(top / 4) * 4; ry < k.y - 6; ry += 4) ctx.fillRect(rx, ry, 1, 1);
         }
       }
       const sheet = ws.sheet;
@@ -2221,13 +2224,15 @@ export class Game {
         va = opts[(k.vari + (k.lastCell >>> 0)) % opts.length];
       }
       // climb ist an der rechten Wand gezeichnet: je nach Krümel mal links, mal rechts klettern
-      const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : climbAnim === 'climb' ? k.phase % 2 > 1 : flip;
+      const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : climbAnim === 'climb' ? k.phase % 2 > 1 : climbAnim.startsWith('rope') ? false : flip;
       const alpha = k.kind === 'geist' ? 0.55 + 0.2 * Math.sin(t * 3 + k.phase) : undefined;
-      const name = k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
+      // Gem-Skin: der normale Krümel hat echte Skin-Sprites (Farbe + Hut); andere Arten werden eingefärbt
+      const skinSheet = !k.shiny && sheet === 'krumel' && this.s.look.skin !== 'none' ? 'krumel_skin_' + this.s.look.skin : '';
+      const name = skinSheet && hasSheet(skinSheet) ? skinSheet : k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
       const fh = (sh?.frameH ?? 16) * ws.scale;
       const wob = climbAnim && !sp('climb') ? Math.sin(k.hop * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
       const dy = k.y + hopY + gv + 4 - fh / 2;
-      const tint = ws.tint ?? skinTint(this.s.look, k.kind, t, k.phase); // Skin aus dem Gem-Laden
+      const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
         ctx.translate(0, gv);
@@ -2483,7 +2488,8 @@ export class Game {
       if (sp === 'rubble' || sp === 'crust') ZoneFx.drawBlock(ctx, sp, i, bx, by);
       else if (!sp && hasAnim('zone_ore', anim)) {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
-        drawSprite(ctx, 'zone_ore', anim, t, bx, by, { flip: (hh & 64) > 0 });
+        const za = sheets.zone_ore?.animations[anim];
+        drawSprite(ctx, 'zone_ore', anim, t, bx, by, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
         if (zc && Math.sin(t * 2.2 + i * 1.7) > 0.3) glows.push([x, y, zc, 9 + 3 * Math.sin(t * 3 + i)]);
       } else drawSprite(ctx, 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });

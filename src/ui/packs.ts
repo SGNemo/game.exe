@@ -441,7 +441,7 @@ function openingScene(game: Game) {
     tearline.style.setProperty('--p', String(prog));
     pk.style.setProperty('--charge', String(prog * 3));
     if (Math.floor(prog * 14) > Math.floor(old * 14)) {
-      packSfx('rip', 0.8 + prog * 0.6);
+      packSfx('rip', 0.8 + prog * 0.6, kind);
       // kleiner Ruck in Reiß-Richtung + Papierfetzen in Pack-Farbe an der Riss-Spitze
       pk.classList.remove('jerk'); void pk.offsetWidth; pk.classList.add('jerk');
       const r = body.getBoundingClientRect();
@@ -461,7 +461,7 @@ function openingScene(game: Game) {
     rays.classList.add('burst');
     beam.classList.add('on');
     if (best >= 2) beam.classList.add('big');
-    packSfx('ripdone');
+    packSfx('ripdone', 1, kind);
     flashScreen(best >= 2 ? `rgb(${RGB[RARITIES[best]]})` : '#ffffff', 300, 0.7);
     shake(scene, best >= 3);
     const r = body.getBoundingClientRect();
