@@ -93,7 +93,7 @@ describe('Ziel-Leiste', () => {
     expect(s.goal).toBe(house); // das Haus-Ziel bleibt offen
     expect(s.goalAhead).toContain(house + 1);
     // Dorf frei, Haus gebaut: Haus-Ziel zählt, das vorgezogene wird übersprungen
-    s.unlocked.dorf = true; s.upgrades.house = 1;
+    s.unlocked.dorf = 1; s.upgrades.house = 1;
     claimGoals(s);
     expect(s.goal).toBeGreaterThan(house + 1);
     expect(s.goalAhead).not.toContain(house + 1);
@@ -101,8 +101,8 @@ describe('Ziel-Leiste', () => {
   it('jedes Ziel mit Sperre ist nach dem Kernbruch machbar', () => {
     const s = newState();
     s.kern.count = 1;
-    for (const k of Object.keys(s.unlocked || {})) s.unlocked[k] = true;
-    for (const id of ['dorf', 'brett', 'packs', 'schaetze', 'feld']) s.unlocked[id] = true;
+    for (const k of Object.keys(s.unlocked || {})) s.unlocked[k] = 1;
+    for (const id of ['dorf', 'brett', 'packs', 'schaetze', 'feld']) s.unlocked[id] = 1;
     s.xp.lvl = 30; s.totals.ore = 1e30; s.run.maxDepth = 200; s.totals.maxDepth = 200;
     for (const g of GOALS) if (g.lock) expect(goalLock(s, g), g.text).toBeNull();
   });
