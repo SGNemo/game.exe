@@ -1772,6 +1772,7 @@ def main():
     import sprites_round4  # Grafik-Review Teil 2: mehr Hoehlen-Arten, Parallaxe-Ebene, kleine Animationen
     import sprites_round5  # Grafik-Review Teil 2: Plinko-Rahmen, Trichter, Kugeln der Zonen-Erze
     import sprites_round6  # Grafik-Review Teil 2: Himmel (Mond, Sonne, Wolken), schmale Leiter und Bruecke
+    import sprites_round7  # Runde 5: Seil-Klettern, Block-Varianten, Tiergarten, Expedition, Gem-Skins, Block-Arten
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1828,6 +1829,7 @@ def main():
     sprites_round4.add_round4(sheets)
     sprites_round5.add_round5(sheets)
     sprites_round6.add_round6(sheets)
+    sprites_round7.add_round7(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
