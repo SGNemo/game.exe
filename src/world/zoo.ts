@@ -10,6 +10,7 @@ import { pct } from '../format';
 import { ANIMAL_BY_ID, ANIMALS, cagesPerField, friendLevel, BONUS_NAME, RARITY_COLOR, RARITY_NAME, rollAnimal, ZOO_DEPTH, type AnimalDef } from '../data/zoo';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
+import { drawSprite, hasAnim } from '../assets';
 import { openZooAlbum } from '../ui/zoo';
 import type { Game } from './game';
 
@@ -276,7 +277,8 @@ export class Zoo {
     for (let i = 0; i < f.special.length; i++) {
       if (f.special[i] !== 'cage' || f.hp[i] <= 0) continue;
       const [x, y] = f.center(i);
-      this.drawBars(ctx, x, y, 0.9, f.exposed[i] ? 1 : 0.55);
+      if (hasAnim('cage', 'cage_still')) drawSprite(ctx, 'cage', 'cage_still', t, x, y, { alpha: f.exposed[i] ? 1 : 0.55 });
+      else this.drawBars(ctx, x, y, 0.9, f.exposed[i] ? 1 : 0.55);
       if (Math.sin(t * 3 + i) > 0.7) glow(ctx, x, y, 12, '255,224,138', 0.35);
     }
     for (const c of this.cages) {
@@ -284,18 +286,22 @@ export class Zoo {
       const sx = c.shake > 0 ? Math.sin(t * 60) * 1.2 : 0;
       glow(ctx, c.x, c.y, 18 + Math.sin(t * 4) * 2, c.rare ? '255,209,102' : '255,224,138', 0.4);
       drawAnimal(ctx, a, c.x + sx, c.y + 6, t, Math.sin(t * 1.3) > 0 ? 1 : -1, 0, 0.9);
-      this.drawBars(ctx, c.x + sx, c.y, 1, 1);
+      const spr = hasAnim('cage', 'cage_open');
+      if (spr) drawSprite(ctx, 'cage', c.shake > 0 ? 'cage_open' : 'cage_still', t, c.x, c.y);
+      else this.drawBars(ctx, c.x + sx, c.y, 1, 1);
       // Fortschritt des Schlosses
       const w = 14;
       ctx.fillStyle = 'rgba(20,10,30,0.85)';
       ctx.fillRect(Math.round(c.x - w / 2 - 1), Math.round(c.y - 13), w + 2, 4);
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(Math.round(c.x - w / 2), Math.round(c.y - 12), Math.round(w * Math.min(1, c.prog)), 2);
-      // Schloss
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(Math.round(c.x - 2 + sx), Math.round(c.y + 1), 4, 3);
-      ctx.fillStyle = '#8a5a1a';
-      ctx.fillRect(Math.round(c.x + sx), Math.round(c.y + 2), 1, 1);
+      // Schloss (im Sprite schon drin)
+      if (!spr) {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(Math.round(c.x - 2 + sx), Math.round(c.y + 1), 4, 3);
+        ctx.fillStyle = '#8a5a1a';
+        ctx.fillRect(Math.round(c.x + sx), Math.round(c.y + 2), 1, 1);
+      }
     }
     for (const h of this.hoppers) {
       const a = ANIMAL_BY_ID[h.id];
@@ -322,6 +328,8 @@ export class Zoo {
     ctx.globalAlpha = 1;
   }
 
+  private petMoving(p: Pet): boolean { return p.wait <= 0 && Math.abs(p.tx - p.x) >= 1; }
+
   /** Tiergarten im Dorf (ctx steht auf Bodenhöhe). */
   drawGarden(ctx: CanvasRenderingContext2D, x: number) {
     const t = this.g.time, half = GARDEN_W / 2;
@@ -329,12 +337,20 @@ export class Zoo {
     // Wiese, Teich, Futterkrippe
     r(x - half, -2, GARDEN_W, 2, '#3a7a4a');
     for (let k = 0; k < 14; k++) r(x - half + 3 + k * 6.5, -3 - (k % 3), 1, 2 + (k % 2), '#5ab06a');
-    r(x + half - 26, -3, 14, 2, '#3a7ab0'); r(x + half - 24, -4, 10, 1, '#7ac8ff');
-    r(x - half + 10, -7, 10, 5, '#8a5a3a'); r(x - half + 11, -8, 8, 1, '#e0c070');
-    // Zaun
-    for (let fx = x - half + 2; fx <= x + half - 2; fx += 7) { r(fx, -10, 2, 10, '#9a6a4a'); r(fx, -11, 2, 1, '#c89a6a'); }
-    r(x - half + 2, -8, GARDEN_W - 4, 1, '#b07a50');
-    r(x - half + 2, -4, GARDEN_W - 4, 1, '#b07a50');
+    if (hasAnim('zoo_props', 'fence')) {
+      // Pixel-Sprites: Zaun hinten, Heu, Krippe, Teich (je 32x24, Unterkante = Boden)
+      for (let fx = x - half + 16; fx <= x + half - 16; fx += 30) drawSprite(ctx, 'zoo_props', 'fence', 0, fx, -14, { alpha: 0.9 });
+      drawSprite(ctx, 'zoo_props', 'hay', 0, x - half + 14, -11);
+      drawSprite(ctx, 'zoo_props', 'trough', 0, x - half + 34, -11);
+      drawSprite(ctx, 'zoo_props', 'pond', 0, x + half - 20, -11);
+    } else {
+      r(x + half - 26, -3, 14, 2, '#3a7ab0'); r(x + half - 24, -4, 10, 1, '#7ac8ff');
+      r(x - half + 10, -7, 10, 5, '#8a5a3a'); r(x - half + 11, -8, 8, 1, '#e0c070');
+      // Zaun
+      for (let fx = x - half + 2; fx <= x + half - 2; fx += 7) { r(fx, -10, 2, 10, '#9a6a4a'); r(fx, -11, 2, 1, '#c89a6a'); }
+      r(x - half + 2, -8, GARDEN_W - 4, 1, '#b07a50');
+      r(x - half + 2, -4, GARDEN_W - 4, 1, '#b07a50');
+    }
     // Schild
     r(x - 1, -22, 2, 12, '#7a5a3a');
     r(x - 13, -27, 26, 7, '#c89a6a');
@@ -358,7 +374,7 @@ export class Zoo {
       const a = ANIMAL_BY_ID[p.id];
       const hop = p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0;
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
-      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop, t + p.n, p.dir, p.love > 0 ? 1 : 0, 1);
+      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop, t + p.n, p.dir, p.love > 0 ? 1 : 0, 1, { moving: this.petMoving(p), shadow: hop < 1 });
       // Herz-Bläschen: will gestreichelt werden
       if (p.ready <= 0 && p.love <= 0) {
         const by = -18 + Math.sin(t * 3 + p.x) * 1.5;
@@ -392,7 +408,20 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, c: strin
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
  */
-export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number) {
+export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean } = {}) {
+  // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)
+  if (opts.shadow) {
+    const w = a.shape === 'big' ? 6 : 4;
+    ctx.fillStyle = 'rgba(4,1,10,0.34)';
+    ctx.fillRect(Math.round(x - w + 1), Math.round(y - 1), w * 2 - 2, 1);
+    ctx.fillStyle = 'rgba(4,1,10,0.22)';
+    ctx.fillRect(Math.round(x - w), Math.round(y), w * 2, 1);
+  }
+  const anim = a.id + (happy > 0 ? '_happy' : opts.moving ? '_walk' : '_idle');
+  if (hasAnim('animal', anim)) {
+    drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true });
+    return;
+  }
   const [body, dark, acc] = a.col;
   const r = (xx: number, yy: number, w: number, h: number, c: string) => {
     ctx.fillStyle = c;

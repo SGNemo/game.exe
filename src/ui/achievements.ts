@@ -2,7 +2,7 @@
 // Erfolgs-Liste und Laden für Skins, UI-Themes und Titel. Alles hier erzeugt, index.html bleibt unverändert.
 import './achievements.css';
 import { isUnlocked } from '../data/unlocks';
-import { spriteCanvas } from '../assets';
+import { hasSheet, spriteCanvas } from '../assets';
 import {
   ACH_CATS, ACHIEVEMENTS, achGems, achProgress, checkAchievements, nearest, TIERS, TOTAL_GEMS, type AchCtx, type AchDef,
 } from '../data/achievements';
@@ -267,8 +267,10 @@ function renderShop(body: HTMLElement) {
   body.innerHTML = html;
   body.querySelectorAll<HTMLElement>('[data-skin]').forEach(el => {
     const sk = SKINS.find(x => x.id === el.dataset.skin)!;
-    const cv = spriteCanvas('krumel', 'idle', 4, sk.tint ?? sk.tints?.[0]);
-    if (sk.tints) {
+    // echte Skin-Sprites (Farbe + Hut), sonst wie bisher eingefärbt
+    const own = hasSheet('krumel_skin_' + sk.id);
+    const cv = own ? spriteCanvas('krumel_skin_' + sk.id, 'idle', 4) : spriteCanvas('krumel', 'idle', 4, sk.tint ?? sk.tints?.[0]);
+    if (sk.tints && !own) {
       // bunte Skins: Vorschau wechselt die Farbe
       let i = 0;
       const t = setInterval(() => {
