@@ -186,6 +186,16 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock' | 'event';
 
+/** Runder Pixel-Ring (Radius 4) um einen Nagel für die Nagel-Level-Farbe. */
+const PEG_RING: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+    const d = Math.hypot(dx, dy);
+    if (d >= 3.5 && d < 4.5) out.push([dx, dy]);
+  }
+  return out;
+})();
+
 export class Game {
   st: Stats;
   field: Field;
@@ -3632,13 +3642,12 @@ export class Game {
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;
       this.px.pegGlow(ctx, p, t);
-      // Nagel-Level: farbiger Rahmen hinter dem Nagel (Bronze, Silber, Gold, Smaragd, Lila); Höchststufe funkelt
+      // Nagel-Level: runder Pixel-Ring hinter dem Nagel (Bronze, Silber, Gold, Smaragd, Lila); Höchststufe funkelt
       if (p.lv) {
-        const X = Math.round(p.x), Y = Math.round(p.y), r = 3 + (p.lv >= 3 ? 1 : 0);
-        ctx.globalAlpha = p.lv >= PEG_LV_MAX ? 0.6 + 0.3 * Math.sin(t * 4 + p.x * 0.3) : 0.75;
+        const X = Math.round(p.x), Y = Math.round(p.y);
+        ctx.globalAlpha = p.lv >= PEG_LV_MAX ? 0.6 + 0.3 * Math.sin(t * 4 + p.x * 0.3) : 0.8;
         ctx.fillStyle = PEG_LV_COLOR[p.lv];
-        ctx.fillRect(X - r, Y - r, 2 * r + 1, 1); ctx.fillRect(X - r, Y + r, 2 * r + 1, 1);
-        ctx.fillRect(X - r, Y - r, 1, 2 * r + 1); ctx.fillRect(X + r, Y - r, 1, 2 * r + 1);
+        for (const [dx, dy] of PEG_RING) ctx.fillRect(X + dx, Y + dy, 1, 1);
         ctx.globalAlpha = 1;
       }
       drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
