@@ -29,9 +29,9 @@ export interface ChallengeDef {
 }
 
 export const CHALLENGES: ChallengeDef[] = [
-  { id: 'trupp', name: 'Kleiner Trupp', rule: 'Höchstens 5 normale Krümel und von jeder Spezial-Art nur einer.', krumelCap: 5, specialCap: 1 },
+  { id: 'trupp', name: 'Kleiner Trupp', rule: 'Höchstens 3 normale Krümel und keine Spezial-Krümel.', krumelCap: 3, specialCap: 0 },
   { id: 'stein', name: 'Steinhart', rule: 'Alle Blöcke sind steinhart: Krümel machen nur ein Fünfzigstel Schaden.', dmgMult: 1 / 50 },
-  { id: 'mager', name: 'Magere Adern', rule: 'Jeder Block bringt nur ein Zehntel Erz.', oreMult: 0.1 },
+  { id: 'mager', name: 'Magere Adern', rule: 'Jeder Block bringt nur ein Hundertstel Erz.', oreMult: 0.01 },
   { id: 'brett', name: 'Nacktes Brett', rule: 'Kein Nagelbrett-Ausbau und kein Glücksspiel-Laden. Das Brett bleibt, wie es ist.', lockGroups: ['Nagelbrett', 'Glücksspiel'] },
   { id: 'zelt', name: 'Zeltlager', rule: 'Kein Dorf: keine Häuser und keine Gebäude in diesem Lauf.', lockGroups: ['Dorf'] },
   { id: 'hand', name: 'Handarbeit', rule: 'Alle Automatiken und der Vorarbeiter machen Pause. Du kaufst alles selbst.', noAuto: true },
@@ -39,7 +39,8 @@ export const CHALLENGES: ChallengeDef[] = [
 export const CHALLENGE_BY_ID: Record<string, ChallengeDef> = Object.fromEntries(CHALLENGES.map(c => [c.id, c]));
 
 /** Stufen: so tief muss man mit der Regel in einem Lauf kommen. */
-export const CHAL_TIERS = [60, 100, 140, 170, 200];
+// Balancing Runde 8 (Bot): mit 60/100 m fielen die ersten Stufen nach einem Kernbruch in 3-10 Minuten
+export const CHAL_TIERS = [80, 120, 150, 180, 210];
 /** Einmalige Belohnung je Stufe (Kernsplitter, Gems). */
 export const CHAL_SHARDS = [1, 2, 3, 4, 6];
 export const CHAL_GEMS = [5, 10, 15, 20, 30];
