@@ -298,7 +298,7 @@ function renderShop(body: HTMLElement) {
     equipLook(s, key);
     sfx('legendary');
     const r = b.getBoundingClientRect();
-    try { const [cx, cy] = game.toWorld(r.left, r.top); game.confetti(cx, cy, 30); } catch { /* egal */ }
+    try { const [cx, cy] = game.toWorld(r.left - game.viewX, r.top); game.confetti(cx, cy, 30); } catch { /* egal */ }
     applyLook();
     openAchMenu('shop');
     tick(); // "Neuer Look" / "Modebewusst"

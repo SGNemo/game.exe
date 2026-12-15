@@ -18,7 +18,7 @@ import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
@@ -89,6 +89,8 @@ function settings(refit: () => void, res: AutoRes) {
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
     <p>Breite der Upgrade-Leiste</p>
     <div class="slider"><input type="range" id="sidew" min="${SIDE_MIN}" max="${SIDE_MAX}" step="20" value="${getSideW()}" aria-label="Breite der Upgrade-Leiste"><b id="sidewv">${Math.round(getSideW() / SIDE_DEF * 100)} %</b><button id="sidew0">Standard</button></div>
+    <p>Upgrade-Leiste</p>
+    <div class="row seg" id="sideleft"><button data-v="1" class="${getSideLeft() ? 'on' : ''}">Links</button><button data-v="0" class="${getSideLeft() ? '' : 'on'}">Rechts</button></div>
     <p>Grafik</p>
     <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
@@ -129,6 +131,7 @@ function settings(refit: () => void, res: AutoRes) {
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
   seg('coins', v => setCoinsEnabled(v === '1'));
+  seg('sideleft', v => { setSideLeft(v === '1'); refit(); window.dispatchEvent(new Event('resize')); });
   // Regler wirken sofort (beim Ziehen), gespeichert wird bei jeder Änderung
   const uis = p.querySelector<HTMLInputElement>('#uisize')!, sw = p.querySelector<HTMLInputElement>('#sidew')!;
   const setUi = (v: number) => { uis.value = String(v); setUiSize(v); $('uisizev').textContent = uiSizeLabel(innerWidth, innerHeight, v); refit(); };
@@ -277,27 +280,40 @@ async function start() {
     document.documentElement.style.setProperty('--side-w', Math.round(Math.min(getSideW(), (w * 0.42) / ui)) + 'px');
     game.uiScale = ui;
     const dpr = (window.devicePixelRatio || 1) * res.scale;
+    // Runde 11: Leiste links (Standard) oder rechts; links = Spielfläche beginnt rechts neben der Leiste
+    const flip = getSideLeft() && w > 820;
+    document.body.classList.toggle('flip', flip);
+    // Das Upgrade-Panel deckt eine Seite ab: Spielfläche ist der freie Teil (Breite aus CSS, nicht aus der Animation)
+    const sideW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) * ui;
+    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : sideW;
+    const vx = flip ? Math.round(side) : 0;
+    game.viewX = vx;
     for (const [c, x] of [[canvas, ctx], [fxCanvas, fx]] as const) {
-      c.width = Math.floor(w * dpr);
+      c.width = Math.floor((w - vx) * dpr);
       c.height = Math.floor(h * dpr);
+      c.style.left = vx + 'px';
+      c.style.width = (w - vx) + 'px';
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.imageSmoothingEnabled = false;
     }
-    // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
-    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : $('side').getBoundingClientRect().width;
     game.setView(w - side, h);
     // Dunkel- und Licht-Ebene haben die Breite der Spielfläche, sonst sitzen die Lichtinseln verschoben (Runde 9)
-    for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) el.style.width = (w - side) + 'px'; }
-    game.hudTargets.ore = center($('ore'));
-    game.hudTargets.shard = center($('shardtxt'));
-    game.hudTargets.store = center($('drop'));
-    game.rewards.hudXp = rewardHud.target();
+    for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) { el.style.width = (w - side) + 'px'; el.style.left = vx + 'px'; } }
+    // Ziele für fliegende Erz-/XP-Funken in Spielflächen-Koordinaten
+    const local = (p: { x: number; y: number }) => ({ x: p.x - vx, y: p.y });
+    game.hudTargets.ore = local(center($('ore')));
+    game.hudTargets.shard = local(center($('shardtxt')));
+    game.hudTargets.store = local(center($('drop')));
+    game.rewards.hudXp = local(rewardHud.target());
   }
   window.addEventListener('resize', fit);
   fit();
   if (window.innerWidth <= 820) document.body.classList.add('collapsed');
-  const toggleSide = () => { document.body.classList.toggle('collapsed'); $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥'; setTimeout(fit, 260); fit(); };
-  $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥';
+  // Pfeil zeigt, wohin die Leiste fährt (Leiste links = Pfeile gespiegelt)
+  const sideArrow = () => { const c = document.body.classList.contains('collapsed'), l = document.body.classList.contains('flip'); $('sidebtn').textContent = c !== l ? '⇤' : '⇥'; };
+  const toggleSide = () => { document.body.classList.toggle('collapsed'); sideArrow(); setTimeout(fit, 260); fit(); };
+  sideArrow();
+  window.addEventListener('resize', sideArrow);
   $('sidetoggle').addEventListener('click', toggleSide);
   $('sidebtn').addEventListener('click', toggleSide);
   $('views').addEventListener('click', e => {
@@ -332,15 +348,15 @@ async function start() {
   });
   canvas.addEventListener('pointerup', e => {
     if (down && !down.moved) {
-      if (e.button === 2 || game.markMode) game.mark(e.clientX, e.clientY);
-      else game.click(e.clientX, e.clientY);
+      if (e.button === 2 || game.markMode) game.mark(e.clientX - game.viewX, e.clientY);
+      else game.click(e.clientX - game.viewX, e.clientY);
     }
     down = null;
     canvas.classList.remove('drag');
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
   $('markbtn').addEventListener('click', () => { game.markMode = !game.markMode; $('markbtn').classList.toggle('on', game.markMode); });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - game.viewX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
   $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });

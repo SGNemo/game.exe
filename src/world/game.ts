@@ -268,6 +268,8 @@ export class Game {
 
   // Kamera
   viewW = 800; viewH = 600;
+  /** Abstand der Spielfläche vom linken Fensterrand (Leiste links), für HTML-Elemente über der Welt. */
+  viewX = 0;
   zoom = 1; userZoom = 1; camX = 0; camY = 0;
   hudTargets = { ore: { x: 30, y: 24 }, shard: { x: 30, y: 60 }, store: { x: 400, y: 560 } };
   /** Auto-Kamera: folgt nach ein paar Sekunden ohne Eingabe einem zufälligen Krümel */
