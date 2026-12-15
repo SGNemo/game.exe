@@ -6,6 +6,7 @@ import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './afk';
 import { BUILD_UPGRADES } from './build';
 import { EXPEDITION_UPGRADES } from './expedition';
 import { PLINKO_UPGRADES } from './plinko';
+import { PEG_LV_BONUS } from './plinkofun';
 import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
 import { ZONE_UPGRADES } from './zones';
@@ -200,7 +201,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Schattensprung alle ${fmt(8 * Math.pow(0.9, l))} s, Aufprall ${x(6 + 2 * l)} auf das Ziel und seine Nachbarn` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
-    effect: l => `${8 + l} Reihen Nägel` },
+    effect: l => `+${l} Reihen Nägel: jede Kugel trifft mehr Nägel, und jeder Nagel steigt mit seinen Treffern im Level (+${pct(PEG_LV_BONUS)} Kugel-Wert je Level und Treffer)` },
   { id: 'peghit', name: 'Bumper-Nägel', group: 'Nagelbrett', baseCost: 300, growth: 3, max: 10, unlockOre: 200,
     effect: l => `jeder Nagel-Treffer +${pct(0.03 * l)} Kugel-Wert` },
   { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 30, unlockOre: 60,

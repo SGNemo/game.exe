@@ -25,10 +25,12 @@ export interface Ball {
   v0?: number;
   /** Runde 10 Plinko-Spaß: schon einen Stern getroffen / vom Blitz getroffen / Kometen-Treffer */
   star?: boolean; zap?: boolean; kHits?: number;
+  /** Summe der Nagel-Level aller getroffenen Nägel (Nagel-Level) */
+  lvSum?: number;
 }
 /** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen, 7 Stern, 8 Blitz (Runde 10) */
 export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export interface Peg { x: number; y: number; type: PegType; lit: number; /** Farbe des letzten Treffers (nur Anzeige) */ hue?: string }
+export interface Peg { x: number; y: number; type: PegType; lit: number; /** Farbe des letzten Treffers (nur Anzeige) */ hue?: string; /** Nagel-Level: Schlüssel im Spielstand, Treffer, Level */ key?: string; xp?: number; lv?: number }
 export const PEG_ANIM = ['normal', 'gold', 'split', 'bumper', 'lucky', 'portal', 'multi', 'star', 'blitz'] as const;
 const PEG_COLOR = ['#ffffff', '#f0d070', '#9ad7e0', '#ff7ad0', '#7dff9a', '#c08aff', '#6fe0ff', '#fff3a0', '#8fd8ff'];
 const RAINBOW = ['#ff6b6b', '#ffb36a', '#ffe66a', '#7dff9a', '#6fc8ff', '#c08aff'];
