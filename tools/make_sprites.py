@@ -1768,6 +1768,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     import sprites_round1  # Iterationsrunde 1: neue Arbeiter, Plinko, Dorf, Packs, Deko
     import sprites_round2  # Iterationsrunde 2: Arbeiter-Formen, Klettern, Haeuser, Biome, UI, Effekte
+    import sprites_round3  # Iterationsrunde 3: Fuesse, Holz/Bauen, Monster, Friedhof, XP, Powerups, Zonen
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1820,6 +1821,7 @@ def main():
         sheets[("krumel" if w == "knabber" else f"krumel_{w}") + "_shiny"] = (img, 16, 16, anims)
     sprites_round1.add_round1(sheets)
     sprites_round2.add_round2(sheets)
+    sprites_round3.add_round3(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}

@@ -167,3 +167,14 @@ export function computeOffline(s: GameState, now: number, capHours: number, effi
     giftPacks: Math.min(3, Math.floor(seconds / 3600)),
   };
 }
+
+/** Vollständiger Reset: entfernt alle Daten des Spiels (Spielstand und Einstellungen) aus diesem Browser. */
+export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage) {
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i);
+    if (k && (k === SAVE_KEY || k.startsWith('kruemelbruch') || k.startsWith('kb-'))) keys.push(k);
+  }
+  for (const k of keys) { try { store.removeItem(k); } catch { /* egal */ } }
+  return keys.length;
+}

@@ -46,6 +46,8 @@ button {
 button:hover:not(:disabled) { border-color: var(--neon); background: #2a1748; }
 button:active:not(:disabled) { box-shadow: inset -2px -2px 0 rgba(255,255,255,.07), inset 2px 2px 0 rgba(0,0,0,.45); transform: translateY(1px); }
 button:focus-visible { outline: 2px solid var(--ore); outline-offset: -4px; }
+button.danger { border-color: #c0392b; color: #ffb3a8; }
+button.danger:hover:not(:disabled) { border-color: #ff5a46; background: #4a1620; }
 button:disabled { cursor: default; opacity: 0.5; }
 .ico canvas { display: block; image-rendering: pixelated; }
 /* Pixel-Kasten für Panels (auch für andere Threads) */

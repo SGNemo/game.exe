@@ -94,3 +94,35 @@ Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.
 | fx_burst | 48×48 | common, uncommon, rare, epic, legendary (je 6 Frames; mehr Strahlen und Funken je Seltenheit) |
 | confetti | 4×4 | pink, gold, teal, violet, moss, sky, white, clay (je 4 Frames Drehung) |
 | card_flip | 40×56 | flip (Rückseite dreht weg, Lichtkante) |
+
+## Iterationsrunde 3 (`tools/sprites_round3.py`, Galerie: `python3 tools/build_gallery_round3.py` -> `preview/runde3.html`)
+
+| Datei | Frame | Animationen / Varianten |
+|---|---|---|
+| alle krumel*-Sheets (außer glieder, geist) | wie bisher | jetzt mit sichtbaren Füßen (Schuhe) in jedem Frame; Laufen trippelt gegenläufig. Körper steht 1 px höher |
+| cave_tree | 16×32 | tree_a (türkis, Leuchtpilz), tree_b (lila), tree_c (grün), je 4 Frames Wiegen; stump. Stamm unten, Krone ragt in die Zelle darüber |
+| build | 16×16 | ladder (senkrecht stapelbar), bridge (waagerecht reihbar, Seilgeländer), trampoline, trampoline_bounce (4) |
+| bedrock | 16×16 | rock_a … rock_d, rock (fps 0 = zufällig): unabbaubarer Fels im Feld, kachelbar |
+| mark | 12×12 | flag (4 Frames): Markier-Fähnchen auf einem Block |
+| wood | 8×8 | log |
+| monster_schleim/_wurm/_fledermaus/_krabbe/_kaefer/_schnecke | 16×14 | idle (4), move (4), hurt (1, weiß blitzen), die (4, verblasst mit Sternchen) |
+| krumel_jaeger (+_shiny) | 16×16 | Standard-Set (alle mit Schwert) + attack, attack_2, climb, sit, stretch |
+| grave | 12×14 | cross, round, plank, shroom; grave (fps 0 = zufällig) |
+| grave_fresh | 12×14 | fresh |
+| friedhof_props | 16×20 | fence, gate, lantern, willow |
+| ghost_krumel | 12×12 | float (4) |
+| item_glibber | 8×8 | glibber |
+| powerup | 16×16 | ore, dmg, xp, balls, shards, luck (je 6 Frames, schwebende Blase), pop (6, Einsammeln) |
+| xp | 8×8 | orb (4) |
+| rank_badge | 8×8 | bronze, silver, gold, diamond, rainbow; lvl (alle 5 als Frames) |
+| loot | 10×10 | ball, chest, ultra, gold, shard, bomb (je 4 Frames, schwebt und leuchtet) |
+| loot_glint | 16×16 | glint (6): Overlay für Blöcke mit Inhalt (goldene Ecken + Glanzstreifen) |
+| fx_levelup | 32×32 | burst (8) |
+| zone_ore | 16×16 | bernstein, jade, saphir, rubin, leerkristall, sonnenstein je _poor, normal, _rich |
+| zone_ore_giga | 32×32 | dieselben sechs Namen |
+| ore (Runde 3) | 8×8 | zusätzlich bernstein, jade, saphir, rubin, leerkristall, sonnenstein |
+| fx_rubble | 16×16 | fall (6): Einsturz-Steine mit Staub |
+| fx_crystal_rain | 8×8 | fall (4) |
+| lava_flow | 16×16 | flow (4), waagerecht kachelbar |
+| fx_event | 16×16 | rubble / lava_cool (je 3 Varianten, fps 0; einzeln rubble_a… / lava_cool_a…), spore (4), spring (4), rift (4) |
+| ui_icons (Runde 3) | 12×12 | wood, ladder, bridge, trampoline, mark, axe, friedhof, monster, xp, powerup, ev_quake, ev_crystal, ev_lava, ev_spore, ev_spring, ev_rift, zone_ore (je auch _glow) |

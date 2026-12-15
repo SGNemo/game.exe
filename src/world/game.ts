@@ -326,6 +326,13 @@ export class Game {
     this.camY += wy - ay;
     this.clampCam();
   }
+  /** Sekunden ohne jede Eingabe, bis der Kino-Modus (Kamera folgt Krümeln) startet; 0 = nie. */
+  idleDelay = 20;
+  /** Irgendeine Eingabe irgendwo (Maus, Taste, Upgrade-Kauf): Kino-Modus aus, Timer von vorn. Kamera-Fahrten laufen weiter. */
+  noteInput() {
+    this.idleT = Math.min(this.idleT, 0);
+    this.follow = null;
+  }
   /** Spieler hat etwas gemacht: Auto-Kamera aus. */
   userActed() {
     this.idleT = 0;
@@ -1697,9 +1704,9 @@ export class Game {
       if (this.clearT < 0) this.nextField();
     }
 
-    // Auto-Kamera: nach 6 s ohne Eingabe einem zufälligen Krümel folgen, alle 9 s wechseln
+    // Kino-Modus: erst bei echter Abwesenheit (idleDelay s ohne Maus/Taste/Klick) einem zufälligen Krümel folgen, alle 9 s wechseln
     this.idleT += dt;
-    if (this.idleT > 6 && this.krumel.length) {
+    if (this.idleDelay > 0 && this.idleT > this.idleDelay && this.krumel.length) {
       this.followT -= dt;
       if (!this.follow || this.followT <= 0 || !this.krumel.includes(this.follow)) {
         this.follow = this.krumel[Math.floor(rnd() * this.krumel.length)];
