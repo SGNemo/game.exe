@@ -60,7 +60,7 @@ export class VillageLife {
       if (people.some(p => p.job === j)) continue;
       const free = people.find(p => !p.job);
       if (!free) break;
-      free.job = j; free.js = undefined;
+      free.job = j; free.js = undefined; free.v = 16 + rnd() * 8; // wer einen Job hat, läuft zügig
     }
     const houses = this.v.props.filter(p => p.kind.startsWith('house_'));
     for (const p of people) if (p.home === undefined || p.home >= houses.length) p.home = houses.length ? Math.floor(rnd() * houses.length) : undefined;
@@ -75,7 +75,9 @@ export class VillageLife {
   /** Arbeitsplatz eines Jobs: Holzfäller an einen Baum am Rand, sonst neben das Gebäude. */
   private workX(j: JobDef, p: Villager): number | null {
     if (j.at === 'tree') {
-      const trees = this.v.props.filter(q => q.kind.startsWith('tree')).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));
+      const pile = this.v.props.find(q => q.kind === 'woodpile');
+      const side = pile ? Math.sign(pile.x) : (p.variant === '_b' ? -1 : 1);
+      const trees = this.v.props.filter(q => q.kind.startsWith('tree') && Math.sign(q.x) === side).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));
       if (!trees.length) return null;
       const t = trees[Math.floor(rnd() * Math.min(3, trees.length))];
       return t.x + (t.x > 0 ? -9 : 9);
@@ -85,11 +87,12 @@ export class VillageLife {
     return b.x + (p.variant === '_b' ? -1 : 1) * (b.w / 2 - 4);
   }
 
-  private targetX(j: JobDef): number | null {
+  private targetX(j: JobDef, from: number): number | null {
     for (const kind of j.to) {
       if (kind === 'house') {
-        const hs = this.v.props.filter(q => q.kind.startsWith('house_'));
-        if (hs.length) return hs[Math.floor(rnd() * hs.length)].x;
+        // eines der näheren Häuser, damit niemand ewig quer durchs Dorf läuft
+        const hs = this.v.props.filter(q => q.kind.startsWith('house_')).sort((a, b) => Math.abs(a.x - from) - Math.abs(b.x - from));
+        if (hs.length) return hs[Math.floor(rnd() * Math.min(4, hs.length))].x;
         continue;
       }
       if (kind === 'shaft') return (this.g.field.shaftX0 + this.g.field.shaftX1) / 2;
@@ -193,7 +196,7 @@ export class VillageLife {
       p.jt = (p.jt ?? 0) - dt;
       this.workFx(j.work, p, dt);
       if (p.jt <= 0) {
-        const to = this.targetX(j);
+        const to = this.targetX(j, p.x);
         if (to === null) { p.js = undefined; return true; }
         p.js = 'carry'; p.carry = j.carry; p.tx = to;
       }
@@ -229,7 +232,7 @@ export class VillageLife {
 
   // ---------------- Dorffest ----------------
   private festX(): number {
-    const m = this.v.props.find(q => q.kind === 'maypole') ?? this.v.props.find(q => q.kind === 'campfire');
+    const m = this.v.props.find(q => q.kind === 'campfire') ?? this.v.props.find(q => q.kind === 'maypole');
     return m ? m.x : 0;
   }
 

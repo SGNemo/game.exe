@@ -305,7 +305,7 @@ export class Village {
         const ddx = v.tx - v.x;
         if (Math.abs(ddx) >= 1) {
           v.dir = Math.sign(ddx);
-          const sp = v.v * (this.rushT > 0 ? 1.6 : 1) * (v.carry ? 0.8 : 1) * (v.js === 'fest' || v.js === 'home' ? 1.5 : 1);
+          const sp = v.v * (this.rushT > 0 ? 1.6 : 1) * (v.carry ? 0.8 : 1) * (v.js === 'fest' || v.js === 'home' ? 2.5 : 1);
           v.x += Math.sign(ddx) * Math.min(Math.abs(ddx), sp * dt);
         }
         continue;
