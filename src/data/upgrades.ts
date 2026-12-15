@@ -2,13 +2,15 @@
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
+import { BUILD_UPGRADES } from './build';
 import { PLINKO_UPGRADES } from './plinko';
+import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Powerups';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups';
 
 export interface UpgradeDef {
   id: string;
@@ -111,6 +113,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Feld ${40 + 6 * l} × ${24 + 3 * l} Blöcke` },
   // Flächen-Schaden (Beben, Bröckeln, Sternschnuppen, Sprengmeister): siehe data/aoe.ts
   ...AOE_UPGRADES,
+  ...BUILD_UPGRADES,
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
   ...REWARD_UPGRADES,
   { id: 'store', name: 'Kugel-Speicher', group: 'Nagelbrett', baseCost: 120, growth: 2.2, max: 20, unlockOre: 40,
@@ -185,6 +188,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `offline bis ${4 + 2 * l} Std` },
   // Plinko-Ausbau (Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat): siehe data/plinko.ts
   ...PLINKO_UPGRADES,
+  // Monster und Friedhof: siehe data/monsters.ts
+  ...MONSTER_UPGRADES,
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));

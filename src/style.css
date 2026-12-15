@@ -46,6 +46,8 @@ button {
 button:hover:not(:disabled) { border-color: var(--neon); background: #2a1748; }
 button:active:not(:disabled) { box-shadow: inset -2px -2px 0 rgba(255,255,255,.07), inset 2px 2px 0 rgba(0,0,0,.45); transform: translateY(1px); }
 button:focus-visible { outline: 2px solid var(--ore); outline-offset: -4px; }
+button.danger { border-color: #c0392b; color: #ffb3a8; }
+button.danger:hover:not(:disabled) { border-color: #ff5a46; background: #4a1620; }
 button:disabled { cursor: default; opacity: 0.5; }
 .ico canvas { display: block; image-rendering: pixelated; }
 /* Pixel-Kasten für Panels (auch für andere Threads) */
@@ -68,6 +70,13 @@ button:disabled { cursor: default; opacity: 0.5; }
 .res b.pulse { transform: scale(1.12); }
 .res small { color: var(--dim); font: 13px Silkscreen, monospace; }
 .res.shard { font: 13px Silkscreen, monospace; color: var(--shard); }
+.res.mats { font: 13px Silkscreen, monospace; color: #e0b070; gap: 14px; }
+.res.mats b { font-size: 18px; color: #f0c890; }
+.res.mats #mat-glibber, .res.mats #mat-glibber b { color: #8af07a; }
+.matico { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); }
+.matico.wood { background: #a8703f; border: 2px solid #5a3420; border-radius: 3px; }
+.matico.glibber { background: #6ee07a; border: 2px solid #2e7a3a; border-radius: 6px 6px 3px 3px; }
+#markbtn.on { background: #ff7ab0; color: #1a1226; }
 .bar { display: inline-block; width: 80px; height: 8px; background: #0c0912; border: 2px solid #000; box-sizing: content-box; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--shard) 0 6px, #ff9be4 6px 8px); transition: width .2s steps(6); }
 .big { display: flex; align-items: center; gap: 8px; font: 14px Silkscreen, monospace; padding: 4px 12px 4px 8px; background: rgba(30,18,51,.95); }

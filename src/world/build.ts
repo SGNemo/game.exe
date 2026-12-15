@@ -1,0 +1,340 @@
+// Holz und Bauen im Feld: Bäume in Höhlen fällen, Leitern/Brücken/Trampoline bauen,
+// unabbaubaren Fels zeichnen und markierte Blöcke (Krümel graben dorthin).
+// game.ts ruft nur ein paar Haken auf: moveMult, maybeBuild, scoreBias, onTree, onBreak, render, lights.
+import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { fmt } from '../format';
+import { sfx, wsfx } from '../sfx';
+import { TRAMP_GLIBBER, TRAMP_WOOD, LADDER_COST, BRIDGE_COST } from '../data/build';
+import { BLOCK, BRIDGE, LADDER, TRAMPOLINE, type Field } from './field';
+import { glow } from './glow';
+import type { Game } from './game';
+
+const rnd = Math.random;
+/** Baumstumpf nach dem Fällen (nur Deko) */
+export const STUMP = 4;
+const TREE_VARIANTS = ['tree_a', 'tree_b', 'tree_c'];
+
+/** Was build.ts von einem Krümel braucht. */
+export interface Walker {
+  x: number; y: number; vx: number; vy: number;
+  rest: number; restMax: number; placing?: boolean;
+  phase: number; climbing: boolean; mining: boolean; target: number;
+  boing?: number;
+}
+
+interface FallingTree { x: number; y: number; t: number; dir: number; v: string }
+
+export class Builder {
+  private falling: FallingTree[] = [];
+  private bounce = new Map<number, number>();
+  private field: Field | null = null;
+  /** Bau-Hinweis nur ab und zu als Text, sonst wird es zu wuselig */
+  private msgT = 0;
+
+  constructor(private g: Game) {}
+
+  get wood() { return this.g.s.mats.holz || 0; }
+  get glibber() { return this.g.s.mats.glibber || 0; }
+  private pay(holz: number, glibber = 0) {
+    const m = this.g.s.mats;
+    m.holz = (m.holz || 0) - holz;
+    if (glibber) m.glibber = (m.glibber || 0) - glibber;
+  }
+
+  private sync() {
+    if (this.field !== this.g.field) { this.field = this.g.field; this.falling = []; this.bounce.clear(); }
+  }
+
+  // ---------------- Bewegung ----------------
+  /** Tempo-Faktor für einen Krümel im Feld (Leiter, Brücke, Trampolin-Schwung). */
+  moveMult(k: Walker, dx: number, dy: number): number {
+    const f = this.g.field, b = this.g.st.build;
+    if (k.y < 0) return 1;
+    const c = f.indexAt(k.x, k.y);
+    if (c < 0 || !f.isOpen(c)) return 1;
+    const here = f.build[c];
+    const vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+    if (vertical && dy < 0 && here === TRAMPOLINE && b.tramp && !(k.boing && k.boing > 0.6)) {
+      k.boing = 1.1;
+      this.bounce.set(c, 0.5);
+      const [x, y] = f.center(c);
+      if (this.g.onScreen(x, y)) {
+        sfx('bumper', 0.8 + rnd() * 0.3);
+        if (this.g.time - this.msgT > 1.5) { this.msgT = this.g.time; this.g.float(x, y - 10, 'boing!', '#8af07a', 7); }
+      }
+      this.g.ring(x, y + 4, '#8af07a', 10);
+    }
+    if (vertical && dy < 0 && k.boing && k.boing > 0 && b.tramp) return b.tramp;
+    if (vertical && here === LADDER && b.ladder) return b.ladder;
+    if (!vertical && here === BRIDGE && b.bridge) return b.bridge;
+    return 1;
+  }
+
+  /** Unterwegs im Feld: ab und zu baut ein Krümel eine Leiter, Brücke oder ein Trampolin, wo er gerade ist. */
+  maybeBuild(k: Walker, dt: number) {
+    const f = this.g.field, st = this.g.st, b = st.build;
+    if (k.mining || k.rest > 0 || k.y < BLOCK / 2 || f.appear < 1) return;
+    if (!b.ladder && !b.bridge && !b.tramp) return;
+    if (rnd() > dt * 0.7 * b.buildRate) return;
+    const c = f.indexAt(k.x, k.y);
+    if (c < 0 || !f.isOpen(c)) return;
+    const x = f.x(c), y = f.y(c);
+    const below = f.at(x, y + 1), above = f.at(x, y - 1);
+    const vertical = Math.abs(k.vy) > Math.abs(k.vx) * 1.2;
+    let type = 0;
+    // mit Trampolin-Bau und Glibber: etwas Holz fürs nächste Trampolin zurücklegen
+    const reserve = b.tramp && this.glibber >= TRAMP_GLIBBER ? TRAMP_WOOD : 0;
+    if (b.tramp && vertical && k.vy < 0 && (f.build[c] === 0 || f.build[c] === LADDER) && this.wood >= TRAMP_WOOD && this.glibber >= TRAMP_GLIBBER
+      && (below < 0 || !f.isOpen(below)) && this.openRun(f, x, y) >= 4 && !this.trampNear(f, c)) type = TRAMPOLINE;
+    else if (f.build[c] !== 0) return;
+    else if (b.ladder && vertical && this.wood >= LADDER_COST + reserve && (above < 0 ? y === 0 : f.isOpen(above) || y === 0)) type = LADDER;
+    else if (b.bridge && !vertical && Math.abs(k.vx) > 5 && this.wood >= BRIDGE_COST + reserve && below >= 0 && f.isOpen(below) && f.build[below] !== LADDER) type = BRIDGE;
+    if (!type) return;
+    if (type === TRAMPOLINE) this.pay(TRAMP_WOOD, TRAMP_GLIBBER);
+    else this.pay(type === LADDER ? LADDER_COST : BRIDGE_COST);
+    f.build[c] = type;
+    k.rest = k.restMax = st.build.buildTime * (type === TRAMPOLINE ? 2 : 1);
+    k.placing = true;
+    k.vx = 0; k.vy = 0;
+    const [cx, cy] = f.center(c);
+    this.g.chips(cx, cy, '#c08a50', type === TRAMPOLINE ? 10 : 5);
+    if (type === TRAMPOLINE) {
+      this.g.sparkle(cx, cy, 12);
+      this.g.ring(cx, cy, '#8af07a', 16);
+      this.g.float(cx, cy - 12, 'Trampolin!', '#8af07a', 8);
+      if (this.g.onScreen(cx, cy)) sfx('win', 1.2);
+    } else {
+      this.g.sparkle(cx, cy, 3);
+      if (this.g.onScreen(cx, cy)) {
+        wsfx('dig', 0.7);
+        if (this.g.time - this.msgT > 2.5) { this.msgT = this.g.time; this.g.float(cx, cy - 10, type === LADDER ? 'Leiter!' : 'Brücke!', '#e0b070', 6); }
+      }
+    }
+  }
+
+  /** Wie viele offene Zellen liegen senkrecht über (x, y)? */
+  private openRun(f: Field, x: number, y: number) {
+    let n = 0;
+    for (let yy = y - 1; yy >= 0 && f.isOpen(f.at(x, yy)); yy--) n++;
+    return n + (y - n - 1 < 0 ? 4 : 0); // reicht bis ganz nach oben: zählt als hoch
+  }
+  private trampNear(f: Field, c: number) {
+    const x = f.x(c), y = f.y(c);
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -2; dx <= 2; dx++) { const j = f.at(x + dx, y + dy); if (j >= 0 && f.build[j] === TRAMPOLINE) return true; }
+    return false;
+  }
+
+  // ---------------- Ziel-Wahl ----------------
+  /** Folgt dieser Krümel den Markierungen? (fester Anteil des Schwarms) */
+  follows(k: Walker) {
+    const share = this.g.st.build.markShare;
+    return share > 0 && this.g.field.marks.length > 0 && ((k.phase * 7.31) % 1) < share;
+  }
+  /** Zusatz-Punkte für einen möglichen Ziel-Block (kleiner = lieber). */
+  scoreBias(k: Walker, i: number): number {
+    const f = this.g.field;
+    let sc = 0;
+    if (f.special[i] === 'tree') sc -= this.wood < 40 ? 6 : 2;
+    if (this.follows(k)) {
+      const x = f.x(i), y = f.y(i);
+      let dm = Infinity;
+      for (const m of f.marks) dm = Math.min(dm, Math.abs(f.x(m) - x) + Math.abs(f.y(m) - y));
+      sc += dm * 1.5;
+      if (f.marks.includes(f.anchor(i))) sc -= 25;
+    }
+    return sc;
+  }
+
+  // ---------------- Bäume ----------------
+  /** Baum gefällt: Holz, Blätter, der Baum kippt um, ein Stumpf bleibt. */
+  onTree(i: number, x: number, y: number) {
+    const g = this.g, f = g.field;
+    this.sync();
+    const n = g.st.build.woodPerTree;
+    g.s.mats.holz = (g.s.mats.holz || 0) + n;
+    f.build[i] = STUMP;
+    this.falling.push({ x, y, t: 0, dir: rnd() < 0.5 ? -1 : 1, v: TREE_VARIANTS[i % TREE_VARIANTS.length] });
+    g.chips(x, y, '#c08a50', 10);
+    g.chips(x, y - 10, '#6ee0a0', 12);
+    g.float(x, y - 16, `+${fmt(n)} Holz`, '#e0b070', 9);
+    g.float(x, y - 26, 'TIMBER!', '#8af07a', 7);
+    g.sparkle(x, y - 8, 8);
+    if (g.onScreen(x, y)) { sfx('break', 0.45); wsfx('dig', 0.5); }
+  }
+
+  // ---------------- Markierungen ----------------
+  /** Markierung an Zelle i an- oder ausschalten. Gibt eine kurze Meldung zurück (oder '' wenn nichts passiert). */
+  toggleMark(i: number): string {
+    const g = this.g, f = g.field, max = g.st.build.marks;
+    if (!max) return 'Markieren braucht das Upgrade „Markier-Fähnchen“';
+    if (i < 0 || !f.isMinable(i)) return '';
+    const a = f.anchor(i);
+    const [x, y] = f.center(a);
+    const at = f.marks.indexOf(a);
+    if (at >= 0) { f.marks.splice(at, 1); g.ring(x, y, '#ff7ab0', 8); sfx('click', 0.8); return 'Markierung entfernt'; }
+    f.marks.push(a);
+    while (f.marks.length > max) f.marks.shift();
+    g.ring(x, y, '#ff7ab0', 18);
+    g.sparkle(x, y, 8);
+    sfx('coin', 0.8);
+    return '';
+  }
+
+  /** Block bricht: war er markiert, gibt es eine Belohnung. Rückgabe: Loot-Faktor. */
+  onBreak(i: number, x: number, y: number): number {
+    const g = this.g, f = g.field;
+    const at = f.marks.indexOf(i);
+    if (at < 0) return 1;
+    f.marks.splice(at, 1);
+    g.confetti(x, y, 40);
+    g.ring(x, y, '#ff7ab0', 26);
+    g.float(x, y - 14, 'ZIEL! ×' + fmt(g.st.build.markLoot), '#ff9ad0', 10);
+    if (g.onScreen(x, y)) sfx('win', 1);
+    g.shake = Math.max(g.shake, 3);
+    return g.st.build.markLoot;
+  }
+
+  // ---------------- Zeichnen ----------------
+  update(dt: number) {
+    this.sync();
+    for (const k of this.g.krumel) if (k.boing && k.boing > 0) k.boing -= dt;
+    for (const ft of this.falling) ft.t += dt;
+    this.falling = this.falling.filter(ft => ft.t < 1.4);
+    for (const [c, v] of this.bounce) { if (v - dt <= 0) this.bounce.delete(c); else this.bounce.set(c, v - dt); }
+  }
+
+  /** Fels, Bäume, Aufbauten und Markierungen im sichtbaren Teil des Feldes. */
+  render(ctx: CanvasRenderingContext2D) {
+    const g = this.g, f = g.field, t = g.time, v = g.view;
+    this.sync();
+    const c0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK) - 1), c1 = Math.min(f.cols - 1, Math.ceil((v.x1 - f.left) / BLOCK));
+    const r0 = Math.max(0, Math.floor(v.y0 / BLOCK) - 2), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK) + 1);
+    for (let row = r0; row <= r1; row++) for (let i = row * f.cols + c0, ie = row * f.cols + c1; i <= ie; i++) {
+      if (!f.built(i)) continue;
+      const x = f.left + f.x(i) * BLOCK + BLOCK / 2, y = f.y(i) * BLOCK + BLOCK / 2;
+      const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
+      if (f.solid[i]) { this.drawRock(ctx, f, i, x, y, hh); continue; }
+      if (f.special[i] === 'tree' && f.hp[i] > 0) { this.drawTree(ctx, x, y, TREE_VARIANTS[i % 3], t + (hh % 7), f.flash[i]); continue; }
+      const b = f.build[i];
+      if (!b || f.hp[i] > 0) continue;
+      if (b === LADDER) this.drawLadder(ctx, x, y);
+      else if (b === BRIDGE) this.drawBridge(ctx, x, y, f.isOpen(f.at(f.x(i) - 1, f.y(i))) && f.build[i - 1] === BRIDGE, f.x(i) < f.cols - 1 && f.build[i + 1] === BRIDGE);
+      else if (b === TRAMPOLINE) this.drawTramp(ctx, x, y, this.bounce.get(i) ?? 0, t);
+      else if (b === STUMP) this.drawStump(ctx, x, y);
+    }
+    for (const ft of this.falling) this.drawFalling(ctx, ft);
+    // Markierungen: Fähnchen mit pulsierendem Rahmen
+    for (const m of f.marks) {
+      if (!f.isAlive(m)) continue;
+      const [x, y] = f.center(m);
+      const s = f.isGiga(m) ? BLOCK * 2 : BLOCK;
+      const ox = f.isGiga(m) ? BLOCK / 2 : 0;
+      const p = 0.5 + 0.5 * Math.sin(t * 5 + m);
+      ctx.strokeStyle = `rgba(255,122,176,${0.55 + 0.4 * p})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + ox - s / 2 + 0.5 - p, y + ox - s / 2 + 0.5 - p, s - 1 + 2 * p, s - 1 + 2 * p);
+      if (hasSheet('mark')) drawSprite(ctx, 'mark', 'flag', t, x + ox, y + ox - s / 2 - 4);
+      else {
+        const fx = Math.round(x + ox - 2), fy = Math.round(y + ox - s / 2 - 9);
+        ctx.fillStyle = '#3a2840'; ctx.fillRect(fx, fy, 1, 9);
+        ctx.fillStyle = '#ff7ab0'; ctx.fillRect(fx + 1, fy, 4 + Math.round(Math.sin(t * 6 + m)), 3);
+        ctx.fillStyle = '#ffd0e4'; ctx.fillRect(fx + 1, fy, 2, 1);
+      }
+      glow(ctx, x + ox, y + ox, 14 + 4 * p, '255,122,176', 0.35);
+    }
+  }
+
+  /** Lichtpunkte für die Dunkelheit (Markierungen und Trampoline sieht man auch tief unten). */
+  lights(): [number, number, number][] {
+    const f = this.g.field, out: [number, number, number][] = [];
+    for (const m of f.marks) { const [x, y] = f.center(m); out.push([x, y, 40]); }
+    return out;
+  }
+
+  private drawRock(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number) {
+    if (hasSheet('bedrock')) { drawSprite(ctx, 'bedrock', ['rock_a', 'rock_b', 'rock_c', 'rock_d'][hh % 4], 0, x, y, { flip: (hh & 64) > 0 }); return; }
+    const L = x - BLOCK / 2, T = y - BLOCK / 2;
+    ctx.fillStyle = '#16101f';
+    ctx.fillRect(L, T, BLOCK, BLOCK);
+    // kantige Facetten, Kanten zu offenen Zellen heller
+    ctx.fillStyle = '#231a31';
+    ctx.fillRect(L + 2 + (hh % 3), T + 2 + ((hh >> 3) % 3), 6, 5);
+    ctx.fillRect(L + 8 - ((hh >> 5) % 3), T + 9, 5, 4);
+    ctx.fillStyle = '#2f2440';
+    ctx.fillRect(L + 3 + (hh % 3), T + 2 + ((hh >> 3) % 3), 3, 1);
+    ctx.fillRect(L + 9 - ((hh >> 5) % 3), T + 9, 2, 1);
+    const xx = f.x(i), yy = f.y(i);
+    ctx.fillStyle = '#433657';
+    if (yy > 0 && f.isOpen(f.at(xx, yy - 1))) ctx.fillRect(L, T, BLOCK, 1);
+    if (f.isOpen(f.at(xx - 1, yy))) ctx.fillRect(L, T, 1, BLOCK);
+    if (xx < f.cols - 1 && f.isOpen(f.at(xx + 1, yy))) ctx.fillRect(L + BLOCK - 1, T, 1, BLOCK);
+    ctx.fillStyle = '#0a0612';
+    if (yy < f.rows - 1 && f.isOpen(f.at(xx, yy + 1))) ctx.fillRect(L, T + BLOCK - 1, BLOCK, 1);
+  }
+
+  private drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, v: string, t: number, flash: number) {
+    const shake = flash > 0 ? Math.sin(t * 60) * flash * 1.5 : 0;
+    if (hasSheet('cave_tree')) { drawSprite(ctx, 'cave_tree', hasAnim('cave_tree', v) ? v : 'tree_a', t, x + shake, y - 8); return; }
+    const bx = Math.round(x + shake), by = y + BLOCK / 2;
+    const sway = Math.round(Math.sin(t * 1.3) * 1);
+    ctx.fillStyle = '#4a2c1e'; ctx.fillRect(bx - 2, by - 12, 4, 12);
+    ctx.fillStyle = '#6e4230'; ctx.fillRect(bx - 1, by - 12, 1, 11);
+    ctx.fillStyle = '#4a2c1e'; ctx.fillRect(bx - 4, by - 2, 8, 2);
+    const leaf = v === 'tree_a' ? ['#2e7a6a', '#46b098', '#8af0c8'] : v === 'tree_b' ? ['#5a3a8a', '#8a5ad0', '#d0a0ff'] : ['#3a6a2e', '#5aa046', '#b0f08a'];
+    const cx = bx + sway, cy = by - 17;
+    ctx.fillStyle = leaf[0]; ctx.fillRect(cx - 7, cy - 4, 14, 8); ctx.fillRect(cx - 5, cy - 7, 10, 13);
+    ctx.fillStyle = leaf[1]; ctx.fillRect(cx - 5, cy - 5, 9, 7); ctx.fillRect(cx - 3, cy - 7, 6, 3);
+    ctx.fillStyle = leaf[2]; ctx.fillRect(cx - 3, cy - 5, 3, 2);
+    if (Math.sin(t * 2.1) > 0.7) { ctx.fillStyle = leaf[2]; ctx.fillRect(cx + 3, cy + 1, 1, 1); }
+    glow(ctx, cx, cy, 12, v === 'tree_b' ? '200,140,255' : '120,240,200', 0.18);
+  }
+
+  private drawStump(ctx: CanvasRenderingContext2D, x: number, y: number) {
+    if (hasSheet('cave_tree') && hasAnim('cave_tree', 'stump')) { drawSprite(ctx, 'cave_tree', 'stump', 0, x, y - 8); return; }
+    const by = y + BLOCK / 2;
+    ctx.fillStyle = '#4a2c1e'; ctx.fillRect(x - 3, by - 4, 6, 4);
+    ctx.fillStyle = '#c08a50'; ctx.fillRect(x - 2, by - 4, 4, 1);
+  }
+
+  private drawFalling(ctx: CanvasRenderingContext2D, ft: FallingTree) {
+    const p = Math.min(1, ft.t / 0.7);
+    const ang = ft.dir * (Math.PI / 2) * p * p;
+    ctx.save();
+    ctx.globalAlpha = ft.t > 1 ? Math.max(0, 1 - (ft.t - 1) / 0.4) : 1;
+    ctx.translate(ft.x, ft.y + BLOCK / 2);
+    ctx.rotate(ang);
+    this.drawTree(ctx, 0, -BLOCK / 2, ft.v, 0, 0);
+    ctx.restore();
+    if (p >= 1 && ft.t < 0.75) { this.g.chips(ft.x + ft.dir * 14, ft.y + 4, '#8af0c8', 6); this.g.shake = Math.max(this.g.shake, 2); }
+  }
+
+  private drawLadder(ctx: CanvasRenderingContext2D, x: number, y: number) {
+    if (hasSheet('build') && hasAnim('build', 'ladder')) { drawSprite(ctx, 'build', 'ladder', 0, x, y); return; }
+    const L = Math.round(x - 4), T = y - BLOCK / 2;
+    ctx.fillStyle = '#8a5a3c'; ctx.fillRect(L, T, 1, BLOCK); ctx.fillRect(L + 7, T, 1, BLOCK);
+    ctx.fillStyle = '#c08a50'; for (let r = 2; r < BLOCK; r += 4) ctx.fillRect(L, T + r, 8, 1);
+  }
+
+  private drawBridge(ctx: CanvasRenderingContext2D, x: number, y: number, _l: boolean, _r: boolean) {
+    if (hasSheet('build') && hasAnim('build', 'bridge')) { drawSprite(ctx, 'build', 'bridge', 0, x, y); return; }
+    const L = x - BLOCK / 2, by = y + BLOCK / 2;
+    ctx.fillStyle = '#6e4230'; ctx.fillRect(L, by - 3, BLOCK, 3);
+    ctx.fillStyle = '#c08a50'; for (let p = 0; p < BLOCK; p += 4) ctx.fillRect(L + p, by - 3, 3, 1);
+    ctx.fillStyle = '#d8c09a'; ctx.fillRect(L, by - 9, BLOCK, 1);
+    ctx.fillStyle = '#8a5a3c'; ctx.fillRect(L + 1, by - 9, 1, 6); ctx.fillRect(L + BLOCK - 2, by - 9, 1, 6);
+  }
+
+  private drawTramp(ctx: CanvasRenderingContext2D, x: number, y: number, b: number, t: number) {
+    if (hasSheet('build') && hasAnim('build', 'trampoline')) {
+      if (b > 0 && hasAnim('build', 'trampoline_bounce')) drawSprite(ctx, 'build', 'trampoline_bounce', 0, x, y, { frame: Math.floor((0.5 - b) * 8) });
+      else drawSprite(ctx, 'build', 'trampoline', 0, x, y);
+      return;
+    }
+    const L = x - 7, by = y + BLOCK / 2;
+    const dip = b > 0 ? Math.round(Math.sin((0.5 - b) * 12) * 2) : 0;
+    ctx.fillStyle = '#8a5a3c'; ctx.fillRect(L, by - 5, 1, 5); ctx.fillRect(L + 13, by - 5, 1, 5);
+    ctx.fillStyle = '#5ac05a'; ctx.fillRect(L + 1, by - 5 + Math.max(0, dip), 12, 2);
+    ctx.fillStyle = '#b0ff9a'; ctx.fillRect(L + 3, by - 5 + Math.max(0, dip), 4, 1);
+    glow(ctx, x, by - 4, 8 + Math.sin(t * 3) * 1.5, '140,240,120', 0.3);
+  }
+}

@@ -35,10 +35,15 @@ export interface GameState {
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   phaseSeen: number; // höchste Phase, deren Einführung schon gezeigt wurde
+  mats: Record<string, number>; // Materialien: holz (Bäume), glibber (Monster); Kernbruch setzt zurück
+  monster: MonsterLog; // Monster-Statistik (bleibt für immer)
   xp: PlayerXp;     // Spieler-Level: XP aus dem Abbau, jedes Level-Up gibt Packs (bleibt über Kernbruch)
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
 }
+
+export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
+export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0 });
 
 export function newState(): GameState {
   return {
@@ -66,6 +71,8 @@ export function newState(): GameState {
     run: newRun(),
     goal: 0,
     phaseSeen: 0,
+    mats: {},
+    monster: newMonsterLog(),
     xp: newPlayerXp(),
     crew: {},
     feats: {},
@@ -93,6 +100,7 @@ export function deserialize(raw: string): GameState | null {
     const g = data.gamble || {};
     s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
     s.village = { ...(data.village || {}) };
+    s.mats = { ...(data.mats || {}) };
     s.xp = { ...newPlayerXp(), ...(data.xp || {}) };
     s.crew = {};
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
@@ -101,6 +109,7 @@ export function deserialize(raw: string): GameState | null {
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
+    s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };
     if (!data.field || typeof data.field !== 'object') s.field = null;
     for (const k of ['ore', 'shards', 'packs', 'packsOpened', 'oreRate', 'shardRate', 'lastSave', 'ultra'] as const) {
@@ -168,4 +177,15 @@ export function computeOffline(s: GameState, now: number, capHours: number, effi
     shards: s.shardRate * seconds * efficiency,
     giftPacks: Math.min(3, Math.floor(seconds / 3600)),
   };
+}
+
+/** Vollständiger Reset: entfernt alle Daten des Spiels (Spielstand und Einstellungen) aus diesem Browser. */
+export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage) {
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i);
+    if (k && (k === SAVE_KEY || k.startsWith('kruemelbruch') || k.startsWith('kb-'))) keys.push(k);
+  }
+  for (const k of keys) { try { store.removeItem(k); } catch { /* egal */ } }
+  return keys.length;
 }

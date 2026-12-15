@@ -1,0 +1,83 @@
+# CLAUDE.md – Ruleset für Krümelbruch
+
+Diese Datei ist das Gedächtnis des Projekts. Wer (Mensch oder Claude) neu einsteigt, liest zuerst sie und [ROADMAP.md](ROADMAP.md). So kann die Person jederzeit aufhören und später weitermachen.
+
+## Ziel und Konzept
+
+- **Krümelbruch**: Idle-/Incremental-Spiel für viel „ADHS-Futter“: ständig passiert etwas auf dem Bildschirm, man muss fast nichts tun, klickt ab und zu rein.
+- Kern: Ein Schwarm Krümel-Arbeiter baut einen riesigen Block-Würfel unter einem Dorf ab. Abgebaute Blöcke werden zu Kugeln, die durch ein Plinko-Nagelbrett fallen und zu Erz werden. Booster-Packs bringen Karten (Upgrades, neue Krümel-Arten, Nägel, Kugel-Effekte) – Glück und Gamble sind zentral.
+- Phasen: Frühe Stollen → Tiefe Schächte (ab 40 m) → Kernzeit (nach dem ersten Kernbruch, Prestige). Ziel: ~5 h bis zum ersten Kernbruch, 10–30 h für die erste Version, langfristig 100+ h.
+- Stil: Pixel-Art, cozy Lo-Fi, dunkle Lila-Palette mit Neon-Erzen und warmem Fackellicht (Vorbilder: Gnorp Apologue, Tower Wizard, All Hail the Orb, A Thousand Cloys, 10 Million Pixels).
+- Plattform: Browser zuerst, später Desktop-App (Tauri/Electron, gleicher Code).
+
+## Rollen
+
+- Die Person gibt nur Anweisungen und Feedback; sie programmiert und zeichnet nicht. Claude macht Code **und** Grafik.
+- Sprache mit der Person: **Deutsch**, einfache Worte. Spieltexte ebenfalls Deutsch.
+- Die Person spielt auf 2560×1440: Text und UI müssen dort groß genug sein.
+
+## Iterationsablauf (endlos, bis die Person zufrieden ist)
+
+1. **Vorschlag**: Der Projekt-Chat (Koordinator) schlägt vor, was diese Runde parallel verbessert oder ergänzt wird – immer mit ein paar Dauerthemen (siehe ROADMAP.md).
+2. **Klärung** mit der Person, dann **parallele Threads je Bereich** (z. B. Grafik/Sprites, Upgrades/Worker, Balancing, Plinko, Packs, Dorf, Welt, UI/Technik). Jeder Thread bleibt in seinem Bereich und stimmt Überschneidungen per Nachricht ab. Sprites bestellt man beim Grafik-Thread mit exakten Namen.
+3. **Ergebnis**: Nach der Runde ein Post, was sich geändert hat, Test-Link, und was als Nächstes kommen könnte.
+4. **ROADMAP.md pflegen**: Jede Runde verschiebt Erledigtes und trägt neue Wünsche/Ideen ein.
+
+Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
+
+## Git-Regeln
+
+- `main` gehört der Person: **nie auf main pushen oder dorthin mergen**. Die Person merged develop → main selbst.
+- Arbeit immer auf einem eigenen Branch, abgezweigt von `develop`; PR gegen `develop`.
+- Claude darf eigene PRs selbst in `develop` mergen, wenn `npm run check` und `npm test` grün sind. Vorher `develop` in den Branch holen und Konflikte lösen.
+- Keine Geheimnisse (Tokens, Passwörter) ins Repo.
+
+## Befehle
+
+| Befehl | Wofür |
+|---|---|
+| `npm start` bzw. Doppelklick `Spiel-starten.bat` (Windows) / `spiel-starten.command` (Mac) | Installiert bei Bedarf und öffnet das Spiel im Browser |
+| `npm run dev` | Entwicklungsserver (http://localhost:5173) |
+| `npm run check` | TypeScript prüfen |
+| `npm test` | Unit-Tests (vitest) |
+| `npm run build` | Fertige Dateien nach `dist/` |
+| `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | Balancing-Simulation ohne Bildschirm |
+| `python3 tools/make_sprites.py` | Alle Sprites neu erzeugen |
+
+Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Browser (Playwright) prüfen.
+
+## Code-Struktur
+
+- `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
+- `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
+- `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
+- `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `monsters.ts` (Monster, Jäger, Friedhof), `layout.ts`, `glow.ts`.
+- `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Monster/Friedhof, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
+- `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen.
+- `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
+
+## Grafik-Pipeline
+
+- Sprites werden per Python erzeugt: `tools/make_sprites.py` (ruft `sprites_round1.py`, `sprites_round2.py` … auf). Neue Runde = neue Datei `tools/sprites_roundN.py`.
+- Ausgabe: `assets/sprites/*.png` (waagerechte Frame-Streifen) + `assets/sprites.json` (frameW, frameH, animations). `loadAssets` lädt jedes Sheet aus sprites.json automatisch; fehlt ein Sprite, zeichnet das Spiel einen Platzhalter. Übersicht: `assets/README.md`.
+- Pixel-Regeln: ganzzahlig skalieren, `imageSmoothingEnabled = false`, keine runden Ecken in der UI (`--notch`, `.px-box`).
+
+## Balancing-Regeln
+
+- Neue unbegrenzte Multiplikatoren: ln(Effekt)/ln(Kostenwachstum) ≤ 0,1, Summe aller < ~0,6 (ein Test erzwingt das).
+- Bonus-Erz (Zinsen, Automat) mit `addOre(..., true)`, zählt nicht in `oreRate`.
+- Neue Arbeiter: Schaden als `st.dmg × N`, keine eigene DPS.
+- Nach größeren Änderungen die Simulation laufen lassen.
+
+## Testen und Website
+
+- Lokal: siehe Befehle oben, ein Doppelklick reicht.
+- **Website (Haupt-Testlink):** https://kruemelbruch.nemo-adhd-helper.workers.dev/ – Cloudflare Workers Builds baut automatisch bei jedem Merge in `develop` (Worker-Name `kruemelbruch`, muss zu `wrangler.jsonc` passen).
+- Zusätzlicher Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
+
+## Spieler-Wünsche, die immer gelten
+
+- So wenig wie nötig tun müssen; alles läuft automatisch.
+- Kino-Modus (Kamera folgt Krümeln) nur bei echter Abwesenheit; jede Eingabe beendet ihn.
+- Halbfertige Ideen dürfen als „(WIP)“ sichtbar sein.
+- Sounds: nah = Krümel-Töne (nur einige), fern = ruhige Lo-Fi-Musik.

@@ -52,6 +52,8 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   knirps: { sheet: 'krumel_knirps', tint: '#ffb0d8', fallback: 'krumel', scale: 0.55 },
   dicker: { sheet: 'krumel_dicker', tint: '#f0a070', fallback: 'krumel', scale: 1.15, sx: 1.45 },
   glieder: { sheet: 'krumel_glieder', tint: '#e8d8c8', fallback: 'krumel', scale: 0.8 },
+  // Runde 3: Jäger-Krümel (Monster jagen)
+  jaeger: { sheet: 'krumel_jaeger', tint: '#ff9a7a', fallback: 'krumel', scale: 1.05 },
 };
 /** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
 export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
@@ -92,6 +94,8 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Dicke: Bauchplatscher trifft 3 Blöcke mit ×8 Schaden`, icon: wicon('dicker', 'mine') },
   { id: 'glieder', name: 'Der Gliedermann', rarity: 'epic', kind: 'Krümel-Art',
     effect: l => `${l} Gliedermänner: lange Arme greifen mehrere Blöcke, lange Beine laufen schnell. Er starrt manchmal.`, icon: wicon('glieder', 'idle') },
+  { id: 'jaeger', name: 'Jäger-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Jäger: jagen Monster mit dem Holzschwert, Schwerthiebe +${pct(0.2 * l)}`, icon: { sheet: 'krumel_jaeger', anim: 'idle', alt: { sheet: 'krumel', anim: 'idle', tint: '#ff9a7a' } } },
   { id: 'fackler', name: 'Fackel-Krümel', rarity: 'common', kind: 'Krümel-Art',
     effect: l => `${l} Fackelträger: stellen im Dunkeln Fackeln auf, Licht gibt +${15 + 5 * l} % Schaden`, icon: wicon('fackler') },
   { id: 'maulwurf', name: 'Maulwurf-Krümel', rarity: 'rare', kind: 'Krümel-Art',

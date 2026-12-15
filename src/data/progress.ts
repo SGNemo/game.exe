@@ -117,6 +117,7 @@ export function startRun(s: GameState) {
   s.oreRate = 0;
   s.run = newRun();
   s.village = {};
+  s.mats = {};
 }
 
 // ---------------- Ziel-Leiste ----------------

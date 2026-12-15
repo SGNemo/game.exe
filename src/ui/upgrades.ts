@@ -16,8 +16,8 @@ const WIP: [string, string][] = [
 export type Tab = 'village' | 'field' | 'board';
 // Drei Bereiche wie die Kamera: Dorf oben, Krümel/Feld in der Mitte, Plinko unten
 const TABS: { id: Tab; label: string; icon: IconKind; groups: string[] }[] = [
-  { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Packs', 'Offline'] },
-  { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Klicken', 'Feld', 'Powerups'] },
+  { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Friedhof', 'Packs', 'Offline'] },
+  { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Bauen', 'Monster', 'Klicken', 'Feld', 'Powerups'] },
   { id: 'board', label: 'Plinko', icon: 'peg', groups: ['Nagelbrett', 'Glücksspiel'] },
 ];
 /** Anzeigename und Icon je Kategorie */
@@ -27,11 +27,14 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Offline: { label: 'Offline', icon: 'offline' },
   'Krümel': { label: 'Krümel', icon: 'krumel' },
   'Spezial-Krümel': { label: 'Spezial-Krümel', icon: 'special' },
+  Bauen: { label: 'Holz & Bauen', icon: 'wood' },
   Klicken: { label: 'Klicken', icon: 'click' },
   Feld: { label: 'Feld & Blöcke', icon: 'block' },
   Powerups: { label: 'Powerups & XP', icon: 'luck' },
   Nagelbrett: { label: 'Nagelbrett', icon: 'peg' },
   'Glücksspiel': { label: 'Glücksspiel', icon: 'gamble' },
+  Monster: { label: 'Monster', icon: 'monster' },
+  Friedhof: { label: 'Friedhof', icon: 'friedhof' },
 };
 const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'field';
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
