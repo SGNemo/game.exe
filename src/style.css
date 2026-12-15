@@ -695,6 +695,9 @@ body.collapsed #camctl { right: 44px; }
 #bldtip .bt-btns { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ui)); margin: calc(6px * var(--ui)) 0 0; }
 #bldtip .bt-btns button { font: inherit; font-size: calc(12px * var(--ui)); padding: calc(2px * var(--ui)) calc(7px * var(--ui)); color: var(--ink); background: #1c1230; border: 1px solid var(--line2); cursor: pointer; }
 #bldtip .bt-btns button:hover { background: #2c1e48; }
+#bldtip.bt-person { display: flex; gap: calc(6px * var(--ui)); align-items: flex-start; }
+#bldtip .bt-face { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); image-rendering: pixelated; flex: none; background: #120b20; border: 1px solid var(--line); }
+#bldtip .bt-quote { color: var(--ink); font-style: italic; margin-bottom: 2px; }
 #bldtip .bt-btns button.on { color: #1a1028; background: var(--ore); border-color: var(--ore); }
 
 /* ---------------- Runde 7: Rubbellose und Doppelt oder nichts ---------------- */

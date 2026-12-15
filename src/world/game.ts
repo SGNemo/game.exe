@@ -26,7 +26,7 @@ import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
-import { openBuildingInfo } from '../ui/buildinginfo';
+import { openBuildingInfo, openVillagerCard } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
@@ -2367,6 +2367,9 @@ export class Game {
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
     if (this.curios.click(x, y)) { this.userActed(); return true; }
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
+    // Runde 12: Bewohner anklicken = Karte mit Name, Job, Lieblingsort und Wunsch
+    const vp = this.village.pickVillager(x, y);
+    if (vp) { openVillagerCard(this, vp); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
     const f = this.field;
