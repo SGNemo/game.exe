@@ -54,9 +54,9 @@ describe('Lauf-Herausforderungen', () => {
     expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(5);
     giveUpChallenge(s);
     s.chal.cur = 'stein';
-    expect(computeStats(s).dmg).toBeCloseTo(base.dmg / 6, 6);
+    expect(computeStats(s).dmg).toBeLessThan(base.dmg / 20);
     s.chal.cur = 'mager';
-    expect(computeStats(s).oreMult).toBeCloseTo(base.oreMult * 0.25, 6);
+    expect(computeStats(s).oreMult).toBeLessThan(base.oreMult * 0.25);
     s.chal.cur = 'zelt';
     expect(groupUnlocked(s, 'Dorf')).toBe(false);
     s.chal.cur = 'brett';

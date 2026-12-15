@@ -171,6 +171,7 @@ export function tailwindDepth(s: GameState): number {
 }
 /** Schaden- und Erz-Faktor am Laufstart: ×3, sinkt linear bis zur halben Rekordtiefe auf ×1. */
 export function tailwind(s: GameState): number {
+  if (s.chal?.cur) return 1; // Runde 8: in einer Lauf-Herausforderung gibt es keinen Rückenwind
   const d = tailwindDepth(s);
   if (d <= 0) return 1;
   const left = Math.max(0, 1 - s.run.maxDepth / d);

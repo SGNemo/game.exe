@@ -6,6 +6,7 @@
 // Balancing: Belohnungen gibt es je Herausforderung und Stufe nur EINMAL (s.chal.best), also gedeckelt:
 // alle Stufen zusammen = CHAL_TOTAL_SHARDS Kernsplitter und CHAL_TOTAL_GEMS Gems.
 // Die Regeln selbst machen das Spiel nur schwerer (Schaden/Erz kleiner, Gruppen gesperrt), nie leichter.
+// In jeder Herausforderung gibt es keinen Rückenwind (sonst fallen die ersten Stufen in wenigen Minuten, Bot Runde 8).
 // Kein Import von Spiel-Werten (nur Typen), damit unlocks.ts, upgrades.ts und stats.ts das hier nutzen können.
 import type { GameState } from '../state';
 
@@ -29,8 +30,8 @@ export interface ChallengeDef {
 
 export const CHALLENGES: ChallengeDef[] = [
   { id: 'trupp', name: 'Kleiner Trupp', rule: 'Höchstens 5 normale Krümel und von jeder Spezial-Art nur einer.', krumelCap: 5, specialCap: 1 },
-  { id: 'stein', name: 'Steinhart', rule: 'Alle Blöcke sind viel härter: Krümel machen nur ein Sechstel Schaden.', dmgMult: 1 / 6 },
-  { id: 'mager', name: 'Magere Adern', rule: 'Jeder Block bringt nur ein Viertel Erz.', oreMult: 0.25 },
+  { id: 'stein', name: 'Steinhart', rule: 'Alle Blöcke sind steinhart: Krümel machen nur ein Fünfzigstel Schaden.', dmgMult: 1 / 50 },
+  { id: 'mager', name: 'Magere Adern', rule: 'Jeder Block bringt nur ein Zehntel Erz.', oreMult: 0.1 },
   { id: 'brett', name: 'Nacktes Brett', rule: 'Kein Nagelbrett-Ausbau und kein Glücksspiel-Laden. Das Brett bleibt, wie es ist.', lockGroups: ['Nagelbrett', 'Glücksspiel'] },
   { id: 'zelt', name: 'Zeltlager', rule: 'Kein Dorf: keine Häuser und keine Gebäude in diesem Lauf.', lockGroups: ['Dorf'] },
   { id: 'hand', name: 'Handarbeit', rule: 'Alle Automatiken und der Vorarbeiter machen Pause. Du kaufst alles selbst.', noAuto: true },
@@ -38,7 +39,7 @@ export const CHALLENGES: ChallengeDef[] = [
 export const CHALLENGE_BY_ID: Record<string, ChallengeDef> = Object.fromEntries(CHALLENGES.map(c => [c.id, c]));
 
 /** Stufen: so tief muss man mit der Regel in einem Lauf kommen. */
-export const CHAL_TIERS = [40, 70, 100, 130, 160];
+export const CHAL_TIERS = [60, 100, 140, 170, 200];
 /** Einmalige Belohnung je Stufe (Kernsplitter, Gems). */
 export const CHAL_SHARDS = [1, 2, 3, 4, 6];
 export const CHAL_GEMS = [5, 10, 15, 20, 30];
