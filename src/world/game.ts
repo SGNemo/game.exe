@@ -19,6 +19,7 @@ import { Aoe } from './aoe';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
+import { Expedition } from './expedition';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
@@ -167,6 +168,8 @@ export class Game {
   zoo: Zoo = new Zoo(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
+  /** Expedition: Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb */
+  expedition: Expedition = new Expedition(this);
   /** XP, Level-Ups, Krümel-Erfahrung, Teamwork, Powerups, Meilensteine, Loot-Anzeige */
   rewards: Rewards = new Rewards(this);
 
@@ -201,10 +204,10 @@ export class Game {
   constructor(public s: GameState) {
     this.st = computeStats(s);
     const f = s.field;
-    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
+    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
-    this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
+    this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
     for (let i = 0; i < 70; i++) this.stars.push({ x: rnd(), y: rnd(), p: rnd() * 6 });
     this.village = new Village(this);
     this.village.layout();
@@ -216,7 +219,7 @@ export class Game {
   /** Neuer Lauf nach dem Kernbruch: frisches Feld, Dorf und Krümel. Der Spielstand wurde schon zurückgesetzt. */
   restartRun() {
     this.st = computeStats(this.s);
-    this.field = new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
+    this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
     this.balls = [];
     this.dropQueue = 0;
@@ -244,13 +247,13 @@ export class Game {
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees } };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ...this.expedition.chances() };
   }
 
   refreshStats() {
     this.st = computeStats(this.s);
-    if (this.field.appear >= 1 && (this.field.cols < this.st.fieldCols || this.field.rows < this.st.fieldRows)) {
-      this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
+    if (this.field.appear >= 1 && (this.field.mainCols < this.st.fieldCols || this.field.rows < this.st.fieldRows)) {
+      this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
       this.dirty();
       this.ring(0, this.field.height / 2, '#ffffff', this.field.width / 2);
     }
@@ -261,12 +264,18 @@ export class Game {
   }
 
   dirty() { this.exposedCache = null; this.aliveCache = null; }
+  /** Spalten eines Feldes: Hauptfeld plus Seitenstollen (bei einem bestehenden Feld dessen Stollen, sonst aus den Upgrades). */
+  private fieldCols(f?: Field) {
+    const w = f ? f.wing.wl + f.wing.wr : 2 * this.expedition.wingFor(this.st.fieldCols);
+    return this.st.fieldCols + w;
+  }
 
   // ---------------- Aufbau von Brett und Kamera ----------------
   private layout() {
     const f = this.field;
-    if (f.setRopes(Field.ropeColsFor(f.cols, this.st.ropes))) this.dirty();
-    const bw = Math.max(300, Math.round(f.width * 0.7));
+    // Kletterseile nur im Hauptfeld (die Seitenstollen erreicht man nur über die Schlucht-Brücken)
+    if (f.setRopes(Field.ropeColsFor(f.mainCols, this.st.ropes).map(c => c + f.wing.wl))) this.dirty();
+    const bw = Math.max(300, Math.round(f.mainWidth * 0.7));
     this.boardLeft = -bw / 2;
     this.boardRight = bw / 2;
     this.boardTop = f.height + FIELD_GAP;
@@ -551,7 +560,7 @@ export class Game {
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
-        sc += this.build.scoreBias(k, i);
+        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i);
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
@@ -958,6 +967,7 @@ export class Game {
     k.climbing = k.kind !== 'geist' && k.y > GROUND_Y - 4 && Math.abs(dy) > Math.abs(dx) * 1.2 && d > 1;
     if (k.climbing) speed *= this.st.climbMult * (KIND_CLIMB[k.kind] ?? 1);
     if (k.y > 0) speed *= this.build.moveMult(k, dx, dy);
+    speed *= this.expedition.moveMult(k, dx, dy);
     const v = Math.min(speed, d / dt);
     const ease = Math.min(1, dt * 10);
     k.vx += ((dx / (d || 1)) * v - k.vx) * ease;
@@ -1292,9 +1302,19 @@ export class Game {
     return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' ? sp : this.field.ore(i)];
   }
 
+  private chainDepth = 0;
+  /** Treffer aus sehr tiefen Kettenreaktionen (Laser → Laser → …) laufen im nächsten Bild weiter statt den Stack zu sprengen. */
+  private hitDepth = 0;
+  private laterHits: [number, number][] = [];
   hit(i: number, dmg: number) {
     const f = this.field;
     if (i < 0 || !f.isAlive(i) || !f.built(i) || f.solid[i]) return;
+    if (this.hitDepth > 24) { if (this.laterHits.length < 5000) this.laterHits.push([i, dmg]); return; }
+    this.hitDepth++;
+    try { this.hitNow(i, dmg); } finally { this.hitDepth--; }
+  }
+  private hitNow(i: number, dmg: number) {
+    const f = this.field;
     if (f.special[i] === 'tree') dmg /= this.st.build.treeHpMult;
     if (this.frozen.size && (this.frozen.has(i) || this.frozen.has(f.anchor(i)))) dmg *= this.st.frostMult;
     if (f.damage(i, dmg)) this.breakBlock(f.anchor(i));
@@ -1360,6 +1380,7 @@ export class Game {
     }
     this.frozen.delete(i);
     this.monsters.onBreak(i);
+    this.expedition.onBreak(i, x, y);
     if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
     value *= this.zoo.valueMult();
     if (special === 'coin') {
@@ -1374,13 +1395,15 @@ export class Game {
       this.storeBall(value, x, y);
       if (rnd() < st.extraBall) this.storeBall(value, x, y);
     }
-    if (rnd() < st.chainChance) {
+    if (this.chainDepth < 60 && rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isMinable(j));
       if (nb.length) {
         const j = nb[Math.floor(rnd() * nb.length)];
         const [jx, jy] = f.center(j);
         this.bolts.push({ x1: x, y1: y, x2: jx, y2: jy, life: 0.2, color: '240,210,120' });
+        this.chainDepth++; // Kettenreaktion begrenzen (sonst Stack-Überlauf bei großen Feldern)
         this.hit(j, st.dmg * 6);
+        this.chainDepth--;
       }
     }
     this.aoe.onBreak(i);
@@ -1422,7 +1445,8 @@ export class Game {
     const [x, y] = f.center(i);
     const dmg = this.st.dmg * 30 + this.st.clickDmg; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
-    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0) hitSet.add(f.anchor(f.at(xx, y0)));
+    // der Strahl endet an einer Schlucht (Seitenstollen)
+    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx) === f.side(x0)) hitSet.add(f.anchor(f.at(xx, y0)));
     for (let yy = 0; yy < f.rows; yy++) if (yy !== y0) hitSet.add(f.anchor(f.at(x0, yy)));
     this.lasers.push({ x, y, life: 0.5, w0: f.left, w1: f.left + f.width, h1: f.height });
     this.flash(x, y, '#ff5ad8', 18);
@@ -1466,8 +1490,9 @@ export class Game {
 
   private nextField() {
     const f = this.field;
-    this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(), undefined, this.st.layerSpan);
+    this.field = new Field(this.fieldCols(), this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(), undefined, this.st.layerSpan);
     this.denyFx.clear();
+    this.laterHits = [];
     this.zones.onNewField();
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
@@ -1838,6 +1863,10 @@ export class Game {
 
   // ---------------- Hauptschleife ----------------
   update(dt: number) {
+    if (this.laterHits.length) {
+      const todo = this.laterHits.splice(0, 400);
+      for (const [i, d] of todo) this.hit(i, d);
+    }
     this.time += dt;
     this.s.totals.playSec += dt;
     this.s.run.sec += dt;
@@ -1917,6 +1946,7 @@ export class Game {
     this.aoe.update(dt);
     this.zones.update(dt);
     this.monsters.update(dt);
+    this.expedition.update(dt);
     this.zoo.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
@@ -2400,6 +2430,7 @@ export class Game {
       }
     }
     this.build.render(ctx);
+    this.expedition.render(ctx);
     // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)
     const dg = ctx.createLinearGradient(0, 0, 0, f.height);
     dg.addColorStop(0, 'rgba(6,2,14,0)');
@@ -2502,6 +2533,7 @@ export class Game {
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
     for (const [x, y, r] of this.scenery.lights) light(x, y, r * 2.4, 0.6);
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
+    for (const [x, y, r] of this.expedition.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);

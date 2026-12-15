@@ -31,12 +31,15 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => s.totals.maxDepth >= 20 || s.kern.count > 0 },
   { id: 'offline', name: 'Nachtschicht', text: 'Deine Krümel arbeiten auch, wenn du weg bist. Mach es besser!',
     when: s => s.totals.playSec >= 900 },
+  { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen hinter Brücken und versteckte Fundstellen mit Zahnrädern.',
+    when: s => s.totals.maxDepth >= 30 || s.kern.count > 0 },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 
 /** Welche Upgrade-Gruppe braucht welche Freischaltung. */
 export const GROUP_UNLOCK: Record<string, string> = {
   Dorf: 'dorf', Nagelbrett: 'brett', Packs: 'packs', 'Glücksspiel': 'gamble', Offline: 'offline',
+  Expedition: 'expedition',
 };
 
 export function isUnlocked(s: GameState, id: string): boolean {
@@ -69,7 +72,7 @@ export const AUTOMATIONS: AutomationDef[] = [
   { id: 'a_kruemel', name: 'Krümel-Werber', text: 'kauft Krümel-Upgrades von selbst', groups: ['Krümel', 'Spezial-Krümel'] },
   { id: 'a_brett', name: 'Brett-Meister', text: 'baut das Nagelbrett von selbst aus', groups: ['Nagelbrett', 'Glücksspiel'] },
   { id: 'a_packs', name: 'Pack-Bote', text: 'öffnet Packs von selbst', groups: [] },
-  { id: 'a_feld', name: 'Feld-Planer', text: 'kauft Feld-, Bau- und Klick-Upgrades von selbst', groups: ['Feld', 'Bauen', 'Klicken'] },
+  { id: 'a_feld', name: 'Feld-Planer', text: 'kauft Feld-, Bau-, Klick- und Expeditions-Upgrades von selbst', groups: ['Feld', 'Bauen', 'Klicken', 'Expedition'] },
   { id: 'a_wache', name: 'Monster-Wache', text: 'kauft Monster-, Friedhof- und Powerup-Upgrades von selbst', groups: ['Monster', 'Friedhof', 'Powerups'] },
   { id: 'a_verwalter', name: 'Verwalter', text: 'kauft Pack- und Offline-Upgrades von selbst', groups: ['Packs', 'Offline'] },
   { id: 'a_kern', name: 'Kern-Gärtner', text: 'kauft Kern-Upgrades von selbst', groups: [] },

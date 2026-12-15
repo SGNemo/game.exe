@@ -338,11 +338,14 @@ async function start() {
     $('camhint').classList.toggle('on', !!game.follow);
     // Materialien (Holz aus Bäumen, Glibber von Monstern)
     const holz = s.mats.holz || 0, gl = s.mats.glibber || 0;
-    $('mats').hidden = !holz && !gl && !game.st.build.ladder;
+    const zr = s.mats.zahnrad || 0;
+    $('mats').hidden = !holz && !gl && !zr && !game.st.build.ladder;
     $('mat-holz').hidden = !holz && !game.st.build.ladder;
     $('mat-glibber').hidden = !gl;
+    $('mat-zahnrad').hidden = !zr;
     txt('holz', fmt(holz));
     txt('glibber', fmt(gl));
+    txt('zahnrad', fmt(zr));
     const mb = $('markbtn');
     if (mb.hidden !== !game.st.build.marks) mb.hidden = !game.st.build.marks;
     if (!game.st.build.marks && game.markMode) { game.markMode = false; mb.classList.remove('on'); }

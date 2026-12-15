@@ -27,6 +27,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 - Tiergarten (fertig, Platzhalter-Grafik): ab 70 m Käfig-Blöcke im Feld; Krümel knacken das Schloss von selbst, ein Klick rüttelt mit; das Tier hüpft ins Dorf. Tiergarten am rechten Dorfrand (ab 50 m als leerer Vorgeschmack), Tiere laufen herum, Herz-Bläschen = will gestreichelt werden (Streichel-Glück: mehr Erz für eine Weile). 12 Arten in 4 Seltenheiten, jede gibt einen kleinen dauerhaften Bonus, der mit Freundschaft (mehr Tiere derselben Art) wächst. Tiere bleiben über den Kernbruch. Klick auf den Garten (neben ein Tier) öffnet die Sammlung. Upgrades (Dorf-Reiter): Dietrich-Set, Käfig-Spur, Leckerli-Dose, Tierpfleger (streichelt von selbst). Für die Expedition: `game.zoo.spawnCage(x, y, tiefe, selten)`.
 - Reset ohne Frust & Freischalten (fertig): Funktionen erscheinen nacheinander (Dorf, Nagelbrett-Ausbau, Packs nach Ebene 1, Schätze, Ultra, Glücksspiel, Nachtschicht), Feld und Plinko starten klein, Klicken schwächer (Hammerschlag gedeckelt, Dauerklicken über 5/s bringt nichts). Nach jedem Kernbruch: neue Gratis-Automatik (8 Stück), Erinnerung (alte Stufen kosten ein Viertel), Rückenwind.
+- Expedition (fertig, Platzhalter-Grafik; ab 30 m freigeschaltet, Reiter Krümel → „Expedition“): **Seitenstollen** links und rechts hinter einer **Schlucht** (Upgrade „Seitenstollen“, ab der nächsten Ebene, Loot dort ×2,25–3, je ein Schatz). Erreichen Krümel die Schlucht, bauen sie eine **Hängebrücke** aus Holz (ab Ebene 3 auch **Zahnräder**); fehlt Material, zeigt ein Schild, was fehlt. Die Ebene wartet, bis eine begonnene Brücke fertig ist. **Fundstellen** (versteckt in jedem Feld) geben Zahnräder und Bonus-Erz; der **Schatz-Scanner** schickt Pulse von einem Krümel aus und ortet sie (geortet = ×3, Krümel graben gezielt hin). **Förderkorb**: Aufzug im Hauptschacht (Bau einmal je Lauf: 12 Holz + 2 Zahnräder), fährt mit dem Schacht nach unten, Krümel fahren darin schneller. Ab 70 m liegt hinter einer neuen Brücke manchmal ein seltener Tier-Käfig. Laser enden an der Schlucht; tiefe Ketten-/Laser-Reaktionen laufen im nächsten Bild weiter (vorher Absturz möglich).
+
+### Für die Grafik-Runde: Expeditions-Sprites
+
+Sheet `expedition`: `chasm` (Abgrund-Kachel 16×16, 2–3 Varianten, Staub), `chasm_edge_l`/`chasm_edge_r`, `rope_bridge` (Hängebrücke, 2 Zellen breit, mit Seilen), `scaffold` (Brücke im Bau, 4 Frames Fortschritt), `fog_wing` (Nebel über unerforschtem Stollen), `cache_ping` (geortete Fundstelle, 4 Frames Puls), `scan_wave`, `lift_cabin` (Förderkorb 16×10), `lift_wheel` (Umlenkrad, 4 Frames), `cog` (Zahnrad-Icon für HUD und Loot). Danach die Platzhalter in `src/world/expedition.ts` (`render`, `renderWing`, `renderLift`) gegen `drawSprite` tauschen.
 
 ### Für die Grafik-Runde: benötigte Tier-Sprites
 
@@ -60,6 +65,7 @@ Aus dem Pixel-Art-/Game-Design-Review (Dezember 2026). Teil 1 ist erledigt (sieh
 - Packs/Grafik: Sammelalbum mit Holo-Zähler, animierte Kartenbilder, Wetter
 - Welt: Parallax-Höhlenebenen, Boni je Zone
 - Monster: Boss-Monster je Zone (selten, große Beute), Monster-Nester in Höhlen, Fallen bauen (Holz + Glibber), Monster-Karten/Sammelalbum, Friedhof-Geister, die nachts spuken und helfen
+- Expedition: Basislager-Plattform (Krümel schlafen unten statt im Dorf), Seilbahn zwischen den Stollen, besondere Expeditions-Ziele (Ruinen, Kristallhöhle, alter Bohrturm) mit eigener Karte, Tiefen-Scanner für Ultra-Punkte, Wasser/Gas-Taschen, die man erst sichern muss
 - Desktop-Build (Tauri oder Electron, gleicher Code)
 
 ## Erledigt

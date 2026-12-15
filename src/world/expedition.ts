@@ -1,0 +1,378 @@
+// Expedition in den Untergrund (Gefühl wie eine Bohr-Expedition, eigene Umsetzung):
+// - Seitenstollen links und rechts hinter einer Schlucht. Erst wenn Krümel an der Schlucht ankommen
+//   und genug Holz (tiefer auch Zahnräder) da ist, bauen sie eine Hängebrücke. Dahinter: reicher Loot, ein Schatz.
+// - Versteckte Fundstellen in jedem Feld geben Zahnräder und Bonus-Erz. Der Schatz-Scanner ortet sie
+//   (Puls von einem Krümel aus), geortete Fundstellen graben die Krümel gezielt aus und geben ×3.
+// - Förderkorb: Aufzug im Hauptschacht, der mit dem Schacht nach unten wächst; Krümel fahren darin schneller.
+// game.ts ruft nur Haken auf: chances, wingFor, scoreBias, moveMult, onBreak, update, render.
+// Platzhalter-Grafik (Rechtecke/Text), bis es echte Sprites gibt.
+import { fmt } from '../format';
+import { sfx } from '../sfx';
+import { isUnlocked } from '../data/unlocks';
+import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD } from '../data/expedition';
+import { BLOCK, GROUND_Y, type Field } from './field';
+import { glow } from './glow';
+import type { Game } from './game';
+
+const rnd = Math.random;
+
+interface Pulse { x: number; y: number; r: number; max: number }
+interface Need { row: number; holz: number; zahnrad: number }
+
+export class Expedition {
+  private field: Field | null = null;
+  private pulses: Pulse[] = [];
+  private scanT = 8;
+  private fxT = 0;
+  private need: (Need | null)[] = [null, null];
+  private scanned = new Set<number>();
+  /** Unterkante des Förderkorb-Schachts (Welt-y) und Kabinen-Position 0..1 */
+  liftBottom = 0;
+  private cab = 0;
+  private cabDir = 1;
+
+  constructor(private g: Game) {}
+
+  private sync() {
+    const f = this.g.field;
+    if (this.field === f) return;
+    this.field = f;
+    this.pulses = [];
+    this.need = [null, null];
+    this.scanned = new Set(f.wing.scanned);
+  }
+
+  // ---------------- Feld-Erzeugung ----------------
+  /** Spalten je Seite für ein neues Feld mit diesem Hauptfeld (kleine Felder bekommen keine Stollen). */
+  wingFor(mainCols: number) {
+    const w = this.g.st.expedition.wing;
+    return w && mainCols >= 16 ? w : 0;
+  }
+  chances() {
+    const st = this.g.st, ex = st.expedition;
+    const wing = this.wingFor(st.fieldCols);
+    // Fundstellen erst mit der Freischaltung „Expedition“ (vorher wäre es nur Verwirrung)
+    const caches = isUnlocked(this.g.s, 'expedition') ? cachesFor(st.fieldCols, st.fieldRows) : 0;
+    return { wing, wingLoot: ex.wingLoot, caches };
+  }
+
+  // ---------------- Krümel ----------------
+  /** Ziel-Wertung: geortete Fundstellen ziehen Krümel an, offene Seitenstollen locken zum Erkunden. */
+  scoreBias(i: number): number {
+    const f = this.g.field;
+    if (this.scanned.size && this.scanned.has(i)) return -9;
+    if (f.wing.wl) { const s = f.side(f.x(i)); if (s === -1 || s === 1) return -1.5; }
+    return 0;
+  }
+
+  /** Tempo im Förderkorb: senkrecht im Hauptschacht, solange der Schacht offen ist. */
+  moveMult(k: { x: number; y: number }, dx: number, dy: number): number {
+    const lift = this.g.st.expedition.lift;
+    if (!lift || !this.g.s.exp.liftBuilt) return 1;
+    if (Math.abs(dy) <= Math.abs(dx) * 1.2) return 1;
+    const f = this.g.field;
+    if (k.x < f.shaftX0 || k.x > f.shaftX1 || k.y < GROUND_Y - 12 || k.y > this.liftBottom + 4) return 1;
+    return lift;
+  }
+
+  /** Block i (Anker) zerbrochen: Fundstelle? */
+  onBreak(i: number, x: number, y: number) {
+    const f = this.g.field, w = f.wing;
+    if (!w.caches.length) return;
+    for (const c of f.cellsOf(i)) {
+      const n = w.caches.indexOf(c);
+      if (n < 0) continue;
+      w.caches.splice(n, 1);
+      const found = this.scanned.has(c);
+      if (found) { this.scanned.delete(c); w.scanned = w.scanned.filter(v => v !== c); }
+      this.reward(x, y, found);
+    }
+  }
+
+  private reward(x: number, y: number, found: boolean) {
+    const g = this.g, s = g.s, f = g.field;
+    const mult = found ? FOUND_MULT : 1;
+    const cogs = cacheCogs(f.layer) * mult;
+    s.mats.zahnrad = (s.mats.zahnrad || 0) + cogs;
+    const ore = Math.max(25, s.oreRate * 6) * mult;
+    g.addOre(ore, x, y, true);
+    s.exp.finds++;
+    g.float(x, y - 22, found ? 'FUNDSTELLE ×' + FOUND_MULT + '!' : 'Fundstelle!', '#8af0ff', found ? 10 : 8);
+    g.float(x, y - 10, `+${cogs} Zahnrad · +${fmt(ore)} Erz`, '#e0d0a0', 7);
+    g.confetti(x, y, found ? 50 : 20);
+    g.ring(x, y, '#8af0ff', found ? 26 : 14);
+    g.sparkle(x, y, found ? 16 : 6);
+    if (g.onScreen(x, y)) sfx('relic', found ? 1.2 : 1);
+    g.emit('stats');
+  }
+
+  // ---------------- Ablauf ----------------
+  update(dt: number) {
+    this.sync();
+    const g = this.g, f = g.field;
+    if (f.appear < 1) return;
+    this.fxT -= dt;
+    if (f.wing.wl) for (const k of [0, 1] as const) this.updateBridge(k, dt);
+    this.updateScanner(dt);
+    this.updateLift(dt);
+    if (this.fxT <= 0) this.fxT = 0.3;
+  }
+
+  /** Brücken-Stelle: oberste Reihe, an der das Hauptfeld an der Schlucht offen ist und drüben kein Fels liegt. */
+  private bridgeRow(k: 0 | 1): number {
+    const f = this.g.field, w = f.wing;
+    const mx = k === 0 ? w.wl : f.cols - w.wr - 1;          // Hauptfeld-Spalte an der Schlucht
+    const lx = k === 0 ? w.wl - 3 : f.cols - w.wr + 2;      // Landeplatz drüben
+    for (let y = 0; y < f.rows; y++) {
+      const m = f.at(mx, y), l = f.at(lx, y);
+      if (m >= 0 && l >= 0 && f.isOpen(m) && !f.solid[l]) return y;
+    }
+    return -1;
+  }
+
+  private updateBridge(k: 0 | 1, dt: number) {
+    const g = this.g, f = g.field, w = f.wing, s = g.s;
+    if (w.open[k]) { this.need[k] = null; return; }
+    if (w.bRow[k] >= 0) {
+      w.bProg[k] += dt;
+      const [x, y] = this.bridgePos(k, w.bRow[k]);
+      if (this.fxT <= 0 && g.onScreen(x, y)) {
+        g.chips(x + (rnd() - 0.5) * BLOCK * 2, y, '#c08a50', 2);
+        if (rnd() < 0.35) sfx('tick', 0.7 + rnd() * 0.3);
+        if (rnd() < 0.08) g.float(x, y - 12, ['klopf', 'hämmer', 'fast!'][Math.floor(rnd() * 3)], '#e0c090', 6);
+      }
+      if (w.bProg[k] >= g.st.expedition.bridgeTime) this.finishBridge(k);
+      return;
+    }
+    if (this.fxT > 0) return;
+    const row = this.bridgeRow(k);
+    if (row < 0) { this.need[k] = null; return; }
+    const c = bridgeCost(f.layer, g.st.expedition.bridgeCostLvl);
+    const holz = s.mats.holz || 0, zr = s.mats.zahnrad || 0;
+    if (holz < c.holz || zr < c.zahnrad) { this.need[k] = { row, ...c }; return; }
+    s.mats.holz = holz - c.holz;
+    if (c.zahnrad) s.mats.zahnrad = zr - c.zahnrad;
+    this.need[k] = null;
+    w.bRow[k] = row; w.bProg[k] = 0;
+    f.countAlive(); // Seitenstollen zählt ab jetzt zur Ebene (sie endet nicht, bevor die Brücke steht)
+    g.dirty();
+    const [x, y] = this.bridgePos(k, row);
+    g.float(x, y - 14, 'Brücke wird gebaut!', '#ffe08a', 8);
+    g.ring(x, y, '#ffe08a', 20);
+    if (g.onScreen(x, y)) sfx('card', 0.8);
+    g.emit('stats');
+  }
+
+  private finishBridge(k: 0 | 1) {
+    const g = this.g, f = g.field;
+    const row = f.wing.bRow[k];
+    f.openBridge(k, row);
+    g.dirty();
+    g.s.exp.bridges++;
+    const [x, y] = this.bridgePos(k, row);
+    g.confetti(x, y, 80);
+    g.ring(x, y, '#ffe08a', 40);
+    g.shake = Math.max(g.shake, 4);
+    sfx('win');
+    g.banner = { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
+    for (const kr of g.krumel) kr.retryT = 0;
+    // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
+    if (f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
+      const lx = k === 0 ? f.wing.wl - 3 : f.cols - f.wing.wr + 2;
+      const [cx, cy] = f.center(f.at(lx, row));
+      g.zoo.spawnCage(cx, cy, f.depth(f.at(lx, row)), true);
+    }
+    g.emit('field');
+  }
+
+  private bridgePos(k: 0 | 1, row: number): [number, number] {
+    const f = this.g.field, w = f.wing;
+    const x = k === 0 ? f.left + (w.wl - 1) * BLOCK : f.left + (f.cols - w.wr + 1) * BLOCK;
+    return [x, row * BLOCK + BLOCK / 2];
+  }
+
+  private updateScanner(dt: number) {
+    const g = this.g, f = g.field, ex = g.st.expedition;
+    for (const p of this.pulses) {
+      p.r += dt * BLOCK * 16;
+      for (const c of f.wing.caches) {
+        if (this.scanned.has(c)) continue;
+        const [cx, cy] = f.center(c);
+        if (Math.hypot(cx - p.x, cy - p.y) > Math.min(p.r, p.max)) continue;
+        this.scanned.add(c);
+        f.wing.scanned.push(c);
+        g.float(cx, cy - 12, 'geortet!', '#8af0ff', 7);
+        g.ring(cx, cy, '#8af0ff', 16);
+        if (g.onScreen(cx, cy)) sfx('coin', 1.3);
+        for (const k of g.krumel) k.retryT = 0;
+      }
+    }
+    this.pulses = this.pulses.filter(p => p.r < p.max + BLOCK * 2);
+    if (!ex.scanner || !f.wing.caches.length) return;
+    if ((this.scanT -= dt) > 0) return;
+    this.scanT = ex.scanEvery * (0.85 + rnd() * 0.3);
+    // Puls geht von einem arbeitenden Krümel im Feld aus, sonst vom Schacht
+    const inField = g.krumel.filter(k => k.mode === 'work' && k.y > 0);
+    const src = inField.length ? inField[Math.floor(rnd() * inField.length)] : null;
+    const x = src ? src.x : (f.shaftX0 + f.shaftX1) / 2, y = src ? src.y : BLOCK;
+    this.pulses.push({ x, y, r: 0, max: ex.scanRange * BLOCK });
+    if (src) g.float(x, y - 16, 'piep!', '#8af0ff', 6);
+    if (g.onScreen(x, y)) sfx('portal');
+  }
+
+  private updateLift(dt: number) {
+    const g = this.g, f = g.field, s = g.s;
+    if (!g.st.expedition.lift) return;
+    // Schacht-Tiefe: so weit die mittlere Schacht-Spalte schon offen ist (der Korb fährt mit nach unten)
+    const c = Math.floor(f.cols / 2);
+    let y = 0;
+    while (y < f.rows && f.isOpen(f.at(c, y))) y++;
+    this.liftBottom = y * BLOCK - BLOCK / 2;
+    if (!s.exp.liftBuilt) {
+      if ((s.mats.holz || 0) >= LIFT_WOOD && (s.mats.zahnrad || 0) >= LIFT_COGS) {
+        s.mats.holz -= LIFT_WOOD;
+        s.mats.zahnrad -= LIFT_COGS;
+        s.exp.liftBuilt = true;
+        g.banner = { text: 'Förderkorb gebaut!', sub: 'Krümel fahren jetzt schneller durch den Hauptschacht', life: 3, color: '#ffe08a' };
+        g.confetti((f.shaftX0 + f.shaftX1) / 2, GROUND_Y, 60);
+        sfx('win');
+        g.emit('stats');
+      }
+      return;
+    }
+    const span = Math.max(1, this.liftBottom - (GROUND_Y - 6));
+    this.cab += this.cabDir * dt * 60 * g.st.expedition.lift / span;
+    if (this.cab >= 1) { this.cab = 1; this.cabDir = -1; }
+    if (this.cab <= 0) { this.cab = 0; this.cabDir = 1; }
+  }
+
+  // ---------------- Zeichnen (Platzhalter) ----------------
+  render(ctx: CanvasRenderingContext2D) {
+    this.sync();
+    const g = this.g, f = g.field, w = f.wing, t = g.time, v = g.view;
+    if (w.wl) {
+      // Schlucht: dunkler Abgrund mit Staub
+      const r0 = Math.max(0, Math.floor(v.y0 / BLOCK) - 1), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK) + 1);
+      for (const x of [w.wl - 2, w.wl - 1, f.cols - w.wr, f.cols - w.wr + 1]) {
+        const wx = f.left + x * BLOCK;
+        if (wx + BLOCK < v.x0 || wx > v.x1) continue;
+        for (let y = r0; y <= r1; y++) {
+          const i = f.at(x, y);
+          if (i < 0 || !f.solid[i] || !f.built(i)) continue;
+          ctx.fillStyle = '#040108';
+          ctx.fillRect(wx, y * BLOCK, BLOCK, BLOCK);
+          const h = ((i * 2654435761) >>> 0) % 97;
+          ctx.fillStyle = 'rgba(120,90,160,0.25)';
+          ctx.fillRect(wx + (h % 13) + 1, y * BLOCK + ((h * 7 + t * 9) % BLOCK), 1, 1);
+        }
+        // Rand der Schlucht
+        ctx.fillStyle = 'rgba(160,120,200,0.18)';
+        const edge = x === w.wl - 2 || x === f.cols - w.wr + 1;
+        if (edge) ctx.fillRect(x === w.wl - 2 ? wx : wx + BLOCK - 1, 0, 1, f.height);
+      }
+      for (const k of [0, 1] as const) this.renderWing(ctx, k);
+    }
+    // geortete Fundstellen
+    for (const c of this.scanned) {
+      if (!f.isAlive(c)) continue;
+      const [x, y] = f.center(c);
+      if (!g.inView(x, y, BLOCK)) continue;
+      const p = 0.5 + 0.5 * Math.sin(t * 5 + c);
+      glow(ctx, x, y, 9 + 3 * p, '120,240,255', 0.35);
+      ctx.strokeStyle = `rgba(138,240,255,${0.5 + 0.4 * p})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - BLOCK / 2 + 0.5 - p, y - BLOCK / 2 + 0.5 - p, BLOCK - 1 + 2 * p, BLOCK - 1 + 2 * p);
+      ctx.fillStyle = '#8af0ff';
+      ctx.font = '8px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', x, y - BLOCK + Math.sin(t * 4 + c) * 1.5);
+    }
+    // Scanner-Pulse
+    for (const p of this.pulses) {
+      const r = Math.min(p.r, p.max), a = Math.max(0, 1 - p.r / (p.max + BLOCK * 2));
+      ctx.strokeStyle = `rgba(138,240,255,${0.55 * a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = `rgba(138,240,255,${0.2 * a})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.8, 0, Math.PI * 2); ctx.stroke();
+    }
+    this.renderLift(ctx);
+  }
+
+  private renderWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
+    const g = this.g, f = g.field, w = f.wing, t = g.time;
+    const x0 = k === 0 ? f.left : f.left + (f.cols - w.wr + 2) * BLOCK;
+    const ww = (k === 0 ? w.wl : w.wr) - 2;
+    ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (!w.open[k]) {
+      // unerforscht: Nebel über dem Stollen
+      const building = w.bRow[k] >= 0;
+      ctx.fillStyle = building ? 'rgba(10,6,20,0.3)' : 'rgba(10,6,20,0.55)';
+      ctx.fillRect(x0, 0, ww * BLOCK, f.height);
+      if (!building) {
+        ctx.fillStyle = 'rgba(200,180,240,0.7)';
+        ctx.fillText('UNERFORSCHT', x0 + ww * BLOCK / 2, BLOCK * 1.5);
+        ctx.fillText('?', x0 + ww * BLOCK / 2, BLOCK * 2.5 + Math.sin(t * 2 + k) * 2);
+      }
+    }
+    // Brücke im Bau: Gerüst + Fortschritt
+    if (w.bRow[k] >= 0 && !w.open[k]) {
+      const [bx, by] = this.bridgePos(k, w.bRow[k]);
+      const q = Math.min(1, w.bProg[k] / g.st.expedition.bridgeTime);
+      const L = bx - BLOCK, W = BLOCK * 2;
+      ctx.fillStyle = '#6e4230';
+      const len = Math.round(W * q);
+      ctx.fillRect(k === 0 ? L + W - len : L, by + BLOCK / 2 - 3, len, 3);
+      ctx.fillStyle = '#c08a50';
+      for (let p = 0; p < len; p += 4) ctx.fillRect((k === 0 ? L + W - len : L) + p, by + BLOCK / 2 - 3, 3, 1);
+      ctx.fillStyle = '#0c0912'; ctx.fillRect(L, by - BLOCK, W, 4);
+      ctx.fillStyle = '#ffe08a'; ctx.fillRect(L + 1, by - BLOCK + 1, Math.round((W - 2) * q), 2);
+    }
+    // Hinweis: was fehlt für die Brücke
+    const n = this.need[k];
+    if (n && !w.open[k] && w.bRow[k] < 0) {
+      const [bx, by] = this.bridgePos(k, n.row);
+      const s = g.s, holz = s.mats.holz || 0, zr = s.mats.zahnrad || 0;
+      const a = 0.75 + 0.25 * Math.sin(t * 3);
+      ctx.fillStyle = `rgba(12,9,18,${0.8})`;
+      ctx.fillRect(bx - 30, by - 22, 60, n.zahnrad ? 18 : 11);
+      ctx.fillStyle = `rgba(255,224,138,${a})`;
+      ctx.fillText('BRÜCKE', bx, by - 18);
+      ctx.fillStyle = holz >= n.holz ? '#a0e0a0' : '#ff9a8a';
+      ctx.fillText(`Holz ${fmt(Math.floor(holz))}/${n.holz}`, bx, by - 12);
+      if (n.zahnrad) {
+        ctx.fillStyle = zr >= n.zahnrad ? '#a0e0a0' : '#ff9a8a';
+        ctx.fillText(`Zahnrad ${fmt(Math.floor(zr))}/${n.zahnrad}`, bx, by - 6);
+      }
+    }
+  }
+
+  private renderLift(ctx: CanvasRenderingContext2D) {
+    const g = this.g, f = g.field;
+    if (!g.st.expedition.lift || !g.s.exp.liftBuilt) return;
+    const cx = (f.shaftX0 + f.shaftX1) / 2;
+    const top = GROUND_Y - 6, bot = Math.max(top + 8, this.liftBottom);
+    const cy = top + (bot - top) * this.cab;
+    if (!g.inView(cx, cy, 80) && !g.inView(cx, top, 40)) return;
+    // Führungsschienen und Seil
+    ctx.fillStyle = 'rgba(90,70,60,0.7)';
+    ctx.fillRect(cx - 9, top, 1, bot - top + 6);
+    ctx.fillRect(cx + 8, top, 1, bot - top + 6);
+    ctx.fillStyle = '#b8a890';
+    ctx.fillRect(cx, top - 6, 1, cy - top + 2);
+    // Kabine
+    ctx.fillStyle = '#5a3420'; ctx.fillRect(cx - 8, cy - 4, 16, 9);
+    ctx.fillStyle = '#a8703f'; ctx.fillRect(cx - 7, cy - 3, 14, 2);
+    ctx.fillStyle = '#c08a50'; ctx.fillRect(cx - 8, cy + 4, 16, 1);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(cx - 1, cy - 2, 2, 2);
+    // Umlenkrad oben
+    ctx.fillStyle = '#8a7a6a'; ctx.fillRect(cx - 3, top - 9, 7, 3);
+  }
+
+  /** Lichter für den Licht-Pass (Fundstellen leuchten leicht). */
+  lights(): [number, number, number][] {
+    const f = this.g.field, out: [number, number, number][] = [];
+    for (const c of this.scanned) if (f.isAlive(c)) { const [x, y] = f.center(c); out.push([x, y, 14]); }
+    return out;
+  }
+}
