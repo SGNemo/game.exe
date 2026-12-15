@@ -5,7 +5,7 @@
 //   und Rückenwind (am Laufstart stärker, bis zur halben Rekordtiefe).
 import type { GameState } from '../state';
 import { chalLocksGroup, chalNoAuto } from './challenges';
-import { echoShare } from './progress';
+import { echoShare } from './endgame'; // nicht aus progress: Kreis-Import (progress braucht PACKS_DEPTH beim Laden)
 import { AUTO_SWITCH, autoTaktMult } from './autoshop';
 
 // ---------------- Freischaltungen ----------------

@@ -6,7 +6,7 @@ import { zoneStats } from './zones';
 import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
-import { sealKernMult } from './endgame';
+import { echoShare, sealKernMult } from './endgame';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -113,7 +113,7 @@ export const KERN_UPS: KernUpDef[] = [
     effect: () => 'der Glücksautomat bekommt eine Bonus-Walze: ×2, ×3, Freispiel und die Krone (Joker, Vierling!)' },
 ];
 /** Tiefen-Echo: Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = 50 %). */
-export function echoShare(l: number) { return 0.5 + 0.05 * Math.min(6, l); }
+export { echoShare };
 /** Tiefbrett: Treffer im Glocken-Fach bis zum Glockenschlag, Kugeln im Goldregen. */
 export function chimeNeed(l: number) { return 40 - 5 * Math.min(5, l); }
 export function chimeBalls(l: number) { return 20 + 4 * Math.min(5, l); }
