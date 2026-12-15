@@ -19,6 +19,7 @@ import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
 import type { MeisterState } from './data/endgame';
+import { newCurio, readCurio, type CurioState } from './data/curios';
 
 export interface GameState {
   version: number;
@@ -77,6 +78,7 @@ export interface GameState {
   daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
   meister?: MeisterState;
+  curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
@@ -133,6 +135,7 @@ export function newState(): GameState {
     autoLvl: {},
     chal: newChal(),
     daily: newDaily(),
+    curio: newCurio(),
   };
   beginRun(s); // Start-Schnappschuss für den Kernbruch-Rückblick
   return s;
@@ -184,6 +187,7 @@ export function deserialize(raw: string): GameState | null {
     s.zoo = readZoo(data.zoo);
     s.chal = readChal(data.chal);
     s.daily = readDaily(data.daily);
+    s.curio = readCurio(data.curio);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };

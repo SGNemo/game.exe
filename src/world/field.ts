@@ -23,7 +23,7 @@ export function zoneIndex(depth: number): number { return Math.max(0, ROCK_ORDER
 export function zoneOreAt(depth: number): ZoneOre { return ZONES[zoneIndex(depth)].ore; }
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'rubble' | 'crust' | BlockKind;
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'curio' | 'rubble' | 'crust' | BlockKind;
 /** Sonderblöcke kommen in kleinen Nestern (natürlicher Zufall): Nest-Größe min..max je Art. */
 const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 3], bomb: [2, 4], shard: [1, 3], laser: [1, 2], coin: [2, 4], treasure: [1, 1] };
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */

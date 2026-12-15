@@ -13,6 +13,7 @@ import type { GameState } from '../state';
 import type { Game } from '../world/game';
 import { esc, openModal } from './modal';
 import { loopCanvas } from './packs';
+import { cabinetButton, openCabinet } from './curios';
 
 let game: Game;
 let albumBtn: HTMLButtonElement | null = null;
@@ -46,6 +47,11 @@ export function updateCollectHud(g: Game) {
       albumBtn.hidden = !on;
       if (on) { albumBtn.classList.remove('newly'); void albumBtn.offsetWidth; albumBtn.classList.add('newly'); }
     }
+  }
+  // neue Kuriosität: kleiner Stern am Album-Knopf, bis man das Kabinett ansieht
+  if (albumBtn && s.curio) {
+    const fresh = Object.keys(s.curio.found).some(id => !s.curio.seen[id]);
+    if (albumBtn.classList.contains('curionew') !== fresh) albumBtn.classList.toggle('curionew', fresh);
   }
   // "Fusion bereit" am Pack-Knopf
   const ready = isUnlocked(s, 'fusion') ? fusableCount(s) : 0;
@@ -81,6 +87,8 @@ export function openOreAlbum(g: Game) {
   const bk = p.querySelector('.ebook')!;
   if (hasAnim('album_book', 'turn')) bk.appendChild(loopCanvas('album_book', 'turn', 2));
   else if (hasAnim('album_book', 'open')) bk.appendChild(spriteCanvas('album_book', 'open', 2));
+  const cab = cabinetButton(s, () => openCabinet(s, () => openOreAlbum(g)));
+  if (cab) p.querySelector('.ealbumhead')!.after(cab);
   const box = p.querySelector('#ealbum')!;
   const first = !seenInit;
   ZONES.forEach((z, zi) => box.appendChild(zonePage(s, z, zi, first)));
