@@ -23,8 +23,8 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
   it('Schlucht trennt die Stollen ab, Stollen zählen erst mit Brücke', () => {
     for (let n = 0; n < 20; n++) {
       const f = new Field(40 + 2 * W, 24, 2, 40, chances());
-      expect(f.wing.wl).toBe(W);
-      expect(f.wing.wr).toBe(W);
+      // Runde 11d: links und rechts verschieden breit, zusammen gleich
+      expect(f.wing.wl + f.wing.wr).toBe(2 * W);
       expect(f.mainCols).toBe(40);
       for (let i = 0; i < f.hp.length; i++) {
         if (f.isChasm(i)) { expect(f.solid[i]).toBe(true); expect(f.link[i]).toBe(-1); }
@@ -46,7 +46,7 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
     const wingAlive = f.hp.filter((h, i) => h > 0 && !f.solid[i] && f.side(f.x(i)) === -1).length;
     f.openBridge(0, 3);
     expect(f.wing.open[0]).toBe(true);
-    for (const x of [W - 2, W - 1]) {
+    for (const x of [f.wing.wl - 2, f.wing.wl - 1]) {
       const i = f.at(x, 3);
       expect(f.isOpen(i)).toBe(true);
       expect(f.build[i]).toBe(BRIDGE);
@@ -78,11 +78,12 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
     f.openBridge(1, 4);
     const sv = JSON.parse(JSON.stringify(f.toSave()));
     const g = new Field(sv.cols, sv.rows, sv.layer, sv.depth0, undefined, sv);
-    expect(g.wing.wl).toBe(W);
+    expect(g.wing.wl).toBe(f.wing.wl);
+    expect(g.wing.wr).toBe(f.wing.wr);
     expect(g.wing.open).toEqual([false, true]);
     expect(g.wing.caches).toEqual(f.wing.caches);
     expect(g.alive).toBe(f.alive);
-    expect(g.isChasm(g.at(W - 1, 0))).toBe(true);
+    expect(g.isChasm(g.at(g.wing.wl - 1, 0))).toBe(true);
   });
 
   it('Vergrößern hält die Schlucht an derselben Stelle (mit Stollen wächst nur die Tiefe)', () => {

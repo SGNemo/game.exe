@@ -62,6 +62,7 @@ export interface FieldSave {
   marks?: number[];  // markierte Blöcke
   exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
+  edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
 }
 
 /** Expedition im Feld: Seitenstollen links/rechts hinter einer Schlucht (Spalten am inneren Rand). */
@@ -166,6 +167,8 @@ export class Field {
   exposed: boolean[] = [];
   /** Unabbaubarer Fels: zählt als geschlossen, kann nie abgebaut werden. */
   solid: boolean[] = [];
+  /** Runde 11d: außerhalb der unregelmäßigen Feldform (zählt wie Fels, wird wie das Erdreich außen gezeichnet) */
+  edge: Uint8Array = new Uint8Array(0);
   /** Aufbauten in offenen Zellen: Leiter, Brücke, Trampolin */
   build: number[] = [];
   /** markierte Blöcke (Krümel graben dorthin) */
@@ -198,6 +201,8 @@ export class Field {
       this.build.push(save?.build ? save.build[i] || 0 : 0);
     }
     if (save?.solid) for (const i of save.solid) if (i >= 0 && i < n) this.solid[i] = true;
+    this.edge = new Uint8Array(n);
+    if (save?.edge) for (const i of save.edge) if (i >= 0 && i < n && this.solid[i]) this.edge[i] = 1;
     if (save?.marks) this.marks = save.marks.filter(i => i >= 0 && i < n);
     if (save?.torches) this.torches = save.torches.filter(i => i >= 0 && i < n);
     if (save?.exp) {
@@ -214,7 +219,13 @@ export class Field {
       if (chances.ultra !== false) this.placeUltra(chances.ultraExtra || 0);
       if (chances.blocks) { this.placeBlocks(chances.blocks, () => true); this.fixReach(); }
       if (chances.structure) this.carve(chances.structure, () => true);
-      if (chances.wing) this.makeWings(chances.wing, chances.wing, chances, () => true);
+      if (chances.wing) {
+        // Runde 11d: Seitenstollen links und rechts verschieden breit (zusammen gleich breit wie vorher)
+        const w = chances.wing, d = Math.max(-2, Math.min(2, Math.round((Math.random() - 0.5) * 5)));
+        const dd = Math.max(-(w - CHASM - 3), Math.min(w - CHASM - 3, d));
+        this.makeWings(w + dd, w - dd, chances, () => true);
+      }
+      if (chances.structure?.rock) this.shapeEdges(() => true);
       this.placeCaches(chances.caches || 0, () => true);
       if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells);
       if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
@@ -631,6 +642,30 @@ export class Field {
     this.fixReach();
   }
 
+  /**
+   * Runde 11d (Wunsch der Person: nicht immer das gleiche Rechteck): unregelmäßige Feldform. Am linken und rechten
+   * Rand und unten greift das Erdreich in weichen Buchten ins Feld (0-3 Spalten, unten 0-2 Reihen). Erst ab Fels (wie die Felsbänke). Dafür ist das
+   * Feld um EDGE_PAD Spalten breiter (game.fieldCols), die Blockzahl bleibt im Schnitt gleich. Die obersten Reihen
+   * bleiben frei (Einstieg). Mit Seitenstollen nur der untere Rand im Hauptfeld, Stollen und Schlucht bleiben gerade.
+   */
+  private shapeEdges(ok: (i: number) => boolean) {
+    if (this.cols < EDGE_MIN_COLS || this.rows < 8) return;
+    const wing = !!(this.wing.wl || this.wing.wr);
+    const m = edgeMargins(this.cols, this.rows, this.seed);
+    for (let i = 0; i < this.solid.length; i++) {
+      if (!ok(i)) continue;
+      const x = this.x(i), y = this.y(i);
+      const out = (!wing && (x < m.left[y] || x >= this.cols - m.right[y])) || ((!wing || this.side(x) === 0) && y >= this.rows - m.bottom[x]);
+      if (!out) continue;
+      const sp = this.special[i];
+      if (sp && sp !== 'gold' && sp !== 'coin' && sp !== 'bomb' && sp !== 'laser' && sp !== 'shard' && !isBlockKind(sp)) continue; // Schätze, Ultra, Käfige ... bleiben
+      if (this.link[i] >= 0) for (const c of this.cellsOf(i)) this.link[c] = -1;
+      this.caveCells = this.caveCells.filter(c => c !== i);
+      this.solid[i] = true; this.edge[i] = 1; this.special[i] = ''; this.vein[i] = ''; this.build[i] = 0;
+    }
+    this.fixReach();
+  }
+
   /** Jede Nicht-Fels-Zelle muss von oben erreichbar sein; sonst Fels an ihrem Rand entfernen. */
   private fixReach() {
     const W = this.cols, N = W * this.rows;
@@ -646,7 +681,7 @@ export class Field {
         // für "Ebene geschafft", war aber unerreichbar. Er braucht einen erreichbaren Nachbarn.
         if (wall(i) && this.neighbors(i).some(j => seen[j])) continue;
         for (const j of this.neighbors(i)) {
-          if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; changed = true; }
+          if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; this.edge[j] = 0; changed = true; }
           else if (this.lockable(j)) { this.special[j] = ''; changed = true; }
         }
       }
@@ -865,7 +900,7 @@ export class Field {
     cols = Math.max(cols, this.cols);
     rows = Math.max(rows, this.rows);
     const addL = Math.floor((cols - this.cols) / 2);
-    const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, cols: this.cols, rows: this.rows };
+    const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, edge: this.edge, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
     // mit Seitenstollen: neue Spalten wachsen außen an die Stollen, die Schlucht bleibt, wo sie ist
     if (this.wing.wl) { this.wing.wl += addL; this.wing.wr += cols - old.cols - addL; }
@@ -876,8 +911,9 @@ export class Field {
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const ox = x - addL;
-        const keep = ox >= 0 && ox < old.cols && y < old.rows;
         const oi = y * old.cols + ox;
+        // alter Rand (Erdreich der Feldform) liegt nach dem Wachsen innen: wird neu erzeugt
+        const keep = ox >= 0 && ox < old.cols && y < old.rows && !old.edge[oi];
         fresh.push(!keep);
         this.flash.push(keep ? 0 : 1);
         this.special.push(keep ? old.special[oi] : '');
@@ -888,6 +924,7 @@ export class Field {
         this.solid.push(keep ? old.solid[oi] : false);
         this.build.push(keep ? old.build[oi] : 0);
       }
+    this.edge = new Uint8Array(cols * rows);
     this.torches = this.torches.map(remap);
     this.marks = this.marks.map(remap);
     this.wing.caches = this.wing.caches.map(remap);
@@ -901,6 +938,7 @@ export class Field {
     if (chances.structure) this.carve({ ...chances.structure, caves: Math.round(chances.structure.caves * 0.5) }, i => fresh[i]);
     if (this.wing.wl) this.paintChasm(i => fresh[i]);
     else if (chances.blocks) this.fixReach();
+    if (chances.structure?.rock) this.shapeEdges(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
@@ -938,11 +976,26 @@ export class Field {
       marks: this.marks,
       exp: this.wing.wl || this.wing.caches.length || this.wing.pockets?.length ? this.wing : undefined,
       seed: this.seed,
+      edge: this.edge.some(v => v) ? [...this.edge].flatMap((v, i) => (v ? [i] : [])) : undefined,
     };
   }
 }
 
 function clampN(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
+
+/** Runde 11d: unregelmäßige Feldform. So viele Spalten ist ein neues Feld breiter (ab EDGE_MIN_COLS), der Rand nimmt sie wieder weg. */
+export const EDGE_PAD = 2;
+export const EDGE_MIN_COLS = 16;
+
+/** Rand-Buchten je Reihe (links/rechts) und je Spalte (unten), rein aus der Saat: weiche Wellen, 0-3 bzw. 0-2 Zellen. */
+export function edgeMargins(cols: number, rows: number, seed: number): { left: number[]; right: number[]; bottom: number[] } {
+  const prof = (n: number, s: number, base: number, amp: number, max: number) =>
+    Array.from({ length: n }, (_, k) => clampN(Math.round(base + softNoise(k, s * 13.7, seed + s, 4.5) * amp), 0, max));
+  const left = prof(rows, 1, 1.05, 2.6, 3), right = prof(rows, 2, 1.05, 2.6, 3), bottom = prof(cols, 3, 0.45, 2.2, 2);
+  // oben bleibt der Einstieg frei: die ersten Reihen höchstens wenig eingerückt
+  for (let y = 0; y < rows; y++) { const cap = Math.max(0, y - 2); left[y] = Math.min(left[y], cap); right[y] = Math.min(right[y], cap); }
+  return { left, right, bottom };
+}
 
 /** Feste Saat für das Übergangs-Rauschen: gleich für alle Ebenen, damit die Zungen an der Ebenen-Grenze weiterlaufen. */
 export const ZONE_NOISE_SEED = 1777;
