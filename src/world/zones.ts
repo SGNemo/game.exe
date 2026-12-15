@@ -1,6 +1,7 @@
 // Zonen-Leben (Runde 3): Zonen-Erz sammeln (dauerhafte Boni) und Zonen-Ereignisse im Feld:
 // Sporenflug, Einsturz, Quelle, Kristallregen, Erzriss und Lava-Fluss. Je Zone ein eigenes Ereignis,
 // tiefer kommen auch die Ereignisse der Zonen darüber vor.
+import { noteMoment } from '../data/recap';
 import { drawSprite, hasAnim } from '../assets';
 import { STICKERS, stickersOf, ZONE_BY_ORE, ZONE_EVENTS, ZONES, zoneBonusText, zoneLevel, zoneNeed, type ZoneEventDef, type ZoneEventId } from '../data/zones';
 import { fmt } from '../format';
@@ -60,7 +61,7 @@ export class ZoneFx {
     if (!s.zoneGiga) s.zoneGiga = {};
     const stBefore = stickersOf(s.zoneOre[ore] || 0, s.zoneGiga[ore] || 0);
     s.zoneOre[ore] = (s.zoneOre[ore] || 0) + (giga ? 4 : 1);
-    if (giga) s.zoneGiga[ore] = (s.zoneGiga[ore] || 0) + 1;
+    if (giga) { s.zoneGiga[ore] = (s.zoneGiga[ore] || 0) + 1; noteMoment(s, 'ore', `Riesenbrocken ${z.oreName}`, 20, z.color); }
     const lvl = zoneLevel(s.zoneOre[ore]);
     // Erz-Album (Runde 7): neuer Sticker = kleine Meldung; volle Seite = großer Moment
     const stAfter = stickersOf(s.zoneOre[ore], s.zoneGiga[ore] || 0);

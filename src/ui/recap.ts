@@ -1,0 +1,195 @@
+// Runde 8: Kernbruch-Rückblick (nach jedem Kernbruch) und Lauf-Chronik (alle bisherigen Läufe im Kern-Menü).
+// Aussehen: recap.css (wird in main.ts geladen).
+// Daten: data/recap.ts. Symbole: Sheet 'recap_icons' (Grafik-Thread), sonst kleine Text-Zeichen.
+import { hasAnim, hasSheet, spriteCanvas } from '../assets';
+import { workerSheet } from '../data/cards';
+import { FAME_REASONS } from '../data/fame';
+import { krumelName } from '../data/names';
+import { fmtDur, fmtShort, RECORDS, type Recap, type RecordId } from '../data/recap';
+import { fmt } from '../format';
+import { sfx } from '../sfx';
+import type { GameState } from '../state';
+import { KIND_NAME, type Game, type KKind } from '../world/game';
+import { esc, openModal } from './modal';
+import { loopCanvas } from './packs';
+
+const GLYPH: Record<string, [string, string]> = {
+  depth: ['▼', '#8fd3ff'], time: ['◷', '#c8c0e0'], ore: ['◆', '#ffd166'], blocks: ['■', '#b08a6a'], layers: ['≡', '#9fe3a0'],
+  boss: ['♛', '#ff7a7a'], monster: ['✸', '#9af07a'], pack: ['▣', '#c77dff'], jackpot: ['7', '#ff5f6d'], record: ['★', '#ffd166'],
+  hero: ['♥', '#ff9ad0'], shiny: ['✦', '#ffe9a0'], level: ['▲', '#7aff9a'], shard: ['✧', '#ff9a5a'], animal: ['♣', '#ff9ad0'],
+};
+/** Symbol als Sprite (recap_icons) oder Text-Zeichen. */
+export function recapIcon(name: string, scale = 2): HTMLElement {
+  const sheetName = name === 'animal' ? 'hero' : name === 'monster' ? 'boss' : name;
+  if (hasAnim('recap_icons', sheetName)) {
+    const c = spriteCanvas('recap_icons', sheetName, scale);
+    c.className = 'rc-ico';
+    return c;
+  }
+  const [g, col] = GLYPH[name] ?? ['•', '#efe6ff'];
+  const sp = document.createElement('span');
+  sp.className = 'rc-ico rc-glyph';
+  sp.textContent = g;
+  sp.style.color = col;
+  return sp;
+}
+
+/** Bild eines Krümels (Art) für Rückblick und Ruhmeshalle. */
+export function krumelPic(kind: string, scale = 4): HTMLCanvasElement {
+  const w = workerSheet(kind, hasSheet);
+  const c = spriteCanvas(w.sheet, 'idle', Math.max(2, Math.round(scale * w.scale)), w.tint);
+  c.className = 'rc-kpic';
+  return c;
+}
+export const kindName = (k: string) => KIND_NAME[k as KKind] ?? 'Krümel';
+
+interface Tile { id: string; icon: string; label: string; value: number; text?: (v: number) => string; rec?: RecordId }
+
+function tiles(r: Recap): Tile[] {
+  const out: Tile[] = [
+    { id: 'depth', icon: 'depth', label: 'Tiefe', value: r.depth, text: v => `${Math.round(v)} m`, rec: 'depth' },
+    { id: 'time', icon: 'time', label: 'Laufzeit', value: r.sec, text: v => fmtDur(v), rec: 'fastest' },
+    { id: 'ore', icon: 'ore', label: 'Erz', value: r.ore, rec: 'ore' },
+    { id: 'blocks', icon: 'blocks', label: 'Blöcke', value: r.blocks, rec: 'blocks' },
+  ];
+  if (r.layers) out.push({ id: 'layers', icon: 'layers', label: 'Ebenen', value: r.layers });
+  if (r.kills) out.push({ id: 'kills', icon: 'monster', label: 'Monster', value: r.kills });
+  if (r.bosses) out.push({ id: 'bosses', icon: 'boss', label: 'Bosse', value: r.bosses, rec: 'bosses' });
+  if (r.packs) out.push({ id: 'packs', icon: 'pack', label: 'Packs', value: r.packs });
+  if (r.jackpots) out.push({ id: 'jackpots', icon: 'jackpot', label: 'Jackpots', value: r.jackpots });
+  if (r.levels) out.push({ id: 'levels', icon: 'level', label: 'Level-Ups', value: r.levels });
+  if (r.shinies) out.push({ id: 'shinies', icon: 'shiny', label: 'Shiny-Krümel', value: r.shinies });
+  if (r.animals) out.push({ id: 'animals', icon: 'animal', label: 'Tiere befreit', value: r.animals });
+  return out;
+}
+
+/** Zählt Zahlen hoch (gestaffelt) und lässt Rekord-Stempel aufploppen. */
+function animate(root: HTMLElement) {
+  const els = [...root.querySelectorAll<HTMLElement>('.rc-tile')];
+  const t0 = performance.now();
+  const step = () => {
+    const now = performance.now();
+    let busy = false;
+    els.forEach((el, i) => {
+      const start = t0 + 180 + i * 120, dur = 900;
+      const p = Math.max(0, Math.min(1, (now - start) / dur));
+      if (p < 1) busy = true;
+      const v = Number(el.dataset.v) * (1 - Math.pow(1 - p, 3));
+      const fmtd = el.dataset.kind === 'time' ? fmtShort(v) : el.dataset.kind === 'depth' ? `${Math.round(v)} m` : fmt(Math.round(v));
+      const b = el.querySelector('b')!;
+      if (b.textContent !== fmtd) b.textContent = fmtd;
+      if (p >= 1 && el.classList.contains('rec') && !el.classList.contains('stamp')) {
+        el.classList.add('stamp');
+        sfx('relic', 1 + i * 0.05);
+      }
+      if (p > 0 && !el.classList.contains('in')) el.classList.add('in');
+    });
+    if (busy && root.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/**
+ * Zeigt den Rückblick eines Laufs. after = was beim Schließen passiert (z. B. Kern-Menü öffnen).
+ * fresh = direkt nach dem Kernbruch (mit Fanfare und "Das bleibt"-Liste).
+ */
+export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => void) {
+  const s = game.s;
+  const recs = r.records.map(id => RECORDS[id].name);
+  const p = openModal(`
+    <div class="recap ${fresh ? 'fresh' : ''}">
+      <div class="rc-rays"></div>
+      <div class="rc-titlewrap"><h2 class="rc-title">Kernbruch #${r.n}</h2></div>
+      <p class="rc-sub">${fresh ? 'Lauf geschafft!' : 'Rückblick'} · ${r.depth} m in ${esc(fmtDur(r.sec))}${recs.length ? ` · <b class="rc-newrec">${recs.length === 1 ? 'Neuer Rekord!' : recs.length + ' neue Rekorde!'}</b>` : ''}</p>
+      <div class="rc-tiles"></div>
+      <div class="rc-cols">
+        <div class="rc-hero"></div>
+        <div class="rc-moments"><h3>Beste Momente</h3><ol></ol></div>
+      </div>
+      ${fresh ? '<div class="rc-keep"><h3>Das bleibt für immer</h3><div class="rc-chips"></div></div>' : ''}
+      <div class="row rc-btns"><button class="primary" id="rc-ok">${after ? 'Weiter zum Kern-Baum' : 'Schließen'}</button></div>
+    </div>`, true, after);
+  // Sprites vom Grafik-Thread: Samtband hinter der Überschrift, kreisender Kern-Splitter darüber (nur frisch)
+  const tw = p.querySelector('.rc-titlewrap')!;
+  if (hasAnim('recap_ribbon', 'ribbon')) { const rb = loopCanvas('recap_ribbon', 'shine', 4); rb.className = 'rc-ribbon'; tw.prepend(rb); }
+  if (fresh && hasAnim('recap_core', 'spin')) { const cc = loopCanvas('recap_core', 'spin', 2); cc.className = 'rc-core'; tw.before(cc); }
+  const box = p.querySelector('.rc-tiles')!;
+  for (const tl of tiles(r)) {
+    const el = document.createElement('div');
+    const rec = tl.rec && r.records.includes(tl.rec);
+    el.className = 'rc-tile' + (rec ? ' rec' : '');
+    el.dataset.v = String(tl.value);
+    el.dataset.kind = tl.id;
+    el.appendChild(recapIcon(tl.icon));
+    el.insertAdjacentHTML('beforeend', `<b>0</b><small>${esc(tl.label)}</small>${rec ? '<i class="rc-stamp">REKORD!</i>' : ''}`);
+    box.appendChild(el);
+  }
+  // Held des Laufs
+  const hb = p.querySelector('.rc-hero')!;
+  if (r.hero) {
+    const name = krumelName(s.nameSeed, r.hero.kind, r.hero.slot);
+    hb.innerHTML = `<h3>Held des Laufs</h3>`;
+    const card = document.createElement('div');
+    card.className = 'rc-herocard';
+    card.appendChild(krumelPic(r.hero.kind, 5));
+    card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${fmt(r.hero.xp)} Erfahrung</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
+    hb.appendChild(card);
+    if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
+      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(krumelName(s.nameSeed, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+    }
+  } else hb.innerHTML = `<h3>Held des Laufs</h3><p class="rc-dim">Diesmal hat niemand besonders herausgeragt.</p>`;
+  // Momente
+  const ol = p.querySelector('.rc-moments ol')!;
+  if (!r.moments.length) ol.outerHTML = '<p class="rc-dim">Ein ruhiger Lauf: keine besonderen Momente.</p>';
+  for (const m of r.moments) {
+    const li = document.createElement('li');
+    li.appendChild(recapIcon(m.icon));
+    li.insertAdjacentHTML('beforeend', `<span style="${m.color ? `color:${m.color}` : ''}">${esc(m.text)}</span><small>nach ${esc(fmtDur(m.sec))}</small>`);
+    ol.appendChild(li);
+  }
+  // Das bleibt
+  const chips = p.querySelector('.rc-chips');
+  if (chips) {
+    const ch: [string, string][] = [['shard', `+${fmt(r.shards)} Kernsplitter`]];
+    if (r.auto) ch.push(['record', `Neue Automatik: ${r.auto}`]);
+    if (r.chal) ch.push(['record', `Herausforderung: ${r.chal}`]);
+    ch.push(['pack', `${Object.values(s.cards).filter(v => v > 0).length} Karten${r.cards ? ` (+${r.cards} neu)` : ''}`]);
+    ch.push(['level', `Spieler-Level ${s.xp.lvl}`]);
+    ch.push(['hero', 'Krümel-Erfahrung und Namen']);
+    if (s.zoo.freed) ch.push(['animal', `${s.zoo.freed} Tiere im Tiergarten`]);
+    if (r.ach) ch.push(['record', `+${r.ach} Erfolge`]);
+    ch.push(['depth', `Tiefster Kern: ${Math.max(s.kern.best, r.depth)} m`]);
+    for (const [ic, tx] of ch) {
+      const c = document.createElement('span');
+      c.className = 'rc-chip';
+      c.appendChild(recapIcon(ic));
+      c.insertAdjacentHTML('beforeend', esc(tx));
+      chips.appendChild(c);
+    }
+  }
+  p.querySelector('#rc-ok')!.addEventListener('click', () => { const pp = p.querySelector('.close') as HTMLElement | null; pp?.click(); });
+  if (fresh) sfx('legendary');
+  animate(p);
+}
+
+/** Lauf-Chronik als HTML-Liste (im Kern-Menü). Klick öffnet den Rückblick. */
+export function chronicleHtml(s: GameState): string {
+  const h = s.kern.hist || [];
+  if (!h.length) return '';
+  const rows = h.slice().reverse().slice(0, 12).map(r => `<button class="rc-row" data-recap="${r.n}">
+    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${fmt(r.shards)} ✧</span>${r.records.length ? '<span class="rc-mini">★ Rekord</span>' : '<span></span>'}</button>`).join('');
+  const rec = s.kern.rec || {};
+  const best = [
+    rec.depth !== undefined ? `tiefster Lauf ${rec.depth} m` : '',
+    rec.fastest !== undefined ? `schnellster ${fmtDur(rec.fastest)}` : '',
+  ].filter(Boolean).join(' · ');
+  return `<h3>Lauf-Chronik <span style="color:var(--dim)">· ${h.length} ${h.length === 1 ? 'Lauf' : 'Läufe'}${best ? ' · ' + esc(best) : ''}</span></h3><div class="rc-chron">${rows}</div>`;
+}
+export function bindChronicle(game: Game, root: HTMLElement, back: () => void) {
+  for (const b of root.querySelectorAll<HTMLElement>('[data-recap]')) {
+    b.addEventListener('click', () => {
+      const r = (game.s.kern.hist || []).find(x => String(x.n) === b.dataset.recap);
+      if (r) openRecap(game, r, false, back);
+    });
+  }
+}

@@ -11,7 +11,7 @@ import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { chalNoAuto } from '../data/challenges';
-import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
+import { autoEvery, automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
@@ -21,6 +21,7 @@ import { Sky } from './sky';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { openBuildingInfo } from '../ui/buildinginfo';
+import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
 import { FX, fxN } from './fx';
@@ -39,6 +40,9 @@ import { Village, type EnvProp } from './village';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
 import { Rewards } from './rewards';
+import { krumelName } from '../data/names';
+import { noteMoment } from '../data/recap';
+import { addFame } from '../data/fame';
 
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
@@ -61,7 +65,7 @@ for (const w of Object.values(WORKERS)) if (w.fallback) {
 /** Was ein Krümel oben im Dorf macht, wenn er gerade nichts zu graben hat oder Pause macht. */
 type IdleAct = '' | 'stroll' | 'sit' | 'nap' | 'stand' | 'stretch' | 'look';
 const IDLE_ACTS: [IdleAct, number][] = [['stroll', 32], ['sit', 22], ['stand', 14], ['look', 10], ['stretch', 10], ['nap', 12]];
-const KIND_NAME: Record<KKind, string> = {
+export const KIND_NAME: Record<KKind, string> = {
   normal: 'Krümel', bohr: 'Bohrer', saeger: 'Säger', spreng: 'Sprenger', magier: 'Blitzer', hammer: 'Hammer', maulwurf: 'Maulwurf',
   fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
   riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann', jaeger: 'Jäger',
@@ -275,6 +279,15 @@ export class Game {
   }
 
   /** Neuer Lauf nach dem Kernbruch: frisches Feld, Dorf und Krümel. Der Spielstand wurde schon zurückgesetzt. */
+  /** Runde 8: der tiefste Krümel gerade (für den Kernbrecher in der Ruhmeshalle). */
+  deepestKrumel(): { kind: string; slot: number } | undefined {
+    let best: Krumel | undefined;
+    for (const k of this.krumel) if (k.mode !== 'dead' && (!best || k.y > best.y)) best = k;
+    return best ? { kind: best.kind, slot: this.rewards.data(best).slot } : undefined;
+  }
+  /** Runde 8: Name eines Krümels (fest je Art und Platz im Schwarm). */
+  nameOf(k: Krumel): string { return krumelName(this.s.nameSeed, k.kind, this.rewards.data(k).slot); }
+
   restartRun() {
     this.st = computeStats(this.s);
     this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
@@ -551,6 +564,7 @@ export class Game {
           this.sparkle(k.x, k.y, 14);
         }
         this.krumel.push(k);
+        if (shiny && this.time > 5) noteMoment(this.s, 'shiny', `Shiny-${KIND_NAME[kind]} ${this.nameOf(k)} kam dazu`, 25, '#ffe9a0');
         mine.push(k);
       }
       for (const k of mine) k.weight = weight;
@@ -1858,6 +1872,7 @@ export class Game {
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
+    if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.userActed(); return true; }
     const f = this.field;
@@ -2044,26 +2059,32 @@ export class Game {
       }
     }
     // Runde 4: Lauf-Automatiken (eine neue je Kernbruch), Freischaltungen, Rückenwind
+    // Runde 8: jede Automatik hat ihren eigenen Takt (Automatik-Stufen machen ihn schneller)
+    let changed = false;
+    for (const a of automationsOwned(this.s)) {
+      if (!a.groups.length || !automationOn(this.s, a.id)) continue;
+      const at = (this.autoT[a.id] || 0) + dt;
+      if (at < autoEvery(this.s, a.id)) { this.autoT[a.id] = at; continue; }
+      this.autoT[a.id] = 0;
+      const id = buyCheapestIn(this.s, a.groups);
+      if (!id) continue;
+      changed = true;
+      const u = UPGRADE_BY_ID[id];
+      if (u) this.float((rnd() - 0.5) * BLOCK * 6, -BLOCK * 2, a.name + ': ' + u.name, '#9fe3a0', 6);
+    }
     this.runAutoT += dt;
     if (this.runAutoT >= AUTOMATION_EVERY) {
       this.runAutoT = 0;
-      let changed = false;
-      for (const a of automationsOwned(this.s)) {
-        if (!a.groups.length || !automationOn(this.s, a.id)) continue;
-        const id = buyCheapestIn(this.s, a.groups);
-        if (!id) continue;
-        changed = true;
-        const u = UPGRADE_BY_ID[id];
-        if (u) this.float((rnd() - 0.5) * BLOCK * 6, -BLOCK * 2, a.name + ': ' + u.name, '#9fe3a0', 6);
-      }
       if (automationOn(this.s, 'a_kern') && buyCheapestKern(this.s)) changed = true;
       if (Math.abs(tailwind(this.s) - this.st.tailwind) > 0.05) changed = true;
-      if (changed) this.refreshStats();
       for (const u of checkUnlocks(this.s)) {
+        // Runde 8: der allererste Krümel bekommt mit der Ruhmeshalle seinen Ehrenplatz
+        if (u.id === 'ruhm' && (this.s.crew.normal?.length || 0) > 0) addFame(this.s, 'normal', 0, 'erster');
         this.unlockQueue.push(u);
         this.emit('unlock', u.id);
       }
     }
+    if (changed) this.refreshStats();
     if (this.unlockQueue.length) {
       const u = this.unlockQueue.shift()!;
       this.banner = { text: 'Neu: ' + u.name + '!', sub: u.text, life: 3.4, color: '#8fd3ff' };
@@ -2072,6 +2093,7 @@ export class Game {
     }
   }
   private runAutoT = 0;
+  private autoT: Record<string, number> = {};
   private unlockQueue: UnlockDef[] = [];
 
   // ---------------- Hauptschleife ----------------
@@ -2109,7 +2131,7 @@ export class Game {
         this.follow = this.krumel[Math.floor(rnd() * this.krumel.length)];
         this.followT = 9;
         const fk = this.follow;
-        this.float(fk.x, fk.y - 16, (fk.shiny ? 'Shiny-' : '') + KIND_NAME[fk.kind] + (fk.trait ? ' · ' + TRAIT_NAME[fk.trait] : ''), '#ffffff', 6);
+        this.float(fk.x, fk.y - 16, this.nameOf(fk) + ' · ' + (fk.shiny ? 'Shiny-' : '') + KIND_NAME[fk.kind] + (fk.trait ? ' · ' + TRAIT_NAME[fk.trait] : ''), '#ffffff', 6);
       }
     }
     if (this.follow) {
