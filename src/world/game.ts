@@ -1528,7 +1528,7 @@ export class Game {
   private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false) {
     const st = this.st;
     this.s.totals.balls++;
-    if (!forceNew && this.balls.length >= MAX_BALLS) {
+    if (this.balls.length >= (forceNew ? MAX_BALLS * 4 : MAX_BALLS)) { // auch eingeworfene: nie mehr als 4× (sonst ruckelt es)
       const o = this.balls[Math.floor(rnd() * this.balls.length)];
       o.v0 = (o.v0 ?? o.value) + value;
       o.value += value;
@@ -1670,6 +1670,7 @@ export class Game {
 
   addShards(n: number, x: number, y: number) {
     n *= this.st.shardMult * this.rewards.shardMult();
+    if (!(n > 0) || !isFinite(n)) return;
     this.s.shards += n;
     this.rateAcc.shards += n;
     for (let k = 0; k < Math.min(Math.ceil(n), 6); k++) {

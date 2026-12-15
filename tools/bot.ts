@@ -32,6 +32,7 @@ const rand = Math.random;
 const mem: Record<string, string> = {};
 (globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, key: () => null, length: 0 };
 (globalThis as any).window = globalThis;
+for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
 const { newState } = await import('../src/state');
 const { Game } = await import('../src/world/game');
@@ -85,6 +86,8 @@ if (!strat) { console.error(`Unbekannte Strategie ${STRAT}. Möglich: ${Object.k
 const s: S = newState();
 const g: Game = new Game(s);
 g.viewW = 1280; g.viewH = 800;
+// NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
+if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
 let t = 0;
 const log = (m: string) => { if (!QUIET) console.log(`${fmtTime(t).padEnd(16)} ${m}`); };
 
@@ -239,7 +242,15 @@ function track() {
   for (const p of [10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100]) if (res.pctAt[p] === undefined && pc >= p - 1e-9) { res.pctAt[p] = Math.round(t); log(`=== ${p} % Spielfortschritt`); }
   const ph = P.phaseOf(s);
   if (ph !== lastPh) { lastPh = ph; log(`=== Phase: ${P.PHASES[ph].name}`); }
-  if (g.field.layer !== lastLayer) { lastLayer = g.field.layer; log(`Ebene ${g.field.layer + 1} (${g.field.depth0} m) · ${line()}`); }
+  if (g.field.layer !== lastLayer) {
+    lastLayer = g.field.layer; log(`Ebene ${g.field.layer + 1} (${g.field.depth0} m) · ${line()}`);
+    if (process.env.DIAG) {
+      const st: any = g.st;
+      log(`    dmg ${fmt(st.dmg)} biss ${fmt(st.biteInterval)} krit ${fmt(st.critMult)} reach ${fmt(st.hardReach)} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} kern ${JSON.stringify(s.kern.ups)} zoo ${JSON.stringify(s.zoo.animals)}`);
+      log(`    ups ${Object.entries(s.upgrades).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ':' + v).join(' ')}`);
+      log(`    cards ${Object.entries(s.cards).map(([k, v]) => k + ':' + v).join(' ')}`);
+    }
+  }
 }
 const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · ${(completion(s) * 100).toFixed(1)} %`;
 
@@ -264,10 +275,20 @@ try {
       next = t + strat.every(t);
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
       checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
-      const hint = stuckHint(s, g.st, g.stallInfo());
-      if (strat.drop || hint?.kind === 'store') g.dropAll();
-      if (strat.packs === true || (strat.packs === 'tipp' && hint?.kind === 'packs')) while (s.packs > 0) openOnePack(g);
-      if (strat.buy === 'tipp' && hint?.upgrade) { if (buyLevel(hint.upgrade)) g.refreshStats(); }
+      let hint = stuckHint(s, g.st, g.stallInfo());
+      if (strat.drop) g.dropAll();
+      if (strat.packs === true) while (s.packs > 0) openOnePack(g);
+      // Wer nur dem Tipp folgt: tut, was er sagt, bis er nichts mehr sagt (höchstens 30 Schritte)
+      if (strat.buy === 'tipp') {
+        for (let n = 0; n < 30 && hint; n++) {
+          if (hint.kind === 'packs') while (s.packs > 0) openOnePack(g);
+          else if (hint.kind === 'store') g.dropAll();
+          else if (hint.kind === 'kern') break;
+          else if (!hint.upgrade || !buyLevel(hint.upgrade)) break;
+          g.refreshStats();
+          hint = stuckHint(s, g.st, g.stallInfo());
+        }
+      }
       shop();
       if (strat.ultra) ultraShop();
       if (strat.kernTree) kernShop();
@@ -282,6 +303,7 @@ try {
       track();
       if (t - lastLog >= 3600) { lastLog = t; log(`-- ${line()}`); }
       if (res.pctAt[100] !== undefined && !flag('full')) break;
+      if (flag('stopkern') && s.kern.count > 0) break;
     }
   }
 } catch (e) {
