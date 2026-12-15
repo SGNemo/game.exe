@@ -51,6 +51,7 @@ import { Village, type EnvProp } from './village';
 import { Surface } from './surface';
 import { Ambience } from './ambience';
 import { Monsters } from './monsters';
+import { Cinema } from './cinema';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Rewards, STALL_XP_AFTER } from './rewards';
@@ -97,7 +98,7 @@ const VOICE: Record<KKind, number> = {
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
 const TRAITS: Trait[] = ['', '', '', '', 'fleissig', 'flink', 'stark', 'traeumer', 'mutig', 'gierig'];
-const TRAIT_NAME: Record<Trait, string> = { '': '', fleissig: 'fleißig', flink: 'flink', stark: 'stark', traeumer: 'verträumt', mutig: 'mutig', gierig: 'gierig' };
+export const TRAIT_NAME: Record<Trait, string> = { '': '', fleissig: 'fleißig', flink: 'flink', stark: 'stark', traeumer: 'verträumt', mutig: 'mutig', gierig: 'gierig' };
 const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 
@@ -306,8 +307,9 @@ export class Game {
   hudTargets = { ore: { x: 30, y: 24 }, shard: { x: 30, y: 60 }, store: { x: 400, y: 560 } };
   /** Auto-Kamera: folgt nach ein paar Sekunden ohne Eingabe einem zufälligen Krümel */
   follow: Krumel | null = null;
+  /** Runde 11: ruhiger Kino-Modus (Einstellungen mit Überfahrt, auch Ereignisse/Tiere/Bürger), src/world/cinema.ts */
+  cinema = new Cinema(this);
   private idleT = 0;
-  private followT = 0;
   private dropQueue = 0;
   private dropEach = 0;
   private dropT = 0;
@@ -567,7 +569,9 @@ export class Game {
   /** Irgendeine Eingabe irgendwo (Maus, Taste, Upgrade-Kauf): Kino-Modus aus, Timer von vorn. Kamera-Fahrten laufen weiter. */
   noteInput() {
     this.idleT = Math.min(this.idleT, 0);
+    if (this.cinema.forced) return; // per Knopf an: nur ein Klick ins Bild beendet ihn
     this.follow = null;
+    this.cinema.stop();
   }
   /** Sekunden, die nach einem eigenen Einwurf noch als „aktiv“ zählen (Kugeln rollen noch). */
   private watchBallsT = 0;
@@ -585,6 +589,12 @@ export class Game {
     this.markActive();
     this.camGoal = null;
     if (this.follow) { this.follow = null; }
+    if (!this.cinema.forced) this.cinema.stop();
+  }
+  /** Kino per Knopf: UI weg, Kamera fährt herum, bis man ins Bild klickt. */
+  setCinema(on: boolean) {
+    this.cinema.forced = on;
+    if (!on) { this.cinema.stop(); this.idleT = 0; }
   }
   private camGoal: { x: number; y: number; z: number } | null = null;
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
@@ -2588,16 +2598,12 @@ export class Game {
       if (this.dropQueue <= 0) this.watchBallsT -= dt;
       this.idleT = Math.min(this.idleT, 0);
     }
-    if (this.idleDelay > 0 && this.idleT > this.idleDelay && this.krumel.length) {
-      this.followT -= dt;
-      if (!this.follow || this.followT <= 0 || !this.krumel.includes(this.follow)) {
-        this.follow = this.krumel[Math.floor(rnd() * this.krumel.length)];
-        this.followT = 9;
-        const fk = this.follow;
-        this.float(fk.x, fk.y - 16, this.nameOf(fk) + ' · ' + (fk.shiny ? 'Shiny-' : '') + KIND_NAME[fk.kind] + (fk.trait ? ' · ' + TRAIT_NAME[fk.trait] : ''), '#ffffff', 6);
-      }
-    }
-    if (this.follow) {
+    if (this.cinema.forced || (this.idleDelay > 0 && this.idleT > this.idleDelay && (this.krumel.length || this.cinema.active))) {
+      this.camGoal = null;
+      this.cinema.update(dt);
+    } else if (this.cinema.active) this.cinema.stop();
+    if (this.follow && !this.cinema.active) {
+      // Hauptmenü-Kamera (ui/menuworld.ts) setzt follow selbst
       const b = this.bounds();
       const want = Math.max(1.5, (b.x1 - b.x0) / (BLOCK * 18));
       this.userZoom += (want - this.userZoom) * Math.min(1, dt * 1.2);

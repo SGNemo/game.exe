@@ -840,3 +840,10 @@ body.flip.collapsed #camctl { left: 44px; }
 body.flip #donbox:not(.inline) { left: calc(50vw + (var(--side-w) - 276px) * var(--ui) / 2); }
 body.collapsed #donbox:not(.inline) { left: 50%; --donw: calc(100vw - 680px * var(--ui)); }
 @media (max-width: 820px) { #donbox:not(.inline), body.flip #donbox:not(.inline) { left: 50%; max-width: 92vw; } }
+
+/* Runde 11: Kino-Modus per Knopf – nur Spielwelt und Kamera-Knöpfe */
+body.cine #hud, body.cine #side, body.cine #topright, body.cine #drop, body.cine #updatebar, body.cine #bldtip, body.cine #stuckhint { display: none !important; }
+body.cine #camctl, body.flip.cine #camctl { right: 12px; left: auto; }
+body.flip.cine #camctl { left: 12px; right: auto; }
+#cinebtn svg { display: block; margin: auto; }
+#cinebtn.on { border-color: var(--ore); color: var(--ore); }
