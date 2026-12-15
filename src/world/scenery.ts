@@ -132,7 +132,8 @@ export class Scenery {
   update(dt: number) {
     const g = this.g, f = g.field;
     const zone = biomeIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
-    const seen = g.s.village.zone ?? 0;
+    if (g.s.village.zone === undefined) g.s.village.zone = zone; // beim Laden kein Banner
+    const seen = g.s.village.zone;
     if (zone > seen) {
       g.s.village.zone = zone;
       const b = BIOMES[zone];
