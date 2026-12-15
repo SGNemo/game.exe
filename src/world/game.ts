@@ -10,8 +10,24 @@ import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialCh
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 
-type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler';
-const KIND_MULT: Record<KKind, number> = { normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2 };
+type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
+  | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher';
+const KIND_MULT: Record<KKind, number> = {
+  normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
+  geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
+};
+const KIND_NAME: Record<KKind, string> = {
+  normal: 'Krümel', bohr: 'Bohrer', saeger: 'Säger', spreng: 'Sprenger', magier: 'Blitzer', hammer: 'Hammer', maulwurf: 'Maulwurf',
+  fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
+};
+const VOICE: Record<KKind, number> = {
+  normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
+  geist: 1.5, frost: 1.15, trommler: 0.85, glueck: 1.25, wirbel: 1.4, sucher: 0.95,
+};
+/** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
+type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
+const TRAITS: Trait[] = ['', '', '', '', 'fleissig', 'flink', 'stark', 'traeumer', 'mutig', 'gierig'];
+const TRAIT_NAME: Record<Trait, string> = { '': '', fleissig: 'fleißig', flink: 'flink', stark: 'stark', traeumer: 'verträumt', mutig: 'mutig', gierig: 'gierig' };
 const MAX_VISUAL_KRUMEL = 160;
 const MAX_BALLS = 260;
 const MAX_PARTS = 1400;
@@ -33,6 +49,11 @@ interface Krumel {
   mode: 'work' | 'tobed' | 'sleep'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
+  trait: Trait;
+  drum: number; frenzy: number; rage: number; // Anfeuern (Trommler), Eifer-Fieber, Wut: Restzeit in s
+  spin: number; spinT: number;                // Wirbel: Restdauer der Drehung, Takt der Treffer
+  passCell: number;                           // Geist: zuletzt durchschwebter Block
+  party: number;                              // kurz jubeln (Jackpot, Giga, Schatz)
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite';
 type HudTarget = 'ore' | 'shard' | 'store';
@@ -261,6 +282,8 @@ export class Game {
       ['normal', this.st.krumel], ['bohr', this.st.bohr], ['saeger', this.st.saeger],
       ['spreng', this.st.spreng], ['magier', this.st.magier], ['hammer', this.st.hammer],
       ['maulwurf', this.st.maulwurf], ['fackler', this.st.fackler], ['sammler', this.st.sammler],
+      ['geist', this.st.geist], ['frost', this.st.frost], ['trommler', this.st.trommler],
+      ['glueck', this.st.glueck], ['wirbel', this.st.wirbel], ['sucher', this.st.sucher],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     const factor = total > MAX_VISUAL_KRUMEL ? MAX_VISUAL_KRUMEL / total : 1;
@@ -280,7 +303,9 @@ export class Game {
           target: -1, tx: 0, ty: 0, sx: 0, sy: -1, mining: false, t: 0, zapT: 1 + rnd() * 3,
           phase: rnd() * 10, bite: 0, hop: 0, hits: 0,
           path: [], pi: 0, rest: 0, restMax: 0, energy: 30 + rnd() * 40, mode: 'work', house: -1, rested: 0, warm: 0, biteN: 0, vari: Math.floor(rnd() * 3), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1, hardLimit: Infinity, retryT: 0,
+          trait: TRAITS[Math.floor(rnd() * TRAITS.length)], drum: 0, frenzy: 0, rage: 0, spin: 0, spinT: 0, passCell: -1, party: 0,
         };
+        if (k.trait === 'fleissig') k.energy *= 1.4;
         if (shiny) {
           this.s.totals.shinies++;
           this.float(k.x, k.y, 'SHINY!', '#ffe9a0', 10);
@@ -324,6 +349,7 @@ export class Game {
     if (f.appear < 1 || this.clearT >= 0) return;
     if (this.retargetBudget <= 0) return; // nächstes Bild weiter versuchen
     this.retargetBudget--;
+    if (k.kind === 'geist') { this.ghostTarget(k); return; }
     const W = f.cols, H = f.rows + 1, N = W * H;
     if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
@@ -340,7 +366,7 @@ export class Game {
     const s0 = sy * W + sx;
     q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
     const kind = k.kind;
-    const want = kind === 'spreng' ? 28 : 14;
+    const want = kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14;
     let best = -1, bestStand = -1, bestScore = Infinity, found = 0, bsx = 0, bsy = -1;
     while (qh < qt && found < want && qh < 4000) {
       const e = q[qh++];
@@ -368,11 +394,18 @@ export class Game {
         else if (kind === 'hammer') sc += ssy === -1 ? -3 : 0;
         else if (kind === 'maulwurf') sc += (f.vein[f.anchor(i)] ? 2 : -2) + (ssy === -1 ? -1 : 0);
         else if (kind === 'sammler') sc += f.vein[f.anchor(i)] ? -6 : 0;
+        else if (kind === 'sucher') { const sp = f.special[f.anchor(i)]; sc = d * 0.4 + rnd() * 3 + (sp ? (sp === 'treasure' || sp === 'ultra' ? -40 : -20) : 0); }
+        else if (kind === 'wirbel') sc += ssx !== 0 ? -2 : 0;
+        else if (kind === 'frost') sc += ssy === -1 ? -1 : 0;
+        if (k.trait === 'traeumer') sc += rnd() * 10;
+        else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
+        else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
     if (best < 0) { k.retryT = 1 + rnd(); return; }
     k.target = best;
+    if (kind === 'sucher' && f.special[f.anchor(best)]) { const [bx, by] = f.center(best); this.float(bx, by - 10, '?!', '#e0b060', 7); }
     k.sx = bsx; k.sy = bsy;
     const jit = (rnd() - 0.5) * 6;
     k.tx = bsx * (BLOCK / 2 + 5) + (bsy !== 0 ? jit : 0);
@@ -403,9 +436,14 @@ export class Game {
     this.retargetBudget = 40;
     let sleeping = 0;
     for (const k of this.krumel) if (k.mode !== 'work') sleeping += k.weight;
+    this.updateEvents(dt);
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
       if (k.warm > 0) k.warm -= dt;
+      if (k.drum > 0) k.drum -= dt;
+      if (k.frenzy > 0) { k.frenzy -= dt; if (rnd() < dt * 12) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 6, y: k.y - 2, vx: (rnd() - 0.5) * 20, vy: -20 - rnd() * 20, life: 0.4, max: 0.4, color: '#ff9a4a', size: 1.5, grav: 0 }); }
+      if (k.rage > 0) k.rage -= dt;
+      if (k.party > 0) k.party -= dt;
       if (k.mode === 'sleep') {
         k.rest -= dt;
         if (k.rest <= 0) {
@@ -414,7 +452,7 @@ export class Game {
           if (h) { h.used--; k.x = h.x; }
           k.y = GROUND_Y - 8;
           k.house = -1; k.mode = 'work';
-          k.energy = 110 + rnd() * 70;
+          k.energy = (110 + rnd() * 70) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
           k.rested = 60; k.warm = st.warmDur;
           this.sparkle(k.x, k.y - 4, 6);
           k.retryT = 0;
@@ -442,7 +480,7 @@ export class Game {
         }
         // kein Bett frei: kurz bei der Arbeit einnicken
         k.rest = k.restMax = 3.2 * st.sleepMult * (0.8 + rnd() * 0.4);
-        k.energy = 20 + rnd() * 15;
+        k.energy = (20 + rnd() * 15) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
         this.voice(k, 'yawn');
       }
       if (k.target >= 0 && !f.isAlive(k.target)) { k.lastCell = k.target; this.retarget(k); }
@@ -469,7 +507,7 @@ export class Game {
         k.x += (gx - k.x) * Math.min(1, dt * 12);
         k.y += (gy - k.y) * Math.min(1, dt * 12);
         k.bite = Math.max(0, k.bite - dt);
-        k.t -= dt;
+        k.t -= dt * this.tempo(k);
         if (k.t <= 0) {
           k.t = st.biteInterval * (0.8 + rnd() * 0.4);
           k.bite = 0.14;
@@ -483,7 +521,15 @@ export class Game {
         if (d < 2.5 && k.target >= 0) {
           if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; }
           else k.pi++;
-        } else this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1), dt);
+        } else {
+          this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1), dt);
+          if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
+        }
+      }
+      if (k.kind === 'wirbel') this.updateSpin(k, dt);
+      if (k.kind === 'trommler' && k.mining) {
+        k.zapT -= dt;
+        if (k.zapT <= 0) { k.zapT = 4 * (0.8 + rnd() * 0.4); this.drum(k); }
       }
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : 0;
       if (every) {
@@ -496,6 +542,175 @@ export class Game {
         }
       }
       if (k.shiny && rnd() < dt * 3) this.sparkle(k.x + (rnd() - 0.5) * 10, k.y - 6, 1);
+    }
+  }
+
+  // ---------------- Spezial-Krümel ----------------
+  /** Gefrorene Blöcke (Frost-Krümel): Restzeit in s. Darauf machen alle Krümel mehr Schaden. */
+  frozen = new Map<number, number>();
+  private eiferT = 8;
+
+  /** Tempo-Faktor für Biss und Laufen: Trommel, Eifer-Fieber, Wut. */
+  private tempo(k: Krumel) {
+    return (k.drum > 0 ? this.st.drumMult : 1) * (k.frenzy > 0 ? 2.5 : 1) * (k.rage > 0 ? 1.2 : 1);
+  }
+
+  /** Zufalls-Ereignisse im Schwarm und Ablauf von Effekten. */
+  private updateEvents(dt: number) {
+    const st = this.st;
+    for (const [i, v] of this.frozen) { if (v - dt <= 0 || !this.field.isAlive(i)) this.frozen.delete(i); else this.frozen.set(i, v - dt); }
+    if (st.eiferEvery > 0 && (this.eiferT -= dt) <= 0) {
+      this.eiferT = st.eiferEvery * (0.6 + rnd() * 0.8);
+      const cand = this.krumel.filter(k => k.mode === 'work' && k.target >= 0 && k.frenzy <= 0);
+      if (cand.length) {
+        const k = cand[Math.floor(rnd() * cand.length)];
+        k.frenzy = st.eiferDur * (0.8 + rnd() * 0.4);
+        this.float(k.x, k.y - 12, 'EIFER!', '#ff9a4a', 9);
+        this.ring(k.x, k.y, '#ff9a4a', 16);
+        this.sparkle(k.x, k.y - 4, 8);
+        if (this.onScreen(k.x, k.y)) wsfx('pip', 1.6);
+      }
+    }
+  }
+
+  /** Geister suchen sich irgendeinen Block, gern tief im Inneren, und schweben direkt hin. */
+  private ghostTarget(k: Krumel) {
+    const f = this.field, all = this.aliveList();
+    let best = -1, bestSc = Infinity;
+    for (let n = 0; n < 10 && all.length; n++) {
+      const i = all[Math.floor(rnd() * all.length)];
+      if (f.maxHp[f.anchor(i)] >= k.hardLimit) continue;
+      const [cx, cy] = f.center(i);
+      const sc = (f.exposed[i] ? 30 : 0) + Math.hypot(cx - k.x, cy - k.y) / BLOCK + rnd() * 12;
+      if (sc < bestSc) { bestSc = sc; best = i; }
+    }
+    if (best < 0) { k.retryT = 1 + rnd(); return; }
+    k.target = best;
+    k.sx = 0; k.sy = -1;
+    k.tx = (rnd() - 0.5) * 4; k.ty = -3;
+    const [cx, cy] = f.center(best);
+    // leicht geschwungener Weg mit einem Zwischenpunkt, damit es nach Schweben aussieht
+    const mx = (k.x + cx) / 2 + (rnd() - 0.5) * 40, my = (k.y + cy) / 2 + (rnd() - 0.5) * 20;
+    k.path = [mx, my, cx + k.tx, cy + k.ty];
+    k.pi = 0;
+  }
+
+  /** Spukhaus: Geister beschädigen Blöcke, durch die sie schweben. */
+  private ghostPass(k: Krumel) {
+    const f = this.field;
+    const i = f.at(Math.floor((k.x - f.left) / BLOCK), Math.floor(k.y / BLOCK));
+    if (i < 0 || i === k.passCell || i === k.target) return;
+    k.passCell = i;
+    if (!f.isAlive(i) || this.tooHard(i, k)) return;
+    this.hitter = k;
+    this.hit(i, this.power(k) * this.st.spuk);
+    this.hitter = null;
+    const [cx, cy] = f.center(i);
+    for (let n = 0; n < 3; n++) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 10, y: cy + (rnd() - 0.5) * 10, vx: 0, vy: -15, life: 0.5, max: 0.5, color: '#e8f0ff', size: 1.5, grav: 0 });
+  }
+
+  /** Wirbel: dreht sich ab und zu und trifft alles im Umkreis. */
+  private updateSpin(k: Krumel, dt: number) {
+    const st = this.st, f = this.field;
+    if (k.spin > 0) {
+      k.spin -= dt;
+      k.spinT -= dt;
+      if (k.spinT <= 0) {
+        k.spinT = 0.2;
+        const gx = Math.floor((k.x - f.left) / BLOCK), gy = Math.floor(k.y / BLOCK), r = st.spinR, p = this.power(k) * 0.6;
+        this.hitter = k;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          const j = f.at(gx + dx, gy + dy);
+          if (j >= 0 && f.isAlive(j) && !this.tooHard(j, k)) this.hit(j, p);
+        }
+        this.hitter = null;
+        this.ring(k.x, k.y, '#7aa8ff', 8 + r * 10);
+      }
+      return;
+    }
+    if (!k.mining) return;
+    k.zapT -= dt;
+    if (k.zapT <= 0) {
+      k.zapT = 5 * (0.7 + rnd() * 0.6);
+      k.spin = st.spinDur;
+      k.spinT = 0;
+      if (rnd() < 0.4) this.float(k.x, k.y - 12, 'WIRBEL!', '#9ac0ff', 7);
+    }
+  }
+
+  /** Trommler: feuert alle Krümel in der Nähe an. */
+  private drum(k: Krumel) {
+    const st = this.st, R = st.drumR;
+    let n = 0;
+    for (const o of this.krumel) {
+      if (o.mode !== 'work' || Math.abs(o.x - k.x) > R || Math.abs(o.y - k.y) > R) continue;
+      if (Math.hypot(o.x - k.x, o.y - k.y) > R) continue;
+      o.drum = 3.5;
+      n++;
+    }
+    this.ring(k.x, k.y, '#ff9ad0', R * 0.5);
+    this.ring(k.x, k.y, '#ff9ad0', R);
+    if (n > 1 && rnd() < 0.5) this.float(k.x, k.y - 12, 'TAM-TAM!', '#ff9ad0', 7);
+  }
+
+  /** Glücks-Krümel würfeln bei jedem Biss: Pech, ×3, ×10 oder MEGA-JACKPOT. */
+  private rollLuck(k: Krumel, t: number) {
+    const st = this.st, f = this.field, lv = st.luckyLvl;
+    const [cx, cy] = f.center(t);
+    const mega = 0.006 * (1 + 0.4 * lv), jack = 0.04 * (1 + 0.4 * lv), good = 0.18 * (1 + 0.2 * lv), pech = Math.max(0.01, 0.08 - 0.007 * lv);
+    let r = rnd();
+    if ((r -= mega) < 0) {
+      this.float(cx, cy - 16, 'MEGA-JACKPOT ×50', '#ffe066', 11);
+      this.sparkle(cx, cy, 30);
+      this.ring(cx, cy, '#ffe066', 34);
+      this.ring(cx, cy, '#8af07a', 22);
+      this.shake = Math.max(this.shake, 5);
+      if (this.onScreen(cx, cy)) sfx('relic', 1.2);
+      const v = f.value(t) * st.valueMult * st.oreMult * 5;
+      for (let n = 0; n < 3; n++) this.storeBall(v, cx + (rnd() - 0.5) * 10, cy + (rnd() - 0.5) * 10);
+      k.party = 1.5;
+      return 50;
+    }
+    if ((r -= jack) < 0) {
+      this.float(cx, cy - 12, 'JACKPOT ×10', '#ffd166', 9);
+      this.sparkle(cx, cy, 12);
+      this.ring(cx, cy, '#ffd166', 18);
+      if (this.onScreen(cx, cy)) sfx('relic', 1.6);
+      k.party = 1;
+      return 10;
+    }
+    if ((r -= good) < 0) { this.float(cx, cy - 8, '×3', '#8af07a', 7); return 3; }
+    if ((r -= pech) < 0) { this.float(cx, cy - 8, 'Pech!', '#8a86a0', 6); return 0; }
+    return 1;
+  }
+
+  /** Frost-Krümel: Ziel und Nachbarn einfrieren. */
+  private freeze(t: number) {
+    const f = this.field, st = this.st, x0 = f.x(t), y0 = f.y(t);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j)) continue;
+      if (!this.frozen.has(j) && rnd() < 0.5) {
+        const [cx, cy] = f.center(j);
+        this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 12, y: cy + (rnd() - 0.5) * 12, vx: (rnd() - 0.5) * 10, vy: -8, life: 0.6, max: 0.6, color: '#c8f4ff', size: 1.5, grav: 0 });
+      }
+      this.frozen.set(j, st.frostDur);
+    }
+  }
+
+  private renderFrozen(ctx: CanvasRenderingContext2D) {
+    if (!this.frozen.size) return;
+    const f = this.field, t = this.time, own = hasSheet('fx_frost') && hasAnim('fx_frost', 'ice');
+    for (const [i, v] of this.frozen) {
+      const [cx, cy] = f.center(i);
+      if (!this.onScreen(cx, cy)) continue;
+      const a = Math.min(1, v * 2);
+      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: 0.85 * a }); continue; }
+      ctx.fillStyle = `rgba(150,225,255,${0.28 * a})`;
+      ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK);
+      ctx.fillStyle = `rgba(230,250,255,${0.7 * a})`;
+      ctx.fillRect(cx - BLOCK / 2 + 2, cy - BLOCK / 2 + 2, 3, 1);
+      ctx.fillRect(cx + 2, cy + 3, 2, 1);
     }
   }
 
@@ -557,7 +772,7 @@ export class Game {
   private closeness = 0;
   private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn') {
     if (!this.voiced.has(k)) return;
-    const p = ({ normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2 } as Record<KKind, number>)[k.kind];
+    const p = VOICE[k.kind];
     if (ev === 'bite') { wsfx('dig', p * (0.9 + rnd() * 0.2)); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
     else if (ev === 'step') wsfx('pip', p * (0.9 + rnd() * 0.3));
     else wsfx('yawn', p);
@@ -591,7 +806,8 @@ export class Game {
   }
 
   private power(k: Krumel) {
-    return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1);
+    return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1);
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -612,13 +828,16 @@ export class Game {
       this.deny(t);
       k.hardLimit = Math.min(k.hardLimit, f.maxHp[f.anchor(t)]);
       k.lastCell = -1;
+      if (this.st.rageMult > 1 && k.rage <= 0) { k.rage = 6; this.float(k.x, k.y - 12, 'GRRR!', '#ff5a5a', 7); }
       this.retarget(k);
       return;
     }
     k.biteN++;
     if (st.comboMult > 1 && k.biteN % 5 === 0) { dmg *= st.comboMult; this.float(cx, cy - 10, 'COMBO!', '#7af0ff', 7); this.ring(cx, cy, '#7af0ff', 10); }
     const a = f.anchor(t);
-    if (k.kind === 'maulwurf' && !f.vein[a] && !f.special[a]) dmg *= 3;
+    if (k.kind === 'maulwurf' && !f.vein[a] && !f.special[a]) dmg *= st.moleMult;
+    if (k.kind === 'glueck') dmg *= this.rollLuck(k, t);
+    if (k.kind === 'frost') this.freeze(t);
     if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
     if (crit) this.float(cx, cy - 8, 'KRIT!', '#ffe08a', 7);
@@ -703,6 +922,7 @@ export class Game {
   hit(i: number, dmg: number) {
     const f = this.field;
     if (i < 0 || !f.isAlive(i) || !f.built(i)) return;
+    if (this.frozen.size && (this.frozen.has(i) || this.frozen.has(f.anchor(i)))) dmg *= this.st.frostMult;
     if (f.damage(i, dmg)) this.breakBlock(f.anchor(i));
   }
 
@@ -740,7 +960,15 @@ export class Game {
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
     if (special === 'treasure') this.findRelic(x, y);
     if (special === 'ultra') this.findUltra(x, y);
-    if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value, x, y); this.sparkle(x, y, 3); }
+    if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value * st.sammlerMult, x, y); this.sparkle(x, y, 3); }
+    if (this.hitter && (giga || special)) this.hitter.party = 1.2;
+    if (this.hitter?.kind === 'sucher' && special) {
+      value *= st.schatzMult;
+      this.float(x, y - 18, 'SCHATZ ×' + fmt(st.schatzMult), '#e0b060', 8);
+      this.ring(x, y, '#e0b060', 18);
+      this.sparkle(x, y, 10);
+    }
+    this.frozen.delete(i);
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * 12;
@@ -835,6 +1063,7 @@ export class Game {
     const f = this.field;
     this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
     this.denyFx.clear();
+    this.frozen.clear();
     // Krümel aus dem alten Bau kommen per Schacht nach oben
     const cx0 = (this.field.shaftX0 + this.field.shaftX1) / 2;
     for (const k of this.krumel) if (k.mode !== 'sleep' && k.y > GROUND_Y) { k.x = cx0 + (rnd() - 0.5) * 60; k.y = GROUND_Y - 8; k.target = -1; k.path = []; k.mining = false; }
@@ -1136,6 +1365,8 @@ export class Game {
       if (!this.follow || this.followT <= 0 || !this.krumel.includes(this.follow)) {
         this.follow = this.krumel[Math.floor(rnd() * this.krumel.length)];
         this.followT = 9;
+        const fk = this.follow;
+        this.float(fk.x, fk.y - 16, (fk.shiny ? 'Shiny-' : '') + KIND_NAME[fk.kind] + (fk.trait ? ' · ' + TRAIT_NAME[fk.trait] : ''), '#ffffff', 6);
       }
     }
     if (this.follow) {
@@ -1285,6 +1516,7 @@ export class Game {
 
     this.renderEnv(ctx);
     this.renderField(ctx);
+    this.renderFrozen(ctx);
     this.renderBoard(ctx);
 
     for (const k of this.krumel) {
@@ -1292,7 +1524,14 @@ export class Game {
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const sh = sheets[WORKERS[k.kind].sheet];
       if (k.rest <= 0) k.placing = false;
-      const anim = k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
+      const sp = (n: string) => !!sh?.animations[n];
+      const special = k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
+        : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : sp('cheer') ? 'cheer' : '')
+        : k.mining && k.kind === 'trommler' && sp('drum') ? 'drum'
+        : k.mining && k.kind === 'frost' && k.vari === 0 && sp('cast') ? 'cast'
+        : k.kind === 'geist' && !k.mining && moving && sp('phase') ? 'phase'
+        : k.kind === 'sucher' && !k.mining && !moving && k.rest <= 0 && sp('sniff') ? 'sniff' : '';
+      const anim = special ? special : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       const hopY = k.mining ? -k.bite * 12 : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
       const sheet = WORKERS[k.kind].sheet;
@@ -1302,7 +1541,11 @@ export class Game {
         const opts = [anim, anim + '_2', anim + '_3'].filter(n => sh.animations[n]);
         va = opts[(k.vari + (k.lastCell >>> 0)) % opts.length];
       }
-      drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, va, t + k.phase, k.x, k.y + hopY - 4, { flip, smooth: true });
+      const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : flip;
+      const alpha = k.kind === 'geist' ? 0.55 + 0.2 * Math.sin(t * 3 + k.phase) : undefined;
+      drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, va, t + k.phase, k.x, k.y + hopY - 4, { flip: spinFlip, smooth: true, alpha });
+      if (k.rage > 0 && rnd() < 0.15) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
+      if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', '#ff9ad0', 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
     }
 
