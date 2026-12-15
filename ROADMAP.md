@@ -89,6 +89,11 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
+## Tiefen-Krümel: neue Arten für Mid/Late/Endgame (fertig, v0.10.0)
+- Fünf Arten, Karte erst ab Rekordtiefe in Packs (`minDepth`, `DEEP_KINDS` in `data/cards.ts`): Kristall 45 m (Resonanz auf gleiches Erz ringsum), Glut 80 m (Brand, springt beim Zerbrechen weiter, max 60 Glutnester), Lanze 120 m (Speer durch eine Reihe), Stern 200 m (Sternschnuppe 3×3), Schatten 300 m (springt zu fernem freien Block, Aufprall auf Ziel + Nachbarn).
+- Upgrades (alle gedeckelt): Klangkristall, Glutkern, Wurfarm, Sternbild, Schattensprung. Set „Tiefenvolk“. Sprites `tools/sprites_round14.py` (läuft direkt nach Runde 2, damit Füße/Seil/Skins dazukommen).
+- Ideen dazu: Tiefen-Krümel-Begegnung im Feld (verirrter Krümel will gerettet werden), Kombos zwischen Arten (Glut + Frost = Dampf-Explosion, Kristall + Stern = Sternklang), eigene Laute je Art, Lanze trifft Monster, Schatten nur nachts stärker.
+
 ## Runde 10: Fortschritt oben sichtbar machen (fertig, v0.10.0)
 - Wunsch der Person: Von Early bis Late muss sich optisch mehr verändern; anfangs ruhiger, später anderer Hintergrund, Dorf wächst, Ambiente wird schöner. Nichts Bestehendes verlieren.
 - Oberwelt-Stufen 0–5 nach Rekordtiefe des Laufs (`SURFACE_STAGES` in `src/data/surface.ts`, weich über `STAGE_FADE` m): Lichtung (0 m: nur weite Berge, wenige Sterne/Wolken, blasser Himmel) → Lager (6 m: Wald, Lichterkette) → Weiler (20 m: alter Dorf-Hintergrund, Blumen/Bodendeko, Sternschnuppen) → Dorf (40 m: ferne Nachbar-Siedlung) → Marktflecken (80 m: Polarlicht, Himmelslaternen) → Bergstadt (120 m: Heißluftballon). Alles von vor Runde 10 ist ab Stufe 2 wieder da.
