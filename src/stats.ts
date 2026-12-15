@@ -13,6 +13,7 @@ import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
 import { rewardStats, type RewardStats } from './data/rewards';
+import { storyChance } from './data/stories';
 import { eventDur, eventEvery, eventPower, zoneOreShare, zoneStats, type ZoneStats } from './data/zones';
 import { zooStats, type ZooStats } from './data/zoo';
 import { BEDS_PER_FLOOR, floorsBuilt, villageStats, type VillageStats } from './data/village';
@@ -108,6 +109,7 @@ export interface Stats {
   eventDur: number;      // Dauer-Faktor
   eventPower: number;    // Wirkungs-Faktor
   chainChance: number;
+  storyChance: number;   // Ereignis-Ketten (Runde 8)
   binMult: number;
   edgeMult: number;
   goldPegs: number;
@@ -276,6 +278,7 @@ export function computeStats(s: GameState): Stats {
     eventDur: eventDur(L('ereignisdauer')),
     eventPower: eventPower(L('ereignisdauer')),
     chainChance: Math.min(0.8, 0.08 * C('kette')),
+    storyChance: storyChance(L('geschichten')),
     binMult: Math.pow(1.3, L('bins')) * (1 + 0.08 * R('nagel')) * heroBins * zn.bins,
     edgeMult: 1 + L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),

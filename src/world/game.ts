@@ -17,6 +17,8 @@ import { CAMP_HOUSE } from './expedition2';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
+import { Stories } from './stories';
+import { Weather } from './weather';
 import { openBuildingInfo } from '../ui/buildinginfo';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
@@ -203,6 +205,10 @@ export class Game {
   aoe: Aoe = new Aoe(this);
   /** Zonen-Erz und Zonen-Ereignisse (Runde 3) */
   zones: ZoneFx = new ZoneFx(this);
+  /** Ereignis-Ketten mit Truhe am Ende (Runde 8, world/stories.ts) */
+  stories: Stories = new Stories(this);
+  /** Wetter im Dorf (Runde 8, world/weather.ts) */
+  weather: Weather = new Weather(this);
   /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
@@ -283,6 +289,7 @@ export class Game {
     this.bombs = [];
     this.monsters.reset();
     this.zones.reset();
+    this.stories.reset();
     this.denyFx.clear();
     this.dirty();
     this.village = new Village(this);
@@ -1205,7 +1212,7 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.rewards.powerMult(k);
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k);
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -1443,7 +1450,7 @@ export class Game {
     const special = f.special[i];
     const dens = f.density[i];
     const oreName = f.ore(i);
-    let value = f.value(i) * st.valueMult * st.oreMult * this.village.oreBoost;
+    let value = f.value(i) * st.valueMult * st.oreMult * this.village.oreBoost * this.weather.oreMult;
     value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     f.kill(i);
     this.dirty();
@@ -1846,6 +1853,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.rewards.click(x, y)) return true;
+    if (this.weather.click(x, y) || this.stories.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -2150,6 +2158,8 @@ export class Game {
     this.scenery.update(dt);
     this.aoe.update(dt);
     this.zones.update(dt);
+    this.stories.update(dt);
+    this.weather.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
     this.blocks.update(dt);
@@ -2271,6 +2281,7 @@ export class Game {
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
     this.zones.render(ctx);
+    this.stories.render(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
 
     for (const k of this.krumel) {
@@ -2868,6 +2879,7 @@ export class Game {
     const hw = this.viewW / this.zoom, x0 = this.camX - hw, x1 = this.camX + hw;
     this.layoutEnv();
     this.sky.render(ctx);
+    this.weather.renderBack(ctx);
     ctx.save();
     ctx.translate(0, GROUND_Y);
     // Berge (Parallaxe) und Dorf-Hintergrund, unten bündig auf dem Boden
@@ -2933,6 +2945,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
+    this.weather.renderFront(ctx);
   }
 
   /** Schacht unter dem Dorf: Holzstützen, Leiter, dunkle Rückwand. */

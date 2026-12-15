@@ -167,8 +167,8 @@ export class ZoneFx {
   update(dt: number) {
     const g = this.g, f = g.field;
     // nächstes Ereignis
-    if (!this.active && f.appear >= 1 && g.st.eventEvery > 0) {
-      this.nextT -= dt;
+    if (!this.active && f.appear >= 1 && g.st.eventEvery > 0 && !g.stories.busy) {
+      this.nextT -= dt * g.weather.eventMult;
       if (this.nextT <= 0) {
         if (!this.start()) this.nextT = 10;
         else this.nextT = g.st.eventEvery * (0.7 + rnd() * 0.6);
