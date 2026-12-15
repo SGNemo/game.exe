@@ -144,6 +144,11 @@ export const SIDE_CAVES: Biome[] = [
       { name: 'Münzberge', hang: ['coin_garland', 'stalactite'], floor: ['coin_pile', 'coin_pile', 'chest_old', 'idol'], wall: ['gold_vein', 'gold_vein'] },
       { name: 'Glücksnest', hang: ['coin_garland', 'glowworms'], floor: ['clover_glow', 'card_lost', 'coin_pile', 'clover_glow'], wall: ['gold_vein', 'gems_pink'] },
     ] },
+  { rock: 'hardstone', name: 'Korallengrotte', id: 'koralle', mid: 'koralle', bg: 'koralle', midAlt: 'see', from: 0, tint: '60,170,220', tintA: 0.2, particle: 'glint', pColor: '170,240,255', amb: ['firefly', 'mist'], mood: [0.55, 0.3, 0.95],
+    themes: [
+      { name: 'Korallenriff', hang: ['drip', 'glowworms'], floor: ['coral_pink', 'coral_teal', 'kelp', 'starfish'], wall: ['gems_teal'] },
+      { name: 'Perlenbank', hang: ['drip'], floor: ['clam_pearl', 'shell_big', 'bubbles', 'kelp', 'coral_pink'], wall: ['gems_teal', 'gems_pink'] },
+    ] },
 ];
 /** Alle Höhlen-Arten: erst die 12 nach Tiefe, dann die Seitenhöhlen. */
 export const ALL_CAVES: Biome[] = [...CAVES, ...SIDE_CAVES];

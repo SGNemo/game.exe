@@ -1779,6 +1779,7 @@ def main():
     import sprites_round7  # Runde 5: Seil-Klettern, Block-Varianten, Tiergarten, Expedition, Gem-Skins, Block-Arten
     import sprites_round8  # Runde 6: Skins für alle Arten, Höhlen-Wunder, Expedition 2, Bosse, Tiergarten 2, Dorfleben
     import sprites_round9  # Runde 7: Shiny/Fusion, Album/Vitrine, Rubbellose, Doppelt-oder-nichts, Vorschau-Icons, Varianten, Schatzgrotte
+    import sprites_round10  # Runde 8: Herausforderungen, Tagesaufgaben, Wetter, Ketten, Rückblick, Ruhmeshalle, Automatik, Korallengrotte
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1838,6 +1839,7 @@ def main():
     sprites_round7.add_round7(sheets)
     sprites_round8.add_round8(sheets)
     sprites_round9.add_round9(sheets)
+    sprites_round10.add_round10(sheets)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
