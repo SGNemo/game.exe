@@ -57,9 +57,9 @@ export const LADDER = 1, BRIDGE = 2, TRAMPOLINE = 3;
 export interface Structure { rock: boolean; caves: number; trees: number }
 
 /**
- * Härte und Wert. Die Härte hängt an der Ebene (Tiefe ihrer obersten Reihe), innerhalb einer Ebene
- * wird es nach unten nur sanft härter (bis ×2). So bleibt keine Ebene an ihren untersten Reihen hängen,
- * und jede neue Ebene ist ein spürbarer Schritt. Wert wächst langsamer als Härte.
+ * Härte und Wert. Seit Runde 3 hängt die Härte an der Tiefe jeder Reihe (stetig, keine ×1000-Stufe
+ * zwischen zwei Ebenen mehr). Mit SIM_LAYERHP (Simulation) gilt die alte Regel: Tiefe der obersten Reihe, nach unten bis ×2.
+ * Wert wächst langsamer als Härte.
  */
 export const VALUE_GROWTH = 1.03;
 /**
@@ -72,7 +72,7 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
   if (env) return String(env).split(',').map(Number);
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.12, 1.14, 1.18, 1.26, 1.36, 1.42];
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.12, 1.14, 1.2, 1.3, 1.36, 1.36];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
@@ -182,7 +182,7 @@ export class Field {
     if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
     const a = this.link[i];
     const j = a >= 0 ? a : i;
-    const h = ((globalThis as { SIM_ROWHP?: number }).SIM_ROWHP ? hpAt(this.rowDepth(this.y(j))) : hpAt(this.depth0) * rowRamp(this.y(j), this.rows)) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
+    const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? hpAt(this.depth0) * rowRamp(this.y(j), this.rows) : hpAt(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 

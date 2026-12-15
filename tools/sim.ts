@@ -6,7 +6,7 @@
 const mem: Record<string, string> = {};
 (globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; } };
 (globalThis as any).window = globalThis;
-for (const k of ['STEP', 'REACH', 'HPG', 'ROWHP', 'OVERCAP']) if (process.env[k]) (globalThis as any)['SIM_' + k] = Number(process.env[k]);
+for (const k of ['STEP', 'REACH', 'HPG', 'LAYERHP', 'OVERCAP']) if (process.env[k]) (globalThis as any)['SIM_' + k] = Number(process.env[k]);
 if (process.env.HPZ) (globalThis as any).SIM_HPZ = process.env.HPZ;
 
 const { newState } = await import('../src/state');
