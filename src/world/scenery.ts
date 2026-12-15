@@ -197,6 +197,9 @@ export class Scenery {
     return c0 > c1 || r0 > r1 ? null : { c0, c1, r0, r1 };
   }
 
+  /** Lichtpunkte der leuchtenden Deko dieses Bildes (x, y, Radius): der Dunkel-Pass in game.ts hellt dort auf. */
+  lights: [number, number, number][] = [];
+
   // ---------------- Zeichnen ----------------
   /** Hinter den Blöcken: Biom-Farbe, große Silhouetten, Zonen-Grenzen. Danach Deko und Partikel. */
   renderBack(ctx: CanvasRenderingContext2D) {
@@ -241,6 +244,7 @@ export class Scenery {
   /** Deko in sichtbaren, freien Zellen (nur der sichtbare Ausschnitt wird geprüft). */
   private renderDeco(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, t = g.time, v = this.view();
+    this.lights.length = 0;
     if (!v) return;
     const solid = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] > 0; };
     const lights: [number, number, string, number][] = [];
@@ -259,7 +263,11 @@ export class Scenery {
         const gl = GLOW[d.kind];
         if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);
       }
-    for (const [gx, gy, col, r] of lights) glow(ctx, gx, gy, r, col, 0.42, 'lin');
+    for (const [gx, gy, col, r] of lights) {
+      glow(ctx, gx, gy, r, col, 0.42, 'lin');
+      glow(ctx, gx, gy, r * 2.6, col, 0.12); // weiter farbiger Schein auf Fels und Rückwand
+      this.lights.push([gx, gy, r]);
+    }
   }
 
   /** Einmal pro Feld vorgezeichnet: Farbschleier je Biom und große Hintergrund-Silhouetten. */

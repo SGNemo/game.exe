@@ -24,7 +24,7 @@ interface VPart { x: number; y: number; vx: number; vy: number; life: number; ma
 const WIDTH: Record<string, number> = {
   house: 36, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
   bank: 36, cardshop: 32, observatory: 36, belltower: 28, campfire: 26, well: 26,
-  friedhof: 64, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
+  friedhof: 64, tiergarten: 128, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
 const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
@@ -56,7 +56,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -105,6 +105,8 @@ export class Village {
     if (locked) place(n++ % 2 ? 1 : -1, 'plot_locked', { lockName: UPGRADE_BY_ID[locked]?.name ?? locked, lockText: BUILD_REQ[locked]?.text ?? '' });
     // Friedhof (Runde 3): nach dem ersten Krümel, den ein Monster erwischt hat, am linken Dorfrand
     if (this.g.monsters.hasGraveyard()) place(-1, 'friedhof');
+    // Tiergarten (Runde 4): ab 50 m als Vorgeschmack, nach dem ersten befreiten Tier mit Tieren, am rechten Dorfrand
+    if (this.g.zoo.hasGarden()) place(1, 'tiergarten');
     place(-1, 'tree'); place(1, 'tree_round');
     place(-1, 'tree_blossom'); place(1, 'tree');
     this.half = Math.max(-cur[0], cur[1]) + 10;
@@ -312,6 +314,7 @@ export class Village {
     }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
     if (p.kind === 'friedhof') { this.g.monsters.drawGraveyard(ctx, p); return true; }
+    if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
     if (!NEW_KINDS.has(p.kind)) return false;
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
     if (hasSheet('env') && hasAnim('env', p.kind)) {

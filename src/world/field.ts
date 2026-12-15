@@ -21,7 +21,7 @@ export function zoneIndex(depth: number): number { return Math.max(0, ROCK_ORDER
 export function zoneOreAt(depth: number): ZoneOre { return ZONES[zoneIndex(depth)].ore; }
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'rubble' | 'crust';
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'rubble' | 'crust';
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
 export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */

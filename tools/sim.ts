@@ -11,7 +11,7 @@ if (process.env.HPZ) (globalThis as any).SIM_HPZ = process.env.HPZ;
 
 const { newState } = await import('../src/state');
 const { Game } = await import('../src/world/game');
-const { buyCheapest, UPGRADES, capOf, hardMax, isVisible, upgradeCost, levelCost, costMult } = await import('../src/data/upgrades');
+const { buyCheapest, UPGRADES, capOf, hardMax, isVisible, upgradeCost, levelCost, costMult, memOf } = await import('../src/data/upgrades');
 const { hpAt } = await import('../src/world/field');
 const { computeStats } = await import('../src/stats');
 const { openOnePack } = await import('../src/ui/packs');
@@ -43,7 +43,7 @@ function buySmart(): boolean {
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= hardMax(s, u)) continue;
-    const c = levelCost(u, lvl, m, capOf(s, u));
+    const c = levelCost(u, lvl, m, capOf(s, u), memOf(s, u));
     if (c > s.ore) continue;
     if (c < cc) { cc = c; cheap = u; }
     s.upgrades[u.id] = lvl + 1;
