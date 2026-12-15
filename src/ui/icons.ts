@@ -6,7 +6,8 @@ import type { UpgradeDef } from '../data/upgrades';
 
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
-  | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot';
+  | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot'
+  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -28,11 +29,15 @@ const BY_ID: Record<string, IconKind> = {
   bins: 'bin', edge: 'bin', hotbin: 'bin', shardbin: 'bin', jackpot: 'bin',
   packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
   night: 'offline', dreams: 'offline',
+  teamgeist: 'krumel', lehrmeister: 'xp', wissbegier: 'xp', puoft: 'powerup', pudauer: 'powerup', pustark: 'powerup', pumega: 'powerup',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
+  jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
+  friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
+  axt: 'axe', gaertner: 'wood', leiterbau: 'ladder', brueckenbau: 'bridge', trampolin: 'trampoline', zimmerei: 'wood', markieren: 'mark',
 };
 const BY_GROUP: Record<string, IconKind> = {
   'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
-  Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble',
+  Bauen: 'wood', Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'friedhof', Powerups: 'powerup',
 };
 /** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
 const SPRITE_ID: Record<string, [string, string]> = {
@@ -48,13 +53,13 @@ const SPRITE_KIND: Partial<Record<IconKind, [string, string]>> = {
   krumel: ['krumel', 'idle'], sleep: ['zzz', 'float'], crit: ['slot_symbols', 'star'], luck: ['slot_symbols', 'clover'],
   house: ['env', 'house_a'], building: ['env', 'tavern'], ore: ['ore', 'gold'], block: ['block', 'gold_rich'],
   special: ['krumel_bohrer', 'idle'], light: ['torch', 'burn'], drop: ['slot_symbols', 'ball'], peg: ['peg', 'lit'],
-  ball: ['slot_symbols', 'ball'], pack: ['pack', 'closed'], gamble: ['slot_symbols', 'seven'], slot: ['slot_symbols', 'seven'],
+  ball: ['slot_symbols', 'ball'], pack: ['pack', 'closed'], gamble: ['slot_symbols', 'seven'], slot: ['slot_symbols', 'seven'], xp: ['xp', 'orb'], powerup: ['powerup', 'xp'],
 };
 
 // 8x8-Pixelkarten für Arten ohne passendes Sprite
 const PAL: Record<string, string> = {
   w: '#f4eeff', s: '#9aa0c8', g: '#ffd166', b: '#7a4a2a', y: '#ffd166', o: '#ff9a5a', k: '#1a1226', p: '#b56bff',
-  m: '#d8d0ff', c: '#5ae0ff', B: '#c08a50', r: '#ff5a7a',
+  m: '#d8d0ff', c: '#5ae0ff', B: '#c08a50', r: '#ff5a7a', G: '#6ee07a',
 };
 const MAPS: Partial<Record<IconKind, string[]>> = {
   damage: ['......ww', '.....wsw', '....wsw.', '.g.wsw..', '..gsw...', '..bg....', '.b..g...', 'b.......'],
@@ -67,6 +72,14 @@ const MAPS: Partial<Record<IconKind, string[]>> = {
   drop: ['...cc...', '..cwwc..', '..cccc..', '...cc...', '.y.cc.y.', '..yyyy..', '...yy...', '........'],
   ball: ['..rrrr..', '.rwrrrr.', 'rwrrrrrr', 'rrrrrrrr', 'rrrrrrrr', 'rrrrrrkr', '.rrrrkr.', '..rrrr..'],
   aoe: ['o..o..o.', '.o.o.o..', '..ooo...', 'ooo.ooo.', '..ooo...', '.o.o.o..', 'o..o..o.', '........'],
+  monster: ['..GGGG..', '.GGGGGG.', 'GwkGGwkG', 'GwwGGwwG', 'GGGGGGGG', 'GG.GG.GG', '.GGGGGG.', 'G.G..G.G'],
+  friedhof: ['..ssss..', '.ssssss.', '.ssksss.', '.skkkss.', '.ssksss.', '.ssksss.', 'GssssssG', 'bbbbbbbb'],
+  wood: ['........', '..BBBBB.', '.BbbbbBB', 'BgbBbbBb', 'BbbbbBbb', '.BBBBBbb', '..bbbbb.', '........'],
+  ladder: ['b....b..', 'bbbbbb..', 'b....b..', 'b....b..', 'bbbbbb..', 'b....b..', 'b....b..', 'bbbbbb..'],
+  bridge: ['........', 'w......w', '.w....w.', '..wwww..', 'BbBbBbBb', 'b......b', 'b......b', '........'],
+  trampoline: ['........', '...y....', '..yyy...', '...y....', 'GGGGGGGG', 'b.GGGG.b', 'b......b', 'b......b'],
+  mark: ['.r......', '.rrrr...', '.rrrrrr.', '.rrrr...', '.r......', '.r......', '.r......', 'kkk.....'],
+  axe: ['..ss....', '.ssss...', '.sssB...', '..s.B...', '....B...', '.....B..', '......B.', '.......B'],
   gamble: ['wwwwwwww', 'wkwwwwkw', 'wwwwwwww', 'wwwkkwww', 'wwwkkwww', 'wwwwwwww', 'wkwwwwkw', 'wwwwwwww'],
 };
 

@@ -15,7 +15,9 @@ export type Ore = Rock | VeinOre;
 export const ORE_VALUE: Record<string, number> = { coal: 1.5, copper: 2, iron: 3, crystal: 4, gold: 7, emerald: 10, stardust: 14 };
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra';
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree';
+/** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
+export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
 export type Density = 0 | 1 | 2;
 export const DENSITY_VALUE = [0.5, 1, 3];
@@ -37,7 +39,16 @@ export interface FieldSave {
   torches?: number[];
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
   span?: number;     // so viele Meter ist die Ebene tief (ältere Stände: = rows)
+  solid?: number[];  // unabbaubarer Fels (Zellen-Index)
+  build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
+  marks?: number[];  // markierte Blöcke
 }
+
+/** Aufbauten der Krümel in offenen Zellen (aus Holz). */
+export const LADDER = 1, BRIDGE = 2, TRAMPOLINE = 3;
+
+/** Wie viel Struktur ein Feld bekommt (aus Upgrades und Ebene). */
+export interface Structure { rock: boolean; caves: number; trees: number }
 
 /**
  * Härte und Wert. Die Härte hängt an der Ebene (Tiefe ihrer obersten Reihe), innerhalb einer Ebene
@@ -89,6 +100,8 @@ export interface SpecialChances {
   gold: number; bomb: number; shard: number; laser: number; coin: number; treasure: number; giga: number;
   /** Adern pro 100 Zellen und wie viele Erzsorten freigeschaltet sind (1..4) */
   veins: number; oreTiers: number;
+  /** Fels, Höhlen und Bäume (fehlt = keine Struktur) */
+  structure?: Structure;
 }
 
 export class Field {
@@ -100,6 +113,12 @@ export class Field {
   link: number[] = [];
   flash: number[] = [];
   exposed: boolean[] = [];
+  /** Unabbaubarer Fels: zählt als geschlossen, kann nie abgebaut werden. */
+  solid: boolean[] = [];
+  /** Aufbauten in offenen Zellen: Leiter, Brücke, Trampolin */
+  build: number[] = [];
+  /** markierte Blöcke (Krümel graben dorthin) */
+  marks: number[] = [];
   alive = 0;
   appear = 1; // 0..1 Aufbau von unten nach oben
   /**
@@ -117,19 +136,26 @@ export class Field {
       this.vein.push((save?.vein ? save.vein[i] ?? '' : '') as '' | VeinOre);
       this.link.push(save?.link ? save.link[i] ?? -1 : -1);
       this.flash.push(0);
+      this.solid.push(false);
+      this.build.push(save?.build ? save.build[i] || 0 : 0);
     }
+    if (save?.solid) for (const i of save.solid) if (i >= 0 && i < n) this.solid[i] = true;
+    if (save?.marks) this.marks = save.marks.filter(i => i >= 0 && i < n);
     if (save?.torches) this.torches = save.torches.filter(i => i >= 0 && i < n);
     if (!save && chances) {
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
       this.placeUltra();
+      if (chances.structure) this.carve(chances.structure, () => true);
     }
     for (let i = 0; i < n; i++) {
       const max = this.calcMax(i);
       this.maxHp.push(max);
       this.hp.push(save ? save.hp[i] ?? max : max);
     }
-    this.alive = this.hp.filter(h => h > 0).length;
+    if (!save) for (const i of this.caveCells) this.hp[i] = -1;
+    this.caveCells = [];
+    this.countAlive();
     this.refreshExposed();
     if (!save) this.appear = 0;
   }
@@ -144,6 +170,8 @@ export class Field {
   }
 
   private calcMax(i: number): number {
+    if (this.solid[i]) return Infinity;
+    if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
     const a = this.link[i];
     const j = a >= 0 ? a : i;
     const h = ((globalThis as { SIM_ROWHP?: number }).SIM_ROWHP ? hpAt(this.rowDepth(this.y(j))) : hpAt(this.depth0) * rowRamp(this.y(j), this.rows)) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
@@ -182,6 +210,100 @@ export class Field {
       const cells = [this.at(x, y), this.at(x + 1, y), this.at(x, y + 1), this.at(x + 1, y + 1)];
       if (cells.some(c => c < 0 || !ok(c) || this.link[c] >= 0 || this.special[c] === 'ultra' || this.special[c] === 'treasure')) continue;
       for (const c of cells) { this.link[c] = cells[0]; this.special[c] = ''; this.density[c] = this.density[cells[0]]; this.vein[c] = this.vein[cells[0]]; }
+    }
+  }
+
+  /** beim Erzeugen ausgehöhlte Zellen (werden nach dem HP-Setzen geöffnet) */
+  private caveCells: number[] = [];
+
+  /** Zählt abbaubare Blöcke (ohne Fels). */
+  countAlive() {
+    let n = 0;
+    for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i]) n++;
+    this.alive = n;
+  }
+
+  /** Begehbar: abgebaut (oder Höhle) und kein Fels. */
+  isOpen(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] <= 0 && !this.solid[i]; }
+  /** Abbaubarer Block (lebt und ist kein Fels). */
+  isMinable(i: number) { return this.isAlive(i) && !this.solid[i]; }
+
+  /**
+   * Feld-Struktur mit kontrolliertem Zufall: Felsinseln, Felsbänder mit engen Durchgängen,
+   * Höhlen mit Bäumen. Die obersten 2 Reihen bleiben frei, Schätze und Giga-Blöcke werden nicht überdeckt.
+   * Am Ende wird geprüft, dass jede Zelle von oben erreichbar bleibt (sonst wird Fels wieder entfernt).
+   */
+  private carve(st: Structure, ok: (i: number) => boolean) {
+    const W = this.cols, H = this.rows, rr = Math.random;
+    const free = (i: number) => i >= 0 && ok(i) && this.y(i) >= 2 && !this.special[i] && this.link[i] < 0;
+    if (st.rock && H >= 8) {
+      // Felsinseln: kleine Klumpen, die man umgraben muss
+      const islands = Math.round((W * H) / 110);
+      for (let n = 0; n < islands; n++) {
+        let x = Math.floor(rr() * W), y = 2 + Math.floor(rr() * (H - 2));
+        const len = 3 + Math.floor(rr() * 7);
+        for (let s = 0; s < len; s++) {
+          const i = this.at(x, y);
+          if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
+          if (rr() < 0.55) x += rr() < 0.5 ? -1 : 1; else y += rr() < 0.5 ? -1 : 1;
+          x = clampN(x, 0, W - 1); y = clampN(y, 2, H - 1);
+        }
+      }
+      // Felsbänder mit engen Gängen: waagerechte Riegel mit 1-2 schmalen Lücken
+      const bands = H >= 14 ? 1 + Math.floor(H / 16) : 0;
+      for (let n = 0; n < bands; n++) {
+        const y = 4 + Math.floor(rr() * (H - 7));
+        const x0 = Math.floor(rr() * W * 0.3), x1 = W - 1 - Math.floor(rr() * W * 0.3);
+        const gaps: number[] = [];
+        const ng = 1 + (x1 - x0 > 16 ? 1 : 0);
+        for (let g = 0; g < ng; g++) gaps.push(x0 + 2 + Math.floor(rr() * Math.max(1, x1 - x0 - 4)));
+        const thick = rr() < 0.4 ? 2 : 1;
+        for (let x = x0; x <= x1; x++) {
+          if (gaps.some(g => Math.abs(g - x) <= 0)) continue;
+          for (let t = 0; t < thick; t++) { const i = this.at(x, y + t); if (free(i)) { this.solid[i] = true; this.vein[i] = ''; } }
+        }
+      }
+    }
+    // Höhlen: offene Taschen im Feld, erst durch Graben erreichbar. Auf dem Höhlenboden wachsen Bäume.
+    for (let n = 0; n < st.caves; n++) {
+      if (H < 6) break;
+      const cw = 2 + Math.floor(rr() * 3), ch = 2 + (rr() < 0.4 ? 1 : 0);
+      const cx = 1 + Math.floor(rr() * Math.max(1, W - cw - 2)), cy = Math.max(3, Math.floor(H * 0.35 + rr() * (H * 0.65 - ch - 1)));
+      const cells: number[] = [];
+      for (let y = cy; y < cy + ch; y++) for (let x = cx; x < cx + cw; x++) {
+        // runde Ecken: oben links/rechts manchmal zu lassen
+        if (y === cy && (x === cx || x === cx + cw - 1) && rr() < 0.5) continue;
+        const i = this.at(x, y);
+        if (i < 0 || !ok(i) || this.special[i] === 'ultra' || this.special[i] === 'treasure' || this.special[i] === 'tree' || this.link[i] >= 0 || this.caveCells.includes(i)) continue;
+        cells.push(i);
+      }
+      if (cells.length < 3) continue;
+      for (const i of cells) { this.solid[i] = false; this.special[i] = ''; this.vein[i] = ''; this.caveCells.push(i); }
+      // Bäume auf dem Boden: Zelle unten in der Höhle, darüber offen (Krone), darunter fester Boden
+      const floor = cells.filter(i => {
+        const below = this.at(this.x(i), this.y(i) + 1), above = this.at(this.x(i), this.y(i) - 1);
+        return below >= 0 && !cells.includes(below) && above >= 0 && cells.includes(above);
+      });
+      for (let t = 0; t < st.trees && floor.length; t++) {
+        const i = floor.splice(Math.floor(rr() * floor.length), 1)[0];
+        this.special[i] = 'tree';
+        this.caveCells = this.caveCells.filter(c => c !== i);
+      }
+    }
+    this.fixReach();
+  }
+
+  /** Jede Nicht-Fels-Zelle muss von oben erreichbar sein; sonst Fels an ihrem Rand entfernen. */
+  private fixReach() {
+    const W = this.cols, N = W * this.rows;
+    for (let round = 0; round < 12; round++) {
+      const seen = new Uint8Array(N), q: number[] = [];
+      for (let x = 0; x < W; x++) if (!this.solid[x]) { seen[x] = 1; q.push(x); }
+      for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && !this.solid[j]) { seen[j] = 1; q.push(j); }
+      let changed = false;
+      for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i])
+        for (const j of this.neighbors(i)) if (this.solid[j]) { this.solid[j] = false; changed = true; }
+      if (!changed) return;
     }
   }
 
@@ -268,9 +390,9 @@ export class Field {
 
   /** Freiliegend: unter dem Schacht oder ein Nachbar ist schon weg (Seiten und Oberfläche sind Erdreich/Dorf). */
   calcExposed(i: number): boolean {
-    if (!this.isAlive(i)) return false;
+    if (!this.isAlive(i) || this.solid[i]) return false;
     if (this.y(i) === 0 && this.isEntry(this.x(i))) return true;
-    return this.neighbors(i).some(j => !this.isAlive(j));
+    return this.neighbors(i).some(j => this.isOpen(j));
   }
   refreshExposed() {
     this.exposed = this.hp.map((_, i) => this.calcExposed(i));
@@ -279,18 +401,19 @@ export class Field {
   /** Seite, an der ein Krümel stehen kann (oben bevorzugt). */
   openSide(i: number): [number, number] {
     const x = this.x(i), y = this.y(i);
-    const up = y === 0 ? this.isEntry(x) : !this.isAlive(this.at(x, y - 1));
+    const up = y === 0 ? this.isEntry(x) : this.isOpen(this.at(x, y - 1));
     if (up && Math.random() < 0.75) return [0, -1];
     const opts: [number, number][] = [];
     if (up) opts.push([0, -1]);
-    if (x > 0 && !this.isAlive(this.at(x - 1, y))) opts.push([-1, 0]);
-    if (x < this.cols - 1 && !this.isAlive(this.at(x + 1, y))) opts.push([1, 0]);
-    if (y < this.rows - 1 && !this.isAlive(this.at(x, y + 1))) opts.push([0, 1]);
+    if (x > 0 && this.isOpen(this.at(x - 1, y))) opts.push([-1, 0]);
+    if (x < this.cols - 1 && this.isOpen(this.at(x + 1, y))) opts.push([1, 0]);
+    if (y < this.rows - 1 && this.isOpen(this.at(x, y + 1))) opts.push([0, 1]);
     return opts.length ? opts[Math.floor(Math.random() * opts.length)] : [0, -1];
   }
 
   /** Schaden auf einen Block (bei Giga auf alle 4 Zellen gemeinsam). Gibt true zurück, wenn er zerbricht. */
   damage(i: number, dmg: number): boolean {
+    if (this.solid[i]) return false;
     const cells = this.cellsOf(i);
     const hp = this.hp[cells[0]] - dmg;
     for (const c of cells) { this.hp[c] = hp; this.flash[c] = 1; }
@@ -298,6 +421,7 @@ export class Field {
   }
 
   kill(i: number) {
+    if (this.solid[i]) return;
     for (const c of this.cellsOf(i)) {
       if (this.hp[c] === -1 && this.exposed[c] === false) continue;
       this.hp[c] = -1;
@@ -319,11 +443,11 @@ export class Field {
     cols = Math.max(cols, this.cols);
     rows = Math.max(rows, this.rows);
     const addL = Math.floor((cols - this.cols) / 2);
-    const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, cols: this.cols, rows: this.rows };
+    const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
     this.cols = cols;
     this.rows = rows;
-    this.hp = []; this.maxHp = []; this.special = []; this.flash = []; this.density = []; this.vein = []; this.link = [];
+    this.hp = []; this.maxHp = []; this.special = []; this.flash = []; this.density = []; this.vein = []; this.link = []; this.solid = []; this.build = [];
     const fresh: boolean[] = [];
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
@@ -337,15 +461,21 @@ export class Field {
         this.vein.push(keep ? old.vein[oi] : '');
         this.link.push(keep && old.link[oi] >= 0 ? remap(old.link[oi]) : -1);
         this.hp.push(keep ? old.hp[oi] : 0);
+        this.solid.push(keep ? old.solid[oi] : false);
+        this.build.push(keep ? old.build[oi] : 0);
       }
     this.torches = this.torches.map(remap);
+    this.marks = this.marks.map(remap);
     this.paintVeins(chances, i => fresh[i]);
     this.placeGiga(chances.giga, i => fresh[i]);
+    if (chances.structure) this.carve({ ...chances.structure, caves: Math.round(chances.structure.caves * 0.5) }, i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
     }
-    this.alive = this.hp.filter(h => h > 0).length;
+    for (const i of this.caveCells) this.hp[i] = -1;
+    this.caveCells = [];
+    this.countAlive();
     this.refreshExposed();
   }
 
@@ -365,6 +495,11 @@ export class Field {
       cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
       density: this.density, vein: this.vein, link: this.link, torches: this.torches,
+      solid: this.solid.flatMap((v, i) => (v ? [i] : [])),
+      build: this.build.some(b => b) ? this.build : undefined,
+      marks: this.marks,
     };
   }
 }
+
+function clampN(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }

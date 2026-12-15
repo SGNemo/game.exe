@@ -50,9 +50,10 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 
 - `src/main.ts`: Start, HUD, Einstellungen (inkl. vollständigem Reset), Eingabe, Speichern, Spielschleife.
 - `src/state.ts`: Spielstand, Speichern/Laden (`localStorage`, Schlüssel `kruemelbruch-*` und `kb-*`), Offline-Fortschritt, `wipeAll()`.
+- `src/music.ts`: prozedurale Lo-Fi-Musik, mehrere Stücke mit nahtlosen Übergängen (neues Stück = Eintrag in `TRACKS`).
 - `src/stats.ts`: alle Werte aus Upgrades/Karten zusammengerechnet.
-- `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `layout.ts`, `glow.ts`.
-- `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
+- `src/world/`: `game.ts` (Krümel, Kamera inkl. Kino-Modus, Effekte), `field.ts` (Abbau-Feld), `plinko.ts`, `village.ts`, `scenery.ts`, `heroes.ts`, `aoe.ts`, `monsters.ts` (Monster, Jäger, Friedhof), `rewards.ts` (XP-Kugeln, Spieler- und Krümel-Level, Teamwork, Powerups, Meilensteine, Loot-Anzeige), `layout.ts`, `glow.ts`.
+- `src/data/`: Zahlen und Inhalte (Upgrades, Karten, Packs, Sets, Fundstücke, Plinko, Dorf, Monster/Friedhof, Fortschritt/Phasen). Balancing-Zahlen stehen hier.
 - `src/ui/`: Upgrade-Leiste (Reiter Dorf / Krümel / Plinko), Packs-Szene, Schätze, Fortschritt, Anzeige-Einstellungen.
 - `tests/`: vitest-Tests; `tools/`: Sprite-Generator, Vorschau-Galerien, Simulation, Start-Skript.
 
@@ -72,8 +73,8 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 ## Testen und Website
 
 - Lokal: siehe Befehle oben, ein Doppelklick reicht.
-- Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
-- Website über Cloudflare: `wrangler.jsonc` liefert `dist/` aus; Einrichtung siehe README.md.
+- **Website (Haupt-Testlink):** https://kruemelbruch.nemo-adhd-helper.workers.dev/ – Cloudflare Workers Builds baut automatisch bei jedem Merge in `develop` (Worker-Name `kruemelbruch`, muss zu `wrangler.jsonc` passen).
+- Zusätzlicher Test-Link (Claude-Artifact, privat): https://claude.ai/artifact/9PKG39HHiM7LHy4TWhVtXZ – nach jeder Runde mit dem Build von `develop` aktualisieren.
 
 ## Spieler-Wünsche, die immer gelten
 

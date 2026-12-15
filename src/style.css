@@ -70,6 +70,13 @@ button:disabled { cursor: default; opacity: 0.5; }
 .res b.pulse { transform: scale(1.12); }
 .res small { color: var(--dim); font: 13px Silkscreen, monospace; }
 .res.shard { font: 13px Silkscreen, monospace; color: var(--shard); }
+.res.mats { font: 13px Silkscreen, monospace; color: #e0b070; gap: 14px; }
+.res.mats b { font-size: 18px; color: #f0c890; }
+.res.mats #mat-glibber, .res.mats #mat-glibber b { color: #8af07a; }
+.matico { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); }
+.matico.wood { background: #a8703f; border: 2px solid #5a3420; border-radius: 3px; }
+.matico.glibber { background: #6ee07a; border: 2px solid #2e7a3a; border-radius: 6px 6px 3px 3px; }
+#markbtn.on { background: #ff7ab0; color: #1a1226; }
 .bar { display: inline-block; width: 80px; height: 8px; background: #0c0912; border: 2px solid #000; box-sizing: content-box; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--shard) 0 6px, #ff9be4 6px 8px); transition: width .2s steps(6); }
 .big { display: flex; align-items: center; gap: 8px; font: 14px Silkscreen, monospace; padding: 4px 12px 4px 8px; background: rgba(30,18,51,.95); }
@@ -377,3 +384,27 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 /* Fundstücke mit Seltenheit */
 .card.relic .cr { font-size: 12px; }
 .fxburst { position: fixed; pointer-events: none; z-index: 13; image-rendering: pixelated; mix-blend-mode: screen; }
+
+/* ---- Belohnungen: Level-Leiste, Powerups, Meldungen (ui/rewards.ts) ---- */
+.res.xp { font: 13px Silkscreen, monospace; color: #7aff9a; transition: transform .1s; }
+.res.xp .lv { color: #c8ffd4; }
+.res.xp .lv b { font-size: 20px; color: #7aff9a; }
+.res.xp.pulse { transform: scale(1.04); }
+.res.xp small { color: #a8d8b0; }
+.bar.xpbar { width: 110px; }
+.bar.xpbar i { background: repeating-linear-gradient(90deg, #3ad86a 0 6px, #9affb4 6px 8px); }
+.boosts { display: grid; gap: 4px; pointer-events: none; }
+.boost { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; min-width: 190px; background: rgba(12,7,22,.88); border: 2px solid var(--c); padding: 3px 8px; font: 12px Silkscreen, monospace; color: var(--c); box-shadow: 0 0 10px -2px var(--c); animation: boostin .35s steps(4); }
+.boost .tm { color: #fff; }
+.boost .fl { grid-column: 1 / span 2; height: 4px; background: #0c0912; }
+.boost .fl i { display: block; height: 100%; background: var(--c); transition: width .2s linear; }
+.boost.mega { animation: boostin .35s steps(4), megapulse 0.8s steps(2) infinite; }
+.boost.ending { animation: blink .5s steps(2) infinite; }
+@keyframes boostin { from { transform: translateX(-40px); opacity: 0; } }
+@keyframes megapulse { 50% { box-shadow: 0 0 18px 2px var(--c); } }
+#toasts { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; pointer-events: none; zoom: var(--ui); z-index: 5; }
+.toast { background: rgba(14,9,26,.92); border: 2px solid var(--c); box-shadow: 0 0 16px -4px var(--c), 3px 3px 0 #000; padding: 6px 16px; text-align: center; animation: toastin .4s cubic-bezier(.2,1.6,.4,1); transition: opacity .5s, transform .5s; }
+.toast b { display: block; font: 18px Silkscreen, monospace; color: var(--c); text-shadow: 2px 2px 0 #000; }
+.toast small { font: 13px "Pixelify Sans", sans-serif; color: #e8e2f2; }
+.toast.out { opacity: 0; transform: translateY(-12px); }
+@keyframes toastin { from { transform: scale(.4) translateY(-20px); opacity: 0; } }
