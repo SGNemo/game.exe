@@ -1,5 +1,5 @@
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
-import { tailwind } from './data/unlocks';
+import { isUnlocked, tailwind } from './data/unlocks';
 import { kernStats } from './data/progress';
 import { relicLevel } from './data/treasure';
 import { setBonuses } from './data/sets';
@@ -68,10 +68,6 @@ export interface Stats {
   speed: number;         // Pixel/s
   critChance: number;
   critMult: number;
-  clickDmg: number;
-  clickSplash: number;
-  autoClicks: number;    // pro Sekunde
-  clickFromDps: number;  // Anteil Schwarm-DPS pro Klick
   valueMult: number;
   goldChance: number;
   bombChance: number;
@@ -138,12 +134,6 @@ export interface Stats {
   expedition: ExpeditionStats; // Seitenstollen, Brücken, Scanner, Förderkorb
 }
 
-/** Klick-Stärke (Runde 4): Hammerschlag-Faktor je Stufe und Anteil Schwarm-DPS je Krümel-Kraft-Stufe. */
-export const CLICK_GROWTH = 1.5;
-export const CLICK_DPS_SHARE = 0.01;
-/** Mehr Klicks pro Sekunde bringen nichts extra. */
-export const CLICK_RATE = 5;
-
 export function computeStats(s: GameState): Stats {
   const L = (id: string) => s.upgrades[id] || 0;
   const C = (id: string) => s.cards[id] || 0;
@@ -155,7 +145,10 @@ export function computeStats(s: GameState): Stats {
   const heroBins = 1 + 0.2 * C('h_drache') + SB.bins;
   const U = (id: string) => s.ultraUps[id] || 0;
 
-  const krumel = 3 + L('more') + 2 * C('flink');
+  // Runde 5: Start ohne Krümel, jeder Krümel wird gekauft (Startgeld reicht für genau einen)
+  const krumel = L('more') + 2 * C('flink');
+  /** Freigeschaltet? (alte Tests ohne unlocked: alles an) */
+  const on = (id: string) => !s.unlocked || isUnlocked(s, id);
   const bohr = C('bohr');
   const saeger = C('saeger');
   const spreng = C('spreng');
@@ -246,11 +239,6 @@ export function computeStats(s: GameState): Stats {
     speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed,
     critChance,
     critMult,
-    // Klicken (Runde 4 schwächer): am Anfang stark gegen den kleinen Schwarm, später Nebensache
-    clickDmg: 3 * Math.pow(CLICK_GROWTH, L('hammer')) * (1 + 0.5 * C('goldhammer')),
-    clickSplash: L('shock'),
-    autoClicks: 0.5 * L('auto'),
-    clickFromDps: CLICK_DPS_SHARE * L('clickdps'),
     valueMult: Math.pow(1.25, L('veins')) * (1 + SB.value),
     goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
@@ -267,7 +255,7 @@ export function computeStats(s: GameState): Stats {
     layerSpan: Math.min(24, 10 + 7 * (s.run?.layers || 0)),
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
-    treasureChance: 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
+    treasureChance: !on('schaetze') ? 0 : 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
     // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
     boardRows: 5 + Math.min(3, s.run?.layers || 0) + L('boardrows'),
     pegBonus: 0.03 * L('peghit'),
@@ -276,7 +264,7 @@ export function computeStats(s: GameState): Stats {
     sprengRadius: 1 + L('sprengrad'),
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
-    shinyChance: 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult * (1 + 0.25 * R('krone')),
+    shinyChance: !on('shiny') ? 0 : 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult * (1 + 0.25 * R('krone')),
     shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * zs.shardMult * zn.shards,
     zone: zn,
     zoneShare: zoneOreShare(L('zonenerz')),
@@ -302,7 +290,7 @@ export function computeStats(s: GameState): Stats {
     tailwind: tw,
     oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore,
     dps,
-    build: buildStats(L, s.run?.layers || 0),
+    build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),
     plinko: computePlinkoStats(s),
     village: vs,

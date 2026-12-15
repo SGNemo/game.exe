@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { doKernbruch, KERN_DEPTH } from '../src/data/progress';
-import { buyCheapestIn, isVisible, UPGRADE_BY_ID, upgradeCost } from '../src/data/upgrades';
-import { AUTOMATIONS, automationOn, automationsOwned, checkUnlocks, isUnlocked, MEMORY_COST, nextAutomation, tailwind, TAILWIND_MAX, UNLOCKS } from '../src/data/unlocks';
+import { doKernbruch, KERN_DEPTH, startRun } from '../src/data/progress';
+import { buyCheapestIn, isVisible, UPGRADE_BY_ID, UPGRADES, upgradeCost } from '../src/data/upgrades';
+import { AUTOMATIONS, automationOn, automationsOwned, checkUnlocks, groupUnlocked, isUnlocked, MEMORY_COST, nextAutomation, tailwind, TAILWIND_MAX, UNLOCKS } from '../src/data/unlocks';
 import { deserialize, newState, serialize } from '../src/state';
-import { CLICK_RATE, computeStats } from '../src/stats';
+import { computeStats } from '../src/stats';
 
 describe('Freischalten Stück für Stück', () => {
   it('am Anfang ist nur das Nötigste da', () => {
     const s = newState();
     expect(checkUnlocks(s)).toEqual([]);
     for (const u of UNLOCKS) expect(isUnlocked(s, u.id)).toBe(false);
-    // Packs und Nagelbrett-Ausbau sind am Anfang versteckt, Willkommens-Pack wartet aber schon
+    // Packs und Nagelbrett-Ausbau sind am Anfang versteckt (Runde 5: kein Willkommens-Pack)
     s.totals.ore = 1e6;
     expect(isVisible(s, UPGRADE_BY_ID.bins)).toBe(false);
     expect(isVisible(s, UPGRADE_BY_ID.packcost)).toBe(false);
     expect(isVisible(s, UPGRADE_BY_ID.teeth)).toBe(true);
-    expect(s.packs).toBe(1);
+    expect(s.packs).toBe(0);
   });
   it('schaltet nacheinander frei und bleibt über den Kernbruch', () => {
     const s = newState();
-    s.totals.balls = 10;
+    s.totals.balls = 150;
     expect(checkUnlocks(s).map(u => u.id)).toContain('brett');
-    s.totals.layers = 1;
+    s.totals.layers = 3;
     expect(checkUnlocks(s).map(u => u.id)).toContain('packs');
     expect(checkUnlocks(s)).toEqual([]); // nur einmal melden
     s.run.maxDepth = KERN_DEPTH;
@@ -31,7 +31,7 @@ describe('Freischalten Stück für Stück', () => {
   });
   it('alte Spielstände schalten still frei, was schon erreicht ist', () => {
     const s = newState();
-    s.totals.layers = 5; s.totals.balls = 500; s.totals.ore = 1e5; s.packsOpened = 4;
+    s.totals.layers = 5; s.totals.balls = 500; s.totals.ore = 1e5; s.packsOpened = 4; s.upgrades.more = 8;
     const raw = JSON.parse(serialize(s));
     delete raw.unlocked;
     const back = deserialize(JSON.stringify(raw))!;
@@ -89,14 +89,36 @@ describe('Reset ohne Frust', () => {
   });
 });
 
-describe('Klicken', () => {
-  it('am Anfang lohnend, später gedeckelt', () => {
+describe('Ranführen (Runde 5)', () => {
+  it('Start ohne Krümel, ohne Haus, ohne Pack, nur Erz für genau einen Krümel', () => {
     const s = newState();
-    const st0 = computeStats(s);
-    expect(st0.clickDmg).toBeGreaterThan(st0.dmg); // ein Klick schlägt härter als ein Biss
-    expect(UPGRADE_BY_ID.hammer.max).toBeDefined();
-    s.upgrades = { hammer: UPGRADE_BY_ID.hammer.max! };
-    expect(computeStats(s).clickDmg).toBeLessThan(3 * Math.pow(1.6, 15));
-    expect(CLICK_RATE).toBeLessThanOrEqual(6);
+    const st = computeStats(s);
+    expect(st.krumel).toBe(0);
+    expect(s.upgrades.house || 0).toBe(0);
+    expect(s.packs).toBe(0);
+    const more = UPGRADE_BY_ID.more;
+    expect(s.ore).toBeGreaterThanOrEqual(more.baseCost);
+    expect(s.ore).toBeLessThan(more.baseCost + more.baseCost * more.growth);
+    expect(st.shinyChance).toBe(0);
+    expect(st.treasureChance).toBe(0);
+  });
+  it('keine Klick-Upgrades mehr, eine Markierung geht immer', () => {
+    expect(UPGRADES.some(u => (u.group as string) === 'Klicken')).toBe(false);
+    expect(computeStats(newState()).build.marks).toBeGreaterThanOrEqual(1);
+  });
+  it('am Anfang ist nichts freigeschaltet, Funktionen kommen in Reihenfolge', () => {
+    const s = newState();
+    expect(checkUnlocks(s)).toEqual([]);
+    for (const g of ['Dorf', 'Nagelbrett', 'Packs', 'Feld', 'Bauen', 'Monster', 'Powerups']) expect(groupUnlocked(s, g)).toBe(false);
+    s.monster.seen = 1;
+    const ids = checkUnlocks(s).map(u => u.id);
+    expect(ids).toContain('packs');
+    expect(ids).toContain('monster');
+  });
+  it('nach einem Kernbruch startet der Lauf trotzdem mit Erz für einen Krümel', () => {
+    const s = newState();
+    s.ore = 0;
+    startRun(s);
+    expect(s.ore).toBeGreaterThanOrEqual(UPGRADE_BY_ID.more.baseCost);
   });
 });

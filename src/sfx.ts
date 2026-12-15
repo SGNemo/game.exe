@@ -6,6 +6,17 @@ let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let worldBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
+/** Alle Soundeffekte laufen über diesen Bus: so bleiben sie leiser als die Musik (Wunsch der Person). */
+let sfxBus: GainNode | null = null;
+const KEY_VOL_MUSIC = 'kb-vol-music';
+const KEY_VOL_SFX = 'kb-vol-sfx';
+/** Lautstärke 0..1 aus den Einstellungen. Standard: Musik deutlich vor den Effekten. */
+const readVol = (k: string, d: number) => { const v = Number(localStorage.getItem(k)); return localStorage.getItem(k) !== null && isFinite(v) ? Math.max(0, Math.min(1, v)) : d; };
+export const VOL_DEF = { music: 0.8, sfx: 0.4 };
+let volMusic = readVol(KEY_VOL_MUSIC, VOL_DEF.music);
+let volSfx = readVol(KEY_VOL_SFX, VOL_DEF.sfx);
+/** Effekte sind grundsätzlich leiser gemischt: bei gleicher Regler-Stellung bleibt die Musik vorn. */
+const SFX_MIX = 0.55;
 let muted = localStorage.getItem(KEY) === '1';
 let musicOn = localStorage.getItem(KEY_MUSIC) !== '0';
 const last: Record<string, number> = {};
@@ -19,9 +30,12 @@ function ctx(): AudioContext | null {
     master = ac.createGain();
     master.gain.value = 0.18;
     master.connect(ac.destination);
+    sfxBus = ac.createGain();
+    sfxBus.gain.value = volSfx * SFX_MIX;
+    sfxBus.connect(master);
     worldBus = ac.createGain();
     worldBus.gain.value = 0;
-    worldBus.connect(master);
+    worldBus.connect(sfxBus);
   }
   if (ac.state === 'suspended') void ac.resume();
   return ac;
@@ -38,17 +52,28 @@ export function isMusicOn() { return musicOn; }
 export function setMusic(on: boolean) {
   musicOn = on;
   localStorage.setItem(KEY_MUSIC, on ? '1' : '0');
-  if (musicBus && ac) musicBus.gain.setTargetAtTime(on ? musicLevel : 0, ac.currentTime, 0.5);
+  if (musicBus && ac) musicBus.gain.setTargetAtTime(on ? musicTarget() : 0, ac.currentTime, 0.5);
   if (on) startMusic();
 }
 
-/** Nähe 0..1: rausgezoomt leise Welt + mehr Musik (kinoartig), reingezoomt Welt-Geräusche hörbar. */
-let musicLevel = 0.5;
+export function getVolumes() { return { music: volMusic, sfx: volSfx }; }
+/** Regler in den Einstellungen (0..1), wirkt sofort und wird gespeichert. */
+export function setVolumes(v: { music?: number; sfx?: number }) {
+  if (v.music !== undefined) { volMusic = Math.max(0, Math.min(1, v.music)); localStorage.setItem(KEY_VOL_MUSIC, String(volMusic)); }
+  if (v.sfx !== undefined) { volSfx = Math.max(0, Math.min(1, v.sfx)); localStorage.setItem(KEY_VOL_SFX, String(volSfx)); }
+  if (!ac) return;
+  if (sfxBus) sfxBus.gain.setTargetAtTime(volSfx * SFX_MIX, ac.currentTime, 0.1);
+  if (musicBus && musicOn) musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime, 0.2);
+}
+
+/** Nähe 0..1: rausgezoomt leise Welt + etwas mehr Musik, reingezoomt Welt-Geräusche hörbar. Die Musik bleibt immer gut hörbar. */
+let musicLevel = 0.6;
+const musicTarget = () => musicLevel * volMusic * 1.6;
 export function setCloseness(c: number) {
   if (!ac || !worldBus) return;
-  worldBus.gain.setTargetAtTime(Math.max(0, Math.min(1, c)), ac.currentTime, 0.3);
-  musicLevel = 0.55 - 0.3 * c;
-  if (musicBus && musicOn) musicBus.gain.setTargetAtTime(musicLevel, ac.currentTime, 0.6);
+  worldBus.gain.setTargetAtTime(Math.max(0, Math.min(1, c)) * 0.8, ac.currentTime, 0.3);
+  musicLevel = 0.62 - 0.12 * c;
+  if (musicBus && musicOn) musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime, 0.6);
 }
 
 // ---------------- Ruhige Lo-Fi-Musik, live erzeugt (mehrere Stücke, nahtlos): music.ts ----------------
@@ -63,7 +88,7 @@ function startMusic() {
   lp.type = 'lowpass';
   lp.frequency.value = 3200;
   musicBus.connect(lp).connect(master);
-  musicBus.gain.setTargetAtTime(musicLevel, a.currentTime, 2);
+  musicBus.gain.setTargetAtTime(musicTarget(), a.currentTime, 2);
   // Knistern wie von einer Platte
   const len = a.sampleRate * 2, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = Math.random() < 0.0015 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.015;
@@ -85,7 +110,7 @@ let routeWorld = false;
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, slide = 0, delay = 0) {
   const a = ctx();
   if (!a || !master) return;
-  const out = routeWorld && worldBus ? worldBus : master;
+  const out = routeWorld && worldBus ? worldBus : sfxBus!;
   const t0 = a.currentTime + delay;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type;
@@ -113,7 +138,7 @@ function noise(dur: number, vol: number, hp = 400) {
   f.frequency.value = hp;
   const g = a.createGain();
   g.gain.value = vol;
-  src.connect(f).connect(g).connect(routeWorld && worldBus ? worldBus : master);
+  src.connect(f).connect(g).connect(routeWorld && worldBus ? worldBus : sfxBus!);
   src.start();
 }
 
@@ -177,7 +202,7 @@ function pad(freqs: number[], dur: number, vol: number, delay = 0) {
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.4, dur * 0.25));
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  f.connect(g).connect(master);
+  f.connect(g).connect(sfxBus!);
   for (const fr of freqs) for (const det of [-9, 0, 8]) {
     const o = a.createOscillator();
     o.type = 'sawtooth';
@@ -216,20 +241,23 @@ function sweep(dur: number, vol: number, f0: number, f1: number, delay = 0, q = 
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.2);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(sfxBus!);
   src.start(t0);
 }
 
 /** Musik kurz leiser machen, damit ein großer Moment Platz hat. */
 function duck(sec: number) {
   if (!ac || !musicBus || !musicOn) return;
-  musicBus.gain.setTargetAtTime(0.05, ac.currentTime, 0.08);
-  musicBus.gain.setTargetAtTime(musicLevel, ac.currentTime + sec, 0.8);
+  musicBus.gain.setTargetAtTime(musicTarget() * 0.25, ac.currentTime, 0.08);
+  musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime + sec, 0.8);
 }
 
 export type PackSound = 'land' | 'rip' | 'ripdone' | 'fly' | 'common' | 'rare' | 'epic' | 'legendary' | 'tease';
 
-export function packSfx(name: PackSound, pitch = 1) {
+/** Pack-Sorte für eigene Reiß-Sounds (normal = Papier, moon = weich und luftig, gold = knisternde Folie, holo = glitzerndes Plastik). */
+export type PackTearKind = 'normal' | 'moon' | 'gold' | 'holo';
+
+export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal') {
   const now = performance.now() / 1000;
   const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : 0.02;
   if (now - (last['pk_' + name] ?? 0) < gap) return;
@@ -237,8 +265,33 @@ export function packSfx(name: PackSound, pitch = 1) {
   const p = pitch * (0.97 + Math.random() * 0.06);
   switch (name) {
     case 'land': tone(110, 0.25, 'sine', 0.35, 0.5); noise(0.08, 0.15, 500); break;
-    case 'rip': sweep(0.07, 0.35, 1500 * p, 3200 * p, 0, 0.9); break;
-    case 'ripdone': sweep(0.35, 0.5, 800, 5000, 0, 0.7); tone(180, 0.3, 'triangle', 0.25, 2.5); noise(0.2, 0.2, 2500); break;
+    case 'rip':
+      if (kind === 'moon') {
+        // weiches Seidenpapier, ab und zu ein leises Glöckchen
+        sweep(0.1, 0.24, 700 * p, 1700 * p, 0, 0.7);
+        if (Math.random() < 0.35) bell(2093 * p, 0.018, 0.02, 0.6);
+      } else if (kind === 'gold') {
+        // Metallfolie: drei kurze, helle Knister-Stöße
+        for (let i = 0; i < 3; i++) sweep(0.03, 0.2, 3800 * p, 6200 * p, i * 0.018, 6);
+        tone(3100 * p, 0.04, 'square', 0.012, 1.2);
+      } else if (kind === 'holo') {
+        // glattes Plastik mit Glitzer
+        sweep(0.06, 0.28, 2400 * p, 7000 * p, 0, 1.3);
+        tone(1800 + Math.random() * 2400, 0.09, 'sine', 0.025, 1.5);
+      } else sweep(0.07, 0.35, 1500 * p, 3200 * p, 0, 0.9);
+      break;
+    case 'ripdone':
+      if (kind === 'moon') {
+        sweep(0.5, 0.4, 500, 3000, 0, 0.6); noise(0.15, 0.12, 1500);
+        [659, 988, 1319].forEach((f, i) => bell(f, 0.04, 0.05 + i * 0.08, 1));
+      } else if (kind === 'gold') {
+        sweep(0.3, 0.42, 2500, 8000, 0, 4); noise(0.15, 0.2, 4000);
+        tone(180, 0.3, 'triangle', 0.22, 2.5); bell(1568, 0.05, 0.08, 0.9);
+      } else if (kind === 'holo') {
+        sweep(0.4, 0.42, 1200, 9000, 0, 1); tone(180, 0.3, 'triangle', 0.2, 2.5);
+        for (let i = 0; i < 6; i++) tone(1400 + i * 420, 0.1, 'sine', 0.025, 1.3, 0.05 + i * 0.05);
+      } else { sweep(0.35, 0.5, 800, 5000, 0, 0.7); tone(180, 0.3, 'triangle', 0.25, 2.5); noise(0.2, 0.2, 2500); }
+      break;
     case 'fly': sweep(0.18, 0.12, 600 * p, 2400 * p, 0, 2); break;
     case 'tease': tone(880 * p, 0.08, 'sine', 0.05, 1.3); break;
     case 'common':

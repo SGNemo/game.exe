@@ -100,7 +100,7 @@ describe('Holz und Bauen', () => {
     }
     const L0 = buildStats(() => 0, 0);
     expect(L0.ladder).toBe(0);
-    expect(L0.marks).toBe(0);
+    expect(L0.marks).toBe(1); // Runde 5: eine Markierung geht immer (Klick)
     expect(L0.rock).toBe(false);
     const L5 = buildStats(() => 5, 3);
     expect(L5.ladder).toBeGreaterThan(1);

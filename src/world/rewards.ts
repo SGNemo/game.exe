@@ -6,6 +6,7 @@ import {
   addXp, blockXp, krumelLevel, krumelLvlMult, krumelXpFor, levelPacks, POWER_BY_ID, POWERS, powerValue, RANKS, rankOf,
   SPECIAL_XP, xpNeed, type PowerKind,
 } from '../data/rewards';
+import { isUnlocked } from '../data/unlocks';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
 import { BLOCK, GROUND_Y } from './field';
@@ -114,7 +115,7 @@ export class Rewards {
       this.burst(k.x, k.y - 4, 'fx_levelup', 'burst', 0.6);
       g.sparkle(k.x, k.y, 24);
       if (g.onScreen(k.x, k.y)) sfx('holo', 1.1);
-      if (r >= 2) this.toast({ text: `Ein Krümel ist ${rank.name}!`, sub: `Level ${lvl} · +${Math.round((krumelLvlMult(lvl) - 1) * 100)} % Schaden`, color: rank.color, icon: rank.anim });
+      if (r >= 2 && this.xpOn()) this.toast({ text: `Ein Krümel ist ${rank.name}!`, sub: `Level ${lvl} · +${Math.round((krumelLvlMult(lvl) - 1) * 100)} % Schaden`, color: rank.color, icon: rank.anim });
     } else {
       g.float(k.x, k.y - 14, `LV ${lvl}!`, '#7aff9a', 7);
       g.sparkle(k.x, k.y, 8);
@@ -164,7 +165,11 @@ export class Rewards {
     return this.oreMult();
   }
 
+  /** Runde 5: XP, Spieler-Level und Meilensteine kommen zusammen mit den Packs (vorher passiert genug). */
+  private xpOn() { return isUnlocked(this.g.s, 'packs'); }
+
   private spawnOrbs(x: number, y: number, xp: number, big: boolean) {
+    if (!this.xpOn()) return;
     // bei vielen Kugeln: XP direkt verbuchen, sonst eine bis drei Kugeln
     if (this.orbs.length >= MAX_ORBS) { this.pendingXp += xp; return; }
     const n = big ? Math.min(6, 2 + Math.floor(xp / 10)) : 1;
@@ -176,6 +181,7 @@ export class Rewards {
 
   private gainXp(n: number) {
     const s = this.g.s;
+    if (!this.xpOn()) return;
     const ups = addXp(s.xp, n);
     for (const lvl of ups) this.levelUp(lvl);
   }
@@ -286,7 +292,7 @@ export class Rewards {
     this.lastLayers = layers;
 
     // Powerups
-    this.spawnT -= dt;
+    if (isUnlocked(s, 'powerups')) this.spawnT -= dt;
     if (this.spawnT <= 0) { this.spawnT = rs.puEvery * (0.7 + rnd() * 0.6); this.spawnPower(); }
     for (const p of this.powers) {
       p.life -= dt;
@@ -348,7 +354,7 @@ export class Rewards {
     }
 
     // Meilensteine
-    this.featT -= dt;
+    if (this.xpOn()) this.featT -= dt;
     if (this.featT <= 0) {
       this.featT = 1;
       for (const ft of FEATS) {

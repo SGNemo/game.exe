@@ -106,8 +106,8 @@ export const ACHIEVEMENTS: AchDef[] = [
     g => `Schaffe ${fmt(g)} Ebenen`, c => c.s.totals.layers, [1, 5, 20, 50, 100, 250]),
   ...series('ore', 'abbau', ['Erste Krümel Erz', 'Säckchen voll', 'Erz-Händler', 'Erz-Baron', 'Erz-Drache', 'Erz-Universum'],
     g => `Verdiene insgesamt ${fmt(g)} Erz`, c => c.s.totals.ore, [1000, 1e5, 1e7, 1e9, 1e12, 1e15]),
-  ...series('clicks', 'abbau', ['Anstupser', 'Klick-Kumpel', 'Dauerklicker', 'Finger aus Stahl'],
-    g => `Klicke ${fmt(g)}-mal ins Feld`, c => c.s.totals.clicks, [50, 500, 5000, 25000]),
+  ...series('clicks', 'abbau', ['Anstupser', 'Fähnchen-Fan', 'Wegweiser', 'Bauleiter'],
+    g => `Markiere ${fmt(g)} Blöcke`, c => c.s.totals.clicks, [10, 100, 500, 2000]),
 
   // ---- Tiefe ----
   ...series('depth', 'tiefe', ['Kellerkind', 'Maulwurf-Ehren', 'Tiefe Schächte', 'Dunkelgräber', 'Kernnah', 'Unterwelt', 'Abgrund', 'Bodenlos'],

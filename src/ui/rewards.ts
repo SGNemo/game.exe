@@ -9,6 +9,8 @@ import type { Toast } from '../world/rewards';
 
 /** So viele Meldungen sind gleichzeitig zu sehen, der Rest wartet (höchstens MAX_QUEUE, die ältesten fallen weg). */
 const MAX_TOASTS = 4, MAX_QUEUE = 8;
+/** Pack-Bühne offen? Dann bleiben alle Meldungen versteckt und warten. */
+export const packOpen = () => !!document.querySelector('.packstage');
 interface Shown { el: HTMLElement; text: string; n: number; out: number; gone: number }
 
 export class RewardHud {
@@ -61,13 +63,18 @@ export class RewardHud {
       this.box.title = `Spieler-Level ${p.lvl}: ${this.txt.textContent} XP · XP fallen beim Abbauen, jedes Level gibt ein Booster-Pack`;
     }
     this.box.classList.toggle('pulse', g.rewards.pulse > 0.4);
-    // großer Zonen-Schriftzug läuft: die Spur macht kurz Platz, Meldungen warten so lange
-    const hold = !!g.splash;
+    // großer Zonen-Schriftzug läuft oder ein Pack ist offen: die Spur macht Platz, Meldungen warten so lange
+    // (beim Pack ganz: nichts blinkt dazwischen, danach kommen die wartenden Meldungen der Reihe nach)
+    const pack = packOpen();
+    const hold = !!g.splash || pack;
     if (hold !== this.hold) {
       this.hold = hold;
       this.toasts.parentElement?.classList.toggle('hold', hold);
-      if (hold) for (const o of this.shown) this.arm(o, g.splash!.life + 2.5);
-      else while (this.shown.length < MAX_TOASTS && this.queue.length) this.toast(this.queue.shift()!);
+      if (hold) for (const o of this.shown) { if (pack) this.pause(o); else this.arm(o, g.splash!.life + 2.5); }
+      else {
+        for (const o of this.shown) if (!o.out) this.arm(o, 3);
+        while (this.shown.length < MAX_TOASTS && this.queue.length) this.toast(this.queue.shift()!);
+      }
     }
     // laufende Powerups
     const act = g.rewards.active;
@@ -123,12 +130,18 @@ export class RewardHud {
     this.arm(o, t.life);
   }
 
+  /** Hält eine Meldung an (Pack offen): sie bleibt stehen, bis die Spur wieder frei ist. */
+  private pause(o: Shown) {
+    clearTimeout(o.out); clearTimeout(o.gone);
+    o.out = 0; o.gone = 0;
+  }
+
   /** Startet (oder verlängert) die Zeit, nach der die Meldung verschwindet und die nächste nachrückt. */
   private arm(o: Shown, life = 3.6) {
     clearTimeout(o.out); clearTimeout(o.gone);
     // wartet schon etwas? Dann zügiger durchblättern
     const ms = Math.max(1600, life * 1000 * (this.queue.length > 2 ? 0.6 : 1));
-    o.out = window.setTimeout(() => o.el.classList.add('out'), ms);
+    o.out = window.setTimeout(() => { o.el.classList.add('out'); }, ms);
     o.gone = window.setTimeout(() => {
       o.el.remove();
       this.shown = this.shown.filter(x => x !== o);

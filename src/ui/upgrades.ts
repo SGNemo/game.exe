@@ -1,4 +1,4 @@
-// Upgrade-Leiste: Reiter (Dorf/Krümel/Plinko) > einklappbare Kategorien mit Icon > Upgrades.
+// Upgrade-Leiste: Reiter (Krümel/Spezial/Feld/Bauen/Kampf/Dorf/Plinko, nur sichtbare) > einklappbare Kategorien mit Icon > Upgrades.
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
@@ -7,18 +7,19 @@ import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
 
-const WIP: [string, string][] = [
-  ['Neue Dimension (WIP)', 'zweite Prestige-Ebene mit neuen Regeln'],
-  ['Dorf-Bewohner (WIP)', 'Händler, Köche und Gäste, die im Dorf mithelfen'],
-  ['Sammelalbum (WIP)', 'alle Karten, Fundstücke und Shinys gesammelt'],
-];
-
-export type Tab = 'village' | 'field' | 'board';
-// Drei Bereiche wie die Kamera: Dorf oben, Krümel/Feld in der Mitte, Plinko unten
-const TABS: { id: Tab; label: string; icon: IconKind; groups: string[] }[] = [
-  { id: 'village', label: 'Dorf', icon: 'house', groups: ['Dorf', 'Friedhof', 'Tiergarten', 'Packs', 'Offline'] },
-  { id: 'field', label: 'Krümel', icon: 'krumel', groups: ['Krümel', 'Spezial-Krümel', 'Bauen', 'Expedition', 'Monster', 'Klicken', 'Feld', 'Powerups'] },
-  { id: 'board', label: 'Plinko', icon: 'peg', groups: ['Nagelbrett', 'Glücksspiel'] },
+export type Tab = 'krumel' | 'special' | 'feld' | 'bau' | 'kampf' | 'village' | 'board';
+/** Kamera-Bereiche (Dorf oben, Feld in der Mitte, Plinko unten) und welche Reiter dazu gehören. */
+export type Area = 'village' | 'field' | 'board';
+// Runde 5: mehr, kleinere Reiter statt drei langer Listen (weniger Scrollen). Ein Reiter erscheint erst,
+// wenn er etwas zeigt; am Anfang sieht man also nur „Krümel“. Unbekannte Gruppen landen in „Feld“.
+const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string[] }[] = [
+  { id: 'krumel', label: 'Krümel', icon: 'krumel', area: 'field', groups: ['Krümel', 'Klicken'] },
+  { id: 'special', label: 'Spezial', icon: 'special', area: 'field', groups: ['Spezial-Krümel'] },
+  { id: 'feld', label: 'Feld', icon: 'block', area: 'field', groups: ['Feld', 'Werkzeug', 'Powerups'] },
+  { id: 'bau', label: 'Bauen', icon: 'wood', area: 'field', groups: ['Bauen', 'Expedition'] },
+  { id: 'kampf', label: 'Kampf', icon: 'monster', area: 'field', groups: ['Monster', 'Friedhof'] },
+  { id: 'village', label: 'Dorf', icon: 'house', area: 'village', groups: ['Dorf', 'Packs', 'Tiergarten', 'Offline'] },
+  { id: 'board', label: 'Plinko', icon: 'peg', area: 'board', groups: ['Nagelbrett', 'Glücksspiel'] },
 ];
 /** Anzeigename und Icon je Kategorie */
 const CATS: Record<string, { label: string; icon: IconKind }> = {
@@ -30,6 +31,7 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Bauen: { label: 'Holz & Bauen', icon: 'wood' },
   Expedition: { label: 'Expedition', icon: 'bridge' },
   Klicken: { label: 'Klicken', icon: 'click' },
+  Werkzeug: { label: 'Werkzeug', icon: 'axe' },
   Feld: { label: 'Feld & Blöcke', icon: 'block' },
   Powerups: { label: 'Powerups & XP', icon: 'powerup' },
   Nagelbrett: { label: 'Nagelbrett', icon: 'peg' },
@@ -38,7 +40,10 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Friedhof: { label: 'Friedhof', icon: 'friedhof' },
   Tiergarten: { label: 'Tiergarten', icon: 'luck' },
 };
-const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'field';
+const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'feld';
+/** Reihenfolge der Gruppen: wie in TABS, unbekannte Gruppen hinten. */
+const GROUP_ORDER = TABS.flatMap(t => t.groups);
+const groupRank = (g: string) => { const i = GROUP_ORDER.indexOf(g); return i < 0 ? GROUP_ORDER.length : i; };
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
 const TEASERS = 1;
 
@@ -65,7 +70,9 @@ export class UpgradePanel {
   private tabEls = new Map<Tab, HTMLButtonElement>();
   private prefs = loadPrefs();
   private key = '';
-  tab: Tab = 'field';
+  tab: Tab = 'krumel';
+  /** Reiter, die gerade etwas zeigen (die anderen sind ausgeblendet) */
+  private live = new Set<Tab>();
 
   constructor(private game: Game) {
     const bm = document.getElementById('buymode')!;
@@ -87,8 +94,12 @@ export class UpgradePanel {
     for (const t of TABS) {
       const b = document.createElement('button');
       b.dataset.tab = t.id;
+      b.title = t.groups.map(g => CATS[g]?.label ?? g).join(' · ');
       b.appendChild(kindIcon(t.icon));
-      b.append(t.label);
+      const lb = document.createElement('span');
+      lb.className = 'tl';
+      lb.textContent = t.label;
+      b.appendChild(lb);
       const dot = document.createElement('i');
       dot.className = 'dot';
       b.appendChild(dot);
@@ -103,6 +114,13 @@ export class UpgradePanel {
     try { localStorage.setItem(PREF_KEY, JSON.stringify(this.prefs)); } catch { /* egal */ }
   }
 
+  /** Kamera-Ansicht gewechselt: passenden Reiter zeigen (bleibt, wenn der aktuelle schon dazu gehört). */
+  setArea(a: Area) {
+    if (TABS.find(t => t.id === this.tab)?.area === a) return;
+    const t = TABS.find(t => t.area === a && this.live.has(t.id)) ?? TABS.find(t => t.area === a)!;
+    this.setTab(t.id);
+  }
+
   setTab(t: Tab) {
     if (t === this.tab) return;
     this.tab = t;
@@ -112,9 +130,8 @@ export class UpgradePanel {
 
   private visibleDefs() {
     const s = this.game.s;
-    const order = TABS.flatMap(t => t.groups);
     return UPGRADES.filter(u => isVisible(s, u))
-      .map((u, i) => ({ u, i })).sort((a, b) => order.indexOf(a.u.group) - order.indexOf(b.u.group) || a.i - b.i).map(e => e.u);
+      .map((u, i) => ({ u, i })).sort((a, b) => groupRank(a.u.group) - groupRank(b.u.group) || a.i - b.i).map(e => e.u);
   }
 
   private state(def: UpgradeDef) {
@@ -130,9 +147,15 @@ export class UpgradePanel {
 
   /** Was pro Kategorie im aktuellen Reiter gezeigt wird. */
   private plan(): Plan[] {
-    const defs = this.visibleDefs().filter(d => tabOf(d.group) === this.tab);
+    const all = this.visibleDefs();
+    this.live = new Set(all.map(d => tabOf(d.group)));
+    // aktueller Reiter leer (z. B. am Anfang)? Dann zum ersten, der etwas zeigt
+    if (!this.live.has(this.tab) && this.live.size) this.tab = TABS.find(t => this.live.has(t.id))!.id;
+    const defs = all.filter(d => tabOf(d.group) === this.tab);
+    const tab = TABS.find(t => t.id === this.tab)!;
+    const groups = [...tab.groups, ...[...new Set(defs.map(d => d.group))].filter(g => !tab.groups.includes(g))];
     const out: Plan[] = [];
-    for (const g of TABS.find(t => t.id === this.tab)!.groups) {
+    for (const g of groups) {
       const list = defs.filter(d => d.group === g);
       if (!list.length) continue;
       if (this.prefs.all) { out.push({ group: g, rows: list, hidden: 0, nextCost: Infinity, maxed: 0 }); continue; }
@@ -155,12 +178,18 @@ export class UpgradePanel {
   }
 
   private planKey(p: Plan[]) {
-    return this.tab + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
+    return this.tab + '|' + [...this.live].join(',') + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
   }
 
   private rebuild(initial = false, plan = this.plan()) {
     this.key = this.planKey(plan);
-    for (const [id, b] of this.tabEls) b.classList.toggle('on', id === this.tab);
+    for (const [id, b] of this.tabEls) {
+      b.classList.toggle('on', id === this.tab);
+      const hide = !this.live.has(id);
+      if (b.hidden !== hide) { b.hidden = hide; if (!hide && !initial) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
+    }
+    const nTabs = TABS.filter(t => this.live.has(t.id)).length;
+    document.getElementById('uptabs')?.style.setProperty('--ntab', String(Math.max(1, nTabs)));
     const scroll = this.root.scrollTop;
     this.root.innerHTML = '';
     this.rows = [];
@@ -187,18 +216,6 @@ export class UpgradePanel {
           this.rebuild(true);
         });
         if (open || c.maxed > 0) body.appendChild(m);
-      }
-    }
-    // Ideen, die schon geplant, aber noch nicht spielbar sind
-    if (this.tab === 'village') {
-      const body = this.section('Bald (WIP)', 'Bald (WIP)', 'building', false);
-      for (const [nm, ef] of WIP) {
-        const el = document.createElement('div');
-        el.className = 'up wip';
-        el.innerHTML = `<span class="nm"></span><span class="ct">WIP</span><span class="ef"></span>`;
-        el.querySelector('.nm')!.textContent = nm;
-        el.querySelector('.ef')!.textContent = ef;
-        body.appendChild(el);
       }
     }
     this.root.scrollTop = scroll;
@@ -284,11 +301,6 @@ export class UpgradePanel {
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
-    // Runde 4: Reiter erst zeigen, wenn dort etwas freigeschaltet ist (Plinko-Ausbau, Dorf ...)
-    for (const [id, b] of this.tabEls) {
-      const any = id === this.tab || vis.some(d => tabOf(d.group) === id);
-      if (b.hidden === any) { b.hidden = !any; if (any) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
-    }
     for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
     // Kategorie-Kopf: wie viel davon gerade kaufbar ist (auch wenn eingeklappt)
     for (const c of this.cats) {

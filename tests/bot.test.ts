@@ -52,12 +52,12 @@ describe('Tipp: Warum geht es nicht weiter?', () => {
   });
   it('erinnert zuerst an ungeöffnete Packs', () => {
     const s = newState();
-    s.packs = 3;
+    s.packs = 3; s.upgrades.more = 3;
     expect(stuckHint(s, computeStats(s), stuck)?.kind).toBe('packs');
   });
   it('nennt bei zu harten Blöcken ein Upgrade (zum Kaufen oder Sparen)', () => {
     const s = newState();
-    s.packs = 0;
+    s.packs = 0; s.upgrades.more = 3; // Runde 5: Start ohne Krümel, hier mit ein paar
     s.totals.ore = 1e6; s.ore = 1e5;
     const h = stuckHint(s, computeStats(s), stuck);
     expect(h?.kind).toBe('hard');

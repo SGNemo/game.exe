@@ -17,7 +17,7 @@ export const BUILD_UPGRADES: UpgradeDef[] = [
   { id: 'zimmerei', name: 'Zimmerei', group: 'Bauen', baseCost: 900, growth: 2.6, max: 8, unlockOre: 400,
     effect: l => `Krümel bauen ${'×' + fmt(buildRate(l))} so oft und ${pct(1 - buildTimeMult(l))} schneller` },
   { id: 'markieren', name: 'Markier-Fähnchen', group: 'Bauen', baseCost: 300, growth: 3, max: 5, unlockOre: 150,
-    effect: l => l ? `Rechtsklick markiert Blöcke (max. ${l}): ${pct(markShare(l))} der Krümel graben dorthin, Loot ${'×' + fmt(markLoot(l))}` : 'Rechtsklick markiert Blöcke, Krümel graben dorthin' },
+    effect: l => `Klick markiert bis zu ${markCount(l)} Blöcke: ${pct(markShare(l))} der Krümel graben dorthin, Loot ${'×' + fmt(markLoot(l))}` },
 ];
 
 export const LADDER_COST = 1;
@@ -34,8 +34,10 @@ export const bridgeMult = (l: number) => 1.4 + 0.15 * l;
 export const trampMult = (l: number) => 3 + 0.5 * l;
 export const buildRate = (l: number) => 1 + 0.3 * l;
 export const buildTimeMult = (l: number) => Math.pow(0.9, l);
-export const markShare = (l: number) => (l ? Math.min(0.85, 0.35 + 0.1 * l) : 0);
-export const markLoot = (l: number) => 2 + l;
+// Runde 5: Klicken markiert nur noch. Eine Markierung geht immer, das Upgrade bringt mehr davon.
+export const markCount = (l: number) => 1 + l;
+export const markShare = (l: number) => Math.min(0.85, 0.3 + 0.1 * l);
+export const markLoot = (l: number, goldhammer = 0) => (1.5 + l) * (1 + 0.25 * goldhammer);
 
 export interface BuildStats {
   woodPerTree: number;
@@ -52,7 +54,7 @@ export interface BuildStats {
   rock: boolean; caves: number; trees: number;
 }
 
-export function buildStats(L: (id: string) => number, layers: number): BuildStats {
+export function buildStats(L: (id: string) => number, layers: number, goldhammer = 0): BuildStats {
   return {
     woodPerTree: woodPerTree(L('axt')),
     treeHpMult: treeHpMult(L('axt')),
@@ -61,9 +63,9 @@ export function buildStats(L: (id: string) => number, layers: number): BuildStat
     tramp: L('trampolin') ? trampMult(L('trampolin')) : 0,
     buildRate: buildRate(L('zimmerei')),
     buildTime: 1.1 * buildTimeMult(L('zimmerei')),
-    marks: L('markieren'),
+    marks: markCount(L('markieren')),
     markShare: markShare(L('markieren')),
-    markLoot: markLoot(L('markieren')),
+    markLoot: markLoot(L('markieren'), goldhammer),
     // erste Ebene: nur eine kleine Höhle, kein Fels (angenehmer Einstieg)
     rock: layers > 0, caves: caveCount(L('gaertner'), layers), trees: treesPerCave(L('gaertner')),
   };
