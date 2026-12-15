@@ -272,7 +272,7 @@ export class PlinkoFun {
         if (lit) {
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 8);
-          ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 2), 5, 5);
+          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
           ctx.globalCompositeOperation = 'source-over';
         }
         ctx.globalAlpha = 1;
