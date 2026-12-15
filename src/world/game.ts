@@ -159,7 +159,7 @@ export class Game {
   constructor(public s: GameState) {
     this.st = computeStats(s);
     const f = s.field;
-    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances());
+    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
     this.field.resize(this.st.fieldCols, this.st.fieldRows, this.chances());
@@ -174,11 +174,14 @@ export class Game {
   /** Neuer Lauf nach dem Kernbruch: frisches Feld, Dorf und Krümel. Der Spielstand wurde schon zurückgesetzt. */
   restartRun() {
     this.st = computeStats(this.s);
-    this.field = new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances());
+    this.field = new Field(this.st.fieldCols, this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
     this.balls = [];
     this.dropQueue = 0;
     this.clearT = -1;
+    // Erz-Rate des alten Laufs vergessen (sonst zahlen Ziele, Automat und Zinsen im neuen Lauf mit alter Rate)
+    this.rateAcc.ore = 0; this.rateAcc.shards = 0; this.rateAcc.t = 0;
+    this.px.resetRun();
     this.bombs = [];
     this.denyFx.clear();
     this.dirty();
@@ -466,6 +469,7 @@ export class Game {
         if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; q[qt++] = ne; continue; }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
         if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
+        if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
         const i = (ny - 1) * W + nx;
         if (f.maxHp[f.anchor(i)] >= k.hardLimit) continue; // schon gemerkt: zu hart
         found++;
@@ -1357,7 +1361,7 @@ export class Game {
 
   private nextField() {
     const f = this.field;
-    this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
+    this.field = new Field(this.st.fieldCols, this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(), undefined, this.st.layerSpan);
     this.denyFx.clear();
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
@@ -2045,7 +2049,7 @@ export class Game {
     ctx.font = '6px Silkscreen, monospace';
     for (let r = 0; r < f.rows; r += 5) {
       ctx.fillStyle = '#6a4f92';
-      ctx.fillText(`${f.depth0 + r}m`, f.left - 12, r * BLOCK + BLOCK / 2);
+      ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
     }
     const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
     const nGigaCrack = hasSheet('block_giga_crack') ? sheets.block_giga_crack.animations.crack?.frames.length ?? 3 : nCrack;
@@ -2267,7 +2271,7 @@ export class Game {
     for (let r = 0; r < rows; r++)
       for (let col = 0; col < 8; col++) {
         const fr0 = r - SHAFT_ROWS;
-        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.depth0 + fr0);
+        const rock = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
         const h = (r * 7919 + col * 104729) >>> 0;
         // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
         const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');

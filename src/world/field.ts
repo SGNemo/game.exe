@@ -36,6 +36,7 @@ export interface FieldSave {
   vein?: string[];   // Erz-Ader pro Zelle ('' = Gestein)
   torches?: number[];
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
+  span?: number;     // so viele Meter ist die Ebene tief (ältere Stände: = rows)
 }
 
 /**
@@ -43,10 +44,29 @@ export interface FieldSave {
  * wird es nach unten nur sanft härter (bis ×2). So bleibt keine Ebene an ihren untersten Reihen hängen,
  * und jede neue Ebene ist ein spürbarer Schritt. Wert wächst langsamer als Härte.
  */
-export const HP_GROWTH = Number((globalThis as { SIM_HPG?: number }).SIM_HPG) || 1.12;
 export const VALUE_GROWTH = 1.03;
+/**
+ * Härte-Wachstum pro Meter je Zone (Balancing Runde 3): tiefere Zonen werden pro Meter schneller härter.
+ * So kann die Stärke, die tiefere Upgrade-Stufen freischalten, nicht davonlaufen (vorher: Schneeball ab ~75 m).
+ * Grenzen wie oreAt: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte, Obsidian, Magma.
+ */
+export const HP_ZONE_DEPTH = [0, 6, 15, 40, 80, 130];
+export const HP_ZONE_GROWTH: number[] = (() => {
+  const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
+  if (env) return String(env).split(',').map(Number);
+  const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.12, 1.14, 1.18, 1.26, 1.36, 1.42];
+})();
+const HP_LOG_AT: number[] = (() => {
+  // log(Härte) am Anfang jeder Zone
+  const out = [0];
+  for (let z = 1; z < HP_ZONE_DEPTH.length; z++) out.push(out[z - 1] + (HP_ZONE_DEPTH[z] - HP_ZONE_DEPTH[z - 1]) * Math.log(HP_ZONE_GROWTH[z - 1]));
+  return out;
+})();
 export function hpAt(depth: number): number {
-  return 2 * Math.pow(HP_GROWTH, depth);
+  let z = HP_ZONE_DEPTH.length - 1;
+  while (z > 0 && depth < HP_ZONE_DEPTH[z]) z--;
+  return 2 * Math.exp(HP_LOG_AT[z] + (depth - HP_ZONE_DEPTH[z]) * Math.log(HP_ZONE_GROWTH[z]));
 }
 /** Härte-Anstieg innerhalb einer Ebene: oberste Reihe ×1, unterste ×2. */
 export function rowRamp(y: number, rows: number): number {
@@ -82,8 +102,14 @@ export class Field {
   exposed: boolean[] = [];
   alive = 0;
   appear = 1; // 0..1 Aufbau von unten nach oben
+  /**
+   * So viele Meter Tiefe deckt die Ebene ab. Ein größeres Feld hat mehr Reihen, aber nicht mehr Meter:
+   * „Größeres Feld“ gibt mehr Blöcke (Loot, AoE), macht aber keine Tiefen-Sprünge (Balancing Runde 3).
+   */
+  span: number;
 
-  constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave) {
+  constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
+    this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
     const n = cols * rows;
     for (let i = 0; i < n; i++) {
       this.special.push((save ? save.special[i] ?? '' : chances ? this.roll(chances) : '') as Special);
@@ -120,7 +146,7 @@ export class Field {
   private calcMax(i: number): number {
     const a = this.link[i];
     const j = a >= 0 ? a : i;
-    const h = hpAt(this.depth0) * rowRamp(this.y(j), this.rows) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
+    const h = ((globalThis as { SIM_ROWHP?: number }).SIM_ROWHP ? hpAt(this.rowDepth(this.y(j))) : hpAt(this.depth0) * rowRamp(this.y(j), this.rows)) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 
@@ -130,7 +156,7 @@ export class Field {
     const ores = VEIN_ORES.slice(0, Math.max(1, Math.min(VEIN_ORES.length, c.oreTiers)));
     for (let v = 0; v < veins; v++) {
       let x = Math.floor(Math.random() * this.cols), y = Math.floor(Math.random() * this.rows);
-      const deep = (this.depth0 + y) / 40;
+      const deep = this.rowDepth(y) / 40;
       let tot = 0;
       const w = ores.map((o, r) => { const ww = ORE_WEIGHT[o] * (1 + deep * r); tot += ww; return ww; });
       let pick = Math.random() * tot, ore: VeinOre = ores[0];
@@ -188,7 +214,9 @@ export class Field {
 
   x(i: number) { return i % this.cols; }
   y(i: number) { return Math.floor(i / this.cols); }
-  depth(i: number) { return this.depth0 + this.y(i); }
+  /** Tiefe (Meter) einer Reihe: die Reihen teilen sich die Meter der Ebene. */
+  rowDepth(y: number) { return this.depth0 + Math.floor((y * this.span) / this.rows); }
+  depth(i: number) { return this.rowDepth(this.y(i)); }
   /** Sichtbares Material: Erz der Ader, sonst Gestein nach Tiefe. */
   ore(i: number): Ore { return this.vein[this.anchor(i)] || oreAt(this.depth(i)); }
   /** Loot eines (ganzen) Blocks inkl. Dichte; Giga-Blöcke geben ×8. */
@@ -334,7 +362,7 @@ export class Field {
 
   toSave(): FieldSave {
     return {
-      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0,
+      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
       density: this.density, vein: this.vein, link: this.link, torches: this.torches,
     };

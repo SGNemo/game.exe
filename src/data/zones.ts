@@ -1,0 +1,88 @@
+// Zonen (Runde 3): jede Untergrund-Zone hat ein eigenes Erz, einen dauerhaften Sammel-Bonus und ein eigenes Ereignis.
+// Reihenfolge wie BIOMES in world/scenery.ts: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte, Obsidian-Tiefen, Magmakammer.
+import { fmt, pct } from '../format';
+import type { UpgradeDef } from './upgrades';
+
+export type ZoneOre = 'bernstein' | 'jade' | 'saphir' | 'rubin' | 'leerkristall' | 'sonnenstein';
+export type ZoneEventId = 'spore' | 'quake' | 'spring' | 'crystal' | 'rift' | 'lava';
+/** Wofür das Zonen-Erz beim Sammeln dauerhaft gut ist. */
+export type ZoneBonus = 'speed' | 'ore' | 'bins' | 'dmg' | 'shards' | 'kern';
+
+export interface ZoneDef {
+  name: string;
+  ore: ZoneOre;
+  oreName: string;
+  /** Wert-Faktor wie ORE_VALUE der normalen Adern */
+  value: number;
+  color: string;
+  bonus: ZoneBonus;
+  bonusText: string;
+  event: ZoneEventId;
+}
+
+export const ZONES: ZoneDef[] = [
+  { name: 'Wurzelwerk', ore: 'bernstein', oreName: 'Bernstein', value: 3, color: '#ffb347', bonus: 'speed', bonusText: 'Tempo der Krümel', event: 'spore' },
+  { name: 'Lehmgrube', ore: 'jade', oreName: 'Jade', value: 4, color: '#5fd38a', bonus: 'ore', bonusText: 'alles Erz', event: 'quake' },
+  { name: 'Tropfsteinhöhle', ore: 'saphir', oreName: 'Saphir', value: 6, color: '#5aa0ff', bonus: 'bins', bonusText: 'alle Fächer', event: 'spring' },
+  { name: 'Kristallgrotte', ore: 'rubin', oreName: 'Rubin', value: 9, color: '#ff4f6d', bonus: 'dmg', bonusText: 'Schaden', event: 'crystal' },
+  { name: 'Obsidian-Tiefen', ore: 'leerkristall', oreName: 'Leerkristall', value: 13, color: '#b98cff', bonus: 'shards', bonusText: 'Pack-Splitter', event: 'rift' },
+  { name: 'Magmakammer', ore: 'sonnenstein', oreName: 'Sonnenstein', value: 18, color: '#ffd23f', bonus: 'kern', bonusText: 'Kernsplitter', event: 'lava' },
+];
+export const ZONE_ORES = ZONES.map(z => z.ore);
+export const ZONE_BY_ORE: Record<string, ZoneDef> = Object.fromEntries(ZONES.map(z => [z.ore, z]));
+
+// ---------------- Sammel-Bonus ----------------
+/**
+ * Zonen-Erz wird für immer gezählt (bleibt auch beim Kernbruch). Jede Stufe braucht ×3 so viele Brocken:
+ * 10, 30, 90, 270 ... Jede Stufe gibt +6 %. Wächst nur logarithmisch, also kein Durchgehen (Balancing-Regel).
+ */
+export const ZONE_STEP_FIRST = 10;
+export const ZONE_STEP_GROWTH = 3;
+export const ZONE_BONUS_PER_LVL = 0.06;
+export function zoneLevel(count: number): number {
+  if (count < ZONE_STEP_FIRST) return 0;
+  return 1 + Math.floor(Math.log(count / ZONE_STEP_FIRST) / Math.log(ZONE_STEP_GROWTH) + 1e-9);
+}
+/** Brocken, die für Stufe lvl nötig sind. */
+export function zoneNeed(lvl: number): number {
+  return lvl <= 0 ? 0 : Math.round(ZONE_STEP_FIRST * Math.pow(ZONE_STEP_GROWTH, lvl - 1));
+}
+export function zoneBonusText(z: ZoneDef, lvl: number): string {
+  return `${z.bonusText} +${pct(ZONE_BONUS_PER_LVL * lvl)}`;
+}
+
+export interface ZoneStats { speed: number; ore: number; bins: number; dmg: number; shards: number; kern: number }
+export function zoneStats(counts: Record<string, number> | undefined, mult = 1): ZoneStats {
+  const out: ZoneStats = { speed: 1, ore: 1, bins: 1, dmg: 1, shards: 1, kern: 1 };
+  for (const z of ZONES) out[z.bonus] += ZONE_BONUS_PER_LVL * mult * zoneLevel(counts?.[z.ore] || 0);
+  return out;
+}
+
+// ---------------- Ereignisse ----------------
+export interface ZoneEventDef { id: ZoneEventId; name: string; sub: string; dur: number; color: string; icon: string }
+export const ZONE_EVENTS: Record<ZoneEventId, ZoneEventDef> = {
+  spore: { id: 'spore', name: 'Sporenflug', sub: 'leuchtende Sporen: Krümel flitzen schneller', dur: 20, color: '#c8ff8a', icon: 'ev_spore' },
+  quake: { id: 'quake', name: 'Einsturz!', sub: 'Geröll fällt in die Gänge: leicht abzubauen, viel Loot', dur: 6, color: '#ffcf8a', icon: 'ev_quake' },
+  spring: { id: 'spring', name: 'Quelle', sub: 'Wasser weicht den Stein ringsum auf', dur: 18, color: '#8fd3ff', icon: 'ev_spring' },
+  crystal: { id: 'crystal', name: 'Kristallregen', sub: 'Kristalle prasseln herab: Erz und Splitter', dur: 14, color: '#d7a6ff', icon: 'ev_crystal' },
+  rift: { id: 'rift', name: 'Erzriss', sub: 'ein leuchtender Riss: Blöcke darin ×5 wert', dur: 30, color: '#e0b0ff', icon: 'ev_rift' },
+  lava: { id: 'lava', name: 'Lava-Fluss', sub: 'Lava schmilzt Blöcke und erstarrt zu wertvoller Kruste', dur: 16, color: '#ff8a3d', icon: 'ev_lava' },
+};
+
+/** Sekunden bis zum nächsten Ereignis (Zufall dazu kommt in der Welt). */
+export function eventEvery(lvl: number): number { return 150 * Math.pow(0.88, lvl); }
+/** Dauer-Faktor der Ereignisse. */
+export function eventDur(lvl: number): number { return 1 + 0.15 * lvl; }
+/** Wie stark die Ereignisse wirken (Wert/Schaden). */
+export function eventPower(lvl: number): number { return 1 + 0.25 * lvl; }
+
+export const ZONE_UPGRADES: UpgradeDef[] = [
+  { id: 'hoehlenkunde', name: 'Höhlenkunde', group: 'Feld', baseCost: 600, growth: 2.6, max: 10, unlockOre: 400,
+    effect: l => `Zonen-Ereignisse etwa alle ${fmt(eventEvery(l))} s` },
+  { id: 'ereignisdauer', name: 'Lange Ereignisse', group: 'Feld', baseCost: 1500, growth: 3, max: 8, unlockOre: 1200,
+    effect: l => `Ereignisse dauern ${pct(eventDur(l))}, wirken ${pct(eventPower(l))}` },
+  { id: 'zonenerz', name: 'Zonen-Spürsinn', group: 'Feld', baseCost: 900, growth: 2.8, max: 10, unlockOre: 700,
+    effect: l => `${pct(zoneOreShare(l))} der Erzadern sind Zonen-Erz` },
+];
+/** Anteil der Erzadern, die aus dem Zonen-Erz der Tiefe bestehen. */
+export function zoneOreShare(lvl: number): number { return 0.12 + 0.03 * lvl; }

@@ -192,7 +192,7 @@ export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGR
  * an der Tiefe und die Wirtschaft kann nicht davonlaufen. Tiefer graben schaltet neue Stufen frei.
  */
 export const FREE_LEVELS = 3;
-export const DEPTH_STEP = Number((globalThis as { SIM_STEP?: number }).SIM_STEP) || 12;
+export const DEPTH_STEP = Number((globalThis as { SIM_STEP?: number }).SIM_STEP) || 24;
 export function levelCap(u: UpgradeDef, depth: number): number {
   const max = u.max ?? Infinity;
   const step = u.depthStep ?? DEPTH_STEP;
@@ -211,6 +211,11 @@ export function capOf(s: GameState, u: UpgradeDef): number {
   // Stockwerke: höchstens MAX_FLOORS pro gebautem Haus
   return u.id === 'floors' ? Math.min(cap, MAX_FLOORS * (s.upgrades.house || 0)) : cap;
 }
+/** Echte Höchststufe (nicht die weiche Tiefen-Grenze): max des Upgrades, bei Stockwerken je Haus. */
+export function hardMax(s: GameState, u: UpgradeDef): number {
+  const max = u.max ?? Infinity;
+  return u.id === 'floors' ? Math.min(max, MAX_FLOORS * (s.upgrades.house || 0)) : max;
+}
 
 /** Kosten-Faktor für alle Erz-Upgrades (Kern-Rabatt). */
 export function costMult(s: GameState): number {
@@ -221,13 +226,26 @@ export function upgradeCost(u: UpgradeDef, lvl: number, mult = 1): number {
   return Math.ceil(u.baseCost * Math.pow(u.growth, lvl) * mult);
 }
 
-/** Wie viele Stufen man sich mit `ore` leisten kann (höchstens `want`, 0 = so viele wie möglich) und was sie kosten. */
-export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, mult = 1, cap = u.max ?? Infinity): { n: number; cost: number } {
+/**
+ * Weiche Tiefen-Grenze (Balancing Runde 3): über der Tiefen-Stufe kann man weiter kaufen, aber jede Stufe
+ * darüber kostet ×OVERCAP extra. So gibt es nie eine harte Wand, an der man nichts mehr kaufen kann,
+ * und tieferes Graben bleibt trotzdem der günstige Weg.
+ */
+export const OVERCAP = Number((globalThis as { SIM_OVERCAP?: number }).SIM_OVERCAP) || 12;
+export function levelCost(u: UpgradeDef, lvl: number, mult = 1, cap = Infinity): number {
+  const c = upgradeCost(u, lvl, mult);
+  return lvl >= cap ? c * Math.pow(OVERCAP, lvl - cap + 1) : c;
+}
+/** Liegt Stufe lvl über der Tiefen-Grenze? */
+export function isOverCap(lvl: number, cap: number) { return lvl >= cap; }
+
+/** Wie viele Stufen man sich mit `ore` leisten kann (höchstens `want`, 0 = so viele wie möglich) und was sie kosten. cap = Tiefen-Stufe (weich). */
+export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, mult = 1, cap = Infinity, max = u.max ?? Infinity): { n: number; cost: number } {
   let n = 0;
   let cost = 0;
   const limit = want > 0 ? want : 1000;
-  while (n < limit && lvl + n < cap) {
-    const c = upgradeCost(u, lvl + n, mult);
+  while (n < limit && lvl + n < max) {
+    const c = levelCost(u, lvl + n, mult, cap);
     if (want === 0 && cost + c > ore) break;
     cost += c;
     n++;
@@ -247,8 +265,8 @@ export function buyCheapest(s: GameState): string | null {
   for (const u of UPGRADES) {
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
-    if (lvl >= capOf(s, u)) continue;
-    const c = upgradeCost(u, lvl, m);
+    if (lvl >= hardMax(s, u)) continue;
+    const c = levelCost(u, lvl, m, capOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
   if (!best || bc > s.ore) return null;
