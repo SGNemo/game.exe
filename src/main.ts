@@ -13,6 +13,7 @@ import { AutoRes, CINEMA_DELAYS, getCinema, getGfx, getSideW, setCinema, getUiSi
 import { openKernMenu, updateGoals } from './ui/progress';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
+import { initAchievements } from './ui/achievements';
 import { updateUnlockHud } from './ui/unlocks';
 import { CrewHud } from './ui/status';
 import { Game } from './world/game';
@@ -174,6 +175,7 @@ async function start() {
   game.idleDelay = getCinema();
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
+  initAchievements(game); // Erfolge, Gems, Gem-Laden
   crewHud = new CrewHud(game);
   if (loaded && migratedOldBalance) {
     s.lastSave = now;
