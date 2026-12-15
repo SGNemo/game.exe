@@ -647,3 +647,11 @@ body.collapsed #camctl { right: 44px; }
   #camctl, body.collapsed #camctl { right: 12px; bottom: calc(46vh + 44px); }
   body.collapsed #camctl { bottom: 44px; }
 }
+
+/* Gebäude-Info im Dorf (Runde 6, src/ui/buildinginfo.ts) */
+#bldtip { position: absolute; z-index: 30; transform: translate(-50%, calc(-100% - 10px)); max-width: calc(300px * var(--ui)); padding: calc(6px * var(--ui)) calc(10px * var(--ui)); font-size: calc(13px * var(--ui)); line-height: 1.3; color: var(--ink); pointer-events: auto; }
+#bldtip b { display: block; color: var(--ore); font-size: calc(15px * var(--ui)); margin-bottom: 2px; }
+#bldtip div { color: var(--dim); }
+#bldtip .bt-timer { color: var(--cyan); margin-top: 4px; }
+#bldtip .bt-bar { height: calc(5px * var(--ui)); background: #0b0714; border: 1px solid var(--line); margin-top: 3px; }
+#bldtip .bt-bar i { display: block; height: 100%; background: var(--cyan); }

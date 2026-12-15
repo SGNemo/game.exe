@@ -16,6 +16,7 @@ import { isBlockKind } from '../data/blocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
+import { openBuildingInfo } from '../ui/buildinginfo';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
 import { FX, fxN } from './fx';
@@ -1435,7 +1436,7 @@ export class Game {
     const special = f.special[i];
     const dens = f.density[i];
     const oreName = f.ore(i);
-    let value = f.value(i) * st.valueMult * st.oreMult;
+    let value = f.value(i) * st.valueMult * st.oreMult * this.village.oreBoost;
     value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     f.kill(i);
     this.dirty();
@@ -1840,6 +1841,8 @@ export class Game {
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
+    const bp = this.village.pick(x, y);
+    if (bp) { openBuildingInfo(this, bp); this.userActed(); return true; }
     const f = this.field;
     if (x < f.left || x > f.left + f.width || y < 0 || y > f.height) return false;
     return this.mark(sx, sy);
