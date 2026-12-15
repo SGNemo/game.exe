@@ -687,6 +687,17 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, c: strin
   ctx.fillRect(X - 1 * s, Y + 1 * s, 2 * s, 1 * s);
 }
 
+/** Nur Optik: stehende Tiere schnuppern, schauen sich um oder hopsen ab und zu (feste Zeitfenster je Tier). */
+export function idleVariant(id: string, t: number): string {
+  const win = Math.floor(t / 3.2);
+  let h = win * 374761393;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 668265263);
+  const r = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+  const inWin = t - win * 3.2;
+  const pick = r < 0.5 ? '_idle' : r < 0.68 ? '_sniff' : r < 0.84 ? '_look' : inWin < 1 ? '_hop' : '_idle';
+  return pick === '_idle' || hasAnim('animal', id + pick) ? pick : '_idle';
+}
+
 /**
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
@@ -700,7 +711,7 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
     ctx.fillStyle = 'rgba(4,1,10,0.22)';
     ctx.fillRect(Math.round(x - w), Math.round(y), w * 2, 1);
   }
-  const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : '_idle');
+  const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : idleVariant(a.id, t));
   if (hasAnim('animal', anim)) {
     drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
     return;
