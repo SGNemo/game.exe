@@ -5,6 +5,7 @@
 //   und Rückenwind (am Laufstart stärker, bis zur halben Rekordtiefe).
 import type { GameState } from '../state';
 import { chalLocksGroup, chalNoAuto } from './challenges';
+import { echoShare } from './progress';
 
 // ---------------- Freischaltungen ----------------
 export interface UnlockDef {
@@ -90,6 +91,11 @@ export const UNLOCKS: UnlockDef[] = [
   // Runde 8: Ruhmeshalle im Dorf, sobald es den ersten besonderen Krümel gibt (Meister, Boss besiegt, Held eines Laufs)
   { id: 'ruhm', name: 'Ruhmeshalle', text: 'Besondere Krümel bekommen einen Ehrenplatz im Dorf. Klick auf die Halle zeigt sie alle.',
     when: s => kern(s) || (s.fame ? Object.keys(s.fame).length : 0) > 0 },
+  // Runde 9: Endgame für Grinder (erst nach mehreren Kernbrüchen)
+  { id: 'meister', name: 'Meister-Siegel', text: 'Lange Ziele für viele Läufe im Kern-Menü: tiefe Kern-Schichten, viele Kernbrüche und mehr. Jedes Siegel bringt Kernsplitter.',
+    when: s => (s.kern?.count || 0) >= 2 },
+  { id: 'tiefkern', name: 'Tiefer Kern', text: 'Stufe 2 des Kern-Baums: Tiefbrett (ein zweites Nagelbrett), Tiefen-Echo und bald die vierte Walze.',
+    when: s => (s.kern?.count || 0) >= 3 },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 
@@ -243,7 +249,7 @@ export function rememberRun(s: GameState) {
 export const TAILWIND_MAX = 3;
 /** Bis zu welcher Tiefe Rückenwind hilft (halbe Rekordtiefe). */
 export function tailwindDepth(s: GameState): number {
-  return s.kern.count > 0 ? Math.floor(s.kern.best * 0.5) : 0;
+  return s.kern.count > 0 ? Math.floor(s.kern.best * echoShare(s.kern.ups?.k_echo || 0)) : 0;
 }
 /** Schaden- und Erz-Faktor am Laufstart: ×3, sinkt linear bis zur halben Rekordtiefe auf ×1. */
 export function tailwind(s: GameState): number {

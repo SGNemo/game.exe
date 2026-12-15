@@ -189,3 +189,37 @@ export const MAX_TOKENS = 25;
 export function slotShards(packCost: number, packFrac: number, mul: number): number {
   return packFrac * Math.min(mul, 3) * Math.pow(10, 0.25) * Math.pow(Math.max(1, packCost), 0.75);
 }
+
+// ---------------- Runde 9: Vierte Walze (Endgame, Kern-Upgrade „Vierte Walze“) ----------------
+/** Bonus-Walze rechts am Automaten: leer, ×2, ×3, Freispiel oder Krone (Joker). */
+export type Sym4 = 'blank' | 'x2' | 'x3' | 'free' | 'crown';
+export const SYMS4: Sym4[] = ['blank', 'x2', 'x3', 'free', 'crown'];
+const WEIGHT4: Record<Sym4, number> = { blank: 58, x2: 24, x3: 8, free: 7, crown: 3 };
+const TOTAL_W4 = SYMS4.reduce((a, k) => a + WEIGHT4[k], 0);
+export function rollSym4(r: () => number = Math.random): Sym4 {
+  let v = r() * TOTAL_W4;
+  for (const k of SYMS4) { v -= WEIGHT4[k]; if (v < 0) return k; }
+  return 'blank';
+}
+/** Vierling: Gewinn wie der Drilling, mal so viel, dazu Packs und Kernsplitter. */
+export const VIER_MULT = 4;
+export const VIER_PACKS = 1;
+export const VIER_KERN = 2;
+export interface Spin4 { prize: Prize; tier: 0 | 1 | 2 | 3 | 4; mul: number; free: boolean; vier: boolean }
+/**
+ * Was drei Walzen plus Bonus-Walze auszahlen. Die Krone ist ein Joker: Paar + Krone = Drilling,
+ * Drilling + Krone = Vierling (Stufe 4). ×2/×3 vervielfachen zählbare Gewinne (Packs nicht), Freispiel gibt eine Münze.
+ */
+export function prizeFor4(reels: Sym[], r4: Sym4): Spin4 {
+  const base = prizeFor(reels);
+  const [a, b, c] = reels;
+  const triple = a === b && b === c;
+  if (r4 === 'crown') {
+    if (triple) return { prize: base.prize, tier: 4, mul: VIER_MULT, free: false, vier: true };
+    const pair = a === b || a === c ? a : b === c ? b : null;
+    if (pair) { const up = prizeFor([pair, pair, pair]); return { prize: up.prize, tier: up.tier, mul: 1, free: false, vier: false }; }
+    return { prize: base.prize, tier: base.tier, mul: 2, free: false, vier: false };
+  }
+  const mul = r4 === 'x2' ? 2 : r4 === 'x3' ? 3 : 1;
+  return { prize: base.prize, tier: base.tier, mul: base.tier > 0 ? mul : 1, free: r4 === 'free', vier: false };
+}

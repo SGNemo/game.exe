@@ -40,7 +40,7 @@ export function autoPlay(g: Game) {
     s.ultra -= u.cost(s.ultraUps[u.id] || 0); s.ultraUps[u.id] = (s.ultraUps[u.id] || 0) + 1;
   }
   for (let n = 0; n < 100; n++) {
-    const k = P.KERN_UPS.filter(x => x.max === undefined || (s.kern.ups[x.id] || 0) < x.max).sort((a, b) => a.cost(s.kern.ups[a.id] || 0) - b.cost(s.kern.ups[b.id] || 0))[0];
+    const k = P.KERN_UPS.filter(x => (x.max === undefined || (s.kern.ups[x.id] || 0) < x.max) && P.kernUpOpen(s, x)).sort((a, b) => a.cost(s.kern.ups[a.id] || 0) - b.cost(s.kern.ups[b.id] || 0))[0];
     let ac = Infinity, aid = '';
     for (const a of AUTOMATIONS) { const c = autoUpCost(s, a.id); if (c < ac) { ac = c; aid = a.id; } }
     const kc = k ? k.cost(s.kern.ups[k.id] || 0) : Infinity;

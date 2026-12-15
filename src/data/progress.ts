@@ -6,6 +6,7 @@ import { zoneStats } from './zones';
 import { AUTOMATIONS, autoKernMult, autoPackBonus, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
+import { sealKernMult } from './endgame';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -70,7 +71,7 @@ export function kernGain(s: GameState): number {
   if (d < kernDepth(s)) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s));
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s) * sealKernMult(s));
 }
 /**
  * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer
@@ -81,7 +82,13 @@ export const KERN_STEP = 10;
 export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(s.kern?.count || 0, 30); }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 
-export interface KernUpDef { id: string; name: string; max?: number; cost: (l: number) => number; effect: (l: number) => string }
+export interface KernUpDef {
+  id: string; name: string; max?: number; cost: (l: number) => number; effect: (l: number) => string;
+  /** Runde 9 (Endgame): Stufe 2 des Kern-Baums ("Tiefer Kern"), erst ab so vielen Kernbrüchen kaufbar */
+  needKern?: number;
+  /** braucht zuerst dieses Kern-Upgrade */
+  needUp?: string;
+}
 const x = (v: number) => '×' + fmt(v);
 export const KERN_UPS: KernUpDef[] = [
   { id: 'k_power', name: 'Kern-Kraft', cost: l => Math.ceil(3 * Math.pow(1.7, l)), effect: l => `Schaden ${x(Math.pow(1.6, l))}` },
@@ -93,7 +100,29 @@ export const KERN_UPS: KernUpDef[] = [
   { id: 'k_buyer', name: 'Vorarbeiter', max: 5, cost: l => Math.ceil(10 * Math.pow(2.5, l)), effect: l => l ? `kauft alle ${autoBuyEvery(l)} s das günstigste Upgrade` : 'kauft Upgrades automatisch' },
   { id: 'k_packs', name: 'Kern-Packs', max: 5, cost: l => Math.ceil(8 * Math.pow(2.2, l)), effect: l => `+${l} Pack pro geschaffter Ebene` },
   { id: 'k_gain', name: 'Tiefensinn', max: 10, cost: l => Math.ceil(12 * Math.pow(2, l)), effect: l => `Kernsplitter ${x(1 + 0.25 * l)}` },
+  // Runde 9: Tiefer Kern (Stufe 2) – Endgame, alles gedeckelt
+  { id: 'k_echo', name: 'Tiefen-Echo', max: 6, needKern: 3, cost: l => Math.ceil(15 * Math.pow(1.9, l)),
+    effect: l => `Rückenwind reicht bis ${Math.round(100 * echoShare(l))} % der Rekordtiefe` },
+  { id: 'k_board2', name: 'Tiefbrett', max: 1, needKern: 3, cost: () => 40,
+    effect: () => 'das Mittel-Fach wird zur Falltür: Kugeln fallen in ein zweites Brett mit Glocken und Preis-Fächern' },
+  { id: 'k_trap', name: 'Breite Falltür', max: 2, needKern: 4, needUp: 'k_board2', cost: l => Math.ceil(60 * Math.pow(2.5, l)),
+    effect: l => `${1 + 2 * l} Mittel-Fächer fallen ins Tiefbrett` },
+  { id: 'k_bell', name: 'Glockengießer', max: 5, needKern: 4, needUp: 'k_board2', cost: l => Math.ceil(25 * Math.pow(2, l)),
+    effect: l => `Glockenschlag schon nach ${chimeNeed(l)} Treffern, Goldregen mit ${chimeBalls(l)} Kugeln` },
+  { id: 'k_reel4', name: 'Vierte Walze', max: 1, needKern: 5, cost: () => 90,
+    effect: () => 'der Glücksautomat bekommt eine Bonus-Walze: ×2, ×3, Freispiel und die Krone (Joker, Vierling!)' },
 ];
+/** Tiefen-Echo: Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = 50 %). */
+export function echoShare(l: number) { return 0.5 + 0.05 * Math.min(6, l); }
+/** Tiefbrett: Treffer im Glocken-Fach bis zum Glockenschlag, Kugeln im Goldregen. */
+export function chimeNeed(l: number) { return 40 - 5 * Math.min(5, l); }
+export function chimeBalls(l: number) { return 20 + 4 * Math.min(5, l); }
+/** Kann man dieses Kern-Upgrade schon kaufen (Kernbrüche, Vorgänger)? */
+export function kernUpOpen(s: GameState, u: KernUpDef): boolean {
+  if (u.needKern && (s.kern?.count || 0) < u.needKern) return false;
+  if (u.needUp && !(s.kern?.ups?.[u.needUp] > 0)) return false;
+  return true;
+}
 export const KERN_BY_ID: Record<string, KernUpDef> = Object.fromEntries(KERN_UPS.map(k => [k.id, k]));
 
 export function kernStartOre(l: number) { return l <= 0 ? 0 : 100 * Math.pow(10, l); }
@@ -103,6 +132,7 @@ export function buyCheapestKern(s: GameState): string | null {
   for (const u of KERN_UPS) {
     const l = s.kern.ups[u.id] || 0;
     if (u.max !== undefined && l >= u.max) continue;
+    if (!kernUpOpen(s, u)) continue;
     const c = u.cost(l);
     if (c < bc) { bc = c; best = u; }
   }

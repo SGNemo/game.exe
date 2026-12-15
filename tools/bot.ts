@@ -202,6 +202,7 @@ function kernShop() {
     for (const u of P.KERN_UPS) {
       const l = s.kern.ups[u.id] || 0;
       if (u.max !== undefined && l >= u.max) continue;
+      if (!P.kernUpOpen(s, u)) continue; // Runde 9: Tiefer Kern erst ab bestimmten Kernbrüchen
       if (u.cost(l) < bc) { bc = u.cost(l); best = u; }
     }
     // Runde 8: Automatik-Stufen mitbedenken (billigstes zuerst)
