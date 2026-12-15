@@ -61,6 +61,8 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('brett', 'Längeres Brett und bessere Fächer = mehr Erz pro Kugel.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board']),
   neu('feld', 'Mehr Erzadern und reichere Blöcke.', 'Upgrade-Leiste, Reiter Feld', ['tab:feld']),
   neu('dorf', 'Häuser lassen müde Krümel ausschlafen. Danach arbeiten sie länger.', 'Upgrade-Leiste, Reiter Dorf', ['tab:village', 'tab:bldg', 'world:village']),
+  { id: 'orte', kind: 'neu', title: 'Gebäude anklicken', text: 'Klick auf ein Gebäude oder die Statue: dort sind seine Upgrades.',
+    where: 'Im Dorf, oder Reiter Gebäude', targets: ['world:village', 'tab:bldg'], when: un('dorf') },
   neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste, Reiter Bauen', ['tab:bau']),
   neu('packs', 'Packs bringen Karten. Klick zum Öffnen!', 'Knopf „Packs“ oben', ['#btn-packs']),
   neu('monster', 'Monster stören die Krümel. Jäger-Krümel helfen.', 'Upgrade-Leiste, Reiter Kampf', ['tab:kampf', 'world:field']),

@@ -16,7 +16,7 @@ import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
-import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, ZONE_NOISE_SEED, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, oreAt, ZONE_NOISE_SEED, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
@@ -81,8 +81,9 @@ for (const w of Object.values(WORKERS)) if (w.fallback) {
   fallbackSheets[w.sheet + '_shiny'] = { sheet: w.fallback + '_shiny', tint: w.tint, scale: w.scale };
 }
 /** Was ein Krümel oben im Dorf macht, wenn er gerade nichts zu graben hat oder Pause macht. */
-type IdleAct = '' | 'stroll' | 'sit' | 'nap' | 'stand' | 'stretch' | 'look';
-const IDLE_ACTS: [IdleAct, number][] = [['stroll', 32], ['sit', 22], ['stand', 14], ['look', 10], ['stretch', 10], ['nap', 12]];
+type IdleAct = '' | 'stroll' | 'sit' | 'nap' | 'stand' | 'stretch' | 'look' | 'wave' | 'juggle' | 'snack' | 'dance' | 'kick';
+// nur Optik: was ein Krümel ohne Arbeit im Dorf macht (Gewichte)
+const IDLE_ACTS: [IdleAct, number][] = [['stroll', 30], ['sit', 18], ['stand', 10], ['look', 8], ['stretch', 8], ['nap', 10], ['wave', 5], ['juggle', 5], ['snack', 6], ['dance', 4], ['kick', 4]];
 export const KIND_NAME: Record<KKind, string> = {
   normal: 'Krümel', bohr: 'Bohrer', saeger: 'Säger', spreng: 'Sprenger', magier: 'Blitzer', hammer: 'Hammer', maulwurf: 'Maulwurf',
   fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
@@ -144,6 +145,7 @@ export interface Krumel {
   boing?: number;                             // Trampolin-Schwung nach oben (Restzeit s)
   // nur Darstellung (render): Füße auf dem Boden, Lande-Stauchen, Schritt-Staub
   gv?: number; sq?: number; wasG?: boolean; stepN?: number;
+  wing?: number; tilt?: number;              // nur Optik: Flatter-Flügel (0 = eingeklappt, 1 = offen), Schräglage im Flug
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag';
 type HudTarget = 'ore' | 'shard' | 'store';
@@ -1217,7 +1219,7 @@ export class Game {
       for (const [a, w] of IDLE_ACTS) if ((r -= w) < 0) { act = a; break; }
       if (act === k.idle && act !== 'stroll') act = 'stroll';
       k.idle = act;
-      k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : 1.5 + rnd() * 3;
+      k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : act === 'juggle' || act === 'snack' || act === 'dance' ? 2.5 + rnd() * 3 : 1.5 + rnd() * 3;
       if (act === 'stroll') k.idleX = this.villageSpot();
       if (act === 'stretch') this.voice(k, 'yawn');
       if (act === 'look' && k.kind === 'glieder') { k.stare = k.idleT; if (rnd() < 0.4) this.float(k.x, k.y - 26, '...', FC.talk, 6); }
@@ -1233,6 +1235,7 @@ export class Game {
     k.x += k.vx * dt;
     if (k.idle === 'nap' && rnd() < dt * 0.9) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
     if (k.idle === 'sit' && rnd() < dt * 0.08) this.float(k.x + 3, k.y - 12, '♪', FC.talk, 5);
+    if (k.idle === 'dance' && rnd() < dt * 0.5) this.float(k.x + (rnd() - 0.5) * 8, k.y - 12, '♪', FC.talk, 5);
   }
 
   walk(k: Krumel, gx: number, gy: number, speed: number, dt: number) {
@@ -1313,17 +1316,63 @@ export class Game {
     return f.y(c) === f.rows - 1 || !f.isOpen(c + f.cols) ? bottom : NaN;
   }
 
-  /** Nur fürs Zeichnen: wo das Kletterseil eines schwebenden Krümels oben hängt (Decke über ihm), NaN = keins (Leiter da). */
-  private ropeTop(k: Krumel): number {
+  /**
+   * Nur fürs Zeichnen: wie hält sich ein Krümel, der nicht auf festem Boden steht?
+   * 'rope' = im Seil-Schacht durchs Erdreich (dort hängt ein echtes Seil), 'ladder' = an einer gebauten Leiter,
+   * 'wall' = senkrecht an einer Felswand entlang, 'fly' = frei in der Luft (kleine Flatter-Flügel), '' = steht.
+   */
+  private airState(k: Krumel, floorY: number): '' | 'rope' | 'ladder' | 'wall' | 'fly' {
+    if (k.kind === 'geist' || floorY === floorY) return '';
     const f = this.field;
+    if (k.y < 0) {
+      if (k.y <= GROUND_Y - 2) return '';
+      const col = Math.floor((k.x - f.left) / BLOCK);
+      return f.ropeCols.includes(col) && Math.abs(k.x - (f.left + col * BLOCK + BLOCK / 2)) < 3 ? 'rope' : '';
+    }
     const c = f.indexAt(k.x, k.y);
-    if (c < 0 || !f.isOpen(c) || f.build[c]) return NaN;
-    let y = f.y(c);
-    const x = f.x(c);
-    while (y > 0 && f.isOpen(f.at(x, y - 1))) y--;
-    return y * BLOCK;
+    if (c < 0 || !f.isOpen(c)) return '';
+    if (f.build[c] === LADDER) return 'ladder';
+    const steep = Math.abs(k.vy) > Math.abs(k.vx) * 1.2 && Math.abs(k.vy) > 5;
+    if (steep && this.wallSide(k)) return 'wall';
+    return 'fly';
   }
 
+  /** Nur fürs Zeichnen: Fels direkt links (-1) oder rechts (1) neben dem Krümel, 0 = beidseits frei. */
+  private wallSide(k: Krumel): number {
+    const f = this.field;
+    const c = f.indexAt(k.x, k.y);
+    if (c < 0) return 0;
+    const x = f.x(c), y = f.y(c), cx = f.left + x * BLOCK + BLOCK / 2;
+    const solidAt = (nx: number) => nx < 0 || nx >= f.cols || !f.isOpen(f.at(nx, y));
+    const l = solidAt(x - 1), r = solidAt(x + 1);
+    if (l && r) return k.x < cx ? -1 : 1;
+    return l ? -1 : r ? 1 : 0;
+  }
+
+  /** Kleine Flatter-Flügel hinter dem Körper: schlagen schnell beim Steigen und Fliegen, gleiten beim Sinken. */
+  private drawWings(ctx: CanvasRenderingContext2D, k: Krumel, dy: number, fh: number, fw: number, t: number) {
+    if (!hasAnim('kwings', 'flap')) return;
+    const w = k.wing ?? 0;
+    const sc = clamp(fw / 16, 0.8, 1.6);
+    const glide = k.vy > 10 && !k.mining;
+    const sy = dy - fh * 0.12 - 3 * sc;
+    ctx.save();
+    ctx.translate(k.x, sy + 3 * sc);
+    ctx.scale(sc * (0.4 + 0.6 * w), sc * w);   // klappt beim Landen zusammen
+    // steigt der Krümel, schlägt er schneller
+    const speed = glide ? 1 : 1 + clamp(-k.vy / 60, 0, 0.8);
+    drawSprite(ctx, 'kwings', glide ? 'glide' : 'flap', t * speed + k.phase, 0, -3, { smooth: true, alpha: 0.55 + 0.45 * w });
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Nur Optik: wie weit das Seil an der Höhe des Krümels gerade ausschlägt (Krümel schwingt mit). */
+  private ropeOffset(k: Krumel): number {
+    const f = this.field, col = Math.floor((k.x - f.left) / BLOCK), sw = this.ropeSw.get(col);
+    return sw ? sw.a * ((k.y - GROUND_Y) / -GROUND_Y) : 0;
+  }
+  /** Nur Optik: Pendel-Zustand je Kletterseil (Ausschlag a, Geschwindigkeit v). */
+  private ropeSw = new Map<number, { a: number; v: number; t: number }>();
   hitter: Krumel | null = null;
   /** Nur ein paar Krümel nahe der Bildmitte machen Geräusche, sonst wird es zu wuselig. */
   private voiced = new Set<Krumel>();
@@ -2807,7 +2856,7 @@ export class Game {
       const sp = (n: string) => !!sh?.animations[n];
       const special = k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
-        : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : sp('cheer') ? 'cheer' : '')
+        : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
         : k.mining && k.kind === 'trommler' && sp('drum') ? 'drum'
         : k.mining && k.kind === 'frost' && k.vari === 0 && sp('cast') ? 'cast'
         : k.cast && k.cast > 0 && sp('cast') ? 'cast'
@@ -2821,15 +2870,17 @@ export class Game {
       // Dorf-Leben und Klettern (eigene Animationen, wenn der Grafik-Thread sie liefert)
       const pick = (...n: string[]) => n.find(sp) ?? 'idle';
       const idleAnim = k.target < 0 && !moving && k.stare <= 0 && k.idle && k.idle !== 'stroll'
-        ? (k.idle === 'sit' ? pick('sit', 'rest') : k.idle === 'nap' ? pick('sleep', 'rest') : k.idle === 'stretch' ? pick('stretch', 'tired', 'cheer') : k.idle === 'look' ? pick('look') : pick('idle'))
+        ? (k.idle === 'sit' ? pick('sit', 'rest') : k.idle === 'nap' ? pick('sleep', 'rest') : k.idle === 'stretch' ? pick('stretch', 'tired', 'cheer') : k.idle === 'look' ? pick('look') : k.idle === 'wave' || k.idle === 'juggle' || k.idle === 'snack' || k.idle === 'dance' || k.idle === 'kick' ? pick(k.idle, 'idle') : pick('idle'))
         : '';
       const floorUnderK = k.kind === 'geist' ? NaN : this.floorUnder(k);
-      // am Seil hängend (nicht auf dem Boden, unter Tage) wird immer geklettert, auch schräg; sonst nur beim Steigen
-      const onRope = k.kind !== 'geist' && k.y > 2 && floorUnderK !== floorUnderK && this.ropeTop(k) === this.ropeTop(k);
-      // am Seil: Hand über Hand hoch (rope), sonst ruhig mit beiden Händen hängen (rope_idle); an Wänden: climb
-      const climbAnim = onRope && !k.mining && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
-        : (k.climbing || onRope) && moving && !k.mining ? (sp('climb') ? 'climb' : 'hop') : '';
-      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
+      const air = this.airState(k, floorUnderK);
+      // unter Tage ohne Boden: an einer Wand oder Leiter wird geklettert, sonst flattert der Krümel mit kleinen Flügeln.
+      // Im Seil-Schacht durchs Erdreich (nur dort hängen echte Seile) Hand über Hand am Seil.
+      const climbAnim = k.mining ? ''
+        : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
+        : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
+        : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
+      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
       const floorY = floorUnderK;
@@ -2846,7 +2897,9 @@ export class Game {
         // Biss: zum Block hin stoßen statt in die Luft zu hüpfen
         if (grounded && k.sx !== 0) { lungeX = -k.sx * Math.min(1, k.bite / 0.14) * 3; hopY = -Math.min(1, k.bite / 0.14) * 1.2; }
         else hopY = -k.bite * 12;
-      } else hopY = grounded ? (moving ? -Math.abs(Math.sin(k.hop * Math.PI)) * 1.4 : 0) : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
+      } else hopY = grounded ? (moving ? -Math.abs(Math.sin(k.hop * Math.PI)) * 1.4 : 0)
+        : air === 'fly' ? Math.sin(t * 5 + k.phase * 3) * (moving ? 0.8 : 1.4) // schwebt sanft auf und ab
+        : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
       if (grounded) {
         // kleiner Schatten unter den Füßen, Staubwölkchen bei jedem Schritt
         ctx.fillStyle = 'rgba(4,1,10,0.34)';
@@ -2857,18 +2910,13 @@ export class Game {
         if (moving && !k.mining && stepN !== k.stepN && this.zoom > 1.5 && this.parts.length < FX.cap * 0.6)
           this.parts.push({ k: 'smoke', x: k.x - Math.sign(k.vx) * 3, y: floorY - 1, vx: -Math.sign(k.vx) * 7, vy: -5, life: 0.32, max: 0.32, color: 'rgba(214,196,176,', size: 1.5, grav: 0 });
         k.stepN = stepN;
-      } else if (k.kind !== 'geist' && k.y > 2) {
-        // in der Luft ohne Leiter: der Krümel hängt an einem Kletterseil von der Decke
-        const top = this.ropeTop(k);
-        if (top === top) {
-          const rx = climbAnim.startsWith('rope') ? k.x : k.x - 0.5; // eigene Seil-Sprites haben das Seil genau in der Mitte
-          ctx.fillStyle = 'rgba(150,112,78,0.75)';
-          ctx.fillRect(rx, top, 1, Math.max(0, k.y - 6 - top));
-          ctx.fillStyle = 'rgba(214,180,130,0.6)';
-          for (let ry = Math.ceil(top / 4) * 4; ry < k.y - 6; ry += 4) ctx.fillRect(rx, ry, 1, 1);
-        }
       }
       const sheet = ws.sheet;
+      const wantWing = air === 'fly' ? 1 : 0;
+      k.wing = k.wing === undefined ? wantWing : k.wing + (wantWing - k.wing) * Math.min(1, rdt * (wantWing ? 10 : 6));
+      // Schräglage im Flug: lehnt sich in die Flugrichtung, weich nachgezogen
+      const wantTilt = air === 'fly' && moving ? clamp(k.vx / 140, -0.22, 0.22) : 0;
+      k.tilt = (k.tilt ?? 0) + (wantTilt - (k.tilt ?? 0)) * Math.min(1, rdt * 6);
       // Varianten (mine_2, walk_3 ...): pro Krümel und Aufgabe verschieden
       let va = anim;
       if (sh) {
@@ -2876,15 +2924,18 @@ export class Game {
         va = opts[(k.vari + (k.lastCell >>> 0)) % opts.length];
       }
       // climb ist an der rechten Wand gezeichnet: je nach Krümel mal links, mal rechts klettern
-      const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : climbAnim === 'climb' ? k.phase % 2 > 1 : climbAnim.startsWith('rope') ? false : flip;
+      const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : climbAnim === 'climb' ? (air === 'wall' ? this.wallSide(k) < 0 : k.phase % 2 > 1) : climbAnim.startsWith('rope') ? false : flip;
       const alpha = k.kind === 'geist' ? 0.55 + 0.2 * Math.sin(t * 3 + k.phase) : undefined;
       // Gem-Skin: jede Art hat echte Skin-Sprites (Farbe + Hut, Sheet <art>_skin_<id>, bei anderen Arten erst bei Bedarf geladen); fehlt eins, wird eingefärbt
       const skinSheet = !k.shiny && sheet.startsWith('krumel') && this.s.look.skin !== 'none' ? sheet + '_skin_' + this.s.look.skin : '';
       const name = skinSheet && ensureSheet(skinSheet) ? skinSheet : k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
       const fh = (sh?.frameH ?? 16) * ws.scale;
-      const wob = climbAnim && !sp('climb') ? Math.sin(k.hop * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
+      const wob = air === 'rope' ? this.ropeOffset(k) : climbAnim && climbAnim !== 'hover' && climbAnim !== 'idle' && !sp('climb') ? Math.sin(k.hop * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
       const dy = k.y + hopY + gv + 4 - fh / 2;
       const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
+      const tilted = Math.abs(k.tilt ?? 0) > 0.01;
+      if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
+      if (k.wing && k.wing > 0.05) this.drawWings(ctx, k, dy, fh, (sh?.frameW ?? 16) * ws.scale * ws.sx, t);
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
         ctx.translate(0, gv);
@@ -2898,6 +2949,7 @@ export class Game {
         drawSprite(ctx, name, va, t + k.phase, 0, -fh / 2, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
+      if (tilted) ctx.restore();
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
@@ -3608,7 +3660,16 @@ export class Game {
     // Seil (leicht schwingend), unten hängt es in die erste Reihe, wenn dort schon gegraben ist
     const open0 = !f.isAlive(f.at(c, 0));
     const bot = open0 ? BLOCK - 3 : -1;
-    const sway = Math.sin(t * 1.3 + c) * 0.8;
+    // Seil mit etwas Physik: ein gedämpftes Pendel, das kletternde Krümel anstoßen (nur Optik)
+    let sw = this.ropeSw.get(c);
+    if (!sw) { sw = { a: 0, v: 0, t }; this.ropeSw.set(c, sw); }
+    const dt = clamp(t - sw.t, 0, 0.05);
+    sw.t = t;
+    let load = 0;
+    for (const k of this.krumel) if (k.y < 0 && k.y > GROUND_Y && Math.abs(k.x - x) < 3) { load++; sw.v += (k.vy !== 0 ? Math.sign(Math.sin(k.hop * Math.PI)) : 0) * dt * 6; }
+    sw.v += (-sw.a * (load ? 9 : 5) - sw.v * (load ? 2.2 : 0.9)) * dt + (Math.sin(t * 0.7 + c * 1.7) * 0.15) * dt; // Feder + Dämpfung + leiser Luftzug
+    sw.a = clamp(sw.a + sw.v * dt * 6, -1.6, 1.6);
+    const sway = sw.a;
     if (hasAnim('rope', 'rope')) {
       for (let y = GROUND_Y - 8; y < bot; y += 16) drawSprite(ctx, 'rope', 'rope', t, x + sway * ((y - GROUND_Y) / -GROUND_Y), y + 8);
     } else {

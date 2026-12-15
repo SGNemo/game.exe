@@ -222,7 +222,10 @@ export class Surface {
       const x = home + (pos - 0.5) * range;
       if (x < x0 - 30 || x > x1 + 30) continue;
       const a = Math.min(1, this.level - i);
-      drawSprite(ctx, 'surface_animal', `${name}_${walking ? 'walk' : 'idle'}`, t + i * 0.37, Math.round(x), -fh / 2, { flip: left, alpha: a });
+      // stehend: mal grasen, mal ein kleiner Hopser (nur Optik)
+      const rest = walking ? 'walk' : h1(i * 13 + Math.floor(t / 4)) < 0.45 ? 'graze' : h1(i * 17 + Math.floor(t / 4)) < 0.25 && t % 4 < 1 ? 'hop' : 'idle';
+      const an = hasAnim('surface_animal', `${name}_${rest}`) ? `${name}_${rest}` : `${name}_${walking ? 'walk' : 'idle'}`;
+      drawSprite(ctx, 'surface_animal', an, t + i * 0.37, Math.round(x), -fh / 2, { flip: left, alpha: a });
       if (name === 'glimmerschnecke' && this.night() > 0.3) glow(ctx, x, -8, 8, '78,224,208', 0.25 * this.night());
     }
   }
