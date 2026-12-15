@@ -58,7 +58,9 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 
 - Erledigt Runde 4: Bot mit 10 Spielweisen, Kugel-Quelle, Tipp bei Stillstand, Spielfortschritt in %. Erster Bericht: `tools/bot-report.md`.
 - Befund Runde 4: kluge Spieler schaffen den Kernbruch schon nach ca. 1 h (Ziel 4–5 h): 0 bis 100 m in 15 Min, dann Wand bei 120–140 m. Faule Spieler hängen bei ca. 135 m fest. Karten und Fundstücke sind nach wenigen Stunden voll (zu viele Gratis-Packs).
-- Als Nächstes (Wunsch der Person): Tempo bremsen besonders Early, Blöcke stärker, starke Upgrades steiler im Preis, Plinko langsamer aber wirkungsvoller, Abstand fleißig/faul verkleinern.
+- Runde 5/6 erledigt: Zonen tiefer, Meter doppelt so lang, Krümel früh öfter müde, starke Upgrades steiler, Schwarm-Geist mit Wurzel der Krümel-Zahl, Ultra ×1,5, Fundstücke seltener, Glücksautomat ohne Pack-Flut, Härte je Zone sanfter (1,14–1,24 pro Meter), über der Tiefen-Grenze teuer aber immer kaufbar.
+- Messung Runde 6 (Bot, 1 Saat): erster Kernbruch Dauerspieler 2,9–3,8 h, „oft“ (10 Min pro Stunde) 6 h, „pendler“ (30 Min alle 3 h) 9 h, „feierabend“ (45 Min pro Tag) noch nicht nach 17 h (132 m). 50 % nach ca. 7–9 h, 75 % nach ca. 14 h.
+- Offen: Erz-Explosion ab ca. 40 m (in 2 Min ×100, viele billige Stufen auf einmal); nach dem Kernbruch blieb im Bot eine Ebene bei 78 m stundenlang hängen (Blöcke nicht zu hart, Ursache noch unklar); Erfolge schon zu 80 % beim ersten Kernbruch.
 
 ## Später (Ideen, noch nicht eingeplant)
 
