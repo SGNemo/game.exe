@@ -3280,7 +3280,8 @@ export class Game {
     const thin = (cellsInView > 7000 ? 3 : cellsInView > 3000 ? 2 : 1) * (this.fxLean ? 2 : 1);
     // randlose Steine brauchen die Kanten zu offenen Gängen immer (außer bei sehr vielen Blöcken im Bild)
     const rimOn = this.zoom >= 1.2 || cellsInView <= 7000;
-    const seams = this.seams, seamB = seamless('block'), seamZ = seamless('zone_ore');
+    const seams = this.seams, seamB = seamless('block'), seamZ = seamless('zone_ore'), seamO = seamless('ore_rock');
+    let oreA: string | null = null;
     seams.begin(f.cols * f.rows);
     const odist = this.rockShade.get(f, this.shadeVer, t);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
@@ -3342,7 +3343,16 @@ export class Game {
       const bx = fl > 0 ? x + Math.sin(t * 85 + i) * fl * 1.3 : x, by = fl > 0 ? y + Math.cos(t * 67 + i) * fl * 0.7 : y;
       if (sp === 'rubble' || sp === 'crust') ZoneFx.drawBlock(ctx, sp, i, bx, by);
       else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
-      else if (!sp && hasAnim('zone_ore', anim)) {
+      else if (!sp && f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
+        // Runde 12: Erz sitzt im Gestein drumherum (Sheet ore_rock, `<erz>@<gestein>`); Fuge wie im Fels
+        const ra = sheets.ore_rock!.animations[oreA];
+        drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+        if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+        const sho = DEPTH_SHADE[odist[i]] ?? 0;
+        if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
+        const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
+        if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
+      } else if (!sp && hasAnim('zone_ore', anim)) {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
         const za = sheets.zone_ore?.animations[anim];
         drawSprite(ctx, seamZ, anim, t, bx, by, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
@@ -3858,6 +3868,19 @@ export class Game {
   }
 
   /** Sprite-Animation eines Blocks: Spezial, sonst Erz + Dichte (wenn die Grafik sie hat). */
+  /** Runde 12 (nur Optik): Erz-Bild passend zum Gestein drumherum, oder null (dann das alte Bild). */
+  private oreRockAnim(i: number, anim: string): string | null {
+    if (!hasSheet('ore_rock')) return null;
+    const f = this.field;
+    let host: string = f.rock(i);
+    if (host === 'magma' && f.depth0 + f.span >= 200) {
+      const dk = deepRock(f.rowDepth(f.y(i)));
+      if (dk && hasAnim('block', dk)) host = dk;
+    }
+    const a = `${anim}@${host}`;
+    return hasAnim('ore_rock', a) ? a : null;
+  }
+
   private blockAnim(i: number): string {
     const f = this.field;
     const sp = f.special[i];

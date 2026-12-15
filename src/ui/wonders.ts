@@ -1,11 +1,11 @@
 // Wunder-Galerie: alle Wunder im Hintergrund der Höhlen (data/wonders.ts). Erreichbar über das Erz-Album,
 // sobald das erste Wunder freigelegt ist. Fehlende stehen als Schatten mit der Tiefe, ab der sie vorkommen.
 import './curios.css';
-import { hasAnim, spriteCanvas } from '../assets';
+import { spriteCanvas } from '../assets';
 import { WONDERS, WONDER_SPEED, WONDER_SPEED_MAX, wonderGolds, wonderKinds, wonderSpeed } from '../data/wonders';
 import { pct } from '../format';
 import type { GameState } from '../state';
-import { wonderImage } from '../world/wonders';
+import { wonderAnim, wonderImage } from '../world/wonders';
 import { esc, openModal } from './modal';
 
 const SEEN_KEY = 'kb-wonders-seen';
@@ -28,7 +28,8 @@ export function galleryButton(s: GameState, onOpen: () => void): HTMLElement | n
 }
 
 function picture(id: string, gold: boolean, found: boolean): HTMLCanvasElement | null {
-  if (!gold && found && hasAnim('wonder', `wonder_${id}`)) return spriteCanvas('wonder', `wonder_${id}`, 1);
+  const anim = found ? wonderAnim(id, gold) : null;
+  if (anim) return spriteCanvas('wonder', anim, 1);
   const img = wonderImage(id, 0, gold);
   if (!img) return null;
   const c = document.createElement('canvas');
