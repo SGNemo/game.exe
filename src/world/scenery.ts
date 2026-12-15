@@ -109,11 +109,34 @@ export const CAVES: Biome[] = [
     themes: [
       { name: 'Kernglut', hang: ['stalactite'], floor: ['core_vent', 'core_crystal', 'lava_pool'], wall: ['gold_vein'] },
       { name: 'Herzkammer', hang: [], floor: ['core_crystal', 'core_crystal', 'core_vent'], wall: ['gold_vein'] },
+      { name: 'Glutnadeln', hang: ['stalactite'], floor: ['core_spire', 'ember_flower', 'core_vent', 'core_spire'], wall: ['gold_vein'] },
     ] },
   { rock: 'magma', name: 'Die Leere', id: 'leere', mid: 'leere', from: 300, tint: '150,100,255', tintA: 0.2, particle: 'glint', pColor: '200,170,255', amb: ['firefly', 'mist'], mood: [0.7, 0.45, 1.1],
     themes: [
       { name: 'Sternenstaub', hang: [], floor: ['void_shard', 'void_rift', 'star_shard'], wall: [] },
       { name: 'Stille', hang: [], floor: ['void_rift', 'void_shard'], wall: [] },
+      { name: 'Schwebende Quallen', hang: ['void_jelly'], floor: ['void_arch', 'void_shard', 'void_rift'], wall: [] },
+    ] },
+  // Runde 10 (Grafik): eigene Höhlen für die übrigen Kern-Schichten (Namen wie STRATA in data/endgame.ts)
+  { rock: 'magma', name: 'Sternenader', id: 'stern', mid: 'stern', from: 250, tint: '90,90,200', tintA: 0.2, particle: 'glint', pColor: '255,226,122', amb: ['firefly'], mood: [0.55, 0.3, 1.1],
+    themes: [
+      { name: 'Sternbilder', hang: ['star_lantern'], floor: ['star_geode', 'star_shard', 'star_geode'], wall: ['gold_vein'] },
+      { name: 'Goldadern', hang: ['star_lantern', 'stalactite'], floor: ['star_geode', 'gems_teal'], wall: ['gold_vein', 'gold_vein'] },
+    ] },
+  { rock: 'magma', name: 'Urfeuer', id: 'urfeuer', mid: 'urfeuer', from: 350, tint: '255,60,50', tintA: 0.24, particle: 'ember', pColor: '255,200,140', amb: ['ember', 'ember'], mood: [0.12, 0.05, 0.55],
+    themes: [
+      { name: 'Flammensäulen', hang: ['stalactite'], floor: ['fire_pillar', 'ember_flower', 'lava_pool'], wall: ['gold_vein'] },
+      { name: 'Glutwiese', hang: [], floor: ['ember_flower', 'ember_flower', 'fire_pillar', 'ember_vent'], wall: [] },
+    ] },
+  { rock: 'magma', name: 'Weltenherz', id: 'herz', mid: 'herz', from: 400, tint: '255,90,180', tintA: 0.2, particle: 'spore', pColor: '255,170,220', amb: ['firefly', 'mist'], mood: [0.35, 0.2, 0.75],
+    themes: [
+      { name: 'Herzschlag', hang: ['heart_vein'], floor: ['heart_beat', 'heart_root', 'heart_root'], wall: ['heart_vein'] },
+      { name: 'Adergeflecht', hang: ['heart_vein', 'heart_vein'], floor: ['heart_root', 'heart_beat'], wall: ['heart_vein'] },
+    ] },
+  { rock: 'magma', name: 'Jenseits', id: 'jenseits', mid: 'jenseits', from: 500, tint: '120,220,255', tintA: 0.18, particle: 'glint', pColor: '220,250,255', amb: ['firefly', 'mist'], mood: [0.8, 0.5, 1.2],
+    themes: [
+      { name: 'Prismen', hang: ['halo_ring'], floor: ['prism', 'prism', 'void_shard'], wall: [] },
+      { name: 'Lichtringe', hang: ['halo_ring', 'void_jelly'], floor: ['prism', 'void_arch'], wall: [] },
     ] },
 ];
 
@@ -167,6 +190,12 @@ export const SIDE_CAVES: Biome[] = [
       { name: 'Wohnstube', hang: ['root_lamp', 'roots_hang', 'root_lamp'], floor: ['rug', 'bookshelf', 'honey_pot', 'tea_kettle'], wall: ['round_window', 'round_door', 'lantern_wall'] },
       { name: 'Vorratskammer', hang: ['root_lamp', 'hammock'], floor: ['honey_pot', 'jar_shelf', 'clay_pot', 'candle'], wall: ['jar_shelf', 'round_window'] },
     ] },
+  // Runde 10: alte Maschinenhalle neben den Obsidian-Tiefen
+  { rock: 'obsidian', name: 'Uhrwerkhalle', id: 'uhr', mid: 'uhr', bg: 'obsidian', midAlt: 'obsidian', from: 0, tint: '230,170,80', tintA: 0.18, particle: 'dust', pColor: '255,220,150', amb: ['mist'], mood: [0.45, 0.25, 0.9],
+    themes: [
+      { name: 'Zahnradwerk', hang: ['pendulum', 'brass_lamp'], floor: ['gear_big', 'cog_pile', 'gear_small', 'steam_pipe'], wall: ['clock_face', 'gear_small'] },
+      { name: 'Uhrmacherstube', hang: ['brass_lamp', 'pendulum'], floor: ['cog_pile', 'steam_pipe', 'candle'], wall: ['cuckoo', 'clock_face'] },
+    ] },
 ];
 /** Alle Höhlen-Arten: erst die 12 nach Tiefe, dann die Seitenhöhlen. */
 export const ALL_CAVES: Biome[] = [...CAVES, ...SIDE_CAVES];
@@ -179,6 +208,12 @@ const MOOD: Record<string, [number, number, number]> = {
 };
 // Runde 9: Kern-Deko leuchtet
 const KERN_GLOW: Record<string, [string, number]> = { core_crystal: ['255,120,80', 11], core_vent: ['255,150,60', 12], void_rift: ['180,120,255', 13], void_shard: ['200,170,255', 9] };
+// Runde 10: Deko der neuen Kern-Höhlen und der Uhrwerkhalle leuchtet
+const DEEP_GLOW: Record<string, [string, number]> = {
+  core_spire: ['255,140,70', 8], ember_flower: ['255,90,60', 9], fire_pillar: ['255,160,80', 14], star_lantern: ['255,226,122', 12], star_geode: ['255,226,122', 9],
+  heart_beat: ['255,106,180', 13], heart_vein: ['255,106,180', 7], heart_root: ['255,140,200', 8], prism: ['200,240,255', 11], halo_ring: ['220,250,255', 12],
+  void_jelly: ['200,170,255', 11], brass_lamp: ['255,201,103', 13],
+};
 export function caveMood(b: Biome): [number, number, number] { return b.mood ?? MOOD[b.id] ?? [0.1, 0, 1]; }
 
 /** Die 6 Zonen: jeweils die erste Höhlen-Art ihres Gesteins (Namen wie ZONES in data/zones.ts). */
@@ -193,12 +228,26 @@ const LATE_FROM = 130, LATE_STEP = 40;
 /** Index der Magmakammer (danach Aschefeld); Runde 9: dahinter die Kern-Schichten Glutmantel und Leere. */
 export const LATE_CAVE = CAVES.findIndex(c => c.id === 'magma');
 const KERN_CAVE = CAVES.findIndex(c => c.id === 'kern');
-/** Runde 9: ab 200 m Glutmantel, ab 300 m wechseln Leere und Glutmantel alle 50 m (Leere zuerst). */
-const KERN_FROM = 200, VOID_FROM = 300, VOID_STEP = 50;
+/** Runde 9/10: ab 200 m die Kern-Schichten (Glutmantel, Sternenader, Leere, Urfeuer, Weltenherz, Jenseits). */
+const KERN_FROM = 200, VOID_STEP = 50;
+/** Runde 10: Höhle je Kern-Schicht (tiefste zuerst). */
+const DEEP_CAVES: [number, string][] = [[500, 'jenseits'], [400, 'herz'], [350, 'urfeuer'], [300, 'leere'], [250, 'stern'], [200, 'kern']];
+const CAVE_ID: Record<string, number> = Object.fromEntries(CAVES.map((c, i) => [c.id, i]));
+/** Runde 10: eigenes Gestein je Kern-Schicht (Block-Animation `deep_<id>`, nur Optik; null über 200 m). */
+export function deepRock(depth: number): string | null {
+  for (const [d, id] of DEEP_CAVES) if (depth >= d) return 'deep_' + (id === 'kern' ? 'kern' : id);
+  return null;
+}
 /** Höhlen-Art einer Tiefe. Wächst mit der Tiefe; unten wechseln sich je zwei ab. */
 export function caveIndex(depth: number): number {
-  if (depth >= VOID_FROM) return KERN_CAVE + 1 - (Math.floor((depth - VOID_FROM) / VOID_STEP) & 1);
-  if (depth >= KERN_FROM) return KERN_CAVE;
+  if (depth >= KERN_FROM) {
+    // Runde 10: jede Kern-Schicht hat ihre Höhle; im Jenseits zeigt sich alle 50 m wieder die Leere
+    for (const [d, id] of DEEP_CAVES) if (depth >= d) {
+      if (id === 'jenseits' && Math.floor((depth - d) / VOID_STEP) & 1) return CAVE_ID.leere;
+      return CAVE_ID[id];
+    }
+    return KERN_CAVE;
+  }
   if (depth >= LATE_FROM) return LATE_CAVE + (Math.floor((depth - LATE_FROM) / LATE_STEP) & 1);
   let i = 0;
   while (i + 1 < CAVES.length && depth >= CAVES[i + 1].from) i++;
@@ -213,6 +262,7 @@ const GLOW: Record<string, [string, number]> = {
   crystal_cluster: ['170,140,255', 11], glowworms: ['196,255,248', 10], gold_vein: ['255,208,77', 9], coin_pile: ['255,208,77', 10], chest_old: ['255,190,80', 9], idol: ['255,208,77', 8], clover_glow: ['120,255,140', 10], geode: ['200,120,255', 10],
   lava_pool: ['255,120,40', 16], ember_vent: ['255,150,60', 12], purple_vent: ['200,90,255', 12], obsidian_shard: ['180,90,255', 7],
   ...KERN_GLOW,
+  ...DEEP_GLOW,
   giant_shroom: ['255,110,210', 12], lily: ['120,255,220', 9], star_shard: ['200,170,255', 13], icicle: ['150,220,255', 8], ice_block: ['150,220,255', 9], ash_pile: ['255,130,60', 7],
 };
 

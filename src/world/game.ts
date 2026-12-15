@@ -39,7 +39,7 @@ import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
 import { Expedition } from './expedition';
-import { Scenery } from './scenery';
+import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
 import { Surface } from './surface';
 import { Ambience } from './ambience';
@@ -3055,6 +3055,7 @@ export class Game {
     ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
     this.surface.renderGround(ctx, x0, x1);
+    this.surface.renderAnimals(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
@@ -3216,6 +3217,11 @@ export class Game {
     const sp = f.special[i];
     if (sp && sp !== 'cage' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
+    // Runde 10: ab 200 m hat jede Kern-Schicht ihr eigenes Gestein (nur Optik, bleibt Magma)
+    if (!sp && ore === 'magma' && f.depth0 + f.span >= 200) {
+      const dk = deepRock(f.rowDepth(f.y(i)));
+      if (dk && hasAnim('block', dk)) return dk;
+    }
     const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
     if (hasAnim('zone_ore', da)) return da;
     return hasAnim('block', da) ? da : ore;
