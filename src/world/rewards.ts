@@ -1,7 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
-import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import {
   addXp, blockXp, krumelLevel, krumelLvlMult, krumelXpFor, levelPacks, POWER_BY_ID, POWERS, powerValue, RANKS, rankOf,
   SPECIAL_XP, xpNeed, type PowerKind,
@@ -20,6 +20,7 @@ interface Power { kind: PowerKind; x: number; y: number; life: number; max: numb
 interface Active { t: number; max: number; value: number; mega: boolean }
 interface KData { xp: number; lvl: number; slot: number; team: number }
 interface Heart { x: number; y: number; life: number }
+interface Burst { x: number; y: number; t: number; sheet: string; anim: string; scale: number; dur: number }
 export interface Toast { text: string; sub: string; color: string; icon?: string }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
@@ -39,6 +40,7 @@ export class Rewards {
   powers: Power[] = [];
   active = new Map<PowerKind, Active>();
   hearts: Heart[] = [];
+  bursts: Burst[] = [];
   /** Bildschirm-Ziel der XP-Kugeln (Mitte der XP-Leiste), setzt main.ts */
   hudXp = { x: 40, y: 100 };
   /** kurz aufleuchten, wenn XP ankommt (für die HUD-Leiste) */
@@ -107,6 +109,7 @@ export class Rewards {
       const rank = RANKS[r];
       g.float(k.x, k.y - 18, `${rank.name.toUpperCase()}!`, rank.color, 9);
       g.ring(k.x, k.y, rank.color, 26);
+      this.burst(k.x, k.y - 4, 'fx_levelup', 'burst', 0.6);
       g.sparkle(k.x, k.y, 24);
       if (g.onScreen(k.x, k.y)) sfx('holo', 1.1);
       if (r >= 2) this.toast({ text: `Ein Krümel ist ${rank.name}!`, sub: `Level ${lvl} · +${Math.round((krumelLvlMult(lvl) - 1) * 100)} % Schaden`, color: rank.color, icon: rank.anim });
@@ -115,6 +118,12 @@ export class Rewards {
       g.sparkle(k.x, k.y, 8);
       if (g.onScreen(k.x, k.y)) wsfx('pip', 1.6);
     }
+  }
+
+  /** Einmal abgespielte Effekt-Animation (Level-Up-Stern, Powerup-Platzen) */
+  burst(x: number, y: number, sheet: string, anim: string, scale = 1) {
+    if (!hasAnim(sheet, anim) || this.bursts.length > 40) return;
+    this.bursts.push({ x, y, t: 0, sheet, anim, scale, dur: 0.7 });
   }
 
   // ---------------- Abbau ----------------
@@ -177,6 +186,7 @@ export class Rewards {
     g.banner = { text: `LEVEL ${lvl}!`, sub: `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'} · nächstes Level bei ${fmt(xpNeed(lvl))} XP`, life: 3.2, color: '#7aff9a' };
     const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH / 2);
     g.confetti(cx, cy, 90);
+    this.burst(cx, cy, 'fx_levelup', 'burst', 3 / Math.max(0.5, g.zoom));
     g.shake = Math.max(g.shake, 5);
     for (const k of g.krumel) if (k.mode !== 'sleep' && rnd() < 0.6) k.party = 1.5 + rnd();
     sfx('legendary', 1.1);
@@ -197,7 +207,7 @@ export class Rewards {
     for (let n = 0; n < 20 && ex.length && !ok; n++) {
       const i = ex[Math.floor(rnd() * ex.length)];
       for (const j of f.neighbors(i)) {
-        if (f.isAlive(j)) continue;
+        if (!f.isOpen(j)) continue;
         [x, y] = f.center(j);
         ok = true;
         break;
@@ -225,6 +235,7 @@ export class Rewards {
       a.mega ||= p.mega;
     } else this.active.set(p.kind, { t: dur, max: dur, value, mega: p.mega });
     g.ring(p.x, p.y, def.color, p.mega ? 44 : 28);
+    this.burst(p.x, p.y, 'powerup', 'pop', p.mega ? 2 : 1.4);
     g.ring(p.x, p.y, '#ffffff', p.mega ? 24 : 14);
     g.sparkle(p.x, p.y, p.mega ? 40 : 18);
     g.float(p.x, p.y - 14, (p.mega ? 'MEGA-' : '') + def.name.toUpperCase() + '!', def.color, p.mega ? 10 : 8);
@@ -307,6 +318,8 @@ export class Rewards {
         }
       }
     }
+    for (const b of this.bursts) b.t += dt;
+    this.bursts = this.bursts.filter(b => b.t < b.dur);
     for (const h of this.hearts) { h.life -= dt; h.y -= dt * 10; }
     this.hearts = this.hearts.filter(h => h.life > 0);
 
@@ -380,6 +393,7 @@ export class Rewards {
       if (sp && LOOT_ICON[sp]) {
         const bob = Math.sin(ph) * 1.5;
         glow(ctx, x, y, 14 + 3 * Math.sin(ph * 1.3), LOOT_RGB[sp], 0.35);
+        if (hasAnim('loot_glint', 'glint')) drawSprite(ctx, 'loot_glint', 'glint', t + (i % 7) * 0.13, x, y);
         if (hasAnim('loot', LOOT_ICON[sp])) drawSprite(ctx, 'loot', LOOT_ICON[sp], t, x, y - 12 + bob, { smooth: true });
         else this.drawLootIcon(ctx, LOOT_ICON[sp], x, y - 12 + bob);
       } else if (vein && f.density[i] >= 1) {
@@ -459,6 +473,11 @@ export class Rewards {
         ctx.fillStyle = '#3ad86a';
         ctx.fillRect(o.x - 0.5, o.y - 0.5, 1, 1);
       }
+    }
+    // Effekt-Animationen
+    for (const b of this.bursts) {
+      const n = sheets[b.sheet]?.animations[b.anim]?.frames.length || 1;
+      drawSprite(ctx, b.sheet, b.anim, 0, b.x, b.y, { frame: Math.min(n - 1, Math.floor((b.t / b.dur) * n)), scale: b.scale, smooth: true });
     }
     // Teamwork-Herzchen
     for (const h of this.hearts) {

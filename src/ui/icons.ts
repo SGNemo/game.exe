@@ -7,7 +7,7 @@ import type { UpgradeDef } from '../data/upgrades';
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
   | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot'
-  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof';
+  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -29,7 +29,7 @@ const BY_ID: Record<string, IconKind> = {
   bins: 'bin', edge: 'bin', hotbin: 'bin', shardbin: 'bin', jackpot: 'bin',
   packcost: 'pack', bigpack: 'pack', cardshop: 'pack',
   night: 'offline', dreams: 'offline',
-  teamgeist: 'krumel', lehrmeister: 'krumel', wissbegier: 'luck', puoft: 'luck', pudauer: 'speed', pustark: 'damage', pumega: 'luck',
+  teamgeist: 'krumel', lehrmeister: 'xp', wissbegier: 'xp', puoft: 'powerup', pudauer: 'powerup', pustark: 'powerup', pumega: 'powerup',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot',
   jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
   friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
@@ -37,7 +37,7 @@ const BY_ID: Record<string, IconKind> = {
 };
 const BY_GROUP: Record<string, IconKind> = {
   'Krümel': 'krumel', Dorf: 'building', 'Spezial-Krümel': 'special', Klicken: 'click', Feld: 'block',
-  Bauen: 'wood', Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'friedhof', Powerups: 'luck',
+  Bauen: 'wood', Nagelbrett: 'peg', Packs: 'pack', Offline: 'offline', 'Glücksspiel': 'gamble', Monster: 'monster', Friedhof: 'friedhof', Powerups: 'powerup',
 };
 /** Ganz eigene Sprites für einzelne Upgrades (Gebäude, Nagel-Sorten). */
 const SPRITE_ID: Record<string, [string, string]> = {
@@ -53,7 +53,7 @@ const SPRITE_KIND: Partial<Record<IconKind, [string, string]>> = {
   krumel: ['krumel', 'idle'], sleep: ['zzz', 'float'], crit: ['slot_symbols', 'star'], luck: ['slot_symbols', 'clover'],
   house: ['env', 'house_a'], building: ['env', 'tavern'], ore: ['ore', 'gold'], block: ['block', 'gold_rich'],
   special: ['krumel_bohrer', 'idle'], light: ['torch', 'burn'], drop: ['slot_symbols', 'ball'], peg: ['peg', 'lit'],
-  ball: ['slot_symbols', 'ball'], pack: ['pack', 'closed'], gamble: ['slot_symbols', 'seven'], slot: ['slot_symbols', 'seven'],
+  ball: ['slot_symbols', 'ball'], pack: ['pack', 'closed'], gamble: ['slot_symbols', 'seven'], slot: ['slot_symbols', 'seven'], xp: ['xp', 'orb'], powerup: ['powerup', 'xp'],
 };
 
 // 8x8-Pixelkarten für Arten ohne passendes Sprite
