@@ -62,3 +62,35 @@ nach `preview/index.html`.
 
 Arbeiter-Arten mit Seltenheit und Fähigkeit stehen in `sprites.json` unter `workers`.
 Alle Krümel schauen nach rechts; für Laufen nach links horizontal spiegeln.
+
+## Iterationsrunde 2 (`tools/sprites_round2.py`)
+
+| Datei | Frame | Animationen / Varianten |
+|---|---|---|
+| krumel_riese (+_shiny) | 24×24 | Standard-Set (idle, walk, hop, mine, cheer, fall, sleep, look, tired, rest, climb, sit, stretch) + mine_2; Grubenhelm, Holzhammer über Kopf |
+| krumel_flitzer (+_shiny) | 16×16 | Standard-Set + run (Staubwölkchen, Stirnband) |
+| krumel_knirps (+_shiny) | 16×16 | Standard-Set + tease (Zunge raus); Körper ca. 8×7 px |
+| krumel_dicker (+_shiny) | 20×16 | Standard-Set + belly; mine = Sprung + Bauchplatscher |
+| krumel_glieder (+_shiny) | 16×28 | Standard-Set + stare; dünne, zu lange Arme/Beine, menschliche Augen |
+| alle alten krumel*-Sheets | 16×16 | zusätzlich climb (4 Frames, an der **rechten** Wand, für links spiegeln), sit (6), stretch (6) |
+| rope / rope_top | 3×16 / 8×8 | rope (senkrecht kachelbar) / top (Haken) |
+| hero | 16×16 | koenig_, hexe_, ritter_, drache_ je walk, idle, sit, sleep, wave (goldene Aura) |
+| house_parts | 32×16 | house_base_X, house_mid_X, house_roof_X (+ _dark) für Stile a–f (a/b Putz, c Ziegel-Laden, d Fachwerk, e Pilzhaus, f Steinhaus). Stapeln: base unten, beliebig viele mid, roof oben |
+| house_deco | 16×16 | deco_flowerbox, deco_laundry, deco_sign, deco_cat (Schwanz wackelt), lock_sign, deco_antenna, deco_birdhouse, deco_lantern, deco_pumpkin, deco_mailbox, deco_ivy |
+| env (Runde 2) | 32×32 | build_scaffold (Baugerüst mit Plane) |
+| biome_bg | 64×64 | bg_dirt/loam/stone/hardstone/obsidian_1/_2, bg_magma_1/_2 (4 Frames Lavafall); deckend, in beide Richtungen kachelbar |
+| cave_deco (Runde 2) | 16×16 | worm, roots_hang, clay_pot, fossil_fish, stalagmite, geode, crystal_cluster, obsidian_shard, purple_vent, mushroom_glow, bones_pile, moss_patch; animiert drip, lava_pool, ember_vent |
+| ball_dropper | 32×32 | idle (Lampe blinkt), drop (Kugel fällt unten raus, Ausgang bei x=15, y=31) |
+| fx_shockwave | 48×48 | wave (5 Frames) |
+| relic (Runde 2) | 16×16 | zahn, muenze, feder, kleeblatt, nagel, kompass, laterne, sanduhr, wuerfel, krone, herz, auge |
+| rarity_frame | 20×20 | common, uncommon, rare, epic, legendary (4 Frames Glanz); Relikt-Icon (16×16) bei Versatz 2,2 |
+| badge | 14×8 | Level-Plakette je Seltenheit (Zahl schreibt der Code) |
+| card_frame (Runde 2) | 40×56 | zusätzlich uncommon |
+| ui_icons | 12×12 | krumel, damage, speed, sleep, crit, luck, house, building, click, ore, field, block, special, light, store, drop, peg, ball, bin, pack, offline, gamble, slot, dazu power, aoe, capacity, depth, coin, auto, card, relic, climb, wood, sword, grave, core, time, magnet, xp, plinko, village, set, level, worker; jedes auch als `<name>_glow` |
+| ui_frame | 24×24 | 9-Slice (Rand 8): panel, panel_inset, button, button_hover, button_press, button_off, button_gold, tab, tab_on, tooltip, header |
+| ui_bar | 24×8 | 9-Slice (Rand 3): bar_bg, bar_fill, bar_gold, bar_pink, bar_green |
+| ui_small | 12×12 | check, cross, arrow_up, arrow_down, arrow_right, lock, plus, dot, star, new |
+| pack (Runde 2) | 32×44 | tearline (6 Frames, Riss mit Funken an der Oberkante), flap (abgerissene Lasche); beides auch _gold, _holo, _moon |
+| fx_burst | 48×48 | common, uncommon, rare, epic, legendary (je 6 Frames; mehr Strahlen und Funken je Seltenheit) |
+| confetti | 4×4 | pink, gold, teal, violet, moss, sky, white, clay (je 4 Frames Drehung) |
+| card_flip | 40×56 | flip (Rückseite dreht weg, Lichtkante) |

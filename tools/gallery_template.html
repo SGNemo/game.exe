@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krümelbruch: Grafik Runde 2</title>
+<style>
+:root{--bg:#160f26;--panel:#2c2245;--line:#120c1c;--text:#f6ecff;--muted:#bdb3d9;--acc:#3ff0dc;--gold:#ffd04d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.wrap{max-width:1200px;margin:0 auto;padding:24px}
+h1{color:var(--gold);font-size:28px;margin:0 0 6px;letter-spacing:1px}h2{color:var(--acc);font-size:20px;margin:0 0 4px}
+p{color:var(--muted);margin:0 0 14px}
+section{background:var(--panel);border:3px solid var(--line);box-shadow:inset 0 0 0 2px #4a3570;padding:18px;margin:18px 0}
+.grid{display:flex;flex-wrap:wrap;gap:14px}
+.cell{background:#1d1530;border:2px solid var(--line);padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:84px}
+.cell span{font-size:12px;color:var(--muted);text-align:center;max-width:170px;word-break:break-word}
+canvas{image-rendering:pixelated;display:block}
+.sheet{font-size:13px;color:var(--text);width:100%;margin:6px 0 2px}
+</style></head><body><div class="wrap">
+<h1>Krümelbruch: Grafik Runde 2</h1>
+<p>Alle neuen Sprites dieser Runde, animiert in Spielgröße. Alles liegt in assets/sprites, Namen in assets/sprites.json.</p>
+<div id="out"></div></div>
+<script>
+const MAN=/*MAN*/null, IMG=/*IMG*/null, GROUPS=/*GROUPS*/null;
+const imgs={};const anims=[];
+function load(n){if(!imgs[n]){imgs[n]=new Image();imgs[n].src=IMG[n]}return imgs[n]}
+function scaleFor(e){const m=Math.max(e.frameW,e.frameH);return m<=8?6:m<=28?4:m<=48?3:2}
+function cell(parent,sheet,anim,label){const e=MAN[sheet];const s=scaleFor(e);const c=document.createElement('canvas');c.width=e.frameW*s;c.height=e.frameH*s;
+ const d=document.createElement('div');d.className='cell';d.appendChild(c);const sp=document.createElement('span');sp.textContent=label||anim;d.appendChild(sp);parent.appendChild(d);
+ anims.push({c,ctx:c.getContext('2d'),e,a:e.animations[anim],img:load(sheet),s})}
+function stack(parent,style,dark,floors){const e=MAN.house_parts,s=3,c=document.createElement('canvas');c.width=32*s;c.height=16*(floors+2)*s;
+ const d=document.createElement('div');d.className='cell';d.appendChild(c);const sp=document.createElement('span');sp.textContent=`Stil ${style}, ${floors+1} Stockwerke`+(dark?', leer':'');d.appendChild(sp);parent.appendChild(d);
+ const parts=['house_roof_'+style,...Array(floors).fill('house_mid_'+style),'house_base_'+style];
+ anims.push({stack:parts.map(p=>e.animations[p+(dark?'_dark':'')].frames[0]),c,ctx:c.getContext('2d'),img:load('house_parts'),s,e})}
+const out=document.getElementById('out');
+for(const [title,desc,items] of GROUPS){const sec=document.createElement('section');sec.innerHTML=`<h2>${title}</h2><p>${desc}</p>`;out.appendChild(sec);
+ for(const [sheet,only] of items){const g=document.createElement('div');g.className='grid';
+  if(sheet==='__houses__'){for(const [st,f] of [['a',1],['b',2],['c',0],['d',3],['e',2],['f',4],['a',4]])stack(g,st,false,f);stack(g,'d',true,2);sec.appendChild(g);continue}
+  if(sheet==='__relics__'){const names=['zahn','muenze','feder','kleeblatt','nagel','kompass','laterne','sanduhr','wuerfel','krone','herz','auge'];const rs=['common','uncommon','rare','epic','legendary'];
+   names.forEach((n,i)=>{const r=rs[i%5];const c=document.createElement('canvas');c.width=c.height=80;const d=document.createElement('div');d.className='cell';d.appendChild(c);const sp=document.createElement('span');sp.textContent=n+' · '+r;d.appendChild(sp);g.appendChild(d);
+    anims.push({relic:n,rar:r,c,ctx:c.getContext('2d')})});sec.appendChild(g);continue}
+  const e=MAN[sheet];const t=document.createElement('div');t.className='sheet';t.textContent=sheet+'.png · '+e.frameW+'×'+e.frameH;sec.appendChild(t);
+  for(const a of (only||Object.keys(e.animations)))if(e.animations[a])cell(g,sheet,a);sec.appendChild(g)}}
+function draw(t){for(const o of anims){const {ctx,c}=o;ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,c.width,c.height);
+ if(o.relic){const R=MAN.rarity_frame,ra=R.animations[o.rar],fr=ra.frames[Math.floor(t/1000*ra.fps)%ra.frames.length];ctx.drawImage(load('rarity_frame'),fr*20,0,20,20,0,0,80,80);
+  const L=MAN.relic.animations[o.relic].frames[0];ctx.drawImage(load('relic'),L*16,0,16,16,8,8,64,64);continue}
+ if(o.stack){o.stack.forEach((f,i)=>ctx.drawImage(o.img,f*32,0,32,16,0,(i+(i?0:0))*16*o.s+(i===0?0:0),32*o.s,16*o.s));continue}
+ const a=o.a;const n=a.fps?Math.floor(t/1000*a.fps)%a.frames.length:0;const f=a.frames[n];ctx.drawImage(o.img,f*o.e.frameW,0,o.e.frameW,o.e.frameH,0,0,o.e.frameW*o.s,o.e.frameH*o.s)}
+ requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script></body></html>
