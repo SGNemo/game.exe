@@ -8,6 +8,7 @@ import { fmtTime } from '../format';
 import { fameCount } from '../data/fame';
 import { versionText } from '../version';
 import { currentTrack, onTrackChange } from '../music';
+import { AMB_DEF, AMB_SILENT, getAmbVolume, setAmbience, setAmbVolume } from '../ambsound';
 import { getVolumes, isMusicOn, isMuted, setMusic, setMuted, setVolumes, sfx, unlockAudio, VOL_DEF } from '../sfx';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from '../world/fx';
 import { getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP } from './display';
@@ -325,6 +326,8 @@ function menuSettings() {
     <div class="slider"><input type="range" id="m-volm" min="0" max="100" step="5" value="${Math.round(getVolumes().music * 100)}" aria-label="Lautstärke Musik"><b id="m-volmv">${Math.round(getVolumes().music * 100)} %</b></div>
     <p>Lautstärke Effekte</p>
     <div class="slider"><input type="range" id="m-vols" min="0" max="100" step="5" value="${Math.round(getVolumes().sfx * 100)}" aria-label="Lautstärke Effekte"><b id="m-volsv">${Math.round(getVolumes().sfx * 100)} %</b><button id="m-vol0">Standard</button></div>
+    <p>Lautstärke Umgebung (Wind, Grillen, Feuer, Höhle)</p>
+    <div class="slider"><input type="range" id="m-vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="m-volav">${Math.round(getAmbVolume() * 100)} %</b></div>
     <h3>Anzeige</h3>
     <p>UI-Größe</p>
     <div class="slider"><input type="range" id="m-ui" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="m-uiv">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="m-ui0">Automatisch</button></div>
@@ -338,6 +341,10 @@ function menuSettings() {
   const vol = () => { setVolumes({ music: Number(vm.value) / 100, sfx: Number(vs.value) / 100 }); $('m-volmv').textContent = vm.value + ' %'; $('m-volsv').textContent = vs.value + ' %'; };
   vm.addEventListener('input', vol); vs.addEventListener('input', vol);
   $('m-vol0').addEventListener('click', () => { vm.value = String(VOL_DEF.music * 100); vs.value = String(VOL_DEF.sfx * 100); vol(); });
+  const va = $<HTMLInputElement>('m-vola');
+  const amb = () => { setAmbVolume(Number(va.value) / 100); $('m-volav').textContent = va.value + ' %'; };
+  va.addEventListener('input', amb);
+  $('m-vol0').addEventListener('click', () => { va.value = String(AMB_DEF * 100); amb(); });
   const ui = $<HTMLInputElement>('m-ui');
   const setUi = (v: number) => { ui.value = String(v); setUiSize(v); $('m-uiv').textContent = uiSizeLabel(innerWidth, innerHeight, v); applyUi(); };
   ui.addEventListener('input', () => { $('m-uiv').textContent = uiSizeLabel(innerWidth, innerHeight, Number(ui.value)); });
@@ -406,13 +413,15 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   document.body.classList.add('inmenu');
 
   const scene = new MenuScene(cv, fame > 0);
-  let alive = true, last = performance.now();
+  let alive = true, last = performance.now(), ambT = 0;
   const frame = (now: number) => {
     if (!alive) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     scene.update(dt);
     scene.render();
+    // leise Nacht-Geräusche am Lagerfeuer (Wind, Grillen, Knistern)
+    if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45 }); }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
