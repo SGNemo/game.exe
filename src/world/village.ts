@@ -14,6 +14,7 @@ import { VillageLife } from './villagelife';
 import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
+import { outlined } from './label';
 
 const rnd = Math.random;
 export interface EnvProp {
@@ -1029,13 +1030,11 @@ export class Village {
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     // Lesbarkeit: dunkler Rand um die kleine Schrift (steht vor Bergen und Himmel)
     ctx.font = '6px Silkscreen, monospace';
-    ctx.lineJoin = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(14,8,24,0.9)';
     const need = 'braucht: ' + (p.lockText ?? '');
-    ctx.strokeText(p.lockName ?? '', x, -31); ctx.strokeText(need, x, -24);
     ctx.fillStyle = '#ffe0a8';
-    ctx.fillText(p.lockName ?? '', x, -31);
+    outlined(ctx, p.lockName ?? '', x, -31);
     ctx.fillStyle = '#ddd0f4';
-    ctx.fillText(need, x, -24);
+    outlined(ctx, need, x, -24);
   }
 
   /** Baugerüst, während ein Stockwerk aufgesetzt wird. */

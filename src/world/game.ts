@@ -15,7 +15,8 @@ import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlo
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
-import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, ZONE_NOISE_SEED, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { Stories } from './stories';
@@ -2871,17 +2872,35 @@ export class Game {
     // Rand wächst mit der UI-Größe mit, sonst wirkt die Schrift auf 1440p wie ohne Umriss
     const edge = Math.max(3, Math.round(2 * ui));
     ctx.lineJoin = 'round';
-    for (const fl of this.floaters) {
-      const [x, y] = this.toScreen(fl.x, fl.y);
+    // Runde 11 (Lesbarkeit beim Rauszoomen): Mindestgröße am Bildschirm, wichtige Texte zuerst,
+    // Überlappungen weichen nach oben aus; beim Rauszoomen fällt leises Gemurmel (kleine Einzel-Texte) weg.
+    const far = this.zoom < this.fitZoom() * 1.05;
+    const minPx = Math.round(13 * Math.max(1, ui * 0.8));
+    const weight = (fl: Floater) => fl.size + (fl.val !== undefined ? 3 : 0) + Math.min(4, fl.n - 1);
+    const order = this.floaters.filter(fl => !(far && fl.size < 7 && fl.n === 1 && fl.val === undefined)).sort((a, b) => weight(b) - weight(a));
+    const placed: number[] = [];
+    const hits = (x0: number, y0: number, x1: number, y1: number) => {
+      for (let i = 0; i < placed.length; i += 4) if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) return true;
+      return false;
+    };
+    for (const fl of order) {
+      let [x, y] = this.toScreen(fl.x, fl.y);
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
+      const px = Math.max(minPx, Math.round(fl.size * fs * (1 + 0.3 * fl.pop)));
+      ctx.font = `${px}px Silkscreen, monospace`;
+      const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
+      const hw = ctx.measureText(tx).width / 2 + 2 + (fl.coin ? px * 0.6 : 0), hh = px * 0.55;
+      let tries = 0;
+      while (hits(x - hw, y - hh, x + hw, y + hh) && tries < 4) { y -= hh * 2.2; tries++; }
+      // immer noch im Gedränge: lieber weglassen als übereinander (Wichtigeres steht schon da)
+      if (tries === 4 && hits(x - hw, y - hh, x + hw, y + hh)) continue;
+      placed.push(x - hw, y - hh, x + hw, y + hh);
       ctx.globalAlpha = Math.min(1, fl.life * 2);
-      ctx.font = `${Math.round(fl.size * fs * (1 + 0.3 * fl.pop))}px Silkscreen, monospace`;
       ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
       ctx.strokeStyle = '#120d1c';
-      const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
       if (fl.coin) {
         // Münz-Icon rechts neben der Zahl, beides zusammen mittig
-        const fsz = Math.round(fl.size * fs * (1 + 0.3 * fl.pop));
+        const fsz = px;
         const ic = Math.max(10, Math.round(fsz / 10) * 10), half = ctx.measureText(tx).width / 2;
         const cx = Math.round(x - ic / 2 - 1);
         ctx.strokeText(tx, cx, y);
@@ -3256,20 +3275,23 @@ export class Game {
   /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
   private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
     const f = this.field;
-    const key = `${f.depth0}|${f.rows}|${hasSheet('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
+    const key = `${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
     const cache = dark ? this.cavePatC : this.earthPatC;
     if (cache.key === key && cache.pat) return cache.pat;
     const rows = SHAFT_ROWS + f.rows;
     const c = document.createElement('canvas');
-    c.width = BLOCK * 8;
+    // Runde 11b: 24 statt 8 Spalten, damit sich das Gestein neben dem Feld nicht sichtbar wiederholt
+    const PW = 24;
+    c.width = BLOCK * PW;
     c.height = rows * BLOCK;
     const x = c.getContext('2d')!;
     x.imageSmoothingEnabled = false;
     const sheet = dark && hasSheet('cave_wall') ? 'cave_wall' : 'block';
     for (let r = 0; r < rows; r++)
-      for (let col = 0; col < 8; col++) {
+      for (let col = 0; col < PW; col++) {
         const fr0 = r - SHAFT_ROWS;
-        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(f.rowDepth(fr0));
+        // Zonen greifen auch hier in weichen Zungen ineinander (gleiches Rauschen wie im Feld)
+        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
         // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
         const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
         if (deep && hasAnim('block', deep)) rock = deep;
@@ -3281,6 +3303,11 @@ export class Game {
         const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
         drawSprite(x, sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
+        // Schicht-Bänder wie im Feld
+        if (!bed && fr0 >= 0) {
+          const tn = bandTint(geoFor(f.seed), col + 60, fr0, f.seed);
+          if (tn) { x.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`; x.fillRect(col * BLOCK, r * BLOCK, BLOCK, BLOCK); }
+        }
       }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);

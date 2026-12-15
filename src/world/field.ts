@@ -3,7 +3,7 @@
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
-import { bandTint, geoFor, lensAt, strataShift, type Geo } from './geology';
+import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -705,15 +705,17 @@ export class Field {
     this.tintOf = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = this.x(i), y = this.y(i), xc = this.xc(x);
-      const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow), -3, 3);
+      // Runde 11b: Übergang folgt den Schichten und greift in weichen Zungen und Flecken über (Rauschen)
+      const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow) + softNoise(xc, this.depth(i), ZONE_NOISE_SEED) * 4.2, -6, 6);
       let rock = oreAt(Math.max(0, this.depth(i) + Math.round(off) + rockGrain(x, y, this.seed)));
       const l = lensAt(g, xc, y);
-      if (l) {
+      if (l && l.step) {
         // Linse aus dem Gestein direkt über oder unter der Zone dieser Tiefe (nie zwei Zonen weit weg)
-        const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l;
+        const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l.step;
         if (k >= 0 && k < ROCK_ORDER.length) rock = ROCK_ORDER[k];
       }
       this.rockOf[i] = rock;
+      if (l && !l.step) { this.tintOf[i] = 0.13; continue; }
       this.tintOf[i] = bandTint(g, xc, y, this.seed);
     }
   }
@@ -916,6 +918,9 @@ export class Field {
 }
 
 function clampN(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
+
+/** Feste Saat für das Übergangs-Rauschen: gleich für alle Ebenen, damit die Zungen an der Ebenen-Grenze weiterlaufen. */
+export const ZONE_NOISE_SEED = 1777;
 
 /** Körnung am Gesteins-Übergang: einzelne Blöcke greifen einen Meter hinüber. */
 export function rockGrain(x: number, y: number, seed: number): number {

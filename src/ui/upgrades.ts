@@ -403,7 +403,11 @@ export class UpgradePanel {
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) {
-      b.classList.toggle('can', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.affordable(d)));
+      // Runde 11: Zahl am Reiter = wie viele Upgrades dort gerade kaufbar sind (gut sichtbar statt nur Punkt)
+      const nCan = id === this.tab ? 0 : vis.filter(d => tabOf(d.group) === id && this.affordable(d)).length;
+      b.classList.toggle('can', nCan > 0);
+      const dot = b.querySelector<HTMLElement>('.dot');
+      if (dot) { const t = nCan > 9 ? '9+' : nCan ? String(nCan) : ''; if (dot.textContent !== t) dot.textContent = t; }
       // Runde 7: Glanz am Reiter, wenn dort etwas Neues oder eine neue Stufe wartet
       b.classList.toggle('fresh', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.isFresh(d)));
     }
