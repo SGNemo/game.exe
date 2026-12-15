@@ -27,6 +27,8 @@ export interface CardDef {
   kind: CardKind;
   effect: (lvl: number) => string;
   icon: CardIcon;
+  /** Tiefen-Karte (Runde 11): kommt erst in Packs, wenn der Tiefenrekord so tief ist (Meter). */
+  minDepth?: number;
 }
 
 /** Arbeiter-Arten: Sprite-Datei (vom Grafik-Thread) und Farbe für Platzhalter. */
@@ -54,7 +56,15 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   glieder: { sheet: 'krumel_glieder', tint: '#e8d8c8', fallback: 'krumel', scale: 0.8 },
   // Runde 3: Jäger-Krümel (Monster jagen)
   jaeger: { sheet: 'krumel_jaeger', tint: '#ff9a7a', fallback: 'krumel', scale: 1.05 },
+  // Runde 11: Tiefen-Krümel (Karten erst ab Rekordtiefe, siehe DEEP_KINDS)
+  kristall: { sheet: 'krumel_kristall', tint: '#9cc8ec', fallback: 'krumel' },
+  glut: { sheet: 'krumel_glut', tint: '#ee8048', fallback: 'krumel' },
+  lanze: { sheet: 'krumel_lanze', tint: '#8c9ab4', fallback: 'krumel' },
+  stern: { sheet: 'krumel_stern', tint: '#8f82ec', fallback: 'krumel' },
+  schatten: { sheet: 'krumel_schatten', tint: '#463a66', fallback: 'krumel' },
 };
+/** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
+export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300 };
 /** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
 export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
   const w = WORKERS[kind];
@@ -114,6 +124,17 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Trommler, feuern Krümel in der Nähe an: +50 % Tempo`, icon: wicon('trommler') },
   { id: 'geist', name: 'Geister-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
     effect: l => `${l} Geister, schweben durch Wände und knabbern Blöcke tief im Inneren`, icon: wicon('geist') },
+  // Runde 11: Tiefen-Krümel – erst ab Rekordtiefe in Packs (minDepth), damit das Early überschaubar bleibt
+  { id: 'kristall', name: 'Kristall-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.kristall,
+    effect: l => `${l} Kristall-Krümel: ihr Klang trifft gleiche Blöcke ringsum (Resonanz)`, icon: wicon('kristall', 'cast') },
+  { id: 'glut', name: 'Glut-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.glut,
+    effect: l => `${l} Glut-Krümel: setzen Blöcke in Glut, das Feuer springt beim Zerbrechen weiter`, icon: wicon('glut', 'cast') },
+  { id: 'lanze', name: 'Lanzen-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.lanze,
+    effect: l => `${l} Lanzen-Krümel: werfen Speere quer durch eine ganze Reihe Blöcke`, icon: wicon('lanze', 'cast') },
+  { id: 'stern', name: 'Sternen-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.stern,
+    effect: l => `${l} Sternen-Krümel: rufen Sternschnuppen, die in 3×3 Blöcke einschlagen`, icon: wicon('stern', 'cast') },
+  { id: 'schatten', name: 'Schatten-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.schatten,
+    effect: l => `${l} Schatten-Krümel: springen durch die Dunkelheit zu fernen Blöcken und reißen ein Loch`, icon: wicon('schatten', 'cast') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
@@ -173,9 +194,12 @@ export function rollRarity(luck: number, rnd: () => number = Math.random): Rarit
   return 'common';
 }
 
-export function rollCard(luck: number, rnd: () => number = Math.random): CardDef {
+/** Liegt die Karte bei diesem Tiefenrekord schon in Packs? */
+export const cardOpen = (c: CardDef, depth: number) => !c.minDepth || depth >= c.minDepth;
+
+export function rollCard(luck: number, rnd: () => number = Math.random, depth = Infinity): CardDef {
   const rarity = rollRarity(luck, rnd);
-  const pool = CARDS.filter(c => c.rarity === rarity);
+  const pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth));
   return pool[Math.floor(rnd() * pool.length)];
 }
 

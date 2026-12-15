@@ -48,6 +48,24 @@ export interface Stats {
   dicker: number;
   glieder: number;
   jaeger: number;        // Runde 3: Jäger-Krümel jagen Monster
+  kristall: number;      // Runde 11: Tiefen-Krümel (Karten erst ab Rekordtiefe)
+  glut: number;
+  lanze: number;
+  stern: number;
+  schatten: number;
+  resoEvery: number;     // Kristall: Sekunden zwischen Resonanzen
+  resoN: number;         // Kristall: so viele gleiche Blöcke klingen mit
+  resoMult: number;      // Kristall: Schaden je Block (× eigener Schaden)
+  burnDps: number;       // Glut: Brand-Schaden je Sekunde (× Schaden des Glut-Krümels)
+  burnDur: number;       // Glut: Brenndauer in s
+  burnJump: number;      // Glut: Chance, dass das Feuer beim Zerbrechen auf einen Nachbarn springt
+  lanceEvery: number;    // Lanze: Sekunden zwischen Würfen
+  lanceLen: number;      // Lanze: so viele Blöcke durchbohrt der Speer
+  lanceMult: number;     // Lanze: Schaden je Block
+  starEvery: number;     // Stern: Sekunden zwischen Sternschnuppen
+  starMult: number;      // Stern: Schaden je Block im 3×3
+  shadeMult: number;     // Schatten: Schaden des Aufpralls nach dem Sprung (Ziel + Nachbarn)
+  shadeEvery: number;    // Schatten: Sekunden zwischen Sprüngen
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -182,8 +200,13 @@ export function computeStats(s: GameState): Stats {
   const glieder = SC(C('glieder'));
   const ms = monsterStats(L, C);
   const jaeger = SC(ms.jaeger);
+  const kristall = SC(C('kristall'));
+  const glut = SC(C('glut'));
+  const lanze = SC(C('lanze'));
+  const stern = SC(C('stern'));
+  const schatten = SC(C('schatten'));
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder + jaeger;
+    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
@@ -203,7 +226,8 @@ export function computeStats(s: GameState): Stats {
   const frostBoost = frost ? 1 + (frostMult - 1) * Math.min(0.5, (frost * 4) / Math.max(1, total)) : 1;
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
-    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger) * drumBoost * frostBoost;
+    + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger
+    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -218,6 +242,20 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
+    kristall, glut, lanze, stern, schatten,
+    resoEvery: 6 * Math.pow(0.9, L('klangkristall')),
+    resoN: 4 + L('klangkristall'),
+    resoMult: 2 + 0.25 * L('klangkristall'),
+    burnDps: 0.5 + 0.12 * L('glutkern'),
+    burnDur: 4 + 0.5 * L('glutkern'),
+    burnJump: Math.min(0.9, 0.5 + 0.05 * L('glutkern')),
+    lanceEvery: 6 * Math.pow(0.92, L('wurfarm')),
+    lanceLen: 5 + L('wurfarm'),
+    lanceMult: 4,
+    starEvery: 11 * Math.pow(0.88, L('sternbild')),
+    starMult: 7 + L('sternbild'),
+    shadeMult: 6 + 2 * L('schattensprung'),
+    shadeEvery: 8 * Math.pow(0.9, L('schattensprung')),
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),
