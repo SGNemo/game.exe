@@ -2,7 +2,7 @@
 // sobald die erste Kuriosität gefunden ist. Fehlende stehen als „???“ mit einem vagen Tipp da.
 import './curios.css';
 import { hasAnim, spriteCanvas } from '../assets';
-import { CURIO_DMG, CURIO_DMG_MAX, CURIOS, curioCount, curioDmg, curioText } from '../data/curios';
+import { CURIO_BY_ID, CURIO_DMG, CURIO_DMG_MAX, CURIOS, curioCount, curioDmg, curioText } from '../data/curios';
 import { pct } from '../format';
 import type { GameState } from '../state';
 import { esc, openModal } from './modal';
@@ -40,7 +40,8 @@ export function openCabinet(s: GameState, back?: () => void) {
     el.style.setProperty('--tilt', `${(((i * 7) % 5) - 2) * 0.6}deg`);
     el.innerHTML = `<div class="cpic"></div><div class="ctext">
       <h3>${at ? esc(d.name) : '???'}</h3>
-      <p>${at ? esc(curioText(d, s.curio.by[d.id])) : esc(d.hint)}</p>
+      <p>${at ? esc(curioText(d, s.curio.by[d.id])) : esc(d.after && !s.curio.found[d.after] ? 'Hier geht eine andere Geschichte weiter. Erst muss sie anfangen …' : d.hint)}</p>
+      ${d.after && s.curio.found[d.after] ? `<small>Fortsetzung von „${esc(CURIO_BY_ID[d.after]?.name || '')}“</small>` : ''}
       ${at ? `<small>gefunden am ${new Date(at).toLocaleDateString('de-DE')}${s.curio.by[d.id] ? ` von ${esc(s.curio.by[d.id])}` : ''}</small>` : ''}
     </div>`;
     const pic = el.querySelector('.cpic')!;
