@@ -71,6 +71,11 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `neue Krümel ${x(1 + 0.5 * l)} so oft Shiny (×3 Schaden)` },
   { id: 'veteran', name: 'Alte Hasen', group: 'Krümel', baseCost: 4000, growth: 3.5, max: 15, unlockOre: 2500,
     effect: l => `Schaden wächst mit abgebauten Blöcken (+${pct(0.04 * l)} je ×10 Blöcke)` },
+  { id: 'seile', name: 'Kletterseile', group: 'Krümel', baseCost: 60, growth: 12, max: 3, unlockOre: 25,
+    effect: l => l === 0 ? 'Seil-Schächte am Feldrand: Krümel klettern direkt in die oberen Ecken'
+      : l === 1 ? 'Seile am linken und rechten Feldrand' : l === 2 ? '4 Kletterseile über das Feld verteilt' : '8 Kletterseile über das Feld verteilt' },
+  { id: 'kletterschuh', name: 'Kletterschuhe', group: 'Krümel', baseCost: 150, growth: 2.3, max: 10, unlockOre: 80,
+    effect: l => `Krümel klettern ${x(1 + 0.15 * l)} so schnell` },
   // Klicken
   { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, unlockOre: 0,
     effect: l => `Klick-Schaden ${x(Math.pow(1.6, l))}` },
@@ -130,6 +135,14 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Anfeuern +${50 + 10 * l} % Tempo, Reichweite ${60 + 15 * l}` },
   { id: 'spuk', name: 'Spukhaus', group: 'Spezial-Krümel', baseCost: 5000, growth: 3.2, max: 8, unlockOre: 0, needCard: 'geist',
     effect: l => l ? `Geister beschädigen jeden Block, durch den sie schweben (${pct(0.4 * l)})` : 'Geister beschädigen Blöcke beim Durchschweben' },
+  { id: 'riesenkraft', name: 'Riesenkraft', group: 'Spezial-Krümel', baseCost: 1200, growth: 2.8, max: 8, unlockOre: 0, needCard: 'riese',
+    effect: l => `Riesen zerbröseln mit ${pct(Math.min(0.9, 0.3 + 0.08 * l))} Chance den Block dahinter mit` },
+  { id: 'turbo', name: 'Turbo-Sohlen', group: 'Spezial-Krümel', baseCost: 400, growth: 2.5, max: 10, unlockOre: 0, needCard: 'flitzer',
+    effect: l => `Flitzer rennen ${x(2 + 0.15 * l)} so schnell` },
+  { id: 'platsch', name: 'Bauchplatscher', group: 'Spezial-Krümel', baseCost: 900, growth: 2.7, max: 8, unlockOre: 0, needCard: 'dicker',
+    effect: l => `Dicke platschen alle ${fmt(7 * Math.pow(0.88, l))} s mit ${x(8 + 2 * l)} Schaden auf 3 Blöcke` },
+  { id: 'greifarm', name: 'Lange Arme', group: 'Spezial-Krümel', baseCost: 2500, growth: 3, max: 6, unlockOre: 0, needCard: 'glieder',
+    effect: l => `der Gliedermann greift ${2 + l} Blöcke auf einmal` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 2.6, max: 12, unlockOre: 150,
     effect: l => `${8 + l} Reihen Nägel` },

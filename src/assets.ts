@@ -348,7 +348,12 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
 }
 
 /** Ein Sprite als eigenes kleines Canvas (für Karten und Sidebar). */
+/** Platzhalter für noch nicht gelieferte Sheets (z. B. neue Arbeiter): anderes Sheet, gefärbt und skaliert. */
+export const fallbackSheets: Record<string, { sheet: string; tint?: string; scale?: number }> = {};
+
 export function spriteCanvas(name: string, anim: string, scale: number, tint?: string): HTMLCanvasElement {
+  const fb = !sheets[name] ? fallbackSheets[name] : undefined;
+  if (fb && sheets[fb.sheet]) return spriteCanvas(fb.sheet, anim, scale * (fb.scale ?? 1) < 2 ? 2 : scale * (fb.scale ?? 1), tint ?? fb.tint);
   const sh = sheets[name];
   const c = document.createElement('canvas');
   c.width = (sh?.frameW ?? 8) * scale;

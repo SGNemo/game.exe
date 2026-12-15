@@ -1,29 +1,46 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
-import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
-import { WORKERS } from '../data/cards';
+import { drawSprite, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
+import { WORKERS, workerSheet } from '../data/cards';
 import { RELICS } from '../data/treasure';
 import { fmt } from '../format';
 import { setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
-import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_ROWS, type SpecialChances } from './field';
+import { BLOCK, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, type SpecialChances } from './field';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { Village, type EnvProp } from './village';
 
 type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
-  | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher';
+  | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
+  | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
+  riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2,
 };
+/** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
+const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4 };
+const KIND_BITE: Partial<Record<KKind, number>> = { riese: 1.5, dicker: 1.2, flitzer: 0.75, knirps: 0.9 };
+/** Klettern: Knirpse sind die besten Kletterer, Dicke und Riesen die schlechtesten. */
+const KIND_CLIMB: Partial<Record<KKind, number>> = { knirps: 1.7, flitzer: 1.3, glieder: 1.4, riese: 0.8, dicker: 0.7 };
+// Platzhalter für die neuen Arbeiter-Sheets, bis der Grafik-Thread sie liefert (auch für Karten-Bilder)
+for (const w of Object.values(WORKERS)) if (w.fallback) {
+  fallbackSheets[w.sheet] = { sheet: w.fallback, tint: w.tint, scale: w.scale };
+  fallbackSheets[w.sheet + '_shiny'] = { sheet: w.fallback + '_shiny', tint: w.tint, scale: w.scale };
+}
+/** Was ein Krümel oben im Dorf macht, wenn er gerade nichts zu graben hat oder Pause macht. */
+type IdleAct = '' | 'stroll' | 'sit' | 'nap' | 'stand' | 'stretch' | 'look';
+const IDLE_ACTS: [IdleAct, number][] = [['stroll', 32], ['sit', 22], ['stand', 14], ['look', 10], ['stretch', 10], ['nap', 12]];
 const KIND_NAME: Record<KKind, string> = {
   normal: 'Krümel', bohr: 'Bohrer', saeger: 'Säger', spreng: 'Sprenger', magier: 'Blitzer', hammer: 'Hammer', maulwurf: 'Maulwurf',
   fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
+  riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
   geist: 1.5, frost: 1.15, trommler: 0.85, glueck: 1.25, wirbel: 1.4, sucher: 0.95,
+  riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -44,7 +61,8 @@ interface Krumel {
   path: number[]; pi: number;   // Wegpunkte (x, y, x, y, ...) durch offene Gänge
   rest: number; restMax: number; energy: number; // Pause/Schlaf und Arbeitszeit bis zur nächsten Müdigkeit
   placing?: boolean;
-  mode: 'work' | 'tobed' | 'sleep'; house: number; rested: number; warm: number; biteN: number; vari: number;
+  /** break = Pause oben im Dorf (kein Bett frei) */
+  mode: 'work' | 'tobed' | 'sleep' | 'break'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
   trait: Trait;
@@ -52,6 +70,10 @@ interface Krumel {
   spin: number; spinT: number;                // Wirbel: Restdauer der Drehung, Takt der Treffer
   passCell: number;                           // Geist: zuletzt durchschwebter Block
   party: number;                              // kurz jubeln (Jackpot, Giga, Schatz)
+  idle: IdleAct; idleT: number; idleX: number; // Dorf-Leben: sitzen, schlafen, herumstehen, bummeln
+  breakT: number;                             // Restzeit der Dorf-Pause
+  stare: number;                              // Gliedermann: bleibt stehen und starrt (s)
+  climbing: boolean;                          // gerade an Seil oder Wand am Klettern
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite';
 type HudTarget = 'ore' | 'shard' | 'store';
@@ -170,6 +192,7 @@ export class Game {
   // ---------------- Aufbau von Brett und Kamera ----------------
   private layout() {
     const f = this.field;
+    if (f.setRopes(Field.ropeColsFor(f.cols, this.st.ropes))) this.dirty();
     const bw = Math.max(300, Math.round(f.width * 0.7));
     this.boardLeft = -bw / 2;
     this.boardRight = bw / 2;
@@ -297,6 +320,7 @@ export class Game {
       ['maulwurf', this.st.maulwurf], ['fackler', this.st.fackler], ['sammler', this.st.sammler],
       ['geist', this.st.geist], ['frost', this.st.frost], ['trommler', this.st.trommler],
       ['glueck', this.st.glueck], ['wirbel', this.st.wirbel], ['sucher', this.st.sucher],
+      ['riese', this.st.riese], ['flitzer', this.st.flitzer], ['knirps', this.st.knirps], ['dicker', this.st.dicker], ['glieder', this.st.glieder],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     const factor = total > MAX_VISUAL_KRUMEL ? MAX_VISUAL_KRUMEL / total : 1;
@@ -317,6 +341,7 @@ export class Game {
           phase: rnd() * 10, bite: 0, hop: 0, hits: 0,
           path: [], pi: 0, rest: 0, restMax: 0, energy: 30 + rnd() * 40, mode: 'work', house: -1, rested: 0, warm: 0, biteN: 0, vari: Math.floor(rnd() * 3), lastCell: -1, dirX: rnd() < 0.5 ? -1 : 1, dirY: 1, hardLimit: Infinity, retryT: 0,
           trait: TRAITS[Math.floor(rnd() * TRAITS.length)], drum: 0, frenzy: 0, rage: 0, spin: 0, spinT: 0, passCell: -1, party: 0,
+          idle: '', idleT: rnd() * 2, idleX: 0, breakT: 0, stare: 0, climbing: false,
         };
         if (k.trait === 'fleissig') k.energy *= 1.4;
         if (shiny) {
@@ -368,16 +393,21 @@ export class Game {
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
     dist.fill(-1, 0, N);
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
-    const open = (ex: number, ey: number) => (ey === 0 ? f.inShaft(ex) : (() => { const i = (ey - 1) * W + ex; return f.hp[i] <= 0 || !f.built(i); })());
-    const sc0 = Math.floor(W / 2);
-    let sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
-    let sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
-    const fromTop = k.y < 0;
-    if (fromTop) sx = clamp(sx, sc0 - 2, sc0 + 2);
-    if (!open(sx, sy)) { sy = 0; sx = clamp(sx, sc0 - 2, sc0 + 2); } // steckt fest (z. B. nach Neuaufbau): durch den Schacht neu anfangen
+    const open = (ex: number, ey: number) => (ey === 0 ? f.isEntry(ex) : (() => { const i = (ey - 1) * W + ex; return f.hp[i] <= 0 || !f.built(i); })());
+    const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
+    const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
+    const fromTop = k.y < -BLOCK / 2;
     let qh = 0, qt = 0;
-    const s0 = sy * W + sx;
-    q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
+    let s0 = sy * W + sx;
+    // Von oben (oder festgesteckt): alle Eingänge gleichzeitig, also Hauptschacht und Kletterseile.
+    // Der Weg oben über die Wiese zum Eingang kostet etwas (surfCost), Graben im Feld mehr.
+    const multi = fromTop || !open(sx, sy);
+    const surfCost = (e: number) => (multi ? Math.abs(f.left + e * BLOCK + BLOCK / 2 - k.x) / BLOCK * 0.3 : 0);
+    if (multi) {
+      s0 = -2;
+      for (let ex = 0; ex < W; ex++) if (f.isEntry(ex)) { q[qt++] = ex; dist[ex] = 0; prev[ex] = -1; }
+    } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; }
+    const rootOf = (e: number) => { while (prev[e] >= 0) e = prev[e]; return e; };
     const kind = k.kind;
     const want = kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14;
     let best = -1, bestStand = -1, bestScore = Infinity, found = 0, bsx = 0, bsy = -1;
@@ -396,7 +426,7 @@ export class Game {
         if (f.maxHp[f.anchor(i)] >= k.hardLimit) continue; // schon gemerkt: zu hart
         found++;
         const ssx = -dx, ssy = -dy; // Seite des Blocks, an der der Krümel steht
-        let sc = d + rnd() * 3;
+        let sc = d + rnd() * 3 + (multi ? surfCost(rootOf(e)) : 0);
         const near = k.lastCell >= 0 && (Math.abs(f.x(k.lastCell) - nx) + Math.abs(f.y(k.lastCell) - (ny - 1)) <= 1);
         if (near) sc -= 2;
         if (kind === 'normal') sc += ssy === -1 ? -1.5 : ssy === 1 ? 1.5 : 0;
@@ -410,6 +440,11 @@ export class Game {
         else if (kind === 'sucher') { const sp = f.special[f.anchor(i)]; sc = d * 0.4 + rnd() * 3 + (sp ? (sp === 'treasure' || sp === 'ultra' ? -40 : -20) : 0); }
         else if (kind === 'wirbel') sc += ssx !== 0 ? -2 : 0;
         else if (kind === 'frost') sc += ssy === -1 ? -1 : 0;
+        else if (kind === 'flitzer') sc -= Math.abs(nx - W / 2) * 0.35;            // rennt gern bis in die fernen Ecken
+        else if (kind === 'knirps') sc += (ny - 1) * 1.2 - (ssy === 1 ? 1 : 0);     // klettert, knabbert am liebsten ganz oben
+        else if (kind === 'dicker') sc += ssy === -1 ? -3 : 2;                     // steht gern oben drauf (Bauchplatscher)
+        else if (kind === 'riese') sc += ssy === -1 ? -2 : 0;
+        else if (kind === 'glieder') sc += rnd() * 6 - (f.vein[f.anchor(i)] ? 2 : 0);
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
@@ -418,6 +453,7 @@ export class Game {
     }
     if (best < 0) { k.retryT = 1 + rnd(); return; }
     k.target = best;
+    k.idle = '';
     if (kind === 'sucher' && f.special[f.anchor(best)]) { const [bx, by] = f.center(best); this.float(bx, by - 10, '?!', '#e0b060', 7); }
     k.sx = bsx; k.sy = bsy;
     const jit = (rnd() - 0.5) * 6;
@@ -427,11 +463,15 @@ export class Game {
     const cells: number[] = [];
     for (let e = bestStand; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
     const path: number[] = [];
-    if (fromTop) {
-      // vom Dorf aus erst zum Schacht und hinunter
-      const cx0 = f.left + sx * BLOCK + BLOCK / 2;
-      if (k.y < GROUND_Y + 4) path.push(cx0, GROUND_Y - 8);
-      path.push(cx0, -8);
+    if (multi && cells.length) {
+      // vom Dorf aus erst zum Eingang (Schacht oder Kletterseil) und hinunter
+      const r0 = cells[cells.length - 1];
+      const rope = !f.inShaft(r0);
+      const cx0 = f.left + r0 * BLOCK + BLOCK / 2 + (rope ? 0 : (rnd() - 0.5) * 6);
+      if (fromTop) {
+        if (k.y < GROUND_Y + 4) path.push(cx0, GROUND_Y - 8);
+        if (rope) path.push(cx0, GROUND_Y + 2); // oben am Seil-Pflock einhaken
+      }
     }
     for (let n = cells.length - 1; n >= 0; n--) {
       const e = cells[n], ex = e % W, ey = (e - ex) / W;
@@ -448,7 +488,7 @@ export class Game {
     const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult;
     this.retargetBudget = 40;
     let sleeping = 0;
-    for (const k of this.krumel) if (k.mode !== 'work') sleeping += k.weight;
+    for (const k of this.krumel) if (k.mode === 'tobed' || k.mode === 'sleep') sleeping += k.weight;
     this.updateEvents(dt);
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
@@ -475,8 +515,24 @@ export class Game {
       if (k.mode === 'tobed') {
         const gx2 = k.path[k.pi * 2], gy2 = k.path[k.pi * 2 + 1];
         if (gx2 === undefined) { k.mode = 'sleep'; k.rest = 7 * st.sleepMult * (0.8 + rnd() * 0.4); continue; }
-        this.walk(k, gx2, gy2, sp * 0.8, dt);
+        this.walk(k, gx2, gy2, sp * 0.8 * this.kindSpeed(k), dt);
         if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) k.pi++;
+        continue;
+      }
+      if (k.mode === 'break') {
+        // Pause oben im Dorf: hinlaufen, dann sitzen, dösen, sich strecken ...
+        k.breakT -= dt;
+        const gx2 = k.path[k.pi * 2], gy2 = k.path[k.pi * 2 + 1];
+        if (gx2 !== undefined) {
+          this.walk(k, gx2, gy2, sp * 0.7 * this.kindSpeed(k), dt);
+          if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) k.pi++;
+        } else if (k.breakT > 0) this.villageLife(k, sp, dt);
+        else {
+          k.mode = 'work'; k.idle = ''; k.retryT = 0;
+          k.energy = (45 + rnd() * 30) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
+          k.warm = Math.max(k.warm, st.warmDur * 0.5);
+          if (rnd() < 0.3) this.float(k.x, k.y - 14, ['weiter!', 'auf gehts!', 'so!'][Math.floor(rnd() * 3)], '#ffe9a0', 6);
+        }
         continue;
       }
       if (k.target >= 0 && k.rest <= 0 && (k.energy -= dt) <= 0) {
@@ -491,7 +547,14 @@ export class Game {
           k.path = this.pathHome(k, this.houses[hi].x); k.pi = 0;
           continue;
         }
-        // kein Bett frei: kurz bei der Arbeit einnicken
+        // kein Bett frei: manchmal Pause oben im Dorf, sonst kurz bei der Arbeit einnicken
+        if (rnd() < 0.3 && f.appear >= 1 && k.kind !== 'geist' && this.houses.length) {
+          k.mode = 'break'; k.target = -1; k.idle = ''; k.idleT = 0;
+          k.breakT = (8 + rnd() * 7) * st.sleepMult;
+          k.path = this.pathHome(k, this.villageSpot()); k.pi = 0;
+          this.voice(k, 'yawn');
+          continue;
+        }
         k.rest = k.restMax = 3.2 * st.sleepMult * (0.8 + rnd() * 0.4);
         k.energy = (20 + rnd() * 15) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
         this.voice(k, 'yawn');
@@ -500,13 +563,25 @@ export class Game {
       else if (k.target < 0 && (k.rest <= 0 || this.clearT >= 0) && (k.retryT -= dt) <= 0) this.retarget(k);
       let gx: number, gy: number;
       if (k.target < 0) {
-        // Feld baut sich auf oder Ebene geschafft: Krümel bummeln oben auf der Oberfläche
-        gx = (f.shaftX0 + f.shaftX1) / 2 + Math.sin(this.time * 0.3 + k.phase) * Math.min(220, f.width / 2);
-        gy = GROUND_Y - 8;
-        if (f.appear >= 1 && k.y > GROUND_Y + 4) { gx = k.x; gy = k.y; } // im Gang: auf den nächsten Weg warten
-        else if (Math.abs(k.y - gy) > 4 && Math.abs(k.x - gx) > 4 && k.y > GROUND_Y) gx = k.x; // erst hochsteigen
+        if (k.y <= GROUND_Y + 4 && k.rest <= 0) {
+          // oben im Dorf und nichts zu tun (Feld baut sich auf, Ebene geschafft, alles zu hart): Dorf-Leben
+          this.villageLife(k, sp, dt);
+          if (k.shiny && rnd() < dt * 3) this.sparkle(k.x + (rnd() - 0.5) * 10, k.y - 6, 1);
+          continue;
+        }
+        gx = k.x; gy = GROUND_Y - 8;                                     // erst hochsteigen
+        if (f.appear >= 1 && k.y > GROUND_Y + 4) gy = k.y;               // im Gang: auf den nächsten Weg warten
       } else {
         gx = k.path[k.pi * 2]; gy = k.path[k.pi * 2 + 1];
+      }
+      if (k.kind === 'glieder') {
+        // der Gliedermann bleibt manchmal einfach stehen und starrt
+        if (k.stare > 0) { k.stare -= dt; k.mining = false; k.vx *= 0.7; k.vy *= 0.7; continue; }
+        if (!k.mining && k.rest <= 0 && rnd() < dt * 0.05) {
+          k.stare = 1.2 + rnd() * 1.6;
+          if (rnd() < 0.5) this.float(k.x, k.y - 26, '...', '#d8c8c8', 6);
+          continue;
+        }
       }
       if (k.rest > 0) {
         // kurze Pause: sitzen, schnaufen, Zzz
@@ -522,7 +597,7 @@ export class Game {
         k.bite = Math.max(0, k.bite - dt);
         k.t -= dt * this.tempo(k);
         if (k.t <= 0) {
-          k.t = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4);
+          k.t = st.biteInterval / this.village.speedMult * (0.8 + rnd() * 0.4) * (KIND_BITE[k.kind] ?? 1);
           k.bite = 0.14;
           k.hits++;
           this.bite(k);
@@ -535,7 +610,7 @@ export class Game {
           if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; }
           else k.pi++;
         } else {
-          this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1), dt);
+          this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1) * this.kindSpeed(k), dt);
           if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
         }
       }
@@ -544,13 +619,14 @@ export class Game {
         k.zapT -= dt;
         if (k.zapT <= 0) { k.zapT = 4 * (0.8 + rnd() * 0.4); this.drum(k); }
       }
-      const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : 0;
+      const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : k.kind === 'dicker' ? st.plumpEvery : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
           k.zapT = every * (0.8 + rnd() * 0.4);
           if (k.kind === 'magier') this.zap(k);
           else if (k.kind === 'spreng') this.bomb(k);
+          else if (k.kind === 'dicker') this.plump(k);
           else this.smash(k);
         }
       }
@@ -727,9 +803,52 @@ export class Game {
     }
   }
 
+  private kindSpeed(k: Krumel) {
+    return k.kind === 'flitzer' ? this.st.turbo : KIND_SPEED[k.kind] ?? 1;
+  }
+
+  /** Zufälliger Platz im Dorf (zum Bummeln und für Pausen). */
+  private villageSpot() {
+    const f = this.field, c = (f.shaftX0 + f.shaftX1) / 2;
+    const half = clamp(this.villageHalf - 24, 110, 420);
+    let x = c + (rnd() * 2 - 1) * half;
+    if (Math.abs(x - c) < SHAFT_COLS * BLOCK / 2 + 4) x += (x < c ? -1 : 1) * SHAFT_COLS * BLOCK; // nicht in den Schacht stellen
+    return x;
+  }
+
+  /** Dorf-Leben: bummeln, im Gras sitzen, dösen, herumstehen, sich strecken, in die Gegend schauen. */
+  private villageLife(k: Krumel, sp: number, dt: number) {
+    k.idleT -= dt;
+    if (k.idleT <= 0 || !k.idle) {
+      let r = rnd() * IDLE_ACTS.reduce((a, [, w]) => a + w, 0);
+      let act: IdleAct = 'stand';
+      for (const [a, w] of IDLE_ACTS) if ((r -= w) < 0) { act = a; break; }
+      if (act === k.idle && act !== 'stroll') act = 'stroll';
+      k.idle = act;
+      k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : 1.5 + rnd() * 3;
+      if (act === 'stroll') k.idleX = this.villageSpot();
+      if (act === 'stretch') this.voice(k, 'yawn');
+      if (act === 'look' && k.kind === 'glieder') { k.stare = k.idleT; if (rnd() < 0.4) this.float(k.x, k.y - 26, '...', '#d8c8c8', 6); }
+    }
+    const gy = GROUND_Y - 8;
+    if (k.idle === 'stroll' || Math.abs(k.y - gy) > 3) {
+      const gx = k.idle === 'stroll' ? k.idleX : k.x;
+      if (Math.abs(gx - k.x) < 3 && Math.abs(k.y - gy) < 3) { k.idleT = 0; return; }
+      this.walk(k, gx, gy, sp * 0.35 * this.kindSpeed(k), dt);
+      return;
+    }
+    k.vx *= 0.8; k.vy *= 0.8;
+    k.x += k.vx * dt;
+    if (k.idle === 'nap' && rnd() < dt * 0.9) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
+    if (k.idle === 'sit' && rnd() < dt * 0.08) this.float(k.x + 3, k.y - 12, '♪', '#ffd6a0', 5);
+  }
+
   private walk(k: Krumel, gx: number, gy: number, speed: number, dt: number) {
     const dx = gx - k.x, dy = gy - k.y;
     const d = Math.hypot(dx, dy);
+    // Klettern: senkrecht im Seil-Schacht, im Hauptschacht oder in Gängen
+    k.climbing = k.kind !== 'geist' && k.y > GROUND_Y - 4 && Math.abs(dy) > Math.abs(dx) * 1.2 && d > 1;
+    if (k.climbing) speed *= this.st.climbMult * (KIND_CLIMB[k.kind] ?? 1);
     const v = Math.min(speed, d / dt);
     const ease = Math.min(1, dt * 10);
     k.vx += ((dx / (d || 1)) * v - k.vx) * ease;
@@ -749,7 +868,7 @@ export class Game {
       if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
       const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
       dist.fill(-1, 0, N);
-      const open = (ex: number, ey: number) => (ey === 0 ? f.inShaft(ex) : f.hp[(ey - 1) * W + ex] <= 0);
+      const open = (ex: number, ey: number) => (ey === 0 ? f.isEntry(ex) : f.hp[(ey - 1) * W + ex] <= 0);
       const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1), sy = clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
       let qh = 0, qt = 0, goal = -1;
       const s0 = sy * W + sx;
@@ -771,6 +890,12 @@ export class Game {
       for (let n = cells.length - 1; n >= 0; n--) {
         const e = cells[n], ex = e % W, ey = (e - ex) / W;
         out.push(f.left + ex * BLOCK + BLOCK / 2, (ey - 1) * BLOCK + BLOCK / 2);
+      }
+      // am Kletterseil wieder hoch, statt quer durchs Erdreich zum Schacht
+      if (goal >= 0 && !f.inShaft(goal)) {
+        const rx = f.left + goal * BLOCK + BLOCK / 2;
+        out.push(rx, GROUND_Y + 2, rx, GROUND_Y - 8, hx, GROUND_Y - 8);
+        return out;
       }
     }
     if (k.y > GROUND_Y - 2) out.push(cx0 + (rnd() - 0.5) * 30, -8, cx0 + (rnd() - 0.5) * 30, GROUND_Y - 8);
@@ -867,6 +992,28 @@ export class Game {
       const w = st.saegWidth + 0.4;
       this.bolts.push({ x1: cx - px * BLOCK * w, y1: cy - py * BLOCK * w, x2: cx + px * BLOCK * w, y2: cy + py * BLOCK * w, life: 0.1, color: '170,220,160', straight: true, w: 2 });
     }
+    if (k.kind === 'riese' && rnd() < st.rieseRubble) {
+      // Riese: der Block dahinter zerbröselt mit
+      const j = f.at(x0 - k.sx, y0 - k.sy);
+      if (j >= 0 && f.isAlive(j) && !this.tooHard(j, k)) {
+        const [jx, jy] = f.center(j);
+        this.chips(jx, jy, this.colorOf(j), 4);
+        this.hit(j, dmg * 0.6);
+      }
+      if (this.onScreen(cx, cy)) this.shake = Math.max(this.shake, 1.5);
+    }
+    if (k.kind === 'glieder') {
+      // Gliedermann: lange Arme greifen nach weiteren Blöcken in der Nähe
+      let n = 0;
+      for (let tries = 0; tries < 12 && n < st.reach; tries++) {
+        const j = f.at(x0 + Math.floor(rnd() * 5) - 2, y0 + Math.floor(rnd() * 5) - 2);
+        if (j < 0 || j === t || !f.isAlive(j) || this.tooHard(j, k)) continue;
+        const [jx, jy] = f.center(j);
+        this.bolts.push({ x1: k.x, y1: k.y - 10, x2: jx, y2: jy, life: 0.12, color: '232,216,200', straight: true, w: 1 });
+        this.hit(j, dmg * 0.6);
+        n++;
+      }
+    }
     if (k.kind === 'bohr') {
       let ex = cx, ey = cy;
       for (let d = 1; d <= st.bohrDepth; d++) {
@@ -913,6 +1060,70 @@ export class Game {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), this.power(k) * 5);
     const [cx, cy] = f.center(t);
     this.boom(cx, cy, 10 + r * 8, 1);
+  }
+
+  /** Platzhalter-Gliedermann: Krümel-Körper auf zu langen, dünnen Menschenbeinen, mit langen Armen. Bewusst unheimlich. */
+  private drawGlieder(ctx: CanvasRenderingContext2D, k: Krumel, name: string, anim: string, t: number, flip: boolean, tint: string | undefined, moving: boolean) {
+    const dir = flip ? -1 : 1, x = k.x, y = k.y;
+    const bob = moving ? Math.abs(Math.sin(k.hop * Math.PI)) * 1.2 : Math.sin(t * 1.3 + k.phase) * 0.3;
+    const hipY = y - 6 - bob, shY = y - 13 - bob;
+    const limb = (ax: number, ay: number, bx: number, by: number, bend: number) => {
+      const mx = (ax + bx) / 2 + bend, my = (ay + by) / 2;
+      ctx.strokeStyle = '#2a1626'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = '#e8d8c8'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.lineTo(bx, by); ctx.stroke();
+    };
+    // Beine: Knie knicken nach vorn, Schritte lang und staksig
+    for (const s of [-1, 1]) {
+      const ph = k.hop * Math.PI + (s > 0 ? Math.PI : 0);
+      const fx = x + s * 1.5 + (moving ? Math.sin(ph) * 4.5 * dir : 0);
+      const fy = y + 4 - (moving ? Math.max(0, -Math.cos(ph)) * 2.5 : 0);
+      limb(x + s * 1.5, hipY, fx, fy, 2.5 * dir);
+      ctx.fillStyle = '#2a1626';
+      ctx.fillRect(fx - 1 + dir, fy, 3, 1);
+    }
+    drawSprite(ctx, name, anim, t + k.phase, x, hipY - 6, { flip, smooth: true, scale: 0.8, tint });
+    // Arme: einer greift beim Arbeiten nach dem Block, sonst hängen beide bis zum Boden
+    const [cx, cy] = k.mining && k.target >= 0 ? this.field.center(k.target) : [0, 0];
+    for (const s of [-1, 1]) {
+      const sx = x + s * 3;
+      let hx = sx + s * 1 + Math.sin(t * 2 + k.phase + s) * (k.stare > 0 ? 0 : 1.2), hy = y + 3;
+      if (k.mining && k.target >= 0 && s === dir) { hx = cx + k.tx * 0.35 + (rnd() - 0.5) * k.bite * 8; hy = cy + k.ty * 0.35; }
+      limb(sx, shY, hx, hy, -s * 2);
+      ctx.fillStyle = '#f0e0d0';
+      ctx.fillRect(hx - 1, hy - 1, 2, 2);
+      ctx.fillRect(hx - 1 + s, hy + 1, 1, 1);
+    }
+    if (k.stare > 0) {
+      // starrt direkt in die Kamera
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 3, hipY - 8, 2, 2);
+      ctx.fillRect(x + 1, hipY - 8, 2, 2);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(x - 2, hipY - 7, 1, 1);
+      ctx.fillRect(x + 1, hipY - 7, 1, 1);
+    }
+  }
+
+  /** Dicker: springt hoch und landet mit dem Bauch auf 3 Blöcken. */
+  private plump(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * this.st.plumpMult;
+    const horiz = k.sy !== 0; // steht oben/unten: Reihe treffen, sonst Spalte
+    this.hitter = k;
+    for (let d = -1; d <= 1; d++) {
+      const j = f.at(x0 + (horiz ? d : 0), y0 + (horiz ? 0 : d));
+      if (j >= 0 && f.isAlive(j) && !this.tooHard(j, k)) this.hit(j, p);
+    }
+    this.hitter = null;
+    const [cx, cy] = f.center(t);
+    k.bite = 0.45;
+    this.chips(cx, cy, this.colorOf(t), 10);
+    this.ring(cx, cy, '#f0a070', 20);
+    if (rnd() < 0.6) this.float(cx, cy - 12, 'PLATSCH!', '#ffb08a', 8);
+    if (this.onScreen(cx, cy)) { this.shake = Math.max(this.shake, 3); wsfx('dig', 0.5); }
   }
 
   private smash(k: Krumel) {
@@ -1536,7 +1747,8 @@ export class Game {
     for (const k of this.krumel) {
       if (k.mode === 'sleep') continue; // schläft im Haus
       const moving = Math.hypot(k.vx, k.vy) >= 5;
-      const sh = sheets[WORKERS[k.kind].sheet];
+      const ws = workerSheet(k.kind, hasSheet);
+      const sh = sheets[ws.sheet];
       if (k.rest <= 0) k.placing = false;
       const sp = (n: string) => !!sh?.animations[n];
       const special = k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
@@ -1545,10 +1757,16 @@ export class Game {
         : k.mining && k.kind === 'frost' && k.vari === 0 && sp('cast') ? 'cast'
         : k.kind === 'geist' && !k.mining && moving && sp('phase') ? 'phase'
         : k.kind === 'sucher' && !k.mining && !moving && k.rest <= 0 && sp('sniff') ? 'sniff' : '';
-      const anim = special ? special : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
+      // Dorf-Leben und Klettern (eigene Animationen, wenn der Grafik-Thread sie liefert)
+      const pick = (...n: string[]) => n.find(sp) ?? 'idle';
+      const idleAnim = k.target < 0 && !moving && k.stare <= 0 && k.idle && k.idle !== 'stroll'
+        ? (k.idle === 'sit' ? pick('sit', 'rest') : k.idle === 'nap' ? pick('sleep', 'rest') : k.idle === 'stretch' ? pick('stretch', 'tired', 'cheer') : k.idle === 'look' ? pick('look') : pick('idle'))
+        : '';
+      const climbAnim = k.climbing && moving && !k.mining ? (sp('climb') ? 'climb' : 'hop') : '';
+      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       const hopY = k.mining ? -k.bite * 12 : -Math.abs(Math.sin(k.hop * Math.PI)) * 4;
-      const sheet = WORKERS[k.kind].sheet;
+      const sheet = ws.sheet;
       // Varianten (mine_2, walk_3 ...): pro Krümel und Aufgabe verschieden
       let va = anim;
       if (sh) {
@@ -1557,7 +1775,18 @@ export class Game {
       }
       const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : flip;
       const alpha = k.kind === 'geist' ? 0.55 + 0.2 * Math.sin(t * 3 + k.phase) : undefined;
-      drawSprite(ctx, k.shiny ? sheet + '_shiny' : sheet, va, t + k.phase, k.x, k.y + hopY - 4, { flip: spinFlip, smooth: true, alpha });
+      const name = k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
+      const fh = (sh?.frameH ?? 16) * ws.scale;
+      const wob = climbAnim && !sp('climb') ? Math.sin(k.hop * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
+      const dy = k.y + hopY + 4 - fh / 2;
+      if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) this.drawGlieder(ctx, k, name, va, t, flip, ws.tint, moving);
+      else if (ws.sx !== 1) {
+        ctx.save();
+        ctx.translate(k.x + wob, dy);
+        ctx.scale(ws.sx, 1);
+        drawSprite(ctx, name, va, t + k.phase, 0, 0, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint: ws.tint });
+        ctx.restore();
+      } else drawSprite(ctx, name, va, t + k.phase, k.x + wob, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint: ws.tint });
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < MAX_PARTS && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', '#ff9ad0', 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
@@ -1948,6 +2177,7 @@ export class Game {
       ctx.fillRect(f.shaftX1, GROUND_Y, f.left + f.width - f.shaftX1, -GROUND_Y);
     }
     this.renderShaft(ctx);
+    for (const c of f.ropeCols) this.drawRope(ctx, f.left + c * BLOCK + BLOCK / 2, c);
     // Schacht-Kanten des Feldes
     ctx.fillStyle = 'rgba(181,107,255,0.25)';
     ctx.fillRect(f.left - 1, 0, 1, f.height);
@@ -2026,6 +2256,42 @@ export class Game {
   }
 
   /** Einfache Ersatz-Deko, solange es keine Grafik gibt. */
+  /** Kletterseil: schmaler Schacht durchs Erdreich, Holzgestell mit Rolle oben, Seil bis ins Feld. */
+  private drawRope(ctx: CanvasRenderingContext2D, x: number, c: number) {
+    const f = this.field, t = this.time;
+    const top = GROUND_Y + 2;
+    ctx.fillStyle = '#120a1e';
+    ctx.fillRect(x - 5, top, 10, -top);
+    ctx.fillStyle = 'rgba(181,107,255,0.18)';
+    ctx.fillRect(x - 5, top, 1, -top);
+    ctx.fillRect(x + 4, top, 1, -top);
+    // Seil (leicht schwingend), unten hängt es in die erste Reihe, wenn dort schon gegraben ist
+    const open0 = !f.isAlive(f.at(c, 0));
+    const bot = open0 ? BLOCK - 3 : -1;
+    const sway = Math.sin(t * 1.3 + c) * 0.8;
+    if (hasAnim('env', 'rope')) {
+      for (let y = GROUND_Y - 8; y < bot; y += 16) drawSprite(ctx, 'env', 'rope', t, x + sway * ((y - GROUND_Y) / -GROUND_Y), y + 8);
+    } else {
+      for (let y = GROUND_Y - 8; y < bot; y += 2) {
+        const sx = Math.round(x + sway * ((y - GROUND_Y) / -GROUND_Y));
+        ctx.fillStyle = (y >> 1) % 4 === 0 ? '#a07a52' : '#d8b080';
+        ctx.fillRect(sx, y, 1, 2);
+      }
+      if (open0) { ctx.fillStyle = '#a07a52'; ctx.fillRect(Math.round(x + sway) - 1, bot, 3, 2); }
+    }
+    // Holzgestell mit Rolle
+    if (hasAnim('env', 'rope_top')) drawSprite(ctx, 'env', 'rope_top', t, x, GROUND_Y - 6);
+    else {
+      ctx.fillStyle = '#5a3a26';
+      ctx.fillRect(x - 7, GROUND_Y - 11, 2, 13);
+      ctx.fillRect(x + 5, GROUND_Y - 11, 2, 13);
+      ctx.fillStyle = '#8a5a36';
+      ctx.fillRect(x - 8, GROUND_Y - 12, 16, 2);
+      ctx.fillStyle = '#c89a62';
+      ctx.fillRect(x - 1, GROUND_Y - 10, 3, 3);
+    }
+  }
+
   private drawPropFallback(ctx: CanvasRenderingContext2D, kind: string, x: number) {
     if (kind === 'plot') {
       // leeres Baufeld mit Schild
