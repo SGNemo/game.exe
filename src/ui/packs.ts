@@ -12,6 +12,7 @@ import type { Game } from '../world/game';
 import { packSfx, sfx } from '../sfx';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { isUnlocked } from '../data/unlocks';
+import { noteMoment } from '../data/recap';
 import { fusedOf, setAllShiny, shinyStars } from '../data/fusion';
 import { addFuseButton, addShinyLook, fusionPanel, fuseAllScene } from './fusion';
 
@@ -54,6 +55,8 @@ export function openPack(game: Game): { kind: PackKind; pulls: Pull[] } {
     s.shards += refund;
     pulls.push({ def, before, after, copiesBefore, copiesAfter, refund, holo });
   }
+  // Runde 8: seltene Karten sind beste Momente im Kernbruch-Rückblick
+  for (const p of pulls) if (RANK[p.def.rarity] >= 2) noteMoment(s, 'pack', `${RARITY[p.def.rarity].name}: ${p.def.name}${p.holo ? ' (Holo)' : ''}`, RANK[p.def.rarity] === 3 ? 40 : 15, RARITY[p.def.rarity].color);
   game.refreshStats();
   return { kind, pulls };
 }

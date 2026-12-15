@@ -8,6 +8,8 @@
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
 import { ZOO_DEPTH } from '../data/zoo';
+import { addFame } from '../data/fame';
+import { noteMoment } from '../data/recap';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
 import { BLOCK, GROUND_Y, type Field } from './field';
@@ -479,7 +481,17 @@ export class Monsters {
     g.shake = Math.max(g.shake, 7);
     if (by) by.party = 2.5;
     for (const k of g.krumel) if (k.mode === 'work' && Math.abs(k.x - m.x) < BLOCK * 8 && Math.abs(k.y - m.y) < BLOCK * 8) k.party = 2;
-    g.banner = { text: `BOSS BESIEGT: ${BOSS_NAME[m.type.id] || m.type.name}!`, sub: loot.join(' · '), life: 5, color: '#ffd166' };
+    // Runde 8: der Bosstöter (oder der nächste Krümel, wenn eine Falle/ein Klick es war) kommt in die Ruhmeshalle
+    let hero = by;
+    if (!hero) {
+      let bd = (BLOCK * 6) ** 2;
+      for (const k of g.krumel) { const d = (k.x - m.x) ** 2 + (k.y - m.y) ** 2; if (k.mode !== 'dead' && d < bd) { bd = d; hero = k; } }
+    }
+    const bossName = BOSS_NAME[m.type.id] || m.type.name;
+    const heroName = hero ? g.nameOf(hero) : '';
+    if (hero && addFame(s, hero.kind, g.rewards.data(hero).slot, 'boss', g.rewards.level(hero))) g.rewards.fameToast(heroName, 'boss');
+    noteMoment(s, 'boss', heroName ? `${heroName} besiegte ${bossName}` : `${bossName} besiegt`, 60, '#ffd166');
+    g.banner = { text: `BOSS BESIEGT: ${bossName}!`, sub: (heroName ? `Held: ${heroName} · ` : '') + loot.join(' · '), life: 5, color: '#ffd166' };
     sfx('legendary');
   }
 

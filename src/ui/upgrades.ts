@@ -174,7 +174,7 @@ export class UpgradePanel {
     const cap = capOf(s, def);
     // weiche Tiefen-Grenze (Runde 3): über der Tiefen-Stufe kaufbar, aber teurer
     const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
-    const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s), cap, memOf(s, def), max).cost;
+    const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s, def), cap, memOf(s, def), max).cost;
     return { lvl, atMax, locked, one, can: one <= s.ore };
   }
 
@@ -349,7 +349,7 @@ export class UpgradePanel {
   private buy(def: UpgradeDef) {
     const s = this.game.s;
     const lvl = s.upgrades[def.id] || 0;
-    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s), capOf(s, def), memOf(s, def), hardMax(s, def));
+    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
     if (n === 0 || cost > s.ore) return;
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
@@ -397,8 +397,8 @@ export class UpgradePanel {
       const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
       const over = !atMax && lvl >= cap; // über der Tiefen-Stufe: kaufbar, aber ×OVERCAP teurer (jede weitere noch teurer)
       const want = s.buyMode === 0 ? 0 : s.buyMode;
-      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s), cap, memOf(s, r.def), max);
-      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s), cap, memOf(s, r.def), max));
+      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s, r.def), cap, memOf(s, r.def), max);
+      if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s, r.def), cap, memOf(s, r.def), max));
       const can = !atMax && !locked && n > 0 && cost <= s.ore;
       r.el.classList.toggle('can', can);
       r.el.classList.toggle('max', atMax);

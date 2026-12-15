@@ -13,6 +13,9 @@ import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
 import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
+import { readFame, type FameEntry } from './data/fame';
+import { newNameSeed } from './data/names';
+import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
 
@@ -66,6 +69,9 @@ export interface GameState {
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
   fused: Record<string, number>;    // Runde 7: Karten-Fusionen je Karte (Shiny-Sterne, data/fusion.ts), bleibt für immer
   zoneGiga: Record<string, number>; // Runde 7: gefundene Riesenbrocken je Zonen-Erz (Erz-Album), bleibt für immer
+  nameSeed: number;  // Runde 8: Zufalls-Samen für Krümel-Namen (data/names.ts), bleibt für immer
+  fame: Record<string, FameEntry>; // Runde 8: Ruhmeshalle (data/fame.ts), bleibt für immer
+  autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
   chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
   daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
@@ -75,7 +81,7 @@ export interface MonsterLog { seen: number; kills: number; deaths: number; reviv
 export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0 });
 
 export function newState(): GameState {
-  return {
+  const s: GameState = {
     version: SAVE_VERSION,
     ore: START_ORE, // Runde 5: genau genug für den ersten Krümel, sonst nichts
     shards: 0,
@@ -119,9 +125,14 @@ export function newState(): GameState {
     packPromise: '',
     fused: {},
     zoneGiga: {},
+    nameSeed: newNameSeed(),
+    fame: {},
+    autoLvl: {},
     chal: newChal(),
     daily: newDaily(),
   };
+  beginRun(s); // Start-Schnappschuss für den Kernbruch-Rückblick
+  return s;
 }
 
 export function serialize(s: GameState): string {
@@ -162,6 +173,10 @@ export function deserialize(raw: string): GameState | null {
     for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
     s.look = loadLook(data.look);
     s.autoOff = { ...(data.autoOff || {}) };
+    s.autoLvl = {};
+    for (const [k, v] of Object.entries(data.autoLvl || {})) if (Number(v) > 0) s.autoLvl[k] = Math.floor(Number(v));
+    s.fame = readFame(data.fame);
+    if (!(Number(data.nameSeed) >= 0)) s.nameSeed = newNameSeed();
     s.unlocked = { ...(data.unlocked || {}) };
     s.zoo = readZoo(data.zoo);
     s.chal = readChal(data.chal);
@@ -169,6 +184,7 @@ export function deserialize(raw: string): GameState | null {
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     s.run = { ...newRun(), ...(data.run || {}) };
+    if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };

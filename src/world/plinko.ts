@@ -1,5 +1,6 @@
 // Plinko-Ausbau in der Welt: Spezial-Nägel, Spezial-Kugeln, heiße Fächer, wanderndes Jackpot-Fach,
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
+import { noteMoment } from '../data/recap';
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import type { Payout } from '../data/luck';
@@ -264,6 +265,7 @@ export class PlinkoExtras {
         const v = oreFor(180);
         g.addOre(v, x, y, true);
         this.startFever(this.ps.feverDur, 3);
+        noteMoment(s, 'jackpot', 'Jackpot 777!', 35, '#ff5f6d');
         g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
         return 'JACKPOT!';
       }

@@ -7,6 +7,8 @@ import {
   SPECIAL_XP, xpNeed, type PowerKind,
 } from '../data/rewards';
 import { isUnlocked } from '../data/unlocks';
+import { addFame, FAME_LEVELS, FAME_REASONS } from '../data/fame';
+import { noteMoment } from '../data/recap';
 import { shopNews } from '../data/shopnews';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
@@ -65,6 +67,12 @@ export class Rewards {
 
   onToast(fn: (t: Toast) => void) { this.toastFns.push(fn); }
   toast(t: Toast) { for (const fn of this.toastFns) fn(t); }
+  /** Runde 8: Meldung, wenn ein Krümel in die Ruhmeshalle kommt (erst, wenn die Halle freigeschaltet ist). */
+  fameToast(name: string, why: keyof typeof FAME_REASONS) {
+    if (!isUnlocked(this.g.s, 'ruhm')) return;
+    const r = FAME_REASONS[why];
+    this.toast({ text: `${name}: Ruhmeshalle!`, sub: `${r.name} · ${r.text}`, color: r.color, icon: 'feat' });
+  }
   /** Runde 7 „alles belohnen“: die Anzeige (ui/juice.ts) hängt hier Feuerwerk und Zähler-Pops an. Nur Optik. */
   private partyFns: ((c: Celebrate) => void)[] = [];
   onCelebrate(fn: (c: Celebrate) => void) { this.partyFns.push(fn); }
@@ -97,6 +105,8 @@ export class Rewards {
     const xp = this.g.s.crew[k.kind]?.[slot] || 0;
     d = { xp, lvl: krumelLevel(xp), slot, team: 0 };
     this.kd.set(k, d);
+    // Runde 8: alte Spielstände – wer schon hoch genug ist, kommt still in die Ruhmeshalle
+    for (const [lv, why] of FAME_LEVELS) if (d.lvl >= lv) addFame(this.g.s, k.kind, slot, why, d.lvl);
     return d;
   }
   level(k: Krumel) { return this.data(k).lvl; }
@@ -122,7 +132,11 @@ export class Rewards {
       this.burst(k.x, k.y - 4, 'fx_levelup', 'burst', 0.6);
       g.sparkle(k.x, k.y, 24);
       if (g.onScreen(k.x, k.y)) sfx('holo', 1.1);
-      if (r >= 2 && this.xpOn()) this.toast({ text: `Ein Krümel ist ${rank.name}!`, sub: `Level ${lvl} · +${Math.round((krumelLvlMult(lvl) - 1) * 100)} % Schaden`, color: rank.color, icon: rank.anim });
+      const name = g.nameOf(k);
+      if (r >= 2 && this.xpOn()) this.toast({ text: `${name} ist ${rank.name}!`, sub: `Level ${lvl} · +${Math.round((krumelLvlMult(lvl) - 1) * 100)} % Schaden`, color: rank.color, icon: rank.anim });
+      if (r >= 2) noteMoment(g.s, 'record', `${name} wurde ${rank.name}`, 12 + r * 6, rank.color);
+      // Runde 8: Meister, Großmeister, Legende kommen in die Ruhmeshalle
+      for (const [lv, why] of FAME_LEVELS) if (lvl >= lv && addFame(g.s, k.kind, d.slot, why, lvl)) this.fameToast(name, why);
     } else {
       g.float(k.x, k.y - 14, `LV ${lvl}!`, '#7aff9a', 7);
       g.sparkle(k.x, k.y, 8);

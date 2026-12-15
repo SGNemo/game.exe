@@ -81,6 +81,9 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => kern(s) },
   { id: 'doppelt', name: 'Doppelt oder nichts', text: 'Nach einem Gewinn darfst du jetzt verdoppeln: 50:50, sonst ist der Gewinn weg. Freiwillig! Wer nichts tut, behält den Gewinn.',
     when: s => depth(s) >= 60 || (s.gamble?.donWins || 0) > 0 || kern(s) },
+  // Runde 8: Ruhmeshalle im Dorf, sobald es den ersten besonderen Krümel gibt (Meister, Boss besiegt, Held eines Laufs)
+  { id: 'ruhm', name: 'Ruhmeshalle', text: 'Besondere Krümel bekommen einen Ehrenplatz im Dorf. Klick auf die Halle zeigt sie alle.',
+    when: s => kern(s) || (s.fame ? Object.keys(s.fame).length : 0) > 0 },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 
@@ -134,8 +137,75 @@ export const AUTOMATIONS: AutomationDef[] = [
   { id: 'a_verwalter', name: 'Verwalter', text: 'kauft Pack- und Offline-Upgrades von selbst', groups: ['Packs', 'Offline'] },
   { id: 'a_kern', name: 'Kern-Gärtner', text: 'kauft Kern-Upgrades von selbst', groups: [] },
 ];
-/** Wie oft (Sekunden) jede Automatik etwas kauft. */
+/** Wie oft (Sekunden) jede Automatik etwas kauft (Stufe 1). */
 export const AUTOMATION_EVERY = 1.5;
+
+// ---------------- Runde 8: Automatik-Stufen ----------------
+// Jede Automatik startet auf Stufe 1 und lässt sich mit Kernsplittern bis Stufe AUTO_MAX ausbauen.
+// Alles gedeckelt: schneller kaufen, kleiner Rabatt in den eigenen Reitern (max. 12 %),
+// Pack-Bote: schneller öffnen + Packs je Kernbruch, Kern-Gärtner: mehr Kernsplitter (max. +12 %).
+export const AUTO_MAX = 5;
+/** Pack-Bote: alle so viele Sekunden ein Pack (Stufe 1). */
+export const PACK_BOT_EVERY = 4;
+export const AUTO_TIERS = ['Lehrling', 'Geselle', 'Profi', 'Meister', 'Großmeister'];
+export const AUTO_TIER_COLORS = ['#d9935a', '#d8e0ec', '#9fe3a0', '#ffd166', '#8ae8ff'];
+/** Kosten in Kernsplittern für Stufe l -> l+1 (Index = aktuelle Stufe). */
+const AUTO_COST = [0, 3, 6, 12, 24];
+/** Rabatt je Stufe über 1 (Reiter der Automatik). */
+export const AUTO_DISCOUNT = 0.03;
+/** Kern-Gärtner: mehr Kernsplitter je Stufe über 1. */
+export const AUTO_KERN_BONUS = 0.03;
+
+/** Stufe einer Automatik (0 = noch nicht freigeschaltet). */
+export function autoLevel(s: GameState, id: string): number {
+  const i = AUTOMATIONS.findIndex(a => a.id === id);
+  if (i < 0 || i >= (s.kern?.count || 0)) return 0;
+  return Math.min(AUTO_MAX, 1 + (s.autoLvl?.[id] || 0));
+}
+/** Kosten der nächsten Stufe (Infinity = max oder nicht freigeschaltet). */
+export function autoUpCost(s: GameState, id: string): number {
+  const l = autoLevel(s, id);
+  return l <= 0 || l >= AUTO_MAX ? Infinity : AUTO_COST[l];
+}
+export function buyAutoLevel(s: GameState, id: string): boolean {
+  const c = autoUpCost(s, id);
+  if (!isFinite(c) || s.kern.shards < c) return false;
+  s.kern.shards -= c;
+  if (!s.autoLvl) s.autoLvl = {};
+  s.autoLvl[id] = (s.autoLvl[id] || 0) + 1;
+  return true;
+}
+/** Kauft die billigste Automatik-Stufe (Bot und Kern-Gärtner). */
+export function buyCheapestAuto(s: GameState): string | null {
+  let best: string | null = null, bc = Infinity;
+  for (const a of AUTOMATIONS) { const c = autoUpCost(s, a.id); if (c < bc) { bc = c; best = a.id; } }
+  return best && buyAutoLevel(s, best) ? best : null;
+}
+/** Takt in Sekunden: Stufe 1 = 1,5 s, Stufe 5 = 0,5 s. */
+export function autoEvery(s: GameState, id: string, base = AUTOMATION_EVERY): number {
+  const l = Math.max(1, autoLevel(s, id));
+  return base / (1 + 0.5 * (l - 1));
+}
+/** Preis-Faktor für ein Upgrade der Gruppe (Rabatt der zuständigen Automatik, auch wenn sie gerade aus ist). */
+export function autoDiscount(s: GameState, group: string): number {
+  for (const a of AUTOMATIONS) {
+    if (!a.groups.includes(group)) continue;
+    const l = autoLevel(s, a.id);
+    return l > 1 ? 1 - AUTO_DISCOUNT * (l - 1) : 1;
+  }
+  return 1;
+}
+/** Pack-Bote ab Stufe 2: +1 Pack je Kernbruch und Stufe. */
+export function autoPackBonus(s: GameState): number { return Math.max(0, autoLevel(s, 'a_packs') - 1); }
+/** Kern-Gärtner ab Stufe 2: mehr Kernsplitter. */
+export function autoKernMult(s: GameState): number { return 1 + AUTO_KERN_BONUS * Math.max(0, autoLevel(s, 'a_kern') - 1); }
+/** Was die Stufe l bringt (Text fürs Kern-Menü). */
+export function autoLevelText(a: AutomationDef, l: number): string {
+  const every = (AUTOMATION_EVERY / (1 + 0.5 * (l - 1))).toFixed(1).replace('.', ',');
+  if (a.id === 'a_packs') return `öffnet alle ${(PACK_BOT_EVERY / (1 + 0.5 * (l - 1))).toFixed(1).replace('.', ',')} s · +${l - 1} Packs je Kernbruch`;
+  if (a.id === 'a_kern') return `kauft alle ${every} s · +${Math.round(AUTO_KERN_BONUS * 100 * (l - 1))} % Kernsplitter`;
+  return `kauft alle ${every} s · ${Math.round(AUTO_DISCOUNT * 100 * (l - 1))} % billiger`;
+}
 
 /** Freigeschaltete Automatiken (unabhängig davon, ob abgeschaltet). */
 export function automationsOwned(s: GameState): AutomationDef[] {

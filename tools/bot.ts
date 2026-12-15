@@ -42,7 +42,7 @@ const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
 const { openOnePack } = await import('../src/ui/packs');
 const { fuseAll } = await import('../src/data/fusion');
-const { isUnlocked } = await import('../src/data/unlocks');
+const { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } = await import('../src/data/unlocks');
 const { fmt, fmtTime } = await import('../src/format');
 const P = await import('../src/data/progress');
 const { ULTRAS } = await import('../src/data/treasure');
@@ -202,6 +202,10 @@ function kernShop() {
       if (u.max !== undefined && l >= u.max) continue;
       if (u.cost(l) < bc) { bc = u.cost(l); best = u; }
     }
+    // Runde 8: Automatik-Stufen mitbedenken (billigstes zuerst)
+    let ac = Infinity, aid = '';
+    for (const a of AUTOMATIONS) { const c = autoUpCost(s, a.id); if (c < ac) { ac = c; aid = a.id; } }
+    if (ac < bc && ac <= s.kern.shards) { buyAutoLevel(s, aid); continue; }
     if (!best || bc > s.kern.shards) break;
     s.kern.shards -= bc; s.kern.ups[best.id] = (s.kern.ups[best.id] || 0) + 1;
   }

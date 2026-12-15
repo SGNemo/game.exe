@@ -5,6 +5,7 @@
 // Im Tiergarten laufen die Tiere herum; ein Herz-Bläschen zeigt, wer gestreichelt werden will.
 // Streicheln: Herzen, Ton und „Streichel-Glück“ (alles Erz eine Weile mehr). Ein Tierpfleger macht das später von selbst.
 // Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde, Namen siehe ROADMAP.md).
+import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
 import { ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
@@ -121,6 +122,7 @@ export class Zoo {
     z.freed++;
     const shiny = rnd() < SHINY_CHANCE;
     if (shiny) z.shiny[id] = (z.shiny[id] || 0) + 1;
+    noteMoment(g.s, 'hero', `${shiny ? 'Shiny-' : ''}${a.name} befreit`, shiny ? 45 : 18 + 4 * (['common', 'rare', 'epic', 'legendary'].indexOf(a.rarity) + 1));
     const lvlBefore = friendLevel(ptsBefore), lvl = friendLevel(friendPoints(z, id));
     g.refreshStats();
     g.emit('stats');
