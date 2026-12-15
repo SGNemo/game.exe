@@ -39,22 +39,23 @@ export function reachOk(f: Field, extra: Set<number>): boolean {
 /** Expeditions-Ziel: ein kleiner Raum (bis 4×3) im Seitenstollen. */
 export function placeGoal(f: Field, kind: string, caveCells: number[]): void {
   const w = f.wing;
-  if (!w.wl || f.rows < 9) return;
+  if (!w.wl || f.rows < 5) return;
   const ww = w.wl - 2;
-  const gw = Math.min(4, ww), gh = 3;
+  const gw = Math.min(4, ww), gh = f.rows >= 9 ? 3 : 2;
   for (let tries = 0; tries < 16; tries++) {
     const side: -1 | 1 = rr() < 0.5 ? -1 : 1;
     const xs = side < 0 ? 0 : f.cols - w.wr + 2;
     const x0 = xs + Math.floor(rr() * (ww - gw + 1));
-    const y0 = 3 + Math.floor(rr() * (f.rows - gh - 5));
+    const y0 = 2 + Math.floor(rr() * Math.max(1, f.rows - gh - 2));
     const cells: number[] = [];
     let bad = false;
     for (let y = y0; y < y0 + gh && !bad; y++) for (let x = x0; x < x0 + gw; x++) {
       const i = f.at(x, y);
-      if (i < 0 || f.isChasm(i) || f.special[i] === 'treasure' || w.caches.includes(i)) { bad = true; break; }
+      if (i < 0 || f.isChasm(i)) { bad = true; break; }
+      if (f.special[i] === 'treasure' || w.caches.includes(i)) continue; // Schatz/Fundstelle bleibt, gehört nur nicht zum Ziel
       cells.push(i);
     }
-    if (bad) continue;
+    if (bad || cells.length < 4) continue;
     for (const i of cells) {
       if (f.link[i] >= 0) for (const c of f.cellsOf(i)) f.link[c] = -1;
       const n = caveCells.indexOf(i);

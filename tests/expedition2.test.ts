@@ -20,7 +20,7 @@ const chances = (extra: Partial<SpecialChances> = {}): SpecialChances => ({
 describe('Expedition 2: Feld', () => {
   it('Ziel liegt im Seitenstollen, nie in der Schlucht', () => {
     for (let n = 0; n < 30; n++) {
-      const f = new Field(40 + 2 * W, 24, 3, 60, chances({ goal: 'kristall' }));
+      const f = new Field(16 + 2 * W, n % 2 ? 8 : 24, 3, 60, chances({ goal: 'kristall' }));
       const g = f.wing.goal!;
       expect(g).toBeTruthy();
       expect(g.cells.length).toBe(g.total);

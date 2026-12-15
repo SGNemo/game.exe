@@ -477,7 +477,7 @@ export class ExpeditionPlus {
   private renderCable(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, ex = g.st.expedition, t = g.time;
     if (!ex.cable || !g.s.exp.cableBuilt || !f.wing.wl) return;
-    const x0 = f.left + BLOCK, x1 = f.left + f.width - BLOCK, y = -10;
+    const x0 = f.left + BLOCK, x1 = f.left + f.width - BLOCK, y = -20;
     if (!g.inView((x0 + x1) / 2, y, f.width / 2)) return;
     // Masten an beiden Enden und Seil mit leichtem Durchhang
     ctx.fillStyle = '#5a3420';
