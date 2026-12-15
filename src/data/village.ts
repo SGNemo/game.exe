@@ -8,7 +8,7 @@ const x = (v: number) => '×' + fmt(v);
 /** Upgrades der neuen Dorf-Gebäude (Reiter Dorf). Stufe 1 = Gebäude bauen, jede weitere = ausbauen. */
 export const VILLAGE_UPGRADES: UpgradeDef[] = [
   { id: 'lanterns', name: 'Laternenweg', group: 'Dorf', baseCost: 400, growth: 2.5, max: 10, unlockOre: 250,
-    effect: l => `${l} Lichterketten im Dorf · Fackel-Bonus im Feld +${pct(0.03 * l)}` },
+    effect: l => `${l} Lichterkette${l === 1 ? "" : "n"} im Dorf · Fackel-Bonus im Feld +${pct(0.03 * l)}` },
   { id: 'storehouse', name: 'Lager', group: 'Dorf', baseCost: 700, growth: 3, max: 10, unlockOre: 400,
     effect: l => `Kugel-Speicher ${x(1 + 0.5 * l)} · offline +${l} Std` },
   { id: 'bakery', name: 'Bäckerei', group: 'Dorf', baseCost: 1200, growth: 3.3, max: 10, unlockOre: 700,

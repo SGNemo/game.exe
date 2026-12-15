@@ -348,7 +348,7 @@ export class Village {
         const a = list[k], b = list[k + 1];
         const n = Math.max(4, Math.round(Math.abs(b.x - a.x) / 6));
         for (let j = 1; j < n; j++) {
-          const q = j / n, x = a.x + (b.x - a.x) * q, y = -26 + Math.sin(q * Math.PI) * 6;
+          const q = j / n, x = a.x + (b.x - a.x) * q, y = -22 + Math.sin(q * Math.PI) * 5;
           out.push([x, y, cols[(j + chains + Math.floor(t * 2)) % cols.length]]);
         }
       }
@@ -359,12 +359,15 @@ export class Village {
   private drawLanterns(ctx: CanvasRenderingContext2D, t: number) {
     const bulbs = this.lanternBulbs(t);
     if (!bulbs.length) return;
-    ctx.fillStyle = 'rgba(40,24,50,0.9)';
-    for (const [x, y] of bulbs) ctx.fillRect(x - 3, y - 1, 6, 1);
+    // dünner Draht, kleine Birnchen mit weichem Schein
+    ctx.fillStyle = 'rgba(30,18,40,0.8)';
+    for (const [x, y] of bulbs) ctx.fillRect(x - 3, y - 0.5, 6, 0.5);
     ctx.globalCompositeOperation = 'lighter';
     for (const [x, y, c] of bulbs) {
-      ctx.fillStyle = c; ctx.fillRect(x - 0.5, y, 1.5, 2);
-      ctx.globalAlpha = 0.25; ctx.fillRect(x - 2, y - 1.5, 4.5, 5); ctx.globalAlpha = 1;
+      const g = ctx.createRadialGradient(x, y + 1, 0, x, y + 1, 4);
+      g.addColorStop(0, c + '88'); g.addColorStop(1, c + '00');
+      ctx.fillStyle = g; ctx.fillRect(x - 4, y - 3, 8, 8);
+      ctx.fillStyle = c; ctx.fillRect(x - 0.5, y, 1, 1.5);
     }
     ctx.globalCompositeOperation = 'source-over';
   }
