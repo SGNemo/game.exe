@@ -4,6 +4,7 @@ export const SAVE_KEY = 'kruemelbruch-save';
 export const SAVE_VERSION = 2;
 
 import type { FieldSave } from './world/field';
+import { copiesFor } from './data/levels';
 
 export interface GameState {
   version: number;
@@ -12,12 +13,13 @@ export interface GameState {
   packs: number;
   packsOpened: number;
   upgrades: Record<string, number>;
-  cards: Record<string, number>;
+  cards: Record<string, number>;     // Karten-Level (abgeleitet aus cardCopies)
+  cardCopies: Record<string, number>; // gesammelte Kopien je Karte (Level-Schwellen 1, 3, 5, 10, 25 ...)
   field: FieldSave | null;
   store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
   ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
   ultraUps: Record<string, number>;
-  relics: Record<string, number>;     // Fundstücke
+  relics: Record<string, number>;     // Fundstücke: gefundene Kopien (Level über Schwellen)
   totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
@@ -36,6 +38,7 @@ export function newState(): GameState {
     packsOpened: 0,
     upgrades: {},
     cards: {},
+    cardCopies: {},
     field: null,
     store: { n: 0, value: 0 },
     ultra: 0,
@@ -64,6 +67,9 @@ export function deserialize(raw: string): GameState | null {
     const s: GameState = { ...base, ...data, totals: { ...base.totals, ...(data.totals || {}) } };
     s.upgrades = { ...(data.upgrades || {}) };
     s.cards = { ...(data.cards || {}) };
+    s.cardCopies = { ...(data.cardCopies || {}) };
+    // alte Spielstände: Level kam direkt aus Kopien -> Kopien so setzen, dass das Level erhalten bleibt
+    for (const [id, lvl] of Object.entries(s.cards)) if (!(id in s.cardCopies)) s.cardCopies[id] = copiesFor(lvl);
     s.ultraUps = { ...(data.ultraUps || {}) };
     s.relics = { ...(data.relics || {}) };
     const g = data.gamble || {};
