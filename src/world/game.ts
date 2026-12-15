@@ -25,6 +25,8 @@ import { openBuildingInfo } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
+import { coinSplit } from '../coins';
+import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
@@ -147,6 +149,8 @@ interface Floater {
   x: number; y: number; text: string; color: string; life: number; size: number;
   /** gebündelt: so viele gleiche Texte/Zahlen stecken drin; val = Summe der Zahlen; pre/suf = Text davor/danach */
   n: number; val?: number; pre?: string; suf?: string;
+  /** Münzstufe der Zahl (0 = normales Erz): Icon hinter dem Text */
+  coin?: number;
   /** kurzer „Plopp“ beim Dazukommen (1 → 0) */
   pop: number;
 }
@@ -2296,11 +2300,14 @@ export class Game {
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
       o.size = Math.min(size + 5, Math.max(o.size, size) + 0.5);
-      o.text = pre + fmt(o.val!) + suf;
+      const c = coinSplit(o.val!);
+      o.text = pre + fmt(c.v) + suf; o.coin = c.t;
       return;
     }
     if (this.floaters.length > 80) this.floaters.shift();
-    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text: pre + fmt(val) + suf, color, life: 1, size, n: 1, val, pre, suf, pop: 0 });
+    // Schwebe-Zahlen sind Erz: ab 1 Mio in Münzstufen (Bronze, Silber, …) mit Icon
+    const c = coinSplit(val);
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text: pre + fmt(c.v) + suf, color, life: 1, size, n: 1, val, pre, suf, pop: 0, coin: c.t });
   }
   /** Ein frischer Schwebe-Text derselben Art in der Nähe (Abstand in Bildschirm-Pixeln, also zoom-abhängig). */
   private nearFloater(x: number, y: number, color: string, text?: string, numKey?: string): Floater | null {
@@ -2872,6 +2879,18 @@ export class Game {
       ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
       ctx.strokeStyle = '#120d1c';
       const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
+      if (fl.coin) {
+        // Münz-Icon rechts neben der Zahl, beides zusammen mittig
+        const fsz = Math.round(fl.size * fs * (1 + 0.3 * fl.pop));
+        const ic = Math.max(10, Math.round(fsz / 10) * 10), half = ctx.measureText(tx).width / 2;
+        const cx = Math.round(x - ic / 2 - 1);
+        ctx.strokeText(tx, cx, y);
+        ctx.fillStyle = fl.pop > 0.5 ? '#ffffff' : fl.color;
+        ctx.fillText(tx, cx, y);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(coinCanvas(fl.coin), Math.round(cx + half + 2), Math.round(y - ic / 2), ic, ic);
+        continue;
+      }
       ctx.strokeText(tx, x, y);
       ctx.fillStyle = fl.pop > 0.5 ? '#ffffff' : fl.color;
       ctx.fillText(tx, x, y);

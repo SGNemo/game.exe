@@ -797,3 +797,17 @@ body.collapsed #camctl { right: 44px; }
 .packstage.k-regen .rays { animation: spin 2.5s linear infinite, huecycle 1.2s linear infinite; }
 .packstage.k-regen > .dim { background: radial-gradient(ellipse at 50% 45%, rgba(80,20,70,.75), rgba(4,2,10,.94)); }
 @media (prefers-reduced-motion: reduce) { .gifttag, .luckbar.full, .tag.settag.done, .cardwrap.lvlup .cardback { animation: none; } }
+
+/* Münzstufen (Runde 11, src/coins.ts + src/ui/coinart.ts): Pixel-Icons als Hintergrund, Bilder kommen per JS */
+.coin { display: inline-block; width: 16px; height: 16px; background-size: 100% 100%; image-rendering: pixelated; vertical-align: -3px; margin: 0 2px; flex: none; }
+.coin.big { width: 30px; height: 30px; margin: 0; vertical-align: middle; }
+.coin.sm { width: 12px; height: 12px; vertical-align: -1px; margin: 0 1px; }
+.coin[hidden] { display: none; }
+.up .ct .coin { width: 14px; height: 14px; vertical-align: -2px; }
+.coinnum { font-weight: inherit; }
+/* Stufen-Tafel (Einstellungen / Klick auf den Erz-Zähler) */
+.cointable { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 8px 0; }
+.cointable div { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: rgba(255,255,255,.04); font: 13px Silkscreen, monospace; }
+.cointable div.got { background: rgba(255,220,120,.10); }
+.cointable div:not(.got) { opacity: .45; }
+.cointable .coin { width: 24px; height: 24px; }

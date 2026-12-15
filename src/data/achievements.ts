@@ -1,6 +1,7 @@
 // Erfolge (Achievements): bleiben für immer (auch über Kernbruch) und geben Gems.
 // Gems kauft man im Gem-Laden: Krümel-Skins, UI-Themes und Titel (data/cosmetics.ts).
 // Ein Erfolg = eine Kennzahl aus dem Spielstand + ein Ziel. Stufen-Reihen (I, II, III ...) erzeugt series().
+import { oreTxt } from '../coins';
 import type { GameState } from '../state';
 import { CARDS } from './cards';
 import { SETS, setOwned } from './sets';
@@ -109,7 +110,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('layers', 'abbau', ['Durchgebrochen', 'Stockwerk für Stockwerk', 'Schichtarbeit', 'Lagenleger', 'Schichtende', 'Ebenen-Ewigkeit'],
     g => `Schaffe ${fmt(g)} Ebenen`, c => c.s.totals.layers, [1, 5, 20, 50, 100, 250]),
   ...series('ore', 'abbau', ['Erste Krümel Erz', 'Säckchen voll', 'Erz-Händler', 'Erz-Baron', 'Erz-Drache', 'Erz-Universum'],
-    g => `Verdiene insgesamt ${fmt(g)} Erz`, c => c.s.totals.ore, [1000, 1e5, 1e7, 1e9, 1e12, 1e15]),
+    g => `Verdiene insgesamt ${oreTxt(g)}`, c => c.s.totals.ore, [1000, 1e5, 1e7, 1e9, 1e12, 1e15]),
   ...series('clicks', 'abbau', ['Anstupser', 'Fähnchen-Fan', 'Wegweiser', 'Bauleiter'],
     g => `Markiere ${fmt(g)} Blöcke`, c => c.s.totals.clicks, [10, 100, 500, 2000]),
 
