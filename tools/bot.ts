@@ -112,6 +112,7 @@ if (process.env.PACKSRC) {
   });
 }
 const g: Game = new Game(s);
+const curioSeen = new Set<string>(Object.keys(s.curio.found));
 const shardSrc: Record<string, number> = {};
 if (process.env.PACKSRC) {
   const orig = g.addShards.bind(g);
@@ -398,6 +399,7 @@ try {
       checkNumbers();
       trackStall();
       track();
+      for (const id of Object.keys(s.curio.found)) if (!curioSeen.has(id)) { curioSeen.add(id); log(`    Kuriosität: ${id} (${fmtTime(t)}, ${s.run.maxDepth} m, Level ${s.xp.lvl})`); }
       if (t - lastLog >= 3600) { lastLog = t; log(`-- ${line()}`); }
       if (process.env.DIAG === '2' && t - lastDiag >= 60) {
         lastDiag = t;
