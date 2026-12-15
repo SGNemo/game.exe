@@ -187,6 +187,11 @@ export function deserialize(raw: string): GameState | null {
     s.curio = readCurio(data.curio);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
+    // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
+    for (const m of [s.upgrades, s.kern.mem]) {
+      const l = Number(m.trichter) || 0;
+      if (l > 1) { m.trichter = 1; m.trichter_takt = Math.max(Number(m.trichter_takt) || 0, l - 1); }
+    }
     s.run = { ...newRun(), ...(data.run || {}) };
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
