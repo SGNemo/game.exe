@@ -316,10 +316,14 @@ export class Zoo {
       if (z.helped === 1) g.rewards.toast({ text: `${ANIMAL_BY_ID[h.id].name} hilft jetzt mit!`, sub: `Helfer-Tiere: ${ANIMAL_BY_ID[h.id].name} ${h.text}. Mehr Freundschaft = öfter.`, color: '#ff9ad0' });
     };
     if (h.id === 'maus') {
-      if (!(g.s.oreRate > 0)) return false;
       tx = 0; ty = g.boardTop - 26;
       act = () => {
-        const n = 3, v = g.s.oreRate * 1.5;
+        // Wert wie frisch abgebaute Blöcke (nicht aus der Erz-Rate, sonst schaukelt es sich auf)
+        const ff = g.field;
+        let i = -1;
+        for (let k = 0; k < 20 && i < 0; k++) { const j = Math.floor(rnd() * ff.hp.length); if (ff.isMinable(j)) i = j; }
+        if (i < 0) return;
+        const n = 3, v = ff.value(i) * st.valueMult * st.oreMult;
         g.addToDrop(n, v);
         done(`Maus bringt ${n} Kugeln`, tx, ty);
       };

@@ -138,7 +138,7 @@ export const BOSS_NAME: Record<string, string> = {
 /** Ab dieser Tiefe (m) kann ein Boss auftauchen. */
 export const BOSS_DEPTH = 14;
 /** Chance, dass ein aufwachendes Monster ein Boss ist (höchstens einer je Ebene). */
-export const BOSS_CHANCE = 0.07;
+export const BOSS_CHANCE = 0.035;
 /** Boss: so viel mal mehr Lebenspunkte und so lange wach (s). Bosse erschrecken nur, sie schicken niemanden ins Grab. */
 export const BOSS_HP = 10;
 export const BOSS_LIFE = 240;
