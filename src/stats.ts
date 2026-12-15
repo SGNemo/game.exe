@@ -258,7 +258,7 @@ export function computeStats(s: GameState): Stats {
     layerSpan: Math.min(12, 5 + 4 * (s.run?.layers || 0)), // Runde 5: 1 Meter = ca. 2 Reihen, Zonen dauern doppelt so lange
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
-    treasureChance: !on('schaetze') ? 0 : 0.0015 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
+    treasureChance: !on('schaetze') ? 0 : 0.0005 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
     // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
     boardRows: 5 + Math.min(3, s.run?.layers || 0) + L('boardrows'),
     pegBonus: 0.03 * L('peghit'),
