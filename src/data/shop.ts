@@ -27,7 +27,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   // Feld
   oreveins: 2, veins: 3, field: 3, coinblk: 3, goldblk: 4,
   hoehlenkunde: 4, newore: 5, beben: 5, bombblk: 6,
-  broeckeln: 6, shardblk: 7, zonenerz: 7, ereignisdauer: 8,
+  broeckeln: 6, shardblk: 7, zonenerz: 7, ereignisdauer: 8, geschichten: 9,
   meteor: 8, sprengmeister: 9,
   // Dorf (erst nach der Dorf-Freischaltung)
   house: 1, campfire: 4, well: 4, beds: 5, floors: 5, lanterns: 5,
