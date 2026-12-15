@@ -1232,6 +1232,207 @@ def add_wonders(sheets):
     sheets["wonder"] = sheet(frames, WW, WH, anims)
 
 
+# =========================================================== Expedition 2 (Bestellung "Expedition 2 ausbauen")
+# Ein Sheet = eine Framegröße: alles 16x16, kleinere Dinge sitzen mittig im Frame.
+def center16(img):
+    out = blank(16, 16)
+    out.alpha_composite(img, ((16 - img.width) // 2, (16 - img.height) // 2))
+    return out
+
+
+def goal_ruine(v):
+    img = blank(16, 16)
+    a = 200
+    st = [C("hall_hi")[:3] + (a,), C("hall")[:3] + (a,), C("hall_lo")[:3] + (a,)]
+    if v == 0:   # Mauerstück
+        for row, (x0, x1) in enumerate(((2, 13), (1, 9), (4, 14))):
+            y = 5 + row * 3
+            for x in range(x0, x1 + 1):
+                for k in range(3):
+                    img.putpixel((x, y + k), st[2] if k == 2 or x in (x0, x1) else st[1])
+            for x in range(x0 + 3, x1, 5):
+                img.putpixel((x, y), st[2]); img.putpixel((x, y + 1), st[2])
+            img.putpixel((x0 + 1, y), st[0])
+    elif v == 1:   # Säulenrest
+        for y in range(4, 15):
+            for x in range(5, 11):
+                img.putpixel((x, y), st[0] if x == 5 else st[2] if x == 10 else st[2] if x == 8 else st[1])
+        for x in range(4, 12):
+            img.putpixel((x, 14), st[2])
+            img.putpixel((x, 4 + (x % 3 == 0)), st[0])
+    else:   # Runenplatte
+        for y in range(3, 14):
+            for x in range(3, 13):
+                img.putpixel((x, y), st[2] if x in (3, 12) or y in (3, 13) else st[1])
+        for (x, y) in ((6, 6), (7, 7), (8, 8), (9, 6), (6, 9), (7, 10), (9, 10)):
+            img.putpixel((x, y), C("violet_hi"))
+    return img
+
+
+def goal_pilz(v):
+    img = blank(16, 16)
+    spots = [((4, 11, 2.6), (10, 9, 3.2)), ((7, 10, 3.4), (12, 12, 2)), ((3, 12, 2), (8, 11, 2.4), (12, 10, 2.8))][v]
+    for (x, y, r) in spots:
+        for yy in range(int(y), 16):
+            _px(img, [(int(x), yy)], "pale_hi")
+        disc(img, x, y - 1, r + .8, "outline")
+        disc(img, x, y - 1, r, "shroom")
+        _px(img, [(int(x - r / 2), int(y - 1 - r / 2))], "shroom_hi")
+        _px(img, [(int(x + 1), int(y - 1))], "pink_hi")
+        for yy in range(int(y + r - 1), 16):
+            _px(img, [(int(x), yy)], "pale_hi")
+    return img
+
+
+def goal_kristall(f):
+    img = blank(16, 16)
+    for (x, h, w) in ((4, 8, 1), (8, 12, 2), (12, 7, 1)):
+        for k in range(h):
+            ww = w if k < h - 2 else 0
+            for dx in range(-ww - 1, ww + 2):
+                c = "outline" if abs(dx) == ww + 1 else ("teal_hi" if dx < 0 else "teal" if dx == 0 else "teal_lo")
+                _px(img, [(x + dx, 15 - k)], c)
+        _px(img, [(x, 15 - h)], "outline")
+    sh = [(8, 6 + f * 2), (4, 10 + (f % 2)), (12, 12 - (f % 3))]
+    for p in sh:
+        _px(img, [p], "white")
+    return img
+
+
+def goal_lager(v):
+    img = blank(16, 16)
+    if v == 0:   # Kiste
+        rect(img, 2, 6, 13, 15, OUT); rect(img, 3, 7, 12, 14, C("wood"))
+        rect(img, 3, 7, 12, 7, C("toast_hi")); rect(img, 3, 10, 12, 10, C("wood_lo"))
+        _px(img, [(3 + i, 7 + i * 7 // 9) for i in range(10)], "wood_lo")
+        _px(img, [(7, 11), (8, 11)], "gold")
+    else:   # Fass
+        rect(img, 4, 4, 11, 15, OUT); rect(img, 5, 5, 10, 14, C("wood"))
+        _px(img, [(3, y) for y in range(6, 14)] + [(12, y) for y in range(6, 14)], "outline")
+        rect(img, 4, 6, 11, 13, C("wood")); _px(img, [(4, y) for y in range(6, 14)], "toast")
+        for y in (6, 12):
+            rect(img, 4, y, 11, y, C("metal_lo"))
+        _px(img, [(9, y) for y in range(5, 15)], "wood_lo")
+        rect(img, 5, 4, 10, 4, C("toast_hi"))
+    return img
+
+
+def pocket(kind, f):
+    img = blank(16, 16)
+    hi, md, lo = (("sky_hi", "sky", "sky_lo") if kind == "water" else ("mint_hi", "moss", "moss_lo"))
+    wob = [0, .5, 0, -.5][f] if kind == "gas" else 0
+    disc(img, 8, 8.5, 6.4 + wob, "outline")
+    disc(img, 8, 8.5, 5.6 + wob, lo)
+    disc(img, 7.4, 8, 4.4 + wob, md)
+    _px(img, [(5, 5), (6, 5), (5, 6)], hi)
+    if kind == "water":
+        for i, (x, y0) in enumerate(((7, 12), (10, 11), (9, 13))):
+            y = y0 - ((f + i * 2) % 4) * 2
+            if 3 <= y <= 13:
+                _px(img, [(x, y)], "white")
+        _px(img, [(4, 9 + (f % 2)), (12, 9 + ((f + 1) % 2))], "sky_lo")
+    else:
+        for i in range(3):
+            a = (f / 4 + i / 3) * TAU
+            _px(img, [(int(8 + 3 * math.cos(a)), int(9 + 2.5 * math.sin(a)))], hi)
+        _px(img, [(8, 2 - (f % 2) + 1)], "mint_hi")
+    return img
+
+
+def pump(f):
+    img = blank(12, 10)
+    rect(img, 4, 3, 7, 9, OUT); rect(img, 5, 4, 6, 9, C("wood"))
+    rect(img, 2, 8, 9, 9, OUT); rect(img, 3, 8, 8, 8, C("wood_lo"))
+    _px(img, [(7, 5), (8, 5), (9, 6)], "metal")             # Ausguss
+    if f in (1, 2):
+        _px(img, [(9, 7)], "sky_hi")
+    ang = [-2, 0, 2, 0][f]
+    for k in range(6):   # Schwengel
+        _px(img, [(5 - k, 3 + (ang * k) // 4)], "wood" if k < 5 else "toast_hi")
+    _px(img, [(5, 2), (6, 2)], "outline")
+    return img
+
+
+def vent(f):
+    img = blank(12, 10)
+    rect(img, 1, 0, 10, 9, OUT); rect(img, 2, 1, 9, 8, C("metal_lo"))
+    cx, cy = 5.5, 4.5
+    for i in range(4):
+        a = (i / 4 + f / 16) * TAU
+        for r in (1, 2, 3):
+            _px(img, [(int(round(cx + r * math.cos(a))), int(round(cy + r * math.sin(a))))], "metal_hi")
+    _px(img, [(5, 4), (6, 4), (5, 5), (6, 5)], "outline")
+    return img
+
+
+def camp_tent(v):
+    img = blank(16, 12)
+    hi, md, lo = (("sky_hi", "sky", "sky_lo") if v == 0 else ("clay_hi", "clay", "clay_lo"))
+    for y in range(1, 12):
+        w = int(y * 0.75)
+        rect(img, 8 - w - 1, y, 7 + w + 1, y, OUT)
+        if w:
+            rect(img, 8 - w, y, 7 + w, y, C(md))
+            _px(img, [(8 - w, y)], hi); _px(img, [(7 + w, y)], lo)
+    for y in range(5, 12):   # Eingang
+        _px(img, [(7, y), (8, y)], "outline")
+        if y > 7:
+            _px(img, [(6, y), (9, y)], "outline" if y == 11 else "night")
+    _px(img, [(7, 0), (8, 0)], "wood")
+    return img
+
+
+def camp_fire(f):
+    img = blank(8, 8)
+    _px(img, [(0, 7), (1, 6), (6, 6), (7, 7)], "wood")
+    _px(img, [(1, 7), (2, 7), (5, 7), (6, 7)], "wood_lo")
+    hs = [(3, 4, 3), (4, 3, 4), (3, 4, 4), (4, 4, 3)][f]   # Flammenhöhe links, mitte, rechts
+    for i, h in enumerate(hs):
+        x = 2 + i + (1 if i == 2 else 0) - (0)
+        x = (2, 3, 5)[i] if i != 1 else 4
+        for k in range(h):
+            _px(img, [(x if k < h - 1 else x + (f + i) % 2 - (i == 2), 6 - k)], "torch_hi" if k < 1 else "torch" if k < h - 1 else "deny_hi")
+    _px(img, [(3, 6), (4, 6)], "white")
+    _px(img, [((1 + f * 2) % 7, 0)], "ember")
+    return img
+
+
+def cable_car(f):
+    img = blank(14, 12)
+    sw = f
+    _px(img, [(6, 0), (7, 0)], "metal_hi")                   # Rolle am Seil
+    _px(img, [(6 + sw, 1), (6 + sw, 2), (7 + sw, 3)], "metal")
+    rect(img, 1 + sw, 4, 12 + sw, 11, OUT)
+    rect(img, 2 + sw, 5, 11 + sw, 10, C("deny_hi"))
+    rect(img, 2 + sw, 5, 11 + sw, 5, C("pink_hi"))
+    rect(img, 3 + sw, 6, 10 + sw, 8, C("torch"))             # Fenster, warm beleuchtet
+    _px(img, [(6 + sw, 6), (6 + sw, 7), (6 + sw, 8)], "outline")
+    _px(img, [(3 + sw, 6)], "torch_hi")
+    rect(img, 2 + sw, 10, 11 + sw, 10, C("pink_lo"))
+    return img
+
+
+def add_expedition2(sheets):
+    fr, an = [], {}
+
+    def add(name, frames, fps):
+        an[name] = ([len(fr) + i for i in range(len(frames))], fps)
+        fr.extend(center16(f) if f.size != (16, 16) else f for f in frames)
+
+    add("goal_ruine", [goal_ruine(v) for v in range(3)], 0)
+    add("goal_pilz", [goal_pilz(v) for v in range(3)], 0)
+    add("goal_kristall", [goal_kristall(f) for f in range(4)], 5)
+    add("goal_lager", [goal_lager(v) for v in range(2)], 0)
+    add("pocket_water", [pocket("water", f) for f in range(4)], 5)
+    add("pocket_gas", [pocket("gas", f) for f in range(4)], 4)
+    add("pump", [pump(f) for f in range(4)], 6)
+    add("vent", [vent(f) for f in range(4)], 10)
+    add("camp_tent", [camp_tent(v) for v in range(2)], 0)
+    add("camp_fire", [camp_fire(f) for f in range(4)], 8)
+    add("cable_car", [cable_car(f) for f in range(2)], 2)
+    sheets["expedition2"] = sheet(fr, 16, 16, an)
+
+
 def add_round8(sheets):
     add_kind_skins(sheets)
     add_villager_jobs(sheets)
@@ -1241,3 +1442,4 @@ def add_round8(sheets):
     add_monster2(sheets)
     add_biomes8(sheets)
     add_wonders(sheets)
+    add_expedition2(sheets)
