@@ -1794,6 +1794,7 @@ def main():
     import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
     import sprites_fels  # Runde 12 Grafik: Gestein und Erze je Zone neu, Erz passend zum Fels (ore_rock)
     import sprites_round18  # Flatter-Flügel statt Höhlen-Seile, mehr Ruhe-Animationen (Krümel, Helden, Tiere)
+    import sprites_kruemel_gesicht  # Runde 12: Krümel-Gesichter mit Gefühlen, Laufzyklus, Spitzhacke
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1869,6 +1870,7 @@ def main():
     sprites_wunder.add_wonders(sheets)
     sprites_wunder.add_goals(sheets)
     sprites_fels.add_fels(sheets)
+    sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
