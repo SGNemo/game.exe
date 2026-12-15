@@ -156,8 +156,13 @@ function noiseBuf(): AudioBuffer {
   }
   return noiseBufs[0];
 }
+/** Becken/Hi-Hats (Hochpass-Rauschen) klingen schnell nach Rauschen: deutlich leiser (Runde 11). */
+const HAT_MIX = 0.4;
+/** Alles andere aus Rauschen (Snare, Besen, Regen, Wellen, Atem) etwas leiser */
+const NOISE_MIX = 0.7;
 function noise(dest: AudioNode, t: number, dur: number, vol: number, freq: number, type: BiquadFilterType, q = 1) {
   const a = ac!;
+  vol *= type === 'highpass' ? HAT_MIX : NOISE_MIX;
   const src = a.createBufferSource(); src.buffer = noiseBuf();
   const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   const g = a.createGain();
@@ -228,7 +233,7 @@ function flute(dest: AudioNode, t: number, f: number, len: number, vol: number) 
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   o.connect(g).connect(dest);
   o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
-  noise(dest, t, 0.12, vol * 0.25, f * 2, 'bandpass', 2);
+  noise(dest, t, 0.08, vol * 0.08, f * 2, 'bandpass', 3);
 }
 
 function leadNote(p: Player, t: number, n: number, len: number, vol = 1) {
@@ -275,9 +280,9 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
   } else if (rnd() < (section === 0 ? 0.08 : 0.18)) leadNote(p, t, sc[Math.floor(rnd() * sc.length)], eighth * 3);
 
   // Regen
-  if (tr.rain && pos === 0) noise(d, t, eighth * 8.2, 0.025, 3500, 'bandpass', 0.4);
+  if (tr.rain && pos === 0) noise(d, t, eighth * 8.2, 0.012, 2200, 'bandpass', 0.6);
   // Meereswellen: alle zwei Takte ein langes, weiches Rauschen
-  if (tr.waves && pos === 0 && bar % 2 === 0) swell(d, t, eighth * 14, 0.03);
+  if (tr.waves && pos === 0 && bar % 2 === 0) swell(d, t, eighth * 14, 0.016);
   // Schnee, Sterne, Kristall: ab und zu ein hohes Glöckchen obendrauf
   const w = mood.place === 'dorf' ? mood.weather : '';
   if ((w === 'schnee' || w === 'sterne' || w === 'regenbogen') && (pos === 2 || pos === 6) && rnd() < 0.12)
@@ -304,7 +309,7 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
       break;
     case 'brush':
       if (pos === 0 || pos === 4) kick(d, t, 0.13);
-      noise(d, t, 0.12, 0.035, 4000, 'bandpass', 0.5);
+      if (pos % 2 === 0 || rnd() < 0.4) noise(d, t, 0.1, 0.02, 3000, 'bandpass', 0.8);
       break;
     case 'none': // fast ohne Schlagzeug: nur ein leises Klicken hin und wieder
       if (pos === 0 && bar % 2 === 0 && section >= 1) kick(d, t, 0.08);
