@@ -5,7 +5,7 @@ import { bulkCost, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { CARDS, packCost, rollCard } from '../src/data/cards';
 import { computeStats, ORE_EXP } from '../src/stats';
 import { BUILDINGS, NO_SLOT, SLOTS, VILLAGE_UPGRADES } from '../src/data/village';
-import { Field, hpAt, ORE_VALUE, valueAt } from '../src/world/field';
+import { Field, hpAt, ORE_VALUE, valueAt, VEIN_RICH } from '../src/world/field';
 
 describe('Zahlen-Format', () => {
   it('kürzt große Zahlen', () => {
@@ -171,8 +171,8 @@ describe('Feld', () => {
     const rich = f.density.findIndex(d => d === 2), poor = f.density.findIndex(d => d === 0);
     expect(rich).toBeGreaterThanOrEqual(0);
     expect(poor).toBeGreaterThanOrEqual(0);
-    expect(f.value(rich) / valueAt(f.depth(rich))).toBeCloseTo(ORE_VALUE[f.vein[rich]] * 3);
-    expect(f.value(poor) / valueAt(f.depth(poor))).toBeCloseTo(ORE_VALUE[f.vein[poor]] * 0.5);
+    expect(f.value(rich) / valueAt(f.depth(rich))).toBeCloseTo(ORE_VALUE[f.vein[rich]] * 3 * VEIN_RICH);
+    expect(f.value(poor) / valueAt(f.depth(poor))).toBeCloseTo(ORE_VALUE[f.vein[poor]] * 0.5 * VEIN_RICH);
     expect(new Set(f.vein.filter(Boolean)).size).toBe(2); // Kohle und Kupfer
     const plain = f.vein.findIndex(v => v === '');
     expect(f.value(plain)).toBe(valueAt(f.depth(plain)));
