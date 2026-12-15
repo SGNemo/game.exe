@@ -1247,9 +1247,18 @@ export class Game {
   }
 
   private chainDepth = 0;
+  /** Treffer aus sehr tiefen Kettenreaktionen (Laser → Laser → …) laufen im nächsten Bild weiter statt den Stack zu sprengen. */
+  private hitDepth = 0;
+  private laterHits: [number, number][] = [];
   hit(i: number, dmg: number) {
     const f = this.field;
     if (i < 0 || !f.isAlive(i) || !f.built(i) || f.solid[i]) return;
+    if (this.hitDepth > 24) { if (this.laterHits.length < 5000) this.laterHits.push([i, dmg]); return; }
+    this.hitDepth++;
+    try { this.hitNow(i, dmg); } finally { this.hitDepth--; }
+  }
+  private hitNow(i: number, dmg: number) {
+    const f = this.field;
     if (f.special[i] === 'tree') dmg /= this.st.build.treeHpMult;
     if (this.frozen.size && (this.frozen.has(i) || this.frozen.has(f.anchor(i)))) dmg *= this.st.frostMult;
     if (f.damage(i, dmg)) this.breakBlock(f.anchor(i));
@@ -1374,7 +1383,8 @@ export class Game {
     const [x, y] = f.center(i);
     const dmg = this.st.dmg * 30 + this.st.clickDmg; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
-    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0) hitSet.add(f.anchor(f.at(xx, y0)));
+    // der Strahl endet an einer Schlucht (Seitenstollen)
+    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx) === f.side(x0)) hitSet.add(f.anchor(f.at(xx, y0)));
     for (let yy = 0; yy < f.rows; yy++) if (yy !== y0) hitSet.add(f.anchor(f.at(x0, yy)));
     this.lasers.push({ x, y, life: 0.5, w0: f.left, w1: f.left + f.width, h1: f.height });
     this.flash(x, y, '#ff5ad8', 18);
@@ -1420,6 +1430,7 @@ export class Game {
     const f = this.field;
     this.field = new Field(this.fieldCols(), this.st.fieldRows, f.layer + 1, f.depth0 + f.rows, this.chances());
     this.denyFx.clear();
+    this.laterHits = [];
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
     // Krümel aus dem alten Bau kommen per Schacht nach oben
@@ -1789,6 +1800,10 @@ export class Game {
 
   // ---------------- Hauptschleife ----------------
   update(dt: number) {
+    if (this.laterHits.length) {
+      const todo = this.laterHits.splice(0, 400);
+      for (const [i, d] of todo) this.hit(i, d);
+    }
     this.time += dt;
     this.s.totals.playSec += dt;
     this.s.run.sec += dt;
