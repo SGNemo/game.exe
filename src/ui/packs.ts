@@ -5,7 +5,9 @@
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
 import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
-import { PACK_KINDS, RANK, rollPackCards, rollPackKind, type PackKind } from '../data/packs';
+import {
+  applyPity, betterKind, giftFor, nextGift, PACK_KINDS, pityDue, PITY_EPIC, PITY_LEG, RANK, rollPackCards, rollPackKind, SPECIAL_KINDS, stepPity, type PackKind,
+} from '../data/packs';
 import { SET_OF, SETS, setOwned, setTier } from '../data/sets';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
@@ -28,19 +30,40 @@ const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 const RGB: Record<Rarity, string> = { common: '185,195,207', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80' };
 const BANNER: Record<Rarity, string> = { common: '', rare: 'Selten!', epic: 'EPISCH!', legendary: 'LEGENDÄR!!' };
 
+/** Runde 10: Set-Fortschritt durch ein Pack (neue Karte in einer Reihe, Set komplett, Set-Stufe hoch). */
+export interface SetChange { id: string; name: string; owned: number; total: number; tierBefore: number; tierAfter: number; ownedBefore: number }
+
+export interface PackResult {
+  kind: PackKind; pulls: Pull[];
+  /** Pack-Nummer (wievieltes Pack insgesamt). */
+  no: number;
+  /** Sammel-Geschenk hat die Sorte verbessert. */
+  gift: boolean;
+  /** Glückszähler war voll: diese Seltenheit war sicher. */
+  pity: Rarity | null;
+  sets: SetChange[];
+}
+
 /** Öffnet ein Pack: würfelt Sorte und Karten, sammelt Kopien, Level steigt an den Schwellen 1, 3, 5, 10, 25 ... */
-export function openPack(game: Game): { kind: PackKind; pulls: Pull[] } {
+export function openPack(game: Game): PackResult {
   const s = game.s;
-  if (s.packs <= 0) return { kind: 'normal', pulls: [] };
+  if (s.packs <= 0) return { kind: 'normal', pulls: [], no: s.packsOpened, gift: false, pity: null, sets: [] };
   s.packs--;
   s.packsOpened++;
-  const kind = rollPackKind(game.st.luck);
+  const rolledKind = rollPackKind(game.st.luck);
+  // Sammel-Geschenk: jedes 10./25./100./500. Pack ist mindestens Mond/Gold/Holo/Regenbogen
+  const kind = betterKind(rolledKind, giftFor(s.packsOpened));
+  const gift = kind !== rolledKind;
   const pulls: Pull[] = [];
   const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck);
   // Versprochene Karte (z. B. Jäger beim ersten Monster) kommt sicher mit
   const promised = s.packPromise ? CARD_BY_ID[s.packPromise] : undefined;
   s.packPromise = '';
   if (promised && !rolled.some(r => r.def.id === promised.id)) rolled[rolled.length - 1] = { def: promised, holo: false };
+  // Glückszähler: zu lange Pech gehabt -> diese Karte ist sicher (die versprochene bleibt)
+  const due = pityDue(s.packPity);
+  const pity = applyPity(rolled, due, Math.random, promised?.id) ? due : null;
+  const setTiers = new Map(SETS.map(st => [st.id, { tier: setTier(st, s.cards), owned: setOwned(st, s.cards) }]));
   for (const { def, holo } of rolled) {
     const copiesBefore = s.cardCopies[def.id] || 0;
     const before = s.cards[def.id] || 0;
@@ -55,10 +78,19 @@ export function openPack(game: Game): { kind: PackKind; pulls: Pull[] } {
     s.shards += refund;
     pulls.push({ def, before, after, copiesBefore, copiesAfter, refund, holo });
   }
+  const best = pulls.reduce((b, pl) => Math.max(b, RANK[pl.def.rarity]), 0);
+  stepPity(s.packPity, best);
+  const sets: SetChange[] = [];
+  for (const st of SETS) {
+    const b = setTiers.get(st.id)!;
+    const tierAfter = setTier(st, s.cards), owned = setOwned(st, s.cards);
+    if (tierAfter > b.tier || owned > b.owned) sets.push({ id: st.id, name: st.name, owned, total: st.cards.length, tierBefore: b.tier, tierAfter, ownedBefore: b.owned });
+  }
   // Runde 8: seltene Karten sind beste Momente im Kernbruch-Rückblick
   for (const p of pulls) if (RANK[p.def.rarity] >= 2) noteMoment(s, 'pack', `${RARITY[p.def.rarity].name}: ${p.def.name}${p.holo ? ' (Holo)' : ''}`, RANK[p.def.rarity] === 3 ? 40 : 15, RARITY[p.def.rarity].color);
+  for (const c of sets) if (c.tierBefore === 0 && c.tierAfter > 0) noteMoment(s, 'pack', `Set komplett: ${c.name}`, 25, '#8fe3a8');
   game.refreshStats();
-  return { kind, pulls };
+  return { kind, pulls, no: s.packsOpened, gift, pity, sets };
 }
 
 /** Kompatibel zum alten Aufruf (Dev-Konsole, Simulation). */
@@ -242,7 +274,25 @@ const PAPER: Record<PackKind, string[]> = {
   moon: ['#8fb4ff', '#d6e4ff', '#5a6fd0', '#fff2c8', '#b9c3cf'],
   gold: ['#ffd04d', '#fff3a8', '#e09a2a', '#ffffff', '#ff8a4c'],
   holo: ['#ff4fb4', '#ffd04d', '#5cf07a', '#3ff0dc', '#bd6bff', '#ffffff'],
+  regen: ['#ff4f6a', '#ff9a3c', '#ffe14d', '#5cf07a', '#3fc0ff', '#bd6bff', '#ffffff'],
 };
+/** Reiß-Geräusch: das Regenbogen-Pack klingt wie ein Holo-Pack. */
+const tearKind = (k: PackKind) => (k === 'regen' ? 'holo' : k);
+
+/** Runde 10: Glückszähler und nächstes Geschenk als kleine Leiste (Pack-Bühne und Album). */
+export function luckStrip(s: Game['s'], big = false): string {
+  const p = s.packPity;
+  const ep = Math.min(1, p.epic / (PITY_EPIC - 1)), lg = Math.min(1, p.leg / (PITY_LEG - 1));
+  const g = nextGift(s.packsOpened);
+  const gk = PACK_KINDS[g.kind];
+  const bar = (f: number, rgb: string, label: string, left: number) =>
+    `<span class="luckbar${f >= 1 ? ' full' : ''}" style="--rc:${rgb}" title="${esc(label)}"><i style="width:${Math.round(f * 100)}%"></i><b>${esc(label)}</b><em>${left <= 1 ? 'nächstes sicher!' : `noch ${left}`}</em></span>`;
+  return `<div class="luckstrip${big ? ' big' : ''}">
+    ${bar(ep, RGB.epic, 'Episch-Glück', PITY_EPIC - p.epic)}
+    ${bar(lg, RGB.legendary, 'Legendär-Glück', PITY_LEG - p.leg)}
+    <span class="giftnext" style="--rc:${gk.color}">🎁 ${g.left <= 1 ? 'Nächstes Pack' : `In ${g.left} Packs`}: <b>${esc(gk.name)}</b></span>
+  </div>`;
+}
 
 /**
  * Das Pack als ein Canvas, das seinen Zustand selbst zeichnet:
@@ -320,7 +370,9 @@ export function openPackMenu(game: Game) {
         </div>
         <div class="packodds">Mit Glück wird ein Pack zum <b style="color:rgb(${PACK_KINDS.moon.color})">Mond-Pack</b> (+1 Karte),
         <b style="color:rgb(${PACK_KINDS.gold.color})">Gold-Pack</b> (+1, mind. selten) oder
-        <b class="rainbow">Holo-Pack</b> (+2, mind. episch). Jede Karte kann <b class="rainbow">Holo</b> sein und zählt dann doppelt.</div>
+        <b class="rainbow">Holo-Pack</b> (+2, mind. episch), ganz selten sogar zum <b class="rainbow">Regenbogen-Pack</b> (+2, mind. legendär). Jede Karte kann <b class="rainbow">Holo</b> sein und zählt dann doppelt.</div>
+        <div class="packodds">Pech hat ein Ende: nach ${PITY_EPIC} Packs ohne epische Karte ist eine sicher, nach ${PITY_LEG} ohne legendäre ebenso. Jedes 10. Pack ist ein Geschenk (Mond, jedes 25. Gold, jedes 100. Holo).</div>
+        ${luckStrip(s, true)}
       </div>
     </div>
     <h3>Kartenalbum (${owned} von ${CARDS.length})</h3>
@@ -404,9 +456,31 @@ function packScale(vh: number): number {
   return Math.max(4, Math.round((window.innerHeight * vh) / fh));
 }
 
+// ---------------------------------------------------------------- Runde 10: Set-Fortschritt
+function setTags(sets: SetChange[]): string {
+  return sets.map(c => c.tierAfter > c.tierBefore
+    ? `<span class="tag settag done">${c.tierBefore ? `${esc(c.name)}: Stufe ${c.tierAfter}` : `${esc(c.name)} komplett!`}</span>`
+    : `<span class="tag settag">${esc(c.name)} ${c.owned}/${c.total}</span>`).join('');
+}
+
+/** Großer Moment, wenn ein Set voll wird oder eine Set-Stufe steigt (nacheinander, nicht alle auf einmal). */
+function celebrateSets(scene: HTMLElement, sets: SetChange[], delay: number) {
+  const big = sets.filter(c => c.tierAfter > c.tierBefore).sort((a, b) => a.tierBefore - b.tierBefore);
+  big.forEach((c, i) => setTimeout(() => {
+    if (!scene.isConnected) return;
+    const first = c.tierBefore === 0;
+    sfx(first ? 'chime' : 'win', first ? 1 : 1.1);
+    if (first) setTimeout(() => sfx('epic'), 300);
+    banner(scene, first ? `SET KOMPLETT: ${c.name.toUpperCase()}!` : `${c.name.toUpperCase()}: STUFE ${c.tierAfter}!`, '143,227,168', first);
+    flashScreen('#8fe3a8', 350, 0.4);
+    confetti(window.innerWidth / 2, window.innerHeight * 0.35, first ? 110 : 50, ['#8fe3a8', '#ffd04d', '#ffffff', '#5cf07a'], first ? 14 : 6, first ? 1.3 : 1);
+  }, delay + i * 1500));
+}
+
 // ---------------------------------------------------------------- Öffnen
 function openingScene(game: Game) {
-  const { kind, pulls } = openPack(game);
+  const res = openPack(game);
+  const { kind, pulls, gift, pity } = res;
   if (!pulls.length) return openPackMenu(game);
   const pk0 = PACK_KINDS[kind];
   const best = pulls.reduce((b, pl) => Math.max(b, RANK[pl.def.rarity]), 0);
@@ -414,6 +488,7 @@ function openingScene(game: Game) {
   const scene = makeStage(`k-${kind}`);
   scene.innerHTML = `<div class="dim"></div>
     <div class="hint">${kind === 'normal' ? 'Klicken oder über das Pack wischen!' : esc(pk0.name) + '!'}</div>
+    <div class="packno"><span>Pack Nr. ${fmt(res.no)}</span>${gift ? `<span class="gifttag" style="--rc:${pk0.color}">🎁 Sammel-Geschenk</span>` : ''}${pity ? `<span class="gifttag pity" style="--rc:${RGB[pity]}">★ Glück voll: ${esc(RARITY[pity].name)} sicher</span>` : ''}</div>
     <div class="stagepk">
       <div class="rays" style="--rc:${best >= 2 ? RGB[RARITIES[best]] : pk0.color}"></div>
       <div class="beam" style="--rc:${RGB[RARITIES[best]]}"></div>
@@ -443,12 +518,16 @@ function openingScene(game: Game) {
   setTimeout(() => { pk.classList.remove('drop'); packSfx('land'); }, 600);
   if (kind !== 'normal') {
     setTimeout(() => {
-      packSfx(kind === 'holo' ? 'legendary' : kind === 'gold' ? 'epic' : 'rare');
-      flashScreen(`rgb(${pk0.color})`, 400, 0.5);
-      banner(scene, pk0.name.toUpperCase() + '!', pk0.color, kind === 'holo');
+      const jackpot = kind === 'regen';
+      packSfx(kind === 'holo' || jackpot ? 'legendary' : kind === 'gold' ? 'epic' : 'rare');
+      if (jackpot) { setTimeout(() => sfx('holo'), 250); setTimeout(() => sfx('ultra'), 600); shake(scene, true); }
+      flashScreen(`rgb(${pk0.color})`, jackpot ? 900 : 400, jackpot ? 0.8 : 0.5);
+      banner(scene, (gift ? 'GESCHENK: ' : '') + pk0.name.toUpperCase() + (jackpot ? '!!!' : '!'), pk0.color, kind === 'holo' || jackpot);
       const r = pk.getBoundingClientRect();
-      confetti(r.left + r.width / 2, r.top + r.height / 2, kind === 'holo' ? 60 : 30, kind === 'gold' ? 'legendary' : 'all', 8);
+      confetti(r.left + r.width / 2, r.top + r.height / 2, jackpot ? 160 : kind === 'holo' ? 60 : 30, kind === 'gold' ? 'legendary' : jackpot ? PAPER.regen : 'all', jackpot ? 30 : 8, jackpot ? 1.6 : 1);
     }, 450);
+  } else if (pity) {
+    setTimeout(() => { sfx('chime'); banner(scene, 'GLÜCK VOLL!', RGB[pity]); }, 450);
   }
 
   // Aufreißen: Fortschritt 0..1 entlang der Oberkante. Wischen reißt direkt mit, Tippen reißt ein Stück weiter.
@@ -463,7 +542,7 @@ function openingScene(game: Game) {
     tearline.style.setProperty('--p', String(prog));
     pk.style.setProperty('--charge', String(prog * 3));
     if (Math.floor(prog * 14) > Math.floor(old * 14)) {
-      packSfx('rip', 0.8 + prog * 0.6, kind);
+      packSfx('rip', 0.8 + prog * 0.6, tearKind(kind));
       // kleiner Ruck in Reiß-Richtung + Papierfetzen in Pack-Farbe an der Riss-Spitze
       pk.classList.remove('jerk'); void pk.offsetWidth; pk.classList.add('jerk');
       const r = body.getBoundingClientRect();
@@ -483,13 +562,13 @@ function openingScene(game: Game) {
     rays.classList.add('burst');
     beam.classList.add('on');
     if (best >= 2) beam.classList.add('big');
-    packSfx('ripdone', 1, kind);
+    packSfx('ripdone', 1, tearKind(kind));
     flashScreen(best >= 2 ? `rgb(${RGB[RARITIES[best]]})` : '#ffffff', 300, 0.7);
     shake(scene, best >= 3);
     const r = body.getBoundingClientRect();
     confetti(r.left + r.width / 2, r.top + r.height * 0.12, 34, paper, 0, 0.8);
     confetti(r.left + r.width / 2, r.top + r.height * 0.15, 20 + best * 25, 'all', 4 + best * 4);
-    setTimeout(() => dealCards(game, scene, pulls, body), 480);
+    setTimeout(() => dealCards(game, scene, res, body), 480);
   };
   // Wischen
   let dragged = 0;
@@ -535,7 +614,8 @@ function openingScene(game: Game) {
 }
 
 /** Karten fliegen aus dem Pack, landen verdeckt in einer großen Reihe, dann wird aufgedeckt. */
-function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pkBody: HTMLElement) {
+function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTMLElement) {
+  const pulls = res.pulls;
   const pk = pkBody.parentElement!;
   const reveal = scene.querySelector<HTMLElement>('.reveal')!;
   scene.classList.add('dealt');
@@ -549,7 +629,8 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pkBody: HTMLEl
     const el = bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo);
     const wrap = document.createElement('div');
     wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}`;
-    wrap.style.setProperty('--rc', RGB[pl.def.rarity]);
+    // Vorahnung ja, aber nicht verraten: seltene Rücken leuchten erst blau, die echte Farbe steigt beim Aufdecken auf
+    wrap.style.setProperty('--rc', RANK[pl.def.rarity] >= 1 ? RGB.rare : RGB[pl.def.rarity]);
     wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
     if (hasSheet('card_back')) {
       const cb = wrap.querySelector<HTMLElement>('.cardback')!;
@@ -596,13 +677,15 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pkBody: HTMLEl
     const shards = pulls.reduce((a, x) => a + x.refund, 0);
     scene.classList.add('finished');
     const after = scene.querySelector('.after')!;
-    after.innerHTML = `<div class="packsum">${nNew ? `<span class="tag">${nNew} neu</span>` : ''}${nUp ? `<span class="tag up2">${nUp} Level-up</span>` : ''}${nHolo ? `<span class="tag holo">${nHolo} Holo</span>` : ''}${shards ? `<span class="tag dup">+${shards} Splitter</span>` : ''}</div>
+    after.innerHTML = `<div class="packsum">${nNew ? `<span class="tag">${nNew} neu</span>` : ''}${nUp ? `<span class="tag up2">${nUp} Level-up</span>` : ''}${nHolo ? `<span class="tag holo">${nHolo} Holo</span>` : ''}${shards ? `<span class="tag dup">+${shards} Splitter</span>` : ''}${setTags(res.sets)}</div>
+      ${luckStrip(game.s)}
       <div class="row">${game.s.packs > 0 ? `<button class="primary" id="again">Nächstes Pack (${game.s.packs})</button>` : ''}<button id="album">Album</button><button id="back">Weiterspielen</button></div>`;
     after.querySelector('#again')?.addEventListener('click', () => openingScene(game));
     after.querySelector('#album')!.addEventListener('click', () => closeStage(() => openPackMenu(game)));
     after.querySelector('#back')!.addEventListener('click', () => closeStage());
     scene.querySelector('.dim')!.addEventListener('click', () => closeStage());
     (after.querySelector<HTMLElement>('#again') || after.querySelector<HTMLElement>('#back'))?.focus({ preventScroll: true });
+    celebrateSets(scene, res.sets, 250);
   };
   const flip = (k: number) => {
     const sl = slots[k];
@@ -618,6 +701,16 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pkBody: HTMLEl
       if (rank >= 2) { sfx('heartbeat'); setTimeout(() => sfx('heartbeat', 1.15), suspense * 0.5); }
       if (rank >= 3) setTimeout(() => sfx('heartbeat', 1.3), suspense * 0.8);
       sfx('riser', rank >= 2 ? 0.6 : 1.2);
+      // Farb-Aufstieg: blau -> lila -> gold, jede Stufe mit Glocke, Ruck und Funken
+      const climb = RARITIES.slice(2, rank + 1);
+      climb.forEach((r, j) => setTimeout(() => {
+        if (sl.open) return;
+        sl.wrap.style.setProperty('--rc', RGB[r]);
+        sl.wrap.classList.remove('lvlup'); void sl.wrap.offsetWidth; sl.wrap.classList.add('lvlup');
+        sfx('bell', 1.25 + j * 0.4);
+        const b = sl.wrap.getBoundingClientRect();
+        confetti(b.left + b.width / 2, b.top + b.height / 2, 14 + j * 10, r, 2 + j * 2, 0.7);
+      }, suspense * (0.28 + 0.3 * j)));
     }
     setTimeout(() => {
       sl.open = true;
@@ -670,19 +763,24 @@ function dealCards(game: Game, scene: HTMLElement, pulls: Pull[], pkBody: HTMLEl
 function openAll(game: Game) {
   const agg = new Map<string, Pull & { count: number }>();
   const n = Math.min(game.s.packs, 50);
-  const kinds: Record<PackKind, number> = { normal: 0, moon: 0, gold: 0, holo: 0 };
+  const kinds: Record<PackKind, number> = { normal: 0, moon: 0, gold: 0, holo: 0, regen: 0 };
+  const setsDone = new Map<string, SetChange>();
   for (let i = 0; i < n; i++) {
-    const { kind, pulls } = openPack(game);
+    const { kind, pulls, sets } = openPack(game);
     kinds[kind]++;
+    for (const c of sets) {
+      const o = setsDone.get(c.id);
+      setsDone.set(c.id, o ? { ...c, tierBefore: o.tierBefore, ownedBefore: o.ownedBefore } : c);
+    }
     for (const pl of pulls) {
       const a = agg.get(pl.def.id);
       if (a) { a.after = pl.after; a.copiesAfter = pl.copiesAfter; a.refund += pl.refund; a.count++; a.holo ||= pl.holo; } else agg.set(pl.def.id, { ...pl, count: 1 });
     }
   }
-  const special = (['holo', 'gold', 'moon'] as const).filter(k => kinds[k]).map(k => `<span class="tag" style="background:rgb(${PACK_KINDS[k].color})">${kinds[k]}× ${PACK_KINDS[k].name}</span>`).join(' ');
+  const special = SPECIAL_KINDS.filter(k => kinds[k]).map(k => `<span class="tag" style="background:rgb(${PACK_KINDS[k].color})">${kinds[k]}× ${PACK_KINDS[k].name}</span>`).join(' ');
   const scene = makeStage('all finished');
-  scene.innerHTML = `<div class="dim"></div><div class="hint">${n} Packs geöffnet</div>${special ? `<div class="packsum">${special}</div>` : ''}
-    <div class="reveal grid"></div><div class="after"><div class="row"><button class="primary" id="album">Album</button><button id="back">Weiterspielen</button></div></div>`;
+  scene.innerHTML = `<div class="dim"></div><div class="hint">${n} Packs geöffnet</div>${special || setsDone.size ? `<div class="packsum">${special}${setTags([...setsDone.values()])}</div>` : ''}
+    <div class="reveal grid"></div><div class="after">${luckStrip(game.s)}<div class="row"><button class="primary" id="album">Album</button><button id="back">Weiterspielen</button></div></div>`;
   const reveal = scene.querySelector('.reveal')!;
   const list = [...agg.values()].sort((a, b) => RANK[b.def.rarity] - RANK[a.def.rarity]);
   const best = list.length ? RANK[list[0].def.rarity] : 0;
@@ -703,6 +801,7 @@ function openAll(game: Game) {
     fitCard(el);
     setTimeout(() => { el.classList.add('in'); if (i < 8) packSfx(i < 3 && best >= 1 ? pl.def.rarity : 'common', 1 + i * 0.05); }, 80 + i * 70);
   });
+  celebrateSets(scene, [...setsDone.values()], best >= 2 ? 1600 : 500);
   if (best >= 2) setTimeout(() => {
     packSfx(best === 3 ? 'legendary' : 'epic');
     confetti(window.innerWidth / 2, window.innerHeight * 0.3, 120, best === 3 ? 'legendary' : 'epic', 16, 1.4);

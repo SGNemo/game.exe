@@ -20,6 +20,7 @@ import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
 import type { MeisterState } from './data/endgame';
 import { newCurio, readCurio, type CurioState } from './data/curios';
+import { newPity, readPity, type PackPity } from './data/packs';
 
 export interface GameState {
   version: number;
@@ -79,6 +80,7 @@ export interface GameState {
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
   meister?: MeisterState;
   curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
+  packPity: PackPity; // Runde 10: Packs seit der letzten epischen/legendären Karte (Glückszähler)
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
@@ -127,6 +129,7 @@ export function newState(): GameState {
     autoOff: {},
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
+    packPity: newPity(),
     packPromise: '',
     fused: {},
     zoneGiga: {},
@@ -214,6 +217,7 @@ export function deserialize(raw: string): GameState | null {
     if (!data.unlocked || (Number(data.unlockVer) || 0) < UNLOCK_VERSION) checkUnlocks(s);
     s.unlockVer = UNLOCK_VERSION;
     if (typeof s.packPromise !== 'string') s.packPromise = '';
+    s.packPity = readPity(data.packPity);
     s.version = SAVE_VERSION;
     return s;
   } catch {
