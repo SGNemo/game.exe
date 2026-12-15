@@ -194,7 +194,15 @@ export class Scenery {
     if (zone > seen) {
       g.s.village.zone = zone;
       const b = BIOMES[zone];
-      g.banner = { text: `Neue Zone: ${b.name}`, sub: 'neue Deko, neue Stimmung, neue Schätze', life: 3.2, color: `rgb(${b.pColor})` };
+      g.splash = { label: 'Neue Zone', text: b.name, sub: 'neue Deko, neue Stimmung, neue Schätze', color: `rgb(${b.pColor})`, life: 3.6, max: 3.6 };
+      g.s.village.cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
+    }
+    // neue Höhlen-Art innerhalb der Zone: nur eine kleine Meldung
+    const cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
+    if (g.s.village.cave === undefined) g.s.village.cave = cave;
+    if (cave !== g.s.village.cave) {
+      if (cave > g.s.village.cave || cave >= CAVES.length - 2) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
+      g.s.village.cave = cave;
     }
     // Partikel je Höhlen-Art in sichtbaren, freien Zellen
     const t = g.time;

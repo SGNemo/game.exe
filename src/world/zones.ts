@@ -7,6 +7,7 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { BLOCK, hpAt, zoneIndex } from './field';
 import { glow } from './glow';
+import { FC } from './fc';
 import type { Game } from './game';
 
 const rnd = Math.random;
@@ -230,7 +231,7 @@ export class ZoneFx {
       g.addOre(v, d.tx, d.ty, true);
       if (rnd() < 0.08) g.addShards(1, d.tx, d.ty);
       g.sparkle(d.tx, d.ty, 5);
-      if (rnd() < 0.3) g.float(d.tx, d.ty - 10, '+' + fmt(v), '#d7a6ff', 6);
+      if (rnd() < 0.3) g.floatNum(d.tx, d.ty - 10, v, FC.zone, 6);
     }
   }
 

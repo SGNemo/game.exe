@@ -327,8 +327,8 @@ async function start() {
     uc.hidden = s.ultra <= 0;
     txt('ultracount', String(s.ultra));
     const f = game.field;
-    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m tief`);
-    txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`);
+    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m`);
+    txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
     txt('dropn', fmt(s.store.n));
     const auto = game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto in ${Math.max(0, Math.ceil(game.st.plinko.autoDrop - game.autoDropT))} s` : '';
@@ -383,7 +383,7 @@ async function start() {
   ver.id = 'version';
   ver.textContent = versionText();
   ver.title = 'Spiel-Version (Datum = wann sie gebaut wurde)';
-  $('topright').appendChild(ver);
+  $('topright').insertBefore(ver, $('lane'));
   watchForUpdates(r => {
     const b = document.createElement('button');
     b.id = 'updatebar';

@@ -27,6 +27,8 @@ export function updateGoals(game: Game) {
   const pe = $('phase');
   pe.textContent = PHASES[ph].name;
   pe.style.color = PHASES[ph].color;
+  // im kompakten HUD zeigt die Farbe der Ebenen-Zeile die Phase
+  ($('fieldname') as HTMLElement).style.color = PHASES[ph].color;
   if (ph > s.phaseSeen && !isModalOpen()) { s.phaseSeen = ph; showPhaseIntro(ph); }
 
   const kb = $('btn-kern');

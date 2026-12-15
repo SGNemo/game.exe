@@ -47,8 +47,8 @@ export class CrewHud {
       this.cells.set(s.id, { el, b: el.querySelector('b')! });
     }
     const hud = document.getElementById('hud')!;
-    const goal = document.getElementById('goal');
-    if (goal) hud.insertBefore(this.box, goal); else hud.appendChild(this.box);
+    // schmale Zeile unter der Ziel-Leiste (ohne eigenen Kasten)
+    hud.appendChild(this.box);
   }
   update() {
     const n = countCrew(this.game.krumel);

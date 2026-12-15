@@ -9,6 +9,7 @@ import {
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
 import { BLOCK, GROUND_Y } from './field';
+import { FC } from './fc';
 import type { Game, Krumel } from './game';
 import { glow } from './glow';
 
@@ -21,7 +22,8 @@ interface Active { t: number; max: number; value: number; mega: boolean }
 interface KData { xp: number; lvl: number; slot: number; team: number }
 interface Heart { x: number; y: number; life: number }
 interface Burst { x: number; y: number; t: number; sheet: string; anim: string; scale: number; dur: number }
-export interface Toast { text: string; sub: string; color: string; icon?: string }
+/** Eine Meldung für die Meldungs-Spur. life = Sekunden sichtbar (ohne Angabe 3,6). */
+export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
 const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: number) => string }[] = [
@@ -140,7 +142,7 @@ export class Rewards {
       const bonus = value * this.oreMult() * 6;
       g.addOre(bonus, x, y, true);
       g.float(x, y - 16, 'GLÜCKSFUND!', '#9aff6a', 9);
-      g.float(x, y - 6, '+' + fmt(bonus), '#ffd166', 7);
+      g.floatNum(x, y - 6, bonus, FC.ore, 7);
       g.ring(x, y, '#9aff6a', 24);
       g.sparkle(x, y, 18);
       if (g.onScreen(x, y)) sfx('coin', 1.3);

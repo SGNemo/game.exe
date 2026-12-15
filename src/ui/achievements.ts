@@ -52,7 +52,9 @@ export function initAchievements(g: Game) {
 
   popBox = document.createElement('div');
   popBox.id = 'achpops';
-  document.getElementById('stage')!.appendChild(popBox);
+  // Erfolge erscheinen oben in der Meldungs-Spur (rechts oben), nicht mehr mitten im Feld
+  const lane = document.getElementById('lane');
+  if (lane) lane.prepend(popBox); else document.getElementById('stage')!.appendChild(popBox);
 
   applyLook();
   tick();
@@ -96,11 +98,9 @@ function tick() {
 }
 
 function next() {
-  if (showing || !queue.length) return;
+  if (showing || !queue.length || game.splash) return; // der große Zonen-Schriftzug hat Vorrang
   // während anderer Fenster (Packs öffnen, Meldungen) warten, damit der Moment nicht untergeht
   if (isModalOpen() && !document.querySelector('.achhead')) return; // tick() versucht es jede Sekunde wieder
-  // mittig über der Spielfläche (rechts liegt die Upgrade-Leiste)
-  popBox.style.left = Math.round(game.viewW / 2 / (game.uiScale || 1)) + 'px';
   const item = queue.shift();
   if (!item) return;
   showing = true;
