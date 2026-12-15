@@ -389,7 +389,7 @@ function openingScene(game: Game) {
   const anim = hasAnim('pack', 'closed' + pk0.anim) ? pk0.anim : '';
   const scene = makeStage(`k-${kind}`);
   scene.innerHTML = `<div class="dim"></div>
-    <div class="hint">${kind === 'normal' ? 'Über das Pack wischen oder tippen!' : esc(pk0.name) + '!'}</div>
+    <div class="hint">${kind === 'normal' ? 'Klicken oder über das Pack wischen!' : esc(pk0.name) + '!'}</div>
     <div class="stagepk">
       <div class="rays" style="--rc:${best >= 2 ? RGB[RARITIES[best]] : pk0.color}"></div>
       <div class="beam" style="--rc:${RGB[RARITIES[best]]}"></div>
@@ -468,24 +468,38 @@ function openingScene(game: Game) {
     setTimeout(() => dealCards(game, scene, pulls, body), 480);
   };
   // Wischen
-  pk.addEventListener('pointerdown', e => { dragX = e.clientX; pk.setPointerCapture(e.pointerId); });
+  let dragged = 0;
+  pk.addEventListener('pointerdown', e => { dragX = e.clientX; dragged = 0; pk.setPointerCapture(e.pointerId); });
   pk.addEventListener('pointermove', e => {
     if (dragX === null || done) return;
     const r = pk.getBoundingClientRect();
-    setProg(prog + Math.abs(e.clientX - dragX) / (r.width * 1.1));
+    const d = Math.abs(e.clientX - dragX) / (r.width * 1.1);
+    dragged += d;
+    setProg(prog + d);
     dragX = e.clientX;
   });
   const up = () => { dragX = null; };
   pk.addEventListener('pointerup', up);
   pk.addEventListener('pointercancel', up);
-  // Tippen
-  pk.addEventListener('click', () => {
-    if (done) return;
+  // Tippen: ein Klick (irgendwo auf der Szene) reißt das Pack in einer schnellen Bewegung ganz auf.
+  // Vorher brauchte es 3 Treffer genau auf dem Pack, und die (noch leere) Kartenreihe lag über seiner Mitte.
+  let ripping = 0;
+  const rip = () => {
+    if (done || ripping) return;
     pk.classList.remove('bump'); void pk.offsetWidth; pk.classList.add('bump');
     sfx('click', 1 + prog);
-    setProg(prog + 0.34);
+    clearTimeout(autoT);
+    ripping = window.setInterval(() => {
+      if (done) { clearInterval(ripping); return; }
+      setProg(prog + 0.09);
+    }, 22);
+  };
+  scene.addEventListener('click', e => {
+    if (done || (e.target as HTMLElement).closest('button')) return;
+    if (dragged > 0.25) return; // gerade per Wischen gerissen: kein Extra-Klick
+    rip();
   });
-  pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setProg(prog + 0.34); } });
+  pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rip(); } });
   pk.focus({ preventScroll: true });
   // Idle-Spiel: wer nichts tut, dem reißt das Pack nach kurzer Zeit von selbst auf
   const auto = () => {

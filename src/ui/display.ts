@@ -2,11 +2,16 @@
 const UI_KEY = 'kb-ui-size';
 const GFX_KEY = 'kb-gfx';
 
-export type UiSize = -1 | 0 | 1 | 2;
+/** UI-Größe als freier Regler: 0 = automatisch passend zur Auflösung, jede Stufe ±0,25 (alte Werte -1..2 bleiben gültig). */
+export type UiSize = number;
 export type Gfx = 'auto' | 'sharp' | 'fast';
+export const UI_SIZE_MIN = -2, UI_SIZE_MAX = 4, UI_SIZE_STEP = 0.5;
 export const UI_SIZES: { v: UiSize; label: string }[] = [
   { v: -1, label: 'Klein' }, { v: 0, label: 'Normal' }, { v: 1, label: 'Groß' }, { v: 2, label: 'Riesig' },
 ];
+/** Breite der Upgrade-Leiste in UI-Pixeln (wird mit der UI-Größe mitskaliert). */
+const SIDE_KEY = 'kb-side-w';
+export const SIDE_MIN = 300, SIDE_MAX = 640, SIDE_DEF = 420;
 export const GFX_MODES: { v: Gfx; label: string; hint: string }[] = [
   { v: 'auto', label: 'Automatisch', hint: 'senkt die Auflösung, wenn es ruckelt' },
   { v: 'sharp', label: 'Scharf', hint: 'immer volle Auflösung' },
@@ -25,9 +30,12 @@ function write(key: string, v: unknown) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* egal */ }
 }
 
-export const getUiSize = () => read<UiSize>(UI_KEY, v => UI_SIZES.some(s => s.v === v), 0);
+const okSize = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= UI_SIZE_MIN && v <= UI_SIZE_MAX;
+export const getUiSize = () => read<UiSize>(UI_KEY, okSize, 0);
 export const setUiSize = (v: UiSize) => write(UI_KEY, v);
 export const getGfx = () => read<Gfx>(GFX_KEY, v => GFX_MODES.some(s => s.v === v), 'auto');
+export const getSideW = () => read<number>(SIDE_KEY, v => typeof v === 'number' && v >= SIDE_MIN && v <= SIDE_MAX, SIDE_DEF);
+export const setSideW = (v: number) => write(SIDE_KEY, Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, v))));
 export const setGfx = (v: Gfx) => write(GFX_KEY, v);
 
 /** Kino-Modus: Sekunden ohne Eingabe, bis die Kamera Krümeln folgt (0 = nie). */
@@ -45,7 +53,14 @@ export const setCinema = (v: number) => write(CINEMA_KEY, v);
 export function uiScaleFor(w: number, h: number, size: UiSize): number {
   if (w <= 820) return 1;
   const base = Math.max(1, Math.round(Math.min(w / 1280, h / 720) * 2) / 2);
-  return Math.max(0.75, base + size * 0.5);
+  // Nicht größer als der Bildschirm sinnvoll zulässt (sonst passt die Upgrade-Leiste nicht mehr hin)
+  const most = Math.max(1, Math.min(w / 700, h / 420));
+  return Math.min(most, Math.max(0.75, base + size * 0.5));
+}
+/** Text für den Regler: Größe relativ zur automatisch passenden Größe. */
+export function uiSizeLabel(w: number, h: number, size: UiSize): string {
+  const pct = Math.round((uiScaleFor(w, h, size) / uiScaleFor(w, h, 0)) * 100);
+  return size === 0 ? `Automatisch (100 %)` : `${pct} %`;
 }
 
 /**
