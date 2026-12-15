@@ -60,6 +60,27 @@ describe('Block-Arten', () => {
       for (let i = 0; i < seen.length; i++) if (!f.solid[i] && !f.isLocked(i)) expect(seen[i]).toBe(true);
     }
   });
+
+  it('gesperrte Blöcke liegen nie ganz in Fels (nach dem Werkzeug-Kauf erreichbar)', () => {
+    for (let n = 0; n < 30; n++) {
+      const f = new Field(48, 28, 2, 40 + n * 5, chances({ blocks: 8 }), undefined, 24);
+      f.setOpenKinds(new Set());
+      const seen = reachable(f);
+      for (let i = 0; i < seen.length; i++) {
+        if (f.solid[i] || !f.isLocked(i) || f.pocketLock[i]) continue;
+        expect(f.neighbors(i).some(j => seen[j])).toBe(true);
+      }
+    }
+  });
+
+  it('Sicherheitsnetz: eingeschlossene Blöcke werden zu Fels und halten die Ebene nicht auf', () => {
+    const f = new Field(20, 12, 1, 10, chances({ blocks: 0, structure: undefined, giga: 0 }), undefined, 24);
+    const c = f.at(10, 8);
+    for (const j of f.neighbors(c)) f.solid[j] = true;
+    expect(f.sealUnreachable()).toBe(1);
+    expect(f.solid[c]).toBe(true);
+    expect(f.counts(c) && !f.solid[c]).toBe(false);
+  });
 });
 
 describe('Natürlicher Zufall', () => {
