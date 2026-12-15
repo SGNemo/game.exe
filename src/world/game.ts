@@ -42,9 +42,8 @@ import { Ambience } from './ambience';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
 import { Rewards, STALL_XP_AFTER } from './rewards';
-import { krumelName } from '../data/names';
 import { noteMoment } from '../data/recap';
-import { addFame } from '../data/fame';
+import { addFame, displayName } from '../data/fame';
 
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
@@ -295,7 +294,7 @@ export class Game {
     return best ? { kind: best.kind, slot: this.rewards.data(best).slot } : undefined;
   }
   /** Runde 8: Name eines Krümels (fest je Art und Platz im Schwarm). */
-  nameOf(k: Krumel): string { return krumelName(this.s.nameSeed, k.kind, this.rewards.data(k).slot); }
+  nameOf(k: Krumel): string { return displayName(this.s, k.kind, this.rewards.data(k).slot); }
 
   restartRun() {
     this.st = computeStats(this.s);
