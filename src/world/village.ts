@@ -245,7 +245,7 @@ export class Village {
     if (gain < 1) return;
     const b = this.find('bank');
     const x = b ? b.x : 0;
-    g.addOre(gain, x, GROUND_Y - 20);
+    g.addOre(gain, x, GROUND_Y - 20, true);
     for (let k = 0; k < 16; k++) this.parts.push({ x, y: -20, vx: (rnd() - 0.5) * 70, vy: -60 - rnd() * 50, life: 1.2, max: 1.2, kind: 'coin' });
     g.float(x, GROUND_Y - 44, `+${fmt(gain)} Zinsen`, '#ffd76a', 8);
   }

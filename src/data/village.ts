@@ -34,7 +34,7 @@ export const bakeryEvery = (l: number) => 120 * Math.pow(0.9, Math.max(0, l - 1)
 export const bakeryDur = (l: number) => 8 + 2 * l;
 export const bellEvery = (l: number) => 60 * Math.pow(0.9, Math.max(0, l - 1));
 export const bellMult = (l: number) => 1.5 + 0.25 * l;
-export const cardshopMin = (l: number) => Math.max(4, 20 - 2 * (l - 1));
+export const cardshopMin = (l: number) => Math.max(8, 30 - 2 * (l - 1));
 
 /** Alle Gebäude mit Funktion (Stufe > 0 = steht im Dorf). */
 export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory'];
