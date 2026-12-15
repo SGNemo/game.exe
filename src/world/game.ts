@@ -22,6 +22,7 @@ import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout'
 import { FC } from './fc';
 import { FX, fxN } from './fx';
 import { glow } from './glow';
+import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
 import type { StallInfo } from '../data/hints';
@@ -194,6 +195,8 @@ export class Game {
   splash: { label: string; text: string; sub: string; color: string; life: number; max: number } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
   px: PlinkoExtras = new PlinkoExtras(this);
+  /** Runde 7: Rubbellose und Doppelt oder nichts */
+  luck: LuckSystem = new LuckSystem(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
   scenery: Scenery = new Scenery(this);
   /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
@@ -276,6 +279,7 @@ export class Game {
     // Erz-Rate des alten Laufs vergessen (sonst zahlen Ziele, Automat und Zinsen im neuen Lauf mit alter Rate)
     this.rateAcc.ore = 0; this.rateAcc.shards = 0; this.rateAcc.t = 0;
     this.px.resetRun();
+    this.luck.resetRun();
     this.bombs = [];
     this.monsters.reset();
     this.zones.reset();
@@ -1791,7 +1795,7 @@ export class Game {
     const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * this.px.onLand(b, bin));
     this.binFlash[bin] = 1;
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
-    this.addOre(gain, b.x, this.binTop - 2);
+    this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 9 : 7);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
@@ -2162,6 +2166,7 @@ export class Game {
 
     this.updateBalls(dt);
     this.px.update(dt);
+    this.luck.update(dt);
 
     for (const p of this.parts) {
       p.life -= dt;

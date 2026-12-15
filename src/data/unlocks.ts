@@ -57,10 +57,15 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= 32 || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen hinter Brücken und versteckte Fundstellen mit Zahnrädern.',
     when: s => depth(s) >= 36 || kern(s) },
+  // Runde 7 "Glück & Sammeln": erst Rubbellose, deutlich später Doppelt oder nichts
+  { id: 'rubbel', name: 'Rubbellose', text: 'Rubbellose! Rubbel mit der Maus frei: drei gleiche Bilder gewinnen. Lose gibt es bei jedem Level-Up und am Glücksautomaten.',
+    when: s => depth(s) >= 38 || (s.gamble?.scratched || 0) > 0 || kern(s) },
   { id: 'offline', name: 'Nachtschicht', text: 'Deine Krümel arbeiten auch, wenn du weg bist. Mach es besser!',
     when: s => s.totals.playSec >= 1800 || kern(s) },
   { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten sind jetzt seltene Ultra-Punkte versteckt. Sie kaufen starke dauerhafte Upgrades.',
     when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
+  { id: 'doppelt', name: 'Doppelt oder nichts', text: 'Nach einem Gewinn darfst du jetzt verdoppeln: 50:50, sonst ist der Gewinn weg. Freiwillig! Wer nichts tut, behält den Gewinn.',
+    when: s => depth(s) >= 60 || (s.gamble?.donWins || 0) > 0 || kern(s) },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 

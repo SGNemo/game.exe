@@ -192,6 +192,7 @@ export class Rewards {
     const packs = this.xpOn() ? levelPacks(lvl) : 0;
     s.packs += packs;
     if (packs) g.emitPack();
+    g.luck.onLevelUp();
     const news = shopNews(s, lvl);
     const sub = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : (news.length ? 'Neu im Laden!' : `nächstes Level bei ${fmt(xpNeed(lvl))} XP`);
     g.banner = { text: `LEVEL ${lvl}!`, sub, life: 3.2, color: '#7aff9a' };

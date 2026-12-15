@@ -22,7 +22,7 @@ export function closeModal() {
 
 export function isModalOpen() {
   // die Pack-Bühne (ohne Fenster) zählt auch als offen: keine Spiel-Tastenkürzel dahinter
-  return !overlay().hidden || !!document.querySelector('.packstage');
+  return !overlay().hidden || !!document.querySelector('.packstage, .scratchstage');
 }
 
 export function initModal() {

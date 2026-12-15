@@ -2,6 +2,7 @@
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
+import type { Payout } from '../data/luck';
 import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, rollReels, slotShards, spinCost, type Prize, type Sym } from '../data/plinko';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -164,6 +165,7 @@ export class PlinkoExtras {
         g.float(b.x, g.binTop - 14, '+1 Münze', '#ffe066', 8);
         sfx('coin');
       }
+      this.g.luck.jackpotBinHit(b.x, g.binTop);
     }
     return f;
   }
@@ -200,24 +202,47 @@ export class PlinkoExtras {
     sfx('click', 1.4);
   }
 
-  private pay(prize: Prize): string {
-    const g = this.g, s = g.s, mul = this.ps.slotPay;
-    const [x, y] = this.slotPos();
-    const oreFor = (secs: number) => Math.max(s.oreRate, 2, this.avgBall / 2) * secs * mul;
+  /** Rechnet einen zählbaren Gewinn aus (für Doppelt oder nichts), null = nicht zählbar. */
+  toPayout(prize: Prize, mulIn?: number): Payout | null {
+    const g = this.g, s = g.s, mul = mulIn ?? this.ps.slotPay;
+    switch (prize.kind) {
+      case 'ore': return { ore: this.oreFor(prize.secs, mul) };
+      case 'balls': return { balls: { n: Math.round(prize.n * Math.min(3, mul)), v: Math.max(1, this.avgBall) * mul } };
+      case 'shards': return { shards: Math.max(1, Math.round(slotShards(currentPackCost(s, g.st), prize.packFrac, mul))) };
+      case 'pack': return { packs: prize.n };
+      case 'key': return { keys: prize.n };
+      default: return null;
+    }
+  }
+  oreFor(secs: number, mul = this.ps.slotPay) { return Math.max(this.g.s.oreRate, 2, this.avgBall / 2) * secs * mul; }
+  /** Zahlt einen zählbaren Gewinn aus, gibt den Text zurück. */
+  applyPayout(p: Payout, at?: [number, number]): string {
+    const g = this.g, s = g.s;
+    const [x, y] = at ?? this.slotPos();
+    const out: string[] = [];
+    if (p.ore) { g.addOre(p.ore, x, y, true); out.push(`+${fmt(p.ore)} Erz`); }
+    if (p.balls && p.balls.n > 0) { g.addToDrop(p.balls.n, p.balls.v); out.push(`Kugelregen: ${p.balls.n} Kugeln`); }
+    if (p.shards) { g.addShards(p.shards, x, y); out.push(`+${fmt(p.shards)} Splitter`); }
+    if (p.packs) { s.packs += p.packs; g.emitPack(); out.push(`+${p.packs} Booster-${p.packs > 1 ? 'Packs' : 'Pack'}`); }
+    if (p.keys) {
+      s.gamble.keys = (s.gamble.keys || 0) + p.keys;
+      g.blocks?.sync();
+      out.push(p.keys === 1 ? '+1 Schlüssel für einen Tresor' : `+${p.keys} Schlüssel`);
+    }
+    return out.join(' · ') || 'nichts';
+  }
+
+  pay(prize: Prize, mulIn?: number, at?: [number, number]): string {
+    const g = this.g, s = g.s, mul = mulIn ?? this.ps.slotPay;
+    const [x, y] = at ?? this.slotPos();
+    const oreFor = (secs: number) => this.oreFor(secs, mul);
+    const pp = this.toPayout(prize, mul);
+    if (pp) return this.applyPayout(pp, [x, y]);
     switch (prize.kind) {
       case 'none': return 'knapp daneben';
-      case 'ore': { const v = oreFor(prize.secs); g.addOre(v, x, y, true); return `+${fmt(v)} Erz`; }
-      case 'balls': { const n = Math.round(prize.n * Math.min(3, mul)); g.addToDrop(n, Math.max(1, this.avgBall) * mul); return `Kugelregen: ${n} Kugeln`; }
-      case 'shards': { const v = Math.max(1, Math.round(slotShards(currentPackCost(s, g.st), prize.packFrac, mul))); g.addShards(v, x, y); return `+${fmt(v)} Splitter`; }
       case 'fever': {
         this.startFever(this.ps.feverDur * prize.frac, prize.mult);
         return `Kugel-Fieber ${Math.round(this.fever)} s`;
-      }
-      case 'pack': s.packs += prize.n; g.emitPack(); return `+${prize.n} Booster-Pack`;
-      case 'key': {
-        s.gamble.keys = (s.gamble.keys || 0) + prize.n;
-        g.blocks?.sync();
-        return prize.n === 1 ? '+1 Schlüssel für einen Tresor' : `+${prize.n} Schlüssel`;
       }
       case 'tools': {
         g.blocks?.toolFever(prize.secs * mul);
@@ -242,10 +267,17 @@ export class PlinkoExtras {
         g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
         return 'JACKPOT!';
       }
+      case 'ticket': {
+        // Rubbellos (Runde 7); vor der Freischaltung wie früher Splitter
+        if (!g.luck.ticketsOn()) return this.pay({ kind: 'shards', packFrac: 0.25 }, mul, at);
+        g.luck.addTicket(prize.n, x, y);
+        return prize.n === 1 ? '+1 Rubbellos' : `+${prize.n} Rubbellose`;
+      }
     }
+    return '';
   }
 
-  private startFever(secs: number, mult: number) {
+  startFever(secs: number, mult: number) {
     this.fever = Math.max(this.fever, secs);
     this.feverMax = Math.max(this.fever, 1);
     this.feverMult = Math.max(this.fever > 0 && this.feverMult > 1 ? this.feverMult : 1, mult);
@@ -289,7 +321,10 @@ export class PlinkoExtras {
         this.lastReels = sp.reels;
         const { prize, tier } = prizeFor(sp.reels);
         sp.tier = tier;
-        sp.label = this.pay(prize);
+        // Runde 7: selbst gedrehte, zählbare Gewinne -> Doppelt oder nichts anbieten
+        const pp = sp.manual && g.luck.donOn() && !g.luck.offer ? this.toPayout(prize) : null;
+        if (pp) { g.luck.offerDon(pp, 'slot', this.slotPos()); sp.label = 'Doppelt oder nichts?'; }
+        else sp.label = this.pay(prize);
         s.gamble.best = Math.max(s.gamble.best, tier);
         const [x, y] = this.slotPos();
         if (tier === 3) { sfx('legendary'); g.shake = Math.max(g.shake, 8); g.confetti(x, y - 20, 80); g.boom(x, y - 10, 30, 1.2); }
@@ -407,6 +442,12 @@ export class PlinkoExtras {
     ctx.fillStyle = '#ffb36a';
     ctx.fillText(`FIEBER ×${this.feverMult}  ${Math.ceil(this.fever)} s`, 54, T - 16);
     ctx.fillRect(54, T - 10, Math.round(84 * (this.fever / this.feverMax)), 1);
+    // Runde 7: Fieber-Topf (Bonus wird am Ende ausgezahlt, Doppelt oder nichts)
+    const pot = g.luck.pot;
+    if (pot > 0) {
+      ctx.fillStyle = '#ffe066';
+      ctx.fillText(`TOPF ${fmt(pot)} Erz`, 54, T - 26 + Math.round(Math.sin(t * 6)));
+    }
   }
 
   renderSlot(ctx: CanvasRenderingContext2D, t: number) {
