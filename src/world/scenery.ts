@@ -249,7 +249,8 @@ export class Scenery {
   private pats = new Map<string, HTMLCanvasElement>();
   private spawnAcc = 0;
   /** farbige Lichter dieses Bildes (Deko, Glühwürmchen, Lava-Blasen): x, y, Farbe, Radius */
-  private colLights: [number, number, string, number][] = [];
+  /** farbige Lichter dieses Bildes (auch für die warme Licht-Ebene in ambience.ts) */
+  colLights: [number, number, string, number][] = [];
 
   /** Welche Höhlen-Art wo zu sehen ist (weiche Übergänge, Seitenhöhlen), je Feld einmal gerechnet */
   readonly map = new CaveMap();

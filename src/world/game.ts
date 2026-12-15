@@ -38,6 +38,7 @@ import { Builder } from './build';
 import { Expedition } from './expedition';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
+import { Ambience } from './ambience';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
 import { Rewards, STALL_XP_AFTER } from './rewards';
@@ -176,6 +177,8 @@ export class Game {
   balls: Ball[] = [];
   art = new BoardArt(this);
   sky = new Sky(this);
+  /** Gemütliche Atmosphäre: Licht-Ebene, Farbstimmung, Umgebungs-Geräusche, Rastplätze (Runde 9) */
+  ambience = new Ambience(this);
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
@@ -431,7 +434,7 @@ export class Game {
     }
   }
   /** Zusätzliche Ebenen über dem Spielfeld: Dunkelheit (halbe Auflösung, vom Browser hochskaliert) und Zahlen/Banner. */
-  layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null } = { dark: null, fx: null };
+  layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null; light?: HTMLCanvasElement | null } = { dark: null, fx: null, light: null };
   /** Schriftgröße der Bildschirm-Texte (folgt der UI-Größe). */
   uiScale = 1;
   /** Sichtbarer Weltausschnitt dieses Bildes (für das Weglassen von Unsichtbarem). */
@@ -2256,6 +2259,7 @@ export class Game {
     this.zones.update(dt);
     this.stories.update(dt);
     this.weather.update(dt);
+    this.ambience.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
     this.blocks.update(dt);
@@ -2371,10 +2375,12 @@ export class Game {
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
 
+    this.ambience.lights.length = 0;
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.scenery.renderFront(ctx);
+    this.ambience.renderMine(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
     this.zones.render(ctx);
@@ -2546,6 +2552,7 @@ export class Game {
     this.rewards.render(ctx);
     ctx.restore();
     this.renderDark(ctx);
+    this.ambience.renderLight(this.layers.light ?? null, this.fxLean);
     this.renderFx(ctx);
   }
 
@@ -2848,7 +2855,7 @@ export class Game {
     const d = dc.getContext('2d')!;
     d.globalCompositeOperation = 'source-over';
     d.clearRect(0, 0, pw, ph);
-    d.fillStyle = 'rgba(9,4,22,0.4)';
+    d.fillStyle = this.ambience.darkFill(); // Farbstimmung je Zone und Tageszeit
     d.fillRect(0, 0, pw, ph);
     {
       // tiefer im Bau wird es richtig dunkel: Fackeln lohnen sich
@@ -2882,6 +2889,7 @@ export class Game {
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
+    for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
       const [, gy] = this.toScreen(0, GROUND_Y);
@@ -3005,6 +3013,7 @@ export class Game {
       ctx.fillRect(f.shaftX1, GROUND_Y, f.left + f.width - f.shaftX1, -GROUND_Y);
     }
     this.renderShaft(ctx);
+    this.ambience.renderSurface(ctx);
     for (const c of f.ropeCols) this.drawRope(ctx, f.left + c * BLOCK + BLOCK / 2, c);
     // Schacht-Kanten des Feldes
     ctx.fillStyle = 'rgba(181,107,255,0.25)';
