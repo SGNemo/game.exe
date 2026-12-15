@@ -2,6 +2,7 @@ import { BASE_ORE_TIERS } from './world/field';
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
 import type { GameState } from './state';
 import { packCost } from './data/cards';
+import { villageStats, type VillageStats } from './data/village';
 
 export interface Stats {
   krumel: number;        // normale Krümel
@@ -71,6 +72,7 @@ export interface Stats {
   offlineCapH: number;
   oreMult: number;
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
+  village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
 }
 
 export function computeStats(s: GameState): Stats {
@@ -97,7 +99,8 @@ export function computeStats(s: GameState): Stats {
   const critAvg = 1 + critChance * (critMult - 1);
   const weighted = krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
-  const beds = L('house') * (2 + L('beds'));
+  const vs = villageStats(L);
+  const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse);
   const restedMult = 1 + 0.3 * L('tavern');
   // Krümel ruhen sich ab und zu kurz aus (ca. 14 Bisse Arbeit, dann Pause)
   // grob: mit genug Betten ca. 94 % Arbeitszeit (+ Taverne), ohne Betten ca. 88 %
@@ -108,12 +111,12 @@ export function computeStats(s: GameState): Stats {
   return {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     beds,
-    sleepMult: Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')),
+    sleepMult: Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult,
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
     hardReach: 40 * (1 + 0.3 * L('smithy')),
     comboMult,
-    torchBonus: 0.15 + 0.05 * fackler,
+    torchBonus: 0.15 + 0.05 * fackler + vs.torchBonus,
     dmg,
     biteInterval,
     speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder')),
@@ -135,9 +138,9 @@ export function computeStats(s: GameState): Stats {
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
     fieldCols: 40 + 4 * L('field'),
     fieldRows: 24 + 2 * L('field'),
-    storeCap: Math.round(60 * Math.pow(1.5, L('store'))),
+    storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')),
-    treasureChance: 0.012,
+    treasureChance: 0.012 * vs.treasureMult,
     boardRows: 8 + L('boardrows'),
     pegBonus: 0.01 * L('peghit'),
     bohrDepth: 2 + L('bohrtief'),
@@ -145,7 +148,7 @@ export function computeStats(s: GameState): Stats {
     sprengRadius: 1 + L('sprengrad'),
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
-    shinyChance: 0.01 * Math.pow(2, U('u_shiny')),
+    shinyChance: 0.01 * Math.pow(2, U('u_shiny')) * vs.shinyMult,
     shardMult: 1 + 0.1 * R('kompass'),
     chainChance: Math.min(0.8, 0.08 * C('kette')),
     binMult: Math.pow(1.2, L('bins')) * (1 + 0.08 * R('nagel')),
@@ -162,9 +165,10 @@ export function computeStats(s: GameState): Stats {
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
     luck: 0.15 * L('luck') + 0.2 * C('klee'),
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
-    offlineCapH: 4 + 2 * L('dreams'),
-    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')),
+    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH,
+    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult,
     dps,
+    village: vs,
   };
 }
 

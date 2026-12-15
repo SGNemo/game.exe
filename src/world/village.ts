@@ -1,0 +1,487 @@
+// Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
+// und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { BUILDINGS, NO_SLOT, SLOTS } from '../data/village';
+import { UPGRADE_BY_ID } from '../data/upgrades';
+import { fmt } from '../format';
+import { GROUND_Y } from './field';
+import type { Game } from './game';
+
+const rnd = Math.random;
+export interface EnvProp { kind: string; x: number; light: boolean; w: number; tier?: number }
+
+interface Villager { x: number; tx: number; wait: number; inside: number; v: number; dir: number; variant: string; carry: '' | 'bread' | 'pack' | 'book' | 'coin'; phase: number; courier?: boolean }
+interface Fly { x0: number; y0: number; p: number; r: number }
+interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' }
+
+/** Breite eines Bauplatzes in Welt-Pixeln. */
+const WIDTH: Record<string, number> = {
+  house: 36, tavern: 36, smithy: 36, stall: 36, plot: 36, library: 36, storehouse: 36, bakery: 36, windmill: 38,
+  bank: 36, cardshop: 32, observatory: 36, belltower: 28, campfire: 26, well: 26,
+  lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
+};
+const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall/;
+const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
+const NEW_KINDS = new Set(['library', 'storehouse', 'bakery', 'windmill', 'bank', 'cardshop', 'observatory', 'belltower']);
+
+export class Village {
+  props: EnvProp[] = [];
+  half = 0;
+  /** Tempo-Faktor (Kuchen-Rausch) und Schadens-Faktor (Weckruf) für die Krümel. */
+  speedMult = 1;
+  dmgMult = 1;
+  private key = '';
+  private villagers: Villager[] = [];
+  private flies: Fly[] = [];
+  private parts: VPart[] = [];
+  private rushT = 0;
+  private bellT = 0;
+  private bellRing = 0;
+
+  constructor(private g: Game) {}
+
+  private L(id: string) { return this.g.s.upgrades[id] || 0; }
+  private find(kind: string) { return this.props.find(p => p.kind === kind); }
+
+  /** Gebäude abwechselnd links und rechts vom Schacht; nur Gebautes rückt zusammen, außen je ein Baufeld. */
+  layout(): boolean {
+    const f = this.g.field, L = (id: string) => this.L(id);
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${BUILDINGS.map(b => L(b)).join(',')}`;
+    if (key === this.key) return false;
+    this.key = key;
+    const used = this.g.houses.map(h => h.used);
+    this.g.houses = [];
+    this.props = [{ kind: 'shaft', x: (f.shaftX0 + f.shaftX1) / 2, light: true, w: 0 }];
+    const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
+    let d = 0, n = 0, houseN = 0;
+    const tier = L('houselvl');
+    const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
+      const si = side < 0 ? 0 : 1, w = WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
+      const x = cur[si] + side * w / 2;
+      cur[si] += side * w;
+      this.props.push({ kind, x, light: LIT.test(kind), w, ...extra });
+      return x;
+    };
+    const next: string[] = [];
+    for (const b of SLOTS) {
+      if (NO_SLOT.has(b)) continue;
+      const built = b === 'house' ? houseN < L('house') : L(b) > 0;
+      if (!built) {
+        // nächstes Baufeld: ein Haus oder ein Gebäude, das man schon sehen kann
+        const def = UPGRADE_BY_ID[b];
+        const seen = b === 'house' ? houseN === L('house') && houseN < (def?.max ?? 99) : def && this.g.s.totals.ore >= def.unlockOre;
+        if (seen && next.length < 2 && !next.includes(b)) next.push(b);
+        if (b === 'house') houseN++;
+        continue;
+      }
+      const side = n++ % 2 ? 1 : -1;
+      place(side, DECOR[d++ % DECOR.length]);
+      if (b === 'house') {
+        const kind = ['house_a', 'house_b', 'house_c'][houseN % 3];
+        const x = place(side, kind, { tier });
+        this.g.houses.push({ x, used: used[this.g.houses.length] ?? 0 });
+        houseN++;
+      } else place(side, b);
+    }
+    for (let k = 0; k < next.length; k++) place(n++ % 2 ? 1 : -1, 'plot');
+    place(-1, 'tree'); place(1, 'tree_round');
+    place(-1, 'tree_blossom'); place(1, 'tree');
+    this.half = Math.max(-cur[0], cur[1]) + 10;
+    this.spawnLife();
+    return true;
+  }
+
+  private spawnLife() {
+    const built = BUILDINGS.filter(b => this.L(b) > 0 && !NO_SLOT.has(b)).length;
+    const want = Math.min(32, 2 + built + Math.floor(this.L('house') / 2));
+    const variants = ['', '_b', '_c'];
+    while (this.villagers.filter(v => !v.courier).length < want) {
+      const x = this.randomSpot();
+      this.villagers.push({ x, tx: x, wait: rnd() * 3, inside: 0, v: 9 + rnd() * 7, dir: 1, variant: variants[Math.floor(rnd() * 3)], carry: '', phase: rnd() * 6 });
+    }
+    this.flies = [];
+    for (const p of this.props) if (p.kind.startsWith('tree')) for (let k = 0; k < 2; k++) this.flies.push({ x0: p.x, y0: -14 - rnd() * 14, p: rnd() * 10, r: 6 + rnd() * 10 });
+  }
+
+  private randomSpot(): number {
+    const doors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26);
+    if (!doors.length) return (rnd() - 0.5) * 100;
+    return doors[Math.floor(rnd() * doors.length)].x + (rnd() - 0.5) * 8;
+  }
+
+  // ---------------- Effekte ----------------
+  update(dt: number) {
+    const g = this.g, vs = g.st.village, T = g.s.village;
+    this.layout();
+    // Kuchen-Rausch: die Bäckerei verteilt Kuchen, alle Krümel arbeiten doppelt so schnell
+    if (vs.rushEvery > 0) {
+      T.rush = (T.rush || 0) + dt;
+      if (T.rush >= vs.rushEvery) { T.rush = 0; this.rush(vs.rushDur); }
+    }
+    if (this.rushT > 0) this.rushT -= dt;
+    this.speedMult = this.rushT > 0 ? 2 : 1;
+    // Weckruf: Glockenturm weckt alle und macht sie kurz wütend stark
+    if (vs.bellEvery > 0) {
+      T.bell = (T.bell || 0) + dt;
+      if (T.bell >= vs.bellEvery) { T.bell = 0; this.bell(); }
+    }
+    if (this.bellT > 0) this.bellT -= dt;
+    this.bellRing = Math.max(0, this.bellRing - dt);
+    this.dmgMult = this.bellT > 0 ? vs.bellMult : 1;
+    // Zinsen aus der Schatzkammer
+    if (vs.bankPct > 0) {
+      T.bank = (T.bank || 0) + dt;
+      if (T.bank >= 60) { T.bank = 0; this.interest(); }
+    }
+    // Kartenladen: ab und zu ein Gratis-Pack
+    if (vs.packEveryMin > 0) {
+      T.pack = (T.pack || 0) + dt;
+      if (T.pack >= vs.packEveryMin * 60) { T.pack = 0; this.freePack(); }
+    }
+    this.updateLife(dt);
+  }
+
+  /** Sekunden bis zum nächsten Ereignis eines Gebäudes (für Anzeigen), sonst -1. */
+  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack'): number {
+    const vs = this.g.st.village, T = this.g.s.village;
+    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? 60 : 0) : vs.packEveryMin * 60;
+    return every > 0 ? Math.max(0, every - (T[kind] || 0)) : -1;
+  }
+
+  private rush(dur: number) {
+    this.rushT = dur;
+    const b = this.find('bakery');
+    const sx = (this.g.field.shaftX0 + this.g.field.shaftX1) / 2;
+    if (b) {
+      for (let k = 0; k < 14; k++) {
+        const tx = sx + (rnd() - 0.5) * 40, t = 0.9 + rnd() * 0.5;
+        this.parts.push({ x: b.x, y: -22, vx: (tx - b.x) / t, vy: -90 - rnd() * 40, life: t, max: t, kind: 'bread' });
+      }
+      this.g.float(b.x, GROUND_Y - 40, 'Kuchen-Rausch!', '#ffcf7a', 9);
+    }
+    this.g.float(sx, GROUND_Y - 28, `${fmt(dur)} s doppeltes Tempo`, '#ffe0b0', 7);
+    for (const k of this.g.krumel) if (k.mode === 'work' && rnd() < 0.3) this.g.sparkle(k.x, k.y - 4, 2);
+  }
+
+  private bell() {
+    const g = this.g;
+    this.bellT = 6;
+    this.bellRing = 1.6;
+    let woke = 0;
+    for (const k of g.krumel) {
+      if (k.mode === 'work' && k.rest > 0 && !k.placing) { k.rest = 0; woke++; }
+      else if (k.mode === 'sleep' && k.rest > 0.4) { k.rest = 0.4; woke++; }
+    }
+    const b = this.find('belltower');
+    if (b) {
+      for (let k = 0; k < 5; k++) this.parts.push({ x: b.x + (rnd() - 0.5) * 10, y: -34, vx: (rnd() - 0.5) * 30, vy: -20 - rnd() * 15, life: 1.6, max: 1.6, kind: 'note' });
+      g.float(b.x, GROUND_Y - 46, woke ? `BIMM! ${woke} geweckt` : 'BIMM!', '#ffe9a8', 8);
+    }
+  }
+
+  private interest() {
+    const g = this.g, vs = g.st.village;
+    const gain = Math.min(g.s.ore * vs.bankPct, Math.max(1, g.s.oreRate) * vs.bankCapSec);
+    if (gain < 1) return;
+    const b = this.find('bank');
+    const x = b ? b.x : 0;
+    g.addOre(gain, x, GROUND_Y - 20);
+    for (let k = 0; k < 16; k++) this.parts.push({ x, y: -20, vx: (rnd() - 0.5) * 70, vy: -60 - rnd() * 50, life: 1.2, max: 1.2, kind: 'coin' });
+    g.float(x, GROUND_Y - 44, `+${fmt(gain)} Zinsen`, '#ffd76a', 8);
+  }
+
+  private freePack() {
+    const g = this.g;
+    g.s.packs++;
+    g.emit('pack');
+    g.banner = { text: 'Gratis-Pack!', sub: 'der Kartenladen hat dir eins zurückgelegt', life: 2.8, color: '#9fe8ff' };
+    const shop = this.find('cardshop');
+    if (shop) {
+      // ein Bote läuft mit dem Pack zum Schacht
+      const sx = (g.field.shaftX0 + g.field.shaftX1) / 2;
+      this.villagers.push({ x: shop.x, tx: sx, wait: 0, inside: 0, v: 26, dir: 1, variant: '_b', carry: 'pack', phase: 0, courier: true });
+      for (let k = 0; k < 10; k++) this.parts.push({ x: shop.x, y: -24, vx: (rnd() - 0.5) * 60, vy: -40 - rnd() * 40, life: 1, max: 1, kind: 'star' });
+    }
+  }
+
+  private updateLife(dt: number) {
+    const t = this.g.time;
+    for (const v of this.villagers) {
+      v.phase += dt;
+      if (v.inside > 0) { v.inside -= dt; continue; }
+      const dx = v.tx - v.x;
+      if (Math.abs(dx) < 1) {
+        if (v.courier) { v.wait = -1; continue; }
+        v.wait -= dt;
+        if (v.wait <= 0) {
+          // manchmal ins Haus gehen, dann weiter zum nächsten Ziel, ab und zu mit Brot, Buch oder Münze
+          if (rnd() < 0.35) v.inside = 2 + rnd() * 5;
+          v.tx = this.randomSpot();
+          v.wait = 1 + rnd() * 4;
+          const near = this.props.find(p => Math.abs(p.x - v.x) < 12)?.kind;
+          v.carry = near === 'bakery' ? 'bread' : near === 'library' ? 'book' : near === 'bank' ? 'coin' : rnd() < 0.7 ? '' : v.carry;
+        }
+      } else {
+        v.dir = Math.sign(dx);
+        v.x += Math.sign(dx) * Math.min(Math.abs(dx), v.v * dt * (this.rushT > 0 ? 1.6 : 1));
+      }
+    }
+    this.villagers = this.villagers.filter(v => !(v.courier && v.wait < 0));
+    // Dampf aus der Bäckerei, Rauch aus der Schmiede-Esse
+    const bakery = this.find('bakery');
+    if (bakery && rnd() < dt * (this.rushT > 0 ? 8 : 2)) this.parts.push({ x: bakery.x + 8, y: -30, vx: (rnd() - 0.5) * 4, vy: -8 - rnd() * 4, life: 2.2, max: 2.2, kind: 'steam' });
+    for (const p of this.parts) {
+      p.life -= dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'bread' || p.kind === 'coin') p.vy += 220 * dt;
+      if (p.kind === 'note') p.vx = Math.sin(t * 6 + p.y) * 12;
+    }
+    this.parts = this.parts.filter(p => p.life > 0);
+  }
+
+  // ---------------- Zeichnen ----------------
+  /** Zeichnet ein Gebäude mit Sprite oder Platzhalter. false = nicht zuständig (Game zeichnet es). ctx steht auf Bodenhöhe. */
+  drawProp(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
+    const t = this.g.time;
+    if (p.kind.startsWith('house_') && p.tier) {
+      const lvl = p.tier >= 2 ? 3 : 2;
+      const name = `${p.kind}_${lvl}`;
+      const anim = dark && hasAnim('env_tall', name + '_dark') ? name + '_dark' : name;
+      if (hasSheet('env_tall') && hasAnim('env_tall', anim)) drawSprite(ctx, 'env_tall', anim, t + p.x * 0.01, p.x, -24);
+      else this.drawTallHouse(ctx, p.x, p.tier, dark);
+      if (p.tier >= 3) this.drawGarden(ctx, p.x);
+      return true;
+    }
+    if (!NEW_KINDS.has(p.kind)) return false;
+    const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
+    if (hasSheet('env') && hasAnim('env', p.kind)) {
+      drawSprite(ctx, 'env', ring ? 'belltower_ring' : p.kind, t + p.x * 0.01, p.x, -16);
+      if (p.kind === 'windmill' && hasAnim('env', 'windmill_blades')) drawSprite(ctx, 'env', 'windmill_blades', t * (this.rushT > 0 ? 2 : 1), p.x, -16);
+      else if (p.kind === 'windmill') this.drawBlades(ctx, p.x, -24);
+      return true;
+    }
+    this.drawFallback(ctx, p.kind, p.x);
+    return true;
+  }
+
+  /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
+  renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const t = this.g.time;
+    this.drawLanterns(ctx, t);
+    for (const v of this.villagers) {
+      if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
+      const moving = Math.abs(v.tx - v.x) >= 1;
+      const anim = (moving ? 'walk' : 'idle') + v.variant;
+      if (hasSheet('villager') && hasAnim('villager', anim)) drawSprite(ctx, 'villager', anim, v.phase, v.x, -6, { flip: v.dir < 0 });
+      else this.drawVillager(ctx, v, moving);
+      if (v.carry) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));
+    }
+    // Glühwürmchen um die Bäume
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of this.flies) {
+      const x = f.x0 + Math.sin(t * 0.7 + f.p) * f.r, y = f.y0 + Math.sin(t * 1.1 + f.p * 2) * 5;
+      if (x < x0 || x > x1) continue;
+      const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2.3 + f.p * 3));
+      if (hasSheet('firefly') && hasAnim('firefly', 'glow')) drawSprite(ctx, 'firefly', 'glow', t + f.p, x, y, { alpha: a });
+      else {
+        ctx.fillStyle = `rgba(200,255,140,${a})`; ctx.fillRect(x - 0.5, y - 0.5, 1.5, 1.5);
+        ctx.fillStyle = `rgba(160,255,120,${0.18 * a})`; ctx.fillRect(x - 2, y - 2, 4.5, 4.5);
+      }
+    }
+    // Kuchen-Rausch: warmes Leuchten über dem Dorf
+    if (this.rushT > 0) {
+      const b = this.find('bakery');
+      if (b) {
+        const r = 40 + Math.sin(t * 6) * 4;
+        const gr = ctx.createRadialGradient(b.x, -16, 0, b.x, -16, r);
+        gr.addColorStop(0, 'rgba(255,190,100,0.35)'); gr.addColorStop(1, 'rgba(255,120,80,0)');
+        ctx.fillStyle = gr; ctx.fillRect(b.x - r, -16 - r, r * 2, r * 2);
+      }
+    }
+    if (this.bellRing > 0) {
+      const b = this.find('belltower');
+      if (b) for (let k = 0; k < 3; k++) {
+        const q = ((1.6 - this.bellRing) * 1.5 + k * 0.33) % 1;
+        ctx.strokeStyle = `rgba(255,230,160,${0.6 * (1 - q)})`; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(b.x, -36, 4 + q * 34, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (const p of this.parts) {
+      const a = Math.min(1, p.life / p.max * 2);
+      if (p.kind === 'steam') {
+        ctx.fillStyle = `rgba(230,220,255,${0.25 * p.life / p.max})`;
+        const s = 3 + (1 - p.life / p.max) * 5;
+        ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+      } else if (p.kind === 'note') {
+        ctx.fillStyle = `rgba(255,233,168,${a})`;
+        ctx.fillRect(p.x, p.y, 2, 2); ctx.fillRect(p.x + 1, p.y - 4, 1, 4); ctx.fillRect(p.x + 2, p.y - 4, 2, 1);
+      } else if (p.kind === 'star') {
+        ctx.fillStyle = `rgba(160,232,255,${a})`;
+        ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3);
+      } else this.drawCarry(ctx, p.kind, p.x, p.y);
+    }
+  }
+
+  /** Zusätzliche Lichter (Welt-x, y relativ zum Boden, Radius). */
+  lights(): [number, number, number][] {
+    const out: [number, number, number][] = [];
+    const lan = this.L('lanterns');
+    if (lan) for (const [x, y] of this.lanternBulbs(0)) out.push([x, y, 18]);
+    const b = this.find('bakery');
+    if (b && this.rushT > 0) out.push([b.x, -14, 90]);
+    return out;
+  }
+
+  // ---------------- Lichterketten ----------------
+  private lanternBulbs(t: number): [number, number, string][] {
+    const lvl = this.L('lanterns');
+    if (!lvl) return [];
+    // Ketten zwischen benachbarten Gebäuden, von der Mitte nach außen, 2 pro Stufe
+    const anchors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !p.kind.startsWith('tree') && p.kind !== 'plot' && p.kind !== 'bench' && p.kind !== 'fence').sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
+    const out: [number, number, string][] = [];
+    const cols = ['#ff8ad8', '#ffd36a', '#8af0ff', '#b98aff'];
+    let chains = 0;
+    for (const side of [-1, 1]) {
+      const list = anchors.filter(p => Math.sign(p.x) === side);
+      for (let k = 0; k + 1 < list.length && k < lvl; k++, chains++) {
+        const a = list[k], b = list[k + 1];
+        const n = Math.max(4, Math.round(Math.abs(b.x - a.x) / 6));
+        for (let j = 1; j < n; j++) {
+          const q = j / n, x = a.x + (b.x - a.x) * q, y = -26 + Math.sin(q * Math.PI) * 6;
+          out.push([x, y, cols[(j + chains + Math.floor(t * 2)) % cols.length]]);
+        }
+      }
+    }
+    return out;
+  }
+
+  private drawLanterns(ctx: CanvasRenderingContext2D, t: number) {
+    const bulbs = this.lanternBulbs(t);
+    if (!bulbs.length) return;
+    ctx.fillStyle = 'rgba(40,24,50,0.9)';
+    for (const [x, y] of bulbs) ctx.fillRect(x - 3, y - 1, 6, 1);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [x, y, c] of bulbs) {
+      ctx.fillStyle = c; ctx.fillRect(x - 0.5, y, 1.5, 2);
+      ctx.globalAlpha = 0.25; ctx.fillRect(x - 2, y - 1.5, 4.5, 5); ctx.globalAlpha = 1;
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // ---------------- Platzhalter-Grafik (bis die Sprites da sind) ----------------
+  private drawVillager(ctx: CanvasRenderingContext2D, v: Villager, moving: boolean) {
+    const bob = moving ? Math.abs(Math.sin(v.phase * 10)) : 0;
+    const body = v.variant === '_b' ? '#5a8ad0' : v.variant === '_c' ? '#c86a8a' : '#8a6ac8';
+    const x = Math.round(v.x), y = -Math.round(bob);
+    ctx.fillStyle = body; ctx.fillRect(x - 2, y - 6, 5, 5);
+    ctx.fillStyle = '#ffd8b0'; ctx.fillRect(x - 1, y - 9, 3, 3);
+    ctx.fillStyle = '#3a2440'; ctx.fillRect(x - 2, y - 10, 5, 1);
+    ctx.fillStyle = '#2a1a30';
+    const s = moving ? Math.round(Math.sin(v.phase * 10)) : 0;
+    ctx.fillRect(x - 2 + s, y - 1, 1, 1); ctx.fillRect(x + 2 - s, y - 1, 1, 1);
+  }
+
+  private drawCarry(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number) {
+    const anim = kind === 'coin' ? 'coin' : kind === 'pack' ? '' : kind;
+    if (anim && hasSheet('ore') && hasAnim('ore', anim)) { drawSprite(ctx, 'ore', anim, this.g.time, x, y, { scale: 0.6 }); return; }
+    ctx.fillStyle = kind === 'bread' ? '#d89050' : kind === 'book' ? '#6a8aff' : kind === 'pack' ? '#ff6ad0' : '#ffd76a';
+    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(x - 1.5, y - 1.5, 1, 1);
+  }
+
+  private drawBlades(ctx: CanvasRenderingContext2D, x: number, y: number) {
+    const a = this.g.time * (this.rushT > 0 ? 2.4 : 1.1);
+    ctx.strokeStyle = '#d8c8e8'; ctx.lineWidth = 2;
+    for (let k = 0; k < 4; k++) {
+      const q = a + k * Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(q) * 14, y + Math.sin(q) * 14); ctx.stroke();
+    }
+    ctx.fillStyle = '#5a4070'; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  }
+
+  private drawTallHouse(ctx: CanvasRenderingContext2D, x: number, tier: number, dark: boolean) {
+    const h = tier >= 2 ? 30 : 24, w = tier >= 3 ? 28 : 24;
+    ctx.fillStyle = tier >= 2 ? '#3a2648' : '#2a1d3e'; ctx.fillRect(x - w / 2, -h, w, h);
+    if (tier >= 2) { ctx.fillStyle = '#5a3a5a'; for (let k = -w / 2; k < w / 2; k += 6) ctx.fillRect(x + k, -h, 1, h); ctx.fillRect(x - w / 2, -h / 2, w, 1); }
+    ctx.fillStyle = '#4a2a66';
+    ctx.beginPath(); ctx.moveTo(x - w / 2 - 3, -h); ctx.lineTo(x, -h - 13); ctx.lineTo(x + w / 2 + 3, -h); ctx.closePath(); ctx.fill();
+    const win = dark ? '#3a2a50' : '#ffc46a';
+    ctx.fillStyle = win;
+    for (let r = 0; r < (tier >= 2 ? 2 : 1) + 1; r++) { ctx.fillRect(x - 7, -h + 5 + r * 9, 4, 4); ctx.fillRect(x + 3, -h + 5 + r * 9, 4, 4); }
+    ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 2, -7, 4, 7);
+    if (tier >= 3) { ctx.fillStyle = '#4a2a66'; ctx.fillRect(x + w / 2 - 5, -h - 18, 5, 14); ctx.fillStyle = win; ctx.fillRect(x + w / 2 - 4, -h - 14, 3, 3); }
+  }
+
+  private drawGarden(ctx: CanvasRenderingContext2D, x: number) {
+    const cols = ['#ff8ad8', '#ffd36a', '#8af0ff'];
+    for (let k = -14; k <= 14; k += 4) { ctx.fillStyle = '#2e5a3e'; ctx.fillRect(x + k, -2, 1, 2); ctx.fillStyle = cols[(k + 14) / 4 % 3]; ctx.fillRect(x + k, -3, 1, 1); }
+  }
+
+  private drawFallback(ctx: CanvasRenderingContext2D, kind: string, x: number) {
+    const t = this.g.time;
+    const box = (w: number, h: number, wall: string, roof: string) => {
+      ctx.fillStyle = wall; ctx.fillRect(x - w / 2, -h, w, h);
+      ctx.fillStyle = roof;
+      ctx.beginPath(); ctx.moveTo(x - w / 2 - 3, -h); ctx.lineTo(x, -h - 11); ctx.lineTo(x + w / 2 + 3, -h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 2, -7, 4, 7);
+    };
+    const win = (wx: number, wy: number, c = '#ffc46a') => { ctx.fillStyle = c; ctx.fillRect(x + wx, wy, 4, 4); };
+    switch (kind) {
+      case 'library':
+        box(26, 20, '#2a2448', '#3a3a7a');
+        win(-10, -15, '#8ab0ff'); win(6, -15, '#8ab0ff');
+        ctx.fillStyle = '#c86a5a'; ctx.fillRect(x - 10, -12, 1, 2); ctx.fillStyle = '#6ac88a'; ctx.fillRect(x - 8, -12, 1, 2);
+        break;
+      case 'storehouse':
+        box(28, 16, '#3a2a28', '#5a3a2a');
+        ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x - 13, -6, 6, 6); ctx.fillRect(x + 7, -6, 6, 6);
+        ctx.fillStyle = '#c8b48a'; ctx.fillRect(x + 8, -12, 4, 5);
+        break;
+      case 'bakery': {
+        box(26, 18, '#3a2438', '#7a3a4a');
+        const glow = this.rushT > 0 ? 1 : 0.6 + 0.2 * Math.sin(t * 3);
+        ctx.fillStyle = `rgba(255,150,70,${glow})`; ctx.fillRect(x - 10, -10, 6, 5);
+        ctx.fillStyle = '#5a3a3a'; ctx.fillRect(x + 6, -32, 4, 12);
+        ctx.fillStyle = '#d89050'; ctx.fillRect(x + 4, -16, 6, 3); // Brezel-Schild
+        break;
+      }
+      case 'windmill':
+        ctx.fillStyle = '#3a2a48';
+        ctx.beginPath(); ctx.moveTo(x - 9, 0); ctx.lineTo(x - 5, -24); ctx.lineTo(x + 5, -24); ctx.lineTo(x + 9, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#5a3a6a'; ctx.fillRect(x - 6, -27, 12, 4);
+        win(-2, -16);
+        this.drawBlades(ctx, x, -24);
+        break;
+      case 'bank':
+        box(28, 18, '#3a3048', '#5a4a2a');
+        ctx.fillStyle = '#6a5a7a'; for (const k of [-11, -5, 3, 9]) ctx.fillRect(x + k, -16, 2, 16);
+        ctx.fillStyle = '#ffd76a'; ctx.fillRect(x - 1, -26, 3, 3);
+        if (Math.sin(t * 4 + x) > 0.8) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x, -27, 1, 1); }
+        break;
+      case 'cardshop':
+        box(24, 18, '#2e2040', '#8a3a7a');
+        ctx.fillStyle = '#ffc46a'; ctx.fillRect(x - 9, -14, 8, 7);
+        ctx.fillStyle = ['#ff6ad0', '#6ad0ff', '#ffd76a'][Math.floor(t) % 3]; ctx.fillRect(x - 7, -13, 4, 5);
+        break;
+      case 'observatory':
+        ctx.fillStyle = '#2a2448'; ctx.fillRect(x - 12, -16, 24, 16);
+        ctx.fillStyle = '#5a5a8a'; ctx.beginPath(); ctx.arc(x, -16, 12, Math.PI, 0); ctx.fill();
+        ctx.save(); ctx.translate(x + 2, -22); ctx.rotate(-0.7 + Math.sin(t * 0.2) * 0.2);
+        ctx.fillStyle = '#c8c0e8'; ctx.fillRect(0, -2, 14, 3); ctx.restore();
+        win(-9, -11, '#8ab0ff');
+        ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 2, -7, 4, 7);
+        break;
+      case 'belltower': {
+        ctx.fillStyle = '#2e2440'; ctx.fillRect(x - 7, -36, 14, 36);
+        ctx.fillStyle = '#4a2a66';
+        ctx.beginPath(); ctx.moveTo(x - 10, -36); ctx.lineTo(x, -50); ctx.lineTo(x + 10, -36); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 4, -33, 8, 8);
+        const sw = this.bellRing > 0 ? Math.sin(t * 18) * 2 : 0;
+        ctx.fillStyle = '#ffd76a'; ctx.fillRect(x - 2 + sw, -31, 4, 4);
+        ctx.fillStyle = '#1a1028'; ctx.fillRect(x - 2, -7, 4, 7);
+        break;
+      }
+    }
+  }
+}

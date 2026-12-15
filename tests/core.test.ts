@@ -4,6 +4,7 @@ import { computeOffline, deserialize, newState, serialize } from '../src/state';
 import { bulkCost, UPGRADES, upgradeCost } from '../src/data/upgrades';
 import { CARDS, packCost, rollCard } from '../src/data/cards';
 import { computeStats } from '../src/stats';
+import { BUILDINGS, NO_SLOT, SLOTS, VILLAGE_UPGRADES } from '../src/data/village';
 import { Field, hpAt, ORE_VALUE, valueAt } from '../src/world/field';
 
 describe('Zahlen-Format', () => {
@@ -69,7 +70,46 @@ describe('Upgrades und Karten', () => {
     for (const u of UPGRADES) s.upgrades[u.id] = u.max ?? 50;
     for (const c of CARDS) s.cards[c.id] = 5;
     const st = computeStats(s);
-    for (const [k, v] of Object.entries(st)) expect(Number.isFinite(v), k).toBe(true);
+    for (const [k, v] of Object.entries(st)) {
+      if (typeof v === 'object') for (const [k2, v2] of Object.entries(v)) expect(Number.isFinite(v2), `${k}.${k2}`).toBe(true);
+      else expect(Number.isFinite(v), k).toBe(true);
+    }
+  });
+});
+
+describe('Dorf', () => {
+  it('neue Gebäude haben eine Höchststufe und stehen im Reiter Dorf', () => {
+    for (const u of VILLAGE_UPGRADES) {
+      expect(u.max, u.id).toBeDefined();
+      expect(u.group).toBe('Dorf');
+      expect(UPGRADES).toContain(u);
+    }
+  });
+  it('jedes Gebäude hat einen Bauplatz', () => {
+    for (const b of BUILDINGS) if (!NO_SLOT.has(b)) expect(SLOTS, b).toContain(b);
+    expect(SLOTS.filter(x => x === 'house').length).toBeGreaterThanOrEqual(UPGRADES.find(u => u.id === 'house')!.max!);
+  });
+  it('Gebäude wirken auf die Werte', () => {
+    const s = newState();
+    const a = computeStats(s);
+    s.upgrades = { house: 4, houselvl: 1, storehouse: 2, library: 2, windmill: 2, bakery: 1, belltower: 1, bank: 1, cardshop: 1, observatory: 1 };
+    const b = computeStats(s);
+    expect(b.beds).toBe(4 * 4);
+    expect(b.storeCap).toBe(a.storeCap * 2);
+    expect(b.treasureChance).toBeCloseTo(a.treasureChance * 1.5);
+    expect(b.oreMult).toBeCloseTo(a.oreMult * 1.08);
+    expect(b.offlineCapH).toBe(a.offlineCapH + 2);
+    expect(b.village.rushEvery).toBeGreaterThan(0);
+    expect(b.village.packEveryMin).toBe(20);
+    expect(a.village.rushEvery).toBe(0);
+  });
+  it('Dorf-Zeitgeber überstehen Speichern und Laden', () => {
+    const s = newState();
+    s.village.pack = 321;
+    expect(deserialize(serialize(s))!.village.pack).toBe(321);
+    const old = JSON.parse(serialize(newState()));
+    delete old.village;
+    expect(deserialize(JSON.stringify(old))!.village).toEqual({});
   });
 });
 
