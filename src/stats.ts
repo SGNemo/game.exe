@@ -5,6 +5,8 @@ import { kernStats } from './data/progress';
 import { relicLevel } from './data/treasure';
 import { setBonuses } from './data/sets';
 import { shinyDmg } from './data/fusion';
+import { fameDmg } from './data/fame';
+import { curioDmg } from './data/curios';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
@@ -188,7 +190,7 @@ export function computeStats(s: GameState): Stats {
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1 };
+  const dmgParts = { tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));

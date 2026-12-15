@@ -10,6 +10,7 @@ import type { Game } from './game';
 import { VillageLife } from './villagelife';
 import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
+import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 
 const rnd = Math.random;
 export interface EnvProp {
@@ -70,7 +71,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -82,7 +83,7 @@ export class Village {
     const floors = houseFloors(L('house'), floorsBuilt(L));
     let locked: string | null = null;
     const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
-      const si = side < 0 ? 0 : 1, w = WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
+      const si = side < 0 ? 0 : 1, w = kind === 'ruhmeshalle' ? hallParts(s).w : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
       const x = cur[si] + side * w / 2;
       cur[si] += side * w;
       this.props.push({ kind, x, light: LIT.test(kind), w, ...extra });
@@ -356,7 +357,7 @@ export class Village {
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
     if (p.kind === 'friedhof') { this.g.monsters.drawGraveyard(ctx, p); return true; }
     if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
-    if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p.x); return true; }
+    if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
     if (!NEW_KINDS.has(p.kind)) return false;
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
@@ -555,13 +556,64 @@ export class Village {
   hallAt(x: number, y: number): boolean {
     const p = this.find('ruhmeshalle');
     if (!p) return false;
-    return Math.abs(p.x - x) <= p.w / 2 && y <= GROUND_Y + 3 && y >= GROUND_Y - 44;
+    return Math.abs(p.x - x) <= p.w / 2 && y <= GROUND_Y + 3 && y >= GROUND_Y - (hallStage(this.g.s) >= 3 ? 70 : 44);
   }
 
-  /** Runde 8: Ruhmeshalle. Sprite 'ruhmeshalle' vom Grafik-Thread, sonst Platzhalter: Säulenhalle mit goldenem Standbild. */
-  private drawHall(ctx: CanvasRenderingContext2D, x: number) {
+  /** Runde 9: Ehrungs-Moment an der Halle (neuer Eintrag): Konfetti in den Farben der Ehre, Funkeln. */
+  hallParty(color = '#ffd166') {
+    const p = this.find('ruhmeshalle');
+    if (!p) return;
+    const hx = p.x + hallParts(this.g.s).off;
+    this.hallGlow = 3;
+    const cols = [color, '#ffe9a0', '#ff8af0', '#8ae8ff', '#9fe3a0'];
+    for (let k = 0; k < 40; k++) this.parts.push({ x: hx + (rnd() - 0.5) * 40, y: -38 - rnd() * 10, vx: (rnd() - 0.5) * 60, vy: -40 - rnd() * 40, life: 2.4, max: 2.4, kind: 'confetti', c: cols[k % cols.length] });
+    for (let k = 0; k < 8; k++) this.parts.push({ x: hx + (rnd() - 0.5) * 30, y: -30 - rnd() * 14, vx: (rnd() - 0.5) * 20, vy: -10 - rnd() * 10, life: 1.4, max: 1.4, kind: 'star' });
+  }
+  private hallGlow = 0;
+
+  /**
+   * Ruhmeshalle (Runde 8, Ausbau Runde 9). Sprite 'ruhmeshalle' vom Grafik-Thread, sonst Platzhalter.
+   * Wächst mit den Einträgen: Banner der häufigsten Ehren, Flügel links (ab 4) und rechts (ab 8), Turm (ab 12),
+   * davor die Statuen der drei Besten (Gold, Bronze, Stein).
+   */
+  private drawHall(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const t = this.g.time, s = this.g.s;
-    const n = Math.min(6, s.fame ? Object.keys(s.fame).length : 0);
+    const hp = hallParts(s), x = p.x + hp.off;
+    const n = Math.min(6, fameCount(s));
+    if (this.hallGlow > 0) this.hallGlow = Math.max(0, this.hallGlow - 1 / 60);
+    // Turm hinter der Halle (ab 12 Einträgen)
+    if (hp.stage >= 3) {
+      if (hasAnim('fame_wing', 'tower')) drawSprite(ctx, 'fame_wing', 'tower', t, x, -20 - 18);
+      else {
+        ctx.fillStyle = '#3a3256'; ctx.fillRect(x - 7, -58, 14, 30);
+        ctx.fillStyle = '#b8b0d0'; ctx.fillRect(x - 8, -46, 16, 2); ctx.fillRect(x - 7, -58, 1, 30); ctx.fillRect(x + 6, -58, 1, 30);
+        ctx.fillStyle = Math.sin(t * 1.7) > -0.3 ? '#ffcf7a' : '#e0a050'; ctx.fillRect(x - 2, -54, 4, 5);
+        ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x, -58, 7, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fff0b0'; ctx.fillRect(x - 3, -63, 2, 2);
+        const tw = Math.sin(t * 4) > 0.4;
+        ctx.fillStyle = tw ? '#ffffff' : '#ffe08a'; ctx.fillRect(x - 1, -70, 2, 5); ctx.fillRect(x - 2, -68, 4, 1);
+      }
+    }
+    // Flügel (Anbauten)
+    const wing = (side: number) => {
+      const wx = x + side * (22 + 15);
+      if (hasAnim('fame_wing', side < 0 ? 'left' : 'right')) { drawSprite(ctx, 'fame_wing', side < 0 ? 'left' : 'right', t, wx, -20); return wx; }
+      ctx.fillStyle = '#4a4260'; ctx.fillRect(wx - 15, -3, 30, 3);
+      ctx.fillStyle = '#2a2240'; ctx.fillRect(wx - 13, -24, 26, 21);
+      ctx.fillStyle = '#b8b0d0';
+      for (const cx of [-13, 10]) { ctx.fillRect(wx + cx, -24, 3, 21); ctx.fillStyle = '#d8d0ec'; ctx.fillRect(wx + cx, -24, 1, 21); ctx.fillStyle = '#b8b0d0'; }
+      ctx.fillStyle = '#c8c0dc'; ctx.fillRect(wx - 15, -27, 30, 3);
+      ctx.fillStyle = '#8a7aa8'; ctx.fillRect(wx - 14, -29, 28, 2);
+      // warmes Fenster (flackert leicht)
+      const fl = 0.85 + Math.sin(t * 2.3 + side) * 0.15;
+      ctx.fillStyle = `rgba(255,${Math.round(190 * fl)},${Math.round(110 * fl)},1)`;
+      ctx.fillRect(wx + side * 4 - 3, -19, 6, 8);
+      ctx.fillStyle = '#2a2240'; ctx.fillRect(wx + side * 4, -19, 1, 8); ctx.fillRect(wx + side * 4 - 3, -15, 6, 1);
+      return wx;
+    };
+    const wings: number[] = [];
+    if (hp.stage >= 1) wings.push(wing(-1));
+    if (hp.stage >= 2) wings.push(wing(1));
     if (hasSheet('ruhmeshalle')) {
       drawSprite(ctx, 'ruhmeshalle', 'idle', t, x, -20);
     } else {
@@ -580,19 +632,58 @@ export class Village {
       ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 3, -18, 7, 9);
       ctx.fillStyle = '#fff0b0'; ctx.fillRect(x - 2, -17, 2, 2);
       ctx.fillStyle = '#c89a3a'; ctx.fillRect(x + 2, -14, 2, 5);
+      // Fackeln links und rechts
+      for (const fx of [-25, 25]) {
+        ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x + fx, -14, 1, 6);
+        const fl = Math.sin(t * 13 + fx) > 0 ? 1 : 0;
+        ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x + fx - 1, -17 - fl, 3, 3);
+        ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + fx, -16 - fl, 1, 1);
+      }
+      // Ehrentafeln: je besonderer Krümel ein leuchtendes Plättchen (max. 6) unter dem Giebel
+      for (let i = 0; i < n; i++) {
+        const px = x - 16 + i * 6 + (i >= 3 ? 8 : 0);
+        ctx.fillStyle = Math.sin(t * 2 + i) > 0.6 ? '#fff0b0' : '#ffd166';
+        ctx.fillRect(px, -24, 3, 3);
+      }
     }
-    // Ehrentafeln: je besonderer Krümel ein leuchtendes Plättchen (max. 6) unter dem Giebel
-    for (let i = 0; i < n; i++) {
-      const px = x - 16 + i * 6 + (i >= 3 ? 8 : 0);
-      ctx.fillStyle = Math.sin(t * 2 + i) > 0.6 ? '#fff0b0' : '#ffd166';
-      ctx.fillRect(px, -24, 3, 3);
+    // Banner der häufigsten Ehren: zwei Fahnenmasten neben der Halle, je eins an jedem Flügel
+    const bw = hp.banners;
+    const banner = (bx: number, by: number, why: FameWhy, i: number) => {
+      if (hasAnim('fame_banner', why)) { drawSprite(ctx, 'fame_banner', why, t + i * 0.37, bx, by + 10); return; }
+      const col = FAME_REASONS[why].color;
+      const sway = Math.round(Math.sin(t * 2.2 + i * 1.3) * 1);
+      ctx.fillStyle = '#c8a050'; ctx.fillRect(bx - 3, by, 7, 1);
+      ctx.fillStyle = col; ctx.fillRect(bx - 2, by + 1, 5, 11);
+      ctx.fillRect(bx - 2 + sway, by + 12, 2, 2); ctx.fillRect(bx + 1 + sway, by + 12, 2, 2);
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(bx - 2, by + 1, 1, 11);
+      ctx.fillStyle = '#2a2240'; ctx.fillRect(bx, by + 5, 1, 3);
+    };
+    if (bw.length) for (let i = 0; i < 2 && i < bw.length; i++) {
+      const side = i ? 1 : -1, px = x + side * (24 + (side < 0 ? hp.wingL : hp.wingR) + hp.pole / 2);
+      ctx.fillStyle = '#5a4a3a'; ctx.fillRect(px, -26, 1, 26);
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(px, -27, 1, 1);
+      banner(px + side * 3, -26, bw[i], i);
     }
-    // Fackeln links und rechts
-    for (const fx of [-25, 25]) {
-      ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x + fx, -14, 1, 6);
-      const fl = Math.sin(t * 13 + fx) > 0 ? 1 : 0;
-      ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x + fx - 1, -17 - fl, 3, 3);
-      ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + fx, -16 - fl, 1, 1);
+    wings.forEach((wx, j) => { const why = bw[2 + j] ?? bw[j]; if (why) banner(wx + (j ? -4 : 4), -24, why, 2 + j); });
+    // Statuen der drei Besten vor der Halle
+    hp.statues.forEach((sx, i) => {
+      const mat = STATUE_MATS[i];
+      const ax = x + sx;
+      if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, t + i, ax, -12);
+      else {
+        ctx.fillStyle = '#8a82a0'; ctx.fillRect(ax - 6, -5, 12, 5);
+        ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0';
+        ctx.fillRect(ax - 4, -14, 8, 9);
+      }
+      if (mat === 'gold' && Math.sin(t * 3) > 0.7) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ax + 2, -15, 1, 1); }
+    });
+    // Ehrungs-Glanz nach einem neuen Eintrag
+    if (this.hallGlow > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, this.hallGlow) * 0.35;
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(x - 22, -40, 44, 40);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
   }
 
@@ -944,4 +1035,27 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked';
+}
+
+/**
+ * Runde 9: Aufbau der Ruhmeshalle im Dorf, von der Mitte aus: Halle (48), Fahnenmast-Gasse, Flügel (30),
+ * Statuen-Platz (16). off = Versatz der Hallen-Mitte gegen die Mitte des Bauplatzes; statues = x der Statuen relativ zur Halle.
+ */
+export function hallParts(s: Parameters<typeof hallStage>[0]) {
+  const stage = hallStage(s), n = fameCount(s);
+  // Häufigste Ehren für die Banner
+  const cnt: Partial<Record<FameWhy, number>> = {};
+  for (const e of fameList(s)) for (const w of Object.keys(e.why) as FameWhy[]) cnt[w] = (cnt[w] || 0) + (e.why[w] || 0);
+  const banners = (Object.keys(cnt) as FameWhy[]).sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0)).slice(0, 4);
+  const pole = n > 0 ? 10 : 0;
+  const wingL = stage >= 1 ? 30 : 0, wingR = stage >= 2 ? 30 : 0;
+  const ns = Math.min(3, n);
+  const laneL = (ns >= 1 ? 16 : 0) + (ns >= 3 ? 16 : 0), laneR = ns >= 2 ? 16 : 0;
+  const L = 24 + pole + wingL + laneL, R = 24 + pole + wingR + laneR;
+  // Reihenfolge von der Mitte: Halle | Flügel (schließt direkt an) | Fahnenmast | Statuen
+  const statues: number[] = [];
+  if (ns >= 1) statues.push(-(24 + pole + wingL + 8));
+  if (ns >= 2) statues.push(24 + pole + wingR + 8);
+  if (ns >= 3) statues.push(-(24 + pole + wingL + 24));
+  return { stage, w: L + R + 2, off: (L - R) / 2, pole, wingL: wingL ? wingL - 2 : 0, wingR: wingR ? wingR - 2 : 0, banners, statues };
 }

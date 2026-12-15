@@ -25,7 +25,7 @@ describe('Höhlen: weiche Übergänge und Seitenhöhlen', () => {
     for (let x = -20; x < 20; x++) expect(caveMix(x, 0.2)).toBe(0);
   });
   it('Seitenhöhlen liegen neben der Haupthöhle, gehören zur Zone und sind nicht zu häufig', () => {
-    expect(SIDE_CAVES.length).toBe(8);
+    expect(SIDE_CAVES.length).toBe(9);
     expect(ALL_CAVES.length).toBe(CAVES.length + SIDE_CAVES.length);
     expect(new Set(ALL_CAVES.map(c => c.id)).size).toBe(ALL_CAVES.length);
     let side = 0, all = 0, wingSide = 0;

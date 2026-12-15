@@ -29,6 +29,40 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Reset ohne Frust & Freischalten (fertig): Funktionen erscheinen nacheinander (Dorf, Nagelbrett-Ausbau, Packs nach Ebene 1, Schätze, Ultra, Glücksspiel, Nachtschicht), Feld und Plinko starten klein, Klicken schwächer (Hammerschlag gedeckelt, Dauerklicken über 5/s bringt nichts). Nach jedem Kernbruch: neue Gratis-Automatik (8 Stück), Erinnerung (alte Stufen kosten ein Viertel), Rückenwind.
 - Expedition (fertig, Platzhalter-Grafik; ab 30 m freigeschaltet, Reiter Krümel → „Expedition“): **Seitenstollen** links und rechts hinter einer **Schlucht** (Upgrade „Seitenstollen“, ab der nächsten Ebene, Loot dort ×2,25–3, je ein Schatz). Erreichen Krümel die Schlucht, bauen sie eine **Hängebrücke** aus Holz (ab Ebene 3 auch **Zahnräder**); fehlt Material, zeigt ein Schild, was fehlt. Die Ebene wartet, bis eine begonnene Brücke fertig ist. **Fundstellen** (versteckt in jedem Feld) geben Zahnräder und Bonus-Erz; der **Schatz-Scanner** schickt Pulse von einem Krümel aus und ortet sie (geortet = ×3, Krümel graben gezielt hin). **Förderkorb**: Aufzug im Hauptschacht (Bau einmal je Lauf: 12 Holz + 2 Zahnräder), fährt mit dem Schacht nach unten, Krümel fahren darin schneller. Ab 70 m liegt hinter einer neuen Brücke manchmal ein seltener Tier-Käfig. Laser enden an der Schlucht; tiefe Ketten-/Laser-Reaktionen laufen im nächsten Bild weiter (vorher Absturz möglich).
 
+## Dauerthema: Kuriositäten (Easter Eggs)
+
+Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme, Serien und Spiele, kleine Anekdoten, Items/Ambiente, die sich übers ganze Spiel verteilen (beim Freigraben, bei Meilensteinen, zufällig im Ambiente), vor allem Mid bis Late. **Nicht spammen**: nur manchmal schmunzeln. Nur Parodie: eigene Pixel-Sprites und eigene Texte, keine Original-Logos, -Grafiken, -Musik, -Figuren oder 1:1-Zitate. Bestehende in späteren Runden verbessern (z. B. Folge-Funde), neue ergänzen.
+
+- Code: Daten/Regeln `src/data/curios.ts` (`CURIOS`, Abstand `CURIO_GAP` 20 min Spielzeit, Chance je Feld (Ebene) `CURIO_FIELD_CHANCE` 0,35, feste Tiefen kommen immer, Bonus +0,5 % Schaden je Stück, max. +8 %), Welt `src/world/curios.ts` (`game.curios`: Block `Field.special 'curio'`, Meilensteine, Zeitkabine), Kabinett `src/ui/curios.ts` (Knopf im Erz-Album), Sprites `tools/sprites_round12.py` (Sheet `curio`, 16×16, 2 Frames). Spielstand `s.curio` bleibt für immer. Test: `tests/kuriositaeten.test.ts`. Neue Kuriosität = Eintrag in `CURIOS` + Sprite gleichen Namens + Zeile hier.
+- Changelog nie spoilern (keine Namen der Anspielungen).
+
+**Umgesetzt (v0.9.0, 14 Stück):**
+
+| Kuriosität | Anspielung | Wo |
+|---|---|---|
+| ?-Block | Super Mario | Block ab 25 m |
+| Holzschwert vom Alten | Zelda („allein gefährlich“) | Block ab 30 m |
+| Zischender Block | Minecraft (Creeper) | Block ab 35 m |
+| Ordentliches Handtuch | Per Anhalter durch die Galaxis (42) | Block genau auf 42 m |
+| Krümelibur | Excalibur / Schwert im Stein | Block ab 45 m |
+| Summender Leuchtstab | Star Wars | Block ab 60 m |
+| Mücke im Bernstein | Jurassic Park | Block ab 70 m |
+| Ein schlichter Ring | Herr der Ringe | Block ab 80 m |
+| Zeit-Kondensator | Zurück in die Zukunft (88) | Block genau auf 88 m |
+| Goldener Götze | Indiana Jones | Block ab 100 m |
+| Der versprochene Kuchen | Portal | Spieler-Level 20 |
+| Kiste „Teil 3“ | Half-Life 3 | Spieler-Level 30 |
+| Rote und blaue Kugel | Matrix | nach dem 1. Kernbruch |
+| Blaue Zeitkabine | Doctor Who | Ambiente: taucht ab 50 m selten ~45 s im Stollen auf, nur per Klick (Bot findet sie nie) |
+
+**Ideen für später (verbessern und neu):**
+
+- Folge-Funde (Loop): Star Wars Teil 2 (roter Leuchtstab im Kern, „Ich bin dein Vorarbeiter“), Krümelibur zurück in den See werfen (Dame im See gibt etwas), Ring in die Glut werfen (Kern-Zone), Teil 3 nach Level 60 „immer noch bald“, Zeitkabine besucht später das Dorf.
+- Ambiente: Punktefresser-Kugel mit Geisterchen im Plinko (Pac-Man), Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
+- Meilensteine: 1.000.000 Blöcke „Ein Ring, sie zu knechten“ … (Erfolg), Level 64 Retro-Konsole, 9 ¾ m Bahnsteig-Schild (Harry Potter), Wochentag Freitag der 13. (Hockey-Maske am Friedhof, nur Deko).
+- Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
+- Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
+
 ## Runde 9: Early Game kleiner und langsamer (fertig, v0.9.0)
 
 Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wirkung haben; Feld wird zu schnell groß; immer noch zu viele Upgrades am Anfang; zu viele Automatiken kommen von selbst; AFK-Zeit soll weniger wert sein als aktive Zeit.
@@ -41,6 +75,28 @@ Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wi
 - Gegen Sackgassen: ab 10 min ohne neue Tiefe tröpfelt Spieler-XP (8 % eines Levels pro Minute, `stallXp`/`STALL_XP_AFTER` in world/rewards.ts). Erster Versuch je Gratis-Kugel ab 90 s war viel zu stark (Level 250 nach 4 h). Trödeln (AFK) senkt nur den Schaden, nicht die Reichweite (`reachPower` in world/game.ts).
 - Bot (Seeds 1–3, bis 6 h): klug/billig 40 m nach ~50–60 min, 54 m nach ~2 h, 65 m nach ~3 h (vorher 40 m nach ~40 min, 48 m nach 1 h, Explosion ab ~1,5 h); faul 40 m nach ~1,5 h; pendler (30 min da, 2,5 h weg) 40 m nach ~2,9 h. Weiche Wände von 30–40 min bei ~52 m und ~65 m, keine Sackgasse.
 - Ideen dazu: Feld-Wachstum als kleine Animation (neue Spalten „wachsen“ an), Kugel-Bündel sichtbar (drei kleine Kugeln verschmelzen im Trichter), Zuschauer-Bonus-Anzeige („Krümel geben Gas, weil du zuschaust“), Trichter als Belohnung für ein Ziel statt im Laden, AFK-Grenze in den Einstellungen.
+## Runde 9: Gemütliche Atmosphäre und Weltdesign (fertig, v0.9.0, neues Dauerthema)
+
+- Wunsch der Person: „cozy Atmosphäre verbessern, Ambiente und Worlddesign“. Reine Optik und Ton, kein Gameplay. Code: `src/world/ambience.ts` (`game.ambience`), Ton `src/ambsound.ts`.
+- Licht-Ebene: eigenes Canvas `#glowlayer` (halbe Auflösung, `mix-blend-mode: screen`) über der Dunkelheit: warmes Licht an Fackeln, Lagerfeuer, Lampen, Fenstern, Lichterketten, Krümel-Laternen; Höhlen-Deko (`scenery.colLights`) in ihrer Farbe; Staub im Licht ohne Partikel-Objekte. Kostet < 0,1 ms je Bild.
+- Fehler behoben: `#dark` war so breit wie das ganze Fenster, gezeichnet aber für die Spielfläche ohne Upgrade-Leiste, dadurch saßen alle Lichtinseln seitlich verschoben. `fit()` in `main.ts` setzt jetzt die CSS-Breite von `#dark`/`#glowlayer`.
+- Farbstimmung: Farbe der Dunkel-Ebene folgt der Höhle in der Bildmitte (`Biome.tint`) bzw. Tag/Dämmerung/Nacht über dem Dorf, weich überblendet (`ambience.darkFill()`).
+- Lichtstrahlen in den Schacht (Tag golden, Nacht kühl) mit Staub. Übergang Dorf→Untergrund: Grasüberhang, Wurzeln, Steinchen, Lichterkette über dem Schacht.
+- Tiefen-Schilder alle 5 m an beiden Feldrändern (`signRows`), Rastplätze der Krümel in freien Zellen (`restAt`, `REST_KINDS`, etwa jede 26. Bodenzelle; leuchtende hellen die Dunkelheit auf). Sprites aus Sheet `cozy` (Grafik-Thread Runde 9), sonst Pixel-Platzhalter im Code.
+- Umgebungs-Geräusche (`setAmbience`, ~4× pro Sekunde): Wind, Vögel, Grillen, Regen, Feuerknistern, Tropfen mit Echo, Brummen, Lava-Blubbern. Eigener Bus direkt am Master mit Regler „Umgebung“ (`kb-vol-amb`, Standard 50 %, gemischt ×0,32: leiser als Musik und Effekte). Hauptmenü spielt Nacht am Lagerfeuer.
+- Ideen dazu: Licht-Sprites `light_glow` statt Verläufen; Wasserfall-Rauschen und Leuchtfische am See; Regen tropft durch den Schacht; Rastplätze wachsen mit der Zeit (Hängematte, Zelt, Teekessel); Krümel setzen sich in Pausen an Rastplätze; Glühwürmchen im Dorf nur im Sommer/Jahreszeiten; Nebelschwaden am Boden bei Nebel-Wetter; Zonen-eigene Ambient-Klänge (Kristall-Klingeln, Geister-Hauchen); Kamera-Tiefe ändert Musik-Tonart.
+
+## Runde 9: Ruhmeshalle ausgebaut (fertig, v0.9.0)
+
+Wunsch der Person: „Ruhmeshalle gefällt mir gut, ausbauen/verschönern.“
+- Dorf (`world/village.ts`, `drawHall`, Aufbau `hallParts`): Halle wächst mit Einträgen (`HALL_STAGES` 4/8/12 in `data/fame.ts`): linker Flügel, rechter Flügel, Turm (Sprite `fame_wing`). Fahnenmasten mit Bannern der häufigsten Ehren (`fame_banner`), Statuen der drei Besten davor (`fame_statue` Gold/Bronze/Stein). Neuer Eintrag: Konfetti und Glanz an der Halle (`village.hallParty`, aus `rewards.fameToast`).
+- Fenster (`ui/fame.ts`): Halle mit Tapete und Teppich, Staub im Licht, Podest mit Statuen der Top 3 (Krümel-Form in Gold/Bronze/Stein auf `fame_pedestal`), Galerie mit Porträts im Lichtkegel (`fame_fx` spotlight) und Namensschild (`name_plate`).
+- Lebenslauf je Krümel (Klick auf Bild): Level, Blöcke seit der Ehrung, tiefster Abbau, Lieblings-Erz, Bosse, Läufe als Held, Taten nach Lauf. Daten in `FameEntry` (`blocks`, `deep`, `fav`, `log`, gezählt in `world/rewards.ts onBreak` über `fameDig`).
+- Umbenennen: `renameFame`/`displayName` (eigener Name `nick` im Eintrag, gilt überall über `game.nameOf`).
+- Vorbilder-Bonus: +1 % Schaden je Geehrtem, höchstens +10 % (`fameDmg`, Teil `fame` in `dmgParts`). Turbo: vor dem 1. Kernbruch 1–3 Einträge, kaum spürbar.
+- Kernbruch-Rückblick: Ehrungs-Szene (alle in diesem Lauf Geehrten verbeugen sich auf Sockeln, Konfetti; `honoredInRun`) und Vergleich mit dem Vorlauf (▲/▼ unter jeder Kachel).
+- Ideen dazu: Krümel auch außerhalb der Halle umbenennen (Klick auf Krümel); Rückblick als Bild speichern; Halle innen begehbar (eigene Szene mit laufenden Besuchern); Ehren-Fest im Dorf bei 10/25/50 Einträgen; Gedenktafel für Krümel, die ein Monster erwischt hat (Friedhof ↔ Halle); Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele; Porträt-Hintergrund nach Lieblings-Erz.
+
 ## Runde 9: Hauptmenü und Pack-Fenster (fertig, v0.9.0)
 
 - Hauptmenü (Wunsch der Person: „aktuell startet das Spiel direkt“): `src/ui/menu.ts` + `menu.css`. `main.ts` wartet nach `loadAssets()` auf `showMainMenu(save)` und startet erst dann. Szene im eigenen Canvas (Pixel-Größe ≈ 270 Szenen-Pixel hoch): Sterne, Sternschnuppe, Mond, Wolken, Berge und Dorf-Hügel in Parallaxe, Dorfplatz mit Häusern, Laterne, Lagerfeuer, schlafendem Krümel, spazierenden Krümeln, Glühwürmchen; darunter der aufgeschnittene Würfel mit drei grabenden Krümeln (Block bricht, Funken, wächst nach). Mit Ruhmeshalle-Einträgen steht die Ruhmeshalle am Dorfrand.
@@ -124,7 +180,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, Erfolgs-Vitrine auch als Dorf-Gebäude
 - Tiergarten: Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude mit Platz für mehr Tiere; Tier des Tages mit Extra-Bonus; saisonale Tiere; Babys wachsen nach einer Weile zu Großen heran; Lieblingsfutter je Art (doppelte Freundschaft); Helfer für die übrigen Tiere (Fuchs leuchtet dunkle Gänge aus, Frosch fängt Fledermäuse, Motte lockt XP-Kugeln an); Shiny-Vitrine; Tier-Fotoalbum
 - Reset/Freischalten: Budget-Regler für Automatiken (z. B. nur bis 50 % des Erzes ausgeben); Erinnerung auch für Dorf-Baupläne und Holz
-- Rückblick & Ruhmeshalle (Ideen aus Runde 8): Krümel umbenennen per Klick; Statuen der Ruhmeshalle draußen vor der Halle (Sprite `fame_statue` gibt es schon); Rückblick als Bild teilen/speichern; Vergleich mit dem Vorlauf (+/- je Zahl); Ruhmeshalle-Boni (kleiner Bonus je geehrtem Krümel, gedeckelt); Abschieds-Szene, wenn ein geehrter Krümel beim Kernbruch winkt; Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele
+- Rückblick & Ruhmeshalle (Ideen aus Runde 8, Rest nach Runde 9): Rückblick als Bild teilen/speichern; Krümel außerhalb der Halle umbenennen; Momente auch für volle Album-Seiten, Fusionen und Expeditions-Ziele
 
 - Worker: Teamwork-Boni
 - Dorf: Bewohner mit Jobs, Tag/Nacht, Dorffeste, Gebäude-Timer per Klick, Haus-Stil per Klick wählen

@@ -38,12 +38,13 @@ import { Builder } from './build';
 import { Expedition } from './expedition';
 import { Scenery } from './scenery';
 import { Village, type EnvProp } from './village';
+import { Ambience } from './ambience';
 import { Monsters } from './monsters';
 import { Zoo } from './zoo';
+import { Curios } from './curios';
 import { Rewards, STALL_XP_AFTER } from './rewards';
-import { krumelName } from '../data/names';
 import { noteMoment } from '../data/recap';
-import { addFame } from '../data/fame';
+import { addFame, displayName } from '../data/fame';
 
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
@@ -176,6 +177,8 @@ export class Game {
   balls: Ball[] = [];
   art = new BoardArt(this);
   sky = new Sky(this);
+  /** Gemütliche Atmosphäre: Licht-Ebene, Farbstimmung, Umgebungs-Geräusche, Rastplätze (Runde 9) */
+  ambience = new Ambience(this);
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
@@ -224,6 +227,8 @@ export class Game {
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
   zoo: Zoo = new Zoo(this);
+  /** Kuriositäten (Easter Eggs, world/curios.ts) */
+  curios: Curios = new Curios(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   /** Expedition: Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb */
@@ -292,7 +297,7 @@ export class Game {
     return best ? { kind: best.kind, slot: this.rewards.data(best).slot } : undefined;
   }
   /** Runde 8: Name eines Krümels (fest je Art und Platz im Schwarm). */
-  nameOf(k: Krumel): string { return krumelName(this.s.nameSeed, k.kind, this.rewards.data(k).slot); }
+  nameOf(k: Krumel): string { return displayName(this.s, k.kind, this.rewards.data(k).slot); }
 
   restartRun() {
     this.st = computeStats(this.s);
@@ -431,7 +436,7 @@ export class Game {
     }
   }
   /** Zusätzliche Ebenen über dem Spielfeld: Dunkelheit (halbe Auflösung, vom Browser hochskaliert) und Zahlen/Banner. */
-  layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null } = { dark: null, fx: null };
+  layers: { dark: HTMLCanvasElement | null; fx: CanvasRenderingContext2D | null; light?: HTMLCanvasElement | null } = { dark: null, fx: null, light: null };
   /** Schriftgröße der Bildschirm-Texte (folgt der UI-Größe). */
   uiScale = 1;
   /** Sichtbarer Weltausschnitt dieses Bildes (für das Weglassen von Unsichtbarem). */
@@ -1472,7 +1477,7 @@ export class Game {
   // ---------------- Blöcke ----------------
   private colorOf(i: number) {
     const sp = this.field.special[i];
-    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' ? sp : this.field.ore(i)];
+    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'curio' ? sp : this.field.ore(i)];
   }
 
   private chainDepth = 0;
@@ -1560,6 +1565,7 @@ export class Game {
     this.expedition.onBreak(i, x, y);
     if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
     else this.zoo.onDig(x, y, false);
+    if (special === 'curio') this.curios.onBreak(x, y);
     value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
@@ -1930,6 +1936,7 @@ export class Game {
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
+    if (this.curios.click(x, y)) { this.userActed(); return true; }
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.userActed(); return true; }
@@ -2256,10 +2263,12 @@ export class Game {
     this.zones.update(dt);
     this.stories.update(dt);
     this.weather.update(dt);
+    this.ambience.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
     this.blocks.update(dt);
     this.zoo.update(dt);
+    this.curios.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
     this.updateKrumel(dt);
@@ -2371,10 +2380,12 @@ export class Game {
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
 
+    this.ambience.lights.length = 0;
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.scenery.renderFront(ctx);
+    this.ambience.renderMine(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
     this.zones.render(ctx);
@@ -2487,6 +2498,7 @@ export class Game {
 
     this.monsters.render(ctx);
     this.zoo.render(ctx);
+    this.curios.render(ctx);
 
     ctx.globalCompositeOperation = 'lighter';
     for (const l of this.lasers) {
@@ -2546,6 +2558,7 @@ export class Game {
     this.rewards.render(ctx);
     ctx.restore();
     this.renderDark(ctx);
+    this.ambience.renderLight(this.layers.light ?? null, this.fxLean);
     this.renderFx(ctx);
   }
 
@@ -2848,7 +2861,7 @@ export class Game {
     const d = dc.getContext('2d')!;
     d.globalCompositeOperation = 'source-over';
     d.clearRect(0, 0, pw, ph);
-    d.fillStyle = 'rgba(9,4,22,0.4)';
+    d.fillStyle = this.ambience.darkFill(); // Farbstimmung je Zone und Tageszeit
     d.fillRect(0, 0, pw, ph);
     {
       // tiefer im Bau wird es richtig dunkel: Fackeln lohnen sich
@@ -2879,9 +2892,11 @@ export class Game {
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.expedition.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
+    for (const [x, y, r] of this.curios.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
+    for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
       const [, gy] = this.toScreen(0, GROUND_Y);
@@ -3005,6 +3020,7 @@ export class Game {
       ctx.fillRect(f.shaftX1, GROUND_Y, f.left + f.width - f.shaftX1, -GROUND_Y);
     }
     this.renderShaft(ctx);
+    this.ambience.renderSurface(ctx);
     for (const c of f.ropeCols) this.drawRope(ctx, f.left + c * BLOCK + BLOCK / 2, c);
     // Schacht-Kanten des Feldes
     ctx.fillStyle = 'rgba(181,107,255,0.25)';
@@ -3174,7 +3190,7 @@ export class Game {
   private blockAnim(i: number): string {
     const f = this.field;
     const sp = f.special[i];
-    if (sp && sp !== 'cage' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
+    if (sp && sp !== 'cage' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
     const da = ore + DENSITY_ANIM[f.density[f.anchor(i)]];
     if (hasAnim('zone_ore', da)) return da;

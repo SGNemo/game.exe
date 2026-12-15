@@ -7,7 +7,7 @@ import {
   SPECIAL_XP, xpNeed, type PowerKind,
 } from '../data/rewards';
 import { isUnlocked } from '../data/unlocks';
-import { addFame, FAME_LEVELS, FAME_REASONS } from '../data/fame';
+import { addFame, FAME_LEVELS, FAME_REASONS, fameDig, fameKey } from '../data/fame';
 import { noteMoment } from '../data/recap';
 import { shopNews } from '../data/shopnews';
 import { fmt } from '../format';
@@ -77,6 +77,9 @@ export class Rewards {
     if (!isUnlocked(this.g.s, 'ruhm')) return;
     const r = FAME_REASONS[why];
     this.toast({ text: `${name}: Ruhmeshalle!`, sub: `${r.name} · ${r.text}`, color: r.color, icon: 'feat' });
+    // Runde 9: Ehrung an der Halle (Konfetti) und Ruhm-Bonus neu rechnen
+    this.g.village.hallParty(r.color);
+    this.g.refreshStats();
   }
   /** Runde 7 „alles belohnen“: die Anzeige (ui/juice.ts) hängt hier Feuerwerk und Zähler-Pops an. Nur Optik. */
   private partyFns: ((c: Celebrate) => void)[] = [];
@@ -177,6 +180,9 @@ export class Rewards {
     this.spawnOrbs(x, y, xp, lucky || !!special || giga);
     // Krümel-Erfahrung: der Abbauende voll, Helfer daneben ein Drittel
     if (hitter) {
+      // Runde 9: Lebenslauf geehrter Krümel (Blöcke, Tiefe, Lieblings-Erz)
+      const hd = this.data(hitter), fe = g.s.fame?.[fameKey(hitter.kind, hd.slot)];
+      if (fe) fameDig(fe, giga ? 'giga' : f.ore(i), depth, hd.lvl);
       const kx = (1 + depth / 25) * (giga ? 4 : special ? 3 : 1) * (lucky ? 5 : 1);
       this.giveKrumelXp(hitter, kx);
       if (this.data(hitter).team > 0) {

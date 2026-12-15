@@ -11,6 +11,7 @@ import { fmt } from '../format';
 import { shinyCards, shinySets, totalStars } from './fusion';
 import { albumTotal } from './zones';
 import { STORIES } from './stories';
+import { CURIOS } from './curios';
 
 export type AchCat = 'abbau' | 'tiefe' | 'kruemel' | 'plinko' | 'glueck' | 'packs' | 'dorf' | 'monster' | 'kern' | 'spieler' | 'geheim';
 
@@ -182,6 +183,9 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('zoo_fed', 'dorf', ['Futterkrippe', 'Tierfreund', 'Zoo-Koch'], g => `Füttere ${g}-mal ein Tier`, c => Object.values(c.s.zoo?.fed || {}).reduce((a, b) => a + b, 0), [1, 50, 500]),
   ...series('zoo_baby', 'dorf', ['Nachwuchs!', 'Kinderstube', 'Großfamilie'], g => `Bekomme ${g} Tierbabys`, c => Object.values(c.s.zoo?.babies || {}).reduce((a, b) => a + b, 0), [1, 5, 20], { minTier: 1 }),
   ...series('zoo_help', 'dorf', ['Tierische Hilfe', 'Fleißige Pfoten', 'Zoo-Belegschaft'], g => `Tiere helfen ${g}-mal mit`, c => c.s.zoo?.helped || 0, [1, 50, 500]),
+  one('curio_1', 'geheim', 'Moment mal …', 'Finde eine Kuriosität', 1, c => Object.keys(c.s.curio?.found || {}).length, 1, true),
+  one('curio_2', 'geheim', 'Kenn ich doch irgendwoher', 'Finde 5 Kuriositäten', 2, c => Object.keys(c.s.curio?.found || {}).length, 5, true),
+  one('curio_3', 'geheim', 'Kurator des Kuriosen', `Finde alle ${CURIOS.length} Kuriositäten`, 4, c => Object.keys(c.s.curio?.found || {}).length, CURIOS.length, true),
   one('zoo_shiny', 'geheim', 'Es glitzert!', 'Finde ein goldenes Shiny-Tier', 3, c => Object.values(c.s.zoo?.shiny || {}).reduce((a, b) => a + b, 0), 1, true),
 
   // ---- Kern ----
