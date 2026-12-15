@@ -9,7 +9,7 @@ const pos = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const opt = (k: string) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 const HOURS = Number(pos[0] || 30);
 const SEEDS = Number(pos[1] || 2);
-const STRATS = (opt('strats') || 'klug,billig,zufall,geizig,faul,ahnungslos,nurkruemel,nurplinko,klicker,nopacks').split(',');
+const STRATS = (opt('strats') || 'klug,billig,zufall,geizig,faul,ahnungslos,nurkruemel,nurplinko,klicker,nopacks,pendler,oft,feierabend').split(',');
 const OUT = opt('out') || 'tools/bot-report.md';
 const PAR = Number(opt('par') || Math.max(1, cpus().length));
 
@@ -17,7 +17,7 @@ interface Res {
   strat: string; seed: number; hours: number;
   depthAt: Record<string, number>; pctAt: Record<string, number>; kernAt: number[];
   stucks: { at: number; min: number; depth: number; layer: number; hardShare: number; hint: string; best: string }[];
-  maxStallMin: number; bugs: string[]; final: any; speed: number;
+  maxStallMin: number; bugs: string[]; final: any; speed: number; activeAt?: Record<string, number>; active?: number;
 }
 
 const jobs = STRATS.flatMap(st => Array.from({ length: SEEDS }, (_, i) => ({ st, seed: i + 1 })));
@@ -50,14 +50,14 @@ const median = (xs: number[]) => { const a = xs.filter(x => x !== undefined).sor
 const by = (st: string) => results.filter(r => r.strat === st);
 const L: string[] = [];
 L.push(`# Bot-Bericht`, '', `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · ${HOURS} h Spielzeit je Lauf · ${SEEDS} Läufe je Spielweise · Werte: Median`, '');
-L.push('| Spielweise | 40 m | 140 m (Kern) | 1. Kernbruch | 25 % | 50 % | 75 % | 100 % | Ende % | Kernbrüche | längster Stillstand | Hardstuck | Bugs |');
-L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+L.push('| Spielweise | 40 m | 140 m (Kern) | 1. Kernbruch | davon aktiv | 25 % | 50 % | 75 % | 100 % | Ende % | Kernbrüche | längster Stillstand | Hardstuck | Bugs |');
+L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const st of STRATS) {
   const rs = by(st);
   if (!rs.length) { L.push(`| ${st} | (kein Ergebnis) |||||||||||| |`); continue; }
   const m = (f: (r: Res) => number | undefined) => median(rs.map(f) as number[]);
   const pctAt = (p: number) => { const v = rs.map(r => r.pctAt[p]); return v.some(x => x === undefined) ? (v.every(x => x === undefined) ? '–' : `${h(median(v as number[]))} (${v.filter(x => x !== undefined).length}/${rs.length})`) : h(median(v)); };
-  L.push(`| ${st} | ${h(m(r => r.depthAt[40]))} | ${h(m(r => r.depthAt[140]))} | ${h(m(r => r.kernAt[0]))} | ${pctAt(25)} | ${pctAt(50)} | ${pctAt(75)} | ${pctAt(100)} | ${m(r => r.final.pct)} % | ${m(r => r.final.kern)} | ${Math.round(Math.max(...rs.map(r => r.maxStallMin)))} min | ${rs.reduce((a, r) => a + r.stucks.length, 0)} | ${rs.reduce((a, r) => a + r.bugs.length, 0)} |`);
+  L.push(`| ${st} | ${h(m(r => r.depthAt[40]))} | ${h(m(r => r.depthAt[140]))} | ${h(m(r => r.kernAt[0]))} | ${h(m(r => r.activeAt?.k1))} | ${pctAt(25)} | ${pctAt(50)} | ${pctAt(75)} | ${pctAt(100)} | ${m(r => r.final.pct)} % | ${m(r => r.final.kern)} | ${Math.round(Math.max(...rs.map(r => r.maxStallMin)))} min | ${rs.reduce((a, r) => a + r.stucks.length, 0)} | ${rs.reduce((a, r) => a + r.bugs.length, 0)} |`);
 }
 L.push('', '„(2/3)“ heißt: nur 2 von 3 Läufen haben die Stufe in der Zeit erreicht.', '');
 const allStuck = results.flatMap(r => r.stucks.map(s => ({ ...s, who: `${r.strat}#${r.seed}` })));

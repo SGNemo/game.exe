@@ -35,7 +35,8 @@ const mem: Record<string, string> = {};
 (globalThis as any).window = globalThis;
 for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
-const { newState } = await import('../src/state');
+const { newState, serialize } = await import('../src/state');
+const { writeFileSync } = await import('node:fs');
 const { Game } = await import('../src/world/game');
 const U = await import('../src/data/upgrades');
 const { openOnePack } = await import('../src/ui/packs');
@@ -272,6 +273,7 @@ function trackStall() {
     const r = rankUpgrades(s, totalScore).find(a => a.gain > 0);
     const st: Stuck = { at: Math.round(t), min: Math.round(min), depth: s.run.maxDepth, layer: g.field.layer, hardShare: +g.hardShare().toFixed(2), ore: s.ore, rate: s.oreRate, hint: h?.text ?? '-', best: r ? `${r.u.id} (${fmt(r.cost)})` : '-' };
     res.stucks.push(st);
+    if (process.env.SAVESTALL && st.hardShare < 0.5) writeFileSync(process.env.SAVESTALL, serialize(s));
     log(`!!! STILLSTAND seit ${st.min} min bei ${st.depth} m (Ebene ${st.layer + 1}), zu hart ${Math.round(st.hardShare * 100)} %, Erz ${fmt(st.ore)}, Rate ${fmt(st.rate)}/s, bestes ${st.best}`);
     log(`    Tipp im Spiel: ${st.hint}`);
   }
