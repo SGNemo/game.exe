@@ -2,7 +2,8 @@
 // Idle-Spieler, der ab und zu reinschaut (Kugeln einwerfen, Packs öffnen, günstigste Upgrades kaufen,
 // Kern-Upgrades kaufen, Kernbruch sobald es sich lohnt).
 // Aufruf: npx tsx tools/sim.ts [Stunden=3] [Check-Intervall in s=60]
-// Umgebung: LOGEVERY=Sekunden (Zwischenstand), UPS=1 (Upgrade-Stufen mit ausgeben)
+// Umgebung: LOGEVERY=Sekunden (Zwischenstand), UPS=1 (Upgrade-Stufen mit ausgeben),
+// SAVE=datei.json (Spielstand am Ende schreiben: zum Testen später Spielstände im Browser, Schlüssel kruemelbruch-save)
 const mem: Record<string, string> = {};
 (globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; } };
 (globalThis as any).window = globalThis;
@@ -127,6 +128,7 @@ while (t < hours * 3600) {
   }
   if (t - lastLog > logEvery && t > Number(process.env.LOGFROM || 0)) { lastLog = t; if (process.env.PROF) { log(`PROF land ${fmt(prof.land)} (${prof.landN}) store ${fmt(prof.storeV)} (${prof.storeN}) maxMult ${fmt(prof.maxMult)} bins ${JSON.stringify((g as any).bins)} mult ${fmt(g.st.binMult)}`); Object.assign(prof, { land: 0, landN: 0, storeV: 0, storeN: 0, maxMult: 0 }); } log(`-- ${line()}${process.env.UPS ? ' ' + dbg() + ' ' + JSON.stringify(s.upgrades) : ''}`); }
 }
+if (process.env.SAVE) { const { serialize } = await import('../src/state'); const { writeFileSync } = await import('node:fs'); g.saveField(); writeFileSync(process.env.SAVE, serialize(s)); }
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count}`);
 if (process.env.BUILD) { const f = g.field; const cnt = [0,0,0,0,0]; for (const b of f.build) cnt[b]++; console.log("mats", JSON.stringify(s.mats), "builds", cnt, "fels", f.solid.filter(Boolean).length, "von", f.cols * f.rows, "ups", ["axt","leiterbau","brueckenbau","markieren"].map(u => s.upgrades[u] || 0)); }
 console.log(`fertig in ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
