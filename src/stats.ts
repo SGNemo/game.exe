@@ -1,9 +1,14 @@
-import { BASE_ORE_TIERS } from './world/field';
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
+import { kernStats } from './data/progress';
+import { relicEff } from './data/treasure';
+import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { villageStats, type VillageStats } from './data/village';
+
+/** So viele (Volltreffer-)Bisse darf ein Block höchstens brauchen, sonst ist er „zu hart“. */
+export const HARD_REACH = Number((globalThis as { SIM_REACH?: number }).SIM_REACH) || 60;
 
 export interface Stats {
   krumel: number;        // normale Krümel
@@ -113,7 +118,7 @@ export interface Stats {
 export function computeStats(s: GameState): Stats {
   const L = (id: string) => s.upgrades[id] || 0;
   const C = (id: string) => s.cards[id] || 0;
-  const R = (id: string) => s.relics[id] || 0;
+  const R = (id: string) => relicEff(s.relics[id] || 0);
   const U = (id: string) => s.ultraUps[id] || 0;
 
   const krumel = 3 + L('more') + 2 * C('flink');
@@ -138,9 +143,10 @@ export function computeStats(s: GameState): Stats {
   const glieder = C('glieder');
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
     + riese + flitzer + knirps + dicker + glieder;
+  const ks = kernStats(s);
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
-  const dmg = Math.pow(1.35, L('teeth')) * Math.pow(2, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran;
+  const dmg = Math.pow(1.25, L('teeth')) * Math.pow(1.6, L('pick')) * (1 + 0.25 * L('smithy')) * (1 + 0.15 * C('diamant')) * (1 + 0.01 * L('swarm') * total) * (1 + 0.1 * R('zahn')) * Math.pow(2, U('u_dmg')) * veteran * ks.dmgMult;
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
   const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
@@ -193,7 +199,7 @@ export function computeStats(s: GameState): Stats {
     sleepMult: Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult,
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
-    hardReach: 40 * (1 + 0.3 * L('smithy')),
+    hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
     comboMult,
     torchBonus: 0.15 + 0.05 * fackler + 0.1 * L('fackelhell') + vs.torchBonus,
     dmg,
@@ -205,7 +211,7 @@ export function computeStats(s: GameState): Stats {
     clickSplash: L('shock'),
     autoClicks: 0.5 * L('auto'),
     clickFromDps: 0.02 * L('clickdps'),
-    valueMult: Math.pow(1.35, L('veins')),
+    valueMult: Math.pow(1.25, L('veins')),
     goldChance: 0.003 + 0.01 * (L('goldblk') + C('goldblock')),
     bombChance: 0.003 + 0.01 * (L('bombblk') + C('bombenblock')),
     coinChance: 0.004 + 0.008 * L('coinblk'),
@@ -215,11 +221,12 @@ export function computeStats(s: GameState): Stats {
     laserChance: 0.002 + 0.002 * L('bombblk'),
     gigaChance: 0.012,
     shardChance: 0.01 * (L('shardblk') + C('splitterblock')),
-    fieldCols: 40 + 4 * L('field'),
-    fieldRows: 24 + 2 * L('field'),
+    // Early Game: die ersten Ebenen sind klein und schnell geschafft, dann volle Größe
+    fieldCols: Math.min(40, 20 + 10 * (s.run?.layers || 0)) + 4 * L('field'),
+    fieldRows: Math.min(24, 10 + 7 * (s.run?.layers || 0)) + 2 * L('field'),
     storeCap: Math.round(60 * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')),
-    treasureChance: 0.012 * (1 + 0.25 * L('spuernase')) * vs.treasureMult,
+    treasureChance: 0.004 * (1 + 0.25 * L('spuernase')) * vs.treasureMult,
     boardRows: 8 + L('boardrows'),
     pegBonus: 0.01 * L('peghit'),
     bohrDepth: 2 + L('bohrtief'),
@@ -228,9 +235,9 @@ export function computeStats(s: GameState): Stats {
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
     shinyChance: 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult,
-    shardMult: 1 + 0.1 * R('kompass'),
+    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult,
     chainChance: Math.min(0.8, 0.08 * C('kette')),
-    binMult: Math.pow(1.2, L('bins')) * (1 + 0.08 * R('nagel')),
+    binMult: Math.pow(1.12, L('bins')) * (1 + 0.08 * R('nagel')),
     edgeMult: 1 + 0.5 * L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),
     splitPegs: L('splitpeg') + C('teiler'),
@@ -245,7 +252,7 @@ export function computeStats(s: GameState): Stats {
     luck: 0.15 * L('luck') + 0.2 * C('klee'),
     offlineEff: 0.5 + 0.1 * L('night') + 0.1 * C('eule'),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH,
-    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult,
+    oreMult: (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(2, U('u_val')) * vs.oreMult * ks.oreMult,
     dps,
     plinko: computePlinkoStats(s),
     village: vs,

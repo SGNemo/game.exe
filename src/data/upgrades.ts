@@ -3,6 +3,8 @@ import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { PLINKO_UPGRADES } from './plinko';
 import { VILLAGE_UPGRADES } from './village';
+import { kernStats } from './progress';
+import type { GameState } from '../state';
 
 export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel';
 
@@ -17,6 +19,8 @@ export interface UpgradeDef {
   unlockOre: number;
   /** nur sichtbar, wenn man diese Karte (Arbeiter-Art) besitzt */
   needCard?: string;
+  /** Tiefen-Freischaltung: alle so viele Meter eine Stufe mehr (Standard DEPTH_STEP, 0 = ohne Tiefen-Grenze) */
+  depthStep?: number;
   /** Wirkung bei Stufe lvl, als kurzer Text */
   effect: (lvl: number) => string;
 }
@@ -25,20 +29,20 @@ const x = (v: number) => '×' + fmt(v);
 
 export const UPGRADES: UpgradeDef[] = [
   // Krümel
-  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.2, unlockOre: 0,
+  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.2, unlockOre: 0, depthStep: 1.5,
     effect: l => `+${l} Krümel im Schwarm` },
-  { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 2.4, unlockOre: 5,
-    effect: l => `Schaden ${x(Math.pow(1.35, l))}` },
+  { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 3.2, unlockOre: 5,
+    effect: l => `Schaden ${x(Math.pow(1.25, l))}` },
   { id: 'bite', name: 'Schnelle Bisse', group: 'Krümel', baseCost: 60, growth: 2.0, max: 20, unlockOre: 30,
     effect: l => `Biss alle ${fmt(Math.max(0.2, Math.pow(0.92, l)))} s` },
   { id: 'rest', name: 'Kaffee', group: 'Krümel', baseCost: 100, growth: 2.3, max: 10, unlockOre: 60,
     effect: l => `Einnicken und Schlafen ${pct(1 - Math.pow(0.85, l))} kürzer` },
-  { id: 'pick', name: 'Spitzhacken', group: 'Krümel', baseCost: 2000, growth: 9, max: 12, unlockOre: 1200,
-    effect: l => `Krümel-Schaden ${x(Math.pow(2, l))}` },
+  { id: 'pick', name: 'Spitzhacken', group: 'Krümel', baseCost: 5000, growth: 7, max: 10, unlockOre: 3000,
+    effect: l => `Krümel-Schaden ${x(Math.pow(1.6, l))}` },
   { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 3.5, max: 8, unlockOre: 500,
     effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
   // Dorf: Häuser (Betten) und Gebäude mit Funktion
-  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 1.75, max: 24, unlockOre: 0,
+  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 1.75, max: 24, unlockOre: 0, depthStep: 4,
     effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
   { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
     effect: l => `${2 + l} Betten pro Haus` },
@@ -59,7 +63,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${pct(0.02 * l)} Chance auf Volltreffer` },
   { id: 'critm', name: 'Volltreffer-Wucht', group: 'Krümel', baseCost: 400, growth: 3.0, unlockOre: 300,
     effect: l => `Volltreffer machen ${x(2 + 0.5 * l)} Schaden` },
-  { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 4, unlockOre: 3000,
+  { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 6, unlockOre: 3000,
     effect: l => `+${pct(0.01 * l)} Schaden je Krümel` },
   { id: 'brotzeit', name: 'Brotzeitdose', group: 'Krümel', baseCost: 180, growth: 2.2, max: 10, unlockOre: 100,
     effect: l => `Krümel arbeiten ${pct(0.25 * l)} länger, bevor sie müde werden` },
@@ -86,8 +90,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'clickdps', name: 'Krümel-Kraft', group: 'Klicken', baseCost: 1500, growth: 3.0, max: 10, unlockOre: 1000,
     effect: l => `Klicks +${pct(0.02 * l)} des Schwarm-Schadens pro Sekunde` },
   // Würfel
-  { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 2.6, unlockOre: 50,
-    effect: l => `Block-Wert ${x(Math.pow(1.35, l))}` },
+  { id: 'veins', name: 'Reiche Adern', group: 'Feld', baseCost: 80, growth: 3.4, unlockOre: 50,
+    effect: l => `Block-Wert ${x(Math.pow(1.25, l))}` },
   { id: 'oreveins', name: 'Mehr Erzadern', group: 'Feld', baseCost: 40, growth: 2.2, max: 15, unlockOre: 15,
     effect: l => `${x(1 + 0.3 * l)} so viele Erzadern im Feld` },
   { id: 'newore', name: 'Neue Erze', group: 'Feld', baseCost: 150, growth: 9, max: 5, unlockOre: 80,
@@ -148,8 +152,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${8 + l} Reihen Nägel` },
   { id: 'peghit', name: 'Bumper-Nägel', group: 'Nagelbrett', baseCost: 300, growth: 2.4, max: 25, unlockOre: 200,
     effect: l => `jeder Nagel-Treffer +${pct(0.01 * l)} Kugel-Wert` },
-  { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 2.8, unlockOre: 60,
-    effect: l => `alle Fächer ${x(Math.pow(1.2, l))}` },
+  { id: 'bins', name: 'Bessere Fächer', group: 'Nagelbrett', baseCost: 100, growth: 3.2, unlockOre: 60,
+    effect: l => `alle Fächer ${x(Math.pow(1.12, l))}` },
   { id: 'edge', name: 'Rand-Jackpot', group: 'Nagelbrett', baseCost: 350, growth: 3.0, unlockOre: 250,
     effect: l => `äußere Fächer ${x(1 + 0.5 * l)}` },
   { id: 'goldpeg', name: 'Gold-Nägel', group: 'Nagelbrett', baseCost: 600, growth: 2.1, max: 12, unlockOre: 450,
@@ -178,20 +182,71 @@ export const UPGRADES: UpgradeDef[] = [
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
 
-export function upgradeCost(u: UpgradeDef, lvl: number): number {
-  return Math.ceil(u.baseCost * Math.pow(u.growth, lvl));
+/**
+ * Tiefen-Stufen: Upgrades lassen sich nur so weit ausbauen, wie man tief gegraben hat
+ * (FREE_LEVELS Stufen sofort, dann eine pro DEPTH_STEP Meter in diesem Lauf). So hängt die Stärke
+ * an der Tiefe und die Wirtschaft kann nicht davonlaufen. Tiefer graben schaltet neue Stufen frei.
+ */
+export const FREE_LEVELS = 3;
+export const DEPTH_STEP = Number((globalThis as { SIM_STEP?: number }).SIM_STEP) || 12;
+export function levelCap(u: UpgradeDef, depth: number): number {
+  const max = u.max ?? Infinity;
+  const step = u.depthStep ?? DEPTH_STEP;
+  if (step <= 0) return max;
+  return Math.min(max, FREE_LEVELS + Math.floor(Math.max(0, depth) / step));
+}
+/** Ab welcher Tiefe die nächste Stufe frei wird (oder null, wenn die echte Höchststufe erreicht ist). */
+export function nextCapDepth(u: UpgradeDef, lvl: number): number | null {
+  if (u.max !== undefined && lvl >= u.max) return null;
+  const step = u.depthStep ?? DEPTH_STEP;
+  if (step <= 0) return null;
+  return Math.max(0, lvl + 1 - FREE_LEVELS) * step;
+}
+export function capOf(s: GameState, u: UpgradeDef): number {
+  return levelCap(u, s.run.maxDepth);
+}
+
+/** Kosten-Faktor für alle Erz-Upgrades (Kern-Rabatt). */
+export function costMult(s: GameState): number {
+  return kernStats(s).costMult;
+}
+
+export function upgradeCost(u: UpgradeDef, lvl: number, mult = 1): number {
+  return Math.ceil(u.baseCost * Math.pow(u.growth, lvl) * mult);
 }
 
 /** Wie viele Stufen man sich mit `ore` leisten kann (höchstens `want`, 0 = so viele wie möglich) und was sie kosten. */
-export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number): { n: number; cost: number } {
+export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, mult = 1, cap = u.max ?? Infinity): { n: number; cost: number } {
   let n = 0;
   let cost = 0;
   const limit = want > 0 ? want : 1000;
-  while (n < limit && (u.max === undefined || lvl + n < u.max)) {
-    const c = upgradeCost(u, lvl + n);
+  while (n < limit && lvl + n < cap) {
+    const c = upgradeCost(u, lvl + n, mult);
     if (want === 0 && cost + c > ore) break;
     cost += c;
     n++;
   }
   return { n, cost };
+}
+
+/** Sichtbar in der Upgrade-Leiste? */
+export function isVisible(s: GameState, u: UpgradeDef): boolean {
+  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0);
+}
+
+/** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */
+export function buyCheapest(s: GameState): string | null {
+  const m = costMult(s);
+  let best: UpgradeDef | null = null, bc = Infinity;
+  for (const u of UPGRADES) {
+    if (!isVisible(s, u)) continue;
+    const lvl = s.upgrades[u.id] || 0;
+    if (lvl >= capOf(s, u)) continue;
+    const c = upgradeCost(u, lvl, m);
+    if (c < bc) { bc = c; best = u; }
+  }
+  if (!best || bc > s.ore) return null;
+  s.ore -= bc;
+  s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;
+  return best.id;
 }

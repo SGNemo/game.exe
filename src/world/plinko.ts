@@ -14,6 +14,8 @@ export interface Ball {
   value: number; ore: string; kind: BallKind; r: number;
   canSplit: boolean; goldHits: number; bounced: boolean; hits: number;
   bumps: number; luckyHits: number; portals: number; rain: number;
+  /** Grundwert beim Einwurf (für den Deckel der Plinko-Multiplikatoren) */
+  v0?: number;
 }
 /** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen */
 export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -121,7 +123,7 @@ export class PlinkoExtras {
       case 6: // Kugelregen: Mini-Kugeln
         if (b.kind !== 'mini' && b.rain < 2 && rnd() < 0.4) {
           b.rain++;
-          add.push({ ...b, kind: 'mini', r: 2.2, value: b.value * 0.35, vx: -b.vx + (rnd() - 0.5) * 60, vy: -40, canSplit: false, rain: 2, portals: 2 });
+          add.push({ ...b, kind: 'mini', r: 2.2, value: b.value * 0.35, v0: (b.v0 ?? b.value) * 0.35, vx: -b.vx + (rnd() - 0.5) * 60, vy: -40, canSplit: false, rain: 2, portals: 2 });
           g.chips(p.x, p.y, '#6fe0ff', 4);
         }
         break;
@@ -192,7 +194,7 @@ export class PlinkoExtras {
     const oreFor = (secs: number) => Math.max(s.oreRate, 2, this.avgBall / 2) * secs * mul;
     switch (prize.kind) {
       case 'none': return 'knapp daneben';
-      case 'ore': { const v = oreFor(prize.secs); g.addOre(v, x, y); return `+${fmt(v)} Erz`; }
+      case 'ore': { const v = oreFor(prize.secs); g.addOre(v, x, y, true); return `+${fmt(v)} Erz`; }
       case 'balls': { const n = Math.round(prize.n * Math.min(3, mul)); g.addToDrop(n, Math.max(1, this.avgBall) * mul); return `Kugelregen: ${n} Kugeln`; }
       case 'shards': { const v = Math.max(1, Math.round(currentPackCost(s, g.st) * prize.packFrac * mul)); g.addShards(v, x, y); return `+${fmt(v)} Splitter`; }
       case 'fever': {
@@ -205,7 +207,7 @@ export class PlinkoExtras {
         s.gamble.jackpots++;
         g.emitPack();
         const v = oreFor(180);
-        g.addOre(v, x, y);
+        g.addOre(v, x, y, true);
         this.startFever(this.ps.feverDur, 3);
         g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
         return 'JACKPOT!';

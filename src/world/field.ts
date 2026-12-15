@@ -38,12 +38,22 @@ export interface FieldSave {
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
 }
 
-/** Härte und Wert je Tiefe: tiefer = deutlich härter, etwas wertvoller. */
+/**
+ * Härte und Wert. Die Härte hängt an der Ebene (Tiefe ihrer obersten Reihe), innerhalb einer Ebene
+ * wird es nach unten nur sanft härter (bis ×2). So bleibt keine Ebene an ihren untersten Reihen hängen,
+ * und jede neue Ebene ist ein spürbarer Schritt. Wert wächst langsamer als Härte.
+ */
+export const HP_GROWTH = Number((globalThis as { SIM_HPG?: number }).SIM_HPG) || 1.12;
+export const VALUE_GROWTH = 1.03;
 export function hpAt(depth: number): number {
-  return 2 * Math.pow(1.19, depth);
+  return 2 * Math.pow(HP_GROWTH, depth);
+}
+/** Härte-Anstieg innerhalb einer Ebene: oberste Reihe ×1, unterste ×2. */
+export function rowRamp(y: number, rows: number): number {
+  return 1 + y / Math.max(1, rows - 1);
 }
 export function valueAt(depth: number): number {
-  return Math.pow(1.1, depth);
+  return Math.pow(VALUE_GROWTH, depth) * (1 + 0.25 * Math.floor(depth / 10));
 }
 /** Gestein je Tiefe (die Erze kommen als Adern dazu). */
 export function oreAt(depth: number): Rock {
@@ -110,7 +120,7 @@ export class Field {
   private calcMax(i: number): number {
     const a = this.link[i];
     const j = a >= 0 ? a : i;
-    const h = hpAt(this.depth(j)) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
+    const h = hpAt(this.depth0) * rowRamp(this.y(j), this.rows) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 
