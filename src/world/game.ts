@@ -140,6 +140,7 @@ export interface Krumel {
   idle: IdleAct; idleT: number; idleX: number; // Dorf-Leben: sitzen, schlafen, herumstehen, bummeln
   breakT: number;                             // Restzeit der Dorf-Pause
   stare: number;                              // Gliedermann: bleibt stehen und starrt (s)
+  scare?: number; fleeSeen?: boolean;         // Runde 12 (nur Optik): kurzer Schreck mit großen Augen (Animation 'scared')
   climbing: boolean;                          // gerade an Seil oder Wand am Klettern
   deadT?: number;                             // Restzeit im Grab (s)
   hunt?: number;                              // Jäger: Takt für Wegsuche und Schwerthiebe
@@ -574,7 +575,7 @@ export class Game {
     if (this.afkT >= AFK_AFTER && this.krumel.length) {
       const k = this.krumel[Math.floor(rnd() * this.krumel.length)];
       this.float(k.x, k.y - 16, 'Du bist zurück! Alle wieder fleißig!', '#ffe08a', 8);
-      for (const q of this.krumel) if (q.mode !== 'sleep' && rnd() < 0.3) this.float(q.x, q.y - 12, '!', '#ffe08a', 6);
+      for (const q of this.krumel) if (q.mode !== 'sleep' && rnd() < 0.3) { this.float(q.x, q.y - 12, '!', '#ffe08a', 6); q.scare = 0.6; }
     }
     this.afkT = 0;
   }
@@ -2886,7 +2887,13 @@ export class Game {
       const sh = sheets[ws.sheet];
       if (k.rest <= 0) k.placing = false;
       const sp = (n: string) => !!sh?.animations[n];
-      const special = k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
+      // Gesicht je Zustand (Runde 12, nur Optik): Schreck beim Fluchtbeginn, müde auf dem Weg ins Bett, ängstlich auf der Flucht
+      if (k.mode === 'flee' && !k.fleeSeen) k.scare = 0.45;
+      k.fleeSeen = k.mode === 'flee';
+      if (k.scare && k.scare > 0) k.scare -= rdt;
+      const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : 'walk';
+      const special = k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
+        : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
         : k.mining && k.kind === 'trommler' && sp('drum') ? 'drum'
@@ -2912,7 +2919,7 @@ export class Game {
         : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
         : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
         : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
-      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? 'walk' : 'hop';
+      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
       const floorY = floorUnderK;
