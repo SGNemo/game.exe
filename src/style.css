@@ -800,7 +800,6 @@ body.collapsed #camctl { right: 44px; }
 @keyframes lvlup { 0% { transform: scale(1); filter: brightness(2.6); } 40% { transform: scale(1.12) translateY(-4%); } 100% { transform: scale(1); filter: brightness(1.4); } }
 .cardwrap .cardback { transition: box-shadow .25s; }
 /* Regenbogen-Pack: Holo-Optik mit wandernden Farben */
-.packstage.k-regen .pk canvas { animation: huecycle 1.6s linear infinite; }
 .packstage.k-regen .rays { animation: spin 2.5s linear infinite, huecycle 1.2s linear infinite; }
 .packstage.k-regen > .dim { background: radial-gradient(ellipse at 50% 45%, rgba(80,20,70,.75), rgba(4,2,10,.94)); }
 @media (prefers-reduced-motion: reduce) { .gifttag, .luckbar.full, .tag.settag.done, .cardwrap.lvlup .cardback { animation: none; } }

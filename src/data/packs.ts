@@ -12,7 +12,7 @@ export const PACK_KINDS: Record<PackKind, { name: string; chance: number; extraC
   gold: { name: 'Gold-Pack', chance: 0.05, extraCards: 1, minRarity: 'rare', color: '255,208,77', anim: '_gold' },
   holo: { name: 'Holo-Pack', chance: 0.012, extraCards: 2, minRarity: 'epic', color: '63,240,220', anim: '_holo' },
   // Runde 10: Jackpot. Sehr selten, mind. eine legendäre Karte; Optik = Holo-Pack mit wanderndem Regenbogen
-  regen: { name: 'Regenbogen-Pack', chance: 0.003, extraCards: 2, minRarity: 'legendary', color: '255,110,220', anim: '_holo' },
+  regen: { name: 'Regenbogen-Pack', chance: 0.003, extraCards: 2, minRarity: 'legendary', color: '255,110,220', anim: '_regen' },
 };
 /** Reihenfolge von selten nach häufig (für Würfeln und Anzeigen). */
 export const SPECIAL_KINDS = ['regen', 'holo', 'gold', 'moon'] as const;

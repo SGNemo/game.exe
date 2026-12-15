@@ -287,3 +287,14 @@ Nur Optik; die alten Fassungen bleiben als Rückfall. Laub der Bäume nur in `le
 | friedhof_bg | 80×44 | idle: Hintergrund des Friedhofs (Weide, Mauer, Zaun, Torbogen, Gruft, Rabe), gezeichnet bei y = -22 |
 | zoo_bg | 136×48 | idle: Hintergrund des Tiergartens (Stall, Zaun, Torbogen ohne Schrift, Hundehütte, Vogelhaus, Baum, Pumpe), gezeichnet bei y = -24 |
 | env_spot | 32×48 | woodpile, garden_patch, notice_board, notice_board_fest, maypole, signpost – gezeichnet bei y = -24 (Scheite und Maibaum-Bänder macht der Code) |
+## Runde 11 Grafik „Nur Optik“ (`tools/sprites_round16.py`)
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| peg_kind | 10×10 | Nagel-Arten je Nagel-Level (Name klein aus `PEG_KINDS`): kupfer, bronze, holz (Lv 1 Nieten), silber, eisen, zinn (Lv 2 Schrauben/Mutter), gold, rotgold, messing (Lv 3 gefasst mit Rahmen), smaragd, saphir, rubin, amethyst (Lv 4 Edelsteine mit Schein, 4 Bilder Glanz), kristall, sternen, regenbogen, nebel (Lv 5, animiert); je `<id>_lit` beim Treffer |
+| peg | 6×6 | zusätzlich blitz, blitz_lit (Blitz-Nagel Typ 8) |
+| ball | 8×8 | zusätzlich schatz (4), komet (4), komet_hot (4, ab 3 Treffern) |
+| balloon | 16×32 | rot, blau, gelb, gruen, lila (je 4, schaukelt; Körper-Mitte = Frame-Mitte) |
+| bin_bonus | 16×16 | gold (Münzstapel), mystery (Geschenk), je 4 |
+| ui_icons | 12×12 | gear, up_sternpeg, up_blitzpeg, up_schatzball, up_kometball, up_binevent (je auch _glow) |
+| pack | 32×44 | alle `*_holo`-Animationen auch als `*_regen` (Regenbogen-Pack) |
