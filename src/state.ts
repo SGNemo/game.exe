@@ -37,6 +37,8 @@ export interface GameState {
   gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
+  /** entdeckte Wunder (`id@tiefe`) und Seitenhöhlen (`cave:id`) -> Zeitpunkt; bleibt für immer (world/wonders.ts) */
+  wonders?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
@@ -48,6 +50,7 @@ export interface GameState {
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
+  expLog: Record<string, number>; // entdeckte Expeditions-Ziele je Art (Ruinen, Kristallhöhlen …), bleibt für immer
   ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
   gemsTotal: number;              // je verdiente Gems
@@ -59,8 +62,8 @@ export interface GameState {
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
-export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
-export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0 });
+export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number; bosses: number; nests: number; trapped: number }
+export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0 });
 
 export function newState(): GameState {
   return {
@@ -95,6 +98,7 @@ export function newState(): GameState {
     crew: {},
     feats: {},
     exp: newExpedition(),
+    expLog: {},
     ach: {},
     gems: 0,
     gemsTotal: 0,
@@ -135,6 +139,8 @@ export function deserialize(raw: string): GameState | null {
     for (const [k, v] of Object.entries(data.crew || {})) if (Array.isArray(v)) s.crew[k] = v.map(Number).filter(n => n >= 0);
     s.feats = { ...(data.feats || {}) };
     s.exp = { ...newExpedition(), ...(data.exp || {}) };
+    s.expLog = {};
+    for (const [k, v] of Object.entries(data.expLog || {})) if (Number(v) > 0) s.expLog[k] = Number(v);
     s.ach = {};
     for (const [k, v] of Object.entries(data.ach || {})) if (Number(v) > 0) s.ach[k] = Number(v);
     s.look = loadLook(data.look);

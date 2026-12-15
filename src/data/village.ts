@@ -86,8 +86,11 @@ export function villageStats(L: (id: string) => number): VillageStats {
 }
 
 // ---------------- Häuser: Stil und Stockwerke ----------------
-/** Haus-Stile (Sprites aus house_parts): a, b, c Ziegel-Laden, d Fachwerk, e Pilzhaus, f Steinhaus. */
-export const HOUSE_STYLES = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
+/**
+ * Haus-Stile (Sprites aus house_parts): a, b, c Ziegel-Laden, d Fachwerk, e Pilzhaus, f Steinhaus,
+ * g Holzhütte mit Strohdach, h Türmchenhaus mit Zwiebeldach (Runde 6).
+ */
+export const HOUSE_STYLES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 /** So viele Stockwerke kann ein Haus zusätzlich zum Erdgeschoss bekommen. */
 export const MAX_FLOORS = 4;
 /** Betten pro Stockwerk. */
@@ -99,11 +102,24 @@ function mix(a: number, b: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** Stil von Haus i: zufällig, aber nie zwei gleiche nebeneinander (Nachbarn im Dorf sind i-2 und i+2, da abwechselnd links/rechts). */
-export function houseStyle(i: number): number {
-  const n = HOUSE_STYLES.length;
+/** Die sechs alten Stile, nie zwei gleiche nebeneinander (Nachbarn im Dorf sind i-2 und i+2). */
+function baseStyle(i: number): number {
+  const n = 6;
   let st = mix(i, 77) % n;
-  if (i >= 2 && st === houseStyle(i - 2)) st = (st + 1 + (mix(i, 5) % (n - 1))) % n;
+  if (i >= 2 && st === baseStyle(i - 2)) st = (st + 1 + (mix(i, 5) % (n - 1))) % n;
+  return st;
+}
+
+/**
+ * Stil von Haus i: zufällig, aber nie zwei gleiche nebeneinander.
+ * Runde 6: etwa jedes vierte Haus (nicht die ersten beiden) wird eine Holzhütte oder ein Türmchenhaus;
+ * die übrigen Häuser behalten ihren alten Stil.
+ */
+export function houseStyle(i: number): number {
+  const b = baseStyle(i);
+  if (i < 2 || mix(i, 91) % 4) return b;
+  let st = 6 + (mix(i, 13) % 2);
+  if (st === houseStyle(i - 2)) st = 13 - st;
   return st;
 }
 

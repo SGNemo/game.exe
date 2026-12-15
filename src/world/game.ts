@@ -13,9 +13,11 @@ import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
+import { CAMP_HOUSE } from './expedition2';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
+import { openBuildingInfo } from '../ui/buildinginfo';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
 import { FC } from './fc';
 import { FX, fxN } from './fx';
@@ -708,7 +710,7 @@ export class Game {
     this.retargetBudget = 40;
     this.countClaims();
     let sleeping = 0;
-    for (const k of this.krumel) if (k.mode === 'tobed' || k.mode === 'sleep') sleeping += k.weight;
+    for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
@@ -725,6 +727,7 @@ export class Game {
           const h = this.houses[k.house];
           if (h) { h.used--; k.x = h.x; }
           k.y = GROUND_Y - 8;
+          if (k.house === CAMP_HOUSE) this.expedition.plus.wakeCamp(k); // Basislager unten im Schacht
           k.house = -1; k.mode = 'work';
           k.energy = (110 + rnd() * 70) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
           k.rested = 60; k.warm = st.warmDur;
@@ -758,6 +761,7 @@ export class Game {
       }
       if (k.target >= 0 && k.rest <= 0 && (k.energy -= dt) <= 0) {
         k.mining = false;
+        if (this.expedition.plus.toCamp(k)) continue; // Basislager: gleich unten schlafen
         if (st.beds - sleeping >= k.weight * 0.5 && this.houses.length && f.appear >= 1) {
           // freies Bett: ab nach Hause schlafen
           let hi = 0;
@@ -1435,13 +1439,14 @@ export class Game {
     const special = f.special[i];
     const dens = f.density[i];
     const oreName = f.ore(i);
-    let value = f.value(i) * st.valueMult * st.oreMult;
+    let value = f.value(i) * st.valueMult * st.oreMult * this.village.oreBoost;
     value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     f.kill(i);
     this.dirty();
     if (special === 'tree') {
       // Baum: Holz statt Erz
       this.build.onTree(i, x, y);
+      this.zoo.onDig(x, y, true);
       this.aoe.onBreak(i);
       if (f.alive === 0) this.fieldCleared();
       return;
@@ -1491,6 +1496,7 @@ export class Game {
     this.monsters.onBreak(i);
     this.expedition.onBreak(i, x, y);
     if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
+    else this.zoo.onDig(x, y, false);
     value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
@@ -1839,6 +1845,8 @@ export class Game {
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
+    const bp = this.village.pick(x, y);
+    if (bp) { openBuildingInfo(this, bp); this.userActed(); return true; }
     const f = this.field;
     if (x < f.left || x > f.left + f.width || y < 0 || y > f.height) return false;
     return this.mark(sx, sy);
@@ -1852,7 +1860,7 @@ export class Game {
     const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
     const i = f.indexAt(x, y);
-    if (this.blocks.hint(i)) { this.userActed(); return true; }
+    if (this.blocks.hint(i) || this.expedition.plus.hint(i)) { this.userActed(); return true; }
     const msg = this.build.toggleMark(i);
     if (msg) this.float(x, y - 10, msg, '#ff9ad0', 6);
     if (i >= 0 && f.marks.includes(f.anchor(i))) this.s.totals.clicks++; // zählt gesetzte Markierungen

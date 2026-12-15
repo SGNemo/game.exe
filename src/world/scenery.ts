@@ -8,6 +8,8 @@ import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { BLOCK, oreAt, type Rock } from './field';
 import { glow } from './glow';
 import type { Game } from './game';
+import { CaveMap, SUB } from './cavemix';
+import { Wonders } from './wonders';
 
 export type Mount = 'hang' | 'floor' | 'wall';
 interface Theme { name: string; hang: string[]; floor: string[]; wall: string[] }
@@ -30,6 +32,10 @@ export interface Biome {
   /** zusätzliche kleine Animationen: Glühwürmchen, Lava-Blasen, Nebel, Flocken … */
   amb: PKind[];
   themes: Theme[];
+  /** Seitenhöhlen: eigene Sprites fehlen noch? Dann Rückwand/Silhouette dieser Höhlen-Art nehmen (eingefärbt) */
+  bg?: string; midAlt?: string;
+  /** Klang der Musik hier: Hall (0..1), Echo (0..1), Helligkeit (1 = normal, kleiner = dumpfer) */
+  mood?: [number, number, number];
 }
 
 export const CAVES: Biome[] = [
@@ -98,6 +104,53 @@ export const CAVES: Biome[] = [
     ] },
 ];
 
+/**
+ * Seitenhöhlen (Runde 6): liegen als Taschen neben der Haupthöhle derselben Zone (nie als eigene Tiefe),
+ * in den Seitenstollen der Expedition besonders oft. Je Zone eine.
+ */
+export const SIDE_CAVES: Biome[] = [
+  { rock: 'dirt', name: 'Moosgrotte', id: 'moos', mid: 'moos', bg: 'pilz', midAlt: 'wurzel', from: 0, tint: '70,160,80', tintA: 0.22, particle: 'spore', pColor: '160,255,150', amb: ['firefly'], mood: [0.12, 0, 0.85],
+    themes: [
+      { name: 'Moospolster', hang: ['vine', 'roots_hang', 'vine'], floor: ['moss_patch', 'moss_patch', 'mushroom_glow', 'lily'], wall: ['roots'] },
+      { name: 'Farnwinkel', hang: ['vine', 'glowworms'], floor: ['moss_patch', 'mushroom', 'puddle'], wall: ['worm'] },
+    ] },
+  { rock: 'loam', name: 'Bernsteinhöhle', id: 'bernstein', mid: 'bernstein', bg: 'loam', midAlt: 'lehm', from: 0, tint: '240,150,40', tintA: 0.22, particle: 'glint', pColor: '255,190,90', amb: ['mist'], mood: [0.2, 0.08, 0.8],
+    themes: [
+      { name: 'Harztropfen', hang: ['drip', 'roots_hang'], floor: ['fossil_shell', 'candle', 'gold_vein'], wall: ['fossil_fish', 'gold_vein'] },
+      { name: 'Urzeit-Falle', hang: ['cobweb'], floor: ['bones', 'fossil_shell', 'candle'], wall: ['fossil_fish', 'fossil_shell'] },
+    ] },
+  { rock: 'stone', name: 'Flüsterhalle', id: 'halle', mid: 'halle', bg: 'stone', midAlt: 'tropf', from: 0, tint: '120,120,190', tintA: 0.18, particle: 'dust', pColor: '200,200,255', amb: ['mist', 'mist'], mood: [0.6, 0.15, 0.95],
+    themes: [
+      { name: 'Kerzensaal', hang: ['lantern', 'cobweb'], floor: ['candle', 'candle', 'stalagmite', 'clay_pot'], wall: ['candle', 'beam'] },
+      { name: 'Säulengang', hang: ['stalactite', 'lantern'], floor: ['stalagmite', 'skull', 'candle'], wall: ['beam'] },
+    ] },
+  { rock: 'hardstone', name: 'Jadegarten', id: 'jade', mid: 'jade', bg: 'hardstone', midAlt: 'kristall', from: 0, tint: '60,210,140', tintA: 0.2, particle: 'glint', pColor: '120,255,190', amb: ['firefly'], mood: [0.35, 0.1, 1.1],
+    themes: [
+      { name: 'Jadeblüten', hang: ['glowworms', 'vine'], floor: ['gems_teal', 'mushroom_glow', 'moss_patch', 'crystal_small'], wall: ['gems_teal'] },
+      { name: 'Grüne Adern', hang: ['crystal_cluster'], floor: ['gems_teal', 'geode', 'lily'], wall: ['gems_teal', 'gems_teal'] },
+    ] },
+  { rock: 'obsidian', name: 'Geisterhöhle', id: 'geist', mid: 'geist', bg: 'obsidian', midAlt: 'riss', from: 0, tint: '170,210,255', tintA: 0.16, particle: 'mist', pColor: '200,230,255', amb: ['firefly', 'mist'], mood: [0.55, 0.3, 0.9],
+    themes: [
+      { name: 'Spukgruft', hang: ['cobweb', 'web_spider'], floor: ['skull', 'candle', 'bones_pile'], wall: ['candle', 'cobweb'] },
+      { name: 'Irrlichter', hang: ['glowworms'], floor: ['candle', 'ribs', 'skull'], wall: ['fossil_fish'] },
+    ] },
+  { rock: 'magma', name: 'Schwefelquellen', id: 'schwefel', mid: 'schwefel', bg: 'asche', midAlt: 'magma', from: 0, tint: '220,220,60', tintA: 0.2, particle: 'ash', pColor: '240,240,120', amb: ['bubble', 'mist'], mood: [0.15, 0.05, 0.65],
+    themes: [
+      { name: 'Gelbe Krusten', hang: ['stalactite'], floor: ['ember_vent', 'gold_vein', 'puddle'], wall: ['gold_vein'] },
+      { name: 'Dampflöcher', hang: ['drip'], floor: ['purple_vent', 'ember_vent', 'ash_pile'], wall: ['gold_vein'] },
+    ] },
+];
+/** Alle Höhlen-Arten: erst die 12 nach Tiefe, dann die 6 Seitenhöhlen. */
+export const ALL_CAVES: Biome[] = [...CAVES, ...SIDE_CAVES];
+
+/** Klang je Höhlen-Art (Hall, Echo, Helligkeit), z. B. viel Hall in der Eishöhle, dumpf in der Magmakammer. */
+const MOOD: Record<string, [number, number, number]> = {
+  dirt: [0.05, 0, 0.9], pilz: [0.15, 0.2, 0.95], loam: [0.1, 0, 0.85], knochen: [0.3, 0.12, 0.85], stone: [0.35, 0.15, 1],
+  see: [0.45, 0.3, 1.05], hardstone: [0.4, 0.12, 1.15], eis: [0.65, 0.2, 1.2], obsidian: [0.3, 0.1, 0.8], riss: [0.5, 0.35, 1.1],
+  magma: [0.1, 0, 0.6], asche: [0.2, 0.05, 0.7],
+};
+export function caveMood(b: Biome): [number, number, number] { return b.mood ?? MOOD[b.id] ?? [0.1, 0, 1]; }
+
 /** Die 6 Zonen: jeweils die erste Höhlen-Art ihres Gesteins (Namen wie ZONES in data/zones.ts). */
 export const BIOMES: Biome[] = CAVES.filter((c, i) => CAVES.findIndex(o => o.rock === c.rock) === i);
 
@@ -139,7 +192,7 @@ export interface DecoPick { kind: string; mount: Mount; theme: string }
  * Was an Zelle i (wenn sie frei ist) als Deko sitzt. solid(x, y) sagt, ob dort Fels ist.
  * Kontrollierter Zufall: Region bestimmt Thema und Dichte, die Lage (Decke, Boden, Wand) bestimmt die Liste.
  */
-export function decoAt(cols: number, rows: number, depth0: number, x: number, y: number, solid: (x: number, y: number) => boolean, has: (k: string) => boolean = () => true, depthOf?: (y: number) => number): DecoPick | null {
+export function decoAt(cols: number, rows: number, depth0: number, x: number, y: number, solid: (x: number, y: number) => boolean, has: (k: string) => boolean = () => true, depthOf?: (y: number) => number, caveOf?: (x: number, y: number) => Biome): DecoPick | null {
   const depth = depth0 + y;
   const rx = Math.floor(x / REGION), ry = Math.floor((depth) / REGION);
   const rh = hash(rx, ry, 7);
@@ -149,7 +202,7 @@ export function decoAt(cols: number, rows: number, depth0: number, x: number, y:
   if ((h % 1000) / 1000 >= dens) return null;
   // Abstand halten: keine zwei Deko-Teile direkt nebeneinander in einer Reihe
   if (x > 0 && (hash(x - 1, depth, 3) % 1000) / 1000 < dens && (h & 1)) return null;
-  const b = caveAt(depthOf ? depthOf(y) : depth);
+  const b = caveOf ? caveOf(x, y) : caveAt(depthOf ? depthOf(y) : depth);
   const theme = b.themes[(rh >>> 4) % b.themes.length];
   const up = y === 0 || solid(x, y - 1), down = y === rows - 1 || solid(x, y + 1);
   const side = solid(x - 1, y) || solid(x + 1, y) || x === 0 || x === cols - 1;
@@ -181,7 +234,15 @@ export class Scenery {
   /** farbige Lichter dieses Bildes (Deko, Glühwürmchen, Lava-Blasen): x, y, Farbe, Radius */
   private colLights: [number, number, string, number][] = [];
 
-  constructor(private g: Game) {}
+  /** Welche Höhlen-Art wo zu sehen ist (weiche Übergänge, Seitenhöhlen), je Feld einmal gerechnet */
+  readonly map = new CaveMap();
+  readonly wonders: Wonders;
+  private moodT = 0;
+
+  constructor(private g: Game) { this.wonders = new Wonders(g); }
+
+  /** Höhlen-Art einer Zelle des aktuellen Feldes (mit weichen Übergängen und Seitenhöhlen). */
+  caveCell(x: number, y: number): Biome { return ALL_CAVES[this.map.sync(this.g.field).cell(x, y)]; }
 
   /** Bekannte Deko-Sprites (neue Namen aus der Grafik-Runde 2 erst, wenn sie da sind). */
   private has = (k: string) => (hasSheet('cave_deco') && hasAnim('cave_deco', k)) || FALLBACK.has(k);
@@ -205,6 +266,8 @@ export class Scenery {
       if (cave > g.s.village.cave || cave >= CAVES.length - 2) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
       g.s.village.cave = cave;
     }
+    this.wonders.update(dt);
+    this.updateMood(dt);
     // Partikel je Höhlen-Art in sichtbaren, freien Zellen
     const t = g.time;
     const cnt: Partial<Record<PKind, number>> = {};
@@ -238,7 +301,7 @@ export class Scenery {
       const cy = view.r0 + Math.floor(Math.random() * (view.r1 - view.r0 + 1));
       const i = f.at(cx, cy);
       if (i < 0 || f.isAlive(i)) continue;
-      const b = caveAt(f.rowDepth(cy));
+      const b = this.caveCell(cx, cy);
       // zwei von drei Teilchen sind die Grundstimmung, der Rest die besonderen Animationen
       const k = b.amb.length && Math.random() < 0.34 ? b.amb[Math.floor(Math.random() * b.amb.length)] : b.particle;
       if ((this.count[k] || 0) >= (MAX_OF[k] ?? 999) * FX.count) continue;
@@ -246,6 +309,37 @@ export class Scenery {
       const before = this.parts.length;
       this.spawn(k, b.pColor, x, y, cy, cx);
       if (this.parts.length > before) this.count[k] = (this.count[k] || 0) + 1;
+    }
+  }
+
+  /**
+   * Musik passt sich der Höhle in der Bildmitte an (Hall in der Eishöhle, dumpf in der Magmakammer …)
+   * und meldet beim ersten Blick in eine Seitenhöhle deren Namen.
+   */
+  private updateMood(dt: number) {
+    this.moodT -= dt;
+    if (this.moodT > 0) return;
+    this.moodT = 0.6;
+    const g = this.g, f = g.field;
+    const cx = Math.floor((g.camX - f.left) / BLOCK), cy = Math.floor(g.camY / BLOCK);
+    const inside = g.camY > 0 && cx >= -4 && cx < f.cols + 4;
+    const b = inside ? this.caveCell(Math.max(0, Math.min(f.cols - 1, cx)), Math.max(0, Math.min(f.rows - 1, cy))) : null;
+    const m = b ? caveMood(b) : [0.06, 0, 1] as [number, number, number];
+    // erst beim Spielen laden (der Ton-Teil braucht den Browser, Tests laufen ohne)
+    void import('../sfx').then(x => x.setCaveMood(m), () => {});
+    // Seitenhöhle im Bild, an einer offenen Stelle? Dann einmalig ein Hinweis
+    const v = this.view();
+    if (!v) return;
+    const seen = (g.s.wonders ??= {});
+    for (let n = 0; n < 24; n++) {
+      const x = v.c0 + Math.floor(Math.random() * (v.c1 - v.c0 + 1)), y = v.r0 + Math.floor(Math.random() * (v.r1 - v.r0 + 1));
+      const i = f.at(x, y);
+      if (i < 0 || f.hp[i] > 0) continue;
+      const c = this.caveCell(x, y);
+      if (!SIDE_CAVES.includes(c) || seen[`cave:${c.id}`]) continue;
+      seen[`cave:${c.id}`] = Date.now();
+      g.rewards.toast({ text: `Seitenhöhle entdeckt: ${c.name}`, sub: 'eine eigene kleine Welt neben dem Hauptstollen', color: `rgb(${c.pColor})` });
+      break;
     }
   }
 
@@ -312,24 +406,133 @@ export class Scenery {
     if (!v) return;
     // ganze Bildschirm-Pixel, sonst flimmern die Kacheln beim Scrollen
     const snap = (n: number) => Math.round(n * g.zoom) / g.zoom;
-    const x0 = f.left + v.c0 * BLOCK, w = (v.c1 - v.c0 + 1) * BLOCK;
-    for (let r = v.r0; r <= v.r1;) {
-      const ci = caveIndex(f.rowDepth(r));
-      let e = r + 1;
-      while (e <= v.r1 && caveIndex(f.rowDepth(e)) === ci) e++;
-      const cave = CAVES[ci], y = r * BLOCK, h = (e - r) * BLOCK;
-      const far = this.layer(cave, 'far');
-      if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), x0, y, w, h);
-      else {
-        ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`;
-        ctx.fillRect(x0, y, w, h);
+    // Höhlen-Karte in 4-px-Teilen: gleiche Höhlen-Art je Zeile zu Streifen, gleiche Streifen untereinander zu Rechtecken
+    const map = this.map.sync(f);
+    const sc0 = v.c0 * SUB, sc1 = (v.c1 + 1) * SUB, sr0 = v.r0 * SUB, sr1 = (v.r1 + 1) * SUB, P = BLOCK / SUB;
+    const rects = new Map<number, [number, number, number, number][]>();
+    let prev: number[] = [];
+    const runsOf = (sy: number) => {
+      const out: number[] = [];
+      let st = sc0, cv = map.sub(sc0, sy);
+      for (let sx = sc0 + 1; sx <= sc1; sx++) {
+        const c2 = sx < sc1 ? map.sub(sx, sy) : -1;
+        if (c2 !== cv) { out.push(st, sx, cv); st = sx; cv = c2; }
       }
-      // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
-      const mid = g.zoom >= 0.5 ? this.layer(cave, 'mid') : null;
-      if (mid) tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), x0, y, w, h);
-      r = e;
+      return out;
+    };
+    let startY = sr0;
+    for (let sy = sr0; sy <= sr1; sy++) {
+      const runs = sy < sr1 ? runsOf(sy) : [];
+      const same = runs.length === prev.length && runs.every((n, k) => n === prev[k]);
+      if (!same) {
+        for (let k = 0; k < prev.length; k += 3) {
+          const list = rects.get(prev[k + 2]) ?? [];
+          list.push([f.left + prev[k] * P, startY * P, (prev[k + 1] - prev[k]) * P, (sy - startY) * P]);
+          rects.set(prev[k + 2], list);
+        }
+        prev = runs; startY = sy;
+      }
     }
+    const midOk = g.zoom >= 0.5;
+    for (const [ci, list] of rects) {
+      const cave = ALL_CAVES[ci];
+      const far = this.layer(cave, 'far');
+      const mid = midOk ? this.layer(cave, 'mid') : null;
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      ctx.save();
+      ctx.beginPath();
+      // ein halbes Pixel Überlapp, sonst blitzen feine Nähte zwischen zwei Höhlen-Arten
+      for (const [x, y, w, h] of list) { ctx.rect(x - 0.25, y - 0.25, w + 0.5, h + 0.5); bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x + w); by1 = Math.max(by1, y + h); }
+      ctx.clip();
+      if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), bx0, by0, bx1 - bx0, by1 - by0, false);
+      else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
+      // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
+      if (mid) tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
+      ctx.restore();
+    }
+    this.renderHaze(ctx, v);
+    this.wonders.render(ctx, this.colLights, this.lights);
     this.renderDeco(ctx, v);
+  }
+
+  /** Weicher Farbschleier über der Grenze zweier Höhlen-Arten (die Grenze selbst ist schon ausgefranst). */
+  private renderHaze(ctx: CanvasRenderingContext2D, v: { c0: number; c1: number; r0: number; r1: number }) {
+    const f = this.g.field;
+    const x0 = f.left + v.c0 * BLOCK, w = (v.c1 - v.c0 + 1) * BLOCK;
+    const reach = Math.max(2, (f.rows / f.span) * 3) * BLOCK;
+    for (let r = Math.max(1, v.r0 - 6); r <= Math.min(f.rows - 1, v.r1 + 6); r++) {
+      const a = caveIndex(f.rowDepth(r - 1)), b = caveIndex(f.rowDepth(r));
+      if (a === b) continue;
+      const y = r * BLOCK, A = CAVES[a], B = CAVES[b];
+      const gr = ctx.createLinearGradient(0, y - reach, 0, y + reach);
+      gr.addColorStop(0, `rgba(${A.tint},0)`);
+      gr.addColorStop(0.4, `rgba(${A.tint},0.1)`);
+      gr.addColorStop(0.6, `rgba(${B.tint},0.1)`);
+      gr.addColorStop(1, `rgba(${B.tint},0)`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(x0, y - reach, w, reach * 2);
+    }
+  }
+
+  /**
+   * Glühwurm-See: auf dem Boden offener Gänge steht Wasser. Lichter darüber (Glühwürmchen, leuchtende Deko,
+   * Wunder) spiegeln sich wackelnd darin, Krümel ziehen beim Waten kleine Ringe.
+   */
+  private renderLake(ctx: CanvasRenderingContext2D) {
+    const g = this.g, f = g.field, v = this.view(), t = g.time;
+    if (!v) return;
+    const solid = (x: number, y: number) => { const j = f.at(x, y); return j < 0 || f.hp[j] > 0 || f.solid[j]; };
+    for (let y = v.r0; y <= Math.min(v.r1, f.rows - 2); y++) {
+      let x = v.c0;
+      while (x <= v.c1) {
+        const wet = (xx: number) => xx <= v.c1 && !solid(xx, y) && solid(xx, y + 1) && this.caveCell(xx, y).id === 'see';
+        if (!wet(x)) { x++; continue; }
+        let e = x;
+        while (wet(e + 1)) e++;
+        this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
+        x = e + 1;
+      }
+    }
+  }
+
+  private drawWater(ctx: CanvasRenderingContext2D, x0: number, x1: number, bottom: number, len: number, t: number) {
+    const lvl = 5 + Math.min(4, len), top = bottom - lvl, w = x1 - x0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, top, w, lvl);
+    ctx.clip();
+    const gr = ctx.createLinearGradient(0, top, 0, bottom);
+    gr.addColorStop(0, 'rgba(30,110,120,0.55)');
+    gr.addColorStop(1, 'rgba(10,30,50,0.75)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(x0, top, w, lvl);
+    // Spiegelbilder: alles Leuchtende über dem Wasser, gestaucht und wackelnd
+    for (const [lx, ly, col, r] of this.colLights) {
+      if (ly >= top || top - ly > 72 || lx < x0 - 10 || lx > x1 + 10 || r <= 0) continue;
+      const ry = top + 1 + (top - ly) * 0.18, wob = Math.sin(t * 2.6 + ly * 0.7) * 1.2;
+      const a = 0.55 * (1 - (top - ly) / 80);
+      glow(ctx, lx + wob, ry, Math.max(2, r * 0.45), col, a, 'lin');
+      ctx.fillStyle = `rgba(${col},${a})`;
+      ctx.fillRect(Math.round(lx + wob - 2), Math.round(ry), 4, 1);
+    }
+    // glitzernde Oberfläche
+    for (let x = x0; x < x1; x += 2) {
+      const k = Math.sin(x * 0.35 + t * 1.7) + Math.sin(x * 0.13 - t * 0.9);
+      if (k > 0.6) { ctx.fillStyle = `rgba(170,255,240,${0.25 + 0.2 * (k - 0.6)})`; ctx.fillRect(x, top, 2, 1); }
+    }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(150,255,235,0.18)';
+    ctx.fillRect(x0, top, w, 1);
+    // Krümel im Wasser: kleine Ringe
+    for (const k of this.g.krumel) {
+      if (k.x < x0 || k.x > x1 || Math.abs(k.y - bottom) > 12) continue;
+      const ph = (t * 0.8 + (k.x * 0.013) % 1) % 1;
+      ctx.strokeStyle = `rgba(170,255,240,${0.4 * (1 - ph)})`;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.ellipse(k.x, top + 0.5, 2 + ph * 7, 0.6 + ph * 1.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   /** Vor den Blöcken: farbiges Licht der Deko auf dem Fels, Partikel, Namen der Höhlen-Arten am Rand. */
@@ -380,6 +583,7 @@ export class Scenery {
           ctx.fillRect(p.x, p.y, 1, 1);
       }
     }
+    this.renderLake(ctx);
     // farbiges Licht: liegt über den Blöcken, färbt also den Fels ringsum (bei sehr vielen Lichtern nur jedes zweite)
     const cl = this.colLights, step = cl.length > 140 ? 2 : 1;
     for (let n = 0; n < cl.length; n += step) glow(ctx, cl[n][0], cl[n][1], cl[n][3] * 3.2, cl[n][2], 0.16 * step);
@@ -404,13 +608,14 @@ export class Scenery {
     const g = this.g, f = g.field, t = g.time;
     const solid = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] > 0; };
     const depthOf = (y: number) => f.rowDepth(y);
+    const caveOf = (x: number, y: number) => this.caveCell(x, y);
     const lights = this.colLights;
     const own = hasSheet('cave_deco'), fx = hasSheet('cave_fx');
     for (let y = v.r0; y <= v.r1; y++)
       for (let x = v.c0; x <= v.c1; x++) {
         const i = y * f.cols + x;
         if (f.hp[i] > 0) continue;
-        const d = decoAt(f.cols, f.rows, f.depth0, x, y, solid, this.has, depthOf);
+        const d = decoAt(f.cols, f.rows, f.depth0, x, y, solid, this.has, depthOf, caveOf);
         if (!d) continue;
         const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
         const h = hash(x, f.depth0 + y, 5);
@@ -438,7 +643,9 @@ export class Scenery {
   private layer(cave: Biome, layer: 'far' | 'mid'): HTMLCanvasElement | null {
     const sheet = layer === 'far' ? 'biome_bg' : 'biome_mid';
     if (!hasSheet(sheet) || typeof document === 'undefined') return null;
-    const anim = layer === 'far' ? `bg_${cave.id}_1` : `mid_${cave.mid}`;
+    // Seitenhöhlen ohne eigene Sprites leihen sich die einer verwandten Höhle (eingefärbt)
+    const bgId = hasAnim(sheet, `bg_${cave.id}_1`) || !cave.bg ? cave.id : cave.bg;
+    const anim = layer === 'far' ? `bg_${bgId}_1` : hasAnim(sheet, `mid_${cave.mid}`) || !cave.midAlt ? `mid_${cave.mid}` : `mid_${cave.midAlt}`;
     const a = sheets[sheet].animations[anim];
     if (!a) return null;
     const fr = a.frames.length > 1 ? Math.floor(this.g.time * a.fps) % a.frames.length : 0;
@@ -451,7 +658,7 @@ export class Scenery {
       x.imageSmoothingEnabled = false;
       for (let ty = 0; ty < 4; ty++)
         for (let tx = 0; tx < 8; tx++) {
-          const v2 = `bg_${cave.id}_${1 + (hash(tx, ty, 13 + cave.from) & 1)}`;
+          const v2 = `bg_${bgId}_${1 + (hash(tx, ty, 13 + cave.from) & 1)}`;
           drawSprite(x, sheet, hasAnim(sheet, v2) ? v2 : anim, 0, tx * 64 + 32, ty * 64 + 32, { frame: fr });
         }
       // dunkler legen, damit Blöcke und Krümel davor gut lesbar bleiben, dann der Farbschleier der Höhle
@@ -465,6 +672,14 @@ export class Scenery {
       x.imageSmoothingEnabled = false;
       x.globalAlpha = 0.65;
       drawSprite(x, sheet, anim, 0, c.width / 2, c.height / 2, { frame: 0 });
+      // geliehene Silhouette in der Farbe der Seitenhöhle
+      if (anim !== `mid_${cave.mid}`) {
+        x.globalAlpha = 1;
+        x.globalCompositeOperation = 'source-atop';
+        x.fillStyle = `rgba(${cave.tint},0.45)`;
+        x.fillRect(0, 0, c.width, c.height);
+        x.globalCompositeOperation = 'source-over';
+      }
     }
     this.pats.set(key, c);
     return c;
@@ -472,15 +687,17 @@ export class Scenery {
 }
 
 /** Füllt das Rechteck (x, y, w, h) mit der Kachel c, verschoben um (ox, oy). Wenige große Bilder sind schneller als ein Muster. */
-function tile(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number) {
+function tile(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, clip = true) {
   const tw = c.width, th = c.height;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
+  if (clip) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+  }
   for (let ty = oy + Math.floor((y - oy) / th) * th; ty < y + h; ty += th)
     for (let tx = ox + Math.floor((x - ox) / tw) * tw; tx < x + w; tx += tw) ctx.drawImage(c, tx, ty);
-  ctx.restore();
+  if (clip) ctx.restore();
 }
 
 /** Deko ohne Sprite: einfache Pixel-Formen. */

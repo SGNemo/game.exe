@@ -14,6 +14,7 @@ import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
+import { ExpeditionPlus } from './expedition2';
 
 const rnd = Math.random;
 
@@ -32,7 +33,10 @@ export class Expedition {
   private cab = 0;
   private cabDir = 1;
 
-  constructor(private g: Game) {}
+  /** Expedition 2 (Runde 6): Basislager, Seilbahn, Ziele, Tiefen-Scanner, Taschen */
+  plus: ExpeditionPlus;
+
+  constructor(private g: Game) { this.plus = new ExpeditionPlus(g); }
 
   private sync() {
     const f = this.g.field;
@@ -54,7 +58,7 @@ export class Expedition {
     const wing = this.wingFor(st.fieldCols);
     // Fundstellen erst mit der Freischaltung „Expedition“ (vorher wäre es nur Verwirrung)
     const caches = isUnlocked(this.g.s, 'expedition') ? cachesFor(st.fieldCols, st.fieldRows) : 0;
-    return { wing, wingLoot: ex.wingLoot, caches };
+    return { wing, caches, ...this.plus.chances(wing, ex.wingLoot) };
   }
 
   // ---------------- Krümel ----------------
@@ -62,12 +66,16 @@ export class Expedition {
   scoreBias(i: number): number {
     const f = this.g.field;
     if (this.scanned.size && this.scanned.has(i)) return -9;
+    const pb = this.plus.scoreBias(i);
+    if (pb) return pb;
     if (f.wing.wl) { const s = f.side(f.x(i)); if (s === -1 || s === 1) return -1.5; }
     return 0;
   }
 
   /** Tempo im Förderkorb: senkrecht im Hauptschacht, solange der Schacht offen ist. */
   moveMult(k: { x: number; y: number }, dx: number, dy: number): number {
+    const cable = this.plus.moveMult(k, dx, dy);
+    if (cable !== 1) return cable;
     const lift = this.g.st.expedition.lift;
     if (!lift || !this.g.s.exp.liftBuilt) return 1;
     if (Math.abs(dy) <= Math.abs(dx) * 1.2) return 1;
@@ -79,6 +87,7 @@ export class Expedition {
   /** Block i (Anker) zerbrochen: Fundstelle? */
   onBreak(i: number, x: number, y: number) {
     const f = this.g.field, w = f.wing;
+    this.plus.onBreak(i, x, y);
     if (!w.caches.length) return;
     for (const c of f.cellsOf(i)) {
       const n = w.caches.indexOf(c);
@@ -95,11 +104,14 @@ export class Expedition {
     const mult = found ? FOUND_MULT : 1;
     const cogs = cacheCogs(f.layer) * mult;
     s.mats.zahnrad = (s.mats.zahnrad || 0) + cogs;
+    // tief unten (ab 60 m) steckt manchmal ein Leuchtkristall in der Fundstelle
+    const crystal = f.depth0 >= 60 && rnd() < (found ? 0.45 : 0.2) ? 1 : 0;
+    if (crystal) s.mats.kristall = (s.mats.kristall || 0) + 1;
     const ore = Math.max(25, s.oreRate * 6) * mult;
     g.addOre(ore, x, y, true);
     s.exp.finds++;
     g.float(x, y - 22, found ? 'FUNDSTELLE ×' + FOUND_MULT + '!' : 'Fundstelle!', '#8af0ff', found ? 10 : 8);
-    g.float(x, y - 10, `+${cogs} Zahnrad · +${fmt(ore)} Erz`, '#e0d0a0', 7);
+    g.float(x, y - 10, `+${cogs} Zahnrad${crystal ? ' · +1 Leuchtkristall' : ''} · +${fmt(ore)} Erz`, '#e0d0a0', 7);
     g.confetti(x, y, found ? 50 : 20);
     g.ring(x, y, '#8af0ff', found ? 26 : 14);
     g.sparkle(x, y, found ? 16 : 6);
@@ -116,6 +128,7 @@ export class Expedition {
     if (f.wing.wl) for (const k of [0, 1] as const) this.updateBridge(k, dt);
     this.updateScanner(dt);
     this.updateLift(dt);
+    this.plus.update(dt);
     if (this.fxT <= 0) this.fxT = 0.3;
   }
 
@@ -309,6 +322,7 @@ export class Expedition {
       ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.8, 0, Math.PI * 2); ctx.stroke();
     }
     this.renderLift(ctx);
+    this.plus.render(ctx);
   }
 
   private renderWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
@@ -403,6 +417,7 @@ export class Expedition {
   lights(): [number, number, number][] {
     const f = this.g.field, out: [number, number, number][] = [];
     for (const c of this.scanned) if (f.isAlive(c)) { const [x, y] = f.center(c); out.push([x, y, 14]); }
+    this.plus.lights(out);
     return out;
   }
 }

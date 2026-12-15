@@ -2,6 +2,7 @@
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
+import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -64,6 +65,8 @@ export interface WingSave {
   bProg: [number, number];    // Bau-Fortschritt in s
   caches: number[];           // versteckte Fundstellen (Zellen)
   scanned: number[];          // davon schon geortet
+  goal?: Goal | null;         // Expeditions-Ziel im Seitenstollen (Runde 6)
+  pockets?: Pocket[];         // Wasser-/Gastaschen (gesperrt, bis gesichert)
 }
 /** Schlucht-Breite in Spalten (siehe data/expedition.ts CHASM_W) */
 export const CHASM = 2;
@@ -136,6 +139,8 @@ export interface SpecialChances {
   blocks?: number;
   /** Ultra-Punkte verstecken (Runde 5: erst nach der Freischaltung; fehlt = ja) */
   ultra?: boolean;
+  /** Expedition 2 (Runde 6): Ziel im Seitenstollen, Wasser-/Gastaschen, Extra-Ultra-Punkte */
+  goal?: string; pockets?: { wasser: number; gas: number }; ultraExtra?: number;
 }
 
 export class Field {
@@ -186,18 +191,23 @@ export class Field {
     if (save?.exp) {
       const e = save.exp;
       this.wing = { wl: e.wl | 0, wr: e.wr | 0, loot: e.loot || 1, open: [!!e.open?.[0], !!e.open?.[1]], bRow: [e.bRow?.[0] ?? -1, e.bRow?.[1] ?? -1], bProg: [e.bProg?.[0] || 0, e.bProg?.[1] || 0],
-        caches: (e.caches || []).filter(i => i >= 0 && i < n), scanned: (e.scanned || []).filter(i => i >= 0 && i < n) };
+        caches: (e.caches || []).filter(i => i >= 0 && i < n), scanned: (e.scanned || []).filter(i => i >= 0 && i < n),
+        goal: e.goal && Array.isArray(e.goal.cells) ? { ...e.goal, cells: e.goal.cells.filter(i => i >= 0 && i < n) } : null,
+        pockets: (e.pockets || []).filter(p => Array.isArray(p.cells)).map(p => ({ ...p, cells: p.cells.filter(i => i >= 0 && i < n) })) };
     }
     if (!save && chances) {
       this.placeSpecials(chances, () => true);
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
-      if (chances.ultra !== false) this.placeUltra();
+      if (chances.ultra !== false) this.placeUltra(chances.ultraExtra || 0);
       if (chances.blocks) { this.placeBlocks(chances.blocks, () => true); this.fixReach(); }
       if (chances.structure) this.carve(chances.structure, () => true);
       if (chances.wing) this.makeWings(chances.wing, chances.wing, chances, () => true);
       this.placeCaches(chances.caches || 0, () => true);
+      if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells);
+      if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
     }
+    this.syncPockets();
     for (let i = 0; i < n; i++) {
       const max = this.calcMax(i);
       this.maxHp.push(max);
@@ -278,7 +288,20 @@ export class Field {
   /** Art eines zähen/gesperrten Blocks ('' = keiner). */
   kindOf(i: number): BlockKind | '' { const sp = this.special[this.anchor(i)]; return isBlockKind(sp) ? sp : ''; }
   /** Gesperrt: braucht ein Werkzeug oder einen Schlüssel, der fehlt. */
-  isLocked(i: number): boolean { const k = this.kindOf(i); return !!k && !!BLOCK_KINDS[k].need && !this.openKinds.has(k); }
+  isLocked(i: number): boolean { if (this.pocketLock[i]) return true; const k = this.kindOf(i); return !!k && !!BLOCK_KINDS[k].need && !this.openKinds.has(k); }
+  /** Zellen ungesicherter Wasser-/Gastaschen (gesperrt) */
+  pocketLock: Uint8Array = new Uint8Array(0);
+  /** Taschen-Sperre neu berechnen (nach Laden/Sichern). */
+  syncPockets() {
+    this.pocketLock = new Uint8Array(this.cols * this.rows);
+    for (const p of this.wing.pockets || []) if (!p.secured) for (const c of p.cells) this.pocketLock[c] = 1;
+  }
+  /** Tasche gesichert: Zellen werden abbaubar (und zählen ab jetzt zur Ebene). */
+  securePocket(p: Pocket) {
+    p.secured = true;
+    this.syncPockets();
+    this.countAlive();
+  }
   /** Härte, wie ein Krümel sie empfindet: zähe Blöcke schrecken nicht ab (sie sind nur langwierig). */
   effHp(i: number): number { const a = this.anchor(i), k = this.kindOf(a); return k ? this.maxHp[a] / BLOCK_KINDS[k].reachDiv : this.maxHp[a]; }
   /** Werkzeug gekauft / Schlüssel bekommen: neue offene Arten setzen. Gibt true zurück, wenn sich etwas geändert hat. */
@@ -565,8 +588,8 @@ export class Field {
   isGiga(i: number) { return this.link[i] >= 0; }
 
   /** Ultra-Punkte: wenige pro Feld, versteckt in der unteren Hälfte. */
-  private placeUltra() {
-    const count = 1 + Math.floor((this.cols * this.rows) / 400);
+  private placeUltra(extra = 0) {
+    const count = 1 + extra + Math.floor((this.cols * this.rows) / 400);
     for (let k = 0; k < count; k++) {
       const y = Math.floor(this.rows / 2 + Math.random() * (this.rows / 2));
       const x = Math.floor(Math.random() * this.cols);
@@ -740,6 +763,8 @@ export class Field {
     this.marks = this.marks.map(remap);
     this.wing.caches = this.wing.caches.map(remap);
     this.wing.scanned = this.wing.scanned.map(remap);
+    if (this.wing.goal) this.wing.goal.cells = this.wing.goal.cells.map(remap);
+    for (const p of this.wing.pockets || []) p.cells = p.cells.map(remap);
     this.placeSpecials(chances, i => fresh[i]);
     this.paintVeins(chances, i => fresh[i]);
     this.placeGiga(chances.giga, i => fresh[i]);
@@ -753,6 +778,10 @@ export class Field {
     }
     for (const i of this.caveCells) this.hp[i] = -1;
     this.caveCells = [];
+    // Taschen dürfen nach dem Wachsen nichts abschneiden, sonst fallen die ungesicherten weg
+    if (this.wing.pockets?.length && !reachOk(this, new Set(this.wing.pockets.filter(p => !p.secured).flatMap(p => p.cells))))
+      this.wing.pockets = this.wing.pockets.filter(p => p.secured);
+    this.syncPockets();
     this.countAlive();
     this.refreshExposed();
   }
@@ -776,7 +805,7 @@ export class Field {
       solid: this.solid.flatMap((v, i) => (v ? [i] : [])),
       build: this.build.some(b => b) ? this.build : undefined,
       marks: this.marks,
-      exp: this.wing.wl || this.wing.caches.length ? this.wing : undefined,
+      exp: this.wing.wl || this.wing.caches.length || this.wing.pockets?.length ? this.wing : undefined,
       seed: this.seed,
     };
   }

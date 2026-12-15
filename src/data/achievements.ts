@@ -158,6 +158,14 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('kills', 'monster', ['Mutig!', 'Monster-Schreck', 'Monster-Jäger', 'Glibber-Ernte', 'Schrecken der Tiefe'],
     g => `Besiege ${fmt(g)} Monster`, c => c.s.monster.kills, [1, 25, 100, 500, 2000]),
   ...series('revive', 'monster', ['Zweite Chance', 'Krümel-Doktor', 'Wiederbeleber'], g => `Hol ${g} Krümel vom Friedhof zurück`, c => c.s.monster.revived, [1, 25, 100]),
+  ...series('boss', 'monster', ['Kronenjäger', 'Boss-Bezwinger', 'Königsmacher'], g => `Besiege ${g} Boss-Monster`, c => c.s.monster.bosses || 0, [1, 5, 25], { minTier: 1 }),
+  ...series('nest', 'monster', ['Nesträumer', 'Höhlen-Putzer', 'Brutkasten-Schreck'], g => `Zerstöre ${g} Monster-Nester`, c => c.s.monster.nests || 0, [1, 10, 50]),
+  ...series('trap', 'monster', ['Klebrige Sache', 'Fallensteller', 'Glibber-Ingenieur'], g => `Fang ${g} Monster mit Fallen`, c => c.s.monster.trapped || 0, [1, 25, 200]),
+  // Tiergarten (Runde 6)
+  ...series('zoo_fed', 'dorf', ['Futterkrippe', 'Tierfreund', 'Zoo-Koch'], g => `Füttere ${g}-mal ein Tier`, c => Object.values(c.s.zoo?.fed || {}).reduce((a, b) => a + b, 0), [1, 50, 500]),
+  ...series('zoo_baby', 'dorf', ['Nachwuchs!', 'Kinderstube', 'Großfamilie'], g => `Bekomme ${g} Tierbabys`, c => Object.values(c.s.zoo?.babies || {}).reduce((a, b) => a + b, 0), [1, 5, 20], { minTier: 1 }),
+  ...series('zoo_help', 'dorf', ['Tierische Hilfe', 'Fleißige Pfoten', 'Zoo-Belegschaft'], g => `Tiere helfen ${g}-mal mit`, c => c.s.zoo?.helped || 0, [1, 50, 500]),
+  one('zoo_shiny', 'geheim', 'Es glitzert!', 'Finde ein goldenes Shiny-Tier', 3, c => Object.values(c.s.zoo?.shiny || {}).reduce((a, b) => a + b, 0), 1, true),
 
   // ---- Kern ----
   ...series('kern', 'kern', ['KERNBRUCH!', 'Kern-Kenner', 'Kern-Profi', 'Kern-Meister', 'Kern-Legende'],
