@@ -893,3 +893,21 @@ body.cine #camctl, body.flip.cine #camctl { right: 12px; left: auto; }
 body.flip.cine #camctl { left: 12px; right: auto; }
 #cinebtn svg { display: block; margin: auto; }
 #cinebtn.on { border-color: var(--ore); color: var(--ore); }
+
+/* Runde 11: kompakteres HUD (Wunsch der Person: nimmt zu viel Platz). Knöpfe als eine Reihe Icon-Kacheln
+   (Name als Tooltip, Zahlen-Badges bleiben), Materialien nur Icon + Zahl, schmaler, weniger Abstand. */
+#hud { max-width: 272px; gap: 3px; }
+#hudmain { padding: 2px 8px 4px 5px; gap: 1px; }
+#hudmain .res.ore b { font-size: 22px; }
+#hudmain .res.mats { column-gap: 10px; }
+#hudmain .res.mats > span { font-size: 0; gap: 3px; }
+#hudmain .res.mats > span b { font-size: 13px; }
+#hudbtns { flex-wrap: nowrap; gap: 3px; }
+#hudbtns > .big { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 3px 1px 2px; font-size: 0; gap: 0; }
+#hudbtns .big em { font-size: 11px; top: -3px; right: -3px; padding: 0 3px; }
+#hudbtns #btn-ach em.gems { position: absolute; top: auto; bottom: -3px; right: -3px; font-size: 11px; padding: 0 2px; }
+#hudbtns .big .ico canvas, #hudbtns .big > canvas { max-height: 20px; width: auto; }
+#goal { padding: 3px 8px 4px; gap: 1px 6px; }
+#goal #goaltxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#peek { padding: 3px 8px 4px; gap: 2px; }
+#peek .pt { -webkit-line-clamp: 1; line-clamp: 1; }
