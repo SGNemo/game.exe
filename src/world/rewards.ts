@@ -7,6 +7,7 @@ import {
   SPECIAL_XP, xpNeed, type PowerKind,
 } from '../data/rewards';
 import { isUnlocked } from '../data/unlocks';
+import { shopNews } from '../data/shopnews';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
 import { BLOCK, GROUND_Y } from './field';
@@ -169,7 +170,7 @@ export class Rewards {
   private xpOn() { return isUnlocked(this.g.s, 'packs'); }
 
   private spawnOrbs(x: number, y: number, xp: number, big: boolean) {
-    if (!this.xpOn()) return;
+    // Runde 6: Spieler-XP gibt es ab Spielstart (Level schalten den Laden Stück für Stück frei)
     // bei vielen Kugeln: XP direkt verbuchen, sonst eine bis drei Kugeln
     if (this.orbs.length >= MAX_ORBS) { this.pendingXp += xp; return; }
     const n = big ? Math.min(6, 2 + Math.floor(xp / 10)) : 1;
@@ -181,17 +182,20 @@ export class Rewards {
 
   private gainXp(n: number) {
     const s = this.g.s;
-    if (!this.xpOn()) return;
     const ups = addXp(s.xp, n);
     for (const lvl of ups) this.levelUp(lvl);
   }
 
   private levelUp(lvl: number) {
     const g = this.g, s = g.s;
-    const packs = levelPacks(lvl);
+    // vor der Pack-Freischaltung: Level-Up bringt nur Neues im Laden
+    const packs = this.xpOn() ? levelPacks(lvl) : 0;
     s.packs += packs;
-    g.emitPack();
-    g.banner = { text: `LEVEL ${lvl}!`, sub: `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'} · nächstes Level bei ${fmt(xpNeed(lvl))} XP`, life: 3.2, color: '#7aff9a' };
+    if (packs) g.emitPack();
+    const news = shopNews(s, lvl);
+    const sub = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : (news.length ? 'Neu im Laden!' : `nächstes Level bei ${fmt(xpNeed(lvl))} XP`);
+    g.banner = { text: `LEVEL ${lvl}!`, sub, life: 3.2, color: '#7aff9a' };
+    if (news.length) this.toast({ text: 'Neu im Laden', sub: news.slice(0, 4).join(' · ') + (news.length > 4 ? ` · +${news.length - 4}` : ''), color: '#ffd36a', icon: 'feat' });
     const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH / 2);
     g.confetti(cx, cy, 90);
     this.burst(cx, cy, 'fx_levelup', 'burst', 3 / Math.max(0.5, g.zoom));

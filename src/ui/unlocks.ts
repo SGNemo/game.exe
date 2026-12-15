@@ -33,7 +33,8 @@ export function updateUnlockHud(game: Game, dt: number) {
   show('btn-treasure', isUnlocked(s, 'schaetze'));
   // Runde 5: Spieler-Level (XP-Leiste) erst mit den Packs; der alte Markier-Knopf entfällt (Klick markiert immer)
   const xp = document.querySelector<HTMLElement>('#hud .res.xp');
-  if (xp && xp.hidden !== !isUnlocked(s, 'packs')) xp.hidden = !isUnlocked(s, 'packs');
+  // Runde 6: Spieler-Level von Anfang an sichtbar (Level schalten den Laden frei)
+  if (xp && xp.hidden) xp.hidden = false;
   show('btn-ultra', isUnlocked(s, 'ultra'));
 
   // Rückenwind-Anzeige oben rechts

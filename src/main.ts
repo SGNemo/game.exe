@@ -44,6 +44,8 @@ function applyOffline(s: GameState, now: number) {
   s.shards += r.shards;
   s.packs += r.giftPacks;
   s.lastSave = now;
+  // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
+  if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   openModal(`
     <h2>Willkommen zurück!</h2>
@@ -52,6 +54,7 @@ function applyOffline(s: GameState, now: number) {
       <div style="font-size:20px">+<b style="color:var(--ore)">${fmt(r.ore)}</b> Erz</div>
       ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
+      ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Regen: <b style="color:var(--ore)">${r.rainBalls}</b> Kugeln fallen aufs Nagelbrett!</div>` : ''}
     </div>
     ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="primary" id="ok">Weiter</button></div>`);

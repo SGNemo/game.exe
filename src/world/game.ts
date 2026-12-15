@@ -95,6 +95,7 @@ export interface Krumel {
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
+  lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
   stuckN?: number; stubborn?: boolean; // findet nichts mehr: beißt sich dann stur auch durch zu harte Blöcke (langsam)
   trait: Trait;
@@ -149,6 +150,9 @@ const ORE_GLOW: Record<string, [string, number, number]> = {
 const RIM_TOP = 'rgba(255,236,208,0.30)', RIM_SIDE = 'rgba(214,196,255,0.15)', RIM_UNDER = 'rgba(5,2,12,0.5)', RIM_AO = 'rgba(5,2,12,0.26)';
 const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flower_blue', 'rock', 'bush', 'shroom_red', 'reeds', 'clover_patch'];
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+/** Krümel-Fokus (Runde 6): Bonus für gleiches Erz und angefangene Blöcke, Strafe für Gedränge. */
+const FOCUS_SAME = 2.5, FOCUS_STARTED = 1.5;
+const CROWD_FREE = 2, CROWD_CELL = 2.5, CROWD_NEAR_FREE = 3, CROWD_NEAR = 0.8;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type GameEvent = 'pack' | 'field' | 'stats' | 'relic' | 'ultra' | 'unlock' | 'event';
@@ -560,6 +564,34 @@ export class Game {
   private bfsDist = new Int32Array(0);
   private bfsQueue = new Int32Array(0);
   private retargetBudget = 0;
+  /** Wie viele Krümel gerade an jedem Block arbeiten (für "nicht alle auf einem Haufen"). */
+  private claims = new Uint8Array(0);
+
+  private countClaims() {
+    const n = this.field.hp.length;
+    if (this.claims.length !== n) this.claims = new Uint8Array(n); else this.claims.fill(0);
+    for (const k of this.krumel) if (k.target >= 0 && k.target < n && this.claims[k.target] < 255) this.claims[k.target]++;
+  }
+  /**
+   * Runde 6 (Wunsch der Person): Krümel fokussieren eher Gleiches (gleiches Erz wie zuletzt, angefangene Blöcke),
+   * aber nicht alle auf einem Haufen: Blöcke, an denen schon viele arbeiten, sind weniger beliebt.
+   */
+  private focusScore(k: Krumel, i: number): number {
+    const f = this.field, a = f.anchor(i), c = this.claims;
+    let sc = 0;
+    if (k.lastOre && f.ore(i) === k.lastOre) sc -= FOCUS_SAME;
+    if (f.hp[a] < f.maxHp[a]) sc -= FOCUS_STARTED;
+    const on = c[i] || 0;
+    if (on >= CROWD_FREE) sc += (on - CROWD_FREE + 1) * CROWD_CELL;
+    let near = 0;
+    const W = f.cols, x = i % W;
+    if (x > 0) near += c[i - 1] || 0;
+    if (x < W - 1) near += c[i + 1] || 0;
+    if (i >= W) near += c[i - W] || 0;
+    near += c[i + W] || 0;
+    if (near > CROWD_NEAR_FREE) sc += (near - CROWD_NEAR_FREE) * CROWD_NEAR;
+    return sc;
+  }
 
   retarget(k: Krumel) {
     const f = this.field;
@@ -632,13 +664,14 @@ export class Game {
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
-        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i);
+        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i);
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
     if (best < 0) { this.stuck(k); return; }
     k.stuckN = 0;
     k.target = best;
+    if (best < this.claims.length && this.claims[best] < 255) this.claims[best]++;
     k.idle = '';
     if (kind === 'sucher' && f.special[f.anchor(best)]) { const [bx, by] = f.center(best); this.float(bx, by - 10, '?!', '#e0b060', 7); }
     k.sx = bsx; k.sy = bsy;
@@ -673,6 +706,7 @@ export class Game {
     const st = this.st, f = this.field;
     const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
     this.retargetBudget = 40;
+    this.countClaims();
     let sleeping = 0;
     for (const k of this.krumel) if (k.mode === 'tobed' || k.mode === 'sleep') sleeping += k.weight;
     this.updateEvents(dt);
@@ -746,7 +780,7 @@ export class Game {
         k.energy = (20 + rnd() * 15) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
         this.voice(k, 'yawn');
       }
-      if (k.target >= 0 && !f.isAlive(k.target)) { k.lastCell = k.target; this.retarget(k); }
+      if (k.target >= 0 && !f.isAlive(k.target)) { k.lastCell = k.target; k.lastOre = f.ore(k.target); this.retarget(k); }
       else if (k.target < 0 && (k.rest <= 0 || this.clearT >= 0) && (k.retryT -= dt) <= 0) this.retarget(k);
       let gx: number, gy: number;
       if (k.target < 0) {
@@ -1608,6 +1642,17 @@ export class Game {
   private oreRingI = 0;
   private ballOre(): string { const r = this.oreRing; return r.length ? r[Math.floor(rnd() * r.length)] : this.field.ore(0); }
   /** Knopf „Einwerfen“: alle gesammelten Kugeln rollen nacheinander ins Nagelbrett. */
+  /** Willkommens-Kugelregen (Runde 6): n Kugeln mit zusammen `value` Erz fallen aufs Nagelbrett. */
+  rainBalls(n: number, value: number) {
+    if (n <= 0 || !(value > 0)) return;
+    this.addToDrop(n, value / n);
+    this.ring(0, this.boardTop - 24, '#ffe08a', 30);
+    // die Krümel haben sich ausgeruht: alle wachen auf und legen los
+    for (const k of this.krumel) {
+      if (k.mode === 'sleep') k.rest = Math.min(k.rest, 0.5 + rnd() * 2);
+      else if (k.mode === 'break') k.breakT = Math.min(k.breakT, 0.5 + rnd() * 2);
+    }
+  }
   dropAll() {
     const st = this.s.store;
     if (st.n <= 0) return;
