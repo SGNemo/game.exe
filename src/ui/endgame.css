@@ -14,4 +14,4 @@
 .ms-seal.got .ms-rew { color: #9fe3a0; font-size: 18px; }
 .card.k-deep { border-color: #ff5ad8; background: linear-gradient(180deg, #2a0f24, #120a20); }
 .card.k-locked { opacity: .55; filter: grayscale(.6); }
-.card .ck-need { color: #ff9ad8; font: 11px Silkscreen, monospace; }
+.card .ck-need { color: #ff9ad8; font: 12px Silkscreen, monospace; }

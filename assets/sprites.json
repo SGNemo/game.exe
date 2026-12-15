@@ -81178,6 +81178,202 @@
           "fps": 1
         }
       }
+    },
+    "env_detail": {
+      "file": "sprites/env_detail.png",
+      "frameW": 48,
+      "frameH": 40,
+      "frames": 56,
+      "animations": {
+        "tavern": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 2
+        },
+        "smithy": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 6
+        },
+        "stall": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 3
+        },
+        "campfire": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "well": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 2
+        },
+        "library": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 2
+        },
+        "storehouse": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 2
+        },
+        "bakery": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 2
+        },
+        "windmill": {
+          "frames": [
+            32,
+            33,
+            34,
+            35
+          ],
+          "fps": 6
+        },
+        "bank": {
+          "frames": [
+            36,
+            37,
+            38,
+            39
+          ],
+          "fps": 3
+        },
+        "cardshop": {
+          "frames": [
+            40,
+            41,
+            42,
+            43
+          ],
+          "fps": 3
+        },
+        "observatory": {
+          "frames": [
+            44,
+            45,
+            46,
+            47
+          ],
+          "fps": 2
+        },
+        "belltower": {
+          "frames": [
+            48,
+            49,
+            50,
+            51
+          ],
+          "fps": 1
+        },
+        "belltower_ring": {
+          "frames": [
+            52,
+            53,
+            54,
+            55
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "env_small": {
+      "file": "sprites/env_small.png",
+      "frameW": 24,
+      "frameH": 32,
+      "frames": 24,
+      "animations": {
+        "lamp": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 4
+        },
+        "bench": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 1
+        },
+        "sign": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "fps": 1
+        },
+        "fence": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 1
+        },
+        "barrel": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 1
+        },
+        "crate": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 1
+        }
+      }
     }
   },
   "workers": {

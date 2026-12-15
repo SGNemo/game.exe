@@ -315,5 +315,5 @@ function renderShop(body: HTMLElement) {
 /** Standardfarben (wie in style.css) für die Theme-Vorschau */
 const THEME_DEFAULTS: Record<string, string> = {
   '--bg': '#0b0714', '--panel': '#150d24', '--panel2': '#1e1233', '--line': '#3b2363', '--line2': '#5a3796',
-  '--ink': '#efe6ff', '--neon': '#b56bff', '--cyan': '#5ae0ff', '--dim': '#a08cc8',
+  '--ink': '#efe6ff', '--neon': '#b56bff', '--cyan': '#5ae0ff', '--dim': '#bcaadf',
 };

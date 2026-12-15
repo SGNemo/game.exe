@@ -10,6 +10,7 @@ import { glow } from './glow';
 import type { Game } from './game';
 import { CaveMap, SUB } from './cavemix';
 import { Wonders } from './wonders';
+import { outlined } from './label';
 
 export type Mount = 'hang' | 'floor' | 'wall';
 interface Theme { name: string; hang: string[]; floor: string[]; wall: string[] }
@@ -688,7 +689,7 @@ export class Scenery {
       const bm = CAVES[b];
       ctx.fillStyle = `rgba(${bm.pColor},${0.5 + 0.2 * Math.sin(t * 2)})`;
       ctx.fillRect(f.left - 10, y, 6, 1);
-      ctx.fillText(bm.name, f.left - 12, y - 1);
+      outlined(ctx, bm.name, f.left - 12, y - 1);
     }
     ctx.textAlign = 'left';
   }

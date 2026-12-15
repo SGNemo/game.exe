@@ -41,14 +41,14 @@ const T = (bg: string, panel: string, panel2: string, line: string, line2: strin
 /** UI-Themes: überschreiben die Farb-Variablen aus style.css. */
 export const THEMES: ThemeDef[] = [
   { id: 'standard', name: 'Lila Höhle', cost: 0, desc: 'Das Original', vars: {} },
-  { id: 'nacht', name: 'Mitternacht', cost: 40, desc: 'Kühles Blau', vars: T('#060a18', '#0d1428', '#14203a', '#223a6a', '#3a5aa0', '#e6eeff', '#6a9aff', '#5ae0ff', '#8ca0c8') },
-  { id: 'moos', name: 'Moosgrotte', cost: 40, desc: 'Grün und gemütlich', vars: T('#06120a', '#0d1f14', '#143020', '#24503a', '#3a7a56', '#e6ffee', '#6ae08a', '#a0f0c0', '#8cc8a0') },
-  { id: 'glut', name: 'Glutofen', cost: 60, desc: 'Warmes Orange', vars: T('#140806', '#24100a', '#341a10', '#6a2a1a', '#a04428', '#fff0e6', '#ff8a4a', '#ffd04d', '#c8a08c') },
-  { id: 'bonbon', name: 'Bonbon', cost: 60, desc: 'Rosa und verspielt', vars: T('#14060e', '#240d1a', '#341428', '#6a2350', '#a03a7a', '#ffe6f4', '#ff6ad5', '#ffb0e0', '#c88cb0') },
-  { id: 'eis', name: 'Eispalast', cost: 80, desc: 'Hell und frostig', vars: T('#0a1018', '#142030', '#1c2c40', '#3a6a8a', '#5a9ac0', '#f0faff', '#9ae8ff', '#ffffff', '#a0c0d0') },
-  { id: 'gold', name: 'Schatzkammer', cost: 120, desc: 'Alles glänzt golden', vars: T('#100c04', '#1e1608', '#2c200c', '#6a5018', '#a07a28', '#fff6dc', '#ffd04d', '#ffe9a8', '#c8b080') },
-  { id: 'terminal', name: 'Retro-Terminal', cost: 150, desc: 'Grün auf Schwarz', vars: T('#000000', '#020a02', '#041404', '#0a4a0a', '#1a8a1a', '#7aff7a', '#3aff3a', '#aaffaa', '#3a9a3a') },
-  { id: 'kern', name: 'Kernglühen', cost: 250, desc: 'Pink und lila Neon', vars: T('#0c0414', '#1a0828', '#280c3a', '#6a1a8a', '#b03ad0', '#ffe6ff', '#ff4ae0', '#b06bff', '#c08cd0') },
+  { id: 'nacht', name: 'Mitternacht', cost: 40, desc: 'Kühles Blau', vars: T('#060a18', '#0d1428', '#14203a', '#223a6a', '#3a5aa0', '#e6eeff', '#6a9aff', '#5ae0ff', '#a8bade') },
+  { id: 'moos', name: 'Moosgrotte', cost: 40, desc: 'Grün und gemütlich', vars: T('#06120a', '#0d1f14', '#143020', '#24503a', '#3a7a56', '#e6ffee', '#6ae08a', '#a0f0c0', '#a8dcb8') },
+  { id: 'glut', name: 'Glutofen', cost: 60, desc: 'Warmes Orange', vars: T('#140806', '#24100a', '#341a10', '#6a2a1a', '#a04428', '#fff0e6', '#ff8a4a', '#ffd04d', '#dcbaa6') },
+  { id: 'bonbon', name: 'Bonbon', cost: 60, desc: 'Rosa und verspielt', vars: T('#14060e', '#240d1a', '#341428', '#6a2350', '#a03a7a', '#ffe6f4', '#ff6ad5', '#ffb0e0', '#dca8c8') },
+  { id: 'eis', name: 'Eispalast', cost: 80, desc: 'Hell und frostig', vars: T('#0a1018', '#142030', '#1c2c40', '#3a6a8a', '#5a9ac0', '#f0faff', '#9ae8ff', '#ffffff', '#bcd6e2') },
+  { id: 'gold', name: 'Schatzkammer', cost: 120, desc: 'Alles glänzt golden', vars: T('#100c04', '#1e1608', '#2c200c', '#6a5018', '#a07a28', '#fff6dc', '#ffd04d', '#ffe9a8', '#dcc89c') },
+  { id: 'terminal', name: 'Retro-Terminal', cost: 150, desc: 'Grün auf Schwarz', vars: T('#000000', '#020a02', '#041404', '#0a4a0a', '#1a8a1a', '#7aff7a', '#3aff3a', '#aaffaa', '#5ac85a') },
+  { id: 'kern', name: 'Kernglühen', cost: 250, desc: 'Pink und lila Neon', vars: T('#0c0414', '#1a0828', '#280c3a', '#6a1a8a', '#b03ad0', '#ffe6ff', '#ff4ae0', '#b06bff', '#d4a8e2') },
 ];
 
 /** Titel neben dem Spieler-Level. */
