@@ -20,6 +20,7 @@ import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
+import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
 import { RewardHud } from './ui/rewards';
 import { PeekBox } from './ui/preview';
@@ -320,6 +321,14 @@ async function start() {
   window.addEventListener('resize', sideArrow);
   $('sidetoggle').addEventListener('click', toggleSide);
   $('sidebtn').addEventListener('click', toggleSide);
+  // Runde 12: Klick auf Gebäude, Statue, Haus oder Nagelbrett öffnet dessen Upgrades in der Leiste
+  game.placeHints = panel.hints;
+  game.onPlace = kind => {
+    const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
+    if (!t) return;
+    if (document.body.classList.contains('collapsed')) toggleSide();
+    panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined);
+  };
   $('views').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
     if (!b) return;

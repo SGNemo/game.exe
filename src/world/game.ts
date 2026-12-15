@@ -331,6 +331,10 @@ export class Game {
   private aliveCache: number[] | null = null;
   private stars: { x: number; y: number; p: number }[] = [];
   private listeners: ((e: GameEvent, info?: string) => void)[] = [];
+  /** Runde 12: Klick auf einen Ort in der Welt (Gebäude, Statue, Haus, 'board') -> Upgrade-Leiste öffnet ihn. */
+  onPlace?: (kind: string) => void;
+  /** Runde 12: kaufbare Upgrades je Ort (von der Upgrade-Leiste), für den goldenen Pfeil über Gebäuden. */
+  placeHints?: Map<string, number>;
 
   constructor(public s: GameState) {
     this.st = computeStats(s);
@@ -2268,8 +2272,12 @@ export class Game {
     if (this.curios.click(x, y)) { this.userActed(); return true; }
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
-    if (bp) { openBuildingInfo(this, bp); this.userActed(); return true; }
+    if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
     const f = this.field;
+    // Runde 12: Klick aufs Nagelbrett öffnet die Plinko-Upgrades
+    if (isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) {
+      this.onPlace?.('board'); this.userActed(); return true;
+    }
     if (x < f.left || x > f.left + f.width || y < 0 || y > f.height) return false;
     return this.mark(sx, sy);
   }

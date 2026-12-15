@@ -11,26 +11,33 @@ import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVE
 import { fmt } from '../format';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
+import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, type Place, type PlaceTab } from '../data/places';
+import { hasSheet } from '../assets';
 
-export type Tab = 'krumel' | 'special' | 'feld' | 'bau' | 'kampf' | 'village' | 'board' | 'auto';
+export type Tab = PlaceTab;
 /** Kamera-Bereiche (Dorf oben, Feld in der Mitte, Plinko unten) und welche Reiter dazu gehören. */
 export type Area = 'village' | 'field' | 'board';
-// Runde 5: mehr, kleinere Reiter statt drei langer Listen (weniger Scrollen). Ein Reiter erscheint erst,
-// wenn er etwas zeigt; am Anfang sieht man also nur „Krümel“. Unbekannte Gruppen landen in „Feld“.
-const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string[] }[] = [
-  { id: 'krumel', label: 'Krümel', icon: 'krumel', area: 'field', groups: ['Krümel', 'Klicken'] },
-  { id: 'special', label: 'Spezial', icon: 'special', area: 'field', groups: ['Spezial-Krümel'] },
-  { id: 'feld', label: 'Feld', icon: 'block', area: 'field', groups: ['Feld', 'Werkzeug', 'Powerups'] },
-  { id: 'bau', label: 'Bauen', icon: 'wood', area: 'field', groups: ['Bauen', 'Expedition'] },
-  { id: 'kampf', label: 'Kampf', icon: 'monster', area: 'field', groups: ['Monster', 'Friedhof'] },
-  { id: 'village', label: 'Dorf', icon: 'house', area: 'village', groups: ['Dorf', 'Packs', 'Tiergarten', 'Offline'] },
-  { id: 'board', label: 'Plinko', icon: 'peg', area: 'board', groups: ['Nagelbrett', 'Glücksspiel'] },
+// Runde 12 (Wunsch der Person, „alles etwas aufgeräumter“): Reiter = Orte im Spiel. Arbeiter-Upgrades an der
+// Krümel-Statue, Plinko am Brett, jedes Gebäude hat seine eigenen Upgrades, Wohnhäuser eigene. Übergeordnetes
+// (Feld, Bauen, Kampf, Automatik) bleibt als normales Menü dahinter. Wo was steht: src/data/places.ts.
+// Ein Reiter erscheint erst, wenn er etwas zeigt; am Anfang sieht man also nur „Arbeiter“.
+const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string[]; tip: string }[] = [
+  { id: 'krumel', label: 'Arbeiter', icon: 'krumel', area: 'field', groups: ['Krümel', 'Klicken', 'Spezial-Krümel'], tip: 'Krümel-Statue: alles für deine Arbeiter' },
+  { id: 'board', label: 'Plinko', icon: 'peg', area: 'board', groups: ['Nagelbrett', 'Glücksspiel'], tip: 'Nagelbrett und Glücksautomat' },
+  { id: 'village', label: 'Dorf', icon: 'building', area: 'village', groups: ['Neu bauen', 'Packs', 'Tiergarten'], tip: 'Neue Gebäude bauen' },
+  { id: 'bldg', label: 'Gebäude', icon: 'store', area: 'village', groups: [], tip: 'Gebäude mit Funktion: jedes hat eigene Upgrades (auch per Klick im Dorf)' },
+  { id: 'homes', label: 'Häuser', icon: 'house', area: 'village', groups: ['Häuser', 'Offline'], tip: 'Wohnhäuser: Betten, Stockwerke, Ausbau, Nachtschicht' },
+  { id: 'feld', label: 'Feld', icon: 'block', area: 'field', groups: ['Feld', 'Werkzeug', 'Powerups'], tip: 'Feld, Blöcke und Powerups' },
+  { id: 'bau', label: 'Bauen', icon: 'wood', area: 'field', groups: ['Bauen', 'Expedition'], tip: 'Holz, Bauen und Expedition' },
+  { id: 'kampf', label: 'Kampf', icon: 'monster', area: 'field', groups: ['Monster', 'Friedhof'], tip: 'Monster und Friedhof' },
   // Runde 9: Automatik bekommt einen eigenen Reiter (türkis, Zahnrad), damit man sie nicht mit normalen Upgrades verwechselt
-  { id: 'auto', label: 'Auto', icon: 'gear', area: 'field', groups: ['Automatik', 'Automatik-Ausbau'] },
+  { id: 'auto', label: 'Auto', icon: 'gear', area: 'field', groups: ['Automatik', 'Automatik-Ausbau'], tip: 'Automatik an/aus und Ausbau' },
 ];
 /** Anzeigename und Icon je Kategorie */
 const CATS: Record<string, { label: string; icon: IconKind }> = {
   Dorf: { label: 'Dorf & Gebäude', icon: 'building' },
+  'Neu bauen': { label: 'Neu bauen', icon: 'building' },
+  'Häuser': { label: 'Wohnhäuser', icon: 'house' },
   Packs: { label: 'Packs', icon: 'pack' },
   Offline: { label: 'Offline', icon: 'offline' },
   'Krümel': { label: 'Krümel', icon: 'krumel' },
@@ -49,7 +56,6 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Automatik: { label: 'Automatik · an/aus', icon: 'gear' },
   'Automatik-Ausbau': { label: 'Automatik-Ausbau', icon: 'gear' },
 };
-const tabOf = (group: string): Tab => TABS.find(t => t.groups.includes(group))?.id ?? 'feld';
 /** Reihenfolge der Gruppen: wie in TABS, unbekannte Gruppen hinten. */
 const GROUP_ORDER = TABS.flatMap(t => t.groups);
 const groupRank = (g: string) => { const i = GROUP_ORDER.indexOf(g); return i < 0 ? GROUP_ORDER.length : i; };
@@ -91,6 +97,14 @@ export class UpgradePanel {
   tab: Tab = 'krumel';
   /** Reiter, die gerade etwas zeigen (die anderen sind ausgeblendet) */
   private live = new Set<Tab>();
+  /** Runde 12: Ort je sichtbarem Upgrade (Reiter + Kategorie), neu berechnet in plan() */
+  private places = new Map<string, Place>();
+  /** Gebäude, die gerade etwas anbieten, und das gewählte im Reiter „Gebäude“ */
+  private blds: string[] = [];
+  bld = '';
+  private chips = new Map<string, HTMLButtonElement>();
+  /** Runde 12: kaufbare Upgrades je Ort in der Welt (Gebäude-Art, 'statue', 'homes', 'board'): Pfeil darüber */
+  readonly hints = new Map<string, number>();
 
   constructor(private game: Game) {
     const bm = document.getElementById('buymode')!;
@@ -112,7 +126,7 @@ export class UpgradePanel {
     for (const t of TABS) {
       const b = document.createElement('button');
       b.dataset.tab = t.id;
-      b.title = t.groups.map(g => CATS[g]?.label ?? g).join(' · ');
+      b.title = t.tip;
       b.appendChild(kindIcon(t.icon));
       const lb = document.createElement('span');
       lb.className = 'tl';
@@ -149,6 +163,57 @@ export class UpgradePanel {
     this.seen = {};
     for (const u of UPGRADES) if (isVisible(s, u)) this.seen[u.id] = this.tierOf(u);
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen)); } catch { /* egal */ }
+  }
+
+  /** Steht ein Gebäude (oder Friedhof/Tiergarten) im Dorf? */
+  private built(kind: string): boolean {
+    const g = this.game;
+    if (kind === 'friedhof') return g.monsters.hasGraveyard();
+    if (kind === 'tiergarten') return g.zoo.hasGarden();
+    return (g.s.upgrades[kind] || 0) > 0;
+  }
+  private where(d: UpgradeDef): Place { return placeOf(d, k => this.built(k)); }
+  private placeOf(d: UpgradeDef): Place { return this.places.get(d.id) ?? this.where(d); }
+  private bldName(kind: string): string {
+    const def = UPGRADES.find(u => u.id === kind);
+    const lv = this.game.s.upgrades[kind] || 0;
+    return (def?.name ?? PLACE_NAME[kind] ?? kind) + (def && lv ? ` · Stufe ${lv}` : '');
+  }
+
+  /** Reihe mit allen Gebäuden (Reiter „Gebäude“): Klick = hineingehen, Zahl = was dort kaufbar ist. */
+  private buildingBar() {
+    const bar = document.createElement('div');
+    bar.className = 'bldbar';
+    this.chips.clear();
+    for (const k of this.blds) {
+      const b = document.createElement('button');
+      b.className = 'bldchip' + (k === this.bld ? ' on' : '');
+      b.dataset.bld = k;
+      b.dataset.tip = 'bld-' + k;
+      b.title = this.bldName(k);
+      const sheet = ['env_detail', 'env_wide', 'env'].find(n => hasSheet(n) && hasAnim(n, k));
+      b.appendChild(sheet ? spriteCanvas(sheet, k, 1) : kindIcon(k === 'friedhof' ? 'friedhof' : k === 'tiergarten' ? 'luck' : 'building'));
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      b.appendChild(dot);
+      b.addEventListener('click', () => this.openPlace('bldg', k, false));
+      bar.appendChild(b);
+      this.chips.set(k, b);
+    }
+    this.root.appendChild(bar);
+  }
+
+  /**
+   * Runde 12: Ort öffnen (Klick auf Gebäude, Statue, Haus oder Brett in der Welt).
+   * flash = Leiste kurz aufleuchten lassen, damit man sieht, wo es hingeht.
+   */
+  openPlace(tab: Tab, bld?: string, flash = true) {
+    const same = tab === this.tab && (!bld || bld === this.bld);
+    if (bld) this.bld = bld;
+    this.tab = tab;
+    this.rebuild(true);
+    if (!same) this.root.scrollTop = 0;
+    if (flash) { const el = document.getElementById('side'); el?.classList.remove('placeflash'); void el?.offsetWidth; el?.classList.add('placeflash'); }
   }
 
   private savePrefs() {
@@ -189,15 +254,22 @@ export class UpgradePanel {
   /** Was pro Kategorie im aktuellen Reiter gezeigt wird. */
   private plan(): Plan[] {
     const all = this.visibleDefs();
-    this.live = new Set(all.map(d => tabOf(d.group)));
+    this.places.clear();
+    for (const d of all) this.places.set(d.id, this.where(d));
+    this.live = new Set(all.map(d => this.places.get(d.id)!.tab));
     // aktueller Reiter leer (z. B. am Anfang)? Dann zum ersten, der etwas zeigt
     if (!this.live.has(this.tab) && this.live.size) this.tab = TABS.find(t => this.live.has(t.id))!.id;
-    const defs = all.filter(d => tabOf(d.group) === this.tab);
+    const defs = all.filter(d => this.places.get(d.id)!.tab === this.tab);
     const tab = TABS.find(t => t.id === this.tab)!;
-    const groups = [...tab.groups, ...[...new Set(defs.map(d => d.group))].filter(g => !tab.groups.includes(g))];
+    const catOf = (d: UpgradeDef) => this.places.get(d.id)!.cat;
+    // Reiter „Gebäude“: oben eine Reihe mit allen Gebäuden, darunter nur das gewählte (wie „hineingehen“)
+    this.blds = FUNCTION_BUILDINGS.filter(b => all.some(d => this.places.get(d.id)!.cat === 'b:' + b));
+    if (!this.blds.includes(this.bld)) this.bld = this.blds[0] ?? '';
+    const cats = this.tab === 'bldg' ? (this.bld ? ['b:' + this.bld] : [])
+      : [...tab.groups, ...[...new Set(defs.map(catOf))].filter(g => !tab.groups.includes(g))];
     const out: Plan[] = [];
-    for (const g of groups) {
-      const list = defs.filter(d => d.group === g);
+    for (const g of cats) {
+      const list = defs.filter(d => catOf(d) === g);
       if (!list.length) continue;
       if (this.prefs.all) { out.push({ group: g, rows: list, hidden: 0, nextCost: Infinity, maxed: 0 }); continue; }
       const showMax = this.prefs.open.includes(g);
@@ -220,7 +292,7 @@ export class UpgradePanel {
   }
 
   private planKey(p: Plan[]) {
-    return this.tab + '|' + [...this.live].join(',') + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
+    return this.tab + '|' + this.bld + ':' + this.blds.join(',') + '|' + [...this.live].join(',') + '|' + p.map(c => `${c.group}:${c.rows.map(r => r.id).join(',')}:${c.hidden}:${c.maxed}`).join('|');
   }
 
   private rebuild(initial = false, plan = this.plan()) {
@@ -235,12 +307,15 @@ export class UpgradePanel {
     const tabsEl = document.getElementById('uptabs');
     tabsEl?.style.setProperty('--ntab', String(Math.max(1, nTabs > 5 ? Math.ceil(nTabs / 2) : nTabs)));
     tabsEl?.classList.toggle('two', nTabs > 5);
+    tabsEl?.classList.toggle('many', nTabs > 6); // Runde 12: 4 je Reihe -> Symbol über dem Namen, sonst wird er abgeschnitten
     const scroll = this.root.scrollTop;
     this.root.innerHTML = '';
     this.rows = [];
     this.cats = [];
+    if (this.tab === 'bldg') this.buildingBar();
     for (const c of plan) {
-      const body = this.section(c.group, CATS[c.group]?.label ?? c.group, CATS[c.group]?.icon ?? 'krumel');
+      const bk = c.group.startsWith('b:') ? c.group.slice(2) : '';
+      const body = bk ? this.section(c.group, this.bldName(bk), 'building') : this.section(c.group, CATS[c.group]?.label ?? c.group, CATS[c.group]?.icon ?? 'krumel');
       for (const def of c.rows) body.appendChild(this.row(def, initial));
       if (c.hidden > 0) {
         const m = document.createElement('button');
@@ -406,17 +481,31 @@ export class UpgradePanel {
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) {
       // Runde 11: Zahl am Reiter = wie viele Upgrades dort gerade kaufbar sind (gut sichtbar statt nur Punkt)
-      const nCan = id === this.tab ? 0 : vis.filter(d => tabOf(d.group) === id && this.affordable(d)).length;
+      const nCan = id === this.tab ? 0 : vis.filter(d => this.placeOf(d).tab === id && this.affordable(d)).length;
       b.classList.toggle('can', nCan > 0);
       const dot = b.querySelector<HTMLElement>('.dot');
       if (dot) { const t = nCan > 9 ? '9+' : nCan ? String(nCan) : ''; if (dot.textContent !== t) dot.textContent = t; }
       // Runde 7: Glanz am Reiter, wenn dort etwas Neues oder eine neue Stufe wartet
-      b.classList.toggle('fresh', id !== this.tab && vis.some(d => tabOf(d.group) === id && this.isFresh(d)));
+      b.classList.toggle('fresh', id !== this.tab && vis.some(d => this.placeOf(d).tab === id && this.isFresh(d)));
+    }
+    // Runde 12: kaufbare Upgrades je Gebäude (Zahl an der Gebäude-Reihe) und je Ort in der Welt (goldener Pfeil)
+    this.hints.clear();
+    for (const d of vis) {
+      if (!this.affordable(d)) continue;
+      const p = this.placeOf(d);
+      const key = p.cat.startsWith('b:') ? p.cat.slice(2) : p.tab === 'krumel' ? 'statue' : p.tab === 'homes' ? 'homes' : p.tab === 'board' ? 'board' : p.tab === 'village' ? 'plot' : '';
+      if (key) this.hints.set(key, (this.hints.get(key) ?? 0) + 1);
+    }
+    for (const [k, b] of this.chips) {
+      const n = k === this.bld ? 0 : this.hints.get(k) ?? 0;
+      b.classList.toggle('can', n > 0);
+      const dot = b.querySelector<HTMLElement>('.dot');
+      if (dot) { const t = n > 9 ? '9+' : n ? String(n) : ''; if (dot.textContent !== t) dot.textContent = t; }
     }
     for (const b of document.querySelectorAll<HTMLButtonElement>('#buymode button')) b.classList.toggle('on', Number(b.dataset.n) === s.buyMode);
     // Kategorie-Kopf: wie viel davon gerade kaufbar ist (auch wenn eingeklappt)
     for (const c of this.cats) {
-      const k = vis.filter(d => d.group === c.group && this.affordable(d)).length;
+      const k = vis.filter(d => this.placeOf(d).cat === c.group && this.affordable(d)).length;
       const t = k ? `${k} kaufbar` : '';
       if (c.n.textContent !== t) c.n.textContent = t;
       c.el.classList.toggle('has', k > 0);
