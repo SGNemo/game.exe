@@ -27,9 +27,12 @@ export function addShinyLook(el: HTMLElement, stars: number, u: number) {
   el.classList.add('shiny');
   el.style.setProperty('--stars', String(stars));
   if (hasAnim('card_shiny', 'shiny')) {
-    const foil = loopCanvas('card_shiny', 'shiny', u);
-    foil.className = 'pfoil sfoil';
-    el.appendChild(foil);
+    for (const a of ['shiny', 'border', 'sparkle']) {
+      if (!hasAnim('card_shiny', a)) continue;
+      const foil = loopCanvas('card_shiny', a, u);
+      foil.className = 'sfoil s-' + a;
+      el.appendChild(foil);
+    }
   } else {
     const f = document.createElement('i');
     f.className = 'shinyfoil';
@@ -62,7 +65,9 @@ export function addFuseButton(el: HTMLElement, game: Game, def: CardDef) {
   }
   const b = document.createElement('button');
   b.className = 'fusebtn';
-  b.innerHTML = `✦ Fusion${n > 1 ? ` ×${n}` : ''}`;
+  b.innerHTML = `Fusion${n > 1 ? ` ×${n}` : ''}`;
+  if (hasAnim('card_fusion', 'ready')) b.prepend(loopCanvas('card_fusion', 'ready', 1));
+  else b.prepend('✦ ');
   b.title = `3 gleiche Karten verschmelzen zu einer Shiny-Karte (${n}× möglich). Das Karten-Level bleibt.`;
   b.addEventListener('click', e => { e.stopPropagation(); fuseScene(game, def.id); });
   el.appendChild(b);
@@ -73,7 +78,7 @@ export function fusionPanel(s: GameState): string {
   const ready = fusableCount(s);
   const stars = totalStars(s.fused);
   return `<div class="fusionbox">
-    <div class="fz-ico">✦</div>
+    <div class="fz-ico"></div>
     <div>
       <b class="rainbow">Karten-Fusion</b>
       <p>Hast du eine Karte mindestens 4-mal, verschmelzen je 3 Extra-Kopien zu einer <b class="rainbow">Shiny-Karte</b>.
@@ -124,6 +129,12 @@ function fuseScene(game: Game, id: string) {
       { duration: 700, easing: 'cubic-bezier(.6,0,.9,.6)', fill: 'forwards' });
     });
     sfx('heartbeat');
+    if (hasAnim('card_fusion', 'fuse')) {
+      const sw = loopCanvas('card_fusion', 'fuse', Math.max(3, Math.round(u * 1.4)));
+      sw.className = 'fzswirl';
+      arena.appendChild(sw);
+      setTimeout(() => sw.remove(), 1150);
+    }
   }, 1350);
   // 3) Blitz und Shiny-Karte
   setTimeout(() => {

@@ -351,6 +351,8 @@ export function openPackMenu(game: Game) {
     album.appendChild(row);
   }
   p.querySelector('#f-all')?.addEventListener('click', () => fuseAllScene(game));
+  const fzi = p.querySelector('.fz-ico');
+  if (fzi) fzi.appendChild(hasAnim('card_fusion', 'ready') ? loopCanvas('card_fusion', 'ready', 2) : document.createTextNode('✦'));
   p.querySelector('#p-open')?.addEventListener('click', () => openingScene(game));
   p.querySelector('#p-all')?.addEventListener('click', () => openAll(game));
 }

@@ -12,6 +12,7 @@ import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { Game } from '../world/game';
 import { esc, openModal } from './modal';
+import { loopCanvas } from './packs';
 
 let game: Game;
 let albumBtn: HTMLButtonElement | null = null;
@@ -29,7 +30,8 @@ export function initCollect(g: Game) {
   albumBtn.hidden = true;
   albumBtn.innerHTML = '<span class="ico" id="ico-album"></span>Album';
   const ico = albumBtn.querySelector('.ico')!;
-  if (hasAnim('zone_ore', 'saphir')) ico.appendChild(spriteCanvas('zone_ore', 'saphir', 2));
+  if (hasAnim('ui_icons', 'album')) ico.appendChild(spriteCanvas('ui_icons', 'album', 2));
+  else if (hasAnim('zone_ore', 'saphir')) ico.appendChild(spriteCanvas('zone_ore', 'saphir', 2));
   const ref = document.getElementById('btn-treasure');
   if (ref?.parentElement) ref.parentElement.insertBefore(albumBtn, ref.nextSibling);
   albumBtn.addEventListener('click', () => openOreAlbum(game));
@@ -70,12 +72,15 @@ export function openOreAlbum(g: Game) {
   const s = g.s;
   const tot = albumTotal(s.zoneOre, s.zoneGiga);
   const p = openModal(`
-    <h2>Erz-Album</h2>
+    <h2 class="eahead"><span class="ebook"></span>Erz-Album</h2>
     <p>Jede Zone hat ihr eigenes Erz. Gesammelte Brocken bleiben für immer und bringen Sticker. Eine volle Seite zählt wie eine
     Sammel-Stufe mehr (+${pct(ZONE_BONUS_PER_LVL)} auf den Bonus der Zone).</p>
     <div class="ealbumhead"><b>${tot.have} / ${tot.all} Sticker</b><span class="bar"><i style="width:${((tot.have / tot.all) * 100).toFixed(1)}%"></i></span>
       <b>${tot.pages} / ${ZONES.length} Seiten voll</b></div>
     <div class="ealbum" id="ealbum"></div>`);
+  const bk = p.querySelector('.ebook')!;
+  if (hasAnim('album_book', 'turn')) bk.appendChild(loopCanvas('album_book', 'turn', 2));
+  else if (hasAnim('album_book', 'open')) bk.appendChild(spriteCanvas('album_book', 'open', 2));
   const box = p.querySelector('#ealbum')!;
   const first = !seenInit;
   ZONES.forEach((z, zi) => box.appendChild(zonePage(s, z, zi, first)));
@@ -99,6 +104,11 @@ function zonePage(s: GameState, z: ZoneDef, zi: number, first: boolean): HTMLEle
       ${found ? `<span class="bar"><i style="width:${(frac * 100).toFixed(1)}%"></i></span>` : ''}
     </div></header>
     <div class="stickers"></div>`;
+  for (const k of ['tl', 'tr', 'bl', 'br']) if (hasAnim('album_deco', 'corner_' + k)) {
+    const cc = spriteCanvas('album_deco', 'corner_' + k, 3);
+    cc.className = 'ecorner ' + k;
+    el.appendChild(cc);
+  }
   const big = el.querySelector('.big')!;
   const bc = oreIcon(z, 'zone_ore_giga', '{ore}', 2);
   if (!found) bc.style.filter = 'brightness(0) opacity(.6)';
@@ -116,7 +126,11 @@ function zonePage(s: GameState, z: ZoneDef, zi: number, first: boolean): HTMLEle
     d.innerHTML = `<span class="sic"></span><b>${got || found ? esc(st.name) : '???'}</b>
       ${got ? '' : `<small>${esc(st.need)}</small><span class="sbar"><i style="width:${(f * 100).toFixed(0)}%"></i></span>`}`;
     const sc = st.sheet === 'zone_ore_giga' ? 1 : st.sheet === 'ore' ? 4 : 2;
-    d.querySelector('.sic')!.appendChild(oreIcon(z, st.sheet, st.anim, sc));
+    const sic = d.querySelector('.sic')!;
+    const fr = got ? 'frame' : 'empty';
+    if (hasAnim('album_sticker', fr)) { const bg = spriteCanvas('album_sticker', fr, 3); bg.className = 'sbg'; sic.appendChild(bg); }
+    sic.appendChild(oreIcon(z, st.sheet, st.anim, sc));
+    if (got && hasAnim('album_deco', 'tape') && i % 2 === 0) { const tp = spriteCanvas('album_deco', 'tape', 3); tp.className = 'stape'; d.appendChild(tp); }
     d.title = `${st.name}: ${st.need}`;
     sb.appendChild(d);
   });
@@ -178,7 +192,7 @@ function pixelArt(rows: string[], color: string | null, scale: number, ribbon = 
 const TROPHY_ANIM = ['bronze', 'silber', 'gold', 'platin', 'diamant'];
 export function trophyCanvas(tier: number, scale: number): HTMLCanvasElement {
   if (tier < 0) return hasAnim('trophy', 'leer') ? spriteCanvas('trophy', 'leer', scale) : pixelArt(CUP, null, scale * 2);
-  if (hasAnim('trophy', TROPHY_ANIM[tier])) return spriteCanvas('trophy', TROPHY_ANIM[tier], scale);
+  if (hasAnim('trophy', TROPHY_ANIM[tier])) return tier >= 1 ? loopCanvas('trophy', TROPHY_ANIM[tier], scale) : spriteCanvas('trophy', TROPHY_ANIM[tier], scale);
   return pixelArt(CUP, TIERS[tier].color, scale * 2);
 }
 function medalCanvas(tier: number, scale: number): HTMLCanvasElement {
@@ -206,12 +220,14 @@ export function renderVitrine(body: HTMLElement, s: GameState) {
   const pctAll = ACHIEVEMENTS.length ? got.length / ACHIEVEMENTS.length : 0;
   const tierCount = TIERS.map((t, i) => `<span style="color:${t.color}">${t.name}: <b>${got.filter(a => a.tier === i).length}</b></span>`).join('');
   body.innerHTML = `
-    <div class="vstats"><span>Erfolge: <b>${got.length} / ${ACHIEVEMENTS.length}</b> (${Math.round(pctAll * 100)} %)</span>${tierCount}</div>
+    <div class="vstats"><span class="vbig"></span><span>Erfolge: <b>${got.length} / ${ACHIEVEMENTS.length}</b> (${Math.round(pctAll * 100)} %)</span>${tierCount}</div>
     <div class="vitrine">
       ${shelves.map(row => `<div class="vshelf">${row.join('')}</div>`).join('')}
       <div class="vmedals" title="Alle Medaillen, neueste zuerst">${recent.length ? '' : '<small style="color:var(--dim)">Noch keine Medaillen. Erfolge landen hier.</small>'}</div>
     </div>
     ${stars.length ? `<h3>Glanzstücke</h3><div class="vstars">${stars.map(a => starRow(a, s)).join('')}</div>` : ''}`;
+  const vb = body.querySelector('.vbig')!;
+  if (hasAnim('vitrine', 'idle')) vb.appendChild(loopCanvas('vitrine', got.length ? 'idle' : 'empty', 2)); else vb.remove();
   const cupEls = body.querySelectorAll<HTMLElement>('.trophy');
   cupEls.forEach(el => el.querySelector('.cup')!.appendChild(trophyCanvas(Number(el.dataset.tier), 3)));
   const shelfImg = hasAnim('vitrine_shelf', 'wood');

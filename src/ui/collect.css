@@ -18,18 +18,21 @@
   animation: twinkle 1.3s steps(2) infinite; }
 @keyframes foilrun { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @keyframes twinkle { 50% { opacity: .2; } }
-.pcard .sfoil { clip-path: none; opacity: .8; }
-.pcard .pstars { left: 0; right: 0; top: calc(-2.6 * var(--u)); text-align: center; font: calc(3.2 * var(--u))/1 Silkscreen, monospace; letter-spacing: calc(.3 * var(--u));
+.pcard .sfoil { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
+.pcard .sfoil.s-shiny { mix-blend-mode: screen; opacity: .7; }
+.pcard .pstars { left: 0; right: 0; top: calc(-3.4 * var(--u)); text-align: center; font: calc(4 * var(--u))/1 Silkscreen, monospace; letter-spacing: calc(.3 * var(--u));
   color: #ffd04d; text-shadow: 0 0 calc(1 * var(--u)) #ff4fb4, calc(.4 * var(--u)) calc(.4 * var(--u)) 0 #120c1c; z-index: 2; pointer-events: none; }
 
 /* ---------- Fusions-Knopf und -Kasten im Album ---------- */
-.pcard .fusebtn { position: absolute; left: 50%; bottom: calc(-3.4 * var(--u)); transform: translateX(-50%); z-index: 3; white-space: nowrap;
-  font: calc(2.8 * var(--u))/1 Silkscreen, monospace; padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); color: #120c1c; border: 2px solid #fff;
+.pcard .fusebtn { position: absolute; left: 50%; bottom: calc(-4.2 * var(--u)); transform: translateX(-50%); z-index: 3; white-space: nowrap;
+  display: flex; align-items: center; gap: 4px; min-height: 0; height: calc(6 * var(--u)); width: auto;
+  font: calc(2.6 * var(--u))/1 Silkscreen, monospace; padding: 0 calc(1.6 * var(--u)); color: #120c1c; border: 2px solid #fff;
   background: linear-gradient(90deg, #ff4fb4, #ffd04d, #5cf07a, #3ff0dc, #bd6bff); background-size: 200% 100%; animation: foilrun 2s linear infinite, fzpulse 1s ease-in-out infinite; cursor: pointer; }
+.pcard .fusebtn canvas { height: calc(5 * var(--u)); width: auto; image-rendering: pixelated; }
 @keyframes fzpulse { 50% { box-shadow: 0 0 calc(2 * var(--u)) rgba(255,255,255,.9); } }
 .pcard .fusemeter { position: absolute; left: calc(10 * var(--u)); right: calc(10 * var(--u)); bottom: calc(-2 * var(--u)); height: calc(1 * var(--u)); background: #120c1c; outline: 1px solid #3a2a55; }
 .pcard .fusemeter i { display: block; height: 100%; background: linear-gradient(90deg, #ff4fb4, #3ff0dc); }
-.setrow .cards .pcard { margin-bottom: 14px; }
+.setrow .cards .pcard { margin-bottom: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); }
 .setrow.shinyset { border-image: linear-gradient(90deg, #ff4fb4, #ffd04d, #5cf07a, #3ff0dc, #bd6bff) 1; box-shadow: 0 0 16px rgba(255,79,180,.3); }
 .fusionbox { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 10px 0; padding: 10px; border: 2px solid #bd6bff; background: linear-gradient(90deg, #1c0d30, #120822); }
 .fusionbox p { margin: 4px 0; }
@@ -65,7 +68,7 @@
 .epage header { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
 .epage header .big { width: 64px; height: 64px; display: grid; place-items: center; }
 .epage header canvas { image-rendering: pixelated; }
-.epage h3 { margin: 0; color: var(--zc); }
+.epage header h3 { margin: 0; color: var(--zc); }
 .epage .ezinfo { font-size: .92em; color: var(--ink); }
 .epage .ezinfo small { color: var(--dim); display: block; }
 .epage .bar { display: block; height: 10px; background: #120c1c; outline: 1px solid #3a2a55; margin: 6px 0; }
@@ -107,7 +110,7 @@
 .medal { width: 34px; height: 40px; display: grid; place-items: center; position: relative; }
 .medal canvas { image-rendering: pixelated; }
 .medal.fresh::after { content: 'NEU'; position: absolute; top: -6px; right: -8px; font: 9px Silkscreen, monospace; background: #ff4fb4; color: #fff; padding: 1px 3px; }
-.vstats { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0 6px; }
+.vstats { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 10px 0 6px; }
 .vstats span { border: 2px solid var(--line); padding: 4px 8px; background: #120822; }
 .vstats b { color: var(--neon); }
 .vstar { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; padding: 6px 8px; border: 2px solid var(--c); background: #120822; }
@@ -118,3 +121,19 @@
 @media (prefers-reduced-motion: reduce) {
   .pcard.shiny, .pcard .shinyfoil, .pcard .fusebtn, .trophy canvas, .fusionbox .fz-ico { animation: none !important; }
 }
+
+/* Sprites aus Grafik-Runde 7 */
+.eahead { display: flex; align-items: center; gap: 10px; }
+.eahead .ebook canvas { image-rendering: pixelated; display: block; }
+.epage .ecorner { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.epage .ecorner.tl { left: -3px; top: -3px; } .epage .ecorner.tr { right: -3px; top: -3px; }
+.epage .ecorner.bl { left: -3px; bottom: -3px; } .epage .ecorner.br { right: -3px; bottom: -3px; }
+.sticker .sic { position: relative; width: 60px; height: 60px; }
+.sticker .sic .sbg { position: absolute; left: 0; top: 0; }
+.sticker .sic canvas:not(.sbg) { position: relative; }
+.sticker:not(.got) .sic .sbg { filter: none; opacity: .6; }
+.sticker .stape { position: absolute; top: -8px; left: 50%; transform: translateX(-50%) rotate(-8deg); image-rendering: pixelated; }
+.vstats .vbig { border: 0; background: none; padding: 0; }
+.vstats .vbig canvas { display: block; image-rendering: pixelated; }
+.packstage.fusion .fzswirl { position: absolute; left: 50%; top: 36vh; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; z-index: 2; }
+.packstage.fusion .banner { top: 9%; }
