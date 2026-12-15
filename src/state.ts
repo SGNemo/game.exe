@@ -34,7 +34,9 @@ export interface GameState {
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
-  gamble: { tokens: number; spins: number; jackpots: number; best: number }; // Glücksautomat
+  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
+  /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
+  seenBlocks?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
@@ -125,7 +127,7 @@ export function deserialize(raw: string): GameState | null {
     s.relics = { ...(data.relics || {}) };
     s.zoneOre = { ...(data.zoneOre || {}) };
     const g = data.gamble || {};
-    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0 };
+    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0 };
     s.village = { ...(data.village || {}) };
     s.mats = { ...(data.mats || {}) };
     s.xp = { ...newPlayerXp(), ...(data.xp || {}) };

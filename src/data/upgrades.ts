@@ -9,12 +9,13 @@ import { MONSTER_UPGRADES } from './monsters';
 import { REWARD_UPGRADES } from './rewards';
 import { ZONE_UPGRADES } from './zones';
 import { ZOO_UPGRADES } from './zoo';
+import { BLOCK_UPGRADES } from './blocks';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { groupUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Feld' | 'Bauen' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel' | 'Monster' | 'Friedhof' | 'Powerups' | 'Tiergarten' | 'Expedition' | 'Werkzeug';
 
 export interface UpgradeDef {
   id: string;
@@ -25,6 +26,8 @@ export interface UpgradeDef {
   max?: number;
   /** sichtbar ab so viel insgesamt gesammeltem Erz */
   unlockOre: number;
+  /** erst sichtbar, wenn man so tief war (Meter, alle Läufe) */
+  needDepth?: number;
   /** nur sichtbar, wenn man diese Karte (Arbeiter-Art) besitzt */
   needCard?: string;
   /** Tiefen-Freischaltung: alle so viele Meter eine Stufe mehr (Standard DEPTH_STEP, 0 = ohne Tiefen-Grenze) */
@@ -112,6 +115,7 @@ export const UPGRADES: UpgradeDef[] = [
   ...ZONE_UPGRADES,
   ...BUILD_UPGRADES,
   ...EXPEDITION_UPGRADES,
+  ...BLOCK_UPGRADES,
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
   ...REWARD_UPGRADES,
   { id: 'store', name: 'Kugel-Speicher', group: 'Nagelbrett', baseCost: 120, growth: 2.2, max: 20, unlockOre: 40,
@@ -271,7 +275,7 @@ export function bulkCost(u: UpgradeDef, lvl: number, ore: number, want: number, 
 
 /** Sichtbar in der Upgrade-Leiste? */
 export function isVisible(s: GameState, u: UpgradeDef): boolean {
-  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
+  return (!u.needCard || (s.cards[u.needCard] || 0) > 0) && (s.totals.ore >= u.unlockOre || (s.upgrades[u.id] || 0) > 0) && (!u.needDepth || (s.run?.maxDepth || 0) >= u.needDepth || (s.upgrades[u.id] || 0) > 0) && buildUnlocked(u.id, s)
     && groupUnlocked(s, u.group);
 }
 

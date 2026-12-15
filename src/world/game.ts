@@ -11,6 +11,8 @@ import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, kernStats } from '../data/progress';
 import { buyCheapest, buyCheapestIn, UPGRADE_BY_ID } from '../data/upgrades';
 import { automationOn, automationsOwned, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
+import { BlockFx } from './blocks';
+import { isBlockKind } from '../data/blocks';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, oreAt, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
@@ -200,6 +202,8 @@ export class Game {
   build: Builder = new Builder(this);
   /** Expedition: Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb */
   expedition: Expedition = new Expedition(this);
+  /** Block-Arten: zähe und gesperrte Blöcke, Werkzeug-Fieber, Glücksader (world/blocks.ts) */
+  blocks: BlockFx = new BlockFx(this);
   /** XP, Level-Ups, Krümel-Erfahrung, Teamwork, Powerups, Meilensteine, Loot-Anzeige */
   rewards: Rewards = new Rewards(this);
 
@@ -239,8 +243,10 @@ export class Game {
 
   constructor(public s: GameState) {
     this.st = computeStats(s);
-    const f = s.field;
-    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
+    // kaputte Spielstände (Seitenstollen waren endlos gewachsen): Ebene neu anlegen
+    const broken = s.field && (s.field.cols > 200 || s.field.rows > 200) ? s.field : null;
+    const f = broken ? null : s.field;
+    this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, broken?.layer ?? 0, broken?.depth0 ?? 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
     this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
@@ -284,12 +290,13 @@ export class Game {
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), ...this.expedition.chances() };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), ...this.expedition.chances() };
   }
 
   refreshStats() {
     this.st = computeStats(this.s);
-    if (this.field.appear >= 1 && (this.field.mainCols < this.st.fieldCols || this.field.rows < this.st.fieldRows)) {
+    // Mit Seitenstollen wächst nur die Tiefe (Reihen); breiter wird erst die nächste Ebene (sonst wuchsen die Stollen endlos)
+    if (this.field.appear >= 1 && ((!this.field.wing.wl && this.field.mainCols < this.st.fieldCols) || this.field.rows < this.st.fieldRows)) {
       this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
       this.dirty();
       this.ring(0, this.field.height / 2, '#ffffff', this.field.width / 2);
@@ -297,6 +304,7 @@ export class Game {
     this.layout();
     this.syncKrumel();
     for (const k of this.krumel) { k.hardLimit = Infinity; k.retryT = 0; k.stubborn = false; k.stuckN = 0; } // nach Upgrades nochmal probieren
+    this.blocks.sync();
     this.emit('stats');
   }
 
@@ -599,7 +607,7 @@ export class Game {
         if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
         if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
         const i = (ny - 1) * W + nx;
-        if (f.solid[i] || f.maxHp[f.anchor(i)] >= k.hardLimit) continue; // Fels oder schon gemerkt: zu hart
+        if (f.solid[i] || f.isLocked(i) || f.effHp(i) >= k.hardLimit) continue; // Fels, gesperrt oder schon gemerkt: zu hart
         found++;
         const ssx = -dx, ssy = -dy; // Seite des Blocks, an der der Krümel steht
         let sc = d + rnd() * 3 + (multi ? surfCost(rootOf(e)) : 0) + this.monsters.danger(nx, ny - 1);
@@ -848,7 +856,7 @@ export class Game {
     let best = -1, bestSc = Infinity;
     for (let n = 0; n < 10 && all.length; n++) {
       const i = all[Math.floor(rnd() * all.length)];
-      if (f.maxHp[f.anchor(i)] >= k.hardLimit) continue;
+      if (f.effHp(i) >= k.hardLimit || f.isLocked(i)) continue;
       const [cx, cy] = f.center(i);
       const sc = (f.exposed[i] ? 30 : 0) + Math.hypot(cx - k.x, cy - k.y) / BLOCK + rnd() * 12;
       if (sc < bestSc) { bestSc = sc; best = i; }
@@ -1174,7 +1182,7 @@ export class Game {
     if (!k.stubborn && this.tooHard(t, k)) {
       // zu hart: einmal draufhauen, rot aufleuchten, merken und etwas anderes suchen
       this.deny(t);
-      k.hardLimit = Math.min(k.hardLimit, f.maxHp[f.anchor(t)]);
+      if (!f.isLocked(t)) k.hardLimit = Math.min(k.hardLimit, f.effHp(t));
       k.lastCell = -1;
       if (this.st.rageMult > 1 && k.rage <= 0) { k.rage = 6; this.float(k.x, k.y - 12, 'GRRR!', FC.shout, 7); }
       this.retarget(k);
@@ -1252,7 +1260,7 @@ export class Game {
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
   private tooHard(i: number, k: Krumel) {
     const f = this.field;
-    return f.isAlive(i) && f.maxHp[f.anchor(i)] > this.power(k) * this.st.critMult * this.st.hardReach;
+    return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.power(k) * this.st.critMult * this.st.hardReach);
   }
   denyFx = new Map<number, number>();
   private denyMsgT = 0;
@@ -1372,7 +1380,7 @@ export class Game {
   private laterHits: [number, number][] = [];
   hit(i: number, dmg: number) {
     const f = this.field;
-    if (i < 0 || !f.isAlive(i) || !f.built(i) || f.solid[i]) return;
+    if (i < 0 || !f.isAlive(i) || !f.built(i) || f.solid[i] || f.isLocked(i)) return;
     if (this.hitDepth > 24) { if (this.laterHits.length < 5000) this.laterHits.push([i, dmg]); return; }
     this.hitDepth++;
     try { this.hitNow(i, dmg); } finally { this.hitDepth--; }
@@ -1407,6 +1415,7 @@ export class Game {
     value *= this.build.onBreak(i, x, y);
     // Zonen (Runde 3): Erzriss, Geröll, Basalt-Kruste, Zonen-Erz
     value *= this.zones.valueMult(i);
+    this.blocks.onBreak(special, x, y);
     if (special === 'rubble') { value *= RUBBLE_VALUE; if (rnd() < 0.4) this.float(x, y - 8, 'GERÖLL ×' + RUBBLE_VALUE, FC.mult, 7); }
     if (special === 'crust') { value *= CRUST_VALUE; this.float(x, y - 8, 'KRUSTE ×' + CRUST_VALUE, FC.mult, 7); this.sparkle(x, y, 4); }
     const zv = f.vein[f.anchor(i)];
@@ -1537,6 +1546,11 @@ export class Game {
     if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
   }
+
+  /** Nach-Ebenen-Prüfung, wenn sich ohne Abbau etwas ändert (z. B. Schlüssel verbraucht, Blöcke gesperrt). */
+  checkCleared() { if (this.field.alive === 0 && this.clearT < 0 && this.field.appear >= 1) this.fieldCleared(); }
+  /** Krümel vergessen, was ihnen zu hart war (neue Werkzeuge, Fieber). */
+  forgetHard() { for (const k of this.krumel) { k.hardLimit = Infinity; k.retryT = 0; k.stuckN = 0; } }
 
   private fieldCleared() {
     this.s.totals.layers++;
@@ -1793,6 +1807,7 @@ export class Game {
     const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
     const i = f.indexAt(x, y);
+    if (this.blocks.hint(i)) { this.userActed(); return true; }
     const msg = this.build.toggleMark(i);
     if (msg) this.float(x, y - 10, msg, '#ff9ad0', 6);
     if (i >= 0 && f.marks.includes(f.anchor(i))) this.s.totals.clicks++; // zählt gesetzte Markierungen
@@ -2080,6 +2095,7 @@ export class Game {
     this.zones.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
+    this.blocks.update(dt);
     this.zoo.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
@@ -2538,6 +2554,7 @@ export class Game {
       const fl = f.flash[i];
       const bx = fl > 0 ? x + Math.sin(t * 85 + i) * fl * 1.3 : x, by = fl > 0 ? y + Math.cos(t * 67 + i) * fl * 0.7 : y;
       if (sp === 'rubble' || sp === 'crust') ZoneFx.drawBlock(ctx, sp, i, bx, by);
+      else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
       else if (!sp && hasAnim('zone_ore', anim)) {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
         const za = sheets.zone_ore?.animations[anim];
