@@ -4,6 +4,7 @@
 // -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
 import { numHtml } from './coinart';
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
+import { backTint } from '../data/cosmetics';
 import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
 import {
@@ -638,7 +639,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     if (hasSheet('card_back')) {
       const cb = wrap.querySelector<HTMLElement>('.cardback')!;
       cb.classList.add('sprite');
-      cb.appendChild(spriteCanvas('card_back', 'back', u));
+      cb.appendChild(spriteCanvas('card_back', 'back', u, backTint(game.s.look, i) || undefined)); // Kartenrücken aus dem Gem-Laden
     }
     if (RANK[pl.def.rarity] >= 1 || pl.holo) wrap.classList.add('tease');
     wrap.appendChild(el);
