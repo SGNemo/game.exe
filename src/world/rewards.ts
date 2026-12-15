@@ -240,7 +240,7 @@ export class Rewards {
     this.burst(cx, cy, 'fx_levelup', 'burst', 3 / Math.max(0.5, g.zoom));
     g.shake = Math.max(g.shake, 5);
     for (const k of g.krumel) if (k.mode !== 'sleep' && rnd() < 0.6) k.party = 1.5 + rnd();
-    sfx('legendary', 1.1);
+    sfx('levelup');
     this.celebrate({ kind: 'level', lvl });
   }
 

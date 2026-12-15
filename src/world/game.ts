@@ -7,7 +7,7 @@ import { mergeSize, splitWeights, mergeColor } from '../data/merge';
 import { relicLevel, rollRelic } from '../data/treasure';
 import { Heroes } from './heroes';
 import { fmt } from '../format';
-import { setCloseness, sfx, wsfx } from '../sfx';
+import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
@@ -1407,10 +1407,10 @@ export class Game {
   private voiced = new Set<Krumel>();
   private voiceT = 0;
   private closeness = 0;
-  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn') {
+  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn', cell = -1) {
     if (!this.voiced.has(k)) return;
     const p = VOICE[k.kind];
-    if (ev === 'bite') { wsfx('dig', p * (0.9 + rnd() * 0.2)); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
+    if (ev === 'bite') { wsfx('dig', (0.6 + 0.4 * p) * (0.9 + rnd() * 0.2), cell >= 0 ? matOf(this.field.ore(cell), this.field.special[cell]) : undefined); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
     else if (ev === 'step') wsfx('pip', p * (0.9 + rnd() * 0.3));
     else wsfx('yawn', p);
   }
@@ -1485,10 +1485,12 @@ export class Game {
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
     if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#fff2c8', 7); }
     this.hitter = k;
+    // Runde 12: Abbau-Klang je Gestein (vor dem Treffer merken, danach kann der Block weg sein)
+    const anc = f.anchor(t);
     this.hit(t, dmg);
     this.hitter = null;
     this.aoe.onBite(t, dmg);
-    this.voice(k, 'bite');
+    this.voice(k, 'bite', anc);
     this.maybeTorch(k);
     const x0 = f.x(t), y0 = f.y(t);
     if (k.kind === 'saeger') {
@@ -1927,7 +1929,7 @@ export class Game {
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, f.depth(i) + (giga ? 2 : 1));
     this.debris(x, y, this.colorOf(i));
-    if (this.onScreen(x, y)) wsfx('break', 0.7 + rnd() * 0.6);
+    if (this.onScreen(x, y)) wsfx('break', 0.85 + rnd() * 0.3, matOf(f.ore(i), special));
     if (giga) {
       for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
       this.boom(x, y, 34, 1.3);
@@ -2219,6 +2221,8 @@ export class Game {
               b.hits++;
               p.lit = 1;
               p.hue = this.px.trailColor(b, this.time);
+              // Runde 12: leises Glöckchen je Nagel (Ton aus der Lage, Pentatonik)
+              if (!this.headless && this.onScreen(p.x, p.y)) sfx('peg', Math.round(p.x / 9) + Math.round(p.y / 9) * 2);
               if (b.kind === 'komet') this.px.fun.kometHit(b, p);
               this.pegLevelHit(b, p);
               if (p.type === 1 && b.goldHits < 3) {

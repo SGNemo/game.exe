@@ -6,7 +6,7 @@ import { coinSplit, oreTxt } from '../coins';
 import { nextTierLevel, roman, shopLevel, tierIndex } from '../data/shop';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { sfx } from '../sfx';
-import { sparks, tag } from './juice';
+import { bump, sparks, spent, tag } from './juice';
 import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
@@ -152,7 +152,7 @@ export class UpgradePanel {
       dot.className = 'dot';
       b.appendChild(dot);
       if (t.id === 'auto') b.classList.add('tab-auto');
-      b.addEventListener('click', () => this.setTab(t.id));
+      b.addEventListener('click', () => { if (t.id !== this.tab) sfx('tab'); this.setTab(t.id); });
       bar.appendChild(b);
       this.tabEls.set(t.id, b);
     }
@@ -259,7 +259,7 @@ export class UpgradePanel {
     if (bld) this.sel[tab] = 'b:' + bld;
     this.tab = tab;
     this.rebuild(true);
-    if (!same) this.root.scrollTop = 0;
+    if (!same) { this.root.scrollTop = 0; bump(this.root, 'tabin'); }
     if (flash) { const el = document.getElementById('side'); el?.classList.remove('placeflash'); void el?.offsetWidth; el?.classList.add('placeflash'); }
   }
 
@@ -279,6 +279,7 @@ export class UpgradePanel {
     this.tab = t;
     this.rebuild(true);
     this.root.scrollTop = 0;
+    bump(this.root, 'tabin'); // Runde 12: Inhalt gleitet weich herein statt hart zu wechseln
   }
 
   private visibleDefs() {
@@ -509,14 +510,14 @@ export class UpgradePanel {
     if (def.autoOf && lvl > 0) {
       if (s.autoOff[def.autoOf]) delete s.autoOff[def.autoOf]; else s.autoOff[def.autoOf] = 1;
       this.game.refreshStats();
-      sfx('coin', s.autoOff[def.autoOf] ? 0.6 : 1.1);
+      sfx('toggle', s.autoOff[def.autoOf] ? 0.6 : 1.1);
       this.update();
       return;
     }
     const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
     if (n === 0 || cost > s.ore) return;
     // Runde 12b: Gebäude bauen braucht Material aus dem Untergrund
-    if (!hasMats(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), 'Material fehlt', '#ff8a8a'); sfx('coin', 0.4); return; }
+    if (!hasMats(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), 'Material fehlt', '#ff8a8a'); if (row) bump(row.el, 'denied'); sfx('deny'); return; }
     payMats(s, def.id);
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
@@ -529,8 +530,11 @@ export class UpgradePanel {
       const full = lvl + n >= hardMax(s, def);
       sparks(row.el, full ? 26 : 6 + 2 * Math.min(5, n), full ? ['#ffd04d', '#fff3a8', '#ffffff', '#ff9a4a'] : undefined);
       if (full) tag(row.el.querySelector('.ct'), 'MAX!', '#ffd04d');
-      sfx('coin', full ? 1.3 : 0.8);
+      // Runde 12: Zeile leuchtet einmal weich auf, Erz-Zähler zeigt, dass etwas abgezogen wurde
+      bump(row.el, full ? 'boughtmax' : 'bought');
+      sfx(full ? 'buymax' : 'buy');
     }
+    spent(cost);
     this.update();
   }
 
