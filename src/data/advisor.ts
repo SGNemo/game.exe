@@ -2,6 +2,7 @@
 // und vom Hinweis „Warum geht's nicht weiter?“. Rechnet nur mit Zahlen (computeStats), kein Bildschirm.
 import type { GameState } from '../state';
 import { computeStats, type Stats } from '../stats';
+import { hasMats } from './buildmats';
 import { capOf, costMult, hardMax, isVisible, levelCost, memOf, UPGRADES, type UpgradeDef } from './upgrades';
 
 /** Wie stark ist der Schwarm gerade? Schaden pro Sekunde. */
@@ -21,6 +22,7 @@ export function nextCost(s: GameState, u: UpgradeDef): number {
   if (!isVisible(s, u)) return Infinity;
   const lvl = s.upgrades[u.id] || 0;
   if (lvl >= hardMax(s, u)) return Infinity;
+  if (!hasMats(s, u.id)) return Infinity; // Runde 12: Gebäude brauchen Baumaterial
   return levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
 }
 

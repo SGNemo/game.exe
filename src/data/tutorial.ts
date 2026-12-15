@@ -1,0 +1,148 @@
+// Start-Tutorial und Erklär-Tipps (Wunsch der Person 2026-12-15: "Neue Dinge werden nicht erklärt").
+// - Beim allerersten Start: ein paar kurze Schritte mit Pfeil (Krümel holen, markieren, Kugeln einwerfen, Ziel).
+// - Danach: bei jeder Freischaltung und jeder neuen Hürde (gesperrte Blöcke, Kernbruch ...) EIN kurzer Tipp
+//   mit Pfeil auf das Neue. Gesehene Tipps merkt sich der Spielstand (s.tips), sie lassen sich im
+//   Nachschlagen-Bereich (Knopf „?“) jederzeit wieder zeigen. Abschaltbar in den Einstellungen.
+// Rein (ohne DOM), damit es testbar ist. Anzeige: ui/tutorial.ts.
+import type { GameState } from '../state';
+import { canKernbruch } from './progress';
+import { isUnlocked, UNLOCKS } from './unlocks';
+
+/**
+ * Wohin der Pfeil zeigt. Der erste sichtbare Kandidat gewinnt. Vor allen Kandidaten wird
+ * `[data-tip="<tip-id>"]` gesucht: so kann jedes Menü (auch künftige Gebäude-Menüs) selbst sagen,
+ * wo ein Tipp hinzeigen soll, ohne diese Datei anzufassen.
+ * - CSS-Selektor, z. B. '#btn-packs'
+ * - 'up:<upgrade-id>'  -> die Upgrade-Zeile in der Leiste
+ * - 'tab:<reiter-id>'  -> der Reiter in der Upgrade-Leiste
+ * - 'world:field' | 'world:board' | 'world:village' -> Bereich der Spielwelt
+ */
+export type TipTarget = string;
+export type TipKind = 'start' | 'neu' | 'huerde';
+
+export interface TipDef {
+  id: string;
+  kind: TipKind;
+  title: string;
+  /** kurz! (Wunsch der Person) */
+  text: string;
+  /** Wo findet man es? Für das Nachschlagen. */
+  where: string;
+  targets: TipTarget[];
+  /** Tipp ist dran, sobald das gilt (Start-Schritte: der Reihe nach). */
+  when: (s: GameState) => boolean;
+  /** Start-Schritt ist erledigt, sobald das gilt (sonst mit „Weiter“). */
+  done?: (s: GameState) => boolean;
+}
+
+const lv = (s: GameState, id: string) => s.upgrades?.[id] || 0;
+const seen = (s: GameState, k: string) => !!s.seenBlocks?.[k];
+const un = (id: string) => (s: GameState) => isUnlocked(s, id);
+
+/** Start-Tutorial: nur bei einem neuen Spiel, der Reihe nach. */
+export const START_TIPS: TipDef[] = [
+  { id: 'start_kruemel', kind: 'start', title: 'Willkommen!', text: 'Hol dir deinen ersten Krümel. Er gräbt ganz von allein.',
+    where: 'Upgrade-Leiste, Reiter Arbeiter (oder Klick auf die Statue)', targets: ['up:more', 'tab:krumel'], when: () => true, done: s => lv(s, 'more') >= 1 },
+  { id: 'start_feld', kind: 'start', title: 'Das Feld', text: 'Jeder Block wird zu einer Kugel. Klick in das Feld: dort graben die Krümel zuerst.',
+    where: 'Mitte: das Block-Feld', targets: ['world:field'], when: () => true, done: s => (s.totals.clicks || 0) >= 1 },
+  { id: 'start_drop', kind: 'start', title: 'Kugeln', text: 'Kugeln sammeln sich hier. Wirf sie ins Nagelbrett, sie werden zu Erz.',
+    where: 'Knopf „Kugeln einwerfen“', targets: ['#drop'], when: () => true, done: s => (s.totals.balls || 0) >= 1 },
+  { id: 'start_ziel', kind: 'start', title: 'Dein Ziel', text: 'Hier steht immer der nächste Schritt. Sonst läuft alles von selbst.',
+    where: 'Ziel-Leiste oben', targets: ['#goal'], when: () => true },
+];
+
+/** Tipp zu einer Freischaltung (id = Freischalt-id, damit Menüs data-tip="<id>" setzen können). */
+const neu = (id: string, text: string, where: string, targets: TipTarget[]): TipDef => {
+  const u = UNLOCKS.find(x => x.id === id);
+  return { id, kind: 'neu', title: 'Neu: ' + (u?.name ?? id), text, where, targets, when: un(id) };
+};
+
+export const UNLOCK_TIPS: TipDef[] = [
+  neu('brett', 'Längeres Brett und bessere Fächer = mehr Erz pro Kugel.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board']),
+  neu('feld', 'Mehr Erzadern und reichere Blöcke.', 'Upgrade-Leiste, Reiter Feld', ['tab:feld']),
+  neu('dorf', 'Häuser lassen müde Krümel ausschlafen. Danach arbeiten sie länger.', 'Upgrade-Leiste, Reiter Dorf', ['tab:village', 'tab:bldg', 'world:village']),
+  { id: 'orte', kind: 'neu', title: 'Gebäude anklicken', text: 'Klick auf ein Gebäude oder die Statue: dort sind seine Upgrades.',
+    where: 'Im Dorf, oder Reiter Gebäude', targets: ['world:village', 'tab:bldg'], when: un('dorf') },
+  neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste, Reiter Bauen', ['tab:bau']),
+  neu('packs', 'Packs bringen Karten. Klick zum Öffnen!', 'Knopf „Packs“ oben', ['#btn-packs']),
+  neu('monster', 'Monster stören die Krümel. Jäger-Krümel helfen.', 'Upgrade-Leiste, Reiter Kampf', ['tab:kampf', 'world:field']),
+  neu('schaetze', 'Fundstücke aus tiefen Blöcken. Jedes gibt einen Dauer-Bonus.', 'Knopf „Schätze“ oben', ['#btn-treasure']),
+  neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld']),
+  neu('shiny', 'Selten glitzert ein Shiny-Krümel. Er ist viel stärker.', 'Im Feld', ['world:field']),
+  neu('album', 'Zonen-Erz gibt Sticker. Volle Seite = Bonus.', 'Knopf „Album“', ['#btn-album']),
+  neu('fusion', '3 gleiche Karten werden 1 Shiny-Karte.', 'Packs, dann „Karten“', ['#btn-packs']),
+  neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
+  neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
+  neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board']),
+  neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Reiter Bauen', ['#expmap', 'tab:bau']),
+  neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel']),
+  neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg']),
+  neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra']),
+  neu('daily', 'Jeden Tag 3 kleine Aufgaben mit Belohnung.', 'Knopf „Aufgaben“', ['#btn-daily']),
+  neu('chal', 'Freiwillige Regel für einen Lauf. Lohn: Splitter und Gems.', 'Knopf „Kern“', ['#btn-kern']),
+  neu('doppelt', 'Gewinn verdoppeln oder alles verlieren. Nichts tun = behalten.', 'Erscheint nach Gewinnen', []),
+  neu('ruhm', 'Besondere Krümel bekommen einen Platz in der Halle.', 'Im Dorf', ['world:village']),
+  neu('meister', 'Lange Ziele über viele Läufe. Jedes Siegel bringt Splitter.', 'Knopf „Kern“', ['#btn-kern']),
+  neu('tiefkern', 'Neue Stufe im Kern-Baum.', 'Knopf „Kern“', ['#btn-kern']),
+];
+
+/** Neue Hürden: etwas hält auf, der Tipp sagt in einem Satz, was hilft. */
+export const HURDLE_TIPS: TipDef[] = [
+  { id: 'h_zaeh', kind: 'huerde', title: 'Zäher Brocken', text: 'Braucht lange. Die Krümel bleiben dran, warte einfach.',
+    where: 'Im Feld', targets: ['world:field'], when: s => seen(s, 'zaeh') },
+  { id: 'h_eisen', kind: 'huerde', title: 'Eisenfels', text: 'Gesperrt! Erst mit „Stahlspitzen“ knacken die Krümel ihn.',
+    where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_eisen', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'eisen') },
+  { id: 'h_panzer', kind: 'huerde', title: 'Kristallpanzer', text: 'Gesperrt! Braucht den „Diamantbohrer“.',
+    where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_panzer', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'panzer') },
+  { id: 'h_glut', kind: 'huerde', title: 'Glutkern', text: 'Gesperrt! Braucht ein Werkzeug aus dem Reiter Feld.',
+    where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_glut', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'glut') },
+  { id: 'h_tresor', kind: 'huerde', title: 'Tresor', text: 'Braucht einen Schlüssel. Den gibt der Glücksautomat.',
+    where: 'Reiter Plinko, Glücksspiel', targets: ['tab:board', 'world:board'], when: s => seen(s, 'tresor') },
+  { id: 'h_kern', kind: 'huerde', title: 'Kernbruch!', text: 'Du kannst neu starten: stärker und mit Kernsplittern. Karten und Funde bleiben.',
+    where: 'Knopf „Kern“ oben', targets: ['#btn-kern'], when: s => (s.kern?.count || 0) > 0 || canKernbruch(s) },
+  { id: 'h_auto', kind: 'huerde', title: 'Automatik', text: 'Automatiken kaufen und arbeiten für dich. Schalter 0/1 = an/aus.',
+    where: 'Upgrade-Leiste, Reiter Auto', targets: ['tab:auto'], when: s => (s.kern?.count || 0) > 0 },
+];
+
+export const ALL_TIPS: TipDef[] = [...START_TIPS, ...UNLOCK_TIPS, ...HURDLE_TIPS];
+export const TIP_BY_ID: Record<string, TipDef> = Object.fromEntries(ALL_TIPS.map(t => [t.id, t]));
+
+/** Gesehen? (s.tips: id -> 1) */
+export const tipSeen = (s: GameState, id: string) => !!s.tips?.[id];
+export const startDone = (s: GameState) => !!s.tips?.start_done;
+
+/** Welcher Tipp ist jetzt dran? Start-Schritte zuerst (der Reihe nach), dann der erste neue Tipp. */
+export function nextTip(s: GameState): TipDef | null {
+  if (!s.tips) return null;
+  if (!startDone(s)) {
+    for (const t of START_TIPS) {
+      if (tipSeen(s, t.id)) continue;
+      if (t.done?.(s)) { s.tips[t.id] = 1; continue; } // schon erledigt (z. B. vorher selbst geklickt)
+      return t;
+    }
+    s.tips.start_done = 1;
+  }
+  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS]) if (!tipSeen(s, t.id) && t.when(s)) return t;
+  return null;
+}
+
+/** Tipps, die man im Nachschlagen sehen darf (schon freigeschaltet bzw. schon gesehen). */
+export function lexiconTips(s: GameState): TipDef[] {
+  return ALL_TIPS.filter(t => tipSeen(s, t.id) || t.kind === 'start' || t.when(s));
+}
+
+/**
+ * Laden: alter Spielstand ohne s.tips = kein Start-Tutorial und alles, was schon gilt, als gesehen
+ * (sonst käme eine Tipp-Flut). Danach nur noch Tipps für Neues.
+ */
+export function readTips(data: unknown, s: GameState): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (data && typeof data === 'object') {
+    for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (Number(v) > 0) out[k] = 1;
+    return out;
+  }
+  out.start_done = 1;
+  for (const t of START_TIPS) out[t.id] = 1;
+  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS]) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
+  return out;
+}

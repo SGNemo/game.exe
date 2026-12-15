@@ -287,6 +287,14 @@ Nur Optik; die alten Fassungen bleiben als Rückfall. Laub der Bäume nur in `le
 | friedhof_bg | 80×44 | idle: Hintergrund des Friedhofs (Weide, Mauer, Zaun, Torbogen, Gruft, Rabe), gezeichnet bei y = -22 |
 | zoo_bg | 136×48 | idle: Hintergrund des Tiergartens (Stall, Zaun, Torbogen ohne Schrift, Hundehütte, Vogelhaus, Baum, Pumpe), gezeichnet bei y = -24 |
 | env_spot | 32×48 | woodpile, garden_patch, notice_board, notice_board_fest, maypole, signpost – gezeichnet bei y = -24 (Scheite und Maibaum-Bänder macht der Code) |
+
+## Runde 12: große Funktionsgebäude (`tools/sprites_grand.py`, Vorschau: `python3 tools/sprites_grand.py` -> /tmp/env_grand.png)
+
+Gleiche Sprache für alle Gebäude mit Upgrades: Steinsockel mit Goldkante, Wimpel in der Schildfarbe, leuchtendes Wappen. Das Spiel nimmt das Sheet vor `env_detail` (`grand()` in `world/village.ts`, 62 px breit, y = -28).
+
+| Sheet | Frame | Inhalt |
+|---|---|---|
+| env_grand | 64×56 | campfire, tavern, well, bakery, smithy, stall, storehouse, belltower (+ belltower_ring), library, windmill (Flügel drehen), bank, cardshop, observatory, greenhouse (+ greenhouse_bloom), wishwell, townhall – je 4 Bilder |
 ## Runde 11 Grafik „Nur Optik“ (`tools/sprites_round16.py`)
 
 | Sheet | Frame | Inhalt |

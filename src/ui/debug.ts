@@ -1,6 +1,7 @@
 // Test-Werkzeug (nur lokal bzw. mit ?debug in der Adresse, Taste F9): Zeitraffer und Sprung zu einer Spielphase.
 // Spielt im Zeitraffer optional wie der Bot „klug“ (bestes Upgrade pro Erz, Packs öffnen, Kernbruch).
 // Zahlen und Spiel-Logik bleiben unverändert: es werden nur mehr bzw. gröbere Schritte von game.update gerechnet.
+import { payMats } from '../data/buildmats';
 import { rankUpgrades, nextCost, totalScore } from '../data/advisor';
 import { UPGRADE_BY_ID } from '../data/upgrades';
 import { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } from '../data/unlocks';
@@ -32,6 +33,7 @@ export function autoPlay(g: Game) {
     if (!pick) break;
     const u = UPGRADE_BY_ID[pick.u.id], c = nextCost(s, u);
     if (!isFinite(c) || c > s.ore) break;
+    payMats(s, u.id);
     s.ore -= c;
     s.upgrades[u.id] = (s.upgrades[u.id] || 0) + 1;
     g.refreshStats();
