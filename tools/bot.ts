@@ -285,7 +285,13 @@ function checkNumbers() {
   for (let i = 0; i < hp.length; i += 7) if (Number.isNaN(hp[i])) { bug('Block-HP ist NaN'); break; }
 }
 
+let seenCollapses = 0;
 function trackStall() {
+  if (g.collapses > seenCollapses) { // Sicherheitsnetz griff: Hinweis auf einen Feld-Hänger
+    seenCollapses = g.collapses;
+    const msg = `Sicherheitsnetz: letzte Blöcke eingestürzt bei ${s.run.maxDepth} m (Ebene ${g.field.layer + 1})`;
+    res.bugs.push(msg); log(`!!! ${msg}`);
+  }
   const min = g.stallT / 60;
   res.maxStallMin = Math.max(res.maxStallMin, min);
   if (min >= STUCK_MIN && !stuckOpen) {
@@ -294,7 +300,7 @@ function trackStall() {
     const r = rankUpgrades(s, totalScore).find(a => a.gain > 0);
     const st: Stuck = { at: Math.round(t), min: Math.round(min), depth: s.run.maxDepth, layer: g.field.layer, hardShare: +g.hardShare().toFixed(2), ore: s.ore, rate: s.oreRate, hint: h?.text ?? '-', best: r ? `${r.u.id} (${fmt(r.cost)})` : '-' };
     res.stucks.push(st);
-    if (process.env.SAVESTALL && (st.hardShare < 0.5 || process.env.SAVEHARD)) { g.saveField(); writeFileSync(process.env.SAVESTALL, serialize(s)); }
+    if (process.env.SAVESTALL && (st.hardShare < 0.5 || process.env.SAVEHARD)) { g.saveField(); writeFileSync(process.env.SAVESTALL.replace("%", `${STRAT}${arg("seed", "1")}`), serialize(s)); }
     log(`!!! STILLSTAND seit ${st.min} min bei ${st.depth} m (Ebene ${st.layer + 1}), zu hart ${Math.round(st.hardShare * 100)} %, Erz ${fmt(st.ore)}, Rate ${fmt(st.rate)}/s, bestes ${st.best}`);
     log(`    Tipp im Spiel: ${st.hint}`);
   }

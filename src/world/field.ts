@@ -421,6 +421,16 @@ export class Field {
     return n;
   }
 
+  /** Sicherheitsnetz: die letzten zählenden Blöcke werden zu Fels (die Ebene gilt dann als geschafft). */
+  collapseRest(): number {
+    let n = 0;
+    for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i] && this.counts(i)) {
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.maxHp[i] = Infinity; n++;
+    }
+    if (n) { this.refreshExposed(); this.countAlive(); }
+    return n;
+  }
+
   countAlive() {
     let n = 0;
     for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i] && this.counts(i)) n++;

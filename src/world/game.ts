@@ -47,6 +47,8 @@ import { Monsters } from './monsters';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Rewards, STALL_XP_AFTER } from './rewards';
+/** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
+export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
 
@@ -270,6 +272,9 @@ export class Game {
   springT = 0;
   /** Sekunden ohne neuen Tiefenrekord in diesem Lauf (für Kugel-Quelle und „Warum geht's nicht weiter?“) */
   stallT = 0;
+  private stallCheckT = 0;
+  /** wie oft das Sicherheitsnetz die letzten Blöcke einstürzen ließ (für den Bot) */
+  collapses = 0;
   /** Sekunden seit dem letzten abgebauten Block */
   sinceBreak = 0;
   private stallDepth = -1;
@@ -2090,6 +2095,21 @@ export class Game {
     else this.stallT += dt;
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
+    // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
+    // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
+    if (this.stallT > 1800) {
+      this.stallCheckT += dt;
+      if (this.stallCheckT >= 60) {
+        this.stallCheckT -= 60;
+        const f = this.field;
+        f.sealUnreachable();
+        if (this.stallT > COLLAPSE_AFTER && f.alive > 0 && f.alive <= Math.max(COLLAPSE_MAX, Math.floor(f.cols * f.rows * 0.01)) && f.collapseRest() > 0) {
+          this.collapses++;
+          this.banner = { text: 'Die letzten Brocken stürzen ein!', sub: 'Weiter geht es in die Tiefe.', life: 3, color: '#ffd27a' };
+          this.checkCleared();
+        }
+      }
+    } else this.stallCheckT = 0;
   }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {
