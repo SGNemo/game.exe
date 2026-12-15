@@ -326,7 +326,7 @@ function track() {
     }
   }
 }
-const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · Gems ${s.gems}/${s.gemsTotal} (${Object.keys(s.ach).length} Erf.) · ${(completion(s) * 100).toFixed(1)} %`;
+const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Holz ${fmt(s.mats.holz || 0)} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · Gems ${s.gems}/${s.gemsTotal} (${Object.keys(s.ach).length} Erf.) · ${(completion(s) * 100).toFixed(1)} %`;
 
 // ---------- Klumpen-Messung (CLUMP=1): wie dicht arbeiten die Krümel beieinander? ----------
 const CLUMP = !!process.env.CLUMP;

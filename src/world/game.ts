@@ -44,6 +44,7 @@ import { Aoe } from './aoe';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
+import { EXP_START_WOOD } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
@@ -2520,6 +2521,8 @@ export class Game {
       for (const u of checkUnlocks(this.s)) {
         // Runde 8: der allererste Krümel bekommt mit der Ruhmeshalle seinen Ehrenplatz
         if (u.id === 'ruhm' && (this.s.crew.normal?.length || 0) > 0) addFame(this.s, 'normal', 0, 'erster');
+        // Hängebrücken brauchen Holz: zum Start der Expedition ein Grundstock
+        if (u.id === 'expedition') this.s.mats.holz = Math.max(this.s.mats.holz || 0, EXP_START_WOOD);
         this.unlockQueue.push(u);
         this.emit('unlock', u.id);
       }

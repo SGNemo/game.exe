@@ -40,6 +40,13 @@ export class Expedition {
 
   constructor(private g: Game) { this.plus = new ExpeditionPlus(g); }
 
+  /** Holz, das eine wartende Hängebrücke braucht: Leitern, Brücken und Fallen lassen so viel liegen. */
+  woodReserve(): number {
+    let r = 0;
+    for (const n of this.need) if (n) r = Math.max(r, n.holz);
+    return r;
+  }
+
   private sync() {
     const f = this.g.field;
     if (this.field === f) return;
