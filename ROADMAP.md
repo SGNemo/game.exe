@@ -58,7 +58,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 ## Später (Ideen, noch nicht eingeplant)
 
 - Erfolge & Gems: Skin-Sprites auch für die anderen Krümel-Arten (bisher nur der normale Krümel), Gem-Sprite, Plinko-Kugel-Skins, Pack-Designs, Konfetti-Farben, Erfolge für Expedition/Tiergarten, tägliche Mini-Aufgaben mit Gems, Erfolgs-Vitrine im Dorf
-- Tiergarten: Futter aus dem Untergrund (Pilze, Beeren) für mehr Freundschaft; Tier-Babys bei hoher Freundschaft; Tiere helfen mit (Maus sammelt Kugeln, Kauz findet Schätze, Otter bringt Holz); goldene Käfige mit Monster-Schlüssel (Jäger); Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude; saisonale/seltene Shiny-Tiere; Tier des Tages mit Extra-Bonus
+- Tiergarten: Gehege-Ausbau (Teich, Kletterbaum, Höhle) als Dorf-Gebäude mit Platz für mehr Tiere; Tier des Tages mit Extra-Bonus; saisonale Tiere; Babys wachsen nach einer Weile zu Großen heran; Lieblingsfutter je Art (doppelte Freundschaft); Helfer für die übrigen Tiere (Fuchs leuchtet dunkle Gänge aus, Frosch fängt Fledermäuse, Motte lockt XP-Kugeln an); Shiny-Vitrine; Tier-Fotoalbum
 - Reset/Freischalten: Vorschau „Als Nächstes freigeschaltet“ in der Ziel-Leiste; Automatik-Stufen (schneller kaufen, Budget-Regler); Erinnerung auch für Dorf-Baupläne und Holz; Kernbruch-Rückblick (Statistik des letzten Laufs mit Rekorden); Lauf-Herausforderungen (z. B. ohne Klicken) mit Bonus-Kernsplittern
 
 - Worker: Teamwork-Boni, Karten-Fusion 3 gleiche → Shiny
@@ -67,11 +67,13 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Ideen dazu (Plinko-Look): Kugel-Speicher als sichtbarer Glas-Tank über dem Trichter (füllt sich mit bunten Kugeln), großer Treffer (×10-Fach und mehr) mit Lichtwelle über den ganzen Rahmen, Rahmen-Stile im Gem-Laden (Holz, Gold, Neon), Fächer-Zähler „Treffer in Folge“ mit kleiner Flamme, Nägel wackeln beim Treffer kurz, Spezial-Kugeln mit eigenem Schweif-Muster (Regenbogen-Band, Funken bei Bombe)
 - Packs/Grafik: Sammelalbum mit Holo-Zähler, animierte Kartenbilder, Wetter
 - Welt: Parallax-Höhlenebenen, Boni je Zone
-- Monster: Boss-Monster je Zone (selten, große Beute), Monster-Nester in Höhlen, Fallen bauen (Holz + Glibber), Monster-Karten/Sammelalbum, Friedhof-Geister, die nachts spuken und helfen
+- Monster: Monster-Sammelalbum (gesehene Arten und Bosse mit Trophäen im Dorf), Friedhof-Geister, die nachts spuken und helfen, Boss-Angriffe mit kleinen Mustern (Stampfen, Schleim-Pfützen, die nur bremsen), Fallen-Arten (Netz, Wippe, Glibber-Kanone), Nest-Eier ausbrüten zu zahmen Monstern
 - Expedition: Basislager-Plattform (Krümel schlafen unten statt im Dorf), Seilbahn zwischen den Stollen, besondere Expeditions-Ziele (Ruinen, Kristallhöhle, alter Bohrturm) mit eigener Karte, Tiefen-Scanner für Ultra-Punkte, Wasser/Gas-Taschen, die man erst sichern muss
 - Desktop-Build (Tauri oder Electron, gleicher Code)
 
 ## Erledigt
+
+- Runde 6, Monster und Tiergarten (v0.6.0): seltener Boss je Monster-Art (`BOSS_*` in `data/monsters.ts`, doppelt groß mit Krone, erschreckt nur; Beute: Glibber, Erz, Pack, Tresor-Schlüssel, Tierfutter, ab 70 m goldener Käfig), Monster-Nester auf Höhlenböden (`Monsters.nests`, wachen bei Krümeln auf, brüten 4–6 Monster, Jäger/Klick zerstören), Klebefallen aus Holz + Glibber (Upgrades `fallenbau`, `klebglibber`, `trophaee`). Tiergarten: Futter (`s.zoo.food`, Fund beim Graben, Bäume = Beeren), Füttern an der Krippe, Freundschafts-Punkte `friendPoints` (Tiere + Babys + Shiny ×3 + Fütterungen/8), Tierbabys ab Freundschaft 3, Shiny-Tiere (1/25, golden), Helfer-Tiere `HELPERS` (Maus Kugeln, Kauz Schätze/Splitter, Otter Holz, Maulwurf buddelt, Igel pikst Monster), 4 neue Tiere (Maulwurf, Lichtmotte, Moos-Schildkröte, Kristall-Luchs), Upgrades `futtersuche`, `kinderstube`, `tierhelfer`, neue Erfolge
 
 - Runde 5, UI aufräumen (v0.5.0): 7 kleinere Upgrade-Reiter (erscheinen erst, wenn sie etwas zeigen), kompaktere Zeilen, keine WIP-Liste; rechts oben eine Knopfreihe, Zoom/Markieren rechts unten; Meldungen warten, solange ein Pack offen ist; Karten auf 1280×720 größer; Effekte leiser als Musik mit eigenen Reglern; Kamera freier (mehr Himmel, weiter rauszoomen, freier Rand); Changelog-System „Was ist neu“ (`changelog/<version>/<thema>.md`)
 - Ideen dazu (UI): Upgrade-Leiste per Ziehen am Rand verbreitern; Tooltips statt langer Wirkungs-Texte (noch kompakter); Kauf mit kleinen Partikeln; Klick auf Status-Zahl springt zu so einem Krümel; Ziel-Leiste und Krümel-Status in den Zahlen-Kasten links oben einklappen; Meldungs-Verlauf (letzte 20 Meldungen zum Nachlesen); Changelog-Fenster mit kleinen Bildern/GIFs; Lautstärke je Sound-Art (Packs, Plinko, Krümel)

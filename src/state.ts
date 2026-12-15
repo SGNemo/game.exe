@@ -61,8 +61,8 @@ export interface GameState {
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
 
-export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number }
-export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0 });
+export interface MonsterLog { seen: number; kills: number; deaths: number; revived: number; bosses: number; nests: number; trapped: number }
+export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0 });
 
 export function newState(): GameState {
   return {

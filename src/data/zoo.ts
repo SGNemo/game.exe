@@ -41,6 +41,11 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'kroete', name: 'Kristallkröte', from: 104, rarity: 'rare', bonus: 'dmg', per: 0.03, col: ['#7ae8ff', '#3a8ab0', '#ffffff'], shape: 'shell', desc: 'trägt einen kleinen Kristall auf dem Rücken' },
   { id: 'panda', name: 'Pandabärchen', from: 116, rarity: 'epic', bonus: 'ore', per: 0.05, col: ['#f4f0ff', '#2a2438', '#9aff9a'], shape: 'big', desc: 'purzelt gern den Hügel runter' },
   { id: 'axolotl', name: 'Obsidian-Axolotl', from: 124, rarity: 'epic', bonus: 'xp', per: 0.06, col: ['#ff9ad0', '#b0508a', '#c89aff'], shape: 'long', desc: 'lächelt immer, egal was passiert' },
+  // Runde 6: weitere Tiere
+  { id: 'maulwurf', name: 'Tunnel-Maulwurf', from: 80, rarity: 'common', bonus: 'speed', per: 0.02, col: ['#5a5060', '#2e2836', '#ff9ab0'], shape: 'round', desc: 'gräbt im Tiergarten kleine Hügel und hilft unten mit' },
+  { id: 'motte', name: 'Lichtmotte', from: 90, rarity: 'rare', bonus: 'xp', per: 0.04, col: ['#f0e8d0', '#b0a080', '#ffe36a'], shape: 'bird', desc: 'flattert immer zur hellsten Laterne' },
+  { id: 'schildkroete', name: 'Moos-Schildkröte', from: 110, rarity: 'rare', bonus: 'ore', per: 0.03, col: ['#6ab05a', '#3a6a3a', '#e0a0ff'], shape: 'shell', desc: 'auf ihrem Panzer wächst ein kleiner Pilz' },
+  { id: 'luchs', name: 'Kristall-Luchs', from: 132, rarity: 'epic', bonus: 'dmg', per: 0.05, col: ['#b0c8ff', '#6a6ab0', '#7ae8ff'], shape: 'long', desc: 'seine Pinselohren glitzern wie Kristall' },
   { id: 'drache', name: 'Glutdrachen-Baby', from: 145, rarity: 'legendary', bonus: 'dmg', per: 0.08, col: ['#ff7a4a', '#9a2a1a', '#ffe36a'], shape: 'big', desc: 'niest kleine Funken' },
   { id: 'fohlen', name: 'Sternenfohlen', from: 160, rarity: 'legendary', bonus: 'shard', per: 0.1, col: ['#e0d8ff', '#8a7ac8', '#ffd166'], shape: 'big', desc: 'hinterlässt Sternenstaub, wo es trabt' },
 ];
@@ -68,8 +73,21 @@ export interface ZooState {
   pets: number;
   /** Käfige, die schon offen im Feld standen, als das Spiel geschlossen wurde: werden beim Laden befreit */
   pending: string[];
+  /** Runde 6: Tierfutter (Beeren, Pilze, Moos aus dem Untergrund), Fütterungen je Art, Tierbabys je Art, Shiny-Tiere je Art */
+  food: number;
+  fed: Record<string, number>;
+  babies: Record<string, number>;
+  shiny: Record<string, number>;
+  /** wie oft Tiere mitgeholfen haben */
+  helped: number;
 }
-export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [] });
+export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0 });
+
+function readCounts(o: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (ANIMAL_BY_ID[k] && Number(v) > 0) out[k] = Math.floor(Number(v));
+  return out;
+}
 
 export function readZoo(data: unknown): ZooState {
   const z = (data && typeof data === 'object' ? data : {}) as Partial<ZooState>;
@@ -80,7 +98,53 @@ export function readZoo(data: unknown): ZooState {
     freed: Number(z.freed) || 0,
     pets: Number(z.pets) || 0,
     pending: Array.isArray(z.pending) ? z.pending.filter(id => typeof id === 'string' && ANIMAL_BY_ID[id]) : [],
+    food: Math.max(0, Math.floor(Number(z.food) || 0)),
+    fed: readCounts(z.fed),
+    babies: readCounts(z.babies),
+    shiny: readCounts(z.shiny),
+    helped: Number(z.helped) || 0,
   };
+}
+
+// ---------------- Runde 6: Futter, Babys, Shiny ----------------
+/** So oft füttern gibt einen Freundschafts-Punkt (wie ein weiteres befreites Tier). */
+export const FEED_PER = 8;
+/** Ein Shiny-Tier zählt so viel wie so viele normale. */
+export const SHINY_POINTS = 3;
+/** Chance auf ein Shiny-Tier je befreitem Tier (und je Baby). */
+export const SHINY_CHANCE = 1 / 25;
+/** Tierbabys: ab dieser Freundschafts-Stufe, höchstens so viele je Art; Chance je Fütterung. */
+export const BABY_LEVEL = 3;
+export const BABY_MAX = 3;
+export const babyChance = (l: number) => 0.05 + 0.025 * l;
+/** Futter-Fund: Chance je abgebautem Block (Bäume geben immer Beeren). */
+export const foodChance = (l: number) => 0.004 * (1 + 0.35 * l);
+/** Sekunden zwischen zwei Fütterungen an der Krippe. */
+export const FEED_EVERY = 10;
+
+/**
+ * Freundschafts-Punkte einer Art: befreite Tiere + Babys + Shiny-Extra + Fütterungen.
+ * Ohne befreites Tier zählt nichts.
+ */
+export function friendPoints(z: ZooState | undefined, id: string): number {
+  if (!z) return 0;
+  const n = z.animals[id] || 0;
+  if (!n) return 0;
+  return n + (z.babies?.[id] || 0) + (SHINY_POINTS - 1) * (z.shiny?.[id] || 0) + Math.floor((z.fed?.[id] || 0) / FEED_PER);
+}
+
+/** Helfer-Tiere: was sie tun und wie oft (s, bei Freundschaft 1; schneller mit mehr Freundschaft und dem Upgrade Tierhelfer). */
+export interface HelperDef { id: string; every: number; text: string }
+export const HELPERS: HelperDef[] = [
+  { id: 'maus', every: 45, text: 'bringt verlorene Kugeln zum Nagelbrett' },
+  { id: 'kauz', every: 110, text: 'fliegt in den Untergrund und findet Schätze' },
+  { id: 'otter', every: 60, text: 'bringt Treibholz aus der Quelle' },
+  { id: 'maulwurf', every: 50, text: 'buddelt unten ein paar Blöcke mit' },
+  { id: 'igel', every: 70, text: 'rollt zu Monstern und pikst sie' },
+];
+export const HELPER_BY_ID: Record<string, HelperDef> = Object.fromEntries(HELPERS.map(h => [h.id, h]));
+export function helperEvery(h: HelperDef, lvl: number, up: number): number {
+  return h.every * Math.pow(0.88, Math.max(0, lvl - 1)) * Math.pow(0.9, up);
 }
 
 /** Welche Tiere in dieser Tiefe in einem Käfig stecken können. */
@@ -122,6 +186,13 @@ export const ZOO_UPGRADES: UpgradeDef[] = [
     effect: l => `Streicheln: alles Erz +${pct(petBuff(l))} für ${petDur(l)} s` },
   { id: 'tierpfleger', name: 'Tierpfleger', group: 'Tiergarten', baseCost: 8e6, growth: 3.5, max: 8, unlockOre: 0, depthStep: 0,
     effect: l => l ? `ein Dorfbewohner streichelt alle ${keeperEvery(l)} s ein Tier` : 'ein Dorfbewohner streichelt die Tiere für dich' },
+  // Runde 6
+  { id: 'futtersuche', name: 'Futtersuche', group: 'Tiergarten', baseCost: 5e6, growth: 3.2, max: 6, unlockOre: 0, depthStep: 0,
+    effect: l => `Krümel finden ${pct(foodChance(l) / foodChance(0))} so oft Tierfutter beim Graben` },
+  { id: 'kinderstube', name: 'Kinderstube', group: 'Tiergarten', baseCost: 1.2e7, growth: 3.5, max: 5, unlockOre: 0, depthStep: 0,
+    effect: l => `beim Füttern ${pct(babyChance(l))} Chance auf ein Tierbaby (ab Freundschaft ${BABY_LEVEL})` },
+  { id: 'tierhelfer', name: 'Fleißige Tiere', group: 'Tiergarten', baseCost: 1e7, growth: 3.4, max: 6, unlockOre: 0, depthStep: 0,
+    effect: l => `Helfer-Tiere (Maus, Kauz, Otter, Maulwurf, Igel) arbeiten ${pct(1 - Math.pow(0.9, l))} schneller` },
 ];
 
 const freed = (s: GameState) => s.zoo?.freed || 0;
@@ -130,19 +201,23 @@ Object.assign(BUILD_REQ, {
   kaefigspur: { text: 'erstes Tier befreit', ok: (s: GameState) => freed(s) >= 1 },
   leckerli: { text: 'erstes Tier befreit', ok: (s: GameState) => freed(s) >= 1 },
   tierpfleger: { text: '3 Tiere befreit', ok: (s: GameState) => freed(s) >= 3 },
+  futtersuche: { text: 'erstes Tier gefüttert', ok: (s: GameState) => Object.keys(s.zoo?.fed || {}).length > 0 },
+  kinderstube: { text: 'eine Art auf Freundschaft 3', ok: (s: GameState) => ANIMALS.some(a => friendLevel(friendPoints(s.zoo, a.id)) >= BABY_LEVEL) },
+  tierhelfer: { text: 'ein Helfer-Tier im Tiergarten', ok: (s: GameState) => HELPERS.some(h => (s.zoo?.animals[h.id] || 0) > 0) },
 });
 
 // ---------------- Dauerhafte Boni ----------------
 export interface ZooStats {
   oreMult: number; dmgMult: number; speedMult: number; shardMult: number; xpMult: number;
   lockTime: number; cageMult: number; petBuff: number; petDur: number; keeperEvery: number;
+  foodChance: number; babyChance: number; helperUp: number;
 }
 
 /** Summe der Tier-Boni: je Art Bonus × Freundschafts-Stufe (gedeckelt, da es nur wenige Arten gibt). */
 export function zooBonus(z: ZooState | undefined): Record<ZooBonus, number> {
   const out: Record<ZooBonus, number> = { ore: 0, dmg: 0, speed: 0, shard: 0, xp: 0 };
   if (!z) return out;
-  for (const a of ANIMALS) out[a.bonus] += a.per * friendLevel(z.animals[a.id] || 0);
+  for (const a of ANIMALS) out[a.bonus] += a.per * friendLevel(friendPoints(z, a.id));
   return out;
 }
 
@@ -155,5 +230,8 @@ export function zooStats(s: GameState, L: (id: string) => number): ZooStats {
     petBuff: petBuff(L('leckerli')),
     petDur: petDur(L('leckerli')),
     keeperEvery: keeperEvery(L('tierpfleger')),
+    foodChance: foodChance(L('futtersuche')),
+    babyChance: babyChance(L('kinderstube')),
+    helperUp: L('tierhelfer'),
   };
 }
