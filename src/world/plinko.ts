@@ -1,0 +1,477 @@
+// Plinko-Ausbau in der Welt: Spezial-Nägel, Spezial-Kugeln, heiße Fächer, wanderndes Jackpot-Fach,
+// Kugel-Fieber und der Glücksautomat neben dem Brett.
+import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { MAX_TOKENS, prizeFor, rollReels, spinCost, type Prize, type Sym } from '../data/plinko';
+import { fmt } from '../format';
+import { sfx } from '../sfx';
+import { currentPackCost } from '../stats';
+import type { Game } from './game';
+import { BIN_H } from './layout';
+
+export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini';
+export interface Ball {
+  x: number; y: number; px: number; py: number; vx: number; vy: number;
+  value: number; ore: string; kind: BallKind; r: number;
+  canSplit: boolean; goldHits: number; bounced: boolean; hits: number;
+  bumps: number; luckyHits: number; portals: number; rain: number;
+}
+/** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen */
+export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export interface Peg { x: number; y: number; type: PegType; lit: number }
+export const PEG_ANIM = ['normal', 'gold', 'split', 'bumper', 'lucky', 'portal', 'multi'] as const;
+const PEG_COLOR = ['#ffffff', '#f0d070', '#9ad7e0', '#ff7ad0', '#7dff9a', '#c08aff', '#6fe0ff'];
+const RAINBOW = ['#ff6b6b', '#ffb36a', '#ffe66a', '#7dff9a', '#6fc8ff', '#c08aff'];
+const SYM_COLOR: Record<Sym, string> = { ore: '#a9a6b8', ball: '#ffffff', shard: '#ff8fd0', clover: '#7dff9a', star: '#ffe066', seven: '#ff5f6d' };
+const rnd = Math.random;
+
+export const SLOT_W = 64, SLOT_H = 48;
+
+interface Spin { reels: Sym[]; stops: number[]; t: number; done: boolean; show: number; paid: boolean; tier: number; label: string; manual: boolean }
+
+export class PlinkoExtras {
+  hot: number[] = [];
+  private hotT = 0;
+  hotFlash = 0;
+  jackPos = 0;
+  private jackDir = 1;
+  fever = 0;
+  feverMax = 1;
+  feverMult = 1;
+  spin: Spin | null = null;
+  /** gleitender Schnitt des Kugel-Werts (für Kugelregen-Gewinne) */
+  avgBall = 1;
+  private coinFly: { x: number; y: number; t: number }[] = [];
+  private lastReels: Sym[] = ['seven', 'seven', 'seven'];
+
+  constructor(private g: Game) {}
+
+  private get ps() { return this.g.st.plinko; }
+
+  // ---------------- Fächer ----------------
+  jackBin() { return this.ps.jackpot ? Math.round(this.jackPos) : -1; }
+  isHot(k: number) { return this.hot.includes(k); }
+  /** Zusatz-Multiplikator eines Fachs durch heiße Fächer und Fieber. */
+  binAdjust(k: number, m: number) {
+    // heißes Fach: ×hotMult, auch ein mageres Mittel-Fach wird mindestens so gut wie ein ×1-Fach mal hotMult
+    if (this.isHot(k)) m = Math.max(m, this.g.st.binMult) * this.ps.hotMult;
+    return m * (this.fever > 0 ? this.feverMult : 1);
+  }
+  private reshuffleHot() {
+    const n = Math.min(this.ps.hotBins, this.g.binCount - 1);
+    const pick: number[] = [];
+    for (let tries = 0; pick.length < n && tries < 200; tries++) {
+      const k = Math.floor(rnd() * this.g.binCount);
+      if (!pick.includes(k) && !this.hot.includes(k)) pick.push(k);
+    }
+    this.hot = pick;
+    this.hotFlash = 1;
+    for (const k of pick) this.g.ring(this.binX(k), this.g.binTop + BIN_H / 2, '#ff9a3c', 16);
+  }
+  binX(k: number) { return this.g.boardLeft + (k + 0.5) * this.g.binW; }
+
+  // ---------------- Kugeln ----------------
+  /** Würfelt eine Spezial-Kugel (nur wenn die Kugel noch keine Karten-Art hat). */
+  special(kind: BallKind, value: number): { kind: BallKind; value: number; r: number } {
+    const p = this.ps;
+    this.avgBall += (value - this.avgBall) * 0.02;
+    if (kind) return { kind, value, r: 3.5 };
+    const r = rnd();
+    if (r < p.giantBall) return { kind: 'giant', value: value * 4, r: 6 };
+    if (r < p.giantBall + p.rainbowBall) return { kind: 'rainbow', value, r: 3.5 };
+    if (r < p.giantBall + p.rainbowBall + p.luckyBall) return { kind: 'lucky', value, r: 3.5 };
+    return { kind: '', value, r: 3.5 };
+  }
+
+  /** Kugel prallt von einem Nagel ab (nach dem normalen Abprall). */
+  pegHit(b: Ball, p: Peg, add: Ball[]) {
+    const g = this.g;
+    switch (p.type) {
+      case 3: // Sprung-Nagel: schleudert hoch
+        b.vy = -(140 + rnd() * 70);
+        b.vx += (rnd() - 0.5) * 120;
+        if (b.bumps < 5) { b.bumps++; b.value *= 1.1; }
+        g.ring(p.x, p.y, '#ff7ad0', 8);
+        sfx('bumper', 0.9 + b.bumps * 0.1);
+        break;
+      case 4: // Klee-Nagel: Glückstreffer
+        if (b.luckyHits < 2 && rnd() < this.ps.luckyChance) {
+          b.luckyHits++;
+          b.value *= 5;
+          g.float(p.x, p.y - 8, '×5 GLÜCK!', '#7dff9a', 8);
+          g.sparkle(p.x, p.y, 8);
+          g.ring(p.x, p.y, '#7dff9a', 14);
+          sfx('win', 1.4);
+        }
+        break;
+      case 5: // Portal: wieder nach oben, Wert ×1,25
+        if (b.portals < 2) {
+          b.portals++;
+          b.value *= 1.25;
+          g.ring(p.x, p.y, '#c08aff', 12);
+          g.flash(p.x, p.y, '#c08aff', 10);
+          b.x = g.boardLeft + 10 + rnd() * (g.boardRight - g.boardLeft - 20);
+          b.y = g.boardTop + 2;
+          b.px = b.x; b.py = b.y;
+          b.vx = (rnd() - 0.5) * 40; b.vy = 30;
+          g.ring(b.x, b.y, '#c08aff', 12);
+          g.float(b.x, b.y - 6, 'PORTAL ×1,25', '#c08aff', 6);
+          sfx('portal');
+        }
+        break;
+      case 6: // Kugelregen: Mini-Kugeln
+        if (b.kind !== 'mini' && b.rain < 2 && rnd() < 0.4) {
+          b.rain++;
+          add.push({ ...b, kind: 'mini', r: 2.2, value: b.value * 0.35, vx: -b.vx + (rnd() - 0.5) * 60, vy: -40, canSplit: false, rain: 2, portals: 2 });
+          g.chips(p.x, p.y, '#6fe0ff', 4);
+        }
+        break;
+    }
+  }
+
+  /** Kugel landet in Fach `bin`. Gibt den Wert-Faktor der Kugel selbst zurück (Regenbogen, Würfel, Jackpot). */
+  onLand(b: Ball, bin: number): number {
+    const g = this.g;
+    let f = 1;
+    if (b.kind === 'rainbow') f *= 1 + 0.15 * b.hits;
+    if (b.kind === 'lucky') {
+      if (rnd() < 0.5) {
+        f *= 4;
+        g.float(b.x, g.binTop - 18, 'WÜRFEL ×4!', '#ffe066', 10);
+        g.confetti(b.x, g.binTop, 14);
+        sfx('win', 1.2);
+      } else {
+        f *= 0.5;
+        g.float(b.x, g.binTop - 18, '×½', '#8a86a0', 7);
+      }
+    }
+    if (bin === this.jackBin()) {
+      f *= 2;
+      g.sparkle(b.x, g.binTop, 5);
+      if (rnd() < this.ps.tokenChance && this.g.s.gamble.tokens < MAX_TOKENS) {
+        this.g.s.gamble.tokens++;
+        this.coinFly.push({ x: b.x, y: g.binTop, t: 0 });
+        g.float(b.x, g.binTop - 14, '+1 Münze', '#ffe066', 8);
+        sfx('coin');
+      }
+    }
+    return f;
+  }
+
+  // ---------------- Glücksautomat ----------------
+  slotPos(): [number, number] { return [this.g.boardLeft - 16 - SLOT_W / 2, this.g.binTop - 6]; }
+  /** Klick in Welt-Koordinaten. true, wenn der Automat getroffen wurde. */
+  click(wx: number, wy: number): boolean {
+    const [sx, sy] = this.slotPos();
+    if (Math.abs(wx - sx) > SLOT_W / 2 + 4 || Math.abs(wy - sy) > SLOT_H / 2 + 14) return false;
+    if (this.spin && !this.spin.done) return true;
+    const s = this.g.s;
+    if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); return true; }
+    const cost = spinCost(s.oreRate);
+    if (s.ore < cost) {
+      this.g.float(sx, sy - SLOT_H / 2 - 6, `braucht ${fmt(cost)} Erz`, '#ff8a8a', 6);
+      return true;
+    }
+    s.ore -= cost;
+    this.startSpin(true);
+    return true;
+  }
+  spinCost() { return spinCost(this.g.s.oreRate); }
+
+  private startSpin(manual: boolean) {
+    const reels = rollReels(this.ps.slotLuck);
+    // Spannung: wenn die ersten zwei gleich sind, dreht die dritte Walze länger
+    const tense = reels[0] === reels[1];
+    this.spin = { reels, stops: [0.8, 1.3, tense ? 2.6 : 1.8], t: 0, done: false, show: 0, paid: false, tier: 0, label: '', manual };
+    this.g.s.gamble.spins++;
+    sfx('click', 1.4);
+  }
+
+  private pay(prize: Prize): string {
+    const g = this.g, s = g.s, mul = this.ps.slotPay;
+    const [x, y] = this.slotPos();
+    const oreFor = (secs: number) => Math.max(s.oreRate, 2, this.avgBall / 2) * secs * mul;
+    switch (prize.kind) {
+      case 'none': return 'knapp daneben';
+      case 'ore': { const v = oreFor(prize.secs); g.addOre(v, x, y); return `+${fmt(v)} Erz`; }
+      case 'balls': { const n = Math.round(prize.n * Math.min(3, mul)); g.addToDrop(n, Math.max(1, this.avgBall) * mul); return `Kugelregen: ${n} Kugeln`; }
+      case 'shards': { const v = Math.max(1, Math.round(currentPackCost(s, g.st) * prize.packFrac * mul)); g.addShards(v, x, y); return `+${fmt(v)} Splitter`; }
+      case 'fever': {
+        this.startFever(this.ps.feverDur * prize.frac, prize.mult);
+        return `Kugel-Fieber ${Math.round(this.fever)} s`;
+      }
+      case 'pack': s.packs += prize.n; g.emitPack(); return `+${prize.n} Booster-Pack`;
+      case 'jackpot': {
+        s.packs += 1;
+        s.gamble.jackpots++;
+        g.emitPack();
+        const v = oreFor(180);
+        g.addOre(v, x, y);
+        this.startFever(this.ps.feverDur, 3);
+        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${fmt(v)} Erz · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
+        return 'JACKPOT!';
+      }
+    }
+  }
+
+  private startFever(secs: number, mult: number) {
+    this.fever = Math.max(this.fever, secs);
+    this.feverMax = Math.max(this.fever, 1);
+    this.feverMult = Math.max(this.fever > 0 && this.feverMult > 1 ? this.feverMult : 1, mult);
+    const g = this.g;
+    g.ring(0, (g.boardTop + g.binTop) / 2, '#ff9a3c', (g.boardRight - g.boardLeft) / 2);
+  }
+
+  // ---------------- Hauptschleife ----------------
+  update(dt: number) {
+    const p = this.ps, g = this.g, s = g.s;
+    // heiße Fächer wechseln
+    if (p.hotBins > 0) {
+      this.hotT -= dt;
+      if (this.hotT <= 0 || this.hot.length === 0 || this.hot.some(k => k >= g.binCount)) {
+        this.hotT = p.hotEvery;
+        this.reshuffleHot();
+      }
+    } else this.hot = [];
+    this.hotFlash = Math.max(0, this.hotFlash - dt * 2);
+    // Jackpot-Fach wandert hin und her
+    if (p.jackpot) {
+      this.jackPos += this.jackDir * p.jackpotSpeed * dt;
+      if (this.jackPos > g.binCount - 1) { this.jackPos = g.binCount - 1; this.jackDir = -1; }
+      if (this.jackPos < 0) { this.jackPos = 0; this.jackDir = 1; }
+    }
+    // Fieber
+    if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); if (this.fever === 0) this.feverMult = 1; }
+    // Münzen fliegen zum Automaten
+    for (const c of this.coinFly) c.t += dt * 1.6;
+    this.coinFly = this.coinFly.filter(c => c.t < 1);
+    // Automat: Münzen drehen von selbst
+    if (!this.spin && s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); }
+    const sp = this.spin;
+    if (sp) {
+      const before = sp.t;
+      sp.t += dt;
+      for (let i = 0; i < 3; i++) if (before < sp.stops[i] && sp.t >= sp.stops[i]) sfx('tick', 0.6 + i * 0.25);
+      if (!sp.done && sp.t > 0.1 && Math.floor(sp.t * 14) !== Math.floor(before * 14)) sfx('tick', 1.6);
+      if (!sp.done && sp.t >= sp.stops[2]) {
+        sp.done = true;
+        this.lastReels = sp.reels;
+        const { prize, tier } = prizeFor(sp.reels);
+        sp.tier = tier;
+        sp.label = this.pay(prize);
+        s.gamble.best = Math.max(s.gamble.best, tier);
+        const [x, y] = this.slotPos();
+        if (tier === 3) { sfx('legendary'); g.shake = Math.max(g.shake, 8); g.confetti(x, y - 20, 80); g.boom(x, y - 10, 30, 1.2); }
+        else if (tier === 2) { sfx('epic'); g.shake = Math.max(g.shake, 4); g.confetti(x, y - 20, 40); g.flash(x, y, '#fff2c8', 30); }
+        else if (tier === 1) { sfx('win'); g.sparkle(x, y - 10, 12); }
+        if (tier >= 2 && prize.kind !== 'jackpot') g.banner = { text: 'DRILLING!', sub: sp.label, life: 2.6, color: SYM_COLOR[sp.reels[0]] };
+        g.float(x, y - SLOT_H / 2 - 8, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#ffffff' : '#8a86a0', tier >= 2 ? 10 : 7);
+      }
+      if (sp.done) {
+        sp.show += dt;
+        if (sp.show > (sp.tier >= 2 ? 1.6 : 0.7)) this.spin = null;
+      }
+    }
+  }
+
+  // ---------------- Zeichnen ----------------
+  pegAnim(p: Peg, bonus: boolean): string {
+    if (p.type === 0) return bonus ? (p.lit > 0.3 ? 'bonus_lit' : 'bonus') : p.lit > 0.3 ? 'lit' : 'normal';
+    const base = PEG_ANIM[p.type];
+    return p.lit > 0.3 && hasAnim('peg', base + '_lit') ? base + '_lit' : base;
+  }
+  /** Eigener Glanz für Spezial-Nägel, solange es keine Grafik gibt. */
+  pegGlow(ctx: CanvasRenderingContext2D, p: Peg, t: number) {
+    if (p.type < 3) return;
+    const col = PEG_COLOR[p.type];
+    if (p.type === 5) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5 + Math.sin(t * 6 + p.x) * 1, t * 4, t * 4 + Math.PI * 1.3);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (!hasAnim('peg', PEG_ANIM[p.type])) {
+      ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 3 + p.x);
+      ctx.fillStyle = col;
+      ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  ballDraw(b: Ball, t: number): { anim: string; scale: number; tint?: string } {
+    if (b.kind === 'giant') return { anim: 'giant', scale: hasAnim('ball', 'giant') ? 1.7 : 1.7, tint: hasAnim('ball', 'giant') ? undefined : '#ffb36a' };
+    if (b.kind === 'rainbow') return { anim: 'rainbow', scale: 1, tint: hasAnim('ball', 'rainbow') ? undefined : RAINBOW[Math.floor(t * 8) % RAINBOW.length] };
+    if (b.kind === 'lucky') return { anim: 'lucky', scale: 1, tint: hasAnim('ball', 'lucky') ? undefined : '#f4f0ff' };
+    if (b.kind === 'mini') return { anim: b.ore, scale: 0.6, tint: '#6fe0ff' };
+    return { anim: b.kind || b.ore, scale: 1 };
+  }
+  trailColor(b: Ball, t: number): string {
+    switch (b.kind) {
+      case 'gold': return 'rgba(240,208,112,0.45)';
+      case 'rainbow': return RAINBOW[Math.floor(t * 8 + b.x) % RAINBOW.length];
+      case 'giant': return 'rgba(255,179,106,0.4)';
+      case 'lucky': return 'rgba(255,255,255,0.45)';
+      case 'mini': return 'rgba(111,224,255,0.3)';
+      default: return 'rgba(255,255,255,0.22)';
+    }
+  }
+
+  /** Flammen über heißen Fächern, Krone über dem Jackpot-Fach. */
+  renderBins(ctx: CanvasRenderingContext2D, t: number) {
+    const g = this.g;
+    for (const k of this.hot) {
+      const x = this.binX(k), y = g.binTop;
+      ctx.globalCompositeOperation = 'lighter';
+      const gr = ctx.createLinearGradient(0, y + BIN_H, 0, y - 18);
+      gr.addColorStop(0, `rgba(255,120,40,${0.5 + 0.2 * Math.sin(t * 9 + k)})`);
+      gr.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(x - g.binW / 2 + 1, y - 18, g.binW - 2, BIN_H + 18);
+      ctx.globalCompositeOperation = 'source-over';
+      if (hasSheet('bin_fire')) drawSprite(ctx, 'bin_fire', 'burn', t + k, x, y - 8);
+      else for (let i = 0; i < 3; i++) {
+        const fx = x + (i - 1) * 4, h = 5 + 3 * Math.abs(Math.sin(t * 11 + i * 2 + k));
+        ctx.fillStyle = i === 1 ? '#ffe066' : '#ff7a3c';
+        ctx.fillRect(Math.round(fx - 1), Math.round(y - h), 2, Math.round(h));
+      }
+    }
+    const jb = this.jackBin();
+    if (jb >= 0) {
+      const x = g.boardLeft + (this.jackPos + 0.5) * g.binW, y = g.binTop;
+      ctx.strokeStyle = `rgba(255,224,102,${0.7 + 0.3 * Math.sin(t * 6)})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(x - g.binW / 2) + 1.5, y + 0.5, g.binW - 3, BIN_H - 1);
+      if (hasSheet('bin_jackpot')) drawSprite(ctx, 'bin_jackpot', 'glow', t, x, y - 9);
+      else {
+        ctx.fillStyle = '#ffe066';
+        const cy = Math.round(y - 9 + Math.sin(t * 4) * 1.5), cx = Math.round(x);
+        ctx.fillRect(cx - 4, cy, 9, 3);
+        ctx.fillRect(cx - 4, cy - 3, 1, 3); ctx.fillRect(cx, cy - 4, 1, 4); ctx.fillRect(cx + 4, cy - 3, 1, 3);
+        ctx.fillStyle = '#ff5f6d';
+        ctx.fillRect(cx, cy + 1, 1, 1);
+      }
+    }
+  }
+
+  /** Fieber: Rahmen glüht orange, Anzeige über dem Brett. */
+  renderFever(ctx: CanvasRenderingContext2D, t: number) {
+    if (this.fever <= 0) return;
+    const g = this.g;
+    const L = g.boardLeft, R = g.boardRight, T = g.boardTop - 4, B = g.binTop + BIN_H + 4;
+    const a = 0.5 + 0.4 * Math.sin(t * 10);
+    ctx.fillStyle = `rgba(255,140,40,${a})`;
+    ctx.fillRect(L - 5, T, R - L + 10, 2);
+    ctx.fillRect(L - 5, B, R - L + 10, 2);
+    ctx.fillRect(L - 5, T, 2, B - T);
+    ctx.fillRect(R + 3, T, 2, B - T);
+    ctx.font = '8px Silkscreen, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffb36a';
+    ctx.fillText(`FIEBER ×${this.feverMult}  ${Math.ceil(this.fever)} s`, (L + R) / 2, T - 8);
+    const w = (R - L) * (this.fever / this.feverMax);
+    ctx.fillRect((L + R) / 2 - w / 2, T - 3, w, 1);
+  }
+
+  renderSlot(ctx: CanvasRenderingContext2D, t: number) {
+    const [cx, cy] = this.slotPos();
+    const sp = this.spin;
+    const x0 = Math.round(cx - SLOT_W / 2), y0 = Math.round(cy - SLOT_H / 2);
+    const win = sp?.done && sp.tier > 0;
+    if (hasSheet('slot_machine')) {
+      drawSprite(ctx, 'slot_machine', win ? 'win' : sp ? 'spin' : 'idle', t, cx, cy);
+    } else {
+      ctx.fillStyle = '#2a1a44';
+      ctx.fillRect(x0, y0, SLOT_W, SLOT_H);
+      ctx.fillStyle = '#4a2f78';
+      ctx.fillRect(x0, y0, SLOT_W, 3);
+      ctx.fillRect(x0, y0 + SLOT_H - 3, SLOT_W, 3);
+      // Lämpchen
+      for (let i = 0; i < 8; i++) {
+        const on = sp ? (Math.floor(t * 12) + i) % 2 === 0 : (Math.floor(t * 2) + i) % 4 === 0;
+        ctx.fillStyle = on ? (win ? '#ffe066' : '#ff5ad8') : '#5c3f88';
+        ctx.fillRect(x0 + 4 + i * 7.5, y0 + 1, 2, 1);
+      }
+      // Hebel
+      const pull = sp && sp.t < 0.4 ? 8 : 0;
+      ctx.fillStyle = '#8a7fa8';
+      ctx.fillRect(x0 + SLOT_W + 1, y0 + 10 + pull, 2, 16 - pull);
+      ctx.fillStyle = '#ff5f6d';
+      ctx.fillRect(x0 + SLOT_W, y0 + 7 + pull, 4, 4);
+    }
+    // Walzen
+    // mit Grafik: Symbolfenster mittig bei x 15/29/43, y 21 (relativ zur Ecke des Frames)
+    const art = hasSheet('slot_machine');
+    const rw = art ? 13 : 14, rh = art ? 15 : 16, gap = art ? 1 : 4;
+    const rx0 = art ? x0 + 15 - Math.floor(rw / 2) : Math.round(cx - (3 * rw + 2 * gap) / 2), ry = art ? y0 + 21 : Math.round(cy - 6);
+    for (let i = 0; i < 3; i++) {
+      const rx = rx0 + i * (rw + gap);
+      if (!art) {
+        ctx.fillStyle = '#efe8ff';
+        ctx.fillRect(rx, ry - rh / 2, rw, rh);
+      }
+      let sym: Sym, off = 0;
+      if (sp && sp.t < sp.stops[i]) {
+        const v = sp.t * 16 + i * 2.3;
+        sym = SYMS_ORDER[Math.floor(v) % SYMS_ORDER.length];
+        off = (v % 1) * rh - rh / 2;
+      } else sym = sp ? sp.reels[i] : this.lastReels[i];
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx, ry - rh / 2, rw, rh);
+      ctx.clip();
+      this.drawSym(ctx, sym, rx + rw / 2, ry + off, t);
+      ctx.restore();
+      if (win && sp && (sp.reels[i] === sp.reels[(i + 1) % 3] || sp.reels[i] === sp.reels[(i + 2) % 3]) && Math.floor(t * 6) % 2 === 0) {
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx - 0.5, ry - rh / 2 - 0.5, rw + 1, rh + 1);
+      }
+    }
+    // Münzen und Preis
+    const s = this.g.s;
+    ctx.font = '6px Silkscreen, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
+    ctx.fillText(s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${fmt(this.spinCost())} Erz`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9));
+    ctx.fillStyle = '#ff9ad8';
+    ctx.fillText('GLÜCKSAUTOMAT', cx, y0 - 5);
+    // fliegende Münzen
+    for (const c of this.coinFly) {
+      const e = c.t * c.t;
+      const x = c.x + (cx - c.x) * e, y = c.y + (cy - c.y) * e - Math.sin(c.t * Math.PI) * 30;
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+    }
+  }
+
+  private drawSym(ctx: CanvasRenderingContext2D, sym: Sym, x: number, y: number, t: number) {
+    if (hasSheet('slot_symbols')) { drawSprite(ctx, 'slot_symbols', sym, t, x, y, { smooth: true }); return; }
+    ctx.fillStyle = SYM_COLOR[sym];
+    ctx.strokeStyle = '#2a1a44';
+    switch (sym) {
+      case 'ore': ctx.fillRect(x - 4, y - 3, 8, 6); ctx.fillStyle = '#6a6680'; ctx.fillRect(x - 1, y - 1, 2, 2); break;
+      case 'ball': ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); break;
+      case 'shard': ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill(); break;
+      case 'clover': for (const [dx, dy] of [[-2, -1], [2, -1], [0, 2]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy - 1, 2.4, 0, Math.PI * 2); ctx.fill(); } break;
+      case 'star':
+      case 'seven':
+        ctx.font = sym === 'seven' ? '11px Silkscreen, monospace' : '13px Silkscreen, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sym === 'seven' ? '7' : '*', x, y + (sym === 'star' ? 2 : 0));
+        break;
+    }
+  }
+
+  /** Lichtpunkte für die Dunkelheit. */
+  lights(): [number, number, number, number][] {
+    const [x, y] = this.slotPos();
+    const out: [number, number, number, number][] = [[x, y, 70, this.spin ? 1 : 0.7]];
+    for (const k of this.hot) out.push([this.binX(k), this.g.binTop, 40, 0.9]);
+    return out;
+  }
+}
+
+const SYMS_ORDER: Sym[] = ['seven', 'ore', 'clover', 'ball', 'star', 'shard', 'ore', 'ball'];

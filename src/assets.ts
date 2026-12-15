@@ -172,12 +172,16 @@ const FALLBACK_TINT: Record<string, string> = {
   hardstone: '#4a4660', obsidian: '#231c30', treasure: '#f0d070', ultra: '#b6f0ff', relic: '#f0d070', bonus: '#f2a65a', bonus_lit: '#ffd9a0',
   laser: '#ff5ad8', coin: '#ffcd3c', grass: '#5a8a4a', dirt: '#6a4a3a', loam: '#7a5a4a', magma: '#c84a3a',
   coal: '#2a2430', iron: '#a8a0b8', emerald: '#3ad88a',
+  bumper: '#ff7ad0', lucky: '#7dff9a', portal: '#c08aff', multi: '#6fe0ff', giant: '#ffb36a',
+  gold_lit: '#fff0a0', split_lit: '#c8f4ff',
 };
 
 export const sheets: Record<string, Sheet> = {};
 const WORKER_PLACEHOLDER: Record<string, string> = {
   krumel_bohrer: '#8fd3ff', krumel_saeger: '#9fe3a0', krumel_sprenger: '#ff6b5e', krumel_blitzer: '#d59bff', krumel_hammer: '#ffd166',
   krumel_maulwurf: '#b08a6a', krumel_fackler: '#ffb36a', krumel_sammler: '#7af0c8',
+  krumel_geist: '#e8f0ff', krumel_frost: '#9ae8ff', krumel_trommler: '#ff9ad0', krumel_glueck: '#8af07a', krumel_wirbel: '#7aa8ff', krumel_schatz: '#e0b060',
+  krumel_geist_shiny: '#fff0a0', krumel_frost_shiny: '#fff0a0', krumel_trommler_shiny: '#fff0a0', krumel_glueck_shiny: '#fff0a0', krumel_wirbel_shiny: '#fff0a0', krumel_schatz_shiny: '#fff0a0',
   krumel_maulwurf_shiny: '#fff0a0', krumel_fackler_shiny: '#fff0a0', krumel_sammler_shiny: '#fff0a0',
   krumel_shiny: '#fff0a0', krumel_bohrer_shiny: '#fff0a0', krumel_saeger_shiny: '#fff0a0', krumel_sprenger_shiny: '#fff0a0', krumel_blitzer_shiny: '#fff0a0', krumel_hammer_shiny: '#fff0a0',
 };
@@ -257,6 +261,10 @@ export async function loadAssets(): Promise<string[]> {
     cave_deco: opt('cave_deco.png', 16, 16, 'roots'),
     shaft_wall: opt('shaft_wall.png', 16, 16, 'wood'),
     zzz: opt('zzz.png', 12, 12, 'float'),
+    slot_machine: opt('slot_machine.png', 64, 48, 'idle'),
+    slot_symbols: opt('slot_symbols.png', 12, 12, 'ore'),
+    bin_fire: opt('bin_fire.png', 16, 16, 'burn'),
+    bin_jackpot: opt('bin_jackpot.png', 16, 16, 'glow'),
   };
   // Alle weiteren Sheets aus sprites.json laden sich automatisch (neue Grafik braucht keinen Code hier)
   for (const [name, raw] of Object.entries(meta)) {

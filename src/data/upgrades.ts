@@ -1,8 +1,10 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
+import { PLINKO_UPGRADES } from './plinko';
+import { VILLAGE_UPGRADES } from './village';
 
-export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline';
+export type UpgradeGroup = 'Krümel' | 'Dorf' | 'Spezial-Krümel' | 'Klicken' | 'Feld' | 'Nagelbrett' | 'Packs' | 'Offline' | 'Glücksspiel';
 
 export interface UpgradeDef {
   id: string;
@@ -36,7 +38,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 3.5, max: 8, unlockOre: 500,
     effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
   // Dorf: Häuser (Betten) und Gebäude mit Funktion
-  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 2.1, max: 12, unlockOre: 0,
+  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 30, growth: 1.75, max: 24, unlockOre: 0,
     effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
   { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
     effect: l => `${2 + l} Betten pro Haus` },
@@ -50,6 +52,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => l ? `Schaden ${x(1 + 0.25 * l)}, schafft ${pct(0.3 * l)} härtere Blöcke` : 'schärft Werkzeug: härtere Blöcke abbaubar' },
   { id: 'stall', name: 'Marktstand', group: 'Dorf', baseCost: 900, growth: 3.8, max: 10, unlockOre: 500,
     effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
+  ...VILLAGE_UPGRADES,
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 2.0, max: 20, unlockOre: 120,
@@ -58,6 +61,16 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Volltreffer machen ${x(2 + 0.5 * l)} Schaden` },
   { id: 'swarm', name: 'Schwarm-Geist', group: 'Krümel', baseCost: 5000, growth: 4, unlockOre: 3000,
     effect: l => `+${pct(0.01 * l)} Schaden je Krümel` },
+  { id: 'brotzeit', name: 'Brotzeitdose', group: 'Krümel', baseCost: 180, growth: 2.2, max: 10, unlockOre: 100,
+    effect: l => `Krümel arbeiten ${pct(0.25 * l)} länger, bevor sie müde werden` },
+  { id: 'eifer', name: 'Eifer-Funke', group: 'Krümel', baseCost: 350, growth: 2.4, max: 12, unlockOre: 200,
+    effect: l => l ? `alle ${fmt(Math.max(3, 20 * Math.pow(0.85, l - 1)))} s packt einen Krümel ${fmt(5 + l)} s lang das Eifer-Fieber (×2,5 Tempo)` : 'ab und zu packt einen Krümel das Eifer-Fieber' },
+  { id: 'wut', name: 'Trotzkopf', group: 'Krümel', baseCost: 600, growth: 2.6, max: 10, unlockOre: 350,
+    effect: l => l ? `nach "zu hart!" ist ein Krümel 6 s wütend: ${x(1.5 + 0.5 * l)} Schaden` : 'zu harte Blöcke machen Krümel wütend' },
+  { id: 'glueckspilz', name: 'Glückspilz', group: 'Krümel', baseCost: 1000, growth: 3, max: 10, unlockOre: 600,
+    effect: l => `neue Krümel ${x(1 + 0.5 * l)} so oft Shiny (×3 Schaden)` },
+  { id: 'veteran', name: 'Alte Hasen', group: 'Krümel', baseCost: 4000, growth: 3.5, max: 15, unlockOre: 2500,
+    effect: l => `Schaden wächst mit abgebauten Blöcken (+${pct(0.04 * l)} je ×10 Blöcke)` },
   // Klicken
   { id: 'hammer', name: 'Hammerschlag', group: 'Klicken', baseCost: 15, growth: 3, unlockOre: 0,
     effect: l => `Klick-Schaden ${x(Math.pow(1.6, l))}` },
@@ -99,6 +112,24 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${5 + 2 * l} Blitze pro Zauber` },
   { id: 'hammertakt', name: 'Schwerer Hammer', group: 'Spezial-Krümel', baseCost: 3000, growth: 3, max: 6, unlockOre: 0, needCard: 'hammer',
     effect: l => `Riesenschlag alle ${fmt(6 * Math.pow(0.85, l))} s` },
+  { id: 'schaufel', name: 'Schaufelhände', group: 'Spezial-Krümel', baseCost: 700, growth: 2.8, max: 8, unlockOre: 0, needCard: 'maulwurf',
+    effect: l => `Maulwürfe ${3 + l}× Schaden auf Erde und Stein` },
+  { id: 'fackelhell', name: 'Hellere Fackeln', group: 'Spezial-Krümel', baseCost: 500, growth: 2.6, max: 10, unlockOre: 0, needCard: 'fackler',
+    effect: l => `Fackel-Licht +${10 * l} % mehr Schaden` },
+  { id: 'taschen', name: 'Volle Taschen', group: 'Spezial-Krümel', baseCost: 1200, growth: 3, max: 8, unlockOre: 0, needCard: 'sammler',
+    effect: l => `Extra-Kugeln der Sammler ${x(1 + 0.5 * l)} wert` },
+  { id: 'gluecksspiel', name: 'Gezinkte Würfel', group: 'Spezial-Krümel', baseCost: 400, growth: 2.5, max: 10, unlockOre: 0, needCard: 'glueck',
+    effect: l => `Jackpot-Chance ${x(1 + 0.4 * l)}, weniger Pech` },
+  { id: 'wirbelzeit', name: 'Kreisel-Training', group: 'Spezial-Krümel', baseCost: 500, growth: 2.7, max: 8, unlockOre: 0, needCard: 'wirbel',
+    effect: l => `Wirbel dreht sich ${fmt(1.2 + 0.3 * l)} s lang${l >= 4 ? ', 5×5 Reichweite' : ''}` },
+  { id: 'eiskalt', name: 'Eiskalt', group: 'Spezial-Krümel', baseCost: 1000, growth: 2.8, max: 10, unlockOre: 0, needCard: 'frost',
+    effect: l => `gefrorene Blöcke nehmen ${x(2 + 0.4 * l)} Schaden, ${4 + l} s lang` },
+  { id: 'spuernase', name: 'Spürnase', group: 'Spezial-Krümel', baseCost: 900, growth: 2.9, max: 8, unlockOre: 0, needCard: 'sucher',
+    effect: l => `Schatzsucher ${x(3 + l)} Wert, ${pct(0.25 * l)} mehr Schätze im Feld` },
+  { id: 'trommelwirbel', name: 'Große Trommel', group: 'Spezial-Krümel', baseCost: 2000, growth: 3, max: 8, unlockOre: 0, needCard: 'trommler',
+    effect: l => `Anfeuern +${50 + 10 * l} % Tempo, Reichweite ${60 + 15 * l}` },
+  { id: 'spuk', name: 'Spukhaus', group: 'Spezial-Krümel', baseCost: 5000, growth: 3.2, max: 8, unlockOre: 0, needCard: 'geist',
+    effect: l => l ? `Geister beschädigen jeden Block, durch den sie schweben (${pct(0.4 * l)})` : 'Geister beschädigen Blöcke beim Durchschweben' },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 2.6, max: 12, unlockOre: 150,
     effect: l => `${8 + l} Reihen Nägel` },
@@ -128,6 +159,8 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `offline ${pct(0.5 + 0.1 * l)} Tempo` },
   { id: 'dreams', name: 'Lange Träume', group: 'Offline', baseCost: 1500, growth: 2.6, max: 10, unlockOre: 1200,
     effect: l => `offline bis ${4 + 2 * l} Std` },
+  // Plinko-Ausbau (Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat): siehe data/plinko.ts
+  ...PLINKO_UPGRADES,
 ];
 
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
