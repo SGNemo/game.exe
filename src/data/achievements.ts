@@ -138,6 +138,11 @@ export const ACHIEVEMENTS: AchDef[] = [
     g => `Dreh ${fmt(g)}-mal am Glücksautomaten`, c => c.s.gamble.spins, [1, 25, 100, 500, 2000]),
   ...series('jackpot', 'glueck', ['JACKPOT!', 'Glückssträhne', 'Jackpot-König'],
     g => `Knacke ${g} Jackpot${g > 1 ? 's' : ''}`, c => c.s.gamble.jackpots, [1, 5, 25], { minTier: 2 }),
+  // Runde 10: Plinko-Spaß
+  ...series('stern', 'glueck', ['Sternschnuppe', 'Sternenfänger', 'Sternenregen'],
+    g => `Triff ${g}-mal einen leuchtenden Sternen-Nagel`, c => c.s.gamble.stars || 0, [1, 25, 150], { minTier: 1 }),
+  ...series('ballon', 'glueck', ['Peng!', 'Ballon-Jäger', 'Luftikus'],
+    g => `Lass ${g} Glücks-Ballon${g > 1 ? 's' : ''} platzen`, c => c.s.gamble.balloons || 0, [1, 10, 50], { minTier: 1 }),
   ...series('rubbel', 'glueck', ['Rubbel-Neuling', 'Rubbel-Fan', 'Rubbel-Profi', 'Rubbel-König'],
     g => `Rubbel ${fmt(g)} Los${g > 1 ? 'e' : ''} frei`, c => c.s.gamble.scratched || 0, [1, 25, 100, 400]),
   ...series('doppelt', 'glueck', ['Mutig!', 'Zocker', 'Hasardeur'],

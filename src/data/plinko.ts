@@ -5,6 +5,7 @@ import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
 import { losChance, losCooldown } from './luck';
 import { autoDropEvery } from './autoshop';
+import { binEventEvery, blitzPegs, blitzTargets, BLITZ_CHARGE, BLITZ_MULT, GOLD_MULT, kometChance, schatzChance, starPegs, STAR_MULT } from './plinkofun';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -34,7 +35,18 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
     effect: l => `${pct(0.02 * l)} Regenbogen-Kugeln: +15 % Wert pro Nagel` },
   { id: 'luckyball', name: 'Würfel-Kugeln', group: 'Nagelbrett', baseCost: 1500, growth: 2.2, max: 10, unlockOre: 800,
     effect: l => `${pct(0.03 * l)} Würfel-Kugeln: Münzwurf ×4 oder ×½` },
+  // Runde 10 (Plinko-Spaß): seltene, aber kräftige Nägel und Kugeln, siehe data/plinkofun.ts
+  { id: 'schatzball', name: 'Schatz-Kugeln', group: 'Nagelbrett', baseCost: 5000, growth: 2.4, max: 6, unlockOre: 2500,
+    effect: l => `${pct(schatzChance(l))} Schatz-Kugeln: öffnen sich im Fach (Erz, Münze, Splitter, Los ...)` },
+  { id: 'sternpeg', name: 'Sternen-Nägel', group: 'Nagelbrett', baseCost: 60000, growth: 2.6, max: 5, unlockOre: 30000,
+    effect: l => `${starPegs(l)} Nägel gehen ab und zu als Stern auf: Treffer ×${STAR_MULT}` },
+  { id: 'kometball', name: 'Kometen-Kugeln', group: 'Nagelbrett', baseCost: 120000, growth: 2.6, max: 5, unlockOre: 60000,
+    effect: l => `${pct(kometChance(l))} Kometen: +20 % je Nagel, das Fach glüht danach` },
+  { id: 'blitzpeg', name: 'Blitz-Nägel', group: 'Nagelbrett', baseCost: 250000, growth: 2.7, max: 5, unlockOre: 120000,
+    effect: l => `${blitzPegs(l)} Nägel laden sich auf: nach ${BLITZ_CHARGE} Treffern Blitz auf ${blitzTargets(l)} Kugeln (×${fmt(BLITZ_MULT)})` },
   // Glücksspiel
+  { id: 'binevent', name: 'Fächer-Überraschung', group: 'Glücksspiel', baseCost: 20000, growth: 2.5, max: 6, unlockOre: 10000,
+    effect: l => `etwa alle ${fmt(binEventEvery(l))} s: Goldfach (×${GOLD_MULT}), ?-Fach, Glücks-Ballon oder Kugelschauer` },
   { id: 'jackpot', name: 'Jackpot-Fach', group: 'Glücksspiel', baseCost: 2500, growth: 2.5, max: 15, unlockOre: 1500,
     effect: l => `wanderndes Fach gibt ${pct(tokenChance(l))} Chance auf eine Automaten-Münze` },
   { id: 'slotluck', name: 'Glücks-Walzen', group: 'Glücksspiel', baseCost: 5000, growth: 2.6, max: 10, unlockOre: 3000,
@@ -64,6 +76,8 @@ export interface PlinkoStats {
   slotLuck: number; feverDur: number; slotPay: number;
   /** Los-Fach (Runde 7): Stufe */
   losfach: number;
+  /** Runde 10 Plinko-Spaß: Stufen (Zahlen in data/plinkofun.ts) */
+  starPegs: number; blitzPegs: number; blitzLvl: number; schatzBall: number; kometBall: number; binEvent: number;
   /** Kugel-Trichter: alle so viele Sekunden automatisch einwerfen (0 = aus, Knopf nötig) */
   autoDrop: number;
   /** Kugel-Quelle: alle so viele Sekunden eine Gratis-Kugel */
@@ -81,6 +95,8 @@ export function computePlinkoStats(s: GameState): PlinkoStats {
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
     jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
     slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), losfach: L('losfach'),
+    starPegs: starPegs(L('sternpeg')), blitzPegs: blitzPegs(L('blitzpeg')), blitzLvl: L('blitzpeg'),
+    schatzBall: schatzChance(L('schatzball')), kometBall: kometChance(L('kometball')), binEvent: L('binevent'),
     autoDrop: L('trichter') && !s.autoOff?.trichter ? autoDropEvery(1 + L('trichter_takt')) : 0,
     springEvery: springEvery(L('quelle')),
     springValue: springValue(L('quellgold')),
