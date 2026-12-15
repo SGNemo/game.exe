@@ -310,6 +310,7 @@ export class Field {
   setOpenKinds(open: Set<string>): boolean {
     if (open.size === this.openKinds.size && [...open].every(k => this.openKinds.has(k))) return false;
     this.openKinds = open;
+    this.sealUnreachable();
     this.countAlive();
     return true;
   }
@@ -404,6 +405,22 @@ export class Field {
   private caveCells: number[] = [];
 
   /** Zählt abbaubare Blöcke (ohne Fels). */
+  /** Sicherheitsnetz: zählende Blöcke, die kein Krümel je erreicht (ganz in Fels), werden zu Fels.
+   *  Sonst hängt die Ebene für immer (alte Spielstände, seltene Feld-Formen). Schluchten zählen als begehbar. */
+  sealUnreachable(): number {
+    const W = this.cols, N = W * this.rows;
+    const pass = (i: number) => !this.solid[i] || this.isChasm(i);
+    const seen = new Uint8Array(N), q: number[] = [];
+    for (let x = 0; x < W && x < N; x++) if (pass(x)) { seen[x] = 1; q.push(x); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
+    let n = 0;
+    for (let i = 0; i < N; i++) if (!seen[i] && this.hp[i] > 0 && !this.solid[i]) {
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.maxHp[i] = Infinity; n++;
+    }
+    if (n) { this.refreshExposed(); this.countAlive(); }
+    return n;
+  }
+
   countAlive() {
     let n = 0;
     for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i] && this.counts(i)) n++;
@@ -566,11 +583,15 @@ export class Field {
       for (let x = 0; x < W; x++) if (!wall(x)) { seen[x] = 1; q.push(x); }
       for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && !wall(j)) { seen[j] = 1; q.push(j); }
       let changed = false;
-      for (let i = 0; i < N; i++) if (!seen[i] && !wall(i))
+      for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i]) {
+        // Runde 9 (Bot "billig" hing bei 46 m): ein gesperrter Block ganz in Fels zählt nach dem Werkzeug-Kauf
+        // für "Ebene geschafft", war aber unerreichbar. Er braucht einen erreichbaren Nachbarn.
+        if (wall(i) && this.neighbors(i).some(j => seen[j])) continue;
         for (const j of this.neighbors(i)) {
           if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; changed = true; }
           else if (this.lockable(j)) { this.special[j] = ''; changed = true; }
         }
+      }
       if (!changed) return;
     }
   }

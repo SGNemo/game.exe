@@ -15,3 +15,14 @@ const out: string[] = [];
 for (let i = 0; i < f.hp.length; i++) if (f.hp[i] > 0 && !f.solid[i] && f.counts(i)) out.push(`${f.x(i)},${f.y(i)} sp=${f.special[i]} eff=${f.effHp(i).toExponential(2)} exp=${f.exposed[i]}`);
 console.log('reach~', reach.toExponential(2), 'zählende Blöcke:', out.length);
 console.log(out.slice(0, 25).join('\n'));
+if (process.env.AROUND) {
+  const [cx, cy] = process.env.AROUND.split(',').map(Number);
+  for (let y = Math.max(0, cy - 5); y <= Math.min(f.rows - 1, cy + 5); y++) {
+    let line = '';
+    for (let x = Math.max(0, cx - 12); x <= Math.min(f.cols - 1, cx + 12); x++) {
+      const i = y * f.cols + x;
+      line += f.solid[i] ? '#' : f.hp[i] <= 0 ? '.' : f.isLocked(i) ? 'L' : f.special[i] ? f.special[i][0] : (f.maxHp[f.anchor(i)] > reach ? 'H' : 'o');
+    }
+    console.log(String(y).padStart(2), line);
+  }
+}
