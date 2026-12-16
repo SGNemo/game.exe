@@ -12,6 +12,9 @@ import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
 import { GOAL_BY_ID, bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD, CAMP_WOOD, CABLE_WOOD } from '../data/expedition';
 import { RUF } from '../data/expquest';
+import { BUILDINGS, buildUnlocked } from '../data/village';
+import { playerLevel, shopLevel } from '../data/shop';
+import { matCost } from '../data/buildmats';
 import { BLOCK, CHASM, GROUND_Y, type Field, type SpecialChances } from './field';
 import { AREAL_BY_ID, pickAreale } from '../data/areale';
 import { glow } from './glow';
@@ -60,7 +63,22 @@ export class Expedition {
     if (ex.lift && !e.liftBuilt) r = Math.max(r, LIFT_WOOD);
     if (ex.camp && !e.campBuilt) r = Math.max(r, CAMP_WOOD);
     if (ex.cable && !e.cableBuilt && this.g.field.wing.wl) r = Math.max(r, CABLE_WOOD);
-    return r;
+    return Math.max(r, this.buildingWood());
+  }
+
+  /** Runde 15: Holz fürs nächste Dorf-Gebäude, das schon gebaut werden darf (das mit dem wenigsten Holz).
+   *  Sonst verbauen Leitern und Brücken alles und z. B. Glücksrad (120 Holz) entsteht nie. */
+  buildingWood(): number {
+    const s = this.g.s;
+    if (!isUnlocked(s, 'dorf') || !isUnlocked(s, 'bauen')) return 0;
+    const pl = playerLevel(s);
+    let best = 0;
+    for (const id of BUILDINGS) {
+      if ((s.upgrades[id] || 0) > 0 || pl < shopLevel(id) || !buildUnlocked(id, s)) continue;
+      const h = matCost(s, id).holz || 0;
+      if (h > 0 && (!best || h < best)) best = h;
+    }
+    return best;
   }
 
   private sync() {

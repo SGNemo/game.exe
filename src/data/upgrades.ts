@@ -19,7 +19,7 @@ import { FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 export { fieldColsFor, fieldRowsFor, FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 import { BLOCK_UPGRADES } from './blocks';
 import { AUTO_UPGRADES } from './autoshop';
-import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WHEEL_UPGRADES } from './village';
+import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WHEEL_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { anyBuyerActive, autoDiscount, autoPermanent, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
@@ -277,12 +277,29 @@ export function capOf(s: GameState, u: UpgradeDef): number {
   // Stockwerke: höchstens MAX_FLOORS pro gebautem Haus
   return u.id === 'floors' ? Math.min(cap, MAX_FLOORS * (s.upgrades.house || 0)) : cap;
 }
+/** Runde 16 (Wunsch der Person): Krümel brauchen Betten. So viele „Mehr Krümel“ gehen ohne Haus (= Krümel fürs Dorf). */
+export const FREE_KRUMEL = 8;
+/** Betten im Dorf: je Haus 2 + Stockbetten + Haus-Ausbau, dazu Stockwerke. */
+export function bedCount(s: GameState): number {
+  const L = (id: string) => s.upgrades[id] || 0;
+  return L('house') * (2 + L('beds') + 2 * L('houselvl')) + BEDS_PER_FLOOR * floorsBuilt(L);
+}
+/** Höchstzahl „Mehr Krümel“: freie Plätze plus Betten. */
+export const krumelBedCap = (s: GameState) => FREE_KRUMEL + bedCount(s);
+/** Steht „Mehr Krümel“ gerade an der Betten-Grenze (und nicht an einer anderen)? */
+export function bedLimited(s: GameState): boolean {
+  const u = UPGRADE_BY_ID.more;
+  return !!u && (s.upgrades.more || 0) >= krumelBedCap(s) && hardMax(s, u) === krumelBedCap(s);
+}
 /** Echte Höchststufe (nicht die weiche Tiefen-Grenze): max des Upgrades, bei Stockwerken je Haus. */
 export function hardMax(s: GameState, u: UpgradeDef): number {
   // Ausbau-Stufen (Runde 6): die Höchststufe wächst mit dem Spieler-Level (data/shop.ts)
   let max = Math.min(u.max ?? Infinity, tierCap(s, u.id));
   // Runde 8: Lauf-Herausforderung "Kleiner Trupp" deckelt die normalen Krümel
-  if (u.id === 'more') { const cap = activeChallenge(s)?.krumelCap; if (cap !== undefined) max = Math.min(max, cap); }
+  if (u.id === 'more') {
+    const cap = activeChallenge(s)?.krumelCap; if (cap !== undefined) max = Math.min(max, cap);
+    max = Math.min(max, krumelBedCap(s)); // Runde 16: Krümel brauchen Betten
+  }
   return u.id === 'floors' ? Math.min(max, MAX_FLOORS * (s.upgrades.house || 0)) : max;
 }
 

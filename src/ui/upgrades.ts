@@ -9,7 +9,7 @@ import { sfx } from '../sfx';
 import { bump, fireworks, sparks, spent, tag } from './juice';
 import { isCrown, milestones, msCrossed, msLook, msNext, msProgress, msRank, placeGlanz } from '../data/upmilestones';
 import { msIcon } from './msicon';
-import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bedLimited, bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import { effectStep } from './modal';
 import type { Game } from '../world/game';
@@ -380,7 +380,7 @@ export class UpgradePanel {
         const st = this.state(d);
         if (st.can) this.sticky.add(d.id);
         if (d.autoOf && st.lvl > 0) { rows.push(d); continue; } // gekaufter Schalter bleibt stehen (an/aus)
-        if (st.atMax) { maxed++; if (showMax) rows.push(d); continue; }
+        if (st.atMax && !(d.id === 'more' && bedLimited(this.game.s))) { maxed++; if (showMax) rows.push(d); continue; }
         if (st.lvl > 0 || st.can || this.sticky.has(d.id) || this.isFresh(d)) rows.push(d);
         else rest.push({ d, cost: st.one });
       }
@@ -773,12 +773,14 @@ export class UpgradePanel {
       if (r.lv.textContent !== lvT) r.lv.textContent = lvT;
       this.msShow(r, lvl);
       // Runde 14: Vorher/Nachher nur an den Stellen, die sich ändern („+34 → +35 Krümel im Schwarm“)
-      const efT = lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
+      // Runde 16: Krümel brauchen Betten
+      const beds = atMax && r.def.id === 'more' && bedLimited(s);
+      const efT = beds ? `${r.def.effect(lvl)} · Betten voll: bau ein Haus` : lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
       if (r.ef.dataset.t !== efT) { r.ef.dataset.t = efT; r.ef.innerHTML = efT; }
       const nextT = atMax ? nextTierLevel(s, r.def.id) : null;
       // Münzstufen: Preis in seiner Stufe (z. B. „406K“ + Silber-Icon)
       const cc = coinSplit(cost);
-      const ctT = atMax ? (nextT ? `mehr ab Lv ${nextT}` : 'MAX') : (n > 1 ? `×${n} ` : '') + fmt(cc.v) + (over ? ' ▲' : '');
+      const ctT = beds ? 'Betten voll' : atMax ? (nextT ? `mehr ab Lv ${nextT}` : 'MAX') : (n > 1 ? `×${n} ` : '') + fmt(cc.v) + (over ? ' ▲' : '');
       const ctTier = atMax || !cc.t ? '' : String(cc.t);
       if (r.ct.textContent !== ctT || (r.ct.dataset.coin || '') !== ctTier) {
         r.ct.dataset.coin = ctTier;

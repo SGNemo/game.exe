@@ -362,7 +362,7 @@ function track() {
     }
   }
 }
-const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Holz ${fmt(s.mats.holz || 0)} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · Gems ${s.gems}/${s.gemsTotal} (${Object.keys(s.ach).length} Erf.) · ${(completion(s) * 100).toFixed(1)} %`;
+const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt(s.oreRate)}/s · DPS ${fmt(g.st.dps)} · Krümel ${g.krumel.length} · Holz ${fmt(s.mats.holz || 0)} · Stein ${fmt(s.mats.stein || 0)} · Packs ${s.packsOpened}+${s.packs} · Lv ${s.xp.lvl} · Gems ${s.gems}/${s.gemsTotal} (${Object.keys(s.ach).length} Erf.) · ${(completion(s) * 100).toFixed(1)} %`;
 
 // ---------- Klumpen-Messung (CLUMP=1): wie dicht arbeiten die Krümel beieinander? ----------
 const CLUMP = !!process.env.CLUMP;
@@ -411,7 +411,8 @@ function sampleRate() {
   if (t < rateNext) return;
   rateNext = t + 60;
   rateHist.push(Math.max(1e-9, s.oreRate));
-  catchHist.push(s.kern.count > 0 && s.run.maxDepth < (s.kern.best || 0));
+  // Runde 15: bis 10 m über die alte Rekordtiefe zählt noch als Aufholen (dort holt der neue Lauf seine Stärke erst ein)
+  catchHist.push(s.kern.count > 0 && s.run.maxDepth < (s.kern.best || 0) + 10);
   if (rateHist.length > 10) {
     const r = rateHist[rateHist.length - 1] / Math.max(1e-9, rateHist[rateHist.length - 11]);
     // Runde 13: Aufholen nach dem Kernbruch (Rückenwind, Erinnerung) bis zur Rekordtiefe ist keine Explosion
