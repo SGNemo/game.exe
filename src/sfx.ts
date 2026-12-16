@@ -466,14 +466,14 @@ function duck(sec: number) {
   musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime + sec, 0.8);
 }
 
-export type PackSound = 'land' | 'rip' | 'ripdone' | 'fly' | 'common' | 'rare' | 'epic' | 'legendary' | 'tease';
+export type PackSound = 'land' | 'rip' | 'ripdone' | 'fly' | 'common' | 'rare' | 'epic' | 'legendary' | 'tease' | 'swell' | 'hush' | 'sparkle' | 'page';
 
 /** Pack-Sorte für eigene Reiß-Sounds (normal = Papier, moon = weich und luftig, gold = knisternde Folie, holo = glitzerndes Plastik). */
 export type PackTearKind = 'normal' | 'moon' | 'gold' | 'holo';
 
 export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal') {
   const now = performance.now() / 1000;
-  const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : 0.02;
+  const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : name === 'sparkle' || name === 'page' ? 0.12 : 0.02;
   if (now - (last['pk_' + name] ?? 0) < gap) return;
   last['pk_' + name] = now;
   const p = pitch * (0.97 + Math.random() * 0.06);
@@ -508,6 +508,22 @@ export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal
       break;
     case 'fly': sweep(0.18, 0.12, 600 * p, 2400 * p, 0, 2); break;
     case 'tease': tone(880 * p, 0.08, 'sine', 0.05, 1.3); break;
+    // Runde 13: Spannung vor seltenen Karten. pitch = Länge in Sekunden (anschwellendes Rauschen + leiser Ton, der mitsteigt)
+    case 'swell': {
+      const d = Math.max(0.4, pitch);
+      sweep(d, 0.09, 300, 5200, 0, 2.2);
+      tone(220, d, 'sine', 0.035, 2);
+      tone(330, d, 'triangle', 0.02, 2, d * 0.35);
+      break;
+    }
+    // Atem anhalten: kurz alles leiser, ein tiefer, weicher Ton (kurz vor legendär)
+    case 'hush': duck(2.2); tone(98, 0.5, 'sine', 0.12, 0.9); break;
+    // Nachglitzern: einige hohe Glöckchen aus der Pentatonik, verteilt
+    case 'sparkle':
+      for (let i = 0; i < 6; i++) bell([1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 5)] * p, 0.016, i * 0.14 + Math.random() * 0.08, 0.7);
+      break;
+    // Album: weiches Umblättern
+    case 'page': sweep(0.14, 0.05, 900 * p, 2600 * p, 0, 0.8); break;
     case 'common':
       tone(660 * p, 0.12, 'triangle', 0.12, 1.4);
       break;
