@@ -337,6 +337,8 @@ export class Game {
   private idleT = 0;
   private dropQueue = 0;
   private dropEach = 0;
+  /** Davon Willkommens-Regen (Offline-Belohnung): zählt nicht in die Erz-Rate, sonst würde die nächste Offline-Zeit mit aufgeblähter Rate gerechnet. */
+  private dropBonusN = 0;
   private dropT = 0;
   /** Kugel-Trichter: Zeit seit dem letzten automatischen Einwurf */
   autoDropT = 0;
@@ -400,6 +402,7 @@ export class Game {
     this.field.appear = 0.3;
     this.balls = [];
     this.dropQueue = 0;
+    this.dropBonusN = 0;
     this.clearT = -1;
     this.stallT = 0; this.stallDepth = -1; this.sinceBreak = 0;
     // Erz-Rate des alten Laufs vergessen (sonst zahlen Ziele, Automat und Zinsen im neuen Lauf mit alter Rate)
@@ -2224,6 +2227,7 @@ export class Game {
   rainBalls(n: number, value: number) {
     if (n <= 0 || !(value > 0)) return;
     this.addToDrop(n, value / n);
+    this.dropBonusN += n;
     this.ring(0, this.boardTop - 24, '#ffe08a', 30);
     // die Krümel haben sich ausgeruht: alle wachen auf und legen los
     for (const k of this.krumel) {
@@ -2250,7 +2254,7 @@ export class Game {
   }
   emitPack() { this.emit('pack'); }
 
-  private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false) {
+  private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false, bonus = false) {
     const st = this.st;
     this.s.totals.balls++;
     if (this.balls.length >= (forceNew ? MAX_BALLS * 4 : MAX_BALLS)) { // auch eingeworfene: nie mehr als 4× (sonst ruckelt es)
@@ -2267,7 +2271,7 @@ export class Game {
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
     const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
     const sp = this.px.special(kind, value);
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: true, goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0 });
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: true, goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0, ...(bonus ? { bonus: true } : {}) });
   }
 
   private updateBalls(dt: number) {
@@ -2389,7 +2393,7 @@ export class Game {
     const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * pegLvMult(b.lvSum || 0) * this.px.onLand(b, bin));
     this.binFlash[bin] = 1;
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
-    this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2);
+    this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2, !!b.bonus);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
     if (b.kind !== 'mini' && this.inView(b.x, this.binTop, 30)) {
@@ -2829,7 +2833,9 @@ export class Game {
       while (this.dropT >= 1 && this.dropQueue > 0) {
         this.dropT -= 1;
         this.dropQueue--;
-        this.spawnBall(this.chuteX(), this.boardTop - 26, this.dropEach, this.ballOre(), true);
+        const bonus = this.dropBonusN > 0;
+        if (bonus) this.dropBonusN--;
+        this.spawnBall(this.chuteX(), this.boardTop - 26, this.dropEach, this.ballOre(), true, bonus);
       }
     } else this.dropT = 0;
 
