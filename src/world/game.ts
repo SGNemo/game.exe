@@ -42,6 +42,7 @@ import { DeepDetail } from './deepdetail';
 import { DeepVista } from './deepvista';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
+import type { Intro } from './intro';
 import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
 import { RockVariety } from './rockvariety';
@@ -366,6 +367,8 @@ export class Game {
   /** Abstand der Spielfläche vom linken Fensterrand (Leiste links), für HTML-Elemente über der Welt. */
   viewX = 0;
   zoom = 1; userZoom = 1; camX = 0; camY = 0;
+  /** Runde 20: kleines Intro beim allerersten Start (world/intro.ts), sonst null. */
+  intro: Intro | null = null;
   hudTargets = { ore: { x: 30, y: 24 }, shard: { x: 30, y: 60 }, store: { x: 400, y: 560 } };
   /** Auto-Kamera: folgt nach ein paar Sekunden ohne Eingabe einem zufälligen Krümel */
   follow: Krumel | null = null;
@@ -3911,7 +3914,7 @@ export class Game {
     };
     // Pixel-Radius des Lichts -> Zellen (kleine Funzeln zählen nicht)
     const cells = (r: number) => r < 16 ? 0 : Math.min(6, Math.max(2.5, r / 9));
-    for (const [x, y] of this.torchSpots()) add(x, y - 4, 6);
+    for (const [x, y] of this.torchSpots()) if (!this.intro?.hidesTorch(x, y)) add(x, y - 4, 6);
     for (const [x, y, r] of this.ambience.lights) { const R = cells(r); if (R) add(x, y, R); }
     for (const [x, y, r] of this.scenery.lights) { const R = cells(r * 2.4); if (R) add(x, y, R); }
     for (const src of [this.build.lights(), this.expedition.lights(), this.zoo.lights(), this.curios.lights()])
@@ -4139,7 +4142,7 @@ export class Game {
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
     const t = this.time;
-    for (const [x, y] of this.torchSpots()) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
+    for (const [x, y] of this.torchSpots()) if (!this.intro?.hidesTorch(x, y)) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
     // leuchtende Blöcke und Höhlen-Deko (Kristalle, Pilze, Lava) scheinen durch die Dunkelheit
     const ol = this.oreLights;
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
@@ -4287,6 +4290,7 @@ export class Game {
     this.renderShaft(ctx);
     this.ambience.renderSurface(ctx);
     for (const c of f.ropeCols) this.drawRope(ctx, f.left + c * BLOCK + BLOCK / 2, c);
+    this.intro?.renderCover(ctx, pat); // Runde 20: Intro beim ersten Start, Schacht noch nicht gegraben
     // Schacht-Kanten des Feldes
     ctx.fillStyle = 'rgba(181,107,255,0.25)';
     ctx.fillRect(f.left - 1, 0, 1, f.height);
@@ -4303,6 +4307,10 @@ export class Game {
     this.surface.renderAnimals(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
+      // Runde 20: im Intro wachsen Förderturm und Denkmal Stück für Stück von unten
+      const iv = this.intro?.propVis(p.kind) ?? 1;
+      if (iv <= 0) continue;
+      if (iv < 1) { ctx.save(); ctx.beginPath(); ctx.rect(p.x - 80, -this.intro!.propH(p.kind) * iv, 160, 200); ctx.clip(); }
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
@@ -4318,8 +4326,10 @@ export class Game {
       }
       const gl = p.kind === 'lamp' ? [p.x, -22, 22] : p.kind === 'campfire' ? [p.x, -6, 30] : p.kind === 'smithy' ? [p.x + 8, -9, 16] : null;
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
+      if (iv < 1) ctx.restore();
     }
     this.village.renderLife(ctx, x0, x1);
+    this.intro?.render(ctx);
     this.village.drawHover(ctx);
     this.surface.renderFront(ctx, x0, x1);
     this.heroes.draw(ctx, this.time, x0, x1);
@@ -4533,7 +4543,7 @@ export class Game {
     const own = hasSheet('torch');
     for (const [x, y] of this.torchSpots()) {
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
-      if (!this.inView(x, y, 32)) continue;
+      if (!this.inView(x, y, 32) || this.intro?.hidesTorch(x, y)) continue;
       // warmes Feuerlicht: weiter, weicher Schein in Orange, heller Kern in Gelb
       glow(ctx, x, y - 4, 64 + fl * 5, '255,138,60', 0.16);
       glowPx(ctx, x, y - 4, 32, 'warm', 0.42); // Runde 12: Pixel-Licht statt Verlauf (ruhig, ohne Flackern)
