@@ -3467,10 +3467,24 @@ export class Game {
     for (const l of this.lasers) {
       const a = Math.min(1, l.life * 3);
       const w = 2 + 10 * Math.max(0, l.life - 0.3) + Math.sin(t * 60) * 0.6;
-      for (const [ww, col] of [[w * 2.2, `rgba(255,60,200,${0.25 * a})`], [w, `rgba(255,120,230,${0.7 * a})`], [Math.max(1, w * 0.35), `rgba(255,255,255,${a})`]] as [number, string][]) {
-        ctx.fillStyle = col;
-        ctx.fillRect(l.w0 - 20, l.y - ww / 2, l.w1 - l.w0 + 40, ww);
-        ctx.fillRect(l.x - ww / 2, -20, ww, l.h1 + 40);
+      // Runde 20 (Design-Rundgang): Strahl leuchtet am Treffpunkt und läuft zu den Feld-Rändern weich aus,
+      // statt als hartes Kreuz übers ganze Feld zu liegen
+      const hx0 = l.w0 - 20, hx1 = l.w1 + 20, vy0 = -20, vy1 = l.h1 + 20;
+      const fade = (rgb: string, al: number, horiz: boolean) => {
+        const g = horiz ? ctx.createLinearGradient(hx0, 0, hx1, 0) : ctx.createLinearGradient(0, vy0, 0, vy1);
+        const c = clamp(horiz ? (l.x - hx0) / (hx1 - hx0) : (l.y - vy0) / (vy1 - vy0), 0.02, 0.98);
+        g.addColorStop(0, `rgba(${rgb},0)`);
+        g.addColorStop(Math.max(0, c - 0.25), `rgba(${rgb},${0.35 * al})`);
+        g.addColorStop(c, `rgba(${rgb},${al})`);
+        g.addColorStop(Math.min(1, c + 0.25), `rgba(${rgb},${0.35 * al})`);
+        g.addColorStop(1, `rgba(${rgb},0)`);
+        return g;
+      };
+      for (const [ww, rgb, al] of [[w * 2.2, '255,60,200', 0.25 * a], [w, '255,120,230', 0.7 * a], [Math.max(1, w * 0.35), '255,255,255', a]] as [number, string, number][]) {
+        ctx.fillStyle = fade(rgb, al, true);
+        ctx.fillRect(hx0, l.y - ww / 2, hx1 - hx0, ww);
+        ctx.fillStyle = fade(rgb, al, false);
+        ctx.fillRect(l.x - ww / 2, vy0, ww, vy1 - vy0);
       }
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -4252,6 +4266,8 @@ export class Game {
         const dirtRows = 2 + (Math.sin(col * 1.3) + ((col * 2654435761) >>> 0) / 4294967296 > 0.9 ? 1 : 0) - (((col * 40503) >>> 0) % 7 === 0 ? 1 : 0);
         let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r <= dirtRows ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
         // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
+        // Runde 20: Lehm unter dem Dorf greift in welligen Zungen in den Fels darunter (keine gerade Kante)
+        if (!dark && fr0 >= 0 && fr0 < 3 && fr0 < Math.floor(1.2 + Math.sin(col * 0.71) * 1.1 + Math.sin(col * 0.23 + 2) * 0.9 + (((col * 2246822519) >>> 0) % 100) / 160)) rock = 'loam';
         const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
         if (deep && hasAnim('block', deep)) rock = deep;
         const h = (r * 7919 + col * 104729) >>> 0;
@@ -4263,9 +4279,10 @@ export class Game {
         const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
         // Runde 11: wie im Feld randlos, mit zarter Fuge (Gras und Schacht-Fels bleiben Kacheln)
-        const smooth = !dark && sh2 === 'block' && an !== 'grass' && seamB !== 'block';
+        const smooth = !dark && sh2 === 'block' && seamB !== 'block'; // Runde 20: auch die Gras-Reihe randlos (vorher Kachel-Raster unter dem Dorfweg)
         drawSprite(x, smooth ? seamB : sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
-        if (smooth) { x.fillStyle = SEAM_SAME; x.fillRect(col * BLOCK + BLOCK - 1, r * BLOCK, 1, BLOCK); x.fillRect(col * BLOCK, r * BLOCK + BLOCK - 1, BLOCK, 1); }
+        // Runde 20: im Erdreich unter dem Dorf ohne Fugen-Raster
+        if (smooth && fr0 >= 0) { x.fillStyle = SEAM_SAME; x.fillRect(col * BLOCK + BLOCK - 1, r * BLOCK, 1, BLOCK); x.fillRect(col * BLOCK, r * BLOCK + BLOCK - 1, BLOCK, 1); }
         // Schicht-Bänder wie im Feld
         if (!bed && fr0 >= 0) {
           const tn = bandTint(geoFor(f.seed), col + 60, fr0, f.seed);
