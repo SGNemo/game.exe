@@ -3587,7 +3587,7 @@ export class Game {
     {
       const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
       this.fogT = t;
-      fog.update({ cols: f.cols, rows: f.rows, isOpen: i => !f.isAlive(i) && !f.solid[i], canSee: i => { const sd = f.sideOf(i); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; }, extra: this.portals.active ? this.portals.cells : undefined },
+      fog.update({ cols: f.cols, rows: f.rows, isOpen: i => !f.isAlive(i) && !f.solid[i], canSee: i => { const sd = f.sideOf(i); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; }, extra: this.portals.active ? this.portals.cells : undefined, entry: x => f.isEntry(x) },
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt);
     }
     const fogged = (i: number) => this.fog.hidden(i);
