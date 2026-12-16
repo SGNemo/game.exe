@@ -47,3 +47,26 @@ describe('Dorfleben', () => {
     for (let i = 2; i < 40; i++) expect(st[i]).not.toBe(st[i - 2]);
   });
 });
+
+// Runde 16: Feste & Klang
+import { FESTS as FESTS16, FEST_BY_ID, possibleFests as possible16, FEST_GIFT_SEC } from '../src/data/villagelife';
+import { moodTags, trackScore, TRACKS as TRACKS16, MOOD_DEFAULT } from '../src/data/music';
+describe('Runde 16: Dorffeste', () => {
+  it('Kernbruch-Feier kommt nie per Zufall', () => {
+    const L = () => 5;
+    expect(possible16(L, true).some(f => f.special)).toBe(false);
+    expect(FEST_BY_ID.kern.special).toBe(true);
+  });
+  it('jedes Fest hat einen Aufbau und dauert höchstens 2 min', () => {
+    for (const f of FESTS16) { expect(f.deco).toBeTruthy(); expect(f.dur).toBeLessThanOrEqual(120); }
+    expect(FEST_GIFT_SEC).toBeLessThanOrEqual(60);
+  });
+  it('beim Fest passt Festmusik im Dorf am besten', () => {
+    const m = { ...MOOD_DEFAULT, fest: true };
+    expect(moodTags(m).get('fest')).toBeGreaterThan(0);
+    const best = TRACKS16.reduce((a, b) => trackScore(b, m) > trackScore(a, m) ? b : a);
+    expect(best.tags).toContain('fest');
+    const normal = TRACKS16.reduce((a, b) => trackScore(b, MOOD_DEFAULT) > trackScore(a, MOOD_DEFAULT) ? b : a);
+    expect(normal.tags).not.toContain('fest');
+  });
+});

@@ -5,6 +5,7 @@ import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
 import { losChance, losCooldown } from './luck';
 import { autoDropEvery } from './autoshop';
+import { bellCount, bellPause, BELL_MULT, BELL_RING, chainCount, CHAIN_FULL, CHAIN_LEN, CHAIN_STEP, spinnerCount, SPIN_MULT } from './spezialnaegel';
 import { binEventEvery, blitzPegs, blitzTargets, BLITZ_CHARGE, BLITZ_MULT, GOLD_MULT, kometChance, schatzChance, starPegs, STAR_MULT } from './plinkofun';
 
 const x = (v: number) => '×' + fmt(v);
@@ -44,6 +45,13 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
     effect: l => `${pct(kometChance(l))} Kometen: +20 % je Nagel, das Fach glüht danach` },
   { id: 'blitzpeg', name: 'Blitz-Nägel', group: 'Nagelbrett', baseCost: 250000, growth: 2.7, max: 5, unlockOre: 120000,
     effect: l => `${blitzPegs(l)} Nägel laden sich auf: nach ${BLITZ_CHARGE} Treffern Blitz auf ${blitzTargets(l)} Kugeln (×${fmt(BLITZ_MULT)})` },
+  // Runde 16 (Feste & Klang): Ketten-, Dreh- und Glocken-Nägel, siehe data/spezialnaegel.ts
+  { id: 'kettenpeg', name: 'Ketten-Nägel', group: 'Nagelbrett', baseCost: 300000, growth: 2.7, max: 4, unlockOre: 150000,
+    effect: l => `${chainCount(l)} ${chainCount(l) === 1 ? 'Kette' : 'Ketten'} aus ${CHAIN_LEN} Nägeln: je Glied ${x(CHAIN_STEP)}, ganze Kette noch ${x(CHAIN_FULL)}` },
+  { id: 'drehpeg', name: 'Drehkreuze', group: 'Nagelbrett', baseCost: 600000, growth: 2.7, max: 4, unlockOre: 300000,
+    effect: l => `${spinnerCount(l)} ${spinnerCount(l) === 1 ? 'Drehkreuz wirbelt' : 'Drehkreuze wirbeln'} Kugeln zur Seite (einmal ${x(SPIN_MULT)})` },
+  { id: 'glockpeg', name: 'Glocken-Nägel', group: 'Nagelbrett', baseCost: 1200000, growth: 2.8, max: 4, unlockOre: 600000,
+    effect: l => `${bellCount(l)} ${bellCount(l) === 1 ? 'Glocke läutet' : 'Glocken läuten'} das Fach darunter golden (${x(BELL_MULT)}, ${BELL_RING} s, Pause ${fmt(bellPause(l))} s)` },
   // Glücksspiel
   { id: 'binevent', name: 'Fächer-Überraschung', group: 'Glücksspiel', baseCost: 20000, growth: 2.5, max: 6, unlockOre: 10000,
     effect: l => `etwa alle ${fmt(binEventEvery(l))} s: Goldfach (×${GOLD_MULT}), ?-Fach, Glücks-Ballon oder Kugelschauer` },
@@ -81,6 +89,8 @@ export interface PlinkoStats {
   losfach: number;
   /** Runde 10 Plinko-Spaß: Stufen (Zahlen in data/plinkofun.ts) */
   starPegs: number; blitzPegs: number; blitzLvl: number; schatzBall: number; kometBall: number; binEvent: number;
+  /** Runde 16: Ketten, Drehkreuze, Glocken (Anzahl) und Glocken-Stufe */
+  chainPegs: number; spinPegs: number; bellPegs: number; bellLvl: number;
   /** Kugel-Trichter: alle so viele Sekunden automatisch einwerfen (0 = aus, Knopf nötig) */
   autoDrop: number;
   /** Kugel-Quelle: alle so viele Sekunden eine Gratis-Kugel */
@@ -100,6 +110,7 @@ export function computePlinkoStats(s: GameState): PlinkoStats {
     slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), slotBuild: L('slotbau'), losfach: L('losfach'),
     starPegs: starPegs(L('sternpeg')), blitzPegs: blitzPegs(L('blitzpeg')), blitzLvl: L('blitzpeg'),
     schatzBall: schatzChance(L('schatzball')), kometBall: kometChance(L('kometball')), binEvent: L('binevent'),
+    chainPegs: chainCount(L('kettenpeg')), spinPegs: spinnerCount(L('drehpeg')), bellPegs: bellCount(L('glockpeg')), bellLvl: L('glockpeg'),
     autoDrop: L('trichter') && !s.autoOff?.trichter ? autoDropEvery(1 + L('trichter_takt')) : 0,
     springEvery: springEvery(L('quelle')),
     springValue: springValue(L('quellgold')),

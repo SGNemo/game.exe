@@ -133,16 +133,23 @@ export const TRACKS: Track[] = [
   { name: 'Kernklang', bpm: 66, chords: [[48, 55, 59, 62, 64], [53, 57, 60, 64, 67], [45, 52, 55, 59, 62], [50, 53, 57, 60, 65]],
     scale: [60, 62, 64, 67, 69, 71, 72, 76], pad: 'bell', lead: 'arp', drums: 'brush', swing: 0.1, tone: 1900,
     tags: ['dorf', 'abend', 'kern', 'tief', 'hoehle'], need: { kern: 1, text: 'nach dem ersten Kernbruch' } },
-  // ---- Runde 16: drei neue Sonder-Platten (Fest, ganz tief, nach mehreren Kernbrüchen) ----
-  { name: 'Laternenfest', bpm: 84, chords: [[53, 57, 60, 64], [48, 52, 55, 60, 62], [50, 53, 57, 60, 64], [46, 50, 53, 57, 60]],
+  // ---- Runde 16: drei neue Sonder-Platten (Stollen, ganz tief, nach mehreren Kernbrüchen) ----
+  { name: 'Grubenlampe', bpm: 84, chords: [[53, 57, 60, 64], [48, 52, 55, 60, 62], [50, 53, 57, 60, 64], [46, 50, 53, 57, 60]],
     scale: [65, 67, 69, 72, 74, 77, 79, 81], pad: 'pluck', lead: 'motif', drums: 'shuffle', swing: 0.2, tone: 2100,
-    tags: ['dorf', 'fest', 'abend', 'nacht', 'tal'], need: { depth: 40, text: 'ab 40 m Rekordtiefe' } },
+    tags: ['hoehle', 'abend', 'loam', 'stube', 'dirt'], need: { depth: 40, text: 'ab 40 m Rekordtiefe' } },
   { name: 'Sternenwiege', bpm: 60, chords: [[52, 59, 62, 66], [48, 55, 59, 64], [50, 57, 60, 64], [47, 54, 57, 62]],
     scale: [64, 67, 69, 71, 74, 76, 79, 83], pad: 'kalimba', lead: 'bell', drums: 'none', swing: 0.05, tone: 2300,
     tags: ['hoehle', 'tief', 'stern', 'leere', 'jenseits', 'nacht', 'sterne'], need: { depth: 200, text: 'ab 200 m Rekordtiefe' } },
   { name: 'Zweiter Frühling', bpm: 76, chords: [[55, 59, 62, 66], [52, 55, 59, 64], [48, 52, 55, 59], [50, 54, 57, 62]],
     scale: [62, 64, 67, 69, 71, 74, 76, 79], pad: 'kalimba', lead: 'flute', drums: 'brush', swing: 0.14, tone: 2000,
     tags: ['dorf', 'tag', 'tal', 'herbst', 'klar', 'regenbogen'], need: { kern: 3, text: 'nach dem dritten Kernbruch' } },
+  // ---- Runde 16: Festmusik (läuft fast nur, wenn im Dorf gefeiert wird) ----
+  { name: 'Krümel-Kirmes', bpm: 94, chords: [[48, 55, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67], [48, 52, 55, 60]],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'pluck', lead: 'flute', drums: 'shuffle', swing: 0.2, tone: 2400,
+    tags: ['fest', 'dorf', 'tag'] },
+  { name: 'Laternenreigen', bpm: 92, chords: [[50, 57, 62, 66], [55, 59, 62, 67], [47, 54, 59, 62], [52, 55, 59, 64]],
+    scale: [62, 64, 66, 69, 71, 74, 76, 78], pad: 'bell', lead: 'motif', drums: 'brush', swing: 0.14, tone: 2100,
+    tags: ['fest', 'dorf', 'nacht'] },
 ];
 
 /** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
@@ -163,7 +170,7 @@ const PLACE_HINT: Record<string, string> = {
 };
 const WHEN_HINT: Record<string, string> = {
   regen: 'bei Regen', schnee: 'bei Schnee', gewitter: 'bei Gewitter', nebel: 'bei Nebel', sturm: 'bei Sturm', sterne: 'bei Sternschnuppen',
-  regenbogen: 'beim Regenbogen', fest: 'beim Dorffest', nacht: 'nachts', abend: 'abends', tag: 'am Tag', tief: 'in der Tiefe', dorf: 'im Dorf', hoehle: 'in Höhlen',
+  regenbogen: 'beim Regenbogen', fest: 'bei Dorffesten', nacht: 'nachts', abend: 'abends', tag: 'am Tag', tief: 'in der Tiefe', dorf: 'im Dorf', hoehle: 'in Höhlen',
 };
 export function trackHint(tr: Track): string {
   if (tr.need) return tr.need.text;
@@ -187,7 +194,7 @@ export interface MusicMood {
   weather?: string;
   /** Tiefe in Metern an der Bildmitte */
   depth: number;
-  /** Runde 16: gerade ist Dorffest */
+  /** Runde 16: im Dorf läuft gerade ein Fest */
   fest?: boolean;
 }
 
@@ -209,7 +216,8 @@ export function moodTags(m: MusicMood): Map<string, number> {
   else if (dorf) t.set('klar', 0.8);
   const day = m.night > 0.6 ? 'nacht' : m.dusk > 0.5 ? 'abend' : m.night < 0.3 ? 'tag' : '';
   if (day) t.set(day, dorf ? 1.5 : 0.5);
-  if (dorf && m.fest) t.set('fest', 2.5);
+  // Runde 16: beim Dorffest spielt oben Festmusik
+  if (m.fest && dorf) t.set('fest', 8);
   return t;
 }
 
