@@ -348,7 +348,7 @@ async function start() {
     const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
     if (!t) return;
     if (document.body.classList.contains('collapsed')) toggleSide();
-    panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined);
+    panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined, true, 'cat' in t ? t.cat : undefined);
   };
   $('views').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');

@@ -1,11 +1,12 @@
 // Baumaterial für Gebäude (Wunsch der Person, Runde 12): Gebäude baut man nicht nur mit Erz, sondern mit
 // Material aus dem Untergrund. Stein (Bruchstein) fällt beim Abbau, Holz aus Bäumen, Glibber von Monstern,
 // Zahnräder und Leuchtkristalle aus der Expedition. Nur das Bauen (Stufe 0 -> 1) braucht Material,
-// das Ausbauen kostet weiter nur Erz.
+// das Ausbauen kostet weiter nur Erz (Ausnahme: Basislager-Ausbau, siehe data/camp.ts).
 // Nie festhängen: Ein Material zählt nur, wenn seine Quelle schon freigeschaltet ist, sonst entfällt es.
 // Die Mengen sind ein erster Vorschlag; Feinschliff macht das Balancing.
 import type { GameState } from '../state';
 import { isUnlocked } from './unlocks';
+import { CAMP_MATS } from './camp';
 
 export type Mat = 'stein' | 'holz' | 'glibber' | 'zahnrad' | 'kristall';
 export const MAT_NAME: Record<Mat, string> = { stein: 'Stein', holz: 'Holz', glibber: 'Glibber', zahnrad: 'Zahnräder', kristall: 'Leuchtkristalle' };
@@ -37,8 +38,9 @@ export const BUILD_MATS: Record<string, Partial<Record<Mat, number>>> = {
 
 /** Was das Upgrade auf der nächsten Stufe an Material kostet (leer = nichts). */
 export function matCost(s: GameState, id: string, lvl = s.upgrades[id] || 0): Partial<Record<Mat, number>> {
-  const need = BUILD_MATS[id];
-  if (!need || lvl > 0) return {};
+  // Runde 13: Basislager-Ausbau braucht Material auf jeder Stufe
+  const need = CAMP_MATS[id] ? CAMP_MATS[id][lvl] : lvl > 0 ? undefined : BUILD_MATS[id];
+  if (!need) return {};
   const out: Partial<Record<Mat, number>> = {};
   for (const [m, n] of Object.entries(need) as [Mat, number][]) if (n > 0 && isUnlocked(s, MAT_UNLOCK[m])) out[m] = n;
   return out;

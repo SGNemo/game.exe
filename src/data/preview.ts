@@ -66,6 +66,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   rubbel: byDepth(38),
   offline: s => ({ text: `nach ${OFFLINE_PLAYSEC / 60} min Spielzeit · noch ${Math.max(1, Math.ceil((OFFLINE_PLAYSEC - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / OFFLINE_PLAYSEC) }),
   ultra: byDepth(40),
+  lager: s => ({ text: 'wenn das Basislager steht', prog: (s.upgrades?.basislager || 0) > 0 ? 0.7 : clamp((s.totals.maxDepth || 0) / 60) * 0.5 }),
   doppelt: byDepth(60),
   ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
   // Runde 9: Endgame

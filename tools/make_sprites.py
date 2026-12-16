@@ -1794,6 +1794,7 @@ def main():
     import sprites_monster2  # Runde 13 Grafik: alle Monster neu (Angriff), eigene Boss-Bilder
     import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
     import sprites_fels  # Runde 12 Grafik: Gestein und Erze je Zone neu, Erz passend zum Fels (ore_rock)
+    import sprites_lager  # Runde 13: Basislager-Ausbau (Sheet camp)
     import sprites_round18  # Flatter-Flügel statt Höhlen-Seile, mehr Ruhe-Animationen (Krümel, Helden, Tiere)
     import sprites_musikbox  # Runde 13: Musik-Box im Dorf (Jukebox)
     import sprites_idle2  # Runde 13 Grafik: gähnen/kratzen/schütteln/summen (Krümel), Dorfbewohner-Ruhe-Animationen
@@ -1875,6 +1876,7 @@ def main():
     sprites_wunder.add_wonders(sheets)
     sprites_wunder.add_goals(sheets)
     sprites_fels.add_fels(sheets)
+    sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau
     sprites_musikbox.add_musikbox(sheets)
     sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {

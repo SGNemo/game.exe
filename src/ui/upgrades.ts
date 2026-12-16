@@ -45,6 +45,7 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Klettern: { label: 'Klettern', icon: 'speed' }, 'Brett & Fächer': { label: 'Brett & Fächer', icon: 'bin' }, 'Nägel': { label: 'Nägel', icon: 'peg' },
   Kugeln: { label: 'Kugeln', icon: 'ball' }, 'Erz & Adern': { label: 'Erz & Adern', icon: 'ore' }, 'Sonderblöcke': { label: 'Sonderblöcke', icon: 'block' },
   'Beben & Sprengen': { label: 'Beben & Sprengen', icon: 'aoe' }, Ereignisse: { label: 'Ereignisse', icon: 'luck' },
+  Basislager: { label: 'Basislager', icon: 'sleep' },
   'Häuser': { label: 'Wohnhäuser', icon: 'house' },
   Packs: { label: 'Packs', icon: 'pack' },
   Offline: { label: 'Offline', icon: 'offline' },
@@ -254,9 +255,10 @@ export class UpgradePanel {
    * Runde 12: Ort öffnen (Klick auf Gebäude, Statue, Haus oder Brett in der Welt).
    * flash = Leiste kurz aufleuchten lassen, damit man sieht, wo es hingeht.
    */
-  openPlace(tab: Tab, bld?: string, flash = true) {
-    const same = tab === this.tab && (!bld || this.sel[tab] === 'b:' + bld);
-    if (bld) this.sel[tab] = 'b:' + bld;
+  openPlace(tab: Tab, bld?: string, flash = true, cat?: string) {
+    const want = bld ? 'b:' + bld : cat;
+    const same = tab === this.tab && (!want || this.sel[tab] === want);
+    if (want) this.sel[tab] = want;
     this.tab = tab;
     this.rebuild(true);
     if (!same) { this.root.scrollTop = 0; bump(this.root, 'tabin'); }
