@@ -94,7 +94,8 @@ function summarize(runs: Run[]): Row[] {
     if (!rs.length) continue;
     // Tempo: gegrabene Meter pro Stunde über alle Läufe (ein Kernbruch fängt bei 0 an, die Meter zählen weiter)
     const dm = rs.map(r => r.dug);
-    const worst = rs.reduce((a, b) => (b.boom > a.boom ? b : a));
+    // Runde 15: Explosion als Median der Saaten (der schlimmste Lauf allein sprang zufällig zwischen Grün und Rot)
+    const byBoom = [...rs].sort((a, b) => a.boom - b.boom), mid = byBoom[Math.floor((byBoom.length - 1) / 2)];
     rows.push({
       id, strat: st, n: rs.length,
       dm: median(dm) / HOURS, dmLo: Math.min(...dm) / HOURS, dmHi: Math.max(...dm) / HOURS,
@@ -102,7 +103,7 @@ function summarize(runs: Run[]): Row[] {
       lvl: median(rs.map(r => r.final.lvl - r.final.from.lvl)),
       pct: median(rs.map(r => r.final.pct)),
       wall: maxOf(rs.map(r => r.maxStallMin)),
-      boom: worst.boom, boomDepth: worst.boomDepth,
+      boom: mid.boom, boomDepth: mid.boomDepth,
       offline: maxOf(rs.map(r => r.offline)),
       gems: median(rs.map(r => r.gemsPerH)),
       bugs: rs.reduce((a, r) => a + r.bugs.length, 0),
@@ -173,7 +174,7 @@ try {
   L.push(`# Szenario-Check (${new Date().toISOString().slice(0, 16).replace('T', ' ')})`);
   L.push('');
   L.push(`Je Start ${SEEDS} Saaten, ${HOURS} h weitergespielt (${STRATS.join(', ')}), Schritt 0,2 s. Rechenzeit ${Math.round((Date.now() - t0) / 1000)} s. Start-Spielstände ${HASH}.`);
-  L.push('Tempo = gegrabene Meter pro Stunde (Median, in Klammern kleinster–größter Lauf; nach einem Kernbruch zählt der neue Lauf weiter). Wand = längster Stillstand. Explosion = größter Sprung der Erz-Rate in 10 Minuten. Offline = Erz pro Stunde weg im Verhältnis zu aktiv (über 100 % lohnt Weggehen mehr als Spielen). Ampel-Grenzen oben in tools/szenario.ts.');
+  L.push('Tempo = gegrabene Meter pro Stunde (Median, in Klammern kleinster–größter Lauf; nach einem Kernbruch zählt der neue Lauf weiter). Wand = längster Stillstand. Explosion = größter Sprung der Erz-Rate in 10 Minuten (Median der Saaten; nach einem Kernbruch erst ab 10 m über der alten Rekordtiefe). Offline = Erz pro Stunde weg im Verhältnis zu aktiv (über 100 % lohnt Weggehen mehr als Spielen). Ampel-Grenzen oben in tools/szenario.ts.');
   L.push('');
   if (alt) {
     L.push(`## Alt (${VS}) gegen neu`);
