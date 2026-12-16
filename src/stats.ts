@@ -12,7 +12,7 @@ import { cosmosBonus } from './data/cosmos';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
-import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './data/afk';
+import { OFFLINE_BASE, OFFLINE_MAX, OFFLINE_PER_NIGHT } from './data/afk';
 import { FIELD_UP_COLS, FIELD_UP_ROWS, STORE_BASE, fieldColsFor, fieldRowsFor, layerSpanFor } from './data/upgrades';
 import { aoeStats, type AoeStats } from './data/aoe';
 import { buildStats, type BuildStats } from './data/build';
@@ -341,7 +341,7 @@ export function computeStats(s: GameState): Stats {
     packDiscount: Math.pow(0.93, L('packcost')),
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
     luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
-    offlineEff: OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule'),
+    offlineEff: Math.min(OFFLINE_MAX, OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule')),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH,
     tailwind: tw,
     oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore),
@@ -368,7 +368,7 @@ export function computeStats(s: GameState): Stats {
  *  Arbeitszeit ×PAUSE_WORK, Schlaf/Pause ×PAUSE_REST, Biss ×PAUSE_DMG (gleicht die Pausen ungefähr aus, Bot-Abgleich). */
 const simEnv = (k: string) => (globalThis as Record<string, unknown>)[k];
 export const PAUSE_WORK = Number(simEnv("SIM_PW")) || 0.6, PAUSE_REST = Number(simEnv("SIM_PR")) || 1.5, PAUSE_DMG = Number(simEnv("SIM_PD")) || 1.6;
-export const ORE_EXP = Number((globalThis as { SIM_OREEXP?: number }).SIM_OREEXP) || 0.7;
+export const ORE_EXP = Number((globalThis as { SIM_OREEXP?: number }).SIM_OREEXP) || 0.65;
 function dampOre(st: Stats): Stats {
   const p = st.valueMult * st.oreMult * st.binMult;
   if (ORE_EXP < 1 && p > 1) st.oreMult *= Math.pow(p, ORE_EXP - 1);

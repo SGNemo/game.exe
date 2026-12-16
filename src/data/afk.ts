@@ -9,6 +9,8 @@ export const AFK_MULT = 0.6;
 /** Offline (Spiel zu): Grund-Tempo und Plus je Stufe „Nachtschicht“. Vorher 50 % + 10 %. */
 export const OFFLINE_BASE = 0.3;
 export const OFFLINE_PER_NIGHT = 0.07;
+/** Runde 10: Offline nie schneller als aktiv (Nachteule-Karte war ungedeckelt, Test zeigte 108 %). */
+export const OFFLINE_MAX = 0.8;
 
 /** Krümel-Kraft-Faktor nach Sekunden ohne Eingabe. */
 export function afkMult(idleSec: number): number {

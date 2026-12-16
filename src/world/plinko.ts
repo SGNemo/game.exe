@@ -111,7 +111,9 @@ export class PlinkoExtras {
   /** Würfelt eine Spezial-Kugel (nur wenn die Kugel noch keine Karten-Art hat). */
   special(kind: BallKind, value: number): { kind: BallKind; value: number; r: number } {
     const p = this.ps;
-    this.avgBall += (value - this.avgBall) * 0.02;
+    // Runde 10: Bonus-Kugeln (Glockenschlag, Kugelschauer, Gold) zahlen ein Vielfaches von avgBall und fließen selbst
+    // wieder ein. Ohne Deckel schaukelt sich das hoch (Bot: Erz unendlich). Mit höchstens ×1,5 bleibt avgBall unter 2× Grundwert.
+    this.avgBall += (Math.min(value, Math.max(1, this.avgBall) * 1.5) - this.avgBall) * 0.02;
     if (kind) return { kind, value, r: 3.5 };
     const r = rnd();
     if (r < p.giantBall) return { kind: 'giant', value: value * 4, r: 6 };
