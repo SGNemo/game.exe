@@ -6,7 +6,7 @@
 // - Nach einer Weile werden Monster müde und buddeln sich wieder ein, damit nichts ewig blockiert.
 // Ton: cozy, nie frustrierend. Höchstens 20 % des Schwarms liegen gleichzeitig im Grab.
 import { oreTxt } from '../coins';
-import { drawSprite, hasAnim, hasSheet } from '../assets';
+import { drawSprite, hasAnim, hasSheet, sheetFrameH } from '../assets';
 import { markWarden, WARDEN_BLOCKS, WARDEN_BY_TYPE, WARDEN_HP, WARDEN_INTRO, WARDEN_LIFE, WARDEN_ORE, WARDEN_ROAR, wardenDue, MONSTER_BY_ID, type WardenDef, BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
 import { ZOO_DEPTH } from '../data/zoo';
 import { addFame } from '../data/fame';
@@ -45,6 +45,8 @@ export interface Monster {
   /** Runde 12: Wächter einer Kern-Schicht (Boss mit eigenem Auftritt und Brüllen) */
   warden?: WardenDef;
   roarT?: number;
+  /** nur Optik: Angriffs-Animation läuft noch so lange (s) */
+  atk?: number;
 }
 /** Runde 6: Monster-Nest auf dem Boden einer Höhle. Wacht auf, wenn Krümel in die Nähe kommen, und brütet ein paar Monster aus. */
 export interface Nest { cell: number; x: number; y: number; hp: number; maxHp: number; eggs: number; next: number; active: boolean; hurt: number; dying: number; t: number }
@@ -53,6 +55,9 @@ export interface Trap { cell: number; x: number; y: number; uses: number; cd: nu
 type Target = { x: number; y: number; cell: number; m?: Monster; n?: Nest };
 interface Soul { k: Krumel; x: number; y: number; x0: number; y0: number; t: number; dur: number }
 interface Drop { x: number; y: number; vx: number; vy: number; life: number }
+
+/** Dauer der Angriffs-Animation (6 Bilder bei 12 fps), nur Optik. */
+const ATTACK_ANIM = 0.5;
 
 /** '#ff7a3c' -> '255,122,60' (für glow). */
 function hexRgb(h: string): string {
@@ -186,6 +191,7 @@ export class Monsters {
   private roar(m: Monster) {
     const g = this.g, f = g.field, w = m.warden!;
     const on = g.onScreen(m.x, m.y);
+    m.atk = ATTACK_ANIM;
     g.ring(m.x, m.y, w.color, 46);
     g.ring(m.x, m.y, w.color, 26);
     if (on) { g.shake = Math.max(g.shake, 3); sfx('heartbeat', 0.5); }
@@ -237,6 +243,7 @@ export class Monsters {
     for (const m of this.list) {
       m.t += dt;
       m.hurt = Math.max(0, m.hurt - dt * 4);
+      if (m.atk) m.atk = Math.max(0, m.atk - dt);
       if (m.rise > 0) {
         // Wächter: grollt erst im Boden, dann bricht er heraus
         if (m.warden) {
@@ -319,6 +326,7 @@ export class Monsters {
       if ((k.mode !== 'work' && k.mode !== 'flee') || k.kind === 'geist') continue;
       if (Math.abs(k.x - m.x) > 10 || Math.abs(k.y - m.y) > 10) continue;
       m.cd = 2.2;
+      m.atk = ATTACK_ANIM;
       if (k.kind === 'jaeger') {
         // Jäger stecken einen Treffer meist weg (Bosse erschrecken nur)
         if (!m.boss && rnd() < deathChance(ms.angel, true, this.deadShare())) { this.kill(k, m); return; }
@@ -1051,12 +1059,17 @@ export class Monsters {
         if (m.rise > 1.2) return;
       }
       glow(ctx, m.x, fy - 12, (w ? 40 : 30) + Math.sin(m.t * 3) * 3, wc, w ? 0.4 : 0.3, 'soft');
-      ctx.save();
-      ctx.translate(m.x, fy);
-      ctx.scale(sc, sc);
-      ctx.translate(-m.x, -fy);
-      this.drawMonsterBody(ctx, m);
-      ctx.restore();
+      // Runde 13: eigene Boss-Bilder in voller Auflösung (statt das kleine Monster grob hochzuskalieren)
+      const bossSheet = 'boss_' + m.type.id;
+      if (hasSheet(bossSheet)) this.drawMonsterBody(ctx, m, bossSheet, sc);
+      else {
+        ctx.save();
+        ctx.translate(m.x, fy);
+        ctx.scale(sc, sc);
+        ctx.translate(-m.x, -fy);
+        this.drawMonsterBody(ctx, m);
+        ctx.restore();
+      }
       const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
       const x = Math.round(m.x), top = Math.round(fy - (w ? 37 : 30) + (m.rise > 0 ? Math.min(1.6, m.rise) * 10 : 0) + (m.burrow >= 0 ? m.burrow * 8 : 0));
       if (hasSheet('boss_crown')) drawSprite(ctx, 'boss_crown', 'idle', m.t, x, top - 3, { alpha });
@@ -1090,25 +1103,29 @@ export class Monsters {
     this.drawMonsterBody(ctx, m);
   }
 
-  private drawMonsterBody(ctx: CanvasRenderingContext2D, m: Monster) {
+  /** big: eigenes Boss-Sheet, das schon groß gemalt ist (Faktor nur für Schatten, Licht und Einsinken). */
+  private drawMonsterBody(ctx: CanvasRenderingContext2D, m: Monster, big?: string, sc = 1) {
     const t = m.t, id = m.type.id, [c0, c1, c2] = m.type.col;
     const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
-    const sink = m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? Math.min(1.6, m.rise) * 10 : 0;
+    const sink = (m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? Math.min(1.6, m.rise) * 10 : 0) * sc;
     const x = Math.round(m.x), y = Math.round(m.y + 6 + sink); // y = Füße
     const moving = m.stun <= 0 && m.dying < 0;
-    const sheet = 'monster_' + id;
-    if (m.type.glow || id === 'krabbe') glow(ctx, x, y - 5, 14, m.type.glow || '120,220,255', 0.35, 'soft');
+    const sheet = big || 'monster_' + id;
+    if (m.type.glow || id === 'krabbe') glow(ctx, x, y - 5 * sc, 14 * sc, m.type.glow || '120,220,255', 0.35, 'soft');
     // Schatten wie bei den Krümeln: zwei dunkle Pixel-Streifen unter den Füßen (Fledermaus fliegt: kleiner und blasser)
-    if (sink < 2) {
-      const fly = !!m.type.fly, w = fly ? 3 : 5;
+    if (sink < 2 * sc) {
+      const fly = !!m.type.fly, w = Math.round((fly ? 3 : 5) * sc);
       ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.2 : 0.34) * alpha).toFixed(2)})`;
       ctx.fillRect(x - w + 1, y - 1, w * 2 - 2, 1);
       ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.12 : 0.22) * alpha).toFixed(2)})`;
       ctx.fillRect(x - w, y, w * 2, 1);
     }
     if (hasSheet(sheet)) {
-      const anim = m.dying >= 0 && hasAnim(sheet, 'die') ? 'die' : m.hurt > 0.5 && hasAnim(sheet, 'hurt') ? 'hurt' : moving && hasAnim(sheet, 'move') ? 'move' : 'idle';
-      drawSprite(ctx, sheet, anim, t, x, y - 7, { flip: m.dir < 0, alpha });
+      // Runde 13: Angriff (Ausholen + Zuschlagen) und Sterben laufen ab ihrem Anfang statt mitten in der Schleife
+      const atk = (m.atk ?? 0) > 0 && m.dying < 0 && hasAnim(sheet, 'attack');
+      const anim = m.dying >= 0 && hasAnim(sheet, 'die') ? 'die' : m.hurt > 0.5 && hasAnim(sheet, 'hurt') ? 'hurt' : atk ? 'attack' : moving && hasAnim(sheet, 'move') ? 'move' : 'idle';
+      const at = anim === 'die' ? m.dying : anim === 'attack' ? Math.min(ATTACK_ANIM - 0.01, ATTACK_ANIM - (m.atk ?? 0)) : anim === 'hurt' ? 0.5 - m.hurt * 0.5 : t;
+      drawSprite(ctx, sheet, anim, at, x, y - Math.round(sheetFrameH(sheet) / 2), { flip: m.dir < 0, alpha });
     } else {
       ctx.save();
       ctx.globalAlpha = alpha;
