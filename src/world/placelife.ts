@@ -269,9 +269,10 @@ export class PlaceLife {
     for (let i = 0; i < n; i++) {
       const s = seed + i * 3.7;
       const fx = x + Math.sin(t * 0.21 + s) * (half - 4) + Math.sin(t * 0.7 + s * 2) * 4;
-      const fy = -4 - (0.5 + 0.5 * Math.sin(t * 0.33 + s * 1.7)) * hi;
-      const a = k * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 0.9 + s * 5)));
-      glowPx(ctx, fx + 0.5, fy + 0.5, 8, 'moss', 0.8 * a);
+      const fy = -8 - (0.5 + 0.5 * Math.sin(t * 0.33 + s * 1.7)) * hi;
+      const a = k * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.9 + s * 5)));
+      glowPx(ctx, fx + 0.5, fy + 0.5, 11, 'moss', a);
+      glow(ctx, fx + 0.5, fy + 0.5, 4, '230,255,170', 0.6 * a, 'soft');
       ctx.globalAlpha = a;
       this.r(ctx, fx, fy, 1, 1, '#f4ffc0');
       ctx.globalAlpha = a * 0.5;
