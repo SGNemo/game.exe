@@ -53,6 +53,7 @@ import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plink
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { Aoe } from './aoe';
+import { LifeKinds } from './lifekinds';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
@@ -76,12 +77,14 @@ import { addFame, displayName } from '../data/fame';
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
   | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder' | 'jaeger'
-  | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten';
+  | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten'
+  | 'pilz' | 'imker' | 'spiegel';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
   riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2, jaeger: 1,
   kristall: 2, glut: 2, lanze: 2.5, stern: 3, schatten: 4,
+  pilz: 2, imker: 1.5, spiegel: 3,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
 const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2 };
@@ -111,12 +114,14 @@ export const KIND_NAME: Record<KKind, string> = {
   fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
   riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann', jaeger: 'Jäger',
   kristall: 'Kristall', glut: 'Glut', lanze: 'Lanze', stern: 'Sternkind', schatten: 'Schatten',
+  pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
   geist: 1.5, frost: 1.15, trommler: 0.85, glueck: 1.25, wirbel: 1.4, sucher: 0.95,
   riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5, jaeger: 0.9,
   kristall: 1.6, glut: 0.85, lanze: 0.95, stern: 1.45, schatten: 0.65,
+  pilz: 1.1, imker: 1.0, spiegel: 1.35,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -310,6 +315,10 @@ export class Game {
   scenery: Scenery = new Scenery(this);
   /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
   aoe: Aoe = new Aoe(this);
+  /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
+  life: LifeKinds = new LifeKinds(this);
+  /** Stärke, solange ein Spiegel-Krümel eine fremde Fähigkeit nachmacht (sonst 1) */
+  mirrorBoost = 1;
   /** Zonen-Erz und Zonen-Ereignisse (Runde 3) */
   zones: ZoneFx = new ZoneFx(this);
   /** Ereignis-Ketten mit Truhe am Ende (Runde 8, world/stories.ts) */
@@ -429,6 +438,7 @@ export class Game {
     this.rateAcc.ore = 0; this.rateAcc.shards = 0; this.rateAcc.t = 0;
     this.px.resetRun();
     this.deep.balls = []; this.deep.charge = 0;
+    this.life.clear();
     this.luck.resetRun();
     this.bombs = [];
     this.monsters.reset();
@@ -710,6 +720,7 @@ export class Game {
       ['riese', this.st.riese], ['flitzer', this.st.flitzer], ['knirps', this.st.knirps], ['dicker', this.st.dicker], ['glieder', this.st.glieder],
       ['jaeger', this.st.jaeger],
       ['kristall', this.st.kristall], ['glut', this.st.glut], ['lanze', this.st.lanze], ['stern', this.st.stern], ['schatten', this.st.schatten],
+      ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
@@ -772,7 +783,7 @@ export class Game {
     }
     return this.exposedCache;
   }
-  private aliveList(): number[] {
+  aliveList(): number[] {
     if (!this.aliveCache) {
       this.aliveCache = [];
       for (let i = 0; i < this.field.hp.length; i++) if (this.field.hp[i] > 0 && !this.field.solid[i]) this.aliveCache.push(i);
@@ -786,7 +797,7 @@ export class Game {
   private bfsQueue = new Int32Array(0);
   private retargetBudget = 0;
   /** Wie viele Krümel gerade an jedem Block arbeiten (für "nicht alle auf einem Haufen"). */
-  private claims = new Uint8Array(0);
+  claims = new Uint8Array(0);
 
   /** Wie viele Krümel an jeder Seite eines Blocks stehen (4 je Block: oben, unten, links, rechts) – gegen Stapel auf einem Fleck. */
   private sideClaims = new Uint8Array(0);
@@ -970,6 +981,7 @@ export class Game {
     let sleeping = 0;
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
+    this.life.update(dt);
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
       if (k.warm > 0) k.warm -= dt;
@@ -1121,7 +1133,8 @@ export class Game {
         if (k.zapT <= 0) { k.zapT = 4 * (0.8 + rnd() * 0.4); this.drum(k); }
       }
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : k.kind === 'dicker' ? st.plumpEvery
-        : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery : 0;
+        : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery
+        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
@@ -1133,6 +1146,8 @@ export class Game {
           else if (k.kind === 'lanze') this.lance(k);
           else if (k.kind === 'stern') this.callStar(k);
           else if (k.kind === 'schatten') this.shadeJump(k);
+          else if (k.kind === 'pilz') this.life.plant(k);
+          else if (k.kind === 'spiegel') this.life.mirror(k);
           else this.smash(k);
         }
       }
@@ -1556,7 +1571,7 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor;
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost;
   }
   /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“).
    *  Je einzelnem Krümel, nicht je Bündel: ein Bündel schafft keine härteren Blöcke als seine Krümel einzeln. */
@@ -1659,7 +1674,7 @@ export class Game {
   }
 
   /** Braucht dieser Krümel für den Block mehr als HARD_BITES Bisse? Dann sind erst Upgrades nötig. */
-  private tooHard(i: number, k: Krumel) {
+  tooHard(i: number, k: Krumel) {
     const f = this.field;
     return f.isAlive(i) && (f.isLocked(i) || f.effHp(i) > this.reachPower(k) * this.st.critMult * this.st.hardReach);
   }
@@ -1918,7 +1933,7 @@ export class Game {
     }
   }
   /** Violette Rauchwolke (Schatten-Sprung). */
-  private puff(x: number, y: number) {
+  puff(x: number, y: number) {
     for (let n = 0; n < 8; n++) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: x + (rnd() - 0.5) * 8, y: y - 4 + (rnd() - 0.5) * 8, vx: (rnd() - 0.5) * 30, vy: -10 - rnd() * 20, life: 0.6, max: 0.6, color: rnd() < 0.5 ? '#463a66' : '#bd6bff', size: 2, grav: 0 });
   }
 
@@ -1948,6 +1963,25 @@ export class Game {
       ctx.fillRect(Math.round(x) - 2, Math.round(y) - 1, 4, 2);
       ctx.fillRect(Math.round(x) - 1, Math.round(y) - 2, 2, 4);
     }
+  }
+
+  /** Runde 15: Spiegel-Krümel macht eine Fähigkeit nach (wie ein Krümel dieser Art, aber mit eigener Kraft). */
+  castAs(k: Krumel, kind: KKind) {
+    switch (kind) {
+      case 'spreng': this.bomb(k); break;
+      case 'magier': this.zap(k); break;
+      case 'hammer': this.smash(k); break;
+      case 'dicker': this.plump(k); break;
+      case 'kristall': this.resonate(k); break;
+      case 'lanze': this.lance(k); break;
+      case 'stern': this.callStar(k); break;
+      case 'schatten': this.shadeJump(k); break;
+      case 'glut': this.ignite(k.target, this.power(k), k); break;
+      case 'frost': this.freeze(k.target); break;
+      case 'pilz': this.life.plant(k); break;
+      default: return false;
+    }
+    return true;
   }
 
   private plump(k: Krumel) {
@@ -2202,6 +2236,7 @@ export class Game {
     this.zones.onNewField();
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
+    this.life.clear();
     // Krümel aus dem alten Bau kommen per Schacht nach oben
     const cx0 = (this.field.shaftX0 + this.field.shaftX1) / 2;
     for (const k of this.krumel) if (k.mode !== 'sleep' && k.y > GROUND_Y) { k.x = cx0 + (rnd() - 0.5) * 60; k.y = GROUND_Y - 8; k.target = -1; k.path = []; k.mining = false; }
@@ -3023,6 +3058,7 @@ export class Game {
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
+    this.life.renderShrooms(ctx);
     this.scenery.renderFront(ctx);
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
@@ -3174,6 +3210,7 @@ export class Game {
       }
     }
 
+    this.life.renderBees(ctx);
     this.monsters.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);

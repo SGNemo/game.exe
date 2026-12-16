@@ -112,6 +112,13 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Wirkung (Bot, 4 Saaten): vor dem 1. Kernbruch kaum, nach dem Kernbruch ca. +15 % Tempo.
 - Ideen: Portal-Netz auf der Expeditions-Karte, Ringe per Klick versetzen, Portal-Ereignis (Wirbel spuckt Erz aus), eigener Ton, Krümel winken beim Durchgehen, Portal in Seitenstollen/Basislager.
 
+## Runde 15: Leben & Glück – drei neue Krümel-Arten (fertig, v0.10.x)
+- Pilz-Krümel (Karte ab 60 m Rekord): pflanzt Pilze an freie Block-Seiten (aufrecht, hängend oder als Baumpilz), die wachsen und dann platzen; mit Glück keimt nebenan ein neuer Pilz (höchstens 2 Generationen). Goldener Glückspilz leuchtet. Upgrade „Sporenregen“.
+- Imker-Krümel (ab 100 m): 2–6 Bienen fliegen zu Blöcken in der Nähe und knabbern sie an, ohne Arbeit summen sie um den Imker. Upgrade „Bienenstock“.
+- Spiegel-Krümel (ab 170 m, also nach dem 1. Kernbruch): macht die Fähigkeit einer anderen Art im Schwarm nach (Bombe, Blitz, Speer, Sternschnuppe, Schattensprung, Pilz …), ohne Vorbild ein Spiegel-Biss. Upgrade „Spiegelglanz“.
+- Set „Glücksbringer“ (alle drei): Schaden +5 %, seltene Karten +5 % je Stufe.
+- Ideen dazu: Bienenstock im Dorf (Honig als Material), Pilzgarten-Höhle, Spiegel zeigt kurz das Sprite der gespiegelten Art, Pilz + Glut = Rauchpilz.
+
 ## Tiefen-Krümel: neue Arten für Mid/Late/Endgame (fertig, v0.10.0)
 - Fünf Arten, Karte erst ab Rekordtiefe in Packs (`minDepth`, `DEEP_KINDS` in `data/cards.ts`): Kristall 45 m (Resonanz auf gleiches Erz ringsum), Glut 80 m (Brand, springt beim Zerbrechen weiter, max 60 Glutnester), Lanze 120 m (Speer durch eine Reihe), Stern 200 m (Sternschnuppe 3×3), Schatten 300 m (springt zu fernem freien Block, Aufprall auf Ziel + Nachbarn).
 - Upgrades (alle gedeckelt): Klangkristall, Glutkern, Wurfarm, Sternbild, Schattensprung. Set „Tiefenvolk“. Sprites `tools/sprites_round15.py` (läuft direkt nach Runde 2, damit Füße/Seil/Skins dazukommen).
