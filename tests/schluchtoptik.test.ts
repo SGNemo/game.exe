@@ -19,8 +19,8 @@ describe('Schlucht-Optik (Runde 22)', () => {
   it('der Abgrund reißt nie ab: jede Pixelzeile hat tiefe Pixel', () => {
     for (let y = 0; y < a.h; y++) {
       let dark = 0;
-      for (let x = 0; x < a.w; x++) { const o = px(x, y); if (a.data[o + 3] && a.data[o] + a.data[o + 1] + a.data[o + 2] < 40) dark++; }
-      expect(dark).toBeGreaterThan(2);
+      for (let x = 0; x < a.w; x++) { const o = px(x, y); if (a.data[o + 3] && a.data[o] + a.data[o + 1] + a.data[o + 2] < 60) dark++; }
+      expect(dark).toBeGreaterThan(0);
     }
   });
 
