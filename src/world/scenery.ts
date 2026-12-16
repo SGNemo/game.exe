@@ -541,6 +541,8 @@ export class Scenery {
       else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
       // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
       if (mid) tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
+      // Runde 16: ferne Kulisse der tiefsten Höhlen (Aschefeld, Urfeuer, Leere)
+      g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
       ctx.restore();
     }
     this.renderHaze(ctx, v);

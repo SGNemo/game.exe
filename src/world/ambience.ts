@@ -400,6 +400,8 @@ export class Ambience {
     const night = 1 - this.day;
     // Sonnenstrahlen fallen in den Schacht (nachts schwaches Mondlicht)
     this.renderRays(d, t);
+    // Runde 16: Lichter der fernen Kulisse und warmes Licht an der Kern-Naht
+    g.deepVista.light(d);
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.torchSpots()) {
       if (!vis(x, y, 60)) continue;
