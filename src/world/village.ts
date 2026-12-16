@@ -11,6 +11,7 @@ import { fmt } from '../format';
 import { GROUND_Y } from './field';
 import type { Game } from './game';
 import { VillageLife } from './villagelife';
+import { PlaceLife } from './placelife';
 import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
@@ -85,7 +86,11 @@ export class Village {
   private floorMem = new Map<number, number>();
   private buildFx: { x: number; top: number; t: number }[] = [];
 
-  constructor(private g: Game) {}
+  /** Runde 13: Besucher, Tauben, Kerzen und mehr an Tiergarten, Ruhmeshalle und Friedhof (nur Optik) */
+  places: PlaceLife;
+  constructor(private g: Game) { this.places = new PlaceLife(g); }
+  /** Aufbau der Ruhmeshalle (für das Orts-Leben). */
+  hallInfo() { return hallParts(this.g.s); }
   get game() { return this.g; }
   /** Erz-Faktor während eines Dorffests. */
   get oreBoost() { return this.life.ore; }
@@ -214,6 +219,7 @@ export class Village {
     }
     if (this.rushT > 0) this.rushT -= dt;
     this.life.update(dt);
+    this.places.update(dt);
     this.speedMult = (this.rushT > 0 ? 2 : 1) * this.life.speed;
     // Weckruf: Glockenturm weckt alle und macht sie kurz wütend stark
     if (vs.bellEvery > 0) {
@@ -471,7 +477,9 @@ export class Village {
     ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, -9, 10, 2);
     if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, this.g.time, x, -13 - 22, { scale: 2 });
     else { ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0'; ctx.fillRect(x - 8, -33, 16, 20); }
-    if (mat === 'gold' && Math.sin(this.g.time * 2.3) > 0.85) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); }
+    // sanfter Glanz (wird langsam hell und wieder dunkel, kein Aufblitzen)
+    const sh = mat === 'gold' ? Math.pow(Math.max(0, Math.sin(this.g.time * 0.8)), 6) : 0;
+    if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); ctx.globalAlpha = 1; }
   }
 
   /** Runde 12: goldener Pfeil über einem Ort, an dem gerade etwas kaufbar ist (sanft auf und ab, kein Blinken). */
@@ -981,8 +989,9 @@ export class Village {
         ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0';
         ctx.fillRect(ax - 4, -14, 8, 9);
       }
-      if (mat === 'gold' && Math.sin(t * 3) > 0.7) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ax + 2, -15, 1, 1); }
     });
+    // Runde 13: Laternen, Tauben, Blumen, Besucher, Hausmeister; Gold-Glanz sanft statt Aufblitzen
+    this.places.hallFront(ctx, p, x, hp.stage, hp.statues);
     // Ehrungs-Glanz nach einem neuen Eintrag
     if (this.hallGlow > 0) {
       ctx.globalCompositeOperation = 'lighter';
@@ -1069,6 +1078,7 @@ export class Village {
       lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);
     } else if (p.kind === 'friedhof') {
       title = 'Friedhof'; lines.push('Hier ruhen Krümel, die ein Monster erwischt hat. Die Friedhof-Upgrades stehen links.');
+      if (this.g.s.monster?.revived) lines.push(`Schon ${fmt(this.g.s.monster.revived)}-mal ist ein Krümel wieder aufgestanden.`);
     } else if (p.kind === 'tiergarten') {
       title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
     } else if (p.kind === 'plot') {

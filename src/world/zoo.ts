@@ -23,7 +23,9 @@ const rnd = Math.random;
 
 interface Cage { x: number; y: number; id: string; prog: number; shake: number; age: number; rare: boolean }
 interface Hopper { x0: number; y0: number; t: number; dur: number; id: string }
-interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number; sleep: number; yawn: number }
+interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number; sleep: number; yawn: number;
+  /** Runde 13 (nur Optik): wohin das Tier gerade will (Teich trinken, mit einem Freund spielen, zu Mama) und Trink-Zeit */
+  goal?: 'pond' | 'play' | 'mom' | ''; drink?: number; pal?: Pet }
 /** Runde 6: ein Helfer-Tier unterwegs (hin, Aufgabe erledigen, zurück). */
 interface Errand { id: string; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; back: boolean; act: () => void; shiny: boolean }
 const FOOD_KINDS = ['beere', 'pilz', 'moos'];
@@ -34,6 +36,8 @@ interface Heart { x: number; y: number; vy: number; life: number; big: boolean }
 
 /** Breite des Tiergartens im Dorf (Welt-Pixel). */
 export const GARDEN_W = 128;
+/** Runde 13: Teich im Tiergarten (relativ zur Mitte), dort trinken die Tiere. */
+const POND_X = GARDEN_W / 2 - 20;
 /** Abklingzeit, bis ein Tier wieder gestreichelt werden will (s). */
 export const PET_COOLDOWN = 25;
 /** Ab dieser Tiefe steht der (noch leere) Tiergarten als Vorgeschmack im Dorf. */
@@ -453,6 +457,7 @@ export class Zoo {
       p.eat = Math.max(0, p.eat - dt);
       p.hop = Math.max(0, p.hop - dt);
       p.yawn = Math.max(0, p.yawn - dt);
+      if (p.drink) p.drink = Math.max(0, p.drink - dt);
       // Runde 12: nachts schlafen die meisten Tiere (Nachteulen tagsüber), langsam ein- und ausdämmern
       const wantSleep = asleep(p.id, night) && p.yawn <= 0 && p.eat <= 0;
       p.sleep = Math.max(0, Math.min(1, p.sleep + (wantSleep ? dt / 2.5 : -dt / 1.2)));
@@ -462,7 +467,7 @@ export class Zoo {
       p.wait -= dt;
       if (p.wait > 0) continue;
       const d = p.tx - p.x;
-      if (Math.abs(d) < 1) { p.wait = 1 + rnd() * 4; p.tx = (rnd() * 2 - 1) * half; if (rnd() < 0.3) p.hop = 0.4; continue; }
+      if (Math.abs(d) < 1) { this.arrive2(p); p.wait = (p.drink ? p.drink : 0) + 1 + rnd() * 4; this.wander(p, half); if (!p.goal && rnd() < 0.3) p.hop = 0.4; continue; }
       p.dir = Math.sign(d);
       p.x += Math.sign(d) * Math.min(Math.abs(d), dt * (ANIMAL_BY_ID[p.id].shape === 'bird' ? 14 : 8) * (p.baby ? 1.3 : 1));
     }
@@ -559,6 +564,29 @@ export class Zoo {
     ctx.globalAlpha = 1;
   }
 
+  /** Runde 13 (nur Optik): nächstes Ziel. Babys laufen gern der Mama nach, Tiere trinken am Teich oder spielen zu zweit. */
+  private wander(p: Pet, half: number) {
+    p.goal = ''; p.pal = undefined;
+    const r = rnd();
+    const mom = p.baby ? this.pets.find(o => o.id === p.id && !o.baby) : undefined;
+    if (mom && r < 0.7) { p.goal = 'mom'; p.tx = Math.max(-half, Math.min(half, mom.x + (rnd() < 0.5 ? -6 : 6))); return; }
+    if (r < 0.18 && ANIMAL_BY_ID[p.id].shape !== 'bird') { p.goal = 'pond'; p.tx = POND_X - 8 + rnd() * 4; return; }
+    if (r < 0.32) {
+      const pals = this.pets.filter(o => o !== p && o.sleep <= 0 && o.love <= 0 && Math.abs(o.x - p.x) < 50);
+      if (pals.length) { const o = pals[Math.floor(rnd() * pals.length)]; p.goal = 'play'; p.pal = o; p.tx = Math.max(-half, Math.min(half, o.x + (o.x > p.x ? -7 : 7))); return; }
+    }
+    p.tx = (rnd() * 2 - 1) * half;
+  }
+  /** Runde 13: am Ziel angekommen. */
+  private arrive2(p: Pet) {
+    if (p.goal === 'pond') { p.drink = 2.5; p.dir = 1; }
+    else if (p.goal === 'play' && p.pal && p.pal.sleep <= 0) {
+      p.hop = 0.5; p.pal.hop = 0.5; p.dir = Math.sign(p.pal.x - p.x) || p.dir; p.pal.dir = -p.dir;
+      this.notes.push({ x: (p.x + p.pal.x) / 2, y: -16, life: 1.4 });
+    }
+    p.goal = ''; p.pal = undefined;
+  }
+
   private petMoving(p: Pet): boolean { return p.sleep <= 0 && p.wait <= 0 && Math.abs(p.tx - p.x) >= 1; }
 
   /** Runde 12: 0 = Tag, 1 = tiefe Nacht (Dorf-Himmel). */
@@ -618,6 +646,7 @@ export class Zoo {
       ctx.textAlign = 'left';
       return;
     }
+    this.g.village.places.zooBack(ctx, x);
     if (this.buff > 0) glow(ctx, x, -8, 40, '255,154,208', 0.25 + 0.05 * Math.sin(t * 3), 'lin');
     if (this.z.food > 0) {
       // Futter in der Krippe
@@ -647,7 +676,7 @@ export class Zoo {
       const hop = p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0;
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
       const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
-      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny });
+      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0 });
       if (p.shiny && Math.sin(t * 5 + p.n * 2) > 0.85) this.g.sparkle(this.gardenX() + p.x + (rnd() - 0.5) * 8, GROUND_Y - 6 - rnd() * 8, 1);
       if (p.eat > 0) {
         const kind = FOOD_KINDS[p.n % FOOD_KINDS.length];
@@ -672,6 +701,7 @@ export class Zoo {
       drawHeart(ctx, h.x - (this.gardenX() - x), h.y, h.big ? '#ff7ab0' : '#ffb0d0', h.big ? 2 : 1);
     }
     ctx.globalAlpha = 1;
+    this.g.village.places.zooFront(ctx, x);
   }
 
   lights(): [number, number, number][] {
@@ -704,7 +734,7 @@ export function idleVariant(id: string, t: number): string {
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
  */
-export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean } = {}) {
+export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean; drink?: boolean } = {}) {
   // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)
   if (opts.shadow) {
     const w = a.shape === 'big' ? 6 : 4;
@@ -713,7 +743,7 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
     ctx.fillStyle = 'rgba(4,1,10,0.22)';
     ctx.fillRect(Math.round(x - w), Math.round(y), w * 2, 1);
   }
-  const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : idleVariant(a.id, t));
+  const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : opts.drink && hasAnim('animal', a.id + '_sniff') ? '_sniff' : idleVariant(a.id, t));
   if (hasAnim('animal', anim)) {
     drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
     return;

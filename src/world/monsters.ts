@@ -928,6 +928,15 @@ export class Monsters {
       // Geistchen schwebt über dem Grab (wenn es schon angekommen ist)
       if (!this.souls.some(s => s.k === k)) this.drawGhost(ctx, gx, gy - 28 + Math.sin(t * 2 + n) * 2, 0.6, t + n);
     }
+    // Runde 13: Kerzen, Blumen, Besucher, Nebel und Glühwürmchen (nur Optik)
+    g.village.places.graveFront(ctx, x);
+  }
+  /** Runde 13: Plätze der Gräber, in denen gerade ein Krümel liegt (relativ zur Mitte des Friedhofs). */
+  graveSpots(): [number, number][] {
+    let n = 0;
+    const out: [number, number][] = [];
+    for (const k of this.g.krumel) if (k.mode === 'dead') out.push(slotOffset(n++));
+    return out;
   }
 
   private drawStone(ctx: CanvasRenderingContext2D, x: number, y: number, kind: number, a: number) {
@@ -942,7 +951,7 @@ export class Monsters {
     ctx.globalAlpha = 1;
   }
 
-  private drawGhost(ctx: CanvasRenderingContext2D, x: number, y: number, a: number, t: number) {
+  drawGhost(ctx: CanvasRenderingContext2D, x: number, y: number, a: number, t: number) {
     if (hasSheet('ghost_krumel')) { drawSprite(ctx, 'ghost_krumel', 'float', t, x, y, { alpha: a }); return; }
     const r = (xx: number, yy: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(Math.round(xx), Math.round(yy), w, h); };
     ctx.globalAlpha = a;
