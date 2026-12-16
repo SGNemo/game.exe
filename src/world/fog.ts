@@ -126,6 +126,11 @@ export class Fog {
   alpha(i: number): number { return this.on ? this.cur[i + this.top * this.cols] ?? 0 : 0; }
   /** Zelle (fast) ganz im Dunkeln: dann auch kein Leuchten durchscheinen lassen. */
   hidden(i: number): boolean { return this.on && (this.cur[i + this.top * this.cols] ?? 0) > 0.6; }
+  /** Deckkraft (0..1) im ganzen Gitter (Reihe 0 = Dorf-Boden); außerhalb: 0 */
+  alphaAt(col: number, row: number): number {
+    if (!this.on || col < 0 || col >= this.cols || row < 0 || row >= this.rows) return 0;
+    return this.cur[row * this.cols + col] ?? 0;
+  }
   /** wie hidden, aber Zeile/Spalte im ganzen Gitter (Reihe 0 = Dorf-Boden); außerhalb: false */
   hiddenAt(col: number, row: number): boolean {
     if (!this.on || col < 0 || col >= this.cols || row < 0 || row >= this.rows) return false;
