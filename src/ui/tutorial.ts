@@ -100,7 +100,8 @@ export class TutorialGuide {
     const world = t.targets.find(x => x.startsWith('world:'));
     const btns: string[] = [];
     if (world) btns.push('<button class="tlook">Hinsehen</button>');
-    if (!start || !t.done || replay) btns.push(`<button class="tok primary">${start && !replay && t.id !== 'start_ziel' ? 'Weiter' : 'OK'}</button>`);
+    // Jeder Tipp lässt sich wegklicken (Wunsch der Person: beim Feld-Schritt gab es kein „Weiter“)
+    btns.push(`<button class="tok primary">${start && !replay && t.id !== 'start_ziel' ? 'Weiter' : 'OK'}</button>`);
     if (start && !replay) btns.push('<button class="tskip">Tutorial überspringen</button>');
     this.box.className = 'tip-' + t.kind;
     // Runde 17: kleine erste Aufgabe zum Neuen (Haken, sobald erledigt)
@@ -124,6 +125,14 @@ export class TutorialGuide {
     this.box.hidden = false;
     this.box.classList.remove('pop'); void this.box.offsetWidth; this.box.classList.add('pop');
     this.place();
+  }
+
+  /**
+   * Jedes Bild direkt nach dem Zeichnen der Welt: Blase und Rahmen kleben am Ziel, auch wenn die
+   * Kamera fährt (vorher nur 10x pro Sekunde = hing hinterher).
+   */
+  follow() {
+    if (this.cur && !this.box.hidden && !isModalOpen()) this.place();
   }
 
   close() {
