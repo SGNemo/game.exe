@@ -513,6 +513,9 @@ export class Field {
         }
       } else {
         // Ader: schlägt in der Kluft-Richtung des Feldes durchs Gestein, leicht gewunden, manchmal mit Abzweig
+        // Runde 20 (Wunsch der Person: Erz verbunden, natürlich): die ganze Ader ist eine Form (feine Ader-Zeichnung, bricht am Stück)
+        const sid = this.shapeNext++;
+        const putS = (i: number, dd: number) => { put(i, dd); if (i >= 0 && this.vein[i] === ore) this.shape[i] = sid; };
         const len = 4 + Math.floor(Math.random() * (d === 2 ? 4 : 8));
         const walk = (x0: number, y0: number, ang: number, n: number, dd: number) => {
           let xx = x0, yy = y0, ex = 0, ey = 0;
@@ -520,13 +523,13 @@ export class Field {
           for (let s = 0; s < n; s++) {
             ex += cx + (Math.random() - 0.5) * 0.5; ey += cy + (Math.random() - 0.5) * 0.5;
             if (ex >= ey) { xx += sx; ex -= 1; } else { yy += sy; ey -= 1; }
-            put(this.at(xx, yy), s === n - 1 ? dd - 1 : dd);
+            putS(this.at(xx, yy), s === n - 1 ? dd - 1 : dd);
           }
         };
         const ang = g.vein + (Math.random() - 0.5) * 0.6;
         const half = Math.floor(len / 2);
         // von der Mitte aus in beide Richtungen: die Mitte ist am dicksten
-        put(this.at(x, y), d + (d < 2 && Math.random() < 0.5 ? 1 : 0));
+        putS(this.at(x, y), d + (d < 2 && Math.random() < 0.5 ? 1 : 0));
         walk(x, y, ang, half, d);
         walk(x, y, ang + Math.PI, len - half - 1, d);
         if (len >= 7 && Math.random() < 0.35) walk(x, y, ang + (Math.random() < 0.5 ? -0.8 : 0.8), 2 + Math.floor(Math.random() * 2), d - 1);
