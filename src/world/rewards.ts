@@ -20,11 +20,15 @@ import { glow } from './glow';
 
 const rnd = Math.random;
 const MAX_ORBS = 140;
+/** Sekunden, die das Rang-Abzeichen nach einem Aufstieg über dem Krümel bleibt. */
+const BADGE_SEC = 8;
+const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 
 interface Orb { x: number; y: number; vx: number; vy: number; t: number; n: number; big: boolean }
 interface Power { kind: PowerKind; x: number; y: number; life: number; max: number; mega: boolean; ph: number; pop: number }
 interface Active { t: number; max: number; value: number; mega: boolean }
-interface KData { xp: number; lvl: number; slot: number; team: number }
+/** badge = Spielzeit, bis zu der das Rang-Abzeichen nach einem Aufstieg über dem Kopf steht (nur Optik). */
+interface KData { xp: number; lvl: number; slot: number; team: number; badge?: number }
 interface Heart { x: number; y: number; life: number }
 interface Burst { x: number; y: number; t: number; sheet: string; anim: string; scale: number; dur: number }
 /** Eine Meldung für die Meldungs-Spur. life = Sekunden sichtbar (ohne Angabe 3,6). */
@@ -136,6 +140,7 @@ export class Rewards {
     k.party = Math.max(k.party, 1);
     if (r > before) {
       const rank = RANKS[r];
+      d.badge = g.time + BADGE_SEC;
       g.float(k.x, k.y - 18, `${rank.name.toUpperCase()}!`, rank.color, 9);
       g.ring(k.x, k.y, rank.color, 26);
       this.burst(k.x, k.y - 4, 'fx_levelup', 'burst', 0.6);
@@ -537,7 +542,8 @@ export class Rewards {
       this.drawHeart(ctx, h.x, h.y);
     }
     ctx.globalAlpha = 1;
-    // Rang-Abzeichen über erfahrenen Krümeln (nur wenn nah genug)
+    // Rang-Abzeichen (0.10.92, Wunsch der Person: nicht mehr über jedem Krümel): nur kurz nach einem Aufstieg
+    // und beim Krümel, dem die Kamera gerade folgt
     if (z >= 2) {
       for (const k of g.krumel) {
         if (k.mode === 'sleep' || !g.inView(k.x, k.y, 12)) continue;
@@ -545,8 +551,11 @@ export class Rewards {
         if (!d) continue;
         const r = rankOf(d.lvl);
         if (r < 0) continue;
+        const fade = k === g.follow ? 1 : clamp(((d.badge ?? 0) - g.time) / 1.5, 0, 1);
+        if (fade <= 0) continue;
         const rank = RANKS[r];
         const y = k.y - 14 + Math.sin(t * 2 + k.x) * 0.5;
+        ctx.globalAlpha = fade;
         if (hasAnim('rank_badge', rank.anim)) drawSprite(ctx, 'rank_badge', rank.anim, t, k.x, y, { smooth: true, scale: 0.75 });
         else if (hasSheet('rank_badge')) drawSprite(ctx, 'rank_badge', 'lvl', t, k.x, y, { smooth: true, scale: 0.75, frame: r });
         else {
@@ -555,6 +564,7 @@ export class Rewards {
           ctx.fillStyle = r === 4 ? `hsl(${(t * 120) % 360},90%,70%)` : rank.color;
           ctx.fillRect(k.x - 1.5, y - 1.5, 3, 3);
         }
+        ctx.globalAlpha = 1;
       }
     }
   }

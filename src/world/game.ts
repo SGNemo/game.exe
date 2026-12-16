@@ -3838,11 +3838,11 @@ export class Game {
       else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
       else if (!sp && f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
         // Runde 12: Erz sitzt im Gestein drumherum (Sheet ore_rock, `<erz>@<gestein>`); Fuge wie im Fels
-        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, true, hh))) {
+        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, 'host', hh))) {
           const ra = sheets.ore_rock!.animations[oreA];
           drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
           if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
-          this.paintRockVariety(ctx, i, bx, by, true, hh);
+          this.paintRockVariety(ctx, i, bx, by, 'ore', hh);
         }
         const sho = DEPTH_SHADE[odist[i]] ?? 0;
         if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
@@ -4008,7 +4008,7 @@ export class Game {
    * Gibt zurück, wie er gemalt wurde (1 Erz im Gestein, 2 Zonen-Erz, 3 Gestein, +8 Gras), 0 = nicht hier (live gezeichnet).
    */
   /** Runde 17 (nur Optik): Gesteins-Provinzen, Mischkanten, Adern, Einschlüsse über einem Gesteins-Block. */
-  private paintRockVariety(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, ore: boolean, hh: number) {
+  private paintRockVariety(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, ore: boolean | 'ore' | 'host', hh: number) {
     const rv = this.rockVariety;
     if (!rv.on) return;
     const f = this.field, cx = f.x(i), cy = f.y(i);
@@ -4050,11 +4050,11 @@ export class Game {
     } else if (f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
       kind = 1;
       // Runde 19: gleiche Erz-Nachbarn = ein gemeinsamer Brocken (Gestein + Brocken-Bild), sonst das Einzel-Bild
-      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, true, hh))) {
+      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, 'host', hh))) {
         const ra = sheets.ore_rock!.animations[oreA];
         drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
-        this.paintRockVariety(ctx, i, x, y, true, hh);
+        this.paintRockVariety(ctx, i, x, y, 'ore', hh);
       }
       const sho = DEPTH_SHADE[odist[i]] ?? 0;
       if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
