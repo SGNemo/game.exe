@@ -100,7 +100,7 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
-## Runde 15: Tiergarten mit neuen Tieren und Pflege (fertig, v0.10.53)
+## Runde 15: Tiergarten mit neuen Tieren und Pflege (fertig, v0.10.54)
 
 - Fünf neue Tiere mit eigenen Sprites (`tools/sprites_tiergarten3.py`): Grubendachs, Wurzel-Eichhörnchen, Glitzer-Waschbär (im Bau), Bernstein-Libelle, Urzeit-Gecko (im Bernstein). Feld `via` in `ANIMALS`, zählen nicht für 100 % (`BASE_ANIMALS`).
 - Neue Befreiungs-Arten: Feld-Sonderblöcke `amber`/`burrow` (`rollRescue`, `RESCUE_FROM`), offener Bernstein mit Rissen, Bau mit Lockfutter (`LURE_FOOD`, ohne Futter langsamer `SHY_SPEED`).
