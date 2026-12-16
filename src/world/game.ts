@@ -53,6 +53,7 @@ import { PORTAL_HOP } from '../data/portals';
 import type { Intro } from './intro';
 import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
+import { ShadeLayer, isItemAnim, itemSheet, type ShadeCell } from './blockblend';
 import { RockVariety } from './rockvariety';
 import { FieldCache } from './fieldcache';
 import { Fog } from './fog';
@@ -229,6 +230,8 @@ const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
 /** Runde 14: Zwischenspeicher für ruhende Blöcke (zum Vergleichen im Browser abschaltbar: ?feldcache=0) */
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
+/** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
+const BLOCK_BLEND = typeof location === 'undefined' || !/[?&]bloecke=0/.test(location.search);
 const fieldIds = new WeakMap<object, number>();
 let fieldIdNext = 1;
 function fieldId(f: object): number { let n = fieldIds.get(f); if (!n) { n = fieldIdNext++; fieldIds.set(f, n); } return n; }
@@ -3748,6 +3751,8 @@ export class Game {
     let oreA: string | null = null;
     seams.begin(f.cols * f.rows);
     seams.soft = this.tileSeams.soft = this.rockVariety.on;
+    seams.same = this.tileSeams.same = !this.blend;
+    seams.diff = this.tileSeams.diff = !this.blend || !this.rockVariety.on;
     const odist = this.rockShade.get(f, this.shadeVer, t);
     // Runde 18: Fog of War – was noch im Dunkeln liegt, leuchtet auch nicht durch
     {
@@ -3784,15 +3789,23 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
+      const cols = f.cols, nC = cols * f.rows;
+      const shadeKey = (i: number) => {
+        const x = i % cols;
+        const l = x > 0 ? odist[i - 1] : 0, r = x < cols - 1 ? odist[i + 1] : 0, u = i >= cols ? odist[i - cols] : 0, d = i + cols < nC ? odist[i + cols] : 0;
+        return (odist[i] * 7 + l * 3 + r * 5 + u * 11 + d * 13 + (l ^ r) * 2 + (u ^ d)) & 15;
+      };
       const code = (i: number): number => {
         if (!f.isAlive(i)) return f.solid[i] ? -1 : 0;
         const c = 1 | (f.built(i) ? 2 : 0) | (f.solid[i] ? 4 : 0);
         const sp = f.special[i];
         if (f.link[i] >= 0 || (sp && !cachedSpecial(sp))) return c | 8;
-        if (sp) return c | 8 | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (f.exposed[i] ? 256 : 0) | (veinId(sp) << 16);
-        return c | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (odist[i] << 9) | (f.density[i] << 13) | (veinId(f.vein[i]) << 16) | (f.vein[i] ? this.oreBodies.mask(f, i) << 21 : 0);
+        if (sp) return c | 8 | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (f.exposed[i] ? 256 : 0) | (this.blend ? shadeKey(i) << 9 : 0) | (veinId(sp) << 16);
+        return c | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | ((this.blend ? shadeKey(i) : odist[i]) << 9) | (f.density[i] << 13) | (veinId(f.vein[i]) << 16) | (f.vein[i] ? this.oreBodies.mask(f, i) << 21 : 0);
       };
+      if (this.blend) this.syncShade(odist);
       fc.draw(ctx, f.cols, f.rows, f.left, c0, c1, r0, r1, code, (c, cells) => {
         const ts = this.tileSeams;
         ts.begin(f.cols * f.rows);
@@ -3854,8 +3867,11 @@ export class Game {
         if (f.anchor(i) !== i) continue;
         const gx = x + BLOCK / 2, gy = y + BLOCK / 2;
         const ore = f.ore(i);
-        if (hasAnim('zone_ore_giga', ore)) drawSprite(ctx, 'zone_ore_giga', ore, t, gx, gy);
-        else if (hasSheet('block_giga')) drawSprite(ctx, 'block_giga', hasAnim('block_giga', ore) ? ore : 'stone', t, gx, gy);
+        // Runde 22: Riesenbrocken liegt im Gestein der Umgebung statt auf eigener großer Fliese
+        const gb = this.blend && seamB !== 'block';
+        if (gb) for (const c of f.cellsOf(i)) this.paintHost(ctx, c, f.left + f.x(c) * BLOCK + BLOCK / 2, f.y(c) * BLOCK + BLOCK / 2, ((c + f.depth0 * 977) * 2654435761) >>> 0, seams, seamB);
+        if (hasAnim('zone_ore_giga', ore)) drawSprite(ctx, gb ? itemSheet('zone_ore_giga', true) : 'zone_ore_giga', ore, t, gx, gy);
+        else if (hasSheet('block_giga')) drawSprite(ctx, gb ? itemSheet('block_giga', true) : 'block_giga', hasAnim('block_giga', ore) ? ore : 'stone', t, gx, gy);
         else {
           drawSprite(ctx, 'block', this.blockAnim(i), t, gx, gy, { scale: 2 });
           ctx.strokeStyle = 'rgba(255,122,224,0.55)';
@@ -3898,7 +3914,7 @@ export class Game {
           if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
           this.paintRockVariety(ctx, i, bx, by, 'ore', hh);
         }
-        const sho = DEPTH_SHADE[odist[i]] ?? 0;
+        const sho = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
         if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
         if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
@@ -3907,23 +3923,28 @@ export class Game {
         const za = sheets.zone_ore?.animations[anim];
         drawSprite(ctx, seamZ, anim, t, bx, by, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
         if (seamZ !== 'zone_ore') seams.note(i, anim);
-        const shz = DEPTH_SHADE[odist[i]] ?? 0;
+        const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
         if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
         if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
       } else {
         // Runde 11: gewöhnliches Gestein randlos, damit es wie gewachsener Fels wirkt (Sonderblöcke bleiben Kacheln)
-        const smooth = !sp && seamB !== 'block' && !anim.startsWith('grass');
-        drawSprite(ctx, smooth ? seamB : 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
+        const smooth = (!sp || (this.blend && !isItemAnim(anim))) && seamB !== 'block' && !anim.startsWith('grass');
+        const vfr = va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined;
+        if (this.blend && sp && !hidden && isItemAnim(anim) && seamB !== 'block') {
+          // Runde 22: Ding im Gestein der Umgebung statt auf eigener Fliese
+          this.paintHost(ctx, i, bx, by, hh, seams, seamB);
+          drawSprite(ctx, itemSheet('block'), anim, t, bx, by, { frame: vfr });
+        } else drawSprite(ctx, smooth ? seamB : 'block', anim, t, bx, by, { frame: vfr, flip: !f.special[i] && (hh & 64) > 0 });
         if (smooth) {
           seams.note(i, anim);
           this.paintRockVariety(ctx, i, bx, by, false, hh);
           // tief im Fels dunkler, an Gängen hell: der Fels bekommt Masse
-          const sh = DEPTH_SHADE[odist[i]] ?? 0;
+          const sh = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
           if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         }
-        // Runde 11: Gesteins-Schichten (helle und dunkle Bänder, nur Optik)
-        if (!sp && !f.vein[i]) {
+        // Runde 11: Gesteins-Schichten (helle und dunkle Bänder, nur Optik; Runde 22: weiche Ebene statt je Block)
+        if (!sp && !f.vein[i] && !this.blend) {
           const tn = f.tint(i);
           if (tn) {
             ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
@@ -3931,6 +3952,7 @@ export class Game {
           }
         }
       }
+      if (this.blend && !(sp === 'rubble' || sp === 'crust')) this.shadeLayer.cell(ctx, i, bx - BLOCK / 2, by - BLOCK / 2);
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
       if (rimOn) this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
@@ -3962,7 +3984,7 @@ export class Game {
         const kind = FLORA[(hh >>> 9) % FLORA.length];
         drawSprite(ctx, 'flora', kind, t, x + ((hh >>> 3) % 5) - 2, y - BLOCK, { flip: (hh & 2) > 0 });
       }
-      if (!sp && d === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
+      if (!this.blend && !sp && d === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
         ctx.fillStyle = 'rgba(10,6,20,0.3)';
         ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
       }
@@ -4073,6 +4095,40 @@ export class Game {
   private partBatch = new RectBatch();
   private pegBatch = new RectBatch();
   private tileSeams = new Seams();
+  /** Runde 22 (nur Optik): Blöcke ohne Kachel-Raster (Dinge im Gestein, Material ausgefranst, weicher Schatten). */
+  blend = BLOCK_BLEND;
+  private shadeLayer = new ShadeLayer();
+  private shadeCell: ShadeCell = { dark: 0, light: 0 };
+  /** Gestein der Umgebung unter einem Sonderblock (wie ein gewöhnlicher Block: randlos, Provinz, Fuge). */
+  paintHost(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, hh: number, seams: Seams | null, seamB = seamless('block')) {
+    const rock = this.hostMat(i);
+    const ra = sheets.block?.animations[rock];
+    drawSprite(ctx, seamB, rock, this.time, x, y, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hh % ra.frames.length : undefined, flip: (hh & 64) > 0 });
+    seams?.note(i, rock);
+    this.paintRockVariety(ctx, i, x, y, false, hh);
+  }
+  /** Runde 22: Abdunkeln tief im Fels, Schicht-Bänder und arme Blöcke als eine weiche Ebene (statt Quadrat je Block). */
+  private syncShade(odist: Uint8Array) {
+    const f = this.field;
+    let h = 0;
+    for (let i = 0; i < odist.length; i++) h = (Math.imul(h, 31) + odist[i] * 3 + (f.isAlive(i) && f.built(i) ? 1 : 0)) | 0;
+    const key = `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${h}`;
+    const sc = this.shadeCell;
+    this.shadeLayer.sync(key, f.cols, f.rows, i => {
+      if (!f.isAlive(i) || !f.built(i) || f.solid[i] || f.isGiga(i)) return null;
+      const sp = f.special[i];
+      let dark = DEPTH_SHADE[odist[i]] ?? 0, light = 0;
+      if (sp) { dark *= isBlockKind(sp) ? 1 : 0.5; }
+      else if (f.vein[f.anchor(i)]) dark *= 0.75;
+      else {
+        const tn = f.tint(i);
+        if (tn > 0) light = tn; else if (tn < 0) dark += -tn * 1.6;
+      }
+      if (!sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) dark += 0.3 * (1 - dark);
+      sc.dark = dark; sc.light = light;
+      return sc;
+    });
+  }
   /**
    * Runde 14 (Leistung): malt einen gewöhnlichen Block (ohne Sonderart) ruhend in eine Kachel des Zwischenspeichers:
    * Bild, Abdunkeln, Schicht-Band, Riss, Kantenlicht, Armut-Schatten – genau wie in renderField, nur ohne Wackeln.
@@ -4086,12 +4142,51 @@ export class Game {
     rv.paint(ctx, x - BLOCK / 2, y - BLOCK / 2, this.shownRock(i), f.xc(cx), this.globalRow(cy), ore, (dx, dy) => {
       const j = f.at(cx + dx, cy + dy);
       return j < 0 || f.edge[j] ? null : this.shownRock(j);
-    }, cx, cy, f.cols, hh);
+    }, cx, cy, f.cols, hh, this.blend ? {
+      self: this.mixMat(i),
+      nb: (dx, dy) => { const j = f.at(cx + dx, cy + dy); return j < 0 || f.edge[j] || !f.isAlive(j) || f.solid[j] ? null : this.mixMat(j); },
+      draw: (c, dx, dy) => {
+        // Runde 22: Bild des Nachbar-Materials an seiner eigenen Stelle (Muster läuft nahtlos herein)
+        const j = f.at(cx + dx, cy + dy), r = this.mixMat(j), ra = sheets.block?.animations[r];
+        const hj = ((j + f.depth0 * 977) * 2654435761) >>> 0;
+        drawSprite(c, seamless('block'), r, this.time, x + dx * BLOCK, y + dy * BLOCK, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hj % ra.frames.length : undefined, flip: (hj & 64) > 0 });
+      },
+    } : undefined);
   }
   /** Reihe im ganzen Untergrund (für Muster, die über Ebenen-Grenzen weiterlaufen). */
   private globalRow(y: number): number {
     const f = this.field;
     return Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + y;
+  }
+  /** Runde 22: sichtbares Grund-Material einer Zelle für die Mischgrenze: gewöhnlicher Block = sein Bild, Erz/Sonderblock = Gestein drumherum. */
+  private mixMat(i: number): string {
+    const f = this.field;
+    if (f.vein[f.anchor(i)]) return this.shownRock(i);
+    if (f.special[i]) return this.hostMat(i);
+    return this.plainMat(i) ?? this.shownRock(i);
+  }
+  /** Bild eines gewöhnlichen Blocks (ohne Sonderart/Erz) oder null. */
+  private plainMat(i: number): string | null {
+    const f = this.field;
+    if (f.special[i] || f.vein[f.anchor(i)]) return null;
+    const a = this.blockAnim(i);
+    return hasAnim('zone_ore', a) || a.startsWith('grass') || !hasAnim('block', a) ? null : a;
+  }
+  /** Runde 22: Gestein unter einem Sonderblock = was die gewöhnlichen Nachbarn zeigen (Mehrheit), sonst sein Gestein. */
+  private hostMat(i: number): string {
+    const f = this.field, cx = f.x(i), cy = f.y(i);
+    let best: string | null = null, bn = 0;
+    const seen: string[] = [];
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const j = f.at(cx + dx, cy + dy);
+      if (j < 0 || f.solid[j]) continue;
+      const m = this.plainMat(j);
+      if (!m) continue;
+      seen.push(m);
+      const n = seen.filter(v => v === m).length;
+      if (n > bn) { bn = n; best = m; }
+    }
+    return best ?? this.shownRock(i);
   }
   /** Gezeigtes Gestein einer Zelle (ab 200 m die Kern-Schicht statt Magma). */
   shownRock(i: number): string {
@@ -4117,7 +4212,17 @@ export class Game {
     if (sp) {
       // Sonderblock mit einfachem Bild (Gold, Bombe, Splitter, Münze, Schatz …): Kachel ohne Abdunkeln und Bänder
       kind = 4;
-      drawSprite(ctx, 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: false });
+      const fr = va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined;
+      // Runde 22: Ding sitzt im Gestein der Umgebung statt auf eigener Stein-Fliese
+      if (this.blend && isItemAnim(anim) && seamB !== 'block' && (sp === 'treasure' || sp === 'ultra' ? f.exposed[i] : true)) {
+        this.paintHost(ctx, i, x, y, hh, seams, seamB);
+        drawSprite(ctx, itemSheet('block'), anim, t, x, y, { frame: fr, flip: false });
+      } else if (this.blend && seamB !== 'block' && !isItemAnim(anim) && !anim.startsWith('grass')) {
+        // Sonderblock, der wie Gestein/Erz aussieht (Käfig, Bernstein …): randlos wie ein gewöhnlicher Block
+        drawSprite(ctx, seamB, anim, t, x, y, { frame: fr, flip: (hh & 64) > 0 });
+        seams.note(i, anim);
+        this.paintRockVariety(ctx, i, x, y, false, hh);
+      } else drawSprite(ctx, 'block', anim, t, x, y, { frame: fr, flip: false });
     } else if (f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
       kind = 1;
       // Runde 19: gleiche Erz-Nachbarn = ein gemeinsamer Brocken (Gestein + Brocken-Bild), sonst das Einzel-Bild
@@ -4127,14 +4232,14 @@ export class Game {
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
         this.paintRockVariety(ctx, i, x, y, 'ore', hh);
       }
-      const sho = DEPTH_SHADE[odist[i]] ?? 0;
+      const sho = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
       if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else if (hasAnim('zone_ore', anim)) {
       kind = 2;
       const za = sheets.zone_ore?.animations[anim];
       drawSprite(ctx, seamZ, anim, t, x, y, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
       if (seamZ !== 'zone_ore') seams.note(i, anim);
-      const shz = DEPTH_SHADE[odist[i]] ?? 0;
+      const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
       if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else {
       const smooth = seamB !== 'block' && !anim.startsWith('grass');
@@ -4142,10 +4247,10 @@ export class Game {
       if (smooth) {
         seams.note(i, anim);
         this.paintRockVariety(ctx, i, x, y, false, hh);
-        const sh = DEPTH_SHADE[odist[i]] ?? 0;
+        const sh = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
         if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
       }
-      if (!f.vein[i]) {
+      if (!f.vein[i] && !this.blend) {
         const tn = f.tint(i);
         if (tn) {
           ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
@@ -4153,10 +4258,11 @@ export class Game {
         }
       }
     }
+    if (this.blend) this.shadeLayer.cell(ctx, i, x - BLOCK / 2, y - BLOCK / 2);
     const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
     if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
     if (rimOn) this.rim(ctx, f, i);
-    if (!sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
+    if (!this.blend && !sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
       ctx.fillStyle = 'rgba(10,6,20,0.3)';
       ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
     }
