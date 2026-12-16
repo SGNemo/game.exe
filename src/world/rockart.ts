@@ -75,6 +75,10 @@ export class Seams {
   private list: number[] = [];
   /** Runde 17: Mischkanten übernehmen den Übergang, die Fuge zwischen Gesteinsarten wird zarter. */
   soft = false;
+  /** Runde 22: zarte Fuge auch zwischen gleichem Gestein (false = Blöcke fließen ganz ineinander) */
+  same = true;
+  /** Runde 22: Fuge zwischen verschiedenen Gesteinen (false = gewellte Mischgrenze übernimmt) */
+  diff = true;
 
   begin(n: number) {
     if (this.mat.length < n) { this.mat = new Int32Array(n); this.stamp = new Uint32Array(n); }
@@ -106,7 +110,7 @@ export class Seams {
           const o = vert ? (x < cols - 1 ? this.at(i + 1) : 0) : (y < rows - 1 ? this.at(i + cols) : 0);
           if (!o) continue;
           const same = o === m;
-          if (kind === SEAM_SAME ? !same : same) continue;
+          if (kind === SEAM_SAME ? !same || !this.same : same || !this.diff) continue;
           const X = left + x * B, Y = y * B;
           const d = kind === SEAM_HI ? 0 : 1; // Fuge liegt im Block, Lichtkante gleich daneben
           if (vert) ctx.rect(X + B - d, Y, 1, B);

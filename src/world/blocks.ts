@@ -8,6 +8,7 @@ import { sfx } from '../sfx';
 import { BLOCK, VEIN_ORES, type VeinOre } from './field';
 import { FC } from './fc';
 import type { Game } from './game';
+import { SIDE_D, SIDE_L, SIDE_R, SIDE_U, raggedSheet } from './blockblend';
 
 export class BlockFx {
   /** Werkzeug-Fieber (aus dem Glücksautomaten): so lange sind alle gesperrten Blöcke offen */
@@ -115,13 +116,26 @@ export class BlockFx {
 
   // ---------------- Zeichnen ----------------
   /** Block einer Art zeichnen (Sprite aus 'block_kind', sonst Platzhalter auf dem Gestein). */
+  /** Runde 22: ausgefranstes Material-Bild; Seiten zu Nachbarn anderer Art (auch Gang) bekommen Franse. */
+  private ragged(i: number, k: BlockKind, hh: number): HTMLCanvasElement | null {
+    const f = this.g.field, cx = f.x(i), cy = f.y(i);
+    const other = (dx: number, dy: number) => { const j = f.at(cx + dx, cy + dy); return j < 0 || !f.isAlive(j) || f.kindOf(j) !== k; };
+    const mask = (other(-1, 0) ? SIDE_L : 0) | (other(1, 0) ? SIDE_R : 0) | (other(0, -1) ? SIDE_U : 0) | (other(0, 1) ? SIDE_D : 0);
+    const n = sheets.block_kind.animations[k].frames.length;
+    return raggedSheet('block_kind', k, n > 1 ? hh % n : 0, mask);
+  }
   draw(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, t: number) {
     const f = this.g.field;
     const k = f.kindOf(i) as BlockKind;
     const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
     const locked = f.isLocked(i);
     const h = BLOCK / 2;
-    if (hasAnim('block_kind', k)) {
+    const rg = this.g.blend && hasAnim('block_kind', k) ? this.ragged(i, k, hh) : null;
+    if (rg) {
+      // Runde 22: Material im Gestein, ohne Fase, Kante zu anderen Nachbarn ausgefranst
+      this.g.paintHost(ctx, i, x, y, hh, null);
+      ctx.drawImage(rg, Math.round(x - h), Math.round(y - h));
+    } else if (hasAnim('block_kind', k)) {
       const n = sheets.block_kind.animations[k].frames.length;
       drawSprite(ctx, 'block_kind', k, t, x, y, { frame: n > 1 ? hh % n : undefined });
     } else {

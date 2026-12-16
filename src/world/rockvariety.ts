@@ -259,10 +259,13 @@ export class RockVariety {
    * cx/cy = Zelle im Feld.
    */
   paint(ctx: Ctx, L: number, T: number, rock: string, X: number, Y: number, ore: boolean | 'ore' | 'host',
-    nb: (dx: number, dy: number) => string | null, cx: number, cy: number, cols: number, seedH: number) {
+    nb: (dx: number, dy: number) => string | null, cx: number, cy: number, cols: number, seedH: number,
+    mix?: WavyMix) {
     if (!this.on) return;
+    // Runde 22: gewellte Grenze, das Nachbar-Gestein (mit seinem echten Bild) greift herein, Ecken gerundet
+    if (mix) this.wavyMix(ctx, L, T, X, Y, mix);
     // 1) Mischkante: Pixel der Nachbar-Art greifen herein (beide Seiten tun das, so verzahnen sie sich)
-    for (let d = 0; d < 4; d++) {
+    else for (let d = 0; d < 4; d++) {
       const dx = d === 0 ? -1 : d === 1 ? 1 : 0, dy = d === 2 ? -1 : d === 3 ? 1 : 0;
       const o = nb(dx, dy);
       if (!o || o === rock) continue;
@@ -309,6 +312,33 @@ export class RockVariety {
     // 4) Einschluss
     const inc = inclusionAt(rock, hash3(X, Y, 911));
     if (inc) drawInclusion(ctx, inc, L + 4 + (seedH % 7), T + 4 + ((seedH >>> 3) % 7), (seedH >>> 6) & 1);
+  }
+
+  /** Runde 22: Pixel dieses Blocks, die jenseits der gewellten Grenze liegen, zeigen das Bild der Nachbar-Zelle. */
+  private wavyMix(ctx: Ctx, L: number, T: number, X: number, Y: number, mix: WavyMix) {
+    const nb = mix.nb, rock = mix.self, drawNb = mix.draw;
+    const l = nb(-1, 0), r = nb(1, 0), u = nb(0, -1), d = nb(0, 1);
+    const ol = !!l && l !== rock, or = !!r && r !== rock, ou = !!u && u !== rock, od = !!d && d !== rock;
+    if (!ol && !or && !ou && !od) return;
+    const own = mixOwners(X, Y, ol, or, ou, od); // 0 = eigenes Gestein, sonst Nachbar (1 links, 2 rechts, 3 oben, 4 unten)
+    const dirs: [number, number][] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+    const side = [false, ol, or, ou, od];
+    for (let k = 1; k <= 4; k++) {
+      if (!side[k]) continue;
+      let any = false;
+      ctx.save();
+      ctx.beginPath();
+      for (let py = 0; py < BLK; py++) {
+        let x0 = -1;
+        for (let px = 0; px <= BLK; px++) {
+          const on = px < BLK && own[py * BLK + px] === k;
+          if (on && x0 < 0) x0 = px;
+          if (!on && x0 >= 0) { ctx.rect(L + x0, T + py, px - x0, 1); x0 = -1; any = true; }
+        }
+      }
+      if (any) { ctx.clip(); drawNb(ctx, dirs[k][0], dirs[k][1]); }
+      ctx.restore();
+    }
   }
 
   /** Provinz-Farbe (Mischung aller Arten) an einem Punkt, oder null. */
@@ -374,6 +404,70 @@ export class RockVariety {
   }
   /** Zum Umschalten: alles beim nächsten Bild neu. */
   reset() { this.veinKey = ''; }
+}
+
+/** Runde 22: gewellte Mischgrenze. self/nb = sichtbares Material der Zelle bzw. Nachbarn (null = kein Block),
+ *  draw = Bild der Nachbar-Zelle an ihrer eigenen Stelle malen. */
+export interface WavyMix { self: string; nb: (dx: number, dy: number) => string | null; draw: (ctx: Ctx, dx: number, dy: number) => void }
+
+/** Runde 22: wie weit die Grenze zwischen zwei Gesteinsarten höchstens von der Zellkante abweicht (px). */
+export const MIX_AMP = 5;
+/** Runde 22: Radius, mit dem vorstehende Ecken einer Gesteinsart abgerundet werden (px). */
+export const MIX_ROUND = 5;
+/**
+ * Verschiebung der Grenze auf der Kante `line` (senkrecht: Spalte links davon, waagerecht: Reihe darüber) an der
+ * Stelle `pos` (Welt-Pixel entlang der Kante). Positiv = in die Zelle rechts/unten hinein. Weich, -MIX_AMP…MIX_AMP.
+ */
+export function edgeShift(line: number, pos: number, vert: boolean): number {
+  const P = 6, a = Math.floor(pos / P), u = (pos - a * P) / P, s = u * u * (3 - 2 * u);
+  const n = (k: number) => (hash3(line, k, vert ? 17 : 29) % 1001) / 500 - 1;
+  return Math.round((n(a) * (1 - s) + n(a + 1) * s) * MIX_AMP);
+}
+/**
+ * Wem gehört Pixel (px, py) der Zelle (X, Y): 0 = ihr selbst, 1–4 = Nachbar links/rechts/oben/unten
+ * (nur wo der Nachbar ein anderes Gestein ist: ol/or/ou/od). Beide Zellen einer Kante rechnen dieselbe Grenze.
+ */
+export function mixOwner(px: number, py: number, X: number, Y: number, ol: boolean, or: boolean, ou: boolean, od: boolean): number {
+  const wl = ol ? edgeShift(X - 1, Y * BLK + py, true) : -99;
+  const wr = or ? edgeShift(X, Y * BLK + py, true) : 99;
+  const wu = ou ? edgeShift(Y - 1, X * BLK + px, false) : -99;
+  const wd = od ? edgeShift(Y, X * BLK + px, false) : 99;
+  return ownerAt(px, py, wl, wr, wu, wd, ol, or, ou, od);
+}
+const ownCache = new Map<string, Int8Array>();
+/** Alle 16×16 Besitzer einer Zelle auf einmal (zwischengespeichert, Grenzen je Zeile/Spalte nur einmal gerechnet). */
+export function mixOwners(X: number, Y: number, ol: boolean, or: boolean, ou: boolean, od: boolean): Int8Array {
+  const key = `${X},${Y},${+ol}${+or}${+ou}${+od}`;
+  let own = ownCache.get(key);
+  if (own) return own;
+  if (ownCache.size > 20000) ownCache.clear();
+  own = new Int8Array(BLK * BLK);
+  const wl: number[] = [], wr: number[] = [], wu: number[] = [], wd: number[] = [];
+  for (let k = 0; k < BLK; k++) {
+    wl.push(ol ? edgeShift(X - 1, Y * BLK + k, true) : -99);
+    wr.push(or ? edgeShift(X, Y * BLK + k, true) : 99);
+    wu.push(ou ? edgeShift(Y - 1, X * BLK + k, false) : -99);
+    wd.push(od ? edgeShift(Y, X * BLK + k, false) : 99);
+  }
+  for (let py = 0; py < BLK; py++) for (let px = 0; px < BLK; px++)
+    own[py * BLK + px] = ownerAt(px, py, wl[py], wr[py], wu[px], wd[px], ol, or, ou, od);
+  ownCache.set(key, own);
+  return own;
+}
+function ownerAt(px: number, py: number, wl: number, wr: number, wu: number, wd: number, ol: boolean, or: boolean, ou: boolean, od: boolean): number {
+  const a = px - wl, b = BLK - 1 + wr - px, c = py - wu, e = BLK - 1 + wd - py; // Abstand bis zur Grenze (≥ 0 = eigen)
+  if (a < 0) return 1;
+  if (b < 0) return 2;
+  if (c < 0) return 3;
+  if (e < 0) return 4;
+  // vorstehende Ecken abrunden
+  const R = MIX_ROUND;
+  const corner = (p: number, q: number) => p < R && q < R && (R - p) * (R - p) + (R - q) * (R - q) > R * R;
+  if (ol && ou && corner(a, c)) return a < c ? 1 : 3;
+  if (or && ou && corner(b, c)) return b < c ? 2 : 3;
+  if (ol && od && corner(a, e)) return a < e ? 1 : 4;
+  if (or && od && corner(b, e)) return b < e ? 2 : 4;
+  return 0;
 }
 
 /** Dither-Schwellen der Mischkante je Abstand zur Kante (0…3 px). */

@@ -1,0 +1,287 @@
+/**
+ * Runde 22 (nur Optik, Wunsch der Person: „Blöcke blenden nicht gut ineinander“): abbaubare Blöcke ohne Kachel-Raster.
+ *
+ * - `itemSheet(name)`: Fassung eines Block-Sheets, in der bei Sonderblöcken mit Bild (Gold, Bombe, Splitter, Münze,
+ *   Schatz …) der eigene graue Stein-Hintergrund samt Fase durchsichtig ist. Das Spiel malt darunter das Gestein
+ *   der Umgebung, das Ding sitzt also im Fels statt auf einer Fliese.
+ * - `raggedSheet(name, anim, frame, mask)`: Material-Blöcke (zäh, Eisen, Panzer …) ohne Fase und mit ausgefranster
+ *   Kante zu Nachbarn anderer Art (Bit je Seite in `mask`). Gleiche Nachbarn fließen ohne Fuge ineinander.
+ * - `ShadeLayer`: Abdunkeln tief im Fels, helle/dunkle Schicht-Bänder und arme Blöcke als eine weiche Ebene über dem
+ *   ganzen Feld statt als Quadrat je Block (dort entstanden Treppen an jeder Zellkante).
+ * Reine Optik, kein Einfluss auf Spielwerte, Bot unverändert.
+ */
+import { sheets } from '../assets';
+import { BLOCK } from './field';
+
+const B = BLOCK;
+
+// ---------- reine Helfer (getestet) ----------
+
+/** RGB-Abstand zweier Farben (0xAABBGGRR wie in ImageData über Uint32Array). */
+function dist(a: number, b: number): number {
+  const dr = (a & 255) - (b & 255), dg = ((a >>> 8) & 255) - ((b >>> 8) & 255), db = ((a >>> 16) & 255) - ((b >>> 16) & 255);
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+function sat(c: number): number {
+  const r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  return (mx - mn) / (mx + 1);
+}
+function luma(c: number): number { return ((c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) / 3; }
+
+/** Abstand, bis zu dem eine Farbe noch zur Stein-Palette des Hintergrunds zählt. */
+export const BG_DIST = 14;
+/** Höchste Sättigung, die noch als grauer/lila Stein gilt (Gold, Kristalle, Glut liegen deutlich darüber). */
+export const BG_SAT = 0.6;
+
+/**
+ * Hintergrund eines Frames (w×h Pixel, Zeilen von `stride` Breite ab `off`) finden. Stein-Palette = blasse Farben,
+ * die im 2-px-Rand mindestens dreimal vorkommen, ohne die dunkelste (das ist meist der Schatten-Rand, und dunkle
+ * Dinge wie die Bombe bestehen auch daraus). Hintergrund = vom Rand aus erreichbare Pixel mit einer Palette-Farbe,
+ * im Rand selbst jedes blasse Pixel (Fase). Gibt eine Maske zurück (1 = Hintergrund).
+ */
+export function findBackground(px: Uint32Array, stride: number, off: number, w: number, h: number): Uint8Array {
+  const ring = (x: number, y: number) => x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
+  const cnt = new Map<number, number>();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!ring(x, y)) continue;
+    const c = px[off + y * stride + x];
+    if (!(c >>> 24) || sat(c) >= BG_SAT) continue;
+    const v = c & 0xffffff;
+    cnt.set(v, (cnt.get(v) ?? 0) + 1);
+  }
+  let cols = [...cnt].filter(([, n]) => n >= 3).map(([c]) => c);
+  if (!cols.length) cols = [...cnt.keys()];
+  let dark = -1, dl = 1e9;
+  for (const c of cols) { const l = luma(c); if (l < dl) { dl = l; dark = c; } }
+  const pal = cols.filter(c => c !== dark);
+  const inPal = (c: number) => { for (const q of pal) if (dist(c, q) < BG_DIST) return true; return false; };
+  const bg = new Uint8Array(w * h), seen = new Uint8Array(w * h);
+  const st: number[] = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ring(x, y)) st.push(y * w + x);
+  while (st.length) {
+    const k = st.pop()!;
+    if (seen[k]) continue;
+    seen[k] = 1;
+    const x = k % w, y = (k - x) / w;
+    const c = px[off + y * stride + x];
+    if ((c >>> 24) && !inPal(c) && !(ring(x, y) && sat(c) < BG_SAT)) continue;
+    bg[k] = 1;
+    if (x > 0) st.push(k - 1);
+    if (x < w - 1) st.push(k + 1);
+    if (y > 0) st.push(k - w);
+    if (y < h - 1) st.push(k + w);
+  }
+  // Nieten in den Ecken (einzelne Pixel nahe der Ecke, rundherum Hintergrund) gehören zur Fliese
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x;
+    if (bg[k] || Math.min(x, w - 1 - x) > 3 || Math.min(y, h - 1 - y) > 3) continue;
+    let alone = true;
+    for (let dy = -1; dy <= 1 && alone; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if ((dx || dy) && xx >= 0 && yy >= 0 && xx < w && yy < h && !bg[yy * w + xx]) { alone = false; break; }
+    }
+    if (alone) bg[k] = 1;
+  }
+  return bg;
+}
+
+function h3(a: number, b: number, c: number): number {
+  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2246822519)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** Bits der Seiten für `raggedCut`/`raggedSheet`: links, rechts, oben, unten. */
+export const SIDE_L = 1, SIDE_R = 2, SIDE_U = 4, SIDE_D = 8;
+
+/**
+ * Wird Pixel (x, y) eines Material-Blocks weggeschnitten (dort scheint das Gestein darunter durch)?
+ * Nur an Seiten in `mask`; Tiefe der Franse 1–4 px, je Spalte/Zeile etwas anders, fest aus `seed`.
+ */
+export function raggedCut(x: number, y: number, mask: number, seed: number): boolean {
+  const depth = (k: number, side: number) => {
+    // weiche Welle (benachbarte Pixel ähnlich) + etwas Körnung
+    const a = h3(Math.floor(k / 3), side, seed) % 3, b = h3(Math.floor(k / 3) + 1, side, seed) % 3;
+    const u = (k % 3) / 3;
+    return 1 + Math.round(a * (1 - u) + b * u) + (h3(k, side, seed + 7) % 4 === 0 ? 1 : 0);
+  };
+  if ((mask & SIDE_L) && x < depth(y, 1)) return true;
+  if ((mask & SIDE_R) && B - 1 - x < depth(y, 2)) return true;
+  if ((mask & SIDE_U) && y < depth(x, 3)) return true;
+  if ((mask & SIDE_D) && B - 1 - y < depth(x, 4)) return true;
+  // Ecke zwischen zwei Schnitt-Seiten runder abschneiden
+  const cx = x < B / 2 ? x : B - 1 - x, cy = y < B / 2 ? y : B - 1 - y;
+  const sx = x < B / 2 ? SIDE_L : SIDE_R, sy = y < B / 2 ? SIDE_U : SIDE_D;
+  if ((mask & sx) && (mask & sy) && cx + cy < 5) return true;
+  return false;
+}
+
+// ---------- Sheets ableiten (Browser) ----------
+
+const ITEM_SUFFIX = '_item';
+const itemMade = new Map<string, CanvasImageSource>();
+/** Sonderblöcke im Sheet `block`, deren Bild ein Ding auf Stein-Hintergrund ist. */
+export const ITEM_ANIMS = ['bomb', 'gold', 'shard', 'coin', 'laser', 'treasure', 'ultra', 'key', 'chest', 'star', 'gem'];
+
+/** Dinge, deren Körper selbst steinfarben ist (Bombe): rundes Loch im Gestein statt Farb-Suche. */
+export const ROUND_ANIMS = ['bomb'];
+/** Maske (1 = weg) für ein rundes Fenster in der Frame-Mitte, Rand leicht gezackt. */
+export function roundMask(w: number, h: number): Uint8Array {
+  const m = new Uint8Array(w * h), cx = (w - 1) / 2, cy = (h - 1) / 2, R = Math.min(w, h) / 2 - 1.2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = Math.hypot(x - cx, y - cy) + ((x * 7 + y * 13) % 3 === 0 ? 0.6 : 0);
+    if (d > R) m[y * w + x] = 1;
+  }
+  return m;
+}
+
+/** Fassung von `name` ohne Stein-Hintergrund bei den Ding-Bildern (oder `name`, solange es nicht geht). */
+export function itemSheet(name = 'block', all = false): string {
+  const sh = sheets[name];
+  if (!sh || !sh.custom) return name;
+  const key = name + ITEM_SUFFIX;
+  if (sheets[key] && itemMade.get(name) === sh.img) return key;
+  if (typeof document === 'undefined') return name;
+  const img = sh.img as HTMLImageElement | ImageBitmap | HTMLCanvasElement;
+  const W = img.width, H = img.height;
+  if (!W || !H) return name;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return name;
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, W, H);
+  const px = new Uint32Array(d.data.buffer);
+  const fw = sh.frameW, fh = sh.frameH;
+  const done = new Set<number>();
+  for (const a of all ? Object.keys(sh.animations) : ITEM_ANIMS) {
+    const an = sh.animations[a];
+    if (!an) continue;
+    for (const fi of an.frames) {
+      if (done.has(fi)) continue;
+      done.add(fi);
+      const sx = (fi % sh.cols) * fw, sy = Math.floor(fi / sh.cols) * fh;
+      const off = sy * W + sx;
+      const bg = ROUND_ANIMS.includes(a) ? roundMask(fw, fh) : findBackground(px, W, off, fw, fh);
+      for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) if (bg[yy * fw + xx]) px[off + yy * W + xx] = 0;
+    }
+  }
+  x.putImageData(d, 0, 0);
+  sheets[key] = { ...sh, file: sh.file + '#item', img: c };
+  itemMade.set(name, sh.img);
+  return key;
+}
+/** Hat das Block-Bild einen abgelösten Vordergrund? */
+export function isItemAnim(anim: string): boolean { return ITEM_ANIMS.includes(anim); }
+
+const raggedCache = new Map<string, HTMLCanvasElement>();
+let raggedImg: CanvasImageSource | null = null;
+/**
+ * Material-Block (Frame `frame` von `anim` im Sheet `name`) mit Seiten-Franse `mask`, ohne Fase. Zwischengespeichert.
+ * Gibt null zurück, solange es nicht geht (dann zeichnet der Aufrufer das alte Bild).
+ */
+export function raggedSheet(name: string, anim: string, frame: number, mask: number): HTMLCanvasElement | null {
+  const sh = sheets[name];
+  if (!sh || !sh.custom || typeof document === 'undefined') return null;
+  if (raggedImg !== sh.img) { raggedCache.clear(); raggedImg = sh.img; }
+  const a = sh.animations[anim];
+  if (!a) return null;
+  const fi = a.frames[Math.min(frame, a.frames.length - 1)];
+  const key = `${name}|${fi}|${mask}`;
+  let c = raggedCache.get(key);
+  if (c) return c;
+  const fw = sh.frameW, fh = sh.frameH;
+  if (fw !== B || fh !== B) return null;
+  c = document.createElement('canvas');
+  c.width = fw; c.height = fh;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return null;
+  x.drawImage(sh.img, (fi % sh.cols) * fw, Math.floor(fi / sh.cols) * fh, fw, fh, 0, 0, fw, fh);
+  const d = x.getImageData(0, 0, fw, fh);
+  const px = new Uint32Array(d.data.buffer), src = px.slice();
+  // Fase weg: Rand-Pixel bekommen das Pixel zwei weiter innen (Muster läuft weiter statt Grundfarbe-Fläche)
+  const inner = (v: number, n: number) => (v < 2 ? v + 2 : v >= n - 2 ? v - 2 : v);
+  for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) {
+    const sx = inner(xx, fw), sy = inner(yy, fh);
+    if (sx !== xx || sy !== yy) px[yy * fw + xx] = src[sy * fw + sx];
+  }
+  const seed = h3(fi, mask, 31);
+  for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) if (raggedCut(xx, yy, mask, seed)) px[yy * fw + xx] = 0;
+  x.putImageData(d, 0, 0);
+  raggedCache.set(key, c);
+  return c;
+}
+
+// ---------- weiche Schatten-Ebene ----------
+
+/** Wie stark ein Wert pro Zelle in die Ebene geht: dunkel (Fels-Tiefe, dunkle Bänder, arm) und hell (helle Bänder). */
+export interface ShadeCell { dark: number; light: number }
+
+/** Unterteilung eines Blocks für den weichen Schatten (4 → Stufen zu 4 Welt-Pixeln). */
+export const SHADE_SUB = 4;
+
+/**
+ * Wert an Stelle (fx, fy) in Zellen-Einheiten (Zell-Mitte = ganzzahlig), weich zwischen den Zell-Mitten
+ * (bilinear). `v` = Werte je Zelle, Rand wird gehalten. Rein, getestet.
+ */
+export function bilinear(v: ArrayLike<number>, cols: number, rows: number, fx: number, fy: number): number {
+  const x0 = Math.floor(fx), y0 = Math.floor(fy), u = fx - x0, w = fy - y0;
+  const at = (x: number, y: number) => v[Math.min(rows - 1, Math.max(0, y)) * cols + Math.min(cols - 1, Math.max(0, x))];
+  return (at(x0, y0) * (1 - u) + at(x0 + 1, y0) * u) * (1 - w) + (at(x0, y0 + 1) * (1 - u) + at(x0 + 1, y0 + 1) * u) * w;
+}
+
+/**
+ * Abdunkeln/Aufhellen je Feld als Werte je Zelle; gemalt wird je Block in SHADE_SUB×SHADE_SUB Stufen, die weich
+ * zwischen den Zell-Mitten verlaufen (keine Kante an der Zellgrenze). Landet so im Kachel-Zwischenspeicher.
+ * Offene Zellen übernehmen den Schnitt ihrer Block-Nachbarn, damit der Verlauf am Gang nicht abbricht.
+ */
+export class ShadeLayer {
+  on = true;
+  private key = '';
+  private cols = 1;
+  private rows = 1;
+  private dv = new Float32Array(0);
+  private lv = new Float32Array(0);
+  /** Werte neu rechnen, wenn sich `key` geändert hat. */
+  sync(key: string, cols: number, rows: number, cell: (i: number) => ShadeCell | null) {
+    if (!this.on) { this.dv = new Float32Array(0); return; }
+    if (key === this.key && this.dv.length === cols * rows) return;
+    this.key = key; this.cols = cols; this.rows = rows;
+    const n = cols * rows, dv = new Float32Array(n), lv = new Float32Array(n), alive = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const c = cell(i);
+      if (!c) continue;
+      alive[i] = 1; dv[i] = c.dark; lv[i] = c.light;
+    }
+    for (let i = 0; i < n; i++) {
+      if (alive[i]) continue;
+      const x = i % cols;
+      let sd = 0, sl = 0, k = 0;
+      for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, i - cols, i + cols]) {
+        if (j < 0 || j >= n || !alive[j]) continue;
+        sd += dv[j]; sl += lv[j]; k++;
+      }
+      if (k) { dv[i] = sd / k; lv[i] = sl / k; }
+    }
+    this.dv = dv; this.lv = lv;
+  }
+  /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). */
+  cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number) {
+    if (i >= this.dv.length) return;
+    const cols = this.cols, rows = this.rows, x = i % cols, y = (i - x) / cols, S = SHADE_SUB, q = B / S;
+    for (const light of [false, true]) {
+      const v = light ? this.lv : this.dv;
+      let last = '';
+      for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+        const a = bilinear(v, cols, rows, x + (sx + 0.5) / S - 0.5, y + (sy + 0.5) / S - 0.5);
+        const qa = Math.round(Math.min(1, a) * 50) / 50; // 2-%-Stufen: weniger Farbwechsel
+        if (qa <= 0) continue;
+        const col = light ? `rgba(255,236,210,${qa})` : `rgba(8,3,20,${qa})`;
+        if (col !== last) { ctx.fillStyle = col; last = col; }
+        ctx.fillRect(L + sx * q, T + sy * q, q, q);
+      }
+    }
+  }
+  reset() { this.key = ''; }
+}
