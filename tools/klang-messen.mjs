@@ -1,5 +1,5 @@
 // Runde 16: Lautstärke von Musik-Stücken und Umgebungs-Klängen messen (offline, ohne Lautsprecher).
-// Start: node tools/klang-messen.mjs [--sek=40]   (startet selbst einen Vite-Server auf Port 5179)
+// Start: node tools/klang-messen.mjs [--sek=40] [--nur=musik|umgebung]   (startet selbst einen Vite-Server auf Port 5179)
 // Ausgabe: RMS (Durchschnitt) und lautestes 0,4-s-Fenster in dBFS je Stück bzw. je Ort.
 // Regel der Person: Umgebung leiser als Musik, nichts lauter als bisher.
 import { spawn } from 'node:child_process';
@@ -8,6 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright'); // vorinstall
 
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 const SEK = Number(arg('sek') ?? 40);
+const NUR = arg('nur') ?? ''; // musik | umgebung
 const PORT = 5179;
 
 const vite = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
@@ -21,7 +22,7 @@ try {
   const page = await browser.newPage();
   await page.goto(`http://localhost:${PORT}/package.json`).catch(() => {});
   page.setDefaultTimeout(0);
-  const out = await page.evaluate(async ({ SEK }) => {
+  const out = await page.evaluate(async ({ SEK, NUR }) => {
     // fester Zufall, damit alt und neu vergleichbar sind
     let seed = 12345;
     Math.random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -40,7 +41,7 @@ try {
     }
     const mus = await import('/src/music.ts'), data = await import('/src/data/music.ts'), amb = await import('/src/ambsound.ts');
     const tracks = [];
-    for (let i = 0; i < data.TRACKS.length; i++) {
+    for (let i = 0; i < (NUR === 'umgebung' ? 0 : data.TRACKS.length); i++) {
       seed = 777 + i;
       const r = await measure((ac, dst) => mus.renderTrack(ac, dst, i, 130), 130);
       tracks.push({ name: data.TRACKS[i].name, neu: !!data.TRACKS[i].need, rms: db(r.rms), max: db(r.max), peak: db(r.peak) });
@@ -60,17 +61,19 @@ try {
       'Magmakammer': [{ hum: 1, lava: 1 }, {}],
     };
     const scenes = [];
-    for (const [name, [old, add]] of Object.entries(SCENES)) {
+    for (const [name, [old, add]] of Object.entries(NUR === 'musik' ? {} : SCENES)) {
       seed = 4242; const a = await measure((ac, dst) => amb.renderAmbience(ac, dst, { ...S, ...old }, SEK), SEK);
       seed = 4242; const b = await measure((ac, dst) => amb.renderAmbience(ac, dst, { ...S, ...old, ...add }, SEK), SEK);
-      scenes.push({ name, alt: db(a.rms), neu: db(b.rms), altMax: db(a.max), neuMax: db(b.max), altPeak: db(a.peak), neuPeak: db(b.peak) });
+      seed = 4242; const c = await measure((ac, dst) => amb.renderAmbience(ac, dst, { ...S, ...add }, SEK), SEK);
+      scenes.push({ name, nurRms: db(c.rms), nurPeak: db(c.peak), alt: db(a.rms), neu: db(b.rms), altMax: db(a.max), neuMax: db(b.max), altPeak: db(a.peak), neuPeak: db(b.peak) });
     }
     return { tracks, scenes };
-  }, { SEK });
+  }, { SEK, NUR });
   console.log('\nMusik (130 s je Stück, dBFS)  RMS / lautestes Fenster / Spitze');
   for (const t of out.tracks) console.log(`${t.neu ? '*' : ' '} ${t.name.padEnd(20)} ${t.rms.padStart(6)} ${t.max.padStart(6)} ${t.peak.padStart(6)}`);
-  console.log(`\nUmgebung (${SEK} s, Regler 100 %, dBFS)  RMS alt -> neu | lautestes Fenster alt -> neu | Spitze alt -> neu`);
-  for (const s of out.scenes) console.log(`  ${s.name.padEnd(16)} ${s.alt.padStart(6)} -> ${s.neu.padStart(6)} | ${s.altMax.padStart(6)} -> ${s.neuMax.padStart(6)} | ${s.altPeak.padStart(6)} -> ${s.neuPeak.padStart(6)}`);
+  console.log(`\nUmgebung (${SEK} s, Regler 100 %, dBFS)  RMS alt -> neu | lautestes Fenster alt -> neu | Spitze alt -> neu | nur die neuen Klänge RMS/Spitze`);
+  console.log('  (Spitzen schwanken etwas, weil der Zufall der alten Geräusche anders verteilt wird)');
+  for (const s of out.scenes) console.log(`  ${s.name.padEnd(16)} ${s.alt.padStart(6)} -> ${s.neu.padStart(6)} | ${s.altMax.padStart(6)} -> ${s.neuMax.padStart(6)} | ${s.altPeak.padStart(6)} -> ${s.neuPeak.padStart(6)} | ${s.nurRms.padStart(6)} / ${s.nurPeak.padStart(6)}`);
 } finally {
   await browser.close();
   vite.kill();

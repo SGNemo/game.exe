@@ -215,7 +215,7 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     const t0 = at(), k = 1 + Math.floor(r() * r() * 3), base = CHIME[Math.floor(r() * CHIME.length)];
     for (let i = 0; i < k; i++) {
       const f = base * (i === 0 ? 1 : CHIME_STEP[Math.floor(r() * CHIME_STEP.length)]);
-      bell1(n, t0 + i * (0.11 + r() * 0.08), f, 1.3, 0.05 * chime * (1 - i * 0.25), n.echoIn);
+      bell1(n, t0 + i * (0.11 + r() * 0.08), f, 1.3, 0.04 * chime * (1 - i * 0.25), n.echoIn);
     }
   }
   if (water > 0.02) {
@@ -224,7 +224,7 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     const cnt = Math.floor(k) + (r() < k - Math.floor(k) ? 1 : 0);
     for (let i = 0; i < cnt; i++) {
       const f = 380 + r() * 700;
-      blip(n, at(), f, f * (1.25 + r() * 0.5), 0.03 + r() * 0.035, 0.03 * water * (0.5 + r() * 0.5));
+      blip(n, at(), f, f * (1.25 + r() * 0.5), 0.03 + r() * 0.035, 0.035 * water * (0.5 + r() * 0.5));
     }
   }
   if (hollow > 0.02 && ev(hollow * 0.07)) {
@@ -236,20 +236,20 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     // Uhrwerk: tick … tack, leise und gleichmäßig
     for (let k = Math.ceil(now / TICK_EVERY); k * TICK_EVERY < now + win; k++) {
       const hi = k % 2 === 0;
-      blip(n, k * TICK_EVERY + 0.05, hi ? 2600 : 2100, hi ? 2400 : 1900, 0.018, 0.04 * tick, 'triangle');
+      blip(n, k * TICK_EVERY + 0.05, hi ? 2600 : 2100, hi ? 2400 : 1900, 0.018, 0.06 * tick, 'triangle');
     }
   }
   if (owl > 0.02 && ev(owl * 0.05)) {
     // Eule: „hu – huuu“
     const t0 = at(), f = 330 + r() * 40;
-    hoot(n, t0, f, 0.22, 0.05 * owl);
-    hoot(n, t0 + 0.42, f * 0.97, 0.6, 0.055 * owl);
+    hoot(n, t0, f, 0.22, 0.032 * owl);
+    hoot(n, t0 + 0.42, f * 0.97, 0.6, 0.035 * owl);
   }
   if (smith > 0.02 && ev(smith * 0.25)) {
     // Schmiede: zwei, drei Hammerschläge auf Metall (Klang mit unharmonischen Obertönen, kurz)
     const t0 = at(), k = 2 + Math.floor(r() * 2), f = 1500 + r() * 300;
     for (let i = 0; i < k; i++) {
-      const tt = t0 + i * (0.32 + r() * 0.06), v = 0.032 * smith * (i === k - 1 ? 0.6 : 1);
+      const tt = t0 + i * (0.32 + r() * 0.06), v = 0.05 * smith * (i === k - 1 ? 0.6 : 1);
       blip(n, tt, f, f * 0.995, 0.22, v);
       blip(n, tt, f * 2.76, f * 2.75, 0.12, v * 0.35);
     }
