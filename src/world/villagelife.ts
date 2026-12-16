@@ -8,6 +8,7 @@ import { sfx } from '../sfx';
 import { VILLAGE_LOG_WOOD } from '../data/build';
 import { BUILDINGS } from '../data/village';
 import { currentWish, favPlace, persona, villagerLine, PLACE_NAME, type Persona } from '../data/villagers';
+import { Errands } from './errands';
 import { GROUND_Y } from './field';
 import { fxN } from './fx';
 import { daylight, dayPhase } from './sky';
@@ -44,7 +45,10 @@ export class VillageLife {
   /** Abstand bis zur nächsten Sprechblase mit Text irgendwo im Dorf */
   private sayT = 20;
 
-  constructor(private v: Village) {}
+  /** Runde 18: Bitten der Bewohner (world/errands.ts) */
+  readonly errands: Errands;
+
+  constructor(private v: Village) { this.errands = new Errands(v, this); }
 
   // ---------------- Runde 12: Namen, Wesen, Tagesablauf ----------------
   /** Wesen eines Bewohners (null für Boten). */
@@ -238,6 +242,7 @@ export class VillageLife {
     const d = daylight(dayPhase(g.time));
     this.night = d < 0.12;
     this.updatePeople(dt);
+    this.errands.update(dt);
     // Morgens wachen die Schläfer nach und nach auf (Runde 12: Frühaufsteher ohne Job zuerst, Gemütliche zuletzt)
     if (!this.night) {
       for (const p of this.v.villagers) if (p.asleep && rnd() < dt * this.wakeRate(p, d)) {
