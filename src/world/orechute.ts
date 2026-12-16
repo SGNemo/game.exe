@@ -4,22 +4,24 @@
 // sichtbar als Haufen (= Kugel-Speicher). Klick auf den Trichter = einwerfen.
 // Spiel-Logik und Zufall (rnd) bleiben unverändert, ohne Grafik (Bot) passiert hier nichts.
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import type { Game } from './game';
+import type { Game, Krumel } from './game';
 
 /** Breite der Rinne in Welt-Pixeln (ein Block ist 16). */
-export const CHUTE_W = 8;
+export const CHUTE_W = 12;
 /** Höchstens so viele Brocken gleichzeitig unterwegs. */
 export const MAX_CHUNKS = 90;
 /** Abstand der Messing-Schellen an der Rinne. */
-const BRACKET_EVERY = 32;
+const BEAM_EVERY = 48;
 /** Höchstens so viele Kugeln liegen sichtbar im Trichter. */
 export const PILE_MAX = 24;
+/** Bröckchen je Sekunde höchstens (alle grabenden Krümel zusammen). */
+export const CRUMBS_PER_SEC = 4;
 
 /** Gestein (keine Erz-Farbe): im Haufen lieber echte Erze zeigen. */
 const ROCK = /^(grass|dirt|loam|stone|hardstone|obsidian|magma)\d?$/;
 const PILE_FALLBACK = ['copper', 'iron', 'coal', 'gold', 'crystal'];
 
-interface Chunk { x: number; y: number; x0: number; y0: number; x1: number; y1: number; t: number; T: number; h: number; slide: boolean; vy: number; ore: string; spin: number }
+interface Chunk { x: number; y: number; x0: number; y0: number; x1: number; y1: number; t: number; T: number; h: number; slide: boolean; vy: number; ore: string; spin: number; crumb: boolean }
 
 /** Flugzeit eines Wurfs: länger, je weiter der Krümel von der Rinne weg ist (rein, getestet). */
 export function throwTime(dx: number): number {
@@ -48,6 +50,8 @@ export class OreChute {
   private fill = 0;
   /** kurzer Hüpfer, wenn ein Brocken ankommt */
   private gulp = 0;
+  /** kleine Staubwölkchen, wo ein Brocken in der Rinne landet */
+  private puffs: { x: number; y: number; t: number }[] = [];
   /** angezeigte Anzahl Kugeln im Trichter (weich nachgeführt) */
   private count = 0;
 
@@ -62,24 +66,54 @@ export class OreChute {
   /** Unterkante: Rand des Trichters. */
   get bottom() { return this.g.boardTop - 34; }
 
-  /** Krümel wirft einen Brocken in die Rinne. jx/jy: kleiner Versatz (aus dem bisherigen Zufall). false = nicht geworfen. */
-  throw(x: number, y: number, ore: string, jx: number, jy: number): boolean {
+  /** Krümel wirft einen Brocken in die Rinne (x/y = Hand des Krümels). false = nicht geworfen (aus oder zu viele unterwegs). */
+  throw(x: number, y: number, ore: string, crumb = false): boolean {
     const g = this.g;
     if (!this.on || g.headless || this.chunks.length >= MAX_CHUNKS) return false;
-    const dx = this.x - x;
-    const y1 = Math.max(this.top + 4, Math.min(this.bottom - 12, y - 6));
+    const cx = this.x, dx = cx - x;
+    const y1 = Math.max(this.top + 6, Math.min(this.bottom - 14, y - 4));
     this.chunks.push({
-      x, y, x0: x + jx * 0.04, y0: y + jy * 0.02, x1: this.x + (Math.random() - 0.5) * 2, y1,
-      t: 0, T: throwTime(dx), h: 10 + Math.min(60, Math.abs(dx) * 0.18 + Math.max(0, y - y1) * 0.3),
-      slide: false, vy: 0, ore, spin: Math.random() * 6,
+      x, y, x0: x, y0: y, x1: cx + (Math.random() - 0.5) * 3, y1,
+      t: 0, T: throwTime(dx), h: 14 + Math.min(56, Math.abs(dx) * 0.2 + Math.max(0, y - y1) * 0.3),
+      slide: false, vy: 0, ore, spin: Math.random() * 6, crumb,
     });
     return true;
+  }
+
+  /** Bröckchen: grabende Krümel werfen ab und zu ein Stück Erz in die Rinne (nur Optik, damit dort immer etwas los ist,
+   *  auch wenn tief unten ein Block lange hält). Höchstens CRUMBS_PER_SEC je Sekunde. */
+  private crumbT = 0;
+  private crumbs(dt: number) {
+    const g = this.g, f = g.field;
+    let miners = 0;
+    for (const k of g.krumel) if (k.mining) miners++;
+    if (!miners) { this.crumbT = 0; return; }
+    this.crumbT += dt * Math.min(CRUMBS_PER_SEC, 0.6 + miners * 0.06);
+    while (this.crumbT >= 1) {
+      this.crumbT -= 1;
+      // zufälliger grabender Krümel, der nicht im Dunkeln steht
+      let k: Krumel | null = null;
+      for (let n = 0; n < 6 && !k; n++) {
+        const c = g.krumel[Math.floor(Math.random() * g.krumel.length)];
+        if (c?.mining && !g.fogAt(c.x, c.y)) k = c;
+      }
+      if (!k) continue;
+      const i = k.target;
+      // lieber echtes Erz zeigen als graues Gestein
+      let ore: string = i >= 0 && i < f.hp.length ? f.ore(i) : 'stone';
+      if (ROCK.test(ore) || !hasAnim('ore', ore)) {
+        const r = g.recentOres().filter(o => !ROCK.test(o) && hasAnim('ore', o));
+        ore = r.length ? r[Math.floor(Math.random() * r.length)] : PILE_FALLBACK[Math.floor(Math.random() * PILE_FALLBACK.length)];
+      }
+      if (this.throw(k.x, k.y - 7, ore, true)) k.toss = 0.4;
+    }
   }
 
   update(dt: number) {
     const g = this.g;
     if (g.headless) return;
     const bottom = this.bottom;
+    if (this.on) this.crumbs(dt);
     let w = 0;
     for (const c of this.chunks) {
       if (!c.slide) {
@@ -87,9 +121,9 @@ export class OreChute {
         const u = Math.min(1, c.t / c.T);
         c.x = c.x0 + (c.x1 - c.x0) * u;
         c.y = c.y0 + (c.y1 - c.y0) * u - c.h * 4 * u * (1 - u);
-        if (u >= 1) { c.slide = true; c.vy = 30; c.x = c.x1; }
+        if (u >= 1) { c.slide = true; c.vy = 20; c.x = c.x1; this.puffs.push({ x: c.x, y: c.y, t: 0 }); }
       } else {
-        c.vy = Math.min(300, c.vy + 420 * dt);
+        c.vy = Math.min(170, c.vy + 240 * dt);
         c.y += c.vy * dt;
         c.x += (this.x - c.x) * Math.min(1, dt * 6);
         if (c.y >= bottom) { this.gulp = 1; continue; }
@@ -97,6 +131,9 @@ export class OreChute {
       this.chunks[w++] = c;
     }
     this.chunks.length = w;
+    let p = 0;
+    for (const f of this.puffs) { f.t += dt; if (f.t < 0.35) this.puffs[p++] = f; }
+    this.puffs.length = p;
     const cap = Math.max(1, g.st.storeCap);
     const goal = Math.min(1, (g.s.store.n + g.dropping) / cap);
     this.fill += (goal - this.fill) * Math.min(1, dt * 5);
@@ -105,37 +142,41 @@ export class OreChute {
     this.gulp = Math.max(0, this.gulp - dt * 5);
   }
 
-  /** Rinne: Holz mit Messing-Schellen, von oben am Feld bis in den Trichter. Wird nach dem Nebel gezeichnet. */
+  /** Rinne: offene Holzrinne (Rückwand mit Brettern, zwei Seitenleisten), alle 48 px ein Querbalken im Fels.
+   *  Von oben am Feld bis in den Trichter, im Nebel nur schwach. Wird nach dem Nebel gezeichnet. */
   renderChute(ctx: CanvasRenderingContext2D) {
     if (!this.on) return;
-    const g = this.g, v = g.view;
-    const x = this.x - CHUTE_W / 2, y0 = Math.max(this.top, Math.floor(v.y0) - 4), y1 = Math.min(this.bottom - 2, Math.ceil(v.y1) + 4);
-    if (y1 <= y0 || x + CHUTE_W < v.x0 || x > v.x1) return;
-    // im Dunkeln (Nebel) nur schwach zu sehen: je 16-px-Stück fragen
+    const g = this.g, v = g.view, W = CHUTE_W;
+    const x = Math.round(this.x - W / 2), y0 = Math.max(this.top, Math.floor(v.y0) - 4), y1 = Math.min(this.bottom - 2, Math.ceil(v.y1) + 4);
+    if (y1 <= y0 || x + W + 6 < v.x0 || x - 6 > v.x1) return;
     for (let ya = Math.floor(y0 / 16) * 16; ya < y1; ya += 16) {
       const a = Math.max(ya, y0), b = Math.min(ya + 16, y1), h = b - a;
       if (h <= 0) continue;
-      ctx.globalAlpha = g.fogAt(this.x, ya + 8) ? 0.35 : 1;
-      // Schatten rechts, Rand dunkel, Holz, Rille in der Mitte, Licht links
-      ctx.fillStyle = 'rgba(6,3,12,0.45)'; ctx.fillRect(x + CHUTE_W, a, 2, h);
-      ctx.fillStyle = '#2a170e'; ctx.fillRect(x, a, CHUTE_W, h);
-      ctx.fillStyle = '#8a5a32'; ctx.fillRect(x + 1, a, CHUTE_W - 2, h);
-      ctx.fillStyle = '#3e2616'; ctx.fillRect(x + 2, a, CHUTE_W - 4, h);
-      ctx.fillStyle = '#b07a46'; ctx.fillRect(x + 1, a, 1, h);
-      // Holz-Fuge und Schelle
-      if (ya % BRACKET_EVERY === 0 && ya >= y0) {
-        ctx.fillStyle = '#6a4416'; ctx.fillRect(x - 1, ya, CHUTE_W + 2, 3);
-        ctx.fillStyle = '#d8a84a'; ctx.fillRect(x - 1, ya, CHUTE_W + 2, 1);
-        ctx.fillStyle = '#ffe08a'; ctx.fillRect(x - 1, ya + 1, 1, 1); ctx.fillRect(x + CHUTE_W, ya + 1, 1, 1);
-      } else if (ya + 15 < b) { ctx.fillStyle = '#2a170e'; ctx.fillRect(x + 1, ya + 15, CHUTE_W - 2, 1); }
+      ctx.globalAlpha = g.fogAt(this.x, ya + 8) ? 0.3 : 1;
+      // Schatten rechts, Umriss, Rückwand, Seitenleisten
+      ctx.fillStyle = 'rgba(6,3,12,0.4)'; ctx.fillRect(x + W, a, 2, h);
+      ctx.fillStyle = '#1a0e08'; ctx.fillRect(x, a, W, h);
+      ctx.fillStyle = '#3a2214'; ctx.fillRect(x + 3, a, W - 6, h);
+      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x + 1, a, 2, h);
+      ctx.fillStyle = '#c99256'; ctx.fillRect(x + 1, a, 1, h);
+      ctx.fillStyle = '#6a4424'; ctx.fillRect(x + W - 3, a, 2, h);
+      // Bretter-Fugen der Rückwand
+      for (let yy = Math.ceil(a / 8) * 8; yy < b; yy += 8) { ctx.fillStyle = '#26160c'; ctx.fillRect(x + 3, yy, W - 6, 1); }
+      // Querbalken mit Nägeln
+      if (ya % BEAM_EVERY === 0 && ya >= y0 && ya + 4 <= y1) {
+        ctx.fillStyle = '#1a0e08'; ctx.fillRect(x - 6, ya, W + 12, 5);
+        ctx.fillStyle = '#5c3a20'; ctx.fillRect(x - 5, ya + 1, W + 10, 3);
+        ctx.fillStyle = '#8a5a32'; ctx.fillRect(x - 5, ya + 1, W + 10, 1);
+        ctx.fillStyle = '#d8c8a8'; ctx.fillRect(x - 4, ya + 2, 1, 1); ctx.fillRect(x + W + 3, ya + 2, 1, 1);
+      }
     }
     ctx.globalAlpha = 1;
-    // Einwurf oben: kleiner Kasten am Schacht
+    // Einwurf oben: breiter Rand am Schacht
     if (this.top >= y0 - 2 && this.top <= y1) {
       const t = this.top;
-      ctx.fillStyle = '#2a170e'; ctx.fillRect(x - 4, t - 2, CHUTE_W + 8, 5);
-      ctx.fillStyle = '#8a5a32'; ctx.fillRect(x - 3, t - 1, CHUTE_W + 6, 3);
-      ctx.fillStyle = '#d8a84a'; ctx.fillRect(x - 4, t - 2, CHUTE_W + 8, 1);
+      ctx.fillStyle = '#1a0e08'; ctx.fillRect(x - 3, t - 2, W + 6, 5);
+      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x - 2, t - 1, W + 4, 3);
+      ctx.fillStyle = '#c99256'; ctx.fillRect(x - 2, t - 1, W + 4, 1);
     }
   }
 
@@ -146,10 +187,21 @@ export class OreChute {
     for (const c of this.chunks) {
       if (!g.inView(c.x, c.y, 8)) continue;
       // in der Rinne etwas kleiner (liegt drin), im Flug ganz
-      const sc = c.slide ? 0.6 : 0.75;
-      drawSprite(ctx, 'ore', c.ore, 0, c.x, c.y, { smooth: true, scale: sc });
-      if (c.slide && c.vy > 200) { ctx.fillStyle = 'rgba(255,224,138,0.35)'; ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 7, 2, 4); }
+      const sc = (c.crumb ? 0.65 : 1) * (c.slide ? 0.85 : 1);
+      drawSprite(ctx, 'ore', hasAnim('ore', c.ore) ? c.ore : 'stone', 0, c.x, c.y, { smooth: true, scale: sc });
+      if (c.slide && c.vy > 120) { ctx.fillStyle = 'rgba(255,224,138,0.35)'; ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 7, 2, 4); }
       else if (!c.slide && ((t * 8 + c.spin) | 0) % 6 === 0) { ctx.fillStyle = 'rgba(255,240,200,0.7)'; ctx.fillRect(Math.round(c.x) + 1, Math.round(c.y) - 2, 1, 1); }
+    }
+  }
+
+  /** Staub, wo ein Brocken in der Rinne landet. */
+  renderPuffs(ctx: CanvasRenderingContext2D) {
+    for (const f of this.puffs) {
+      const k = f.t / 0.35, a = 0.55 * (1 - k), r = 2 + k * 5;
+      ctx.fillStyle = `rgba(214,190,150,${a.toFixed(2)})`;
+      ctx.fillRect(Math.round(f.x - r), Math.round(f.y - 1 - k * 3), 2, 2);
+      ctx.fillRect(Math.round(f.x + r - 2), Math.round(f.y - 1 - k * 3), 2, 2);
+      ctx.fillRect(Math.round(f.x - 1), Math.round(f.y - 3 - k * 5), 2, 2);
     }
   }
 
