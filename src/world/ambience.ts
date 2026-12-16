@@ -319,7 +319,10 @@ export class Ambience {
         const def = REST_KINDS.find(k => k.id === kind)!;
         const L = f.left + x * BLOCK, T = y * BLOCK;
         const ox = 3 + Math.floor(h3(x, y, 3) * 10);
-        this.drawRest(ctx, kind, L + ox, def.hang ? T : T + BLOCK, t + x);
+        // Runde 19: die schlafende Höhlenkatze lässt sich streicheln (streckt sich kurz, nicht im Nebel)
+        const catKey = kind === 'cat_sleep' ? `katze:${f.layer}:${x}:${y}` : '';
+        this.drawRest(ctx, kind, L + ox + (catKey ? g.pets.wiggle(catKey) : 0), (def.hang ? T : T + BLOCK) - (catKey ? Math.round(g.pets.lift(catKey) * 0.5) : 0), t + x);
+        if (catKey && !g.fogAt(L + ox, T + BLOCK - 3)) g.pets.add({ key: catKey, x: L + ox, y: T + BLOCK, w: 11, h: 8, name: 'Höhlenkatze' });
         if (def.light) {
           const ly = def.hang ? T + 9 : T + BLOCK - 5;
           this.rest.push({ x: L + ox, y: ly, kind, light: def.light });

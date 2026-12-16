@@ -67,6 +67,7 @@ import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
 import { goldArrow, hoverFrame } from './marks';
+import { WildPets } from './wildpets';
 import { Surface } from './surface';
 import { Ambience, h3 } from './ambience';
 import { Monsters } from './monsters';
@@ -338,6 +339,8 @@ export class Game {
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
   zoo: Zoo = new Zoo(this);
+  /** Runde 19: Tiere in der Welt anklicken und streicheln (Ziele melden die Zeichen-Stellen). */
+  pets = new WildPets(this);
   /** Kuriositäten (Easter Eggs, world/curios.ts) */
   curios: Curios = new Curios(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
@@ -2599,6 +2602,7 @@ export class Game {
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
+    if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
     if (this.curios.click(x, y)) { this.userActed(); return true; }
     if (this.cosmos.click(x, y)) { this.userActed(); return true; }
@@ -2624,7 +2628,11 @@ export class Game {
   /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
-    if (this.village.life.giftHit(x, y)) { this.hover = null; return true; }
+    if (this.village.life.giftHit(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
+    const pet = this.pets.at(x, y);
+    this.pets.hover = pet?.key ?? null;
+    if (pet) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
@@ -3073,6 +3081,7 @@ export class Game {
     this.portals.update(dt);
     this.blocks.update(dt);
     this.zoo.update(dt);
+    this.pets.update(dt);
     this.curios.update(dt);
     this.cosmos.update(dt);
     this.build.update(dt);
@@ -3188,6 +3197,7 @@ export class Game {
     ctx.translate(-this.camX, -this.camY);
 
     this.ambience.lights.length = 0;
+    this.pets.begin();
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
@@ -3425,6 +3435,7 @@ export class Game {
       }
       ctx.globalAlpha = 1;
     }
+    this.pets.render(ctx);
     this.rewards.render(ctx);
     ctx.restore();
     this.renderDark(ctx);
