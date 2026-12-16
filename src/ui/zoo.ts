@@ -1,5 +1,6 @@
 // Tiergarten-Sammlung: alle Tierarten mit Seltenheit, Freundschaft und dauerhaftem Bonus.
 // Öffnet sich per Klick auf den Tiergarten im Dorf (neben ein Tier = streicheln).
+import { CARE_PER, LURE_FOOD } from '../data/zoo';
 import { ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BONUS_NAME, FEED_PER, FRIEND_STEPS, friendLevel, friendPoints, HELPER_BY_ID, RARITY_COLOR, RARITY_NAME, SHINY_POINTS, ZOO_DEPTH } from '../data/zoo';
 import { fmt, pct } from '../format';
 import type { Game } from '../world/game';
@@ -29,7 +30,8 @@ export function openZooAlbum(game: Game) {
     <p>Ab ${ZOO_DEPTH} m warten Tiere in Käfigen. Befreit bleiben sie für immer und geben einen Bonus, der mit der Freundschaft wächst (${FRIEND_STEPS.join(', ')} Punkte).</p>
     <p>Herz-Bläschen = streicheln (${pct(st.petBuff)} Erz). Futter an der Krippe: alle ${FEED_PER} Mal +1 Freundschaft. Ab ${BABY_LEVEL} Babys, selten golden (${SHINY_POINTS}-fach).</p>
     <p>Nachts schlafen die meisten Tiere, Nachteulen am Tag. Lieblingstiere im Biom hüpfen vor Freude, Streicheln wirkt länger.${favs.length ? ` Gerade: ${favs.map(id => esc(ANIMAL_BY_ID[id].name)).join(', ')}.` : ''} Tief unten bewachen Wächter seltene Tiere.</p>
-    <p>Arten: ${species} von ${ANIMALS.length} · befreit: ${z.freed} · gestreichelt: ${z.pets} · Futter: ${fmt(z.food)} · Babys: ${Object.values(z.babies).reduce((a, b) => a + b, 0)} · Shiny: ${Object.values(z.shiny).reduce((a, b) => a + b, 0)}</p>
+    <p>Manche Tiere stecken im Bernstein (die Krümel klopfen sie frei) oder verstecken sich scheu in einem Bau (${LURE_FOOD} Tierfutter locken sie schneller heraus). Wunsch-Bläschen (Ball, Bürste, Leckerli) anklicken: alle ${CARE_PER} erfüllten Wünsche +1 Freundschaft.</p>
+    <p>Arten: ${species} von ${ANIMALS.length} · befreit: ${z.freed} · gestreichelt: ${z.pets} · Futter: ${fmt(z.food)} · Babys: ${Object.values(z.babies).reduce((a, b) => a + b, 0)} · Shiny: ${Object.values(z.shiny).reduce((a, b) => a + b, 0)} · Wünsche erfüllt: ${z.wishes || 0}</p>
     <div class="cards" id="zoo-cards"></div>`);
   const box = p.querySelector('#zoo-cards')!;
   const order = ['legendary', 'epic', 'rare', 'common'];
@@ -40,6 +42,7 @@ export function openZooAlbum(game: Game) {
     const extra = [
       z.babies[a.id] ? `${z.babies[a.id]} Baby` : '',
       z.shiny[a.id] ? `${z.shiny[a.id]}× Shiny ✦` : '',
+      z.care?.[a.id] ? `${z.care[a.id]}× gepflegt` : '',
       HELPER_BY_ID[a.id] ? `Helfer: ${HELPER_BY_ID[a.id].text}` : '',
     ].filter(Boolean).join(' · ');
     const next = FRIEND_STEPS[lvl];
@@ -50,7 +53,7 @@ export function openZooAlbum(game: Game) {
     el.innerHTML = `<span class="cl">${n ? '♥ ' + lvl : ''}</span><span class="ic"></span>
       <span class="cn">${esc(have ? a.name : '???')}${z.shiny[a.id] ? ' ✦' : ''}</span>
       <span class="cr" style="color:${RARITY_COLOR[a.rarity]}">${RARITY_NAME[a.rarity]}</span>
-      <span class="ce">${esc(have ? `${a.desc}. ${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)} (je Stufe +${pct(a.per)})${extra ? ' · ' + extra : ''}` : a.deep ? `ab ${a.from} m im Käfig, ein Wächter bewacht es` : `ab ${a.from} m im Käfig`)}</span>
+      <span class="ce">${esc(have ? `${a.desc}. ${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)} (je Stufe +${pct(a.per)})${extra ? ' · ' + extra : ''}` : a.deep ? `ab ${a.from} m im Käfig, ein Wächter bewacht es` : a.via === 'amber' ? `ab ${a.from} m im Bernstein` : a.via === 'burrow' ? `ab ${a.from} m scheu in einem Bau` : `ab ${a.from} m im Käfig`)}</span>
       ${have ? `<span class="cbar${next ? '' : ' max'}"><i style="width:${Math.round(frac * 100)}%"></i><b>${next ? `${n}/${next}` : 'MAX'}</b></span>` : ''}`;
     el.querySelector('.ic')!.appendChild(animalCanvas(a.id, have > 0));
     box.appendChild(el);

@@ -24,7 +24,7 @@ export function zoneIndex(depth: number): number { return Math.max(0, ROCK_ORDER
 export function zoneOreAt(depth: number): ZoneOre { return ZONES[zoneIndex(depth)].ore; }
 export const ORE_NAME: Record<VeinOre, string> = { coal: 'Kohle', copper: 'Kupfer', iron: 'Eisen', crystal: 'Kristall', gold: 'Gold-Erz', emerald: 'Smaragd', stardust: 'Sternenstaub' };
 const ORE_WEIGHT: Record<VeinOre, number> = { coal: 1.2, copper: 1, iron: 0.8, crystal: 0.6, gold: 0.4, emerald: 0.28, stardust: 0.2 };
-export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'curio' | 'rubble' | 'crust' | BlockKind;
+export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treasure' | 'ultra' | 'tree' | 'cage' | 'amber' | 'burrow' | 'curio' | 'rubble' | 'crust' | BlockKind;
 /** Sonderblöcke kommen in kleinen Nestern (natürlicher Zufall): Nest-Größe min..max je Art. */
 // Runde 11c: Sonderblöcke kleiner, oft auch einzeln (Menge über die Chancen gleich)
 const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 2], bomb: [1, 3], shard: [1, 2], laser: [1, 1], coin: [1, 3], treasure: [1, 1] };

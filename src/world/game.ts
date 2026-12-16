@@ -1980,7 +1980,7 @@ export class Game {
   // ---------------- Blöcke ----------------
   private colorOf(i: number) {
     const sp = this.field.special[i];
-    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'curio' ? sp : this.field.ore(i)];
+    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' ? sp : this.field.ore(i)];
   }
 
   private chainDepth = 0;
@@ -2070,7 +2070,7 @@ export class Game {
     this.frozen.delete(i);
     this.monsters.onBreak(i);
     this.expedition.onBreak(i, x, y);
-    if (special === 'cage') this.zoo.onBreak(x, y, f.depth(i));
+    if (special === 'cage' || special === 'amber' || special === 'burrow') this.zoo.onBreak(x, y, f.depth(i), special);
     else this.zoo.onDig(x, y, false);
     if (special === 'curio') this.curios.onBreak(x, y);
     value *= this.zoo.valueMult();
@@ -4136,7 +4136,7 @@ export class Game {
   private blockAnim(i: number): string {
     const f = this.field;
     const sp = f.special[i];
-    if (sp && sp !== 'cage' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
+    if (sp && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
     // Runde 10: ab 200 m hat jede Kern-Schicht ihr eigenes Gestein (nur Optik, bleibt Magma)
     if (!sp && ore === 'magma' && f.depth0 + f.span >= 200) {
