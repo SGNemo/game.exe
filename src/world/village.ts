@@ -300,7 +300,8 @@ export class Village {
       const k = 'plan_' + id;
       if (s.village[k] || !buildUnlocked(id, s)) continue;
       s.village[k] = 1;
-      if (s.totals.playSec > 5) fresh = id; // beim Laden keine Banner-Flut
+      // beim Laden keine Banner-Flut; vor dem Dorf still merken (Runde 14: sonst ein Dutzend Meldungen über ein Dorf, das es noch nicht gibt)
+      if (s.totals.playSec > 5 && isUnlocked(s, 'dorf')) fresh = id;
     }
     if (!fresh) return;
     const name = UPGRADE_BY_ID[fresh]?.name ?? fresh;

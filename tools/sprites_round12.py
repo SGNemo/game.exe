@@ -9,7 +9,7 @@ from PIL import Image
 
 from sprites_round1 import blank, disc, outline
 from sprites_round7 import sheet
-from sprites_round9 import px, star4
+from sprites_round9 import C, px, star4
 from sprites_round10 import g
 
 # Zusatz-Farben zum ICON_KEY (k Umriss, w weiß, y/Y/h Gold, m/M Metall, d/D Holz, g/G Moos, s/S Himmel, t/T Türkis,
@@ -456,6 +456,120 @@ def zweikugeln():
     return img
 
 
+# ---------------------------------------------------------------- Runde 14: neue Fundorte (Portal, Lager, All, Musik-Box, Wunder)
+CURIO_ART_R14 = {
+    # Würfel mit Herz (Metall-Ecken, Stein-Fläche)
+    "gefaehrtenwuerfel": [
+        "kkkkkkkkkkkkkk",
+        "kmmmkeeeekmmmk",
+        "kmMmkeeeekmMmk",
+        "kmmmkeeeekmmmk",
+        "kkkkeeeeeekkkk",
+        "keeekkekkeeeek",
+        "keekpakppkeeek",
+        "keekpppppkeeek",
+        "keeekpppkeeeek",
+        "keeeekpkeeeeek",
+        "kkkkeekeeekkkk",
+        "kmmmkEEEEkmmmk",
+        "kmMmkEEEEkmMmk",
+        "kkkkkkkkkkkkkk",
+    ],
+    # Steinplatte mit großem rotem X
+    "xmarke": [
+        "................",
+        "................",
+        "................",
+        "..kkkkkkkkkkkk..",
+        ".keeeeeeeeeeeeek",
+        ".kerreeeeeerreEk",
+        ".keerreeeerreeEk",
+        ".keeerreerreeeEk",
+        ".keeeerrrreeeeEk",
+        ".keeeerrrreeeeEk",
+        ".keeerreerreeeEk",
+        ".keerreeeerreeEk",
+        ".kerreeeeeerreEk",
+        ".kEEEEEEEEEEEEEk",
+        "..kkkkkkkkkkkkk.",
+        "................",
+    ],
+}
+
+
+def ballgesicht():
+    img = blank(16, 16)
+    disc(img, 7.5, 8.5, 6.2, "pale_hi")
+    for y in range(16):
+        for x in range(16):
+            if img.getpixel((x, y))[3] and x + y > 19:
+                px(img, x, y, "pale")
+    img = outline(img)
+    # Nähte
+    for (x, y) in ((3, 6), (4, 5), (5, 4), (11, 12), (12, 11), (13, 10)):
+        px(img, x, y, "pale_lo")
+    # gemaltes Gesicht (rot, wie mit der Hand)
+    for (x, y) in ((6, 6), (6, 7), (9, 6), (9, 7), (5, 10), (6, 11), (7, 11), (8, 11), (9, 11), (10, 10),
+                   (4, 8), (11, 8), (5, 5), (10, 5)):
+        px(img, x, y, "deny")
+    px(img, 4, 4, "white")
+    return img
+
+
+def kleinplanet():
+    img = blank(16, 16)
+    disc(img, 7.5, 11.0, 4.6, "clay")
+    for y in range(16):
+        for x in range(16):
+            if img.getpixel((x, y))[3] and x + y > 19:
+                px(img, x, y, "clay_lo")
+    img = outline(img)
+    # zwei kleine Vulkane und eine Glasglocke mit Rose
+    for (x, y, c) in ((3, 7, "outline"), (2, 8, "outline"), (4, 8, "outline"), (3, 8, "choco"),
+                      (12, 7, "outline"), (11, 8, "outline"), (13, 8, "outline"), (12, 8, "magma"),
+                      (8, 6, "moss"), (8, 5, "moss"), (7, 5, "moss_lo"), (8, 4, "deny"), (7, 3, "deny"), (9, 3, "deny"), (8, 3, "deny_hi"),
+                      (6, 2, "sky_hi"), (7, 1, "sky_hi"), (8, 1, "sky_hi"), (9, 1, "sky_hi"), (10, 2, "sky_hi"),
+                      (6, 3, "sky_hi"), (6, 4, "sky_hi"), (6, 5, "sky_hi"), (10, 3, "sky_hi"), (10, 4, "sky_hi"), (10, 5, "sky_hi"),
+                      (5, 6, "sky_lo"), (6, 6, "sky_lo"), (9, 6, "sky_lo"), (10, 6, "sky_lo"), (11, 6, "sky_lo"), (7, 6, "sky_lo")):
+        px(img, x, y, c)
+    return img
+
+
+def dauerplatte():
+    img = blank(16, 16)
+    disc(img, 7.5, 8.5, 6.6, "obs")
+    img = outline(img)
+    for y in range(16):
+        for x in range(16):
+            d = ((x + .5 - 7.5) ** 2 + (y + .5 - 8.5) ** 2) ** .5
+            if img.getpixel((x, y))[:3] != C("outline")[:3] and img.getpixel((x, y))[3]:
+                if 4.4 < d < 5.0 or 2.9 < d < 3.3:
+                    px(img, x, y, "obs_lo")
+                if d < 2.3:
+                    px(img, x, y, "deny")
+                if d < 0.8:
+                    px(img, x, y, "outline")
+    for (x, y) in ((4, 4), (3, 5), (5, 3)):
+        px(img, x, y, "obs_hi")
+    px(img, 6, 7, "deny_hi")
+    return img
+
+
+def teil3c():
+    img = teil3()
+    for y in range(8, 13):
+        for x in range(3, 9):
+            px(img, x, y, "pale_hi" if (x + y) % 5 else "pale")
+    for x in range(3, 9):
+        px(img, x, 7, "outline"); px(img, x, 13, "outline")
+    for y in range(7, 14):
+        px(img, 2, y, "outline"); px(img, 9, y, "outline")
+    # eine große „4“
+    for (x, y) in ((4, 8), (4, 9), (4, 10), (5, 10), (6, 10), (7, 10), (6, 8), (6, 9), (6, 11), (6, 12)):
+        px(img, x, y, "deny")
+    return img
+
+
 def twinkle(img, sx, sy):
     out = img.copy()
     star4(out, sx, sy, 2, "spark")
@@ -466,7 +580,9 @@ SPARK_AT = {"frageblock": (12, 3), "holzschwert": (12, 2), "zischblock": (3, 2),
             "leuchtstab": (9, 2), "muecke": (5, 3), "ring": (5, 5), "zeitkondensator": (8, 7), "goetze": (6, 2), "kuchen": (8, 1),
             "zeitkabine": (8, 1), "teil3": (3, 6), "zweikugeln": (8, 7),
             "rastfeuer": (7, 1), "fangkugel": (5, 5), "viererstein": (6, 9), "monolith": (8, 3), "mondrad": (11, 2),
-            "planwagen": (6, 4), "seehand": (7, 1), "atemhelm": (13, 1), "schicksalsglut": (8, 2), "teil3b": (3, 6)}
+            "planwagen": (6, 4), "seehand": (7, 1), "atemhelm": (13, 1), "schicksalsglut": (8, 2), "teil3b": (3, 6),
+            "gefaehrtenwuerfel": (12, 1), "xmarke": (13, 4), "ballgesicht": (4, 4), "kleinplanet": (12, 2), "dauerplatte": (12, 3),
+            "teil3c": (3, 6)}
 
 
 def add_round12(sheets):
@@ -476,25 +592,18 @@ def add_round12(sheets):
     imgs.update({k: art(v) for k, v in CURIO_ART_R10.items()})
     imgs["fangkugel"] = fangkugel()
     imgs["teil3b"] = teil3b()
+    imgs.update({k: art(v) for k, v in CURIO_ART_R14.items()})
+    imgs["ballgesicht"] = ballgesicht()
+    imgs["kleinplanet"] = kleinplanet()
+    imgs["dauerplatte"] = dauerplatte()
+    imgs["teil3c"] = teil3c()
     fr, an = [], {}
     for name, img in imgs.items():
         a = len(fr)
         alt = twinkle(img, *SPARK_AT[name])
-        if name == "zeitkondensator":  # Röhren blitzen
-            alt = img.copy()
-            for y in range(3, 12):
-                for x in range(3, 13):
-                    if img.getpixel((x, y))[:3] == g(["t"]).getpixel((0, 0))[:3]:
-                        px(alt, x, y, "white")
-        if name == "zeitkabine":  # Lämpchen blinkt
-            alt = img.copy()
-            px(alt, 7, 1, "white"); px(alt, 8, 1, "white")
-        if name == "leuchtstab":  # Klinge flackert heller
-            alt = img.copy()
-            for y in range(1, 9):
-                px(alt, 8, y, "moss_hi")
+        # Runde 14: kein Aufblitzen mehr (Wunsch der Person: kein Blinken), nur ein kurzes, seltenes Glitzern
         fr += [img, alt]
-        an[name] = ([a, a, a, a + 1], 4)
+        an[name] = ([a] * 7 + [a + 1], 4)
     # Gefräßiger Kreis: Mund auf, zu (eigener Takt)
     a = len(fr)
     fr += [mampfkreis(True), mampfkreis(False)]

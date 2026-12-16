@@ -81,9 +81,20 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 | Ring in der Glut | Herr der Ringe (Schicksalsberg) | Block ab 130 m, Fortsetzung vom Ring |
 | Kiste „Teil 3, wirklich“ | Half-Life 3 | Spieler-Level 45, Fortsetzung von „Teil 3“ |
 
+**Runde 14 (+6, jetzt 31):** Fundorte an den neuen Orten, nur wer zuschaut (Bot findet sie nie, Balancing bleibt gleich). Je Ort ~alle 30 min Zuschauen (`EVENT_EVERY`, nur Sitzung), mind. 10 min nach dem letzten Fund. Außerdem kein Blinken mehr: Zeitkabine blendet weich ein, Kuriositäten-Block leuchtet sanft, Sprites glitzern nur noch selten (kein Aufblitzen).
+
+| Kuriosität | Anspielung | Wo |
+|---|---|---|
+| Würfel mit Herz | Portal (Begleiter-Würfel) | `portal`: ein Krümel bringt ihn beim Ring-Sprung mit, ab 90 m Rekord |
+| Ball mit Gesicht | Cast Away (Volleyball) | `camp`: steht ~40 s im ausgebauten Basislager am Feuer (Klick oder ein Krümel holt ihn), ab 60 m |
+| Winziger Planet mit Rose | Der kleine Prinz | `cosmos`: schwebt 18 s durchs All, ab 2 vollen Sternenbildern, nur per Klick |
+| Platte, die dich nie aufgibt | Rickroll | `jukebox`: Wunsch-Stück an der Musik-Box (34 %, ab 6 gesammelten Stücken) |
+| Großes X am Boden | Indiana Jones 3 („X ist nie die Stelle“) | `wonder`: neben einem frisch freigelegten Wunder, ab 4 Wunder-Arten |
+| Kiste „Teil 4“ | Half-Life 3 (zum dritten Mal) | nach dem 5. Kernbruch, Fortsetzung von „Teil 3, wirklich“ |
+
 **Ideen für später (verbessern und neu):**
 
-- Folge-Funde (Loop): Zeitkabine besucht später das Dorf, Teil 3 zum dritten Mal (Level 70), Fangkugel-Fortsetzung (Tierpfleger-Abzeichen), Rastfeuer in jedem Biom.
+- Folge-Funde (Loop): Zeitkabine besucht später das Dorf, Würfel mit Herz bekommt einen Kuchen (Portal-Paar), Fangkugel-Fortsetzung (Tierpfleger-Abzeichen), Rastfeuer in jedem Biom.
 - Ambiente: Geisterchen jagen den Gefräßigen Kreis, Röhre mit grünem Rohrstück an der Feldkante, ein Monolith im Sternenhimmel (2001), Sternschnuppe mit „Kirby“-Gesicht, kleine Stadtmusikanten-Pyramide aus Tieren im Tiergarten.
 - Meilensteine: 1.000.000 Blöcke „Ein Ring, sie zu knechten“ … (Erfolg), Level 64 Retro-Konsole, 9 ¾ m Bahnsteig-Schild (Harry Potter), Wochentag Freitag der 13. (Hockey-Maske am Friedhof, nur Deko).
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.

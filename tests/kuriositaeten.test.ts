@@ -99,6 +99,17 @@ describe('Kuriositäten (Easter Eggs)', () => {
     }
   });
 
+  it('Runde 14: neue Orte nur im Mid/Late, Fortsetzung erst nach „Teil 3, wirklich“', () => {
+    const r14: Record<string, number> = { gefaehrtenwuerfel: 90, ballgesicht: 60, kleinplanet: 2, dauerplatte: 6, xmarke: 4, teil3c: 5 };
+    for (const [id, min] of Object.entries(r14)) {
+      const c = CURIOS.find(d => d.id === id)!;
+      expect(c, id).toBeTruthy();
+      expect(c.need ?? 0, id).toBeGreaterThanOrEqual(min);
+      expect(c.text.length, id).toBeLessThan(320);
+    }
+    expect(CURIOS.find(d => d.id === 'teil3c')!.after).toBe('teil3b');
+  });
+
   it('liest kaputte Daten sicher', () => {
     const c = readCurio({ found: { gibtsnicht: 5, ring: 'x' }, next: 'gibtsnicht', last: 'nope' });
     expect(c.found).toEqual({});

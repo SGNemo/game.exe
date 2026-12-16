@@ -6,17 +6,27 @@ import { Game } from '../world/game';
 import { BLOCK, GROUND_Y } from '../world/field';
 import { SKY } from '../world/layout';
 import { DAY_LEN } from '../world/sky';
+import { SPACE_Y } from '../world/cosmos';
 import { deserialize, type GameState } from '../state';
 import { hushSfx } from '../sfx';
 import type { WeatherId } from '../data/stories';
+import type { Monster } from './../world/monsters';
 
-type Shot = 'village' | 'krumel' | 'field' | 'board';
+type Shot = 'village' | 'krumel' | 'field' | 'board' | 'sky' | 'jukebox' | 'portal' | 'camp' | 'monster';
 interface Rect { x0: number; y0: number; x1: number; y1: number }
 
 /** Wetter, das im Menü zwischendurch aufzieht (zufällig, damit jedes Öffnen anders aussieht). */
 const MENU_WEATHER: WeatherId[] = ['klar', 'regen', 'schnee', 'nebel', 'sterne', 'sturm', 'klar', 'sterne'];
 /** Reihenfolge der Kamera-Fahrten (Krümel-Nahaufnahmen dazwischen). */
 const SHOTS: Shot[] = ['village', 'krumel', 'field', 'krumel', 'board', 'village', 'krumel', 'field'];
+/** Besondere Orte (Runde 13+): kommen nur, wenn es sie im Spielstand gibt, abwechselnd zwischen den normalen Fahrten. */
+const SPECIALS: Shot[] = ['sky', 'jukebox', 'portal', 'camp', 'monster'];
+/** Kleine Beschriftung unten im Bild je Einstellung (Krümel: der Name). */
+const CAPTION: Partial<Record<Shot, string>> = {
+  village: 'Das Dorf', field: 'Unter dem Dorf', board: 'Das Nagelbrett', sky: 'Der Sternenhimmel',
+  jukebox: 'Die Musik-Box', portal: 'Das Krümel-Portal', camp: 'Das Basislager',
+};
+const ease = (p: number) => p * p * (3 - 2 * p);
 
 /** Schau-Spielstand für das erste Öffnen ohne eigenes Dorf (eigener Chunk, lädt nur bei Bedarf). */
 async function demoState(): Promise<GameState | null> {
@@ -50,6 +60,15 @@ export class MenuWorld {
   private shotLen = 13;
   private focusX = 0;
   private focusY = 0;
+  /** nächster besonderer Ort (reihum) und welche Einstellung gerade läuft */
+  private specialI = 0;
+  private baseN = 0;
+  private mon: Monster | null = null;
+  /** Beschriftung unten im freien Bild (sanft ein- und ausgeblendet, kein Blinken) */
+  readonly cap = document.createElement('div');
+  /** Übergang ins Spiel: Kamera fährt ins Bild hinein */
+  private dive = 0;
+  private diveZ = 0;
 
   private constructor(s: GameState, own: boolean) {
     this.root.className = 'mm-world';
@@ -57,6 +76,8 @@ export class MenuWorld {
     this.dark.className = 'mm-dark';
     this.light.className = 'mm-light';
     this.fxCv.className = 'mm-fx';
+    this.cap.className = 'mm-cap';
+    this.root.appendChild(this.cap);
     this.g = new Game(s);
     const g = this.g;
     g.idleDelay = 0; // Kino-Modus macht hier die Menü-Kamera
@@ -69,7 +90,41 @@ export class MenuWorld {
     this.shotI = Math.floor(Math.random() * 2) * 2; // mal im Dorf, mal im Feld anfangen
     this.shot = SHOTS[this.shotI];
     this.shotT = 12;
+    this.specialI = Math.floor(Math.random() * SPECIALS.length);
+    this.caption(CAPTION[this.shot] ?? '');
   }
+
+  /** Gibt es diesen besonderen Ort im Spielstand (sonst wird er übersprungen)? */
+  private has(shot: Shot): boolean {
+    const g = this.g;
+    if (shot === 'sky') return g.cosmos.open;
+    if (shot === 'jukebox') return g.village.props.some(p => p.kind === 'jukebox');
+    if (shot === 'portal') return g.portals.gateReady;
+    if (shot === 'camp') return !!g.expedition.plus.campLayout();
+    if (shot === 'monster') return g.monsters.list.some(m => m.hp > 0);
+    return true;
+  }
+
+  /** Nächste Einstellung: normale Fahrten, nach jeder zweiten ein besonderer Ort (falls vorhanden). */
+  private nextShot(): Shot {
+    if (++this.baseN % 2 === 0) {
+      for (let n = 0; n < SPECIALS.length; n++) {
+        const sp = SPECIALS[this.specialI++ % SPECIALS.length];
+        if (this.has(sp)) return sp;
+      }
+    }
+    this.shotI = (this.shotI + 1) % SHOTS.length;
+    return SHOTS[this.shotI];
+  }
+
+  private caption(text: string) {
+    this.cap.classList.remove('on');
+    if (!text) return;
+    setTimeout(() => { this.cap.textContent = text; this.cap.classList.add('on'); }, 700);
+  }
+
+  /** Übergang ins Spiel: Kamera fährt langsam ins Bild hinein, Beschriftung geht weg. */
+  diveIn() { this.dive = 0.001; this.cap.classList.remove('on'); }
 
   /** Baut die Welt aus dem eigenen Spielstand (Kopie!) oder dem Schau-Spielstand. null = ging nicht (altes Bild bleibt). */
   static async create(own: GameState | null): Promise<MenuWorld | null> {
@@ -95,6 +150,7 @@ export class MenuWorld {
     for (const c of [this.cv, this.fxCv]) { c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr); }
     for (const x of [this.ctx, this.fx]) { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.imageSmoothingEnabled = false; }
     this.g.setView(w, h);
+    this.cap.style.left = (w - menuW > w * 0.45 ? menuW : 0) + 'px';
   }
 
   update(dt: number) {
@@ -107,6 +163,7 @@ export class MenuWorld {
       for (let i = 0; i < steps; i++) g.update(dt / steps);
       this.events(dt);
       // Schwebe-Zahlen (Krit, Combo …) sind im Menü nur Unruhe: weg damit, nur der Krümel-Name bleibt
+      g.splash = null; // großer Zonen-Schriftzug gehört ins Spiel, nicht hinters Menü
       if (g.floaters.length) g.floaters = g.floaters.filter(f => this.names.has(f.text));
     } finally { hushSfx(false); }
     this.director(dt);
@@ -160,6 +217,23 @@ export class MenuWorld {
       return { x0: cx - hw, x1: cx + hw, y0: cy - hw * aspect, y1: cy + hw * aspect };
     }
     if (shot === 'board') return { x0: g.boardLeft - 10, x1: g.boardRight + 10, y0: g.boardTop - 50, y1: g.boardBottom() + 30 };
+    const around = (x: number, y: number, hw: number): Rect => ({ x0: x - hw, x1: x + hw, y0: y - hw * aspect, y1: y + hw * aspect });
+    if (shot === 'sky') {
+      // langsam vom Dorf-Himmel hinauf zu den Sternenbildern
+      const [x, y] = g.cosmos.viewPoint();
+      const y0 = SPACE_Y + 120;
+      return around(x, y0 + (y - y0) * ease(Math.min(1, p * 1.5)), 30 * BLOCK);
+    }
+    if (shot === 'jukebox') {
+      const jb = g.village.props.find(q => q.kind === 'jukebox');
+      return jb ? around(jb.x, GROUND_Y - 30, 6 * BLOCK - p * BLOCK) : null;
+    }
+    if (shot === 'portal') return around(g.portals.gateX, g.portals.gateY - 30 + p * 20, 7 * BLOCK);
+    if (shot === 'camp') {
+      const lay = g.expedition.plus.campLayout();
+      return lay ? around((lay.x0 + lay.x1) / 2, -30, Math.max(7 * BLOCK, (lay.x1 - lay.x0) / 2 + 24)) : null;
+    }
+    if (shot === 'monster') return this.mon ? around(this.mon.x, this.mon.y, 7 * BLOCK) : null;
     const k = g.follow;
     if (!k) return null;
     const hw = 9 * BLOCK;
@@ -170,12 +244,19 @@ export class MenuWorld {
   private director(dt: number) {
     const g = this.g;
     this.shotT -= dt;
-    if (this.shotT <= 0 || (this.shot === 'krumel' && (!g.follow || !g.krumel.includes(g.follow)))) {
-      this.shotI = (this.shotI + 1) % SHOTS.length;
-      this.shot = SHOTS[this.shotI];
-      this.shotT = this.shotLen = this.shot === 'krumel' ? 9 : 14;
+    const lost = (this.shot === 'krumel' && (!g.follow || !g.krumel.includes(g.follow)))
+      || (this.shot === 'monster' && (!this.mon || this.mon.hp <= 0 || !g.monsters.list.includes(this.mon)));
+    if (this.dive <= 0 && (this.shotT <= 0 || lost)) {
+      this.shot = this.nextShot();
+      this.shotT = this.shotLen = this.shot === 'krumel' || this.shot === 'monster' ? 9 : this.shot === 'sky' ? 16 : 14;
       g.follow = null;
+      this.mon = null;
       this.names.clear();
+      if (this.shot === 'monster') {
+        const ms = g.monsters.list.filter(m => m.hp > 0);
+        this.mon = ms[Math.floor(Math.random() * ms.length)] ?? null;
+        if (!this.mon) this.shot = 'field';
+      }
       // Feld: dort hinschauen, wo gerade gegraben wird (große Felder nicht ganz zeigen, sonst ist alles winzig)
       this.aim();
       if (this.shot === 'krumel') {
@@ -183,6 +264,7 @@ export class MenuWorld {
         if (k) { g.follow = k; const n = g.nameOf(k); this.names.add(n); g.float(k.x, k.y - 16, n, '#ffffff', 7); }
         else { this.shot = 'village'; }
       }
+      this.caption(this.shot === 'monster' && this.mon ? this.mon.type.name : CAPTION[this.shot] ?? '');
       if (this.shot === 'board' && g.s.store.n > 0) g.dropAll();
     }
     const r = this.rectFor(this.shot) ?? this.rectFor('village')!;
@@ -193,10 +275,17 @@ export class MenuWorld {
     const sway = Math.sin(this.t * 0.13) * 6;
     const tx = (r.x0 + r.x1) / 2 + sway, ty = (r.y0 + r.y1) / 2;
     if (!this.camSet) { this.cam = { x: tx, y: ty, z }; this.camSet = true; }
-    const k = Math.min(1, dt * (this.shot === 'krumel' ? 0.9 : 0.45));
-    this.cam.x += (tx - this.cam.x) * k;
-    this.cam.y += (ty - this.cam.y) * k;
-    this.cam.z += (z - this.cam.z) * k * 0.8;
+    // Übergang ins Spiel: Kamera bleibt, wo sie ist, und zoomt sanft hinein (0,7 s), danach blendet das Menü aus
+    if (this.dive > 0) {
+      if (!this.diveZ) this.diveZ = this.cam.z;
+      this.dive = Math.min(1, this.dive + dt / 0.7);
+      this.cam.z = this.diveZ * (1 + 0.5 * ease(this.dive));
+    } else {
+      const k = Math.min(1, dt * (this.shot === 'krumel' || this.shot === 'monster' ? 0.9 : 0.45));
+      this.cam.x += (tx - this.cam.x) * k;
+      this.cam.y += (ty - this.cam.y) * k;
+      this.cam.z += (z - this.cam.z) * k * 0.8;
+    }
     // Bildmitte des freien Bereichs auf das Ziel legen
     const offX = (W - free) / 2;
     g.zoom = this.cam.z;

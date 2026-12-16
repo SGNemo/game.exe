@@ -18,6 +18,7 @@ import { getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_S
 import { closeModal, isModalOpen, openModal } from './modal';
 import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
+import { isDesktop, isFullscreen, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
 
@@ -381,6 +382,36 @@ function confirmNew(save: GameState, go: () => void) {
  * Zeigt das Hauptmenü und wartet, bis der Spieler etwas wählt.
  * „new“ heißt: Spielstand ist schon gelöscht (Sicherung liegt in BACKUP_KEY).
  */
+/** Titel-Wort mit einzelnen Buchstaben: sie fallen beim Öffnen nacheinander herein und wippen danach sanft. */
+function titleWord(w: string, delay = 0, extra = ''): string {
+  return `<span class="mm-word">${[...w].map((ch, i) => `<i style="--d:${(delay + i) * 0.07}s;--b:${-((delay + i) * 0.27) % 3.2}s">${esc(ch)}</i>`).join('')}${extra}</span>`;
+}
+
+/** Kleiner Krümel am Titel (aktuelle Spiel-Sprites): klopft auf den letzten Buchstaben, Bröckchen rieseln herunter. */
+class Mascot {
+  private t = 0;
+  private bits: { x: number; y: number; vy: number; vx: number; c: string; life: number }[] = [];
+  private hitT = 0;
+  constructor(private cv: HTMLCanvasElement) { cv.width = 32; cv.height = 28; }
+  update(dt: number) {
+    this.t += dt;
+    const c = this.cv.getContext('2d');
+    if (!c || !sheets.krumel) return;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, 32, 28);
+    // alle ~0,9 s ein Schlag: ein paar Bröckchen fallen vom Buchstaben
+    if ((this.hitT -= dt) <= 0) {
+      this.hitT = 0.9;
+      for (let i = 0; i < 3; i++) this.bits.push({ x: 3 + Math.random() * 3, y: 16, vx: -6 - Math.random() * 10, vy: -12 - Math.random() * 10, c: ['#ffd166', '#c9894a', '#ff9ad8'][i], life: 1.2 });
+    }
+    for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt; b.life -= dt; }
+    this.bits = this.bits.filter(b => b.life > 0 && b.y < 28);
+    for (const b of this.bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = b.c; c.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); }
+    c.globalAlpha = 1;
+    drawSprite(c, 'krumel', hasAnim('krumel', 'mine') ? 'mine' : 'idle', this.t, 18, 18, { flip: true });
+  }
+}
+
 export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   applyUi();
   const root = document.createElement('div');
@@ -394,7 +425,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   const ui = document.createElement('div');
   ui.className = 'mm-ui';
   ui.innerHTML = `
-    <h1 class="mm-title" aria-label="Krümelbruch"><span>Krümel</span><span>bruch</span></h1>
+    <h1 class="mm-title" aria-label="Krümelbruch">${titleWord('Krümel')}${titleWord('bruch', 6, '<canvas class="mm-mascot" aria-hidden="true"></canvas>')}</h1>
     <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>
     <nav class="mm-box" aria-label="Hauptmenü">
       ${save ? saveCard(save) : ''}
@@ -404,14 +435,18 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       <button data-a="settings">Einstellungen</button>
       <button data-a="xfer">Spielstand übertragen</button>
       <button data-a="news">Was ist neu?</button>
-      <button data-a="full">Vollbild</button>
+      <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
+      ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;
   const foot = document.createElement('div');
   foot.className = 'mm-foot';
   foot.innerHTML = `<span class="mm-ver">${esc(versionText())}</span><span class="mm-track" id="mm-track">♪ Klick irgendwo, dann spielt die Musik</span>`;
   root.appendChild(ui);
   root.appendChild(foot);
+  const fullBtn = ui.querySelector<HTMLButtonElement>('button[data-a="full"]')!;
+  const offFs = onFullscreen(on => { fullBtn.textContent = on ? 'Fenster' : 'Vollbild'; });
+  const mascot = new Mascot(ui.querySelector<HTMLCanvasElement>('.mm-mascot')!);
   document.body.appendChild(root);
   document.body.classList.add('inmenu');
 
@@ -425,6 +460,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     if (!alive) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    mascot.update(dt);
     if (world) {
       world.update(dt);
       world.render();
@@ -458,18 +494,28 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     else setTimeout(() => showTrack(), 300);
   };
   root.addEventListener('pointerdown', wake);
+  // Desktop-Version: Ton ist ohne Klick erlaubt, die Musik startet gleich im Menü
+  if (isDesktop()) wake();
 
   return new Promise(resolve => {
+    let leaving = false;
     const done = (c: MenuChoice) => {
-      if (!alive) return;
-      alive = false;
+      if (!alive || leaving) return;
+      leaving = true;
       removeEventListener('resize', onResize);
       removeEventListener('keydown', onKey);
+      offFs();
       unlockAudio();
-      root.classList.add('out');
-      document.body.classList.remove('inmenu');
-      setTimeout(() => root.remove(), 700);
-      resolve(c);
+      // Übergang: Knöpfe gleiten weg, die Kamera fährt ins Bild hinein, dann blendet das Menü ins Spiel über
+      root.classList.add('go');
+      world?.diveIn();
+      setTimeout(() => {
+        alive = false;
+        root.classList.add('out');
+        document.body.classList.remove('inmenu');
+        setTimeout(() => root.remove(), 700);
+        resolve(c);
+      }, world && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 650 : 0);
     };
     const act = (a: string) => {
       sfx('click');
@@ -479,10 +525,9 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       else if (a === 'settings') menuSettings();
       else if (a === 'xfer') openSaveTransfer({ current: () => save });
       else if (a === 'news') openChangelog();
-      else if (a === 'full') {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else document.documentElement.requestFullscreen?.().catch(() => {});
-      } else if (a === 'restore') {
+      else if (a === 'full') toggleFullscreen();
+      else if (a === 'quit') quitGame();
+      else if (a === 'restore') {
         const p = openModal(`<h2>Alten Spielstand zurückholen?</h2><p>Das Spiel lädt die Sicherung von vor deinem letzten „Neues Spiel“ oder dem letzten Laden eines Spielstands. ${save ? 'Dein jetziger Spielstand wird dabei ersetzt.' : ''}</p>
           <div class="row" style="margin-top:14px"><button id="rb-no">Abbrechen</button><button class="primary" id="rb-yes">Zurückholen</button></div>`);
         p.querySelector('#rb-no')!.addEventListener('click', closeModal);
@@ -494,7 +539,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       if (b) act(b.dataset.a!);
     });
     const onKey = (e: KeyboardEvent) => {
-      if (isModalOpen()) return;
+      if (isModalOpen() || leaving) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act('continue'); }
     };
     addEventListener('keydown', onKey);
