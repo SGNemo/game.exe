@@ -2197,11 +2197,9 @@ export class Game {
     let value = f.value(i) * st.valueMult * st.oreMult * this.village.oreBoost * this.weather.oreMult;
     value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     const frag = !giga && !this.headless ? this.fragSource(i) : null;
-    const chips = !giga && !this.headless && !special && !f.vein[i] ? this.relics.chips(i) : null;
     f.kill(i);
     this.dirty();
     if (frag) this.fragments(x, y, frag);
-    if (chips) this.relicChips(x, y, chips);
     if (special === 'tree') {
       // Baum: Holz statt Erz
       this.build.onTree(i, x, y);
@@ -2754,14 +2752,6 @@ export class Game {
     if (!a || !a.frames.length) return null;
     const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
     return [name, a.fps === 0 ? a.frames[hh % a.frames.length] : a.frames[0]];
-  }
-  /** Runde 20: ein Stück eines Fundes (Knochen, Holz, Kristall …) zerbröselt in kleine Splitter in seinen Farben. */
-  private relicChips(x: number, y: number, cols: string[]) {
-    if (FX.level === 'low') return;
-    for (let k = 0; k < 7; k++) {
-      this.push({ k: 'dot', x: x + (rnd() - 0.5) * 10, y: y + (rnd() - 0.5) * 10, vx: (rnd() - 0.5) * 70, vy: -30 - rnd() * 60,
-        life: 0.5 + rnd() * 0.4, max: 0.9, color: cols[k % cols.length], size: 1 + (k % 2), grav: 420 });
-    }
   }
   /** Block zerspringt in vier Viertel, die wegfliegen, fallen und verblassen. */
   private fragments(x: number, y: number, [name, fi]: [string, number]) {
@@ -3675,6 +3665,9 @@ export class Game {
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
     this.scenery.renderBack(ctx);
+    // Runde 20: Mehrblock-Motive in der Rückwand, sichtbar wo die Blöcke davor abgebaut sind
+    this.funde.sync(f, `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`);
+    this.funde.drawBack(ctx, f, this.view);
     // Runde 11d: Zellen außerhalb der Feldform zeigen das Erdreich wie neben dem Feld
     if (f.edge.length) {
       const earth = this.rockPattern(ctx, false);
@@ -3735,9 +3728,8 @@ export class Game {
     const useCache = !!this.layers.dark && FIELD_CACHE;
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
-    this.relics.sync(f, `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`);
     if (useCache) {
-      fc.begin(`${this.relics.on}|${this.rockVariety.on}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
       const code = (i: number): number => {
         if (!f.isAlive(i)) return f.solid[i] ? -1 : 0;
         const c = 1 | (f.built(i) ? 2 : 0) | (f.solid[i] ? 4 : 0);
@@ -3882,7 +3874,6 @@ export class Game {
             ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
             ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK);
           }
-          this.relics.drawCell(ctx, f, i, bx, by);
         }
       }
       if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
@@ -3933,7 +3924,7 @@ export class Game {
     ctx.fillStyle = dg;
     ctx.fillRect(f.left, 0, f.width, f.height);
     // Runde 20: leuchtende Funde im Fels (Pilze, Kristalle, Meteorit, Glut)
-    this.relics.glows(f, (gx, gy, c, r, a) => glows.push([gx, gy, c, r, a]), fogged, t);
+    this.funde.glows(f, (gx, gy, c, r, a) => glows.push([gx, gy, c, r, a]), fogged, t);
     // Leuchten (additiv)
     glowMany(ctx, glows);
     for (const [gx, gy, , r, a] of glows) if (a === undefined) ol.push(gx, gy, r * 1.6, 0.6); // Schatz, Laser, Bombe: auch im Dunkeln zu sehen
@@ -4088,7 +4079,6 @@ export class Game {
           ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
           ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
         }
-        this.relics.drawCell(ctx, f, i, x, y);
       }
     }
     const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
@@ -4585,7 +4575,7 @@ export class Game {
   /** Runde 19: Erz-Formen als gemeinsame Brocken zeichnen (nur Optik) */
   oreBodies = new OreBodies();
   /** Runde 20: Mehrblock-Funde im Fels (nur Optik) */
-  relics = new Relics();
+  funde = new Relics();
   /** Runde 11: Kanten-Details, Tropfen, Lager in den Gängen (nur Optik) */
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */

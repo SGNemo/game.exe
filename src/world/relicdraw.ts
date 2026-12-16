@@ -1,7 +1,8 @@
-// Runde 20 (nur Optik): Mehrblock-Funde zeichnen. Platzierung und Pixel kommen rein aus relics.ts;
-// hier: je Feld einmal platzieren, je Fund ein Bild zwischenspeichern, je Block das passende Stück darüber malen.
+// Runde 20 (nur Optik, Wunsch der Person): Mehrblock-Motive in der Höhlen-Rückwand. Platzierung und Pixel kommen
+// rein aus relics.ts; hier: je Feld einmal platzieren, je Motiv ein Bild zwischenspeichern und hinter die Blöcke malen.
+// Die Blöcke davor decken es zu – sichtbar wird es Stück für Stück, wenn die Krümel graben.
 import { BLOCK, type Field } from './field';
-import { CELL, placeRelics, relicChips, relicPixels, RELIC_KINDS, type Relic } from './relics';
+import { placeRelics, relicPixels, RELIC_KINDS, type Relic } from './relics';
 
 export class Relics {
   /** Vergleich ohne Funde: ?funde=0 */
@@ -19,7 +20,7 @@ export class Relics {
     this.list = !this.on ? [] : placeRelics({
       cols: f.cols, rows: f.rows, seed: f.seed, depth0: f.depth0,
       depthOf: y => f.rowDepth(y),
-      ok: i => !f.solid[i] && !f.edge[i] && !f.vein[i] && !f.special[i] && f.link[i] < 0 && f.sideOf(i) === 0,
+      ok: i => !f.solid[i] && !f.edge[i] && f.sideOf(i) === 0,
     });
     this.by = new Int16Array(f.cols * f.rows).fill(-1);
     this.list.forEach((r, k) => { for (const i of r.cells) this.by[i] = k; });
@@ -41,14 +42,19 @@ export class Relics {
     return cv;
   }
 
-  /** Stück des Fundes über einem gewöhnlichen Steinblock (x, y = Mitte des Blocks). */
-  drawCell(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number) {
-    const k = this.at(i);
-    if (k < 0 || f.special[i] || f.vein[i]) return;
-    const cv = this.img(k, f.cols);
-    if (!cv) return;
-    const r = this.list[k], cx = f.x(i) - r.x0, cy = f.y(i) - r.y0;
-    ctx.drawImage(cv, cx * CELL, cy * CELL, CELL, CELL, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2), BLOCK, BLOCK);
+  /** Alle Motive im Bild in die Rückwand malen (vor den Blöcken, die es zudecken). */
+  drawBack(ctx: CanvasRenderingContext2D, f: Field, v: { x0: number; x1: number; y0: number; y1: number }) {
+    if (!this.list.length) return;
+    ctx.globalAlpha = 0.6;
+    this.list.forEach((r, k) => {
+      const L = f.left + r.x0 * BLOCK, T = r.y0 * BLOCK;
+      if (L > v.x1 || T > v.y1 || L + r.w * BLOCK < v.x0 || T + r.h * BLOCK < v.y0) return;
+      // erst zeichnen, wenn davor etwas offen ist (spart Bilder für zugedeckte Motive)
+      if (!r.cells.some(i => !f.isAlive(i))) return;
+      const cv = this.img(k, f.cols);
+      if (cv) ctx.drawImage(cv, L, T);
+    });
+    ctx.globalAlpha = 1;
   }
 
   /** Leuchtende Funde (Pilze, Kristalle, Meteorit, Glut): sanfter Schein je noch stehendem Block. */
@@ -57,7 +63,7 @@ export class Relics {
       const g = RELIC_KINDS[r.kind].glow;
       if (!g) continue;
       for (const i of r.cells) {
-        if (!f.isAlive(i) || hidden(i) || f.special[i]) continue;
+        if (f.isAlive(i) || f.solid[i] || hidden(i)) continue;
         const [x, y] = f.center(i);
         // ruhiges Atmen, kein Blinken
         push(x, y, g, 9, 0.16 + 0.04 * Math.sin(t * 0.5 + i));
@@ -65,9 +71,4 @@ export class Relics {
     }
   }
 
-  /** Farben für Bruchstücke, wenn ein Block mit Fund bricht (sonst null). */
-  chips(i: number): string[] | null {
-    const k = this.at(i);
-    return k < 0 ? null : relicChips(this.list[k].kind);
-  }
 }
