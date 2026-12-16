@@ -47,6 +47,7 @@ import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
+import { claimMonuments, MON_TIERS } from '../data/denkmal';
 import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
@@ -373,6 +374,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
+  /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
+  onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
   onBrowse?: (p: EnvProp) => void;
   /** Runde 12: kaufbare Upgrades je Ort (von der Upgrade-Leiste), für den goldenen Pfeil über Gebäuden. */
@@ -2743,6 +2746,24 @@ export class Game {
         this.banner = { text: 'Meister-Siegel: ' + d.name, sub: `${d.text} · +${d.shards} Kernsplitter`, life: 3.6, color: '#ffd25a' };
         this.confetti(0, -BLOCK * 3, 40);
         sfx('ultra');
+      }
+      // Runde 14: Denkmäler im Dorf (neue Stufe = Banner, Glanz-Stern = kleine Meldung)
+      const gains = claimMonuments(this.s);
+      if (gains.length) {
+        const top = gains.filter(x => !x.glanz).pop();
+        if (top) {
+          const tier = MON_TIERS[top.tier - 1];
+          const shards = gains.reduce((a, x) => a + x.shards, 0), gems = gains.reduce((a, x) => a + x.gems, 0);
+          this.banner = { text: `${top.def.name}: ${tier.name}`, sub: top.title ? `Neuer Rang: ${top.title} · +${shards} Kernsplitter, +${gems} Gems` : `+${shards} Kernsplitter, +${gems} Gems`, life: 3.8, color: tier.color };
+          this.confetti(0, -BLOCK * 3, 40);
+          this.village.monumentParty(top.def.id);
+          sfx('ultra');
+        } else {
+          const g = gains[gains.length - 1];
+          this.rewards?.toast({ text: `${g.def.name}: Glanz-Stern`, sub: `+${gains.reduce((a, x) => a + x.gems, 0)} Gems`, color: '#c8c8ff', life: 3.5 });
+          this.village.monumentParty(g.def.id);
+        }
+        changed = true;
       }
     }
     if (changed) this.refreshStats();

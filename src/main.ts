@@ -248,6 +248,8 @@ async function start() {
   musicProgress();
   window.setInterval(musicProgress, 3000);
   game.onJukebox = () => openJukebox();
+  // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
+  game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   setFxLevel(getFx());

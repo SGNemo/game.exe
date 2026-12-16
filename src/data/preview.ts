@@ -74,6 +74,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   // Runde 9: Endgame
   meister: s => ({ text: `nach dem 2. Kernbruch · noch ${Math.max(0, 2 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 2) }),
   tiefkern: s => ({ text: `nach dem 3. Kernbruch · noch ${Math.max(0, 3 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 3) }),
+  denkmal: s => ({ text: `nach dem 4. Kernbruch · noch ${Math.max(0, 4 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 4) }),
 };
 
 export interface UnlockSoon { name: string; text: string; prog: number; def?: UnlockDef }

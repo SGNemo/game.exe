@@ -122,6 +122,10 @@ export const EARN_TITLES: TitleDef[] = [
   { id: 'mutprobe', name: 'Mutprobe', cost: Infinity, color: '#7dffd0', earn: 'Schaffe die erste Stufe einer Lauf-Herausforderung' },
   { id: 'regelbrecher', name: 'Regelbrecher', cost: Infinity, color: '#ff8a4a', earn: 'Schaffe alle Lauf-Herausforderungen bis Stufe 3' },
   { id: 'fleissbiene', name: 'Fleißbiene', cost: Infinity, color: '#ffe066', earn: 'Schaffe an 7 Tagen alle Tagesaufgaben (keine Serie nötig)' },
+  // Runde 14: Denkmäler (Meister-Rang, data/denkmal.ts)
+  { id: 'denkmalbauer', name: 'Denkmalbauer', cost: Infinity, color: '#d08a50', earn: 'Erreiche 10 Denkmal-Stufen' },
+  { id: 'hueter', name: 'Hüter der Tiefe', cost: Infinity, color: '#7af0e0', earn: 'Erreiche 26 Denkmal-Stufen' },
+  { id: 'sternenmeister', name: 'Sternenmeister', cost: Infinity, color: '#8a8ae8', earn: 'Alle Denkmäler auf Sternen' },
 ];
 
 export const LOOK_BY_ID: Record<string, { kind: LookKind; cost: number; name: string }> = {};
