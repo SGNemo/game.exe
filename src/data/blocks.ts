@@ -48,7 +48,7 @@ export const BLOCK_KINDS: Record<BlockKind, BlockKindDef> = {
     hint: 'braucht einen Diamantbohrer' },
   glut: { id: 'glut', name: 'Glutkern', hp: 3, value: 12, reachDiv: 3, minDepth: 80, per100: 0.7, cluster: [3, 8], need: 'tool_glut', color: '#ff7a3c',
     hint: 'braucht einen Kühlmantel' },
-  tresor: { id: 'tresor', name: 'Tresor', hp: 1.5, value: 6, reachDiv: 1.5, minDepth: 32, per100: 0.12, cluster: [1, 1], need: 'key', color: '#e0b060',
+  tresor: { id: 'tresor', name: 'Tresor', hp: 1.5, value: 6, reachDiv: 1.5, minDepth: 42, per100: 0.12, cluster: [1, 1], need: 'key', color: '#e0b060',
     hint: 'braucht einen Schlüssel aus dem Glücksautomaten' },
 };
 export const BLOCK_KIND_IDS = Object.keys(BLOCK_KINDS) as BlockKind[];

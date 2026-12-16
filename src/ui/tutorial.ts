@@ -1,7 +1,8 @@
 // Start-Tutorial und Erklär-Tipps: kleine Blase mit Pfeil und sanft leuchtendem Rahmen um das Neue.
 // Blockiert nichts (kein Fenster), wartet, solange ein Fenster/Pack offen ist. Inhalt: data/tutorial.ts.
 // Nachschlagen: Knopf „?“ oben (alle bekannten Tipps, nochmal zeigen, an/aus, Tutorial neu).
-import { lexiconTips, nextTip, TIP_BY_ID, type TipDef, type TipKind } from '../data/tutorial';
+import { claimTasks, lexiconTips, nextTip, startTask, TIP_BY_ID, type TipDef, type TipKind } from '../data/tutorial';
+import { sfx } from '../sfx';
 import { BLOCK, GROUND_Y } from '../world/field';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
@@ -65,12 +66,19 @@ export class TutorialGuide {
   /** Läuft mit dem HUD (10x pro Sekunde). */
   update(dt: number) {
     const s = this.game.s;
+    // Runde 17: erste Aufgabe zum Neuen geschafft (auch lange nach dem Tipp) = kleine Feier
+    for (const t of claimTasks(s)) {
+      this.game.rewards.toast({ text: 'Erste Aufgabe geschafft!', sub: t.task!.text, color: '#9fe3a0', icon: 'feat' });
+      this.game.confetti(0, -BLOCK * 3, 30);
+      sfx('milestone');
+      if (this.cur === t && !this.replay) { this.box.querySelector('.ttask')?.classList.add('done'); this.shownT = Math.max(this.shownT, AUTO_HIDE - 3); }
+    }
     if (isModalOpen()) { this.hideVisual(); return; }
     if (this.cur) {
       this.shownT += dt;
       const t = this.cur;
       if (!this.replay && t.done?.(s)) { this.close(); return; }
-      if (!this.replay && t.kind !== 'start' && this.shownT > AUTO_HIDE) { this.close(); return; }
+      if (!this.replay && t.kind !== 'start' && this.shownT > (t.task && !this.box.querySelector('.ttask.done') ? AUTO_HIDE * 1.5 : AUTO_HIDE)) { this.close(); return; }
       this.place();
       return;
     }
@@ -95,7 +103,11 @@ export class TutorialGuide {
     if (!start || !t.done || replay) btns.push(`<button class="tok primary">${start && !replay && t.id !== 'start_ziel' ? 'Weiter' : 'OK'}</button>`);
     if (start && !replay) btns.push('<button class="tskip">Tutorial überspringen</button>');
     this.box.className = 'tip-' + t.kind;
-    this.box.innerHTML = `<i class="tarrow"></i><b>${esc(t.title)}</b>${step}<p>${esc(t.text)}</p><div class="trow">${btns.join('')}</div>`;
+    // Runde 17: kleine erste Aufgabe zum Neuen (Haken, sobald erledigt)
+    if (t.task && !replay) startTask(this.game.s, t);
+    const taskDone = !!t.task && (this.game.s.tips?.['a_' + t.id] === 2 || t.task.done(this.game.s));
+    const taskHtml = t.task ? `<div class="ttask${taskDone ? ' done' : ''}"><i></i>Erste Aufgabe: ${esc(t.task.text)}</div>` : '';
+    this.box.innerHTML = `<i class="tarrow"></i><b>${esc(t.title)}</b>${step}<p>${esc(t.text)}</p>${taskHtml}<div class="trow">${btns.join('')}</div>`;
     this.box.querySelector('.tok')?.addEventListener('click', () => this.close());
     this.box.querySelector('.tskip')?.addEventListener('click', () => {
       const tp = this.game.s.tips!;
@@ -107,6 +119,8 @@ export class TutorialGuide {
       const a = world!.slice(6) as 'field' | 'board' | 'village';
       this.game.focus(a);
     });
+    // Runde 17: bei Neuem in der Welt fährt die Kamera einmal von selbst hin (nicht beim Nachschlagen)
+    if (t.cam && !replay && t.kind === 'neu') this.game.focus(t.cam);
     this.box.hidden = false;
     this.box.classList.remove('pop'); void this.box.offsetWidth; this.box.classList.add('pop');
     this.place();

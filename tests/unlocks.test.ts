@@ -122,3 +122,33 @@ describe('Ranführen (Runde 5)', () => {
     expect(s.ore).toBeGreaterThanOrEqual(UPGRADE_BY_ID.more.baseCost);
   });
 });
+
+describe('Runde 17: Takt der Freischaltungen', () => {
+  it('Ankündigungen spiegeln die echten Regeln', async () => {
+    const { ZOO_DEPTH } = await import('../src/data/zoo');
+    const { DEEP_KINDS } = await import('../src/data/cards');
+    const { BLOCK_KINDS: BLOCKS } = await import('../src/data/blocks');
+    const U = await import('../src/data/unlocks');
+    expect(U.ZOO_AT).toBe(ZOO_DEPTH);
+    expect(U.TIEFKRUEMEL_DEPTH).toBe(DEEP_KINDS.kristall);
+    // Tresor-Blöcke brauchen Schlüssel vom Glücksautomaten: erst ab dessen Freischaltung im Feld
+    expect((BLOCKS as Record<string, { minDepth: number }>).tresor.minDepth).toBeGreaterThanOrEqual(U.GAMBLE_DEPTH);
+  });
+  it('Glücksrad- und Wunschbrunnen-Ankündigung kommen genau mit dem Bauplan', async () => {
+    const { buildUnlocked } = await import('../src/data/village');
+    const s = newState();
+    s.unlocked = { dorf: 1, packs: 1 };
+    s.totals.maxDepth = 60; s.run.maxDepth = 60;
+    s.upgrades.tavern = 3; s.upgrades.well = 4;
+    expect(buildUnlocked('gluecksrad', s)).toBe(true);
+    expect(buildUnlocked('wishwell', s)).toBe(true);
+    const ids = checkUnlocks(s).map(u => u.id);
+    expect(ids).toContain('gluecksrad');
+    expect(ids).toContain('wunsch');
+  });
+  it('Tiefen-Ziele kommen in steigender Reihenfolge', async () => {
+    const U = await import('../src/data/unlocks');
+    const order = [U.SCHAETZE_DEPTH, U.ALBUM_DEPTH, U.SHINY_DEPTH, U.DAILY_DEPTH, U.GAMBLE_DEPTH, U.EXPEDITION_DEPTH, U.TIEFKRUEMEL_DEPTH, U.ERFOLGE_DEPTH, U.RUBBEL_DEPTH, U.DOPPELT_DEPTH, U.ZOO_AT, U.KERNBLICK_DEPTH];
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+});

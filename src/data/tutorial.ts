@@ -7,6 +7,7 @@
 import type { GameState } from '../state';
 import { canKernbruch } from './progress';
 import { isUnlocked, UNLOCKS } from './unlocks';
+import { UPGRADES } from './upgrades';
 
 /**
  * Wohin der Pfeil zeigt. Der erste sichtbare Kandidat gewinnt. Vor allen Kandidaten wird
@@ -33,11 +34,21 @@ export interface TipDef {
   when: (s: GameState) => boolean;
   /** Start-Schritt ist erledigt, sobald das gilt (sonst mit „Weiter“). */
   done?: (s: GameState) => boolean;
+  /**
+   * Runde 17 „Ranführen“: kleine erste Aufgabe zum Neuen (z. B. „Öffne dein erstes Pack“). Steht in der Blase;
+   * wird sie erledigt (auch später), kommt eine kleine Feier. Nur Optik, keine Belohnung.
+   */
+  task?: { text: string; done: (s: GameState) => boolean };
+  /** Runde 17: Kamera fährt beim Zeigen einmal von selbst hin (sonst nur mit „Hinsehen“). */
+  cam?: 'field' | 'board' | 'village';
 }
 
 const lv = (s: GameState, id: string) => s.upgrades?.[id] || 0;
 const seen = (s: GameState, k: string) => !!s.seenBlocks?.[k];
 const un = (id: string) => (s: GameState) => isUnlocked(s, id);
+/** Schon etwas aus dieser Upgrade-Gruppe gekauft? */
+const boughtIn = (group: string) => (s: GameState) => UPGRADES.some(u => u.group === group && (s.upgrades?.[u.id] || 0) > 0);
+const anyOf = (r: Record<string, number> | undefined) => !!r && Object.values(r).some(v => v > 0);
 
 /** Start-Tutorial: nur bei einem neuen Spiel, der Reihe nach. */
 export const START_TIPS: TipDef[] = [
@@ -54,38 +65,45 @@ export const START_TIPS: TipDef[] = [
 ];
 
 /** Tipp zu einer Freischaltung (id = Freischalt-id, damit Menüs data-tip="<id>" setzen können). */
-const neu = (id: string, text: string, where: string, targets: TipTarget[]): TipDef => {
+const neu = (id: string, text: string, where: string, targets: TipTarget[], extra: Pick<TipDef, 'task' | 'cam'> = {}): TipDef => {
   const u = UNLOCKS.find(x => x.id === id);
-  return { id, kind: 'neu', title: 'Neu: ' + (u?.name ?? id), text, where, targets, when: un(id) };
+  return { id, kind: 'neu', title: 'Neu: ' + (u?.name ?? id), text, where, targets, when: un(id), ...extra };
 };
+const task = (text: string, done: (s: GameState) => boolean) => ({ task: { text, done } });
 
 export const UNLOCK_TIPS: TipDef[] = [
-  neu('brett', 'Längeres Brett und bessere Fächer = mehr Erz pro Kugel.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board']),
-  neu('feld', 'Mehr Erzadern und reichere Blöcke.', 'Upgrade-Leiste, Reiter Feld', ['tab:feld']),
-  neu('dorf', 'Häuser lassen müde Krümel ausschlafen. Danach arbeiten sie länger.', 'Upgrade-Leiste, Reiter Dorf', ['tab:village', 'tab:bldg', 'world:village']),
+  neu('brett', 'Längeres Brett und bessere Fächer = mehr Erz pro Kugel.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Upgrade fürs Nagelbrett', boughtIn('Nagelbrett')), cam: 'board' }),
+  neu('feld', 'Mehr Erzadern und reichere Blöcke.', 'Upgrade-Leiste, Reiter Feld', ['tab:feld'], task('Kauf ein Feld-Upgrade', boughtIn('Feld'))),
+  neu('dorf', 'Häuser lassen müde Krümel ausschlafen. Danach arbeiten sie länger.', 'Upgrade-Leiste, Reiter Dorf', ['tab:village', 'tab:bldg', 'world:village'], { ...task('Bau dein erstes Haus', s => lv(s, 'house') >= 1), cam: 'village' }),
   { id: 'orte', kind: 'neu', title: 'Gebäude anklicken', text: 'Klick auf ein Gebäude oder die Statue: dort sind seine Upgrades.',
     where: 'Im Dorf, oder Reiter Gebäude', targets: ['world:village', 'tab:bldg'], when: un('dorf') },
-  neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste, Reiter Bauen', ['tab:bau']),
-  neu('packs', 'Packs bringen Karten. Klick zum Öffnen!', 'Knopf „Packs“ oben', ['#btn-packs']),
-  neu('monster', 'Monster stören die Krümel. Jäger-Krümel helfen.', 'Upgrade-Leiste, Reiter Kampf', ['tab:kampf', 'world:field']),
-  neu('schaetze', 'Fundstücke aus tiefen Blöcken. Jedes gibt einen Dauer-Bonus.', 'Knopf „Schätze“ oben', ['#btn-treasure']),
-  neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld']),
+  neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste, Reiter Bauen', ['tab:bau'], task('Kauf ein Bau-Upgrade', boughtIn('Bauen'))),
+  neu('packs', 'Packs bringen Karten. Klick zum Öffnen!', 'Knopf „Packs“ oben', ['#btn-packs'], task('Öffne dein erstes Pack', s => (s.packsOpened || 0) >= 1)),
+  neu('monster', 'Monster stören die Krümel. Jäger-Krümel helfen.', 'Upgrade-Leiste, Reiter Kampf', ['tab:kampf', 'world:field'], { ...task('Besiege ein Monster', s => (s.monster?.kills || 0) >= 1), cam: 'field' }),
+  neu('schaetze', 'Fundstücke aus tiefen Blöcken. Jedes gibt einen Dauer-Bonus.', 'Knopf „Schätze“ oben', ['#btn-treasure'], task('Finde dein erstes Fundstück', s => anyOf(s.relics))),
+  neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld'], { cam: 'field' }),
   neu('shiny', 'Selten glitzert ein Shiny-Krümel. Er ist viel stärker.', 'Im Feld', ['world:field']),
   neu('album', 'Zonen-Erz gibt Sticker. Volle Seite = Bonus.', 'Knopf „Album“', ['#btn-album']),
-  neu('fusion', '3 gleiche Karten werden 1 Shiny-Karte.', 'Packs, dann „Karten“', ['#btn-packs']),
+  neu('fusion', '3 gleiche Karten werden 1 Shiny-Karte.', 'Packs, dann „Karten“', ['#btn-packs'], task('Mach deine erste Shiny-Karte', s => anyOf(s.fused))),
   neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
-  neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board']),
-  neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Reiter Bauen', ['#expmap', 'tab:bau']),
-  neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste, Reiter Bauen', ['up:portal', 'tab:bau']),
-  neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel']),
-  neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg']),
-  neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra']),
+  neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),
+  neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Reiter Bauen', ['#expmap', 'tab:bau'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
+  neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste, Reiter Bauen', ['up:portal', 'tab:bau'], task('Bau das erste Portal', s => lv(s, 'portal') >= 1)),
+  neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel'], task('Rubbel dein erstes Los frei', s => (s.gamble?.scratched || 0) >= 1)),
+  neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg'], task('Kauf ein Nachtschicht-Upgrade', boughtIn('Offline'))),
+  neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra'], task('Kauf ein Ultra-Upgrade', s => anyOf(s.ultraUps))),
   neu('lager', 'Bau das Basislager aus, vor allem mit Stein. Wer dort schläft, wird warm und satt.', 'Klick aufs Lager im Schacht, oder Reiter Bauen', ['tab:bau', 'world:field']),
   neu('sterne', 'Jeden Tag und bei Meilensteinen kommt ein Stern. Volle Sternenbilder geben Boni.', 'Knopf ✦ bei den Zoom-Knöpfen, oder nach oben schieben', ['#skybtn']),
-  neu('daily', 'Jeden Tag 3 kleine Aufgaben mit Belohnung.', 'Knopf „Aufgaben“', ['#btn-daily']),
+  neu('daily', 'Jeden Tag 3 kleine Aufgaben mit Belohnung.', 'Knopf „Aufgaben“', ['#btn-daily'], task('Schaff eine Tagesaufgabe', s => (s.daily?.doneTotal || 0) >= 1)),
   neu('chal', 'Freiwillige Regel für einen Lauf. Lohn: Splitter und Gems.', 'Knopf „Kern“', ['#btn-kern']),
   neu('doppelt', 'Gewinn verdoppeln oder alles verlieren. Nichts tun = behalten.', 'Erscheint nach Gewinnen', []),
+  // Runde 17: Ankündigungen für Dinge, die vorher still kamen
+  neu('tiefkruemel', 'Neue Krümel-Arten mit eigenen Kräften. Sie kommen aus Packs, tiefer gibt es mehr.', 'Knopf „Packs“, dann „Karten“', ['#btn-packs']),
+  neu('gluecksrad', 'Bau das Glücksrad im Dorf. Es lädt sich auf, ein Dreh bringt Erz, Kugeln oder Packs.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau das Glücksrad', s => lv(s, 'gluecksrad') >= 1), cam: 'village' }),
+  neu('wunsch', 'Wirf Erz in den Wunschbrunnen und wünsch dir etwas.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Wunschbrunnen', s => lv(s, 'wishwell') >= 1), cam: 'village' }),
+  neu('tiergarten', 'Käfige im Feld: Krümel befreien die Tiere. Im Dorf kannst du sie streicheln.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
+  neu('kernblick', 'Ganz unten wartet der Kern. Brich ihn auf: alles startet neu, aber stärker.', 'Knopf „Kern“ oben', ['#btn-kern']),
   neu('ruhm', 'Besondere Krümel bekommen einen Platz in der Halle.', 'Im Dorf', ['world:village']),
   neu('meister', 'Lange Ziele über viele Läufe. Jedes Siegel bringt Splitter.', 'Knopf „Kern“', ['#btn-kern']),
   neu('tiefkern', 'Neue Stufe im Kern-Baum.', 'Knopf „Kern“', ['#btn-kern']),
@@ -132,6 +150,25 @@ export function nextTip(s: GameState): TipDef | null {
   return null;
 }
 
+/**
+ * Runde 17: erste Aufgaben. Eine Aufgabe zählt nur, wenn ihr Tipp in diesem Spielstand gezeigt wurde
+ * (s.tips['a_<id>'] = offen); erledigt = s.tips['a_<id>'] = 2. So kommt bei alten Spielständen keine Feier-Flut.
+ */
+export function openTasks(s: GameState): TipDef[] {
+  return ALL_TIPS.filter(t => t.task && s.tips?.['a_' + t.id] === 1);
+}
+/** Aufgabe als offen merken (beim Zeigen des Tipps). Schon erledigt? Dann gleich als fertig, ohne Feier. */
+export function startTask(s: GameState, t: TipDef) {
+  if (!t.task || !s.tips || s.tips['a_' + t.id]) return;
+  s.tips['a_' + t.id] = t.task.done(s) ? 2 : 1;
+}
+/** Gibt die gerade erledigten ersten Aufgaben zurück (und merkt sie). */
+export function claimTasks(s: GameState): TipDef[] {
+  const out: TipDef[] = [];
+  for (const t of openTasks(s)) if (t.task!.done(s)) { s.tips!['a_' + t.id] = 2; out.push(t); }
+  return out;
+}
+
 /** Tipps, die man im Nachschlagen sehen darf (schon freigeschaltet bzw. schon gesehen). */
 export function lexiconTips(s: GameState): TipDef[] {
   return ALL_TIPS.filter(t => tipSeen(s, t.id) || t.kind === 'start' || t.when(s));
@@ -144,7 +181,7 @@ export function lexiconTips(s: GameState): TipDef[] {
 export function readTips(data: unknown, s: GameState): Record<string, number> {
   const out: Record<string, number> = {};
   if (data && typeof data === 'object') {
-    for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (Number(v) > 0) out[k] = 1;
+    for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (Number(v) > 0) out[k] = k.startsWith('a_') && Number(v) >= 2 ? 2 : 1;
     return out;
   }
   out.start_done = 1;
