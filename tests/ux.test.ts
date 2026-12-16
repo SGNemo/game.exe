@@ -3,7 +3,7 @@ import { countCrew, crewState } from '../src/ui/status';
 import { isNewer, BUILD } from '../src/version';
 import { uiScaleFor, uiSizeLabel } from '../src/ui/display';
 
-const k = (mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee', o: { huntOn?: boolean; rest?: number; target?: number } = {}) =>
+const k = (mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee' | 'carry', o: { huntOn?: boolean; rest?: number; target?: number } = {}) =>
   ({ mode, huntOn: o.huntOn, rest: o.rest ?? 0, target: o.target ?? 5 });
 
 describe('Krümel-Status', () => {
@@ -17,11 +17,12 @@ describe('Krümel-Status', () => {
     expect(crewState(k('work', { huntOn: true, target: -1 }))).toBe('fight');
     expect(crewState(k('flee'))).toBe('flee');
     expect(crewState(k('dead'))).toBe('grave');
+    expect(crewState(k('carry'))).toBe('carry');
   });
   it('zählt alle Krümel genau einmal', () => {
-    const list = [k('work'), k('work'), k('sleep'), k('dead'), k('work', { huntOn: true })];
+    const list = [k('work'), k('work'), k('sleep'), k('dead'), k('work', { huntOn: true }), k('carry')];
     const n = countCrew(list);
-    expect(n).toEqual({ work: 2, rest: 1, wait: 0, fight: 1, flee: 0, grave: 1 });
+    expect(n).toEqual({ work: 2, carry: 1, rest: 1, wait: 0, fight: 1, flee: 0, grave: 1 });
     expect(Object.values(n).reduce((a, b) => a + b, 0)).toBe(list.length);
   });
 });

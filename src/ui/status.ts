@@ -1,9 +1,10 @@
 // Krümel-Status im HUD: wie viele arbeiten, ruhen (Pause/Schlaf), warten, kämpfen, fliehen oder liegen auf dem Friedhof.
 import type { Game, Krumel } from '../world/game';
 
-export type CrewState = 'work' | 'rest' | 'wait' | 'fight' | 'flee' | 'grave';
+export type CrewState = 'work' | 'carry' | 'rest' | 'wait' | 'fight' | 'flee' | 'grave';
 export const CREW_STATES: { id: CrewState; label: string; color: string; hint: string }[] = [
   { id: 'work', label: 'arbeiten', color: '#ffd166', hint: 'graben gerade oder sind auf dem Weg zum nächsten Block' },
+  { id: 'carry', label: 'tragen', color: '#f0c060', hint: 'bringen ein Fundstück hoch ins Lager' },
   { id: 'rest', label: 'ruhen', color: '#b9a7e8', hint: 'schlafen im Haus, machen Pause im Dorf oder nicken kurz ein' },
   { id: 'wait', label: 'warten', color: '#8a7f9e', hint: 'finden gerade nichts zu tun (Feld wächst nach oder Blöcke zu hart)' },
   { id: 'fight', label: 'kämpfen', color: '#ff7a5a', hint: 'Jäger auf Monsterjagd' },
@@ -15,6 +16,7 @@ export const CREW_STATES: { id: CrewState; label: string; color: string; hint: s
 export function crewState(k: Pick<Krumel, 'mode' | 'huntOn' | 'rest' | 'target'>): CrewState {
   if (k.mode === 'dead') return 'grave';
   if (k.mode === 'flee') return 'flee';
+  if (k.mode === 'carry') return 'carry';
   if (k.mode === 'sleep' || k.mode === 'tobed' || k.mode === 'break') return 'rest';
   if (k.huntOn) return 'fight';
   if (k.rest > 0) return 'rest';
@@ -23,7 +25,7 @@ export function crewState(k: Pick<Krumel, 'mode' | 'huntOn' | 'rest' | 'target'>
 }
 
 export function countCrew(list: readonly (Pick<Krumel, 'mode' | 'huntOn' | 'rest' | 'target'> & { weight?: number })[]): Record<CrewState, number> {
-  const n: Record<CrewState, number> = { work: 0, rest: 0, wait: 0, fight: 0, flee: 0, grave: 0 };
+  const n: Record<CrewState, number> = { work: 0, carry: 0, rest: 0, wait: 0, fight: 0, flee: 0, grave: 0 };
   for (const k of list) n[crewState(k)] += k.weight ?? 1; // ein Bündel zählt alle seine Krümel
   return n;
 }
