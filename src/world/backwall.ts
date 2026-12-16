@@ -1,0 +1,368 @@
+/**
+ * Runde 22 „Höhlen-Rückwand schöner“ (nur Optik, Wunsch der Person: Hintergrund verbessern, natürlich, nicht unruhig).
+ * Über der gekachelten Rückwand liegt je Feld ein einmal gemaltes Relief-Bild (halbe Auflösung, 2-px-Pixel):
+ * - großes, ruhiges Licht-und-Schatten-Relief (gewölbte Wandflächen, Mulden) bricht das Tapeten-Muster der Kacheln,
+ * - schwache, schräge Gesteins-Schichten mit Lücken,
+ * - ferne Tropfstein-Silhouetten (hängend und stehend) und seltene Säulen in dunkler Höhlenfarbe,
+ * - Schatten an festem Fels (Umgebungs-Verdeckung): die Höhle wirkt dort tiefer.
+ * Alles rein aus Feld + Saat (kein rnd(), nichts in update) → Bot unverändert. Je Bild nur ein drawImage.
+ */
+import { BLOCK } from './field';
+import { vnoise2, SUB, type CaveMap } from './cavemix';
+import { ALL_CAVES, hash } from './scenery';
+
+/** Welt-Pixel je Bild-Pixel des Relief-Bilds. */
+export const WALL_PX = 2;
+/** Deckkraft der Schatten-Stufen (dunkel → hell) und der Licht-Stufe. */
+export const RELIEF_SHADE = [0.46, 0.3, 0.15, 0, 0];
+export const RELIEF_LIGHT = 0.12;
+/** Ab diesem Flächen-Anteil zählt eine Höhlen-Art als groß (sonst Tasche: ohne Silhouetten). */
+export const MAJOR_SHARE = 0.18;
+/** Schatten an festem Fels: Stärke direkt daneben und Reichweite (in 4-px-Teilen). */
+export const AO_MAX = 0.42, AO_R = 4.5;
+/** Schatten-Deckkraft je Abstand zum Fels (weich auslaufend). Rein. */
+export function aoAlpha(dist: number): number {
+  const t = Math.max(0, 1 - dist / AO_R);
+  return AO_MAX * t * Math.sqrt(t);
+}
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** Großes Relief 0..1 an Welt-Pixel (x, y) relativ zum Feld: drei Lagen weiches Rauschen, große Formen zuerst. Rein. */
+export function reliefAt(x: number, y: number, seed: number): number {
+  const a = vnoise2(x / 150, y / 95, 400 + seed % 97);
+  const b = vnoise2(x / 58, y / 40, 401 + seed % 89);
+  const c = vnoise2(x / 22, y / 17, 402 + seed % 83);
+  return a * 0.55 + b * 0.3 + c * 0.15;
+}
+
+/** Relief-Stufe 0..4 mit geordnetem Dither (Pixel-Look statt weichem Verlauf). Rein. */
+export function reliefStep(v: number, px: number, py: number): number {
+  const t = (BAYER[(py & 3) * 4 + (px & 3)] + 0.5) / 16 - 0.5;
+  // Kontrast etwas strecken, Mitte um 0,5
+  const s = (v - 0.5) * 2.2 + 0.5 + t * 0.22;
+  return Math.max(0, Math.min(4, Math.floor(s * 5)));
+}
+
+/**
+ * Weiche Fläche einer Höhlen-Art je 4-px-Teil (0..1): zweimal weichgezeichnet. Rein.
+ */
+export function caveSoft(map: Pick<CaveMap, 'w' | 'h' | 'sub'>, ci: number): Float32Array {
+  const w = map.w, h = map.h;
+  let a = new Float32Array(w * h), b = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a[y * w + x] = map.sub(x, y) === ci ? 1 : 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy; if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; s += a[yy * w + xx]; n++; }
+      }
+      b[y * w + x] = s / n;
+    }
+    [a, b] = [b, a];
+  }
+  return a;
+}
+
+/** Kante der Maske: Rauschen verschiebt die Grenze, ein schmales Band blendet weich (statt 4-px-Treppen). */
+export const MASK_NOISE = 0.36, MASK_EDGE = 0.18;
+/** Deckkraft kleiner Seitenhöhlen-Taschen über der großen Höhle. */
+export const POCKET_ALPHA = 0.78;
+
+/**
+ * Deckkraft (0..1) der Höhlen-Art am Welt-Pixel (wx, wy) aus der weichen Fläche: bilinear gemischt,
+ * Grenze mit Rauschen ausgefranst und rund. Rein.
+ */
+export function maskAt(soft: Float32Array, w: number, h: number, wx: number, wy: number, seed: number): number {
+  const PS = BLOCK / SUB;
+  const fx = Math.max(0, Math.min(w - 1.001, wx / PS - 0.5)), fy = Math.max(0, Math.min(h - 1.001, wy / PS - 0.5));
+  const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, r0 = iy * w + ix, r1 = r0 + (iy + 1 < h ? w : 0), d1 = ix + 1 < w ? 1 : 0;
+  let v = (soft[r0] * (1 - ax) + soft[r0 + d1] * ax) * (1 - ay) + (soft[r1] * (1 - ax) + soft[r1 + d1] * ax) * ay;
+  if (v <= 0.02) return 0;
+  if (v >= 0.98) return 1;
+  v += (vnoise2(wx / 10, wy / 8, 440 + seed % 61) - 0.5) * MASK_NOISE + (vnoise2(wx / 4, wy / 4, 441) - 0.5) * MASK_NOISE * 0.35;
+  const t = Math.max(0, Math.min(1, (v - 0.5 + MASK_EDGE) / (2 * MASK_EDGE)));
+  return t * t * (3 - 2 * t);
+}
+
+export interface Drip { x: number; y: number; w: number; len: number; up: boolean }
+
+/**
+ * Ferne Tropfsteine (Welt-Pixel relativ zum Feld): hängend an gedachten Decken-Linien, stehend an Boden-Linien,
+ * in Gruppen statt gleichmäßig verteilt. Rein, fest je Feld.
+ */
+export function planDrips(W: number, H: number, seed: number): Drip[] {
+  const out: Drip[] = [];
+  const lines = Math.max(2, Math.round(H / 150));
+  for (let l = 0; l < lines; l++) {
+    const baseY = Math.round(((l + 0.3 + (hash(l, seed, 410) % 100) / 250) / lines) * H);
+    const up = l % 2 === 1;
+    // Gruppen entlang der Linie
+    for (let gx = 0; gx < W; gx += 90) {
+      const h = hash(gx, l, seed + 411);
+      if (h % 100 < 45) continue;
+      const n = 2 + (h >>> 7) % 4;
+      let x = gx + (h >>> 3) % 40;
+      for (let k = 0; k < n && x < W; k++) {
+        const hk = hash(x, l * 31 + k, seed + 412);
+        const w = 4 + (hk % 7) * 2;
+        const len = 10 + ((hk >>> 4) % 38) + (k === 1 ? 14 : 0);
+        out.push({ x, y: baseY + ((hk >>> 9) % 9) - 4, w, len, up });
+        x += w + 2 + (hk >>> 12) % 16;
+      }
+    }
+  }
+  return out;
+}
+
+/** Wie stark Silhouetten, Schichten und Relief je Höhle wirken (Leere/Sternenriss: leiser, dort ist Weite). */
+function quiet(caveId: string): number {
+  return caveId === 'leere' || caveId === 'stern' || caveId === 'jenseits' ? 0.45 : 1;
+}
+
+interface FieldLike {
+  cols: number; rows: number; depth0: number; seed: number; left: number;
+  solid: boolean[]; isChasm(i: number): boolean;
+}
+
+export class BackWall {
+  /** Vergleich ohne Relief: `?wand=0` oder `game.scenery.wall.on = false`. */
+  on = typeof location === 'undefined' || !/[?&]wand=0/.test(location.search);
+  private key = '';
+  private cv: HTMLCanvasElement | null = null;
+
+  /**
+   * Zeichnet die ferne Rückwand des Feldes (ein drawImage). `farOf(ci)` liefert das Kachel-Bild einer Höhlen-Art
+   * (ruhige Fassung, `null` = noch nicht geladen → nur Farbe). Gibt false zurück, wenn aus (`?wand=0`).
+   */
+  render(ctx: CanvasRenderingContext2D, f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null): boolean {
+    if (!this.on || typeof document === 'undefined') return false;
+    let solidN = 0;
+    for (let i = 0; i < f.solid.length; i++) if (f.solid[i]) solidN += i;
+    const ready = farOf(map.sub(0, 0)) ? 1 : 0;
+    const key = `${map.key}|${f.seed}|${solidN}|${ready}`;
+    // Grundbild und Relief in zwei Bildern malen, damit der Feldwechsel nicht stockt
+    if (key !== this.key || !this.cv) { this.key = key; this.cv = this.paint(f, map, farOf); this.pending = true; }
+    else if (this.pending) { this.pending = false; this.addRelief(f, map); }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.cv, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
+    ctx.imageSmoothingEnabled = sm;
+    return true;
+  }
+
+  /** Höhlen-Arten mit großem Anteil am Feld (nur dort ferne Silhouetten/Kulisse, Taschen bleiben ruhig). */
+  major = new Set<number>();
+  /** Malzeit des letzten Bilds in ms (zum Messen). */
+  lastMs = 0;
+
+  private pending = false;
+
+  private paint(f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null): HTMLCanvasElement {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    const W = f.cols * BLOCK, H = f.rows * BLOCK;
+    // sehr große Felder in halber Auflösung (Speicher), sonst 1:1
+    const k = W * H > 2_500_000 ? 2 : 1;
+    const c = this.cv ?? document.createElement('canvas');
+    c.width = Math.ceil(W / k); c.height = Math.ceil(H / k);
+    const x = c.getContext('2d')!;
+    x.setTransform(1 / k, 0, 0, 1 / k, 0, 0);
+    this.base(x, W, H, map, farOf, (f.seed || f.depth0 * 7919) >>> 0);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    this.lastMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
+    return c;
+  }
+
+  /** Relief, Schatten und Tropfsteine aufs Grundbild legen (ein Bild nach dem Grundbild). */
+  private addRelief(f: FieldLike, map: CaveMap) {
+    if (!this.cv) return;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    const x = this.cv.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    x.drawImage(this.relief(f, map), 0, 0, this.cv.width, this.cv.height);
+    this.reliefMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
+  }
+  reliefMs = 0;
+
+  /** Grundbild: häufigste Höhle überall, die anderen mit weicher, abgerundeter Maske darüber (keine Treppen-Kanten). */
+  private base(x: CanvasRenderingContext2D, W: number, H: number, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, seed: number) {
+    const count = new Map<number, number>();
+    for (let i = 0; i < map.w * map.h; i++) { const ci = map.sub(i % map.w, (i / map.w) | 0); count.set(ci, (count.get(ci) ?? 0) + 1); }
+    const order = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!);
+    this.major = new Set(order.filter(ci => count.get(ci)! >= map.w * map.h * MAJOR_SHARE));
+    const fill = (g: CanvasRenderingContext2D, ci: number, fx = 0, fy = 0, fw = W, fh = H) => {
+      const far = farOf(ci);
+      if (far) {
+        const pat = g.createPattern(far, 'repeat')!;
+        // jede Höhlen-Art mit eigenem Versatz, damit die Muster an Grenzen nicht weiterlaufen
+        pat.setTransform?.(new DOMMatrix().translate((hash(ci, 1, 430) % 512), (hash(ci, 2, 431) % 256)));
+        g.fillStyle = pat;
+      } else g.fillStyle = `rgba(${ALL_CAVES[ci].tint},${ALL_CAVES[ci].tintA})`;
+      g.fillRect(fx, fy, fw, fh);
+    };
+    x.imageSmoothingEnabled = false;
+    fill(x, order[0]);
+    if (order.length < 2) return;
+    const tmp = document.createElement('canvas');
+    tmp.width = W; tmp.height = H;
+    const tx = tmp.getContext('2d')!;
+    // Maske in Relief-Auflösung (2 px), weich hochskaliert
+    const mw = Math.ceil(W / WALL_PX), mh = Math.ceil(H / WALL_PX);
+    const mc = document.createElement('canvas');
+    mc.width = mw; mc.height = mh;
+    const mx = mc.getContext('2d')!;
+    for (const ci of order.slice(1)) {
+      const soft = caveSoft(map, ci);
+      // nur im Rechteck um die Fläche arbeiten (Taschen sind klein)
+      let s0x = map.w, s0y = map.h, s1x = -1, s1y = -1;
+      for (let sy = 0; sy < map.h; sy++) for (let sx = 0; sx < map.w; sx++) if (soft[sy * map.w + sx] > 0.02) {
+        if (sx < s0x) s0x = sx; if (sx > s1x) s1x = sx; if (sy < s0y) s0y = sy; if (sy > s1y) s1y = sy;
+      }
+      if (s1x < 0) continue;
+      const PS = BLOCK / SUB;
+      const p0x = Math.max(0, Math.floor(((s0x - 1) * PS) / WALL_PX)), p0y = Math.max(0, Math.floor(((s0y - 1) * PS) / WALL_PX));
+      const p1x = Math.min(mw, Math.ceil(((s1x + 2) * PS) / WALL_PX)), p1y = Math.min(mh, Math.ceil(((s1y + 2) * PS) / WALL_PX));
+      const bw = p1x - p0x, bh = p1y - p0y;
+      const md = mx.createImageData(bw, bh), dd = md.data;
+      for (let py = 0; py < bh; py++) for (let px = 0; px < bw; px++) {
+        const o = (py * bw + px) * 4;
+        dd[o] = dd[o + 1] = dd[o + 2] = 255;
+        dd[o + 3] = Math.round(maskAt(soft, map.w, map.h, (px + p0x) * WALL_PX + 1, (py + p0y) * WALL_PX + 1, seed) * 255);
+      }
+      mx.clearRect(0, 0, mw, mh);
+      mx.putImageData(md, 0, 0);
+      const X = p0x * WALL_PX, Y = p0y * WALL_PX, BW = bw * WALL_PX, BH = bh * WALL_PX;
+      tx.globalCompositeOperation = 'source-over';
+      tx.clearRect(0, 0, BW, BH);
+      tx.imageSmoothingEnabled = false;
+      tx.save(); tx.translate(-X, -Y); fill(tx, ci, X, Y, BW, BH); tx.restore();
+      tx.globalCompositeOperation = 'destination-in';
+      tx.imageSmoothingEnabled = true;
+      tx.drawImage(mc, 0, 0, bw, bh, 0, 0, BW, BH);
+      // Taschen lassen die große Höhle ein wenig durchscheinen: wirken wie eine Nische statt aufgeklebt
+      x.globalAlpha = this.major.has(ci) ? 1 : POCKET_ALPHA;
+      x.drawImage(tmp, 0, 0, BW, BH, X, Y, BW, BH);
+      x.globalAlpha = 1;
+    }
+  }
+
+  /** Relief, Schatten am Fels, Schichten und Tropfsteine als Bild in halber Auflösung. */
+  private relief(f: FieldLike, map: CaveMap): HTMLCanvasElement {
+    const W = f.cols * BLOCK, H = f.rows * BLOCK, w = Math.ceil(W / WALL_PX), h = Math.ceil(H / WALL_PX);
+    const seed = (f.seed || f.depth0 * 7919) >>> 0;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d')!;
+    x.clearRect(0, 0, w, h);
+    const img = x.createImageData(w, h), d = img.data;
+    const tints = ALL_CAVES.map(cv => cv.tint.split(',').map(Number));
+    const quietOf = ALL_CAVES.map(cv => quiet(cv.id));
+    // Schatten am festen Fels je 4-px-Teil
+    const aoD = this.aoMap(f, map);
+    const PS = BLOCK / SUB; // Welt-Pixel je Teil
+    const gw = (w >> 1) + 2, gh = (h >> 1) + 2, rg = new Float32Array(gw * gh);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) rg[gy * gw + gx] = reliefAt(gx * 2 * WALL_PX, gy * 2 * WALL_PX + f.depth0 * 40, seed);
+    for (let py = 0; py < h; py++) {
+      const wy = py * WALL_PX, sy = Math.min(map.h - 1, Math.floor(wy / PS));
+      for (let px = 0; px < w; px++) {
+        const wx = px * WALL_PX, sx = Math.min(map.w - 1, Math.floor(wx / PS));
+        const ci = map.sub(sx, sy), qf = quietOf[ci];
+        const o = (py * w + px) * 4;
+        // Relief auf einem gröberen Gitter (jedes 2. Bild-Pixel) gerechnet und dazwischen gemischt
+        const gx = px >> 1, gy = py >> 1, qx = (px & 1) * 0.5, qy = (py & 1) * 0.5, gi = gy * gw + gx;
+        const rv = (rg[gi] * (1 - qx) + rg[gi + 1] * qx) * (1 - qy) + (rg[gi + gw] * (1 - qx) + rg[gi + gw + 1] * qx) * qy;
+        const st = reliefStep(rv, px, py);
+        let shade = RELIEF_SHADE[st] * qf;
+        // weich zwischen den 4-px-Teilen gemischt, sonst sähe man Treppen
+        const fx = Math.max(0, Math.min(map.w - 1.001, wx / PS - 0.5)), fy = Math.max(0, Math.min(map.h - 1.001, wy / PS - 0.5));
+        const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, r0 = iy * map.w + ix, r1 = r0 + (iy + 1 < map.h ? map.w : 0), dx1 = ix + 1 < map.w ? 1 : 0;
+        const ao = (aoD[r0] * (1 - ax) + aoD[r0 + dx1] * ax) * (1 - ay) + (aoD[r1] * (1 - ax) + aoD[r1 + dx1] * ax) * ay;
+        shade = Math.max(shade, ao);
+        if (shade > 0) {
+          d[o] = 6; d[o + 1] = 3; d[o + 2] = 14; d[o + 3] = Math.round(shade * 255);
+        } else if (st === 4) {
+          const t = tints[ci];
+          d[o] = Math.min(255, t[0] + 60); d[o + 1] = Math.min(255, t[1] + 60); d[o + 2] = Math.min(255, t[2] + 60);
+          d[o + 3] = Math.round(RELIEF_LIGHT * qf * 255);
+        }
+      }
+    }
+    this.strata(d, map, seed, w, h, quietOf);
+    x.putImageData(img, 0, 0);
+    this.drips(x, map, seed, W, H, tints, quietOf);
+    return c;
+  }
+
+  /** Schatten-Deckkraft je 4-px-Teil nach Abstand zum nächsten festen Fels (ohne Schlucht). */
+  private aoMap(f: FieldLike, map: CaveMap): Float32Array {
+    const n = map.w * map.h, R = Math.ceil(AO_R), out = new Float32Array(n);
+    const offs: [number, number, number][] = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const dd = Math.hypot(dx, dy); if (dd < AO_R) offs.push([dx, dy, dd]); }
+    offs.sort((a, b) => a[2] - b[2]);
+    const rock = (cx: number, cy: number) => {
+      if (cx < 0 || cy < 0 || cx >= f.cols || cy >= f.rows) return false;
+      const i = cy * f.cols + cx;
+      return f.solid[i] && !f.isChasm(i);
+    };
+    // nur Teile in der Nähe von Fels lohnen die Suche
+    const near = new Uint8Array(f.cols * f.rows);
+    for (let cy = 0; cy < f.rows; cy++) for (let cx = 0; cx < f.cols; cx++) if (rock(cx, cy))
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < f.cols && y < f.rows) near[y * f.cols + x] = 1;
+      }
+    for (let sy = 0; sy < map.h; sy++) for (let sx = 0; sx < map.w; sx++) {
+      const cx = Math.floor(sx / SUB), cy = Math.floor(sy / SUB);
+      if (cx >= f.cols || cy >= f.rows || !near[cy * f.cols + cx]) continue;
+      // Versätze nach Abstand sortiert: der erste Treffer ist der nächste Fels
+      for (const [dx, dy, dd] of offs) {
+        if (rock(Math.floor((sx + dx) / SUB), Math.floor((sy + dy) / SUB))) { out[sy * map.w + sx] = aoAlpha(dd); break; }
+      }
+    }
+    return out;
+  }
+
+  /** Schwache, schräge Gesteins-Schichten mit Lücken (helle Kante oben, dunkle Fuge darunter). */
+  private strata(d: Uint8ClampedArray, map: CaveMap, seed: number, w: number, h: number, quietOf: number[]) {
+    const slope = ((hash(seed, 3, 420) % 100) / 100 - 0.5) * 0.12;
+    const gap = 26 + (hash(seed, 4, 421) % 14);
+    for (let k = -4; k * gap < h + 20; k++) {
+      const y0 = k * gap + (hash(k, seed, 422) % 10);
+      for (let px = 0; px < w; px++) {
+        const wx = px * WALL_PX;
+        // Lücken: Schichten laufen aus und setzen neu ein
+        if (vnoise2(wx / 70, k * 3.1, 423 + seed % 50) < 0.46) continue;
+        const y = Math.round(y0 + px * slope + (vnoise2(wx / 40, k, 424) - 0.5) * 6);
+        if (y < 0 || y >= h - 1) continue;
+        const sx = Math.min(map.w - 1, Math.floor((wx / BLOCK) * SUB)), sy = Math.min(map.h - 1, Math.floor(((y * WALL_PX) / BLOCK) * SUB));
+        const q = quietOf[map.sub(sx, sy)];
+        // helle Kante nur, wo kein Schatten liegt; dunkle Fuge verstärkt den Schatten
+        const o = (y * w + px) * 4, o2 = o + w * 4;
+        if (d[o + 3] === 0) { d[o] = 255; d[o + 1] = 240; d[o + 2] = 230; d[o + 3] = Math.round(0.05 * q * 255); }
+        d[o2] = 4; d[o2 + 1] = 2; d[o2 + 2] = 10; d[o2 + 3] = Math.max(d[o2 + 3], Math.round(0.16 * q * 255));
+      }
+    }
+  }
+
+  /** Ferne Tropfsteine und Säulen als dunkle Silhouetten in der Farbe der Höhle, mit heller Kante links. */
+  private drips(x: CanvasRenderingContext2D, map: CaveMap, seed: number, W: number, H: number, tints: number[][], quietOf: number[]) {
+    for (const dr of planDrips(W, H, seed)) {
+      const sx = Math.min(map.w - 1, Math.floor((dr.x / BLOCK) * SUB)), sy = Math.max(0, Math.min(map.h - 1, Math.floor((dr.y / BLOCK) * SUB)));
+      const ci = map.sub(sx, sy), q = quietOf[ci];
+      if (q < 1) continue; // in der Weite der Leere keine Tropfsteine
+      const t = tints[ci];
+      const col = `rgba(${Math.round(t[0] * 0.25)},${Math.round(t[1] * 0.22)},${Math.round(t[2] * 0.3)},0.55)`;
+      const rim = `rgba(${Math.min(255, t[0] + 70)},${Math.min(255, t[1] + 70)},${Math.min(255, t[2] + 70)},0.12)`;
+      const X = Math.round(dr.x / WALL_PX), Y = Math.round(dr.y / WALL_PX), Wd = Math.max(2, Math.round(dr.w / WALL_PX)), L = Math.round(dr.len / WALL_PX);
+      for (let j = 0; j < L; j++) {
+        const p = j / L, ww = Math.max(1, Math.round(Wd * (1 - p) ** 1.3));
+        const xx = X + Math.round((Wd - ww) / 2), yy = dr.up ? Y - j : Y + j;
+        x.fillStyle = col; x.fillRect(xx, yy, ww, 1);
+        if (ww > 1) { x.fillStyle = rim; x.fillRect(xx, yy, 1, 1); }
+      }
+      // breiter Fuß bzw. Ansatz, damit es nicht wie aufgeklebt wirkt
+      x.fillStyle = col;
+      x.fillRect(X - 1, dr.up ? Y : Y - 1, Wd + 2, 1);
+    }
+  }
+}
