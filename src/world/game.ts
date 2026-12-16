@@ -523,6 +523,12 @@ export class Game {
     if (c < 0 || c >= f.cols) return r >= 3; // neben dem Feld: nur oben am Dorf bekannt
     return this.fog.hiddenAt(c, r);
   }
+  /** Nebel-Deckkraft (0..1) am Welt-Punkt, nur im Feld-Gitter (daneben 0). */
+  fogAlpha(x: number, y: number): number {
+    const f = this.field, top = this.fog.topRows;
+    if (!this.fog.on || y < -top * BLOCK || y >= f.height) return 0;
+    return this.fog.alphaAt(Math.floor((x - f.left) / BLOCK), Math.floor(y / BLOCK) + top);
+  }
   private fogT = -1;
   /** Spalten eines Feldes: Hauptfeld plus Seitenstollen (bei einem bestehenden Feld dessen Stollen, sonst aus den Upgrades). */
   private fieldCols(f?: Field) {
@@ -3351,6 +3357,7 @@ export class Game {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (k.tpT && k.tpT > 0) continue; // gerade im Portal-Wirbel
       if (!this.inView(k.x, k.y, 24)) continue;
+      if (this.fogAlpha(k.x, k.y - 4) > 0.9) continue; // z. B. Geist im Fels: im dichten Nebel nicht zu sehen
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const ws = workerSheet(k.kind, hasSheet);
       const sh = sheets[ws.sheet];
@@ -3994,10 +4001,25 @@ export class Game {
     glowMany(ctx, glows);
     for (const [gx, gy, , r, a] of glows) if (a === undefined) ol.push(gx, gy, r * 1.6, 0.6); // Schatz, Laser, Bombe: auch im Dunkeln zu sehen
     // Aufbau-Kante leuchtet
+    // Runde 22: kein harter Strich quer übers Feld mehr, sondern ein weicher Schimmer nur über den Blöcken, die gerade nachwachsen
     if (f.appear < 1) {
-      const yy = f.height * (1 - f.appear);
-      ctx.fillStyle = 'rgba(200,140,255,0.45)';
-      ctx.fillRect(f.left, yy - 1, f.width, 2);
+      let r0 = 0;
+      while (r0 < f.rows && !f.built(r0 * f.cols)) r0++;
+      if (r0 < f.rows) {
+        const yy = r0 * BLOCK, H = 7;
+        const sg = ctx.createLinearGradient(0, yy - H, 0, yy + 2);
+        sg.addColorStop(0, 'rgba(200,140,255,0)');
+        sg.addColorStop(0.75, 'rgba(200,140,255,0.22)');
+        sg.addColorStop(1, 'rgba(200,140,255,0)');
+        ctx.fillStyle = sg;
+        let run = -1;
+        for (let c = 0; c <= f.cols; c++) {
+          const i = r0 * f.cols + c;
+          const on = c < f.cols && f.isAlive(i) && !f.solid[i] && !fogged(i);
+          if (on && run < 0) run = c;
+          else if (!on && run >= 0) { ctx.fillRect(f.left + run * BLOCK, yy - H, (c - run) * BLOCK, H + 2); run = -1; }
+        }
+      }
     }
     this.renderTorches(ctx);
   }
@@ -4160,7 +4182,7 @@ export class Game {
     return best ?? this.shownRock(i);
   }
   /** Gezeigtes Gestein einer Zelle (ab 200 m die Kern-Schicht statt Magma). */
-  private shownRock(i: number): string {
+  shownRock(i: number): string {
     const f = this.field, r = f.rock(i);
     if (r === 'magma' && f.depth0 + f.span >= 200) {
       const dk = deepRock(f.rowDepth(f.y(i)));
@@ -4324,7 +4346,10 @@ export class Game {
       const [sx, sy] = this.toScreen(wx, wy);
       const R = r * this.zoom;
       if (sx + R < 0 || sy + R < 0 || sx - R > W || sy - R > H) return;
-      d.globalAlpha = a;
+      // Licht im Nebel stanzt kein Loch in die Dunkelheit (sonst schaut dort der schwarze Nebel als dunkler Fleck durch)
+      const fa = this.fogAlpha(wx, wy);
+      if (fa >= 0.98) return;
+      d.globalAlpha = a * (1 - fa);
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
     const t = this.time;

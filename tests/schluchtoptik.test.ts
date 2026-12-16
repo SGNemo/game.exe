@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest';
+import { paintChasm, paintVeil, chasmCenter } from '../src/world/chasmart';
+import { chasmProfile } from '../src/world/field';
+
+const B = 16;
+describe('Schlucht-Optik (Runde 22)', () => {
+  const rows = 30, prof = chasmProfile(rows, 99, 8), cx = (y: number) => 12 + prof[y];
+  const a = paintChasm(cx, rows, B, 5);
+  const px = (x: number, y: number) => (y * a.w + x) * 4;
+
+  it('malt nur in den Schlucht-Zellen, dort alles deckend', () => {
+    for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
+      const cell = Math.floor(x / B) + a.x0, c0 = cx(Math.floor(y / B));
+      const inside = cell === c0 || cell === c0 + 1;
+      expect(a.data[px(x, y) + 3]).toBe(inside ? 255 : 0);
+    }
+  });
+
+  it('der Abgrund reißt nie ab: jede Pixelzeile hat tiefe Pixel', () => {
+    for (let y = 0; y < a.h; y++) {
+      let dark = 0;
+      for (let x = 0; x < a.w; x++) { const o = px(x, y); if (a.data[o + 3] && a.data[o] + a.data[o + 1] + a.data[o + 2] < 40) dark++; }
+      expect(dark).toBeGreaterThan(2);
+    }
+  });
+
+  it('Mittellinie verläuft weich zwischen den Reihen', () => {
+    for (let y = 1; y < rows * B; y++) expect(Math.abs(chasmCenter(cx, rows, B, y) - chasmCenter(cx, rows, B, y - 1))).toBeLessThan(2);
+  });
+
+  it('gleiche Saat = gleiches Bild', () => {
+    expect(paintChasm(cx, rows, B, 5).data).toEqual(a.data);
+  });
+
+  it('Areal-Schleier nur im Areal, dunkler an der Wand', () => {
+    const v = paintVeil(10, 10, 4, [200, 100, 50], 3, x => x < 6, (u) => u);
+    for (let y = 0; y < v.h; y++) for (let x = 24; x < v.w; x++) expect(v.data[(y * v.w + x) * 4 + 3]).toBe(0);
+    const near = v.data[(20 * v.w + 1) * 4 + 3], far = v.data[(20 * v.w + 18) * 4 + 3];
+    expect(near).toBeGreaterThan(far);
+  });
+});
