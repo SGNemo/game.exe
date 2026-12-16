@@ -138,7 +138,6 @@ export const ORE_PAL: Record<string, [string, string, string, string, Grow]> = {
   leerkristall: ['#f0e0ff', '#9a5cff', '#3a1888', '#0c0424', 'void'],
   sonnenstein: ['#ffffff', '#fff27a', '#ffa02a', '#7a3a0c', 'sun'],
 };
-const CRYSTAL: Record<Grow, boolean> = { lump: false, prism: true, gem: true, spark: true, amber: false, pebble: false, void: true, sun: true };
 
 /**
  * Nachbar-Maske einer Zelle: Bits 0-3 = gleiche Form links/rechts/oben/unten, Bits 4-7 = schräg
@@ -149,48 +148,49 @@ export const M_L = 1, M_R = 2, M_T = 4, M_B = 8, M_TL = 16, M_TR = 32, M_BL = 64
 function hx(c: string): [number, number, number] { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
 function h2(a: number, b: number): number { return ((((a * 73856093) ^ (b * 19349663)) >>> 0) % 1000) / 1000; }
 /**
- * Pixel einer Zelle des Brockens (16×16, RGBA, durchsichtig = Gestein darunter bleibt sichtbar).
- * Runde 19b (Wunsch der Person: „nicht so groß und dick, natürlicher“): je Zelle ein Erz-Knoten (leicht versetzt,
- * unregelmäßig rund), zu jedem gleichen Nachbarn läuft ein schmaler, welliger Gang bis zur Kanten-Mitte.
- * An der Kante ist der Gang immer gleich breit und mittig, so schließen Nachbarn nahtlos an.
- * dens 0/1/2 = arm (Gestein schaut durch), normal, reich (dicker, mehr Glanz, mehr Kristalle). v = Zufall je Zelle.
+ * Pixel einer Zelle einer Erz-Form (16×16, RGBA, durchsichtig = darunter bleibt das normale Erz-Bild sichtbar).
+ * Runde 20 (Wunsch der Person: „nicht so dick, natürlicher, in den Formen connectbar“): Die Zelle zeigt weiter das
+ * gewohnte Erz im Gestein; darüber läuft nur eine feine, wellige Erz-Ader von einem kleinen Knoten zu jedem
+ * gleichen Nachbarn bis zur Kanten-Mitte (dort immer gleich breit und mittig: nahtlos), mit Körnern daneben.
+ * dens 0/1/2 = arm (Ader mit Lücken), normal, reich (etwas breiter, mehr Glanz). v = Zufall je Zelle.
  */
 export function bodyPixels(ore: string, dens: number, mask: number, v: number, N = 16): Uint8ClampedArray | null {
   const pal = ORE_PAL[ore];
   if (!pal) return null;
   const [HI, MD, LO, DK] = [hx(pal[0]), hx(pal[1]), hx(pal[2]), hx(pal[3])];
-  const grow = pal[4];
-  // Grundton etwas gedämpft, damit Brocken nicht greller sind als die einzelnen Erz-Blöcke
-  const BASE: [number, number, number] = [MD[0] * 0.78 + LO[0] * 0.22, MD[1] * 0.78 + LO[1] * 0.22, MD[2] * 0.78 + LO[2] * 0.22];
-  const L = !(mask & M_L), R = !(mask & M_R), T = !(mask & M_T), B = !(mask & M_B);
   const H = N / 2;
-  // Knoten: etwas aus der Mitte gerückt, Größe je Dichte
-  const cx = H + (h2(v, 1) - 0.5) * 2.5, cy = H + (h2(v, 2) - 0.5) * 2.5;
-  const rc = (dens === 2 ? 5.3 : dens === 1 ? 4.8 : 4.3) + h2(v, 3) * 0.7;
-  const RE = 3.4; // halbe Gang-Breite an der Kante (fest: nahtlos)
-  // Gang zu jedem gleichen Nachbarn: schräg vom Knoten zu einem Punkt 3 Pixel vor der Kante, dann gerade hinaus
-  // (das gerade Stück ist auf beiden Seiten der Kante gleich: nahtlos)
+  const cx = H + (h2(v, 1) - 0.5) * 4, cy = H + (h2(v, 2) - 0.5) * 4;
+  const rc = 2.4 + dens * 0.4 + h2(v, 3) * 0.6;
+  const RE = 1.6; // halbe Ader-Breite an der Kante (fest: nahtlos)
   const legs: [number, number, number, number][] = [];
-  if (!L) legs.push([2.5, H, -1, H]);
-  if (!R) legs.push([N - 2.5, H, N + 1, H]);
-  if (!T) legs.push([H, 2.5, H, -1]);
-  if (!B) legs.push([H, N - 2.5, H, N + 1]);
-  // Wellen am Rand des Knotens (unregelmäßig rund statt Kreis)
-  const wob = (ang: number) => 0.55 * Math.sin(ang * 3 + v) + 0.35 * Math.sin(ang * 5 + v * 1.7);
+  if (mask & M_L) legs.push([3, H, -1, H]);
+  if (mask & M_R) legs.push([N - 3, H, N + 1, H]);
+  if (mask & M_T) legs.push([H, 3, H, -1]);
+  if (mask & M_B) legs.push([H, N - 3, H, N + 1]);
   const seg = (px: number, py: number, ax: number, ay: number, bx: number, by: number): [number, number] => {
     const vx = bx - ax, vy = by - ay, len2 = vx * vx + vy * vy || 1;
     const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
     return [Math.hypot(px - ax - vx * t, py - ay - vy * t), t];
   };
+  // gebogene Wege: vom Knoten zum Punkt vor der Kante mit seitlicher Welle (Pfad aus kurzen Stücken)
+  const paths = legs.map(([qx, qy], li) => {
+    const dx = qx - cx, dy = qy - cy, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    const amp = (h2(v, li * 7 + qx + qy) - 0.5) * 4;
+    const pts: [number, number, number][] = [];
+    for (let k = 0; k <= 10; k++) { const t = k / 10, o = Math.sin(t * Math.PI) * amp; pts.push([cx + dx * t + nx * o, cy + dy * t + ny * o, t]); }
+    return pts;
+  });
   const inside = (x: number, y: number): boolean => {
     const px = x + 0.5, py = y + 0.5;
-    const dx = px - cx, dy = py - cy;
-    if (Math.hypot(dx, dy) <= rc + wob(Math.atan2(dy, dx))) return true;
-    for (const [qx, qy, ex, ey] of legs) {
-      const [d1, t] = seg(px, py, cx, cy, qx, qy);
-      // dazwischen etwas dünner und wellig, am Ende genau RE
-      const r = rc * (1 - t) + RE * t - Math.sin(t * Math.PI) * (0.7 - 0.6 * Math.sin(t * 9 + v));
-      if (d1 <= r) return true;
+    if (Math.hypot(px - cx, py - cy) <= rc) return true;
+    for (let li = 0; li < legs.length; li++) {
+      const [qx, qy, ex, ey] = legs[li], pts = paths[li];
+      for (let k = 1; k < pts.length; k++) {
+        const [d1, u] = seg(px, py, pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
+        const t = pts[k - 1][2] + (pts[k][2] - pts[k - 1][2]) * u;
+        const r = rc * (1 - t) * 0.75 + RE * (0.25 + 0.75 * t) + 0.35 * Math.sin(t * 8 + v + li);
+        if (d1 <= r) return true;
+      }
       if (seg(px, py, qx, qy, ex, ey)[0] <= RE) return true;
     }
     return false;
@@ -201,80 +201,45 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
     const o = (y * N + x) * 4;
     px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = a;
   };
-  const mix = (a: [number, number, number], b: [number, number, number], k: number): [number, number, number] =>
-    [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const ins = new Uint8Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) ins[y * N + x] = inside(x, y) ? 1 : 0;
   const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < N && y < N ? ins[y * N + x] === 1 : inside(x, y));
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    if (!ins[y * N + x]) continue;
-    const up = at(x, y - 1), dn = at(x, y + 1), lf = at(x - 1, y), rt = at(x + 1, y);
-    if (!up || !dn || !lf || !rt) { set(x, y, DK); continue; }               // Kontur
-    const up2 = at(x, y - 2), lf2 = at(x - 2, y), dn2 = at(x, y + 2), rt2 = at(x + 2, y);
-    // Licht von oben links, Schatten unten rechts (Muster ist in 16er-Schritten gleich: nahtlos)
-    let c: [number, number, number] = BASE;
-    if (!up2 || !lf2) c = HI;
-    else if (!dn2 || !rt2) c = LO;
-    else {
-      const n = h2(x * 3 + v, y * 5 + 11);
-      // weiche Klumpen (in 16er-Schritten gleich, also nahtlos über die Zellen): Mulden dunkler, Kuppen heller
-      const lump = Math.sin(x * 0.785 + 0.6) * Math.sin(y * 0.785 + 1.3) + 0.6 * Math.sin((x + y) * 0.393);
-      if (grow === 'lump' || grow === 'pebble' || grow === 'amber') {
-        // Metall/Kiesel: Klumpen mit Körnung
-        c = lump < -0.75 ? LO : lump > 0.95 ? mix(BASE, HI, 0.6) : n < 0.12 ? LO : n > 0.93 ? HI : BASE;
-        if (grow === 'amber' && n > 0.55 && n < 0.6) c = DK;                // Einschluss im Bernstein
-      } else if (grow === 'spark' || grow === 'void') {
-        // Sternenstaub/Leere: dunkler Grund mit Funken
-        c = n > 0.93 ? HI : lump > 0.2 ? BASE : LO;
-      } else if (grow === 'sun') {
-        c = n > 0.7 || lump > 0.9 ? HI : BASE;
-      } else {
-        // Kristall: große schräge Facetten über den ganzen Brocken (in 16er-Schritten gleich: nahtlos)
-        const d1 = ((x + y) % 16 + 16) % 16, d2 = ((x - y + 5) % 16 + 16) % 16;
-        c = d1 === 0 ? mix(BASE, HI, 0.4) : d2 === 0 ? mix(BASE, LO, 0.45) : d1 < 4 ? mix(BASE, HI, 0.1) : lump < -0.8 ? mix(BASE, LO, 0.35) : BASE;
-      }
-    }
-    // arm: Gestein schaut durch kleine Löcher
-    if (dens === 0 && up2 && lf2 && dn2 && rt2 && h2(x + v * 7, y * 3) < 0.2) continue;
-    set(x, y, c);
-    // reich: ab und zu ein heller Funke
-    if (dens === 2 && h2(x * 7 + v, y + 3) > 0.94) set(x, y, HI);
-  }
-  // leichter Schimmer im Gestein direkt um den Brocken (wie bei den einzelnen Erz-Blöcken)
+  // Schatten unten rechts zuerst (ins Gestein), dann die Ader selbst
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     if (ins[y * N + x]) continue;
-    if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) set(x, y, MD, (x + y) % 2 ? 70 : 45);
+    if (at(x - 1, y - 1) || at(x, y - 1) || at(x - 1, y)) set(x, y, DK, 150);
   }
-  // Kristall-Wuchs (bzw. Körner bei Metall) an freien Seiten nach außen ins Gestein
-  const tries = dens === 2 ? 3 : dens === 1 ? 2 : 1;
-  const sides: [boolean, number][] = [[L, 0], [R, 1], [T, 2], [B, 3]];
-  for (const [free, s] of sides) {
-    if (!free) continue;
-    for (let k = 0; k < tries; k++) {
-      const r = h2(v * 13 + s * 7, k * 17 + 3);
-      if (r > 0.42 + dens * 0.12) continue;
-      const a = 4 + Math.floor(h2(v + k, s * 11 + 5) * (N - 8));
-      // Startpunkt: erste Zelle außerhalb an dieser Stelle
-      let x = s === 0 ? 0 : s === 1 ? N - 1 : a, y = s === 2 ? 0 : s === 3 ? N - 1 : a;
-      const dx = s === 0 ? 1 : s === 1 ? -1 : 0, dy = s === 2 ? 1 : s === 3 ? -1 : 0;
-      while (!at(x, y) && x >= 0 && y >= 0 && x < N && y < N) { x += dx; y += dy; }
-      if (!at(x, y)) continue;
-      const ox = -dx, oy = -dy, sx = dy !== 0 ? 1 : 0, sy = dx !== 0 ? 1 : 0;
-      if (CRYSTAL[grow]) {
-        // spitzer Kristall: 2 breit, 2-3 lang, Spitze hell
-        const len = 2 + (h2(v, a + s) > 0.5 ? 1 : 0);
-        for (let t = 1; t <= len; t++) {
-          const qx = x + ox * t, qy = y + oy * t;
-          if (qx < 1 || qy < 1 || qx > N - 2 || qy > N - 2) break;
-          set(qx, qy, t === len ? HI : MD);
-          if (t < len) set(qx + sx, qy + sy, t === 1 ? LO : DK);
-        }
-      } else {
-        // Korn: kleiner Brocken knapp neben der Kontur (1 Pixel Gestein dazwischen)
-        const qx = x + ox * 2, qy = y + oy * 2;
-        if (qx < 1 || qy < 1 || qx > N - 3 || qy > N - 3) continue;
-        set(qx, qy, HI); set(qx + sx, qy + sy, MD); set(qx + ox, qy + oy, LO); set(qx + ox + sx, qy + oy + sy, DK);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (!ins[y * N + x]) continue;
+    // arm: kleine Lücken, aber nie an der Kante (nahtlos)
+    if (dens === 0 && x > 1 && y > 1 && x < N - 2 && y < N - 2 && h2(x + v * 7, y * 3) < 0.18) continue;
+    const top = !at(x, y - 1) || !at(x - 1, y), bot = !at(x, y + 1) || !at(x + 1, y);
+    let c = top ? HI : bot ? LO : MD;
+    if (dens === 2 && h2(x * 7 + v, y + 3) > 0.9) c = HI;
+    set(x, y, c);
+  }
+  // Erz-Brocken entlang der Ader (wie bei einem einzelnen Erz-Block, nur auf dem Weg der Form verteilt):
+  // Metall/Kiesel = runde Klumpen, Kristall-Erze = kleine spitze Kristalle
+  const crystal = pal[4] === 'prism' || pal[4] === 'gem' || pal[4] === 'void' || pal[4] === 'spark' || pal[4] === 'sun';
+  const spots: [number, number][] = [[cx, cy]];
+  for (const pts of paths) for (const k of [4, 8]) spots.push([pts[k][0], pts[k][1]]);
+  const nug = 4 + dens * 2 + legs.length;
+  for (let k = 0; k < nug; k++) {
+    const [sx0, sy0] = spots[Math.floor(h2(v * 11 + k, 5) * spots.length)];
+    const ox = Math.round(sx0 - 1 + (h2(v + k * 3, 9) - 0.5) * 4), oy = Math.round(sy0 - 1 + (h2(v + k * 5, 17) - 0.5) * 4);
+    if (ox < 2 || oy < 2 || ox > N - 4 || oy > N - 4) continue;
+    if (crystal) {
+      const len = 2 + (h2(v, k + 30) > 0.5 ? 1 : 0), lean = h2(v, k + 50) > 0.5 ? 1 : -1;
+      for (let t = 0; t <= len; t++) {
+        const qx = ox + (t === len ? lean : 0), qy = oy - t;
+        set(qx, qy, t === len ? HI : t === 0 ? LO : MD);
+        if (t < len) set(qx + 1, qy, t === 0 ? DK : LO);
       }
+    } else {
+      const big = dens === 2 || h2(v, k + 70) > 0.45;
+      set(ox, oy, HI); set(ox + 1, oy, MD); set(ox, oy + 1, MD); set(ox + 1, oy + 1, LO);
+      if (big) { set(ox + 2, oy, LO); set(ox + 2, oy + 1, DK); set(ox, oy + 2, LO); set(ox + 1, oy + 2, DK); set(ox + 2, oy + 2, DK); }
+      else { set(ox + 2, oy + 1, DK); set(ox + 1, oy + 2, DK); }
     }
   }
   return px;
