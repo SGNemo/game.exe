@@ -45,7 +45,7 @@ export const FACIES: Record<string, Facies[]> = {
     F('kalk', [226, 220, 200], 0.13, [250, 246, 230], 0.45, 'dots'),
     F('schiefer', [34, 44, 78], 0.32, [80, 96, 140], 0.45, 'lines'),
     F('rost', [172, 82, 40], 0.24, [210, 120, 60], 0.45, 'blotch'),
-    F('gruen', [64, 124, 92], 0.24, [110, 170, 120], 0.4, 'grain'),
+    F('gruen', [86, 112, 96], 0.14, [120, 150, 124], 0.35, 'grain'), // 0.10.92: gedämpft, wirkte wie ein grüner Film
   ],
   hardstone: [
     F('granit', [206, 150, 150], 0.14, [240, 200, 200], 0.55, 'grain'),
@@ -253,10 +253,12 @@ export class RockVariety {
 
   /**
    * Alles für einen Block. nb(dx, dy) = gezeigtes Gestein der Nachbarzelle (oder null außerhalb).
-   * ore = Erz-Block (Provinz nur halb so stark, keine Ader/Einschluss), X/Y = Spalte relativ zur Mitte / globale Reihe,
+   * ore = Erz-Block (keine Ader/Einschluss). 'ore' = das Erz-Bild liegt schon darunter: keine Provinz-Tönung
+   * (0.10.92, Wunsch der Person: sonst liegt ein farbiger Film auf dem Erz), 'host' = nur das Gestein unter einem
+   * Erz-Brocken, der danach darüber gemalt wird (volle Tönung wie der Fels daneben). X/Y = Spalte relativ zur Mitte / globale Reihe,
    * cx/cy = Zelle im Feld.
    */
-  paint(ctx: Ctx, L: number, T: number, rock: string, X: number, Y: number, ore: boolean,
+  paint(ctx: Ctx, L: number, T: number, rock: string, X: number, Y: number, ore: boolean | 'ore' | 'host',
     nb: (dx: number, dy: number) => string | null, cx: number, cy: number, cols: number, seedH: number) {
     if (!this.on) return;
     // 1) Mischkante: Pixel der Nachbar-Art greifen herein (beide Seiten tun das, so verzahnen sie sich)
@@ -279,18 +281,19 @@ export class RockVariety {
       ctx.globalAlpha = 1;
     }
     // 2) Provinz: weiche Farbe aus der Provinz-Karte, Textur der stärksten Art
-    const pc = this.prov;
+    const pc = ore === 'ore' ? null : this.prov;
+    const half = ore === true;
     if (pc) {
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = true;
-      if (ore) ctx.globalAlpha = 0.5;
+      if (half) ctx.globalAlpha = 0.5;
       ctx.drawImage(pc, cx * PROV_RES, cy * PROV_RES, PROV_RES, PROV_RES, L, T, BLK, BLK);
       ctx.imageSmoothingEnabled = sm;
       const i = cy * cols + cx, u = this.domU[i];
       if (u > 0.3) {
         const fc = faciesList(rock)[this.domK[i]];
         const tl = fc && this.tile(fc, fc.pat === 'lines' ? ((Y % 4) + 4) % 4 : seedH & 3);
-        if (tl) { ctx.globalAlpha = Math.min(1, u * 1.1) * (ore ? 0.5 : 1); ctx.drawImage(tl, L, T); }
+        if (tl) { ctx.globalAlpha = Math.min(1, u * 1.1) * (half ? 0.5 : 1); ctx.drawImage(tl, L, T); }
       }
       ctx.globalAlpha = 1;
     }
