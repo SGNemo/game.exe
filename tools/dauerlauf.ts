@@ -38,6 +38,25 @@ const sizes = () => {
   }
   return o;
 };
+// --tief: alle von game erreichbaren Listen/Maps (Pfad der ersten Fundstelle), um ein Leck einzugrenzen
+const deep = () => {
+  const o = new Map<string, number>(), seen = new Set<object>();
+  const q: [unknown, string][] = [[g, 'game']];
+  while (q.length) {
+    const [v, p] = q.pop()!;
+    if (!v || typeof v !== 'object' || seen.has(v as object)) continue;
+    seen.add(v as object);
+    if (ArrayBuffer.isView(v)) { o.set(p, (v as Uint8Array).length); continue; }
+    if (Array.isArray(v)) { o.set(p, v.length); v.forEach((x, i) => q.push([x, i < 3 ? `${p}[${i}]` : `${p}[]`])); continue; }
+    if (v instanceof Map) { o.set(p, v.size); for (const [k, x] of v) { q.push([x, `${p}{}`]); q.push([k, `${p}{k}`]); } continue; }
+    if (v instanceof Set) { o.set(p, v.size); for (const x of v) q.push([x, `${p}()`]); continue; }
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) q.push([x, `${p}.${k}`]);
+  }
+  o.set('#objekte', seen.size);
+  return o;
+};
+const TIEF = process.argv.includes('--tief');
+let deep0 = TIEF ? deep() : new Map<string, number>();
 const first = sizes();
 let t = 0, cpu = 0, autoT = 0, nextReport = 0;
 console.log(`Dauerlauf ${H} h, Schritt ${DT.toFixed(4)} s${AUTO ? ', kauft wie Bot klug' : ', ohne Eingabe (idle)'}`);
@@ -48,6 +67,14 @@ while (t <= H * 3600) {
     const now = sizes();
     const grown = Object.entries(now).filter(([k, v]) => v > Math.max(50, (first[k] ?? 0) * 3)).map(([k, v]) => `${k}=${v}`);
     console.log(`${(t / 3600).toFixed(1).padStart(5)} h | Heap ${(m.heapUsed / 1048576).toFixed(1)} MB | Spielstand ${(JSON.stringify(g.s).length / 1024).toFixed(0)} KB | ${(cpu / Math.max(1, Math.min(t, 1800))).toFixed(2)} ms Rechenzeit je Spielsekunde | Tiefe ${g.s.run.maxDepth} m, Kernbrüche ${g.s.kern.count} | parts ${g.parts.length}, floaters ${g.floaters.length}, balls ${g.balls.length}${grown.length ? ' | gewachsen: ' + grown.join(', ') : ''}`);
+    if (TIEF && t > 0) {
+      const d = deep(), sum = new Map<string, number>();
+      for (const [k, v] of d) { const kk = k.replace(/\[\d+\]/g, '[]'); sum.set(kk, (sum.get(kk) ?? 0) + v); }
+      const s0 = new Map<string, number>();
+      for (const [k, v] of deep0) { const kk = k.replace(/\[\d+\]/g, '[]'); s0.set(kk, (s0.get(kk) ?? 0) + v); }
+      const top = [...sum].map(([k, v]) => [k, v - (s0.get(k) ?? 0)] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      console.log('    am meisten gewachsen: ' + top.map(([k, v]) => `${k} +${v}`).join(', '));
+    }
     cpu = 0; nextReport += 1800;
   }
   const a = performance.now();
