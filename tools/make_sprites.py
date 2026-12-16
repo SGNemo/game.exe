@@ -1793,6 +1793,7 @@ def main():
     import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
     import sprites_monster2  # Runde 13 Grafik: alle Monster neu (Angriff), eigene Boss-Bilder
     import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
+    import sprites_portal  # Runde 13: Krümel-Portale für große Felder
     import sprites_fels  # Runde 12 Grafik: Gestein und Erze je Zone neu, Erz passend zum Fels (ore_rock)
     import sprites_lager  # Runde 13: Basislager-Ausbau (Sheet camp)
     import sprites_round18  # Flatter-Flügel statt Höhlen-Seile, mehr Ruhe-Animationen (Krümel, Helden, Tiere)
@@ -1880,6 +1881,7 @@ def main():
     sprites_fels.add_fels(sheets)
     sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau
     sprites_musikbox.add_musikbox(sheets)
+    sprites_portal.add_portal(sheets)
     sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
     sprites_nagelbrett.add_nagelbrett(sheets)
     sprites_biomdeko.add_biomdeko(sheets)

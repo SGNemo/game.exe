@@ -36,6 +36,8 @@ import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
+import { Portals } from './portals';
+import { PORTAL_HOP } from '../data/portals';
 import { glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
 import { glow } from './glow';
@@ -143,6 +145,8 @@ export interface Krumel {
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
+  /** Portal-Sprung (Runde 13): Wegpunkt, an dem gesprungen wird, zu welchem Weg das gehört, Restzeit, schon gewechselt */
+  tpAt?: number; tpPath?: number[]; tpT?: number; tpJ?: boolean;
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
   stuckN?: number; stubborn?: boolean; // findet nichts mehr: beißt sich dann stur auch durch zu harte Blöcke (langsam)
   trait: Trait;
@@ -818,18 +822,29 @@ export class Game {
     // Von oben (oder festgesteckt): alle Eingänge gleichzeitig, also Hauptschacht und Kletterseile.
     // Der Weg oben über die Wiese zum Eingang kostet etwas (surfCost), Graben im Feld mehr.
     const multi = fromTop || !open(sx, sy);
-    const surfCost = (e: number) => (multi ? Math.abs(f.left + e * BLOCK + BLOCK / 2 - k.x) / BLOCK * 0.3 : 0);
+    // Runde 13: Portale. Wurzel in Reihe > 0 = Ring, in den man vom Bogen im Schacht springt (nur von oben).
+    const surfCost = (e: number) => (multi ? Math.abs((e >= W ? this.portals.gateX : f.left + e * BLOCK + BLOCK / 2) - k.x) / BLOCK * 0.3 : 0);
+    const pc = this.portals.usable(), pmark = this.portals.mark, pOn = pc.length > 0 && pmark.length === N;
+    let hopD = -1, hopFrom = -1; // Sprung: ab dieser Weglänge kommen alle Ringe dazu (-2 = schon passiert)
     if (multi) {
       s0 = -2;
       for (let ex = 0; ex < W; ex++) if (f.isEntry(ex)) { q[qt++] = ex; dist[ex] = 0; prev[ex] = -1; }
+      if (pOn && fromTop) hopD = PORTAL_HOP;
     } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; }
     const rootOf = (e: number) => { while (prev[e] >= 0) e = prev[e]; return e; };
     const kind = k.kind;
     const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + CROWD_WANT + (this.build.follows(k) ? 30 : 0);
     let best = -1, bestStand = -1, bestScore = Infinity, found = 0, bsx = 0, bsy = -1;
-    while (qh < qt && found < want && qh < 4000) {
+    for (;;) {
+      if (hopD >= 0 && (qh >= qt || dist[q[qh]] >= hopD)) {
+        // alle Ringe erreichbar, sobald die Breitensuche so weit ist (Reihenfolge bleibt richtig)
+        for (const pi of pc) { const pe = pi + W; if (dist[pe] < 0) { dist[pe] = hopD; prev[pe] = hopFrom; q[qt++] = pe; } }
+        hopD = -2;
+      }
+      if (!(qh < qt && found < want && qh < 4000)) break;
       const e = q[qh++];
       const ex = e % W, ey = (e - ex) / W, d = dist[e];
+      if (hopD === -1 && pOn && pmark[e]) { hopD = d + PORTAL_HOP; hopFrom = e; }
       for (const [dx, dy] of DIRS) {
         const nx = ex + dx, ny = ey + dy;
         if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
@@ -887,7 +902,13 @@ export class Game {
     const cells: number[] = [];
     for (let e = bestStand; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
     const path: number[] = [];
-    if (multi && cells.length) {
+    let tpAt = -1;
+    if (multi && cells.length && cells[cells.length - 1] >= W) {
+      // Runde 13: von oben in den Schacht zum Portal-Bogen, dann in den Ring springen
+      if (fromTop && k.y < GROUND_Y + 4) path.push((f.shaftX0 + f.shaftX1) / 2 + (rnd() - 0.5) * 6, GROUND_Y - 8);
+      path.push(this.portals.gateX + (rnd() - 0.5) * 4, this.portals.gateY);
+      tpAt = path.length / 2 - 1;
+    } else if (multi && cells.length) {
       // vom Dorf aus erst zum Eingang (Schacht oder Kletterseil) und hinunter
       const r0 = cells[cells.length - 1];
       const rope = !f.inShaft(r0);
@@ -899,12 +920,22 @@ export class Game {
     }
     for (let n = cells.length - 1; n >= 0; n--) {
       const e = cells[n], ex = e % W, ey = (e - ex) / W;
+      if (n < cells.length - 1 && path.length) {
+        // Ring zu Ring: die Zellen liegen nicht nebeneinander = hier wird gesprungen
+        const pe = cells[n + 1], px = pe % W, py = (pe - px) / W;
+        if (Math.abs(px - ex) + Math.abs(py - ey) > 1) tpAt = path.length / 2 - 1;
+      } else if (n === cells.length - 1 && !multi && s0 >= 0) {
+        // Krümel steht schon in einem Ring: gleich hier springen
+        const qx = s0 % W, qy = (s0 - qx) / W;
+        if (Math.abs(qx - ex) + Math.abs(qy - ey) > 1) { path.push(f.left + qx * BLOCK + BLOCK / 2, (qy - 1) * BLOCK + BLOCK / 2); tpAt = 0; }
+      }
       path.push(f.left + ex * BLOCK + BLOCK / 2 + (rnd() - 0.5) * 4, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : 0));
     }
     const [cx, cy] = f.center(best);
     path.push(cx + k.tx, cy + k.ty);
     k.path = path;
     k.pi = 0;
+    k.tpAt = tpAt; k.tpPath = tpAt >= 0 ? path : undefined;
   }
 
   private updateKrumel(dt: number) {
@@ -923,6 +954,7 @@ export class Game {
       if (k.rage > 0) k.rage -= dt;
       if (k.party > 0) k.party -= dt;
       if (k.cast && k.cast > 0) k.cast -= dt;
+      if (k.tpT && k.tpT > 0 && this.portals.tick(k, dt)) continue; // im Portal-Sprung
       if (this.monsters.updateKrumel(k, sp, dt)) continue; // Grab, Flucht, Jagd
       if (k.mode === 'sleep') {
         k.rest -= dt;
@@ -945,7 +977,7 @@ export class Game {
         const gx2 = k.path[k.pi * 2], gy2 = k.path[k.pi * 2 + 1];
         if (gx2 === undefined) { k.mode = 'sleep'; k.rest = 7 * st.sleepMult * (0.8 + rnd() * 0.4); continue; }
         this.walk(k, gx2, gy2, sp * 0.8 * this.kindSpeed(k), dt);
-        if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) k.pi++;
+        if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) this.portals.next(k);
         continue;
       }
       if (k.mode === 'break') {
@@ -954,7 +986,7 @@ export class Game {
         const gx2 = k.path[k.pi * 2], gy2 = k.path[k.pi * 2 + 1];
         if (gx2 !== undefined) {
           this.walk(k, gx2, gy2, sp * 0.7 * this.kindSpeed(k), dt);
-          if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) k.pi++;
+          if (Math.hypot(gx2 - k.x, gy2 - k.y) < 2.5) this.portals.next(k);
         } else if (k.breakT > 0) this.villageLife(k, sp, dt);
         else {
           k.mode = 'work'; k.idle = ''; k.retryT = 0;
@@ -1050,7 +1082,7 @@ export class Game {
           const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
           if (d < 2.5 && k.target >= 0) {
             if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; break; }
-            else k.pi++;
+            else { this.portals.next(k); if (k.tpT && k.tpT > 0) break; }
           } else {
             this.walk(k, gx, gy, sp * (k.target < 0 ? 0.4 : 1) * (k.warm > 0 ? 1.5 : 1) * (k.trait === 'flink' ? 1.25 : 1) * Math.min(1.8, this.tempo(k)) * (k.kind === 'geist' ? 0.7 : 1) * this.kindSpeed(k), sub);
             if (k.kind === 'geist' && st.spuk > 0 && k.target >= 0) this.ghostPass(k);
@@ -1328,9 +1360,10 @@ export class Game {
   }
 
   /** Weg aus dem Bau durch den Schacht hoch und zum Haus. */
-  pathHome(k: Krumel, hx: number): number[] {
+  pathHome(k: Krumel, hx: number, usePortal = true): number[] {
     const f = this.field, W = f.cols, H = f.rows + 1;
     const out: number[] = [];
+    k.tpAt = -1; k.tpPath = undefined;
     const cx0 = (f.shaftX0 + f.shaftX1) / 2;
     if (k.y >= -4) {
       const N = W * H;
@@ -1342,9 +1375,13 @@ export class Game {
       let qh = 0, qt = 0, goal = -1;
       const s0 = sy * W + sx;
       q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
+      // Runde 13: erster Ring unterwegs (Sprung zum Bogen im Schacht, wenn das kürzer ist)
+      const pmark = this.portals.mark, pOn = usePortal && pmark.length === N && this.portals.usable().length > 0;
+      let pFirst = -1;
       while (qh < qt) {
         const e = q[qh++];
         if (e < W) { goal = e; break; }
+        if (pOn && pFirst < 0 && pmark[e]) pFirst = e;
         const ex = e % W, ey = (e - ex) / W;
         for (const [dx, dy] of DIRS) {
           const nx = ex + dx, ny = ey + dy;
@@ -1354,11 +1391,19 @@ export class Game {
           dist[ne] = dist[e] + 1; prev[ne] = e; q[qt++] = ne;
         }
       }
+      const viaPortal = pFirst >= 0 && dist[pFirst] + PORTAL_HOP < (goal >= 0 ? dist[goal] : Infinity);
       const cells: number[] = [];
-      for (let e = goal; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
+      for (let e = viaPortal ? pFirst : goal; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
+      if (viaPortal && !cells.length) cells.push(s0); // steht schon im Ring
       for (let n = cells.length - 1; n >= 0; n--) {
         const e = cells[n], ex = e % W, ey = (e - ex) / W;
         out.push(f.left + ex * BLOCK + BLOCK / 2, (ey - 1) * BLOCK + BLOCK / 2);
+      }
+      if (viaPortal) {
+        // durch den Ring zum Bogen im Schacht, dann hinauf ins Dorf
+        k.tpAt = out.length / 2 - 1; k.tpPath = out;
+        out.push(this.portals.gateX, this.portals.gateY, cx0 + (rnd() - 0.5) * 10, GROUND_Y - 8, hx, GROUND_Y - 8);
+        return out;
       }
       // am Kletterseil wieder hoch, statt quer durchs Erdreich zum Schacht
       if (goal >= 0 && !f.inShaft(goal)) {
@@ -2800,6 +2845,7 @@ export class Game {
     this.surface.update(dt);
     this.monsters.update(dt);
     this.expedition.update(dt);
+    this.portals.update(dt);
     this.blocks.update(dt);
     this.zoo.update(dt);
     this.curios.update(dt);
@@ -2925,6 +2971,7 @@ export class Game {
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.cozy.render(ctx);
+    this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
     this.zones.render(ctx);
@@ -2935,6 +2982,7 @@ export class Game {
     const glowDef = GLOW_BY_ID[this.s.look.glow], glow = glowDef && glowDef.rate > 0 ? glowDef : null, gdt = rdt * FX.count;
     for (const k of this.krumel) {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
+      if (k.tpT && k.tpT > 0) continue; // gerade im Portal-Wirbel
       if (!this.inView(k.x, k.y, 24)) continue;
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const ws = workerSheet(k.kind, hasSheet);
@@ -3918,6 +3966,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 13: Krümel-Portale im großen Feld */
+  portals = new Portals(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
   torchSpots(): [number, number][] {
     const f = this.field, c = this.torchCache;

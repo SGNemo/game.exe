@@ -14,6 +14,9 @@ import { REWARD_UPGRADES } from './rewards';
 import { ZONE_UPGRADES } from './zones';
 import { STORY_UPGRADES } from './stories';
 import { ZOO_UPGRADES } from './zoo';
+import { PORTAL_UPGRADES } from './portals';
+import { FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
+export { fieldColsFor, fieldRowsFor, FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 import { BLOCK_UPGRADES } from './blocks';
 import { AUTO_UPGRADES } from './autoshop';
 import { buildUnlocked, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES } from './village';
@@ -25,15 +28,11 @@ import { activeChallenge } from './challenges';
 
 
 // Runde 9 (Early Game kleiner): Feldgröße und Kugel-Speicher, auch von stats.ts benutzt
-/** Feldgröße je geschaffter Ebene (ohne „Größeres Feld“). Start 10 × 6, volle Größe 48 × 28. */
-export const fieldColsFor = (layers: number) => Math.min(48, 10 + 3 * layers);
-export const fieldRowsFor = (layers: number) => Math.min(28, 6 + 2 * layers);
+// Feldgröße je Ebene und „Größeres Feld“: in data/fieldsize.ts (ohne Importe, auch für Freischaltungen)
 /** Meter pro Ebene: wächst langsamer als die Reihen (Start 2 m, ab Ebene 12 dann 12 m), früh also mehr Blöcke je Meter. */
 export const layerSpanFor = (layers: number) => Math.min(12, 2 + Math.floor(layers * 0.9));
 /** Gratis-Pack für neues Gebiet: eins je so viele Meter (vorher eins je Ebene; kleine Ebenen sind jetzt kürzer). */
 export const PACK_METERS = 12;
-/** „Größeres Feld“ je Stufe */
-export const FIELD_UP_COLS = 2, FIELD_UP_ROWS = 1;
 /** Kugel-Speicher ohne Upgrade (Runde 9: wenige, dafür gewichtige Kugeln) */
 export const STORE_BASE = 12;
 
@@ -149,6 +148,7 @@ export const UPGRADES: UpgradeDef[] = [
   ...BUILD_UPGRADES,
   ...EXPEDITION_UPGRADES,
   ...CAMP_UPGRADES,
+  ...PORTAL_UPGRADES,
   ...BLOCK_UPGRADES,
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
   ...REWARD_UPGRADES,
