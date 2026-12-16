@@ -150,8 +150,8 @@ if (VS) {
   altRoot = mkdtempSync(join(tmpdir(), 'kb-alt-'));
   execFileSync('git', ['worktree', 'add', '--detach', altRoot, VS], { cwd: ROOT, stdio: 'ignore' });
   for (const f of ['tools/bot.ts', 'tools/szenario-cache.ts', 'src/data/scenarios.ts', 'src/world/autoplay.ts']) if (existsSync(join(ROOT, f))) cpSync(join(ROOT, f), join(altRoot, f));
-  // ältere Stände von develop hatten versehentlich einen node_modules-Link im Repo: erst weg damit
-  rmSync(join(altRoot, 'node_modules'), { force: true, recursive: true });
+  // ältere Stände hatten versehentlich einen node_modules-Link im Repo: vorher weg damit
+  rmSync(join(altRoot, 'node_modules'), { force: true });
   symlinkSync(join(ROOT, 'node_modules'), join(altRoot, 'node_modules'));
   HASH = codeHash(altRoot);
   say(`Vergleich: alt = ${VS} (${altRoot}), neu = Arbeitsstand`);

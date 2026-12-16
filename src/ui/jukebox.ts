@@ -19,6 +19,10 @@ const MODES: { id: MusicMode; label: string; sub: string }[] = [
 ];
 
 /** Wie viele Stücke schon gesammelt sind. */
+const wishers: ((have: number) => void)[] = [];
+/** Wird bei jedem Wunsch-Stück gerufen (Runde 14: Kuriosität an der Musik-Box). */
+export function onWish(fn: (have: number) => void) { wishers.push(fn); }
+
 export function jukeboxCount(): { have: number; all: number } {
   return { have: TRACKS.filter(t => isCollected(t.name)).length, all: TRACKS.length };
 }
@@ -75,6 +79,7 @@ function render() {
       row.querySelector('.jbplay')!.addEventListener('click', () => {
         if (!isMusicOn()) setMusic(true);
         playTrack(t.name); render();
+        for (const fn of wishers) fn(jukeboxCount().have);
         const nm = p.querySelector('.jbname'); if (nm) nm.textContent = '♪ wechselt zu ' + t.name + ' …';
       });
       row.querySelector('.jbfav')!.addEventListener('click', () => { toggleFav(t.name); render(); });
