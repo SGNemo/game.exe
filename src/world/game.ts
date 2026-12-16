@@ -4459,6 +4459,6 @@ export class Game {
     this.renderDropper(ctx, this.boardTop - 30);
     // Runde 15: Hover-Umriss und goldener Pfeil auch am Nagelbrett
     if (this.hover === 'board') hoverFrame(ctx, this.boardLeft - 6, this.boardTop - 34, this.boardRight + 6, this.boardBottom() + 4, t);
-    if ((this.placeHints?.get('board') ?? 0) > 0) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, this.chuteX(), this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
+    if ((this.placeHints?.get('board') ?? 0) > 0) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, 0, this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
   }
 }
