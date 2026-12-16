@@ -666,6 +666,7 @@ export class Game {
     this.idleT = 0;
     this.markActive();
     this.camGoal = null;
+    this.tour = null;
     if (this.follow) { this.follow = null; }
     if (!this.cinema.forced) this.cinema.stop();
   }
@@ -685,6 +686,45 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /**
+   * Runde 17 (Wunsch der Person): Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude …): Kamera fährt
+   * sanft hin, bleibt `hold` Sekunden und fährt dann zurück, wo man vorher war. `rect` wird jedes Bild neu gefragt
+   * (Dorf/Feld bauen sich evtl. erst im nächsten Bild um). Eigene Eingabe (Ziehen, Klick ins Bild) bricht ab; dann
+   * bleibt die Kamera, wo sie ist. Nur Optik.
+   */
+  showOff(rect: () => [number, number, number, number] | null, hold = 3.2) {
+    if (this.headless || this.cinema.forced || !this.tourOn) return;
+    const back = this.tour?.back ?? { x: this.camX, y: this.camY, z: this.userZoom };
+    this.tour = { rect, back, hold, t: 0 };
+    this.cinema.stop();
+    this.follow = null;
+    this.idleT = Math.min(this.idleT, -8);
+  }
+  /** Schalter in den Einstellungen (kb-cam-tour). */
+  tourOn = true;
+  private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
+  /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
+  private rectGoal(r: [number, number, number, number]) {
+    const [x0, y0, x1, y1] = r, pad = 24;
+    const z = Math.min(this.viewW / (x1 - x0 + 2 * pad), this.viewH / (y1 - y0 + 2 * pad)) / this.fitZoom();
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z, ZOOM_MIN, 4) };
+  }
+  private updateTour(dt: number) {
+    const tr = this.tour;
+    if (!tr) return;
+    if (this.cinema.active) { this.tour = null; return; }
+    tr.t += dt;
+    if (tr.t < 1.4) {
+      // hinfahren: Ziel jedes Bild neu (falls sich Feld/Dorf gerade umbauen)
+      const r = tr.rect();
+      if (!r) { this.tour = null; return; }
+      this.camGoal = this.rectGoal(r);
+    } else if (tr.t >= 1.4 + tr.hold) {
+      this.camGoal = { ...tr.back };
+      this.tour = null;
+    }
+    this.idleT = Math.min(this.idleT, -2);
   }
   /** Runde 12b: Kamera gleitet zu einem Punkt (Zoom bleibt, mindestens etwas nah). */
   lookAt(x: number, y: number) {
@@ -2966,6 +3006,7 @@ export class Game {
       this.camX += (this.follow.x - this.camX) * Math.min(1, dt * 2.5);
       this.camY += (this.follow.y - this.camY) * Math.min(1, dt * 2.5);
     }
+    this.updateTour(dt);
     if (this.camGoal) {
       const g = this.camGoal, k = Math.min(1, dt * 4);
       this.camX += (g.x - this.camX) * k;

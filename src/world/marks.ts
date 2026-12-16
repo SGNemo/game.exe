@@ -6,10 +6,11 @@ export function goldArrow(ctx: CanvasRenderingContext2D, x: number, y: number, s
   x = Math.round(x); y = Math.round(y);
   const r = (dx: number, dy: number, w: number, h: number) => ctx.fillRect(x + dx * s, y + dy * s, w * s, h * s);
   ctx.fillStyle = '#1a0f2c';
-  r(-4, -5, 9, 2); r(-3, -3, 7, 1); r(-2, -2, 5, 1); r(-1, -1, 3, 1);
+  // gerade Breiten, genau mittig um x (vorher hing der Pfeil einen halben Pixel nach rechts)
+  r(-5, -5, 10, 2); r(-4, -3, 8, 1); r(-3, -2, 6, 1); r(-2, -1, 4, 1);
   ctx.fillStyle = '#ffd166';
-  r(-3, -5, 7, 1); r(-2, -4, 5, 1); r(-1, -3, 3, 1); r(0, -2, 1, 1);
-  ctx.fillStyle = '#fff3c8'; r(-3, -5, 2, 1);
+  r(-4, -5, 8, 1); r(-3, -4, 6, 1); r(-2, -3, 4, 1); r(-1, -2, 2, 1);
+  ctx.fillStyle = '#fff3c8'; r(-4, -5, 2, 1);
 }
 
 /** Goldene Ecken um einen Ort (Welt-Pixel). Atmet ganz sanft, blinkt nicht. */
