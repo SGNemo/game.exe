@@ -55,6 +55,7 @@ import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
+import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
@@ -158,6 +159,8 @@ export interface Krumel {
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
   /** Portal-Sprung (Runde 13): Wegpunkt, an dem gesprungen wird, zu welchem Weg das gehört, Restzeit, schon gewechselt */
   tpAt?: number; tpPath?: number[]; tpT?: number; tpJ?: boolean;
+  /** Runde 16 (nur Optik): Werkzeug-Schwung – letzter gesehener Biss-Wert und Zeit des letzten Aufschlags */
+  toolB?: number; toolHit?: number;
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
   stuckN?: number; stubborn?: boolean; // findet nichts mehr: beißt sich dann stur auch durch zu harte Blöcke (langsam)
   trait: Trait;
@@ -2625,6 +2628,50 @@ export class Game {
     }
     this.shake = Math.max(this.shake, 2 + power * 2);
   }
+  /** Runde 16 (nur Optik): Werkzeug-Stufe der Krümel; steigt sie, kommt eine Meldung. */
+  private toolSeen = -1;
+  toolTierNow(): number {
+    const t = toolTier(id => this.s.upgrades[id] || 0);
+    if (this.toolSeen >= 0 && t > this.toolSeen && this.rewards) {
+      const d = TOOL_TIERS[t];
+      this.rewards.toast({ text: `Neues Werkzeug: ${d.name}`, sub: 'Die Schmiede hat für alle Krümel neue Hacken gemacht', color: d.sparks[0], icon: 'feat', life: 4 });
+    }
+    this.toolSeen = t;
+    return t;
+  }
+  /**
+   * Runde 16 (nur Optik): Spitzhacke in der Hand. Die Pose folgt dem Biss (Aufschlag schlagartig, dann langsam ausholen),
+   * beim Aufschlag sprühen Späne/Funken/Glut/Sterne je Stufe. Bild `ktool` ist nach links gezeichnet, Hand bei (12, 12).
+   */
+  private drawTool(ctx: CanvasRenderingContext2D, k: Krumel, tier: number, x: number, dy: number, fh: number, flip: boolean, alpha: number | undefined, front: boolean) {
+    const def = TOOL_TIERS[tier];
+    if (!hasAnim('ktool', def.id)) return;
+    const t = this.time;
+    let hit = false;
+    if (!front) {
+      // erster Aufruf je Bild (hinter dem Körper): neuen Biss erkennen
+      if (k.bite > (k.toolB ?? 0) + 1e-4 || k.toolHit === undefined) k.toolHit = k.bite > (k.toolB ?? 0) ? t : t - 1;
+      hit = k.toolHit === t && k.bite > 0;
+      k.toolB = k.bite;
+    }
+    const frame = swingFrame(t - (k.toolHit ?? t - 1));
+    const dir = flip ? 1 : -1;
+    const big = fh > 18;
+    const hx = x + dir * (big ? 8 : 5), hy = dy + (big ? 5 : 3);
+    if ((frame >= 3) === front) drawSprite(ctx, 'ktool', def.id, 0, hx + dir * 2, hy - 2, { flip, smooth: true, alpha, frame });
+    if (!hit || this.zoom < 1.2 || this.parts.length > FX.cap * 0.5 || rnd() > 0.75) return;
+    // Aufschlag-Effekt an der Spitze
+    const px = hx + dir * 8, py = hy + 3, col = () => def.sparks[Math.floor(rnd() * def.sparks.length)];
+    const n = fxN(def.fx === 'chips' ? 2 : 3);
+    for (let m = 0; m < n; m++) {
+      const sp = 20 + rnd() * 40;
+      if (def.fx === 'chips') this.push({ k: 'dot', x: px, y: py, vx: -dir * sp * 0.6, vy: -20 - rnd() * 20, life: 0.4, max: 0.4, color: col(), size: 1, grav: 140 });
+      else if (def.fx === 'sparks') this.push({ k: 'dot', x: px, y: py, vx: -dir * sp + (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.28, max: 0.28, color: col(), size: 1, grav: 160 });
+      else if (def.fx === 'shards') this.push({ k: 'dot', x: px, y: py, vx: (rnd() - 0.5) * 50, vy: -25 - rnd() * 25, life: 0.45, max: 0.45, color: col(), size: 1.5, grav: 120 });
+      else if (def.fx === 'embers') this.push({ k: 'dot', x: px + (rnd() - 0.5) * 3, y: py, vx: (rnd() - 0.5) * 16, vy: -14 - rnd() * 16, life: 0.8, max: 0.8, color: col(), size: 1, grav: -10 });
+      else this.push({ k: 'dot', x: px, y: py, vx: Math.cos(m * 2.1) * sp * 0.7, vy: Math.sin(m * 2.1) * sp * 0.7 - 10, life: 0.6, max: 0.6, color: col(), size: 1, grav: 20 });
+    }
+  }
   sparkle(x: number, y: number, n: number) {
     n = fxN(n);
     for (let k = 0; k < n; k++) {
@@ -3078,6 +3125,7 @@ export class Game {
     this.deep.render(ctx, this.time);
 
     const glowDef = GLOW_BY_ID[this.s.look.glow], glow = glowDef && glowDef.rate > 0 ? glowDef : null, gdt = rdt * FX.count;
+    const tool = this.toolTierNow();
     for (const k of this.krumel) {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (k.tpT && k.tpT > 0) continue; // gerade im Portal-Wirbel
@@ -3183,6 +3231,7 @@ export class Game {
       const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
+      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
       if (k.wing && k.wing > 0.05) this.drawWings(ctx, k, dy, fh, (sh?.frameW ?? 16) * ws.scale * ws.sx, t);
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
@@ -3198,6 +3247,8 @@ export class Game {
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (tilted) ctx.restore();
+      // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
+      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
       if (k.weight > 1 && this.zoom >= 2 && k.stare <= 0) {
         // Bündel-Zahl über dem Kopf (nur nah dran, sonst reicht der Ring)
         ctx.font = '6px Tiny5, monospace';
