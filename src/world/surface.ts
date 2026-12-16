@@ -3,6 +3,7 @@
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { BIOME_ANIMALS, BIOME_LOOKS, CARAVAN_TIME, animalCount, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
 import { GROUND_Y } from './field';
+import { BiomeLife } from './biomelife';
 import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
@@ -23,7 +24,11 @@ export class Surface {
   private seenBiome = '';
   private decoCount: Record<string, number> | null = null;
 
+  /** Runde 13: Vögel, Schmetterlinge, Glühwürmchen, Steppenroller … je Biom (nur Optik) */
+  readonly life: BiomeLife;
+
   constructor(private g: Game) {
+    this.life = new BiomeLife(g);
     // Testen im Browser: ?oberwelt=0..5 (Stufe) und ?biom=0..5 (0 Tal, 1 Herbst, 2 Winter, 3 Wüste, 4 Küste, 5 Kristall)
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
     if (q?.has('oberwelt')) this.force.level = Number(q.get('oberwelt'));
@@ -85,7 +90,8 @@ export class Surface {
     for (let i = 0; i < 6; i++) g.sparkle(stop - i * 30, GROUND_Y - 10, 6);
   }
 
-  renderFront(ctx: CanvasRenderingContext2D) {
+  renderFront(ctx: CanvasRenderingContext2D, x0 = -Infinity, x1 = Infinity) {
+    if (Number.isFinite(x0)) this.life.renderFront(ctx, x0, x1);
     if (this.caravanT < 0) return;
     const T = this.caravanT, g = this.g, t = g.time;
     const { start, speed } = this.caravanPath();
@@ -171,6 +177,7 @@ export class Surface {
     // im Tal steht die ferne Siedlung auf den Hügeln des alten Dorf-Hintergrunds
     if (tal) tile('skyline', 'mid_tal', 0.82, 22, skyA);
     this.renderDrift(ctx, x0, x1);
+    this.life.renderSky(ctx, x0, x1);
     this.renderLanterns(ctx);
     this.renderBalloon(ctx);
     this.renderZeppelin(ctx);
@@ -237,12 +244,16 @@ export class Surface {
     const n = this.decoN(this.biome.id);
     if (!n) return;
     const f = this.g.field, S0 = f.shaftX0 - 10, S1 = f.shaftX1 + 10;
-    const dens = (0.1 + 0.05 * Math.max(0, this.level - 2)) * a;
+    const dens = (0.16 + 0.06 * Math.max(0, this.level - 2)) * a;
+    // Runde 13: im Kristalltal glimmen die Bodenkristalle nachts sanft (langsames Auf und Ab, kein Blinken)
+    const shine = this.biome.id === 'kristall' ? 0.4 + 0.6 * this.night() : 0;
     for (let x = Math.floor(x0 / 10) * 10; x < x1; x += 10) {
       const r = h1(x * 0.37 + 5);
       if (r > dens || (x > S0 && x < S1)) continue;
       const k = 1 + Math.floor(h1(x * 1.3 + 17) * n);
-      drawSprite(ctx, 'surface_deco', `${this.biome.id}_${k}`, 0, x + Math.floor(h1(x) * 6), -8, { flip: h1(x + 3) < 0.5 });
+      const dx = x + Math.floor(h1(x) * 6);
+      drawSprite(ctx, 'surface_deco', `${this.biome.id}_${k}`, 0, dx, -8, { flip: h1(x + 3) < 0.5 });
+      if (shine && k % 2) glow(ctx, dx, -6, 9, k % 4 === 1 ? '78,224,208' : '190,140,255', shine * a * (0.18 + 0.08 * Math.sin(this.g.time * 0.8 + x)));
     }
   }
 

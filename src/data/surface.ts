@@ -94,13 +94,17 @@ export function stageAlpha(level: number, n: number): number {
 // ---------------- Dorf passt sich dem Biom an (nur Optik) ----------------
 /** Farbregel: Pixel mit Farbton in [from0, from1] (Grad) und genug Sättigung bekommen Farbton `to`,
  *  Sättigung × sat, Helligkeit × light (+ add). Umriss (sehr dunkel) und Glanzlichter bleiben. */
-export interface HueRule { from: [number, number]; to: number; sat?: number; light?: number; add?: number; maxSat?: number }
-export interface BiomeLook { tree?: HueRule[]; tree_round?: HueRule[]; tree_blossom?: HueRule[]; roof?: HueRule[] }
+export interface HueRule { from: [number, number]; to: number; sat?: number; light?: number; add?: number; maxSat?: number; minL?: number }
+/** wall = Putz der Wohnhäuser, building = Gebäude (Dach + Putz + heller Stein), Runde 13. */
+export interface BiomeLook { tree?: HueRule[]; tree_round?: HueRule[]; tree_blossom?: HueRule[]; roof?: HueRule[]; wall?: HueRule[]; building?: HueRule[] }
 
 const LEAF: [number, number] = [150, 205];
 const PINK: [number, number] = [295, 345];
 const RED_ROOF: [number, number] = [315, 345];
 const TEAL_ROOF: [number, number] = [185, 205];
+/** Runde 13: heller Putz (Creme) und heller Stein (Flieder) an Häusern und Gebäuden; Fensterlicht ist zu bunt (maxSat). */
+const PLASTER: [number, number] = [30, 46];
+const LILAC_STONE: [number, number] = [248, 268];
 
 /** Wie Bäume und Dächer im Dorf je Biom aussehen. Tal = Original. */
 export const BIOME_LOOKS: Record<string, BiomeLook> = {
@@ -110,30 +114,40 @@ export const BIOME_LOOKS: Record<string, BiomeLook> = {
     tree_round: [{ from: LEAF, to: 8, sat: 1.6, light: 1.1 }],
     tree_blossom: [{ from: PINK, to: 44, sat: 1.2, light: 1.05 }],
     roof: [{ from: RED_ROOF, to: 14, sat: 0.95 }, { from: TEAL_ROOF, to: 30, sat: 0.7, light: 1.05, maxSat: 0.7 }],
+    wall: [{ from: PLASTER, to: 30, sat: 1.25, light: 0.95, maxSat: 0.62, minL: 0.42 }],
+    building: [{ from: RED_ROOF, to: 14, sat: 0.95 }, { from: TEAL_ROOF, to: 30, sat: 0.7, light: 1.05, maxSat: 0.7 }, { from: PLASTER, to: 30, sat: 1.25, light: 0.95, maxSat: 0.62, minL: 0.42 }, { from: LILAC_STONE, to: 24, sat: 0.7, light: 0.98, maxSat: 0.5, minL: 0.34 }],
   },
   winter: {
     tree: [{ from: LEAF, to: 178, sat: 0.55, light: 1.05, add: 0.06 }],
     tree_round: [{ from: LEAF, to: 200, sat: 0.4, light: 1.1, add: 0.1 }],
     tree_blossom: [{ from: PINK, to: 225, sat: 0.25, light: 1.2, add: 0.12 }],
     roof: [{ from: RED_ROOF, to: 356, sat: 0.95 }, { from: TEAL_ROOF, to: 218, sat: 0.6, maxSat: 0.7 }],
+    wall: [{ from: PLASTER, to: 218, sat: 0.7, light: 0.98, maxSat: 0.62, minL: 0.42 }],
+    building: [{ from: RED_ROOF, to: 356, sat: 0.95 }, { from: TEAL_ROOF, to: 218, sat: 0.6, maxSat: 0.7 }, { from: PLASTER, to: 218, sat: 0.7, light: 0.98, maxSat: 0.62, minL: 0.42 }],
   },
   wueste: {
     tree: [{ from: LEAF, to: 72, sat: 0.75, light: 1.15 }],
     tree_round: [{ from: LEAF, to: 88, sat: 0.6, light: 1.05 }],
     tree_blossom: [{ from: PINK, to: 14, sat: 1.1 }],
     roof: [{ from: RED_ROOF, to: 18, sat: 0.95, light: 1.15 }, { from: TEAL_ROOF, to: 34, sat: 0.6, light: 1.35, maxSat: 0.7 }],
+    wall: [{ from: PLASTER, to: 24, sat: 1.8, light: 0.84, maxSat: 0.62, minL: 0.42 }],
+    building: [{ from: RED_ROOF, to: 18, sat: 0.95, light: 1.15 }, { from: TEAL_ROOF, to: 34, sat: 0.6, light: 1.35, maxSat: 0.7 }, { from: PLASTER, to: 24, sat: 1.8, light: 0.84, maxSat: 0.62, minL: 0.42 }, { from: LILAC_STONE, to: 28, sat: 1.25, light: 1.0, maxSat: 0.5, minL: 0.34 }],
   },
   kueste: {
     tree: [{ from: LEAF, to: 138, sat: 1.1, light: 1.05 }],
     tree_round: [{ from: LEAF, to: 118, sat: 1.0, light: 1.1 }],
     tree_blossom: [{ from: PINK, to: 205, sat: 0.8, light: 1.05 }],
     roof: [{ from: RED_ROOF, to: 212, sat: 0.9, light: 1.05 }, { from: TEAL_ROOF, to: 200, sat: 0.45, light: 1.35, maxSat: 0.7 }],
+    wall: [{ from: PLASTER, to: 200, sat: 0.55, light: 1.04, maxSat: 0.62, minL: 0.42 }],
+    building: [{ from: RED_ROOF, to: 212, sat: 0.9, light: 1.05 }, { from: TEAL_ROOF, to: 200, sat: 0.45, light: 1.35, maxSat: 0.7 }, { from: PLASTER, to: 200, sat: 0.55, light: 1.04, maxSat: 0.62, minL: 0.42 }, { from: LILAC_STONE, to: 212, sat: 0.8, light: 1.0, maxSat: 0.5, minL: 0.34 }],
   },
   kristall: {
     tree: [{ from: LEAF, to: 266, sat: 1.2, light: 1.1 }],
     tree_round: [{ from: LEAF, to: 176, sat: 1.6, light: 1.25 }],
     tree_blossom: [{ from: PINK, to: 172, sat: 1.1, light: 1.05 }],
     roof: [{ from: RED_ROOF, to: 276, sat: 1.0, light: 1.05 }, { from: TEAL_ROOF, to: 250, sat: 0.9, maxSat: 0.7 }],
+    wall: [{ from: PLASTER, to: 285, sat: 0.7, light: 0.96, maxSat: 0.62, minL: 0.42 }],
+    building: [{ from: RED_ROOF, to: 276, sat: 1.0, light: 1.05 }, { from: TEAL_ROOF, to: 250, sat: 0.9, maxSat: 0.7 }, { from: PLASTER, to: 285, sat: 0.7, light: 0.96, maxSat: 0.62, minL: 0.42 }],
   },
 };
 
@@ -157,7 +171,7 @@ export function recolorPixel(rules: HueRule[] | undefined, r: number, g: number,
   const [h, s, l] = rgb2hsl(r, g, b);
   if (s < 0.15 || l < 0.1 || l > 0.9) return null;
   for (const R of rules) {
-    if (h < R.from[0] || h > R.from[1] || (R.maxSat !== undefined && s > R.maxSat)) continue;
+    if (h < R.from[0] || h > R.from[1] || (R.maxSat !== undefined && s > R.maxSat) || (R.minL !== undefined && l < R.minL)) continue;
     return hsl2rgb(R.to, Math.min(1, s * (R.sat ?? 1)), Math.max(0, Math.min(0.92, l * (R.light ?? 1) + (R.add ?? 0))));
   }
   return null;
