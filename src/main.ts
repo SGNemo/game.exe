@@ -9,7 +9,8 @@ import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
 import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
 import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
-import './ui/milestones.css'; // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
+import './ui/milestones.css';
+import './ui/intro.css'; // Runde 20: Intro beim ersten Start // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
@@ -34,6 +35,7 @@ import { PeekBox } from './ui/preview';
 import { Juice, roll } from './ui/juice';
 import { HintBox } from './ui/hint';
 import { openLexicon, TutorialGuide } from './ui/tutorial';
+import { startIntro, wantsIntro } from './ui/intro';
 import { completion, completionParts } from './data/completion';
 import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
@@ -534,7 +536,7 @@ async function start() {
     updateCosmosHud(game);
     updateDaily(game);
     rewardHud.update();
-    guide.update(0.1);
+    if (!game.intro) guide.update(0.1);
     peekBox.update();
     juice.update();
     crewHud.update();
@@ -553,7 +555,8 @@ async function start() {
     lastT = t;
     if (res.sample(dt)) fit();
     if (dt > 0.25) dt = 0.25;
-    if (dt > 0 && !debug?.run(dt)) {
+    if (game.intro?.active) game.intro.tick(dt); // Runde 20: Intro beim ersten Start, das Spiel steht so lange still
+    else if (dt > 0 && !debug?.run(dt)) {
       const steps = Math.min(8, Math.ceil(dt / STEP - 0.01));
       for (let i = 0; i < steps; i++) game.update(dt / steps);
     }
@@ -565,6 +568,8 @@ async function start() {
     if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
     requestAnimationFrame(frame);
   }
+  // Runde 20 (Wunsch der Person): ganz neues Spiel = kleines Intro, der ankommende Krümel wird dein erster Arbeiter
+  if (wantsIntro(s, !loaded)) startIntro(game, fit);
   hud();
   requestAnimationFrame(frame);
 
