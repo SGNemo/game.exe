@@ -313,7 +313,8 @@ function checkNumbers() {
     else if (v < -1e-6 * Math.max(1, Math.abs(s.totals.ore))) bug(`${k} ist negativ (${v})`);
   }
   for (const [k, v] of Object.entries(s.upgrades)) if (!(v >= 0) || v !== Math.floor(v)) bug(`Upgrade ${k} hat Stufe ${v}`);
-  if (g.krumel.length === 0 && t > 5) bug('keine Krümel mehr da');
+  // Runde 14: am Spielstart gibt es absichtlich noch keinen Krümel (erst „Mehr Krümel“ kaufen), das ist kein Fehler
+  if (g.krumel.length === 0 && t > 5 && (s.upgrades.more || 0) > 0) bug('keine Krümel mehr da');
   if (g.balls.length > 3000) bug(`zu viele Kugeln (${g.balls.length})`);
   const hp = g.field.hp;
   for (let i = 0; i < hp.length; i += 7) if (Number.isNaN(hp[i])) { bug('Block-HP ist NaN'); break; }

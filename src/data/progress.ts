@@ -9,6 +9,7 @@ import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } fr
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
+import { monKernMult } from './denkmal';
 import { upgradeLockReasonId } from './lockinfo';
 import { isUnlocked } from './unlocks';
 import { UNLOCK_NEED } from './preview';
@@ -79,7 +80,7 @@ export function kernGain(s: GameState): number {
   if (d < kernDepth(s)) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s) * sealKernMult(s));
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s) * sealKernMult(s) * monKernMult(s));
 }
 /**
  * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer

@@ -89,6 +89,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('ruhm', 'Besondere Krümel bekommen einen Platz in der Halle.', 'Im Dorf', ['world:village']),
   neu('meister', 'Lange Ziele über viele Läufe. Jedes Siegel bringt Splitter.', 'Knopf „Kern“', ['#btn-kern']),
   neu('tiefkern', 'Neue Stufe im Kern-Baum.', 'Knopf „Kern“', ['#btn-kern']),
+  neu('denkmal', 'Denkmäler wachsen mit langen Zielen. Jede Stufe bringt Splitter.', 'Im Dorf, oder Knopf „Kern“', ['world:village', '#btn-kern']),
 ];
 
 /** Neue Hürden: etwas hält auf, der Tipp sagt in einem Satz, was hilft. */

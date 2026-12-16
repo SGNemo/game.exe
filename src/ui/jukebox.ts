@@ -36,7 +36,12 @@ export function openJukebox() {
   render();
   if (!listening) {
     listening = true;
-    onTrackChange(() => { if (open && rerender) rerender(); });
+    // Nur neu zeichnen, wenn die Musik-Box noch das offene Fenster ist: hat ein anderes Fenster sie ersetzt
+    // (Pack, Doppelt oder nichts, Einstellungen …), darf ein Stückwechsel sie nicht darüber wieder aufmachen.
+    onTrackChange(() => {
+      if (open && rerender && !document.querySelector('#overlay:not([hidden]) #panel .jblist')) { open = false; rerender = null; }
+      if (open && rerender) rerender();
+    });
   }
 }
 
