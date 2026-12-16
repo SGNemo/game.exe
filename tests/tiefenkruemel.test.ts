@@ -17,6 +17,7 @@ describe('Tiefen-Krümel (Runde 11)', () => {
       expect(WORKERS[id]).toBeTruthy();
       const up = UPGRADES.find(u => u.needCard === id);
       expect(up?.max).toBeGreaterThan(0);
+      if (id === 'flausch') continue; // Einzelgänger ohne Set (alte Sets sollen nicht schwerer werden)
       expect(SET_OF[id]?.id).toBe(['pilz', 'imker', 'spiegel'].includes(id) ? 'gluecksbringer' : 'tiefenvolk');
     }
   });

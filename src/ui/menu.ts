@@ -394,7 +394,7 @@ function titleWord(w: string, delay = 0, extra = ''): string {
  * die es gibt: normaler Krümel mit der Hacke der aktuellen Schmiede-Stufe, dann Pilz, Imker und Spiegel.
  * Mit eigenem Spielstand nur Arten, die man schon hat (kein Verraten), ohne Spielstand alle und alle Hacken reihum.
  */
-const MASCOT_KINDS: [kind: string, sheet: string][] = [['normal', 'krumel'], ['pilz', 'krumel_pilz'], ['imker', 'krumel_imker'], ['spiegel', 'krumel_spiegel']];
+const MASCOT_KINDS: [kind: string, sheet: string][] = [['normal', 'krumel'], ['pilz', 'krumel_pilz'], ['imker', 'krumel_imker'], ['spiegel', 'krumel_spiegel'], ['flausch', 'krumel_flausch']];
 const MASCOT_TURN = 7;
 class Mascot {
   private t = 0;

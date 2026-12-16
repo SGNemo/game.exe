@@ -95,13 +95,13 @@ export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
   | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder' | 'jaeger'
   | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten'
-  | 'pilz' | 'imker' | 'spiegel';
+  | 'pilz' | 'imker' | 'spiegel' | 'flausch';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
   riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2, jaeger: 1,
   kristall: 2, glut: 2, lanze: 2.5, stern: 3, schatten: 4,
-  pilz: 2, imker: 1.5, spiegel: 3,
+  pilz: 2, imker: 1.5, spiegel: 3, flausch: 1.8,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
 const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2 };
@@ -131,14 +131,14 @@ export const KIND_NAME: Record<KKind, string> = {
   fackler: 'Fackler', sammler: 'Sammler', geist: 'Geist', frost: 'Frost', trommler: 'Trommler', glueck: 'Glückspilz', wirbel: 'Wirbel', sucher: 'Schatzsucher',
   riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann', jaeger: 'Jäger',
   kristall: 'Kristall', glut: 'Glut', lanze: 'Lanze', stern: 'Sternkind', schatten: 'Schatten',
-  pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel',
+  pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel', flausch: 'Flausch',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
   geist: 1.5, frost: 1.15, trommler: 0.85, glueck: 1.25, wirbel: 1.4, sucher: 0.95,
   riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5, jaeger: 0.9,
   kristall: 1.6, glut: 0.85, lanze: 0.95, stern: 1.45, schatten: 0.65,
-  pilz: 1.1, imker: 1.0, spiegel: 1.35,
+  pilz: 1.1, imker: 1.0, spiegel: 1.35, flausch: 1.55,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -800,7 +800,7 @@ export class Game {
       ['riese', this.st.riese], ['flitzer', this.st.flitzer], ['knirps', this.st.knirps], ['dicker', this.st.dicker], ['glieder', this.st.glieder],
       ['jaeger', this.st.jaeger],
       ['kristall', this.st.kristall], ['glut', this.st.glut], ['lanze', this.st.lanze], ['stern', this.st.stern], ['schatten', this.st.schatten],
-      ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel],
+      ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel], ['flausch', this.st.flausch],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
@@ -1228,7 +1228,7 @@ export class Game {
       }
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : k.kind === 'dicker' ? st.plumpEvery
         : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery
-        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : 0;
+        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
@@ -1242,6 +1242,7 @@ export class Game {
           else if (k.kind === 'schatten') this.shadeJump(k);
           else if (k.kind === 'pilz') this.life.plant(k);
           else if (k.kind === 'spiegel') this.life.mirror(k);
+          else if (k.kind === 'flausch') this.life.snow(k);
           else this.smash(k);
         }
       }
@@ -2091,6 +2092,7 @@ export class Game {
       case 'glut': this.ignite(k.target, this.power(k), k); break;
       case 'frost': this.freeze(k.target); break;
       case 'pilz': this.life.plant(k); break;
+      case 'flausch': this.life.snow(k); break;
       default: return false;
     }
     return true;
@@ -3474,6 +3476,7 @@ export class Game {
     }
 
     this.life.renderBees(ctx);
+    this.life.renderSnow(ctx);
     this.monsters.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);

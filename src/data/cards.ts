@@ -66,9 +66,11 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   pilz: { sheet: 'krumel_pilz', tint: '#d8584a', fallback: 'krumel' },
   imker: { sheet: 'krumel_imker', tint: '#f2c04a', fallback: 'krumel' },
   spiegel: { sheet: 'krumel_spiegel', tint: '#c4d0e8', fallback: 'krumel' },
+  // Flauschiger Schnee-Krümel (Wunsch der Person, eigene Art)
+  flausch: { sheet: 'krumel_flausch', tint: '#e6eef8', fallback: 'krumel', scale: 1.05 },
 };
 /** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
-export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170 };
+export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170, flausch: 70 };
 /** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
 export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
   const w = WORKERS[kind];
@@ -146,6 +148,8 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Imker-Krümel: ihre Bienen schwärmen aus und knabbern Blöcke ringsum an`, icon: wicon('imker', 'cast') },
   { id: 'spiegel', name: 'Spiegel-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.spiegel,
     effect: l => `${l} Spiegel-Krümel: machen die Fähigkeit eines anderen Krümels im Schwarm nach`, icon: wicon('spiegel', 'cast') },
+  { id: 'flausch', name: 'Flausch-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.flausch,
+    effect: l => `${l} Flausch-Krümel: kuschelig rund, werfen Schneebälle im Bogen auf Blöcke in der Nähe`, icon: wicon('flausch', 'cast') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
