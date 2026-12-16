@@ -38,7 +38,8 @@ EMO = {
     "scared": ["fall"],
 }
 # Arten, die beim Abbauen eine kleine Spitzhacke halten (die anderen haben Werkzeug am Hut oder beißen)
-PICK_KINDS = {"krumel_flitzer", "krumel_knirps", "krumel_riese", "krumel_schatz"}
+# Runde 16: das Werkzeug zeichnet jetzt das Spiel selbst (Sheet `ktool`, Stufe je Schmiede-Ausbau), darum hier leer
+PICK_KINDS = set()
 SKIP = {"krumel_glieder"}  # bewusst unheimlich: Gesicht bleibt starr
 
 

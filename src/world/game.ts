@@ -37,6 +37,7 @@ import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
 import { DeepDetail } from './deepdetail';
+import { DeepVista } from './deepvista';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
 import { glowMany, glowPx } from './glow';
@@ -54,6 +55,7 @@ import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
+import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
 import { Builder } from './build';
@@ -157,6 +159,8 @@ export interface Krumel {
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
   /** Portal-Sprung (Runde 13): Wegpunkt, an dem gesprungen wird, zu welchem Weg das gehört, Restzeit, schon gewechselt */
   tpAt?: number; tpPath?: number[]; tpT?: number; tpJ?: boolean;
+  /** Runde 16 (nur Optik): Werkzeug-Schwung – letzter gesehener Biss-Wert und Zeit des letzten Aufschlags */
+  toolB?: number; toolHit?: number;
   hardLimit: number; retryT: number; // ab dieser Härte ist ein Block zu hart für ihn; Wartezeit bis zur nächsten Wegsuche
   stuckN?: number; stubborn?: boolean; // findet nichts mehr: beißt sich dann stur auch durch zu harte Blöcke (langsam)
   trait: Trait;
@@ -293,7 +297,7 @@ export class Game {
   /** Geglättete echte Bildzeit (ms) und daraus: Leucht-Effekte ausdünnen, wenn der Rechner nicht hinterherkommt. */
   private frameMs = 16;
   private lastFrameAt = 0;
-  private fxLean = false;
+  fxLean = false;
   hudPulse = { ore: 0, shard: 0, store: 0 };
   /**
    * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
@@ -529,6 +533,8 @@ export class Game {
         p.type = type;
       }
     }
+    // Runde 16: Drehkreuze, Glocken und Ketten (world/spezialnaegel.ts)
+    k = this.px.spec.layout(this.pegs, this.pegRows, order, k);
     this.binTop = this.boardTop + 12 + rows * PEG_DY + 4;
     let count = Math.floor(bw / 26);
     if (count % 2 === 0) count--;
@@ -2508,7 +2514,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.rewards.click(x, y)) return true;
-    if (this.weather.click(x, y) || this.stories.click(x, y)) { this.userActed(); return true; }
+    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -2536,6 +2542,7 @@ export class Game {
   /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.village.life.giftHit(x, y)) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
@@ -2620,6 +2627,50 @@ export class Game {
       this.push({ k: 'smoke', x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r, vx: (rnd() - 0.5) * 20, vy: -15 - rnd() * 15, life: 0.8 + rnd() * 0.6, max: 1.4, color: 'rgba(120,110,140,', size: 4 + rnd() * r * 0.3, grav: 0 });
     }
     this.shake = Math.max(this.shake, 2 + power * 2);
+  }
+  /** Runde 16 (nur Optik): Werkzeug-Stufe der Krümel; steigt sie, kommt eine Meldung. */
+  private toolSeen = -1;
+  toolTierNow(): number {
+    const t = toolTier(id => this.s.upgrades[id] || 0);
+    if (this.toolSeen >= 0 && t > this.toolSeen && this.rewards) {
+      const d = TOOL_TIERS[t];
+      this.rewards.toast({ text: `Neues Werkzeug: ${d.name}`, sub: 'Die Schmiede hat für alle Krümel neue Hacken gemacht', color: d.sparks[0], icon: 'feat', life: 4 });
+    }
+    this.toolSeen = t;
+    return t;
+  }
+  /**
+   * Runde 16 (nur Optik): Spitzhacke in der Hand. Die Pose folgt dem Biss (Aufschlag schlagartig, dann langsam ausholen),
+   * beim Aufschlag sprühen Späne/Funken/Glut/Sterne je Stufe. Bild `ktool` ist nach links gezeichnet, Hand bei (12, 12).
+   */
+  private drawTool(ctx: CanvasRenderingContext2D, k: Krumel, tier: number, x: number, dy: number, fh: number, flip: boolean, alpha: number | undefined, front: boolean) {
+    const def = TOOL_TIERS[tier];
+    if (!hasAnim('ktool', def.id)) return;
+    const t = this.time;
+    let hit = false;
+    if (!front) {
+      // erster Aufruf je Bild (hinter dem Körper): neuen Biss erkennen
+      if (k.bite > (k.toolB ?? 0) + 1e-4 || k.toolHit === undefined) k.toolHit = k.bite > (k.toolB ?? 0) ? t : t - 1;
+      hit = k.toolHit === t && k.bite > 0;
+      k.toolB = k.bite;
+    }
+    const frame = swingFrame(t - (k.toolHit ?? t - 1));
+    const dir = flip ? 1 : -1;
+    const big = fh > 18;
+    const hx = x + dir * (big ? 8 : 5), hy = dy + (big ? 5 : 3);
+    if ((frame >= 3) === front) drawSprite(ctx, 'ktool', def.id, 0, hx + dir * 2, hy - 2, { flip, smooth: true, alpha, frame });
+    if (!hit || this.zoom < 1.2 || this.parts.length > FX.cap * 0.5 || rnd() > 0.75) return;
+    // Aufschlag-Effekt an der Spitze
+    const px = hx + dir * 8, py = hy + 3, col = () => def.sparks[Math.floor(rnd() * def.sparks.length)];
+    const n = fxN(def.fx === 'chips' ? 2 : 3);
+    for (let m = 0; m < n; m++) {
+      const sp = 20 + rnd() * 40;
+      if (def.fx === 'chips') this.push({ k: 'dot', x: px, y: py, vx: -dir * sp * 0.6, vy: -20 - rnd() * 20, life: 0.4, max: 0.4, color: col(), size: 1, grav: 140 });
+      else if (def.fx === 'sparks') this.push({ k: 'dot', x: px, y: py, vx: -dir * sp + (rnd() - 0.5) * 20, vy: -30 - rnd() * 30, life: 0.28, max: 0.28, color: col(), size: 1, grav: 160 });
+      else if (def.fx === 'shards') this.push({ k: 'dot', x: px, y: py, vx: (rnd() - 0.5) * 50, vy: -25 - rnd() * 25, life: 0.45, max: 0.45, color: col(), size: 1.5, grav: 120 });
+      else if (def.fx === 'embers') this.push({ k: 'dot', x: px + (rnd() - 0.5) * 3, y: py, vx: (rnd() - 0.5) * 16, vy: -14 - rnd() * 16, life: 0.8, max: 0.8, color: col(), size: 1, grav: -10 });
+      else this.push({ k: 'dot', x: px, y: py, vx: Math.cos(m * 2.1) * sp * 0.7, vy: Math.sin(m * 2.1) * sp * 0.7 - 10, life: 0.6, max: 0.6, color: col(), size: 1, grav: 20 });
+    }
   }
   sparkle(x: number, y: number, n: number) {
     n = fxN(n);
@@ -3063,6 +3114,7 @@ export class Game {
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
+    this.deepVista.renderFront(ctx);
     this.cozy.render(ctx);
     this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
@@ -3073,6 +3125,7 @@ export class Game {
     this.deep.render(ctx, this.time);
 
     const glowDef = GLOW_BY_ID[this.s.look.glow], glow = glowDef && glowDef.rate > 0 ? glowDef : null, gdt = rdt * FX.count;
+    const tool = this.toolTierNow();
     for (const k of this.krumel) {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (k.tpT && k.tpT > 0) continue; // gerade im Portal-Wirbel
@@ -3178,6 +3231,7 @@ export class Game {
       const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
+      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
       if (k.wing && k.wing > 0.05) this.drawWings(ctx, k, dy, fh, (sh?.frameW ?? 16) * ws.scale * ws.sx, t);
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
@@ -3193,6 +3247,8 @@ export class Game {
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (tilted) ctx.restore();
+      // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
+      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
       if (k.weight > 1 && this.zoom >= 2 && k.stare <= 0) {
         // Bündel-Zahl über dem Kopf (nur nah dran, sonst reicht der Ring)
         ctx.font = '6px Tiny5, monospace';
@@ -3292,9 +3348,9 @@ export class Game {
     const W = this.viewW, H = this.viewH;
     const ctx = this.layers.fx ?? main;
     if (ctx !== main) {
-      if (!this.floaters.length && !this.splash && !this.fxDirty) return;
+      if (!this.floaters.length && !this.splash && !this.fxDirty && !this.deepVista.breaking) return;
       ctx.clearRect(0, 0, W, H);
-      this.fxDirty = this.floaters.length > 0 || !!this.splash;
+      this.fxDirty = this.floaters.length > 0 || !!this.splash || this.deepVista.breaking;
       // leere Ebene gar nicht erst zusammensetzen lassen
       ctx.canvas.style.visibility = this.fxDirty ? 'visible' : 'hidden';
     }
@@ -3349,6 +3405,7 @@ export class Game {
     }
     ctx.globalAlpha = 1;
     if (this.splash) this.renderSplash(ctx, W, H, ui);
+    this.deepVista.renderBreak(ctx, W, H, ui);
   }
 
   /** Zonen-Wechsel: das Bild färbt sich kurz in der Farbe der Zone, der Name erscheint Buchstabe für Buchstabe. */
@@ -3848,6 +3905,7 @@ export class Game {
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
     for (const [x, y, r, a] of this.cosmos.lights) light(x, y, r, a);
     for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
+    this.deepVista.darkLights(light);
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
       const [, gy] = this.toScreen(0, GROUND_Y);
@@ -4197,6 +4255,8 @@ export class Game {
   cozy = new Cozy(this);
   /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
   deepDetail = new DeepDetail(this);
+  /** Runde 16: ferne Kulisse der tiefsten Höhlen, Kern-Naht, Kernbruch-Moment (nur Optik). */
+  deepVista = new DeepVista(this);
   /** Runde 13: Krümel-Portale im großen Feld */
   portals = new Portals(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
@@ -4259,6 +4319,7 @@ export class Game {
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     this.art.renderBack(ctx, t);
+    this.px.spec.renderBack(ctx, t);
     // Nägel: beim Treffer ein kurzer Pixel-Blitz in der Farbe der Kugel
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;

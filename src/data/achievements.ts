@@ -174,6 +174,9 @@ export const ACHIEVEMENTS: AchDef[] = [
   // Runde 11: Wunder-Galerie
   ...series('wonder', 'abbau', ['Staunen', 'Wunder-Wanderer', 'Wunder-Kenner', 'Alle Wunder!'], g => `Entdecke ${g} verschiedene Wunder in den Höhlen`, c => wonderKinds(c.s).size, [1, 4, 8, WONDERS.length]),
   ...series('storydeep', 'abbau', ['Tiefe Sagen', 'Sagen der Tiefe'], g => `Erlebe ${g} goldene Höhlen-Geschichten`, c => STORIES.filter(d => d.gold).reduce((a, d) => a + (c.s.stories?.[d.id] || 0), 0), [1, 10], { minTier: 1 }),
+  // Runde 16: Dorffeste und Festgeschenke (zählen über alle Läufe)
+  ...series('fests', 'dorf', ['Festgast', 'Festfreund', 'Festkönig'], g => `Feiere ${g} Dorffeste`, c => c.s.totals.fests || 0, [1, 12, 50]),
+  ...series('festgift', 'dorf', ['Ballonfänger', 'Geschenkejäger'], g => `Fange ${g} Festgeschenke am Ballon`, c => c.s.totals.festGifts || 0, [1, 15]),
   ...series('stardust', 'dorf', ['Sternenfänger', 'Wunschkind', 'Sternenhüter'], g => `Klicke ${g}× auf Sternenstaub im Dorf`, c => c.s.wx?.stars || 0, [1, 15, 60]),
   ...series('relics', 'packs', ['Schatzsucher', 'Museum', 'Alle Schätze'], g => `Finde ${g} verschiedene Fundstücke`, c => count(c.s.relics), [1, 6, RELICS.length], { minTier: 1 }),
 

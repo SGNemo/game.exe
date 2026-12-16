@@ -305,6 +305,9 @@ function chordStab(p: Player, t: number, chord: number[], len: number) {
     case 'organ': // weiche Orgel: Grundton + Oktave, langsamer Einsatz
       chord.forEach(n => { tone(d, t, hz(n), len, 0.032, 'triangle', 0, 0.12); tone(d, t, hz(n + 12), len, 0.012, 'sine', 5, 0.15); });
       break;
+    case 'kalimba': // Runde 16: Daumenklavier/Spieluhr: gezupfte Sinus-Töne mit hellem, unharmonischem Glanz
+      chord.forEach((n, i) => { tone(d, t + i * 0.09, hz(n + 12), 1.0, 0.04, 'sine', 0, 0.004); tone(d, t + i * 0.09, hz(n + 12) * 4.2, 0.18, 0.005, 'sine', 0, 0.002); });
+      break;
     case 'choir': // Chor-Fläche: zwei leicht verstimmte Sinus, sehr langsam
       chord.forEach((n, i) => { tone(d, t + i * 0.08, hz(n), len * 1.1, 0.028, 'sine', -9, 0.6); tone(d, t + i * 0.08, hz(n), len * 1.1, 0.028, 'sine', 9, 0.7); });
       break;
@@ -333,6 +336,7 @@ function leadNote(p: Player, t: number, n: number, len: number, vol = 1) {
   if (p.tr.lead === 'flute') { flute(d, t, f, len, 0.04 * vol); return; }
   if (p.tr.lead === 'bell' || p.tr.pad === 'glass') { tone(d, t, f, 1.4, 0.035 * vol, 'sine', 0, 0.005); tone(d, t, f * 2.01, 0.6, 0.01 * vol, 'sine', 0, 0.005); }
   else if (p.tr.pad === 'keys') tone(d, t, f, len, 0.045 * vol, 'sine', 0, 0.01);
+  else if (p.tr.pad === 'kalimba') tone(d, t, f, 0.9, 0.042 * vol, 'sine', 0, 0.004);
   else if (p.tr.pad === 'pluck') tone(d, t, f, 0.7, 0.05 * vol, 'triangle', 0, 0.005);
   else tone(d, t, f, len, 0.04 * vol, 'sine');
 }
@@ -349,7 +353,8 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
   if (pos === 0) p.fill = bar % 4 === 3 && rnd() < 0.5;
 
   // Flächen / Akkorde
-  if (tr.pad === 'pluck') { if (pos === 0 || pos === 3 || (pos === 6 && section > 0)) chordStab(p, t, chord, eighth * 3); }
+  if (tr.pad === 'kalimba') { if (pos === 0 || (pos === 4 && section > 0)) chordStab(p, t, chord, eighth * 4); }
+  else if (tr.pad === 'pluck') { if (pos === 0 || pos === 3 || (pos === 6 && section > 0)) chordStab(p, t, chord, eighth * 3); }
   else if (tr.pad === 'keys') { if (pos === 0 || (pos === 5 && section !== 0)) chordStab(p, t, chord, eighth * (pos === 0 ? 5 : 3)); }
   else if (pos === 0) chordStab(p, t, chord, eighth * 7.5);
 
@@ -489,4 +494,18 @@ export function skipTrack() {
   const p = players[players.length - 1];
   const bar = Math.floor(p.step / 8);
   p.bars = Math.min(p.bars, bar + 1 + XFADE);
+}
+
+/**
+ * Runde 16, nur zum Messen der Lautstärke (tools/klang-messen.mjs): ein Stück `sec` Sekunden lang
+ * in einen Offline-Kontext spielen, ohne Übergang und ohne Zeitgeber. Danach `startRendering()`.
+ */
+export function renderTrack(a: BaseAudioContext, dest: AudioNode, idx: number, sec: number) {
+  const keepAc = ac, keepBus = bus, keepPlayers = players, keepCur = current;
+  ac = a as AudioContext; bus = dest; players = [];
+  startPlayer(idx, 0.05, 0);
+  const p = players[0];
+  const eighth = 60 / p.tr.bpm / 2;
+  while (p.next < sec) { play(p, p.next, eighth, true); p.next += eighth; p.step++; }
+  ac = keepAc; bus = keepBus; players = keepPlayers; current = keepCur;
 }

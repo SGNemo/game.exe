@@ -14,9 +14,9 @@ import { BEE_EVERY, BEE_R, BEE_REACH, BEE_SPEED, BEE_STINGS, MAX_BEES, MAX_SHROO
 const rnd = Math.random;
 /** Pilz-Sorten (nur Optik, fest per Zelle): Fliegenpilz, Steinpilz, Glückspilz (leuchtet golden). */
 const SHROOM_LOOK = [
-  { cap: '#d8584a', hi: '#f08070', dot: '#fff4e0' },
-  { cap: '#a8703c', hi: '#d09858', dot: '' },
-  { cap: '#f2c04a', hi: '#ffe08a', dot: '#fff8d8' },
+  { cap: '#d8584a', hi: '#f08070', lo: '#94302c', dot: '#fff4e0' },
+  { cap: '#a8703c', hi: '#d09858', lo: '#6a4424', dot: '' },
+  { cap: '#f2c04a', hi: '#ffe08a', lo: '#b8822c', dot: '#fff8d8' },
 ];
 
 export interface Shroom { i: number; t: number; max: number; p: number; sx: number; sy: number; gen: number; look: number }
@@ -150,45 +150,65 @@ export class LifeKinds {
       const q = Math.min(1, 1 - s.t / s.max);
       const L = SHROOM_LOOK[s.look];
       const swell = q > 0.8 ? (q - 0.8) * 5 : 0;
-      const r = 2 + Math.floor(q * 3) + (swell > 0.5 ? 1 : 0); // Hut-Radius 2..5 px
+      // Runde 16: größer und gut sichtbar (Hut-Radius 3..8 px, dicker Stiel)
+      const r = 3 + Math.floor(q * 4) + (swell > 0.5 ? 1 : 0);
       const x = Math.round(ax), y = Math.round(ay);
       const off = (Math.floor(h2(s.i, 3) * 5) - 2) * (s.sy !== 0 ? 1 : 0); // nicht immer genau mittig
+      const OUT = '#2a1626';
       if (s.sy !== 0) {
         // aufrecht (oben) oder hängend (unten): Stiel + Hut
-        const d = -s.sy, stem = 2 + Math.floor(q * 3);
-        const bx = x + off;
-        ctx.fillStyle = '#2a1626';
-        ctx.fillRect(bx - 1, d < 0 ? y - stem : y, 3, stem);
+        const d = -s.sy, stem = 3 + Math.floor(q * 4);
+        const bx = x + off, sy0 = d < 0 ? y - stem : y;
+        ctx.fillStyle = OUT;
+        ctx.fillRect(bx - 2, sy0, 5, stem);
         ctx.fillStyle = '#f0e6d0';
-        ctx.fillRect(bx, d < 0 ? y - stem : y, 1, stem);
+        ctx.fillRect(bx - 1, sy0, 3, stem);
+        ctx.fillStyle = '#c8b89c';
+        ctx.fillRect(bx + 1, sy0, 1, stem);
         const hy = d < 0 ? y - stem - 1 : y + stem;
-        for (let row = 0; row <= Math.ceil(r / 2); row++) {
-          const w = r - row;
+        const rows = Math.ceil(r / 2) + 1;
+        for (let row = 0; row <= rows; row++) {
+          const w = row === rows ? r - row - 1 : r - Math.floor(row * row / rows);
           const yy = d < 0 ? hy - row : hy + row;
-          ctx.fillStyle = '#2a1626';
-          ctx.fillRect(bx - w - 1, yy, 2 * w + 3, 1);
-          ctx.fillStyle = row === Math.ceil(r / 2) || w <= 0 ? L.hi : L.cap;
-          if (w >= 0) ctx.fillRect(bx - w, yy, 2 * w + 1, 1);
+          ctx.fillStyle = OUT;
+          ctx.fillRect(bx - w - 1, yy - (row === rows ? d : 0), 2 * w + 3, row === rows ? 2 : 1);
         }
-        if (L.dot && r >= 2) {
+        for (let row = 0; row < rows; row++) {
+          const w = r - Math.floor(row * row / rows);
+          const yy = d < 0 ? hy - row : hy + row;
+          ctx.fillStyle = row === 0 ? L.lo : row === rows - 1 ? L.hi : L.cap;
+          ctx.fillRect(bx - w, yy, 2 * w + 1, 1);
+          if (row > 0 && w > 1) { ctx.fillStyle = L.hi; ctx.fillRect(bx - w + 1, yy, 1, 1); }
+        }
+        if (L.dot) {
           ctx.fillStyle = L.dot;
-          ctx.fillRect(bx - 1, d < 0 ? hy - 1 : hy + 1, 1, 1);
-          if (r >= 3) ctx.fillRect(bx + 2, hy, 1, 1);
+          const r1 = d < 0 ? hy - 1 : hy + 1, r2 = d < 0 ? hy - 2 : hy + 2;
+          ctx.fillRect(bx - 1, r2, 2, 1);
+          if (r >= 4) { ctx.fillRect(bx - r + 2, r1, 1, 1); ctx.fillRect(bx + r - 2, r1, 1, 1); }
+          if (r >= 6) { ctx.fillRect(bx + 2, r2, 1, 1); ctx.fillRect(bx - 4, r2, 1, 1); }
         }
       } else {
-        // seitlich: Baumpilz (Halbscheibe, die aus der Wand wächst)
+        // seitlich: Baumpilz (zwei Halbscheiben übereinander, die aus der Wand wachsen)
         const dir = s.sx, oy = Math.floor((h2(s.i, 5) - 0.5) * 6);
-        for (let col = 0; col <= r; col++) {
-          const h = Math.max(1, r - col);
-          const xx = x + dir * col;
-          ctx.fillStyle = '#2a1626';
-          ctx.fillRect(xx, y + oy - 1, 1, h + 2);
-          ctx.fillStyle = col === r ? L.hi : L.cap;
-          ctx.fillRect(xx, y + oy, 1, h);
+        for (const [rr, yo] of [[r, 0], [Math.max(2, r - 3), r - 1]] as [number, number][]) {
+          for (let col = 0; col <= rr; col++) {
+            const h = Math.max(1, Math.round((rr - col) * 0.7) + 1);
+            const xx = x + dir * col, top = y + oy + yo - Math.floor(h / 2);
+            ctx.fillStyle = OUT;
+            ctx.fillRect(xx, top - 1, 1, h + 2);
+            ctx.fillStyle = col === rr ? L.hi : L.cap;
+            ctx.fillRect(xx, top, 1, h);
+            ctx.fillStyle = L.lo;
+            if (h > 2) ctx.fillRect(xx, top + h - 1, 1, 1);
+            ctx.fillStyle = L.hi;
+            if (h > 2 && col < rr) ctx.fillRect(xx, top, 1, 1);
+          }
+          ctx.fillStyle = OUT;
+          ctx.fillRect(x + dir * (rr + 1), y + oy + yo - 1, 1, 2);
         }
-        if (L.dot && r >= 3) { ctx.fillStyle = L.dot; ctx.fillRect(x + dir, y + oy, 1, 1); }
+        if (L.dot && r >= 3) { ctx.fillStyle = L.dot; ctx.fillRect(x + dir * 2, y + oy, 1, 1); if (r >= 5) ctx.fillRect(x + dir * 4, y + oy, 1, 1); }
       }
-      if (s.look === 2) g.ambience.lights.push([ax, ay - s.sy * 2, 6 + 6 * q]);
+      if (s.look === 2) g.ambience.lights.push([ax, ay - s.sy * 4, 10 + 8 * q]);
       // reif: sanfter Sporen-Schimmer
       if (swell > 0 && rnd() < 0.1 * swell) this.spores(ax, ay, 1);
     }
@@ -254,18 +274,31 @@ export class LifeKinds {
       if (!g.onScreen(b.x, b.y)) continue;
       const x = Math.round(b.x), y = Math.round(b.y + Math.sin(b.ph * 1.7) * 0.8);
       const wing = Math.floor(b.ph * 1.5) % 2;
-      // Flügel (hell, flattern), Körper gelb mit dunklem Streifen und Umriss
-      ctx.fillStyle = 'rgba(240,248,255,0.9)';
-      ctx.fillRect(x - 2, y - 3 - wing, 2, 1 + wing);
-      ctx.fillRect(x + 1, y - 3 - wing, 2, 1 + wing);
+      // Runde 16: größer (11×7) und mit kleinem warmem Schein, damit man sie in dunklen Höhlen sieht
+      const f = Math.sin(b.ph * 0.7) > 0 ? -1 : 1; // schaut grob in Flugrichtung
       ctx.fillStyle = '#2a1626';
-      ctx.fillRect(x - 3, y - 2, 7, 4);
+      ctx.fillRect(x - 4, y - 7 + wing, 4, 4 - wing);
+      ctx.fillRect(x + 1, y - 7 + wing, 4, 4 - wing);
+      ctx.fillStyle = 'rgba(236,246,255,0.92)';
+      ctx.fillRect(x - 3, y - 6 + wing, 2, 2 - wing);
+      ctx.fillRect(x + 2, y - 6 + wing, 2, 2 - wing);
+      // Körper mit Umriss
+      ctx.fillStyle = '#2a1626';
+      ctx.fillRect(x - 3, y - 3, 7, 1);
+      ctx.fillRect(x - 4, y - 2, 9, 4);
+      ctx.fillRect(x - 3, y + 2, 7, 1);
+      ctx.fillRect(x - f * 5, y - 1, 1, 1); // Stachel hinten
       ctx.fillStyle = '#ffd23a';
-      ctx.fillRect(x - 2, y - 1, 5, 2);
+      ctx.fillRect(x - 3, y - 2, 7, 4);
+      ctx.fillStyle = '#e09a1a';
+      ctx.fillRect(x - 3, y + 1, 7, 1);
       ctx.fillStyle = '#2a1626';
-      ctx.fillRect(x, y - 1, 1, 2);
+      ctx.fillRect(x - f, y - 2, 1, 4);
+      ctx.fillRect(x - f * 3, y - 2, 1, 4);
+      ctx.fillRect(x + f * 2, y - 1, 1, 1); // Auge
       ctx.fillStyle = '#fff2b0';
-      ctx.fillRect(x - 2, y - 1, 1, 1);
+      ctx.fillRect(x + f * 1, y - 2, 1, 1);
+      if (g.zoom > 1.2) g.ambience.lights.push([x, y, 7]);
     }
   }
 

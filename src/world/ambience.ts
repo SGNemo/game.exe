@@ -87,6 +87,13 @@ export function signRows(rows: number, rowDepth: (y: number) => number): [number
 // 3x5-Pixel-Ziffern für die Schilder
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
 
+/** Runde 16: Höhlen mit Kristall-Klingeln, Wasser-Plätschern und hohlem Atem (Stärke 0..1). */
+const CHIME_CAVES: Record<string, number> = {
+  hardstone: 1, eis: 0.9, jade: 0.7, riss: 0.8, stern: 0.9, leere: 0.5, jenseits: 0.8, schatz: 0.6, koralle: 0.5, herz: 0.4,
+};
+const WATER_CAVES: Record<string, number> = { see: 1, koralle: 0.8, stone: 0.45, moos: 0.35, tropf: 0.45 };
+const HOLLOW_CAVES: Record<string, number> = { halle: 1, geist: 0.9, leere: 0.8, jenseits: 0.6, obsidian: 0.4 };
+
 export class Ambience {
   /** aktuelle Farbe der Dunkelheit (weich überblendet) */
   private dark: RGB = [...DARK_BASE];
@@ -144,6 +151,7 @@ export class Ambience {
       music()?.setMusicMood({
         place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
         night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
+        fest: !!g.village?.life.fest,
       });
     }
   }
@@ -172,7 +180,24 @@ export class Ambience {
       drip: under * wet * (0.5 + 0.5 * near),
       hum: under * Math.min(1, 0.25 + deep / 120),
       lava: under * lava,
+      // Runde 16: eigene Klänge je Ort
+      chime: under * (CHIME_CAVES[cave?.id ?? ''] ?? 0) * (0.45 + 0.55 * near),
+      water: under * (WATER_CAVES[cave?.id ?? ''] ?? 0) * (0.4 + 0.6 * near),
+      hollow: under * (HOLLOW_CAVES[cave?.id ?? ''] ?? 0),
+      tick: under * (cave?.id === 'uhr' ? 1 : 0) * (0.4 + 0.6 * near),
+      owl: surf * (1 - this.day) * (w === 'sturm' || w === 'gewitter' || w === 'regen' ? 0 : 1) * (0.6 + 0.4 * near),
+      smith: surf * this.day * this.nearProp('smithy', 260) * (0.4 + 0.6 * near),
+      mill: surf * this.nearProp('windmill', 240) * (0.4 + 0.6 * near),
+      bell: surf * this.day * (g.envProps.some(p => p.kind === 'belltower') ? Math.max(0.35, this.nearProp('belltower', 500)) : 0),
     };
+  }
+
+  /** Runde 16: 1 = Kamera direkt am Gebäude, 0 = weiter weg als `range` oder nicht gebaut. */
+  private nearProp(kind: string, range: number): number {
+    const g = this.g;
+    let best = 0;
+    for (const p of g.envProps) if (p.kind === kind) best = Math.max(best, 1 - Math.hypot(p.x - g.camX, GROUND_Y - g.camY) / range);
+    return Math.max(0, best);
   }
 
   // ---------------- Welt-Details (im Welt-Koordinatensystem gezeichnet) ----------------
@@ -400,6 +425,8 @@ export class Ambience {
     const night = 1 - this.day;
     // Sonnenstrahlen fallen in den Schacht (nachts schwaches Mondlicht)
     this.renderRays(d, t);
+    // Runde 16: Lichter der fernen Kulisse und warmes Licht an der Kern-Naht
+    g.deepVista.light(d);
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.torchSpots()) {
       if (!vis(x, y, 60)) continue;

@@ -27,6 +27,8 @@ export const SHOP_LEVEL: Record<string, number> = {
   multipeg: 13, portalpeg: 15,
   // Runde 10 Plinko-Spaß
   schatzball: 9, sternpeg: 11, kometball: 13, blitzpeg: 14,
+  // Runde 16: Ketten-, Dreh- und Glocken-Nägel
+  kettenpeg: 15, drehpeg: 16, glockpeg: 18,
   // Feld
   oreveins: 2, veins: 4, coinblk: 4, field: 5, goldblk: 6,
   hoehlenkunde: 6, newore: 7, beben: 7, bombblk: 8,
