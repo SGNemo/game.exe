@@ -64,6 +64,7 @@ async function shoot(dir, label) {
     localStorage.setItem('kb-tips', '0');
     localStorage.setItem('kb-gfx', 'sharp');
     localStorage.setItem('kb-cinema', '0');
+    localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false');
   }, [JSON.stringify(save), version]);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.click('[data-a="continue"]', { timeout: 30000 });

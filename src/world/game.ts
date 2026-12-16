@@ -308,6 +308,8 @@ export class Game {
    * werden übersprungen. Spiel-Logik bleibt gleich. Im Browser immer false.
    */
   headless = false;
+  /** Leistung: Fenster nicht aktiv (man schaut woanders hin) = keine Schwebe-Zahlen/-Texte (nur Optik, aus main.ts) */
+  quiet = false;
   bolts: Bolt[] = [];
   lasers: { x: number; y: number; life: number; w0: number; w1: number; h1: number }[] = [];
   shake = 0;
@@ -2894,7 +2896,7 @@ export class Game {
    * Schwebe-Text. Gleiche Texte dicht beieinander werden gebündelt („KRIT! ×4“) statt sich zu stapeln.
    */
   float(x: number, y: number, text: string, color: string, size: number) {
-    if (this.headless) return;
+    if (this.headless || this.quiet) return;
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
@@ -2909,7 +2911,7 @@ export class Game {
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
    */
   floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '') {
-    if (this.headless) return;
+    if (this.headless || this.quiet) return;
     const o = this.nearFloater(x, y, color, undefined, pre + suf);
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
@@ -3544,6 +3546,7 @@ export class Game {
       ctx.stroke();
     }
 
+    const pb = this.partBatch;
     for (const p of this.parts) {
       // Runde 14 (Leistung): Partikel außerhalb des Bildes nicht zeichnen (Explosionen sind bis ~size×20 groß)
       if (!this.inView(p.x, p.y, 40 + p.size * (p.k === 'sprite' ? 24 : 2))) continue;
@@ -3576,15 +3579,17 @@ export class Game {
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.k === 'smoke') {
-        ctx.fillStyle = p.color + (0.35 * (p.life / p.max)).toFixed(3) + ')';
-        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        // Leistung: gleiche Farbe/Deckkraft in einen Pfad (Deckkraft in 5-%-Stufen), gezeichnet nach der Schleife
+        pb.add(p.color + (Math.round(7 * (p.life / p.max)) / 20).toFixed(2) + ')|1', p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        continue;
       } else {
-        ctx.globalAlpha = a;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        pb.add(p.color + '|' + (Math.round(a * 20) / 20), p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        continue;
       }
       ctx.globalAlpha = 1;
     }
+    pb.flush(ctx, st => { const j = st.lastIndexOf('|'); ctx.fillStyle = st.slice(0, j); ctx.globalAlpha = Number(st.slice(j + 1)); });
+    ctx.globalAlpha = 1;
     this.pets.render(ctx);
     this.rewards.render(ctx);
     ctx.restore();
@@ -4087,6 +4092,8 @@ export class Game {
 
   private fieldCache = new FieldCache();
   private trailBatch = new RectBatch();
+  private partBatch = new RectBatch();
+  private pegBatch = new RectBatch();
   private tileSeams = new Seams();
   /** Runde 22 (nur Optik): Blöcke ohne Kachel-Raster (Dinge im Gestein, Material ausgefranst, weicher Schatten). */
   blend = BLOCK_BLEND;
@@ -4376,7 +4383,9 @@ export class Game {
     for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
-    for (const b of this.balls) light(b.x, b.y, 12, 0.6);
+    // Leistung: bei Hunderten Kugeln nur die ersten 160 im Bild als eigenes Licht (das Brett ist dann ohnehin hell)
+    let nb = 0;
+    for (const b of this.balls) { if (!this.inView(b.x, b.y, 12)) continue; if (nb++ > 160) break; light(b.x, b.y, 12, 0.6); }
     for (const [x, y, r, a] of this.px.lights()) light(x, y, r, a);
     for (const [x, y, r, a] of this.deep.lights()) light(x, y, r, a);
     for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));
@@ -4894,29 +4903,28 @@ export class Game {
       } else drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
     }
     ctx.globalCompositeOperation = 'lighter';
+    // Leistung: Treffer-Blitze gleicher Farbe/Deckkraft (5-%-Stufen) als ein Pfad; additiv, also Reihenfolge egal
+    const gb = this.pegBatch, q20 = (v: number) => Math.round(v * 20) / 20;
     for (const p of this.pegs) {
       if (p.lit <= 0 || !this.inView(p.x, p.y, 10)) continue;
       const a = p.lit, X = Math.round(p.x), Y = Math.round(p.y);
       const n = 2 + Math.round((1 - a) * 3), c = p.hue || '#fff6d8';
-      ctx.globalAlpha = a;
-      ctx.fillStyle = a > 0.75 ? '#ffffff' : c;
-      ctx.fillRect(X - 1 - n, Y - 1, 2 + 2 * n, 2);
-      ctx.fillRect(X - 1, Y - 1 - n, 2, 2 + 2 * n);
-      ctx.fillStyle = c;
+      const sa = (a > 0.75 ? '#ffffff' : c) + '|' + q20(a), sc = c + '|' + q20(a);
+      gb.add(sa, X - 1 - n, Y - 1, 2 + 2 * n, 2);
+      gb.add(sa, X - 1, Y - 1 - n, 2, 2 + 2 * n);
       const m = 2 + Math.round((1 - a) * 3);
-      ctx.fillRect(X - 1 - m, Y - 1 - m, 1, 1); ctx.fillRect(X + m, Y - 1 - m, 1, 1);
-      ctx.fillRect(X - 1 - m, Y + m, 1, 1); ctx.fillRect(X + m, Y + m, 1, 1);
+      gb.addShape(sc, [X - 1 - m, Y - 1 - m, 1, 1, X + m, Y - 1 - m, 1, 1, X - 1 - m, Y + m, 1, 1, X + m, Y + m, 1, 1]);
       // Runde 13: kleiner Licht-Ring, der sich vom getroffenen Nagel ausbreitet und verblasst
       if (a < 0.9 && !this.fxLean) {
-        const rr = 3 + (1 - a) * 7;
-        ctx.globalAlpha = 0.45 * a;
-        ctx.fillStyle = c;
+        const rr = 3 + (1 - a) * 7, ring: number[] = [];
         for (let q = 0; q < 12; q++) {
           const an = q * Math.PI / 6;
-          ctx.fillRect(Math.round(p.x + Math.cos(an) * rr), Math.round(p.y + Math.sin(an) * rr), 1, 1);
+          ring.push(Math.round(p.x + Math.cos(an) * rr), Math.round(p.y + Math.sin(an) * rr), 1, 1);
         }
+        gb.addShape(c + '|' + q20(0.45 * a), ring);
       }
     }
+    gb.flush(ctx, st => { const j = st.lastIndexOf('|'); ctx.fillStyle = st.slice(0, j); ctx.globalAlpha = Number(st.slice(j + 1)); });
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     this.art.renderBins(ctx, t);

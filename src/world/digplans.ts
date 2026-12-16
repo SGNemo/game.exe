@@ -4,6 +4,7 @@
 // Zwang), so entstehen sichtbar verschiedene Formen. Die Wegsuche bleibt dieselbe; nur die Ziel-Punkte ändern sich.
 import { BLOCK, type Field } from './field';
 import type { Game, Krumel } from './game';
+import { RectBatch } from './batch';
 
 export type PlanKind = 'tunnel' | 'schacht' | 'treppe' | 'hoehle';
 
@@ -77,6 +78,7 @@ const CHALK: Record<PlanKind, string> = { tunnel: '#f0e2b8', schacht: '#b8e2f0',
 
 export class DigPlans {
   private msgT = -99;
+  private batch = new RectBatch();
   constructor(private g: Game) {}
 
   /** Vor jeder Ziel-Wahl: Vorhaben prüfen und fertige/alte aufgeben. */
@@ -128,25 +130,28 @@ export class DigPlans {
    * die noch fehlen, der nächste Block etwas deutlicher. Nicht im Nebel.
    */
   render(ctx: CanvasRenderingContext2D) {
-    const g = this.g, f = g.field, v = g.view;
+    const g = this.g, f = g.field, v = g.view, b = this.batch;
+    // Leistung (0.10.x): alle Striche gleicher Farbe/Deckkraft in einem Pfad statt 8 fillRect je Block
     for (const k of g.krumel) {
       const p = k.plan;
       if (!p || p.f !== f) continue;
       let first = true;
-      ctx.fillStyle = CHALK[p.kind];
+      const col = CHALK[p.kind];
       for (const i of p.cells) {
         if (!f.isMinable(i)) continue;
         const [x, y] = f.center(i);
         const nxt = first; first = false;
         if (x < v.x0 - BLOCK || x > v.x1 + BLOCK || y < v.y0 - BLOCK || y > v.y1 + BLOCK || g.fogAt(x, y)) continue;
         const L = Math.round(x - BLOCK / 2) + 2, T = Math.round(y - BLOCK / 2) + 2, R = L + BLOCK - 5, B = T + BLOCK - 5;
-        ctx.globalAlpha = nxt ? 0.55 + 0.1 * Math.sin(g.time * 1.5 + i) : 0.3;
-        ctx.fillRect(L, T, 3, 1); ctx.fillRect(L, T, 1, 3);
-        ctx.fillRect(R - 2, T, 3, 1); ctx.fillRect(R, T, 1, 3);
-        ctx.fillRect(L, B, 3, 1); ctx.fillRect(L, B - 2, 1, 3);
-        ctx.fillRect(R - 2, B, 3, 1); ctx.fillRect(R, B - 2, 1, 3);
+        const a = nxt ? Math.round((0.55 + 0.1 * Math.sin(g.time * 1.5 + i)) * 40) / 40 : 0.3;
+        // Ecken als je ein Stück ohne Überlappung (waagerechter Strich + 2 Pixel darunter/darüber)
+        b.addShape(col + '|' + a, [L, T, 3, 1, L, T + 1, 1, 2]);
+        b.addShape(col + '|' + a, [R - 2, T, 3, 1, R, T + 1, 1, 2]);
+        b.addShape(col + '|' + a, [L, B, 3, 1, L, B - 2, 1, 2]);
+        b.addShape(col + '|' + a, [R - 2, B, 3, 1, R, B - 2, 1, 2]);
       }
     }
+    b.flush(ctx, st => { const j = st.indexOf('|'); ctx.fillStyle = st.slice(0, j); ctx.globalAlpha = Number(st.slice(j + 1)); });
     ctx.globalAlpha = 1;
   }
 }

@@ -36,6 +36,9 @@ const LIFT_VIEW_SPEED = 14;
 const LIFT_VIEW_STEP = 3;
 
 export class Expedition {
+  /** Leistung: Zwischenspeicher für den wabernden Nebel über unerforschten Stollen (je Seite) */
+  private fogCv: (HTMLCanvasElement | undefined)[] = [];
+  private fogKey: string[] = [];
   private field: Field | null = null;
   private pulses: Pulse[] = [];
   private scanT = 8;
@@ -428,15 +431,38 @@ export class Expedition {
       // Runde 17: Stollen-Breite je Reihe (die Schlucht verläuft schräg)
       const span = (yy: number): [number, number] => k === 0 ? [0, f.chasmX(0, yy)] : [f.chasmX(1, yy) + CHASM, f.cols];
       if (!w.cs) ctx.fillRect(x0, 0, ww * BLOCK, f.height);
-      else for (let yy = 0; yy < f.rows; yy++) { const [a, b] = span(yy); ctx.fillRect(f.left + a * BLOCK, yy * BLOCK, (b - a) * BLOCK, BLOCK); }
+      else {
+        // Leistung: nur sichtbare Reihen
+        const v = g.view, r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
+        for (let yy = r0; yy <= r1; yy++) { const [a, b] = span(yy); ctx.fillRect(f.left + a * BLOCK, yy * BLOCK, (b - a) * BLOCK, BLOCK); }
+      }
       if (!building && hasAnim('chasm', 'fog')) {
-        // wabernder Pixel-Nebel über dem unerforschten Stollen (nur sichtbare Reihen)
+        // wabernder Pixel-Nebel über dem unerforschten Stollen (nur sichtbare Reihen/Spalten).
+        // Leistung: in eine Leinwand gemalt, neu höchstens 4× je Sekunde (Bilder wechseln nur 2× je Sekunde)
         const v = g.view;
         const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
-        for (let yy = r0; yy <= r1; yy++) {
-          const [a, b] = span(yy);
-          for (let xx = a; xx < b; xx++)
-            drawSprite(ctx, 'chasm', 'fog', t + ((xx - a) * 3 + yy * 5) * 0.37, f.left + xx * BLOCK + BLOCK / 2, yy * BLOCK + BLOCK / 2, { alpha: 0.7 });
+        let ca = f.cols, cb = 0;
+        for (let yy = r0; yy <= r1; yy++) { const [a, b] = span(yy); ca = Math.min(ca, a); cb = Math.max(cb, b); }
+        ca = Math.max(ca, Math.floor((v.x0 - f.left) / BLOCK) - 1); cb = Math.min(cb, Math.ceil((v.x1 - f.left) / BLOCK) + 1);
+        if (cb > ca && r1 >= r0) {
+          const tq = Math.floor(t * 4) / 4;
+          const key = `${k}:${r0}:${r1}:${ca}:${cb}:${tq}:${f.layer}:${f.depth0}`;
+          const fc = this.fogCv[k] ??= document.createElement('canvas');
+          if (this.fogKey[k] !== key) {
+            this.fogKey[k] = key;
+            const Wc = (cb - ca) * BLOCK, Hc = (r1 - r0 + 1) * BLOCK;
+            if (fc.width !== Wc || fc.height !== Hc) { fc.width = Wc; fc.height = Hc; }
+            const x = fc.getContext('2d')!;
+            x.imageSmoothingEnabled = false;
+            x.clearRect(0, 0, Wc, Hc);
+            for (let yy = r0; yy <= r1; yy++) {
+              const [a, b] = span(yy);
+              const xa = Math.max(a, ca), xb = Math.min(b, cb);
+              for (let xx = xa; xx < xb; xx++)
+                drawSprite(x, 'chasm', 'fog', tq + ((xx - a) * 3 + yy * 5) * 0.37, (xx - ca) * BLOCK + BLOCK / 2, (yy - r0) * BLOCK + BLOCK / 2, { alpha: 0.7 });
+            }
+          }
+          ctx.drawImage(fc, f.left + ca * BLOCK, r0 * BLOCK);
         }
       }
       if (!building) {

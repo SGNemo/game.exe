@@ -25,7 +25,7 @@ import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap } from './ui/display';
 import { openKernMenu, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
@@ -92,7 +92,7 @@ function applyOffline(s: GameState, now: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-function settings(refit: () => void, res: AutoRes) {
+function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
@@ -107,6 +107,11 @@ function settings(refit: () => void, res: AutoRes) {
     <p>Grafik</p>
     <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
+    <p>Bildrate (Bilder je Sekunde). Weniger Bilder = weniger Arbeit für den Rechner.</p>
+    <div class="row seg" id="fpscap">${FPS_CAPS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === perf.fps.v ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p id="fpshint">${FPS_CAPS.find(o => o.v === perf.fps.v)!.hint}</p>
+    <p>Wenn das Spiel-Fenster nicht aktiv ist (du schaust woanders hin): keine Schwebe-Zahlen und höchstens ${AWAY_FPS} Bilder je Sekunde</p>
+    <div class="row seg" id="awaysave"><button data-v="1" class="${perf.away.on ? 'on' : ''}">Sparen</button><button data-v="0" class="${perf.away.on ? '' : 'on'}">Normal weiter</button></div>
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
     <div class="row seg" id="fxlvl">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fxhint">${FX_LEVELS.find(o => o.v === FX.level)!.hint}</p>
@@ -162,6 +167,8 @@ function settings(refit: () => void, res: AutoRes) {
   $('uisize0').addEventListener('click', () => setUi(0));
   $('sidew0').addEventListener('click', () => setSw(SIDE_DEF));
   seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
+  seg('fpscap', v => { perf.fps.v = Number(v); setFpsCap(perf.fps.v); $('fpshint').textContent = FPS_CAPS.find(o => o.v === perf.fps.v)!.hint; });
+  seg('awaysave', v => { perf.away.on = v === '1'; setAwaySave(perf.away.on); });
   seg('gfx', v => {
     res.mode = v as Gfx;
     res.level = 0;
@@ -314,6 +321,7 @@ async function start() {
   game.layers.light = document.getElementById('glowlayer') as HTMLCanvasElement | null;
   game.layers.fx = fx;
   const res = new AutoRes(getGfx());
+  const fpsCap = { v: getFpsCap() }, awaySave = { on: getAwaySave() };
   function fit() {
     const w = window.innerWidth, h = window.innerHeight;
     // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
@@ -434,7 +442,7 @@ async function start() {
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
-  $('btn-settings').addEventListener('click', () => settings(fit, res));
+  $('btn-settings').addEventListener('click', () => settings(fit, res, { fps: fpsCap, away: awaySave }));
   $('btn-kern').addEventListener('click', () => openKernMenu(game));
   $('drop').addEventListener('click', () => { game.playerDrop(); });
   window.addEventListener('keydown', e => {
@@ -545,12 +553,20 @@ async function start() {
 
   // Simulation in Schritten von höchstens 1/60 s, aber genau so viel Zeit wie seit dem letzten Bild vergangen ist.
   // So läuft alles auch auf 120/144-Hz-Bildschirmen gleichmäßig (vorher: mal 0, mal 1 Schritt pro Bild = Ruckeln).
-  const STEP = 1 / 60;
+  // Leistung: Schritte bis 1/40 s (vorher 1/60). Bei 60 Bildern/s bleibt es 1 Schritt je Bild; ruckelt es, rechnet das
+  // Spiel weniger Schritte je Bild (sonst macht ein langsames Bild das nächste noch langsamer).
+  const STEP = 1 / 40;
   // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
   const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
   let lastT = performance.now();
   let hudT = 0;
+  // Leistung: Bildrate begrenzen (Standard 60, auch auf 144-Hz-Bildschirmen) und sparen, wenn das Fenster nicht aktiv ist
+  const gate = new FrameGate();
   function frame(t: number) {
+    requestAnimationFrame(frame);
+    const away = awaySave.on && !document.hasFocus();
+    if (!gate.pass(t, away ? Math.min(fpsCap.v || AWAY_FPS, AWAY_FPS) : fpsCap.v)) return;
+    if (away !== game.quiet) { game.quiet = away; if (away) game.floaters.length = 0; }
     let dt = (t - lastT) / 1000;
     lastT = t;
     if (res.sample(dt)) fit();
@@ -566,7 +582,6 @@ async function start() {
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
     hudT += dt;
     if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
-    requestAnimationFrame(frame);
   }
   // Runde 20 (Wunsch der Person): ganz neues Spiel = kleines Intro, der ankommende Krümel wird dein erster Arbeiter
   if (wantsIntro(s, !loaded)) startIntro(game, fit);

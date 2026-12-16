@@ -64,6 +64,7 @@ await page.addInitScript(([sv, ver]) => {
   localStorage.setItem('kb-tips', '0');
   localStorage.setItem('kb-gfx', 'sharp');
   localStorage.setItem('kb-cinema', '0');
+  localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false'); // ohne Bildraten-Bremse messen
 }, [JSON.stringify(save), version]);
 page.on('pageerror', e => console.error('Seitenfehler:', e.message));
 await page.goto(url);
