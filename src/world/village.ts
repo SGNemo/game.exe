@@ -458,6 +458,9 @@ export class Village {
       const dx = v.tx - v.x;
       if (!v.courier && this.life.step(v, dt, Math.abs(dx) < 1)) {
         const ddx = v.tx - v.x;
+        // Runde 16 (Fehler „Emotes beim Fest verbuggt“): im Kreistanz wandert das Ziel jedes Bild ein Stück weiter.
+        // Nah dran rastet der Tänzer ein, sonst springt er jedes Bild zwischen Lauf- und Tanz-Bild hin und her.
+        if (v.js === 'fest' && Math.abs(ddx) < 4) { if (Math.abs(ddx) > 0.05) v.dir = Math.sign(ddx); v.x = v.tx; continue; }
         if (Math.abs(ddx) >= 1) {
           v.dir = Math.sign(ddx);
           const sp = v.v * (this.rushT > 0 ? 1.6 : 1) * (v.carry ? 0.8 : 1) * (v.js === 'fest' || v.js === 'home' ? 2.5 : 1);
@@ -720,7 +723,8 @@ export class Village {
    */
   private drawChat(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
-    const idle = this.villagers.filter(v => v.inside <= 0 && !v.asleep && !v.job && !v.courier && Math.abs(v.tx - v.x) < 1 && v.x > x0 - 10 && v.x < x1 + 10);
+    if (this.life.fest) { this.drawFestChat(ctx, x0, x1); return; }
+    const idle = this.villagers.filter(v => v.inside <= 0 && !v.asleep && !v.job && !v.courier && v.js !== 'fest' && Math.abs(v.tx - v.x) < 1 && v.x > x0 - 10 && v.x < x1 + 10);
     if (idle.length < 2) return;
     idle.sort((a, b) => a.x - b.x);
     for (let i = 0; i + 1 < idle.length; i++) {
@@ -732,6 +736,24 @@ export class Village {
       const who = slot % 2 ? a : b;
       this.drawBubble(ctx, Math.round(who.x), -22 - Math.round(Math.sin(f * Math.PI) * 1), Math.floor(hash01(slot + seed * 13) * 6), Math.min(1, f * 8, (0.7 - f) * 8));
       i++; // ein Bewohner plauscht nur mit einem Nachbarn
+    }
+  }
+
+  /**
+   * Runde 16 (Fehler-Fix): beim Fest kein Plausch (die Tänzer stehen nie still, die Blasen sprangen jedes Bild hin und her).
+   * Stattdessen zeigt ab und zu ein Tänzer eine Freude-Blase (Herz, Note, Stern), fest je Bewohner und Zeitfenster,
+   * die mit ihm mitwandert und mithüpft. Nur Optik, kein Zufall.
+   */
+  private drawFestChat(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const t = this.g.time, ICONS = [0, 1, 3];
+    for (const v of this.villagers) {
+      if (v.js !== 'fest' || v.inside > 0 || v.id === undefined || v.x < x0 - 10 || v.x > x1 + 10) continue;
+      if (Math.abs(v.tx - v.x) >= 1) continue; // läuft noch zum Festplatz
+      const seed = hash01(v.id * 7.31 + 2);
+      const q = t / 3.2 + seed * 9, slot = Math.floor(q), f = q - slot;
+      if (f > 0.75 || hash01(slot * 13.7 + v.id * 3.1) > 0.2) continue;
+      const icon = ICONS[Math.floor(hash01(slot + v.id * 5.3) * ICONS.length) % ICONS.length];
+      this.drawBubble(ctx, Math.round(v.x), -22 - this.life.lift(v) - Math.round(Math.sin(f * Math.PI)), icon, Math.min(1, f * 8, (0.75 - f) * 8));
     }
   }
 
