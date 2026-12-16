@@ -1,4 +1,5 @@
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
+import { toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
 import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
@@ -408,10 +409,7 @@ async function start() {
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
   $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
   $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
-  $('full').addEventListener('click', () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  });
+  $('full').addEventListener('click', () => toggleFullscreen());
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));

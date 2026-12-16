@@ -3,7 +3,7 @@
 //   in %APPDATA%\Krümelbruch erhalten, auch nach Updates).
 // - F11 oder Alt+Enter: Vollbild <-> Fenster. Fenstergröße/-modus wird gemerkt.
 // - Nur eine Instanz gleichzeitig (zwei Fenster würden sich den Spielstand überschreiben).
-const { app, BrowserWindow, protocol, net, shell, Menu, screen } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, Menu, screen, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -11,6 +11,9 @@ const { pathToFileURL } = require('node:url');
 const SCHEME = 'app';
 const HOST = 'kruemel';
 const APP_DIR = path.join(__dirname, 'app');
+
+// Ton sofort erlauben: im Browser braucht Musik erst einen Klick, im Desktop-Spiel startet sie gleich im Hauptmenü.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -64,6 +67,7 @@ if (!app.requestSingleInstanceLock()) {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: false,
+        preload: path.join(__dirname, 'preload.cjs'),
       },
     });
     Menu.setApplicationMenu(null);
@@ -78,6 +82,10 @@ if (!app.requestSingleInstanceLock()) {
 
     for (const ev of ['resize', 'move', 'enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize']) {
       win.on(ev, () => scheduleSave());
+    }
+    // Spiel-Knöpfe „Vollbild“ zeigen immer den echten Zustand (auch nach F11 oder Alt+Enter)
+    for (const ev of ['enter-full-screen', 'leave-full-screen']) {
+      win.on(ev, () => { if (!win.isDestroyed()) win.webContents.send('kb:fullscreen', win.isFullScreen()); });
     }
     win.on('close', writeState);
 
@@ -114,6 +122,10 @@ if (!app.requestSingleInstanceLock()) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(writeState, 400);
   }
+
+  ipcMain.handle('kb:toggle-fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); return win ? win.isFullScreen() : false; });
+  ipcMain.handle('kb:is-fullscreen', () => (win ? win.isFullScreen() : false));
+  ipcMain.handle('kb:quit', () => { if (win) win.close(); });
 
   app.whenReady().then(() => {
     // app://kruemel/<pfad> -> Datei in app/ (Pfad-Ausbruch wird abgewiesen)
