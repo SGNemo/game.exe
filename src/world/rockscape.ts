@@ -16,6 +16,7 @@ import type { Field, Rock } from './field';
 import { BLOCK } from './field';
 import { glowMany } from './glow';
 import { RectBatch } from './batch';
+import { hasSheet } from '../assets';
 
 // ---------------------------------------------------------------- rein: Zufall, Paletten, Motiv-Plan
 
@@ -192,6 +193,33 @@ const mixAbgr = (a: number, b: number, t: number): number => {
   const bl = ((a >>> 16) & 0xff) + ((((b >>> 16) & 0xff) - ((a >>> 16) & 0xff)) * t);
   return (0xff000000 | (Math.round(bl) << 16) | (Math.round(g) << 8) | Math.round(r)) >>> 0;
 };
+
+/** Helligkeits-Leiter (× Grundfarbe): Umriss, dunkel, mittel, hell, Licht. Mittel ≈ Blöcke, etwas fester. */
+const LADDER = [0.4, 0.78, 0.88, 0.97, 1.18];
+/** Fuge zwischen Brocken (weicher als ein Umriss), Tönung durch die Stil-Palette, Saum-Breite zu Blöcken in Pixeln. */
+const CRACK = 0.56, TINT = 0.24, SEAM = 3;
+const VS = 6; // Brocken-Größe in Pixeln (früher 8)
+const vor = (gx: number, gy: number): [number, number, number] => {
+  const cx = Math.floor(gx / VS), cy = Math.floor(gy / VS);
+  let d1 = 1e9, d2 = 1e9, id = 0;
+  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+    const X = cx + ox, Y = cy + oy;
+    const fx = (X + 0.15 + hh2(X, Y, 1) * 0.7) * VS, fy = (Y + 0.15 + hh2(X, Y, 2) * 0.7) * VS * 0.8 + Y * VS * 0.2;
+    const dx = gx - fx, dy = (gy - fy) * 1.35, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < d1) { d2 = d1; d1 = d; id = X * 7919 + Y; } else if (d < d2) d2 = d;
+  }
+  return [d1, d2, id];
+};
+const crackAt = (gx: number, gy: number) => { const [a, b] = vor(gx, gy); return b - a < 0.95; };
+const lum = (r: number, g: number, b: number) => r * 0.3 + g * 0.59 + b * 0.11;
+const cl = (v: number) => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+const rgbAbgr = (r: number, g: number, b: number): number => (0xff000000 | (cl(b) << 16) | (cl(g) << 8) | cl(r)) >>> 0;
+/** '#rrggbb' oder 'rgb(r,g,b)' → [r, g, b]. */
+function parseCol(s: string): [number, number, number] {
+  if (s[0] === '#') { const n = parseInt(s.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  const m = s.match(/[\d.]+/g);
+  return m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : [58, 48, 70];
+}
 
 interface Light { x: number; y: number; rgb: string; r: number; a: number; warm: boolean; ph: number }
 
@@ -671,7 +699,9 @@ function paintMotif(b: Brush, m: Motif, lights: Light[]) {
 
 interface Cache {
   key: string; cv: HTMLCanvasElement | null; W: number; H: number;
-  mask: Uint8Array; stil: FelsStil[]; motifs: Motif[]; lights: Light[];
+  mask: Uint8Array; stil: FelsStil[]; motifs: Motif[]; lights: Light[]; gx0: number; gy0: number;
+  ctx?: CanvasRenderingContext2D; img?: ImageData; px?: Uint32Array; alpha?: Uint8Array;
+  base?: Float32Array; dist?: Uint8Array; sig?: Uint8Array; rocks?: number[];
 }
 
 /** Ist die Felskulisse an? (`?kulisse=0` schaltet sie zum Vergleich ab) */
@@ -690,13 +720,13 @@ export class Rockscape {
   private key(f: Field): string {
     let h = 0, n = 0;
     for (let i = 0; i < f.solid.length; i++) if (this.isRock(f, i)) { h = (Math.imul(h, 31) + i) | 0; n++; }
-    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}`;
+    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}`;
   }
 
   /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). */
   sync(): Cache {
     const f = this.g.field, key = this.key(f);
-    if (this.c && this.c.key === key) return this.c;
+    if (this.c && this.c.key === key) { this.refresh(f, this.c); return this.c; }
     const cols = f.cols, rows = f.rows, N = cols * rows;
     const mask = new Uint8Array(N);
     for (let i = 0; i < N; i++) mask[i] = this.isRock(f, i) ? 1 : 0;
@@ -729,108 +759,189 @@ export class Rockscape {
     }
     const gx0 = f.xc(0), gy0 = this.globalRow(f, 0);
     const motifs = planMotifs(mask, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
-    const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [] };
-    if (typeof document !== 'undefined' && mask.some(v => v)) this.paint(f, c, gx0, gy0);
+    const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0 };
+    if (typeof document !== 'undefined' && mask.some(v => v)) this.paint(f, c);
     this.c = c;
     return c;
   }
 
-  private paint(f: Field, c: Cache, gx0: number, gy0: number) {
-    const { W, H, mask, stil } = c, cols = f.cols, rows = f.rows;
+  /**
+   * Runde 22 (Wunsch der Person: fester Fels blendet schlecht in die Blöcke ein): Grundfarbe je Zelle wie die Blöcke
+   * (Gestein-Bild + Provinz aus `rockVariety`), Stil-Palette nur als leichte Tönung, zwischen den Zellen weich
+   * gemischt. Umriss und runde Kanten nur zur offenen Höhle; zu Blöcken ein weicher Saum ohne Fugen.
+   * Wird ein Nachbar-Block abgebaut, malt `refresh` nur die betroffenen Zellen neu.
+   */
+  private paint(f: Field, c: Cache) {
+    const { W, H, mask, stil } = c, cols = f.cols, rows = f.rows, N = cols * rows;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const img = ctx.createImageData(W, H);
-    const px = new Uint32Array(img.data.buffer);
-    const alpha = new Uint8Array(W * H); // 0 leer, 1 Umriss/Rand, 2 Inneres
-    // Abstand zum nächsten Nicht-Fels in Zellen (Masse: tief im Fels dunkler)
-    const dist = new Uint8Array(cols * rows).fill(4);
-    const q: number[] = [];
-    // Nachbar außerhalb des Feldes: zählt als Fels (Gestein läuft weiter); Rand-Erdreich auch
-    const rockish = (x: number, y: number) => x < 0 || y < 0 || x >= cols || y >= rows || mask[y * cols + x] === 1 || f.edge[y * cols + x] === 1;
-    for (let i = 0; i < cols * rows; i++) if (!mask[i]) { dist[i] = 0; q.push(i); }
+    c.cv = cv; c.ctx = ctx; c.img = img;
+    c.px = new Uint32Array(img.data.buffer);
+    c.alpha = new Uint8Array(W * H); // 0 leer, 1 Umriss/Rand, 2 Inneres
+    // Abstand zum nächsten Nicht-Fels in Zellen (Masse: tief im Fels etwas dunkler)
+    const dist = new Uint8Array(N).fill(4), q: number[] = [];
+    for (let i = 0; i < N; i++) if (!mask[i]) { dist[i] = 0; q.push(i); }
     for (let h = 0; h < q.length; h++) {
       const i = q[h], d = dist[i] + 1, x = i % cols;
       if (d >= 4) continue;
-      for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < cols * rows && dist[j] > d) { dist[j] = d; q.push(j); }
+      for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && dist[j] > d) { dist[j] = d; q.push(j); }
     }
-    const distAt = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows) ? 4 : dist[y * cols + x];
-    // Voronoi-Brocken (globale Pixel, damit es über Feld-Grenzen gleich bleibt)
-    const S = 8;
-    const vor = (gx: number, gy: number): [number, number, number] => {
-      const cx = Math.floor(gx / S), cy = Math.floor(gy / S);
-      let d1 = 1e9, d2 = 1e9, id = 0;
-      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-        const X = cx + ox, Y = cy + oy;
-        const fx = (X + 0.15 + hh2(X, Y, 1) * 0.7) * S, fy = (Y + 0.15 + hh2(X, Y, 2) * 0.7) * S * 0.8 + Y * S * 0.2;
-        const dx = gx - fx, dy = (gy - fy) * 1.35, d = Math.sqrt(dx * dx + dy * dy);
-        if (d < d1) { d2 = d1; d1 = d; id = X * 7919 + Y; } else if (d < d2) d2 = d;
+    c.dist = dist;
+    // Grundfarbe je Zelle (auch Blöcke, damit der Übergang weich wird)
+    const base = new Float32Array(N * 3), rv = this.g.rockVariety;
+    for (let j = 0; j < N; j++) {
+      const x = j % cols, y = (j - x) / cols, rock = this.g.shownRock(j);
+      let [r, gg, bb] = parseCol(rv.baseColor(rock));
+      const t = rv.tintAt(rock, f.xc(x), c.gy0 + y);
+      if (t) { r += (t[0] - r) * t[3]; gg += (t[1] - gg) * t[3]; bb += (t[2] - bb) * t[3]; }
+      if (mask[j]) {
+        // Stil nur als Tönung: Farbton der Palette, Helligkeit der Blöcke
+        const [pr, pg, pb] = parseCol(FELS_PAL[stil[j]][3]);
+        const l0 = lum(r, gg, bb), l1 = Math.max(1, lum(pr, pg, pb)), k = l0 / l1;
+        r += (pr * k - r) * TINT; gg += (pg * k - gg) * TINT; bb += (pb * k - bb) * TINT;
       }
-      return [d1, d2, id];
-    };
-    const crackAt = (gx: number, gy: number) => { const [a, b] = vor(gx, gy); return b - a < 1.05; };
-    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      const i = cy * cols + cx;
-      if (!mask[i]) continue;
-      const P = PAL_ABGR[stil[i]];
-      const oU = !rockish(cx, cy - 1), oD = !rockish(cx, cy + 1), oL = !rockish(cx - 1, cy), oR = !rockish(cx + 1, cy);
-      const oUL = !rockish(cx - 1, cy - 1), oUR = !rockish(cx + 1, cy - 1), oDL = !rockish(cx - 1, cy + 1), oDR = !rockish(cx + 1, cy + 1);
-      for (let ly = 0; ly < BLOCK; ly++) for (let lx = 0; lx < BLOCK; lx++) {
-        const X = cx * BLOCK + lx, Y = cy * BLOCK + ly, k = Y * W + X;
-        const gx = (gx0 + cx) * BLOCK + lx, gy = (gy0 + cy) * BLOCK + ly;
-        // Abstand zur offenen Kante in Pixeln (Ecken rund)
-        let e = 99;
-        if (oU) e = Math.min(e, ly);
-        if (oD) e = Math.min(e, BLOCK - 1 - ly);
-        if (oL) e = Math.min(e, lx);
-        if (oR) e = Math.min(e, BLOCK - 1 - lx);
-        const R = 6;
-        const corner = (ax: number, ay: number) => { const dx = Math.max(0, R - ax), dy = Math.max(0, R - ay); return dx > 0 && dy > 0 ? R - Math.sqrt(dx * dx + dy * dy) : 99; };
-        if (oU && oL) e = Math.min(e, corner(lx, ly)); else if (oUL && !oU && !oL) e = Math.min(e, corner(lx, ly) + 2);
-        if (oU && oR) e = Math.min(e, corner(BLOCK - 1 - lx, ly)); else if (oUR && !oU && !oR) e = Math.min(e, corner(BLOCK - 1 - lx, ly) + 2);
-        if (oD && oL) e = Math.min(e, corner(lx, BLOCK - 1 - ly)); else if (oDL && !oD && !oL) e = Math.min(e, corner(lx, BLOCK - 1 - ly) + 2);
-        if (oD && oR) e = Math.min(e, corner(BLOCK - 1 - lx, BLOCK - 1 - ly)); else if (oDR && !oD && !oR) e = Math.min(e, corner(BLOCK - 1 - lx, BLOCK - 1 - ly) + 2);
-        // ausgebrochen: wellig, je Pixel fest
-        const chip = vnoise(gx / 3.2, gy / 3.2, 41) * 2.2;
-        if (e < chip - 0.6) continue;
-        // Grundton aus Brocken + Rauschen
-        const [d1, d2, id] = vor(gx, gy);
-        const n = vnoise(gx / 5, gy / 4, 7) * 0.55 + vnoise(gx / 2, gy / 2, 9) * 0.25 + hh2(id, 3) * 0.45;
-        let tone = n < 0.42 ? 1 : n < 0.75 ? 2 : 3;
-        const crack = d2 - d1 < 1.05;
-        if (crack) tone = 0;
-        else if (crackAt(gx, gy - 1)) tone = Math.min(4, tone + 1); // Licht an der Oberkante jedes Brockens
-        else if (crackAt(gx, gy + 1) || crackAt(gx + 1, gy)) tone = Math.max(1, tone - 1);
-        // Masse: innen dunkler (zwischen den Zellen weich)
-        const dd = Math.min(distAt(cx, cy), 3);
-        let col = P[tone];
-        const shade = dd >= 3 ? 0.42 : dd === 2 ? 0.24 : 0;
-        if (shade) col = mixAbgr(col, P[0], shade * (0.75 + vnoise(gx / 9, gy / 9, 3) * 0.5));
-        // Rand: Umriss dunkel, Lichtkante oben, Schatten unten
-        if (e < chip + 0.6) { col = P[0]; alpha[k] = 1; }
-        else if (e < chip + 1.8) {
-          alpha[k] = 1;
-          const top = oU && ly - chip < 3, bot = oD && BLOCK - 1 - ly - chip < 3;
-          col = top ? P[4] : bot ? P[1] : (oL && lx - chip < 3) ? P[3] : P[1];
-        } else alpha[k] = 2;
-        // Flechten / Kristallsplitter / Glutritzen als Akzent (ruhig, fest)
-        if (alpha[k] === 2 && !crack) {
-          const a = vnoise(gx / 7, gy / 7, 23);
-          if (a > 0.78 && hh2(gx, gy, 5) < 0.35) col = mixAbgr(col, P[5], 0.55);
-        }
-        px[k] = col;
-      }
+      base[j * 3] = r; base[j * 3 + 1] = gg; base[j * 3 + 2] = bb;
     }
-    // Motive
+    c.base = base;
+    c.sig = new Uint8Array(N);
+    c.rocks = [];
+    for (let i = 0; i < N; i++) if (mask[i]) { c.rocks.push(i); c.sig[i] = this.sigOf(f, c, i); this.paintCell(f, c, i); }
     const lights: Light[] = [];
-    for (const m of c.motifs) {
-      const pal = PAL_ABGR[m.stil];
-      paintMotif(new Brush(px, alpha, W, H, m.x * BLOCK, m.y * BLOCK, pal), m, lights);
-    }
+    for (const m of c.motifs) this.paintMotifInto(c, m, lights);
     ctx.putImageData(img, 0, 0);
-    c.cv = cv;
     c.lights = lights;
+  }
+
+  /** Offene Nachbarn einer Fels-Zelle als Bits (8 Richtungen). Ändert sich das, wird die Zelle neu gemalt. */
+  private sigOf(f: Field, c: Cache, i: number): number {
+    const cols = f.cols, x = i % cols, y = (i - x) / cols;
+    let s = 0, b = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      if (this.cls(f, c, x + dx, y + dy) === 1) s |= 1 << b;
+      b++;
+    }
+    return s;
+  }
+
+  /** 0 = Fels (auch außerhalb/Erdreich-Rand), 1 = offen (Höhle, Schlucht), 2 = abbaubarer Block. */
+  private cls(f: Field, c: Cache, x: number, y: number): number {
+    if (x < 0 || y < 0 || x >= f.cols || y >= f.rows) return 0;
+    const j = y * f.cols + x;
+    if (c.mask[j] || f.edge[j]) return 0;
+    return f.isOpen(j) || f.isChasm(j) ? 1 : 2;
+  }
+
+  private paintMotifInto(c: Cache, m: Motif, lights: Light[]) {
+    const cols = c.W / BLOCK, cx = Math.min(cols - 1, m.x + (m.w >> 1)), cy = m.y + (m.h >> 1), j = (cy * cols + cx) * 3, B = c.base!;
+    const r = B[j], g = B[j + 1], b = B[j + 2];
+    const pal = LADDER.map(k => rgbAbgr(r * k, g * k, b * k));
+    pal.push(PAL_ABGR[m.stil][5]);
+    paintMotif(new Brush(c.px!, c.alpha!, c.W, c.H, m.x * BLOCK, m.y * BLOCK, pal), m, lights);
+  }
+
+  /** Eine Fels-Zelle in die Puffer malen. */
+  private paintCell(f: Field, c: Cache, i: number) {
+    const { W, stil } = c, px = c.px!, alpha = c.alpha!, base = c.base!, dist = c.dist!, cols = f.cols, rows = f.rows;
+    const cx = i % cols, cy = (i - cx) / cols, gx0 = c.gx0, gy0 = c.gy0;
+    const P = PAL_ABGR[stil[i]];
+    const n = (dx: number, dy: number) => this.cls(f, c, cx + dx, cy + dy);
+    const nU = n(0, -1), nD = n(0, 1), nL = n(-1, 0), nR = n(1, 0), nUL = n(-1, -1), nUR = n(1, -1), nDL = n(-1, 1), nDR = n(1, 1);
+    const oU = nU === 1, oD = nD === 1, oL = nL === 1, oR = nR === 1;
+    const bU = nU === 2, bD = nD === 2, bL = nL === 2, bR = nR === 2;
+    const distAt = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows) ? 4 : dist[y * cols + x];
+    const bAt = (x: number, y: number, k: number) => base[(Math.min(rows - 1, Math.max(0, y)) * cols + Math.min(cols - 1, Math.max(0, x))) * 3 + k];
+    const R = 6;
+    const corner = (ax: number, ay: number) => { const dx = Math.max(0, R - ax), dy = Math.max(0, R - ay); return dx > 0 && dy > 0 ? R - Math.sqrt(dx * dx + dy * dy) : 99; };
+    for (let ly = 0; ly < BLOCK; ly++) for (let lx = 0; lx < BLOCK; lx++) {
+      const X = cx * BLOCK + lx, Y = cy * BLOCK + ly, k = Y * W + X;
+      const gx = (gx0 + cx) * BLOCK + lx, gy = (gy0 + cy) * BLOCK + ly;
+      // Abstand zur offenen Höhle in Pixeln (Ecken rund)
+      let e = 99;
+      if (oU) e = Math.min(e, ly);
+      if (oD) e = Math.min(e, BLOCK - 1 - ly);
+      if (oL) e = Math.min(e, lx);
+      if (oR) e = Math.min(e, BLOCK - 1 - lx);
+      if (oU && oL) e = Math.min(e, corner(lx, ly)); else if (nUL === 1 && !nU && !nL) e = Math.min(e, corner(lx, ly) + 2);
+      if (oU && oR) e = Math.min(e, corner(BLOCK - 1 - lx, ly)); else if (nUR === 1 && !nU && !nR) e = Math.min(e, corner(BLOCK - 1 - lx, ly) + 2);
+      if (oD && oL) e = Math.min(e, corner(lx, BLOCK - 1 - ly)); else if (nDL === 1 && !nD && !nL) e = Math.min(e, corner(lx, BLOCK - 1 - ly) + 2);
+      if (oD && oR) e = Math.min(e, corner(BLOCK - 1 - lx, BLOCK - 1 - ly)); else if (nDR === 1 && !nD && !nR) e = Math.min(e, corner(BLOCK - 1 - lx, BLOCK - 1 - ly) + 2);
+      // Abstand zum Nachbar-Block (Saum)
+      let eb = 99;
+      if (bU) eb = Math.min(eb, ly);
+      if (bD) eb = Math.min(eb, BLOCK - 1 - ly);
+      if (bL) eb = Math.min(eb, lx);
+      if (bR) eb = Math.min(eb, BLOCK - 1 - lx);
+      if (nUL === 2 && !nU && !nL) eb = Math.min(eb, Math.max(lx, ly));
+      if (nUR === 2 && !nU && !nR) eb = Math.min(eb, Math.max(BLOCK - 1 - lx, ly));
+      if (nDL === 2 && !nD && !nL) eb = Math.min(eb, Math.max(lx, BLOCK - 1 - ly));
+      if (nDR === 2 && !nD && !nR) eb = Math.min(eb, Math.max(BLOCK - 1 - lx, BLOCK - 1 - ly));
+      const chip = vnoise(gx / 3.2, gy / 3.2, 41) * 2.2;
+      if (e < chip - 0.6) { alpha[k] = 0; px[k] = 0; continue; }
+      // Grundfarbe: weich zwischen den Zellmitten gemischt
+      const fx = (X + 0.5) / BLOCK - 0.5, fy = (Y + 0.5) / BLOCK - 0.5;
+      const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      const rgb = [0, 0, 0];
+      for (let ch = 0; ch < 3; ch++) {
+        const a = bAt(x0, y0, ch), b = bAt(x0 + 1, y0, ch), cc = bAt(x0, y0 + 1, ch), d = bAt(x0 + 1, y0 + 1, ch);
+        rgb[ch] = (a + (b - a) * tx) * (1 - ty) + (cc + (d - cc) * tx) * ty;
+      }
+      // Brocken (kleiner als früher) + Rauschen
+      const [d1, d2, id] = vor(gx, gy);
+      const nz = vnoise(gx / 5, gy / 4, 7) * 0.55 + vnoise(gx / 2, gy / 2, 9) * 0.25 + hh2(id, 3) * 0.45;
+      let fac = nz < 0.42 ? LADDER[1] : nz < 0.75 ? LADDER[2] : LADDER[3];
+      const crack = d2 - d1 < 0.95;
+      if (crack) fac = CRACK;
+      else if (crackAt(gx, gy - 1)) fac += 0.1; // Licht an der Oberkante jedes Brockens
+      else if (crackAt(gx, gy + 1) || crackAt(gx + 1, gy)) fac -= 0.07;
+      // Masse: innen etwas dunkler
+      const dd = Math.min(distAt(cx, cy), 3);
+      const shade = dd >= 3 ? 0.2 : dd === 2 ? 0.1 : 0;
+      if (shade) fac *= 1 - shade * (0.75 + vnoise(gx / 9, gy / 9, 3) * 0.5);
+      // Saum zum Block: Muster läuft aus, Helligkeit wie der Block
+      if (eb < SEAM) fac += (LADDER[3] - fac) * (1 - eb / SEAM) * 0.85;
+      let a2 = 2;
+      // Rand zur Höhle: Umriss, Lichtkante oben, Schatten unten
+      if (e < chip + 0.6) { fac = LADDER[0]; a2 = 1; }
+      else if (e < chip + 1.8) {
+        a2 = 1;
+        const top = oU && ly - chip < 3, bot = oD && BLOCK - 1 - ly - chip < 3;
+        fac = top ? LADDER[4] : bot ? LADDER[1] : (oL && lx - chip < 3) ? LADDER[3] : LADDER[1];
+      }
+      let col = rgbAbgr(rgb[0] * fac, rgb[1] * fac, rgb[2] * fac);
+      // Flechten / Kristallsplitter / Glutritzen als Akzent (ruhig, fest, nicht im Saum)
+      if (a2 === 2 && !crack && eb >= SEAM) {
+        const ac = vnoise(gx / 7, gy / 7, 23);
+        if (ac > 0.8 && hh2(gx, gy, 5) < 0.3) col = mixAbgr(col, P[5], 0.4);
+      }
+      alpha[k] = a2;
+      px[k] = col;
+    }
+  }
+
+  /** Nachbar-Blöcke abgebaut/neu? Nur die betroffenen Zellen (und ihre Motive) neu malen. */
+  private refresh(f: Field, c: Cache) {
+    if (!c.cv || !c.rocks || !c.sig) return;
+    let dirty: number[] | null = null;
+    for (const i of c.rocks) {
+      const s = this.sigOf(f, c, i);
+      if (s !== c.sig[i]) { c.sig[i] = s; (dirty ??= []).push(i); }
+    }
+    if (!dirty) return;
+    const cols = f.cols, set = new Set(dirty), ms: Motif[] = [];
+    for (const m of c.motifs) {
+      let hit = false;
+      for (const i of dirty) { const x = i % cols, y = (i - x) / cols; if (x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h) { hit = true; break; } }
+      if (!hit) continue;
+      ms.push(m);
+      for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) if (c.mask[y * cols + x]) set.add(y * cols + x);
+    }
+    for (const i of set) this.paintCell(f, c, i);
+    for (const m of ms) this.paintMotifInto(c, m, []);
+    for (const i of set) { const x = i % cols, y = (i - x) / cols; c.ctx!.putImageData(c.img!, 0, 0, x * BLOCK, y * BLOCK, BLOCK, BLOCK); }
   }
 
   /** Den Fels des sichtbaren Teils zeichnen (statt der alten Kacheln). */
