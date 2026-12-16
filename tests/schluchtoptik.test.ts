@@ -28,6 +28,21 @@ describe('Schlucht-Optik (Runde 22)', () => {
     for (let y = 1; y < rows * B; y++) expect(Math.abs(chasmCenter(cx, rows, B, y) - chasmCenter(cx, rows, B, y - 1))).toBeLessThan(2);
   });
 
+  it('neben offener Höhle bleibt nur ein schmaler Felsrand, der Abgrund bleibt ganz', () => {
+    const o = paintChasm(cx, rows, B, 5, (x, y) => x === cx(y) + 2 && y >= 10 && y < 20);
+    let clear = 0;
+    for (let y = 12 * B; y < 18 * B; y++) {
+      const c0 = cx(Math.floor(y / B)), right = (c0 + 2 - o.x0) * B - 1;
+      if (o.data[(y * o.w + right) * 4 + 3] === 0) clear++; // äußerster Pixel zur Höhle meist durchsichtig
+      let dark = 0;
+      for (let x = 0; x < o.w; x++) { const q = (y * o.w + x) * 4; if (o.data[q + 3] && o.data[q] + o.data[q + 1] + o.data[q + 2] < 60) dark++; }
+      expect(dark).toBeGreaterThan(0);
+    }
+    expect(clear).toBeGreaterThan(6 * B * 0.5);
+    // weiter weg von der Höhle (linke Seite, andere Reihen) unverändert
+    for (let y = 0; y < 8 * B; y++) for (let x = 0; x < o.w; x++) expect(o.data[(y * o.w + x) * 4 + 3]).toBe(a.data[(y * a.w + x) * 4 + 3]);
+  });
+
   it('gleiche Saat = gleiches Bild', () => {
     expect(paintChasm(cx, rows, B, 5).data).toEqual(a.data);
   });
