@@ -44,6 +44,7 @@ import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
 import { RockVariety } from './rockvariety';
 import { FieldCache } from './fieldcache';
+import { Fog } from './fog';
 import { RectBatch } from './batch';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
@@ -487,6 +488,17 @@ export class Game {
   dirty() { this.exposedCache = null; this.aliveCache = null; this.shadeVer++; }
   private shadeVer = 0;
   private rockShade = new RockShade();
+  /** Runde 18: Fog of War im Untergrund (nur Optik, siehe fog.ts) */
+  fog = new Fog();
+  /** Liegt der Welt-Punkt (x, y) im dichten Nebel? (Feld und Gestein daneben, nur mit Grafik) */
+  fogAt(x: number, y: number): boolean {
+    const f = this.field;
+    if (!this.fog.on || y < 0 || y >= f.height) return false;
+    const r = Math.floor(y / BLOCK), c = Math.floor((x - f.left) / BLOCK);
+    if (c < 0 || c >= f.cols) return r >= 3; // neben dem Feld: nur ganz oben bekannt
+    return this.fog.hidden(r * f.cols + c);
+  }
+  private fogT = -1;
   /** Spalten eines Feldes: Hauptfeld plus Seitenstollen (bei einem bestehenden Feld dessen Stollen, sonst aus den Upgrades). */
   private fieldCols(f?: Field) {
     const w = f ? f.wing.wl + f.wing.wr : 2 * this.expedition.wingFor(this.st.fieldCols);
@@ -3186,6 +3198,7 @@ export class Game {
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
     this.cozy.render(ctx);
+    this.renderFog(ctx);
     this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
@@ -3544,14 +3557,6 @@ export class Game {
       ctx.fillStyle = earth ?? '#1a1226';
       for (let i = 0; i < f.edge.length; i++) if (f.edge[i]) ctx.fillRect(f.left + f.x(i) * BLOCK, f.y(i) * BLOCK, BLOCK, BLOCK);
     }
-    // Tiefen-Markierungen
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.font = '8px Silkscreen, monospace';
-    for (let r = 0; r < f.rows; r += 5) {
-      ctx.fillStyle = '#a08ac8';
-      ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
-    }
     const nCrack = sheets.block_crack?.animations.crack?.frames.length ?? 3;
     const nGigaCrack = hasSheet('block_giga_crack') ? sheets.block_giga_crack.animations.crack?.frames.length ?? 3 : nCrack;
     const crackOf = (fr: number, n: number) => (fr < 0.85 ? Math.min(n - 1, Math.floor(((0.85 - fr) / 0.85) * n)) : -1);
@@ -3572,9 +3577,18 @@ export class Game {
     seams.begin(f.cols * f.rows);
     seams.soft = this.tileSeams.soft = this.rockVariety.on;
     const odist = this.rockShade.get(f, this.shadeVer, t);
+    // Runde 18: Fog of War – was noch im Dunkeln liegt, leuchtet auch nicht durch
+    {
+      const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
+      this.fogT = t;
+      fog.update({ cols: f.cols, rows: f.rows, isOpen: i => !f.isAlive(i) && !f.solid[i], canSee: i => { const sd = f.sideOf(i); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; }, extra: this.portals.active ? this.portals.cells : undefined },
+        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt);
+    }
+    const fogged = (i: number) => this.fog.hidden(i);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
     const selfGlow = (i: number, x: number, y: number, key: string, hh: number, dens: number, size: number) => {
       const og = ORE_GLOW[key];
+      if (fogged(i)) return;
       if (!og || hh % og[2] !== 0 || (thin > 1 && (hh >>> 3) % thin !== 0)) return;
       const rich = dens === 2 ? 1 : dens === 1 ? 0.7 : 0.45;
       const ex = f.exposed[i] ? 1 : 0.6;
@@ -3627,7 +3641,7 @@ export class Game {
             const kind = FLORA[(hh >>> 9) % FLORA.length];
             drawSprite(ctx, 'flora', kind, t, x + ((hh >>> 3) % 5) - 2, y - BLOCK, { flip: (hh & 2) > 0 });
           }
-          this.specialFx(ctx, i, sp, hidden, x, y, glows);
+          if (!fogged(i)) this.specialFx(ctx, i, sp, hidden, x, y, glows);
           continue;
         }
         if ((kk & 3) !== 3) {
@@ -3772,7 +3786,7 @@ export class Game {
         ctx.fillStyle = 'rgba(10,6,20,0.3)';
         ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
       }
-      this.specialFx(ctx, i, sp, hidden, x, y, glows);
+      if (!fogged(i)) this.specialFx(ctx, i, sp, hidden, x, y, glows);
     }
     seams.draw(ctx, f.cols, f.rows, f.left, BLOCK);
     this.build.render(ctx);
@@ -3793,6 +3807,22 @@ export class Game {
       ctx.fillRect(f.left, yy - 1, f.width, 2);
     }
     this.renderTorches(ctx);
+  }
+
+  /** Runde 18: Fog of War über Feld und Gestein daneben, danach was man trotzdem wissen soll (Tiefen, unerforschte Stollen). */
+  private renderFog(ctx: CanvasRenderingContext2D) {
+    const f = this.field, v = this.view;
+    if (v.y1 >= 0 && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
+    // Tiefen-Markierungen
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = '8px Silkscreen, monospace';
+    for (let r = 0; r < f.rows; r += 5) {
+      ctx.fillStyle = '#a08ac8';
+      ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
+    }
+    this.expedition.renderUnexplored(ctx);
+    this.build.renderMarks(ctx);
   }
 
   /** Leuchten und Funkeln der Sonderblöcke (Schatz, Laser, Bombe, Gold), jedes Bild. */
@@ -3997,7 +4027,7 @@ export class Game {
     // leuchtende Blöcke und Höhlen-Deko (Kristalle, Pilze, Lava) scheinen durch die Dunkelheit
     const ol = this.oreLights;
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
-    for (const [x, y, r] of this.scenery.lights) light(x, y, r * 2.4, 0.6);
+    for (const [x, y, r] of this.scenery.lights) if (!this.fogAt(x, y)) light(x, y, r * 2.4, 0.6);
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.expedition.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);

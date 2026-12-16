@@ -397,13 +397,19 @@ export class Expedition {
     this.plus.render(ctx);
   }
 
-  private renderWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
+  /** Runde 18: Nebel und Name über unerforschten Stollen, nach dem Fog of War gezeichnet (liegt darüber). */
+  renderUnexplored(ctx: CanvasRenderingContext2D) {
+    const f = this.g.field;
+    if (!f.wing.wl && !f.wing.wr) return;
+    for (const k of [0, 1] as const) if ((k === 0 ? f.wing.wl : f.wing.wr) && !f.wing.open[k]) this.renderUnexploredWing(ctx, k);
+  }
+
+  private renderUnexploredWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
     const g = this.g, f = g.field, w = f.wing, t = g.time;
     const x0 = k === 0 ? f.left : f.left + (f.cols - w.wr + 2) * BLOCK;
     const ww = (k === 0 ? w.wl : w.wr) - 2;
     ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    this.renderAreal(ctx, k);
-    if (!w.open[k]) {
+    {
       // unerforscht: Nebel über dem Stollen
       const building = w.bRow[k] >= 0;
       ctx.fillStyle = building ? 'rgba(10,6,20,0.3)' : 'rgba(10,6,20,0.55)';
@@ -428,6 +434,12 @@ export class Expedition {
         ctx.fillText('?', x0 + ww * BLOCK / 2, BLOCK * 2.5 + Math.sin(t * 2 + k) * 2);
       }
     }
+  }
+
+  private renderWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
+    const g = this.g, f = g.field, w = f.wing, t = g.time;
+    ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    this.renderAreal(ctx, k);
     // Brücke im Bau: Gerüst + Fortschritt
     if (w.bRow[k] >= 0 && !w.open[k]) {
       const [bx, by] = this.bridgePos(k, w.bRow[k]);

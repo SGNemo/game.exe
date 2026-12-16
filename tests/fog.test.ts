@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { FOG_ALPHA, FOG_CAP, fogDistance } from '../src/world/fog';
+
+// Feld aus Text: '.' offen, '#' Block, 'x' gesperrt (Seitenstollen ohne Brücke)
+function grid(rows: string[]) {
+  const cols = rows[0].length, cells = rows.join('');
+  return { cols, rows: rows.length, isOpen: (i: number) => cells[i] === '.', canSee: (i: number) => cells[i] !== 'x' };
+}
+
+describe('Fog of War', () => {
+  it('Gang von oben ist aufgedeckt, 1-2 Blöcke daneben sichtbar, dann dunkel', () => {
+    const g = grid([
+      '###.######',
+      '###.######',
+      '###.######',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+    ]);
+    const d = fogDistance(g);
+    expect(d[1 * 10 + 3]).toBe(0);
+    expect(d[1 * 10 + 4]).toBe(1);
+    expect(d[1 * 10 + 5]).toBe(2);
+    expect(d[9 * 10 + 3]).toBe(FOG_CAP);
+    expect(FOG_ALPHA[1]).toBe(0);
+    expect(FOG_ALPHA[2]).toBeLessThan(0.2);
+    expect(FOG_ALPHA[FOG_CAP]).toBeGreaterThan(0.9);
+  });
+
+  it('Oberkante gilt als bekannt', () => {
+    const d = fogDistance(grid(['#####', '#####', '#####']));
+    expect([...d.slice(0, 5)]).toEqual([1, 1, 1, 1, 1]);
+    expect(d[5]).toBe(2);
+  });
+
+  it('verborgene Höhle bleibt dunkel, bis ein Gang sie anschneidet', () => {
+    const rows = [
+      '#.########',
+      '#.########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '######...#',
+      '######...#',
+    ];
+    const before = fogDistance(grid(rows));
+    expect(before[6 * 10 + 7]).toBeGreaterThanOrEqual(4);
+    rows[2] = '#.........'; rows[3] = '#########.'; rows[4] = '#########.'; rows[5] = '#########.'; rows[6] = '######....';
+    const after = fogDistance(grid(rows));
+    expect(after[6 * 10 + 7]).toBe(0);
+  });
+
+  it('gesperrte Seitenstollen werden nicht aufgedeckt', () => {
+    // offene Kammer im Stollen (Spalte 0) wird nicht über den Gang aufgedeckt, man sieht nur hinüber
+    const g = { cols: 5, rows: 5, isOpen: (i: number) => i % 5 === 2 || (i % 5 === 0 && i >= 15), canSee: (i: number) => i % 5 > 1 };
+    const d = fogDistance(g);
+    expect(d[2]).toBe(0);
+    expect(d[15]).toBe(2);
+    expect(d[20]).toBe(2);
+  });
+});
+
+describe('Fog of War mit Portal', () => {
+  it('Portal-Ring deckt seine Höhle auf', () => {
+    const g = { ...grid(['#.###', '#.###', '#####', '#####', '#####', '#####', '###..']), extra: [6 * 5 + 3] };
+    const d = fogDistance(g);
+    expect(d[6 * 5 + 4]).toBe(0);
+  });
+});

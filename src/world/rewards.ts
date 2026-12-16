@@ -438,6 +438,7 @@ export class Rewards {
       if (a !== i) continue;
       const sp = f.special[i], vein = f.vein[i];
       if (!sp && !vein) continue;
+      if (g.fog.hidden(i)) continue; // Runde 18: im Nebel verrät nichts den Inhalt
       const [x, y] = f.center(i);
       if (!g.inView(x, y, 16)) continue;
       if (++n > 220) break;
@@ -467,7 +468,7 @@ export class Rewards {
     }
     // versteckte Schätze schimmern ab und zu durchs Gestein
     for (let i = 0; i < f.special.length; i++) {
-      if (f.special[i] !== 'treasure' || f.exposed[i] || !f.isAlive(i)) continue;
+      if (f.special[i] !== 'treasure' || f.exposed[i] || !f.isAlive(i) || g.fog.hidden(i)) continue;
       const w = Math.sin(t * 0.4 + i * 0.7);
       if (w < 0.85) continue;
       const [x, y] = f.center(i);

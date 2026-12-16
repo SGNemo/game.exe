@@ -329,7 +329,11 @@ export class Builder {
       else if (b === STUMP) this.drawStump(ctx, x, y);
     }
     for (const ft of this.falling) this.drawFalling(ctx, ft);
-    // Markierungen: Fähnchen mit pulsierendem Rahmen
+  }
+
+  /** Markierungen: Fähnchen mit pulsierendem Rahmen (Runde 18: nach dem Nebel gezeichnet, also auch im Dunkeln zu sehen). */
+  renderMarks(ctx: CanvasRenderingContext2D) {
+    const f = this.g.field, t = this.g.time;
     for (const m of f.marks) {
       if (!f.isAlive(m)) continue;
       const [x, y] = f.center(m);
