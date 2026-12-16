@@ -482,6 +482,7 @@ try {
       if (strat.ultra) ultraShop();
       if (strat.kernTree) kernShop();
       if (P.canKernbruch(s)) {
+        trackStall(); // Einsturz vor dem Kernbruch mit der alten Tiefe melden (sonst „bei 0 m“)
         const gain = P.kernGain(s);
         if (strat.kern === 'sofort' && s.run.sec > 600) kernbruch('sofort');
         else if (strat.kern === 'klug' && (s.run.sec > 1800 || gain > 2 * Math.max(5, s.kern.total)) && g.stallT > 120) kernbruch('klug');

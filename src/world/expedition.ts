@@ -10,7 +10,7 @@ import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
-import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD } from '../data/expedition';
+import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD, CAMP_WOOD, CABLE_WOOD } from '../data/expedition';
 import { RUF } from '../data/expquest';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
@@ -52,6 +52,12 @@ export class Expedition {
   woodReserve(): number {
     let r = 0;
     for (const n of this.need) if (n) r = Math.max(r, n.holz);
+    // Runde 13: auch für gekaufte, noch nicht gebaute Bauten (Förderkorb, Basislager, Seilbahn) Holz zurücklegen,
+    // sonst fressen Leitern und Brücken jedes Holz auf und das Basislager entsteht oft nie
+    const ex = this.g.st.expedition, e = this.g.s.exp;
+    if (ex.lift && !e.liftBuilt) r = Math.max(r, LIFT_WOOD);
+    if (ex.camp && !e.campBuilt) r = Math.max(r, CAMP_WOOD);
+    if (ex.cable && !e.cableBuilt && this.g.field.wing.wl) r = Math.max(r, CABLE_WOOD);
     return r;
   }
 
