@@ -2687,7 +2687,9 @@ export class Game {
     this.s.run.ore += v;
     if (!bonus) this.rateAcc.ore += v;
     if (this.parts.length < FX.cap && rnd() < 0.7) {
-      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 60, vy: -50 - rnd() * 40, life: 1.3, max: 1.3, color: '', size: 1, grav: 0, sprite: 'stone', target: 'ore' });
+      // Runde 22: kurzer Hüpfer an Ort und Stelle statt Flug quer durch die Welt zum Zähler (flog sonst als Reihe dunkler
+      // Klumpen über Höhlen und Nebel). Der Zähler pulst trotzdem. Gleiche rnd-Aufrufe wie vorher: Bot unverändert.
+      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 60, vy: -50 - rnd() * 40, life: 0.7, max: 0.7, color: '', size: 1, grav: 0, sprite: 'stone', target: 'ore' });
     }
   }
 
@@ -3245,7 +3247,11 @@ export class Game {
       p.life -= dt;
       if (p.k === 'home') {
         const t = 1 - p.life / p.max;
-        if (t > 0.25) {
+        if (p.target === 'ore') {
+          // bleibt, wo das Erz entstand: hüpft kurz und blendet aus
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 140 * dt;
+          if (p.life <= 0) this.hudPulse.ore = 1;
+        } else if (t > 0.25) {
           const [tx, ty] = this.toWorld(this.hudTargets[p.target!].x, this.hudTargets[p.target!].y);
           const k = Math.min(1, dt * (4 + t * 16));
           p.x += (tx - p.x) * k;
@@ -3577,7 +3583,7 @@ export class Game {
           ctx.drawImage(sh.img, p.src![1], p.src![2], p.size, p.size, Math.round(p.x - w / 2), Math.round(p.y - w / 2), w, w);
         }
       } else if (p.k === 'home') {
-        drawSprite(ctx, 'ore', p.sprite!, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3), smooth: true });
+        if (!(p.target === 'ore' && this.fogAt(p.x, p.y))) drawSprite(ctx, 'ore', p.sprite!, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3), smooth: true });
       } else if (p.k === 'ring') {
         ctx.strokeStyle = p.color;
         ctx.globalAlpha = p.life / p.max;
