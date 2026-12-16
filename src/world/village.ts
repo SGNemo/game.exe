@@ -41,7 +41,7 @@ import { GROUND_Y } from './field';
 import type { Game } from './game';
 import { VillageLife } from './villagelife';
 import { PlaceLife } from './placelife';
-import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
+import { FESTS, MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
@@ -1373,6 +1373,10 @@ export class Village {
       ] };
     } else if (p.kind === MAYPOLE.kind) {
       title = MAYPOLE.name; lines.push(MAYPOLE.text, `${T.fests || 0} Dorffeste gefeiert`);
+      // Runde 16: welche Feste es in diesem Lauf schon gab
+      const kinds = FESTS.filter(f => T['fk_' + f.id]).map(f => `${f.name} ×${T['fk_' + f.id]}`);
+      if (kinds.length) lines.push(kinds.join(' · '));
+      if (T.festGifts) lines.push(`${T.festGifts} Festgeschenke gefangen`);
     } else if (SPOT_KINDS.has(p.kind)) {
       const sp = SPOTS.find(q => q.kind === p.kind);
       title = sp?.name ?? p.kind; lines.push(sp?.text ?? '');
@@ -1404,7 +1408,10 @@ export class Village {
     }
     else if (p.kind === 'campfire' || p.kind === 'notice_board' || p.kind === MAYPOLE.kind) {
       const left = this.life.nextFestIn();
-      if (fest) timer = { text: `${fest.def.name} läuft noch ${fmtLeft(fest.left)}`, frac: 1 - fest.left / fest.def.dur };
+      if (fest) {
+        timer = { text: `${fest.def.name} läuft noch ${fmtLeft(fest.left)}`, frac: Math.max(0, 1 - fest.left / fest.dur) };
+        if (fest.gift === 1) lines.push('Über dem Feuer schwebt ein Festgeschenk: anklicken!');
+      }
       else if (left !== null) next('Nächstes Dorffest', left, T.festNext || left || 1);
       else lines.push('Dorffeste gibt es ab 4 Häusern mit Lagerfeuer.');
     } else if (up && !timer && !p.kind.startsWith('house_')) lines.push('wirkt die ganze Zeit');
