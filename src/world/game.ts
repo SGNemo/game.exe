@@ -184,6 +184,7 @@ export interface Krumel {
   spin: number; spinT: number;                // Wirbel: Restdauer der Drehung, Takt der Treffer
   passCell: number;                           // Geist: zuletzt durchschwebter Block
   party: number;                              // kurz jubeln (Jackpot, Giga, Schatz)
+  toss?: number;                              // Runde 21: wirft gerade Erz in die Rutsche (nur Optik)
   cast?: number;                              // Runde 11: Tiefen-Krümel zeigen kurz ihre Fähigkeit (Animation 'cast')
   idle: IdleAct; idleT: number; idleX: number; // Dorf-Leben: sitzen, schlafen, herumstehen, bummeln
   breakT: number;                             // Restzeit der Dorf-Pause
@@ -2416,6 +2417,7 @@ export class Game {
       st.n++;
       st.value += value;
     }
+    if (this.tossToChute(x, y, ore)) return;
     if (this.parts.length < FX.cap && rnd() < 0.5) {
       this.homeOrChute(x, y, ore || this.field.ore(0), (rnd() - 0.5) * 50, -60 - rnd() * 40);
     }
@@ -2429,13 +2431,23 @@ export class Game {
     if (b.n >= BALL_BUNDLE) {
       this.storeBall(b.value, x, y, ore);
       b.n = 0; b.value = 0;
+    } else if (this.tossToChute(x, y, ore)) {
+      // Runde 21: Krümel wirft das Erz in die Rutsche (nur mit Grafik, ohne rnd)
     } else if (this.parts.length < FX.cap && rnd() < 0.5) {
       this.homeOrChute(x, y, ore || this.field.ore(0), (rnd() - 0.5) * 50, -60 - rnd() * 40);
     }
   }
-  /** Runde 21: Erz fliegt in die Erz-Rutsche (zum Trichter) statt ins HUD. Zufall wie vorher (vx/vy kommen von rnd). */
+  /** Runde 21: mit Grafik wirft der Krümel, der den Block abgebaut hat, das Erz in die Rutsche (eigener Zufall, kein rnd: Bot unverändert). */
+  private tossToChute(x: number, y: number, ore?: string): boolean {
+    if (this.headless || !this.chute.on) return false;
+    const k = this.hitter;
+    const near = k && Math.abs(k.x - x) < 48 && Math.abs(k.y - y) < 48;
+    if (!this.chute.throw(near ? k.x : x, near ? k.y - 7 : y, ore || this.field.ore(0))) return true; // voll: nichts fliegt
+    if (near) k.toss = 0.4;
+    return true;
+  }
+  /** Ohne Rutsche: Erz fliegt wie früher ins HUD. */
   private homeOrChute(x: number, y: number, ore: string, vx: number, vy: number) {
-    if (this.chute.throw(x, y, ore, vx, vy)) return;
     this.parts.push({ k: 'home', x, y, vx, vy, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore, target: 'store' });
   }
   /** Erz-Rutsche zum Trichter (Runde 21, nur Optik). */
@@ -2695,14 +2707,14 @@ export class Game {
     // Runde 21: Klick auf den Trichter wirft die gesammelten Kugeln ein (leer: Plinko-Upgrades wie am Brett)
     if (this.chute.hit(x, y)) {
       if (this.s.store.n > 0) this.playerDrop();
-      else if (isUnlocked(this.s, 'brett')) this.onPlace?.('board');
+      else if (isUnlocked(this.s, 'brett')) { this.hideBoardArrow(); this.onPlace?.('board'); }
       this.userActed();
       return true;
     }
     const f = this.field;
     // Runde 12: Klick aufs Nagelbrett öffnet die Plinko-Upgrades
     if (isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) {
-      this.onPlace?.('board'); this.userActed(); return true;
+      this.hideBoardArrow(); this.onPlace?.('board'); this.userActed(); return true;
     }
     if (x < f.left || x > f.left + f.width || y < 0 || y > f.height) return false;
     return this.mark(sx, sy);
@@ -3326,6 +3338,7 @@ export class Game {
     this.stories.render(ctx);
     this.chute.renderChute(ctx);
     this.chute.renderChunks(ctx);
+    this.chute.renderPuffs(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     this.deep.render(ctx, this.time);
 
@@ -3344,6 +3357,7 @@ export class Game {
       if (k.mode === 'flee' && !k.fleeSeen) k.scare = 0.45;
       k.fleeSeen = k.mode === 'flee';
       if (k.scare && k.scare > 0) k.scare -= rdt;
+      if (k.toss && k.toss > 0) k.toss -= rdt;
       const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : 'walk';
       const special = k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
         : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
@@ -3352,6 +3366,7 @@ export class Game {
         : k.mining && k.kind === 'trommler' && sp('drum') ? 'drum'
         : k.mining && k.kind === 'frost' && k.vari === 0 && sp('cast') ? 'cast'
         : k.cast && k.cast > 0 && sp('cast') ? 'cast'
+        : k.toss && k.toss > 0 && !moving && sp('place') ? 'place'
         : k.kind === 'kristall' && !k.mining && !moving && k.target < 0 && k.vari === 1 && sp('idle_2') ? 'idle_2'
         : k.kind === 'geist' && !k.mining && moving && sp('phase') ? 'phase'
         : k.kind === 'sucher' && !k.mining && !moving && k.rest <= 0 && sp('sniff') ? 'sniff'
@@ -4666,6 +4681,13 @@ export class Game {
     const every = this.st.plinko.autoDrop, t = this.time;
     if (every <= 0) return;
     const q = Math.min(1, this.autoDropT / every);
+    if (this.chute.on) {
+      // Runde 21: kein zweiter Trichter über dem Trichter. Die Zeit bis zum Einwurf füllt das lila Band am Auslauf.
+      const y = this.boardTop - 12;
+      ctx.fillStyle = 'rgba(20,12,36,0.85)'; ctx.fillRect(-22, y, 44, 2);
+      ctx.fillStyle = q > 0.9 ? '#ffe08a' : '#7af0c8'; ctx.fillRect(-22, y, Math.round(44 * q), 2);
+      return;
+    }
     if (hasSheet('ball_dropper') && hasAnim('ball_dropper', 'idle')) {
       drawSprite(ctx, 'ball_dropper', this.dropQueue > 0 && hasAnim('ball_dropper', 'drop') ? 'drop' : 'idle', t, 0, ty - 22);
     } else {
@@ -4681,6 +4703,18 @@ export class Game {
     ctx.fillStyle = q > 0.9 ? '#ffe08a' : '#7af0c8'; ctx.fillRect(-20, ty - 16, 40 * q, 3);
   }
 
+  /** Runde 21 (Wunsch der Person): goldener Pfeil am Nagelbrett nicht dauernd, nur 15 s wenn etwas Neues kaufbar wird, sonst alle 3 min kurz. */
+  private boardArrow = { last: 0, until: 0, next: 0 };
+  private boardArrowOn(): boolean {
+    const n = this.placeHints?.get('board') ?? 0, a = this.boardArrow, t = this.time;
+    if (n > a.last) { a.until = t + 15; a.next = t + 180; }
+    a.last = n;
+    if (n <= 0) return false;
+    if (t >= a.next) { a.until = t + 8; a.next = t + 180; }
+    return t < a.until;
+  }
+  /** Brett geöffnet: Pfeil sofort weg. */
+  hideBoardArrow() { this.boardArrow.until = 0; }
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     this.art.renderBack(ctx, t);
@@ -4788,6 +4822,6 @@ export class Game {
     this.renderDropper(ctx, this.boardTop - 30);
     // Runde 15: Hover-Umriss und goldener Pfeil auch am Nagelbrett
     if (this.hover === 'board') hoverFrame(ctx, this.boardLeft - 6, this.boardTop - 34, this.boardRight + 6, this.boardBottom() + 4, t);
-    if ((this.placeHints?.get('board') ?? 0) > 0) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, 0, this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
+    if (this.boardArrowOn()) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, 0, this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
   }
 }
