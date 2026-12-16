@@ -59,8 +59,44 @@ export function fogDistance(g: FogGrid, cap = FOG_CAP): Uint8Array {
   return d;
 }
 
+/** Licht lichtet den Nebel (Wunsch der Person): ganz klar bis zu diesem Anteil des Radius, dann weich ausblenden. */
+export const LIGHT_INNER = 0.5;
+/** Lichter zählen nur, wenn sie selbst im Aufgedeckten stehen (sonst würde eine Lampe in einer unentdeckten Höhle sie verraten). */
+export const LIGHT_MAX_DIST = 1;
+
+/**
+ * Deckkraft-Deckel je Zelle durch Licht (1 = kein Licht, 0 = ganz hell).
+ * lights = flache Liste [Spalte, Reihe, Radius in Zellen, …] in Gitter-Koordinaten (Zellen-Mitte = x + 0.5).
+ */
+export function lightReveal(cols: number, rows: number, dist: Uint8Array, lights: ArrayLike<number>, out?: Float32Array): Float32Array {
+  const n = cols * rows;
+  const o = out && out.length === n ? out : new Float32Array(n);
+  o.fill(1);
+  for (let k = 0; k + 2 < lights.length; k += 3) {
+    const lx = lights[k], ly = lights[k + 1], R = lights[k + 2];
+    const cx = Math.floor(lx), cy = Math.floor(ly);
+    if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || R <= 0) continue;
+    if (dist[cy * cols + cx] > LIGHT_MAX_DIST) continue;
+    const r0 = R * LIGHT_INNER, span = R - r0;
+    const x0 = Math.max(0, Math.floor(lx - R)), x1 = Math.min(cols - 1, Math.floor(lx + R));
+    const y0 = Math.max(0, Math.floor(ly - R)), y1 = Math.min(rows - 1, Math.floor(ly + R));
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - ly;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - lx, d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= R) continue;
+        let a = d <= r0 ? 0 : (d - r0) / span;
+        a = a * a * (3 - 2 * a); // weich
+        const i = y * cols + x;
+        if (a < o[i]) o[i] = a;
+      }
+    }
+  }
+  return o;
+}
+
 /** Wie schnell sich Nebel lichtet bzw. schließt (Deckkraft je Sekunde). */
-const CLEAR_RATE = 1.1, CLOSE_RATE = 2.5;
+const CLEAR_RATE = 1.1, CLOSE_RATE = 1.2;
 /** Rand neben dem Feld (Spalten), damit das Gestein daneben genauso ausblendet. */
 export const FOG_MARGIN = 6;
 
@@ -83,6 +119,8 @@ export class Fog {
   private rows = 0;
   /** Reihen Erdreich über dem Feld (Fels unter dem Dorf), die mit im Nebel-Gitter liegen */
   private top = 0;
+  /** Licht-Deckel je Zelle (aus dem letzten Bild, siehe setLights) */
+  private lit: Float32Array = new Float32Array(0);
 
   /** Deckkraft (0..1) über Zelle i, wie gerade gezeichnet. */
   alpha(i: number): number { return this.on ? this.cur[i + this.top * this.cols] ?? 0 : 0; }
@@ -92,6 +130,14 @@ export class Fog {
   hiddenAt(col: number, row: number): boolean {
     if (!this.on || col < 0 || col >= this.cols || row < 0 || row >= this.rows) return false;
     return (this.cur[row * this.cols + col] ?? 0) > 0.6;
+  }
+  /**
+   * Lichter dieses Bildes (Fackeln, Laternen, Krümel …) in Gitter-Koordinaten: [Spalte, Reihe, Radius in Zellen, …].
+   * Wirkt ab dem nächsten update (ein Bild später, merkt man nicht).
+   */
+  setLights(lights: ArrayLike<number>) {
+    if (!this.on || !this.cols || this.dist.length !== this.cols * this.rows) return;
+    this.lit = lightReveal(this.cols, this.rows, this.dist, lights, this.lit);
   }
   /** Reihen über dem Feld im Gitter */
   get topRows() { return this.top; }
@@ -111,13 +157,17 @@ export class Fog {
         this.key = key; this.cols = g.cols; this.rows = g.rows; this.top = top;
         this.cur = new Float32Array(n);
         for (let i = 0; i < n; i++) this.cur[i] = FOG_ALPHA[this.dist[i]] ?? 1;
+        this.lit = new Float32Array(0);
         this.img = null; this.dirty = true;
       }
     }
     // sanft zum Ziel
     const d = this.dist, c = this.cur, up = CLOSE_RATE * dt, down = CLEAR_RATE * dt;
+    const lit = this.lit.length === n ? this.lit : null;
     for (let i = 0; i < n; i++) {
-      const goal = FOG_ALPHA[d[i]] ?? 1, v = c[i];
+      let goal = FOG_ALPHA[d[i]] ?? 1;
+      if (lit && lit[i] < goal) goal = lit[i];
+      const v = c[i];
       if (v === goal) continue;
       c[i] = v < goal ? Math.min(goal, v + up) : Math.max(goal, v - down);
       this.dirty = true;
