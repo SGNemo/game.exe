@@ -20,7 +20,7 @@ export const EXPEDITION_UPGRADES: UpgradeDef[] = [
   { id: 'kartograf', name: 'Expeditions-Karte', group: 'Expedition', baseCost: 5000, growth: 3.5, max: 3, unlockOre: 3000, needDepth: 38,
     effect: l => l ? `${pct(goalChance(l))} Chance je Ebene auf ein Expeditions-Ziel im Seitenstollen (Ruinen, Kristallhöhle …)` : 'Seitenstollen verstecken besondere Ziele: Ruinen, Kristallhöhlen, Pilzgrotten' },
   { id: 'basislager', name: 'Basislager', group: 'Expedition', baseCost: 6000, growth: 3, max: 4, unlockOre: 4000, needDepth: 40,
-    effect: l => l ? `Zelte unten im Schacht (Bau: ${CAMP_WOOD} Holz + ${CAMP_COGS} Zahnräder): Platz für ${pct(campShare(l))} der Dorf-Betten, schneller ausgeschlafen (${pct(1 - campRest(l))})` : 'Zelte unten im Schacht: müde Krümel schlafen gleich dort statt im Dorf' },
+    effect: l => l ? `Zelte unten im Schacht: Platz für ${pct(campShare(l))} der Dorf-Betten, ${pct(1 - campRest(l))} schneller ausgeschlafen${l === 1 ? ` (Bau: ${CAMP_WOOD} Holz + ${CAMP_COGS} Zahnräder)` : ''}` : 'Zelte unten im Schacht: müde Krümel schlafen gleich dort statt im Dorf' },
   { id: 'seilbahn', name: 'Seilbahn', group: 'Expedition', baseCost: 9000, growth: 3.2, max: 4, unlockOre: 8000, needDepth: 45,
     effect: l => l ? `Gondel zwischen den Stollen (Bau: ${CABLE_WOOD} Holz + ${CABLE_COGS} Zahnräder + ${CABLE_CRYSTAL} Leuchtkristalle): Krümel queren ${'×' + fmt(cableMult(l))} so schnell · Loot in Seitenstollen ${'×' + fmt(cableLoot(l))}` : 'Eine Gondel über dem Feld verbindet die Seitenstollen' },
   { id: 'tiefenscanner', name: 'Tiefen-Scanner', group: 'Expedition', baseCost: 20000, growth: 3.5, max: 4, unlockOre: 15000, needDepth: 55,

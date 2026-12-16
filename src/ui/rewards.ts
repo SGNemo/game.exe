@@ -8,7 +8,7 @@ import type { Game } from '../world/game';
 import type { Toast } from '../world/rewards';
 
 /** So viele Meldungen sind gleichzeitig zu sehen, der Rest wartet (höchstens MAX_QUEUE, die ältesten fallen weg). */
-const MAX_TOASTS = 4, MAX_QUEUE = 8;
+const MAX_TOASTS = 3, MAX_QUEUE = 8; // Runde 14: 3 statt 4, die Liste verdeckt sonst das Bild
 /** Pack-Bühne offen? Dann bleiben alle Meldungen versteckt und warten. */
 export const packOpen = () => !!document.querySelector('.packstage');
 interface Shown { el: HTMLElement; text: string; n: number; out: number; gone: number }

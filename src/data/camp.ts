@@ -34,11 +34,11 @@ export const CAMP_MATS: Record<string, Partial<Record<Mat, number>>[]> = {
 const base = { group: 'Expedition' as const, growth: 2.6, max: CAMP_MAX, unlockOre: 6000, needDepth: 42, needUp: 'basislager', needCamp: true };
 export const CAMP_UPGRADES: UpgradeDef[] = [
   { ...base, id: 'lager_feuer', name: 'Lagerfeuer', baseCost: 7000,
-    effect: l => l ? `Wer im Basislager aufwacht, ist ${campWarm(l)} s aufgewärmt (schneller unterwegs)` : 'Ein richtiges Feuer im Basislager: aufgewärmt in den Tag' },
+    effect: l => l ? `Nach dem Aufwachen im Lager ${campWarm(l)} s schneller unterwegs` : 'Ein richtiges Feuer im Basislager: aufgewärmt in den Tag' },
   { ...base, id: 'lager_koch', name: 'Kochstelle', baseCost: 9000,
-    effect: l => l ? `Eintopf im Basislager: ${pct(campFood(l) - 1)} mehr Ausdauer nach dem Aufwachen` : 'Ein Topf überm Feuer: satte Krümel halten länger durch' },
+    effect: l => l ? `Eintopf: ${pct(campFood(l) - 1)} mehr Ausdauer nach dem Aufwachen im Lager` : 'Ein Topf überm Feuer: satte Krümel halten länger durch' },
   { ...base, id: 'lager_betten', name: 'Schlafplätze', baseCost: 8000,
-    effect: l => l ? `+${pct(campBedShare(l))} der Dorf-Betten als Plätze im Basislager, ${pct(1 - campBedRest(l))} schneller ausgeschlafen` : 'Mehr Betten im Basislager' },
+    effect: l => l ? `+${pct(campBedShare(l))} der Dorf-Betten als Lager-Plätze, ${pct(1 - campBedRest(l))} schneller ausgeschlafen` : 'Mehr Betten im Basislager' },
   { ...base, id: 'lager_werkbank', name: 'Werkbank', baseCost: 10000,
     effect: l => l ? `Brücken, Pumpen und Lüfter ${pct(1 - campBench(l))} schneller gebaut` : 'Werkzeug gleich unten: Bauen geht schneller' },
 ];

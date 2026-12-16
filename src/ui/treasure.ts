@@ -4,7 +4,7 @@ import { RARITY } from '../data/cards';
 import { levelProgress } from '../data/levels';
 import { RELICS, ULTRAS } from '../data/treasure';
 import type { Game } from '../world/game';
-import { esc, openModal } from './modal';
+import { effectStep, esc, openModal } from './modal';
 
 const ORDER = ['legendary', 'epic', 'rare', 'common'] as const;
 
@@ -56,7 +56,7 @@ export function openUltraMenu(game: Game) {
     const el = document.createElement('div');
     el.className = 'card r-epic';
     el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl : ''}</span><span class="cn">${esc(u.name)}</span>
-      <span class="ce">${esc(lvl ? u.effect(lvl) : 'noch nicht gekauft')}${max ? '' : ` → ${esc(u.effect(lvl + 1))}`}</span>
+      <span class="ce">${!lvl ? esc(u.effect(1)) : max ? esc(u.effect(lvl)) : effectStep(u.effect(lvl), u.effect(lvl + 1))}</span>
       <button ${max || s.ultra < cost ? 'disabled' : ''}>${max ? 'MAX' : `${cost} Ultra`}</button>`;
     el.querySelector('button')!.addEventListener('click', () => {
       if (s.ultra < cost || max) return;
