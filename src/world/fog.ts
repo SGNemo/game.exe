@@ -179,8 +179,34 @@ export class Fog {
     }
   }
 
+  /**
+   * Runde 22: Kanten weicher machen (Befund „treppig“). Weichzeichnen (1-2-1) der Deckkraft, damit der Rand zum Gestein
+   * neben dem Feld und Ecken nicht Reihe für Reihe als Stufe sichtbar sind. Klare Zellen (Deckkraft 0) im Feld bleiben klar.
+   */
+  private blurBuf = new Uint8ClampedArray(0);
+  private soften(px: Uint8ClampedArray, W: number, H: number, M: number) {
+    const n = W * H;
+    if (this.blurBuf.length !== n) this.blurBuf = new Uint8ClampedArray(n);
+    const a = this.blurBuf;
+    for (let i = 0; i < n; i++) a[i] = px[i * 4 + 3];
+    for (let y = 0; y < H; y++) {
+      const y0 = y > 0 ? y - 1 : y, y1 = y < H - 1 ? y + 1 : y;
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const inField = x >= M && x < W - M;
+        if (inField && a[i] === 0) continue; // Aufgedecktes bleibt klar
+        const x0 = x > 0 ? x - 1 : x, x1 = x < W - 1 ? x + 1 : x;
+        const r0 = y0 * W, r1 = y * W, r2 = y1 * W;
+        const v = a[r0 + x0] + 2 * a[r0 + x] + a[r0 + x1]
+          + 2 * a[r1 + x0] + 4 * a[i] + 2 * a[r1 + x1]
+          + a[r2 + x0] + 2 * a[r2 + x] + a[r2 + x1];
+        px[i * 4 + 3] = (v + 8) >> 4;
+      }
+    }
+  }
+
   /** Nebel über das Feld legen (Welt-Koordinaten, Feld beginnt bei left/0). */
-  draw(ctx: CanvasRenderingContext2D, left: number, block: number, viewX0: number, viewX1: number, fieldH: number) {
+  draw(ctx: CanvasRenderingContext2D, left: number, block: number, viewX0: number, viewX1: number, _fieldH: number) {
     if (!this.on || !this.cols) return;
     const M = FOG_MARGIN, W = this.cols + M * 2, H = this.rows;
     if (!this.cv) this.cv = document.createElement('canvas');
@@ -207,6 +233,7 @@ export class Fog {
           px[o] = 3; px[o + 1] = 1; px[o + 2] = 8; px[o + 3] = a;
         }
       }
+      this.soften(px, W, H, M);
       x.putImageData(this.img, 0, 0);
       this.dirty = false;
     }
@@ -216,14 +243,11 @@ export class Fog {
     // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
     const y0 = -this.top * block;
     ctx.drawImage(cv, 0, 0, W, H, left - M * block, y0, W * block, H * block);
-    // weiter draußen: Gestein neben dem Feld, ab dem Dorf-Boden weich dunkler, im Feld-Bereich ganz dunkel
+    // weiter draußen: die äußerste Spalte der Leinwand in die Breite ziehen, damit Höhe für Höhe genau dieselbe Deckkraft
+    // weiterläuft (Runde 22: vorher eigener Verlauf, der an der Grenze eine sichtbare Kante/Stufe gab)
     const L = left - M * block, R = left + (this.cols + M) * block;
-    const g = ctx.createLinearGradient(0, y0, 0, y0 + Math.max(1, this.top) * block);
-    for (let k = 0; k <= this.top; k++) g.addColorStop(this.top ? k / this.top : 1, `rgba(3,1,8,${FOG_ALPHA[Math.min(FOG_CAP, k)] ?? 1})`);
-    if (this.top) g.addColorStop(1, 'rgba(3,1,8,1)');
-    ctx.fillStyle = g;
-    if (viewX0 < L) ctx.fillRect(viewX0, y0, L - viewX0 + 0.5, fieldH - y0);
-    if (viewX1 > R) ctx.fillRect(R - 0.5, y0, viewX1 - R + 0.5, fieldH - y0);
+    if (viewX0 < L) ctx.drawImage(cv, 0, 0, 1, H, viewX0, y0, L - viewX0 + 0.5, H * block);
+    if (viewX1 > R) ctx.drawImage(cv, W - 1, 0, 1, H, R - 0.5, y0, viewX1 - R + 0.5, H * block);
     ctx.restore();
   }
 }
