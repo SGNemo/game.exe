@@ -3,6 +3,7 @@
 // Alle Upgrades mit Höchststufe (Balancing-Regel: keine unbegrenzten Multiplikatoren).
 import { fmt, pct } from '../format';
 import type { UpgradeDef } from './upgrades';
+import { CAMP_UP } from './camp';
 
 export const EXPEDITION_UPGRADES: UpgradeDef[] = [
   { id: 'seitenstollen', name: 'Seitenstollen', group: 'Expedition', baseCost: 2500, growth: 4, max: 4, unlockOre: 1200,
@@ -72,6 +73,11 @@ export interface ExpeditionStats {
   goal: number;        // Chance auf ein Expeditions-Ziel je Ebene
   deep: number;        // Tiefen-Scanner-Stufe
   secure: number;      // Pumpen & Lüfter
+  /** Runde 13: Basislager-Ausbau, Stufe je Station */
+  campLvFire: number;
+  campLvCook: number;
+  campLvBed: number;
+  campLvBench: number;
 }
 
 export function expeditionStats(L: (id: string) => number): ExpeditionStats {
@@ -90,6 +96,7 @@ export function expeditionStats(L: (id: string) => number): ExpeditionStats {
     goal: goalChance(L('kartograf')),
     deep: L('tiefenscanner'),
     secure: L('sicherung'),
+    campLvFire: L(CAMP_UP.fire), campLvCook: L(CAMP_UP.cook), campLvBed: L(CAMP_UP.bed), campLvBench: L(CAMP_UP.bench),
   };
 }
 

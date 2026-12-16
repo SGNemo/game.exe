@@ -79,14 +79,16 @@ const SUB: Record<string, string[]> = {
   'Sonderblöcke': ['coinblk', 'goldblk', 'bombblk', 'shardblk'],
   'Beben & Sprengen': ['field', 'beben', 'broeckeln', 'sprengmeister', 'meteor'],
   'Ereignisse': ['hoehlenkunde', 'ereignisdauer', 'geschichten'],
+  'Basislager': ['basislager', 'lager_feuer', 'lager_koch', 'lager_betten', 'lager_werkbank'],
 };
 export const SUBCAT: Record<string, string> = Object.fromEntries(Object.entries(SUB).flatMap(([c, ids]) => ids.map(id => [id, c])));
 /** Reihenfolge der Unterkategorien je Reiter (nach diesen Listen kommen die übrigen Gruppen). */
 export const SUB_ORDER = Object.keys(SUB);
 
 /** Welcher Reiter beim Klick auf etwas in der Welt aufgeht. */
-export function tabForProp(kind: string): { tab: PlaceTab; bld?: string } | null {
+export function tabForProp(kind: string): { tab: PlaceTab; bld?: string; cat?: string } | null {
   if (kind === 'statue') return { tab: 'krumel' };
+  if (kind === 'camp') return { tab: 'bau', cat: 'Basislager' }; // Runde 13: Lagerhöhle unten im Schacht
   if (kind.startsWith('house_')) return { tab: 'homes' };
   if (kind === 'plot' || kind === 'plot_locked') return { tab: 'bldg' };
   if (FUNCTION_BUILDINGS.includes(kind)) return { tab: 'bldg', bld: kind };

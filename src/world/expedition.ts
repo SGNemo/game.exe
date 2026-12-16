@@ -175,7 +175,7 @@ export class Expedition {
         if (rnd() < 0.35) sfx('tick', 0.7 + rnd() * 0.3);
         if (rnd() < 0.08) g.float(x, y - 12, ['klopf', 'hämmer', 'fast!'][Math.floor(rnd() * 3)], '#e0c090', 6);
       }
-      if (w.bProg[k] >= g.st.expedition.bridgeTime * this.plus.perks().bridgeTime) this.finishBridge(k);
+      if (w.bProg[k] >= g.st.expedition.bridgeTime * this.plus.perks().bridgeTime * this.plus.benchMult()) this.finishBridge(k);
       return;
     }
     if (this.fxT > 0) return;
@@ -380,7 +380,7 @@ export class Expedition {
     // Brücke im Bau: Gerüst + Fortschritt
     if (w.bRow[k] >= 0 && !w.open[k]) {
       const [bx, by] = this.bridgePos(k, w.bRow[k]);
-      const q = Math.min(1, w.bProg[k] / (g.st.expedition.bridgeTime * this.plus.perks().bridgeTime));
+      const q = Math.min(1, w.bProg[k] / (g.st.expedition.bridgeTime * this.plus.perks().bridgeTime * this.plus.benchMult()));
       const L = bx - BLOCK, W = BLOCK * 2;
       if (hasAnim('expedition', 'scaffold')) {
         // Gerüst: Bretter kommen Stück für Stück dazu (von der Feld-Seite aus)

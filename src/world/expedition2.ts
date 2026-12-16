@@ -17,7 +17,9 @@ import {
 import { MAX_RANK, RANKS, RUF, goalRuf, progressQuests, questText, rankOf, rankPerks, rewardText, rollQuest, type Quest, type QuestKind } from '../data/expquest';
 import { BLOCK, type Field } from './field';
 import type { Pocket } from './expgen';
-import { glow } from './glow';
+import { glow, glowPx } from './glow';
+import { campBedRest, campBedShare, campBench, campFood, campWarm, } from '../data/camp';
+import { GROUND_Y } from './field';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import type { Game } from './game';
 
@@ -26,6 +28,9 @@ const rnd = Math.random;
 export const CAMP_HOUSE = -2;
 
 type Kr = Game['krumel'][number];
+/** Runde 13: Station in der Lagerhöhle */
+interface CampSpot { kind: 'tents' | 'bed' | 'cook' | 'bench'; x: number; lvl: number }
+interface CampLayout { x0: number; x1: number; spots: CampSpot[]; ropes: number[] }
 interface Need { x: number; y: number; holz: number; zahnrad: number; kristall: number; label: string }
 
 export class ExpeditionPlus {
@@ -169,7 +174,7 @@ export class ExpeditionPlus {
   toCamp(k: Kr): boolean {
     const g = this.g, ex = g.st.expedition, f = g.field;
     if (!ex.camp || !g.s.exp.campBuilt || f.appear < 1 || k.y <= 0 || k.kind === 'geist') return false;
-    const cap = Math.max(2, g.st.beds * campShare(ex.camp));
+    const cap = Math.max(2, g.st.beds * (campShare(ex.camp) + campBedShare(ex.campLvBed)));
     if (cap - this.campUsed < k.weight * 0.5) return false;
     const [cx, cy] = this.campCenter();
     const p = g.pathHome(k, cx);
@@ -194,6 +199,24 @@ export class ExpeditionPlus {
     const [cx, cy] = this.campCenter();
     k.x = cx + (rnd() - 0.5) * 24;
     k.y = cy - 2;
+    // Runde 13: Lagerfeuer wärmt, Kochstelle macht satt
+    const up = this.campUp();
+    if (up.fire) k.warm = Math.max(k.warm, campWarm(up.fire));
+    if (up.cook) k.energy *= campFood(up.cook);
+    if ((up.fire || up.cook) && !this.g.headless && rnd() < 0.2)
+      this.g.float(k.x, k.y - 12, up.cook ? ['lecker!', 'satt!', 'mmh, Eintopf'][Math.floor(rnd() * 3)] : 'schön warm', '#ffd9a0', 6);
+  }
+
+  /** Runde 13: Ausbau-Stufen der Lager-Stationen */
+  campUp() {
+    const e = this.g.st.expedition;
+    return { fire: e.campLvFire, cook: e.campLvCook, bed: e.campLvBed, bench: e.campLvBench };
+  }
+
+  /** Runde 13 Werkbank: Zeit-Faktor für Brücken, Pumpen und Lüfter (nur mit gebautem Basislager) */
+  benchMult(): number {
+    const l = this.g.st.expedition.campLvBench;
+    return l && this.g.s.exp.campBuilt ? campBench(l) : 1;
   }
 
   // ---------------- Ablauf ----------------
@@ -201,7 +224,7 @@ export class ExpeditionPlus {
     this.sync();
     const g = this.g, f = g.field, s = g.s, ex = g.st.expedition;
     let used = 0;
-    const faster = ex.camp ? 1 / campRest(ex.camp) - 1 : 0;
+    const faster = ex.camp ? 1 / (campRest(ex.camp) * campBedRest(ex.campLvBed)) - 1 : 0;
     for (const k of g.krumel) if (k.house === CAMP_HOUSE && (k.mode === 'tobed' || k.mode === 'sleep')) {
       used += k.weight;
       if (k.mode === 'sleep') k.rest -= dt * faster;
@@ -265,7 +288,7 @@ export class ExpeditionPlus {
 
   private updatePockets(dt: number) {
     const g = this.g, f = g.field, s = g.s, ex = g.st.expedition;
-    const time = SECURE_TIME * secureTimeMult(ex.secure) * this.perks().secureTime;
+    const time = SECURE_TIME * secureTimeMult(ex.secure) * this.perks().secureTime * this.benchMult();
     if (this.fxT <= 0) this.needs = [];
     for (const p of f.wing.pockets!) {
       if (p.secured) continue;
@@ -461,7 +484,7 @@ export class ExpeditionPlus {
       const [x, y] = this.pocketPos(p);
       if (!g.inView(x, y, 40)) continue;
       if (p.prog >= 0) {
-        const q = Math.min(1, p.prog / (SECURE_TIME * secureTimeMult(g.st.expedition.secure)));
+        const q = Math.min(1, p.prog / (SECURE_TIME * secureTimeMult(g.st.expedition.secure) * this.perks().secureTime * this.benchMult()));
         const tool = water ? 'pump' : 'vent';
         if (hasAnim('expedition2', tool)) drawSprite(ctx, 'expedition2', tool, t, x, y - BLOCK);
         else { ctx.fillStyle = '#8a7a6a'; ctx.fillRect(x - 4, y - BLOCK - 4, 8, 7); ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 1, y - BLOCK - 2, 2, 2); }
@@ -543,34 +566,147 @@ export class ExpeditionPlus {
     }
   }
 
+  // ---------------- Runde 13: Lagerhöhle (Basislager-Ausbau) ----------------
+  private campLay: { key: string; lay: CampLayout | null } = { key: '', lay: null };
+  /** Wo die Lagerhöhle und die Stationen liegen (gecacht; ändert sich mit Ausbau, Feld und Seilen). */
+  campLayout(): CampLayout | null {
+    const g = this.g, f = g.field, ex = g.st.expedition;
+    if (!ex.camp || !g.s.exp.campBuilt) return null;
+    const up = this.campUp();
+    const key = [f.left, f.width, f.shaftX0, f.ropeCols.join('.'), up.fire, up.cook, up.bed, up.bench].join(',');
+    if (this.campLay.key === key) return this.campLay.lay;
+    const x0 = f.shaftX0, x1 = f.shaftX1;
+    const ropes = f.ropeCols.map(c => f.left + c * BLOCK + BLOCK / 2);
+    const free = (x: number, w: number) => !ropes.some(r => Math.abs(r - x) < w / 2 + 6);
+    // Plätze von innen nach außen suchen, Seile auslassen (im Feld-Rand bleiben)
+    const place = (from: number, dir: number, w: number): [number, number] => {
+      let x = from + dir * w / 2;
+      for (let n = 0; n < 40 && !free(x, w); n++) x += dir * 4;
+      const lim = dir < 0 ? f.left + w / 2 + 2 : f.left + f.width - w / 2 - 2;
+      if (dir < 0 ? x < lim : x > lim) x = lim;
+      return [x, x + dir * w / 2];
+    };
+    const st: CampSpot[] = [];
+    // links: Zelte (immer, sobald ausgebaut wird), dann Schlafplätze
+    let edgeL = x0, edgeR = x1;
+    const any = up.fire + up.cook + up.bed + up.bench > 0;
+    if (any) {
+      const [tx, te] = place(edgeL - 2, -1, 36); st.push({ kind: 'tents', x: tx, lvl: 1 }); edgeL = te;
+      if (up.bed) { const [bx, be] = place(edgeL - 4, -1, 32); st.push({ kind: 'bed', x: bx, lvl: up.bed }); edgeL = be; }
+      // rechts: Werkbank, dann Kochstelle (wer zuerst gebaut ist, sitzt innen)
+      const right: ['bench' | 'cook', number][] = [];
+      if (up.bench) right.push(['bench', up.bench]);
+      if (up.cook) right.push(['cook', up.cook]);
+      for (const [kind, lvl] of right) { const [rx, re] = place(edgeR + 4, 1, 32); st.push({ kind, x: rx, lvl }); edgeR = re; }
+    }
+    const lay: CampLayout = { x0: Math.min(x0, edgeL - 6), x1: Math.max(x1, edgeR + 6), spots: st, ropes };
+    this.campLay = { key, lay };
+    return lay;
+  }
+
   private renderCamp(ctx: CanvasRenderingContext2D) {
-    const g = this.g, t = g.time;
-    if (!g.st.expedition.camp || !g.s.exp.campBuilt) return;
+    const g = this.g, t = g.time, f = g.field;
+    const lay = this.campLayout();
+    if (!lay) return;
     const [cx, cy] = this.campCenter();
-    if (!g.inView(cx, cy, 60)) return;
-    // Plattform, zwei Zelte, Lagerfeuer
-    ctx.fillStyle = '#5a3420'; ctx.fillRect(cx - 18, cy + 4, 40, 3);
-    ctx.fillStyle = '#a8703f'; ctx.fillRect(cx - 18, cy + 4, 40, 1);
-    for (const [k, tx] of [[0, cx - 10], [1, cx + 12]] as const) {
+    const up = this.campUp();
+    const FLOOR = -2, SY = FLOOR - 12, TOP = GROUND_Y + 30;
+    if (!g.inView((lay.x0 + lay.x1) / 2, cy, (lay.x1 - lay.x0) / 2 + 40)) return;
+    const own = hasAnim('camp', 'fire_1');
+    // Lagerhöhle ins Erdreich gegraben: dunkle Rückwand, unebene Decke, Stützbalken
+    for (const [a, b] of [[lay.x0, f.shaftX0], [f.shaftX1, lay.x1]] as const) {
+      if (b - a < 2) continue;
+      for (let x = a; x < b; x += 4) {
+        const h = ((Math.imul((x >> 2) + 7, 2654435761) >>> 0) % 5);
+        const edge = Math.min(x - a, b - x - 4);
+        const top = TOP + h + (edge < 8 ? 8 - edge : 0);
+        ctx.fillStyle = '#1c1230'; ctx.fillRect(x, top, 4, FLOOR - top);
+        ctx.fillStyle = '#2a1c40'; ctx.fillRect(x, top, 4, 1);
+        if (h === 2) { ctx.fillStyle = '#160e26'; ctx.fillRect(x + 1, top + 8 + h * 2, 2, 1); }
+      }
+      // Stützbalken alle ~40 px
+      ctx.fillStyle = '#5a3420';
+      for (let x = a + 14; x < b - 10; x += 40) {
+        ctx.fillRect(x, TOP + 4, 2, FLOOR - TOP - 4);
+        ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 3, TOP + 4, 8, 2); ctx.fillStyle = '#5a3420';
+      }
+    }
+    // Seile, die durch die Höhle laufen, wieder drüber
+    ctx.fillStyle = 'rgba(160,122,82,0.9)';
+    for (const r of lay.ropes) if (r > lay.x0 && r < lay.x1 && (r < f.shaftX0 || r > f.shaftX1)) ctx.fillRect(Math.round(r), TOP, 1, FLOOR - TOP);
+    // Boden: Bretter über die ganze Höhle
+    ctx.fillStyle = '#5a3420'; ctx.fillRect(lay.x0, cy + 4, lay.x1 - lay.x0, 3);
+    ctx.fillStyle = '#a8703f'; ctx.fillRect(lay.x0, cy + 4, lay.x1 - lay.x0, 1);
+    ctx.fillStyle = '#3a2214';
+    for (let x = lay.x0 + 6; x < lay.x1; x += 9) ctx.fillRect(x, cy + 5, 1, 2);
+    // Zelte: im Schacht (wie bisher) oder in der Höhle links
+    const tents = lay.spots.find(s => s.kind === 'tents');
+    const tentX = tents ? [tents.x - 9, tents.x + 9] : [cx - 10, cx + 12];
+    tentX.forEach((tx, k) => {
       if (hasAnim('expedition2', 'camp_tent')) drawSprite(ctx, 'expedition2', 'camp_tent', 0, tx, cy - 1, { frame: k });
       else {
         ctx.fillStyle = k ? '#c06a50' : '#5a8ac0';
         ctx.beginPath(); ctx.moveTo(tx - 7, cy + 4); ctx.lineTo(tx, cy - 6); ctx.lineTo(tx + 7, cy + 4); ctx.fill();
         ctx.fillStyle = '#1a1020'; ctx.fillRect(tx - 1, cy, 2, 4);
       }
-    }
-    if (hasAnim('expedition2', 'camp_fire')) drawSprite(ctx, 'expedition2', 'camp_fire', t, cx + 1, cy + 1);
+    });
+    // Lagerfeuer (im Schacht)
+    if (up.fire && own) drawSprite(ctx, 'camp', 'fire_' + up.fire, t, cx + 1, SY);
+    else if (hasAnim('expedition2', 'camp_fire')) drawSprite(ctx, 'expedition2', 'camp_fire', t, cx + 1, cy + 1);
     else {
       const fl = 2 + Math.sin(t * 12) * 1;
       ctx.fillStyle = '#ff9a4a'; ctx.fillRect(cx, cy + 3 - fl, 3, fl);
       ctx.fillStyle = '#ffe08a'; ctx.fillRect(cx + 1, cy + 3 - fl * 0.6, 1, fl * 0.6);
     }
-    glow(ctx, cx + 1, cy + 1, 12 + Math.sin(t * 9), '255,170,90', 0.35);
-    if (this.campUsed > 0) {
-      ctx.fillStyle = 'rgba(185,167,232,0.85)';
-      ctx.fillText('z', cx - 6 + Math.sin(t * 2) * 2, cy - 10 - ((t * 6) % 6));
-      if (this.campUsed > 1) ctx.fillText('z', cx + 16 + Math.sin(t * 2 + 1) * 2, cy - 10 - ((t * 6 + 3) % 6));
+    // Krümel, die im Lager Dinge tun (nur Optik), stehen hinter Werkbank und Topf
+    this.campCrew(ctx, lay, cx, FLOOR);
+    // Stationen
+    for (const sp of lay.spots) if (sp.kind !== 'tents' && own) drawSprite(ctx, 'camp', `${sp.kind}_${sp.lvl}`, t + sp.x * 0.01, sp.x, SY);
+    // sanftes, ruhiges Licht (kein Pulsieren)
+    glowPx(ctx, cx + 1, FLOOR - 6, 22 + 8 * up.fire, 'warm', 0.4 + 0.08 * up.fire);
+    for (const sp of lay.spots) {
+      if (sp.kind === 'bed') glowPx(ctx, sp.x + (sp.lvl >= 3 ? 7 : sp.lvl === 2 ? 1 : 7), sp.lvl >= 3 ? TOP + 6 : FLOOR - 6, 14, 'warm', 0.3);
+      if (sp.kind === 'cook') glowPx(ctx, sp.x, FLOOR - 4, 12 + 3 * sp.lvl, 'core', 0.25);
+      if (sp.kind === 'bench' && sp.lvl >= 3) glowPx(ctx, sp.x + 10, FLOOR - 8, 10, 'warm', 0.2);
     }
+    if (this.campUsed > 0) {
+      const zx = tentX[0], zx2 = tentX[1];
+      ctx.fillStyle = 'rgba(185,167,232,0.85)';
+      ctx.fillText('z', zx + 4 + Math.sin(t * 2) * 2, cy - 10 - ((t * 6) % 6));
+      if (this.campUsed > 1) ctx.fillText('z', zx2 + 4 + Math.sin(t * 2 + 1) * 2, cy - 10 - ((t * 6 + 3) % 6));
+    }
+  }
+
+  /** Lager-Krümel: Koch rührt im Topf, Bastler hämmert an der Werkbank, am Feuer wird gegessen. Nur Optik. */
+  private campCrew(ctx: CanvasRenderingContext2D, lay: CampLayout, cx: number, floor: number) {
+    const g = this.g, t = g.time, up = this.campUp();
+    if (!hasAnim('krumel', 'idle')) return;
+    const y = floor - 8;
+    for (const sp of lay.spots) {
+      if (sp.kind === 'cook') {
+        // Koch steht neben dem Topf und rührt (ruhiges Wippen)
+        const kx = sp.x + (sp.lvl >= 3 ? -4 : sp.lvl === 2 ? 3 : 6);
+        drawSprite(ctx, 'krumel', 'idle', t * 0.6 + sp.x, kx, y + (Math.sin(t * 3) > 0.6 ? -1 : 0));
+        ctx.fillStyle = '#a07a52'; ctx.fillRect(kx + 4, y - 4 + Math.round(Math.sin(t * 3)), 1, 5); // Kochlöffel
+      } else if (sp.kind === 'bench') {
+        const anim = hasAnim('krumel', 'mine') ? 'mine' : 'idle';
+        drawSprite(ctx, 'krumel', anim, t * 0.7 + sp.x, sp.x - 6, y - 3, { flip: true });
+      } else if (sp.kind === 'bed' && sp.lvl >= 3 && hasAnim('krumel', 'sleep')) {
+        drawSprite(ctx, 'krumel', 'sleep', t, sp.x + 8, y - 6);
+      }
+    }
+    if (up.fire >= 2) {
+      const a = hasAnim('krumel', 'snack') ? 'snack' : 'idle';
+      drawSprite(ctx, 'krumel', a, t * 0.8, cx - 11, y - 2);
+      if (up.fire >= 3 || up.cook >= 2) drawSprite(ctx, 'krumel', hasAnim('krumel', 'sit') ? 'sit' : 'idle', t * 0.5 + 3, cx + 9, y - 2, { flip: true });
+    }
+  }
+
+  /** Klick auf die Lagerhöhle? */
+  campHit(x: number, y: number): boolean {
+    const lay = this.campLayout();
+    if (!lay) { const g = this.g; if (!g.st.expedition.camp || !g.s.exp.campBuilt) return false; const [cx, cy] = this.campCenter(); return Math.abs(x - cx) < 22 && y > cy - 14 && y < cy + 7; }
+    return x >= lay.x0 && x <= lay.x1 && y > GROUND_Y + 26 && y < 0 && (x < this.g.field.shaftX0 + 36 || x > this.g.field.shaftX1);
   }
 
   private renderCable(ctx: CanvasRenderingContext2D) {
@@ -595,7 +731,12 @@ export class ExpeditionPlus {
   /** Lichter: Basislager-Feuer, geortete Ultra-Punkte */
   lights(out: [number, number, number][]) {
     const g = this.g, f = g.field;
-    if (g.st.expedition.camp && g.s.exp.campBuilt) { const [cx, cy] = this.campCenter(); out.push([cx, cy, 26]); }
+    if (g.st.expedition.camp && g.s.exp.campBuilt) {
+      const [cx, cy] = this.campCenter(), up = this.campUp();
+      out.push([cx, cy, 26 + 6 * up.fire]);
+      // Runde 13: Stationen der Lagerhöhle leuchten mit
+      for (const sp of this.campLayout()?.spots ?? []) if (sp.kind !== 'tents') out.push([sp.x, cy, 16]);
+    }
     for (const c of this.ultraFound) if (f.isAlive(c)) { const [x, y] = f.center(c); out.push([x, y, 16]); }
   }
 }

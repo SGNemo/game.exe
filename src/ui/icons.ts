@@ -45,6 +45,8 @@ const SPRITE_ID: Record<string, [string, string]> = {
   campfire: ['env', 'campfire'], tavern: ['env', 'tavern'], well: ['env', 'well'], smithy: ['env', 'smithy'], stall: ['env', 'stall'],
   storehouse: ['env', 'storehouse'], bakery: ['env', 'bakery'], library: ['env', 'library'], windmill: ['env', 'windmill'],
   bank: ['env', 'bank'], cardshop: ['env', 'cardshop'], observatory: ['env', 'observatory'], belltower: ['env', 'belltower'],
+  // Runde 13: Basislager-Ausbau
+  basislager: ['expedition2', 'camp_tent'], lager_feuer: ['camp', 'fire_1'], lager_koch: ['camp', 'cook_1'], lager_betten: ['camp', 'bed_2'], lager_werkbank: ['camp', 'bench_1'],
   house: ['env', 'house_a'], houselvl: ['env', 'house_b'], lanterns: ['env', 'lamp'],
   peghit: ['peg', 'bonus_lit'], goldpeg: ['peg', 'gold_lit'], splitpeg: ['peg', 'split_lit'], bumperpeg: ['peg', 'bumper_lit'],
   sternpeg: ['peg', 'lucky_lit'], blitzpeg: ['peg', 'multi_lit'], luckypeg: ['peg', 'lucky_lit'], multipeg: ['peg', 'multi_lit'], portalpeg: ['peg', 'portal_lit'],

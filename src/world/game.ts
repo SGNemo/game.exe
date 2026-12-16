@@ -920,10 +920,11 @@ export class Game {
           const h = this.houses[k.house];
           if (h) { h.used--; k.x = h.x; }
           k.y = GROUND_Y - 8;
-          if (k.house === CAMP_HOUSE) this.expedition.plus.wakeCamp(k); // Basislager unten im Schacht
+          const inCamp = k.house === CAMP_HOUSE;
           k.house = -1; k.mode = 'work';
           k.energy = (110 + rnd() * 70) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
           k.rested = 60; k.warm = st.warmDur;
+          if (inCamp) this.expedition.plus.wakeCamp(k); // Basislager unten im Schacht (Runde 13: Feuer und Essen wirken danach)
           this.sparkle(k.x, k.y - 4, 6);
           k.retryT = 0;
         }
@@ -2403,6 +2404,8 @@ export class Game {
     if (vp) { openVillagerCard(this, vp); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
+    // Runde 13: Klick aufs Basislager öffnet den Lager-Ausbau
+    if (this.expedition.plus.campHit(x, y)) { this.onPlace?.('camp'); this.userActed(); return true; }
     const f = this.field;
     // Runde 12: Klick aufs Nagelbrett öffnet die Plinko-Upgrades
     if (isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) {
