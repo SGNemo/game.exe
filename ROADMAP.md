@@ -138,6 +138,11 @@ Feedback der Person: 60 Plinko-Kugeln am Anfang zu viel, eine Kugel soll mehr Wi
 - Umgebungs-Geräusche (`setAmbience`, ~4× pro Sekunde): Wind, Vögel, Grillen, Regen, Feuerknistern, Tropfen mit Echo, Brummen, Lava-Blubbern. Eigener Bus direkt am Master mit Regler „Umgebung“ (`kb-vol-amb`, Standard 50 %, gemischt ×0,32: leiser als Musik und Effekte). Hauptmenü spielt Nacht am Lagerfeuer.
 - Ideen dazu: Licht-Sprites `light_glow` statt Verläufen; Wasserfall-Rauschen und Leuchtfische am See; Regen tropft durch den Schacht; Rastplätze wachsen mit der Zeit (Hängematte, Zelt, Teekessel); Krümel setzen sich in Pausen an Rastplätze; Glühwürmchen im Dorf nur im Sommer/Jahreszeiten; Nebelschwaden am Boden bei Nebel-Wetter; Zonen-eigene Ambient-Klänge (Kristall-Klingeln, Geister-Hauchen); Kamera-Tiefe ändert Musik-Tonart.
 
+## Runde 13: Tiergarten, Ruhmeshalle, Friedhof verschönert (fertig, v0.10.40)
+
+- Nur Optik, `src/world/placelife.ts` (`village.places`): Besucher-Krümel (Art aus dem eigenen Schwarm) an allen drei Orten, Blumen ablegen an Statuen/Gräbern (gedeckelt, welken), Tauben auf der Halle (`doveState`), Hausmeister am Morgen, Laternen/Fensterlicht nachts, Tierpfleger mit Heu (`keeperPos`, nur mit Upgrade), Schmetterlinge, Glühwürmchen, Wiesenblumen, Teich-Wellen, Kerzen und Nebel am Friedhof, Geistchen der Zurückgekehrten. Tiere (`zoo.ts` `wander`/`arrive2`): trinken am Teich, spielen zu zweit, Babys folgen der Mama. Läuft ohne Grafik nicht (Bot unverändert).
+- Ideen dazu: Bank im Tiergarten mit sitzenden Besuchern, Tier-Fotograf, Gedenktafel mit Namen am Friedhof, Ehren-Fest bei 10/25/50 Einträgen mit Besucher-Ansturm, Regen-Schirme für Besucher, Tiere schauen Besuchern nach.
+
 ## Runde 9: Ruhmeshalle ausgebaut (fertig, v0.9.0)
 
 Wunsch der Person: „Ruhmeshalle gefällt mir gut, ausbauen/verschönern.“
@@ -201,7 +206,8 @@ Wunsch der Person: „Automatisierungs-Upgrades Stück für Stück freischalten,
 ## Runde 6: Expedition 2 (fertig)
 
 - Basislager (Zelte + Lagerfeuer unten im Schacht, Krümel schlafen dort; Plätze = Anteil der Dorf-Betten), Seilbahn (Gondel über dem Feld, schneller quer, Stollen-Loot höher), Expeditions-Ziele im Seitenstollen (Pilzgrotte, Alte Ruine, Kristallhöhle, ab 80 m Verlassenes Lager; Sammlung bleibt für immer und zählt zu 100 %), Tiefen-Scanner (ortet Ultra-Punkte, ab Stufe 3 mehr davon), Wasser-/Gastaschen (gesperrt bis Pumpe/Lüfter gebaut), neues Material Leuchtkristalle, Expeditions-Karte (Knopf ⌖).
-- Ideen dazu: Ziele mit eigener Mini-Ebene (Teleport in eine kleine Sonderkarte), Basislager-Ausbau (Koch, Werkbank, Lagerfeuer-Geschichten), Seilbahn transportiert Erz-Kugeln sichtbar, Unterwasser-Grotte hinter gesicherten Wassertaschen, Gas-Explosion als Ereignis (nur Optik, kein Schaden), Expeditions-Erfolge, Karten-Symbole für Monster und Käfige, Forscher-Krümel als eigene Art.
+- Runde 13 (0.10.38): Basislager-Ausbau umgesetzt: Lagerhöhle im Erdreich mit Lagerfeuer, Kochstelle, Schlafplätzen, Werkbank (je 3 Stufen, Erz + Stein/Glibber/Zahnräder/Kristall), Lager-Krümel als Deko, Klick aufs Lager öffnet den Ausbau. Ideen: Lager-Krümel mit Namen, Wäscheleine/Pilzbeet, Lager-Ereignis „Geschichten am Feuer“, zweites Lager tiefer.
+- Ideen dazu: Ziele mit eigener Mini-Ebene (Teleport in eine kleine Sonderkarte), Lagerfeuer-Geschichten im Basislager, Seilbahn transportiert Erz-Kugeln sichtbar, Unterwasser-Grotte hinter gesicherten Wassertaschen, Gas-Explosion als Ereignis (nur Optik, kein Schaden), Expeditions-Erfolge, Karten-Symbole für Monster und Käfige, Forscher-Krümel als eigene Art.
 
 ### Expeditions-Sprites (erledigt in Runde 5, Sheets `expedition` + `chasm`)
 

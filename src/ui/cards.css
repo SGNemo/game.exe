@@ -1,0 +1,122 @@
+/* Runde 13: Pack-Öffnen, Kartenbilder und Album poliert (nur Optik). Kein Blinken: alles blendet weich. */
+
+/* ---------- Bühne: Partikel, weicher Lichtschein, Scheinwerfer ---------- */
+.packstage > canvas.pkmotes { position: absolute !important; inset: 0; z-index: 4 !important; pointer-events: none; image-rendering: pixelated; }
+.screenflash.soft { mix-blend-mode: screen; }
+/* Scheinwerfer: die Karte, die gleich aufgeht, tritt nach vorn, die anderen treten zurück */
+.packstage .reveal .cardwrap { transition: filter .5s ease, transform .35s cubic-bezier(.2,1.6,.4,1), opacity .2s; }
+.packstage.spot .reveal .cardwrap:not(.focus) { filter: brightness(.45) saturate(.6); }
+.packstage .reveal .cardwrap.focus { z-index: 3; }
+.packstage .reveal .cardwrap.focus.charging { animation: charge2 .14s linear infinite; }
+@keyframes charge2 { 0% { transform: translate(-2px, -10px) scale(1.12); } 50% { transform: translate(2px, -12px) scale(1.13); } 100% { transform: translate(-2px, -10px) scale(1.12); } }
+/* Atem anhalten: kurz vor „legendär“ steht die Karte still und leuchtet ruhig auf */
+.packstage .reveal .cardwrap.focus.hold { animation: none; transform: translate(0, -12px) scale(1.16); transition: transform .4s ease-out; }
+.packstage .reveal .cardwrap.hold .cardback { box-shadow: 0 0 60px rgba(var(--rc), 1), 0 0 140px rgba(var(--rc), .7); filter: brightness(1.7); }
+/* Legendäre Karte: ruhiges, langsames Leuchten statt schnellem Pulsieren */
+.cardwrap.r-legendary .pcard.in { animation: pshimmer 3.6s ease-in-out infinite, legendin .9s ease-out; }
+.gifttag, .tag.settag.done { animation-duration: 2.6s; }
+.luckbar.full { animation-duration: 2.4s; }
+
+/* ---------- Kartenbild: lebendiger Hintergrund je Seltenheit ---------- */
+.pcard .pi > canvas { position: relative; z-index: 1; }
+.pcard .pi .pibg { position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at 50% 60%, rgba(var(--rc0), .28), transparent 70%); }
+.pcard { --rc0: 185,195,207; }
+.pcard.r-rare { --rc0: 90,170,255; }
+.pcard.r-epic { --rc0: 200,110,255; }
+.pcard.r-legendary { --rc0: 255,205,80; }
+/* Selten: langsam aufsteigende Lichtpunkte im Pixel-Raster */
+.pcard.r-rare .pi .pibg { background:
+  radial-gradient(ellipse at 50% 65%, rgba(90,170,255,.32), transparent 70%),
+  radial-gradient(rgba(191,224,255,.55) calc(.5 * var(--u)), transparent calc(.6 * var(--u))) 0 0 / calc(7 * var(--u)) calc(6 * var(--u));
+  animation: pirise 9s steps(18) infinite; }
+@keyframes pirise { to { background-position: 0 0, 0 calc(-12 * var(--u)); } }
+/* Episch und legendär: sich langsam drehende Lichtstrahlen hinter dem Bild */
+.pcard.r-epic .pi .pibg, .pcard.r-legendary .pi .pibg { inset: -60%; background:
+  radial-gradient(circle at 50% 50%, rgba(var(--rc0), .45), transparent 42%),
+  repeating-conic-gradient(from 0deg, rgba(var(--rc0), .22) 0 9deg, transparent 9deg 30deg);
+  animation: spin 24s linear infinite; }
+.pcard.r-legendary .pi .pibg { background:
+  radial-gradient(circle at 50% 50%, rgba(255,236,160,.6), transparent 40%),
+  repeating-conic-gradient(from 0deg, rgba(255,205,80,.32) 0 8deg, transparent 8deg 22deg); animation-duration: 18s; }
+/* Funkel-Sterne: wachsen weich auf und verschwinden weich (kein An/Aus) */
+.pcard .pi .tw { position: absolute; z-index: 2; width: calc(1 * var(--u)); height: calc(1 * var(--u)); background: #fff; pointer-events: none; opacity: 0;
+  box-shadow: calc(1 * var(--u)) 0 0 rgba(255,255,255,.55), calc(-1 * var(--u)) 0 0 rgba(255,255,255,.55), 0 calc(1 * var(--u)) 0 rgba(255,255,255,.55), 0 calc(-1 * var(--u)) 0 rgba(255,255,255,.55);
+  animation: twinkle 4.2s ease-in-out infinite; }
+.pcard .pi .tw.t1 { left: 16%; top: 22%; }
+.pcard .pi .tw.t2 { left: 80%; top: 30%; animation-delay: 1.5s; }
+.pcard .pi .tw.t3 { left: 66%; top: 78%; animation-delay: 2.8s; }
+.pcard.r-rare .pi .tw { box-shadow: none; background: #bfe0ff; }
+@keyframes twinkle { 0%, 55%, 100% { opacity: 0; transform: scale(.5); } 75% { opacity: .95; transform: scale(1); } }
+/* Glanz über der ganzen Karte: ein breiter, weicher Lichtstreifen zieht ab und zu schräg darüber */
+.pcard .psheen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.pcard .psheen::before { content: ''; position: absolute; top: -30%; left: -60%; width: 40%; height: 160%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent); transform: skewX(-20deg); animation: sheen 7s ease-in-out infinite; }
+.pcard.r-legendary .psheen::before { background: linear-gradient(90deg, transparent, rgba(255,240,190,.3), transparent); animation-duration: 6s; }
+@keyframes sheen { 0%, 72% { left: -60%; } 100% { left: 130%; } }
+.acard.unknown .pibg, .acard.unknown .tw, .acard.unknown .psheen { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pcard .pi .pibg, .pcard .pi .tw, .pcard .psheen::before { animation: none; }
+  .packstage .reveal .cardwrap.focus.charging { animation: none; }
+}
+
+/* ---------- Album: kompakter Kopf, Sammel-Übersicht, Set-Sprünge, Filter ---------- */
+.packhead { display: grid; grid-template-columns: auto auto 1fr; gap: 10px 18px; align-items: center; background: var(--panel2); clip-path: var(--notch); padding: 10px 14px; }
+.packhead .pkimg canvas { display: block; image-rendering: pixelated; }
+.packhead .pkmain { display: grid; gap: 6px; }
+.packhead .pkcount { font-size: 1.35em; white-space: nowrap; }
+.packhead .pkprog { font-size: 13px; }
+.packhead .pkprog .bar { width: 120px; }
+.packhead .luckstrip.big { flex-direction: column; align-items: stretch; font-size: 13px; margin: 0; justify-self: end; }
+.packhead .luckbar { min-width: 13em; }
+.packinfo { margin: 8px 0; color: var(--dim); font-size: 14px; }
+.packinfo summary { cursor: pointer; font: 13px Silkscreen, monospace; color: var(--ink); padding: 4px 0; }
+.packinfo summary:hover { color: var(--ore); }
+.packinfo p, .packinfo .packodds { margin: 6px 0; }
+
+.albumnav { position: sticky; top: -18px; z-index: 5; margin: 12px -18px 0; padding: 10px 18px 8px; background: linear-gradient(var(--panel) 85%, rgba(21,13,36,.9)); border-bottom: 2px solid var(--line); }
+.albumtop { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.albumtop h3 { margin: 0; }
+.colbar { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 170px; height: 22px; background: #120c1c; box-shadow: inset 0 0 0 2px var(--line2); }
+.colbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #8f4fd0, #ffd166); }
+.colbar > b { position: relative; font: 13px Silkscreen, monospace; color: #fff; text-shadow: 1px 1px 0 #120c1c; }
+.rarchip { display: inline-flex; align-items: center; gap: 5px; font: 13px Silkscreen, monospace; color: rgb(var(--rc)); }
+.rarchip i { width: 10px; height: 10px; background: rgb(var(--rc)); box-shadow: 0 0 6px rgba(var(--rc), .7); }
+.colstat { color: var(--dim); font-size: 13px; margin-left: auto; }
+.albumtools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+.albumnav h3 { font-size: 15px; }
+.albumfilter { display: flex; }
+.albumfilter button { font: 12px Silkscreen, monospace; min-height: 30px; padding: 2px 8px; }
+.setchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.setchip { display: inline-grid; grid-template-columns: auto auto; gap: 2px 6px; align-items: center; min-height: 0; padding: 3px 7px 4px; font-size: 12px; background: #1b1230; text-align: left; }
+.setchip b { font: 12px Silkscreen, monospace; white-space: nowrap; }
+.setchip em { font-style: normal; font-size: 12px; color: var(--dim); }
+.setchip .mbar { grid-column: 1 / -1; grid-row: 2; display: block; height: 4px; background: #120c1c; }
+.setchip .mbar i { display: block; height: 100%; background: var(--neon); }
+.setchip.full .mbar i { background: #8fe3a8; }
+.setchip.done { box-shadow: inset 0 0 0 2px var(--ore); }
+.setchip.done em { color: var(--ore); }
+.setchip.done .mbar i { background: var(--ore); }
+.setchip:hover { background: #2a1a48; }
+
+.setrow header .setbar { display: inline-block; width: 90px; height: 8px; background: #120c1c; box-shadow: inset 0 0 0 1px var(--line2); align-self: center; }
+.setrow header .setbar i { display: block; height: 100%; background: var(--neon); }
+.setrow.done header .setbar i { background: var(--ore); }
+.setrow.empty { opacity: .8; }
+.setrow.jump { animation: setjump 1.4s ease-out; }
+@keyframes setjump { 0% { box-shadow: 0 0 0 0 rgba(255,209,102,.9); } 100% { box-shadow: 0 0 0 14px rgba(255,209,102,0); } }
+#album.f-have .acard.unknown, #album.f-miss .acard:not(.unknown) { display: none; }
+#album .setrow .cards { gap: 12px; }
+/* Album-Karten: beim Drüberfahren hebt sich die Karte und der Glanz läuft sofort */
+.acard { transition: transform .15s ease-out; }
+.acard:hover { transform: translateY(-6px) scale(1.04); z-index: 2; }
+.acard:hover .psheen::before { animation: sheenhover .7s ease-out; }
+@keyframes sheenhover { from { left: -60%; } to { left: 130%; } }
+
+@media (max-width: 760px), (max-height: 760px) {
+  .packhead { grid-template-columns: auto 1fr; }
+  .packhead .luckstrip.big { grid-column: 1 / -1; justify-self: stretch; flex-direction: row; flex-wrap: wrap; }
+}
+.fusionbox .fzinfo { margin: 4px 0; font-size: 14px; color: var(--dim); }
+.fusionbox .fzinfo summary { cursor: pointer; font: 12px Silkscreen, monospace; color: var(--ink); }
+.fusionbox .fzinfo p { margin: 4px 0; }

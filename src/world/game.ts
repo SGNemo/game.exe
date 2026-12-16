@@ -87,6 +87,15 @@ for (const w of Object.values(WORKERS)) if (w.fallback) {
   fallbackSheets[w.sheet + '_shiny'] = { sheet: w.fallback + '_shiny', tint: w.tint, scale: w.scale };
 }
 /** Was ein Krümel oben im Dorf macht, wenn er gerade nichts zu graben hat oder Pause macht. */
+/** Runde 13 (nur Optik): kleine Ruhe-Animationen statt `idle`, fest per Hash je Krümel und 3-s-Fenster (keine Zufallszahlen). */
+const FIDGETS = ['yawn', 'scratch', 'shake', 'hum'];
+export function fidget(phase: number, t: number, has: (n: string) => boolean): string {
+  const win = Math.floor(t / 3 + phase * 7.1);
+  if (h3(phase * 3.7, win) > 0.22) return 'idle';
+  const a = FIDGETS[Math.floor(h3(phase * 1.9, win + 11) * FIDGETS.length) % FIDGETS.length];
+  return has(a) ? a : 'idle';
+}
+
 type IdleAct = '' | 'stroll' | 'sit' | 'nap' | 'stand' | 'stretch' | 'look' | 'wave' | 'juggle' | 'snack' | 'dance' | 'kick';
 // nur Optik: was ein Krümel ohne Arbeit im Dorf macht (Gewichte)
 const IDLE_ACTS: [IdleAct, number][] = [['stroll', 30], ['sit', 18], ['stand', 10], ['look', 8], ['stretch', 8], ['nap', 10], ['wave', 5], ['juggle', 5], ['snack', 6], ['dance', 4], ['kick', 4]];
@@ -347,6 +356,8 @@ export class Game {
   private listeners: ((e: GameEvent, info?: string) => void)[] = [];
   /** Runde 12: Klick auf einen Ort in der Welt (Gebäude, Statue, Haus, 'board') -> Upgrade-Leiste öffnet ihn. */
   onPlace?: (kind: string) => void;
+  /** Runde 13: Musik-Box im Dorf öffnen */
+  onJukebox?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
   onBrowse?: (p: EnvProp) => void;
   /** Runde 12: kaufbare Upgrades je Ort (von der Upgrade-Leiste), für den goldenen Pfeil über Gebäuden. */
@@ -920,10 +931,11 @@ export class Game {
           const h = this.houses[k.house];
           if (h) { h.used--; k.x = h.x; }
           k.y = GROUND_Y - 8;
-          if (k.house === CAMP_HOUSE) this.expedition.plus.wakeCamp(k); // Basislager unten im Schacht
+          const inCamp = k.house === CAMP_HOUSE;
           k.house = -1; k.mode = 'work';
           k.energy = (110 + rnd() * 70) * st.energyMult * (k.trait === 'fleissig' ? 1.4 : 1);
           k.rested = 60; k.warm = st.warmDur;
+          if (inCamp) this.expedition.plus.wakeCamp(k); // Basislager unten im Schacht (Runde 13: Feuer und Essen wirken danach)
           this.sparkle(k.x, k.y - 4, 6);
           k.retryT = 0;
         }
@@ -2403,6 +2415,8 @@ export class Game {
     if (vp) { openVillagerCard(this, vp); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
+    // Runde 13: Klick aufs Basislager öffnet den Lager-Ausbau
+    if (this.expedition.plus.campHit(x, y)) { this.onPlace?.('camp'); this.userActed(); return true; }
     const f = this.field;
     // Runde 12: Klick aufs Nagelbrett öffnet die Plinko-Upgrades
     if (isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) {
@@ -2959,7 +2973,9 @@ export class Game {
         : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
         : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
         : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
-      const anim = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
+      const anim0 = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
+      // Runde 13 (nur Optik): beim Herumstehen ab und zu gähnen, am Kopf kratzen, Staub abschütteln oder summen
+      const anim = anim0 === 'idle' && !moving && !k.mining ? fidget(k.phase, t, sp) : anim0;
       const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
       const floorY = floorUnderK;
