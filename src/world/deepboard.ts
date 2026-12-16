@@ -155,7 +155,7 @@ export class DeepBoard {
     const fever = g.px.fever > 0 ? g.px.feverMult : 1;
     const gain = g.capPlinko(b, b.value * bin.m * g.st.binMult * fever);
     const x = this.left + (k + 0.5) * this.binW, y = this.binTop;
-    g.addOre(gain, b.x, y - 2);
+    g.addOre(gain, b.x, y - 2, !!b.bonus);
     if (g.inView(x, y, 40)) { g.ring(b.x, y - 2, BIN_COL[bin.kind], 12); g.floatNum(b.x, y - 8, gain, FC.ore, 9); }
     switch (bin.kind) {
       case 'coin':

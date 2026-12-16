@@ -218,10 +218,14 @@ function confirmReset() {
   });
 }
 
+/** Seit wann der Tab versteckt ist (0 = sichtbar). Solange zählt die Abwesenheit ab diesem Moment. */
+let awaySince = 0;
 function save() {
   if (resetting) return;
   game.saveField();
-  saveLocal(game.s);
+  // Runde 14: im versteckten Tab läuft das Spiel nicht weiter, das Speichern alle 10 s aber schon (gedrosselt).
+  // Vorher rückte jedes dieser Speichern „zuletzt da“ auf jetzt vor: nach Stunden in einem anderen Tab gab es fast kein Offline-Erz.
+  saveLocal(game.s, awaySince || Date.now());
 }
 
 function center(el: HTMLElement) {
@@ -429,12 +433,18 @@ async function start() {
   // Speichern
   setInterval(save, 10000);
   window.addEventListener('beforeunload', save);
-  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { save(); hiddenAt = Date.now(); }
-    else if (hiddenAt) {
-      if (!isModalOpen()) applyOffline(game.s, Date.now());
-      hiddenAt = 0;
+    if (document.hidden) { if (!awaySince) { save(); awaySince = Date.now(); } }
+    else if (awaySince) {
+      const since = awaySince, back = Date.now();
+      awaySince = 0;
+      // Runde 14: ist gerade ein Fenster offen, kommt „Willkommen zurück“ danach (vorher ging die Offline-Zeit dann verloren)
+      const later = () => {
+        if (isModalOpen() || document.querySelector('.packstage')) { setTimeout(later, 500); return; }
+        game.s.lastSave = since;
+        applyOffline(game.s, back);
+      };
+      later();
     }
   });
 

@@ -27,6 +27,8 @@ export interface Ball {
   star?: boolean; zap?: boolean; kHits?: number;
   /** Summe der Nagel-Level aller getroffenen Nägel (Nagel-Level) */
   lvSum?: number;
+  /** Willkommens-Regen nach Abwesenheit: Erz zählt als Bonus (nicht in die Erz-Rate) */
+  bonus?: boolean;
 }
 /** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen, 7 Stern, 8 Blitz (Runde 10) */
 export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
