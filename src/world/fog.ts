@@ -81,22 +81,34 @@ export class Fog {
   private dirty = true;
   private cols = 0;
   private rows = 0;
+  /** Reihen Erdreich über dem Feld (Fels unter dem Dorf), die mit im Nebel-Gitter liegen */
+  private top = 0;
 
   /** Deckkraft (0..1) über Zelle i, wie gerade gezeichnet. */
-  alpha(i: number): number { return this.on ? this.cur[i] ?? 0 : 0; }
+  alpha(i: number): number { return this.on ? this.cur[i + this.top * this.cols] ?? 0 : 0; }
   /** Zelle (fast) ganz im Dunkeln: dann auch kein Leuchten durchscheinen lassen. */
-  hidden(i: number): boolean { return this.on && (this.cur[i] ?? 0) > 0.6; }
+  hidden(i: number): boolean { return this.on && (this.cur[i + this.top * this.cols] ?? 0) > 0.6; }
+  /** wie hidden, aber Zeile/Spalte im ganzen Gitter (Reihe 0 = Dorf-Boden); außerhalb: false */
+  hiddenAt(col: number, row: number): boolean {
+    if (!this.on || col < 0 || col >= this.cols || row < 0 || row >= this.rows) return false;
+    return (this.cur[row * this.cols + col] ?? 0) > 0.6;
+  }
+  /** Reihen über dem Feld im Gitter */
+  get topRows() { return this.top; }
 
-  /** Abstände holen (bei Feldwechsel sofort ohne Übergang), höchstens 4x je Sekunde neu. */
-  update(g: FogGrid, key: string, ver: number, time: number, dt: number) {
+  /**
+   * Abstände holen (bei Feldwechsel sofort ohne Übergang), höchstens 4x je Sekunde neu.
+   * Das Gitter beginnt `top` Reihen über dem Feld (am Dorf-Boden): so zählt das Ausblenden ab dem Dorf.
+   */
+  update(g: FogGrid, key: string, ver: number, time: number, dt: number, top = 0) {
     if (!this.on) return;
     const n = g.cols * g.rows;
-    const fresh = key !== this.key || this.cur.length !== n;
+    const fresh = key !== this.key || this.cur.length !== n || top !== this.top;
     if (fresh || (ver !== this.ver && time - this.at > 0.25) || time - this.at > 2) {
       this.dist = fogDistance(g);
       this.ver = ver; this.at = time;
       if (fresh) {
-        this.key = key; this.cols = g.cols; this.rows = g.rows;
+        this.key = key; this.cols = g.cols; this.rows = g.rows; this.top = top;
         this.cur = new Float32Array(n);
         for (let i = 0; i < n; i++) this.cur[i] = FOG_ALPHA[this.dist[i]] ?? 1;
         this.img = null; this.dirty = true;
@@ -124,8 +136,8 @@ export class Fog {
     if (this.dirty) {
       const px = this.img.data, c = this.cur, cols = this.cols;
       for (let y = 0; y < H; y++) {
-        // Gestein neben dem Feld: unbekannt (dunkel), nur zum Feldrand hin weich angeglichen
-        const side = 255;
+        // Gestein neben dem Feld: unter dem Dorf weich ab dem Boden ausgeblendet, tiefer dunkel, zum Feldrand hin angeglichen
+        const side = y < this.top ? Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? 1)) : 255;
         for (let xx = 0; xx < W; xx++) {
           const cx = xx - M;
           let a: number;
@@ -147,12 +159,16 @@ export class Fog {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
-    ctx.drawImage(cv, 0, 0, W, H, left - M * block, 0, W * block, H * block);
-    // weiter draußen: Gestein neben dem Feld ganz dunkel
+    const y0 = -this.top * block;
+    ctx.drawImage(cv, 0, 0, W, H, left - M * block, y0, W * block, H * block);
+    // weiter draußen: Gestein neben dem Feld, ab dem Dorf-Boden weich dunkler, im Feld-Bereich ganz dunkel
     const L = left - M * block, R = left + (this.cols + M) * block;
-    ctx.fillStyle = 'rgb(3,1,8)';
-    if (viewX0 < L) ctx.fillRect(viewX0, 0, L - viewX0 + 0.5, fieldH);
-    if (viewX1 > R) ctx.fillRect(R - 0.5, 0, viewX1 - R + 0.5, fieldH);
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + Math.max(1, this.top) * block);
+    for (let k = 0; k <= this.top; k++) g.addColorStop(this.top ? k / this.top : 1, `rgba(3,1,8,${FOG_ALPHA[Math.min(FOG_CAP, k)] ?? 1})`);
+    if (this.top) g.addColorStop(1, 'rgba(3,1,8,1)');
+    ctx.fillStyle = g;
+    if (viewX0 < L) ctx.fillRect(viewX0, y0, L - viewX0 + 0.5, fieldH - y0);
+    if (viewX1 > R) ctx.fillRect(R - 0.5, y0, viewX1 - R + 0.5, fieldH - y0);
     ctx.restore();
   }
 }

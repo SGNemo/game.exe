@@ -497,10 +497,11 @@ export class Game {
   /** Liegt der Welt-Punkt (x, y) im dichten Nebel? (Feld und Gestein daneben, nur mit Grafik) */
   fogAt(x: number, y: number): boolean {
     const f = this.field;
-    if (!this.fog.on || y < 0 || y >= f.height) return false;
-    const r = Math.floor(y / BLOCK), c = Math.floor((x - f.left) / BLOCK);
-    if (c < 0 || c >= f.cols) return r >= 3; // neben dem Feld: nur ganz oben bekannt
-    return this.fog.hidden(r * f.cols + c);
+    const top = this.fog.topRows;
+    if (!this.fog.on || y < -top * BLOCK || y >= f.height) return false;
+    const r = Math.floor(y / BLOCK) + top, c = Math.floor((x - f.left) / BLOCK);
+    if (c < 0 || c >= f.cols) return r >= 3; // neben dem Feld: nur oben am Dorf bekannt
+    return this.fog.hiddenAt(c, r);
   }
   private fogT = -1;
   /** Spalten eines Feldes: Hauptfeld plus Seitenstollen (bei einem bestehenden Feld dessen Stollen, sonst aus den Upgrades). */
@@ -3592,8 +3593,14 @@ export class Game {
     {
       const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
       this.fogT = t;
-      fog.update({ cols: f.cols, rows: f.rows, isOpen: i => !f.isAlive(i) && !f.solid[i], canSee: i => { const sd = f.sideOf(i); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; }, extra: this.portals.active ? this.portals.cells : undefined, entry: x => f.isEntry(x) },
-        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt);
+      // Gitter ab dem Dorf-Boden: Erdreich-Reihen (Schacht, Seile, Lagerhöhle offen) + Feld
+      const S = SHAFT_ROWS, cols = f.cols, lay = this.expedition.plus.campLayout();
+      const earthOpen = (x: number, r: number) => f.isEntry(x) || (!!lay && r >= S - 2 && f.left + (x + 0.5) * BLOCK > lay.x0 && f.left + (x + 0.5) * BLOCK < lay.x1);
+      fog.update({ cols, rows: f.rows + S,
+        isOpen: j => { const r = Math.floor(j / cols); if (r < S) return earthOpen(j - r * cols, r); const i = j - S * cols; return !f.isAlive(i) && !f.solid[i]; },
+        canSee: j => { if (j < S * cols) return true; const sd = f.sideOf(j - S * cols); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; },
+        extra: this.portals.active ? this.portals.cells.map(c => c + S * cols) : undefined },
+        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
@@ -3824,7 +3831,7 @@ export class Game {
   /** Runde 18: Fog of War über Feld und Gestein daneben, danach was man trotzdem wissen soll (Tiefen, unerforschte Stollen). */
   private renderFog(ctx: CanvasRenderingContext2D) {
     const f = this.field, v = this.view;
-    if (v.y1 >= 0 && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
+    if (v.y1 >= GROUND_Y && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
