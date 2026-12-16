@@ -789,8 +789,9 @@ export class Field {
     /** Reihe, in der die Schicht von (x0, y0) an Spalte x liegt */
     const follow = (x0: number, y0: number, x: number) => Math.round(y0 + strataShift(g, this.xc(x0), y0) - strataShift(g, this.xc(x), y0));
     if (st.rock && H >= 8) {
+      const vein0 = this.vein.slice(); // Runde 22: Erz entfernter Mini-Felsen zurückgeben
       // Felsinseln: flache Klumpen entlang der Schichten (wie harte Bänke im Gestein), die man umgraben muss
-      const islands = Math.round((W * H) / 110);
+      const islands = Math.round((W * H) / 85);
       for (let n = 0; n < islands; n++) {
         const x0 = Math.floor(rr() * W), y0 = 2 + Math.floor(rr() * (H - 2));
         const len = 3 + Math.floor(rr() * 7);
@@ -802,6 +803,18 @@ export class Field {
           if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
           if (rr() < 0.7) x = clampN(x + dir, 0, W - 1); else dy += rr() < 0.5 ? -1 : 1;
           dy = clampN(dy, -1, 1);
+        }
+      }
+      // Runde 22 (Wunsch der Person: mehr unzerstörbarer Fels, mit dem etwas passiert): große Felsbrocken,
+      // 3-6 breit und 2-3 hoch, oben flach (Platz für Dinge obendrauf), Ecken unten abgerundet
+      const boulders = Math.round((W * H) / 170);
+      for (let n = 0; n < boulders; n++) {
+        const bw = 3 + Math.floor(rr() * 4), bh = 2 + (rr() < 0.4 ? 1 : 0);
+        const x0 = Math.floor(rr() * Math.max(1, W - bw)), y0 = 3 + Math.floor(rr() * Math.max(1, H - 4 - bh));
+        for (let dy = 0; dy < bh; dy++) for (let dx = 0; dx < bw; dx++) {
+          if (dy === bh - 1 && (dx === 0 || dx === bw - 1) && rr() < 0.7) continue;
+          const i = this.at(x0 + dx, y0 + dy);
+          if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
         }
       }
       // Felsbänder mit engen Gängen: harte Schicht, die der Neigung folgt, mit 1-2 schmalen Lücken
@@ -821,6 +834,37 @@ export class Field {
           if (yy < 3 || yy > H - 2) continue;
           for (let t = 0; t < thick; t++) { const i = this.at(x, yy + t); if (free(i)) { this.solid[i] = true; this.vein[i] = ''; } }
         }
+      }
+      // Runde 22: Felsvorsprünge an der Seitenwand (hängen an der Wand statt frei zu schweben)
+      const ledges = 1 + Math.floor(H / 8);
+      for (let n = 0; n < ledges; n++) {
+        const y = 3 + Math.floor(rr() * Math.max(1, H - 5)), left = rr() < 0.5;
+        let x = left ? 0 : W - 1;
+        while (x >= 0 && x < W && this.side(x, y) !== 0) x += left ? 1 : -1;
+        if (x < 0 || x >= W) continue;
+        const len = 3 + Math.floor(rr() * 4), thick = rr() < 0.4 ? 2 : 1;
+        for (let t = 0; t < thick; t++) for (let k = 0; k < len - t * 2; k++) {
+          const i = this.at(x + (left ? k : -k), y + t);
+          if (free(i)) { this.solid[i] = true; this.vein[i] = ''; }
+        }
+      }
+      // Runde 22: winzige frei schwebende Felsstücke (unter 4 Zellen, ohne Halt an Wand/Rand/anderem Fels) wieder entfernen
+      const seen = new Uint8Array(W * H);
+      for (let s0 = 0; s0 < W * H; s0++) {
+        if (seen[s0] || !this.solid[s0] || !ok(s0) || this.edge[s0] || this.isChasm(s0)) continue;
+        const comp = [s0];
+        seen[s0] = 1;
+        let anchored = false;
+        for (let h = 0; h < comp.length; h++) {
+          const i = comp[h], x = this.x(i), y = this.y(i);
+          if (x === 0 || x === W - 1 || y === H - 1 || this.side(x, y) !== 0) anchored = true;
+          for (const j of this.neighbors(i)) {
+            if (!this.solid[j] || seen[j]) continue;
+            if (!ok(j) || this.edge[j] || this.isChasm(j)) { anchored = true; continue; }
+            seen[j] = 1; comp.push(j);
+          }
+        }
+        if (!anchored && comp.length < 4) for (const i of comp) { this.solid[i] = false; this.vein[i] = vein0[i]; }
       }
     }
     // Höhlen: offene Taschen im Feld, erst durch Graben erreichbar. Unregelmäßig und eher breit als hoch
