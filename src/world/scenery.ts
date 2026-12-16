@@ -340,7 +340,7 @@ export class Scenery {
   caveCell(x: number, y: number): Biome { return ALL_CAVES[this.map.sync(this.g.field).cell(x, y)]; }
 
   /** Bekannte Deko-Sprites (neue Namen aus der Grafik-Runde 2 erst, wenn sie da sind). */
-  private has = (k: string) => (hasSheet('cave_deco') && hasAnim('cave_deco', k)) || FALLBACK.has(k);
+  has = (k: string) => (hasSheet('cave_deco') && hasAnim('cave_deco', k)) || FALLBACK.has(k);
 
   /** Neue Zone erreicht? Dann ein Banner (einmal pro Lauf und Zone). */
   update(dt: number) {
