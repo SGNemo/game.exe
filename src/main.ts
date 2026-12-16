@@ -558,6 +558,7 @@ async function start() {
       for (let i = 0; i < steps; i++) game.update(dt / steps);
     }
     game.render(ctx);
+    guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
     hudT += dt;
