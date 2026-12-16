@@ -53,6 +53,7 @@ export const PLACE_NAME: Record<string, string> = {
   windmill: 'an der Windmühle', observatory: 'an der Sternwarte', wishwell: 'am Wunschbrunnen', statue: 'bei der Statue',
   notice_board: 'am Schwarzen Brett', shaft: 'am Schacht', smithy: 'in der Schmiede', woodpile: 'am Holzplatz', storehouse: 'beim Lager',
   townhall: 'am Rathaus', belltower: 'am Glockenturm', cardshop: 'im Kartenladen', greenhouse: 'im Gewächshaus',
+  gluecksrad: 'am Glücksrad',
 };
 
 /** Gebäude, die sich ein Bewohner wünschen kann (Upgrade-Id → Text). */
@@ -60,7 +61,7 @@ export const WISH_BUILDINGS: Record<string, string> = {
   tavern: 'eine Taverne', well: 'einen Brunnen', smithy: 'eine Schmiede', stall: 'einen Marktstand', lanterns: 'Laternen am Weg',
   storehouse: 'ein Lager', bakery: 'eine Bäckerei', belltower: 'einen Glockenturm', library: 'eine Bibliothek', windmill: 'eine Windmühle',
   bank: 'eine Schatzkammer', cardshop: 'einen Kartenladen', observatory: 'eine Sternwarte', greenhouse: 'ein Gewächshaus',
-  wishwell: 'einen Wunschbrunnen', townhall: 'ein Rathaus',
+  wishwell: 'einen Wunschbrunnen', townhall: 'ein Rathaus', gluecksrad: 'ein Glücksrad',
 };
 /** Wünsche, wenn alles gebaut ist. */
 export const SMALL_WISHES = ['ein Dorffest', 'einen Kuchen', 'Sonnenschein', 'ein Nickerchen', 'neue Socken', 'einen Drachen', 'mehr Glühwürmchen', 'eine Sternschnuppe'];

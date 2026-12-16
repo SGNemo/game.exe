@@ -335,3 +335,9 @@ Neues Wunder: Funktion in `sprites_wunder.py` + Eintrag in `WONDERS` (dort und i
 | `villager` | 12×12 | + stretch, look, yawn, wave, hum, sweep je Stil (`_b`, `_c`) |
 
 Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` = Boss-Stufe) + Eintrag in `MONSTERS`/`PAINT`.
+
+## Runde 15 Glücksrad (`tools/sprites_gluecksrad.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `gluecksrad` | 56×56 | `stand` (4, 3 fps): Stand mit goldenem Lämpchen-Ring (reihum sanft heller), Wimpel-Kette, Pult, Zirkus-Bühne. Das Rad (Radius 15, Mitte x 28 / y 22) und den Zeiger malt das Spiel Pixel für Pixel (`src/world/wheel.ts`) |
