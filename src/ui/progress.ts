@@ -2,7 +2,7 @@
 import { numHtml } from './coinart';
 import { oreTxt } from '../coins';
 import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, KERN_BY_ID, KERN_UPS, kernGain, kernUpOpen, phaseOf, PHASES } from '../data/progress';
-import { bindMeisterSection, meisterSectionHtml } from './endgame';
+import { bindDenkmalSection, bindMeisterSection, denkmalSectionHtml, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
 import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
@@ -102,7 +102,8 @@ export function openKernMenu(game: Game): HTMLElement {
     <div class="cards" id="kernups"></div>
     ${s.kern.count > 0 ? `<h3>Tiefer Kern <span style="color:#ff9ad8">· Stufe 2 des Kern-Baums</span> <span style="color:var(--dim)">· ab dem 3. Kernbruch</span></h3>
     <div class="cards" id="kernups2"></div>` : ''}
-    ${meisterSectionHtml(game)}`);
+    ${meisterSectionHtml(game)}
+    ${denkmalSectionHtml(game)}`);
   const box = p.querySelector('#kernups')!, box2 = p.querySelector('#kernups2');
   for (const u of KERN_UPS) {
     const lvl = s.kern.ups[u.id] || 0;
@@ -129,6 +130,7 @@ export function openKernMenu(game: Game): HTMLElement {
     (deep ? box2! : box).appendChild(el);
   }
   bindMeisterSection(p);
+  bindDenkmalSection(p);
   for (const el of p.querySelectorAll<HTMLElement>('span.al-tier')) {
     const l = Number(el.dataset.tier);
     if (hasAnim('auto_badge', 'idle')) {

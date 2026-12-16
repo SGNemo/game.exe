@@ -271,14 +271,28 @@ export class Surface {
   private night() { return 1 - daylight(dayPhase(this.g.time)); }
 
   /** Polarlicht (ab Stufe 4, nachts): weiche, wehende Bänder in Pixel-Streifen. */
+  private auroraPaths = new Map<string, Path2D>();
   private renderAurora(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const a = stageAlpha(this.level, PART_STAGE.aurora) * this.night();
     if (a <= 0.02 || FX.level === 'low') return;
+    // Runde 14 (Leistung): nur den sichtbaren Teil zeichnen (Bänder liegen etwa 200-300 px über dem Boden)
+    const v = this.g.view;
+    if (v.y1 < GROUND_Y - 300 || v.y0 > GROUND_Y - 90) return;
+    x0 = Math.max(x0, v.x0 - 3); x1 = Math.min(x1, v.x1 + 3);
     const t = this.g.time, par = this.g.camX * 0.9;
     const cols = this.biome.id === 'kristall' ? ['120,240,230', '190,140,255'] : this.biome.id === 'wueste' ? ['255,150,190', '160,120,255'] : ['110,240,170', '150,120,255'];
     const step = 3;
     const op = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter'; // Licht addiert sich, dunkelt den Himmel nie ab
+    // Runde 14 (Leistung): Streifen gleicher Farbe als ein Pfad füllen. Bei „lighter“ ist die Reihenfolge egal und
+    // Streifen einer Farbe überlappen sich nie, darum sieht es genauso aus wie tausende einzelne Rechtecke.
+    const paths = this.auroraPaths;
+    paths.clear();
+    const add = (col: string, x: number, y: number, w: number, h: number) => {
+      let p = paths.get(col);
+      if (!p) { p = new Path2D(); paths.set(col, p); }
+      p.rect(x, y, w, h);
+    };
     for (let band = 0; band < 2; band++) {
       const base = -250 + band * 34, c = cols[band];
       for (let x = Math.floor(x0 / step) * step; x < x1; x += step) {
@@ -286,12 +300,12 @@ export class Surface {
         const y = base + Math.sin(u * 2 + t * 0.15) * 22 + Math.sin(u * 5.3 - t * 0.27) * 8;
         const k = 0.5 + 0.5 * Math.sin(u * 3.1 + t * 0.4 + band);
         const h = 26 + 22 * k;
-        ctx.fillStyle = `rgba(${c},${(a * 0.1 * (0.3 + 0.7 * k)).toFixed(3)})`;
-        ctx.fillRect(x, y, step, h);
-        ctx.fillStyle = `rgba(${c},${(a * 0.05 * k).toFixed(3)})`;
-        ctx.fillRect(x, y + h, step, h * 0.6);
+        add(`rgba(${c},${(a * 0.1 * (0.3 + 0.7 * k)).toFixed(3)})`, x, y, step, h);
+        add(`rgba(${c},${(a * 0.05 * k).toFixed(3)})`, x, y + h, step, h * 0.6);
       }
     }
+    for (const [col, p] of paths) { ctx.fillStyle = col; ctx.fill(p); }
+    paths.clear();
     ctx.globalCompositeOperation = op;
   }
 

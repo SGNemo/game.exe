@@ -5,6 +5,7 @@
 // - Jäger-Krümel jagen Monster mit dem Holzschwert; besiegte Monster lassen Glibber fallen (s.mats.glibber, z. B. für Trampoline).
 // - Nach einer Weile werden Monster müde und buddeln sich wieder ein, damit nichts ewig blockiert.
 // Ton: cozy, nie frustrierend. Höchstens 20 % des Schwarms liegen gleichzeitig im Grab.
+import { isUnlocked } from '../data/unlocks';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheetFrameH } from '../assets';
 import { markWarden, WARDEN_BLOCKS, WARDEN_BY_TYPE, WARDEN_HP, WARDEN_INTRO, WARDEN_LIFE, WARDEN_ORE, WARDEN_ROAR, wardenDue, MONSTER_BY_ID, type WardenDef, BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
@@ -401,7 +402,7 @@ export class Monsters {
     const [gx, gy] = this.gravePos(k);
     k.x = gx; k.y = gy; k.vx = 0; k.vy = 0;
     this.souls.push({ k, x: x0, y: y0, x0, y0, t: 0, dur: 2.6 });
-    if (first) g.banner = { text: 'Ein Krümel liegt auf dem Friedhof', sub: `keine Sorge: in ${fmt(k.deadT)} s steigt er wieder aus dem Grab · Friedhof-Upgrades im Dorf`, life: 5, color: '#d8c8ff' };
+    if (first) g.banner = { text: 'Ein Krümel liegt auf dem Friedhof', sub: `keine Sorge: in ${fmt(k.deadT)} s steigt er wieder aus dem Grab${isUnlocked(g.s, 'dorf') ? ' · Friedhof-Upgrades im Dorf' : ''}`, life: 5, color: '#d8c8ff' };
   }
 
   private revive(k: Krumel) {

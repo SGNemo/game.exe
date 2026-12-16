@@ -41,6 +41,23 @@ export function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: num
   ctx.imageSmoothingEnabled = sm;
 }
 
+/** Runde 14 (Leistung): viele Lichtflecken auf einmal, Zeichen-Zustand nur einmal setzen (gleiches Bild wie glow je Fleck). */
+export function glowMany(ctx: CanvasRenderingContext2D, list: [number, number, string, number, number?][], def = 0.55) {
+  if (!list.length) return;
+  const pa = ctx.globalAlpha, op = ctx.globalCompositeOperation, sm = ctx.imageSmoothingEnabled;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = true;
+  for (const [x, y, rgb, r, a0] of list) {
+    const a = (a0 ?? def) * FX.glow;
+    if (r <= 0 || a <= 0.003) continue;
+    ctx.globalAlpha = pa * Math.min(1, a);
+    ctx.drawImage(sprite(rgb, 'soft'), x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = pa;
+  ctx.globalCompositeOperation = op;
+  ctx.imageSmoothingEnabled = sm;
+}
+
 // ---------------- Runde 12: Pixel-Licht aus dem Sheet light_glow ----------------
 
 /** Farbtöne des Sheets light_glow und ihr Rückfall als Verlauf, falls das Sheet fehlt. */

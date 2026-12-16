@@ -15,3 +15,16 @@
 .card.k-deep { border-color: #ff5ad8; background: linear-gradient(180deg, #2a0f24, #120a20); }
 .card.k-locked { opacity: .55; filter: grayscale(.6); }
 .card .ck-need { color: #ff9ad8; font: 12px Silkscreen, monospace; }
+/* Runde 14: Denkmäler (Endgame-Ziele) im Kern-Menü */
+.dm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.dm-card { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center; padding: 6px 8px;
+  background: var(--panel2); border: 2px solid var(--line); clip-path: var(--notch); }
+.dm-card .dm-ico { width: 32px; height: 64px; display: grid; place-items: end center; }
+.dm-card .dm-ico canvas { image-rendering: pixelated; }
+.dm-card b { display: block; font: 15px Silkscreen, monospace; color: var(--ink); }
+.dm-card small { display: block; color: var(--dim); font-size: 13px; }
+.dm-pips { display: flex; gap: 3px; margin: 3px 0; }
+.dm-pips i { width: 12px; height: 8px; background: #2b1d45; border: 1px solid #3c2d5c; }
+.dm-val { font: 13px Silkscreen, monospace; color: var(--ink); }
+.dm-rew { font: 12px Silkscreen, monospace; color: #ff9a5a; }
+.dm-rank { font: 14px Silkscreen, monospace; }
