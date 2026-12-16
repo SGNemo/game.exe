@@ -1,20 +1,23 @@
 // Booster-Karten. Doppelte Karten leveln die vorhandene auf. Seltenheit bestimmt Stärke und Max-Level.
 import { pct } from '../format';
+import { MAX_LEVEL } from './levels';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
-export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges';
+export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges' | 'Held';
 
 export const RARITY: Record<Rarity, { name: string; weight: number; maxLevel: number; color: string }> = {
-  common: { name: 'Gewöhnlich', weight: 70, maxLevel: 10, color: '#b9c3cf' },
-  rare: { name: 'Selten', weight: 23, maxLevel: 8, color: '#5ab0ff' },
-  epic: { name: 'Episch', weight: 6, maxLevel: 6, color: '#c77dff' },
-  legendary: { name: 'Legendär', weight: 1, maxLevel: 5, color: '#ffc94a' },
+  common: { name: 'Gewöhnlich', weight: 70, maxLevel: MAX_LEVEL, color: '#b9c3cf' },
+  rare: { name: 'Selten', weight: 23, maxLevel: MAX_LEVEL, color: '#5ab0ff' },
+  epic: { name: 'Episch', weight: 6, maxLevel: MAX_LEVEL, color: '#c77dff' },
+  legendary: { name: 'Legendär', weight: 1, maxLevel: MAX_LEVEL, color: '#ffc94a' },
 };
 
 export interface CardIcon {
   sheet: string;
   anim: string;
   tint?: string;
+  /** Ersatz, solange das eigentliche Sprite noch fehlt. */
+  alt?: { sheet: string; anim: string; tint?: string };
 }
 
 export interface CardDef {
@@ -24,10 +27,12 @@ export interface CardDef {
   kind: CardKind;
   effect: (lvl: number) => string;
   icon: CardIcon;
+  /** Tiefen-Karte (Runde 11): kommt erst in Packs, wenn der Tiefenrekord so tief ist (Meter). */
+  minDepth?: number;
 }
 
 /** Arbeiter-Arten: Sprite-Datei (vom Grafik-Thread) und Farbe für Platzhalter. */
-export const WORKERS: Record<string, { sheet: string; tint: string }> = {
+export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: string; scale?: number; sx?: number }> = {
   normal: { sheet: 'krumel', tint: '' },
   bohr: { sheet: 'krumel_bohrer', tint: '#8fd3ff' },
   saeger: { sheet: 'krumel_saeger', tint: '#9fe3a0' },
@@ -37,7 +42,46 @@ export const WORKERS: Record<string, { sheet: string; tint: string }> = {
   maulwurf: { sheet: 'krumel_maulwurf', tint: '#b08a6a' },
   fackler: { sheet: 'krumel_fackler', tint: '#ffb36a' },
   sammler: { sheet: 'krumel_sammler', tint: '#7af0c8' },
+  geist: { sheet: 'krumel_geist', tint: '#e8f0ff' },
+  frost: { sheet: 'krumel_frost', tint: '#9ae8ff' },
+  trommler: { sheet: 'krumel_trommler', tint: '#ff9ad0' },
+  glueck: { sheet: 'krumel_glueck', tint: '#8af07a' },
+  wirbel: { sheet: 'krumel_wirbel', tint: '#7aa8ff' },
+  sucher: { sheet: 'krumel_schatz', tint: '#e0b060' },
+  // Runde 2: solange der Grafik-Thread die eigenen Sheets noch nicht geliefert hat, gefärbte/skalierte Platzhalter
+  riese: { sheet: 'krumel_riese', tint: '#c9a27a', fallback: 'krumel_hammer', scale: 1.5 },
+  flitzer: { sheet: 'krumel_flitzer', tint: '#ffe36a', fallback: 'krumel', scale: 0.9 },
+  knirps: { sheet: 'krumel_knirps', tint: '#ffb0d8', fallback: 'krumel', scale: 0.55 },
+  dicker: { sheet: 'krumel_dicker', tint: '#f0a070', fallback: 'krumel', scale: 1.15, sx: 1.45 },
+  glieder: { sheet: 'krumel_glieder', tint: '#e8d8c8', fallback: 'krumel', scale: 0.8 },
+  // Runde 3: Jäger-Krümel (Monster jagen)
+  jaeger: { sheet: 'krumel_jaeger', tint: '#ff9a7a', fallback: 'krumel', scale: 1.05 },
+  // Runde 11: Tiefen-Krümel (Karten erst ab Rekordtiefe, siehe DEEP_KINDS)
+  kristall: { sheet: 'krumel_kristall', tint: '#9cc8ec', fallback: 'krumel' },
+  glut: { sheet: 'krumel_glut', tint: '#ee8048', fallback: 'krumel' },
+  lanze: { sheet: 'krumel_lanze', tint: '#8c9ab4', fallback: 'krumel' },
+  stern: { sheet: 'krumel_stern', tint: '#8f82ec', fallback: 'krumel' },
+  schatten: { sheet: 'krumel_schatten', tint: '#463a66', fallback: 'krumel' },
+  // Runde 15: Leben & Glück (auch Tiefen-Karten, Set „Glücksbringer“)
+  pilz: { sheet: 'krumel_pilz', tint: '#d8584a', fallback: 'krumel' },
+  imker: { sheet: 'krumel_imker', tint: '#f2c04a', fallback: 'krumel' },
+  spiegel: { sheet: 'krumel_spiegel', tint: '#c4d0e8', fallback: 'krumel' },
 };
+/** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
+export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170 };
+/** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
+export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
+  const w = WORKERS[kind];
+  if (has(w.sheet) || !w.fallback) return { sheet: w.sheet, scale: 1, sx: 1 };
+  return { sheet: w.fallback, tint: w.tint, scale: w.scale ?? 1, sx: w.sx ?? 1 };
+}
+/** Legendäre Helden im Dorf. Boni wirken in stats.ts über das Karten-Level. */
+export const HEROES: { id: string; name: string; anim: string; tint: string; effect: (l: number) => string }[] = [
+  { id: 'h_koenig', name: 'Krümel-König', anim: 'koenig', tint: '#ffd04d', effect: l => `Held im Dorf: alles Erz +${pct(0.25 * l)}` },
+  { id: 'h_ritter', name: 'Ritter Bröselbart', anim: 'ritter', tint: '#cfd8e8', effect: l => `Held im Dorf: Schaden +${pct(0.25 * l)}` },
+  { id: 'h_hexe', name: 'Kräuterhexe Mira', anim: 'hexe', tint: '#c77dff', effect: l => `Held im Dorf: seltene Karten +${pct(0.15 * l)} häufiger, Fundstücke +${pct(0.1 * l)}` },
+  { id: 'h_drache', name: 'Drachi', anim: 'drache', tint: '#5cf07a', effect: l => `Held im Dorf: alle Fächer +${pct(0.2 * l)}, Kugeln +${pct(0.1 * l)} schneller` },
+];
 const wicon = (k: string, anim = 'idle'): CardIcon => ({ sheet: WORKERS[k].sheet, anim });
 
 export const CARDS: CardDef[] = [
@@ -54,19 +98,61 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Blitzer, Blitze auf 5 Blöcke irgendwo`, icon: wicon('magier') },
   { id: 'hammer', name: 'Hammer-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
     effect: l => `${l} Hammer, Riesenschlag mit 40× Schaden`, icon: wicon('hammer', 'mine') },
+  { id: 'riese', name: 'Riesen-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Riesen: langsam, aber ×4 Schaden, zerbröseln den Block dahinter mit`, icon: wicon('riese', 'mine') },
+  { id: 'flitzer', name: 'Flitzer-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Flitzer: rennen doppelt so schnell, holen die fernen Ecken`, icon: wicon('flitzer', 'walk') },
+  { id: 'knirps', name: 'Knirps-Bande', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${3 * l} Knirpse: winzig, klettern flink, knabbern die obersten Reihen`, icon: wicon('knirps', 'hop') },
+  { id: 'dicker', name: 'Dicker Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Dicke: Bauchplatscher trifft 3 Blöcke mit ×8 Schaden`, icon: wicon('dicker', 'mine') },
+  { id: 'glieder', name: 'Der Gliedermann', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Gliedermänner: lange Arme greifen mehrere Blöcke, lange Beine laufen schnell. Er starrt manchmal.`, icon: wicon('glieder', 'idle') },
+  { id: 'jaeger', name: 'Jäger-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Jäger: jagen Monster mit dem Holzschwert, Schwerthiebe +${pct(0.2 * l)}`, icon: { sheet: 'krumel_jaeger', anim: 'idle', alt: { sheet: 'krumel', anim: 'idle', tint: '#ff9a7a' } } },
   { id: 'fackler', name: 'Fackel-Krümel', rarity: 'common', kind: 'Krümel-Art',
     effect: l => `${l} Fackelträger: stellen im Dunkeln Fackeln auf, Licht gibt +${15 + 5 * l} % Schaden`, icon: wicon('fackler') },
   { id: 'maulwurf', name: 'Maulwurf-Krümel', rarity: 'rare', kind: 'Krümel-Art',
     effect: l => `${l} Maulwürfe, 3× Schaden auf Erde und Stein`, icon: wicon('maulwurf', 'mine') },
   { id: 'sammler', name: 'Sammler-Krümel', rarity: 'epic', kind: 'Krümel-Art',
     effect: l => `${l} Sammler, suchen Erzadern, jedes Erz gibt eine Extra-Kugel`, icon: wicon('sammler') },
+  { id: 'glueck', name: 'Glücks-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Glückspilze, würfeln bei jedem Biss: Pech, ×3, ×10 oder JACKPOT ×50`, icon: wicon('glueck') },
+  { id: 'wirbel', name: 'Wirbel-Krümel', rarity: 'common', kind: 'Krümel-Art',
+    effect: l => `${l} Wirbel, drehen sich ab und zu wie ein Kreisel und treffen alles rundherum`, icon: wicon('wirbel') },
+  { id: 'frost', name: 'Frost-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Frost-Krümel, frieren Blöcke ein: alle Krümel machen darauf ×2 Schaden`, icon: wicon('frost') },
+  { id: 'sucher', name: 'Schatzsucher-Krümel', rarity: 'rare', kind: 'Krümel-Art',
+    effect: l => `${l} Schatzsucher, wittern Spezial-Blöcke und Schätze, holen ×3 Wert raus`, icon: wicon('sucher') },
+  { id: 'trommler', name: 'Trommler-Krümel', rarity: 'epic', kind: 'Krümel-Art',
+    effect: l => `${l} Trommler, feuern Krümel in der Nähe an: +50 % Tempo`, icon: wicon('trommler') },
+  { id: 'geist', name: 'Geister-Krümel', rarity: 'legendary', kind: 'Krümel-Art',
+    effect: l => `${l} Geister, schweben durch Wände und knabbern Blöcke tief im Inneren`, icon: wicon('geist') },
+  // Runde 11: Tiefen-Krümel – erst ab Rekordtiefe in Packs (minDepth), damit das Early überschaubar bleibt
+  { id: 'kristall', name: 'Kristall-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.kristall,
+    effect: l => `${l} Kristall-Krümel: ihr Klang trifft gleiche Blöcke ringsum (Resonanz)`, icon: wicon('kristall', 'cast') },
+  { id: 'glut', name: 'Glut-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.glut,
+    effect: l => `${l} Glut-Krümel: setzen Blöcke in Glut, das Feuer springt beim Zerbrechen weiter`, icon: wicon('glut', 'cast') },
+  { id: 'lanze', name: 'Lanzen-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.lanze,
+    effect: l => `${l} Lanzen-Krümel: werfen Speere quer durch eine ganze Reihe Blöcke`, icon: wicon('lanze', 'cast') },
+  { id: 'stern', name: 'Sternen-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.stern,
+    effect: l => `${l} Sternen-Krümel: rufen Sternschnuppen, die in 3×3 Blöcke einschlagen`, icon: wicon('stern', 'cast') },
+  { id: 'schatten', name: 'Schatten-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.schatten,
+    effect: l => `${l} Schatten-Krümel: springen durch die Dunkelheit zu fernen Blöcken und reißen ein Loch`, icon: wicon('schatten', 'cast') },
+  // Runde 15: Leben & Glück
+  { id: 'pilz', name: 'Pilz-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.pilz,
+    effect: l => `${l} Pilz-Krümel: pflanzen Pilze an die Wand, die wachsen und platzen – manchmal keimt nebenan ein neuer`, icon: wicon('pilz', 'cast') },
+  { id: 'imker', name: 'Imker-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.imker,
+    effect: l => `${l} Imker-Krümel: ihre Bienen schwärmen aus und knabbern Blöcke ringsum an`, icon: wicon('imker', 'cast') },
+  { id: 'spiegel', name: 'Spiegel-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.spiegel,
+    effect: l => `${l} Spiegel-Krümel: machen die Fähigkeit eines anderen Krümels im Schwarm nach`, icon: wicon('spiegel', 'cast') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
   { id: 'gluecksbiss', name: 'Glücks-Biss', rarity: 'common', kind: 'Werkzeug',
     effect: l => `+${pct(0.02 * l)} Volltreffer-Chance`, icon: { sheet: 'krumel', anim: 'mine' } },
   { id: 'goldhammer', name: 'Goldener Hammer', rarity: 'rare', kind: 'Werkzeug',
-    effect: l => `Klick-Schaden ×${(1 + 0.5 * l).toString().replace('.', ',')}`, icon: { sheet: 'block', anim: 'gold' } },
+    effect: l => `Markierte Blöcke: Loot +${25 * l} %`, icon: { sheet: 'block', anim: 'gold' } },
   { id: 'kette', name: 'Kettenreaktion', rarity: 'epic', kind: 'Werkzeug',
     effect: l => `${pct(0.08 * l)} Chance: zerbrochene Blöcke beschädigen Nachbarn`, icon: { sheet: 'block', anim: 'bomb' } },
   // Nägel
@@ -97,6 +183,9 @@ export const CARDS: CardDef[] = [
     effect: l => `seltene Karten +${pct(0.2 * l)} häufiger`, icon: { sheet: 'ore', anim: 'shard' } },
   { id: 'schatz', name: 'Schatzkarte', rarity: 'legendary', kind: 'Sonstiges',
     effect: l => `alles Erz +${pct(0.5 * l)}`, icon: { sheet: 'ore', anim: 'copper' } },
+  // Helden: legendäre Arbeiter, die im Dorf herumlaufen und nur Boni geben (bleiben für immer, auch nach Kernbruch)
+  ...HEROES.map(h => ({ id: h.id, name: h.name, rarity: 'legendary' as Rarity, kind: 'Held' as CardKind, effect: h.effect,
+    icon: { sheet: 'hero', anim: h.anim + '_idle', alt: { sheet: 'krumel', anim: 'idle', tint: h.tint } } })),
 ];
 
 export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map(c => [c.id, c]));
@@ -116,12 +205,16 @@ export function rollRarity(luck: number, rnd: () => number = Math.random): Rarit
   return 'common';
 }
 
-export function rollCard(luck: number, rnd: () => number = Math.random): CardDef {
+/** Liegt die Karte bei diesem Tiefenrekord schon in Packs? */
+export const cardOpen = (c: CardDef, depth: number) => !c.minDepth || depth >= c.minDepth;
+
+export function rollCard(luck: number, rnd: () => number = Math.random, depth = Infinity): CardDef {
   const rarity = rollRarity(luck, rnd);
-  const pool = CARDS.filter(c => c.rarity === rarity);
+  const pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth));
   return pool[Math.floor(rnd() * pool.length)];
 }
 
 export function packCost(opened: number, discount: number): number {
-  return Math.max(3, Math.ceil(10 * Math.pow(1.12, opened) * discount));
+  // gedeckelt: nach ca. 5000 Packs würde 1.14^n unendlich, dann wurden die Splitter zu NaN
+  return Math.max(3, Math.min(1e300, Math.ceil(10 * Math.pow(1.14, Math.min(opened, 5000)) * discount)));
 }

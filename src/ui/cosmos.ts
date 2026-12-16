@@ -1,0 +1,122 @@
+// Runde 12: Sternenhimmel – Knopf ✦ bei den Zoom-Knöpfen (fährt hoch ins All, zeigt wartende Sterne) und
+// Fenster „Sternenkarte“ mit allen Sternenbildern, ihren Boni und woher Sterne kommen. Logik: data/cosmos.ts.
+import './cosmos.css';
+import {
+  completedCount, CONSTELLATIONS, cosmosBonus, isComplete, litIn, MILESTONES, nextMilestone, STARDUST_PER_STAR, starDay, starSlot, TOTAL_STARS,
+} from '../data/cosmos';
+import { isUnlocked } from '../data/unlocks';
+import { SPACE_Y } from '../world/cosmos';
+import type { Game } from '../world/game';
+import { closeModal, esc, openModal } from './modal';
+
+let game: Game;
+let btn: HTMLButtonElement | null = null;
+let badge: HTMLElement | null = null;
+
+export function initCosmos(g: Game) {
+  game = g;
+  btn = document.createElement('button');
+  btn.id = 'skybtn';
+  btn.hidden = true;
+  btn.title = 'Sternenhimmel: hoch ins All schauen (nochmal klicken: Sternenkarte)';
+  btn.setAttribute('aria-label', 'Sternenhimmel');
+  btn.innerHTML = '✦<em hidden></em>';
+  badge = btn.querySelector('em');
+  const box = document.getElementById('camctl');
+  const ref = document.getElementById('expmap');
+  if (box) box.insertBefore(btn, ref);
+  btn.addEventListener('click', () => {
+    g.userActed();
+    // schon oben: Sternenkarte öffnen, sonst hochfahren
+    if (g.camY < SPACE_Y - 60) openStarMap();
+    else g.lookSky();
+  });
+  g.cosmos.onOpen = () => openStarMap();
+}
+
+/** Läuft mit dem HUD (10x pro Sekunde). */
+export function updateCosmosHud(g: Game) {
+  if (!btn) return;
+  const on = isUnlocked(g.s, 'sterne');
+  if (btn.hidden === on) {
+    btn.hidden = !on;
+    if (on) { btn.classList.remove('newly'); void btn.offsetWidth; btn.classList.add('newly'); }
+  }
+  const n = g.s.cosmos?.pending || 0;
+  if (badge) {
+    const t = String(n);
+    if (badge.textContent !== t) badge.textContent = t;
+    if (badge.hidden !== (n <= 0)) badge.hidden = n <= 0;
+  }
+  btn.classList.toggle('wait', n > 0);
+}
+
+/** Kleines Bild eines Sternenbilds (Pixel, gesetzte Sterne hell). */
+function miniCanvas(ci: number, placed: number): HTMLCanvasElement {
+  const c = CONSTELLATIONS[ci], S = 7, pad = 6;
+  const w = Math.max(...c.pts.map(p => p[0])), h = Math.max(...c.pts.map(p => p[1]));
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(w * S + pad * 2); cv.height = Math.ceil(h * S + pad * 2);
+  cv.className = 'cmini';
+  const x = cv.getContext('2d')!;
+  const lit = litIn(placed, ci), full = isComplete(placed, ci);
+  const P = (i: number) => [Math.round(pad + c.pts[i][0] * S), Math.round(pad + c.pts[i][1] * S)];
+  for (const [a, b] of c.lines) {
+    const on = a < lit && b < lit;
+    const [ax, ay] = P(a), [bx, by] = P(b);
+    const n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 2));
+    x.fillStyle = on ? (full ? '#ffe3a0' : '#9fc0ff') : '#3a3058';
+    for (let i = 1; i < n; i++) if (on || i % 2 === 0) x.fillRect(Math.round(ax + ((bx - ax) * i) / n), Math.round(ay + ((by - ay) * i) / n), 1, 1);
+  }
+  c.pts.forEach((_, i) => {
+    const [px, py] = P(i);
+    if (i < lit) { x.fillStyle = full ? '#fff3c8' : '#ffffff'; x.fillRect(px - 1, py - 1, 3, 3); x.globalAlpha = 0.5; x.fillRect(px - 2, py, 5, 1); x.fillRect(px, py - 2, 1, 5); x.globalAlpha = 1; }
+    else { x.fillStyle = '#5a5080'; x.fillRect(px, py, 1, 1); }
+  });
+  return cv;
+}
+
+const pct = (v: number) => `${Math.round(v * 100)} %`;
+
+export function openStarMap() {
+  const s = game.s, c = s.cosmos, placed = c.placed;
+  const done = completedCount(placed), b = cosmosBonus(s);
+  const next = starSlot(placed), nm = nextMilestone(s);
+  const today = c.day === starDay();
+  const dustLeft = STARDUST_PER_STAR - ((s.wx?.stars || 0) - c.dust);
+  const bon: string[] = [];
+  if (b.dmg) bon.push(`+${pct(b.dmg)} Krümel-Kraft`);
+  if (b.ore) bon.push(`+${pct(b.ore)} Erz`);
+  if (b.speed) bon.push(`+${pct(b.speed)} Lauftempo`);
+  if (b.xp) bon.push(`+${pct(b.xp)} Spieler-XP`);
+  if (b.offlineH) bon.push(`+${String(b.offlineH).replace('.', ',')} h Offline-Zeit`);
+  const msDone = MILESTONES.filter(m => c.ms[m.id]).length;
+  const p = openModal(`
+    <h2 class="ctitle">Sternenkarte</h2>
+    <p class="cnote">${placed}/${TOTAL_STARS} Sterne · ${done}/${CONSTELLATIONS.length} Sternenbilder voll. Volle Sternenbilder geben einen kleinen Bonus für immer und lassen mehr im All erscheinen.</p>
+    ${bon.length ? `<p class="cbonus">Dein Sternen-Bonus: ${bon.join(' · ')}</p>` : ''}
+    <div class="csrc">
+      <div><b>${today ? '✓' : '✦'} Stern des Tages</b><small>${today ? 'heute schon da · morgen wieder' : 'kommt gleich'} · keine Serie, verpasste Tage sind egal</small></div>
+      <div><b>✦ Meilensteine ${msDone}/${MILESTONES.length}</b><small>${nm ? 'nächster: ' + esc(nm.text) : 'alle geschafft'}</small></div>
+      <div><b>✦ Sternenstaub</b><small>in klaren Nächten anklicken · noch ${Math.max(0, dustLeft)} bis zum nächsten Stern</small></div>
+    </div>
+    ${c.pending > 0 ? `<button id="cplace" class="big">Stern setzen (${c.pending} warten)</button>` : ''}
+    <div class="cgrid" id="cgrid"></div>
+    <button id="cgo">Zum Sternenhimmel schauen</button>`, true);
+  const grid = p.querySelector('#cgrid')!;
+  CONSTELLATIONS.forEach((d, ci) => {
+    const lit = litIn(placed, ci), full = isComplete(placed, ci), cur = next?.ci === ci;
+    const el = document.createElement('div');
+    el.className = 'ccard' + (full ? ' full' : cur ? ' cur' : lit ? '' : ' far');
+    el.appendChild(miniCanvas(ci, placed));
+    const t = document.createElement('div');
+    t.innerHTML = `<b>${esc(d.name)}</b><small>${lit}/${d.pts.length} Sterne</small><small class="cbon">${full ? '✓ ' : ''}${esc(d.bonusText)}</small>`;
+    el.appendChild(t);
+    grid.appendChild(el);
+  });
+  p.querySelector('#cgo')?.addEventListener('click', () => { closeModal(); game.lookSky(); });
+  p.querySelector('#cplace')?.addEventListener('click', () => {
+    closeModal(); game.lookSky();
+    setTimeout(() => { game.cosmos.place(true); }, 900);
+  });
+}

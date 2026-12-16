@@ -1,98 +1,238 @@
-import { isMuted, isMusicOn, setMuted, setMusic, unlockAudio } from './sfx';
+import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
+import { toggleFullscreen } from './desktop';
+import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
+import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
+import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
+import { openWheel } from './ui/wheel';
 import './style.css';
-import { loadAssets, spriteCanvas } from './assets';
+import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
+import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
+import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
+import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
+import './ui/milestones.css';
+import './ui/intro.css'; // Runde 20: Intro beim ersten Start // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
+import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
-import { computeOffline, exportSave, importSave, loadLocal, newState, saveLocal, SAVE_KEY, type GameState } from './state';
+import { COIN_TIERS, coinsEnabled, coinSplit, oreTxt, setCoinsEnabled } from './coins';
+const COIN_COLOR = COIN_TIERS.map(t => t.color), COIN_NAME = COIN_TIERS.map(t => t.name);
+import { installCoinCss, numHtml } from './ui/coinart';
+import { isUnlocked } from './data/unlocks';
+import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
-import { openTreasureMenu } from './ui/treasure';
+import { openTreasureMenu, openUltraMenu } from './ui/treasure';
+import { openExpMap } from './ui/expmap';
+import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx } from './ui/display';
+import { openKernMenu, updateGoals } from './ui/progress';
+import { openBuildingInfo } from './ui/buildinginfo';
+import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
+import { RewardHud } from './ui/rewards';
+import { PeekBox } from './ui/preview';
+import { Juice, roll } from './ui/juice';
+import { HintBox } from './ui/hint';
+import { openLexicon, TutorialGuide } from './ui/tutorial';
+import { startIntro, wantsIntro } from './ui/intro';
+import { completion, completionParts } from './data/completion';
+import { initAchievements } from './ui/achievements';
+import { initCollect, updateCollectHud } from './ui/collect';
+import { initCosmos, updateCosmosHud } from './ui/cosmos';
+import { initDaily, updateDaily } from './ui/daily';
+import { updateUnlockHud } from './ui/unlocks';
+import { openScratch, updateLuckHud } from './ui/luck';
+import { CrewHud } from './ui/status';
+import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
+import { DebugPanel, debugAllowed } from './ui/debug';
+import { showMainMenu } from './ui/menu';
+import { openSaveTransfer } from './ui/savexfer';
+import { openFameHall } from './ui/fame';
+import { reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const OFFLINE_MIN_SEC = 60;
 
 let game: Game;
 let panel: UpgradePanel;
+let rewardHud: RewardHud;
+let peekBox: PeekBox;
+let juice: Juice;
+let hintBox: HintBox;
+let guide: TutorialGuide;
+let crewHud: CrewHud;
 let resetting = false;
 
 function applyOffline(s: GameState, now: number) {
   const st = computeStats(s);
   const r = computeOffline(s, now, st.offlineCapH, st.offlineEff);
   if (r.away < OFFLINE_MIN_SEC) return;
+  if (!isUnlocked(s, 'packs')) { r.giftPacks = 0; r.shards = 0; } // Runde 5: Packs und Splitter erst nach der Freischaltung
   s.ore += r.ore;
   s.totals.ore += r.ore;
   s.shards += r.shards;
   s.packs += r.giftPacks;
   s.lastSave = now;
+  // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
+  if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   openModal(`
     <h2>Willkommen zurück!</h2>
     <p>Du warst ${fmtTime(r.away)} weg. Deine Krümel haben ${capped ? `${fmtTime(r.seconds)} lang ` : ''}mit ${Math.round(st.offlineEff * 100)} % Tempo weitergearbeitet.</p>
     <div class="packbox" style="margin-top:12px">
-      <div style="font-size:20px">+<b style="color:var(--ore)">${fmt(r.ore)}</b> Erz</div>
-      <div style="font-size:20px">+<b style="color:var(--shard)">${fmt(r.shards)}</b> Splitter</div>
+      <div style="font-size:20px">+<b style="color:var(--ore)">${oreTxt(r.ore)}</b></div>
+      ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${oreTxt(r.shards, 'Splitter')}</b></div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
+      ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Regen: <b style="color:var(--ore)">${r.rainBalls}</b> Kugeln fallen aufs Nagelbrett!</div>` : ''}
     </div>
     ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="primary" id="ok">Weiter</button></div>`);
   $('ok').addEventListener('click', closeModal);
 }
 
-function settings() {
+function settings(refit: () => void, res: AutoRes) {
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="tomenu">Hauptmenü</button></div>
+    <h3>Anzeige</h3>
+    <p>UI-Größe (Schrift, Knöpfe, Leisten). „Automatisch“ passt zur Auflösung.</p>
+    <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
+    <p>Breite der Upgrade-Leiste</p>
+    <div class="slider"><input type="range" id="sidew" min="${SIDE_MIN}" max="${SIDE_MAX}" step="20" value="${getSideW()}" aria-label="Breite der Upgrade-Leiste"><b id="sidewv">${Math.round(getSideW() / SIDE_DEF * 100)} %</b><button id="sidew0">Standard</button></div>
+    <p>Upgrade-Leiste</p>
+    <div class="row seg" id="sideleft"><button data-v="1" class="${getSideLeft() ? 'on' : ''}">Links</button><button data-v="0" class="${getSideLeft() ? '' : 'on'}">Rechts</button></div>
+    <p>Grafik</p>
+    <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
+    <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
+    <div class="row seg" id="fxlvl">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p id="fxhint">${FX_LEVELS.find(o => o.v === FX.level)!.hint}</p>
+    <p>Große Zahlen: Münzstufen fangen alle 1 Mio wieder bei 1 an, mit eigenem Icon (1 Bronze = 1 Mio Erz, 1 Silber = 1 Mio Bronze …)</p>
+    <div class="row seg" id="coins"><button data-v="1" class="${coinsEnabled() ? 'on' : ''}">Münzstufen</button><button data-v="0" class="${coinsEnabled() ? '' : 'on'}">Normal (Mio, Mrd …)</button></div>
+    <div class="cointable">${COIN_TIERS.map((c, i) => `<div class="${i <= (game.s.coinTop || 0) ? 'got' : ''}"><i class="coin c${i}"></i><span style="color:${c.color}">${i <= (game.s.coinTop || 0) || i === 1 ? c.name : '???'}</span></div>`).join('')}</div>
     <h3>Ton</h3>
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
-    <p>Rausgezoomt hörst du ruhige Musik, reingezoomt die Krümel bei der Arbeit.</p>
+    <p>Lautstärke Musik</p>
+    <div class="slider"><input type="range" id="volm" min="0" max="100" step="5" value="${Math.round(getVolumes().music * 100)}" aria-label="Lautstärke Musik"><b id="volmv">${Math.round(getVolumes().music * 100)} %</b></div>
+    <p>Lautstärke Effekte (Krümel, Kugeln, Packs). Effekte sind immer etwas leiser gemischt als die Musik.</p>
+    <div class="slider"><input type="range" id="vols" min="0" max="100" step="5" value="${Math.round(getVolumes().sfx * 100)}" aria-label="Lautstärke Effekte"><b id="volsv">${Math.round(getVolumes().sfx * 100)} %</b><button id="vol0">Standard</button></div>
+    <p>Lautstärke Umgebung (Wind, Grillen, Feuerknistern, Tropfen in der Höhle). Liegt immer leise unter der Musik.</p>
+    <div class="slider"><input type="range" id="vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="volav">${Math.round(getAmbVolume() * 100)} %</b></div>
+    <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
+    <div class="row"><button id="jukebox">Musik-Box öffnen ♪</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gesammelt: ${jukeboxCount().have} von ${TRACKS.length} Stücken</span></div>
+    <p>${TRACKS.length} Lo-Fi-Stücke, nahtlos. In der Musik-Box wählst du: passend zum Ort, Zufall oder ein Stück. Dort kannst du Stücke auch sperren.</p>
+    <h3>Tipps</h3>
+    <p>Kurze Erklärungen mit Pfeil, sobald etwas Neues dazukommt. Nachschlagen jederzeit über „?“ oben.</p>
+    <div class="row"><button id="tipslex">Tipps und Erklärungen</button></div>
+    <h3>Kino-Modus</h3>
+    <p>Ohne Eingabe folgt die Kamera nach einer Weile den Krümeln. Jede Eingabe beendet das.</p>
+    <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p>Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude): Kamera fährt kurz hin und wieder zurück.</p>
+    <div class="row seg" id="camtour"><button data-v="1" class="${game.tourOn ? 'on' : ''}">Hinfahren</button><button data-v="0" class="${game.tourOn ? '' : 'on'}">Aus</button></div>
     <h3>Spielstand</h3>
-    <p>Das Spiel speichert alle 10 Sekunden in diesem Browser. Mit dem Code kannst du deinen Spielstand sichern oder auf ein anderes Gerät mitnehmen.</p>
-    <div class="row"><button id="exp">Code anzeigen und kopieren</button><span id="expmsg" style="color:var(--ok)"></span></div>
-    <textarea id="code" placeholder="Hier einen Spielstand-Code einfügen"></textarea>
-    <div class="row" style="margin-top:8px"><button id="imp">Code laden</button><span id="impmsg"></span></div>
+    <p>Speichert alle 10 s auf diesem Gerät. Umziehen (Website ↔ Desktop, anderer PC): als Datei oder Code.</p>
+    <div class="row"><button id="xfer">Spielstand übertragen</button></div>
     <h3>Statistik</h3>
-    <p>Spielzeit ${fmtTime(t.playSec)} · ${fmt(t.ore)} Erz · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
-    <h3>Neu anfangen</h3>
-    <div class="row"><button id="reset">Alles löschen</button><span id="resetmsg"></span></div>`);
-  const code = p.querySelector<HTMLTextAreaElement>('#code')!;
+    <p>Spielzeit ${fmtTime(t.playSec)} · ${oreTxt(t.ore)} · ${fmt(t.blocks)} Blöcke · ${t.layers} Ebenen · tiefste Stelle ${t.maxDepth} m · ${fmt(t.clicks)} Klicks · ${game.s.packsOpened} Packs · ${t.shinies} Shinys</p>
+    <p><b>Spielfortschritt ${Math.floor(completion(game.s) * 100)} %</b> · ${completionParts(game.s).map(p => `${p.name} ${Math.floor(p.prog * 100)} %`).join(' · ')}</p>
+    <h3>Vollständiger Reset</h3>
+    <p>Löscht alles: Spielstand, Karten, Einstellungen. Danach wie beim ersten Start. Tipp: vorher den Code sichern.</p>
+    <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
+  const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
+    if (!b) return;
+    for (const x of $(id).querySelectorAll('button')) x.classList.toggle('on', x === b);
+    on(b.dataset.v!);
+  });
+  seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
+  seg('camtour', v => { game.tourOn = v === '1'; try { localStorage.setItem('kb-cam-tour', v); } catch { /* egal */ } });
+  seg('coins', v => setCoinsEnabled(v === '1'));
+  seg('sideleft', v => { setSideLeft(v === '1'); refit(); window.dispatchEvent(new Event('resize')); });
+  // Regler wirken sofort (beim Ziehen), gespeichert wird bei jeder Änderung
+  const uis = p.querySelector<HTMLInputElement>('#uisize')!, sw = p.querySelector<HTMLInputElement>('#sidew')!;
+  const setUi = (v: number) => { uis.value = String(v); setUiSize(v); $('uisizev').textContent = uiSizeLabel(innerWidth, innerHeight, v); refit(); };
+  const setSw = (v: number) => { sw.value = String(v); setSideW(v); $('sidewv').textContent = Math.round(v / SIDE_DEF * 100) + ' %'; refit(); };
+  // UI-Größe erst beim Loslassen anwenden (sonst wächst der Regler unter der Maus weg), Anzeige schon beim Ziehen
+  uis.addEventListener('input', () => { $('uisizev').textContent = uiSizeLabel(innerWidth, innerHeight, Number(uis.value)); });
+  uis.addEventListener('change', () => setUi(Number(uis.value)));
+  sw.addEventListener('input', () => setSw(Number(sw.value)));
+  $('uisize0').addEventListener('click', () => setUi(0));
+  $('sidew0').addEventListener('click', () => setSw(SIDE_DEF));
+  seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
+  seg('gfx', v => {
+    res.mode = v as Gfx;
+    res.level = 0;
+    setGfx(res.mode);
+    $('gfxhint').textContent = GFX_MODES.find(o => o.v === res.mode)!.hint;
+    refit();
+  });
   $('music').addEventListener('click', () => {
     setMusic(!isMusicOn());
     $('music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten';
   });
+  const vm = p.querySelector<HTMLInputElement>('#volm')!, vs = p.querySelector<HTMLInputElement>('#vols')!;
+  const vol = () => {
+    setVolumes({ music: Number(vm.value) / 100, sfx: Number(vs.value) / 100 });
+    $('volmv').textContent = vm.value + ' %'; $('volsv').textContent = vs.value + ' %';
+  };
+  vm.addEventListener('input', vol); vs.addEventListener('input', vol);
+  $('vol0').addEventListener('click', () => { vm.value = String(VOL_DEF.music * 100); vs.value = String(VOL_DEF.sfx * 100); vol(); });
+  const va = p.querySelector<HTMLInputElement>('#vola')!;
+  const amb = () => { setAmbVolume(Number(va.value) / 100); $('volav').textContent = va.value + ' %'; };
+  va.addEventListener('input', amb);
+  $('vol0').addEventListener('click', () => { va.value = String(AMB_DEF * 100); amb(); });
+  $('skip').addEventListener('click', () => { skipTrack(); $('track').textContent = 'Wechselt gleich …'; });
+  $('crackle').addEventListener('click', () => {
+    setCrackle(!isCrackleOn());
+    $('crackle').textContent = isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus';
+  });
+  $('jukebox').addEventListener('click', () => openJukebox());
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
   });
-  $('exp').addEventListener('click', async () => {
-    game.saveField();
-    code.value = exportSave(game.s);
-    code.select();
-    try { await navigator.clipboard.writeText(code.value); $('expmsg').textContent = 'Kopiert!'; } catch { $('expmsg').textContent = 'Markiert, bitte selbst kopieren.'; }
+  $('xfer').addEventListener('click', () => {
+    save();
+    openSaveTransfer({ current: () => { game.saveField(); return game.s; }, lock: () => { save(); resetting = true; } });
   });
-  $('imp').addEventListener('click', () => {
-    const s = importSave(code.value);
-    if (!s) { $('impmsg').textContent = 'Der Code ist ungültig.'; return; }
-    s.lastSave = Date.now();
-    saveLocal(s);
+  $('reset').addEventListener('click', () => confirmReset());
+  $('news').addEventListener('click', () => openChangelog());
+  $('tipslex').addEventListener('click', () => openLexicon(game, guide));
+  $('tomenu').addEventListener('click', () => { save(); resetting = true; location.reload(); });
+}
+
+/** Vollständiger Reset mit eigener Bestätigung: man muss RESET eintippen. */
+function confirmReset() {
+  const p = openModal(`
+    <h2>Wirklich alles löschen?</h2>
+    <p>Spielstand, Karten, Fundstücke, Ultra-Punkte, Packs, Statistik und Einstellungen werden gelöscht. <b>Das lässt sich nicht rückgängig machen.</b></p>
+    <p>Zum Bestätigen <b>RESET</b> eintippen:</p>
+    <input id="resetword" autocomplete="off" spellcheck="false" style="font:inherit;font-size:20px;padding:6px 10px;width:12em">
+    <div class="row" style="margin-top:14px"><button id="resetno" class="primary">Abbrechen</button><button id="resetyes" class="danger" disabled>Endgültig löschen</button></div>`);
+  const word = p.querySelector<HTMLInputElement>('#resetword')!;
+  const yes = p.querySelector<HTMLButtonElement>('#resetyes')!;
+  word.focus();
+  word.addEventListener('input', () => { yes.disabled = word.value.trim().toUpperCase() !== 'RESET'; });
+  p.querySelector('#resetno')!.addEventListener('click', closeModal);
+  yes.addEventListener('click', () => {
+    if (yes.disabled) return;
     resetting = true;
-    location.reload();
-  });
-  let armed = false;
-  $('reset').addEventListener('click', () => {
-    if (!armed) { armed = true; $('resetmsg').textContent = 'Sicher? Nochmal tippen zum Löschen.'; $('reset').textContent = 'Ja, wirklich löschen'; return; }
-    try { localStorage.removeItem(SAVE_KEY); } catch { /* egal */ }
-    resetting = true;
+    wipeAll();
     location.reload();
   });
 }
 
+/** Seit wann der Tab versteckt ist (0 = sichtbar). Solange zählt die Abwesenheit ab diesem Moment. */
+let awaySince = 0;
 function save() {
   if (resetting) return;
   game.saveField();
-  saveLocal(game.s);
+  // Runde 14: im versteckten Tab läuft das Spiel nicht weiter, das Speichern alle 10 s aber schon (gedrosselt).
+  // Vorher rückte jedes dieser Speichern „zuletzt da“ auf jetzt vor: nach Stunden in einem anderen Tab gab es fast kein Offline-Erz.
+  saveLocal(game.s, awaySince || Date.now());
 }
 
 function center(el: HTMLElement) {
@@ -103,50 +243,144 @@ function center(el: HTMLElement) {
 async function start() {
   initModal();
   await loadAssets();
+  // Runde 9: Hauptmenü vor dem Spiel (Weiterspielen, Neues Spiel, Einstellungen, Was ist neu, Ruhmeshalle)
+  const choice = await showMainMenu(loadLocal());
   const now = Date.now();
-  const loaded = loadLocal();
+  const loaded = choice === 'new' ? null : loadLocal();
   const s = loaded ?? newState();
   game = new Game(s);
+  // Runde 10: neues Musikstück zum ersten Mal gehört -> kleine Meldung
+  onNewTrack(name => isUnlocked(game.s, 'dorf') && game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
+  // Runde 14: Wunsch an der Musik-Box kann selten eine Kuriosität bringen
+  onWish(have => game.curios?.onWish(have));
+  // Runde 13: Sonder-Platten über den Fortschritt (Rekordtiefe, Kernbrüche)
+  onNewRecord(name => game.rewards?.toast({ text: `Neue Schallplatte: ${name}`, sub: '♪ jetzt in der Musik-Box', color: '#ff9ad0', life: 5 }));
+  const musicProgress = () => setMusicProgress({ depth: Math.max(game.s.totals.maxDepth || 0, game.s.run.maxDepth || 0), kern: game.s.kern.count || 0 });
+  musicProgress();
+  window.setInterval(musicProgress, 3000);
+  game.onJukebox = () => openJukebox();
+  // Runde 15: Glücksrad im Dorf
+  game.onWheel = () => openWheel(game);
+  // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
+  game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
+  if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
+  game.idleDelay = getCinema();
+  try { game.tourOn = localStorage.getItem('kb-cam-tour') !== '0'; } catch { /* egal */ }
+  setFxLevel(getFx());
   panel = new UpgradePanel(game);
-  if (loaded) applyOffline(s, now);
+  rewardHud = new RewardHud(game);
+  hintBox = new HintBox(game);
+  guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
+  initAchievements(game); // Erfolge, Gems, Gem-Laden
+  initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
+  initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
+  initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
+  crewHud = new CrewHud(game);
+  // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
+  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#hudbtns > button, #mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
+  hudTitles(); setInterval(hudTitles, 3000);
+  peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
+  juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
+  if (loaded && migratedOldBalance) {
+    s.lastSave = now;
+    openModal(`
+      <h2>Neue Balance!</h2>
+      <p>Das Spiel hat jetzt Phasen (Frühe Stollen, Tiefe Schächte, Kernzeit), eine Ziel-Leiste und den Kernbruch. Die Zahlen sind neu ausgelegt, damit es viel länger trägt.</p>
+      <p>Dein Lauf startet deshalb neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter und Packs bleiben.</b></p>
+      <div class="row" style="margin-top:14px"><button class="primary" id="ok">Los geht's</button></div>`);
+    $('ok').addEventListener('click', closeModal);
+  } else if (loaded) applyOffline(s, now);
   else s.lastSave = now;
+  // nach einem Update einmal „Was ist neu“ zeigen (wartet, bis ein anderes Fenster zu ist)
+  const showNews = () => { if (isModalOpen()) setTimeout(showNews, 500); else showChangelogIfNew(!loaded); };
+  showNews();
 
+  installCoinCss();
   $('ico-ore').appendChild(spriteCanvas('ore', 'stone', 3));
+  // Münzstufen: ab 1 Mio Erz zeigt das HUD Bronze/Silber/Gold … mit eigenem Icon statt des Erz-Brockens
+  $('ico-ore').insertAdjacentHTML('beforeend', '<i class="coin big" id="ore-coin" hidden></i>');
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
+  $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
+  $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
-  // Vollbild-Canvas, scharf auf jedem Bildschirm
+  // Vollbild-Canvas. Drei Ebenen: Spielwelt, Dunkelheit (halbe Auflösung) und Zahlen/Banner.
   const canvas = $<HTMLCanvasElement>('game');
   const ctx = canvas.getContext('2d')!;
+  const fxCanvas = $<HTMLCanvasElement>('fx');
+  const fx = fxCanvas.getContext('2d')!;
+  game.layers.dark = $<HTMLCanvasElement>('dark');
+  game.layers.light = document.getElementById('glowlayer') as HTMLCanvasElement | null;
+  game.layers.fx = fx;
+  const res = new AutoRes(getGfx());
   function fit() {
-    const dpr = window.devicePixelRatio || 1;
     const w = window.innerWidth, h = window.innerHeight;
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    // Das Upgrade-Panel deckt rechts etwas ab: Spielfläche ist der freie Teil
-    const side = document.body.classList.contains('collapsed') || w <= 820 ? 0 : 340;
+    // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
+    const ui = uiScaleFor(w, h, getUiSize());
+    document.documentElement.style.setProperty('--ui', String(ui));
+    // Upgrade-Leiste nie breiter als 42 % des Bildschirms, sonst überdeckt sie das Spiel und die Knöpfe oben
+    document.documentElement.style.setProperty('--side-w', Math.round(Math.min(getSideW(), (w * 0.42) / ui)) + 'px');
+    game.uiScale = ui;
+    const dpr = (window.devicePixelRatio || 1) * res.scale;
+    // Runde 11: Leiste links (Standard) oder rechts; links = Spielfläche beginnt rechts neben der Leiste
+    const flip = getSideLeft() && w > 820;
+    document.body.classList.toggle('flip', flip);
+    // Das Upgrade-Panel deckt eine Seite ab: Spielfläche ist der freie Teil (Breite aus CSS, nicht aus der Animation)
+    const sideW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) * ui;
+    const side = document.body.classList.contains('collapsed') || document.body.classList.contains('cine') || w <= 820 ? 0 : sideW;
+    const vx = flip ? Math.round(side) : 0;
+    game.viewX = vx;
+    for (const [c, x] of [[canvas, ctx], [fxCanvas, fx]] as const) {
+      c.width = Math.floor((w - vx) * dpr);
+      c.height = Math.floor(h * dpr);
+      c.style.left = vx + 'px';
+      c.style.width = (w - vx) + 'px';
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      x.imageSmoothingEnabled = false;
+    }
     game.setView(w - side, h);
-    game.hudTargets.ore = center($('ore'));
-    game.hudTargets.shard = center($('shardtxt'));
-    game.hudTargets.store = center($('drop'));
+    // Dunkel- und Licht-Ebene haben die Breite der Spielfläche, sonst sitzen die Lichtinseln verschoben (Runde 9)
+    for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) { el.style.width = (w - side) + 'px'; el.style.left = vx + 'px'; } }
+    // Ziele für fliegende Erz-/XP-Funken in Spielflächen-Koordinaten
+    const local = (p: { x: number; y: number }) => ({ x: p.x - vx, y: p.y });
+    game.hudTargets.ore = local(center($('ore')));
+    game.hudTargets.shard = local(center($('shardtxt')));
+    game.hudTargets.store = local(center($('drop')));
+    game.rewards.hudXp = local(rewardHud.target());
   }
   window.addEventListener('resize', fit);
   fit();
   if (window.innerWidth <= 820) document.body.classList.add('collapsed');
-  const toggleSide = () => { document.body.classList.toggle('collapsed'); $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥'; setTimeout(fit, 260); fit(); };
-  $('sidebtn').textContent = document.body.classList.contains('collapsed') ? '⇤' : '⇥';
+  // Pfeil zeigt, wohin die Leiste fährt (Leiste links = Pfeile gespiegelt)
+  const sideArrow = () => { const c = document.body.classList.contains('collapsed'), l = document.body.classList.contains('flip'); $('sidebtn').textContent = c !== l ? '⇤' : '⇥'; };
+  const toggleSide = () => { document.body.classList.toggle('collapsed'); sideArrow(); setTimeout(fit, 260); fit(); };
+  sideArrow();
+  window.addEventListener('resize', sideArrow);
   $('sidetoggle').addEventListener('click', toggleSide);
   $('sidebtn').addEventListener('click', toggleSide);
+  // Runde 12: Klick auf Gebäude, Statue, Haus oder Nagelbrett öffnet dessen Upgrades in der Leiste
+  game.placeHints = panel.hints;
+  game.placeGlanz = panel.glanz;
+  game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
+  game.onPlace = kind => {
+    if (kind === 'jukebox') { openJukebox(); return; }
+    const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
+    if (!t) return;
+    if (document.body.classList.contains('collapsed')) toggleSide();
+    panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined, true, 'cat' in t ? t.cat : undefined);
+  };
   $('views').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
     if (!b) return;
     game.userActed();
     game.focus(b.dataset.view as 'village' | 'field' | 'board');
-    panel.setTab(b.dataset.view as 'village' | 'field' | 'board');
+    panel.setArea(b.dataset.view as 'village' | 'field' | 'board');
   });
+
+  // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
+  const anyInput = () => { game.noteInput(); game.markActive(); };
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, anyInput, { capture: true, passive: true });
 
   // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
   const unlock = () => { unlockAudio(); window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
@@ -161,95 +395,197 @@ async function start() {
     game.userActed();
   });
   canvas.addEventListener('pointermove', e => {
+    // Runde 15: Hover-Umriss an anklickbaren Orten (nur Maus, nicht beim Ziehen)
+    if (!down && e.pointerType === 'mouse') { const on = game.hoverAt(e.clientX - game.viewX, e.clientY); if (canvas.classList.contains('hot') !== on) canvas.classList.toggle('hot', on); }
     if (!down || down.id !== e.pointerId) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > 6) { down.moved = true; canvas.classList.add('drag'); }
     if (down.moved) { game.pan(dx, dy); down.x = e.clientX; down.y = e.clientY; game.userActed(); }
   });
   canvas.addEventListener('pointerup', e => {
-    if (down && !down.moved) game.click(e.clientX, e.clientY);
+    // Kino per Knopf: ein Klick ins Bild (Feld, Gebäude) beendet ihn, der Klick zählt trotzdem
+    if (game.cinema.forced) setCine(false);
+    if (down && !down.moved) {
+      if (e.button === 2 || game.markMode) game.mark(e.clientX - game.viewX, e.clientY);
+      else game.click(e.clientX - game.viewX, e.clientY);
+    }
     down = null;
     canvas.classList.remove('drag');
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  canvas.addEventListener('pointerleave', () => { game.hover = null; game.pets.hover = null; canvas.classList.remove('hot'); });
+  canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
+  // Runde 11: Kino-Modus per Knopf (unten am Spielfeld): blendet die UI aus, nur die Kamera-Knöpfe bleiben
+  function setCine(on: boolean) {
+    game.setCinema(on);
+    document.body.classList.toggle('cine', on);
+    $('cinebtn').classList.toggle('on', on);
+    fit();
+  }
+  $('cinebtn').addEventListener('click', () => setCine(!game.cinema.forced));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && game.cinema.forced) setCine(false); });
+  $('markbtn').addEventListener('click', () => { game.markMode = !game.markMode; $('markbtn').classList.toggle('on', game.markMode); });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - game.viewX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
-  $('zall').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 100); });
-  $('full').addEventListener('click', () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  });
+  $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
+  $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
+  $('full').addEventListener('click', () => toggleFullscreen());
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
+  $('btn-rubbel').addEventListener('click', () => openScratch(game));
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
-  $('btn-settings').addEventListener('click', settings);
-  $('drop').addEventListener('click', () => { game.dropAll(); });
+  $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
+  $('btn-settings').addEventListener('click', () => settings(fit, res));
+  $('btn-kern').addEventListener('click', () => openKernMenu(game));
+  $('drop').addEventListener('click', () => { game.playerDrop(); });
   window.addEventListener('keydown', e => {
     if (isModalOpen() || (e.target as HTMLElement).closest('textarea, input')) return;
-    if (e.key === ' ') { e.preventDefault(); game.dropAll(); }
+    if (e.key === ' ') { e.preventDefault(); game.playerDrop(); }
     else if (e.key === 'u' || e.key === 'U') toggleSide();
-    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setTab(v); }
+    else if (e.key === '1' || e.key === '2' || e.key === '3') { game.userActed(); const v = (['village', 'field', 'board'] as const)[Number(e.key) - 1]; game.focus(v); panel.setArea(v); }
   });
 
   // Speichern
   setInterval(save, 10000);
   window.addEventListener('beforeunload', save);
-  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { save(); hiddenAt = Date.now(); }
-    else if (hiddenAt) {
-      if (!isModalOpen()) applyOffline(game.s, Date.now());
-      hiddenAt = 0;
+    if (document.hidden) { if (!awaySince) { save(); awaySince = Date.now(); } }
+    else if (awaySince) {
+      const since = awaySince, back = Date.now();
+      awaySince = 0;
+      // Runde 14: ist gerade ein Fenster offen, kommt „Willkommen zurück“ danach (vorher ging die Offline-Zeit dann verloren)
+      const later = () => {
+        if (isModalOpen() || document.querySelector('.packstage')) { setTimeout(later, 500); return; }
+        game.s.lastSave = since;
+        applyOffline(game.s, back);
+      };
+      later();
     }
   });
 
-  const oreEl = $('ore'), rateEl = $('rate');
+  const oreEl = $('ore');
+  // Runde 12: Erz-Zähler rollt weich (nach einem Kauf zählt er sichtbar herunter statt zu springen)
+  let shownOre = game.s.ore;
+  // DOM nur anfassen, wenn sich etwas ändert (spart Layout-Arbeit)
+  const last = new Map<string, string>();
+  const txt = (id: string, v: string) => { if (last.get(id) !== v) { last.set(id, v); $(id).textContent = v; } };
+  const css = (id: string, k: 'width', v: string) => { const key = id + k; if (last.get(key) !== v) { last.set(key, v); $(id).style[k] = v; } };
   function hud() {
     const s = game.s;
-    oreEl.textContent = fmt(s.ore);
+    // Menü oder Pack-Szene offen = der Spieler schaut gerade hin: kein Kino-Modus
+    if (isModalOpen() || document.querySelector('.packstage')) game.noteInput();
+    const oc = coinSplit(shownOre);
+    txt('ore', fmt(oc.v));
+    if (last.get('oreTier') !== String(oc.t)) {
+      last.set('oreTier', String(oc.t));
+      const coin = $('ore-coin');
+      coin.hidden = oc.t === 0;
+      coin.className = `coin big c${oc.t}`;
+      const stone = $('ico-ore').querySelector('canvas');
+      if (stone) stone.style.display = oc.t ? 'none' : '';
+      oreEl.style.color = oc.t ? COIN_COLOR[oc.t] : '';
+      $('ico-ore').title = oc.t ? `${COIN_NAME[oc.t]}: 1 ${COIN_NAME[oc.t]} = 1 Mio ${COIN_NAME[oc.t - 1]}` : 'Erz';
+    }
     oreEl.classList.toggle('pulse', game.hudPulse.ore > 0.5);
-    rateEl.textContent = fmt(s.oreRate) + '/s';
+    const rc = coinSplit(s.oreRate);
+    const rateKey = fmt(rc.v) + '|' + rc.t;
+    if (last.get('rate') !== rateKey) {
+      last.set('rate', rateKey);
+      $('rate').innerHTML = rc.t ? `${fmt(rc.v)}<i class="coin sm c${rc.t}"></i>/s` : `${fmt(rc.v)}/s`;
+    }
     const { have, cost } = game.packProgress();
-    $('shardtxt').textContent = `${fmt(have)} / ${fmt(cost)}`;
-    $('shardbar').style.width = Math.min(100, (have / cost) * 100) + '%';
+    const shKey = `${numHtml(have)} / ${numHtml(cost)}`;
+    if (last.get('shardtxt') !== shKey) { last.set('shardtxt', shKey); $('shardtxt').innerHTML = shKey; }
+    css('shardbar', 'width', Math.min(100, Math.round((have / cost) * 100)) + '%');
     const pc = $('packcount');
     pc.hidden = s.packs <= 0;
-    pc.textContent = String(s.packs);
+    txt('packcount', String(s.packs));
     const uc = $('ultracount');
     uc.hidden = s.ultra <= 0;
-    uc.textContent = String(s.ultra);
+    txt('ultracount', String(s.ultra));
     const f = game.field;
-    $('fieldname').textContent = `Ebene ${f.layer + 1} · ${f.depth0} m tief`;
-    $('fieldleft').textContent = f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke · ${f.ultraLeft} Ultra versteckt`;
+    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m`);
+    txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} Blöcke${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
-    $('dropn').textContent = fmt(s.store.n);
-    $('dropval').textContent = s.store.n ? `zusammen ${fmt(s.store.value)} Erz-Wert · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`;
-    $('dropfill').style.width = Math.min(100, (s.store.n / cap) * 100) + '%';
+    txt('dropn', fmt(s.store.n));
+    const auto = game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto in ${Math.max(0, Math.ceil(game.st.plinko.autoDrop - game.autoDropT))} s` : '';
+    txt('dropval', (s.store.n ? `zusammen ${oreTxt(s.store.value, 'Erz-Wert')} · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
+    css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);
-    $('camhint').classList.toggle('on', !!game.follow);
+    $('camhint').classList.toggle('on', game.cinema.active);
+    // Materialien (Holz aus Bäumen, Glibber von Monstern)
+    const holz = s.mats.holz || 0, gl = s.mats.glibber || 0;
+    const zr = s.mats.zahnrad || 0, kr = s.mats.kristall || 0, st = s.mats.stein || 0;
+    $('mats').hidden = !holz && !gl && !zr && !kr && !st && !game.st.build.ladder;
+    $('mat-stein').hidden = !st;
+    txt('stein', fmt(st));
+    $('mat-kristall').hidden = !kr;
+    txt('kristall', fmt(kr));
+    $('expmap').hidden = !isUnlocked(s, 'expedition');
+    $('mat-holz').hidden = !holz && !game.st.build.ladder;
+    $('mat-glibber').hidden = !gl;
+    $('mat-zahnrad').hidden = !zr;
+    txt('holz', fmt(holz));
+    txt('glibber', fmt(gl));
+    txt('zahnrad', fmt(zr));
+    // Runde 5: Linksklick markiert immer, der Markier-Knopf wird nicht mehr gebraucht
+    if (!$('markbtn').hidden) $('markbtn').hidden = true;
+    updateGoals(game);
+    updateUnlockHud(game, 0.1);
+    updateLuckHud(game);
+    updateCollectHud(game);
+    updateCosmosHud(game);
+    updateDaily(game);
+    rewardHud.update();
+    if (!game.intro) guide.update(0.1);
+    peekBox.update();
+    juice.update();
+    crewHud.update();
     panel.update();
   }
 
+  // Simulation in Schritten von höchstens 1/60 s, aber genau so viel Zeit wie seit dem letzten Bild vergangen ist.
+  // So läuft alles auch auf 120/144-Hz-Bildschirmen gleichmäßig (vorher: mal 0, mal 1 Schritt pro Bild = Ruckeln).
   const STEP = 1 / 60;
-  let acc = 0;
-  let last = performance.now();
+  // Test-Menü (Zeitraffer, Sprung zu einer Phase): nur lokal oder mit ?debug, Taste F9
+  const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
+  let lastT = performance.now();
   let hudT = 0;
   function frame(t: number) {
-    let dt = (t - last) / 1000;
-    last = t;
+    let dt = (t - lastT) / 1000;
+    lastT = t;
+    if (res.sample(dt)) fit();
     if (dt > 0.25) dt = 0.25;
-    acc += dt;
-    let steps = 0;
-    while (acc >= STEP && steps < 8) { game.update(STEP); acc -= STEP; steps++; }
-    if (steps === 8) acc = 0;
+    if (game.intro?.active) game.intro.tick(dt); // Runde 20: Intro beim ersten Start, das Spiel steht so lange still
+    else if (dt > 0 && !debug?.run(dt)) {
+      const steps = Math.min(8, Math.ceil(dt / STEP - 0.01));
+      for (let i = 0; i < steps; i++) game.update(dt / steps);
+    }
     game.render(ctx);
+    guide.follow();
+    const so = roll(shownOre, game.s.ore, dt);
+    if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
     hudT += dt;
-    if (hudT > 0.1) { hudT = 0; hud(); }
+    if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
     requestAnimationFrame(frame);
   }
+  // Runde 20 (Wunsch der Person): ganz neues Spiel = kleines Intro, der ankommende Krümel wird dein erster Arbeiter
+  if (wantsIntro(s, !loaded)) startIntro(game, fit);
   hud();
   requestAnimationFrame(frame);
+
+  // Versionsnummer steht in den Einstellungen (Runde 5: nicht mehr über dem Himmel); Hinweis, sobald auf dem Server eine neuere liegt
+  watchForUpdates(r => {
+    const b = document.createElement('button');
+    b.id = 'updatebar';
+    b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} · Klicken zum Neuladen (dein Spielstand bleibt)`;
+    b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
+    $('stage').appendChild(b);
+  });
+  // Ruhmeshalle aus dem Hauptmenü: öffnet, sobald Willkommens-/Update-Fenster zu sind
+  const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
+  if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
-  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel } });
+  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug } });
 }
 
 start();

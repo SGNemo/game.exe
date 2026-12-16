@@ -1,0 +1,148 @@
+/* Runde 8: Kernbruch-Rückblick, Lauf-Chronik, Ruhmeshalle, Automatik-Stufen. Pixel-Look, keine runden Ecken. */
+
+.recap { position: relative; overflow: hidden; }
+.recap .rc-rays { position: absolute; left: 50%; top: -220px; width: 520px; height: 520px; margin-left: -260px; pointer-events: none; opacity: .0;
+  background: repeating-conic-gradient(from 0deg, rgba(255,154,90,.16) 0 8deg, transparent 8deg 22deg); }
+.recap.fresh .rc-rays { opacity: 1; animation: spin 14s linear infinite; }
+.recap > * { position: relative; }
+.recap .rc-title { color: #ff9a5a; text-align: center; font-size: 30px !important; letter-spacing: 2px; }
+.recap.fresh .rc-title { animation: rcpop .6s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes rcpop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.recap .rc-sub { text-align: center; margin: 2px 0 12px; color: var(--dim); font-size: 17px; }
+.recap .rc-newrec { color: #ffd166; animation: fzpulse 1s ease-in-out infinite; padding: 0 4px; }
+
+.rc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.rc-tile { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  background: var(--panel2); border: 2px solid var(--line); clip-path: var(--notch); box-shadow: var(--bevel); padding: 6px 8px;
+  opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
+.rc-tile.in { opacity: 1; transform: none; }
+.rc-tile .rc-ico { grid-row: span 2; }
+.rc-tile b { font: 20px/1.1 Silkscreen, monospace; color: var(--ink); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+.rc-tile small { color: var(--dim); font: 12px Silkscreen, monospace; }
+.rc-tile.rec { border-color: #ffd166; }
+.rc-tile .rc-stamp { position: absolute; right: 2px; bottom: 2px; font: 12px Silkscreen, monospace; font-style: normal; color: #120c1c; background: #ffd166;
+  padding: 1px 4px; transform: rotate(-6deg) scale(0); }
+.rc-tile.stamp .rc-stamp { animation: rcstamp .35s cubic-bezier(.2,1.8,.4,1) forwards; }
+.rc-tile.stamp { box-shadow: 0 0 12px rgba(255,209,102,.6), var(--bevel); }
+@keyframes rcstamp { to { transform: rotate(-6deg) scale(1); } }
+
+.rc-ico { image-rendering: pixelated; display: inline-block; vertical-align: middle; }
+.rc-glyph { font: 20px/1 Silkscreen, monospace; width: 24px; text-align: center; text-shadow: 2px 2px 0 #000; }
+
+.rc-cols { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
+@media (max-width: 700px) { .rc-cols { grid-template-columns: 1fr; } }
+.recap h3 { margin: 6px 0; font: 15px Silkscreen, monospace; color: #ffe08a; }
+.rc-herocard { display: flex; gap: 10px; align-items: center; background: linear-gradient(90deg, #2a1a10, var(--panel2)); border: 2px solid #9fe3a0;
+  clip-path: var(--notch); padding: 6px 10px; }
+.rc-herocard b { display: block; font: 18px Silkscreen, monospace; color: #ffe9a0; }
+.rc-herocard small { display: block; color: var(--dim); }
+.rc-kpic { image-rendering: pixelated; flex: none; }
+.recap.fresh .rc-herocard .rc-kpic { animation: rchop 1s ease-in-out infinite; }
+@keyframes rchop { 50% { transform: translateY(-4px); } }
+.rc-deep { color: var(--dim); font-size: 14px; }
+.rc-moments ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rc-moments li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; background: var(--panel2); padding: 3px 8px; border-left: 3px solid var(--line2); }
+.rc-moments li small { color: var(--dim); white-space: nowrap; }
+.rc-keep { margin-top: 10px; }
+.rc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-chip { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--line); background: #120a20; padding: 2px 8px 2px 4px; }
+.rc-btns { justify-content: center; margin-top: 14px; }
+
+/* Lauf-Chronik im Kern-Menü */
+.rc-chron { display: grid; gap: 3px; margin-bottom: 10px; max-height: 240px; overflow-y: auto; }
+.rc-row { display: grid; grid-template-columns: 50px 70px 1fr 90px 90px; gap: 8px; align-items: center; text-align: left; min-height: 30px; width: 100%; }
+.rc-row b { color: #ff9a5a; font-family: Silkscreen, monospace; }
+.rc-mini { color: #ffd166; font: 12px Silkscreen, monospace; }
+
+
+/* Automatik-Stufen im Kern-Menü (eine Zeile je Automatik) */
+.autolist { grid-template-columns: 1fr; }
+.autolist .auto { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; }
+.auto .al-tier { font: 12px Silkscreen, monospace; padding: 1px 5px; border: 2px solid; background: #120a20; white-space: nowrap; }
+.auto .al-up { min-height: 30px; padding: 2px 8px; white-space: nowrap; font-size: 14px; }
+.auto .al-up.max { color: var(--dim); }
+.auto .al-txt small { display: block; color: var(--dim); }
+.auto canvas { image-rendering: pixelated; }
+.rc-dim { color: var(--dim); }
+
+.recap .rc-core { display: block; margin: -4px auto -8px; image-rendering: pixelated; }
+.recap .rc-ribbon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; opacity: .85; pointer-events: none; }
+.recap .rc-titlewrap { position: relative; padding: 6px 0; }
+.auto .al-tier { position: relative; }
+.auto .al-tier canvas { vertical-align: middle; margin-right: 4px; }
+.auto .al-tier .al-burst { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; margin: 0; }
+
+/* Ruhmeshalle (Runde 8, Ausbau Runde 9): Halle mit Tapete, Podest, Galerie mit Licht, Lebenslauf */
+.fame-h { display: flex; align-items: center; gap: 10px; }
+.fame-hico canvas { image-rendering: pixelated; height: 40px; width: auto; }
+.fame-how { font-size: 13px; }
+.fame-info { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.fame-chip { font: 13px Silkscreen, monospace; padding: 2px 8px; border: 2px solid #5a4a7a; background: #160d26; color: #d8cff0; }
+.fame-chip b { color: #ffd166; }
+.fame-hall { position: relative; overflow: hidden; padding: 14px 10px 0; margin: 8px 0; border: 2px solid #ffd16688;
+  background-color: #1a1030; box-shadow: inset 0 0 60px #000a, var(--bevel); clip-path: var(--notch); image-rendering: pixelated; }
+.fame-floor { height: 22px; margin: 6px -10px 0; background-color: #4a1830; border-top: 3px solid #ffd16655; }
+.fame-dust { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.fame-dust i { position: absolute; top: 105%; width: 3px; height: 3px; background: #ffe9a0; opacity: 0; animation: fame-dust 8s linear infinite; }
+@keyframes fame-dust { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .55; } 85% { opacity: .35; } 100% { transform: translate(24px, -620px); opacity: 0; } }
+.fame-podium { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin-bottom: 10px; }
+.fame-ped, .fame-card { box-shadow: none !important; clip-path: none !important; }
+.fame-ped { position: relative; display: grid; justify-items: center; gap: 2px; background: none; border: 0; padding: 0 6px 4px; cursor: pointer; min-height: 0; color: inherit; }
+.fame-ped b { font: 15px Silkscreen, monospace; color: #ffe9a0; text-shadow: 0 2px 0 #000; position: relative; z-index: 1; }
+.fame-ped small { color: var(--dim); position: relative; z-index: 1; }
+.fame-ped.fp-0 b { color: #ffd166; font-size: 17px; }
+.fame-ped:hover .fame-statue { transform: translateY(-3px); }
+.fame-statue { image-rendering: pixelated; position: relative; z-index: 1; transition: transform .15s; filter: drop-shadow(0 4px 0 #0008); }
+.fame-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px 10px; padding: 4px 0 0; position: relative; z-index: 1; }
+.fame-card { position: relative; display: grid; justify-items: center; gap: 4px; text-align: center; padding: 18px 6px 8px; background: none; border: 0;
+  cursor: pointer; color: inherit; min-height: 0; animation: fame-in .5s backwards; }
+@keyframes fame-in { from { opacity: 0; transform: translateY(10px); } }
+.fame-card:hover .fame-pic { transform: translateY(-3px) rotate(-1deg); }
+.fame-card:hover .fame-light, .fame-ped:hover .fame-light { opacity: 1; }
+.fame-pic { position: relative; z-index: 1; transition: transform .15s; filter: drop-shadow(0 5px 0 #0009); }
+.fame-pic .fame-deco { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); image-rendering: pixelated; }
+.fame-portrait { image-rendering: pixelated; display: block; }
+.fame-light { position: absolute; left: 50%; top: -14px; width: 150px; height: 190px; transform: translateX(-50%); pointer-events: none; opacity: .7; transition: opacity .2s;
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(255,226,150,.32), rgba(255,226,150,.08) 60%, transparent 75%); }
+.fame-light.sprite { width: auto; height: auto; image-rendering: pixelated; mix-blend-mode: screen; }
+.fame-name { font: 15px Silkscreen, monospace; color: #ffe9a0; position: relative; z-index: 1; padding: 3px 10px; text-shadow: 0 2px 0 #000; }
+.fame-name.plate { background-size: 100% 100%; image-rendering: pixelated; color: #2a1a0a; text-shadow: 0 1px 0 #fff6; min-width: 140px; }
+.fame-card small { color: var(--dim); position: relative; z-index: 1; }
+.fame-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; position: relative; z-index: 1; }
+.fame-tag { border: 2px solid; padding: 0 5px; font: 12px Silkscreen, monospace; background: #120a20; }
+.fame-bio .fame-back { margin-bottom: 8px; }
+.fb-top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.fb-pic { filter: drop-shadow(0 6px 0 #0009); }
+.fb-head { flex: 1; min-width: 240px; }
+.fb-head .fame-tags { justify-content: flex-start; }
+.fb-name { color: #ffd166; margin: 0 0 4px; }
+.fb-rename { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.fb-rename input { font: 15px Silkscreen, monospace; padding: 4px 8px; background: #120a20; color: #ffe9a0; border: 2px solid #5a4a7a; min-width: 180px; }
+.fb-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 14px 0; }
+.fb-stats div { display: grid; gap: 2px; padding: 8px; background: #160d26; border: 2px solid #3a2a5a; text-align: center; }
+.fb-stats b { font: 18px Silkscreen, monospace; color: #ffe9a0; }
+.fb-stats small { color: var(--dim); }
+.fb-deeds { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.fb-deeds li { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; background: #120a20; border-left: 3px solid #ffd16655; }
+.fb-run { font: 12px Silkscreen, monospace; color: var(--dim); min-width: 56px; }
+.fb-deeds small { color: var(--dim); }
+
+/* Ehrungs-Szene im Kernbruch-Rückblick (Runde 9) */
+.rc-honor { position: relative; margin: 10px 0; padding: 10px; border: 2px solid #ffd16688; background: radial-gradient(ellipse at 50% 0%, #3a2a1a, #160d26 70%); overflow: hidden; }
+.rc-honor h3 { margin: 0 0 6px; color: #ffd166; }
+.rc-honor-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.rc-honoree { display: grid; justify-items: center; gap: 2px; animation: rc-walkin .7s backwards; }
+.rc-honoree canvas { image-rendering: pixelated; animation: rc-bow 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.rc-honoree b { font: 14px Silkscreen, monospace; color: #ffe9a0; }
+.rc-honoree small { font-size: 12px; }
+@keyframes rc-walkin { from { opacity: 0; transform: translateY(24px) scale(.8); } }
+@keyframes rc-bow { 0%, 60%, 100% { transform: none; } 70% { transform: scaleY(.86) translateY(2px); } 80% { transform: scaleY(.92) rotate(-3deg); } }
+.rc-confetti { position: absolute; inset: 0; pointer-events: none; }
+.rc-confetti i { position: absolute; top: -8px; width: 4px; height: 6px; animation: rc-conf 2.6s linear forwards; }
+@keyframes rc-conf { to { transform: translate(var(--dx, 0), 260px) rotate(540deg); opacity: 0; } }
+.rc-delta { grid-column: 1 / -1; font: 12px Silkscreen, monospace; font-style: normal; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+.rc-tile.in .rc-delta { opacity: 1; }
+.rc-delta.up { color: #7aff9a; }
+.rc-delta.down { color: #ff7a7a; }
+.rc-delta.same { color: var(--dim); }
+.rc-honoree .rc-ped { animation: none; margin-top: -10px; }

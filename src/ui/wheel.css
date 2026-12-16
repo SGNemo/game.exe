@@ -1,0 +1,21 @@
+/* Runde 15: Glücksrad-Fenster. Pixel-Look, keine runden Ecken, kein Blinken. Das Fenster (#panel) skaliert mit --ui. */
+.whwrap { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; margin: 6px 0 10px; }
+.whpic { width: 384px; height: 408px; image-rendering: pixelated; background: radial-gradient(circle at 50% 55%, #3a1f5e, #120c1c 70%); outline: 1px solid #3a2a55; }
+.whside { display: flex; flex-direction: column; gap: 10px; min-width: 300px; }
+.whres { min-height: 74px; padding: 8px 10px; background: #1a1030; border: 1px solid #3a2a55; font: 16px Silkscreen, monospace; color: var(--dim); }
+#panel .whres b { display: block; font-size: 26px; text-shadow: 2px 2px 0 #000; margin-bottom: 4px; }
+#panel .whres span { color: var(--ink); font-size: 15px; }
+.whres.show { animation: whpop .45s ease-out; }
+.whres.big { border-color: #ffd166; box-shadow: 0 0 18px rgba(255, 209, 102, .35); }
+.whres .whwait { font-size: 26px; color: #ffe9a8; }
+.whspin { font-size: 22px; padding: 10px 14px; }
+.whstock { color: var(--dim); font-size: 14px; }
+.whlegend { display: grid; gap: 4px; }
+.whl { display: grid; grid-template-columns: 14px auto 1fr; gap: 8px; align-items: center; font-size: 14px; }
+.whl i { width: 14px; height: 14px; outline: 1px solid #120c1c; }
+.whl b { color: var(--ink); white-space: nowrap; }
+.whl small { color: var(--dim); font-size: 13px; text-align: right; }
+#panel p.whsub { margin: 4px 0 0; color: var(--dim); }
+@keyframes whpop { from { transform: scale(.94); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .whres.show { animation: none; } }
+@media (max-width: 1100px) { .whwrap { grid-template-columns: 1fr; } .whpic { width: 256px; height: 272px; } }

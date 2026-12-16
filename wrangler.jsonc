@@ -1,0 +1,13 @@
+// Cloudflare-Website (Workers mit statischen Dateien): liefert nur den fertigen Build aus dist/ aus.
+// Fehlende Dateien geben 404 (kein Zurückfallen auf index.html): sonst bekommt ein Browser bei einem
+// halb fertigen Update HTML statt CSS/JS und speichert das wegen "immutable" ein Jahr lang (UI ohne Styles).
+// Einrichtung siehe README.md, Abschnitt "Website (Cloudflare)". Keine Geheimnisse in diesem Repo.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "kruemelbruch",
+  "compatibility_date": "2026-12-15",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "none"
+  }
+}

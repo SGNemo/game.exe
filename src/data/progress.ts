@@ -1,0 +1,332 @@
+// Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
+import { oreTxt } from '../coins';
+import { fmt, pct } from '../format';
+import type { GameState } from '../state';
+import { newExpedition } from './expedition';
+import { rankPerks } from './expquest';
+import { zoneStats } from './zones';
+import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
+import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
+import { startChallengeRun } from './challenges';
+import { echoShare, sealKernMult } from './endgame';
+import { monKernMult } from './denkmal';
+import { upgradeLockReasonId } from './lockinfo';
+import { isUnlocked } from './unlocks';
+import { UNLOCK_NEED } from './preview';
+import { EXP_START_WOOD } from './build';
+
+// ---------------- Phasen ----------------
+/** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
+export const MID_DEPTH = 40;
+/** Ab dieser Tiefe ist der Kern erreicht: Kernbruch wird möglich. */
+export const KERN_DEPTH = 140;
+
+export type Phase = 0 | 1 | 2;
+export interface PhaseDef { name: string; short: string; color: string; intro: string[] }
+export const PHASES: PhaseDef[] = [
+  {
+    name: 'Frühe Stollen', short: 'Early', color: '#9fe3a0',
+    intro: [],
+  },
+  {
+    name: 'Tiefe Schächte', short: 'Mid', color: '#8fd3ff',
+    intro: [
+      'Ab hier wird das Gestein zu Hartstein. Gesteinsgrenzen sind deutlich härter: Schmiede, Spitzhacken und Spezial-Krümel helfen durch.',
+      'Klicken wird zur Nebensache. Jetzt zählen Dorf, Plinko-Taktik und starke Karten.',
+      `Ziel: den Kern in ${KERN_DEPTH} m Tiefe erreichen.`,
+    ],
+  },
+  {
+    name: 'Kernzeit', short: 'Late', color: '#ff9a5a',
+    intro: [
+      'Der Kern ist gebrochen! Jeder neue Lauf geht schneller und tiefer.',
+      'Kernsplitter kaufen dauerhafte Kern-Upgrades: mehr Kraft, Startbonus und Automatik.',
+      'Jeder Kernbruch bringt eine neue Gratis-Automatik. Upgrades, die du schon kanntest, kosten nur ein Viertel, und Rückenwind trägt dich schnell nach unten.',
+      'Je tiefer du vor dem nächsten Kernbruch gräbst, desto mehr Kernsplitter gibt es.',
+    ],
+  },
+];
+
+export function phaseOf(s: GameState): Phase {
+  if (s.kern.count > 0) return 2;
+  if (s.run.maxDepth >= MID_DEPTH) return 1;
+  return 0;
+}
+
+// ---------------- Kernbruch ----------------
+export interface KernState {
+  count: number; shards: number; total: number; best: number; ups: Record<string, number>;
+  /** Erinnerung: höchste Upgrade-Stufe aus früheren Läufen (diese Stufen kosten danach weniger) */
+  mem: Record<string, number>;
+  /** Runde 8: Bestwerte über alle Läufe (Rückblick zeigt "Neuer Rekord!") */
+  rec?: Partial<Record<string, number>>;
+  /** Runde 8: Lauf-Chronik, die letzten Rückblicke */
+  hist?: Recap[];
+  /** Runde 17: Areale des letzten Laufs (der nächste Lauf würfelt andere) */
+  lastAreas?: string[];
+}
+export interface RunState {
+  maxDepth: number; ore: number; sec: number; layers: number;
+  /** Runde 8: Zähler beim Laufstart, Krümel-Erfahrung beim Laufstart, beste Momente (für den Rückblick) */
+  t0?: RunSnap; crew0?: Record<string, number[]>; moments?: Moment[];
+  /** Nagel-Level (Plinko): Treffer je Nagel, Schlüssel "Reihe:Spalte". Kernbruch setzt zurück. */
+  pegXp?: Record<string, number>;
+  /** Runde 17: Areal-Arten links/rechts hinter den Schluchten in diesem Lauf (data/areale.ts) */
+  areas?: [string, string];
+}
+
+export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
+export function newRun(): RunState { return { maxDepth: 0, ore: 0, sec: 0, layers: 0 }; }
+
+/** Kernsplitter für einen Kernbruch: ab dem Kern, jeder Meter tiefer gibt spürbar mehr. */
+export function kernGain(s: GameState): number {
+  const d = s.run.maxDepth;
+  if (d < kernDepth(s)) return 0;
+  // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
+  const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s) * sealKernMult(s) * monKernMult(s));
+}
+/**
+ * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer
+ * (höchstens 30-mal). Vorher gab es nach dem ersten Kernbruch alle 30 Minuten einen neuen (Bot: 7 in 8 h),
+ * jetzt muss jeder Lauf ein Stück tiefer kommen.
+ */
+export const KERN_STEP = Number((globalThis as Record<string, unknown>).SIM_KSTEP) || 15;
+export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(s.kern?.count || 0, 30); }
+export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
+
+export interface KernUpDef {
+  id: string; name: string; max?: number; cost: (l: number) => number; effect: (l: number) => string;
+  /** Runde 9 (Endgame): Stufe 2 des Kern-Baums ("Tiefer Kern"), erst ab so vielen Kernbrüchen kaufbar */
+  needKern?: number;
+  /** braucht zuerst dieses Kern-Upgrade */
+  needUp?: string;
+}
+const x = (v: number) => '×' + fmt(v);
+export const KERN_UPS: KernUpDef[] = [
+  { id: 'k_power', name: 'Kern-Kraft', cost: l => Math.ceil(3 * Math.pow(1.7, l)), effect: l => `Schaden ${x(Math.pow(1.6, l))}` },
+  { id: 'k_value', name: 'Kern-Glanz', cost: l => Math.ceil(3 * Math.pow(1.7, l)), effect: l => `alles Erz ${x(Math.pow(1.5, l))}` },
+  { id: 'k_start', name: 'Frühstart', max: 8, cost: l => Math.ceil(2 * Math.pow(2, l)), effect: l => `jeder Lauf startet mit ${oreTxt(kernStartOre(l))} und ${5 * l} Krümeln` },
+  { id: 'k_cheap', name: 'Kern-Rabatt', max: 10, cost: l => Math.ceil(4 * Math.pow(1.8, l)), effect: l => `Erz-Upgrades kosten ${pct(Math.pow(0.9, l))}` },
+  { id: 'k_reach', name: 'Kern-Härte', max: 10, cost: l => Math.ceil(5 * Math.pow(1.9, l)), effect: l => `Krümel schaffen ${x(1 + 0.5 * l)} härtere Blöcke` },
+  { id: 'k_shards', name: 'Kern-Splitter', max: 5, cost: l => Math.ceil(6 * Math.pow(2, l)), effect: l => `Pack-Splitter ${x(1 + 0.5 * l)}` },
+  { id: 'k_buyer', name: 'Vorarbeiter', max: 5, cost: l => Math.ceil(10 * Math.pow(2.5, l)), effect: l => l ? `kauft alle ${autoBuyEvery(l)} s das günstigste Upgrade` : 'kauft Upgrades automatisch' },
+  { id: 'k_packs', name: 'Kern-Packs', max: 2, cost: l => Math.ceil(8 * Math.pow(2.2, l)), effect: l => `+${l} Pack pro geschaffter Ebene` },
+  { id: 'k_gain', name: 'Tiefensinn', max: 10, cost: l => Math.ceil(12 * Math.pow(2, l)), effect: l => `Kernsplitter ${x(1 + 0.25 * l)}` },
+  // Runde 9: Tiefer Kern (Stufe 2) – Endgame, alles gedeckelt
+  { id: 'k_echo', name: 'Tiefen-Echo', max: 6, needKern: 3, cost: l => Math.ceil(15 * Math.pow(1.9, l)),
+    effect: l => `Rückenwind reicht bis ${Math.round(100 * echoShare(l))} % der Rekordtiefe` },
+  { id: 'k_board2', name: 'Tiefbrett', max: 1, needKern: 3, cost: () => 40,
+    effect: () => 'das Mittel-Fach wird zur Falltür: Kugeln fallen in ein zweites Brett mit Glocken und Preis-Fächern' },
+  { id: 'k_trap', name: 'Breite Falltür', max: 2, needKern: 4, needUp: 'k_board2', cost: l => Math.ceil(60 * Math.pow(2.5, l)),
+    effect: l => `${1 + 2 * l} Mittel-Fächer fallen ins Tiefbrett` },
+  { id: 'k_bell', name: 'Glockengießer', max: 5, needKern: 4, needUp: 'k_board2', cost: l => Math.ceil(25 * Math.pow(2, l)),
+    effect: l => `Glockenschlag schon nach ${chimeNeed(l)} Treffern, Goldregen mit ${chimeBalls(l)} Kugeln` },
+  { id: 'k_reel4', name: 'Vierte Walze', max: 1, needKern: 5, cost: () => 90,
+    effect: () => 'der Glücksautomat bekommt eine Bonus-Walze: ×2, ×3, Freispiel und die Krone (Joker, Vierling!)' },
+];
+/** Tiefen-Echo: Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = 50 %). */
+export { echoShare };
+/** Tiefbrett: Treffer im Glocken-Fach bis zum Glockenschlag, Kugeln im Goldregen. */
+export function chimeNeed(l: number) { return 40 - 5 * Math.min(5, l); }
+export function chimeBalls(l: number) { return 20 + 4 * Math.min(5, l); }
+/** Kann man dieses Kern-Upgrade schon kaufen (Kernbrüche, Vorgänger)? */
+export function kernUpOpen(s: GameState, u: KernUpDef): boolean {
+  if (u.needKern && (s.kern?.count || 0) < u.needKern) return false;
+  if (u.needUp && !(s.kern?.ups?.[u.needUp] > 0)) return false;
+  return true;
+}
+export const KERN_BY_ID: Record<string, KernUpDef> = Object.fromEntries(KERN_UPS.map(k => [k.id, k]));
+
+export function kernStartOre(l: number) { return l <= 0 ? 0 : 100 * Math.pow(10, l); }
+/** Kauft das günstigste Kern-Upgrade, wenn genug Kernsplitter da sind (Kern-Gärtner). */
+export function buyCheapestKern(s: GameState): string | null {
+  let best: KernUpDef | null = null, bc = Infinity;
+  for (const u of KERN_UPS) {
+    const l = s.kern.ups[u.id] || 0;
+    if (u.max !== undefined && l >= u.max) continue;
+    if (!kernUpOpen(s, u)) continue;
+    const c = u.cost(l);
+    if (c < bc) { bc = c; best = u; }
+  }
+  if (!best || bc > s.kern.shards) return null;
+  s.kern.shards -= bc;
+  s.kern.ups[best.id] = (s.kern.ups[best.id] || 0) + 1;
+  return best.id;
+}
+export function autoBuyEvery(l: number) { return Math.max(2, 12 - 2 * l); }
+
+export interface KernStats {
+  dmgMult: number; oreMult: number; costMult: number; reachMult: number;
+  startOre: number; startKrumel: number; shardMult: number; autoBuyEvery: number; packsPerLayer: number; gainMult: number;
+}
+export function kernStats(s: GameState): KernStats {
+  const K = (id: string) => s.kern?.ups[id] || 0;
+  return {
+    dmgMult: Math.pow(1.6, K('k_power')),
+    oreMult: Math.pow(1.5, K('k_value')),
+    costMult: Math.pow(0.9, K('k_cheap')),
+    reachMult: 1 + 0.5 * K('k_reach'),
+    startOre: kernStartOre(K('k_start')),
+    startKrumel: 5 * K('k_start'),
+    shardMult: 1 + 0.5 * K('k_shards'),
+    autoBuyEvery: K('k_buyer') ? autoBuyEvery(K('k_buyer')) : 0,
+    packsPerLayer: Math.min(2, K('k_packs')), // Runde 7: max 2 (alte Spielstände hatten bis 5)
+    gainMult: 1 + 0.25 * K('k_gain'),
+  };
+}
+
+/** Kernbruch: Erz, Erz-Upgrades, Dorf und Feld starten neu. Karten, Fundstücke, Ultra-Punkte, Splitter und Packs bleiben. */
+export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: number } } = {}): number {
+  const gain = kernGain(s);
+  if (gain <= 0) return 0;
+  // Runde 8: Rückblick vor dem Zurücksetzen (landet in s.kern.hist)
+  finishRun(s, gain, { deep: opts.deep, auto: AUTOMATIONS[s.kern.count]?.name });
+  s.kern.count++;
+  s.kern.shards += gain;
+  s.kern.total += gain;
+  s.kern.best = Math.max(s.kern.best, s.run.maxDepth);
+  rememberRun(s);
+  s.packs += 2 + autoPackBonus(s); // kleines Geschenk zum Neustart (Pack-Bote ab Stufe 2: mehr)
+  startRun(s);
+  return gain;
+}
+
+/** Setzt alles zurück, was zu einem Lauf gehört, und gibt den Kern-Startbonus. */
+/** Startgeld (Runde 5): genau ein Krümel ("Mehr Krümel" kostet 10), auch nach jedem Kernbruch mindestens das. */
+export const START_ORE = 10;
+
+export function startRun(s: GameState) {
+  const ks = kernStats(s);
+  s.ore = Math.max(START_ORE, ks.startOre);
+  s.upgrades = ks.startKrumel ? { more: ks.startKrumel } : {};
+  s.field = null;
+  s.store = { n: 0, value: 0 };
+  s.oreRate = 0;
+  s.run = newRun();
+  s.village = {};
+  // Holz-Grundstock für Hängebrücken, sobald die Expedition frei ist (sonst hängt man ohne Holz fest)
+  s.mats = isUnlocked(s, 'expedition') ? { holz: EXP_START_WOOD } : {};
+  // Forscher-Rang „Kristallkundler“: kleiner Material-Grundstock für jeden Lauf
+  const sm = isUnlocked(s, 'expedition') ? rankPerks(s.expRank?.ruf || 0).startMats : null;
+  if (sm) { s.mats.kristall = sm.kristall; s.mats.zahnrad = sm.zahnrad; }
+  s.exp = newExpedition();
+  beginRun(s);
+  startChallengeRun(s); // Runde 8: gewählte Lauf-Herausforderung wird aktiv
+}
+
+// ---------------- Ziel-Leiste ----------------
+export interface GoalDef {
+  text: string;
+  /** Fortschritt 0..1 */
+  prog: (s: GameState) => number;
+  reward: { packs?: number; shards?: number; oreSec?: number };
+  /** Warum das Ziel noch nicht machbar ist (null = machbar). Solange gesperrt, kommt erst ein späteres Ziel dran. */
+  lock?: (s: GameState) => string | null;
+}
+const lvl = (s: GameState, id: string) => s.upgrades[id] || 0;
+const frac = (v: number, goal: number) => Math.min(1, v / goal);
+/** Ziel braucht ein Upgrade aus dem Laden: gesperrt, solange es dort noch nicht steht. */
+const needUp = (id: string) => (s: GameState) => upgradeLockReasonId(s, id);
+/** Ziel braucht eine Freischaltung (z. B. Packs). */
+const needUnlock = (id: string, name: string) => (s: GameState) =>
+  isUnlocked(s, id) || s.kern?.count > 0 ? null : `${name} kommt ${UNLOCK_NEED[id]?.(s).text ?? 'bald'}`;
+const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs } });
+
+/** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
+export const GOALS: GoalDef[] = [
+  // Runde 5: die ersten Ziele führen ins Spiel ein (ein Schritt nach dem anderen)
+  { text: 'Hol deinen ersten Krümel', prog: s => frac(lvl(s, 'more'), 1), reward: { oreSec: 12 } },
+  { text: 'Klick ins Feld: markiere einen Block', prog: s => frac(s.totals.clicks, 1), reward: { oreSec: 15 } },
+  { text: 'Habe 3 Krümel', prog: s => frac(lvl(s, 'more'), 3), reward: { oreSec: 20 } },
+  { text: 'Lass 20 Kugeln durchs Nagelbrett rollen', prog: s => frac(s.totals.balls, 20), reward: { oreSec: 30 } },
+  { text: 'Schaffe die erste Ebene', prog: s => frac(s.totals.layers, 1), reward: { oreSec: 45 } },
+  { text: 'Habe 6 Krümel', prog: s => frac(lvl(s, 'more'), 6), reward: { oreSec: 45 } },
+  // Runde 6: Spieler-Level schaltet den Laden Stück für Stück frei, das Dorf kommt später
+  { text: 'Erreiche Spieler-Level 3', prog: s => frac(s.xp?.lvl ?? 1, 3), reward: { oreSec: 60 } },
+  // Pack-Ziele erst ab 20 m (Pack-Freischaltung): vorher gab es hier ein Pack, das man nicht öffnen konnte,
+  // und "Öffne 2 Packs" hing fest. Die Plätze 0..11 bleiben gleich lang, damit alte Spielstände passen.
+  { text: 'Schaffe 5 Ebenen', prog: s => frac(s.totals.layers, 5), reward: { oreSec: 60 } },
+  { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 60 }, lock: needUp('house') },
+  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { oreSec: 90 } },
+  depthGoal(PACKS_DEPTH),
+  { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 }, lock: needUnlock('packs', 'Booster-Packs') },
+  { text: 'Kaufe Bessere Fächer', prog: s => frac(lvl(s, 'bins'), 1), reward: { oreSec: 60 }, lock: needUp('bins') },
+  { text: 'Baue 3 Häuser', prog: s => frac(lvl(s, 'house'), 3), reward: { packs: 1 }, lock: needUp('house') },
+  { text: 'Schaffe 7 Ebenen', prog: s => frac(s.totals.layers, 7), reward: { packs: 1 } },
+  depthGoal(MID_DEPTH, 2),
+  { text: 'Öffne 10 Packs', prog: s => frac(s.packsOpened, 10), reward: { shards: 25 }, lock: needUnlock('packs', 'Booster-Packs') },
+  depthGoal(60),
+  { text: 'Baue die Schmiede', prog: s => frac(lvl(s, 'smithy'), 1), reward: { oreSec: 120 }, lock: needUp('smithy') },
+  { text: 'Finde ein Fundstück', prog: s => frac(Object.values(s.relics).reduce((a, b) => a + b, 0), 1), reward: { packs: 1 }, lock: needUnlock('schaetze', 'Schätze') },
+  depthGoal(80, 2),
+  { text: 'Kaufe 3 Spitzhacken', prog: s => frac(lvl(s, 'pick'), 3), reward: { oreSec: 300 }, lock: needUp('pick') },
+  depthGoal(100),
+  { text: 'Öffne 25 Packs', prog: s => frac(s.packsOpened, 25), reward: { packs: 2 }, lock: needUnlock('packs', 'Booster-Packs') },
+  depthGoal(120),
+  depthGoal(KERN_DEPTH, 3),
+  { text: 'Kernbruch!', prog: s => frac(s.kern.count, 1), reward: { packs: 3 } },
+];
+
+/** Ziel Nr. i: erst die festen, dann endlos weitere (Kernbrüche und neue Rekordtiefen). */
+export function goalAt(i: number): GoalDef {
+  if (i < GOALS.length) return GOALS[i];
+  const n = i - GOALS.length;
+  if (n % 2 === 0) {
+    const k = 2 + n / 2;
+    return { text: `${k}. Kernbruch`, prog: s => frac(s.kern.count, k), reward: { packs: 3 } };
+  }
+  const m = KERN_DEPTH + 20 * (Math.floor(n / 2) + 1);
+  return depthGoal(m, 2);
+}
+
+export function goalRewardText(g: GoalDef, oreRate: number): string {
+  const r = g.reward, out: string[] = [];
+  if (r.packs) out.push(`${r.packs} ${r.packs === 1 ? 'Pack' : 'Packs'}`);
+  if (r.shards) out.push(`${r.shards} Splitter`);
+  if (r.oreSec) out.push(`${oreTxt(goalOre(r.oreSec, oreRate))}`);
+  return out.join(' + ');
+}
+export function goalOre(sec: number, oreRate: number) { return Math.max(25 * sec / 30, oreRate * sec); }
+
+/** So viele Ziele schaut die Leiste voraus, wenn das aktuelle noch gesperrt ist. */
+const GOAL_LOOKAHEAD = 8;
+
+/** Warum Ziel g gerade nicht machbar ist (null = machbar). */
+export function goalLock(s: GameState, g: GoalDef): string | null {
+  return g.lock?.(s) ?? null;
+}
+
+/**
+ * Nummer des Ziels, das die Leiste gerade zeigt: das erste machbare ab s.goal (gesperrte warten und kommen
+ * zurück, sobald sie gehen). Ist in den nächsten Zielen keins machbar, bleibt es bei s.goal (mit Grund).
+ */
+export function currentGoal(s: GameState): number {
+  const ahead = s.goalAhead || [];
+  for (let i = s.goal; i < s.goal + GOAL_LOOKAHEAD; i++) {
+    if (ahead.includes(i)) continue;
+    if (!goalLock(s, goalAt(i))) return i;
+  }
+  return s.goal;
+}
+
+/** Hakt geschaffte Ziele ab (höchstens 3 auf einmal) und gibt die Belohnungen. Gibt die geschafften Ziele zurück. */
+export function claimGoals(s: GameState): GoalDef[] {
+  const done: GoalDef[] = [];
+  if (!Array.isArray(s.goalAhead)) s.goalAhead = [];
+  while (done.length < 3) {
+    const i = currentGoal(s), g = goalAt(i);
+    if (goalLock(s, g) || g.prog(s) < 1) break;
+    const r = g.reward;
+    if (r.packs) s.packs += r.packs;
+    if (r.shards) s.shards += r.shards;
+    if (r.oreSec) { const v = goalOre(r.oreSec, s.oreRate); s.ore += v; s.totals.ore += v; s.run.ore += v; }
+    done.push(g);
+    if (i === s.goal) {
+      s.goal++;
+      // vorgezogene Ziele, die schon geschafft sind, überspringen
+      for (let k = s.goalAhead.indexOf(s.goal); k >= 0; k = s.goalAhead.indexOf(s.goal)) { s.goalAhead.splice(k, 1); s.goal++; }
+    } else s.goalAhead.push(i);
+  }
+  return done;
+}

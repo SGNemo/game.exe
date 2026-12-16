@@ -1,0 +1,42 @@
+/* Runde 12: ruhige UI-Animationen (nur Optik). Weich, kurz, kein Blinken.
+   Alles hier wird von prefers-reduced-motion in style.css abgeschaltet. */
+
+/* Hover: Farben gleiten statt zu springen */
+button { transition: border-color .14s ease-out, background-color .14s ease-out, color .14s ease-out, box-shadow .14s ease-out, transform .1s ease-out; }
+/* Kaufbare Upgrades heben sich beim Drüberfahren leicht an */
+.up.can:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 3px 0 rgba(0,0,0,.35), var(--bevel); }
+.up.can:active:not(:disabled) { transform: translateY(1px); }
+.up:hover .ct { filter: brightness(1.15); }
+#uptabs button:hover:not(.on):not(:disabled) { transform: translateY(-1px); }
+.cat > .hd .ar { transition: transform .16s ease-out; }
+
+/* Fenster: weich auf- und zublenden */
+#overlay.fadein { animation: kbOvIn .18s ease-out; }
+#overlay.fadein #panel { animation: kbPanelIn .22s cubic-bezier(.2,.9,.3,1); }
+@keyframes kbOvIn { from { background: rgba(6,3,12,0); } }
+@keyframes kbPanelIn { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+.mghost { position: fixed; inset: 0; background: rgba(6,3,12,.86); display: grid; place-items: center; z-index: 10; padding: 16px; pointer-events: none !important; animation: kbOvOut .16s ease-in forwards; }
+.mghost #panel { animation: kbPanelOut .16s ease-in forwards; }
+@keyframes kbOvOut { to { background: rgba(6,3,12,0); } }
+@keyframes kbPanelOut { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+/* Reiter-Wechsel: Inhalt gleitet herein */
+#upgrades.tabin { animation: kbTabIn .2s ease-out; }
+@keyframes kbTabIn { from { opacity: 0; transform: translateY(6px); } }
+
+/* Kauf: Zeile leuchtet einmal weich auf (kein Blinken) */
+.up.bought { animation: kbBought .55s ease-out; }
+.up.boughtmax { animation: kbBoughtMax .9s ease-out; }
+@keyframes kbBought { 0% { background: #43296e; border-color: #e3c2ff; } }
+@keyframes kbBoughtMax { 0% { background: #5a4214; border-color: var(--ore); box-shadow: 0 0 14px rgba(255,208,77,.6); } }
+/* Geht nicht (Material fehlt): kurzes, sanftes Kopfschütteln */
+.up.denied { animation: kbDeny .28s ease-out; }
+@keyframes kbDeny { 25% { transform: translateX(-3px); } 60% { transform: translateX(2px); } }
+
+/* Erz-Zähler: sinkt beim Bezahlen kurz ein; das „−Preis“ gleitet darunter weg */
+.jspend { animation: kbSpend .35s ease-out; display: inline-block; }
+@keyframes kbSpend { 35% { transform: translateY(2px) scale(.94); filter: brightness(.8); } }
+.jminus { color: #ffab9a; font-size: calc(13px * var(--ui)); }
+
+/* Meldungen und Zähler-Pops etwas weicher (statt harter Stufen) */
+.jbump { animation-timing-function: ease-out; }

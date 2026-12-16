@@ -1,0 +1,224 @@
+// Runde 18 (Wunsch der Person, nur Optik): „Fog of War“ im Untergrund.
+// Sichtbar ist, was die Krümel schon aufgedeckt haben (offene Gänge, die von oben erreichbar sind), dazu 1-2 Blöcke
+// dahinter. Weiter weg wird es weich schwarz. Unentdeckte Höhlen bleiben verborgen, bis ein Gang sie anschneidet;
+// Seitenstollen hinter den Schluchten erst ab der Brücke. Keine Wirkung auf das Spiel (Bot/Balancing unverändert).
+
+/** Kleinste Sicht auf das Feld, die der Nebel braucht (rein, damit testbar). */
+export interface FogGrid {
+  cols: number;
+  rows: number;
+  /** offen = begehbar (abgebaut, Höhle, Brücke) */
+  isOpen(i: number): boolean;
+  /** darf der Blick in diese Zelle wandern? (z. B. nicht in Seitenstollen ohne Brücke) */
+  canSee(i: number): boolean;
+  /** weitere bekannte Zellen (z. B. Krümel-Portale: die Höhle dahinter ist erreicht) */
+  extra?: readonly number[];
+  /** Spalten, in denen der Schacht von oben ins Feld führt (nur dort ist die Oberkante bekannt; ohne = alle) */
+  entry?(x: number): boolean;
+}
+
+/** Abstand ab dem es ganz dunkel ist. */
+export const FOG_CAP = 6;
+/** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich in Schwarz; Wunsch der Person: einen Block früher). */
+export const FOG_ALPHA = [0, 0, 0.55, 0.85, 0.96, 1, 1];
+
+/**
+ * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
+ * Aufgedeckt = offene Zellen, die über offene Zellen mit der Oberkante des Feldes verbunden sind.
+ * Bekannt ist die Oberkante nur, wo der Schacht ins Feld führt (`entry`): unter dem Fels des Dorfes sieht man nichts.
+ */
+export function fogDistance(g: FogGrid, cap = FOG_CAP): Uint8Array {
+  const { cols, rows } = g, n = cols * rows;
+  const d = new Uint8Array(n).fill(cap);
+  const q: number[] = [];
+  const entry = (x: number) => !g.entry || g.entry(x);
+  // 1) Flut vom Schacht aus durch offene Gänge
+  for (let x = 0; x < cols && x < n; x++) if (entry(x) && g.isOpen(x) && g.canSee(x)) { d[x] = 0; q.push(x); }
+  for (const i of g.extra ?? []) if (i >= 0 && i < n && d[i] !== 0 && g.isOpen(i)) { d[i] = 0; q.push(i); }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % cols;
+    for (let k = 0; k < 4; k++) {
+      const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < cols - 1 ? i + 1 : -1) : k === 2 ? i - cols : i + cols;
+      if (j < 0 || j >= n || d[j] === 0 || !g.isOpen(j) || !g.canSee(j)) continue;
+      d[j] = 0; q.push(j);
+    }
+  }
+  // 2) wo der Schacht ins Feld führt, ist die Oberkante bekannt
+  for (let x = 0; x < cols && x < n; x++) if (entry(x) && d[x] > 1) { d[x] = 1; q.push(x); }
+  // 3) Abstand nach außen (durch alles, auch Fels und über die Schlucht: man sieht 1-2 Blöcke hinüber)
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], v = d[i] + 1;
+    if (v >= cap) continue;
+    const x = i % cols;
+    for (let k = 0; k < 4; k++) {
+      const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < cols - 1 ? i + 1 : -1) : k === 2 ? i - cols : i + cols;
+      if (j < 0 || j >= n || d[j] <= v) continue;
+      d[j] = v; q.push(j);
+    }
+  }
+  return d;
+}
+
+/** Licht lichtet den Nebel (Wunsch der Person): ganz klar bis zu diesem Anteil des Radius, dann weich ausblenden. */
+export const LIGHT_INNER = 0.5;
+/** Lichter zählen nur, wenn sie selbst im Aufgedeckten stehen (sonst würde eine Lampe in einer unentdeckten Höhle sie verraten). */
+export const LIGHT_MAX_DIST = 1;
+
+/**
+ * Deckkraft-Deckel je Zelle durch Licht (1 = kein Licht, 0 = ganz hell).
+ * lights = flache Liste [Spalte, Reihe, Radius in Zellen, …] in Gitter-Koordinaten (Zellen-Mitte = x + 0.5).
+ */
+export function lightReveal(cols: number, rows: number, dist: Uint8Array, lights: ArrayLike<number>, out?: Float32Array): Float32Array {
+  const n = cols * rows;
+  const o = out && out.length === n ? out : new Float32Array(n);
+  o.fill(1);
+  for (let k = 0; k + 2 < lights.length; k += 3) {
+    const lx = lights[k], ly = lights[k + 1], R = lights[k + 2];
+    const cx = Math.floor(lx), cy = Math.floor(ly);
+    if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || R <= 0) continue;
+    if (dist[cy * cols + cx] > LIGHT_MAX_DIST) continue;
+    const r0 = R * LIGHT_INNER, span = R - r0;
+    const x0 = Math.max(0, Math.floor(lx - R)), x1 = Math.min(cols - 1, Math.floor(lx + R));
+    const y0 = Math.max(0, Math.floor(ly - R)), y1 = Math.min(rows - 1, Math.floor(ly + R));
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - ly;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - lx, d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= R) continue;
+        let a = d <= r0 ? 0 : (d - r0) / span;
+        a = a * a * (3 - 2 * a); // weich
+        const i = y * cols + x;
+        if (a < o[i]) o[i] = a;
+      }
+    }
+  }
+  return o;
+}
+
+/** Wie schnell sich Nebel lichtet bzw. schließt (Deckkraft je Sekunde). */
+const CLEAR_RATE = 1.1, CLOSE_RATE = 1.2;
+/** Rand neben dem Feld (Spalten), damit das Gestein daneben genauso ausblendet. */
+export const FOG_MARGIN = 6;
+
+/**
+ * Nebel-Ebene: eine kleine Leinwand mit einem Pixel je Zelle (Deckkraft), beim Zeichnen weich hochskaliert.
+ * Neu berechnet nur, wenn sich das Feld ändert; Übergänge laufen sanft (kein Blinken).
+ */
+export class Fog {
+  /** Schalter zum Vergleichen (?nebel=0 hinter der Adresse) */
+  on = typeof location === 'undefined' || !/[?&]nebel=0/.test(location.search);
+  private key = '';
+  private ver = -1;
+  private at = -99;
+  dist: Uint8Array = new Uint8Array(0);
+  private cur = new Float32Array(0);
+  private cv: HTMLCanvasElement | null = null;
+  private img: ImageData | null = null;
+  private dirty = true;
+  private cols = 0;
+  private rows = 0;
+  /** Reihen Erdreich über dem Feld (Fels unter dem Dorf), die mit im Nebel-Gitter liegen */
+  private top = 0;
+  /** Licht-Deckel je Zelle (aus dem letzten Bild, siehe setLights) */
+  private lit: Float32Array = new Float32Array(0);
+
+  /** Deckkraft (0..1) über Zelle i, wie gerade gezeichnet. */
+  alpha(i: number): number { return this.on ? this.cur[i + this.top * this.cols] ?? 0 : 0; }
+  /** Zelle (fast) ganz im Dunkeln: dann auch kein Leuchten durchscheinen lassen. */
+  hidden(i: number): boolean { return this.on && (this.cur[i + this.top * this.cols] ?? 0) > 0.6; }
+  /** wie hidden, aber Zeile/Spalte im ganzen Gitter (Reihe 0 = Dorf-Boden); außerhalb: false */
+  hiddenAt(col: number, row: number): boolean {
+    if (!this.on || col < 0 || col >= this.cols || row < 0 || row >= this.rows) return false;
+    return (this.cur[row * this.cols + col] ?? 0) > 0.6;
+  }
+  /**
+   * Lichter dieses Bildes (Fackeln, Laternen, Krümel …) in Gitter-Koordinaten: [Spalte, Reihe, Radius in Zellen, …].
+   * Wirkt ab dem nächsten update (ein Bild später, merkt man nicht).
+   */
+  setLights(lights: ArrayLike<number>) {
+    if (!this.on || !this.cols || this.dist.length !== this.cols * this.rows) return;
+    this.lit = lightReveal(this.cols, this.rows, this.dist, lights, this.lit);
+  }
+  /** Reihen über dem Feld im Gitter */
+  get topRows() { return this.top; }
+
+  /**
+   * Abstände holen (bei Feldwechsel sofort ohne Übergang), höchstens 4x je Sekunde neu.
+   * Das Gitter beginnt `top` Reihen über dem Feld (am Dorf-Boden): so zählt das Ausblenden ab dem Dorf.
+   */
+  update(g: FogGrid, key: string, ver: number, time: number, dt: number, top = 0) {
+    if (!this.on) return;
+    const n = g.cols * g.rows;
+    const fresh = key !== this.key || this.cur.length !== n || top !== this.top;
+    if (fresh || (ver !== this.ver && time - this.at > 0.25) || time - this.at > 2) {
+      this.dist = fogDistance(g);
+      this.ver = ver; this.at = time;
+      if (fresh) {
+        this.key = key; this.cols = g.cols; this.rows = g.rows; this.top = top;
+        this.cur = new Float32Array(n);
+        for (let i = 0; i < n; i++) this.cur[i] = FOG_ALPHA[this.dist[i]] ?? 1;
+        this.lit = new Float32Array(0);
+        this.img = null; this.dirty = true;
+      }
+    }
+    // sanft zum Ziel
+    const d = this.dist, c = this.cur, up = CLOSE_RATE * dt, down = CLEAR_RATE * dt;
+    const lit = this.lit.length === n ? this.lit : null;
+    for (let i = 0; i < n; i++) {
+      let goal = FOG_ALPHA[d[i]] ?? 1;
+      if (lit && lit[i] < goal) goal = lit[i];
+      const v = c[i];
+      if (v === goal) continue;
+      c[i] = v < goal ? Math.min(goal, v + up) : Math.max(goal, v - down);
+      this.dirty = true;
+    }
+  }
+
+  /** Nebel über das Feld legen (Welt-Koordinaten, Feld beginnt bei left/0). */
+  draw(ctx: CanvasRenderingContext2D, left: number, block: number, viewX0: number, viewX1: number, fieldH: number) {
+    if (!this.on || !this.cols) return;
+    const M = FOG_MARGIN, W = this.cols + M * 2, H = this.rows;
+    if (!this.cv) this.cv = document.createElement('canvas');
+    const cv = this.cv;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; this.img = null; }
+    const x = cv.getContext('2d')!;
+    if (!this.img) { this.img = x.createImageData(W, H); this.dirty = true; }
+    if (this.dirty) {
+      const px = this.img.data, c = this.cur, cols = this.cols;
+      for (let y = 0; y < H; y++) {
+        // Gestein neben dem Feld: unter dem Dorf weich ab dem Boden ausgeblendet, tiefer dunkel, zum Feldrand hin angeglichen
+        const side = y < this.top ? Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? 1)) : 255;
+        for (let xx = 0; xx < W; xx++) {
+          const cx = xx - M;
+          let a: number;
+          if (cx >= 0 && cx < cols) a = Math.round(c[y * cols + cx] * 255);
+          else {
+            // zum Feldrand hin weich an die Randzelle angleichen
+            const edge = c[y * cols + (cx < 0 ? 0 : cols - 1)] * 255, far = side;
+            const k = (cx < 0 ? -cx : cx - cols + 1) / M;
+            a = Math.round(edge + (far - edge) * Math.min(1, k * 1.5));
+          }
+          const o = (y * W + xx) * 4;
+          px[o] = 3; px[o + 1] = 1; px[o + 2] = 8; px[o + 3] = a;
+        }
+      }
+      x.putImageData(this.img, 0, 0);
+      this.dirty = false;
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
+    const y0 = -this.top * block;
+    ctx.drawImage(cv, 0, 0, W, H, left - M * block, y0, W * block, H * block);
+    // weiter draußen: Gestein neben dem Feld, ab dem Dorf-Boden weich dunkler, im Feld-Bereich ganz dunkel
+    const L = left - M * block, R = left + (this.cols + M) * block;
+    const g = ctx.createLinearGradient(0, y0, 0, y0 + Math.max(1, this.top) * block);
+    for (let k = 0; k <= this.top; k++) g.addColorStop(this.top ? k / this.top : 1, `rgba(3,1,8,${FOG_ALPHA[Math.min(FOG_CAP, k)] ?? 1})`);
+    if (this.top) g.addColorStop(1, 'rgba(3,1,8,1)');
+    ctx.fillStyle = g;
+    if (viewX0 < L) ctx.fillRect(viewX0, y0, L - viewX0 + 0.5, fieldH - y0);
+    if (viewX1 > R) ctx.fillRect(R - 0.5, y0, viewX1 - R + 0.5, fieldH - y0);
+    ctx.restore();
+  }
+}

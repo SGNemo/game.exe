@@ -2,6 +2,8 @@
 // Fehlt eine Datei, zeichnet das Spiel einen Platzhalter in derselben Größe.
 // Format: waagerechter Streifen gleich großer Frames; Animationen = Name -> Frame-Indizes + fps.
 
+import { bust } from './version';
+
 export interface Anim { frames: number[]; fps: number }
 export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean }
 
@@ -172,12 +174,16 @@ const FALLBACK_TINT: Record<string, string> = {
   hardstone: '#4a4660', obsidian: '#231c30', treasure: '#f0d070', ultra: '#b6f0ff', relic: '#f0d070', bonus: '#f2a65a', bonus_lit: '#ffd9a0',
   laser: '#ff5ad8', coin: '#ffcd3c', grass: '#5a8a4a', dirt: '#6a4a3a', loam: '#7a5a4a', magma: '#c84a3a',
   coal: '#2a2430', iron: '#a8a0b8', emerald: '#3ad88a',
+  bumper: '#ff7ad0', lucky: '#7dff9a', portal: '#c08aff', multi: '#6fe0ff', giant: '#ffb36a',
+  gold_lit: '#fff0a0', split_lit: '#c8f4ff',
 };
 
 export const sheets: Record<string, Sheet> = {};
 const WORKER_PLACEHOLDER: Record<string, string> = {
   krumel_bohrer: '#8fd3ff', krumel_saeger: '#9fe3a0', krumel_sprenger: '#ff6b5e', krumel_blitzer: '#d59bff', krumel_hammer: '#ffd166',
   krumel_maulwurf: '#b08a6a', krumel_fackler: '#ffb36a', krumel_sammler: '#7af0c8',
+  krumel_geist: '#e8f0ff', krumel_frost: '#9ae8ff', krumel_trommler: '#ff9ad0', krumel_glueck: '#8af07a', krumel_wirbel: '#7aa8ff', krumel_schatz: '#e0b060',
+  krumel_geist_shiny: '#fff0a0', krumel_frost_shiny: '#fff0a0', krumel_trommler_shiny: '#fff0a0', krumel_glueck_shiny: '#fff0a0', krumel_wirbel_shiny: '#fff0a0', krumel_schatz_shiny: '#fff0a0',
   krumel_maulwurf_shiny: '#fff0a0', krumel_fackler_shiny: '#fff0a0', krumel_sammler_shiny: '#fff0a0',
   krumel_shiny: '#fff0a0', krumel_bohrer_shiny: '#fff0a0', krumel_saeger_shiny: '#fff0a0', krumel_sprenger_shiny: '#fff0a0', krumel_blitzer_shiny: '#fff0a0', krumel_hammer_shiny: '#fff0a0',
 };
@@ -226,7 +232,7 @@ export async function loadAssets(): Promise<string[]> {
   }
   let meta: Record<string, unknown> = {};
   try {
-    const res = await fetch('./sprites.json');
+    const res = await fetch(bust('./sprites.json'));
     if (res.ok && (res.headers.get('content-type') || '').includes('json')) {
       const j = await res.json();
       meta = (j && typeof j === 'object' && 'sprites' in j ? (j as { sprites: Record<string, unknown> }).sprites : j) || {};
@@ -257,11 +263,23 @@ export async function loadAssets(): Promise<string[]> {
     cave_deco: opt('cave_deco.png', 16, 16, 'roots'),
     shaft_wall: opt('shaft_wall.png', 16, 16, 'wood'),
     zzz: opt('zzz.png', 12, 12, 'float'),
+    slot_machine: opt('slot_machine.png', 64, 48, 'idle'),
+    slot_symbols: opt('slot_symbols.png', 12, 12, 'ore'),
+    bin_fire: opt('bin_fire.png', 16, 16, 'burn'),
+    bin_jackpot: opt('bin_jackpot.png', 16, 16, 'glow'),
   };
+  // Alle weiteren Sheets aus sprites.json laden sich automatisch (neue Grafik braucht keinen Code hier)
+  for (const [name, raw] of Object.entries(meta)) {
+    const m = raw as Record<string, unknown> | undefined;
+    if (DEFS[name] || optional[name] || !m || typeof m !== 'object') continue;
+    if (m.lazy) { lazyMeta[name] = m; continue; } // erst bei Bedarf laden (ensureSheet)
+    const fw = Number(m.frameW) || 16, fh = Number(m.frameH) || 16;
+    optional[name] = opt(typeof m.file === 'string' ? m.file : name + '.png', fw, fh, 'idle');
+  }
   await Promise.all(Object.entries({ ...DEFS, ...optional }).map(async ([name, d]) => {
     const m = (meta[name] ?? meta[d.file] ?? meta[`sprites/${d.file}`]) as Record<string, unknown> | undefined;
     const file = (m && typeof m.file === 'string' ? m.file : d.file).replace(/^sprites\//, '');
-    const img = await fetchImage(`./sprites/${file}`);
+    const img = await fetchImage(bust(`./sprites/${file}`));
     if (!img) return;
     const frameW = Number(m?.frameW) || d.frameW;
     const frameH = Number(m?.frameH) || d.frameH;
@@ -270,6 +288,24 @@ export async function loadAssets(): Promise<string[]> {
     loaded.push(file);
   }));
   return loaded;
+}
+
+// Sheets, die erst bei Bedarf geladen werden (z. B. Gem-Skins der anderen Krümel-Arten)
+const lazyMeta: Record<string, Record<string, unknown>> = {};
+const lazyLoading = new Set<string>();
+/** Lädt ein "lazy"-Sheet im Hintergrund nach. Bis es da ist, gibt hasSheet() false zurück. */
+export function ensureSheet(name: string): boolean {
+  if (sheets[name]?.custom) return true;
+  const m = lazyMeta[name];
+  if (!m || lazyLoading.has(name)) return false;
+  lazyLoading.add(name);
+  const file = String(m.file ?? name + '.png').replace(/^sprites\//, '');
+  void fetchImage(bust(`./sprites/${file}`)).then(img => {
+    if (!img) return;
+    const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16;
+    sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / frameW)), custom: true };
+  });
+  return false;
 }
 
 const tintCache = new Map<string, HTMLCanvasElement>();
@@ -291,17 +327,66 @@ function tinted(name: string, sh: Sheet, tint: string): CanvasImageSource {
   return c;
 }
 
-export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number; smooth?: boolean }
+/** Runde 10: Farbtausch je Pixel (z. B. Bäume und Dächer je Oberwelt-Biom). Gibt null zurück = Pixel bleibt. */
+export type Recolor = (r: number, g: number, b: number) => [number, number, number] | null;
+const recolorFns = new Map<string, Recolor>();
+const recolorCache = new Map<string, CanvasImageSource>();
+/** Farbtausch unter einem Schlüssel anmelden; drawSprite(…, { pal: key }) nutzt ihn. */
+export function registerRecolor(key: string, fn: Recolor) {
+  if (recolorFns.get(key) === fn) return;
+  recolorFns.set(key, fn);
+  for (const k of [...recolorCache.keys()]) if (k.endsWith('|' + key)) recolorCache.delete(k);
+}
+function recolored(name: string, sh: Sheet, key: string): CanvasImageSource {
+  const ck = name + '|' + key;
+  let c = recolorCache.get(ck);
+  if (c) return c;
+  const fn = recolorFns.get(key);
+  const src = sh.img as HTMLCanvasElement;
+  if (!fn || typeof document === 'undefined') return sh.img;
+  const cv = document.createElement('canvas');
+  cv.width = src.width || sh.cols * sh.frameW;
+  cv.height = src.height || sh.frameH;
+  const x = cv.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(sh.img, 0, 0);
+  try {
+    const d = x.getImageData(0, 0, cv.width, cv.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 3] === 0) continue;
+      const o = fn(a[i], a[i + 1], a[i + 2]);
+      if (o) { a[i] = o[0]; a[i + 1] = o[1]; a[i + 2] = o[2]; }
+    }
+    x.putImageData(d, 0, 0);
+  } catch { return sh.img; }
+  recolorCache.set(ck, cv);
+  return cv;
+}
+
+export interface DrawOpts { tint?: string; scale?: number; flip?: boolean; alpha?: number; frame?: number; smooth?: boolean; pal?: string }
 
 /** Gibt es diese Animation wirklich im Sheet (nicht nur als eingefärbter Ersatz)? */
 export function hasAnim(name: string, anim: string): boolean {
   return !!sheets[name]?.animations[anim];
+}
+/** Breite eines Frames (0, wenn das Sheet fehlt). */
+export function sheetFrame(name: string): number {
+  return sheets[name]?.frameW ?? 0;
+}
+/** Höhe eines Frames (0, wenn das Sheet fehlt). */
+export function sheetFrameH(name: string): number {
+  return sheets[name]?.frameH ?? 0;
 }
 export function hasSheet(name: string): boolean {
   return !!sheets[name]?.custom;
 }
 
 /** Zeichnet ein Sprite mittig auf (x, y). time in Sekunden für Animationen. */
+/** Bild-Nummer einer Animation zur Zeit time; auch bei negativer Zeit immer gültig (sonst blinkt das Sprite). */
+export function frameAt(time: number, fps: number, len: number): number {
+  const n = Math.floor(time * fps) % len;
+  return n < 0 ? n + len : n || 0;
+}
+
 export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: string, time: number, x: number, y: number, o: DrawOpts = {}) {
   const sh = sheets[name];
   if (!sh) return;
@@ -311,8 +396,9 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
     a = sh.animations.default || Object.values(sh.animations)[0] || one(0);
     tint = tint || FALLBACK_TINT[anim];
   }
-  const fi = o.frame !== undefined ? a.frames[Math.min(o.frame, a.frames.length - 1)] : a.frames[Math.floor(time * a.fps) % a.frames.length];
-  const img = tint ? tinted(name, sh, tint) : sh.img;
+  // negative Zeit (z. B. t + x * k links vom Schacht) darf kein leeres Bild ergeben, sonst blinkt das Sprite
+  const fi = o.frame !== undefined ? a.frames[Math.min(o.frame, a.frames.length - 1)] : a.frames[frameAt(time, a.fps, a.frames.length)];
+  const img = tint ? tinted(name, sh, tint) : o.pal ? recolored(name, sh, o.pal) : sh.img;
   const s = o.scale ?? 1;
   const w = sh.frameW * s, h = sh.frameH * s;
   const sx = (fi % sh.cols) * sh.frameW;
@@ -333,7 +419,12 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
 }
 
 /** Ein Sprite als eigenes kleines Canvas (für Karten und Sidebar). */
+/** Platzhalter für noch nicht gelieferte Sheets (z. B. neue Arbeiter): anderes Sheet, gefärbt und skaliert. */
+export const fallbackSheets: Record<string, { sheet: string; tint?: string; scale?: number }> = {};
+
 export function spriteCanvas(name: string, anim: string, scale: number, tint?: string): HTMLCanvasElement {
+  const fb = !sheets[name] ? fallbackSheets[name] : undefined;
+  if (fb && sheets[fb.sheet]) return spriteCanvas(fb.sheet, anim, scale * (fb.scale ?? 1) < 2 ? 2 : scale * (fb.scale ?? 1), tint ?? fb.tint);
   const sh = sheets[name];
   const c = document.createElement('canvas');
   c.width = (sh?.frameW ?? 8) * scale;

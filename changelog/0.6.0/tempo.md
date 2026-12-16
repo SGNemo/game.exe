@@ -1,0 +1,14 @@
+# Ruhigeres Tempo
+- Die Zonen liegen viel tiefer: die Lehmgrube kommt erst ab 10 Metern, jede Zone dauert deutlich länger.
+- Ein Meter ist jetzt etwa doppelt so lang wie vorher, die Ebenen sind dadurch größer.
+- Krümel werden am Anfang öfter müde und schlafen länger. Upgrades wie Brotzeitdose und Betten helfen dagegen.
+- Starke Upgrades (Scharfe Zähnchen, Spitzhacken, Reiche Adern, Bessere Fächer, Schwarm-Geist) werden pro Stufe viel schneller teurer. Einfache Upgrades bleiben günstig.
+- Schwarm-Geist wächst jetzt sanfter mit der Zahl der Krümel.
+- Die Blöcke werden mit der Tiefe gleichmäßiger härter, ohne plötzliche Wand.
+- Über der Tiefen-Grenze kann man Upgrades weiter kaufen, jede Stufe kostet aber viel mehr. So hilft das Erz vom Weggehen über schwere Stellen.
+- Ultra-Punkte wirken etwas schwächer und werden mit jeder Stufe teurer.
+- Fundstücke sind seltener, sie füllen sich nicht mehr schon beim ersten Kernbruch.
+- Der Glücksautomat gibt später im Spiel nicht mehr Hunderte Packs.
+- Erz-Boni wachsen zusammen nicht mehr ins Unendliche: ab etwa 50 Metern gibt es keinen plötzlichen Erz-Sprung mehr, das Tempo steigt gleichmäßig.
+- Jeder Kernbruch schiebt den Kern 10 Meter tiefer. Jeder neue Lauf muss also ein Stück weiter kommen.
+- Ab 80 Metern steigt die Härte wieder etwas sanfter, die lange Wand vor dem Kern ist kürzer.

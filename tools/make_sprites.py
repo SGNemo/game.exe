@@ -154,6 +154,10 @@ PALETTE = {
     "near_hi": "#2e2452",
 }
 
+# Sheets, die das Spiel erst bei Bedarf lädt (z. B. Skins anderer Arten)
+LAZY = set()
+
+
 def rgba(name):
     h = PALETTE[name].lstrip("#")
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
@@ -1766,6 +1770,44 @@ def named(names, fps=1):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    import sprites_round1  # Iterationsrunde 1: neue Arbeiter, Plinko, Dorf, Packs, Deko
+    import sprites_round2  # Iterationsrunde 2: Arbeiter-Formen, Klettern, Haeuser, Biome, UI, Effekte
+    import sprites_round3  # Iterationsrunde 3: Fuesse, Holz/Bauen, Monster, Friedhof, XP, Powerups, Zonen
+    import sprites_round4  # Grafik-Review Teil 2: mehr Hoehlen-Arten, Parallaxe-Ebene, kleine Animationen
+    import sprites_round5  # Grafik-Review Teil 2: Plinko-Rahmen, Trichter, Kugeln der Zonen-Erze
+    import sprites_round6  # Grafik-Review Teil 2: Himmel (Mond, Sonne, Wolken), schmale Leiter und Bruecke
+    import sprites_round7  # Runde 5: Seil-Klettern, Block-Varianten, Tiergarten, Expedition, Gem-Skins, Block-Arten
+    import sprites_round8  # Runde 6: Skins für alle Arten, Höhlen-Wunder, Expedition 2, Bosse, Tiergarten 2, Dorfleben
+    import sprites_round9  # Runde 7: Shiny/Fusion, Album/Vitrine, Rubbellose, Doppelt-oder-nichts, Vorschau-Icons, Varianten, Schatzgrotte
+    import sprites_round10  # Runde 8: Herausforderungen, Tagesaufgaben, Wetter, Ketten, Rückblick, Ruhmeshalle, Automatik, Korallengrotte
+    import sprites_round11  # Runde 9: Ruhmeshalle-Ausbau, gemütliche Welt, Wurzelstube, Tiefbrett, Endgame, Kern-Zonen
+    import sprites_round12  # Kuriositäten (Easter Eggs)
+    import sprites_oberwelt  # Runde 10: Oberwelt-Biome (Dorf zieht nach Kernbruch um) und Oberwelt-Stufen
+    import sprites_round15  # Runde 11: Tiefen-Krümel (Kristall, Glut, Lanze, Stern, Schatten), läuft direkt nach Runde 2
+    import sprites_leben  # Runde 15: Pilz-, Imker-, Spiegel-Krümel, läuft direkt nach Runde 11 (add_workers3)
+    import sprites_round13  # Runde 10: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere je Biom, Burg/Sternwarte/Zeppelin
+    import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
+    import sprites_dorf2  # Runde 11 Polish: Dorfbäume, Friedhof, Tiergarten, Anlaufstellen
+    import sprites_berge  # Runde 11 Polish: ferne Bergkette (Tal, Schneeberge) ohne Spalten-Schatten
+    import sprites_grand  # Runde 12: große Funktionsgebäude (env_grand 64x56)
+    import sprites_round16  # Runde 11 Grafik: Nagel-Arten, Plinko-Spaß, Regenbogen-Pack
+    import sprites_tiergarten3  # Runde 15: neue Tiere, Bernstein/Tierbau, Wünsche, Gehege-Deko
+    import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
+    import sprites_monster2  # Runde 13 Grafik: alle Monster neu (Angriff), eigene Boss-Bilder
+    import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
+    import sprites_portal  # Runde 13: Krümel-Portale für große Felder
+    import sprites_denkmal  # Runde 14: Denkmäler (Endgame-Ziele)
+    import sprites_fels  # Runde 12 Grafik: Gestein und Erze je Zone neu, Erz passend zum Fels (ore_rock)
+    import sprites_lager  # Runde 13: Basislager-Ausbau (Sheet camp)
+    import sprites_round18  # Flatter-Flügel statt Höhlen-Seile, mehr Ruhe-Animationen (Krümel, Helden, Tiere)
+    import sprites_musikbox  # Runde 13: Musik-Box im Dorf (Jukebox)
+    import sprites_idle2  # Runde 13 Grafik: gähnen/kratzen/schütteln/summen (Krümel), Dorfbewohner-Ruhe-Animationen
+    import sprites_kruemel_gesicht  # Runde 12: Krümel-Gesichter mit Gefühlen, Laufzyklus, Spitzhacke
+    import sprites_nagelbrett  # Runde 13: Nagelbrett aus Holz und Messing, Zahnräder, Lämpchen
+    import sprites_biomdeko  # Runde 13: mehr Bodendeko je Oberwelt-Biom
+    import sprites_gluecksrad  # Runde 15: Glücksrad im Dorf
+    import sprites_werkzeug  # Runde 16: Werkzeug-Stufen
+    import sprites_spezialnaegel  # Runde 16: Ketten- und Dreh-Nägel
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1816,6 +1858,45 @@ def main():
     for w, (body, hat, rarity, ability) in WORKERS.items():
         img, anims = make_worker("pearl", hat, shiny=True)
         sheets[("krumel" if w == "knabber" else f"krumel_{w}") + "_shiny"] = (img, 16, 16, anims)
+    sprites_round1.add_round1(sheets)
+    sprites_round2.add_round2(sheets)
+    sprites_round15.add_workers3(sheets)  # neue Arten vor Runde 3, damit Füße/Seil/Skins sie mitnehmen
+    sprites_leben.add_workers4(sheets)  # Runde 15: Pilz, Imker, Spiegel (gleicher Grund)
+    sprites_round3.add_round3(sheets)
+    sprites_round4.add_round4(sheets)
+    sprites_round5.add_round5(sheets)
+    sprites_round6.add_round6(sheets)
+    sprites_round7.add_round7(sheets)
+    sprites_round8.add_round8(sheets)
+    sprites_round9.add_round9(sheets)
+    sprites_round10.add_round10(sheets)
+    sprites_round11.add_round11(sheets)
+    sprites_round12.add_round12(sheets)
+    sprites_oberwelt.add_oberwelt(sheets)
+    sprites_round13.add_round13(sheets)
+    sprites_round14.add_round14(sheets)
+    sprites_dorf2.add_dorf2(sheets)
+    sprites_berge.add_berge(sheets)
+    sprites_grand.add_grand(sheets)
+    sprites_round16.add_round16(sheets)
+    sprites_tiergarten3.add_tiergarten3(sheets)  # vor round17/18: Schlaf- und Ruhe-Bilder nehmen die neuen Tiere mit
+    sprites_round17.add_round17(sheets)
+    sprites_monster2.add_monster2(sheets)
+    sprites_round18.add_round18(sheets)
+    sprites_idle2.add_idle2(sheets)
+    sprites_wunder.add_wonders(sheets)
+    sprites_wunder.add_goals(sheets)
+    sprites_fels.add_fels(sheets)
+    sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau
+    sprites_musikbox.add_musikbox(sheets)
+    sprites_portal.add_portal(sheets)
+    sprites_denkmal.add_denkmal(sheets)
+    sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
+    sprites_nagelbrett.add_nagelbrett(sheets)
+    sprites_biomdeko.add_biomdeko(sheets)
+    sprites_gluecksrad.add_gluecksrad(sheets)  # Runde 15
+    sprites_werkzeug.add_werkzeug(sheets)  # Runde 16: Werkzeug-Stufen der Kruemel
+    sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
@@ -1823,6 +1904,8 @@ def main():
         img.save(os.path.join(OUT, f"{name}.png"))
         manifest["sprites"][name] = {"file": f"sprites/{name}.png", "frameW": fw, "frameH": fh,
                                      "frames": img.width // fw, "animations": anims}
+        if name in LAZY:
+            manifest["sprites"][name]["lazy"] = True  # lädt das Spiel erst bei Bedarf (ensureSheet)
     with open(os.path.join(ROOT, "sprites.json"), "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")

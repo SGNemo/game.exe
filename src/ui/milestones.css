@@ -1,0 +1,35 @@
+/* Runde 15 „Upgrades spürbar machen“: Meilenstein-Stern/Krone, Fortschrittsbalken, Kauf-Zahl, Freischalt-Leuchten.
+   Ruhig: nichts blinkt, alles leuchtet weich auf und klingt ab. */
+.up { position: relative; }
+.up .ms { display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; vertical-align: 0; }
+.up .ms:empty { display: none; }
+.up .ms .msi { width: 14px; height: 14px; image-rendering: pixelated; }
+.up .ms .msi.crown { width: 14px; height: 10px; }
+.up .ms b { font: 12px Tiny5, Silkscreen, monospace; text-shadow: 1px 1px 0 #000; }
+/* dünner Balken unten an der Zeile: wie weit es bis zum nächsten Meilenstein ist */
+.up .mbar { position: absolute; left: 8px; right: 8px; bottom: 1px; height: 3px; background: rgba(10,6,20,.7); pointer-events: auto; font-style: normal; }
+.up .mbar[hidden] { display: none; }
+.up .mbar b { display: block; height: 100%; width: 0; background: #e09a5a; box-shadow: 0 0 4px currentColor; transition: width .5s ease-out; opacity: .9; }
+/* aufsteigende Zahl beim Kauf (Vorher → Nachher, nur das Neue) */
+.jdelta { position: fixed; pointer-events: none; z-index: 22; font: calc(18px * var(--ui)) Tiny5, Silkscreen, monospace; color: #8fff9a; text-shadow: 2px 2px 0 #000, 0 0 6px rgba(120,255,140,.45); white-space: nowrap; }
+/* Meilenstein erreicht: die Zeile leuchtet warm auf und klingt langsam ab */
+.up.msup { animation: kbMsUp 1.6s ease-out; }
+@keyframes kbMsUp {
+  0% { box-shadow: inset 0 0 0 2px #fff3a8, 0 0 0 0 rgba(255,209,102,.0); filter: brightness(1.35); }
+  25% { box-shadow: inset 0 0 0 2px #ffd166, 0 0 14px 2px rgba(255,209,102,.55); filter: brightness(1.2); }
+  100% { box-shadow: inset 0 0 0 0 transparent, 0 0 0 0 transparent; filter: none; }
+}
+/* neu freigeschaltetes Upgrade: sanftes blaues Aufleuchten (zweimal, weich) */
+.up.unlockpop { animation: kbUnlock 1.8s ease-in-out; }
+@keyframes kbUnlock {
+  0%, 100% { box-shadow: none; }
+  30%, 70% { box-shadow: inset 0 0 0 2px #8fd3ff, 0 0 12px 1px rgba(143,211,255,.5); }
+  50% { box-shadow: inset 0 0 0 1px #8fd3ff, 0 0 6px 0 rgba(143,211,255,.3); }
+}
+/* Regel der Person „kein Blinken“: NEU-Schild, Reiter-Punkt und Zahl atmen weich statt an/aus zu springen */
+@keyframes kbBreathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.up .nb { animation: kbBreathe 2.4s ease-in-out infinite; }
+#uptabs button.can .dot { animation: kbBreathe 2.4s ease-in-out infinite; }
+#uptabs button.fresh::after { animation: kbBreathe 2s ease-in-out infinite; }
+.up.new { animation: kbUnlock 1.8s ease-in-out 1; }
+@media (prefers-reduced-motion: reduce) { .up.msup, .up.unlockpop, .up .nb, #uptabs button.can .dot, #uptabs button.fresh::after { animation: none; } }

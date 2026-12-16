@@ -1,230 +1,920 @@
-// Packs-Menü: Packs öffnen (mit Animation) und die eigenen Karten ansehen.
-import { drawSprite, hasAnim, hasSheet, spriteCanvas } from '../assets';
-import { CARDS, RARITY, rollCard, type CardDef } from '../data/cards';
+// Packs: Öffnen ohne Fenster (große Drops über dem Spiel) und das Kartenalbum mit Sets.
+// Ablauf beim Öffnen: Pack fällt groß ins Bild -> man reißt es auf (wischen oder tippen, sonst reißt es von selbst)
+// -> Lasche fliegt weg, Licht schießt raus -> Karten fliegen einzeln heraus und landen verdeckt
+// -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
+import { numHtml } from './coinart';
+import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
+import { backTint } from '../data/cosmetics';
+import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
+import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
+import {
+  applyPity, betterKind, giftFor, nextGift, PACK_KINDS, pityDue, PITY_EPIC, PITY_LEG, RANK, rollPackCards, rollPackKind, SPECIAL_KINDS, stepPity, type PackKind,
+} from '../data/packs';
+import { SET_OF, SETS, setOwned, setTier } from '../data/sets';
 import { fmt } from '../format';
 import type { Game } from '../world/game';
-import { sfx } from '../sfx';
-import { esc, openModal } from './modal';
+import { packSfx, sfx } from '../sfx';
+import { closeModal, esc, isModalOpen, openModal } from './modal';
+import { isUnlocked } from '../data/unlocks';
+import { noteMoment } from '../data/recap';
+import { fusedOf, setAllShiny, shinyStars } from '../data/fusion';
+import { addFuseButton, addShinyLook, fusionPanel, fuseAllScene } from './fusion';
+import { Motes, softGlow } from './packfx';
 
-interface Pull { def: CardDef; before: number; after: number; refund: number }
-
-const DUP_REFUND = 5;
-
-/** Öffnet ein Pack: würfelt Karten, levelt auf, gibt bei Max-Level Splitter zurück. */
-export function openOnePack(game: Game): Pull[] {
-  const s = game.s;
-  if (s.packs <= 0) return [];
-  s.packs--;
-  s.packsOpened++;
-  const out: Pull[] = [];
-  for (let i = 0; i < game.st.cardsPerPack; i++) {
-    const def = rollCard(game.st.luck);
-    const before = s.cards[def.id] || 0;
-    const max = RARITY[def.rarity].maxLevel;
-    if (before < max) {
-      s.cards[def.id] = before + 1;
-      out.push({ def, before, after: before + 1, refund: 0 });
-    } else {
-      s.shards += DUP_REFUND;
-      out.push({ def, before, after: before, refund: DUP_REFUND });
-    }
-  }
-  game.refreshStats();
-  return out;
+export interface Pull {
+  def: CardDef;
+  before: number; after: number;            // Level vorher/nachher
+  copiesBefore: number; copiesAfter: number; // Kopien vorher/nachher
+  refund: number; holo: boolean;
 }
 
-function cardEl(def: CardDef, lvl: number, tag = ''): HTMLElement {
+const DUP_REFUND = 5;
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+const RGB: Record<Rarity, string> = { common: '185,195,207', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80' };
+const BANNER: Record<Rarity, string> = { common: '', rare: 'Selten!', epic: 'EPISCH!', legendary: 'LEGENDÄR!!' };
+
+/** Runde 10: Set-Fortschritt durch ein Pack (neue Karte in einer Reihe, Set komplett, Set-Stufe hoch). */
+export interface SetChange { id: string; name: string; owned: number; total: number; tierBefore: number; tierAfter: number; ownedBefore: number }
+
+export interface PackResult {
+  kind: PackKind; pulls: Pull[];
+  /** Pack-Nummer (wievieltes Pack insgesamt). */
+  no: number;
+  /** Sammel-Geschenk hat die Sorte verbessert. */
+  gift: boolean;
+  /** Glückszähler war voll: diese Seltenheit war sicher. */
+  pity: Rarity | null;
+  sets: SetChange[];
+}
+
+/** Öffnet ein Pack: würfelt Sorte und Karten, sammelt Kopien, Level steigt an den Schwellen 1, 3, 5, 10, 25 ... */
+export function openPack(game: Game): PackResult {
+  const s = game.s;
+  if (s.packs <= 0) return { kind: 'normal', pulls: [], no: s.packsOpened, gift: false, pity: null, sets: [] };
+  s.packs--;
+  s.packsOpened++;
+  const rolledKind = rollPackKind(game.st.luck);
+  // Sammel-Geschenk: jedes 10./25./100./500. Pack ist mindestens Mond/Gold/Holo/Regenbogen
+  const kind = betterKind(rolledKind, giftFor(s.packsOpened));
+  const gift = kind !== rolledKind;
+  const pulls: Pull[] = [];
+  // Tiefen-Karten (Runde 11) erst ab Rekordtiefe
+  const depth = Math.max(s.totals.maxDepth || 0, s.run?.maxDepth || 0);
+  const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck, Math.random, depth);
+  // Versprochene Karte (z. B. Jäger beim ersten Monster) kommt sicher mit
+  const promised = s.packPromise ? CARD_BY_ID[s.packPromise] : undefined;
+  s.packPromise = '';
+  if (promised && !rolled.some(r => r.def.id === promised.id)) rolled[rolled.length - 1] = { def: promised, holo: false };
+  // Glückszähler: zu lange Pech gehabt -> diese Karte ist sicher (die versprochene bleibt)
+  const due = pityDue(s.packPity);
+  const pity = applyPity(rolled, due, Math.random, promised?.id, depth) ? due : null;
+  const setTiers = new Map(SETS.map(st => [st.id, { tier: setTier(st, s.cards), owned: setOwned(st, s.cards) }]));
+  for (const { def, holo } of rolled) {
+    const copiesBefore = s.cardCopies[def.id] || 0;
+    const before = s.cards[def.id] || 0;
+    const gain = holo ? 2 : 1;
+    let refund = 0;
+    let copiesAfter = copiesBefore;
+    if (before >= MAX_LEVEL) refund = DUP_REFUND * gain * (holo ? 2 : 1); // ganz voll: Splitter statt Kopie
+    else copiesAfter = copiesBefore + gain;
+    const after = Math.max(before, levelFor(copiesAfter));
+    s.cardCopies[def.id] = copiesAfter;
+    s.cards[def.id] = after;
+    s.shards += refund;
+    pulls.push({ def, before, after, copiesBefore, copiesAfter, refund, holo });
+  }
+  const best = pulls.reduce((b, pl) => Math.max(b, RANK[pl.def.rarity]), 0);
+  stepPity(s.packPity, best);
+  const sets: SetChange[] = [];
+  for (const st of SETS) {
+    const b = setTiers.get(st.id)!;
+    const tierAfter = setTier(st, s.cards), owned = setOwned(st, s.cards);
+    if (tierAfter > b.tier || owned > b.owned) sets.push({ id: st.id, name: st.name, owned, total: st.cards.length, tierBefore: b.tier, tierAfter, ownedBefore: b.owned });
+  }
+  // Runde 8: seltene Karten sind beste Momente im Kernbruch-Rückblick
+  for (const p of pulls) if (RANK[p.def.rarity] >= 2) noteMoment(s, 'pack', `${RARITY[p.def.rarity].name}: ${p.def.name}${p.holo ? ' (Holo)' : ''}`, RANK[p.def.rarity] === 3 ? 40 : 15, RARITY[p.def.rarity].color);
+  for (const c of sets) if (c.tierBefore === 0 && c.tierAfter > 0) noteMoment(s, 'pack', `Set komplett: ${c.name}`, 25, '#8fe3a8');
+  game.refreshStats();
+  return { kind, pulls, no: s.packsOpened, gift, pity, sets };
+}
+
+/** Kompatibel zum alten Aufruf (Dev-Konsole, Simulation). */
+export function openOnePack(game: Game): Pull[] {
+  return openPack(game).pulls;
+}
+
+/** Karten-Icon; fehlt das eigentliche Sprite noch, kommt der Ersatz. */
+function iconCanvas(icon: CardIcon, scale: number): HTMLCanvasElement {
+  if (icon.alt && !hasAnim(icon.sheet, icon.anim)) return spriteCanvas(icon.alt.sheet, icon.alt.anim, scale, icon.alt.tint);
+  return spriteCanvas(icon.sheet, icon.anim, scale, icon.tint);
+}
+
+/** Karte fürs Album im großen Karten-Look (wie auf der Pack-Bühne), nur kleiner. Unbekannte Karten: dunkel, Schattenriss, „???“. */
+function albumCard(def: CardDef, copies: number, level: number, game?: Game): HTMLElement {
+  const known = level > 0;
+  const fz = game ? fusedOf(game.s, def.id) : 0;
+  const el = bigCard(def, copies, level, ALBUM_U, false, shinyStars(fz));
+  el.classList.add('acard');
+  if (!known) {
+    el.classList.add('unknown');
+    el.querySelector('.pn')!.textContent = '???';
+    el.querySelector('.pl')!.textContent = '';
+    el.querySelector('.pc')!.textContent = '';
+    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(def.kind)}</b>${def.minDepth && game && Math.max(game.s.totals.maxDepth || 0, game.s.run?.maxDepth || 0) < def.minDepth ? `Tiefen-Karte: erst ab ${def.minDepth} m in Packs` : 'Noch nicht gefunden'}`;
+  } else {
+    const pr = levelProgress(copies);
+    el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';
+    if (game && isUnlocked(game.s, 'fusion')) addFuseButton(el, game, def);
+  }
+  requestAnimationFrame(() => fitCard(el));
+  return el;
+}
+/** Bildschirm-Pixel je Sprite-Pixel im Album (das Fenster wächst über die UI-Größe mit). */
+const ALBUM_U = 4;
+
+export function cardUnit(n: number, vh = 0.44): number {
+  // kleine Bildschirme (z. B. 1280x720): Karten anteilig größer, damit die Schrift lesbar bleibt
+  if (window.innerHeight < 1000) vh *= 1.18;
+  const byH = (window.innerHeight * vh) / 56;
+  const byW = (window.innerWidth * 0.92) / (Math.max(1, n) * 43);
+  return Math.max(3, Math.floor(Math.min(byH, byW)));
+}
+
+/** Spielt eine Sprite-Animation in einem eigenen Canvas ab, solange es im Dokument hängt. */
+export function loopCanvas(sheet: string, anim: string, scale: number): HTMLCanvasElement {
+  const c = spriteCanvas(sheet, anim, scale);
+  const cx = c.getContext('2d')!;
+  cx.imageSmoothingEnabled = false;
+  const t0 = performance.now();
+  const loop = () => {
+    if (!c.isConnected && performance.now() - t0 > 3000) return;
+    cx.clearRect(0, 0, c.width, c.height);
+    drawSprite(cx, sheet, anim, (performance.now() - t0) / 1000, c.width / 2, c.height / 2, { scale });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  return c;
+}
+
+/**
+ * Große Karte für die Pack-Bühne, gebaut aus dem Sprite `card_frame` (40x56):
+ * alle Karten sind gleich groß, es gibt keinen Kasten drumherum, das Spiel scheint zwischen den Karten durch.
+ * `u` = Bildschirm-Pixel je Sprite-Pixel. Aufbau: Bild im Fenster, Name im Streifen, Wirkung im Textfeld, Kopien-Balken unten.
+ */
+export function bigCard(def: CardDef, copies: number, level: number, u: number, holo = false, stars = 0): HTMLElement {
   const el = document.createElement('div');
-  const known = lvl > 0;
-  el.className = `card r-${def.rarity}${known || tag ? '' : ' unknown'}`;
+  el.className = `pcard r-${def.rarity}${holo ? ' holo' : ''}${stars ? ' shiny' : ''}`;
+  el.style.setProperty('--u', u + 'px');
   const r = RARITY[def.rarity];
-  el.innerHTML = `
-    <span class="cl">${known ? `Lv ${lvl}/${r.maxLevel}` : ''}</span>
-    <span class="ic"></span>
-    <span class="cn">${esc(known || tag ? def.name : '???')}</span>
-    <span class="cr" style="color:${r.color}">${r.name} · ${esc(def.kind)}</span>
-    <span class="ce">${esc(known ? def.effect(lvl) : tag ? def.effect(1) : 'Noch nicht gefunden')}</span>
-    ${tag}`;
-  const ic = spriteCanvas(def.icon.sheet, def.icon.anim, 4, def.icon.tint);
-  if (!known && !tag) ic.style.filter = 'brightness(0)';
-  el.querySelector('.ic')!.appendChild(ic);
+  const pr = levelProgress(copies);
+  const lvl = Math.max(1, level);
+  const nameFs = Math.min(2.9, 30 / (def.name.length * 0.82));
+  // Wirkungstext so groß wie möglich: kurze Texte groß, lange kleiner, damit alles ins Textfeld passt
+  const fx = def.effect(lvl);
+  const fxFs = Math.max(1.9, Math.min(3.2, Math.sqrt(430 / Math.max(1, fx.length))));
+  // Seltenheit zeigt schon die Rahmenfarbe; im Textfeld steht nur die Art (passt auch bei kleinen Karten ganz rein)
+  const kind = def.kind;
+  const kindFs = Math.min(2, 28 / (kind.length * 0.8));
+  el.innerHTML = `<span class="pl">Lv ${lvl}</span><span class="pc">${pr.next ? `${pr.have}/${pr.next}` : 'MAX'}</span>
+    <span class="pi"></span>
+    <span class="pn" style="font-size:calc(${nameFs.toFixed(2)} * var(--u))">${esc(def.name)}</span>
+    <span class="pe" style="font-size:max(12px, calc(${fxFs.toFixed(2)} * var(--u)))"><b style="color:${r.color};font-size:max(9px, calc(${kindFs.toFixed(2)} * var(--u)))" title="${esc(r.name)}">${esc(kind)}</b>${esc(fx)}</span>
+    <span class="pb${pr.next ? '' : ' max'}"><i style="width:${Math.round((pr.next ? pr.frac : 1) * 100)}%"></i></span>`;
+  el.prepend(spriteCanvas('card_frame', def.rarity, u));
+  const probe = iconCanvas(def.icon, 1);
+  const s = Math.max(1, Math.floor(Math.min((26 * u) / probe.width, (19 * u) / probe.height)));
+  // Kartenbild lebt: hat das Sprite mehrere Bilder, läuft die Animation; sonst wippt es sacht (CSS)
+  const ic = def.icon, live = !ic.tint && hasAnim(ic.sheet, ic.anim) && (sheets[ic.sheet]?.animations[ic.anim]?.frames.length ?? 0) > 1;
+  const pi = el.querySelector('.pi')!;
+  // Runde 13: lebendiger Hintergrund im Bildfenster je Seltenheit (Licht, Strahlen, Funkel-Sterne), Glanz über der ganzen Karte
+  pi.insertAdjacentHTML('afterbegin', `<i class="pibg"></i>${RANK[def.rarity] >= 1 ? '<i class="tw t1"></i><i class="tw t2"></i><i class="tw t3"></i>' : ''}`);
+  pi.appendChild(live ? loopCanvas(ic.sheet, ic.anim, s) : iconCanvas(ic, s));
+  if (!live) pi.classList.add('bob');
+  pi.insertAdjacentHTML('beforeend', '<i class="glint"></i>');
+  if (RANK[def.rarity] >= 2) el.insertAdjacentHTML('beforeend', '<i class="psheen"></i>');
+  if (holo && hasAnim('card_holo', 'holo')) {
+    const foil = loopCanvas('card_holo', 'holo', u);
+    foil.className = 'pfoil';
+    el.appendChild(foil);
+  }
+  if (stars) addShinyLook(el, stars, u);
   return el;
 }
 
-function confetti(x: number, y: number, n: number) {
-  const cols = ['#f29ac8', '#ffd166', '#8fd3ff', '#8fe3a8', '#c77dff', '#ffffff'];
-  for (let i = 0; i < n; i++) {
-    const d = document.createElement('div');
-    d.className = 'confetti';
-    d.style.background = cols[i % cols.length];
-    d.style.left = x + 'px';
-    d.style.top = y + 'px';
-    document.body.appendChild(d);
-    const a = Math.random() * Math.PI * 2, sp = 120 + Math.random() * 260;
-    const dx = Math.cos(a) * sp, dy = Math.sin(a) * sp - 120;
-    d.animate([
-      { transform: 'translate(0,0) rotate(0)', opacity: 1 },
-      { transform: `translate(${dx}px,${dy + 300}px) rotate(${Math.random() * 720}deg)`, opacity: 0 },
-    ], { duration: 1200 + Math.random() * 600, easing: 'cubic-bezier(.2,.6,.4,1)' }).onfinish = () => d.remove();
+/** Passt den Wirkungstext ein, sobald die Karte im Dokument hängt: Schrift schrumpft, bis nichts mehr abgeschnitten ist. */
+export function fitCard(card: HTMLElement) {
+  const pe = card.querySelector<HTMLElement>('.pe');
+  if (!pe) return;
+  let fs = parseFloat(getComputedStyle(pe).fontSize);
+  for (let i = 0; i < 14 && fs > 10 && pe.scrollHeight > pe.clientHeight + 1; i++) {
+    fs = Math.max(10, fs * 0.93);
+    pe.style.fontSize = fs + 'px';
   }
 }
 
-function tagFor(p: Pull): string {
-  if (p.refund) return `<span class="tag dup">Max · +${p.refund} Splitter</span>`;
-  if (p.before === 0) return '<span class="tag">NEU!</span>';
-  return `<span class="tag up2">Level ${p.after}!</span>`;
+// ---------------------------------------------------------------- Effekte
+const CONFETTI: Record<Rarity | 'all', string[]> = {
+  all: ['#f29ac8', '#ffd166', '#8fd3ff', '#8fe3a8', '#c77dff', '#ffffff'],
+  common: ['#b9c3cf', '#ffffff', '#8a92a8'],
+  rare: ['#5ab0ff', '#bfe0ff', '#ffffff', '#3ff0dc'],
+  epic: ['#c77dff', '#ecc4ff', '#ff4fb4', '#ffffff'],
+  legendary: ['#ffd04d', '#fff3a8', '#ffffff', '#ff8a4c', '#ffc94a'],
+};
+
+/** Pixel-Konfetti; Sterne (aus sparkle.png) mischen sich bei seltenen Karten mit rein. */
+export function confetti(x: number, y: number, n: number, rar: Rarity | 'all' | string[] = 'all', stars = 0, power = 1) {
+  const cols = typeof rar === 'string' ? CONFETTI[rar] : rar;
+  const sc = Math.max(1, Math.min(2.2, window.innerHeight / 720));
+  for (let i = 0; i < n + stars; i++) {
+    const star = i >= n;
+    const d = star && hasSheet('sparkle') ? spriteCanvas('sparkle', 'star', Math.round(3 * sc)) : document.createElement('div');
+    d.className = star ? 'confetti star' : 'confetti';
+    if (!star) {
+      d.style.background = cols[i % cols.length];
+      const sz = Math.round((4 + Math.floor(Math.random() * 3) * 2) * sc);
+      d.style.width = d.style.height = sz + 'px';
+    }
+    d.style.left = x + 'px';
+    d.style.top = y + 'px';
+    document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, sp = (120 + Math.random() * (star ? 380 : 280)) * sc * power;
+    const dx = Math.cos(a) * sp, dy = Math.sin(a) * sp - 140 * sc;
+    d.animate([
+      { transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * 0.7}px,${dy * 0.7}px) rotate(${Math.random() * 360}deg) scale(${star ? 1.4 : 1})`, opacity: 1, offset: 0.35 },
+      { transform: `translate(${dx}px,${dy + 320 * sc}px) rotate(${Math.random() * 720}deg) scale(.6)`, opacity: 0 },
+    ], { duration: 1300 + Math.random() * 700, easing: 'cubic-bezier(.2,.6,.4,1)' }).onfinish = () => d.remove();
+  }
 }
+
+/** Runde 13: kein harter Blitz mehr, sondern ein weicher Lichtschein aus der Mitte (kein Blinken). */
+export function flashScreen(color: string, ms = 350, strength = 0.85, x?: number, y?: number) {
+  softGlow(color, ms, strength, x, y);
+}
+
+export function shake(el: HTMLElement, strong = false) {
+  el.classList.remove('quake', 'quake2'); void el.offsetWidth;
+  el.classList.add(strong ? 'quake2' : 'quake');
+  setTimeout(() => el.classList.remove('quake', 'quake2'), strong ? 700 : 450);
+}
+
+/** Großer Schriftzug über der Szene ("EPISCH!", "GOLD-PACK!"). */
+export function banner(host: HTMLElement, text: string, rgb: string, big = false) {
+  const b = document.createElement('div');
+  b.className = 'banner' + (big ? ' big' : '');
+  b.textContent = text;
+  b.style.setProperty('--rc', rgb);
+  host.appendChild(b);
+  setTimeout(() => b.remove(), big ? 2200 : 1500);
+}
+
+/** Lauf-Glanz über einem Pack-Sprite (shine-Animation), bis das Canvas weg ist. */
+function animatedPack(anim: string, scale: number): HTMLCanvasElement {
+  return hasAnim('pack', 'shine' + anim) ? loopCanvas('pack', 'shine' + anim, scale) : spriteCanvas('pack', 'closed' + anim, scale);
+}
+
+/** Papierfarben je Pack-Sorte (für die Fetzen beim Aufreißen). */
+const PAPER: Record<PackKind, string[]> = {
+  normal: ['#b56bff', '#d9a8ff', '#ff6ad5', '#8f4fd0', '#fff2c8'],
+  moon: ['#8fb4ff', '#d6e4ff', '#5a6fd0', '#fff2c8', '#b9c3cf'],
+  gold: ['#ffd04d', '#fff3a8', '#e09a2a', '#ffffff', '#ff8a4c'],
+  holo: ['#ff4fb4', '#ffd04d', '#5cf07a', '#3ff0dc', '#bd6bff', '#ffffff'],
+  regen: ['#ff4f6a', '#ff9a3c', '#ffe14d', '#5cf07a', '#3fc0ff', '#bd6bff', '#ffffff'],
+};
+/** Reiß-Geräusch: das Regenbogen-Pack klingt wie ein Holo-Pack. */
+const tearKind = (k: PackKind) => (k === 'regen' ? 'holo' : k);
+
+/** Runde 10: Glückszähler und nächstes Geschenk als kleine Leiste (Pack-Bühne und Album). */
+export function luckStrip(s: Game['s'], big = false): string {
+  const p = s.packPity;
+  const ep = Math.min(1, p.epic / (PITY_EPIC - 1)), lg = Math.min(1, p.leg / (PITY_LEG - 1));
+  const g = nextGift(s.packsOpened);
+  const gk = PACK_KINDS[g.kind];
+  const bar = (f: number, rgb: string, label: string, left: number) =>
+    `<span class="luckbar${f >= 1 ? ' full' : ''}" style="--rc:${rgb}" title="${esc(label)}"><i style="width:${Math.round(f * 100)}%"></i><b>${esc(label)}</b><em>${left <= 1 ? 'nächstes sicher!' : `noch ${left}`}</em></span>`;
+  return `<div class="luckstrip${big ? ' big' : ''}">
+    ${bar(ep, RGB.epic, 'Episch-Glück', PITY_EPIC - p.epic)}
+    ${bar(lg, RGB.legendary, 'Legendär-Glück', PITY_LEG - p.leg)}
+    <span class="giftnext" style="--rc:${gk.color}">🎁 ${g.left <= 1 ? 'Nächstes Pack' : `In ${g.left} Packs`}: <b>${esc(gk.name)}</b></span>
+  </div>`;
+}
+
+/**
+ * Das Pack als ein Canvas, das seinen Zustand selbst zeichnet:
+ * zu (mit Lauf-Glanz) -> der Riss wandert Bild für Bild über die Oberkante (tearline) -> offen (open).
+ */
+function tearPack(anim: string, scale: number): { c: HTMLCanvasElement; set(p: number): void; open(): void } {
+  const c = spriteCanvas('pack', 'closed' + anim, scale);
+  const cx = c.getContext('2d')!;
+  cx.imageSmoothingEnabled = false;
+  const steps = sheets.pack?.animations['tearline' + anim]?.frames.length ?? 0;
+  const t0 = performance.now();
+  let prog = 0, open = false;
+  const loop = () => {
+    if (!c.isConnected && performance.now() - t0 > 3000) return;
+    const t = (performance.now() - t0) / 1000;
+    cx.clearRect(0, 0, c.width, c.height);
+    const o = { scale };
+    if (open && hasAnim('pack', 'open' + anim)) drawSprite(cx, 'pack', 'open' + anim, t, c.width / 2, c.height / 2, o);
+    else if (prog > 0 && steps) drawSprite(cx, 'pack', 'tearline' + anim, 0, c.width / 2, c.height / 2, { scale, frame: Math.min(steps - 1, Math.floor(prog * steps)) });
+    else drawSprite(cx, 'pack', (hasAnim('pack', 'shine' + anim) ? 'shine' : 'closed') + anim, t, c.width / 2, c.height / 2, o);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  return { c, set: p => { prog = p; }, open: () => { open = true; } };
+}
+
+function tagFor(p: Pull): string {
+  const h = p.holo ? '<span class="tag holo">HOLO ×2</span>' : '';
+  if (p.refund) return `${h}<span class="tag dup">Max · +${p.refund} Splitter</span>`;
+  if (p.before === 0) return `<span class="tag">NEU!</span>${h}`;
+  if (p.after > p.before) return `<span class="tag up2">LEVEL ${p.after}!</span>${h}`;
+  return `<span class="tag dup">+${p.copiesAfter - p.copiesBefore} Kopie${p.copiesAfter - p.copiesBefore > 1 ? 'n' : ''}</span>${h}`;
+}
+
+/** Sprite-Explosion (fx_burst) groß über einer Karte, falls die Grafik da ist. */
+function burstFx(cx: number, cy: number, rar: Rarity) {
+  if (!hasAnim('fx_burst', rar)) return;
+  const scale = Math.max(4, Math.round(window.innerHeight / 120)) * (rar === 'legendary' ? 2 : 1);
+  const c = document.createElement('canvas');
+  c.width = c.height = 48 * scale;
+  c.className = 'fxburst';
+  c.style.left = cx - c.width / 2 + 'px';
+  c.style.top = cy - c.height / 2 + 'px';
+  document.body.appendChild(c);
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  const t0 = performance.now();
+  const loop = () => {
+    const t = (performance.now() - t0) / 1000;
+    if (t > 0.6) return c.remove();
+    x.clearRect(0, 0, c.width, c.height);
+    drawSprite(x, 'fx_burst', rar, 0, c.width / 2, c.height / 2, { scale, frame: Math.floor(t * 10) });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------- Menü (Album)
+/** Runde 13: welche Album-Karten gezeigt werden (gemerkt für die Sitzung). */
+let albumFilter: 'all' | 'have' | 'miss' = 'all';
 
 export function openPackMenu(game: Game) {
   const s = game.s;
   const { have, cost } = game.packProgress();
+  const owned = CARDS.filter(c => s.cards[c.id]).length;
+  const maxed = CARDS.filter(c => (s.cards[c.id] || 0) >= MAX_LEVEL).length;
+  const inSet = new Set(SETS.flatMap(st => st.cards));
+  const groups = SETS.map(st => ({ st, cards: st.cards.map(id => CARD_BY_ID[id]).filter(Boolean) }));
+  const loose = CARDS.filter(c => !inSet.has(c.id));
+  const setsDone = SETS.filter(st => setTier(st, s.cards) > 0).length;
+  // Sammel-Fortschritt je Seltenheit
+  const rar = RARITIES.map(r => {
+    const all = CARDS.filter(c => c.rarity === r);
+    return `<span class="rarchip" style="--rc:${RGB[r]}" title="${esc(RARITY[r].name)}"><i></i>${all.filter(c => s.cards[c.id]).length}/${all.length}</span>`;
+  }).join('');
+  const chip = (id: string, name: string, n: number, total: number, tier: number) =>
+    `<button class="setchip${tier ? ' done' : n === total ? ' full' : ''}" data-set="${id}" title="${esc(name)}: ${n} von ${total}${tier ? ` · Stufe ${tier}` : ''}">
+      <b>${esc(name)}</b><span class="mbar"><i style="width:${Math.round((n / Math.max(1, total)) * 100)}%"></i></span><em>${tier ? `★${tier}` : `${n}/${total}`}</em></button>`;
   const p = openModal(`
     <h2>Booster-Packs</h2>
-    <p>Pack-Splitter kommen aus den ★-Fächern im Nagelbrett, aus Splitter-Blöcken und aus jedem geschafften Würfel.</p>
-    <div class="packbox">
+    <div class="packhead">
       <span class="pkimg"></span>
-      <div>
-        <div style="font-size:22px"><b>${s.packs}</b> ${s.packs === 1 ? 'Pack' : 'Packs'} bereit</div>
-        <div class="row" style="margin:6px 0"><span class="bar"><i style="width:${Math.min(100, (have / cost) * 100)}%"></i></span>
-        <span style="color:var(--shard)">${fmt(have)} / ${fmt(cost)} bis zum nächsten</span></div>
-        <div class="row">
-          <button class="primary" id="p-open" ${s.packs ? '' : 'disabled'}>Öffnen</button>
-          ${s.packs > 1 ? `<button id="p-all">Alle öffnen (${Math.min(s.packs, 50)})</button>` : ''}
-        </div>
+      <div class="pkmain">
+        <div class="pkcount"><b>${s.packs}</b> ${s.packs === 1 ? 'Pack' : 'Packs'} bereit</div>
+        <div class="row"><button class="primary" id="p-open" ${s.packs ? '' : 'disabled'}>Öffnen</button>
+          ${s.packs > 1 ? `<button id="p-all">Alle öffnen (${Math.min(s.packs, 50)})</button>` : ''}</div>
+        <div class="row pkprog"><span class="bar"><i style="width:${Math.min(100, (have / cost) * 100)}%"></i></span>
+        <span style="color:var(--shard)">${numHtml(have)} / ${numHtml(cost)} bis zum nächsten</span></div>
+      </div>
+      ${luckStrip(s, true)}
+    </div>
+    <details class="packinfo"><summary>Wie funktionieren Packs?</summary>
+      <p>Pack-Splitter kommen aus den ★-Fächern im Nagelbrett, aus Splitter-Blöcken und aus jedem geschafften Würfel.</p>
+      <div class="packodds">Mit Glück wird ein Pack zum <b style="color:rgb(${PACK_KINDS.moon.color})">Mond-Pack</b> (+1 Karte),
+      <b style="color:rgb(${PACK_KINDS.gold.color})">Gold-Pack</b> (+1, mind. selten) oder
+      <b class="rainbow">Holo-Pack</b> (+2, mind. episch), ganz selten sogar zum <b class="rainbow">Regenbogen-Pack</b> (+2, mind. legendär). Jede Karte kann <b class="rainbow">Holo</b> sein und zählt dann doppelt.</div>
+      <div class="packodds">Pech hat ein Ende: nach ${PITY_EPIC} Packs ohne epische Karte ist eine sicher, nach ${PITY_LEG} ohne legendäre ebenso. Jedes 10. Pack ist ein Geschenk (Mond, jedes 25. Gold, jedes 100. Holo).</div>
+      <p>Kopien heben das Level (1, 3, 5, 10, 25, 50 …). Set = ganze Reihe mindestens Level X, gibt Bonus-Stufe X.</p>
+    </details>
+    ${isUnlocked(s, 'fusion') ? fusionPanel(s) : ''}
+    <div class="albumnav">
+      <div class="albumtop">
+        <h3>Kartenalbum</h3>
+        <span class="colbar" title="${owned} von ${CARDS.length} Karten gefunden"><i style="width:${Math.round((owned / CARDS.length) * 100)}%"></i><b>${owned} / ${CARDS.length}</b></span>
+        ${rar}
+        <span class="colstat">Sets ${setsDone}/${SETS.length}${maxed ? ` · MAX ${maxed}` : ''}</span>
+      </div>
+      <div class="albumtools">
+        <div class="seg albumfilter">${([['all', 'Alle'], ['have', 'Gefunden'], ['miss', 'Fehlt noch']] as const).map(([v, l]) => `<button data-f="${v}" class="${albumFilter === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="setchips">${groups.map(({ st }) => chip(st.id, st.name, setOwned(st, s.cards), st.cards.length, setTier(st, s.cards))).join('')}${loose.length ? chip('_loose', 'Weitere', loose.filter(c => s.cards[c.id]).length, loose.length, 0) : ''}</div>
       </div>
     </div>
-    <h3>Deine Karten (${CARDS.filter(c => s.cards[c.id]).length} von ${CARDS.length})</h3>
-    <p>Doppelte Karten leveln die vorhandene Karte auf. Je ${game.st.cardsPerPack} Karten pro Pack.</p>
-    <div class="cards" id="collection"></div>`);
-  p.querySelector('.pkimg')!.appendChild(spriteCanvas('pack', 'closed', 3));
-  const col = p.querySelector('#collection')!;
-  const order = ['legendary', 'epic', 'rare', 'common'];
-  const sorted = [...CARDS].sort((a, b) => (s.cards[b.id] ? 1 : 0) - (s.cards[a.id] ? 1 : 0) || order.indexOf(a.rarity) - order.indexOf(b.rarity));
-  for (const c of sorted) col.appendChild(cardEl(c, s.cards[c.id] || 0));
+    <div id="album" class="f-${albumFilter}"></div>`);
+  p.querySelector('.pkimg')!.appendChild(animatedPack('', 3));
+  const album = p.querySelector<HTMLElement>('#album')!;
+  for (const { st, cards } of groups) {
+    const tier = setTier(st, s.cards);
+    const n = setOwned(st, s.cards);
+    const row = document.createElement('section');
+    const allShiny = isUnlocked(s, 'fusion') && setAllShiny(st, s.fused);
+    row.className = 'setrow' + (tier ? ' done' : '') + (allShiny ? ' shinyset' : '') + (n === 0 ? ' empty' : '');
+    row.dataset.set = st.id;
+    row.innerHTML = `<header><b>${esc(st.name)}</b><span class="setbar"><i style="width:${Math.round((n / st.cards.length) * 100)}%"></i></span><span class="setn">${n}/${st.cards.length}</span>
+      <span class="setstar">${tier ? `★ Stufe ${tier}` : 'unvollständig'}${allShiny ? ' <b class="rainbow">✦ Shiny-Set +20 %</b>' : ''}</span>
+      <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}</span></header>
+      <div class="cards"></div>`;
+    const box = row.querySelector('.cards')!;
+    for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game));
+    album.appendChild(row);
+  }
+  if (loose.length) {
+    const row = document.createElement('section');
+    row.className = 'setrow';
+    row.dataset.set = '_loose';
+    row.innerHTML = '<header><b>Weitere Karten</b></header><div class="cards"></div>';
+    for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game));
+    album.appendChild(row);
+  }
+  // Filter: Alle / Gefunden / Fehlt noch (Reihen ohne passende Karte klappen weg)
+  const applyFilter = () => {
+    album.className = 'f-' + albumFilter;
+    for (const row of album.querySelectorAll<HTMLElement>('.setrow')) {
+      const cs = [...row.querySelectorAll('.acard')];
+      const any = cs.some(c => albumFilter === 'all' || (albumFilter === 'miss') === c.classList.contains('unknown'));
+      row.hidden = !any;
+    }
+    for (const b of p.querySelectorAll<HTMLElement>('.albumfilter button')) b.classList.toggle('on', b.dataset.f === albumFilter);
+  };
+  applyFilter();
+  p.querySelector('.albumfilter')!.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-f]');
+    if (!b) return;
+    albumFilter = b.dataset.f as typeof albumFilter;
+    packSfx('page', 1.1);
+    applyFilter();
+  });
+  // Set-Knöpfe springen zur Reihe (die Navigation bleibt oben kleben)
+  p.querySelector('.setchips')!.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-set]');
+    if (!b) return;
+    let row = album.querySelector<HTMLElement>(`.setrow[data-set="${b.dataset.set}"]`);
+    if (row?.hidden) { albumFilter = 'all'; applyFilter(); row = album.querySelector<HTMLElement>(`.setrow[data-set="${b.dataset.set}"]`); }
+    if (!row) return;
+    packSfx('page');
+    const nav = p.querySelector<HTMLElement>('.albumnav')!;
+    p.scrollTo({ top: row.offsetTop - nav.offsetHeight - 8, behavior: 'smooth' });
+    row.classList.remove('jump'); void row.offsetWidth; row.classList.add('jump');
+  });
+  p.querySelector('#f-all')?.addEventListener('click', () => fuseAllScene(game));
+  const fzi = p.querySelector('.fz-ico');
+  if (fzi) fzi.appendChild(hasAnim('card_fusion', 'ready') ? loopCanvas('card_fusion', 'ready', 2) : document.createTextNode('✦'));
   p.querySelector('#p-open')?.addEventListener('click', () => openingScene(game));
   p.querySelector('#p-all')?.addEventListener('click', () => openAll(game));
 }
 
-const RANK = { common: 0, rare: 1, epic: 2, legendary: 3 } as const;
-const RAYS = { common: '181,107,255', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80' } as const;
+// ---------------------------------------------------------------- Bühne ohne Fenster
+let stageEl: HTMLElement | null = null;
 
-function flashScreen(color: string, ms = 350) {
-  const d = document.createElement('div');
-  d.className = 'screenflash';
-  d.style.background = color;
-  document.body.appendChild(d);
-  d.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => d.remove();
+/** Vollbild-Bühne über dem Spiel: kein Fenster, nur abgedunkelter Hintergrund und große Drops. */
+export function makeStage(cls: string): HTMLElement {
+  if (isModalOpen()) closeModal();
+  stageEl?.remove();
+  const st = document.createElement('div');
+  st.className = 'packstage ' + cls;
+  st.setAttribute('role', 'dialog');
+  st.setAttribute('aria-modal', 'true');
+  st.setAttribute('aria-label', 'Pack öffnen');
+  document.body.appendChild(st);
+  stageEl = st;
+  requestAnimationFrame(() => st.classList.add('on'));
+  return st;
 }
 
+export function closeStage(then?: () => void) {
+  const st = stageEl;
+  stageEl = null;
+  if (!st) return then?.();
+  st.classList.remove('on');
+  st.classList.add('off');
+  setTimeout(() => st.remove(), 250);
+  then?.();
+}
+
+/** Ist gerade eine Pack-Bühne offen? (für Tastatur-Kürzel im Spiel) */
+export function isPackStageOpen() {
+  return !!stageEl;
+}
+
+if (typeof document !== 'undefined') document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !stageEl || !stageEl.classList.contains('finished')) return;
+  closeStage();
+});
+
+/** Pixelgröße eines Pack-Sprites, sodass es etwa `vh` der Fensterhöhe füllt. */
+function packScale(vh: number): number {
+  const fh = 44; // Pack-Sprites sind 32x44
+  return Math.max(4, Math.round((window.innerHeight * vh) / fh));
+}
+
+// ---------------------------------------------------------------- Runde 10: Set-Fortschritt
+function setTags(sets: SetChange[]): string {
+  return sets.map(c => c.tierAfter > c.tierBefore
+    ? `<span class="tag settag done">${c.tierBefore ? `${esc(c.name)}: Stufe ${c.tierAfter}` : `${esc(c.name)} komplett!`}</span>`
+    : `<span class="tag settag">${esc(c.name)} ${c.owned}/${c.total}</span>`).join('');
+}
+
+/** Großer Moment, wenn ein Set voll wird oder eine Set-Stufe steigt (nacheinander, nicht alle auf einmal). */
+function celebrateSets(scene: HTMLElement, sets: SetChange[], delay: number) {
+  const big = sets.filter(c => c.tierAfter > c.tierBefore).sort((a, b) => a.tierBefore - b.tierBefore);
+  big.forEach((c, i) => setTimeout(() => {
+    if (!scene.isConnected) return;
+    const first = c.tierBefore === 0;
+    sfx(first ? 'chime' : 'win', first ? 1 : 1.1);
+    if (first) setTimeout(() => sfx('epic'), 300);
+    banner(scene, first ? `SET KOMPLETT: ${c.name.toUpperCase()}!` : `${c.name.toUpperCase()}: STUFE ${c.tierAfter}!`, '143,227,168', first);
+    flashScreen('#8fe3a8', 350, 0.4);
+    confetti(window.innerWidth / 2, window.innerHeight * 0.35, first ? 110 : 50, ['#8fe3a8', '#ffd04d', '#ffffff', '#5cf07a'], first ? 14 : 6, first ? 1.3 : 1);
+  }, delay + i * 1500));
+}
+
+// ---------------------------------------------------------------- Öffnen
 function openingScene(game: Game) {
-  // Karten schon vorher ziehen: das Pack glüht in der Farbe der besten Karte (Vorahnung!)
-  const pulls = openOnePack(game);
+  const res = openPack(game);
+  const { kind, pulls, gift, pity } = res;
+  if (!pulls.length) return openPackMenu(game);
+  const pk0 = PACK_KINDS[kind];
   const best = pulls.reduce((b, pl) => Math.max(b, RANK[pl.def.rarity]), 0);
-  const bestR = (Object.keys(RANK) as (keyof typeof RANK)[])[best];
-  const p = openModal(`<div class="opening"><h2>Tippe auf das Pack!</h2><div class="stagepk"><div class="rays" style="--rc:${RAYS[bestR]}"></div><span class="pk" role="button" tabindex="0" aria-label="Pack aufreißen"></span></div><div class="reveal"></div><div class="row" id="after"></div></div>`, false);
-  const pk = p.querySelector<HTMLElement>('.pk')!;
-  const rays = p.querySelector<HTMLElement>('.rays')!;
-  if (hasAnim('pack', 'shine')) {
-    // Glanzband läuft über das Pack, bis es aufgerissen wird
-    const c = spriteCanvas('pack', 'closed', 5);
-    const cx = c.getContext('2d')!;
-    const t0 = performance.now();
-    const loop = () => {
-      if (!c.isConnected && performance.now() - t0 > 500) return;
-      cx.clearRect(0, 0, c.width, c.height);
-      drawSprite(cx, 'pack', 'shine', (performance.now() - t0) / 1000, c.width / 2, c.height / 2, { scale: 5 });
-      requestAnimationFrame(loop);
-    };
-    pk.appendChild(c);
-    requestAnimationFrame(loop);
-  } else pk.appendChild(spriteCanvas('pack', 'closed', 5));
-  pk.style.setProperty('--glow', RAYS[bestR]);
+  const anim = hasAnim('pack', 'closed' + pk0.anim) ? pk0.anim : '';
+  const scene = makeStage(`k-${kind}`);
+  scene.innerHTML = `<div class="dim"></div>
+    <div class="hint">${kind === 'normal' ? 'Klicken oder über das Pack wischen!' : esc(pk0.name) + '!'}</div>
+    <div class="packno"><span>Pack Nr. ${fmt(res.no)}</span>${gift ? `<span class="gifttag" style="--rc:${pk0.color}">🎁 Sammel-Geschenk</span>` : ''}${pity ? `<span class="gifttag pity" style="--rc:${RGB[pity]}">★ Glück voll: ${esc(RARITY[pity].name)} sicher</span>` : ''}</div>
+    <div class="stagepk">
+      <div class="rays" style="--rc:${best >= 2 ? RGB[RARITIES[best]] : pk0.color}"></div>
+      <div class="beam" style="--rc:${RGB[RARITIES[best]]}"></div>
+      <div class="pk drop" role="button" tabindex="0" aria-label="Pack aufreißen">
+        <div class="pkbody"></div><div class="flap"></div><div class="tearline"><i></i></div>
+      </div>
+    </div>
+    <div class="reveal"></div><div class="after"></div>`;
+  const motes = new Motes(scene);
+  const pk = scene.querySelector<HTMLElement>('.pk')!;
+  const rays = scene.querySelector<HTMLElement>('.rays')!;
+  const beam = scene.querySelector<HTMLElement>('.beam')!;
+  const hint = scene.querySelector<HTMLElement>('.hint')!;
+  const tearline = scene.querySelector<HTMLElement>('.tearline')!;
+  const sc = packScale(0.5);
+  const body = scene.querySelector<HTMLElement>('.pkbody')!;
+  const flap = scene.querySelector<HTMLElement>('.flap')!;
+  // Das Pack zeichnet den Riss selbst (tearline-Bilder); die abgerissene Lasche ist ein eigenes Sprite und fliegt später weg.
+  const tp = tearPack(anim, sc);
+  body.appendChild(tp.c);
+  const hasFlap = hasAnim('pack', 'flap' + anim);
+  flap.appendChild(spriteCanvas('pack', (hasFlap ? 'flap' : 'closed') + anim, sc));
+  if (!hasFlap) flap.classList.add('clip');
+  const paper = PAPER[kind];
+  const glowRgb = best >= 2 ? RGB[RARITIES[best]] : pk0.color;
+  // Vorahnung: das Pack glüht leicht in der Farbe der besten Karte (nur ab episch spürbar)
+  pk.style.setProperty('--glow', best >= 2 ? RGB[RARITIES[best]] : pk0.color);
   if (best >= 2) pk.classList.add('hot');
-  let done = false, taps = 0;
+  setTimeout(() => { pk.classList.remove('drop'); packSfx('land'); }, 600);
+  if (kind !== 'normal') {
+    setTimeout(() => {
+      const jackpot = kind === 'regen';
+      packSfx(kind === 'holo' || jackpot ? 'legendary' : kind === 'gold' ? 'epic' : 'rare');
+      if (jackpot) { setTimeout(() => sfx('holo'), 250); setTimeout(() => sfx('ultra'), 600); shake(scene, true); }
+      flashScreen(`rgb(${pk0.color})`, jackpot ? 900 : 400, jackpot ? 0.8 : 0.5);
+      banner(scene, (gift ? 'GESCHENK: ' : '') + pk0.name.toUpperCase() + (jackpot ? '!!!' : '!'), pk0.color, kind === 'holo' || jackpot);
+      const r = pk.getBoundingClientRect();
+      confetti(r.left + r.width / 2, r.top + r.height / 2, jackpot ? 160 : kind === 'holo' ? 60 : 30, kind === 'gold' ? 'legendary' : jackpot ? PAPER.regen : 'all', jackpot ? 30 : 8, jackpot ? 1.6 : 1);
+    }, 450);
+  } else if (pity) {
+    setTimeout(() => { sfx('chime'); banner(scene, 'GLÜCK VOLL!', RGB[pity]); }, 450);
+  }
+
+  // Aufreißen: Fortschritt 0..1 entlang der Oberkante. Wischen reißt direkt mit, Tippen reißt ein Stück weiter.
+  let prog = 0, done = false, dragX: number | null = null, autoT = 0;
+  const setProg = (v: number) => {
+    if (done) return;
+    const old = prog;
+    prog = Math.min(1, Math.max(prog, v));
+    if (prog === old) return;
+    tp.set(prog);
+    pk.classList.add('ripping');
+    tearline.style.setProperty('--p', String(prog));
+    pk.style.setProperty('--charge', String(prog * 3));
+    if (Math.floor(prog * 14) > Math.floor(old * 14)) {
+      packSfx('rip', 0.8 + prog * 0.6, tearKind(kind));
+      // kleiner Ruck in Reiß-Richtung + Papierfetzen in Pack-Farbe an der Riss-Spitze
+      pk.classList.remove('jerk'); void pk.offsetWidth; pk.classList.add('jerk');
+      const r = body.getBoundingClientRect();
+      const tx = r.left + r.width * (0.06 + 0.88 * prog), ty = r.top + r.height * 0.1;
+      confetti(tx, ty, 2, paper, 0, 0.45);
+      // Runde 13: Papierstreifen fliegen weg, und durch den Riss quillt Licht (wird mit dem Fortschritt mehr)
+      motes.shreds(tx, ty, 3, paper, 1);
+      motes.sparks(tx, ty, 2 + Math.round(prog * 4), [`rgb(${glowRgb})`, '#fff2c8'], 0.6);
+    }
+    if (prog >= 1) tear();
+  };
   const tear = () => {
     if (done) return;
     done = true;
-    pk.innerHTML = '';
-    pk.appendChild(spriteCanvas('pack', 'open', 5));
-    pk.classList.add('tear');
+    clearTimeout(autoT);
+    hint.classList.add('gone');
+    tp.set(1);
+    tp.open();
+    pk.classList.remove('jerk', 'bump');
+    pk.classList.add('torn');
     rays.classList.add('burst');
-    sfx('tear');
-    flashScreen('#ffffff', 300);
+    beam.classList.add('on');
+    if (best >= 2) beam.classList.add('big');
+    packSfx('ripdone', 1, tearKind(kind));
+    flashScreen(best >= 2 ? `rgb(${RGB[RARITIES[best]]})` : '#ffffff', 300, 0.7);
+    shake(scene, best >= 3);
+    const r = body.getBoundingClientRect();
+    confetti(r.left + r.width / 2, r.top + r.height * 0.12, 20, paper, 0, 0.8);
+    confetti(r.left + r.width / 2, r.top + r.height * 0.15, 14 + best * 18, 'all', 4 + best * 4);
+    motes.shreds(r.left + r.width * 0.9, r.top + r.height * 0.1, 22, paper, 1);
+    motes.shreds(r.left + r.width * 0.2, r.top + r.height * 0.1, 10, paper, -1);
+    motes.ring(r.left + r.width / 2, r.top + r.height * 0.15, `rgb(${glowRgb})`, 40, 1.1);
+    motes.sparks(r.left + r.width / 2, r.top + r.height * 0.15, 30 + best * 20, [`rgb(${glowRgb})`, '#ffffff', '#fff2c8'], 1.3);
+    motes.ambient([`rgba(${pk0.color},1)`, '#fff2c8'], 6);
+    setTimeout(() => dealCards(game, scene, res, body, motes), 480);
+  };
+  // Wischen
+  let dragged = 0;
+  pk.addEventListener('pointerdown', e => { dragX = e.clientX; dragged = 0; pk.setPointerCapture(e.pointerId); });
+  pk.addEventListener('pointermove', e => {
+    if (dragX === null || done) return;
     const r = pk.getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top + r.height / 2, 40 + best * 30);
-    setTimeout(() => {
-      p.querySelector('.stagepk')?.remove();
-      p.querySelector('h2')!.textContent = 'Deine Karten';
-      const reveal = p.querySelector('.reveal')!;
-      const step = 520;
-      pulls.forEach((pl, i) => {
-        const el = cardEl(pl.def, pl.after, tagFor(pl));
-        const wrap = document.createElement('div');
-        wrap.className = `cardwrap r-${pl.def.rarity}`;
-        wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
-        if (hasSheet('card_back')) {
-          const cb = wrap.querySelector<HTMLElement>('.cardback')!;
-          cb.classList.add('sprite');
-          cb.appendChild(spriteCanvas('card_back', 'back', 5));
-        }
-        wrap.appendChild(el);
-        reveal.appendChild(wrap);
-        setTimeout(() => wrap.classList.add('show'), 60 + i * 120);
-        setTimeout(() => {
-          el.classList.add('in');
-          wrap.classList.add('flip');
-          const rr = wrap.getBoundingClientRect();
-          const rar = pl.def.rarity;
-          if (rar === 'legendary') {
-            sfx('legendary'); flashScreen('#ffd75a', 600); confetti(rr.left + rr.width / 2, rr.top + 40, 140);
-            p.classList.add('quake'); setTimeout(() => p.classList.remove('quake'), 500);
-          } else if (rar === 'epic') {
-            sfx('epic'); flashScreen('#c86eff', 400); confetti(rr.left + rr.width / 2, rr.top + 40, 70);
-          } else {
-            sfx('card', 1 + i * 0.15); confetti(rr.left + rr.width / 2, rr.top + 40, rar === 'rare' ? 26 : 12);
-          }
-        }, 450 + i * step);
-      });
-      setTimeout(() => {
-        const after = p.querySelector('#after')!;
-        after.innerHTML = `${game.s.packs > 0 ? `<button class="primary" id="again">Nächstes Pack (${game.s.packs})</button>` : ''}<button id="back">Fertig</button>`;
-        after.querySelector('#again')?.addEventListener('click', () => openingScene(game));
-        after.querySelector('#back')!.addEventListener('click', () => openPackMenu(game));
-      }, 450 + pulls.length * step);
-    }, 380);
-  };
-  // Antippen lädt das Pack auf (wackelt stärker), beim 3. Tipp reißt es
-  const tap = () => {
-    if (done) return;
-    taps++;
-    sfx('click', 1 + taps * 0.25);
-    pk.style.setProperty('--charge', String(taps));
+    const d = Math.abs(e.clientX - dragX) / (r.width * 1.1);
+    dragged += d;
+    setProg(prog + d);
+    dragX = e.clientX;
+  });
+  const up = () => { dragX = null; };
+  pk.addEventListener('pointerup', up);
+  pk.addEventListener('pointercancel', up);
+  // Tippen: ein Klick (irgendwo auf der Szene) reißt das Pack in einer schnellen Bewegung ganz auf.
+  // Vorher brauchte es 3 Treffer genau auf dem Pack, und die (noch leere) Kartenreihe lag über seiner Mitte.
+  let ripping = 0;
+  const rip = () => {
+    if (done || ripping) return;
     pk.classList.remove('bump'); void pk.offsetWidth; pk.classList.add('bump');
-    if (taps >= 3) tear();
+    sfx('click', 1 + prog);
+    clearTimeout(autoT);
+    ripping = window.setInterval(() => {
+      if (done) { clearInterval(ripping); return; }
+      setProg(prog + 0.09);
+    }, 22);
   };
-  pk.addEventListener('click', tap);
-  pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') tap(); });
-  setTimeout(tear, 3500); // öffnet sich nach kurzer Zeit auch von selbst
+  scene.addEventListener('click', e => {
+    if (done || (e.target as HTMLElement).closest('button')) return;
+    if (dragged > 0.25) return; // gerade per Wischen gerissen: kein Extra-Klick
+    rip();
+  });
+  pk.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rip(); } });
+  pk.focus({ preventScroll: true });
+  // Idle-Spiel: wer nichts tut, dem reißt das Pack nach kurzer Zeit von selbst auf
+  const auto = () => {
+    if (done) return;
+    setProg(prog + 0.06);
+    autoT = window.setTimeout(auto, 40);
+  };
+  autoT = window.setTimeout(auto, 3200);
+}
+
+/** Karten fliegen aus dem Pack, landen verdeckt in einer großen Reihe, dann wird aufgedeckt. */
+function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTMLElement, motes: Motes) {
+  const pulls = res.pulls;
+  const pk = pkBody.parentElement!;
+  const reveal = scene.querySelector<HTMLElement>('.reveal')!;
+  scene.classList.add('dealt');
+  // gewöhnliche zuerst, die besten zuletzt (Spannung)
+  const ordered = [...pulls].sort((a, b) => RANK[a.def.rarity] - RANK[b.def.rarity] || (a.holo ? 1 : 0) - (b.holo ? 1 : 0));
+  reveal.style.setProperty('--n', String(ordered.length));
+  const u = cardUnit(ordered.length);
+  reveal.style.setProperty('--u', u + 'px');
+  const from = pkBody.getBoundingClientRect();
+  const slots = ordered.map((pl, i) => {
+    const el = bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo);
+    const wrap = document.createElement('div');
+    wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}`;
+    // Vorahnung ja, aber nicht verraten: seltene Rücken leuchten erst blau, die echte Farbe steigt beim Aufdecken auf
+    wrap.style.setProperty('--rc', RANK[pl.def.rarity] >= 1 ? RGB.rare : RGB[pl.def.rarity]);
+    wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
+    if (hasSheet('card_back')) {
+      const cb = wrap.querySelector<HTMLElement>('.cardback')!;
+      cb.classList.add('sprite');
+      cb.appendChild(spriteCanvas('card_back', 'back', u, backTint(game.s.look, i) || undefined)); // Kartenrücken aus dem Gem-Laden
+    }
+    if (RANK[pl.def.rarity] >= 1 || pl.holo) wrap.classList.add('tease');
+    wrap.appendChild(el);
+    const tags = document.createElement('div');
+    tags.className = 'ptags';
+    tags.innerHTML = tagFor(pl);
+    wrap.appendChild(tags);
+    reveal.appendChild(wrap);
+    fitCard(el);
+    return { wrap, el, pl, open: false, busy: false, i };
+  });
+  // Flug aus der Pack-Öffnung an den Platz (FLIP): erst Endposition messen, dann von dort einfliegen
+  slots.forEach(sl => {
+    const to = sl.wrap.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height * 0.14 - (to.top + to.height / 2);
+    sl.wrap.style.opacity = '0';
+    setTimeout(() => {
+      sl.wrap.style.opacity = '';
+      sl.wrap.classList.add('show');
+      packSfx('fly', 0.8 + sl.i * 0.12);
+      sl.wrap.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(.25) rotate(${(Math.random() - 0.5) * 50}deg)`, opacity: 0 },
+        { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - window.innerHeight * 0.18}px) scale(.8) rotate(${(Math.random() - 0.5) * 30}deg)`, opacity: 1, offset: 0.45 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 620, easing: 'cubic-bezier(.25,.8,.35,1.15)' });
+    }, 120 + sl.i * 170);
+  });
+  // Pack-Rest fällt weg
+  setTimeout(() => pk.classList.add('away'), 300);
+  const dealT = 120 + slots.length * 170 + 600;
+
+  let opened = 0;
+  let autoTimer = 0;
+  let ambRank = 0;
+  const finish = () => {
+    const nNew = pulls.filter(x => x.before === 0).length;
+    const nUp = pulls.filter(x => x.before > 0 && x.after > x.before).length;
+    const nHolo = pulls.filter(x => x.holo).length;
+    const shards = pulls.reduce((a, x) => a + x.refund, 0);
+    scene.classList.add('finished');
+    const after = scene.querySelector('.after')!;
+    after.innerHTML = `<div class="packsum">${nNew ? `<span class="tag">${nNew} neu</span>` : ''}${nUp ? `<span class="tag up2">${nUp} Level-up</span>` : ''}${nHolo ? `<span class="tag holo">${nHolo} Holo</span>` : ''}${shards ? `<span class="tag dup">+${shards} Splitter</span>` : ''}${setTags(res.sets)}</div>
+      ${luckStrip(game.s)}
+      <div class="row">${game.s.packs > 0 ? `<button class="primary" id="again">Nächstes Pack (${game.s.packs})</button>` : ''}<button id="album">Album</button><button id="back">Weiterspielen</button></div>`;
+    after.querySelector('#again')?.addEventListener('click', () => openingScene(game));
+    after.querySelector('#album')!.addEventListener('click', () => closeStage(() => openPackMenu(game)));
+    after.querySelector('#back')!.addEventListener('click', () => closeStage());
+    scene.querySelector('.dim')!.addEventListener('click', () => closeStage());
+    (after.querySelector<HTMLElement>('#again') || after.querySelector<HTMLElement>('#back'))?.focus({ preventScroll: true });
+    celebrateSets(scene, res.sets, 250);
+  };
+  const flip = (k: number) => {
+    const sl = slots[k];
+    if (!sl || sl.open || sl.busy) return;
+    sl.busy = true;
+    clearTimeout(autoTimer);
+    const rar = sl.pl.def.rarity, rank = RANK[rar];
+    // Spannung: je seltener, desto länger zittert die Karte (mit Herzschlag und abgedunkeltem Hintergrund)
+    const suspense = sl.pl.holo ? Math.max(700, [0, 350, 1100, 1800][rank]) : [0, 350, 1100, 1800][rank];
+    let sparkT = 0;
+    if (suspense) {
+      sl.wrap.classList.add('charging');
+      if (rank >= 2) scene.classList.add('dimmed');
+      // Runde 13: Scheinwerfer auf die Karte (die anderen treten zurück), Funken steigen auf, Spannung schwillt an
+      if (rank >= 1 || sl.pl.holo) { scene.classList.add('spot'); sl.wrap.classList.add('focus'); }
+      packSfx('swell', suspense / 1000);
+      const t0 = performance.now();
+      sparkT = window.setInterval(() => {
+        if (sl.open || !scene.isConnected) return clearInterval(sparkT);
+        const b = sl.wrap.getBoundingClientRect();
+        const f = Math.min(1, (performance.now() - t0) / suspense);
+        const col = `rgb(${getComputedStyle(sl.wrap).getPropertyValue('--rc').trim() || RGB.rare})`;
+        motes.sparks(b.left + Math.random() * b.width, b.bottom - b.height * 0.05, 1 + Math.round(f * (1 + rank)), [col, '#ffffff'], 0.5 + f * 0.6);
+      }, 70);
+      if (rank >= 3) setTimeout(() => { if (!sl.open) { sl.wrap.classList.add('hold'); packSfx('hush'); } }, suspense - 420);
+      if (rank >= 2) { sfx('heartbeat'); setTimeout(() => sfx('heartbeat', 1.15), suspense * 0.5); }
+      if (rank >= 3) setTimeout(() => sfx('heartbeat', 1.3), suspense * 0.8);
+      sfx('riser', rank >= 2 ? 0.6 : 1.2);
+      // Farb-Aufstieg: blau -> lila -> gold, jede Stufe mit Glocke, Ruck und Funken
+      const climb = RARITIES.slice(2, rank + 1);
+      climb.forEach((r, j) => setTimeout(() => {
+        if (sl.open) return;
+        sl.wrap.style.setProperty('--rc', RGB[r]);
+        sl.wrap.classList.remove('lvlup'); void sl.wrap.offsetWidth; sl.wrap.classList.add('lvlup');
+        sfx('bell', 1.25 + j * 0.4);
+        const b = sl.wrap.getBoundingClientRect();
+        confetti(b.left + b.width / 2, b.top + b.height / 2, 14 + j * 10, r, 2 + j * 2, 0.7);
+      }, suspense * (0.28 + 0.3 * j)));
+    }
+    setTimeout(() => {
+      sl.open = true;
+      clearInterval(sparkT);
+      sl.wrap.classList.remove('charging', 'focus', 'hold');
+      scene.classList.remove('spot');
+      sl.el.classList.add('in');
+      sl.wrap.classList.add('flip');
+      scene.classList.remove('dimmed');
+      const rr = sl.wrap.getBoundingClientRect();
+      const cx = rr.left + rr.width / 2, cy = rr.top + rr.height * 0.3;
+      packSfx(rar);
+      if (rank >= 1) burstFx(cx, rr.top + rr.height / 2, rar);
+      // Runde 13: Lichtring + Funken, danach schwebt Staub in der besten Farbe über der Bühne
+      const midY = rr.top + rr.height / 2;
+      if (rank >= 1 || sl.pl.holo) motes.ring(cx, midY, `rgb(${RGB[rar]})`, 28 + rank * 10, 0.8 + rank * 0.25);
+      motes.sparks(cx, rr.bottom - rr.height * 0.1, 6 + rank * 14, [`rgb(${RGB[rar]})`, '#ffffff'], 0.8 + rank * 0.25);
+      if (rank >= 2) {
+        setTimeout(() => packSfx('sparkle', rank >= 3 ? 1 : 0.9), 700);
+        if (rank > ambRank) { ambRank = rank; motes.ambient([`rgb(${RGB[rar]})`, '#ffffff', `rgb(${RGB[rar]})`], rank >= 3 ? 26 : 14); }
+      }
+      if (rar === 'legendary') {
+        flashScreen('#ffd04d', 800); banner(scene, sl.pl.def.kind === 'Held' ? 'HELD!!' : BANNER.legendary, RGB.legendary, true);
+        confetti(cx, cy, 160, 'legendary', 24, 1.4); setTimeout(() => confetti(cx, cy, 90, 'all', 14, 1.6), 350);
+        setTimeout(() => confetti(cx, cy, 60, 'legendary', 10, 1.2), 900);
+        shake(scene, true);
+      } else if (rar === 'epic') {
+        flashScreen('#c86eff', 450); banner(scene, BANNER.epic, RGB.epic);
+        confetti(cx, cy, 80, 'epic', 12, 1.2); shake(scene);
+      } else if (rar === 'rare') {
+        confetti(cx, cy, 30, 'rare', 4);
+      } else {
+        confetti(cx, cy, 10, 'common', 0, 0.6);
+      }
+      if (sl.pl.holo) { setTimeout(() => { sfx('holo'); confetti(cx, cy, 40, 'all', 8); }, 180); }
+      if (sl.pl.after > sl.pl.before && sl.pl.before > 0) setTimeout(() => sfx('win', 1.2), 250);
+      opened++;
+      if (opened >= slots.length) finish();
+      else autoTimer = window.setTimeout(() => flip(slots.findIndex(s => !s.open && !s.busy)), rank >= 2 ? 1700 : 900);
+    }, suspense);
+  };
+  slots.forEach((sl, k) => sl.wrap.addEventListener('click', () => flip(k)));
+  const after = scene.querySelector('.after')!;
+  setTimeout(() => {
+    if (opened) return;
+    after.innerHTML = '<button id="flipall">Alle aufdecken</button>';
+    after.querySelector('#flipall')!.addEventListener('click', () => {
+      after.innerHTML = '';
+      let delay = 0;
+      slots.forEach((sl, k) => {
+        if (sl.open || sl.busy) return;
+        setTimeout(() => flip(k), delay);
+        delay += RANK[sl.pl.def.rarity] >= 2 ? 2300 : RANK[sl.pl.def.rarity] === 1 ? 700 : 160;
+      });
+    });
+  }, dealT);
+  autoTimer = window.setTimeout(() => flip(0), dealT + 900);
 }
 
 function openAll(game: Game) {
   const agg = new Map<string, Pull & { count: number }>();
   const n = Math.min(game.s.packs, 50);
+  const kinds: Record<PackKind, number> = { normal: 0, moon: 0, gold: 0, holo: 0, regen: 0 };
+  const setsDone = new Map<string, SetChange>();
   for (let i = 0; i < n; i++) {
-    for (const pl of openOnePack(game)) {
+    const { kind, pulls, sets } = openPack(game);
+    kinds[kind]++;
+    for (const c of sets) {
+      const o = setsDone.get(c.id);
+      setsDone.set(c.id, o ? { ...c, tierBefore: o.tierBefore, ownedBefore: o.ownedBefore } : c);
+    }
+    for (const pl of pulls) {
       const a = agg.get(pl.def.id);
-      if (a) { a.after = pl.after; a.refund += pl.refund; a.count++; } else agg.set(pl.def.id, { ...pl, count: 1 });
+      if (a) { a.after = pl.after; a.copiesAfter = pl.copiesAfter; a.refund += pl.refund; a.count++; a.holo ||= pl.holo; } else agg.set(pl.def.id, { ...pl, count: 1 });
     }
   }
-  const p = openModal(`<h2>${n} Packs geöffnet</h2><div class="reveal" style="margin-top:12px"></div><div class="row" style="justify-content:center;margin-top:14px"><button class="primary" id="back">Fertig</button></div>`, true, () => {});
-  const reveal = p.querySelector('.reveal')!;
-  const order = ['legendary', 'epic', 'rare', 'common'];
-  [...agg.values()].sort((a, b) => order.indexOf(a.def.rarity) - order.indexOf(b.def.rarity)).forEach((pl, i) => {
+  const special = SPECIAL_KINDS.filter(k => kinds[k]).map(k => `<span class="tag" style="background:rgb(${PACK_KINDS[k].color})">${kinds[k]}× ${PACK_KINDS[k].name}</span>`).join(' ');
+  const scene = makeStage('all finished');
+  scene.innerHTML = `<div class="dim"></div><div class="hint">${n} Packs geöffnet</div>${special || setsDone.size ? `<div class="packsum">${special}${setTags([...setsDone.values()])}</div>` : ''}
+    <div class="reveal grid"></div><div class="after">${luckStrip(game.s)}<div class="row"><button class="primary" id="album">Album</button><button id="back">Weiterspielen</button></div></div>`;
+  const reveal = scene.querySelector('.reveal')!;
+  const motes = new Motes(scene);
+  const list = [...agg.values()].sort((a, b) => RANK[b.def.rarity] - RANK[a.def.rarity]);
+  const best = list.length ? RANK[list[0].def.rarity] : 0;
+  const u = cardUnit(Math.min(list.length, 9), 0.27);
+  (reveal as HTMLElement).style.setProperty('--u', u + 'px');
+  list.forEach((pl, i) => {
     const tag = (pl.before === 0 ? '<span class="tag">NEU!</span>' : pl.after > pl.before ? `<span class="tag up2">Lv ${pl.before} → ${pl.after}</span>` : '') +
+      (pl.holo ? '<span class="tag holo">HOLO</span>' : '') +
       (pl.refund ? `<span class="tag dup">+${pl.refund} Splitter</span>` : '') + (pl.count > 1 ? ` <span class="tag dup">×${pl.count}</span>` : '');
-    const el = cardEl(pl.def, pl.after, tag || ' ');
+    const el = document.createElement('div');
+    el.className = `pslot r-${pl.def.rarity}`;
+    el.appendChild(bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo));
+    const tags = document.createElement('div');
+    tags.className = 'ptags';
+    tags.innerHTML = tag;
+    el.appendChild(tags);
     reveal.appendChild(el);
-    setTimeout(() => el.classList.add('in'), 80 + i * 90);
+    fitCard(el);
+    setTimeout(() => {
+      el.classList.add('in');
+      if (i < 8) packSfx(i < 3 && best >= 1 ? pl.def.rarity : 'common', 1 + i * 0.05);
+      const rk = RANK[pl.def.rarity];
+      if (rk >= 1) { const b = el.getBoundingClientRect(); motes.sparks(b.left + b.width / 2, b.bottom - b.height * 0.1, 4 + rk * 6, [`rgb(${RGB[pl.def.rarity]})`, '#ffffff'], 0.6 + rk * 0.2); }
+    }, 80 + i * 70);
   });
-  p.querySelector('#back')!.addEventListener('click', () => openPackMenu(game));
+  celebrateSets(scene, [...setsDone.values()], best >= 2 ? 1600 : 500);
+  if (best >= 1) motes.ambient([`rgb(${RGB[RARITIES[best]]})`, '#ffffff'], best >= 3 ? 20 : best * 6);
+  if (best >= 2) setTimeout(() => {
+    packSfx(best === 3 ? 'legendary' : 'epic');
+    confetti(window.innerWidth / 2, window.innerHeight * 0.3, 120, best === 3 ? 'legendary' : 'epic', 16, 1.4);
+  }, 300);
+  scene.querySelector('#album')!.addEventListener('click', () => closeStage(() => openPackMenu(game)));
+  scene.querySelector('#back')!.addEventListener('click', () => closeStage());
+  scene.querySelector('.dim')!.addEventListener('click', () => closeStage());
+}
+
+// Set-Hinweis für andere Menüs (z. B. Tooltip)
+export function setNameOf(cardId: string): string {
+  return SET_OF[cardId]?.name ?? '';
 }
