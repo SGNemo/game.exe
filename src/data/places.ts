@@ -74,7 +74,7 @@ const SUB: Record<string, string[]> = {
   'Ausdauer': ['rest', 'brotzeit', 'eifer'],
   'Klettern': ['wings', 'seile', 'kletterschuh'],
   'Brett & Fächer': ['store', 'droprate', 'boardrows', 'bins', 'edge', 'hotbin', 'shardbin', 'quelle', 'quellgold', 'extraball'],
-  'Nägel': ['peghit', 'goldpeg', 'splitpeg', 'bumperpeg', 'luckypeg', 'multipeg', 'portalpeg', 'sternpeg', 'blitzpeg'],
+  'Nägel': ['peghit', 'goldpeg', 'splitpeg', 'bumperpeg', 'luckypeg', 'multipeg', 'portalpeg', 'sternpeg', 'blitzpeg', 'kettenpeg', 'drehpeg', 'glockpeg'],
   'Kugeln': ['giantball', 'rainbowball', 'luckyball', 'schatzball', 'kometball'],
   'Erz & Adern': ['veins', 'oreveins', 'newore', 'zonenerz'],
   'Sonderblöcke': ['coinblk', 'goldblk', 'bombblk', 'shardblk'],
