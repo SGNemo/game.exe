@@ -10,7 +10,10 @@ import { BLOCK, oreAt, type Rock } from './field';
 import { webGlint } from './cozy';
 import { glow } from './glow';
 import type { Game } from './game';
-import { CaveMap, SUB } from './cavemix';
+import { CaveMap, SUB, bleedMap } from './cavemix';
+/** Wie kräftig die Nachbar-Farbe direkt an einer Höhlen-Grenze ist (Runde 22). */
+const BLEED_A = 0.32;
+
 import { Wonders } from './wonders';
 import { outlined } from './label';
 
@@ -545,10 +548,44 @@ export class Scenery {
       g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
       ctx.restore();
     }
+    this.renderBleed(ctx, map);
     this.renderHaze(ctx, v);
     this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
     this.renderDeco(ctx, v);
+  }
+
+  /** Vergleich ohne weichen Übergang: `?saum=0` oder `game.scenery.bleedOn = false`. */
+  bleedOn = typeof location === 'undefined' || !/[?&]saum=0/.test(location.search);
+  private bleedKey = '';
+  private bleedCv: HTMLCanvasElement | null = null;
+  /**
+   * Runde 22: weicher Farbübergang an jeder Grenze zweier Höhlen-Arten (auch Seitenhöhlen). Eine kleine Leinwand
+   * mit 1 Pixel je 4-px-Teil (je Feld einmal gemalt) wird weich hochskaliert über die Rückwand gelegt: die Farbe
+   * der Nachbar-Art läuft ein paar Pixel über die Grenze, so stoßen zwei Flächen nicht mehr hart aneinander.
+   */
+  private renderBleed(ctx: CanvasRenderingContext2D, map: CaveMap) {
+    const g = this.g, f = g.field;
+    if (g.headless || !this.bleedOn || typeof document === 'undefined') return;
+    if (this.bleedKey !== map.key || !this.bleedCv) {
+      this.bleedKey = map.key;
+      const { other, near } = bleedMap(map);
+      const c = this.bleedCv ?? document.createElement('canvas');
+      c.width = map.w; c.height = map.h;
+      const x = c.getContext('2d')!, img = x.createImageData(map.w, map.h), d = img.data;
+      for (let i = 0; i < other.length; i++) {
+        if (other[i] < 0) continue;
+        const o = ALL_CAVES[other[i]], [r, gg, b] = o.tint.split(',').map(Number);
+        d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b;
+        d[i * 4 + 3] = Math.round(255 * BLEED_A * near[i] * near[i]);
+      }
+      x.putImageData(img, 0, 0);
+      this.bleedCv = c;
+    }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.bleedCv, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
+    ctx.imageSmoothingEnabled = sm;
   }
 
   /** Weicher Farbschleier über der Grenze zweier Höhlen-Arten (die Grenze selbst ist schon ausgefranst). */

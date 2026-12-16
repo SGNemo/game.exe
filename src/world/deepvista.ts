@@ -38,6 +38,11 @@ export function tileVariant(style: VistaStyle, tx: number, ty: number): number {
   return Math.floor(h3(tx, ty, 300 + VISTA_STYLES.indexOf(style) * 7) * VARIANTS) % VARIANTS;
 }
 
+/** Seitlicher Versatz einer Kachel-Reihe (Pixel, 0..TILE_W). Rein, fest je Reihe. */
+export function rowShift(style: VistaStyle, ty: number): number {
+  return Math.floor(h3(ty, 17, 310 + VISTA_STYLES.indexOf(style) * 7) * TILE_W);
+}
+
 /** Zeile der Kern-Naht im Feld (erste Zeile, deren Tiefe die Kern-Tiefe erreicht) oder -1. Rein. */
 export function kernRow(depth0: number, span: number, rows: number, kd: number): number {
   if (kd < depth0 || kd >= depth0 + span) return -1;
@@ -73,6 +78,15 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
 }
 function px(x: Ctx, c: string, a: number, X: number, Y: number, w = 1, h = 1) { x.fillStyle = `rgba(${c},${a})`; x.fillRect(Math.round(X), Math.round(Y), w, h); }
 
+/**
+ * Deckkraft des Dünenkörpers in Kachel-Zeile y, wenn der Kamm bei `top` liegt: am Kamm voll, nach unten
+ * immer dünner bis 0 an der Unterkante (Dunst in den Tälern). Rein.
+ */
+export function duneFade(y: number, top: number): number {
+  const p = Math.max(0, Math.min(1, (y - top) / Math.max(1, TILE_H - top)));
+  return 1 - p ** 1.4;
+}
+
 /** Aschefeld: Dünen-Kamm (trifft an den Kachelrändern immer dieselbe Höhe), tote Bäume, Ruinen, Glutrisse. */
 function paintAsche(x: Ctx, v: number) {
   const W = TILE_W, H = TILE_H, r = (k: number) => h3(v, k, 811);
@@ -84,11 +98,13 @@ function paintAsche(x: Ctx, v: number) {
   };
   for (let X = 0; X < W; X++) {
     const top = ridge(X);
-    px(x, '24,17,21', 0.92, X, top, 1, H - top);
+    // Runde 22: der Dünenkörper verblasst nach unten im Dunst. Unten und oben ist die Kachel dann fast leer,
+    // so stoßen zwei Kacheln übereinander ohne gerade Kante aneinander (vorher waagerechte Streifen).
+    for (let Y = top; Y < H; Y++) px(x, '24,17,21', 0.92 * duneFade(Y, top), X, Y, 1, 1);
     px(x, '120,108,116', 0.75, X, top, 1, 1);
     if ((X * 7 + v * 3) % 11 === 0) px(x, '160,150,156', 0.5, X, top + 1, 1, 1);
     // Asche-Flecken im Dünenkörper
-    if (h3(X, v, 812) < 0.08) px(x, '70,60,66', 0.7, X, top + 4 + Math.floor(h3(X, v, 813) * (H - top - 6)), 2, 1);
+    if (h3(X, v, 812) < 0.08) { const Y = top + 4 + Math.floor(h3(X, v, 813) * (H - top - 6)); px(x, '70,60,66', 0.7 * duneFade(Y, top), X, Y, 2, 1); }
   }
   // Glutrisse im Dünenkörper
   for (let k = 0; k < 3 + v % 2; k++) {
@@ -125,10 +141,14 @@ function paintAsche(x: Ctx, v: number) {
   }
 }
 
+/** Über so viele Pixel blendet der Fuß der Basalt-Spitzen ein. */
+const SPIKE_FOOT = 22;
+
 /** Urfeuer: Basalt-Spitzen mit glühendem Rand, Lavafall mit Becken, Glut im Boden. */
 function paintUrfeuer(x: Ctx, v: number) {
   const W = TILE_W, H = TILE_H, r = (k: number) => h3(v, k, 821);
-  for (let k = 0; k < 4; k++) px(x, '255,80,40', 0.05 + k * 0.02, 0, H - 40 + k * 10, W, 10);
+  // Glutschein über dem Boden: in der Mitte am stärksten, an der Unterkante 0 (keine Kante zur nächsten Kachel)
+  for (let k = 0; k < 8; k++) px(x, '255,80,40', 0.1 * Math.sin(((k + 0.5) / 8) * Math.PI), 0, H - 40 + k * 5, W, 5);
   // Basalt-Spitzen
   const n = 3 + (v % 2);
   for (let k = 0; k < n; k++) {
@@ -136,9 +156,11 @@ function paintUrfeuer(x: Ctx, v: number) {
     for (let j = 0; j < Hs; j++) {
       const ww = Math.max(1, Math.round(w * (1 - j / Hs) ** 0.8));
       const xx = X + Math.round((w - ww) / 2 + Math.sin(j * 0.09 + k) * 1.5);
-      px(x, '38,8,10', 0.95, xx, H - 1 - j, ww, 1);
-      px(x, '255,110,50', 0.55 - 0.3 * (j / Hs), xx + ww, H - 1 - j, 1, 1);
-      if (j % 9 === 4) px(x, '90,22,20', 0.9, xx + 1, H - 1 - j, Math.max(1, ww - 2), 1);
+      // Runde 22: Fuß der Spitzen verblasst im Glutdunst, sonst endet jede Kachel-Reihe an einer geraden Linie
+      const foot = Math.min(1, (j + 1) / SPIKE_FOOT);
+      px(x, '38,8,10', 0.95 * foot, xx, H - 1 - j, ww, 1);
+      px(x, '255,110,50', (0.55 - 0.3 * (j / Hs)) * foot, xx + ww, H - 1 - j, 1, 1);
+      if (j % 9 === 4) px(x, '90,22,20', 0.9 * foot, xx + 1, H - 1 - j, Math.max(1, ww - 2), 1);
     }
   }
   // Lavafall (drei von vier Varianten): Spalte oben, Strahl, Becken unten
@@ -276,11 +298,15 @@ export class DeepVista {
     const set = this.tileSet(st), ox = g.camX * PAR, oy = g.camY * PAR;
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    const tx0 = Math.floor((x0 - ox) / TILE_W), tx1 = Math.floor((x1 - ox) / TILE_W), ty0 = Math.floor((y0 - oy) / TILE_H), ty1 = Math.floor((y1 - oy) / TILE_H);
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const vr = tileVariant(st, tx, ty), X = Math.round(ox + tx * TILE_W), Y = Math.round(oy + ty * TILE_H);
+    const ty0 = Math.floor((y0 - oy) / TILE_H), ty1 = Math.floor((y1 - oy) / TILE_H);
+    // Runde 22: jede Kachel-Reihe seitlich versetzt, sonst stehen alle Kacheln in einem sichtbaren Raster
+    for (let ty = ty0; ty <= ty1; ty++) {
+      const sx = ox + rowShift(st, ty), tx0 = Math.floor((x0 - sx) / TILE_W), tx1 = Math.floor((x1 - sx) / TILE_W);
+      for (let tx = tx0; tx <= tx1; tx++) {
+      const vr = tileVariant(st, tx, ty), X = Math.round(sx + tx * TILE_W), Y = Math.round(oy + ty * TILE_H);
       ctx.drawImage(set[vr], X, Y);
       this.animTile(st, vr, X, Y, tx, ty, t);
+      }
     }
     ctx.imageSmoothingEnabled = sm;
     // Schwebeteilchen über den sichtbaren Teil (fest je Index, wandern mit der Zeit)
