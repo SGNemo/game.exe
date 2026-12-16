@@ -268,8 +268,9 @@ export function loadLocal(): GameState | null {
   }
 }
 
-export function saveLocal(s: GameState): void {
-  s.lastSave = Date.now();
+/** Speichert; `at` = ab wann die Abwesenheit zählt (Standard jetzt; bei verstecktem Tab der Moment des Weggehens). */
+export function saveLocal(s: GameState, at = Date.now()): void {
+  s.lastSave = at;
   try {
     localStorage.setItem(SAVE_KEY, serialize(s));
   } catch {
