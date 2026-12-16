@@ -59,6 +59,7 @@ import { EXP_START_WOOD } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
+import { goldArrow, hoverFrame } from './marks';
 import { Surface } from './surface';
 import { Ambience, h3 } from './ambience';
 import { Monsters } from './monsters';
@@ -2492,6 +2493,17 @@ export class Game {
     return this.mark(sx, sy);
   }
 
+  /** Runde 15: Ort unter der Maus (Gebäude, Haus, Statue oder das Nagelbrett) für den Hover-Umriss. */
+  hover: EnvProp | 'board' | null = null;
+  /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
+  hoverAt(sx: number, sy: number): boolean {
+    const [x, y] = this.toWorld(sx, sy);
+    let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
+    if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
+    this.hover = h;
+    return !!h;
+  }
+
   /** Alter Markier-Modus-Knopf (Klick markiert ohnehin immer). */
   markMode = false;
   /** Block unter dem Mauszeiger markieren (Linksklick oder Rechtsklick). */
@@ -3959,6 +3971,7 @@ export class Game {
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
     }
     this.village.renderLife(ctx, x0, x1);
+    this.village.drawHover(ctx);
     this.surface.renderFront(ctx, x0, x1);
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
@@ -4303,5 +4316,8 @@ export class Game {
     }
     this.art.renderFunnel(ctx, t);
     this.renderDropper(ctx, this.boardTop - 30);
+    // Runde 15: Hover-Umriss und goldener Pfeil auch am Nagelbrett
+    if (this.hover === 'board') hoverFrame(ctx, this.boardLeft - 6, this.boardTop - 34, this.boardRight + 6, this.boardBottom() + 4, t);
+    if ((this.placeHints?.get('board') ?? 0) > 0) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, this.chuteX(), this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
   }
 }
