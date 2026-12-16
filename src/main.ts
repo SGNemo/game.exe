@@ -238,7 +238,7 @@ async function start() {
   const s = loaded ?? newState();
   game = new Game(s);
   // Runde 10: neues Musikstück zum ersten Mal gehört -> kleine Meldung
-  onNewTrack(name => game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
+  onNewTrack(name => isUnlocked(game.s, 'dorf') && game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
   // Runde 13: Sonder-Platten über den Fortschritt (Rekordtiefe, Kernbrüche)
   onNewRecord(name => game.rewards?.toast({ text: `Neue Schallplatte: ${name}`, sub: '♪ jetzt in der Musik-Box', color: '#ff9ad0', life: 5 }));
   const musicProgress = () => setMusicProgress({ depth: Math.max(game.s.totals.maxDepth || 0, game.s.run.maxDepth || 0), kern: game.s.kern.count || 0 });

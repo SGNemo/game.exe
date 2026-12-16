@@ -2,6 +2,7 @@
 // zu Tag und Nacht (sky.ts). Viel Atmosphäre, nur leichte, zeitlich begrenzte Wirkung. Zahlen in data/stories.ts.
 // Dorf beleben: Wind (weht Rauch, Blätter, Regen und Schnee schräg), Sturm mit ziehenden Wolken, Gewitter mit
 // Blitz und Donner, Pfützen nach dem Regen. Was der Wind im Dorf bewegt, zeichnet world/villagefx.ts.
+import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { thunder } from '../ambsound';
 import { LIGHTNING_EVERY, LIGHTNING_ORE_SEC, RAINBOW_CHANCE, STAR_CLICK, STAR_EVERY, STAR_LIFE, STAR_ORE_SEC, WEATHER, WEATHER_FADE, WIND_CALM, nextWeather, type WeatherId } from '../data/stories';
@@ -71,7 +72,7 @@ export class Weather {
     if (rnd() < 0.35) this.windDir = -this.windDir;
     this.boltT = 4 + rnd() * 4;
     if (id !== 'sterne') this.stars = this.stars.filter(s => s.land >= 0);
-    if (quiet) return;
+    if (quiet || !isUnlocked(this.g.s, 'dorf')) return; // Runde 14: im ersten Early keine Wetter-Meldungen (Wirkung bleibt)
     if (d.sub) {
       this.g.rewards.toast({ text: this.look.name ?? d.name, sub: d.sub, color: d.color, life: 3 });
       if (id === 'regenbogen' || id === 'sterne') sfx('relic', 2);
