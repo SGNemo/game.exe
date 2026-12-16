@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOG_ALPHA, FOG_CAP, fogDistance } from '../src/world/fog';
+import { FOG_ALPHA, FOG_CAP, fogDistance, lightReveal } from '../src/world/fog';
 
 // Feld aus Text: '.' offen, '#' Block, 'x' gesperrt (Seitenstollen ohne Brücke)
 function grid(rows: string[]) {
@@ -73,5 +73,24 @@ describe('Fog of War mit Portal', () => {
     const g = { ...grid(['#.###', '#.###', '#####', '#####', '#####', '#####', '###..']), extra: [6 * 5 + 3] };
     const d = fogDistance(g);
     expect(d[6 * 5 + 4]).toBe(0);
+  });
+});
+
+describe('Licht lichtet den Nebel', () => {
+  const rows = ['###.######', '###.######', '###.######', '###.######', '###.######', '##########', '##########'];
+  const g = grid(rows);
+  const d = fogDistance(g);
+
+  it('Licht im Gang macht den Umkreis hell, nach außen weich', () => {
+    const lit = lightReveal(10, 7, d, [3.5, 4.5, 4]);
+    expect(lit[4 * 10 + 3]).toBe(0);
+    expect(lit[4 * 10 + 5]).toBeLessThan(0.2); // 2 Zellen daneben: fast klar (ohne Licht Abstand 2 = dunkler)
+    expect(lit[4 * 10 + 6]).toBeGreaterThan(lit[4 * 10 + 5]); // weicher Rand
+    expect(lit[4 * 10 + 8]).toBe(1); // außerhalb des Radius kein Licht
+  });
+
+  it('Lampe in einer unentdeckten Höhle verrät nichts', () => {
+    const lit = lightReveal(10, 7, d, [8.5, 6.5, 4]);
+    expect(Math.min(...lit)).toBe(1);
   });
 });
