@@ -20,7 +20,7 @@
     "productName": "Krümelbruch",
     "artifactName": "Kruemelbruch-${version}-${arch}.${ext}",
     "directories": { "output": "release" },
-    "files": ["main.cjs", "app/**/*", "package.json"],
+    "files": ["main.cjs", "preload.cjs", "app/**/*", "package.json"],
     "win": {
       "target": [
         { "target": "portable", "arch": ["x64"] },
