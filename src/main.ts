@@ -8,6 +8,7 @@ import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
 import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
 import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
+import './ui/milestones.css'; // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
@@ -351,6 +352,7 @@ async function start() {
   $('sidebtn').addEventListener('click', toggleSide);
   // Runde 12: Klick auf Gebäude, Statue, Haus oder Nagelbrett öffnet dessen Upgrades in der Leiste
   game.placeHints = panel.hints;
+  game.placeGlanz = panel.glanz;
   game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
     if (kind === 'jukebox') { openJukebox(); return; }

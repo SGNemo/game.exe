@@ -6,7 +6,9 @@ import { coinSplit, oreTxt } from '../coins';
 import { nextTierLevel, roman, shopLevel, tierIndex } from '../data/shop';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { sfx } from '../sfx';
-import { bump, sparks, spent, tag } from './juice';
+import { bump, fireworks, sparks, spent, tag } from './juice';
+import { isCrown, milestones, msCrossed, msLook, msNext, msProgress, msRank, placeGlanz } from '../data/upmilestones';
+import { msIcon } from './msicon';
 import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
 import { effectStep } from './modal';
@@ -84,6 +86,32 @@ const PREF_KEY = 'kb-upgrade-ui';
 const SEEN_KEY = 'kb-shop-seen';
 /** So lange (Sekunden) steht „NEU“ sichtbar in der offenen Leiste, dann gilt es als gesehen. */
 const FRESH_SECONDS = 6;
+const stripTags = (t: string) => t.replace(/<[^>]*>/g, '');
+
+/**
+ * Runde 15: Kauf zeigt die Wirkung als kleine aufsteigende Zahl über der Zeile: nur der Teil, der sich ändert
+ * („+35“, „×1,52“), grün. Rein optisch.
+ */
+function deltaTag(el: HTMLElement, a: string, b: string) {
+  if (!el.offsetParent) return;
+  const nums = (t: string) => stripTags(t).match(/[×+\-−]?\d[\d.,]*(?:\s?%|[KMBTQ]\b|\s?s\b|\s?m\b)?/g) ?? [];
+  const na = nums(a), nb = nums(b);
+  let t = '';
+  for (let i = 0; i < nb.length; i++) if (na[i] !== nb[i]) { t = nb[i].trim(); break; }
+  if (!t) t = stripTags(b).split('·')[0].trim();
+  if (t.length > 22) t = t.slice(0, 21) + '…';
+  const r = el.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'jdelta';
+  d.textContent = t;
+  d.style.left = `${r.left + r.width * 0.62}px`;
+  d.style.top = `${r.top - 4}px`;
+  document.body.appendChild(d);
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { window.setTimeout(() => d.remove(), 1200); return; }
+  d.animate([{ transform: 'translate(-50%,0) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,-10px) scale(1.1)', opacity: 1, offset: 0.18 },
+    { transform: 'translate(-50%,-34px) scale(1)', opacity: 0 }], { duration: 1500, easing: 'ease-out' }).onfinish = () => d.remove();
+}
+
 function loadSeen(): Record<string, number> | null {
   try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; }
 }
@@ -95,7 +123,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { ms?: HTMLElement; mbar?: HTMLElement; lastLvl?: number; msKey?: string; mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -123,6 +151,11 @@ export class UpgradePanel {
   private chips = new Map<string, HTMLButtonElement>();
   /** Runde 12: kaufbare Upgrades je Ort in der Welt (Gebäude-Art, 'statue', 'homes', 'board'): Pfeil darüber */
   readonly hints = new Map<string, number>();
+  /** Runde 15: Glanz je Ort in der Welt (0..5 Sterne), aus den Meilensteinen seiner Upgrades. */
+  readonly glanz = new Map<string, number>();
+  /** Runde 15: Meilensteine, die gleich als eine Meldung gesammelt kommen. */
+  private msQueue: { def: UpgradeDef; lvl: number }[] = [];
+  private msTimer = 0;
 
   constructor(private game: Game) {
     const bm = document.getElementById('buymode')!;
@@ -192,6 +225,12 @@ export class UpgradePanel {
   }
   private where(d: UpgradeDef): Place { return placeOf(d, k => this.built(k)); }
   private placeOf(d: UpgradeDef): Place { return this.places.get(d.id) ?? this.where(d); }
+  /** Runde 12/15: zu welchem Ort in der Welt ein Upgrade gehört (Statue, Gebäude, Häuser, Brett) oder ''. */
+  private worldKey(d: UpgradeDef): string {
+    const p = this.placeOf(d);
+    const bk = p.cat.startsWith('b:') ? p.cat.slice(2) : '';
+    return bk ? (this.built(bk) ? bk : 'plot') : p.tab === 'krumel' ? 'statue' : p.tab === 'homes' ? 'homes' : p.tab === 'board' ? 'board' : p.tab === 'village' ? 'plot' : '';
+  }
   private bldName(kind: string): string {
     const def = UPGRADES.find(u => u.id === kind);
     const lv = this.game.s.upgrades[kind] || 0;
@@ -450,6 +489,14 @@ export class UpgradePanel {
     const ef = document.createElement('span');
     ef.className = 'ef';
     el.append(nm, ct, ef);
+    // Runde 15: Meilenstein-Stern hinter der Stufe und dünner Balken bis zum nächsten Meilenstein (unten an der Zeile)
+    const ms = document.createElement('span');
+    ms.className = 'ms';
+    nm.insertBefore(ms, lv.nextSibling);
+    const mbar = document.createElement('i');
+    mbar.className = 'mbar';
+    mbar.appendChild(document.createElement('b'));
+    el.appendChild(mbar);
     // Runde 12b: Baumaterial (nur beim Bauen eines Gebäudes)
     const mc = document.createElement('span');
     mc.className = 'mc';
@@ -466,7 +513,7 @@ export class UpgradePanel {
     if (!initial && !this.shown.has(def.id)) el.classList.add('new');
     this.shown.add(def.id);
     el.addEventListener('click', () => this.buy(def));
-    const row: Row = { def, el, lv, ef, ct, mc };
+    const row: Row = { def, el, lv, ef, ct, mc, ms, mbar };
     // Runde 7: „NEU“ / „NEU II“ mit Glanz, bis man mit der Maus drüber war oder kauft
     if (this.isFresh(def)) {
       const t = this.tierOf(def);
@@ -522,6 +569,8 @@ export class UpgradePanel {
     // Runde 12b: Gebäude bauen braucht Material aus dem Untergrund
     if (!hasMats(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), 'Material fehlt', '#ff8a8a'); if (row) bump(row.el, 'denied'); sfx('deny'); return; }
     payMats(s, def.id);
+    const before = new Set(this.visibleDefs().map(d => d.id));
+    const efBefore = lvl > 0 ? def.effect(lvl) : '';
     s.ore -= cost;
     s.upgrades[def.id] = lvl + n;
     this.game.refreshStats();
@@ -536,9 +585,101 @@ export class UpgradePanel {
       // Runde 12: Zeile leuchtet einmal weich auf, Erz-Zähler zeigt, dass etwas abgezogen wurde
       bump(row.el, full ? 'boughtmax' : 'bought');
       sfx(full ? 'buymax' : 'buy');
+      // Runde 15: Vorher/Nachher steigt als kleine Zahl aus der Zeile auf („+34 → +35 Krümel“)
+      if (!def.autoOf) deltaTag(row.el, efBefore, def.effect(lvl + n));
+    }
+    // Runde 15: Meilenstein (Stern/Krone) gleich hier feiern, nicht erst beim nächsten update()
+    this.msCheck(def, lvl, lvl + n, row);
+    if (row) row.lastLvl = lvl + n;
+    // Runde 15: Gebäude neu gebaut: Konfetti am Gebäude im Dorf und Meldung
+    if (lvl === 0 && FUNCTION_BUILDINGS.includes(def.id)) {
+      this.game.village.placeParty(def.id, '#ffd166', true);
+      this.game.rewards.toast({ text: `${def.name} gebaut!`, sub: 'Steht jetzt im Dorf · Klick drauf für seine Upgrades', color: '#ffd166', icon: 'feat' });
     }
     spent(cost);
     this.update();
+    // Runde 15: hat der Kauf etwas Neues freigeschaltet? Dann sagen, was, und die neuen Zeilen kurz aufleuchten lassen
+    const fresh = this.visibleDefs().filter(d => !before.has(d.id));
+    if (fresh.length) {
+      const names = fresh.map(d => d.name);
+      this.game.rewards.toast({ text: fresh.length > 1 ? `${fresh.length} neue Upgrades` : 'Neues Upgrade', sub: names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : ''), color: '#8fd3ff', icon: 'feat' });
+      if (row) tag(row.el.querySelector('.nm'), fresh.length > 1 ? `+${fresh.length} neu!` : '+1 neu!', '#8fd3ff');
+      sfx('unlock');
+      window.setTimeout(() => {
+        for (const d of fresh) {
+          const r = this.rows.find(q => q.def.id === d.id);
+          if (r && r.el.offsetParent) { bump(r.el, 'unlockpop'); sparks(r.el, 14, ['#8fd3ff', '#d8f4ff', '#ffffff']); }
+        }
+      }, 120);
+    }
+  }
+
+  /** Runde 15: Stern/Krone und Fortschrittsbalken einer Zeile; merkt Stufen-Sprünge (auch durch Automatik). */
+  private msShow(r: Row, lvl: number) {
+    const max = r.def.max;
+    if (r.lastLvl !== undefined && lvl > r.lastLvl) this.msCheck(r.def, r.lastLvl, lvl, r);
+    r.lastLvl = lvl;
+    if (r.def.autoOf || r.def.group === 'Automatik') { if (r.mbar) r.mbar.hidden = true; return; }
+    const rank = msRank(lvl, max);
+    const crown = isCrown(rank, max);
+    const key = rank ? `${rank}${crown ? 'c' : ''}` : '';
+    if (r.ms && r.msKey !== key) {
+      r.msKey = key;
+      r.ms.textContent = '';
+      if (rank) {
+        const look = msLook(rank, max);
+        r.ms.appendChild(msIcon(crown ? 'crown' : 'star', look.color));
+        // bei unbegrenzten Upgrades zählt die Zahl die Sterne mit (ab dem zweiten)
+        if (!crown && rank > 1 && !Number.isFinite(max ?? Infinity)) { const b = document.createElement('b'); b.textContent = String(rank); b.style.color = look.color; r.ms.appendChild(b); }
+        r.ms.title = crown ? 'Krone: Höchststufe erreicht' : `${look.name}-Stern: Meilenstein Lv ${milestones(max)[rank - 1]} erreicht`;
+      } else r.ms.title = '';
+    }
+    if (r.mbar) {
+      const nx = msNext(lvl, max);
+      r.mbar.hidden = !nx || lvl === 0;
+      if (nx && lvl > 0) {
+        const w = Math.round(msProgress(lvl, max) * 100) + '%';
+        const fill = r.mbar.firstChild as HTMLElement;
+        if (fill.style.width !== w) fill.style.width = w;
+        const c = msLook(rank + 1, max).color;
+        if (fill.style.background !== c) fill.style.background = c;
+        const t = `Nächster Meilenstein: Lv ${nx.to} (${msLook(rank + 1, max).name}${isCrown(rank + 1, max) ? '' : '-Stern'})`;
+        if (r.mbar.title !== t) r.mbar.title = t;
+      }
+    }
+  }
+
+  /** Runde 15: Meilenstein erreicht? Funken und Schriftzug an der Zeile, Konfetti am Ort im Dorf, eine gesammelte Meldung. */
+  private msCheck(def: UpgradeDef, before: number, after: number, row?: Row) {
+    if (def.autoOf || def.group === 'Automatik') return;
+    const hit = msCrossed(before, after, def.max);
+    if (!hit.length) return;
+    const rank = msRank(after, def.max), crown = isCrown(rank, def.max), look = msLook(rank, def.max);
+    if (row && row.el.offsetParent) {
+      sparks(row.el, crown ? 30 : 22, [look.color, look.glow, '#ffffff']);
+      bump(row.el, 'msup');
+      if (!crown) tag(row.ms ?? row.lv, `★ Lv ${hit[hit.length - 1]}!`, look.color);
+    }
+    const key = this.worldKey(def);
+    if (key && key !== 'plot') this.game.village.placeParty(key, look.color, crown || rank >= 3);
+    if (crown || rank >= 3) fireworks(this.game, crown ? 3 : 2);
+    sfx('milestone', crown ? 1.33 : 1 + Math.min(4, rank - 1) * 0.06);
+    this.msQueue.push({ def, lvl: hit[hit.length - 1] });
+    if (!this.msTimer) this.msTimer = window.setTimeout(() => this.msFlush(), 700);
+  }
+
+  private msFlush() {
+    this.msTimer = 0;
+    const q = this.msQueue.splice(0);
+    if (!q.length) return;
+    if (q.length === 1) {
+      const { def, lvl } = q[0];
+      const rank = msRank(lvl, def.max), look = msLook(rank, def.max), crown = isCrown(rank, def.max);
+      this.game.rewards.toast({ text: crown ? `${def.name}: Krone!` : `${def.name}: ${look.name}-Stern`, sub: `Meilenstein Lv ${lvl} · ${stripTags(def.effect(lvl))}`, color: look.color, icon: 'feat' });
+    } else {
+      const names = [...new Set(q.map(e => e.def.name))];
+      this.game.rewards.toast({ text: `${q.length} Meilensteine`, sub: names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : ''), color: '#ffd166', icon: 'feat' });
+    }
   }
 
   update(check = true) {
@@ -562,11 +703,21 @@ export class UpgradePanel {
     this.hints.clear();
     for (const d of vis) {
       if (!this.affordable(d)) continue;
-      const p = this.placeOf(d);
-      const bk = p.cat.startsWith('b:') ? p.cat.slice(2) : '';
-      const key = bk ? (this.built(bk) ? bk : 'plot') : p.tab === 'krumel' ? 'statue' : p.tab === 'homes' ? 'homes' : p.tab === 'board' ? 'board' : p.tab === 'village' ? 'plot' : '';
+      const key = this.worldKey(d);
       if (key) this.hints.set(key, (this.hints.get(key) ?? 0) + 1);
     }
+    // Runde 15: Glanz je Ort (Sterne am Gebäude in der Welt): gekaufte Meilensteine aller Upgrades dort
+    const byKey = new Map<string, { lvl: number; max: number | undefined }[]>();
+    for (const d of vis) {
+      if (d.group === 'Automatik' || d.group === 'Automatik-Ausbau') continue;
+      const key = this.worldKey(d);
+      if (!key || key === 'plot') continue;
+      let l = byKey.get(key);
+      if (!l) byKey.set(key, l = []);
+      l.push({ lvl: s.upgrades[d.id] || 0, max: d.max });
+    }
+    this.glanz.clear();
+    for (const [k, l] of byKey) { const g = placeGlanz(l); if (g) this.glanz.set(k, g); }
     const perCat = new Map<string, number>();
     for (const d of vis) if (this.affordable(d)) { const c = this.placeOf(d).cat; perCat.set(c, (perCat.get(c) ?? 0) + 1); }
     for (const [k, b] of this.chips) {
@@ -612,6 +763,7 @@ export class UpgradePanel {
       const tier = tierIndex(s, r.def.id);
       const lvT = (tier > 1 ? ` ${roman(tier)}` : '') + (lvl ? ` Lv ${lvl}${Number.isFinite(max) ? '/' + max : ''}` : '');
       if (r.lv.textContent !== lvT) r.lv.textContent = lvT;
+      this.msShow(r, lvl);
       // Runde 14: Vorher/Nachher nur an den Stellen, die sich ändern („+34 → +35 Krümel im Schwarm“)
       const efT = lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
       if (r.ef.dataset.t !== efT) { r.ef.dataset.t = efT; r.ef.innerHTML = efT; }

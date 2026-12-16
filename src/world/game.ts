@@ -382,6 +382,8 @@ export class Game {
   onBrowse?: (p: EnvProp) => void;
   /** Runde 12: kaufbare Upgrades je Ort (von der Upgrade-Leiste), für den goldenen Pfeil über Gebäuden. */
   placeHints?: Map<string, number>;
+  /** Runde 15: Glanz-Sterne je Ort (0..5) aus den Upgrade-Meilensteinen (ui/upgrades.ts). Nur Optik. */
+  placeGlanz?: Map<string, number>;
 
   constructor(public s: GameState) {
     this.st = computeStats(s);
