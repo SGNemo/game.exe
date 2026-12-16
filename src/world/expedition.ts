@@ -574,16 +574,23 @@ export class Expedition {
   /** Runde 22: neue Schlucht-/Areal-Optik an (Vergleich mit altem Aussehen: ?schlucht=0) */
   artOn = typeof location === 'undefined' || !/[?&]schlucht=0/.test(location.search);
 
+  /** Runde 22c: Felskante der Schlucht zu offenen Höhlen nur als schmaler Rand (Vergleich: false) */
+  edgeOpen = true;
   /** Runde 22: gemalte Schlucht je Seite, neu nur wenn sich Feld oder Verlauf ändert. */
   private chasmArt: [{ key: string; c: HTMLCanvasElement; x0: number } | null, { key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
   private chasmCanvas(k: 0 | 1) {
     const f = this.g.field;
     if (typeof document === 'undefined') return null;
-    let key = `${f.seed}|${f.rows}|${f.cols}|`;
-    for (let y = 0; y < f.rows; y++) key += f.chasmX(k, y) + ',';
+    let key = `${f.seed}|${f.rows}|${f.cols}|${this.edgeOpen}|`;
+    // offene Nachbarzellen (Höhle neben der Schlucht) ändern die Felskante: Bitmuster je Reihe im Schlüssel
+    const open = (x: number, y: number) => this.edgeOpen && x >= 0 && x < f.cols && y >= 0 && y < f.rows && f.isOpen(f.at(x, y));
+    for (let y = 0; y < f.rows; y++) {
+      const cx = f.chasmX(k, y);
+      key += cx + (open(cx - 1, y) ? 'a' : '') + (open(cx + 2, y) ? 'b' : '') + ',';
+    }
     const old = this.chasmArt[k];
     if (old && old.key === key) return old;
-    const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977);
+    const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open);
     const c = document.createElement('canvas');
     c.width = art.w; c.height = art.h;
     c.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
