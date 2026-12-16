@@ -347,6 +347,8 @@ export class Game {
   private listeners: ((e: GameEvent, info?: string) => void)[] = [];
   /** Runde 12: Klick auf einen Ort in der Welt (Gebäude, Statue, Haus, 'board') -> Upgrade-Leiste öffnet ihn. */
   onPlace?: (kind: string) => void;
+  /** Runde 13: Musik-Box im Dorf öffnen */
+  onJukebox?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
   onBrowse?: (p: EnvProp) => void;
   /** Runde 12: kaufbare Upgrades je Ort (von der Upgrade-Leiste), für den goldenen Pfeil über Gebäuden. */

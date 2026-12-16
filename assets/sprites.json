@@ -132681,6 +132681,33 @@
           "fps": 0
         }
       }
+    },
+    "jukebox": {
+      "file": "sprites/jukebox.png",
+      "frameW": 32,
+      "frameH": 40,
+      "frames": 9,
+      "animations": {
+        "play": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "off": {
+          "frames": [
+            8
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {
