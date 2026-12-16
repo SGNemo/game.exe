@@ -212,6 +212,9 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `${2 + Math.floor(l / 2)} Bienen je Imker, Stich ${x(0.5 + 0.06 * l)}` },
   { id: 'spiegelglanz', name: 'Spiegelglanz', group: 'Spezial-Krümel', baseCost: 5e9, growth: 3.5, max: 6, unlockOre: 0, needCard: 'spiegel',
     effect: l => `Spiegeln alle ${fmt(10 * Math.pow(0.9, l))} s, ${x(1 + 0.1 * l)} so stark` },
+  // Flausch-Krümel
+  { id: 'schneeball', name: 'Schneeballschlacht', group: 'Spezial-Krümel', baseCost: 2e6, growth: 3, max: 6, unlockOre: 0, needCard: 'flausch',
+    effect: l => `${2 + Math.floor(l / 3)} Schneebälle alle ${fmt(7 * Math.pow(0.9, l))} s, jeder trifft mit ${x(3 + 0.5 * l)}` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
     effect: l => `+${l} Reihen Nägel: jede Kugel trifft mehr Nägel, und jeder Nagel steigt mit seinen Treffern im Level (+${pct(PEG_LV_BONUS)} Kugel-Wert je Level und Treffer)` },

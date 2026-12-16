@@ -3,13 +3,14 @@
 //   (Schaden auf den Block und seine Nachbarn); mit etwas Glück keimt nebenan ein neuer Pilz.
 // - Imker-Krümel haben Bienen, die zu Blöcken in der Nähe fliegen und sie anknabbern.
 // - Spiegel-Krümel machen die Fähigkeit einer anderen Art im Schwarm nach.
+// - Flausch-Krümel (flauschiger Schnee-Krümel) werfen Schneebälle im Bogen auf Blöcke in der Nähe.
 // Zahlen in stats.ts (pilz*, bee*, mirror*), alle Upgrades mit Höchststufe.
 // Spiel-Logik läuft auch ohne Grafik (Bot); Zeitgeber nehmen den Rest mit (stimmt auch bei dt = 0,2 s).
 import { FX } from './fx';
 import { BLOCK } from './field';
 import { wsfx } from '../sfx';
 import { KIND_NAME, type Game, type KKind, type Krumel } from './game';
-import { BEE_EVERY, BEE_R, BEE_REACH, BEE_SPEED, BEE_STINGS, MAX_BEES, MAX_SHROOMS, MIRRORABLE, PLANT_N, SHROOM_GENS } from '../data/lifekinds';
+import { BEE_EVERY, BEE_R, BEE_REACH, BEE_SPEED, BEE_STINGS, MAX_BEES, MAX_SHROOMS, MAX_SNOWBALLS, MIRRORABLE, PLANT_N, SHROOM_GENS, SNOW_FLIGHT, SNOW_GAP, SNOW_R, SNOW_SPLASH } from '../data/lifekinds';
 
 const rnd = Math.random;
 /** Pilz-Sorten (nur Optik, fest per Zelle): Fliegenpilz, Steinpilz, Glückspilz (leuchtet golden). */
@@ -20,6 +21,8 @@ const SHROOM_LOOK = [
 ];
 
 export interface Shroom { i: number; t: number; max: number; p: number; sx: number; sy: number; gen: number; look: number }
+/** Schneeball im Flug: wartet `wait` s, fliegt dann in `max` s im Bogen von (x0,y0) zum Block i. */
+export interface Snowball { o: Krumel; x0: number; y0: number; i: number; t: number; max: number; wait: number; p: number; spin: number }
 export interface Bee { o: Krumel; x: number; y: number; i: number; t: number; n: number; ph: number }
 
 const h2 = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -29,12 +32,13 @@ export class LifeKinds {
   bees: Bee[] = [];
   /** zuletzt gespiegelte Art je Spiegel-Krümel (für die Anzeige über dem Kopf) */
   mirrored = new Map<Krumel, { kind: KKind; t: number }>();
+  snowballs: Snowball[] = [];
   /** Zähler für den Bot/Tests: wie oft jede Fähigkeit wirkte */
-  count = { plants: 0, pops: 0, early: 0, sprouts: 0, stings: 0, mirrors: 0 };
+  count = { plants: 0, pops: 0, early: 0, sprouts: 0, stings: 0, mirrors: 0, snowballs: 0 };
 
   constructor(private g: Game) {}
 
-  clear() { this.shrooms = []; for (const b of this.bees) b.i = -1; this.mirrored.clear(); }
+  clear() { this.shrooms = []; for (const b of this.bees) b.i = -1; this.mirrored.clear(); this.snowballs = []; }
 
   // ---------------- Pilz ----------------
   /** Freie Seite eines Blocks (dort wächst der Pilz), oder null. */
@@ -336,9 +340,86 @@ export class LifeKinds {
     for (const [k, m] of this.mirrored) { m.t -= dt; if (m.t <= 0) this.mirrored.delete(k); }
   }
 
+
+  // ---------------- Flausch ----------------
+  /** Flausch-Krümel: wirft eine Salve Schneebälle auf freie Blöcke rund um seinen Block (lieber auf solche, an denen niemand gräbt). */
+  snow(k: Krumel) {
+    const g = this.g, f = g.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), free: number[] = [], busy: number[] = [];
+    for (let dy = -SNOW_R; dy <= SNOW_R; dy++) for (let dx = -SNOW_R; dx <= SNOW_R; dx++) {
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || j === t || !f.isAlive(j) || f.solid[j] || !f.exposed[j] || f.isLocked(j) || g.tooHard(j, k)) continue;
+      (g.claims[j] ? busy : free).push(j);
+    }
+    const cand = free.length ? free : busy.length ? busy : [t];
+    const p = g.power(k) * g.st.snowMult;
+    k.cast = 0.6;
+    for (let n = 0; n < g.st.snowN && this.snowballs.length < MAX_SNOWBALLS; n++) {
+      const i = cand.length > 1 ? cand.splice(Math.floor(rnd() * cand.length), 1)[0] : cand[0];
+      const [cx, cy] = f.center(i);
+      const max = SNOW_FLIGHT * (0.8 + Math.min(1, Math.hypot(cx - k.x, cy - k.y) / 80) * 0.5);
+      this.snowballs.push({ o: k, x0: k.x, y0: k.y - 8, i, t: max, max, wait: n * SNOW_GAP, p, spin: rnd() * 6 });
+    }
+    if (g.headless) return;
+    if (rnd() < 0.25) g.float(k.x, k.y - 16, rnd() < 0.5 ? 'Schneeball!' : 'Flausch!', '#e6f4ff', 6);
+    if (g.onScreen(k.x, k.y)) wsfx('pip', 1.8);
+  }
+  /** Wo der Schneeball gerade ist (Bogen nach oben, Höhe je nach Weite). */
+  private snowPos(b: Snowball): [number, number] {
+    const [tx, ty] = this.g.field.center(b.i);
+    const q = Math.min(1, Math.max(0, 1 - b.t / b.max));
+    const lift = 18 + Math.min(40, Math.abs(tx - b.x0) * 0.35);
+    return [b.x0 + (tx - b.x0) * q, b.y0 + (ty - b.y0) * q - Math.sin(q * Math.PI) * lift];
+  }
+  private updateSnow(dt: number) {
+    const g = this.g, f = g.field;
+    for (const b of this.snowballs) {
+      if (b.wait > 0) { b.wait -= dt; if (b.wait > 0) continue; b.t += b.wait; b.wait = 0; } // Rest mitnehmen
+      else b.t -= dt;
+      b.spin += dt * 10;
+      if (b.t > 0) continue;
+      this.count.snowballs++;
+      if (!f.isAlive(b.i)) continue; // schon weg: Schneeball fliegt ins Leere
+      const [cx, cy] = f.center(b.i);
+      g.hitter = b.o;
+      g.hit(b.i, b.p);
+      for (const j of f.neighbors(b.i)) if (f.isAlive(j) && !g.tooHard(j, b.o)) g.hit(j, b.p * SNOW_SPLASH);
+      g.hitter = null;
+      if (g.headless) continue;
+      g.chips(cx, cy, '#f4f8ff', 4);
+      for (let n = 0; n < 5; n++) g.parts.length < FX.cap && g.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 8, y: cy + (rnd() - 0.5) * 6, vx: (rnd() - 0.5) * 50, vy: -20 - rnd() * 30, life: 0.6, max: 0.6, color: rnd() < 0.6 ? '#ffffff' : '#bcd8f4', size: 1.5, grav: 60 });
+      if (rnd() < 0.12) g.float(cx, cy - 10, 'Platsch!', '#e6f4ff', 6);
+    }
+    this.snowballs = this.snowballs.filter(b => b.wait > 0 || b.t > 0);
+  }
+  /** Schneebälle zeichnen: runde Kugel mit Umriss, Lichtpunkt und kleiner Schnee-Spur. */
+  renderSnow(ctx: CanvasRenderingContext2D) {
+    const g = this.g;
+    for (const b of this.snowballs) {
+      if (b.wait > 0) continue;
+      const [x0, y0] = this.snowPos(b);
+      if (!g.onScreen(x0, y0) || g.fogAt(x0, y0)) continue;
+      const x = Math.round(x0), y = Math.round(y0);
+      ctx.fillStyle = '#2a2240';
+      ctx.fillRect(x - 2, y - 3, 5, 7);
+      ctx.fillRect(x - 3, y - 2, 7, 5);
+      ctx.fillStyle = '#e6eef8';
+      ctx.fillRect(x - 1, y - 2, 3, 5);
+      ctx.fillRect(x - 2, y - 1, 5, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 1, y - 2, 2, 2);
+      ctx.fillStyle = '#a9bcdc';
+      const s = Math.floor(b.spin) % 4; // dreht sich: dunkler Fleck wandert
+      ctx.fillRect(x + (s === 1 ? 1 : s === 2 ? 0 : -1), y + (s === 3 ? 0 : 1), 1, 1);
+      if (rnd() < 0.3) g.parts.length < FX.cap && g.parts.push({ k: 'dot', x: x0, y: y0, vx: (rnd() - 0.5) * 6, vy: 4, life: 0.35, max: 0.35, color: '#eef6ff', size: 1, grav: 0 });
+    }
+  }
+
   update(dt: number) {
     this.updateShrooms(dt);
     this.updateBees(dt);
     if (this.mirrored.size) this.updateMirror(dt);
+    if (this.snowballs.length) this.updateSnow(dt);
   }
 }

@@ -79,6 +79,10 @@ export interface Stats {
   beeMult: number;       // Imker: Schaden je Stich (× Schaden des Imkers)
   mirrorEvery: number;   // Spiegel: Sekunden zwischen gespiegelten Fähigkeiten
   mirrorMult: number;    // Spiegel: Stärke der gespiegelten Fähigkeit
+  flausch: number;       // Flausch-Krümel (flauschiger Schnee-Krümel)
+  snowEvery: number;     // Flausch: Sekunden zwischen zwei Schneeball-Salven
+  snowN: number;         // Flausch: Schneebälle je Salve
+  snowMult: number;      // Flausch: Schaden je Schneeball (× eigener Schaden), Nachbarn ein Teil davon
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -221,8 +225,9 @@ export function computeStats(s: GameState): Stats {
   const pilz = SC(C('pilz'));
   const imker = SC(C('imker'));
   const spiegel = SC(C('spiegel'));
+  const flausch = SC(C('flausch'));
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel;
+    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel + flausch;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
@@ -243,7 +248,7 @@ export function computeStats(s: GameState): Stats {
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
     + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger
-    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel) * drumBoost * frostBoost;
+    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel + 4 * flausch) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -258,7 +263,7 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
-    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel,
+    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel, flausch,
     resoEvery: 6 * Math.pow(0.9, L('klangkristall')),
     resoN: 4 + L('klangkristall'),
     resoMult: 2 + 0.25 * L('klangkristall'),
@@ -280,6 +285,9 @@ export function computeStats(s: GameState): Stats {
     beeMult: 0.5 + 0.06 * L('bienenstock'),
     mirrorEvery: 10 * Math.pow(0.9, L('spiegelglanz')),
     mirrorMult: 1 + 0.1 * L('spiegelglanz'),
+    snowEvery: 7 * Math.pow(0.9, L('schneeball')),
+    snowN: 2 + Math.floor(L('schneeball') / 3),
+    snowMult: 3 + 0.5 * L('schneeball'),
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),
