@@ -197,7 +197,7 @@ export function floorsBuilt(L: (id: string) => number): number {
 
 /** Upgrade „Stockwerk aufsetzen“: jedes Haus wächst in die Höhe, jedes Stockwerk = mehr Betten. */
 export const FLOOR_UPGRADE: UpgradeDef = {
-  id: 'floors', name: 'Stockwerk aufsetzen', group: 'Dorf', baseCost: 150, growth: 1.3, max: MAX_FLOORS * 24, unlockOre: 0, depthStep: 1,
+  id: 'floors', name: 'Stockwerk aufsetzen', group: 'Dorf', baseCost: 300, growth: 1.5, max: MAX_FLOORS * 24, unlockOre: 0, depthStep: 1,
   effect: l => `${l} Stockwerk${l === 1 ? '' : 'e'} im Dorf · +${BEDS_PER_FLOOR * l} Betten (bis ${MAX_FLOORS} pro Haus)`,
 };
 
