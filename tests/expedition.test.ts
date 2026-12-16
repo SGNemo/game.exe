@@ -14,8 +14,8 @@ const chances = (wing = W, caches = 3): SpecialChances => ({
 /** Zellen des Hauptfeldes, die vom Schacht/oben aus ohne Brücke erreichbar sind (über Nicht-Fels). */
 function mainReach(f: Field): Set<number> {
   const seen = new Set<number>(), q: number[] = [];
-  for (let x = 0; x < f.cols; x++) if (f.side(x) === 0 && !f.solid[x]) { seen.add(x); q.push(x); }
-  for (let h = 0; h < q.length; h++) for (const j of f.neighbors(q[h])) if (!seen.has(j) && !f.solid[j] && f.side(f.x(j)) === 0) { seen.add(j); q.push(j); }
+  for (let x = 0; x < f.cols; x++) if (f.side(x, 0) === 0 && !f.solid[x]) { seen.add(x); q.push(x); }
+  for (let h = 0; h < q.length; h++) for (const j of f.neighbors(q[h])) if (!seen.has(j) && !f.solid[j] && f.sideOf(j) === 0) { seen.add(j); q.push(j); }
   return seen;
 }
 
@@ -31,22 +31,22 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
       }
       // Hauptfeld bleibt komplett erreichbar
       const reach = mainReach(f);
-      for (let i = 0; i < f.hp.length; i++) if (f.side(f.x(i)) === 0 && !f.solid[i]) expect(reach.has(i)).toBe(true);
+      for (let i = 0; i < f.hp.length; i++) if (f.sideOf(i) === 0 && !f.solid[i]) expect(reach.has(i)).toBe(true);
       // gezählt wird nur das Hauptfeld
-      const mainAlive = f.hp.filter((h, i) => h > 0 && !f.solid[i] && f.side(f.x(i)) === 0).length;
+      const mainAlive = f.hp.filter((h, i) => h > 0 && !f.solid[i] && f.sideOf(i) === 0).length;
       expect(f.alive).toBe(mainAlive);
       // je Seite ein Schatz
-      expect(f.special.filter((s, i) => s === 'treasure' && f.side(f.x(i)) !== 0).length).toBeGreaterThanOrEqual(1);
+      expect(f.special.filter((s, i) => s === 'treasure' && f.sideOf(i) !== 0).length).toBeGreaterThanOrEqual(1);
     }
   });
 
   it('Brücke öffnet den Stollen und lässt ihn mitzählen', () => {
     const f = new Field(40 + 2 * W, 24, 2, 40, chances());
     const before = f.alive;
-    const wingAlive = f.hp.filter((h, i) => h > 0 && !f.solid[i] && f.side(f.x(i)) === -1).length;
+    const wingAlive = f.hp.filter((h, i) => h > 0 && !f.solid[i] && f.sideOf(i) === -1).length;
     f.openBridge(0, 3);
     expect(f.wing.open[0]).toBe(true);
-    for (const x of [f.wing.wl - 2, f.wing.wl - 1]) {
+    for (const x of [f.chasmX(0, 3), f.chasmX(0, 3) + 1]) {
       const i = f.at(x, 3);
       expect(f.isOpen(i)).toBe(true);
       expect(f.build[i]).toBe(BRIDGE);
@@ -57,7 +57,7 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
   it('Block im verschlossenen Stollen ändert die Ebenen-Zählung nicht', () => {
     const f = new Field(40 + 2 * W, 24, 2, 40, chances(W, 0));
     const before = f.alive;
-    const i = f.hp.findIndex((h, j) => h > 0 && !f.solid[j] && f.side(f.x(j)) === 1 && f.link[j] < 0);
+    const i = f.hp.findIndex((h, j) => h > 0 && !f.solid[j] && f.sideOf(j) === 1 && f.link[j] < 0);
     f.damage(i, Infinity);
     f.kill(i);
     expect(f.alive).toBe(before);
@@ -101,7 +101,7 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
 
   it('Fundstellen liegen im Hauptfeld und in den Stollen', () => {
     const f = new Field(40 + 2 * W, 24, 2, 40, chances(W, 3));
-    const sides = f.wing.caches.map(c => f.side(f.x(c)));
+    const sides = f.wing.caches.map(c => f.sideOf(c));
     expect(sides.filter(s => s === 0).length).toBe(3);
     expect(sides.filter(s => s === -1).length).toBe(2);
     expect(sides.filter(s => s === 1).length).toBe(2);

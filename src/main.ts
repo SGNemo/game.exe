@@ -128,6 +128,8 @@ function settings(refit: () => void, res: AutoRes) {
     <h3>Kino-Modus</h3>
     <p>Ohne Eingabe folgt die Kamera nach einer Weile den Krümeln. Jede Eingabe beendet das.</p>
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
+    <p>Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude): Kamera fährt kurz hin und wieder zurück.</p>
+    <div class="row seg" id="camtour"><button data-v="1" class="${game.tourOn ? 'on' : ''}">Hinfahren</button><button data-v="0" class="${game.tourOn ? '' : 'on'}">Aus</button></div>
     <h3>Spielstand</h3>
     <p>Speichert alle 10 s auf diesem Gerät. Umziehen (Website ↔ Desktop, anderer PC): als Datei oder Code.</p>
     <div class="row"><button id="xfer">Spielstand übertragen</button></div>
@@ -144,6 +146,7 @@ function settings(refit: () => void, res: AutoRes) {
     on(b.dataset.v!);
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
+  seg('camtour', v => { game.tourOn = v === '1'; try { localStorage.setItem('kb-cam-tour', v); } catch { /* egal */ } });
   seg('coins', v => setCoinsEnabled(v === '1'));
   seg('sideleft', v => { setSideLeft(v === '1'); refit(); window.dispatchEvent(new Event('resize')); });
   // Regler wirken sofort (beim Ziehen), gespeichert wird bei jeder Änderung
@@ -260,6 +263,7 @@ async function start() {
   game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
+  try { game.tourOn = localStorage.getItem('kb-cam-tour') !== '0'; } catch { /* egal */ }
   setFxLevel(getFx());
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);

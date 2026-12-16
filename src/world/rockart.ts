@@ -64,7 +64,7 @@ export function matBase(anim: string): string {
 }
 
 export const SEAM_SAME = 'rgba(10,5,22,0.16)';
-const SEAM_DIFF = 'rgba(8,3,18,0.55)', SEAM_HI = 'rgba(255,240,220,0.07)';
+const SEAM_DIFF = 'rgba(8,3,18,0.55)', SEAM_DIFF_SOFT = 'rgba(8,3,18,0.26)', SEAM_HI = 'rgba(255,240,220,0.07)';
 
 /** Fugen-Puffer für ein Bild. */
 export class Seams {
@@ -73,6 +73,8 @@ export class Seams {
   private stamp = new Uint32Array(0);
   private frame = 1;
   private list: number[] = [];
+  /** Runde 17: Mischkanten übernehmen den Übergang, die Fuge zwischen Gesteinsarten wird zarter. */
+  soft = false;
 
   begin(n: number) {
     if (this.mat.length < n) { this.mat = new Int32Array(n); this.stamp = new Uint32Array(n); }
@@ -111,7 +113,7 @@ export class Seams {
           else ctx.rect(X, Y + B - d, B, 1);
           any = true;
         }
-        if (any) { ctx.fillStyle = kind; ctx.fill(); }
+        if (any) { ctx.fillStyle = kind === SEAM_DIFF && this.soft ? SEAM_DIFF_SOFT : kind; ctx.fill(); }
       }
     }
   }

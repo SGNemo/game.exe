@@ -42,6 +42,7 @@ import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
 import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
+import { RockVariety } from './rockvariety';
 import { FieldCache } from './fieldcache';
 import { RectBatch } from './batch';
 import { glow } from './glow';
@@ -665,6 +666,7 @@ export class Game {
     this.idleT = 0;
     this.markActive();
     this.camGoal = null;
+    this.tour = null;
     if (this.follow) { this.follow = null; }
     if (!this.cinema.forced) this.cinema.stop();
   }
@@ -684,6 +686,45 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /**
+   * Runde 17 (Wunsch der Person): Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude …): Kamera fährt
+   * sanft hin, bleibt `hold` Sekunden und fährt dann zurück, wo man vorher war. `rect` wird jedes Bild neu gefragt
+   * (Dorf/Feld bauen sich evtl. erst im nächsten Bild um). Eigene Eingabe (Ziehen, Klick ins Bild) bricht ab; dann
+   * bleibt die Kamera, wo sie ist. Nur Optik.
+   */
+  showOff(rect: () => [number, number, number, number] | null, hold = 3.2) {
+    if (this.headless || this.cinema.forced || !this.tourOn) return;
+    const back = this.tour?.back ?? { x: this.camX, y: this.camY, z: this.userZoom };
+    this.tour = { rect, back, hold, t: 0 };
+    this.cinema.stop();
+    this.follow = null;
+    this.idleT = Math.min(this.idleT, -8);
+  }
+  /** Schalter in den Einstellungen (kb-cam-tour). */
+  tourOn = true;
+  private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
+  /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
+  private rectGoal(r: [number, number, number, number]) {
+    const [x0, y0, x1, y1] = r, pad = 24;
+    const z = Math.min(this.viewW / (x1 - x0 + 2 * pad), this.viewH / (y1 - y0 + 2 * pad)) / this.fitZoom();
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z, ZOOM_MIN, 4) };
+  }
+  private updateTour(dt: number) {
+    const tr = this.tour;
+    if (!tr) return;
+    if (this.cinema.active) { this.tour = null; return; }
+    tr.t += dt;
+    if (tr.t < 1.4) {
+      // hinfahren: Ziel jedes Bild neu (falls sich Feld/Dorf gerade umbauen)
+      const r = tr.rect();
+      if (!r) { this.tour = null; return; }
+      this.camGoal = this.rectGoal(r);
+    } else if (tr.t >= 1.4 + tr.hold) {
+      this.camGoal = { ...tr.back };
+      this.tour = null;
+    }
+    this.idleT = Math.min(this.idleT, -2);
   }
   /** Runde 12b: Kamera gleitet zu einem Punkt (Zoom bleibt, mindestens etwas nah). */
   lookAt(x: number, y: number) {
@@ -801,6 +842,8 @@ export class Game {
   private bfsPrev = new Int32Array(0);
   private bfsDist = new Int32Array(0);
   private bfsQueue = new Int32Array(0);
+  /** Runde 17: wie gut der Weg bis hierher am Boden/an Wänden/über Bauten führt (nur Wahl unter gleich langen Wegen) */
+  private bfsSup = new Int32Array(0);
   private retargetBudget = 0;
   /** Wie viele Krümel gerade an jedem Block arbeiten (für "nicht alle auf einem Haufen"). */
   claims = new Uint8Array(0);
@@ -849,12 +892,13 @@ export class Game {
     this.retargetBudget--;
     if (k.kind === 'geist') { this.ghostTarget(k); return; }
     const W = f.cols, H = f.rows + 1, N = W * H;
-    if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
-    const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
+    if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); this.bfsSup = new Int32Array(N); }
+    const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue, sup = this.bfsSup;
     dist.fill(-1, 0, N);
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
     const solid = f.solid, hp = f.hp;
     const open = (ex: number, ey: number) => { if (ey === 0) return f.isEntry(ex); const i = (ey - 1) * W + ex; return !solid[i] && (hp[i] <= 0 || !f.built(i)); };
+    const supOf = (ex: number, ey: number) => this.supportAt(open, W, H, ex, ey);
     const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
     const fromTop = k.y < -BLOCK / 2;
@@ -869,9 +913,9 @@ export class Game {
     let hopD = -1, hopFrom = -1; // Sprung: ab dieser Weglänge kommen alle Ringe dazu (-2 = schon passiert)
     if (multi) {
       s0 = -2;
-      for (let ex = 0; ex < W; ex++) if (f.isEntry(ex)) { q[qt++] = ex; dist[ex] = 0; prev[ex] = -1; }
+      for (let ex = 0; ex < W; ex++) if (f.isEntry(ex)) { q[qt++] = ex; dist[ex] = 0; prev[ex] = -1; sup[ex] = 1; }
       if (pOn && fromTop) hopD = PORTAL_HOP;
-    } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; }
+    } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; sup[s0] = 0; }
     const rootOf = (e: number) => { while (prev[e] >= 0) e = prev[e]; return e; };
     const kind = k.kind;
     const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + CROWD_WANT + (this.build.follows(k) ? 30 : 0);
@@ -879,7 +923,7 @@ export class Game {
     for (;;) {
       if (hopD >= 0 && (qh >= qt || dist[q[qh]] >= hopD)) {
         // alle Ringe erreichbar, sobald die Breitensuche so weit ist (Reihenfolge bleibt richtig)
-        for (const pi of pc) { const pe = pi + W; if (dist[pe] < 0) { dist[pe] = hopD; prev[pe] = hopFrom; q[qt++] = pe; } }
+        for (const pi of pc) { const pe = pi + W; if (dist[pe] < 0) { dist[pe] = hopD; prev[pe] = hopFrom; sup[pe] = sup[hopFrom] + 1; q[qt++] = pe; } }
         hopD = -2;
       }
       if (!(qh < qt && found < want && qh < 4000)) break;
@@ -890,8 +934,12 @@ export class Game {
         const nx = ex + dx, ny = ey + dy;
         if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
         const ne = ny * W + nx;
-        if (dist[ne] >= 0) continue;
-        if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; q[qt++] = ne; continue; }
+        if (dist[ne] >= 0) {
+          // Runde 17: gleich lange Wege gibt es viele, lieber den am Boden, an der Wand oder über Leitern/Brücken
+          if (dist[ne] === d + 1 && prev[ne] >= 0 && sup[e] > sup[prev[ne]]) { sup[ne] += sup[e] - sup[prev[ne]]; prev[ne] = e; }
+          continue;
+        }
+        if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; sup[ne] = sup[e] + supOf(nx, ny); q[qt++] = ne; continue; }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
         if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
         if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
@@ -944,6 +992,7 @@ export class Game {
     for (let e = bestStand; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
     const path: number[] = [];
     let tpAt = -1;
+    const jx = (rnd() - 0.5) * 4; // ein Versatz je Weg statt Zittern an jedem Wegpunkt
     if (multi && cells.length && cells[cells.length - 1] >= W) {
       // Runde 13: von oben in den Schacht zum Portal-Bogen, dann in den Ring springen
       if (fromTop && k.y < GROUND_Y + 4) path.push((f.shaftX0 + f.shaftX1) / 2 + (rnd() - 0.5) * 6, GROUND_Y - 8);
@@ -970,7 +1019,9 @@ export class Game {
         const qx = s0 % W, qy = (s0 - qx) / W;
         if (Math.abs(qx - ex) + Math.abs(qy - ey) > 1) { path.push(f.left + qx * BLOCK + BLOCK / 2, (qy - 1) * BLOCK + BLOCK / 2); tpAt = 0; }
       }
-      path.push(f.left + ex * BLOCK + BLOCK / 2 + (rnd() - 0.5) * 4, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : 0));
+      // mit Boden darunter: Wegpunkt tiefer, so läuft der Krümel auf dem Boden statt in Zellmitte zu schweben
+      const onFloor = ey > 0 && (ey === H - 1 || !open(ex, ey + 1)) && f.build[(ey - 1) * W + ex] !== LADDER;
+      path.push(f.left + ex * BLOCK + BLOCK / 2 + jx, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : onFloor ? 3 : 0));
     }
     const [cx, cy] = f.center(best);
     path.push(cx + k.tx, cy + k.ty);
@@ -1122,7 +1173,7 @@ export class Game {
           const dx = gx - k.x, dy = gy - k.y;
           const d = Math.hypot(dx, dy);
           const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
-          if (d < 2.5 && k.target >= 0) {
+          if ((d < 2.5 || (!last && d < 6)) && k.target >= 0) { // Runde 17: Ecken weich nehmen statt Zickzack
             if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; break; }
             else { this.portals.next(k); if (k.tpT && k.tpT > 0) break; }
           } else {
@@ -1405,6 +1456,18 @@ export class Game {
   }
 
   /** Weg aus dem Bau durch den Schacht hoch und zum Haus. */
+  /**
+   * Runde 17: Halt einer Weg-Zelle (Reihe 0 = Schacht, darunter das Feld): Leiter/Brücke 3, Boden darunter 2,
+   * Wand daneben 1, frei in der Luft 0. Wählt nur unter gleich langen Wegen, ändert also kein Tempo.
+   */
+  private supportAt(open: (x: number, y: number) => boolean, W: number, H: number, ex: number, ey: number): number {
+    if (ey === 0) return 1;
+    const b = this.field.build[(ey - 1) * W + ex];
+    if (b === LADDER || b === BRIDGE) return 3;
+    if (ey === H - 1 || !open(ex, ey + 1)) return 2;
+    return ex === 0 || ex === W - 1 || !open(ex - 1, ey) || !open(ex + 1, ey) ? 1 : 0;
+  }
+
   pathHome(k: Krumel, hx: number, usePortal = true): number[] {
     const f = this.field, W = f.cols, H = f.rows + 1;
     const out: number[] = [];
@@ -1419,7 +1482,9 @@ export class Game {
       const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1), sy = clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
       let qh = 0, qt = 0, goal = -1;
       const s0 = sy * W + sx;
-      q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
+      if (this.bfsSup.length < N) this.bfsSup = new Int32Array(N);
+      const sup = this.bfsSup;
+      q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; sup[s0] = 0;
       // Runde 13: erster Ring unterwegs (Sprung zum Bogen im Schacht, wenn das kürzer ist)
       const pmark = this.portals.mark, pOn = usePortal && pmark.length === N && this.portals.usable().length > 0;
       let pFirst = -1;
@@ -1432,8 +1497,12 @@ export class Game {
           const nx = ex + dx, ny = ey + dy;
           if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
           const ne = ny * W + nx;
-          if (dist[ne] >= 0 || !open(nx, ny)) continue;
-          dist[ne] = dist[e] + 1; prev[ne] = e; q[qt++] = ne;
+          if (dist[ne] >= 0) {
+            if (dist[ne] === dist[e] + 1 && prev[ne] >= 0 && sup[e] > sup[prev[ne]]) { sup[ne] += sup[e] - sup[prev[ne]]; prev[ne] = e; }
+            continue;
+          }
+          if (!open(nx, ny)) continue;
+          dist[ne] = dist[e] + 1; prev[ne] = e; sup[ne] = sup[e] + this.supportAt(open, W, H, nx, ny); q[qt++] = ne;
         }
       }
       const viaPortal = pFirst >= 0 && dist[pFirst] + PORTAL_HOP < (goal >= 0 ? dist[goal] : Infinity);
@@ -2180,7 +2249,7 @@ export class Game {
     const dmg = this.st.dmg * 30; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
     // der Strahl endet an einer Schlucht (Seitenstollen)
-    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx) === f.side(x0)) hitSet.add(f.anchor(f.at(xx, y0)));
+    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx, y0) === f.side(x0, y0)) hitSet.add(f.anchor(f.at(xx, y0)));
     for (let yy = 0; yy < f.rows; yy++) if (yy !== y0) hitSet.add(f.anchor(f.at(x0, yy)));
     this.lasers.push({ x, y, life: 0.5, w0: f.left, w1: f.left + f.width, h1: f.height });
     this.flash(x, y, '#ff5ad8', 18);
@@ -2937,6 +3006,7 @@ export class Game {
       this.camX += (this.follow.x - this.camX) * Math.min(1, dt * 2.5);
       this.camY += (this.follow.y - this.camY) * Math.min(1, dt * 2.5);
     }
+    this.updateTour(dt);
     if (this.camGoal) {
       const g = this.camGoal, k = Math.min(1, dt * 4);
       this.camX += (g.x - this.camX) * k;
@@ -3500,6 +3570,7 @@ export class Game {
     const seams = this.seams, seamB = seamless('block'), seamZ = seamless('zone_ore'), seamO = seamless('ore_rock');
     let oreA: string | null = null;
     seams.begin(f.cols * f.rows);
+    seams.soft = this.tileSeams.soft = this.rockVariety.on;
     const odist = this.rockShade.get(f, this.shadeVer, t);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
     const selfGlow = (i: number, x: number, y: number, key: string, hh: number, dens: number, size: number) => {
@@ -3518,8 +3589,10 @@ export class Game {
     // hier wird für sie nur noch gezeichnet, was sich bewegt oder leuchtet. Sonderblöcke und wackelnde Blöcke wie bisher.
     const fc = this.fieldCache;
     const useCache = !!this.layers.dark && FIELD_CACHE;
+    this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
+      f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
       const code = (i: number): number => {
         if (!f.isAlive(i)) return f.solid[i] ? -1 : 0;
         const c = 1 | (f.built(i) ? 2 : 0) | (f.solid[i] ? 4 : 0);
@@ -3630,6 +3703,7 @@ export class Game {
         const ra = sheets.ore_rock!.animations[oreA];
         drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+        this.paintRockVariety(ctx, i, bx, by, true, hh);
         const sho = DEPTH_SHADE[odist[i]] ?? 0;
         if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
@@ -3649,6 +3723,7 @@ export class Game {
         drawSprite(ctx, smooth ? seamB : 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
         if (smooth) {
           seams.note(i, anim);
+          this.paintRockVariety(ctx, i, bx, by, false, hh);
           // tief im Fels dunkler, an Gängen hell: der Fels bekommt Masse
           const sh = DEPTH_SHADE[odist[i]] ?? 0;
           if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
@@ -3748,6 +3823,31 @@ export class Game {
    * Bild, Abdunkeln, Schicht-Band, Riss, Kantenlicht, Armut-Schatten – genau wie in renderField, nur ohne Wackeln.
    * Gibt zurück, wie er gemalt wurde (1 Erz im Gestein, 2 Zonen-Erz, 3 Gestein, +8 Gras), 0 = nicht hier (live gezeichnet).
    */
+  /** Runde 17 (nur Optik): Gesteins-Provinzen, Mischkanten, Adern, Einschlüsse über einem Gesteins-Block. */
+  private paintRockVariety(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, ore: boolean, hh: number) {
+    const rv = this.rockVariety;
+    if (!rv.on) return;
+    const f = this.field, cx = f.x(i), cy = f.y(i);
+    rv.paint(ctx, x - BLOCK / 2, y - BLOCK / 2, this.shownRock(i), f.xc(cx), this.globalRow(cy), ore, (dx, dy) => {
+      const j = f.at(cx + dx, cy + dy);
+      return j < 0 || f.edge[j] ? null : this.shownRock(j);
+    }, cx, cy, f.cols, hh);
+  }
+  /** Reihe im ganzen Untergrund (für Muster, die über Ebenen-Grenzen weiterlaufen). */
+  private globalRow(y: number): number {
+    const f = this.field;
+    return Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + y;
+  }
+  /** Gezeigtes Gestein einer Zelle (ab 200 m die Kern-Schicht statt Magma). */
+  private shownRock(i: number): string {
+    const f = this.field, r = f.rock(i);
+    if (r === 'magma' && f.depth0 + f.span >= 200) {
+      const dk = deepRock(f.rowDepth(f.y(i)));
+      if (dk && hasAnim('block', dk)) return dk;
+    }
+    return r;
+  }
+
   private paintCachedCell(ctx: CanvasRenderingContext2D, i: number, seams: Seams, odist: Uint8Array, nCrack: number,
     crackOf: (fr: number, n: number) => number, rimOn: boolean, seamB: string, seamZ: string, seamO: string): number {
     const f = this.field, t = this.time;
@@ -3768,6 +3868,7 @@ export class Game {
       const ra = sheets.ore_rock!.animations[oreA];
       drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
       if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+      this.paintRockVariety(ctx, i, x, y, true, hh);
       const sho = DEPTH_SHADE[odist[i]] ?? 0;
       if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else if (hasAnim('zone_ore', anim)) {
@@ -3782,6 +3883,7 @@ export class Game {
       drawSprite(ctx, smooth ? seamB : 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: (hh & 64) > 0 });
       if (smooth) {
         seams.note(i, anim);
+        this.paintRockVariety(ctx, i, x, y, false, hh);
         const sh = DEPTH_SHADE[odist[i]] ?? 0;
         if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
       }
@@ -3947,7 +4049,7 @@ export class Game {
   /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
   private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
     const f = this.field;
-    const key = `${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${seamless('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
+    const key = `${this.rockVariety.on}|${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${seamless('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
     const cache = dark ? this.cavePatC : this.earthPatC;
     if (cache.key === key && cache.pat) return cache.pat;
     const rows = SHAFT_ROWS + f.rows;
@@ -3984,6 +4086,8 @@ export class Game {
           const tn = bandTint(geoFor(f.seed), col + 60, fr0, f.seed);
           if (tn) { x.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`; x.fillRect(col * BLOCK, r * BLOCK, BLOCK, BLOCK); }
         }
+        // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
+        if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
@@ -4249,6 +4353,8 @@ export class Game {
 
   /** Fackeln am oberen Rand und an den Seiten des Feldes. */
   private seams = new Seams();
+  /** Runde 17: abwechslungsreicher Untergrund (nur Optik). */
+  rockVariety = new RockVariety();
   /** Runde 11: Kanten-Details, Tropfen, Lager in den Gängen (nur Optik) */
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
@@ -4422,6 +4528,6 @@ export class Game {
     this.renderDropper(ctx, this.boardTop - 30);
     // Runde 15: Hover-Umriss und goldener Pfeil auch am Nagelbrett
     if (this.hover === 'board') hoverFrame(ctx, this.boardLeft - 6, this.boardTop - 34, this.boardRight + 6, this.boardBottom() + 4, t);
-    if ((this.placeHints?.get('board') ?? 0) > 0) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, this.chuteX(), this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
+    if ((this.placeHints?.get('board') ?? 0) > 0) { const sc = Math.max(2, Math.min(4, Math.round((this.boardRight - this.boardLeft) / 120))); goldArrow(ctx, 0, this.boardTop - 56 - 3 * sc + Math.sin(t * 2.4) * sc, sc); }
   }
 }

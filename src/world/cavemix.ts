@@ -56,7 +56,7 @@ export function caveMix(wx: number, d: number, wing = false): number {
 }
 
 /** Das Nötige eines Feldes für die Karte (Field passt dazu). */
-export interface MixField { cols: number; rows: number; depth0: number; span: number; side(x: number): number }
+export interface MixField { cols: number; rows: number; depth0: number; span: number; side(x: number, y: number): number }
 
 /** Fertige Karte eines Feldes: je 4×4-Teil die Höhlen-Art. Wird je Feld nur einmal gerechnet. */
 export class CaveMap {
@@ -76,7 +76,7 @@ export class CaveMap {
       const d = f.depth0 + ((sy + 0.5) / SUB) * mPerRow;
       for (let sx = 0; sx < this.w; sx++) {
         const x = Math.floor(sx / SUB);
-        this.data[sy * this.w + sx] = caveMix((sx + 0.5) / SUB - f.cols / 2, d, f.side(x) !== 0);
+        this.data[sy * this.w + sx] = caveMix((sx + 0.5) / SUB - f.cols / 2, d, f.side(x, Math.floor(sy / SUB)) !== 0);
       }
     }
     return this;
