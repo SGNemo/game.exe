@@ -62,6 +62,8 @@ export interface KernState {
   rec?: Partial<Record<string, number>>;
   /** Runde 8: Lauf-Chronik, die letzten Rückblicke */
   hist?: Recap[];
+  /** Runde 17: Areale des letzten Laufs (der nächste Lauf würfelt andere) */
+  lastAreas?: string[];
 }
 export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
@@ -69,6 +71,8 @@ export interface RunState {
   t0?: RunSnap; crew0?: Record<string, number[]>; moments?: Moment[];
   /** Nagel-Level (Plinko): Treffer je Nagel, Schlüssel "Reihe:Spalte". Kernbruch setzt zurück. */
   pegXp?: Record<string, number>;
+  /** Runde 17: Areal-Arten links/rechts hinter den Schluchten in diesem Lauf (data/areale.ts) */
+  areas?: [string, string];
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
