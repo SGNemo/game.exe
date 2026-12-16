@@ -297,7 +297,8 @@ const res = {
   /** gegrabene Meter (alle Läufe zusammen) */
   dug: 0,
 };
-const DEPTHS = [10, 20, 40, 60, 80, 100, 140, 200, 300, 400, 600, 800, 1000];
+// Runde 17: feiner bis 140 m, damit man sieht, wann welche Tiefe kommt (Freischalt-Takt)
+const DEPTHS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90, 100, 110, 120, 130, 140, 200, 300, 400, 600, 800, 1000];
 let lastKernT = 0, stuckOpen = false, lastLayer = -1, lastPh = -1, lastLog = 0;
 const bug = (m: string) => { if (res.bugs.length < 30 && !res.bugs.includes(m)) { res.bugs.push(m); log('!!! BUG: ' + m); } };
 

@@ -5,7 +5,7 @@ import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
-import { BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, DOPPELT_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
 import { COSMOS_DEPTH } from './cosmos';
 
 const depth = (s: GameState) => s.totals.maxDepth || 0;
@@ -20,7 +20,7 @@ const byDepth = (m: number) => (s: GameState) => ({ text: `ab ${m} m · noch ${M
  */
 export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog: number }> = {
   brett: s => ({ text: `nach ${BRETT_BALLS} Kugeln · noch ${Math.max(0, BRETT_BALLS - s.totals.balls)}`, prog: clamp(s.totals.balls / BRETT_BALLS) }),
-  feld: () => ({ text: 'wenn Ebene 1 leer ist', prog: 0.5 }),
+  feld: s => ({ text: `nach ${FELD_LAYERS} Ebenen · noch ${Math.max(0, FELD_LAYERS - s.totals.layers)}`, prog: clamp(s.totals.layers / FELD_LAYERS) }),
   dorf: s => {
     const k = s.upgrades?.more || 0, l = lvlOf(s);
     const miss: string[] = [];
@@ -37,18 +37,18 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   },
   packs: byDepth(PACKS_DEPTH),
   monster: () => ({ text: 'irgendwo da unten regt sich etwas …', prog: 0 }),
-  schaetze: byDepth(15),
+  schaetze: byDepth(SCHAETZE_DEPTH),
   daily: byDepth(DAILY_DEPTH),
   sterne: byDepth(COSMOS_DEPTH),
   chal: s => ({ text: 'nach dem ersten Kernbruch', prog: Math.min(1, (s.run?.maxDepth || 0) / Math.max(1, kernDepth(s))) }),
-  powerups: byDepth(20),
-  shiny: byDepth(25),
+  powerups: byDepth(POWERUPS_DEPTH),
+  shiny: byDepth(SHINY_DEPTH),
   album: s => {
     const z = Object.values(s.zoneOre || {}).reduce((a, b) => a + (b || 0), 0), d = s.totals.maxDepth || 0;
     const miss: string[] = [];
-    if (d < 22) miss.push('22 m');
+    if (d < ALBUM_DEPTH) miss.push(`${ALBUM_DEPTH} m`);
     if (z < 10) miss.push(`10 Brocken Zonen-Erz (hast ${z})`);
-    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 22) / 22 + Math.min(z, 10) / 10) / 2) };
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, ALBUM_DEPTH) / ALBUM_DEPTH + Math.min(z, 10) / 10) / 2) };
   },
   fusion: s => {
     const d = s.totals.maxDepth || 0, p = s.packsOpened;
@@ -62,14 +62,32 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
     const n = Object.keys(s.ach || {}).length;
     return { text: `nach 8 Erfolgen · noch ${Math.max(0, 8 - n)}`, prog: clamp(n / 8) };
   },
-  gamble: byDepth(32),
-  expedition: byDepth(36),
+  gamble: byDepth(GAMBLE_DEPTH),
+  expedition: byDepth(EXPEDITION_DEPTH),
   portal: s => { const c = plannedCells(s); return { text: `wenn das Feld groß ist · ${c} von ${PORTAL_MIN_CELLS} Blöcken`, prog: clamp(c / PORTAL_MIN_CELLS) }; },
-  rubbel: byDepth(38),
+  rubbel: byDepth(RUBBEL_DEPTH),
   offline: s => ({ text: `nach ${OFFLINE_PLAYSEC / 60} min Spielzeit · noch ${Math.max(1, Math.ceil((OFFLINE_PLAYSEC - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / OFFLINE_PLAYSEC) }),
   ultra: byDepth(40),
   lager: s => ({ text: 'wenn das Basislager steht', prog: (s.upgrades?.basislager || 0) > 0 ? 0.7 : clamp((s.totals.maxDepth || 0) / 60) * 0.5 }),
-  doppelt: byDepth(60),
+  doppelt: byDepth(DOPPELT_DEPTH),
+  // Runde 17: Ankündigungen
+  tiefkruemel: byDepth(TIEFKRUEMEL_DEPTH),
+  gluecksrad: s => {
+    const d = s.totals.maxDepth || 0, t = s.upgrades?.tavern || 0;
+    const miss: string[] = [];
+    if (d < 50) miss.push('50 m');
+    if (t < 3) miss.push(`Taverne Stufe 3 (hast ${t})`);
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 50) / 50 + Math.min(t, 3) / 3) / 2) };
+  },
+  wunsch: s => {
+    const d = s.totals.maxDepth || 0, w = s.upgrades?.well || 0;
+    const miss: string[] = [];
+    if (d < 60) miss.push('60 m');
+    if (w < 4) miss.push(`Brunnen Stufe 4 (hast ${w})`);
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 60) / 60 + Math.min(w, 4) / 4) / 2) };
+  },
+  tiergarten: byDepth(ZOO_AT),
+  kernblick: byDepth(KERNBLICK_DEPTH),
   ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
   // Runde 9: Endgame
   meister: s => ({ text: `nach dem 2. Kernbruch · noch ${Math.max(0, 2 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 2) }),

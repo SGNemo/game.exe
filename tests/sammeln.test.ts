@@ -112,15 +112,15 @@ describe('Freischalten Runde 7', () => {
     expect(isUnlocked(s, 'album')).toBe(false);
     expect(isUnlocked(s, 'fusion')).toBe(false);
     expect(isUnlocked(s, 'vitrine')).toBe(false);
-    s.totals.maxDepth = 23; s.zoneOre = { bernstein: 12 };
+    s.totals.maxDepth = 30; s.zoneOre = { bernstein: 12 };
     checkUnlocks(s);
     expect(isUnlocked(s, 'album')).toBe(true);
     expect(isUnlocked(s, 'fusion')).toBe(false);
-    s.totals.maxDepth = 30; s.packsOpened = 20;
+    s.totals.maxDepth = 31; s.packsOpened = 20;
     checkUnlocks(s);
     expect(isUnlocked(s, 'fusion')).toBe(true);
     expect(isUnlocked(s, 'vitrine')).toBe(false);
-    s.totals.maxDepth = 50;
+    s.totals.maxDepth = 52;
     for (let i = 0; i < 8; i++) s.ach['x' + i] = 1;
     checkUnlocks(s);
     expect(isUnlocked(s, 'erfolge')).toBe(true);

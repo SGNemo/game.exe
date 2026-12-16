@@ -878,6 +878,11 @@ body.collapsed #donbox:not(.inline) { left: 50%; --donw: calc(100vw - 680px * va
 /* Start-Tutorial und Erklär-Tipps (ui/tutorial.ts): Blase mit Pixel-Pfeil, sanft leuchtender Rahmen (kein Blinken) */
 #tipbox { position: fixed; z-index: 9; max-width: calc(290px * var(--ui)); padding: calc(8px * var(--ui)) calc(11px * var(--ui)); background: rgba(14,9,30,.96); border: calc(2px * var(--ui)) solid #ffd25a; box-shadow: 0 0 0 2px #000, 0 0 18px rgba(255,210,90,.35); color: var(--ink); font: calc(14px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; line-height: 1.3; pointer-events: auto; }
 #tipbox[hidden], #tipring[hidden] { display: none; }
+/* Runde 17: erste Aufgabe zum Neuen, Kästchen wird zum Haken (sanft, kein Blinken) */
+#tipbox .ttask { margin: calc(5px * var(--ui)) 0 calc(2px * var(--ui)); padding: calc(4px * var(--ui)) calc(6px * var(--ui)); background: rgba(159,227,160,.08); border-left: calc(2px * var(--ui)) solid #9fe3a0; color: #cfeecf; font-size: calc(13px * var(--ui)); display: flex; gap: calc(6px * var(--ui)); align-items: center; transition: background .4s, color .4s; }
+#tipbox .ttask i { flex: none; width: calc(10px * var(--ui)); height: calc(10px * var(--ui)); border: calc(2px * var(--ui)) solid #9fe3a0; box-sizing: border-box; }
+#tipbox .ttask.done { background: rgba(159,227,160,.22); color: #fff; }
+#tipbox .ttask.done i { background: #9fe3a0; box-shadow: 0 0 6px rgba(159,227,160,.6); }
 #tipbox b { font: calc(13px * var(--ui)) Silkscreen, monospace; color: #ffd25a; }
 #tipbox.tip-huerde { border-color: #ffb36a; }
 #tipbox.tip-huerde b { color: #ffb36a; }

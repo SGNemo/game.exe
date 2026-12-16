@@ -43,7 +43,7 @@ export const MONSTERS: MonsterType[] = [
 export const MONSTER_BY_ID: Record<string, MonsterType> = Object.fromEntries(MONSTERS.map(m => [m.id, m]));
 
 /** Ab dieser Tiefe (m) wachen Monster auf; davor bleibt das Early Game ungestört. */
-export const MONSTER_DEPTH = 8;
+export const MONSTER_DEPTH = 14; // Runde 17 „Takt“: vorher 8 m (kam mit Packs, Feld, Brett und Schätzen in den ersten 7 Minuten)
 
 /** Arten, die in dieser Tiefe vorkommen. */
 export function monstersAt(depth: number): MonsterType[] {
