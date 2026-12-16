@@ -48,7 +48,7 @@ export class BoardArt {
   private gearT = 0;
   private gearLast = 0;
 
-  /** Rand-Schatten und warmer Schein unter dem Trichter, in 4-px-Stufen (Pixel-Look, kein glatter Verlauf). */
+  /** Rand-Schatten der Rückwand, in 4-px-Stufen (Pixel-Look, kein glatter Verlauf). */
   private vignette(w: number, h: number): HTMLCanvasElement {
     const key = w + 'x' + h;
     if (this.vig && this.vigKey === key) return this.vig;
@@ -64,13 +64,6 @@ export class BoardArt {
       const dark = d >= 1 ? 0 : Math.round((1 - d) * 4) / 4;
       const o = (j * cw + i) * 4;
       img.data[o] = 8; img.data[o + 1] = 4; img.data[o + 2] = 16; img.data[o + 3] = Math.round(dark * 120);
-      // warmer Schein oben in der Mitte (wo die Kugeln einfallen)
-      const u = (i - cw / 2) / (cw * 0.22), v = j / (ch * 0.5);
-      const warm = Math.max(0, 1 - u * u - v * v);
-      if (warm > 0 && dark === 0) {
-        const q = Math.round(warm * 3) / 3;
-        img.data[o] = 255; img.data[o + 1] = 170; img.data[o + 2] = 90; img.data[o + 3] = Math.round(q * 16);
-      }
     }
     x.putImageData(img, 0, 0);
     this.vig = c; this.vigKey = key;
@@ -125,7 +118,7 @@ export class BoardArt {
       ctx.fillStyle = 'rgba(18,11,30,0.84)';
       ctx.fillRect(L - 4, T - 4, R - L + 8, B - T + 8);
     }
-    // Runde 13: Rand-Schatten, warmer Schein unter dem Trichter, Messing-Schiene über den Fächern
+    // Runde 13: Rand-Schatten, Messing-Schiene über den Fächern
     {
       const v = this.vignette(R - L + 8, B - T + 8);
       const sm = ctx.imageSmoothingEnabled;
@@ -278,11 +271,13 @@ export class BoardArt {
   /** Runde 13: weicher Schatten jeder Kugel auf der Rückwand (leicht nach unten rechts versetzt). */
   renderBallShadows(ctx: CanvasRenderingContext2D) {
     const g = this.g;
-    ctx.fillStyle = 'rgba(6,3,12,0.38)';
+    ctx.fillStyle = 'rgba(6,3,12,0.32)';
     for (const b of g.balls) {
       if (!g.inView(b.x, b.y, 16)) continue;
-      const r = b.r * 0.9;
-      ctx.fillRect(Math.round(b.x - r + 1.5), Math.round(b.y - r + 2.5), Math.round(r * 2), Math.round(r * 2));
+      // runde Pixel-Form: Kreuz aus zwei Rechtecken statt eines Quadrats
+      const d = Math.max(2, Math.round(b.r * 1.8)), x = Math.round(b.x - d / 2 + 1.5), y = Math.round(b.y - d / 2 + 2.5);
+      ctx.fillRect(x + 1, y, d - 2, d);
+      ctx.fillRect(x, y + 1, 1, d - 2); ctx.fillRect(x + d - 1, y + 1, 1, d - 2);
     }
   }
 
