@@ -1,0 +1,157 @@
+// Runde 18 (Wunsch der Person, nur Optik): „Fog of War“ im Untergrund.
+// Sichtbar ist, was die Krümel schon aufgedeckt haben (offene Gänge, die von oben erreichbar sind), dazu 1-2 Blöcke
+// dahinter. Weiter weg wird es weich schwarz. Unentdeckte Höhlen bleiben verborgen, bis ein Gang sie anschneidet;
+// Seitenstollen hinter den Schluchten erst ab der Brücke. Keine Wirkung auf das Spiel (Bot/Balancing unverändert).
+
+/** Kleinste Sicht auf das Feld, die der Nebel braucht (rein, damit testbar). */
+export interface FogGrid {
+  cols: number;
+  rows: number;
+  /** offen = begehbar (abgebaut, Höhle, Brücke) */
+  isOpen(i: number): boolean;
+  /** darf der Blick in diese Zelle wandern? (z. B. nicht in Seitenstollen ohne Brücke) */
+  canSee(i: number): boolean;
+  /** weitere bekannte Zellen (z. B. Krümel-Portale: die Höhle dahinter ist erreicht) */
+  extra?: readonly number[];
+}
+
+/** Abstand ab dem es ganz dunkel ist. */
+export const FOG_CAP = 6;
+/** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1-2 = sichtbar, dann weich in Schwarz). */
+export const FOG_ALPHA = [0, 0, 0.12, 0.5, 0.78, 0.92, 0.97];
+
+/**
+ * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
+ * Aufgedeckt = offene Zellen, die über offene Zellen mit der Oberkante des Feldes verbunden sind.
+ * Die Oberkante selbst gilt als bekannt (Reihe 0 hat höchstens Abstand 1).
+ */
+export function fogDistance(g: FogGrid, cap = FOG_CAP): Uint8Array {
+  const { cols, rows } = g, n = cols * rows;
+  const d = new Uint8Array(n).fill(cap);
+  const q: number[] = [];
+  // 1) Flut von oben durch offene Gänge
+  for (let x = 0; x < cols && x < n; x++) if (g.isOpen(x) && g.canSee(x)) { d[x] = 0; q.push(x); }
+  for (const i of g.extra ?? []) if (i >= 0 && i < n && d[i] !== 0 && g.isOpen(i)) { d[i] = 0; q.push(i); }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % cols;
+    for (let k = 0; k < 4; k++) {
+      const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < cols - 1 ? i + 1 : -1) : k === 2 ? i - cols : i + cols;
+      if (j < 0 || j >= n || d[j] === 0 || !g.isOpen(j) || !g.canSee(j)) continue;
+      d[j] = 0; q.push(j);
+    }
+  }
+  // 2) Oberkante ist bekannt
+  for (let x = 0; x < cols && x < n; x++) if (d[x] > 1) { d[x] = 1; q.push(x); }
+  // 3) Abstand nach außen (durch alles, auch Fels und über die Schlucht: man sieht 1-2 Blöcke hinüber)
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], v = d[i] + 1;
+    if (v >= cap) continue;
+    const x = i % cols;
+    for (let k = 0; k < 4; k++) {
+      const j = k === 0 ? (x > 0 ? i - 1 : -1) : k === 1 ? (x < cols - 1 ? i + 1 : -1) : k === 2 ? i - cols : i + cols;
+      if (j < 0 || j >= n || d[j] <= v) continue;
+      d[j] = v; q.push(j);
+    }
+  }
+  return d;
+}
+
+/** Wie schnell sich Nebel lichtet bzw. schließt (Deckkraft je Sekunde). */
+const CLEAR_RATE = 1.1, CLOSE_RATE = 2.5;
+/** Rand neben dem Feld (Spalten), damit das Gestein daneben genauso ausblendet. */
+export const FOG_MARGIN = 6;
+
+/**
+ * Nebel-Ebene: eine kleine Leinwand mit einem Pixel je Zelle (Deckkraft), beim Zeichnen weich hochskaliert.
+ * Neu berechnet nur, wenn sich das Feld ändert; Übergänge laufen sanft (kein Blinken).
+ */
+export class Fog {
+  /** Schalter zum Vergleichen (?nebel=0 hinter der Adresse) */
+  on = typeof location === 'undefined' || !/[?&]nebel=0/.test(location.search);
+  private key = '';
+  private ver = -1;
+  private at = -99;
+  dist: Uint8Array = new Uint8Array(0);
+  private cur = new Float32Array(0);
+  private cv: HTMLCanvasElement | null = null;
+  private img: ImageData | null = null;
+  private dirty = true;
+  private cols = 0;
+  private rows = 0;
+
+  /** Deckkraft (0..1) über Zelle i, wie gerade gezeichnet. */
+  alpha(i: number): number { return this.on ? this.cur[i] ?? 0 : 0; }
+  /** Zelle (fast) ganz im Dunkeln: dann auch kein Leuchten durchscheinen lassen. */
+  hidden(i: number): boolean { return this.on && (this.cur[i] ?? 0) > 0.6; }
+
+  /** Abstände holen (bei Feldwechsel sofort ohne Übergang), höchstens 4x je Sekunde neu. */
+  update(g: FogGrid, key: string, ver: number, time: number, dt: number) {
+    if (!this.on) return;
+    const n = g.cols * g.rows;
+    const fresh = key !== this.key || this.cur.length !== n;
+    if (fresh || (ver !== this.ver && time - this.at > 0.25) || time - this.at > 2) {
+      this.dist = fogDistance(g);
+      this.ver = ver; this.at = time;
+      if (fresh) {
+        this.key = key; this.cols = g.cols; this.rows = g.rows;
+        this.cur = new Float32Array(n);
+        for (let i = 0; i < n; i++) this.cur[i] = FOG_ALPHA[this.dist[i]] ?? 1;
+        this.img = null; this.dirty = true;
+      }
+    }
+    // sanft zum Ziel
+    const d = this.dist, c = this.cur, up = CLOSE_RATE * dt, down = CLEAR_RATE * dt;
+    for (let i = 0; i < n; i++) {
+      const goal = FOG_ALPHA[d[i]] ?? 1, v = c[i];
+      if (v === goal) continue;
+      c[i] = v < goal ? Math.min(goal, v + up) : Math.max(goal, v - down);
+      this.dirty = true;
+    }
+  }
+
+  /** Nebel über das Feld legen (Welt-Koordinaten, Feld beginnt bei left/0). */
+  draw(ctx: CanvasRenderingContext2D, left: number, block: number, viewX0: number, viewX1: number, fieldH: number) {
+    if (!this.on || !this.cols) return;
+    const M = FOG_MARGIN, W = this.cols + M * 2, H = this.rows;
+    if (!this.cv) this.cv = document.createElement('canvas');
+    const cv = this.cv;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; this.img = null; }
+    const x = cv.getContext('2d')!;
+    if (!this.img) { this.img = x.createImageData(W, H); this.dirty = true; }
+    if (this.dirty) {
+      const px = this.img.data, c = this.cur, cols = this.cols;
+      for (let y = 0; y < H; y++) {
+        // Gestein neben dem Feld: nur oben bekannt, wie die Ränder des Feldes
+        const side = Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? 1));
+        for (let xx = 0; xx < W; xx++) {
+          const cx = xx - M;
+          let a: number;
+          if (cx >= 0 && cx < cols) a = Math.round(c[y * cols + cx] * 255);
+          else {
+            // zum Feldrand hin weich an die Randzelle angleichen
+            const edge = c[y * cols + (cx < 0 ? 0 : cols - 1)] * 255, far = side;
+            const k = (cx < 0 ? -cx : cx - cols + 1) / M;
+            a = Math.round(edge + (far - edge) * Math.min(1, k * 1.5));
+          }
+          const o = (y * W + xx) * 4;
+          px[o] = 3; px[o + 1] = 1; px[o + 2] = 8; px[o + 3] = a;
+        }
+      }
+      x.putImageData(this.img, 0, 0);
+      this.dirty = false;
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
+    ctx.drawImage(cv, 0, 0, W, H, left - M * block, 0, W * block, H * block);
+    // weiter draußen: Gestein wie am Außenrand der Nebel-Leinwand (oben bekannt, darunter dunkel)
+    const L = left - M * block, R = left + (this.cols + M) * block;
+    const g = ctx.createLinearGradient(0, 0, 0, Math.min(fieldH, FOG_CAP * block));
+    for (let k = 0; k <= FOG_CAP; k++) g.addColorStop(k / FOG_CAP, `rgba(3,1,8,${FOG_ALPHA[Math.min(FOG_CAP, k + 1)] ?? 1})`);
+    ctx.fillStyle = g;
+    if (viewX0 < L) ctx.fillRect(viewX0, 0, L - viewX0 + 0.5, fieldH);
+    if (viewX1 > R) ctx.fillRect(R - 0.5, 0, viewX1 - R + 0.5, fieldH);
+    ctx.restore();
+  }
+}

@@ -452,10 +452,10 @@ export class Ambience {
     }
     for (const h of g.houses) if (h.used > 0 && vis(h.x, GROUND_Y, 40)) glow(d, h.x - 6, GROUND_Y - 14, 20, WINDOW, (0.12 + 0.28 * night) * (0.9 + 0.1 * Math.sin(t * 2 + h.x)));
     for (const [x, y, r] of g.village.lights()) if (vis(x, GROUND_Y + y, r)) glow(d, x, GROUND_Y + y, r * 0.9, WARM, 0.08 + 0.14 * night);
-    for (const [x, y, r] of this.lights) if (vis(x, y, r)) glow(d, x, y, r * 0.7, WARM, 0.18);
+    for (const [x, y, r] of this.lights) if (vis(x, y, r) && !g.fogAt(x, y)) glow(d, x, y, r * 0.7, WARM, 0.18);
     // Höhlen-Deko, Glühwürmchen, Lava: in ihrer eigenen Farbe
     const cl = g.scenery.colLights, step = lean ? 3 : cl.length > 120 ? 2 : 1;
-    for (let i = 0; i < cl.length; i += step) { const [x, y, c, r] = cl[i]; if (vis(x, y, r * 3)) glow(d, x, y, r * 3, c, 0.14); }
+    for (let i = 0; i < cl.length; i += step) { const [x, y, c, r] = cl[i]; if (vis(x, y, r * 3) && !g.fogAt(x, y)) glow(d, x, y, r * 3, c, 0.14); }
     // Laternen der Krümel unter Tage: kleine warme Kreise
     if (!lean) {
       let n = 0;

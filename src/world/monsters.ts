@@ -976,9 +976,10 @@ export class Monsters {
   // ---------------- Zeichnen im Feld ----------------
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g;
-    for (const n of this.nests) if (g.inView(n.x, n.y, 20)) this.drawNest(ctx, n);
+    // Runde 18: Nester und Monster im Nebel bleiben verborgen, bis ein Gang sie freilegt
+    for (const n of this.nests) if (g.inView(n.x, n.y, 20) && !g.fogAt(n.x, n.y)) this.drawNest(ctx, n);
     for (const tr of this.traps) if (g.inView(tr.x, tr.y, 12)) this.drawTrap(ctx, tr);
-    for (const m of this.list) if (g.inView(m.x, m.y, m.boss ? 40 : 20)) this.drawMonster(ctx, m);
+    for (const m of this.list) if (g.inView(m.x, m.y, m.boss ? 40 : 20) && !g.fogAt(m.x, m.y)) this.drawMonster(ctx, m);
     const item = hasSheet('item_glibber');
     for (const d of this.drops) {
       if (item) { drawSprite(ctx, 'item_glibber', 'glibber', 0, d.x, d.y); continue; }
