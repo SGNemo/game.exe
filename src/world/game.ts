@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
@@ -3272,6 +3273,7 @@ export class Game {
     this.ambience.lights.length = 0;
     this.pets.begin();
     this.renderEnv(ctx);
+    this.boardHall.render(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
@@ -4228,13 +4230,16 @@ export class Game {
       for (let col = 0; col < PW; col++) {
         const fr0 = r - SHAFT_ROWS;
         // Zonen greifen auch hier in weichen Zungen ineinander (gleiches Rauschen wie im Feld)
-        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
+        // Runde 20: Erdreich unter dem Dorf mit welliger Grenze Erde/Lehm statt geradem Streifen
+        const dirtRows = 2 + (Math.sin(col * 1.3) + ((col * 2654435761) >>> 0) / 4294967296 > 0.9 ? 1 : 0) - (((col * 40503) >>> 0) % 7 === 0 ? 1 : 0);
+        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r <= dirtRows ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
         // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
         const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
         if (deep && hasAnim('block', deep)) rock = deep;
         const h = (r * 7919 + col * 104729) >>> 0;
         // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
-        const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');
+        // Runde 20 (Design-Rundgang): kein Ziegel-Raster mehr unter dem Dorf, sondern gewachsene Erde wie im Feld
+        const bed = false;
         const sh1 = rock.startsWith('deep_') ? 'block' : sheet;
         const sh2 = bed ? 'shaft_wall' : sh1, an = bed ? 'bedrock' : sheets[sh1]?.animations[rock] ? rock : 'stone';
         const a = sheets[sh2]?.animations[an];
@@ -4251,6 +4256,24 @@ export class Game {
         // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
         if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
+    // Runde 20: Kiesel und Wurzeln im Erdreich unter dem Dorf (nur Optik, fest aus der Lage)
+    if (!dark) for (let col = 0; col < PW; col++) for (let r = 1; r < SHAFT_ROWS; r++) {
+      const h = ((r * 92821 + col * 68917) >>> 0) % 1000;
+      const bx = col * BLOCK, by = r * BLOCK;
+      if (h < 220) { // Kiesel
+        const px = bx + 2 + (h % 11), py = by + 3 + ((h >> 3) % 10);
+        x.fillStyle = '#5c5070'; x.fillRect(px, py, 3, 2);
+        x.fillStyle = '#7d7094'; x.fillRect(px, py, 2, 1);
+        x.fillStyle = '#2c2238'; x.fillRect(px, py + 2, 3, 1);
+      }
+      if (r <= 2 && h > 700) { // Wurzel, die von oben ins Erdreich wächst
+        const px = bx + 3 + (h % 9);
+        let wx = px, len = 6 + (h % 9);
+        x.fillStyle = '#3e2a1c';
+        for (let k = 0; k < len; k++) { x.fillRect(wx, by + k - (r === 1 ? 2 : 0), 1, 1); if ((h + k * 7) % 5 === 0) wx += (h + k) % 2 ? 1 : -1; }
+        x.fillStyle = '#5a3d28'; x.fillRect(px, by - (r === 1 ? 2 : 0), 1, 2);
+      }
+    }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
     const k = dark && sheet === 'block' ? 0.3 : 0;
@@ -4531,6 +4554,8 @@ export class Game {
   deepDetail = new DeepDetail(this);
   /** Runde 16: ferne Kulisse der tiefsten Höhlen, Kern-Naht, Kernbruch-Moment (nur Optik). */
   deepVista = new DeepVista(this);
+  /** Runde 20: Brett-Halle um das Nagelbrett (nur Optik). */
+  boardHall = new BoardHall(this);
   /** Runde 13: Krümel-Portale im großen Feld */
   portals = new Portals(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
