@@ -2,7 +2,7 @@ import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
 import { toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
-import { jukeboxCount, openJukebox } from './ui/jukebox';
+import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
@@ -240,6 +240,8 @@ async function start() {
   game = new Game(s);
   // Runde 10: neues Musikstück zum ersten Mal gehört -> kleine Meldung
   onNewTrack(name => game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
+  // Runde 14: Wunsch an der Musik-Box kann selten eine Kuriosität bringen
+  onWish(have => game.curios?.onWish(have));
   // Runde 13: Sonder-Platten über den Fortschritt (Rekordtiefe, Kernbrüche)
   onNewRecord(name => game.rewards?.toast({ text: `Neue Schallplatte: ${name}`, sub: '♪ jetzt in der Musik-Box', color: '#ff9ad0', life: 5 }));
   const musicProgress = () => setMusicProgress({ depth: Math.max(game.s.totals.maxDepth || 0, game.s.run.maxDepth || 0), kern: game.s.kern.count || 0 });
