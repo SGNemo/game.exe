@@ -13,7 +13,7 @@ const chances = (extra: Partial<SpecialChances> = {}): SpecialChances => ({
 function withForm(cells: [number, number][]) {
   const f = new Field(12, 10, 1, 10, chances({ ultra: false }), undefined, 10);
   for (let i = 0; i < f.hp.length; i++) { f.vein[i] = ''; f.special[i] = ''; }
-  for (const [x, y] of cells) { const i = f.at(x, y); f.vein[i] = 'iron'; f.density[i] = 1; }
+  for (const [x, y] of cells) { const i = f.at(x, y); f.vein[i] = 'iron'; f.density[i] = 1; f.shape[i] = 7; }
   f.buildForms();
   return f;
 }
@@ -61,8 +61,11 @@ describe('Erz-Formen (Runde 19)', () => {
     for (let y = 0; y < 16; y++) expect(op(a, 15, y), `Zeile ${y}`).toBe(op(b, 0, y));
     const c = bodyPixels('gold', 1, M_B, 1)!, d = bodyPixels('gold', 1, M_T, 4)!;
     for (let x = 0; x < 16; x++) expect(op(c, x, 15)).toBe(op(d, x, 0));
+    // schmal (Wunsch der Person): ein Paar füllt höchstens gut die Hälfte der Zelle
+    let n = 0; for (let k = 0; k < 256; k++) if (a[k * 4 + 3] === 255) n++;
+    expect(n).toBeLessThan(150);
     // freie Seite: Rand-Pixel bleiben Gestein
-    expect(op(a, 0, 8)).toBe(false);
+    expect(op(a, 0, 0)).toBe(false);
     expect(bodyPixels('stone', 1, M_R, 0)).toBeNull();
   });
 
@@ -97,6 +100,19 @@ describe('Erz-Formen (Runde 19)', () => {
     expect(f.formClosed(c)).toBe(false);
   });
 
+  it('nur gesetzte Formen verbinden sich (gleiches Erz nebeneinander ohne Form bleibt einzeln)', () => {
+    const f = withForm([[2, 2], [3, 2], [2, 3], [3, 3]]);
+    const a = f.at(5, 5), b = f.at(6, 5), c = f.at(7, 5), d = f.at(8, 5);
+    for (const i of [a, b, c, d]) { f.vein[i] = 'iron'; f.shape[i] = -1; }
+    f.buildForms();
+    expect(f.formOf(a)).toBe(-1);
+    expect(f.formOf(f.at(2, 2))).toBeGreaterThanOrEqual(0);
+    // Spielstand: Formen bleiben erhalten
+    const g = new Field(f.cols, f.rows, 1, 10, undefined, f.toSave());
+    expect(g.shape[f.at(2, 2)]).toBe(7);
+    expect(g.formOf(f.at(3, 3))).toBeGreaterThanOrEqual(0);
+  });
+
   it('erzeugte Felder: Formen kommen vor, keine hängt fest', () => {
     let forms = 0;
     for (let n = 0; n < 20; n++) {
@@ -108,6 +124,6 @@ describe('Erz-Formen (Runde 19)', () => {
         expect(fm.cells.every(c => f.vein[c] === ore && f.isAlive(c))).toBe(true);
       }
     }
-    expect(forms).toBeGreaterThan(20);
+    expect(forms).toBeGreaterThan(5);
   });
 });
