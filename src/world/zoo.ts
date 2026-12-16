@@ -236,7 +236,7 @@ export class Zoo {
     p.love = 1.2;
     p.hop = 0.6;
     for (let k = 0; k < (happy ? 7 : 2); k++) this.hearts.push({ x: x + (rnd() - 0.5) * 10, y: -10 - rnd() * 4, vy: -16 - rnd() * 14, life: 1.2 + rnd() * 0.6, big: happy && k < 2 });
-    if (!happy) { if (!byKeeper) sfx('tick', 1.4); return; }
+    if (!happy) { if (!byKeeper) sfx('pet', 0.8); return; }
     p.ready = PET_COOLDOWN * (0.8 + rnd() * 0.4);
     this.z.pets++;
     const st = g.st.zoo;
@@ -246,8 +246,8 @@ export class Zoo {
     if (fav && !byKeeper) g.float(x, GROUND_Y - 40, `fühlt sich hier pudelwohl ♪`, '#9af07a', 6);
     g.float(x, GROUND_Y - 22, byKeeper ? `♥ Tierpfleger` : `♥ ${a.name}`, '#ff9ad0', byKeeper ? 6 : 8);
     if (!byKeeper) g.float(x, GROUND_Y - 32, `Erz +${pct(st.petBuff)} · ${fmt(dur)} s`, '#ffd166', 7);
-    sfx('card', byKeeper ? 1.6 : 1.9);
-    if (!byKeeper) sfx('coin', 1.2);
+    if (byKeeper) sfx('card', 1.6);
+    else { sfx('pet', 1.1); sfx('coin', 1.2); }
   }
 
   /** Klick in Welt-Koordinaten: Käfig rütteln oder Tier streicheln. */
@@ -608,7 +608,9 @@ export class Zoo {
       const y = e.y0 + (e.y1 - e.y0) * p - Math.sin(p * Math.PI) * Math.min(60, 20 + Math.abs(e.x1 - e.x0) * 0.2);
       if (!this.g.inView(x, y, 20)) continue;
       glow(ctx, x, y, 12, '255,200,230', 0.35);
-      drawAnimal(ctx, a, x, y + 4, t * 1.5, e.x1 >= e.x0 ? 1 : -1, 0, 1, { moving: true, shiny: e.shiny });
+      const key = 'helper:' + e.id, jy = this.g.pets.lift(key);
+      drawAnimal(ctx, a, x, y + 4 - jy, t * 1.5, e.x1 >= e.x0 ? 1 : -1, this.g.pets.happy(key) ? 1 : 0, 1, { moving: true, shiny: e.shiny });
+      this.g.pets.add({ key, x, y: y + 4, w: 14, h: 14, name: a.name });
       if (rnd() < 0.25) this.g.sparkle(x, y, 1);
     }
     for (const fp of this.foodPops) {
@@ -851,6 +853,7 @@ export class Zoo {
         if (p.den) glow(ctx, x + p.x, -4, 9, '255,200,150', 0.12, 'soft');
         const py = p.perch ? p.perchY || 0 : 0;
         drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true });
+        this.spot(p, a, x, -1 - py);
         const ph = ((t * 0.5 + p.n * 0.37) % 1);
         ctx.globalAlpha = 0.7 * Math.min(1, (1 - ph) * 1.6) * Math.min(1, (p.sleep - 0.5) * 2);
         ctx.fillStyle = '#d8d0ff';
@@ -863,6 +866,7 @@ export class Zoo {
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
       const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
       drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0 });
+      this.spot(p, a, x, -1 - hop);
       if (p.shiny && Math.sin(t * 5 + p.n * 2) > 0.85) this.g.sparkle(this.gardenX() + p.x + (rnd() - 0.5) * 8, GROUND_Y - 6 - rnd() * 8, 1);
       if (p.eat > 0) {
         const kind = FOOD_KINDS[p.n % FOOD_KINDS.length];
@@ -912,6 +916,13 @@ export class Zoo {
     this.g.village.places.zooFront(ctx, x);
   }
 
+  /** Runde 19: Tier im Tiergarten als Streichel-Ziel melden (x = Gartenmitte, y relativ zum Boden). */
+  private spot(p: Pet, a: AnimalDef, x: number, y: number) {
+    const s = (p.baby ? 0.6 : 1) * (a.shape === 'big' ? 1.1 : 1);
+    this.g.pets.add({ key: 'zoo:' + this.pets.indexOf(p), x: x + p.x, y: GROUND_Y + y, w: 14 * s, h: 14 * s, name: a.name,
+      act: () => { if (p.wish) this.fulfil(p); else this.pet(p); } });
+  }
+
   /** Runde 15: Gehege-Deko hinter den Tieren (Kletterbaum, Kuschelhöhle, Spielzeugkiste). */
   private drawDeco(ctx: CanvasRenderingContext2D, x: number, t: number) {
     const st = this.g.st.zoo;
@@ -932,7 +943,7 @@ export class Zoo {
   }
 }
 
-function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, c: string, s = 1) {
+export function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, c: string, s = 1) {
   ctx.fillStyle = c;
   const X = Math.round(x), Y = Math.round(y);
   ctx.fillRect(X - 2 * s, Y - 1 * s, 2 * s, 2 * s);

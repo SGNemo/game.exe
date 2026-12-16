@@ -62,12 +62,14 @@ import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
+import { DigPlans, type DigPlan } from './digplans';
 import { Builder } from './build';
 import { EXP_START_WOOD } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
 import { goldArrow, hoverFrame } from './marks';
+import { WildPets } from './wildpets';
 import { Surface } from './surface';
 import { Ambience, h3 } from './ambience';
 import { Monsters } from './monsters';
@@ -159,6 +161,7 @@ export interface Krumel {
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
+  plan?: DigPlan; // Runde 17: Grab-Vorhaben (Tunnel, Schacht, Treppe, Höhle)
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
   /** Portal-Sprung (Runde 13): Wegpunkt, an dem gesprungen wird, zu welchem Weg das gehört, Restzeit, schon gewechselt */
@@ -339,10 +342,13 @@ export class Game {
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
   zoo: Zoo = new Zoo(this);
+  /** Runde 19: Tiere in der Welt anklicken und streicheln (Ziele melden die Zeichen-Stellen). */
+  pets = new WildPets(this);
   /** Kuriositäten (Easter Eggs, world/curios.ts) */
   curios: Curios = new Curios(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
+  digPlans = new DigPlans(this);
   /** Expedition: Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb */
   expedition: Expedition = new Expedition(this);
   /** Block-Arten: zähe und gesperrte Blöcke, Werkzeug-Fieber, Glücksader (world/blocks.ts) */
@@ -495,10 +501,11 @@ export class Game {
   /** Liegt der Welt-Punkt (x, y) im dichten Nebel? (Feld und Gestein daneben, nur mit Grafik) */
   fogAt(x: number, y: number): boolean {
     const f = this.field;
-    if (!this.fog.on || y < 0 || y >= f.height) return false;
-    const r = Math.floor(y / BLOCK), c = Math.floor((x - f.left) / BLOCK);
-    if (c < 0 || c >= f.cols) return r >= 3; // neben dem Feld: nur ganz oben bekannt
-    return this.fog.hidden(r * f.cols + c);
+    const top = this.fog.topRows;
+    if (!this.fog.on || y < -top * BLOCK || y >= f.height) return false;
+    const r = Math.floor(y / BLOCK) + top, c = Math.floor((x - f.left) / BLOCK);
+    if (c < 0 || c >= f.cols) return r >= 3; // neben dem Feld: nur oben am Dorf bekannt
+    return this.fog.hiddenAt(c, r);
   }
   private fogT = -1;
   /** Spalten eines Feldes: Hauptfeld plus Seitenstollen (bei einem bestehenden Feld dessen Stollen, sonst aus den Upgrades). */
@@ -905,6 +912,7 @@ export class Game {
     if (this.retargetBudget <= 0) return; // nächstes Bild weiter versuchen
     this.retargetBudget--;
     if (k.kind === 'geist') { this.ghostTarget(k); return; }
+    this.digPlans.check(k);
     const W = f.cols, H = f.rows + 1, N = W * H;
     if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); this.bfsSup = new Int32Array(N); }
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue, sup = this.bfsSup;
@@ -985,13 +993,14 @@ export class Game {
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
-        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i, ssx, ssy);
+        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i, ssx, ssy) + this.digPlans.bias(k, i);
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
     if (best < 0) { this.stuck(k); return; }
     k.stuckN = 0;
     k.target = best;
+    this.digPlans.chosen(k, best, bsx, bsy, rnd);
     if (best < this.claims.length && this.claims[best] < 255) this.claims[best]++;
     const bsi = best * 4 + sideOf(bsx, bsy);
     if (bsi < this.sideClaims.length && this.sideClaims[bsi] < 255) this.sideClaims[bsi]++;
@@ -2638,6 +2647,7 @@ export class Game {
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
+    if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
     if (this.curios.click(x, y)) { this.userActed(); return true; }
     if (this.cosmos.click(x, y)) { this.userActed(); return true; }
@@ -2663,7 +2673,11 @@ export class Game {
   /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
-    if (this.village.life.giftHit(x, y)) { this.hover = null; return true; }
+    if (this.village.life.giftHit(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
+    const pet = this.pets.at(x, y);
+    this.pets.hover = pet?.key ?? null;
+    if (pet) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
@@ -3129,6 +3143,7 @@ export class Game {
     this.portals.update(dt);
     this.blocks.update(dt);
     this.zoo.update(dt);
+    this.pets.update(dt);
     this.curios.update(dt);
     this.cosmos.update(dt);
     this.build.update(dt);
@@ -3244,6 +3259,7 @@ export class Game {
     ctx.translate(-this.camX, -this.camY);
 
     this.ambience.lights.length = 0;
+    this.pets.begin();
     this.renderEnv(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
@@ -3481,6 +3497,7 @@ export class Game {
       }
       ctx.globalAlpha = 1;
     }
+    this.pets.render(ctx);
     this.rewards.render(ctx);
     ctx.restore();
     this.renderDark(ctx);
@@ -3643,8 +3660,14 @@ export class Game {
     {
       const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
       this.fogT = t;
-      fog.update({ cols: f.cols, rows: f.rows, isOpen: i => !f.isAlive(i) && !f.solid[i], canSee: i => { const sd = f.sideOf(i); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; }, extra: this.portals.active ? this.portals.cells : undefined },
-        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt);
+      // Gitter ab dem Dorf-Boden: Erdreich-Reihen (Schacht, Seile, Lagerhöhle offen) + Feld
+      const S = SHAFT_ROWS, cols = f.cols, lay = this.expedition.plus.campLayout();
+      const earthOpen = (x: number, r: number) => f.isEntry(x) || (!!lay && r >= S - 2 && f.left + (x + 0.5) * BLOCK > lay.x0 && f.left + (x + 0.5) * BLOCK < lay.x1);
+      fog.update({ cols, rows: f.rows + S,
+        isOpen: j => { const r = Math.floor(j / cols); if (r < S) return earthOpen(j - r * cols, r); const i = j - S * cols; return !f.isAlive(i) && !f.solid[i]; },
+        canSee: j => { if (j < S * cols) return true; const sd = f.sideOf(j - S * cols); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; },
+        extra: this.portals.active ? this.portals.cells.map(c => c + S * cols) : undefined },
+        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
@@ -3854,6 +3877,7 @@ export class Game {
     }
     seams.draw(ctx, f.cols, f.rows, f.left, BLOCK);
     this.build.render(ctx);
+    this.digPlans.render(ctx);
     this.expedition.render(ctx);
     // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)
     const dg = ctx.createLinearGradient(0, 0, 0, f.height);
@@ -3876,7 +3900,7 @@ export class Game {
   /** Runde 18: Fog of War über Feld und Gestein daneben, danach was man trotzdem wissen soll (Tiefen, unerforschte Stollen). */
   private renderFog(ctx: CanvasRenderingContext2D) {
     const f = this.field, v = this.view;
-    if (v.y1 >= 0 && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
+    if (v.y1 >= GROUND_Y && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
