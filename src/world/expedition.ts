@@ -10,17 +10,19 @@ import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
-import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD, CAMP_WOOD, CABLE_WOOD } from '../data/expedition';
+import { GOAL_BY_ID, bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD, CAMP_WOOD, CABLE_WOOD } from '../data/expedition';
 import { RUF } from '../data/expquest';
 import { BUILDINGS, buildUnlocked } from '../data/village';
 import { playerLevel, shopLevel } from '../data/shop';
 import { matCost } from '../data/buildmats';
-import { BLOCK, CHASM, GROUND_Y, type Field } from './field';
+import { BLOCK, CHASM, GROUND_Y, type Field, type SpecialChances } from './field';
+import { AREAL_BY_ID, pickAreale } from '../data/areale';
 import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
 import { outlined } from './label';
+import { SIDE_CAVES } from './scenery';
 
 const rnd = Math.random;
 
@@ -99,7 +101,20 @@ export class Expedition {
     const wing = this.wingFor(st.fieldCols);
     // Fundstellen erst mit der Freischaltung „Expedition“ (vorher wäre es nur Verwirrung)
     const caches = isUnlocked(this.g.s, 'expedition') ? cachesFor(st.fieldCols, st.fieldRows) : 0;
-    return { wing, caches, ...this.plus.chances(wing, ex.wingLoot) };
+    const out: Partial<SpecialChances> = { ...this.plus.chances(wing, ex.wingLoot), wing, caches };
+    // Runde 17: Areale hinter den Schluchten, je Lauf zwei neue Arten
+    if (wing) {
+      const s = this.g.s;
+      if (!s.run.areas) { s.run.areas = pickAreale(rnd, s.kern.lastAreas); s.kern.lastAreas = [...s.run.areas]; }
+      out.areas = s.run.areas;
+      // das Lieblings-Ziel eines Areals kommt öfter (statt eines zufälligen Ziels, Menge gleich)
+      if (out.goal && rnd() < 0.5) {
+        const f = this.g.field as Field | undefined, depth = f ? f.depth0 + f.span : s.run.maxDepth || 0;
+        const pref = s.run.areas.map(id => AREAL_BY_ID[id]?.goal).filter((g): g is string => !!g && !!GOAL_BY_ID[g] && depth >= GOAL_BY_ID[g].minDepth);
+        if (pref.length) out.goal = pref[Math.floor(rnd() * pref.length)];
+      }
+    }
+    return out;
   }
 
   // ---------------- Krümel ----------------
@@ -236,7 +251,10 @@ export class Expedition {
     sfx('win');
     this.plus.addRuf(RUF.bridge, x, y);
     this.plus.note('bridges', undefined, x, y);
-    g.banner = { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
+    const ar = f.arealOf(k === 0 ? -1 : 1);
+    g.banner = ar
+      ? { text: `Areal offen: ${ar.name}`, sub: `${ar.text} · Loot dort ×${fmt(f.wing.loot)}`, life: 4, color: '#ffe08a' }
+      : { text: 'Hängebrücke fertig!', sub: `Neuer Seitenstollen ${k === 0 ? 'links' : 'rechts'} · Loot dort ×${fmt(f.wing.loot)}`, life: 3, color: '#ffe08a' };
     for (const kr of g.krumel) kr.retryT = 0;
     // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
     if (f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
@@ -384,6 +402,7 @@ export class Expedition {
     const x0 = k === 0 ? f.left : f.left + (f.cols - w.wr + 2) * BLOCK;
     const ww = (k === 0 ? w.wl : w.wr) - 2;
     ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    this.renderAreal(ctx, k);
     if (!w.open[k]) {
       // unerforscht: Nebel über dem Stollen
       const building = w.bRow[k] >= 0;
@@ -404,7 +423,8 @@ export class Expedition {
       }
       if (!building) {
         ctx.fillStyle = 'rgba(200,180,240,0.7)';
-        outlined(ctx, 'UNERFORSCHT', x0 + ww * BLOCK / 2, BLOCK * 1.5);
+        const ar = f.arealOf(k === 0 ? -1 : 1);
+        outlined(ctx, ar ? ar.name.toUpperCase() : 'UNERFORSCHT', x0 + ww * BLOCK / 2, BLOCK * 1.5);
         ctx.fillText('?', x0 + ww * BLOCK / 2, BLOCK * 2.5 + Math.sin(t * 2 + k) * 2);
       }
     }
@@ -441,6 +461,47 @@ export class Expedition {
       if (n.zahnrad) {
         ctx.fillStyle = zr >= n.zahnrad ? '#a0e0a0' : '#ff9a8a';
         ctx.fillText(`Zahnrad ${fmt(Math.floor(zr))}/${n.zahnrad}`, bx, by - 6);
+      }
+    }
+  }
+
+  /**
+   * Runde 17: Areal sichtbar machen (nur Optik): leichter Farbschleier in der Farbe der Areal-Art und eine
+   * deutliche Felskante an der festen Linie oben/unten und an der Außenwand (unzerstörbar).
+   */
+  private renderAreal(ctx: CanvasRenderingContext2D, k: 0 | 1) {
+    const f = this.g.field, v = this.g.view, ar = f.arealOf(k === 0 ? -1 : 1);
+    if (!ar) return;
+    const cave = SIDE_CAVES.find(c => c.id === ar.cave);
+    const tint = cave?.tint ?? '200,200,255';
+    const r0 = Math.max(0, Math.floor(v.y0 / BLOCK) - 1), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK) + 1);
+    const sd = k === 0 ? -1 : 1;
+    const inA = (x: number, y: number) => x >= 0 && x < f.cols && y >= 0 && y < f.rows && f.side(x, y) === sd;
+    const fixed = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && f.solid[i] && !f.isChasm(i) && inA(x, y); };
+    ctx.fillStyle = `rgba(${tint},0.10)`;
+    for (let y = r0; y <= r1; y++) {
+      const [a, b] = k === 0 ? [0, f.chasmX(0, y)] : [f.chasmX(1, y) + CHASM, f.cols];
+      ctx.fillRect(f.left + a * BLOCK, y * BLOCK, (b - a) * BLOCK, BLOCK);
+    }
+    // feste Felskante: dunkler Rand mit heller Oberkante auf der Seite zum Areal hin
+    for (let y = r0; y <= r1; y++) for (let x = 0; x < f.cols; x++) {
+      if (!fixed(x, y)) continue;
+      const px = f.left + x * BLOCK, py = y * BLOCK;
+      const open = (dx: number, dy: number) => inA(x + dx, y + dy) && !fixed(x + dx, y + dy);
+      ctx.fillStyle = 'rgba(8,4,14,0.55)';
+      ctx.fillRect(px, py, BLOCK, BLOCK);
+      ctx.fillStyle = `rgba(${tint},0.45)`;
+      if (open(0, 1)) ctx.fillRect(px, py + BLOCK - 2, BLOCK, 2);
+      if (open(0, -1)) ctx.fillRect(px, py, BLOCK, 2);
+      if (open(1, 0)) ctx.fillRect(px + BLOCK - 2, py, 2, BLOCK);
+      if (open(-1, 0)) ctx.fillRect(px, py, 2, BLOCK);
+    }
+    // Name am offenen Areal klein oben
+    if (f.wing.open[k]) {
+      const cx = k === 0 ? f.left + f.chasmX(0, 1) * BLOCK / 2 : f.left + (f.chasmX(1, 1) + CHASM + f.cols) * BLOCK / 2;
+      if (cx > v.x0 - 80 && cx < v.x1 + 80 && v.y0 < BLOCK * 2) {
+        ctx.fillStyle = `rgba(${tint},0.9)`;
+        outlined(ctx, ar.name.toUpperCase(), cx, BLOCK * 0.5);
       }
     }
   }

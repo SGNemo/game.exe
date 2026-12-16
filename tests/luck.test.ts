@@ -41,14 +41,14 @@ describe('Rubbellose', () => {
   it('Stern-Paar am Automaten gibt ein Rubbellos', () => {
     expect(prizeFor(['star', 'star', 'ore']).prize.kind).toBe('ticket');
   });
-  it('Freischaltung: Lose ab 38 m, Doppelt oder nichts ab 60 m', () => {
+  it('Freischaltung: Lose ab 55 m, Doppelt oder nichts ab 66 m (Runde 17)', () => {
     const s = newState();
-    s.totals.maxDepth = 37;
+    s.totals.maxDepth = 54;
     expect(UNLOCK_BY_ID.rubbel.when(s)).toBe(false);
-    s.totals.maxDepth = 38;
+    s.totals.maxDepth = 55;
     expect(UNLOCK_BY_ID.rubbel.when(s)).toBe(true);
     expect(UNLOCK_BY_ID.doppelt.when(s)).toBe(false);
-    s.totals.maxDepth = 60;
+    s.totals.maxDepth = 66;
     expect(UNLOCK_BY_ID.doppelt.when(s)).toBe(true);
   });
 });

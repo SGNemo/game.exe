@@ -97,6 +97,29 @@ L.push(`| Freischaltung | ${STRATS.join(' | ')} |`, '|' + '---|'.repeat(1 + STRA
 for (const id of ids) L.push(`| ${id} | ${STRATS.map(st => cell(by(st), r => r.unlockAt?.[id])).join(' | ')} |`);
 L.push('');
 
+// Runde 17 „Takt“: Wie gleichmäßig kommen neue Dinge? Lücken zwischen zwei Freischaltungen (Median je Spielweise)
+// und wie viele in jedem Zeitabschnitt kommen. Ziel: ruhiges Early, nie stundenlang nichts Neues.
+L.push('## Takt (neue Dinge je Zeitabschnitt)', '');
+const BUCKETS = [0, 600, 1800, 3600, 7200, 10800, 14400, 18000, 21600, 28800];
+const bname = (i: number) => `${h(BUCKETS[i])}–${h(BUCKETS[i + 1])}`;
+L.push(`| Spielweise | ${BUCKETS.slice(0, -1).map((_, i) => bname(i)).join(' | ')} | größte Lücke |`, '|' + '---|'.repeat(BUCKETS.length + 1));
+for (const st of STRATS) {
+  const rs = by(st);
+  if (!rs.length) continue;
+  const times = ids.map(id => median(rs.map(r => r.unlockAt?.[id]))).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
+  const counts = BUCKETS.slice(0, -1).map((b, i) => times.filter(x => x >= b && x < BUCKETS[i + 1]).length);
+  const kern = median(rs.map(r => r.kernAt[0]));
+  const pts = [0, ...times, ...(kern ? [kern] : [])].sort((a, b) => a - b);
+  let gap = 0, gapAt = 0;
+  for (let i = 1; i < pts.length; i++) if (pts[i] - pts[i - 1] > gap) { gap = pts[i] - pts[i - 1]; gapAt = pts[i - 1]; }
+  L.push(`| ${st} | ${counts.join(' | ')} | ${h(gap)} ab ${h(gapAt)} |`);
+}
+L.push('', 'Tiefe nach Spielzeit (Median):', '');
+const DD = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140];
+L.push(`| Spielweise | ${DD.map(d => d + ' m').join(' | ')} |`, '|' + '---|'.repeat(DD.length + 1));
+for (const st of STRATS) { const rs = by(st); if (rs.length) L.push(`| ${st} | ${DD.map(d => cell(rs, r => r.depthAt[d])).join(' | ')} |`); }
+L.push('');
+
 const stucks = results.flatMap(r => r.stucks.map(s => ({ ...s, who: `${r.strat}#${r.seed}` })));
 L.push('## Wände (Stillstand ≥ 30 min)', '', ...(stucks.length ? stucks.slice(0, 30).map(s => `- **${s.who}** nach ${h(s.at)}: ${s.min} min fest bei ${s.depth} m, bestes Upgrade ${s.best}. Tipp: „${s.hint}“`) : ['- keine']), '');
 const bugs = results.flatMap(r => r.bugs.map(b => `${r.strat}#${r.seed}: ${b}`)).concat(fails);

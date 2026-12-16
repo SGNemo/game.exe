@@ -18,11 +18,11 @@ describe('Vorfreude (Runde 7)', () => {
   it('zeigt die Freischaltung, die am nächsten dran ist, und kündigt Monster nicht an', () => {
     const s = newState();
     s.unlocked = Object.fromEntries(UNLOCKS.filter(u => u.id !== 'monster' && u.id !== 'schaetze' && u.id !== 'ultra').map(u => [u.id, 1]));
-    s.totals.maxDepth = 12;
+    s.totals.maxDepth = 23;
     const n = unlockSoon(s)!;
     expect(n.name).toBe('Schätze');
     expect(n.text).toContain('noch 3 m');
-    expect(n.prog).toBeCloseTo(12 / 15);
+    expect(n.prog).toBeCloseTo(23 / 26);
   });
 
   it('zeigt nach allen Freischaltungen die nächste Kernbruch-Automatik', () => {

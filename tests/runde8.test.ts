@@ -24,7 +24,7 @@ describe('Lauf-Herausforderungen', () => {
     checkUnlocks(s);
     expect(isUnlocked(s, 'chal')).toBe(false);
     expect(isUnlocked(s, 'daily')).toBe(false);
-    s.totals.maxDepth = 34;
+    s.totals.maxDepth = 38;
     checkUnlocks(s);
     expect(isUnlocked(s, 'daily')).toBe(true);
     expect(isUnlocked(s, 'chal')).toBe(false);

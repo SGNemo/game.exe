@@ -29,15 +29,36 @@ const plv = (s: GameState) => s.xp?.lvl ?? 1;
 /** Runde 6 (Wunsch der Person): Dorf und Erfolge deutlich später. */
 export const DORF_LEVEL = 5;
 export const DORF_KRUMEL = 8;
-export const ERFOLGE_DEPTH = 45;
+export const ERFOLGE_DEPTH = 52; // Runde 17: vorher 45 m (kam mit Tiefen-Krümeln, Vitrine, Album gleichzeitig)
 /** Runde 8: Tagesaufgaben ab dieser Tiefe (Mid Game, Early bleibt überschaubar). */
-export const DAILY_DEPTH = 34;
+export const DAILY_DEPTH = 37;
 /** Runde 9 (Early Game kleiner): kleines Feld = mehr, aber kürzere Ebenen. Darum hängen Packs und Bauen jetzt an der Tiefe. */
 export const BRETT_BALLS = 60;
-export const BAUEN_DEPTH = 10;
+export const BAUEN_DEPTH = 18;
 /** Runde 14: Bauen ein Level später, damit es nicht im selben Moment wie Packs, Monster und Schätze kommt. */
 export const BAUEN_LEVEL = 4;
 export const PACKS_DEPTH = 20;
+/**
+ * Runde 17 „Takt“ (Wunsch der Person: Mechaniken besser über Early bis Late verteilen).
+ * Vorher kamen 11 Dinge in den ersten 30 Minuten und ab ~2,6 h fast 2,5 h lang nichts Neues.
+ * Jetzt (Bot „klug“, Tiefe nach Zeit: 10 m ~4 min, 20 m ~11 min, 30 m ~28 min, 40 m ~53 min, 50 m ~1,6 h,
+ * 60 m ~2,6 h, 70 m ~3,3 h, 100 m ~3,9 h, 140 m ~5 h) kommt grob alle 15–40 Minuten etwas Neues.
+ * Bericht „Takt“ in `npm run turbo`. Zahlen der Wirtschaft bleiben gleich, nur der Zeitpunkt wandert.
+ */
+export const FELD_LAYERS = 2;
+export const POWERUPS_DEPTH = 23;
+export const SCHAETZE_DEPTH = 26;
+export const ALBUM_DEPTH = 30;
+export const SHINY_DEPTH = 33;
+export const GAMBLE_DEPTH = 42;
+export const EXPEDITION_DEPTH = 44;
+export const RUBBEL_DEPTH = 55;
+export const DOPPELT_DEPTH = 66;
+/** Runde 17: reine Ankündigungen für Dinge, die es schon gab, aber still kamen (Tiefen-Krümel, Glücksrad, Tiergarten, Kern in Sicht). */
+export const TIEFKRUEMEL_DEPTH = 45;
+export const KERNBLICK_DEPTH = 100;
+/** = ZOO_DEPTH in data/zoo.ts (kein Import wegen Kreis-Importen, Test prüft Gleichheit) */
+export const ZOO_AT = 70;
 /** Nachtschicht-Upgrades (Offline) erst nach so viel Spielzeit: Weggehen ist im Early weniger wert als Spielen. */
 export const OFFLINE_PLAYSEC = 5400;
 
@@ -52,7 +73,7 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'brett', name: 'Nagelbrett-Ausbau', text: 'Mach das Nagelbrett länger und die Fächer wertvoller.',
     when: s => s.totals.balls >= BRETT_BALLS || kern(s) },
   { id: 'feld', name: 'Feld-Upgrades', text: 'Mehr Erzadern, reichere Blöcke und ein größeres Feld.',
-    when: s => s.totals.layers >= 1 || kern(s) },
+    when: s => s.totals.layers >= FELD_LAYERS || kern(s) },
   { id: 'dorf', name: 'Dorf', text: 'Krümel werden müde. Ein Haus lässt sie länger arbeiten.',
     when: s => (plv(s) >= DORF_LEVEL && lv(s, 'more') >= DORF_KRUMEL) || lv(s, 'house') > 0 || kern(s) },
   { id: 'bauen', name: 'Holz und Bauen', text: 'Mit Holz aus den Höhlen bauen deine Krümel Leitern und Brücken.',
@@ -62,13 +83,13 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'monster', name: 'Monster', text: 'Im Untergrund wachen Monster auf. Jäger-Krümel halten sie in Schach.',
     when: s => (s.monster?.seen || 0) > 0 || kern(s) },
   { id: 'schaetze', name: 'Schätze', text: 'In tiefen Blöcken stecken jetzt Fundstücke für deine Schatzkammer.',
-    when: s => depth(s) >= 15 || has(s.relics) || kern(s) },
+    when: s => depth(s) >= SCHAETZE_DEPTH || has(s.relics) || kern(s) },
   { id: 'powerups', name: 'Powerups', text: 'Powerups leuchten im Feld. Klick drauf oder lass die Krümel.',
-    when: s => depth(s) >= 20 || kern(s) },
+    when: s => depth(s) >= POWERUPS_DEPTH || kern(s) },
   { id: 'shiny', name: 'Shiny-Krümel', text: 'Ganz selten kommt jetzt ein glitzernder Shiny-Krümel mit Extra-Kraft.',
-    when: s => depth(s) >= 25 || (s.totals.shinies || 0) > 0 || kern(s) },
+    when: s => depth(s) >= SHINY_DEPTH || (s.totals.shinies || 0) > 0 || kern(s) },
   { id: 'album', name: 'Erz-Album', text: 'Zonen-Erz bringt Sticker. Volle Album-Seite = mehr Bonus.',
-    when: s => (depth(s) >= 22 && sum(s.zoneOre) >= 10) || kern(s) },
+    when: s => (depth(s) >= ALBUM_DEPTH && sum(s.zoneOre) >= 10) || kern(s) },
   { id: 'fusion', name: 'Karten-Fusion', text: '3 gleiche Karten = 1 Shiny-Karte. Das Level bleibt.',
     when: s => (depth(s) >= 28 && s.packsOpened >= 20) || has(s.fused) || kern(s) },
   { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
@@ -76,15 +97,15 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'vitrine', name: 'Erfolgs-Vitrine', text: 'Deine Pokale stehen jetzt in der Vitrine (Erfolge).',
     when: s => !!s.unlocked?.erfolge && Object.keys(s.ach || {}).length >= 8 },
   { id: 'gamble', name: 'Glücksspiel', text: 'Jackpot-Fach, Glücks-Walzen und Kugel-Fieber.',
-    when: s => depth(s) >= 32 || kern(s) },
+    when: s => depth(s) >= GAMBLE_DEPTH || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen und Zahnräder warten.',
-    when: s => depth(s) >= 36 || kern(s) },
+    when: s => depth(s) >= EXPEDITION_DEPTH || kern(s) },
   // Runde 13 (Wunsch der Person): Portale erst, wenn das Feld wirklich groß ist (auch nach einem Kernbruch erst dann)
   { id: 'portal', name: 'Krümel-Portale', text: 'Das Feld ist riesig! Portale sparen den Krümeln lange Wege.',
     when: s => plannedCells(s) >= PORTAL_MIN_CELLS || lv(s, 'portal') > 0 },
   // Runde 7 "Glück & Sammeln": erst Rubbellose, deutlich später Doppelt oder nichts
   { id: 'rubbel', name: 'Rubbellose', text: 'Rubbellose! 3 gleiche Bilder gewinnen. Lose gibt es bei Level-Ups und am Automaten.',
-    when: s => depth(s) >= 38 || (s.gamble?.scratched || 0) > 0 || kern(s) },
+    when: s => depth(s) >= RUBBEL_DEPTH || (s.gamble?.scratched || 0) > 0 || kern(s) },
   { id: 'offline', name: 'Nachtschicht', text: 'Deine Krümel arbeiten auch, wenn du weg bist. Mach es besser!',
     when: s => s.totals.playSec >= OFFLINE_PLAYSEC || kern(s) },
   { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten liegen Ultra-Punkte für starke, dauerhafte Upgrades.',
@@ -101,7 +122,20 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'chal', name: 'Lauf-Herausforderungen', text: 'Kern-Menü: freiwillige Regel für einen Lauf. Lohn: Kernsplitter, Gems, Titel.',
     when: s => kern(s) },
   { id: 'doppelt', name: 'Doppelt oder nichts', text: 'Gewinne verdoppeln: 50:50. Nichts tun = behalten.',
-    when: s => depth(s) >= 60 || (s.gamble?.donWins || 0) > 0 || kern(s) },
+    when: s => depth(s) >= DOPPELT_DEPTH || (s.gamble?.donWins || 0) > 0 || kern(s) },
+  // Runde 17 „Takt“: Ankündigungen für Dinge, die es schon gab, aber still kamen. Füllen die ruhige Strecke
+  // zwischen ~1 h und dem ersten Kernbruch (vorher ab 2,6 h nichts Neues mehr). Zahlen spiegeln die echten Regeln
+  // (DEEP_KINDS.kristall, BUILD_REQ gluecksrad/wishwell, ZOO_DEPTH); ein Test prüft, dass sie gleich bleiben.
+  { id: 'tiefkruemel', name: 'Tiefen-Krümel', text: 'Ab jetzt stecken neue Krümel-Arten in den Packs. Je tiefer, desto mehr.',
+    when: s => (depth(s) >= TIEFKRUEMEL_DEPTH && !!s.unlocked?.packs) || kern(s) },
+  { id: 'gluecksrad', name: 'Glücksrad', text: 'Im Dorf kann jetzt ein Glücksrad gebaut werden. Es lädt sich von selbst auf.',
+    when: s => (!!s.unlocked?.dorf && depth(s) >= 50 && lv(s, 'tavern') >= 3) || lv(s, 'gluecksrad') > 0 },
+  { id: 'wunsch', name: 'Wunschbrunnen', text: 'Der Brunnen ist groß genug: Jetzt geht der Wunschbrunnen.',
+    when: s => (lv(s, 'well') >= 4 && depth(s) >= 60) || lv(s, 'wishwell') > 0 },
+  { id: 'tiergarten', name: 'Tiere befreien', text: 'Tief unten warten Tiere in Käfigen. Befreite Tiere ziehen ins Dorf.',
+    when: s => depth(s) >= ZOO_AT || kern(s) },
+  { id: 'kernblick', name: 'Der Kern in Sicht', text: 'Unten glüht der Kern. Brich ihn auf und starte stärker neu.',
+    when: s => depth(s) >= KERNBLICK_DEPTH || kern(s) },
   // Runde 8: Ruhmeshalle im Dorf, sobald es den ersten besonderen Krümel gibt (Meister, Boss besiegt, Held eines Laufs)
   { id: 'ruhm', name: 'Ruhmeshalle', text: 'Besondere Krümel bekommen einen Platz in der Halle im Dorf.',
     when: s => kern(s) || (s.fame ? Object.keys(s.fame).length : 0) > 0 },
@@ -123,7 +157,7 @@ export const GROUP_UNLOCK: Record<string, string> = {
 };
 
 /** Neue Freischaltungen (Runde 5): alte Spielstände bekommen sie einmal still, damit keine Meldungs-Flut kommt. */
-export const UNLOCK_VERSION = 4;
+export const UNLOCK_VERSION = 5;
 
 export function isUnlocked(s: GameState, id: string): boolean {
   return !!s.unlocked?.[id];
