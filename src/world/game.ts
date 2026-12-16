@@ -2180,7 +2180,7 @@ export class Game {
     const dmg = this.st.dmg * 30; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
     // der Strahl endet an einer Schlucht (Seitenstollen)
-    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx) === f.side(x0)) hitSet.add(f.anchor(f.at(xx, y0)));
+    for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx, y0) === f.side(x0, y0)) hitSet.add(f.anchor(f.at(xx, y0)));
     for (let yy = 0; yy < f.rows; yy++) if (yy !== y0) hitSet.add(f.anchor(f.at(x0, yy)));
     this.lasers.push({ x, y, life: 0.5, w0: f.left, w1: f.left + f.width, h1: f.height });
     this.flash(x, y, '#ff5ad8', 18);

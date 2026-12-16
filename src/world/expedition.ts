@@ -12,7 +12,7 @@ import { sfx } from '../sfx';
 import { isUnlocked } from '../data/unlocks';
 import { bridgeCost, cacheCogs, cachesFor, FOUND_MULT, LIFT_COGS, LIFT_WOOD, CAMP_WOOD, CABLE_WOOD } from '../data/expedition';
 import { RUF } from '../data/expquest';
-import { BLOCK, GROUND_Y, type Field } from './field';
+import { BLOCK, CHASM, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
@@ -91,7 +91,7 @@ export class Expedition {
     if (this.scanned.size && this.scanned.has(i)) return -9;
     const pb = this.plus.scoreBias(i);
     if (pb) return pb;
-    if (f.wing.wl) { const s = f.side(f.x(i)); if (s === -1 || s === 1) return -1.5; }
+    if (f.wing.wl) { const s = f.sideOf(i); if (s === -1 || s === 1) return -1.5; }
     return 0;
   }
 
@@ -160,10 +160,12 @@ export class Expedition {
 
   /** Brücken-Stelle: oberste Reihe, an der das Hauptfeld an der Schlucht offen ist und drüben kein Fels liegt. */
   private bridgeRow(k: 0 | 1): number {
-    const f = this.g.field, w = f.wing;
-    const mx = k === 0 ? w.wl : f.cols - w.wr - 1;          // Hauptfeld-Spalte an der Schlucht
-    const lx = k === 0 ? w.wl - 3 : f.cols - w.wr + 2;      // Landeplatz drüben
+    const f = this.g.field;
     for (let y = 0; y < f.rows; y++) {
+      // Runde 17: die Schlucht verläuft schräg, Hauptfeld-Spalte und Landeplatz je Reihe
+      const c = f.chasmX(k, y);
+      const mx = k === 0 ? c + 2 : c - 1;          // Hauptfeld-Spalte an der Schlucht
+      const lx = k === 0 ? c - 1 : c + 2;          // Landeplatz drüben
       const m = f.at(mx, y), l = f.at(lx, y);
       if (m >= 0 && l >= 0 && f.isOpen(m) && !f.solid[l]) return y;
     }
@@ -220,7 +222,7 @@ export class Expedition {
     for (const kr of g.krumel) kr.retryT = 0;
     // Tiergarten: seltener Käfig gleich hinter der Brücke (ab 70 m)
     if (f.depth(f.at(0, row)) >= 70 && rnd() < 0.5) {
-      const lx = k === 0 ? f.wing.wl - 3 : f.cols - f.wing.wr + 2;
+      const lx = k === 0 ? f.chasmX(0, row) - 1 : f.chasmX(1, row) + 2;
       const [cx, cy] = f.center(f.at(lx, row));
       g.zoo.spawnCage(cx, cy, f.depth(f.at(lx, row)), true);
     }
@@ -228,8 +230,8 @@ export class Expedition {
   }
 
   private bridgePos(k: 0 | 1, row: number): [number, number] {
-    const f = this.g.field, w = f.wing;
-    const x = k === 0 ? f.left + (w.wl - 1) * BLOCK : f.left + (f.cols - w.wr + 1) * BLOCK;
+    const f = this.g.field;
+    const x = f.left + (f.chasmX(k, row) + 1) * BLOCK;
     return [x, row * BLOCK + BLOCK / 2];
   }
 
@@ -302,14 +304,15 @@ export class Expedition {
     if (w.wl) {
       // Schlucht: dunkler Abgrund mit Staub
       const r0 = Math.max(0, Math.floor(v.y0 / BLOCK) - 1), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK) + 1);
-      for (const x of [w.wl - 2, w.wl - 1, f.cols - w.wr, f.cols - w.wr + 1]) {
+      for (let y = r0; y <= r1; y++) for (let n = 0; n < 4; n++) {
+        // Runde 17: Schlucht-Spalten je Reihe (schräger Verlauf)
+        const cx = f.chasmX(n < 2 ? 0 : 1, y), x = cx + (n & 1);
         const wx = f.left + x * BLOCK;
         if (wx + BLOCK < v.x0 || wx > v.x1) continue;
-        for (let y = r0; y <= r1; y++) {
           const i = f.at(x, y);
           if (i < 0 || !f.solid[i] || !f.built(i)) continue;
           const h = ((i * 2654435761) >>> 0) % 97;
-          const edgeL = x === w.wl - 2, edgeR = x === f.cols - w.wr + 1;
+          const edgeL = n === 0, edgeR = n === 3;
           if (hasAnim('chasm', 'chasm')) {
             // Pixel-Kacheln: Abgrund mit Varianten, Felskante zur Stollen-Seite
             drawSprite(ctx, 'chasm', edgeL ? 'edge_l' : edgeR ? 'edge_r' : 'chasm', 0, wx + BLOCK / 2, y * BLOCK + BLOCK / 2, { frame: edgeL || edgeR ? undefined : h % 3 });
@@ -319,11 +322,9 @@ export class Expedition {
           }
           ctx.fillStyle = 'rgba(120,90,160,0.25)';
           ctx.fillRect(wx + (h % 13) + 1, y * BLOCK + ((h * 7 + t * 9) % BLOCK), 1, 1);
-        }
-        // Rand der Schlucht
-        ctx.fillStyle = 'rgba(160,120,200,0.18)';
-        const edge = x === w.wl - 2 || x === f.cols - w.wr + 1;
-        if (edge) ctx.fillRect(x === w.wl - 2 ? wx : wx + BLOCK - 1, 0, 1, f.height);
+          // Rand der Schlucht
+          ctx.fillStyle = 'rgba(160,120,200,0.18)';
+          if (edgeL || edgeR) ctx.fillRect(edgeL ? wx : wx + BLOCK - 1, y * BLOCK, 1, BLOCK);
       }
       for (const k of [0, 1] as const) this.renderWing(ctx, k);
     }
@@ -369,13 +370,19 @@ export class Expedition {
       // unerforscht: Nebel über dem Stollen
       const building = w.bRow[k] >= 0;
       ctx.fillStyle = building ? 'rgba(10,6,20,0.3)' : 'rgba(10,6,20,0.55)';
-      ctx.fillRect(x0, 0, ww * BLOCK, f.height);
+      // Runde 17: Stollen-Breite je Reihe (die Schlucht verläuft schräg)
+      const span = (yy: number): [number, number] => k === 0 ? [0, f.chasmX(0, yy)] : [f.chasmX(1, yy) + CHASM, f.cols];
+      if (!w.cs) ctx.fillRect(x0, 0, ww * BLOCK, f.height);
+      else for (let yy = 0; yy < f.rows; yy++) { const [a, b] = span(yy); ctx.fillRect(f.left + a * BLOCK, yy * BLOCK, (b - a) * BLOCK, BLOCK); }
       if (!building && hasAnim('chasm', 'fog')) {
         // wabernder Pixel-Nebel über dem unerforschten Stollen (nur sichtbare Reihen)
         const v = g.view;
         const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
-        for (let yy = r0; yy <= r1; yy++) for (let xx = 0; xx < ww; xx++)
-          drawSprite(ctx, 'chasm', 'fog', t + (xx * 3 + yy * 5) * 0.37, x0 + xx * BLOCK + BLOCK / 2, yy * BLOCK + BLOCK / 2, { alpha: 0.7 });
+        for (let yy = r0; yy <= r1; yy++) {
+          const [a, b] = span(yy);
+          for (let xx = a; xx < b; xx++)
+            drawSprite(ctx, 'chasm', 'fog', t + ((xx - a) * 3 + yy * 5) * 0.37, f.left + xx * BLOCK + BLOCK / 2, yy * BLOCK + BLOCK / 2, { alpha: 0.7 });
+        }
       }
       if (!building) {
         ctx.fillStyle = 'rgba(200,180,240,0.7)';
