@@ -42,6 +42,7 @@ import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
 import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
+import { RockVariety } from './rockvariety';
 import { FieldCache } from './fieldcache';
 import { RectBatch } from './batch';
 import { glow } from './glow';
@@ -3500,6 +3501,7 @@ export class Game {
     const seams = this.seams, seamB = seamless('block'), seamZ = seamless('zone_ore'), seamO = seamless('ore_rock');
     let oreA: string | null = null;
     seams.begin(f.cols * f.rows);
+    seams.soft = this.tileSeams.soft = this.rockVariety.on;
     const odist = this.rockShade.get(f, this.shadeVer, t);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
     const selfGlow = (i: number, x: number, y: number, key: string, hh: number, dens: number, size: number) => {
@@ -3518,8 +3520,10 @@ export class Game {
     // hier wird für sie nur noch gezeichnet, was sich bewegt oder leuchtet. Sonderblöcke und wackelnde Blöcke wie bisher.
     const fc = this.fieldCache;
     const useCache = !!this.layers.dark && FIELD_CACHE;
+    this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
+      f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
       const code = (i: number): number => {
         if (!f.isAlive(i)) return f.solid[i] ? -1 : 0;
         const c = 1 | (f.built(i) ? 2 : 0) | (f.solid[i] ? 4 : 0);
@@ -3630,6 +3634,7 @@ export class Game {
         const ra = sheets.ore_rock!.animations[oreA];
         drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+        this.paintRockVariety(ctx, i, bx, by, true, hh);
         const sho = DEPTH_SHADE[odist[i]] ?? 0;
         if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
@@ -3649,6 +3654,7 @@ export class Game {
         drawSprite(ctx, smooth ? seamB : 'block', anim, t, bx, by, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: !f.special[i] && (hh & 64) > 0 });
         if (smooth) {
           seams.note(i, anim);
+          this.paintRockVariety(ctx, i, bx, by, false, hh);
           // tief im Fels dunkler, an Gängen hell: der Fels bekommt Masse
           const sh = DEPTH_SHADE[odist[i]] ?? 0;
           if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
@@ -3748,6 +3754,31 @@ export class Game {
    * Bild, Abdunkeln, Schicht-Band, Riss, Kantenlicht, Armut-Schatten – genau wie in renderField, nur ohne Wackeln.
    * Gibt zurück, wie er gemalt wurde (1 Erz im Gestein, 2 Zonen-Erz, 3 Gestein, +8 Gras), 0 = nicht hier (live gezeichnet).
    */
+  /** Runde 17 (nur Optik): Gesteins-Provinzen, Mischkanten, Adern, Einschlüsse über einem Gesteins-Block. */
+  private paintRockVariety(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, ore: boolean, hh: number) {
+    const rv = this.rockVariety;
+    if (!rv.on) return;
+    const f = this.field, cx = f.x(i), cy = f.y(i);
+    rv.paint(ctx, x - BLOCK / 2, y - BLOCK / 2, this.shownRock(i), f.xc(cx), this.globalRow(cy), ore, (dx, dy) => {
+      const j = f.at(cx + dx, cy + dy);
+      return j < 0 || f.edge[j] ? null : this.shownRock(j);
+    }, cx, cy, f.cols, hh);
+  }
+  /** Reihe im ganzen Untergrund (für Muster, die über Ebenen-Grenzen weiterlaufen). */
+  private globalRow(y: number): number {
+    const f = this.field;
+    return Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + y;
+  }
+  /** Gezeigtes Gestein einer Zelle (ab 200 m die Kern-Schicht statt Magma). */
+  private shownRock(i: number): string {
+    const f = this.field, r = f.rock(i);
+    if (r === 'magma' && f.depth0 + f.span >= 200) {
+      const dk = deepRock(f.rowDepth(f.y(i)));
+      if (dk && hasAnim('block', dk)) return dk;
+    }
+    return r;
+  }
+
   private paintCachedCell(ctx: CanvasRenderingContext2D, i: number, seams: Seams, odist: Uint8Array, nCrack: number,
     crackOf: (fr: number, n: number) => number, rimOn: boolean, seamB: string, seamZ: string, seamO: string): number {
     const f = this.field, t = this.time;
@@ -3768,6 +3799,7 @@ export class Game {
       const ra = sheets.ore_rock!.animations[oreA];
       drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
       if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+      this.paintRockVariety(ctx, i, x, y, true, hh);
       const sho = DEPTH_SHADE[odist[i]] ?? 0;
       if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else if (hasAnim('zone_ore', anim)) {
@@ -3782,6 +3814,7 @@ export class Game {
       drawSprite(ctx, smooth ? seamB : 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: (hh & 64) > 0 });
       if (smooth) {
         seams.note(i, anim);
+        this.paintRockVariety(ctx, i, x, y, false, hh);
         const sh = DEPTH_SHADE[odist[i]] ?? 0;
         if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
       }
@@ -3947,7 +3980,7 @@ export class Game {
   /** Erdreich-Muster: Gras, dann dieselben Schichten wie im Feld. dark = Rückwand in ausgegrabenen Gängen. */
   private rockPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPattern | null {
     const f = this.field;
-    const key = `${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${seamless('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
+    const key = `${this.rockVariety.on}|${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${seamless('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
     const cache = dark ? this.cavePatC : this.earthPatC;
     if (cache.key === key && cache.pat) return cache.pat;
     const rows = SHAFT_ROWS + f.rows;
@@ -3984,6 +4017,8 @@ export class Game {
           const tn = bandTint(geoFor(f.seed), col + 60, fr0, f.seed);
           if (tn) { x.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`; x.fillRect(col * BLOCK, r * BLOCK, BLOCK, BLOCK); }
         }
+        // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
+        if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
@@ -4249,6 +4284,8 @@ export class Game {
 
   /** Fackeln am oberen Rand und an den Seiten des Feldes. */
   private seams = new Seams();
+  /** Runde 17: abwechslungsreicher Untergrund (nur Optik). */
+  rockVariety = new RockVariety();
   /** Runde 11: Kanten-Details, Tropfen, Lager in den Gängen (nur Optik) */
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
