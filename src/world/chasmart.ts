@@ -27,15 +27,19 @@ export interface PixelArt { x0: number; w: number; h: number; data: Uint8Clamped
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 const WALL = [50, 38, 68], DEEP = [5, 2, 10], LEDGE = [60, 48, 74], LIP = [128, 106, 158];
 
-/** Mittellinie der Schlucht (in Pixeln) bei Höhe py: Reihen-Mitten weich verbunden. */
-export function chasmCenter(cx: (row: number) => number, rows: number, B: number, py: number): number {
+/**
+ * Mittellinie der Schlucht (in Pixeln) bei Höhe py. Runde 22b: über mehrere Reihen geglättet (Gauß, ±3 Reihen),
+ * damit aus dem Reihen-Zickzack ein ruhiger Schwung wird; dazu ein langsames Mäandern.
+ */
+export function chasmCenter(cx: (row: number) => number, rows: number, B: number, py: number, seed = 0): number {
   const r = py / B - 0.5;
-  const a = Math.max(0, Math.min(rows - 1, Math.floor(r))), b = Math.max(0, Math.min(rows - 1, a + 1));
-  let t = Math.max(0, Math.min(1, r - Math.floor(r)));
-  if (r < 0) t = 0;
-  t = t * t * (3 - 2 * t);
-  const ca = (cx(a) + 1) * B, cb = (cx(b) + 1) * B;
-  return ca + (cb - ca) * t;
+  let sum = 0, wsum = 0;
+  for (let k = Math.floor(r) - 3; k <= Math.floor(r) + 4; k++) {
+    const kk = Math.max(0, Math.min(rows - 1, k)), d = k - r;
+    const wgt = Math.exp(-(d * d) / (2 * 1.3 * 1.3));
+    sum += (cx(kk) + 1) * B * wgt; wsum += wgt;
+  }
+  return sum / wsum + (vnoise(py / 37, 7.5, seed + 61) - 0.5) * 6;
 }
 
 /**
@@ -48,11 +52,17 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
   const w = (hi - lo + 1) * B, h = rows * B, data = new Uint8ClampedArray(w * h * 4);
   for (let py = 0; py < h; py++) {
     const row = Math.floor(py / B), c0 = cx(row);
-    const mid = chasmCenter(cx, rows, B, py + 0.5) - lo * B;
+    const mid = chasmCenter(cx, rows, B, py + 0.5, seed) - lo * B;
+    // Breite atmet: mal enger, mal weiter
+    const half = B * (0.72 + 0.32 * vnoise(py / 23, 1.5, seed + 71));
     // ausgefranste Kante: je Seite eigenes Rauschen, 1 … 5 px Felsrand
     const lipL = 1.5 + 3.5 * vnoise(py / 7, 0.5, seed + 11) + (h01(py, 1, seed) < 0.2 ? 1 : 0);
     const lipR = 1.5 + 3.5 * vnoise(py / 7, 3.5, seed + 23) + (h01(py, 2, seed) < 0.2 ? 1 : 0);
-    const L = mid - B + lipL, R = mid + B - lipR;
+    // im Rahmen der Schlucht-Zellen dieser Reihe bleiben (mindestens 6 px Abgrund)
+    const c0px = (c0 - lo) * B;
+    let L = mid - half + lipL - 1, R = mid + half - lipR + 1;
+    L = Math.max(L, c0px + 0.5 + lipL * 0.7); R = Math.min(R, c0px + 2 * B - 0.5 - lipR * 0.7);
+    if (R - L < 6) { const m = Math.max(c0px + 4.5, Math.min(c0px + 2 * B - 4.5, (L + R) / 2)); L = m - 3; R = m + 3; }
     for (let px = 0; px < w; px++) {
       const cell = Math.floor(px / B) + lo;
       if (cell !== c0 && cell !== c0 + 1) continue;
@@ -69,7 +79,7 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
         data[o + 3] = 255;
       } else {
         // Abgrund: an der Wand noch Fels zu ahnen, zur Mitte hin tief; Stufen mit Raster-Dither (Pixel-Look statt Unschärfe)
-        const raw = Math.min(1, d / 8) * (0.85 + 0.3 * vnoise(px / 5, py / 9, seed + 51));
+        const raw = Math.min(1, d / Math.max(2.5, Math.min(8, (R - L) / 2 - 0.5))) * (0.85 + 0.3 * vnoise(px / 5, py / 9, seed + 51));
         const lv = Math.min(1, raw) * 4, base = Math.floor(lv), fr = lv - base;
         const step = Math.min(4, base + (fr > BAYER[(py & 3) * 4 + (px & 3)] ? 1 : 0)) / 4;
         const strata = (vnoise(px / 9, py / 4, seed + 31) - 0.5) * 22 * (1 - step);
@@ -99,8 +109,12 @@ export function paintVeil(cols: number, rows: number, q: number, tint: [number, 
     // große Lichtflecken + kleine Wolken: nie zweimal gleich
     const n = 0.65 * vnoise(u / 7, v / 5, seed) + 0.35 * vnoise(u / 2.5, v / 2.5, seed + 9);
     const at = Math.max(0, 0.03 + 0.17 * Math.pow(n, 1.6));
+    // Runde 22b: große Schatten-Wolken brechen das Wiederhol-Muster der Rückwand, Wand-Schatten mit ausgefranster Breite
+    const sh = vnoise(u / 9, v / 7, seed + 17), shadow = sh > 0.55 ? Math.min(1, (sh - 0.55) / 0.25) * 0.38 : 0;
+    const reach = 2 + 3.5 * vnoise(u / 3, v / 3, seed + 23);
     const dw = wall(u, v);
-    const ad = dw < 3 ? 0.32 * (1 - dw / 3) * (1 - dw / 3) : 0;
+    const wd = dw < reach ? 0.42 * (1 - dw / reach) * (1 - dw / reach) : 0;
+    const ad = wd + shadow - wd * shadow;
     const a = at + ad - at * ad;
     if (a <= 0.004) continue;
     const o = (py * w + px) * 4;
