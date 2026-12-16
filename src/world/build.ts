@@ -13,6 +13,8 @@ const rnd = Math.random;
 /** Baumstumpf nach dem Fällen (nur Deko) */
 export const STUMP = 4;
 const TREE_VARIANTS = ['tree_a', 'tree_b', 'tree_c'];
+/** Runde 17: längste Leiter bzw. Brücke, die ein Krümel auf einmal baut */
+const LADDER_MAX = 10, BRIDGE_MAX = 7;
 
 /** Was build.ts von einem Krümel braucht. */
 export interface Walker {
@@ -43,10 +45,12 @@ export class Builder {
 
   /** Baumstümpfe, die neu austreiben: Zelle -> Sekunden bis dahin */
   private regrow = new Map<number, number>();
+  /** nur Optik: neu gebaute Teile erscheinen nacheinander (Zelle -> Sekunden bis dahin) */
+  private grow = new Map<number, number>();
   private scanT = 0;
 
   private sync() {
-    if (this.field !== this.g.field) { this.field = this.g.field; this.falling = []; this.bounce.clear(); this.regrow.clear(); this.scanT = 0; }
+    if (this.field !== this.g.field) { this.field = this.g.field; this.falling = []; this.bounce.clear(); this.regrow.clear(); this.grow.clear(); this.scanT = 0; }
   }
 
   /** Stümpfe treiben nach TREE_REGROW_SEC neu aus (auch nach dem Laden: Stümpfe ohne Zeitgeber bekommen einen). */
@@ -96,7 +100,12 @@ export class Builder {
     return 1;
   }
 
-  /** Unterwegs im Feld: ab und zu baut ein Krümel eine Leiter, Brücke oder ein Trampolin, wo er gerade ist. */
+  /**
+   * Unterwegs im Feld: ab und zu baut ein Krümel. Runde 17 (Wunsch der Person: nicht wahllos, lieber verbinden):
+   * Leitern stehen immer unten auf dem Boden (oder auf einer Leiter), gehen an einer Wand hoch bis zur Decke und
+   * nie dicht neben einer anderen; Brücken überspannen eine ganze Lücke von Kante zu Kante, sonst keine.
+   * Ein Bau setzt alle Teile auf einmal, sichtbar wachsen sie Stück für Stück vom Krümel aus.
+   */
   maybeBuild(k: Walker, dt: number) {
     const f = this.g.field, st = this.g.st, b = st.build;
     if (k.mining || k.rest > 0 || k.y < BLOCK / 2 || f.appear < 1) return;
@@ -105,38 +114,101 @@ export class Builder {
     const c = f.indexAt(k.x, k.y);
     if (c < 0 || !f.isOpen(c)) return;
     const x = f.x(c), y = f.y(c);
-    const below = f.at(x, y + 1), above = f.at(x, y - 1);
+    const below = f.at(x, y + 1);
     const vertical = Math.abs(k.vy) > Math.abs(k.vx) * 1.2;
-    let type = 0;
+    let type = 0, cells: number[] = [];
     // mit Trampolin-Bau und Glibber: etwas Holz fürs nächste Trampolin zurücklegen
     // … und Holz für eine wartende Hängebrücke der Expedition (sonst frisst der Kleinkram alles auf)
     const reserve = (b.tramp && this.glibber >= TRAMP_GLIBBER ? TRAMP_WOOD : 0) + this.g.expedition.woodReserve();
     if (b.tramp && vertical && k.vy < 0 && (f.build[c] === 0 || f.build[c] === LADDER) && this.wood >= TRAMP_WOOD && this.glibber >= TRAMP_GLIBBER
-      && (below < 0 || !f.isOpen(below)) && this.openRun(f, x, y) >= 4 && !this.trampNear(f, c)) type = TRAMPOLINE;
+      && (below < 0 || !f.isOpen(below)) && this.openRun(f, x, y) >= 4 && !this.trampNear(f, c)) { type = TRAMPOLINE; cells = [c]; }
     else if (f.build[c] !== 0) return;
-    else if (b.ladder && vertical && this.wood >= LADDER_COST + reserve && (above < 0 ? y === 0 : f.isOpen(above) || y === 0)) type = LADDER;
-    else if (b.bridge && !vertical && Math.abs(k.vx) > 5 && this.wood >= BRIDGE_COST + reserve && below >= 0 && f.isOpen(below) && f.build[below] !== LADDER) type = BRIDGE;
-    if (!type) return;
+    else if (b.ladder && vertical) { type = LADDER; cells = this.planLadder(f, x, y, Math.floor((this.wood - reserve) / LADDER_COST)); }
+    else if (b.bridge && !vertical && Math.abs(k.vx) > 5 && below >= 0 && f.isOpen(below)) { type = BRIDGE; cells = this.planBridge(f, x, y, Math.floor((this.wood - reserve) / BRIDGE_COST)); }
+    if (!type || !cells.length) return;
     if (type === TRAMPOLINE) this.pay(TRAMP_WOOD, TRAMP_GLIBBER);
-    else this.pay(type === LADDER ? LADDER_COST : BRIDGE_COST);
-    f.build[c] = type;
-    k.rest = k.restMax = st.build.buildTime * (type === TRAMPOLINE ? 2 : 1);
+    else this.pay((type === LADDER ? LADDER_COST : BRIDGE_COST) * cells.length);
+    for (const i of cells) f.build[i] = type;
+    const n = cells.length;
+    k.rest = k.restMax = st.build.buildTime * (type === TRAMPOLINE ? 2 : Math.min(3, 1 + 0.3 * (n - 1)));
     k.placing = true;
     k.vx = 0; k.vy = 0;
     const [cx, cy] = f.center(c);
-    this.g.chips(cx, cy, '#c08a50', type === TRAMPOLINE ? 10 : 5);
     if (type === TRAMPOLINE) {
+      this.g.chips(cx, cy, '#c08a50', 10);
       this.g.sparkle(cx, cy, 12);
       this.g.ring(cx, cy, '#8af07a', 16);
       this.g.float(cx, cy - 12, 'Trampolin!', '#8af07a', 8);
       if (this.g.onScreen(cx, cy)) sfx('win', 1.2);
-    } else {
-      this.g.sparkle(cx, cy, 3);
-      if (this.g.onScreen(cx, cy)) {
-        wsfx('dig', 0.7);
-        if (this.g.time - this.msgT > 2.5) { this.msgT = this.g.time; this.g.float(cx, cy - 10, type === LADDER ? 'Leiter!' : 'Brücke!', '#e0b070', 6); }
+      return;
+    }
+    // nur Optik: Teile erscheinen nacheinander, vom Krümel aus nach außen
+    if (!this.g.headless) {
+      const order = cells.map(i => [i, Math.abs(f.x(i) - x) + Math.abs(f.y(i) - y)] as const).sort((a, b2) => a[1] - b2[1]);
+      order.forEach(([i], j) => this.grow.set(i, (k.restMax * 0.85 * j) / n));
+    }
+    this.g.chips(cx, cy, '#c08a50', 5);
+    this.g.sparkle(cx, cy, 3);
+    if (this.g.onScreen(cx, cy)) {
+      wsfx('dig', 0.7);
+      if (this.g.time - this.msgT > 2.5) {
+        this.msgT = this.g.time;
+        this.g.float(cx, cy - 10, type === LADDER ? (n >= 3 ? 'Leiter hoch!' : 'Leiter!') : n >= 3 ? 'Brücke rüber!' : 'Brücke!', '#e0b070', 6);
       }
     }
+  }
+
+  /**
+   * Leiter für die Spalte x planen: unten auf festem Boden oder auf einer Leiter, hoch bis zur Decke (höchstens
+   * LADDER_MAX), an einer Wand entlang und ohne Nachbar-Leiter dicht daneben. Gibt die neuen Zellen zurück.
+   */
+  planLadder(f: Field, x: number, y: number, afford: number): number[] {
+    if (afford < 1) return [];
+    const open = (yy: number) => yy >= 0 && yy < f.rows && f.isOpen(f.at(x, yy));
+    // Fuß suchen: nach unten bis zum Boden oder zu einer Leiter
+    let bot = y, n = 0;
+    for (;;) {
+      if (bot >= f.rows - 1 || !open(bot + 1) || f.build[f.at(x, bot + 1)] === LADDER) break;
+      if (f.build[f.at(x, bot + 1)] !== 0 || ++n > LADDER_MAX) return []; // hinge in der Luft
+      bot++;
+    }
+    let top = bot;
+    while (top > 0 && open(top - 1) && bot - top + 1 < LADDER_MAX && (f.build[f.at(x, top - 1)] === 0 || f.build[f.at(x, top - 1)] === LADDER)) top--;
+    const onLadder = bot < f.rows - 1 && f.build[f.at(x, bot + 1)] === LADDER;
+    if (bot - top + 1 < 2 && !onLadder) return [];
+    let wall = 0;
+    for (let yy = top; yy <= bot; yy++) {
+      if (x === 0 || x === f.cols - 1 || !f.isOpen(f.at(x - 1, yy)) || !f.isOpen(f.at(x + 1, yy))) wall++;
+      for (const dx of [-2, -1, 1, 2]) { const j = f.at(x + dx, yy); if (j >= 0 && f.build[j] === LADDER) return []; }
+    }
+    if (!onLadder && wall * 2 < bot - top + 1) return []; // mitten im Raum: keine Leiter
+    const out: number[] = [];
+    for (let yy = bot; yy >= top && out.length < afford; yy--) { const i = f.at(x, yy); if (f.build[i] === 0) out.push(i); else if (f.build[i] !== LADDER) break; }
+    return out;
+  }
+
+  /** Brücke in Reihe y planen: die ganze Lücke von Kante zu Kante (höchstens BRIDGE_MAX), sonst nichts. */
+  planBridge(f: Field, x: number, y: number, afford: number): number[] {
+    if (y >= f.rows - 1) return [];
+    const hole = (xx: number) => xx >= 0 && xx < f.cols && f.isOpen(f.at(xx, y)) && f.isOpen(f.at(xx, y + 1)) && f.build[f.at(xx, y)] === 0;
+    let l = x, r = x;
+    while (hole(l - 1) && r - l + 1 <= BRIDGE_MAX) l--;
+    while (hole(r + 1) && r - l + 1 <= BRIDGE_MAX) r++;
+    const n = r - l + 1;
+    if (n > BRIDGE_MAX || n > afford) return [];
+    // Enden: Wand, Boden zum Draufstehen oder schon eine Brücke; mindestens eine Seite begehbar
+    const end = (xx: number): 0 | 1 | 2 => {
+      if (xx < 0 || xx >= f.cols) return 1;
+      const i = f.at(xx, y);
+      if (!f.isOpen(i)) return 1;
+      if (f.build[i] === BRIDGE || !f.isOpen(f.at(xx, y + 1))) return 2;
+      return 0;
+    };
+    const el = end(l - 1), er = end(r + 1);
+    if (!el || !er || (el < 2 && er < 2)) return [];
+    const out: number[] = [];
+    for (let xx = l; xx <= r; xx++) { const i = f.at(xx, y); if (f.build[f.at(xx, y + 1)] === LADDER || f.build[f.at(xx, y - 1)] === LADDER) return []; out.push(i); }
+    return out;
   }
 
   /** Wie viele offene Zellen liegen senkrecht über (x, y)? */
@@ -229,6 +301,12 @@ export class Builder {
     for (const ft of this.falling) ft.t += dt;
     this.falling = this.falling.filter(ft => ft.t < 1.4);
     for (const [c, v] of this.bounce) { if (v - dt <= 0) this.bounce.delete(c); else this.bounce.set(c, v - dt); }
+    for (const [c, v] of this.grow) {
+      if (v - dt > 0) { this.grow.set(c, v - dt); continue; }
+      this.grow.delete(c);
+      const f = this.g.field, [x, y] = f.center(c);
+      if (f.build[c] && this.g.onScreen(x, y)) { this.g.chips(x, y, '#c08a50', 3); if (rnd() < 0.4) wsfx('dig', 0.9 + rnd() * 0.3); }
+    }
   }
 
   /** Fels, Bäume, Aufbauten und Markierungen im sichtbaren Teil des Feldes. */
@@ -244,7 +322,7 @@ export class Builder {
       if (f.solid[i]) { if (!f.isChasm(i) && !f.edge[i]) this.drawRock(ctx, f, i, x, y, hh); continue; }
       if (f.special[i] === 'tree' && f.hp[i] > 0) { this.drawTree(ctx, x, y, TREE_VARIANTS[i % 3], t + (hh % 7), f.flash[i]); continue; }
       const b = f.build[i];
-      if (!b || f.hp[i] > 0) continue;
+      if (!b || f.hp[i] > 0 || this.grow.has(i)) continue;
       if (b === LADDER) this.drawLadder(ctx, x, y, f.build[i - 1] === LADDER || f.build[i + 1] === LADDER);
       else if (b === BRIDGE) this.drawBridge(ctx, x, y, f.isOpen(f.at(f.x(i) - 1, f.y(i))) && f.build[i - 1] === BRIDGE, f.x(i) < f.cols - 1 && f.build[i + 1] === BRIDGE);
       else if (b === TRAMPOLINE) this.drawTramp(ctx, x, y, this.bounce.get(i) ?? 0, t);

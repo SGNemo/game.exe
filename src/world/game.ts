@@ -842,6 +842,8 @@ export class Game {
   private bfsPrev = new Int32Array(0);
   private bfsDist = new Int32Array(0);
   private bfsQueue = new Int32Array(0);
+  /** Runde 17: wie gut der Weg bis hierher am Boden/an Wänden/über Bauten führt (nur Wahl unter gleich langen Wegen) */
+  private bfsSup = new Int32Array(0);
   private retargetBudget = 0;
   /** Wie viele Krümel gerade an jedem Block arbeiten (für "nicht alle auf einem Haufen"). */
   claims = new Uint8Array(0);
@@ -890,12 +892,13 @@ export class Game {
     this.retargetBudget--;
     if (k.kind === 'geist') { this.ghostTarget(k); return; }
     const W = f.cols, H = f.rows + 1, N = W * H;
-    if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); }
-    const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue;
+    if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); this.bfsSup = new Int32Array(N); }
+    const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue, sup = this.bfsSup;
     dist.fill(-1, 0, N);
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
     const solid = f.solid, hp = f.hp;
     const open = (ex: number, ey: number) => { if (ey === 0) return f.isEntry(ex); const i = (ey - 1) * W + ex; return !solid[i] && (hp[i] <= 0 || !f.built(i)); };
+    const supOf = (ex: number, ey: number) => this.supportAt(open, W, H, ex, ey);
     const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
     const fromTop = k.y < -BLOCK / 2;
@@ -910,9 +913,9 @@ export class Game {
     let hopD = -1, hopFrom = -1; // Sprung: ab dieser Weglänge kommen alle Ringe dazu (-2 = schon passiert)
     if (multi) {
       s0 = -2;
-      for (let ex = 0; ex < W; ex++) if (f.isEntry(ex)) { q[qt++] = ex; dist[ex] = 0; prev[ex] = -1; }
+      for (let ex = 0; ex < W; ex++) if (f.isEntry(ex)) { q[qt++] = ex; dist[ex] = 0; prev[ex] = -1; sup[ex] = 1; }
       if (pOn && fromTop) hopD = PORTAL_HOP;
-    } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; }
+    } else { q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; sup[s0] = 0; }
     const rootOf = (e: number) => { while (prev[e] >= 0) e = prev[e]; return e; };
     const kind = k.kind;
     const want = (kind === 'spreng' ? 28 : kind === 'sucher' ? 60 : k.trait === 'traeumer' ? 24 : 14) + CROWD_WANT + (this.build.follows(k) ? 30 : 0);
@@ -920,7 +923,7 @@ export class Game {
     for (;;) {
       if (hopD >= 0 && (qh >= qt || dist[q[qh]] >= hopD)) {
         // alle Ringe erreichbar, sobald die Breitensuche so weit ist (Reihenfolge bleibt richtig)
-        for (const pi of pc) { const pe = pi + W; if (dist[pe] < 0) { dist[pe] = hopD; prev[pe] = hopFrom; q[qt++] = pe; } }
+        for (const pi of pc) { const pe = pi + W; if (dist[pe] < 0) { dist[pe] = hopD; prev[pe] = hopFrom; sup[pe] = sup[hopFrom] + 1; q[qt++] = pe; } }
         hopD = -2;
       }
       if (!(qh < qt && found < want && qh < 4000)) break;
@@ -931,8 +934,12 @@ export class Game {
         const nx = ex + dx, ny = ey + dy;
         if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
         const ne = ny * W + nx;
-        if (dist[ne] >= 0) continue;
-        if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; q[qt++] = ne; continue; }
+        if (dist[ne] >= 0) {
+          // Runde 17: gleich lange Wege gibt es viele, lieber den am Boden, an der Wand oder über Leitern/Brücken
+          if (dist[ne] === d + 1 && prev[ne] >= 0 && sup[e] > sup[prev[ne]]) { sup[ne] += sup[e] - sup[prev[ne]]; prev[ne] = e; }
+          continue;
+        }
+        if (open(nx, ny)) { dist[ne] = d + 1; prev[ne] = e; sup[ne] = sup[e] + supOf(nx, ny); q[qt++] = ne; continue; }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
         if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
         if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
@@ -985,6 +992,7 @@ export class Game {
     for (let e = bestStand; e >= 0 && e !== s0; e = prev[e]) cells.push(e);
     const path: number[] = [];
     let tpAt = -1;
+    const jx = (rnd() - 0.5) * 4; // ein Versatz je Weg statt Zittern an jedem Wegpunkt
     if (multi && cells.length && cells[cells.length - 1] >= W) {
       // Runde 13: von oben in den Schacht zum Portal-Bogen, dann in den Ring springen
       if (fromTop && k.y < GROUND_Y + 4) path.push((f.shaftX0 + f.shaftX1) / 2 + (rnd() - 0.5) * 6, GROUND_Y - 8);
@@ -1011,7 +1019,9 @@ export class Game {
         const qx = s0 % W, qy = (s0 - qx) / W;
         if (Math.abs(qx - ex) + Math.abs(qy - ey) > 1) { path.push(f.left + qx * BLOCK + BLOCK / 2, (qy - 1) * BLOCK + BLOCK / 2); tpAt = 0; }
       }
-      path.push(f.left + ex * BLOCK + BLOCK / 2 + (rnd() - 0.5) * 4, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : 0));
+      // mit Boden darunter: Wegpunkt tiefer, so läuft der Krümel auf dem Boden statt in Zellmitte zu schweben
+      const onFloor = ey > 0 && (ey === H - 1 || !open(ex, ey + 1)) && f.build[(ey - 1) * W + ex] !== LADDER;
+      path.push(f.left + ex * BLOCK + BLOCK / 2 + jx, (ey - 1) * BLOCK + BLOCK / 2 + (ey === 0 ? -2 : onFloor ? 3 : 0));
     }
     const [cx, cy] = f.center(best);
     path.push(cx + k.tx, cy + k.ty);
@@ -1163,7 +1173,7 @@ export class Game {
           const dx = gx - k.x, dy = gy - k.y;
           const d = Math.hypot(dx, dy);
           const last = k.target >= 0 && k.pi * 2 >= k.path.length - 2;
-          if (d < 2.5 && k.target >= 0) {
+          if ((d < 2.5 || (!last && d < 6)) && k.target >= 0) { // Runde 17: Ecken weich nehmen statt Zickzack
             if (last) { k.mining = true; k.t = rnd() * st.biteInterval * 0.5; k.dirX = k.sx !== 0 ? -k.sx : k.dirX; break; }
             else { this.portals.next(k); if (k.tpT && k.tpT > 0) break; }
           } else {
@@ -1446,6 +1456,18 @@ export class Game {
   }
 
   /** Weg aus dem Bau durch den Schacht hoch und zum Haus. */
+  /**
+   * Runde 17: Halt einer Weg-Zelle (Reihe 0 = Schacht, darunter das Feld): Leiter/Brücke 3, Boden darunter 2,
+   * Wand daneben 1, frei in der Luft 0. Wählt nur unter gleich langen Wegen, ändert also kein Tempo.
+   */
+  private supportAt(open: (x: number, y: number) => boolean, W: number, H: number, ex: number, ey: number): number {
+    if (ey === 0) return 1;
+    const b = this.field.build[(ey - 1) * W + ex];
+    if (b === LADDER || b === BRIDGE) return 3;
+    if (ey === H - 1 || !open(ex, ey + 1)) return 2;
+    return ex === 0 || ex === W - 1 || !open(ex - 1, ey) || !open(ex + 1, ey) ? 1 : 0;
+  }
+
   pathHome(k: Krumel, hx: number, usePortal = true): number[] {
     const f = this.field, W = f.cols, H = f.rows + 1;
     const out: number[] = [];
@@ -1460,7 +1482,9 @@ export class Game {
       const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1), sy = clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
       let qh = 0, qt = 0, goal = -1;
       const s0 = sy * W + sx;
-      q[qt++] = s0; dist[s0] = 0; prev[s0] = -1;
+      if (this.bfsSup.length < N) this.bfsSup = new Int32Array(N);
+      const sup = this.bfsSup;
+      q[qt++] = s0; dist[s0] = 0; prev[s0] = -1; sup[s0] = 0;
       // Runde 13: erster Ring unterwegs (Sprung zum Bogen im Schacht, wenn das kürzer ist)
       const pmark = this.portals.mark, pOn = usePortal && pmark.length === N && this.portals.usable().length > 0;
       let pFirst = -1;
@@ -1473,8 +1497,12 @@ export class Game {
           const nx = ex + dx, ny = ey + dy;
           if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
           const ne = ny * W + nx;
-          if (dist[ne] >= 0 || !open(nx, ny)) continue;
-          dist[ne] = dist[e] + 1; prev[ne] = e; q[qt++] = ne;
+          if (dist[ne] >= 0) {
+            if (dist[ne] === dist[e] + 1 && prev[ne] >= 0 && sup[e] > sup[prev[ne]]) { sup[ne] += sup[e] - sup[prev[ne]]; prev[ne] = e; }
+            continue;
+          }
+          if (!open(nx, ny)) continue;
+          dist[ne] = dist[e] + 1; prev[ne] = e; sup[ne] = sup[e] + this.supportAt(open, W, H, nx, ny); q[qt++] = ne;
         }
       }
       const viaPortal = pFirst >= 0 && dist[pFirst] + PORTAL_HOP < (goal >= 0 ? dist[goal] : Infinity);
