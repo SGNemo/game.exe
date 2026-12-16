@@ -68,6 +68,17 @@ export interface Stats {
   starMult: number;      // Stern: Schaden je Block im 3×3
   shadeMult: number;     // Schatten: Schaden des Aufpralls nach dem Sprung (Ziel + Nachbarn)
   shadeEvery: number;    // Schatten: Sekunden zwischen Sprüngen
+  pilz: number;          // Runde 15: Leben & Glück (Pilz, Imker, Spiegel)
+  imker: number;
+  spiegel: number;
+  pilzEvery: number;     // Pilz: Sekunden zwischen zwei gepflanzten Pilzen
+  pilzGrow: number;      // Pilz: so lange wächst ein Pilz, bis er platzt (s)
+  pilzMult: number;      // Pilz: Schaden beim Platzen (× eigener Schaden), Nachbarn die Hälfte
+  pilzChain: number;     // Pilz: Chance, dass beim Platzen nebenan ein neuer Pilz keimt
+  beeN: number;          // Imker: Bienen je Imker
+  beeMult: number;       // Imker: Schaden je Stich (× Schaden des Imkers)
+  mirrorEvery: number;   // Spiegel: Sekunden zwischen gespiegelten Fähigkeiten
+  mirrorMult: number;    // Spiegel: Stärke der gespiegelten Fähigkeit
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -207,8 +218,11 @@ export function computeStats(s: GameState): Stats {
   const lanze = SC(C('lanze'));
   const stern = SC(C('stern'));
   const schatten = SC(C('schatten'));
+  const pilz = SC(C('pilz'));
+  const imker = SC(C('imker'));
+  const spiegel = SC(C('spiegel'));
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten;
+    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
@@ -229,7 +243,7 @@ export function computeStats(s: GameState): Stats {
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
     + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger
-    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten) * drumBoost * frostBoost;
+    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -244,7 +258,7 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
-    kristall, glut, lanze, stern, schatten,
+    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel,
     resoEvery: 6 * Math.pow(0.9, L('klangkristall')),
     resoN: 4 + L('klangkristall'),
     resoMult: 2 + 0.25 * L('klangkristall'),
@@ -258,6 +272,14 @@ export function computeStats(s: GameState): Stats {
     starMult: 7 + L('sternbild'),
     shadeMult: 6 + 2 * L('schattensprung'),
     shadeEvery: 8 * Math.pow(0.9, L('schattensprung')),
+    pilzEvery: 8 * Math.pow(0.9, L('sporen')),
+    pilzGrow: 5,
+    pilzMult: 4 + L('sporen'),
+    pilzChain: Math.min(0.6, 0.3 + 0.04 * L('sporen')),
+    beeN: 2 + Math.floor(L('bienenstock') / 2),
+    beeMult: 0.5 + 0.06 * L('bienenstock'),
+    mirrorEvery: 10 * Math.pow(0.9, L('spiegelglanz')),
+    mirrorMult: 1 + 0.1 * L('spiegelglanz'),
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),

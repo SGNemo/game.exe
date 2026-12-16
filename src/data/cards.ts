@@ -62,9 +62,13 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   lanze: { sheet: 'krumel_lanze', tint: '#8c9ab4', fallback: 'krumel' },
   stern: { sheet: 'krumel_stern', tint: '#8f82ec', fallback: 'krumel' },
   schatten: { sheet: 'krumel_schatten', tint: '#463a66', fallback: 'krumel' },
+  // Runde 15: Leben & Glück (auch Tiefen-Karten, Set „Glücksbringer“)
+  pilz: { sheet: 'krumel_pilz', tint: '#d8584a', fallback: 'krumel' },
+  imker: { sheet: 'krumel_imker', tint: '#f2c04a', fallback: 'krumel' },
+  spiegel: { sheet: 'krumel_spiegel', tint: '#c4d0e8', fallback: 'krumel' },
 };
 /** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
-export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300 };
+export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170 };
 /** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
 export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
   const w = WORKERS[kind];
@@ -135,6 +139,13 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Sternen-Krümel: rufen Sternschnuppen, die in 3×3 Blöcke einschlagen`, icon: wicon('stern', 'cast') },
   { id: 'schatten', name: 'Schatten-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.schatten,
     effect: l => `${l} Schatten-Krümel: springen durch die Dunkelheit zu fernen Blöcken und reißen ein Loch`, icon: wicon('schatten', 'cast') },
+  // Runde 15: Leben & Glück
+  { id: 'pilz', name: 'Pilz-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.pilz,
+    effect: l => `${l} Pilz-Krümel: pflanzen Pilze an die Wand, die wachsen und platzen – manchmal keimt nebenan ein neuer`, icon: wicon('pilz', 'cast') },
+  { id: 'imker', name: 'Imker-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.imker,
+    effect: l => `${l} Imker-Krümel: ihre Bienen schwärmen aus und knabbern Blöcke ringsum an`, icon: wicon('imker', 'cast') },
+  { id: 'spiegel', name: 'Spiegel-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.spiegel,
+    effect: l => `${l} Spiegel-Krümel: machen die Fähigkeit eines anderen Krümels im Schwarm nach`, icon: wicon('spiegel', 'cast') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },

@@ -1784,6 +1784,7 @@ def main():
     import sprites_round12  # Kuriositäten (Easter Eggs)
     import sprites_oberwelt  # Runde 10: Oberwelt-Biome (Dorf zieht nach Kernbruch um) und Oberwelt-Stufen
     import sprites_round15  # Runde 11: Tiefen-Krümel (Kristall, Glut, Lanze, Stern, Schatten), läuft direkt nach Runde 2
+    import sprites_leben  # Runde 15: Pilz-, Imker-, Spiegel-Krümel, läuft direkt nach Runde 11 (add_workers3)
     import sprites_round13  # Runde 10: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere je Biom, Burg/Sternwarte/Zeppelin
     import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
     import sprites_dorf2  # Runde 11 Polish: Dorfbäume, Friedhof, Tiergarten, Anlaufstellen
@@ -1856,6 +1857,7 @@ def main():
     sprites_round1.add_round1(sheets)
     sprites_round2.add_round2(sheets)
     sprites_round15.add_workers3(sheets)  # neue Arten vor Runde 3, damit Füße/Seil/Skins sie mitnehmen
+    sprites_leben.add_workers4(sheets)  # Runde 15: Pilz, Imker, Spiegel (gleicher Grund)
     sprites_round3.add_round3(sheets)
     sprites_round4.add_round4(sheets)
     sprites_round5.add_round5(sheets)

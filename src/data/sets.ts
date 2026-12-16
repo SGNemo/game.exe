@@ -39,6 +39,7 @@ export const SETS: SetDef[] = [
   set('allerlei', 'Allerlei', ['eule', 'klee', 'schatz'], { luck: 0.1, shard: 0.1 }),
   set('sonderlinge', 'Sonderlinge', ['riese', 'flitzer', 'knirps', 'dicker', 'glieder'], { speed: 0.1, dmg: 0.1 }),
   set('tiefenvolk', 'Tiefenvolk', ['kristall', 'glut', 'lanze', 'stern', 'schatten'], { dmg: 0.1, value: 0.1 }),
+  set('gluecksbringer', 'Glücksbringer', ['pilz', 'imker', 'spiegel'], { dmg: 0.05, luck: 0.05 }),
   set('helden', 'Heldenhalle', ['h_koenig', 'h_ritter', 'h_hexe', 'h_drache'], { ore: 0.5, dmg: 0.25 }),
 ];
 

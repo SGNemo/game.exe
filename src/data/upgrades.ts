@@ -204,6 +204,13 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Sternschnuppe alle ${fmt(11 * Math.pow(0.88, l))} s mit ${x(7 + l)} auf 3×3 Blöcke` },
   { id: 'schattensprung', name: 'Schattensprung', group: 'Spezial-Krümel', baseCost: 1e12, growth: 3.5, max: 6, unlockOre: 0, needCard: 'schatten',
     effect: l => `Schattensprung alle ${fmt(8 * Math.pow(0.9, l))} s, Aufprall ${x(6 + 2 * l)} auf das Ziel und seine Nachbarn` },
+  // Runde 15: Leben & Glück
+  { id: 'sporen', name: 'Sporenregen', group: 'Spezial-Krümel', baseCost: 3e5, growth: 3, max: 8, unlockOre: 0, needCard: 'pilz',
+    effect: l => `2 Pilze alle ${fmt(8 * Math.pow(0.9, l))} s, jeder platzt mit ${x(4 + l)}, ${pct(Math.min(0.6, 0.3 + 0.04 * l))} Chance auf einen neuen Pilz` },
+  { id: 'bienenstock', name: 'Bienenstock', group: 'Spezial-Krümel', baseCost: 5e7, growth: 3.2, max: 8, unlockOre: 0, needCard: 'imker',
+    effect: l => `${2 + Math.floor(l / 2)} Bienen je Imker, Stich ${x(0.5 + 0.06 * l)}` },
+  { id: 'spiegelglanz', name: 'Spiegelglanz', group: 'Spezial-Krümel', baseCost: 5e9, growth: 3.5, max: 6, unlockOre: 0, needCard: 'spiegel',
+    effect: l => `Spiegeln alle ${fmt(10 * Math.pow(0.9, l))} s, ${x(1 + 0.1 * l)} so stark` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
     effect: l => `+${l} Reihen Nägel: jede Kugel trifft mehr Nägel, und jeder Nagel steigt mit seinen Treffern im Level (+${pct(PEG_LV_BONUS)} Kugel-Wert je Level und Treffer)` },

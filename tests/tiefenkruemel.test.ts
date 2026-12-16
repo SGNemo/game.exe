@@ -17,7 +17,7 @@ describe('Tiefen-Krümel (Runde 11)', () => {
       expect(WORKERS[id]).toBeTruthy();
       const up = UPGRADES.find(u => u.needCard === id);
       expect(up?.max).toBeGreaterThan(0);
-      expect(SET_OF[id]?.id).toBe('tiefenvolk');
+      expect(SET_OF[id]?.id).toBe(['pilz', 'imker', 'spiegel'].includes(id) ? 'gluecksbringer' : 'tiefenvolk');
     }
   });
 
@@ -40,15 +40,15 @@ describe('Tiefen-Krümel (Runde 11)', () => {
     // bei 90 m nur die ersten beiden
     const mid = new Set<string>();
     for (let n = 0; n < 20000; n++) mid.add(rollCard(1, rnd, 90).id);
-    expect(mid.has('kristall') && mid.has('glut')).toBe(true);
-    expect(mid.has('lanze') || mid.has('stern') || mid.has('schatten')).toBe(false);
+    expect(mid.has('kristall') && mid.has('glut') && mid.has('pilz')).toBe(true);
+    expect(mid.has('lanze') || mid.has('stern') || mid.has('schatten') || mid.has('imker') || mid.has('spiegel')).toBe(false);
   });
 
   it('Karten zählen als Krümel, Upgrades wirken gedeckelt', () => {
     const s = newState();
     for (const id of DEEP) s.cards[id] = 2;
     const st = computeStats(s);
-    expect([st.kristall, st.glut, st.lanze, st.stern, st.schatten]).toEqual([2, 2, 2, 2, 2]);
+    expect([st.kristall, st.glut, st.lanze, st.stern, st.schatten, st.pilz, st.imker, st.spiegel]).toEqual([2, 2, 2, 2, 2, 2, 2, 2]);
     const base = { reso: st.resoEvery, star: st.starEvery, len: st.lanceLen };
     for (const id of ['klangkristall', 'glutkern', 'wurfarm', 'sternbild', 'schattensprung']) s.upgrades[id] = UPGRADES.find(u => u.id === id)!.max!;
     const up = computeStats(s);
