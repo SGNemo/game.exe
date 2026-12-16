@@ -614,6 +614,7 @@ export class Game {
   private watchBallsT = 0;
   /** Spieler wirft selbst ein: solange die Kugeln rollen (und kurz danach), startet kein Kino-Modus. */
   playerDrop() {
+    if (this.s.store.n > 0) this.s.totals.drops = (this.s.totals.drops || 0) + 1; // Runde 14: Tutorial-Schritt „Kugeln einwerfen“
     this.dropAll();
     if (this.dropQueue > 0) this.watchBallsT = 8;
     this.noteInput();
