@@ -17,7 +17,7 @@ describe('Höhlen-Optik Runde 11: Fels ohne Kachel-Gitter', () => {
     const s = new Seams();
     s.begin(4); s.note(0, 'stone'); s.note(1, 'stone_rich');
     const calls: number[][] = [];
-    const ctx = { fillStyle: '', fillRect: (...a: number[]) => calls.push(a) } as unknown as CanvasRenderingContext2D;
+    const ctx = { fillStyle: '', fillRect: (...a: number[]) => calls.push(a), rect: (...a: number[]) => calls.push(a), beginPath: () => {}, fill: () => {} } as unknown as CanvasRenderingContext2D;
     s.draw(ctx, 2, 2, 0, 16);
     expect(calls.length).toBe(1); // nur die Fuge zwischen 0 und 1
     s.begin(4); calls.length = 0;

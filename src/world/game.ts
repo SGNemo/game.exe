@@ -38,8 +38,10 @@ import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
-import { glowPx } from './glow';
+import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
+import { FieldCache } from './fieldcache';
+import { RectBatch } from './batch';
 import { glow } from './glow';
 import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
@@ -196,6 +198,15 @@ const ORE_COLOR: Record<string, string> = {
 };
 const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
+/** Runde 14: Zwischenspeicher für ruhende Blöcke (zum Vergleichen im Browser abschaltbar: ?feldcache=0) */
+const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
+const fieldIds = new WeakMap<object, number>();
+let fieldIdNext = 1;
+function fieldId(f: object): number { let n = fieldIds.get(f); if (!n) { n = fieldIdNext++; fieldIds.set(f, n); } return n; }
+/** Sonderblöcke, die nur ein Bild haben (keine eigene Zeichnung mit Schloss/Balken/Schutt): dürfen in den Zwischenspeicher */
+function cachedSpecial(sp: string): boolean { return sp !== 'tree' && sp !== 'rubble' && sp !== 'crust' && !isBlockKind(sp); }
+const veinIds = new Map<string, number>();
+function veinId(v: string): number { if (!v) return 0; let n = veinIds.get(v); if (n === undefined) { n = veinIds.size + 1; veinIds.set(v, n); } return n; }
 const SPARKLY_ORE = new Set(['coal', 'copper', 'iron', 'crystal', 'gold', 'emerald', 'stardust', 'shard']);
 /** Eigenleuchten von Erz und Gestein: Farbe (rgb), Stärke, nur jeder n-te Block (Gestein). Kohle bleibt matt. */
 const ORE_GLOW: Record<string, [string, number, number]> = {
@@ -614,6 +625,7 @@ export class Game {
   private watchBallsT = 0;
   /** Spieler wirft selbst ein: solange die Kugeln rollen (und kurz danach), startet kein Kino-Modus. */
   playerDrop() {
+    if (this.s.store.n > 0) this.s.totals.drops = (this.s.totals.drops || 0) + 1; // Runde 14: Tutorial-Schritt „Kugeln einwerfen“
     this.dropAll();
     if (this.dropQueue > 0) this.watchBallsT = 8;
     this.noteInput();
@@ -3146,6 +3158,8 @@ export class Game {
     }
 
     for (const p of this.parts) {
+      // Runde 14 (Leistung): Partikel außerhalb des Bildes nicht zeichnen (Explosionen sind bis ~size×20 groß)
+      if (!this.inView(p.x, p.y, 40 + p.size * (p.k === 'sprite' ? 24 : 2))) continue;
       const a = Math.max(0, Math.min(1, (p.life / p.max) * 2));
       if (p.k === 'sprite') {
         const a = sheets.explosion.animations.boom;
@@ -3361,10 +3375,75 @@ export class Game {
       glows.push([x, y, og[0], r, Math.min(0.9, a)]);
       ol.push(x, y, r * 1.5, Math.min(1, 0.3 + a * 0.75));
     };
+    // Runde 14 (Leistung): gewöhnliche Blöcke kommen fertig gemalt aus dem Zwischenspeicher (fieldcache.ts),
+    // hier wird für sie nur noch gezeichnet, was sich bewegt oder leuchtet. Sonderblöcke und wackelnde Blöcke wie bisher.
+    const fc = this.fieldCache;
+    const useCache = !!this.layers.dark && FIELD_CACHE;
+    if (useCache) {
+      fc.begin(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      const code = (i: number): number => {
+        if (!f.isAlive(i)) return f.solid[i] ? -1 : 0;
+        const c = 1 | (f.built(i) ? 2 : 0) | (f.solid[i] ? 4 : 0);
+        const sp = f.special[i];
+        if (f.link[i] >= 0 || (sp && !cachedSpecial(sp))) return c | 8;
+        if (sp) return c | 8 | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (f.exposed[i] ? 256 : 0) | (veinId(sp) << 16);
+        return c | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (odist[i] << 9) | (f.density[i] << 13) | (veinId(f.vein[i]) << 16);
+      };
+      fc.draw(ctx, f.cols, f.rows, f.left, c0, c1, r0, r1, code, (c, cells) => {
+        const ts = this.tileSeams;
+        ts.begin(f.cols * f.rows);
+        for (const i of cells) fc.kind[i] = this.paintCachedCell(c, i, ts, odist, nCrack, crackOf, rimOn, seamB, seamZ, seamO);
+        ts.draw(c, f.cols, f.rows, f.left, BLOCK);
+      });
+    }
+    const fck = fc.kind;
     for (let row = r0; row <= r1; row++) for (let i = row * f.cols + c0, ie = row * f.cols + c1; i <= ie; i++) {
       if (!f.isAlive(i) || !f.built(i) || f.solid[i] || f.special[i] === 'tree') continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2;
       const y = f.y(i) * BLOCK + BLOCK / 2;
+      if (useCache && fck[i] && !(f.flash[i] > 0)) {
+        // fertig gemalt: nur Leuchten, Glitzern, Glanz-Streifen, Blumen (gleiche Regeln wie unten für Blöcke ohne Sonderart)
+        const kk = fck[i], hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
+        if ((kk & 7) === 4) {
+          // Sonderblock ohne eigene Zeichnung (Gold, Bombe, Schatz …): Leuchten und Funkeln wie unten
+          const sp = f.special[i];
+          const hidden = (sp === 'treasure' || sp === 'ultra') && !f.exposed[i];
+          if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp, hh, 2, 1);
+          const dn = this.denyFx.get(i);
+          if (dn !== undefined) this.drawDeny(ctx, x, y, dn);
+          if ((kk & 8) && f.y(i) === 0 && f.depth0 === 0 && hasSheet('flora') && hh % 3 !== 0) {
+            const kind = FLORA[(hh >>> 9) % FLORA.length];
+            drawSprite(ctx, 'flora', kind, t, x + ((hh >>> 3) % 5) - 2, y - BLOCK, { flip: (hh & 2) > 0 });
+          }
+          this.specialFx(ctx, i, sp, hidden, x, y, glows);
+          continue;
+        }
+        if ((kk & 3) !== 3) {
+          const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
+          if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
+        }
+        const d = f.density[i];
+        selfGlow(i, x, y, f.ore(i), hh, d, 1);
+        const dn = this.denyFx.get(i);
+        if (dn !== undefined) this.drawDeny(ctx, x, y, dn);
+        if (d >= 1 && SPARKLY_ORE.has(f.ore(i))) {
+          const ph = (t * (0.35 + d * 0.25) + (hh % 997) / 97) % (d === 2 ? 7 : 16);
+          if (ph < 0.5) {
+            const sx = x - 5 + (hh % 11), sy = y - 5 + ((hh >>> 5) % 11);
+            if (hasSheet('sparkle')) drawSprite(ctx, 'sparkle', 'twinkle', 0, sx, sy, { frame: Math.floor(ph * 12) });
+            else { ctx.fillStyle = '#c8fbff'; ctx.fillRect(sx, sy, 1, 1); }
+          }
+        }
+        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
+          const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
+          if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
+        }
+        if ((kk & 8) && f.y(i) === 0 && f.depth0 === 0 && hasSheet('flora') && hh % 3 !== 0) {
+          const kind = FLORA[(hh >>> 9) % FLORA.length];
+          drawSprite(ctx, 'flora', kind, t, x + ((hh >>> 3) % 5) - 2, y - BLOCK, { flip: (hh & 2) > 0 });
+        }
+        continue;
+      }
       const fr = f.hp[i] / f.maxHp[i];
       const crackFrame = crackOf(fr, nCrack);
       if (f.isGiga(i)) {
@@ -3479,21 +3558,7 @@ export class Game {
         ctx.fillStyle = 'rgba(10,6,20,0.3)';
         ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
       }
-      if (sp === 'treasure' || sp === 'ultra') {
-        if (!hidden) {
-          glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 20 + 3 * Math.sin(t * 1.1 + i), 0.45 + 0.1 * Math.sin(t * 1.1 + i)]);
-          if (rnd() < 0.012) this.sparkle(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 1);
-        } else {
-          // versteckt: ganz leichtes, langsames Schimmern durch den Stein
-          const sh = Math.max(0, Math.sin(t * 0.35 + i * 2.1));
-          if (sh > 0.6) glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 8, (sh - 0.6) * 0.5]);
-        }
-      } else if (sp === 'laser') glows.push([x, y, '255,90,216', 10 + 1.5 * Math.sin(t * 1.2 + i)]);
-      else if (sp === 'bomb') glows.push([x, y, '255,140,80', 8 + 1 * Math.sin(t * 1.6 + i)]);
-      else if (sp === 'gold' && Math.sin(t * 1.1 + i) > 0.97) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
-      }
+      this.specialFx(ctx, i, sp, hidden, x, y, glows);
     }
     seams.draw(ctx, f.cols, f.rows, f.left, BLOCK);
     this.build.render(ctx);
@@ -3505,10 +3570,8 @@ export class Game {
     ctx.fillStyle = dg;
     ctx.fillRect(f.left, 0, f.width, f.height);
     // Leuchten (additiv)
-    for (const [gx, gy, col, r, a] of glows) {
-      glow(ctx, gx, gy, r, col, a ?? 0.55);
-      if (a === undefined) ol.push(gx, gy, r * 1.6, 0.6); // Schatz, Laser, Bombe: auch im Dunkeln zu sehen
-    }
+    glowMany(ctx, glows);
+    for (const [gx, gy, , r, a] of glows) if (a === undefined) ol.push(gx, gy, r * 1.6, 0.6); // Schatz, Laser, Bombe: auch im Dunkeln zu sehen
     // Aufbau-Kante leuchtet
     if (f.appear < 1) {
       const yy = f.height * (1 - f.appear);
@@ -3516,6 +3579,89 @@ export class Game {
       ctx.fillRect(f.left, yy - 1, f.width, 2);
     }
     this.renderTorches(ctx);
+  }
+
+  /** Leuchten und Funkeln der Sonderblöcke (Schatz, Laser, Bombe, Gold), jedes Bild. */
+  private specialFx(ctx: CanvasRenderingContext2D, i: number, sp: string, hidden: boolean, x: number, y: number, glows: [number, number, string, number, number?][]) {
+    const t = this.time;
+    if (sp === 'treasure' || sp === 'ultra') {
+      if (!hidden) {
+        glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 20 + 3 * Math.sin(t * 1.1 + i), 0.45 + 0.1 * Math.sin(t * 1.1 + i)]);
+        if (rnd() < 0.012) this.sparkle(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 1);
+      } else {
+        // versteckt: ganz leichtes, langsames Schimmern durch den Stein
+        const sh = Math.max(0, Math.sin(t * 0.35 + i * 2.1));
+        if (sh > 0.6) glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 8, (sh - 0.6) * 0.5]);
+      }
+    } else if (sp === 'laser') glows.push([x, y, '255,90,216', 10 + 1.5 * Math.sin(t * 1.2 + i)]);
+    else if (sp === 'bomb') glows.push([x, y, '255,140,80', 8 + 1 * Math.sin(t * 1.6 + i)]);
+    else if (sp === 'gold' && Math.sin(t * 1.1 + i) > 0.97) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
+    }
+  }
+
+  private fieldCache = new FieldCache();
+  private trailBatch = new RectBatch();
+  private tileSeams = new Seams();
+  /**
+   * Runde 14 (Leistung): malt einen gewöhnlichen Block (ohne Sonderart) ruhend in eine Kachel des Zwischenspeichers:
+   * Bild, Abdunkeln, Schicht-Band, Riss, Kantenlicht, Armut-Schatten – genau wie in renderField, nur ohne Wackeln.
+   * Gibt zurück, wie er gemalt wurde (1 Erz im Gestein, 2 Zonen-Erz, 3 Gestein, +8 Gras), 0 = nicht hier (live gezeichnet).
+   */
+  private paintCachedCell(ctx: CanvasRenderingContext2D, i: number, seams: Seams, odist: Uint8Array, nCrack: number,
+    crackOf: (fr: number, n: number) => number, rimOn: boolean, seamB: string, seamZ: string, seamO: string): number {
+    const f = this.field, t = this.time;
+    const sp = f.special[i];
+    if (!f.isAlive(i) || !f.built(i) || f.solid[i] || (sp && !cachedSpecial(sp)) || f.isGiga(i)) return 0;
+    const x = f.left + f.x(i) * BLOCK + BLOCK / 2;
+    const y = f.y(i) * BLOCK + BLOCK / 2;
+    const anim = this.blockAnim(i);
+    const va = sheets.block?.animations[anim];
+    const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
+    let kind = 3, oreA: string | null = null;
+    if (sp) {
+      // Sonderblock mit einfachem Bild (Gold, Bombe, Splitter, Münze, Schatz …): Kachel ohne Abdunkeln und Bänder
+      kind = 4;
+      drawSprite(ctx, 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: false });
+    } else if (f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
+      kind = 1;
+      const ra = sheets.ore_rock!.animations[oreA];
+      drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+      if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+      const sho = DEPTH_SHADE[odist[i]] ?? 0;
+      if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
+    } else if (hasAnim('zone_ore', anim)) {
+      kind = 2;
+      const za = sheets.zone_ore?.animations[anim];
+      drawSprite(ctx, seamZ, anim, t, x, y, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
+      if (seamZ !== 'zone_ore') seams.note(i, anim);
+      const shz = DEPTH_SHADE[odist[i]] ?? 0;
+      if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
+    } else {
+      const smooth = seamB !== 'block' && !anim.startsWith('grass');
+      drawSprite(ctx, smooth ? seamB : 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: (hh & 64) > 0 });
+      if (smooth) {
+        seams.note(i, anim);
+        const sh = DEPTH_SHADE[odist[i]] ?? 0;
+        if (sh) { ctx.fillStyle = `rgba(8,3,20,${sh})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
+      }
+      if (!f.vein[i]) {
+        const tn = f.tint(i);
+        if (tn) {
+          ctx.fillStyle = tn > 0 ? `rgba(255,236,210,${tn})` : `rgba(8,4,18,${-tn * 1.6})`;
+          ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
+        }
+      }
+    }
+    const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
+    if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
+    if (rimOn) this.rim(ctx, f, i);
+    if (!sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
+      ctx.fillStyle = 'rgba(10,6,20,0.3)';
+      ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
+    }
+    return kind | (anim.startsWith('grass') ? 8 : 0);
   }
 
   /** Schräger Glanz-Streifen über einen Block, u = 0…1 Fortschritt (zwei Pixel breit, Mitte heller). */
@@ -4106,17 +4252,19 @@ export class Game {
     // Schweif in der Farbe der Kugel: drei kleiner werdende Pixel-Quadrate gegen die Flugrichtung
     const segs = this.fxLean ? 2 : 3;
     ctx.globalCompositeOperation = 'lighter';
+    // Runde 14 (Leistung): Schweife gleicher Farbe und Stärke als ein Pfad (additiv, ohne Überlappung im Pfad = gleiches Bild)
+    const tb = this.trailBatch;
     for (const b of this.balls) {
       if (b.vx * b.vx + b.vy * b.vy < 900 || !this.inView(b.x, b.y, 16)) continue;
-      ctx.fillStyle = this.px.trailColor(b, t);
+      let col = this.px.trailColor(b, t);
       const own = !b.kind && this.s.look.trail !== 'none'; // Kugel-Schweif aus dem Gem-Laden (nur normale Kugeln)
       for (let k = 1; k <= segs; k++) {
-        if (own) ctx.fillStyle = trailTint(this.s.look, k, t, b.x * 0.01) ?? ctx.fillStyle;
+        if (own) col = trailTint(this.s.look, k, t, b.x * 0.01) ?? col;
         const s = b.r * (1.9 - 0.4 * k);
-        ctx.globalAlpha = 0.72 - 0.2 * k;
-        ctx.fillRect(b.x - b.vx * 0.026 * k - s / 2, b.y - b.vy * 0.026 * k - s / 2, s, s);
+        tb.add(`${col}|${k}`, b.x - b.vx * 0.026 * k - s / 2, b.y - b.vy * 0.026 * k - s / 2, s, s);
       }
     }
+    tb.flush(ctx, st => { const p = st.lastIndexOf('|'); ctx.fillStyle = st.slice(0, p); ctx.globalAlpha = 0.72 - 0.2 * Number(st.slice(p + 1)); });
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     for (const b of this.balls) {

@@ -239,7 +239,7 @@ async function start() {
   const s = loaded ?? newState();
   game = new Game(s);
   // Runde 10: neues Musikstück zum ersten Mal gehört -> kleine Meldung
-  onNewTrack(name => game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
+  onNewTrack(name => isUnlocked(game.s, 'dorf') && game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
   // Runde 14: Wunsch an der Musik-Box kann selten eine Kuriosität bringen
   onWish(have => game.curios?.onWish(have));
   // Runde 13: Sonder-Platten über den Fortschritt (Rekordtiefe, Kernbrüche)

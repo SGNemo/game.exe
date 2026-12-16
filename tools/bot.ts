@@ -456,7 +456,7 @@ try {
       P.claimGoals(s); // passiert im Spiel von selbst (Ziel-Leiste)
       // Auch wer nie klickt, folgt dem Einstiegs-Ziel „Klick ins Feld“ einmal (sonst bleibt die ganze Ziel-Kette dort hängen)
       if (!away && s.totals.clicks === 0) { const ex = g.exposed(); if (ex.length) { (g as any).build.toggleMark(ex[0]); s.totals.clicks++; } }
-      checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts)
+      if (isUnlocked(s, 'erfolge')) checkAchievements({ s, krumel: g.krumel.length }); // im Spiel jede Sekunde (ui/achievements.ts), erst nach der Freischaltung
       if (away) { next = t + 60; checkNumbers(); trackStall(); track(); continue; }
       g.markActive(); // Runde 9: Reinschauen = Eingabe (dazwischen trödeln die Krümel, wenn es länger als AFK_AFTER dauert)
       let hint = stuckHint(s, g.st, g.stallInfo());
