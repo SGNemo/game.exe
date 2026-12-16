@@ -2,7 +2,10 @@
 // rein aus relics.ts; hier: je Feld einmal platzieren, je Motiv ein Bild zwischenspeichern und hinter die Blöcke malen.
 // Die Blöcke davor decken es zu – sichtbar wird es Stück für Stück, wenn die Krümel graben.
 import { BLOCK, type Field } from './field';
-import { placeRelics, relicPixels, RELIC_KINDS, type Relic } from './relics';
+import { embedPixels, placeRelics, relicPixels, RELIC_KINDS, type Relic } from './relics';
+
+/** Rand der Felsplatte um einen Fund (Pixel) */
+const PAD = 9;
 
 export class Relics {
   /** Vergleich ohne Funde: ?funde=0 */
@@ -34,7 +37,8 @@ export class Relics {
     if (cv !== undefined) return cv;
     if (typeof document === 'undefined') return (this.imgs[k] = null);
     const r = this.list[k];
-    const { W, H, px } = relicPixels(r, cols);
+    const raw = relicPixels(r, cols);
+    const { W, H, px } = embedPixels(raw.px, raw.W, raw.H, r.v, PAD);
     cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     cv.getContext('2d')!.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, W, H), 0, 0);
@@ -45,14 +49,14 @@ export class Relics {
   /** Alle Motive im Bild in die Rückwand malen (vor den Blöcken, die es zudecken). */
   drawBack(ctx: CanvasRenderingContext2D, f: Field, v: { x0: number; x1: number; y0: number; y1: number }) {
     if (!this.list.length) return;
-    ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.85;
     this.list.forEach((r, k) => {
       const L = f.left + r.x0 * BLOCK, T = r.y0 * BLOCK;
-      if (L > v.x1 || T > v.y1 || L + r.w * BLOCK < v.x0 || T + r.h * BLOCK < v.y0) return;
+      if (L - PAD > v.x1 || T - PAD > v.y1 || L + r.w * BLOCK + PAD < v.x0 || T + r.h * BLOCK + PAD < v.y0) return;
       // erst zeichnen, wenn davor etwas offen ist (spart Bilder für zugedeckte Motive)
       if (!r.cells.some(i => !f.isAlive(i))) return;
       const cv = this.img(k, f.cols);
-      if (cv) ctx.drawImage(cv, L, T);
+      if (cv) ctx.drawImage(cv, L - PAD, T - PAD);
     });
     ctx.globalAlpha = 1;
   }
