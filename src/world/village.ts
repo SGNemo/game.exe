@@ -45,6 +45,8 @@ import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villag
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
+import { goldArrow, hoverFrame } from './marks';
+import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
@@ -504,8 +506,66 @@ export class Village {
     if (p.kind === 'statue') this.drawStatue(ctx, p);
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
     const done = p.kind === 'statue' || p.kind === 'jukebox' || this.drawPropInner(ctx, p, dark);
-    if (done) this.drawHint(ctx, p);
+    if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;
+  }
+
+  /** Runde 15: welches Gebäude zu einem Ort-Schlüssel der Upgrade-Leiste gehört (statue, homes, Gebäude-Art). */
+  private propFor(key: string): EnvProp | undefined {
+    if (key === 'homes') return this.props.find(q => q.kind.startsWith('house_') && q.n === 0);
+    return this.find(key);
+  }
+  /** Ort-Schlüssel eines Gebäudes (Gegenstück zu propFor). */
+  private keyOf(p: EnvProp): string {
+    return p.kind.startsWith('house_') ? (p.n === 0 ? 'homes' : '') : p.kind;
+  }
+
+  /**
+   * Runde 15: Upgrade-Meilenstein oder neues Gebäude: Konfetti und Sterne steigen am Gebäude auf. Nur Optik
+   * (wird nur aus der Upgrade-Leiste aufgerufen, nie vom Bot).
+   */
+  placeParty(key: string, color = '#ffd166', big = false) {
+    const p = this.propFor(key);
+    if (!p) return;
+    const y0 = this.topY(p) + 10;
+    const cols = [color, '#fff3c8', color, '#ffffff'];
+    const n = fxN(big ? 36 : 20);
+    for (let k = 0; k < n; k++) this.parts.push({ x: p.x + (rnd() - 0.5) * (p.w ?? 30) * 0.8, y: y0 - rnd() * 8, vx: (rnd() - 0.5) * 50, vy: -35 - rnd() * 40, life: 2, max: 2, kind: 'confetti', c: cols[k % cols.length] });
+    for (let k = 0; k < fxN(big ? 10 : 5); k++) this.parts.push({ x: p.x + (rnd() - 0.5) * 24, y: y0 - rnd() * 10, vx: (rnd() - 0.5) * 16, vy: -12 - rnd() * 12, life: 1.6, max: 1.6, kind: 'star' });
+    this.glanzGlow.set(this.keyOf(p), 2.5);
+  }
+  /** Runde 15: kurzer warmer Schein über den Sternen nach einem Meilenstein (klingt weich ab, kein Blinken). */
+  private glanzGlow = new Map<string, number>();
+
+  /**
+   * Runde 15: Glanz-Sterne über einem Ort (1-5): je mehr Meilensteine seine Upgrades erreicht haben, desto mehr
+   * und edlere Sterne (Bronze, Silber, Gold, Kristall). Der goldene Pfeil sitzt dann etwas höher.
+   */
+  private drawGlanz(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const key = this.keyOf(p);
+    const n = key ? this.g.placeGlanz?.get(key) ?? 0 : 0;
+    if (!n) return;
+    const col = n >= 5 ? '#7ef0ff' : n >= 4 ? '#ffd166' : n >= 3 ? '#d4dcf0' : '#e09a5a';
+    const x0 = Math.round(p.x - (n * 6 - 1) / 2), y = Math.round(this.topY(p) + (p.kind === 'statue' ? -5 : 2));
+    let gl = this.glanzGlow.get(key) ?? 0;
+    if (gl > 0) { gl = Math.max(0, gl - 1 / 60); this.glanzGlow.set(key, gl); }
+    for (let i = 0; i < n; i++) {
+      const sx = x0 + i * 6;
+      // sanftes Wippen nacheinander, kein Aufblitzen
+      const sy = y + Math.round(Math.sin(this.g.time * 1.6 + i * 0.7) * 0.6);
+      ctx.fillStyle = '#1a0f2c';
+      ctx.fillRect(sx + 1, sy - 1, 3, 5); ctx.fillRect(sx - 1, sy + 1, 7, 2);
+      ctx.fillStyle = col;
+      ctx.fillRect(sx + 2, sy - 1, 1, 5); ctx.fillRect(sx, sy + 1, 5, 1); ctx.fillRect(sx + 1, sy + 2, 3, 1);
+      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.7; ctx.fillRect(sx + 2, sy, 1, 1); ctx.globalAlpha = 1;
+    }
+    if (gl > 0) {
+      ctx.globalAlpha = Math.min(0.5, gl * 0.25);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = col;
+      ctx.fillRect(x0 - 2, y - 3, n * 6 + 3, 9);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
   }
 
   /** Runde 12: Pflaster-Platz und Schild mit Farbe des Gebäudes. Nur Optik. */
@@ -542,6 +602,20 @@ export class Village {
     ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, -9, 10, 2);
     if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, this.g.time, x, -13 - 22, { scale: 2 });
     else { ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0'; ctx.fillRect(x - 8, -33, 16, 20); }
+    // Runde 15: Arbeiter-Meilensteine sieht man an der Statue: Lorbeer am Schild (ab 3 Glanz-Sternen), Krone (ab 4)
+    const gl = this.g.placeGlanz?.get('statue') ?? 0;
+    if (gl >= 3) {
+      ctx.fillStyle = '#2f6a3a'; ctx.fillRect(x - 9, -11, 2, 6); ctx.fillRect(x + 7, -11, 2, 6);
+      ctx.fillStyle = '#5fbf5a'; ctx.fillRect(x - 10, -10, 2, 1); ctx.fillRect(x - 9, -8, 2, 1); ctx.fillRect(x + 8, -10, 2, 1); ctx.fillRect(x + 7, -8, 2, 1);
+      ctx.fillStyle = '#9fe38a'; ctx.fillRect(x - 10, -10, 1, 1); ctx.fillRect(x + 9, -10, 1, 1);
+    }
+    if (gl >= 4) {
+      const cy = -42, c = gl >= 5 ? '#7ef0ff' : '#ffd166';
+      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x - 5, cy - 3, 11, 5);
+      ctx.fillStyle = c; ctx.fillRect(x - 4, cy - 1, 9, 2); ctx.fillRect(x - 4, cy - 2, 1, 1); ctx.fillRect(x, cy - 2, 1, 1); ctx.fillRect(x + 4, cy - 2, 1, 1);
+      ctx.fillStyle = '#ff6fb4'; ctx.fillRect(x, cy - 1, 1, 1);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 4, cy - 1, 1, 1);
+    }
     // sanfter Glanz (wird langsam hell und wieder dunkel, kein Aufblitzen)
     const sh = mat === 'gold' ? Math.pow(Math.max(0, Math.sin(this.g.time * 0.8)), 6) : 0;
     if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); ctx.globalAlpha = 1; }
@@ -556,18 +630,22 @@ export class Village {
     ctx.fillStyle = '#ff4fb4'; ctx.fillRect(x - 1, -23, 2, 2);
   }
 
+  /** Runde 15: goldene Ecken um den Ort unter der Maus (nach allen Props gezeichnet). */
+  drawHover(ctx: CanvasRenderingContext2D) {
+    const p = this.g.hover;
+    if (!p || p === 'board' || !this.props.includes(p)) return;
+    const half = Math.max(8, Math.round(p.w / 2) - 1);
+    hoverFrame(ctx, p.x - half, this.topY(p) - 3, p.x + half, 2, this.g.time);
+  }
+
   /** Runde 12: goldener Pfeil über einem Ort, an dem gerade etwas kaufbar ist (sanft auf und ab, kein Blinken). */
   private drawHint(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const h = this.g.placeHints;
     if (!h || !h.size) return;
     const key = p.kind.startsWith('house_') ? (p.n === 0 ? 'homes' : '') : p.kind === 'plot' ? 'plot' : p.kind;
     if (!key || !(h.get(key)! > 0)) return;
-    const x = Math.round(p.x), y = Math.round(this.topY(p) - 2 + Math.sin(this.g.time * 2.4 + p.x) * 1.5);
-    ctx.fillStyle = '#1a0f2c';
-    ctx.fillRect(x - 4, y - 5, 9, 2); ctx.fillRect(x - 3, y - 3, 7, 1); ctx.fillRect(x - 2, y - 2, 5, 1); ctx.fillRect(x - 1, y - 1, 3, 1);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(x - 3, y - 5, 7, 1); ctx.fillRect(x - 2, y - 4, 5, 1); ctx.fillRect(x - 1, y - 3, 3, 1); ctx.fillRect(x, y - 2, 1, 1);
-    ctx.fillStyle = '#fff3c8'; ctx.fillRect(x - 3, y - 5, 2, 1);
+    const up = this.g.placeGlanz?.get(this.keyOf(p)) ? 7 : 0; // Runde 15: Platz für die Glanz-Sterne
+    goldArrow(ctx, p.x, this.topY(p) - 2 - up + Math.sin(this.g.time * 2.4 + p.x) * 1.5);
   }
 
   private drawPropInner(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
@@ -580,6 +658,9 @@ export class Village {
     if (p.kind.startsWith('house_')) {
       this.drawHouse(ctx, p, dark && !this.life.litHome(p.x));
       this.drawTier(ctx, p, dark);
+      // Runde 15: Fensterlicht, Bewohner am Fenster, Wäsche, Gärtner, Balkon (nur Optik)
+      const hv = this.houseView(p, dark);
+      if (hv) { drawWindows(ctx, hv); drawYardLife(ctx, hv); }
       return true;
     }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
@@ -833,6 +914,16 @@ export class Village {
     // Runde 11 (Polish): warmes Licht aus der Ruhmeshalle
     const hall = this.find('ruhmeshalle');
     if (hall) out.push([hall.x + hallParts(this.g.s).off, -14, 30]);
+    // Runde 15: warmes Fensterlicht der Wohnhäuser am Abend
+    const night = 1 - daylight(dayPhase(this.g.time));
+    if (night > 0.2) for (const p of this.props) {
+      if (!p.kind.startsWith('house_')) continue;
+      const hs = this.g.houses.find(q => q.x === p.x);
+      const hv = this.houseView(p, !!hs && hs.used <= 0);
+      if (hv && houseGlow(hv) > 0.3) out.push([p.x, -10 - (p.floors ?? 0) * 8, 12 + (p.floors ?? 0) * 4]);
+    }
+    // Runde 15: Gebäude mit Funktion haben am Abend warmes Licht in den Fenstern
+    if (night > 0.3) for (const p of this.props) if (FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten') out.push([p.x, -16, 18]);
     this.life.lights(out);
     return out;
   }
@@ -1442,6 +1533,19 @@ export class Village {
       ctx.beginPath(); ctx.moveTo(x, top - P.roofH); ctx.lineTo(x + half + 3, top); ctx.lineTo(x + half - 1, top); ctx.closePath(); ctx.fill();
     }
     this.houseDeco(ctx, x, -P.base, fl, P.storey, h, t, top - P.roofH, half);
+  }
+
+  /** Runde 15: Blick auf ein Wohnhaus für houselife.ts (Fenster, Garten, Balkon). Nur für Sprite-Häuser. */
+  private houseView(p: EnvProp, dark: boolean): HouseView | null {
+    const st = p.kind.slice(-1);
+    if (!hasSheet('house_parts2') || !hasAnim('house_parts2', 'house_base_' + st) || !Number.isInteger(p.x)) return null;
+    const fl = p.floors ?? 0, h2 = hashN((p.n ?? 0) + 99), look = HOUSE_LOOK[st] ?? HOUSE_LOOK.a;
+    return {
+      x: p.x, n: p.n ?? 0, style: st, floors: fl, tier: p.tier ?? 0,
+      warm: !(dark && !this.life.litHome(p.x)),
+      night: 1 - daylight(dayPhase(this.g.time)), wind: this.g.weather?.wind ?? 0, t: this.g.time,
+      h: hashN(p.n ?? 0), side: (h2 & 1) ? 1 : -1, half: Math.floor(look.w / 2) - 1, top: -this.houseTop(p.kind, fl),
+    };
   }
 
   /** Kleinkram an Häusern: Blumenkasten, Wäscheleine, Katze, Wetterfahne, Schild (fest je Haus). */

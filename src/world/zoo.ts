@@ -8,6 +8,7 @@
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
+import { CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
 import { asleep, BIOME_FAVS, FAV_PET_DUR, NIGHT_GLOW, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
@@ -21,11 +22,15 @@ import { surfaceBiome } from '../data/surface';
 
 const rnd = Math.random;
 
-interface Cage { x: number; y: number; id: string; prog: number; shake: number; age: number; rare: boolean }
+interface Cage { x: number; y: number; id: string; prog: number; shake: number; age: number; rare: boolean;
+  /** Runde 15: Käfig, Bernstein oder Tierbau; scheue Tiere im Bau: liegt schon Lockfutter da? */
+  kind: RescueKind; lured: boolean }
 interface Hopper { x0: number; y0: number; t: number; dur: number; id: string }
 interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number; sleep: number; yawn: number;
   /** Runde 13 (nur Optik): wohin das Tier gerade will (Teich trinken, mit einem Freund spielen, zu Mama) und Trink-Zeit */
-  goal?: 'pond' | 'play' | 'mom' | ''; drink?: number; pal?: Pet }
+  goal?: 'pond' | 'play' | 'mom' | 'toy' | 'tree' | ''; drink?: number; pal?: Pet;
+  /** Runde 15: Wunsch (Bläschen) und Restzeit, sitzt im Kletterbaum (Restzeit, Höhe), schläft in der Kuschelhöhle */
+  wish?: WishKind; wishT?: number; perch?: number; perchY?: number; den?: boolean }
 /** Runde 6: ein Helfer-Tier unterwegs (hin, Aufgabe erledigen, zurück). */
 interface Errand { id: string; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; back: boolean; act: () => void; shiny: boolean }
 const FOOD_KINDS = ['beere', 'pilz', 'moos'];
@@ -42,6 +47,13 @@ const POND_X = GARDEN_W / 2 - 20;
 export const PET_COOLDOWN = 25;
 /** Ab dieser Tiefe steht der (noch leere) Tiergarten als Vorgeschmack im Dorf. */
 export const GARDEN_TEASE = 50;
+/** Runde 15: Plätze der Gehege-Deko (relativ zur Mitte des Tiergartens). */
+const TOYBOX_X = -42, CAVE_X = 0, TREE_X = 34;
+/** Plattformen im Kletterbaum je Stufe: Höhe über dem Boden und Seite (−1 links, 1 rechts). */
+const PERCH: [number, number][][] = [[], [[12, -1]], [[12, -1], [20, 1]], [[10, -1], [18, 1], [26, -1]]];
+/** Tiere, die gern in den Kletterbaum steigen. */
+const CLIMBERS = new Set(['kauz', 'motte', 'eichhorn', 'sternkatze', 'luchs', 'libelle', 'gecko', 'waschbaer', 'phoenix', 'fuchs']);
+const SPECIAL_OF: Record<RescueKind, 'cage' | 'amber' | 'burrow'> = { cage: 'cage', amber: 'amber', burrow: 'burrow' };
 
 export class Zoo {
   cages: Cage[] = [];
@@ -62,6 +74,10 @@ export class Zoo {
   private helpT: Record<string, number> = {};
   private errands: Errand[] = [];
   private foodPops: { x: number; y: number; vy: number; life: number; kind: string }[] = [];
+  /** Runde 15: Wünsche, Spielball (relativ zur Gartenmitte, y nach oben negativ), Fell-Flusen */
+  private wishT = 0;
+  private ball = { x: -20, y: 0, vx: 0, vy: 0, life: 0 };
+  private fluffs: { x: number; y: number; vx: number; vy: number; life: number; v: number }[] = [];
 
   constructor(private g: Game) {}
 
@@ -81,30 +97,45 @@ export class Zoo {
       const y = Math.floor(2 + (f.rows - 2) * (0.35 + 0.65 * rnd()));
       const i = f.at(Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
       if (i < 0 || !f.isMinable(i) || f.special[i] || f.link[i] >= 0) continue;
-      f.special[i] = 'cage';
+      f.special[i] = SPECIAL_OF[rollRescue(f.depth(i))];
       want--;
     }
   }
 
   /** Ein Käfig-Block ist zerbrochen: der Käfig liegt jetzt frei. */
-  onBreak(x: number, y: number, depth: number) {
-    this.spawnCage(x, y, depth);
+  onBreak(x: number, y: number, depth: number, special: string = 'cage') {
+    this.spawnCage(x, y, depth, false, undefined, special === 'amber' ? 'amber' : special === 'burrow' ? 'burrow' : 'cage');
   }
 
   /**
    * Setzt einen offenen Käfig an Welt-Koordinaten ab (auch für die Expedition).
    * rare = seltenere Tiere wahrscheinlicher.
    */
-  spawnCage(x: number, y: number, depth: number, rare = false, forceId?: string) {
-    const a = (forceId && ANIMAL_BY_ID[forceId]) || rollAnimal(Math.max(depth, ZOO_DEPTH), this.z.animals, rare);
-    this.cages.push({ x, y, id: a.id, prog: 0, shake: 0, age: 0, rare });
+  spawnCage(x: number, y: number, depth: number, rare = false, forceId?: string, kind: RescueKind = 'cage') {
+    const a = (forceId && ANIMAL_BY_ID[forceId]) || rollAnimal(Math.max(depth, ZOO_DEPTH), this.z.animals, rare, Math.random, kind);
+    const c: Cage = { x, y, id: a.id, prog: 0, shake: 0, age: 0, rare, kind, lured: false };
+    this.cages.push(c);
     this.syncPending();
     const g = this.g;
-    g.ring(x, y, '#ffe08a', 16);
+    const col = kind === 'amber' ? '#ffb04a' : kind === 'burrow' ? '#c8a070' : '#ffe08a';
+    g.ring(x, y, col, 16);
     g.sparkle(x, y, 10);
-    g.float(x, y - 14, 'KÄFIG!', '#ffe08a', 9);
-    if (g.onScreen(x, y)) sfx('relic', 0.8);
-    this.g.rewards.toast({ text: 'Ein Käfig im Untergrund!', sub: `Darin sitzt ${a.name}. Die Krümel knacken das Schloss, ein Klick hilft mit.`, color: RARITY_COLOR[a.rarity] });
+    g.float(x, y - 14, kind === 'amber' ? 'BERNSTEIN!' : kind === 'burrow' ? 'EIN BAU!' : 'KÄFIG!', col, 9);
+    if (g.onScreen(x, y)) sfx('relic', kind === 'amber' ? 1.1 : 0.8);
+    if (kind === 'amber') g.rewards.toast({ text: 'Ein Tier im Bernstein!', sub: `${a.name} schläft seit Urzeiten darin. Die Krümel klopfen es vorsichtig frei, ein Klick hilft mit.`, color: RARITY_COLOR[a.rarity] });
+    else if (kind === 'burrow') {
+      this.lure(c);
+      g.rewards.toast({ text: 'Ein scheues Tier im Bau!', sub: `${a.name} traut sich nicht heraus. Mit ${LURE_FOOD} Tierfutter als Lockfutter kommt es schneller, ein Klick lockt mit.`, color: RARITY_COLOR[a.rarity] });
+    } else g.rewards.toast({ text: 'Ein Käfig im Untergrund!', sub: `Darin sitzt ${a.name}. Die Krümel knacken das Schloss, ein Klick hilft mit.`, color: RARITY_COLOR[a.rarity] });
+  }
+
+  /** Runde 15: Lockfutter vor einen Bau legen, wenn genug Tierfutter da ist. */
+  private lure(c: Cage) {
+    if (c.lured || c.kind !== 'burrow' || (this.z.food || 0) < LURE_FOOD) return;
+    this.z.food -= LURE_FOOD;
+    c.lured = true;
+    this.g.float(c.x, c.y - 20, `Lockfutter −${LURE_FOOD}`, '#c8ffb0', 7);
+    for (let k = 0; k < 3; k++) this.foodPops.push({ x: c.x + (k - 1) * 4, y: c.y - 2, vy: -20 - k * 6, life: 0.9, kind: FOOD_KINDS[k] });
   }
 
   private syncPending() {
@@ -117,7 +148,9 @@ export class Zoo {
     g.confetti(c.x, c.y, 50);
     g.ring(c.x, c.y, RARITY_COLOR[a.rarity], 26);
     g.sparkle(c.x, c.y, 16);
-    g.float(c.x, c.y - 16, 'FREI!', '#ffffff', 10);
+    g.float(c.x, c.y - 16, c.kind === 'burrow' ? 'ZUTRAULICH!' : 'FREI!', '#ffffff', 10);
+    if (c.kind === 'amber') { g.chips(c.x, c.y, '#ffb04a', 16); g.chips(c.x, c.y, '#ffe08a', 8); }
+    if (c.kind === 'burrow') g.chips(c.x, c.y + 4, '#6a4a3a', 10);
     g.shake = Math.max(g.shake, 4);
     if (g.onScreen(c.x, c.y)) sfx(a.rarity === 'legendary' ? 'legendary' : a.rarity === 'epic' ? 'epic' : 'ultra');
     this.hoppers.push({ x0: c.x, y0: c.y, t: 0, dur: 2.2 + Math.min(1.5, Math.abs(c.y - GROUND_Y) / 300), id: c.id });
@@ -221,9 +254,9 @@ export class Zoo {
   click(x: number, y: number): boolean {
     for (const c of this.cages) {
       if (Math.abs(c.x - x) > 11 || Math.abs(c.y - y) > 11) continue;
-      c.prog = Math.min(1, c.prog + 0.2);
+      c.prog = Math.min(1, c.prog + (c.kind === 'burrow' && !c.lured ? 0.12 : 0.2));
       c.shake = 0.35;
-      this.g.float(c.x, c.y - 12, 'Rüttel!', '#ffe08a', 7);
+      this.g.float(c.x, c.y - 12, c.kind === 'amber' ? 'Klopf!' : c.kind === 'burrow' ? 'Psst, komm!' : 'Rüttel!', '#ffe08a', 7);
       sfx('click', 1.4);
       return true;
     }
@@ -235,8 +268,9 @@ export class Zoo {
       const d = Math.abs(gx + p.x - x);
       if (d < bd) { bd = d; best = p; }
     }
-    // neben ein Tier geklickt: streicheln, sonst die Sammlung öffnen
-    if (best) this.pet(best);
+    // neben ein Tier geklickt: Wunsch erfüllen oder streicheln, sonst die Sammlung öffnen
+    if (best?.wish) this.fulfil(best);
+    else if (best) this.pet(best);
     else openZooAlbum(this.g);
     return true;
   }
@@ -391,6 +425,14 @@ export class Zoo {
         const hit = g.monsters.poke(tx, ty);
         if (hit) done('Igel pikst!', hit[0], hit[1], '#ffd8b0');
       };
+    } else if (h.id === 'eichhorn') {
+      // Runde 15: holt Nüsse von den Dorfbäumen = Tierfutter
+      tx = gx + (rnd() < 0.5 ? -1 : 1) * (60 + rnd() * 120); ty = GROUND_Y - 22;
+      act = () => {
+        const n = 2 + Math.floor(friendLevel(friendPoints(z, 'eichhorn')) / 2);
+        z.food += n;
+        done(`Eichhörnchen bringt ${n} Nüsse`, tx, ty, '#e0a070');
+      };
     } else return false;
     const dist = Math.hypot(tx - gx, ty - gy);
     this.errands.push({ id: h.id, x0: gx, y0: gy, x1: tx, y1: ty, t: 0, dur: Math.min(5, 1.2 + dist / 260), back: false, act, shiny: (z.shiny[h.id] || 0) > 0 });
@@ -430,7 +472,9 @@ export class Zoo {
         c.shake = Math.max(0, c.shake - dt);
         let near = 0;
         for (const k of g.krumel) if (k.mode === 'work' && Math.abs(k.x - c.x) < 26 && Math.abs(k.y - c.y) < 20) near++;
-        c.prog += dt / lock * (0.35 + 0.35 * Math.min(4, near));
+        if (c.kind === 'burrow' && !c.lured) this.lure(c);
+        const kf = c.kind === 'burrow' ? SHY_SPEED * (c.lured ? LURE_SPEED : 1) : 1;
+        c.prog += dt / lock * (0.35 + 0.35 * Math.min(4, near)) * kf;
         if (near && rnd() < dt * 3) { c.shake = Math.max(c.shake, 0.12); if (g.onScreen(c.x, c.y) && rnd() < 0.3) sfx('tick', 0.8 + rnd() * 0.4); }
       }
       const done = this.cages.filter(c => c.prog >= 1);
@@ -451,6 +495,14 @@ export class Zoo {
     this.syncPets();
     const half = GARDEN_W / 2 - 10;
     const night = this.night();
+    const zst = g.st.zoo;
+    let dens = this.pets.filter(p => p.den).length;
+    // Runde 15: Wünsche
+    if (this.pets.length) {
+      this.wishT += dt;
+      if (this.wishT >= zst.wishEvery) { this.wishT = 0; this.makeWish(); }
+    }
+    this.updateBall(dt);
     for (const p of this.pets) {
       p.ready = Math.max(0, p.ready - dt);
       p.love = Math.max(0, p.love - dt);
@@ -459,8 +511,22 @@ export class Zoo {
       p.yawn = Math.max(0, p.yawn - dt);
       if (p.drink) p.drink = Math.max(0, p.drink - dt);
       // Runde 12: nachts schlafen die meisten Tiere (Nachteulen tagsüber), langsam ein- und ausdämmern
-      const wantSleep = asleep(p.id, night) && p.yawn <= 0 && p.eat <= 0;
+      let wantSleep = asleep(p.id, night) && p.yawn <= 0 && p.eat <= 0;
+      // Runde 15: mit Kuschelhöhle laufen kleine Tiere zum Schlafen erst dorthin
+      if (!wantSleep) p.den = false;
+      else if (zst.cave > 0 && !p.den && p.sleep <= 0 && ANIMAL_BY_ID[p.id].shape !== 'big' && dens < 2 + zst.cave) {
+        p.den = true; dens++; p.perch = 0; p.goal = ''; p.wait = 0;
+        p.tx = CAVE_X + (rnd() - 0.5) * 14;
+      }
+      if (wantSleep && p.den && p.sleep <= 0 && Math.abs(p.tx - p.x) >= 1) wantSleep = false;
       p.sleep = Math.max(0, Math.min(1, p.sleep + (wantSleep ? dt / 2.5 : -dt / 1.2)));
+      if (p.sleep > 0.5 && p.wish) p.wish = undefined;
+      // Runde 15: Wunsch läuft ab (der Tierpfleger erfüllt ihn vielleicht noch)
+      if (p.wish && (p.wishT = (p.wishT || 0) - dt) <= 0) {
+        if (rnd() < zst.keeperWish) this.fulfil(p, true);
+        else p.wish = undefined;
+      }
+      if (p.perch) { p.perch = Math.max(0, p.perch - dt); if (!p.perch) { p.hop = 0.5; p.wait = 0.4; } continue; }
       if (p.love > 0 || p.sleep > 0) continue;
       // Lieblingstiere im eigenen Biom hüpfen öfter vor Freude
       if (p.hop <= 0 && this.isFav(p.id) && rnd() < dt * 0.12) { p.hop = 0.5; this.notes.push({ x: p.x, y: -16, life: 1.4 }); }
@@ -485,6 +551,8 @@ export class Zoo {
     }
     for (const nt of this.notes) { nt.y -= 10 * dt; nt.life -= dt; }
     if (this.notes.length) this.notes = this.notes.filter(nt => nt.life > 0);
+    for (const f of this.fluffs) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 6 * dt; f.vx *= Math.pow(0.4, dt); f.life -= dt; }
+    if (this.fluffs.length) this.fluffs = this.fluffs.filter(f => f.life > 0);
     for (const h of this.hearts) { h.y += h.vy * dt; h.life -= dt; }
     if (this.hearts.length) this.hearts = this.hearts.filter(h => h.life > 0);
   }
@@ -495,8 +563,17 @@ export class Zoo {
     const g = this.g, f = g.field, t = g.time;
     // noch geschlossene Käfig-Blöcke: Gitterstäbe auf dem Block, leicht leuchtend
     for (let i = 0; i < f.special.length; i++) {
-      if (f.special[i] !== 'cage' || f.hp[i] <= 0) continue;
+      const sp = f.special[i];
+      if ((sp !== 'cage' && sp !== 'amber' && sp !== 'burrow') || f.hp[i] <= 0) continue;
       const [x, y] = f.center(i);
+      if (sp !== 'cage' && hasAnim('rescue', 'amber_block')) {
+        // Runde 15: Bernstein bzw. Tierbau im Fels
+        const al = f.exposed[i] ? 1 : 0.55;
+        drawSprite(ctx, 'rescue', sp === 'amber' ? 'amber_block' : 'burrow_block', t, x, y, { alpha: al });
+        if (sp === 'burrow') drawSprite(ctx, 'rescue', 'burrow_eyes', t + i * 0.37, x, y, { alpha: al });
+        else glow(ctx, x, y, 11, '255,176,74', 0.22 + 0.06 * Math.sin(t * 1.1 + i));
+        continue;
+      }
       if (hasAnim('cage', 'cage_still')) drawSprite(ctx, 'cage', 'cage_still', t, x, y, { alpha: f.exposed[i] ? 1 : 0.55 });
       else this.drawBars(ctx, x, y, 0.9, f.exposed[i] ? 1 : 0.55);
       if (Math.sin(t * 3 + i) > 0.7) glow(ctx, x, y, 12, '255,224,138', 0.35);
@@ -504,6 +581,7 @@ export class Zoo {
     for (const c of this.cages) {
       const a = ANIMAL_BY_ID[c.id];
       const sx = c.shake > 0 ? Math.sin(t * 60) * 1.2 : 0;
+      if (c.kind !== 'cage' && hasAnim('rescue', 'amber_0')) { this.drawRescue(ctx, c, a, sx, t); continue; }
       glow(ctx, c.x, c.y, 18 + Math.sin(t * 4) * 2, c.rare ? '255,209,102' : '255,224,138', 0.4);
       drawAnimal(ctx, a, c.x + sx, c.y + 6, t, Math.sin(t * 1.3) > 0 ? 1 : -1, 0, 0.9);
       const spr = hasAnim('cage', 'cage_open');
@@ -551,6 +629,31 @@ export class Zoo {
     }
   }
 
+  /** Runde 15: offener Bernstein (Tier schläft darin, Risse wachsen) oder offener Bau (Tier schaut heraus). */
+  private drawRescue(ctx: CanvasRenderingContext2D, c: Cage, a: AnimalDef, sx: number, t: number) {
+    const amber = c.kind === 'amber';
+    glow(ctx, c.x, c.y, 16, amber ? '255,176,74' : '200,160,112', 0.35);
+    if (amber) {
+      drawAnimal(ctx, a, c.x + sx, c.y + 6, t, 1, 0, 0.8, { sleep: true });
+      drawSprite(ctx, 'rescue', `amber_${Math.min(2, Math.floor(c.prog * 3))}`, t, c.x + sx, c.y);
+    } else {
+      drawSprite(ctx, 'rescue', 'burrow_back', t, c.x, c.y + 2, { scale: 1.5 });
+      // je zutraulicher, desto weiter schaut es heraus
+      const peek = 8 - Math.round(Math.min(1, c.prog) * 6) + (Math.sin(t * 2 + c.x) > 0.9 ? 1 : 0);
+      drawAnimal(ctx, a, c.x + sx, c.y + 9 + peek, t, Math.sin(t * 0.7 + c.x) > 0 ? 1 : -1, 0, 0.8, { drink: true });
+      drawSprite(ctx, 'rescue', 'burrow_lip', t, c.x, c.y + 2, { scale: 1.5 });
+      if (c.lured) for (let k = 0; k < 3; k++) {
+        const fk = FOOD_KINDS[k];
+        if (hasAnim('item_food', fk)) drawSprite(ctx, 'item_food', fk, 0, c.x - 5 + k * 5, c.y + 12);
+      }
+    }
+    const w = 14;
+    ctx.fillStyle = 'rgba(20,10,30,0.85)';
+    ctx.fillRect(Math.round(c.x - w / 2 - 1), Math.round(c.y - 13), w + 2, 4);
+    ctx.fillStyle = amber ? '#ffb04a' : c.lured ? '#9af07a' : '#c8a070';
+    ctx.fillRect(Math.round(c.x - w / 2), Math.round(c.y - 12), Math.round(w * Math.min(1, c.prog)), 2);
+  }
+
   private drawBars(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, alpha: number) {
     const h = BLOCK * s, w = BLOCK * s;
     ctx.globalAlpha = alpha;
@@ -571,6 +674,10 @@ export class Zoo {
     const mom = p.baby ? this.pets.find(o => o.id === p.id && !o.baby) : undefined;
     if (mom && r < 0.7) { p.goal = 'mom'; p.tx = Math.max(-half, Math.min(half, mom.x + (rnd() < 0.5 ? -6 : 6))); return; }
     if (r < 0.18 && ANIMAL_BY_ID[p.id].shape !== 'bird') { p.goal = 'pond'; p.tx = POND_X - 8 + rnd() * 4; return; }
+    // Runde 15: Spielball anstupsen, in den Kletterbaum steigen
+    const st = this.g.st.zoo;
+    if (r >= 0.32 && r < 0.44 && st.toys > 0 && !p.baby) { p.goal = 'toy'; p.tx = Math.max(-half, Math.min(half, this.ball.x + (this.ball.x > p.x ? -5 : 5))); return; }
+    if (r >= 0.44 && r < 0.58 && st.tree > 0 && CLIMBERS.has(p.id) && !this.pets.some(o => o.perch && o.perchY === this.perchSpot(p)[0])) { p.goal = 'tree'; p.tx = TREE_X + this.perchSpot(p)[1] * 5; return; }
     if (r < 0.32) {
       const pals = this.pets.filter(o => o !== p && o.sleep <= 0 && o.love <= 0 && Math.abs(o.x - p.x) < 50);
       if (pals.length) { const o = pals[Math.floor(rnd() * pals.length)]; p.goal = 'play'; p.pal = o; p.tx = Math.max(-half, Math.min(half, o.x + (o.x > p.x ? -7 : 7))); return; }
@@ -580,11 +687,87 @@ export class Zoo {
   /** Runde 13: am Ziel angekommen. */
   private arrive2(p: Pet) {
     if (p.goal === 'pond') { p.drink = 2.5; p.dir = 1; }
+    else if (p.goal === 'toy') { this.kick(p.x, Math.sign(this.ball.x - p.x) || p.dir, 18 + rnd() * 16); p.hop = 0.4; }
+    else if (p.goal === 'tree') { p.perchY = this.perchSpot(p)[0]; p.perch = 5 + rnd() * 7; p.hop = 0.5; p.dir = rnd() < 0.5 ? -1 : 1; }
     else if (p.goal === 'play' && p.pal && p.pal.sleep <= 0) {
       p.hop = 0.5; p.pal.hop = 0.5; p.dir = Math.sign(p.pal.x - p.x) || p.dir; p.pal.dir = -p.dir;
       this.notes.push({ x: (p.x + p.pal.x) / 2, y: -16, life: 1.4 });
     }
     p.goal = ''; p.pal = undefined;
+  }
+
+  // ---------------- Runde 15: Wünsche, Spielball, Kletterbaum ----------------
+  /** Ein waches Tier wünscht sich etwas (höchstens WISH_MAX gleichzeitig). */
+  private makeWish() {
+    if (this.pets.filter(p => p.wish).length >= WISH_MAX) return;
+    const pool = this.pets.filter(p => !p.baby && !p.wish && p.sleep <= 0 && !p.den);
+    if (!pool.length) return;
+    const p = pool[Math.floor(rnd() * pool.length)];
+    p.wish = WISH_KINDS[Math.floor(rnd() * WISH_KINDS.length)];
+    p.wishT = WISH_LIFE;
+    if (!this.z.wishes && !this.g.headless) {
+      this.g.rewards.toast({ text: `${ANIMAL_BY_ID[p.id].name} ${WISH_NAME[p.wish]}!`, sub: 'Klick auf das Bläschen im Tiergarten erfüllt den Wunsch: Herzen, Streichel-Glück und mehr Freundschaft.', color: '#ff9ad0' });
+    }
+  }
+
+  /** Wunsch erfüllen (Spieler per Klick oder Tierpfleger): Pflege-Punkt, Streichel-Glück, kleine Szene. */
+  fulfil(p: Pet, byKeeper = false) {
+    const g = this.g, z = this.z, st = g.st.zoo, a = ANIMAL_BY_ID[p.id];
+    const kind = p.wish;
+    if (!kind || !a) return;
+    p.wish = undefined;
+    const x = this.gardenX() + p.x;
+    const lvlBefore = friendLevel(friendPoints(z, p.id));
+    const add = 1 + (rnd() < st.doubleCare ? 1 : 0);
+    z.care[p.id] = (z.care[p.id] || 0) + add;
+    z.wishes++;
+    const lvl = friendLevel(friendPoints(z, p.id));
+    p.love = 1.4; p.hop = 0.6; p.perch = 0;
+    if (kind === 'ball') this.kick(p.x, p.dir || 1, 30 + rnd() * 14, true);
+    else if (kind === 'brush') {
+      for (let k = 0; k < 7; k++) this.fluffs.push({ x: p.x + (rnd() - 0.5) * 8, y: -6 - rnd() * 5, vx: (rnd() - 0.5) * 16, vy: -8 - rnd() * 10, life: 1.2 + rnd() * 0.8, v: k % 3 });
+    } else {
+      if (z.food > 0) z.food--;
+      p.eat = 1.6;
+    }
+    for (let k = 0; k < 6; k++) this.hearts.push({ x: x + (rnd() - 0.5) * 12, y: -10 - rnd() * 4, vy: -16 - rnd() * 12, life: 1.3 + rnd() * 0.5, big: k < 2 });
+    this.buff = Math.max(this.buff, st.petDur);
+    if (g.headless) { if (lvl > lvlBefore) g.refreshStats(); return; }
+    const tag = kind === 'ball' ? 'Ball!' : kind === 'brush' ? 'Bürsten!' : 'Leckerli!';
+    g.float(x, GROUND_Y - 24, byKeeper ? `♥ Tierpfleger: ${tag}` : `Wunsch erfüllt! ${add > 1 ? '♥♥' : '♥'}`, '#ff9ad0', byKeeper ? 6 : 8);
+    if (lvl > lvlBefore) {
+      g.refreshStats(); g.emit('stats');
+      g.rewards.toast({ text: `Freundschaft mit ${a.name}: Stufe ${lvl}!`, sub: `durch Pflege · ${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)} für immer`, color: RARITY_COLOR[a.rarity] });
+      sfx('win');
+    } else if (!byKeeper) g.float(x, GROUND_Y - 34, `Pflege ${(z.care[p.id] % CARE_PER) || CARE_PER}/${CARE_PER}`, '#ffd0e8', 6);
+    sfx('card', byKeeper ? 1.6 : 2.1);
+    if (!byKeeper) sfx('coin', 1.4);
+  }
+
+  /** Spielball anstoßen (x relativ zur Gartenmitte). */
+  private kick(x: number, dir: number, v: number, wish = false) {
+    const b = this.ball;
+    if (wish) { b.x = x + dir * 4; b.y = -2; }
+    b.vx = dir * v; b.vy = -18 - v * 0.4;
+    b.life = Math.max(b.life, 6);
+  }
+
+  private updateBall(dt: number) {
+    const b = this.ball, half = GARDEN_W / 2 - 8;
+    b.life = Math.max(0, b.life - dt);
+    if (!b.vx && !b.vy) return;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 90 * dt;
+    if (b.y >= 0) { b.y = 0; b.vy = Math.abs(b.vy) > 12 ? -Math.abs(b.vy) * 0.45 : 0; b.vx *= 0.8; }
+    if (b.y === 0 && !b.vy) b.vx *= Math.pow(0.15, dt);
+    if (Math.abs(b.vx) < 0.8 && b.y === 0 && !b.vy) b.vx = 0;
+    if (b.x < -half) { b.x = -half; b.vx = Math.abs(b.vx) * 0.6; }
+    if (b.x > half) { b.x = half; b.vx = -Math.abs(b.vx) * 0.6; }
+  }
+
+  /** Platz im Kletterbaum (Höhe über dem Boden) je nach Stufe und Tier. */
+  private perchSpot(p: Pet): [number, number] {
+    const spots = PERCH[Math.max(1, Math.min(3, this.g.st.zoo.tree))];
+    return spots[(p.n + p.id.length) % spots.length];
   }
 
   private petMoving(p: Pet): boolean { return p.sleep <= 0 && p.wait <= 0 && Math.abs(p.tx - p.x) >= 1; }
@@ -647,6 +830,7 @@ export class Zoo {
       return;
     }
     this.g.village.places.zooBack(ctx, x);
+    this.drawDeco(ctx, x, t);
     if (this.buff > 0) glow(ctx, x, -8, 40, '255,154,208', 0.25 + 0.05 * Math.sin(t * 3), 'lin');
     if (this.z.food > 0) {
       // Futter in der Krippe
@@ -664,16 +848,18 @@ export class Zoo {
       if (p.sleep > 0.5) {
         // schlafend: Augen zu (Blinzel-Bild), leises Atmen, Zzz steigen auf
         const breath = Math.sin(t * 1.6 + p.n) > 0.6 ? 0.5 : 0;
-        drawAnimal(ctx, a, x + p.x, -1 + breath, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true });
+        if (p.den) glow(ctx, x + p.x, -4, 9, '255,200,150', 0.12, 'soft');
+        const py = p.perch ? p.perchY || 0 : 0;
+        drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true });
         const ph = ((t * 0.5 + p.n * 0.37) % 1);
         ctx.globalAlpha = 0.7 * Math.min(1, (1 - ph) * 1.6) * Math.min(1, (p.sleep - 0.5) * 2);
         ctx.fillStyle = '#d8d0ff';
         ctx.font = `${ph < 0.5 ? 5 : 6}px Silkscreen, monospace`;
-        ctx.fillText('z', Math.round(x + p.x + 3 + ph * 5), Math.round(-12 - ph * 10));
+        ctx.fillText('z', Math.round(x + p.x + 3 + ph * 5), Math.round(-12 - ph * 10 - py));
         ctx.globalAlpha = 1;
         continue;
       }
-      const hop = p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0;
+      const hop = (p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0) + (p.perch ? p.perchY || 0 : 0);
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
       const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
       drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0 });
@@ -683,8 +869,15 @@ export class Zoo {
         if (hasAnim('item_food', kind)) drawSprite(ctx, 'item_food', kind, 0, x + p.x + p.dir * 6, -4);
         else r(x + p.x + p.dir * 6 - 1, -4, 3, 2, FOOD_COL[kind]);
       }
-      // Herz-Bläschen: will gestreichelt werden
-      if (p.ready <= 0 && p.love <= 0 && !p.baby) {
+      // Runde 15: Wunsch-Bläschen (geht vor dem Herz-Bläschen)
+      if (p.wish) {
+        const by = -22 - hop + Math.sin(t * 2.2 + p.x) * 1.2;
+        const fade = Math.min(1, (p.wishT || 0) / 6);
+        ctx.globalAlpha = 0.45 + 0.55 * fade;
+        if (hasAnim('zoo_care', 'wish_' + p.wish)) drawSprite(ctx, 'zoo_care', 'wish_' + p.wish, 0, x + p.x, by);
+        else { r(x + p.x - 4, by - 4, 9, 7, '#ffffff'); r(x + p.x - 1, by - 2, 3, 3, p.wish === 'ball' ? '#ff5a7a' : p.wish === 'brush' ? '#b07a50' : '#e0a070'); }
+        ctx.globalAlpha = 1;
+      } else if (p.ready <= 0 && p.love <= 0 && !p.baby && !p.perch) {
         const by = -18 + Math.sin(t * 3 + p.x) * 1.5;
         r(x + p.x - 3, by - 1, 7, 6, '#ffffff');
         drawHeart(ctx, x + p.x, by + 2, '#ff5a9a');
@@ -696,12 +889,40 @@ export class Zoo {
       ctx.font = '6px Silkscreen, monospace';
       ctx.fillText('♪', Math.round(x + nt.x + 2), Math.round(nt.y));
     }
+    for (const f of this.fluffs) {
+      ctx.globalAlpha = Math.min(1, f.life * 1.5);
+      if (hasAnim('zoo_care', 'fluff')) drawSprite(ctx, 'zoo_care', 'fluff', 0, x + f.x, f.y, { frame: f.v });
+      else r(x + f.x, f.y, 1, 1, '#f0e8e0');
+    }
+    ctx.globalAlpha = 1;
+    // Spielball (immer da mit Spielzeugkiste, sonst nur kurz nach einem Ball-Wunsch)
+    const b = this.ball;
+    if (this.g.st.zoo.toys > 0 || b.life > 0) {
+      ctx.globalAlpha = this.g.st.zoo.toys > 0 ? 1 : Math.min(1, b.life);
+      r(x + b.x - 2, -1, 4, 1, 'rgba(4,1,10,0.3)');
+      if (hasAnim('zoo_care', 'ball')) drawSprite(ctx, 'zoo_care', 'ball', b.vx ? t : 0, x + b.x, b.y - 3, { flip: b.vx < 0 });
+      else r(x + b.x - 2, b.y - 5, 4, 4, '#ff5a7a');
+      ctx.globalAlpha = 1;
+    }
     for (const h of this.hearts) {
       ctx.globalAlpha = Math.min(1, h.life * 1.5);
       drawHeart(ctx, h.x - (this.gardenX() - x), h.y, h.big ? '#ff7ab0' : '#ffb0d0', h.big ? 2 : 1);
     }
     ctx.globalAlpha = 1;
     this.g.village.places.zooFront(ctx, x);
+  }
+
+  /** Runde 15: Gehege-Deko hinter den Tieren (Kletterbaum, Kuschelhöhle, Spielzeugkiste). */
+  private drawDeco(ctx: CanvasRenderingContext2D, x: number, t: number) {
+    const st = this.g.st.zoo;
+    if (!hasAnim('zoo_deco', 'toybox')) return;
+    if (st.cave > 0) {
+      drawSprite(ctx, 'zoo_deco', `cave_${Math.min(3, st.cave)}`, 0, x + CAVE_X, -20);
+      const night = this.night();
+      if (st.cave >= 3 && night > 0.3) glow(ctx, x + CAVE_X + 11, -14, 10, '255,224,138', 0.35 * night, 'soft');
+    }
+    if (st.tree > 0) drawSprite(ctx, 'zoo_deco', `tree_${Math.min(3, st.tree)}`, t, x + TREE_X, -20);
+    if (st.toys > 0) drawSprite(ctx, 'zoo_deco', 'toybox', 0, x + TOYBOX_X, -20);
   }
 
   lights(): [number, number, number][] {
