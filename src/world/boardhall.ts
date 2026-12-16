@@ -1,0 +1,315 @@
+/**
+ * Runde 20 „Design-Rundgang“ (nur Optik): Das Nagelbrett stand in einer leeren lila Fläche unter dem Feld, mit
+ * einer harten Linie an der Feld-Unterkante. Jetzt steht es in einer Brett-Halle: Fels drumherum (setzt das
+ * Gestein neben dem Feld fort), eine ausgehöhlte Halle mit unregelmäßigen, abgerundeten Wänden, Tropfsteinen an
+ * der Decke, Grubenholz-Stützen, hängenden Laternen und einem Boden mit Lore, Fässern und Erz-Häufchen.
+ *
+ * Kein Einfluss auf Spielwerte: kein `rnd()`, nichts in `update`, alles aus Lage + Hash + Zeit.
+ * Statische Teile liegen in einem Bild-Zwischenspeicher (neu nur, wenn sich die Halle verändert), je Bild kommen
+ * nur Laternen, Lichtpunkte und Staub dazu. Vergleich mit dem alten Aussehen: `?halle=0` bzw. `game.boardHall.on = false`.
+ */
+import { drawSprite, hasAnim, sheets } from '../assets';
+import { BLOCK } from './field';
+import { seamless } from './rockart';
+import { glowPx } from './glow';
+import { SLOT_W, SLOT_H, BIG_H } from './plinko';
+import type { Game } from './game';
+
+/** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
+export function hallHash(a: number, b = 0): number {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Wie weit die Hallen-Wand bei Höhe y (relativ zur Decke 0 … Boden h) nach innen springt: runde Ecken + leichtes Ausfransen. */
+export function wallInset(y: number, h: number, side: number, corner = 36): number {
+  let d = 0;
+  if (y < corner) { const u = corner - y; d += corner - Math.sqrt(Math.max(0, corner * corner - u * u)); }
+  const cb = corner * 0.6, yb = h - y;
+  if (yb < cb) { const u = cb - yb; d += cb - Math.sqrt(Math.max(0, cb * cb - u * u)); }
+  const k = Math.floor(y / 4);
+  // weiche, aber nicht gleichmäßige Kante: zwei Wellen + kleine Stufe je 4 px
+  const wave = Math.sin(k * 0.37 + side * 2.1) * 3 + Math.sin(k * 0.11 + side * 5.3) * 5 + Math.sin(k * 0.043 + side) * 6;
+  return Math.max(0, Math.round(d + wave + 8 + hallHash(k, side * 31 + 7) * 3));
+}
+
+export interface HallBox { L: number; R: number; top: number; floor: number }
+
+/** Grenzen der Halle aus Brett, Tiefbrett und Automat. */
+export function hallBox(boardL: number, boardR: number, top: number, bottom: number, slotL: number | null, deepL?: number, deepR?: number): HallBox {
+  let l = Math.min(boardL, deepL ?? boardL, slotL ?? boardL), r = Math.max(boardR, deepR ?? boardR);
+  // symmetrisch um die Brett-Mitte, damit die Halle ruhig wirkt
+  const c = (boardL + boardR) / 2, half = Math.max(c - l, r - c) + Math.max(72, Math.round((boardR - boardL) * 0.16));
+  l = Math.floor((c - half) / 4) * 4; r = Math.ceil((c + half) / 4) * 4;
+  return { L: l, R: r, top, floor: Math.round(bottom + 12) };
+}
+
+const ROCK_DEPTHS: [number, string][] = [[0, 'dirt'], [12, 'loam'], [30, 'stone'], [60, 'hardstone'], [100, 'obsidian'], [150, 'magma']];
+function wallRock(depth: number): string {
+  let r = 'stone';
+  for (const [d, n] of ROCK_DEPTHS) if (depth >= d) r = n;
+  return r;
+}
+
+export class BoardHall {
+  on = true;
+  private cache: HTMLCanvasElement | null = null;
+  private cacheKey = '';
+  private solidPat: CanvasPattern | null = null;
+  private solidKey = '';
+  constructor(private g: Game) {
+    if (typeof location !== 'undefined' && /[?&]halle=0/.test(location.search)) this.on = false;
+  }
+
+  box(): HallBox {
+    const g = this.g, px = g.px as unknown as { slotBox?: () => { cx: number }; build?: number };
+    let slotL: number | null = null;
+    if (px?.slotBox) slotL = px.slotBox().cx - SLOT_W / 2 - 6;
+    const d = g.deep as unknown as { on: boolean; left: number; right: number };
+    return hallBox(g.boardLeft, g.boardRight, g.field.height, g.boardBottom(), slotL, d.on ? d.left : undefined, d.on ? d.right : undefined);
+  }
+
+  /** Gesteins-Muster (dunkel wie der Fels neben dem Feld ganz unten). */
+  private pattern(ctx: CanvasRenderingContext2D, rock: string, dark: number, back: boolean): HTMLCanvasElement {
+    const COLS = 16, ROWS = 8;
+    const c = document.createElement('canvas');
+    c.width = COLS * BLOCK; c.height = ROWS * BLOCK;
+    const x = c.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    const sheet = back && sheets.cave_wall?.animations[rock] ? 'cave_wall' : seamless('block');
+    const an = sheets[sheet]?.animations[rock] ? rock : 'stone';
+    for (let r = 0; r < ROWS; r++) for (let col = 0; col < COLS; col++) {
+      const h = (r * 7919 + col * 104729) >>> 0;
+      const a = sheets[sheet]?.animations[an];
+      const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
+      drawSprite(x, sheet, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
+    }
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = `rgba(8,4,18,${dark})`;
+    x.fillRect(0, 0, c.width, c.height);
+    void ctx;
+    return c;
+  }
+
+  /** Zeichnet Fels und Halle (vor dem Brett). */
+  render(ctx: CanvasRenderingContext2D) {
+    if (!this.on) return;
+    const g = this.g, v = g.view, f = g.field;
+    const b = this.box();
+    if (v.y1 < b.top || v.y0 > b.floor + 400) return;
+    const depth = f.depth0 + f.span;
+    const rock = wallRock(depth);
+    // fester Fels drumherum
+    const sk = `${rock}|${!!sheets.block}|${!!sheets.cave_wall}|${seamless('block')}`;
+    if (sk !== this.solidKey || !this.solidPat) {
+      this.solidPat = ctx.createPattern(this.pattern(ctx, rock, 0.86, false), 'repeat');
+      this.solidKey = sk;
+      this.cacheKey = '';
+    }
+    const pad = 48;
+    const bx0 = b.L - pad, bx1 = b.R + pad, by1 = b.floor + 40;
+    if (this.solidPat) {
+      this.solidPat.setTransform(new DOMMatrix().translate(0, b.top));
+      ctx.fillStyle = this.solidPat;
+      const top = b.top + 3; // die dunkle Linie unter dem Fels neben dem Feld bleibt
+      if (bx0 > v.x0) ctx.fillRect(v.x0, top, bx0 - v.x0, v.y1 - top);
+      if (v.x1 > bx1) ctx.fillRect(bx1, top, v.x1 - bx1, v.y1 - top);
+      if (v.y1 > by1) ctx.fillRect(bx0, by1, bx1 - bx0, v.y1 - by1);
+      // Feld-Unterkante (zwischen Feld-Rand und Halle): Fels bis an die Unterkante
+      const fl = f.left, fr = f.left + f.width;
+      if (fl < bx0) ctx.fillRect(fl, b.top, bx0 - fl, 3);
+      if (fr > bx1) ctx.fillRect(bx1, b.top, fr - bx1, 3);
+    }
+    // Halle aus dem Zwischenspeicher
+    const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}`;
+    if (key !== this.cacheKey || !this.cache) { this.cache = this.bake(ctx, b, rock); this.cacheKey = key; }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.cache, bx0, b.top);
+    ctx.imageSmoothingEnabled = sm;
+    this.renderLive(ctx, b);
+  }
+
+  /** Statische Halle: Rückwand, Fels mit Kante, Decke mit Tropfsteinen, Stützen, Boden, Deko. */
+  private bake(ctx: CanvasRenderingContext2D, b: HallBox, rock: string): HTMLCanvasElement {
+    const pad = 48;
+    const W = b.R - b.L + 2 * pad, H = b.floor - b.top + 40;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    const ox = b.L - pad; // Welt -> Bild: (wx - ox, wy - b.top)
+    const hH = b.floor - b.top;
+    // Rückwand (dunkler Fels, oben etwas heller vom Brett-Licht)
+    const back = x.createPattern(this.pattern(ctx, rock, 0.5, true), 'repeat')!;
+    x.fillStyle = back;
+    x.fillRect(0, 0, W, H);
+    const gr = x.createLinearGradient(0, 0, 0, hH);
+    gr.addColorStop(0, 'rgba(10,5,22,0.55)');
+    gr.addColorStop(0.35, 'rgba(10,5,22,0.15)');
+    gr.addColorStop(1, 'rgba(10,5,22,0.35)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, W, hH);
+    // warmer Raum-Schein (das Brett und die Laternen beleuchten die Rückwand), auch bei dunklem Tiefen-Gestein
+    {
+      const rg = x.createRadialGradient(W / 2, hH * 0.55, 10, W / 2, hH * 0.55, Math.max(W, hH) * 0.6);
+      rg.addColorStop(0, 'rgba(70,48,80,0.5)');
+      rg.addColorStop(0.6, 'rgba(50,30,64,0.22)');
+      rg.addColorStop(1, 'rgba(40,24,56,0)');
+      x.globalCompositeOperation = 'lighter';
+      x.fillStyle = rg;
+      x.fillRect(0, 0, W, hH);
+      x.globalCompositeOperation = 'source-over';
+    }
+    // fester Fels: links/rechts der unregelmäßigen Wand und unter dem Boden
+    const solid = x.createPattern(this.pattern(ctx, rock, 0.86, false), 'repeat')!;
+    x.fillStyle = solid;
+    const wl: number[] = [], wr: number[] = [];
+    for (let y = 0; y < hH; y += 4) {
+      const cr = Math.max(36, Math.round(hH * 0.22)), il = wallInset(y, hH, 0, cr), ir = wallInset(y, hH, 1, cr);
+      wl.push(b.L - ox + il); wr.push(b.R - ox - ir);
+      x.fillRect(0, y, b.L - ox + il, 4);
+      x.fillRect(b.R - ox - ir, y, W - (b.R - ox - ir), 4);
+    }
+    x.fillRect(0, hH, W, H - hH);
+    // Kante: dunkle Fuge außen, zarter Licht-Saum innen
+    for (let k = 0; k < wl.length; k++) {
+      const y = k * 4;
+      x.fillStyle = 'rgba(4,2,10,0.7)'; x.fillRect(wl[k] - 1, y, 1, 4); x.fillRect(wr[k], y, 1, 4);
+      x.fillStyle = 'rgba(255,200,150,0.16)'; x.fillRect(wl[k], y, 1, 4); x.fillRect(wr[k] - 1, y, 1, 4);
+      // Stufen zwischen den 4-px-Reihen schließen
+      const n = wl[k + 1];
+      if (n !== undefined && n !== wl[k]) { x.fillStyle = 'rgba(4,2,10,0.7)'; x.fillRect(Math.min(n, wl[k]) - 1, y + 3, Math.abs(n - wl[k]) + 1, 1); }
+      const m = wr[k + 1];
+      if (m !== undefined && m !== wr[k]) { x.fillStyle = 'rgba(4,2,10,0.7)'; x.fillRect(Math.min(m, wr[k]), y + 3, Math.abs(m - wr[k]) + 1, 1); }
+    }
+    // Decke: Felsnasen und Tropfsteine (Mitte frei, dort fallen die Kugeln)
+    const cx = (b.L + b.R) / 2 - ox;
+    x.fillStyle = solid;
+    for (let px = 0; px < W; px += 4) {
+      const wx = px + ox, k = Math.floor(wx / 4);
+      if (Math.abs(px - cx) < 36) continue;
+      const hz = hallHash(k, 3);
+      // zur Mitte hin flacher (dort fallen die Kugeln), zu den Wänden hin tiefer herabhängender Fels
+      const edge = Math.min(1, Math.abs(px - cx) / (W / 2 - pad));
+      let d = Math.round(3 + edge * 7 + Math.sin(k * 0.31) * 3 + Math.sin(k * 0.07 + 1) * 4 + hz * 3);
+      if (hz > 0.9) d += 6 + Math.round(hallHash(k, 9) * 10); // einzelner Tropfstein
+      if (d > 0) { x.fillStyle = solid; x.fillRect(px, 0, 4, d); x.fillStyle = 'rgba(255,200,150,0.12)'; x.fillRect(px, d - 1, 4, 1); x.fillStyle = solid; }
+      if (d > 10) { x.fillRect(px + 1, d, 2, 3); x.fillRect(px + 1, d + 3, 1, 2); }
+    }
+    x.fillStyle = 'rgba(4,2,10,0.5)';
+    x.fillRect(0, 0, W, 1);
+    // Boden: Steinkante mit Licht oben, darunter Fels
+    const fy = hH;
+    const fl = wl[wl.length - 1] ?? pad, fr = wr[wr.length - 1] ?? W - pad;
+    x.fillStyle = '#2a1f3a'; x.fillRect(fl, fy - 3, fr - fl, 3);
+    x.fillStyle = '#4a3a5e'; x.fillRect(fl, fy - 3, fr - fl, 1);
+    for (let px = Math.ceil(fl / 6) * 6; px < fr; px += 6) {
+      const hz = hallHash(Math.floor((px + ox) / 6), 11);
+      x.fillStyle = hz > 0.5 ? '#3a2d4c' : '#231a32';
+      x.fillRect(px, fy - 2, hz > 0.7 ? 3 : 2, 1);
+    }
+    // Grubenholz: zwei Stützen mit Kopfbalken und Strebe
+    const post = sheets.shaft_wall?.animations.post ? 'post' : null;
+    const sideX = [b.L - ox + 22, b.R - ox - 22];
+    for (const [i, sx] of sideX.entries()) {
+      const top = 2, bot = fy - 3;
+      if (post) for (let y = top; y < bot; y += BLOCK) {
+        const hgt = Math.min(BLOCK, bot - y);
+        x.save(); x.beginPath(); x.rect(sx - 8, y, 16, hgt); x.clip();
+        drawSprite(x, 'shaft_wall', 'post', 0, sx, y + BLOCK / 2);
+        x.restore();
+      } else { x.fillStyle = '#6e4420'; x.fillRect(sx - 3, top, 6, bot - top); x.fillStyle = '#3a2210'; x.fillRect(sx + 2, top, 1, bot - top); }
+      // Kopfbalken nach innen + Strebe
+      const dir = i === 0 ? 1 : -1, len = 34;
+      const bx = dir > 0 ? sx - 4 : sx - len + 4;
+      x.fillStyle = '#1a0f2c'; x.fillRect(bx - 1, top, len + 2, 7);
+      x.fillStyle = '#6e4420'; x.fillRect(bx, top, len, 5);
+      x.fillStyle = '#d08a2a'; x.fillRect(bx, top, len, 1);
+      x.fillStyle = '#3a2210'; x.fillRect(bx, top + 4, len, 1);
+      for (let s = 0; s < 14; s++) {
+        x.fillStyle = '#5a3818'; x.fillRect(sx + dir * (3 + s), top + 5 + 14 - s, 2, 2);
+        x.fillStyle = '#2a1608'; x.fillRect(sx + dir * (3 + s), top + 7 + 14 - s, 2, 1);
+      }
+      // Fuß-Stein
+      x.fillStyle = '#2a1f3a'; x.fillRect(sx - 5, bot - 3, 10, 3);
+      x.fillStyle = '#4a3a5e'; x.fillRect(sx - 5, bot - 3, 10, 1);
+    }
+    // Boden-Deko: links Erz-Häufchen und Fässer, rechts Lore auf Schienen und Kisten; Pilze/Moos an den Wänden
+    const deco = (sheet: string, an: string, wx: number, flip = false) => {
+      if (!hasAnim(sheet, an)) return;
+      const fh = sheets[sheet].frameH;
+      drawSprite(x, sheet, an, 0, wx, fy - 3 - fh / 2 + (sheet === 'env_small' ? 0 : 0), { frame: 0, flip });
+    };
+    const L0 = fl, R0 = fr, slotRight = this.slotRight() - ox;
+    const leftRoom = (this.g.boardLeft - ox) - L0;
+    // links (neben dem Automaten oft wenig Platz): nur, was hinpasst
+    if (leftRoom > 70) deco('cave_deco', 'coin_pile', L0 + 40);
+    if (leftRoom > 50) deco('cave_deco', 'barrel_old', L0 + 18, true);
+    if (leftRoom > 96 && slotRight < L0 + 60) deco('env_small', 'crate', L0 + 64);
+    deco('cave_deco', 'mushroom_glow', L0 + 6);
+    deco('cave_deco', 'moss_patch', L0 + 30);
+    // rechts
+    const rightRoom = R0 - (this.g.boardRight - ox);
+    if (rightRoom > 40) {
+      if (hasAnim('cave_deco', 'rails')) for (let k = 0; k < 3; k++) deco('cave_deco', 'rails', R0 - 20 - k * 16);
+      deco('cave_deco', 'minecart', R0 - 36);
+      deco('env_small', 'barrel', R0 - 10);
+    }
+    deco('cave_deco', 'mushroom_glow', R0 - 4, true);
+    deco('cave_deco', 'moss_patch', R0 - 54, true);
+    // Wurzeln und Tropfsteine an den Decken-Ecken
+    if (hasAnim('cozy', 'roots_hang')) { drawSprite(x, 'cozy', 'roots_hang', 0, b.L - ox + 44, 8, { frame: 0 }); drawSprite(x, 'cozy', 'roots_hang', 0, b.R - ox - 44, 8, { frame: 0, flip: true }); }
+    if (hasAnim('cave_deco', 'stalactite')) { drawSprite(x, 'cave_deco', 'stalactite', 0, b.L - ox + 62, 10, { frame: 0 }); drawSprite(x, 'cave_deco', 'stalactite', 0, b.R - ox - 70, 10, { frame: 0, flip: true }); }
+    void slotRight;
+    return c;
+  }
+
+  private slotRight(): number {
+    const px = this.g.px as unknown as { slotBox?: () => { cx: number } };
+    return px?.slotBox ? px.slotBox().cx + SLOT_W / 2 : -1e9;
+  }
+
+  /** Laternen an Ketten (sanft, kein Blinken), Licht in der Dunkelheit, Staub im Licht. */
+  private renderLive(ctx: CanvasRenderingContext2D, b: HallBox) {
+    const g = this.g, t = g.time;
+    const spots = this.lanterns(b);
+    for (const [lx, ly, len] of spots) {
+      if (!g.inView(lx, ly, 60)) continue;
+      // leichtes Pendeln am Ende der Kette
+      const sw = Math.sin(t * 0.9 + lx * 0.05) * 0.8;
+      ctx.fillStyle = '#2a1f3a';
+      for (let y = b.top + 2; y < ly - 4; y += 2) ctx.fillRect(Math.round(lx + sw * (y - b.top) / len), y, 1, 1);
+      const ex = Math.round(lx + sw);
+      if (hasAnim('cozy', 'lantern_hang')) drawSprite(ctx, 'cozy', 'lantern_hang', t + lx * 0.1, ex, ly + 4);
+      else { ctx.fillStyle = '#ffd36a'; ctx.fillRect(ex - 2, ly - 2, 4, 5); }
+      glowPx(ctx, ex, ly + 2, 26, 'warm', 0.5);
+      g.ambience.lights.push([ex, ly + 2, 110]);
+      // feiner Staub im Laternenlicht
+      for (let k = 0; k < 4; k++) {
+        const p = hallHash(Math.round(lx), k);
+        const dx = Math.sin(t * 0.21 + p * 9) * 16, dy = ((t * (3 + p * 3) + p * 50) % 40) - 10;
+        ctx.fillStyle = `rgba(255,220,170,${0.25 + 0.2 * Math.sin(t * 0.7 + p * 6)})`;
+        ctx.fillRect(Math.round(ex + dx), Math.round(ly + 6 + dy), 1, 1);
+      }
+    }
+    // die Halle selbst ist ein beleuchteter Raum: weiches Grundlicht über der ganzen Fläche
+    const cx = (b.L + b.R) / 2, hw = (b.R - b.L) / 2;
+    for (const fx of [-0.55, 0, 0.55]) g.ambience.lights.push([cx + fx * hw, (b.top + b.floor) / 2, hw * 0.75]);
+    // Pilz-Schein an den Wänden
+    g.ambience.lights.push([b.L + 12, b.floor - 8, 30]);
+    g.ambience.lights.push([b.R - 12, b.floor - 8, 30]);
+  }
+
+  /** Laternen-Plätze: über den Stützen und (bei breiter Halle) dazwischen. */
+  lanterns(b: HallBox): [number, number, number][] {
+    const out: [number, number, number][] = [];
+    const add = (x: number, len: number) => out.push([Math.round(x), b.top + len, len]);
+    add(b.L + 40, 22); add(b.R - 40, 26);
+    const span = this.g.boardLeft - b.L;
+    if (span > 120) { add(b.L + span * 0.66, 14); }
+    void BIG_H; void SLOT_H;
+    return out;
+  }
+}

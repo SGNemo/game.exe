@@ -5,7 +5,7 @@ import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } f
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
 import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
-import { findGroups, formIsFree, pickShape, FORM_MIN } from './oreforms';
+import { findGroups, formIsFree, pickShape, FORM_MIN, SHAPES } from './oreforms';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -64,6 +64,7 @@ export interface FieldSave {
   marks?: number[];  // markierte Blöcke
   exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
+  shp?: number[];    // Runde 19: gesetzte Erz-Formen als Paare [Zelle, Form-Nummer, …] (nur diese verbinden sich)
   edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
 }
 
@@ -177,6 +178,9 @@ export class Field {
    * Eine Form muss erst freigegraben werden (`open`), dann teilt sie sich die Härte und zersplittert am Stück.
    */
   form: Int32Array = new Int32Array(0);
+  /** Runde 19: aus welcher gesetzten Form (Erzeugung) eine Erz-Zelle stammt (-1 = keine). Nur diese verbinden sich. */
+  shape: Int32Array = new Int32Array(0);
+  private shapeNext = 0;
   forms: { cells: number[]; open: boolean }[] = [];
   /** Erz-Bild hat sich geändert: Formen beim nächsten Zugriff neu bestimmen */
   formDirty = true;
@@ -208,6 +212,8 @@ export class Field {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
     this.seed = save ? save.seed ?? (depth0 * 7919 + 17) % 100000 : Math.floor(Math.random() * 100000);
     const n = cols * rows;
+    this.shape = new Int32Array(n).fill(-1);
+    if (save?.shp) for (let k = 0; k + 1 < save.shp.length; k += 2) if (save.shp[k] >= 0 && save.shp[k] < n) { this.shape[save.shp[k]] = save.shp[k + 1]; this.shapeNext = Math.max(this.shapeNext, save.shp[k + 1] + 1); }
     for (let i = 0; i < n; i++) {
       this.special.push((save ? save.special[i] ?? '' : '') as Special);
       this.density.push((save?.density ? save.density[i] ?? 1 : 1) as Density);
@@ -339,7 +345,7 @@ export class Field {
   /** Schlüssel einer Zelle für Formen: gleiches Erz, lebendig, kein Sonderblock/Giga/Fels */
   private formKey(i: number): string {
     const v = this.vein[i];
-    return v && this.hp[i] > 0 && !this.solid[i] && !this.special[i] && this.link[i] < 0 ? v : '';
+    return v && this.shape[i] >= 0 && this.hp[i] > 0 && !this.solid[i] && !this.special[i] && this.link[i] < 0 ? `${this.shape[i]}|${v}` : '';
   }
   /** Formen neu bestimmen (nach Erzeugen, Laden, Wachsen oder wenn sich das Erz-Bild geändert hat). Freie bleiben frei. */
   buildForms() {
@@ -472,13 +478,20 @@ export class Field {
       const put = (i: number, dd: number = d) => { if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = clampN(dd, 0, 2) as Density; this.vein[i] = ore; } };
       const g = this.geo;
       const shape = Math.random();
-      if (shape >= 0.08 && shape < 0.25) {
+      if (shape >= 0.08 && shape < 0.36) {
         // Runde 19 (Wunsch der Person): bewusst gesetzte Form aus der Bibliothek (1x2, L, 2x2, Plus … selten Herz, Krone, Pilz)
         const sh = pickShape(Math.random);
         const w = Math.max(...sh.cells.map(c => c[0])), h = Math.max(...sh.cells.map(c => c[1]));
         const ox = x - (w >> 1), oy = y - (h >> 1);
         // große Formen sind außen etwas ärmer (Erz je Feld bleibt wie vorher)
-        sh.cells.forEach(([cx, cy], k) => put(this.at(ox + cx, oy + cy), k >= 4 && (k & 1) ? d - 1 : d));
+        // Runde 21 (Wunsch der Person „eher seltener verbunden“): kleine Formen liegen oft nur lose nebeneinander
+        const rare = SHAPES.find(q => q.id === sh.id)?.rare;
+        const sid = rare || Math.random() < 0.6 ? this.shapeNext++ : -1;
+        sh.cells.forEach(([cx, cy], k) => {
+          const i = this.at(ox + cx, oy + cy);
+          put(i, k >= 4 && (k & 1) ? d - 1 : d);
+          if (sid >= 0 && i >= 0 && this.vein[i] === ore) this.shape[i] = sid;
+        });
       } else if (shape < 0.18) {
         // Runde 11c: Einzelfund, nur ein oder zwei Erz-Blöcke mitten im Gestein
         put(this.at(x, y), d + (d < 2 ? 1 : 0));
@@ -502,6 +515,18 @@ export class Field {
         }
       } else {
         // Ader: schlägt in der Kluft-Richtung des Feldes durchs Gestein, leicht gewunden, manchmal mit Abzweig
+        // Runde 20 (Wunsch der Person: Erz verbunden, natürlich): die ganze Ader ist eine Form (feine Ader-Zeichnung, bricht am Stück)
+        // Runde 21 (Wunsch der Person „natürlicher, seltener verbunden, auch mal einzelne nebeneinander“):
+        // nur ein Teil der Adern ist verbunden, und auch die reißen ab und zu ab (lose Blöcke, neues Stück)
+        let sid = Math.random() < 0.5 ? this.shapeNext++ : -1;
+        const putS = (i: number, dd: number) => {
+          put(i, dd);
+          if (sid < 0 || i < 0 || this.vein[i] !== ore) return;
+          const r = Math.random();
+          if (r < 0.12) return; // dieser Block bleibt lose
+          if (r < 0.22) sid = this.shapeNext++; // Ader reißt ab, ab hier ein neues Stück
+          this.shape[i] = sid;
+        };
         const len = 4 + Math.floor(Math.random() * (d === 2 ? 4 : 8));
         const walk = (x0: number, y0: number, ang: number, n: number, dd: number) => {
           let xx = x0, yy = y0, ex = 0, ey = 0;
@@ -509,13 +534,13 @@ export class Field {
           for (let s = 0; s < n; s++) {
             ex += cx + (Math.random() - 0.5) * 0.5; ey += cy + (Math.random() - 0.5) * 0.5;
             if (ex >= ey) { xx += sx; ex -= 1; } else { yy += sy; ey -= 1; }
-            put(this.at(xx, yy), s === n - 1 ? dd - 1 : dd);
+            putS(this.at(xx, yy), s === n - 1 ? dd - 1 : dd);
           }
         };
         const ang = g.vein + (Math.random() - 0.5) * 0.6;
         const half = Math.floor(len / 2);
         // von der Mitte aus in beide Richtungen: die Mitte ist am dicksten
-        put(this.at(x, y), d + (d < 2 && Math.random() < 0.5 ? 1 : 0));
+        putS(this.at(x, y), d + (d < 2 && Math.random() < 0.5 ? 1 : 0));
         walk(x, y, ang, half, d);
         walk(x, y, ang + Math.PI, len - half - 1, d);
         if (len >= 7 && Math.random() < 0.35) walk(x, y, ang + (Math.random() < 0.5 ? -0.8 : 0.8), 2 + Math.floor(Math.random() * 2), d - 1);
@@ -1127,6 +1152,9 @@ export class Field {
     const addL = Math.floor((cols - this.cols) / 2);
     const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, edge: this.edge, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
+    const oldShape = this.shape;
+    this.shape = new Int32Array(cols * rows).fill(-1);
+    for (let oi = 0; oi < oldShape.length; oi++) if (oldShape[oi] >= 0) { const ni = remap(oi); if (ni >= 0 && ni < this.shape.length && (oi % old.cols) + addL < cols) this.shape[ni] = oldShape[oi]; }
     // mit Seitenstollen: neue Spalten wachsen außen an die Stollen, die Schlucht bleibt, wo sie ist
     if (this.wing.wl) { this.wing.wl += addL; this.wing.wr += cols - old.cols - addL; }
     // neue Reihen: Schlucht-Verlauf weiterführen (gleiche Saat, die alten Reihen bleiben, wie sie sind)
@@ -1211,6 +1239,7 @@ export class Field {
       exp: this.wing.wl || this.wing.caches.length || this.wing.pockets?.length ? this.wing : undefined,
       seed: this.seed,
       edge: this.edge.some(v => v) ? [...this.edge].flatMap((v, i) => (v ? [i] : [])) : undefined,
+      shp: this.shape.some(v => v >= 0) ? [...this.shape].flatMap((v, i) => (v >= 0 ? [i, v] : [])) : undefined,
     };
   }
 }

@@ -3,7 +3,7 @@
 // Zeichnen (Gestein darunter + Brocken darüber) und ein gemeinsamer Glanz-Streifen über die ganze Form.
 import { drawSprite, sheets } from '../assets';
 import { BLOCK, type Field } from './field';
-import { bodyPixels, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
+import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
 import { seamless, type Seams } from './rockart';
 
 /** so viele Varianten je Erz/Dichte/Maske (Wellen der Kante, Kristalle) */
@@ -19,14 +19,14 @@ export class OreBodies {
   private boxes = new Map<number, [number, number]>();
   private boxT = -1;
 
-  /** gehören i und j zum selben Brocken? Gleiches Erz, beide normale Blöcke, und (bei Formen) dieselbe Form */
+  /** gehören i und j zum selben Brocken? Nur Zellen derselben gesetzten Form (Wunsch der Person), gleiches Erz, normale Blöcke */
   private same(f: Field, i: number, j: number): boolean {
-    return j >= 0 && f.hp[j] > 0 && !f.solid[j] && !f.special[j] && f.link[j] < 0 && f.vein[j] === f.vein[i] && f.form[j] === f.form[i] && f.built(j);
+    return j >= 0 && f.shape[i] >= 0 && f.shape[j] === f.shape[i] && f.hp[j] > 0 && !f.solid[j] && !f.special[j] && f.link[j] < 0 && f.vein[j] === f.vein[i] && f.built(j);
   }
 
   /** 8-Bit-Nachbar-Maske (siehe oreforms M_*) */
   mask(f: Field, i: number): number {
-    if (!this.on || !f.vein[i] || f.special[i] || f.link[i] >= 0) return 0;
+    if (!this.on || !f.vein[i] || f.shape[i] < 0 || f.special[i] || f.link[i] >= 0) return 0;
     f.formOf(i); // Formen ggf. neu bestimmen
     const x = f.x(i), y = f.y(i);
     let m = 0;
@@ -34,11 +34,31 @@ export class OreBodies {
     return m;
   }
 
-  private img(ore: string, dens: number, mask: number, v: number): Img | null {
-    const key = `${ore}|${dens}|${mask}|${v}`;
+  /**
+   * Breite jeder Verbindung (Runde 21, Wunsch der Person „mal flach, mal dick“): Stufe 0-2 je gemeinsamer Kante,
+   * fest aus den beiden Zellen und der Feld-Tiefe; beide Seiten rechnen dieselbe Stufe (nahtlos).
+   */
+  edgeW(f: Field, i: number, m: number): number {
+    if (!this.on) return EW_MID;
+    const x = f.x(i), y = f.y(i);
+    let ew = 0;
+    const cls = (j: number) => {
+      const a = Math.min(i, j), b = Math.max(i, j);
+      const h = (((a * 73856093) ^ (b * 19349663) ^ (f.depth0 * 83492791)) >>> 0) % 100;
+      return h < 34 ? 0 : h < 72 ? 1 : 2;
+    };
+    if (m & M_L) ew |= cls(f.at(x - 1, y));
+    if (m & M_R) ew |= cls(f.at(x + 1, y)) << 2;
+    if (m & M_T) ew |= cls(f.at(x, y - 1)) << 4;
+    if (m & M_B) ew |= cls(f.at(x, y + 1)) << 6;
+    return ew;
+  }
+
+  private img(ore: string, dens: number, mask: number, v: number, ew = EW_MID): Img | null {
+    const key = `${ore}|${dens}|${mask}|${v}|${ew}`;
     let im = this.imgs.get(key);
     if (im !== undefined) return im;
-    const px = bodyPixels(ore, dens, mask, v * 17 + 5, BLOCK);
+    const px = bodyPixels(ore, dens, mask, v * 17 + 5, BLOCK, ew);
     if (!px || typeof document === 'undefined') im = null;
     else {
       const cv = document.createElement('canvas');
@@ -48,7 +68,7 @@ export class OreBodies {
       for (let k = 0; k < a.length; k++) a[k] = px[k * 4 + 3] === 255 ? 1 : 0;
       im = { cv, a };
     }
-    if (this.imgs.size > 4000) this.imgs.clear();
+    if (this.imgs.size > 8000) this.imgs.clear();
     this.imgs.set(key, im);
     return im;
   }
@@ -60,7 +80,7 @@ export class OreBodies {
   draw(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, oreA: string, seamO: string, seams: Seams, variety: () => void): boolean {
     const m = this.mask(f, i);
     if (!(m & (M_L | M_R | M_T | M_B))) return false;
-    const im = this.img(f.vein[i], f.density[i], m, hh % VARIANTS);
+    const im = this.img(f.vein[i], f.density[i], m, hh % VARIANTS, this.edgeW(f, i, m));
     if (!im) return false;
     const host = oreA.slice(oreA.indexOf('@') + 1);
     const seamB = seamless('block');
@@ -102,7 +122,7 @@ export class OreBodies {
     if (ph > 0.08) return true;
     const [lo, hi] = this.box(f, i, t);
     const pos = lo - 4 + (ph / 0.08) * (hi - lo + 8);
-    const im = this.img(f.vein[i], f.density[i], m, ((((i + f.depth0 * 977) * 2654435761) >>> 0) % VARIANTS));
+    const im = this.img(f.vein[i], f.density[i], m, ((((i + f.depth0 * 977) * 2654435761) >>> 0) % VARIANTS), this.edgeW(f, i, m));
     if (!im) return true;
     const L = f.left + f.x(i) * BLOCK, T = f.y(i) * BLOCK, base = (f.x(i) + f.y(i)) * BLOCK;
     for (let py = 0; py < BLOCK; py++) for (let px = 0; px < BLOCK; px++) {

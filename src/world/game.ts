@@ -1,10 +1,14 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { WaterFlow } from './waterflow';
+import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { outlined } from './label';
 import { mergeSize, splitWeights, mergeColor } from '../data/merge';
-import { relicLevel, rollRelic } from '../data/treasure';
+import { RELICS, relicLevel, rollRelic } from '../data/treasure';
+
+const RELIC_BY_ID = new Map(RELICS.map(r => [r.id, r]));
 import { Heroes } from './heroes';
 import { fmt } from '../format';
 import { matOf, setCloseness, sfx, wsfx } from '../sfx';
@@ -19,6 +23,7 @@ import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
 import { OreBodies } from './orebody';
+import { Relics } from './relicdraw';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, oreAt, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
@@ -37,11 +42,15 @@ import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
+import { RelicRun } from './relicrun';
+import { OreChute } from './orechute';
 import { Snug } from './snug';
 import { DeepDetail } from './deepdetail';
+import { Rockscape } from './rockscape';
 import { DeepVista } from './deepvista';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
+import type { Intro } from './intro';
 import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
 import { RockVariety } from './rockvariety';
@@ -160,7 +169,7 @@ export interface Krumel {
   seat?: number; seatFire?: number;
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
-  mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
+  mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee' | 'carry'; house: number; rested: number; warm: number; biteN: number; vari: number;
   plan?: DigPlan; // Runde 17: Grab-Vorhaben (Tunnel, Schacht, Treppe, Höhle)
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
@@ -366,6 +375,8 @@ export class Game {
   /** Abstand der Spielfläche vom linken Fensterrand (Leiste links), für HTML-Elemente über der Welt. */
   viewX = 0;
   zoom = 1; userZoom = 1; camX = 0; camY = 0;
+  /** Runde 20: kleines Intro beim allerersten Start (world/intro.ts), sonst null. */
+  intro: Intro | null = null;
   hudTargets = { ore: { x: 30, y: 24 }, shard: { x: 30, y: 60 }, store: { x: 400, y: 560 } };
   /** Auto-Kamera: folgt nach ein paar Sekunden ohne Eingabe einem zufälligen Krümel */
   follow: Krumel | null = null;
@@ -440,6 +451,7 @@ export class Game {
   nameOf(k: Krumel): string { return displayName(this.s, k.kind, this.rewards.data(k).slot); }
 
   restartRun() {
+    this.relicRun.flushAll(); // Runde 20: getragene Fundstücke gehen nie verloren
     this.st = computeStats(this.s);
     this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
@@ -1062,6 +1074,7 @@ export class Game {
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
     this.life.update(dt);
+    this.relicRun.update();
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
       if (k.warm > 0) k.warm -= dt;
@@ -1072,6 +1085,7 @@ export class Game {
       if (k.cast && k.cast > 0) k.cast -= dt;
       if (k.tpT && k.tpT > 0 && this.portals.tick(k, dt)) continue; // im Portal-Sprung
       if (this.monsters.updateKrumel(k, sp, dt)) continue; // Grab, Flucht, Jagd
+      if (k.mode === 'carry') { this.relicRun.step(k, sp, dt); continue; } // Runde 20: Fundstück ins Lager tragen
       if (k.mode === 'sleep') {
         k.rest -= dt;
         if (k.rest <= 0) {
@@ -2230,7 +2244,11 @@ export class Game {
     if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', FC.mult, 8); this.sparkle(x, y, 8); }
     if (special === 'shard') this.addShards(2, x, y);
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
-    if (special === 'treasure') this.findRelic(x, y);
+    if (special === 'treasure') {
+      // Runde 20: ein Krümel trägt das Fundstück erst ins Lager hoch (ohne Grafik/Träger: sofort wie früher)
+      const r = rollRelic(this.st.luck * 0.5, rnd);
+      if (!this.relicRun.pickUp(r.id, x, y, this.hitter)) this.creditRelic(r.id, x, y, true);
+    }
     if (special === 'ultra') this.findUltra(x, y);
     if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value * st.sammlerMult, x, y, oreName); this.sparkle(x, y, 3); }
     if (this.hitter && (giga || special)) this.hitter.party = 1.2;
@@ -2274,17 +2292,21 @@ export class Game {
     if (f.alive === 0) this.fieldCleared();
   }
 
-  private findRelic(x: number, y: number) {
-    const r = rollRelic(this.st.luck * 0.5, rnd);
+  /** Fundstück gutschreiben (Runde 20: erst, wenn es im Lager angekommen ist). fx = mit Glanz und Ton. */
+  creditRelic(id: string, x: number, y: number, fx: boolean) {
+    const r = RELIC_BY_ID.get(id);
+    if (!r) return;
     const before = relicLevel(this.s.relics, r.id);
     this.s.relics[r.id] = (this.s.relics[r.id] || 0) + 1;
     const lvl = relicLevel(this.s.relics, r.id);
     const col = RARITY[r.rarity].color;
     const big = r.rarity === 'epic' || r.rarity === 'legendary';
-    this.sparkle(x, y, big ? 60 : 24);
-    this.ring(x, y, col, big ? 40 : 22);
-    if (big) this.ring(x, y, '#ffffff', 60);
-    sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
+    if (fx) {
+      this.sparkle(x, y, big ? 60 : 24);
+      this.ring(x, y, col, big ? 40 : 22);
+      if (big) this.ring(x, y, '#ffffff', 60);
+      sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
+    }
     const head = before === 0 ? `${RARITY[r.rarity].name}es Fundstück!` : lvl > before ? `Fundstück Level ${lvl}!` : 'Fundstück!';
     this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col };
     this.st = computeStats(this.s);
@@ -2393,7 +2415,7 @@ export class Game {
       st.value += value;
     }
     if (this.parts.length < FX.cap && rnd() < 0.5) {
-      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
+      this.homeOrChute(x, y, ore || this.field.ore(0), (rnd() - 0.5) * 50, -60 - rnd() * 40);
     }
   }
   /** Runde 9: BALL_BUNDLE abgebaute Blöcke ergeben zusammen eine Kugel (weniger Kugeln, jede mehr wert). */
@@ -2406,9 +2428,18 @@ export class Game {
       this.storeBall(b.value, x, y, ore);
       b.n = 0; b.value = 0;
     } else if (this.parts.length < FX.cap && rnd() < 0.5) {
-      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
+      this.homeOrChute(x, y, ore || this.field.ore(0), (rnd() - 0.5) * 50, -60 - rnd() * 40);
     }
   }
+  /** Runde 21: Erz fliegt in die Erz-Rutsche (zum Trichter) statt ins HUD. Zufall wie vorher (vx/vy kommen von rnd). */
+  private homeOrChute(x: number, y: number, ore: string, vx: number, vy: number) {
+    if (this.chute.throw(x, y, ore, vx, vy)) return;
+    this.parts.push({ k: 'home', x, y, vx, vy, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore, target: 'store' });
+  }
+  /** Erz-Rutsche zum Trichter (Runde 21, nur Optik). */
+  readonly chute = new OreChute(this);
+  /** Nur fürs Aussehen: die zuletzt abgebauten Erz-Arten (für den Kugel-Haufen im Trichter). */
+  recentOres(): readonly string[] { return this.oreRing; }
   private chuteX() { return (rnd() - 0.5) * 40; }
   /** Nur fürs Aussehen: die letzten abgebauten Erz-Arten, damit die Kugeln deren Farbe tragen. */
   private oreRing: string[] = [];
@@ -2659,6 +2690,13 @@ export class Game {
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
     // Runde 13: Klick aufs Basislager öffnet den Lager-Ausbau
     if (this.expedition.plus.campHit(x, y)) { this.onPlace?.('camp'); this.userActed(); return true; }
+    // Runde 21: Klick auf den Trichter wirft die gesammelten Kugeln ein (leer: Plinko-Upgrades wie am Brett)
+    if (this.chute.hit(x, y)) {
+      if (this.s.store.n > 0) this.playerDrop();
+      else if (isUnlocked(this.s, 'brett')) this.onPlace?.('board');
+      this.userActed();
+      return true;
+    }
     const f = this.field;
     // Runde 12: Klick aufs Nagelbrett öffnet die Plinko-Upgrades
     if (isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) {
@@ -2678,6 +2716,7 @@ export class Game {
     const pet = this.pets.at(x, y);
     this.pets.hover = pet?.key ?? null;
     if (pet) { this.hover = null; return true; }
+    if (this.chute.hit(x, y) && this.s.store.n > 0) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
@@ -3131,6 +3170,7 @@ export class Game {
     this.village.update(dt);
     this.heroes.update(dt, this.s, this.villageHalf);
     this.scenery.update(dt);
+    this.water.update(dt);
     this.aoe.update(dt);
     this.zones.update(dt);
     this.stories.update(dt);
@@ -3162,6 +3202,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
 
+    this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {
       p.life -= dt;
       if (p.k === 'home') {
@@ -3261,11 +3302,13 @@ export class Game {
     this.ambience.lights.length = 0;
     this.pets.begin();
     this.renderEnv(ctx);
+    this.boardHall.render(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);
     this.scenery.renderFront(ctx);
+    this.water.render(ctx); // Runde 21: fließendes Wasser (nur Optik)
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
@@ -3279,6 +3322,8 @@ export class Game {
     this.aoe.render(ctx);
     this.zones.render(ctx);
     this.stories.render(ctx);
+    this.chute.renderChute(ctx);
+    this.chute.renderChunks(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     this.deep.render(ctx, this.time);
 
@@ -3405,6 +3450,7 @@ export class Game {
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (tilted) ctx.restore();
+      if (k.mode === 'carry') this.relicRun.draw(ctx, k, k.x + wob, dy - fh / 2, t); // Runde 20: Fundstück über dem Kopf
       // Runde 18 (nur Optik): am Feuer Hände wärmen oder eine Tasse halten
       if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack'))
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
@@ -3436,10 +3482,24 @@ export class Game {
     for (const l of this.lasers) {
       const a = Math.min(1, l.life * 3);
       const w = 2 + 10 * Math.max(0, l.life - 0.3) + Math.sin(t * 60) * 0.6;
-      for (const [ww, col] of [[w * 2.2, `rgba(255,60,200,${0.25 * a})`], [w, `rgba(255,120,230,${0.7 * a})`], [Math.max(1, w * 0.35), `rgba(255,255,255,${a})`]] as [number, string][]) {
-        ctx.fillStyle = col;
-        ctx.fillRect(l.w0 - 20, l.y - ww / 2, l.w1 - l.w0 + 40, ww);
-        ctx.fillRect(l.x - ww / 2, -20, ww, l.h1 + 40);
+      // Runde 20 (Design-Rundgang): Strahl leuchtet am Treffpunkt und läuft zu den Feld-Rändern weich aus,
+      // statt als hartes Kreuz übers ganze Feld zu liegen
+      const hx0 = l.w0 - 20, hx1 = l.w1 + 20, vy0 = -20, vy1 = l.h1 + 20;
+      const fade = (rgb: string, al: number, horiz: boolean) => {
+        const g = horiz ? ctx.createLinearGradient(hx0, 0, hx1, 0) : ctx.createLinearGradient(0, vy0, 0, vy1);
+        const c = clamp(horiz ? (l.x - hx0) / (hx1 - hx0) : (l.y - vy0) / (vy1 - vy0), 0.02, 0.98);
+        g.addColorStop(0, `rgba(${rgb},0)`);
+        g.addColorStop(Math.max(0, c - 0.25), `rgba(${rgb},${0.35 * al})`);
+        g.addColorStop(c, `rgba(${rgb},${al})`);
+        g.addColorStop(Math.min(1, c + 0.25), `rgba(${rgb},${0.35 * al})`);
+        g.addColorStop(1, `rgba(${rgb},0)`);
+        return g;
+      };
+      for (const [ww, rgb, al] of [[w * 2.2, '255,60,200', 0.25 * a], [w, '255,120,230', 0.7 * a], [Math.max(1, w * 0.35), '255,255,255', a]] as [number, string, number][]) {
+        ctx.fillStyle = fade(rgb, al, true);
+        ctx.fillRect(hx0, l.y - ww / 2, hx1 - hx0, ww);
+        ctx.fillStyle = fade(rgb, al, false);
+        ctx.fillRect(l.x - ww / 2, vy0, ww, vy1 - vy0);
       }
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -3630,6 +3690,9 @@ export class Game {
     ctx.fillStyle = cave ?? '#0d0918';
     ctx.fillRect(f.left, 0, f.width, f.height);
     this.scenery.renderBack(ctx);
+    // Runde 20: Mehrblock-Motive in der Rückwand, sichtbar wo die Blöcke davor abgebaut sind
+    this.funde.sync(f, `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`);
+    this.funde.drawBack(ctx, f, this.view);
     // Runde 11d: Zellen außerhalb der Feldform zeigen das Erdreich wie neben dem Feld
     if (f.edge.length) {
       const earth = this.rockPattern(ctx, false);
@@ -3885,6 +3948,8 @@ export class Game {
     dg.addColorStop(1, `rgba(6,2,14,${Math.min(0.35, 0.15 + f.depth0 / 400)})`);
     ctx.fillStyle = dg;
     ctx.fillRect(f.left, 0, f.width, f.height);
+    // Runde 20: leuchtende Funde im Fels (Pilze, Kristalle, Meteorit, Glut)
+    this.funde.glows(f, (gx, gy, c, r, a) => glows.push([gx, gy, c, r, a]), fogged, t);
     // Leuchten (additiv)
     glowMany(ctx, glows);
     for (const [gx, gy, , r, a] of glows) if (a === undefined) ol.push(gx, gy, r * 1.6, 0.6); // Schatz, Laser, Bombe: auch im Dunkeln zu sehen
@@ -3897,9 +3962,34 @@ export class Game {
     this.renderTorches(ctx);
   }
 
+  private fogLightBuf: number[] = [];
+  /**
+   * Wunsch der Person: Licht lichtet den Nebel im Umkreis (Fackeln, Laternen, Pilzlichter, leuchtende Krümel …).
+   * Gitter-Koordinaten wie fog.update (Reihe 0 = Dorf-Boden). Nur Optik.
+   */
+  private fogLights(): number[] {
+    const f = this.field, top = this.fog.topRows, out = this.fogLightBuf;
+    out.length = 0;
+    const add = (x: number, y: number, R: number) => {
+      if (y < GROUND_Y || y >= f.height) return;
+      out.push((x - f.left) / BLOCK, y / BLOCK + top, R);
+    };
+    // Pixel-Radius des Lichts -> Zellen (kleine Funzeln zählen nicht)
+    const cells = (r: number) => r < 16 ? 0 : Math.min(6, Math.max(2.5, r / 9));
+    for (const [x, y] of this.torchSpots()) if (!this.intro?.hidesTorch(x, y)) add(x, y - 4, 6);
+    for (const [x, y, r] of this.ambience.lights) { const R = cells(r); if (R) add(x, y, R); }
+    for (const [x, y, r] of this.scenery.lights) { const R = cells(r * 2.4); if (R) add(x, y, R); }
+    for (const src of [this.build.lights(), this.expedition.lights(), this.zoo.lights(), this.curios.lights()])
+      for (const [x, y, r] of src) { const R = cells(r); if (R) add(x, y, R); }
+    let n = 0;
+    for (const k of this.krumel) { if (n++ > 200) break; add(k.x, k.y - 4, 3.6); }
+    return out;
+  }
+
   /** Runde 18: Fog of War über Feld und Gestein daneben, danach was man trotzdem wissen soll (Tiefen, unerforschte Stollen). */
   private renderFog(ctx: CanvasRenderingContext2D) {
     const f = this.field, v = this.view;
+    if (this.fog.on) this.fog.setLights(this.fogLights());
     if (v.y1 >= GROUND_Y && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';
@@ -4114,7 +4204,7 @@ export class Game {
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
     const t = this.time;
-    for (const [x, y] of this.torchSpots()) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
+    for (const [x, y] of this.torchSpots()) if (!this.intro?.hidesTorch(x, y)) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
     // leuchtende Blöcke und Höhlen-Deko (Kristalle, Pilze, Lava) scheinen durch die Dunkelheit
     const ol = this.oreLights;
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
@@ -4187,21 +4277,27 @@ export class Game {
       for (let col = 0; col < PW; col++) {
         const fr0 = r - SHAFT_ROWS;
         // Zonen greifen auch hier in weichen Zungen ineinander (gleiches Rauschen wie im Feld)
-        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r < 3 ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
+        // Runde 20: Erdreich unter dem Dorf mit welliger Grenze Erde/Lehm statt geradem Streifen
+        const dirtRows = 2 + (Math.sin(col * 1.3) + ((col * 2654435761) >>> 0) / 4294967296 > 0.9 ? 1 : 0) - (((col * 40503) >>> 0) % 7 === 0 ? 1 : 0);
+        let rock: string = r === 0 ? 'grass' : fr0 < 0 ? (r <= dirtRows ? 'dirt' : 'loam') : oreAt(Math.max(0, f.rowDepth(fr0) + Math.round(softNoise(col + 60, f.rowDepth(fr0), ZONE_NOISE_SEED) * 4.2)));
         // Runde 10: ab 200 m auch neben dem Feld das Gestein der Kern-Schicht (Sheet block, wird unten abgedunkelt)
+        // Runde 20: Lehm unter dem Dorf greift in welligen Zungen in den Fels darunter (keine gerade Kante)
+        if (!dark && fr0 >= 0 && fr0 < 3 && fr0 < Math.floor(1.2 + Math.sin(col * 0.71) * 1.1 + Math.sin(col * 0.23 + 2) * 0.9 + (((col * 2246822519) >>> 0) % 100) / 160)) rock = 'loam';
         const deep = rock === 'magma' && fr0 >= 0 ? deepRock(f.rowDepth(fr0)) : null;
         if (deep && hasAnim('block', deep)) rock = deep;
         const h = (r * 7919 + col * 104729) >>> 0;
         // unabbaubarer Fels zwischen Dorf und Feld (neben dem Schacht)
-        const bed = !dark && r > 0 && fr0 < 0 && hasAnim('shaft_wall', 'bedrock');
+        // Runde 20 (Design-Rundgang): kein Ziegel-Raster mehr unter dem Dorf, sondern gewachsene Erde wie im Feld
+        const bed = false;
         const sh1 = rock.startsWith('deep_') ? 'block' : sheet;
         const sh2 = bed ? 'shaft_wall' : sh1, an = bed ? 'bedrock' : sheets[sh1]?.animations[rock] ? rock : 'stone';
         const a = sheets[sh2]?.animations[an];
         const fr = a && a.frames.length > 1 ? h % a.frames.length : 0;
         // Runde 11: wie im Feld randlos, mit zarter Fuge (Gras und Schacht-Fels bleiben Kacheln)
-        const smooth = !dark && sh2 === 'block' && an !== 'grass' && seamB !== 'block';
+        const smooth = !dark && sh2 === 'block' && seamB !== 'block'; // Runde 20: auch die Gras-Reihe randlos (vorher Kachel-Raster unter dem Dorfweg)
         drawSprite(x, smooth ? seamB : sh2, an, 0, col * BLOCK + BLOCK / 2, r * BLOCK + BLOCK / 2, { frame: fr, flip: h % 2 === 0 });
-        if (smooth) { x.fillStyle = SEAM_SAME; x.fillRect(col * BLOCK + BLOCK - 1, r * BLOCK, 1, BLOCK); x.fillRect(col * BLOCK, r * BLOCK + BLOCK - 1, BLOCK, 1); }
+        // Runde 20: im Erdreich unter dem Dorf ohne Fugen-Raster
+        if (smooth && fr0 >= 0) { x.fillStyle = SEAM_SAME; x.fillRect(col * BLOCK + BLOCK - 1, r * BLOCK, 1, BLOCK); x.fillRect(col * BLOCK, r * BLOCK + BLOCK - 1, BLOCK, 1); }
         // Schicht-Bänder wie im Feld
         if (!bed && fr0 >= 0) {
           const tn = bandTint(geoFor(f.seed), col + 60, fr0, f.seed);
@@ -4210,6 +4306,24 @@ export class Game {
         // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
         if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
+    // Runde 20: Kiesel und Wurzeln im Erdreich unter dem Dorf (nur Optik, fest aus der Lage)
+    if (!dark) for (let col = 0; col < PW; col++) for (let r = 1; r < SHAFT_ROWS; r++) {
+      const h = ((r * 92821 + col * 68917) >>> 0) % 1000;
+      const bx = col * BLOCK, by = r * BLOCK;
+      if (h < 220) { // Kiesel
+        const px = bx + 2 + (h % 11), py = by + 3 + ((h >> 3) % 10);
+        x.fillStyle = '#5c5070'; x.fillRect(px, py, 3, 2);
+        x.fillStyle = '#7d7094'; x.fillRect(px, py, 2, 1);
+        x.fillStyle = '#2c2238'; x.fillRect(px, py + 2, 3, 1);
+      }
+      if (r <= 2 && h > 700) { // Wurzel, die von oben ins Erdreich wächst
+        const px = bx + 3 + (h % 9);
+        let wx = px, len = 6 + (h % 9);
+        x.fillStyle = '#3e2a1c';
+        for (let k = 0; k < len; k++) { x.fillRect(wx, by + k - (r === 1 ? 2 : 0), 1, 1); if ((h + k * 7) % 5 === 0) wx += (h + k) % 2 ? 1 : -1; }
+        x.fillStyle = '#5a3d28'; x.fillRect(px, by - (r === 1 ? 2 : 0), 1, 2);
+      }
+    }
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
     const k = dark && sheet === 'block' ? 0.3 : 0;
@@ -4262,6 +4376,7 @@ export class Game {
     this.renderShaft(ctx);
     this.ambience.renderSurface(ctx);
     for (const c of f.ropeCols) this.drawRope(ctx, f.left + c * BLOCK + BLOCK / 2, c);
+    this.intro?.renderCover(ctx, pat); // Runde 20: Intro beim ersten Start, Schacht noch nicht gegraben
     // Schacht-Kanten des Feldes
     ctx.fillStyle = 'rgba(181,107,255,0.25)';
     ctx.fillRect(f.left - 1, 0, 1, f.height);
@@ -4278,6 +4393,10 @@ export class Game {
     this.surface.renderAnimals(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
+      // Runde 20: im Intro wachsen Förderturm und Denkmal Stück für Stück von unten
+      const iv = this.intro?.propVis(p.kind) ?? 1;
+      if (iv <= 0) continue;
+      if (iv < 1) { ctx.save(); ctx.beginPath(); ctx.rect(p.x - 80, -this.intro!.propH(p.kind) * iv, 160, 200); ctx.clip(); }
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
       if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
@@ -4293,8 +4412,10 @@ export class Game {
       }
       const gl = p.kind === 'lamp' ? [p.x, -22, 22] : p.kind === 'campfire' ? [p.x, -6, 30] : p.kind === 'smithy' ? [p.x + 8, -9, 16] : null;
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
+      if (iv < 1) ctx.restore();
     }
     this.village.renderLife(ctx, x0, x1);
+    this.intro?.render(ctx);
     this.village.drawHover(ctx);
     this.surface.renderFront(ctx, x0, x1);
     this.heroes.draw(ctx, this.time, x0, x1);
@@ -4478,16 +4599,26 @@ export class Game {
   rockVariety = new RockVariety();
   /** Runde 19: Erz-Formen als gemeinsame Brocken zeichnen (nur Optik) */
   oreBodies = new OreBodies();
+  /** Runde 20: Mehrblock-Funde im Fels (nur Optik) */
+  funde = new Relics();
   /** Runde 11: Kanten-Details, Tropfen, Lager in den Gängen (nur Optik) */
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 21: Wasser fließt nach unten und versickert (nur Optik, siehe waterflow.ts) */
+  water = new WaterFlow(this);
+  /** Runde 20: Krümel tragen Fundstücke ins Lager hoch (erst dort zählen sie) */
+  relicRun = new RelicRun(this);
   /** Runde 18: Nebel, Glühwürmchen, Pilzlichter, Krümel am Feuer, Regen im Schacht, Areal-Lichter (nur Optik). */
   snug = new Snug(this);
   /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
   deepDetail = new DeepDetail(this);
+  /** Runde 20: unzerstörbarer Fels als Kulisse (Textur, Mehrblock-Motive, lebendige Kanten; nur Optik). */
+  rockscape = new Rockscape(this);
   /** Runde 16: ferne Kulisse der tiefsten Höhlen, Kern-Naht, Kernbruch-Moment (nur Optik). */
   deepVista = new DeepVista(this);
+  /** Runde 20: Brett-Halle um das Nagelbrett (nur Optik). */
+  boardHall = new BoardHall(this);
   /** Runde 13: Krümel-Portale im großen Feld */
   portals = new Portals(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
@@ -4508,7 +4639,7 @@ export class Game {
     const own = hasSheet('torch');
     for (const [x, y] of this.torchSpots()) {
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
-      if (!this.inView(x, y, 32)) continue;
+      if (!this.inView(x, y, 32) || this.intro?.hidesTorch(x, y)) continue;
       // warmes Feuerlicht: weiter, weicher Schein in Orange, heller Kern in Gelb
       glow(ctx, x, y - 4, 64 + fl * 5, '255,138,60', 0.16);
       glowPx(ctx, x, y - 4, 32, 'warm', 0.42); // Runde 12: Pixel-Licht statt Verlauf (ruhig, ohne Flackern)
@@ -4649,6 +4780,7 @@ export class Game {
       const d = this.px.ballDraw(b, t);
       drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
+    this.chute.renderPile(ctx);
     this.art.renderFunnel(ctx, t);
     this.renderDropper(ctx, this.boardTop - 30);
     // Runde 15: Hover-Umriss und goldener Pfeil auch am Nagelbrett
