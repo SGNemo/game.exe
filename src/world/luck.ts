@@ -37,6 +37,8 @@ const END_SECS = 1.6;
 
 export class LuckSystem {
   offer: DonOffer | null = null;
+  /** Runde 14: ein Fenster ist offen -> Angebot wartet unsichtbar (Zeit läuft nicht), statt über dem Fenster zu liegen. */
+  hold = false;
   ticket: OpenTicket | null = null;
   /** Kugel-Fieber-Topf: der Fieber-Bonus sammelt sich hier und wird am Ende ausgezahlt (Doppelt oder nichts) */
   pot = 0;
@@ -231,6 +233,7 @@ export class LuckSystem {
       return;
     }
     // ohne Antwort einfach nehmen: wer nichts tut, verliert nie etwas
+    if (this.hold) return;
     o.t += dt;
     if (o.t >= DON_TIMEOUT) this.take();
   }

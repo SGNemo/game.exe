@@ -11,7 +11,7 @@ import { loopCanvas } from './packs';
 import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
-import { closeModal, esc, isModalOpen, openModal } from './modal';
+import { closeModal, effectStep, esc, isModalOpen, openModal } from './modal';
 import { bindChalSection, chalSectionHtml } from './daily';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -78,18 +78,18 @@ export function openKernMenu(game: Game): HTMLElement {
       <span class="al-tier" data-tier="${l}" style="border-color:${col};color:${col}">${l}/${AUTO_MAX} ${esc(AUTO_TIERS[l - 1])}</span>
       <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}<small>${esc(autoLevelText(a, l))}</small></span>${up}</label>`;
   };
-  const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · Stufen mit Kernsplittern ausbauen</span></h3>
+  const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · mit Kernsplittern ausbauen</span></h3>
     <div class="autolist">${owned.map(autoRow).join('')}</div>
-    <p style="color:var(--dim)">Die übrigen Automatiken gibt es im Laden (Reiter „Automatik“) für einen Lauf zu kaufen.</p>` : '';
+    <p style="color:var(--dim)">Weitere Automatiken: Reiter „Auto“, je Lauf.</p>` : '';
   const p = openModal(`
     <h2 style="color:#ff9a5a">Kernbruch</h2>
     <p>${can
-      ? `Du hast den Kern erreicht (${s.run.maxDepth} m). Ein Kernbruch gibt dir <b style="color:#ff9a5a">${oreTxt(gain, 'Kernsplitter')}</b>. Je tiefer du vorher gräbst, desto mehr gibt es.`
-      : `Erreiche ${kernDepth(s)} m Tiefe, dann kannst du den Kern brechen. Dein tiefster Punkt in diesem Lauf: ${s.run.maxDepth} m.`}</p>
-    <p>Beim Kernbruch starten Erz, Erz-Upgrades, Dorf und Feld neu. <b>Karten, Fundstücke, Ultra-Punkte, Splitter, Packs, Level, Krümel-Erfahrung und alles Freigeschaltete bleiben.</b></p>
+      ? `Kern erreicht (${s.run.maxDepth} m)! Ein Kernbruch gibt <b style="color:#ff9a5a">${oreTxt(gain, 'Kernsplitter')}</b>. Tiefer graben = mehr.`
+      : `Ab ${kernDepth(s)} m Tiefe kannst du den Kern brechen. Bisher in diesem Lauf: ${s.run.maxDepth} m.`}</p>
+    <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
     <ul class="kernperks">
-      <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Upgrade-Stufen, die du schon einmal hattest, kosten nur ein Viertel.</li>
-      <li><b style="color:#8fd3ff">Rückenwind:</b> Der neue Lauf startet mit ×${TAILWIND_MAX} Schaden und Erz, bis zur halben Rekordtiefe${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * 0.5)} m)` : ''}.</li>
+      <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ein Viertel.</li>
+      <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz bis zur halben Rekordtiefe${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * 0.5)} m)` : ''}.</li>
       ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
     </ul>
     ${autoHtml}
@@ -116,7 +116,7 @@ export function openKernMenu(game: Game): HTMLElement {
     el.className = 'card r-legendary' + (deep ? ' k-deep' : '') + (open ? '' : ' k-locked');
     const need = open ? '' : u.needKern && s.kern.count < u.needKern ? `ab dem ${u.needKern}. Kernbruch` : u.needUp ? `braucht ${KERN_BY_ID[u.needUp]?.name ?? ''}` : '';
     el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl + (u.max ? '/' + u.max : '') : ''}</span><span class="cn">${esc(u.name)}</span>
-      <span class="ce">${esc(lvl ? u.effect(lvl) : u.effect(1))}${max || !lvl ? '' : ` → ${esc(u.effect(lvl + 1))}`}</span>
+      <span class="ce">${!lvl ? esc(u.effect(1)) : max ? esc(u.effect(lvl)) : effectStep(u.effect(lvl), u.effect(lvl + 1))}</span>
       ${need ? `<span class="ck-need">${esc(need)}</span>` : ''}
       <button ${max || !open || s.kern.shards < cost ? 'disabled' : ''}>${max ? 'MAX' : `${oreTxt(cost, 'Kernsplitter')}`}</button>`;
     el.querySelector('button')!.addEventListener('click', () => {

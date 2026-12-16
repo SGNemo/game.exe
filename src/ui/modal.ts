@@ -1,3 +1,4 @@
+import { diffEffect } from '../format';
 // Einfaches Overlay-Fenster (statt alert/confirm, die im Browser-Rahmen gesperrt sein können).
 const overlay = () => document.getElementById('overlay')!;
 const panel = () => document.getElementById('panel')!;
@@ -74,4 +75,11 @@ export function initModal() {
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+/** Effekt-Text vorher -> nachher als HTML: gleiche Teile einmal, Änderungen „alt → neu“ (neu hervorgehoben). */
+export function effectStep(a: string, b: string): string {
+  const d = diffEffect(a, b);
+  if (!d) return `${esc(a)} <i class="to">→</i> <b class="nx">${esc(b)}</b>`;
+  return d.map(p => 'same' in p ? esc(p.same) : (/^\s/.test(p.from || p.to) ? ' ' : '') + (!p.to.trim() ? '' : !p.from.trim() ? `<b class="nx">${esc(p.to.trim())}</b>` : `<s>${esc(p.from.trim())}</s><i class="to">→</i><b class="nx">${esc(p.to.trim())}</b>`) + (/\s$/.test(p.to || p.from) ? ' ' : '')).join('').replace(/\s{2,}/g, ' ').trim();
 }

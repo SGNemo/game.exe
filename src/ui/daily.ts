@@ -224,10 +224,10 @@ export function chalSectionHtml(g: Game): string {
   }).join('');
   const cur = CHALLENGE_BY_ID[s.chal.cur];
   const intro = cur ? `Aktiv in diesem Lauf: <b>${esc(cur.name)}</b>.`
-    : fresh ? 'Der Lauf hat gerade erst begonnen: du kannst jetzt noch eine Regel wählen.'
-      : 'Wähle eine Regel für den nächsten Lauf (gilt ab dem nächsten Kernbruch).';
+    : fresh ? 'Lauf gerade begonnen: jetzt noch wählbar.'
+      : 'Gilt ab dem nächsten Kernbruch.';
   return `<h3>Lauf-Herausforderung <span style="color:var(--dim)">· ${total} von ${max} ★</span></h3>
-    <p style="color:var(--dim)">Freiwillig: eine Regel macht den Lauf schwerer. Jede Stufe gibt einmal Kernsplitter und Gems. Titel: ${esc(titles)}. ${intro}</p>
+    <p style="color:var(--dim)">Freiwillig: eine Regel macht den Lauf schwerer. Jede Stufe gibt einmal Kernsplitter und Gems. ${intro}<br>Titel: ${esc(titles)}</p>
     <div class="chals">${rows}</div>`;
 }
 

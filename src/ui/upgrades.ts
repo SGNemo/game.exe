@@ -9,6 +9,7 @@ import { sfx } from '../sfx';
 import { bump, sparks, spent, tag } from './juice';
 import { bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { fmt } from '../format';
+import { effectStep } from './modal';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
 import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
@@ -611,9 +612,9 @@ export class UpgradePanel {
       const tier = tierIndex(s, r.def.id);
       const lvT = (tier > 1 ? ` ${roman(tier)}` : '') + (lvl ? ` Lv ${lvl}${Number.isFinite(max) ? '/' + max : ''}` : '');
       if (r.lv.textContent !== lvT) r.lv.textContent = lvT;
-      const next = atMax ? '' : ` → ${r.def.effect(lvl + Math.max(1, n))}`;
-      const efT = lvl === 0 ? r.def.effect(Math.max(1, n)) : r.def.effect(lvl) + next;
-      if (r.ef.textContent !== efT) r.ef.textContent = efT;
+      // Runde 14: Vorher/Nachher nur an den Stellen, die sich ändern („+34 → +35 Krümel im Schwarm“)
+      const efT = lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
+      if (r.ef.dataset.t !== efT) { r.ef.dataset.t = efT; r.ef.innerHTML = efT; }
       const nextT = atMax ? nextTierLevel(s, r.def.id) : null;
       // Münzstufen: Preis in seiner Stufe (z. B. „406K“ + Silber-Icon)
       const cc = coinSplit(cost);
@@ -636,7 +637,7 @@ export class UpgradePanel {
         const t2 = on ? 'AN' : 'AUS';
         if (r.ct.textContent !== t2) r.ct.textContent = t2;
         const e2 = r.def.effect(1) + (on ? ' · läuft' : ' · aus');
-        if (r.ef.textContent !== e2) r.ef.textContent = e2;
+        if (r.ef.dataset.t !== e2) { r.ef.dataset.t = e2; r.ef.textContent = e2; }
         if (r.lv.textContent) r.lv.textContent = '';
         r.el.classList.toggle('on', on);
         r.el.classList.toggle('off', !on);
@@ -653,3 +654,4 @@ export class UpgradePanel {
     }
   }
 }
+

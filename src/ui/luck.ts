@@ -283,6 +283,10 @@ export function updateLuckHud(game: Game) {
   }
   const el = ensureDon(game);
   const o = game.luck.offer;
+  // Runde 14: nicht über anderen Fenstern (Album, Einstellungen …) aufpoppen; das Angebot wartet, bis das Fenster zu ist
+  const scratch = !!document.querySelector('.scratchstage .sc-card');
+  game.luck.hold = !scratch && isModalOpen() && !!o && !o.flip && !o.end;
+  if (game.luck.hold) { if (!el.hidden) el.hidden = true; return; }
   if (!o) { if (!el.hidden) { el.hidden = true; donKey = ''; } if (el.parentElement !== document.body) document.body.appendChild(el); return; }
   const cur = game.luck.current()!;
   const mult = Math.pow(2, o.step);
