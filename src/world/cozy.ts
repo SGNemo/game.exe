@@ -106,7 +106,12 @@ export class Cozy {
         if (T > v.y1 + 4 || T + BLOCK < v.y0 - 4) continue;
         const side = wallLampAt(x, y, dk, free);
         if (side) this.drawLamp(ctx, side < 0 ? L + 1 : L + BLOCK - 1, T + 5, side, t, x);
-        if (near && batAt(x, y, dk, dm, free, rock)) this.drawBat(ctx, L + 8, T, t, h3(x, dk, 82));
+        if (near && batAt(x, y, dk, dm, free, rock)) {
+          // Runde 19: Fledermäuse streicheln (wackeln vor Freude), nicht im Nebel
+          const key = `bat:${f.layer}:${x}:${y}`;
+          const [bx, by] = this.drawBat(ctx, L + 8 + g.pets.wiggle(key) * 1.5, T, t, h3(x, dk, 82));
+          if (!g.fogAt(bx, by)) g.pets.add({ key, x: bx, y: by + 4, w: 8, h: 9, name: 'Fledermaus' });
+        }
         const shroom = shroomLightAt(x, y, dk, dm, free, rock);
         if (shroom >= 0 && g.snug.on && g.scenery.caveCell(x, y).rock !== 'magma') g.snug.drawShrooms(ctx, L, T + BLOCK, shroom, t, x * 31 + y);
       }
@@ -182,7 +187,8 @@ export class Cozy {
   }
 
   /** Fledermaus: hängt kopfüber und schläft; etwa jede Minute dreht sie eine kurze, ruhige Runde. */
-  private drawBat(ctx: CanvasRenderingContext2D, cx: number, top: number, t: number, s: number) {
+  /** Gibt die Mitte des Körpers zurück (für das Streichel-Ziel). */
+  private drawBat(ctx: CanvasRenderingContext2D, cx: number, top: number, t: number, s: number): [number, number] {
     const P = 45 + s * 40, ph = (t + s * P) % P, FLY = 5.5;
     const body = '#241830', wing = '#3a2a4a';
     if (ph < FLY) {
@@ -197,7 +203,7 @@ export class Cozy {
       ctx.fillStyle = wing;
       if (up) { ctx.fillRect(x - 5, y - 2, 3, 1); ctx.fillRect(x + 3, y - 2, 3, 1); ctx.fillRect(x - 2, y - 1, 1, 1); ctx.fillRect(x + 2, y - 1, 1, 1); }
       else { ctx.fillRect(x - 5, y + 2, 3, 1); ctx.fillRect(x + 3, y + 2, 3, 1); ctx.fillRect(x - 2, y + 1, 1, 1); ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillRect(x - 3, y + 1, 1, 1); ctx.fillRect(x + 3, y + 1, 1, 1); }
-      return;
+      return [x, y];
     }
     // hängt: Füße an der Decke, zusammengefaltet, atmet langsam
     const br = Math.sin(t * 1.3 + s * 7) > 0.6 ? 1 : 0;
@@ -211,6 +217,7 @@ export class Cozy {
     ctx.fillRect(cx - 1, top + 6 + br, 1, 1); ctx.fillRect(cx + 1, top + 6 + br, 1, 1); // Ohren unten (kopfüber)
     ctx.fillStyle = 'rgba(120,90,140,0.7)';
     ctx.fillRect(cx - 2, top + 1, 1, 3); // Licht-Kante am Flügel
+    return [cx, top + 3];
   }
 
   // ---------------- Krümel setzen sich in Pausen ans Feuer ----------------
