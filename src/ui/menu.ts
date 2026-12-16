@@ -468,7 +468,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       scene.update(dt);
       scene.render();
       // leise Nacht-Geräusche am Lagerfeuer (Wind, Grillen, Knistern); mit der Spielwelt mischt die Welt selbst
-      if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45 }); }
+      if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45, owl: 0.4 }); }
     }
     requestAnimationFrame(frame);
   };
