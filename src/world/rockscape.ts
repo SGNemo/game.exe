@@ -14,7 +14,8 @@
 import type { Game } from './game';
 import type { Field, Rock } from './field';
 import { BLOCK } from './field';
-import { glow } from './glow';
+import { glowMany } from './glow';
+import { RectBatch } from './batch';
 
 // ---------------------------------------------------------------- rein: Zufall, Paletten, Motiv-Plan
 
@@ -734,12 +735,16 @@ export class Rockscape {
     this.renderEdges(ctx, c, r0);
   }
 
-  /** Lebendige Kanten: Moos, Pilze, Ranken, Glühwurm-Fäden, Efeu, Schnecken, Spinnen und das Licht der Motive. */
+  private batch = new RectBatch();
+  /** Lebendige Kanten: Moos, Pilze, Ranken, Glühwurm-Fäden, Efeu, Schnecken, Spinnen und das Licht der Motive.
+   *  Alle Rechtecke laufen über einen RectBatch (wenige Zeichen-Aufrufe), Leuchten gesammelt in einem glowMany. */
   private renderEdges(ctx: CanvasRenderingContext2D, c: Cache, r0: number) {
     const g = this.g, f = g.field, v = g.view, t = g.time, cols = f.cols;
     const cx0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK) - 1), cx1 = Math.min(cols - 1, Math.ceil((v.x1 - f.left) / BLOCK));
     const cy0 = Math.max(r0, Math.floor(v.y0 / BLOCK) - 1), cy1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
     const near = g.zoom >= 1.4;
+    const B = this.batch, R = (st: string, x: number, y: number, w: number, h: number) => B.add(st, x, y, w, h);
+    const glows: [number, number, string, number, number?][] = [];
     const open = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.isOpen(j); };
     for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) {
       const i = y * cols + x;
@@ -748,96 +753,97 @@ export class Rockscape {
       const st = c.stil[i], pal = FELS_PAL[st];
       const hA = hh2(gxx, gyy, 61), hB = hh2(gxx, gyy, 62);
       const cool = st === 'erde' || st === 'lehm' || st === 'stein' || st === 'see';
-      // oben offen: Moos/Gras, Pilzchen, Kiesel, Schnecke
+      const purple = st === 'kristall' || st === 'riss' || st === 'leere';
+      // oben offen: Moos/Gras (Schnee, Kristallflaum, Asche), Pilzchen, Kiesel, Schnecke
       if (open(x, y - 1)) {
-        const mossC = cool ? (st === 'see' ? '#3a8a7a' : '#4f7a36') : st === 'eis' ? '#cfeaff' : st === 'jade' ? '#3aa070' : st === 'kristall' || st === 'riss' || st === 'leere' ? '#7a5ac0' : '#5a4a50';
-        const mossL = cool ? (st === 'see' ? '#6ad0b0' : '#7aa84a') : st === 'eis' ? '#ffffff' : st === 'jade' ? '#7dffc0' : st === 'kristall' || st === 'riss' || st === 'leere' ? '#b090ff' : '#8a7a7a';
+        const mossC = cool ? (st === 'see' ? '#3a8a7a' : '#4f7a36') : st === 'eis' ? '#cfeaff' : st === 'jade' ? '#3aa070' : purple ? '#7a5ac0' : '#5a4a50';
+        const mossL = cool ? (st === 'see' ? '#6ad0b0' : '#7aa84a') : st === 'eis' ? '#ffffff' : st === 'jade' ? '#7dffc0' : purple ? '#b090ff' : '#8a7a7a';
         // runde Ecken frei lassen (dort ist der Fels abgerundet)
         const ka = open(x - 1, y) ? 4 : 0, kb = open(x + 1, y) ? BLOCK - 4 : BLOCK;
-        ctx.fillStyle = mossC;
         for (let k = ka; k < kb; k += 2) {
           const hgt = Math.floor(hh2(gxx * 16 + k, gyy, 63) * 3);
-          ctx.fillRect(L + k, T + 1 - hgt, 2, hgt + 2);
+          R(mossC, L + k, T + 1 - hgt, 2, hgt + 2);
         }
-        ctx.fillStyle = mossL;
-        for (let k = ka + 1; k < kb; k += 4) if (hh2(gxx * 16 + k, gyy, 64) < 0.5) ctx.fillRect(L + k, T, 1, 1);
+        for (let k = ka + 1; k < kb; k += 4) if (hh2(gxx * 16 + k, gyy, 64) < 0.5) R(mossL, L + k, T, 1, 1);
         if (hA < 0.22) {
           // Pilzchen (manche leuchten sanft)
           const mx = L + 3 + Math.floor(hB * 10), lit = !cool || hB < 0.4;
-          const cap = st === 'magma' || st === 'kern' || st === 'asche' ? '#ff9a5a' : lit ? '#7ae0ff' : '#d06a5a';
-          ctx.fillStyle = '#e8dcc8'; ctx.fillRect(mx, T - 3, 1, 3);
-          ctx.fillStyle = cap; ctx.fillRect(mx - 1, T - 4, 3, 1); ctx.fillRect(mx, T - 5, 1, 1);
-          if (lit && !g.fogAt(mx, T - 4)) glow(ctx, mx, T - 4, 6, cap === '#7ae0ff' ? '122,224,255' : '255,150,90', 0.22 + 0.06 * Math.sin(t * 0.8 + hA * 9));
+          const hot = st === 'magma' || st === 'kern' || st === 'asche';
+          const cap = hot ? '#ff9a5a' : lit ? '#7ae0ff' : '#d06a5a';
+          R('#e8dcc8', mx, T - 3, 1, 3);
+          R(cap, mx - 1, T - 4, 3, 1); R(cap, mx, T - 5, 1, 1);
+          if (lit && !g.fogAt(mx, T - 4)) glows.push([mx, T - 4, hot ? '255,150,90' : '122,224,255', 6, 0.22 + 0.06 * Math.sin(t * 0.8 + hA * 9)]);
         } else if (hA < 0.32) {
-          ctx.fillStyle = pal[3]; ctx.fillRect(L + 4 + Math.floor(hB * 7), T - 2, 3, 2);
-          ctx.fillStyle = pal[4]; ctx.fillRect(L + 4 + Math.floor(hB * 7), T - 2, 2, 1);
+          R(pal[3], L + 4 + Math.floor(hB * 7), T - 2, 3, 2);
+          R(pal[4], L + 4 + Math.floor(hB * 7), T - 3, 2, 1);
         } else if (hA < 0.37 && cool && near) {
           // Schnecke kriecht langsam hin und her
-          const ph = t * 0.05 + hB * 6.28, sx = L + 8 + Math.sin(ph) * 7, dir = Math.cos(ph) >= 0 ? 1 : -1;
-          const X = Math.round(sx);
-          ctx.fillStyle = '#c8b090'; ctx.fillRect(X - 2 * dir - (dir < 0 ? 1 : 0), T - 1, 5, 1);
-          ctx.fillStyle = '#b06a3a'; ctx.fillRect(X - 1 - (dir > 0 ? 1 : 0), T - 4, 3, 3);
-          ctx.fillStyle = '#e0a060'; ctx.fillRect(X - (dir > 0 ? 1 : 0), T - 3, 1, 1);
-          ctx.fillStyle = '#c8b090'; ctx.fillRect(X + 2 * dir, T - 3, 1, 2);
+          const ph = t * 0.05 + hB * 6.28, dir = Math.cos(ph) >= 0 ? 1 : -1, X = Math.round(L + 8 + Math.sin(ph) * 7);
+          R('#c8b090', X - 2 * dir - (dir < 0 ? 1 : 0), T - 1, 5, 1);
+          R('#b06a3a', X - 1 - (dir > 0 ? 1 : 0), T - 4, 3, 3);
+          R('#e0a060', X - (dir > 0 ? 1 : 0), T - 3, 1, 1);
+          R('#c8b090', X + 2 * dir, T - 3, 1, 2);
         }
       }
-      // unten offen: Ranken, Wurzeln, Glühwurm-Fäden, Spinne
+      // unten offen: Ranken, Wurzeln, Glühwurm-Fäden, Eiszapfen, Glut, Spinne
       if (open(x, y + 1)) {
-        const B = T + BLOCK;
+        const Bt = T + BLOCK;
         if (hA > 0.45) {
           const n = 1 + Math.floor(hB * 3);
           for (let k = 0; k < n; k++) {
             const hx = L + 2 + Math.floor(hh2(gxx, gyy * 7 + k, 65) * 12), len = 3 + Math.floor(hh2(gxx, gyy * 7 + k, 66) * (near ? 9 : 5));
             const sw = Math.sin(t * 0.6 + hx * 0.3) * 0.8;
             if (st === 'erde' || st === 'lehm') {
-              ctx.fillStyle = '#5a3a26';
-              for (let s = 0; s < len; s++) ctx.fillRect(Math.round(hx + sw * s / len + Math.sin(s * 0.9 + k) * 0.6), B + s - 1, 1, 1);
+              for (let s = 0; s < len; s++) R('#5a3a26', Math.round(hx + sw * s / len + Math.sin(s * 0.9 + k) * 0.6), Bt + s - 1, 1, 1);
             } else if (st === 'see' || st === 'stein') {
               if (k === 0 && hB > 0.6) {
                 // Glühwurm-Faden mit Licht am Ende
-                ctx.fillStyle = 'rgba(200,240,255,0.35)';
-                ctx.fillRect(Math.round(hx + sw), B - 1, 1, len);
-                ctx.fillStyle = '#9af0ff'; ctx.fillRect(Math.round(hx + sw), B + len - 1, 1, 1);
-                if (!g.fogAt(hx, B + len)) glow(ctx, hx + sw, B + len - 1, 4, '140,230,255', 0.3 + 0.08 * Math.sin(t * 0.7 + hx));
+                const X = Math.round(hx + sw);
+                R('rgba(200,240,255,0.35)', X, Bt - 1, 1, len - 1);
+                R('#9af0ff', X, Bt + len - 2, 1, 1);
+                if (!g.fogAt(hx, Bt + len)) glows.push([X, Bt + len - 2, '140,230,255', 4, 0.3 + 0.08 * Math.sin(t * 0.7 + hx)]);
               } else {
-                ctx.fillStyle = '#3f6a32';
-                for (let s = 0; s < len; s++) { const X = Math.round(hx + sw * s / len); ctx.fillRect(X, B + s - 1, 1, 1); if (s % 3 === 1) { ctx.fillStyle = '#6a9a46'; ctx.fillRect(X + (s & 2 ? 1 : -1), B + s - 1, 1, 1); ctx.fillStyle = '#3f6a32'; } }
+                for (let s = 0; s < len; s++) {
+                  const X = Math.round(hx + sw * s / len);
+                  R('#3f6a32', X, Bt + s - 1, 1, 1);
+                  if (s % 3 === 1) R('#6a9a46', X + (s & 2 ? 1 : -1), Bt + s - 1, 1, 1);
+                }
               }
             } else if (st === 'eis') {
-              ctx.fillStyle = '#bfeaff'; ctx.fillRect(hx, B - 1, 2, Math.max(2, len - 3)); ctx.fillRect(hx, B - 1 + Math.max(2, len - 3), 1, 2);
+              const l2 = Math.max(2, len - 3);
+              R('#bfeaff', hx, Bt - 1, 2, l2); R('#bfeaff', hx, Bt - 1 + l2, 1, 2);
             } else if (st === 'magma' || st === 'kern' || st === 'asche') {
-              const a = 0.5 + 0.2 * Math.sin(t * 0.5 + hx);
-              ctx.fillStyle = `rgba(255,140,60,${a.toFixed(2)})`; ctx.fillRect(hx, B - 1, 1, 2);
+              const a = Math.round((0.5 + 0.2 * Math.sin(t * 0.5 + hx)) * 10) / 10;
+              R(`rgba(255,140,60,${a})`, hx, Bt - 1, 1, 2);
             } else {
-              ctx.fillStyle = pal[5]; ctx.globalAlpha = 0.6;
-              ctx.fillRect(hx, B - 1, 1, Math.max(2, len - 4)); ctx.globalAlpha = 1;
+              R(pal[5] + '99', hx, Bt - 1, 1, Math.max(2, len - 4));
             }
           }
         } else if (hA < 0.06 && near && cool) {
           // Spinne am Faden, wippt langsam
-          const sx = L + 4 + Math.floor(hB * 8), d = 6 + Math.sin(t * 0.4 + hB * 6) * 3;
-          ctx.fillStyle = 'rgba(220,220,240,0.35)'; ctx.fillRect(sx, B - 1, 1, Math.round(d));
-          ctx.fillStyle = '#2a2030'; ctx.fillRect(sx - 1, B + Math.round(d) - 1, 3, 2);
-          ctx.fillStyle = '#4a3a50'; ctx.fillRect(sx - 2, B + Math.round(d), 1, 1); ctx.fillRect(sx + 2, B + Math.round(d), 1, 1);
+          const sx = L + 4 + Math.floor(hB * 8), d = Math.round(6 + Math.sin(t * 0.4 + hB * 6) * 3);
+          R('rgba(220,220,240,0.35)', sx, Bt - 1, 1, d);
+          R('#2a2030', sx - 1, Bt + d - 1, 3, 2);
+          R('#4a3a50', sx - 2, Bt + d, 1, 1); R('#4a3a50', sx + 2, Bt + d, 1, 1);
         }
       }
       // seitlich offen: Efeu
-      for (const side of [-1, 1]) {
-        if (!open(x + side, y) || hh2(gxx * 3 + side, gyy, 67) > 0.3 || !cool) continue;
+      if (cool) for (const side of [-1, 1]) {
+        if (!open(x + side, y) || hh2(gxx * 3 + side, gyy, 67) > 0.3) continue;
         const X = side < 0 ? L - 1 : L + BLOCK - 1;
-        ctx.fillStyle = '#3f6a32';
-        for (let s = 2; s < BLOCK - 2; s += 3) { ctx.fillRect(X, T + s, 1, 2); if (hh2(gxx, gyy * 16 + s, 68) < 0.5) { ctx.fillStyle = '#6a9a46'; ctx.fillRect(X + side, T + s, 1, 1); ctx.fillStyle = '#3f6a32'; } }
+        for (let s = 2; s < BLOCK - 2; s += 3) { R('#3f6a32', X, T + s, 1, 2); if (hh2(gxx, gyy * 16 + s, 68) < 0.5) R('#6a9a46', X + side, T + s, 1, 1); }
       }
     }
+    B.flush(ctx);
     // Licht der Motive (Fenster, Kerzen, Kristalle, Runen, Glut): sanft atmend
     for (const l of c.lights) {
       const X = f.left + l.x, Y = l.y;
       if (X < v.x0 - 30 || X > v.x1 + 30 || Y < v.y0 - 30 || Y > v.y1 + 30 || Y < r0 * BLOCK) continue;
       if (g.fogAt(X, Y)) continue;
-      const a = l.a * (0.85 + 0.15 * Math.sin(t * 0.6 + l.ph));
-      glow(ctx, X, Y, l.r, l.rgb, a);
+      glows.push([X, Y, l.rgb, l.r, l.a * (0.85 + 0.15 * Math.sin(t * 0.6 + l.ph))]);
       g.ambience.lights.push([X, Y, l.r * (l.warm ? 1.3 : 0.8)]);
     }
+    glowMany(ctx, glows);
   }
 
   /** Für Tests/Bilder: Motive im aktuellen Feld. */
