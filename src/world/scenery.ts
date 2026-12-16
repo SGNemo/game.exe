@@ -631,6 +631,7 @@ export class Scenery {
     ctx.fillStyle = 'rgba(150,255,235,0.18)';
     ctx.fillRect(x0, top, w, 1);
     drawFish(ctx, x0, x1, top, bottom, t, true);
+    this.g.snug.drawMist(ctx, x0, x1, top, t); // Runde 18: Nebelschwaden über dem See
     // Krümel im Wasser: kleine Ringe
     for (const k of this.g.krumel) {
       if (k.x < x0 || k.x > x1 || Math.abs(k.y - bottom) > 12) continue;
