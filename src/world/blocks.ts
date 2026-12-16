@@ -9,6 +9,7 @@ import { BLOCK, VEIN_ORES, type VeinOre } from './field';
 import { FC } from './fc';
 import type { Game } from './game';
 import { SIDE_D, SIDE_L, SIDE_R, SIDE_U, raggedSheet } from './blockblend';
+import { NATURAL_KINDS, materialCanvas } from './matblend';
 
 export class BlockFx {
   /** Werkzeug-Fieber (aus dem Glücksautomaten): so lange sind alle gesperrten Blöcke offen */
@@ -121,9 +122,13 @@ export class BlockFx {
     const f = this.g.field, cx = f.x(i), cy = f.y(i);
     const other = (dx: number, dy: number) => { const j = f.at(cx + dx, cy + dy); return j >= 0 && f.isAlive(j) && !f.solid[j] && f.kindOf(j) !== k; };
     const mask = (other(-1, 0) ? SIDE_L : 0) | (other(1, 0) ? SIDE_R : 0) | (other(0, -1) ? SIDE_U : 0) | (other(0, 1) ? SIDE_D : 0);
+    // Runde 22 (zweite Bewertung): zäh/Eisen als Material im Gestein statt als Kachel (matblend.ts); ?natur=0 = Kachel
+    if (this.natural && NATURAL_KINDS.has(k)) return materialCanvas(k, cx, cy + f.depth0 * 8, mask);
     const n = sheets.block_kind.animations[k].frames.length;
     return raggedSheet('block_kind', k, n > 1 ? hh % n : 0, mask);
   }
+  /** zäh/Eisen als Material im Gestein (Vergleich: ?natur=0 oder game.blocks.natural = false). */
+  natural = typeof location === 'undefined' || !/[?&]natur=0/.test(location.search);
   draw(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, t: number) {
     const f = this.g.field;
     const k = f.kindOf(i) as BlockKind;
