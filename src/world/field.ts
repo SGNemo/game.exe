@@ -5,7 +5,7 @@ import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } f
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
 import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
-import { findGroups, formIsFree, pickShape, FORM_MIN } from './oreforms';
+import { findGroups, formIsFree, pickShape, FORM_MIN, SHAPES } from './oreforms';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -484,11 +484,13 @@ export class Field {
         const w = Math.max(...sh.cells.map(c => c[0])), h = Math.max(...sh.cells.map(c => c[1]));
         const ox = x - (w >> 1), oy = y - (h >> 1);
         // große Formen sind außen etwas ärmer (Erz je Feld bleibt wie vorher)
-        const sid = this.shapeNext++;
+        // Runde 21 (Wunsch der Person „eher seltener verbunden“): kleine Formen liegen oft nur lose nebeneinander
+        const rare = SHAPES.find(q => q.id === sh.id)?.rare;
+        const sid = rare || Math.random() < 0.6 ? this.shapeNext++ : -1;
         sh.cells.forEach(([cx, cy], k) => {
           const i = this.at(ox + cx, oy + cy);
           put(i, k >= 4 && (k & 1) ? d - 1 : d);
-          if (i >= 0 && this.vein[i] === ore) this.shape[i] = sid;
+          if (sid >= 0 && i >= 0 && this.vein[i] === ore) this.shape[i] = sid;
         });
       } else if (shape < 0.18) {
         // Runde 11c: Einzelfund, nur ein oder zwei Erz-Blöcke mitten im Gestein
@@ -514,8 +516,17 @@ export class Field {
       } else {
         // Ader: schlägt in der Kluft-Richtung des Feldes durchs Gestein, leicht gewunden, manchmal mit Abzweig
         // Runde 20 (Wunsch der Person: Erz verbunden, natürlich): die ganze Ader ist eine Form (feine Ader-Zeichnung, bricht am Stück)
-        const sid = this.shapeNext++;
-        const putS = (i: number, dd: number) => { put(i, dd); if (i >= 0 && this.vein[i] === ore) this.shape[i] = sid; };
+        // Runde 21 (Wunsch der Person „natürlicher, seltener verbunden, auch mal einzelne nebeneinander“):
+        // nur ein Teil der Adern ist verbunden, und auch die reißen ab und zu ab (lose Blöcke, neues Stück)
+        let sid = Math.random() < 0.5 ? this.shapeNext++ : -1;
+        const putS = (i: number, dd: number) => {
+          put(i, dd);
+          if (sid < 0 || i < 0 || this.vein[i] !== ore) return;
+          const r = Math.random();
+          if (r < 0.12) return; // dieser Block bleibt lose
+          if (r < 0.22) sid = this.shapeNext++; // Ader reißt ab, ab hier ein neues Stück
+          this.shape[i] = sid;
+        };
         const len = 4 + Math.floor(Math.random() * (d === 2 ? 4 : 8));
         const walk = (x0: number, y0: number, ang: number, n: number, dd: number) => {
           let xx = x0, yy = y0, ex = 0, ey = 0;
