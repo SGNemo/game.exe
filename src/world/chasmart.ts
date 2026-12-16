@@ -46,7 +46,8 @@ export function chasmCenter(cx: (row: number) => number, rows: number, B: number
  * Malt eine Schlucht (2 Zellen breit je Reihe, linke Spalte `cx(row)`).
  * Pixel außerhalb der Schlucht-Zellen bleiben durchsichtig, damit nie ein Block verdeckt wird.
  */
-export function paintChasm(cx: (row: number) => number, rows: number, B: number, seed: number): PixelArt {
+export function paintChasm(cx: (row: number) => number, rows: number, B: number, seed: number,
+  open?: (cell: number, row: number) => boolean): PixelArt {
   let lo = Infinity, hi = -Infinity;
   for (let y = 0; y < rows; y++) { lo = Math.min(lo, cx(y)); hi = Math.max(hi, cx(y) + 1); }
   const w = (hi - lo + 1) * B, h = rows * B, data = new Uint8ClampedArray(w * h * 4);
@@ -70,6 +71,19 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
       const d = Math.min(x - L, R - x);
       let col: number[];
       if (d < 0) {
+        // Runde 22c: grenzt die Nachbarzelle an eine offene Höhle, bleibt nur ein ausgefranster Felsrand stehen,
+        // dahinter scheint die Höhle durch (sonst stünde dort eine dunkle Zell-Treppe)
+        if (open) {
+          const left = x < L, k = left ? 0 : 1;
+          const nbOpen = (r: number) => r >= 0 && r < rows && open(left ? cx(r) - 1 : cx(r) + 2, r);
+          // weicher Übergang zur Nachbarreihe: nahe der Reihengrenze zählt auch die offene Nachbarreihe
+          const fy = py - row * B, bleed = 2 + 4 * vnoise(px / 5, row + k * 0.5, seed + 97);
+          const isOpen = nbOpen(row) || (fy < bleed && nbOpen(row - 1)) || (B - 1 - fy < bleed && nbOpen(row + 1));
+          if (isOpen) {
+            const keep = 2.5 + 3.5 * vnoise(py / 6, 5.5 + k * 3, seed + 91) + (h01(py >> 1, 7 + k, seed) < 0.25 ? 1 : 0);
+            if (-d > keep) continue;
+          }
+        }
         // Felsvorsprung: dunkles Gestein mit Körnung, helle Lippe direkt an der Kante
         const n = (h01(px >> 1, py >> 1, seed + 5) - 0.5) * 12 + (vnoise(px / 4, py / 3, seed + 6) > 0.6 ? 12 : 0) - (vnoise(px / 4, py / 3, seed + 6) < 0.25 ? 10 : 0);
         const shade = Math.max(0.55, 1 + d / 14);
