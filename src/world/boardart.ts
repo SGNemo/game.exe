@@ -1,5 +1,6 @@
 // Aussehen des Nagelbretts: Rahmen und Rückwand (einmal gebacken), Trichter, Lämpchen, Fächer.
 // Reine Anzeige – die Plinko-Regeln stehen in game.ts und plinko.ts.
+import { RectBatch } from './batch';
 import { drawSprite, hasSheet, sheets } from '../assets';
 import { fmt } from '../format';
 import type { Game } from './game';
@@ -271,15 +272,17 @@ export class BoardArt {
   /** Runde 13: weicher Schatten jeder Kugel auf der Rückwand (leicht nach unten rechts versetzt). */
   renderBallShadows(ctx: CanvasRenderingContext2D) {
     const g = this.g;
-    ctx.fillStyle = 'rgba(6,3,12,0.32)';
+    // Runde 14 (Leistung): alle Schatten als wenige Pfade statt drei Rechtecke je Kugel (sieht gleich aus, siehe batch.ts)
+    const B = this.shadowBatch;
     for (const b of g.balls) {
       if (!g.inView(b.x, b.y, 16)) continue;
       // runde Pixel-Form: Kreuz aus zwei Rechtecken statt eines Quadrats
       const d = Math.max(2, Math.round(b.r * 1.8)), x = Math.round(b.x - d / 2 + 1.5), y = Math.round(b.y - d / 2 + 2.5);
-      ctx.fillRect(x + 1, y, d - 2, d);
-      ctx.fillRect(x, y + 1, 1, d - 2); ctx.fillRect(x + d - 1, y + 1, 1, d - 2);
+      B.addShape('rgba(6,3,12,0.32)', [x + 1, y, d - 2, d, x, y + 1, 1, d - 2, x + d - 1, y + 1, 1, d - 2]);
     }
+    B.flush(ctx);
   }
+  private shadowBatch = new RectBatch();
 
   /** Trichter über dem Brett. Wird nach den Kugeln gezeichnet: sie fallen unten aus dem Auslauf. */
   renderFunnel(ctx: CanvasRenderingContext2D, t: number) {

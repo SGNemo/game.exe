@@ -2,6 +2,7 @@
 // Tageszeit, Lichtstrahlen in den Schacht mit Staub darin, Umgebungs-Geräusche, Übergang Dorf -> Untergrund
 // (Grasüberhang, Wurzeln, Steinchen), Tiefen-Schilder und kleine Rastplätze der Krümel im Stollen.
 // Reine Optik und Ton: ändert nichts am Spiel.
+import { StripCache } from './stripcache';
 import type { Game } from './game';
 import { BLOCK, GROUND_Y } from './field';
 import { dayPhase, daylight, twilight } from './sky';
@@ -180,11 +181,21 @@ export class Ambience {
   renderSurface(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, v = g.view, t = g.time;
     if (v.y0 > 40 || v.y1 < GROUND_Y - 40) return;
-    const x0 = Math.floor(v.x0 / 4) * 4, x1 = v.x1;
+    const S0 = f.shaftX0, S1 = f.shaftX1;
+    const gr = g.surface?.biome.grass ?? ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
+    // Runde 14 (Leistung): Gras, Wurzeln und Steinchen stehen still, darum in Kacheln zwischengespeichert
+    this.edgeCache.draw(ctx, v.x0, v.x1, `${S0}|${S1}|${f.left}|${f.width}|${gr.join()}`, (c, xa, xb) => this.paintEdge(c, xa, xb, gr));
+    // Lichterkette erst ab Oberwelt-Stufe 1 (Runde 10: die Lichtung startet schlicht)
+    const la = Math.max(0, Math.min(1, g.surface?.level ?? 1));
+    if (la > 0.02) { ctx.globalAlpha = la; this.renderStringLights(ctx, t); ctx.globalAlpha = 1; }
+  }
+  private edgeCache = new StripCache(GROUND_Y - 3, 60);
+  /** Gras an der Kante, Wurzeln und Steinchen in der Erde für alle x (in 4er-Schritten) zwischen xa und xb. */
+  private paintEdge(ctx: CanvasRenderingContext2D, xa: number, xb: number, gr: string[]) {
+    const f = this.g.field;
     const S0 = f.shaftX0, S1 = f.shaftX1;
     const inShaft = (x: number) => x > S0 - 2 && x < S1 + 2;
-    const gr = g.surface?.biome.grass ?? ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
-    for (let x = x0; x < x1; x += 4) {
+    for (let x = Math.floor(xa / 4) * 4; x < xb; x += 4) {
       const r = h3(x, 3);
       // Gras hängt ein, zwei Pixel über die Kante
       if (!inShaft(x)) {
@@ -222,9 +233,6 @@ export class Ambience {
         ctx.fillRect(dir > 0 ? ex + k : ex - k - 1, GROUND_Y, 1, len);
       }
     }
-    // Lichterkette erst ab Oberwelt-Stufe 1 (Runde 10: die Lichtung startet schlicht)
-    const la = Math.max(0, Math.min(1, g.surface?.level ?? 1));
-    if (la > 0.02) { ctx.globalAlpha = la; this.renderStringLights(ctx, t); ctx.globalAlpha = 1; }
   }
 
   /** Lichterkette über dem Schacht-Eingang: zwei Pfosten, durchhängende Schnur, warme Birnchen. */

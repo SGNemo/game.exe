@@ -90,28 +90,28 @@ export class Seams {
   }
   private at(i: number): number { return this.stamp[i] === this.frame ? this.mat[i] : 0; }
 
-  /** Fugen nach rechts und unten zeichnen. */
+  /** Fugen nach rechts und unten zeichnen. Runde 14 (Leistung): alle Fugen einer Farbe als ein Pfad (6 statt ~2000 Aufrufe).
+   *  Senkrechte Fugen überlappen sich untereinander nie, waagerechte auch nicht, darum sieht es gleich aus. */
   draw(ctx: CanvasRenderingContext2D, cols: number, rows: number, left: number, B: number) {
     const L = this.list;
-    for (let n = 0; n < L.length; n++) {
-      const i = L[n], m = this.mat[i];
-      const x = i % cols, y = (i - x) / cols;
-      const X = left + x * B, Y = y * B;
-      if (x < cols - 1) {
-        const r = this.at(i + 1);
-        if (r) {
-          ctx.fillStyle = r === m ? SEAM_SAME : SEAM_DIFF;
-          ctx.fillRect(X + B - 1, Y, 1, B);
-          if (r !== m) { ctx.fillStyle = SEAM_HI; ctx.fillRect(X + B, Y, 1, B); }
+    for (const vert of [true, false]) {
+      for (const kind of [SEAM_SAME, SEAM_DIFF, SEAM_HI]) {
+        let any = false;
+        ctx.beginPath();
+        for (let n = 0; n < L.length; n++) {
+          const i = L[n], m = this.mat[i];
+          const x = i % cols, y = (i - x) / cols;
+          const o = vert ? (x < cols - 1 ? this.at(i + 1) : 0) : (y < rows - 1 ? this.at(i + cols) : 0);
+          if (!o) continue;
+          const same = o === m;
+          if (kind === SEAM_SAME ? !same : same) continue;
+          const X = left + x * B, Y = y * B;
+          const d = kind === SEAM_HI ? 0 : 1; // Fuge liegt im Block, Lichtkante gleich daneben
+          if (vert) ctx.rect(X + B - d, Y, 1, B);
+          else ctx.rect(X, Y + B - d, B, 1);
+          any = true;
         }
-      }
-      if (y < rows - 1) {
-        const u = this.at(i + cols);
-        if (u) {
-          ctx.fillStyle = u === m ? SEAM_SAME : SEAM_DIFF;
-          ctx.fillRect(X, Y + B - 1, B, 1);
-          if (u !== m) { ctx.fillStyle = SEAM_HI; ctx.fillRect(X, Y + B, B, 1); }
-        }
+        if (any) { ctx.fillStyle = kind; ctx.fill(); }
       }
     }
   }
