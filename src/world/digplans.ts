@@ -126,32 +126,65 @@ export class DigPlans {
   }
 
   /**
-   * Nur Optik: die Krümel haben ihr Vorhaben mit Kreide angezeichnet. Kleine Ecken-Striche auf den Blöcken,
-   * die noch fehlen, der nächste Block etwas deutlicher. Nicht im Nebel.
+   * Nur Optik: die Krümel haben ihr Vorhaben mit Kreide angezeichnet. Runde 22 (zweite Ambiente-Bewertung): nur die
+   * Außenkante der Blöcke, die noch fehlen, als feine gestrichelte Linie, ganz leicht und am Anfang/Ende verblassend.
+   * Kein Raster mehr über großen Flächen, kein Pulsieren. Nicht im Nebel.
    */
   render(ctx: CanvasRenderingContext2D) {
-    const g = this.g, f = g.field, v = g.view, b = this.batch;
-    // Leistung (0.10.x): alle Striche gleicher Farbe/Deckkraft in einem Pfad statt 8 fillRect je Block
+    const g = this.g, f = g.field, v = g.view, b = this.batch, C = f.cols;
+    // alle Vorhaben zusammen: überlappende Pläne ergeben eine gemeinsame Fläche ohne Linien dazwischen
+    const rest = this.rest;
+    rest.clear();
     for (const k of g.krumel) {
       const p = k.plan;
       if (!p || p.f !== f) continue;
-      let first = true;
-      const col = CHALK[p.kind];
-      for (const i of p.cells) {
-        if (!f.isMinable(i)) continue;
-        const [x, y] = f.center(i);
-        const nxt = first; first = false;
-        if (x < v.x0 - BLOCK || x > v.x1 + BLOCK || y < v.y0 - BLOCK || y > v.y1 + BLOCK || g.fogAt(x, y)) continue;
-        const L = Math.round(x - BLOCK / 2) + 2, T = Math.round(y - BLOCK / 2) + 2, R = L + BLOCK - 5, B = T + BLOCK - 5;
-        const a = nxt ? Math.round((0.55 + 0.1 * Math.sin(g.time * 1.5 + i)) * 40) / 40 : 0.3;
-        // Ecken als je ein Stück ohne Überlappung (waagerechter Strich + 2 Pixel darunter/darüber)
-        b.addShape(col + '|' + a, [L, T, 3, 1, L, T + 1, 1, 2]);
-        b.addShape(col + '|' + a, [R - 2, T, 3, 1, R, T + 1, 1, 2]);
-        b.addShape(col + '|' + a, [L, B, 3, 1, L, B - 2, 1, 2]);
-        b.addShape(col + '|' + a, [R - 2, B, 3, 1, R, B - 2, 1, 2]);
-      }
+      const a = chalkAlpha(g.time - (p.until - PLAN_TIME), p.until - g.time);
+      if (a <= 0) continue;
+      for (const i of p.cells) if (f.isMinable(i) && (rest.get(i)?.a ?? 0) < a) rest.set(i, { col: CHALK[p.kind], a });
     }
+    for (const [i, c] of rest) {
+      const [x, y] = f.center(i);
+      if (x < v.x0 - BLOCK || x > v.x1 + BLOCK || y < v.y0 - BLOCK || y > v.y1 + BLOCK || g.fogAt(x, y)) continue;
+      const cx = i % C, cy = (i - cx) / C;
+      const up = cy > 0 && rest.has(i - C), dn = cy < f.rows - 1 && rest.has(i + C);
+      const lf = cx > 0 && rest.has(i - 1), rt = cx < C - 1 && rest.has(i + 1);
+      if (up && dn && lf && rt) continue;
+      const L = Math.round(x - BLOCK / 2), T = Math.round(y - BLOCK / 2), R = L + BLOCK - 1, B = T + BLOCK - 1;
+      const r: number[] = [];
+      // waagerecht über die ganze Breite, senkrecht ohne die Eck-Pixel (keine Überlappung im Stück)
+      if (!up) dashH(r, L, R, T + 1);
+      if (!dn) dashH(r, L, R, B - 1);
+      if (!lf) dashV(r, L + 1, T + 2, B - 2);
+      if (!rt) dashV(r, R - 1, T + 2, B - 2);
+      if (r.length) b.addShape(c.col + '|' + c.a, r);
+    }
+    rest.clear();
     b.flush(ctx, st => { const j = st.indexOf('|'); ctx.fillStyle = st.slice(0, j); ctx.globalAlpha = Number(st.slice(j + 1)); });
     ctx.globalAlpha = 1;
+  }
+  private rest = new Map<number, { col: string; a: number }>();
+}
+
+/** Deckkraft der Kreide-Kante: leicht, blendet in 1,5 s ein und in den letzten 20 s des Vorhabens aus (5-%-Stufen). */
+export function chalkAlpha(age: number, left: number): number {
+  const k = Math.max(0, Math.min(1, age / 1.5, left / 20));
+  return Math.round(CHALK_ALPHA * k * 20) / 20;
+}
+export const CHALK_ALPHA = 0.25;
+
+/** Strich-Muster an festen Welt-Koordinaten (3 an, 3 aus), damit die Linie über Blockgrenzen weiterläuft. */
+const DASH = 3;
+function dashH(r: number[], x0: number, x1: number, y: number) {
+  for (let x = x0; x <= x1;) {
+    const on = Math.floor(x / DASH) % 2 === 0, end = Math.min(x1 + 1, (Math.floor(x / DASH) + 1) * DASH);
+    if (on) r.push(x, y, end - x, 1);
+    x = end;
+  }
+}
+function dashV(r: number[], x: number, y0: number, y1: number) {
+  for (let y = y0; y <= y1;) {
+    const on = Math.floor(y / DASH) % 2 === 0, end = Math.min(y1 + 1, (Math.floor(y / DASH) + 1) * DASH);
+    if (on) r.push(x, y, 1, end - y);
+    y = end;
   }
 }
