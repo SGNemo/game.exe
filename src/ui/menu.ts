@@ -18,6 +18,7 @@ import { getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_S
 import { closeModal, isModalOpen, openModal } from './modal';
 import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
+import { swingFrame, TOOL_TIERS, toolTier } from '../data/tooltiers';
 import { isDesktop, isFullscreen, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
@@ -388,27 +389,63 @@ function titleWord(w: string, delay = 0, extra = ''): string {
 }
 
 /** Kleiner Krümel am Titel (aktuelle Spiel-Sprites): klopft auf den letzten Buchstaben, Bröckchen rieseln herunter. */
+/**
+ * Krümel am Titel (Runde 18): hackt am „h“ und wechselt sanft (Ausblenden, kein Blinken) zwischen den Arten,
+ * die es gibt: normaler Krümel mit der Hacke der aktuellen Schmiede-Stufe, dann Pilz, Imker und Spiegel.
+ * Mit eigenem Spielstand nur Arten, die man schon hat (kein Verraten), ohne Spielstand alle und alle Hacken reihum.
+ */
+const MASCOT_KINDS: [kind: string, sheet: string][] = [['normal', 'krumel'], ['pilz', 'krumel_pilz'], ['imker', 'krumel_imker'], ['spiegel', 'krumel_spiegel']];
+const MASCOT_TURN = 7;
 class Mascot {
   private t = 0;
   private bits: { x: number; y: number; vy: number; vx: number; c: string; life: number }[] = [];
   private hitT = 0;
-  constructor(private cv: HTMLCanvasElement) { cv.width = 32; cv.height = 28; }
+  private sinceHit = 1;
+  private kinds: [string, string][];
+  private tier: number;
+  constructor(private cv: HTMLCanvasElement, save: GameState | null) {
+    cv.width = 32; cv.height = 28;
+    this.kinds = MASCOT_KINDS.filter(([k, sh]) => sheets[sh] && (k === 'normal' || !save || (save.crew[k]?.length ?? 0) > 0));
+    this.tier = save ? toolTier(id => save.upgrades[id] || 0) : -1;
+  }
+  private now(): { sheet: string; tier: number; alpha: number } {
+    const n = Math.floor(this.t / MASCOT_TURN), f = this.t % MASCOT_TURN;
+    const [, sheet] = this.kinds[n % this.kinds.length] ?? MASCOT_KINDS[0];
+    // ohne Spielstand: jede Runde des normalen Krümels eine bessere Hacke
+    const tier = this.tier >= 0 ? this.tier : Math.floor(n / Math.max(1, this.kinds.length)) % TOOL_TIERS.length;
+    const alpha = this.kinds.length < 2 ? 1 : Math.min(1, f / 0.5, (MASCOT_TURN - f) / 0.5);
+    return { sheet, tier, alpha: Math.max(0, alpha) };
+  }
   update(dt: number) {
     this.t += dt;
+    this.sinceHit += dt;
     const c = this.cv.getContext('2d');
     if (!c || !sheets.krumel) return;
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, 32, 28);
-    // alle ~0,9 s ein Schlag: ein paar Bröckchen fallen vom Buchstaben
+    const { sheet, tier, alpha } = this.now();
+    const tool = sheet === 'krumel' ? TOOL_TIERS[tier] : null;
+    // alle ~0,9 s ein Schlag: ein paar Bröckchen (beim Krümel in den Farben seiner Hacke) fallen vom Buchstaben
     if ((this.hitT -= dt) <= 0) {
       this.hitT = 0.9;
-      for (let i = 0; i < 3; i++) this.bits.push({ x: 3 + Math.random() * 3, y: 16, vx: -6 - Math.random() * 10, vy: -12 - Math.random() * 10, c: ['#ffd166', '#c9894a', '#ff9ad8'][i], life: 1.2 });
+      this.sinceHit = 0;
+      const cols = tool ? [...tool.sparks, '#c9894a'] : ['#ffd166', '#c9894a', '#ff9ad8'];
+      if (alpha > 0.5) for (let i = 0; i < 3; i++) this.bits.push({ x: 3 + Math.random() * 3, y: 16, vx: -6 - Math.random() * 10, vy: -12 - Math.random() * 10, c: cols[i % cols.length], life: 1.2 });
     }
     for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt; b.life -= dt; }
     this.bits = this.bits.filter(b => b.life > 0 && b.y < 28);
     for (const b of this.bits) { c.globalAlpha = Math.min(1, b.life * 2); c.fillStyle = b.c; c.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); }
     c.globalAlpha = 1;
-    drawSprite(c, 'krumel', hasAnim('krumel', 'mine') ? 'mine' : 'idle', this.t, 18, 18, { flip: true });
+    // Krümel schaut zum „h“ und hackt mit der Hacke wie im Spiel: ausgeholt hinter dem Körper, beim Aufschlag vorne
+    const frame = swingFrame(this.sinceHit);
+    const drawTool = (front: boolean) => {
+      if (!tool || !hasAnim('ktool', tool.id) || (frame >= 3) !== front) return;
+      drawSprite(c, 'ktool', tool.id, 0, 10, 19, { alpha, frame });
+    };
+    drawTool(false);
+    const anim = hasAnim(sheet, 'mine') ? 'mine' : 'idle';
+    drawSprite(c, sheet, anim, this.t, 18, 18, { alpha });
+    drawTool(true);
   }
 }
 
@@ -446,7 +483,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   root.appendChild(foot);
   const fullBtn = ui.querySelector<HTMLButtonElement>('button[data-a="full"]')!;
   const offFs = onFullscreen(on => { fullBtn.textContent = on ? 'Fenster' : 'Vollbild'; });
-  const mascot = new Mascot(ui.querySelector<HTMLCanvasElement>('.mm-mascot')!);
+  const mascot = new Mascot(ui.querySelector<HTMLCanvasElement>('.mm-mascot')!, save);
   document.body.appendChild(root);
   document.body.classList.add('inmenu');
 

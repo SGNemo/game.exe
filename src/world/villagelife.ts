@@ -395,6 +395,17 @@ export class VillageLife {
     return m ? m.x : 0;
   }
 
+  /** Hauptmenü (Runde 18, nur Schau auf einer Kopie): gäbe es hier gerade ein Fest? */
+  canFest(): boolean { return possibleFests(id => this.L(id), this.night).length > 0; }
+  /** Hauptmenü: ein normales Fest sofort beginnen (nicht die Kernbruch-Feier). false = hier gibt es keine Feste. */
+  showFest(): boolean {
+    if (this.fest) return true;
+    const fests = possibleFests(id => this.L(id), this.night).filter(f => !f.special);
+    if (!fests.length) return false;
+    this.startFest(fests[Math.floor(rnd() * fests.length)]);
+    return true;
+  }
+
   private startFest(def: FestDef) {
     const g = this.g, T = this.T;
     T.fest = 0;
