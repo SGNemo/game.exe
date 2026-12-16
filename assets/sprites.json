@@ -29215,7 +29215,7 @@
       "file": "sprites/animal.png",
       "frameW": 20,
       "frameH": 18,
-      "frames": 352,
+      "frames": 432,
       "animations": {
         "hase_idle": {
           "frames": [
@@ -29649,7 +29649,7 @@
           ],
           "fps": 4
         },
-        "glutferkel_idle": {
+        "dachs_idle": {
           "frames": [
             160,
             161,
@@ -29660,7 +29660,7 @@
           ],
           "fps": 3
         },
-        "glutferkel_walk": {
+        "dachs_walk": {
           "frames": [
             164,
             165,
@@ -29669,14 +29669,14 @@
           ],
           "fps": 8
         },
-        "glutferkel_happy": {
+        "dachs_happy": {
           "frames": [
             168,
             169
           ],
           "fps": 4
         },
-        "sternkatze_idle": {
+        "eichhorn_idle": {
           "frames": [
             170,
             171,
@@ -29687,7 +29687,7 @@
           ],
           "fps": 3
         },
-        "sternkatze_walk": {
+        "eichhorn_walk": {
           "frames": [
             174,
             175,
@@ -29696,14 +29696,14 @@
           ],
           "fps": 8
         },
-        "sternkatze_happy": {
+        "eichhorn_happy": {
           "frames": [
             178,
             179
           ],
           "fps": 4
         },
-        "leerqualle_idle": {
+        "waschbaer_idle": {
           "frames": [
             180,
             181,
@@ -29714,7 +29714,7 @@
           ],
           "fps": 3
         },
-        "leerqualle_walk": {
+        "waschbaer_walk": {
           "frames": [
             184,
             185,
@@ -29723,14 +29723,14 @@
           ],
           "fps": 8
         },
-        "leerqualle_happy": {
+        "waschbaer_happy": {
           "frames": [
             188,
             189
           ],
           "fps": 4
         },
-        "phoenix_idle": {
+        "libelle_idle": {
           "frames": [
             190,
             191,
@@ -29741,7 +29741,7 @@
           ],
           "fps": 3
         },
-        "phoenix_walk": {
+        "libelle_walk": {
           "frames": [
             194,
             195,
@@ -29750,14 +29750,14 @@
           ],
           "fps": 8
         },
-        "phoenix_happy": {
+        "libelle_happy": {
           "frames": [
             198,
             199
           ],
           "fps": 4
         },
-        "weltenhirsch_idle": {
+        "gecko_idle": {
           "frames": [
             200,
             201,
@@ -29768,7 +29768,7 @@
           ],
           "fps": 3
         },
-        "weltenhirsch_walk": {
+        "gecko_walk": {
           "frames": [
             204,
             205,
@@ -29777,14 +29777,14 @@
           ],
           "fps": 8
         },
-        "weltenhirsch_happy": {
+        "gecko_happy": {
           "frames": [
             208,
             209
           ],
           "fps": 4
         },
-        "himmelswal_idle": {
+        "glutferkel_idle": {
           "frames": [
             210,
             211,
@@ -29795,7 +29795,7 @@
           ],
           "fps": 3
         },
-        "himmelswal_walk": {
+        "glutferkel_walk": {
           "frames": [
             214,
             215,
@@ -29804,10 +29804,145 @@
           ],
           "fps": 8
         },
-        "himmelswal_happy": {
+        "glutferkel_happy": {
           "frames": [
             218,
             219
+          ],
+          "fps": 4
+        },
+        "sternkatze_idle": {
+          "frames": [
+            220,
+            221,
+            220,
+            222,
+            220,
+            223
+          ],
+          "fps": 3
+        },
+        "sternkatze_walk": {
+          "frames": [
+            224,
+            225,
+            226,
+            227
+          ],
+          "fps": 8
+        },
+        "sternkatze_happy": {
+          "frames": [
+            228,
+            229
+          ],
+          "fps": 4
+        },
+        "leerqualle_idle": {
+          "frames": [
+            230,
+            231,
+            230,
+            232,
+            230,
+            233
+          ],
+          "fps": 3
+        },
+        "leerqualle_walk": {
+          "frames": [
+            234,
+            235,
+            236,
+            237
+          ],
+          "fps": 8
+        },
+        "leerqualle_happy": {
+          "frames": [
+            238,
+            239
+          ],
+          "fps": 4
+        },
+        "phoenix_idle": {
+          "frames": [
+            240,
+            241,
+            240,
+            242,
+            240,
+            243
+          ],
+          "fps": 3
+        },
+        "phoenix_walk": {
+          "frames": [
+            244,
+            245,
+            246,
+            247
+          ],
+          "fps": 8
+        },
+        "phoenix_happy": {
+          "frames": [
+            248,
+            249
+          ],
+          "fps": 4
+        },
+        "weltenhirsch_idle": {
+          "frames": [
+            250,
+            251,
+            250,
+            252,
+            250,
+            253
+          ],
+          "fps": 3
+        },
+        "weltenhirsch_walk": {
+          "frames": [
+            254,
+            255,
+            256,
+            257
+          ],
+          "fps": 8
+        },
+        "weltenhirsch_happy": {
+          "frames": [
+            258,
+            259
+          ],
+          "fps": 4
+        },
+        "himmelswal_idle": {
+          "frames": [
+            260,
+            261,
+            260,
+            262,
+            260,
+            263
+          ],
+          "fps": 3
+        },
+        "himmelswal_walk": {
+          "frames": [
+            264,
+            265,
+            266,
+            267
+          ],
+          "fps": 8
+        },
+        "himmelswal_happy": {
+          "frames": [
+            268,
+            269
           ],
           "fps": 4
         },
@@ -29907,721 +30042,906 @@
           ],
           "fps": 1
         },
-        "glutferkel_sleep": {
+        "dachs_sleep": {
           "frames": [
             162
           ],
           "fps": 1
         },
-        "sternkatze_sleep": {
+        "eichhorn_sleep": {
           "frames": [
             172
           ],
           "fps": 1
         },
-        "leerqualle_sleep": {
+        "waschbaer_sleep": {
           "frames": [
             182
           ],
           "fps": 1
         },
-        "phoenix_sleep": {
+        "libelle_sleep": {
           "frames": [
             192
           ],
           "fps": 1
         },
-        "weltenhirsch_sleep": {
+        "gecko_sleep": {
           "frames": [
             202
           ],
           "fps": 1
         },
-        "himmelswal_sleep": {
+        "glutferkel_sleep": {
           "frames": [
             212
           ],
           "fps": 1
         },
+        "sternkatze_sleep": {
+          "frames": [
+            222
+          ],
+          "fps": 1
+        },
+        "leerqualle_sleep": {
+          "frames": [
+            232
+          ],
+          "fps": 1
+        },
+        "phoenix_sleep": {
+          "frames": [
+            242
+          ],
+          "fps": 1
+        },
+        "weltenhirsch_sleep": {
+          "frames": [
+            252
+          ],
+          "fps": 1
+        },
+        "himmelswal_sleep": {
+          "frames": [
+            262
+          ],
+          "fps": 1
+        },
         "axolotl_hop": {
           "frames": [
-            220,
-            221,
-            222,
-            221,
-            220
+            270,
+            271,
+            272,
+            271,
+            270
           ],
           "fps": 10
         },
         "axolotl_sniff": {
           "frames": [
-            223,
-            224,
-            223,
-            224,
-            223,
-            224,
-            223
+            273,
+            274,
+            273,
+            274,
+            273,
+            274,
+            273
           ],
           "fps": 6
         },
         "axolotl_look": {
           "frames": [
-            225,
-            225,
-            225,
-            225
+            275,
+            275,
+            275,
+            275
+          ],
+          "fps": 2
+        },
+        "dachs_hop": {
+          "frames": [
+            276,
+            277,
+            278,
+            277,
+            276
+          ],
+          "fps": 10
+        },
+        "dachs_sniff": {
+          "frames": [
+            279,
+            280,
+            279,
+            280,
+            279,
+            280,
+            279
+          ],
+          "fps": 6
+        },
+        "dachs_look": {
+          "frames": [
+            281,
+            281,
+            281,
+            281
           ],
           "fps": 2
         },
         "drache_hop": {
           "frames": [
-            226,
-            227,
-            228,
-            227,
-            226
+            282,
+            283,
+            284,
+            283,
+            282
           ],
           "fps": 10
         },
         "drache_sniff": {
           "frames": [
-            229,
-            230,
-            229,
-            230,
-            229,
-            230,
-            229
+            285,
+            286,
+            285,
+            286,
+            285,
+            286,
+            285
           ],
           "fps": 6
         },
         "drache_look": {
           "frames": [
-            231,
-            231,
-            231,
-            231
+            287,
+            287,
+            287,
+            287
+          ],
+          "fps": 2
+        },
+        "eichhorn_hop": {
+          "frames": [
+            288,
+            289,
+            290,
+            289,
+            288
+          ],
+          "fps": 10
+        },
+        "eichhorn_sniff": {
+          "frames": [
+            291,
+            292,
+            291,
+            292,
+            291,
+            292,
+            291
+          ],
+          "fps": 6
+        },
+        "eichhorn_look": {
+          "frames": [
+            293,
+            293,
+            293,
+            293
           ],
           "fps": 2
         },
         "fohlen_hop": {
           "frames": [
-            232,
-            233,
-            234,
-            233,
-            232
+            294,
+            295,
+            296,
+            295,
+            294
           ],
           "fps": 10
         },
         "fohlen_sniff": {
           "frames": [
-            235,
-            236,
-            235,
-            236,
-            235,
-            236,
-            235
+            297,
+            298,
+            297,
+            298,
+            297,
+            298,
+            297
           ],
           "fps": 6
         },
         "fohlen_look": {
           "frames": [
-            237,
-            237,
-            237,
-            237
+            299,
+            299,
+            299,
+            299
           ],
           "fps": 2
         },
         "frosch_hop": {
           "frames": [
-            238,
-            239,
-            240,
-            239,
-            238
+            300,
+            301,
+            302,
+            301,
+            300
           ],
           "fps": 10
         },
         "frosch_sniff": {
           "frames": [
-            241,
-            242,
-            241,
-            242,
-            241,
-            242,
-            241
+            303,
+            304,
+            303,
+            304,
+            303,
+            304,
+            303
           ],
           "fps": 6
         },
         "frosch_look": {
           "frames": [
-            243,
-            243,
-            243,
-            243
+            305,
+            305,
+            305,
+            305
           ],
           "fps": 2
         },
         "fuchs_hop": {
           "frames": [
-            244,
-            245,
-            246,
-            245,
-            244
+            306,
+            307,
+            308,
+            307,
+            306
           ],
           "fps": 10
         },
         "fuchs_sniff": {
           "frames": [
-            247,
-            248,
-            247,
-            248,
-            247,
-            248,
-            247
+            309,
+            310,
+            309,
+            310,
+            309,
+            310,
+            309
           ],
           "fps": 6
         },
         "fuchs_look": {
           "frames": [
-            249,
-            249,
-            249,
-            249
+            311,
+            311,
+            311,
+            311
+          ],
+          "fps": 2
+        },
+        "gecko_hop": {
+          "frames": [
+            312,
+            313,
+            314,
+            313,
+            312
+          ],
+          "fps": 10
+        },
+        "gecko_sniff": {
+          "frames": [
+            315,
+            316,
+            315,
+            316,
+            315,
+            316,
+            315
+          ],
+          "fps": 6
+        },
+        "gecko_look": {
+          "frames": [
+            317,
+            317,
+            317,
+            317
           ],
           "fps": 2
         },
         "glutferkel_hop": {
           "frames": [
-            250,
-            251,
-            252,
-            251,
-            250
+            318,
+            319,
+            320,
+            319,
+            318
           ],
           "fps": 10
         },
         "glutferkel_sniff": {
           "frames": [
-            253,
-            254,
-            253,
-            254,
-            253,
-            254,
-            253
+            321,
+            322,
+            321,
+            322,
+            321,
+            322,
+            321
           ],
           "fps": 6
         },
         "glutferkel_look": {
           "frames": [
-            255,
-            255,
-            255,
-            255
+            323,
+            323,
+            323,
+            323
           ],
           "fps": 2
         },
         "hase_hop": {
           "frames": [
-            256,
-            257,
-            258,
-            257,
-            256
+            324,
+            325,
+            326,
+            325,
+            324
           ],
           "fps": 10
         },
         "hase_sniff": {
           "frames": [
-            259,
-            260,
-            259,
-            260,
-            259,
-            260,
-            259
+            327,
+            328,
+            327,
+            328,
+            327,
+            328,
+            327
           ],
           "fps": 6
         },
         "hase_look": {
           "frames": [
-            261,
-            261,
-            261,
-            261
+            329,
+            329,
+            329,
+            329
           ],
           "fps": 2
         },
         "himmelswal_hop": {
           "frames": [
-            262,
-            263,
-            264,
-            263,
-            262
+            330,
+            331,
+            332,
+            331,
+            330
           ],
           "fps": 10
         },
         "himmelswal_sniff": {
           "frames": [
-            265,
-            266,
-            265,
-            266,
-            265,
-            266,
-            265
+            333,
+            334,
+            333,
+            334,
+            333,
+            334,
+            333
           ],
           "fps": 6
         },
         "himmelswal_look": {
           "frames": [
-            267,
-            267,
-            267,
-            267
+            335,
+            335,
+            335,
+            335
           ],
           "fps": 2
         },
         "igel_hop": {
           "frames": [
-            268,
-            269,
-            270,
-            269,
-            268
+            336,
+            337,
+            338,
+            337,
+            336
           ],
           "fps": 10
         },
         "igel_sniff": {
           "frames": [
-            271,
-            272,
-            271,
-            272,
-            271,
-            272,
-            271
+            339,
+            340,
+            339,
+            340,
+            339,
+            340,
+            339
           ],
           "fps": 6
         },
         "igel_look": {
           "frames": [
-            273,
-            273,
-            273,
-            273
+            341,
+            341,
+            341,
+            341
           ],
           "fps": 2
         },
         "kauz_hop": {
           "frames": [
-            274,
-            275,
-            276,
-            275,
-            274
+            342,
+            343,
+            344,
+            343,
+            342
           ],
           "fps": 10
         },
         "kauz_sniff": {
           "frames": [
-            277,
-            278,
-            277,
-            278,
-            277,
-            278,
-            277
+            345,
+            346,
+            345,
+            346,
+            345,
+            346,
+            345
           ],
           "fps": 6
         },
         "kauz_look": {
           "frames": [
-            279,
-            279,
-            279,
-            279
+            347,
+            347,
+            347,
+            347
           ],
           "fps": 2
         },
         "kroete_hop": {
           "frames": [
-            280,
-            281,
-            282,
-            281,
-            280
+            348,
+            349,
+            350,
+            349,
+            348
           ],
           "fps": 10
         },
         "kroete_sniff": {
           "frames": [
-            283,
-            284,
-            283,
-            284,
-            283,
-            284,
-            283
+            351,
+            352,
+            351,
+            352,
+            351,
+            352,
+            351
           ],
           "fps": 6
         },
         "kroete_look": {
           "frames": [
-            285,
-            285,
-            285,
-            285
+            353,
+            353,
+            353,
+            353
           ],
           "fps": 2
         },
         "leerqualle_hop": {
           "frames": [
-            286,
-            287,
-            288,
-            287,
-            286
+            354,
+            355,
+            356,
+            355,
+            354
           ],
           "fps": 10
         },
         "leerqualle_sniff": {
           "frames": [
-            289,
-            290,
-            289,
-            290,
-            289,
-            290,
-            289
+            357,
+            358,
+            357,
+            358,
+            357,
+            358,
+            357
           ],
           "fps": 6
         },
         "leerqualle_look": {
           "frames": [
-            291,
-            291,
-            291,
-            291
+            359,
+            359,
+            359,
+            359
+          ],
+          "fps": 2
+        },
+        "libelle_hop": {
+          "frames": [
+            360,
+            361,
+            362,
+            361,
+            360
+          ],
+          "fps": 10
+        },
+        "libelle_sniff": {
+          "frames": [
+            363,
+            364,
+            363,
+            364,
+            363,
+            364,
+            363
+          ],
+          "fps": 6
+        },
+        "libelle_look": {
+          "frames": [
+            365,
+            365,
+            365,
+            365
           ],
           "fps": 2
         },
         "luchs_hop": {
           "frames": [
-            292,
-            293,
-            294,
-            293,
-            292
+            366,
+            367,
+            368,
+            367,
+            366
           ],
           "fps": 10
         },
         "luchs_sniff": {
           "frames": [
-            295,
-            296,
-            295,
-            296,
-            295,
-            296,
-            295
+            369,
+            370,
+            369,
+            370,
+            369,
+            370,
+            369
           ],
           "fps": 6
         },
         "luchs_look": {
           "frames": [
-            297,
-            297,
-            297,
-            297
+            371,
+            371,
+            371,
+            371
           ],
           "fps": 2
         },
         "maulwurf_hop": {
           "frames": [
-            298,
-            299,
-            300,
-            299,
-            298
+            372,
+            373,
+            374,
+            373,
+            372
           ],
           "fps": 10
         },
         "maulwurf_sniff": {
           "frames": [
-            301,
-            302,
-            301,
-            302,
-            301,
-            302,
-            301
+            375,
+            376,
+            375,
+            376,
+            375,
+            376,
+            375
           ],
           "fps": 6
         },
         "maulwurf_look": {
           "frames": [
-            303,
-            303,
-            303,
-            303
+            377,
+            377,
+            377,
+            377
           ],
           "fps": 2
         },
         "maus_hop": {
           "frames": [
-            304,
-            305,
-            306,
-            305,
-            304
+            378,
+            379,
+            380,
+            379,
+            378
           ],
           "fps": 10
         },
         "maus_sniff": {
           "frames": [
-            307,
-            308,
-            307,
-            308,
-            307,
-            308,
-            307
+            381,
+            382,
+            381,
+            382,
+            381,
+            382,
+            381
           ],
           "fps": 6
         },
         "maus_look": {
           "frames": [
-            309,
-            309,
-            309,
-            309
+            383,
+            383,
+            383,
+            383
           ],
           "fps": 2
         },
         "motte_hop": {
           "frames": [
-            310,
-            311,
-            312,
-            311,
-            310
+            384,
+            385,
+            386,
+            385,
+            384
           ],
           "fps": 10
         },
         "motte_sniff": {
           "frames": [
-            313,
-            314,
-            313,
-            314,
-            313,
-            314,
-            313
+            387,
+            388,
+            387,
+            388,
+            387,
+            388,
+            387
           ],
           "fps": 6
         },
         "motte_look": {
           "frames": [
-            315,
-            315,
-            315,
-            315
+            389,
+            389,
+            389,
+            389
           ],
           "fps": 2
         },
         "otter_hop": {
           "frames": [
-            316,
-            317,
-            318,
-            317,
-            316
+            390,
+            391,
+            392,
+            391,
+            390
           ],
           "fps": 10
         },
         "otter_sniff": {
           "frames": [
-            319,
-            320,
-            319,
-            320,
-            319,
-            320,
-            319
+            393,
+            394,
+            393,
+            394,
+            393,
+            394,
+            393
           ],
           "fps": 6
         },
         "otter_look": {
           "frames": [
-            321,
-            321,
-            321,
-            321
+            395,
+            395,
+            395,
+            395
           ],
           "fps": 2
         },
         "panda_hop": {
           "frames": [
-            322,
-            323,
-            324,
-            323,
-            322
+            396,
+            397,
+            398,
+            397,
+            396
           ],
           "fps": 10
         },
         "panda_sniff": {
           "frames": [
-            325,
-            326,
-            325,
-            326,
-            325,
-            326,
-            325
+            399,
+            400,
+            399,
+            400,
+            399,
+            400,
+            399
           ],
           "fps": 6
         },
         "panda_look": {
           "frames": [
-            327,
-            327,
-            327,
-            327
+            401,
+            401,
+            401,
+            401
           ],
           "fps": 2
         },
         "phoenix_hop": {
           "frames": [
-            328,
-            329,
-            330,
-            329,
-            328
+            402,
+            403,
+            404,
+            403,
+            402
           ],
           "fps": 10
         },
         "phoenix_sniff": {
           "frames": [
-            331,
-            332,
-            331,
-            332,
-            331,
-            332,
-            331
+            405,
+            406,
+            405,
+            406,
+            405,
+            406,
+            405
           ],
           "fps": 6
         },
         "phoenix_look": {
           "frames": [
-            333,
-            333,
-            333,
-            333
+            407,
+            407,
+            407,
+            407
           ],
           "fps": 2
         },
         "schildkroete_hop": {
           "frames": [
-            334,
-            335,
-            336,
-            335,
-            334
+            408,
+            409,
+            410,
+            409,
+            408
           ],
           "fps": 10
         },
         "schildkroete_sniff": {
           "frames": [
-            337,
-            338,
-            337,
-            338,
-            337,
-            338,
-            337
+            411,
+            412,
+            411,
+            412,
+            411,
+            412,
+            411
           ],
           "fps": 6
         },
         "schildkroete_look": {
           "frames": [
-            339,
-            339,
-            339,
-            339
+            413,
+            413,
+            413,
+            413
           ],
           "fps": 2
         },
         "sternkatze_hop": {
           "frames": [
-            340,
-            341,
-            342,
-            341,
-            340
+            414,
+            415,
+            416,
+            415,
+            414
           ],
           "fps": 10
         },
         "sternkatze_sniff": {
           "frames": [
-            343,
-            344,
-            343,
-            344,
-            343,
-            344,
-            343
+            417,
+            418,
+            417,
+            418,
+            417,
+            418,
+            417
           ],
           "fps": 6
         },
         "sternkatze_look": {
           "frames": [
-            345,
-            345,
-            345,
-            345
+            419,
+            419,
+            419,
+            419
+          ],
+          "fps": 2
+        },
+        "waschbaer_hop": {
+          "frames": [
+            420,
+            421,
+            422,
+            421,
+            420
+          ],
+          "fps": 10
+        },
+        "waschbaer_sniff": {
+          "frames": [
+            423,
+            424,
+            423,
+            424,
+            423,
+            424,
+            423
+          ],
+          "fps": 6
+        },
+        "waschbaer_look": {
+          "frames": [
+            425,
+            425,
+            425,
+            425
           ],
           "fps": 2
         },
         "weltenhirsch_hop": {
           "frames": [
-            346,
-            347,
-            348,
-            347,
-            346
+            426,
+            427,
+            428,
+            427,
+            426
           ],
           "fps": 10
         },
         "weltenhirsch_sniff": {
           "frames": [
-            349,
-            350,
-            349,
-            350,
-            349,
-            350,
-            349
+            429,
+            430,
+            429,
+            430,
+            429,
+            430,
+            429
           ],
           "fps": 6
         },
         "weltenhirsch_look": {
           "frames": [
-            351,
-            351,
-            351,
-            351
+            431,
+            431,
+            431,
+            431
           ],
           "fps": 2
         }
@@ -146925,6 +147245,166 @@
             7
           ],
           "fps": 5
+        }
+      }
+    },
+    "rescue": {
+      "file": "sprites/rescue.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 9,
+      "animations": {
+        "amber_block": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "amber_0": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "amber_1": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "amber_2": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "burrow_block": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "burrow_eyes": {
+          "frames": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            6
+          ],
+          "fps": 3
+        },
+        "burrow_back": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "burrow_lip": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "zoo_care": {
+      "file": "sprites/zoo_care.png",
+      "frameW": 12,
+      "frameH": 12,
+      "frames": 10,
+      "animations": {
+        "wish_ball": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "wish_brush": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "wish_treat": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "ball": {
+          "frames": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "fps": 8
+        },
+        "fluff": {
+          "frames": [
+            7,
+            8,
+            9
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "zoo_deco": {
+      "file": "sprites/zoo_deco.png",
+      "frameW": 32,
+      "frameH": 40,
+      "frames": 8,
+      "animations": {
+        "tree_1": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "tree_2": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "tree_3": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "cave_1": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "cave_2": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "cave_3": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "cave_night": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "toybox": {
+          "frames": [
+            7
+          ],
+          "fps": 1
         }
       }
     },

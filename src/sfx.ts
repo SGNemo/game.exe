@@ -321,7 +321,9 @@ let buyStep = 0, buyT = 0;
 
 export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | 'relic' | 'tear' | 'card' | 'epic' | 'legendary' | 'bin' | 'click' | 'bumper' | 'win' | 'portal' | 'coin' | 'riser' | 'heartbeat' | 'holo' | 'pop' | 'bell' | 'chime'
   // Runde 12: eigene Töne für Kauf, Level-Up, Nagel-Treffer und Fenster
-  | 'buy' | 'buymax' | 'deny' | 'toggle' | 'levelup' | 'peg' | 'open' | 'close' | 'tab';
+  | 'buy' | 'buymax' | 'deny' | 'toggle' | 'levelup' | 'peg' | 'open' | 'close' | 'tab'
+  // Runde 15: Upgrade-Meilenstein (Stern/Krone) und „Neues Upgrade freigeschaltet“
+  | 'milestone' | 'unlock';
 
 /** Mindestabstand je Sound (s): sonst stapeln sich gleiche Töne zu Lärm. */
 const GAP: Partial<Record<SfxName, number>> = { tick: 0.05, break: 0.07, bin: 0.06, peg: 0.05, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04 };
@@ -382,6 +384,13 @@ export function sfx(name: SfxName, pitch = 1) {
       [523, 659, 784, 1047].forEach((f, i) => pluck(f * pitch, 0.45, 0.08, i * 0.06));
       tone(262 * pitch, 0.5, 'sine', 0.06, 1, 0.02);
       break;
+    // Runde 15: Meilenstein: zwei Glöckchen hoch, pitch hebt sich mit dem Rang (Krone am hellsten); leiser als levelup
+    case 'milestone':
+      [659, 784, 1047].forEach((f, i) => bell(f * pitch, 0.055, i * 0.09, 0.7));
+      pad([330, 392, 523].map(f => f * pitch), 0.9, 0.014, 0.04);
+      break;
+    // Runde 15: etwas Neues ist freigeschaltet: kurzer, heller Aufwärts-Zupfer
+    case 'unlock': [784, 988, 1319].forEach((f, i) => pluck(f, 0.18, 0.05, i * 0.05)); break;
     case 'deny': tone(196, 0.08, 'triangle', 0.08, 0.85); tone(165, 0.1, 'triangle', 0.07, 0.85, 0.09); break;
     case 'toggle': tone(pitch >= 1 ? 660 : 440, 0.06, 'triangle', 0.06, pitch >= 1 ? 1.3 : 0.75); break;
     case 'levelup': {

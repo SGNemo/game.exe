@@ -8,6 +8,7 @@ import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
 import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
 import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
+import './ui/milestones.css'; // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
@@ -351,6 +352,7 @@ async function start() {
   $('sidebtn').addEventListener('click', toggleSide);
   // Runde 12: Klick auf Gebäude, Statue, Haus oder Nagelbrett öffnet dessen Upgrades in der Leiste
   game.placeHints = panel.hints;
+  game.placeGlanz = panel.glanz;
   game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
     if (kind === 'jukebox') { openJukebox(); return; }
@@ -384,6 +386,8 @@ async function start() {
     game.userActed();
   });
   canvas.addEventListener('pointermove', e => {
+    // Runde 15: Hover-Umriss an anklickbaren Orten (nur Maus, nicht beim Ziehen)
+    if (!down && e.pointerType === 'mouse') { const on = game.hoverAt(e.clientX - game.viewX, e.clientY); if (canvas.classList.contains('hot') !== on) canvas.classList.toggle('hot', on); }
     if (!down || down.id !== e.pointerId) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > 6) { down.moved = true; canvas.classList.add('drag'); }
@@ -399,6 +403,7 @@ async function start() {
     down = null;
     canvas.classList.remove('drag');
   });
+  canvas.addEventListener('pointerleave', () => { game.hover = null; canvas.classList.remove('hot'); });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
   // Runde 11: Kino-Modus per Knopf (unten am Spielfeld): blendet die UI aus, nur die Kamera-Knöpfe bleiben
   function setCine(on: boolean) {
