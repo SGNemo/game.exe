@@ -690,7 +690,7 @@ export class ExpeditionPlus {
         ctx.fillStyle = '#a07a52'; ctx.fillRect(kx + 4, y - 4 + Math.round(Math.sin(t * 3)), 1, 5); // Kochlöffel
       } else if (sp.kind === 'bench') {
         const anim = hasAnim('krumel', 'mine') ? 'mine' : 'idle';
-        drawSprite(ctx, 'krumel', anim, t * 0.7 + sp.x, sp.x - 6, y - 3, { flip: true });
+        drawSprite(ctx, 'krumel', anim, t * 0.7 + sp.x, sp.x - 6, y - (sp.lvl >= 2 ? 5 : 3), { flip: true });
       } else if (sp.kind === 'bed' && sp.lvl >= 3 && hasAnim('krumel', 'sleep')) {
         drawSprite(ctx, 'krumel', 'sleep', t, sp.x + 8, y - 6);
       }
