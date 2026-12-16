@@ -13,24 +13,27 @@ export interface FogGrid {
   canSee(i: number): boolean;
   /** weitere bekannte Zellen (z. B. Krümel-Portale: die Höhle dahinter ist erreicht) */
   extra?: readonly number[];
+  /** Spalten, in denen der Schacht von oben ins Feld führt (nur dort ist die Oberkante bekannt; ohne = alle) */
+  entry?(x: number): boolean;
 }
 
 /** Abstand ab dem es ganz dunkel ist. */
 export const FOG_CAP = 6;
-/** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1-2 = sichtbar, dann weich in Schwarz). */
-export const FOG_ALPHA = [0, 0, 0.12, 0.5, 0.78, 0.92, 0.97];
+/** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich in Schwarz; Wunsch der Person: einen Block früher). */
+export const FOG_ALPHA = [0, 0, 0.55, 0.85, 0.96, 1, 1];
 
 /**
  * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
  * Aufgedeckt = offene Zellen, die über offene Zellen mit der Oberkante des Feldes verbunden sind.
- * Die Oberkante selbst gilt als bekannt (Reihe 0 hat höchstens Abstand 1).
+ * Bekannt ist die Oberkante nur, wo der Schacht ins Feld führt (`entry`): unter dem Fels des Dorfes sieht man nichts.
  */
 export function fogDistance(g: FogGrid, cap = FOG_CAP): Uint8Array {
   const { cols, rows } = g, n = cols * rows;
   const d = new Uint8Array(n).fill(cap);
   const q: number[] = [];
-  // 1) Flut von oben durch offene Gänge
-  for (let x = 0; x < cols && x < n; x++) if (g.isOpen(x) && g.canSee(x)) { d[x] = 0; q.push(x); }
+  const entry = (x: number) => !g.entry || g.entry(x);
+  // 1) Flut vom Schacht aus durch offene Gänge
+  for (let x = 0; x < cols && x < n; x++) if (entry(x) && g.isOpen(x) && g.canSee(x)) { d[x] = 0; q.push(x); }
   for (const i of g.extra ?? []) if (i >= 0 && i < n && d[i] !== 0 && g.isOpen(i)) { d[i] = 0; q.push(i); }
   for (let h = 0; h < q.length; h++) {
     const i = q[h], x = i % cols;
@@ -40,8 +43,8 @@ export function fogDistance(g: FogGrid, cap = FOG_CAP): Uint8Array {
       d[j] = 0; q.push(j);
     }
   }
-  // 2) Oberkante ist bekannt
-  for (let x = 0; x < cols && x < n; x++) if (d[x] > 1) { d[x] = 1; q.push(x); }
+  // 2) wo der Schacht ins Feld führt, ist die Oberkante bekannt
+  for (let x = 0; x < cols && x < n; x++) if (entry(x) && d[x] > 1) { d[x] = 1; q.push(x); }
   // 3) Abstand nach außen (durch alles, auch Fels und über die Schlucht: man sieht 1-2 Blöcke hinüber)
   for (let h = 0; h < q.length; h++) {
     const i = q[h], v = d[i] + 1;
@@ -121,8 +124,8 @@ export class Fog {
     if (this.dirty) {
       const px = this.img.data, c = this.cur, cols = this.cols;
       for (let y = 0; y < H; y++) {
-        // Gestein neben dem Feld: nur oben bekannt, wie die Ränder des Feldes
-        const side = Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? 1));
+        // Gestein neben dem Feld: unbekannt (dunkel), nur zum Feldrand hin weich angeglichen
+        const side = 255;
         for (let xx = 0; xx < W; xx++) {
           const cx = xx - M;
           let a: number;
@@ -145,11 +148,9 @@ export class Fog {
     ctx.imageSmoothingQuality = 'high';
     // eine halbe Zelle nach innen versetzt: Pixel-Mitte = Zellen-Mitte, Rand läuft weich über die Zellgrenze
     ctx.drawImage(cv, 0, 0, W, H, left - M * block, 0, W * block, H * block);
-    // weiter draußen: Gestein wie am Außenrand der Nebel-Leinwand (oben bekannt, darunter dunkel)
+    // weiter draußen: Gestein neben dem Feld ganz dunkel
     const L = left - M * block, R = left + (this.cols + M) * block;
-    const g = ctx.createLinearGradient(0, 0, 0, Math.min(fieldH, FOG_CAP * block));
-    for (let k = 0; k <= FOG_CAP; k++) g.addColorStop(k / FOG_CAP, `rgba(3,1,8,${FOG_ALPHA[Math.min(FOG_CAP, k + 1)] ?? 1})`);
-    ctx.fillStyle = g;
+    ctx.fillStyle = 'rgb(3,1,8)';
     if (viewX0 < L) ctx.fillRect(viewX0, 0, L - viewX0 + 0.5, fieldH);
     if (viewX1 > R) ctx.fillRect(R - 0.5, 0, viewX1 - R + 0.5, fieldH);
     ctx.restore();

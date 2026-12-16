@@ -27,14 +27,17 @@ describe('Fog of War', () => {
     expect(d[1 * 10 + 5]).toBe(2);
     expect(d[9 * 10 + 3]).toBe(FOG_CAP);
     expect(FOG_ALPHA[1]).toBe(0);
-    expect(FOG_ALPHA[2]).toBeLessThan(0.2);
+    expect(FOG_ALPHA[2]).toBeGreaterThan(0.4); // ab dem zweiten Block wird es schon dunkel
     expect(FOG_ALPHA[FOG_CAP]).toBeGreaterThan(0.9);
   });
 
-  it('Oberkante gilt als bekannt', () => {
-    const d = fogDistance(grid(['#####', '#####', '#####']));
-    expect([...d.slice(0, 5)]).toEqual([1, 1, 1, 1, 1]);
-    expect(d[5]).toBe(2);
+  it('Oberkante nur am Schacht bekannt, unter dem Dorf-Fels dunkel', () => {
+    const g = { ...grid(['#####', '#..##', '#####']), entry: (x: number) => x === 2 };
+    const d = fogDistance(g);
+    expect(d[2]).toBe(1);
+    expect(d[0]).toBe(3);
+    // offene Stelle unter dem Fels, nicht mit dem Schacht verbunden: nicht aufgedeckt
+    expect(d[1 * 5 + 1]).toBe(3);
   });
 
   it('verborgene Höhle bleibt dunkel, bis ein Gang sie anschneidet', () => {
