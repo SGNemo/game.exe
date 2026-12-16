@@ -1803,6 +1803,7 @@ def main():
     import sprites_kruemel_gesicht  # Runde 12: Krümel-Gesichter mit Gefühlen, Laufzyklus, Spitzhacke
     import sprites_nagelbrett  # Runde 13: Nagelbrett aus Holz und Messing, Zahnräder, Lämpchen
     import sprites_biomdeko  # Runde 13: mehr Bodendeko je Oberwelt-Biom
+    import sprites_gluecksrad  # Runde 15: Glücksrad im Dorf
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1887,6 +1888,7 @@ def main():
     sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
     sprites_nagelbrett.add_nagelbrett(sheets)
     sprites_biomdeko.add_biomdeko(sheets)
+    sprites_gluecksrad.add_gluecksrad(sheets)  # Runde 15
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}

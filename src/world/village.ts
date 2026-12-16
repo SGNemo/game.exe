@@ -48,6 +48,7 @@ import { outlined } from './label';
 import { FUNCTION_BUILDINGS } from '../data/places';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
+import { Wheel } from './wheel';
 import { denkmal, glanzTotal, MON_TIERS, MON_STAGES, MONUMENTS, monKernMult, rankOfStages, stagesDone } from '../data/denkmal';
 
 const rnd = Math.random;
@@ -81,7 +82,7 @@ const DENKMAL_W = DENKMAL_GAP * 8 + 22;
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
+  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
@@ -96,9 +97,9 @@ const grand = (kind: string) => hasSheet('env_grand') && hasAnim('env_grand', ki
 const SIGN_COLOR: Record<string, string> = {
   campfire: '#ff8a3c', tavern: '#e0a040', well: '#6ab8ff', bakery: '#ffcf8a', smithy: '#c8c8e0', stall: '#ff7aa8',
   storehouse: '#c8a070', belltower: '#ffd166', library: '#9a8aff', windmill: '#f0f0d0', bank: '#ffd166', cardshop: '#ff9ad0',
-  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
+  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
-const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell/;
+const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
 const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
 /** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
@@ -126,7 +127,9 @@ export class Village {
 
   /** Runde 13: Besucher, Tauben, Kerzen und mehr an Tiergarten, Ruhmeshalle und Friedhof (nur Optik) */
   places: PlaceLife;
-  constructor(private g: Game) { this.places = new PlaceLife(g); }
+  /** Runde 15: Glücksrad */
+  wheel: Wheel;
+  constructor(private g: Game) { this.places = new PlaceLife(g); this.wheel = new Wheel(g); }
   /** Aufbau der Ruhmeshalle (für das Orts-Leben). */
   hallInfo() { return hallParts(this.g.s); }
   get game() { return this.g; }
@@ -292,6 +295,8 @@ export class Village {
       T.pack = (T.pack || 0) + dt;
       if (T.pack >= vs.packEveryMin * 60) { T.pack = 0; this.freePack(); }
     }
+    // Runde 15: Glücksrad lädt Drehungen auf und dreht
+    this.wheel.update(dt);
     this.updateLife(dt);
   }
 
@@ -325,6 +330,7 @@ export class Village {
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
     if (p.kind === 'statue') return -44;
+    if (p.kind === 'gluecksrad') return -56;
     if (grand(p.kind)) return -56;
     return -40 - (p.tier ? 14 : 0);
   }
@@ -345,7 +351,7 @@ export class Village {
     return every > 0 ? Math.max(0, every - (T[kind] || 0)) : -1;
   }
 
-  private rush(dur: number) {
+  rush(dur: number) {
     this.rushT = dur;
     const b = this.find('bakery');
     const sx = (this.g.field.shaftX0 + this.g.field.shaftX1) / 2;
@@ -358,6 +364,11 @@ export class Village {
     }
     this.g.float(sx, GROUND_Y - 28, `${fmt(dur)} s doppeltes Tempo`, '#ffe0b0', 7);
     for (const k of this.g.krumel) if (k.mode === 'work' && rnd() < 0.3) this.g.sparkle(k.x, k.y - 4, 2);
+  }
+
+  /** Runde 15: kleine Feier (Sterne und Münzen) an einem Ort im Dorf, y relativ zum Boden. Nur Optik. */
+  burst(x: number, y: number, n: number) {
+    for (let k = 0; k < fxN(n); k++) this.parts.push({ x: x + (rnd() - 0.5) * 8, y, vx: (rnd() - 0.5) * 70, vy: -50 - rnd() * 60, life: 1.3, max: 1.3, kind: k % 3 ? 'star' : 'coin' });
   }
 
   private bell() {
@@ -572,6 +583,7 @@ export class Village {
       return true;
     }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
+    if (p.kind === 'gluecksrad') { this.wheel.draw(ctx, p, this.g.surface?.pal('building')); return true; }
     // Runde 11 (Polish): großer Förderturm über dem Schacht, Seilscheiben drehen sich
     if (p.kind === 'shaft' && hasSheet('env_shaft')) { drawSprite(ctx, 'env_shaft', 'tower', t, p.x, -42); return true; }
     if (p.kind === 'friedhof') { this.g.monsters.drawGraveyard(ctx, p); return true; }
@@ -1290,6 +1302,14 @@ export class Village {
     else if (p.kind === 'wishwell' && vs.wishEveryMin > 0) {
       next('Nächster Münzwurf', vs.wishEveryMin * 60 - (T.wish || 0), vs.wishEveryMin * 60);
       if (T.wishes) lines.push(`${fmt(T.wishes)} Wünsche erfüllt (in diesem Lauf)`);
+    } else if (p.kind === 'gluecksrad') {
+      // Runde 15: Glücksrad
+      const w = this.wheel, n = w.stock(), cap = w.cap(), left = w.nextIn();
+      lines.push(`Drehungen: ${n} von ${cap}${n >= cap ? ' · voll, ein Bewohner dreht gleich' : ''}`);
+      if (left >= 0) next('Nächste Drehung', left, w.everySec());
+      if (T.radX2) lines.push('Der nächste Gewinn zählt doppelt!');
+      if (w.last) lines.push(`Zuletzt: ${w.last.seg.name}`);
+      if (T.radSpins) lines.push(`${fmt(T.radSpins)}-mal gedreht${T.radJack ? `, ${fmt(T.radJack)} Jackpots` : ''} (in diesem Lauf)`);
     }
     else if (p.kind === 'campfire' || p.kind === 'notice_board' || p.kind === MAYPOLE.kind) {
       const left = this.life.nextFestIn();
@@ -1304,10 +1324,11 @@ export class Village {
     if (p.kind === 'notice_board') lines.push(d < 0.12 ? 'Es ist Nacht: das Dorf schläft.' : 'Tagsüber wird gearbeitet, nachts geschlafen.');
     // Runde 12b (Wunsch der Person): durch die Gebäude mit Funktion durchklicken
     const tour = this.tour();
-    const buttons = tour.includes(p) && tour.length > 1 ? [
+    const buttons: InfoButton[] | undefined = tour.includes(p) && tour.length > 1 ? [
       { label: '◀', act: () => this.browse(p, -1) },
       { label: '▶', act: () => this.browse(p, 1) },
     ] : undefined;
+    if (p.kind === 'gluecksrad') return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: 'Zum Rad', act: () => this.g.onWheel?.() }, ...(buttons ?? [])] };
     return { title, lines: lines.filter(Boolean), timer, buttons };
   }
 

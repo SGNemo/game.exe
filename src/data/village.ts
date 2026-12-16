@@ -3,6 +3,7 @@
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
+import { GOLD_STEPS, radCap, radMin, SEG_LOOK } from './wheel';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -37,9 +38,20 @@ export const VILLAGE_UPGRADES: UpgradeDef[] = [
   { id: 'wishwell', name: 'Wunschbrunnen', group: 'Dorf', baseCost: 30000, growth: 4.5, max: 8, unlockOre: 20000,
     effect: l => `alle ${fmt(wishMin(l))} min ein Münzwurf: Erz, Kugel-Regen, Splitter oder ein Pack` },
   { id: 'townhall', name: 'Rathaus', group: 'Dorf', baseCost: 80000, growth: 5, max: 5, unlockOre: 50000,
-    effect: l => `Bäckerei, Glocke, Zinsen, Kartenladen und Brunnen ${pct(TOWN_SPEED * l)} schneller` },
+    effect: l => `Bäckerei, Glocke, Zinsen, Kartenladen, Brunnen und Glücksrad ${pct(TOWN_SPEED * l)} schneller` },
+  // Runde 15: Glücksrad (Mid). Stufe = schneller aufladen und größere Gewinne; zwei kleine Upgrades im Gebäude.
+  { id: 'gluecksrad', name: 'Glücksrad', group: 'Dorf', baseCost: 20000, growth: 4.5, max: 8, unlockOre: 15000,
+    effect: l => `alle ${fmt(radMin(l))} min eine Drehung · Gewinne wachsen mit der Stufe` },
 ];
 
+
+/** Runde 15: kleine Upgrades im Glücksrad (Gruppe Glücksspiel, stehen im Gebäude). */
+export const WHEEL_UPGRADES: UpgradeDef[] = [
+  { id: 'radspeicher', name: 'Dreh-Speicher', group: 'Glücksspiel', baseCost: 40000, growth: 5, max: 4, unlockOre: 30000,
+    effect: l => `bis zu ${radCap(l)} Drehungen aufheben, dann dreht ein Bewohner` },
+  { id: 'radgold', name: 'Goldene Felder', group: 'Glücksspiel', baseCost: 60000, growth: 6, max: GOLD_STEPS.length, unlockOre: 40000,
+    effect: l => l ? `neue Felder: ${GOLD_STEPS.slice(0, l).map(g => SEG_LOOK[g[1]].name).join(', ')}` : 'ein einfaches Feld wird besser' },
+];
 
 /** Gewächshaus: Fest-Schub stärker (nur der Bonus-Anteil) und kürzere Pausen zwischen Festen. */
 export const GH_POWER = 0.05;
@@ -65,7 +77,7 @@ export const bellMult = (l: number) => 1.5 + 0.25 * l;
 export const cardshopMin = (l: number) => Math.max(8, 30 - 2 * (l - 1));
 
 /** Alle Gebäude mit Funktion (Stufe > 0 = steht im Dorf). */
-export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall'];
+export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall', 'gluecksrad'];
 
 /**
  * Reihenfolge im Dorf: von innen (am Schacht) nach außen, abwechselnd links und rechts.
@@ -74,7 +86,7 @@ export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lant
 export const SLOTS = [
   'house', 'campfire', 'house', 'tavern', 'house', 'well', 'house', 'bakery', 'house', 'smithy',
   'house', 'stall', 'house', 'storehouse', 'house', 'belltower', 'house', 'library', 'house', 'windmill',
-  'house', 'bank', 'house', 'cardshop', 'house', 'observatory', 'house', 'greenhouse', 'house', 'wishwell',
+  'house', 'bank', 'house', 'cardshop', 'house', 'gluecksrad', 'observatory', 'house', 'greenhouse', 'house', 'wishwell',
   'house', 'townhall', 'house', 'house', 'house', 'house', 'house', 'house', 'house', 'house',
 ];
 /** Laternenweg ist kein eigenes Haus, sondern Lichterketten zwischen den Häusern. */
@@ -220,6 +232,9 @@ export const BUILD_REQ: Record<string, BuildReq> = {
   greenhouse: { text: '3 Dorffeste gefeiert', ok: s => (s.village.fests || 0) >= 3 },
   wishwell: { text: 'Brunnen Stufe 4 und 60 m tief', ok: s => lv(s, 'well') >= 4 && depth(s) >= 60 },
   townhall: { text: '18 Häuser und Glockenturm', ok: s => lv(s, 'house') >= 18 && lv(s, 'belltower') >= 1 },
+  gluecksrad: { text: '50 m tief und Taverne Stufe 3', ok: s => depth(s) >= 50 && lv(s, 'tavern') >= 3 },
+  radspeicher: { text: 'Glücksrad', ok: s => lv(s, 'gluecksrad') >= 1 },
+  radgold: { text: 'Glücksrad', ok: s => lv(s, 'gluecksrad') >= 1 },
 };
 
 /** Darf dieses Upgrade/Gebäude schon gekauft werden? (ohne Bauplan-Regel immer ja; Gekauftes bleibt) */
