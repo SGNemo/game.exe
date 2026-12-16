@@ -72,7 +72,7 @@ export interface Villager {
   id?: number; plan?: string; hop?: number;
 }
 interface Fly { x0: number; y0: number; p: number; r: number }
-export interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' | 'dust' | 'spark' | 'chip' | 'confetti' | 'firework'; c?: string }
+export interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' | 'dust' | 'spark' | 'chip' | 'confetti' | 'firework' | 'heart'; c?: string }
 
 /** Runde 13: kleine Ruhe-Animationen der Bewohner (Sheet villager, je Stil mit _b/_c). */
 const VILLAGER_FIDGETS = ['stretch', 'look', 'yawn', 'wave', 'hum', 'sweep'];
@@ -493,6 +493,7 @@ export class Village {
       else if (p.kind === 'confetti') { p.vy = Math.min(p.vy + 60 * dt, 14); p.vx = p.vx * (1 - dt * 2) + Math.sin(t * 3 + p.y) * 0.5; }
       if ((p.kind === 'chip' || p.kind === 'confetti') && p.y > -1) { p.y = -1; p.vy = 0; p.vx = 0; }
       if (p.kind === 'note') p.vx = Math.sin(t * 6 + p.y) * 12;
+      if (p.kind === 'heart') { p.vx *= 1 - dt * 2; p.vy *= 1 - dt * 0.8; }
     }
     this.parts = this.parts.filter(p => p.life > 0);
   }
@@ -849,6 +850,7 @@ export class Village {
       if (v.carry && job !== 'carry' && !job?.startsWith('carry')) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));
     }
     this.drawChat(ctx, x0, x1);
+    this.life.errands.draw(ctx, x0, x1);
     const sel = this.selected;
     if (sel && this.villagers.includes(sel) && sel.inside <= 0) {
       const x = Math.round(sel.x), y = -18 - Math.round(Math.abs(Math.sin(t * 3)) * 2) - this.life.lift(sel);
@@ -906,6 +908,13 @@ export class Village {
         const w = p.kind === 'confetti' ? (Math.sin(p.life * 12 + p.x) > 0 ? 2 : 1) : p.kind === 'chip' ? 1.5 : 1;
         ctx.fillRect(p.x, p.y, w, p.kind === 'confetti' ? 1 : w);
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      } else if (p.kind === 'heart') {
+        // Runde 18: Herzchen (Bitte erfüllt), sanft ausblenden
+        ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
+        ctx.fillStyle = p.c ?? '#ff8ac8';
+        const hx = Math.round(p.x), hy = Math.round(p.y);
+        ctx.fillRect(hx - 2, hy, 2, 1); ctx.fillRect(hx + 1, hy, 2, 1); ctx.fillRect(hx - 2, hy + 1, 5, 1); ctx.fillRect(hx - 1, hy + 2, 3, 1); ctx.fillRect(hx, hy + 3, 1, 1);
+        ctx.globalAlpha = 1;
       } else if (p.kind === 'star') {
         ctx.fillStyle = `rgba(160,232,255,${a})`;
         ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3);
