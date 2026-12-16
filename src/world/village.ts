@@ -85,7 +85,7 @@ const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
   statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, signpost: 20,
-  friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
+  friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26, hausgarten: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
 const YARD = 9;
@@ -182,7 +182,9 @@ export class Village {
         continue;
       }
       const side = n++ % 2 ? 1 : -1;
-      place(side, DECOR[d++ % DECOR.length]);
+      // Runde 20: vor manchen Häusern ein kleiner Hausgarten statt Deko (gleiche Breite, nichts verschiebt sich)
+      const deco = DECOR[d++ % DECOR.length];
+      place(side, b === 'house' && houseN >= 2 && WIDTH[deco] === 26 && hashN(houseN * 11 + 1) % 3 === 0 ? 'hausgarten' : deco);
       if (b === 'house') {
         const kind = 'house_' + HOUSE_STYLES[this.styleOf(houseN)];
         const fl = floors[houseN] ?? 0;
@@ -330,7 +332,7 @@ export class Village {
   }
   /** Wo Rauch und Zzz über einem Gebäude starten (y relativ zum Boden, negativ). */
   topY(p: EnvProp): number {
-    if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - 8;
+    if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
     if (p.kind === 'gluecksrad') return -56;
     if (grand(p.kind)) return -56;
@@ -673,6 +675,7 @@ export class Village {
     }
     if (p.kind.startsWith('house_')) {
       this.drawHouse(ctx, p, dark && !this.life.litHome(p.x));
+      this.drawRoofExtra(ctx, p, dark && !this.life.litHome(p.x));
       this.drawTier(ctx, p, dark);
       // Runde 15: Fensterlicht, Bewohner am Fenster, Wäsche, Gärtner, Balkon (nur Optik)
       const hv = this.houseView(p, dark);
@@ -688,6 +691,7 @@ export class Village {
     if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
     if (p.kind === 'denkmal') { this.drawDenkmal(ctx, p, dark); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
+    if (p.kind === 'hausgarten') { this.drawHomeGarden(ctx, p); return true; }
     // Runde 11 (Polish): detailreiche Fassungen der Gebäude, 48x40, Boden unten
     if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_detail', 'belltower_ring');
@@ -1681,21 +1685,75 @@ export class Village {
   }
 
   /**
+   * Runde 20 (Design-Rundgang, nur Optik): Spät sind alle Häuser gleich hoch (volle Stockwerke) und wirkten wie eine
+   * Hochhaus-Reihe. Höhere Häuser bekommen je nach Haus (fest per Hash) einen Dachaufbau: Gaube, Türmchen,
+   * Taubenschlag oder Doppel-Schornstein. So wird die Dach-Linie unruhig wie in einem echten Dorf.
+   */
+  roofExtra(p: EnvProp): number {
+    if (!p.kind.startsWith('house_') || (p.floors ?? 0) < 2) return 0;
+    const h = hashN((p.n ?? 0) * 7 + 3);
+    return [0, 1, 2, 0, 3, 4, 2, 1][h % 8];
+  }
+  roofExtraH(p: EnvProp): number { return [0, 6, 13, 10, 9][this.roofExtra(p)]; }
+  private drawRoofExtra(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
+    const kind = this.roofExtra(p);
+    if (!kind) return;
+    const x = Math.round(p.x), top = -this.houseTop(p.kind, p.floors ?? 0) + 3, t = this.g.time;
+    const h = hashN((p.n ?? 0) * 13 + 5);
+    const win = dark ? '#2a2040' : '#ffc46a';
+    const roof = ['#8a3a4a', '#4a5a8a', '#6a4a3a', '#3a6a5a'][h % 4], roofHi = ['#c06a7a', '#7a8ac0', '#9a7a5a', '#6a9a8a'][h % 4];
+    if (kind === 1) { // Gaube mit Fenster
+      ctx.fillStyle = '#d8c8b8'; ctx.fillRect(x - 4, top - 5, 8, 6);
+      ctx.fillStyle = win; ctx.fillRect(x - 2, top - 3, 4, 3);
+      ctx.fillStyle = '#4a3a4a'; ctx.fillRect(x, top - 3, 1, 3);
+      ctx.fillStyle = roof; ctx.fillRect(x - 5, top - 7, 10, 2); ctx.fillRect(x - 3, top - 8, 6, 1);
+      ctx.fillStyle = roofHi; ctx.fillRect(x - 5, top - 7, 10, 1);
+    } else if (kind === 2) { // Türmchen mit Spitzdach
+      ctx.fillStyle = '#c8b8a8'; ctx.fillRect(x - 3, top - 7, 6, 8);
+      ctx.fillStyle = '#8a7a6a'; ctx.fillRect(x + 2, top - 7, 1, 8);
+      ctx.fillStyle = win; ctx.fillRect(x - 1, top - 5, 2, 3);
+      ctx.fillStyle = roof;
+      for (let k = 0; k < 5; k++) ctx.fillRect(x - 4 + k, top - 8 - k, 9 - 2 * k, 1);
+      ctx.fillStyle = roofHi; ctx.fillRect(x - 4, top - 8, 3, 1);
+      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x, top - 14, 1, 2);
+    } else if (kind === 3) { // Taubenschlag auf Stange, eine Taube kommt und geht
+      ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x, top - 4, 1, 5);
+      ctx.fillStyle = '#d0b090'; ctx.fillRect(x - 3, top - 8, 7, 4);
+      ctx.fillStyle = '#3a2a2a'; ctx.fillRect(x - 1, top - 7, 2, 2);
+      ctx.fillStyle = roof; ctx.fillRect(x - 4, top - 10, 9, 2);
+      ctx.fillStyle = roofHi; ctx.fillRect(x - 4, top - 10, 9, 1);
+      if (Math.sin(t * 0.3 + h) > -0.2) { ctx.fillStyle = '#e8e0f0'; ctx.fillRect(x + 3, top - 12, 2, 2); ctx.fillStyle = '#ff9a6a'; ctx.fillRect(x + 5, top - 11, 1, 1); }
+    } else if (kind === 4) { // zwei unterschiedlich hohe Schornsteine
+      for (const [dx, hh] of [[-3, 9], [2, 6]] as [number, number][]) {
+        ctx.fillStyle = '#5a3a3e'; ctx.fillRect(x + dx, top - hh + 2, 3, hh);
+        ctx.fillStyle = '#8a5a5e'; ctx.fillRect(x + dx - 1, top - hh + 1, 5, 2);
+      }
+      if (!dark) for (let k = 0; k < 2; k++) {
+        const ph = (t * 0.4 + k / 2 + (h % 5) * 0.2) % 1;
+        ctx.fillStyle = `rgba(210,200,230,${0.4 * (1 - ph)})`;
+        ctx.fillRect(Math.round(x - 2 + Math.sin(ph * 5 + k) * 2), Math.round(top - 9 - ph * 12), 2, 2);
+      }
+    }
+  }
+
+  /**
    * Runde 10: Die Ausbaustufe sieht man am Haus. 1 Schornstein, 2 Vordach über der Tür, 3 Garten mit Zaun,
    * 4 Fahne (und Balkon ab 1 Stockwerk), 5 goldene Dachspitze mit Lichterkette. Pixel-Kleinkram über dem Haus-Sprite.
    */
   private drawTier(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
     const tier = p.tier ?? 0, x = p.x, t = this.g.time;
     if (tier <= 0) return;
-    const fl = p.floors ?? 0, top = -this.houseTop(p.kind, fl), h = hashN((p.n ?? 0) + 99);
+    const fl = p.floors ?? 0, top0 = -this.houseTop(p.kind, fl), h = hashN((p.n ?? 0) + 99);
+    // Runde 20: Fahne und Goldspitze sitzen auf dem Dachaufbau (falls es einen gibt)
+    const top = top0 - this.roofExtraH(p);
     const look = HOUSE_LOOK[p.kind.slice(-1)] ?? HOUSE_LOOK.a;
-    const side = (h & 1) ? 1 : -1, half = Math.floor(look.w / 2) - 1, eave = top + 16;
+    const side = (h & 1) ? 1 : -1, half = Math.floor(look.w / 2) - 1, eave = top0 + 16;
     const cx = x + side * Math.min(7, half - 3), cy = eave - 5;
     // Runde 14 (Leistung): die festen Teile (Schornstein, Vordach, Garten, Fahnenmast, Balkon) als fertiges Bild,
     // nur Rauch, Fahne und Lichter werden jedes Bild gezeichnet. Sie überlappen die festen Teile nicht.
     if (Number.isInteger(x)) {
       const W = 64, H = -top + 16;
-      stamp(ctx, `tier|${p.kind}|${tier}|${fl}|${side}`, x - W / 2, top - 14, W, H, c => { c.translate(W / 2, -(top - 14)); this.tierStatic(c, 0, tier, fl, top, side, half, eave); });
+      stamp(ctx, `tier|${p.kind}|${tier}|${fl}|${side}|${top - top0}`, x - W / 2, top - 14, W, H, c => { c.translate(W / 2, -(top - 14)); this.tierStatic(c, 0, tier, fl, top, side, half, eave); });
     } else this.tierStatic(ctx, x, tier, fl, top, side, half, eave);
     // 1: Schornstein raucht, wenn jemand zuhause ist (oder tagsüber)
     if (!dark || this.life.litHome(x)) {
@@ -1750,6 +1808,43 @@ export class Village {
         for (let k = 0; k < 7; k += 2) ctx.fillRect(bx + k, by - 3, 1, 3);
       }
     }
+  }
+
+  /** Runde 20: kleiner Hausgarten in der Lücke zwischen zwei Häusern (Zaun, Beet, Busch, mal Vogelbad oder Apfelbaum). */
+  private drawHomeGarden(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const x = Math.round(p.x), t = this.g.time, h = hashN(Math.round(p.x) * 3 + 17);
+    const winter = this.g.surface?.biome?.id === 'winter';
+    // Beet mit Blumen in zwei Reihen
+    ctx.fillStyle = '#3a2620'; ctx.fillRect(x - 11, -2, 22, 2);
+    const cols = [['#ff8ad8', '#ffd36a', '#ffffff'], ['#ff6a6a', '#ffb347', '#ffd36a'], ['#8ab4ff', '#c08aff', '#ffffff']][h % 3];
+    for (let k = -10; k <= 10; k += 3) {
+      const sway = Math.sin(t * 1.3 + k + x) > 0.6 ? 1 : 0;
+      ctx.fillStyle = '#3e7a3a'; ctx.fillRect(x + k, -4, 1, 2);
+      ctx.fillStyle = winter ? '#e8f0ff' : cols[(k + 10 + (h >> 3)) % 3];
+      ctx.fillRect(x + k + sway, -5, 1, 1);
+    }
+    // Busch oder kleiner Baum hinten
+    const bx = x + ((h & 4) ? 6 : -6);
+    if (h % 5 === 0) { // Apfelbäumchen
+      ctx.fillStyle = '#5a3a2a'; ctx.fillRect(bx, -10, 1, 8);
+      ctx.fillStyle = winter ? '#c8d8e8' : '#3e7a3a'; ctx.fillRect(bx - 4, -16, 9, 6); ctx.fillRect(bx - 3, -17, 7, 1);
+      ctx.fillStyle = winter ? '#e8f0ff' : '#5a9a4a'; ctx.fillRect(bx - 3, -16, 4, 2);
+      if (!winter) { ctx.fillStyle = '#ff5a5a'; ctx.fillRect(bx - 2, -13, 1, 1); ctx.fillRect(bx + 2, -15, 1, 1); ctx.fillRect(bx + 1, -12, 1, 1); }
+    } else {
+      ctx.fillStyle = winter ? '#c8d8e8' : '#2e5a3e'; ctx.fillRect(bx - 4, -7, 8, 5); ctx.fillRect(bx - 3, -8, 6, 1);
+      ctx.fillStyle = winter ? '#e8f0ff' : '#4a8a4a'; ctx.fillRect(bx - 3, -7, 3, 2);
+    }
+    // Vogelbad auf der anderen Seite, ab und zu badet ein Vogel
+    if (h % 3 === 1) {
+      const vx = x - ((h & 4) ? 6 : -6);
+      ctx.fillStyle = '#8a8aa0'; ctx.fillRect(vx, -6, 1, 4); ctx.fillRect(vx - 2, -7, 5, 1);
+      ctx.fillStyle = '#6ab8ff'; ctx.fillRect(vx - 1, -8, 3, 1);
+      if (Math.sin(t * 0.4 + h) > 0.3) { ctx.fillStyle = '#7a5a4a'; ctx.fillRect(vx + 1, -10, 2, 2); ctx.fillStyle = '#ffb347'; ctx.fillRect(vx + 3, -9, 1, 1); }
+    }
+    // niedriger Lattenzaun vorne
+    ctx.fillStyle = '#b89a7a';
+    for (let k = -12; k <= 12; k += 3) ctx.fillRect(x + k, -3, 1, 3);
+    ctx.fillStyle = '#8a6a4a'; ctx.fillRect(x - 12, -2, 25, 1);
   }
 
   private drawGarden(ctx: CanvasRenderingContext2D, x: number) {
