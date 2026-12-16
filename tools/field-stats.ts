@@ -19,12 +19,13 @@ const ONLY = process.argv[3]; const cfgs0 = [
 ];
 const cfgs = ONLY ? cfgs0.slice(0, Number(ONLY)) : cfgs0;
 for (const c of cfgs) {
-  let nblk = 0, lootSum = 0, tot = 0, plain = 0, ore = 0, val = 0, sp = 0, solid = 0, cave = 0, cells = 0, rich = 0, poor = 0, blocks = 0;
+  let fcells = 0, fn = 0, fopen = 0, nblk = 0, lootSum = 0, tot = 0, plain = 0, ore = 0, val = 0, sp = 0, solid = 0, cave = 0, cells = 0, rich = 0, poor = 0, blocks = 0;
   for (let n = 0; n < N; n++) {
     const f = new Field(c.cols + pad(c.cols), c.rows, 3, c.depth0, {
       ...CH,
       veins: 1.6, oreTiers: c.tiers, zoneShare: c.zone, blocks: 1, structure: { rock: c.rock, caves: c.caves, trees: 1 },
     }, undefined, c.span);
+    for (const fm of f.forms) { fn++; fcells += fm.cells.length; if (fm.open) fopen++; }
     for (let i = 0; i < f.cols * f.rows; i++) {
       cells++;
       if (f.solid[i]) { solid++; continue; }
@@ -38,5 +39,5 @@ for (const c of cfgs) {
     }
   }
   const p = (x: number) => (100 * x / cells).toFixed(2).padStart(6) + ' %';
-  console.log(`${c.name.padEnd(18)} Blöcke/Feld ${(nblk / N).toFixed(1)}  Loot/Feld ${(lootSum / N).toFixed(1)}  Loot/Zelle ${(tot / cells).toFixed(3)}  normal ${p(plain)}  Erz ${p(ore)}  Wert/Zelle ${(val / cells).toFixed(3)}  reich ${p(rich)} arm ${p(poor)}  Sonder ${p(sp)} (Arten ${p(blocks)})  Fels ${p(solid)}  Höhle ${p(cave)}`);
+  console.log(`${c.name.padEnd(18)} Blöcke/Feld ${(nblk / N).toFixed(1)}  Loot/Feld ${(lootSum / N).toFixed(1)}  Loot/Zelle ${(tot / cells).toFixed(3)}  normal ${p(plain)}  Erz ${p(ore)}  Wert/Zelle ${(val / cells).toFixed(3)}  reich ${p(rich)} arm ${p(poor)}  Sonder ${p(sp)} (Arten ${p(blocks)})  Fels ${p(solid)}  Höhle ${p(cave)}  Formen/Feld ${(fn / N).toFixed(1)} (Ø ${(fcells / Math.max(1, fn)).toFixed(1)} Blöcke, ${(100 * fcells / Math.max(1, ore)).toFixed(0)} % vom Erz, frei ${(100 * fopen / Math.max(1, fn)).toFixed(0)} %)`);
 }

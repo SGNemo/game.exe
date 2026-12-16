@@ -5,6 +5,7 @@ import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } f
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
 import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
+import { findGroups, formIsFree, pickShape, FORM_MIN } from './oreforms';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -170,6 +171,15 @@ export class Field {
   density: Density[] = [];
   vein: ('' | VeinOre | ZoneOre)[] = [];
   link: number[] = [];
+  /**
+   * Runde 19 (Wunsch der Person): große Erz-Formen. Je Zelle die Nummer ihrer Form in `forms` (-1 = keine).
+   * Wird aus dem Erz-Bild abgeleitet (nicht gespeichert): gleiche Erz-Blöcke ab FORM_MIN, die zusammenhängen.
+   * Eine Form muss erst freigegraben werden (`open`), dann teilt sie sich die Härte und zersplittert am Stück.
+   */
+  form: Int32Array = new Int32Array(0);
+  forms: { cells: number[]; open: boolean }[] = [];
+  /** Erz-Bild hat sich geändert: Formen beim nächsten Zugriff neu bestimmen */
+  formDirty = true;
   flash: number[] = [];
   exposed: boolean[] = [];
   /** Unabbaubarer Fels: zählt als geschlossen, kann nie abgebaut werden. */
@@ -247,6 +257,7 @@ export class Field {
     }
     if (!save) for (const i of this.caveCells) this.hp[i] = -1;
     this.caveCells = [];
+    this.buildForms();
     this.countAlive();
     this.refreshExposed();
     if (!save) this.appear = 0;
@@ -311,7 +322,7 @@ export class Field {
   paintLucky(start: number, size: number, ore: VeinOre | ZoneOre): number {
     return this.growNest(start, size, i => this.isAlive(i) && !this.solid[i] && !this.special[i] && this.link[i] < 0, i => {
       const fr = this.hp[i] / this.maxHp[i];
-      this.vein[i] = ore; this.density[i] = 2; this.flash[i] = 1;
+      this.vein[i] = ore; this.density[i] = 2; this.flash[i] = 1; this.formDirty = true;
       this.maxHp[i] = this.calcMax(i);
       this.hp[i] = Math.max(0.01, this.maxHp[i] * fr);
     });
@@ -320,7 +331,72 @@ export class Field {
   /** Art eines zähen/gesperrten Blocks ('' = keiner). */
   kindOf(i: number): BlockKind | '' { const sp = this.special[this.anchor(i)]; return isBlockKind(sp) ? sp : ''; }
   /** Gesperrt: braucht ein Werkzeug oder einen Schlüssel, der fehlt. */
-  isLocked(i: number): boolean { if (this.pocketLock[i]) return true; const k = this.kindOf(i); return !!k && !!BLOCK_KINDS[k].need && !this.openKinds.has(k); }
+  isLocked(i: number): boolean { return this.kindLocked(i) || this.formClosed(i); }
+  /** gesperrt wegen Block-Art oder ungesicherter Tasche (ohne Erz-Formen, die nur noch nicht freigegraben sind) */
+  kindLocked(i: number): boolean { if (this.pocketLock[i]) return true; const k = this.kindOf(i); return !!k && !!BLOCK_KINDS[k].need && !this.openKinds.has(k); }
+
+  // ---------------- Runde 19: Erz-Formen ----------------
+  /** Schlüssel einer Zelle für Formen: gleiches Erz, lebendig, kein Sonderblock/Giga/Fels */
+  private formKey(i: number): string {
+    const v = this.vein[i];
+    return v && this.hp[i] > 0 && !this.solid[i] && !this.special[i] && this.link[i] < 0 ? v : '';
+  }
+  /** Formen neu bestimmen (nach Erzeugen, Laden, Wachsen oder wenn sich das Erz-Bild geändert hat). Freie bleiben frei. */
+  buildForms() {
+    const n = this.cols * this.rows;
+    const was = this.forms, wasForm = this.form;
+    this.form = new Int32Array(n).fill(-1);
+    this.forms = [];
+    this.formDirty = false;
+    if (this.hp.length !== n) return;
+    for (const cells of findGroups(this.cols, this.rows, i => this.formKey(i), FORM_MIN)) {
+      const id = this.forms.length;
+      // schon vorher frei (gleiche Zellen gehörten zu einer freien Form)? Dann bleibt sie frei
+      const old = wasForm.length === n ? wasForm[cells[0]] : -1;
+      const keepOpen = old >= 0 && was[old]?.open === true;
+      this.forms.push({ cells, open: keepOpen });
+      for (const c of cells) this.form[c] = id;
+    }
+    for (let id = 0; id < this.forms.length; id++) if (!this.forms[id].open) this.forms[id].open = this.formFree(id);
+  }
+  /** Form der Zelle (-1 = keine) */
+  formOf(i: number): number {
+    if (this.formDirty) this.buildForms();
+    return i >= 0 && i < this.form.length ? this.form[i] : -1;
+  }
+  /** Zelle gehört zu einer Form, die noch nicht freigegraben ist */
+  formClosed(i: number): boolean {
+    const id = this.formOf(i);
+    return id >= 0 && !this.forms[id].open;
+  }
+  /** Ist genug vom Rand der Form weg? Fels, Gesperrtes und andere Formen stehen nicht im Weg. */
+  private formFree(id: number): boolean {
+    return formIsFree(this.forms[id].cells, this.cols, this.rows, j => this.isOpen(j) || this.solid[j] || this.kindLocked(j) || (this.form[j] >= 0 && this.form[j] !== id) || !this.counts(j));
+  }
+  /** Formen, die gerade frei geworden sind (das Spiel zeigt sie an und leert die Liste) */
+  formsFreed: number[] = [];
+  private checkForms(cells: number[]) {
+    if (this.formDirty) return;
+    for (const c of cells) for (const j of this.neighbors(c)) {
+      const id = this.form[j];
+      if (id >= 0 && !this.forms[id].open && this.formFree(id)) { this.forms[id].open = true; this.formsFreed.push(id); }
+    }
+    // Sicherheitsnetz: steht nur noch Erz in geschlossenen Formen, sind alle frei (sonst hinge die Ebene)
+    if (this.alive > 0) {
+      let closed = 0;
+      for (const fm of this.forms) if (!fm.open) for (const c of fm.cells) if (this.hp[c] > 0 && this.counts(c)) closed++;
+      if (closed && closed >= this.alive) for (let id = 0; id < this.forms.length; id++) if (!this.forms[id].open) { this.forms[id].open = true; this.formsFreed.push(id); }
+    }
+  }
+  /** Form löst sich auf (sie zersplittert): gibt ihre lebenden Zellen zurück, die danach einzeln brechen */
+  dissolveForm(id: number): number[] {
+    const fm = this.forms[id];
+    if (!fm) return [];
+    for (const c of fm.cells) this.form[c] = -1;
+    const cells = fm.cells.filter(c => this.hp[c] > 0);
+    fm.cells = []; fm.open = true;
+    return cells;
+  }
   /** Zellen ungesicherter Wasser-/Gastaschen (gesperrt) */
   pocketLock: Uint8Array = new Uint8Array(0);
   /** Taschen-Sperre neu berechnen (nach Laden/Sichern). */
@@ -396,7 +472,14 @@ export class Field {
       const put = (i: number, dd: number = d) => { if (i >= 0 && ok(i) && !this.special[i]) { this.density[i] = clampN(dd, 0, 2) as Density; this.vein[i] = ore; } };
       const g = this.geo;
       const shape = Math.random();
-      if (shape < 0.18) {
+      if (shape >= 0.08 && shape < 0.25) {
+        // Runde 19 (Wunsch der Person): bewusst gesetzte Form aus der Bibliothek (1x2, L, 2x2, Plus … selten Herz, Krone, Pilz)
+        const sh = pickShape(Math.random);
+        const w = Math.max(...sh.cells.map(c => c[0])), h = Math.max(...sh.cells.map(c => c[1]));
+        const ox = x - (w >> 1), oy = y - (h >> 1);
+        // große Formen sind außen etwas ärmer (Erz je Feld bleibt wie vorher)
+        sh.cells.forEach(([cx, cy], k) => put(this.at(ox + cx, oy + cy), k >= 4 && (k & 1) ? d - 1 : d));
+      } else if (shape < 0.18) {
         // Runde 11c: Einzelfund, nur ein oder zwei Erz-Blöcke mitten im Gestein
         put(this.at(x, y), d + (d < 2 ? 1 : 0));
         if (Math.random() < 0.35) put(this.at(x + (Math.random() < 0.5 ? -1 : 1), y), d);
@@ -507,7 +590,7 @@ export class Field {
   isChasm(i: number) { const s = this.sideOf(i); return s === -2 || s === 2; }
   /** Zählt Block i für „Ebene geschafft“? Seitenstollen erst, wenn ihre Brücke gebaut wird. */
   counts(i: number): boolean {
-    if (this.isLocked(i)) return false;
+    if (this.kindLocked(i)) return false;
     if (this.build[i] === REGROWN) return false;
     const s = this.sideOf(i);
     if (s === 0) return true;
@@ -971,6 +1054,16 @@ export class Field {
   /** Schaden auf einen Block (bei Giga auf alle 4 Zellen gemeinsam). Gibt true zurück, wenn er zerbricht. */
   damage(i: number, dmg: number): boolean {
     if (this.solid[i] || this.isLocked(i)) return false;
+    const fid = this.formOf(i);
+    if (fid >= 0) {
+      // Runde 19: Erz-Form teilt sich die Härte (Summe aller Blöcke); jeder Block zeigt denselben Rest (Risse wachsen gemeinsam)
+      const fm = this.forms[fid];
+      let hp = 0, max = 0;
+      for (const c of fm.cells) { hp += Math.max(0, this.hp[c]); max += this.maxHp[c]; }
+      const left = hp - dmg, fr = Math.max(0, left / max);
+      for (const c of fm.cells) { this.hp[c] = Math.max(1e-9, this.maxHp[c] * fr); this.flash[c] = 1; }
+      return left <= 0;
+    }
     const cells = this.cellsOf(i);
     const hp = this.hp[cells[0]] - dmg;
     for (const c of cells) { this.hp[c] = hp; this.flash[c] = 1; }
@@ -986,6 +1079,9 @@ export class Field {
       this.exposed[c] = false;
     }
     for (const c of this.cellsOf(i)) for (const j of this.neighbors(c)) this.exposed[j] = this.calcExposed(j);
+    // eine Zelle einer Form brach einzeln weg (Ereignis, Sprengung): Formen neu bestimmen
+    if (!this.formDirty && this.form[i] >= 0) this.formDirty = true;
+    else this.checkForms(this.cellsOf(i));
   }
 
   /**
@@ -997,6 +1093,7 @@ export class Field {
     this.hp[i] = hp; this.maxHp[i] = hp;
     this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
     this.alive++;
+    this.formDirty = true;
     this.exposed[i] = this.calcExposed(i);
     for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
     return true;
@@ -1087,6 +1184,7 @@ export class Field {
     if (this.wing.pockets?.length && !reachOk(this, new Set(this.wing.pockets.filter(p => !p.secured).flatMap(p => p.cells))))
       this.wing.pockets = this.wing.pockets.filter(p => p.secured);
     this.syncPockets();
+    this.buildForms();
     this.countAlive();
     this.refreshExposed();
   }

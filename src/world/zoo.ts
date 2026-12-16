@@ -96,7 +96,7 @@ export class Zoo {
     for (let tries = 0; want > 0 && tries < 200; tries++) {
       const y = Math.floor(2 + (f.rows - 2) * (0.35 + 0.65 * rnd()));
       const i = f.at(Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
-      if (i < 0 || !f.isMinable(i) || f.special[i] || f.link[i] >= 0) continue;
+      if (i < 0 || !f.isMinable(i) || f.special[i] || f.link[i] >= 0 || f.formOf(i) >= 0) continue;
       f.special[i] = SPECIAL_OF[rollRescue(f.depth(i))];
       want--;
     }
@@ -386,7 +386,7 @@ export class Zoo {
       const i = cand[Math.floor(rnd() * cand.length)];
       [tx, ty] = f.center(i);
       act = () => {
-        if (rnd() < 0.35 && f === g.field && f.isMinable(i) && !f.special[i]) {
+        if (rnd() < 0.35 && f === g.field && f.isMinable(i) && !f.special[i] && f.formOf(i) < 0) {
           f.special[i] = 'treasure';
           g.dirty();
           g.ring(tx, ty, '#e0b060', 20);
