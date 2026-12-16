@@ -544,6 +544,7 @@ export class Scenery {
       ctx.restore();
     }
     this.renderHaze(ctx, v);
+    this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
     this.renderDeco(ctx, v);
   }

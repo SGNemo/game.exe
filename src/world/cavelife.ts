@@ -13,6 +13,7 @@ import { h3 } from './ambience';
 import { drawSprite, hasAnim } from '../assets';
 import { glow, glowPx } from './glow';
 import { FX } from './fx';
+import { deepStyleOf } from './deepdetail';
 
 /** Große Lager-Plätze (Sheet cozy_big, 32×32) und ihr Licht-Radius. */
 export const CAMP_KINDS: { id: string; light: number; w: number; col?: string }[] = [
@@ -99,6 +100,7 @@ export class CaveLife {
         }
         if (!detail) continue;
         const b = g.scenery.caveCell(x, y);
+        if (deepStyleOf(b.id)) continue; // Runde 15: tiefe Höhlen haben eigene Kanten (deepdetail.ts)
         const moss = shadeRgb(b.tint, 1.7), mossDark = shadeRgb(b.tint, 1.05);
         // Decke
         if (y > 0 && rock(x, y - 1)) {
