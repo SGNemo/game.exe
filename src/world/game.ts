@@ -61,6 +61,7 @@ import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
+import { DigPlans, type DigPlan } from './digplans';
 import { Builder } from './build';
 import { EXP_START_WOOD } from '../data/build';
 import { Expedition } from './expedition';
@@ -158,6 +159,7 @@ export interface Krumel {
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
+  plan?: DigPlan; // Runde 17: Grab-Vorhaben (Tunnel, Schacht, Treppe, Höhle)
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
   /** Portal-Sprung (Runde 13): Wegpunkt, an dem gesprungen wird, zu welchem Weg das gehört, Restzeit, schon gewechselt */
@@ -342,6 +344,7 @@ export class Game {
   curios: Curios = new Curios(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
+  digPlans = new DigPlans(this);
   /** Expedition: Seitenstollen hinter Schluchten, Hängebrücken, Schatz-Scanner, Förderkorb */
   expedition: Expedition = new Expedition(this);
   /** Block-Arten: zähe und gesperrte Blöcke, Werkzeug-Fieber, Glücksader (world/blocks.ts) */
@@ -904,6 +907,7 @@ export class Game {
     if (this.retargetBudget <= 0) return; // nächstes Bild weiter versuchen
     this.retargetBudget--;
     if (k.kind === 'geist') { this.ghostTarget(k); return; }
+    this.digPlans.check(k);
     const W = f.cols, H = f.rows + 1, N = W * H;
     if (this.bfsPrev.length < N) { this.bfsPrev = new Int32Array(N); this.bfsDist = new Int32Array(N); this.bfsQueue = new Int32Array(N); this.bfsSup = new Int32Array(N); }
     const prev = this.bfsPrev, dist = this.bfsDist, q = this.bfsQueue, sup = this.bfsSup;
@@ -984,13 +988,14 @@ export class Game {
         if (k.trait === 'traeumer') sc += rnd() * 10;
         else if (k.trait === 'mutig') sc -= (ny - 1) * 0.4;
         else if (k.trait === 'gierig') sc += f.vein[f.anchor(i)] || f.special[f.anchor(i)] ? -4 : 0;
-        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i, ssx, ssy);
+        sc += this.build.scoreBias(k, i) + this.expedition.scoreBias(i) + this.focusScore(k, i, ssx, ssy) + this.digPlans.bias(k, i);
         if (sc < bestScore) { bestScore = sc; best = i; bestStand = e; bsx = ssx; bsy = ssy; }
       }
     }
     if (best < 0) { this.stuck(k); return; }
     k.stuckN = 0;
     k.target = best;
+    this.digPlans.chosen(k, best, bsx, bsy, rnd);
     if (best < this.claims.length && this.claims[best] < 255) this.claims[best]++;
     const bsi = best * 4 + sideOf(bsx, bsy);
     if (bsi < this.sideClaims.length && this.sideClaims[bsi] < 255) this.sideClaims[bsi]++;
@@ -3796,6 +3801,7 @@ export class Game {
     }
     seams.draw(ctx, f.cols, f.rows, f.left, BLOCK);
     this.build.render(ctx);
+    this.digPlans.render(ctx);
     this.expedition.render(ctx);
     // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)
     const dg = ctx.createLinearGradient(0, 0, 0, f.height);
