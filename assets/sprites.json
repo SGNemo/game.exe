@@ -151568,6 +151568,46 @@
           "fps": 0
         }
       }
+    },
+    "portal": {
+      "file": "sprites/portal.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 17,
+      "animations": {
+        "ring": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 6
+        },
+        "gate": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 6
+        },
+        "off": {
+          "frames": [
+            16
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {

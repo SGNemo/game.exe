@@ -75,6 +75,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board']),
   neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Reiter Bauen', ['#expmap', 'tab:bau']),
+  neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste, Reiter Bauen', ['up:portal', 'tab:bau']),
   neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel']),
   neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg']),
   neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra']),

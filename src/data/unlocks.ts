@@ -8,6 +8,7 @@ import { chalLocksGroup, chalNoAuto } from './challenges';
 import { echoShare } from './endgame'; // nicht aus progress: Kreis-Import (progress braucht PACKS_DEPTH beim Laden)
 import { AUTO_SWITCH, autoTaktMult } from './autoshop';
 import { cosmosOpen } from './cosmos';
+import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 
 // ---------------- Freischaltungen ----------------
 export interface UnlockDef {
@@ -76,6 +77,9 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= 32 || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen und Zahnräder warten.',
     when: s => depth(s) >= 36 || kern(s) },
+  // Runde 13 (Wunsch der Person): Portale erst, wenn das Feld wirklich groß ist (auch nach einem Kernbruch erst dann)
+  { id: 'portal', name: 'Krümel-Portale', text: 'Das Feld ist riesig! Portale sparen den Krümeln lange Wege.',
+    when: s => plannedCells(s) >= PORTAL_MIN_CELLS || lv(s, 'portal') > 0 },
   // Runde 7 "Glück & Sammeln": erst Rubbellose, deutlich später Doppelt oder nichts
   { id: 'rubbel', name: 'Rubbellose', text: 'Rubbellose! 3 gleiche Bilder gewinnen. Lose gibt es bei Level-Ups und am Automaten.',
     when: s => depth(s) >= 38 || (s.gamble?.scratched || 0) > 0 || kern(s) },
