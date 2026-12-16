@@ -56,7 +56,12 @@ export function caveMix(wx: number, d: number, wing = false): number {
 }
 
 /** Das Nötige eines Feldes für die Karte (Field passt dazu). */
-export interface MixField { cols: number; rows: number; depth0: number; span: number; side(x: number, y: number): number }
+export interface MixField {
+  cols: number; rows: number; depth0: number; span: number; side(x: number, y: number): number;
+  /** Runde 17: Höhlen-Art (Id) eines Areals hinter der Schlucht ('' = keins) */
+  arealCave?(x: number, y: number): string;
+  wing?: { ar?: [string, string] };
+}
 
 /** Fertige Karte eines Feldes: je 4×4-Teil die Höhlen-Art. Wird je Feld nur einmal gerechnet. */
 export class CaveMap {
@@ -66,7 +71,7 @@ export class CaveMap {
 
   /** Karte passend zum Feld halten (neu rechnen, wenn Feld wächst oder eine neue Ebene kommt). */
   sync(f: MixField): this {
-    const key = `${f.cols}|${f.rows}|${f.depth0}|${f.span}`;
+    const key = `${f.cols}|${f.rows}|${f.depth0}|${f.span}|${f.wing?.ar?.join(',') ?? ''}`;
     if (key === this.key) return this;
     this.key = key;
     this.w = f.cols * SUB; this.h = f.rows * SUB;
@@ -75,8 +80,10 @@ export class CaveMap {
     for (let sy = 0; sy < this.h; sy++) {
       const d = f.depth0 + ((sy + 0.5) / SUB) * mPerRow;
       for (let sx = 0; sx < this.w; sx++) {
-        const x = Math.floor(sx / SUB);
-        this.data[sy * this.w + sx] = caveMix((sx + 0.5) / SUB - f.cols / 2, d, f.side(x, Math.floor(sy / SUB)) !== 0);
+        const x = Math.floor(sx / SUB), y = Math.floor(sy / SUB);
+        const ac = f.arealCave?.(x, y);
+        const ai = ac ? SIDE_CAVES.findIndex(c => c.id === ac) : -1;
+        this.data[sy * this.w + sx] = ai >= 0 ? CAVES.length + ai : caveMix((sx + 0.5) / SUB - f.cols / 2, d, f.side(x, y) !== 0);
       }
     }
     return this;

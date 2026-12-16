@@ -46,8 +46,8 @@ export class Portals {
   /** Sprung-Dauer in s. */
   get dur() { return Math.max(0.4, portalTime(this.lvl)); }
 
-  /** Stand-Punkt am Bogen im Schacht (Welt-Koordinaten): oben im Schacht, über dem Basislager und neben den Fackeln. */
-  get gateX() { return this.g.field.shaftX0 + 23; }
+  /** Stand-Punkt am Bogen im Schacht (Welt-Koordinaten): oben in der Mitte des Schachts (unter dem Schild), zwischen den Fackeln. */
+  get gateX() { return (this.g.field.shaftX0 + this.g.field.shaftX1) / 2; }
   get gateY() { return -36; }
   /** Bogen benutzbar? */
   get gateReady() { return this.gateUp >= 1; }

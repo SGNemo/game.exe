@@ -3,6 +3,7 @@
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
+import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
@@ -78,6 +79,8 @@ export interface WingSave {
   pockets?: Pocket[];         // Wasser-/Gastaschen (gesperrt, bis gesichert)
   /** Runde 17: Versatz der Schlucht je Reihe (links, rechts), nur nach außen in den Stollen. Fehlt = gerade (alte Stände). */
   cs?: [number[], number[]];
+  /** Runde 17: Areal-Art links/rechts (data/areale.ts). Fehlt = alter Seitenstollen (oben offen). */
+  ar?: [string, string];
 }
 /** Schlucht-Breite in Spalten (siehe data/expedition.ts CHASM_W) */
 export const CHASM = 2;
@@ -156,6 +159,8 @@ export interface SpecialChances {
   ultra?: boolean;
   /** Expedition 2 (Runde 6): Ziel im Seitenstollen, Wasser-/Gastaschen, Extra-Ultra-Punkte */
   goal?: string; pockets?: { wasser: number; gas: number }; ultraExtra?: number;
+  /** Runde 17: Areal-Arten links/rechts hinter den Schluchten (data/areale.ts), je Lauf neu */
+  areas?: [string, string];
 }
 
 export class Field {
@@ -213,7 +218,8 @@ export class Field {
         caches: (e.caches || []).filter(i => i >= 0 && i < n), scanned: (e.scanned || []).filter(i => i >= 0 && i < n),
         goal: e.goal && Array.isArray(e.goal.cells) ? { ...e.goal, cells: e.goal.cells.filter(i => i >= 0 && i < n) } : null,
         pockets: (e.pockets || []).filter(p => Array.isArray(p.cells)).map(p => ({ ...p, cells: p.cells.filter(i => i >= 0 && i < n) })),
-        cs: Array.isArray(e.cs) && Array.isArray(e.cs[0]) && Array.isArray(e.cs[1]) ? [e.cs[0].map(v => v | 0), e.cs[1].map(v => v | 0)] : undefined };
+        cs: Array.isArray(e.cs) && Array.isArray(e.cs[0]) && Array.isArray(e.cs[1]) ? [e.cs[0].map(v => v | 0), e.cs[1].map(v => v | 0)] : undefined,
+        ar: Array.isArray(e.ar) && AREAL_BY_ID[e.ar[0]] && AREAL_BY_ID[e.ar[1]] ? [e.ar[0], e.ar[1]] : undefined };
     }
     if (!save && chances) {
       this.placeSpecials(chances, () => true);
@@ -230,7 +236,7 @@ export class Field {
       }
       if (chances.structure?.rock) this.shapeEdges(() => true);
       this.placeCaches(chances.caches || 0, () => true);
-      if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells);
+      if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells, this.goalSide(chances.goal));
       if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
     }
     this.syncPockets();
@@ -519,6 +525,8 @@ export class Field {
     if (this.cols - wl - wr < 8) return;
     this.wing.wl = wl; this.wing.wr = wr; this.wing.loot = c.wingLoot || 2;
     this.wing.cs = [chasmProfile(this.rows, this.seed + 101, wl - CHASM), chasmProfile(this.rows, this.seed + 202, wr - CHASM).map(v => -v)];
+    if (c.areas && AREAL_BY_ID[c.areas[0]] && AREAL_BY_ID[c.areas[1]]) this.wing.ar = [c.areas[0], c.areas[1]];
+    if (this.wing.ar) this.arealRooms(ok);
     this.paintChasm(ok);
     // Seitenstollen: mehr und dickere Erzadern, je ein Schatz
     const inWing = (i: number) => ok(i) && (this.sideOf(i) === -1 || this.sideOf(i) === 1);
@@ -526,8 +534,94 @@ export class Field {
     for (const s of [-1, 1]) {
       const cand: number[] = [];
       for (let i = 0; i < this.solid.length; i++) if (inWing(i) && this.sideOf(i) === s && !this.solid[i] && !this.special[i] && this.link[i] < 0 && this.y(i) >= 2 && !this.caveCells.includes(i)) cand.push(i);
-      if (cand.length) this.special[cand[Math.floor(Math.random() * cand.length)]] = 'treasure';
+      const extra = this.wing.ar ? AREAL_BY_ID[this.wing.ar[s < 0 ? 0 : 1]].treasure : 0;
+      for (let n = 0; n <= extra && cand.length; n++) this.special[cand.splice(Math.floor(Math.random() * cand.length), 1)[0]] = 'treasure';
     }
+    if (this.wing.ar) { this.arealNests(ok); this.closeAreale(ok); }
+  }
+
+  // ---------------- Runde 17: Areale hinter den Schluchten ----------------
+  /** Areal-Art (data/areale.ts) der Seite s (-1/1) */
+  arealOf(s: number) { const a = this.wing.ar; return a && (s === -1 || s === 1) ? AREAL_BY_ID[a[s < 0 ? 0 : 1]] : undefined; }
+  /** Höhlen-Art (Id) für die Optik einer Zelle im Areal, sonst '' */
+  arealCave(x: number, y: number): string { const sd = this.side(x, y); return this.arealOf(sd)?.cave ?? ''; }
+  /** Seite, auf der ein Ziel landen soll: dort, wo die Areal-Art es bevorzugt (sonst zufällig) */
+  private goalSide(kind: string): -1 | 1 | undefined {
+    const l = this.arealOf(-1)?.goal === kind, r = this.arealOf(1)?.goal === kind;
+    return l && !r ? -1 : r && !l ? 1 : undefined;
+  }
+  /** offene Kammern im Areal (mit Bäumen auf dem Boden), breiter als hoch */
+  private arealRooms(ok: (i: number) => boolean) {
+    const rr = Math.random, H = this.rows;
+    for (const s of [-1, 1]) {
+      const a = this.arealOf(s)!;
+      for (let n = 0; n < a.rooms; n++) {
+        const inSide = (i: number) => i >= 0 && ok(i) && this.sideOf(i) === s && this.y(i) >= 2 && this.y(i) < H - 2 && this.link[i] < 0 && this.special[i] !== 'treasure';
+        const cand: number[] = [];
+        for (let i = 0; i < this.solid.length; i++) if (inSide(i)) cand.push(i);
+        if (!cand.length) break;
+        const size = 4 + Math.floor(rr() * 5);
+        const cells: number[] = [], front = [cand[Math.floor(rr() * cand.length)]];
+        while (front.length && cells.length < size) {
+          const i = front.splice(Math.floor(rr() * front.length), 1)[0];
+          if (cells.includes(i) || !inSide(i)) continue;
+          cells.push(i);
+          for (const j of this.neighbors(i)) if (!cells.includes(j) && (this.y(j) === this.y(i) || rr() < 0.35)) front.push(j);
+        }
+        if (cells.length < 3) continue;
+        for (const i of cells) { this.solid[i] = false; this.special[i] = ''; this.vein[i] = ''; if (!this.caveCells.includes(i)) this.caveCells.push(i); }
+        const floor = cells.filter(i => { const b = this.at(this.x(i), this.y(i) + 1), u = this.at(this.x(i), this.y(i) - 1); return b >= 0 && !cells.includes(b) && u >= 0 && cells.includes(u); });
+        for (let t = 0; t < a.trees && floor.length; t++) {
+          const i = floor.splice(Math.floor(rr() * floor.length), 1)[0];
+          this.special[i] = 'tree';
+          this.caveCells = this.caveCells.filter(c => c !== i);
+        }
+      }
+    }
+  }
+  /** Kristall- und Gold-Nester je Areal-Art */
+  private arealNests(ok: (i: number) => boolean) {
+    const rr = Math.random;
+    for (const s of [-1, 1]) {
+      const a = this.arealOf(s)!;
+      const free = (i: number) => i >= 0 && ok(i) && this.sideOf(i) === s && !this.solid[i] && !this.special[i] && this.link[i] < 0 && this.y(i) >= 2 && !this.caveCells.includes(i);
+      const grow = (n: number, paint: (i: number) => void) => {
+        for (let k = 0; k < n; k++) {
+          const cand: number[] = [];
+          for (let i = 0; i < this.solid.length; i++) if (free(i)) cand.push(i);
+          if (!cand.length) return;
+          const front = [cand[Math.floor(rr() * cand.length)]], done: number[] = [];
+          while (front.length && done.length < 3 + Math.floor(rr() * 3)) {
+            const i = front.shift()!;
+            if (done.includes(i) || !free(i)) continue;
+            done.push(i); paint(i);
+            for (const j of this.neighbors(i)) if (rr() < 0.7) front.push(j);
+          }
+        }
+      };
+      grow(a.crystals, i => { this.vein[i] = 'crystal'; this.density[i] = 2; });
+      grow(a.gold, i => { this.special[i] = 'gold'; });
+    }
+  }
+  /**
+   * Areal abschließen (Wunsch der Person): oben und unten eine Felslinie, außen immer mindestens eine Spalte
+   * Fels (die Außenwand franst in shapeEdges weiter aus). Betreten nur über die Brücke aus der Mitte.
+   */
+  private closeAreale(ok: (i: number) => boolean) {
+    for (let i = 0; i < this.solid.length; i++) {
+      if (!ok(i)) continue;
+      const sd = this.sideOf(i);
+      if (sd !== -1 && sd !== 1) continue;
+      const x = this.x(i), y = this.y(i);
+      const line = y === 0 || y === this.rows - 1;
+      const wall = sd === -1 ? x === 0 : x === this.cols - 1;
+      if (!line && !wall) continue;
+      if (this.link[i] >= 0) for (const c of this.cellsOf(i)) this.link[c] = -1;
+      this.caveCells = this.caveCells.filter(c => c !== i);
+      this.wing.caches = this.wing.caches.filter(c => c !== i);
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.build[i] = 0;
+    }
+    this.fixReach();
   }
 
   /** Schlucht-Spalten: Abgrund (zählt wie Fels), Giga-Blöcke darin werden aufgelöst. */
@@ -550,8 +644,8 @@ export class Field {
       for (let k = 0; k < count && cand.length; k++) this.wing.caches.push(cand.splice(Math.floor(Math.random() * cand.length), 1)[0]);
     };
     pick(i => this.sideOf(i) === 0, n);
-    pick(i => this.sideOf(i) === -1, wingN);
-    pick(i => this.sideOf(i) === 1, wingN);
+    pick(i => this.sideOf(i) === -1, wingN + (this.arealOf(-1)?.caches ?? 0));
+    pick(i => this.sideOf(i) === 1, wingN + (this.arealOf(1)?.caches ?? 0));
   }
 
   /** Brücke über die Schlucht in Reihe y fertig: Abgrund-Zellen werden begehbar (Brücke). */
@@ -671,8 +765,10 @@ export class Field {
       if (!ok(i)) continue;
       const x = this.x(i), y = this.y(i);
       // Runde 17: auch die Außenwand der Seitenstollen franst aus (mindestens 3 Spalten Stollen bleiben)
-      const left = wing ? (this.wing.cs ? Math.min(m.left[y], this.chasmX(0, y) - 3) : 0) : m.left[y];
-      const right = wing ? (this.wing.cs ? Math.min(m.right[y], this.cols - this.chasmX(1, y) - CHASM - 3) : 0) : m.right[y];
+      // Areale: Außenwand immer mindestens 1 Spalte, auch ganz oben (oben ist eh die Felslinie)
+      const ar = this.wing.ar ? 1 : 0, raw = (v: number) => ar ? Math.min(4, v + 1) : v;
+      const left = wing ? (this.wing.cs ? Math.min(raw(ar ? m.rawL[y] : m.left[y]), this.chasmX(0, y) - 3) : 0) : m.left[y];
+      const right = wing ? (this.wing.cs ? Math.min(raw(ar ? m.rawR[y] : m.right[y]), this.cols - this.chasmX(1, y) - CHASM - 3) : 0) : m.right[y];
       const sd = this.side(x, y);
       // der Hauptschacht in der Mitte bleibt frei, damit der Förderkorb bis ganz unten fahren kann
       const bottom = sd !== -2 && sd !== 2 && (!wing || sd === 0 || this.wing.cs) && Math.abs(x - c) > 2 && y >= this.rows - m.bottom[x];
@@ -691,24 +787,35 @@ export class Field {
   private fixReach() {
     const W = this.cols, N = W * this.rows;
     for (let round = 0; round < 12; round++) {
-      const seen = new Uint8Array(N), q: number[] = [];
       // gesperrte Blöcke zählen hier wie Fels: alles dahinter muss auch ohne Werkzeug erreichbar sein
       const wall = (i: number) => this.solid[i] || this.lockable(i);
+      // 1) von oben ohne Schlucht: Hauptfeld (und alte, oben offene Stollen)
+      const seen = new Uint8Array(N), q: number[] = [];
       for (let x = 0; x < W; x++) if (!wall(x)) { seen[x] = 1; q.push(x); }
       for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && !wall(j)) { seen[j] = 1; q.push(j); }
+      // 2) Runde 17: Areale hinter der Schlucht sind oben zu und nur über eine Brücke erreichbar: Schlucht zählt dort als Weg
+      const seen2 = seen.slice(), q2: number[] = [];
+      if (this.wing.wl) for (let i = 0; i < N; i++) if (this.isChasm(i)) { seen2[i] = 1; q2.push(i); }
+      for (let h = 0; h < q2.length; h++) for (const j of this.neighbors(q2[h])) if (!seen2[j] && !wall(j) && Math.abs(this.sideOf(j)) === 1) { seen2[j] = 1; q2.push(j); }
       let changed = false;
-      for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i]) {
+      for (let i = 0; i < N; i++) {
+        if (this.solid[i]) continue;
+        const sd = this.sideOf(i), ok = Math.abs(sd) === 1 ? seen2 : seen;
+        if (ok[i]) continue;
         // Runde 9 (Bot "billig" hing bei 46 m): ein gesperrter Block ganz in Fels zählt nach dem Werkzeug-Kauf
         // für "Ebene geschafft", war aber unerreichbar. Er braucht einen erreichbaren Nachbarn.
-        if (wall(i) && this.neighbors(i).some(j => seen[j])) continue;
+        if (wall(i) && this.neighbors(i).some(j => ok[j])) continue;
         for (const j of this.neighbors(i)) {
-          if (this.solid[j] && !this.isChasm(j)) { this.solid[j] = false; this.edge[j] = 0; changed = true; }
+          if (this.solid[j] && !this.isChasm(j) && !this.arealLine(j)) { this.solid[j] = false; this.edge[j] = 0; changed = true; }
           else if (this.lockable(j)) { this.special[j] = ''; changed = true; }
         }
       }
       if (!changed) return;
     }
   }
+
+  /** Runde 17: Felslinie oben/unten und äußerste Wand eines Areals (bleiben immer stehen) */
+  private arealLine(i: number) { const x = this.x(i), y = this.y(i); return !!this.wing.ar && (y === 0 || y === this.rows - 1 || x === 0 || x === this.cols - 1) && Math.abs(this.sideOf(i)) === 1; }
 
   /** Block-Art, die (irgendwann) gesperrt sein kann */
   private lockable(i: number) { const k = this.special[i]; return isBlockKind(k) && !!BLOCK_KINDS[k].need; }
@@ -939,7 +1046,9 @@ export class Field {
         const ox = x - addL;
         const oi = y * old.cols + ox;
         // alter Rand (Erdreich der Feldform) liegt nach dem Wachsen innen: wird neu erzeugt
-        const keep = ox >= 0 && ox < old.cols && y < old.rows && !old.edge[oi];
+        // Runde 17: die alte Fels-Unterkante eines Areals wird beim Wachsen nach unten neu erzeugt (liegt jetzt mitten drin)
+        const oldLine = !!this.wing.ar && rows > old.rows && y === old.rows - 1 && old.solid[oi] && Math.abs(this.side(x, y)) === 1;
+        const keep = ox >= 0 && ox < old.cols && y < old.rows && !old.edge[oi] && !oldLine;
         fresh.push(!keep);
         this.flash.push(keep ? 0 : 1);
         this.special.push(keep ? old.special[oi] : '');
@@ -964,6 +1073,7 @@ export class Field {
     if (chances.structure) this.carve({ ...chances.structure, caves: Math.round(chances.structure.caves * 0.5) }, i => fresh[i]);
     if (this.wing.wl) this.paintChasm(i => fresh[i]);
     else if (chances.blocks) this.fixReach();
+    if (this.wing.ar) this.closeAreale(i => fresh[i]);
     if (chances.structure?.rock) this.shapeEdges(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
@@ -1014,13 +1124,14 @@ export const EDGE_PAD = 2;
 export const EDGE_MIN_COLS = 16;
 
 /** Rand-Buchten je Reihe (links/rechts) und je Spalte (unten), rein aus der Saat: weiche Wellen, 0-3 bzw. 0-2 Zellen. */
-export function edgeMargins(cols: number, rows: number, seed: number): { left: number[]; right: number[]; bottom: number[] } {
+export function edgeMargins(cols: number, rows: number, seed: number): { left: number[]; right: number[]; bottom: number[]; rawL: number[]; rawR: number[] } {
   const prof = (n: number, s: number, base: number, amp: number, max: number) =>
     Array.from({ length: n }, (_, k) => clampN(Math.round(base + softNoise(k, s * 13.7, seed + s, 4.5) * amp), 0, max));
   const left = prof(rows, 1, 1.05, 2.6, 3), right = prof(rows, 2, 1.05, 2.6, 3), bottom = prof(cols, 3, 0.45, 2.2, 2);
   // oben bleibt der Einstieg frei: die ersten Reihen höchstens wenig eingerückt
+  const rawL = left.slice(), rawR = right.slice();
   for (let y = 0; y < rows; y++) { const cap = Math.max(0, y - 2); left[y] = Math.min(left[y], cap); right[y] = Math.min(right[y], cap); }
-  return { left, right, bottom };
+  return { left, right, bottom, rawL, rawR };
 }
 
 /** Feste Saat für das Übergangs-Rauschen: gleich für alle Ebenen, damit die Zungen an der Ebenen-Grenze weiterlaufen. */

@@ -32,25 +32,32 @@ export function reachOk(f: Field, extra: Set<number>): boolean {
   const seen = new Uint8Array(N), q: number[] = [];
   for (let x = 0; x < W; x++) if (!wall(x)) { seen[x] = 1; q.push(x); }
   for (let h = 0; h < q.length; h++) for (const j of f.neighbors(q[h])) if (!seen[j] && !wall(j)) { seen[j] = 1; q.push(j); }
+  // Runde 17: Areale hinter der Schlucht sind oben zu, man kommt über die Brücke hinein (Schlucht = Weg ins Areal)
+  if (f.wing.wl) {
+    const q2: number[] = [];
+    for (let i = 0; i < N; i++) if (f.isChasm(i)) q2.push(i);
+    for (let h = 0; h < q2.length; h++) for (const j of f.neighbors(q2[h])) if (!seen[j] && !wall(j) && Math.abs(f.sideOf(j)) === 1) { seen[j] = 1; q2.push(j); }
+  }
   for (let i = 0; i < N; i++) if (!seen[i] && !wall(i)) return false;
   return true;
 }
 
 /** Expeditions-Ziel: ein kleiner Raum (bis 4×3) im Seitenstollen. */
-export function placeGoal(f: Field, kind: string, caveCells: number[]): void {
+export function placeGoal(f: Field, kind: string, caveCells: number[], want?: -1 | 1): void {
   const w = f.wing;
   if (!w.wl || f.rows < 5) return;
   const gh = f.rows >= 9 ? 3 : 2;
   for (let tries = 0; tries < 24; tries++) {
-    const side: -1 | 1 = rr() < 0.5 ? -1 : 1;
-    const y0 = 2 + Math.floor(rr() * Math.max(1, f.rows - gh - 2));
+    // Runde 17: das Ziel landet bevorzugt im Areal, dessen Art es mag
+    const side: -1 | 1 = want && tries < 16 ? want : rr() < 0.5 ? -1 : 1;
+    const y0 = 2 + Math.floor(rr() * Math.max(1, f.rows - gh - 3)); // Runde 17: unterste Reihe ist im Areal Fels
     // Runde 17: Stollen-Breite je Reihe (schräge Schlucht, ausgefranste Außenwand): gemeinsamer Bereich der Ziel-Reihen
     let a = 0, b = f.cols;
     for (let y = y0; y < y0 + gh; y++) {
       let ra = -1, rb = -1;
       for (let x = 0; x < f.cols; x++) {
         const i = f.at(x, y);
-        if (i < 0 || f.sideOf(i) !== side || f.edge?.[i]) continue;
+        if (i < 0 || f.sideOf(i) !== side || f.edge?.[i] || x === 0 || x === f.cols - 1) continue;
         if (ra < 0) ra = x;
         rb = x + 1;
       }
