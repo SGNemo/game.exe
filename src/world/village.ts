@@ -1,5 +1,34 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { StripCache } from './stripcache';
+import { RectBatch } from './batch';
+/** Runde 14: weicher Schein eines Birnchens (Radius 4 um die Mitte 1 unter der Birne), einmal je Farbe gemalt */
+const halos = new Map<string, HTMLCanvasElement>();
+/** Runde 14: festes Bild einmal malen (Welt-Pixel = Bild-Pixel) und dann nur noch stempeln. paint malt bei (0, 0) = links oben. */
+const stamps = new Map<string, HTMLCanvasElement>();
+function stamp(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) {
+  let cv = stamps.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    paint(cv.getContext('2d')!);
+    stamps.set(key, cv);
+  }
+  ctx.drawImage(cv, x, y);
+}
+function bulbHalo(c: string): HTMLCanvasElement {
+  let cv = halos.get(c);
+  if (cv) return cv;
+  cv = document.createElement('canvas');
+  cv.width = cv.height = 64; // 8 Welt-Pixel, 8-fach fein
+  const x = cv.getContext('2d')!;
+  x.scale(8, 8);
+  const g = x.createRadialGradient(4, 4, 0, 4, 4, 4);
+  g.addColorStop(0, c + '88'); g.addColorStop(1, c + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 8, 8);
+  halos.set(c, cv);
+  return cv;
+}
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, NO_SLOT, SLOTS, wishRoll } from '../data/village';
@@ -464,7 +493,12 @@ export class Village {
 
   /** Runde 12: Pflaster-Platz und Schild mit Farbe des Gebäudes. Nur Optik. */
   private drawYard(ctx: CanvasRenderingContext2D, p: EnvProp) {
-    const half = Math.round(p.w / 2) + YARD - 2, x0 = Math.round(p.x) - half;
+    // Runde 14 (Leistung): Platz und Schild sind fest, darum einmal je Art und Breite als Bild gemalt
+    const half = Math.round(p.w / 2) + YARD - 2;
+    stamp(ctx, `yard|${p.kind}|${half}`, Math.round(p.x) - half - 1, -14, half * 2 + 2, 16, c => this.paintYard(c, p, half, 1));
+  }
+  private paintYard(ctx: CanvasRenderingContext2D, p: EnvProp, half: number, x0: number) {
+    ctx.translate(0, 14);
     ctx.fillStyle = '#4a4260'; ctx.fillRect(x0, -1, half * 2, 2);
     ctx.fillStyle = '#6e6688';
     for (let k = 1; k < half * 2 - 1; k += 3) ctx.fillRect(x0 + k, -1, 2, 1);
@@ -620,14 +654,25 @@ export class Village {
     }
     if (!(b > a)) return;
     const f = this.g.field, s0 = f.shaftX0 - 2, s1 = f.shaftX1 + 2;
-    const from = Math.max(Math.floor(a), Math.floor(x0)), to = Math.min(Math.ceil(b), Math.ceil(x1));
     // vor der Ruhmeshalle: helle Marmorplatten und ein roter Teppich
     const hall = this.find('ruhmeshalle');
     const h0 = hall ? hall.x - hall.w / 2 + 4 : 0, h1 = hall ? hall.x + hall.w / 2 - 4 : 0;
-    let x = from;
+    const hx = hall ? Math.round(hall.x + hallParts(this.g.s).off) : 0;
+    // Runde 14 (Leistung): der Weg steht still, darum einmal in Kacheln malen statt jedes Bild ~2500 Rechtecke
+    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}`,
+      (c, xa, xb) => this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb));
+  }
+  private pathCache = new StripCache(0, 4);
+  /** Malt die Wegsteine von a bis b; gezeichnet wird nur, was zwischen xa und xb liegt (die Steinfolge bleibt gleich). */
+  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number) {
+    const [h0, h1, hx] = hall ?? [0, 0, 0];
+    const to = Math.ceil(b);
+    let x = Math.floor(a);
     // Steine reihen sich aneinander: Breite 3-6 px, je Platz fest
     while (x < to) {
+      if (x > xb) break;
       if (hall && x + 6 > h0 && x < h1) {
+        if (x + 6 < xa) { x += 6; continue; }
         const m = Math.floor((x - h0) / 6) % 2;
         ctx.fillStyle = '#5a5070'; ctx.fillRect(x, 0, 6, 3);
         ctx.fillStyle = m ? '#cfc6e0' : '#b9b0cc'; ctx.fillRect(x, 0, 5, 2);
@@ -640,7 +685,7 @@ export class Village {
       // zu den Enden hin lückenhafter (Weg läuft aus)
       const edge = Math.min(x - a, b - x);
       const r = hash01(x * 1.31 + 9);
-      if (edge > 14 || r < edge / 14) {
+      if ((edge > 14 || r < edge / 14) && x + w >= xa) {
         const tone = r < 0.33 ? '#8c8198' : r < 0.66 ? '#7a6f88' : '#9a8ea4';
         const h = r > 0.5 ? 2 : 3;
         ctx.fillStyle = '#3e3448'; ctx.fillRect(x, 0, w, h + 1);                     // Fuge/Schatten
@@ -652,7 +697,6 @@ export class Village {
       x += w;
     }
     if (hall) {
-      const hx = Math.round(hall.x + hallParts(this.g.s).off);
       ctx.fillStyle = '#ffd166'; ctx.fillRect(hx - 5, 0, 10, 2);
       ctx.fillStyle = '#a8304e'; ctx.fillRect(hx - 4, 0, 8, 2);
       ctx.fillStyle = '#d04a6a'; ctx.fillRect(hx - 4, 0, 8, 1);
@@ -673,7 +717,7 @@ export class Village {
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
-    this.drawLanterns(ctx, t);
+    this.drawLanterns(ctx, t, x0, x1);
     this.life.render(ctx, x0, x1);
     for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
     for (const v of this.villagers) {
@@ -797,21 +841,24 @@ export class Village {
     return out;
   }
 
-  private drawLanterns(ctx: CanvasRenderingContext2D, t: number) {
-    const bulbs = this.lanternBulbs(t);
+  private drawLanterns(ctx: CanvasRenderingContext2D, t: number, x0 = -Infinity, x1 = Infinity) {
+    // Runde 14 (Leistung): nur Birnchen im Bild; Draht und Birnen gleicher Farbe als ein Pfad, Schein als fertiges Bild
+    const bulbs = this.lanternBulbs(t).filter(([x]) => x > x0 - 8 && x < x1 + 8);
     if (!bulbs.length) return;
     // dünner Draht, kleine Birnchen mit weichem Schein
-    ctx.fillStyle = 'rgba(30,18,40,0.8)';
-    for (const [x, y] of bulbs) ctx.fillRect(x - 3, y - 0.5, 6, 0.5);
+    const B = this.bulbBatch;
+    for (const [x, y] of bulbs) B.add('rgba(30,18,40,0.8)', x - 3, y - 0.5, 6, 0.5);
+    B.flush(ctx);
     ctx.globalCompositeOperation = 'lighter';
-    for (const [x, y, c] of bulbs) {
-      const g = ctx.createRadialGradient(x, y + 1, 0, x, y + 1, 4);
-      g.addColorStop(0, c + '88'); g.addColorStop(1, c + '00');
-      ctx.fillStyle = g; ctx.fillRect(x - 4, y - 3, 8, 8);
-      ctx.fillStyle = c; ctx.fillRect(x - 0.5, y, 1, 1.5);
-    }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true;
+    for (const [x, y, c] of bulbs) ctx.drawImage(bulbHalo(c), x - 4, y - 3, 8, 8);
+    ctx.imageSmoothingEnabled = sm;
+    for (const [x, y, c] of bulbs) B.add(c, x - 0.5, y, 1, 1.5);
+    B.flush(ctx);
     ctx.globalCompositeOperation = 'source-over';
   }
+  private bulbBatch = new RectBatch();
 
   // ---------------- Anlaufstellen ----------------
   private drawSpot(ctx: CanvasRenderingContext2D, p: EnvProp) {
@@ -1380,10 +1427,14 @@ export class Village {
     const fl = p.floors ?? 0, top = -this.houseTop(p.kind, fl), h = hashN((p.n ?? 0) + 99);
     const look = HOUSE_LOOK[p.kind.slice(-1)] ?? HOUSE_LOOK.a;
     const side = (h & 1) ? 1 : -1, half = Math.floor(look.w / 2) - 1, eave = top + 16;
-    // 1: Schornstein, raucht, wenn jemand zuhause ist (oder tagsüber)
     const cx = x + side * Math.min(7, half - 3), cy = eave - 5;
-    ctx.fillStyle = '#4a2e36'; ctx.fillRect(cx - 2, cy - 5, 4, 6);
-    ctx.fillStyle = '#7a4a52'; ctx.fillRect(cx - 3, cy - 6, 6, 2);
+    // Runde 14 (Leistung): die festen Teile (Schornstein, Vordach, Garten, Fahnenmast, Balkon) als fertiges Bild,
+    // nur Rauch, Fahne und Lichter werden jedes Bild gezeichnet. Sie überlappen die festen Teile nicht.
+    if (Number.isInteger(x)) {
+      const W = 64, H = -top + 16;
+      stamp(ctx, `tier|${p.kind}|${tier}|${fl}|${side}`, x - W / 2, top - 14, W, H, c => { c.translate(W / 2, -(top - 14)); this.tierStatic(c, 0, tier, fl, top, side, half, eave); });
+    } else this.tierStatic(ctx, x, tier, fl, top, side, half, eave);
+    // 1: Schornstein raucht, wenn jemand zuhause ist (oder tagsüber)
     if (!dark || this.life.litHome(x)) {
       for (let k = 0; k < 3; k++) {
         const ph = (t * 0.5 + k / 3 + (h % 7) * 0.13) % 1;
@@ -1391,6 +1442,28 @@ export class Village {
         ctx.fillRect(Math.round(cx - 1 + Math.sin(ph * 5 + k) * 2), Math.round(cy - 8 - ph * 12), 2, 2);
       }
     }
+    if (tier >= 4) { // Fahne auf dem Dach
+      const fx = x - side * 4, fy = top + 2;
+      const wave = Math.sin(t * 3 + x) > 0 ? 1 : 0;
+      ctx.fillStyle = ['#ff6a8a', '#6ad0ff', '#ffd36a'][h % 3];
+      ctx.fillRect(fx + 1, fy - 10 + wave, 5, 2); ctx.fillRect(fx + 1, fy - 8 + wave, 3, 1);
+    }
+    if (tier >= 5) { // goldene Spitze und bunte Lichterkette unter dem Dach
+      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x, top - 4, 1, 5); ctx.fillRect(x - 1, top - 5, 3, 2);
+      if (Math.sin(t * 2 + x) > 0.7) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 2, top - 5, 1, 1); ctx.fillRect(x + 2, top - 5, 1, 1); }
+      const cols = ['#ffd36a', '#ff8ad8', '#8af0ff'];
+      for (let k = -half - 1, i = 0; k <= half + 1; k += 3, i++) {
+        const on = ((i + Math.floor(t * 2.5)) % 4) !== 0;
+        ctx.fillStyle = on ? cols[i % 3] : '#4a3a5a';
+        ctx.fillRect(x + k, eave + 1 + (i & 1), 1, 1);
+      }
+    }
+  }
+  /** Feste Teile der Haus-Ausbaustufen (ohne Bewegung). */
+  private tierStatic(ctx: CanvasRenderingContext2D, x: number, tier: number, fl: number, top: number, side: number, half: number, eave: number) {
+    const cx = x + side * Math.min(7, half - 3), cy = eave - 5;
+    ctx.fillStyle = '#4a2e36'; ctx.fillRect(cx - 2, cy - 5, 4, 6);
+    ctx.fillStyle = '#7a4a52'; ctx.fillRect(cx - 3, cy - 6, 6, 2);
     if (tier >= 2) { // Vordach über der Tür auf zwei Pfosten
       const d = Math.min(5, half - 1);
       ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - d, -9, 1, 9); ctx.fillRect(x + d, -9, 1, 9);
@@ -1403,28 +1476,15 @@ export class Village {
       for (let k = -17; k <= 17; k += 3) ctx.fillRect(x + k, -3, 1, 3);
       ctx.fillRect(x - 17, -2, 35, 1);
     }
-    if (tier >= 4) { // Fahne auf dem Dach, Balkon am obersten Stockwerk
+    if (tier >= 4) { // Fahnenmast, Balkon am obersten Stockwerk
       const fx = x - side * 4, fy = top + 2;
       ctx.fillStyle = '#9a8aaa'; ctx.fillRect(fx, fy - 10, 1, 10);
-      const wave = Math.sin(t * 3 + x) > 0 ? 1 : 0;
-      ctx.fillStyle = ['#ff6a8a', '#6ad0ff', '#ffd36a'][h % 3];
-      ctx.fillRect(fx + 1, fy - 10 + wave, 5, 2); ctx.fillRect(fx + 1, fy - 8 + wave, 3, 1);
       if (fl >= 1) {
         const by = eave + 12, bx = side > 0 ? x - half - 5 : x + half - 1;
         ctx.fillStyle = '#3a2a3a'; ctx.fillRect(bx, by, 7, 1);
         ctx.fillStyle = '#d0b8a8';
         ctx.fillRect(bx, by - 4, 7, 1);
         for (let k = 0; k < 7; k += 2) ctx.fillRect(bx + k, by - 3, 1, 3);
-      }
-    }
-    if (tier >= 5) { // goldene Spitze und bunte Lichterkette unter dem Dach
-      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x, top - 4, 1, 5); ctx.fillRect(x - 1, top - 5, 3, 2);
-      if (Math.sin(t * 2 + x) > 0.7) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 2, top - 5, 1, 1); ctx.fillRect(x + 2, top - 5, 1, 1); }
-      const cols = ['#ffd36a', '#ff8ad8', '#8af0ff'];
-      for (let k = -half - 1, i = 0; k <= half + 1; k += 3, i++) {
-        const on = ((i + Math.floor(t * 2.5)) % 4) !== 0;
-        ctx.fillStyle = on ? cols[i % 3] : '#4a3a5a';
-        ctx.fillRect(x + k, eave + 1 + (i & 1), 1, 1);
       }
     }
   }
