@@ -500,9 +500,11 @@ export class Expedition {
       if (!fixed(x, y)) continue;
       const px = f.left + x * BLOCK, py = y * BLOCK;
       const open = (dx: number, dy: number) => inA(x + dx, y + dy) && !fixed(x + dx, y + dy);
-      ctx.fillStyle = 'rgba(8,4,14,0.55)';
+      // Runde 20: mit der Felskulisse nur noch ein Hauch dunkler (der Fels hat jetzt eigene Kanten und Motive)
+      const scape = this.g.rockscape.on;
+      ctx.fillStyle = scape ? 'rgba(8,4,14,0.18)' : 'rgba(8,4,14,0.55)';
       ctx.fillRect(px, py, BLOCK, BLOCK);
-      ctx.fillStyle = `rgba(${tint},0.45)`;
+      ctx.fillStyle = `rgba(${tint},${scape ? 0.3 : 0.45})`;
       if (open(0, 1)) ctx.fillRect(px, py + BLOCK - 2, BLOCK, 2);
       if (open(0, -1)) ctx.fillRect(px, py, BLOCK, 2);
       if (open(1, 0)) ctx.fillRect(px + BLOCK - 2, py, 2, BLOCK);

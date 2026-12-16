@@ -1,0 +1,845 @@
+/**
+ * Runde 20 „Unzerstörbaren Fels als Kulisse“ (nur Optik, Wunsch der Person): der feste Fels (Felsinseln, -bänder,
+ * Areal-Linien und -Wände) ist kein Kachel-Muster mehr, sondern gewachsener Stein mit Charakter:
+ * - eigene Textur je Gestein/Höhle: Brocken mit Fugen (Voronoi), Flechten, Kristallsplitter, Glutritzen,
+ *   abgerundete, leicht ausgebrochene Kanten mit Licht oben und Schatten unten, innen dunkler (Masse),
+ * - Mehrblock-Motive, fest per Ort (kontrollierte Randomness): schlafende Felsgesichter, Säulen, alte Mauern,
+ *   eingemeißelte Treppen, Krümel-Türen mit warmem Fenster, Fossilien, Skelette, Wurzelwerk, Kristallbänke,
+ *   Geoden, Krümel-Statuen in Nischen, Runenkreise, erkaltete Lava-Adern, Kerzen-Nischen,
+ * - lebendige Kanten (live): Moos und Pilze oben, Ranken und Glühwurm-Fäden unten, Efeu seitlich,
+ *   Schnecken, die langsam über den Fels kriechen, Spinnen am Faden; Licht nur sanft (kein Blinken).
+ * Der Fels wird je Feld einmal in eine Leinwand gemalt (`Rockscape.sync`), nur die Kanten-Details laufen je Bild.
+ * Kein rnd(), nichts in `update` → Bot und Balancing bleiben gleich. Vergleich mit altem Aussehen: `?kulisse=0`.
+ */
+import type { Game } from './game';
+import type { Field, Rock } from './field';
+import { BLOCK } from './field';
+import { glow } from './glow';
+
+// ---------------------------------------------------------------- rein: Zufall, Paletten, Motiv-Plan
+
+/** Fester Hash zweier ganzer Zahlen → 0..1. */
+export function hh2(a: number, b: number, c = 0): number {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/** Weiches Wert-Rauschen (0..1). */
+export function vnoise(x: number, y: number, s = 0): number {
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hh2(x0, y0, s), b = hh2(x0 + 1, y0, s), c = hh2(x0, y0 + 1, s), d = hh2(x0 + 1, y0 + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+/** Stil des Felsens: Gestein + Höhle zusammen. */
+export type FelsStil = 'erde' | 'lehm' | 'stein' | 'see' | 'kristall' | 'eis' | 'jade' | 'obsidian' | 'riss' | 'magma' | 'asche' | 'kern' | 'leere';
+
+/** 6 Töne je Stil: Umriss, dunkel, mittel, hell, Licht, Akzent (Flechte/Kristall/Glut). */
+export const FELS_PAL: Record<FelsStil, string[]> = {
+  erde: ['#120c10', '#2a2026', '#3a2e32', '#4b3d3e', '#66544f', '#6f8a3e'],
+  lehm: ['#140d0c', '#30221e', '#42302a', '#564036', '#735949', '#9a8a5a'],
+  stein: ['#0e0e18', '#22263a', '#2f354e', '#404864', '#5d6786', '#8aa0b8'],
+  see: ['#0a1216', '#1a2c34', '#243e48', '#32545c', '#4c767a', '#7af0d8'],
+  kristall: ['#110c1e', '#261c40', '#342758', '#46366f', '#634f92', '#c39aff'],
+  eis: ['#0c1424', '#1c2e4e', '#284066', '#385682', '#5a7aaa', '#8fd6f4'],
+  jade: ['#0a1612', '#183028', '#224238', '#2e584a', '#467a64', '#7dffc0'],
+  obsidian: ['#08060e', '#15101e', '#201a2c', '#2d243c', '#463a5c', '#b07aff'],
+  riss: ['#0a0818', '#18143a', '#221c4e', '#2e2866', '#463e8c', '#e0d0ff'],
+  magma: ['#120706', '#26110d', '#361913', '#4a2419', '#6a3422', '#ff8a3a'],
+  asche: ['#100c0e', '#241e22', '#322a2e', '#433a3c', '#5e5254', '#ff9a5a'],
+  kern: ['#14060a', '#2c0e16', '#3e1520', '#55202a', '#7a3038', '#ffb070'],
+  leere: ['#0a0614', '#18102e', '#221842', '#2e2258', '#46367e', '#d8b8ff'],
+};
+
+/** Welcher Stil für Gestein + Höhlen-Id? Rein. */
+export function felsStil(rock: Rock | string, cave: string): FelsStil {
+  switch (cave) {
+    case 'see': case 'koralle': return 'see';
+    case 'eis': return 'eis';
+    case 'jade': return 'jade';
+    case 'riss': case 'geist': case 'stern': case 'jenseits': return 'riss';
+    case 'asche': case 'schwefel': return 'asche';
+    case 'kern': case 'urfeuer': case 'herz': return 'kern';
+    case 'leere': return 'leere';
+    case 'hardstone': return 'kristall';
+  }
+  switch (rock) {
+    case 'grass': case 'dirt': return 'erde';
+    case 'loam': return 'lehm';
+    case 'stone': return 'stein';
+    case 'hardstone': return 'kristall';
+    case 'obsidian': return 'obsidian';
+    case 'magma': return 'magma';
+  }
+  return rock.startsWith('deep_') ? 'kern' : 'stein';
+}
+
+export type MotifId = 'gesicht' | 'saeule' | 'mauer' | 'treppe' | 'tuer' | 'fossil' | 'skelett' | 'wurzel' | 'kristall'
+  | 'geode' | 'statue' | 'runen' | 'lava' | 'nische' | 'muschel' | 'balken' | 'splitter' | 'spirale'
+  | 'fisch' | 'kristall2' | 'runenband' | 'glut' | 'wurzelband' | 'kiesel' | 'fenster';
+
+/** Größe in Zellen je Motiv. */
+export const MOTIF_SIZE: Record<MotifId, [number, number]> = {
+  gesicht: [3, 3], saeule: [2, 3], mauer: [3, 2], treppe: [3, 3], tuer: [2, 2], fossil: [2, 2], skelett: [3, 2],
+  wurzel: [2, 3], kristall: [2, 2], geode: [2, 2], statue: [2, 3], runen: [2, 2], lava: [3, 2], nische: [1, 2],
+  muschel: [1, 1], balken: [2, 1], splitter: [1, 1], spirale: [1, 1],
+  fisch: [2, 1], kristall2: [2, 1], runenband: [2, 1], glut: [2, 1], wurzelband: [2, 1], kiesel: [1, 1], fenster: [1, 1],
+};
+
+/** Welche Motive je Stil, mit Gewicht. Große zuerst probiert, kleine füllen schmale Bänder. */
+export const MOTIFS_BY_STIL: Record<FelsStil, [MotifId, number][]> = {
+  erde: [['gesicht', 2], ['tuer', 4], ['wurzel', 4], ['statue', 1], ['nische', 2], ['muschel', 1], ['balken', 2], ['wurzelband', 3], ['kiesel', 2], ['fenster', 2]],
+  lehm: [['gesicht', 2], ['tuer', 3], ['fossil', 4], ['skelett', 3], ['mauer', 2], ['nische', 2], ['muschel', 2], ['balken', 2], ['fisch', 3], ['kiesel', 2], ['fenster', 1]],
+  stein: [['gesicht', 3], ['saeule', 3], ['mauer', 3], ['treppe', 3], ['tuer', 2], ['statue', 2], ['fossil', 1], ['nische', 3], ['spirale', 1], ['fisch', 1], ['kiesel', 2], ['balken', 1], ['fenster', 1]],
+  see: [['gesicht', 2], ['saeule', 2], ['treppe', 2], ['fossil', 3], ['kristall', 2], ['nische', 2], ['muschel', 2], ['fisch', 3], ['kiesel', 2]],
+  kristall: [['kristall', 5], ['geode', 4], ['gesicht', 2], ['saeule', 2], ['statue', 1], ['splitter', 2], ['kristall2', 4], ['nische', 1], ['kiesel', 1]],
+  eis: [['kristall', 4], ['geode', 2], ['gesicht', 2], ['skelett', 2], ['splitter', 2], ['kristall2', 3], ['fisch', 2]],
+  jade: [['kristall', 4], ['statue', 2], ['saeule', 2], ['geode', 2], ['splitter', 2], ['kristall2', 3], ['spirale', 1]],
+  obsidian: [['runen', 4], ['saeule', 3], ['statue', 2], ['gesicht', 2], ['treppe', 2], ['splitter', 2], ['runenband', 3], ['spirale', 1], ['kristall2', 2]],
+  riss: [['runen', 4], ['kristall', 3], ['gesicht', 1], ['splitter', 2], ['runenband', 3], ['kristall2', 3], ['spirale', 1]],
+  magma: [['lava', 5], ['runen', 2], ['gesicht', 1], ['statue', 1], ['glut', 4], ['runenband', 1], ['splitter', 1], ['kiesel', 1]],
+  asche: [['lava', 3], ['skelett', 2], ['saeule', 2], ['gesicht', 1], ['glut', 3], ['fisch', 1], ['kiesel', 2]],
+  kern: [['lava', 4], ['runen', 3], ['kristall', 2], ['glut', 3], ['runenband', 2], ['kristall2', 2]],
+  leere: [['runen', 4], ['kristall', 3], ['statue', 1], ['runenband', 3], ['kristall2', 3], ['spirale', 1], ['splitter', 1]],
+};
+
+export interface Motif { id: MotifId; x: number; y: number; w: number; h: number; stil: FelsStil; v: number }
+
+/**
+ * Motive in eine Fels-Maske setzen (rein, testbar). Rastert in 6×6-Zellen-Bereiche; je Bereich höchstens ein großes
+ * und ein kleines Motiv, ein Teil der Bereiche bleibt leer (Ruhe). Jedes Motiv liegt ganz im Fels, keine Überlappung,
+ * mindestens eine Zelle Abstand. `gx0/gy0` = globale Lage der Zelle (0,0), damit ein Feld immer gleich aussieht.
+ */
+export function planMotifs(mask: Uint8Array, cols: number, rows: number, gx0: number, gy0: number, seed: number,
+  stilAt: (x: number, y: number) => FelsStil): Motif[] {
+  const used = new Uint8Array(cols * rows);
+  const out: Motif[] = [];
+  const fits = (x: number, y: number, w: number, h: number, gap: number) => {
+    if (x < 0 || y < 0 || x + w > cols || y + h > rows) return false;
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (!mask[yy * cols + xx]) return false;
+    for (let yy = y - gap; yy < y + h + gap; yy++) for (let xx = x - gap; xx < x + w + gap; xx++) {
+      if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+      if (used[yy * cols + xx]) return false;
+    }
+    return true;
+  };
+  const R = 6;
+  for (let ry = 0; ry < rows; ry += R) for (let rx = 0; rx < cols; rx += R) {
+    const grx = Math.floor((gx0 + rx) / R), gry = Math.floor((gy0 + ry) / R);
+    // Ruhe: etwa jeder vierte Bereich ohne großes Motiv
+    const calm = hh2(grx, gry, seed + 11) < 0.25;
+    for (const big of [true, false]) {
+      if (big && calm) continue;
+      if (!big && hh2(grx, gry, seed + 29) < 0.4) continue;
+      // Kandidaten im Bereich in fester, gemischter Reihenfolge
+      const cand: number[] = [];
+      for (let y = ry; y < Math.min(rows, ry + R); y++) for (let x = rx; x < Math.min(cols, rx + R); x++) if (mask[y * cols + x]) cand.push(y * cols + x);
+      if (!cand.length) break;
+      cand.sort((a, b) => hh2(gx0 + (a % cols), gy0 + Math.floor(a / cols), seed + 3) - hh2(gx0 + (b % cols), gy0 + Math.floor(b / cols), seed + 3));
+      // Stil des Bereichs = Stil der ersten Kandidaten-Zelle; Wahl gewichtet, dann alle Zellen für diese Wahl probieren
+      const i0 = cand[0], stil = stilAt(i0 % cols, Math.floor(i0 / cols));
+      const list = MOTIFS_BY_STIL[stil].filter(([id]) => (MOTIF_SIZE[id][0] * MOTIF_SIZE[id][1] > 2) === big);
+      if (!list.length) continue;
+      let tot = 0;
+      for (const [, wgt] of list) tot += wgt;
+      let r = hh2(grx, gry, seed + 7 + (big ? 0 : 50)) * tot;
+      let pick = list[0][0];
+      for (const [id, wgt] of list) { r -= wgt; if (r < 0) { pick = id; break; } }
+      // passt die Wahl nirgends, die anderen derselben Größe (größte zuerst)
+      const rest = list.map(l => l[0]).filter(id => id !== pick).sort((p1, p2) => (MOTIF_SIZE[p2][0] * MOTIF_SIZE[p2][1] - MOTIF_SIZE[p1][0] * MOTIF_SIZE[p1][1])
+        || (hh2(grx, gry, p1.length * 31 + p1.charCodeAt(1)) - hh2(grx, gry, p2.length * 31 + p2.charCodeAt(1))));
+      let placed = false;
+      for (const id of [pick, ...rest]) {
+        const [w, h] = MOTIF_SIZE[id];
+        for (const i of cand) {
+          const x = i % cols, y = (i - x) / cols;
+          if (stilAt(x, y) !== stil || !fits(x, y, w, h, big ? 1 : 0)) continue;
+          for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) used[yy * cols + xx] = 1;
+          out.push({ id, x, y, w, h, stil, v: Math.floor(hh2(gx0 + x, gy0 + y, seed + 19) * 1000) });
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Malen in die Leinwand
+
+const hex = (c: string): number => {
+  const n = parseInt(c.slice(1), 16);
+  return 0xff000000 | ((n & 0xff) << 16) | (n & 0xff00) | ((n >>> 16) & 0xff); // ABGR (Little Endian)
+};
+const PAL_ABGR: Record<string, number[]> = {};
+for (const [k, v] of Object.entries(FELS_PAL)) PAL_ABGR[k] = v.map(hex);
+const mixAbgr = (a: number, b: number, t: number): number => {
+  const r = (a & 0xff) + (((b & 0xff) - (a & 0xff)) * t), g = ((a >>> 8) & 0xff) + ((((b >>> 8) & 0xff) - ((a >>> 8) & 0xff)) * t);
+  const bl = ((a >>> 16) & 0xff) + ((((b >>> 16) & 0xff) - ((a >>> 16) & 0xff)) * t);
+  return (0xff000000 | (Math.round(bl) << 16) | (Math.round(g) << 8) | Math.round(r)) >>> 0;
+};
+
+interface Light { x: number; y: number; rgb: string; r: number; a: number; warm: boolean; ph: number }
+
+/** Pinsel für ein Motiv: zeichnet nur auf Fels-Pixel (nicht in ausgebrochene Kanten). */
+class Brush {
+  constructor(public px: Uint32Array, public alpha: Uint8Array, public W: number, public H: number, public ox: number, public oy: number, public pal: number[]) {}
+  set(x: number, y: number, c: number) {
+    const X = this.ox + x, Y = this.oy + y;
+    if (X < 0 || Y < 0 || X >= this.W || Y >= this.H) return;
+    const k = Y * this.W + X;
+    if (this.alpha[k] !== 2) return; // nur Inneres
+    this.px[k] = c;
+  }
+  rect(x: number, y: number, w: number, h: number, c: number) { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.set(xx, yy, c); }
+  /** Vertieft: dunkle Fläche, unten eine helle Kante (Licht fällt von oben in die Kerbe). */
+  carve(x: number, y: number, w: number, h: number) {
+    this.rect(x, y, w, h, this.pal[0]);
+    this.rect(x, y, w, 1, mixAbgr(this.pal[0], this.pal[1], 0.4));
+    this.rect(x, y + h, w, 1, this.pal[4]);
+  }
+  /** Erhaben: helle Fläche mit Schatten rechts/unten. */
+  raise(x: number, y: number, w: number, h: number) {
+    this.rect(x, y, w, h, this.pal[3]);
+    this.rect(x, y, w, 1, this.pal[4]);
+    this.rect(x + w, y + 1, 1, h, this.pal[0]);
+    this.rect(x + 1, y + h, w, 1, this.pal[0]);
+  }
+  line(x0: number, y0: number, x1: number, y1: number, c: number) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let s = 0; s <= n; s++) this.set(Math.round(x0 + (x1 - x0) * s / n), Math.round(y0 + (y1 - y0) * s / n), c);
+  }
+  disc(cx: number, cy: number, r: number, c: number) {
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) this.set(cx + x, cy + y, c);
+  }
+  ring(cx: number, cy: number, r: number, c: number) {
+    for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
+      const d = Math.sqrt(x * x + y * y);
+      if (Math.abs(d - r) < 0.55) this.set(cx + x, cy + y, c);
+    }
+  }
+}
+
+const C = (s: string) => hex(s);
+const WARM_IN = C('#ffcf7a'), WARM_HI = C('#fff0b8'), WOOD = C('#6e4230'), WOOD_D = C('#4a2c1e'), WOOD_L = C('#9a6440');
+const BONE = C('#d8ccb0'), BONE_D = C('#9a8c74'), MOSS = C('#4f7a36'), MOSS_L = C('#7aa84a');
+
+/** Ein Kristall-Prisma: Spitze oben, Umriss, linke Seite hell, rechte dunkel. */
+function prism(b: Brush, bx: number, base: number, h: number, lean: number, acc: number, P: number[]) {
+  const mid = mixAbgr(acc, P[2], 0.45), lit = mixAbgr(acc, 0xffffffff, 0.25), dark = mixAbgr(acc, P[1], 0.6), out = P[0];
+  for (let y = 0; y < h; y++) {
+    const X = bx + Math.round(lean * y / 4), Y = base - y;
+    const tip = y >= h - 2;
+    const w = tip ? 1 : 3;
+    b.set(X - 1 - (tip ? 0 : 1), Y, out); b.set(X + w - (tip ? 0 : 1), Y, out);
+    if (tip) { b.set(X, Y, y === h - 1 ? lit : mid); continue; }
+    b.set(X - 1, Y, lit); b.set(X, Y, mid); b.set(X + 1, Y, dark);
+  }
+  b.set(bx + Math.round(lean * h / 4), base - h, out);
+}
+
+/** Ein Motiv malen. Gibt Lichtpunkte (lokal in Pixeln des Motivs) zurück. */
+function paintMotif(b: Brush, m: Motif, lights: Light[]) {
+  const P = b.pal, W = m.w * BLOCK, H = m.h * BLOCK, v = m.v;
+  const acc = P[5];
+  const L = (x: number, y: number, rgb: string, r: number, a: number, warm = false) => lights.push({ x: b.ox + x, y: b.oy + y, rgb, r, a, warm, ph: (v % 628) / 100 });
+  switch (m.id) {
+    case 'gesicht': {
+      // schlafendes Felsgesicht: Brauen, geschlossene Augen, Nase, kleines Lächeln, Moos-Haar
+      const cx = 24 + (v % 3) - 1;
+      b.raise(cx - 15, 13, 10, 2); b.raise(cx + 5, 13, 10, 2); // Brauen
+      for (let k = 0; k < 7; k++) { const yy = 19 + (k === 0 || k === 6 ? 0 : 1); b.set(cx - 13 + k, yy, P[0]); b.set(cx + 7 + k, yy, P[0]); }
+      b.raise(cx - 2, 18, 4, 9); // Nase
+      b.set(cx - 3, 27, P[0]); b.set(cx + 3, 27, P[0]);
+      for (let k = -5; k <= 5; k++) b.set(cx + k, 33 + (Math.abs(k) > 3 ? -1 : 0), P[0]); // Lächeln
+      b.rect(cx - 4, 34, 9, 1, P[4]);
+      // Wangen-Flechte
+      b.set(cx - 12, 26, acc); b.set(cx - 11, 27, acc); b.set(cx + 11, 26, acc); b.set(cx + 12, 27, acc);
+      if (v % 2) { for (let k = 0; k < 16; k++) b.set(cx - 8 + k, 6 + ((k * 7 + v) % 3), k % 3 ? MOSS : MOSS_L); }
+      // Zzz als Kerbe (selten)
+      if (v % 5 === 0) { b.line(cx + 16, 6, cx + 19, 6, P[0]); b.line(cx + 19, 6, cx + 16, 9, P[0]); b.line(cx + 16, 9, cx + 19, 9, P[0]); }
+      break;
+    }
+    case 'saeule': {
+      const x0 = 6, w = 20;
+      b.raise(x0 - 2, 3, w + 4, 4); // Kapitell
+      b.rect(x0 - 2, 7, w + 4, 1, P[0]);
+      for (let y = 8; y < H - 7; y++) {
+        b.rect(x0, y, w, 1, P[2]);
+        for (let k = 2; k < w; k += 5) { b.set(x0 + k, y, P[1]); b.set(x0 + k + 1, y, P[3]); }
+        b.set(x0, y, P[4]); b.set(x0 + w - 1, y, P[0]);
+      }
+      // Riss und abgebrochenes Stück
+      const ry = 16 + (v % 14);
+      b.line(x0 + 3, ry, x0 + 10, ry + 4, P[0]); b.line(x0 + 10, ry + 4, x0 + 15, ry + 2, P[0]);
+      b.raise(x0 - 3, H - 7, w + 6, 4); // Sockel
+      if (v % 3 === 0) for (let y = 10; y < H - 10; y += 3) b.set(x0 + w - 2 - (y % 6 ? 0 : 1), y, MOSS);
+      break;
+    }
+    case 'mauer': {
+      // alte Ziegelmauer, in den Fels eingewachsen, Ränder bröckeln
+      const brick = mixAbgr(P[3], C('#a07060'), 0.35), brickL = mixAbgr(P[4], C('#c09070'), 0.35);
+      for (let r = 0; r < 5; r++) {
+        const y = 4 + r * 5, off = (r & 1) * 5;
+        for (let x = 3 - off; x < W - 3; x += 10) {
+          const crumb = hh2(x + v, r, 5) < 0.2 || (r === 0 && hh2(x, v, 9) < 0.5);
+          if (crumb) continue;
+          b.rect(Math.max(3, x), y, Math.min(9, W - 3 - Math.max(3, x)), 4, brick);
+          b.rect(Math.max(3, x), y, Math.min(9, W - 3 - Math.max(3, x)), 1, brickL);
+        }
+      }
+      // kleines Bogenfenster mit Gitter
+      if (v % 2) { b.carve(W / 2 - 4, 10, 8, 10); b.rect(W / 2, 10, 1, 10, P[3]); b.rect(W / 2 - 4, 14, 8, 1, P[3]); }
+      break;
+    }
+    case 'treppe': {
+      // eingemeißelte Stufen von links unten nach rechts oben (oder gespiegelt)
+      const flip = v % 2 === 1;
+      for (let s = 0; s < 6; s++) {
+        const x = 4 + s * 7, y = H - 8 - s * 6;
+        const X = flip ? W - x - 9 : x;
+        b.carve(X, y, 9, 5);
+        b.rect(X, y + 5, 9, 1, P[4]);
+      }
+      // Geländer-Kerbe
+      b.line(flip ? W - 6 : 6, H - 16, flip ? 8 : W - 8, 4, P[1]);
+      break;
+    }
+    case 'tuer': {
+      // kleine runde Krümel-Tür mit warmem Fenster und Lämpchen (cozy)
+      const cx = 16 + (v % 3) - 1, by = 29;
+      for (let y = 8; y <= by; y++) for (let x = -8; x <= 8; x++) {
+        const top = y < 16 ? (x * x + (y - 16) * (y - 16) <= 64) : true;
+        if (!top) continue;
+        const edge = Math.abs(x) >= 7 || (y < 16 && x * x + (y - 16) * (y - 16) > 42);
+        b.set(cx + x, y, edge ? P[0] : (x % 4 === 0 ? WOOD_D : x % 4 === 1 ? WOOD_L : WOOD));
+      }
+      // Fenster rund
+      b.disc(cx, 15, 2, WARM_IN); b.set(cx - 1, 14, WARM_HI); b.rect(cx - 2, 15, 5, 1, WOOD_D);
+      b.set(cx + 4, 22, C('#e8c060')); // Knauf
+      b.rect(cx - 10, by + 1, 21, 1, P[4]); // Schwelle
+      // Lampe links
+      b.rect(cx - 12, 12, 1, 3, P[0]); b.rect(cx - 13, 15, 3, 3, WARM_IN); b.set(cx - 12, 16, WARM_HI);
+      L(cx, 15, '255,200,120', 14, 0.35, true);
+      L(cx - 12, 16, '255,200,120', 10, 0.3, true);
+      // Blumentopf rechts
+      if (v % 2) { b.rect(cx + 10, 26, 4, 3, C('#a0503a')); b.set(cx + 11, 25, MOSS_L); b.set(cx + 12, 24, C('#ff8ab0')); }
+      break;
+    }
+    case 'fossil': {
+      // Ammonit-Spirale
+      const cx = 16, cy = 16;
+      for (let a = 0; a < 18; a += 0.12) {
+        const r = 1.2 + a * 0.62;
+        if (r > 12) break;
+        b.set(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), BONE);
+        b.set(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r) + 1, BONE_D);
+      }
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) b.line(cx + Math.round(Math.cos(a) * 5), cy + Math.round(Math.sin(a) * 5), cx + Math.round(Math.cos(a) * 11), cy + Math.round(Math.sin(a) * 11), BONE_D);
+      break;
+    }
+    case 'skelett': {
+      // langer Fisch-/Echsen-Skelett-Abdruck
+      const y = 16 + (v % 5) - 2;
+      b.line(6, y, W - 12, y, BONE);
+      for (let x = 10; x < W - 14; x += 3) { b.line(x, y - 5, x + 1, y, BONE_D); b.line(x, y + 5, x + 1, y + 1, BONE_D); }
+      b.disc(W - 8, y, 4, BONE); b.set(W - 7, y - 1, P[0]); b.rect(W - 6, y + 2, 3, 1, P[0]);
+      b.line(2, y - 4, 6, y, BONE_D); b.line(2, y + 4, 6, y, BONE_D);
+      break;
+    }
+    case 'wurzel': {
+      // dicke Wurzel windet sich durch den Fels
+      let x = 10 + (v % 12);
+      for (let y = 0; y < H; y++) {
+        x += Math.round(Math.sin(y * 0.22 + v) * 0.9);
+        x = Math.max(4, Math.min(W - 6, x));
+        b.rect(x, y, 3, 1, WOOD); b.set(x, y, WOOD_L); b.set(x + 2, y, WOOD_D);
+        if (y % 9 === 4) b.line(x + 3, y, x + 8, y + 4, WOOD_D);
+        if (y % 11 === 7) b.line(x, y, x - 6, y + 3, WOOD_D);
+      }
+      break;
+    }
+    case 'kristall': {
+      // Kristallbank: ein Nest aus Prismen mit Umriss, heller Licht- und dunkler Schattenseite
+      const n = 3 + (v % 3);
+      const base = 27;
+      for (let k = 0; k < n; k++) {
+        const bx = 6 + Math.round(k * 20 / Math.max(1, n - 1)) + ((v >> k) % 3) - 1;
+        const h = 9 + ((v * (k + 3)) % 11) - (k === 0 || k === n - 1 ? 3 : 0);
+        const lean = ((v >> (k + 2)) % 3) - 1;
+        prism(b, bx, base, h, lean, acc, P);
+      }
+      // Fuß aus Gestein und kleine Splitter daneben
+      for (let x = 3; x < 29; x++) { b.set(x, base + 1, P[0]); b.set(x, base + 2, P[1]); }
+      prism(b, 3, base, 3, 0, acc, P); prism(b, 29, base, 4, 0, acc, P);
+      L(16, 20, '200,170,255', 16, 0.26);
+      break;
+    }
+    case 'geode': {
+      const cx = 16, cy = 16;
+      b.disc(cx, cy, 10, P[0]);
+      b.ring(cx, cy, 10, P[4]);
+      b.ring(cx, cy, 9, mixAbgr(P[3], acc, 0.3));
+      for (let a = 0; a < Math.PI * 2; a += 0.35) {
+        const r0 = 8, r1 = 4 + ((Math.round(a * 10) + v) % 3);
+        b.line(cx + Math.round(Math.cos(a) * r0), cy + Math.round(Math.sin(a) * r0), cx + Math.round(Math.cos(a) * r1), cy + Math.round(Math.sin(a) * r1), acc);
+      }
+      b.disc(cx, cy, 2, mixAbgr(acc, C('#ffffff'), 0.6));
+      L(cx, cy, '190,160,255', 12, 0.25);
+      break;
+    }
+    case 'statue': {
+      // kleine Krümel-Statue in einer Nische (runder Körper, Hacke geschultert)
+      const cx = 16;
+      for (let y = 5; y < H - 4; y++) for (let x = -11; x <= 11; x++) {
+        const arch = y < 16 ? x * x + (y - 16) * (y - 16) <= 121 : true;
+        if (arch) b.set(cx + x, y, y < 7 ? P[0] : P[1]);
+      }
+      b.raise(cx - 9, H - 8, 18, 3); // Sockel
+      b.disc(cx, 28, 7, P[3]); b.disc(cx - 1, 27, 5, P[4]); b.disc(cx, 29, 6, P[3]);
+      b.set(cx - 3, 27, P[0]); b.set(cx + 2, 27, P[0]); // Augen
+      b.rect(cx - 1, 31, 3, 1, P[1]);
+      b.line(cx + 4, 20, cx + 9, 33, WOOD_D); b.rect(cx + 2, 19, 6, 2, P[4]); // Hacke
+      b.rect(cx - 6, 35, 4, 2, P[3]); b.rect(cx + 2, 35, 4, 2, P[3]); // Füße
+      if (v % 2) { b.set(cx - 9, H - 9, C('#ff8ab0')); b.set(cx - 8, H - 10, MOSS_L); b.set(cx + 8, H - 9, C('#ffd06a')); }
+      if (v % 3 === 0) { b.rect(cx + 8, H - 12, 2, 3, C('#f0e0c0')); b.set(cx + 8, H - 13, WARM_HI); L(cx + 9, H - 13, '255,200,120', 9, 0.3, true); }
+      break;
+    }
+    case 'runen': {
+      const cx = 16, cy = 16;
+      b.ring(cx, cy, 11, P[0]); b.ring(cx, cy, 10, acc);
+      b.ring(cx, cy, 6, mixAbgr(acc, P[2], 0.4));
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3 + (v % 6) * 0.2, X = cx + Math.round(Math.cos(a) * 8), Y = cy + Math.round(Math.sin(a) * 8);
+        b.set(X, Y, C('#ffffff')); b.set(X + 1, Y, acc); b.set(X, Y + 1, acc);
+      }
+      b.line(cx - 3, cy - 3, cx + 3, cy + 3, acc); b.line(cx + 3, cy - 3, cx - 3, cy + 3, acc);
+      L(cx, cy, '200,150,255', 18, 0.28);
+      break;
+    }
+    case 'lava': {
+      // erkaltete Lava-Adern mit glühender Naht
+      const glowC = acc, glowL = mixAbgr(acc, C('#fff0a0'), 0.5), crust = P[0];
+      let y = 6 + (v % 8);
+      for (let x = 2; x < W - 2; x++) {
+        y += Math.round((hh2(x, v, 3) - 0.5) * 2.2);
+        y = Math.max(4, Math.min(H - 6, y));
+        b.set(x, y - 1, crust); b.set(x, y, glowC); b.set(x, y + 1, crust);
+        if (x % 7 === 3) b.set(x, y, glowL);
+        if (x % 13 === 5) b.line(x, y, x + 2, y + 5, glowC);
+      }
+      L(W / 2, H / 2, '255,140,70', 18, 0.32);
+      break;
+    }
+    case 'nische': {
+      // kleine Nische mit Kerze im Glas
+      for (let y = 7; y < 26; y++) for (let x = -4; x <= 4; x++) {
+        const arch = y < 11 ? x * x + (y - 11) * (y - 11) <= 16 : true;
+        if (arch) b.set(8 + x, y, P[0]);
+      }
+      b.rect(4, 26, 9, 1, P[4]);
+      b.rect(7, 21, 3, 5, C('#f0e0c0')); b.set(8, 20, WARM_IN); b.set(8, 19, WARM_HI);
+      L(8, 20, '255,200,120', 11, 0.35, true);
+      break;
+    }
+    case 'muschel': {
+      // Jakobsmuschel-Abdruck: Fächer mit Rippen, Schloss unten
+      const cx = 7 + (v % 3), by = 11;
+      for (let y = 0; y < 7; y++) for (let x = -5; x <= 5; x++) {
+        if ((x * x) / 30 + ((y - 1) * (y - 1)) / 42 > 1 || y > 6) continue;
+        const rib = (x + 10) % 2 === 0;
+        b.set(cx + x, by - 6 + y, y === 0 || Math.abs(x) === 5 ? BONE_D : rib ? BONE : mixAbgr(BONE, BONE_D, 0.5));
+      }
+      b.rect(cx - 2, by + 1, 5, 1, BONE_D); b.rect(cx - 1, by + 2, 3, 1, BONE_D);
+      break;
+    }
+    case 'balken': {
+      // alter Stützbalken, im Fels eingeklemmt
+      const y = 5 + (v % 4);
+      b.rect(1, y, W - 2, 5, WOOD); b.rect(1, y, W - 2, 1, WOOD_L); b.rect(1, y + 4, W - 2, 1, WOOD_D);
+      for (let x = 4; x < W - 4; x += 9) b.set(x, y + 2, C('#c0c0c8'));
+      b.line(W - 9, y, W - 4, y + 4, WOOD_D);
+      break;
+    }
+    case 'splitter': {
+      const x = 5 + (v % 5);
+      prism(b, x, 13, 7 + (v % 3), (v % 3) - 1, acc, P);
+      prism(b, x + 4, 13, 4, 1, acc, P);
+      L(x + 2, 9, '200,170,255', 7, 0.18);
+      break;
+    }
+    case 'fisch': {
+      // kleiner Fisch-Abdruck
+      const y = 8 + (v % 3) - 1, flip = v % 2 === 1, X = (x: number) => flip ? W - 1 - x : x;
+      for (let x = 6; x < 24; x++) b.set(X(x), y, BONE);
+      for (let x = 8; x < 22; x += 3) { b.set(X(x), y - 2, BONE_D); b.set(X(x + 1), y - 1, BONE_D); b.set(X(x), y + 2, BONE_D); b.set(X(x + 1), y + 1, BONE_D); }
+      for (let k = -2; k <= 2; k++) b.set(X(24 + Math.abs(k)), y + k, BONE);
+      b.set(X(25), y - 1, P[0]);
+      b.line(X(3), y - 3, X(6), y, BONE_D); b.line(X(3), y + 3, X(6), y, BONE_D);
+      break;
+    }
+    case 'kristall2': {
+      for (let k = 0; k < 4; k++) prism(b, 5 + k * 7 + ((v >> k) % 2), 13, 4 + ((v * (k + 2)) % 6), ((v >> (k + 1)) % 3) - 1, acc, P);
+      L(16, 9, '200,170,255', 10, 0.2);
+      break;
+    }
+    case 'runenband': {
+      // Reihe eingeritzter, leise glimmender Zeichen
+      const y = 5 + (v % 3);
+      b.rect(2, y - 2, W - 4, 1, P[0]); b.rect(2, y + 7, W - 4, 1, P[4]);
+      for (let k = 0; k < 5; k++) {
+        const x = 4 + k * 5, kind = (v + k * 7) % 4;
+        if (kind === 0) { b.line(x, y, x, y + 5, acc); b.line(x, y, x + 2, y + 2, acc); }
+        else if (kind === 1) { b.line(x, y + 5, x + 1, y, acc); b.line(x + 1, y, x + 2, y + 5, acc); b.set(x + 1, y + 3, acc); }
+        else if (kind === 2) { b.ring(x + 1, y + 2, 2, acc); }
+        else { b.line(x, y, x + 2, y + 5, acc); b.line(x + 2, y, x, y + 5, acc); }
+      }
+      L(W / 2, y + 2, '200,150,255', 12, 0.18);
+      break;
+    }
+    case 'glut': {
+      const glowC = acc, glowL = mixAbgr(acc, C('#fff0a0'), 0.5);
+      let y = 6 + (v % 4);
+      for (let x = 2; x < W - 2; x++) {
+        y += Math.round((hh2(x, v, 4) - 0.5) * 1.8); y = Math.max(3, Math.min(12, y));
+        b.set(x, y - 1, P[0]); b.set(x, y, x % 6 === 2 ? glowL : glowC);
+      }
+      L(W / 2, 8, '255,140,70', 10, 0.25);
+      break;
+    }
+    case 'wurzelband': {
+      let y = 7 + (v % 3);
+      for (let x = 0; x < W; x++) {
+        y += Math.round(Math.sin(x * 0.3 + v) * 0.6); y = Math.max(4, Math.min(11, y));
+        b.set(x, y, WOOD); b.set(x, y - 1, WOOD_L); b.set(x, y + 1, WOOD_D);
+        if (x % 8 === 3) b.line(x, y + 1, x + 2, y + 4, WOOD_D);
+      }
+      break;
+    }
+    case 'kiesel': {
+      // eingebackene bunte Kiesel
+      const cols3 = [C('#b08a6a'), C('#8aa0b0'), C('#c0a070'), mixAbgr(acc, P[3], 0.5)];
+      for (let k = 0; k < 4; k++) {
+        const x = 3 + ((v >> (k * 2)) % 9), y = 3 + ((v * (k + 1) >> 3) % 9), c = cols3[(v + k) % 4];
+        b.rect(x, y, 3, 2, c); b.set(x, y, mixAbgr(c, 0xffffffff, 0.35)); b.set(x + 2, y + 1, P[0]);
+      }
+      break;
+    }
+    case 'fenster': {
+      // winziges rundes Fenster: hier wohnt wohl jemand
+      const cx = 8, cy = 7;
+      b.disc(cx, cy, 4, WOOD_D);
+      b.disc(cx, cy, 3, WARM_IN);
+      b.rect(cx - 3, cy, 7, 1, WOOD_D); b.rect(cx, cy - 3, 1, 7, WOOD_D);
+      b.set(cx - 2, cy - 2, WARM_HI);
+      b.rect(cx - 4, cy + 5, 9, 1, P[4]);
+      if (v % 2) { b.set(cx - 3, cy + 4, C('#ff8ab0')); b.set(cx + 3, cy + 4, MOSS_L); }
+      L(cx, cy, '255,200,120', 9, 0.32, true);
+      break;
+    }
+    case 'spirale': {
+      const cx = 8, cy = 8;
+      for (let a = 0; a < 12; a += 0.15) {
+        const r = 0.6 + a * 0.5;
+        if (r > 6) break;
+        b.set(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), P[0]);
+      }
+      break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Welt-Teil
+
+interface Cache {
+  key: string; cv: HTMLCanvasElement | null; W: number; H: number;
+  mask: Uint8Array; stil: FelsStil[]; motifs: Motif[]; lights: Light[];
+}
+
+/** Ist die Felskulisse an? (`?kulisse=0` schaltet sie zum Vergleich ab) */
+const URL_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('kulisse') !== '0';
+
+export class Rockscape {
+  on = URL_ON;
+  private c: Cache | null = null;
+  constructor(private g: Game) {}
+
+  /** Zellen, die als Kulisse gemalt werden: fester Fels, keine Schlucht, kein Erdreich-Rand. */
+  isRock(f: Field, i: number): boolean { return i >= 0 && f.solid[i] && !f.isChasm(i) && !f.edge[i]; }
+
+  private globalRow(f: Field, y: number) { return Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + y; }
+
+  private key(f: Field): string {
+    let h = 0, n = 0;
+    for (let i = 0; i < f.solid.length; i++) if (this.isRock(f, i)) { h = (Math.imul(h, 31) + i) | 0; n++; }
+    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}`;
+  }
+
+  /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). */
+  sync(): Cache {
+    const f = this.g.field, key = this.key(f);
+    if (this.c && this.c.key === key) return this.c;
+    const cols = f.cols, rows = f.rows, N = cols * rows;
+    const mask = new Uint8Array(N);
+    for (let i = 0; i < N; i++) mask[i] = this.isRock(f, i) ? 1 : 0;
+    const stil: FelsStil[] = new Array(N);
+    const sc = this.g.scenery;
+    for (let i = 0; i < N; i++) if (mask[i]) {
+      const x = i % cols, y = (i - x) / cols;
+      let cave = 'stone';
+      try { cave = sc.caveCell(x, y).id; } catch { /* ohne Höhlen-Karte */ }
+      stil[i] = felsStil(f.rock(i), cave);
+    }
+    // ein Felsen = ein Stil (sonst wechselt die Farbe mitten im Stein): Mehrheit je zusammenhängender Fels-Masse
+    {
+      const seen = new Int32Array(N).fill(-1);
+      for (let s0 = 0; s0 < N; s0++) {
+        if (!mask[s0] || seen[s0] >= 0) continue;
+        const comp: number[] = [s0], cnt = new Map<FelsStil, number>();
+        seen[s0] = s0;
+        for (let h = 0; h < comp.length; h++) {
+          const i = comp[h], x = i % cols;
+          cnt.set(stil[i], (cnt.get(stil[i]) ?? 0) + 1);
+          for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < N && mask[j] && seen[j] < 0) { seen[j] = s0; comp.push(j); }
+        }
+        // große Massen (Areal-Wände, lange Bänder) behalten ihre Zonen-Wechsel, nur kleine Felsen werden einheitlich
+        if (comp.length > 60) continue;
+        let best: FelsStil = stil[s0], bn = -1;
+        for (const [k, n] of cnt) if (n > bn) { bn = n; best = k; }
+        for (const i of comp) stil[i] = best;
+      }
+    }
+    const gx0 = f.xc(0), gy0 = this.globalRow(f, 0);
+    const motifs = planMotifs(mask, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
+    const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [] };
+    if (typeof document !== 'undefined' && mask.some(v => v)) this.paint(f, c, gx0, gy0);
+    this.c = c;
+    return c;
+  }
+
+  private paint(f: Field, c: Cache, gx0: number, gy0: number) {
+    const { W, H, mask, stil } = c, cols = f.cols, rows = f.rows;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const img = ctx.createImageData(W, H);
+    const px = new Uint32Array(img.data.buffer);
+    const alpha = new Uint8Array(W * H); // 0 leer, 1 Umriss/Rand, 2 Inneres
+    // Abstand zum nächsten Nicht-Fels in Zellen (Masse: tief im Fels dunkler)
+    const dist = new Uint8Array(cols * rows).fill(4);
+    const q: number[] = [];
+    // Nachbar außerhalb des Feldes: zählt als Fels (Gestein läuft weiter); Rand-Erdreich auch
+    const rockish = (x: number, y: number) => x < 0 || y < 0 || x >= cols || y >= rows || mask[y * cols + x] === 1 || f.edge[y * cols + x] === 1;
+    for (let i = 0; i < cols * rows; i++) if (!mask[i]) { dist[i] = 0; q.push(i); }
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], d = dist[i] + 1, x = i % cols;
+      if (d >= 4) continue;
+      for (const j of [x > 0 ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, i - cols, i + cols]) if (j >= 0 && j < cols * rows && dist[j] > d) { dist[j] = d; q.push(j); }
+    }
+    const distAt = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows) ? 4 : dist[y * cols + x];
+    // Voronoi-Brocken (globale Pixel, damit es über Feld-Grenzen gleich bleibt)
+    const S = 8;
+    const vor = (gx: number, gy: number): [number, number, number] => {
+      const cx = Math.floor(gx / S), cy = Math.floor(gy / S);
+      let d1 = 1e9, d2 = 1e9, id = 0;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const X = cx + ox, Y = cy + oy;
+        const fx = (X + 0.15 + hh2(X, Y, 1) * 0.7) * S, fy = (Y + 0.15 + hh2(X, Y, 2) * 0.7) * S * 0.8 + Y * S * 0.2;
+        const dx = gx - fx, dy = (gy - fy) * 1.35, d = Math.sqrt(dx * dx + dy * dy);
+        if (d < d1) { d2 = d1; d1 = d; id = X * 7919 + Y; } else if (d < d2) d2 = d;
+      }
+      return [d1, d2, id];
+    };
+    const crackAt = (gx: number, gy: number) => { const [a, b] = vor(gx, gy); return b - a < 1.05; };
+    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+      const i = cy * cols + cx;
+      if (!mask[i]) continue;
+      const P = PAL_ABGR[stil[i]];
+      const oU = !rockish(cx, cy - 1), oD = !rockish(cx, cy + 1), oL = !rockish(cx - 1, cy), oR = !rockish(cx + 1, cy);
+      const oUL = !rockish(cx - 1, cy - 1), oUR = !rockish(cx + 1, cy - 1), oDL = !rockish(cx - 1, cy + 1), oDR = !rockish(cx + 1, cy + 1);
+      for (let ly = 0; ly < BLOCK; ly++) for (let lx = 0; lx < BLOCK; lx++) {
+        const X = cx * BLOCK + lx, Y = cy * BLOCK + ly, k = Y * W + X;
+        const gx = (gx0 + cx) * BLOCK + lx, gy = (gy0 + cy) * BLOCK + ly;
+        // Abstand zur offenen Kante in Pixeln (Ecken rund)
+        let e = 99;
+        if (oU) e = Math.min(e, ly);
+        if (oD) e = Math.min(e, BLOCK - 1 - ly);
+        if (oL) e = Math.min(e, lx);
+        if (oR) e = Math.min(e, BLOCK - 1 - lx);
+        const R = 6;
+        const corner = (ax: number, ay: number) => { const dx = Math.max(0, R - ax), dy = Math.max(0, R - ay); return dx > 0 && dy > 0 ? R - Math.sqrt(dx * dx + dy * dy) : 99; };
+        if (oU && oL) e = Math.min(e, corner(lx, ly)); else if (oUL && !oU && !oL) e = Math.min(e, corner(lx, ly) + 2);
+        if (oU && oR) e = Math.min(e, corner(BLOCK - 1 - lx, ly)); else if (oUR && !oU && !oR) e = Math.min(e, corner(BLOCK - 1 - lx, ly) + 2);
+        if (oD && oL) e = Math.min(e, corner(lx, BLOCK - 1 - ly)); else if (oDL && !oD && !oL) e = Math.min(e, corner(lx, BLOCK - 1 - ly) + 2);
+        if (oD && oR) e = Math.min(e, corner(BLOCK - 1 - lx, BLOCK - 1 - ly)); else if (oDR && !oD && !oR) e = Math.min(e, corner(BLOCK - 1 - lx, BLOCK - 1 - ly) + 2);
+        // ausgebrochen: wellig, je Pixel fest
+        const chip = vnoise(gx / 3.2, gy / 3.2, 41) * 2.2;
+        if (e < chip - 0.6) continue;
+        // Grundton aus Brocken + Rauschen
+        const [d1, d2, id] = vor(gx, gy);
+        const n = vnoise(gx / 5, gy / 4, 7) * 0.55 + vnoise(gx / 2, gy / 2, 9) * 0.25 + hh2(id, 3) * 0.45;
+        let tone = n < 0.42 ? 1 : n < 0.75 ? 2 : 3;
+        const crack = d2 - d1 < 1.05;
+        if (crack) tone = 0;
+        else if (crackAt(gx, gy - 1)) tone = Math.min(4, tone + 1); // Licht an der Oberkante jedes Brockens
+        else if (crackAt(gx, gy + 1) || crackAt(gx + 1, gy)) tone = Math.max(1, tone - 1);
+        // Masse: innen dunkler (zwischen den Zellen weich)
+        const dd = Math.min(distAt(cx, cy), 3);
+        let col = P[tone];
+        const shade = dd >= 3 ? 0.42 : dd === 2 ? 0.24 : 0;
+        if (shade) col = mixAbgr(col, P[0], shade * (0.75 + vnoise(gx / 9, gy / 9, 3) * 0.5));
+        // Rand: Umriss dunkel, Lichtkante oben, Schatten unten
+        if (e < chip + 0.6) { col = P[0]; alpha[k] = 1; }
+        else if (e < chip + 1.8) {
+          alpha[k] = 1;
+          const top = oU && ly - chip < 3, bot = oD && BLOCK - 1 - ly - chip < 3;
+          col = top ? P[4] : bot ? P[1] : (oL && lx - chip < 3) ? P[3] : P[1];
+        } else alpha[k] = 2;
+        // Flechten / Kristallsplitter / Glutritzen als Akzent (ruhig, fest)
+        if (alpha[k] === 2 && !crack) {
+          const a = vnoise(gx / 7, gy / 7, 23);
+          if (a > 0.78 && hh2(gx, gy, 5) < 0.35) col = mixAbgr(col, P[5], 0.55);
+        }
+        px[k] = col;
+      }
+    }
+    // Motive
+    const lights: Light[] = [];
+    for (const m of c.motifs) {
+      const pal = PAL_ABGR[m.stil];
+      paintMotif(new Brush(px, alpha, W, H, m.x * BLOCK, m.y * BLOCK, pal), m, lights);
+    }
+    ctx.putImageData(img, 0, 0);
+    c.cv = cv;
+    c.lights = lights;
+  }
+
+  /** Den Fels des sichtbaren Teils zeichnen (statt der alten Kacheln). */
+  render(ctx: CanvasRenderingContext2D) {
+    const c = this.sync();
+    if (!c.cv) return;
+    const g = this.g, f = g.field, v = g.view;
+    // während des Aufbaus nur die schon gewachsenen Reihen
+    let r0 = 0;
+    if (f.appear < 1) { while (r0 < f.rows && !f.built(r0 * f.cols)) r0++; }
+    const y0 = Math.max(r0 * BLOCK, Math.floor(v.y0)), y1 = Math.min(c.H, Math.ceil(v.y1));
+    const x0 = Math.max(0, Math.floor(v.x0 - f.left)), x1 = Math.min(c.W, Math.ceil(v.x1 - f.left));
+    if (y1 <= y0 || x1 <= x0) return;
+    ctx.drawImage(c.cv, x0, y0, x1 - x0, y1 - y0, f.left + x0, y0, x1 - x0, y1 - y0);
+    this.renderEdges(ctx, c, r0);
+  }
+
+  /** Lebendige Kanten: Moos, Pilze, Ranken, Glühwurm-Fäden, Efeu, Schnecken, Spinnen und das Licht der Motive. */
+  private renderEdges(ctx: CanvasRenderingContext2D, c: Cache, r0: number) {
+    const g = this.g, f = g.field, v = g.view, t = g.time, cols = f.cols;
+    const cx0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK) - 1), cx1 = Math.min(cols - 1, Math.ceil((v.x1 - f.left) / BLOCK));
+    const cy0 = Math.max(r0, Math.floor(v.y0 / BLOCK) - 1), cy1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
+    const near = g.zoom >= 1.4;
+    const open = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.isOpen(j); };
+    for (let y = cy0; y <= cy1; y++) for (let x = cx0; x <= cx1; x++) {
+      const i = y * cols + x;
+      if (!c.mask[i]) continue;
+      const L = f.left + x * BLOCK, T = y * BLOCK, gxx = f.xc(x), gyy = this.globalRow(f, y);
+      const st = c.stil[i], pal = FELS_PAL[st];
+      const hA = hh2(gxx, gyy, 61), hB = hh2(gxx, gyy, 62);
+      const cool = st === 'erde' || st === 'lehm' || st === 'stein' || st === 'see';
+      // oben offen: Moos/Gras, Pilzchen, Kiesel, Schnecke
+      if (open(x, y - 1)) {
+        const mossC = cool ? (st === 'see' ? '#3a8a7a' : '#4f7a36') : st === 'eis' ? '#cfeaff' : st === 'jade' ? '#3aa070' : st === 'kristall' || st === 'riss' || st === 'leere' ? '#7a5ac0' : '#5a4a50';
+        const mossL = cool ? (st === 'see' ? '#6ad0b0' : '#7aa84a') : st === 'eis' ? '#ffffff' : st === 'jade' ? '#7dffc0' : st === 'kristall' || st === 'riss' || st === 'leere' ? '#b090ff' : '#8a7a7a';
+        // runde Ecken frei lassen (dort ist der Fels abgerundet)
+        const ka = open(x - 1, y) ? 4 : 0, kb = open(x + 1, y) ? BLOCK - 4 : BLOCK;
+        ctx.fillStyle = mossC;
+        for (let k = ka; k < kb; k += 2) {
+          const hgt = Math.floor(hh2(gxx * 16 + k, gyy, 63) * 3);
+          ctx.fillRect(L + k, T + 1 - hgt, 2, hgt + 2);
+        }
+        ctx.fillStyle = mossL;
+        for (let k = ka + 1; k < kb; k += 4) if (hh2(gxx * 16 + k, gyy, 64) < 0.5) ctx.fillRect(L + k, T, 1, 1);
+        if (hA < 0.22) {
+          // Pilzchen (manche leuchten sanft)
+          const mx = L + 3 + Math.floor(hB * 10), lit = !cool || hB < 0.4;
+          const cap = st === 'magma' || st === 'kern' || st === 'asche' ? '#ff9a5a' : lit ? '#7ae0ff' : '#d06a5a';
+          ctx.fillStyle = '#e8dcc8'; ctx.fillRect(mx, T - 3, 1, 3);
+          ctx.fillStyle = cap; ctx.fillRect(mx - 1, T - 4, 3, 1); ctx.fillRect(mx, T - 5, 1, 1);
+          if (lit && !g.fogAt(mx, T - 4)) glow(ctx, mx, T - 4, 6, cap === '#7ae0ff' ? '122,224,255' : '255,150,90', 0.22 + 0.06 * Math.sin(t * 0.8 + hA * 9));
+        } else if (hA < 0.32) {
+          ctx.fillStyle = pal[3]; ctx.fillRect(L + 4 + Math.floor(hB * 7), T - 2, 3, 2);
+          ctx.fillStyle = pal[4]; ctx.fillRect(L + 4 + Math.floor(hB * 7), T - 2, 2, 1);
+        } else if (hA < 0.37 && cool && near) {
+          // Schnecke kriecht langsam hin und her
+          const ph = t * 0.05 + hB * 6.28, sx = L + 8 + Math.sin(ph) * 7, dir = Math.cos(ph) >= 0 ? 1 : -1;
+          const X = Math.round(sx);
+          ctx.fillStyle = '#c8b090'; ctx.fillRect(X - 2 * dir - (dir < 0 ? 1 : 0), T - 1, 5, 1);
+          ctx.fillStyle = '#b06a3a'; ctx.fillRect(X - 1 - (dir > 0 ? 1 : 0), T - 4, 3, 3);
+          ctx.fillStyle = '#e0a060'; ctx.fillRect(X - (dir > 0 ? 1 : 0), T - 3, 1, 1);
+          ctx.fillStyle = '#c8b090'; ctx.fillRect(X + 2 * dir, T - 3, 1, 2);
+        }
+      }
+      // unten offen: Ranken, Wurzeln, Glühwurm-Fäden, Spinne
+      if (open(x, y + 1)) {
+        const B = T + BLOCK;
+        if (hA > 0.45) {
+          const n = 1 + Math.floor(hB * 3);
+          for (let k = 0; k < n; k++) {
+            const hx = L + 2 + Math.floor(hh2(gxx, gyy * 7 + k, 65) * 12), len = 3 + Math.floor(hh2(gxx, gyy * 7 + k, 66) * (near ? 9 : 5));
+            const sw = Math.sin(t * 0.6 + hx * 0.3) * 0.8;
+            if (st === 'erde' || st === 'lehm') {
+              ctx.fillStyle = '#5a3a26';
+              for (let s = 0; s < len; s++) ctx.fillRect(Math.round(hx + sw * s / len + Math.sin(s * 0.9 + k) * 0.6), B + s - 1, 1, 1);
+            } else if (st === 'see' || st === 'stein') {
+              if (k === 0 && hB > 0.6) {
+                // Glühwurm-Faden mit Licht am Ende
+                ctx.fillStyle = 'rgba(200,240,255,0.35)';
+                ctx.fillRect(Math.round(hx + sw), B - 1, 1, len);
+                ctx.fillStyle = '#9af0ff'; ctx.fillRect(Math.round(hx + sw), B + len - 1, 1, 1);
+                if (!g.fogAt(hx, B + len)) glow(ctx, hx + sw, B + len - 1, 4, '140,230,255', 0.3 + 0.08 * Math.sin(t * 0.7 + hx));
+              } else {
+                ctx.fillStyle = '#3f6a32';
+                for (let s = 0; s < len; s++) { const X = Math.round(hx + sw * s / len); ctx.fillRect(X, B + s - 1, 1, 1); if (s % 3 === 1) { ctx.fillStyle = '#6a9a46'; ctx.fillRect(X + (s & 2 ? 1 : -1), B + s - 1, 1, 1); ctx.fillStyle = '#3f6a32'; } }
+              }
+            } else if (st === 'eis') {
+              ctx.fillStyle = '#bfeaff'; ctx.fillRect(hx, B - 1, 2, Math.max(2, len - 3)); ctx.fillRect(hx, B - 1 + Math.max(2, len - 3), 1, 2);
+            } else if (st === 'magma' || st === 'kern' || st === 'asche') {
+              const a = 0.5 + 0.2 * Math.sin(t * 0.5 + hx);
+              ctx.fillStyle = `rgba(255,140,60,${a.toFixed(2)})`; ctx.fillRect(hx, B - 1, 1, 2);
+            } else {
+              ctx.fillStyle = pal[5]; ctx.globalAlpha = 0.6;
+              ctx.fillRect(hx, B - 1, 1, Math.max(2, len - 4)); ctx.globalAlpha = 1;
+            }
+          }
+        } else if (hA < 0.06 && near && cool) {
+          // Spinne am Faden, wippt langsam
+          const sx = L + 4 + Math.floor(hB * 8), d = 6 + Math.sin(t * 0.4 + hB * 6) * 3;
+          ctx.fillStyle = 'rgba(220,220,240,0.35)'; ctx.fillRect(sx, B - 1, 1, Math.round(d));
+          ctx.fillStyle = '#2a2030'; ctx.fillRect(sx - 1, B + Math.round(d) - 1, 3, 2);
+          ctx.fillStyle = '#4a3a50'; ctx.fillRect(sx - 2, B + Math.round(d), 1, 1); ctx.fillRect(sx + 2, B + Math.round(d), 1, 1);
+        }
+      }
+      // seitlich offen: Efeu
+      for (const side of [-1, 1]) {
+        if (!open(x + side, y) || hh2(gxx * 3 + side, gyy, 67) > 0.3 || !cool) continue;
+        const X = side < 0 ? L - 1 : L + BLOCK - 1;
+        ctx.fillStyle = '#3f6a32';
+        for (let s = 2; s < BLOCK - 2; s += 3) { ctx.fillRect(X, T + s, 1, 2); if (hh2(gxx, gyy * 16 + s, 68) < 0.5) { ctx.fillStyle = '#6a9a46'; ctx.fillRect(X + side, T + s, 1, 1); ctx.fillStyle = '#3f6a32'; } }
+      }
+    }
+    // Licht der Motive (Fenster, Kerzen, Kristalle, Runen, Glut): sanft atmend
+    for (const l of c.lights) {
+      const X = f.left + l.x, Y = l.y;
+      if (X < v.x0 - 30 || X > v.x1 + 30 || Y < v.y0 - 30 || Y > v.y1 + 30 || Y < r0 * BLOCK) continue;
+      if (g.fogAt(X, Y)) continue;
+      const a = l.a * (0.85 + 0.15 * Math.sin(t * 0.6 + l.ph));
+      glow(ctx, X, Y, l.r, l.rgb, a);
+      g.ambience.lights.push([X, Y, l.r * (l.warm ? 1.3 : 0.8)]);
+    }
+  }
+
+  /** Für Tests/Bilder: Motive im aktuellen Feld. */
+  motifs(): Motif[] { return this.sync().motifs; }
+}
