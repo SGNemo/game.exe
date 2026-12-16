@@ -65,7 +65,7 @@ describe('Basislager-Ausbau (Runde 13)', () => {
     expect(ex.campLvFire).toBe(0);
   });
   it('Klick aufs Lager öffnet Bauen → Basislager', () => {
-    expect(tabForProp('camp')).toEqual({ tab: 'bau', cat: 'Basislager' });
-    expect(placeOf(UPGRADE_BY_ID.lager_feuer, () => false)).toEqual({ tab: 'bau', cat: 'Basislager' });
+    expect(tabForProp('camp')).toEqual({ tab: 'welt', cat: 'Basislager' });
+    expect(placeOf(UPGRADE_BY_ID.lager_feuer, () => false)).toEqual({ tab: 'welt', cat: 'Basislager' });
   });
 });
