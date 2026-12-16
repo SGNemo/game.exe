@@ -4,6 +4,8 @@ import { drawSprite, hasSheet, sheets } from '../assets';
 import { fmt } from '../format';
 import type { Game } from './game';
 import { BIN_H } from './layout';
+import { FX } from './fx';
+import { glow } from './glow';
 
 /** Abstand vom Brett-Rand bis zur Außenkante des Rahmens (4 px Luft + 8 px Balken). */
 export const FRAME_PAD = 12;
@@ -36,6 +38,44 @@ export class BoardArt {
   }
 
   private pat: CanvasPattern | null = null;
+  /** Runde 13: weicher Schatten am Rand der Rückwand (in Stufen, einmal je Brett-Größe gebacken) */
+  private vig: HTMLCanvasElement | null = null;
+  private vigKey = '';
+  /** Runde 13: Funken, die beim Treffer aus einem Fach steigen (nur Optik) */
+  private sparks: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
+  private lastFlash: number[] = [];
+  private lastT = 0;
+  private gearT = 0;
+  private gearLast = 0;
+
+  /** Rand-Schatten und warmer Schein unter dem Trichter, in 4-px-Stufen (Pixel-Look, kein glatter Verlauf). */
+  private vignette(w: number, h: number): HTMLCanvasElement {
+    const key = w + 'x' + h;
+    if (this.vig && this.vigKey === key) return this.vig;
+    const S = 4, cw = Math.max(1, Math.ceil(w / S)), ch = Math.max(1, Math.ceil(h / S));
+    const c = document.createElement('canvas');
+    c.width = cw; c.height = ch;
+    const x = c.getContext('2d')!;
+    const img = x.createImageData(cw, ch);
+    const ex = Math.min(14, cw / 4), ey = Math.min(12, ch / 4);
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      // Abstand zum Rand in Kacheln -> dunkler zum Rand hin, in 4 Stufen
+      const d = Math.min(i / ex, (cw - 1 - i) / ex, j / ey, (ch - 1 - j) / ey);
+      const dark = d >= 1 ? 0 : Math.round((1 - d) * 4) / 4;
+      const o = (j * cw + i) * 4;
+      img.data[o] = 8; img.data[o + 1] = 4; img.data[o + 2] = 16; img.data[o + 3] = Math.round(dark * 120);
+      // warmer Schein oben in der Mitte (wo die Kugeln einfallen)
+      const u = (i - cw / 2) / (cw * 0.22), v = j / (ch * 0.5);
+      const warm = Math.max(0, 1 - u * u - v * v);
+      if (warm > 0 && dark === 0) {
+        const q = Math.round(warm * 3) / 3;
+        img.data[o] = 255; img.data[o + 1] = 170; img.data[o + 2] = 90; img.data[o + 3] = Math.round(q * 16);
+      }
+    }
+    x.putImageData(img, 0, 0);
+    this.vig = c; this.vigKey = key;
+    return c;
+  }
 
   /** Rahmen als vier schmale Streifen backen (oben, unten, links, rechts); neu nur, wenn sich die Brett-Größe ändert. */
   private bake(): HTMLCanvasElement[] | null {
@@ -85,6 +125,19 @@ export class BoardArt {
       ctx.fillStyle = 'rgba(18,11,30,0.84)';
       ctx.fillRect(L - 4, T - 4, R - L + 8, B - T + 8);
     }
+    // Runde 13: Rand-Schatten, warmer Schein unter dem Trichter, Messing-Schiene über den Fächern
+    {
+      const v = this.vignette(R - L + 8, B - T + 8);
+      const sm = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(v, L - 4, T - 4, v.width * 4, v.height * 4);
+      ctx.imageSmoothingEnabled = sm;
+      const ry = g.binTop - 3;
+      ctx.fillStyle = '#120c1c'; ctx.fillRect(L - 4, ry - 1, R - L + 8, 4);
+      ctx.fillStyle = '#d08a2a'; ctx.fillRect(L - 4, ry, R - L + 8, 2);
+      ctx.fillStyle = '#ffd04d'; ctx.fillRect(L - 4, ry, R - L + 8, 1);
+      ctx.fillStyle = '#6e4420'; ctx.fillRect(L - 4, ry + 2, R - L + 8, 1);
+    }
     if (img) {
       const X = L - FRAME_PAD, Y = T - FRAME_PAD, w = img[0].width, h = img[2].height + 32;
       ctx.drawImage(img[0], X, Y);
@@ -100,16 +153,36 @@ export class BoardArt {
     ctx.fillRect(R + 3, T - 4, 1, B - T + 8);
     ctx.globalAlpha = 1;
     if (!img) return;
-    // Lauflichter auf dem oberen Balken (nur im Bild)
+    // Runde 13: Glühbirnen auf dem oberen Balken. Eine weiche Lichtwelle läuft durch (kein An/Aus-Blinken);
+    // beim Einwurf wird sie schneller und goldener, im Fieber warm-orange.
     const fever = g.px.fever > 0, drop = g.dropping > 0;
-    const step = Math.floor(t * (fever ? 8 : drop ? 6 : 2.5));
+    const speed = fever ? 2.2 : drop ? 1.6 : 0.7;
     const y = T - 9;
+    const bulbs = hasSheet('plinko_bulb');
     const i0 = Math.max(Math.ceil((L + 6) / 32), Math.floor(g.view.x0 / 32)), i1 = Math.min(Math.floor((R - 6) / 32), Math.ceil(g.view.x1 / 32));
+    const tint = fever ? '255,150,80' : drop ? '255,210,110' : '255,190,120';
     for (let i = i0; i <= i1; i++) {
       if (Math.abs(i * 32) < 30) continue; // unter dem Trichter
-      const on = ((i + step) % 4 + 4) % 4 === 0 || (fever && (i + step) % 2 === 0);
-      ctx.fillStyle = on ? (fever ? '#ffb36a' : drop ? '#ffe08a' : i % 2 ? '#ff5ad8' : '#5adcff') : '#2b1d45';
-      ctx.fillRect(i * 32 - 1, y, 2, 2);
+      const k = 0.5 + 0.5 * Math.sin(t * speed - i * 0.55);
+      const on = 0.25 + 0.75 * k * k;
+      const x = i * 32;
+      if (bulbs) {
+        drawSprite(ctx, 'plinko_bulb', 'off', t, x, y + 1);
+        drawSprite(ctx, 'plinko_bulb', 'on', t, x, y + 1, { alpha: on });
+      } else {
+        ctx.fillStyle = `rgba(${tint},${on.toFixed(2)})`;
+        ctx.fillRect(x - 1, y, 2, 2);
+      }
+      glow(ctx, x, y + 1, 7, tint, 0.35 * on);
+    }
+    // Zahnräder an den unteren Ecken, drehen sich beim Einwurf (sonst ganz langsam)
+    if (hasSheet('plinko_gear')) {
+      const d = Math.min(0.1, Math.max(0, t - this.gearLast));
+      this.gearLast = t;
+      this.gearT += d * (fever ? 2.2 : drop ? 1.4 : 0.15);
+      const gt = this.gearT;
+      drawSprite(ctx, 'plinko_gear', 'turn', gt, L + 8, B + FRAME_PAD - 3);
+      drawSprite(ctx, 'plinko_gear', 'turn', gt + 0.33, R - 8, B + FRAME_PAD - 3, { flip: true });
     }
   }
 
@@ -122,6 +195,17 @@ export class BoardArt {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '7px Silkscreen, monospace';
+    const dt = Math.min(0.1, Math.max(0, t - this.lastT));
+    this.lastT = t;
+    for (let k = 0; k < g.binCount; k++) {
+      const a = g.binFlash[k] || 0;
+      if (a > (this.lastFlash[k] ?? 0) + 0.3 && FX.level !== 'low' && this.sparks.length < 160) {
+        const x0 = L + k * bw, ni = binNeon(g.binMult(k));
+        const n = FX.level === 'high' ? 7 : 4;
+        for (let j = 0; j < n; j++) this.sparks.push({ x: x0 + 2 + Math.random() * (bw - 4), y: top + 2, vx: (Math.random() - 0.5) * 18, vy: -30 - Math.random() * 40, life: 0.6 + Math.random() * 0.5, col: j % 3 ? BIN_NEON[ni] : '#fff4b8' });
+      }
+      this.lastFlash[k] = a;
+    }
     for (let k = k0; k <= k1; k++) {
       const x0 = L + k * bw;
       const m = g.binMult(k);
@@ -158,8 +242,12 @@ export class BoardArt {
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-      // Beschriftung hüpft beim Treffer
+      // Runde 13: Messing-Kante oben am Fach und dunkles Schildchen hinter der Zahl
+      ctx.fillStyle = '#6e4420'; ctx.fillRect(x0 + 1, top, bw - 2, 2);
+      ctx.fillStyle = a > 0.4 ? '#fff3a8' : '#d08a2a'; ctx.fillRect(x0 + 1, top, bw - 2, 1);
       const up = Math.round(3 * a);
+      ctx.fillStyle = 'rgba(10,6,18,0.55)';
+      ctx.fillRect(x0 + 3, top + (star ? 8 : 13) - up - 4, bw - 6, 8);
       ctx.fillStyle = a > 0.5 ? '#ffffff' : g.px.isHot(k) ? '#ffb36a' : hot ? '#ffe08a' : m >= 1 ? neon : '#9c94b2';
       ctx.fillText('×' + fmt(m), x0 + bw / 2, top + (star ? 8 : 13) - up);
       if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + bw / 2, top + 19);
@@ -170,6 +258,31 @@ export class BoardArt {
       const lit = Math.max(g.binFlash[k] || 0, g.binFlash[k - 1] || 0) > 0.45;
       if (posts) drawSprite(ctx, 'plinko_post', lit ? 'lit' : 'normal', t, x, top + BIN_H - 17);
       else { ctx.fillStyle = '#4a2f78'; ctx.fillRect(x, top - 6, 1, BIN_H + 6); }
+    }
+    // Funken steigen aus getroffenen Fächern und sinken langsam zurück
+    if (this.sparks.length) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = this.sparks.length - 1; i >= 0; i--) {
+        const p = this.sparks[i];
+        p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 70 * dt;
+        if (p.life <= 0) { this.sparks.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.min(1, p.life * 2);
+        ctx.fillStyle = p.col;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  /** Runde 13: weicher Schatten jeder Kugel auf der Rückwand (leicht nach unten rechts versetzt). */
+  renderBallShadows(ctx: CanvasRenderingContext2D) {
+    const g = this.g;
+    ctx.fillStyle = 'rgba(6,3,12,0.38)';
+    for (const b of g.balls) {
+      if (!g.inView(b.x, b.y, 16)) continue;
+      const r = b.r * 0.9;
+      ctx.fillRect(Math.round(b.x - r + 1.5), Math.round(b.y - r + 2.5), Math.round(r * 2), Math.round(r * 2));
     }
   }
 
@@ -183,7 +296,7 @@ export class BoardArt {
         // Schein unter dem Auslauf
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = '#ffd25a';
-        const f = 0.6 + 0.4 * Math.sin(t * 14);
+        const f = 0.75 + 0.25 * Math.sin(t * 3);
         ctx.globalAlpha = 0.3 * f; ctx.fillRect(-22, g.boardTop - 4, 44, 3);
         ctx.globalAlpha = 0.14 * f; ctx.fillRect(-20, g.boardTop - 1, 40, 4);
         ctx.globalAlpha = 1;

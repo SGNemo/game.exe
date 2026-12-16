@@ -126660,7 +126660,7 @@
       "file": "sprites/surface_deco.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 32,
+      "frames": 56,
       "animations": {
         "tal_1": {
           "frames": [
@@ -126851,6 +126851,150 @@
         "kristall_5": {
           "frames": [
             31
+          ],
+          "fps": 0
+        },
+        "tal_7": {
+          "frames": [
+            32
+          ],
+          "fps": 0
+        },
+        "tal_8": {
+          "frames": [
+            33
+          ],
+          "fps": 0
+        },
+        "tal_9": {
+          "frames": [
+            34
+          ],
+          "fps": 0
+        },
+        "tal_10": {
+          "frames": [
+            35
+          ],
+          "fps": 0
+        },
+        "herbst_7": {
+          "frames": [
+            36
+          ],
+          "fps": 0
+        },
+        "herbst_8": {
+          "frames": [
+            37
+          ],
+          "fps": 0
+        },
+        "herbst_9": {
+          "frames": [
+            38
+          ],
+          "fps": 0
+        },
+        "herbst_10": {
+          "frames": [
+            39
+          ],
+          "fps": 0
+        },
+        "winter_6": {
+          "frames": [
+            40
+          ],
+          "fps": 0
+        },
+        "winter_7": {
+          "frames": [
+            41
+          ],
+          "fps": 0
+        },
+        "winter_8": {
+          "frames": [
+            42
+          ],
+          "fps": 0
+        },
+        "winter_9": {
+          "frames": [
+            43
+          ],
+          "fps": 0
+        },
+        "wueste_6": {
+          "frames": [
+            44
+          ],
+          "fps": 0
+        },
+        "wueste_7": {
+          "frames": [
+            45
+          ],
+          "fps": 0
+        },
+        "wueste_8": {
+          "frames": [
+            46
+          ],
+          "fps": 0
+        },
+        "wueste_9": {
+          "frames": [
+            47
+          ],
+          "fps": 0
+        },
+        "kueste_6": {
+          "frames": [
+            48
+          ],
+          "fps": 0
+        },
+        "kueste_7": {
+          "frames": [
+            49
+          ],
+          "fps": 0
+        },
+        "kueste_8": {
+          "frames": [
+            50
+          ],
+          "fps": 0
+        },
+        "kueste_9": {
+          "frames": [
+            51
+          ],
+          "fps": 0
+        },
+        "kristall_6": {
+          "frames": [
+            52
+          ],
+          "fps": 0
+        },
+        "kristall_7": {
+          "frames": [
+            53
+          ],
+          "fps": 0
+        },
+        "kristall_8": {
+          "frames": [
+            54
+          ],
+          "fps": 0
+        },
+        "kristall_9": {
+          "frames": [
+            55
           ],
           "fps": 0
         }
@@ -132679,6 +132823,43 @@
             1403
           ],
           "fps": 0
+        }
+      }
+    },
+    "plinko_gear": {
+      "file": "sprites/plinko_gear.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 4,
+      "animations": {
+        "turn": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 6
+        }
+      }
+    },
+    "plinko_bulb": {
+      "file": "sprites/plinko_bulb.png",
+      "frameW": 6,
+      "frameH": 6,
+      "frames": 2,
+      "animations": {
+        "off": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "on": {
+          "frames": [
+            1
+          ],
+          "fps": 1
         }
       }
     }

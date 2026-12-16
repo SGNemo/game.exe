@@ -492,7 +492,7 @@ export class Village {
     const t = this.g.time;
     if (grand(p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_grand', 'belltower_ring');
-      drawSprite(ctx, 'env_grand', ring ? 'belltower_ring' : p.kind, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, -28);
+      drawSprite(ctx, 'env_grand', ring ? 'belltower_ring' : p.kind, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, -28, { pal: this.g.surface?.pal('building') });
       return true;
     }
     if (p.kind.startsWith('house_')) {
@@ -511,14 +511,14 @@ export class Village {
     if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_detail', 'belltower_ring');
       const tt = p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t;
-      drawSprite(ctx, 'env_detail', ring ? 'belltower_ring' : p.kind, tt + p.x * 0.01, p.x, -20);
+      drawSprite(ctx, 'env_detail', ring ? 'belltower_ring' : p.kind, tt + p.x * 0.01, p.x, -20, { pal: this.g.surface?.pal('building') });
       return true;
     }
     if (!NEW_KINDS.has(p.kind)) return false;
     // Runde 10 (Grafik): breite Gebäude (Gewächshaus, Wunschbrunnen, Rathaus) im Sheet env_wide, 48x40, Boden unten
     if (hasSheet('env_wide') && hasAnim('env_wide', p.kind)) {
       const anim = p.kind === 'greenhouse' && this.life.fest && hasAnim('env_wide', 'greenhouse_bloom') ? 'greenhouse_bloom' : p.kind;
-      drawSprite(ctx, 'env_wide', anim, t + p.x * 0.01, p.x, -20);
+      drawSprite(ctx, 'env_wide', anim, t + p.x * 0.01, p.x, -20, { pal: this.g.surface?.pal('building') });
       return true;
     }
     const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env', 'belltower_ring');
@@ -1170,8 +1170,10 @@ export class Village {
     const hp = hasSheet('house_parts2') && hasAnim('house_parts2', 'house_base_' + st) ? 'house_parts2' : 'house_parts';
     if (hasSheet(hp) && hasAnim(hp, 'house_base_' + st)) {
       const pick = (part: string) => { const n = `house_${part}_${st}`; return dark && hasAnim(hp, n + '_dark') ? n + '_dark' : n; };
-      drawSprite(ctx, hp, pick('base'), t, x, -8);
-      for (let k = 0; k < fl; k++) drawSprite(ctx, hp, pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0 });
+      // Runde 13: Putz in der Farbe des Bioms (Wüste Lehm, Küste weiß-blau, Winter kühl …)
+      const wall = this.g.surface?.pal('wall');
+      drawSprite(ctx, hp, pick('base'), t, x, -8, { pal: wall });
+      for (let k = 0; k < fl; k++) drawSprite(ctx, hp, pick('mid'), t, x, -24 - 16 * k, { flip: ((h >>> k) & 1) > 0, pal: wall });
       drawSprite(ctx, hp, pick('roof'), t, x, -24 - 16 * fl, { pal: this.g.surface?.pal('roof') });
       this.houseDeco(ctx, x, -16, fl, 16, h, t);
       return;

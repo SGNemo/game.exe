@@ -3720,7 +3720,7 @@ export class Game {
       if (gl) glow(ctx, gl[0], gl[1], gl[2] + Math.sin(t * 7 + p.x) * 1.5, '255,150,130', 0.45, 'lin');
     }
     this.village.renderLife(ctx, x0, x1);
-    this.surface.renderFront(ctx);
+    this.surface.renderFront(ctx, x0, x1);
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
@@ -4018,6 +4018,16 @@ export class Game {
       const m = 2 + Math.round((1 - a) * 3);
       ctx.fillRect(X - 1 - m, Y - 1 - m, 1, 1); ctx.fillRect(X + m, Y - 1 - m, 1, 1);
       ctx.fillRect(X - 1 - m, Y + m, 1, 1); ctx.fillRect(X + m, Y + m, 1, 1);
+      // Runde 13: kleiner Licht-Ring, der sich vom getroffenen Nagel ausbreitet und verblasst
+      if (a < 0.9 && !this.fxLean) {
+        const rr = 3 + (1 - a) * 7;
+        ctx.globalAlpha = 0.45 * a;
+        ctx.fillStyle = c;
+        for (let q = 0; q < 12; q++) {
+          const an = q * Math.PI / 6;
+          ctx.fillRect(Math.round(p.x + Math.cos(an) * rr), Math.round(p.y + Math.sin(an) * rr), 1, 1);
+        }
+      }
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -4026,6 +4036,7 @@ export class Game {
     this.px.renderFever(ctx, t);
     this.px.renderSlot(ctx, t);
     this.deep.renderTraps(ctx, t);
+    this.art.renderBallShadows(ctx);
     // Schweif in der Farbe der Kugel: drei kleiner werdende Pixel-Quadrate gegen die Flugrichtung
     const segs = this.fxLean ? 2 : 3;
     ctx.globalCompositeOperation = 'lighter';
