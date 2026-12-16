@@ -14,7 +14,7 @@ import { currentTrack, onTrackChange } from '../music';
 import { AMB_DEF, AMB_SILENT, getAmbVolume, setAmbience, setAmbVolume } from '../ambsound';
 import { getVolumes, isMusicOn, isMuted, setMusic, setMuted, setVolumes, sfx, unlockAudio, VOL_DEF } from '../sfx';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from '../world/fx';
-import { getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP } from './display';
+import { AWAY_FPS, FrameGate, getAwaySave, getFpsCap, getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP } from './display';
 import { closeModal, isModalOpen, openModal } from './modal';
 import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
@@ -493,8 +493,12 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   let world: MenuWorld | null = null;
   const menuW = () => ui.getBoundingClientRect().right + 24;
   let alive = true, last = performance.now(), ambT = 0;
+  const gate = new FrameGate(), cap = getFpsCap(), awaySave = getAwaySave();
   const frame = (now: number) => {
     if (!alive) return;
+    requestAnimationFrame(frame);
+    // Leistung: gleiche Bildraten-Bremse wie im Spiel
+    if (!gate.pass(now, awaySave && !document.hasFocus() ? Math.min(cap || AWAY_FPS, AWAY_FPS) : cap)) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     mascot.update(dt);
@@ -507,7 +511,6 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       // leise Nacht-Geräusche am Lagerfeuer (Wind, Grillen, Knistern); mit der Spielwelt mischt die Welt selbst
       if ((ambT -= dt) <= 0) { ambT = 0.25; setAmbience({ ...AMB_SILENT, wind: 0.3, crickets: 0.7, fire: 0.45, owl: 0.4 }); }
     }
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   // eigene Kopie des Spielstands: die Welt im Menü darf ihn verändern, gespeichert wird davon nichts

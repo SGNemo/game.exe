@@ -13,6 +13,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Permanente Lo-Fi-Musik: mehr Tracks, nahtlos ineinander übergehend
 - Angenehmes Early Game
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
+- **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
 ## Runde 3 (läuft, gestartet 2026-12-15)
 

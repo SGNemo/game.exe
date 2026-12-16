@@ -144,32 +144,58 @@ export class OreChute {
 
   /** Rinne: offene Holzrinne (Rückwand mit Brettern, zwei Seitenleisten), alle 48 px ein Querbalken im Fels.
    *  Von oben am Feld bis in den Trichter, im Nebel nur schwach. Wird nach dem Nebel gezeichnet. */
+  /** Leistung: die Rinne ist fest, sie wird einmal in eine Leinwand gemalt (neu nur bei anderer Länge). */
+  private cache: HTMLCanvasElement | null = null;
+  private cacheKey = '';
+  private chuteCanvas(): HTMLCanvasElement {
+    const W = CHUTE_W, top = this.top, bottom = this.bottom - 2, key = top + ':' + bottom;
+    if (this.cache && this.cacheKey === key) return this.cache;
+    const c = this.cache ?? document.createElement('canvas');
+    // Ursprung: x - 6 (Querbalken ragen 6 heraus), y = top
+    c.width = W + 12; c.height = Math.max(1, bottom - top);
+    const x = c.getContext('2d')!, X = 6;
+    x.clearRect(0, 0, c.width, c.height);
+    for (let ya = Math.floor(top / 16) * 16; ya < bottom; ya += 16) {
+      const a0 = Math.max(ya, top), b0 = Math.min(ya + 16, bottom), h = b0 - a0;
+      if (h <= 0) continue;
+      const a = a0 - top;
+      x.fillStyle = 'rgba(6,3,12,0.4)'; x.fillRect(X + W, a, 2, h);
+      x.fillStyle = '#1a0e08'; x.fillRect(X, a, W, h);
+      x.fillStyle = '#3a2214'; x.fillRect(X + 3, a, W - 6, h);
+      x.fillStyle = '#9a6a3c'; x.fillRect(X + 1, a, 2, h);
+      x.fillStyle = '#c99256'; x.fillRect(X + 1, a, 1, h);
+      x.fillStyle = '#6a4424'; x.fillRect(X + W - 3, a, 2, h);
+      for (let yy = Math.ceil(a0 / 8) * 8; yy < b0; yy += 8) { x.fillStyle = '#26160c'; x.fillRect(X + 3, yy - top, W - 6, 1); }
+      if (ya % BEAM_EVERY === 0 && ya >= top && ya + 4 <= bottom) {
+        const yb = ya - top;
+        x.fillStyle = '#1a0e08'; x.fillRect(X - 6, yb, W + 12, 5);
+        x.fillStyle = '#5c3a20'; x.fillRect(X - 5, yb + 1, W + 10, 3);
+        x.fillStyle = '#8a5a32'; x.fillRect(X - 5, yb + 1, W + 10, 1);
+        x.fillStyle = '#d8c8a8'; x.fillRect(X - 4, yb + 2, 1, 1); x.fillRect(X + W + 3, yb + 2, 1, 1);
+      }
+    }
+    this.cache = c; this.cacheKey = key;
+    return c;
+  }
+
   renderChute(ctx: CanvasRenderingContext2D) {
     if (!this.on) return;
     const g = this.g, v = g.view, W = CHUTE_W;
     const x = Math.round(this.x - W / 2), y0 = Math.max(this.top, Math.floor(v.y0) - 4), y1 = Math.min(this.bottom - 2, Math.ceil(v.y1) + 4);
     if (y1 <= y0 || x + W + 6 < v.x0 || x - 6 > v.x1) return;
+    const cv = this.chuteCanvas(), top = this.top;
+    // je 16er-Abschnitt Deckkraft (im Nebel blass); gleiche Deckkraft hintereinander = ein Bild-Aufruf
+    let runA = -1, runFrom = y0;
+    const flush = (to: number) => {
+      if (runA < 0 || to <= runFrom) return;
+      ctx.globalAlpha = runA;
+      ctx.drawImage(cv, 0, runFrom - top, cv.width, to - runFrom, x - 6, runFrom, cv.width, to - runFrom);
+    };
     for (let ya = Math.floor(y0 / 16) * 16; ya < y1; ya += 16) {
-      const a = Math.max(ya, y0), b = Math.min(ya + 16, y1), h = b - a;
-      if (h <= 0) continue;
-      ctx.globalAlpha = g.fogAt(this.x, ya + 8) ? 0.3 : 1;
-      // Schatten rechts, Umriss, Rückwand, Seitenleisten
-      ctx.fillStyle = 'rgba(6,3,12,0.4)'; ctx.fillRect(x + W, a, 2, h);
-      ctx.fillStyle = '#1a0e08'; ctx.fillRect(x, a, W, h);
-      ctx.fillStyle = '#3a2214'; ctx.fillRect(x + 3, a, W - 6, h);
-      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x + 1, a, 2, h);
-      ctx.fillStyle = '#c99256'; ctx.fillRect(x + 1, a, 1, h);
-      ctx.fillStyle = '#6a4424'; ctx.fillRect(x + W - 3, a, 2, h);
-      // Bretter-Fugen der Rückwand
-      for (let yy = Math.ceil(a / 8) * 8; yy < b; yy += 8) { ctx.fillStyle = '#26160c'; ctx.fillRect(x + 3, yy, W - 6, 1); }
-      // Querbalken mit Nägeln
-      if (ya % BEAM_EVERY === 0 && ya >= y0 && ya + 4 <= y1) {
-        ctx.fillStyle = '#1a0e08'; ctx.fillRect(x - 6, ya, W + 12, 5);
-        ctx.fillStyle = '#5c3a20'; ctx.fillRect(x - 5, ya + 1, W + 10, 3);
-        ctx.fillStyle = '#8a5a32'; ctx.fillRect(x - 5, ya + 1, W + 10, 1);
-        ctx.fillStyle = '#d8c8a8'; ctx.fillRect(x - 4, ya + 2, 1, 1); ctx.fillRect(x + W + 3, ya + 2, 1, 1);
-      }
+      const al = g.fogAt(this.x, ya + 8) ? 0.3 : 1;
+      if (al !== runA) { flush(Math.max(ya, y0)); runA = al; runFrom = Math.max(ya, y0); }
     }
+    flush(y1);
     ctx.globalAlpha = 1;
     // Einwurf oben: breiter Rand am Schacht
     if (this.top >= y0 - 2 && this.top <= y1) {

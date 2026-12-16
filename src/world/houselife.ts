@@ -158,7 +158,12 @@ function drawLaundry(ctx: CanvasRenderingContext2D, v: HouseView) {
   ctx.fillStyle = '#5a3e2a'; ctx.fillRect(x1, y - 1, 1, 16); ctx.fillRect(x1 - 1, y - 1, 3, 1); // Pfosten
   ctx.fillStyle = '#c8b8d8';
   const lo = Math.min(x0, x1), hi = Math.max(x0, x1), mid = (lo + hi) / 2;
-  for (let xx = lo; xx <= hi; xx++) ctx.fillRect(xx, y + (Math.abs(xx - mid) < 3 ? 1 : 0), 1, 1);
+  // Leine hängt in der Mitte 1 Pixel durch: drei Stücke statt je Pixel ein Rechteck (Leistung)
+  let run = lo;
+  for (let xx = lo; xx <= hi + 1; xx++) {
+    const dy = (k: number) => (Math.abs(k - mid) < 3 ? 1 : 0);
+    if (xx > hi || dy(xx) !== dy(run)) { ctx.fillRect(run, y + dy(run), xx - run, 1); run = xx; }
+  }
   const wind = v.wind, aw = Math.abs(wind);
   for (let k = 0; k < 3; k++) {
     const cx = Math.round(x0 + s * (2 + k * 3.2)) - (s < 0 ? 2 : 0);

@@ -107,3 +107,39 @@ export class AutoRes {
     return false;
   }
 }
+
+/** Leistung (Dauerthema „flüssig“): höchste Bildrate. 0 = so schnell wie der Bildschirm (z. B. 144 Hz). */
+const FPS_KEY = 'kb-fps';
+export const FPS_CAPS: { v: number; label: string; hint: string }[] = [
+  { v: 30, label: '30', hint: '30 Bilder je Sekunde: am sparsamsten' },
+  { v: 60, label: '60', hint: '60 Bilder je Sekunde: flüssig und sparsam (empfohlen)' },
+  { v: 0, label: 'Max', hint: 'so viele Bilder, wie der Bildschirm kann (z. B. 144): braucht am meisten Leistung' },
+];
+export const getFpsCap = () => read<number>(FPS_KEY, v => FPS_CAPS.some(s => s.v === v), 60);
+export const setFpsCap = (v: number) => write(FPS_KEY, v);
+
+/** Sparen, wenn das Spiel-Fenster nicht aktiv ist (man schaut woanders hin): keine Schwebe-Zahlen, höchstens 30 Bilder/s. */
+const AWAY_KEY = 'kb-away-save';
+export const AWAY_FPS = 30;
+export const getAwaySave = () => read<boolean>(AWAY_KEY, v => typeof v === 'boolean', true);
+export const setAwaySave = (v: boolean) => write(AWAY_KEY, v);
+
+/**
+ * Bildraten-Bremse: entscheidet je Bildschirm-Bild (requestAnimationFrame), ob gezeichnet wird.
+ * Mit Rest-Zeit, damit z. B. auf 144 Hz im Schnitt genau 60 Bilder herauskommen (abwechselnd jedes 2. und 3.).
+ */
+export class FrameGate {
+  private acc = 0;
+  private prev = -1;
+  /** t = Zeitstempel von requestAnimationFrame (ms), cap = Bilder je Sekunde (0 = jedes Bild). */
+  pass(t: number, cap: number): boolean {
+    const d = this.prev < 0 ? 1e9 : t - this.prev;
+    this.prev = t;
+    if (!cap) { this.acc = 0; return true; }
+    const iv = 1000 / cap;
+    this.acc += d;
+    if (this.acc < iv - 1) return false; // 1 ms Spielraum: rAF-Zeiten schwanken leicht
+    this.acc = Math.min(iv, Math.max(0, this.acc - iv));
+    return true;
+  }
+}

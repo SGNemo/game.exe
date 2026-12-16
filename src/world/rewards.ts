@@ -570,9 +570,16 @@ export class Rewards {
   }
 
   private drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number) {
-    const px = [[-2, -1], [-1, -2], [1, -2], [2, -1], [-2, 0], [-1, 0], [0, -1], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2], [-1, -1], [1, -1]];
+    // Leistung: ein Pfad statt 16 fillRect je Herz, nur im Bild
+    if (!this.g.inView(x, y, 4)) return;
+    if (!heartPath) {
+      heartPath = new Path2D();
+      for (const [dx, dy] of HEART_PX) heartPath.rect(dx * 0.8, dy * 0.8, 0.9, 0.9);
+    }
     ctx.fillStyle = '#ff6a9a';
-    for (const [dx, dy] of px) ctx.fillRect(Math.round(x) + dx * 0.8, Math.round(y) + dy * 0.8, 0.9, 0.9);
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.fill(heartPath);
+    ctx.translate(-Math.round(x), -Math.round(y));
   }
 
   /** Ersatz-Icon, bis die Grafik da ist: Kreis in der Powerup-Farbe mit Symbol. */
@@ -595,3 +602,6 @@ export class Rewards {
     ctx.fillText(sym[kind], x, y + 0.5);
   }
 }
+
+const HEART_PX = [[-2, -1], [-1, -2], [1, -2], [2, -1], [-2, 0], [-1, 0], [0, -1], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2], [-1, -1], [1, -1]];
+let heartPath: Path2D | null = null;
