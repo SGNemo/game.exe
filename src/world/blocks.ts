@@ -116,10 +116,10 @@ export class BlockFx {
 
   // ---------------- Zeichnen ----------------
   /** Block einer Art zeichnen (Sprite aus 'block_kind', sonst Platzhalter auf dem Gestein). */
-  /** Runde 22: ausgefranstes Material-Bild; Seiten zu Nachbarn anderer Art (auch Gang) bekommen Franse. */
+  /** Runde 22: ausgefranstes Material-Bild; Seiten zu Block-Nachbarn anderer Art bekommen Franse (zum Gang bleibt die Kante). */
   private ragged(i: number, k: BlockKind, hh: number): HTMLCanvasElement | null {
     const f = this.g.field, cx = f.x(i), cy = f.y(i);
-    const other = (dx: number, dy: number) => { const j = f.at(cx + dx, cy + dy); return j < 0 || !f.isAlive(j) || f.kindOf(j) !== k; };
+    const other = (dx: number, dy: number) => { const j = f.at(cx + dx, cy + dy); return j >= 0 && f.isAlive(j) && !f.solid[j] && f.kindOf(j) !== k; };
     const mask = (other(-1, 0) ? SIDE_L : 0) | (other(1, 0) ? SIDE_R : 0) | (other(0, -1) ? SIDE_U : 0) | (other(0, 1) ? SIDE_D : 0);
     const n = sheets.block_kind.animations[k].frames.length;
     return raggedSheet('block_kind', k, n > 1 ? hh % n : 0, mask);
