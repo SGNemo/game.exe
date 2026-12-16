@@ -714,10 +714,20 @@ export class ExpeditionPlus {
     if (!ex.cable || !g.s.exp.cableBuilt || !f.wing.wl) return;
     const x0 = f.left + BLOCK, x1 = f.left + f.width - BLOCK, y = -20;
     if (!g.inView((x0 + x1) / 2, y, f.width / 2)) return;
+    // Runde 22: das Seil läuft durch festes Erdreich, allein sah es wie ein Strich übers Bild aus.
+    // Darum ein schmaler, dunkler Seil-Stollen dahinter (mit hellerer Unterkante und Stützbalken), dann wirkt es gewollt.
+    ctx.fillStyle = 'rgba(12,7,18,0.55)';
+    ctx.fillRect(x0 - 3, y - 9, x1 - x0 + 6, 16);
+    ctx.fillStyle = 'rgba(12,7,18,0.35)';
+    ctx.fillRect(x0 - 3, y - 10, x1 - x0 + 6, 1);
+    ctx.fillStyle = 'rgba(150,110,80,0.35)';
+    ctx.fillRect(x0 - 3, y + 7, x1 - x0 + 6, 1);
+    ctx.fillStyle = 'rgba(90,52,32,0.8)';
+    for (let bx = x0 + 3 * BLOCK; bx < x1 - BLOCK; bx += 4 * BLOCK) ctx.fillRect(Math.round(bx), y - 9, 2, 16);
     // Masten an beiden Enden und Seil mit leichtem Durchhang
     ctx.fillStyle = '#5a3420';
     ctx.fillRect(x0 - 1, y - 4, 3, 14); ctx.fillRect(x1 - 1, y - 4, 3, 14);
-    ctx.strokeStyle = 'rgba(200,184,160,0.85)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(170,140,110,0.9)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x0, y - 3); ctx.quadraticCurveTo((x0 + x1) / 2, y + 4, x1, y - 3); ctx.stroke();
     const q = this.gondola, gx = x0 + (x1 - x0) * q, gy = y - 3 + 7 * 4 * q * (1 - q) * 0.5 + 0.5;
     if (hasAnim('expedition2', 'cable_car')) drawSprite(ctx, 'expedition2', 'cable_car', t, gx, gy + 6);
