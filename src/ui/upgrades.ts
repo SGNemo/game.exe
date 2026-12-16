@@ -14,6 +14,7 @@ import { fmt } from '../format';
 import { effectStep } from './modal';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
+import { worldView } from '../world/showoff';
 import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
 import { hasMats, matCost, MAT_NAME, payMats, type Mat } from '../data/buildmats';
 import { BUILD_REQ, buildUnlocked } from '../data/village';
@@ -33,6 +34,8 @@ const TABS: { id: Tab; label: string; icon: IconKind; area: Area; groups: string
   { id: 'village', label: 'Dorf', icon: 'building', area: 'village', groups: ['Packs', 'Tiergarten'], tip: 'Packs und Tiergarten (solange es Kartenladen und Tiergarten noch nicht gibt)' },
   { id: 'bldg', label: 'Gebäude', icon: 'store', area: 'village', groups: [], tip: 'Gebäude bauen (mit Stein und anderem Material) und ausbauen: jedes hat eigene Upgrades (auch per Klick im Dorf)' },
   { id: 'homes', label: 'Häuser', icon: 'house', area: 'village', groups: ['Häuser', 'Offline'], tip: 'Wohnhäuser: Betten, Stockwerke, Ausbau, Nachtschicht' },
+  // Runde 17 (Wunsch der Person): alles, was die Karte verändert, an einem Ort; Kauf = Kamera fährt hin
+  { id: 'welt', label: 'Welt', icon: 'bridge', area: 'field', groups: [], tip: 'Was die Welt verändert: Feldgröße, Schächte, Seitenstollen, Basislager. Beim Kauf fährt die Kamera hin.' },
   { id: 'feld', label: 'Feld', icon: 'block', area: 'field', groups: ['Feld', 'Werkzeug', 'Powerups'], tip: 'Feld, Blöcke und Powerups' },
   { id: 'bau', label: 'Bauen', icon: 'wood', area: 'field', groups: ['Bauen', 'Expedition'], tip: 'Holz, Bauen und Expedition' },
   { id: 'kampf', label: 'Kampf', icon: 'monster', area: 'field', groups: ['Monster', 'Friedhof'], tip: 'Monster und Friedhof' },
@@ -49,6 +52,7 @@ const CATS: Record<string, { label: string; icon: IconKind }> = {
   Kugeln: { label: 'Kugeln', icon: 'ball' }, 'Erz & Adern': { label: 'Erz & Adern', icon: 'ore' }, 'Sonderblöcke': { label: 'Sonderblöcke', icon: 'block' },
   'Beben & Sprengen': { label: 'Beben & Sprengen', icon: 'aoe' }, Ereignisse: { label: 'Ereignisse', icon: 'luck' },
   Basislager: { label: 'Basislager', icon: 'sleep' },
+  'Feldgröße': { label: 'Feldgröße', icon: 'field' }, 'Schächte': { label: 'Schächte', icon: 'ladder' }, Seitenstollen: { label: 'Seitenstollen', icon: 'bridge' },
   'Häuser': { label: 'Wohnhäuser', icon: 'house' },
   Packs: { label: 'Packs', icon: 'pack' },
   Offline: { label: 'Offline', icon: 'offline' },
@@ -597,6 +601,9 @@ export class UpgradePanel {
       this.game.rewards.toast({ text: `${def.name} gebaut!`, sub: 'Steht jetzt im Dorf · Klick drauf für seine Upgrades', color: '#ffd166', icon: 'feat' });
     }
     spent(cost);
+    // Runde 17 (Wunsch der Person): Kauf verändert die Welt? Kamera fährt kurz hin, damit man sieht, was passiert
+    const view = worldView(this.game, def.id, lvl);
+    if (view) this.game.showOff(view);
     this.update();
     // Runde 15: hat der Kauf etwas Neues freigeschaltet? Dann sagen, was, und die neuen Zeilen kurz aufleuchten lassen
     const fresh = this.visibleDefs().filter(d => !before.has(d.id));

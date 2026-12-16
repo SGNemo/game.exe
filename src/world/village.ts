@@ -515,6 +515,18 @@ export class Village {
     if (key === 'homes') return this.props.find(q => q.kind.startsWith('house_') && q.n === 0);
     return this.find(key);
   }
+  /**
+   * Runde 17: Welt-Rechteck eines Orts für die Kamera nach einem Kauf (x0, y0, x1, y1). 'newhouse' = das
+   * zuletzt gebaute Wohnhaus. Mit etwas Dorf drumherum, damit man sieht, wo es steht.
+   */
+  placeRect(key: string): [number, number, number, number] | null {
+    const p = key === 'newhouse'
+      ? this.props.filter(q => q.kind.startsWith('house_')).reduce<EnvProp | undefined>((a, q) => (!a || (q.n ?? 0) > (a.n ?? 0) ? q : a), undefined)
+      : this.propFor(key);
+    if (!p) return null;
+    const w = Math.max(p.w ?? 30, 40);
+    return [p.x - w * 1.6, GROUND_Y + this.topY(p) - 24, p.x + w * 1.6, GROUND_Y + 14];
+  }
   /** Ort-Schlüssel eines Gebäudes (Gegenstück zu propFor). */
   private keyOf(p: EnvProp): string {
     return p.kind.startsWith('house_') ? (p.n === 0 ? 'homes' : '') : p.kind;

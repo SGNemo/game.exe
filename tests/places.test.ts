@@ -29,3 +29,15 @@ describe('Orte der Upgrades (Runde 12)', () => {
     expect(placeOf({ id: 'store', group: 'Nagelbrett' }, all).tab).toBe('board');
   });
 });
+
+describe('Reiter Welt (Runde 17)', () => {
+  it('Käufe, die die Karte verändern, stehen im Reiter Welt', () => {
+    const none = () => false;
+    for (const id of ['field', 'seile', 'foerderkorb', 'portal', 'seitenstollen', 'seilbahn', 'basislager', 'lager_feuer']) {
+      const u = UPGRADES.find(q => q.id === id);
+      expect(u, id).toBeTruthy();
+      expect(placeOf(u!, none).tab, id).toBe('welt');
+    }
+    expect(placeOf({ id: 'axt', group: 'Bauen' }, none).tab).toBe('bau');
+  });
+});
