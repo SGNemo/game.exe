@@ -43,11 +43,11 @@ export function drawExpMap(game: Game): HTMLCanvasElement {
     else if (found.has(i)) col = '#ffffff';
     else if (w.scanned.includes(i)) col = '#8af0ff';
     else if (f.vein[i]) col = (ORE_VALUE[f.vein[i]] || 1) > 6 ? '#b08ad0' : '#8a6aa0';
-    else col = f.side(f.x(i)) ? '#5a4a3a' : '#6a5a48';
+    else col = f.sideOf(i) ? '#5a4a3a' : '#6a5a48';
     ctx.fillStyle = col;
     ctx.fillRect(x, y, CELL, CELL);
     // Nebel über unerforschten Stollen
-    const sd = f.side(f.x(i));
+    const sd = f.sideOf(i);
     if ((sd === -1 && !w.open[0]) || (sd === 1 && !w.open[1])) { ctx.fillStyle = 'rgba(18,12,28,0.55)'; ctx.fillRect(x, y, CELL, CELL); }
   }
   // Ziel klar markieren: pulsierender Rahmen + Fähnchen darüber

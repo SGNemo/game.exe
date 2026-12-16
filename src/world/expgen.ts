@@ -41,20 +41,30 @@ export function placeGoal(f: Field, kind: string, caveCells: number[]): void {
   const w = f.wing;
   if (!w.wl || f.rows < 5) return;
   const gh = f.rows >= 9 ? 3 : 2;
-  for (let tries = 0; tries < 16; tries++) {
+  for (let tries = 0; tries < 24; tries++) {
     const side: -1 | 1 = rr() < 0.5 ? -1 : 1;
-    // Breite je Seite (die Stollen dürfen links und rechts verschieden breit sein)
-    const ww = (side < 0 ? w.wl : w.wr) - 2;
+    const y0 = 2 + Math.floor(rr() * Math.max(1, f.rows - gh - 2));
+    // Runde 17: Stollen-Breite je Reihe (schräge Schlucht, ausgefranste Außenwand): gemeinsamer Bereich der Ziel-Reihen
+    let a = 0, b = f.cols;
+    for (let y = y0; y < y0 + gh; y++) {
+      let ra = -1, rb = -1;
+      for (let x = 0; x < f.cols; x++) {
+        const i = f.at(x, y);
+        if (i < 0 || f.sideOf(i) !== side || f.edge?.[i]) continue;
+        if (ra < 0) ra = x;
+        rb = x + 1;
+      }
+      a = Math.max(a, ra); b = Math.min(b, rb);
+    }
+    const ww = b - a;
     if (ww < 2) continue;
     const gw = Math.min(4, ww);
-    const xs = side < 0 ? 0 : f.cols - w.wr + 2;
-    const x0 = xs + Math.floor(rr() * (ww - gw + 1));
-    const y0 = 2 + Math.floor(rr() * Math.max(1, f.rows - gh - 2));
+    const x0 = a + Math.floor(rr() * (ww - gw + 1));
     const cells: number[] = [];
     let bad = false;
     for (let y = y0; y < y0 + gh && !bad; y++) for (let x = x0; x < x0 + gw; x++) {
       const i = f.at(x, y);
-      if (i < 0 || f.isChasm(i) || f.edge?.[i]) { bad = true; break; }
+      if (i < 0 || f.sideOf(i) !== side || f.edge?.[i]) { bad = true; break; } // Runde 17: Schlucht verläuft schräg
       if (f.special[i] === 'treasure' || w.caches.includes(i)) continue; // Schatz/Fundstelle bleibt, gehört nur nicht zum Ziel
       cells.push(i);
     }
@@ -78,7 +88,7 @@ export function placeGoal(f: Field, kind: string, caveCells: number[]): void {
 export function placePockets(f: Field, n: { wasser: number; gas: number }, caveCells: number[]): void {
   const pockets: Pocket[] = (f.wing.pockets ||= []);
   const taken = new Set<number>();
-  const free = (i: number) => i >= 0 && f.side(f.x(i)) === 0 && f.y(i) >= 3 && !f.solid[i] && !f.special[i] && f.link[i] < 0
+  const free = (i: number) => i >= 0 && f.sideOf(i) === 0 && f.y(i) >= 3 && !f.solid[i] && !f.special[i] && f.link[i] < 0
     && !caveCells.includes(i) && !f.wing.caches.includes(i) && !taken.has(i);
   const want: PocketKind[] = [...Array(n.wasser).fill('wasser'), ...Array(n.gas).fill('gas')];
   for (const kind of want) {
