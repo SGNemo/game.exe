@@ -9,6 +9,8 @@ import { glow, glowPx } from './glow';
 import { daylight, dayPhase } from './sky';
 import type { Game } from './game';
 import type { EnvProp } from './village';
+import { GROUND_Y } from './field';
+import { WILD_NAME } from './wildpets';
 
 const rnd = Math.random;
 export type PlaceKind = 'tiergarten' | 'ruhmeshalle' | 'friedhof';
@@ -415,7 +417,10 @@ export class PlaceLife {
         x = hx + gx + Math.sin(ds.u * Math.PI * 2) * 4; y = gy; dir = Math.cos(ds.u * Math.PI * 2) >= 0 ? 1 : -1;
         peck = Math.sin(t * 5 + i) > 0.4;
       } else peck = night < 0.6 && Math.sin(t * 0.7 + i * 2) > 0.93;
-      this.dove(ctx, x, y, dir, fly, peck, night > 0.6, t + i);
+      // Runde 19: Tauben streicheln (hüpfen vor Freude)
+      const key = 'taube:' + i, pets = this.g.pets;
+      this.dove(ctx, x + pets.wiggle(key), y - pets.lift(key), dir, fly, peck, night > 0.6, t + i);
+      pets.add({ key, x, y: GROUND_Y + y, w: 8, h: 8, name: WILD_NAME.taube });
     }
   }
 

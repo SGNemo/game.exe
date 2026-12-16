@@ -8,6 +8,7 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { dayPhase, daylight } from './sky';
+import { WILD_NAME } from './wildpets';
 
 const h1 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -231,8 +232,12 @@ export class Surface {
       const a = Math.min(1, this.level - i);
       // stehend: mal grasen, mal ein kleiner Hopser (nur Optik)
       const rest = walking ? 'walk' : h1(i * 13 + Math.floor(t / 4)) < 0.45 ? 'graze' : h1(i * 17 + Math.floor(t / 4)) < 0.25 && t % 4 < 1 ? 'hop' : 'idle';
-      const an = hasAnim('surface_animal', `${name}_${rest}`) ? `${name}_${rest}` : `${name}_${walking ? 'walk' : 'idle'}`;
-      drawSprite(ctx, 'surface_animal', an, t + i * 0.37, Math.round(x), -fh / 2, { flip: left, alpha: a });
+      // Runde 19: anklickbar zum Streicheln; gestreichelt hüpft es vor Freude
+      const key = `wild:${this.biome.id}:${i}`, pets = g.pets, joy = pets.happy(key);
+      const an0 = joy ? 'hop' : rest;
+      const an = hasAnim('surface_animal', `${name}_${an0}`) ? `${name}_${an0}` : `${name}_${walking ? 'walk' : 'idle'}`;
+      drawSprite(ctx, 'surface_animal', an, t + i * 0.37, Math.round(x + pets.wiggle(key)), -fh / 2 - pets.lift(key), { flip: left, alpha: a });
+      if (a > 0.5) pets.add({ key, x, y: GROUND_Y, w: Math.min(20, sheets.surface_animal.frameW - 4), h: Math.min(16, fh - 2), name: WILD_NAME[name] ?? 'Tier' });
       if (name === 'glimmerschnecke' && this.night() > 0.3) glow(ctx, x, -8, 8, '78,224,208', 0.25 * this.night());
     }
   }

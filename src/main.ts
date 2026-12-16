@@ -410,7 +410,7 @@ async function start() {
     down = null;
     canvas.classList.remove('drag');
   });
-  canvas.addEventListener('pointerleave', () => { game.hover = null; canvas.classList.remove('hot'); });
+  canvas.addEventListener('pointerleave', () => { game.hover = null; game.pets.hover = null; canvas.classList.remove('hot'); });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
   // Runde 11: Kino-Modus per Knopf (unten am Spielfeld): blendet die UI aus, nur die Kamera-Knöpfe bleiben
   function setCine(on: boolean) {
