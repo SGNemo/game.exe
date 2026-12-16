@@ -1791,6 +1791,7 @@ def main():
     import sprites_berge  # Runde 11 Polish: ferne Bergkette (Tal, Schneeberge) ohne Spalten-Schatten
     import sprites_grand  # Runde 12: große Funktionsgebäude (env_grand 64x56)
     import sprites_round16  # Runde 11 Grafik: Nagel-Arten, Plinko-Spaß, Regenbogen-Pack
+    import sprites_tiergarten3  # Runde 15: neue Tiere, Bernstein/Tierbau, Wünsche, Gehege-Deko
     import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
     import sprites_monster2  # Runde 13 Grafik: alle Monster neu (Angriff), eigene Boss-Bilder
     import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
@@ -1875,6 +1876,7 @@ def main():
     sprites_berge.add_berge(sheets)
     sprites_grand.add_grand(sheets)
     sprites_round16.add_round16(sheets)
+    sprites_tiergarten3.add_tiergarten3(sheets)  # vor round17/18: Schlaf- und Ruhe-Bilder nehmen die neuen Tiere mit
     sprites_round17.add_round17(sheets)
     sprites_monster2.add_monster2(sheets)
     sprites_round18.add_round18(sheets)

@@ -30,7 +30,12 @@ export interface AnimalDef {
   desc: string;
   /** Runde 12: Tier einer Kern-Schicht (ab 200 m); zählt nicht für den Spielfortschritt „alle Tiere“ */
   deep?: boolean;
+  /** Runde 15: steckt nicht im Käfig, sondern im Bernstein oder als scheues Tier in einem Bau (zählt nicht für 100 %) */
+  via?: 'amber' | 'burrow';
 }
+/** Runde 15: wie ein Tier im Untergrund festsitzt. */
+export type RescueKind = 'cage' | 'amber' | 'burrow';
+export const viaOf = (a: AnimalDef): RescueKind => a.via || 'cage';
 
 export const ANIMALS: AnimalDef[] = [
   { id: 'hase', name: 'Mooshase', from: 70, rarity: 'common', bonus: 'speed', per: 0.02, col: ['#c8b8a0', '#8a7a68', '#ff9ad0'], shape: 'hop', desc: 'hoppelt im Kreis und mampft Moos' },
@@ -57,13 +62,19 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'phoenix', name: 'Phönix-Küken', from: 350, rarity: 'legendary', bonus: 'dmg', per: 0.04, col: ['#ff6a4a', '#b02a2a', '#ffd27a'], shape: 'bird', desc: 'zündet beim Gähnen kleine Flämmchen', deep: true },
   { id: 'weltenhirsch', name: 'Weltenhirsch-Kitz', from: 400, rarity: 'legendary', bonus: 'speed', per: 0.03, col: ['#e8c0d8', '#9a5a8a', '#7aff9a'], shape: 'big', desc: 'auf seinem Geweih sprießen winzige Blätter', deep: true },
   { id: 'himmelswal', name: 'Himmelswal-Baby', from: 500, rarity: 'legendary', bonus: 'ore', per: 0.04, col: ['#9ad8ff', '#3a6aa8', '#ffffff'], shape: 'big', desc: 'singt ganz leise, wenn es satt ist', deep: true },
+  // Runde 15: scheue Tiere im Bau (mit Tierfutter anlocken) und Tiere im Bernstein
+  { id: 'dachs', name: 'Grubendachs', from: 72, rarity: 'common', bonus: 'dmg', per: 0.02, col: ['#a8a4b8', '#2e2a3a', '#f4f0e8'], shape: 'round', desc: 'brummelt im Schlaf und gräbt sich gern ein', via: 'burrow' },
+  { id: 'eichhorn', name: 'Wurzel-Eichhörnchen', from: 78, rarity: 'common', bonus: 'speed', per: 0.02, col: ['#d8743a', '#8a3a1a', '#ffe0b0'], shape: 'hop', desc: 'versteckt Nüsse und vergisst die Hälfte', via: 'burrow' },
+  { id: 'waschbaer', name: 'Glitzer-Waschbär', from: 96, rarity: 'rare', bonus: 'shard', per: 0.03, col: ['#9a98a8', '#3a3448', '#ffd25a'], shape: 'round', desc: 'wäscht alles, was glänzt, im Teich', via: 'burrow' },
+  { id: 'libelle', name: 'Bernstein-Libelle', from: 84, rarity: 'rare', bonus: 'xp', per: 0.03, col: ['#ffb04a', '#a0581a', '#7ae8ff'], shape: 'bird', desc: 'hat Millionen Jahre geschlafen und ist putzmunter', via: 'amber' },
+  { id: 'gecko', name: 'Urzeit-Gecko', from: 118, rarity: 'epic', bonus: 'ore', per: 0.04, col: ['#5ad0a0', '#1e7a5a', '#ffd25a'], shape: 'long', desc: 'klebt an jeder Wand, sogar an Wolken', via: 'amber' },
 ];
-/** Tiere für den Spielfortschritt „alle Tiere“ (ohne die Tiere der Kern-Schichten). */
-export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep);
+/** Tiere für den Spielfortschritt „alle Tiere“ (ohne Kern-Schichten und ohne die Runde-15-Tiere aus Bau/Bernstein). */
+export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep && !a.via);
 
 // ---------------- Runde 12: kleine Tiergarten-Momente ----------------
 /** Nachtaktive Tiere: schlafen tagsüber, sind nachts wach (alle anderen schlafen nachts). */
-export const NIGHT_ANIMALS = new Set(['kauz', 'motte', 'sternkatze', 'fuchs']);
+export const NIGHT_ANIMALS = new Set(['kauz', 'motte', 'sternkatze', 'fuchs', 'waschbaer', 'dachs']);
 /** Tiere, die nie schlafen. */
 export const NO_SLEEP = new Set(['leerqualle']);
 /** Tiere, die nachts leuchten (RGB). */
@@ -77,11 +88,11 @@ export function asleep(id: string, night: number): boolean {
 }
 /** Lieblingstiere je Biom der Oberwelt: hüpfen dort fröhlicher, Streicheln wirkt länger. */
 export const BIOME_FAVS: Record<string, string[]> = {
-  tal: ['hase', 'frosch', 'maus'],
-  herbst: ['igel', 'fuchs', 'maulwurf', 'glutferkel'],
+  tal: ['hase', 'frosch', 'maus', 'eichhorn'],
+  herbst: ['igel', 'fuchs', 'maulwurf', 'glutferkel', 'eichhorn', 'dachs'],
   winter: ['otter', 'luchs', 'kauz', 'leerqualle'],
-  wueste: ['kroete', 'drache', 'schildkroete', 'phoenix'],
-  kueste: ['otter', 'axolotl', 'himmelswal', 'frosch'],
+  wueste: ['kroete', 'drache', 'schildkroete', 'phoenix', 'gecko'],
+  kueste: ['otter', 'axolotl', 'himmelswal', 'frosch', 'waschbaer', 'libelle'],
   kristall: ['kroete', 'luchs', 'fohlen', 'sternkatze', 'motte', 'weltenhirsch'],
 };
 /** Streicheln eines Lieblingstiers im eigenen Biom: so viel länger wirkt das Streichel-Glück. */
@@ -117,8 +128,11 @@ export interface ZooState {
   shiny: Record<string, number>;
   /** wie oft Tiere mitgeholfen haben */
   helped: number;
+  /** Runde 15: erfüllte Wünsche (Pflege-Punkte) je Art und insgesamt */
+  care: Record<string, number>;
+  wishes: number;
 }
-export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0 });
+export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0, care: {}, wishes: 0 });
 
 function readCounts(o: unknown): Record<string, number> {
   const out: Record<string, number> = {};
@@ -140,6 +154,8 @@ export function readZoo(data: unknown): ZooState {
     babies: readCounts(z.babies),
     shiny: readCounts(z.shiny),
     helped: Number(z.helped) || 0,
+    care: readCounts(z.care),
+    wishes: Math.max(0, Math.floor(Number(z.wishes) || 0)),
   };
 }
 
@@ -167,7 +183,7 @@ export function friendPoints(z: ZooState | undefined, id: string): number {
   if (!z) return 0;
   const n = z.animals[id] || 0;
   if (!n) return 0;
-  return n + (z.babies?.[id] || 0) + (SHINY_POINTS - 1) * (z.shiny?.[id] || 0) + Math.floor((z.fed?.[id] || 0) / FEED_PER);
+  return n + (z.babies?.[id] || 0) + (SHINY_POINTS - 1) * (z.shiny?.[id] || 0) + Math.floor((z.fed?.[id] || 0) / FEED_PER) + Math.floor((z.care?.[id] || 0) / CARE_PER);
 }
 
 /** Helfer-Tiere: was sie tun und wie oft (s, bei Freundschaft 1; schneller mit mehr Freundschaft und dem Upgrade Tierhelfer). */
@@ -178,6 +194,7 @@ export const HELPERS: HelperDef[] = [
   { id: 'otter', every: 60, text: 'bringt Treibholz aus der Quelle' },
   { id: 'maulwurf', every: 50, text: 'buddelt unten ein paar Blöcke mit' },
   { id: 'igel', every: 70, text: 'rollt zu Monstern und pikst sie' },
+  { id: 'eichhorn', every: 80, text: 'sammelt Nüsse als Tierfutter' },
 ];
 export const HELPER_BY_ID: Record<string, HelperDef> = Object.fromEntries(HELPERS.map(h => [h.id, h]));
 export function helperEvery(h: HelperDef, lvl: number, up: number): number {
@@ -185,16 +202,17 @@ export function helperEvery(h: HelperDef, lvl: number, up: number): number {
 }
 
 /** Welche Tiere in dieser Tiefe in einem Käfig stecken können. */
-export function animalsAt(depth: number): AnimalDef[] {
-  return ANIMALS.filter(a => depth >= a.from);
+export function animalsAt(depth: number, via: RescueKind = 'cage'): AnimalDef[] {
+  return ANIMALS.filter(a => depth >= a.from && viaOf(a) === via);
 }
 
 /**
  * Würfelt ein Tier für einen Käfig in dieser Tiefe. Arten, die man noch nicht hat, kommen
  * deutlich häufiger (neue Tiere sind der Dopamin-Moment); seltene Käfige (Expedition) heben die Seltenheit.
  */
-export function rollAnimal(depth: number, have: Record<string, number>, rare = false, r: () => number = Math.random): AnimalDef {
-  const pool = animalsAt(depth);
+export function rollAnimal(depth: number, have: Record<string, number>, rare = false, r: () => number = Math.random, via: RescueKind = 'cage'): AnimalDef {
+  let pool = animalsAt(depth, via);
+  if (!pool.length) pool = animalsAt(depth);
   if (!pool.length) return ANIMALS[0];
   // Runde 12: Tiere der aktuellen Kern-Schicht kommen dort deutlich öfter (Tiere je Zone)
   const w = pool.map(a => RARITY_WEIGHT[a.rarity] * (rare && a.rarity !== 'common' ? 3 : 1) * (have[a.id] ? 1 : 2.5) * (a.deep && depth - a.from < DEEP_HOME ? DEEP_HOME_BOOST : 1));
@@ -206,6 +224,45 @@ export function rollAnimal(depth: number, have: Record<string, number>, rare = f
 /** Runde 12: Tiere einer Kern-Schicht kommen in den ersten so vielen Metern ab ihrer Schicht so viel öfter. */
 export const DEEP_HOME = 120;
 export const DEEP_HOME_BOOST = 6;
+
+// ---------------- Runde 15: Bernstein und scheue Tiere im Bau ----------------
+/** Ab dieser Tiefe kann statt eines Käfigs ein Bernstein bzw. ein Tierbau im Feld stecken (= flachstes Tier dieser Art). */
+export const RESCUE_FROM: Record<'amber' | 'burrow', number> = {
+  amber: Math.min(...ANIMALS.filter(a => a.via === 'amber').map(a => a.from)),
+  burrow: Math.min(...ANIMALS.filter(a => a.via === 'burrow').map(a => a.from)),
+};
+/** Chance je Käfig-Platz, dass es ein Bernstein bzw. ein Bau wird. */
+export const AMBER_CHANCE = 0.18;
+export const BURROW_CHANCE = 0.2;
+/** Würfelt die Art eines Käfig-Platzes in dieser Tiefe. */
+export function rollRescue(depth: number, r: () => number = Math.random): RescueKind {
+  const x = r();
+  if (depth >= RESCUE_FROM.amber && x < AMBER_CHANCE) return 'amber';
+  if (depth >= RESCUE_FROM.burrow && x >= 1 - BURROW_CHANCE) return 'burrow';
+  return 'cage';
+}
+/** Scheue Tiere: so viel Tierfutter legen die Krümel als Lockfutter hin; mit Futter kommen sie so viel schneller heraus. */
+export const LURE_FOOD = 3;
+export const LURE_SPEED = 3;
+/** Ohne Lockfutter trauen sie sich nur so schnell heraus (Anteil vom Käfig-Tempo). */
+export const SHY_SPEED = 0.45;
+
+// ---------------- Runde 15: Wünsche und Pflege ----------------
+export type WishKind = 'ball' | 'brush' | 'treat';
+export const WISH_KINDS: WishKind[] = ['ball', 'brush', 'treat'];
+export const WISH_NAME: Record<WishKind, string> = { ball: 'will spielen', brush: 'will gebürstet werden', treat: 'will ein Leckerli' };
+/** So viele erfüllte Wünsche geben einen Freundschafts-Punkt. */
+export const CARE_PER = 4;
+/** Sekunden zwischen zwei Wünschen (Spielzeugkiste macht es öfter), so lange wartet ein Wunsch, höchstens so viele gleichzeitig. */
+export const wishEvery = (l: number) => 50 * Math.pow(0.85, l);
+export const WISH_LIFE = 45;
+export const WISH_MAX = 2;
+/** Kletterbaum: Chance, dass ein erfüllter Wunsch doppelt zählt. */
+export const doubleCare = (l: number) => 0.2 * l;
+/** Kuschelhöhle: Baby-Chance ×. */
+export const caveBaby = (l: number) => 1 + 0.25 * l;
+/** Tierpfleger: Chance, einen liegen gebliebenen Wunsch noch selbst zu erfüllen. */
+export const keeperWish = (l: number) => Math.min(0.8, 0.1 * l);
 
 /** Wie viele Käfige ein neues Feld bekommt (Erwartungswert, Rest per Zufall). */
 export function cagesPerField(depth: number, spur: number): number {
@@ -233,8 +290,15 @@ export const ZOO_UPGRADES: UpgradeDef[] = [
     effect: l => `Krümel finden ${pct(foodChance(l) / foodChance(0))} so oft Tierfutter beim Graben` },
   { id: 'kinderstube', name: 'Kinderstube', group: 'Tiergarten', baseCost: 1.2e7, growth: 3.5, max: 5, unlockOre: 0, depthStep: 0,
     effect: l => `beim Füttern ${pct(babyChance(l))} Chance auf ein Tierbaby (ab Freundschaft ${BABY_LEVEL})` },
+  // Runde 15: Gehege-Deko
+  { id: 'spielkiste', name: 'Spielzeugkiste', group: 'Tiergarten', baseCost: 6e6, growth: 3.5, max: 3, unlockOre: 0, depthStep: 0,
+    effect: l => `Tiere wünschen sich alle ${fmt(wishEvery(l))} s etwas (Ball, Bürste, Leckerli)` },
+  { id: 'kletterbaum', name: 'Kletterbaum', group: 'Tiergarten', baseCost: 9e6, growth: 3.6, max: 3, unlockOre: 0, depthStep: 0,
+    effect: l => `erfüllte Wünsche zählen mit ${pct(doubleCare(l))} Chance doppelt` },
+  { id: 'kuschelhoehle', name: 'Kuschelhöhle', group: 'Tiergarten', baseCost: 1.5e7, growth: 3.8, max: 3, unlockOre: 0, depthStep: 0,
+    effect: l => `Tierbabys ${pct(caveBaby(l) - 1)} öfter, Tiere schlafen in der Höhle` },
   { id: 'tierhelfer', name: 'Fleißige Tiere', group: 'Tiergarten', baseCost: 1e7, growth: 3.4, max: 6, unlockOre: 0, depthStep: 0,
-    effect: l => `Helfer-Tiere (Maus, Kauz, Otter, Maulwurf, Igel) arbeiten ${pct(1 - Math.pow(0.9, l))} schneller` },
+    effect: l => `Helfer-Tiere (Maus, Kauz, Otter, Maulwurf, Igel, Eichhörnchen) arbeiten ${pct(1 - Math.pow(0.9, l))} schneller` },
 ];
 
 const freed = (s: GameState) => s.zoo?.freed || 0;
@@ -245,6 +309,9 @@ Object.assign(BUILD_REQ, {
   tierpfleger: { text: '3 Tiere befreit', ok: (s: GameState) => freed(s) >= 3 },
   futtersuche: { text: 'erstes Tier gefüttert', ok: (s: GameState) => Object.keys(s.zoo?.fed || {}).length > 0 },
   kinderstube: { text: 'eine Art auf Freundschaft 3', ok: (s: GameState) => ANIMALS.some(a => friendLevel(friendPoints(s.zoo, a.id)) >= BABY_LEVEL) },
+  spielkiste: { text: 'erster Wunsch erfüllt', ok: (s: GameState) => (s.zoo?.wishes || 0) >= 1 },
+  kletterbaum: { text: '5 Wünsche erfüllt', ok: (s: GameState) => (s.zoo?.wishes || 0) >= 5 },
+  kuschelhoehle: { text: 'erstes Tierbaby', ok: (s: GameState) => Object.values(s.zoo?.babies || {}).some(n => n > 0) },
   tierhelfer: { text: 'ein Helfer-Tier im Tiergarten', ok: (s: GameState) => HELPERS.some(h => (s.zoo?.animals[h.id] || 0) > 0) },
 });
 
@@ -253,6 +320,7 @@ export interface ZooStats {
   oreMult: number; dmgMult: number; speedMult: number; shardMult: number; xpMult: number;
   lockTime: number; cageMult: number; petBuff: number; petDur: number; keeperEvery: number;
   foodChance: number; babyChance: number; helperUp: number;
+  wishEvery: number; doubleCare: number; keeperWish: number; toys: number; tree: number; cave: number;
 }
 
 /** Summe der Tier-Boni: je Art Bonus × Freundschafts-Stufe (gedeckelt, da es nur wenige Arten gibt). */
@@ -273,7 +341,11 @@ export function zooStats(s: GameState, L: (id: string) => number): ZooStats {
     petDur: petDur(L('leckerli')),
     keeperEvery: keeperEvery(L('tierpfleger')),
     foodChance: foodChance(L('futtersuche')),
-    babyChance: babyChance(L('kinderstube')),
+    babyChance: babyChance(L('kinderstube')) * caveBaby(L('kuschelhoehle')),
     helperUp: L('tierhelfer'),
+    wishEvery: wishEvery(L('spielkiste')),
+    doubleCare: doubleCare(L('kletterbaum')),
+    keeperWish: keeperWish(L('tierpfleger')),
+    toys: L('spielkiste'), tree: L('kletterbaum'), cave: L('kuschelhoehle'),
   };
 }

@@ -43,7 +43,7 @@ describe('Monster und Wächter der Kern-Schichten', () => {
 
 describe('Tiere der Kern-Schichten', () => {
   it('zählen nicht für den Spielfortschritt', () => {
-    expect(BASE_ANIMALS.length).toBe(ANIMALS.filter(a => a.from < 200).length);
+    expect(BASE_ANIMALS.length).toBe(ANIMALS.filter(a => a.from < 200 && !a.via).length);
     expect(BASE_ANIMALS.some(a => a.deep)).toBe(false);
   });
   it('kommen in ihrer Schicht öfter', () => {
