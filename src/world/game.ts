@@ -529,6 +529,8 @@ export class Game {
         p.type = type;
       }
     }
+    // Runde 16: Drehkreuze, Glocken und Ketten (world/spezialnaegel.ts)
+    k = this.px.spec.layout(this.pegs, this.pegRows, order, k);
     this.binTop = this.boardTop + 12 + rows * PEG_DY + 4;
     let count = Math.floor(bw / 26);
     if (count % 2 === 0) count--;
@@ -4259,6 +4261,7 @@ export class Game {
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     this.art.renderBack(ctx, t);
+    this.px.spec.renderBack(ctx, t);
     // Nägel: beim Treffer ein kurzer Pixel-Blitz in der Farbe der Kugel
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;

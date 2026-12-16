@@ -661,7 +661,8 @@ export class UpgradePanel {
       if (!crown) tag(row.ms ?? row.lv, `★ Lv ${hit[hit.length - 1]}!`, look.color);
     }
     const key = this.worldKey(def);
-    if (key && key !== 'plot') this.game.village.placeParty(key, look.color, crown || rank >= 3);
+    if (key === 'board') this.game.art.party(look.color, crown || rank >= 3);
+    else if (key && key !== 'plot') this.game.village.placeParty(key, look.color, crown || rank >= 3);
     if (crown || rank >= 3) fireworks(this.game, crown ? 3 : 2);
     sfx('milestone', crown ? 1.33 : 1 + Math.min(4, rank - 1) * 0.06);
     this.msQueue.push({ def, lvl: hit[hit.length - 1] });
