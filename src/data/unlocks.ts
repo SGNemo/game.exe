@@ -89,6 +89,9 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
   // Runde 8 "Jeder Lauf anders": Tagesaufgaben im Mid Game, Lauf-Herausforderungen nach dem ersten Kernbruch
   // Runde 12: Sternenhimmel über dem Dorf (Tagesstern, Sternenbilder mit kleinen Dauer-Boni)
+  // Runde 13: sobald das Basislager zum ersten Mal steht
+  { id: 'lager', name: 'Lager-Ausbau', text: 'Das Basislager wächst: Lagerfeuer, Kochstelle, Betten und Werkbank.',
+    when: s => !!s.exp?.campBuilt },
   { id: 'sterne', name: 'Sternenhimmel', text: 'Über dem Himmel funkeln Sternenbilder. Jeder Tag und jeder Meilenstein bringt einen Stern.',
     when: s => cosmosOpen(s) },
   { id: 'daily', name: 'Tagesaufgaben', text: 'Jeden Tag 3 kleine Aufgaben. Verpasst? Egal, morgen gibt es neue.',

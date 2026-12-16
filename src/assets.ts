@@ -372,6 +372,10 @@ export function hasAnim(name: string, anim: string): boolean {
 export function sheetFrame(name: string): number {
   return sheets[name]?.frameW ?? 0;
 }
+/** Höhe eines Frames (0, wenn das Sheet fehlt). */
+export function sheetFrameH(name: string): number {
+  return sheets[name]?.frameH ?? 0;
+}
 export function hasSheet(name: string): boolean {
   return !!sheets[name]?.custom;
 }

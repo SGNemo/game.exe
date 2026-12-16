@@ -264,7 +264,7 @@ function kernbruch(why: string) {
   const got = P.doKernbruch(s);
   if (got <= 0) return;
   g.restartRun();
-  rateHist.length = 0; rateNext = t + 600; // neue Erz-Rate nach dem Kernbruch (ab 0) ist keine Explosion: 10 min Anlauf
+  rateHist.length = 0; catchHist.length = 0; rateNext = t + 600; // neue Erz-Rate nach dem Kernbruch (ab 0) ist keine Explosion: 10 min Anlauf
   dugRun = 0;
   res.kernAt.push(Math.round(t));
   if (res.kernAt.length === 1) res.activeAt.k1 = Math.round(activeT);
@@ -400,6 +400,7 @@ const SAVEDIR = arg('savedir', 'tools/szenarien/hand');
 const savedAt = new Set<string>();
 // Explosions-Messung: größter Anstieg der Erz-Rate in 10 Minuten (Stichprobe jede Minute)
 const rateHist: number[] = [];
+const catchHist: boolean[] = []; // Stichprobe lag noch unter der Rekordtiefe (Aufholen nach dem Kernbruch)
 let rateNext = 0;
 let dugRun = s.run.maxDepth;
 function sampleRate() {
@@ -408,9 +409,11 @@ function sampleRate() {
   if (t < rateNext) return;
   rateNext = t + 60;
   rateHist.push(Math.max(1e-9, s.oreRate));
+  catchHist.push(s.kern.count > 0 && s.run.maxDepth < (s.kern.best || 0));
   if (rateHist.length > 10) {
     const r = rateHist[rateHist.length - 1] / Math.max(1e-9, rateHist[rateHist.length - 11]);
-    if (r > res.boom) { res.boom = r; res.boomAt = Math.round(t); res.boomDepth = s.run.maxDepth; }
+    // Runde 13: Aufholen nach dem Kernbruch (Rückenwind, Erinnerung) bis zur Rekordtiefe ist keine Explosion
+    if (!catchHist[catchHist.length - 11] && r > res.boom) { res.boom = r; res.boomAt = Math.round(t); res.boomDepth = s.run.maxDepth; }
   }
 }
 const t0 = Date.now();

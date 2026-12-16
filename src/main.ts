@@ -1,9 +1,11 @@
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
-import { currentTrack, fitsMood, heardTracks, isFollowing, onNewTrack, setFollowing, skipTrack, TRACKS } from './music';
+import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
+import { jukeboxCount, openJukebox } from './ui/jukebox';
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
+import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
 import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
@@ -115,8 +117,8 @@ function settings(refit: () => void, res: AutoRes) {
     <p>Lautstärke Umgebung (Wind, Grillen, Feuerknistern, Tropfen in der Höhle). Liegt immer leise unter der Musik.</p>
     <div class="slider"><input type="range" id="vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="volav">${Math.round(getAmbVolume() * 100)} %</b></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
-    <div class="row"><button id="follow">${isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus'}</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gehört: ${heardTracks().length} von ${TRACKS.length} Stücken</span></div>
-    <p>${TRACKS.length} Lo-Fi-Stücke, nahtlos. „Folgt dem Ort“ passt sie an Höhle, Dorf, Tageszeit und Wetter an.</p>
+    <div class="row"><button id="jukebox">Musik-Box öffnen ♪</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gesammelt: ${jukeboxCount().have} von ${TRACKS.length} Stücken</span></div>
+    <p>${TRACKS.length} Lo-Fi-Stücke, nahtlos. In der Musik-Box wählst du: passend zum Ort, Zufall oder ein Stück. Dort kannst du Stücke auch sperren.</p>
     <h3>Tipps</h3>
     <p>Kurze Erklärungen mit Pfeil, sobald etwas Neues dazukommt. Nachschlagen jederzeit über „?“ oben.</p>
     <div class="row"><button id="tipslex">Tipps und Erklärungen</button></div>
@@ -179,10 +181,7 @@ function settings(refit: () => void, res: AutoRes) {
     setCrackle(!isCrackleOn());
     $('crackle').textContent = isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus';
   });
-  $('follow').addEventListener('click', () => {
-    setFollowing(!isFollowing());
-    $('follow').textContent = isFollowing() ? 'Musik folgt dem Ort: an' : 'Musik folgt dem Ort: aus';
-  });
+  $('jukebox').addEventListener('click', () => openJukebox());
   $('mute').addEventListener('click', () => {
     setMuted(!isMuted());
     $('mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten';
@@ -239,7 +238,13 @@ async function start() {
   const s = loaded ?? newState();
   game = new Game(s);
   // Runde 10: neues Musikstück zum ersten Mal gehört -> kleine Meldung
-  onNewTrack(name => game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${heardTracks().length} von ${TRACKS.length} gehört`, color: '#9fe0ff', life: 4 }));
+  onNewTrack(name => game.rewards?.toast({ text: `Neues Stück: ${name}`, sub: `♪ ${jukeboxCount().have} von ${TRACKS.length} in der Musik-Box`, color: '#9fe0ff', life: 4 }));
+  // Runde 13: Sonder-Platten über den Fortschritt (Rekordtiefe, Kernbrüche)
+  onNewRecord(name => game.rewards?.toast({ text: `Neue Schallplatte: ${name}`, sub: '♪ jetzt in der Musik-Box', color: '#ff9ad0', life: 5 }));
+  const musicProgress = () => setMusicProgress({ depth: Math.max(game.s.totals.maxDepth || 0, game.s.run.maxDepth || 0), kern: game.s.kern.count || 0 });
+  musicProgress();
+  window.setInterval(musicProgress, 3000);
+  game.onJukebox = () => openJukebox();
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   setFxLevel(getFx());
@@ -339,10 +344,11 @@ async function start() {
   game.placeHints = panel.hints;
   game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
+    if (kind === 'jukebox') { openJukebox(); return; }
     const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
     if (!t) return;
     if (document.body.classList.contains('collapsed')) toggleSide();
-    panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined);
+    panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined, true, 'cat' in t ? t.cat : undefined);
   };
   $('views').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');

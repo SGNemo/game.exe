@@ -6,6 +6,7 @@ import { AOE_UPGRADES } from './aoe';
 import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './afk';
 import { BUILD_UPGRADES } from './build';
 import { EXPEDITION_UPGRADES } from './expedition';
+import { CAMP_UPGRADES } from './camp';
 import { PLINKO_UPGRADES } from './plinko';
 import { PEG_LV_BONUS } from './plinkofun';
 import { MONSTER_UPGRADES } from './monsters';
@@ -56,6 +57,8 @@ export interface UpgradeDef {
   needUnlock?: string;
   /** nur sichtbar, wenn dieses Upgrade gekauft ist (Ausbau einer Automatik) */
   needUp?: string;
+  /** Runde 13: erst sichtbar, wenn das Basislager in diesem Lauf steht */
+  needCamp?: boolean;
   /** nur sichtbar, wenn eine Kauf-Automatik läuft (gekauft oder dauerhaft) */
   needAnyAuto?: boolean;
   /** Schalter-Upgrade (0/1) für diese Automatik; verschwindet, wenn sie dauerhaft da ist */
@@ -144,6 +147,7 @@ export const UPGRADES: UpgradeDef[] = [
   ...STORY_UPGRADES,
   ...BUILD_UPGRADES,
   ...EXPEDITION_UPGRADES,
+  ...CAMP_UPGRADES,
   ...PORTAL_UPGRADES,
   ...BLOCK_UPGRADES,
   // Teamwork, Krümel-Level, Powerups: siehe data/rewards.ts
@@ -343,6 +347,7 @@ export function isVisible(s: GameState, u: UpgradeDef): boolean {
 function autoVisible(s: GameState, u: UpgradeDef): boolean {
   if (u.needUnlock && !isUnlocked(s, u.needUnlock)) return false;
   if (u.needUp && !(s.upgrades[u.needUp] || 0)) return false;
+  if (u.needCamp && !s.exp?.campBuilt && !(s.upgrades[u.id] || 0)) return false;
   if (u.needAnyAuto && !anyBuyerActive(s)) return false;
   if (u.autoOf && !(s.upgrades[u.id] || 0) && autoPermanent(s, u.autoOf)) return false;
   return true;
