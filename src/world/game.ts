@@ -5,7 +5,9 @@ import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } fr
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { outlined } from './label';
 import { mergeSize, splitWeights, mergeColor } from '../data/merge';
-import { relicLevel, rollRelic } from '../data/treasure';
+import { RELICS, relicLevel, rollRelic } from '../data/treasure';
+
+const RELIC_BY_ID = new Map(RELICS.map(r => [r.id, r]));
 import { Heroes } from './heroes';
 import { fmt } from '../format';
 import { matOf, setCloseness, sfx, wsfx } from '../sfx';
@@ -39,6 +41,7 @@ import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
+import { RelicRun } from './relicrun';
 import { Snug } from './snug';
 import { DeepDetail } from './deepdetail';
 import { DeepVista } from './deepvista';
@@ -163,7 +166,7 @@ export interface Krumel {
   seat?: number; seatFire?: number;
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
-  mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee'; house: number; rested: number; warm: number; biteN: number; vari: number;
+  mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee' | 'carry'; house: number; rested: number; warm: number; biteN: number; vari: number;
   plan?: DigPlan; // Runde 17: Grab-Vorhaben (Tunnel, Schacht, Treppe, Höhle)
   lastCell: number; dirX: number; dirY: number; // zuletzt abgebauter Block und Grabrichtung
   lastOre?: string; // Material des zuletzt abgebauten Blocks (Runde 6: Krümel bleiben gern beim Gleichen)
@@ -445,6 +448,7 @@ export class Game {
   nameOf(k: Krumel): string { return displayName(this.s, k.kind, this.rewards.data(k).slot); }
 
   restartRun() {
+    this.relicRun.flushAll(); // Runde 20: getragene Fundstücke gehen nie verloren
     this.st = computeStats(this.s);
     this.field = new Field(this.fieldCols(), this.st.fieldRows, 0, 0, this.chances(), undefined, this.st.layerSpan);
     this.field.appear = 0.3;
@@ -1067,6 +1071,7 @@ export class Game {
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
     this.life.update(dt);
+    this.relicRun.update();
     for (const k of this.krumel) {
       if (k.rested > 0) k.rested -= dt;
       if (k.warm > 0) k.warm -= dt;
@@ -1077,6 +1082,7 @@ export class Game {
       if (k.cast && k.cast > 0) k.cast -= dt;
       if (k.tpT && k.tpT > 0 && this.portals.tick(k, dt)) continue; // im Portal-Sprung
       if (this.monsters.updateKrumel(k, sp, dt)) continue; // Grab, Flucht, Jagd
+      if (k.mode === 'carry') { this.relicRun.step(k, sp, dt); continue; } // Runde 20: Fundstück ins Lager tragen
       if (k.mode === 'sleep') {
         k.rest -= dt;
         if (k.rest <= 0) {
@@ -2237,7 +2243,11 @@ export class Game {
     if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', FC.mult, 8); this.sparkle(x, y, 8); }
     if (special === 'shard') this.addShards(2, x, y);
     if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
-    if (special === 'treasure') this.findRelic(x, y);
+    if (special === 'treasure') {
+      // Runde 20: ein Krümel trägt das Fundstück erst ins Lager hoch (ohne Grafik/Träger: sofort wie früher)
+      const r = rollRelic(this.st.luck * 0.5, rnd);
+      if (!this.relicRun.pickUp(r.id, x, y, this.hitter)) this.creditRelic(r.id, x, y, true);
+    }
     if (special === 'ultra') this.findUltra(x, y);
     if (this.hitter?.kind === 'sammler' && f.vein[i]) { this.storeBall(value * st.sammlerMult, x, y, oreName); this.sparkle(x, y, 3); }
     if (this.hitter && (giga || special)) this.hitter.party = 1.2;
@@ -2281,17 +2291,21 @@ export class Game {
     if (f.alive === 0) this.fieldCleared();
   }
 
-  private findRelic(x: number, y: number) {
-    const r = rollRelic(this.st.luck * 0.5, rnd);
+  /** Fundstück gutschreiben (Runde 20: erst, wenn es im Lager angekommen ist). fx = mit Glanz und Ton. */
+  creditRelic(id: string, x: number, y: number, fx: boolean) {
+    const r = RELIC_BY_ID.get(id);
+    if (!r) return;
     const before = relicLevel(this.s.relics, r.id);
     this.s.relics[r.id] = (this.s.relics[r.id] || 0) + 1;
     const lvl = relicLevel(this.s.relics, r.id);
     const col = RARITY[r.rarity].color;
     const big = r.rarity === 'epic' || r.rarity === 'legendary';
-    this.sparkle(x, y, big ? 60 : 24);
-    this.ring(x, y, col, big ? 40 : 22);
-    if (big) this.ring(x, y, '#ffffff', 60);
-    sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
+    if (fx) {
+      this.sparkle(x, y, big ? 60 : 24);
+      this.ring(x, y, col, big ? 40 : 22);
+      if (big) this.ring(x, y, '#ffffff', 60);
+      sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
+    }
     const head = before === 0 ? `${RARITY[r.rarity].name}es Fundstück!` : lvl > before ? `Fundstück Level ${lvl}!` : 'Fundstück!';
     this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col };
     this.st = computeStats(this.s);
@@ -3421,6 +3435,7 @@ export class Game {
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (tilted) ctx.restore();
+      if (k.mode === 'carry') this.relicRun.draw(ctx, k, k.x + wob, dy - fh / 2, t); // Runde 20: Fundstück über dem Kopf
       // Runde 18 (nur Optik): am Feuer Hände wärmen oder eine Tasse halten
       if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack'))
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
@@ -4575,6 +4590,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 20: Krümel tragen Fundstücke ins Lager hoch (erst dort zählen sie) */
+  relicRun = new RelicRun(this);
   /** Runde 18: Nebel, Glühwürmchen, Pilzlichter, Krümel am Feuer, Regen im Schacht, Areal-Lichter (nur Optik). */
   snug = new Snug(this);
   /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
