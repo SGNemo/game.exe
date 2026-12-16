@@ -4,7 +4,7 @@
 // alte ohne Schlagzeug ausklingt. Jede Runde variiert (Tonart, Tempo, Akkord-Start, Melodie, Füllungen).
 // Runde 10: Die Musik folgt dem Ort (Höhlen-Art, Oberwelt-Biom, Tageszeit, Wetter): Die Stücke und
 // Auswahl-Regeln stehen in data/music.ts, world/ambience.ts meldet den Ort über setMusicMood().
-import { MOOD_DEFAULT, TRACKS, bestScore, moodKey, pickTrack, trackScore, type MusicMood, type Track } from './data/music';
+import { MOOD_DEFAULT, TRACKS, bestScore, moodKey, pickTrack, trackOpen, trackScore, type MusicMood, type MusicProgress, type Track } from './data/music';
 export { TRACKS, type Track } from './data/music';
 
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -54,8 +54,90 @@ const MOOD_HOLD = 14;
 const MIN_PLAY = 40;
 
 const store = (): Storage | null => (typeof localStorage !== 'undefined' ? localStorage : null);
-export function isFollowing(): boolean { return store()?.getItem(KEY_FOLLOW) !== '0'; }
-export function setFollowing(on: boolean) { store()?.setItem(KEY_FOLLOW, on ? '1' : '0'); }
+export function isFollowing(): boolean { return musicMode() === 'ort'; }
+export function setFollowing(on: boolean) { setMusicMode(on ? 'ort' : 'zufall'); }
+
+// ---------------- Runde 13: Musik-Box (Modus, Lieblingsstücke, gesperrte Stücke, Sonder-Platten) ----------------
+/** ort = passend zum Ort, zufall = bunt gemischt, eins = ein gewähltes Stück immer wieder */
+export type MusicMode = 'ort' | 'zufall' | 'eins';
+const KEY_MODE = 'kb-music-mode';
+const KEY_ONE = 'kb-music-one';
+const KEY_BAN = 'kb-music-ban';
+const KEY_FAV = 'kb-music-fav';
+const KEY_RECORDS = 'kb-music-records';
+let progress: MusicProgress = { depth: 0, kern: 0 };
+/** als Nächstes gewünscht (Musik-Box: ▶) */
+let queued = -1;
+let recordListeners: ((name: string) => void)[] = [];
+
+export function musicMode(): MusicMode {
+  const m = store()?.getItem(KEY_MODE);
+  if (m === 'ort' || m === 'zufall' || m === 'eins') return m;
+  return store()?.getItem(KEY_FOLLOW) === '0' ? 'zufall' : 'ort';
+}
+export function setMusicMode(m: MusicMode) {
+  store()?.setItem(KEY_MODE, m);
+  store()?.setItem(KEY_FOLLOW, m === 'ort' ? '1' : '0');
+  if (m === 'eins' && current >= 0 && !oneTrack()) store()?.setItem(KEY_ONE, TRACKS[current].name);
+}
+/** das Stück für den Modus „eins“ */
+export function oneTrack(): string { const n = store()?.getItem(KEY_ONE) ?? ''; return TRACKS.some(t => t.name === n) ? n : ''; }
+function nameList(key: string): string[] {
+  try { const v = JSON.parse(store()?.getItem(key) ?? '[]'); return Array.isArray(v) ? v.filter(n => TRACKS.some(t => t.name === n)) : []; } catch { return []; }
+}
+function toggleIn(key: string, name: string): boolean {
+  const l = nameList(key), i = l.indexOf(name);
+  if (i >= 0) l.splice(i, 1); else l.push(name);
+  store()?.setItem(key, JSON.stringify(l));
+  return i < 0;
+}
+export function bannedTracks(): string[] { return nameList(KEY_BAN); }
+export function favTracks(): string[] { return nameList(KEY_FAV); }
+/** Stück sperren/entsperren (kommt dann nie im Wechsel). Gibt true zurück, wenn jetzt gesperrt. */
+export function toggleBan(name: string): boolean {
+  const on = toggleIn(KEY_BAN, name);
+  if (on && favTracks().includes(name)) toggleIn(KEY_FAV, name);
+  // läuft das gesperrte Stück gerade, geht es weich weiter
+  if (on && current >= 0 && TRACKS[current].name === name && musicMode() !== 'eins') skipTrack();
+  return on;
+}
+export function toggleFav(name: string): boolean {
+  const on = toggleIn(KEY_FAV, name);
+  if (on && bannedTracks().includes(name)) toggleIn(KEY_BAN, name);
+  return on;
+}
+/** Fortschritt für die Sonder-Platten (aus dem Spielstand, oft gerufen, billig). */
+export function setMusicProgress(p: MusicProgress) {
+  progress = p;
+  const got = nameList(KEY_RECORDS);
+  let changed = false;
+  for (const t of TRACKS) if (t.need && trackOpen(t, p) && !got.includes(t.name)) {
+    got.push(t.name); changed = true;
+    for (const fn of recordListeners) fn(t.name);
+  }
+  if (changed) store()?.setItem(KEY_RECORDS, JSON.stringify(got));
+}
+/** Meldet, wenn der Fortschritt eine neue Sonder-Platte freischaltet. */
+export function onNewRecord(fn: (name: string) => void) { recordListeners.push(fn); }
+/** Ist das Stück frei (Sonder-Platten erst mit Fortschritt)? */
+export function isTrackOpen(name: string): boolean {
+  const t = TRACKS.find(x => x.name === name);
+  return !!t && (trackOpen(t, progress) || nameList(KEY_RECORDS).includes(name));
+}
+/** Stück in der Sammlung: gehört oder als Sonder-Platte freigeschaltet. */
+export function isCollected(name: string): boolean {
+  const t = TRACKS.find(x => x.name === name);
+  return !!t && (heardTracks().includes(name) || (!!t.need && isTrackOpen(name)));
+}
+/** Musik-Box ▶: dieses Stück als Nächstes, mit weichem Übergang. Im Modus „eins“ wird es das neue Stück. */
+export function playTrack(name: string) {
+  const i = TRACKS.findIndex(t => t.name === name);
+  if (i < 0 || !isTrackOpen(name)) return;
+  if (musicMode() === 'eins') store()?.setItem(KEY_ONE, name);
+  if (current === i && players.length === 1) return;
+  queued = i;
+  skipTrack();
+}
 /** Namen der schon gehörten Stücke */
 export function heardTracks(): string[] {
   try { const v = JSON.parse(store()?.getItem(KEY_HEARD) ?? '[]'); return Array.isArray(v) ? v.filter(n => TRACKS.some(t => t.name === n)) : []; } catch { return []; }
@@ -92,7 +174,16 @@ export function fitsMood(): boolean {
 }
 
 function pickNext(): number {
-  const i = pickTrack(mood, recent, isFollowing());
+  if (queued >= 0) { const q = queued; queued = -1; recent.push(q); return q; }
+  const mode = musicMode();
+  if (mode === 'eins') {
+    const one = TRACKS.findIndex(t => t.name === oneTrack());
+    if (one >= 0 && isTrackOpen(TRACKS[one].name)) return one;
+  }
+  const ban = new Set(bannedTracks()), fav = new Set(favTracks());
+  let allowed = TRACKS.map(t => isTrackOpen(t.name) && !ban.has(t.name));
+  if (!allowed.some(Boolean)) allowed = TRACKS.map(t => isTrackOpen(t.name));
+  const i = pickTrack(mood, recent, mode === 'ort', Math.random, { allowed, fav: TRACKS.map(t => fav.has(t.name)) });
   recent.push(i);
   if (recent.length > 12) recent.shift();
   return i;
