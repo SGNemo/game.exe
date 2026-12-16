@@ -18,6 +18,7 @@ import { matCost } from '../data/buildmats';
 import { BLOCK, CHASM, GROUND_Y, type Field, type SpecialChances } from './field';
 import { AREAL_BY_ID, pickAreale } from '../data/areale';
 import { glow } from './glow';
+import { RectBatch } from './batch';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
@@ -481,6 +482,7 @@ export class Expedition {
    * Runde 17: Areal sichtbar machen (nur Optik): leichter Farbschleier in der Farbe der Areal-Art und eine
    * deutliche Felskante an der festen Linie oben/unten und an der Außenwand (unzerstörbar).
    */
+  private arealBatch = new RectBatch();
   private renderAreal(ctx: CanvasRenderingContext2D, k: 0 | 1) {
     const f = this.g.field, v = this.g.view, ar = f.arealOf(k === 0 ? -1 : 1);
     if (!ar) return;
@@ -496,18 +498,21 @@ export class Expedition {
       ctx.fillRect(f.left + a * BLOCK, y * BLOCK, (b - a) * BLOCK, BLOCK);
     }
     // feste Felskante: dunkler Rand mit heller Oberkante auf der Seite zum Areal hin
+    // Runde 20: mit der Felskulisse nur noch ein Hauch dunkler (der Fels hat eigene Kanten und Motive); gebündelt gezeichnet
+    const scape = this.g.rockscape.on, B = this.arealBatch;
+    const dark = scape ? 'rgba(8,4,14,0.18)' : 'rgba(8,4,14,0.55)', edge = `rgba(${tint},${scape ? 0.3 : 0.45})`;
     for (let y = r0; y <= r1; y++) for (let x = 0; x < f.cols; x++) {
       if (!fixed(x, y)) continue;
       const px = f.left + x * BLOCK, py = y * BLOCK;
+      if (px + BLOCK < v.x0 || px > v.x1) continue;
       const open = (dx: number, dy: number) => inA(x + dx, y + dy) && !fixed(x + dx, y + dy);
-      ctx.fillStyle = 'rgba(8,4,14,0.55)';
-      ctx.fillRect(px, py, BLOCK, BLOCK);
-      ctx.fillStyle = `rgba(${tint},0.45)`;
-      if (open(0, 1)) ctx.fillRect(px, py + BLOCK - 2, BLOCK, 2);
-      if (open(0, -1)) ctx.fillRect(px, py, BLOCK, 2);
-      if (open(1, 0)) ctx.fillRect(px + BLOCK - 2, py, 2, BLOCK);
-      if (open(-1, 0)) ctx.fillRect(px, py, 2, BLOCK);
+      B.add(dark, px, py, BLOCK, BLOCK);
+      if (open(0, 1)) B.add(edge, px, py + BLOCK - 2, BLOCK, 2);
+      if (open(0, -1)) B.add(edge, px, py, BLOCK, 2);
+      if (open(1, 0)) B.add(edge, px + BLOCK - 2, py + (open(0, -1) ? 2 : 0), 2, BLOCK - (open(0, -1) ? 2 : 0) - (open(0, 1) ? 2 : 0));
+      if (open(-1, 0)) B.add(edge, px, py + (open(0, -1) ? 2 : 0), 2, BLOCK - (open(0, -1) ? 2 : 0) - (open(0, 1) ? 2 : 0));
     }
+    B.flush(ctx);
     // Name am offenen Areal klein oben
     if (f.wing.open[k]) {
       const cx = k === 0 ? f.left + f.chasmX(0, 1) * BLOCK / 2 : f.left + (f.chasmX(1, 1) + CHASM + f.cols) * BLOCK / 2;
