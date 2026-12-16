@@ -24,7 +24,9 @@ describe('Test-Szenarien (Balancing)', () => {
     expect(scenarioReached(s, SCENARIO_BY_ID.late1)).toBe(true);
     expect(scenarioReached(s, SCENARIO_BY_ID.mid)).toBe(false); // falscher Lauf
     s.kern.best = 250;
-    expect(scenarioReached(s, SCENARIO_BY_ID.end)).toBe(true); // Endgame: Rekordtiefe zählt
+    expect(scenarioReached(s, SCENARIO_BY_ID.end)).toBe(false); // Endgame: erst ab 10 Kernbrüchen
+    s.kern.count = 11; s.run.maxDepth = 205;
+    expect(scenarioReached(s, SCENARIO_BY_ID.end)).toBe(true);
   });
 
   it('Szenarien kommen in Spiel-Reihenfolge (ein Bot-Lauf speichert sie nacheinander)', () => {

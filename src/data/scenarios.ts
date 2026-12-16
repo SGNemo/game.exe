@@ -1,7 +1,7 @@
 // Test-Szenarien (Balancing): feste Spielstände an typischen Stellen des Spiels, damit Tests nicht jedes Mal
 // bei 0 anfangen. Erzeugt werden sie von einem echten Bot-Lauf (tools/bot.ts --saveat=…), der an jeder Stelle
 // den Spielstand speichert. Die Saat bestimmt den Lauf: gleiche Saat = gleicher Spielverlauf (kontrollierter Zufall),
-// mehrere Saaten = Streuung. Zwischenspeicher und Werkzeuge: tools/szenario.ts (npm run szenario).
+// mehrere Saaten = Streuung. Dauer je Saat (Bot klug, 1 CPU): early bis late3 ~2 min, late10 ~30 min, end ~35 min. Zwischenspeicher und Werkzeuge: tools/szenario.ts (npm run szenario).
 import type { GameState } from '../state';
 import { canKernbruch } from './progress';
 
@@ -22,14 +22,14 @@ export const SCENARIOS: Scenario[] = [
   { id: 'kern', name: 'Vor dem 1. Kernbruch', kern: 0, depth: 0, maxHours: 10 },
   { id: 'late1', name: '1 Kernbruch, 60 m', kern: 1, depth: 60, maxHours: 12 },
   { id: 'late3', name: '3 Kernbrüche, 100 m', kern: 3, depth: 100, maxHours: 16 },
-  { id: 'late10', name: '10 Kernbrüche, 120 m', kern: 10, depth: 120, maxHours: 30 },
-  { id: 'end', name: 'Endgame 250 m', kern: 0, depth: 250, maxHours: 40 },
+  { id: 'late10', name: '10 Kernbrüche, 120 m', kern: 10, depth: 120, maxHours: 20 },
+  { id: 'end', name: 'Endgame 200 m (Kern-Schichten)', kern: 0, depth: 200, maxHours: 22 },
 ];
 export const SCENARIO_BY_ID: Record<string, Scenario> = Object.fromEntries(SCENARIOS.map(x => [x.id, x]));
 
-/** Ist der Spielstand an der Stelle des Szenarios? (Endgame: Rekordtiefe zählt, egal wie viele Kernbrüche) */
+/** Ist der Spielstand an der Stelle des Szenarios? (Endgame: ab 10 Kernbrüchen im Lauf auf 200 m, egal wie viele genau) */
 export function scenarioReached(s: GameState, sc: Scenario): boolean {
-  if (sc.id === 'end') return Math.max(s.run.maxDepth, s.kern.best) >= sc.depth;
+  if (sc.id === 'end') return s.kern.count >= 10 && s.run.maxDepth >= sc.depth;
   if (s.kern.count !== sc.kern) return false;
   return sc.depth > 0 ? s.run.maxDepth >= sc.depth : canKernbruch(s);
 }
