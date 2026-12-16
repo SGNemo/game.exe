@@ -5,6 +5,7 @@ import { fmt } from '../format';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from '../world/game';
 import { esc } from './modal';
+import { denkmal, denkmalOn, DENKMAL_KERN, GLANZ_GEMS, glanzTotal, MON_GEMS, MON_KERN, MON_SHARDS, MON_STAGES, MON_TIERS, MONUMENTS, monKernMult, monProgress, nextGoal, rankOfStages, stagesDone } from '../data/denkmal';
 
 const pctOf = (cur: number, goal: number) => Math.max(0, Math.min(100, Math.round((cur / goal) * 100)));
 
@@ -50,5 +51,52 @@ export function bindMeisterSection(root: HTMLElement) {
       drawSprite(cx, 'endgame_icons', anim, 0, 16, 16, { scale: 2 });
       el.appendChild(c);
     } else el.textContent = got ? '★' : '☆';
+  }
+}
+
+/** Runde 14: Abschnitt „Denkmäler“ fürs Kern-Menü (ab dem 1. Kernbruch sichtbar, ab dem 4. aktiv). */
+export function denkmalSectionHtml(game: Game): string {
+  const s = game.s;
+  if ((s.kern?.count || 0) < 1) return '';
+  if (!denkmalOn(s)) {
+    return `<h3 id="kb-denkmal">Denkmäler <span style="color:var(--dim)">· ab dem ${DENKMAL_KERN}. Kernbruch</span></h3>
+      <p style="color:var(--dim)">Acht Denkmäler im Dorf wachsen mit langen Zielen: Bronze bis Sternen.</p>`;
+  }
+  const d = denkmal(s), n = stagesDone(s), r = rankOfStages(n), gl = glanzTotal(s);
+  const cards = MONUMENTS.map(m => {
+    const tier = Math.min(MON_TIERS.length, d.tier[m.id] || 0), glanz = d.glanz[m.id] || 0;
+    const v = m.get(s), next = nextGoal(m, tier, glanz);
+    const show = m.show ?? ((x: number) => fmt(Math.floor(x)));
+    const pips = MON_TIERS.map((t, i) => `<i title="${t.name}" style="${i < tier ? `background:${t.color};border-color:${t.color}` : ''}"></i>`).join('');
+    const p = Math.round(monProgress(m, v, tier, glanz) * 100);
+    const goal = next ? (m.less ? `unter ${show(next.goal)}` : show(next.goal)) : '';
+    const rew = !next ? 'alles geschafft ✓' : next.glanz ? `Glanz-Stern: +${GLANZ_GEMS} Gems` : `${MON_TIERS[tier].name}: +${numHtml(MON_SHARDS[tier])} ✧ +${MON_GEMS[tier]} Gems`;
+    return `<div class="dm-card"><span class="dm-ico" data-mon="${m.id}" data-tier="${tier}"></span>
+      <span><b style="color:${tier ? MON_TIERS[tier - 1].color : 'var(--ink)'}">${esc(m.name)}${glanz ? ` <span style="color:#fffbe0">${'★'.repeat(Math.min(5, glanz))}${glanz > 5 ? '+' + (glanz - 5) : ''}</span>` : ''}</b>
+        <small>${esc(m.what)}</small>
+        <span class="dm-pips">${pips}</span>
+        <span class="dm-val">${esc(show(v))}${goal ? ` / ${esc(goal)}` : ''}</span>
+        ${next ? `<span class="ms-bar"><i style="width:${p}%"></i></span>` : ''}
+        <span class="dm-rew">${rew}</span></span></div>`;
+  }).join('');
+  return `<h3 id="kb-denkmal">Denkmäler <span style="color:#ffd25a">· ${n} von ${MON_STAGES} Stufen</span>
+      <span style="color:var(--dim)">· jede Stufe +${Math.round(MON_KERN * 100)} % Kernsplitter (jetzt +${Math.round((monKernMult(s) - 1) * 100)} %)</span></h3>
+    <p class="dm-rank">Rang: <b style="color:#ffd25a">${esc(r.name)}</b>${r.next ? ` <span style="color:var(--dim)">· nächster: ${esc(r.next.name)} bei ${r.next.need} Stufen</span>` : ''}${gl ? ` · ${gl} Glanz-Sterne` : ''}</p>
+    <p style="color:var(--dim)">Die Denkmäler stehen im Dorf. Nach Sternen gibt es Glanz-Sterne ohne Ende.</p>
+    <div class="dm-grid">${cards}</div>`;
+}
+
+/** Sprites der Denkmäler (Sheet denkmal) in die Karten setzen. */
+export function bindDenkmalSection(root: HTMLElement) {
+  for (const el of root.querySelectorAll<HTMLElement>('.dm-ico')) {
+    const id = el.dataset.mon!, tier = Number(el.dataset.tier) || 0;
+    const anim = tier ? `${id}_${tier - 1}` : `${id}_ghost`;
+    if (!hasAnim('denkmal', anim)) { el.textContent = tier ? '★' : '☆'; continue; }
+    const c = document.createElement('canvas');
+    c.width = 32; c.height = 64;
+    const cx = c.getContext('2d')!;
+    cx.imageSmoothingEnabled = false;
+    drawSprite(cx, 'denkmal', anim, 0, 16, 32, { scale: 2 });
+    el.appendChild(c);
   }
 }

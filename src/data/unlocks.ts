@@ -108,6 +108,9 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => (s.kern?.count || 0) >= 2 },
   { id: 'tiefkern', name: 'Tiefer Kern', text: 'Kern-Baum Stufe 2: Tiefbrett, Tiefen-Echo, bald die 4. Walze.',
     when: s => (s.kern?.count || 0) >= 3 },
+  // Runde 14: Denkmäler im Dorf (Endgame-Ziele nach dem Tiefen Kern)
+  { id: 'denkmal', name: 'Denkmal-Platz', text: 'Acht Denkmäler im Dorf wachsen mit langen Zielen: Bronze bis Sternen.',
+    when: s => (s.kern?.count || 0) >= 4 },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 

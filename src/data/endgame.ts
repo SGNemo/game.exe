@@ -6,6 +6,7 @@
 // Balancing: Siegel-Bonus wirkt nur auf Kernsplitter (also erst nach dem Kernbruch), Early/Mid bleiben unverändert.
 import type { GameState } from '../state';
 import { CHAL_TIERS } from './challenges';
+import type { DenkmalState } from './denkmal';
 
 /** Tiefen-Echo (Kern-Upgrade k_echo): Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = 50 %). */
 export function echoShare(l: number) { return 0.5 + 0.05 * Math.min(6, l); }
@@ -21,6 +22,8 @@ export interface MeisterState {
   strata: number;
   /** schnellster Lauf bis zur Kern-Tiefe (Sekunden, 0 = noch keiner) */
   fastRun: number;
+  /** Runde 14: Denkmäler (data/denkmal.ts) */
+  mon?: DenkmalState;
 }
 export function newMeister(): MeisterState {
   return { seals: {}, deep: { balls: 0, bells: 0, chimes: 0 }, vier: 0, strata: 0, fastRun: 0 };

@@ -19,6 +19,7 @@ import { outlined } from './label';
 import { FUNCTION_BUILDINGS } from '../data/places';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
+import { denkmal, glanzTotal, MON_TIERS, MON_STAGES, MONUMENTS, monKernMult, rankOfStages, stagesDone } from '../data/denkmal';
 
 const rnd = Math.random;
 export interface EnvProp {
@@ -44,12 +45,15 @@ export interface VPart { x: number; y: number; vx: number; vy: number; life: num
 /** Runde 13: kleine Ruhe-Animationen der Bewohner (Sheet villager, je Stil mit _b/_c). */
 const VILLAGER_FIDGETS = ['stretch', 'look', 'yawn', 'wave', 'hum', 'sweep'];
 
+/** Runde 14: Denkmal-Platz: acht Sockel nebeneinander. */
+const DENKMAL_GAP = 15;
+const DENKMAL_W = DENKMAL_GAP * 8 + 22;
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
   statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
-  friedhof: 64, tiergarten: 128, ruhmeshalle: 50, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
+  friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
 const YARD = 9;
@@ -107,7 +111,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -167,6 +171,8 @@ export class Village {
     if (dorf && locked) place(n++ % 2 ? 1 : -1, 'plot_locked', { lockName: UPGRADE_BY_ID[locked]?.name ?? locked, lockText: BUILD_REQ[locked]?.text ?? '' });
     // Ruhmeshalle (Runde 8): Ehrenplatz für besondere Krümel, links neben den Gebäuden
     if (isUnlocked(s, 'ruhm')) place(-1, 'ruhmeshalle');
+    // Runde 14: Denkmal-Platz (Endgame-Ziele), rechts neben den Gebäuden
+    if (isUnlocked(s, 'denkmal')) place(1, 'denkmal');
     // Friedhof (Runde 3): nach dem ersten Krümel, den ein Monster erwischt hat, am linken Dorfrand
     if (this.g.monsters.hasGraveyard()) place(-1, 'friedhof');
     // Tiergarten (Runde 4): ab 50 m als Vorgeschmack, nach dem ersten befreiten Tier mit Tieren, am rechten Dorfrand
@@ -536,6 +542,7 @@ export class Village {
     if (p.kind === 'friedhof') { this.g.monsters.drawGraveyard(ctx, p); return true; }
     if (p.kind === 'tiergarten') { this.g.zoo.drawGarden(ctx, p.x); return true; }
     if (p.kind === 'ruhmeshalle') { this.drawHall(ctx, p); return true; }
+    if (p.kind === 'denkmal') { this.drawDenkmal(ctx, p, dark); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
     // Runde 11 (Polish): detailreiche Fassungen der Gebäude, 48x40, Boden unten
     if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
@@ -897,6 +904,80 @@ export class Village {
   }
 
   /** Runde 9: Ehrungs-Moment an der Halle (neuer Eintrag): Konfetti in den Farben der Ehre, Funkeln. */
+  /** Runde 14: neue Denkmal-Stufe: Denkmal leuchtet ein paar Sekunden sanft auf, Lichtfunken steigen. */
+  monumentParty(id: string) {
+    const p = this.find('denkmal');
+    const i = MONUMENTS.findIndex(m => m.id === id);
+    this.monGlow[id] = 4;
+    if (!p || i < 0) return;
+    const mx = p.x - (DENKMAL_GAP * 7) / 2 + i * DENKMAL_GAP;
+    const col = MON_TIERS[Math.max(0, (denkmal(this.g.s).tier[id] || 1) - 1)].color;
+    for (let k = 0; k < 18; k++) this.parts.push({ x: mx + (rnd() - 0.5) * 12, y: -10 - rnd() * 16, vx: (rnd() - 0.5) * 10, vy: -12 - rnd() * 14, life: 2.2, max: 2.2, kind: 'star', c: col });
+  }
+  private monGlow: Record<string, number> = {};
+
+  /**
+   * Runde 14: Denkmal-Platz. Acht Sockel; ein Denkmal erscheint ab Bronze und wechselt mit jeder Stufe das Material
+   * (Sprite denkmal: <id>_<stufe 0..5>, leerer Sockel <id>_ghost). Ab Gold sanftes Leuchten (kein Blinken),
+   * Glanz-Sterne kreisen langsam über dem Denkmal.
+   */
+  private drawDenkmal(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
+    const t = this.g.time, s = this.g.s, d = denkmal(s), x = Math.round(p.x);
+    const half = Math.round(p.w / 2) - 2;
+    // Pflaster mit Rand
+    ctx.fillStyle = '#4a4260'; ctx.fillRect(x - half, -1, half * 2, 2);
+    ctx.fillStyle = '#6e6688';
+    for (let k = 1; k < half * 2 - 1; k += 4) ctx.fillRect(x - half + k, -1, 3, 1);
+    ctx.fillStyle = '#2a2238'; ctx.fillRect(x - half, 1, half * 2, 1);
+    // Laternen an beiden Enden (nachts warmes, ruhiges Licht)
+    for (const side of [-1, 1]) {
+      const lx = x + side * (half - 3);
+      ctx.fillStyle = '#3a3048'; ctx.fillRect(lx, -16, 1, 15);
+      ctx.fillStyle = '#5a5070'; ctx.fillRect(lx - 1, -18, 3, 2);
+      ctx.fillStyle = dark ? '#ffd890' : '#c8b890'; ctx.fillRect(lx - 1, -21, 3, 3);
+      ctx.fillStyle = '#3a3048'; ctx.fillRect(lx - 1, -22, 3, 1);
+      if (dark) {
+        ctx.globalCompositeOperation = 'lighter';
+        const gr = ctx.createRadialGradient(lx, -19, 0, lx, -19, 12);
+        gr.addColorStop(0, 'rgba(255,200,120,0.35)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+        ctx.fillStyle = gr; ctx.fillRect(lx - 12, -31, 24, 24);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    MONUMENTS.forEach((m, i) => {
+      const mx = Math.round(x - (DENKMAL_GAP * 7) / 2 + i * DENKMAL_GAP);
+      const tier = Math.min(MON_TIERS.length, d.tier[m.id] || 0);
+      const boost = this.monGlow[m.id] || 0;
+      if (boost > 0) this.monGlow[m.id] = Math.max(0, boost - 1 / 60);
+      const glow = (tier ? MON_TIERS[tier - 1].glow : 0) * (dark ? 1.3 : 0.8) + Math.min(1, boost / 2) * 0.6;
+      if (glow > 0) {
+        // sanftes Atmen des Lichts (langsam, nie ganz aus)
+        const a = glow * (0.8 + 0.2 * Math.sin(t * 0.9 + i * 0.8));
+        const col = tier ? MON_TIERS[tier - 1].color : m.color;
+        ctx.globalCompositeOperation = 'lighter';
+        const gr = ctx.createRadialGradient(mx, -16, 0, mx, -16, 14);
+        gr.addColorStop(0, hexA(col, 0.45 * a)); gr.addColorStop(1, hexA(col, 0));
+        ctx.fillStyle = gr; ctx.fillRect(mx - 14, -30, 28, 28);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      const anim = tier ? `${m.id}_${tier - 1}` : `${m.id}_ghost`;
+      if (hasAnim('denkmal', anim)) drawSprite(ctx, 'denkmal', anim, t, mx, -16);
+      else {
+        // Platzhalter: Sockel und Block in Stufenfarbe
+        ctx.fillStyle = '#5c5070'; ctx.fillRect(mx - 6, -6, 12, 6);
+        if (tier) { ctx.fillStyle = MON_TIERS[tier - 1].color; ctx.fillRect(mx - 4, -6 - 4 - tier * 2, 8, 4 + tier * 2); }
+      }
+      // Glanz-Sterne kreisen langsam über dem Denkmal
+      const gl = Math.min(5, d.glanz[m.id] || 0);
+      for (let k = 0; k < gl; k++) {
+        const a = t * 0.6 + (k / gl) * Math.PI * 2;
+        const sx = Math.round(mx + Math.cos(a) * 6), sy = Math.round(-29 + Math.sin(a) * 2);
+        ctx.fillStyle = '#fffbe0'; ctx.fillRect(sx, sy, 1, 1);
+        ctx.fillStyle = 'rgba(200,200,255,0.6)'; ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 1, sy, 1, 1);
+      }
+    });
+  }
+
   hallParty(color = '#ffd166') {
     const p = this.find('ruhmeshalle');
     if (!p) return;
@@ -1117,6 +1198,13 @@ export class Village {
     } else if (p.kind === 'friedhof') {
       title = 'Friedhof'; lines.push('Hier ruhen Krümel, die ein Monster erwischt hat. Die Friedhof-Upgrades stehen links.');
       if (this.g.s.monster?.revived) lines.push(`Schon ${fmt(this.g.s.monster.revived)}-mal ist ein Krümel wieder aufgestanden.`);
+    } else if (p.kind === 'denkmal') {
+      const n = stagesDone(s), r = rankOfStages(n), gl = glanzTotal(s);
+      title = 'Denkmal-Platz';
+      lines.push(`Rang: ${r.name} · ${n} von ${MON_STAGES} Stufen${gl ? ` · ${gl} Glanz-Sterne` : ''}`);
+      lines.push(r.next ? `Nächster Rang „${r.next.name}“ bei ${r.next.need} Stufen` : 'Alle Denkmäler aus Sternen!');
+      lines.push(`Jede Stufe: dauerhaft +1 % Kernsplitter (jetzt +${Math.round((monKernMult(s) - 1) * 100)} %)`);
+      return { title, lines, buttons: [{ label: 'Ziele ansehen', act: () => this.g.onDenkmal?.() }] };
     } else if (p.kind === 'tiergarten') {
       title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
     } else if (p.kind === 'plot') {
@@ -1588,7 +1676,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'jukebox' || kind === 'friedhof' || kind === 'tiergarten';
+    || kind === 'statue' || kind === 'jukebox' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
 }
 
 /**
@@ -1618,4 +1706,10 @@ export function hallParts(s: Parameters<typeof hallStage>[0]) {
 function hash01(n: number): number {
   const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return v - Math.floor(v);
+}
+
+/** '#rrggbb' + Deckkraft -> rgba(...) (Runde 14, Denkmal-Leuchten). */
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 }
