@@ -326,7 +326,7 @@ export class Ambience {
         if (def.light) {
           const ly = def.hang ? T + 9 : T + BLOCK - 5;
           this.rest.push({ x: L + ox, y: ly, kind, light: def.light });
-          this.lights.push([L + ox, ly, def.light * 1.6]);
+          this.lights.push([L + ox, ly, def.light * (g.calm ? 1.2 : 1.6)]);
           glowPx(ctx, L + ox, ly, def.light * 0.45, kind === 'firefly_jar' ? 'moss' : kind === 'mushroom_lamp' ? 'cool' : 'warm', 0.3); // Runde 12: kleine Lichtinsel
         }
       }
@@ -434,7 +434,7 @@ export class Ambience {
     for (const [x, y] of g.torchSpots()) {
       if (!vis(x, y, 60)) continue;
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
-      glow(d, x, y - 4, 52 + fl * 4, WARM, 0.22);
+      glow(d, x, y - 4, (g.calm ? 40 : 52) + fl * 4, WARM, g.calm ? 0.17 : 0.22); // Runde 22: ruhige Tiefe, kleinerer Hof
       glow(d, x, y - 5, 14 + fl * 2, WARM_CORE, 0.35);
       // Runde 12: Lichtkegel nach unten mit Staub darin (Fackeln am Feldrand und an Gangwänden)
       if (y > GROUND_Y + 30) {

@@ -236,6 +236,29 @@ export function bilinear(v: ArrayLike<number>, cols: number, rows: number, fx: n
  * zwischen den Zell-Mitten verlaufen (keine Kante an der Zellgrenze). Landet so im Kachel-Zwischenspeicher.
  * Offene Zellen übernehmen den Schnitt ihrer Block-Nachbarn, damit der Verlauf am Gang nicht abbricht.
  */
+/**
+ * Runde 22 (Bewertung: Tiefe wirkt unruhig): weichzeichnen 3×3 (Mitte 4, Seiten 2, Ecken 1), damit ein einzelner
+ * Block nie als eigenes helles/dunkles Quadrat heraussticht. Am Rand zählen nur vorhandene Nachbarn.
+ */
+export function soften(v: Float32Array, cols: number, rows: number): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(v.length);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    let s = 0, w = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= rows) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx;
+        if (xx < 0 || xx >= cols) continue;
+        const k = (dx ? 1 : 2) * (dy ? 1 : 2);
+        s += v[yy * cols + xx] * k; w += k;
+      }
+    }
+    out[y * cols + x] = s / w;
+  }
+  return out;
+}
+
 export class ShadeLayer {
   on = true;
   private key = '';
@@ -264,7 +287,7 @@ export class ShadeLayer {
       }
       if (k) { dv[i] = sd / k; lv[i] = sl / k; }
     }
-    this.dv = dv; this.lv = lv;
+    this.dv = soften(dv, cols, rows); this.lv = soften(lv, cols, rows);
   }
   /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). */
   cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number) {
