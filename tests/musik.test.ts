@@ -53,3 +53,28 @@ describe('Musik: Stücke und Ort', () => {
     expect(bestScore(cave('kern', DEEP_M + 10))).toBeGreaterThan(bestScore(cave('kern', 10)) - 0.01);
   });
 });
+
+describe('Musik-Box (Runde 13)', () => {
+  it('Sonder-Platten erst mit Fortschritt, gesperrte Stücke nie', async () => {
+    const { trackOpen, trackHint, FAV_WEIGHT } = await import('../src/data/music');
+    const special = TRACKS.filter(t => t.need);
+    expect(special.length).toBeGreaterThanOrEqual(2);
+    for (const t of special) expect(trackOpen(t, { depth: 0, kern: 0 })).toBe(false);
+    for (const t of special) expect(trackOpen(t, { depth: 999, kern: 9 })).toBe(true);
+    for (const t of TRACKS) expect(trackHint(t).length).toBeGreaterThan(3);
+    const allowed = TRACKS.map(t => !t.need && t.name !== 'Krümel-Kaffee');
+    for (let i = 0; i < 500; i++) {
+      const n = pickTrack(MOOD_DEFAULT, [], i % 2 === 0, Math.random, { allowed });
+      expect(allowed[n]).toBe(true);
+    }
+    // nur ein Stück frei: es kommt immer, auch direkt hintereinander
+    const only = TRACKS.map((_, i) => i === 3);
+    const recent: number[] = [];
+    for (let i = 0; i < 20; i++) { const n = pickTrack(MOOD_DEFAULT, recent, true, Math.random, { allowed: only }); expect(n).toBe(3); recent.push(n); }
+    // Lieblingsstück kommt deutlich öfter
+    const fav = TRACKS.map((_, i) => i === 0);
+    let hits = 0;
+    for (let i = 0; i < 3000; i++) if (pickTrack(MOOD_DEFAULT, [], false, Math.random, { fav }) === 0) hits++;
+    expect(hits / 3000).toBeGreaterThan((FAV_WEIGHT / (TRACKS.length + FAV_WEIGHT - 1)) * 0.6);
+  });
+});

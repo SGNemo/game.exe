@@ -23,7 +23,15 @@ export interface Track {
   waves?: boolean;
   /** wozu das Stück passt */
   tags: string[];
+  /** Runde 13: Schallplatte, die erst der Fortschritt freischaltet (vorher läuft sie nie) */
+  need?: TrackNeed;
 }
+
+/** Runde 13: Bedingung für eine Sonder-Platte (Rekordtiefe, Kernbrüche). */
+export interface TrackNeed { depth?: number; kern?: number; text: string }
+/** Was die Musik vom Fortschritt wissen muss. */
+export interface MusicProgress { depth: number; kern: number }
+
 
 export const TRACKS: Track[] = [
   // ---- die ersten sieben Stücke (Runde 3) ----
@@ -118,7 +126,41 @@ export const TRACKS: Track[] = [
   { name: 'Schatzkiste', bpm: 84, chords: [[50, 53, 57, 60, 64], [55, 59, 62, 65], [52, 55, 59, 62], [57, 61, 64, 67]],
     scale: [62, 64, 65, 67, 69, 72, 74, 77], pad: 'pluck', lead: 'arp', drums: 'shuffle', swing: 0.18, tone: 2100,
     tags: ['hoehle', 'schatz', 'bernstein', 'koralle'] },
+  // ---- Runde 13: Sonder-Platten für die Musik-Box, erst über den Fortschritt ----
+  { name: 'Nachtschicht', bpm: 70, chords: [[45, 52, 55, 60, 64], [41, 48, 52, 57, 60], [43, 50, 53, 57, 62], [40, 47, 50, 55, 59]],
+    scale: [57, 60, 62, 64, 67, 69, 72, 74], pad: 'keys', lead: 'motif', drums: 'half', swing: 0.16, tone: 1500,
+    tags: ['hoehle', 'tief', 'nacht', 'stone', 'dorf'], need: { depth: 100, text: 'ab 100 m Rekordtiefe' } },
+  { name: 'Kernklang', bpm: 66, chords: [[48, 55, 59, 62, 64], [53, 57, 60, 64, 67], [45, 52, 55, 59, 62], [50, 53, 57, 60, 65]],
+    scale: [60, 62, 64, 67, 69, 71, 72, 76], pad: 'bell', lead: 'arp', drums: 'brush', swing: 0.1, tone: 1900,
+    tags: ['dorf', 'abend', 'kern', 'tief', 'hoehle'], need: { kern: 1, text: 'nach dem ersten Kernbruch' } },
 ];
+
+/** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
+export function trackOpen(tr: Track, p: MusicProgress): boolean {
+  const n = tr.need;
+  if (!n) return true;
+  return (n.depth === undefined || p.depth >= n.depth) && (n.kern === undefined || p.kern >= n.kern);
+}
+
+/** Runde 13: Wo man ein noch nicht gehörtes Stück findet (für die Musik-Box, kurz). */
+const PLACE_HINT: Record<string, string> = {
+  dirt: 'Wurzelwerk', pilz: 'Pilzgarten', loam: 'Lehmgrube', knochen: 'Knochenbett', stone: 'Tropfsteinhöhle', see: 'Glühwurm-See',
+  hardstone: 'Kristallgrotte', eis: 'Eishöhle', obsidian: 'Obsidian-Tiefen', riss: 'Sternenriss', magma: 'Magmakammer', asche: 'Aschefeld',
+  kern: 'Glutmantel', leere: 'Die Leere', stern: 'Sternenader', urfeuer: 'Urfeuer', herz: 'Weltenherz', jenseits: 'Jenseits',
+  moos: 'Moosgrotte', bernstein: 'Bernsteinhöhle', halle: 'Flüsterhalle', jade: 'Jadegarten', geist: 'Geisterhöhle', schwefel: 'Schwefelquellen',
+  schatz: 'Schatzgrotte', koralle: 'Korallengrotte', stube: 'Wurzelstube', uhr: 'Uhrwerkhalle',
+  tal: 'Lila Tal', herbst: 'Herbstwald', winter: 'Schneeberge', wueste: 'Rote Wüste', kueste: 'Sternenküste', kristall: 'Kristalltal',
+};
+const WHEN_HINT: Record<string, string> = {
+  regen: 'bei Regen', schnee: 'bei Schnee', gewitter: 'bei Gewitter', nebel: 'bei Nebel', sturm: 'bei Sturm', sterne: 'bei Sternschnuppen',
+  regenbogen: 'beim Regenbogen', nacht: 'nachts', abend: 'abends', tag: 'am Tag', tief: 'in der Tiefe', dorf: 'im Dorf', hoehle: 'in Höhlen',
+};
+export function trackHint(tr: Track): string {
+  if (tr.need) return tr.need.text;
+  const where = tr.tags.map(t => PLACE_HINT[t]).find(Boolean);
+  const when = tr.tags.map(t => WHEN_HINT[t]).filter(Boolean).filter(w => !where || (w !== 'im Dorf' && w !== 'in Höhlen'))[0];
+  return [where ? 'Ort: ' + where : '', when ?? ''].filter(Boolean).join(', ') || 'irgendwo unterwegs';
+}
 
 /** Wo und wann man gerade ist (kommt aus world/ambience.ts) */
 export interface MusicMood {
@@ -168,13 +210,22 @@ export function trackScore(tr: Track, m: MusicMood): number {
   return s;
 }
 
+/** Runde 13: Lieblingsstücke kommen so viel öfter. */
+export const FAV_WEIGHT = 3;
+/** Runde 13: nur diese Stücke (frei und nicht gesperrt), Lieblingsstücke öfter. */
+export interface PickOpts { allowed?: boolean[]; fav?: boolean[] }
+
 /**
  * Nächstes Stück: gewichteter Zufall nach Passung, die zuletzt gespielten bleiben außen vor.
  * `follow` = Musik folgt dem Ort; sonst einfach bunt gemischt.
  */
-export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: () => number = Math.random): number {
-  const block = new Set(recent.slice(-Math.min(6, TRACKS.length - 2)));
-  const w = TRACKS.map((tr, i) => block.has(i) ? 0 : follow ? Math.pow(trackScore(tr, m), 3) : 1);
+export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: () => number = Math.random, opt: PickOpts = {}): number {
+  const ok = TRACKS.map((_, i) => !opt.allowed || opt.allowed[i]);
+  const n = ok.filter(Boolean).length;
+  if (n === 0) return 0;
+  const keep = Math.min(6, Math.max(0, n - 2));
+  const block = new Set(keep > 0 ? recent.slice(-keep) : []);
+  const w = TRACKS.map((tr, i) => !ok[i] || block.has(i) ? 0 : (follow ? Math.pow(trackScore(tr, m), 3) : 1) * (opt.fav?.[i] ? FAV_WEIGHT : 1));
   const sum = w.reduce((a, b) => a + b, 0);
   let x = r() * sum;
   for (let i = 0; i < w.length; i++) { x -= w[i]; if (w[i] > 0 && x <= 0) return i; }
