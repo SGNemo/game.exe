@@ -9,7 +9,8 @@ const PAD = 9;
 
 export class Relics {
   /** Vergleich ohne Funde: ?funde=0 */
-  on = typeof location === 'undefined' || !/[?&]funde=0/.test(location.search);
+  // Runde 21 (Person: „will ich so gar nicht“): standardmäßig aus, zum Ansehen ?funde=1
+  on = typeof location !== 'undefined' && /[?&]funde=1/.test(location.search);
   list: Relic[] = [];
   private by: Int16Array = new Int16Array(0);
   private key = '';
