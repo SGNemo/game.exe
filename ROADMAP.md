@@ -201,7 +201,8 @@ Wunsch der Person: „Automatisierungs-Upgrades Stück für Stück freischalten,
 ## Runde 6: Expedition 2 (fertig)
 
 - Basislager (Zelte + Lagerfeuer unten im Schacht, Krümel schlafen dort; Plätze = Anteil der Dorf-Betten), Seilbahn (Gondel über dem Feld, schneller quer, Stollen-Loot höher), Expeditions-Ziele im Seitenstollen (Pilzgrotte, Alte Ruine, Kristallhöhle, ab 80 m Verlassenes Lager; Sammlung bleibt für immer und zählt zu 100 %), Tiefen-Scanner (ortet Ultra-Punkte, ab Stufe 3 mehr davon), Wasser-/Gastaschen (gesperrt bis Pumpe/Lüfter gebaut), neues Material Leuchtkristalle, Expeditions-Karte (Knopf ⌖).
-- Ideen dazu: Ziele mit eigener Mini-Ebene (Teleport in eine kleine Sonderkarte), Basislager-Ausbau (Koch, Werkbank, Lagerfeuer-Geschichten), Seilbahn transportiert Erz-Kugeln sichtbar, Unterwasser-Grotte hinter gesicherten Wassertaschen, Gas-Explosion als Ereignis (nur Optik, kein Schaden), Expeditions-Erfolge, Karten-Symbole für Monster und Käfige, Forscher-Krümel als eigene Art.
+- Runde 13 (0.10.38): Basislager-Ausbau umgesetzt: Lagerhöhle im Erdreich mit Lagerfeuer, Kochstelle, Schlafplätzen, Werkbank (je 3 Stufen, Erz + Stein/Glibber/Zahnräder/Kristall), Lager-Krümel als Deko, Klick aufs Lager öffnet den Ausbau. Ideen: Lager-Krümel mit Namen, Wäscheleine/Pilzbeet, Lager-Ereignis „Geschichten am Feuer“, zweites Lager tiefer.
+- Ideen dazu: Ziele mit eigener Mini-Ebene (Teleport in eine kleine Sonderkarte), Lagerfeuer-Geschichten im Basislager, Seilbahn transportiert Erz-Kugeln sichtbar, Unterwasser-Grotte hinter gesicherten Wassertaschen, Gas-Explosion als Ereignis (nur Optik, kein Schaden), Expeditions-Erfolge, Karten-Symbole für Monster und Käfige, Forscher-Krümel als eigene Art.
 
 ### Expeditions-Sprites (erledigt in Runde 5, Sheets `expedition` + `chasm`)
 
