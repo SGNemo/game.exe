@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
@@ -3169,6 +3170,7 @@ export class Game {
     this.village.update(dt);
     this.heroes.update(dt, this.s, this.villageHalf);
     this.scenery.update(dt);
+    this.water.update(dt);
     this.aoe.update(dt);
     this.zones.update(dt);
     this.stories.update(dt);
@@ -3306,6 +3308,7 @@ export class Game {
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);
     this.scenery.renderFront(ctx);
+    this.water.render(ctx); // Runde 21: fließendes Wasser (nur Optik)
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
@@ -4602,6 +4605,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 21: Wasser fließt nach unten und versickert (nur Optik, siehe waterflow.ts) */
+  water = new WaterFlow(this);
   /** Runde 20: Krümel tragen Fundstücke ins Lager hoch (erst dort zählen sie) */
   relicRun = new RelicRun(this);
   /** Runde 18: Nebel, Glühwürmchen, Pilzlichter, Krümel am Feuer, Regen im Schacht, Areal-Lichter (nur Optik). */

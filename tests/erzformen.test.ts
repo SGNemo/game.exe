@@ -126,4 +126,18 @@ describe('Erz-Formen (Runde 19)', () => {
     }
     expect(forms).toBeGreaterThan(5);
   });
+
+  it('Verbindungen mal dünn, mal dick: jede Breite bleibt an der Kante nahtlos, dick ist breiter als dünn', () => {
+    const width: number[] = [];
+    for (let w = 0; w < 3; w++) {
+      const a = bodyPixels('gold', 1, M_R, 3, 16, w << 2)!, b = bodyPixels('gold', 1, M_L, 9, 16, w)!;
+      let n = 0;
+      for (let y = 0; y < 16; y++) {
+        expect(a[(y * 16 + 15) * 4 + 3] === 255).toBe(b[(y * 16) * 4 + 3] === 255);
+        if (a[(y * 16 + 15) * 4 + 3] === 255) n++;
+      }
+      width.push(n);
+    }
+    expect(width[0]).toBeLessThan(width[2]);
+  });
 });
