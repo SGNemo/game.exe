@@ -44,6 +44,7 @@ import { Cozy } from './cozy';
 import { RelicRun } from './relicrun';
 import { Snug } from './snug';
 import { DeepDetail } from './deepdetail';
+import { Rockscape } from './rockscape';
 import { DeepVista } from './deepvista';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
@@ -4596,6 +4597,8 @@ export class Game {
   snug = new Snug(this);
   /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
   deepDetail = new DeepDetail(this);
+  /** Runde 20: unzerstörbarer Fels als Kulisse (Textur, Mehrblock-Motive, lebendige Kanten; nur Optik). */
+  rockscape = new Rockscape(this);
   /** Runde 16: ferne Kulisse der tiefsten Höhlen, Kern-Naht, Kernbruch-Moment (nur Optik). */
   deepVista = new DeepVista(this);
   /** Runde 20: Brett-Halle um das Nagelbrett (nur Optik). */
