@@ -384,6 +384,8 @@ async function start() {
     game.userActed();
   });
   canvas.addEventListener('pointermove', e => {
+    // Runde 15: Hover-Umriss an anklickbaren Orten (nur Maus, nicht beim Ziehen)
+    if (!down && e.pointerType === 'mouse') { const on = game.hoverAt(e.clientX - game.viewX, e.clientY); if (canvas.classList.contains('hot') !== on) canvas.classList.toggle('hot', on); }
     if (!down || down.id !== e.pointerId) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > 6) { down.moved = true; canvas.classList.add('drag'); }
@@ -399,6 +401,7 @@ async function start() {
     down = null;
     canvas.classList.remove('drag');
   });
+  canvas.addEventListener('pointerleave', () => { game.hover = null; canvas.classList.remove('hot'); });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); // Rechtsklick = Block markieren
   // Runde 11: Kino-Modus per Knopf (unten am Spielfeld): blendet die UI aus, nur die Kamera-Knöpfe bleiben
   function setCine(on: boolean) {
