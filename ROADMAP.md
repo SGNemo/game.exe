@@ -100,6 +100,13 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
+## Runde 15: Tiergarten mit neuen Tieren und Pflege (fertig, v0.10.53)
+
+- Fünf neue Tiere mit eigenen Sprites (`tools/sprites_tiergarten3.py`): Grubendachs, Wurzel-Eichhörnchen, Glitzer-Waschbär (im Bau), Bernstein-Libelle, Urzeit-Gecko (im Bernstein). Feld `via` in `ANIMALS`, zählen nicht für 100 % (`BASE_ANIMALS`).
+- Neue Befreiungs-Arten: Feld-Sonderblöcke `amber`/`burrow` (`rollRescue`, `RESCUE_FROM`), offener Bernstein mit Rissen, Bau mit Lockfutter (`LURE_FOOD`, ohne Futter langsamer `SHY_SPEED`).
+- Pflege: Wunsch-Bläschen (Ball, Bürste, Leckerli, `WISH_*`), Pflege-Punkte `z.care` (alle `CARE_PER` = +1 Freundschaft), Tierpfleger erfüllt liegen gebliebene Wünsche (`keeperWish`). Gehege-Deko als Upgrades Spielzeugkiste/Kletterbaum/Kuschelhöhle (Sheet `zoo_deco`), Eichhörnchen als Helfer (Nüsse = Futter).
+- Ideen: Babys wachsen heran, Tier-Fotograf, Lieblingsfutter je Art, Gehege-Ausbau als Gebäude, Tier des Tages, mehr Wunsch-Arten (Baden, Kuscheln), Bernstein mit Urzeit-Pflanzen als Kuriosität.
+
 ## Runde 13: Krümel-Portale für große Felder (fertig, v0.10.x)
 - Wunsch der Person: bei großem Feld sollen Krümel nicht ewig laufen/fliegen. Freischaltung „Krümel-Portale“ erst, wenn das Feld groß ist (ab 900 Zellen im Hauptfeld, Tipp dazu). Upgrade im Reiter Bauen: Steinbogen oben im Schacht + 1–5 schwebende Ringe im Feld, Sprung 1,4 s → 0,9 s.
 - Wirkung (Bot, 4 Saaten): vor dem 1. Kernbruch kaum, nach dem Kernbruch ca. +15 % Tempo.
