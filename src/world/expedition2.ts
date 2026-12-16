@@ -172,7 +172,7 @@ export class ExpeditionPlus {
     const cap = Math.max(2, g.st.beds * campShare(ex.camp));
     if (cap - this.campUsed < k.weight * 0.5) return false;
     const [cx, cy] = this.campCenter();
-    const p = g.pathHome(k, cx);
+    const p = g.pathHome(k, cx, false); // ohne Portal: das Lager liegt unten im Schacht
     const path: number[] = [];
     for (let n = 0; n < p.length; n += 2) {
       if (p[n + 1] < cy - 3) break;

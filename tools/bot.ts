@@ -134,6 +134,7 @@ if (process.env.PACKSRC) {
   });
 }
 const g: Game = new Game(s);
+if (process.env.NOPORTAL) g.portals.off = true; // Messen: Spiel ohne Krümel-Portale
 const curioSeen = new Set<string>(Object.keys(s.curio.found));
 const shardSrc: Record<string, number> = {};
 if (process.env.PACKSRC) {
@@ -535,6 +536,7 @@ res.final = {
   from: start0,
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
+if (process.env.PORTALS) console.log(`Portale: Stufe ${s.upgrades.portal || 0} · Ringe ${g.portals.cells.length} · Sprünge ${g.portals.jumps} · frei ${!!s.unlocked?.portal}`);
 if (process.env.EXPRANK) console.log(`Expedition: Ruf ${Math.floor(s.expRank.ruf)} · Aufträge ${s.expRank.done} · Ziele ${JSON.stringify(s.expLog)} · Brücken ${s.exp.bridges} · Fundstellen ${s.exp.finds} · Taschen ${s.exp.secured}`);
 log(`${res.speed}× Echtzeit, ${((Date.now() - t0) / 1000).toFixed(0)} s Rechenzeit`);
 if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));

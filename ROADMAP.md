@@ -89,6 +89,11 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 - Dorf-Deko: Krümel mit Hut und Peitsche bewacht den Götzen im Dorf, Handtuch hängt an der Wäscheleine, Holzschwert über der Tür der Schmiede.
 - Kabinett als Gebäude im Dorf (Vitrine mit den Fundstücken), Kuriositäten in der Ruhmeshalle des Finders erwähnen.
 
+## Runde 13: Krümel-Portale für große Felder (fertig, v0.10.x)
+- Wunsch der Person: bei großem Feld sollen Krümel nicht ewig laufen/fliegen. Freischaltung „Krümel-Portale“ erst, wenn das Feld groß ist (ab 900 Zellen im Hauptfeld, Tipp dazu). Upgrade im Reiter Bauen: Steinbogen oben im Schacht + 1–5 schwebende Ringe im Feld, Sprung 1,4 s → 0,9 s.
+- Wirkung (Bot, 4 Saaten): vor dem 1. Kernbruch kaum, nach dem Kernbruch ca. +15 % Tempo.
+- Ideen: Portal-Netz auf der Expeditions-Karte, Ringe per Klick versetzen, Portal-Ereignis (Wirbel spuckt Erz aus), eigener Ton, Krümel winken beim Durchgehen, Portal in Seitenstollen/Basislager.
+
 ## Tiefen-Krümel: neue Arten für Mid/Late/Endgame (fertig, v0.10.0)
 - Fünf Arten, Karte erst ab Rekordtiefe in Packs (`minDepth`, `DEEP_KINDS` in `data/cards.ts`): Kristall 45 m (Resonanz auf gleiches Erz ringsum), Glut 80 m (Brand, springt beim Zerbrechen weiter, max 60 Glutnester), Lanze 120 m (Speer durch eine Reihe), Stern 200 m (Sternschnuppe 3×3), Schatten 300 m (springt zu fernem freien Block, Aufprall auf Ziel + Nachbarn).
 - Upgrades (alle gedeckelt): Klangkristall, Glutkern, Wurfarm, Sternbild, Schattensprung. Set „Tiefenvolk“. Sprites `tools/sprites_round15.py` (läuft direkt nach Runde 2, damit Füße/Seil/Skins dazukommen).

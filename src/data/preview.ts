@@ -1,5 +1,6 @@
 // Vorfreude (Runde 7): Was bringt das nächste Level, was wird als Nächstes freigeschaltet?
 // Nur Anzeige: hier wird nichts gekauft, gezählt oder verändert. Die Anzeige steht in src/ui/preview.ts.
+import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { levelPacks, POWERS } from './rewards';
@@ -63,6 +64,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   },
   gamble: byDepth(32),
   expedition: byDepth(36),
+  portal: s => { const c = plannedCells(s); return { text: `wenn das Feld groß ist · ${c} von ${PORTAL_MIN_CELLS} Blöcken`, prog: clamp(c / PORTAL_MIN_CELLS) }; },
   rubbel: byDepth(38),
   offline: s => ({ text: `nach ${OFFLINE_PLAYSEC / 60} min Spielzeit · noch ${Math.max(1, Math.ceil((OFFLINE_PLAYSEC - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / OFFLINE_PLAYSEC) }),
   ultra: byDepth(40),
