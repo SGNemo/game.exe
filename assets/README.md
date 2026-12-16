@@ -324,3 +324,14 @@ Gleiche Sprache für alle Gebäude mit Upgrades: Steinsockel mit Goldkante, Wimp
 | `ore_rock` | 16×16, 64 Spalten | Erz im Gestein drumherum: `<erz>[_poor/_rich]@<gestein>` (13 Erze × 3 Dichten × 12 Gesteine inkl. `deep_*`, je 3 Varianten). Spiel: `oreRockAnim` in `src/world/game.ts` |
 
 Neues Wunder: Funktion in `sprites_wunder.py` + Eintrag in `WONDERS` (dort und in `src/data/wonders.ts`). Neues Erz oder Gestein: in `ORES`/`ROCKS` von `sprites_fels.py` ergänzen, dann gibt es alle Paare automatisch.
+
+## Runde 13 Grafik (`tools/sprites_monster2.py`, `tools/sprites_idle2.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `monster_<id>` (alle 12) | 20×18 | neu: idle (6, Atmen/Blinzeln), move (6), attack (6, Ausholen + Zuschlagen), hurt (2), die (5, verweht als Funken). Ersetzt die 16×14-Bilder aus Runde 3/12 |
+| `boss_<id>` | 32×28 (obere 6) / 40×36 (Wächter) | eigene Boss-Bilder in voller Auflösung, gleiche Animationen, mit Boss-Merkmalen. Krone/Name/Balken zeichnet das Spiel |
+| `krumel*` (alle) | 16×16 | + yawn, scratch, shake, hum (aus dem Ruhe-Bild, auch Skins/Shiny) |
+| `villager` | 12×12 | + stretch, look, yawn, wave, hum, sweep je Stil (`_b`, `_c`) |
+
+Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` = Boss-Stufe) + Eintrag in `MONSTERS`/`PAINT`.

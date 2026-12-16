@@ -11,11 +11,14 @@ import { fmt } from '../format';
 import { GROUND_Y } from './field';
 import type { Game } from './game';
 import { VillageLife } from './villagelife';
+import { PlaceLife } from './placelife';
 import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
 import { FUNCTION_BUILDINGS } from '../data/places';
+import { isMusicOn } from '../sfx';
+import { currentTrack } from '../music';
 
 const rnd = Math.random;
 export interface EnvProp {
@@ -38,11 +41,14 @@ export interface Villager {
 interface Fly { x0: number; y0: number; p: number; r: number }
 export interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' | 'dust' | 'spark' | 'chip' | 'confetti' | 'firework'; c?: string }
 
+/** Runde 13: kleine Ruhe-Animationen der Bewohner (Sheet villager, je Stil mit _b/_c). */
+const VILLAGER_FIDGETS = ['stretch', 'look', 'yawn', 'wave', 'hum', 'sweep'];
+
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  statue: 34, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
+  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
@@ -59,7 +65,7 @@ const SIGN_COLOR: Record<string, string> = {
   storehouse: '#c8a070', belltower: '#ffd166', library: '#9a8aff', windmill: '#f0f0d0', bank: '#ffd166', cardshop: '#ff9ad0',
   observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
-const LIT = /lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell/;
+const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
 const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
 /** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
@@ -85,7 +91,11 @@ export class Village {
   private floorMem = new Map<number, number>();
   private buildFx: { x: number; top: number; t: number }[] = [];
 
-  constructor(private g: Game) {}
+  /** Runde 13: Besucher, Tauben, Kerzen und mehr an Tiergarten, Ruhmeshalle und Friedhof (nur Optik) */
+  places: PlaceLife;
+  constructor(private g: Game) { this.places = new PlaceLife(g); }
+  /** Aufbau der Ruhmeshalle (für das Orts-Leben). */
+  hallInfo() { return hallParts(this.g.s); }
   get game() { return this.g; }
   /** Erz-Faktor während eines Dorffests. */
   get oreBoost() { return this.life.ore; }
@@ -106,6 +116,8 @@ export class Village {
     const cur = [f.shaftX0 - 6, f.shaftX1 + 6];
     // Runde 12: Krümel-Statue gleich neben dem Schacht (von Anfang an da): hier gibt es die Arbeiter-Upgrades
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
+    // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
+    if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
     let d = 0, n = 0, houseN = 0;
     const tier = L('houselvl');
     const floors = houseFloors(L('house'), floorsBuilt(L));
@@ -207,6 +219,11 @@ export class Village {
       if (rnd() < dt * 20) this.parts.push({ x: b.x + (rnd() - 0.5) * 24, y: b.top + rnd() * 6, vx: (rnd() - 0.5) * 20, vy: -10 - rnd() * 10, life: 0.8, max: 0.8, kind: 'dust' });
     }
     this.buildFx = this.buildFx.filter(b => b.t > 0);
+    // Runde 13: aus der Musik-Box schweben Noten, solange Musik läuft (nur Optik, nicht im Bot)
+    if (!g.headless && isMusicOn() && currentTrack()) {
+      const jb = this.props.find(p => p.kind === 'jukebox');
+      if (jb && Math.random() < dt * 1.4) this.parts.push({ x: jb.x + (Math.random() - 0.5) * 10, y: -38, vx: 0, vy: -9 - Math.random() * 5, life: 2.2, max: 2.2, kind: 'note' });
+    }
     // Kuchen-Rausch: die Bäckerei verteilt Kuchen, alle Krümel arbeiten doppelt so schnell
     if (vs.rushEvery > 0) {
       T.rush = (T.rush || 0) + dt;
@@ -214,6 +231,7 @@ export class Village {
     }
     if (this.rushT > 0) this.rushT -= dt;
     this.life.update(dt);
+    this.places.update(dt);
     this.speedMult = (this.rushT > 0 ? 2 : 1) * this.life.speed;
     // Weckruf: Glockenturm weckt alle und macht sie kurz wütend stark
     if (vs.bellEvery > 0) {
@@ -437,7 +455,8 @@ export class Village {
     const fn = FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten';
     if (fn) this.drawYard(ctx, p);
     if (p.kind === 'statue') this.drawStatue(ctx, p);
-    const done = p.kind === 'statue' || this.drawPropInner(ctx, p, dark);
+    if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
+    const done = p.kind === 'statue' || p.kind === 'jukebox' || this.drawPropInner(ctx, p, dark);
     if (done) this.drawHint(ctx, p);
     return done;
   }
@@ -471,7 +490,18 @@ export class Village {
     ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, -9, 10, 2);
     if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, this.g.time, x, -13 - 22, { scale: 2 });
     else { ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0'; ctx.fillRect(x - 8, -33, 16, 20); }
-    if (mat === 'gold' && Math.sin(this.g.time * 2.3) > 0.85) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); }
+    // sanfter Glanz (wird langsam hell und wieder dunkel, kein Aufblitzen)
+    const sh = mat === 'gold' ? Math.pow(Math.max(0, Math.sin(this.g.time * 0.8)), 6) : 0;
+    if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); ctx.globalAlpha = 1; }
+  }
+
+  /** Runde 13: Musik-Box (Platte dreht sich, solange Musik läuft; sonst gedimmt). */
+  private drawJukebox(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const x = Math.round(p.x), on = isMusicOn() && !!currentTrack();
+    if (hasAnim('jukebox', 'play')) { drawSprite(ctx, 'jukebox', on ? 'play' : 'off', this.g.time, x, -20); return; }
+    ctx.fillStyle = '#a86e43'; ctx.fillRect(x - 11, -34, 22, 34);
+    ctx.fillStyle = '#1c1230'; ctx.fillRect(x - 7, -28, 14, 12);
+    ctx.fillStyle = '#ff4fb4'; ctx.fillRect(x - 1, -23, 2, 2);
   }
 
   /** Runde 12: goldener Pfeil über einem Ort, an dem gerade etwas kaufbar ist (sanft auf und ab, kein Blinken). */
@@ -628,6 +658,17 @@ export class Village {
     }
   }
 
+  /** Runde 13 (nur Optik): Bewohner strecken sich, schauen sich um, gähnen, winken, summen oder klopfen Staub ab.
+   *  Fest per Hash je Bewohner und 4-s-Fenster, ohne Zufallszahlen. */
+  private idleFidget(v: Villager): string {
+    const seed = (v.id ?? 0) * 13.37 + (v.home ?? 0) * 3.1 + v.variant.length;
+    const win = Math.floor(this.g.time / 4 + seed * 0.37);
+    const h = (n: number) => { const x = Math.sin(seed * 127.1 + win * 311.7 + n * 74.7) * 43758.5453; return x - Math.floor(x); };
+    if (h(1) > 0.3) return 'idle';
+    const a = VILLAGER_FIDGETS[Math.floor(h(2) * VILLAGER_FIDGETS.length) % VILLAGER_FIDGETS.length];
+    return hasAnim('villager', a + v.variant) ? a : 'idle';
+  }
+
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
@@ -637,7 +678,7 @@ export class Village {
     for (const v of this.villagers) {
       if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
       const moving = Math.abs(v.tx - v.x) >= 1;
-      const anim = (moving ? 'walk' : 'idle') + v.variant;
+      const anim = (moving ? 'walk' : this.idleFidget(v)) + v.variant;
       const lift = this.life.lift(v), job = this.life.jobAnim(v, moving);
       // Schatten wie bei Krümeln und Monstern: zwei dunkle Pixel-Streifen unter den Füßen
       ctx.fillStyle = 'rgba(4,1,10,0.34)';
@@ -981,8 +1022,9 @@ export class Village {
         ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0';
         ctx.fillRect(ax - 4, -14, 8, 9);
       }
-      if (mat === 'gold' && Math.sin(t * 3) > 0.7) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ax + 2, -15, 1, 1); }
     });
+    // Runde 13: Laternen, Tauben, Blumen, Besucher, Hausmeister; Gold-Glanz sanft statt Aufblitzen
+    this.places.hallFront(ctx, p, x, hp.stage, hp.statues);
     // Ehrungs-Glanz nach einem neuen Eintrag
     if (this.hallGlow > 0) {
       ctx.globalCompositeOperation = 'lighter';
@@ -1067,8 +1109,14 @@ export class Village {
       title = 'Krümel-Statue';
       lines.push(`${fmt(n)} Krümel im Trupp`, 'Hier gibt es alle Arbeiter-Upgrades (links in der Leiste).');
       lines.push(n >= 15 ? 'Aus purem Gold!' : n >= 5 ? `Aus Bronze · ab 15 Krümeln aus Gold` : `Aus Stein · ab 5 Krümeln aus Bronze`);
+    } else if (p.kind === 'jukebox') {
+      title = 'Musik-Box';
+      const now = currentTrack();
+      lines.push(now ? `Läuft: ${now}` : 'Gerade läuft keine Musik.', 'Stücke wählen, sperren oder mischen.');
+      return { title, lines, buttons: [{ label: 'Öffnen ♪', act: () => this.g.onJukebox?.() }] };
     } else if (p.kind === 'friedhof') {
       title = 'Friedhof'; lines.push('Hier ruhen Krümel, die ein Monster erwischt hat. Die Friedhof-Upgrades stehen links.');
+      if (this.g.s.monster?.revived) lines.push(`Schon ${fmt(this.g.s.monster.revived)}-mal ist ein Krümel wieder aufgestanden.`);
     } else if (p.kind === 'tiergarten') {
       title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
     } else if (p.kind === 'plot') {
@@ -1538,7 +1586,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'friedhof' || kind === 'tiergarten';
+    || kind === 'statue' || kind === 'jukebox' || kind === 'friedhof' || kind === 'tiergarten';
 }
 
 /**

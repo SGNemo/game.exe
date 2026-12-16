@@ -32,9 +32,9 @@ SWEAT = (150, 236, 255, 255)
 
 # Gefühl je Animation (alle Varianten _2/_3 inklusive)
 EMO = {
-    "joy": ["cheer", "cheer_2", "cheer_3", "dance", "jackpot", "wave", "juggle", "snack", "kick"],
+    "joy": ["cheer", "cheer_2", "cheer_3", "dance", "jackpot", "wave", "juggle", "snack", "kick", "hum"],
     "strain": ["mine", "mine_2", "mine_3", "attack", "attack_2", "belly", "climb", "rope"],
-    "tired": ["tired", "tired_2", "rest", "sleep", "sleep_2"],
+    "tired": ["tired", "tired_2", "rest", "sleep", "sleep_2", "yawn"],
     "scared": ["fall"],
 }
 # Arten, die beim Abbauen eine kleine Spitzhacke halten (die anderen haben Werkzeug am Hut oder beißen)

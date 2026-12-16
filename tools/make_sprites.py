@@ -1791,10 +1791,13 @@ def main():
     import sprites_grand  # Runde 12: große Funktionsgebäude (env_grand 64x56)
     import sprites_round16  # Runde 11 Grafik: Nagel-Arten, Plinko-Spaß, Regenbogen-Pack
     import sprites_round17  # Monster und Tiere der Kern-Schichten, Schlaf-Bilder
+    import sprites_monster2  # Runde 13 Grafik: alle Monster neu (Angriff), eigene Boss-Bilder
     import sprites_wunder  # Runde 12 Grafik: alle 13 Wunder neu + goldene Fassung (ersetzt Sheet wonder)
     import sprites_fels  # Runde 12 Grafik: Gestein und Erze je Zone neu, Erz passend zum Fels (ore_rock)
     import sprites_lager  # Runde 13: Basislager-Ausbau (Sheet camp)
     import sprites_round18  # Flatter-Flügel statt Höhlen-Seile, mehr Ruhe-Animationen (Krümel, Helden, Tiere)
+    import sprites_musikbox  # Runde 13: Musik-Box im Dorf (Jukebox)
+    import sprites_idle2  # Runde 13 Grafik: gähnen/kratzen/schütteln/summen (Krümel), Dorfbewohner-Ruhe-Animationen
     import sprites_kruemel_gesicht  # Runde 12: Krümel-Gesichter mit Gefühlen, Laufzyklus, Spitzhacke
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
@@ -1867,11 +1870,14 @@ def main():
     sprites_grand.add_grand(sheets)
     sprites_round16.add_round16(sheets)
     sprites_round17.add_round17(sheets)
+    sprites_monster2.add_monster2(sheets)
     sprites_round18.add_round18(sheets)
+    sprites_idle2.add_idle2(sheets)
     sprites_wunder.add_wonders(sheets)
     sprites_wunder.add_goals(sheets)
     sprites_fels.add_fels(sheets)
     sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau
+    sprites_musikbox.add_musikbox(sheets)
     sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
