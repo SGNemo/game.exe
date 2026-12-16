@@ -378,6 +378,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
+  /** Runde 15: Glücksrad-Fenster öffnen */
+  onWheel?: () => void;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
   onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */

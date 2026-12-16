@@ -34,6 +34,7 @@ export const BUILD_MATS: Record<string, Partial<Record<Mat, number>>> = {
   greenhouse: { stein: 300, holz: 150 },
   wishwell: { stein: 550, glibber: 50, kristall: 3 },
   townhall: { stein: 900, holz: 250, zahnrad: 20 },
+  gluecksrad: { stein: 400, holz: 120 },
 };
 
 /** Was das Upgrade auf der nächsten Stufe an Material kostet (leer = nichts). */
