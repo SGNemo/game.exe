@@ -7,6 +7,7 @@ import type { Game } from './game';
 import { BIN_H } from './layout';
 import { FX } from './fx';
 import { glow } from './glow';
+import { glanzColor } from '../data/spezialnaegel';
 
 /** Abstand vom Brett-Rand bis zur Außenkante des Rahmens (4 px Luft + 8 px Balken). */
 export const FRAME_PAD = 12;
@@ -169,6 +170,7 @@ export class BoardArt {
       }
       glow(ctx, x, y + 1, 7, tint, 0.35 * on);
     }
+    this.renderGlanz(ctx, t);
     // Zahnräder an den unteren Ecken, drehen sich beim Einwurf (sonst ganz langsam)
     if (hasSheet('plinko_gear')) {
       const d = Math.min(0.1, Math.max(0, t - this.gearLast));
@@ -177,6 +179,65 @@ export class BoardArt {
       const gt = this.gearT;
       drawSprite(ctx, 'plinko_gear', 'turn', gt, L + 8, B + FRAME_PAD - 3);
       drawSprite(ctx, 'plinko_gear', 'turn', gt + 0.33, R - 8, B + FRAME_PAD - 3, { flip: true });
+    }
+  }
+
+  /** Runde 16: kurzer warmer Schein über den Glanz-Sternen nach einem Meilenstein (klingt weich ab). */
+  private glanzGlow = 0;
+  private glanzLast = 0;
+  private glanzCol = '#ffd166';
+  /** Meilenstein eines Nagelbrett-Upgrades: Sterne am Rahmen leuchten auf, Funken steigen auf (nur Optik). */
+  party(color: string, big = false) {
+    this.glanzGlow = 2.5;
+    this.glanzCol = color;
+    const g = this.g, n = g.placeGlanz?.get('board') ?? 0;
+    const [x0, y] = this.glanzPos(Math.max(1, n));
+    for (let k = 0; k < (big ? 14 : 8); k++) {
+      this.sparks.push({ x: x0 + Math.random() * Math.max(6, n * 6), y, vx: (Math.random() - 0.5) * 30, vy: -25 - Math.random() * 35, life: 0.9 + Math.random() * 0.6, col: k % 2 ? color : '#fff4b8' });
+    }
+  }
+  /** Linke obere Ecke der Sterne-Reihe: auf dem oberen Rahmen, links neben dem Trichter. */
+  private glanzPos(n: number): [number, number] {
+    const g = this.g;
+    return [Math.round(g.boardLeft + 14 + (n ? 0 : 0)), Math.round(g.boardTop - FRAME_PAD + 3)];
+  }
+  /**
+   * Runde 16: Glanz-Sterne am Brett-Rahmen wie bei den Gebäuden (1-5): je mehr Meilensteine die Nagelbrett-Upgrades
+   * erreicht haben, desto mehr und edlere Sterne (Bronze, Silber, Gold, Kristall). Kleines Messing-Schild darunter.
+   */
+  private renderGlanz(ctx: CanvasRenderingContext2D, t: number) {
+    const g = this.g, n = g.placeGlanz?.get('board') ?? 0;
+    const d = Math.min(0.1, Math.max(0, t - this.glanzLast));
+    this.glanzLast = t;
+    if (this.glanzGlow > 0) this.glanzGlow = Math.max(0, this.glanzGlow - d);
+    if (!n) return;
+    const col = glanzColor(n);
+    const [x0, y] = this.glanzPos(n);
+    if (!g.inView(x0 + n * 3, y, 30)) return;
+    // Messing-Schild, auf dem die Sterne sitzen
+    const w = n * 6 + 5;
+    ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x0 - 3, y - 3, w + 2, 10);
+    ctx.fillStyle = '#6e4420'; ctx.fillRect(x0 - 2, y - 2, w, 8);
+    ctx.fillStyle = '#d08a2a'; ctx.fillRect(x0 - 2, y - 2, w, 1);
+    ctx.fillStyle = '#3a2210'; ctx.fillRect(x0 - 2, y + 5, w, 1);
+    for (let i = 0; i < n; i++) {
+      const sx = x0 + i * 6;
+      // sanftes Wippen nacheinander, kein Aufblitzen
+      const sy = y + Math.round(Math.sin(t * 1.6 + i * 0.7) * 0.6);
+      ctx.fillStyle = '#1a0f2c';
+      ctx.fillRect(sx + 1, sy - 1, 3, 5); ctx.fillRect(sx - 1, sy + 1, 7, 2);
+      ctx.fillStyle = col;
+      ctx.fillRect(sx + 2, sy - 1, 1, 5); ctx.fillRect(sx, sy + 1, 5, 1); ctx.fillRect(sx + 1, sy + 2, 3, 1);
+      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.7; ctx.fillRect(sx + 2, sy, 1, 1); ctx.globalAlpha = 1;
+    }
+    const gl = this.glanzGlow;
+    glow(ctx, x0 + n * 3, y + 1, 10 + n * 2, '255,210,120', 0.06 + Math.min(0.3, gl * 0.15));
+    if (gl > 0) {
+      ctx.globalAlpha = Math.min(0.3, gl * 0.15);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = this.glanzCol;
+      ctx.fillRect(x0 - 2, y - 2, n * 6 + 3, 8);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
   }
 

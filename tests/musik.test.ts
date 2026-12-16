@@ -31,7 +31,9 @@ describe('Musik: Stücke und Ort', () => {
     expect(best(dorf('wueste')).tags).toContain('wueste');
     let hits = 0, seq = 0.1;
     const r = () => { seq = (seq * 9301 + 0.49297) % 1; return seq; };
-    for (let i = 0; i < 400; i++) if (TRACKS[pickTrack(cave('eis'), [], true, r)].tags.includes('eis')) hits++;
+    // Sonder-Platten (need) sind am Anfang noch zu, wie im Spiel
+    const open = TRACKS.map(t => !t.need);
+    for (let i = 0; i < 400; i++) if (TRACKS[pickTrack(cave('eis'), [], true, r, { allowed: open })].tags.includes('eis')) hits++;
     expect(hits).toBeGreaterThan(180);
   });
 
@@ -76,5 +78,30 @@ describe('Musik-Box (Runde 13)', () => {
     let hits = 0;
     for (let i = 0; i < 3000; i++) if (pickTrack(MOOD_DEFAULT, [], false, Math.random, { fav }) === 0) hits++;
     expect(hits / 3000).toBeGreaterThan((FAV_WEIGHT / (TRACKS.length + FAV_WEIGHT - 1)) * 0.6);
+  });
+});
+
+describe('Runde 16: Feste und neue Platten', () => {
+  it('beim Dorffest gewinnt das Fest-Stück, aber nur im Dorf', async () => {
+    const { moodTags } = await import('../src/data/music');
+    const fest: MusicMood = { ...dorf('tal', 0.7), fest: true };
+    const best = TRACKS.reduce((a, t) => (trackScore(t, fest) > trackScore(a, fest) ? t : a));
+    expect(best.tags).toContain('fest');
+    expect(moodTags({ ...cave('see'), fest: true }).has('fest')).toBe(false);
+    expect(moodKey(fest)).not.toBe(moodKey(dorf('tal', 0.7)));
+  });
+
+  it('mindestens fünf Sonder-Platten, alle mit Bedingung und Text', () => {
+    const special = TRACKS.filter(t => t.need);
+    expect(special.length).toBeGreaterThanOrEqual(5);
+    for (const t of special) expect(t.need!.text.length).toBeGreaterThan(5);
+  });
+});
+
+describe('Runde 16: Umgebungs-Klänge je Ort', () => {
+  it('jeder Klang hat einen Namen, Stille ist überall 0', async () => {
+    const { AMB_KEYS, AMB_SILENT } = await import('../src/ambsound');
+    expect(new Set(AMB_KEYS).size).toBe(AMB_KEYS.length);
+    for (const k of AMB_KEYS) expect((AMB_SILENT as unknown as Record<string, number | undefined>)[k] ?? 0).toBe(0);
   });
 });

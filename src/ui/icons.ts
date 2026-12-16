@@ -51,6 +51,7 @@ const SPRITE_ID: Record<string, [string, string]> = {
   house: ['env', 'house_a'], houselvl: ['env', 'house_b'], lanterns: ['env', 'lamp'],
   peghit: ['peg', 'bonus_lit'], goldpeg: ['peg', 'gold_lit'], splitpeg: ['peg', 'split_lit'], bumperpeg: ['peg', 'bumper_lit'],
   sternpeg: ['peg', 'lucky_lit'], blitzpeg: ['peg', 'multi_lit'], luckypeg: ['peg', 'lucky_lit'], multipeg: ['peg', 'multi_lit'], portalpeg: ['peg', 'portal_lit'],
+  kettenpeg: ['peg', 'chain_lit'], drehpeg: ['peg', 'spinner_lit'], glockpeg: ['peg', 'bell_lit'],
 };
 /** Ersatz-Sprite je Icon-Art aus den vorhandenen Spiel-Grafiken. */
 const SPRITE_KIND: Partial<Record<IconKind, [string, string]>> = {

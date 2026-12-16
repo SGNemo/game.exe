@@ -37,6 +37,7 @@ import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
 import { DeepDetail } from './deepdetail';
+import { DeepVista } from './deepvista';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
 import { glowMany, glowPx } from './glow';
@@ -296,7 +297,7 @@ export class Game {
   /** Geglättete echte Bildzeit (ms) und daraus: Leucht-Effekte ausdünnen, wenn der Rechner nicht hinterherkommt. */
   private frameMs = 16;
   private lastFrameAt = 0;
-  private fxLean = false;
+  fxLean = false;
   hudPulse = { ore: 0, shard: 0, store: 0 };
   /**
    * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
@@ -532,6 +533,8 @@ export class Game {
         p.type = type;
       }
     }
+    // Runde 16: Drehkreuze, Glocken und Ketten (world/spezialnaegel.ts)
+    k = this.px.spec.layout(this.pegs, this.pegRows, order, k);
     this.binTop = this.boardTop + 12 + rows * PEG_DY + 4;
     let count = Math.floor(bw / 26);
     if (count % 2 === 0) count--;
@@ -2511,7 +2514,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.rewards.click(x, y)) return true;
-    if (this.weather.click(x, y) || this.stories.click(x, y)) { this.userActed(); return true; }
+    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -2539,6 +2542,7 @@ export class Game {
   /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.village.life.giftHit(x, y)) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
@@ -3110,6 +3114,7 @@ export class Game {
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
+    this.deepVista.renderFront(ctx);
     this.cozy.render(ctx);
     this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
@@ -3343,9 +3348,9 @@ export class Game {
     const W = this.viewW, H = this.viewH;
     const ctx = this.layers.fx ?? main;
     if (ctx !== main) {
-      if (!this.floaters.length && !this.splash && !this.fxDirty) return;
+      if (!this.floaters.length && !this.splash && !this.fxDirty && !this.deepVista.breaking) return;
       ctx.clearRect(0, 0, W, H);
-      this.fxDirty = this.floaters.length > 0 || !!this.splash;
+      this.fxDirty = this.floaters.length > 0 || !!this.splash || this.deepVista.breaking;
       // leere Ebene gar nicht erst zusammensetzen lassen
       ctx.canvas.style.visibility = this.fxDirty ? 'visible' : 'hidden';
     }
@@ -3400,6 +3405,7 @@ export class Game {
     }
     ctx.globalAlpha = 1;
     if (this.splash) this.renderSplash(ctx, W, H, ui);
+    this.deepVista.renderBreak(ctx, W, H, ui);
   }
 
   /** Zonen-Wechsel: das Bild färbt sich kurz in der Farbe der Zone, der Name erscheint Buchstabe für Buchstabe. */
@@ -3899,6 +3905,7 @@ export class Game {
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
     for (const [x, y, r, a] of this.cosmos.lights) light(x, y, r, a);
     for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
+    this.deepVista.darkLights(light);
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
       const [, gy] = this.toScreen(0, GROUND_Y);
@@ -4248,6 +4255,8 @@ export class Game {
   cozy = new Cozy(this);
   /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
   deepDetail = new DeepDetail(this);
+  /** Runde 16: ferne Kulisse der tiefsten Höhlen, Kern-Naht, Kernbruch-Moment (nur Optik). */
+  deepVista = new DeepVista(this);
   /** Runde 13: Krümel-Portale im großen Feld */
   portals = new Portals(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;
@@ -4310,6 +4319,7 @@ export class Game {
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     this.art.renderBack(ctx, t);
+    this.px.spec.renderBack(ctx, t);
     // Nägel: beim Treffer ein kurzer Pixel-Blitz in der Farbe der Kugel
     for (const p of this.pegs) {
       if (!this.inView(p.x, p.y, 10)) continue;

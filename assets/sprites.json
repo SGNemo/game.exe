@@ -1570,7 +1570,7 @@
       "file": "sprites/peg.png",
       "frameW": 6,
       "frameH": 6,
-      "frames": 34,
+      "frames": 38,
       "animations": {
         "normal": {
           "frames": [
@@ -1743,6 +1743,30 @@
         "blitz_lit": {
           "frames": [
             33
+          ],
+          "fps": 1
+        },
+        "chain": {
+          "frames": [
+            34
+          ],
+          "fps": 1
+        },
+        "chain_lit": {
+          "frames": [
+            35
+          ],
+          "fps": 1
+        },
+        "spinner": {
+          "frames": [
+            36
+          ],
+          "fps": 1
+        },
+        "spinner_lit": {
+          "frames": [
+            37
           ],
           "fps": 1
         }

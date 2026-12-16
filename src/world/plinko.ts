@@ -13,6 +13,7 @@ import { currentPackCost } from '../stats';
 import type { Game } from './game';
 import { BIN_H } from './layout';
 import { PlinkoFun } from './plinkofun';
+import { SpecialPegs } from './spezialnaegel';
 import { outlined } from './label';
 
 export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet';
@@ -25,16 +26,18 @@ export interface Ball {
   v0?: number;
   /** Runde 10 Plinko-Spaß: schon einen Stern getroffen / vom Blitz getroffen / Kometen-Treffer */
   star?: boolean; zap?: boolean; kHits?: number;
+  /** Runde 16: Ketten-Glieder (Bits je Kette und Platz), Anzahl, ganze Kette geschafft; Drehkreuz schon gewirbelt */
+  chainMask?: number; chainN?: number; chainFull?: boolean; spun?: boolean;
   /** Summe der Nagel-Level aller getroffenen Nägel (Nagel-Level) */
   lvSum?: number;
   /** Willkommens-Regen nach Abwesenheit: Erz zählt als Bonus (nicht in die Erz-Rate) */
   bonus?: boolean;
 }
-/** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen, 7 Stern, 8 Blitz (Runde 10) */
-export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export interface Peg { x: number; y: number; type: PegType; lit: number; /** Farbe des letzten Treffers (nur Anzeige) */ hue?: string; /** Nagel-Level: Schlüssel im Spielstand, Treffer, Level */ key?: string; xp?: number; lv?: number }
-export const PEG_ANIM = ['normal', 'gold', 'split', 'bumper', 'lucky', 'portal', 'multi', 'star', 'blitz'] as const;
-const PEG_COLOR = ['#ffffff', '#f0d070', '#9ad7e0', '#ff7ad0', '#7dff9a', '#c08aff', '#6fe0ff', '#fff3a0', '#8fd8ff'];
+/** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen, 7 Stern, 8 Blitz (Runde 10), 9 Kette, 10 Drehkreuz, 11 Glocke (Runde 16) */
+export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+export interface Peg { x: number; y: number; type: PegType; lit: number; /** Farbe des letzten Treffers (nur Anzeige) */ hue?: string; /** Nagel-Level: Schlüssel im Spielstand, Treffer, Level */ key?: string; xp?: number; lv?: number; /** Runde 16: Nummer der Kette (Ketten-Nagel) */ chain?: number }
+export const PEG_ANIM = ['normal', 'gold', 'split', 'bumper', 'lucky', 'portal', 'multi', 'star', 'blitz', 'chain', 'spinner', 'bell'] as const;
+const PEG_COLOR = ['#ffffff', '#f0d070', '#9ad7e0', '#ff7ad0', '#7dff9a', '#c08aff', '#6fe0ff', '#fff3a0', '#8fd8ff', '#ffb35a', '#7ae8ff', '#ffd166'];
 const RAINBOW = ['#ff6b6b', '#ffb36a', '#ffe66a', '#7dff9a', '#6fc8ff', '#c08aff'];
 const SYM_COLOR: Record<Sym, string> = { ore: '#a9a6b8', ball: '#ffffff', shard: '#ff8fd0', clover: '#7dff9a', star: '#ffe066', seven: '#ff5f6d' };
 /** Leuchtfarbe je Erz für Schweif und Nagel-Blitz (passend zu den Kugel-Sprites). */
@@ -72,16 +75,18 @@ export class PlinkoExtras {
   /** gleitender Schnitt des Kugel-Werts (für Kugelregen-Gewinne) */
   avgBall = 1;
   /** Neuer Lauf (Kernbruch): Durchschnittswert der Kugeln vergessen. */
-  resetRun() { this.avgBall = 1; this.fun.reset(); this.freeLeft = 0; }
+  resetRun() { this.avgBall = 1; this.fun.reset(); this.spec.reset(); this.freeLeft = 0; }
   /** Runde 10: Sternen-/Blitz-Nägel, Schatz-/Kometen-Kugeln, Fächer-Überraschungen, Serien */
   readonly fun: PlinkoFun;
+  /** Runde 16: Ketten-, Dreh- und Glocken-Nägel */
+  readonly spec: SpecialPegs;
   private coinFly: { x: number; y: number; t: number }[] = [];
   private lastReels: Sym[] = ['seven', 'seven', 'seven'];
   private lastGrid: Sym[][] = [['star', 'clover', 'ball'], ['seven', 'seven', 'seven'], ['ball', 'shard', 'ore']];
   /** Runde 11: offene Freispiele der Bonus-Runde */
   freeLeft = 0;
 
-  constructor(private g: Game) { this.fun = new PlinkoFun(g, this); }
+  constructor(private g: Game) { this.fun = new PlinkoFun(g, this); this.spec = new SpecialPegs(g); }
 
   private get ps() { return this.g.st.plinko; }
 
@@ -94,6 +99,7 @@ export class PlinkoExtras {
     const hot = this.isHot(k);
     if (hot) m = Math.max(m, this.g.st.binMult) * this.ps.hotMult;
     m = this.fun.binAdjust(k, m, this.g.st.binMult, hot);
+    m = this.spec.binAdjust(k, m, this.g.st.binMult);
     return m * (this.fever > 0 ? this.feverMult : 1);
   }
   private reshuffleHot() {
@@ -172,6 +178,9 @@ export class PlinkoExtras {
         break;
       case 7: case 8: // Runde 10: Stern und Blitz
         this.fun.pegHit(b, p);
+        break;
+      case 9: case 10: case 11: // Runde 16: Kette, Drehkreuz, Glocke
+        this.spec.pegHit(b, p);
         break;
     }
   }
@@ -392,6 +401,7 @@ export class PlinkoExtras {
       if (this.jackPos < 0) { this.jackPos = 0; this.jackDir = 1; }
     }
     this.fun.update(dt);
+    this.spec.update(dt);
     // Fieber
     if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); if (this.fever === 0) this.feverMult = 1; }
     // Münzen fliegen zum Automaten
@@ -519,6 +529,7 @@ export class PlinkoExtras {
   renderBins(ctx: CanvasRenderingContext2D, t: number) {
     const g = this.g;
     this.fun.render(ctx, t);
+    this.spec.render(ctx, t);
     for (const k of this.hot) {
       const x = this.binX(k), y = g.binTop;
       ctx.globalCompositeOperation = 'lighter';
@@ -840,6 +851,7 @@ export class PlinkoExtras {
     const out: [number, number, number, number][] = this.slotOn() ? [[x, y, 70, this.spin ? 1 : 0.7]] : [];
     for (const k of this.hot) out.push([this.binX(k), this.g.binTop, 40, 0.9]);
     this.fun.lights(out);
+    this.spec.lights(out);
     return out;
   }
 }
