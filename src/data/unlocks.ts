@@ -35,6 +35,8 @@ export const DAILY_DEPTH = 34;
 /** Runde 9 (Early Game kleiner): kleines Feld = mehr, aber kürzere Ebenen. Darum hängen Packs und Bauen jetzt an der Tiefe. */
 export const BRETT_BALLS = 60;
 export const BAUEN_DEPTH = 10;
+/** Runde 14: Bauen ein Level später, damit es nicht im selben Moment wie Packs, Monster und Schätze kommt. */
+export const BAUEN_LEVEL = 4;
 export const PACKS_DEPTH = 20;
 /** Nachtschicht-Upgrades (Offline) erst nach so viel Spielzeit: Weggehen ist im Early weniger wert als Spielen. */
 export const OFFLINE_PLAYSEC = 5400;
@@ -54,7 +56,7 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'dorf', name: 'Dorf', text: 'Krümel werden müde. Ein Haus lässt sie länger arbeiten.',
     when: s => (plv(s) >= DORF_LEVEL && lv(s, 'more') >= DORF_KRUMEL) || lv(s, 'house') > 0 || kern(s) },
   { id: 'bauen', name: 'Holz und Bauen', text: 'Mit Holz aus den Höhlen bauen deine Krümel Leitern und Brücken.',
-    when: s => (plv(s) >= 3 && (depth(s) >= BAUEN_DEPTH || (s.mats?.holz || 0) >= 15)) || kern(s) },
+    when: s => (plv(s) >= BAUEN_LEVEL && (depth(s) >= BAUEN_DEPTH || (s.mats?.holz || 0) >= 15)) || kern(s) },
   { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: Krümel, Nägel, Kräfte. Ab jetzt gibt es XP und Level.',
     when: s => depth(s) >= PACKS_DEPTH || (s.monster?.seen || 0) > 0 || s.packsOpened > 0 || kern(s) },
   { id: 'monster', name: 'Monster', text: 'Im Untergrund wachen Monster auf. Jäger-Krümel halten sie in Schach.',

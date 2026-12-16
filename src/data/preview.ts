@@ -5,7 +5,7 @@ import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
-import { BAUEN_DEPTH, BRETT_BALLS, DAILY_DEPTH, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
 import { COSMOS_DEPTH } from './cosmos';
 
 const depth = (s: GameState) => s.totals.maxDepth || 0;
@@ -31,9 +31,9 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   bauen: s => {
     const l = lvlOf(s), d = s.totals.maxDepth || 0;
     const miss: string[] = [];
-    if (l < 3) miss.push('Level 3');
+    if (l < BAUEN_LEVEL) miss.push(`Level ${BAUEN_LEVEL}`);
     if (d < BAUEN_DEPTH && (s.mats?.holz || 0) < 15) miss.push(`${BAUEN_DEPTH} m`);
-    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(l, 3) / 3 + Math.min(d, BAUEN_DEPTH) / BAUEN_DEPTH) / 2) };
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(l, BAUEN_LEVEL) / BAUEN_LEVEL + Math.min(d, BAUEN_DEPTH) / BAUEN_DEPTH) / 2) };
   },
   packs: byDepth(PACKS_DEPTH),
   monster: () => ({ text: 'irgendwo da unten regt sich etwas …', prog: 0 }),

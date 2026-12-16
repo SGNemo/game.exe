@@ -120,7 +120,8 @@ body.collapsed #topright { right: 44px; }
 #drop .lbl, #drop small { position: relative; }
 #drop b { color: var(--ore); }
 #drop small { color: var(--dim); font-size: 12px; }
-#drop.full { animation: blink 1s steps(2) infinite; }
+#drop.full { animation: dropglow 1.6s ease-in-out infinite; } /* Runde 14: sanftes Leuchten statt Blinken */
+@keyframes dropglow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0); } 50% { box-shadow: 0 0 18px 4px rgba(255, 209, 102, .55); } }
 #drop:disabled { opacity: .6; }
 @keyframes blink { 50% { border-color: var(--ore); background: #3a2350; } }
 

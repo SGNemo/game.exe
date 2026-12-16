@@ -9,10 +9,16 @@
 //  - 'ambient': erscheint selten irgendwo im Stollen und verschwindet wieder; nur wer hinsieht und klickt, bekommt sie.
 //  - 'sky':     zieht selten nachts am Mond über dem Dorf vorbei (anklicken).
 //  - 'plinko':  rollt selten quer über das Nagelbrett (anklicken).
+// Runde 14: Funde an den neuen Orten (nur wer zuschaut, also nie im Bot; Abstand über EVENT_EVERY je Ort):
+//  - 'portal':  ein Krümel bringt sie beim Sprung durch einen Ring mit.
+//  - 'camp':    taucht im ausgebauten Basislager auf, wenn man dort hinsieht.
+//  - 'cosmos':  schwebt selten durchs All über dem Dorf (anklicken); need = volle Sternenbilder.
+//  - 'jukebox': kommt beim Wünschen eines Stücks an der Musik-Box; need = gesammelte Stücke.
+//  - 'wonder':  liegt neben einem frisch freigelegten Wunder; need = entdeckte Wunder-Arten.
 // Runde 10: Fortsetzungen (`after`): kommen erst, wenn die Vorgänger-Kuriosität gefunden ist (Geschichten gehen weiter).
 import type { GameState } from '../state';
 
-export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient' | 'sky' | 'plinko';
+export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient' | 'sky' | 'plinko' | 'portal' | 'camp' | 'cosmos' | 'jukebox' | 'wonder';
 
 export interface CurioDef {
   id: string;
@@ -23,7 +29,8 @@ export interface CurioDef {
   minDepth?: number;
   /** dig: genau auf dieser Tiefe (m) – kommt dort sicher, sobald man hinkommt */
   at?: number;
-  /** level: Spieler-Level; kern: Anzahl Kernbrüche; ambient/sky/plinko: ab dieser Rekordtiefe (m) */
+  /** level: Spieler-Level; kern: Anzahl Kernbrüche; ambient/sky/plinko/portal/camp: ab dieser Rekordtiefe (m);
+   *  cosmos: volle Sternenbilder; jukebox: gesammelte Stücke; wonder: entdeckte Wunder-Arten */
   need?: number;
   /** Fortsetzung: erst wenn diese Kuriosität gefunden ist */
   after?: string;
@@ -143,6 +150,30 @@ export const CURIOS: CurioDef[] = [
   { id: 'teil3b', name: 'Kiste: „Teil 3, wirklich“', where: 'level', need: 45, after: 'teil3', color: '#ff8a4c',
     hint: 'Die lang erwartete Lieferung hatte doch einen Nachtrag?',
     text: 'Eine zweite Kiste kam an: „Teil 3, diesmal wirklich“. Darin lag nur ein Zettel: „Bald (genauer).“ {name} hat ihn sorgfältig neben den ersten Zettel gehängt. Es ist eine sehr schöne Sammlung geworden.' },
+  // Half-Life 3 zum dritten Mal: man hat Teil 3 übersprungen
+  { id: 'teil3c', name: 'Kiste: „Teil 4“', where: 'kern', need: 5, after: 'teil3b', color: '#ff8a4c',
+    hint: 'Auf den Nachtrag folgte noch ein Nachtrag. Irgendwann, nach vielen Kernbrüchen.',
+    text: 'Die dritte Kiste kam. Diesmal stand „Teil 4“ drauf. {name} hat lange an den Fingern nachgezählt. Teil 3 wurde einfach übersprungen. Im Kabinett hängt jetzt eine ganze Wand voller Zettel.' },
+  // Runde 14 – Portal: der Begleiter-Würfel mit Herz (den man nicht verbrennen will)
+  { id: 'gefaehrtenwuerfel', name: 'Würfel mit Herz', where: 'portal', need: 90, color: '#ff8ac8', shout: '♥',
+    hint: 'Wer oft durch die Ringe springt, bringt irgendwann etwas mit.',
+    text: '{name} kam aus einem Ring und trug plötzlich einen Würfel mit einem Herz drauf. Er sagt nichts, hört aber sehr gut zu. Jemand meinte, man müsse ihn am Ende verbrennen. {name} hat ihn seitdem nicht mehr losgelassen.' },
+  // Cast Away: der Volleyball mit dem gemalten Gesicht
+  { id: 'ballgesicht', name: 'Ball mit Gesicht', where: 'camp', need: 60, color: '#ffe8c8', shout: 'Hallo, Freund!',
+    hint: 'Im ausgebauten Basislager wird es nachts manchmal einsam.',
+    text: 'Im Basislager war es {name} wohl zu still. Am Morgen hatte ein alter Ball ein Gesicht aufgemalt und einen eigenen Platz am Feuer. Die beiden reden viel. Wenn der Ball wegrollt, ruft {name} ganz laut seinen Namen.' },
+  // Der kleine Prinz: Mini-Planet mit Rose unter der Glasglocke
+  { id: 'kleinplanet', name: 'Winziger Planet mit Rose', where: 'cosmos', need: 2, color: '#ffb27a',
+    hint: 'Am Sternenhimmel kommt manchmal ganz kleiner Besuch vorbei.',
+    text: 'Ein Planet, kaum größer als ein Haus, schwebte vorbei. Darauf eine Rose unter einer Glasglocke und drei Vulkane bis zum Knie. {name} hat gewunken. Die Rose hat sehr vornehm zurückgenickt. Seitdem schaut {name} öfter mit dem Herzen hin.' },
+  // Rickroll: die Platte, die einen nie aufgibt
+  { id: 'dauerplatte', name: 'Platte, die dich nie aufgibt', where: 'jukebox', need: 6, color: '#ff6a8a', shout: '♪ nie, nie, nie …',
+    hint: 'Wer sich oft etwas an der Musik-Box wünscht, bekommt einmal etwas ganz anderes.',
+    text: 'Statt des Wunsch-Stücks lief eine ganz andere Platte. Ein Sänger versprach sehr fest, niemanden je aufzugeben oder im Stich zu lassen. {name} fühlte sich hereingelegt. Und gleichzeitig sehr gut versorgt.' },
+  // Indiana Jones: „X markiert nie die Stelle“
+  { id: 'xmarke', name: 'Großes X am Boden', where: 'wonder', need: 4, color: '#ff6a5a', shout: 'Hier graben!',
+    hint: 'Neben einem Wunder hat jemand etwas auf den Boden gemalt.',
+    text: 'Neben einem Wunder war ein riesiges X auf den Boden gemalt. Alle Krümel gruben sofort genau dort. Es war nichts drunter. Ein alter Krümel brummte: „Das X ist nie die Stelle.“ Das Wunder stand ja auch direkt daneben.' },
 ];
 
 export const CURIO_BY_ID: Record<string, CurioDef> = Object.fromEntries(CURIOS.map(c => [c.id, c]));
@@ -187,6 +218,15 @@ export const AMBIENT_EVERY = 40 * 60, AMBIENT_STAY = 45;
 export const SKY_EVERY = 35 * 60, PLINKO_EVERY = 45 * 60;
 /** So lange (s) braucht das Fahrrad am Mond vorbei, so lange der Kreis über das Brett. */
 export const SKY_STAY = 12, PLINKO_STAY = 14;
+
+/** Runde 14: neue Orte (portal/camp/cosmos/jukebox/wonder): mittlere Spielzeit (s, nur mit Zuschauen) bis ein Ort wieder dran ist. */
+export const EVENT_EVERY = 30 * 60;
+/** Musik-Box: Chance je Wunsch-Stück, wenn der Ort dran ist. */
+export const JUKEBOX_CHANCE = 0.34;
+/** Fliegender Fund im All: so lange (s) braucht er durchs Bild. */
+export const COSMOS_STAY = 18;
+/** Basislager: so lange (s) steht der Fund am Feuer, bevor ein Krümel ihn findet (wer zusieht, kann ihn vorher anklicken). */
+export const CAMP_STAY = 40;
 
 /** Darf diese Kuriosität schon kommen? (Fortsetzungen erst nach dem Vorgänger) */
 export const curioReady = (c: CurioState, d: CurioDef) => !c.found[d.id] && (!d.after || !!c.found[d.after]);

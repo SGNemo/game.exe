@@ -2,10 +2,13 @@
 // (Level, Kernbruch) und die Zeitkabine, die kurz im Stollen auftaucht. Daten und Regeln: data/curios.ts.
 // Bewusst leise: ein Fund = Glitzern, das Ding schwebt hoch, eine Meldung. Kein Fenster, das das Spiel anhält.
 import { drawSprite, hasAnim } from '../assets';
+import { completedCount } from '../data/cosmos';
 import {
-  AMBIENT_EVERY, AMBIENT_STAY, CURIO_BY_ID, CURIOS, curioCount, curioReady, dueMilestone, pickDigCurio, PLINKO_EVERY, PLINKO_STAY,
-  SKY_EVERY, SKY_STAY, type CurioDef,
+  AMBIENT_EVERY, AMBIENT_STAY, CAMP_STAY, COSMOS_STAY, CURIO_BY_ID, CURIO_GAP_MILESTONE, CURIOS, curioCount, curioReady, dueMilestone,
+  EVENT_EVERY, JUKEBOX_CHANCE, pickDigCurio, PLINKO_EVERY, PLINKO_STAY, SKY_EVERY, SKY_STAY, type CurioDef, type CurioWhere,
 } from '../data/curios';
+import { wonderKinds } from '../data/wonders';
+import { SPACE_Y } from './cosmos';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { BLOCK, type Field } from './field';
@@ -41,6 +44,12 @@ export class Curios {
   private skyT = SKY_EVERY * (0.4 + rnd());
   private pl: Flyer | null = null;
   private plT = PLINKO_EVERY * (0.4 + rnd());
+  /** Runde 14: neue Orte – ab welcher Spielzeit (s) der Ort wieder dran ist (nur diese Sitzung, nicht gespeichert). */
+  private due: Partial<Record<CurioWhere, number>> = {};
+  /** Fund im All (schwebt quer durchs Bild) */
+  private cos: Flyer | null = null;
+  /** Fund im Basislager (steht am Feuer) */
+  private camp: Ambient | null = null;
 
   constructor(private g: Game) {}
 
@@ -68,6 +77,8 @@ export class Curios {
     this.updateAmbient(dt);
     this.updateSky(dt);
     this.updatePlinko(dt);
+    this.updateCosmos(dt);
+    this.updateCamp(dt);
     for (const p of this.pops) p.t += dt;
     if (this.pops.length) this.pops = this.pops.filter(p => p.t < 3);
   }
@@ -183,6 +194,9 @@ export class Curios {
   /** Klick auf die Zeitkabine. */
   click(x: number, y: number): boolean {
     if (this.clickFlyer(this.sky, x, y, 18)) { this.sky = null; return true; }
+    if (this.clickFlyer(this.cos, x, y, 28)) { this.cos = null; return true; }
+    const cp = this.camp;
+    if (cp && Math.abs(x - cp.x) < 12 && Math.abs(y - cp.y) < 12) { this.camp = null; this.campFind(cp); return true; }
     if (this.clickFlyer(this.pl, x, y, 12)) { this.pl = null; return true; }
     const a = this.amb;
     if (!a || Math.abs(x - a.x) > 10 || Math.abs(y - a.y) > 12) return false;
@@ -258,6 +272,108 @@ export class Curios {
     return true;
   }
 
+  // ---------------- Runde 14: neue Orte ----------------
+  /** Offene Kuriosität für diesen Ort, wenn er gerade dran ist (nur wer zuschaut, Abstand je Ort und nach dem letzten Fund). */
+  private readyAt(where: CurioWhere, have: number): CurioDef | null {
+    const g = this.g;
+    if (g.headless) return null;
+    const d = CURIOS.find(q => q.where === where && curioReady(this.c, q) && have >= (q.need || 0));
+    if (!d) return null;
+    const play = g.s.totals.playSec || 0;
+    this.due[where] ??= play + EVENT_EVERY * (0.4 + 0.8 * rnd());
+    if (play < this.due[where]! || play - this.c.last < CURIO_GAP_MILESTONE) return null;
+    return d;
+  }
+
+  private rest(where: CurioWhere) { this.due[where] = (this.g.s.totals.playSec || 0) + EVENT_EVERY * (0.6 + 0.8 * rnd()); }
+
+  /** Portal: ein Krümel kommt gerade aus einem Ring (aus world/portals.ts). */
+  onPortal(x: number, y: number, by?: string) {
+    const d = this.readyAt('portal', this.g.s.totals.maxDepth || 0);
+    if (!d || !this.g.onScreen(x, y)) return;
+    this.rest('portal');
+    this.find(d.id, x, y - 6, by);
+  }
+
+  /** Wunder frisch freigelegt (aus world/wonders.ts). */
+  onWonder(x: number, y: number) {
+    const g = this.g;
+    const d = this.readyAt('wonder', wonderKinds(g.s).size);
+    if (!d) return;
+    this.rest('wonder');
+    const k = this.nearest(x, y);
+    this.find(d.id, x + 46, y + 20, k ? g.nameOf(k) : undefined);
+  }
+
+  /** Wunsch-Stück an der Musik-Box (aus main.ts), have = gesammelte Stücke. */
+  onWish(have: number) {
+    const g = this.g;
+    const d = this.readyAt('jukebox', have);
+    if (!d) return;
+    if (rnd() >= JUKEBOX_CHANCE) return;
+    this.rest('jukebox');
+    const jb = g.village.props.find(p => p.kind === 'jukebox');
+    const [x, y] = jb ? [jb.x, -34] : [(g.field.shaftX0 + g.field.shaftX1) / 2, -20];
+    const k = this.nearest(x, y);
+    this.find(d.id, x, y, k ? g.nameOf(k) : undefined);
+  }
+
+  private nearest(x: number, y: number) {
+    const g = this.g;
+    return g.krumel.length ? g.krumel.reduce((b, q) => (Math.hypot(q.x - x, q.y - y) < Math.hypot(b.x - x, b.y - y) ? q : b)) : null;
+  }
+
+  /** Im All: schwebt langsam quer über die Sternenbilder (nur wenn man hinsieht). */
+  private updateCosmos(dt: number) {
+    const g = this.g;
+    if (this.cos) {
+      const f = this.cos;
+      f.t += dt;
+      const k = f.t / COSMOS_STAY, cx = g.cosmos.centerX();
+      f.x = cx + (k - 0.5) * 900 * f.dir;
+      f.y = SPACE_Y - 380 + f.row + Math.sin(k * Math.PI * 2) * 18;
+      if (f.t >= COSMOS_STAY) { this.cos = null; this.rest('cosmos'); }
+      return;
+    }
+    if (g.headless || !g.cosmos.open) return;
+    this.chkCos = (this.chkCos || 0) - dt;
+    if (this.chkCos > 0) return;
+    this.chkCos = 5;
+    const d = this.readyAt('cosmos', completedCount(g.s.cosmos?.placed || 0));
+    if (!d || !g.onScreen(g.cosmos.centerX(), SPACE_Y - 380)) return;
+    this.cos = { t: 0, id: d.id, x: -1e6, y: -1e6, dir: rnd() < 0.5 ? 1 : -1, row: Math.round((rnd() - 0.5) * 120), chomp: 0 };
+  }
+  private chkCos = 0;
+
+  /** Basislager: steht ein Weilchen am Feuer; wer nicht klickt, dem bringt ihn ein Lager-Krümel. */
+  private updateCamp(dt: number) {
+    const g = this.g;
+    if (this.camp) {
+      this.camp.t += dt;
+      if (this.camp.t >= CAMP_STAY) { const c = this.camp; this.camp = null; this.campFind(c); }
+      return;
+    }
+    if (g.headless) return;
+    this.chkCamp -= dt;
+    if (this.chkCamp > 0) return;
+    this.chkCamp = 4;
+    const lay = g.expedition.plus.campLayout();
+    if (!lay || !lay.spots.length) return;
+    const [cx, cy] = g.expedition.plus.campCenter();
+    if (!g.onScreen(cx, cy)) return;
+    const d = this.readyAt('camp', g.s.totals.maxDepth || 0);
+    if (!d) return;
+    this.rest('camp');
+    const sp = lay.spots.find(q => q.kind === 'tents') || lay.spots[0];
+    this.camp = { x: Math.round(sp.x + 12), y: cy - 2, t: 0, id: d.id };
+  }
+  private chkCamp = 2;
+
+  private campFind(c: Ambient) {
+    const k = this.nearest(c.x, c.y);
+    this.find(c.id, c.x, c.y, k ? this.g.nameOf(k) : undefined);
+  }
+
   // ---------------- Zeichnen ----------------
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, t = g.time;
@@ -269,16 +385,16 @@ export class Curios {
       const shown = f.exposed[i];
       if (id) drawCurio(ctx, id, t, x, y, shown ? 0.95 : 0.35);
       else if (shown) drawCurio(ctx, 'frageblock', t, x, y, 0.4);
-      if (shown && Math.sin(t * 2.4 + i) > 0.75) glow(ctx, x, y, 12, '230,220,255', 0.3);
+      if (shown) glow(ctx, x, y, 12, '230,220,255', 0.12 + 0.12 * Math.sin(t * 1.6 + i)); // sanftes Leuchten statt Aufblitzen
     }
     if (this.amb) {
       const a = this.amb;
-      // auftauchen / verschwinden: blinken, dann fest
-      const fadeIn = Math.min(1, a.t / 2), fadeOut = Math.min(1, (AMBIENT_STAY - a.t) / 3);
-      const al = Math.min(fadeIn, fadeOut) * (a.t < 2 ? (Math.sin(a.t * 18) > 0 ? 1 : 0.35) : 1);
-      glow(ctx, a.x, a.y - 4, 16 + Math.sin(t * 3) * 2, '90,162,255', 0.35 * al);
+      // auftauchen / verschwinden: weich ein- und ausblenden (kein Blinken)
+      const fadeIn = Math.min(1, a.t / 2.5), fadeOut = Math.min(1, (AMBIENT_STAY - a.t) / 3);
+      const al = Math.min(fadeIn, fadeOut);
+      glow(ctx, a.x, a.y - 4, 16 + Math.sin(t * 1.5) * 2, '90,162,255', 0.35 * al);
       drawCurio(ctx, a.id, t, a.x, a.y, al);
-      if (Math.sin(t * 4) > 0.6) glow(ctx, a.x, a.y - 9, 5, '255,255,220', 0.6 * al);
+      glow(ctx, a.x, a.y - 9, 5, '255,255,220', (0.3 + 0.2 * Math.sin(t * 1.8)) * al);
     }
     if (this.sky) {
       const f = this.sky, al = Math.min(1, f.t / 1.5, (SKY_STAY - f.t) / 1.5);
@@ -293,6 +409,16 @@ export class Curios {
       if (f.dir < 0) ctx.scale(-1, 1);
       drawCurio(ctx, f.id, t, 0, 0, al);
       ctx.restore();
+    }
+    if (this.cos) {
+      const f = this.cos, al = Math.min(1, f.t / 2.5, (COSMOS_STAY - f.t) / 2.5);
+      glow(ctx, f.x, f.y, 30, '255,178,122', 0.3 * al);
+      drawCurio(ctx, f.id, t, f.x, f.y, al, 3);
+    }
+    if (this.camp) {
+      const c = this.camp, al = Math.min(1, c.t / 2.5, (CAMP_STAY - c.t) / 1.5);
+      glow(ctx, c.x, c.y - 2, 12, '255,232,200', (0.18 + 0.08 * Math.sin(t * 1.4)) * al);
+      drawCurio(ctx, c.id, t, c.x, c.y, al);
     }
     for (const p of this.pops) {
       // schwebt hoch, dreht eine kleine Runde und glitzert
@@ -309,6 +435,7 @@ export class Curios {
     const out: [number, number, number][] = [];
     if (this.amb) out.push([this.amb.x, this.amb.y, 26]);
     if (this.pl) out.push([this.pl.x, this.pl.y, 20]);
+    if (this.camp) out.push([this.camp.x, this.camp.y, 18]);
     for (const p of this.pops) out.push([p.x, p.y - 20, 24]);
     return out;
   }

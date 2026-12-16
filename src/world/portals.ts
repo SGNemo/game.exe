@@ -133,7 +133,7 @@ export class Portals {
       k.tpJ = true;
       const gx = k.path[k.pi * 2], gy = k.path[k.pi * 2 + 1];
       if (gx !== undefined) { k.x = gx; k.y = gy; }
-      if (!this.g.headless) this.swirl(k.x, k.y, false);
+      if (!this.g.headless) { this.swirl(k.x, k.y, false); this.g.curios.onPortal(k.x, k.y, this.g.nameOf(k)); }
     }
     return k.tpT > 0;
   }
