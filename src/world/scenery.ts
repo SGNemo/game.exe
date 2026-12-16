@@ -787,7 +787,8 @@ export class Scenery {
         else drawFallback(ctx, d.kind, d.mount, cx, cy, t + h, flip);
         if ((d.kind === 'cobweb' || d.kind === 'web_spider') && g.zoom >= 0.9) webGlint(ctx, cx, cy, h, t, flip); // Runde 12: leiser Schimmer
         const gl = GLOW[d.kind];
-        if (gl) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)]);
+        // Runde 22: in der ruhigen Tiefe leuchtet nur jede zweite Deko und etwas kleiner (sonst Konfetti aus Lichthöfen)
+        if (gl && (!g.calm || (h >>> 5) % 2 === 0)) lights.push([cx, cy + (d.mount === 'hang' ? -4 : 4), gl[0], (gl[1] + 2 * Math.sin(t * (d.kind === 'candle' ? 9 : 2) + i)) * (g.calm ? 0.8 : 1)]);
         // Kristalle, Eis und Gold funkeln kurz auf
         if (fx && SPARKLY.has(d.kind)) {
           const ph = (t * 0.45 + (h % 1000) / 1000) % 1;

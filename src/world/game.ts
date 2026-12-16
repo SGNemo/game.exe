@@ -249,7 +249,16 @@ const ORE_GLOW: Record<string, [string, number, number]> = {
 };
 /** Kantenlicht: Fels, der an einen Gang grenzt (oben = begehbare Kante, Seiten, Unterseite). */
 const RIM_TOP2 = 'rgba(255,236,208,0.08)';
-const RIM_TOP = 'rgba(255,236,208,0.30)', RIM_SIDE = 'rgba(214,196,255,0.15)', RIM_UNDER = 'rgba(5,2,12,0.5)', RIM_AO = 'rgba(5,2,12,0.26)';
+const RIM_TOP = 'rgba(255,236,208,0.30)', RIM_SIDE = 'rgba(214,196,255,0.15)',
+  // Runde 22 (Bewertung: Tiefe wirkt unruhig): ab CALM_DEPTH zartere Kanten, damit nicht jede Block-Stufe hell umrandet ist
+  RIM_TOP_CALM = 'rgba(255,236,208,0.17)', RIM_TOP2_CALM = 'rgba(255,236,208,0.04)', RIM_SIDE_CALM = 'rgba(214,196,255,0.07)', RIM_UNDER = 'rgba(5,2,12,0.5)', RIM_AO = 'rgba(5,2,12,0.26)';
+/** Ab dieser Tiefe (m) ist der Untergrund ruhiger: Erz im Fels leuchtet nur noch an offenen Kanten, Gestein seltener, Lichthöfe kleiner. */
+export const CALM_DEPTH = 120;
+/** Leuchtet ein Block? Rein für den Test. In der ruhigen Tiefe leuchtet im Fels nur noch jeder 4. (reich: jeder 2.) Block; exposed = am Gang, rich = Sonderblock/dicke Ader, step = nur jeder n-te Block (Gestein). */
+export function glowsAt(calm: boolean, exposed: boolean, rich: boolean, hh: number, step: number): boolean {
+  if (calm && !exposed && (hh >>> 6) % (rich ? 2 : 4) !== 0) return false;
+  return hh % (step * (calm && step > 1 ? 2 : 1)) === 0;
+}
 const FLORA = ['tuft', 'tuft', 'tuft_tall', 'flower_pink', 'flower_gold', 'flower_blue', 'rock', 'bush', 'shroom_red', 'reeds', 'clover_patch'];
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 /** Krümel-Fokus (Runde 6): Bonus für gleiches Erz und angefangene Blöcke, Strafe für Gedränge. */
@@ -315,6 +324,10 @@ export class Game {
   shake = 0;
   /** Lichtpunkte leuchtender Blöcke für den Dunkel-Pass: x, y, Radius, Stärke (flach, jedes Bild neu). */
   private oreLights: number[] = [];
+  /** Ab CALM_DEPTH: ruhigerer Untergrund (weniger Leuchten, zartere Kanten). */
+  calm = false;
+  /** Vergleich mit altem Aussehen: ?ruhig=0 oder game.calmOn = false. */
+  calmOn = typeof location === 'undefined' || !/[?&]ruhig=0/.test(location.search);
   private lastRenderT = 0;
   /** Geglättete echte Bildzeit (ms) und daraus: Leucht-Effekte ausdünnen, wenn der Rechner nicht hinterherkommt. */
   private frameMs = 16;
@@ -3768,19 +3781,22 @@ export class Game {
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);
+    const calm = this.calm = this.calmOn && f.depth0 >= CALM_DEPTH;
+    /** Zonen-Erz leuchtet in der Tiefe nur an offenen Kanten. */
+    const zoneGlow = (i: number) => (calm && !f.exposed[i] ? undefined : ZONE_GLOW[f.vein[f.anchor(i)]]);
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
     const selfGlow = (i: number, x: number, y: number, key: string, hh: number, dens: number, size: number) => {
       const og = ORE_GLOW[key];
       if (fogged(i)) return;
-      if (!og || hh % og[2] !== 0 || (thin > 1 && (hh >>> 3) % thin !== 0)) return;
+      if (!og || !glowsAt(calm, f.exposed[i], dens === 2, hh, og[2]) || (thin > 1 && (hh >>> 3) % thin !== 0)) return;
       const rich = dens === 2 ? 1 : dens === 1 ? 0.7 : 0.45;
       const ex = f.exposed[i] ? 1 : 0.6;
       // Runde 11 (Wunsch Person: weniger Blinken): langsames, sanftes Atmen statt Aufblitzen
       const pulse = 0.5 + 0.5 * Math.sin(t * (0.45 + (hh % 7) * 0.06) + (hh % 628) / 100);
       const a = og[1] * rich * ex * (0.36 + 0.16 * pulse);
-      const r = (9 + dens * 2.5 + pulse * 1.5) * size * (thin > 1 ? 1.25 : 1);
+      const r = (9 + dens * 2.5 + pulse * 1.5) * size * (thin > 1 ? 1.25 : 1) * (calm ? 0.75 : 1);
       glows.push([x, y, og[0], r, Math.min(0.9, a)]);
-      ol.push(x, y, r * 1.5, Math.min(1, 0.3 + a * 0.75));
+      if (!calm || f.exposed[i]) ol.push(x, y, r * 1.5, Math.min(1, 0.3 + a * 0.75));
     };
     // Runde 14 (Leistung): gewöhnliche Blöcke kommen fertig gemalt aus dem Zwischenspeicher (fieldcache.ts),
     // hier wird für sie nur noch gezeichnet, was sich bewegt oder leuchtet. Sonderblöcke und wackelnde Blöcke wie bisher.
@@ -3789,7 +3805,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
       const shadeKey = (i: number) => {
@@ -3836,7 +3852,7 @@ export class Game {
           continue;
         }
         if ((kk & 3) !== 3) {
-          const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
+          const zc = zoneGlow(i);
           if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
         }
         const d = f.density[i];
@@ -3916,7 +3932,7 @@ export class Game {
         }
         const sho = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
         if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
-        const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
+        const zc = zoneGlow(i);
         if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
       } else if (!sp && hasAnim('zone_ore', anim)) {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
@@ -3925,7 +3941,7 @@ export class Game {
         if (seamZ !== 'zone_ore') seams.note(i, anim);
         const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
         if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
-        const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
+        const zc = zoneGlow(i);
         if (zc) glows.push([x, y, zc, 9 + 1.5 * Math.sin(t * 0.7 + i * 1.7), 0.32 + 0.12 * Math.sin(t * 0.7 + i * 1.7)]);
       } else {
         // Runde 11: gewöhnliches Gestein randlos, damit es wie gewachsener Fels wirkt (Sonderblöcke bleiben Kacheln)
@@ -4075,7 +4091,8 @@ export class Game {
     const t = this.time;
     if (sp === 'treasure' || sp === 'ultra') {
       if (!hidden) {
-        glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 20 + 3 * Math.sin(t * 1.1 + i), 0.45 + 0.1 * Math.sin(t * 1.1 + i)]);
+        const r0 = this.calm ? 13 : 20;
+        glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', r0 + 3 * Math.sin(t * 1.1 + i), (this.calm ? 0.36 : 0.45) + 0.1 * Math.sin(t * 1.1 + i)]);
         if (rnd() < 0.012) this.sparkle(x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12, 1);
       } else {
         // versteckt: ganz leichtes, langsames Schimmern durch den Stein
@@ -4083,7 +4100,7 @@ export class Game {
         if (sh > 0.6) glows.push([x, y, sp === 'ultra' ? '140,240,255' : '255,200,90', 8, (sh - 0.6) * 0.5]);
       }
     } else if (sp === 'laser') glows.push([x, y, '255,90,216', 10 + 1.5 * Math.sin(t * 1.2 + i)]);
-    else if (sp === 'bomb') glows.push([x, y, '255,140,80', 8 + 1 * Math.sin(t * 1.6 + i)]);
+    else if (sp === 'bomb' && (!this.calm || this.field.exposed[i])) glows.push([x, y, '255,140,80', 8 + 1 * Math.sin(t * 1.6 + i)]);
     else if (sp === 'gold' && Math.sin(t * 1.1 + i) > 0.97) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x - 4 + ((i * 5) % 8), y - 5 + ((i * 3) % 6), 1, 1);
@@ -4117,14 +4134,12 @@ export class Game {
     this.shadeLayer.sync(key, f.cols, f.rows, i => {
       if (!f.isAlive(i) || !f.built(i) || f.solid[i] || f.isGiga(i)) return null;
       const sp = f.special[i];
+      // Runde 22 (zweite Bewertung): gleiche Regel für jeden Block (Erz und Sonderblöcke nicht mehr heller als ihr Fels),
+      // Schicht-Band über alle Blöcke, arme Blöcke nur leicht dunkler; danach weichgezeichnet (soften)
       let dark = DEPTH_SHADE[odist[i]] ?? 0, light = 0;
-      if (sp) { dark *= isBlockKind(sp) ? 1 : 0.5; }
-      else if (f.vein[f.anchor(i)]) dark *= 0.75;
-      else {
-        const tn = f.tint(i);
-        if (tn > 0) light = tn; else if (tn < 0) dark += -tn * 1.6;
-      }
-      if (!sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) dark += 0.3 * (1 - dark);
+      const tn = f.tint(i);
+      if (tn > 0) light = tn; else if (tn < 0) dark += -tn * 1.6;
+      if (!sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) dark += 0.15 * (1 - dark);
       sc.dark = dark; sc.light = light;
       return sc;
     });
@@ -4285,9 +4300,10 @@ export class Game {
   private rim(ctx: CanvasRenderingContext2D, f: Field, i: number) {
     const xx = f.x(i), yy = f.y(i);
     const L = f.left + xx * BLOCK, T = yy * BLOCK;
-    if (yy === 0 ? f.isEntry(xx) : f.isOpen(i - f.cols)) { ctx.fillStyle = RIM_TOP; ctx.fillRect(L, T, BLOCK, 1); ctx.fillStyle = RIM_TOP2; ctx.fillRect(L, T + 1, BLOCK, 2); }
-    if (xx > 0 && f.isOpen(i - 1)) { ctx.fillStyle = RIM_SIDE; ctx.fillRect(L, T, 1, BLOCK); }
-    if (xx < f.cols - 1 && f.isOpen(i + 1)) { ctx.fillStyle = RIM_SIDE; ctx.fillRect(L + BLOCK - 1, T, 1, BLOCK); }
+    const calm = this.calm, side = calm ? RIM_SIDE_CALM : RIM_SIDE;
+    if (yy === 0 ? f.isEntry(xx) : f.isOpen(i - f.cols)) { ctx.fillStyle = calm ? RIM_TOP_CALM : RIM_TOP; ctx.fillRect(L, T, BLOCK, 1); ctx.fillStyle = calm ? RIM_TOP2_CALM : RIM_TOP2; ctx.fillRect(L, T + 1, BLOCK, 2); }
+    if (xx > 0 && f.isOpen(i - 1)) { ctx.fillStyle = side; ctx.fillRect(L, T, 1, BLOCK); }
+    if (xx < f.cols - 1 && f.isOpen(i + 1)) { ctx.fillStyle = side; ctx.fillRect(L + BLOCK - 1, T, 1, BLOCK); }
     if (yy < f.rows - 1 && f.isOpen(i + f.cols)) {
       ctx.fillStyle = RIM_UNDER; ctx.fillRect(L, T + BLOCK - 1, BLOCK, 1);
       ctx.fillStyle = RIM_AO; ctx.fillRect(L, T + BLOCK, BLOCK, 2); ctx.fillRect(L, T + BLOCK + 2, BLOCK, 1);
@@ -4364,7 +4380,7 @@ export class Game {
     // leuchtende Blöcke und Höhlen-Deko (Kristalle, Pilze, Lava) scheinen durch die Dunkelheit
     const ol = this.oreLights;
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
-    for (const [x, y, r] of this.scenery.lights) if (!this.fogAt(x, y)) light(x, y, r * 2.4, 0.6);
+    for (const [x, y, r] of this.scenery.lights) if (!this.fogAt(x, y)) light(x, y, r * (this.calm ? 1.8 : 2.4), 0.6);
     for (const [x, y, r] of this.build.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.expedition.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
@@ -4799,7 +4815,7 @@ export class Game {
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
       if (!this.inView(x, y, 32) || this.intro?.hidesTorch(x, y)) continue;
       // warmes Feuerlicht: weiter, weicher Schein in Orange, heller Kern in Gelb
-      glow(ctx, x, y - 4, 64 + fl * 5, '255,138,60', 0.16);
+      glow(ctx, x, y - 4, (this.calm ? 46 : 64) + fl * 5, '255,138,60', this.calm ? 0.12 : 0.16); // ruhige Tiefe: kleinerer Hof
       glowPx(ctx, x, y - 4, 32, 'warm', 0.42); // Runde 12: Pixel-Licht statt Verlauf (ruhig, ohne Flackern)
       if (rnd() < 0.05 && this.zoom > 1.5) this.push({ k: 'dot', x: x + (rnd() - 0.5) * 2, y: y - 6, vx: (rnd() - 0.5) * 8, vy: -14 - rnd() * 12, life: 0.9, max: 0.9, color: rnd() < 0.5 ? '#ffb36a' : '#ffe08a', size: 1, grav: -6 });
       if (own) { drawSprite(ctx, 'torch', 'burn', t, x, y); continue; }
