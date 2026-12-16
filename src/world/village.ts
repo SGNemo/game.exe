@@ -45,6 +45,8 @@ import { MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villag
 import { daylight, dayPhase } from './sky';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
+import { goldArrow, hoverFrame } from './marks';
+import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
@@ -545,18 +547,21 @@ export class Village {
     ctx.fillStyle = '#ff4fb4'; ctx.fillRect(x - 1, -23, 2, 2);
   }
 
+  /** Runde 15: goldene Ecken um den Ort unter der Maus (nach allen Props gezeichnet). */
+  drawHover(ctx: CanvasRenderingContext2D) {
+    const p = this.g.hover;
+    if (!p || p === 'board' || !this.props.includes(p)) return;
+    const half = Math.max(8, Math.round(p.w / 2) - 1);
+    hoverFrame(ctx, p.x - half, this.topY(p) - 3, p.x + half, 2, this.g.time);
+  }
+
   /** Runde 12: goldener Pfeil über einem Ort, an dem gerade etwas kaufbar ist (sanft auf und ab, kein Blinken). */
   private drawHint(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const h = this.g.placeHints;
     if (!h || !h.size) return;
     const key = p.kind.startsWith('house_') ? (p.n === 0 ? 'homes' : '') : p.kind === 'plot' ? 'plot' : p.kind;
     if (!key || !(h.get(key)! > 0)) return;
-    const x = Math.round(p.x), y = Math.round(this.topY(p) - 2 + Math.sin(this.g.time * 2.4 + p.x) * 1.5);
-    ctx.fillStyle = '#1a0f2c';
-    ctx.fillRect(x - 4, y - 5, 9, 2); ctx.fillRect(x - 3, y - 3, 7, 1); ctx.fillRect(x - 2, y - 2, 5, 1); ctx.fillRect(x - 1, y - 1, 3, 1);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(x - 3, y - 5, 7, 1); ctx.fillRect(x - 2, y - 4, 5, 1); ctx.fillRect(x - 1, y - 3, 3, 1); ctx.fillRect(x, y - 2, 1, 1);
-    ctx.fillStyle = '#fff3c8'; ctx.fillRect(x - 3, y - 5, 2, 1);
+    goldArrow(ctx, p.x, this.topY(p) - 2 + Math.sin(this.g.time * 2.4 + p.x) * 1.5);
   }
 
   private drawPropInner(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
@@ -569,6 +574,9 @@ export class Village {
     if (p.kind.startsWith('house_')) {
       this.drawHouse(ctx, p, dark && !this.life.litHome(p.x));
       this.drawTier(ctx, p, dark);
+      // Runde 15: Fensterlicht, Bewohner am Fenster, Wäsche, Gärtner, Balkon (nur Optik)
+      const hv = this.houseView(p, dark);
+      if (hv) { drawWindows(ctx, hv); drawYardLife(ctx, hv); }
       return true;
     }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
@@ -821,6 +829,16 @@ export class Village {
     // Runde 11 (Polish): warmes Licht aus der Ruhmeshalle
     const hall = this.find('ruhmeshalle');
     if (hall) out.push([hall.x + hallParts(this.g.s).off, -14, 30]);
+    // Runde 15: warmes Fensterlicht der Wohnhäuser am Abend
+    const night = 1 - daylight(dayPhase(this.g.time));
+    if (night > 0.2) for (const p of this.props) {
+      if (!p.kind.startsWith('house_')) continue;
+      const hs = this.g.houses.find(q => q.x === p.x);
+      const hv = this.houseView(p, !!hs && hs.used <= 0);
+      if (hv && houseGlow(hv) > 0.3) out.push([p.x, -10 - (p.floors ?? 0) * 8, 12 + (p.floors ?? 0) * 4]);
+    }
+    // Runde 15: Gebäude mit Funktion haben am Abend warmes Licht in den Fenstern
+    if (night > 0.3) for (const p of this.props) if (FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten') out.push([p.x, -16, 18]);
     this.life.lights(out);
     return out;
   }
@@ -1421,6 +1439,19 @@ export class Village {
       ctx.beginPath(); ctx.moveTo(x, top - P.roofH); ctx.lineTo(x + half + 3, top); ctx.lineTo(x + half - 1, top); ctx.closePath(); ctx.fill();
     }
     this.houseDeco(ctx, x, -P.base, fl, P.storey, h, t, top - P.roofH, half);
+  }
+
+  /** Runde 15: Blick auf ein Wohnhaus für houselife.ts (Fenster, Garten, Balkon). Nur für Sprite-Häuser. */
+  private houseView(p: EnvProp, dark: boolean): HouseView | null {
+    const st = p.kind.slice(-1);
+    if (!hasSheet('house_parts2') || !hasAnim('house_parts2', 'house_base_' + st) || !Number.isInteger(p.x)) return null;
+    const fl = p.floors ?? 0, h2 = hashN((p.n ?? 0) + 99), look = HOUSE_LOOK[st] ?? HOUSE_LOOK.a;
+    return {
+      x: p.x, n: p.n ?? 0, style: st, floors: fl, tier: p.tier ?? 0,
+      warm: !(dark && !this.life.litHome(p.x)),
+      night: 1 - daylight(dayPhase(this.g.time)), wind: this.g.weather?.wind ?? 0, t: this.g.time,
+      h: hashN(p.n ?? 0), side: (h2 & 1) ? 1 : -1, half: Math.floor(look.w / 2) - 1, top: -this.houseTop(p.kind, fl),
+    };
   }
 
   /** Kleinkram an Häusern: Blumenkasten, Wäscheleine, Katze, Wetterfahne, Schild (fest je Haus). */
