@@ -19,7 +19,7 @@ export const MON_TIERS: MonTier[] = [
   { name: 'Sternen', color: '#8a8ae8', glow: 0.6 },
 ];
 /** Einmalige Belohnung je Stufe (Index = Stufe 0..5). */
-export const MON_SHARDS = [5, 10, 18, 30, 50, 80];
+export const MON_SHARDS = [2, 4, 7, 12, 20, 35];
 export const MON_GEMS = [5, 10, 15, 25, 40, 60];
 /** Dauerhaft mehr Kernsplitter je erreichter Stufe (48 Stufen = +48 %). */
 export const MON_KERN = 0.01;
@@ -49,25 +49,26 @@ const copies = (s: GameState) => Object.values(s.cardCopies || {}).reduce((a, b)
 const mins = (sec: number) => `${Math.round(sec / 60)} min`;
 
 /**
- * Balancing (Endgame-Spielstand 200 m nach 10 Kernbrüchen, Bot klug): Bronze fällt meist bald nach dem
- * Freischalten, Gold nach vielen Stunden, Sternen ist ein Ziel für Grinder jenseits von 100 %.
+ * Balancing (Bot klug, 3 Saaten, 12 h ab dem 3. Kernbruch): pro Stunde ~20.000 Blöcke, ~110 Packs, ~40 Monster,
+ * ~1.000 Karten-Kopien, ein Kernbruch alle ~3,5 h. Beim Freischalten (~10 h) sind 1-3 Stufen sofort da,
+ * Gold nach ~30-60 h, Sternen ist ein Ziel für Grinder jenseits von 100 %.
  */
 export const MONUMENTS: MonumentDef[] = [
   { id: 'tiefe', name: 'Tiefen-Obelisk', what: 'Rekordtiefe', color: '#8fd3ff', goals: [250, 300, 375, 450, 550, 700],
     get: recDepth, show: v => `${Math.floor(v)} m` },
   { id: 'kern', name: 'Kern-Kugel', what: 'Kernbrüche', color: '#ff6ad5', goals: [6, 10, 15, 22, 32, 50],
     get: s => s.kern?.count || 0 },
-  { id: 'glocke', name: 'Glockenstuhl', what: 'Kugeln im Tiefbrett', color: '#ffd25a', goals: [2e3, 1e4, 4e4, 1.2e5, 3.5e5, 1e6],
+  { id: 'glocke', name: 'Glockenstuhl', what: 'Kugeln im Tiefbrett', color: '#ffd25a', goals: [1e3, 5e3, 2e4, 6e4, 1.5e5, 4e5],
     get: s => meister(s).deep.balls },
-  { id: 'bloecke', name: 'Hacken-Denkmal', what: 'abgebaute Blöcke (alle Läufe)', color: '#5ae0ff', goals: [5e4, 1.5e5, 4e5, 1e6, 2.5e6, 6e6],
+  { id: 'bloecke', name: 'Hacken-Denkmal', what: 'abgebaute Blöcke (alle Läufe)', color: '#5ae0ff', goals: [3e5, 5e5, 1e6, 2e6, 4e6, 8e6],
     get: s => s.totals?.blocks || 0 },
-  { id: 'packs', name: 'Pack-Turm', what: 'geöffnete Packs', color: '#c77dff', goals: [1500, 3000, 6000, 12000, 25000, 50000],
+  { id: 'packs', name: 'Pack-Turm', what: 'geöffnete Packs', color: '#c77dff', goals: [1200, 2500, 5000, 10000, 20000, 40000],
     get: s => s.packsOpened || 0 },
-  { id: 'monster', name: 'Jäger-Trophäe', what: 'besiegte Monster', color: '#ff7a7a', goals: [2000, 6000, 15000, 40000, 100000, 250000],
+  { id: 'monster', name: 'Jäger-Trophäe', what: 'besiegte Monster', color: '#ff7a7a', goals: [800, 1500, 3000, 6000, 12000, 25000],
     get: s => s.monster?.kills || 0 },
   { id: 'blitz', name: 'Sanduhr', what: 'schnellster Lauf bis zum Kern (ab dem 3. Kernbruch)', color: '#ffe08a', less: true,
-    goals: [5400, 3600, 2700, 2100, 1650, 1320], get: s => meister(s).fastRun || 0, show: v => (v > 0 ? mins(v) : '—') },
-  { id: 'sammler', name: 'Sammler-Krone', what: 'gesammelte Karten-Kopien', color: '#ff9a5a', goals: [4000, 8000, 15000, 30000, 60000, 120000],
+    goals: [2700, 2100, 1650, 1320, 1080, 900], get: s => meister(s).fastRun || 0, show: v => (v > 0 ? mins(v) : '—') },
+  { id: 'sammler', name: 'Sammler-Krone', what: 'gesammelte Karten-Kopien', color: '#ff9a5a', goals: [8000, 15000, 30000, 60000, 120000, 250000],
     get: copies },
 ];
 export const MONUMENT_BY_ID: Record<string, MonumentDef> = Object.fromEntries(MONUMENTS.map(m => [m.id, m]));

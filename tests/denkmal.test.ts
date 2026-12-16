@@ -27,7 +27,8 @@ describe('Denkmäler', () => {
     expect(tierFor(t, 300)).toBe(2);
     expect(tierFor(t, 9999)).toBe(6);
     expect(tierFor(b, 0)).toBe(0); // noch kein Lauf gemessen
-    expect(tierFor(b, 3000)).toBe(2);
+    expect(tierFor(b, 3000)).toBe(0);
+    expect(tierFor(b, 2000)).toBe(2);
     expect(glanzFor(t, 700)).toBe(0);
     expect(glanzFor(t, 700 * GLANZ_STEP)).toBe(1);
     expect(glanzFor(t, 700 * GLANZ_STEP ** 3)).toBe(3);
