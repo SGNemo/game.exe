@@ -10,6 +10,7 @@ import { bindChronicle, chronicleHtml, openRecap } from './recap';
 import { loopCanvas } from './packs';
 import { openFameHall } from './fame';
 import { sfx } from '../sfx';
+import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import type { Game } from '../world/game';
 import { closeModal, effectStep, esc, isModalOpen, openModal } from './modal';
 import { bindChalSection, chalSectionHtml } from './daily';
@@ -170,16 +171,25 @@ export function openKernMenu(game: Game): HTMLElement {
     });
   }
   p.querySelector('#kb')?.addEventListener('click', () => {
-    if (!canKernbruch(s)) return;
-    const got = doKernbruch(s, { deep: game.deepestKrumel() });
-    game.restartRun();
-    sfx('ultra');
-    const fresh = AUTOMATIONS[s.kern.count - 1];
-    game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
-    // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
-    const rc = s.kern.hist?.[s.kern.hist.length - 1];
-    if (rc) openRecap(game, rc, true, () => openKernMenu(game));
-    else openKernMenu(game);
+    if (!canKernbruch(s) || game.deepVista.breaking) return;
+    // Runde 16: erst der Kernbruch-Moment (Licht sammelt sich am Kern, Bild wird hell), dann der neue Lauf
+    closeModal();
+    sfx('relic', 0.6);
+    game.deepVista.startBreak();
+    window.setTimeout(() => {
+      if (!canKernbruch(s)) return;
+      const got = doKernbruch(s, { deep: game.deepestKrumel() });
+      game.restartRun();
+      sfx('ultra');
+      const fresh = AUTOMATIONS[s.kern.count - 1];
+      game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
+      window.setTimeout(() => {
+        // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
+        const rc = s.kern.hist?.[s.kern.hist.length - 1];
+        if (rc) openRecap(game, rc, true, () => openKernMenu(game));
+        else openKernMenu(game);
+      }, (BREAK_END - BREAK_PEAK) * 1000 * 0.75);
+    }, BREAK_PEAK * 1000);
   });
   return p;
 }
