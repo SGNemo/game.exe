@@ -81,9 +81,9 @@ export function fusionPanel(s: GameState): string {
     <div class="fz-ico"></div>
     <div>
       <b class="rainbow">Karten-Fusion</b>
-      <p>Hast du eine Karte mindestens 4-mal, verschmelzen je 3 Extra-Kopien zu einer <b class="rainbow">Shiny-Karte</b>.
+      <details class="fzinfo"><summary>Wie geht Fusion?</summary><p>Hast du eine Karte mindestens 4-mal, verschmelzen je 3 Extra-Kopien zu einer <b class="rainbow">Shiny-Karte</b>.
       Das Karten-Level bleibt gleich. Mehr Fusionen geben Sterne (bei ${SHINY_STEPS.join(', ')} Fusionen),
-      jeder Stern gibt etwas Schaden, ein Set ganz in Shiny wirkt 20 % stärker.</p>
+      jeder Stern gibt etwas Schaden, ein Set ganz in Shiny wirkt 20 % stärker.</p></details>
       <div class="fz-stats"><span>${shinyCards(s.fused)} Shiny-Karten</span><span>${stars} / ${MAX_STARS()} Sterne</span>
         <span>${shinySets(s.fused)} Shiny-Sets</span><span>${esc(shinyText(s.fused))}</span></div>
     </div>
