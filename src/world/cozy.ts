@@ -13,6 +13,7 @@ import { h3, restAt, REST_KINDS } from './ambience';
 import { campAt } from './cavelife';
 import { glow, glowPx } from './glow';
 import { FX } from './fx';
+import { shroomLightAt } from './snug';
 
 /** Ungefähr jede wievielte passende Wandstelle eine Laterne bekommt. */
 export const LAMP_EVERY = 16;
@@ -106,6 +107,8 @@ export class Cozy {
         const side = wallLampAt(x, y, dk, free);
         if (side) this.drawLamp(ctx, side < 0 ? L + 1 : L + BLOCK - 1, T + 5, side, t, x);
         if (near && batAt(x, y, dk, dm, free, rock)) this.drawBat(ctx, L + 8, T, t, h3(x, dk, 82));
+        const shroom = shroomLightAt(x, y, dk, dm, free, rock);
+        if (shroom >= 0 && g.snug.on && g.scenery.caveCell(x, y).rock !== 'magma') g.snug.drawShrooms(ctx, L, T + BLOCK, shroom, t, x * 31 + y);
       }
     }
   }
@@ -173,6 +176,9 @@ export class Cozy {
       ctx.fillRect(Math.round(x + 1 + dx), Math.round(bot - 2 + dy), 1, 1);
     }
     glowPx(ctx, x + 1, bot - 2, 10, 'cool', 0.3);
+    // Runde 18: Dunst über der Pfütze und manchmal ein Glühwürmchen-Schwarm
+    this.g.snug.drawMist(ctx, x - 10, x + 12, bot, t, 0.6);
+    this.g.snug.drawSwarm(ctx, x + 1, bot, t, seed);
   }
 
   /** Fledermaus: hängt kopfüber und schläft; etwa jede Minute dreht sie eine kurze, ruhige Runde. */
