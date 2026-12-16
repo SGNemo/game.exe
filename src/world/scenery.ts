@@ -15,6 +15,7 @@ import { CaveMap, SUB, bleedMap } from './cavemix';
 const BLEED_A = 0.32;
 
 import { Wonders } from './wonders';
+import { BackWall } from './backwall';
 import { outlined } from './label';
 
 export type Mount = 'hang' | 'floor' | 'wall';
@@ -315,6 +316,10 @@ interface SPart { x: number; y: number; vx: number; vy: number; life: number; ma
 
 /** Parallaxe: so viel der Kamerabewegung macht die Ebene mit (0 = klebt an der Welt, 1 = klebt am Bildschirm). */
 const PAR_FAR = 0.3, PAR_MID = 0.14;
+/** Runde 22: wie kräftig das Kachel-Muster der fernen Rückwand über ihrer Grundfarbe liegt (vorher 1). */
+export const FAR_DETAIL = 0.5;
+/** Runde 22: Anteil der Silhouetten-Kacheln, die frei bleiben (gegen Tapeten-Muster). */
+export const MID_GAP = 0.45;
 /** Höchstens so viele gleichzeitig (große oder leuchtende Teilchen sind teurer als Staub). */
 const MAX_OF: Partial<Record<PKind, number>> = { mist: 7, firefly: 16, bubble: 8 };
 /** Kristalle und Eis funkeln ab und zu. */
@@ -332,6 +337,8 @@ export class Scenery {
   /** Welche Höhlen-Art wo zu sehen ist (weiche Übergänge, Seitenhöhlen), je Feld einmal gerechnet */
   readonly map = new CaveMap();
   readonly wonders: Wonders;
+  /** Runde 22: Relief/Schatten/Tropfsteine über der Rückwand (`?wand=0`). */
+  readonly wall = new BackWall();
   private moodT = 0;
 
   constructor(private g: Game) { this.wonders = new Wonders(g); }
@@ -530,25 +537,34 @@ export class Scenery {
       }
     }
     const midOk = g.zoom >= 0.5;
+    // Runde 22: ferne Rückwand je Feld einmal gemalt (weiche Grenzen, Relief, Schatten am Fels) statt Kacheln je Höhle
+    const baked = !g.headless && this.wall.render(ctx, f, map, ci => this.layer(ALL_CAVES[ci], 'far', true));
     for (const [ci, list] of rects) {
       const cave = ALL_CAVES[ci];
-      const far = this.layer(cave, 'far');
-      const mid = midOk ? this.layer(cave, 'mid') : null;
+      const far = baked ? null : this.layer(cave, 'far');
+      // Taschen (kleine Flächen) ohne Silhouetten und ferne Kulisse: deren harte Kanten sähe man sonst als Treppe
+      const pocket = baked && !this.wall.major.has(ci);
+      const mid = midOk && !pocket ? this.layer(cave, 'mid') : null;
       let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
       ctx.save();
       ctx.beginPath();
       // ein halbes Pixel Überlapp, sonst blitzen feine Nähte zwischen zwei Höhlen-Arten
       for (const [x, y, w, h] of list) { ctx.rect(x - 0.25, y - 0.25, w + 0.5, h + 0.5); bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x + w); by1 = Math.max(by1, y + h); }
       ctx.clip();
-      if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), bx0, by0, bx1 - bx0, by1 - by0, false);
+      if (baked) { /* schon im Rückwand-Bild */ }
+      else if (far) tile(ctx, far, snap(f.left + g.camX * PAR_FAR), snap(g.camY * PAR_FAR), bx0, by0, bx1 - bx0, by1 - by0, false);
       else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
       // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
-      if (mid) tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
+      if (mid) {
+        if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        else tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
+      }
       // Runde 16: ferne Kulisse der tiefsten Höhlen (Aschefeld, Urfeuer, Leere)
-      g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
+      if (!pocket) g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
       ctx.restore();
     }
-    this.renderBleed(ctx, map);
+    // die gemalte Rückwand hat schon weiche Grenzen; der Farbsaum gäbe dort nur helle Ränder
+    if (!baked) this.renderBleed(ctx, map);
     this.renderHaze(ctx, v);
     this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
@@ -805,7 +821,7 @@ export class Scenery {
    * Fertig gemischte Kachel je Höhlen-Art. 'far': Felswand aus zwei Kachel-Varianten, abgedunkelt und
    * in der Farbe der Höhle; 'mid': die durchsichtige Silhouetten-Ebene. Animierte Kacheln (Lavafall) je Frame.
    */
-  private layer(cave: Biome, layer: 'far' | 'mid'): HTMLCanvasElement | null {
+  private layer(cave: Biome, layer: 'far' | 'mid', still = false): HTMLCanvasElement | null {
     const sheet = layer === 'far' ? 'biome_bg' : 'biome_mid';
     if (!hasSheet(sheet) || typeof document === 'undefined') return null;
     // Seitenhöhlen ohne eigene Sprites leihen sich die einer verwandten Höhle (eingefärbt)
@@ -813,19 +829,39 @@ export class Scenery {
     const anim = layer === 'far' ? `bg_${bgId}_1` : hasAnim(sheet, `mid_${cave.mid}`) || !cave.midAlt ? `mid_${cave.mid}` : `mid_${cave.midAlt}`;
     const a = sheets[sheet].animations[anim];
     if (!a) return null;
-    const fr = a.frames.length > 1 ? Math.floor(this.g.time * a.fps) % a.frames.length : 0;
-    const key = `${layer}|${cave.id}|${fr}`;
+    const fr = still ? 0 : a.frames.length > 1 ? Math.floor(this.g.time * a.fps) % a.frames.length : 0;
+    const key = `${layer}|${cave.id}|${fr}|${this.wall.on ? 1 : 0}`;
     if (this.pats.has(key)) return this.pats.get(key)!;
     const c = document.createElement('canvas');
     const x = c.getContext('2d')!;
     if (layer === 'far') {
       c.width = 512; c.height = 256;
       x.imageSmoothingEnabled = false;
-      for (let ty = 0; ty < 4; ty++)
+      const calm = this.wall.on;
+      // Runde 22 (Rückwand ruhiger): Kachel-Reihen versetzt und gespiegelt, damit keine durchgehenden Streifen entstehen
+      const t = calm ? document.createElement('canvas') : c, tx2 = calm ? t.getContext('2d')! : x;
+      t.width = 512; t.height = 256; tx2.imageSmoothingEnabled = false;
+      for (let ty = 0; ty < 4; ty++) {
+        const shift = calm ? (hash(ty, cave.from, 14) % 8) * 8 + 16 : 0;
         for (let tx = 0; tx < 8; tx++) {
           const v2 = `bg_${bgId}_${1 + (hash(tx, ty, 13 + cave.from) & 1)}`;
-          drawSprite(x, sheet, hasAnim(sheet, v2) ? v2 : anim, 0, tx * 64 + 32, ty * 64 + 32, { frame: fr });
+          const flip = calm && (hash(tx, ty, 15 + cave.from) & 2) === 2;
+          for (const wrap of calm ? [0, -512] : [0])
+            drawSprite(tx2, sheet, hasAnim(sheet, v2) ? v2 : anim, 0, tx * 64 + 32 + shift + wrap, ty * 64 + 32, { frame: fr, flip });
         }
+      }
+      if (calm) {
+        // Grundfarbe = Mittel der Kacheln, Muster nur noch halb so kräftig darüber
+        const px = tx2.getImageData(0, 0, 512, 256).data;
+        let r = 0, gg = 0, b = 0, n = 0;
+        for (let i = 0; i < px.length; i += 16) { const a = px[i + 3]; r += px[i] * a; gg += px[i + 1] * a; b += px[i + 2] * a; n += a; }
+        n = Math.max(1, n);
+        x.fillStyle = `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(b / n)})`;
+        x.fillRect(0, 0, 512, 256);
+        x.globalAlpha = FAR_DETAIL;
+        x.drawImage(t, 0, 0);
+        x.globalAlpha = 1;
+      }
       // dunkler legen, damit Blöcke und Krümel davor gut lesbar bleiben, dann der Farbschleier der Höhle
       x.fillStyle = 'rgba(8,4,18,0.45)';
       x.fillRect(0, 0, c.width, c.height);
@@ -863,6 +899,19 @@ function tile(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, o
   for (let ty = oy + Math.floor((y - oy) / th) * th; ty < y + h; ty += th)
     for (let tx = ox + Math.floor((x - ox) / tw) * tw; tx < x + w; tx += tw) ctx.drawImage(c, tx, ty);
   if (clip) ctx.restore();
+}
+
+/** Silhouetten-Kacheln mit Lücken und gespiegelt (fest je Kachel-Platz), damit kein Tapeten-Muster entsteht. */
+function tileSparse(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number) {
+  const tw = c.width, th = c.height;
+  for (let ty = oy + Math.floor((y - oy) / th) * th; ty < y + h; ty += th)
+    for (let tx = ox + Math.floor((x - ox) / tw) * tw; tx < x + w; tx += tw) {
+      const hh = hash(Math.round((tx - ox) / tw), Math.round((ty - oy) / th), 520 + salt);
+      if ((hh % 1000) / 1000 < MID_GAP) continue;
+      if (hh & 4096) {
+        ctx.save(); ctx.translate(tx + tw, ty); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore();
+      } else ctx.drawImage(c, tx, ty);
+    }
 }
 
 /** Deko ohne Sprite: einfache Pixel-Formen. */
