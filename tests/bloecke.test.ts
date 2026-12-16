@@ -13,7 +13,7 @@ const chances = (extra: Partial<SpecialChances> = {}): SpecialChances => ({
 /** Breitensuche von oben durch alles, was nicht Fels/gesperrt ist. */
 function reachable(f: Field): boolean[] {
   const seen = new Array(f.cols * f.rows).fill(false);
-  const wall = (i: number) => f.solid[i] || f.isLocked(i);
+  const wall = (i: number) => f.solid[i] || f.kindLocked(i);
   const q: number[] = [];
   for (let x = 0; x < f.cols; x++) if (!wall(x)) { seen[x] = true; q.push(x); }
   for (let h = 0; h < q.length; h++) for (const j of f.neighbors(q[h])) if (!seen[j] && !wall(j)) { seen[j] = true; q.push(j); }
@@ -31,7 +31,7 @@ describe('Block-Arten', () => {
         if (!k) continue;
         counts[k] = (counts[k] || 0) + 1;
         expect(f.rowDepth(f.y(i))).toBeGreaterThanOrEqual(BLOCK_KINDS[k].minDepth);
-        if (BLOCK_KINDS[k].need) { expect(f.isLocked(i)).toBe(true); expect(f.counts(i)).toBe(false); expect(f.damage(i, 1e99)).toBe(false); }
+        if (BLOCK_KINDS[k].need) { expect(f.kindLocked(i)).toBe(true); expect(f.counts(i)).toBe(false); expect(f.damage(i, 1e99)).toBe(false); }
         // Krümel empfinden zähe Blöcke wie normale (sie bleiben dran)
         expect(f.effHp(i)).toBeLessThan(f.maxHp[i] + 1e-9);
       }
@@ -46,7 +46,7 @@ describe('Block-Arten', () => {
     const changed = f.setOpenKinds(openKinds({ tool_eisen: 1, tool_panzer: 1, tool_glut: 1 }, 1, false));
     expect(changed).toBe(true);
     expect(f.alive).toBeGreaterThanOrEqual(before);
-    for (let i = 0; i < f.special.length; i++) expect(f.isLocked(i)).toBe(false);
+    for (let i = 0; i < f.special.length; i++) expect(f.kindLocked(i)).toBe(false);
     expect(openKinds({}, 0, true).size).toBe(BLOCK_KIND_IDS.length); // Werkzeug-Fieber öffnet alles
     expect(openKinds({}, 0, false).has('tresor')).toBe(false);
     expect(openKinds({}, 2, false).has('tresor')).toBe(true);
@@ -57,7 +57,7 @@ describe('Block-Arten', () => {
       const f = new Field(48, 28, 2, 60 + n * 10, chances({ blocks: 6 }), undefined, 24);
       f.setOpenKinds(new Set());
       const seen = reachable(f);
-      for (let i = 0; i < seen.length; i++) if (!f.solid[i] && !f.isLocked(i)) expect(seen[i]).toBe(true);
+      for (let i = 0; i < seen.length; i++) if (!f.solid[i] && !f.kindLocked(i)) expect(seen[i]).toBe(true);
     }
   });
 
@@ -67,7 +67,7 @@ describe('Block-Arten', () => {
       f.setOpenKinds(new Set());
       const seen = reachable(f);
       for (let i = 0; i < seen.length; i++) {
-        if (f.solid[i] || !f.isLocked(i) || f.pocketLock[i]) continue;
+        if (f.solid[i] || !f.kindLocked(i) || f.pocketLock[i]) continue;
         expect(f.neighbors(i).some(j => seen[j])).toBe(true);
       }
     }

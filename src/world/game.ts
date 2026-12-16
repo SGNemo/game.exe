@@ -18,6 +18,7 @@ import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
+import { OreBodies } from './orebody';
 import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, oreAt, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
@@ -2132,8 +2133,46 @@ export class Game {
     const f = this.field;
     if (f.special[i] === 'tree') dmg /= this.st.build.treeHpMult;
     if (this.frozen.size && (this.frozen.has(i) || this.frozen.has(f.anchor(i)))) dmg *= this.st.frostMult;
-    if (f.damage(i, dmg)) this.breakBlock(f.anchor(i));
+    if (f.damage(i, dmg)) {
+      const fid = f.formOf(i);
+      if (fid >= 0) this.breakForm(fid, i);
+      else this.breakBlock(f.anchor(i));
+    }
   }
+
+  /**
+   * Runde 19 (Wunsch der Person): eine freigegrabene Erz-Form zersplittert am Stück. Jeder ihrer Blöcke bricht
+   * einzeln (gleiches Erz, gleiche XP wie vorher), dazu ein großer Splitter-Moment in der Mitte der Form.
+   */
+  private breakForm(fid: number, hitCell: number) {
+    const f = this.field;
+    const [hx, hy] = f.center(hitCell);
+    const cells = f.dissolveForm(fid).sort((a, b) => {
+      const [ax, ay] = f.center(a), [bx, by] = f.center(b);
+      return Math.hypot(ax - hx, ay - hy) - Math.hypot(bx - hx, by - hy);
+    });
+    if (!cells.length) return;
+    if (!this.headless) {
+      let cx = 0, cy = 0;
+      for (const c of cells) { const [x, y] = f.center(c); cx += x; cy += y; }
+      cx /= cells.length; cy /= cells.length;
+      const col = this.colorOf(cells[0]);
+      // Risse springen von Block zu Block durch die ganze Form (zersplittert am Stück)
+      for (let k = 1; k < cells.length; k++) {
+        const [ax, ay] = f.center(cells[k - 1]), [bx, by] = f.center(cells[k]);
+        this.bolts.push({ x1: ax, y1: ay, x2: bx, y2: by, life: 0.25, color: '255,246,220' });
+      }
+      this.ring(cx, cy, col, 14 + cells.length * 3);
+      this.sparkle(cx, cy, 6 + cells.length * 2);
+      this.float(cx, cy - 14, `ADER ×${cells.length}`, FC.mult, 9);
+      this.shake = Math.max(this.shake, Math.min(5, 1.5 + cells.length * 0.35));
+      if (this.onScreen(cx, cy)) sfx('giga');
+    }
+    // einzelne „DICK ×3“-Schriften fallen weg, die Form hat ihre eigene
+    this.inForm = true;
+    try { for (const c of cells) if (this.field === f && f.isAlive(c)) this.breakBlock(c); } finally { this.inForm = false; }
+  }
+  private inForm = false;
 
   private breakBlock(i: number) {
     const f = this.field, st = this.st;
@@ -2183,7 +2222,7 @@ export class Game {
       this.shake = Math.max(this.shake, 6);
       for (let n = 0; n < 3; n++) this.storeBall(value / 4, x + (rnd() - 0.5) * 12, y + (rnd() - 0.5) * 12);
       value /= 4;
-    } else if (dens === 2) {
+    } else if (dens === 2 && !this.inForm) {
       this.sparkle(x, y, 6);
       this.float(x, y - 8, 'DICK ×3', FC.mult, 7);
     }
@@ -2982,7 +3021,24 @@ export class Game {
   private unlockQueue: UnlockDef[] = [];
 
   // ---------------- Hauptschleife ----------------
+  /** Runde 19: frisch freigegrabene Erz-Formen kurz zeigen (nur Optik) */
+  private showFreedForms() {
+    const f = this.field;
+    if (!f.formsFreed.length) return;
+    if (!this.headless) for (const id of f.formsFreed) {
+      const cells = (f.forms[id]?.cells ?? []).filter(c => f.isAlive(c));
+      if (!cells.length || cells.some(c => this.fog.hidden(c))) continue;
+      let cx = 0, cy = 0;
+      for (const c of cells) { const [x, y] = f.center(c); cx += x; cy += y; f.flash[c] = Math.max(f.flash[c], 0.5); }
+      cx /= cells.length; cy /= cells.length;
+      this.sparkle(cx, cy, 3 + cells.length);
+      this.float(cx, cy - 10, 'frei!', FC.mult, 7);
+    }
+    f.formsFreed.length = 0;
+  }
+
   update(dt: number) {
+    this.showFreedForms();
     if (this.laterHits.length) {
       const todo = this.laterHits.splice(0, 400);
       for (const [i, d] of todo) this.hit(i, d);
@@ -3642,7 +3698,7 @@ export class Game {
         const sp = f.special[i];
         if (f.link[i] >= 0 || (sp && !cachedSpecial(sp))) return c | 8;
         if (sp) return c | 8 | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (f.exposed[i] ? 256 : 0) | (veinId(sp) << 16);
-        return c | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (odist[i] << 9) | (f.density[i] << 13) | (veinId(f.vein[i]) << 16);
+        return c | ((crackOf(f.hp[i] / f.maxHp[i], nCrack) + 1) << 4) | (odist[i] << 9) | (f.density[i] << 13) | (veinId(f.vein[i]) << 16) | (f.vein[i] ? this.oreBodies.mask(f, i) << 21 : 0);
       };
       fc.draw(ctx, f.cols, f.rows, f.left, c0, c1, r0, r1, code, (c, cells) => {
         const ts = this.tileSeams;
@@ -3689,7 +3745,7 @@ export class Game {
             else { ctx.fillStyle = '#c8fbff'; ctx.fillRect(sx, sy, 1, 1); }
           }
         }
-        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
+        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1 && !this.oreBodies.glint(ctx, f, i, t)) {
           const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
           if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
         }
@@ -3743,10 +3799,12 @@ export class Game {
       else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
       else if (!sp && f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
         // Runde 12: Erz sitzt im Gestein drumherum (Sheet ore_rock, `<erz>@<gestein>`); Fuge wie im Fels
-        const ra = sheets.ore_rock!.animations[oreA];
-        drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
-        if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
-        this.paintRockVariety(ctx, i, bx, by, true, hh);
+        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, true, hh))) {
+          const ra = sheets.ore_rock!.animations[oreA];
+          drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+          if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+          this.paintRockVariety(ctx, i, bx, by, true, hh);
+        }
         const sho = DEPTH_SHADE[odist[i]] ?? 0;
         if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = ZONE_GLOW[f.vein[f.anchor(i)]];
@@ -3802,7 +3860,7 @@ export class Game {
         }
       }
       // Runde 11: Glanz-Streifen wandert ab und zu schräg über Erz (reiche Adern öfter)
-      if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
+      if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1 && !this.oreBodies.glint(ctx, f, i, t)) {
         const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
         if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
       }
@@ -3925,10 +3983,13 @@ export class Game {
       drawSprite(ctx, 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: false });
     } else if (f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
       kind = 1;
-      const ra = sheets.ore_rock!.animations[oreA];
-      drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
-      if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
-      this.paintRockVariety(ctx, i, x, y, true, hh);
+      // Runde 19: gleiche Erz-Nachbarn = ein gemeinsamer Brocken (Gestein + Brocken-Bild), sonst das Einzel-Bild
+      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, true, hh))) {
+        const ra = sheets.ore_rock!.animations[oreA];
+        drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+        if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+        this.paintRockVariety(ctx, i, x, y, true, hh);
+      }
       const sho = DEPTH_SHADE[odist[i]] ?? 0;
       if (sho) { ctx.fillStyle = `rgba(8,3,20,${sho * 0.75})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else if (hasAnim('zone_ore', anim)) {
@@ -4415,6 +4476,8 @@ export class Game {
   private seams = new Seams();
   /** Runde 17: abwechslungsreicher Untergrund (nur Optik). */
   rockVariety = new RockVariety();
+  /** Runde 19: Erz-Formen als gemeinsame Brocken zeichnen (nur Optik) */
+  oreBodies = new OreBodies();
   /** Runde 11: Kanten-Details, Tropfen, Lager in den Gängen (nur Optik) */
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
