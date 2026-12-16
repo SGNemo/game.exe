@@ -143,7 +143,7 @@ export class Ambience {
       const f = g.field, cy = Math.max(0, Math.min(f.rows - 1, Math.floor(g.camY / BLOCK)));
       music()?.setMusicMood({
         place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
-        night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
+        night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy), fest: !!g.village?.life.fest,
       });
     }
   }

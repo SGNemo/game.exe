@@ -2510,7 +2510,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.rewards.click(x, y)) return true;
-    if (this.weather.click(x, y) || this.stories.click(x, y)) { this.userActed(); return true; }
+    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
     if (this.monsters.click(x, y)) return true;
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -2538,6 +2538,7 @@ export class Game {
   /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.village.life.giftHit(x, y)) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;

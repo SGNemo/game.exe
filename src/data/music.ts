@@ -133,6 +133,13 @@ export const TRACKS: Track[] = [
   { name: 'Kernklang', bpm: 66, chords: [[48, 55, 59, 62, 64], [53, 57, 60, 64, 67], [45, 52, 55, 59, 62], [50, 53, 57, 60, 65]],
     scale: [60, 62, 64, 67, 69, 71, 72, 76], pad: 'bell', lead: 'arp', drums: 'brush', swing: 0.1, tone: 1900,
     tags: ['dorf', 'abend', 'kern', 'tief', 'hoehle'], need: { kern: 1, text: 'nach dem ersten Kernbruch' } },
+  // ---- Runde 16: Festmusik (läuft fast nur, wenn im Dorf gefeiert wird) ----
+  { name: 'Krümel-Kirmes', bpm: 94, chords: [[48, 55, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67], [48, 52, 55, 60]],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'pluck', lead: 'flute', drums: 'shuffle', swing: 0.2, tone: 2400,
+    tags: ['fest', 'dorf', 'tag'] },
+  { name: 'Laternenreigen', bpm: 92, chords: [[50, 57, 62, 66], [55, 59, 62, 67], [47, 54, 59, 62], [52, 55, 59, 64]],
+    scale: [62, 64, 66, 69, 71, 74, 76, 78], pad: 'bell', lead: 'motif', drums: 'brush', swing: 0.14, tone: 2100,
+    tags: ['fest', 'dorf', 'nacht'] },
 ];
 
 /** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
@@ -153,7 +160,7 @@ const PLACE_HINT: Record<string, string> = {
 };
 const WHEN_HINT: Record<string, string> = {
   regen: 'bei Regen', schnee: 'bei Schnee', gewitter: 'bei Gewitter', nebel: 'bei Nebel', sturm: 'bei Sturm', sterne: 'bei Sternschnuppen',
-  regenbogen: 'beim Regenbogen', nacht: 'nachts', abend: 'abends', tag: 'am Tag', tief: 'in der Tiefe', dorf: 'im Dorf', hoehle: 'in Höhlen',
+  regenbogen: 'beim Regenbogen', fest: 'bei Dorffesten', nacht: 'nachts', abend: 'abends', tag: 'am Tag', tief: 'in der Tiefe', dorf: 'im Dorf', hoehle: 'in Höhlen',
 };
 export function trackHint(tr: Track): string {
   if (tr.need) return tr.need.text;
@@ -177,6 +184,8 @@ export interface MusicMood {
   weather?: string;
   /** Tiefe in Metern an der Bildmitte */
   depth: number;
+  /** Runde 16: im Dorf läuft gerade ein Fest */
+  fest?: boolean;
 }
 
 export const MOOD_DEFAULT: MusicMood = { place: 'dorf', biome: 'tal', night: 0, dusk: 0, weather: 'klar', depth: 0 };
@@ -197,6 +206,8 @@ export function moodTags(m: MusicMood): Map<string, number> {
   else if (dorf) t.set('klar', 0.8);
   const day = m.night > 0.6 ? 'nacht' : m.dusk > 0.5 ? 'abend' : m.night < 0.3 ? 'tag' : '';
   if (day) t.set(day, dorf ? 1.5 : 0.5);
+  // Runde 16: beim Dorffest spielt oben Festmusik
+  if (m.fest && dorf) t.set('fest', 8);
   return t;
 }
 
@@ -234,7 +245,7 @@ export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: ()
 
 /** Ein Schlüssel für den Ort: ändert er sich für eine Weile, darf die Musik früher wechseln. */
 export function moodKey(m: MusicMood): string {
-  return m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}` : `hoehle:${m.cave ?? ''}`;
+  return m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}` : `hoehle:${m.cave ?? ''}`;
 }
 
 /** Bestes Stück für den Ort (für die Anzeige „passt gerade“). */

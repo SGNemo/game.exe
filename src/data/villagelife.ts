@@ -57,17 +57,26 @@ export interface FestDef {
   /** Faktoren während des Fests: Tempo, Schaden, Erz */
   speed: number; dmg: number; ore: number;
   color: string;
+  /** Runde 16: was am Festplatz aufgebaut wird (Optik) */
+  deco: FestDeco;
+  /** Runde 16: kommt nicht per Zufall, sondern zu einem Anlass (Kernbruch-Feier) */
+  special?: boolean;
 }
+
+/** Runde 16: Fest-Aufbauten am Festplatz (nur Optik). */
+export type FestDeco = 'drum' | 'pumpkin' | 'cake' | 'lukas' | 'lantern' | 'scope' | 'core';
 
 /** Dorffeste als Zufallsereignis. Wirkung klein und kurz: ein Fest ist Stimmung, kein Pflicht-Termin. */
 export const FESTS: FestDef[] = [
-  { id: 'tanz', name: 'Tanzfest', sub: 'alle tanzen ums Feuer · Krümel ×1,25 Tempo', need: 'campfire', dur: 60, speed: 1.25, dmg: 1, ore: 1, color: '#ffb36a' },
-  { id: 'ernte', name: 'Erntefest', sub: 'der Markt feiert · Erz ×1,3', need: 'stall', dur: 60, speed: 1, dmg: 1, ore: 1.3, color: '#ffd76a' },
-  { id: 'kuchen', name: 'Kuchenfest', sub: 'Kuchen für alle · ×1,2 Tempo und Schaden', need: 'bakery', dur: 60, speed: 1.2, dmg: 1.2, ore: 1, color: '#ff9ad0' },
-  { id: 'hammer', name: 'Hammerfest', sub: 'die Schmiede glüht · Schaden ×1,3', need: 'smithy', dur: 60, speed: 1, dmg: 1.3, ore: 1, color: '#ff7a5a' },
-  { id: 'laternen', name: 'Laternenfest', sub: 'Lichter und Feuerwerk · Erz ×1,2, Tempo ×1,15', need: 'lanterns', night: true, dur: 75, speed: 1.15, dmg: 1, ore: 1.2, color: '#9fe8ff' },
-  { id: 'sterne', name: 'Sternennacht', sub: 'alle schauen in den Himmel · Schaden ×1,25, Erz ×1,1', need: 'observatory', night: true, dur: 75, speed: 1, dmg: 1.25, ore: 1.1, color: '#c8b0ff' },
+  { id: 'tanz', name: 'Tanzfest', sub: 'alle tanzen ums Feuer · Krümel ×1,25 Tempo', need: 'campfire', dur: 90, speed: 1.25, dmg: 1, ore: 1, color: '#ffb36a', deco: 'drum' },
+  { id: 'ernte', name: 'Erntefest', sub: 'der Markt feiert · Erz ×1,3', need: 'stall', dur: 90, speed: 1, dmg: 1, ore: 1.3, color: '#ffd76a', deco: 'pumpkin' },
+  { id: 'kuchen', name: 'Kuchenfest', sub: 'Kuchen für alle · ×1,2 Tempo und Schaden', need: 'bakery', dur: 90, speed: 1.2, dmg: 1.2, ore: 1, color: '#ff9ad0', deco: 'cake' },
+  { id: 'hammer', name: 'Hammerfest', sub: 'Hau den Krümel! · Schaden ×1,3', need: 'smithy', dur: 90, speed: 1, dmg: 1.3, ore: 1, color: '#ff7a5a', deco: 'lukas' },
+  { id: 'laternen', name: 'Laternenfest', sub: 'Lichter und Feuerwerk · Erz ×1,2, Tempo ×1,15', need: 'lanterns', night: true, dur: 100, speed: 1.15, dmg: 1, ore: 1.2, color: '#9fe8ff', deco: 'lantern' },
+  { id: 'sterne', name: 'Sternennacht', sub: 'alle schauen in den Himmel · Schaden ×1,25, Erz ×1,1', need: 'observatory', night: true, dur: 100, speed: 1, dmg: 1.25, ore: 1.1, color: '#c8b0ff', deco: 'scope' },
+  { id: 'kern', name: 'Kernbruch-Feier', sub: 'das Dorf feiert den Kernbruch · ×1,15 Tempo und Schaden', need: 'campfire', dur: 120, speed: 1.15, dmg: 1.15, ore: 1, color: '#ffe08a', deco: 'core', special: true },
 ];
+export const FEST_BY_ID: Record<string, FestDef> = Object.fromEntries(FESTS.map(f => [f.id, f]));
 
 /** Ab so vielen Häusern (und mit Lagerfeuer) gibt es Dorffeste. */
 export const FEST_MIN_HOUSES = 4;
@@ -75,13 +84,21 @@ export const FEST_MIN_HOUSES = 4;
 export const FEST_FIRST = 240;
 export const FEST_GAP_MIN = 900, FEST_GAP_MAX = 1500;
 
+/**
+ * Runde 16: Festgeschenk. Über dem Festplatz schwebt ein Geschenk am Ballon. Wer es anklickt, bekommt
+ * so viele Sekunden Erz-Einkommen als Bonus, und das Fest dauert etwas länger. Wer nicht klickt, verpasst
+ * nur das Extra (der Ballon fliegt am Ende davon).
+ */
+export const FEST_GIFT_SEC = 45;
+export const FEST_GIFT_EXTEND = 20;
+
 /** Zufälliger Abstand bis zum nächsten Fest (r = Zufallszahl 0..1). */
 export const festGap = (r: number) => FEST_GAP_MIN + (FEST_GAP_MAX - FEST_GAP_MIN) * r;
 
 /** Feste, die gerade möglich sind (Nacht-Feste nur nachts, Tag-Feste immer). */
 export function possibleFests(L: (id: string) => number, night: boolean): FestDef[] {
   if (L('house') < FEST_MIN_HOUSES || L('campfire') <= 0) return [];
-  return FESTS.filter(f => L(f.need) > 0 && (!f.night || night));
+  return FESTS.filter(f => !f.special && L(f.need) > 0 && (!f.night || night));
 }
 
 // ---------------- Anlaufstellen (Gratis-Plätze im Dorf) ----------------

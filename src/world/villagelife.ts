@@ -1,7 +1,9 @@
 // Dorfleben (Runde 6): Bewohner mit Jobs, Tag/Nacht-Alltag (abends heim, Nachtwächter) und Dorffeste.
 // Village (village.ts) bewegt die Bewohner; hier wird entschieden, wohin sie gehen und was sie tun.
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { FEST_FIRST, festGap, openJobs, possibleFests, type FestDef, type JobDef, type WorkAnim } from '../data/villagelife';
+import { FEST_BY_ID, FEST_FIRST, FEST_GIFT_EXTEND, FEST_GIFT_SEC, festGap, openJobs, possibleFests, type FestDef, type JobDef, type WorkAnim } from '../data/villagelife';
+import { oreTxt } from '../coins';
+import { drawFestDeco, drawFestGift, festLights, FEST_SPOT } from './festdeco';
 import { sfx } from '../sfx';
 import { VILLAGE_LOG_WOOD } from '../data/build';
 import { BUILDINGS } from '../data/village';
@@ -23,7 +25,10 @@ const CARRY_NAME: Record<string, string> = {
 };
 
 export class VillageLife {
-  fest: { def: FestDef; left: number; x: number } | null = null;
+  /** Runde 16: dur = Gesamtdauer (mit Verlängerung), gift = Festgeschenk hängt noch (1) / abgeholt (2), roles = Platz je Bewohner */
+  fest: { def: FestDef; left: number; dur: number; x: number; gift: number; roles: Map<Villager, number> } | null = null;
+  /** Runde 16: nicht abgeholtes Festgeschenk fliegt nach dem Fest davon */
+  private flyaway: { x: number; y: number; c: string } | null = null;
   night = false;
   /** Häuser (x), in denen nachts jemand schläft: Fenster leuchten */
   private lit = new Set<number>();
@@ -251,7 +256,8 @@ export class VillageLife {
       if (!T.festNext) T.festNext = FEST_FIRST;
       if (!this.fest) {
         T.fest = (T.fest || 0) + dt;
-        if (T.fest >= T.festNext) this.startFest(fests[Math.floor(rnd() * fests.length)]);
+        // Runde 16: das erste Fest nach einem Kernbruch ist die Kernbruch-Feier (einmal je Lauf)
+        if (T.fest >= T.festNext) this.startFest(g.s.kern.count > 0 && !T.kernFest ? FEST_BY_ID.kern : fests[Math.floor(rnd() * fests.length)]);
       }
     }
     if (this.fest) {
@@ -259,6 +265,7 @@ export class VillageLife {
       this.festFx(dt);
       if (this.fest.left <= 0) this.endFest();
     }
+    if (this.flyaway) { this.flyaway.y -= 14 * dt; this.flyaway.x += 4 * dt; if (this.flyaway.y < -260) this.flyaway = null; }
     // Feuerwerks-Raketen
     for (const r of this.rockets) {
       r.t -= dt; r.y += r.vy * dt; r.vy += 30 * dt;
@@ -289,7 +296,8 @@ export class VillageLife {
   step(p: Villager, dt: number, arrived: boolean): boolean {
     // 1) Dorffest: alle tanzen am Festplatz
     if (this.fest) {
-      if (p.js !== 'fest') { p.js = 'fest'; p.carry = ''; p.tx = this.fest.x + (rnd() - 0.5) * 56; p.wait = 0; }
+      if (p.js !== 'fest') { p.js = 'fest'; p.carry = ''; p.wait = 0; }
+      p.tx = this.festSpot(p);
       return true;
     }
     if (p.js === 'fest') { p.js = undefined; p.wait = rnd() * 2; }
@@ -387,7 +395,9 @@ export class VillageLife {
     T.fest = 0;
     T.festNext = festGap(rnd()) * (g.st.village.festGapMult || 1);
     const x = this.festX();
-    this.fest = { def, left: def.dur, x };
+    this.fest = { def, left: def.dur, dur: def.dur, x, gift: 1, roles: new Map() };
+    if (def.special) T.kernFest = 1;
+    this.flyaway = null;
     for (const p of this.v.villagers) if (!p.courier) { p.asleep = false; p.inside = 0; p.js = undefined; p.watch = false; }
     g.banner = { text: `Dorffest: ${def.name}!`, sub: def.sub, life: 3.2, color: def.color };
     sfx('win');
@@ -398,19 +408,71 @@ export class VillageLife {
   private endFest() {
     const T = this.T;
     T.fests = (T.fests || 0) + 1;
-    const name = this.fest?.def.name ?? '';
+    const f = this.fest;
+    const name = f?.def.name ?? '';
+    if (f) {
+      T['fk_' + f.def.id] = (T['fk_' + f.def.id] || 0) + 1;
+      const tot = this.g.s.totals;
+      tot.fests = (tot.fests || 0) + 1;
+      if (f.gift === 1) this.flyaway = { x: f.x + FEST_SPOT.gift, y: this.giftY(), c: f.def.color };
+    }
     this.fest = null;
     for (const p of this.v.villagers) if (p.js === 'fest') { p.js = undefined; p.wait = rnd() * 3; }
     this.g.rewards.toast({ text: `${name} vorbei`, sub: `${T.fests}. Dorffest · nächstes in ca. ${Math.round((T.festNext || 0) / 60)} min`, color: '#ffd9a0' });
     this.g.emit('stats');
   }
 
+  /**
+   * Runde 16: Wo steht ein Bewohner beim Fest? Der erste spielt Musik, beim Hammerfest haut einer den Krümel,
+   * bei der Sternennacht schaut einer durchs Fernrohr, alle anderen tanzen im Kreis ums Feuer.
+   */
+  private festSpot(p: Villager): number {
+    const f = this.fest!;
+    let k = f.roles.get(p);
+    if (k === undefined) { k = f.roles.size; f.roles.set(p, k); }
+    if (k === 0) return f.x + FEST_SPOT.music;
+    if (k === 1 && (f.def.deco === 'lukas' || f.def.deco === 'scope')) return f.x + FEST_SPOT.side - 4;
+    const n = Math.max(1, f.roles.size - 1), a = this.g.time * 0.5 + (k / n) * Math.PI * 2;
+    return Math.round(f.x + Math.cos(a) * (12 + (k % 3) * 6));
+  }
+
+  /** Höhe des Festgeschenks (sanftes Schaukeln). */
+  private giftY(): number { return -48 + Math.round(Math.sin(this.g.time * 1.3) * 2); }
+
+  /** Runde 16: Liegt der Punkt auf dem Festgeschenk? */
+  giftHit(x: number, y: number): boolean {
+    const f = this.fest;
+    if (!f || f.gift !== 1) return false;
+    const gx = f.x + FEST_SPOT.gift, gy = GROUND_Y + this.giftY();
+    return Math.abs(x - gx) <= 9 && y >= gy - 20 && y <= gy + 3;
+  }
+
+  /** Runde 16: Klick aufs Festgeschenk (Welt-Koordinaten). */
+  click(x: number, y: number): boolean {
+    if (!this.giftHit(x, y)) return false;
+    const f = this.fest!, g = this.g, T = this.T;
+    const gx = f.x + FEST_SPOT.gift, gy = GROUND_Y + this.giftY();
+    f.gift = 2;
+    f.left += FEST_GIFT_EXTEND; f.dur += FEST_GIFT_EXTEND;
+    const v = Math.max(1, g.s.oreRate) * FEST_GIFT_SEC;
+    g.addOre(v, gx, gy, true);
+    T.festGifts = (T.festGifts || 0) + 1;
+    g.s.totals.festGifts = (g.s.totals.festGifts || 0) + 1;
+    g.float(gx, gy - 12, `Festgeschenk! +${oreTxt(v)}`, f.def.color, 9);
+    g.float(gx, gy - 4, `Fest +${FEST_GIFT_EXTEND} s`, '#ffe9c8', 7);
+    sfx('win');
+    for (let k = 0; k < fxN(60); k++) this.v.parts.push({ x: gx, y: gy - GROUND_Y, vx: (rnd() - 0.5) * 120, vy: -40 - rnd() * 70, life: 2.2, max: 2.2, kind: 'confetti', c: CONFETTI[k % CONFETTI.length] });
+    for (let k = 0; k < 3; k++) this.rockets.push({ x: f.x + (k - 1) * 40, y: -6, vy: -100 - k * 12, c: CONFETTI[(k * 2) % CONFETTI.length], t: 0.8 + k * 0.2 });
+    for (const p of this.v.villagers) if (p.js === 'fest') p.hop = 0.6;
+    return true;
+  }
+
   private festFx(dt: number) {
     const f = this.fest!, parts = this.v.parts;
-    if (rnd() < dt * 3) parts.push({ x: f.x + (rnd() - 0.5) * 50, y: -14, vx: (rnd() - 0.5) * 10, vy: -16, life: 1.6, max: 1.6, kind: 'note' });
+    if (rnd() < dt * 3) parts.push({ x: f.x + FEST_SPOT.music + (rnd() - 0.5) * 8, y: -14, vx: (rnd() - 0.5) * 10, vy: -16, life: 1.6, max: 1.6, kind: 'note' });
     if (rnd() < dt * 4) parts.push({ x: f.x + (rnd() - 0.5) * 80, y: -60 - rnd() * 20, vx: (rnd() - 0.5) * 10, vy: 10 + rnd() * 10, life: 3, max: 3, kind: 'confetti', c: CONFETTI[Math.floor(rnd() * CONFETTI.length)] });
     // nachts (oder bei Nacht-Festen): Feuerwerk
-    if (this.night || f.def.night) {
+    if (this.night || f.def.night || f.def.special) {
       this.rocketT -= dt;
       if (this.rocketT <= 0) {
         this.rocketT = 0.8 + rnd() * 1.4;
@@ -422,7 +484,11 @@ export class VillageLife {
   // ---------------- Zeichnen ----------------
   /** Hüpfen beim Tanzen (Pixel nach oben). */
   lift(p: Villager): number {
-    if (p.js === 'fest' && Math.abs(p.tx - p.x) < 1) return Math.round(Math.abs(Math.sin(p.phase * 7)) * 3);
+    if (p.hop) return Math.round(Math.abs(Math.sin(p.hop * 8)) * 4);
+    if (p.js === 'fest') {
+      if (this.fest?.roles.get(p) === 0) return 0; // Musikant steht
+      return Math.round(Math.abs(Math.sin(this.g.time * 5 + (p.id || 0) * 1.3)) * 2);
+    }
     if (p.hop) return Math.round(Math.abs(Math.sin(p.hop * 8)) * 4);
     return 0;
   }
@@ -446,6 +512,15 @@ export class VillageLife {
       const sw = Math.round(Math.sin(t * 3 + p.phase));
       ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x + d * 3, y - 8, 1, 3);
       ctx.fillStyle = '#ffd36a'; ctx.fillRect(x + d * 3 - 1 + sw * 0.5, y - 5, 3, 3);
+      return;
+    }
+    if (p.js === 'fest' && this.fest?.roles.get(p) === 0 && Math.abs(p.tx - p.x) < 1) {
+      // Runde 16: Musikant mit Laute
+      const st = Math.sin(t * 9 + p.phase) > 0 ? 1 : 0;
+      ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x + d * 1 - 1, y - 6, 4, 3);
+      ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + d * 1, y - 5, 1, 1);
+      ctx.fillStyle = '#c8a070'; ctx.fillRect(x + d * 4, y - 8, 1, 1); ctx.fillRect(x + d * 5, y - 9, 1, 1);
+      ctx.fillStyle = '#ffd8b0'; ctx.fillRect(x - d * 1, y - 6 + st, 1, 1);
       return;
     }
     if (p.js !== 'work' || !p.job) return;
@@ -473,6 +548,9 @@ export class VillageLife {
   /** Wimpelketten beim Fest und die Feuerwerks-Raketen (ctx auf Bodenhöhe). */
   render(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
+    if (this.fest && this.fest.x > x0 - 60 && this.fest.x < x1 + 60) drawFestDeco(ctx, this.fest.def, this.fest.x, t, this.night);
+    if (this.fest?.gift === 1) drawFestGift(ctx, this.fest.x + FEST_SPOT.gift, this.giftY(), this.fest.def.color, t);
+    if (this.flyaway) drawFestGift(ctx, this.flyaway.x, this.flyaway.y, this.flyaway.c, t);
     if (this.fest) {
       const anchors = this.v.props.filter(p => p.w >= 26 && !p.kind.startsWith('tree') && !/plot|bench|fence|friedhof|tiergarten/.test(p.kind)).sort((a, b) => a.x - b.x);
       const own = hasSheet('env') && hasAnim('env', 'bunting');
@@ -497,7 +575,7 @@ export class VillageLife {
   lights(out: [number, number, number][]) {
     for (const p of this.v.villagers) if (p.watch && this.night && p.inside <= 0) out.push([p.x + p.dir * 3, -4, 26]);
     for (const r of this.rockets) out.push([r.x, r.y, 14]);
-    if (this.fest) out.push([this.fest.x, -10, 70]);
+    if (this.fest) { out.push([this.fest.x, -10, 70]); festLights(this.fest.def, this.fest.x, out); }
     for (const q of this.v.parts) if (q.kind === 'firework' && q.life > q.max * 0.5 && rnd() < 0.15) out.push([q.x, q.y, 10]);
   }
 
