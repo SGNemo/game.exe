@@ -22,6 +22,7 @@ import { newNameSeed } from './data/names';
 import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
+import { newErrands, readErrands, type ErrandState } from './data/errands';
 import { newCosmos, readCosmos, type CosmosState } from './data/cosmos';
 import type { MeisterState } from './data/endgame';
 import { newCurio, readCurio, type CurioState } from './data/curios';
@@ -89,6 +90,7 @@ export interface GameState {
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
   chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
   daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
+  errands: ErrandState; // Runde 18: Bitten der Dorfbewohner und Freundschaft (data/errands.ts), bleibt für immer
   cosmos: CosmosState; // Runde 12: Sternenhimmel (Sternenbilder, Tagesstern, Meilensteine), bleibt für immer
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
   meister?: MeisterState;
@@ -161,6 +163,7 @@ export function newState(): GameState {
     autoLvl: {},
     chal: newChal(),
     daily: newDaily(),
+    errands: newErrands(),
     cosmos: newCosmos(),
     curio: newCurio(),
   };
@@ -215,6 +218,7 @@ export function deserialize(raw: string): GameState | null {
     s.zoo = readZoo(data.zoo);
     s.chal = readChal(data.chal);
     s.daily = readDaily(data.daily);
+    s.errands = readErrands(data.errands);
     s.cosmos = readCosmos(data.cosmos);
     s.curio = readCurio(data.curio);
     s.home = readHome(data.home);

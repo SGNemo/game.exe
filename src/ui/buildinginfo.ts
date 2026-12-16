@@ -126,7 +126,9 @@ export function openVillagerCard(g: Game, v: Villager) {
     const f = life.friendOf(v);
     if (f) lines.push(`Freund: ${life.nameOf(f)}`);
     const w = life.wish(v);
-    if (w) lines.push(`Wunsch: ${w.text}`);
+    if (w && !(w.id && life.errands.of(v)?.target === w.id)) lines.push(`Wunsch: ${w.text}`);
+    // Runde 18: Bitte (freiwillig) und Freundschaft
+    lines.push(...life.errands.cardLines(v));
     const people = vil.people();
     const browse = (d: number) => {
       const list = vil.people(), i = list.indexOf(v);
@@ -136,6 +138,7 @@ export function openVillagerCard(g: Game, v: Villager) {
       setTimeout(() => openVillagerCard(g, q), 0);
     };
     const buttons: InfoButton[] = [{ label: 'Hallo!', act: () => life.greet(v) }];
+    if (life.errands.of(v)) buttons.push({ label: 'Nein danke', act: () => life.errands.decline(v) });
     if (people.length > 1) buttons.unshift({ label: '◀', act: () => browse(-1) }), buttons.push({ label: '▶', act: () => browse(1) });
     return { title: who.name, quote: life.line(v), lines, buttons, wx: v.x, wy: GROUND_Y - 14 };
   }, c => {
