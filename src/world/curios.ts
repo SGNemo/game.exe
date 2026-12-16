@@ -106,7 +106,7 @@ export class Curios {
       }
       const i = f.at(Math.floor(rnd() * f.cols), Math.min(f.rows - 1, y));
       if (i < 0 || !f.isMinable(i) || f.special[i] || f.link[i] >= 0 || f.isGiga(i)) continue;
-      if (f.side(f.x(i))) continue; // nicht in Seitenstollen hinter Schluchten
+      if (f.sideOf(i)) continue; // nicht in Seitenstollen hinter Schluchten
       f.special[i] = 'curio';
       this.c.next = pick.id;
       return;

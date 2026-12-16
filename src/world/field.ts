@@ -76,6 +76,8 @@ export interface WingSave {
   scanned: number[];          // davon schon geortet
   goal?: Goal | null;         // Expeditions-Ziel im Seitenstollen (Runde 6)
   pockets?: Pocket[];         // Wasser-/Gastaschen (gesperrt, bis gesichert)
+  /** Runde 17: Versatz der Schlucht je Reihe (links, rechts), nur nach außen in den Stollen. Fehlt = gerade (alte Stände). */
+  cs?: [number[], number[]];
 }
 /** Schlucht-Breite in Spalten (siehe data/expedition.ts CHASM_W) */
 export const CHASM = 2;
@@ -210,7 +212,8 @@ export class Field {
       this.wing = { wl: e.wl | 0, wr: e.wr | 0, loot: e.loot || 1, open: [!!e.open?.[0], !!e.open?.[1]], bRow: [e.bRow?.[0] ?? -1, e.bRow?.[1] ?? -1], bProg: [e.bProg?.[0] || 0, e.bProg?.[1] || 0],
         caches: (e.caches || []).filter(i => i >= 0 && i < n), scanned: (e.scanned || []).filter(i => i >= 0 && i < n),
         goal: e.goal && Array.isArray(e.goal.cells) ? { ...e.goal, cells: e.goal.cells.filter(i => i >= 0 && i < n) } : null,
-        pockets: (e.pockets || []).filter(p => Array.isArray(p.cells)).map(p => ({ ...p, cells: p.cells.filter(i => i >= 0 && i < n) })) };
+        pockets: (e.pockets || []).filter(p => Array.isArray(p.cells)).map(p => ({ ...p, cells: p.cells.filter(i => i >= 0 && i < n) })),
+        cs: Array.isArray(e.cs) && Array.isArray(e.cs[0]) && Array.isArray(e.cs[1]) ? [e.cs[0].map(v => v | 0), e.cs[1].map(v => v | 0)] : undefined };
     }
     if (!save && chances) {
       this.placeSpecials(chances, () => true);
@@ -340,11 +343,11 @@ export class Field {
     if (this.solid[i]) return Infinity;
     if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
     const kind = this.special[i];
-    if (isBlockKind(kind)) return hpAt(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.side(this.x(i)) ? WING_HP_MULT : 1);
+    if (isBlockKind(kind)) return hpAt(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.sideOf(i) ? WING_HP_MULT : 1);
     const a = this.link[i];
     const j = a >= 0 ? a : i;
     const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? hpAt(this.depth0) * rowRamp(this.y(j), this.rows) : hpAt(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
-      * (this.side(this.x(j)) ? WING_HP_MULT : 1);
+      * (this.sideOf(j) ? WING_HP_MULT : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
 
@@ -481,18 +484,26 @@ export class Field {
 
   // ---------------- Expedition: Seitenstollen und Schluchten ----------------
   /** Spalte x: 0 = Hauptfeld, -1/1 = Seitenstollen links/rechts, -2/2 = Schlucht links/rechts. */
-  side(x: number): number {
+  side(x: number, y: number): number {
     const { wl, wr } = this.wing;
-    if (wl && x < wl) return x >= wl - CHASM ? -2 : -1;
-    if (wr && x >= this.cols - wr) return x < this.cols - wr + CHASM ? 2 : 1;
+    if (wl) { const c = this.chasmX(0, y); if (x < c) return -1; if (x < c + CHASM) return -2; }
+    if (wr) { const c = this.chasmX(1, y); if (x >= c + CHASM) return 1; if (x >= c) return 2; }
     return 0;
   }
-  isChasm(i: number) { const s = this.side(this.x(i)); return s === -2 || s === 2; }
+  /** Seite einer Zelle (siehe side) */
+  sideOf(i: number): number { return this.side(this.x(i), this.y(i)); }
+  /** Runde 17 (Wunsch der Person: keine geraden Schluchten): linke Spalte der Schlucht k in Reihe y. */
+  chasmX(k: 0 | 1, y: number): number {
+    const a = this.wing.cs?.[k];
+    const sh = a && a.length ? a[Math.max(0, Math.min(a.length - 1, y))] : 0;
+    return k === 0 ? this.wing.wl - CHASM + sh : this.cols - this.wing.wr + sh;
+  }
+  isChasm(i: number) { const s = this.sideOf(i); return s === -2 || s === 2; }
   /** Zählt Block i für „Ebene geschafft“? Seitenstollen erst, wenn ihre Brücke gebaut wird. */
   counts(i: number): boolean {
     if (this.isLocked(i)) return false;
     if (this.build[i] === REGROWN) return false;
-    const s = this.side(this.x(i));
+    const s = this.sideOf(i);
     if (s === 0) return true;
     if (s === -2 || s === 2) return false;
     const k = s < 0 ? 0 : 1;
@@ -507,13 +518,14 @@ export class Field {
   private makeWings(wl: number, wr: number, c: SpecialChances, ok: (i: number) => boolean) {
     if (this.cols - wl - wr < 8) return;
     this.wing.wl = wl; this.wing.wr = wr; this.wing.loot = c.wingLoot || 2;
+    this.wing.cs = [chasmProfile(this.rows, this.seed + 101, wl - CHASM), chasmProfile(this.rows, this.seed + 202, wr - CHASM).map(v => -v)];
     this.paintChasm(ok);
     // Seitenstollen: mehr und dickere Erzadern, je ein Schatz
-    const inWing = (i: number) => ok(i) && (this.side(this.x(i)) === -1 || this.side(this.x(i)) === 1);
+    const inWing = (i: number) => ok(i) && (this.sideOf(i) === -1 || this.sideOf(i) === 1);
     this.paintVeins({ ...c, veins: c.veins * 1.6 + 2 }, i => inWing(i) && !this.solid[i]);
     for (const s of [-1, 1]) {
       const cand: number[] = [];
-      for (let i = 0; i < this.solid.length; i++) if (inWing(i) && this.side(this.x(i)) === s && !this.solid[i] && !this.special[i] && this.link[i] < 0 && this.y(i) >= 2 && !this.caveCells.includes(i)) cand.push(i);
+      for (let i = 0; i < this.solid.length; i++) if (inWing(i) && this.sideOf(i) === s && !this.solid[i] && !this.special[i] && this.link[i] < 0 && this.y(i) >= 2 && !this.caveCells.includes(i)) cand.push(i);
       if (cand.length) this.special[cand[Math.floor(Math.random() * cand.length)]] = 'treasure';
     }
   }
@@ -537,15 +549,15 @@ export class Field {
       for (let i = 0; i < this.solid.length; i++) if (ok(i) && want(i) && !this.solid[i] && !this.special[i] && this.y(i) >= 2 && !this.caveCells.includes(i) && !this.wing.caches.includes(i)) cand.push(i);
       for (let k = 0; k < count && cand.length; k++) this.wing.caches.push(cand.splice(Math.floor(Math.random() * cand.length), 1)[0]);
     };
-    pick(i => this.side(this.x(i)) === 0, n);
-    pick(i => this.side(this.x(i)) === -1, wingN);
-    pick(i => this.side(this.x(i)) === 1, wingN);
+    pick(i => this.sideOf(i) === 0, n);
+    pick(i => this.sideOf(i) === -1, wingN);
+    pick(i => this.sideOf(i) === 1, wingN);
   }
 
   /** Brücke über die Schlucht in Reihe y fertig: Abgrund-Zellen werden begehbar (Brücke). */
   openBridge(side: 0 | 1, y: number) {
     const w = this.wing;
-    const xs = side === 0 ? [w.wl - 2, w.wl - 1] : [this.cols - w.wr, this.cols - w.wr + 1];
+    const c = this.chasmX(side, y), xs = [c, c + 1];
     for (const x of xs) {
       const i = this.at(x, y);
       if (i < 0) continue;
@@ -568,7 +580,9 @@ export class Field {
    */
   private carve(st: Structure, ok: (i: number) => boolean) {
     const W = this.cols, H = this.rows, rr = Math.random;
-    const free = (i: number) => i >= 0 && ok(i) && this.y(i) >= 2 && !this.special[i] && this.link[i] < 0;
+    // Runde 17: im Hauptschacht (mittlere Spalten) nie Fels, sonst bleibt der Förderkorb hängen
+    const mid = Math.floor(W / 2);
+    const free = (i: number) => i >= 0 && ok(i) && this.y(i) >= 2 && !this.special[i] && this.link[i] < 0 && Math.abs(this.x(i) - mid) > 2;
     const g = this.geo;
     /** Reihe, in der die Schicht von (x0, y0) an Spalte x liegt */
     const follow = (x0: number, y0: number, x: number) => Math.round(y0 + strataShift(g, this.xc(x0), y0) - strataShift(g, this.xc(x), y0));
@@ -652,10 +666,17 @@ export class Field {
     if (this.cols < EDGE_MIN_COLS || this.rows < 8) return;
     const wing = !!(this.wing.wl || this.wing.wr);
     const m = edgeMargins(this.cols, this.rows, this.seed);
+    const c = Math.floor(this.cols / 2);
     for (let i = 0; i < this.solid.length; i++) {
       if (!ok(i)) continue;
       const x = this.x(i), y = this.y(i);
-      const out = (!wing && (x < m.left[y] || x >= this.cols - m.right[y])) || ((!wing || this.side(x) === 0) && y >= this.rows - m.bottom[x]);
+      // Runde 17: auch die Außenwand der Seitenstollen franst aus (mindestens 3 Spalten Stollen bleiben)
+      const left = wing ? (this.wing.cs ? Math.min(m.left[y], this.chasmX(0, y) - 3) : 0) : m.left[y];
+      const right = wing ? (this.wing.cs ? Math.min(m.right[y], this.cols - this.chasmX(1, y) - CHASM - 3) : 0) : m.right[y];
+      const sd = this.side(x, y);
+      // der Hauptschacht in der Mitte bleibt frei, damit der Förderkorb bis ganz unten fahren kann
+      const bottom = sd !== -2 && sd !== 2 && (!wing || sd === 0 || this.wing.cs) && Math.abs(x - c) > 2 && y >= this.rows - m.bottom[x];
+      const out = x < left || x >= this.cols - right || bottom;
       if (!out) continue;
       const sp = this.special[i];
       if (sp && sp !== 'gold' && sp !== 'coin' && sp !== 'bomb' && sp !== 'laser' && sp !== 'shard' && !isBlockKind(sp)) continue; // Schätze, Ultra, Käfige ... bleiben
@@ -774,7 +795,7 @@ export class Field {
     const v = this.vein[a];
     const k = this.special[a];
     return valueAt(this.depth(a)) * (v ? ORE_VALUE[v] * DENSITY_VALUE[this.density[a]] * VEIN_RICH : 1) * (this.link[i] >= 0 ? 4 * GIGA_VALUE : 1) * (isBlockKind(k) ? BLOCK_KINDS[k].value : 1)
-      * (this.wing.wl && this.side(this.x(a)) ? this.wing.loot : 1);
+      * (this.wing.wl && this.sideOf(a) ? this.wing.loot : 1);
   }
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
   at(x: number, y: number) { return x < 0 || y < 0 || x >= this.cols || y >= this.rows ? -1 : y * this.cols + x; }
@@ -904,6 +925,11 @@ export class Field {
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
     // mit Seitenstollen: neue Spalten wachsen außen an die Stollen, die Schlucht bleibt, wo sie ist
     if (this.wing.wl) { this.wing.wl += addL; this.wing.wr += cols - old.cols - addL; }
+    // neue Reihen: Schlucht-Verlauf weiterführen (gleiche Saat, die alten Reihen bleiben, wie sie sind)
+    if (this.wing.cs && rows > old.rows) {
+      const [l, r] = this.wing.cs;
+      this.wing.cs = [extendProfile(l, rows, this.seed + 101, this.wing.wl - CHASM, 1), extendProfile(r, rows, this.seed + 202, this.wing.wr - CHASM, -1)];
+    }
     this.cols = cols;
     this.rows = rows;
     this.hp = []; this.maxHp = []; this.special = []; this.flash = []; this.density = []; this.vein = []; this.link = []; this.solid = []; this.build = [];
@@ -1011,4 +1037,28 @@ export function rockWobble(x: number, y: number, seed: number): number {
   const w = Math.sin(x * 0.31 + seed * 0.001) * 1.6 + Math.sin(x * 0.83 + seed * 0.0037 + y * 0.2) * 0.9;
   const h = (((x * 73856093) ^ (y * 19349663) ^ seed) >>> 0) % 100;
   return Math.round(w + (h < 12 ? -1 : h > 88 ? 1 : 0));
+}
+
+/**
+ * Runde 17 (Wunsch der Person: Schluchten nicht mehr gerade): Versatz der Schlucht je Reihe, 0 bis -4 (nach außen,
+ * in den Stollen hinein, damit Hauptfeld, Seile und Schacht nie kleiner werden). Kontrollierter Zufall: weiche Welle
+ * aus der Saat, höchstens 1 Spalte Sprung je Reihe (die Schlucht bleibt durchgehend), die ersten 2 Reihen gerade.
+ * inner = Stollen-Breite ohne Schlucht; mindestens 3 Spalten Stollen bleiben.
+ */
+export function chasmProfile(rows: number, seed: number, inner: number): number[] {
+  return extendProfile([], rows, seed, inner, 1);
+}
+
+/** Profil auf `rows` Reihen verlängern (die vorhandenen bleiben). sign = -1 für die rechte Seite (Werte 0..2). */
+export function extendProfile(have: number[], rows: number, seed: number, inner: number, sign: 1 | -1): number[] {
+  const out = have.slice(0, rows);
+  // breite Stollen dürfen stärker schwingen (bis 4 Spalten), schmale weniger
+  const lo = -Math.max(0, Math.min(4, inner - 3));
+  for (let y = out.length; y < rows; y++) {
+    if (y < 2) { out.push(0); continue; }
+    const want = clampN(Math.round(lo / 2 + softNoise(y, 3.3, seed, 3.5) * (1.2 - lo * 0.55)), lo, 0);
+    const prev = sign * (out[y - 1] ?? 0);
+    out.push(sign * clampN(want, prev - 1, prev + 1) || 0);
+  }
+  return out;
 }

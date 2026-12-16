@@ -25,7 +25,7 @@ describe('Expedition 2: Feld', () => {
       expect(g).toBeTruthy();
       expect(g.cells.length).toBe(g.total);
       for (const c of g.cells) {
-        expect(Math.abs(f.side(f.x(c)))).toBe(1);
+        expect(Math.abs(f.sideOf(c))).toBe(1);
         expect(f.solid[c]).toBe(false);
         expect(f.link[c]).toBe(-1);
         expect(f.isAlive(c)).toBe(true);
@@ -44,7 +44,7 @@ describe('Expedition 2: Feld', () => {
       expect(reachOk(f, lock)).toBe(true);
       for (const p of ps) for (const c of p.cells) {
         expect(f.isLocked(c)).toBe(true);
-        expect(f.side(f.x(c))).toBe(0);
+        expect(f.sideOf(c)).toBe(0);
         expect(f.damage(c, Infinity)).toBe(false);
       }
       if (ps.length) {
