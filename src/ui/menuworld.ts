@@ -7,12 +7,14 @@ import { BLOCK, GROUND_Y } from '../world/field';
 import { SKY } from '../world/layout';
 import { DAY_LEN } from '../world/sky';
 import { SPACE_Y } from '../world/cosmos';
+import { KIND_NAME } from '../world/game';
 import { deserialize, type GameState } from '../state';
 import { hushSfx } from '../sfx';
 import type { WeatherId } from '../data/stories';
 import type { Monster } from './../world/monsters';
 
-type Shot = 'village' | 'krumel' | 'field' | 'board' | 'sky' | 'jukebox' | 'portal' | 'camp' | 'monster';
+type Shot = 'village' | 'krumel' | 'field' | 'board' | 'sky' | 'jukebox' | 'portal' | 'camp' | 'monster'
+  | 'wheel' | 'zoo' | 'fest' | 'areal';
 interface Rect { x0: number; y0: number; x1: number; y1: number }
 
 /** Wetter, das im Menü zwischendurch aufzieht (zufällig, damit jedes Öffnen anders aussieht). */
@@ -20,11 +22,15 @@ const MENU_WEATHER: WeatherId[] = ['klar', 'regen', 'schnee', 'nebel', 'sterne',
 /** Reihenfolge der Kamera-Fahrten (Krümel-Nahaufnahmen dazwischen). */
 const SHOTS: Shot[] = ['village', 'krumel', 'field', 'krumel', 'board', 'village', 'krumel', 'field'];
 /** Besondere Orte (Runde 13+): kommen nur, wenn es sie im Spielstand gibt, abwechselnd zwischen den normalen Fahrten. */
-const SPECIALS: Shot[] = ['sky', 'jukebox', 'portal', 'camp', 'monster'];
+// Runde 18: Glücksrad (dreht sich), Tiergarten, Dorffest (fängt an, wenn die Kamera kommt) und Areale hinter den Schluchten
+const SPECIALS: Shot[] = ['fest', 'sky', 'wheel', 'areal', 'jukebox', 'zoo', 'portal', 'camp', 'monster'];
+/** Neue Krümel-Arten (Runde 15) kommen in Nahaufnahmen öfter dran, mit Namen der Art in der Beschriftung. */
+const NEW_KINDS = new Set(['pilz', 'imker', 'spiegel']);
 /** Kleine Beschriftung unten im Bild je Einstellung (Krümel: der Name). */
 const CAPTION: Partial<Record<Shot, string>> = {
   village: 'Das Dorf', field: 'Unter dem Dorf', board: 'Das Nagelbrett', sky: 'Der Sternenhimmel',
   jukebox: 'Die Musik-Box', portal: 'Das Krümel-Portal', camp: 'Das Basislager',
+  wheel: 'Das Glücksrad', zoo: 'Der Tiergarten', fest: 'Dorffest',
 };
 const ease = (p: number) => p * p * (3 - 2 * p);
 
@@ -64,6 +70,9 @@ export class MenuWorld {
   private specialI = 0;
   private baseN = 0;
   private mon: Monster | null = null;
+  /** Glücksrad: dreht an, sobald die Kamera da ist; Areal: Seite und Blickpunkt */
+  private spinIn = 0;
+  private arealAt = { x: 0, y: 0, name: '' };
   /** Beschriftung unten im freien Bild (sanft ein- und ausgeblendet, kein Blinken) */
   readonly cap = document.createElement('div');
   /** Übergang ins Spiel: Kamera fährt ins Bild hinein */
@@ -92,7 +101,11 @@ export class MenuWorld {
     this.shotT = 12;
     this.specialI = Math.floor(Math.random() * SPECIALS.length);
     this.caption(CAPTION[this.shot] ?? '');
+    // Test (Runde 18): ?menushot=wheel zeigt immer diese Einstellung (Bilder für Vorher/Nachher)
+    const force = new URLSearchParams(location.search).get('menushot') as Shot | null;
+    if (force) { this.forced = force; this.shotT = 0; }
   }
+  private forced: Shot | null = null;
 
   /** Gibt es diesen besonderen Ort im Spielstand (sonst wird er übersprungen)? */
   private has(shot: Shot): boolean {
@@ -102,11 +115,16 @@ export class MenuWorld {
     if (shot === 'portal') return g.portals.gateReady;
     if (shot === 'camp') return !!g.expedition.plus.campLayout();
     if (shot === 'monster') return g.monsters.list.some(m => m.hp > 0);
+    if (shot === 'wheel') return g.village.wheel.built() && g.village.props.some(p => p.kind === 'gluecksrad');
+    if (shot === 'zoo') return g.village.props.some(p => p.kind === 'tiergarten') && g.zoo.petSpots().length > 0;
+    if (shot === 'fest') return !!g.village.life.fest || g.village.life.canFest();
+    if (shot === 'areal') return !!(g.field.arealOf(-1) || g.field.arealOf(1));
     return true;
   }
 
   /** Nächste Einstellung: normale Fahrten, nach jeder zweiten ein besonderer Ort (falls vorhanden). */
   private nextShot(): Shot {
+    if (this.forced && this.has(this.forced)) return this.forced;
     if (++this.baseN % 2 === 0) {
       for (let n = 0; n < SPECIALS.length; n++) {
         const sp = SPECIALS[this.specialI++ % SPECIALS.length];
@@ -193,9 +211,28 @@ export class MenuWorld {
     this.focusY = k ? k.y : f.height / 2;
   }
 
-  private pickKrumel() {
+  private pickKrumel(preferNew = false) {
     const ks = this.g.krumel.filter(k => k.mode !== 'dead' && k.mode !== 'sleep');
-    return ks.length ? ks[Math.floor(Math.random() * ks.length)] : this.g.krumel[0];
+    // Nahaufnahme: die neuen Arten (Pilz, Imker, Spiegel) jedes zweite Mal, wenn es sie gibt
+    const fresh = preferNew && Math.random() < 0.5 ? ks.filter(k => NEW_KINDS.has(k.kind)) : [];
+    const pool = fresh.length ? fresh : ks;
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : this.g.krumel[0];
+  }
+
+  /** Areal-Einstellung: eine Seite mit Areal wählen und dorthin schauen, wo es schon offen ist (sonst in die Mitte). */
+  private aimAreal() {
+    const f = this.g.field;
+    const sides = ([-1, 1] as const).filter(sd => f.arealOf(sd));
+    const sd = sides[Math.floor(Math.random() * sides.length)] ?? -1;
+    let n = 0, sx = 0, sy = 0, m = 0, mx = 0, my = 0;
+    for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) {
+      if (f.side(x, y) !== sd) continue;
+      const i = f.at(x, y);
+      m++; mx += x; my += y;
+      if (i >= 0 && !f.solid[i]) { n++; sx += x; sy += y; }
+    }
+    const [cx, cy] = n > 6 ? [sx / n, sy / n] : m ? [mx / m, my / m] : [sd < 0 ? 2 : f.cols - 3, f.rows / 2];
+    this.arealAt = { x: f.left + (cx + 0.5) * BLOCK, y: (cy + 0.5) * BLOCK, name: f.arealOf(sd)?.name ?? '' };
   }
 
   /** Rechteck der Welt, das eine Einstellung zeigen soll. */
@@ -234,6 +271,19 @@ export class MenuWorld {
       return lay ? around((lay.x0 + lay.x1) / 2, -30, Math.max(7 * BLOCK, (lay.x1 - lay.x0) / 2 + 24)) : null;
     }
     if (shot === 'monster') return this.mon ? around(this.mon.x, this.mon.y, 7 * BLOCK) : null;
+    if (shot === 'wheel') {
+      const w = g.village.props.find(q => q.kind === 'gluecksrad');
+      return w ? around(w.x, GROUND_Y - 32, 5 * BLOCK - p * BLOCK * 0.6) : null;
+    }
+    if (shot === 'zoo') {
+      const z = g.village.props.find(q => q.kind === 'tiergarten');
+      return z ? around(z.x + Math.sin(p * Math.PI) * BLOCK, GROUND_Y - 22, 7 * BLOCK) : null;
+    }
+    if (shot === 'fest') {
+      const fe = g.village.life.fest;
+      return fe ? around(fe.x, GROUND_Y - 28, 9 * BLOCK - p * BLOCK) : null;
+    }
+    if (shot === 'areal') return around(this.arealAt.x, this.arealAt.y + p * BLOCK, 10 * BLOCK);
     const k = g.follow;
     if (!k) return null;
     const hw = 9 * BLOCK;
@@ -259,14 +309,26 @@ export class MenuWorld {
       }
       // Feld: dort hinschauen, wo gerade gegraben wird (große Felder nicht ganz zeigen, sonst ist alles winzig)
       this.aim();
+      let cap = '';
       if (this.shot === 'krumel') {
-        const k = this.pickKrumel();
-        if (k) { g.follow = k; const n = g.nameOf(k); this.names.add(n); g.float(k.x, k.y - 16, n, '#ffffff', 7); }
-        else { this.shot = 'village'; }
+        const k = this.pickKrumel(true);
+        if (k) {
+          g.follow = k; const n = g.nameOf(k); this.names.add(n); g.float(k.x, k.y - 16, n, '#ffffff', 7);
+          if (NEW_KINDS.has(k.kind)) cap = `${KIND_NAME[k.kind]}-Krümel`;
+        } else { this.shot = 'village'; }
       }
-      this.caption(this.shot === 'monster' && this.mon ? this.mon.type.name : CAPTION[this.shot] ?? '');
+      if (this.shot === 'fest' && !g.village.life.fest && !g.village.life.showFest()) this.shot = 'village';
+      if (this.shot === 'fest') cap = g.village.life.fest?.def.name ?? '';
+      if (this.shot === 'wheel') {
+        // Rad hat sonst vielleicht gerade keine Ladung: im Menü (nie gespeichert) eine geben, dann dreht es nach der Fahrt
+        g.s.village.radN = Math.max(1, g.s.village.radN || 0);
+        this.spinIn = 3;
+      }
+      if (this.shot === 'areal') { this.aimAreal(); cap = this.arealAt.name ? `Areal: ${this.arealAt.name}` : ''; }
+      this.caption(cap || (this.shot === 'monster' && this.mon ? this.mon.type.name : CAPTION[this.shot] ?? ''));
       if (this.shot === 'board' && g.s.store.n > 0) g.dropAll();
     }
+    if (this.spinIn > 0 && (this.spinIn -= dt) <= 0) g.village.wheel.start(false);
     const r = this.rectFor(this.shot) ?? this.rectFor('village')!;
     // freie Fläche rechts vom Menü (auf schmalen Bildschirmen das ganze Bild)
     const W = g.viewW, H = g.viewH;
