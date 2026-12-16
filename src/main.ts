@@ -3,6 +3,7 @@ import { toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
 import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
+import { openWheel } from './ui/wheel';
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
@@ -253,6 +254,8 @@ async function start() {
   musicProgress();
   window.setInterval(musicProgress, 3000);
   game.onJukebox = () => openJukebox();
+  // Runde 15: Glücksrad im Dorf
+  game.onWheel = () => openWheel(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
   game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser

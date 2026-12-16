@@ -152788,6 +152788,23 @@
         }
       }
     },
+    "gluecksrad": {
+      "file": "sprites/gluecksrad.png",
+      "frameW": 56,
+      "frameH": 56,
+      "frames": 4,
+      "animations": {
+        "stand": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 3
+        }
+      }
+    },
     "krumel_pilz": {
       "file": "sprites/krumel_pilz.png",
       "frameW": 16,

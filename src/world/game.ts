@@ -36,6 +36,7 @@ import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
+import { DeepDetail } from './deepdetail';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
 import { glowMany, glowPx } from './glow';
@@ -386,6 +387,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
+  /** Runde 15: Glücksrad-Fenster öffnen */
+  onWheel?: () => void;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
   onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
@@ -3059,6 +3062,7 @@ export class Game {
     this.scenery.renderFront(ctx);
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
+    this.deepDetail.renderFront(ctx);
     this.cozy.render(ctx);
     this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
@@ -4191,6 +4195,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
+  deepDetail = new DeepDetail(this);
   /** Runde 13: Krümel-Portale im großen Feld */
   portals = new Portals(this);
   private torchCache: { f: unknown; arr: number[]; n: number; rows: number; x0: number; x1: number; out: [number, number][] } | null = null;

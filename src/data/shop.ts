@@ -38,6 +38,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   houselvl: 10, belltower: 11, library: 11, windmill: 12,
   bank: 13, cardshop: 14, observatory: 16,
   greenhouse: 14, wishwell: 15, townhall: 17,
+  gluecksrad: 13, radspeicher: 14, radgold: 15,
   // Bauen
   portal: 1, // hängt an der Freischaltung „großes Feld“
   axt: 1, leiterbau: 1, markieren: 6, brueckenbau: 6, gaertner: 8, zimmerei: 9, trampolin: 11,
