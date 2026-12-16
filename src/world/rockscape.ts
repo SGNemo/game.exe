@@ -17,6 +17,10 @@ import { BLOCK } from './field';
 import { glowMany } from './glow';
 import { RectBatch } from './batch';
 import { hasSheet } from '../assets';
+import { decoAt } from './scenery';
+import { campAt } from './cavelife';
+import { restAt } from './ambience';
+import { planTops, topLight, topSprite, TOP_H, type Top } from './rocktops';
 
 // ---------------------------------------------------------------- rein: Zufall, Paletten, Motiv-Plan
 
@@ -198,6 +202,8 @@ const mixAbgr = (a: number, b: number, t: number): number => {
 const LADDER = [0.4, 0.78, 0.88, 0.97, 1.18];
 /** Fuge zwischen Brocken (weicher als ein Umriss), Tönung durch die Stil-Palette, Saum-Breite zu Blöcken in Pixeln. */
 const CRACK = 0.56, TINT = 0.24, SEAM = 3;
+/** Motive im Fels: so viel Stein scheint durch (dezent). */
+const MOTIF_FADE = 0.45;
 const VS = 6; // Brocken-Größe in Pixeln (früher 8)
 const vor = (gx: number, gy: number): [number, number, number] => {
   const cx = Math.floor(gx / VS), cy = Math.floor(gy / VS);
@@ -702,6 +708,8 @@ interface Cache {
   mask: Uint8Array; stil: FelsStil[]; motifs: Motif[]; lights: Light[]; gx0: number; gy0: number;
   ctx?: CanvasRenderingContext2D; img?: ImageData; px?: Uint32Array; alpha?: Uint8Array;
   base?: Float32Array; dist?: Uint8Array; sig?: Uint8Array; rocks?: number[];
+  /** Runde 22: Dinge oben auf dem Fels und welche Oberseiten sie belegen */
+  tops: Top[]; cover: Uint8Array;
 }
 
 /** Ist die Felskulisse an? (`?kulisse=0` schaltet sie zum Vergleich ab) */
@@ -713,7 +721,7 @@ export class Rockscape {
   constructor(private g: Game) {}
 
   /** Zellen, die als Kulisse gemalt werden: fester Fels, keine Schlucht, kein Erdreich-Rand. */
-  isRock(f: Field, i: number): boolean { return i >= 0 && f.solid[i] && !f.isChasm(i) && !f.edge[i]; }
+  isRock(f: Field, i: number): boolean { return i >= 0 && f.solid[i] && !f.isChasm(i); }
 
   private globalRow(f: Field, y: number) { return Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + y; }
 
@@ -758,8 +766,13 @@ export class Rockscape {
       }
     }
     const gx0 = f.xc(0), gy0 = this.globalRow(f, 0);
-    const motifs = planMotifs(mask, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
-    const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0 };
+    // Runde 22: Rand-Buchten (f.edge) bekommen die Fels-Textur mit, aber keine Motive/Dinge
+    const inner = mask.map((v, i) => (v && !f.edge[i] ? 1 : 0));
+    const motifs = planMotifs(inner, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
+    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein');
+    const cover = new Uint8Array(N);
+    for (const t of tops) for (let k = 0; k < t.w; k++) cover[t.y * cols + t.x + k] = 1;
+    const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0, tops, cover };
     if (typeof document !== 'undefined' && mask.some(v => v)) this.paint(f, c);
     this.c = c;
     return c;
@@ -840,7 +853,16 @@ export class Rockscape {
     const r = B[j], g = B[j + 1], b = B[j + 2];
     const pal = LADDER.map(k => rgbAbgr(r * k, g * k, b * k));
     pal.push(PAL_ABGR[m.stil][5]);
-    paintMotif(new Brush(c.px!, c.alpha!, c.W, c.H, m.x * BLOCK, m.y * BLOCK, pal), m, lights);
+    // Runde 22 (Wunsch der Person: im Fels nur dezent): Motiv malen, dann zur Hälfte in den Stein zurückmischen
+    const px = c.px!, x0 = m.x * BLOCK, y0 = m.y * BLOCK, w = m.w * BLOCK, h = m.h * BLOCK, before = new Uint32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) before[y * w + x] = px[(y0 + y) * c.W + x0 + x];
+    const n0 = lights.length;
+    paintMotif(new Brush(px, c.alpha!, c.W, c.H, x0, y0, pal), m, lights);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = (y0 + y) * c.W + x0 + x, o = before[y * w + x];
+      if (px[k] !== o) px[k] = mixAbgr(px[k], o, MOTIF_FADE);
+    }
+    for (let k = n0; k < lights.length; k++) lights[k].a *= 0.55;
   }
 
   /** Eine Fels-Zelle in die Puffer malen. */
@@ -989,7 +1011,7 @@ export class Rockscape {
           R(mossC, L + k, T + 1 - hgt, 2, hgt + 2);
         }
         for (let k = ka + 1; k < kb; k += 4) if (hh2(gxx * 16 + k, gyy, 64) < 0.5) R(mossL, L + k, T, 1, 1);
-        if (hA < 0.1) {
+        if (c.cover[i]) { /* hier steht ein Ding (rocktops) */ } else if (hA < 0.1) {
           // Pilzchen (manche leuchten sanft)
           const mx = L + 3 + Math.floor(hB * 10), lit = !cool || hB < 0.4;
           const hot = st === 'magma' || st === 'kern' || st === 'asche';
@@ -1059,6 +1081,22 @@ export class Rockscape {
       }
     }
     B.flush(ctx);
+    // Dinge oben auf dem Fels (nur wenn darüber offen und nicht im Nebel)
+    for (const tp of c.tops) {
+      const L = f.left + tp.x * BLOCK, T = tp.y * BLOCK;
+      if (L > v.x1 || L + tp.w * BLOCK < v.x0 || T < v.y0 || T - TOP_H > v.y1 || tp.y < r0) continue;
+      let free = true;
+      for (let k = 0; k < tp.w && free; k++) if (!open(tp.x + k, tp.y - 1)) free = false;
+      if (!free || g.fogAt(L + tp.w * BLOCK / 2, T - 6) || this.busyAbove(tp)) continue;
+      const img = topSprite(tp);
+      if (img) ctx.drawImage(img, L, T + 2 - TOP_H);
+      const lt = topLight(tp);
+      if (lt) {
+        const X = L + (tp.flip ? tp.w * BLOCK - 1 - lt[0] : lt[0]), Y = T + 1 - lt[1];
+        glows.push([X, Y, lt[2], lt[3], lt[4] * (0.88 + 0.12 * Math.sin(t * 0.5 + tp.x))]);
+        g.ambience.lights.push([X, Y, lt[3] * (lt[5] ? 1.3 : 0.8)]);
+      }
+    }
     // Licht der Motive (Fenster, Kerzen, Kristalle, Runen, Glut): sanft atmend
     for (const l of c.lights) {
       const X = f.left + l.x, Y = l.y;
@@ -1068,6 +1106,21 @@ export class Rockscape {
       g.ambience.lights.push([X, Y, l.r * (l.warm ? 1.3 : 0.8)]);
     }
     glowMany(ctx, glows);
+  }
+
+  /** Steht über dem Ding schon andere Deko (Höhlen-Deko, Krümel-Lager, Rastplatz)? Dann bleibt es weg. */
+  private busyAbove(tp: Top): boolean {
+    const g = this.g, f = g.field, sc = g.scenery, y = tp.y - 1;
+    const solid = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && f.hp[j] > 0; };
+    const freeC = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && !f.isAlive(j) && !f.solid[j]; };
+    const freeR = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && !f.isAlive(j); };
+    const dk = f.rowDepth(y) * 1000 + f.layer * 37;
+    for (let x = tp.x - 1; x <= tp.x + tp.w; x++) {
+      if (x < 0 || x >= f.cols) continue;
+      if (decoAt(f.cols, f.rows, f.depth0, x, y, solid, sc.has, yy => f.rowDepth(yy), (xx, yy) => sc.caveCell(xx, yy))) return true;
+      if (campAt(x, y, dk, freeC, f.rows) || restAt(x, y, dk + y, freeR, f.rows)) return true;
+    }
+    return false;
   }
 
   /** Für Tests/Bilder: Motive im aktuellen Feld. */
