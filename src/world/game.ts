@@ -36,6 +36,7 @@ import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
+import { Snug } from './snug';
 import { DeepDetail } from './deepdetail';
 import { DeepVista } from './deepvista';
 import { Portals } from './portals';
@@ -3198,6 +3199,8 @@ export class Game {
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
     this.cozy.render(ctx);
+    this.snug.renderAreal(ctx);
+    this.snug.renderRain(ctx);
     this.renderFog(ctx);
     this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
@@ -3330,6 +3333,9 @@ export class Game {
         ctx.restore();
       } else drawSprite(ctx, name, va, t + k.phase, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
       if (tilted) ctx.restore();
+      // Runde 18 (nur Optik): am Feuer Hände wärmen oder eine Tasse halten
+      if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack'))
+        this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
       // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
       if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
       if (k.weight > 1 && this.zoom >= 2 && k.stare <= 0) {
@@ -4389,6 +4395,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 18: Nebel, Glühwürmchen, Pilzlichter, Krümel am Feuer, Regen im Schacht, Areal-Lichter (nur Optik). */
+  snug = new Snug(this);
   /** Runde 15: Rückwand-Motive, Kanten und kleine Animationen je tiefer Höhle (nur Optik). */
   deepDetail = new DeepDetail(this);
   /** Runde 16: ferne Kulisse der tiefsten Höhlen, Kern-Naht, Kernbruch-Moment (nur Optik). */
