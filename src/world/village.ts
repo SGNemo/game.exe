@@ -40,6 +40,9 @@ export interface Villager {
 interface Fly { x0: number; y0: number; p: number; r: number }
 export interface VPart { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'bread' | 'coin' | 'steam' | 'note' | 'star' | 'dust' | 'spark' | 'chip' | 'confetti' | 'firework'; c?: string }
 
+/** Runde 13: kleine Ruhe-Animationen der Bewohner (Sheet villager, je Stil mit _b/_c). */
+const VILLAGER_FIDGETS = ['stretch', 'look', 'yawn', 'wave', 'hum', 'sweep'];
+
 /** Breite eines Bauplatzes in Welt-Pixeln. */
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
@@ -647,6 +650,17 @@ export class Village {
     }
   }
 
+  /** Runde 13 (nur Optik): Bewohner strecken sich, schauen sich um, gähnen, winken, summen oder klopfen Staub ab.
+   *  Fest per Hash je Bewohner und 4-s-Fenster, ohne Zufallszahlen. */
+  private idleFidget(v: Villager): string {
+    const seed = (v.id ?? 0) * 13.37 + (v.home ?? 0) * 3.1 + v.variant.length;
+    const win = Math.floor(this.g.time / 4 + seed * 0.37);
+    const h = (n: number) => { const x = Math.sin(seed * 127.1 + win * 311.7 + n * 74.7) * 43758.5453; return x - Math.floor(x); };
+    if (h(1) > 0.3) return 'idle';
+    const a = VILLAGER_FIDGETS[Math.floor(h(2) * VILLAGER_FIDGETS.length) % VILLAGER_FIDGETS.length];
+    return hasAnim('villager', a + v.variant) ? a : 'idle';
+  }
+
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
@@ -656,7 +670,7 @@ export class Village {
     for (const v of this.villagers) {
       if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
       const moving = Math.abs(v.tx - v.x) >= 1;
-      const anim = (moving ? 'walk' : 'idle') + v.variant;
+      const anim = (moving ? 'walk' : this.idleFidget(v)) + v.variant;
       const lift = this.life.lift(v), job = this.life.jobAnim(v, moving);
       // Schatten wie bei Krümeln und Monstern: zwei dunkle Pixel-Streifen unter den Füßen
       ctx.fillStyle = 'rgba(4,1,10,0.34)';
