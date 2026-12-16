@@ -3899,9 +3899,34 @@ export class Game {
     this.renderTorches(ctx);
   }
 
+  private fogLightBuf: number[] = [];
+  /**
+   * Wunsch der Person: Licht lichtet den Nebel im Umkreis (Fackeln, Laternen, Pilzlichter, leuchtende Krümel …).
+   * Gitter-Koordinaten wie fog.update (Reihe 0 = Dorf-Boden). Nur Optik.
+   */
+  private fogLights(): number[] {
+    const f = this.field, top = this.fog.topRows, out = this.fogLightBuf;
+    out.length = 0;
+    const add = (x: number, y: number, R: number) => {
+      if (y < GROUND_Y || y >= f.height) return;
+      out.push((x - f.left) / BLOCK, y / BLOCK + top, R);
+    };
+    // Pixel-Radius des Lichts -> Zellen (kleine Funzeln zählen nicht)
+    const cells = (r: number) => r < 16 ? 0 : Math.min(6, Math.max(2.5, r / 9));
+    for (const [x, y] of this.torchSpots()) add(x, y - 4, 6);
+    for (const [x, y, r] of this.ambience.lights) { const R = cells(r); if (R) add(x, y, R); }
+    for (const [x, y, r] of this.scenery.lights) { const R = cells(r * 2.4); if (R) add(x, y, R); }
+    for (const src of [this.build.lights(), this.expedition.lights(), this.zoo.lights(), this.curios.lights()])
+      for (const [x, y, r] of src) { const R = cells(r); if (R) add(x, y, R); }
+    let n = 0;
+    for (const k of this.krumel) { if (n++ > 200) break; add(k.x, k.y - 4, 3.6); }
+    return out;
+  }
+
   /** Runde 18: Fog of War über Feld und Gestein daneben, danach was man trotzdem wissen soll (Tiefen, unerforschte Stollen). */
   private renderFog(ctx: CanvasRenderingContext2D) {
     const f = this.field, v = this.view;
+    if (this.fog.on) this.fog.setLights(this.fogLights());
     if (v.y1 >= GROUND_Y && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
     // Tiefen-Markierungen
     ctx.textAlign = 'right';

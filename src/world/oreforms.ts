@@ -148,14 +148,12 @@ export const M_L = 1, M_R = 2, M_T = 4, M_B = 8, M_TL = 16, M_TR = 32, M_BL = 64
 
 function hx(c: string): [number, number, number] { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
 function h2(a: number, b: number): number { return ((((a * 73856093) ^ (b * 19349663)) >>> 0) % 1000) / 1000; }
-const MARGIN = 2;
-
 /**
  * Pixel einer Zelle des Brockens (16×16, RGBA, durchsichtig = Gestein darunter bleibt sichtbar).
- * Seiten mit gleichem Nachbarn laufen bis zum Rand durch (dort gibt es keine Kontur), freie Seiten liegen
- * MARGIN Pixel innen mit leicht welliger Kante (an den Enden immer gleich, damit Nachbarn nahtlos anschließen).
- * Innen fehlt an einer Innen-Ecke (beide Seiten gleich, schräg nicht) ein Stück, so wird ein L rund.
- * dens 0/1/2 = arm (Gestein schaut durch), normal, reich (mehr Glanz, mehr Kristalle). v = Zufall je Zelle.
+ * Runde 19b (Wunsch der Person: „nicht so groß und dick, natürlicher“): je Zelle ein Erz-Knoten (leicht versetzt,
+ * unregelmäßig rund), zu jedem gleichen Nachbarn läuft ein schmaler, welliger Gang bis zur Kanten-Mitte.
+ * An der Kante ist der Gang immer gleich breit und mittig, so schließen Nachbarn nahtlos an.
+ * dens 0/1/2 = arm (Gestein schaut durch), normal, reich (dicker, mehr Glanz, mehr Kristalle). v = Zufall je Zelle.
  */
 export function bodyPixels(ore: string, dens: number, mask: number, v: number, N = 16): Uint8ClampedArray | null {
   const pal = ORE_PAL[ore];
@@ -165,35 +163,37 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
   // Grundton etwas gedämpft, damit Brocken nicht greller sind als die einzelnen Erz-Blöcke
   const BASE: [number, number, number] = [MD[0] * 0.78 + LO[0] * 0.22, MD[1] * 0.78 + LO[1] * 0.22, MD[2] * 0.78 + LO[2] * 0.22];
   const L = !(mask & M_L), R = !(mask & M_R), T = !(mask & M_T), B = !(mask & M_B);
-  // wellige Kante: je freie Seite ein Buckel (+1 = weiter innen, -1 = weiter außen), nie an den Enden
-  const bump = (side: number, a: number) => {
-    if (a < 3 || a > N - 4) return 0;
-    let o = 0;
-    for (let k = 0; k < 2; k++) {
-      const r = h2(v + side * 31 + k * 97, 7 + k);
-      const c = 3 + Math.floor(r * (N - 6)), w = 1 + Math.floor(h2(v + k, side) * 3);
-      if (Math.abs(a - c) <= w) o = r < 0.55 ? 1 : -1;
-    }
-    return o;
+  const H = N / 2;
+  // Knoten: etwas aus der Mitte gerückt, Größe je Dichte
+  const cx = H + (h2(v, 1) - 0.5) * 2.5, cy = H + (h2(v, 2) - 0.5) * 2.5;
+  const rc = (dens === 2 ? 5.3 : dens === 1 ? 4.8 : 4.3) + h2(v, 3) * 0.7;
+  const RE = 3.4; // halbe Gang-Breite an der Kante (fest: nahtlos)
+  // Gang zu jedem gleichen Nachbarn: schräg vom Knoten zu einem Punkt 3 Pixel vor der Kante, dann gerade hinaus
+  // (das gerade Stück ist auf beiden Seiten der Kante gleich: nahtlos)
+  const legs: [number, number, number, number][] = [];
+  if (!L) legs.push([2.5, H, -1, H]);
+  if (!R) legs.push([N - 2.5, H, N + 1, H]);
+  if (!T) legs.push([H, 2.5, H, -1]);
+  if (!B) legs.push([H, N - 2.5, H, N + 1]);
+  // Wellen am Rand des Knotens (unregelmäßig rund statt Kreis)
+  const wob = (ang: number) => 0.55 * Math.sin(ang * 3 + v) + 0.35 * Math.sin(ang * 5 + v * 1.7);
+  const seg = (px: number, py: number, ax: number, ay: number, bx: number, by: number): [number, number] => {
+    const vx = bx - ax, vy = by - ay, len2 = vx * vx + vy * vy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+    return [Math.hypot(px - ax - vx * t, py - ay - vy * t), t];
   };
   const inside = (x: number, y: number): boolean => {
-    if (x < 0) return !L && inside(0, y) ? true : false;
-    if (y < 0) return !T && inside(x, 0) ? true : false;
-    if (x >= N) return !R && inside(N - 1, y) ? true : false;
-    if (y >= N) return !B && inside(x, N - 1) ? true : false;
-    const l = L ? MARGIN + bump(0, y) : 0, r = R ? N - 1 - MARGIN - bump(1, y) : N - 1;
-    const t = T ? MARGIN + bump(2, x) : 0, b = B ? N - 1 - MARGIN - bump(3, x) : N - 1;
-    if (x < l || x > r || y < t || y > b) return false;
-    // runde Außen-Ecken
-    const cx = L && T ? x - l + (y - t) : 9, c2 = R && T ? r - x + (y - t) : 9, c3 = L && B ? x - l + (b - y) : 9, c4 = R && B ? r - x + (b - y) : 9;
-    if (cx < 2 || c2 < 2 || c3 < 2 || c4 < 2) return false;
-    // runde Innen-Ecken: beide Seiten gleich, schräg nicht -> Kerbe
-    const notch = (px: number, py: number) => px * px + py * py < (MARGIN + 0.6) * (MARGIN + 0.6);
-    if (!L && !T && !(mask & M_TL) && notch(x, y)) return false;
-    if (!R && !T && !(mask & M_TR) && notch(N - 1 - x, y)) return false;
-    if (!L && !B && !(mask & M_BL) && notch(x, N - 1 - y)) return false;
-    if (!R && !B && !(mask & M_BR) && notch(N - 1 - x, N - 1 - y)) return false;
-    return true;
+    const px = x + 0.5, py = y + 0.5;
+    const dx = px - cx, dy = py - cy;
+    if (Math.hypot(dx, dy) <= rc + wob(Math.atan2(dy, dx))) return true;
+    for (const [qx, qy, ex, ey] of legs) {
+      const [d1, t] = seg(px, py, cx, cy, qx, qy);
+      // dazwischen etwas dünner und wellig, am Ende genau RE
+      const r = rc * (1 - t) + RE * t - Math.sin(t * Math.PI) * (0.7 - 0.6 * Math.sin(t * 9 + v));
+      if (d1 <= r) return true;
+      if (seg(px, py, qx, qy, ex, ey)[0] <= RE) return true;
+    }
+    return false;
   };
   const px = new Uint8ClampedArray(N * N * 4);
   const set = (x: number, y: number, c: [number, number, number], a = 255) => {

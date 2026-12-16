@@ -19,14 +19,14 @@ export class OreBodies {
   private boxes = new Map<number, [number, number]>();
   private boxT = -1;
 
-  /** gehören i und j zum selben Brocken? Gleiches Erz, beide normale Blöcke, und (bei Formen) dieselbe Form */
+  /** gehören i und j zum selben Brocken? Nur Zellen derselben gesetzten Form (Wunsch der Person), gleiches Erz, normale Blöcke */
   private same(f: Field, i: number, j: number): boolean {
-    return j >= 0 && f.hp[j] > 0 && !f.solid[j] && !f.special[j] && f.link[j] < 0 && f.vein[j] === f.vein[i] && f.form[j] === f.form[i] && f.built(j);
+    return j >= 0 && f.shape[i] >= 0 && f.shape[j] === f.shape[i] && f.hp[j] > 0 && !f.solid[j] && !f.special[j] && f.link[j] < 0 && f.vein[j] === f.vein[i] && f.built(j);
   }
 
   /** 8-Bit-Nachbar-Maske (siehe oreforms M_*) */
   mask(f: Field, i: number): number {
-    if (!this.on || !f.vein[i] || f.special[i] || f.link[i] >= 0) return 0;
+    if (!this.on || !f.vein[i] || f.shape[i] < 0 || f.special[i] || f.link[i] >= 0) return 0;
     f.formOf(i); // Formen ggf. neu bestimmen
     const x = f.x(i), y = f.y(i);
     let m = 0;
