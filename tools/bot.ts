@@ -411,12 +411,18 @@ function sampleRate() {
   if (t < rateNext) return;
   rateNext = t + 60;
   rateHist.push(Math.max(1e-9, s.oreRate));
+  if (process.env.BOOMLOG) log(`Rate ${fmt(s.oreRate)}/s bei ${s.run.maxDepth} m`);
   // Runde 15: bis 10 m über die alte Rekordtiefe zählt noch als Aufholen (dort holt der neue Lauf seine Stärke erst ein)
   catchHist.push(s.kern.count > 0 && s.run.maxDepth < (s.kern.best || 0) + 10);
-  if (rateHist.length > 10) {
-    const r = rateHist[rateHist.length - 1] / Math.max(1e-9, rateHist[rateHist.length - 11]);
+  if (rateHist.length > 12) {
+    // Runde 19: die Rate schwankt kurz stark (neue Ebene, Krümel unterwegs). Damit ein einzelner Einbruch keinen
+    // Riesensprung vortäuscht: jetzt = Median der letzten 3 Minuten, vorher = Höchstwert um die Minute -10 (±2)
+    const n = rateHist.length, h = rateHist;
+    const now = [h[n - 1], h[n - 2], h[n - 3]].sort((a, b) => a - b)[1];
+    const before = Math.max(...h.slice(Math.max(0, n - 13), n - 8));
+    const r = now / Math.max(1e-9, before);
     // Runde 13: Aufholen nach dem Kernbruch (Rückenwind, Erinnerung) bis zur Rekordtiefe ist keine Explosion
-    if (!catchHist[catchHist.length - 11] && r > res.boom) { res.boom = r; res.boomAt = Math.round(t); res.boomDepth = s.run.maxDepth; }
+    if (!catchHist.slice(Math.max(0, n - 13), n - 8).some(Boolean) && r > res.boom) { res.boom = r; res.boomAt = Math.round(t); res.boomDepth = s.run.maxDepth; }
   }
 }
 const t0 = Date.now();

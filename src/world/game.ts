@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
@@ -42,6 +43,7 @@ import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { Cozy } from './cozy';
 import { RelicRun } from './relicrun';
+import { OreChute } from './orechute';
 import { Snug } from './snug';
 import { DeepDetail } from './deepdetail';
 import { Rockscape } from './rockscape';
@@ -2413,7 +2415,7 @@ export class Game {
       st.value += value;
     }
     if (this.parts.length < FX.cap && rnd() < 0.5) {
-      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
+      this.homeOrChute(x, y, ore || this.field.ore(0), (rnd() - 0.5) * 50, -60 - rnd() * 40);
     }
   }
   /** Runde 9: BALL_BUNDLE abgebaute Blöcke ergeben zusammen eine Kugel (weniger Kugeln, jede mehr wert). */
@@ -2426,9 +2428,18 @@ export class Game {
       this.storeBall(b.value, x, y, ore);
       b.n = 0; b.value = 0;
     } else if (this.parts.length < FX.cap && rnd() < 0.5) {
-      this.parts.push({ k: 'home', x, y, vx: (rnd() - 0.5) * 50, vy: -60 - rnd() * 40, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore || this.field.ore(0), target: 'store' });
+      this.homeOrChute(x, y, ore || this.field.ore(0), (rnd() - 0.5) * 50, -60 - rnd() * 40);
     }
   }
+  /** Runde 21: Erz fliegt in die Erz-Rutsche (zum Trichter) statt ins HUD. Zufall wie vorher (vx/vy kommen von rnd). */
+  private homeOrChute(x: number, y: number, ore: string, vx: number, vy: number) {
+    if (this.chute.throw(x, y, ore, vx, vy)) return;
+    this.parts.push({ k: 'home', x, y, vx, vy, life: 1.2, max: 1.2, color: '', size: 1, grav: 0, sprite: ore, target: 'store' });
+  }
+  /** Erz-Rutsche zum Trichter (Runde 21, nur Optik). */
+  readonly chute = new OreChute(this);
+  /** Nur fürs Aussehen: die zuletzt abgebauten Erz-Arten (für den Kugel-Haufen im Trichter). */
+  recentOres(): readonly string[] { return this.oreRing; }
   private chuteX() { return (rnd() - 0.5) * 40; }
   /** Nur fürs Aussehen: die letzten abgebauten Erz-Arten, damit die Kugeln deren Farbe tragen. */
   private oreRing: string[] = [];
@@ -2679,6 +2690,13 @@ export class Game {
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
     // Runde 13: Klick aufs Basislager öffnet den Lager-Ausbau
     if (this.expedition.plus.campHit(x, y)) { this.onPlace?.('camp'); this.userActed(); return true; }
+    // Runde 21: Klick auf den Trichter wirft die gesammelten Kugeln ein (leer: Plinko-Upgrades wie am Brett)
+    if (this.chute.hit(x, y)) {
+      if (this.s.store.n > 0) this.playerDrop();
+      else if (isUnlocked(this.s, 'brett')) this.onPlace?.('board');
+      this.userActed();
+      return true;
+    }
     const f = this.field;
     // Runde 12: Klick aufs Nagelbrett öffnet die Plinko-Upgrades
     if (isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) {
@@ -2698,6 +2716,7 @@ export class Game {
     const pet = this.pets.at(x, y);
     this.pets.hover = pet?.key ?? null;
     if (pet) { this.hover = null; return true; }
+    if (this.chute.hit(x, y) && this.s.store.n > 0) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
@@ -3151,6 +3170,7 @@ export class Game {
     this.village.update(dt);
     this.heroes.update(dt, this.s, this.villageHalf);
     this.scenery.update(dt);
+    this.water.update(dt);
     this.aoe.update(dt);
     this.zones.update(dt);
     this.stories.update(dt);
@@ -3182,6 +3202,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
 
+    this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {
       p.life -= dt;
       if (p.k === 'home') {
@@ -3287,6 +3308,7 @@ export class Game {
     this.renderDeep(ctx);
     this.life.renderShrooms(ctx);
     this.scenery.renderFront(ctx);
+    this.water.render(ctx); // Runde 21: fließendes Wasser (nur Optik)
     this.ambience.renderMine(ctx);
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
@@ -3300,6 +3322,8 @@ export class Game {
     this.aoe.render(ctx);
     this.zones.render(ctx);
     this.stories.render(ctx);
+    this.chute.renderChute(ctx);
+    this.chute.renderChunks(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     this.deep.render(ctx, this.time);
 
@@ -4581,6 +4605,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 21: Wasser fließt nach unten und versickert (nur Optik, siehe waterflow.ts) */
+  water = new WaterFlow(this);
   /** Runde 20: Krümel tragen Fundstücke ins Lager hoch (erst dort zählen sie) */
   relicRun = new RelicRun(this);
   /** Runde 18: Nebel, Glühwürmchen, Pilzlichter, Krümel am Feuer, Regen im Schacht, Areal-Lichter (nur Optik). */
@@ -4754,6 +4780,7 @@ export class Game {
       const d = this.px.ballDraw(b, t);
       drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
+    this.chute.renderPile(ctx);
     this.art.renderFunnel(ctx, t);
     this.renderDropper(ctx, this.boardTop - 30);
     // Runde 15: Hover-Umriss und goldener Pfeil auch am Nagelbrett

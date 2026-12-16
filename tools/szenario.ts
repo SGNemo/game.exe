@@ -107,7 +107,8 @@ function summarize(runs: Run[]): Row[] {
       offline: maxOf(rs.map(r => r.offline)),
       gems: median(rs.map(r => r.gemsPerH)),
       bugs: rs.reduce((a, r) => a + r.bugs.length, 0),
-      stuck: rs.some(r => r.final.depth <= r.final.from.depth && r.final.kern === r.final.from.kern),
+      // Runde 19: „fest“ erst, wenn auch die Wand rot ist (im 30-min-Schnelltest steht ein Lauf an einer weichen Wand sonst zufällig auf 0 m)
+      stuck: rs.some(r => r.final.depth <= r.final.from.depth && r.final.kern === r.final.from.kern && r.maxStallMin >= LIGHTS.wall[1]),
     });
   }
   return rows;
@@ -174,7 +175,7 @@ try {
   L.push(`# Szenario-Check (${new Date().toISOString().slice(0, 16).replace('T', ' ')})`);
   L.push('');
   L.push(`Je Start ${SEEDS} Saaten, ${HOURS} h weitergespielt (${STRATS.join(', ')}), Schritt 0,2 s. Rechenzeit ${Math.round((Date.now() - t0) / 1000)} s. Start-Spielstände ${HASH}.`);
-  L.push('Tempo = gegrabene Meter pro Stunde (Median, in Klammern kleinster–größter Lauf; nach einem Kernbruch zählt der neue Lauf weiter). Wand = längster Stillstand. Explosion = größter Sprung der Erz-Rate in 10 Minuten (Median der Saaten; nach einem Kernbruch erst ab 10 m über der alten Rekordtiefe). Offline = Erz pro Stunde weg im Verhältnis zu aktiv (über 100 % lohnt Weggehen mehr als Spielen). Ampel-Grenzen oben in tools/szenario.ts.');
+  L.push('Tempo = gegrabene Meter pro Stunde (Median, in Klammern kleinster–größter Lauf; nach einem Kernbruch zählt der neue Lauf weiter). Wand = längster Stillstand. Explosion = größter Sprung der Erz-Rate in 10 Minuten (geglättet, Median der Saaten; nach einem Kernbruch erst ab 10 m über der alten Rekordtiefe). Offline = Erz pro Stunde weg im Verhältnis zu aktiv (über 100 % lohnt Weggehen mehr als Spielen). Ampel-Grenzen oben in tools/szenario.ts.');
   L.push('');
   if (alt) {
     L.push(`## Alt (${VS}) gegen neu`);

@@ -154,19 +154,26 @@ function h2(a: number, b: number): number { return ((((a * 73856093) ^ (b * 1934
  * gleichen Nachbarn bis zur Kanten-Mitte (dort immer gleich breit und mittig: nahtlos), mit Körnern daneben.
  * dens 0/1/2 = arm (Ader mit Lücken), normal, reich (etwas breiter, mehr Glanz). v = Zufall je Zelle.
  */
-export function bodyPixels(ore: string, dens: number, mask: number, v: number, N = 16): Uint8ClampedArray | null {
+/** Breite der Verbindung je Seite (Runde 21, Wunsch der Person „mal flach, mal dick“): halbe Ader-Breite an der Kante je Stufe */
+export const EDGE_W = [0.9, 1.6, 2.7];
+/** Standard: alle vier Seiten mittel (Bits je Seite: links 0-1, rechts 2-3, oben 4-5, unten 6-7) */
+export const EW_MID = 0b01010101;
+
+export function bodyPixels(ore: string, dens: number, mask: number, v: number, N = 16, ew = EW_MID): Uint8ClampedArray | null {
   const pal = ORE_PAL[ore];
   if (!pal) return null;
   const [HI, MD, LO, DK] = [hx(pal[0]), hx(pal[1]), hx(pal[2]), hx(pal[3])];
   const H = N / 2;
   const cx = H + (h2(v, 1) - 0.5) * 4, cy = H + (h2(v, 2) - 0.5) * 4;
-  const rc = 2.4 + dens * 0.4 + h2(v, 3) * 0.6;
-  const RE = 1.6; // halbe Ader-Breite an der Kante (fest: nahtlos)
-  const legs: [number, number, number, number][] = [];
-  if (mask & M_L) legs.push([3, H, -1, H]);
-  if (mask & M_R) legs.push([N - 3, H, N + 1, H]);
-  if (mask & M_T) legs.push([H, 3, H, -1]);
-  if (mask & M_B) legs.push([H, N - 3, H, N + 1]);
+  // je Seite eigene Breite: beide Nachbarn bekommen dieselbe Stufe (nahtlos), so ist eine Ader mal flach, mal dick
+  const RW = [0, 1, 2, 3].map(k => EDGE_W[Math.min(2, (ew >> (k * 2)) & 3)]);
+  const legs: [number, number, number, number, number][] = [];
+  if (mask & M_L) legs.push([3, H, -1, H, RW[0]]);
+  if (mask & M_R) legs.push([N - 3, H, N + 1, H, RW[1]]);
+  if (mask & M_T) legs.push([H, 3, H, -1, RW[2]]);
+  if (mask & M_B) legs.push([H, N - 3, H, N + 1, RW[3]]);
+  const wide = legs.reduce((m, l) => Math.max(m, l[4]), 0.9);
+  const rc = 1.2 + wide * 0.75 + dens * 0.35 + h2(v, 3) * 0.6;
   const seg = (px: number, py: number, ax: number, ay: number, bx: number, by: number): [number, number] => {
     const vx = bx - ax, vy = by - ay, len2 = vx * vx + vy * vy || 1;
     const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
@@ -184,11 +191,11 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
     const px = x + 0.5, py = y + 0.5;
     if (Math.hypot(px - cx, py - cy) <= rc) return true;
     for (let li = 0; li < legs.length; li++) {
-      const [qx, qy, ex, ey] = legs[li], pts = paths[li];
+      const [qx, qy, ex, ey, RE] = legs[li], pts = paths[li];
       for (let k = 1; k < pts.length; k++) {
         const [d1, u] = seg(px, py, pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
         const t = pts[k - 1][2] + (pts[k][2] - pts[k - 1][2]) * u;
-        const r = rc * (1 - t) * 0.75 + RE * (0.25 + 0.75 * t) + 0.35 * Math.sin(t * 8 + v + li);
+        const r = rc * (1 - t) * 0.75 + RE * (0.25 + 0.75 * t) + 0.35 * RE * Math.sin(t * 8 + v + li) * (1 - t);
         if (d1 <= r) return true;
       }
       if (seg(px, py, qx, qy, ex, ey)[0] <= RE) return true;
@@ -223,7 +230,7 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
   const crystal = pal[4] === 'prism' || pal[4] === 'gem' || pal[4] === 'void' || pal[4] === 'spark' || pal[4] === 'sun';
   const spots: [number, number][] = [[cx, cy]];
   for (const pts of paths) for (const k of [4, 8]) spots.push([pts[k][0], pts[k][1]]);
-  const nug = 4 + dens * 2 + legs.length;
+  const nug = 1 + dens * 2 + Math.round(wide * 1.4) + legs.length;
   for (let k = 0; k < nug; k++) {
     const [sx0, sy0] = spots[Math.floor(h2(v * 11 + k, 5) * spots.length)];
     const ox = Math.round(sx0 - 1 + (h2(v + k * 3, 9) - 0.5) * 4), oy = Math.round(sy0 - 1 + (h2(v + k * 5, 17) - 0.5) * 4);

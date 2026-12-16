@@ -577,9 +577,22 @@ export class Scenery {
   private renderLake(ctx: CanvasRenderingContext2D) {
     const g = this.g, f = g.field, v = this.view(), t = g.time;
     if (!v) return;
-    // Runde 11: Wasser nur in echten Mulden. Fester Boden = sichtbarer Fels: keine Schlucht, kein Baum,
-    // kein noch nicht aufgebauter Block. Und links und rechts muss eine Wand stehen, sonst schwebt das Wasser
-    // über einer Kante (Spanne über den ganzen Feldrand prüfen, nicht nur im Bild).
+    const runs = this.lakeRuns(v.r0, v.r1);
+    for (let n = 0; n < runs.length; n += 3) {
+      const y = runs[n], x = runs[n + 1], e = runs[n + 2];
+      if (e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
+    }
+  }
+
+  /**
+   * Seen im Glühwurm-See zwischen den Reihen r0..r1: je See drei Zahlen (Reihe, erste Spalte, letzte Spalte).
+   * Runde 11: Wasser nur in echten Mulden. Fester Boden = sichtbarer Fels: keine Schlucht, kein Baum,
+   * kein noch nicht aufgebauter Block. Und links und rechts muss eine Wand stehen, sonst schwebt das Wasser
+   * über einer Kante (Spanne über den ganzen Feldrand prüfen, nicht nur im Bild).
+   * Runde 21: auch von `game.water` benutzt (verschwindet ein See, fließt sein Wasser ab).
+   */
+  lakeRuns(r0: number, r1: number): number[] {
+    const f = this.g.field, out: number[] = [];
     const solid = (x: number, y: number) => {
       const j = f.at(x, y);
       if (j < 0) return true;
@@ -587,18 +600,18 @@ export class Scenery {
       return f.hp[j] > 0 && f.built(j) && f.special[j] !== 'tree';
     };
     const open = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] <= 0 && !f.solid[j]; };
-    for (let y = v.r0; y <= Math.min(v.r1, f.rows - 2); y++) {
+    for (let y = Math.max(0, r0); y <= Math.min(r1, f.rows - 2); y++) {
       let x = 0;
       while (x < f.cols) {
         const wet = (xx: number) => xx < f.cols && open(xx, y) && solid(xx, y + 1) && this.caveCell(xx, y).id === 'see';
         if (!wet(x)) { x++; continue; }
         let e = x;
         while (wet(e + 1)) e++;
-        const walled = solid(x - 1, y) && solid(e + 1, y);
-        if (walled && e >= v.c0 && x <= v.c1) this.drawWater(ctx, f.left + x * BLOCK, f.left + (e + 1) * BLOCK, (y + 1) * BLOCK, e - x + 1, t);
+        if (solid(x - 1, y) && solid(e + 1, y)) out.push(y, x, e);
         x = e + 1;
       }
     }
+    return out;
   }
 
   private drawWater(ctx: CanvasRenderingContext2D, x0: number, x1: number, bottom: number, len: number, t: number) {
