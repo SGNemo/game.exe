@@ -3,7 +3,8 @@
 // wie viel Speicher belegt ist, wie lang die Listen sind und wie viel Rechenzeit eine Spielsekunde kostet.
 // Wächst etwas immer weiter, ist das ein Speicherleck.
 //
-//   node --expose-gc --import tsx tools/dauerlauf.ts --stand=<spielstand.json> [--stunden=6] [--dt=0.0333] [--auto]
+//   node --expose-gc --import tsx tools/dauerlauf.ts --stand=<spielstand.json> [--stunden=6] [--dt=0.0333] [--auto] [--tief] [--snap]
+//   --tief: welche von game erreichbaren Listen wachsen · --snap: Heap-Abzug je Bericht nach /tmp (Vergleich z. B. in Chrome-DevTools)
 import { readFileSync } from 'node:fs';
 
 // Browser-Ersatz wie in tools/bot.ts
@@ -75,6 +76,7 @@ while (t <= H * 3600) {
       const top = [...sum].map(([k, v]) => [k, v - (s0.get(k) ?? 0)] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 8);
       console.log('    am meisten gewachsen: ' + top.map(([k, v]) => `${k} +${v}`).join(', '));
     }
+    if (process.argv.includes('--snap') && t > 0) console.log('    Heap-Abzug: ' + (await import('node:v8')).writeHeapSnapshot(`/tmp/dauerlauf-${(t / 3600).toFixed(1)}h.heapsnapshot`));
     cpu = 0; nextReport += 1800;
   }
   const a = performance.now();
