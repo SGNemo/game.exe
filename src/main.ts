@@ -5,6 +5,7 @@ import { jukeboxCount, openJukebox } from './ui/jukebox';
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern
+import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
 import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
