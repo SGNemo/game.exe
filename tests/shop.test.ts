@@ -46,7 +46,10 @@ describe('Laden Stück für Stück (Runde 6)', () => {
     expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(6);
     s.xp.lvl = 99;
     expect(hardMax(s, UPGRADE_BY_ID.bite)).toBe(20);
-    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(Infinity);
+    // Runde 16: „Mehr Krümel“ hat keine Ausbau-Stufe, aber Krümel brauchen Betten
+    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(8);
+    s.upgrades.house = 3;
+    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(14);
   });
   it('meldet beim Level-Up, was neu im Laden ist', () => {
     const n = newAtLevel(5);

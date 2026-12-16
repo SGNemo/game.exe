@@ -3,7 +3,9 @@
 import type { GameState } from '../state';
 import { computeStats, type Stats } from '../stats';
 import { hasMats } from './buildmats';
-import { capOf, costMult, hardMax, isVisible, levelCost, memOf, UPGRADES, type UpgradeDef } from './upgrades';
+import { bedCount, bedLimited, capOf, costMult, hardMax, isVisible, levelCost, memOf, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from './upgrades';
+
+const BED_UPS = new Set(['house', 'beds', 'houselvl', 'floors']);
 
 /** Wie stark ist der Schwarm gerade? Schaden pro Sekunde. */
 export const dmgScore = (st: Stats) => st.dps; // Runde 5: keine Klick-Upgrades mehr
@@ -33,13 +35,26 @@ export function nextCost(s: GameState, u: UpgradeDef): number {
 export function rankUpgrades(s: GameState, metric: Metric = totalScore, base?: Stats): Advice[] {
   const b = metric(base ?? computeStats(s));
   const out: Advice[] = [];
+  // Runde 16: Krümel brauchen Betten. Steht „Mehr Krümel“ an der Grenze, zählt ein Bett so viel wie die Krümel, die es erlaubt.
+  const capped = bedLimited(s), beds0 = capped ? bedCount(s) : 0, more = UPGRADE_BY_ID.more, more0 = s.upgrades.more || 0;
   for (const u of UPGRADES) {
-    const cost = nextCost(s, u);
+    let cost = nextCost(s, u);
     if (!isFinite(cost)) continue;
     const lvl = s.upgrades[u.id] || 0;
     s.upgrades[u.id] = lvl + 1;
     let v = b;
-    try { v = metric(computeStats(s)); } finally { if (lvl) s.upgrades[u.id] = lvl; else delete s.upgrades[u.id]; }
+    try {
+      const extra = capped && BED_UPS.has(u.id) ? Math.min(4, bedCount(s) - beds0) : 0;
+      for (let i = 0; i < extra; i++) {
+        const c = levelCost(more, more0 + i, costMult(s, more), capOf(s, more), memOf(s, more));
+        if (!isFinite(c)) break;
+        cost += c; s.upgrades.more = more0 + i + 1;
+      }
+      v = metric(computeStats(s));
+    } finally {
+      if (lvl) s.upgrades[u.id] = lvl; else delete s.upgrades[u.id];
+      if (more0) s.upgrades.more = more0; else delete s.upgrades.more;
+    }
     // Runde 5: ohne Krümel ist alles 0, dann zählt jedes Upgrade, das überhaupt etwas bringt (z. B. der erste Krümel)
     const gain = !isFinite(v) ? 0 : b > 0 ? Math.max(0, v / b - 1) : v > 0 ? 100 : 0;
     out.push({ u, cost, gain, ratio: gain / Math.max(1, cost) });
