@@ -311,6 +311,9 @@ export class RockVariety {
     if (inc) drawInclusion(ctx, inc, L + 4 + (seedH % 7), T + 4 + ((seedH >>> 3) % 7), (seedH >>> 6) & 1);
   }
 
+  /** Provinz-Farbe an einem Punkt (r, g, b, Deckkraft) oder null; für die Felskulisse (Farbe passend zu den Blöcken). */
+  tintAt(rock: string, X: number, Y: number): [number, number, number, number] | null { return this.on ? this.mixAt(rock, X, Y) : null; }
+
   /** Provinz-Farbe (Mischung aller Arten) an einem Punkt, oder null. */
   private mixAt(rock: string, X: number, Y: number): [number, number, number, number] | null {
     const list = faciesList(rock);

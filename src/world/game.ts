@@ -4087,7 +4087,7 @@ export class Game {
     return Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + y;
   }
   /** Gezeigtes Gestein einer Zelle (ab 200 m die Kern-Schicht statt Magma). */
-  private shownRock(i: number): string {
+  shownRock(i: number): string {
     const f = this.field, r = f.rock(i);
     if (r === 'magma' && f.depth0 + f.span >= 200) {
       const dk = deepRock(f.rowDepth(f.y(i)));
