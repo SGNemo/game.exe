@@ -17,14 +17,14 @@ export interface ArealDef {
 
 export const AREALE: ArealDef[] = [
   { id: 'moos', name: 'Moosgarten', cave: 'moos', text: 'Grüne Kammern mit Bäumen: viel Holz', goal: 'pilz', caches: 0, rooms: 2, trees: 2, crystals: 0, gold: 0, treasure: 0 },
-  { id: 'schatz', name: 'Schatzgrotte', cave: 'schatz', text: 'Münzberge, mehr Fundstellen und Schätze', goal: 'ruine', caches: 2, rooms: 1, trees: 0, crystals: 0, gold: 1, treasure: 1 },
+  { id: 'schatz', name: 'Schatzgrotte', cave: 'schatz', text: 'Münzberge, mehr Fundstellen und Schätze', goal: 'ruine', caches: 1, rooms: 1, trees: 0, crystals: 0, gold: 1, treasure: 1 },
   { id: 'jade', name: 'Jadegarten', cave: 'jade', text: 'Leuchtende Kristall-Nester', goal: 'kristall', caches: 0, rooms: 1, trees: 0, crystals: 2, gold: 0, treasure: 0 },
-  { id: 'bernstein', name: 'Bernsteinhöhle', cave: 'bernstein', text: 'Uralte Funde und Goldklumpen', goal: 'ruine', caches: 1, rooms: 1, trees: 0, crystals: 0, gold: 2, treasure: 0 },
-  { id: 'halle', name: 'Flüsterhalle', cave: 'halle', text: 'Große stille Säle voller Kerzen', goal: 'ruine', caches: 1, rooms: 3, trees: 0, crystals: 0, gold: 0, treasure: 0 },
-  { id: 'koralle', name: 'Korallengrotte', cave: 'koralle', text: 'Wasserkammern mit Perlen', goal: 'grotte', caches: 1, rooms: 2, trees: 0, crystals: 1, gold: 0, treasure: 0 },
+  { id: 'bernstein', name: 'Bernsteinhöhle', cave: 'bernstein', text: 'Uralte Funde und Goldklumpen', goal: 'ruine', caches: 0, rooms: 1, trees: 0, crystals: 0, gold: 2, treasure: 0 },
+  { id: 'halle', name: 'Flüsterhalle', cave: 'halle', text: 'Große stille Säle voller Kerzen', goal: 'ruine', caches: 0, rooms: 3, trees: 0, crystals: 0, gold: 0, treasure: 0 },
+  { id: 'koralle', name: 'Korallengrotte', cave: 'koralle', text: 'Wasserkammern mit Perlen', goal: 'grotte', caches: 0, rooms: 2, trees: 0, crystals: 1, gold: 0, treasure: 0 },
   { id: 'stube', name: 'Wurzelstube', cave: 'stube', text: 'Gemütliche Wohnhöhlen alter Krümel', goal: 'lager', caches: 1, rooms: 2, trees: 1, crystals: 0, gold: 0, treasure: 0 },
-  { id: 'uhr', name: 'Uhrwerkhalle', cave: 'uhr', text: 'Alte Maschinen: viele Zahnräder', goal: 'bohrturm', caches: 3, rooms: 1, trees: 0, crystals: 0, gold: 0, treasure: 0 },
-  { id: 'geist', name: 'Geisterhöhle', cave: 'geist', text: 'Spukgrüfte mit vergessenen Schätzen', goal: 'ruine', caches: 1, rooms: 1, trees: 0, crystals: 0, gold: 0, treasure: 1 },
+  { id: 'uhr', name: 'Uhrwerkhalle', cave: 'uhr', text: 'Alte Maschinen: viele Zahnräder', goal: 'bohrturm', caches: 2, rooms: 1, trees: 0, crystals: 0, gold: 0, treasure: 0 },
+  { id: 'geist', name: 'Geisterhöhle', cave: 'geist', text: 'Spukgrüfte mit vergessenen Schätzen', goal: 'ruine', caches: 0, rooms: 1, trees: 0, crystals: 0, gold: 0, treasure: 1 },
 ];
 export const AREAL_BY_ID: Record<string, ArealDef> = Object.fromEntries(AREALE.map(a => [a.id, a]));
 
