@@ -205,7 +205,7 @@ export function openAchMenu(which = tab) {
     <div id="achbody"></div>`);
   p.querySelectorAll<HTMLButtonElement>('.achtabs button').forEach(b => b.addEventListener('click', () => openAchMenu(b.dataset.t as 'ach' | 'shop' | 'vitrine')));
   const body = p.querySelector('#achbody') as HTMLElement;
-  if (tab === 'ach') renderList(body, c); else if (tab === 'vitrine') renderVitrine(body, s); else renderShop(body);
+  if (tab === 'ach') renderList(body, c); else if (tab === 'vitrine') renderVitrine(body, s, c); else renderShop(body);
 }
 
 function achRow(a: AchDef, c: AchCtx): string {

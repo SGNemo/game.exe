@@ -99,7 +99,29 @@
   background: linear-gradient(180deg, #9a6a3a 0 3px, #6e4626 3px 9px, #3c2412 9px); box-shadow: 0 6px 8px rgba(0,0,0,.5); }
 .vshelf.img::after { background: var(--shelf) repeat-x; background-size: auto 100%; image-rendering: pixelated; }
 .vshelf + .vshelf { margin-top: 22px; }
-.trophy { display: grid; justify-items: center; gap: 4px; width: 92px; text-align: center; cursor: default; position: relative; }
+.trophy { display: grid; justify-items: center; gap: 4px; width: 92px; text-align: center; cursor: pointer; position: relative;
+  background: none; border: 2px solid transparent; padding: 4px 2px; color: inherit; font: inherit; transition: transform .15s, border-color .15s, background .15s; }
+.trophy:hover { transform: translateY(-4px); background: rgba(255,255,255,.05); border-color: var(--c); }
+.trophy.sel { border-color: var(--c); background: rgba(255,255,255,.08); }
+.medal { cursor: pointer; transition: transform .15s; }
+.medal:hover { transform: translateY(-3px) scale(1.1); }
+.vhint { color: var(--dim); font-size: 12px; border-style: dashed !important; }
+.vdetail:empty { display: none; }
+.vdetail { margin: 22px 0 6px; padding: 10px; border: 2px solid var(--line); background: rgba(8,4,16,.85); position: relative; z-index: 1; }
+.vdhead { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+.vdhead b { font: 16px Silkscreen, monospace; color: var(--neon); }
+.vdhead small { color: var(--dim); }
+.vdhead .vclose { margin-left: auto; }
+.vrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; max-height: 340px; overflow: auto; }
+.vrow { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; padding: 5px 8px; border: 2px solid #2a1a40; background: #120822; }
+.vrow.got { border-color: var(--c); }
+.vrow.got b { color: var(--c); }
+.vrow.open b { color: #b8b0d0; }
+.vrow.focus { outline: 2px solid #fff; }
+.vrow small { display: block; color: var(--dim); }
+.vrow canvas { image-rendering: pixelated; }
+.vbar { display: block; height: 5px; margin-top: 3px; background: #0a0612; outline: 1px solid #3a2a55; }
+.vbar i { display: block; height: 100%; background: var(--c); }
 .trophy canvas { image-rendering: pixelated; filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)); }
 .trophy.t3 canvas, .trophy.t4 canvas { animation: trophyshine 2.2s ease-in-out infinite; }
 @keyframes trophyshine { 50% { filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)) drop-shadow(0 0 8px var(--c)) brightness(1.2); } }

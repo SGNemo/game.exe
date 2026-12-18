@@ -2356,8 +2356,11 @@ export class Game {
     this.sparkle(x, y, 40);
     for (let n = 0; n < 3; n++) this.ring(x, y, ['#ffffff', '#b6f0ff', '#ffd6f0'][n], 30 + n * 20);
     sfx('ultra');
-    this.banner = { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
-    this.shake = 8;
+    const first = this.s.ultra === 1 && !Object.values(this.s.ultraUps || {}).some(v => v > 0);
+    this.banner = first
+      ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff' }
+      : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
+    this.shake = Math.max(this.shake, 8);
     this.emit('ultra');
   }
 
@@ -3348,7 +3351,7 @@ export class Game {
     }
 
     ctx.save();
-    const sh = this.shake * FX.shake;
+    const sh = this.shake >= FX.shakeMin ? this.shake * FX.shake : 0;
     ctx.translate(W / 2 + (sh ? (rnd() - 0.5) * sh : 0), H / 2 + (sh ? (rnd() - 0.5) * sh : 0));
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
@@ -3891,7 +3894,7 @@ export class Game {
             else { ctx.fillStyle = '#c8fbff'; ctx.fillRect(sx, sy, 1, 1); }
           }
         }
-        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1 && !this.oreBodies.glint(ctx, f, i, t)) {
+        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
           const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
           if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
         }
@@ -3948,7 +3951,7 @@ export class Game {
       else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
       else if (!sp && f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
         // Runde 12: Erz sitzt im Gestein drumherum (Sheet ore_rock, `<erz>@<gestein>`); Fuge wie im Fels
-        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, 'host', hh))) {
+        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, 'ore', hh))) {
           const ra = sheets.ore_rock!.animations[oreA];
           drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
           if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
@@ -4015,7 +4018,7 @@ export class Game {
         }
       }
       // Runde 11: Glanz-Streifen wandert ab und zu schräg über Erz (reiche Adern öfter)
-      if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1 && !this.oreBodies.glint(ctx, f, i, t)) {
+      if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
         const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
         if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
       }
@@ -4265,7 +4268,7 @@ export class Game {
     } else if (f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
       kind = 1;
       // Runde 19: gleiche Erz-Nachbarn = ein gemeinsamer Brocken (Gestein + Brocken-Bild), sonst das Einzel-Bild
-      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, 'host', hh))) {
+      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, 'ore', hh))) {
         const ra = sheets.ore_rock!.animations[oreA];
         drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
