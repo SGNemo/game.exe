@@ -48,6 +48,8 @@ describe('UI-Größe', () => {
     expect(uiScaleFor(2560, 1440, -2)).toBe(1);
     expect(uiScaleFor(2560, 1440, 4)).toBeLessThanOrEqual(3.5);
     expect(uiScaleFor(1280, 720, -2)).toBe(0.75);
+    expect(uiScaleFor(1600, 900, 0)).toBe(1.25); // Leiste, Knopfreihe und HUD passen nebeneinander
+    expect(uiScaleFor(1920, 1080, 0)).toBe(1.5);
     expect(uiSizeLabel(2560, 1440, 0)).toContain('100');
     expect(uiSizeLabel(2560, 1440, 1)).toBe('125 %');
   });
