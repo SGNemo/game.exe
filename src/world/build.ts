@@ -15,6 +15,47 @@ export const STUMP = 4;
 const TREE_VARIANTS = ['tree_a', 'tree_b', 'tree_c'];
 /** Runde 17: längste Leiter bzw. Brücke, die ein Krümel auf einmal baut */
 const LADDER_MAX = 10, BRIDGE_MAX = 7;
+/** Alle so viele Sekunden nach verlorenen Bauten schauen */
+export const TIDY_SEC = 2;
+
+/**
+ * Bauten ohne Halt (rein, getestet): Leiter-Stück ohne Boden unter dem Fuß oder fast ohne Wand daneben,
+ * Brücke mit einem Ende in der Luft (weder Wand noch Boden noch Leiter/Brücke).
+ */
+export function lostBuilds(f: Field): number[] {
+  const out: number[] = [];
+  const C = f.cols, R = f.rows;
+  const blocked = (x: number, y: number) => x < 0 || x >= C || y >= R || (y >= 0 && !f.isOpen(f.at(x, y)));
+  for (let x = 0; x < C; x++) {
+    for (let y = 0; y < R; y++) {
+      if (f.build[f.at(x, y)] !== LADDER) continue;
+      let bot = y;
+      while (bot + 1 < R && f.build[f.at(x, bot + 1)] === LADDER) bot++;
+      const below = bot + 1 < R ? f.build[f.at(x, bot + 1)] : 0;
+      const grounded = blocked(x, bot + 1) || below === BRIDGE;
+      let wall = 0;
+      for (let yy = y; yy <= bot; yy++) if (blocked(x - 1, yy) || blocked(x + 1, yy)) wall++;
+      const n = bot - y + 1;
+      if (!grounded || wall * 4 < n) for (let yy = y; yy <= bot; yy++) out.push(f.at(x, yy));
+      y = bot;
+    }
+  }
+  const anchored = (x: number, y: number) => {
+    if (blocked(x, y)) return true;
+    const b = f.build[f.at(x, y)];
+    return b === LADDER || blocked(x, y + 1) || (y + 1 < R && f.build[f.at(x, y + 1)] !== 0);
+  };
+  for (let y = 0; y < R; y++) {
+    for (let x = 0; x < C; x++) {
+      if (f.build[f.at(x, y)] !== BRIDGE) continue;
+      let r = x;
+      while (r + 1 < C && f.build[f.at(r + 1, y)] === BRIDGE) r++;
+      if (!anchored(x - 1, y) || !anchored(r + 1, y)) for (let xx = x; xx <= r; xx++) out.push(f.at(xx, y));
+      x = r;
+    }
+  }
+  return out;
+}
 
 /** Was build.ts von einem Krümel braucht. */
 export interface Walker {
@@ -48,6 +89,7 @@ export class Builder {
   /** nur Optik: neu gebaute Teile erscheinen nacheinander (Zelle -> Sekunden bis dahin) */
   private grow = new Map<number, number>();
   private scanT = 0;
+  private tidyT = 0;
 
   private sync() {
     if (this.field !== this.g.field) { this.field = this.g.field; this.falling = []; this.bounce.clear(); this.regrow.clear(); this.grow.clear(); this.scanT = 0; }
@@ -72,6 +114,18 @@ export class Builder {
         g.chips(x, y, '#6ee0a0', 8);
         if (g.onScreen(x, y)) g.float(x, y - 14, 'Baum wächst nach', '#8af07a', 7);
       }
+    }
+  }
+
+  /** Runde 23 (Feedback der Person: Bauten sehen verloren aus): Leitern und Brücken, die durch das Graben ihren Halt verloren haben, bauen die Krümel ab. */
+  private tidy() {
+    const g = this.g, f = g.field;
+    const lost = lostBuilds(f).filter(i => !this.grow.has(i));
+    for (const i of lost) {
+      f.build[i] = 0;
+      if (g.headless) continue;
+      const [x, y] = f.center(i);
+      if (g.onScreen(x, y)) g.chips(x, y, '#c08a50', 4);
     }
   }
 
@@ -297,6 +351,7 @@ export class Builder {
   update(dt: number) {
     this.sync();
     this.updateRegrow(dt);
+    if ((this.tidyT -= dt) <= 0) { this.tidyT = TIDY_SEC; this.tidy(); }
     for (const k of this.g.krumel) if (k.boing && k.boing > 0) k.boing -= dt;
     for (const ft of this.falling) ft.t += dt;
     this.falling = this.falling.filter(ft => ft.t < 1.4);
