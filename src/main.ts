@@ -573,8 +573,9 @@ async function start() {
     if (dt > 0.25) dt = 0.25;
     if (game.intro?.active) game.intro.tick(dt); // Runde 20: Intro beim ersten Start, das Spiel steht so lange still
     else if (dt > 0 && !debug?.run(dt)) {
-      const steps = Math.min(8, Math.ceil(dt / STEP - 0.01));
-      for (let i = 0; i < steps; i++) game.update(dt / steps);
+      const sdt = dt * game.timeScale; // Erster Eindruck: Zeitlupe bei wichtigen ersten Momenten
+      const steps = Math.max(1, Math.min(8, Math.ceil(sdt / STEP - 0.01)));
+      for (let i = 0; i < steps; i++) game.update(sdt / steps);
     }
     game.render(ctx);
     guide.follow();

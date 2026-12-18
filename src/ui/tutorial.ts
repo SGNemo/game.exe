@@ -18,6 +18,10 @@ const AUTO_HIDE = 30;
 const GAP = 1.5;
 /** Sekunden, bis „Dein Ziel“ (letzter Start-Schritt) von selbst geht. */
 const ZIEL_HIDE = 15;
+/** Zeitlupe bei wichtigen ersten Momenten: Tempo, längste Dauer (echte Sekunden) und wie frisch der Moment sein muss. */
+const SLOW_SCALE = 0.25;
+const SLOW_MAX = 10;
+const SLOW_FRESH = 20;
 
 type Rect = { l: number; t: number; r: number; b: number };
 
@@ -28,6 +32,8 @@ export class TutorialGuide {
   /** Nur zum Ansehen aus dem Nachschlagen (nicht im Spielstand merken). */
   private replay = false;
   private shownT = 0;
+  /** Zeitlupe läuft seit … Sekunden (-1 = aus). */
+  private slowT = -1;
   private waitT = 3; // nach dem Laden kurz warten
   private scrolled = false;
 
@@ -75,6 +81,7 @@ export class TutorialGuide {
       sfx('milestone');
       if (this.cur === t && !this.replay) { this.box.querySelector('.ttask')?.classList.add('done'); this.shownT = Math.max(this.shownT, AUTO_HIDE - 3); }
     }
+    if (this.slowT >= 0 && ((this.slowT += dt) > SLOW_MAX || isModalOpen())) this.endSlow(); // nie hängen bleiben
     if (isModalOpen()) { this.hideVisual(); return; }
     if (this.cur) {
       this.shownT += dt;
@@ -127,6 +134,13 @@ export class TutorialGuide {
     });
     // Runde 17: bei Neuem in der Welt fährt die Kamera einmal von selbst hin (nicht beim Nachschlagen)
     if (t.cam && !replay && t.kind === 'neu') this.game.focus(t.cam);
+    // Erster Eindruck: frischer wichtiger Moment = Zeitlupe + Kamera an die Stelle (verpasst, z. B. offline: nur der Tipp)
+    const m = this.game.momentAt;
+    if (t.slow && !replay && !this.game.headless && m && this.game.time - m.t < SLOW_FRESH) {
+      this.game.timeScale = SLOW_SCALE;
+      this.slowT = 0;
+      this.game.zoomTo(m.x, m.y, 4);
+    }
     this.box.hidden = false;
     this.box.classList.remove('pop'); void this.box.offsetWidth; this.box.classList.add('pop');
     this.place();
@@ -140,7 +154,14 @@ export class TutorialGuide {
     if (this.cur && !this.box.hidden && !isModalOpen()) this.place();
   }
 
+  /** Zeitlupe beenden: Spiel läuft wieder normal schnell. */
+  private endSlow() {
+    this.slowT = -1;
+    this.game.timeScale = 1;
+  }
+
   close() {
+    if (this.slowT >= 0) this.endSlow();
     const t = this.cur;
     if (t && !this.replay) this.game.s.tips![t.id] = 1;
     this.cur = null;
