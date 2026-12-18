@@ -446,9 +446,8 @@ export class PlinkoExtras {
         }
         sp.tier = tier;
         // Runde 7: selbst gedrehte, zählbare Gewinne -> Doppelt oder nichts anbieten
-        const pp = sp.manual && !vier && g.luck.donOn() && !g.luck.offer ? this.toPayout(prize, mul) : null;
-        if (pp) { g.luck.offerDon(pp, 'slot', this.slotPos()); sp.label = 'Doppelt oder nichts?'; }
-        else sp.label = this.pay(prize, mul) + extra;
+        // Doppelt oder nichts gibt es nur noch bei Rubbellosen (Wunsch der Person: viel zu oft)
+        sp.label = this.pay(prize, mul) + extra;
         if (vier) sp.label = this.payVier(lineReels[0]) + ' · ' + sp.label;
         // Runde 11: weitere Gewinnlinien zahlen die Hälfte, Sterne starten die Bonus-Runde
         if (sp.grid) {

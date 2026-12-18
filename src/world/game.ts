@@ -723,7 +723,7 @@ export class Game {
   private watchBallsT = 0;
   /** Spieler wirft selbst ein: solange die Kugeln rollen (und kurz danach), startet kein Kino-Modus. */
   playerDrop() {
-    if (this.s.store.n > 0) this.s.totals.drops = (this.s.totals.drops || 0) + 1; // Runde 14: Tutorial-Schritt „Kugeln einwerfen“
+    if (this.s.store.n > 0 || (this.s.store.bn || 0) > 0) this.s.totals.drops = (this.s.totals.drops || 0) + 1; // Runde 14: Tutorial-Schritt „Kugeln einwerfen“
     this.dropAll();
     if (this.dropQueue > 0) this.watchBallsT = 8;
     this.noteInput();
@@ -2463,7 +2463,9 @@ export class Game {
     const st = this.s.store;
     if (ore) { this.oreRing[this.oreRingI] = ore; this.oreRingI = (this.oreRingI + 1) % 32; }
     if (st.n >= this.st.storeCap) {
-      this.spawnBall(this.chuteX(), this.boardTop + 5, value, ore || this.ballOre());
+      // Trichter voll: mit Auto-Einwurf rollt der Überschuss in die Einwurf-Reihe (wie früher beim Komplett-Einwurf), sonst direkt
+      if (this.st.plinko.autoDrop > 0) this.addToDrop(1, value);
+      else this.spawnBall(this.chuteX(), this.boardTop + 5, value, ore || this.ballOre());
     } else {
       st.n++;
       st.value += value;
@@ -2525,9 +2527,10 @@ export class Game {
   /** Willkommens-Kugelregen (Runde 6): n Kugeln mit zusammen `value` Erz fallen aufs Nagelbrett. */
   rainBalls(n: number, value: number) {
     if (n <= 0 || !(value > 0)) return;
-    this.addToDrop(n, value / n);
-    this.dropBonusN += n;
-    this.ring(0, this.boardTop - 24, '#ffe08a', 30);
+    // Wunsch der Person: die Kugeln sammeln sich im Trichter und werden mit „Einwerfen“ alle auf einmal eingeworfen
+    const st = this.s.store;
+    st.bn = (st.bn || 0) + n;
+    st.bv = (st.bv || 0) + value;
     // die Krümel haben sich ausgeruht: alle wachen auf und legen los
     for (const k of this.krumel) {
       if (k.mode === 'sleep') k.rest = Math.min(k.rest, 0.5 + rnd() * 2);
@@ -2536,7 +2539,14 @@ export class Game {
   }
   dropAll() {
     const st = this.s.store;
-    if (st.n <= 0) return;
+    // Willkommens-Kugeln (Abwesenheit) warten im Trichter, bis der Spieler einwirft
+    const bn = st.bn || 0;
+    if (bn > 0) {
+      this.addToDrop(bn, (st.bv || 0) / bn);
+      this.dropBonusN += bn;
+      st.bn = 0; st.bv = 0;
+    }
+    if (st.n <= 0) { if (bn > 0) this.ring(0, this.boardTop - 24, '#ffe08a', 30); return; }
     const total = this.dropQueue * this.dropEach + st.value;
     this.dropQueue += st.n;
     this.dropEach = total / this.dropQueue;
@@ -2770,7 +2780,7 @@ export class Game {
     if (this.expedition.plus.campHit(x, y)) { this.onPlace?.('camp'); this.userActed(); return true; }
     // Runde 21: Klick auf den Trichter wirft die gesammelten Kugeln ein (leer: Plinko-Upgrades wie am Brett)
     if (this.chute.hit(x, y)) {
-      if (this.s.store.n > 0) this.playerDrop();
+      if (this.s.store.n > 0 || (this.s.store.bn || 0) > 0) this.playerDrop();
       else if (isUnlocked(this.s, 'brett')) { this.hideBoardArrow(); this.onPlace?.('board'); }
       this.userActed();
       return true;
@@ -3232,11 +3242,21 @@ export class Game {
     }
 
     // Kugel-Trichter: wirft gesammelte Kugeln von selbst ein (Early Game: nur per Knopf)
-    const every = this.st.plinko.autoDrop;
-    if (every > 0) {
-      this.autoDropT += dt;
-      if (this.autoDropT >= every) { this.autoDropT = 0; if (this.s.store.n > 0) this.dropAll(); }
-    } else this.autoDropT = 0;
+    // Wunsch der Person: nicht mehr alles auf einmal, sondern ein Tempo in Kugeln pro Sekunde (Upgrades erhöhen es);
+    // was schneller kommt, sammelt sich im Trichter (voll = rollt von selbst ein)
+    const rate = this.st.plinko.autoDrop;
+    const st0 = this.s.store;
+    if (rate > 0 && st0.n > 0) {
+      this.autoDropT += dt * rate;
+      while (this.autoDropT >= 1 && st0.n > 0) {
+        this.autoDropT -= 1;
+        const v = st0.value / st0.n;
+        st0.n--; st0.value -= v;
+        if (st0.n <= 0) st0.value = 0;
+        this.addToDrop(1, v);
+      }
+      if (st0.n <= 0) this.autoDropT = Math.min(this.autoDropT, 1);
+    } else this.autoDropT = Math.min(this.autoDropT, 1);
     this.updateSpring(dt);
     // Einwurf
     if (this.dropQueue > 0) {
@@ -4895,7 +4915,7 @@ export class Game {
   private renderDropper(ctx: CanvasRenderingContext2D, ty: number) {
     const every = this.st.plinko.autoDrop, t = this.time;
     if (every <= 0) return;
-    const q = Math.min(1, this.autoDropT / every);
+    const q = Math.min(1, this.autoDropT);
     if (this.chute.on) {
       // Runde 21: kein zweiter Trichter über dem Trichter. Die Zeit bis zum Einwurf füllt das lila Band am Auslauf.
       const y = this.boardTop - 12;

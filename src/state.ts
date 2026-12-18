@@ -39,7 +39,7 @@ export interface GameState {
   cards: Record<string, number>;     // Karten-Level (abgeleitet aus cardCopies)
   cardCopies: Record<string, number>; // gesammelte Kopien je Karte (Level-Schwellen 1, 3, 5, 10, 25 ...)
   field: FieldSave | null;
-  store: { n: number; value: number }; // gesammelte Kugeln, die noch eingeworfen werden
+  store: { n: number; value: number; bn?: number; bv?: number }; // gesammelte Kugeln, die noch eingeworfen werden (bn/bv: Willkommens-Kugeln, warten auf den Spieler)
   ultra: number;                      // Ultra-Punkte (selten, im Feld versteckt)
   ultraUps: Record<string, number>;
   relics: Record<string, number>;
