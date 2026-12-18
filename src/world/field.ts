@@ -486,7 +486,7 @@ export class Field {
         // große Formen sind außen etwas ärmer (Erz je Feld bleibt wie vorher)
         // Runde 21 (Wunsch der Person „eher seltener verbunden“): kleine Formen liegen oft nur lose nebeneinander
         const rare = SHAPES.find(q => q.id === sh.id)?.rare;
-        const sid = rare || Math.random() < 0.6 ? this.shapeNext++ : -1;
+        const sid = rare || Math.random() < 0.4 ? this.shapeNext++ : -1;
         sh.cells.forEach(([cx, cy], k) => {
           const i = this.at(ox + cx, oy + cy);
           put(i, k >= 4 && (k & 1) ? d - 1 : d);
@@ -518,7 +518,7 @@ export class Field {
         // Runde 20 (Wunsch der Person: Erz verbunden, natürlich): die ganze Ader ist eine Form (feine Ader-Zeichnung, bricht am Stück)
         // Runde 21 (Wunsch der Person „natürlicher, seltener verbunden, auch mal einzelne nebeneinander“):
         // nur ein Teil der Adern ist verbunden, und auch die reißen ab und zu ab (lose Blöcke, neues Stück)
-        let sid = Math.random() < 0.5 ? this.shapeNext++ : -1;
+        let sid = Math.random() < 0.3 ? this.shapeNext++ : -1;
         const putS = (i: number, dd: number) => {
           put(i, dd);
           if (sid < 0 || i < 0 || this.vein[i] !== ore) return;

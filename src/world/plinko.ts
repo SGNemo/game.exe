@@ -49,6 +49,8 @@ export const BALL_COLOR: Record<string, string> = {
 const rnd = Math.random;
 
 export const SLOT_W = 64, SLOT_H = 48;
+/** Automat wird doppelt so groß gezeichnet (Wunsch der Person: größer, Text lesbar). Ankerpunkt = rechte untere Ecke. */
+export const SLOT_SCALE = 2;
 /** Höchstens so viele Kugeln aus einem Kugelregen-Gewinn. */
 const BALL_PRIZE_MAX = 160;
 
@@ -216,14 +218,23 @@ export class PlinkoExtras {
   }
 
   // ---------------- Glücksautomat ----------------
-  slotPos(): [number, number] { return [this.g.boardLeft - 16 - SLOT_W / 2, this.g.binTop - 6]; }
+  /** Lage im ungestreckten Zeichen-Raum (vor SLOT_SCALE). */
+  private basePos(): [number, number] { return [this.g.boardLeft - 16 - SLOT_W / 2, this.g.binTop - 6]; }
+  private anchor(): [number, number] { const [x, y] = this.basePos(); return [x + SLOT_W / 2, y + SLOT_H / 2]; }
+  private scaled(x: number, y: number): [number, number] { const [ax, ay] = this.anchor(); return [ax + (x - ax) * SLOT_SCALE, ay + (y - ay) * SLOT_SCALE]; }
+  private baseBox(): { cx: number; cy: number; h: number } {
+    const [x, y] = this.basePos();
+    if (!this.build) return { cx: x, cy: y, h: SLOT_H };
+    return { cx: x, cy: y + SLOT_H / 2 - BIG_H / 2, h: BIG_H };
+  }
+  /** Mitte des kleinen Automaten in der Welt. */
+  slotPos(): [number, number] { const [x, y] = this.basePos(); return this.scaled(x, y); }
   /** Runde 11: Ausbau-Stufe des Automaten (0 = klein). */
   get build() { return this.ps.slotBuild || 0; }
   /** Mitte und Höhe des Gehäuses (der große Automat wächst nach oben, unten bleibt gleich). */
-  slotBox(): { cx: number; cy: number; h: number } {
-    const [x, y] = this.slotPos();
-    if (!this.build) return { cx: x, cy: y, h: SLOT_H };
-    return { cx: x, cy: y + SLOT_H / 2 - BIG_H / 2, h: BIG_H };
+  slotBox(): { cx: number; cy: number; h: number; w: number } {
+    const b = this.baseBox(), [cx, cy] = this.scaled(b.cx, b.cy);
+    return { cx, cy, h: b.h * SLOT_SCALE, w: SLOT_W * SLOT_SCALE };
   }
   /** Runde 5: der Automat steht erst nach der Freischaltung "Glücksspiel" neben dem Brett. */
   /** Eine Automaten-Münze, die zum Automaten fliegt. false, wenn der Automat fehlt oder voll ist. */
@@ -239,14 +250,14 @@ export class PlinkoExtras {
   /** Klick in Welt-Koordinaten. true, wenn der Automat getroffen wurde. */
   click(wx: number, wy: number): boolean {
     if (!this.slotOn()) return false;
-    const { cx: sx, cy: sy, h } = this.slotBox();
-    if (Math.abs(wx - sx) > SLOT_W / 2 + 4 || Math.abs(wy - sy) > h / 2 + 14) return false;
+    const { cx: sx, cy: sy, h, w } = this.slotBox();
+    if (Math.abs(wx - sx) > w / 2 + 6 || Math.abs(wy - sy) > h / 2 + 24) return false;
     if (this.spin && !this.spin.done || this.freeLeft > 0) return true;
     const s = this.g.s;
     if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); return true; }
     const cost = this.spinCost();
     if (s.ore < cost) {
-      this.g.float(sx, sy - h / 2 - 6, `braucht ${oreTxt(cost)}`, '#ff8a8a', 6);
+      this.g.float(sx, sy - h / 2 - 14, `braucht ${oreTxt(cost)}`, '#ff8a8a', 9);
       return true;
     }
     s.ore -= cost;
@@ -464,7 +475,7 @@ export class PlinkoExtras {
         if (vier) { /* Schriftzug kommt aus payVier */ }
         else if (sp.bonus) { /* Schriftzug kommt aus der Bonus-Runde */ }
         else if (tier >= 2 && prize.kind !== 'jackpot' && (best ? best.tier >= 2 : true)) g.banner = { text: 'DRILLING!', sub: sp.label, life: 2.6, color: SYM_COLOR[lineReels[0]] };
-        g.float(x, y - this.slotBox().h / 2 - 8, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#ffffff' : '#8a86a0', tier >= 2 ? 10 : 7);
+        g.float(x, this.slotBox().cy - this.slotBox().h / 2 - 16, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#ffffff' : '#b8b0d0', tier >= 2 ? 12 : 9);
       }
       if (sp.done) {
         sp.show += dt;
@@ -592,7 +603,23 @@ export class PlinkoExtras {
 
   renderSlot(ctx: CanvasRenderingContext2D, t: number) {
     if (!this.slotOn()) return;
-    const [cx, cy] = this.slotPos();
+    const [ax, ay] = this.anchor();
+    ctx.save();
+    ctx.translate(ax, ay); ctx.scale(SLOT_SCALE, SLOT_SCALE); ctx.translate(-ax, -ay);
+    this.renderSlotBody(ctx, t);
+    ctx.restore();
+    // fliegende Münzen (Welt-Koordinaten)
+    const { cx, cy } = this.slotBox();
+    for (const c of this.coinFly) {
+      const e = c.t * c.t;
+      const x = c.x + (cx - c.x) * e, y = c.y + (cy - c.y) * e - Math.sin(c.t * Math.PI) * 30;
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
+    }
+  }
+
+  private renderSlotBody(ctx: CanvasRenderingContext2D, t: number) {
+    const [cx, cy] = this.basePos();
     const sp = this.spin;
     const x0 = Math.round(cx - SLOT_W / 2), y0 = Math.round(cy - SLOT_H / 2);
     const s = this.g.s;
@@ -655,26 +682,19 @@ export class PlinkoExtras {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
-      ctx.fillText(s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9));
+      slotText(ctx, s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9), art ? 40 : SLOT_W - 8, 5);
     }
     ctx.fillStyle = '#ff9ad8';
-    ctx.font = '6px Silkscreen, monospace';
+    ctx.font = '5px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.slotBox().h - 5);
+    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6);
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
     const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
-    ctx.fillStyle = keys ? '#e0b060' : '#8a86a0';
-    ctx.fillText(keys === 1 ? '1 Schlüssel' : `${keys} Schlüssel`, cx, y0 + SLOT_H + 6);
-    if (tool > 0) { ctx.fillStyle = '#7dff9a'; ctx.fillText(`Werkzeug ${Math.ceil(tool)} s`, cx, y0 + SLOT_H + 13); }
-    else { ctx.fillStyle = '#6a6680'; ctx.fillText('77 Schlüssel · Klee Werkzeug', cx, y0 + SLOT_H + 13); }
-    // fliegende Münzen
-    for (const c of this.coinFly) {
-      const e = c.t * c.t;
-      const x = c.x + (cx - c.x) * e, y = c.y + (cy - c.y) * e - Math.sin(c.t * Math.PI) * 30;
-      ctx.fillStyle = '#ffe066';
-      ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
-    }
+    ctx.fillStyle = keys ? '#e0b060' : '#c8c0e0';
+    slotText(ctx, keys === 1 ? '1 Schlüssel' : `${keys} Schlüssel`, cx, y0 + SLOT_H + 6, SLOT_W + 8, 5);
+    if (tool > 0) { ctx.fillStyle = '#7dff9a'; slotText(ctx, `Werkzeug ${Math.ceil(tool)} s`, cx, y0 + SLOT_H + 12, SLOT_W + 8, 5); }
+    else { ctx.fillStyle = '#b4aad0'; slotText(ctx, 'Zwei 7 = Schlüssel · Klee = Werkzeug', cx, y0 + SLOT_H + 12, SLOT_W + 8, 4.5); }
   }
 
   /**
@@ -682,7 +702,7 @@ export class PlinkoExtras {
    * lila Gehäuse, 3×3-Fenster mit Gewinnlinien-Markern links/rechts, Hebel rechts, Preis-Feld unten.
    */
   private renderBig(ctx: CanvasRenderingContext2D, t: number) {
-    const { cx, cy } = this.slotBox();
+    const { cx, cy } = this.baseBox();
     const sp = this.spin, s = this.g.s;
     const x0 = Math.round(cx - SLOT_W / 2), y0 = Math.round(cy - BIG_H / 2);
     const W = SLOT_W - 6, win = !!(sp?.done && sp.tier > 0);
@@ -773,9 +793,9 @@ export class PlinkoExtras {
     const txt = freeOn ? `${this.freeLeft + (sp?.free && !sp.done ? 1 : 0)} FREI · ×${freeSpinMult(this.build)}`
       : s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`;
     ctx.fillStyle = freeOn ? '#ffe066' : s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
-    ctx.fillText(txt, cx + 1, py + 5);
+    slotText(ctx, txt, cx + 1, py + 5, W - 10, 5);
     ctx.fillStyle = '#c9b0f0';
-    ctx.fillText(`${n} ${n === 1 ? 'LINIE' : 'LINIEN'}`, cx + 1, wy + 3 * CELL + 7);
+    slotText(ctx, `${n} ${n === 1 ? 'LINIE' : 'LINIEN'}`, cx + 1, wy + 3 * CELL + 7, W - 10, 4.5);
   }
 
   /** Runde 9: vierte Walze als Anbau rechts neben dem Hebel (Sprite slot_reel4, sonst gezeichnet). */
@@ -854,6 +874,14 @@ export class PlinkoExtras {
     this.spec.lights(out);
     return out;
   }
+}
+
+/** Text im Automaten: lesbar mit Umriss, schrumpft, wenn er nicht ins Feld passt (Schrift in Automaten-Pixeln). */
+function slotText(ctx: CanvasRenderingContext2D, txt: string, x: number, y: number, maxW: number, px: number) {
+  ctx.font = `${px}px Silkscreen, monospace`;
+  const w = ctx.measureText(txt).width;
+  if (w > maxW) ctx.font = `${Math.max(3, px * maxW / w).toFixed(2)}px Silkscreen, monospace`;
+  outlined(ctx, txt, x, y, 0.9);
 }
 
 const SYMS_ORDER: Sym[] = ['seven', 'ore', 'clover', 'ball', 'star', 'shard', 'ore', 'ball'];
