@@ -10,7 +10,10 @@ import type { Game } from '../world/game';
 
 /** Intro zeigen? Nur bei einem ganz neuen Spielstand (alte Stände und der Bot nie). */
 export function wantsIntro(s: GameState, isNew: boolean): boolean {
-  if (!isNew) return false;
+  // Auch ein gespeicherter, aber noch unberührter Stand (Seite mitten im Intro neu geladen) bekommt das Intro wieder,
+  // sonst startet man ohne Krümel und ohne Intro.
+  const untouched = (s.totals.playSec || 0) < 1;
+  if (!isNew && !untouched) return false;
   if (new URLSearchParams(location.search).get('intro') === '0') return false;
   return !s.tips?.intro && !(s.upgrades.more > 0) && (s.totals.playSec || 0) < 1;
 }

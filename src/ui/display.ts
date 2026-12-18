@@ -61,9 +61,14 @@ export const setCinema = (v: number) => write(CINEMA_KEY, v);
  * UI-Faktor in halben Schritten (Pixel-Schrift bleibt so gleichmäßig):
  * 1 bis etwa 1600x900, 1.5 bei 1920x1080, 2 bei 2560x1440, 3 bei 4K.
  */
+/** Breite in UI-Pixeln, die Leiste + Knopfreihe + HUD zusammen brauchen. */
+const UI_FIT_W = 1100;
 export function uiScaleFor(w: number, h: number, size: UiSize): number {
   if (w <= 820) return 1;
-  const base = Math.max(1, Math.round(Math.min(w / 1280, h / 720) * 2) / 2);
+  // Automatisch höchstens so groß, dass Upgrade-Leiste, Knopfreihe und HUD nebeneinander passen
+  // (bei 1600×900 überdeckte sonst der Leisten-Knopf das Erz-Symbol im HUD)
+  const fit = Math.floor((w / UI_FIT_W) * 4) / 4;
+  const base = Math.max(1, Math.min(fit, Math.round(Math.min(w / 1280, h / 720) * 2) / 2));
   // Nicht größer als der Bildschirm sinnvoll zulässt (sonst passt die Upgrade-Leiste nicht mehr hin)
   const most = Math.max(1, Math.min(w / 700, h / 420));
   return Math.min(most, Math.max(0.75, base + size * 0.5));
