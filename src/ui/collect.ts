@@ -2,7 +2,7 @@
 // Hinweis "Fusion bereit" am Pack-Knopf und die Erfolgs-Vitrine (Pokale je Kategorie, Medaillen-Wand).
 import './collect.css';
 import { hasAnim, spriteCanvas } from '../assets';
-import { ACH_CATS, ACHIEVEMENTS, TIERS, type AchDef } from '../data/achievements';
+import { ACH_CATS, ACHIEVEMENTS, achProgress, TIERS, type AchCtx, type AchDef } from '../data/achievements';
 import { fusableCount } from '../data/fusion';
 import { isUnlocked } from '../data/unlocks';
 import {
@@ -214,7 +214,7 @@ function medalCanvas(tier: number, scale: number): HTMLCanvasElement {
 }
 
 /** Vitrine: Pokal je Kategorie (Farbe = beste erreichte Stufe), Medaillen-Wand aller Erfolge nach Datum, Glanzstücke. */
-export function renderVitrine(body: HTMLElement, s: GameState) {
+export function renderVitrine(body: HTMLElement, s: GameState, c?: AchCtx) {
   const got = ACHIEVEMENTS.filter(a => s.ach[a.id]);
   const byCat = ACH_CATS.filter(c => c.id !== 'geheim' || got.some(a => a.cat === 'geheim'));
   const shelves: string[][] = [];
@@ -223,9 +223,9 @@ export function renderVitrine(body: HTMLElement, s: GameState) {
     const mine = list.filter(a => s.ach[a.id]);
     const best = mine.reduce((b, a) => Math.max(b, a.tier), -1);
     const t = best >= 0 ? TIERS[best] : null;
-    return { cat, best, html: `<div class="trophy t${best} ${best < 0 ? 'none' : ''}" style="--c:${t?.color ?? '#5a4a70'}" data-tier="${best}"
-      title="${esc(cat.name)}: ${mine.length} von ${list.length} Erfolgen${t ? ` · bester: ${t.name}` : ''}"><span class="cup"></span>
-      <b>${esc(cat.name)}</b><small>${mine.length}/${list.length}</small></div>` };
+    return { cat, best, html: `<button class="trophy t${best} ${best < 0 ? 'none' : ''}" style="--c:${t?.color ?? '#5a4a70'}" data-tier="${best}" data-cat="${cat.id}"
+      title="Ansehen: ${esc(cat.name)} (${mine.length} von ${list.length})"><span class="cup"></span>
+      <b>${esc(cat.name)}</b><small>${mine.length}/${list.length}</small></button>` };
   });
   for (let i = 0; i < cups.length; i += 6) shelves.push(cups.slice(i, i + 6).map(c => c.html));
   const recent = [...got].sort((a, b) => s.ach[b.id] - s.ach[a.id]);
@@ -234,9 +234,10 @@ export function renderVitrine(body: HTMLElement, s: GameState) {
   const pctAll = ACHIEVEMENTS.length ? got.length / ACHIEVEMENTS.length : 0;
   const tierCount = TIERS.map((t, i) => `<span style="color:${t.color}">${t.name}: <b>${got.filter(a => a.tier === i).length}</b></span>`).join('');
   body.innerHTML = `
-    <div class="vstats"><span class="vbig"></span><span>Erfolge: <b>${got.length} / ${ACHIEVEMENTS.length}</b> (${Math.round(pctAll * 100)} %)</span>${tierCount}</div>
+    <div class="vstats"><span class="vbig"></span><span class="vhint">Klick auf einen Pokal oder eine Medaille zum Ansehen</span><span>Erfolge: <b>${got.length} / ${ACHIEVEMENTS.length}</b> (${Math.round(pctAll * 100)} %)</span>${tierCount}</div>
     <div class="vitrine">
       ${shelves.map(row => `<div class="vshelf">${row.join('')}</div>`).join('')}
+      <div class="vdetail"></div>
       <div class="vmedals" title="Alle Medaillen, neueste zuerst">${recent.length ? '' : '<small style="color:var(--dim)">Noch keine Medaillen. Erfolge landen hier.</small>'}</div>
     </div>
     ${stars.length ? `<h3>Glanzstücke</h3><div class="vstars">${stars.map(a => starRow(a, s)).join('')}</div>` : ''}`;
@@ -253,11 +254,35 @@ export function renderVitrine(body: HTMLElement, s: GameState) {
   for (const a of recent) {
     const m = document.createElement('span');
     m.className = 'medal' + (fresh.has(a.id) ? ' fresh' : '');
+    m.dataset.cat = a.cat; m.dataset.id = a.id;
     m.title = `${a.name} (${TIERS[a.tier].name}) · ${a.desc} · ${new Date(s.ach[a.id]).toLocaleDateString('de-DE')}`;
     m.appendChild(medalCanvas(a.tier, 3));
     wall.appendChild(m);
   }
   body.querySelectorAll<HTMLElement>('.vstar .ic').forEach(el => el.appendChild(medalCanvas(Number(el.dataset.tier), 3)));
+  // Interaktiv (Wunsch der Person): Pokal oder Medaille anklicken zeigt die Erfolge der Kategorie mit Fortschritt
+  const detail = body.querySelector<HTMLElement>('.vdetail')!;
+  let open = '';
+  const show = (cat: string, focus?: string) => {
+    if (open === cat && !focus) { open = ''; detail.innerHTML = ''; cupEls.forEach(e => e.classList.remove('sel')); return; }
+    open = cat;
+    cupEls.forEach(e => e.classList.toggle('sel', e.dataset.cat === cat));
+    const info = ACH_CATS.find(x => x.id === cat);
+    const list = ACHIEVEMENTS.filter(a => a.cat === cat && (s.ach[a.id] || !a.secret));
+    const rows = list.map(a => {
+      const has = !!s.ach[a.id], t = TIERS[a.tier];
+      const p = has ? 1 : c ? achProgress(a, c) : 0;
+      return `<div class="vrow ${has ? 'got' : 'open'} ${a.id === focus ? 'focus' : ''}" style="--c:${t.color}"><span class="ic" data-tier="${a.tier}" data-got="${has ? 1 : 0}"></span>
+        <div><b>${esc(a.name)}</b> <small>${esc(t.name)}${has ? ' · ' + new Date(s.ach[a.id]).toLocaleDateString('de-DE') : ''}</small><small>${esc(a.desc)}</small>
+        ${has ? '' : `<span class="vbar"><i style="width:${Math.round(p * 100)}%"></i></span>`}</div></div>`;
+    }).join('');
+    detail.innerHTML = `<div class="vdhead"><b>${esc(info?.name ?? cat)}</b><small>${list.filter(a => s.ach[a.id]).length} / ${list.length} geschafft</small><button class="vclose" title="Schließen">✕</button></div><div class="vrows">${rows}</div>`;
+    detail.querySelectorAll<HTMLElement>('.vrow .ic').forEach(el => el.appendChild(el.dataset.got === '1' ? medalCanvas(Number(el.dataset.tier), 3) : pixelArt(MEDAL, null, 3)));
+    detail.querySelector('.vclose')!.addEventListener('click', () => show(cat));
+    (detail.querySelector('.vrow.focus') ?? detail).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  cupEls.forEach(el => el.addEventListener('click', () => show(el.dataset.cat!)));
+  wall.querySelectorAll<HTMLElement>('.medal').forEach(el => el.addEventListener('click', () => show(el.dataset.cat!, el.dataset.id)));
 }
 
 function starRow(a: AchDef, s: GameState): string {

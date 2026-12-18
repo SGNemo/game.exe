@@ -51,7 +51,7 @@ button:active:not(:disabled) { box-shadow: inset -2px -2px 0 rgba(255,255,255,.0
 button:focus-visible { outline: 2px solid var(--ore); outline-offset: -4px; }
 button.danger { border-color: #c0392b; color: #ffb3a8; }
 button.danger:hover:not(:disabled) { border-color: #ff5a46; background: #4a1620; }
-button:disabled { cursor: default; opacity: 0.5; }
+button:disabled { cursor: default; opacity: 0.45; filter: grayscale(1); }
 .ico canvas { display: block; image-rendering: pixelated; }
 /* Pixel-Kasten für Panels (auch für andere Threads) */
 .px-box { background: var(--panel); border: 2px solid var(--line); border-radius: 0; clip-path: var(--notch); box-shadow: var(--bevel); }
@@ -169,6 +169,10 @@ body.collapsed #side { transform: translateX(100%); }
 .up.can .ct { color: var(--ore); text-shadow: 2px 2px 0 #000; }
 .up:not(.can) .ct { color: #a89dbd; }
 .up:not(.can):not(.wip) { background: #170e28; }
+/* Nicht kaufbar = wirklich grau (Wunsch der Person); Schalter der Automatik bleiben farbig */
+.up:not(.can):not(.wip):not(.auto-sw) > :not(.mbar) { filter: grayscale(1) brightness(.8); }
+.up:not(.can):not(.wip):not(.auto-sw) { border-color: #3a3346; }
+.up.max:not(.auto-sw) > :not(.mbar) { filter: grayscale(.6); }
 .up.max .ct { color: var(--ok); }
 /* Erinnerung (Runde 4): Stufe aus früherem Lauf, kostet weniger */
 .up .ct.mem::before { content: '↺ '; color: #9fe3a0; }

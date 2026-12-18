@@ -122,6 +122,8 @@ export const HURDLE_TIPS: TipDef[] = [
     where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_glut', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'glut') },
   { id: 'h_tresor', kind: 'huerde', title: 'Tresor', text: 'Braucht einen Schlüssel. Den gibt der Glücksautomat.',
     where: 'Reiter Plinko, Glücksspiel', targets: ['tab:board', 'world:board'], when: s => seen(s, 'tresor') },
+  { id: 'h_ultra', kind: 'huerde', title: 'Dein erster Ultra-Punkt!', text: 'Selten und wertvoll! Gib sie im Ultra-Laden aus: starke Upgrades, die dauerhaft wirken.',
+    where: 'Knopf „Ultra“ oben', targets: ['#btn-ultra'], when: s => s.ultra > 0 || anyOf(s.ultraUps), ...task('Kauf ein Ultra-Upgrade', s => anyOf(s.ultraUps)) },
   { id: 'h_kern', kind: 'huerde', title: 'Kernbruch!', text: 'Du kannst neu starten: stärker und mit Kernsplittern. Karten und Funde bleiben.',
     where: 'Knopf „Kern“ oben', targets: ['#btn-kern'], when: s => (s.kern?.count || 0) > 0 || canKernbruch(s) },
   { id: 'h_auto', kind: 'huerde', title: 'Automatik', text: 'Automatiken kaufen und arbeiten für dich. Schalter 0/1 = an/aus.',
