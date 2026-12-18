@@ -156,3 +156,21 @@ describe('Holz geht nicht aus', () => {
     expect(EXP_START_WOOD).toBeGreaterThanOrEqual(2 * bridgeCost(7, 0).holz - 5);
   });
 });
+
+describe('Verlorene Bauten (Runde 23)', () => {
+  it('Leiter an der Wand mit Boden bleibt, frei hängende und Brücke ins Leere verschwinden', async () => {
+    const { lostBuilds } = await import('../src/world/build');
+    const { LADDER, BRIDGE } = await import('../src/world/field');
+    const f = new Field(20, 10, 0, 0, chances(false, 0, 0));
+    f.solid.fill(0 as never); f.special.fill('' as never); f.build.fill(0);
+    // Raum x 2..12, y 2..7 aushöhlen (Rest bleibt Block)
+    for (let y = 2; y <= 7; y++) for (let x = 2; x <= 12; x++) f.hp[f.at(x, y)] = 0;
+    for (let y = 5; y <= 7; y++) f.build[f.at(2, y)] = LADDER; // an der Wand, Boden darunter
+    for (let y = 3; y <= 5; y++) f.build[f.at(7, y)] = LADDER; // mitten im Raum, in der Luft
+    for (let x = 9; x <= 10; x++) f.build[f.at(x, 4)] = BRIDGE; // beide Enden Luft
+    const lost = new Set(lostBuilds(f));
+    expect([5, 6, 7].some(y => lost.has(f.at(2, y)))).toBe(false);
+    expect([3, 4, 5].every(y => lost.has(f.at(7, y)))).toBe(true);
+    expect(lost.has(f.at(9, 4)) && lost.has(f.at(10, 4))).toBe(true);
+  });
+});
