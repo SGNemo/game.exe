@@ -159,7 +159,11 @@ export const EDGE_W = [0.9, 1.6, 2.7];
 /** Standard: alle vier Seiten mittel (Bits je Seite: links 0-1, rechts 2-3, oben 4-5, unten 6-7) */
 export const EW_MID = 0b01010101;
 
-export function bodyPixels(ore: string, dens: number, mask: number, v: number, N = 16, ew = EW_MID): Uint8ClampedArray | null {
+/**
+ * thread = nur die feine Verbindung (Runde 23, Wunsch der Person): der Block zeigt weiter sein Einzel-Erz-Bild,
+ * darüber laufen nur dünne Fäden vom Erz in der Mitte zur gemeinsamen Kante, ohne Knoten und ohne Brocken.
+ */
+export function bodyPixels(ore: string, dens: number, mask: number, v: number, N = 16, ew = EW_MID, thread = false): Uint8ClampedArray | null {
   const pal = ORE_PAL[ore];
   if (!pal) return null;
   const [HI, MD, LO, DK] = [hx(pal[0]), hx(pal[1]), hx(pal[2]), hx(pal[3])];
@@ -173,7 +177,7 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
   if (mask & M_T) legs.push([H, 3, H, -1, RW[2]]);
   if (mask & M_B) legs.push([H, N - 3, H, N + 1, RW[3]]);
   const wide = legs.reduce((m, l) => Math.max(m, l[4]), 0.9);
-  const rc = 1.2 + wide * 0.75 + dens * 0.35 + h2(v, 3) * 0.6;
+  const rc = thread ? 0 : 1.2 + wide * 0.75 + dens * 0.35 + h2(v, 3) * 0.6;
   const seg = (px: number, py: number, ax: number, ay: number, bx: number, by: number): [number, number] => {
     const vx = bx - ax, vy = by - ay, len2 = vx * vx + vy * vy || 1;
     const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
@@ -181,11 +185,15 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
   };
   // gebogene Wege: vom Knoten zum Punkt vor der Kante mit seitlicher Welle (Pfad aus kurzen Stücken)
   const paths = legs.map(([qx, qy], li) => {
-    const dx = qx - cx, dy = qy - cy, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+    const l0 = Math.hypot(qx - cx, qy - cy) || 1;
+    // Faden beginnt erst am Rand des Einzel-Erzes (etwas versetzt je Bein), nicht in der Mitte
+    const st = thread ? 3.5 + h2(v, li + 40) * 1.5 : 0;
+    const sx = cx + (qx - cx) / l0 * st, sy = cy + (qy - cy) / l0 * st;
+    const dx = qx - sx, dy = qy - sy, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
     // Runde 22 (Kupfer wirkte wie Rohre): stärker gewunden, mit zweiter Welle, damit keine geraden Stäbe entstehen
-    const amp = (h2(v, li * 7 + qx + qy) - 0.5) * 6, amp2 = (h2(v, li * 11 + 5) - 0.5) * 2.4;
+    const amp = (h2(v, li * 7 + qx + qy) - 0.5) * (thread ? 3 : 6), amp2 = (h2(v, li * 11 + 5) - 0.5) * 2.4;
     const pts: [number, number, number][] = [];
-    for (let k = 0; k <= 10; k++) { const t = k / 10, o = Math.sin(t * Math.PI) * amp + Math.sin(t * Math.PI * 2) * amp2; pts.push([cx + dx * t + nx * o, cy + dy * t + ny * o, t]); }
+    for (let k = 0; k <= 10; k++) { const t = k / 10, o = Math.sin(t * Math.PI) * amp + Math.sin(t * Math.PI * 2) * amp2; pts.push([sx + dx * t + nx * o, sy + dy * t + ny * o, t]); }
     return pts;
   });
   // ausgefranster Rand: Rauschen je Pixel, an der Zell-Kante null (dort muss es nahtlos bleiben)
@@ -195,14 +203,16 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
   };
   const inside = (x: number, y: number): boolean => {
     const px = x + 0.5, py = y + 0.5, rg = rag(x, y);
-    if (Math.hypot(px - cx, py - cy) <= rc + rg) return true;
+    if (!thread && Math.hypot(px - cx, py - cy) <= rc + rg) return true;
     for (let li = 0; li < legs.length; li++) {
       const [qx, qy, ex, ey, RE] = legs[li], pts = paths[li];
       for (let k = 1; k < pts.length; k++) {
         const [d1, u] = seg(px, py, pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
         const t = pts[k - 1][2] + (pts[k][2] - pts[k - 1][2]) * u;
         // Breite schwillt an und wird schmaler (wie eine echte Ader), nicht gleichmäßig wie ein Rohr
-        const r = rc * (1 - t) * 0.75 + RE * (0.25 + 0.75 * t) + (0.5 * RE * Math.sin(t * 9 + v + li * 2) + rg) * (1 - t);
+        const r = thread
+          ? RE * (0.35 + 0.65 * t) + (0.3 * RE * Math.sin(t * 7 + v + li * 2) + rg * 0.5) * (1 - t)
+          : rc * (1 - t) * 0.75 + RE * (0.25 + 0.75 * t) + (0.5 * RE * Math.sin(t * 9 + v + li * 2) + rg) * (1 - t);
         if (d1 <= r) return true;
       }
       if (seg(px, py, qx, qy, ex, ey)[0] <= RE) return true;
@@ -239,7 +249,7 @@ export function bodyPixels(ore: string, dens: number, mask: number, v: number, N
   const crystal = pal[4] === 'prism' || pal[4] === 'gem' || pal[4] === 'void' || pal[4] === 'spark' || pal[4] === 'sun';
   const spots: [number, number][] = [[cx, cy]];
   for (const pts of paths) for (const k of [4, 8]) spots.push([pts[k][0], pts[k][1]]);
-  const nug = dens * 2 + Math.round(wide) + (legs.length >> 1);
+  const nug = thread ? 0 : dens * 2 + Math.round(wide) + (legs.length >> 1);
   for (let k = 0; k < nug; k++) {
     const [sx0, sy0] = spots[Math.floor(h2(v * 11 + k, 5) * spots.length)];
     const ox = Math.round(sx0 - 1 + (h2(v + k * 3, 9) - 0.5) * 4), oy = Math.round(sy0 - 1 + (h2(v + k * 5, 17) - 0.5) * 4);
