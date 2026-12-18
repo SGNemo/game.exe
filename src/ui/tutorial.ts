@@ -16,6 +16,8 @@ function setTipsOn(on: boolean) { try { localStorage.setItem(KEY, on ? '1' : '0'
 const AUTO_HIDE = 30;
 /** Pause nach einer Freischalt-Meldung, damit nicht alles gleichzeitig aufpoppt. */
 const GAP = 1.5;
+/** Sekunden, bis „Dein Ziel“ (letzter Start-Schritt) von selbst geht. */
+const ZIEL_HIDE = 15;
 
 type Rect = { l: number; t: number; r: number; b: number };
 
@@ -78,6 +80,9 @@ export class TutorialGuide {
       this.shownT += dt;
       const t = this.cur;
       if (!this.replay && t.done?.(s)) { this.close(); return; }
+      // Erster Eindruck: der letzte Start-Schritt („Dein Ziel“) hat keine Aufgabe und verschwindet von selbst,
+      // statt ewig über dem HUD zu stehen, wenn niemand „OK“ drückt.
+      if (!this.replay && t.id === 'start_ziel' && this.shownT > ZIEL_HIDE) { this.close(); return; }
       if (!this.replay && t.kind !== 'start' && this.shownT > (t.task && !this.box.querySelector('.ttask.done') ? AUTO_HIDE * 1.5 : AUTO_HIDE)) { this.close(); return; }
       this.place();
       return;

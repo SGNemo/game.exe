@@ -366,6 +366,8 @@ export class UpgradePanel {
     if (this.tab === 'bldg' && !this.live.has('bldg') && this.catList.length) this.live.add('bldg');
     let cur = this.sel[this.tab] ?? '';
     if (cur && !this.catList.includes(cur)) cur = this.sel[this.tab] = '';
+    // ohne Chip-Reihe (2–3 Kategorien) gibt es nichts zum Abwählen: immer alle zeigen
+    if (cur && this.tab !== 'bldg' && this.catList.length <= 3) cur = this.sel[this.tab] = '';
     const cats = cur ? [cur] : this.catList.filter(c => !c.startsWith('lock:'));
     void tab;
     const out: Plan[] = [];
@@ -413,7 +415,8 @@ export class UpgradePanel {
     this.root.innerHTML = '';
     this.rows = [];
     this.cats = [];
-    if (this.catList.length > 1 || this.tab === 'bldg') this.catBar();
+    // Erster Eindruck: bei 2–3 Kategorien reichen die Überschriften (Chip-Reihe wäre doppelt); dann alle zeigen
+    if (this.catList.length > 3 || this.tab === 'bldg') this.catBar();
     const cur = this.sel[this.tab] ?? '';
     if (cur.startsWith('lock:')) this.lockInfo(cur.slice(5));
     for (const c of plan) {

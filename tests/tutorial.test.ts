@@ -11,7 +11,9 @@ describe('Start-Tutorial und Erklär-Tipps', () => {
     s.upgrades.more = 1;
     expect(nextTip(s)?.id).toBe('start_feld');
     s.totals.clicks = 1;
+    expect(nextTip(s)).toBeNull(); // noch keine Kugeln da: Kugel-Schritt wartet
     s.totals.balls = 5; // Kugeln aus der Kugel-Quelle zählen nicht: erst selbst einwerfen
+    s.store.n = 3;
     expect(nextTip(s)?.id).toBe('start_drop');
     s.totals.drops = 1;
     expect(nextTip(s)?.id).toBe('start_ziel');
