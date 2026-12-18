@@ -260,18 +260,15 @@ export class Ambience {
     }
   }
 
-  /** Lichterkette über dem Schacht-Eingang: zwei Pfosten, durchhängende Schnur, warme Birnchen. */
-  private renderStringLights(ctx: CanvasRenderingContext2D, t: number) {
-    const f = this.g.field;
-    const a = f.shaftX0 - 10, b = f.shaftX1 + 10, top = GROUND_Y - 26;
-    // Pfosten
+  private slCanvas: HTMLCanvasElement | null = null;
+  private slKey = '';
+  private paintStringBase(ctx: CanvasRenderingContext2D, a: number, b: number, top: number) {
     for (const x of [a, b]) {
       ctx.fillStyle = '#3a2630'; ctx.fillRect(x - 1, top, 2, 26);
       ctx.fillStyle = '#5a3c40'; ctx.fillRect(x - 1, top, 1, 26);
       ctx.fillStyle = '#2a1a24'; ctx.fillRect(x - 2, top - 1, 4, 2);
     }
-    const n = 9, sag = 7;
-    const night = 1 - this.day * 0.7;
+    const sag = 7;
     ctx.fillStyle = 'rgba(40,26,40,0.9)';
     let px = a, py = top + 1;
     for (let i = 1; i <= 24; i++) {
@@ -280,6 +277,25 @@ export class Ambience {
       for (let s = 0; s < steps; s++) ctx.fillRect(Math.round(px + (x - px) * s / steps), Math.round(py + (y - py) * s / steps), 1, 1);
       px = x; py = y;
     }
+  }
+  /** Lichterkette über dem Schacht-Eingang: zwei Pfosten, durchhängende Schnur, warme Birnchen. */
+  private renderStringLights(ctx: CanvasRenderingContext2D, t: number) {
+    const f = this.g.field;
+    const a = f.shaftX0 - 10, b = f.shaftX1 + 10, top = GROUND_Y - 26;
+    // Pfosten und Schnur stehen still: einmal in eine kleine Leinwand malen
+    const key = `${a}|${b}`;
+    if (this.slKey !== key && typeof document !== 'undefined') {
+      const cv = document.createElement('canvas');
+      cv.width = b - a + 6; cv.height = 30;
+      const c2 = cv.getContext('2d')!;
+      c2.translate(2 - a, 2 - top);
+      this.paintStringBase(c2, a, b, top);
+      this.slCanvas = cv; this.slKey = key;
+    }
+    if (this.slCanvas && this.slKey === key) ctx.drawImage(this.slCanvas, a - 2, top - 2);
+    else this.paintStringBase(ctx, a, b, top);
+    const n = 9, sag = 7;
+    const night = 1 - this.day * 0.7;
     const cols = ['255,200,110', '255,150,90', '255,224,150', '255,170,200', '190,230,150'];
     for (let i = 1; i < n; i++) {
       const u = i / n, x = Math.round(a + (b - a) * u), y = Math.round(top + 2 + Math.sin(u * Math.PI) * sag);
@@ -343,8 +359,20 @@ export class Ambience {
       ctx.fillStyle = '#8a5e3e'; ctx.fillRect(x, y, w, 1);
       ctx.fillStyle = '#4a2e22'; ctx.fillRect(x, y + 7, w, 1);
     }
+    const tx = x + Math.round((w - (s.length * 4 - 1)) / 2);
+    // Ziffern einmal je Text als kleines Bild (statt bis zu 40 Pixel je Schild und Bild)
+    let im = this.signText.get(s);
+    if (im === undefined && typeof document !== 'undefined') {
+      const cv = document.createElement('canvas');
+      cv.width = s.length * 4; cv.height = 8;
+      this.paintSignText(cv.getContext('2d')!, s, 0, 0);
+      this.signText.set(s, im = cv);
+    }
+    if (im) ctx.drawImage(im, tx, y); else this.paintSignText(ctx, s, tx, y);
+  }
+  private signText = new Map<string, HTMLCanvasElement>();
+  private paintSignText(ctx: CanvasRenderingContext2D, s: string, cx: number, y: number) {
     ctx.fillStyle = '#f3dcb0';
-    let cx = x + Math.round((w - (s.length * 4 - 1)) / 2);
     for (const ch of s) {
       if (ch === 'm') { ctx.fillRect(cx, y + 3, 3, 1); ctx.fillRect(cx, y + 4, 1, 2); ctx.fillRect(cx + 1, y + 4, 1, 1); ctx.fillRect(cx + 2, y + 4, 1, 2); }
       else {

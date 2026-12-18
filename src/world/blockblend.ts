@@ -289,9 +289,27 @@ export class ShadeLayer {
     }
     this.dv = soften(dv, cols, rows); this.lv = soften(lv, cols, rows);
   }
+  /** Leistung: fertige Schattierung je Block als kleines Bild (bis zu 32 Rechtecke → 1 Bild-Aufruf), neu bei neuem Schlüssel. */
+  private cells = new Map<number, HTMLCanvasElement | null>();
+  private cellsKey = '';
   /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). */
   cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number) {
     if (i >= this.dv.length) return;
+    if (typeof document === 'undefined') { this.paintCell(ctx, i, L, T); return; }
+    if (this.cellsKey !== this.key) { this.cells.clear(); this.cellsKey = this.key; }
+    let cv = this.cells.get(i);
+    if (cv === undefined) {
+      const c = document.createElement('canvas');
+      c.width = B; c.height = B;
+      const x = c.getContext('2d')!;
+      cv = this.paintCell(x, i, 0, 0) ? c : null;
+      this.cells.set(i, cv);
+    }
+    if (cv) ctx.drawImage(cv, L, T);
+  }
+  /** Malt die Schattierung; true, wenn etwas gemalt wurde. */
+  private paintCell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number): boolean {
+    let any = false;
     const cols = this.cols, rows = this.rows, x = i % cols, y = (i - x) / cols, S = SHADE_SUB, q = B / S;
     for (const light of [false, true]) {
       const v = light ? this.lv : this.dv;
@@ -303,8 +321,10 @@ export class ShadeLayer {
         const col = light ? `rgba(255,236,210,${qa})` : `rgba(8,3,20,${qa})`;
         if (col !== last) { ctx.fillStyle = col; last = col; }
         ctx.fillRect(L + sx * q, T + sy * q, q, q);
+        any = true;
       }
     }
+    return any;
   }
-  reset() { this.key = ''; }
+  reset() { this.key = ''; this.cells.clear(); }
 }
