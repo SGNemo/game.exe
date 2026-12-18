@@ -3873,7 +3873,7 @@ export class Game {
             else { ctx.fillStyle = '#c8fbff'; ctx.fillRect(sx, sy, 1, 1); }
           }
         }
-        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1 && !this.oreBodies.glint(ctx, f, i, t)) {
+        if (d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
           const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
           if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
         }
@@ -3930,7 +3930,7 @@ export class Game {
       else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
       else if (!sp && f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
         // Runde 12: Erz sitzt im Gestein drumherum (Sheet ore_rock, `<erz>@<gestein>`); Fuge wie im Fels
-        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, 'host', hh))) {
+        if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, bx, by, 'ore', hh))) {
           const ra = sheets.ore_rock!.animations[oreA];
           drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
           if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
@@ -3997,7 +3997,7 @@ export class Game {
         }
       }
       // Runde 11: Glanz-Streifen wandert ab und zu schräg über Erz (reiche Adern öfter)
-      if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1 && !this.oreBodies.glint(ctx, f, i, t)) {
+      if (!sp && d >= 1 && (SPARKLY_ORE.has(f.ore(i)) || f.vein[i]) && this.zoom >= 1) {
         const gp = (t * (d === 2 ? 0.07 : 0.035) + ((hh >>> 11) % 1000) / 1000) % 1;
         if (gp < 0.06) this.glint(ctx, x - BLOCK / 2, y - BLOCK / 2, gp / 0.06);
       }
@@ -4247,7 +4247,7 @@ export class Game {
     } else if (f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
       kind = 1;
       // Runde 19: gleiche Erz-Nachbarn = ein gemeinsamer Brocken (Gestein + Brocken-Bild), sonst das Einzel-Bild
-      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, 'host', hh))) {
+      if (!this.oreBodies.draw(ctx, f, i, x, y, hh, oreA, seamO, seams, () => this.paintRockVariety(ctx, i, x, y, 'ore', hh))) {
         const ra = sheets.ore_rock!.animations[oreA];
         drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
