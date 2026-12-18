@@ -49,13 +49,13 @@ export function chasmCenter(cx: (row: number) => number, rows: number, B: number
 export function paintChasm(cx: (row: number) => number, rows: number, B: number, seed: number,
   open?: (cell: number, row: number) => boolean): PixelArt {
   let lo = Infinity, hi = -Infinity;
-  for (let y = 0; y < rows; y++) { lo = Math.min(lo, cx(y)); hi = Math.max(hi, cx(y) + 1); }
+  for (let y = 0; y < rows; y++) { lo = Math.min(lo, cx(y) - 1); hi = Math.max(hi, cx(y) + 2); }
   const w = (hi - lo + 1) * B, h = rows * B, data = new Uint8ClampedArray(w * h * 4);
   for (let py = 0; py < h; py++) {
     const row = Math.floor(py / B), c0 = cx(row);
     const mid = chasmCenter(cx, rows, B, py + 0.5, seed) - lo * B;
     // Breite atmet: mal enger, mal weiter
-    const half = B * (0.72 + 0.32 * vnoise(py / 23, 1.5, seed + 71));
+    const half = B * (0.52 + 0.26 * vnoise(py / 23, 1.5, seed + 71));
     // ausgefranste Kante: je Seite eigenes Rauschen, 1 … 5 px Felsrand
     const lipL = 1.5 + 3.5 * vnoise(py / 7, 0.5, seed + 11) + (h01(py, 1, seed) < 0.2 ? 1 : 0);
     const lipR = 1.5 + 3.5 * vnoise(py / 7, 3.5, seed + 23) + (h01(py, 2, seed) < 0.2 ? 1 : 0);
@@ -64,10 +64,30 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
     let L = mid - half + lipL - 1, R = mid + half - lipR + 1;
     L = Math.max(L, c0px + 0.5 + lipL * 0.7); R = Math.min(R, c0px + 2 * B - 0.5 - lipR * 0.7);
     if (R - L < 6) { const m = Math.max(c0px + 4.5, Math.min(c0px + 2 * B - 4.5, (L + R) / 2)); L = m - 3; R = m + 3; }
+    // 18.12. (Wunsch der Person: Abhang weniger abgehackt): an jedem Reihen-Sprung füllt ein schräger Felskeil die
+    // Innenecke in der Nachbarzelle, so wird aus der Zell-Treppe ein Hang
+    const fy = py - row * B + 0.5;
+    const up = row > 0 ? cx(row - 1) : c0, dn = row < rows - 1 ? cx(row + 1) : c0;
     for (let px = 0; px < w; px++) {
       const cell = Math.floor(px / B) + lo;
-      if (cell !== c0 && cell !== c0 + 1) continue;
       const o = (py * w + px) * 4, x = px + 0.5;
+      if (cell === c0 - 1 || cell === c0 + 2) {
+        if (open && open(cell, row)) continue;
+        const left = cell === c0 - 1;
+        const u = left ? c0 * B - (x + lo * B) : (x + lo * B) - (c0 + 2) * B;
+        let v = Infinity;
+        if (left ? up < c0 : up > c0) v = fy;
+        if (left ? dn < c0 : dn > c0) v = Math.min(v, B - fy);
+        const a = 7 + 4 * vnoise(py / 5, left ? 9.5 : 12.5, seed + 131);
+        const gap = a - (u + v);
+        if (!(gap > 0)) continue;
+        const n = (h01(px >> 1, py >> 1, seed + 5) - 0.5) * 12;
+        let c = LEDGE.map(q => (q + n) * 0.85);
+        if (gap < 1.3 && h01(px >> 1, py >> 2, seed + 3) < 0.6) c = LIP.map((q, j) => q * 0.45 + c[j] * 0.55);
+        data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+        continue;
+      }
+      if (cell !== c0 && cell !== c0 + 1) continue;
       const d = Math.min(x - L, R - x);
       let col: number[];
       if (d < 0) {
