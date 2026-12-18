@@ -24,7 +24,7 @@ import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
 import { OreBodies } from './orebody';
 import { Relics } from './relicdraw';
-import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, oreAt, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, ORE_VALUE, oreAt, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
@@ -72,6 +72,7 @@ import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
+import { blockLabel } from '../data/blockinfo';
 import { DigPlans, type DigPlan } from './digplans';
 import { Builder } from './build';
 import { EXP_START_WOOD } from '../data/build';
@@ -744,6 +745,18 @@ export class Game {
     if (!on) { this.cinema.stop(); this.idleT = 0; }
   }
   private camGoal: { x: number; y: number; z: number } | null = null;
+  /**
+   * Erster Eindruck (Wunsch der Person): wichtige erste Momente (erster Ultra-Punkt, neue Block-Art) laufen kurz in
+   * Zeitlupe. `timeScale` setzt nur das Tutorial (ui/tutorial.ts), main.ts rechnet damit. Bot/Headless: immer 1.
+   */
+  timeScale = 1;
+  /** Wo der letzte wichtige erste Moment passiert ist (Welt-Koordinaten), für die Kamera. */
+  momentAt: { x: number; y: number; t: number } | null = null;
+  /** Kamera fährt nah an eine Stelle der Welt (z = Zoom relativ zur ganzen Szene). */
+  zoomTo(x: number, y: number, z = 4) {
+    this.camGoal = { x, y, z: clamp(z, 1, 8) };
+    this.idleT = -6;
+  }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
   focus(which: 'village' | 'field' | 'board') {
     const f = this.field;
@@ -2357,6 +2370,7 @@ export class Game {
     for (let n = 0; n < 3; n++) this.ring(x, y, ['#ffffff', '#b6f0ff', '#ffd6f0'][n], 30 + n * 20);
     sfx('ultra');
     const first = this.s.ultra === 1 && !Object.values(this.s.ultraUps || {}).some(v => v > 0);
+    if (first) this.momentAt = { x, y, t: this.time };
     this.banner = first
       ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff' }
       : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
@@ -2805,6 +2819,11 @@ export class Game {
     const f = this.field;
     if (f.appear < 1 || this.clearT >= 0) return false;
     const i = f.indexAt(x, y);
+    // Erster Eindruck (Wunsch der Person): kurz sagen, was das für ein Block ist (nicht im Nebel)
+    if (f.isAlive(i) && !this.fog.hidden(i)) {
+      const a = f.anchor(i), ore = f.ore(i), [bx, by] = f.center(a);
+      this.float(bx, by - 22, blockLabel(ore, f.special[a] || '', ORE_VALUE[ore] || 1), '#ffffff', 6);
+    }
     if (this.blocks.hint(i) || this.expedition.plus.hint(i)) { this.userActed(); return true; }
     const msg = this.build.toggleMark(i);
     if (msg) this.float(x, y - 10, msg, '#ff9ad0', 6);
