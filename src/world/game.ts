@@ -35,7 +35,7 @@ import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
 import { openBuildingInfo, openVillagerCard } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
-import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, SKY } from './layout';
+import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, RAIL_PERIOD, RAIL_SPAN, SKY } from './layout';
 import { FC } from './fc';
 import { coinSplit } from '../coins';
 import { coinCanvas } from '../ui/coinart';
@@ -2449,7 +2449,7 @@ export class Game {
     const st = this.s.store;
     if (ore) { this.oreRing[this.oreRingI] = ore; this.oreRingI = (this.oreRingI + 1) % 32; }
     if (st.n >= this.st.storeCap) {
-      this.spawnBall(this.chuteX(), this.boardTop - 26, value, ore || this.ballOre());
+      this.spawnBall(this.chuteX(), this.boardTop + 5, value, ore || this.ballOre());
     } else {
       st.n++;
       st.value += value;
@@ -2491,7 +2491,18 @@ export class Game {
   readonly chute = new OreChute(this);
   /** Nur fürs Aussehen: die zuletzt abgebauten Erz-Arten (für den Kugel-Haufen im Trichter). */
   recentOres(): readonly string[] { return this.oreRing; }
-  private chuteX() { return (rnd() - 0.5) * 40; }
+  /**
+   * Einwurf-Schlitten (Wunsch der Person: die äußeren Nägel oben links/rechts wurden nie getroffen):
+   * fährt auf einer Schiene über dem Brett hin und her, Kugeln fallen dort ein. Nur `this.time`,
+   * gleich viele `rnd()` wie vorher. Weite `RAIL_SPAN` vom halben Brett, damit die teuren Randfächer nicht zu oft fallen.
+   */
+  railX(): number {
+    const half = (this.boardRight - this.boardLeft) / 2 - 14;
+    const ph = (this.time / RAIL_PERIOD) % 1;
+    const tri = ph < 0.5 ? ph * 4 - 1 : 3 - ph * 4; // -1 … 1 … -1
+    return tri * half * RAIL_SPAN;
+  }
+  private chuteX() { return this.railX() + (rnd() - 0.5) * 16; }
   /** Nur fürs Aussehen: die letzten abgebauten Erz-Arten, damit die Kugeln deren Farbe tragen. */
   private oreRing: string[] = [];
   private oreRingI = 0;
@@ -3002,7 +3013,7 @@ export class Game {
     this.springT = 0;
     const v = this.blockWorth() * p.springValue * (stalled ? 2 : 1);
     if (!(v > 0)) return;
-    this.spawnBall(this.chuteX(), this.boardTop - 26, v, this.field.ore(0), true);
+    this.spawnBall(this.chuteX(), this.boardTop + 5, v, this.field.ore(0), true);
   }
   /** Anteil der freiliegenden Blöcke, die für einen normalen Krümel zu hart sind. */
   hardShare(): number {
@@ -3216,7 +3227,7 @@ export class Game {
         this.dropQueue--;
         const bonus = this.dropBonusN > 0;
         if (bonus) this.dropBonusN--;
-        this.spawnBall(this.chuteX(), this.boardTop - 26, this.dropEach, this.ballOre(), true, bonus);
+        this.spawnBall(this.chuteX(), this.boardTop + 5, this.dropEach, this.ballOre(), true, bonus);
       }
     } else this.dropT = 0;
 
@@ -4999,6 +5010,7 @@ export class Game {
       const d = this.px.ballDraw(b, t);
       drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
+    this.art.renderRail(ctx, t);
     this.chute.renderPile(ctx);
     this.art.renderFunnel(ctx, t);
     this.renderDropper(ctx, this.boardTop - 30);
