@@ -1,10 +1,10 @@
 // Runde 19 (Wunsch der Person, nur Optik): gleiche Erz-Blöcke nebeneinander als EIN Brocken zeichnen.
 // Pixel kommen rein aus oreforms.ts (bodyPixels); hier: Nachbar-Maske, Zwischenspeicher der 16×16-Bilder,
-// Zeichnen. Runde 23 (Wunsch der Person): jeder Block bleibt ein normaler Einzel-Erz-Block, verbunden wird nur mit feinen Fäden.
+// Zeichnen. 18.12.: Einzel-Erz = Einzelbild, verbundene Erze = EIN durchgehendes Stück ohne Einzelbilder.
 import { drawSprite, sheets } from '../assets';
 import { BLOCK, type Field } from './field';
 import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
-import type { Seams } from './rockart';
+import { seamless, type Seams } from './rockart';
 
 /** so viele Varianten je Erz/Dichte/Maske (Wellen der Kante, Kristalle) */
 const VARIANTS = 6;
@@ -56,7 +56,7 @@ export class OreBodies {
     const key = `${ore}|${dens}|${mask}|${v}|${ew}`;
     let im = this.imgs.get(key);
     if (im !== undefined) return im;
-    const px = bodyPixels(ore, dens, mask, v * 17 + 5, BLOCK, ew, true);
+    const px = bodyPixels(ore, dens, mask, v * 17 + 5, BLOCK, ew);
     if (!px || typeof document === 'undefined') im = null;
     else {
       const cv = document.createElement('canvas');
@@ -72,18 +72,21 @@ export class OreBodies {
   }
 
   /**
-   * Erz-Block, der zu einer Form gehört: zuerst das normale Einzel-Erz-Bild (wie jeder einzelne Erz-Block),
-   * darüber nur feine Fäden zur gemeinsamen Kante (Runde 23, Wunsch der Person).
+   * Erz-Block, der zu einer Form gehört (18.12., Wunsch der Person: „kein connected Block einzeln“):
+   * nur Gestein ohne Erz-Einzelbild, darüber das Stück der durchgehenden Ader/des Brockens über die ganze Form.
    * Gibt false zurück, wenn der Block allein steht (dann zeichnet game.ts das Einzel-Bild wie bisher).
    */
   draw(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, oreA: string, seamO: string, seams: Seams, variety: () => void): boolean {
     const m = this.mask(f, i);
     if (!(m & (M_L | M_R | M_T | M_B))) return false;
     const im = this.img(f.vein[i], f.density[i], m, hh % VARIANTS, this.edgeW(f, i, m));
-    const ra = sheets.ore_rock?.animations[oreA];
-    if (!im || !ra) return false;
-    drawSprite(ctx, seamO, oreA, 0, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
-    if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
+    if (!im) return false;
+    const host = oreA.slice(oreA.indexOf('@') + 1);
+    const seamB = seamless('block');
+    const ba = sheets[seamB]?.animations[host] ?? sheets.block?.animations[host];
+    if (!ba) return false;
+    drawSprite(ctx, seamB, host, 0, x, y, { flip: (hh & 64) > 0, frame: hh % ba.frames.length });
+    if (seamO !== 'ore_rock') seams.note(i, host);
     variety();
     ctx.drawImage(im.cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
     return true;
