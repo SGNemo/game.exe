@@ -67,6 +67,7 @@ import { claimMonuments, MON_TIERS } from '../data/denkmal';
 import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
+import { newBreaker, stepBreaker, breakerMult, BREAKER_MULT, BREAKER_SEC, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
@@ -424,6 +425,8 @@ export class Game {
   springT = 0;
   /** Sekunden ohne neuen Tiefenrekord in diesem Lauf (für Kugel-Quelle und „Warum geht's nicht weiter?“) */
   stallT = 0;
+  /** Wand-Brecher (Runde 22), nicht gespeichert */
+  breaker: Breaker = newBreaker();
   private stallCheckT = 0;
   /** wie oft das Sicherheitsnetz die letzten Blöcke einstürzen ließ (für den Bot) */
   collapses = 0;
@@ -489,7 +492,7 @@ export class Game {
     this.dropQueue = 0;
     this.dropBonusN = 0;
     this.clearT = -1;
-    this.stallT = 0; this.stallDepth = -1; this.sinceBreak = 0;
+    this.stallT = 0; this.stallDepth = -1; this.sinceBreak = 0; this.breaker = newBreaker();
     // Erz-Rate des alten Laufs vergessen (sonst zahlen Ziele, Automat und Zinsen im neuen Lauf mit alter Rate)
     this.rateAcc.ore = 0; this.rateAcc.shards = 0; this.rateAcc.t = 0;
     this.px.resetRun();
@@ -1748,7 +1751,7 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost;
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost * breakerMult(this.breaker);
   }
   /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“).
    *  Je einzelnem Krümel, nicht je Bündel: ein Bündel schafft keine härteren Blöcke als seine Krümel einzeln. */
@@ -3031,6 +3034,12 @@ export class Game {
     else this.stallT += dt;
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
+    // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
+    if (stepBreaker(this.breaker, dt, this.stallT)) {
+      const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
+      if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
+      this.banner = { text: 'Wand-Brecher geladen!', sub: `Krümel ×${BREAKER_MULT} so stark für ${BREAKER_SEC / 60} Minuten.`, life: 4, color: '#ffb36a' };
+    }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
     // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
     if (this.stallT > 1800) {
