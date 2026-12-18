@@ -11,6 +11,7 @@ import { startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
 import { monKernMult } from './denkmal';
 import { upgradeLockReasonId } from './lockinfo';
+import { capOf, nextCapDepth, UPGRADE_BY_ID } from './upgrades';
 import { isUnlocked } from './unlocks';
 import { UNLOCK_NEED } from './preview';
 import { EXP_START_WOOD } from './build';
@@ -231,6 +232,16 @@ const needUp = (id: string) => (s: GameState) => upgradeLockReasonId(s, id);
 /** Ziel braucht eine Freischaltung (z. B. Packs). */
 const needUnlock = (id: string, name: string) => (s: GameState) =>
   isUnlocked(s, id) || s.kern?.count > 0 ? null : `${name} kommt ${UNLOCK_NEED[id]?.(s).text ?? 'bald'}`;
+/**
+ * Erster Eindruck: „Habe n Krümel“ erst, wenn die n-te Stufe von „Mehr Krümel“ normal kostet. Vorher (Tiefen-Grenze)
+ * kostete sie ×OVERCAP (▲) – Neulinge sahen das Ziel und einen riesigen Preis. So kommt erst ein späteres Ziel dran.
+ */
+const needKrumel = (n: number) => (s: GameState) => {
+  const u = UPGRADE_BY_ID.more;
+  if (capOf(s, u) >= n) return null;
+  const d = nextCapDepth(u, n - 1);
+  return d === null ? null : `mehr Krümel ab ${fmt(d)} m Tiefe`;
+};
 const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs } });
 
 /** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
@@ -241,7 +252,7 @@ export const GOALS: GoalDef[] = [
   { text: 'Habe 3 Krümel', prog: s => frac(lvl(s, 'more'), 3), reward: { oreSec: 20 } },
   { text: 'Lass 20 Kugeln durchs Nagelbrett rollen', prog: s => frac(s.totals.balls, 20), reward: { oreSec: 30 } },
   { text: 'Schaffe die erste Ebene', prog: s => frac(s.totals.layers, 1), reward: { oreSec: 45 } },
-  { text: 'Habe 6 Krümel', prog: s => frac(lvl(s, 'more'), 6), reward: { oreSec: 45 } },
+  { text: 'Habe 6 Krümel', prog: s => frac(lvl(s, 'more'), 6), reward: { oreSec: 45 }, lock: needKrumel(6) },
   // Runde 6: Spieler-Level schaltet den Laden Stück für Stück frei, das Dorf kommt später
   { text: 'Erreiche Spieler-Level 3', prog: s => frac(s.xp?.lvl ?? 1, 3), reward: { oreSec: 60 } },
   // Pack-Ziele erst ab 20 m (Pack-Freischaltung): vorher gab es hier ein Pack, das man nicht öffnen konnte,
