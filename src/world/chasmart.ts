@@ -59,35 +59,28 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
     // ausgefranste Kante: je Seite eigenes Rauschen, 1 … 5 px Felsrand
     const lipL = 1.5 + 3.5 * vnoise(py / 7, 0.5, seed + 11) + (h01(py, 1, seed) < 0.2 ? 1 : 0);
     const lipR = 1.5 + 3.5 * vnoise(py / 7, 3.5, seed + 23) + (h01(py, 2, seed) < 0.2 ? 1 : 0);
-    // im Rahmen der Schlucht-Zellen dieser Reihe bleiben (mindestens 6 px Abgrund)
-    const c0px = (c0 - lo) * B;
+    // 18.12. (Wunsch der Person: Abhänge connecten nahtlos): Außenkante läuft von Reihen-Mitte zu Reihen-Mitte schräg
+    // (Lo/Ro), der Abgrund bleibt darin, so springt das Band an Reihengrenzen nie mehr versetzt und reißt nicht ab
+    const c0px = (c0 - lo) * B, rr = py / B - 0.5, ra = Math.floor(rr), tt = rr - ra, ts = tt * tt * (3 - 2 * tt);
+    const ec = (r: number) => (cx(Math.max(0, Math.min(rows - 1, r))) - lo) * B;
+    const base = ec(ra) + (ec(ra + 1) - ec(ra)) * ts;
+    // leicht ausgefranst, nur wo der Hang schräg läuft (auf der Zellkante bleibt sie gerade)
+    const fray = Math.min(1, Math.abs(base - c0px) / 3) * 2.5;
+    let Lo = base + (vnoise(py / 4, 2.5, seed + 141) - 0.5) * fray, Ro = base + 2 * B + (vnoise(py / 4, 6.5, seed + 143) - 0.5) * fray;
+    // neben offener Höhle kein Keil (dort bleibt der ausgefranste Rand der Zelle)
+    if (open && open(c0 - 1, row)) Lo = Math.max(Lo, c0px);
+    if (open && open(c0 + 2, row)) Ro = Math.min(Ro, c0px + 2 * B);
     let L = mid - half + lipL - 1, R = mid + half - lipR + 1;
-    L = Math.max(L, c0px + 0.5 + lipL * 0.7); R = Math.min(R, c0px + 2 * B - 0.5 - lipR * 0.7);
-    if (R - L < 6) { const m = Math.max(c0px + 4.5, Math.min(c0px + 2 * B - 4.5, (L + R) / 2)); L = m - 3; R = m + 3; }
-    // 18.12. (Wunsch der Person: Abhang weniger abgehackt): an jedem Reihen-Sprung füllt ein schräger Felskeil die
-    // Innenecke in der Nachbarzelle, so wird aus der Zell-Treppe ein Hang
-    const fy = py - row * B + 0.5;
-    const up = row > 0 ? cx(row - 1) : c0, dn = row < rows - 1 ? cx(row + 1) : c0;
+    L = Math.max(L, Lo + 0.5 + lipL * 0.7); R = Math.min(R, Ro - 0.5 - lipR * 0.7);
+    if (R - L < 6) { const m = Math.max(Lo + 4.5, Math.min(Ro - 4.5, (L + R) / 2)); L = m - 3; R = m + 3; }
     for (let px = 0; px < w; px++) {
       const cell = Math.floor(px / B) + lo;
       const o = (py * w + px) * 4, x = px + 0.5;
-      if (cell === c0 - 1 || cell === c0 + 2) {
-        if (open && open(cell, row)) continue;
-        const left = cell === c0 - 1;
-        const u = left ? c0 * B - (x + lo * B) : (x + lo * B) - (c0 + 2) * B;
-        let v = Infinity;
-        if (left ? up < c0 : up > c0) v = fy;
-        if (left ? dn < c0 : dn > c0) v = Math.min(v, B - fy);
-        const a = 7 + 4 * vnoise(py / 5, left ? 9.5 : 12.5, seed + 131);
-        const gap = a - (u + v);
-        if (!(gap > 0)) continue;
-        const n = (h01(px >> 1, py >> 1, seed + 5) - 0.5) * 12;
-        let c = LEDGE.map(q => (q + n) * 0.85);
-        if (gap < 1.3 && h01(px >> 1, py >> 2, seed + 3) < 0.6) c = LIP.map((q, j) => q * 0.45 + c[j] * 0.55);
-        data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
-        continue;
-      }
-      if (cell !== c0 && cell !== c0 + 1) continue;
+      if (cell !== c0 && cell !== c0 + 1) {
+        // Hang-Keil in der Nachbarzelle (nur direkt daneben, nie über offener Höhle)
+        if (cell !== c0 - 1 && cell !== c0 + 2) continue;
+        if (x < Lo || x > Ro || (open && open(cell, row))) continue;
+      } else if (x < Lo - 0.5 || x > Ro + 0.5) continue;
       const d = Math.min(x - L, R - x);
       let col: number[];
       if (d < 0) {

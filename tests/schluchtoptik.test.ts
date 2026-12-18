@@ -8,19 +8,27 @@ describe('Schlucht-Optik (Runde 22)', () => {
   const a = paintChasm(cx, rows, B, 5);
   const px = (x: number, y: number) => (y * a.w + x) * 4;
 
-  it('malt in den Schlucht-Zellen alles deckend, daneben nur kleine Felskeile an Reihen-Sprüngen', () => {
+  it('malt die Schlucht-Zellen deckend, nur an Reihen-Sprüngen läuft der Hang schräg (höchstens eine halbe Zelle)', () => {
     for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
       const row = Math.floor(y / B), cell = Math.floor(x / B) + a.x0, c0 = cx(row);
       const al = a.data[px(x, y) + 3];
-      if (cell === c0 || cell === c0 + 1) { expect(al).toBe(255); continue; }
-      if (!al) continue;
-      // Keil nur direkt neben der Schlucht und nur, wo die Nachbarreihe versetzt ist, höchstens 11 px tief
-      expect(cell === c0 - 1 || cell === c0 + 2).toBe(true);
       const nb = [row - 1, row + 1].filter(r => r >= 0 && r < rows).map(cx);
-      expect(nb.some(c => c !== c0)).toBe(true);
-      const u = cell === c0 - 1 ? c0 * B - (x + a.x0 * B) : (x + a.x0 * B) - (c0 + 2) * B;
-      expect(u).toBeLessThan(11.5);
+      const shifted = nb.some(c => c !== c0);
+      const u = cell < c0 ? c0 * B - (x + a.x0 * B) : cell > c0 + 1 ? (x + a.x0 * B) - (c0 + 2) * B : 0;
+      if (cell === c0 || cell === c0 + 1) {
+        if (!shifted) expect(al).toBe(255);
+        continue;
+      }
+      if (!al) continue;
+      expect(cell === c0 - 1 || cell === c0 + 2).toBe(true);
+      expect(shifted).toBe(true);
+      expect(u).toBeLessThan(B / 2 + 2);
     }
+  });
+
+  it('Abgrund springt an Reihengrenzen nicht versetzt', () => {
+    const edge = (y: number) => { for (let x = 0; x < a.w; x++) { const o = px(x, y); if (a.data[o + 3] && a.data[o] + a.data[o + 1] + a.data[o + 2] < 60) return x; } return -1; };
+    for (let r = 1; r < rows; r++) expect(Math.abs(edge(r * B) - edge(r * B - 1))).toBeLessThan(4);
   });
 
   it('der Abgrund reißt nie ab: jede Pixelzeile hat tiefe Pixel', () => {
