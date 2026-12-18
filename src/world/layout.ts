@@ -5,6 +5,9 @@ export const PEG_DY = 18;
 export const PEG_R = 3;
 export const BALL_R = 3.5;
 export const BIN_H = 26;
+/** Einwurf-Schiene über dem Brett: eine Fahrt hin und zurück in Sekunden, Weite als Anteil vom halben Brett. */
+export const RAIL_PERIOD = 10;
+export const RAIL_SPAN = 0.8;
 export const SKY = 40;         // Platz über dem Feld für herumlaufende Krümel
 
 /** Multiplikator eines Fachs: Mitte klein, Rand groß. */

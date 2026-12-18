@@ -346,6 +346,33 @@ export class BoardArt {
   private shadowBatch = new RectBatch();
 
   /** Trichter über dem Brett. Wird nach den Kugeln gezeichnet: sie fallen unten aus dem Auslauf. */
+  /** Einwurf-Schiene mit Schlitten (nur Optik; Lage aus `g.railX()`). */
+  renderRail(ctx: CanvasRenderingContext2D, t: number) {
+    const g = this.g;
+    const y = g.boardTop + 1;
+    const x0 = Math.round(g.boardLeft + 8), x1 = Math.round(g.boardRight - 8);
+    // Schiene: dunkle Eisenstange mit hellem Grat, Halter alle 32 px
+    ctx.fillStyle = '#1a1424'; ctx.fillRect(x0, y + 2, x1 - x0, 1);
+    ctx.fillStyle = '#5a5470'; ctx.fillRect(x0, y, x1 - x0, 2);
+    ctx.fillStyle = '#9c96b8'; ctx.fillRect(x0, y, x1 - x0, 1);
+    ctx.fillStyle = '#3a3050';
+    for (let x = x0; x <= x1; x += 32) ctx.fillRect(x, y - 4, 2, 4);
+    // Schlitten: Holzkasten mit Messingkante, Rädern und leuchtendem Auslauf
+    const cx = Math.round(g.railX());
+    ctx.fillStyle = '#24180e'; ctx.fillRect(cx - 10, y - 10, 20, 9);
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(cx - 9, y - 9, 18, 7);
+    ctx.fillStyle = '#e0a84a'; ctx.fillRect(cx - 9, y - 9, 18, 1);
+    ctx.fillStyle = '#5e3c1c'; ctx.fillRect(cx - 1, y - 8, 2, 6);
+    ctx.fillStyle = '#16121e'; ctx.fillRect(cx - 7, y - 2, 4, 4); ctx.fillRect(cx + 3, y - 2, 4, 4);
+    ctx.fillStyle = '#8e88a8'; ctx.fillRect(cx - 6, y - 1, 2, 2); ctx.fillRect(cx + 4, y - 1, 2, 2);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#ffd25a';
+    ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 3);
+    ctx.fillRect(cx - 3, y + 3, 6, 3);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   renderFunnel(ctx: CanvasRenderingContext2D, t: number) {
     const g = this.g;
     const drop = g.dropping > 0;
