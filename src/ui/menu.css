@@ -2,7 +2,7 @@
 #mainmenu { position: fixed; inset: 0; z-index: 9; background: #0b0714; transition: opacity .6s ease; }
 #mainmenu.out { opacity: 0; pointer-events: none; }
 #mainmenu .mm-bg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-#mainmenu .mm-ui { position: absolute; left: 48px; top: 32px; display: flex; flex-direction: column; align-items: flex-start; zoom: var(--ui); }
+#mainmenu .mm-ui { position: absolute; left: 48px; top: 24px; display: flex; flex-direction: column; align-items: flex-start; zoom: var(--ui); }
 body.inmenu #stage { visibility: hidden; }
 
 .mm-title { margin: 0; font: 64px/0.95 Silkscreen, monospace; color: var(--ore); letter-spacing: 2px;
@@ -42,7 +42,7 @@ body.inmenu #stage { visibility: hidden; }
 #mainmenu .mm-world.on { opacity: 1; }
 #mainmenu .mm-world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #mainmenu .mm-world canvas:first-child, #mainmenu .mm-world .mm-fx { image-rendering: pixelated; }
-#mainmenu .mm-world .mm-light { mix-blend-mode: screen; }
+#mainmenu .mm-world .mm-light, #mainmenu .mm-world .mm-dark { display: none; } /* Leistung: game.flattenLayers malt sie in die Leinwand */
 /* dunkler Schleier links, damit Titel und Knöpfe auf der lebendigen Welt gut lesbar bleiben */
 #mainmenu .mm-world::after { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(8,4,16,.72), rgba(8,4,16,.35) 30%, rgba(8,4,16,0) 48%); }
