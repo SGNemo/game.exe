@@ -1,3 +1,4 @@
+import { initHudTips } from './ui/hudtip';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
 import { toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
@@ -284,8 +285,9 @@ async function start() {
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   crewHud = new CrewHud(game);
   // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
-  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#hudbtns > button, #mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
+  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
   hudTitles(); setInterval(hudTitles, 3000);
+  initHudTips(); // Knopf-Reihe: Name + Erklärung beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {
