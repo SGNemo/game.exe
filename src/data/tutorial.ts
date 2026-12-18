@@ -57,7 +57,8 @@ export const START_TIPS: TipDef[] = [
   { id: 'start_feld', kind: 'start', title: 'Das Feld', text: 'Jeder Block wird zu einer Kugel. Klick in das Feld: dort graben die Krümel zuerst.',
     where: 'Mitte: das Block-Feld', targets: ['world:field'], when: () => true, done: s => (s.totals.clicks || 0) >= 1 },
   { id: 'start_drop', kind: 'start', title: 'Kugeln', text: 'Kugeln sammeln sich hier. Wirf sie ins Nagelbrett, sie werden zu Erz.',
-    where: 'Knopf „Kugeln einwerfen“', targets: ['#drop'], when: () => true,
+    // Erster Eindruck: erst zeigen, wenn wirklich Kugeln da sind (sonst „0 Kugeln einwerfen“ und der Klick tut nichts)
+    where: 'Knopf „Kugeln einwerfen“', targets: ['#drop'], when: s => (s.store?.n || 0) > 0 || (s.totals.drops || 0) > 0 || (s.totals.balls || 0) >= 200,
     // Runde 14: nur selbst eingeworfene zählen (die Kugel-Quelle ließ den Schritt sonst still verschwinden). Alte Stände: nach 200 Kugeln gilt er als bekannt.
     done: s => (s.totals.drops || 0) >= 1 || (s.totals.balls || 0) >= 200 },
   { id: 'start_ziel', kind: 'start', title: 'Dein Ziel', text: 'Hier steht immer der nächste Schritt. Sonst läuft alles von selbst.',
@@ -144,7 +145,7 @@ export function nextTip(s: GameState): TipDef | null {
     for (const t of START_TIPS) {
       if (tipSeen(s, t.id)) continue;
       if (t.done?.(s)) { s.tips[t.id] = 1; continue; } // schon erledigt (z. B. vorher selbst geklickt)
-      return t;
+      return t.when(s) ? t : null; // Schritt noch nicht dran (z. B. noch keine Kugeln): warten
     }
     s.tips.start_done = 1;
   }
