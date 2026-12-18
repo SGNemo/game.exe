@@ -44,6 +44,9 @@ async function demoState(): Promise<GameState | null> {
   } catch { return null; }
 }
 
+/** Ab so vielen echten Pixeln zeichnet die Menü-Kulisse mit halber Auflösung (1920x1080 = 2,07 Mio bleibt scharf). */
+const MENU_MAX_PX = 2_400_000;
+
 export class MenuWorld {
   readonly root = document.createElement('div');
   private cv = document.createElement('canvas');
@@ -164,7 +167,10 @@ export class MenuWorld {
 
   fit(menuW: number) {
     this.menuW = menuW;
-    const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
+    // Leistung (Wunsch der Person: Menü ruckelte auf 2560x1440): große Fenster mit halber Auflösung zeichnen.
+    // Die Kulisse ist Pixel-Art hinter dem Menü, das fällt kaum auf, spart aber 3/4 der Pixel.
+    const w = innerWidth, h = innerHeight, raw = devicePixelRatio || 1;
+    const dpr = w * h * raw * raw > MENU_MAX_PX ? raw / 2 : raw;
     for (const c of [this.cv, this.fxCv]) { c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr); }
     for (const x of [this.ctx, this.fx]) { x.setTransform(dpr, 0, 0, dpr, 0, 0); x.imageSmoothingEnabled = false; }
     this.g.setView(w, h);
@@ -189,7 +195,7 @@ export class MenuWorld {
 
   render() {
     hushSfx(true);
-    try { this.g.render(this.ctx); } finally { hushSfx(false); }
+    try { this.g.render(this.ctx); this.g.flattenLayers(this.ctx); } finally { hushSfx(false); }
   }
 
   /** Kleine Zufalls-Ereignisse, damit immer etwas passiert: Wetter zieht auf, Kugeln fallen, Funkenregen. */

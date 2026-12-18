@@ -752,6 +752,22 @@ export class Game {
   timeScale = 1;
   /** Wo der letzte wichtige erste Moment passiert ist (Welt-Koordinaten), für die Kamera. */
   momentAt: { x: number; y: number; t: number } | null = null;
+  /**
+   * Leistung (Wunsch der Person: Menü/Spiel ruckelten auf 2560x1440): Dunkel- und Licht-Ebene nicht mehr per
+   * CSS `mix-blend-mode: screen` vom Browser übereinanderlegen lassen (sehr teuer, vor allem ohne Grafikkarte),
+   * sondern hier in die Spiel-Leinwand malen. Die Ebenen-Elemente selbst sind dafür per CSS ausgeblendet.
+   * `ctx` hat die Transform auf CSS-Pixel (dpr) schon gesetzt.
+   */
+  flattenLayers(ctx: CanvasRenderingContext2D) {
+    const dark = this.layers.dark, light = this.layers.light;
+    if (!dark && !light) return;
+    const W = this.viewW, H = this.viewH;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    if (dark && dark.width) ctx.drawImage(dark, 0, 0, W, H);
+    if (light && light.width) { ctx.globalCompositeOperation = 'screen'; ctx.drawImage(light, 0, 0, W, H); }
+    ctx.restore();
+  }
   /** Kamera fährt nah an eine Stelle der Welt (z = Zoom relativ zur ganzen Szene). */
   zoomTo(x: number, y: number, z = 4) {
     this.camGoal = { x, y, z: clamp(z, 1, 8) };

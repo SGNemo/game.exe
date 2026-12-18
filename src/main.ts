@@ -579,6 +579,7 @@ async function start() {
       for (let i = 0; i < steps; i++) game.update(sdt / steps);
     }
     game.render(ctx);
+    game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }

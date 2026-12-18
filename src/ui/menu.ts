@@ -521,7 +521,17 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     w.fit(menuW());
     requestAnimationFrame(() => { w.root.classList.add('on'); setTimeout(() => { if (world) cv.hidden = true; }, 1300); });
   });
-  const onResize = () => { scene.fit(); applyUi(); world?.fit(menuW()); };
+  // Wunsch der Person: Menü bei jeder Fenstergröße ganz sichtbar (Browser-Leiste nimmt Höhe weg) -> passend verkleinern
+  const fitUi = () => {
+    const want = uiScaleFor(innerWidth, innerHeight, getUiSize());
+    ui.style.zoom = '1';
+    const natural = ui.getBoundingClientRect().height;
+    const room = innerHeight - 2 * 24 - 28; // oben/unten Rand + Fußzeile
+    ui.style.zoom = String(natural > 0 ? Math.max(0.5, Math.min(want, room / natural)) : want);
+  };
+  fitUi();
+  void document.fonts?.ready.then(() => { if (alive) { fitUi(); world?.fit(menuW()); } });
+  const onResize = () => { scene.fit(); applyUi(); fitUi(); world?.fit(menuW()); };
   addEventListener('resize', onResize);
 
   // Musik startet schon im Menü, sobald der Browser Ton erlaubt (erster Klick oder Taste)
