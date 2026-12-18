@@ -1,10 +1,9 @@
 // Runde 19 (Wunsch der Person, nur Optik): gleiche Erz-Blöcke nebeneinander als EIN Brocken zeichnen.
 // Pixel kommen rein aus oreforms.ts (bodyPixels); hier: Nachbar-Maske, Zwischenspeicher der 16×16-Bilder,
 // Zeichnen. 18.12.: Einzel-Erz = Einzelbild, verbundene Erze = EIN durchgehendes Stück ohne Einzelbilder.
-import { drawSprite, sheets } from '../assets';
 import { BLOCK, type Field } from './field';
 import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
-import { seamless, type Seams } from './rockart';
+import { isBigOre, singlePixels } from './oresingle';
 
 /** so viele Varianten je Erz/Dichte/Maske (Wellen der Kante, Kristalle) */
 const VARIANTS = 6;
@@ -76,18 +75,35 @@ export class OreBodies {
    * nur Gestein ohne Erz-Einzelbild, darüber das Stück der durchgehenden Ader/des Brockens über die ganze Form.
    * Gibt false zurück, wenn der Block allein steht (dann zeichnet game.ts das Einzel-Bild wie bisher).
    */
-  draw(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, oreA: string, seamO: string, seams: Seams, variety: () => void): boolean {
+  draw(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, host: () => void): boolean {
     const m = this.mask(f, i);
     if (!(m & (M_L | M_R | M_T | M_B))) return false;
     const im = this.img(f.vein[i], f.density[i], m, hh % VARIANTS, this.edgeW(f, i, m));
     if (!im) return false;
-    const host = oreA.slice(oreA.indexOf('@') + 1);
-    const seamB = seamless('block');
-    const ba = sheets[seamB]?.animations[host] ?? sheets.block?.animations[host];
-    if (!ba) return false;
-    drawSprite(ctx, seamB, host, 0, x, y, { flip: (hh & 64) > 0, frame: hh % ba.frames.length });
-    if (seamO !== 'ore_rock') seams.note(i, host);
-    variety();
+    host();
+    ctx.drawImage(im.cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
+    return true;
+  }
+
+  /** Einzel-Erz (18.12.): Gestein wie die Nachbarn (host) + Erz-Bild ohne Stein, groß (alter Erz-Block) oder klein. */
+  drawSingle(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, host: () => void): boolean {
+    if (!this.on) return false;
+    const ore = f.vein[f.anchor(i)], dens = f.density[i], big = isBigOre(dens, hh), v = hh % (VARIANTS * 2);
+    const key = `s|${ore}|${dens}|${big}|${v}`;
+    let im = this.imgs.get(key);
+    if (im === undefined) {
+      const px = singlePixels(ore, dens, v * 31 + 7, big, BLOCK);
+      if (!px || typeof document === 'undefined') im = null;
+      else {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = BLOCK;
+        cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px), BLOCK, BLOCK), 0, 0);
+        im = { cv, a: new Uint8Array(0) };
+      }
+      this.imgs.set(key, im);
+    }
+    if (!im) return false;
+    host();
     ctx.drawImage(im.cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
     return true;
   }
