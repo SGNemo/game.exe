@@ -459,12 +459,32 @@ export class Wonders {
     g.rewards.toast({ text: p.gold ? `GOLDENES WUNDER: ${p.def.name}!` : `Wunder entdeckt: ${p.def.name}`, sub: bits.join(' · '), color: p.gold ? '#ffd04d' : p.def.color, life: p.gold ? 6 : undefined });
   }
 
+  /**
+   * Ist ein Stück des Wunders schon aufgedeckt? Nur dann wird es gezeichnet (auch nicht, solange ein neues Feld
+   * noch nachwächst, und nicht außerhalb des aktuellen Feldes). Ohne Nebel (?nebel=0) immer.
+   */
+  private revealed(x: number, y: number): boolean {
+    const g = this.g, f = g.field;
+    if (!g.fog.on) return true;
+    if (f.appear < 1) return false;
+    const step = BLOCK;
+    for (let yy = y - WONDER_H / 2 + step / 2; yy < y + WONDER_H / 2; yy += step) {
+      if (yy < 0 || yy >= f.height) continue;
+      for (let xx = x - WONDER_W / 2 + step / 2; xx < x + WONDER_W / 2; xx += step) {
+        if (xx < f.left || xx >= f.left + f.width) continue;
+        if (!g.fogAt(xx, yy)) return true;
+      }
+    }
+    return false;
+  }
+
   /** Hinter den Blöcken zeichnen (Blöcke verdecken es, bis man es freigräbt). */
   render(ctx: CanvasRenderingContext2D, lights: [number, number, string, number][], dark: [number, number, number][]) {
     const g = this.g, t = g.time;
     const [vx0, vy0] = g.toWorld(0, 0), [vx1, vy1] = g.toWorld(g.viewW, g.viewH);
     for (const { p, x, y } of this.placed()) {
       if (x + WONDER_W / 2 < vx0 || x - WONDER_W / 2 > vx1 || y + WONDER_H / 2 < vy0 || y - WONDER_H / 2 > vy1) continue;
+      if (!this.revealed(x, y)) continue; // Wunsch der Person: nichts durch den Nebel verraten
       const anim = wonderAnim(p.def.id, p.gold);
       const frame = wonderFrame(p.def.id, t);
       ctx.save();
