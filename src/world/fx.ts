@@ -3,13 +3,13 @@
 export type FxLevel = 'low' | 'normal' | 'high';
 export const FX_LEVELS: { v: FxLevel; label: string; hint: string }[] = [
   { v: 'low', label: 'Wenig', hint: 'ruhiges Bild: schwaches Leuchten, wenige Partikel, kein Wackeln' },
-  { v: 'normal', label: 'Normal', hint: 'so ist das Spiel gedacht (wackelt nur bei großen Momenten)' },
-  { v: 'high', label: 'Viel', hint: 'mehr Leuchten, mehr Partikel, kräftiges Wackeln' },
+  { v: 'normal', label: 'Normal', hint: 'so ist das Spiel gedacht (ohne Wackeln)' },
+  { v: 'high', label: 'Viel', hint: 'mehr Leuchten, mehr Partikel, Wackeln bei großen Momenten' },
 ];
 const TABLE: Record<FxLevel, { glow: number; count: number; cap: number; shake: number; shakeMin: number }> = {
   low: { glow: 0.55, count: 0.4, cap: 500, shake: 0, shakeMin: 99 },
-  normal: { glow: 1, count: 1, cap: 1400, shake: 0.45, shakeMin: 6 },
-  high: { glow: 1.3, count: 1.6, cap: 2200, shake: 1.2, shakeMin: 0 },
+  normal: { glow: 1, count: 1, cap: 1400, shake: 0, shakeMin: 99 },
+  high: { glow: 1.3, count: 1.6, cap: 2200, shake: 0.8, shakeMin: 6 },
 };
 /** Aktuelle Faktoren: glow = Stärke aller Lichtflecken, count = Menge je Effekt, cap = höchste Partikel-Zahl, shake = Bildwackeln, shakeMin = kleinere Stöße wackeln gar nicht (Wunsch der Person: kein Dauerwackeln). */
 export const FX = { level: 'normal' as FxLevel, ...TABLE.normal };

@@ -54,11 +54,11 @@ describe('Regler „Effekte“', () => {
     setFxLevel('high'); const high = { ...FX };
     setFxLevel('normal'); const normal = { ...FX };
     for (const k of ['glow', 'count', 'cap', 'shake'] as const) {
-      expect(low[k]).toBeLessThan(normal[k]);
+      if (k === 'shake') expect(low[k]).toBeLessThanOrEqual(normal[k]); else expect(low[k]).toBeLessThan(normal[k]);
       expect(high[k]).toBeGreaterThan(normal[k]);
     }
     expect(normal).toMatchObject({ glow: 1, count: 1 });
-    expect(normal.shake).toBeLessThan(1); // Wunsch der Person: kein Dauerwackeln
+    expect(normal.shake).toBe(0); // Wunsch der Person: kein Wackeln
   });
 
   it('Effekt-Mengen folgen dem Regler, verschwinden aber nie ganz', () => {
