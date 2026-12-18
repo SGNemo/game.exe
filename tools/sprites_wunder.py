@@ -37,6 +37,7 @@ SKIN = ["#1e2a1a", "#34442a", "#4e603c", "#6a7e50", "#88a068", "#a8c084"]
 LEAF = ["#0e2418", "#173a24", "#22562e", "#2f743a", "#46944a", "#6ab45e"]
 CRATER = ["#140e18", "#241a2a", "#382a3c", "#4c3a50", "#644e66", "#7e6680"]
 EYE_RED = ["#3a0a18", "#7a1430", "#b4244a", "#e44a6c", "#ff8aa0"]
+CORAL = ["#3a0e1e", "#6e1c34", "#a8304a", "#e0506a", "#ff8a96", "#ffc4c4"]
 WHITE = ["#6a6070", "#a49aa8", "#d2cad4", "#f0eaf2", "#ffffff"]
 
 
@@ -92,42 +93,6 @@ def skelett(f):
     return p.render()
 
 
-# ------------------------------------------------------------------ 2 Weltenbaum-Wurzel
-def wurzel(f):
-    p = Pic(W, H, seed=12)
-    roots = [
-        ([(78, -4), (70, 30), (40, 52), (16, 92)], 16, 3),
-        ([(84, -4), (96, 34), (128, 50), (152, 90)], 15, 3),
-        ([(76, -4), (60, 14), (24, 26), (4, 48)], 10, 2),
-        ([(88, -4), (110, 12), (140, 18), (158, 34)], 9, 2),
-        ([(80, 0), (84, 40), (72, 66), (80, 96)], 14, 4),
-        ([(70, 30), (50, 60), (58, 80), (44, 96)], 7, 2),
-        ([(100, 40), (106, 62), (120, 80), (118, 96)], 7, 2),
-    ]
-    for pts, t0, t1 in roots:
-        p.add(p.taper(pts, t0, t1, 60), ROOT, base=3, tex=.18, grad=.2)
-    # Rinden-Rillen
-    for pts, t0, t1 in roots:
-        for o in (-.25, .2):
-            m = p.taper([(x + o * t0, y) for x, y in pts], 1, 1, 60)
-            p.mark(m, -1)
-    # feine Haarwurzeln
-    for k in range(10):
-        x0 = 10 + k * 15
-        p.add(p.taper([(x0, 60 + (k * 7) % 20), (x0 + 3, 74 + (k * 5) % 10), (x0 - 2, 90)], 1.6, 1, 16), ROOT, base=2, grad=0, sep=False)
-    # Leucht-Knoten
-    lit = ("#7affc8", "#d8fff0") if f == 0 else ("#4ad8a8", "#a8ffe0")
-    for x, y in ((64, 40), (90, 62), (56, 82)):
-        p.glow(p.ell(x, y, 4, 3.4), "#1a4a3a")
-        p.glow(p.ell(x, y, 3, 2.4), lit[0])
-        p.glow(p.ell(x - .5, y - .5, 1.4, 1.2), lit[1])
-    for i in range(14):  # Sporen-Funken
-        x, y = (i * 37 + f * 11) % 156 + 2, (i * 23 + f * 17) % 86 + 4
-        if p.part[int(y), int(x)] == 0:
-            p.dot(x, y, "#9affd8", 160)
-    return p.render()
-
-
 # ------------------------------------------------------------------ 3 Versunkenes Schiff
 def schiff(f):
     p = Pic(W, H, seed=13)
@@ -166,49 +131,14 @@ def schiff(f):
         hgt = 12 + (i * 7) % 10
         sw = 2 if f else -2
         p.add(p.taper([(x0, 96), (x0 + sw, 96 - hgt * .5), (x0 - sw * .5, 96 - hgt)], 2.4, 1, 20), MOSS, base=3, grad=0, sep=False)
-    return p.render()
-
-
-# ------------------------------------------------------------------ 4 Schlafender Golem
-def golem(f):
-    p = Pic(W, H, seed=14)
-    b = 1 if f else 0  # atmen
-    p.add(p.ell(80, 98, 70, 10), ROCK, base=1, tex=.25, grad=0)
-    # Beine (sitzend, nach vorn)
-    p.add(p.poly([(50, 76), (76, 76), (78, 92), (44, 92)]), ROCK, base=2, tex=.12)
-    p.add(p.poly([(84, 76), (110, 76), (116, 92), (82, 92)]), ROCK, base=2, tex=.12)
-    # Körper
-    body = p.poly([(52, 36 - b), (108, 36 - b), (116, 54), (110, 80), (50, 80), (44, 54)])
-    p.add(body, ROCK, base=3, tex=.12)
-    p.mark(p.line([(60, 56), (100, 56)], 1) | p.line([(80, 40), (80, 78)], 1) | p.line([(56, 68), (68, 72)], 1), -1)
-    # Arme ruhen auf den Knien
-    p.add(p.poly([(40, 40 - b), (54, 38 - b), (56, 60), (46, 62)]), ROCK, base=2, tex=.1)
-    p.add(p.poly([(30, 60), (52, 58), (54, 80), (28, 80)]), ROCK, base=3, tex=.1)
-    p.add(p.poly([(106, 38 - b), (120, 40 - b), (114, 62), (104, 60)]), ROCK, base=2, tex=.1)
-    p.add(p.poly([(108, 58), (130, 60), (132, 80), (106, 80)]), ROCK, base=3, tex=.1)
-    for x in (30, 38, 46, 110, 118, 126):    # Finger
-        p.mark(p.line([(x + 2, 74), (x + 2, 80)], 1), -1)
-    # Kopf, leicht nach vorn geneigt
-    p.add(p.poly([(64, 12 - b), (96, 12 - b), (100, 24 - b), (96, 34 - b), (64, 34 - b), (60, 24 - b)]), ROCK, base=3, tex=.1)
-    p.mark(p.rect(64, 15 - b, 96, 17 - b), 1)
-    p.mark(p.line([(68, 29 - b), (92, 29 - b)], 1), -1)  # Mund-Fuge
-    # Moos und Gras auf Schultern und Kopf
-    for (x, y, rx) in ((60, 13 - b, 10), (92, 12 - b, 6), (50, 38 - b, 7), (112, 38 - b, 6), (74, 38 - b, 9)):
-        p.add(p.ell(x, y, rx, 3) & (p.Y < y + 1.5), MOSS, base=3, grad=0, sep=False)
-    for i in range(12):
-        x = 56 + i * 4
-        p.dot(x, 10 - b - (i % 3), "#78b464")
-    # Augen (schlafend: schmale Schlitze, atmet = heller)
-    eye = "#78e8d8" if f else "#4ab0a4"
-    for x in (72, 87):
-        p.glow(p.rect(x - 4, 20 - b, x + 4, 23 - b), "#0e1e22")
-        p.glow(p.rect(x - 3, 21 - b, x + 3, 22 - b), eye)
-    # Herz-Rune
-    p.glow(p.poly([(80, 41 - b), (84, 46 - b), (80, 51 - b), (76, 46 - b)]), "#1c3a3a")
-    p.glow(p.poly([(80, 43 - b), (82, 46 - b), (80, 49 - b), (78, 46 - b)]), eye)
-    # Kristalle wachsen aus dem Rücken
-    for (x, y, hgt) in ((104, 38 - b, 10), (110, 42 - b, 7), (56, 36 - b, 8)):
-        p.add(p.poly([(x - 2, y), (x, y - hgt), (x + 2, y)]), ICE, base=3, grad=0)
+    # Runde 23: eingesunken in Geröll, Korallen, Laterne am Heck
+    rubble(p, 2, 158, 97, seed=31, big=6, mound=False)
+    for (x, y) in ((30, 84), (126, 86), (70, 90)):
+        for k in range(3):
+            p.add(p.taper([(x + k * 3, y), (x + k * 3 - 2 + k * 2, y - 5 - k), (x + k * 3 + 1, y - 8 - (k % 2) * 3)], 1.6, 1, 12), CORAL, base=3, grad=0)
+    p.add(p.line([(140, 36), (140, 44)], 1), WOOD, base=2, grad=0)
+    p.add(p.rect(138, 44, 143, 49), BRASS, base=3, grad=0)
+    p.glow(p.rect(139, 45, 142, 48), "#ffd890" if f else "#ffc060")
     return p.render()
 
 
@@ -252,57 +182,12 @@ def tor(f):
         x = 58 + i * 11
         y = 14 + abs(i - 2) * 2
         p.glow(p.rect(x, y, x + 3, y + 3), "#f0d0ff" if (i + f) % 2 else "#b07ae8")
-    return p.render()
-
-
-# ------------------------------------------------------------------ 6 Schlafender Drache
-def drache(f):
-    p = Pic(W, H, seed=16)
-    br = 1 if f else 0
-    p.add(p.ell(84, 98, 78, 10), ROCK, base=1, tex=.25, grad=0)
-    # Goldhaufen unter dem Bauch
-    p.add(p.ell(96, 94, 44, 8), BRASS, base=4, tex=.4, grad=0)
-    # Schwanz hinten herum
-    p.add(p.taper([(126, 70), (156, 66), (150, 90), (96, 92)], 12, 3, 60), SCALE, base=3, tex=.06)
-    p.add(p.poly([(92, 88), (84, 84), (86, 94)]), SCALE, base=4)
-    # Körper
-    p.add(p.ell(92, 62 - br, 40, 21 + br), SCALE, base=3, tex=.06)
-    # Bauchplatten
-    belly = p.ell(86, 74 - br, 32, 8) & p.ell(92, 62 - br, 39, 20 + br)
-    p.add(belly, BELLY, base=3, grad=0)
-    for k in range(9):
-        p.mark(p.rect(58 + k * 7, 66, 59 + k * 7, 84) & belly, -1)
-    # Rückenstacheln
-    for k in range(8):
-        x = 66 + k * 9
-        y = 44 - br - math.sin(k / 7 * math.pi) * 3
-        p.add(p.poly([(x - 3, y + 2), (x + 1, y - 6), (x + 4, y + 2)]), HORN, base=3, grad=0)
-    # Flügel (gefaltet)
-    wing = p.poly([(78, 48 - br), (100, 24 - br), (128, 18 - br), (124, 32), (132, 40), (112, 54), (92, 58)])
-    p.add(wing, SCALE, base=2, tex=.04)
-    for (x1, y1) in ((128, 18), (124, 32), (132, 40)):
-        p.mark(p.line([(98, 28 - br), (x1, y1 - br)], 1), 2)
-    p.add(p.line([(78, 48 - br), (100, 24 - br), (128, 18 - br)], 2.4), SCALE, base=4, grad=0)
-    # Vorderpfote unter dem Kopf
-    p.add(p.ell(50, 80, 12, 6), SCALE, base=3)
-    for k in range(3):
-        p.add(p.poly([(42 + k * 5, 84), (44 + k * 5, 88), (46 + k * 5, 84)]), HORN, base=4, grad=0)
-    # Hals und Kopf liegt auf
-    p.add(p.taper([(66, 56), (52, 62), (40, 66)], 18, 14, 20), SCALE, base=3)
-    p.add(p.ell(30, 66, 18, 11) | p.poly([(2, 70), (18, 60), (30, 74), (6, 77)]), SCALE, base=3, tex=.05)
-    p.add(p.poly([(6, 74), (26, 74), (34, 78), (10, 79)]), BELLY, base=2, grad=0)      # Kiefer
-    p.add(p.taper([(38, 60), (50, 50), (60, 44)], 4, 1.2, 20), HORN, base=3)
-    p.add(p.taper([(30, 61), (36, 52), (40, 46)], 3.2, 1, 20), HORN, base=3)
-    p.add(p.poly([(22, 62), (26, 56), (30, 62)]), HORN, base=3, grad=0)
-    # geschlossenes Auge, Nüstern glühen
-    p.glow(p.line([(30, 67), (34, 68), (38, 67)], 1), "#0e0818")
-    p.glow(p.line([(30, 66), (38, 66)], 1), "#8270c8")
-    p.glow(p.ell(9, 71, 1.6, 1.2), "#ff8a3a" if f else "#c8501e")
-    # Rauch-Kringel
-    for k in range(3):
-        y = 66 - k * 5 - f * 2
-        p.dot(6 - k * 2, y, "#a89ab8", 140 - k * 30)
-        p.dot(5 - k * 2, y - 1, "#a89ab8", 110 - k * 30)
+    # Runde 23: Geröll an den Säulen, leuchtende Trittsteine
+    rubble(p, 0, 52, 97, seed=32, big=6, mound=False)
+    rubble(p, 108, 160, 97, seed=33, big=6, mound=False)
+    for k, x in enumerate((62, 72, 88, 98)):
+        p.add(p.ell(x, 94, 4, 1.6), ROCK, base=3, grad=0)
+        p.glow(p.rect(x - 1, 93, x + 1, 94), "#c890ff" if (k + f) % 2 else "#8a5ad0")
     return p.render()
 
 
@@ -343,48 +228,11 @@ def pilzwald(f):
         x = 6 + i * 18 + (i * 7) % 9
         p.add(p.rect(x, 90, x + 2, 95), STEM, base=3, grad=0)
         p.add(p.ell(x + 1, 90, 3, 2) & (p.Y <= 90.5), shrooms[i % 4][4], base=4, grad=0)
-    return p.render()
-
-
-# ------------------------------------------------------------------ 8 Kristall-Wal
-def wal(f):
-    p = Pic(W, H, seed=18)
-    tail = -5 if f else 4
-    # Schwanzflosse
-    p.add(p.poly([(122, 44), (146, 30 + tail), (158, 28 + tail), (148, 46 + tail * .4), (158, 64 - tail), (146, 64 - tail), (122, 56)]), WHALE, base=2, tex=.05)
-    # Körper
-    body = p.ell(74, 50, 58, 22) | p.poly([(100, 36), (128, 44), (128, 56), (100, 66)])
-    p.add(body, WHALE, base=3, tex=.05)
-    # heller Bauch mit Furchen
-    belly = p.ell(70, 62, 50, 9) & body
-    p.add(belly, ["#24406a", "#3a6494", "#5a8ebc", "#86b8dc", "#b4dcf2"], base=3, grad=0)
-    for k in range(5):
-        p.mark(p.line([(28 + k * 4, 61 + k * .6), (110 - k * 4, 62 + k * .6)], 1) & belly, -1)
-    # Facetten im Körper (Kristall)
-    for k in range(6):
-        p.mark(p.line([(30 + k * 16, 34), (22 + k * 16, 60)], 1) & body & ~belly, 1)
-    # Brustflosse
-    p.add(p.poly([(58, 60), (70, 78 - (2 if f else 0)), (82, 74), (78, 60)]), WHALE, base=2)
-    # Kristallzacken auf dem Rücken
-    for i in range(8):
-        x = 34 + i * 11
-        hgt = 12 + (i % 3) * 5
-        y = 34 - math.sin(i / 7 * math.pi) * 4
-        p.add(p.poly([(x - 4, y + 4), (x + 1, y - hgt), (x + 5, y + 4)]), ICE, base=3 + (i % 2), grad=.2)
-        p.mark(p.line([(x + 1, y - hgt + 2), (x + 1, y + 2)], 1), 1)
-    # Auge, Maul
-    p.glow(p.circ(34, 48, 3.2), "#0a1424")
-    p.glow(p.circ(34, 47.5, 2), "#c4f0ff")
-    p.dot(33, 47, "#ffffff")
-    p.glow(p.line([(16, 54), (28, 57), (44, 56)], 1), "#0e1a34")
-    # Glitzer
-    for i in range(7):
-        x, y = 40 + i * 13, 38 + (i * 7) % 20
-        if (i + f) % 2:
-            p.dot(x, y, "#ffffff")
-    # Luftblasen
-    for k in range(4):
-        p.glow(p.circ(20 - k, 40 - k * 7 - f * 3, 1.6 - k * .2, ) & ~p.circ(20 - k, 40 - k * 7 - f * 3, .7), "#a8e4ff", 200)
+    # Runde 23: moosiger Boden mit Steinen
+    rubble(p, 0, 160, 98, seed=34, big=5, mound=False)
+    for i in range(14):
+        x = 4 + i * 11 + hsh(34, i) * 6
+        p.add(p.ell(x, 95, 4, 1.6) & (p.Y < 95.5), MOSS, base=3, grad=0)
     return p.render()
 
 
@@ -431,6 +279,9 @@ def stadt(f):
     for x in (52, 102):
         p.add(p.rect(x, 82, x + 1, 94), CITY, base=2, grad=0)
         p.glow(p.rect(x - 1, 79, x + 2, 82), "#ffc66a")
+    # Runde 23: Trümmer und Brocken vor der Stadt
+    rubble(p, 0, 34, 98, seed=35, big=6, mound=False)
+    rubble(p, 112, 160, 98, seed=36, big=6, mound=False)
     return p.render()
 
 
@@ -482,126 +333,553 @@ def uhrwerk(f):
     return p.render()
 
 
-# ------------------------------------------------------------------ 11 Gefallener Stern
-def star_mask(p, cx, cy, r0, r1, n=5, rot=-math.pi / 2):
-    pts = []
-    for i in range(n * 2):
-        r = r0 if i % 2 == 0 else r1
-        a = rot + i / (n * 2) * math.tau
-        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
-    return p.poly(pts)
+
+# ================================================================== Runde 23: Wunder schöner (Maßstab: Skelett, Uhrwerk)
+# Wird in sprites_wunder.py eingefügt (gleiche Paletten/Helfer). Mehr Einzelteile statt großer Flächen,
+# jedes Wunder sitzt auf eigenem Geröll (eingebettet), Licht kommt weich aus wenigen Stellen.
+
+def hsh(*a):
+    """Feste Pseudo-Zufallszahl 0..1 (nie Python-hash())."""
+    h = 2166136261
+    for v in a:
+        h = ((h ^ (int(v) & 0xffffffff)) * 16777619) & 0xffffffff
+    h ^= h >> 13
+    h = (h * 1274126177) & 0xffffffff
+    return (h & 0xffffff) / 0x1000000
 
 
-def stern(f):
-    p = Pic(W, H, seed=21)
-    # Krater mit Rand
-    p.add(p.ell(80, 82, 74, 14), CRATER, base=3, tex=.2)
-    p.add(p.ell(80, 82, 62, 9), CRATER, base=1, tex=.15, grad=0, rim=False)
-    for (x, y, r) in ((14, 78, 6), (26, 72, 5), (140, 74, 7), (150, 82, 5), (40, 90, 4), (122, 90, 5)):
-        p.add(p.ell(x, y, r, r * .7), CRATER, base=3, tex=.1)
-    # glühende Risse
-    for k in range(7):
-        a = k / 7 * math.tau + .3
-        pts = [(80 + math.cos(a) * (12 + s * 7), 80 + math.sin(a) * (3 + s * 1.5)) for s in range(6)]
-        p.glow(p.line(pts, 1) & p.ell(80, 82, 70, 12), "#ffcc66" if (k + f) % 2 else "#ff9a3a")
-    # Stern
-    p.add(star_mask(p, 80, 56, 22, 10, rot=-math.pi / 2 + .25), ["#5a3a08", "#9a6a10", "#d8a020", "#ffd040", "#ffee90", "#fffbe0"], base=4, grad=.2)
-    p.add(star_mask(p, 80, 56, 12, 6, rot=-math.pi / 2 + .25), ["#d8a020", "#ffd040", "#ffee90", "#fffbe0", "#ffffff"], base=3, grad=0, rim=False, sep=False)
-    # Gesicht: schläft und lächelt
-    p.glow(p.line([(74, 55), (77, 56)], 1) | p.line([(83, 56), (86, 55)], 1), "#8a5a10")
-    p.glow(p.line([(78, 60), (80, 61), (82, 60)], 1), "#8a5a10")
-    # Strahlen pulsieren
-    ln = 30 if f else 26
-    for k in range(8):
-        a = k / 8 * math.tau + (.2 if f else 0)
-        p.glow(p.line([(80 + math.cos(a) * 24, 56 + math.sin(a) * 24), (80 + math.cos(a) * ln, 56 + math.sin(a) * ln)], 1), "#fff2a0", 200)
-    # Funken
-    for i in range(12):
-        x = 30 + (i * 53) % 100
-        y = 14 + (i * 31 + f * 7) % 50
-        p.dot(x, y, "#fff2a0", 230 if (i + f) % 2 else 120)
+def rubble(p, x0, x1, y=96, seed=0, big=7, ramp=None, mound=True):
+    """Geröllhügel aus einzelnen Brocken, damit das Wunder im Fels sitzt."""
+    ramp = ramp or ROCK
+    if mound:
+        p.add(p.ell((x0 + x1) / 2, y + 2, (x1 - x0) / 2, 9), ramp, base=1, tex=.18, grad=0)
+    x = x0
+    i = 0
+    while x < x1:
+        r = big * (.45 + hsh(seed, i) * .7)
+        cy = y - r * .35 - hsh(seed, i, 2) * 3
+        p.add(p.ell(x + r, cy, r * 1.1, r * .75), ramp, base=2 + (i % 2), tex=.08)
+        if r > 4:
+            p.mark(p.line([(x + r * .5, cy - r * .1), (x + r * 1.3, cy + r * .3)], 1), -1)
+        x += r * 1.6 + hsh(seed, i, 3) * 4
+        i += 1
+    for k in range(int((x1 - x0) / 6)):                     # Kiesel
+        px = x0 + hsh(seed, k, 7) * (x1 - x0)
+        p.add(p.ell(px, y - 1 - hsh(seed, k, 8) * 2, 1.4, 1), ramp, base=3, grad=0)
+
+
+def bark(p, pts, t0, t1, pid, seed=0, n=40):
+    """Rinden-Rillen entlang einer dicken Kurve (taper)."""
+    for j, off in enumerate((-.32, -.05, .22, .4)):
+        seg = []
+        for i in range(n + 1):
+            k = i / n
+            x, y = bez(pts, k)
+            x2, y2 = bez(pts, min(1, k + .01))
+            dx, dy = x2 - x, y2 - y
+            ln = math.hypot(dx, dy) or 1
+            nx, ny = -dy / ln, dx / ln
+            w = t0 + (t1 - t0) * k
+            seg.append((x + nx * w * off, y + ny * w * off))
+        for i in range(0, n, 1):
+            if hsh(seed, j, i) < .7:
+                p.mark(p.line([seg[i], seg[i + 1]], 1) & (p.part == pid), -1)
+    # Lichtkante oben/links
+    for i in range(n):
+        k = i / n
+        x, y = bez(pts, k)
+        x2, y2 = bez(pts, min(1, k + .02))
+        dx, dy = x2 - x, y2 - y
+        ln = math.hypot(dx, dy) or 1
+        nx, ny = -dy / ln, dx / ln
+        w = t0 + (t1 - t0) * k
+        if nx + ny < 0:
+            nx, ny = -nx, -ny
+        p.mark(p.rect(round(x - nx * w * .38), round(y - ny * w * .38), round(x - nx * w * .38) + 1, round(y - ny * w * .38) + 1) & (p.part == pid), 1)
+
+
+def facets(p, pid, box, nx, ny, seed, amp=1):
+    """Kristall-Facetten: Dreiecke im Teil abwechselnd heller/dunkler (oben links heller)."""
+    x0, y0, x1, y1 = box
+    pts = [[(x0 + (x1 - x0) * i / nx + (hsh(seed, i, j) - .5) * (x1 - x0) / nx * .7 * (0 < i < nx),
+             y0 + (y1 - y0) * j / ny + (hsh(seed, j, i, 5) - .5) * (y1 - y0) / ny * .7 * (0 < j < ny))
+            for i in range(nx + 1)] for j in range(ny + 1)]
+    for j in range(ny):
+        for i in range(nx):
+            a, b, c, d = pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]
+            for tri, side in (((a, b, c), 1), ((a, c, d), -1)):
+                r = hsh(seed, i, j, side + 9)
+                dlt = (1 if r > .55 else (-1 if r < .3 else 0)) + (side if (i + j) % 2 else 0)
+                dlt = max(-amp, min(amp, dlt))
+                if dlt:
+                    p.mark(p.poly(list(tri)) & (p.part == pid), dlt)
+
+
+def motes(p, n, seed, f, cols, box=(4, 4, 156, 84), a=(220, 110)):
+    x0, y0, x1, y1 = box
+    for i in range(n):
+        x = x0 + hsh(seed, i) * (x1 - x0)
+        y = y0 + ((hsh(seed, i, 1) * (y1 - y0) - f * 4) % (y1 - y0))
+        p.dot(x, y, cols[i % len(cols)], a[0] if (i + f) % 2 else a[1])
+
+
+GLOWCYAN = ["#0e3a3a", "#1a6a62", "#2ea890", "#5ae0c0", "#a0fff0", "#e8fffa"]
+LICHEN = ["#1a2a14", "#2c4a22", "#467032", "#6a9a46", "#96c464"]
+
+
+# ------------------------------------------------------------------ 2 Weltenbaum-Wurzel (neu)
+def wurzel(f):
+    p = Pic(W, H, seed=12)
+    # Brocken, um die sich die Wurzeln krallen
+    for (x, y, r) in ((14, 88, 9), (44, 92, 6), (120, 92, 7), (146, 86, 10), (84, 94, 6)):
+        p.add(p.ell(x, y, r * 1.2, r * .8), ROCK, base=2, tex=.08)
+        p.mark(p.line([(x - r * .5, y - r * .2), (x + r * .3, y + r * .3)], 1), -1)
+    rubble(p, 0, 160, 97, seed=12, big=5, mound=False)
+    # hintere, dünne Wurzeln (dunkler)
+    back = [[(70, 10), (40, 30), (24, 60), (6, 82)], [(92, 10), (120, 34), (140, 58), (156, 70)],
+            [(76, 30), (66, 56), (58, 76), (50, 94)], [(86, 30), (98, 52), (104, 74), (112, 94)]]
+    for k, pts in enumerate(back):
+        pid = p.add(p.taper(pts, 7, 2.5, 50), ROOT, base=2, grad=.1)
+        bark(p, pts, 7, 2.5, pid, seed=30 + k)
+    # Hauptwurzeln
+    main = [([(74, 26), (48, 44), (30, 70), (14, 86)], 13, 4), ([(88, 26), (116, 44), (132, 68), (146, 84)], 13, 4),
+            ([(80, 34), (82, 60), (78, 80), (84, 94)], 12, 5), ([(76, 30), (56, 56), (46, 78), (40, 94)], 9, 3),
+            ([(84, 30), (104, 56), (114, 76), (120, 92)], 9, 3)]
+    for k, (pts, t0, t1) in enumerate(main):
+        pid = p.add(p.taper(pts, t0, t1, 60), ROOT, base=3, grad=.15)
+        bark(p, pts, t0, t1, pid, seed=40 + k, n=50)
+    # Stamm von oben (verdreht: zwei Stränge)
+    trunk = [(80, -8), (78, 10), (82, 22), (80, 34)]
+    pid = p.add(p.taper(trunk, 34, 20, 60), ROOT, base=3, grad=.1)
+    bark(p, trunk, 34, 20, pid, seed=50, n=50)
+    for s in (-1, 1):
+        tw = [(80 + s * 10, -6), (80 - s * 6, 10), (80 + s * 6, 24), (80 - s * 2, 34)]
+        p.mark(p.taper(tw, 2, 1, 40) & (p.part == pid), -1)
+    # Astloch mit Leuchtpilzen
+    p.add(p.ell(80, 18, 4, 5), ["#08060a", "#120c10", "#1c1418"], base=1, grad=0, rim=False)
+    for (x, y, r) in ((74, 30, 3.2), (70, 34, 2.6), (90, 28, 3), (94, 33, 2.2), (32, 64, 2.6), (128, 62, 2.6), (60, 52, 2.2)):
+        p.add(p.ell(x, y, r, r * .55) & (p.Y < y + .5), GLOWCYAN, base=3 + f % 2, grad=0)
+    # Moos auf den Oberseiten
+    for k, (pts, t0, t1) in enumerate(main[:2]):
+        for i in range(3, 9):
+            x, y = bez(pts, i / 10)
+            if hsh(7, k, i) < .6:
+                p.add(p.ell(x + (1 if k else -1), y - t0 * .3, 3.2, 1.6), MOSS, base=3, grad=0)
+    # hängende Würzelchen mit Leuchttropfen
+    bulbs = [(56, 42, 20), (66, 38, 30), (98, 40, 24), (108, 44, 16), (40, 60, 14), (124, 58, 14), (88, 46, 34)]
+    lights = []
+    for i, (x, y, ln) in enumerate(bulbs):
+        sw = math.sin(i * 1.7 + f * 1.4) * 1.5
+        p.add(p.taper([(x, y), (x + sw * .5, y + ln * .5), (x + sw, y + ln)], 1.6, 1, 20), ROOT, base=2, grad=0)
+        on = (i + f) % 3 != 0
+        p.glow(p.circ(x + sw, y + ln + 2, 2.4), "#1a6a62")
+        p.glow(p.circ(x + sw, y + ln + 2, 1.6), "#8affe8" if on else "#4ad8c0")
+        p.dot(x + sw - .5, y + ln + 1, "#ffffff", 230 if on else 140)
+        lights.append((x + sw, y + ln + 2))
+    motes(p, 22, 12, f, ["#a0fff0", "#e0ffd0", "#80e0ff"])
     return p.render()
 
 
-# ------------------------------------------------------------------ 12 Ur-Schildkröte
+# ------------------------------------------------------------------ 4 Schlafender Golem (neu)
+def golem(f):
+    p = Pic(W, H, seed=14)
+    b = 1 if f else 0
+    rubble(p, 6, 154, 97, seed=14, big=6)
+    G = ["#151420", "#262636", "#3a3a4e", "#525268", "#6c6c84", "#8c8ca2"]
+    # hinterer Arm
+    p.add(p.ell(124, 58 + b, 11, 9), G, base=2, tex=.06)
+    p.add(p.ell(134, 78, 10, 8), G, base=2, tex=.06)
+    # Beine: Oberschenkel + Füße
+    for (x, d) in ((54, -1), (106, 1)):
+        p.add(p.ell(x, 76, 16, 11), G, base=3, tex=.06)
+        p.add(p.ell(x + d * 10, 88, 13, 7), G, base=3, tex=.06)
+        for k in range(3):
+            p.add(p.ell(x + d * 10 - 8 + k * 7 + d * 2, 92, 3, 2.4), G, base=4, grad=0)
+    # Rumpf
+    torso = p.poly([(52, 40 + b), (108, 40 + b), (116, 58), (106, 74), (54, 74), (44, 58)])
+    pid = p.add(torso, G, base=3, tex=.07)
+    for pts in ([(60, 44), (64, 54), (60, 62)], [(100, 46), (96, 56), (102, 66)], [(70, 66), (78, 70), (88, 68)]):
+        p.mark(p.line(pts, 1) & (p.part == pid), -1)
+    # Brustplatte mit Runen
+    p.add(p.poly([(68, 46 + b), (92, 46 + b), (96, 56 + b), (80, 66 + b), (64, 56 + b)]), G, base=4, tex=.03)
+    rune = "#5ae0c0" if f else "#3ab0a0"
+    p.glow(p.line([(80, 50 + b), (80, 61 + b)], 1) | p.line([(75, 53 + b), (80, 56 + b), (85, 53 + b)], 1)
+           | p.line([(74, 58 + b), (77, 60 + b)], 1) | p.line([(86, 58 + b), (83, 60 + b)], 1), rune)
+    p.glow(p.circ(80, 55.5 + b, 1.6), "#c8fff0")
+    # Schultern
+    for x in (46, 114):
+        p.add(p.ell(x, 44 + b, 12, 9), G, base=3, tex=.06)
+        p.mark(p.line([(x - 6, 42 + b), (x + 2, 46 + b)], 1), -1)
+    # vorderer Arm ruht auf dem Knie, Hand
+    p.add(p.ell(38, 60 + b, 9, 11), G, base=3, tex=.06)
+    p.add(p.ell(44, 74, 11, 8), G, base=3, tex=.06)
+    for k in range(4):
+        p.add(p.ell(36 + k * 5, 80, 2.6, 3), G, base=4, grad=0)
+    # Kopf
+    head = p.poly([(66, 18 + b), (94, 18 + b), (98, 26 + b), (96, 40 + b), (64, 40 + b), (62, 26 + b)])
+    p.add(head, G, base=3, tex=.05)
+    p.add(p.rect(64, 22 + b, 96, 27 + b), G, base=4, grad=0)                        # Stirn-Wulst
+    p.mark(p.line([(70, 35 + b), (90, 35 + b)], 1), -1)
+    for x in (72, 88):                                                                 # Augen zu, glimmen
+        p.glow(p.rect(x - 4, 29 + b, x + 4, 30 + b), "#2a8a80" if f else "#1e6a64")
+        p.glow(p.rect(x - 2, 29 + b, x + 2, 30 + b), "#7af0e0" if f else "#4ac0b4")
+    # Moos-Kappen mit Hängemoos
+    for (x, y, w) in ((80, 18, 14), (46, 36, 10), (114, 36, 10), (124, 50, 6)):
+        p.add(p.ell(x, y + b, w, 3.4) & (p.Y < y + b + 1.5), MOSS, base=3, grad=0)
+        for k in range(int(w)):
+            if hsh(14, x, k) < .35:
+                xx = x - w + k * 2
+                p.add(p.rect(xx, y + b, xx + 1, y + b + 2 + hsh(15, x, k) * 4), MOSS, base=2, grad=0, rim=False)
+    # Kristalle wachsen aus der Schulter, Pilze, Spross auf dem Kopf
+    for (x, y, hgt, lean) in ((110, 36, 12, -2), (116, 38, 8, 2), (122, 40, 6, 3)):
+        sh_ = p.poly([(x - 2.5, y + b), (x + lean, y - hgt + b), (x + 2.5, y + b)])
+        p.add(sh_, ICE, base=3, grad=.1)
+        p.mark(sh_ & (p.X < x + lean * .5), 1)
+    p.add(p.taper([(84, 16 + b), (86, 10 + b), (90, 7 + b)], 1.2, 1, 12), LEAF, base=3, grad=0)
+    p.add(p.ell(91, 7 + b, 2.6, 1.4), LEAF, base=4, grad=0)
+    p.add(p.ell(81, 8 + b, 2.4, 1.3), LEAF, base=4, grad=0)
+    for (x, y) in ((50, 34), (54, 35)):
+        p.add(p.rect(x, y + b, x + 1, y + 2 + b), STEM, base=3, grad=0)
+        p.add(p.ell(x + .5, y + b, 2, 1.2) & (p.Y < y + b + .3), ["#2a0e24", "#76285e", "#d05aa8", "#ffa0d8"], base=2, grad=0)
+    motes(p, 10, 14, f, ["#8af0e0", "#d0fff8"], box=(20, 6, 140, 60))
+    return p.render()
+
+
+# ------------------------------------------------------------------ 6 Schlafender Drache (neu)
+def drache(f):
+    p = Pic(W, H, seed=16)
+    b = 1 if f else 0
+    COIN = ["#3a1c06", "#7a4410", "#b87818", "#e8b028", "#ffd858", "#fff4b0"]
+    # Schatz-Hügel
+    p.add(p.ell(86, 98, 74, 14), COIN, base=2, tex=.25, grad=0)
+    for i in range(60):
+        x = 16 + hsh(16, i) * 140
+        y = 88 + hsh(16, i, 1) * 9 - max(0, 18 - abs(x - 86) * .25) * .4
+        p.add(p.ell(x, y, 2.2, 1.3), COIN, base=3 + (i % 2), grad=0)
+    # Truhe, Pokal
+    p.add(p.rect(132, 78, 150, 90), WOOD, base=3)
+    p.add(p.ell(141, 78, 9, 4) & (p.Y < 78.5), WOOD, base=4)
+    p.add(p.rect(132, 82, 150, 84) | p.rect(139, 80, 143, 86), BRASS, base=4, grad=0)
+    p.add(p.poly([(20, 80), (26, 80), (24, 86), (22, 86)]) | p.rect(21, 86, 26, 88), BRASS, base=4)
+    # Schwanz hinten (Bogen nach rechts, Spitze vorne)
+    tail = [(118, 62), (152, 64), (150, 92), (100, 90)]
+    pid_t = p.add(p.taper(tail, 14, 4, 60), SCALE, base=3, tex=.04)
+    # Körper (zusammengerollt)
+    body = p.ell(88, 62 + b * .5, 38, 20 - b * .5)
+    pid = p.add(body, SCALE, base=3, tex=.04)
+    # Schuppen-Bögen
+    for j in range(5):
+        for i in range(12):
+            x = 56 + i * 6 + (j % 2) * 3
+            y = 48 + j * 5
+            p.mark(p.ell(x, y, 3, 2.4, hole=.5) & (p.Y > y) & (p.part == pid), -1)
+    for i in range(12):
+        x = 112 + i * 3.6
+        p.mark(p.ell(x, 63 + math.sin(i) * 1, 2.4, 2, hole=.45) & (p.Y > 63) & (p.part == pid_t), -1)
+    # Bauchplatten
+    belly = p.ell(86, 76, 30, 7) & body
+    p.add(belly, BELLY, base=3, grad=0)
+    for k in range(9):
+        p.mark(p.line([(62 + k * 6, 70), (61 + k * 6, 84)], 1) & belly, -1)
+    # Rückenzacken
+    for i in range(9):
+        x = 62 + i * 7
+        y = 44 + (abs(i - 4) ** 1.6) * .5 + b * .5
+        h = 7 - abs(i - 3) * .6
+        p.add(p.poly([(x - 3, y + 2), (x + 1, y - h), (x + 3, y + 2)]), HORN, base=3, grad=.2)
+    # Flügel (gefaltet) mit Knochen und Haut-Feldern
+    wing = p.poly([(76, 50 + b), (96, 14 + b), (110, 10 + b), (130, 24 + b), (138, 42 + b), (118, 56 + b)])
+    wpid = p.add(wing, ["#120a22", "#1e1440", "#2e2260", "#423482", "#5848a4", "#7868c4"], base=3, grad=0)
+    bones = [(110, 10), (130, 24), (138, 42)]
+    for k, (bx, by) in enumerate(bones):
+        p.add(p.taper([(80, 50 + b), ((80 + bx) / 2 + 2, (50 + by) / 2 - 2 + b), (bx, by + b)], 3, 1.4, 30), HORN, base=2, grad=0)
+    for k in range(3):                                                                 # Felder abschattieren
+        p.mark(p.poly([(80, 50 + b), bones[k] if k < 3 else bones[2], (bones[k + 1] if k < 2 else (118, 56))]) & (p.part == wpid), -1 + (k % 2))
+    p.add(p.ell(96, 14 + b, 2.4, 2.4), HORN, base=4, grad=0)                           # Daumen-Kralle
+    # Hals und Kopf auf den Pfoten
+    p.add(p.taper([(66, 58 + b), (50, 60), (40, 66)], 16, 12, 30), SCALE, base=3, tex=.04)
+    head = p.ell(32, 67, 13, 9) | p.poly([(10, 68), (18, 62), (32, 60), (32, 76), (12, 76)]) | p.ell(13, 71, 5, 5)
+    hp = p.add(head, SCALE, base=3, tex=.03)
+    p.add(p.poly([(10, 75), (30, 76), (36, 79), (14, 80)]), SCALE, base=2)               # Unterkiefer
+    p.mark(p.line([(12, 76), (34, 77)], 1), -2)
+    for k in range(4):                                                                   # Zähnchen
+        p.dot(16 + k * 4, 77, "#e8dcc8")
+    p.add(p.poly([(20, 62), (36, 58), (40, 63), (24, 65)]), SCALE, base=4, grad=0)        # Brauen-Wulst
+    p.add(p.taper([(36, 61), (48, 54), (60, 53)], 4.5, 1.2, 30), HORN, base=3)           # Hörner
+    p.add(p.taper([(32, 60), (40, 50), (50, 46)], 3.6, 1.1, 30), HORN, base=4)
+    for (x, y) in ((44, 70), (40, 74), (48, 66)):                                         # Wangen-Stacheln
+        p.add(p.poly([(x, y - 1.5), (x + 6, y + 1), (x, y + 1.5)]), HORN, base=3, grad=0)
+    p.mark(p.ell(14, 68, 4, 2) & (p.part == hp), 1)
+    p.glow(p.line([(24, 67), (28, 68.5), (33, 67)], 1), "#0a0618")                       # Auge zu
+    p.glow(p.circ(10.5, 70, .9), "#0a0618")                                              # Nüster
+    # Pfoten vorn mit Krallen
+    for x in (44, 62):
+        p.add(p.ell(x, 80, 8, 5), SCALE, base=3)
+        for k in range(3):
+            p.add(p.poly([(x - 5 + k * 4, 83), (x - 3 + k * 4, 83), (x - 4 + k * 4, 86)]), HORN, base=4, grad=0, sep=False)
+    # Schwanz-Spitze vorne
+    p.add(p.poly([(96, 84), (86, 80), (88, 90)]), HORN, base=3)
+    # Rauchkringel aus der Nase
+    for k in range(3):
+        a = 200 - k * 60
+        p.glow(p.ell(4 - k * 1 + f, 62 - k * 6 - f * 2, 2.2 + k * .6, 1.6 + k * .4, hole=.35), "#a49aa8", a)
+    # Glut im Maul, Edelsteine im Schatz
+    p.glow(p.rect(14, 76, 30, 77), "#ff9a3a" if f else "#e86a2a")
+    for (x, y, c) in ((40, 90, "#ff6a8a"), (110, 92, "#7ad8ff"), (124, 88, "#9aff7a"), (70, 94, "#c890ff")):
+        p.glow(p.poly([(x, y - 2), (x + 2, y), (x, y + 2), (x - 2, y)]), c)
+        p.dot(x, y - 1, "#ffffff")
+    for i in range(8):                                                                    # Glitzer
+        x, y = 20 + hsh(17, i) * 130, 86 + hsh(17, i, 1) * 10
+        if (i + f) % 2:
+            p.dot(x, y, "#fffbe8")
+    return p.render()
+
+
+# ------------------------------------------------------------------ 8 Kristall-Wal (neu)
+def wal(f):
+    p = Pic(W, H, seed=18)
+    tail = -4 if f else 3
+    # Fels-Bröckchen hinter ihm: er schwimmt durch den Stein
+    for i in range(9):
+        x = 4 + hsh(18, i) * 14 + (i % 3) * 3
+        y = 22 + i * 6.5 + (hsh(18, i, 1) - .5) * 4
+        r = 1.6 + hsh(18, i, 2) * 2.2
+        p.add(p.ell(x + (f * 2 if i % 2 else -f), y, r * 1.2, r), ROCK, base=2 + (i % 2), grad=0)
+    for (x, y, r) in ((150, 20, 2.4), (156, 30, 1.8), (152, 76, 2.2), (157, 84, 1.6)):
+        p.add(p.ell(x, y, r * 1.2, r), ROCK, base=3, grad=0)
+    # Schwanzflosse (Facetten)
+    fl = p.poly([(118, 46), (140, 34 + tail), (156, 26 + tail), (148, 46), (156, 66 - tail), (140, 60 - tail), (118, 54)])
+    fp = p.add(fl, WHALE, base=3)
+    facets(p, fp, (118, 24, 158, 68), 3, 2, 81)
+    # Körper
+    body = p.ell(72, 50, 54, 21) | p.poly([(96, 38), (124, 45), (124, 55), (96, 64)])
+    bp = p.add(body, WHALE, base=3)
+    facets(p, bp, (16, 28, 126, 72), 9, 3, 82)
+    # innerer Kristallkern (leuchtet durch)
+    p.glow(p.ell(70, 48, 34, 9), "#9ad8ff", 60 if f else 40)
+    p.glow(p.ell(70, 48, 20, 5), "#d8f4ff", 60 if f else 40)
+    # Bauch mit Furchen
+    belly = p.ell(66, 62, 46, 9) & body
+    p.add(belly, ["#24406a", "#3a6494", "#5a8ebc", "#86b8dc", "#b4dcf2", "#e0f4ff"], base=3, grad=0)
+    for k in range(6):
+        p.mark(p.line([(24 + k * 3, 60 + k * .9), (108 - k * 4, 61 + k * .9)], 1) & belly, -1)
+    # Brustflosse
+    fin = p.poly([(52, 60), (62, 80 - (2 if f else 0)), (76, 78 - (1 if f else 0)), (72, 60)])
+    fp2 = p.add(fin, WHALE, base=2)
+    facets(p, fp2, (50, 58, 78, 82), 2, 2, 83)
+    # Kristall-Büschel auf dem Rücken
+    clusters = [(40, 32, 2, 10), (62, 29, 3, 16), (86, 30, 2, 13), (108, 37, 2, 8)]
+    for ci, (cx, cy, n, hgt) in enumerate(clusters):
+        for s in range(n):
+            off = (s - (n - 1) / 2) * 5
+            hh = hgt * (1 - abs(off) / 14) * (.75 + hsh(18, ci, s) * .4)
+            lean = off * .5
+            shard = p.poly([(cx + off - 2.6, cy + 3), (cx + off + lean, cy - hh), (cx + off + 2.6, cy + 3)])
+            p.add(shard, ICE, base=3, grad=.15)
+            p.mark(shard & (p.X < cx + off + lean * .4), 1)
+            p.mark(shard & (p.X > cx + off + lean * .4 + 1.2), -1)
+        p.add(p.ell(cx, cy + 3, n * 2.4, 2), WHALE, base=2, grad=0)                       # Fuß des Büschels
+    # Seitliche Kristalle
+    for (x, y) in ((40, 50), (84, 54), (102, 50)):
+        p.add(p.poly([(x - 2, y), (x + 4, y - 3), (x + 2, y + 2)]), ICE, base=4, grad=0)
+    # Auge, Maul
+    p.add(p.ell(30, 48, 4.2, 3.6), ["#0a1424", "#14243a", "#1e3450"], base=1, grad=0, rim=False)
+    p.glow(p.circ(30.5, 48, 2.2), "#8ad8ff" if f else "#6ac0f0")
+    p.dot(29.5, 47, "#ffffff")
+    p.mark(p.line([(25, 44), (34, 43)], 1), 1)
+    p.glow(p.line([(18, 56), (28, 58), (44, 57)], 1), "#0e1a34")
+    # Glitzer und Blasen
+    for i in range(9):
+        x, y = 26 + hsh(19, i) * 96, 32 + hsh(19, i, 1) * 28
+        if (i + f) % 2 and p.part[int(y), int(x)] > 0:
+            p.dot(x, y, "#ffffff")
+    for k in range(4):
+        cy = 36 - k * 7 - f * 3
+        p.glow(p.circ(18 - k, cy, 1.8 - k * .2) & ~p.circ(18 - k, cy, .8), "#a8e4ff", 200)
+    return p.render()
+
+
+# ------------------------------------------------------------------ 11 Gefallener Stern (neu)
+def stern(f):
+    p = Pic(W, H, seed=21)
+    cx, cy = 80, 50
+    # Krater: hinterer Wall
+    p.add(p.ell(80, 80, 72, 14), CRATER, base=2, tex=.15)
+    p.add(p.ell(80, 81, 58, 8), ["#0a0608", "#160c10", "#241418", "#341c1e"], base=1, tex=.2, grad=0, rim=False)
+    for k in range(9):                                                                     # glühende Risse
+        a = k / 9 * math.tau + .2
+        pts = [(80 + math.cos(a) * (6 + s * 8) + (hsh(21, k, s) - .5) * 4, 81 + math.sin(a) * (1.5 + s * 1.3)) for s in range(7)]
+        p.glow(p.line(pts, 1) & p.ell(80, 81, 57, 7.5), "#ffcc66" if (k + f) % 2 else "#ff8a3a")
+    # Stern mit Facetten (5 Zacken, je zwei Hälften)
+    rot = -math.pi / 2 + .22
+    pts = []
+    for i in range(10):
+        r = 28 if i % 2 == 0 else 12
+        a = rot + i / 10 * math.tau
+        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+    STAR = ["#5a3008", "#9a5a10", "#d89420", "#ffc838", "#ffe890", "#fffbe0", "#ffffff"]
+    sp = p.add(p.poly(pts), STAR, base=3, grad=0, rim=True)
+    for i in range(10):
+        tri = p.poly([(cx, cy), pts[i], pts[(i + 1) % 10]])
+        mx, my = (pts[i][0] + pts[(i + 1) % 10][0]) / 2 - cx, (pts[i][1] + pts[(i + 1) % 10][1]) / 2 - cy
+        lit = -(mx + my) / (math.hypot(mx, my) or 1)
+        p.mark(tri & (p.part == sp), 1 if lit > .3 else (-1 if lit < -.3 else 0))
+    # Gesicht: schläft und lächelt
+    p.glow(p.line([(73, 48), (75, 49), (77, 48)], 1) | p.line([(83, 48), (85, 49), (87, 48)], 1), "#7a4a08")
+    p.glow(p.line([(78, 53), (80, 54), (82, 53)], 1), "#7a4a08")
+    p.glow(p.ell(71, 52, 2, 1), "#ff9a7a", 160)
+    p.glow(p.ell(89, 52, 2, 1), "#ff9a7a", 160)
+    # vorderer Kraterrand aus Brocken (Stern steckt dahinter)
+    rubble(p, 14, 146, 92, seed=22, big=7, ramp=CRATER, mound=False)
+    for (x, y, r) in ((6, 84, 6), (154, 84, 6)):
+        p.add(p.ell(x, y, r, r * .7), CRATER, base=3, tex=.08)
+    # Stern-Splitter im Boden
+    for i, (x, y, h) in enumerate(((28, 76, 7), (40, 80, 5), (122, 77, 8), (134, 81, 5), (60, 86, 4), (104, 87, 4))):
+        sh_ = p.poly([(x - 2, y), (x + (1 if i % 2 else -1), y - h), (x + 2, y)])
+        p.add(sh_, STAR, base=4 if (i + f) % 2 else 3, grad=0)
+        p.mark(sh_ & (p.X < x), 1)
+    motes(p, 14, 21, f, ["#fff2a0", "#ffd890"], box=(20, 6, 140, 70))
+    return p.render()
+
+
+# ------------------------------------------------------------------ 12 Ur-Schildkröte (neu)
 def schildkroete(f):
     p = Pic(W, H, seed=22)
     hb = 1 if f else 0
-    p.add(p.ell(78, 98, 76, 8), ROCK, base=1, tex=.25, grad=0)
-    # Beine
-    for (x, y) in ((38, 80), (66, 84), (100, 84), (124, 80)):
-        p.add(p.ell(x, y, 9, 10) | p.rect(x - 9, y, x + 9, y + 10), SKIN, base=3, tex=.1)
+    rubble(p, 4, 156, 98, seed=23, big=5)
+    # Beine (hinten dunkler) mit Schuppen und Krallen
+    for (x, y, bs) in ((118, 82, 2), (40, 82, 2), (100, 86, 3), (64, 86, 3)):
+        lp = p.add(p.ell(x, y, 9, 8) | p.rect(x - 8, y, x + 8, y + 9), SKIN, base=bs, tex=.05)
+        for k in range(4):
+            p.mark(p.ell(x - 4 + (k % 2) * 6, y + 1 + (k // 2) * 4, 2.2, 1.6, hole=.4) & (p.part == lp), -1)
         for k in range(3):
-            p.add(p.ell(x - 5 + k * 5, y + 10, 2, 1.4), HORN, base=3, grad=0)
-    # Kopf und Hals
-    p.add(p.taper([(120, 66), (136, 62 + hb), (146, 60 + hb)], 14, 12, 20), SKIN, base=3, tex=.08)
-    p.add(p.ell(148, 60 + hb, 10, 8), SKIN, base=3)
-    p.glow(p.line([(149, 57 + hb), (153, 57 + hb)], 1), "#1a2410")       # müdes Auge
-    p.glow(p.line([(150, 64 + hb), (156, 63 + hb)], 1), "#1a2410")
-    # Panzer
-    shell = p.ell(78, 64, 56, 30) & (p.Y < 78)
-    p.add(shell, SHELL, base=3, tex=.06)
-    p.add(p.ell(78, 78, 58, 5), ["#2a2410", "#4a3e1c", "#6e5c2a", "#94803c", "#b8a258"], base=3, grad=0)  # Rand
-    # Panzer-Platten (Sechsecke)
-    for (cx, cy) in ((50, 60), (78, 52), (106, 60), (64, 70), (92, 70), (36, 72), (120, 72)):
-        hexm = p.poly([(cx + 11 * math.cos(a), cy + 7 * math.sin(a)) for a in [k / 6 * math.tau for k in range(6)]])
-        ring = hexm & ~p.poly([(cx + 9 * math.cos(a), cy + 5.4 * math.sin(a)) for a in [k / 6 * math.tau for k in range(6)]])
-        p.mark(ring & shell, -2)
-    # Wald oben: Bäume, Gras, Häuschen
-    p.add(p.ell(78, 37, 44, 6) & (p.Y < 40), MOSS, base=3, grad=0)
-    sway = 1 if f else 0
-    for (x, hgt, r) in ((44, 16, 7), (56, 22, 8), (100, 20, 8), (114, 14, 6), (70, 14, 6)):
-        p.add(p.rect(x - 1, 36 - hgt + r, x + 2, 38), WOOD, base=3, grad=0)
-        p.add(p.circ(x + sway, 36 - hgt, r) | p.circ(x + sway - r * .6, 36 - hgt + r * .5, r * .7) | p.circ(x + sway + r * .6, 36 - hgt + r * .5, r * .7), LEAF, base=3, tex=.1)
-    # Häuschen
-    p.add(p.rect(80, 22, 92, 34), ["#3a2418", "#5a3a26", "#7a5034", "#9a6844", "#b88458"], base=3)
-    p.add(p.poly([(78, 23), (86, 14), (94, 23)]), ["#3a1010", "#6a1e1a", "#9a2e26", "#c44a3a", "#e07058"], base=3)
-    p.glow(p.rect(83, 25, 86, 28), "#ffd890")
-    p.add(p.rect(89, 15, 91, 20), CITY, base=3, grad=0)
-    p.dot(90, 12 - f, "#b8b0c0", 150)
-    p.dot(89, 9 - f, "#b8b0c0", 100)
-    # Glühwürmchen im Wald
-    for i in range(5):
-        p.dot(46 + i * 15, 18 + (i * 7 + f * 3) % 12, "#c8ff9a", 220)
+            p.add(p.ell(x - 5 + k * 5, y + 9, 1.8, 1.2), HORN, base=3, grad=0)
+    # Kopf mit Falten, Auge zu
+    hx_, hy = 142, 64 + hb
+    p.add(p.taper([(118, 70), (130, 68 + hb), (138, 66 + hb)], 13, 11, 20), SKIN, base=3, tex=.04)
+    hp = p.add(p.ell(hx_, hy, 11, 8), SKIN, base=3, tex=.04)
+    for k in range(3):
+        p.mark(p.line([(124 + k * 4, 63 + hb), (126 + k * 4, 74 + hb)], 1), -1)
+    p.glow(p.line([(141, 61 + hb), (144, 62 + hb), (147, 61 + hb)], 1), "#1e2a1a")
+    p.glow(p.line([(148, 68 + hb), (152, 67 + hb)], 1), "#1e2a1a")
+    p.mark(p.ell(146, 59 + hb, 4, 1.5) & (p.part == hp), 1)
+    # Panzer: Unterrand-Platten
+    rimp = p.add(p.ell(78, 74, 58, 10) & (p.Y > 70), SHELL, base=2)
+    for k in range(12):
+        p.mark(p.line([(26 + k * 9, 72), (24 + k * 9, 84)], 1) & (p.part == rimp), -1)
+    # Panzer-Kuppel
+    dome = p.ell(78, 72, 54, 32) & (p.Y < 74)
+    dp = p.add(dome, SHELL, base=3)
+    # Schilde als eigene Teile (erhaben)
+    plates = [(78, 54, 10, 7), (56, 58, 10, 7), (100, 58, 10, 7), (36, 66, 8, 5), (120, 66, 8, 5),
+              (66, 68, 8, 4.5), (90, 68, 8, 4.5), (78, 44, 7, 4)]
+    for (x, y, w, h) in plates:
+        hexm = p.poly([(x - w, y), (x - w * .5, y - h), (x + w * .5, y - h), (x + w, y), (x + w * .5, y + h), (x - w * .5, y + h)]) & dome
+        pp = p.add(hexm, SHELL, base=4, tex=.03)
+        p.mark(p.poly([(x - w * .5, y - h * .4), (x + w * .5, y - h * .4), (x + w * .3, y + h * .4), (x - w * .3, y + h * .4)]) & (p.part == pp), -1)
+    # Erde und Wiese oben auf dem Panzer
+    soil = p.ell(78, 44, 40, 7) & (p.Y < 46)
+    p.add(soil, ["#1a120c", "#2e2016", "#463020", "#5e432c"], base=2, grad=0)
+    p.add(p.ell(78, 40, 40, 4) & (p.Y < 41), LEAF, base=4, grad=0)
+    # Bäume (verschiedene Arten)
+    trees = [(48, 40, 9, 0), (62, 38, 12, 1), (100, 38, 11, 0), (114, 40, 8, 1), (88, 40, 6, 2)]
+    for (x, y, h, kind) in trees:
+        p.add(p.rect(x - 1, y - h * .5, x + 1, y), WOOD, base=3, grad=0)
+        if kind == 1:                                                                     # Tanne
+            for k in range(3):
+                yy = y - h * .4 - k * h * .32
+                p.add(p.poly([(x - 7 + k * 1.6, yy), (x, yy - h * .45), (x + 7 - k * 1.6, yy)]), LEAF, base=3 + (k == 2), grad=.3)
+        else:
+            for (dx, dy, r) in ((-3, -h * .7, h * .5), (3, -h * .75, h * .48), (0, -h * 1.0, h * .5)):
+                p.add(p.circ(x + dx, y + dy, r), LEAF, base=3, grad=.3)
+                p.mark(p.circ(x + dx - r * .3, y + dy - r * .3, r * .4) & (p.part == len(p.parts) - 1), 1)
+            if kind == 2:                                                                 # Apfelbaum
+                for k in range(3):
+                    p.glow(p.circ(x - 2 + k * 2, y - h * .9 + (k % 2) * 2, .8), "#ff5a5a")
+    # Häuschen mit Licht, Zaun, Wasserfall vom Rand
+    p.add(p.rect(74, 30, 84, 38), ["#4a3a2c", "#6e5a44", "#927a5c", "#b49a74"], base=3)
+    p.add(p.poly([(72, 31), (79, 24), (86, 31)]), ["#3a0e10", "#6e1c1e", "#a8302c", "#d8504a"], base=3)
+    p.glow(p.rect(76, 33, 78, 35), "#ffd890" if f else "#ffc060")
+    p.add(p.rect(81, 26, 83, 29), CITY, base=3, grad=0)
+    for k in range(4):
+        p.add(p.rect(88 + k * 3, 37, 89 + k * 3, 40), WOOD, base=4, grad=0)
+    p.add(p.rect(88, 38, 98, 39), WOOD, base=3, grad=0)
+    wx = 36
+    for k in range(12):
+        y = 46 + k * 2
+        p.glow(p.rect(wx - (k // 4), y, wx + 2 - (k // 4), y + 2), "#8ad8ff" if (k + f) % 2 else "#c4f0ff", 220)
+    # Glühwürmchen über dem Wäldchen
+    motes(p, 10, 24, f, ["#e0ff8a", "#fff0a0"], box=(40, 14, 120, 40))
     return p.render()
 
 
-# ------------------------------------------------------------------ 13 Steinernes Auge
+# ------------------------------------------------------------------ 13 Steinernes Auge (neu)
 def waechter(f):
     p = Pic(W, H, seed=23)
-    closed = f == 1
-    # Steinplatte, eingelassen in Fels
-    p.add(p.ell(80, 50, 62, 40), ROCK_W, base=3, tex=.14)
-    p.mark(p.ell(80, 50, 62, 40, hole=.86), -1)
-    for k in range(10):     # Risse und Kerben
-        a = k / 10 * math.tau
-        p.mark(p.line([(80 + math.cos(a) * 46, 50 + math.sin(a) * 30), (80 + math.cos(a + .08) * 58, 50 + math.sin(a + .08) * 37)], 1), -1)
-    # Brauen-Wulst
-    p.add(p.poly([(42, 30), (80, 22), (118, 28), (116, 34), (80, 30), (44, 36)]), ROCK_W, base=4)
+    blink = f == 1
+    # Fels-Platte, unregelmäßiger Rand
+    pts = []
+    for i in range(36):
+        a = i / 36 * math.tau
+        r = 1 + (hsh(23, i) - .5) * .12
+        pts.append((80 + math.cos(a) * 62 * r, 50 + math.sin(a) * 42 * r))
+    slab = p.add(p.poly(pts), ROCK_W, base=2, tex=.12)
+    for pts2 in ([(26, 30), (36, 36), (34, 46)], [(130, 22), (124, 32)], [(120, 80), (130, 74), (140, 76)], [(30, 70), (40, 76)]):
+        p.mark(p.line(pts2, 1) & (p.part == slab), -1)
+    # gemeißelte Ringe
+    p.add(p.ell(80, 48, 50, 34, hole=.80), ROCK_W, base=3, tex=.06)
+    p.mark(p.ell(80, 48, 50, 34, hole=.9), -1)
+    # Runen-Steine im Ring
+    for k in range(14):
+        a = k / 14 * math.tau
+        x, y = 80 + math.cos(a) * 45, 48 + math.sin(a) * 30
+        p.add(p.ell(x, y, 3.4, 3), ROCK_W, base=4, grad=0)
+        on = (k + f) % 3 == 0
+        g = "#ff7aa0" if on else "#a83a5a"
+        if k % 3 == 0:
+            p.glow(p.line([(x, y - 1.5), (x, y + 1.5)], 1) | p.line([(x - 1, y - .5), (x + 1, y - .5)], 1), g)
+        elif k % 3 == 1:
+            p.glow(p.line([(x - 1, y + 1), (x, y - 1), (x + 1, y + 1)], 1), g)
+        else:
+            p.glow(p.rect(x - 1, y - 1, x + 1, y + 1), g)
     # Augenhöhle
-    p.add(p.ell(80, 48, 30, 16), ["#0e0a12", "#1a141e", "#2a2230", "#3a3044"], base=1, grad=0, rim=False)
-    if closed:
-        p.add(p.ell(80, 48, 29, 15) & (p.Y < 49), ROCK_W, base=3)
-        p.add(p.ell(80, 49, 29, 3) & (p.Y > 47), ROCK_W, base=2, grad=0)
-        p.glow(p.line([(52, 49), (80, 51), (108, 49)], 1), "#ff6a8a", 180)
-    else:
-        p.add(p.ell(80, 48, 26, 13), WHITE, base=3, grad=.25)
-        p.add(p.circ(80, 47, 11), EYE_RED, base=3, grad=.2)
-        p.mark(p.circ(80, 47, 11) & ~p.circ(80, 47, 9.5), -1)
-        p.glow(p.ell(80, 47, 3, 7), "#12040a")          # Schlitz-Pupille
-        p.glow(p.circ(75, 42, 2), "#ffffff")
-        p.dot(84, 51, "#ffd0dc")
-        # Lider
-        p.add(p.ell(80, 48, 30, 16) & ~p.ell(80, 48, 27, 13.5) & (p.Y < 48), ROCK_W, base=3)
-    # Runen unten
-    for i in range(6):
-        x = 36 + i * 17
-        y = 80 - abs(i - 2.5) * 2
-        p.glow(p.rect(x, y, x + 6, y + 1) | p.rect(x + 2, y - 2, x + 4, y + 3), "#ff6a8a" if (i + f) % 2 == 0 else "#c03a5a")
-    # Ranken
-    for k in range(3):
-        x = 24 + k * 50
-        p.add(p.taper([(x, 12 + k * 4), (x + 6, 30), (x + 2, 44)], 2, 1, 18), MOSS, base=3, grad=0, sep=False)
+    sock = p.ell(80, 48, 30, 15)
+    p.add(sock, ["#08060c", "#120c16", "#1c1420", "#261c2a"], base=1, grad=0, rim=False)
+    # Augapfel
+    eye = p.ell(80, 48, 26, 12.5)
+    p.add(eye, ["#4a4050", "#8a8094", "#bcb4c4", "#e2dce6", "#f6f2f8", "#ffffff"], base=4, grad=.3)
+    for k in range(6):                                                                       # Äderchen
+        a = (k / 6) * math.pi + (math.pi if k % 2 else 0) * 0
+        x0 = 56 + k * 9
+        p.glow(p.line([(x0, 44 + (k % 3)), (x0 + 3, 46 + (k % 2)), (x0 + 5, 47)], 1) & eye & ~p.circ(80, 48, 12), "#e8a0b0", 140)
+    # Iris mit Strahlen, Schlitz-Pupille, Glanz
+    iris = p.circ(80, 48, 10.5) & eye
+    ip = p.add(iris, EYE_RED + ["#ffd0dc"], base=3, grad=0, sep=False)
+    for k in range(16):
+        a = k / 16 * math.tau
+        p.mark(p.line([(80 + math.cos(a) * 4, 48 + math.sin(a) * 4), (80 + math.cos(a) * 9.5, 48 + math.sin(a) * 9.5)], 1) & (p.part == ip), -1 if k % 2 else 1)
+    p.mark(p.circ(80, 48, 10.5) & ~p.circ(80, 48, 9.3) & (p.part == ip), -2)
+    p.glow(p.ell(80, 48, 1.8, 7), "#14040a")
+    p.glow(p.ell(75, 43, 2.6, 1.8), "#ffffff", 230)
+    p.dot(84, 52, "#ffd0dc", 200)
+    # Lider aus Stein (beim Blinzeln fast zu)
+    big = p.ell(80, 48, 34, 19)
+    opening = p.ell(80, 52, 27, 2.4) if blink else p.ell(80, 48, 27, 13.2)
+    p.add(big & ~opening & (p.Y < (52 if blink else 48)), ROCK_W, base=3, tex=.06)
+    p.add(big & ~opening & (p.Y >= (52 if blink else 48)), ROCK_W, base=2, tex=.06)
+    p.mark((p.ell(80, 52, 29, 4.2) if blink else p.ell(80, 48, 29, 15)) & ~opening & big, -1)
+    p.mark(p.ell(80, 48, 33, 18, hole=.86) & (p.Y < 48), 1)
+    # Ranken und Wurzeln über dem Rand, Moos
+    for k, pts2 in enumerate(([(40, 12), (46, 24), (42, 38), (46, 52)], [(110, 10), (116, 22), (112, 34)], [(70, 8), (66, 16), (68, 24)])):
+        p.add(p.taper(pts2, 2, 1, 30), MOSS, base=3, grad=0)
+        for i in range(1, 6):
+            x, y = bez(pts2, i / 6)
+            p.add(p.ell(x + (1.5 if i % 2 else -1.5), y, 1.6, 1), LEAF, base=4, grad=0)
+    for (x, y, w) in ((60, 10, 14), (100, 9, 12), (34, 22, 8)):
+        p.add(p.ell(x, y, w, 3) & (p.Y < y + 1), MOSS, base=3, grad=0)
+    # kleine Tropfsteine unten
+    for (x, h) in ((54, 6), (62, 4), (98, 5), (108, 7)):
+        p.add(p.poly([(x - 2, 88), (x, 88 + h), (x + 2, 88)]), ROCK_W, base=3, grad=0)
     return p.render()
 
 
@@ -637,7 +915,6 @@ def grid_sheet(frames, fw, fh, anims, cols):
 RUST = ["#1e0e08", "#3e1c10", "#6a3418", "#94502a", "#b8703a", "#d89a5a"]
 STEEL = ["#16141c", "#2c2a36", "#45424f", "#615e6c", "#827f8c", "#a8a6b0"]
 PEARL = ["#6a5a74", "#a494aa", "#d6cade", "#f2ecf6", "#ffffff"]
-CORAL = ["#3a0e1e", "#6e1c34", "#a8304a", "#e0506a", "#ff8a96", "#ffc4c4"]
 CLAM = ["#2a1a2a", "#4e3448", "#7a566a", "#a88090", "#d0aab4", "#f0d4d8"]
 SEA = ["#0a1e2e", "#123850", "#1e5a78", "#2e84a0", "#4ab4c8", "#8ae4ec"]
 KELP = ["#0e2418", "#1a3e26", "#2a6034", "#3e8444", "#5eaa58", "#8ad07a"]
