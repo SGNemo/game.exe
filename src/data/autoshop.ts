@@ -12,7 +12,8 @@ import { fmt, pct } from '../format';
 import type { UpgradeDef } from './upgrades';
 
 /** Kugel-Trichter: Abstand zwischen zwei automatischen Einwürfen (Index = 1 + Trichter-Takt). */
-export const autoDropEvery = (l: number) => [0, 15, 9, 6, 4, 2.5, 1.5][Math.min(6, l)];
+/** Trichter-Tempo in Kugeln pro Sekunde je Stufe (Wunsch der Person: nicht mehr alle auf einmal). */
+export const autoDropEvery = (l: number) => [0, 0.5, 0.8, 1.2, 1.8, 2.6, 4][Math.min(6, l)];
 /** Flinke Helfer: Takt-Faktor der Kauf-Automatiken und des Pack-Boten je Stufe. */
 export const AUTO_TAKT_STEP = 0.12;
 export const autoTaktMult = (l: number) => 1 - AUTO_TAKT_STEP * l;
@@ -31,7 +32,7 @@ const sw = (id: string, name: string, text: string, baseCost: number, unlockOre:
 
 export const AUTO_UPGRADES: UpgradeDef[] = [
   // Schalter (0/1). Reihenfolge = Reihenfolge im Laden; wann sie kommen, steht in SHOP_LEVEL (data/shop.ts).
-  sw('trichter', 'Kugel-Trichter', 'wirft gesammelte Kugeln von selbst ein (Takt: siehe Trichter-Takt)', 180, 100, 'brett'),
+  sw('trichter', 'Kugel-Trichter', 'wirft gesammelte Kugeln von selbst ein, Stück für Stück (Tempo: siehe Trichter-Takt)', 180, 100, 'brett'),
   sw('au_kruemel', 'Krümel-Werber', 'kauft Krümel-Upgrades von selbst', 2500, 2000),
   sw('au_brett', 'Brett-Meister', 'baut das Nagelbrett von selbst aus', 3500, 3000, 'brett'),
   sw('au_packs', 'Pack-Bote', 'öffnet Packs von selbst', 3000, 3000, 'packs'),
@@ -41,7 +42,7 @@ export const AUTO_UPGRADES: UpgradeDef[] = [
   sw('au_verwalter', 'Verwalter', 'kauft Pack- und Offline-Upgrades von selbst', 8000, 8000, 'offline'),
   // Verbesserungen (gedeckelt)
   { id: 'trichter_takt', name: 'Trichter-Takt', group: 'Automatik-Ausbau', baseCost: 468, growth: 2.6, max: 5, unlockOre: 100, depthStep: 6, needUp: 'trichter',
-    effect: l => `Trichter wirft alle ${fmt(autoDropEvery(1 + l))} s ein` },
+    effect: l => `Trichter wirft ${fmt(autoDropEvery(1 + l))} Kugeln pro Sekunde ein` },
   { id: 'auto_takt', name: 'Flinke Helfer', group: 'Automatik-Ausbau', baseCost: 6000, growth: 5, max: 4, unlockOre: 3000, depthStep: 0, needAnyAuto: true,
     effect: l => `Kauf-Automatiken und Pack-Bote: Takt ${pct(1 - autoTaktMult(l))} kürzer` },
 ];

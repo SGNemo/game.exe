@@ -85,7 +85,7 @@ function applyOffline(s: GameState, now: number) {
       <div style="font-size:20px">+<b style="color:var(--ore)">${oreTxt(r.ore)}</b></div>
       ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${oreTxt(r.shards, 'Splitter')}</b></div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
-      ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Regen: <b style="color:var(--ore)">${r.rainBalls}</b> Kugeln fallen aufs Nagelbrett!</div>` : ''}
+      ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Kugeln: <b style="color:var(--ore)">${r.rainBalls}</b> warten im Trichter. Wirf sie ein!</div>` : ''}
     </div>
     ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="primary" id="ok">Weiter</button></div>`);
@@ -514,8 +514,9 @@ async function start() {
     txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m`);
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
-    txt('dropn', fmt(s.store.n));
-    const auto = game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto in ${Math.max(0, Math.ceil(game.st.plinko.autoDrop - game.autoDropT))} s` : '';
+    const bonusN = s.store.bn || 0;
+    txt('dropn', fmt(s.store.n + bonusN));
+    const auto = (game.st.plinko.autoDrop > 0 && s.store.n > 0 ? ` · Auto ${fmt(game.st.plinko.autoDrop)}/s` : '') + (bonusN ? ` · ${fmt(bonusN)} Willkommens-Kugeln` : '');
     txt('dropval', (s.store.n ? `zusammen ${oreTxt(s.store.value, 'Erz-Wert')} · Platz für ${fmt(cap)}` : game.dropping ? `${fmt(game.dropping)} rollen …` : `Platz für ${fmt(cap)}`) + auto);
     css('dropfill', 'width', Math.min(100, Math.round((s.store.n / cap) * 100)) + '%');
     $('drop').classList.toggle('full', s.store.n >= cap);

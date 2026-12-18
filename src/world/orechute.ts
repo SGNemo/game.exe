@@ -135,9 +135,9 @@ export class OreChute {
     for (const f of this.puffs) { f.t += dt; if (f.t < 0.35) this.puffs[p++] = f; }
     this.puffs.length = p;
     const cap = Math.max(1, g.st.storeCap);
-    const goal = Math.min(1, (g.s.store.n + g.dropping) / cap);
+    const goal = Math.min(1, (g.s.store.n + (g.s.store.bn || 0) + g.dropping) / cap);
     this.fill += (goal - this.fill) * Math.min(1, dt * 5);
-    const want = g.s.store.n + g.dropping;
+    const want = g.s.store.n + (g.s.store.bn || 0) + g.dropping;
     this.count += (want - this.count) * Math.min(1, dt * 6);
     this.gulp = Math.max(0, this.gulp - dt * 5);
   }
