@@ -52,6 +52,7 @@ export class BlockFx {
       g.rewards.toast({ text: 'Neu: ' + def.name, sub: def.hint, color: def.color });
       const [x, y] = f.center(i);
       g.ring(x, y, def.color, 20);
+      g.momentAt = { x, y, t: g.time };
       return; // eine Meldung reicht pro Runde
     }
   }
