@@ -57,7 +57,8 @@ describe('Regler „Effekte“', () => {
       expect(low[k]).toBeLessThan(normal[k]);
       expect(high[k]).toBeGreaterThan(normal[k]);
     }
-    expect(normal).toMatchObject({ glow: 1, count: 1, shake: 1 });
+    expect(normal).toMatchObject({ glow: 1, count: 1 });
+    expect(normal.shake).toBeLessThan(1); // Wunsch der Person: kein Dauerwackeln
   });
 
   it('Effekt-Mengen folgen dem Regler, verschwinden aber nie ganz', () => {

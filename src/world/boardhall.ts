@@ -12,7 +12,7 @@ import { drawSprite, hasAnim, sheets } from '../assets';
 import { BLOCK } from './field';
 import { seamless } from './rockart';
 import { glowPx } from './glow';
-import { SLOT_W, SLOT_H, BIG_H } from './plinko';
+import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
@@ -65,7 +65,7 @@ export class BoardHall {
   box(): HallBox {
     const g = this.g, px = g.px as unknown as { slotBox?: () => { cx: number }; build?: number };
     let slotL: number | null = null;
-    if (px?.slotBox) slotL = px.slotBox().cx - SLOT_W / 2 - 6;
+    if (px?.slotBox) slotL = px.slotBox().cx - SLOT_W * SLOT_SCALE / 2 - 6;
     const d = g.deep as unknown as { on: boolean; left: number; right: number };
     return hallBox(g.boardLeft, g.boardRight, g.field.height, g.boardBottom(), slotL, d.on ? d.left : undefined, d.on ? d.right : undefined);
   }
@@ -268,7 +268,7 @@ export class BoardHall {
 
   private slotRight(): number {
     const px = this.g.px as unknown as { slotBox?: () => { cx: number } };
-    return px?.slotBox ? px.slotBox().cx + SLOT_W / 2 : -1e9;
+    return px?.slotBox ? px.slotBox().cx + SLOT_W * SLOT_SCALE / 2 : -1e9;
   }
 
   /** Laternen an Ketten (sanft, kein Blinken), Licht in der Dunkelheit, Staub im Licht. */

@@ -763,7 +763,7 @@ export class UpgradePanel {
       const want = s.buyMode === 0 ? 0 : s.buyMode;
       let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s, r.def), cap, memOf(s, r.def), max);
       if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s, r.def), cap, memOf(s, r.def), max));
-      const can = !atMax && !locked && n > 0 && cost <= s.ore;
+      const can = !atMax && !locked && n > 0 && cost <= s.ore && hasMats(s, r.def.id);
       r.el.classList.toggle('can', can);
       r.el.classList.toggle('max', atMax);
       r.el.classList.toggle('locked', locked);

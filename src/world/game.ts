@@ -2346,8 +2346,11 @@ export class Game {
     this.sparkle(x, y, 40);
     for (let n = 0; n < 3; n++) this.ring(x, y, ['#ffffff', '#b6f0ff', '#ffd6f0'][n], 30 + n * 20);
     sfx('ultra');
-    this.banner = { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
-    this.shake = 8;
+    const first = this.s.ultra === 1 && !Object.values(this.s.ultraUps || {}).some(v => v > 0);
+    this.banner = first
+      ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff' }
+      : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
+    this.shake = Math.max(this.shake, 8);
     this.emit('ultra');
   }
 
@@ -3338,7 +3341,7 @@ export class Game {
     }
 
     ctx.save();
-    const sh = this.shake * FX.shake;
+    const sh = this.shake >= FX.shakeMin ? this.shake * FX.shake : 0;
     ctx.translate(W / 2 + (sh ? (rnd() - 0.5) * sh : 0), H / 2 + (sh ? (rnd() - 0.5) * sh : 0));
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
