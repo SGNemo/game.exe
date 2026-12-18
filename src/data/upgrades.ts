@@ -382,11 +382,12 @@ function autoVisible(s: GameState, u: UpgradeDef): boolean {
 }
 
 /** Kauft die günstigste sichtbare Stufe, wenn genug Erz da ist (Vorarbeiter, Simulation). Gibt die ID zurück. */
-export function buyCheapest(s: GameState): string | null {
-  return buyCheapestIn(s);
+export function buyCheapest(s: GameState, share = 1): string | null {
+  return buyCheapestIn(s, undefined, share);
 }
 /** Wie buyCheapest, aber nur in diesen Gruppen (Lauf-Automatiken). Ohne Gruppen: alle. */
-export function buyCheapestIn(s: GameState, groups?: readonly string[]): string | null {
+/** Wunsch der Person: Auto-Käufe nutzen nur diesen Anteil des Erzes (Rest bleibt für eigene Käufe). */
+export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 1): string | null {
   let best: UpgradeDef | null = null, bc = Infinity;
   for (const u of UPGRADES) {
     if (groups && !groups.includes(u.group)) continue;
@@ -397,7 +398,7 @@ export function buyCheapestIn(s: GameState, groups?: readonly string[]): string 
     const c = levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
-  if (!best || bc > s.ore) return null;
+  if (!best || bc > s.ore * share) return null;
   payMats(s, best.id);
   s.ore -= bc;
   s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;

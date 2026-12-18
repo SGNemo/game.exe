@@ -803,6 +803,8 @@ export class Game {
   }
   /** Schalter in den Einstellungen (kb-cam-tour). */
   tourOn = true;
+  /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */
+  autoShare = 1;
   private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
   /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
   private rectGoal(r: [number, number, number, number]) {
@@ -3106,7 +3108,7 @@ export class Game {
       this.autoBuyT += dt;
       if (this.autoBuyT >= ks.autoBuyEvery) {
         this.autoBuyT = 0;
-        const id = buyCheapest(this.s);
+        const id = buyCheapest(this.s, this.autoShare);
         if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
       }
     }
@@ -3118,7 +3120,7 @@ export class Game {
       const at = (this.autoT[a.id] || 0) + dt;
       if (at < autoEvery(this.s, a.id)) { this.autoT[a.id] = at; continue; }
       this.autoT[a.id] = 0;
-      const id = buyCheapestIn(this.s, a.groups);
+      const id = buyCheapestIn(this.s, a.groups, this.autoShare);
       if (!id) continue;
       changed = true;
       const u = UPGRADE_BY_ID[id];
