@@ -1,0 +1,14 @@
+/* Runde 25: eigenes Tiergarten-Gebiet (ui/zoopark.ts) */
+.zoopark { position: fixed; inset: 0; z-index: 9; background: #0c0818; opacity: 0; pointer-events: none; transition: opacity .35s ease; overflow: hidden; }
+.zoopark.on { opacity: 1; pointer-events: auto; }
+.zoopark .zp-tx { position: absolute; left: 0; top: 0; pointer-events: none; transform: scale(1.06); transition: transform .6s ease; }
+.zoopark.on .zp-tx { transform: scale(1); }
+.zoopark .zp-cv { position: absolute; left: 0; top: 0; image-rendering: pixelated; transform: scale(1.06); transition: transform .6s ease; }
+.zoopark.on .zp-cv { transform: scale(1); }
+.zp-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; zoom: var(--ui); pointer-events: none; }
+.zp-title { display: grid; gap: 4px; background: rgba(20,10,34,.78); padding: 8px 14px; border: 2px solid #4a2e6a; }
+.zp-title b { font: 22px/1 Silkscreen, monospace; color: #9af07a; text-shadow: 2px 2px 0 #000; }
+.zp-stats { font: 13px Silkscreen, monospace; color: var(--dim); }
+.zp-btns { display: flex; gap: 8px; pointer-events: auto; }
+.zp-btns button { font: 15px Silkscreen, monospace; padding: 8px 14px; }
+.zp-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); zoom: var(--ui); font: 13px Silkscreen, monospace; color: #fff0f8; background: rgba(20,10,34,.7); padding: 6px 12px; pointer-events: none; white-space: nowrap; }

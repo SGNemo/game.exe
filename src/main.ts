@@ -52,6 +52,8 @@ import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
+import { openZooPark } from './ui/zoopark';
+import './ui/zoopark.css';
 import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { reloadFresh, versionText, watchForUpdates } from './version';
@@ -278,6 +280,8 @@ async function start() {
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
+  // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
+  game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
   game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
@@ -592,8 +596,10 @@ async function start() {
       const steps = Math.max(1, Math.min(8, Math.ceil(sdt / STEP - 0.01)));
       for (let i = 0; i < steps; i++) game.update(sdt / steps);
     }
-    game.render(ctx);
-    game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
+    if (!game.parkOpen) { // Runde 25: im Tiergarten-Gebiet ist die Welt verdeckt
+      game.render(ctx);
+      game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
+    }
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }

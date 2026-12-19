@@ -460,6 +460,9 @@ export class Game {
   private listeners: ((e: GameEvent, info?: string) => void)[] = [];
   /** Runde 12: Klick auf einen Ort in der Welt (Gebäude, Statue, Haus, 'board') -> Upgrade-Leiste öffnet ihn. */
   onPlace?: (kind: string) => void;
+  /** Runde 25: eigenes Tiergarten-Gebiet öffnen (ui/zoopark.ts); solange offen, malt main.ts die Welt nicht. */
+  onZooPark?: () => void;
+  parkOpen = false;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
   /** Runde 25: Klick auf die Los-Bude in der Spielstube öffnet die Rubbellose. */

@@ -5,6 +5,7 @@ import { ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BONUS_NAME, FEED_PER, FRIEND_STEPS, 
 import { fmt, pct } from '../format';
 import type { Game } from '../world/game';
 import { drawAnimal } from '../world/zoo';
+import { drawSprite, hasAnim } from '../assets';
 import { esc, openModal } from './modal';
 
 /** Tier als kleines Bild (Platzhalter-Grafik, 4-fach vergrößert). */
@@ -15,7 +16,11 @@ function animalCanvas(id: string, known: boolean): HTMLCanvasElement {
   c.style.imageRendering = 'pixelated';
   const ctx = c.getContext('2d')!;
   const a = ANIMALS.find(x => x.id === id)!;
-  drawAnimal(ctx, a, 13, 18, 0, 1, 0, 1);
+  // Runde 25: neu gemalte Tiere in voller Auflösung
+  if (hasAnim('tier_' + id, id + '_idle')) {
+    c.width = 40; c.height = 32;
+    drawSprite(ctx, 'tier_' + id, id + '_idle', 0, 20, 14);
+  } else drawAnimal(ctx, a, 13, 18, 0, 1, 0, 1);
   if (!known) c.style.filter = 'brightness(0)';
   return c;
 }
