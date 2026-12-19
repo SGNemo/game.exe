@@ -19,6 +19,7 @@ import { BLOCK, type Field } from './field';
 import type { Pocket } from './expgen';
 import { glow, glowPx } from './glow';
 import { campBedRest, campBedShare, campBench, campFood, campWarm, } from '../data/camp';
+import { campNiche } from './minedeco';
 import { GROUND_Y } from './field';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import type { Game } from './game';
@@ -29,8 +30,8 @@ export const CAMP_HOUSE = -2;
 
 type Kr = Game['krumel'][number];
 /** Runde 13: Station in der Lagerhöhle */
-interface CampSpot { kind: 'tents' | 'bed' | 'cook' | 'bench'; x: number; lvl: number }
-interface CampLayout { x0: number; x1: number; spots: CampSpot[]; ropes: number[] }
+export interface CampSpot { kind: 'tents' | 'bed' | 'cook' | 'bench'; x: number; lvl: number }
+export interface CampLayout { x0: number; x1: number; spots: CampSpot[]; ropes: number[] }
 interface Need { x: number; y: number; holz: number; zahnrad: number; kristall: number; label: string }
 
 export class ExpeditionPlus {
@@ -208,6 +209,8 @@ export class ExpeditionPlus {
   }
 
   /** Runde 13: Ausbau-Stufen der Lager-Stationen */
+  /** Gesamt-Ausbau der Lagerhöhle (0..12), für die Deko */
+  campLevel() { const u = this.campUp(); return Math.min(3, u.fire) + Math.min(3, u.cook) + Math.min(3, u.bed) + Math.min(3, u.bench); }
   campUp() {
     const e = this.g.st.expedition;
     return { fire: e.campLvFire, cook: e.campLvCook, bed: e.campLvBed, bench: e.campLvBench };
@@ -599,7 +602,9 @@ export class ExpeditionPlus {
       if (up.cook) right.push(['cook', up.cook]);
       for (const [kind, lvl] of right) { const [rx, re] = place(edgeR + 4, 1, 32); st.push({ kind, x: rx, lvl }); edgeR = re; }
     }
-    const lay: CampLayout = { x0: Math.min(x0, edgeL - 6), x1: Math.max(x1, edgeR + 6), spots: st, ropes };
+    // Runde 29: mit dem Ausbau wird die Höhle an beiden Enden etwas breiter (Nischen für Kisten, Lore, Wäsche …)
+    const E = any ? campNiche(this.campLevel()) : 0;
+    const lay: CampLayout = { x0: Math.max(f.left + 2, Math.min(x0, edgeL - 6) - E), x1: Math.min(f.left + f.width - 2, Math.max(x1, edgeR + 6) + E), spots: st, ropes };
     this.campLay = { key, lay };
     return lay;
   }
@@ -631,6 +636,8 @@ export class ExpeditionPlus {
         ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 3, TOP + 4, 8, 2); ctx.fillStyle = '#5a3420';
       }
     }
+    const T = this.campLevel(), deco = g.mineDeco;
+    deco.renderCampBack(ctx, lay, T, TOP, FLOOR);
     // Seile, die durch die Höhle laufen, wieder drüber
     ctx.fillStyle = 'rgba(160,122,82,0.9)';
     for (const r of lay.ropes) if (r > lay.x0 && r < lay.x1 && (r < f.shaftX0 || r > f.shaftX1)) ctx.fillRect(Math.round(r), TOP, 1, FLOOR - TOP);
@@ -639,6 +646,7 @@ export class ExpeditionPlus {
     ctx.fillStyle = '#a8703f'; ctx.fillRect(lay.x0, cy + 4, lay.x1 - lay.x0, 1);
     ctx.fillStyle = '#3a2214';
     for (let x = lay.x0 + 6; x < lay.x1; x += 9) ctx.fillRect(x, cy + 5, 1, 2);
+    deco.renderCampMid(ctx, lay, T, TOP, FLOOR);
     // Zelte: im Schacht (wie bisher) oder in der Höhle links
     const tents = lay.spots.find(s => s.kind === 'tents');
     const tentX = tents ? [tents.x - 9, tents.x + 9] : [cx - 10, cx + 12];
@@ -662,6 +670,7 @@ export class ExpeditionPlus {
     this.campCrew(ctx, lay, cx, FLOOR);
     // Stationen
     for (const sp of lay.spots) if (sp.kind !== 'tents' && own) drawSprite(ctx, 'camp', `${sp.kind}_${sp.lvl}`, t + sp.x * 0.01, sp.x, SY);
+    deco.renderCampCrew(ctx, lay, T, TOP, FLOOR);
     // sanftes, ruhiges Licht (kein Pulsieren)
     glowPx(ctx, cx + 1, FLOOR - 6, 22 + 8 * up.fire, 'warm', 0.4 + 0.08 * up.fire);
     for (const sp of lay.spots) {
@@ -745,8 +754,11 @@ export class ExpeditionPlus {
       const [cx, cy] = this.campCenter(), up = this.campUp();
       out.push([cx, cy, 26 + 6 * up.fire]);
       // Runde 13: Stationen der Lagerhöhle leuchten mit
-      for (const sp of this.campLayout()?.spots ?? []) if (sp.kind !== 'tents') out.push([sp.x, cy, 16]);
+      const lay = this.campLayout();
+      for (const sp of lay?.spots ?? []) if (sp.kind !== 'tents') out.push([sp.x, cy, 16]);
+      if (lay) g.mineDeco.campLights(out, lay, this.campLevel(), GROUND_Y + 30, -2);
     }
+    g.mineDeco.shaftLights(out);
     for (const c of this.ultraFound) if (f.isAlive(c)) { const [x, y] = f.center(c); out.push([x, y, 16]); }
   }
 }
