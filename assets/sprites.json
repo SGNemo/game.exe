@@ -171007,7 +171007,7 @@
       "file": "sprites/tier_hase.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "hase_idle": {
           "frames": [
@@ -171066,6 +171066,64 @@
             17
           ],
           "fps": 2
+        },
+        "hase_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "hase_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "hase_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "hase_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "hase_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "hase_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "hase_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171073,7 +171131,7 @@
       "file": "sprites/tier_igel.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "igel_idle": {
           "frames": [
@@ -171132,6 +171190,64 @@
             17
           ],
           "fps": 2
+        },
+        "igel_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "igel_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "igel_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "igel_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "igel_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "igel_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "igel_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171139,7 +171255,7 @@
       "file": "sprites/tier_maus.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "maus_idle": {
           "frames": [
@@ -171198,6 +171314,64 @@
             17
           ],
           "fps": 2
+        },
+        "maus_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "maus_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "maus_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "maus_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "maus_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "maus_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "maus_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171205,7 +171379,7 @@
       "file": "sprites/tier_frosch.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "frosch_idle": {
           "frames": [
@@ -171264,6 +171438,64 @@
             17
           ],
           "fps": 2
+        },
+        "frosch_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "frosch_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "frosch_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "frosch_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "frosch_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "frosch_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "frosch_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171271,7 +171503,7 @@
       "file": "sprites/tier_fuchs.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "fuchs_idle": {
           "frames": [
@@ -171330,6 +171562,64 @@
             17
           ],
           "fps": 2
+        },
+        "fuchs_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "fuchs_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "fuchs_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "fuchs_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "fuchs_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "fuchs_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "fuchs_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171337,7 +171627,7 @@
       "file": "sprites/tier_kauz.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "kauz_idle": {
           "frames": [
@@ -171396,6 +171686,64 @@
             17
           ],
           "fps": 2
+        },
+        "kauz_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "kauz_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "kauz_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "kauz_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "kauz_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "kauz_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "kauz_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171403,7 +171751,7 @@
       "file": "sprites/tier_otter.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "otter_idle": {
           "frames": [
@@ -171462,6 +171810,64 @@
             17
           ],
           "fps": 2
+        },
+        "otter_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "otter_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "otter_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "otter_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "otter_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "otter_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "otter_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171469,7 +171875,7 @@
       "file": "sprites/tier_kroete.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "kroete_idle": {
           "frames": [
@@ -171528,6 +171934,64 @@
             17
           ],
           "fps": 2
+        },
+        "kroete_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "kroete_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "kroete_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "kroete_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "kroete_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "kroete_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "kroete_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171535,7 +171999,7 @@
       "file": "sprites/tier_panda.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "panda_idle": {
           "frames": [
@@ -171594,6 +172058,64 @@
             17
           ],
           "fps": 2
+        },
+        "panda_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "panda_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "panda_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "panda_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "panda_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "panda_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "panda_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171601,7 +172123,7 @@
       "file": "sprites/tier_axolotl.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "axolotl_idle": {
           "frames": [
@@ -171660,6 +172182,64 @@
             17
           ],
           "fps": 2
+        },
+        "axolotl_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "axolotl_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "axolotl_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "axolotl_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "axolotl_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "axolotl_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "axolotl_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171667,7 +172247,7 @@
       "file": "sprites/tier_drache.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "drache_idle": {
           "frames": [
@@ -171726,6 +172306,64 @@
             17
           ],
           "fps": 2
+        },
+        "drache_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "drache_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "drache_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "drache_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "drache_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "drache_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "drache_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171733,7 +172371,7 @@
       "file": "sprites/tier_fohlen.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "fohlen_idle": {
           "frames": [
@@ -171792,6 +172430,64 @@
             17
           ],
           "fps": 2
+        },
+        "fohlen_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "fohlen_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "fohlen_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "fohlen_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "fohlen_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "fohlen_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "fohlen_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171799,7 +172495,7 @@
       "file": "sprites/tier_maulwurf.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "maulwurf_idle": {
           "frames": [
@@ -171858,6 +172554,64 @@
             17
           ],
           "fps": 2
+        },
+        "maulwurf_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "maulwurf_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "maulwurf_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "maulwurf_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "maulwurf_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "maulwurf_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "maulwurf_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171865,7 +172619,7 @@
       "file": "sprites/tier_motte.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "motte_idle": {
           "frames": [
@@ -171924,6 +172678,64 @@
             17
           ],
           "fps": 2
+        },
+        "motte_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "motte_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "motte_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "motte_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "motte_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "motte_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "motte_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171931,7 +172743,7 @@
       "file": "sprites/tier_schildkroete.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "schildkroete_idle": {
           "frames": [
@@ -171990,6 +172802,64 @@
             17
           ],
           "fps": 2
+        },
+        "schildkroete_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "schildkroete_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "schildkroete_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "schildkroete_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "schildkroete_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "schildkroete_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "schildkroete_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -171997,7 +172867,7 @@
       "file": "sprites/tier_luchs.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "luchs_idle": {
           "frames": [
@@ -172056,6 +172926,64 @@
             17
           ],
           "fps": 2
+        },
+        "luchs_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "luchs_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "luchs_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "luchs_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "luchs_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "luchs_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "luchs_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172063,7 +172991,7 @@
       "file": "sprites/tier_glutferkel.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "glutferkel_idle": {
           "frames": [
@@ -172122,6 +173050,64 @@
             17
           ],
           "fps": 2
+        },
+        "glutferkel_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "glutferkel_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "glutferkel_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "glutferkel_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "glutferkel_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "glutferkel_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "glutferkel_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172129,7 +173115,7 @@
       "file": "sprites/tier_sternkatze.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "sternkatze_idle": {
           "frames": [
@@ -172188,6 +173174,64 @@
             17
           ],
           "fps": 2
+        },
+        "sternkatze_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "sternkatze_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "sternkatze_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "sternkatze_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "sternkatze_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "sternkatze_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "sternkatze_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172195,7 +173239,7 @@
       "file": "sprites/tier_leerqualle.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "leerqualle_idle": {
           "frames": [
@@ -172254,6 +173298,64 @@
             17
           ],
           "fps": 2
+        },
+        "leerqualle_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "leerqualle_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "leerqualle_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "leerqualle_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "leerqualle_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "leerqualle_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "leerqualle_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172261,7 +173363,7 @@
       "file": "sprites/tier_phoenix.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "phoenix_idle": {
           "frames": [
@@ -172320,6 +173422,64 @@
             17
           ],
           "fps": 2
+        },
+        "phoenix_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "phoenix_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "phoenix_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "phoenix_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "phoenix_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "phoenix_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "phoenix_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172327,7 +173487,7 @@
       "file": "sprites/tier_weltenhirsch.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "weltenhirsch_idle": {
           "frames": [
@@ -172386,6 +173546,64 @@
             17
           ],
           "fps": 2
+        },
+        "weltenhirsch_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "weltenhirsch_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "weltenhirsch_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "weltenhirsch_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "weltenhirsch_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "weltenhirsch_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "weltenhirsch_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172393,7 +173611,7 @@
       "file": "sprites/tier_himmelswal.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "himmelswal_idle": {
           "frames": [
@@ -172452,6 +173670,64 @@
             17
           ],
           "fps": 2
+        },
+        "himmelswal_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "himmelswal_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "himmelswal_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "himmelswal_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "himmelswal_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "himmelswal_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "himmelswal_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172459,7 +173735,7 @@
       "file": "sprites/tier_dachs.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "dachs_idle": {
           "frames": [
@@ -172518,6 +173794,64 @@
             17
           ],
           "fps": 2
+        },
+        "dachs_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "dachs_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "dachs_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "dachs_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "dachs_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "dachs_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "dachs_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172525,7 +173859,7 @@
       "file": "sprites/tier_eichhorn.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "eichhorn_idle": {
           "frames": [
@@ -172584,6 +173918,64 @@
             17
           ],
           "fps": 2
+        },
+        "eichhorn_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "eichhorn_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "eichhorn_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "eichhorn_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "eichhorn_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "eichhorn_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "eichhorn_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172591,7 +173983,7 @@
       "file": "sprites/tier_waschbaer.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "waschbaer_idle": {
           "frames": [
@@ -172650,6 +174042,64 @@
             17
           ],
           "fps": 2
+        },
+        "waschbaer_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "waschbaer_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "waschbaer_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "waschbaer_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "waschbaer_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "waschbaer_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "waschbaer_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172657,7 +174107,7 @@
       "file": "sprites/tier_libelle.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "libelle_idle": {
           "frames": [
@@ -172716,6 +174166,64 @@
             17
           ],
           "fps": 2
+        },
+        "libelle_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "libelle_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "libelle_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "libelle_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "libelle_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "libelle_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "libelle_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
         }
       }
     },
@@ -172723,7 +174231,7 @@
       "file": "sprites/tier_gecko.png",
       "frameW": 40,
       "frameH": 36,
-      "frames": 18,
+      "frames": 36,
       "animations": {
         "gecko_idle": {
           "frames": [
@@ -172780,6 +174288,64 @@
           "frames": [
             16,
             17
+          ],
+          "fps": 2
+        },
+        "gecko_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "gecko_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "gecko_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "gecko_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "gecko_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "gecko_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "gecko_baby_look": {
+          "frames": [
+            34,
+            35
           ],
           "fps": 2
         }

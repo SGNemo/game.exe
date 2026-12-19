@@ -859,7 +859,7 @@ export class Zoo {
         const breath = Math.sin(t * 1.6 + p.n) > 0.6 ? 0.5 : 0;
         if (p.den) glow(ctx, x + p.x, -4, 9, '255,200,150', 0.12, 'soft');
         const py = p.perch ? p.perchY || 0 : 0;
-        drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true });
+        drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true, baby: p.baby });
         this.spot(p, a, x, -1 - py);
         const ph = ((t * 0.5 + p.n * 0.37) % 1);
         ctx.globalAlpha = 0.7 * Math.min(1, (1 - ph) * 1.6) * Math.min(1, (p.sleep - 0.5) * 2);
@@ -872,7 +872,7 @@ export class Zoo {
       const hop = (p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0) + (p.perch ? p.perchY || 0 : 0);
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
       const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
-      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0 });
+      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0, baby: p.baby });
       this.spot(p, a, x, -1 - hop);
       if (p.shiny && Math.sin(t * 5 + p.n * 2) > 0.85) this.g.sparkle(this.gardenX() + p.x + (rnd() - 0.5) * 8, GROUND_Y - 6 - rnd() * 8, 1);
       if (p.eat > 0) {
@@ -975,8 +975,10 @@ export function idleVariant(id: string, t: number): string {
  */
 /** Runde 25: Maßstab der neuen Tier-Bilder (40x36, doppelte Auflösung) gegenüber den alten (20x18). */
 export const BIG_SCALE = 0.58;
+/** Baby-Bilder sind auf 0,66 der Größe gemalt (tools/sprites_tiere_gross.py, BABY). */
+export const BABY_DRAWN = 0.66;
 
-export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean; drink?: boolean } = {}) {
+export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean; drink?: boolean; baby?: boolean } = {}) {
   // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)
   if (opts.shadow) {
     const w = a.shape === 'big' ? 6 : 4;
@@ -988,6 +990,13 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
   const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : opts.drink && hasAnim('animal', a.id + '_sniff') ? '_sniff' : idleVariant(a.id, t));
   // Runde 25 (Wunsch der Person: Tiere größer und schöner): neu gemalte Tiere, doppelte Auflösung, etwas größer
   const big = 'tier_' + a.id;
+  // Babys: eigene Bilder (großer Kopf, große Augen), schon auf Baby-Größe gemalt
+  const babyAnim = a.id + '_baby' + anim.slice(a.id.length);
+  if (opts.baby && hasAnim(big, babyAnim)) {
+    const hs = (s / BABY_DRAWN) * BIG_SCALE;
+    drawSprite(ctx, big, babyAnim, t, x, y - 18 * hs, { flip: dir < 0, scale: hs, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
+    return;
+  }
   if (hasAnim(big, anim)) {
     const hs = s * BIG_SCALE;
     drawSprite(ctx, big, anim, t, x, y - 18 * hs, { flip: dir < 0, scale: hs, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
