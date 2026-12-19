@@ -1891,7 +1891,7 @@ def main():
     sprites_monster2.add_monster2(sheets)
     sprites_round18.add_round18(sheets)
     sprites_idle2.add_idle2(sheets)
-    sprites_wunder.add_wonders(sheets)
+    sprites_wunder.add_wonders(sheets, RES)
     sprites_wunder.add_goals(sheets)
     sprites_fels.add_fels(sheets)
     sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau

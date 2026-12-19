@@ -17,6 +17,7 @@ from wpaint import Pic, bez, gold
 from sprites_round7 import sheet
 
 W, H = 160, 96
+S = 2   # Runde 29: Wunder in doppelt feiner Auflösung (Bild 320x192, im Spiel 160x96)
 
 BONE = ["#2a221e", "#54483e", "#82745f", "#ad9e83", "#d3c6a8", "#efe5cc"]
 ROCK = ["#1a1624", "#2e2a40", "#45405a", "#5f5a78", "#7e7a98", "#a09cb8"]
@@ -49,7 +50,7 @@ def F(n):
 
 # ------------------------------------------------------------------ 1 Riesen-Skelett
 def skelett(f):
-    p = Pic(W, H, seed=11)
+    p = Pic(W, H, seed=11, S=S)
     # Geröllhügel
     p.add(p.ell(84, 96, 84, 12), ROCK, base=1, tex=.25, grad=0)
     p.add(p.ell(30, 94, 26, 7), ROCK, base=2, tex=.25, grad=0)
@@ -110,7 +111,7 @@ def gear_mask(p, cx, cy, r, teeth, rot, hole=.45):
 
 
 def uhrwerk(f):
-    p = Pic(W, H, seed=20)
+    p = Pic(W, H, seed=20, S=S)
     p.add(p.ell(80, 100, 82, 10), ROCK, base=1, tex=.25, grad=0)
     spin = f / 8 * math.tau
     gears = [(54, 50, 26, 16, spin / 16), (112, 40, 17, 11, -spin / 11 + .14), (30, 78, 11, 8, -spin / 8 + .2),
@@ -239,7 +240,7 @@ LICHEN = ["#1a2a14", "#2c4a22", "#467032", "#6a9a46", "#96c464"]
 
 # ------------------------------------------------------------------ 2 Weltenbaum-Wurzel (neu)
 def wurzel(f):
-    p = Pic(W, H, seed=12, vol=True, texk=.35)
+    p = Pic(W, H, seed=12, vol=True, texk=.35, S=S)
     # Brocken, um die sich die Wurzeln krallen
     for (x, y, r) in ((14, 88, 9), (44, 92, 6), (120, 92, 7), (146, 86, 10), (84, 94, 6)):
         p.add(p.ell(x, y, r * 1.2, r * .8), ROCK, base=2, tex=.08)
@@ -290,163 +291,9 @@ def wurzel(f):
     return p.render()
 
 
-# ------------------------------------------------------------------ 6 Schlafender Drache (neu)
-def drache(f):
-    p = Pic(W, H, seed=16, vol=True, texk=.35)
-    b = 1 if f else 0
-    COIN = ["#3a1c06", "#7a4410", "#b87818", "#e8b028", "#ffd858", "#fff4b0"]
-    # Schatz-Hügel
-    p.add(p.ell(86, 98, 74, 14), COIN, base=2, tex=.25, grad=0)
-    for i in range(60):
-        x = 16 + hsh(16, i) * 140
-        y = 88 + hsh(16, i, 1) * 9 - max(0, 18 - abs(x - 86) * .25) * .4
-        p.add(p.ell(x, y, 2.2, 1.3), COIN, base=3 + (i % 2), grad=0)
-    # Truhe, Pokal
-    p.add(p.rect(132, 78, 150, 90), WOOD, base=3)
-    p.add(p.ell(141, 78, 9, 4) & (p.Y < 78.5), WOOD, base=4)
-    p.add(p.rect(132, 82, 150, 84) | p.rect(139, 80, 143, 86), BRASS, base=4, grad=0)
-    p.add(p.poly([(20, 80), (26, 80), (24, 86), (22, 86)]) | p.rect(21, 86, 26, 88), BRASS, base=4)
-    # Schwanz hinten (Bogen nach rechts, Spitze vorne)
-    tail = [(118, 62), (152, 64), (150, 92), (100, 90)]
-    pid_t = p.add(p.taper(tail, 14, 4, 60), SCALE, base=3, tex=.04)
-    # Körper (zusammengerollt)
-    body = p.ell(88, 62 + b * .5, 38, 20 - b * .5)
-    pid = p.add(body, SCALE, base=3, tex=.04)
-    # Schuppen-Bögen
-    for j in range(5):
-        for i in range(12):
-            x = 56 + i * 6 + (j % 2) * 3
-            y = 48 + j * 5
-            p.mark(p.ell(x, y, 3, 2.4, hole=.5) & (p.Y > y) & (p.part == pid), -1)
-    for i in range(12):
-        x = 112 + i * 3.6
-        p.mark(p.ell(x, 63 + math.sin(i) * 1, 2.4, 2, hole=.45) & (p.Y > 63) & (p.part == pid_t), -1)
-    # Bauchplatten
-    belly = p.ell(86, 76, 30, 7) & body
-    p.add(belly, BELLY, base=3, grad=0)
-    for k in range(9):
-        p.mark(p.line([(62 + k * 6, 70), (61 + k * 6, 84)], 1) & belly, -1)
-    # Rückenzacken
-    for i in range(9):
-        x = 62 + i * 7
-        y = 44 + (abs(i - 4) ** 1.6) * .5 + b * .5
-        h = 7 - abs(i - 3) * .6
-        p.add(p.poly([(x - 3, y + 2), (x + 1, y - h), (x + 3, y + 2)]), HORN, base=3, grad=.2)
-    # Flügel (gefaltet) mit Knochen und Haut-Feldern
-    wing = p.poly([(76, 50 + b), (96, 14 + b), (110, 10 + b), (130, 24 + b), (138, 42 + b), (118, 56 + b)])
-    wpid = p.add(wing, ["#120a22", "#1e1440", "#2e2260", "#423482", "#5848a4", "#7868c4"], base=3, grad=0)
-    bones = [(110, 10), (130, 24), (138, 42)]
-    for k, (bx, by) in enumerate(bones):
-        p.add(p.taper([(80, 50 + b), ((80 + bx) / 2 + 2, (50 + by) / 2 - 2 + b), (bx, by + b)], 3, 1.4, 30), HORN, base=2, grad=0)
-    for k in range(3):                                                                 # Felder abschattieren
-        p.mark(p.poly([(80, 50 + b), bones[k] if k < 3 else bones[2], (bones[k + 1] if k < 2 else (118, 56))]) & (p.part == wpid), -1 + (k % 2))
-    p.add(p.ell(96, 14 + b, 2.4, 2.4), HORN, base=4, grad=0)                           # Daumen-Kralle
-    # Hals und Kopf auf den Pfoten
-    p.add(p.taper([(66, 58 + b), (50, 60), (40, 66)], 16, 12, 30), SCALE, base=3, tex=.04)
-    head = p.ell(32, 67, 13, 9) | p.poly([(10, 68), (18, 62), (32, 60), (32, 76), (12, 76)]) | p.ell(13, 71, 5, 5)
-    hp = p.add(head, SCALE, base=3, tex=.03)
-    p.add(p.poly([(10, 75), (30, 76), (36, 79), (14, 80)]), SCALE, base=2)               # Unterkiefer
-    p.mark(p.line([(12, 76), (34, 77)], 1), -2)
-    for k in range(4):                                                                   # Zähnchen
-        p.dot(16 + k * 4, 77, "#e8dcc8")
-    p.add(p.poly([(20, 62), (36, 58), (40, 63), (24, 65)]), SCALE, base=4, grad=0)        # Brauen-Wulst
-    p.add(p.taper([(36, 61), (48, 54), (60, 53)], 4.5, 1.2, 30), HORN, base=3)           # Hörner
-    p.add(p.taper([(32, 60), (40, 50), (50, 46)], 3.6, 1.1, 30), HORN, base=4)
-    for (x, y) in ((44, 70), (40, 74), (48, 66)):                                         # Wangen-Stacheln
-        p.add(p.poly([(x, y - 1.5), (x + 6, y + 1), (x, y + 1.5)]), HORN, base=3, grad=0)
-    p.mark(p.ell(14, 68, 4, 2) & (p.part == hp), 1)
-    p.glow(p.line([(24, 67), (28, 68.5), (33, 67)], 1), "#0a0618")                       # Auge zu
-    p.glow(p.circ(10.5, 70, .9), "#0a0618")                                              # Nüster
-    # Pfoten vorn mit Krallen
-    for x in (44, 62):
-        p.add(p.ell(x, 80, 8, 5), SCALE, base=3)
-        for k in range(3):
-            p.add(p.poly([(x - 5 + k * 4, 83), (x - 3 + k * 4, 83), (x - 4 + k * 4, 86)]), HORN, base=4, grad=0, sep=False)
-    # Schwanz-Spitze vorne
-    p.add(p.poly([(96, 84), (86, 80), (88, 90)]), HORN, base=3)
-    # Rauchkringel aus der Nase
-    for k in range(3):
-        a = 200 - k * 60
-        p.glow(p.ell(4 - k * 1 + f, 62 - k * 6 - f * 2, 2.2 + k * .6, 1.6 + k * .4, hole=.35), "#a49aa8", a)
-    # Glut im Maul, Edelsteine im Schatz
-    p.glow(p.rect(14, 76, 30, 77), "#ff9a3a" if f else "#e86a2a")
-    for (x, y, c) in ((40, 90, "#ff6a8a"), (110, 92, "#7ad8ff"), (124, 88, "#9aff7a"), (70, 94, "#c890ff")):
-        p.glow(p.poly([(x, y - 2), (x + 2, y), (x, y + 2), (x - 2, y)]), c)
-        p.dot(x, y - 1, "#ffffff")
-    for i in range(8):                                                                    # Glitzer
-        x, y = 20 + hsh(17, i) * 130, 86 + hsh(17, i, 1) * 10
-        if (i + f) % 2:
-            p.dot(x, y, "#fffbe8")
-    return p.render()
-
-
-# ------------------------------------------------------------------ 8 Kristall-Wal (neu)
-def wal(f):
-    p = Pic(W, H, seed=18, vol=True, texk=.35)
-    tail = -4 if f else 3
-    # Fels-Bröckchen hinter ihm: er schwimmt durch den Stein
-    for i in range(9):
-        x = 4 + hsh(18, i) * 14 + (i % 3) * 3
-        y = 22 + i * 6.5 + (hsh(18, i, 1) - .5) * 4
-        r = 1.6 + hsh(18, i, 2) * 2.2
-        p.add(p.ell(x + (f * 2 if i % 2 else -f), y, r * 1.2, r), ROCK, base=2 + (i % 2), grad=0)
-    for (x, y, r) in ((150, 20, 2.4), (156, 30, 1.8), (152, 76, 2.2), (157, 84, 1.6)):
-        p.add(p.ell(x, y, r * 1.2, r), ROCK, base=3, grad=0)
-    # Schwanzflosse (Facetten)
-    fl = p.poly([(118, 46), (140, 34 + tail), (156, 26 + tail), (148, 46), (156, 66 - tail), (140, 60 - tail), (118, 54)])
-    fp = p.add(fl, WHALE, base=3)
-    facets(p, fp, (118, 24, 158, 68), 3, 2, 81)
-    # Körper
-    body = p.ell(72, 50, 54, 21) | p.poly([(96, 38), (124, 45), (124, 55), (96, 64)])
-    bp = p.add(body, WHALE, base=3)
-    facets(p, bp, (16, 28, 126, 72), 9, 3, 82)
-    # innerer Kristallkern (leuchtet durch)
-    p.glow(p.ell(70, 48, 34, 9), "#9ad8ff", 60 if f else 40)
-    p.glow(p.ell(70, 48, 20, 5), "#d8f4ff", 60 if f else 40)
-    # Bauch mit Furchen
-    belly = p.ell(66, 62, 46, 9) & body
-    p.add(belly, ["#24406a", "#3a6494", "#5a8ebc", "#86b8dc", "#b4dcf2", "#e0f4ff"], base=3, grad=0)
-    for k in range(6):
-        p.mark(p.line([(24 + k * 3, 60 + k * .9), (108 - k * 4, 61 + k * .9)], 1) & belly, -1)
-    # Brustflosse
-    fin = p.poly([(52, 60), (62, 80 - (2 if f else 0)), (76, 78 - (1 if f else 0)), (72, 60)])
-    fp2 = p.add(fin, WHALE, base=2)
-    facets(p, fp2, (50, 58, 78, 82), 2, 2, 83)
-    # Kristall-Büschel auf dem Rücken
-    clusters = [(40, 32, 2, 10), (62, 29, 3, 16), (86, 30, 2, 13), (108, 37, 2, 8)]
-    for ci, (cx, cy, n, hgt) in enumerate(clusters):
-        for s in range(n):
-            off = (s - (n - 1) / 2) * 5
-            hh = hgt * (1 - abs(off) / 14) * (.75 + hsh(18, ci, s) * .4)
-            lean = off * .5
-            shard = p.poly([(cx + off - 2.6, cy + 3), (cx + off + lean, cy - hh), (cx + off + 2.6, cy + 3)])
-            p.add(shard, ICE, base=3, grad=.15)
-            p.mark(shard & (p.X < cx + off + lean * .4), 1)
-            p.mark(shard & (p.X > cx + off + lean * .4 + 1.2), -1)
-        p.add(p.ell(cx, cy + 3, n * 2.4, 2), WHALE, base=2, grad=0)                       # Fuß des Büschels
-    # Seitliche Kristalle
-    for (x, y) in ((40, 50), (84, 54), (102, 50)):
-        p.add(p.poly([(x - 2, y), (x + 4, y - 3), (x + 2, y + 2)]), ICE, base=4, grad=0)
-    # Auge, Maul
-    p.add(p.ell(30, 48, 4.2, 3.6), ["#0a1424", "#14243a", "#1e3450"], base=1, grad=0, rim=False)
-    p.glow(p.circ(30.5, 48, 2.2), "#8ad8ff" if f else "#6ac0f0")
-    p.dot(29.5, 47, "#ffffff")
-    p.mark(p.line([(25, 44), (34, 43)], 1), 1)
-    p.glow(p.line([(18, 56), (28, 58), (44, 57)], 1), "#0e1a34")
-    # Glitzer und Blasen
-    for i in range(9):
-        x, y = 26 + hsh(19, i) * 96, 32 + hsh(19, i, 1) * 28
-        if (i + f) % 2 and p.part[int(y), int(x)] > 0:
-            p.dot(x, y, "#ffffff")
-    for k in range(4):
-        cy = 36 - k * 7 - f * 3
-        p.glow(p.circ(18 - k, cy, 1.8 - k * .2) & ~p.circ(18 - k, cy, .8), "#a8e4ff", 200)
-    return p.render()
-
-
 # ------------------------------------------------------------------ 11 Gefallener Stern (neu)
 def stern(f):
-    p = Pic(W, H, seed=21, vol=True, texk=.35)
+    p = Pic(W, H, seed=21, vol=True, texk=.35, S=S)
     cx, cy = 80, 50
     # Krater: hinterer Wall
     p.add(p.ell(80, 80, 72, 14), CRATER, base=2, tex=.15)
@@ -487,80 +334,9 @@ def stern(f):
     return p.render()
 
 
-# ------------------------------------------------------------------ 12 Ur-Schildkröte (neu)
-def schildkroete(f):
-    p = Pic(W, H, seed=22, vol=True, texk=.35)
-    hb = 1 if f else 0
-    rubble(p, 4, 156, 98, seed=23, big=5)
-    # Beine (hinten dunkler) mit Schuppen und Krallen
-    for (x, y, bs) in ((118, 82, 2), (40, 82, 2), (100, 86, 3), (64, 86, 3)):
-        lp = p.add(p.ell(x, y, 9, 8) | p.rect(x - 8, y, x + 8, y + 9), SKIN, base=bs, tex=.05)
-        for k in range(4):
-            p.mark(p.ell(x - 4 + (k % 2) * 6, y + 1 + (k // 2) * 4, 2.2, 1.6, hole=.4) & (p.part == lp), -1)
-        for k in range(3):
-            p.add(p.ell(x - 5 + k * 5, y + 9, 1.8, 1.2), HORN, base=3, grad=0)
-    # Kopf mit Falten, Auge zu
-    hx_, hy = 142, 64 + hb
-    p.add(p.taper([(118, 70), (130, 68 + hb), (138, 66 + hb)], 13, 11, 20), SKIN, base=3, tex=.04)
-    hp = p.add(p.ell(hx_, hy, 11, 8), SKIN, base=3, tex=.04)
-    for k in range(3):
-        p.mark(p.line([(124 + k * 4, 63 + hb), (126 + k * 4, 74 + hb)], 1), -1)
-    p.glow(p.line([(141, 61 + hb), (144, 62 + hb), (147, 61 + hb)], 1), "#1e2a1a")
-    p.glow(p.line([(148, 68 + hb), (152, 67 + hb)], 1), "#1e2a1a")
-    p.mark(p.ell(146, 59 + hb, 4, 1.5) & (p.part == hp), 1)
-    # Panzer: Unterrand-Platten
-    rimp = p.add(p.ell(78, 74, 58, 10) & (p.Y > 70), SHELL, base=2)
-    for k in range(12):
-        p.mark(p.line([(26 + k * 9, 72), (24 + k * 9, 84)], 1) & (p.part == rimp), -1)
-    # Panzer-Kuppel
-    dome = p.ell(78, 72, 54, 32) & (p.Y < 74)
-    dp = p.add(dome, SHELL, base=3)
-    # Schilde als eigene Teile (erhaben)
-    plates = [(78, 54, 10, 7), (56, 58, 10, 7), (100, 58, 10, 7), (36, 66, 8, 5), (120, 66, 8, 5),
-              (66, 68, 8, 4.5), (90, 68, 8, 4.5), (78, 44, 7, 4)]
-    for (x, y, w, h) in plates:
-        hexm = p.poly([(x - w, y), (x - w * .5, y - h), (x + w * .5, y - h), (x + w, y), (x + w * .5, y + h), (x - w * .5, y + h)]) & dome
-        pp = p.add(hexm, SHELL, base=4, tex=.03)
-        p.mark(p.poly([(x - w * .5, y - h * .4), (x + w * .5, y - h * .4), (x + w * .3, y + h * .4), (x - w * .3, y + h * .4)]) & (p.part == pp), -1)
-    # Erde und Wiese oben auf dem Panzer
-    soil = p.ell(78, 44, 40, 7) & (p.Y < 46)
-    p.add(soil, ["#1a120c", "#2e2016", "#463020", "#5e432c"], base=2, grad=0)
-    p.add(p.ell(78, 40, 40, 4) & (p.Y < 41), LEAF, base=4, grad=0)
-    # Bäume (verschiedene Arten)
-    trees = [(48, 40, 9, 0), (62, 38, 12, 1), (100, 38, 11, 0), (114, 40, 8, 1), (88, 40, 6, 2)]
-    for (x, y, h, kind) in trees:
-        p.add(p.rect(x - 1, y - h * .5, x + 1, y), WOOD, base=3, grad=0)
-        if kind == 1:                                                                     # Tanne
-            for k in range(3):
-                yy = y - h * .4 - k * h * .32
-                p.add(p.poly([(x - 7 + k * 1.6, yy), (x, yy - h * .45), (x + 7 - k * 1.6, yy)]), LEAF, base=3 + (k == 2), grad=.3)
-        else:
-            for (dx, dy, r) in ((-3, -h * .7, h * .5), (3, -h * .75, h * .48), (0, -h * 1.0, h * .5)):
-                p.add(p.circ(x + dx, y + dy, r), LEAF, base=3, grad=.3)
-                p.mark(p.circ(x + dx - r * .3, y + dy - r * .3, r * .4) & (p.part == len(p.parts) - 1), 1)
-            if kind == 2:                                                                 # Apfelbaum
-                for k in range(3):
-                    p.glow(p.circ(x - 2 + k * 2, y - h * .9 + (k % 2) * 2, .8), "#ff5a5a")
-    # Häuschen mit Licht, Zaun, Wasserfall vom Rand
-    p.add(p.rect(74, 30, 84, 38), ["#4a3a2c", "#6e5a44", "#927a5c", "#b49a74"], base=3)
-    p.add(p.poly([(72, 31), (79, 24), (86, 31)]), ["#3a0e10", "#6e1c1e", "#a8302c", "#d8504a"], base=3)
-    p.glow(p.rect(76, 33, 78, 35), "#ffd890" if f else "#ffc060")
-    p.add(p.rect(81, 26, 83, 29), CITY, base=3, grad=0)
-    for k in range(4):
-        p.add(p.rect(88 + k * 3, 37, 89 + k * 3, 40), WOOD, base=4, grad=0)
-    p.add(p.rect(88, 38, 98, 39), WOOD, base=3, grad=0)
-    wx = 36
-    for k in range(12):
-        y = 46 + k * 2
-        p.glow(p.rect(wx - (k // 4), y, wx + 2 - (k // 4), y + 2), "#8ad8ff" if (k + f) % 2 else "#c4f0ff", 220)
-    # Glühwürmchen über dem Wäldchen
-    motes(p, 10, 24, f, ["#e0ff8a", "#fff0a0"], box=(40, 14, 120, 40))
-    return p.render()
-
-
 # ------------------------------------------------------------------ 13 Steinernes Auge (neu)
 def waechter(f):
-    p = Pic(W, H, seed=23, vol=True, texk=.35)
+    p = Pic(W, H, seed=23, vol=True, texk=.35, S=S)
     blink = f == 1
     # Fels-Platte, unregelmäßiger Rand
     pts = []
@@ -638,167 +414,9 @@ GILL = ["#1a1018", "#2a1a24", "#3e2a32", "#56404a", "#6e5660"]
 WARM = "#ffd890"
 
 
-def plank_bands(p, mask, y_of, n, h, seed, ramp, x0=0, x1=W):
-    """Planken: Bänder entlang einer Linie y_of(x) + k*h, abwechselnd hell/dunkel, mit Fugen."""
-    for k in range(n):
-        band = np.zeros_like(mask)
-        for x in range(int(x0), int(x1)):
-            ya = y_of(x) + k * h
-            band[max(0, int(ya)):max(0, int(ya + h)), x] = True
-        m = band & mask
-        if m.any():
-            pid = p.add(m, ramp, base=3 + (k % 2) - (1 if k > n - 3 else 0), grad=0)
-            for j in range(3):                                           # Planken-Stöße
-                sx = x0 + (x1 - x0) * hsh(seed, k, j)
-                p.mark(p.rect(sx, 0, sx + 1, H) & (p.part == pid), -2)
-
-
-# ------------------------------------------------------------------ 3 Versunkenes Schiff (Runde 25)
-def schiff(f):
-    p = Pic(W, H, seed=13, vol=True, texk=.35)
-    sw = 1 if f else 0
-    deck = lambda x: 44 - (x - 10) * .085
-    # Mast gebrochen, Segel zerrissen (hinter dem Rumpf)
-    p.add(p.taper([(70, 44), (66, 20), (62, 4)], 4, 3, 30), DWOOD, base=3)
-    p.add(p.taper([(104, 40), (110, 22), (118, 10)], 3.6, 2.6, 30), DWOOD, base=3)
-    p.add(p.line([(58, 12), (80, 14)], 2), DWOOD, base=3, grad=0)                      # Rahe
-    sail = p.poly([(58, 13), (80, 15), (84 + sw, 34), (70, 38), (60, 30)])
-    sp = p.add(sail, SAIL, base=3, grad=.3)
-    for (x, y, r) in ((70, 24, 2.4), (76, 31, 1.8), (64, 32, 1.6)):
-        p.cut(p.ell(x, y, r * 1.3, r) & (p.part == sp))
-    for k in range(3):
-        p.mark(p.line([(60 + k * 7, 14), (64 + k * 7 + sw, 36)], 1) & (p.part == sp), -1)
-    p.add(p.poly([(110, 18), (126, 16), (128 + sw, 28), (112, 30)]), SAIL, base=2, grad=.3)   # Fock-Fetzen
-    p.add(p.rect(60, 8, 68, 11) | p.rect(59, 6, 69, 8), DWOOD, base=4, grad=0)                 # Krähennest
-    # Rumpf aus Planken
-    hull = p.poly([(8, deck(8)), (128, deck(128)), (132, 30), (152, 28), (154, 40), (146, 62), (128, 76),
-                   (90, 84), (50, 84), (24, 74), (12, 60)])
-    plank_bands(p, hull, lambda x: deck(x) - 2, 10, 4.6, 13, WOOD, 6, 156)
-    # Achterdeck-Aufbau mit Fenstern
-    castle = p.poly([(126, 30), (152, 26), (154, 40), (128, 42)])
-    p.add(castle, WOOD, base=4, grad=.2)
-    for k in range(3):
-        x = 132 + k * 7
-        p.add(p.rect(x, 32, x + 4, 37) | p.ell(x + 2, 32, 2, 1.6), DWOOD, base=1, grad=0, rim=False)
-        if (k + f) % 3:
-            p.glow(p.rect(x + 1, 33, x + 3, 37), WARM if k != 1 else "#ffc060")
-    for k in range(9):                                                                  # Reling
-        x = 128 + k * 3
-        p.add(p.rect(x, 22 - k * .2, x + 1, 27 - k * .2), DWOOD, base=4, grad=0)
-    p.add(p.line([(127, 22), (153, 20)], 1.4), DWOOD, base=4, grad=0)
-    # Reling vorn, Bugspriet, Galionsfigur
-    p.add(p.line([(8, deck(8) - 1), (126, deck(126) - 1)], 2), DWOOD, base=2, grad=0)
-    p.add(p.taper([(14, 46), (4, 38), (-2, 32)], 3, 2, 20), DWOOD, base=3)
-    p.add(p.ell(10, 50, 3.4, 4.2), BRASS, base=4)
-    # Bullaugen mit Messingring
-    for i, x in enumerate((40, 62, 84, 106)):
-        y = deck(x) + 14
-        p.add(p.circ(x, y, 3.6), BRASS, base=4, grad=0)
-        p.add(p.circ(x, y, 2.4), ["#081420", "#102638"], base=1, grad=0, rim=False)
-        p.glow(p.circ(x, y, 1.8), "#7ad0ff" if (i + f) % 2 else "#a8e4ff")
-        p.dot(x - 1, y - 1, "#e8faff")
-    # Loch im Rumpf, Schatz quillt heraus
-    hole = p.poly([(70, 66), (86, 62), (88, 76), (74, 80)])
-    p.add(hole, ["#06040a", "#0e0a14", "#18101e"], base=1, grad=0, rim=False)
-    for k in range(4):
-        p.add(p.poly([(70 + k * 4, 66 - k), (72 + k * 4, 60 - k), (74 + k * 4, 65 - k)]), WOOD, base=2, grad=0)   # Splitter
-    for k in range(6):                                                               # Münzen im Loch
-        p.add(p.ell(74 + k * 2.4, 77 - (k % 2) * 2, 1.6, 1), ["#7a4410", "#e8b028", "#fff4b0"], base=1, grad=0, vol=False)
-    # Seile vom Mast
-    p.add(p.line([(64, 8), (20, 44)], 1), ["#3a2a1a", "#6a5434", "#9a8050"], base=1, grad=0, rim=False, vol=False)
-    p.add(p.line([(64, 8), (104, 38)], 1), ["#3a2a1a", "#6a5434", "#9a8050"], base=1, grad=0, rim=False, vol=False)
-    # Laterne am Heck (schwingt)
-    lx = 150 + (1 if f else -1)
-    p.add(p.line([(150, 28), (lx, 34)], 1), DWOOD, base=3, grad=0, vol=False)
-    p.add(p.rect(lx - 2, 34, lx + 3, 40), BRASS, base=3, grad=0)
-    p.glow(p.rect(lx - 1, 35, lx + 2, 39), WARM)
-    # Geröll, Seepocken, Korallen, Seetang
-    rubble(p, 0, 160, 98, seed=31, big=6, mound=False)
-    for i in range(14):
-        x, y = 30 + hsh(37, i) * 110, 70 + hsh(37, i, 1) * 10
-        if p.part[int(y), int(x)] > 0:
-            p.add(p.circ(x, y, 1.2), ["#3a3a44", "#7a7a88", "#b8b8c4"], base=2, grad=0)
-    for (x, y) in ((22, 86), (122, 84), (60, 90), (100, 90)):
-        for k in range(3):
-            p.add(p.taper([(x + k * 3, y), (x + k * 3 - 2 + k * 2, y - 5 - k), (x + k * 3 + 1, y - 8 - (k % 2) * 3)], 1.6, 1, 12), CORAL, base=3, grad=0)
-    for i in range(6):
-        x = 10 + i * 27
-        s_ = 2 if (i + f) % 2 else -2
-        p.add(p.taper([(x, 96), (x + s_, 88), (x - s_, 80)], 2, 1, 16), KELP, base=3, grad=0)
-    motes(p, 8, 13, f, ["#a8e4ff", "#d8f4ff"], box=(20, 10, 140, 70))
-    return p.render()
-
-
-# ------------------------------------------------------------------ 5 Uraltes Tor (Runde 25)
-def tor(f):
-    p = Pic(W, H, seed=15, vol=True, texk=.35)
-    cx, cy = 80, 56
-    # Portal-Wirbel
-    p.add(p.ell(cx, cy, 26, 33), PORTAL, base=1, grad=0, rim=False)
-    rot = f / 4 * math.tau
-    for arm in range(3):
-        pts = []
-        for i in range(30):
-            k = i / 29
-            a = rot + arm * math.tau / 3 + k * 4.2
-            pts.append((cx + math.cos(a) * k * 22, cy + math.sin(a) * k * 28))
-        p.glow(p.line(pts, 1.6) & p.ell(cx, cy, 25, 32), ["#46207e", "#6a34aa", "#9a5ad8"][arm], 220)
-    p.glow(p.ell(cx, cy, 6, 8), "#9a5ad8", 160)
-    p.glow(p.ell(cx, cy, 3, 4), "#e8d0ff", 200)
-    for i in range(10):                                                                    # Sterne im Tor
-        a, r = hsh(15, i) * math.tau + rot * .5, 6 + hsh(15, i, 1) * 18
-        p.dot(cx + math.cos(a) * r, cy + math.sin(a) * r * 1.3, "#ffffff", 220 if (i + f) % 2 else 120)
-    # Säulen aus Quadern
-    for side, x0 in ((-1, 44), (1, 104)):
-        for r_ in range(7):
-            y = 90 - r_ * 9
-            w_ = 12 if r_ % 2 else 10
-            xa = x0 + (0 if r_ % 2 else 1)
-            pid = p.add(p.rect(xa, y - 8.5, xa + w_, y), STONE, base=3 - (r_ % 2 == 0 and hsh(16, side, r_) < .5), grad=.2)
-            if hsh(15, side, r_) < .4:
-                p.mark(p.line([(xa + 2, y - 6), (xa + 5, y - 3)], 1) & (p.part == pid), -1)
-            ry = y - 4.5
-            on = (r_ + f) % 4 == 0
-            mx = xa + w_ / 2
-            glyph = [p.line([(mx, ry - 2), (mx, ry + 2)], 1) | p.line([(mx, ry - 2), (mx + 2, ry)], 1),
-                     p.line([(mx - 2, ry + 2), (mx, ry - 2), (mx + 2, ry + 2)], 1),
-                     p.line([(mx - 1, ry - 2), (mx + 1, ry), (mx - 1, ry + 2)], 1),
-                     p.circ(mx, ry, 1.2) | p.line([(mx, ry + 1), (mx, ry + 3)], 1)][(r_ + (side > 0) * 2) % 4]
-            if r_ % 2 == 0:
-                p.glow(glyph, "#d8b0ff" if on else "#6a40a8", 255 if on else 200)
-        p.add(p.rect(x0 - 2, 90, x0 + 14, 95), STONE, base=4, grad=0)                       # Sockel
-        p.add(p.rect(x0 - 2, 22, x0 + 14, 27), STONE, base=4, grad=0)                       # Kapitell
-    # Bogen aus Keilsteinen
-    for i in range(11):
-        a0, a1 = math.pi + i / 11 * math.pi, math.pi + (i + 1) / 11 * math.pi
-        pts = [(cx + math.cos(a0) * 30, 26 + math.sin(a0) * 22), (cx + math.cos(a0) * 41, 26 + math.sin(a0) * 31),
-               (cx + math.cos(a1) * 41, 26 + math.sin(a1) * 31), (cx + math.cos(a1) * 30, 26 + math.sin(a1) * 22)]
-        p.add(p.poly(pts), STONE, base=3 + (i % 2), grad=0)
-    p.add(p.poly([(74, -3), (86, -3), (84, 8), (76, 8)]), STONE, base=4, grad=0)               # Schlussstein
-    p.glow(p.poly([(80, -1), (83, 2), (80, 6), (77, 2)]), "#d0a0ff" if f % 2 else "#b080f0")
-    p.dot(79, 1, "#ffffff")
-    # Treppe davor
-    for k in range(3):
-        p.add(p.rect(52 + k * 4, 88 + k * 3, 108 - k * 4, 91 + k * 3), STONE, base=3 + (k == 0), grad=0)
-    # Efeu an Bogen und Säulen
-    for k, pts in enumerate(([(46, 4), (44, 20), (47, 36), (44, 50)], [(114, 6), (117, 22), (114, 34)], [(62, 0), (60, 10)])):
-        p.add(p.taper(pts, 1.6, 1, 30), MOSS, base=3, grad=0, vol=False)
-        for i in range(1, 7):
-            x, y = bez(pts, i / 7)
-            p.add(p.ell(x + (2 if i % 2 else -2), y, 1.8, 1.2), LEAF, base=4, grad=0, vol=False)
-    # schwebende Steinbrocken (kreisen)
-    for i in range(4):
-        a = rot / 2 + i * math.tau / 4
-        x, y = cx + math.cos(a) * 34, cy + 6 + math.sin(a) * 10
-        p.add(p.poly([(x - 2, y), (x, y - 2.5), (x + 2.5, y), (x, y + 2)]), STONE, base=4, grad=0)
-    rubble(p, 0, 42, 98, seed=32, big=6, mound=False)
-    rubble(p, 120, 160, 98, seed=33, big=6, mound=False)
-    return p.render()
-
-
 # ------------------------------------------------------------------ 7 Riesen-Pilzwald (Runde 25)
 def pilzwald(f):
-    p = Pic(W, H, seed=17, vol=True, texk=.35)
+    p = Pic(W, H, seed=17, vol=True, texk=.35, S=S)
     shrooms = [  # x, Hut-y, Hut-Breite, Stiel-Dicke, Hut-Farbe, Leucht-Farbe
         (128, 40, 18, 6, ["#2a1406", "#5a2c0c", "#8e4a14", "#c4721e", "#eea040", "#ffd078"], "#ffe0a0"),
         (36, 30, 21, 7, ["#2a0e24", "#4a1a3e", "#76285e", "#a83a84", "#d05aa8", "#ffa0d8"], "#ffd8f0"),
@@ -849,7 +467,7 @@ def pilzwald(f):
 
 # ------------------------------------------------------------------ 9 Versunkene Zwergenstadt (Runde 25)
 def stadt(f):
-    p = Pic(W, H, seed=19, vol=True, texk=.35)
+    p = Pic(W, H, seed=19, vol=True, texk=.35, S=S)
     # Felswand mit Schichten, in die die Stadt gehauen ist
     cliff = p.poly([(0, 96), (0, 30), (14, 14), (40, 6), (70, 0), (100, 2), (128, 8), (150, 20), (160, 34), (160, 96)])
     cp = p.add(cliff, ROCK, base=1, tex=.25, grad=0, vol=False)
@@ -917,7 +535,7 @@ def stadt(f):
 
 # ------------------------------------------------------------------ 4 Schlafender Golem (Runde 25)
 def golem(f):
-    p = Pic(W, H, seed=14, vol=True, texk=.35)
+    p = Pic(W, H, seed=14, vol=True, texk=.35, S=S)
     b = 1 if f else 0
     G = ["#151420", "#262636", "#3a3a4e", "#525268", "#6c6c84", "#8c8ca2"]
     rubble(p, 6, 154, 97, seed=14, big=6)
@@ -987,6 +605,767 @@ def golem(f):
     return p.render()
 
 
+# ================================================================== Runde 29: realistischer, doppelt feine Pixel
+# (Schildkröte, Wal, Schiff, Tor neu; Wunsch der Person: Tiere sollen wie Tiere aussehen, Portal/Schiff schöner)
+TSHELL = ["#120e0a", "#241a10", "#3a2a18", "#544024", "#6e5630", "#8a703e", "#a88c52", "#c4aa70"]
+TSKIN = ["#14140e", "#262618", "#3a3a26", "#525236", "#6c6a48", "#88845c", "#a6a076", "#c4be96"]
+PLASTRON = ["#2a2214", "#4a3c22", "#6e5a34", "#94804e", "#b8a46c", "#d8c890"]
+
+
+def scale_cells(p, pid, box, cw, ch, seed, d=-1):
+    """Schuppen: versetzte kleine Platten, je Platte eine feine dunkle Fuge unten rechts, Licht oben links."""
+    x0, y0, x1, y1 = box
+    j = 0
+    y = y0
+    while y < y1:
+        off = (cw / 2) if j % 2 else 0
+        x = x0 - off
+        i = 0
+        while x < x1:
+            w = cw * (.8 + hsh(seed, i, j) * .4)
+            yy = y + (hsh(seed, i, j, 3) - .5) * ch * .3
+            cell = p.ell(x + w / 2, yy + ch / 2, w / 2, ch / 2)
+            p.mark(cell & ~p.ell(x + w / 2 - .5, yy + ch / 2 - .5, w / 2 - .5, ch / 2 - .5) & (p.part == pid), d)
+            if hsh(seed, i, j, 4) < .5:
+                p.mark(p.ell(x + w / 2 - w * .15, yy + ch / 2 - ch * .15, w * .22, ch * .2) & (p.part == pid), 1)
+            x += w
+            i += 1
+        y += ch * .85
+        j += 1
+
+
+def schildkroete(f):
+    """Ur-Schildkröte (Runde 29): echte Riesen-Landschildkröte, Hornplatten mit Wachstumsringen,
+    schuppige Säulenbeine mit Krallen, faltiger Hals, Kopf mit Hornschnabel; oben ein kleiner Wald."""
+    p = Pic(W, H, seed=22, vol=True, texk=.3, S=S)
+    hb = .5 if f else 0
+    rubble(p, 2, 158, 98, seed=23, big=5)
+    # --- Beine hinten (fern, dunkler)
+    for (x, y) in ((44, 78), (112, 78)):
+        lp = p.add(p.poly([(x - 8, y - 8), (x + 8, y - 8), (x + 9.5, y + 2), (x + 8, y + 10), (x + 10, y + 13), (x - 10, y + 13), (x - 8, y + 10), (x - 9.5, y + 2)]), TSKIN, base=2)
+        scale_cells(p, lp, (x - 10, y - 8, x + 10, y + 14), 5, 3.6, x)
+    # --- Schwanz
+    p.add(p.taper([(26, 66), (19, 70), (15, 76)], 5, 1.5, 20), TSKIN, base=3)
+    # --- Panzer
+    CX, BASE, RX, RY = 75, 70, 54, 39
+    dome = p.ell(CX, BASE, RX, RY) & (p.Y < BASE)
+    sp = p.add(dome, TSHELL, base=4, tex=.08)
+    hgt = np.sqrt(np.clip(1 - ((p.X - CX) / RX) ** 2, 0, 1)) * RY
+    v = (BASE - p.Y) / np.maximum(hgt, .1)
+    xs = (p.X - CX) / RX                     # -1 .. 1
+    seam = lambda m: p.mark(m & (p.part == sp), -3)
+    # Reihen-Fugen (Rand / Seite / Rücken)
+    for lv in (.2, .66):
+        seam((np.abs(v - lv) < .028 * (1 + (lv < .3))) & (np.abs(xs) < .97))
+    # senkrechte Fugen, leicht strahlenförmig
+    def vseam(x_at, v0, v1):
+        seam((np.abs(xs - (x_at + (v - v0) * x_at * .25)) < .012) & (v > v0) & (v < v1))
+    for xa in (-.62, -.22, .2, .6):
+        vseam(xa, .66, 1.1)                  # Rückenplatten
+    for xa in (-.78, -.42, 0, .42, .78):
+        vseam(xa, .2, .66)                   # Seitenplatten
+    for k in range(15):
+        vseam(-.94 + k * .134, 0, .2)        # Randplatten
+    # Wachstumsringe je Platte (feine Linien), Kern heller
+    def rings(cx, cv, w, n):
+        cy = BASE - cv * (np.sqrt(max(0, 1 - ((cx - CX) / RX) ** 2)) * RY)
+        h = w * .55
+        for r in range(n):
+            k = 1 - r / (n + .3)
+            p.mark(p.ell(cx, cy, w * k, h * k, hole=.82) & (p.part == sp), -1)
+        p.mark(p.ell(cx - w * .1, cy - h * .15, w * .3, h * .3) & (p.part == sp), 1)
+        for t in range(5):                                       # feine Kratzer
+            a = hsh(22, cx, t) * math.tau
+            rx = cx + math.cos(a) * w * .6
+            ry = cy + math.sin(a) * h * .5
+            p.mark(p.line([(rx, ry), (rx + 1.5, ry + .5)], .5) & (p.part == sp), -1)
+    for cx, w in ((CX - 43, 5), (CX - 22, 9), (CX, 10), (CX + 21, 9), (CX + 42, 5)):
+        rings(cx, .43, w, 4)
+    for cx, w in ((CX - 28, 6), (CX - 11, 7), (CX + 10, 7), (CX + 27, 6)):
+        rings(cx, .84, w, 2)
+    # Randplatten: gezackter Unterrand, Licht oben
+    for k in range(15):
+        x = CX - RX * .94 + k * RX * .134 + RX * .067
+        p.add(p.ell(x, BASE + .2, 3.6, 2.2) & (p.Y > BASE - .4), TSHELL, base=3)
+    # Bauchpanzer-Kante
+    p.add(p.ell(CX, BASE + 2.4, RX * .8, 3) & (p.Y > BASE + 1), PLASTRON, base=3, grad=0)
+    # Moos und Flechten in Fugen und unten
+    for i in range(22):
+        x = CX - RX * .9 + hsh(24, i) * RX * 1.8
+        vv = .08 + hsh(24, i, 1) * .45
+        y = BASE - vv * (math.sqrt(max(0, 1 - ((x - CX) / RX) ** 2)) * RY)
+        if i % 3 == 0:
+            continue
+        mp = p.add(p.ell(x, y, 1.2 + hsh(24, i, 2) * 1.6, .8 + hsh(24, i, 3) * .7), MOSS, base=2 + (i % 2), grad=0)
+        for j in range(3):
+            p.dot(x - 1 + j, y - .5 + (j % 2) * .5, "#6a9a46", 200, s=.5)
+    for i in range(14):
+        x = CX - RX * .8 + hsh(25, i) * RX * 1.6
+        vv = .3 + hsh(25, i, 1) * .6
+        y = BASE - vv * (math.sqrt(max(0, 1 - ((x - CX) / RX) ** 2)) * RY)
+        p.dot(x, y, "#c8c49a" if i % 2 else "#9aa878", 200, s=.5)
+        p.dot(x + .5, y, "#b8b48a", 160, s=.5)
+    # --- Beine vorn (nah)
+    for (x, y, lean) in ((50, 76, -2), (104, 76, 2)):
+        l = lean * .4
+        leg = p.poly([(x - 8, y - 10), (x + 8, y - 10), (x + 10.5, y + 1), (x + 8.5 + l, y + 9), (x + 11 + l, y + 14), (x - 11 + l, y + 14), (x - 8.5 + l, y + 9), (x - 10.5, y + 1)])
+        lp = p.add(leg, TSKIN, base=3)
+        scale_cells(p, lp, (x - 12, y - 9, x + 12, y + 15), 5.4, 3.8, x + 7)
+        p.mark(p.ell(x + l, y + 9.5, 9, 1.2) & (p.part == lp), -1)                              # Knöchel-Falte
+        p.mark(p.rect(x - 12, y - 10, x + 12, y - 8) & (p.part == lp), -2)                  # Schatten unter dem Panzer
+        for k in range(4):                                                                    # Krallen
+            cx = x - 7.5 + k * 5 + lean * .3
+            p.add(p.ell(cx, y + 14.2, 1.6, 1.3) & (p.Y > y + 13.2), ["#2a2418", "#5a4e38", "#8a7c5c", "#b8a884"], base=2, grad=0)
+    # --- Hals (faltig) und Kopf
+    hx_, hy = 145, 55 + hb
+    neck = p.taper([(116, 64), (130, 62 + hb), (140, 56 + hb)], 15, 10, 30)
+    np_ = p.add(neck, TSKIN, base=3)
+    for k in range(7):                                                                         # Falten quer
+        x = 122 + k * 2.6
+        p.mark(p.line([(x, 54 + hb + k * .3), (x - 1.2, 60 + hb), (x + .4, 67 + hb - k * .4)], .5) & (p.part == np_), -1)
+        p.mark(p.line([(x + .5, 55 + hb + k * .3), (x - .7, 60 + hb)], .5) & (p.part == np_), 1)
+    head = p.ell(hx_, hy, 11, 8) | p.ell(hx_ + 7, hy + 1.5, 6, 5.5)
+    hp = p.add(head, TSKIN, base=4)
+    # Kopfschilde
+    for (x, y, w, h) in ((141, 49.5, 4, 2.6), (147, 49, 3.6, 2.4), (152, 51, 2.6, 2), (138, 53, 3, 2.4)):
+        p.mark(p.ell(x, y + hb, w, h, hole=.7) & (p.part == hp), -1)
+        p.mark(p.ell(x - .6, y + hb - .5, w * .4, h * .4) & (p.part == hp), 1)
+    # Hornschnabel
+    beak = p.poly([(149, 57 + hb), (157, 55 + hb), (157.5, 59 + hb), (152, 62 + hb), (147, 61 + hb)])
+    p.add(beak & head, ["#1a160e", "#3a3220", "#5e5236", "#857654", "#aa9c74"], base=2, grad=0)
+    p.glow(p.line([(146, 59.5 + hb), (151, 60 + hb), (156.5, 58 + hb)], .5), "#0e0c08")
+    p.dot(155, 54.5 + hb, "#0e0c08", s=.5)                                                      # Nasenloch
+    # Auge mit Lid (blinzelt langsam)
+    ex, ey = 147, 53 + hb
+    p.add(p.ell(ex, ey, 2.4, 1.9), ["#0a0806", "#1e160c"], base=1, grad=0, rim=False)
+    if f:
+        p.glow(p.ell(ex, ey + .2, 2.2, 1.1), "#3a3a26")
+        p.glow(p.line([(ex - 2, ey + .5), (ex + 2, ey + .5)], .5), "#14140e")
+    else:
+        p.glow(p.ell(ex + .2, ey + .1, 1.3, 1.3), "#5a3a14")
+        p.glow(p.ell(ex + .3, ey + .1, .7, .8), "#0a0604")
+        p.dot(ex - .5, ey - .5, "#f4e8c8", s=.5)
+    p.mark(p.ell(ex, ey - 2.2, 3.4, 1.2) & (p.part == hp), 1)                                  # Braue
+    p.mark(p.ell(ex, ey + 2.4, 3, .8) & (p.part == hp), -1)
+    # --- kleiner Wald oben auf dem Panzer
+    top = BASE - RY
+    soil = p.ell(CX, top + 3.5, 36, 6) & (p.Y < top + 6)
+    p.add(soil, ["#140e08", "#261a10", "#3a2a1a", "#523c24", "#6a5030"], base=2, grad=0)
+    for i in range(10):                                                                          # Wurzeln über den Rand
+        x = CX - 32 + i * 7 + hsh(26, i) * 3
+        p.add(p.taper([(x, top + 4), (x + (hsh(26, i, 1) - .5) * 4, top + 8), (x + (hsh(26, i, 2) - .5) * 5, top + 11 + hsh(26, i, 3) * 6)], 1.4, .6, 14),
+              ["#1a120a", "#2e2014", "#46321e"], base=2, grad=0, vol=False)
+    p.add(p.ell(CX, top + 1, 36, 3.4) & (p.Y < top + 2), LEAF, base=4, grad=0)
+    for i in range(40):                                                                          # Grashalme
+        x = CX - 34 + i * 1.75
+        hh = 1.5 + hsh(27, i) * 2.5
+        p.add(p.line([(x, top + 1), (x + (hsh(27, i, 1) - .5) * 1.5, top + 1 - hh)], .5), LEAF, base=3 + (i % 3 == 0), grad=0, rim=False, vol=False)
+    trees = [(48, top, 11, 0), (60, top - 1, 15, 1), (99, top - 1, 14, 0), (110, top, 10, 1), (88, top, 7, 2)]
+    for (x, y, h, kind) in trees:
+        p.add(p.poly([(x - 1.2, y), (x - .6, y - h * .55), (x + .6, y - h * .55), (x + 1.2, y)]), ["#1a0e08", "#2e1c10", "#4a301c", "#664428"], base=2, grad=0)
+        if kind == 1:                                                                            # Tanne
+            for k in range(4):
+                yy = y - h * .3 - k * h * .22
+                wdt = 7 - k * 1.4
+                tp = p.add(p.poly([(x - wdt, yy), (x - wdt * .3, yy - h * .2), (x, yy - h * .38), (x + wdt * .3, yy - h * .2), (x + wdt, yy)]),
+                           ["#081a10", "#0e2a18", "#173e22", "#22562e", "#2f743a", "#46944a"], base=3 + (k >= 2), grad=.35)
+                for j in range(int(wdt * 2)):
+                    xx = x - wdt + .5 + j
+                    p.mark(p.rect(xx, yy - .5, xx + .5, yy) & (p.part == tp), -1 if j % 2 else 1)
+        else:
+            blobs = ((-3.2, -h * .6, h * .42), (3.4, -h * .66, h * .4), (0, -h * .95, h * .44), (-1, -h * .72, h * .38))
+            for bi, (dx, dy, r) in enumerate(blobs):
+                lp = p.add(p.circ(x + dx, y + dy, r), ["#0a1e12", "#123020", "#1c4628", "#285e32", "#38783e", "#509650", "#6ab060"], base=3, grad=.35)
+                for j in range(8):                                                               # Blätter-Büschel
+                    a = hsh(28, x, bi, j) * math.tau
+                    rr = r * (.3 + hsh(28, x, bi, j, 1) * .6)
+                    bx, by = x + dx + math.cos(a) * rr, y + dy + math.sin(a) * rr
+                    p.mark(p.ell(bx, by, 1, .7) & (p.part == lp), 1 if by < y + dy else -1)
+            if kind == 2:
+                for k in range(4):
+                    p.glow(p.circ(x - 2.4 + k * 1.6, y - h * .8 + (k % 2) * 1.6, .55), "#e04848")
+                    p.dot(x - 2.6 + k * 1.6, y - h * .86 + (k % 2) * 1.6, "#ffb0a0", s=.5)
+    # Häuschen mit Fachwerk und warmem Fenster
+    hx0, hy0 = 72, top - 9
+    p.add(p.rect(hx0, hy0, hx0 + 11, hy0 + 8.5), ["#3a2c20", "#5a4632", "#7e6648", "#a28a64", "#c2ac84"], base=3)
+    for (a, b) in (((hx0, hy0 + 4), (hx0 + 11, hy0 + 4)), ((hx0 + 5.5, hy0), (hx0 + 5.5, hy0 + 8.5)), ((hx0, hy0), (hx0 + 5.5, hy0 + 4))):
+        p.mark(p.line([a, b], .5), -2)
+    roof = p.add(p.poly([(hx0 - 2, hy0 + .5), (hx0 + 5.5, hy0 - 6.5), (hx0 + 13, hy0 + .5)]), ["#2a0c0c", "#4a1414", "#6e1e1c", "#962c26", "#bc4238"], base=3, grad=.3)
+    for k in range(4):
+        p.mark(p.line([(hx0 - 1 + k * 1.6, hy0 - k * 1.6), (hx0 + 12 - k * 1.6, hy0 - k * 1.6)], .5) & (p.part == roof), -1)
+    p.add(p.rect(hx0 + 8, hy0 - 6, hx0 + 10, hy0 - 2), STONE, base=3, grad=0)
+    p.add(p.rect(hx0 + 1.5, hy0 + 5, hx0 + 4, hy0 + 8.5), DWOOD, base=2, grad=0)
+    p.glow(p.rect(hx0 + 6.5, hy0 + 5, hx0 + 9.5, hy0 + 7.5), "#ffd890" if f else "#ffc468")
+    p.glow(p.line([(hx0 + 8, hy0 + 5), (hx0 + 8, hy0 + 7.5)], .5) | p.line([(hx0 + 6.5, hy0 + 6.2), (hx0 + 9.5, hy0 + 6.2)], .5), "#7a4a20")
+    for k in range(6):                                                                           # Zaun
+        p.add(p.rect(88 + k * 2.2, top - 3, 88.5 + k * 2.2, top + .5), WOOD, base=4, grad=0, vol=False)
+    p.add(p.rect(88, top - 2, 100, top - 1.5), WOOD, base=3, grad=0, vol=False)
+    # Bächlein vom Wald über den Panzerrand
+    for k in range(26):
+        y = top + 3 + k * 1.3
+        x = 38 - k * .42 - (k > 14) * (k - 14) * .5
+        p.glow(p.rect(x, y, x + 1.5, y + 1.5), "#8ad8ff" if (k + f) % 3 else "#d4f4ff", 200)
+    motes(p, 10, 24, f, ["#e0ff8a", "#fff0a0"], box=(40, 4, 120, 30))
+    return p.render()
+
+
+WBACK = ["#080e1c", "#0e1830", "#152444", "#1e325a", "#2a4472", "#3a588a", "#4e70a2"]
+WBELLY = ["#2a3446", "#46526a", "#66738c", "#8a96ac", "#aeb8c8", "#ced6e0", "#e8eef4"]
+BARN = ["#2a2a30", "#55555e", "#8a8a94", "#b8b8c2", "#e0e0e6"]
+
+
+def curve(pts, n=40):
+    return [bez(pts, i / n) for i in range(n + 1)]
+
+
+def wal(f):
+    """Kristall-Wal (Runde 29): echter Buckelwal im Fels. Kehlfurchen, lange Brustflosse mit Höckern,
+    Seepocken, Narben, Fluke mit gezackter Hinterkante; ein paar Eiskristalle wachsen aus dem Rücken."""
+    p = Pic(W, H, seed=18, vol=True, texk=.3, S=S)
+    sw = 1 if f else -1
+    # Fels-Bröckchen, die er hinter sich lässt, und Blasen
+    for i in range(9):
+        x = 150 + hsh(18, i) * 8 - (i % 3) * 2
+        y = 16 + i * 8 + (hsh(18, i, 1) - .5) * 4
+        r = 1.2 + hsh(18, i, 2) * 2
+        p.add(p.ell(x + (f if i % 2 else -f), y, r * 1.2, r), ROCK, base=2 + (i % 2), grad=0)
+    # --- Fluke (hinter dem Schwanzstiel): schräg gesehen, zwei Lappen mit Kerbe und gezackter Kante
+    tx, ty = 126, 50
+    d = 3 * sw                                   # Flossenschlag: Fluke kippt
+    up = [(tx - 4, ty - 2), (tx + 10, ty - 5 + d * .4), (tx + 24, ty - 10 + d), (tx + 33, ty - 13 + d)]
+    lo = [(tx - 4, ty + 2), (tx + 10, ty + 6 + d * .4), (tx + 22, ty + 13 + d), (tx + 31, ty + 17 + d)]
+    edge = [(tx + 33, ty - 13 + d), (tx + 27, ty - 7 + d * .8), (tx + 21, ty - 1 + d * .6), (tx + 23, ty + 1.5 + d * .6),
+            (tx + 21, ty + 4 + d * .6), (tx + 26, ty + 11 + d * .8), (tx + 31, ty + 17 + d)]
+    fl = curve(up, 16) + edge + list(reversed(curve(lo, 16)))
+    flp = p.add(p.poly(fl), WBACK, base=3)
+    for k in range(10):                                            # Zacken an der Hinterkante
+        a_, b_ = (edge[0], edge[2]) if k < 5 else (edge[4], edge[6])
+        t = (k % 5 + .5) / 5
+        x, y = a_[0] + (b_[0] - a_[0]) * t, a_[1] + (b_[1] - a_[1]) * t
+        p.cut(p.circ(x + 1, y, .7))
+    p.mark(p.poly([(tx + 4, ty + 1), (tx + 20, ty + 3 + d * .6), (tx + 30, ty + 16 + d), (tx + 12, ty + 7)]) & (p.part == flp), -1)
+    p.mark(p.line(curve([(tx + 2, ty - 1), (tx + 16, ty - 5 + d * .6), (tx + 31, ty - 12 + d)], 20), .5) & (p.part == flp), 1)
+    # --- Körper
+    top = curve([(8, 50), (12, 30), (40, 26), (70, 28)], 30) + curve([(70, 28), (100, 30), (114, 42), (128, 48)], 30)
+    bot = curve([(128, 52), (114, 56), (96, 68), (70, 70)], 30) + curve([(70, 70), (42, 72), (18, 66), (8, 54)], 30)
+    body = p.poly(top + bot)
+    bp = p.add(body, WBACK, base=4, tex=.06)
+    # Bauch hell (Gegenschattierung), Grenze wellig
+    bl = lambda x: 56 + (x - 20) * .02 + math.sin(x * .25) * .8
+    belly = body & (p.Y > np.vectorize(bl)(p.X)) & (p.X < 112)
+    bel = p.add(belly, WBELLY, base=3, sep=False)
+    # Kehlfurchen: feine Linien vom Kinn bis zum Nabel
+    for k in range(9):
+        y0 = 59 + k * 1.5
+        pts = curve([(12 + k * 1.2, y0 - 2), (40, y0 + 1 + k * .2), (70, y0 + .5 + k * .15), (96 - k * 2, y0 - 2 + k * .3)], 40)
+        p.mark(p.line(pts, .5) & (p.part == bel), -2)
+    # Maul (lange Linie, nach hinten gebogen) und Unterkiefer-Kante
+    mouth = curve([(8, 53), (20, 55), (34, 57), (44, 56)], 30)
+    p.glow(p.line(mouth, .5), "#060a14")
+    p.mark(p.line([(pt[0], pt[1] - .5) for pt in mouth], .5) & (p.part == bp), 1)
+    # Höcker (Tuberkel) auf dem Oberkiefer, mit je einem Härchen-Punkt
+    for i in range(9):
+        x = 11 + i * 3.4
+        y = 50 - math.sin(i / 9 * 2.6) * 8 + hsh(18, i, 5) * 1.5
+        p.add(p.ell(x, y, 1.1, .9), WBACK, base=5, grad=0)
+        p.dot(x - .5, y - .5, "#8aa4c8", 200, s=.5)
+    # Auge mit hellem Ring und Lid
+    ex, ey = 46, 53
+    p.add(p.ell(ex, ey, 2.4, 1.8), WBELLY, base=2, grad=0)
+    p.add(p.ell(ex, ey, 1.5, 1.1), ["#04060c", "#0a1020"], base=1, grad=0, rim=False)
+    p.glow(p.ell(ex + .2, ey, .8, .7), "#8ad8ff" if f else "#6ac0f0")
+    p.dot(ex - .5, ey - .5, "#ffffff", s=.5)
+    p.mark(p.ell(ex, ey - 2, 3.4, 1) & (p.part == bp), 1)
+    # Blasloch
+    p.mark(p.ell(34, 28.6, 2, .7), -2)
+    p.mark(p.ell(34, 27.6, 2.4, .6) & (p.part == bp), 1)
+    # Rückenfinne (klein, mit Höcker davor)
+    p.add(p.poly([(96, 31), (104, 26), (106, 33)]), WBACK, base=4)
+    for k in range(3):
+        p.add(p.ell(110 + k * 5, 36 + k * 2.6, 2, 1), WBACK, base=4, grad=0)
+    # Narben (feine helle Kratzer)
+    for (pts, a) in (([(60, 34), (68, 37), (76, 36)], 150), ([(84, 40), (90, 44)], 120), ([(54, 40), (58, 44), (57, 49)], 130),
+                     ([(116, 44), (122, 46)], 120), ([(24, 36), (30, 34)], 140)):
+        p.glow(p.line(curve(pts if len(pts) > 2 else pts, 12) if len(pts) > 2 else pts, .5), "#7e94b4", a)
+    # Seepocken-Grüppchen (Kinn, Kopf, Flosse)
+    def barnacles(cx, cy, n, sd):
+        for i in range(n):
+            x = cx + (hsh(sd, i) - .5) * 7
+            y = cy + (hsh(sd, i, 1) - .5) * 4
+            r = .7 + hsh(sd, i, 2) * .7
+            p.add(p.circ(x, y, r), BARN, base=3, grad=0)
+            p.dot(x, y, "#2a2a30", s=.5)
+    barnacles(14, 60, 7, 31)
+    barnacles(22, 34, 5, 32)
+    barnacles(60, 62, 4, 33)
+    # --- Brustflosse (lang, hell, Höcker an der Vorderkante)
+    fpts = curve([(52, 62), (60, 76), (74, 86 + sw), (94, 88 + sw)], 24) + curve([(94, 88 + sw), (86, 82), (72, 72), (66, 62)], 24)
+    fin = p.add(p.poly(fpts), WBELLY, base=3)
+    p.mark(p.poly(curve([(56, 64), (66, 76), (80, 84 + sw), (94, 88 + sw)], 20) + curve([(94, 88 + sw), (78, 80), (66, 70), (60, 64)], 20)) & (p.part == fin), -2)
+    for k in range(7):
+        x, y = bez([(52, 62), (60, 76), (74, 86 + sw), (94, 88 + sw)], .12 + k * .12)
+        p.add(p.circ(x - .8, y + .4, 1.3), WBELLY, base=4, grad=0)
+    barnacles(76, 84, 4, 34)
+    # --- Eiskristalle wachsen aus dem Rücken (Kristall-Wal)
+    clusters = [(56, 28, 3, 9), (72, 28, 4, 13), (88, 30, 3, 8)]
+    for ci, (cx, cy, n, hgt) in enumerate(clusters):
+        for s_ in range(n):
+            off = (s_ - (n - 1) / 2) * 3.2
+            hh = hgt * (1 - abs(off) / 10) * (.7 + hsh(18, ci, s_) * .4)
+            lean = off * .45
+            shard = p.poly([(cx + off - 1.6, cy + 2), (cx + off - 1.2, cy - hh * .7), (cx + off + lean, cy - hh), (cx + off + 1.4, cy - hh * .75), (cx + off + 1.6, cy + 2)])
+            sp_ = p.add(shard, ICE, base=3, grad=.15)
+            p.mark(shard & (p.X < cx + off + lean * .4), 1)
+            p.mark(shard & (p.X > cx + off + lean * .4 + .8), -1)
+            p.dot(cx + off + lean * .7 - .5, cy - hh * .9, "#ffffff", 230, s=.5)
+        p.glow(p.ell(cx, cy - hgt * .4, n * 2.4, hgt * .5), "#a8e4ff", 40 if f else 28)
+        p.add(p.ell(cx, cy + 1.6, n * 1.9, 1.4), WBACK, base=3, grad=0)
+    # Blasen vor dem Kopf
+    for k in range(5):
+        cy = 40 - k * 6 - f * 3
+        cx = 10 - k * .8 + (k % 2)
+        r = 1.6 - k * .15
+        p.glow(p.circ(cx, cy, r) & ~p.circ(cx, cy, r - .5), "#a8e4ff", 190)
+        p.dot(cx - r * .4, cy - r * .5, "#ffffff", 200, s=.5)
+    motes(p, 8, 19, f, ["#a8e4ff", "#d8f4ff"], box=(20, 6, 150, 90), a=(150, 80))
+    return p.render()
+
+
+SHIPW = ["#0e0806", "#1c110b", "#2c1a10", "#3e2416", "#52301c", "#683e24", "#7e4e2e", "#966240"]
+GILT = ["#2a1606", "#5a3410", "#8a5a1c", "#b8862c", "#e0b448", "#ffe08a"]
+ROPE = ["#2a2014", "#4a3a24", "#6e5a3a"]
+IRON = ["#0e0e12", "#1c1c24", "#2e2e38", "#44444e", "#5e5e6a"]
+FAN = ["#2a0e1a", "#4e1a2c", "#7a2a40", "#a83e54", "#d0606c", "#f0949a"]
+
+
+def schiff(f):
+    """Versunkenes Schiff (Runde 29): Galeone im Fels, Planken mit feinen Fugen, Stückpforten mit Kanonen,
+    Heckgalerie mit warmem Licht und Goldschnitzerei, gebrochener Großmast, Wanten mit Webeleinen, Anker."""
+    p = Pic(W, H, seed=13, vol=True, texk=.3, S=S)
+    sw = .5 if f else -.5
+    deck = lambda x: 47 - ((x - 74) / 64) ** 2 * 13 - (x - 74) * .06      # Sprung: Bug/Heck höher, leichte Schlagseite
+    keel = lambda x: 92 - ((x - 76) / 68) ** 2 * 34 - (x - 76) * .05
+    # --- hinter dem Rumpf: Masten, Rahen, Segel
+    p.add(p.taper([(58, 46), (57, 24), (56, 6)], 3.4, 2.4, 30), SHIPW, base=4)                      # Fockmast
+    p.add(p.rect(50, 8, 63, 10.5), SHIPW, base=5, grad=0)                                            # Mastkorb
+    p.add(p.rect(51, 6, 62, 8), SHIPW, base=4, grad=0)
+    for k in range(5):
+        p.add(p.rect(51.5 + k * 2.4, 4.5, 52.3 + k * 2.4, 6), SHIPW, base=5, grad=0, vol=False)
+    p.add(p.taper([(40, 14), (57, 13), (74, 15)], 1.8, 1.4, 20), SHIPW, base=4, grad=0)           # Rahe
+    sail = p.poly(curve([(42, 15), (50, 16), (64, 16), (72, 16)], 10) + [(74 + sw * 2, 26), (70, 34 + sw), (66, 30), (62, 36), (56, 31), (50, 35), (44, 28)])
+    sp = p.add(sail, SAIL, base=2, grad=.25, tex=.1)
+    for (x, y, r) in ((54, 23, 2.2), (64, 27, 1.6), (59, 31, 1.2), (68, 21, 1)):
+        p.cut(p.ell(x, y, r * 1.4, r) & (p.part == sp))
+        p.mark(p.ell(x, y, r * 1.4 + .8, r + .8, hole=.6) & (p.part == sp), -1)
+    for k in range(4):                                                                             # Falten
+        p.mark(p.line(curve([(46 + k * 7, 16), (47 + k * 7 + sw, 24), (45 + k * 7, 32)], 12), .5) & (p.part == sp), -1)
+        p.mark(p.line(curve([(47.5 + k * 7, 16), (48.5 + k * 7 + sw, 24), (46.5 + k * 7, 31)], 12), .5) & (p.part == sp), 1)
+    # Großmast gebrochen (Bruchkante gezackt), Stumpf
+    p.add(p.poly([(96, 46), (95, 22), (96.5, 19), (97.5, 23), (99, 18), (100, 23), (101, 46)]), SHIPW, base=4)
+    p.add(p.poly([(101, 21), (126, 30), (127, 33), (101, 25)]), SHIPW, base=3)                       # abgebrochenes Stück lehnt
+    # Besanmast hinten
+    p.add(p.taper([(127, 34), (127.5, 16), (128, 6)], 2.6, 1.8, 20), SHIPW, base=4)
+    p.add(p.poly([(128, 8), (142, 20 + sw), (129, 22)]), SAIL, base=2, grad=.3)                     # Lateinersegel-Fetzen
+    # Wanten mit Webeleinen (feine Taue)
+    for (top, bots) in (((57, 11), ((40, deck(40) - 2), (48, deck(48) - 2), (68, deck(68) - 2))), ((97, 22), ((86, deck(86) - 2), (108, deck(108) - 2))), ((127.5, 8), ((120, deck(120) - 14), (134, deck(134) - 16)))):
+        for b in bots:
+            p.glow(p.line([top, b], .5), "#5a4a30", 230)
+        if len(bots) >= 2:
+            for r in range(1, 7):
+                t = r / 7.5
+                a_ = (top[0] + (bots[0][0] - top[0]) * t, top[1] + (bots[0][1] - top[1]) * t)
+                b_ = (top[0] + (bots[-1][0] - top[0]) * t, top[1] + (bots[-1][1] - top[1]) * t)
+                p.glow(p.line([a_, b_], .5), "#3e3222", 170)
+    p.glow(p.line(curve([(57, 8), (30, 16), (4, 27)], 20), .5), "#5a4a30", 230)                   # Vorstag
+    # --- Rumpf
+    xs = list(range(8, 143, 2))
+    hull = p.poly([(x, deck(x)) for x in xs] + [(142, deck(142)), (143, 62)] + [(x, keel(x)) for x in reversed(range(14, 140, 2))] + [(10, 50)])
+    hp = p.add(hull, SHIPW, base=4, tex=.12)
+    for k in range(13):                                                                            # Plankengänge
+        yk = lambda x, k=k: deck(x) + 2 + k * 3.1 + (x - 76) * .0 + ((x - 76) / 70) ** 2 * k * .9
+        pts = [(x, yk(x)) for x in range(8, 144, 3)]
+        p.mark(p.line(pts, .5) & (p.part == hp), -2)
+        if k % 3 == 1:
+            p.mark(p.line([(x, y - .5) for x, y in pts], .5) & (p.part == hp), 1)
+        for j in range(5):                                                                         # Stöße
+            sx = 14 + ((k * 23 + j * 29) % 124)
+            p.mark(p.rect(sx, yk(sx) - 3.1, sx + .5, yk(sx)) & (p.part == hp), -2)
+            p.mark(p.rect(sx + 3, yk(sx) - 2, sx + 3.5, yk(sx) - 1.5) & (p.part == hp), -1)       # Nagel
+    for i in range(60):                                                                            # Maserung
+        x = 12 + hsh(13, i) * 126
+        y = deck(x) + 3 + hsh(13, i, 1) * 30
+        p.mark(p.line([(x, y), (x + 2 + hsh(13, i, 2) * 3, y + .3)], .5) & (p.part == hp), -1 if i % 2 else 1)
+    # Barkholz (dunkles Band) und Goldleiste
+    wale = lambda x: deck(x) + 10
+    p.add(p.poly([(x, wale(x)) for x in range(12, 142, 3)] + [(x, wale(x) + 2.5) for x in reversed(range(12, 142, 3))]), SHIPW, base=2, grad=0)
+    p.add(p.poly([(x, deck(x) + 1) for x in range(10, 142, 3)] + [(x, deck(x) + 2.2) for x in reversed(range(10, 142, 3))]), GILT, base=3, grad=0)
+    # Reling mit Stützen
+    p.add(p.poly([(x, deck(x) - 3) for x in range(10, 128, 3)] + [(x, deck(x) - 2) for x in reversed(range(10, 128, 3))]), SHIPW, base=5, grad=0)
+    for x in range(13, 126, 4):
+        p.add(p.rect(x, deck(x) - 2.5, x + .8, deck(x)), SHIPW, base=4, grad=0, vol=False)
+    # Stückpforten: offene Luken mit Kanonen
+    for i, x in enumerate(range(26, 118, 13)):
+        y = deck(x) + 5
+        p.add(p.rect(x, y, x + 4.5, y + 3.8), ["#040204", "#0c0608"], base=1, grad=0, rim=False)
+        lid = p.poly([(x - .3, y - .3), (x + 4.8, y - .3), (x + 5.5 + (i % 2), y - 3.4), (x + .4 + (i % 2), y - 3.6)])
+        p.add(lid, SHIPW, base=5, grad=0)
+        if i % 3 != 2:
+            p.add(p.rect(x - 2.5, y + 1.2, x + 1.5, y + 2.8), IRON, base=3, grad=0)
+            p.add(p.ell(x - 2.6, y + 2, .9, 1.1), IRON, base=2, grad=0)
+    # Heckaufbau mit Galerie
+    st_ = p.poly([(116, deck(116) - 6), (142, deck(142) - 12), (147, deck(147) - 11), (147, 60), (141, 64), (116, deck(116) + 4)])
+    sp2 = p.add(st_, SHIPW, base=4)
+    for k in range(7):
+        p.mark(p.line([(116, deck(116) - 3 + k * 3), (147, deck(147) - 9 + k * 3.4)], .5) & (p.part == sp2), -2)
+    for k in range(3):                                                                             # Fenster (gewölbt)
+        x = 124 + k * 6.2
+        y = deck(x) - 7 - k * 1.2
+        p.add(p.rect(x, y, x + 4, y + 6) | p.ell(x + 2, y, 2, 1.8), GILT, base=3, grad=0)
+        on = (k + f) % 3 != 0
+        glass = p.rect(x + .5, y + .5, x + 3.5, y + 5.5) | p.ell(x + 2, y + .5, 1.5, 1.3)
+        p.glow(glass, WARM if on else "#7a5030")
+        p.glow(p.line([(x + 2, y - .5), (x + 2, y + 5.5)], .5) | p.line([(x + .5, y + 2.8), (x + 3.5, y + 2.8)], .5), "#5a3a14")
+    p.add(p.poly([(115, deck(115) - 7), (147, deck(147) - 13), (148, deck(148) - 11), (115, deck(115) - 5.5)]), GILT, base=4, grad=0)
+    for k in range(5):                                                                             # Schnitzerei-Schnörkel
+        x = 120 + k * 5.5
+        p.mark(p.ell(x, deck(x) + 4, 1.4, 1, hole=.3) & (p.part == sp2), 2)
+    # Heck-Laterne (schwingt)
+    lx = 147 + sw * 2
+    p.glow(p.line([(146, deck(146) - 12), (lx, deck(146) - 16)], .5), "#3a2a1a")
+    p.add(p.rect(lx - 1.6, deck(146) - 20, lx + 1.6, deck(146) - 15) | p.poly([(lx - 2, deck(146) - 20), (lx, deck(146) - 22.5), (lx + 2, deck(146) - 20)]), GILT, base=3, grad=0)
+    p.glow(p.rect(lx - 1, deck(146) - 19.5, lx + 1, deck(146) - 15.5), WARM)
+    # Ruder
+    p.add(p.poly([(141, 62), (148, 60), (147, 76), (139, 79)]), SHIPW, base=3)
+    for k in range(3):
+        p.add(p.rect(140.5, 65 + k * 4, 147.5, 66 + k * 4), IRON, base=3, grad=0, vol=False)
+    # Bug: Bugspriet, Galionsfigur, Anker an der Kette
+    p.add(p.taper([(16, 36), (6, 29), (-2, 24)], 2.8, 1.8, 20), SHIPW, base=4)
+    p.add(p.taper([(13, 40), (8, 43), (6, 48)], 4, 2.6, 16), GILT, base=3)
+    p.add(p.circ(7.5, 38.5, 2.2), GILT, base=4, grad=0)
+    p.glow(p.line([(7, 38.5), (8.5, 38.5)], .5), "#5a3410")
+    chain = curve([(16, 46), (13, 60), (18, 74), (22, 84)], 18)
+    for k, (x, y) in enumerate(chain):
+        p.add(p.ell(x, y, .9, .6) if k % 2 else p.ell(x, y, .6, .9), IRON, base=3, grad=0, vol=False)
+    p.add(p.rect(21, 84, 23, 92), IRON, base=3, grad=0)
+    p.add(p.taper([(15, 90), (22, 94), (29, 90)], 1.6, 1.6, 14) | p.rect(18, 85, 26, 86.5), IRON, base=3, grad=0)
+    # Leck im Rumpf: Spanten sichtbar, Schatz glänzt
+    hole = p.poly([(66, 66), (74, 61), (84, 64), (86, 74), (78, 80), (68, 78)])
+    p.add(hole, ["#040204", "#0a0608", "#140c0e"], base=1, grad=0, rim=False)
+    for k in range(3):
+        p.add(p.taper([(70 + k * 6, 62), (71 + k * 6, 71), (70 + k * 6, 80)], 1.6, 1.4, 12) & hole, SHIPW, base=2, grad=0)
+    for k in range(9):
+        x = 69 + k * 1.9
+        y = 78.5 - (k % 3) * .9 - (2 if 2 < k < 6 else 0)
+        p.add(p.ell(x, y, 1.1, .7), GILT, base=4, grad=0, vol=False)
+    p.dot(76, 75, "#fff4c0", s=.5)
+    p.dot(72.5, 76, "#fff4c0", 200, s=.5)
+    for k in range(6):                                                                             # Splitter am Rand
+        a = k / 6 * math.tau
+        x, y = 76 + math.cos(a) * 10, 70 + math.sin(a) * 8.5
+        p.add(p.poly([(x, y), (x + math.cos(a + .4) * 3, y + math.sin(a + .4) * 3), (x + math.cos(a - .3) * 2.6, y + math.sin(a - .3) * 2.6)]) & ~hole, SHIPW, base=3, grad=0)
+    # Seepocken und Tang an der Wasserlinie
+    for i in range(26):
+        x = 16 + hsh(37, i) * 120
+        y = keel(x) - 2 - hsh(37, i, 1) * 10
+        if p.at(x, y) == hp:
+            p.add(p.circ(x, y, .7 + hsh(37, i, 2) * .5), ["#2a2a30", "#6a6a74", "#a8a8b2"], base=2, grad=0)
+    for i in range(9):                                                                             # Tang hängt von der Reling
+        x = 20 + i * 11 + hsh(38, i) * 4
+        y = deck(x) - 1
+        ln = 4 + hsh(38, i, 1) * 6
+        p.add(p.taper([(x, y), (x + sw + .6, y + ln * .5), (x - .5, y + ln)], 1.2, .6, 10), KELP, base=3, grad=0, vol=False)
+    # Grund: Geröll, Fächerkorallen, Seetang, Muscheln
+    rubble(p, 6, 154, 99, seed=31, big=7, mound=True)
+    rubble(p, 20, 140, 101, seed=35, big=9, mound=False)
+    def fan(cx, cy, w, h, sd):
+        m = p.ell(cx, cy, w, h) & (p.Y < cy)
+        fp = p.add(m, FAN, base=3, grad=.2)
+        for k in range(7):
+            a = math.pi + (k + .5) / 7 * math.pi
+            p.mark(p.line([(cx, cy), (cx + math.cos(a) * w, cy + math.sin(a) * h)], .5) & (p.part == fp), -1)
+        for k in range(3):
+            p.mark(p.ell(cx, cy, w * (.4 + k * .22), h * (.4 + k * .22), hole=.9) & (p.part == fp), -1)
+        p.add(p.rect(cx - .5, cy - .5, cx + .5, cy + 3), FAN, base=1, grad=0, vol=False)
+    fan(36, 90, 5, 7, 1)
+    fan(118, 90, 4, 6, 2)
+    fan(96, 92, 3, 4.5, 3)
+    for i in range(9):
+        x = 6 + i * 18 + hsh(39, i) * 6
+        s_ = 1.5 * (1 if (i + f) % 2 else -1)
+        h = 10 + hsh(39, i, 1) * 10
+        p.add(p.taper([(x, 97), (x + s_, 97 - h * .4), (x - s_, 97 - h * .75), (x + s_ * .5, 97 - h)], 1.6, .7, 24), KELP[:4], base=2, grad=0, vol=False)
+    for (x, y) in ((52, 93), (134, 92), (84, 94)):
+        p.add(p.ell(x, y, 2, 1.3) & (p.Y < y + .6), CLAM, base=3, grad=0)
+        p.mark(p.line([(x - 1, y), (x, y - 1)], .5), 1)
+    motes(p, 10, 13, f, ["#a8e4ff", "#d8f4ff"], box=(20, 4, 150, 70), a=(170, 90))
+    return p.render()
+
+
+MARBLE = ["#14121a", "#26232e", "#3a3644", "#524d5e", "#6c6678", "#888294", "#a49fb0", "#c0bccb"]
+
+
+def tor(f):
+    """Uraltes Tor (Runde 29): kannelierte Säulen mit Kapitell, Bogen aus Keilsteinen mit Runen-Band,
+    Wirbel aus Sternennebel (je Bild weitergedreht), Kohlebecken, ausgetretene Stufen, Efeu, kreisende Steine."""
+    p = Pic(W, H, seed=15, vol=True, texk=.3, S=S)
+    cx, ay, R0, R1 = 80, 38, 24, 39
+    rot = f / 4 * math.tau
+    opening = (p.rect(cx - R0, ay, cx + R0, 89) | p.circ(cx, ay, R0))
+    # --- Nebel-Wirbel (pro Pixel gerechnet, in Stufen)
+    dx, dy = (p.X - cx) / R0, (p.Y - 60) / 32
+    r = np.sqrt(dx * dx + dy * dy)
+    th = np.arctan2(dy, dx)
+    sp = .5 + .5 * np.sin(3 * th - 7 * np.sqrt(r + .02) + rot)
+    sp2 = .5 + .5 * np.sin(5 * th - 11 * np.sqrt(r + .02) + rot * 1.5 + 1)
+    val = sp * .55 + sp2 * .2 + np.clip(1 - r, 0, 1) ** 2 * .9
+    p.add(opening, PORTAL, base=0, grad=0, rim=False, vol=False)
+    cols = ["#1c0c34", "#2e1458", "#46207e", "#6a34aa", "#9a5ad8", "#c890ff", "#ecd8ff"]
+    for i, c in enumerate(cols):
+        p.glow(opening & (val > .32 + i * .17), c, 235)
+    for i in range(26):                                                                    # Sterne
+        a = hsh(15, i) * math.tau + rot * .35
+        rr = .15 + hsh(15, i, 1) * .8
+        x, y = cx + math.cos(a) * rr * 22, 60 + math.sin(a) * rr * 30
+        big_ = hsh(15, i, 2) < .2
+        p.dot(x, y, "#ffffff", 230 if (i + f) % 3 else 130, s=1 if big_ else .5)
+    edge = opening & ~(p.rect(cx - R0 + 1, ay, cx + R0 - 1, 89) | p.circ(cx, ay, R0 - 1))
+    p.glow(edge, "#d8b8ff", 150)
+    # --- Säulen
+    for side in (-1, 1):
+        x0 = cx - R0 - 16 if side < 0 else cx + R0
+        x1 = x0 + 16
+        shaft = p.rect(x0 + 2, ay, x1 - 2, 84)
+        sid = p.add(shaft, MARBLE, base=4, tex=.06)
+        for k in range(6):                                                                 # Kanneluren
+            xx = x0 + 3.5 + k * 2.1
+            p.mark(p.rect(xx, ay + 1, xx + .5, 83) & (p.part == sid), -2)
+            p.mark(p.rect(xx + .5, ay + 1, xx + 1, 83) & (p.part == sid), 1)
+        for (yy, ln) in ((52, 6), (68, 4)):                                                # Risse
+            pts = [(x0 + 4 + hsh(side, yy) * 6, yy)]
+            for j in range(4):
+                pts.append((pts[-1][0] + (hsh(side, yy, j) - .5) * 3, pts[-1][1] + ln / 4))
+            p.mark(p.line(pts, .5) & (p.part == sid), -3)
+        # Kapitell mit Schnecken
+        cap = p.add(p.rect(x0, ay - 4, x1, ay) | p.rect(x0 + 1.5, ay, x1 - 1.5, ay + 2), MARBLE, base=5)
+        for vx in (x0 + 2.5, x1 - 2.5):
+            p.mark(p.circ(vx, ay - 1.5, 1.8) & ~p.circ(vx, ay - 1.5, 1) & (p.part == cap), -2)
+            p.mark(p.circ(vx, ay - 1.5, .5) & (p.part == cap), 1)
+        p.mark(p.rect(x0, ay - .5, x1, ay) & (p.part == cap), -2)
+        # Sockel
+        p.add(p.rect(x0 + 1, 84, x1 - 1, 87) | p.rect(x0, 87, x1, 90), MARBLE, base=4)
+        # Runen-Tafel mitten auf der Säule
+        ry = 62
+        p.add(p.rect(x0 + 4, ry - 5, x1 - 4, ry + 5), MARBLE, base=3, grad=0)
+        on = (f + (side > 0) * 2) % 4 < 2
+        g = "#d8b0ff" if on else "#7a50b8"
+        mx = (x0 + x1) / 2
+        p.glow(p.poly([(mx, ry - 3.5), (mx + 2.2, ry), (mx, ry + 3.5), (mx - 2.2, ry)]) & ~p.poly([(mx, ry - 2.5), (mx + 1.4, ry), (mx, ry + 2.5), (mx - 1.4, ry)]), g, 230)
+        p.glow(p.circ(mx, ry, .6), g, 230)
+    # --- Bogen aus Keilsteinen mit Runen
+    n = 13
+    for i in range(n):
+        a0, a1 = math.pi + i / n * math.pi, math.pi + (i + 1) / n * math.pi
+        pts = [(cx + math.cos(a0) * R0, ay + math.sin(a0) * R0), (cx + math.cos(a0) * R1, ay + math.sin(a0) * R1),
+               (cx + math.cos(a1) * R1, ay + math.sin(a1) * R1), (cx + math.cos(a1) * R0, ay + math.sin(a1) * R0)]
+        vid = p.add(p.poly(pts), MARBLE, base=4 + (i % 2 == 0) - (hsh(16, i) < .25), tex=.06)
+        am = (a0 + a1) / 2
+        gx, gy = cx + math.cos(am) * (R0 + R1) / 2, ay + math.sin(am) * (R0 + R1) / 2
+        lit = (i + f * 3) % n < 3
+        kind = i % 4
+        if kind == 0:
+            gm = p.line([(gx, gy - 2), (gx, gy + 2)], .5) | p.line([(gx, gy - 2), (gx + 1.5, gy - .5)], .5)
+        elif kind == 1:
+            gm = p.circ(gx, gy, 1.4) & ~p.circ(gx, gy, .9)
+        elif kind == 2:
+            gm = p.line([(gx - 1.5, gy + 1.5), (gx, gy - 1.5), (gx + 1.5, gy + 1.5)], .5)
+        else:
+            gm = p.line([(gx - 1.5, gy), (gx + 1.5, gy)], .5) | p.line([(gx, gy - 1.5), (gx, gy + 1.5)], .5)
+        p.glow(gm & (p.part == vid), "#e0c4ff" if lit else "#5a3a8a", 240 if lit else 210)
+        if hsh(17, i) < .35:
+            p.mark(p.line([(gx + 2, gy - 3), (gx + 3, gy)], .5) & (p.part == vid), -2)
+    # Schlussstein mit Kristall
+    kp = p.add(p.poly([(cx - 6, ay - R1 - 1), (cx + 6, ay - R1 - 1), (cx + 4, ay - R0 + 2), (cx - 4, ay - R0 + 2)]), MARBLE, base=5)
+    crys = p.poly([(cx, ay - R1 + 1), (cx + 3, ay - R1 + 5), (cx, ay - R1 + 10), (cx - 3, ay - R1 + 5)])
+    p.add(crys, ["#2a1048", "#4a2080", "#7a40c0", "#a878f0", "#d8c0ff"], base=3, grad=0)
+    p.mark(crys & (p.X < cx), 1)
+    p.dot(cx - 1, ay - R1 + 4, "#ffffff", s=.5)
+    p.glow(p.circ(cx, ay - R1 + 5.5, 5), "#b080f0", 40 if f % 2 else 25)
+    # --- Stufen (ausgetreten), Moos in den Fugen
+    for k in range(3):
+        x0, x1 = 30 + k * 6, 130 - k * 6
+        y = 89 + k * 2.6
+        stp = p.add(p.rect(x0, y, x1, y + 2.8) & ~p.ell(80, y - .5, 16 - k * 3, 1.2), MARBLE, base=4 - (k > 0), grad=0)
+        for j in range(5):
+            sx = x0 + 6 + hsh(18, k, j) * (x1 - x0 - 12)
+            p.mark(p.rect(sx, y, sx + .5, y + 2.8) & (p.part == stp), -2)
+        p.add(p.rect(x0, y + 2.4, x1, y + 2.9) & (p.X % 9 < 3), MOSS, base=3, grad=0, rim=False, vol=False)
+    # --- Kohlebecken links und rechts (sanfte Flamme)
+    for bx in (26, 134):
+        by = 80
+        for lx in (-3, 0, 3):
+            p.add(p.line([(bx, by + 2), (bx + lx * 1.4, by + 10)], .5), IRON, base=3, grad=0, vol=False)
+        p.add(p.ell(bx, by, 5, 2.6) & (p.Y > by - .5), IRON, base=3)
+        p.add(p.rect(bx - 5.5, by - 1, bx + 5.5, by), IRON, base=4, grad=0)
+        fl = [(bx - 3, by - 1), (bx - 2.5 + (f % 2) * .6, by - 4), (bx - .5, by - 6.5 - (f % 2)), (bx + .5, by - 9 + (f % 2)), (bx + 1.5, by - 5.5), (bx + 3, by - 1)]
+        p.glow(p.poly(fl), "#c8501a", 220)
+        p.glow(p.poly([(bx - 1.8, by - 1), (bx - .5, by - 4.5 - (f % 2) * .5), (bx + .5, by - 6), (bx + 1.8, by - 1)]), "#ffb040", 230)
+        p.glow(p.ell(bx, by - 1.5, 1, 1.2), "#ffe8a0", 240)
+        p.glow(p.circ(bx, by - 4, 8), "#ff9a40", 26)
+    # --- Efeu mit feinen Blättern
+    for k, pts in enumerate(([(cx - R1 + 2, ay - 14), (cx - R1 - 1, ay + 2), (cx - R1 + 3, ay + 18), (cx - R1, ay + 34)],
+                             [(cx + R1 - 6, ay - 26), (cx + R1, ay - 10), (cx + R1 - 2, ay + 8)],
+                             [(cx - 18, ay - R1 + 6), (cx - 22, ay - 30), (cx - 21, ay - 22)])):
+        p.add(p.taper(pts, 1.1, .6, 30), MOSS[:4], base=2, grad=0, vol=False)
+        for i in range(1, 12):
+            x, y = bez(pts, i / 12)
+            s_ = 1 if i % 2 else -1
+            lp = p.add(p.poly([(x, y), (x + s_ * 2.2, y - 1.2), (x + s_ * 3, y + .3), (x + s_ * 1.6, y + 1.2)]), LEAF, base=4 - (i % 3 == 0), grad=0, vol=False)
+            p.mark(p.line([(x, y), (x + s_ * 2.4, y)], .5) & (p.part == lp), -1)
+    # --- schwebende Steine kreisen ums Tor
+    for i in range(5):
+        a = rot / 2 + i * math.tau / 5
+        x, y = cx + math.cos(a) * 46, 58 + math.sin(a) * 9
+        if math.sin(a) < -.2:
+            continue                                         # hinter dem Tor verdeckt
+        s_ = 1.6 + hsh(19, i) * 1.4
+        p.add(p.poly([(x - s_, y), (x - s_ * .3, y - s_), (x + s_, y - s_ * .2), (x + s_ * .4, y + s_ * .8)]), MARBLE, base=4, grad=0)
+        p.glow(p.circ(x, y + s_ + 1, .5), "#b080f0", 160)
+    rubble(p, 0, 30, 98, seed=32, big=6, mound=False)
+    rubble(p, 132, 160, 98, seed=33, big=6, mound=False)
+    motes(p, 10, 15, f, ["#d0b0ff", "#a080e0"], box=(50, 20, 110, 86), a=(170, 90))
+    return p.render()
+
+
+
+DSCALE = ["#0c0818", "#18102c", "#241844", "#32225e", "#443078", "#584294", "#7058ae", "#8c74c6"]
+DBELLY = ["#2a1a14", "#4a3020", "#704a2c", "#98683a", "#c08c4e", "#e0b26a", "#f4d494"]
+DMEMB = ["#140a1c", "#24122e", "#361c44", "#4a285a", "#603672", "#784a8a"]
+COIN = ["#3a1c06", "#7a4410", "#b87818", "#e8b028", "#ffd858", "#fff4b0"]
+
+
+def spikes(p, pts, n, h0, h1, ramp, side=-1, t0=.05, t1=.95):
+    """Rückenzacken entlang einer Kurve (nach außen = side)."""
+    for i in range(n):
+        k = t0 + (t1 - t0) * i / max(1, n - 1)
+        x, y = bez(pts, k)
+        x2, y2 = bez(pts, min(1, k + .02))
+        dx, dy = x2 - x, y2 - y
+        ln = math.hypot(dx, dy) or 1
+        nx, ny = dy / ln * side, -dx / ln * side
+        h = h0 + (h1 - h0) * i / max(1, n - 1)
+        w = h * .45
+        tip = (x + nx * h - dx / ln * h * .5, y + ny * h - dy / ln * h * .5)
+        p.add(p.poly([(x - dx / ln * w, y - dy / ln * w), tip, (x + dx / ln * w, y + dy / ln * w)]), ramp, base=3, grad=0)
+
+
+def drache(f):
+    """Schlafender Drache (Runde 29): eingerollt auf dem Schatz, Kopf auf der Vorderpfote, angelegter
+    Flügel mit Fingerknochen, Schuppen, Bauchplatten, Rückenzacken, Rauchkringel aus der Nase."""
+    p = Pic(W, H, seed=16, vol=True, texk=.3, S=S)
+    b = .6 if f else 0
+    # --- Schatz-Hügel aus Münzen, Pokal, Truhe
+    p.add(p.ell(86, 99, 78, 14), COIN, base=2, tex=.2, grad=0)
+    for i in range(150):
+        x = 10 + hsh(16, i) * 150
+        y = 87 + hsh(16, i, 1) * 10 + abs(x - 86) * .06
+        p.add(p.ell(x, y, 1.6, .9), COIN, base=3 + (i % 3 == 0), grad=0, vol=False)
+        if i % 4 == 0:
+            p.dot(x - .5, y - .5, "#fff4b0", s=.5)
+    p.add(p.rect(134, 76, 152, 89), SHIPW, base=4)                                               # Truhe
+    p.add(p.ell(143, 76.5, 9, 4.5) & (p.Y < 77), SHIPW, base=5)
+    for k in range(3):
+        p.mark(p.rect(134, 79 + k * 3.4, 152, 79.5 + k * 3.4), -2)
+    p.add(p.rect(134, 80, 152, 81.5) | p.rect(141.5, 78, 144.5, 84), GILT, base=4, grad=0)
+    p.glow(p.ell(143, 75.5, 7, 1.2) & (p.Y > 75.5), "#ffd860", 120)
+    gob = p.poly([(118, 80), (124, 80), (122.5, 84), (121.5, 84), (121.5, 87), (123.5, 88), (118.5, 88), (120.5, 87), (120.5, 84), (119.5, 84)])
+    p.add(gob, GILT, base=3)
+    for (x, y, c) in ((30, 91, "#ff5a8a"), (104, 92, "#5ad8ff"), (64, 95, "#7aff9a"), (128, 91, "#c08aff")):
+        p.add(p.poly([(x - 1.6, y), (x, y - 1.8), (x + 1.6, y), (x, y + 1.6)]), [c, c, c], base=1, grad=0)
+        p.dot(x - .5, y - 1, "#ffffff", s=.5)
+    # --- Schwanz, um den Schatz gelegt (hinter dem Körper beginnend)
+    tail = [(120, 70), (154, 70), (152, 94), (96, 94)]
+    tp = p.add(p.taper(tail, 13, 3, 70), DSCALE, base=4)
+    scale_cells(p, tp, (90, 64, 160, 96), 2.6, 1.8, 5)
+    spikes(p, tail, 9, 3.2, 1.4, HORN, side=-1, t0=.08, t1=.85)
+    tip = bez(tail, 1)
+    p.add(p.poly([(tip[0] + 1, tip[1] - 2.5), (tip[0] - 7, tip[1] - 1), (tip[0] + 1, tip[1] + 2.5)]), DSCALE, base=4, grad=0)
+    # --- Hinterbein (angewinkelt)
+    hl = p.add(p.ell(113, 72, 13, 12 - b * .3) | p.ell(108, 86, 8, 4), DSCALE, base=4)
+    scale_cells(p, hl, (98, 58, 128, 92), 2.6, 1.8, 6)
+    for k in range(3):
+        p.add(p.poly([(101 + k * 3, 88), (99.5 + k * 3, 91), (102.5 + k * 3, 89)]), HORN, base=2, grad=0)
+    # --- Körper
+    body = p.ell(88, 66 - b * .5, 36, 20 + b * .5)
+    bp = p.add(body, DSCALE, base=4, tex=.05)
+    scale_cells(p, bp, (50, 44, 126, 88), 3.8, 2.6, 7)
+    belly = body & (p.Y > 77 - b * .5) & (p.X < 104)
+    bel = p.add(belly, DBELLY, base=3, sep=False)
+    for k in range(14):
+        x = 58 + k * 4.4
+        p.mark(p.line([(x, 77), (x - 1.2, 88)], .5) & (p.part == bel), -2)
+    # --- angelegter Flügel: Arm-Knochen oben, Haut in Falten
+    wing = p.poly([(60, 58), (68, 42 - b), (76, 28 - b), (86, 33 - b), (100, 38 - b), (118, 44), (126, 56), (110, 60), (88, 62)])
+    wp = p.add(wing, DMEMB, base=2, grad=.5)
+    for k in range(5):                                                                            # Fingerknochen + Falten
+        a = (76.5 - k * .3, 29 - b + k * .6)
+        bx = (84 + k * 9.5, 61.5 - k * 1.2)
+        p.add(p.line(curve([a, ((a[0] + bx[0]) / 2 + 2, (a[1] + bx[1]) / 2 - 2), bx], 16), .8), DSCALE, base=5, grad=0, vol=False)
+        p.mark(p.taper([(a[0] + 2, a[1] + 1.5), ((a[0] + bx[0]) / 2 + 3.5, (a[1] + bx[1]) / 2), (bx[0] + 3, bx[1])], 2.2, 3, 16) & (p.part == wp), 1)
+        p.mark(p.line(curve([(a[0] + 3.5, a[1] + 2.5), ((a[0] + bx[0]) / 2 + 6, (a[1] + bx[1]) / 2 + 1), (bx[0] + 6, bx[1])], 16), .5) & (p.part == wp), -1)
+    arm = [(60, 58), (66, 42 - b), (76, 28 - b)]
+    p.add(p.taper(arm, 3.6, 2.4, 24), DSCALE, base=5)
+    p.add(p.poly([(76, 28 - b), (72, 23 - b), (78, 26.5 - b)]), HORN, base=3, grad=0)            # Daumenkralle
+    p.add(p.taper([(76, 28 - b), (100, 37 - b), (125, 54)], 2.2, 1.2, 24), DSCALE, base=5, grad=0)
+        # --- Hals (zum Kopf hinunter)
+    neck = [(66, 62), (52, 52), (40, 60), (36, 72)]
+    npid = p.add(p.taper(neck, 17, 12, 40), DSCALE, base=4)
+    scale_cells(p, npid, (26, 40, 76, 84), 2.4, 1.7, 8)
+    nb = p.add(p.taper([(64, 70), (54, 60), (45, 66), (41, 76)], 6, 5, 30) & (p.part == npid), DBELLY, base=3, sep=False)
+    for k in range(8):
+        x, y = bez([(64, 70), (54, 60), (45, 66), (41, 76)], k / 8)
+        p.mark(p.line([(x, y - 3), (x + 1, y + 3)], .5) & (p.part == nb), -2)
+        spikes(p, [(66, 50), (90, 44), (110, 48)], 5, 4, 3, HORN, side=-1, t0=.0, t1=.9)
+    # --- Vorderpfote, Kopf liegt darauf
+    pw = p.add(p.ell(40, 88, 12, 4) | p.ell(48, 84, 5, 5), DSCALE, base=4)
+    scale_cells(p, pw, (28, 80, 54, 92), 2.2, 1.5, 9)
+    for k in range(4):
+        x = 30 + k * 3.4
+        p.add(p.poly([(x, 89), (x - 2.2, 91.6), (x + 1, 90.6)]), HORN, base=3, grad=0)
+    # Kopf: lange Schnauze, Kiefer, Brauenwulst, Hörner nach hinten
+    hy = 76 + b * .3
+    head = p.poly([(6, hy + 1), (8, hy - 4), (19, hy - 6.5), (32, hy - 10), (44, hy - 9), (48, hy - 2), (46, hy + 6), (32, hy + 7.5), (17, hy + 7), (7, hy + 5.5)])
+    hp = p.add(head, DSCALE, base=5)
+    scale_cells(p, hp, (8, hy - 9, 46, hy + 7), 2, 1.4, 10)
+    jaw = p.poly([(10, hy + 3), (32, hy + 4), (44, hy + 5), (32, hy + 6.5), (18, hy + 6.5), (10, hy + 5)])
+    p.add(jaw, DBELLY, base=2, grad=0, sep=False)
+    p.glow(p.line([(10, hy + 3), (22, hy + 3.4), (34, hy + 3.2)], .5), "#06040a")
+    for k in range(5):                                                                            # Zähnchen
+        x = 13 + k * 4
+        p.glow(p.poly([(x, hy + 3.2), (x + .7, hy + 4.6), (x + 1.4, hy + 3.2)]), "#e8dcc4")
+    p.dot(10.5, hy - 1.5, "#06040a", s=.5)                                                       # Nasenloch
+    p.dot(11, hy - 1.5, "#06040a", s=.5)
+    p.glow(p.circ(10.5, hy - 1, 1.2), "#ff7a2a", 90 if f else 60)                                 # Glut in der Nase
+    brow = p.poly([(28, hy - 7), (36, hy - 10), (42, hy - 8), (36, hy - 6)])
+    p.add(brow, DSCALE, base=6, grad=0)
+    p.glow(p.line(curve([(29, hy - 4), (32.5, hy - 3), (36, hy - 4.5)], 10), .5), "#06040a")      # Auge zu
+    p.glow(p.line([(30, hy - 3.6), (35, hy - 4)], .5), "#3a2a5e", 200)
+    for (base_, tipx, tipy, t) in (((40, hy - 8), 66, hy - 20, 3.4), ((43, hy - 5), 62, hy - 12, 2.6)):
+        p.add(p.taper([base_, ((base_[0] + tipx) / 2, (base_[1] + tipy) / 2 - 3), (tipx, tipy)], t, .6, 24), HORN, base=3)
+        for r in range(4):
+            x, y = bez([base_, ((base_[0] + tipx) / 2, (base_[1] + tipy) / 2 - 3), (tipx, tipy)], .15 + r * .18)
+            p.mark(p.circ(x, y, t * .5 * (1 - r * .15)) & ~p.circ(x - .5, y - .5, t * .5 * (1 - r * .15) - .4), -1)
+    for k in range(4):                                                                            # Kiefer-Stacheln
+        x = 30 + k * 4
+        p.add(p.poly([(x, hy + 5.5), (x + 3, hy + 9 + k * .4), (x + 2.5, hy + 5.5)]), DSCALE, base=4, grad=0)
+    # Rauch-Kringel (langsam)
+    for k in range(3):
+        y = hy - 6 - k * 6 - (f * 2)
+        x = 6 - k * 1.5 + (k % 2) * 2
+        r = 2 + k * .8
+        p.glow(p.circ(x, y, r) & ~p.circ(x + .4, y + .4, r - .7), "#6a6070", 110 - k * 25)
+    return p.render()
+
+
 WONDERS = [  # id, Funktion, Bilder
     ("skelett", skelett, 2), ("wurzel", wurzel, 2), ("schiff", schiff, 2), ("golem", golem, 2),
     ("tor", tor, 4), ("drache", drache, 2), ("pilzwald", pilzwald, 2), ("wal", wal, 2),
@@ -995,7 +1374,7 @@ WONDERS = [  # id, Funktion, Bilder
 ]
 
 
-def add_wonders(sheets):
+def add_wonders(sheets, res_map=None):
     frames, anims = [], {}
     for i, (wid, fn, n) in enumerate(WONDERS):
         imgs = [fn(k) for k in range(n)]
@@ -1004,14 +1383,16 @@ def add_wonders(sheets):
         anims["wonder_" + wid + "_gold"] = (list(range(len(frames), len(frames) + n)), 0)
         frames += [gold(im, sparkle_seed=900 + i * 10 + k) for k, im in enumerate(imgs)]
     # mehrere Reihen (sonst wird das Bild über 16000 px breit)
-    sheets["wonder"] = grid_sheet(frames, W, H, anims, cols=8)
+    sheets["wonder"] = grid_sheet(frames, W, H, anims, cols=8, res=S)
+    if res_map is not None:
+        res_map["wonder"] = S
 
 
-def grid_sheet(frames, fw, fh, anims, cols):
+def grid_sheet(frames, fw, fh, anims, cols, res=1):
     rows = (len(frames) + cols - 1) // cols
-    img = Image.new("RGBA", (fw * cols, fh * rows), (0, 0, 0, 0))
+    img = Image.new("RGBA", (fw * res * cols, fh * res * rows), (0, 0, 0, 0))
     for i, fr in enumerate(frames):
-        img.paste(fr, ((i % cols) * fw, (i // cols) * fh))
+        img.paste(fr, ((i % cols) * fw * res, (i // cols) * fh * res))
     return (img, fw, fh, {k: {"frames": list(f), "fps": fps} for k, (f, fps) in anims.items()})
 
 
