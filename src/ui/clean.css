@@ -60,7 +60,7 @@
 #panel .dtask.done { border-color: var(--line); border-left-color: #ffe066; background: #1f1630; }
 
 /* ---------- Packs: Fusion-Kasten ruhiger ---------- */
-#panel .fusionbox { border: 2px solid var(--line); border-left: var(--strip) solid #bd6bff; }
+body .fusionbox { border: 2px solid var(--line); border-left: var(--strip) solid #bd6bff; }
 
 /* ---------- Info-Blase an Gebäuden und Bewohnern ---------- */
 /* Platz rechnet buildinginfo.ts aus (bleibt im Bild, nie über dem HUD) */
@@ -71,3 +71,32 @@
 /* ---------- Krümel-Status unter dem HUD: eigener ruhiger Kasten statt freier Schrift über der Welt ---------- */
 .res.crew { background: rgba(12,7,22,.9); border: 2px solid var(--line); clip-path: var(--notch); box-shadow: var(--bevel); padding: 4px 10px 5px; width: 100%; max-width: none; row-gap: 2px; }
 .res.crew .cs-fight i, .res.crew .cs-flee i { animation: none; }
+
+/* ---------- Einstellungen: Abschnitte als Kästen, Beschriftung links, Bedienung rechts (tidySections) ---------- */
+#panel .sbox { margin: 14px 0 0; padding: 4px 14px 12px; background: var(--panel2); border: 2px solid var(--line-soft); clip-path: var(--notch); }
+#panel .sbox > h3 { margin: 8px 0 6px; }
+#panel .sbox > p { margin: 4px 0 8px; }
+#panel .srow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 18px; align-items: center; padding: 8px 0; border-top: 2px solid var(--line-soft); }
+#panel .sbox > h3 + .srow, #panel .sbox > h3 + p + .srow { border-top: 0; }
+#panel .srow > p { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.35; }
+#panel .srow .sc { display: grid; gap: 4px; justify-items: start; }
+#panel .srow .sc > .row, #panel .srow .sc > .slider { margin: 0; width: 100%; }
+#panel .srow .sc > p { margin: 0; font-size: 13px; color: #a898c8; }
+#panel .srow .slider b { min-width: 5.5em; }
+#panel .seg button { min-height: 34px; padding: 3px 12px; }
+#panel .sbox .cointable { margin-top: 6px; }
+@media (max-width: 900px) { #panel .srow { grid-template-columns: 1fr; } }
+#panel .srow .slider { flex-wrap: nowrap; gap: 10px; }
+#panel .srow .slider input[type=range] { flex: 1 1 100px; min-width: 80px; }
+#panel .srow .slider button { flex: none; }
+#panel:has(.sbox) { width: min(880px, calc((100vw - 32px) / var(--ui))); }
+#panel .srow .slider b { min-width: 0; white-space: nowrap; font-size: 13px; }
+
+/* ---------- Erfolge: Zahlen im Balken lesbar (vorher 10 px) ---------- */
+#panel .ach .pbar { height: 16px; }
+#panel .ach .pbar em { font: 12px/16px Silkscreen, monospace; }
+#panel .ach small { line-height: 1.3; }
+#panel .sbox > p, #panel .sbox > .row > span { font-size: 14px; color: var(--dim); }
+#panel .sbox > .row { margin: 6px 0; }
+/* fertige Sets: goldener Strich unten statt Gold-Rahmen rundherum */
+body .setchip.done { box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
