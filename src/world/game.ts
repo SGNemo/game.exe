@@ -42,6 +42,7 @@ import { coinSplit } from '../coins';
 import { coinCanvas } from '../ui/coinart';
 import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
+import { MineDeco } from './minedeco';
 import { Cozy } from './cozy';
 import { RelicRun } from './relicrun';
 import { OreChute } from './orechute';
@@ -4957,6 +4958,7 @@ export class Game {
         if (c === mid) drawSprite(ctx, 'shaft_wall', 'ladder', 0, x, y);
         if (r === 0) drawSprite(ctx, 'shaft_wall', 'beam', 0, x, y);
       }
+      this.mineDeco.renderShaft(ctx);
       return;
     }
     ctx.fillStyle = '#0c0716';
@@ -4968,6 +4970,7 @@ export class Game {
     ctx.fillStyle = '#7a5a3a';
     ctx.fillRect(lx, GROUND_Y - 4, 1, -GROUND_Y + 4); ctx.fillRect(lx + 7, GROUND_Y - 4, 1, -GROUND_Y + 4);
     for (let y = GROUND_Y; y < 0; y += 5) ctx.fillRect(lx, y, 8, 1);
+    this.mineDeco.renderShaft(ctx);
   }
 
   /** Einfache Ersatz-Deko, solange es keine Grafik gibt. */
@@ -5118,6 +5121,8 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 29: Minenschacht und Lagerhöhle ausgeschmückt (nur Optik) */
+  mineDeco = new MineDeco(this);
   /** Runde 21: Wasser fließt nach unten und versickert (nur Optik, siehe waterflow.ts) */
   water = new WaterFlow(this);
   /** Runde 20: Krümel tragen Fundstücke ins Lager hoch (erst dort zählen sie) */
