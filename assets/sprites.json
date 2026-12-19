@@ -160552,7 +160552,8 @@
           ],
           "fps": 0
         }
-      }
+      },
+      "res": 2
     },
     "expedition2": {
       "file": "sprites/expedition2.png",
