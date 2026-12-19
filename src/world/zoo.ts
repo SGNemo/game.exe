@@ -8,7 +8,7 @@
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
-import { CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
+import { babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
 import { asleep, BIOME_FAVS, FAV_PET_DUR, NIGHT_GLOW, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
@@ -203,7 +203,7 @@ export class Zoo {
   /** Sichtbare Tiere: je Art eins, bei vielen Freunden zwei (höchstens 16). */
   private syncPets() {
     const z = this.z;
-    const key = ANIMALS.map(a => `${z.animals[a.id] || 0}.${z.babies[a.id] || 0}.${z.shiny[a.id] || 0}`).join(',');
+    const key = ANIMALS.map(a => `${z.animals[a.id] || 0}.${z.babies[a.id] || 0}.${z.shiny[a.id] || 0}.${z.grown?.[a.id] || 0}`).join(',');
     if (key === this.petKey) return;
     const first = !this.petKey;
     this.petKey = key;
@@ -214,16 +214,18 @@ export class Zoo {
       if (!n) continue;
       const sh = z.shiny[a.id] || 0;
       want.push({ id: a.id, shiny: sh > 0, baby: false });
-      if (n >= 6 || sh >= 2) want.push({ id: a.id, shiny: sh >= 2, baby: false });
+      if (n >= 6 || sh >= 2 || (z.grown?.[a.id] || 0) > 0) want.push({ id: a.id, shiny: sh >= 2, baby: false });
     }
-    for (const a of ANIMALS) for (let b = 0; b < Math.min(2, z.babies[a.id] || 0); b++) want.push({ id: a.id, shiny: false, baby: true });
+    for (const a of ANIMALS) for (let b = 0; b < Math.min(2, babiesLeft(z, a.id)); b++) want.push({ id: a.id, shiny: false, baby: true });
     const keep: Pet[] = [];
     const pool = [...this.pets];
     for (const w of want.slice(0, 26)) {
       const n = keep.filter(p => p.id === w.id).length;
-      const oi = pool.findIndex(p => p.id === w.id && p.baby === w.baby);
+      let oi = pool.findIndex(p => p.id === w.id && p.baby === w.baby);
+      // Runde 28: ein erwachsen gewordenes Baby bleibt dasselbe Tier (gleicher Platz), nur groß
+      if (oi < 0 && !w.baby) oi = pool.findIndex(p => p.id === w.id && p.baby);
       const old = oi >= 0 ? pool.splice(oi, 1)[0] : null;
-      if (old) { old.shiny = w.shiny; keep.push(old); continue; }
+      if (old) { old.shiny = w.shiny; old.baby = w.baby; keep.push(old); continue; }
       keep.push({ id: w.id, x: (rnd() - 0.5) * (GARDEN_W - 24), tx: (rnd() - 0.5) * (GARDEN_W - 24), wait: rnd() * 2, dir: 1, hop: 0, ready: first ? rnd() * PET_COOLDOWN : 0, love: 0, n, shiny: w.shiny, baby: w.baby, eat: 0, sleep: 0, yawn: 0 });
     }
     this.pets = keep;
@@ -339,6 +341,30 @@ export class Zoo {
       sfx(shiny ? 'legendary' : 'holo');
     }
   }
+
+  /** Größe eines Babys im Dorf: wächst mit der Zeit von 0,6 auf 0,85. */
+  babyScale(p: Pet): number {
+    if (!p.baby) return 1;
+    const first = this.pets.find(o => o.id === p.id && o.baby) === p;
+    return 0.6 + (first ? 0.25 * growProgress(this.z, p.id) : 0);
+  }
+
+  /** Ein Baby ist erwachsen geworden: kleine Feier (nur mit Grafik). */
+  private grewUp(id: string) {
+    const g = this.g;
+    if (g.headless) return;
+    const a = ANIMAL_BY_ID[id];
+    const p = this.pets.find(o => o.id === id && o.baby) ?? this.pets.find(o => o.id === id);
+    const x = this.gardenX() + (p?.x ?? 0);
+    g.confetti(x, GROUND_Y - 10, 24);
+    for (let k = 0; k < 6; k++) this.hearts.push({ x: x + (rnd() - 0.5) * 20, y: -10, vy: -12 - rnd() * 10, life: 1.6, big: k < 2 });
+    g.float(x, GROUND_Y - 24, 'Groß geworden!', '#ffd8a8', 7);
+    g.rewards.toast({ text: `${a.name}-Baby ist groß geworden!`, sub: 'Es wohnt jetzt als erwachsenes Tier im Tiergarten', color: '#ffb8d8' });
+    this.onGrow?.(id);
+    sfx('holo');
+  }
+  /** Tiergarten-Gebiet hört mit, um die Feier dort zu zeigen. */
+  onGrow?: (id: string) => void;
 
   // ---------------- Runde 6: Helfer-Tiere ----------------
   private updateHelpers(dt: number) {
@@ -461,6 +487,8 @@ export class Zoo {
       if (g.field.appear < 1) this.seed(g.field); // frisch erzeugt (geladene Felder haben ihre Käfige schon)
     }
     this.buff = Math.max(0, this.buff - dt);
+    // Runde 28: Babys wachsen heran (nur Optik, zählt nicht für Freundschaft)
+    for (const id of stepGrow(this.z, dt)) this.grewUp(id);
     if (this.feedable()) {
       this.updateHelpers(dt);
       this.feedT += dt;
@@ -859,7 +887,7 @@ export class Zoo {
         const breath = Math.sin(t * 1.6 + p.n) > 0.6 ? 0.5 : 0;
         if (p.den) glow(ctx, x + p.x, -4, 9, '255,200,150', 0.12, 'soft');
         const py = p.perch ? p.perchY || 0 : 0;
-        drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, p.baby ? 0.6 : 1, { shadow: true, shiny: p.shiny, sleep: true, baby: p.baby });
+        drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, this.babyScale(p), { shadow: true, shiny: p.shiny, sleep: true, baby: p.baby });
         this.spot(p, a, x, -1 - py);
         const ph = ((t * 0.5 + p.n * 0.37) % 1);
         ctx.globalAlpha = 0.7 * Math.min(1, (1 - ph) * 1.6) * Math.min(1, (p.sleep - 0.5) * 2);
@@ -872,7 +900,7 @@ export class Zoo {
       const hop = (p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0) + (p.perch ? p.perchY || 0 : 0);
       const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
       const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
-      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, p.baby ? 0.6 : 1, { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0, baby: p.baby });
+      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, this.babyScale(p), { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0, baby: p.baby });
       this.spot(p, a, x, -1 - hop);
       if (p.shiny && Math.sin(t * 5 + p.n * 2) > 0.85) this.g.sparkle(this.gardenX() + p.x + (rnd() - 0.5) * 8, GROUND_Y - 6 - rnd() * 8, 1);
       if (p.eat > 0) {
