@@ -127,6 +127,16 @@ const STRIDE_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'climb
 export const ANIM_HOLD = 0.22, WALK_REF = 55, STRIDE_MIN = 0.6, STRIDE_MAX = 1.25, STEPS_PER_SEC = 4;
 /** Tempo-Faktor der Schritt-Animation (rein, getestet). */
 export function strideRate(speed: number): number { return clamp(speed / WALK_REF, STRIDE_MIN, STRIDE_MAX); }
+/** Runde 27 (nur Optik): Umdrehen erst nach FACE_HOLD s, Anlauf-Stauchen, Tragen mit schwereren Schritten. */
+export const FACE_MIN_VX = 8, FACE_HOLD = 0.1, START_SQUASH = 0.08, CARRY_STRIDE = 0.85;
+/** Graben: Ausschlag 0..1 über die Biss-Zeit p (1 = gerade getroffen, 0 = vorbei), weich hin und zurück (rein, getestet). */
+export function lungeCurve(p: number): number { const q = clamp(p, 0, 1); return Math.sin((1 - q) * Math.PI) * (q > 0 ? 1 : 0); }
+/** Beim Ausruhen/Sitzen/Schlafen langsam atmen: kleiner Auf-und-ab in Welt-Pixeln (rein, getestet). */
+export function restBreath(anim: string, t: number, phase: number): number {
+  if (!/^(rest|sleep|sit|tired)/.test(anim)) return 0;
+  return -(0.5 + 0.5 * Math.sin(t * BREATH_RATE + phase * 2.3)) * BREATH_AMP;
+}
+export const BREATH_RATE = 2.1, BREATH_AMP = 0.6;
 
 export function fidget(phase: number, t: number, has: (n: string) => boolean): string {
   const win = Math.floor(t / 3 + phase * 7.1);
@@ -211,6 +221,8 @@ export interface Krumel {
   gv?: number; sq?: number; wasG?: boolean; stepN?: number;
   /** nur Optik: gezeigte Animation, wie lange schon, eigene Animations-Uhr */
   aKey?: string; aAge?: number; aT?: number;
+  /** nur Optik (Runde 27): Blickrichtung mit kurzer Verzögerung, Stärke des Stauchens, war in Bewegung */
+  face?: number; faceT?: number; sqA?: number; wasMoving?: boolean;
   wing?: number; tilt?: number;              // nur Optik: Flatter-Flügel (0 = eingeklappt, 1 = offen), Schräglage im Flug
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag';
@@ -3635,26 +3647,34 @@ export class Game {
       if (k.aKey !== undefined && k.aKey !== anim && LOCO_ANIMS.has(k.aKey) && LOCO_ANIMS.has(anim) && (k.aAge ?? 0) < ANIM_HOLD && sp(k.aKey)) anim = k.aKey;
       if (anim !== k.aKey) { k.aKey = anim; k.aAge = 0; k.aT = 0; } else k.aAge = (k.aAge ?? 0) + rdt;
       const stride = STRIDE_ANIMS.has(anim);
-      k.aT = (k.aT ?? 0) + rdt * (stride ? strideRate(Math.hypot(k.vx, k.vy)) : 1);
+      k.aT = (k.aT ?? 0) + rdt * (stride ? strideRate(Math.hypot(k.vx, k.vy)) * (k.mode === 'carry' ? CARRY_STRIDE : 1) : 1);
       const animClock = stride ? k.aT : t + k.phase;
       const stepPh = stride ? k.aT * STEPS_PER_SEC : k.hop;
-      const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.vx < 0;
+      // Runde 27 (nur Optik): erst umdrehen, wenn die neue Richtung kurz anhält (kein Hin-und-her-Zappeln an Wegpunkten)
+      if (k.face === undefined) k.face = k.vx < 0 ? -1 : 1;
+      const wantFace = Math.abs(k.vx) > FACE_MIN_VX ? Math.sign(k.vx) : k.face;
+      if (wantFace !== k.face) { k.faceT = (k.faceT ?? 0) + rdt; if (k.faceT >= FACE_HOLD) { k.face = wantFace; k.faceT = 0; } } else k.faceT = 0;
+      const flip = k.mining ? k.sx > 0 || (k.sx === 0 && k.phase % 2 > 1) : k.face < 0;
+      // Anlauf: wer losgeht, staucht sich ganz kurz und leicht (wie beim Landen, nur schwächer)
+      if (moving && k.wasMoving === false && !k.mining && !(k.sq && k.sq > 0)) { k.sq = 0.16; k.sqA = START_SQUASH; }
+      k.wasMoving = moving;
       // Füße auf den Boden: steht unter dem Krümel Fels, eine Brücke oder die Dorfwiese, rutscht die Figur weich nach unten
       const floorY = floorUnderK;
       const grounded = floorY === floorY && !(k.climbing && moving && !k.mining);
       const gTarget = grounded ? clamp(floorY - (k.y + 4), -2, 9) : 0;
       const gv = k.gv = k.gv === undefined ? gTarget : k.gv + (gTarget - k.gv) * Math.min(1, rdt * 16);
-      if (grounded && k.wasG === false && Math.abs(k.vy) > 12) k.sq = 0.16; // gelandet: kurz stauchen
+      if (grounded && k.wasG === false && Math.abs(k.vy) > 12) { k.sq = 0.16; k.sqA = 0.2; } // gelandet: kurz stauchen
       k.wasG = grounded;
-      const sq = k.sq && k.sq > 0 ? Math.sin((k.sq / 0.16) * Math.PI) * 0.2 : 0;
+      const sq = k.sq && k.sq > 0 ? Math.sin((k.sq / 0.16) * Math.PI) * (k.sqA ?? 0.2) : 0;
       if (k.sq && k.sq > 0) k.sq -= rdt;
       let lungeX = 0;
       let hopY: number;
       if (k.mining) {
         // Biss: zum Block hin stoßen statt in die Luft zu hüpfen
-        if (grounded && k.sx !== 0) { lungeX = -k.sx * Math.min(1, k.bite / 0.14) * 3; hopY = -Math.min(1, k.bite / 0.14) * 1.2; }
+        // Runde 27: weicher Bogen hin und zurück statt Sprung nach vorn (kein Ruckeln beim Graben)
+        if (grounded && k.sx !== 0) { const sw = lungeCurve(k.bite / 0.14); lungeX = -k.sx * sw * 2.5; hopY = -sw * 1; }
         else hopY = -k.bite * 12;
-      } else hopY = grounded ? (moving ? -Math.abs(Math.sin(stepPh * Math.PI)) * 1.4 : 0)
+      } else hopY = grounded ? (moving ? -Math.abs(Math.sin(stepPh * Math.PI)) * (k.mode === 'carry' ? 1.8 : 1.4) : restBreath(anim, t, k.phase))
         : air === 'fly' ? Math.sin(t * 5 + k.phase * 3) * (moving ? 0.8 : 1.4) // schwebt sanft auf und ab
         : -Math.abs(Math.sin(stepPh * Math.PI)) * 4;
       if (grounded) {
