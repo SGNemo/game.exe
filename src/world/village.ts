@@ -43,6 +43,7 @@ import { VillageLife } from './villagelife';
 import { PlaceLife } from './placelife';
 import { FESTS, MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
+import { BULB_COLS, bulbBreath, pathFlies } from './dorfabend';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
 import { goldArrow, hoverFrame } from './marks';
@@ -883,12 +884,15 @@ export class Village {
       ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x - 3, y - 1, 7, 2); ctx.fillRect(x - 2, y + 1, 5, 1); ctx.fillRect(x - 1, y + 2, 3, 1);
       ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 2, y - 1, 5, 1); ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y + 1, 1, 1);
     }
-    // Glühwürmchen um die Bäume
+    // Glühwürmchen um die Bäume (Runde 28: am Tag kaum zu sehen, abends mehr, dazu nachts welche über dem Weg)
     ctx.globalCompositeOperation = 'lighter';
-    for (const f of this.flies) {
-      const x = f.x0 + Math.sin(t * 0.7 + f.p) * f.r, y = f.y0 + Math.sin(t * 1.1 + f.p * 2) * 5;
+    const nightF = 1 - daylight(dayPhase(t));
+    const flyA = 0.15 + 0.85 * nightF;
+    const fl = this.flies.map(f => ({ x: f.x0 + Math.sin(t * 0.7 + f.p) * f.r, y: f.y0 + Math.sin(t * 1.1 + f.p * 2) * 5, a: flyA * (0.4 + 0.6 * Math.max(0, Math.sin(t * 1.4 + f.p * 3))), p: f.p }));
+    for (const [x, y, a] of pathFlies(x0, x1, nightF, t)) fl.push({ x, y, a, p: x * 0.37 });
+    for (const f of fl) {
+      const x = f.x, y = f.y, a = f.a;
       if (x < x0 || x > x1) continue;
-      const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2.3 + f.p * 3));
       if (hasSheet('firefly') && hasAnim('firefly', 'glow')) drawSprite(ctx, 'firefly', 'glow', t + f.p, x, y, { alpha: a });
       else {
         ctx.fillStyle = `rgba(200,255,140,${a})`; ctx.fillRect(x - 0.5, y - 0.5, 1.5, 1.5);
@@ -952,7 +956,7 @@ export class Village {
   lights(): [number, number, number][] {
     const out: [number, number, number][] = [];
     const lan = this.L('lanterns');
-    if (lan) for (const [x, y] of this.lanternBulbs(0)) out.push([x, y, 18]);
+    if (lan) this.lanternBulbs(0).forEach(([x, y], i) => { if (i % 3 === 1) out.push([x, y, 13]); }); // Runde 28: nur jede 3. Birne als Licht, sonst ein greller Streifen über dem Weg
     const b = this.find('bakery');
     if (b && this.rushT > 0) out.push([b.x, -14, 90]);
     // Runde 11 (Polish): Laternen am Förderturm
@@ -976,13 +980,13 @@ export class Village {
   }
 
   // ---------------- Lichterketten ----------------
-  private lanternBulbs(t: number): [number, number, string][] {
+  private lanternBulbs(_t: number): [number, number, string][] {
     const lvl = this.L('lanterns');
     if (!lvl) return [];
     // Ketten zwischen benachbarten Gebäuden, von der Mitte nach außen, 2 pro Stufe
     const anchors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !p.kind.startsWith('tree') && p.kind !== 'plot' && p.kind !== 'bench' && p.kind !== 'fence').sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
     const out: [number, number, string][] = [];
-    const cols = ['#ff8ad8', '#ffd36a', '#8af0ff', '#b98aff'];
+    const cols = BULB_COLS; // Runde 28: ruhige warme Farben, kein Farbwechsel
     let chains = 0;
     for (const side of [-1, 1]) {
       const list = anchors.filter(p => Math.sign(p.x) === side);
@@ -991,7 +995,7 @@ export class Village {
         const n = Math.max(4, Math.round(Math.abs(b.x - a.x) / 6));
         for (let j = 1; j < n; j++) {
           const q = j / n, x = a.x + (b.x - a.x) * q, y = -22 + Math.sin(q * Math.PI) * 5;
-          out.push([x, y, cols[(j + chains + Math.floor(t * 2)) % cols.length]]);
+          out.push([x, y, cols[(j + chains) % cols.length]]);
         }
       }
     }
@@ -1009,7 +1013,11 @@ export class Village {
     ctx.globalCompositeOperation = 'lighter';
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = true;
-    for (const [x, y, c] of bulbs) ctx.drawImage(bulbHalo(c), x - 4, y - 3, 8, 8);
+    // Runde 28: Schein atmet langsam statt zu wechseln, am Tag kaum, abends voll
+    const night = 1 - daylight(dayPhase(t));
+    const ga = ctx.globalAlpha;
+    bulbs.forEach(([x, y, c], i) => { ctx.globalAlpha = ga * (0.35 + 0.65 * night) * bulbBreath(t, i); ctx.drawImage(bulbHalo(c), x - 4, y - 3, 8, 8); });
+    ctx.globalAlpha = ga;
     ctx.imageSmoothingEnabled = sm;
     for (const [x, y, c] of bulbs) B.add(c, x - 0.5, y, 1, 1.5);
     B.flush(ctx);
