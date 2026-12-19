@@ -48,7 +48,7 @@ await shot('00_start');
 // Reiter der Leiste
 const tabs = await page.$$eval('#uptabs button', bs => bs.map((b, i) => i));
 for (const i of tabs.slice(0, 8)) { await page.evaluate(i => document.querySelectorAll('#uptabs button')[i]?.click(), i); await shot(`01_reiter_${i}`); }
-for (const [n, sel] of [['02_packs', '#btn-packs'], ['03_schaetze', '#btn-treasure'], ['04_ultra', '#btn-ultra'], ['05_kern', '#btn-kern'], ['06_einstellungen', '#btn-settings'], ['07_album', '#btn-album'], ['08_erfolge', '#btn-ach'], ['09_tages', '#btn-daily'], ['10_hilfe', '#btn-help'], ['11_lose', '#btn-rubbel']]) {
+for (const [n, sel] of [['02_packs', '#btn-packs'], ['03_schaetze', '#btn-treasure'], ['04_ultra', '#btn-ultra'], ['05_kern', '#btn-kern'], ['06_einstellungen', '#btn-settings'], ['07_album', '#btn-album'], ['08_erfolge', '#btn-ach'], ['09_tages', '#btn-daily'], ['10_hilfe', '#btn-help'], ['11_lose', '#btn-rubbel'], ['14_verlauf', '#btn-log'], ['15_himmel', '#skybtn']]) {
   if (await click(sel)) { await shot(n); await esc(); }
 }
 // Gebäude-Blase im Dorf
@@ -56,6 +56,12 @@ await page.click('[data-view="village"]').catch(() => {});
 await page.waitForTimeout(1500);
 await page.evaluate(() => { const g = window.game; const p = g.village.props.find(q => q.kind === 'bakery') ?? g.village.props.find(q => q.kind !== 'shaft' && !q.kind.startsWith('house_') && g.village.info(q)); if (p) g.onBrowse(p); });
 await shot('13_gebaeude');
+await esc();
+// Glücksrad und Musik-Box (über die Welt-Haken)
+await page.evaluate(() => window.game.onWheel?.());
+await shot('16_gluecksrad'); await esc();
+await click('#btn-settings'); await page.waitForTimeout(300);
+if (await click('#jukebox')) { await shot('17_musikbox'); }
 await esc();
 await page.evaluate(() => window.game.rewards?.toast?.({ title: 'Test-Meldung', text: 'So sieht eine Meldung aus', icon: 'ore' }));
 await shot('12_meldung');
