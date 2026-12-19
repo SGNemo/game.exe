@@ -20,7 +20,7 @@ let volSfx = readVol(KEY_VOL_SFX, VOL_DEF.sfx);
 /** Effekte sind grundsätzlich leiser gemischt: bei gleicher Regler-Stellung bleibt die Musik vorn. */
 const SFX_MIX = 0.55;
 /** Obergrenze der Effekt-Höhen (Hz): weich statt schrill. */
-export const SFX_LOWPASS = 6500;
+export const SFX_LOWPASS = 5200;
 const SFX_COMP_TRIM = 0.38;
 let muted = lsGet(KEY) === '1';
 let musicOn = lsGet(KEY_MUSIC) !== '0';
@@ -179,6 +179,28 @@ export function unlockAudio() {
 }
 
 let routeWorld = false;
+/**
+ * Runde 27 (gemütlicher Klang): Dichte-Bremse. Jeder Effekt-Anlass erhöht eine Last, die in ~0,6 s abklingt.
+ * Viele Töne kurz hintereinander werden dadurch weicher statt lauter; derselbe Effekt mehrfach hintereinander
+ * wird zusätzlich etwas leiser und leicht anders gestimmt (keine Maschinengewehr-Wiederholung).
+ */
+let evMul = 1, load = 0, loadT = 0;
+const nameLoad: Record<string, number> = {}, nameT: Record<string, number> = {};
+export const DENSITY_FREE = 3, REPEAT_SOFT = 0.12, REPEAT_MIN = 0.55;
+/** Lautstärke-Faktor für einen neuen Anlass (rein, für Tests): `l` = Gesamt-Last, `n` = Last desselben Effekts. */
+export function densityMul(l: number, n: number) {
+  const crowd = l > DENSITY_FREE ? 1 / Math.sqrt(1 + (l - DENSITY_FREE) / DENSITY_FREE) : 1;
+  return crowd * Math.max(REPEAT_MIN, 1 / (1 + n * REPEAT_SOFT));
+}
+/** Last abklingen lassen, Faktor setzen und Rückgabe = leichte Verstimmung bei Wiederholung (±). */
+function begin(name: string, weight = 1) {
+  const now = performance.now() / 1000;
+  load *= Math.exp(-(now - loadT) / 0.6); loadT = now;
+  const nl = (nameLoad[name] ?? 0) * Math.exp(-(now - (nameT[name] ?? 0)) / 0.8);
+  evMul = densityMul(load, nl);
+  load += weight; nameLoad[name] = nl + 1; nameT[name] = now;
+  return 1 + (Math.random() - 0.5) * Math.min(0.08, 0.02 + nl * 0.015);
+}
 /** Hauptmenü: die Welt im Hintergrund läuft stumm (Effekte aus), Musik und Umgebung bleiben. Wird nicht gespeichert. */
 let hushed = false;
 export function hushSfx(on: boolean) { hushed = on; }
@@ -188,12 +210,13 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
   if (!a || !master) return;
   const out = routeWorld && worldBus ? worldBus : sfxBus!;
   const t0 = a.currentTime + delay;
+  vol *= evMul;
   const o = a.createOscillator(), g = a.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, t0);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t0 + dur);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g).connect(out);
   o.start(t0);
@@ -222,7 +245,7 @@ function noise(dur: number, vol: number, freq = 400, type: BiquadFilterType = 'h
   f.frequency.value = freq;
   if (type === 'bandpass') f.Q.value = q;
   const g = a.createGain();
-  g.gain.setValueAtTime(vol, t0);
+  g.gain.setValueAtTime(Math.max(0.0002, vol * evMul), t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f).connect(g).connect(routeWorld && worldBus ? worldBus : sfxBus!);
   src.start(t0, Math.random() * 0.5);
@@ -264,7 +287,9 @@ export function matOf(ore: string | undefined, special?: string | null): Mat {
 
 /** Ein Biss (klein) oder Bruch (groß) in einem Material. */
 function matSound(m: Mat, big: boolean, p: number) {
-  const v = big ? 1 : 0.75;
+  // Runde 27: jeder Biss etwas anders (Tonhöhe und Stärke), damit langes Graben nicht hämmert
+  p *= begin(big ? 'mat_big' : 'mat', big ? 0.6 : 0.35);
+  const v = (big ? 0.85 : 0.6) * (0.8 + Math.random() * 0.3);
   switch (m) {
     case 'soft': // Erde: dumpfes Pochen, krümelig
       noise(big ? 0.14 : 0.07, 0.2 * v, 650 * p, 'lowpass');
@@ -328,7 +353,9 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   | 'pet';
 
 /** Mindestabstand je Sound (s): sonst stapeln sich gleiche Töne zu Lärm. */
-const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.05, break: 0.07, bin: 0.06, peg: 0.05, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04 };
+const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2 };
+/** Große Momente zählen doppelt für die Dichte-Bremse (danach klingen kleine Töne kurz weicher). */
+const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'ultra', 'chime', 'holo']);
 
 /** Spielt einen Sound, höchstens alle `gap` Sekunden pro Name. Für Nagel-Treffer und Fächer ist `pitch` ein Ton-Index (siehe unten). */
 export function sfx(name: SfxName, pitch = 1) {
@@ -336,9 +363,12 @@ export function sfx(name: SfxName, pitch = 1) {
   const gap = GAP[name] ?? 0.02;
   if (now - (last[name] ?? 0) < gap) return;
   last[name] = now;
-  const p = pitch * (0.97 + Math.random() * 0.06);
+  const vary = begin(name, BIG.has(name) ? 2 : 1);
+  // sehr hohe Tonlagen (pitch > 1,4) nur noch halb so steil: hell, aber nie schrill. bin/peg nutzen pitch als Ton-Index.
+  const soft = name === 'bin' || name === 'peg' ? pitch : pitch > 1.4 ? 1.4 + (pitch - 1.4) * 0.5 : pitch;
+  const p = soft * (0.97 + Math.random() * 0.06) * vary;
   switch (name) {
-    case 'tick': tone(1250 * p, 0.04, 'triangle', 0.06); break;
+    case 'tick': tone(1050 * p, 0.04, 'sine', 0.05); tone(2100 * p, 0.02, 'sine', 0.008); break;
     case 'click': tone(560 * p, 0.05, 'triangle', 0.07, 0.7); noise(0.02, 0.04, 2000 * p, 'bandpass', 0, 2); break;
     case 'break': tone(300 * p, 0.09, 'triangle', 0.12, 0.5); noise(0.06, 0.07, 1200); break;
     // Plinko-Fach: Ton aus der Pentatonik, je höher der Faktor (pitch 0.8..2.3), desto höher
@@ -349,17 +379,17 @@ export function sfx(name: SfxName, pitch = 1) {
     }
     // Nagel-Treffer: sehr leises Glöckchen, Ton aus der Lage des Nagels (pitch = Index)
     case 'peg': pluck(penta(5 + (Math.round(pitch) % 9)), 0.09, 0.022); break;
-    case 'boom': noise(0.35, 0.4, 500, 'lowpass'); tone(90, 0.3, 'sine', 0.35, 0.4); break;
-    case 'laser': tone(1400, 0.3, 'triangle', 0.06, 0.25); tone(700, 0.3, 'sine', 0.04, 0.3); break;
-    case 'giga': noise(0.4, 0.35, 400, 'lowpass'); tone(70, 0.45, 'sine', 0.45, 0.5); tone(440, 0.3, 'triangle', 0.1, 2, 0.05); break;
+    case 'boom': noise(0.35, 0.26, 420, 'lowpass'); tone(90, 0.3, 'sine', 0.24, 0.4); break;
+    case 'laser': tone(1100, 0.3, 'sine', 0.045, 0.3); tone(550, 0.3, 'sine', 0.035, 0.3); break;
+    case 'giga': noise(0.4, 0.24, 360, 'lowpass'); tone(70, 0.45, 'sine', 0.3, 0.5); tone(440, 0.3, 'sine', 0.07, 2, 0.05); break;
     case 'ultra': [523, 659, 784, 1047, 1319].forEach((f, i) => bell(f, 0.07, i * 0.07, 0.6)); break;
     case 'relic': [659, 784, 988].forEach((f, i) => pluck(f, 0.35, 0.09, i * 0.08)); break;
-    case 'tear': noise(0.25, 0.25, 1200, 'bandpass', 0, 0.9); tone(200, 0.3, 'triangle', 0.16, 3); break;
+    case 'tear': noise(0.25, 0.18, 1000, 'bandpass', 0, 0.9); tone(200, 0.3, 'triangle', 0.12, 2.4); break;
     case 'card': pluck(700 * p, 0.16, 0.1); break;
-    case 'epic': [587, 740, 880, 1175].forEach((f, i) => tone(f, 0.4, 'sine', 0.11, 1, i * 0.06)); break;
+    case 'epic': [587, 740, 880, 1175].forEach((f, i) => tone(f, 0.45, 'sine', 0.085, 1, i * 0.07)); break;
     case 'riser': tone(300 * p, 0.35, 'triangle', 0.05, 2.2); tone(600 * p, 0.35, 'sine', 0.05, 2); break;
-    case 'heartbeat': tone(70 * p, 0.12, 'sine', 0.4, 0.7); tone(62 * p, 0.14, 'sine', 0.3, 0.7, 0.16); break;
-    case 'holo': [1047, 1319, 1568, 2093, 1568, 2637].forEach((f, i) => tone(f * p, 0.18, 'sine', 0.06, 1, i * 0.045)); break;
+    case 'heartbeat': tone(70 * p, 0.14, 'sine', 0.28, 0.7); tone(62 * p, 0.16, 'sine', 0.2, 0.7, 0.16); break;
+    case 'holo': [784, 1047, 1319, 1568, 1319, 2093].forEach((f, i) => tone(f * p, 0.18, 'sine', 0.045, 1, i * 0.05)); break;
     case 'pop': noise(0.08, 0.04, 2400, 'bandpass', 0, 1.5); tone(1300 * p, 0.1, 'sine', 0.035, 0.5); break;
     // Runde 9: Glocken im Tiefbrett (Ton nach Spalte) und der große Glockenschlag
     case 'bell': tone(880 * p, 0.6, 'sine', 0.05); tone(880 * 2.76 * p, 0.25, 'sine', 0.012); break;
@@ -370,7 +400,7 @@ export function sfx(name: SfxName, pitch = 1) {
     case 'portal': tone(300, 0.3, 'sine', 0.09, 4); tone(1200, 0.25, 'sine', 0.03, 0.3); break;
     // Münz-Klang: zwei helle Töne, aber rund (Sinus/Dreieck statt Rechteck)
     case 'coin': tone(1319 * p, 0.07, 'triangle', 0.05); bell(1760 * p, 0.04, 0.06, 0.35); break;
-    case 'legendary': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.6, 'triangle', 0.11, 1, i * 0.07)); noise(0.5, 0.08, 3000); break;
+    case 'legendary': duck(1.4); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.7, 'sine', 0.085, 1, i * 0.08)); pad([262, 330, 392], 1.2, 0.02, 0.05); break;
     // ---------- Runde 12 ----------
     case 'buy': {
       // Kauf: kleiner Zupfer + Münz-Glitzer. Schnelle Käufe hintereinander steigen die Tonleiter hoch.
@@ -379,7 +409,7 @@ export function sfx(name: SfxName, pitch = 1) {
       const f = penta(5 + buyStep) * pitch;
       pluck(f, 0.2, 0.1);
       pluck(f * 1.5, 0.16, 0.035, 0.05);
-      noise(0.04, 0.025, 4500, 'bandpass', 0.03, 3);
+      noise(0.04, 0.018, 3600, 'bandpass', 0.03, 2);
       break;
     }
     case 'buymax': // volle Stufe: kleiner Dur-Akkord nacheinander, darunter ein warmer Ton
@@ -428,7 +458,7 @@ function pad(freqs: number[], dur: number, vol: number, delay = 0) {
   f.frequency.exponentialRampToValueAtTime(800, t0 + dur);
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.4, dur * 0.25));
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * evMul), t0 + Math.min(0.4, dur * 0.25));
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   f.connect(g).connect(sfxBus!);
   for (const fr of freqs) for (const det of [-9, 0, 8]) {
@@ -467,7 +497,7 @@ function sweep(dur: number, vol: number, f0: number, f1: number, delay = 0, q = 
   f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.2);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * evMul), t0 + dur * 0.2);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f).connect(g).connect(sfxBus!);
   src.start(t0);
@@ -490,9 +520,9 @@ export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal
   const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : name === 'sparkle' || name === 'page' ? 0.12 : 0.02;
   if (now - (last['pk_' + name] ?? 0) < gap) return;
   last['pk_' + name] = now;
-  const p = pitch * (0.97 + Math.random() * 0.06);
+  const p = pitch * (0.97 + Math.random() * 0.06) * begin('pk_' + name, name === 'legendary' || name === 'epic' ? 2 : 0.5);
   switch (name) {
-    case 'land': tone(110, 0.25, 'sine', 0.35, 0.5); noise(0.08, 0.15, 500); break;
+    case 'land': tone(110, 0.25, 'sine', 0.26, 0.5); noise(0.08, 0.1, 500, 'lowpass'); break;
     case 'rip':
       if (kind === 'moon') {
         // weiches Seidenpapier, ab und zu ein leises Glöckchen
@@ -500,32 +530,32 @@ export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal
         if (Math.random() < 0.35) bell(2093 * p, 0.018, 0.02, 0.6);
       } else if (kind === 'gold') {
         // Metallfolie: drei kurze, helle Knister-Stöße
-        for (let i = 0; i < 3; i++) sweep(0.03, 0.2, 3800 * p, 6200 * p, i * 0.018, 6);
-        tone(3100 * p, 0.04, 'square', 0.012, 1.2);
+        for (let i = 0; i < 3; i++) sweep(0.03, 0.14, 3000 * p, 4800 * p, i * 0.018, 3);
+        tone(2600 * p, 0.04, 'sine', 0.012, 1.2);
       } else if (kind === 'holo') {
         // glattes Plastik mit Glitzer
-        sweep(0.06, 0.28, 2400 * p, 7000 * p, 0, 1.3);
+        sweep(0.06, 0.2, 2000 * p, 4800 * p, 0, 1.3);
         tone(1800 + Math.random() * 2400, 0.09, 'sine', 0.025, 1.5);
       } else sweep(0.07, 0.35, 1500 * p, 3200 * p, 0, 0.9);
       break;
     case 'ripdone':
       if (kind === 'moon') {
-        sweep(0.5, 0.4, 500, 3000, 0, 0.6); noise(0.15, 0.12, 1500);
+        sweep(0.5, 0.3, 500, 3000, 0, 0.6); noise(0.15, 0.08, 1500, 'bandpass', 0, 0.8);
         [659, 988, 1319].forEach((f, i) => bell(f, 0.04, 0.05 + i * 0.08, 1));
       } else if (kind === 'gold') {
-        sweep(0.3, 0.42, 2500, 8000, 0, 4); noise(0.15, 0.2, 4000);
+        sweep(0.3, 0.3, 2000, 5000, 0, 2); noise(0.15, 0.12, 3000, 'bandpass', 0, 0.8);
         tone(180, 0.3, 'triangle', 0.22, 2.5); bell(1568, 0.05, 0.08, 0.9);
       } else if (kind === 'holo') {
-        sweep(0.4, 0.42, 1200, 9000, 0, 1); tone(180, 0.3, 'triangle', 0.2, 2.5);
+        sweep(0.4, 0.3, 1000, 5000, 0, 1); tone(180, 0.3, 'triangle', 0.2, 2.5);
         for (let i = 0; i < 6; i++) tone(1400 + i * 420, 0.1, 'sine', 0.025, 1.3, 0.05 + i * 0.05);
-      } else { sweep(0.35, 0.5, 800, 5000, 0, 0.7); tone(180, 0.3, 'triangle', 0.25, 2.5); noise(0.2, 0.2, 2500); }
+      } else { sweep(0.35, 0.36, 800, 4200, 0, 0.7); tone(180, 0.3, 'triangle', 0.18, 2.2); noise(0.2, 0.12, 2000, 'bandpass', 0, 0.8); }
       break;
     case 'fly': sweep(0.18, 0.12, 600 * p, 2400 * p, 0, 2); break;
     case 'tease': tone(880 * p, 0.08, 'sine', 0.05, 1.3); break;
     // Runde 13: Spannung vor seltenen Karten. pitch = Länge in Sekunden (anschwellendes Rauschen + leiser Ton, der mitsteigt)
     case 'swell': {
       const d = Math.max(0.4, pitch);
-      sweep(d, 0.09, 300, 5200, 0, 2.2);
+      sweep(d, 0.07, 300, 4200, 0, 1.6);
       tone(220, d, 'sine', 0.035, 2);
       tone(330, d, 'triangle', 0.02, 2, d * 0.35);
       break;
@@ -544,28 +574,28 @@ export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal
     case 'rare':
       tone(700 * p, 0.12, 'triangle', 0.12, 1.4);
       bell(1175 * p, 0.12, 0.05); bell(1568 * p, 0.09, 0.14);
-      sweep(0.3, 0.08, 3000, 9000, 0.05, 3);
+      sweep(0.3, 0.06, 2400, 5000, 0.05, 2);
       break;
     case 'epic':
       duck(1.5);
-      tone(80, 0.4, 'sine', 0.45, 0.5); noise(0.15, 0.2, 200);
+      tone(80, 0.4, 'sine', 0.32, 0.5); noise(0.15, 0.14, 400, 'lowpass');
       [587, 740, 880, 1175, 1480].forEach((f, i) => bell(f * p, 0.11, 0.05 + i * 0.07, 0.9));
       pad([294, 370, 440], 1.4, 0.035, 0.05);
-      sweep(0.6, 0.12, 2000, 12000, 0.1, 2);
+      sweep(0.6, 0.09, 1600, 5000, 0.1, 1.5);
       break;
     case 'legendary':
       duck(4);
       // Wumms
-      tone(55, 0.9, 'sine', 0.6, 0.4); noise(0.4, 0.35, 60);
+      tone(55, 0.9, 'sine', 0.42, 0.4); noise(0.4, 0.22, 300, 'lowpass');
       // Chor-Fläche C-Dur, groß und warm
       pad([131, 262, 330, 392, 523], 3.2, 0.05, 0.05);
       // Glocken-Arpeggio über zwei Oktaven
       [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.12, 0.1 + i * 0.09, 1.4));
       // Fanfare
-      [[784, 0.85], [988, 1.0], [1175, 1.15], [1568, 1.35]].forEach(([f, d]) => { tone(f, 0.5, 'square', 0.05, 1, d); tone(f / 2, 0.5, 'triangle', 0.08, 1, d); });
+      [[784, 0.85], [988, 1.0], [1175, 1.15], [1568, 1.35]].forEach(([f, d]) => { tone(f, 0.55, 'triangle', 0.04, 1, d); tone(f / 2, 0.55, 'sine', 0.08, 1, d); });
       // Glitzer-Regen
-      for (let i = 0; i < 14; i++) tone(2000 + Math.random() * 3000, 0.12, 'sine', 0.04, 1, 0.4 + i * 0.12);
-      sweep(1.6, 0.14, 1500, 14000, 0.2, 1.2);
+      for (let i = 0; i < 10; i++) tone(penta(9 + Math.floor(Math.random() * 5)) * 2, 0.16, 'sine', 0.025, 1, 0.4 + i * 0.15);
+      sweep(1.6, 0.1, 1200, 5000, 0.2, 1.2);
       break;
   }
 }

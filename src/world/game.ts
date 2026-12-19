@@ -229,6 +229,8 @@ interface Floater {
   coin?: number;
   /** kurzer „Plopp“ beim Dazukommen (1 → 0) */
   pop: number;
+  /** Wort-Text auf dem Nagelbrett (Runde 27: höchstens BOARD_WORDS gleichzeitig) */
+  board?: boolean;
 }
 
 interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number }
@@ -282,6 +284,8 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
 const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
+/** Runde 27 (ruhiges Brett): Wörter wie „WÜRFEL ×4!“ höchstens so viele gleichzeitig auf dem Brett und höchstens so groß */
+export const BOARD_WORDS = 2, BOARD_WORD_SIZE = 7;
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
 /** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
 const BLOCK_BLEND = typeof location === 'undefined' || !/[?&]bloecke=0/.test(location.search);
@@ -3066,18 +3070,26 @@ export class Game {
    */
   float(x: number, y: number, text: string, color: string, size: number) {
     if (this.headless || this.quiet) return;
+    const board = this.onBoardText(x, y);
+    if (board) size = Math.min(size, BOARD_WORD_SIZE);
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
       if (size < 7) return;
-      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + 4, Math.max(o.size, size) + 0.4);
+      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + (board ? 1 : 4), Math.max(o.size, size) + 0.4);
       return;
     }
     // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_CROWD in der Nähe,
     // sonst wird das Feld zur Textwand. Der Effekt (Ring, Blitz) passiert trotzdem.
     if (size <= 8 && this.wordsNear(x, y) >= FLOAT_CROWD) return;
+    if (board && this.floaters.reduce((n, f) => n + (f.board && f.life >= 0.3 ? 1 : 0), 0) >= BOARD_WORDS) return;
     if (this.floaters.length > 80) this.floaters.shift();
-    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0 });
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0, board });
+  }
+  /** Liegt der Punkt auf dem großen Nagelbrett (Nägel bis Fächer)? */
+  private onBoardText(x: number, y: number): boolean {
+    const L = this.boardLeft, R = L + this.binCount * this.binW;
+    return x >= L - 6 && x <= R + 6 && y >= this.boardTop - 30 && y <= this.binTop + 6;
   }
   /**
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
