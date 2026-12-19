@@ -61,6 +61,7 @@ Wenn ein Wechsel in ein neues Projekt sinnvoll wäre, schlägt Claude das vor.
 | `node tools/leistung-bild.mjs --alt=<dist> --neu=<dist> --stand=stand.json` | **Pixel-Vergleich** zweier Builds (gleiche Zufallszahlen, 9 Ansichten, Bilder + Abweichung in %). Pflicht nach Zeichen-Optimierungen: Optik darf sich nicht ändern |
 | `node --expose-gc --import tsx tools/dauerlauf.ts --stand=stand.json --stunden=6` | **Dauerlauf** ohne Browser mit Optik-Logik: alle 30 Spiel-Minuten Heap, Spielstand-Größe, Rechenzeit, gewachsene Listen (Speicherlecks finden) |
 | `node tools/klang-messen.mjs [--nur=musik\|umgebung]` | **Lautstärke messen** (offline in Chromium, fester Zufall): RMS/Spitze je Musik-Stück und je Ort der Umgebungs-Geräusche, alt gegen neu. Regel: nichts lauter als bisher, Umgebung deutlich unter der Musik |
+| `node tools/klang-effekte.mjs [--alt=origin/develop]` | **Soundeffekte messen** (offline, fester Zufall): Graben, Nagelbrett, Kauf-Serie, Meldungen, große Momente, Pack; alt gegen neu. Seit Runde 27 Dichte-Bremse `densityMul` in `src/sfx.ts` (viele/wiederholte Töne werden weicher) |
 | `npx tsx tools/sim.ts [Stunden] [Check-Sekunden]` | ältere Balancing-Simulation (Diagnose: HITPROF, DIAG) |
 | `python3 tools/make_sprites.py` | Alle Sprites neu erzeugen |
 | `npm run build`, dann `cd desktop && npm install && npm start` | Desktop-Version lokal starten (Electron) |
