@@ -298,6 +298,8 @@ const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
+/** Runde 29: Frost-Schleier über Blöcken ruhiger. */
+export const FROST_ALPHA = 0.35;
 export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
 /** Runde 28: Blitze länger als BOLT_CALM_LEN px zeichnen mit BOLT_LONG_ALPHA und laufen bis BOLT_TAIL zum Ziel aus. */
 export const BOLT_CALM_LEN = 70, BOLT_LONG_ALPHA = 0.55, BOLT_TAIL = 0.3;
@@ -1570,7 +1572,7 @@ export class Game {
       const [cx, cy] = f.center(i);
       if (!this.onScreen(cx, cy)) continue;
       const a = Math.min(1, v * 2);
-      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: 0.6 * a }); continue; }
+      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: FROST_ALPHA * a }); continue; }
       ctx.fillStyle = `rgba(150,225,255,${0.28 * a})`;
       ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK);
       ctx.fillStyle = `rgba(230,250,255,${0.7 * a})`;
