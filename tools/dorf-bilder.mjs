@@ -11,7 +11,8 @@ const W = Number(arg('w', 1600)), H = Number(arg('h', 900));
 const ZY = Number(arg('y', -40)), ZOOM = Number(arg('z', 3)); const ZX = Number(arg('x', 0));
 const BIOME = arg('biome', '0').split(',').map(Number), STUFE = Number(arg('stufe', 5));
 // Stellen im Tag (0..1, siehe world/sky.ts dayPhase)
-const TIMES = { '1_abend': 0.89, '2_daemmerung': 0.93, '3_nacht': 0.2 };
+const ALL = { '0_tag': 0.7, '1_abend': 0.89, '2_daemmerung': 0.93, '3_nacht': 0.2 };
+const TIMES = Object.fromEntries(Object.entries(ALL).filter(([k]) => arg('zeit', '') === '' || arg('zeit', '').split(',').some(z => k.includes(z))));
 mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 const server = createServer((req, res) => {
@@ -37,7 +38,7 @@ for (const bi of BIOME) {
   await page.waitForTimeout(2000);
   for (let i = 0; i < 4; i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
   await page.addStyleTag({ content: '#hud,#topright,#camctl,#drop,#side,#panel,#lane,#debugpanel,.tip{display:none!important}' });
-  await page.evaluate(([Z_Y, Z, ZX_]) => { const g = window.game; g.weather?.set?.('klar'); g.zoomTo(ZX_, -64 - Z_Y, Z); }, [ZY, ZOOM, ZX]);
+  await page.evaluate(([Z_Y, Z, ZX_, SEL_]) => { const g = window.game; g.weather?.set?.('klar'); if (SEL_) g.village.picked = { kind: SEL_ }; g.zoomTo(ZX_, -64 - Z_Y, Z); }, [ZY, ZOOM, ZX, arg('waehle', '')]);
   await page.waitForTimeout(2500);
   for (const [name, p] of Object.entries(TIMES)) {
     await page.evaluate(p => { const g = window.game; g.timeScale = 1e-6; g.time = ((p - 0.36 + 2) % 1) * 600 + 600 * 7; }, p);

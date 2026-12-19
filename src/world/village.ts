@@ -44,9 +44,10 @@ import { PlaceLife } from './placelife';
 import { FESTS, MAYPOLE, SPOTS, fmtLeft, type Carry, type JobDef } from '../data/villagelife';
 import { daylight, dayPhase } from './sky';
 import { BULB_COLS, bulbBreath, pathFlies } from './dorfabend';
+import { bldLight, windowGlow } from './bldlight';
 import { FAME_REASONS, fameCount, fameList, hallStage, STATUE_MATS, type FameWhy } from '../data/fame';
 import { outlined } from './label';
-import { goldArrow, hoverFrame } from './marks';
+import { goldArrow, hoverFrame, selectFrame } from './marks';
 import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
 import { isMusicOn } from '../sfx';
@@ -649,9 +650,59 @@ export class Village {
     ctx.fillStyle = '#ff4fb4'; ctx.fillRect(x - 1, -23, 2, 2);
   }
 
-  /** Runde 15: goldene Ecken um den Ort unter der Maus (nach allen Props gezeichnet). */
+  /** Runde 29: angeklicktes Gebäude (solange die Info-Blase offen ist): Art und Nummer, Häuser nur über die Nummer. */
+  picked: { kind: string; n?: number } | null = null;
+  private pickedProp(): EnvProp | null {
+    const k = this.picked;
+    if (!k) return null;
+    if (k.kind.startsWith('house_')) return this.props.find(q => q.kind.startsWith('house_') && q.n === k.n) ?? null;
+    return this.props.find(q => q.kind === k.kind && q.n === k.n) ?? this.props.find(q => q.kind === k.kind) ?? null;
+  }
+
+  /** Runde 29: aus welchem Sheet ein Gebäude gezeichnet wird (Sheet, Anim, Mitte-y relativ zum Boden). */
+  lightSrc(p: EnvProp): [string, string, number] | null {
+    if (grand(p.kind)) return ['env_grand', p.kind, -28];
+    if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) return ['env_detail', p.kind, -20];
+    return null;
+  }
+  /** Runde 29: Laternchen am Schild-Pfosten (siehe paintYard), Welt-x und y relativ zum Boden. */
+  signLamp(p: EnvProp): [number, number] {
+    const half = Math.round(p.w / 2) + YARD - 2;
+    return [Math.round(p.x) - half + 8, -9];
+  }
+  /** Runde 29: Fenster der Gebäude glühen abends sanft nach, Laternchen am Schild (jedes Bild, über den festen Teilen). */
+  drawBuildingGlow(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const t = this.g.time, wg = windowGlow(daylight(dayPhase(t)));
+    for (const p of this.props) {
+      if (!FUNCTION_BUILDINGS.includes(p.kind) || p.kind === 'tiergarten' || p.x < x0 - 40 || p.x > x1 + 40) continue;
+      const src = this.lightSrc(p), L = src && bldLight(src[0], src[1]);
+      if (L) {
+        const op = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.38 * wg * (0.94 + 0.06 * Math.sin(t * 0.8 + p.x));
+        ctx.drawImage(L.mask, Math.round(p.x - L.fw / 2), Math.round(src![2] - L.fh / 2));
+        ctx.globalCompositeOperation = op;
+        ctx.globalAlpha = 1;
+      }
+      // Laternchen: Bügel, Gehäuse, warmes Licht (abends heller)
+      const [lx, ly] = this.signLamp(p);
+      ctx.fillStyle = '#2a1a10'; ctx.fillRect(lx - 2, ly - 3, 1, 1); ctx.fillRect(lx - 1, ly - 2, 3, 4);
+      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(lx - 1, ly + 2, 3, 1);
+      ctx.globalAlpha = 0.55 + 0.45 * wg;
+      ctx.fillStyle = '#ffd38a'; ctx.fillRect(lx, ly - 1, 1, 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Runde 15: goldene Ecken um den Ort unter der Maus (nach allen Props gezeichnet). Runde 29: Rahmen ums gewählte Gebäude. */
   drawHover(ctx: CanvasRenderingContext2D) {
+    const sel = this.pickedProp();
+    if (sel) {
+      const half = Math.max(8, Math.round(sel.w / 2) + 1);
+      selectFrame(ctx, sel.x - half, this.topY(sel) - 4, sel.x + half, 2, this.g.time);
+    }
     const p = this.g.hover;
+    if (p === sel) return;
     if (!p || p === 'board' || !this.props.includes(p)) return;
     const half = Math.max(8, Math.round(p.w / 2) - 1);
     hoverFrame(ctx, p.x - half, this.topY(p) - 3, p.x + half, 2, this.g.time);
@@ -857,6 +908,7 @@ export class Village {
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
+    this.drawBuildingGlow(ctx, x0, x1);
     this.drawLanterns(ctx, t, x0, x1);
     this.life.render(ctx, x0, x1);
     for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
@@ -974,7 +1026,16 @@ export class Village {
       if (hv && houseGlow(hv) > 0.3) out.push([p.x, -10 - (p.floors ?? 0) * 8, 12 + (p.floors ?? 0) * 4]);
     }
     // Runde 15: Gebäude mit Funktion haben am Abend warmes Licht in den Fenstern
-    if (night > 0.3) for (const p of this.props) if (FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten') out.push([p.x, -16, 18]);
+    // Runde 29: Licht genau an den Fenstern der Sprites, dazu das Laternchen am Schild
+    const wg = windowGlow(daylight(dayPhase(this.g.time)));
+    if (wg > 0.3) for (const p of this.props) {
+      if (!FUNCTION_BUILDINGS.includes(p.kind) || p.kind === 'tiergarten') continue;
+      const src = this.lightSrc(p), L = src && bldLight(src[0], src[1]);
+      if (L) for (const [dx, dy, n] of L.spots) out.push([p.x + dx, src![2] + dy, 5 + Math.min(n, 14) * 0.5]);
+      else out.push([p.x, -16, 18]);
+      const [lx, ly] = this.signLamp(p);
+      out.push([lx, ly, 9]);
+    }
     this.life.lights(out);
     return out;
   }
