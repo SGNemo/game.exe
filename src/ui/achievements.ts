@@ -1,5 +1,6 @@
 // Erfolge und Gem-Laden: HUD-Knopf, Freischalt-Moment (große Karte, Gems fliegen zum Knopf),
 // Erfolgs-Liste und Laden für Skins, UI-Themes und Titel. Alles hier erzeugt, index.html bleibt unverändert.
+import { logEvent } from './eventlog';
 import './achievements.css';
 import { isUnlocked } from '../data/unlocks';
 import { hasSheet, sheets, spriteCanvas } from '../assets';
@@ -136,6 +137,7 @@ function pop(list: AchDef[], summary: boolean, done: () => void) {
   el.querySelector('.ic')!.appendChild(ic);
   el.addEventListener('click', () => openAchMenu());
   popBox.appendChild(el);
+  logEvent(summary ? `${list.length} Erfolge nachgeholt` : `Erfolg: ${a.name}`, summary ? list.slice(0, 4).map(x => x.name).join(', ') + (list.length > 4 ? ' …' : '') : a.desc, tier.color, 'fort');
   // Sound und Konfetti im Spiel
   sfx(a.tier >= 3 || summary ? 'legendary' : a.tier >= 2 ? 'epic' : 'holo');
   try {
