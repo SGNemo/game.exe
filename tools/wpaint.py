@@ -17,7 +17,11 @@ def hx(c):
 
 
 class Pic:
-    def __init__(self, w, h, seed=0, outline="#120c1c", vol=False, texk=1.0):
+    def __init__(self, w, h, seed=0, outline="#120c1c", vol=False, texk=1.0, S=1):
+        # Runde 29: S = feinere Auflösung. Koordinaten bleiben in w x h, das Bild hat w*S x h*S Pixel.
+        self.S = S
+        self.uw, self.uh = w, h
+        w, h = w * S, h * S
         self.w, self.h = w, h
         self.texk = texk                            # Runde 25: Rauschen dämpfen (sauberer)
         self.vol = vol                              # Runde 25: runde Teile (Kern heller, breiterer Schatten unten rechts)
@@ -28,7 +32,7 @@ class Pic:
         self.rng = random.Random(seed)
         self.outline = outline
         yy, xx = np.mgrid[0:h, 0:w]
-        self.X, self.Y = xx + 0.5, yy + 0.5
+        self.X, self.Y = (xx + 0.5) / S, (yy + 0.5) / S
 
     # ------------------------------------------------------------ Formen (bool-Masken)
     def _pil(self, fn):
@@ -47,17 +51,24 @@ class Pic:
         return (self.X >= x0) & (self.X < x1) & (self.Y >= y0) & (self.Y < y1)
 
     def poly(self, pts):
-        return self._pil(lambda d: d.polygon([(float(x), float(y)) for x, y in pts], fill=255))
+        return self._pil(lambda d: d.polygon([(float(x) * self.S, float(y) * self.S) for x, y in pts], fill=255))
 
     def line(self, pts, t=1.0):
         m = np.zeros((self.h, self.w), bool)
         for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 2))
+            n = max(1, int(math.hypot(x1 - x0, y1 - y0) * 2 * self.S))
             for i in range(n + 1):
                 k = i / n
-                m |= self.circ(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, t / 2) if t > 1.2 else self.rect(
-                    round(x0 + (x1 - x0) * k - .5), round(y0 + (y1 - y0) * k - .5),
-                    round(x0 + (x1 - x0) * k - .5) + 1, round(y0 + (y1 - y0) * k - .5) + 1)
+                if t > 1.2:
+                    m |= self.circ(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, t / 2)
+                elif self.S == 1:   # wie bisher (andere Sheets bleiben Pixel für Pixel gleich)
+                    xr, yr = round(x0 + (x1 - x0) * k - .5), round(y0 + (y1 - y0) * k - .5)
+                    m |= self.rect(xr, yr, xr + 1, yr + 1)
+                else:   # dünne Linie: Quadrat mit Kante t (bei S=2 geht t=.5 = ein feines Pixel)
+                    q = max(1, round(t * self.S)) / self.S
+                    px = math.floor((x0 + (x1 - x0) * k - q / 2) * self.S + .5) / self.S
+                    py = math.floor((y0 + (y1 - y0) * k - q / 2) * self.S + .5) / self.S
+                    m |= self.rect(px, py, px + q, py + q)
         return m
 
     def taper(self, pts, t0, t1, steps=40):
@@ -92,8 +103,20 @@ class Pic:
     def glow(self, mask, color, a=255):
         self.over.append((mask, hx(color), a))
 
-    def dot(self, x, y, color, a=255):
-        self.over.append((self.rect(int(x), int(y), int(x) + 1, int(y) + 1), hx(color), a))
+    def dot(self, x, y, color, a=255, s=1.0):
+        """Punkt; s = Kante in Koordinaten (bei S=2 ist s=.5 ein feines Pixel)."""
+        if s >= 1:
+            x0, y0 = int(x), int(y)
+        else:
+            x0, y0 = math.floor(x * self.S) / self.S, math.floor(y * self.S) / self.S
+        self.over.append((self.rect(x0, y0, x0 + s, y0 + s), hx(color), a))
+
+    def at(self, x, y):
+        """Teil-Nummer an einer Stelle (Koordinaten)."""
+        xi, yi = int(x * self.S), int(y * self.S)
+        if 0 <= xi < self.w and 0 <= yi < self.h:
+            return self.part[yi, xi]
+        return 0
 
     # ------------------------------------------------------------ Fertig
     def render(self):
@@ -108,11 +131,14 @@ class Pic:
             r[ys, xs] = a[yd, xd]
             return r
         up, dn, lf, rt = sh(P, 0, 1), sh(P, 0, -1), sh(P, 1, 0), sh(P, -1, 0)
-        dn2 = sh(P, 0, -2)
+        S = self.S
+        dn2 = sh(P, 0, -2 * S)
         if self.vol:
-            d2 = sh(P, -2, -2)
+            d2 = sh(P, -2 * S, -2 * S)
         rng = self.rng
         noise = np.array([[rng.random() for _ in range(w)] for _ in range(h)])
+        if S > 1:   # Rauschen in groben Pixeln, damit es nicht krisselt
+            noise = noise[::S, ::S].repeat(S, 0).repeat(S, 1)
         for pid in range(1, len(self.parts)):
             d = self.parts[pid]
             M = P == pid
@@ -133,8 +159,8 @@ class Pic:
                         # Kern: Pixel, die 3 Schritte nach oben links und unten rechts noch im Teil liegen
                         core = M.copy()
                         for dx, dy in ((3, 3), (-2, -2), (3, -1), (-1, 3)):
-                            core &= sh(P, dx, dy) == pid
-                        L += (core & (sh(P, 2, 2) == pid) & (sh(P, 4, 4) == pid)).astype(np.int32)
+                            core &= sh(P, dx * S, dy * S) == pid
+                        L += (core & (sh(P, 2 * S, 2 * S) == pid) & (sh(P, 4 * S, 4 * S) == pid)).astype(np.int32)
                         L -= ((d2 != pid) & (rt == pid) & (dn == pid)).astype(np.int32)
             if d["tex"] * self.texk:
                 tx = d["tex"] * self.texk
