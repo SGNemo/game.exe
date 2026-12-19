@@ -15,15 +15,15 @@ export interface WonderDef {
 
 export const WONDERS: WonderDef[] = [
   { id: 'skelett', name: 'Riesen-Skelett', sub: 'Ein uraltes Wesen, größer als das ganze Dorf', from: 0, color: '#ffd27a', lights: [[30, 51, '255,190,110', 8]] },
-  { id: 'wurzel', name: 'Weltenbaum-Wurzel', sub: 'Irgendwo ganz oben steht ein riesiger Baum', from: 0, to: 110, color: '#7aff9a', lights: [[66, 70, '150,255,230', 6], [98, 66, '150,255,230', 6], [88, 82, '150,255,230', 6]] },
+  { id: 'wurzel', name: 'Weltenbaum-Wurzel', sub: 'Irgendwo ganz oben steht ein riesiger Baum', from: 0, to: 110, color: '#7aff9a', lights: [[80, 18, '150,255,230', 5], [70, 34, '150,255,230', 5], [130, 60, '150,255,230', 5]] },
   { id: 'schiff', name: 'Versunkenes Schiff', sub: 'Wie kommt ein Schiff so tief unter die Erde?', from: 15, color: '#8fd3ff', lights: [[132, 30, '255,210,140', 6], [147, 9, '255,210,140', 4], [76, 74, '255,210,140', 5]] },
   { id: 'golem', name: 'Schlafender Golem', sub: 'Er schnarcht ganz leise im Stein', from: 30, color: '#78e8d8', lights: [[72, 31, '120,255,240', 5], [88, 31, '120,255,240', 5], [80, 57, '120,255,240', 6]] },
   { id: 'tor', name: 'Uraltes Tor', sub: 'Runen leuchten. Wohin führt es?', from: 45, color: '#c890ff', lights: [[80, 60, '200,120,255', 18], [80, 4, '210,160,255', 6], [26, 77, '255,160,80', 6], [134, 77, '255,160,80', 6]] },
   { id: 'drache', name: 'Schlafender Drache', sub: 'Pssst … nicht wecken!', from: 60, color: '#ff9a5a', lights: [[10, 75, '255,140,60', 5], [96, 92, '255,200,120', 9]] },
   // Runde 11: mehr Wunder für Mitte und Endgame
-  { id: 'pilzwald', name: 'Riesen-Pilzwald', sub: 'Pilze so groß wie Häuser, und sie leuchten', from: 40, to: 170, color: '#ff8ad8', lights: [[36, 33, '255,140,220', 10], [90, 19, '140,255,230', 12], [128, 43, '255,200,120', 8]] },
+  { id: 'pilzwald', name: 'Riesen-Pilzwald', sub: 'Pilze so groß wie Häuser, und sie leuchten', from: 40, to: 170, color: '#ff8ad8', lights: [[34, 37, '255,140,220', 10], [90, 24, '140,255,230', 12], [134, 49, '255,200,120', 8]] },
   { id: 'wal', name: 'Kristall-Wal', sub: 'Er schwimmt durch den Stein, ganz langsam', from: 70, color: '#7ad8ff', lights: [[46, 53, '140,220,255', 4], [72, 22, '160,230,255', 9]] },
-  { id: 'stadt', name: 'Versunkene Zwergenstadt', sub: 'In ein paar Fenstern brennt noch Licht …', from: 90, color: '#ffc66a', lights: [[68, 60, '255,200,110', 5], [92, 60, '255,200,110', 5], [22, 42, '255,200,110', 4], [138, 42, '255,200,110', 4]] },
+  { id: 'stadt', name: 'Versunkene Zwergenstadt', sub: 'In ein paar Fenstern brennt noch Licht …', from: 90, color: '#ffc66a', lights: [[66, 72, '255,200,110', 5], [94, 72, '255,200,110', 5], [19, 50, '255,200,110', 4], [122, 54, '255,200,110', 4]] },
   { id: 'uhrwerk', name: 'Riesen-Uhrwerk', sub: 'Tick … tack … Was zählt es?', from: 120, color: '#ffd04d', lights: [[54, 50, '255,210,120', 8], [112, 40, '255,210,120', 7]] },
   { id: 'stern', name: 'Gefallener Stern', sub: 'Er ist noch warm und summt leise', from: 150, color: '#fff2a0', lights: [[80, 50, '255,245,180', 20], [80, 50, '255,255,255', 7]] },
   { id: 'schildkroete', name: 'Ur-Schildkröte', sub: 'Auf ihrem Panzer wächst ein kleiner Wald', from: 190, color: '#9ae07a', lights: [[80, 28, '255,220,140', 5], [36, 48, '140,220,255', 4]] },
