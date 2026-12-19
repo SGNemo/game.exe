@@ -616,6 +616,233 @@ def mole_paws(P, bx, by, brx, bry, q, pid):
     pass
 
 
+# ------------------------------------------------------------------ Runde 29: erkennbarere Tiere
+# Wunsch der Person: viele Tiere sahen nicht nach Tieren aus (Schildkröte, Fisch/Wal ...). Eigene Baupläne
+# mit typischer Silhouette: Panzer mit Platten, Wal mit Fluke, Echse mit gespreizten Beinen, Libelle mit
+# Facettenaugen und vier Flügeln. Weiter rund und süß (große Augen, Bäckchen).
+def hexm(P, cx, cy, r, sq=0.8):
+    return P.poly([(cx + r * math.cos(a), cy + r * sq * math.sin(a)) for a in [k * math.pi / 3 for k in range(6)]])
+
+
+def turtle2(P, sp, q):
+    B, D, A = sp["col"]
+    skin = sp["skin"]
+    lie = q["lie"]
+    bob = q["bob"] + (1 if q["crouch"] else 0)
+    bx = 17
+    by = G - 4 + bob + (1 if lie else 0)          # Unterkante des Panzers
+    lo = legs_off(q["step"])
+    rs, rk, rd = ramp(skin), ramp(shift(skin, -0.22)), ramp(D)
+    # Schwänzchen und Beine hinten (fern)
+    P.add(P.poly([(bx - 9, by - 1), (bx - 14, by + 1), (bx - 9, by + 1.5)]), rs)
+    if not lie:
+        P.add(P.ell(bx - 4 + lo[3], G - 2.2, 2.2, 2.8), rk, base=1)
+        P.add(P.ell(bx + 9 + lo[1], G - 2.2, 2.2, 2.8), rk, base=1)
+    # Hals + Kopf (eingezogen im Schlaf)
+    if lie:
+        hx_, hy_ = bx + 12.5 + q["head"][0], by - 2 + q["head"][1]
+        P.add(P.ell(hx_, hy_, 3.2, 2.6), rs)
+    else:
+        hx_, hy_ = bx + 14.5 + q["head"][0] * 0.6, by - 6 + q["head"][1] - q["tail"]
+        P.add(P.taper([(bx + 7, by - 2), (bx + 11, by - 3), (hx_ - 1.5, hy_ + 0.5)], 4.2, 3.6), rs, grad=0.25)
+        P.add(P.ell(hx_, hy_, 4.3, 3.4), rs, grad=0.25)
+        P.mark(P.ell(hx_ - 3.5, hy_ + 3.5, 2.5, 1.2), -1)
+    # Panzer: hohe Kuppel mit Platten
+    dome = P.ell(bx, by, 11, 9.5) & P.rect(0, 0, W, by + 0.5)
+    pid = P.add(dome, ramp(B), grad=0.3)
+    for cx, cy, r in ((bx - 5.5, by - 6, 3.4), (bx + 0.5, by - 7.2, 3.6), (bx + 6, by - 5.5, 3.2),
+                      (bx - 8.5, by - 1.8, 2.8), (bx - 2.5, by - 2.2, 3.0), (bx + 3.5, by - 2.2, 3.0), (bx + 8.6, by - 1.6, 2.6)):
+        P.mark(hexm(P, cx, cy, r) & dome, 1, pid)
+        P.mark((hexm(P, cx, cy, r + 0.9) & ~hexm(P, cx, cy, r)) & dome, -1, pid)
+    # Randplatten (heller Saum mit Kerben)
+    rim = P.ell(bx, by - 0.2, 11.8, 3.2) & ~P.ell(bx, by - 2.2, 10.4, 2.6) & P.rect(0, by - 2.8, W, by + 2.5)
+    rid = P.add(rim, ramp(A), base=2, grad=0.2)
+    for k in range(-5, 6):
+        P.mark(P.rect(bx + k * 2.1, by - 3, bx + k * 2.1 + 0.9, by + 3) & rim, -1, rid)
+    # Beine vorne (nah) mit Krallen
+    if not lie:
+        for x in (bx - 6 + lo[2], bx + 7 + lo[0]):
+            P.add(P.ell(x, G - 2.2, 2.5, 3.0), rs, grad=0.2)
+            for t in (-1.4, 0, 1.4):
+                P.dot(x + t, G - 0.5, shift(skin, 0.45))
+    if sp.get("shroom"):
+        P.add(P.rect(bx + 1, by - 13, bx + 2.5, by - 8.5), ramp("#f0e8d8"), sep=False)
+        P.add(P.ell(bx + 1.7, by - 13, 3.5, 2.2) & P.rect(0, 0, W, by - 12.5), ramp(sp.get("cap", "#e0a0ff")))
+        P.dot(bx, by - 14, "#ffffff"); P.dot(bx + 3, by - 14, "#ffffff")
+        for mx, my in ((bx - 6, by - 8), (bx - 3, by - 9), (bx + 5, by - 8)):
+            P.dot(mx, my, "#a8e07a"); P.dot(mx + 1, my, "#7ac05a")
+    eyes(P, [(hx_ + 0.3, hy_ - 1.8)], q["eyes"], big=True)
+    blush(P, hx_ - 0.5, hy_ + 1, 2)
+    P.glow(P.rect(int(hx_ + 2), int(hy_ + 1.5), int(hx_ + 4), int(hy_ + 2.5)), shift(skin, -0.6))
+
+
+def whale2(P, sp, q):
+    B, D, A = sp["col"]
+    by = 21 + q["bob"] + (2 if q["lie"] else 0) + (0.5 if q["breath"] else 0)
+    bx = 21
+    fl = 2 if q["step"] in (1, 3) or q["tail"] else 0
+    # Schwanzflosse (Fluke) hinten oben, zwei Lappen
+    tx, ty = bx - 15, by - 5 - fl
+    P.add(P.poly([(tx + 1.5, ty + 1.5), (tx - 5, ty - 3), (tx - 3.5, ty + 1), (tx - 1, ty + 2.5)]), ramp(D))
+    P.add(P.poly([(tx + 1.5, ty + 1.5), (tx + 1, ty - 5.5), (tx + 3.5, ty - 2), (tx + 3, ty + 2)]), ramp(shift(D, 0.12)))
+    # Körper: dicker runder Kopf, Rücken läuft zum Schwanz schmal zu
+    body = P.taper([(bx + 4, by), (bx - 5, by + 0.5), (bx - 11, by - 1), (tx + 1.5, ty + 1.5)], 13.5, 3.5, steps=60)
+    body |= P.ell(bx + 3, by, 10, 7)
+    pid = P.add(body, ramp(B), grad=0.3)
+    # heller Bauch mit Furchen (Kehlfalten)
+    belly = P.ell(bx + 3, by + 4.5, 9.5, 3.2) & body
+    bid = P.add(belly, ramp(A), rim=False, sep=False, base=2)
+    for k in range(3):
+        P.mark(P.rect(0, by + 3.5 + k * 1.6, W, by + 4.1 + k * 1.6) & P.rect(bx - 5, 0, bx + 12, H) & belly, -1, bid)
+    # Maul-Linie
+    P.glow(P.line([(bx + 12, by + 1.5), (bx + 9, by + 2.5), (bx + 5, by + 2.5)], 1), shift(D, -0.3))
+    # Brustflosse
+    P.add(P.taper([(bx + 1, by + 3), (bx - 2, by + 6 + fl * 0.5), (bx - 5, by + 8 + fl)], 3.6, 1.8), ramp(D))
+    # Pünktchen auf dem Rücken (Sterne)
+    for dx, dy in ((-4, -4), (-1, -5.5), (2, -5.5)):
+        P.dot(bx + dx, by + dy, shift(B, 0.5))
+    eyes(P, [(bx + 7, by - 1.5)], q["eyes"], big=True)
+    blush(P, bx + 7, by + 1.5, 2)
+    if not q["lie"]:
+        up = 1 if q["step"] in (1, 3) else 0
+        for dx, dy in ((0, -9), (-1, -11), (1, -11), (-2, -12), (2, -12)):
+            P.glow(P.rect(bx + 6 + dx, by + dy - up, bx + 7 + dx, by + dy + 1 - up), "#c8f0ff", 210)
+
+
+def lizard(P, sp, q):
+    B, D, A = sp["col"]
+    lie = q["lie"]
+    bob = q["bob"] + (1 if q["crouch"] else 0)
+    bx = 17
+    bry = 3.6
+    by = G - bry - (2.2 if not lie else 0.2) + bob + (0.3 if q["breath"] else 0)
+    lo = legs_off(q["step"])
+    rb, rd = ramp(B), ramp(shift(B, -0.25))
+    # Schwanz (beim Axolotl mit Flossensaum)
+    tw = -q["tail"] * 2 - (1 if q["step"] in (1, 3) else 0)
+    tpath = [(bx - 5, by + 0.5), (bx - 11, by + 2), (bx - 16, by + 0.5 + tw), (bx - 18, by - 2 + tw)]
+    if sp.get("fin"):
+        P.add(P.taper(tpath, 7.5, 2.2, steps=60), ramp(sp["fin"]), base=3, grad=0.15)
+    P.add(P.taper(tpath, 5, 1.0, steps=60), rb, grad=0.25)
+
+    def leg(x, near):
+        r = rb if near else rd
+        knee = (x + 1.5, by - 0.5 + (0 if near else 0.5))
+        foot = (x + 2.2, G - 1.2)
+        P.add(P.taper([(x, by + 1), knee, foot], 2.6, 2.0), r, base=None if near else 1)
+        for t in (-1.2, 0.3, 1.8):
+            if sp.get("pads"):
+                P.add(P.circ(foot[0] + t, G - 1, 0.9), ramp(sp["pads"]), sep=False, base=3)
+            else:
+                P.dot(foot[0] + t, G - 1, shift(B, 0.35))
+    if not lie:
+        leg(bx - 4 + lo[3], False)
+        leg(bx + 4 + lo[1], False)
+    pid = P.add(P.ell(bx, by, 8, bry), rb, grad=0.3)
+    if sp.get("belly"):
+        P.add(P.ell(bx + 1, by + 2, 7, 1.8) & P.ell(bx, by, 8, bry), ramp(sp["belly"]), rim=False, sep=False, base=2)
+    if sp.get("body_fx"):
+        sp["body_fx"](P, bx, by, 8, bry, q, pid)
+    if sp.get("fin"):
+        P.add(P.ell(bx - 1, by - bry + 0.3, 6.5, 1.3) & ~P.ell(bx, by, 8, bry), ramp(sp["fin"]), base=3, sep=False)
+    if not lie:
+        leg(bx - 6 + lo[2], True)
+        leg(bx + 3 + lo[0], True)
+    # Kopf: breit und rund (Axolotl) bzw. mit spitzer Schnauze (Gecko)
+    hx_, hy_ = bx + 9 + q["head"][0], by - 1.5 + q["head"][1] + (1 if lie else 0)
+    hrx = 4.8 if sp.get("gills") else 4.4
+    if sp.get("gills"):
+        # Kiemen-Wedel hinter dem Kopf: drei dünne Stiele mit Fransen und dickem Ende
+        gc = sp.get("gillcol", A)
+        for k, (ex, ey) in enumerate(((1, -9), (-4.5, -8), (-8.5, -4.5))):
+            a = (hx_ - 1.5, hy_ - 2 + k * 0.7)
+            c = (hx_ + ex, hy_ + ey)
+            P.add(P.taper([a, ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2 - 0.5), c], 1.4, 2.4), ramp(gc), grad=0.2)
+            n = max(abs(c[0] - a[0]), abs(c[1] - a[1]))
+            for t in (0.45, 0.7):
+                x_, y_ = a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t
+                P.dot(x_ + (1.2 if k == 0 else 0.6), y_ - (0 if k == 0 else 1.2), shift(gc, 0.35))
+    P.add(P.ell(hx_, hy_, hrx, 3.8), rb, grad=0.25)
+    if not sp.get("gills"):
+        P.add(P.ell(hx_ + 3, hy_ + 0.8, 2.4, 2.4), rb, sep=False)
+    eyes(P, [(hx_ + 0.5, hy_ - 2)], q["eyes"], big=True)
+    blush(P, hx_ - 0.5, hy_ + 1, 2)
+    # Lächeln
+    sm = shift(B, -0.55)
+    if sp.get("gills"):
+        P.glow(P.line([(hx_ + 1.5, hy_ + 1.5), (hx_ + 2.5, hy_ + 2.5), (hx_ + 4, hy_ + 1.5)], 1), sm)
+    else:
+        P.glow(P.line([(hx_ + 1.5, hy_ + 2), (hx_ + 5, hy_ + 1.5)], 1), sm)
+
+
+def dragonfly(P, sp, q):
+    B, D, A = sp["col"]
+    bx = 22
+    by = 19 + q["bob"] + (6 if q["lie"] else 0) + (1 if q["crouch"] else 0)
+    flap = q["step"] in (1, 3) or q["bob"] < -1
+    wc = sp["wing"]
+    rw, rw2 = ramp(wc), ramp(shift(wc, -0.18))
+    # Flügel: zwei Paare, schmal und lang, fern dunkler
+    if q["lie"]:
+        wings = [((bx - 1, by - 1), (bx - 8, by - 3), (bx - 15, by - 3)), ((bx, by - 1), (bx - 7, by - 1.5), (bx - 14, by - 0.5))]
+    elif flap:
+        wings = [((bx - 1, by - 1), (bx - 5, by - 7), (bx - 9, by - 13)), ((bx + 1, by - 1), (bx + 2, by - 7), (bx + 2, by - 13))]
+    else:
+        wings = [((bx - 1, by - 1), (bx - 7, by - 6), (bx - 13, by - 9)), ((bx + 1, by - 1), (bx - 1, by - 7), (bx - 3, by - 13))]
+    for (a, b, c) in wings:
+        P.add(P.taper([(a[0] - 1.5, a[1]), (b[0] - 1.5, b[1] + 0.5), (c[0] - 1.5, c[1] + 1)], 3.0, 2.4), rw2, base=3, grad=0.2)
+    # Hinterleib: lang, schmal, mit Ringen
+    ab = P.taper([(bx - 2, by), (bx - 9, by + 0.5), (bx - 18, by + (1 if q["step"] in (1, 3) else 0))], 3.0, 1.8, steps=50)
+    aid = P.add(ab, ramp(B), grad=0.25)
+    for k in range(5):
+        P.mark(P.rect(bx - 5 - k * 2.6, 0, bx - 4.2 - k * 2.6, H) & ab, -1, aid)
+    P.add(P.ell(bx - 18, by + (1 if q["step"] in (1, 3) else 0), 1.2, 1.2), ramp(D), sep=False)
+    # Brust und Beinchen
+    if not q["lie"]:
+        for dx in (-1, 1, 3):
+            P.glow(P.line([(bx + dx * 0.6, by + 2), (bx + dx, by + 5)], 1), shift(D, -0.3))
+    P.add(P.ell(bx + 0.5, by, 3.4, 3.0 + (0.3 if q["breath"] else 0)), ramp(D), grad=0.3)
+    # nahe Flügel vorn, mit Ader
+    for (a, b, c) in wings:
+        m = P.taper([a, b, c], 3.0, 2.4)
+        wid = P.add(m, rw, base=3, grad=0.2)
+        P.mark(P.taper([a, b, c], 1.0, 0.8) & m, -1, wid)
+        P.dot(c[0], c[1] + 0.5, shift(A, -0.1))
+    # Kopf mit großen Facettenaugen
+    hx_, hy_ = bx + 5 + q["head"][0], by - 0.5 + q["head"][1]
+    P.add(P.circ(hx_, hy_ + 0.5, 3.0), ramp(B))
+    P.add(P.ell(hx_ + 0.5, hy_ - 1.2, 3.2, 2.8), ramp(A), sep=False, grad=0.35)
+    P.glow(P.rect(int(hx_ - 1), int(hy_ - 3), int(hx_), int(hy_ - 2)), "#ffffff", 200)
+    eyes(P, [(hx_ + 0.5, hy_ - 2)], q["eyes"], big=False)
+    blush(P, hx_ + 0.5, hy_ + 1.5, 2)
+
+
+def pig_snout(P, hx_, hy_, hrx, hry, q, pid):
+    sx, sy = hx_ + hrx - 0.2, hy_ + 1
+    P.add(P.ell(sx, sy, 1.9, 2.5), ramp("#ffb0a0"), sep=True, grad=0.2)
+    P.dot(sx + 0.6, sy - 1.2, "#8a2a2a"); P.dot(sx + 0.6, sy + 0.6, "#8a2a2a")
+
+
+def whiskers(col):
+    def fx(P, hx_, hy_, hrx, hry, q, pid):
+        x = hx_ + hrx + 1
+        for dy in (-0.5, 1.5):
+            P.glow(P.line([(x, hy_ + dy + 1), (x + 3, hy_ + dy)], 1), col, 180)
+    return fx
+
+
+def mole_hands(P, bx, by, brx, bry, q, pid):
+    x = bx + brx - 1
+    P.add(P.ell(x + 1, by + bry - 2, 2.8, 2.2), ramp("#ffb0c0"), sep=True)
+    for t in (-1.5, 0, 1.5):
+        P.dot(x + 3.5, by + bry - 2 + t, "#fff0f4")
+
+
+def curly_tail(P, bx, by, brx, bry, q, pid):
+    cx, cy = bx - brx - 0.5, by - bry * 0.5 - q["tail"]
+    P.add(P.ell(cx, cy, 2.2, 2.2, hole=0.25) & ~P.rect(cx, cy, cx + 3, cy + 3), ramp("#ff9a80"), sep=False)
+
+
 # ------------------------------------------------------------------ Tiere
 SPECIES = {
     "hase": (quad, dict(col=("#d8c8b0", "#8a7a68", "#ff9ad0"), belly="#f4ece0", ear="long", earsize=1.0, earin="#ff9ab8", tail="puff", tailcol="#ffffff", hr=5.8, hy=-6, brx=7.5, bry=5.5, leg=3.5, snout=0)),
@@ -646,6 +873,18 @@ SPECIES = {
     "libelle": (bug, dict(col=("#ffb04a", "#a0581a", "#7ae8ff"), wing="#c8f4ff")),
     "gecko": (frog, dict(col=("#5ad0a0", "#1e7a5a", "#ffd25a"), belly="#b8f0d0", tail=True, long=2, bump=False, body_fx=dots("#ffd25a", 4))),
 }
+
+# Runde 29: neue Baupläne / Merkmale (Wunsch der Person: Tiere sofort erkennbar)
+SPECIES.update({
+    "schildkroete": (turtle2, dict(col=("#6a9a4a", "#3a5a32", "#c8b070"), skin="#9ad080", shroom=True)),
+    "himmelswal": (whale2, dict(col=("#7ab8f0", "#3a5aa0", "#e8f4ff"))),
+    "axolotl": (lizard, dict(col=("#ffa8d8", "#b0508a", "#ff5aa0"), belly="#ffd8ee", gills=True, gillcol="#d8407e", fin="#ffd0ec")),
+    "gecko": (lizard, dict(col=("#5ad0a0", "#1e7a5a", "#ffd25a"), belly="#c8f4d8", pads="#b8f8d8", body_fx=dots("#ffd25a", 5))),
+    "libelle": (dragonfly, dict(col=("#4ac0e8", "#2a5a9a", "#7affc8"), wing="#d8f4ff")),
+    "glutferkel": (quad, dict(col=("#ffa890", "#b04a3a", "#ffe36a"), ear="point", earsize=0.75, earin="#ffd0c0", tail="none", hr=5.8, hy=-3, brx=9, bry=6, leg=2.8, snout=0, nose="#ffa890", paws="#7a3a30", head_fx=pig_snout, body_fx=both(dots("#ffe36a", 4, True), curly_tail))),
+    "otter": (quad, dict(col=("#8a6448", "#4a3424", "#d8c0a0"), belly="#e8d4b0", ear="small", earsize=1.1, tail="long", hr=5.4, hy=-3.5, brx=9, bry=5, leg=3.2, snout=2.2, snoutcol="#eadcc0", nose="#2a1a18", paws="#4a3424", head_fx=both(cheeks("#e0cca8"), whiskers("#fff4e0")))),
+    "maulwurf": (quad, dict(col=("#5a5068", "#2e2836", "#ff9ab0"), ear="none", tail="stub", hr=5.5, hy=-3, brx=9, bry=6, leg=2, snout=2, snoutcol="#ff9ab0", nose="#ff6a90", paws="#ffb0c0", head_fx=both(light_face("#8a8098"), whiskers("#d8d0e0")), body_fx=mole_hands)),
+})
 
 
 def baby_spec(fn, sp):
