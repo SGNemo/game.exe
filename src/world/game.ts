@@ -761,13 +761,13 @@ export class Game {
    * sondern hier in die Spiel-Leinwand malen. Die Ebenen-Elemente selbst sind dafür per CSS ausgeblendet.
    * `ctx` hat die Transform auf CSS-Pixel (dpr) schon gesetzt.
    */
-  flattenLayers(ctx: CanvasRenderingContext2D) {
+  flattenLayers(ctx: CanvasRenderingContext2D, darkAlpha = 1) {
     const dark = this.layers.dark, light = this.layers.light;
     if (!dark && !light) return;
     const W = this.viewW, H = this.viewH;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    if (dark && dark.width) ctx.drawImage(dark, 0, 0, W, H);
+    if (dark && dark.width) { ctx.globalAlpha = darkAlpha; ctx.drawImage(dark, 0, 0, W, H); ctx.globalAlpha = 1; }
     if (light && light.width) { ctx.globalCompositeOperation = 'screen'; ctx.drawImage(light, 0, 0, W, H); }
     ctx.restore();
   }

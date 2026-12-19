@@ -1,3 +1,4 @@
+import { DAY_LEN } from '../world/sky';
 // Runde 20 (Wunsch der Person): kleines Intro beim allerersten Start. Bühne = echte Spielwelt (world/intro.ts),
 // hier nur die Hülle: Kino-Balken oben/unten, Knopf „Überspringen“ oben rechts, Sprechblase über dem Krümel.
 // Am Ende (oder beim Überspringen) bekommt der Spieler genau diesen Krümel als ersten Arbeiter; das Start-Tutorial
@@ -18,9 +19,14 @@ export function wantsIntro(s: GameState, isNew: boolean): boolean {
   return !s.tips?.intro && !(s.upgrades.more > 0) && (s.totals.playSec || 0) < 1;
 }
 
+/** Tagesstelle-Versatz fürs Intro: Spielzeit 66 s = kurz nach Sonnenaufgang (dayPhase 0,47). */
+const INTRO_DAWN = 0.11;
+
 export function startIntro(game: Game, refit: () => void): Intro {
   const intro = new Intro(game);
   game.intro = intro;
+  // Runde 25 (erster Eindruck, Wunsch der Person: heller): Intro im Morgenrot statt in der Nacht, danach wird es Tag
+  game.time = Math.max(game.time, INTRO_DAWN * DAY_LEN);
   const root = document.createElement('div');
   root.id = 'intro';
   root.innerHTML = `<div class="ibar top"></div><div class="ibar bot"></div><div class="ifade"></div>

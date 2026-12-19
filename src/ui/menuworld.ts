@@ -18,9 +18,11 @@ type Shot = 'village' | 'krumel' | 'field' | 'board' | 'sky' | 'jukebox' | 'port
 interface Rect { x0: number; y0: number; x1: number; y1: number }
 
 /** Wetter, das im Menü zwischendurch aufzieht (zufällig, damit jedes Öffnen anders aussieht). */
-const MENU_WEATHER: WeatherId[] = ['klar', 'regen', 'schnee', 'nebel', 'sterne', 'sturm', 'klar', 'sterne'];
+// Runde 25 (Freunde, Wunsch der Person: heller, cleaner): kein Sturm/Nebel mehr, die machten das Bild trüb
+const MENU_WEATHER: WeatherId[] = ['klar', 'schnee', 'sterne', 'klar', 'regen', 'klar'];
 /** Reihenfolge der Kamera-Fahrten (Krümel-Nahaufnahmen dazwischen). */
-const SHOTS: Shot[] = ['village', 'krumel', 'field', 'krumel', 'board', 'village', 'krumel', 'field'];
+// Runde 25: mehr helles Dorf und Nagelbrett, das dunkle Feld seltener
+const SHOTS: Shot[] = ['village', 'krumel', 'board', 'village', 'field', 'krumel'];
 /** Besondere Orte (Runde 13+): kommen nur, wenn es sie im Spielstand gibt, abwechselnd zwischen den normalen Fahrten. */
 // Runde 18: Glücksrad (dreht sich), Tiergarten, Dorffest (fängt an, wenn die Kamera kommt) und Areale hinter den Schluchten
 const SPECIALS: Shot[] = ['fest', 'sky', 'wheel', 'areal', 'jukebox', 'zoo', 'portal', 'camp', 'monster'];
@@ -46,6 +48,8 @@ async function demoState(): Promise<GameState | null> {
 
 /** Ab so vielen echten Pixeln zeichnet die Menü-Kulisse mit halber Auflösung (1920x1080 = 2,07 Mio bleibt scharf). */
 const MENU_MAX_PX = 2_400_000;
+/** Runde 25: Dunkelheit im Menü nur zu diesem Anteil (heller, einladender als im Spiel). */
+const MENU_DARK = 0.6;
 
 export class MenuWorld {
   readonly root = document.createElement('div');
@@ -82,7 +86,7 @@ export class MenuWorld {
   private dive = 0;
   private diveZ = 0;
 
-  private constructor(s: GameState, own: boolean) {
+  private constructor(s: GameState, _own: boolean) {
     this.root.className = 'mm-world';
     for (const c of [this.cv, this.dark, this.light, this.fxCv]) this.root.appendChild(c);
     this.dark.className = 'mm-dark';
@@ -97,9 +101,11 @@ export class MenuWorld {
     g.layers.light = this.light;
     g.layers.fx = this.fx;
     // Tageszeit zufällig (eigenes Dorf: wie es gerade ist, plus etwas Zufall), damit jedes Öffnen anders aussieht
-    g.time = Math.random() * DAY_LEN * (own ? 0.5 : 1);
-    if (Math.random() < 0.5) g.weather.set(MENU_WEATHER[Math.floor(Math.random() * MENU_WEATHER.length)], true);
-    this.shotI = Math.floor(Math.random() * 2) * 2; // mal im Dorf, mal im Feld anfangen
+    // Runde 25: meist heller Tag (Tagesstelle 0,55-0,8 hält im Menü gut 2 Minuten), selten Abend
+    const phase = Math.random() < 0.8 ? 0.55 + Math.random() * 0.25 : 0.84 + Math.random() * 0.06;
+    g.time = ((phase - 0.36 + 1) % 1) * DAY_LEN;
+    if (Math.random() < 0.35) g.weather.set(MENU_WEATHER[Math.floor(Math.random() * MENU_WEATHER.length)], true);
+    this.shotI = 0; // Runde 25: immer im hellen Dorf anfangen (erster Eindruck)
     this.shot = SHOTS[this.shotI];
     this.shotT = 12;
     this.specialI = Math.floor(Math.random() * SPECIALS.length);
@@ -109,6 +115,7 @@ export class MenuWorld {
     if (force) { this.forced = force; this.shotT = 0; }
   }
   private forced: Shot | null = null;
+  private aimed = false;
 
   /** Gibt es diesen besonderen Ort im Spielstand (sonst wird er übersprungen)? */
   private has(shot: Shot): boolean {
@@ -195,7 +202,7 @@ export class MenuWorld {
 
   render() {
     hushSfx(true);
-    try { this.g.render(this.ctx); this.g.flattenLayers(this.ctx); } finally { hushSfx(false); }
+    try { this.g.render(this.ctx); this.g.flattenLayers(this.ctx, MENU_DARK); } finally { hushSfx(false); }
   }
 
   /** Kleine Zufalls-Ereignisse, damit immer etwas passiert: Wetter zieht auf, Kugeln fallen, Funkenregen. */
@@ -213,6 +220,7 @@ export class MenuWorld {
   /** Merkt sich, wo gerade gegraben wird (für die Feld-Einstellung). */
   private aim() {
     const k = this.pickKrumel(), f = this.g.field;
+    this.aimed = !!k; // ohne Krümel (ganz am Anfang) später nochmal zielen, sonst schaut die Kamera in den Nebel
     this.focusX = k ? k.x : f.left + f.width / 2;
     this.focusY = k ? k.y : f.height / 2;
   }
@@ -254,7 +262,8 @@ export class MenuWorld {
       return { x0: cx - hw, x1: cx + hw, y0: y1 - h, y1 };
     }
     if (shot === 'field') {
-      const hw = Math.min(f.width / 2 + 12, 17 * BLOCK);
+      if (!this.aimed) this.aim();
+      const hw = Math.min(f.width / 2 + 12, 12 * BLOCK); // Runde 25: näher dran, weniger Gewimmel
       const cx = Math.max(f.left + hw - 12, Math.min(f.left + f.width - hw + 12, this.focusX));
       const cy = Math.max(GROUND_Y + hw * aspect - 30, this.focusY);
       return { x0: cx - hw, x1: cx + hw, y0: cy - hw * aspect, y1: cy + hw * aspect };
@@ -292,7 +301,7 @@ export class MenuWorld {
     if (shot === 'areal') return around(this.arealAt.x, this.arealAt.y + p * BLOCK, 10 * BLOCK);
     const k = g.follow;
     if (!k) return null;
-    const hw = 9 * BLOCK;
+    const hw = 7 * BLOCK;
     return { x0: k.x - hw, x1: k.x + hw, y0: k.y - hw * aspect, y1: k.y + hw * aspect };
   }
 
