@@ -1,4 +1,5 @@
-"""Krümel runder und sauberer (Runde 28 "Glanz für Freunde", nur Optik).
+"""Krümel runder und sauberer (Runde 28 "Glanz für Freunde", nur Optik), seit Runde 29 auch
+Monster, Bosse, Helden, Bewohner, Fundstücke und Deko (Listen FIGURES/THINGS unten).
 
 Läuft in make_sprites.main() ganz am Ende über alle Krümel-Sheets (jede Art, Shiny, jeder Skin,
 dazu Werkzeug `ktool` und Flügel `kwings`). Die Bilder werden in doppelter Auflösung abgelegt
@@ -28,8 +29,20 @@ def lum(a):
     return 0.3 * a[..., 0] + 0.59 * a[..., 1] + 0.11 * a[..., 2]
 
 
+# Runde 29 (Wunsch der Person: mehr Grafiken runder): weitere Figuren und Dinge, die man oft sieht.
+# Gebäude/Häuser bleiben eckig (Fenster würden zu runden Klecksen), UI-Icons auch (ungerade Maßstäbe).
+FIGURES = ("hero", "villager", "villager_job")  # mit Glanzlicht in den Augen
+THINGS = ("relic", "loot", "env_small", "env_tree", "camp", "cozy_big", "grave", "grave_fresh", "friedhof_props",
+          "jukebox", "item_food", "story_chest", "zoo_props")
+
+
 def wants(name):
-    return name.startswith("krumel") or name in ("ktool", "kwings")
+    return (name.startswith("krumel") or name in ("ktool", "kwings") or name in FIGURES or name in THINGS
+            or name.startswith("monster_") or name.startswith("boss_"))
+
+
+def eyes_for(name):
+    return name.startswith("krumel") or name in FIGURES
 
 
 def nb(a, dy, dx, fill=0):
@@ -167,7 +180,7 @@ def clean_stairs(big, ring):
     return res
 
 
-def round_frames(fr):
+def round_frames(fr, eyes_on=True):
     """fr: (N, H, W, 4) uint8 -> (N, 2H, 2W, 4)."""
     m = fr[..., 3] > 0
     big = thin_outline(scale2x(fr))
@@ -192,6 +205,8 @@ def round_frames(fr):
     big[darkring, :3] = np.clip(mixc[darkring] + 0.5, 0, 255).astype(np.uint8)
     # Glanzlicht in offenen Augen
     eyes, toward = eye_spots(fr, m)
+    if not eyes_on:
+        eyes = eyes & False
     n, y, x = np.nonzero(eyes)
     if len(n):
         col = big[n, y * 2 + 1, x * 2].copy()  # Augenfarbe
@@ -205,12 +220,12 @@ def round_frames(fr):
     return big
 
 
-def round_sheet(img, fw, fh):
+def round_sheet(img, fw, fh, eyes_on=True):
     a = np.asarray(img.convert("RGBA"), dtype=np.uint8)
     rows, cols = a.shape[0] // fh, a.shape[1] // fw
     a = a[: rows * fh, : cols * fw]
     fr = a.reshape(rows, fh, cols, fw, 4).transpose(0, 2, 1, 3, 4).reshape(rows * cols, fh, fw, 4)
-    big = round_frames(np.ascontiguousarray(fr))
+    big = round_frames(np.ascontiguousarray(fr), eyes_on)
     out = big.reshape(rows, cols, fh * RES, fw * RES, 4).transpose(0, 2, 1, 3, 4).reshape(rows * fh * RES, cols * fw * RES, 4)
     return Image.fromarray(np.ascontiguousarray(out), "RGBA")
 
@@ -220,5 +235,5 @@ def add_rund(sheets, res_map):
         if not wants(name):
             continue
         img, fw, fh, anims = sheets[name]
-        sheets[name] = (round_sheet(img, fw, fh), fw, fh, anims)
+        sheets[name] = (round_sheet(img, fw, fh, eyes_for(name)), fw, fh, anims)
         res_map[name] = RES

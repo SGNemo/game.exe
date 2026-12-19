@@ -17,6 +17,7 @@ import { BIN_H } from './layout';
 import type { Ball, Peg, PlinkoExtras } from './plinko';
 
 const rnd = Math.random;
+const ZAP_ALPHA = 0.55;
 const STAR_COL = '#fff3a0', BLITZ_COL = '#8fd8ff', GOLD_COL = '#ffd25a', GLUT_COL = '#ff6a2a', BALLOON_COLS = ['#ff6b8a', '#7dc8ff', '#ffe066', '#9dff8a', '#d08aff'];
 /** Sprite je Ballon-Farbe (Sheet 'balloon', gleiche Reihenfolge wie BALLOON_COLS). */
 const BALLOON_SPRITE = ['rot', 'blau', 'gelb', 'gruen', 'lila'];
@@ -308,12 +309,14 @@ export class PlinkoFun {
       ctx.strokeStyle = BLITZ_COL;
       ctx.lineWidth = 1;
       for (const z of this.zaps) {
-        ctx.globalAlpha = Math.min(1, z.t * 3);
+        ctx.globalAlpha = Math.min(ZAP_ALPHA, z.t * 2);
         ctx.beginPath();
         for (let i = 1; i < z.pts.length; i++) {
           const [ax, ay] = z.pts[i - 1], [bx, by] = z.pts[i];
+          // Runde 29: mehr kleine Knicke je Länge, damit lange Blitze nicht als gerade Linie quer übers Brett laufen
+          const n = Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) / 10));
           ctx.moveTo(ax, ay);
-          for (let k = 1; k <= 4; k++) ctx.lineTo(ax + (bx - ax) * k / 4 + (k < 4 ? (rnd() - 0.5) * 8 : 0), ay + (by - ay) * k / 4 + (k < 4 ? (rnd() - 0.5) * 8 : 0));
+          for (let k = 1; k <= n; k++) ctx.lineTo(ax + (bx - ax) * k / n + (k < n ? (Math.random() - 0.5) * 6 : 0), ay + (by - ay) * k / n + (k < n ? (Math.random() - 0.5) * 6 : 0));
         }
         ctx.stroke();
       }

@@ -298,6 +298,10 @@ const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
+/** Runde 29: Frost-Schleier über Blöcken ruhiger. */
+export const FROST_ALPHA = 0.35;
+/** Runde 29: Deckkraft des Laser-Kreuzes. */
+export const LASER_ALPHA = 0.55;
 export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
 /** Runde 28: Blitze länger als BOLT_CALM_LEN px zeichnen mit BOLT_LONG_ALPHA und laufen bis BOLT_TAIL zum Ziel aus. */
 export const BOLT_CALM_LEN = 70, BOLT_LONG_ALPHA = 0.55, BOLT_TAIL = 0.3;
@@ -1570,7 +1574,7 @@ export class Game {
       const [cx, cy] = f.center(i);
       if (!this.onScreen(cx, cy)) continue;
       const a = Math.min(1, v * 2);
-      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: 0.6 * a }); continue; }
+      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: FROST_ALPHA * a }); continue; }
       ctx.fillStyle = `rgba(150,225,255,${0.28 * a})`;
       ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK);
       ctx.fillStyle = `rgba(230,250,255,${0.7 * a})`;
@@ -3771,8 +3775,9 @@ export class Game {
 
     ctx.globalCompositeOperation = 'lighter';
     for (const l of this.lasers) {
-      const a = Math.min(1, l.life * 3);
-      const w = 2 + 10 * Math.max(0, l.life - 0.3) + Math.sin(t * 60) * 0.6;
+      // Runde 29: ruhiger (kein Flackern, kein weißer Kern, schneller ausgeblendet zu den Rändern)
+      const a = Math.min(1, l.life * 3) * LASER_ALPHA;
+      const w = 2 + 6 * Math.max(0, l.life - 0.3);
       // Runde 20 (Design-Rundgang): Strahl leuchtet am Treffpunkt und läuft zu den Feld-Rändern weich aus,
       // statt als hartes Kreuz übers ganze Feld zu liegen
       const hx0 = l.w0 - 20, hx1 = l.w1 + 20, vy0 = -20, vy1 = l.h1 + 20;
@@ -3780,13 +3785,13 @@ export class Game {
         const g = horiz ? ctx.createLinearGradient(hx0, 0, hx1, 0) : ctx.createLinearGradient(0, vy0, 0, vy1);
         const c = clamp(horiz ? (l.x - hx0) / (hx1 - hx0) : (l.y - vy0) / (vy1 - vy0), 0.02, 0.98);
         g.addColorStop(0, `rgba(${rgb},0)`);
-        g.addColorStop(Math.max(0, c - 0.25), `rgba(${rgb},${0.35 * al})`);
+        g.addColorStop(Math.max(0, c - 0.15), `rgba(${rgb},${0.3 * al})`);
         g.addColorStop(c, `rgba(${rgb},${al})`);
-        g.addColorStop(Math.min(1, c + 0.25), `rgba(${rgb},${0.35 * al})`);
+        g.addColorStop(Math.min(1, c + 0.15), `rgba(${rgb},${0.3 * al})`);
         g.addColorStop(1, `rgba(${rgb},0)`);
         return g;
       };
-      for (const [ww, rgb, al] of [[w * 2.2, '255,60,200', 0.25 * a], [w, '255,120,230', 0.7 * a], [Math.max(1, w * 0.35), '255,255,255', a]] as [number, string, number][]) {
+      for (const [ww, rgb, al] of [[w * 2.2, '255,60,200', 0.25 * a], [w, '255,120,230', 0.7 * a], [Math.max(1, w * 0.35), '255,214,240', a]] as [number, string, number][]) {
         ctx.fillStyle = fade(rgb, al, true);
         ctx.fillRect(hx0, l.y - ww / 2, hx1 - hx0, ww);
         ctx.fillStyle = fade(rgb, al, false);
