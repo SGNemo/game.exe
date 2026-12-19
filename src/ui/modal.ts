@@ -83,3 +83,40 @@ export function effectStep(a: string, b: string): string {
   if (!d) return `${esc(a)} <i class="to">→</i> <b class="nx">${esc(b)}</b>`;
   return d.map(p => 'same' in p ? esc(p.same) : (/^\s/.test(p.from || p.to) ? ' ' : '') + (!p.to.trim() ? '' : !p.from.trim() ? `<b class="nx">${esc(p.to.trim())}</b>` : `<s>${esc(p.from.trim())}</s><i class="to">→</i><b class="nx">${esc(p.to.trim())}</b>`) + (/\s$/.test(p.to || p.from) ? ' ' : '')).join('').replace(/\s{2,}/g, ' ').trim();
 }
+
+/**
+ * Runde 25 (aufgeräumte Einstellungen): fasst alles nach einer <h3> in einen eigenen Kasten (`.sbox`) und
+ * legt „Beschriftung (<p>) + Bedienung (.row/.slider)“ als Zeile nebeneinander (`.srow`). Ids und Knöpfe bleiben gleich.
+ */
+export function tidySections(p: HTMLElement) {
+  const kids = [...p.children] as HTMLElement[];
+  let box: HTMLElement | null = null;
+  for (const el of kids) {
+    if (el.tagName === 'H3') {
+      box = document.createElement('section');
+      box.className = 'sbox';
+      el.before(box);
+      box.appendChild(el);
+      continue;
+    }
+    if (box) box.appendChild(el);
+  }
+  for (const b of p.querySelectorAll<HTMLElement>('.sbox')) {
+    const els = [...b.children] as HTMLElement[];
+    for (let i = 0; i < els.length; i++) {
+      const lab = els[i], ctl = els[i + 1];
+      if (lab.tagName !== 'P' || !ctl || !(ctl.classList.contains('row') || ctl.classList.contains('slider'))) continue;
+      const row = document.createElement('div');
+      row.className = 'srow';
+      lab.before(row);
+      const right = document.createElement('div');
+      right.className = 'sc';
+      row.append(lab, right);
+      right.appendChild(ctl);
+      // Hinweis direkt darunter (id …hint) gehört zur Bedienung
+      const nx = els[i + 2];
+      if (nx && nx.tagName === 'P' && /hint$/.test(nx.id)) { right.appendChild(nx); i++; }
+      i++;
+    }
+  }
+}

@@ -15,7 +15,7 @@ import { AMB_DEF, AMB_SILENT, getAmbVolume, setAmbience, setAmbVolume } from '..
 import { getVolumes, isMusicOn, isMuted, setMusic, setMuted, setVolumes, sfx, unlockAudio, VOL_DEF } from '../sfx';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from '../world/fx';
 import { AWAY_FPS, FrameGate, getAwaySave, getFpsCap, getUiSize, setFx, setUiSize, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP } from './display';
-import { closeModal, isModalOpen, openModal } from './modal';
+import { closeModal, isModalOpen, openModal, tidySections } from './modal';
 import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
 import { swingFrame, TOOL_TIERS, toolTier } from '../data/tooltiers';
@@ -338,6 +338,8 @@ function menuSettings() {
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
     <div class="row seg" id="m-fx">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="primary" id="m-ok">Fertig</button></div>`);
+  tidySections(p);
+  const okRow = p.querySelector('#m-ok')?.parentElement; if (okRow) p.appendChild(okRow); // Fertig unter die Kästen
   const $ = <T extends HTMLElement>(id: string) => p.querySelector<T>('#' + id)!;
   $('m-mute').addEventListener('click', () => { setMuted(!isMuted()); $('m-mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'; });
   $('m-music').addEventListener('click', () => { setMusic(!isMusicOn()); $('m-music').textContent = isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'; });
@@ -469,10 +471,12 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
       ${save && fame ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
-      <button data-a="settings">Einstellungen</button>
-      <button data-a="xfer">Spielstand übertragen</button>
-      <button data-a="news">Was ist neu?</button>
-      <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+      <div class="mm-more">
+        <button data-a="settings">Einstellungen</button>
+        <button data-a="news">Was ist neu?</button>
+        <button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>
+        <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+      </div>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;

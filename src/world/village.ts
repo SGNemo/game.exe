@@ -1383,6 +1383,9 @@ export class Village {
         { label: 'Stil ▶', act: () => this.setStyle(i, st + 1) },
         ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),
       ] };
+    } else if (p.kind === 'shaft') {
+      // Runde 25: der Förderturm zeigte nur seinen Code-Namen
+      title = 'Förderturm'; lines.push('Hier fahren die Krümel in den Schacht hinunter. Der Förderkorb bringt sie bis ganz nach unten.');
     } else if (p.kind === 'statue') {
       const n = this.g.crewSize();
       title = 'Krümel-Statue';

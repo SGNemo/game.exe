@@ -53,6 +53,8 @@ export interface UpgradeDef {
   needCard?: string;
   /** Tiefen-Freischaltung: alle so viele Meter eine Stufe mehr (Standard DEPTH_STEP, 0 = ohne Tiefen-Grenze) */
   depthStep?: number;
+  /** Runde 25: so viele Stufen gibt es immer ohne Tiefen-Grenze (sonst FREE_LEVELS); spätere Stufen bleiben wie gehabt */
+  freeMin?: number;
   /** Runde 9 Automatik: nur sichtbar mit dieser Freischaltung (data/unlocks.ts UNLOCKS) */
   needUnlock?: string;
   /** nur sichtbar, wenn dieses Upgrade gekauft ist (Ausbau einer Automatik) */
@@ -71,7 +73,7 @@ const x = (v: number) => '×' + fmt(v);
 
 export const UPGRADES: UpgradeDef[] = [
   // Krümel
-  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.45, unlockOre: 0, depthStep: 1.5,
+  { id: 'more', name: 'Mehr Krümel', group: 'Krümel', baseCost: 10, growth: 1.45, unlockOre: 0, depthStep: 1.5, freeMin: 6,
     effect: l => `+${l} Krümel im Schwarm` },
   { id: 'teeth', name: 'Scharfe Zähnchen', group: 'Krümel', baseCost: 25, growth: 7.5, unlockOre: 5,
     effect: l => `Schaden ${x(Math.pow(1.15, l))}` },
@@ -266,13 +268,14 @@ export function levelCap(u: UpgradeDef, depth: number): number {
   const max = u.max ?? Infinity;
   const step = u.depthStep ?? DEPTH_STEP;
   if (step <= 0) return max;
-  return Math.min(max, FREE_LEVELS + Math.floor(Math.max(0, depth) / step));
+  return Math.min(max, Math.max(u.freeMin ?? 0, FREE_LEVELS + Math.floor(Math.max(0, depth) / step)));
 }
 /** Ab welcher Tiefe die nächste Stufe frei wird (oder null, wenn die echte Höchststufe erreicht ist). */
 export function nextCapDepth(u: UpgradeDef, lvl: number): number | null {
   if (u.max !== undefined && lvl >= u.max) return null;
   const step = u.depthStep ?? DEPTH_STEP;
   if (step <= 0) return null;
+  if (lvl + 1 <= (u.freeMin ?? 0)) return 0;
   return Math.max(0, lvl + 1 - FREE_LEVELS) * step;
 }
 export function capOf(s: GameState, u: UpgradeDef): number {

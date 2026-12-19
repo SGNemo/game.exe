@@ -1,0 +1,252 @@
+/**
+ * Runde 25 (Wunsch der Person: Glücksspiel-Raum unten gemütlich machen, nur Optik): die Brett-Halle wird zur
+ * Spielstube. Holzvertäfelung und Teppich, Los-Bude mit Glücks-Krümel (Klick = Rubbellose öffnen), Sofa, Sessel,
+ * Klavier mit Musikant (Klick = Musik-Box), Plakate, Leuchtschild und Lichterketten. Mit dem Glücksspiel-Fortschritt
+ * kommen mehr Gäste. Eigene Musik läuft, solange man in die Halle schaut (`inHall` → Stimmung `stube`).
+ *
+ * Kein `rnd()`, nichts in `update`: alles aus Lage, Hash und Zeit (Bot unverändert). Statisches wird über
+ * `bake` in den Bild-Zwischenspeicher der Brett-Halle gemalt, je Bild kommen nur Krümel, Lichter und Noten dazu.
+ * Vergleich ohne Stube: `?stube=0` bzw. `game.boardHall.stube.on = false` (dann `game.boardHall.reset()`).
+ */
+import { drawSprite, hasAnim, sheets } from '../assets';
+import { stubeGuests, stubeLayout, STUBE_SCALE, STUBE_W, type Placed } from '../data/spielstube';
+import { isUnlocked } from '../data/unlocks';
+import { glowPx } from './glow';
+import { outlined } from './label';
+import type { Game } from './game';
+import type { HallBox } from './boardhall';
+
+const hash = (a: number, b = 0) => {
+  let h = (Math.imul(a | 0, 2246822519) ^ Math.imul(b | 0, 3266489917)) | 0;
+  h = Math.imul(h ^ (h >>> 15), 668265263);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+};
+
+/** Sprite-Mitte für ein Teil, das unten mittig im 48x40-Rahmen sitzt und auf dem Boden `fy` steht. */
+const FH = 40;
+const S = STUBE_SCALE;
+const BULBS = ['#ff8fd0', '#ffd36a', '#7df0e0', '#c99bff', '#ffb070'];
+const GUEST_SHEETS = ['krumel_trommler', 'krumel_flausch', 'krumel_knirps', 'krumel_dicker'];
+
+export class Spielstube {
+  on = true;
+  /** Möbel in Welt-Koordinaten (x = Mitte), Boden-Höhe `fy`; gesetzt beim Backen. */
+  items: Placed[] = [];
+  fy = 0;
+  private wall: { x: number; y: number; id: string }[] = [];
+  private garlands: [number, number, number, number, number][] = [];
+
+  constructor(private g: Game) {
+    if (typeof location !== 'undefined' && /[?&]stube=0/.test(location.search)) this.on = false;
+  }
+
+  private at(id: string) { return this.items.find(p => p.id === id); }
+
+  /** Kamera schaut gerade in die Halle (für die Musik). */
+  inHall(x: number, y: number): boolean {
+    if (!this.on || !this.items.length) return false;
+    const b = this.g.boardHall.box();
+    return x > b.L && x < b.R && y > b.top + 20 && y < b.floor + 40;
+  }
+
+  /**
+   * Statische Teile in die Hallen-Leinwand: Vertäfelung, Teppich, Plakate, Regal, Schild, Möbel.
+   * `ox/oy` = Welt-Ursprung der Leinwand, `wl/wr` = Wand-Kanten je 4-px-Reihe (Leinwand-Koordinaten).
+   */
+  bake(x: CanvasRenderingContext2D, b: HallBox, ox: number, oy: number, wl: number[], wr: number[]) {
+    this.items = []; this.wall = []; this.garlands = [];
+    if (!this.on || !sheets.stube) return;
+    const g = this.g, hH = b.floor - b.top, fy = hH - 3; // Leinwand-y des Bodens
+    this.fy = b.floor - 3;
+    // Boden-Grenzen dort, wo Möbel stehen (die Wand rundet sich unten nach innen)
+    const rowsFrom = Math.max(0, Math.floor((hH - 84) / 4));
+    let iL = -1e9, iR = 1e9;
+    for (let k = rowsFrom; k < wl.length; k++) { iL = Math.max(iL, wl[k]); iR = Math.min(iR, wr[k]); }
+    const px = g.px as unknown as { slotBox?: () => { cx: number; w: number }; slotOn?: () => boolean };
+    const slotL = px.slotBox && px.slotOn?.() ? px.slotBox().cx - px.slotBox().w / 2 : g.boardLeft;
+    const leftEnd = Math.min(slotL, g.boardLeft) - ox;
+    this.items = stubeLayout(iL + 4, iR - 4, g.boardRight - ox, leftEnd).map(p => ({ id: p.id, x: p.x + ox }));
+    const wallAt = (y: number) => { const k = Math.max(0, Math.min(wl.length - 1, Math.floor(y / 4))); return [wl[k], wr[k]]; };
+
+    // Holzvertäfelung unten an der Rückwand (zwischen den Wänden), oben eine Leiste
+    const panelH = 52;
+    for (let y = fy - panelH; y < fy; y += 1) {
+      const [l, r] = wallAt(y);
+      x.fillStyle = y === fy - panelH ? '#8a5a34' : y === fy - panelH + 1 ? '#3a2214' : (y - (fy - panelH)) % 17 === 16 ? '#4a2c1a' : '#5e3a22';
+      x.fillRect(l, y, r - l, 1);
+    }
+    for (let px2 = Math.ceil(iL / 20) * 20; px2 < iR; px2 += 20) {
+      x.fillStyle = '#3e2416'; x.fillRect(px2, fy - panelH + 2, 1, panelH - 2);
+      x.fillStyle = '#7a4c2c'; x.fillRect(px2 + 1, fy - panelH + 2, 1, panelH - 2);
+    }
+    // warme Wand darüber: sanfter Schein, damit es wie ein Zimmer wirkt
+    {
+      const rg = x.createLinearGradient(0, fy - panelH - 60, 0, fy - panelH);
+      rg.addColorStop(0, 'rgba(120,64,40,0)');
+      rg.addColorStop(1, 'rgba(120,64,40,0.28)');
+      x.fillStyle = rg;
+      for (let y = fy - panelH - 60; y < fy - panelH; y += 4) { const [l, r] = wallAt(y); x.fillRect(l, y, r - l, 4); }
+    }
+    // Teppich über den ganzen Boden
+    const put = (id: string, cx: number, bottom: number) => drawSprite(x, 'stube', id, 0, cx, bottom - FH * S / 2, { frame: 0, scale: S });
+    x.save(); x.beginPath(); x.rect(iL, fy - 4 * S, iR - iL, 4 * S); x.clip();
+    for (let rx = iL; rx < iR; rx += 32 * S) put('rug', rx + 16 * S, fy);
+    x.restore();
+    // Wand: Leuchtschild über der Los-Bude, Regal über dem Sofa, Plakate weiter oben
+    const F = b.floor - 3;
+    const kiosk = this.at('kiosk'), sofa = this.at('sofa'), piano = this.at('piano');
+    if (kiosk) this.wall.push({ id: 'neon', x: kiosk.x + 10, y: F - 104 });
+    if (sofa) this.wall.push({ id: 'shelf', x: sofa.x, y: F - 96 });
+    const py = F - 150;
+    const [, pr] = wallAt(py - b.top - 44);
+    const r0 = g.boardRight + 40, r1 = pr + ox - 30;
+    const posters = ['poster_777', 'poster_karte', 'poster_klee'];
+    const n = Math.max(0, Math.min(3, Math.floor((r1 - r0) / 70)));
+    for (let k = 0; k < n; k++) this.wall.push({ id: posters[k], x: r0 + 18 + (r1 - r0 - 36) * (n === 1 ? 0.5 : k / (n - 1)), y: py - (k % 2) * 16 });
+    if (piano && !this.items.some(p => p.id === 'piano' && p.x > g.boardRight)) this.wall.push({ id: 'poster_wuerfel', x: piano.x, y: F - 110 });
+    for (const w of this.wall) {
+      // Wandteile nur, wenn sie ganz vor der Rückwand hängen
+      const half = (w.id === 'neon' ? 22 : w.id === 'shelf' ? 18 : 9) * S, hgt = (w.id === 'neon' ? 14 : w.id === 'shelf' ? 18 : 22) * S;
+      const [l, r] = wallAt(w.y - b.top - hgt);
+      const [l2, r2] = wallAt(w.y - b.top);
+      if (w.x - ox - half < Math.max(l, l2) + 2 || w.x - ox + half > Math.min(r, r2) - 2) { w.id = ''; continue; }
+      if (w.id === 'neon') { x.fillStyle = '#2a2030'; for (const dx of [-32, 30]) x.fillRect(w.x - ox + dx, w.y - oy - hgt - 14, 2, 14); }
+      put(w.id, w.x - ox, w.y - oy);
+    }
+    this.wall = this.wall.filter(w => w.id);
+    // Möbel (Los-Bude ohne Theke: die malt `render` über den Verkäufer)
+    for (const p of this.items) put(p.id, p.x - ox, fy);
+
+    // Lichterketten: je Seite zwei Bögen zwischen Decke und Brett-Ecke
+    const ceil = b.top + 14, bl = g.boardLeft, br = g.boardRight;
+    const lx0 = iL + ox + 30, rx1 = iR + ox - 30;
+    if (bl - lx0 > 60) { this.garlands.push([lx0, ceil + 8, bl - 14, ceil + 4, 26]); this.garlands.push([lx0 + 20, ceil + 40, bl - 20, ceil + 34, 18]); }
+    if (rx1 - br > 60) { this.garlands.push([br + 14, ceil + 4, rx1, ceil + 8, 26]); this.garlands.push([br + 20, ceil + 34, rx1 - 20, ceil + 40, 18]); }
+    for (const [x0, y0, x1, y1, sag] of this.garlands) {
+      x.fillStyle = 'rgba(30,20,40,0.9)';
+      for (let t = 0; t <= 1; t += 1 / Math.max(8, (x1 - x0) / 2)) {
+        const wx = x0 + (x1 - x0) * t, wy = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag;
+        x.fillRect(Math.round(wx - ox), Math.round(wy - oy), 1, 1);
+      }
+    }
+  }
+
+  /** Was je Bild dazukommt: Krümel, Theke, Lose, Lichter, Dampf, Noten. Nach der Halle, vor dem Brett. */
+  render(ctx: CanvasRenderingContext2D) {
+    if (!this.on || !this.items.length) return;
+    const g = this.g, t = g.time, fy = this.fy, s = g.s;
+    const lights = g.ambience.lights;
+    const ticketsOn = isUnlocked(s, 'rubbel');
+    const guests = stubeGuests([ticketsOn, isUnlocked(s, 'doppelt'), (s.upgrades.slotbau || 0) > 0, (s.kern?.count || 0) > 0, isUnlocked(s, 'gluecksrad')]);
+
+    // Lichterketten: ruhige Birnen, nur ganz langsames Atmen (kein Blinken)
+    for (const [k, [x0, y0, x1, y1, sag]] of this.garlands.entries()) {
+      if (!g.inView((x0 + x1) / 2, y0 + sag, (x1 - x0) / 2 + 20)) continue;
+      const n = Math.max(3, Math.floor((x1 - x0) / 10));
+      for (let i = 1; i < n; i++) {
+        const u = i / n, wx = Math.round(x0 + (x1 - x0) * u), wy = Math.round(y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag) + 1;
+        const col = BULBS[(i + k * 2) % BULBS.length];
+        const a = 0.85 + 0.15 * Math.sin(t * 0.6 + i * 0.9 + k);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = col; ctx.fillRect(wx - 1, wy, 2, 2);
+        ctx.fillStyle = '#fff6e0'; ctx.fillRect(wx - 1, wy, 1, 1);
+        ctx.globalAlpha = 1;
+        glowPx(ctx, wx, wy + 1, 7, i % 3 === 0 ? 'pink' : 'warm', 0.35 * a);
+        if (i % 3 === 0) lights.push([wx, wy, 34]);
+      }
+    }
+    // Leuchtschild: sanft
+    for (const w of this.wall) if (w.id === 'neon') {
+      for (let k = 0; k < 4; k++) glowPx(ctx, w.x - 30 + k * 20, w.y - 14, 18, (['pink', 'moss', 'warm', 'cool'] as const)[k], 0.5 + 0.1 * Math.sin(t * 0.5 + k));
+      lights.push([w.x, w.y - 14, 90]);
+    }
+    // Stehlampe
+    const lamp = this.at('floorlamp');
+    if (lamp) { glowPx(ctx, lamp.x, fy - 66, 34, 'warm', 0.75); lights.push([lamp.x, fy - 60, 120]); }
+
+    // Los-Bude: Glücks-Krümel hinter der Theke, Lose auf der Theke
+    const kiosk = this.at('kiosk');
+    if (kiosk) {
+      if (ticketsOn) {
+        const sh = sheets.krumel_glueck ? 'krumel_glueck' : 'krumel';
+        const wave = (t % 14) < 1.6;
+        drawSprite(ctx, sh, wave && hasAnim(sh, 'wave') ? 'wave' : 'idle', t * 0.7, kiosk.x + 8, fy - 44, { scale: S });
+      }
+      drawSprite(ctx, 'stube', 'kiosk_front', 0, kiosk.x, fy - FH * S / 2, { frame: 0, scale: S });
+      const n = s.gamble.tickets || 0;
+      if (ticketsOn) {
+        for (let i = 0; i < Math.min(n, 6); i++) {
+          const tx = kiosk.x - 28 + i * 5, ty = fy - 30 - (i % 2) * 2;
+          ctx.fillStyle = i % 3 === 0 ? '#ffd36a' : '#f2e6d0'; ctx.fillRect(tx, ty, 5, 4);
+          ctx.fillStyle = '#ff4fb4'; ctx.fillRect(tx + 2, ty + 1, 1, 2);
+        }
+        if (n > 0) {
+          ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#7dffd0';
+          outlined(ctx, n === 1 ? '1 Los' : `${n} Lose`, kiosk.x, fy - 86 + Math.round(Math.sin(t * 1.5)));
+          ctx.textAlign = 'left';
+        }
+      }
+      glowPx(ctx, kiosk.x, fy - 50, 40, 'warm', 0.45);
+      lights.push([kiosk.x, fy - 46, 110]);
+    }
+
+    // Klavier mit Musikant und Noten
+    const piano = this.at('piano');
+    if (piano) {
+      const pw = STUBE_W.piano * S;
+      const sh = sheets.krumel_trommler ? 'krumel_trommler' : 'krumel';
+      const side = piano.x > g.boardRight ? 1 : -1;
+      drawSprite(ctx, sh, hasAnim(sh, 'hum') ? 'hum' : 'idle', t, piano.x + side * (pw / 2 + 14), fy - 16, { flip: side > 0, scale: S });
+      for (let k = 0; k < 3; k++) {
+        const p = (t * 0.3 + k / 3) % 1, nx = piano.x + Math.sin(p * 6 + k) * 10 + (k - 1) * 12, ny = fy - 64 - p * 60;
+        ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
+        ctx.fillStyle = k === 1 ? '#7df0e0' : '#ffd36a';
+        const qx = Math.round(nx), qy = Math.round(ny);
+        ctx.fillRect(qx, qy, 3, 3); ctx.fillRect(qx + 2, qy - 6, 1, 6); ctx.fillRect(qx + 3, qy - 6, 2, 1);
+        ctx.globalAlpha = 1;
+      }
+      const cx = piano.x - pw / 2 + 8;
+      ctx.fillStyle = '#f2e6d0'; ctx.fillRect(cx, fy - 68, 3, 8);
+      ctx.fillStyle = '#ffd36a'; ctx.fillRect(cx, fy - 72 + Math.round(Math.sin(t * 2) * 0.5), 3, 3);
+      glowPx(ctx, cx + 1, fy - 70, 16, 'warm', 0.6);
+      lights.push([cx, fy - 70, 60]);
+    }
+
+    // Gäste auf Sofa und Sessel; Katze, wenn der Sessel frei ist
+    const sofa = this.at('sofa'), arm = this.at('armchair'), table = this.at('table');
+    const seats: [number, number, boolean][] = [];
+    if (sofa) { seats.push([sofa.x - 18, fy - 30, false]); seats.push([sofa.x + 18, fy - 30, true]); }
+    if (arm) seats.push([arm.x, fy - 32, true]);
+    if (sofa) seats.push([sofa.x, fy - 30, false]);
+    for (let i = 0; i < Math.min(guests, seats.length); i++) {
+      const [sx, sy, flip] = seats[i], sh = sheets[GUEST_SHEETS[i]] ? GUEST_SHEETS[i] : 'krumel';
+      const ph = (t * 0.05 + hash(i, 7)) % 1;
+      const an = ph < 0.55 ? 'sit' : ph < 0.7 ? 'snack' : ph < 0.85 ? 'hum' : 'sleep';
+      drawSprite(ctx, sh, hasAnim(sh, an) ? an : 'sit', t + i, sx, sy, { flip, scale: S });
+    }
+    if (arm && guests < 3 && hasAnim('cozy', 'cat_sleep')) drawSprite(ctx, 'cozy', 'cat_sleep', t, arm.x, fy - 30, { scale: S });
+    if (table && hasAnim('cozy', 'mug_steam')) drawSprite(ctx, 'cozy', 'mug_steam', t, table.x + 10, fy - 36, { scale: S });
+    // Licht der Sitzecke
+    if (sofa) lights.push([sofa.x, fy - 28, 90]);
+  }
+
+  /** Klick in der Stube: Los-Bude öffnet die Rubbellose, Klavier die Musik-Box. */
+  click(x: number, y: number): boolean {
+    const hit = this.hit(x, y);
+    if (hit === 'kiosk') { this.g.onScratch?.(); return true; }
+    if (hit === 'piano') { this.g.onJukebox?.(); return true; }
+    return false;
+  }
+
+  hit(x: number, y: number): 'kiosk' | 'piano' | null {
+    if (!this.on) return null;
+    for (const p of this.items) {
+      if (p.id !== 'kiosk' && p.id !== 'piano') continue;
+      if (p.id === 'kiosk' && !isUnlocked(this.g.s, 'rubbel')) continue;
+      const w = STUBE_W[p.id] * S;
+      if (Math.abs(x - p.x) <= w / 2 + 2 && y <= this.fy + 2 && y >= this.fy - 84) return p.id;
+    }
+    return null;
+  }
+}

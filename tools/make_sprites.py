@@ -1786,6 +1786,7 @@ def main():
     import sprites_round15  # Runde 11: Tiefen-Krümel (Kristall, Glut, Lanze, Stern, Schatten), läuft direkt nach Runde 2
     import sprites_leben  # Runde 15: Pilz-, Imker-, Spiegel-Krümel, läuft direkt nach Runde 11 (add_workers3)
     import sprites_flausch  # Flausch-Krümel (flauschiger Schnee-Krümel), läuft direkt nach sprites_leben
+    import sprites_spielstube  # Runde 25: Spielstube in der Brett-Halle
     import sprites_round13  # Runde 10: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere je Biom, Burg/Sternwarte/Zeppelin
     import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
     import sprites_dorf2  # Runde 11 Polish: Dorfbäume, Friedhof, Tiergarten, Anlaufstellen
@@ -1901,6 +1902,7 @@ def main():
     sprites_werkzeug.add_werkzeug(sheets)  # Runde 16: Werkzeug-Stufen der Kruemel
     sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
     sprites_tiere_gross.add_tiere_gross(sheets)  # Runde 25: Tiergarten-Tiere neu gemalt
+    sprites_spielstube.add_spielstube(sheets)  # Runde 25: Spielstube (Los-Bude, Sofa, Klavier …)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
