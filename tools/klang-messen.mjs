@@ -59,6 +59,8 @@ try {
       'Uhrwerkhalle': [{ drip: 0.45, hum: 0.9 }, { tick: 1 }],
       'Die Leere': [{ drip: 0.45, hum: 1 }, { chime: 0.5, hollow: 0.8 }],
       'Magmakammer': [{ hum: 1, lava: 1 }, {}],
+      'Spielstube': [{ fire: 0.9, drip: 0.15, hum: 0.35 }, { murmur: 1 }],
+      'Tiergarten-Gebiet': [{ wind: 0.35, crickets: 1 }, { water: 0.7, owl: 0.8, frogs: 0.8 }],
     };
     const scenes = [];
     for (const [name, [old, add]] of Object.entries(NUR === 'musik' ? {} : SCENES)) {
