@@ -29,3 +29,37 @@ export function hoverFrame(ctx: CanvasRenderingContext2D, x0: number, y0: number
   ctx.globalAlpha = a; ctx.fillStyle = '#ffd166'; corners(0, 0);
   ctx.globalAlpha = 1;
 }
+
+/** Runde 29: Auswahlrahmen um ein angeklicktes Gebäude: durchgehende dünne Linie mit Kerben-Ecken (Pixel, keine runden Ecken),
+ *  warmer Bodenschein darunter und ein kleiner Pfeil oben. Atmet langsam, blinkt nicht. */
+export function selectFrame(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, t: number) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const a = 0.78 + 0.12 * Math.sin(t * 1.6);
+  // weicher Schein am Boden (Ellipse aus Streifen, damit es pixelig bleibt)
+  const cx = (x0 + x1) / 2, hw = (x1 - x0) / 2 + 4;
+  for (let k = 0; k < 4; k++) {
+    ctx.globalAlpha = 0.09 * a * (4 - k) / 4;
+    ctx.fillStyle = '#ffc46b';
+    const w = Math.round(hw * (1 - k * 0.18));
+    ctx.fillRect(Math.round(cx - w), y1 - 1 + k, w * 2, 1);
+  }
+  const edges = (dx: number, dy: number) => {
+    // Kanten mit 1 Pixel Kerbe an jeder Ecke
+    ctx.fillRect(x0 + 2 + dx, y0 + dy, x1 - x0 - 3, 1);
+    ctx.fillRect(x0 + 2 + dx, y1 + dy, x1 - x0 - 3, 1);
+    ctx.fillRect(x0 + dx, y0 + 2 + dy, 1, y1 - y0 - 3);
+    ctx.fillRect(x1 + dx, y0 + 2 + dy, 1, y1 - y0 - 3);
+    ctx.fillRect(x0 + 1 + dx, y0 + 1 + dy, 1, 1); ctx.fillRect(x1 - 1 + dx, y0 + 1 + dy, 1, 1);
+    ctx.fillRect(x0 + 1 + dx, y1 - 1 + dy, 1, 1); ctx.fillRect(x1 - 1 + dx, y1 - 1 + dy, 1, 1);
+  };
+  ctx.globalAlpha = 0.7 * a; ctx.fillStyle = '#1a0f2c'; edges(1, 1);
+  ctx.globalAlpha = 0.9 * a; ctx.fillStyle = '#ffd166'; edges(0, 0);
+  // hellere Eck-Winkel
+  ctx.globalAlpha = a; ctx.fillStyle = '#ffe9b0';
+  const L = Math.max(3, Math.min(6, Math.round((x1 - x0) / 6)));
+  ctx.fillRect(x0 + 2, y0, L, 1); ctx.fillRect(x0, y0 + 2, 1, L);
+  ctx.fillRect(x1 - 1 - L, y0, L, 1); ctx.fillRect(x1, y0 + 2, 1, L);
+  ctx.fillRect(x0 + 2, y1, L, 1); ctx.fillRect(x0, y1 - 1 - L, 1, L);
+  ctx.fillRect(x1 - 1 - L, y1, L, 1); ctx.fillRect(x1, y1 - 1 - L, 1, L);
+  ctx.globalAlpha = 1;
+}

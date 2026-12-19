@@ -2,6 +2,7 @@
 // Tageszeit, Lichtstrahlen in den Schacht mit Staub darin, Umgebungs-Geräusche, Übergang Dorf -> Untergrund
 // (Grasüberhang, Wurzeln, Steinchen), Tiefen-Schilder und kleine Rastplätze der Krümel im Stollen.
 // Reine Optik und Ton: ändert nichts am Spiel.
+import { FUNCTION_BUILDINGS } from '../data/places';
 import { StripCache } from './stripcache';
 import type { Game } from './game';
 import { BLOCK, GROUND_Y } from './field';
@@ -519,6 +520,8 @@ export class Ambience {
         }
       }
       else if (p.kind === 'smithy') glow(d, p.x + 8, GROUND_Y - 9, 30 + fl * 3, '255,120,60', 0.25);
+      // Runde 29: Gebäude mit Funktion werfen abends warmes Licht vor die Tür
+      if (night > 0.25 && FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten' && p.kind !== 'campfire') this.groundPool(d, p.x, Math.max(18, p.w * 0.55), WINDOW, 0.16 * night);
     }
     for (const h of g.houses) if (h.used > 0 && vis(h.x, GROUND_Y, 40)) glow(d, h.x - 6, GROUND_Y - 14, 20, WINDOW, (0.12 + 0.28 * night) * (0.9 + 0.1 * Math.sin(t * 2 + h.x)));
     for (const [x, y, r] of g.village.lights()) if (vis(x, GROUND_Y + y, r)) glow(d, x, GROUND_Y + y, r * 0.9, WARM, 0.08 + 0.14 * night);
