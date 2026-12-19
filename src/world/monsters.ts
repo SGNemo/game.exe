@@ -397,7 +397,7 @@ export class Monsters {
     const first = !log.deaths;
     log.deaths++;
     g.float(x0, y0 - 12, 'Autsch!', '#ffb0b0', 8);
-    g.flash(x0, y0, '#ffffff', 10);
+    g.flash(x0, y0, '#ffd0d0', 8);
     if (m) m.cd = 3;
     const [gx, gy] = this.gravePos(k);
     k.x = gx; k.y = gy; k.vx = 0; k.vy = 0;
