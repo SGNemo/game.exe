@@ -15,6 +15,7 @@ import { capOf, nextCapDepth, UPGRADE_BY_ID } from './upgrades';
 import { isUnlocked } from './unlocks';
 import { UNLOCK_NEED } from './preview';
 import { EXP_START_WOOD } from './build';
+import { matsFrac, missingMatsText } from './buildmats';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -224,11 +225,19 @@ export interface GoalDef {
   reward: { packs?: number; shards?: number; oreSec?: number };
   /** Warum das Ziel noch nicht machbar ist (null = machbar). Solange gesperrt, kommt erst ein späteres Ziel dran. */
   lock?: (s: GameState) => string | null;
+  /** Was noch fehlt, obwohl das Ziel machbar ist (z. B. Baumaterial); steht statt der Belohnung im HUD. */
+  need?: (s: GameState) => string | null;
 }
 const lvl = (s: GameState, id: string) => s.upgrades[id] || 0;
 const frac = (v: number, goal: number) => Math.min(1, v / goal);
 /** Ziel braucht ein Upgrade aus dem Laden: gesperrt, solange es dort noch nicht steht. */
 const needUp = (id: string) => (s: GameState) => upgradeLockReasonId(s, id);
+/** Gebäude-Ziel: zeigt, welches Baumaterial noch fehlt und woher es kommt. */
+const needMats = (id: string) => (s: GameState) => {
+  if (lvl(s, id)) return null;
+  const miss = missingMatsText(s, id);
+  return miss ? `Fehlt: ${miss}` : null;
+};
 /** Ziel braucht eine Freischaltung (z. B. Packs). */
 const needUnlock = (id: string, name: string) => (s: GameState) =>
   isUnlocked(s, id) || s.kern?.count > 0 ? null : `${name} kommt ${UNLOCK_NEED[id]?.(s).text ?? 'bald'}`;
@@ -268,7 +277,7 @@ export const GOALS: GoalDef[] = [
   depthGoal(MID_DEPTH, 2),
   { text: 'Öffne 10 Packs', prog: s => frac(s.packsOpened, 10), reward: { shards: 25 }, lock: needUnlock('packs', 'Booster-Packs') },
   depthGoal(60),
-  { text: 'Baue die Schmiede', prog: s => frac(lvl(s, 'smithy'), 1), reward: { oreSec: 120 }, lock: needUp('smithy') },
+  { text: 'Baue die Schmiede', prog: s => lvl(s, 'smithy') ? 1 : 0.95 * matsFrac(s, 'smithy'), reward: { oreSec: 120 }, lock: needUp('smithy'), need: needMats('smithy') },
   { text: 'Finde ein Fundstück', prog: s => frac(Object.values(s.relics).reduce((a, b) => a + b, 0), 1), reward: { packs: 1 }, lock: needUnlock('schaetze', 'Schätze') },
   depthGoal(80, 2),
   { text: 'Kaufe 3 Spitzhacken', prog: s => frac(lvl(s, 'pick'), 3), reward: { oreSec: 300 }, lock: needUp('pick') },
