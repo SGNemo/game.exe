@@ -245,14 +245,35 @@ const rnd = Math.random;
  * Runde 25 (Gesamtbild ruhiger): Treffer-Blitz hellt den Block auf, statt ihn flach weiß zu übermalen
  * (viele graben gleichzeitig → vorher lauter flache helle Kacheln). Textur bleibt sichtbar, Kante 1 px weicher.
  */
+const hitTiles = new Map<number, HTMLCanvasElement>();
+/** Leistung: Rand (0,16) und Mitte (0,16 + 0,14) einmal je Größe als Bild, je Treffer 1 Aufruf statt 2. */
+function hitTile(size: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  let c = hitTiles.get(size);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = c.height = size;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#fff0d8';
+    x.globalAlpha = 0.16; x.fillRect(0, 0, size, size);
+    x.globalAlpha = 0.30; x.clearRect(1, 1, size - 2, size - 2); x.fillRect(1, 1, size - 2, size - 2);
+    hitTiles.set(size, c);
+  }
+  return c;
+}
 function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number, size: number) {
   const op = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = '#fff0d8';
-  ctx.globalAlpha = fl * 0.16;
-  ctx.fillRect(L, T, size, size);
-  ctx.globalAlpha = fl * 0.14;
-  ctx.fillRect(L + 1, T + 1, size - 2, size - 2);
+  const tile = hitTile(size);
+  if (tile) {
+    ctx.globalAlpha = Math.min(1, fl);
+    ctx.drawImage(tile, L, T);
+  } else {
+    ctx.fillStyle = '#fff0d8';
+    ctx.globalAlpha = fl * 0.16;
+    ctx.fillRect(L, T, size, size);
+    ctx.globalAlpha = fl * 0.14;
+    ctx.fillRect(L + 1, T + 1, size - 2, size - 2);
+  }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = op;
 }
