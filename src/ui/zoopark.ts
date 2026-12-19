@@ -4,7 +4,7 @@
 // Klick auf ein Tier = streicheln bzw. Wunsch erfüllen (dieselbe Logik wie im Dorf, `game.zoo`).
 // Nur Optik: Bewegung und Plätze hier rechnen mit Math.random, nichts davon wird gespeichert.
 import { drawSprite, hasAnim } from '../assets';
-import { ANIMAL_BY_ID, ANIMALS, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
+import { ANIMAL_BY_ID, ANIMALS, growProgress, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
 import { WISH_NAME } from '../data/zoo';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -26,7 +26,11 @@ interface Walker {
   id: string; pet: Pet | null; baby: boolean; shiny: boolean;
   x: number; y: number; tx: number; ty: number; wait: number; dir: number; speed: number; phase: number;
   hearts: number;
+  /** Runde 28: frisst gerade an der Futterstelle (s), Schlafplatz-Nummer (-1 = keiner), Ziel */
+  eat: number; bed: number; goal: '' | 'eat' | 'bed';
 }
+/** Runde 28: Tierpfleger auf der Wiese (nur Optik). */
+interface Keeper { x: number; y: number; tx: number; ty: number; dir: number; step: number; wait: number; carry: boolean; target: Walker | null; walking: boolean }
 interface Fx { x: number; y: number; vx: number; vy: number; life: number; max: number; kind: 'heart' | 'text' | 'spark'; text?: string; color?: string }
 
 let open: ZooPark | null = null;
@@ -79,6 +83,7 @@ class ZooPark {
   private onResize = () => this.fit();
   private bugs: { x: number; y: number; a: number; c: string }[] = [];
   private clouds: { x: number; y: number; w: number; v: number }[] = [];
+  private keeper: Keeper | null = null;
 
   constructor(private g: Game) {
     const gx = g.zoo.gardenX();
@@ -110,6 +115,8 @@ class ZooPark {
     window.addEventListener('resize', this.onResize);
     this.fit();
     this.populate();
+    g.zoo.onGrow = id => this.grow(id);
+    { const b = this.barn; this.keeper = { x: b.x + b.w + 14, y: b.y + 14, tx: b.x + b.w + 14, ty: b.y + 14, dir: 1, step: 0, wait: 1, carry: false, target: null, walking: false }; }
     for (let i = 0; i < 3; i++) this.clouds.push({ x: Math.random() * this.bw, y: 12 + Math.random() * this.bh * 0.18, w: 30 + Math.random() * 40, v: 2 + Math.random() * 3 });
     setTimeout(() => {
       if (this.closing) return;
@@ -130,6 +137,7 @@ class ZooPark {
     if (this.closing) return;
     this.closing = true;
     this.g.parkOpen = false;
+    this.g.zoo.onGrow = undefined;
     this.root.classList.remove('on');
     window.removeEventListener('keydown', this.onKey, true);
     window.removeEventListener('resize', this.onResize);
@@ -182,7 +190,7 @@ class ZooPark {
     const z = this.g.s.zoo;
     const add = (id: string, pet: Pet | null, baby: boolean, shiny: boolean) => {
       const [x, y] = this.spot();
-      this.walkers.push({ id, pet, baby, shiny, x, y, tx: x, ty: y, wait: Math.random() * 3, dir: Math.random() < 0.5 ? -1 : 1, speed: 0, phase: Math.random() * 10, hearts: 0 });
+      this.walkers.push({ id, pet, baby, shiny, x, y, tx: x, ty: y, wait: Math.random() * 3, dir: Math.random() < 0.5 ? -1 : 1, speed: 0, phase: Math.random() * 10, hearts: 0, eat: 0, bed: -1, goal: '' });
     };
     for (const p of this.g.zoo.pets) add(p.id, p, p.baby, p.shiny);
     // mehr Tiere aus der Sammlung, damit das große Gebiet belebt ist
@@ -203,14 +211,26 @@ class ZooPark {
       const p = this.realPet(w);
       const busy = (p && w.pet && (p.love > 0 || p.eat > 0)) || w.hearts > 0;
       w.hearts = Math.max(0, w.hearts - dt);
-      if (sleepFor(w) || busy) { w.speed = 0; continue; }
+      const sleeping = sleepFor(w);
+      if (sleeping && w.bed < 0 && !(FLY[w.id] ?? 0)) {
+        // Runde 28: zum Schlafplatz kuscheln (Babys zu Mama)
+        const used = new Set(this.walkers.map(o => o.bed));
+        const bi = w.baby ? -1 : this.beds.findIndex((_, i) => !used.has(i));
+        if (bi >= 0) { w.bed = bi; w.goal = 'bed'; [w.tx, w.ty] = this.beds[bi]; w.wait = 0; }
+      }
+      if (!sleeping && w.bed >= 0) { w.bed = -1; w.goal = ''; }
+      if ((sleeping && w.goal !== 'bed') || busy) { w.speed = 0; continue; }
+      if (w.eat > 0) { w.eat -= dt; w.speed = 0; continue; }
       if (w.wait > 0) { w.wait -= dt; w.speed = 0; continue; }
       const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+      if (d < 1.5 && w.goal === 'bed') { w.goal = ''; w.speed = 0; continue; }
+      if (d < 1.5 && w.goal === 'eat') { w.goal = ''; w.eat = 3 + Math.random() * 3; w.dir = this.feedSpot[0] > w.x ? 1 : -1; continue; }
       if (d < 1.5) {
         w.wait = 1 + Math.random() * 4;
         let nx: number, ny: number;
         const mom = w.baby ? this.walkers.find(o => o.id === w.id && !o.baby) : null;
         if (mom) { nx = mom.x - mom.dir * 14 + (Math.random() - 0.5) * 8; ny = mom.y + 3 + Math.random() * 4; if (!this.walkable(nx, ny)) [nx, ny] = this.spot(); w.wait = 0.3 + Math.random(); }
+        else if (Math.random() < 0.12 && !(FLY[w.id] ?? 0)) { const [fx, fy] = this.feedSpot; nx = fx + (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 8); ny = fy + 2 + Math.random() * 4; if (!this.walkable(nx, ny)) [nx, ny] = this.spot(); else w.goal = 'eat'; }
         else if (Math.random() < 0.2) { const pd = this.pond; nx = pd.x - pd.rx - 12 + Math.random() * 6; ny = pd.y + (Math.random() - 0.5) * pd.ry; if (!this.walkable(nx, ny)) [nx, ny] = this.spot(); }
         else {
           // eher kurze Wege in der Nähe (sieht ruhiger aus als quer über die Wiese)
@@ -228,6 +248,7 @@ class ZooPark {
       w.x = nx; w.y = ny; w.speed = sp;
       if (Math.abs(dx) > 0.5) w.dir = dx > 0 ? 1 : -1;
     }
+    this.updateKeeper(dt);
     for (const f of this.fx) {
       f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt;
       if (f.kind === 'heart') f.vy += 6 * dt;
@@ -249,6 +270,67 @@ class ZooPark {
       const buff = this.g.zoo.buff > 0 ? ` · ♥ Streichel-Glück ${Math.ceil(this.g.zoo.buff)} s` : '';
       this.stats.textContent = `${species} Arten · ${tiere} Tiere · ${babies} Babys · Futter ${fmt(z.food)}${buff}`;
     }
+  }
+
+  /** Futterstelle: Krippe vor dem Stall. */
+  private get feedSpot(): [number, number] { const b = this.barn; return [b.x + b.w / 2 - 4, b.y + 18]; }
+
+  /** Runde 28: Schlafplätze (Strohnester mit Decke) an Stall, Höhle und Bäumen. */
+  private get beds(): [number, number][] {
+    const b = this.barn, d = this.den, bw = this.bw, bh = this.bh, hor = this.hor;
+    const all: [number, number][] = [[b.x - 2, b.y + 22], [b.x + 12, b.y + 34], [d.x + 30, d.y + 8], [d.x - 30, d.y + 10],
+      [Math.round(bw * 0.9), hor + 32], [Math.round(bw * 0.33) + 14, hor + 24], [Math.round(bw * 0.07), bh - 26], [Math.round(bw * 0.62), bh - 22]];
+    return all.filter(([x, y]) => this.walkable(x, y));
+  }
+
+  /** Runde 28: Tierpfleger-Runde: Heu holen, Krippe füllen, ein Tier streicheln, nach den Laternen schauen. */
+  private updateKeeper(dt: number) {
+    const k = this.keeper;
+    if (!k) return;
+    if (k.wait > 0) { k.wait -= dt; k.walking = false; if (k.target && k.wait > 0 && Math.random() < dt * 2) this.fx.push({ kind: 'heart', x: k.target.x + (Math.random() - 0.5) * 8, y: k.target.y - 16, vx: 0, vy: -10, life: 1, max: 1, color: '#ff9ad0' }); return; }
+    const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy);
+    if (d > 1.5) {
+      const st = Math.min(d, 15 * dt);
+      k.x += dx / d * st; k.y += dy / d * st; k.walking = true;
+      if (Math.abs(dx) > 0.5) k.dir = dx > 0 ? 1 : -1;
+      return;
+    }
+    // angekommen: Schritt ausführen, nächstes Ziel wählen
+    const b = this.barn, [fx, fy] = this.feedSpot;
+    if (k.step === 0) { k.carry = true; k.wait = 1.2; k.step = 1; [k.tx, k.ty] = [fx + 16, fy + 4]; }
+    else if (k.step === 1) {
+      k.carry = false; k.wait = 1.8; k.step = 2; k.dir = -1;
+      for (let i = 0; i < 5; i++) this.fx.push({ kind: 'spark', x: fx + (Math.random() - 0.5) * 16, y: fy - 6, vx: (Math.random() - 0.5) * 6, vy: -6, life: 0.8, max: 0.8, color: '#f0d070' });
+      const pick = this.walkers.filter(w => !(FLY[w.id] ?? 0) && w.bed < 0 && w.eat <= 0);
+      k.target = pick.length ? pick[Math.floor(Math.random() * pick.length)] : null;
+      if (k.target) [k.tx, k.ty] = [k.target.x - 12, k.target.y + 1];
+      else k.step = 3;
+    } else if (k.step === 2) {
+      if (k.target) { k.target.hearts = Math.max(k.target.hearts, 1.6); k.dir = k.target.x > k.x ? 1 : -1; }
+      k.wait = 1.8; k.step = 3;
+      const ls = this.lamps, l = ls[Math.floor(Math.random() * ls.length)];
+      [k.tx, k.ty] = this.walkable(l[0] - 8, l[1] + 2) ? [l[0] - 8, l[1] + 2] : this.spot();
+    } else {
+      k.target = null; k.wait = 2 + Math.random() * 2; k.step = 0;
+      [k.tx, k.ty] = [b.x + b.w + 14, b.y + 14];
+    }
+  }
+
+  /** Runde 28: ein Baby ist groß geworden: hier im Gebiet sichtbar feiern. */
+  private grow(id: string) {
+    const w = this.walkers.find(o => o.id === id && o.baby);
+    if (!w) return;
+    w.baby = false; w.hearts = 2.5;
+    for (let k = 0; k < 10; k++) this.fx.push({ kind: 'heart', x: w.x + (Math.random() - 0.5) * 18, y: w.y - 14, vx: (Math.random() - 0.5) * 12, vy: -16 - Math.random() * 14, life: 1.6, max: 1.6, color: k < 3 ? '#ff4a8a' : '#ffb8d8' });
+    for (let k = 0; k < 12; k++) this.fx.push({ kind: 'spark', x: w.x + (Math.random() - 0.5) * 24, y: w.y - 10 - Math.random() * 14, vx: (Math.random() - 0.5) * 8, vy: -8, life: 1, max: 1, color: '#ffe8a0' });
+    this.text(w.x, w.y - 34, 'Groß geworden!', '#ffd8a8');
+  }
+
+  /** Größe eines Babys im Gebiet: das älteste wächst sichtbar mit. */
+  private babyScale(w: Walker): number {
+    if (!w.baby) return 1;
+    const first = this.walkers.find(o => o.id === w.id && o.baby) === w;
+    return first ? 1 + 0.34 * growProgress(this.g.s.zoo, w.id) : 1;
   }
 
   /** Runde 26 (Wunsch der Person: gemütlich, Nacht-Look): immer Abend bis Nacht, nie heller Tag. */
@@ -363,7 +445,13 @@ class ZooPark {
     // Tiere nach Tiefe sortiert
     const list = [...this.walkers].sort((a, b) => a.y - b.y);
     this.groundLight(c, night);
-    for (const w of list) this.drawWalker(c, w, t, night);
+    const k = this.keeper;
+    let keeperDrawn = !k;
+    for (const w of list) {
+      if (!keeperDrawn && k && k.y < w.y) { this.drawKeeper(c, t); keeperDrawn = true; }
+      this.drawWalker(c, w, t, night);
+    }
+    if (!keeperDrawn) this.drawKeeper(c, t);
     this.drawBugs(c, t, night);
     // Nacht: Tiere leicht abdunkeln (bleiben gut erkennbar), dann Lichter
     c.globalCompositeOperation = 'multiply';
@@ -506,6 +594,16 @@ class ZooPark {
     this.hay(c, b.x + b.w + 8, b.y + 4);
     this.hay(c, b.x + b.w + 20, b.y + 7);
     this.trough(c, b.x + b.w / 2 - 4, b.y + 18);
+    // Runde 28: Futterstelle mit Näpfen und Futtersack, Schlafplätze
+    { const [fx, fy] = this.feedSpot;
+      for (const [dx, col] of [[-20, '#e07a5a'], [18, '#7ab8e0'], [26, '#e0b0e0']] as [number, string][]) {
+        c.fillStyle = '#3a2a2a'; this.ellipse(c, fx + dx, fy + 1, 4, 1.6);
+        c.fillStyle = col; this.ellipse(c, fx + dx, fy, 4, 1.4);
+        c.fillStyle = '#d8b070'; c.fillRect(fx + dx - 2, fy - 1, 4, 1);
+      }
+      c.fillStyle = '#9a7a50'; c.fillRect(fx - 32, fy - 9, 7, 9); c.fillStyle = '#b89a6a'; c.fillRect(fx - 32, fy - 9, 7, 1); c.fillRect(fx - 31, fy - 11, 5, 2);
+      c.fillStyle = '#e8c050'; c.fillRect(fx - 30, fy - 12, 3, 1); }
+    for (const [x, y] of this.beds) this.paintBed(c, x, y, r);
     // Deko-Upgrades
     const st = this.g.st.zoo;
     if (st.cave > 0) this.paintDen(c, st.cave);
@@ -569,6 +667,18 @@ class ZooPark {
     for (const [bx, by, br] of blobs) { c.fillStyle = '#4e8a48'; this.disc(c, bx - 1, by - 1, br - 1.5); }
     for (const [bx, by, br] of blobs) { c.fillStyle = '#6aa858'; this.disc(c, bx - br * 0.35, by - br * 0.4, br * 0.45); }
     for (let i = 0; i < 6 * s; i++) { c.fillStyle = r() < 0.5 ? '#ff9ad0' : '#ffe36a'; const [bx, by, br] = blobs[Math.floor(r() * blobs.length)]; c.fillRect(Math.round(bx + (r() - 0.5) * br), Math.round(by + (r() - 0.5) * br), 2, 2); }
+  }
+
+  /** Runde 28: Strohnest mit Kissen und Decke. */
+  private paintBed(c: CanvasRenderingContext2D, x: number, y: number, r: () => number) {
+    c.fillStyle = '#6a4a20'; this.ellipse(c, x, y + 1, 12, 4);
+    c.fillStyle = '#b8902a'; this.ellipse(c, x, y, 11, 3.5);
+    c.fillStyle = '#d8b040'; this.ellipse(c, x - 1, y - 1, 8, 2);
+    for (let i = 0; i < 8; i++) { c.fillStyle = r() < 0.5 ? '#f0d070' : '#8a6420'; c.fillRect(Math.round(x - 11 + r() * 22), Math.round(y - 3 + r() * 5), 2, 1); }
+    const cols = [['#7a5aa8', '#a88ad8'], ['#a85a7a', '#e08ab0'], ['#4a7a9a', '#7ab0d0']][Math.floor(r() * 3)];
+    c.fillStyle = cols[0]; c.fillRect(x + 1, y - 2, 9, 4);
+    c.fillStyle = cols[1]; for (let i = 0; i < 9; i += 3) c.fillRect(x + 1 + i, y - 2, 1, 4); c.fillRect(x + 1, y, 9, 1);
+    c.fillStyle = '#f0e8f0'; c.fillRect(x - 9, y - 3, 5, 3); c.fillStyle = '#c8c0d8'; c.fillRect(x - 9, y - 1, 5, 1);
   }
 
   private hay(c: CanvasRenderingContext2D, x: number, y: number) {
@@ -663,18 +773,37 @@ class ZooPark {
     this.ellipse(c, w.x, w.y + 1, (a.shape === 'big' ? 10 : 7) * s * (fly ? 0.7 : 1), 2 * s);
     const glowC = NIGHT_GLOW[w.id];
     if (glowC && night > 0.3) { c.fillStyle = `rgba(${glowC},${0.18 * night})`; this.disc(c, w.x, fy - 10 * s, 16 * s); }
-    const anim = sleep ? '_sleep' : happy ? '_happy' : w.speed > 0 ? '_walk' : idleVariant(w.id, t + w.phase);
+    const anim = sleep ? '_sleep' : happy ? '_happy' : w.speed > 0 ? '_walk' : w.eat > 0 ? '_sniff' : idleVariant(w.id, t + w.phase);
     const sheet = 'tier_' + w.id;
     const babyAnim = w.id + '_baby' + anim;
     if (w.baby && hasAnim(sheet, babyAnim)) {
       // eigene Baby-Bilder: pixelgenau in Originalgröße (schon klein gemalt)
-      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - 18, { flip: w.dir < 0, tint: w.shiny ? '#ffc838' : undefined });
+      const bs = this.babyScale(w);
+      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - Math.round(18 * bs), { flip: w.dir < 0, scale: bs, tint: w.shiny ? '#ffc838' : undefined });
     } else if (hasAnim(sheet, w.id + anim)) {
       c.imageSmoothingEnabled = w.baby;
       drawSprite(c, sheet, w.id + anim, t + w.phase, Math.round(w.x), Math.round(fy) - 18 * s, { flip: w.dir < 0, scale: s, tint: w.shiny ? '#ffc838' : undefined });
       c.imageSmoothingEnabled = false;
     } else drawAnimal(c, a, w.x, fy, t + w.phase, w.dir, happy ? 1 : 0, 1.6 * s, { sleep, moving: w.speed > 0, shiny: w.shiny });
     if (w.shiny && Math.sin(t * 5 + w.phase * 3) > 0.9) this.fx.push({ kind: 'spark', x: w.x + (Math.random() - 0.5) * 16, y: fy - 6 - Math.random() * 12, vx: 0, vy: -4, life: 0.6, max: 0.6, color: '#fff2a0' });
+  }
+
+  /** Runde 28: Tierpfleger mit Laterne (bzw. Heu). */
+  private drawKeeper(c: CanvasRenderingContext2D, t: number) {
+    const k = this.keeper!;
+    const x = Math.round(k.x), y = Math.round(k.y);
+    c.fillStyle = 'rgba(20,40,20,0.3)'; this.ellipse(c, x, y + 1, 6, 1.5);
+    const anim = k.carry ? 'carry_b' : k.walking ? 'walk_b' : k.target && k.wait > 0 ? 'idle_b' : 'lantern_b';
+    const sheet = anim === 'carry_b' || anim === 'lantern_b' ? 'villager_job' : 'villager';
+    if (hasAnim(sheet, anim)) drawSprite(c, sheet, anim, t, x, y - 12, { flip: k.dir < 0, scale: 2 });
+    else { c.fillStyle = '#7a5a3a'; c.fillRect(x - 3, y - 18, 6, 18); }
+    if (k.carry) { c.fillStyle = '#c8a040'; c.fillRect(x - 5, y - 27, 10, 4); c.fillStyle = '#f0d070'; c.fillRect(x - 4, y - 28, 8, 1); }
+    else if (anim === 'walk_b' || anim === 'idle_b') {
+      // Laterne in der Hand
+      const lx = x + k.dir * 6, ly = y - 9 + (k.walking ? Math.round(Math.sin(t * 8)) : 0);
+      c.fillStyle = '#3a2a2a'; c.fillRect(lx - 2, ly - 4, 4, 1); c.fillRect(lx, ly - 6, 1, 2);
+      c.fillStyle = '#ffd890'; c.fillRect(lx - 1, ly - 3, 3, 3);
+    }
   }
 
   /** Über allem (auch über der Nacht): Wunsch-Bläschen, Schlaf-Zzz, Name beim Drüberfahren. */
@@ -760,6 +889,12 @@ class ZooPark {
       c.fillStyle = `rgba(255,190,110,${0.1 * night})`; this.disc(c, wx + 4, b.y - 17, 9);
       c.fillStyle = `rgba(255,214,140,${night})`; c.fillRect(wx + 1, b.y - 19, 6, 5);
       c.fillStyle = `rgba(120,60,40,${night})`; c.fillRect(wx + 4, b.y - 19, 1, 5); c.fillRect(wx + 1, b.y - 17, 6, 1);
+    }
+    // Laterne des Tierpflegers
+    if (this.keeper) {
+      const k = this.keeper, lx = k.x + (k.carry ? 0 : k.dir * 6), ly = k.y - 10;
+      c.fillStyle = `rgba(255,180,100,${0.08 * night})`; this.disc(c, lx, ly, 16);
+      c.fillStyle = `rgba(255,205,130,${0.12 * night})`; this.disc(c, lx, ly, 7);
     }
     // Leucht-Tiere
     for (const w of this.walkers) {

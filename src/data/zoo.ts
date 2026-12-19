@@ -131,12 +131,47 @@ export interface ZooState {
   /** Runde 15: erfüllte Wünsche (Pflege-Punkte) je Art und insgesamt */
   care: Record<string, number>;
   wishes: number;
+  /** Runde 28 (nur Optik): erwachsen gewordene Babys je Art und Wachs-Zeit (s) des ältesten Babys. Zählt nicht für Freundschaft. */
+  grown: Record<string, number>;
+  growT: Record<string, number>;
 }
-export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0, care: {}, wishes: 0 });
+export const newZoo = (): ZooState => ({ animals: {}, freed: 0, pets: 0, pending: [], food: 0, fed: {}, babies: {}, shiny: {}, helped: 0, care: {}, wishes: 0, grown: {}, growT: {} });
+
+/** Runde 28: so lange (Spielzeit, s) braucht ein Tierbaby, bis es erwachsen ist. */
+export const GROW_SEC = 40 * 60;
+
+/** Noch kleine Babys einer Art. */
+export function babiesLeft(z: ZooState, id: string): number {
+  return Math.max(0, (z.babies[id] || 0) - (z.grown?.[id] || 0));
+}
+
+/** Wie weit das älteste Baby einer Art gewachsen ist (0..1). */
+export function growProgress(z: ZooState, id: string): number {
+  return babiesLeft(z, id) > 0 ? Math.min(1, (z.growT?.[id] || 0) / GROW_SEC) : 0;
+}
+
+/** Lässt Babys wachsen; gibt die Arten zurück, bei denen eins erwachsen wurde. Ändert keine Spielwerte. */
+export function stepGrow(z: ZooState, dt: number): string[] {
+  const out: string[] = [];
+  z.grown ??= {}; z.growT ??= {};
+  for (const id of Object.keys(z.babies)) {
+    if (babiesLeft(z, id) <= 0) { delete z.growT[id]; continue; }
+    const t = (z.growT[id] || 0) + dt;
+    if (t >= GROW_SEC) { z.growT[id] = t - GROW_SEC; z.grown[id] = (z.grown[id] || 0) + 1; out.push(id); if (babiesLeft(z, id) <= 0) delete z.growT[id]; }
+    else z.growT[id] = t;
+  }
+  return out;
+}
 
 function readCounts(o: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (ANIMAL_BY_ID[k] && Number(v) > 0) out[k] = Math.floor(Number(v));
+  return out;
+}
+
+function readTimes(o: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (ANIMAL_BY_ID[k] && Number(v) > 0) out[k] = Math.min(GROW_SEC, Number(v));
   return out;
 }
 
@@ -156,6 +191,8 @@ export function readZoo(data: unknown): ZooState {
     helped: Number(z.helped) || 0,
     care: readCounts(z.care),
     wishes: Math.max(0, Math.floor(Number(z.wishes) || 0)),
+    grown: readCounts(z.grown),
+    growT: readTimes(z.growT),
   };
 }
 
