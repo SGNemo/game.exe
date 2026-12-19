@@ -5,7 +5,8 @@
 import { bust } from './version';
 
 export interface Anim { frames: number[]; fps: number }
-export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean }
+/** frameW/frameH = Größe im Spiel; res = Auflösung des Bildes (2 = doppelt so feine Pixel, z. B. Krümel seit Runde 28). */
+export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean; res?: number }
 
 type Painter = (p: Pix, frame: number) => void;
 interface Def { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; paint: Painter; frames: number }
@@ -284,7 +285,8 @@ export async function loadAssets(): Promise<string[]> {
     const frameW = Number(m?.frameW) || d.frameW;
     const frameH = Number(m?.frameH) || d.frameH;
     const w = (img as ImageBitmap).width;
-    sheets[name] = { file, frameW, frameH, animations: normAnims(m?.animations, d.animations), img, cols: Math.max(1, Math.floor(w / frameW)), custom: true };
+    const res = Number(m?.res) || 1;
+    sheets[name] = { file, frameW, frameH, animations: normAnims(m?.animations, d.animations), img, cols: Math.max(1, Math.floor(w / (frameW * res))), custom: true, res };
     loaded.push(file);
   }));
   return loaded;
@@ -302,8 +304,8 @@ export function ensureSheet(name: string): boolean {
   const file = String(m.file ?? name + '.png').replace(/^sprites\//, '');
   void fetchImage(bust(`./sprites/${file}`)).then(img => {
     if (!img) return;
-    const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16;
-    sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / frameW)), custom: true };
+    const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16, res = Number(m.res) || 1;
+    sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / (frameW * res))), custom: true, res };
   });
   return false;
 }
@@ -314,8 +316,8 @@ function tinted(name: string, sh: Sheet, tint: string): CanvasImageSource {
   let c = tintCache.get(key);
   if (!c) {
     c = document.createElement('canvas');
-    c.width = sh.cols * sh.frameW;
-    c.height = (sh.img as HTMLCanvasElement).height || sh.frameH;
+    c.width = (sh.img as HTMLCanvasElement).width || sh.cols * sh.frameW * (sh.res ?? 1);
+    c.height = (sh.img as HTMLCanvasElement).height || sh.frameH * (sh.res ?? 1);
     const x = c.getContext('2d')!;
     x.drawImage(sh.img, 0, 0);
     x.globalCompositeOperation = 'source-atop';
@@ -345,8 +347,8 @@ function recolored(name: string, sh: Sheet, key: string): CanvasImageSource {
   const src = sh.img as HTMLCanvasElement;
   if (!fn || typeof document === 'undefined') return sh.img;
   const cv = document.createElement('canvas');
-  cv.width = src.width || sh.cols * sh.frameW;
-  cv.height = src.height || sh.frameH;
+  cv.width = src.width || sh.cols * sh.frameW * (sh.res ?? 1);
+  cv.height = src.height || sh.frameH * (sh.res ?? 1);
   const x = cv.getContext('2d', { willReadFrequently: true })!;
   x.drawImage(sh.img, 0, 0);
   try {
@@ -401,8 +403,9 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
   const img = tint ? tinted(name, sh, tint) : o.pal ? recolored(name, sh, o.pal) : sh.img;
   const s = o.scale ?? 1;
   const w = sh.frameW * s, h = sh.frameH * s;
-  const sx = (fi % sh.cols) * sh.frameW;
-  const sy = Math.floor(fi / sh.cols) * sh.frameH;
+  const r = sh.res ?? 1, sw = sh.frameW * r, shh = sh.frameH * r; // Ausschnitt im Bild (feinere Sheets: größer)
+  const sx = (fi % sh.cols) * sw;
+  const sy = Math.floor(fi / sh.cols) * shh;
   // bewegte Figuren (smooth) nicht auf ganze Welt-Pixel runden, sonst ruckeln sie beim Reinzoomen
   const dx = o.smooth ? x - w / 2 : Math.round(x - w / 2), dy = o.smooth ? y - h / 2 : Math.round(y - h / 2);
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
@@ -410,10 +413,10 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
     ctx.save();
     ctx.translate(dx + w, dy);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, sx, sy, sh.frameW, sh.frameH, 0, 0, w, h);
+    ctx.drawImage(img, sx, sy, sw, shh, 0, 0, w, h);
     ctx.restore();
   } else {
-    ctx.drawImage(img, sx, sy, sh.frameW, sh.frameH, dx, dy, w, h);
+    ctx.drawImage(img, sx, sy, sw, shh, dx, dy, w, h);
   }
   if (o.alpha !== undefined) ctx.globalAlpha = 1;
 }

@@ -441,7 +441,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "block": {
       "file": "sprites/block.png",
@@ -4100,7 +4101,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_saeger": {
       "file": "sprites/krumel_saeger.png",
@@ -4541,7 +4543,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_sprenger": {
       "file": "sprites/krumel_sprenger.png",
@@ -4982,7 +4985,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_blitzer": {
       "file": "sprites/krumel_blitzer.png",
@@ -5423,7 +5427,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_hammer": {
       "file": "sprites/krumel_hammer.png",
@@ -5864,7 +5869,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_maulwurf": {
       "file": "sprites/krumel_maulwurf.png",
@@ -6305,7 +6311,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_fackler": {
       "file": "sprites/krumel_fackler.png",
@@ -6746,7 +6753,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_sammler": {
       "file": "sprites/krumel_sammler.png",
@@ -7187,7 +7195,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_shiny": {
       "file": "sprites/krumel_shiny.png",
@@ -7628,7 +7637,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_bohrer_shiny": {
       "file": "sprites/krumel_bohrer_shiny.png",
@@ -8069,7 +8079,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_saeger_shiny": {
       "file": "sprites/krumel_saeger_shiny.png",
@@ -8510,7 +8521,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_sprenger_shiny": {
       "file": "sprites/krumel_sprenger_shiny.png",
@@ -8951,7 +8963,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_blitzer_shiny": {
       "file": "sprites/krumel_blitzer_shiny.png",
@@ -9392,7 +9405,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_hammer_shiny": {
       "file": "sprites/krumel_hammer_shiny.png",
@@ -9833,7 +9847,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_maulwurf_shiny": {
       "file": "sprites/krumel_maulwurf_shiny.png",
@@ -10274,7 +10289,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_fackler_shiny": {
       "file": "sprites/krumel_fackler_shiny.png",
@@ -10715,7 +10731,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_sammler_shiny": {
       "file": "sprites/krumel_sammler_shiny.png",
@@ -11156,7 +11173,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_geist": {
       "file": "sprites/krumel_geist.png",
@@ -11586,7 +11604,8 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2
     },
     "krumel_geist_shiny": {
       "file": "sprites/krumel_geist_shiny.png",
@@ -12016,7 +12035,8 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2
     },
     "krumel_frost": {
       "file": "sprites/krumel_frost.png",
@@ -12467,7 +12487,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_frost_shiny": {
       "file": "sprites/krumel_frost_shiny.png",
@@ -12918,7 +12939,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_trommler": {
       "file": "sprites/krumel_trommler.png",
@@ -13368,7 +13390,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_trommler_shiny": {
       "file": "sprites/krumel_trommler_shiny.png",
@@ -13818,7 +13841,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_glueck": {
       "file": "sprites/krumel_glueck.png",
@@ -14270,7 +14294,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_glueck_shiny": {
       "file": "sprites/krumel_glueck_shiny.png",
@@ -14722,7 +14747,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_wirbel": {
       "file": "sprites/krumel_wirbel.png",
@@ -15174,7 +15200,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_wirbel_shiny": {
       "file": "sprites/krumel_wirbel_shiny.png",
@@ -15626,7 +15653,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_schatz": {
       "file": "sprites/krumel_schatz.png",
@@ -16078,7 +16106,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_schatz_shiny": {
       "file": "sprites/krumel_schatz_shiny.png",
@@ -16530,7 +16559,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "fx_frost": {
       "file": "sprites/fx_frost.png",
@@ -17493,7 +17523,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_riese_shiny": {
       "file": "sprites/krumel_riese_shiny.png",
@@ -17831,7 +17862,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_flitzer": {
       "file": "sprites/krumel_flitzer.png",
@@ -18166,7 +18198,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_flitzer_shiny": {
       "file": "sprites/krumel_flitzer_shiny.png",
@@ -18501,7 +18534,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_knirps": {
       "file": "sprites/krumel_knirps.png",
@@ -18823,7 +18857,8 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2
     },
     "krumel_knirps_shiny": {
       "file": "sprites/krumel_knirps_shiny.png",
@@ -19145,7 +19180,8 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2
     },
     "krumel_dicker": {
       "file": "sprites/krumel_dicker.png",
@@ -19482,7 +19518,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_dicker_shiny": {
       "file": "sprites/krumel_dicker_shiny.png",
@@ -19819,7 +19856,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_glieder": {
       "file": "sprites/krumel_glieder.png",
@@ -20109,7 +20147,8 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2
     },
     "krumel_glieder_shiny": {
       "file": "sprites/krumel_glieder_shiny.png",
@@ -20399,7 +20438,8 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2
     },
     "rope": {
       "file": "sprites/rope.png",
@@ -23503,7 +23543,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_kristall_shiny": {
       "file": "sprites/krumel_kristall_shiny.png",
@@ -23852,7 +23893,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_glut": {
       "file": "sprites/krumel_glut.png",
@@ -24185,7 +24227,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_glut_shiny": {
       "file": "sprites/krumel_glut_shiny.png",
@@ -24518,7 +24561,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_lanze": {
       "file": "sprites/krumel_lanze.png",
@@ -24852,7 +24896,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_lanze_shiny": {
       "file": "sprites/krumel_lanze_shiny.png",
@@ -25186,7 +25231,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_stern": {
       "file": "sprites/krumel_stern.png",
@@ -25535,7 +25581,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_stern_shiny": {
       "file": "sprites/krumel_stern_shiny.png",
@@ -25884,7 +25931,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_schatten": {
       "file": "sprites/krumel_schatten.png",
@@ -26218,7 +26266,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_schatten_shiny": {
       "file": "sprites/krumel_schatten_shiny.png",
@@ -26552,7 +26601,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_pilz": {
       "file": "sprites/krumel_pilz.png",
@@ -26901,7 +26951,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_pilz_shiny": {
       "file": "sprites/krumel_pilz_shiny.png",
@@ -27250,7 +27301,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_imker": {
       "file": "sprites/krumel_imker.png",
@@ -27597,7 +27649,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_imker_shiny": {
       "file": "sprites/krumel_imker_shiny.png",
@@ -27944,7 +27997,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_spiegel": {
       "file": "sprites/krumel_spiegel.png",
@@ -28293,7 +28347,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_spiegel_shiny": {
       "file": "sprites/krumel_spiegel_shiny.png",
@@ -28642,7 +28697,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_flausch": {
       "file": "sprites/krumel_flausch.png",
@@ -28989,7 +29045,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_flausch_shiny": {
       "file": "sprites/krumel_flausch_shiny.png",
@@ -29336,7 +29393,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "grave": {
       "file": "sprites/grave.png",
@@ -29918,7 +29976,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_jaeger_shiny": {
       "file": "sprites/krumel_jaeger_shiny.png",
@@ -30379,7 +30438,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "cave_tree": {
       "file": "sprites/cave_tree.png",
@@ -34421,7 +34481,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_rosa": {
       "file": "sprites/krumel_skin_rosa.png",
@@ -34862,7 +34923,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_blau": {
       "file": "sprites/krumel_skin_blau.png",
@@ -35303,7 +35365,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_schoko": {
       "file": "sprites/krumel_skin_schoko.png",
@@ -35744,7 +35807,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_frost": {
       "file": "sprites/krumel_skin_frost.png",
@@ -36185,7 +36249,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_lava": {
       "file": "sprites/krumel_skin_lava.png",
@@ -36626,7 +36691,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_schatten": {
       "file": "sprites/krumel_skin_schatten.png",
@@ -37067,7 +37133,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_gold": {
       "file": "sprites/krumel_skin_gold.png",
@@ -37508,7 +37575,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_neon": {
       "file": "sprites/krumel_skin_neon.png",
@@ -37949,7 +38017,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_disco": {
       "file": "sprites/krumel_skin_disco.png",
@@ -38390,7 +38459,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_skin_regenbogen": {
       "file": "sprites/krumel_skin_regenbogen.png",
@@ -38831,7 +38901,8 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2
     },
     "krumel_bohrer_skin_mint": {
       "file": "sprites/krumel_bohrer_skin_mint.png",
@@ -39272,7 +39343,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_rosa": {
       "file": "sprites/krumel_bohrer_skin_rosa.png",
@@ -39713,7 +39786,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_blau": {
       "file": "sprites/krumel_bohrer_skin_blau.png",
@@ -40154,7 +40229,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_schoko": {
       "file": "sprites/krumel_bohrer_skin_schoko.png",
@@ -40595,7 +40672,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_frost": {
       "file": "sprites/krumel_bohrer_skin_frost.png",
@@ -41036,7 +41115,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_lava": {
       "file": "sprites/krumel_bohrer_skin_lava.png",
@@ -41477,7 +41558,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_schatten": {
       "file": "sprites/krumel_bohrer_skin_schatten.png",
@@ -41918,7 +42001,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_gold": {
       "file": "sprites/krumel_bohrer_skin_gold.png",
@@ -42359,7 +42444,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_neon": {
       "file": "sprites/krumel_bohrer_skin_neon.png",
@@ -42800,7 +42887,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_disco": {
       "file": "sprites/krumel_bohrer_skin_disco.png",
@@ -43241,7 +43330,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_bohrer_skin_regenbogen": {
       "file": "sprites/krumel_bohrer_skin_regenbogen.png",
@@ -43682,7 +43773,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_mint": {
       "file": "sprites/krumel_saeger_skin_mint.png",
@@ -44123,7 +44216,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_rosa": {
       "file": "sprites/krumel_saeger_skin_rosa.png",
@@ -44564,7 +44659,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_blau": {
       "file": "sprites/krumel_saeger_skin_blau.png",
@@ -45005,7 +45102,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_schoko": {
       "file": "sprites/krumel_saeger_skin_schoko.png",
@@ -45446,7 +45545,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_frost": {
       "file": "sprites/krumel_saeger_skin_frost.png",
@@ -45887,7 +45988,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_lava": {
       "file": "sprites/krumel_saeger_skin_lava.png",
@@ -46328,7 +46431,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_schatten": {
       "file": "sprites/krumel_saeger_skin_schatten.png",
@@ -46769,7 +46874,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_gold": {
       "file": "sprites/krumel_saeger_skin_gold.png",
@@ -47210,7 +47317,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_neon": {
       "file": "sprites/krumel_saeger_skin_neon.png",
@@ -47651,7 +47760,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_disco": {
       "file": "sprites/krumel_saeger_skin_disco.png",
@@ -48092,7 +48203,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_saeger_skin_regenbogen": {
       "file": "sprites/krumel_saeger_skin_regenbogen.png",
@@ -48533,7 +48646,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_mint": {
       "file": "sprites/krumel_sprenger_skin_mint.png",
@@ -48974,7 +49089,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_rosa": {
       "file": "sprites/krumel_sprenger_skin_rosa.png",
@@ -49415,7 +49532,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_blau": {
       "file": "sprites/krumel_sprenger_skin_blau.png",
@@ -49856,7 +49975,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_schoko": {
       "file": "sprites/krumel_sprenger_skin_schoko.png",
@@ -50297,7 +50418,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_frost": {
       "file": "sprites/krumel_sprenger_skin_frost.png",
@@ -50738,7 +50861,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_lava": {
       "file": "sprites/krumel_sprenger_skin_lava.png",
@@ -51179,7 +51304,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_schatten": {
       "file": "sprites/krumel_sprenger_skin_schatten.png",
@@ -51620,7 +51747,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_gold": {
       "file": "sprites/krumel_sprenger_skin_gold.png",
@@ -52061,7 +52190,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_neon": {
       "file": "sprites/krumel_sprenger_skin_neon.png",
@@ -52502,7 +52633,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_disco": {
       "file": "sprites/krumel_sprenger_skin_disco.png",
@@ -52943,7 +53076,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sprenger_skin_regenbogen": {
       "file": "sprites/krumel_sprenger_skin_regenbogen.png",
@@ -53384,7 +53519,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_mint": {
       "file": "sprites/krumel_blitzer_skin_mint.png",
@@ -53825,7 +53962,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_rosa": {
       "file": "sprites/krumel_blitzer_skin_rosa.png",
@@ -54266,7 +54405,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_blau": {
       "file": "sprites/krumel_blitzer_skin_blau.png",
@@ -54707,7 +54848,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_schoko": {
       "file": "sprites/krumel_blitzer_skin_schoko.png",
@@ -55148,7 +55291,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_frost": {
       "file": "sprites/krumel_blitzer_skin_frost.png",
@@ -55589,7 +55734,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_lava": {
       "file": "sprites/krumel_blitzer_skin_lava.png",
@@ -56030,7 +56177,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_schatten": {
       "file": "sprites/krumel_blitzer_skin_schatten.png",
@@ -56471,7 +56620,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_gold": {
       "file": "sprites/krumel_blitzer_skin_gold.png",
@@ -56912,7 +57063,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_neon": {
       "file": "sprites/krumel_blitzer_skin_neon.png",
@@ -57353,7 +57506,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_disco": {
       "file": "sprites/krumel_blitzer_skin_disco.png",
@@ -57794,7 +57949,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_blitzer_skin_regenbogen": {
       "file": "sprites/krumel_blitzer_skin_regenbogen.png",
@@ -58235,7 +58392,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_mint": {
       "file": "sprites/krumel_hammer_skin_mint.png",
@@ -58676,7 +58835,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_rosa": {
       "file": "sprites/krumel_hammer_skin_rosa.png",
@@ -59117,7 +59278,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_blau": {
       "file": "sprites/krumel_hammer_skin_blau.png",
@@ -59558,7 +59721,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_schoko": {
       "file": "sprites/krumel_hammer_skin_schoko.png",
@@ -59999,7 +60164,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_frost": {
       "file": "sprites/krumel_hammer_skin_frost.png",
@@ -60440,7 +60607,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_lava": {
       "file": "sprites/krumel_hammer_skin_lava.png",
@@ -60881,7 +61050,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_schatten": {
       "file": "sprites/krumel_hammer_skin_schatten.png",
@@ -61322,7 +61493,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_gold": {
       "file": "sprites/krumel_hammer_skin_gold.png",
@@ -61763,7 +61936,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_neon": {
       "file": "sprites/krumel_hammer_skin_neon.png",
@@ -62204,7 +62379,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_disco": {
       "file": "sprites/krumel_hammer_skin_disco.png",
@@ -62645,7 +62822,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_hammer_skin_regenbogen": {
       "file": "sprites/krumel_hammer_skin_regenbogen.png",
@@ -63086,7 +63265,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_mint": {
       "file": "sprites/krumel_maulwurf_skin_mint.png",
@@ -63527,7 +63708,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_rosa": {
       "file": "sprites/krumel_maulwurf_skin_rosa.png",
@@ -63968,7 +64151,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_blau": {
       "file": "sprites/krumel_maulwurf_skin_blau.png",
@@ -64409,7 +64594,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_schoko": {
       "file": "sprites/krumel_maulwurf_skin_schoko.png",
@@ -64850,7 +65037,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_frost": {
       "file": "sprites/krumel_maulwurf_skin_frost.png",
@@ -65291,7 +65480,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_lava": {
       "file": "sprites/krumel_maulwurf_skin_lava.png",
@@ -65732,7 +65923,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_schatten": {
       "file": "sprites/krumel_maulwurf_skin_schatten.png",
@@ -66173,7 +66366,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_gold": {
       "file": "sprites/krumel_maulwurf_skin_gold.png",
@@ -66614,7 +66809,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_neon": {
       "file": "sprites/krumel_maulwurf_skin_neon.png",
@@ -67055,7 +67252,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_disco": {
       "file": "sprites/krumel_maulwurf_skin_disco.png",
@@ -67496,7 +67695,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_maulwurf_skin_regenbogen": {
       "file": "sprites/krumel_maulwurf_skin_regenbogen.png",
@@ -67937,7 +68138,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_mint": {
       "file": "sprites/krumel_fackler_skin_mint.png",
@@ -68378,7 +68581,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_rosa": {
       "file": "sprites/krumel_fackler_skin_rosa.png",
@@ -68819,7 +69024,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_blau": {
       "file": "sprites/krumel_fackler_skin_blau.png",
@@ -69260,7 +69467,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_schoko": {
       "file": "sprites/krumel_fackler_skin_schoko.png",
@@ -69701,7 +69910,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_frost": {
       "file": "sprites/krumel_fackler_skin_frost.png",
@@ -70142,7 +70353,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_lava": {
       "file": "sprites/krumel_fackler_skin_lava.png",
@@ -70583,7 +70796,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_schatten": {
       "file": "sprites/krumel_fackler_skin_schatten.png",
@@ -71024,7 +71239,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_gold": {
       "file": "sprites/krumel_fackler_skin_gold.png",
@@ -71465,7 +71682,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_neon": {
       "file": "sprites/krumel_fackler_skin_neon.png",
@@ -71906,7 +72125,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_disco": {
       "file": "sprites/krumel_fackler_skin_disco.png",
@@ -72347,7 +72568,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_fackler_skin_regenbogen": {
       "file": "sprites/krumel_fackler_skin_regenbogen.png",
@@ -72788,7 +73011,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_mint": {
       "file": "sprites/krumel_sammler_skin_mint.png",
@@ -73229,7 +73454,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_rosa": {
       "file": "sprites/krumel_sammler_skin_rosa.png",
@@ -73670,7 +73897,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_blau": {
       "file": "sprites/krumel_sammler_skin_blau.png",
@@ -74111,7 +74340,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_schoko": {
       "file": "sprites/krumel_sammler_skin_schoko.png",
@@ -74552,7 +74783,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_frost": {
       "file": "sprites/krumel_sammler_skin_frost.png",
@@ -74993,7 +75226,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_lava": {
       "file": "sprites/krumel_sammler_skin_lava.png",
@@ -75434,7 +75669,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_schatten": {
       "file": "sprites/krumel_sammler_skin_schatten.png",
@@ -75875,7 +76112,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_gold": {
       "file": "sprites/krumel_sammler_skin_gold.png",
@@ -76316,7 +76555,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_neon": {
       "file": "sprites/krumel_sammler_skin_neon.png",
@@ -76757,7 +76998,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_disco": {
       "file": "sprites/krumel_sammler_skin_disco.png",
@@ -77198,7 +77441,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_sammler_skin_regenbogen": {
       "file": "sprites/krumel_sammler_skin_regenbogen.png",
@@ -77639,7 +77884,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_mint": {
       "file": "sprites/krumel_frost_skin_mint.png",
@@ -78090,7 +78337,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_rosa": {
       "file": "sprites/krumel_frost_skin_rosa.png",
@@ -78541,7 +78790,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_blau": {
       "file": "sprites/krumel_frost_skin_blau.png",
@@ -78992,7 +79243,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_schoko": {
       "file": "sprites/krumel_frost_skin_schoko.png",
@@ -79443,7 +79696,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_frost": {
       "file": "sprites/krumel_frost_skin_frost.png",
@@ -79894,7 +80149,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_lava": {
       "file": "sprites/krumel_frost_skin_lava.png",
@@ -80345,7 +80602,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_schatten": {
       "file": "sprites/krumel_frost_skin_schatten.png",
@@ -80796,7 +81055,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_gold": {
       "file": "sprites/krumel_frost_skin_gold.png",
@@ -81247,7 +81508,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_neon": {
       "file": "sprites/krumel_frost_skin_neon.png",
@@ -81698,7 +81961,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_disco": {
       "file": "sprites/krumel_frost_skin_disco.png",
@@ -82149,7 +82414,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_frost_skin_regenbogen": {
       "file": "sprites/krumel_frost_skin_regenbogen.png",
@@ -82600,7 +82867,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_mint": {
       "file": "sprites/krumel_trommler_skin_mint.png",
@@ -83050,7 +83319,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_rosa": {
       "file": "sprites/krumel_trommler_skin_rosa.png",
@@ -83500,7 +83771,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_blau": {
       "file": "sprites/krumel_trommler_skin_blau.png",
@@ -83950,7 +84223,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_schoko": {
       "file": "sprites/krumel_trommler_skin_schoko.png",
@@ -84400,7 +84675,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_frost": {
       "file": "sprites/krumel_trommler_skin_frost.png",
@@ -84850,7 +85127,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_lava": {
       "file": "sprites/krumel_trommler_skin_lava.png",
@@ -85300,7 +85579,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_schatten": {
       "file": "sprites/krumel_trommler_skin_schatten.png",
@@ -85750,7 +86031,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_gold": {
       "file": "sprites/krumel_trommler_skin_gold.png",
@@ -86200,7 +86483,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_neon": {
       "file": "sprites/krumel_trommler_skin_neon.png",
@@ -86650,7 +86935,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_disco": {
       "file": "sprites/krumel_trommler_skin_disco.png",
@@ -87100,7 +87387,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_trommler_skin_regenbogen": {
       "file": "sprites/krumel_trommler_skin_regenbogen.png",
@@ -87550,7 +87839,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_mint": {
       "file": "sprites/krumel_glueck_skin_mint.png",
@@ -88002,7 +88293,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_rosa": {
       "file": "sprites/krumel_glueck_skin_rosa.png",
@@ -88454,7 +88747,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_blau": {
       "file": "sprites/krumel_glueck_skin_blau.png",
@@ -88906,7 +89201,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_schoko": {
       "file": "sprites/krumel_glueck_skin_schoko.png",
@@ -89358,7 +89655,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_frost": {
       "file": "sprites/krumel_glueck_skin_frost.png",
@@ -89810,7 +90109,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_lava": {
       "file": "sprites/krumel_glueck_skin_lava.png",
@@ -90262,7 +90563,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_schatten": {
       "file": "sprites/krumel_glueck_skin_schatten.png",
@@ -90714,7 +91017,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_gold": {
       "file": "sprites/krumel_glueck_skin_gold.png",
@@ -91166,7 +91471,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_neon": {
       "file": "sprites/krumel_glueck_skin_neon.png",
@@ -91618,7 +91925,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_disco": {
       "file": "sprites/krumel_glueck_skin_disco.png",
@@ -92070,7 +92379,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glueck_skin_regenbogen": {
       "file": "sprites/krumel_glueck_skin_regenbogen.png",
@@ -92522,7 +92833,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_mint": {
       "file": "sprites/krumel_wirbel_skin_mint.png",
@@ -92974,7 +93287,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_rosa": {
       "file": "sprites/krumel_wirbel_skin_rosa.png",
@@ -93426,7 +93741,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_blau": {
       "file": "sprites/krumel_wirbel_skin_blau.png",
@@ -93878,7 +94195,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_schoko": {
       "file": "sprites/krumel_wirbel_skin_schoko.png",
@@ -94330,7 +94649,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_frost": {
       "file": "sprites/krumel_wirbel_skin_frost.png",
@@ -94782,7 +95103,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_lava": {
       "file": "sprites/krumel_wirbel_skin_lava.png",
@@ -95234,7 +95557,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_schatten": {
       "file": "sprites/krumel_wirbel_skin_schatten.png",
@@ -95686,7 +96011,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_gold": {
       "file": "sprites/krumel_wirbel_skin_gold.png",
@@ -96138,7 +96465,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_neon": {
       "file": "sprites/krumel_wirbel_skin_neon.png",
@@ -96590,7 +96919,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_disco": {
       "file": "sprites/krumel_wirbel_skin_disco.png",
@@ -97042,7 +97373,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_wirbel_skin_regenbogen": {
       "file": "sprites/krumel_wirbel_skin_regenbogen.png",
@@ -97494,7 +97827,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_mint": {
       "file": "sprites/krumel_schatz_skin_mint.png",
@@ -97946,7 +98281,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_rosa": {
       "file": "sprites/krumel_schatz_skin_rosa.png",
@@ -98398,7 +98735,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_blau": {
       "file": "sprites/krumel_schatz_skin_blau.png",
@@ -98850,7 +99189,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_schoko": {
       "file": "sprites/krumel_schatz_skin_schoko.png",
@@ -99302,7 +99643,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_frost": {
       "file": "sprites/krumel_schatz_skin_frost.png",
@@ -99754,7 +100097,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_lava": {
       "file": "sprites/krumel_schatz_skin_lava.png",
@@ -100206,7 +100551,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_schatten": {
       "file": "sprites/krumel_schatz_skin_schatten.png",
@@ -100658,7 +101005,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_gold": {
       "file": "sprites/krumel_schatz_skin_gold.png",
@@ -101110,7 +101459,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_neon": {
       "file": "sprites/krumel_schatz_skin_neon.png",
@@ -101562,7 +101913,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_disco": {
       "file": "sprites/krumel_schatz_skin_disco.png",
@@ -102014,7 +102367,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatz_skin_regenbogen": {
       "file": "sprites/krumel_schatz_skin_regenbogen.png",
@@ -102466,7 +102821,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_mint": {
       "file": "sprites/krumel_riese_skin_mint.png",
@@ -102804,7 +103161,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_rosa": {
       "file": "sprites/krumel_riese_skin_rosa.png",
@@ -103142,7 +103501,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_blau": {
       "file": "sprites/krumel_riese_skin_blau.png",
@@ -103480,7 +103841,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_schoko": {
       "file": "sprites/krumel_riese_skin_schoko.png",
@@ -103818,7 +104181,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_frost": {
       "file": "sprites/krumel_riese_skin_frost.png",
@@ -104156,7 +104521,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_lava": {
       "file": "sprites/krumel_riese_skin_lava.png",
@@ -104494,7 +104861,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_schatten": {
       "file": "sprites/krumel_riese_skin_schatten.png",
@@ -104832,7 +105201,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_gold": {
       "file": "sprites/krumel_riese_skin_gold.png",
@@ -105170,7 +105541,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_neon": {
       "file": "sprites/krumel_riese_skin_neon.png",
@@ -105508,7 +105881,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_disco": {
       "file": "sprites/krumel_riese_skin_disco.png",
@@ -105846,7 +106221,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_riese_skin_regenbogen": {
       "file": "sprites/krumel_riese_skin_regenbogen.png",
@@ -106184,7 +106561,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_mint": {
       "file": "sprites/krumel_flitzer_skin_mint.png",
@@ -106519,7 +106898,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_rosa": {
       "file": "sprites/krumel_flitzer_skin_rosa.png",
@@ -106854,7 +107235,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_blau": {
       "file": "sprites/krumel_flitzer_skin_blau.png",
@@ -107189,7 +107572,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_schoko": {
       "file": "sprites/krumel_flitzer_skin_schoko.png",
@@ -107524,7 +107909,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_frost": {
       "file": "sprites/krumel_flitzer_skin_frost.png",
@@ -107859,7 +108246,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_lava": {
       "file": "sprites/krumel_flitzer_skin_lava.png",
@@ -108194,7 +108583,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_schatten": {
       "file": "sprites/krumel_flitzer_skin_schatten.png",
@@ -108529,7 +108920,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_gold": {
       "file": "sprites/krumel_flitzer_skin_gold.png",
@@ -108864,7 +109257,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_neon": {
       "file": "sprites/krumel_flitzer_skin_neon.png",
@@ -109199,7 +109594,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_disco": {
       "file": "sprites/krumel_flitzer_skin_disco.png",
@@ -109534,7 +109931,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flitzer_skin_regenbogen": {
       "file": "sprites/krumel_flitzer_skin_regenbogen.png",
@@ -109869,7 +110268,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_mint": {
       "file": "sprites/krumel_knirps_skin_mint.png",
@@ -110191,7 +110592,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_rosa": {
       "file": "sprites/krumel_knirps_skin_rosa.png",
@@ -110513,7 +110916,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_blau": {
       "file": "sprites/krumel_knirps_skin_blau.png",
@@ -110835,7 +111240,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_schoko": {
       "file": "sprites/krumel_knirps_skin_schoko.png",
@@ -111157,7 +111564,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_frost": {
       "file": "sprites/krumel_knirps_skin_frost.png",
@@ -111479,7 +111888,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_lava": {
       "file": "sprites/krumel_knirps_skin_lava.png",
@@ -111801,7 +112212,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_schatten": {
       "file": "sprites/krumel_knirps_skin_schatten.png",
@@ -112123,7 +112536,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_gold": {
       "file": "sprites/krumel_knirps_skin_gold.png",
@@ -112445,7 +112860,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_neon": {
       "file": "sprites/krumel_knirps_skin_neon.png",
@@ -112767,7 +113184,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_disco": {
       "file": "sprites/krumel_knirps_skin_disco.png",
@@ -113089,7 +113508,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_knirps_skin_regenbogen": {
       "file": "sprites/krumel_knirps_skin_regenbogen.png",
@@ -113411,7 +113832,9 @@
           ],
           "fps": 6
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_mint": {
       "file": "sprites/krumel_dicker_skin_mint.png",
@@ -113748,7 +114171,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_rosa": {
       "file": "sprites/krumel_dicker_skin_rosa.png",
@@ -114085,7 +114510,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_blau": {
       "file": "sprites/krumel_dicker_skin_blau.png",
@@ -114422,7 +114849,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_schoko": {
       "file": "sprites/krumel_dicker_skin_schoko.png",
@@ -114759,7 +115188,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_frost": {
       "file": "sprites/krumel_dicker_skin_frost.png",
@@ -115096,7 +115527,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_lava": {
       "file": "sprites/krumel_dicker_skin_lava.png",
@@ -115433,7 +115866,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_schatten": {
       "file": "sprites/krumel_dicker_skin_schatten.png",
@@ -115770,7 +116205,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_gold": {
       "file": "sprites/krumel_dicker_skin_gold.png",
@@ -116107,7 +116544,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_neon": {
       "file": "sprites/krumel_dicker_skin_neon.png",
@@ -116444,7 +116883,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_disco": {
       "file": "sprites/krumel_dicker_skin_disco.png",
@@ -116781,7 +117222,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_dicker_skin_regenbogen": {
       "file": "sprites/krumel_dicker_skin_regenbogen.png",
@@ -117118,7 +117561,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_mint": {
       "file": "sprites/krumel_glieder_skin_mint.png",
@@ -117408,7 +117853,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_rosa": {
       "file": "sprites/krumel_glieder_skin_rosa.png",
@@ -117698,7 +118145,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_blau": {
       "file": "sprites/krumel_glieder_skin_blau.png",
@@ -117988,7 +118437,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_schoko": {
       "file": "sprites/krumel_glieder_skin_schoko.png",
@@ -118278,7 +118729,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_frost": {
       "file": "sprites/krumel_glieder_skin_frost.png",
@@ -118568,7 +119021,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_lava": {
       "file": "sprites/krumel_glieder_skin_lava.png",
@@ -118858,7 +119313,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_schatten": {
       "file": "sprites/krumel_glieder_skin_schatten.png",
@@ -119148,7 +119605,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_gold": {
       "file": "sprites/krumel_glieder_skin_gold.png",
@@ -119438,7 +119897,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_neon": {
       "file": "sprites/krumel_glieder_skin_neon.png",
@@ -119728,7 +120189,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_disco": {
       "file": "sprites/krumel_glieder_skin_disco.png",
@@ -120018,7 +120481,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glieder_skin_regenbogen": {
       "file": "sprites/krumel_glieder_skin_regenbogen.png",
@@ -120308,7 +120773,9 @@
           ],
           "fps": 5
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_mint": {
       "file": "sprites/krumel_kristall_skin_mint.png",
@@ -120657,7 +121124,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_rosa": {
       "file": "sprites/krumel_kristall_skin_rosa.png",
@@ -121006,7 +121475,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_blau": {
       "file": "sprites/krumel_kristall_skin_blau.png",
@@ -121355,7 +121826,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_schoko": {
       "file": "sprites/krumel_kristall_skin_schoko.png",
@@ -121704,7 +122177,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_frost": {
       "file": "sprites/krumel_kristall_skin_frost.png",
@@ -122053,7 +122528,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_lava": {
       "file": "sprites/krumel_kristall_skin_lava.png",
@@ -122402,7 +122879,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_schatten": {
       "file": "sprites/krumel_kristall_skin_schatten.png",
@@ -122751,7 +123230,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_gold": {
       "file": "sprites/krumel_kristall_skin_gold.png",
@@ -123100,7 +123581,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_neon": {
       "file": "sprites/krumel_kristall_skin_neon.png",
@@ -123449,7 +123932,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_disco": {
       "file": "sprites/krumel_kristall_skin_disco.png",
@@ -123798,7 +124283,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_kristall_skin_regenbogen": {
       "file": "sprites/krumel_kristall_skin_regenbogen.png",
@@ -124147,7 +124634,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_mint": {
       "file": "sprites/krumel_glut_skin_mint.png",
@@ -124480,7 +124969,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_rosa": {
       "file": "sprites/krumel_glut_skin_rosa.png",
@@ -124813,7 +125304,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_blau": {
       "file": "sprites/krumel_glut_skin_blau.png",
@@ -125146,7 +125639,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_schoko": {
       "file": "sprites/krumel_glut_skin_schoko.png",
@@ -125479,7 +125974,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_frost": {
       "file": "sprites/krumel_glut_skin_frost.png",
@@ -125812,7 +126309,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_lava": {
       "file": "sprites/krumel_glut_skin_lava.png",
@@ -126145,7 +126644,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_schatten": {
       "file": "sprites/krumel_glut_skin_schatten.png",
@@ -126478,7 +126979,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_gold": {
       "file": "sprites/krumel_glut_skin_gold.png",
@@ -126811,7 +127314,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_neon": {
       "file": "sprites/krumel_glut_skin_neon.png",
@@ -127144,7 +127649,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_disco": {
       "file": "sprites/krumel_glut_skin_disco.png",
@@ -127477,7 +127984,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_glut_skin_regenbogen": {
       "file": "sprites/krumel_glut_skin_regenbogen.png",
@@ -127810,7 +128319,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_mint": {
       "file": "sprites/krumel_lanze_skin_mint.png",
@@ -128144,7 +128655,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_rosa": {
       "file": "sprites/krumel_lanze_skin_rosa.png",
@@ -128478,7 +128991,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_blau": {
       "file": "sprites/krumel_lanze_skin_blau.png",
@@ -128812,7 +129327,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_schoko": {
       "file": "sprites/krumel_lanze_skin_schoko.png",
@@ -129146,7 +129663,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_frost": {
       "file": "sprites/krumel_lanze_skin_frost.png",
@@ -129480,7 +129999,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_lava": {
       "file": "sprites/krumel_lanze_skin_lava.png",
@@ -129814,7 +130335,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_schatten": {
       "file": "sprites/krumel_lanze_skin_schatten.png",
@@ -130148,7 +130671,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_gold": {
       "file": "sprites/krumel_lanze_skin_gold.png",
@@ -130482,7 +131007,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_neon": {
       "file": "sprites/krumel_lanze_skin_neon.png",
@@ -130816,7 +131343,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_disco": {
       "file": "sprites/krumel_lanze_skin_disco.png",
@@ -131150,7 +131679,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_lanze_skin_regenbogen": {
       "file": "sprites/krumel_lanze_skin_regenbogen.png",
@@ -131484,7 +132015,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_mint": {
       "file": "sprites/krumel_stern_skin_mint.png",
@@ -131833,7 +132366,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_rosa": {
       "file": "sprites/krumel_stern_skin_rosa.png",
@@ -132182,7 +132717,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_blau": {
       "file": "sprites/krumel_stern_skin_blau.png",
@@ -132531,7 +133068,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_schoko": {
       "file": "sprites/krumel_stern_skin_schoko.png",
@@ -132880,7 +133419,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_frost": {
       "file": "sprites/krumel_stern_skin_frost.png",
@@ -133229,7 +133770,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_lava": {
       "file": "sprites/krumel_stern_skin_lava.png",
@@ -133578,7 +134121,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_schatten": {
       "file": "sprites/krumel_stern_skin_schatten.png",
@@ -133927,7 +134472,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_gold": {
       "file": "sprites/krumel_stern_skin_gold.png",
@@ -134276,7 +134823,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_neon": {
       "file": "sprites/krumel_stern_skin_neon.png",
@@ -134625,7 +135174,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_disco": {
       "file": "sprites/krumel_stern_skin_disco.png",
@@ -134974,7 +135525,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_stern_skin_regenbogen": {
       "file": "sprites/krumel_stern_skin_regenbogen.png",
@@ -135323,7 +135876,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_mint": {
       "file": "sprites/krumel_schatten_skin_mint.png",
@@ -135657,7 +136212,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_rosa": {
       "file": "sprites/krumel_schatten_skin_rosa.png",
@@ -135991,7 +136548,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_blau": {
       "file": "sprites/krumel_schatten_skin_blau.png",
@@ -136325,7 +136884,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_schoko": {
       "file": "sprites/krumel_schatten_skin_schoko.png",
@@ -136659,7 +137220,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_frost": {
       "file": "sprites/krumel_schatten_skin_frost.png",
@@ -136993,7 +137556,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_lava": {
       "file": "sprites/krumel_schatten_skin_lava.png",
@@ -137327,7 +137892,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_schatten": {
       "file": "sprites/krumel_schatten_skin_schatten.png",
@@ -137661,7 +138228,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_gold": {
       "file": "sprites/krumel_schatten_skin_gold.png",
@@ -137995,7 +138564,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_neon": {
       "file": "sprites/krumel_schatten_skin_neon.png",
@@ -138329,7 +138900,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_disco": {
       "file": "sprites/krumel_schatten_skin_disco.png",
@@ -138663,7 +139236,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_schatten_skin_regenbogen": {
       "file": "sprites/krumel_schatten_skin_regenbogen.png",
@@ -138997,7 +139572,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_mint": {
       "file": "sprites/krumel_pilz_skin_mint.png",
@@ -139346,7 +139923,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_rosa": {
       "file": "sprites/krumel_pilz_skin_rosa.png",
@@ -139695,7 +140274,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_blau": {
       "file": "sprites/krumel_pilz_skin_blau.png",
@@ -140044,7 +140625,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_schoko": {
       "file": "sprites/krumel_pilz_skin_schoko.png",
@@ -140393,7 +140976,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_frost": {
       "file": "sprites/krumel_pilz_skin_frost.png",
@@ -140742,7 +141327,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_lava": {
       "file": "sprites/krumel_pilz_skin_lava.png",
@@ -141091,7 +141678,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_schatten": {
       "file": "sprites/krumel_pilz_skin_schatten.png",
@@ -141440,7 +142029,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_gold": {
       "file": "sprites/krumel_pilz_skin_gold.png",
@@ -141789,7 +142380,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_neon": {
       "file": "sprites/krumel_pilz_skin_neon.png",
@@ -142138,7 +142731,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_disco": {
       "file": "sprites/krumel_pilz_skin_disco.png",
@@ -142487,7 +143082,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_pilz_skin_regenbogen": {
       "file": "sprites/krumel_pilz_skin_regenbogen.png",
@@ -142836,7 +143433,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_mint": {
       "file": "sprites/krumel_imker_skin_mint.png",
@@ -143183,7 +143782,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_rosa": {
       "file": "sprites/krumel_imker_skin_rosa.png",
@@ -143530,7 +144131,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_blau": {
       "file": "sprites/krumel_imker_skin_blau.png",
@@ -143877,7 +144480,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_schoko": {
       "file": "sprites/krumel_imker_skin_schoko.png",
@@ -144224,7 +144829,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_frost": {
       "file": "sprites/krumel_imker_skin_frost.png",
@@ -144571,7 +145178,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_lava": {
       "file": "sprites/krumel_imker_skin_lava.png",
@@ -144918,7 +145527,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_schatten": {
       "file": "sprites/krumel_imker_skin_schatten.png",
@@ -145265,7 +145876,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_gold": {
       "file": "sprites/krumel_imker_skin_gold.png",
@@ -145612,7 +146225,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_neon": {
       "file": "sprites/krumel_imker_skin_neon.png",
@@ -145959,7 +146574,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_disco": {
       "file": "sprites/krumel_imker_skin_disco.png",
@@ -146306,7 +146923,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_imker_skin_regenbogen": {
       "file": "sprites/krumel_imker_skin_regenbogen.png",
@@ -146653,7 +147272,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_mint": {
       "file": "sprites/krumel_spiegel_skin_mint.png",
@@ -147002,7 +147623,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_rosa": {
       "file": "sprites/krumel_spiegel_skin_rosa.png",
@@ -147351,7 +147974,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_blau": {
       "file": "sprites/krumel_spiegel_skin_blau.png",
@@ -147700,7 +148325,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_schoko": {
       "file": "sprites/krumel_spiegel_skin_schoko.png",
@@ -148049,7 +148676,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_frost": {
       "file": "sprites/krumel_spiegel_skin_frost.png",
@@ -148398,7 +149027,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_lava": {
       "file": "sprites/krumel_spiegel_skin_lava.png",
@@ -148747,7 +149378,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_schatten": {
       "file": "sprites/krumel_spiegel_skin_schatten.png",
@@ -149096,7 +149729,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_gold": {
       "file": "sprites/krumel_spiegel_skin_gold.png",
@@ -149445,7 +150080,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_neon": {
       "file": "sprites/krumel_spiegel_skin_neon.png",
@@ -149794,7 +150431,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_disco": {
       "file": "sprites/krumel_spiegel_skin_disco.png",
@@ -150143,7 +150782,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_spiegel_skin_regenbogen": {
       "file": "sprites/krumel_spiegel_skin_regenbogen.png",
@@ -150492,7 +151133,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_mint": {
       "file": "sprites/krumel_flausch_skin_mint.png",
@@ -150839,7 +151482,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_rosa": {
       "file": "sprites/krumel_flausch_skin_rosa.png",
@@ -151186,7 +151831,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_blau": {
       "file": "sprites/krumel_flausch_skin_blau.png",
@@ -151533,7 +152180,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_schoko": {
       "file": "sprites/krumel_flausch_skin_schoko.png",
@@ -151880,7 +152529,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_frost": {
       "file": "sprites/krumel_flausch_skin_frost.png",
@@ -152227,7 +152878,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_lava": {
       "file": "sprites/krumel_flausch_skin_lava.png",
@@ -152574,7 +153227,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_schatten": {
       "file": "sprites/krumel_flausch_skin_schatten.png",
@@ -152921,7 +153576,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_gold": {
       "file": "sprites/krumel_flausch_skin_gold.png",
@@ -153268,7 +153925,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_neon": {
       "file": "sprites/krumel_flausch_skin_neon.png",
@@ -153615,7 +154274,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_disco": {
       "file": "sprites/krumel_flausch_skin_disco.png",
@@ -153962,7 +154623,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_flausch_skin_regenbogen": {
       "file": "sprites/krumel_flausch_skin_regenbogen.png",
@@ -154309,7 +154972,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_mint": {
       "file": "sprites/krumel_jaeger_skin_mint.png",
@@ -154770,7 +155435,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_rosa": {
       "file": "sprites/krumel_jaeger_skin_rosa.png",
@@ -155231,7 +155898,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_blau": {
       "file": "sprites/krumel_jaeger_skin_blau.png",
@@ -155692,7 +156361,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_schoko": {
       "file": "sprites/krumel_jaeger_skin_schoko.png",
@@ -156153,7 +156824,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_frost": {
       "file": "sprites/krumel_jaeger_skin_frost.png",
@@ -156614,7 +157287,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_lava": {
       "file": "sprites/krumel_jaeger_skin_lava.png",
@@ -157075,7 +157750,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_schatten": {
       "file": "sprites/krumel_jaeger_skin_schatten.png",
@@ -157536,7 +158213,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_gold": {
       "file": "sprites/krumel_jaeger_skin_gold.png",
@@ -157997,7 +158676,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_neon": {
       "file": "sprites/krumel_jaeger_skin_neon.png",
@@ -158458,7 +159139,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_disco": {
       "file": "sprites/krumel_jaeger_skin_disco.png",
@@ -158919,7 +159602,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "krumel_jaeger_skin_regenbogen": {
       "file": "sprites/krumel_jaeger_skin_regenbogen.png",
@@ -159380,7 +160065,9 @@
           ],
           "fps": 16
         }
-      }
+      },
+      "res": 2,
+      "lazy": true
     },
     "villager_job": {
       "file": "sprites/villager_job.png",
@@ -166596,7 +167283,8 @@
           ],
           "fps": 3
         }
-      }
+      },
+      "res": 2
     },
     "ore_rock": {
       "file": "sprites/ore_rock.png",
@@ -171001,7 +171689,8 @@
           ],
           "fps": 0
         }
-      }
+      },
+      "res": 2
     },
     "tier_hase": {
       "file": "sprites/tier_hase.png",
