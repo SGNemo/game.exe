@@ -147,7 +147,8 @@ export function softGlow(color: string, ms = 600, strength = 0.5, x?: number, y?
   const cx = x ?? window.innerWidth / 2, cy = y ?? window.innerHeight / 2;
   d.style.background = `radial-gradient(circle at ${cx}px ${cy}px, ${color} 0%, transparent 62%)`;
   document.body.appendChild(d);
-  const peak = Math.min(0.42, strength * 0.5);
-  const dur = Math.max(500, ms * 1.6);
-  d.animate([{ opacity: 0 }, { opacity: peak, offset: 0.22 }, { opacity: 0 }], { duration: dur, easing: 'ease-in-out' }).onfinish = () => d.remove();
+  // Runde 26 (Wunsch der Person: gemütlich, keine „Flashbangs“): schwächer, langsamer an, lange aus
+  const peak = Math.min(0.24, strength * 0.3);
+  const dur = Math.max(900, ms * 2.2);
+  d.animate([{ opacity: 0 }, { opacity: peak, offset: 0.35 }, { opacity: 0 }], { duration: dur, easing: 'ease-in-out' }).onfinish = () => d.remove();
 }

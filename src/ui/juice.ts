@@ -31,6 +31,16 @@ function bit(x: number, y: number, c: string, dx: number, dy: number, ms: number
   ], { duration: ms, easing: 'cubic-bezier(.15,.7,.3,1)' }).onfinish = () => d.remove();
 }
 
+/** Weicher, runder Lichtschein, der sanft aufglimmt und vergeht (statt Blitz). */
+function halo(x: number, y: number, c: string, r: number, ms: number, peak = 0.35) {
+  const d = document.createElement('div');
+  d.className = 'jhalo';
+  d.style.cssText = `left:${x - r}px;top:${y - r}px;width:${r * 2}px;height:${r * 2}px;background:radial-gradient(circle, ${c} 0%, transparent 65%)`;
+  document.body.appendChild(d);
+  d.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: peak, transform: 'scale(1)', offset: 0.3 }, { opacity: 0, transform: 'scale(1.15)' }],
+    { duration: ms, easing: 'ease-out' }).onfinish = () => d.remove();
+}
+
 /** Kleine Funken an einem Element (Kauf, Zähler-Pop). */
 export function sparks(el: Element | null, n = 10, colors: string[] = ['#ffd04d', '#fff3a8', '#ffffff']) {
   if (!el || reduced()) return;
@@ -129,8 +139,8 @@ export function fireworks(game: Game, n: number) {
         rk.remove();
         sfx('pop', 0.8 + Math.random() * 0.5);
         const m = fxN(36), c2 = Math.random() < 0.4 ? pick(COLORS) : c;
-        // Blitz in der Mitte, dann Ring aus Pixel-Sternen, die langsam absinken
-        bit(x1 - s * 3, y1 - s * 3, '#ffffff', 0, 0, 220, s * 6);
+        // weicher Schein in der Mitte (kein weißer Blitz), dann Ring aus Pixel-Sternen, die langsam absinken
+        halo(x1, y1, c, 90 * s / 2, 900);
         for (let j = 0; j < m; j++) {
           const a = (j / m) * Math.PI * 2 + Math.random() * 0.2, sp = (40 + Math.random() * 35) * s;
           bit(x1, y1, j % 5 === 0 ? '#ffffff' : (j % 2 ? c : c2), Math.cos(a) * sp, Math.sin(a) * sp, 1000 + Math.random() * 600, s * 2 + (j % 3 === 0 ? s : 0), 30 * s);
@@ -138,6 +148,48 @@ export function fireworks(game: Game, n: number) {
       };
     }, delay);
   }
+}
+
+let lvEl: HTMLElement | null = null, lvT = 0;
+/**
+ * Runde 26: Level-Up als ruhiger Moment über dem Spielfeld: große Zahl mit weichem grünem Schein,
+ * Glut-Funken steigen langsam auf, alles blendet weich ein und aus (kein Blitz, kein Wackeln).
+ * Mehrere Level kurz hintereinander zählen nur die Zahl hoch.
+ */
+export function levelMoment(game: Game, lvl: number) {
+  if (packOpen() || isModalOpen() || game.headless || !lvl) return;
+  const cx = (game.viewX || 0) + (game.viewW || window.innerWidth) / 2, cy = window.innerHeight * 0.3;
+  if (lvEl && lvEl.isConnected) {
+    lvEl.querySelector('b')!.textContent = String(lvl);
+    bump(lvEl.querySelector('b'), 'jbump');
+    window.clearTimeout(lvT);
+  } else {
+    lvEl = document.createElement('div');
+    lvEl.className = 'jlevel';
+    lvEl.innerHTML = '<small>Level</small><b></b>';
+    lvEl.querySelector('b')!.textContent = String(lvl);
+    lvEl.style.left = cx + 'px';
+    lvEl.style.top = cy + 'px';
+    document.body.appendChild(lvEl);
+    if (!reduced()) {
+      lvEl.animate([{ opacity: 0, transform: 'translate(-50%,-40%) scale(.85)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }],
+        { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      halo(cx, cy, 'rgba(140,255,170,.9)', 220 * px() / 2, 1800, 0.22);
+      halo(cx, cy, 'rgba(255,214,120,.9)', 120 * px() / 2, 1400, 0.2);
+      const s = px(), n = fxN(26);
+      for (let i = 0; i < n; i++) {
+        window.setTimeout(() => {
+          const x = cx + (Math.random() - 0.5) * 260 * s / 2, y = cy + 40 * s / 2 + Math.random() * 30 * s;
+          bit(x, y, pick(['#7aff9a', '#c8ffd4', '#ffe08a', '#fff3c8']), (Math.random() - 0.5) * 30 * s, -(50 + Math.random() * 60) * s, 1600 + Math.random() * 900, s * (Math.random() < 0.3 ? 2 : 1));
+        }, i * 45);
+      }
+    }
+  }
+  const el = lvEl;
+  lvT = window.setTimeout(() => {
+    if (reduced()) { el.remove(); return; }
+    el.animate([{ opacity: 1, transform: 'translate(-50%,-50%)' }, { opacity: 0, transform: 'translate(-50%,-62%)' }], { duration: 700, easing: 'ease-in' }).onfinish = () => el.remove();
+  }, 1700);
 }
 
 /** Hängt die kleinen Belohnungs-Momente ans Spiel. Läuft mit dem HUD (10× pro Sekunde) über update(). */
@@ -190,6 +242,7 @@ export class Juice {
       bump(document.querySelector('#hud .res.xp .lv b'), 'jbumpbig');
       sparks(document.querySelector('#hud .res.xp'), 16, ['#7aff9a', '#c8ffd4', '#ffffff']);
       const l = c.lvl ?? 0;
+      levelMoment(g, l);
       if (l % 5 === 0) fireworks(g, l % 10 === 0 ? 6 : 3);
     } else if (c.kind === 'feat') {
       // Meilenstein: ein kleines Feuerwerk, die letzte Stufe einer Reihe ein großes
