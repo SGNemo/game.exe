@@ -2,7 +2,7 @@
 import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
-import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
+import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { outlined } from './label';
 import { mergeSize, splitWeights, mergeColor } from '../data/merge';
@@ -29,7 +29,7 @@ import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { COSMOS_H, Cosmos } from './cosmos';
-import { Stories, hexRgb } from './stories';
+import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
@@ -241,6 +241,8 @@ interface Floater {
   coin?: number;
   /** kurzer „Plopp“ beim Dazukommen (1 → 0) */
   pop: number;
+  /** Wort-Text auf dem Nagelbrett (Runde 27: höchstens BOARD_WORDS gleichzeitig) */
+  board?: boolean;
 }
 
 interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number }
@@ -294,6 +296,21 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
 const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
+/** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
+export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
+/** Runde 27: Explosions-Bild ohne weißen Kern (Weiß/Hellgelb werden warmes Bernstein). */
+const COZY_BOOM: Record<string, [number, number, number]> = { '246,236,255': [236, 176, 128], '255,244,184': [250, 196, 122], '255,208,77': [242, 164, 72] };
+registerRecolor('cozyboom', (r, g, b) => COZY_BOOM[`${r},${g},${b}`] ?? null);
+/** Helle Blitz-Farbe gemütlich machen: Weiß wird warm-lila, sehr helle Töne etwas gedämpft (rein, als „r,g,b“). */
+export function cozyRgb(hex: string): string {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  const hi = Math.min(r, g, b) / 255;            // 1 = reines Weiß, 0 = gesättigt
+  const k = 0.12 + 0.18 * hi;                    // so viel zum warmen Lila ziehen
+  const mix = (v: number, t: number) => Math.round(v + (t - v) * k);
+  return `${mix(r, 214)},${mix(g, 176)},${mix(b, 206)}`;
+}
+/** Runde 27 (ruhiges Brett): Wörter wie „WÜRFEL ×4!“ höchstens so viele gleichzeitig auf dem Brett und höchstens so groß */
+export const BOARD_WORDS = 2, BOARD_WORD_SIZE = 7;
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
 /** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
 const BLOCK_BLEND = typeof location === 'undefined' || !/[?&]bloecke=0/.test(location.search);
@@ -347,6 +364,12 @@ const PEG_RING: [number, number][] = (() => {
   return out;
 })();
 /** Pixel-Scheibe eines Nagels (Durchmesser 6): [dx, dy, Licht 1 / Schatten -1 / 0]. */
+/** Runde 27 (ruhiges Brett): Deckkraft normaler/Level-Nägel ohne Treffer, Stärke des Treffer-Glimmens, Fächer je Erz-Zahl */
+export const PEG_CALM = 0.72;
+export const PEG_HIT_ALPHA = 0.55;
+export const BIN_FLOAT_GROUP = 3;
+/** gesammelte Fach-Zahlen wachsen höchstens so viel (sonst riesige Zahlen über dem Brett) */
+export const BIN_FLOAT_GROW = 1;
 const PEG_DISC: [number, number, number][] = (() => {
   const out: [number, number, number][] = [];
   for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) {
@@ -1852,7 +1875,7 @@ export class Game {
     if (k.kind === 'glut') this.ignite(t, this.power(k), k);
     if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
-    if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#fff2c8', 7); }
+    if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#ffd8a0', 6); }
     this.hitter = k;
     // Runde 12: Abbau-Klang je Gestein (vor dem Treffer merken, danach kann der Block weg sein)
     const anc = f.anchor(t);
@@ -2806,13 +2829,17 @@ export class Game {
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2, !!b.bonus);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
+    // Runde 27 (ruhiges Brett): kleiner Ring, Funken nur bei großen Fächern
     if (b.kind !== 'mini' && this.inView(b.x, this.binTop, 30)) {
-      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 16 : 11);
-      this.sparkle(b.x, this.binTop - 4, big ? 5 : 2);
+      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 11 : 7);
+      if (big) this.sparkle(b.x, this.binTop - 4, 2);
     }
-    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 10 : 8);
+    // Zahlen je drei Fächer gesammelt (eine Zahl statt vieler), etwas kleiner
+    const grp = Math.floor(bin / BIN_FLOAT_GROUP) * BIN_FLOAT_GROUP;
+    const fx = this.boardLeft + (Math.min(this.binCount, grp + BIN_FLOAT_GROUP) + grp) / 2 * this.binW;
+    this.floatNum(fx, this.binTop - 8, gain, FC.ore, big ? 8 : 7, '+', '', BIN_FLOAT_GROW);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
-    if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
+    if (this.bins[bin] >= 8) this.confetti(b.x, this.binTop, 8);
     if (b.kind === 'bounce' && !b.bounced) {
       b.bounced = true;
       b.value *= 1.5;
@@ -2956,7 +2983,7 @@ export class Game {
       this.push({ k: 'dot', x: x + (rnd() - 0.5) * 10, y: y + (rnd() - 0.5) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 + rnd() * 0.5, max: 1.1, color, size: rnd() < 0.5 ? 3 : 2, grav: 420 });
     }
     this.push({ k: 'smoke', x, y, vx: (rnd() - 0.5) * 10, vy: -12, life: 0.6, max: 0.6, color: 'rgba(200,190,220,', size: 5, grav: 0 });
-    this.flash(x, y, '#ffffff', 9);
+    this.flash(x, y, '#e8d8f0', 7);
   }
   /** Runde 11: aus welchem Sheet-Bild ein Block gezeichnet wird (für seine Bruchstücke). */
   private fragSource(i: number): [string, number] | null {
@@ -2986,7 +3013,7 @@ export class Game {
   }
   boom(x: number, y: number, r: number, power: number) {
     if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
-    this.flash(x, y, '#fff2c8', r * 0.9);
+    this.flash(x, y, '#ffc890', r * 0.8);
     this.ring(x, y, '#ffb070', r);
     if (this.onScreen(x, y)) sfx('boom');
     for (let k = 0; k < 14 * power; k++) {
@@ -3046,7 +3073,7 @@ export class Game {
     n = fxN(n);
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
-      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#ffffff' : '#ffe9a0', size: 1, grav: 30 });
+      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#f0e4ff' : '#ffe2a0', size: 1, grav: 30 });
     }
   }
   confetti(x: number, y: number, n: number) {
@@ -3068,28 +3095,36 @@ export class Game {
    */
   float(x: number, y: number, text: string, color: string, size: number) {
     if (this.headless || this.quiet) return;
+    const board = this.onBoardText(x, y);
+    if (board) size = Math.min(size, BOARD_WORD_SIZE);
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
       if (size < 7) return;
-      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + 4, Math.max(o.size, size) + 0.4);
+      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + (board ? 1 : 4), Math.max(o.size, size) + 0.4);
       return;
     }
     // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_CROWD in der Nähe,
     // sonst wird das Feld zur Textwand. Der Effekt (Ring, Blitz) passiert trotzdem.
     if (size <= 8 && this.wordsNear(x, y) >= FLOAT_CROWD) return;
+    if (board && this.floaters.reduce((n, f) => n + (f.board && f.life >= 0.3 ? 1 : 0), 0) >= BOARD_WORDS) return;
     if (this.floaters.length > 80) this.floaters.shift();
-    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0 });
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0, board });
+  }
+  /** Liegt der Punkt auf dem großen Nagelbrett (Nägel bis Fächer)? */
+  private onBoardText(x: number, y: number): boolean {
+    const L = this.boardLeft, R = L + this.binCount * this.binW;
+    return x >= L - 6 && x <= R + 6 && y >= this.boardTop - 30 && y <= this.binTop + 6;
   }
   /**
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
    */
-  floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '') {
+  floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '', grow = 5) {
     if (this.headless || this.quiet) return;
     const o = this.nearFloater(x, y, color, undefined, pre + suf);
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
-      o.size = Math.min(size + 5, Math.max(o.size, size) + 0.5);
+      o.size = Math.min(size + grow, Math.max(o.size, size) + 0.5);
       const c = coinSplit(o.val!);
       o.text = pre + fmt(c.v) + suf; o.coin = c.t;
       return;
@@ -3755,7 +3790,7 @@ export class Game {
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const b of this.bolts) {
-      ctx.strokeStyle = `rgba(${b.color},${Math.min(1, b.life * 6)})`;
+      ctx.strokeStyle = `rgba(${b.color === '255,255,255' ? '232,222,250' : b.color},${Math.min(BOLT_ALPHA, b.life * 6)})`;
       ctx.lineWidth = b.w ?? 1.5;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y1);
@@ -3775,7 +3810,7 @@ export class Game {
       if (p.k === 'sprite') {
         const a = sheets.explosion.animations.boom;
         const fr = Math.min(a.frames.length - 1, Math.floor((1 - p.life / p.max) * a.frames.length));
-        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true });
+        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true, alpha: BOOM_ALPHA, pal: 'cozyboom' });
       } else if (p.k === 'frag') {
         const sh = sheets[p.src![0]];
         if (sh) {
@@ -3798,9 +3833,11 @@ export class Game {
         // Runde 25: weicher Lichtschein statt flacher weißer Scheibe
         const k = p.life / p.max;
         ctx.globalAlpha = 1;
-        softGlow(ctx, p.x, p.y, p.size * 1.8, hexRgb(p.color.length === 7 ? p.color : '#ffffff'), 0.75 * k, 'soft');
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = Math.min(1, k * 1.2);
+        // Runde 27 (Wunsch der Person: gemütlich, keine „Flashbangs“): warm getönt und leiser, nie reines Weiß
+        const rgb = cozyRgb(p.color.length === 7 ? p.color : '#ffffff');
+        softGlow(ctx, p.x, p.y, p.size * 1.6, rgb, FLASH_ALPHA * k, 'soft');
+        ctx.fillStyle = `rgb(${rgb})`;
+        ctx.globalAlpha = Math.min(0.8, k);
         ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
       } else if (p.k === 'smoke') {
         // Leistung: gleiche Farbe/Deckkraft in einen Pfad (Deckkraft in 5-%-Stufen), gezeichnet nach der Schleife
@@ -3893,7 +3930,8 @@ export class Game {
     const out = clamp(b.life / 0.5, 0, 1);
     // Farbwechsel: erst kräftig, dann in drei Stufen weg (Pixel-Look statt weichem Verlauf)
     const fl = age < 0.9 ? Math.ceil((1 - age / 0.9) * 4) / 4 : 0;
-    if (fl > 0) { ctx.globalAlpha = 0.32 * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
+    // Runde 27 (Wunsch der Person: keine „Flashbangs“): nur noch ein leiser Farbschleier statt kräftiger Färbung
+    if (fl > 0) { ctx.globalAlpha = SPLASH_TINT * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
     const cy = Math.round(H * 0.5);
     const size = Math.round(Math.min(64 * ui, (W * 0.86) / Math.max(6, b.text.length) / 0.84));
     ctx.globalAlpha = out;
@@ -5145,36 +5183,36 @@ export class Game {
       if (kind && hasAnim('peg_kind', kid)) {
         // Runde 11 Grafik: eigene Pixel-Nägel je Art (Niete, Schraube, gefasster Knopf, Edelstein, Kristall …)
         // Schein ist im Sprite (ab Lv 4), Lv 5 bewegt sich selbst
+        // Runde 27 (ruhiges Brett): Nägel gedämpft, damit Kugeln vorne stehen; beim Treffer kurz voll
+        if (p.lit <= 0.3) ctx.globalAlpha = PEG_CALM;
         drawSprite(ctx, 'peg_kind', p.lit > 0.3 ? kid + '_lit' : kid, t + (p.x * 0.37 + p.y * 0.11) % 3, p.x, p.y);
+        ctx.globalAlpha = 1;
       } else if (kind) {
         const col = kind.color === 'rainbow' ? PEG_RAINBOW[Math.floor(t * 3 + p.x * 0.05) % PEG_RAINBOW.length] : kind.color;
         const X = Math.round(p.x), Y = Math.round(p.y), lv = p.lv!;
         if (lv >= 4) {
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = (lv >= 5 ? 0.32 : 0.22) + 0.1 * Math.sin(t * 3 + p.x * 0.2);
+          ctx.globalAlpha = lv >= 5 ? 0.12 : 0.08; // Runde 27: leises, ruhiges Glimmen statt Pulsieren
           ctx.fillStyle = col;
-          ctx.beginPath(); ctx.arc(p.x, p.y, lv >= 5 ? 5.5 : 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
         }
         // eigener Pixel-Nagel in der Farbe der Art: Licht oben links, Schatten unten rechts, beim Treffer heller
         for (const [dx, dy, sh] of PEG_DISC) {
           ctx.fillStyle = sh > 0 ? '#ffffff' : sh < 0 ? '#000000' : col;
-          ctx.globalAlpha = sh > 0 ? 0.55 : sh < 0 ? 0.35 : 1;
-          if (sh) { ctx.fillStyle = col; ctx.globalAlpha = 1; ctx.fillRect(X + dx, Y + dy, 1, 1); ctx.fillStyle = sh > 0 ? '#ffffff' : '#000000'; ctx.globalAlpha = sh > 0 ? 0.5 : 0.35; }
+          const calm = p.lit > 0.3 ? 1 : PEG_CALM;
+          ctx.globalAlpha = (sh > 0 ? 0.55 : sh < 0 ? 0.35 : 1) * calm;
+          if (sh) { ctx.fillStyle = col; ctx.globalAlpha = calm; ctx.fillRect(X + dx, Y + dy, 1, 1); ctx.fillStyle = sh > 0 ? '#ffffff' : '#000000'; ctx.globalAlpha = (sh > 0 ? 0.35 : 0.35) * calm; }
           ctx.fillRect(X + dx, Y + dy, 1, 1);
         }
         ctx.globalAlpha = 1;
-        if (p.lit > 0.3) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.5 * p.lit; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.globalAlpha = 1; }
+        if (p.lit > 0.3) { ctx.fillStyle = col; ctx.globalAlpha = 0.35 * p.lit; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.globalAlpha = 1; }
         if (lv >= 3) {
-          ctx.globalAlpha = 0.85;
+          ctx.globalAlpha = 0.5;
           ctx.fillStyle = kind.edge;
           for (const [dx, dy] of PEG_RING) ctx.fillRect(X + dx, Y + dy, 1, 1);
           ctx.globalAlpha = 1;
-        }
-        if (lv >= 5 && Math.sin(t * 2.3 + p.x * 1.7 + p.y) > 0.92) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(X + 2, Y - 3, 1, 1); ctx.fillRect(X + 1, Y - 3, 3, 1); ctx.fillRect(X + 2, Y - 4, 1, 3);
         }
       } else drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
     }
@@ -5183,21 +5221,21 @@ export class Game {
     const gb = this.pegBatch, q20 = (v: number) => Math.round(v * 20) / 20;
     for (const p of this.pegs) {
       if (p.lit <= 0 || !this.inView(p.x, p.y, 10)) continue;
-      const a = p.lit, X = Math.round(p.x), Y = Math.round(p.y);
-      const n = 2 + Math.round((1 - a) * 3), c = p.hue || '#fff6d8';
-      const sa = (a > 0.75 ? '#ffffff' : c) + '|' + q20(a), sc = c + '|' + q20(a);
+      // Runde 27 (ruhiges Brett, keine grellen Blitze): kurzes, weiches Aufglimmen in Kugel-Farbe, kein Weiß
+      const a = p.lit * PEG_HIT_ALPHA, X = Math.round(p.x), Y = Math.round(p.y);
+      const n = 1 + Math.round((1 - p.lit) * 2), c = p.hue || '#e8c890';
+      const sa = c + '|' + q20(a);
       gb.add(sa, X - 1 - n, Y - 1, 2 + 2 * n, 2);
-      gb.add(sa, X - 1, Y - 1 - n, 2, 2 + 2 * n);
-      const m = 2 + Math.round((1 - a) * 3);
-      gb.addShape(sc, [X - 1 - m, Y - 1 - m, 1, 1, X + m, Y - 1 - m, 1, 1, X - 1 - m, Y + m, 1, 1, X + m, Y + m, 1, 1]);
+      gb.add(sa, X - 1, Y - 1 - n, 2, 1 + n);
+      gb.add(sa, X - 1, Y + 1, 2, n);
       // Runde 13: kleiner Licht-Ring, der sich vom getroffenen Nagel ausbreitet und verblasst
-      if (a < 0.9 && !this.fxLean) {
-        const rr = 3 + (1 - a) * 7, ring: number[] = [];
+      if (p.lit < 0.9 && p.lit > 0.4 && !this.fxLean) {
+        const rr = 3 + (1 - p.lit) * 5, ring: number[] = [];
         for (let q = 0; q < 12; q++) {
           const an = q * Math.PI / 6;
           ring.push(Math.round(p.x + Math.cos(an) * rr), Math.round(p.y + Math.sin(an) * rr), 1, 1);
         }
-        gb.addShape(c + '|' + q20(0.45 * a), ring);
+        gb.addShape(c + '|' + q20(0.3 * a), ring);
       }
     }
     gb.flush(ctx, st => { const j = st.lastIndexOf('|'); ctx.fillStyle = st.slice(0, j); ctx.globalAlpha = Number(st.slice(j + 1)); });

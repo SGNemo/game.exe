@@ -13,6 +13,8 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { dayPhase, daylight } from './sky';
+/** Runde 27: wie stark der Himmel beim Blitz aufleuchtet (vorher 0,28 fast weiß). */
+export const SKY_FLASH = 0.1;
 
 const rnd = Math.random;
 const hash = (n: number) => { const x = Math.sin(n * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
@@ -218,7 +220,7 @@ export class Weather {
         if (y + 40 < top) continue;
         const lit = this.flash > 0 && id === 'gewitter' ? this.flash : 0;
         drawSprite(ctx, 'sky_cloud', 'night_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.85 * this.k });
-        if (lit > 0.05) drawSprite(ctx, 'sky_cloud', 'day_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.6 * lit * this.k });
+        if (lit > 0.05) drawSprite(ctx, 'sky_cloud', 'day_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.22 * lit * this.k });
       }
     }
     if (this.id === 'regenbogen') {
@@ -249,7 +251,7 @@ export class Weather {
       const n = Math.round(140 * many * k * heavy), span = w + 160;
       // der Wind treibt den Regen schräg: Tropfen wandern seitlich mit, schräge Striche ab mittlerem Wind
       const drift = this.wind * 160, slant = Math.abs(this.wind) > 0.3 ? Math.sign(this.wind) : 0;
-      ctx.fillStyle = this.flash > 0.3 ? 'rgba(220,225,255,0.75)' : 'rgba(160,190,255,0.55)';
+      ctx.fillStyle = this.flash > 0.3 ? 'rgba(180,190,250,0.62)' : 'rgba(160,190,255,0.55)';
       for (let i = 0; i < n; i++) {
         if (style === 'glitter') ctx.fillStyle = i % 3 === 0 ? 'rgba(200,150,255,0.7)' : 'rgba(120,240,230,0.6)';
         const sp = (260 + hash(i) * 120) * (heavy > 1 ? 1.25 : 1);
@@ -399,7 +401,8 @@ export class Weather {
   /** Blitze und das kurze Aufleuchten des ganzen Himmels. */
   private renderBolts(ctx: CanvasRenderingContext2D, x0: number, w: number, top: number) {
     if (this.flash > 0.02) {
-      ctx.fillStyle = `rgba(225,220,255,${(0.28 * this.flash).toFixed(3)})`;
+      // Runde 27 (Wunsch der Person: keine „Flashbangs“): der Himmel leuchtet nur leise lila auf
+      ctx.fillStyle = `rgba(150,130,210,${(SKY_FLASH * this.flash).toFixed(3)})`;
       ctx.fillRect(x0, top, w, GROUND_Y - top);
     }
     for (const b of this.bolts) {
@@ -415,12 +418,12 @@ export class Weather {
           for (let s = 0; s <= steps; s++) ctx.fillRect(Math.round(ax + (bx - ax) * s / steps), Math.round(ay + (by - ay) * s / steps), wd, wd);
         }
       };
-      line(b.pts, 3, `rgba(170,150,255,${0.5 * a})`);
-      line(b.branch, 2, `rgba(170,150,255,${0.35 * a})`);
-      line(b.pts, 1, `rgba(255,255,255,${a})`);
-      line(b.branch, 1, `rgba(235,230,255,${0.8 * a})`);
-      glow(ctx, b.x, GROUND_Y - 4, 40, '230,220,255', 0.8 * a);
-      this.g.sky.lights.push([b.x, GROUND_Y - 60, 220, a]);
+      line(b.pts, 3, `rgba(150,130,230,${0.35 * a})`);
+      line(b.branch, 2, `rgba(150,130,230,${0.25 * a})`);
+      line(b.pts, 1, `rgba(228,218,255,${0.85 * a})`);
+      line(b.branch, 1, `rgba(210,200,250,${0.6 * a})`);
+      glow(ctx, b.x, GROUND_Y - 4, 34, '200,180,250', 0.4 * a);
+      this.g.sky.lights.push([b.x, GROUND_Y - 60, 160, 0.45 * a]);
     }
   }
 }
