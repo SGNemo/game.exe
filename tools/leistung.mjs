@@ -94,6 +94,8 @@ await page.evaluate(() => {
 
 // --zeit=0..1: Tageszeit setzen (0.2 = tiefe Nacht, 0.7 = Tag, 0.9 = Abend), z. B. um den Nachthimmel zu messen
 if (arg('zeit')) await page.evaluate(z => { const g = window.game; const ph = ((g.time / 600 + 0.36) % 1 + 1) % 1; g.time += ((z - ph) % 1 + 1) % 1 * 600; }, Number(arg('zeit')));
+// --js=<code>: eigener Code nach dem Laden (z. B. --js="g => g.scenery.calmOn = false" zum Vergleich ohne einen Effekt)
+if (arg('js')) await page.evaluate(fn => { new Function('return ' + fn)()(window.game); }, arg('js'));
 if (flag('keys')) await page.evaluate(() => { const pc = window.game.village.pathCache; const o = pc.draw.bind(pc); window.__keys = new Set(); pc.draw = (c, a, b, key, f) => { window.__keys.add(key); return o(c, a, b, key, f); }; });
 // --dauer=N: N Minuten im Zeitraffer (--tempo, Standard ×10, mit Grafik) spielen und Speicher/Mengen beobachten (lange Sitzungen)
 if (arg('dauer')) {

@@ -539,6 +539,8 @@ export class Scenery {
     }
     const midOk = g.zoom >= 0.5;
     // Runde 22: ferne Rückwand je Feld einmal gemalt (weiche Grenzen, Relief, Schatten am Fels) statt Kacheln je Höhle
+    if (!g.headless && this.calmOn) this.syncCalm(map);
+    this.wall.calmSat = !g.headless && this.calmOn && this.calmRows ? this.calmRows.sat : null;
     const baked = !g.headless && this.wall.render(ctx, f, map, ci => this.layer(ALL_CAVES[ci], 'far', true));
     for (const [ci, list] of rects) {
       const cave = ALL_CAVES[ci];
@@ -569,7 +571,7 @@ export class Scenery {
     this.renderHaze(ctx, v);
     this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
-    if (!g.headless && this.calmOn) this.renderCalm(ctx, map, v);
+    if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked);
     this.renderDeco(ctx, v);
   }
 
@@ -578,12 +580,18 @@ export class Scenery {
   private calmKey = '';
   private calmRows: { sat: Float32Array; dim: Float32Array } | null = null;
   /** Je Reihe ein Wert (Mittel der Höhlen-Arten der Reihe, weich über Nachbar-Reihen), als senkrechter Verlauf gemalt: keine Kanten. */
-  private renderCalm(ctx: CanvasRenderingContext2D, map: CaveMap, v: { c0: number; c1: number; r0: number; r1: number }) {
+  private syncCalm(map: CaveMap) {
     const f = this.g.field;
     if (this.calmKey !== map.key || !this.calmRows) {
       this.calmKey = map.key;
       this.calmRows = calmRows(map, f.rows, r => f.rowDepth(r), ci => ALL_CAVES[ci].id);
+      this.wall.calmTag = map.key;
     }
+  }
+  /** `baked`: die Entsättigung steckt schon im Rückwand-Bild (Leistung), dann hier nur noch das Abdunkeln (`multiply`, billig). */
+  private renderCalm(ctx: CanvasRenderingContext2D, v: { c0: number; c1: number; r0: number; r1: number }, baked: boolean) {
+    const f = this.g.field;
+    if (!this.calmRows) return;
     const { sat, dim } = this.calmRows;
     const r0 = Math.max(0, v.r0 - 2), r1 = Math.min(f.rows - 1, v.r1 + 2);
     let any = false;
@@ -596,9 +604,11 @@ export class Scenery {
       return gr;
     };
     const op = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'saturation';
-    ctx.fillStyle = grad(sat, '128,128,128');
-    ctx.fillRect(x0, y0, w, y1 - y0);
+    if (!baked) {
+      ctx.globalCompositeOperation = 'saturation';
+      ctx.fillStyle = grad(sat, '128,128,128');
+      ctx.fillRect(x0, y0, w, y1 - y0);
+    }
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = grad(dim, CALM_TONE);
     ctx.fillRect(x0, y0, w, y1 - y0);
