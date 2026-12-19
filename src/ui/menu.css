@@ -45,7 +45,7 @@ body.inmenu #stage { visibility: hidden; }
 #mainmenu .mm-world .mm-light, #mainmenu .mm-world .mm-dark { display: none; } /* Leistung: game.flattenLayers malt sie in die Leinwand */
 /* dunkler Schleier links, damit Titel und Knöpfe auf der lebendigen Welt gut lesbar bleiben */
 #mainmenu .mm-world::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(8,4,16,.72), rgba(8,4,16,.35) 30%, rgba(8,4,16,0) 48%); }
+  background: linear-gradient(90deg, rgba(8,4,16,.55), rgba(8,4,16,.2) 26%, rgba(8,4,16,0) 40%); }
 
 /* Runde 14: Beschriftung der Kamerafahrt (unten im freien Bild, sanft ein/aus) */
 #mainmenu .mm-cap { position: absolute; bottom: 64px; padding-left: 36px; zoom: var(--ui); pointer-events: none;
@@ -58,3 +58,9 @@ body.inmenu #stage { visibility: hidden; }
 #mainmenu.go .mm-ui { transform: translateX(-120%); opacity: 0; }
 #mainmenu.go .mm-foot { opacity: 0; }
 #mainmenu.go .mm-world::after { opacity: 0; transition: opacity .6s ease; }
+
+/* Runde 25 (Freunde): aufgeräumtes Menü. Ein großer Knopf, darunter kleine Nebenknöpfe in zwei Spalten. */
+.mm-box { width: 300px; gap: 10px; padding: 14px; background: rgba(21,13,36,.82); }
+.mm-box button.mm-main { font-size: 24px; padding: 16px 14px; justify-content: center; }
+.mm-more { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mm-more button { font: 13px Silkscreen, monospace; padding: 8px 6px; justify-content: center; text-align: center; }

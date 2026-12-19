@@ -66,8 +66,17 @@ function openTip(g: Game, get: () => TipInfo | null, portrait?: (c: CanvasRender
   const place = (info: TipInfo) => {
     if (!el) return;
     const [sx, sy] = g.toScreen(info.wx, info.wy);
-    el.style.left = `${Math.round(sx + g.viewX)}px`;
-    el.style.top = `${Math.round(sy)}px`;
+    // Runde 25: Blase bleibt im Bild und legt sich nie über das HUD (vorher schob sie sich am Rand schmal über die Zahlen)
+    const w = el.offsetWidth, h = el.offsetHeight, W = window.innerWidth, m = 8;
+    let x = sx + g.viewX - w / 2;
+    const y = sy - h - 10;
+    x = Math.max(g.viewX + m, Math.min(W - w - m, x));
+    const hud = document.getElementById('hud')?.getBoundingClientRect();
+    if (hud && hud.width > 0 && x < hud.right + m && x + w > hud.left - m && y < hud.bottom && y + h > hud.top) {
+      x = hud.left + hud.width / 2 > W / 2 ? hud.left - w - m : hud.right + m;
+    }
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(Math.max(m, y))}px`;
   };
   const tick = () => {
     if (!el) return;

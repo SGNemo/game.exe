@@ -155,7 +155,7 @@ function renderHall(game: Game, body: HTMLElement, open: (e: FameEntry) => void)
   const s = game.s;
   const list = fameList(s);
   body.innerHTML = `
-    <h2 style="color:#ffd166" class="fame-h"><span class="fame-hico"></span>Ruhmeshalle</h2>
+    <h2 class="fame-h"><span class="fame-hico"></span>Ruhmeshalle</h2>
     <p class="rc-dim">Deine besonderen Krümel, für immer. Klick = Lebenslauf.</p>
     ${headInfo(s, list.length)}
     <div class="fame-hall" style="${wallCss()}">
