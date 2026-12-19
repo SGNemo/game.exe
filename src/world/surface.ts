@@ -10,6 +10,14 @@ import { glow } from './glow';
 import { dayPhase, daylight } from './sky';
 import { WILD_NAME } from './wildpets';
 
+/** Runde 27: Höhe der fernen Bergkette an Stelle x (rein): weiche Wellen aus zwei Rauschen, 60..150 Pixel. */
+export function ridgeHeight(x: number): number {
+  const v = (f: number, sd: number) => {
+    const u = x / f, i = Math.floor(u), r = u - i, s = r * r * (3 - 2 * r);
+    return h1(i + sd) * (1 - s) + h1(i + 1 + sd) * s;
+  };
+  return 60 + 70 * v(140, 11) + 20 * v(47, 53);
+}
 const h1 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /** Ab welcher Stufe welcher Teil erscheint (Übersicht, die Stufen-Texte stehen in data/surface.ts). */
@@ -145,17 +153,24 @@ export class Surface {
   renderBack(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const g = this.g, t = g.time, L = this.level, b = this.biome;
     const sheet = hasSheet(b.sheet) ? b.sheet : 'mountains';
-    const tile = (name: string, anim: string, par: number, lift: number, alpha: number) => {
+    const tile = (name: string, anim: string, par: number, lift: number, alpha: number, tint?: string) => {
       if (alpha <= 0.01 || !hasSheet(name) || !hasAnim(name, anim)) return;
       const sh = sheets[name], off = g.camX * par;
       ctx.globalAlpha = alpha;
       for (let x = Math.floor((x0 - off) / sh.frameW) * sh.frameW; x < x1 - off + sh.frameW; x += sh.frameW)
-        drawSprite(ctx, name, anim, t, x + off + sh.frameW / 2, -sh.frameH / 2 - lift);
+        drawSprite(ctx, name, anim, t, x + off + sh.frameW / 2, -sh.frameH / 2 - lift, tint ? { tint } : undefined);
       ctx.globalAlpha = 1;
     };
     this.renderAurora(ctx, x0, x1);
+    // Runde 27: ganz hinten eine ferne Bergkette als Silhouette in Himmelsfarbe (Tiefe am Horizont)
+    this.renderRidge(ctx, x0, x1);
     // weite Berge sind immer da, am Anfang etwas blasser
-    tile(sheet, 'far', 0.88, 14, 0.75 + 0.25 * Math.min(1, L));
+    const farA = 0.75 + 0.25 * Math.min(1, L);
+    tile(sheet, 'far', 0.88, 14, farA);
+    // Runde 27: Luft-Perspektive: nachts werden die fernen Berge zu dunklen Silhouetten, am Tag liegt leichter Dunst darauf
+    const nt = this.night(), day = 1 - nt;
+    tile(sheet, 'far', 0.88, 14, farA * 0.55 * nt, '#1c1234');
+    tile(sheet, 'far', 0.88, 14, farA * 0.16 * day, '#b8a8dc');
     if (b.id === 'kueste') this.renderSea(ctx, x0, x1);
     // ferne Siedlung: im Tal ab Stufe 3, nach einem Umzug schon ab Stufe 2 (dort ersetzt sie den alten Dorf-Hintergrund)
     const tal = b.id === 'tal';
@@ -165,6 +180,7 @@ export class Surface {
     this.renderLandmark(ctx, 'castle', PART_STAGE.castle, 300, 0.8, 18);
     this.renderLandmark(ctx, 'observatory', PART_STAGE.observatory, -320, 0.8, 16);
     tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near));
+    tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near) * 0.38 * nt, '#1c1234');
     // alter Dorf-Hintergrund (Hügel mit Häuschen) gehört zum lila Tal
     if (b.id === 'tal' && hasSheet('village')) {
       const sh = sheets.village, a = stageAlpha(L, PART_STAGE.backdrop) * 0.9;
@@ -182,6 +198,31 @@ export class Surface {
     this.renderLanterns(ctx);
     this.renderBalloon(ctx);
     this.renderZeppelin(ctx);
+  }
+
+  /**
+   * Runde 27: ferne Bergkette hinter den Bergen, als treppige Pixel-Silhouette in der Farbe des Himmels (etwas dunkler
+   * als der Horizont, so wirkt sie weit weg). Ein Pfad, ein Zeichen-Aufruf. Boden = 0.
+   */
+  private renderRidge(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const sky = this.g.sky, lo = sky.lo, hi = sky.hi;
+    const k = 0.35, dark = 0.72 - 0.08 * this.night();
+    const c = [0, 1, 2].map(i => Math.round((lo[i] + (hi[i] - lo[i]) * k) * dark));
+    const off = this.g.camX * 0.94, step = 3;
+    const path = new Path2D();
+    const sx0 = Math.floor((x0 - off) / step) * step;
+    path.moveTo(sx0 + off, 2);
+    for (let x = sx0; x <= x1 - off + step; x += step) {
+      const hgt = Math.round(ridgeHeight(x) / 2) * 2;
+      path.lineTo(x + off, -hgt);
+      path.lineTo(x + off + step, -hgt);
+    }
+    path.lineTo(x1 + step, 2);
+    path.closePath();
+    ctx.fillStyle = `rgb(${c.join(',')})`;
+    ctx.globalAlpha = 0.9;
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
   }
 
   /** Ein fernes Bauwerk (Sheet surface_late): sitzt bei Kamera über dem Dorf `dx` neben dem Schacht, wandert mit Parallaxe. */
