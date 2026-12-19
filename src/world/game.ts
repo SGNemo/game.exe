@@ -2,7 +2,7 @@
 import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
-import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
+import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { outlined } from './label';
 import { mergeSize, splitWeights, mergeColor } from '../data/merge';
@@ -29,7 +29,7 @@ import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { COSMOS_H, Cosmos } from './cosmos';
-import { Stories, hexRgb } from './stories';
+import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
@@ -282,6 +282,19 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
 const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
+/** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
+export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
+/** Helle Blitz-Farbe gemütlich machen: Weiß wird warm-lila, sehr helle Töne etwas gedämpft (rein, als „r,g,b“). */
+/** Runde 27: Explosions-Bild ohne weißen Kern (Weiß/Hellgelb werden warmes Bernstein). */
+const COZY_BOOM: Record<string, [number, number, number]> = { '246,236,255': [236, 176, 128], '255,244,184': [250, 196, 122], '255,208,77': [242, 164, 72] };
+registerRecolor('cozyboom', (r, g, b) => COZY_BOOM[`${r},${g},${b}`] ?? null);
+export function cozyRgb(hex: string): string {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  const hi = Math.min(r, g, b) / 255;            // 1 = reines Weiß, 0 = gesättigt
+  const k = 0.12 + 0.18 * hi;                    // so viel zum warmen Lila ziehen
+  const mix = (v: number, t: number) => Math.round(v + (t - v) * k);
+  return `${mix(r, 214)},${mix(g, 176)},${mix(b, 206)}`;
+}
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
 /** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
 const BLOCK_BLEND = typeof location === 'undefined' || !/[?&]bloecke=0/.test(location.search);
@@ -1840,7 +1853,7 @@ export class Game {
     if (k.kind === 'glut') this.ignite(t, this.power(k), k);
     if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
-    if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#fff2c8', 7); }
+    if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#ffd8a0', 6); }
     this.hitter = k;
     // Runde 12: Abbau-Klang je Gestein (vor dem Treffer merken, danach kann der Block weg sein)
     const anc = f.anchor(t);
@@ -2944,7 +2957,7 @@ export class Game {
       this.push({ k: 'dot', x: x + (rnd() - 0.5) * 10, y: y + (rnd() - 0.5) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 + rnd() * 0.5, max: 1.1, color, size: rnd() < 0.5 ? 3 : 2, grav: 420 });
     }
     this.push({ k: 'smoke', x, y, vx: (rnd() - 0.5) * 10, vy: -12, life: 0.6, max: 0.6, color: 'rgba(200,190,220,', size: 5, grav: 0 });
-    this.flash(x, y, '#ffffff', 9);
+    this.flash(x, y, '#e8d8f0', 7);
   }
   /** Runde 11: aus welchem Sheet-Bild ein Block gezeichnet wird (für seine Bruchstücke). */
   private fragSource(i: number): [string, number] | null {
@@ -2974,7 +2987,7 @@ export class Game {
   }
   boom(x: number, y: number, r: number, power: number) {
     if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
-    this.flash(x, y, '#fff2c8', r * 0.9);
+    this.flash(x, y, '#ffc890', r * 0.8);
     this.ring(x, y, '#ffb070', r);
     if (this.onScreen(x, y)) sfx('boom');
     for (let k = 0; k < 14 * power; k++) {
@@ -3034,7 +3047,7 @@ export class Game {
     n = fxN(n);
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
-      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#ffffff' : '#ffe9a0', size: 1, grav: 30 });
+      this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#f0e4ff' : '#ffe2a0', size: 1, grav: 30 });
     }
   }
   confetti(x: number, y: number, n: number) {
@@ -3735,7 +3748,7 @@ export class Game {
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const b of this.bolts) {
-      ctx.strokeStyle = `rgba(${b.color},${Math.min(1, b.life * 6)})`;
+      ctx.strokeStyle = `rgba(${b.color === '255,255,255' ? '232,222,250' : b.color},${Math.min(BOLT_ALPHA, b.life * 6)})`;
       ctx.lineWidth = b.w ?? 1.5;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y1);
@@ -3755,7 +3768,7 @@ export class Game {
       if (p.k === 'sprite') {
         const a = sheets.explosion.animations.boom;
         const fr = Math.min(a.frames.length - 1, Math.floor((1 - p.life / p.max) * a.frames.length));
-        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true });
+        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true, alpha: BOOM_ALPHA, pal: 'cozyboom' });
       } else if (p.k === 'frag') {
         const sh = sheets[p.src![0]];
         if (sh) {
@@ -3778,9 +3791,11 @@ export class Game {
         // Runde 25: weicher Lichtschein statt flacher weißer Scheibe
         const k = p.life / p.max;
         ctx.globalAlpha = 1;
-        softGlow(ctx, p.x, p.y, p.size * 1.8, hexRgb(p.color.length === 7 ? p.color : '#ffffff'), 0.75 * k, 'soft');
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = Math.min(1, k * 1.2);
+        // Runde 27 (Wunsch der Person: gemütlich, keine „Flashbangs“): warm getönt und leiser, nie reines Weiß
+        const rgb = cozyRgb(p.color.length === 7 ? p.color : '#ffffff');
+        softGlow(ctx, p.x, p.y, p.size * 1.6, rgb, FLASH_ALPHA * k, 'soft');
+        ctx.fillStyle = `rgb(${rgb})`;
+        ctx.globalAlpha = Math.min(0.8, k);
         ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
       } else if (p.k === 'smoke') {
         // Leistung: gleiche Farbe/Deckkraft in einen Pfad (Deckkraft in 5-%-Stufen), gezeichnet nach der Schleife
@@ -3873,7 +3888,8 @@ export class Game {
     const out = clamp(b.life / 0.5, 0, 1);
     // Farbwechsel: erst kräftig, dann in drei Stufen weg (Pixel-Look statt weichem Verlauf)
     const fl = age < 0.9 ? Math.ceil((1 - age / 0.9) * 4) / 4 : 0;
-    if (fl > 0) { ctx.globalAlpha = 0.32 * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
+    // Runde 27 (Wunsch der Person: keine „Flashbangs“): nur noch ein leiser Farbschleier statt kräftiger Färbung
+    if (fl > 0) { ctx.globalAlpha = SPLASH_TINT * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
     const cy = Math.round(H * 0.5);
     const size = Math.round(Math.min(64 * ui, (W * 0.86) / Math.max(6, b.text.length) / 0.84));
     ctx.globalAlpha = out;

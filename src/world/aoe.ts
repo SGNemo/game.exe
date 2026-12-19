@@ -121,7 +121,6 @@ export class Aoe {
 
   /** Wellen und fliegende Sternschnuppen (Welt-Koordinaten). */
   render(ctx: CanvasRenderingContext2D) {
-    const t = this.g.time;
     for (const w of this.waves) {
       const q = 1 - w.life / w.max;
       if (hasSheet('fx_shockwave') && hasAnim('fx_shockwave', 'wave')) {
@@ -140,11 +139,12 @@ export class Aoe {
       const dx = (m.tx - m.x) / 40, dy = (m.ty - m.y) / 40;
       for (let k = 0; k < 12; k++) {
         const a = (1 - k / 12) * 0.8;
-        ctx.fillStyle = k < 2 ? `rgba(255,255,255,${a})` : `rgba(${k % 2 ? '180,220,255' : '255,170,240'},${a})`;
+        // Runde 27: Kopf warm statt reinweiß, Schweif leiser (keine „Flashbangs“)
+        ctx.fillStyle = k < 2 ? `rgba(255,232,210,${a * 0.75})` : `rgba(${k % 2 ? '160,200,245' : '235,160,225'},${a * 0.7})`;
         const s = Math.max(1, 4 - k * 0.3);
         ctx.fillRect(x - dx * k * 0.5 - s / 2, y - dy * k * 0.5 - s / 2, s, s);
       }
-      glow(ctx, x, y, 14 + Math.sin(t * 20) * 2, '200,230,255', 0.6);
+      glow(ctx, x, y, 13, '190,210,250', 0.4);
     }
     ctx.globalCompositeOperation = 'source-over';
   }
