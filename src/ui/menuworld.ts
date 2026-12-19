@@ -48,8 +48,10 @@ async function demoState(): Promise<GameState | null> {
 
 /** Ab so vielen echten Pixeln zeichnet die Menü-Kulisse mit halber Auflösung (1920x1080 = 2,07 Mio bleibt scharf). */
 const MENU_MAX_PX = 2_400_000;
-/** Runde 25: Dunkelheit im Menü nur zu diesem Anteil (heller, einladender als im Spiel). */
-const MENU_DARK = 0.6;
+/** Dunkelheit im Menü zu diesem Anteil (Runde 26: abends gemütlich, aber Titel/Dorf noch gut zu sehen). */
+const MENU_DARK = 0.8;
+/** Runde 26: Menü beginnt am Abend (Tagesstelle, siehe world/sky.ts). */
+const MENU_EVENING = 0.9;
 
 export class MenuWorld {
   readonly root = document.createElement('div');
@@ -101,8 +103,9 @@ export class MenuWorld {
     g.layers.light = this.light;
     g.layers.fx = this.fx;
     // Tageszeit zufällig (eigenes Dorf: wie es gerade ist, plus etwas Zufall), damit jedes Öffnen anders aussieht
-    // Runde 25: meist heller Tag (Tagesstelle 0,55-0,8 hält im Menü gut 2 Minuten), selten Abend
-    const phase = Math.random() < 0.8 ? 0.55 + Math.random() * 0.25 : 0.84 + Math.random() * 0.06;
+    // Runde 26 (Wunsch der Person: gemütlich und dunkel, keine Flashbangs): Abend bis Nacht, Laternen brennen.
+    // Tagesstelle 0,9-0,98 + gut 3 Minuten Menü bleibt sicher vor dem Morgen (0,42).
+    const phase = MENU_EVENING + Math.random() * 0.08;
     g.time = ((phase - 0.36 + 1) % 1) * DAY_LEN;
     if (Math.random() < 0.35) g.weather.set(MENU_WEATHER[Math.floor(Math.random() * MENU_WEATHER.length)], true);
     this.shotI = 0; // Runde 25: immer im hellen Dorf anfangen (erster Eindruck)
