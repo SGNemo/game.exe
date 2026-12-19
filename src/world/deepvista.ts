@@ -53,7 +53,9 @@ export function kernRow(depth0: number, span: number, rows: number, kd: number):
 /** Ablauf des Kernbruch-Moments (Sekunden). Rein, damit testbar. */
 export const BREAK_CHARGE = 1.8, BREAK_WHITE = 0.7, BREAK_FADE = 1.8;
 export const BREAK_PEAK = BREAK_CHARGE + BREAK_WHITE, BREAK_END = BREAK_PEAK + BREAK_FADE;
-/** Helligkeit der Überblendung (0..1) zur Zeit T: steigt weich an, bleibt kurz, klingt weich ab. */
+/** Höchste Deckkraft des warmen Dunkels bzw. des goldenen Kern-Scheins in der Überblendung. */
+export const BREAK_DARK = 0.94, BREAK_CORE = 0.32;
+/** Stärke der Überblendung (0..1) zur Zeit T: steigt weich an, bleibt kurz, klingt weich ab. */
 export function breakWhite(T: number): number {
   if (T < BREAK_CHARGE) return 0;
   if (T < BREAK_PEAK) { const p = (T - BREAK_CHARGE) / BREAK_WHITE; return p * p * (3 - 2 * p); }
@@ -575,8 +577,8 @@ export class DeepVista {
       }
       // großer Schein
       const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * (0.15 + 0.5 * p * p));
-      gr.addColorStop(0, `rgba(255,240,200,${(0.5 + 0.4 * p).toFixed(3)})`);
-      gr.addColorStop(0.4, `rgba(255,150,70,${(0.25 * p).toFixed(3)})`);
+      gr.addColorStop(0, `rgba(255,214,150,${(0.3 + 0.22 * p).toFixed(3)})`);
+      gr.addColorStop(0.4, `rgba(255,140,60,${(0.16 * p).toFixed(3)})`);
       gr.addColorStop(1, 'rgba(255,120,50,0)');
       ctx.fillStyle = gr;
       ctx.fillRect(0, 0, W, H);
@@ -597,9 +599,19 @@ export class DeepVista {
       }
       ctx.globalCompositeOperation = 'source-over';
     }
-    // Überblendung in warmes Weiß
+    // Runde 26 (Wunsch der Person: keine „Flashbangs“): statt Weiß blendet das Bild in warmes Dunkel,
+    // in der Mitte glimmt ein goldener Kern. Verdeckt den Wechsel in den neuen Lauf genauso.
     const wh = breakWhite(T);
-    if (wh > 0) { ctx.fillStyle = `rgba(255,244,222,${wh.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    if (wh > 0) {
+      ctx.fillStyle = `rgba(26,12,8,${(BREAK_DARK * wh).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+      const core = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.min(W, H) * 0.55);
+      core.addColorStop(0, `rgba(255,170,90,${(BREAK_CORE * wh).toFixed(3)})`);
+      core.addColorStop(0.5, `rgba(200,90,40,${(BREAK_CORE * 0.35 * wh).toFixed(3)})`);
+      core.addColorStop(1, 'rgba(120,40,20,0)');
+      ctx.fillStyle = core;
+      ctx.fillRect(0, 0, W, H);
+    }
     // Schriftzug während des Höhepunkts
     if (T > BREAK_CHARGE + 0.2 && T < BREAK_END - 0.2) {
       const a = Math.min(1, (T - BREAK_CHARGE - 0.2) / 0.3, (BREAK_END - 0.2 - T) / 0.5);

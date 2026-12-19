@@ -250,8 +250,9 @@ body.collapsed #side { transform: translateX(100%); }
 .reveal > .card { width: 170px; opacity: 0; transform: translateY(30px) rotateY(90deg); transition: transform .45s cubic-bezier(.2,1.4,.4,1), opacity .2s; }
 .reveal > .card.in { opacity: 1; transform: none; }
 .screenflash { position: fixed; inset: 0; pointer-events: none; z-index: 30; mix-blend-mode: screen; }
-.quake { animation: quake .45s; }
-@keyframes quake { 20% { transform: translate(-6px, 3px); } 40% { transform: translate(5px, -4px); } 60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 3px); } }
+.quake { animation: quake .6s ease-out; }
+/* Runde 26: kein Wackeln mehr, nur ein weiches Aufatmen der Bühne */
+@keyframes quake { 30% { transform: scale(1.008); } 100% { transform: none; } }
 .tag { font: 12px Silkscreen, monospace; padding: 1px 6px; border-radius: 0; background: var(--ok); color: #13241a; }
 .tag.up2 { background: var(--ore); color: #2a1d05; }
 .tag.dup { background: var(--line); color: var(--ink); }
@@ -335,8 +336,8 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 .cardwrap.isholo.flip .cardrays { display: block; background: repeating-conic-gradient(rgba(255,255,255,.35) 0 6deg, transparent 6deg 16deg); animation: spin 4s linear infinite, huecycle 1.5s linear infinite; }
 .tag.holo, .rainbow { background: linear-gradient(90deg, #ff4fb4, #ffd04d, #5cf07a, #3ff0dc, #bd6bff); color: #120c1c; }
 .rainbow { -webkit-background-clip: text; background-clip: text; color: transparent; }
-.quake2 { animation: quake2 .7s; }
-@keyframes quake2 { 10% { transform: translate(-10px, 6px) rotate(-1deg); } 25% { transform: translate(9px, -7px) rotate(1deg); } 40% { transform: translate(-8px, -4px); } 55% { transform: translate(6px, 5px); } 70% { transform: translate(-4px, 2px); } 85% { transform: translate(2px, -2px); } }
+.quake2 { animation: quake2 .9s ease-out; }
+@keyframes quake2 { 25% { transform: scale(1.016); } 100% { transform: none; } }
 .packodds { margin-top: 8px; font-size: 13px; color: var(--dim); max-width: 420px; }
 .packsum { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; width: 100%; margin-bottom: 6px; }
 .confetti.star { width: auto; height: auto; image-rendering: pixelated; }
@@ -774,6 +775,10 @@ body.collapsed #camctl { right: 44px; }
 
 /* Pixel-Teilchen (Funken, Feuerwerk) und aufsteigende Schriftzüge */
 .jbit { position: fixed; pointer-events: none; z-index: 21; image-rendering: pixelated; }
+.jhalo { position: fixed; pointer-events: none; z-index: 20; border-radius: 50%; mix-blend-mode: screen; opacity: 0; }
+.jlevel { position: fixed; pointer-events: none; z-index: 21; transform: translate(-50%,-50%); text-align: center; font-family: Silkscreen, monospace; color: #b8ffc4; text-shadow: 3px 3px 0 #0b1a10, 0 0 16px rgba(120,255,150,.3); line-height: 1; }
+.jlevel small { display: block; font-size: calc(18px * var(--ui)); letter-spacing: .3em; color: #ffe6a0; margin-bottom: calc(4px * var(--ui)); }
+.jlevel b { display: inline-block; font-size: calc(64px * var(--ui)); font-weight: normal; }
 .jrocket { box-shadow: 0 6px 0 -1px rgba(255,255,255,.35); }
 .jtag { position: fixed; pointer-events: none; z-index: 22; font: calc(16px * var(--ui)) Silkscreen, monospace; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 /* Zähler-Pop */
