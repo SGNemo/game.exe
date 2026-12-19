@@ -37,8 +37,8 @@ THINGS = ("relic", "loot", "env_small", "env_tree", "camp", "cozy_big", "grave",
 
 
 def wants(name):
-    return (name.startswith("krumel") or name in ("ktool", "kwings") or name in FIGURES or name in THINGS
-            or name.startswith("monster_") or name.startswith("boss_"))
+    # Runde 29: Monster/Figuren/Dinge wieder eckig (Wunsch der Person: Pixel-Stil behalten)
+    return name.startswith("krumel") or name in ("ktool", "kwings")
 
 
 def eyes_for(name):
