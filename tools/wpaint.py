@@ -17,8 +17,10 @@ def hx(c):
 
 
 class Pic:
-    def __init__(self, w, h, seed=0, outline="#120c1c"):
+    def __init__(self, w, h, seed=0, outline="#120c1c", vol=False, texk=1.0):
         self.w, self.h = w, h
+        self.texk = texk                            # Runde 25: Rauschen dämpfen (sauberer)
+        self.vol = vol                              # Runde 25: runde Teile (Kern heller, breiterer Schatten unten rechts)
         self.part = np.zeros((h, w), np.int32)
         self.lvl = np.zeros((h, w), np.int32)      # Zusatz-Stufe je Pixel (Muster, Kerben)
         self.parts = [None]
@@ -69,12 +71,12 @@ class Pic:
         return m
 
     # ------------------------------------------------------------ Malen
-    def add(self, mask, ramp, base=None, tex=0.0, rim=True, sep=True, grad=0.35, shade=True):
+    def add(self, mask, ramp, base=None, tex=0.0, rim=True, sep=True, grad=0.35, shade=True, vol=True):
         """Neuer Teil vor allem bisherigen. ramp: Farben dunkel -> hell. base: Stufe der Fläche."""
         ramp = [hx(c) if isinstance(c, str) else c for c in ramp]
         pid = len(self.parts)
         self.parts.append(dict(ramp=ramp, base=len(ramp) // 2 if base is None else base, tex=tex, rim=rim,
-                               sep=sep, grad=grad, shade=shade))
+                               sep=sep, grad=grad, shade=shade, vol=vol))
         self.part[mask] = pid
         self.lvl[mask] = 0
         return pid
@@ -107,6 +109,8 @@ class Pic:
             return r
         up, dn, lf, rt = sh(P, 0, 1), sh(P, 0, -1), sh(P, 1, 0), sh(P, -1, 0)
         dn2 = sh(P, 0, -2)
+        if self.vol:
+            d2 = sh(P, -2, -2)
         rng = self.rng
         noise = np.array([[rng.random() for _ in range(w)] for _ in range(h)])
         for pid in range(1, len(self.parts)):
@@ -125,8 +129,16 @@ class Pic:
                     L += ((up != pid) | (lf != pid)).astype(np.int32)
                     L -= ((dn != pid) | (rt != pid)).astype(np.int32)
                     L -= ((dn2 != pid) & (dn == pid)).astype(np.int32) * (1 if d["grad"] else 0)
-            if d["tex"]:
-                L += (noise < d["tex"] * .5).astype(np.int32) - (noise > 1 - d["tex"] * .5).astype(np.int32)
+                    if self.vol and d.get("vol", True):
+                        # Kern: Pixel, die 3 Schritte nach oben links und unten rechts noch im Teil liegen
+                        core = M.copy()
+                        for dx, dy in ((3, 3), (-2, -2), (3, -1), (-1, 3)):
+                            core &= sh(P, dx, dy) == pid
+                        L += (core & (sh(P, 2, 2) == pid) & (sh(P, 4, 4) == pid)).astype(np.int32)
+                        L -= ((d2 != pid) & (rt == pid) & (dn == pid)).astype(np.int32)
+            if d["tex"] * self.texk:
+                tx = d["tex"] * self.texk
+                L += (noise < tx * .5).astype(np.int32) - (noise > 1 - tx * .5).astype(np.int32)
             if d["sep"]:
                 behind = np.zeros((h, w), bool)
                 for nb in (up, dn, lf, rt):

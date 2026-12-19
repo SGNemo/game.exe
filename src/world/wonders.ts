@@ -488,7 +488,7 @@ export class Wonders {
       const anim = wonderAnim(p.def.id, p.gold);
       const frame = wonderFrame(p.def.id, t);
       ctx.save();
-      ctx.globalAlpha = anim ? (p.gold ? 0.85 : 0.75) : p.gold ? 0.8 : 0.62;
+      ctx.globalAlpha = anim ? (p.gold ? 0.92 : 0.88) : p.gold ? 0.8 : 0.62; // Runde 25: klarer (Sprites sind dunkel genug gemalt)
       if (anim) drawSprite(ctx, 'wonder', anim, t, x, y, { frame });
       else { const img = wonderImage(p.def.id, frame, p.gold); if (img) ctx.drawImage(img, Math.round(x - WONDER_W / 2), Math.round(y - WONDER_H / 2)); }
       ctx.restore();
