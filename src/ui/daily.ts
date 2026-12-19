@@ -145,7 +145,7 @@ function openDaily() {
   const s = game.s;
   refreshDaily(s);
   const p = openModal(`
-    <h2 style="color:#ffe066">Tagesaufgaben</h2>
+    <h2>Tagesaufgaben</h2>
     <p class="dailynote">3 kleine Ziele für heute, meist von selbst. Verpasst? Morgen gibt es neue.</p>
     <div id="dailybox"></div>
     <div class="dchest"><span id="dchestimg"></span><p class="dailynote" id="dailychest"></p></div>
