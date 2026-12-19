@@ -177,6 +177,7 @@ export class MenuWorld {
 
   fit(menuW: number) {
     this.menuW = menuW;
+    this.g.skyInset = menuW; // Sonne/Mond nicht hinter dem Titel
     // Leistung (Wunsch der Person: Menü ruckelte auf 2560x1440): große Fenster mit halber Auflösung zeichnen.
     // Die Kulisse ist Pixel-Art hinter dem Menü, das fällt kaum auf, spart aber 3/4 der Pixel.
     const w = innerWidth, h = innerHeight, raw = devicePixelRatio || 1;
