@@ -7,6 +7,7 @@ import {
   scalePayout, SCRATCH_JACK_KEYS, SCRATCH_JACK_SECS, ticketGrid, type Payout, type TicketPrizeDef, type TicketSym,
 } from '../data/luck';
 import type { Prize } from '../data/plinko';
+import { stubeBonus } from '../data/stubenkruemel';
 import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
 import type { Game } from './game';
@@ -81,8 +82,8 @@ export class LuckSystem {
   /** Treffer im Jackpot-Fach: mit dem Los-Fach ab und zu ein Los (mit Pause dazwischen). */
   jackpotBinHit(x: number, y: number) {
     const l = this.g.st.plinko.losfach;
-    if (!l || !this.ticketsOn() || this.losT < losCooldown(l)) return;
-    if (Math.random() < losChance(l)) { this.losT = 0; this.addTicket(1, x, y - 6); }
+    if (!l || !this.ticketsOn() || this.losT < losCooldown(l) / stubeBonus(this.g.s.stubeKr ?? [], 'los')) return;
+    if (Math.random() < losChance(l) * stubeBonus(this.g.s.stubeKr ?? [], 'los')) { this.losT = 0; this.addTicket(1, x, y - 6); }
   }
 
   /** Nimmt ein Los aus dem Vorrat und legt das Feld fest (der Gewinn steht schon vorher fest). */
@@ -91,7 +92,7 @@ export class LuckSystem {
     if (this.ticket && !this.ticket.claimed) return this.ticket;
     if ((gs.tickets || 0) <= 0) return null;
     gs.tickets = (gs.tickets || 0) - 1;
-    const gold = Math.random() < GOLD_TICKET_CHANCE;
+    const gold = Math.random() < GOLD_TICKET_CHANCE + stubeBonus(this.g.s.stubeKr ?? [], 'gold');
     const def = rollTicketPrize(Math.random, gold);
     // zweiter Drilling: ein anderes Symbol, nie zweimal Jackpot
     let def2: TicketPrizeDef | null = null;

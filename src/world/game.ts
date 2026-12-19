@@ -64,7 +64,8 @@ import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
 import { claimMonuments, MON_TIERS } from '../data/denkmal';
-import { BALL_BUNDLE, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { newBreaker, stepBreaker, breakerMult, BREAKER_MULT, BREAKER_SEC, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
@@ -2339,7 +2340,10 @@ export class Game {
     // Runde 12: Bruchstein zum Bauen von Gebäuden (ab der Dorf-Freischaltung)
     if (rnd() < STONE_CHANCE && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
-    this.s.run.maxDepth = Math.max(this.s.run.maxDepth, f.depth(i) + (giga ? 2 : 1));
+    const runDeep = f.depth(i) + (giga ? 2 : 1), newDeep = runDeep > this.s.run.maxDepth;
+    this.s.run.maxDepth = Math.max(this.s.run.maxDepth, runDeep);
+    // Runde 26: Stuben-Krümel tauchen auf, wenn man zum ersten Mal in ihre Tiefe gräbt (höchstens einer je neuer Tiefe)
+    if (newDeep) this.findStubeKruemel(x, y);
     this.debris(x, y, this.colorOf(i));
     if (this.onScreen(x, y)) wsfx('break', 0.85 + rnd() * 0.3, matOf(f.ore(i), special));
     if (giga) {
@@ -2716,6 +2720,23 @@ export class Game {
     this.balls = out.concat(add);
   }
 
+  /** Runde 26: ein verirrter Krümel zieht in die Spielstube (data/stubenkruemel.ts). Kein `rnd()`. */
+  /** Runde 26: Nagelputzer lässt Nägel schneller aufsteigen. */
+  private get pegXpStep() { return stubeBonus(this.s.stubeKr ?? [], 'nagel'); }
+
+  private findStubeKruemel(x: number, y: number) {
+    const s = this.s;
+    const k = stubeDue(s.stubeKr ??= [], isUnlocked(s, 'rubbel'), s.run.maxDepth);
+    if (!k) return;
+    s.stubeKr.push(k.id);
+    this.boardHall.stube.fresh = k.id;
+    this.st.plinko = computePlinkoStats(s);
+    if (this.headless) return;
+    this.rewards.toast({ text: `${k.name} zieht in die Spielstube!`, sub: k.text, color: '#ffd36a' });
+    this.float(x, y - 12, k.name + '!', FC.mult, 9);
+    this.sparkle(x, y, 10);
+  }
+
   /**
    * Nagel-Level: jeder Treffer zählt für den Nagel (Mini-Kugeln nicht), Level steigt mit den Treffern.
    * Die Kugel merkt sich die Summe der Level, beim Landen gibt das ×(1 + 1,5 % × Summe) (data/plinkofun.ts).
@@ -2724,7 +2745,7 @@ export class Game {
     if (!p.key || !isUnlocked(this.s, 'brett')) return;
     if (p.lv) b.lvSum = (b.lvSum || 0) + p.lv;
     if (b.kind === 'mini' || (p.lv || 0) >= PEG_LV_MAX) return;
-    p.xp = (p.xp || 0) + 1;
+    p.xp = (p.xp || 0) + this.pegXpStep;
     (this.s.run.pegXp ??= {})[p.key] = p.xp;
     const lv = pegLevel(p.xp);
     if (lv === p.lv) return;
