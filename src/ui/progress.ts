@@ -33,7 +33,8 @@ export function updateGoals(game: Game) {
   const el = $('goal');
   el.classList.toggle('locked', !!lock);
   $('goaltxt').textContent = g.text;
-  $('goalrew').textContent = lock ? `Geht noch nicht: ${lock}` : goalRewardText(g, s.oreRate);
+  const need = lock ? null : g.need?.(s);
+  $('goalrew').textContent = lock ? `Geht noch nicht: ${lock}` : need ?? goalRewardText(g, s.oreRate);
   ($('goalbar') as HTMLElement).style.width = Math.round(g.prog(s) * 100) + '%';
 
   const ph = phaseOf(s);
