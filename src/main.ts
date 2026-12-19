@@ -274,6 +274,7 @@ async function start() {
   musicProgress();
   window.setInterval(musicProgress, 3000);
   game.onJukebox = () => openJukebox();
+  game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern

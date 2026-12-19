@@ -462,6 +462,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
+  /** Runde 25: Klick auf die Los-Bude in der Spielstube öffnet die Rubbellose. */
+  onScratch?: () => void;
   /** Runde 15: Glücksrad-Fenster öffnen */
   onWheel?: () => void;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
@@ -2803,6 +2805,7 @@ export class Game {
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
+    if (this.boardHall.stube.click(x, y)) { this.userActed(); return true; }
     if (this.monsters.click(x, y)) return true;
     if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -2843,6 +2846,7 @@ export class Game {
     this.pets.hover = pet?.key ?? null;
     if (pet) { this.hover = null; return true; }
     if (this.chute.hit(x, y) && this.s.store.n > 0) { this.hover = null; return true; }
+    if (this.boardHall.stube.hit(x, y)) { this.hover = null; return true; }
     let h: EnvProp | 'board' | null = this.village.pickVillager(x, y) ? null : this.village.pick(x, y);
     if (!h && isUnlocked(this.s, 'brett') && x >= this.boardLeft - 6 && x <= this.boardRight + 6 && y >= this.boardTop - 30 && y <= this.boardBottom() + 20) h = 'board';
     this.hover = h;
