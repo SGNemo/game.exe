@@ -16,6 +16,7 @@ import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 import { Spielstube } from './spielstube';
 import { STUBE_PAD } from '../data/spielstube';
+import { paintUnder, UNDER_SIDE, UNDER_BELOW } from './underrock';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -60,10 +61,15 @@ export class BoardHall {
   private cacheKey = '';
   private solidPat: CanvasPattern | null = null;
   private solidKey = '';
+  /** Runde 29: Deko im Fels um und unter der Halle (Schichten, Kristalle, Grotten). */
+  under = true;
+  private underImg: HTMLCanvasElement | null = null;
+  private underKey = '';
   /** Runde 25: die Halle als gemütliche Spielstube (Möbel, Los-Bude, Klavier, Lichterketten). */
   stube: Spielstube;
   constructor(private g: Game) {
     if (typeof location !== 'undefined' && /[?&]halle=0/.test(location.search)) this.on = false;
+    if (typeof location !== 'undefined' && /[?&]unterfels=0/.test(location.search)) this.under = false;
     this.stube = new Spielstube(g);
   }
   /** Zwischenspeicher verwerfen (nach Umschalten der Stube). */
@@ -127,6 +133,22 @@ export class BoardHall {
       const fl = f.left, fr = f.left + f.width;
       if (fl < bx0) ctx.fillRect(fl, b.top, bx0 - fl, 3);
       if (fr > bx1) ctx.fillRect(bx1, b.top, fr - bx1, 3);
+    }
+    // Runde 29: Fels um und unter der Halle mit dezenter Deko statt leerer dunkler Fläche
+    if (this.under) {
+      const W = bx1 - bx0 + 2 * UNDER_SIDE, H = by1 - b.top + UNDER_BELOW;
+      const uk = `${W}|${H}|${bx0}|${b.top}`;
+      if (uk !== this.underKey || !this.underImg) {
+        this.underImg = paintUnder(W, H, { x: UNDER_SIDE, y: 0, w: bx1 - bx0, h: by1 - b.top }, 0x5eed);
+        this.underKey = uk;
+      }
+      const ux = bx0 - UNDER_SIDE;
+      if (ux < v.x1 && ux + W > v.x0 && b.top < v.y1 && b.top + H > v.y0) {
+        const sm0 = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(this.underImg, ux, b.top);
+        ctx.imageSmoothingEnabled = sm0;
+      }
     }
     // Halle aus dem Zwischenspeicher
     const pxo = g.px as unknown as { slotOn?: () => boolean };

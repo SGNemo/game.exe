@@ -119,6 +119,11 @@ export function openBuildingInfo(g: Game, prop: EnvProp) {
     const info = p && g.village.info(p);
     return p && info ? { ...info, wx: p.x, wy: GROUND_Y + g.village.topY(p) } : null;
   });
+  // Runde 29: Auswahlrahmen, solange die Blase offen ist
+  if (el) {
+    g.village.picked = { kind, n };
+    onClose = () => { if (g.village.picked?.kind === kind && g.village.picked?.n === n) g.village.picked = null; };
+  }
 }
 
 /** Runde 12: Karte eines Dorfbewohners. Folgt dem Bewohner; ◀ ▶ blättert durchs Dorf. */

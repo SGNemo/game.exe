@@ -1,7 +1,6 @@
 // Flächen-Schaden im Feld: Beben-Biss, Bröckel-Kette und Sternschnuppen.
 // Treffer laufen über eine Warteschlange (kleine Verzögerung), damit Ketten als Welle sichtbar sind
 // und sich nie rekursiv aufschaukeln.
-import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { sfx } from '../sfx';
 import { BLOCK } from './field';
 import { glow } from './glow';
@@ -9,6 +8,7 @@ import type { Game } from './game';
 
 const rnd = Math.random;
 const MAX_QUEUE = 600;
+const WAVE_ALPHA = 0.4; // Beben-Ringe (Runde 29, ruhiger)
 
 interface Pending { i: number; dmg: number; t: number; gen: number }
 interface Wave { x: number; y: number; r: number; life: number; max: number; color: string }
@@ -35,7 +35,7 @@ export class Aoe {
       if (j >= 0 && f.isAlive(j)) this.push(j, dmg * 0.6, 0.04 * (Math.abs(dx) + Math.abs(dy)));
     }
     const [cx, cy] = f.center(cell);
-    this.wave(cx, cy, (r + 0.6) * BLOCK, '255,220,160');
+    this.wave(cx, cy, (r + 0.6) * BLOCK, '255,214,170');
     this.g.shake = Math.max(this.g.shake, 1.5);
     if (rnd() < 0.3) this.g.float(cx, cy - 10, 'BEBEN!', '#ffd9a0', 6);
   }
@@ -112,8 +112,8 @@ export class Aoe {
     }
     g.boom(m.tx, m.ty, 20 + r * 10, 1.4);
     g.sparkle(m.tx, m.ty, 18);
-    this.wave(m.tx, m.ty, (r + 1) * BLOCK, '180,220,255');
-    this.wave(m.tx, m.ty, (r + 2) * BLOCK, '255,200,255');
+    this.wave(m.tx, m.ty, (r + 1) * BLOCK, '230,200,190');
+    this.wave(m.tx, m.ty, (r + 2) * BLOCK, '220,180,230');
     g.float(m.tx, m.ty - 14, 'STERNSCHNUPPE!', '#b6f0ff', 9);
     g.shake = Math.max(g.shake, 5);
     if (g.onScreen(m.tx, m.ty)) sfx('boom');
@@ -123,12 +123,9 @@ export class Aoe {
   render(ctx: CanvasRenderingContext2D) {
     for (const w of this.waves) {
       const q = 1 - w.life / w.max;
-      if (hasSheet('fx_shockwave') && hasAnim('fx_shockwave', 'wave')) {
-        drawSprite(ctx, 'fx_shockwave', 'wave', 0, w.x, w.y, { frame: Math.floor(q * 5), scale: (w.r * 2) / 48, alpha: 1 - q * 0.5 });
-        continue;
-      }
-      ctx.strokeStyle = `rgba(${w.color},${0.7 * (1 - q)})`;
-      ctx.lineWidth = 2 - q;
+      // Runde 29: dünner, warmer Ring statt dickem hochskaliertem Bild (ruhiger)
+      ctx.strokeStyle = `rgba(${w.color},${WAVE_ALPHA * (1 - q)})`;
+      ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(w.x, w.y, 3 + q * w.r, 0, Math.PI * 2); ctx.stroke();
     }
     if (!this.meteors.length) return;
