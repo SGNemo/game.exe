@@ -29,7 +29,7 @@ import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { COSMOS_H, Cosmos } from './cosmos';
-import { Stories } from './stories';
+import { Stories, hexRgb } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
@@ -58,7 +58,7 @@ import { RockVariety } from './rockvariety';
 import { FieldCache } from './fieldcache';
 import { Fog } from './fog';
 import { RectBatch } from './batch';
-import { glow } from './glow';
+import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
@@ -241,6 +241,23 @@ const ORE_COLOR: Record<string, string> = {
 const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
 /** Runde 14: Zwischenspeicher für ruhende Blöcke (zum Vergleichen im Browser abschaltbar: ?feldcache=0) */
+/**
+ * Runde 25 (Gesamtbild ruhiger): Treffer-Blitz hellt den Block auf, statt ihn flach weiß zu übermalen
+ * (viele graben gleichzeitig → vorher lauter flache helle Kacheln). Textur bleibt sichtbar, Kante 1 px weicher.
+ */
+function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number, size: number) {
+  const op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = '#fff0d8';
+  ctx.globalAlpha = fl * 0.16;
+  ctx.fillRect(L, T, size, size);
+  ctx.globalAlpha = fl * 0.14;
+  ctx.fillRect(L + 1, T + 1, size - 2, size - 2);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = op;
+}
+/** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
+const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
 /** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
 const BLOCK_BLEND = typeof location === 'undefined' || !/[?&]bloecke=0/.test(location.search);
@@ -1482,7 +1499,7 @@ export class Game {
       const [cx, cy] = f.center(i);
       if (!this.onScreen(cx, cy)) continue;
       const a = Math.min(1, v * 2);
-      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: 0.85 * a }); continue; }
+      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: 0.6 * a }); continue; }
       ctx.fillStyle = `rgba(150,225,255,${0.28 * a})`;
       ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK);
       ctx.fillStyle = `rgba(230,250,255,${0.7 * a})`;
@@ -2993,6 +3010,9 @@ export class Game {
       o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + 4, Math.max(o.size, size) + 0.4);
       return;
     }
+    // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_CROWD in der Nähe,
+    // sonst wird das Feld zur Textwand. Der Effekt (Ring, Blitz) passiert trotzdem.
+    if (size <= 8 && this.wordsNear(x, y) >= FLOAT_CROWD) return;
     if (this.floaters.length > 80) this.floaters.shift();
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0 });
   }
@@ -3014,9 +3034,20 @@ export class Game {
     const c = coinSplit(val);
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text: pre + fmt(c.v) + suf, color, life: 1, size, n: 1, val, pre, suf, pop: 0, coin: c.t });
   }
+  /** Wie viele frische kleine Wort-Texte (keine Zahlen) im Umkreis von FLOAT_CROWD_R Bildschirm-Pixeln schweben. */
+  private wordsNear(x: number, y: number): number {
+    const r = FLOAT_CROWD_R / Math.max(0.2, this.zoom), r2 = r * r;
+    let n = 0;
+    for (const o of this.floaters) {
+      if (o.val !== undefined || o.life < 0.3 || o.size > 12) continue;
+      const dx = o.x - x, dy = o.y - y;
+      if (dx * dx + dy * dy <= r2) n++;
+    }
+    return n;
+  }
   /** Ein frischer Schwebe-Text derselben Art in der Nähe (Abstand in Bildschirm-Pixeln, also zoom-abhängig). */
   private nearFloater(x: number, y: number, color: string, text?: string, numKey?: string): Floater | null {
-    const r = 46 / Math.max(0.2, this.zoom), r2 = r * r;
+    const r = 64 / Math.max(0.2, this.zoom), r2 = r * r;
     const fl = this.floaters;
     for (let i = fl.length - 1; i >= 0; i--) {
       const o = fl[i];
@@ -3602,7 +3633,7 @@ export class Game {
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
       // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
       if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
-      if (k.weight > 1 && this.zoom >= 2 && k.stare <= 0) {
+      if (k.weight > 1 && this.zoom >= 3.2 && k.stare <= 0) { // Runde 25: erst ganz nah (vorher Zahlen-Wald im Gewusel)
         // Bündel-Zahl über dem Kopf (nur nah dran, sonst reicht der Ring)
         ctx.font = '6px Tiny5, monospace';
         ctx.textAlign = 'center';
@@ -3683,18 +3714,21 @@ export class Game {
       } else if (p.k === 'home') {
         if (!(p.target === 'ore' && this.fogAt(p.x, p.y))) drawSprite(ctx, 'ore', p.sprite!, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3), smooth: true });
       } else if (p.k === 'ring') {
+        // Runde 25: feiner Ring (1 px, etwas leiser), vorher dicke Vektor-Kreise überall im Feld
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = p.life / p.max;
-        ctx.lineWidth = 2;
+        ctx.globalAlpha = (p.life / p.max) * 0.7;
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (1 - p.life / p.max) + 2, 0, Math.PI * 2);
         ctx.stroke();
       } else if (p.k === 'flash') {
-        ctx.globalAlpha = (p.life / p.max) * 0.8;
+        // Runde 25: weicher Lichtschein statt flacher weißer Scheibe
+        const k = p.life / p.max;
+        ctx.globalAlpha = 1;
+        softGlow(ctx, p.x, p.y, p.size * 1.8, hexRgb(p.color.length === 7 ? p.color : '#ffffff'), 0.75 * k, 'soft');
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.min(1, k * 1.2);
+        ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
       } else if (p.k === 'smoke') {
         // Leistung: gleiche Farbe/Deckkraft in einen Pfad (Deckkraft in 5-%-Stufen), gezeichnet nach der Schleife
         pb.add(p.color + (Math.round(7 * (p.life / p.max)) / 20).toFixed(2) + ')|1', p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
@@ -4004,12 +4038,7 @@ export class Game {
         }
         const dn = this.denyFx.get(i);
         if (dn !== undefined) for (const [ox, oy] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) this.drawDeny(ctx, gx + ox, gy + oy, dn);
-        if (f.flash[i] > 0) {
-          ctx.globalAlpha = f.flash[i] * 0.4;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(gx - BLOCK, gy - BLOCK, BLOCK * 2, BLOCK * 2);
-          ctx.globalAlpha = 1;
-        }
+        if (f.flash[i] > 0) hitGlow(ctx, f.flash[i], gx - BLOCK, gy - BLOCK, BLOCK * 2);
         glows.push([gx, gy, '255,122,224', 14 + 2 * Math.sin(t * 0.8 + i), 0.3 + 0.1 * Math.sin(t * 0.8 + i)]);
         selfGlow(i, gx, gy, ore, 0, 2, 1.7);
         if (rimOn) for (const c of f.cellsOf(i)) this.rim(ctx, f, c);
@@ -4079,12 +4108,7 @@ export class Game {
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
       const dn = this.denyFx.get(i);
       if (dn !== undefined) this.drawDeny(ctx, x, y, dn);
-      if (f.flash[i] > 0) {
-        ctx.globalAlpha = f.flash[i] * 0.5;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
-        ctx.globalAlpha = 1;
-      }
+      if (f.flash[i] > 0) hitGlow(ctx, f.flash[i], x - BLOCK / 2, y - BLOCK / 2, BLOCK);
       // Erz glitzert: dicke Adern oft, normale ab und zu (Funkel-Sprite, sonst ein Pixel)
       const d = f.density[i];
       if (!sp && d >= 1 && SPARKLY_ORE.has(f.ore(i))) {
