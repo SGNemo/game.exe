@@ -174,3 +174,16 @@ describe('Verlorene Bauten (Runde 23)', () => {
     expect(lost.has(f.at(9, 4)) && lost.has(f.at(10, 4))).toBe(true);
   });
 });
+
+describe('Krümel-Animation (Runde 27)', () => {
+  it('Graben schwingt weich, Atmen nur in Ruhe, Schritt-Tempo gedeckelt', async () => {
+    const { lungeCurve, restBreath, strideRate, STRIDE_MAX } = await import('../src/world/game');
+    expect(lungeCurve(1)).toBeCloseTo(0);
+    expect(lungeCurve(0)).toBe(0);
+    expect(lungeCurve(0.5)).toBeCloseTo(1);
+    for (let p = 0; p <= 1; p += 0.05) expect(lungeCurve(p)).toBeGreaterThanOrEqual(0);
+    expect(restBreath('walk', 1, 0)).toBe(0);
+    for (let t = 0; t < 6; t += 0.1) expect(Math.abs(restBreath('sleep', t, 0))).toBeLessThanOrEqual(0.6);
+    expect(strideRate(10000)).toBe(STRIDE_MAX);
+  });
+});
