@@ -94,6 +94,20 @@ const CHIME_CAVES: Record<string, number> = {
 const WATER_CAVES: Record<string, number> = { see: 1, koralle: 0.8, stone: 0.45, moos: 0.35, tropf: 0.45 };
 const HOLLOW_CAVES: Record<string, number> = { halle: 1, geist: 0.9, leere: 0.8, jenseits: 0.6, obsidian: 0.4 };
 
+/** Runde 27: Umgebung der Spielstube (warm, Kamin, leises Gemurmel) und des Tiergarten-Gebiets (gemütliche Nacht). */
+export const HALL_MIX: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0.9, drip: 0.15, hum: 0.35, lava: 0, rain: 0, murmur: 1 };
+export const PARK_MIX: AmbMix = { wind: 0.35, crickets: 1, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0, water: 0.7, owl: 0.8, frogs: 0.8 };
+/** Gleich wie `AMB_KEYS` in ambsound.ts (Test prüft das); hier eigene Liste, damit ambience.ts den Ton nicht lädt. */
+export const MIX_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs'] as const;
+/** Überblend-Tempo (je Sekunde): ganz drin nach gut 1,5 s. */
+export const PLACE_FADE = 0.7;
+/** Zwei Mischungen weich mischen (k = 0: a, 1: b), auch die optionalen Klänge. */
+export function blendMix(a: AmbMix, b: AmbMix, k: number): AmbMix {
+  const out = {} as Record<string, number>;
+  for (const key of MIX_KEYS) out[key] = (a[key] ?? 0) * (1 - k) + (b[key] ?? 0) * k;
+  return out as unknown as AmbMix;
+}
+
 export class Ambience {
   /** aktuelle Farbe der Dunkelheit (weich überblendet) */
   private dark: RGB = [...DARK_BASE];
@@ -146,7 +160,7 @@ export class Ambience {
     this.soundT -= dt;
     if (this.soundT <= 0) {
       this.soundT = 0.25;
-      sound()?.setAmbience(this.soundMix(cave), 0.25);
+      sound()?.setAmbience(this.placeMix(this.soundMix(cave), 0.25), 0.25);
       const f = g.field, cy = Math.max(0, Math.min(f.rows - 1, Math.floor(g.camY / BLOCK)));
       music()?.setMusicMood({
         place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
@@ -191,6 +205,22 @@ export class Ambience {
       mill: surf * this.nearProp('windmill', 240) * (0.4 + 0.6 * near),
       bell: surf * this.day * (g.envProps.some(p => p.kind === 'belltower') ? Math.max(0.35, this.nearProp('belltower', 500)) : 0),
     };
+  }
+
+  /** Runde 27: weicher Übergang 0..1 in die eigene Umgebung von Spielstube und Tiergarten-Gebiet. */
+  private hallK = 0;
+  private parkK = 0;
+  /** Eigene Klänge für Spielstube (Kaminknistern, Gemurmel) und Tiergarten-Gebiet (Nacht: Grillen, Wasser, Eule, Frösche), weich überblendet. */
+  private placeMix(base: AmbMix, dt: number): AmbMix {
+    const g = this.g;
+    const inHall = g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY) ? 1 : 0;
+    const inPark = g.parkOpen ? 1 : 0;
+    const step = (k: number, t: number) => k + Math.max(-1, Math.min(1, t - k)) * Math.min(1, Math.max(0, dt) * PLACE_FADE);
+    this.hallK = step(this.hallK, inHall); this.parkK = step(this.parkK, inPark);
+    let m: AmbMix = base;
+    if (this.hallK > 0.001) m = blendMix(m, HALL_MIX, this.hallK);
+    if (this.parkK > 0.001) m = blendMix(m, PARK_MIX, this.parkK);
+    return m;
   }
 
   /** Runde 16: 1 = Kamera direkt am Gebäude, 0 = weiter weg als `range` oder nicht gebaut. */

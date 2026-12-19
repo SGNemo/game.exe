@@ -21,3 +21,18 @@ describe('Klang gemütlich (Runde 27)', () => {
     expect(HUM_GAIN).toBeLessThan(0.7);
   });
 });
+
+describe('Eigene Umgebung Spielstube/Tiergarten (Runde 27)', async () => {
+  const amb = await import('../src/world/ambience');
+  const snd = await import('../src/ambsound');
+  it('Klang-Liste stimmt mit dem Ton überein', () => {
+    expect([...amb.MIX_KEYS]).toEqual([...snd.AMB_KEYS]);
+  });
+  it('Überblenden ist weich und vollständig', () => {
+    const a = { ...snd.AMB_SILENT, wind: 1 };
+    const half = amb.blendMix(a, amb.PARK_MIX, 0.5);
+    expect(half.wind).toBeCloseTo((1 + amb.PARK_MIX.wind) / 2);
+    expect(amb.blendMix(a, amb.HALL_MIX, 1).murmur).toBe(1);
+    expect(amb.PLACE_FADE).toBeLessThan(2);
+  });
+});

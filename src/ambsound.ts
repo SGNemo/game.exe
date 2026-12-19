@@ -20,10 +20,12 @@ export interface AmbMix {
   wind: number; crickets: number; birds: number; fire: number; drip: number; hum: number; lava: number; rain: number;
   /** Runde 16 (alle optional, fehlt = still): Kristall-Klingeln, Plätschern, hohler Atem, Uhrwerk, Eule, Schmiede, Mühle, Glocke */
   chime?: number; water?: number; hollow?: number; tick?: number; owl?: number; smith?: number; mill?: number; bell?: number;
+  /** Runde 27: leises Gemurmel mit Tassen-Klirren (Spielstube), Frösche (Tiergarten-Gebiet bei Nacht) */
+  murmur?: number; frogs?: number;
 }
 export const AMB_SILENT: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0 };
 /** Runde 16: alle Geräusch-Namen (für Tests und Messung). */
-export const AMB_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell'] as const;
+export const AMB_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs'] as const;
 
 export function getAmbVolume() { return volAmb; }
 export function setAmbVolume(v: number) {
@@ -263,6 +265,25 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     // Mühle: tiefes, hölzernes Knarren
     const t0 = at(), f = 150 + r() * 50;
     blip(n, t0, f, f * 0.78, 0.45 + r() * 0.25, 0.04 * mill, 'triangle');
+  }
+  const murmur = m.murmur ?? 0, frogs = m.frogs ?? 0;
+  if (murmur > 0.02 && ev(murmur * 1.6)) {
+    // Gemurmel: zwei, drei tiefe, weiche Silben (wie Stimmen hinter einer Tür), kein Rauschen
+    const t0 = at(), k = 2 + Math.floor(r() * 2), f = 150 + r() * 110;
+    for (let i = 0; i < k; i++) {
+      const ff = f * (0.9 + r() * 0.25);
+      blip(n, t0 + i * (0.14 + r() * 0.08), ff, ff * (0.85 + r() * 0.3), 0.12 + r() * 0.08, 0.05 * murmur * (0.5 + r() * 0.5), 'triangle', n.echoIn);
+    }
+  }
+  if (murmur > 0.02 && ev(murmur * 0.12)) {
+    // Tasse oder Münze klirrt leise auf dem Tisch
+    const f = 1175 + r() * 400;
+    bell1(n, at(), f, 0.5, 0.012 * murmur, n.bus);
+  }
+  if (frogs > 0.02 && ev(frogs * 0.35)) {
+    // Frosch am Teich: zwei, drei kurze, tiefe „Quaks“
+    const t0 = at(), k = 2 + Math.floor(r() * 2), f = 190 + r() * 80;
+    for (let i = 0; i < k; i++) blip(n, t0 + i * 0.16, f * 1.15, f * 0.85, 0.09, 0.07 * frogs, 'triangle');
   }
   if (bell > 0.02 && ev(bell * 0.012)) {
     // Glockenturm in der Ferne: drei ruhige Schläge
