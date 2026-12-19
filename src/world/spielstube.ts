@@ -12,6 +12,7 @@ import { drawSprite, hasAnim, sheets } from '../assets';
 import { stubeGuests, stubeLayout, STUBE_SCALE, STUBE_W, type Placed } from '../data/spielstube';
 import { isUnlocked } from '../data/unlocks';
 import { glowPx } from './glow';
+import { FX } from './fx';
 import { outlined } from './label';
 import type { Game } from './game';
 import type { HallBox } from './boardhall';
@@ -132,6 +133,36 @@ export class Spielstube {
   }
 
   /** Was je Bild dazukommt: Krümel, Theke, Lose, Lichter, Dampf, Noten. Nach der Halle, vor dem Brett. */
+  private gCache: ({ bulbs: HTMLCanvasElement; glow: HTMLCanvasElement; x: number; y: number; key: string } | null)[] = [];
+  /** Birnen einer Kette (alpha 1) in `b`, Schein in `gctx` (additiv), Ursprung (ox, oy). */
+  private paintGarland(b: CanvasRenderingContext2D, gctx: CanvasRenderingContext2D, k: number, a: number, ox: number, oy: number) {
+    const [x0, y0, x1, y1, sag] = this.garlands[k];
+    const n = Math.max(3, Math.floor((x1 - x0) / 10));
+    for (let i = 1; i < n; i++) {
+      const u = i / n, wx = Math.round(x0 + (x1 - x0) * u) - ox, wy = Math.round(y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag) + 1 - oy;
+      b.globalAlpha = a;
+      b.fillStyle = BULBS[(i + k * 2) % BULBS.length]; b.fillRect(wx - 1, wy, 2, 2);
+      b.fillStyle = '#fff6e0'; b.fillRect(wx - 1, wy, 1, 1);
+      b.globalAlpha = 1;
+      glowPx(gctx, wx, wy + 1, 7, i % 3 === 0 ? 'pink' : 'warm', 0.35 * a);
+    }
+  }
+  private garlandCache(k: number) {
+    if (typeof document === 'undefined' || !sheets.light_glow) return null;
+    const [x0, y0, x1, y1, sag] = this.garlands[k];
+    const key = `${x0}|${y0}|${x1}|${y1}|${sag}|${FX.glow}`;
+    const old = this.gCache[k];
+    if (old && old.key === key) return old;
+    const x = Math.floor(Math.min(x0, x1)) - 10, y = Math.floor(Math.min(y0, y1)) - 10;
+    const w = Math.ceil(Math.abs(x1 - x0)) + 20, h = Math.ceil(Math.abs(y1 - y0) + sag) + 22;
+    const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const bulbs = mk(), glow = mk();
+    const bc = bulbs.getContext('2d')!, gc = glow.getContext('2d')!;
+    bc.imageSmoothingEnabled = false; gc.imageSmoothingEnabled = false;
+    this.paintGarland(bc, gc, k, 1, x, y);
+    return (this.gCache[k] = { bulbs, glow, x, y, key });
+  }
+
   render(ctx: CanvasRenderingContext2D) {
     if (!this.on || !this.items.length) return;
     const g = this.g, t = g.time, fy = this.fy, s = g.s;
@@ -139,20 +170,23 @@ export class Spielstube {
     const ticketsOn = isUnlocked(s, 'rubbel');
     const guests = stubeGuests([ticketsOn, isUnlocked(s, 'doppelt'), (s.upgrades.slotbau || 0) > 0, (s.kern?.count || 0) > 0, isUnlocked(s, 'gluecksrad')]);
 
-    // Lichterketten: ruhige Birnen, nur ganz langsames Atmen (kein Blinken)
-    for (const [k, [x0, y0, x1, y1, sag]] of this.garlands.entries()) {
+    // Lichterketten: ruhige Birnen, nur ganz langsames Atmen (kein Blinken).
+    // Leistung (Runde 25): je Kette Birnen und Schein einmal als Bild, je Bild nur 2 Aufrufe statt ~3 je Birne.
+    for (const [k, gl] of this.garlands.entries()) {
+      const [x0, y0, x1, y1, sag] = gl;
       if (!g.inView((x0 + x1) / 2, y0 + sag, (x1 - x0) / 2 + 20)) continue;
+      const a = 0.85 + 0.15 * Math.sin(t * 0.6 + k);
+      const c = this.garlandCache(k);
+      if (c) {
+        ctx.globalAlpha = a; ctx.drawImage(c.bulbs, c.x, c.y);
+        const op = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(c.glow, c.x, c.y);
+        ctx.globalCompositeOperation = op; ctx.globalAlpha = 1;
+      } else this.paintGarland(ctx, ctx, k, a, 0, 0);
       const n = Math.max(3, Math.floor((x1 - x0) / 10));
-      for (let i = 1; i < n; i++) {
-        const u = i / n, wx = Math.round(x0 + (x1 - x0) * u), wy = Math.round(y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag) + 1;
-        const col = BULBS[(i + k * 2) % BULBS.length];
-        const a = 0.85 + 0.15 * Math.sin(t * 0.6 + i * 0.9 + k);
-        ctx.globalAlpha = a;
-        ctx.fillStyle = col; ctx.fillRect(wx - 1, wy, 2, 2);
-        ctx.fillStyle = '#fff6e0'; ctx.fillRect(wx - 1, wy, 1, 1);
-        ctx.globalAlpha = 1;
-        glowPx(ctx, wx, wy + 1, 7, i % 3 === 0 ? 'pink' : 'warm', 0.35 * a);
-        if (i % 3 === 0) lights.push([wx, wy, 34]);
+      for (let i = 3; i < n; i += 3) {
+        const u = i / n;
+        lights.push([Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag) + 1, 34]);
       }
     }
     // Leuchtschild: sanft
