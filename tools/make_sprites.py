@@ -1809,6 +1809,7 @@ def main():
     import sprites_gluecksrad  # Runde 15: Glücksrad im Dorf
     import sprites_werkzeug  # Runde 16: Werkzeug-Stufen
     import sprites_spezialnaegel  # Runde 16: Ketten- und Dreh-Nägel
+    import sprites_tiere_gross  # Runde 25: Tiere groß und rund (tier_<id>)
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1899,6 +1900,7 @@ def main():
     sprites_gluecksrad.add_gluecksrad(sheets)  # Runde 15
     sprites_werkzeug.add_werkzeug(sheets)  # Runde 16: Werkzeug-Stufen der Kruemel
     sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
+    sprites_tiere_gross.add_tiere_gross(sheets)  # Runde 25: Tiergarten-Tiere neu gemalt
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}

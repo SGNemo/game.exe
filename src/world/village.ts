@@ -1405,6 +1405,7 @@ export class Village {
       return { title, lines, buttons: [{ label: 'Ziele ansehen', act: () => this.g.onDenkmal?.() }] };
     } else if (p.kind === 'tiergarten') {
       title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
+      if (this.g.zoo.pets.length && this.g.onZooPark) return { title, lines, buttons: [{ label: 'Betreten ♥', act: () => this.g.onZooPark?.() }] };
     } else if (p.kind === 'plot') {
       title = 'Bauplatz'; lines.push('Hier kann als Nächstes gebaut werden: schau im Reiter Dorf.');
     } else if (p.kind === 'plot_locked') {

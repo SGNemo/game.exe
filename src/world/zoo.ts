@@ -26,7 +26,7 @@ interface Cage { x: number; y: number; id: string; prog: number; shake: number; 
   /** Runde 15: Käfig, Bernstein oder Tierbau; scheue Tiere im Bau: liegt schon Lockfutter da? */
   kind: RescueKind; lured: boolean }
 interface Hopper { x0: number; y0: number; t: number; dur: number; id: string }
-interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number; sleep: number; yawn: number;
+export interface Pet { id: string; x: number; tx: number; wait: number; dir: number; hop: number; ready: number; love: number; n: number; shiny: boolean; baby: boolean; eat: number; sleep: number; yawn: number;
   /** Runde 13 (nur Optik): wohin das Tier gerade will (Teich trinken, mit einem Freund spielen, zu Mama) und Trink-Zeit */
   goal?: 'pond' | 'play' | 'mom' | 'toy' | 'tree' | ''; drink?: number; pal?: Pet;
   /** Runde 15: Wunsch (Bläschen) und Restzeit, sitzt im Kletterbaum (Restzeit, Höhe), schläft in der Kuschelhöhle */
@@ -36,7 +36,7 @@ interface Errand { id: string; x0: number; y0: number; x1: number; y1: number; t
 const FOOD_KINDS = ['beere', 'pilz', 'moos'];
 const FOOD_COL: Record<string, string> = { beere: '#ff5a7a', pilz: '#e0a070', moos: '#7ad07a' };
 /** Shiny-Tiere: goldene Tönung. */
-const SHINY_TINT = '#ffe08a';
+const SHINY_TINT = '#ffc838';
 interface Heart { x: number; y: number; vy: number; life: number; big: boolean }
 
 /** Breite des Tiergartens im Dorf (Welt-Pixel). */
@@ -45,6 +45,8 @@ export const GARDEN_W = 128;
 const POND_X = GARDEN_W / 2 - 20;
 /** Abklingzeit, bis ein Tier wieder gestreichelt werden will (s). */
 export const PET_COOLDOWN = 25;
+/** Runde 25: so viele Tiere zeigt der kleine Tiergarten im Dorf (alle im eigenen Gebiet, `ui/zoopark.ts`). */
+export const VILLAGE_PETS = 14;
 /** Ab dieser Tiefe steht der (noch leere) Tiergarten als Vorgeschmack im Dorf. */
 export const GARDEN_TEASE = 50;
 /** Runde 15: Plätze der Gehege-Deko (relativ zur Mitte des Tiergartens). */
@@ -58,7 +60,8 @@ const SPECIAL_OF: Record<RescueKind, 'cage' | 'amber' | 'burrow'> = { cage: 'cag
 export class Zoo {
   cages: Cage[] = [];
   private hoppers: Hopper[] = [];
-  private pets: Pet[] = [];
+  /** Tiere im Tiergarten (auch für die große Ansicht `ui/zoopark.ts`). */
+  pets: Pet[] = [];
   /** Runde 11: wo die Tiere im Dorf gerade stehen (für den Kino-Modus). */
   petSpots(): { x: number }[] { return this.pets; }
   private hearts: Heart[] = [];
@@ -192,7 +195,7 @@ export class Zoo {
   }
 
   // ---------------- Tiergarten ----------------
-  private gardenX(): number {
+  gardenX(): number {
     const p = this.g.village.props.find(q => q.kind === 'tiergarten');
     return p ? p.x : this.g.villageHalf + GARDEN_W / 2;
   }
@@ -271,6 +274,7 @@ export class Zoo {
     // neben ein Tier geklickt: Wunsch erfüllen oder streicheln, sonst die Sammlung öffnen
     if (best?.wish) this.fulfil(best);
     else if (best) this.pet(best);
+    else if (this.g.onZooPark) this.g.onZooPark(); // Runde 25: daneben geklickt = ins eigene Tiergarten-Gebiet
     else openZooAlbum(this.g);
     return true;
   }
@@ -842,7 +846,10 @@ export class Zoo {
       outlined(ctx, fmt(this.z.food), x - half + 28, -16);
     }
     const night = this.night();
-    for (const p of this.pets) {
+    for (let pi = 0; pi < this.pets.length; pi++) {
+      const p = this.pets[pi];
+      // Runde 25: im Dorf nur ein Teil der Tiere (mit Wunsch immer), alle zusammen im eigenen Tiergarten-Gebiet
+      if (pi >= VILLAGE_PETS && !p.wish) continue;
       const a = ANIMAL_BY_ID[p.id];
       // Runde 12: Leuchte-Tiere nachts mit kleinem Schein
       const gl = NIGHT_GLOW[p.id];
@@ -966,6 +973,9 @@ export function idleVariant(id: string, t: number): string {
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
  */
+/** Runde 25: Maßstab der neuen Tier-Bilder (40x36, doppelte Auflösung) gegenüber den alten (20x18). */
+export const BIG_SCALE = 0.58;
+
 export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean; drink?: boolean } = {}) {
   // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)
   if (opts.shadow) {
@@ -976,6 +986,13 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
     ctx.fillRect(Math.round(x - w), Math.round(y), w * 2, 1);
   }
   const anim = a.id + (opts.sleep && hasAnim('animal', a.id + '_sleep') ? '_sleep' : happy > 0 ? '_happy' : opts.moving ? '_walk' : opts.drink && hasAnim('animal', a.id + '_sniff') ? '_sniff' : idleVariant(a.id, t));
+  // Runde 25 (Wunsch der Person: Tiere größer und schöner): neu gemalte Tiere, doppelte Auflösung, etwas größer
+  const big = 'tier_' + a.id;
+  if (hasAnim(big, anim)) {
+    const hs = s * BIG_SCALE;
+    drawSprite(ctx, big, anim, t, x, y - 18 * hs, { flip: dir < 0, scale: hs, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
+    return;
+  }
   if (hasAnim('animal', anim)) {
     drawSprite(ctx, 'animal', anim, t, x, y - 9 * s, { flip: dir < 0, scale: s, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
     return;
