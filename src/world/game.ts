@@ -256,6 +256,8 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = op;
 }
+/** Runde 25: Erd-Zungen nehmen ihr Muster so viele Pixel weiter oben (dort ist sicher Erde, nicht schon Feld-Gestein). */
+const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
@@ -3873,6 +3875,62 @@ export class Game {
     ctx.globalAlpha = 1;
   }
 
+  /**
+   * Runde 25 (Gesamtbild): Unterkante des Erdreichs über offenen Zellen der obersten Reihe. Vorher endete die Erde
+   * mit einer schnurgeraden Linie über der Höhle; jetzt hängt sie in kleinen, unregelmäßigen Zungen herab und wirft
+   * einen weichen Schatten. Nur Optik, fest aus der Spalte (kein rnd()).
+   */
+  private renderEarthLip(ctx: CanvasRenderingContext2D) {
+    const f = this.field, v = this.view;
+    if (v.y0 > BLOCK * 2 || v.y1 < 0 || this.zoom < 0.9) return;
+    const pat = this.rockPattern(ctx, false);
+    if (!pat) return;
+    const c0 = clamp(Math.floor((v.x0 - f.left) / BLOCK), 0, f.cols - 1), c1 = clamp(Math.ceil((v.x1 - f.left) / BLOCK), 0, f.cols - 1);
+    const open = (c: number) => c >= 0 && c < f.cols && f.hp[c] <= 0 && !f.solid[c] && !f.edge[c];
+    const inShaft = (c: number) => { const x = f.left + c * BLOCK; return x + BLOCK > f.shaftX0 && x < f.shaftX1; };
+    const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 7, 2654435761) >>> 0) % 1000) / 1000;
+    // Höhe der Zunge je 2-px-Spalte, weich über die Nachbarn gemittelt
+    const lip = (wx: number) => {
+      const k = Math.floor(wx / 2), u = (wx / 2) - k;
+      const a = h1(k), b = h1(k + 1);
+      const m = Math.floor(wx / 9), mu = wx / 9 - m, s = mu * mu * (3 - 2 * mu);
+      const w = h1(m + 5000) + (h1(m + 5001) - h1(m + 5000)) * s;
+      return Math.max(0, Math.round((a + (b - a) * u) * 1.4 + w * 5 - 0.6));
+    };
+    const rects: number[] = [];
+    let runStart = -1;
+    const flushShadow = (a: number, b: number) => {
+      const x0 = f.left + a * BLOCK, x1 = f.left + (b + 1) * BLOCK;
+      const g = ctx.createLinearGradient(0, 0, 0, 12);
+      g.addColorStop(0, 'rgba(6,3,14,0.42)');
+      g.addColorStop(1, 'rgba(6,3,14,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, 0, x1 - x0, 12);
+    };
+    for (let c = c0; c <= c1 + 1; c++) {
+      const ok = c <= c1 && open(c) && !inShaft(c);
+      if (ok && runStart < 0) runStart = c;
+      if (!ok && runStart >= 0) { flushShadow(runStart, c - 1); runStart = -1; }
+      if (!ok) continue;
+      const x0 = f.left + c * BLOCK;
+      // an Wänden (Nachbar zu) etwas tiefer, damit die Ecke rund in den Fels übergeht
+      const wl = !open(c - 1) ? 3 : 0, wr = !open(c + 1) ? 3 : 0;
+      for (let px = 0; px < BLOCK; px++) {
+        const side = Math.max(wl * (1 - px / 5), wr * (1 - (BLOCK - 1 - px) / 5), 0);
+        const hh = lip(x0 + px) + Math.round(side);
+        if (hh > 0) rects.push(x0 + px, hh);
+      }
+    }
+    // Muster etwas weiter oben abgreifen: dort ist sicher Erde (direkt unter 0 beginnt im Muster schon das Feld-Gestein)
+    ctx.save();
+    ctx.translate(0, LIP_SAMPLE);
+    ctx.fillStyle = pat;
+    ctx.beginPath();
+    for (let k = 0; k < rects.length; k += 2) ctx.rect(rects[k], -LIP_SAMPLE, 1, rects[k + 1]);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private renderField(ctx: CanvasRenderingContext2D) {
     const f = this.field, t = this.time;
     // dunkler Hintergrund = ausgegrabene Stollen
@@ -4143,6 +4201,7 @@ export class Game {
       if (!fogged(i)) this.specialFx(ctx, i, sp, hidden, x, y, glows);
     }
     seams.draw(ctx, f.cols, f.rows, f.left, BLOCK);
+    this.renderEarthLip(ctx);
     this.build.render(ctx);
     this.digPlans.render(ctx);
     this.expedition.render(ctx);
