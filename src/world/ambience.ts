@@ -152,6 +152,7 @@ export class Ambience {
         place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
         night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
         fest: !!g.village?.life.fest,
+        hall: g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY),
       });
     }
   }

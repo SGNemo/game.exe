@@ -45,6 +45,23 @@ export function reliefStep(v: number, px: number, py: number): number {
 }
 
 /**
+ * Runde 25 (Gesamtbild ruhiger): Relief ohne Raster-Dither. Das 4×4-Bayer-Muster war als grobes Schachbrett
+ * auf der ganzen Rückwand zu sehen. Jetzt ein weicher Verlauf derselben Stufen: Schatten (>0) bzw. Licht (<0).
+ * Rein.
+ */
+export function reliefShade(v: number): number {
+  const s = Math.max(0, Math.min(4.999, ((v - 0.5) * 2.2 + 0.5) * 5));
+  // Stufen-Mitten 0,5 / 1,5 / … liegen auf RELIEF_SHADE, dazwischen linear
+  const k = Math.max(0, Math.min(3, s - 0.5)), i = Math.floor(k), t = k - i;
+  const a = RELIEF_SHADE[i], b = RELIEF_SHADE[Math.min(4, i + 1)];
+  const shade = a + (b - a) * t;
+  if (shade > 0.004) return shade;
+  // Licht nur oben auf den höchsten Buckeln, sanft ansteigend
+  const l = Math.max(0, Math.min(1, s - 3.6));
+  return -RELIEF_LIGHT * l * l * (3 - 2 * l);
+}
+
+/**
  * Weiche Fläche einer Höhlen-Art je 4-px-Teil (0..1): zweimal weichgezeichnet. Rein.
  */
 export function caveSoft(map: Pick<CaveMap, 'w' | 'h' | 'sub'>, ci: number): Float32Array {
@@ -272,8 +289,8 @@ export class BackWall {
         // Relief auf einem gröberen Gitter (jedes 2. Bild-Pixel) gerechnet und dazwischen gemischt
         const gx = px >> 1, gy = py >> 1, qx = (px & 1) * 0.5, qy = (py & 1) * 0.5, gi = gy * gw + gx;
         const rv = (rg[gi] * (1 - qx) + rg[gi + 1] * qx) * (1 - qy) + (rg[gi + gw] * (1 - qx) + rg[gi + gw + 1] * qx) * qy;
-        const st = reliefStep(rv, px, py);
-        let shade = RELIEF_SHADE[st] * qf;
+        const rs = reliefShade(rv);
+        let shade = Math.max(0, rs) * qf;
         // weich zwischen den 4-px-Teilen gemischt, sonst sähe man Treppen
         const fx = Math.max(0, Math.min(map.w - 1.001, wx / PS - 0.5)), fy = Math.max(0, Math.min(map.h - 1.001, wy / PS - 0.5));
         const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, r0 = iy * map.w + ix, r1 = r0 + (iy + 1 < map.h ? map.w : 0), dx1 = ix + 1 < map.w ? 1 : 0;
@@ -281,10 +298,10 @@ export class BackWall {
         shade = Math.max(shade, ao);
         if (shade > 0) {
           d[o] = 6; d[o + 1] = 3; d[o + 2] = 14; d[o + 3] = Math.round(shade * 255);
-        } else if (st === 4) {
+        } else if (rs < 0) {
           const t = tints[ci];
           d[o] = Math.min(255, t[0] + 60); d[o + 1] = Math.min(255, t[1] + 60); d[o + 2] = Math.min(255, t[2] + 60);
-          d[o + 3] = Math.round(RELIEF_LIGHT * qf * 255);
+          d[o + 3] = Math.round(-rs * qf * 255);
         }
       }
     }

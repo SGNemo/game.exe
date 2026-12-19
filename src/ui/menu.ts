@@ -471,10 +471,12 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
       ${save ? '<button data-a="new">Neues Spiel</button>' : ''}
       ${save && fame ? `<button data-a="fame">Ruhmeshalle <em>${fame}</em></button>` : ''}
-      <button data-a="settings">Einstellungen</button>
-      <button data-a="xfer">Spielstand übertragen</button>
-      <button data-a="news">Was ist neu?</button>
-      <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+      <div class="mm-more">
+        <button data-a="settings">Einstellungen</button>
+        <button data-a="news">Was ist neu?</button>
+        <button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>
+        <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+      </div>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
     </nav>`;
