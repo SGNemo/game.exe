@@ -164,9 +164,50 @@ export class BackWall {
     else if (this.pending) { this.pending = false; this.addRelief(f, map); }
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.cv, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
+    ctx.drawImage(this.calmed(f) ?? this.cv, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
     ctx.imageSmoothingEnabled = sm;
     return true;
+  }
+
+  /**
+   * Leistung (Runde 28): Entsättigung der Tiefen-Stimmung (`deepcalm.ts`) je Feld-Reihe. Statt jedes Bild mit
+   * `saturation` über den ganzen Hintergrund zu malen (teuer: jedes Pixel einzeln), einmal je Feld ins Rückwand-Bild
+   * gerechnet (gleiche Formel: Mischung mit der Helligkeit). `calmTag` ändert sich, wenn sich die Werte ändern.
+   */
+  calmSat: Float32Array | null = null;
+  calmTag = '';
+  private shown: HTMLCanvasElement | null = null;
+  private shownKey = '';
+  private calmed(f: FieldLike): HTMLCanvasElement | null {
+    const sat = this.calmSat, cv = this.cv;
+    if (!sat || !cv || typeof document === 'undefined') return null;
+    let any = false;
+    for (let r = 0; r < sat.length; r++) if (sat[r] >= 0.01) { any = true; break; }
+    if (!any) return null;
+    const key = `${this.key}|${this.pending}|${this.calmTag}`;
+    if (key === this.shownKey && this.shown) return this.shown;
+    this.shownKey = key;
+    const c = this.shown ?? document.createElement('canvas');
+    c.width = cv.width; c.height = cv.height;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.clearRect(0, 0, c.width, c.height);
+    x.drawImage(cv, 0, 0);
+    const img = x.getImageData(0, 0, c.width, c.height), d = img.data, W = c.width;
+    const sy = (f.rows * BLOCK) / c.height, n = sat.length;
+    for (let cy = 0; cy < c.height; cy++) {
+      // wie der senkrechte Verlauf: Werte in der Reihen-Mitte, dazwischen gerade gemischt
+      const rf = ((cy + 0.5) * sy) / BLOCK - 0.5, r = Math.floor(rf), t = rf - r;
+      const a = sat[Math.max(0, Math.min(n - 1, r))], b = sat[Math.max(0, Math.min(n - 1, r + 1))];
+      const s = a + (b - a) * t;
+      if (s < 0.001) continue;
+      for (let o = cy * W * 4, e = o + W * 4; o < e; o += 4) {
+        const R = d[o], G = d[o + 1], B = d[o + 2], L = 0.3 * R + 0.59 * G + 0.11 * B;
+        d[o] = R + (L - R) * s; d[o + 1] = G + (L - G) * s; d[o + 2] = B + (L - B) * s;
+      }
+    }
+    x.putImageData(img, 0, 0);
+    this.shown = c;
+    return c;
   }
 
   /** Höhlen-Arten mit großem Anteil am Feld (nur dort ferne Silhouetten/Kulisse, Taschen bleiben ruhig). */
