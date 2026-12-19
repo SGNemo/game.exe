@@ -156,6 +156,8 @@ PALETTE = {
 
 # Sheets, die das Spiel erst bei Bedarf lädt (z. B. Skins anderer Arten)
 LAZY = set()
+# Sheets in feinerer Auflösung: Bild ist RES-mal so groß, frameW/frameH bleiben die Größe im Spiel
+RES = {}
 
 
 def rgba(name):
@@ -1811,6 +1813,7 @@ def main():
     import sprites_werkzeug  # Runde 16: Werkzeug-Stufen
     import sprites_spezialnaegel  # Runde 16: Ketten- und Dreh-Nägel
     import sprites_tiere_gross  # Runde 25: Tiere groß und rund (tier_<id>)
+    import sprites_kruemel_rund  # Runde 28: Krümel runder, doppelte Auflösung (läuft als letztes)
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
@@ -1903,14 +1906,22 @@ def main():
     sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
     sprites_tiere_gross.add_tiere_gross(sheets)  # Runde 25: Tiergarten-Tiere neu gemalt
     sprites_spielstube.add_spielstube(sheets)  # Runde 25: Spielstube (Los-Bude, Sofa, Klavier …)
+    sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28: alle Krümel-Bilder runder (immer zuletzt)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
+    # Andere Dateien tragen über `import make_sprites as M` in M.LAZY ein; läuft diese Datei als Skript,
+    # ist das ein zweites Modul-Objekt (früher gingen die Einträge so verloren und alle Skins luden sofort)
+    import sys as _sys
+    _lazy_other = getattr(_sys.modules.get("make_sprites"), "LAZY", set())
     for name, (img, fw, fh, anims) in sheets.items():
         img.save(os.path.join(OUT, f"{name}.png"))
+        res = RES.get(name, 1)
         manifest["sprites"][name] = {"file": f"sprites/{name}.png", "frameW": fw, "frameH": fh,
-                                     "frames": img.width // fw, "animations": anims}
-        if name in LAZY:
+                                     "frames": img.width // (fw * res), "animations": anims}
+        if res != 1:
+            manifest["sprites"][name]["res"] = res  # Bild in res-facher Auflösung (feinere Pixel)
+        if name in LAZY or name in _lazy_other:
             manifest["sprites"][name]["lazy"] = True  # lädt das Spiel erst bei Bedarf (ensureSheet)
     with open(os.path.join(ROOT, "sprites.json"), "w") as f:
         json.dump(manifest, f, indent=2)
