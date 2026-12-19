@@ -372,6 +372,8 @@ export class Game {
   headless = false;
   /** Leistung: Fenster nicht aktiv (man schaut woanders hin) = keine Schwebe-Zahlen/-Texte (nur Optik, aus main.ts) */
   quiet = false;
+  /** Bildschirm-Pixel links, die verdeckt sind (Hauptmenü): Sonne und Mond ziehen ihren Bogen nur im freien Teil. */
+  skyInset = 0;
   bolts: Bolt[] = [];
   lasers: { x: number; y: number; life: number; w0: number; w1: number; h1: number }[] = [];
   shake = 0;

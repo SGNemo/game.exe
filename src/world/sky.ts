@@ -105,7 +105,8 @@ export class Sky {
 
     if (hasSheet('sky')) {
       // Mond zieht in der Nacht einen Bogen, die Sonne am Tag
-      const cx = (v.x0 + v.x1) / 2, half = Math.min(420, w * 0.42);
+      const sx0 = v.x0 + Math.min(w * 0.6, g.skyInset / Math.max(0.01, g.zoom)), sw = v.x1 - sx0;
+      const cx = (sx0 + v.x1) / 2, half = Math.min(420, sw * 0.42);
       const np = ((p - NIGHT_START + 1) % 1) / (1 - NIGHT_START + NIGHT_END);
       if (np >= 0 && np <= 1 && night > 0) {
         const mx = cx + (np - 0.5) * 2 * half, my = GROUND_Y - 110 - Math.sin(np * Math.PI) * 120;
