@@ -1,0 +1,73 @@
+/* Runde 25: aufgeräumte Oberfläche (Wunsch der Person: cleaneres, runderes Bild, für Freunde fertig).
+   Eine Regel für alle Kästen: ruhiger Rahmen in --line, Farbe nur als Streifen links oder als kleines Abzeichen.
+   Gold heißt „hier gibt es etwas“, Lila heißt „ausgewählt“. Kein Dauer-Blinken. Wird als letzte CSS geladen. */
+:root {
+  --gap: 6px;          /* Abstand zwischen Kästen */
+  --pad: 10px;         /* Innenabstand */
+  --strip: 4px;        /* Farbstreifen links */
+  --line-soft: #2c1a4a; /* Rahmen für Nebenkästen */
+}
+
+/* ---------- Fenster ---------- */
+#panel { padding: 20px 22px 22px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+#panel > .close { right: 12px; top: 12px; width: 40px; min-height: 40px; font-size: 18px; z-index: 2; }
+/* Kopfzeile: Titel immer gleich (weiß, groß), darunter eine ruhige Trennlinie */
+#panel > .close + h2,
+#panel > h2:first-child {
+  margin: 0 52px 12px 0; padding: 0 0 12px; border-bottom: 2px solid var(--line);
+  font: 24px/1.15 Silkscreen, monospace; color: var(--ink); letter-spacing: .02em;
+}
+#panel > .close + h2 + p { margin-top: -4px; }
+#panel h3 { margin: 20px 0 8px; font: 15px Silkscreen, monospace; color: var(--neon); letter-spacing: .04em; }
+#panel p { line-height: 1.45; }
+/* Knöpfe in Fenstern: eine Höhe, eine Schrift */
+#panel button:not(.close) { min-height: 38px; padding: 4px 14px; }
+#panel details > summary { cursor: pointer; }
+/* Erfolge: Edelstein-Zähler nicht unter dem Schließen-Knopf */
+#panel .achhead { padding-right: 56px; }
+
+/* ---------- Rubbellos & Ergebnis-Karten: wachsen mit der UI-Größe ---------- */
+.sc-card { font-size: calc(16px * var(--ui)); border-color: var(--line2); }
+.sc-card h2 { color: var(--ink); }
+.sc-card button { min-height: 2.5em; padding: .3em 1.4em; }
+
+/* ---------- Upgrade-Leiste ---------- */
+/* Reiter/Unterreiter mit Kaufbarem: kein goldener Rahmen rundherum, nur das Abzeichen und ein feiner Strich unten */
+#uptabs button.can,
+.subchip.can,
+.bldchip.can { border-color: var(--line); color: var(--ink); box-shadow: inset 0 -3px 0 rgba(255,209,102,.6), var(--bevel); }
+#uptabs button.can.on,
+.subchip.can.on,
+.bldchip.can.on { border-color: var(--neon); box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
+#uptabs button.can:hover:not(:disabled),
+.subchip.can:hover:not(:disabled) { border-color: var(--neon); }
+.cat > .hd, .cat.has > .hd { border-color: var(--line-soft); }
+
+/* ---------- HUD rechts ---------- */
+/* Ziel, Vorschau und Schübe: gleicher Kasten, Farbe nur als Streifen links */
+#goal { border: 2px solid var(--line); border-left: var(--strip) solid #6fd08a; }
+#goal.locked { border-color: var(--line); border-left-color: #8a7f9e; }
+#peek { border: 2px solid var(--line); border-left: var(--strip) solid #5ab0ff; }
+#peek.almost { border-color: var(--line); border-left-color: #7aff9a; animation: none; box-shadow: var(--bevel), inset 0 0 0 1px rgba(122,255,154,.25); }
+.boost { border: 2px solid var(--line); border-left: var(--strip) solid var(--c); box-shadow: var(--bevel); clip-path: var(--notch); }
+
+/* ---------- Meldungen ---------- */
+.toast { border-left-width: var(--strip); padding: 5px 10px 6px; }
+#lane { gap: var(--gap); }
+
+/* ---------- Tagesaufgaben ---------- */
+#panel .dtask { border-color: var(--line); border-left: var(--strip) solid var(--line2); }
+#panel .dtask.done { border-color: var(--line); border-left-color: #ffe066; background: #1f1630; }
+
+/* ---------- Packs: Fusion-Kasten ruhiger ---------- */
+#panel .fusionbox { border: 2px solid var(--line); border-left: var(--strip) solid #bd6bff; }
+
+/* ---------- Info-Blase an Gebäuden und Bewohnern ---------- */
+/* Platz rechnet buildinginfo.ts aus (bleibt im Bild, nie über dem HUD) */
+#bldtip { transform: none; width: max-content; max-width: calc(320px * var(--ui)); padding: calc(8px * var(--ui)) calc(12px * var(--ui)); border-color: var(--line2); background: rgba(21,13,36,.97); }
+#bldtip b { font: calc(14px * var(--ui)) Silkscreen, monospace; color: var(--ore); margin-bottom: calc(4px * var(--ui)); padding-bottom: calc(4px * var(--ui)); border-bottom: calc(2px * var(--ui)) solid var(--line); }
+#bldtip .bt-btns button { min-height: calc(28px * var(--ui)); padding: calc(2px * var(--ui)) calc(10px * var(--ui)); border-width: calc(2px * var(--ui)); }
+
+/* ---------- Krümel-Status unter dem HUD: eigener ruhiger Kasten statt freier Schrift über der Welt ---------- */
+.res.crew { background: rgba(12,7,22,.9); border: 2px solid var(--line); clip-path: var(--notch); box-shadow: var(--bevel); padding: 4px 10px 5px; width: 100%; max-width: none; row-gap: 2px; }
+.res.crew .cs-fight i, .res.crew .cs-flee i { animation: none; }
