@@ -311,6 +311,13 @@ def bird(P, sp, q):
         for dx in (-2.5 + lo[0] * 0.5, 2.5 + lo[1] * 0.5):
             P.add(P.rect(bx + dx - 0.5, by + r - 2, bx + dx + 1, G), ramp("#e0a040"), sep=False, rim=False)
             P.add(P.rect(bx + dx - 1.5, G - 1, bx + dx + 2, G), ramp("#e0a040"), sep=False, rim=False)
+    # Feuer-Schweif (Phönix, Runde 29): drei lange Federn nach hinten, Spitzen heller
+    if sp.get("plume"):
+        sw = 1 if q["step"] in (1, 3) else 0
+        for k, (ex, ey, col) in enumerate(((-17, -1 - sw, "#c8382a"), (-17, 4, "#ff6a4a"), (-14, 8 + sw, "#ff9a3a"))):
+            P.add(P.taper([(bx - r + 3, by + 2), (bx - r - 3, by + 3 + k), (bx + ex, by + ey)], 3.0, 2.6), ramp(col), grad=0.2)
+            P.add(P.circ(bx + ex, by + ey, 1.6), ramp("#ffd84a"), sep=True)
+            P.dot(bx + ex, by + ey, "#c8382a")
     # Flügel hinten
     wy = by - (4 if flap else 0)
     if sp.get("kind") == "bug":
@@ -334,7 +341,11 @@ def bird(P, sp, q):
     if sp.get("tufts"):
         P.add(P.poly([(bx - 5, by - r + 3), (bx - 6, by - r - 2), (bx - 2, by - r + 1)]), ramp(D))
         P.add(P.poly([(bx + 5, by - r + 3), (bx + 6, by - r - 2), (bx + 2, by - r + 1)]), ramp(D))
-    if sp.get("crest"):
+    if sp.get("crest") and sp.get("plume"):
+        # Flammen-Kamm: drei geschwungene Federn nach hinten oben
+        for k, (dx, tx, ty) in enumerate(((1, -2, -6), (-1, -5, -5), (-3, -7, -2.5))):
+            P.add(P.taper([(bx + dx, by - r + 2), (bx + dx - 1, by - r - 2), (bx + tx, by - r + ty)], 2.2, 1.2), ramp(sp["crest"] if k != 1 else "#ff8a3a"), sep=True)
+    elif sp.get("crest"):
         for k, dx in enumerate((-2, 0, 2)):
             P.add(P.ell(bx + dx, by - r - 1 - (k % 2) * 1.5, 1.3, 2.5), ramp(sp["crest"]), sep=False)
     if sp.get("antenna"):
@@ -603,6 +614,15 @@ def cheeks(col):
     def fx(P, hx_, hy_, hrx, hry, q, pid):
         P.add(P.ell(hx_ + hrx * 0.3, hy_ + hry * 0.45, hrx * 0.75, hry * 0.45) & P.ell(hx_, hy_, hrx, hry), ramp(col), rim=False, sep=False, base=2)
     return fx
+
+
+def badger_face(P, hx_, hy_, hrx, hry, q, pid):
+    """Dachs: weißes Gesicht, zwei breite schwarze Streifen über die Augen nach hinten."""
+    head = P.ell(hx_, hy_, hrx, hry)
+    P.add(head, ramp("#f4f0e8"), sep=False, rim=False, base=2, grad=0.2)
+    for dy in (-1.2,):
+        P.add(P.taper([(hx_ + hrx - 1, hy_ + dy + 0.6), (hx_, hy_ + dy - 0.3), (hx_ - hrx, hy_ + dy - 1.8)], 2.2, 3.2) & head, ramp("#2e2a3a"), sep=False, rim=False, base=2)
+    P.add(P.ell(hx_ - 0.5, hy_ - hry + 0.8, hrx * 0.45, 1.1) & head, ramp("#f8f6f0"), sep=False, rim=False, base=3)
 
 
 def both(*fns):
@@ -880,6 +900,8 @@ SPECIES.update({
     "himmelswal": (whale2, dict(col=("#7ab8f0", "#3a5aa0", "#e8f4ff"))),
     "axolotl": (lizard, dict(col=("#ffa8d8", "#b0508a", "#ff5aa0"), belly="#ffd8ee", gills=True, gillcol="#d8407e", fin="#ffd0ec")),
     "gecko": (lizard, dict(col=("#5ad0a0", "#1e7a5a", "#ffd25a"), belly="#c8f4d8", pads="#b8f8d8", body_fx=dots("#ffd25a", 5))),
+    "dachs": (quad, dict(col=("#9a96a8", "#3a3448", "#f4f0e8"), belly="#3a3448", ear="small", earcol="#f4f0e8", earsize=1.2, tail="stub", head_fx=badger_face, hr=5.4, hry=4.6, hy=-2.5, brx=9.5, bry=5.5, leg=2.6, snout=2.6, snoutcol="#f4f0e8", nose="#1a1420", legcol="#2e2a3a", paws="#1e1a28", body_fx=dots("#b8b4c4", 5))),
+    "phoenix": (bird, dict(col=("#ff6a4a", "#b02a2a", "#ffd27a"), belly="#ffd27a", crest="#ffc04a", r=7.5, plume=True)),
     "libelle": (dragonfly, dict(col=("#4ac0e8", "#2a5a9a", "#7affc8"), wing="#d8f4ff")),
     "glutferkel": (quad, dict(col=("#ffa890", "#b04a3a", "#ffe36a"), ear="point", earsize=0.75, earin="#ffd0c0", tail="none", hr=5.8, hy=-3, brx=9, bry=6, leg=2.8, snout=0, nose="#ffa890", paws="#7a3a30", head_fx=pig_snout, body_fx=both(dots("#ffe36a", 4, True), curly_tail))),
     "otter": (quad, dict(col=("#8a6448", "#4a3424", "#d8c0a0"), belly="#e8d4b0", ear="small", earsize=1.1, tail="long", hr=5.4, hy=-3.5, brx=9, bry=5, leg=3.2, snout=2.2, snoutcol="#eadcc0", nose="#2a1a18", paws="#4a3424", head_fx=both(cheeks("#e0cca8"), whiskers("#fff4e0")))),
