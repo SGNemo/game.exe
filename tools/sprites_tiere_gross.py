@@ -67,9 +67,68 @@ def legs_off(step):
     return [(1.5, -1.5, -1.5, 1.5), (0.5, -0.5, -0.5, 0.5), (-1.5, 1.5, 1.5, -1.5), (-0.5, 0.5, 0.5, -0.5)][step % 4]
 
 
+# ------------------------------------------------------------------ Babys
+BABY = 0.66  # Baby-Bild = so groß wie das erwachsene Tier, Kopf und Augen bleiben groß
+
+
+class BabyPic(Pic):
+    """Malt denselben Bauplan verkleinert (Mitte unten bleibt stehen). Augen und Punkte bleiben pixelgenau groß."""
+
+    def __init__(self, w, h, s=BABY, **kw):
+        super().__init__(w, h, **kw)
+        self.s = s
+        yy, xx = np.mgrid[0:h, 0:w]
+        self.X = (xx + 0.5 - 20) / s + 20
+        self.Y = (yy + 0.5 - G) / s + G
+
+    def mapxy(self, x, y):
+        return (x - 20) * self.s + 20, (y - G) * self.s + G
+
+    def poly(self, pts):
+        return super().poly([self.mapxy(x, y) for x, y in pts])
+
+    def rect(self, x0, y0, x1, y1):
+        m = super().rect(x0, y0, x1, y1)
+        if not m.any():  # kleine Flecken (Muster) nicht verlieren
+            cx, cy = self.mapxy((x0 + x1) / 2, (y0 + y1) / 2)
+            m = prect(self, int(cx), int(cy), int(cx) + 1, int(cy) + 1)
+        return m
+
+    def dot(self, x, y, color, a=255):
+        cx, cy = self.mapxy(x + 0.5, y + 0.5)
+        self.over.append((prect(self, int(cx), int(cy), int(cx) + 1, int(cy) + 1), hx(color), a))
+
+
+def prect(P, x0, y0, x1, y1):
+    """Rechteck in echten Bild-Pixeln (auch beim Baby unverkleinert)."""
+    m = np.zeros((P.h, P.w), bool)
+    m[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = True
+    return m
+
+
 # ------------------------------------------------------------------ Gesicht
 def eyes(P, pts, kind, big=False):
     """pts = [(x, y)] obere linke Ecke je Auge (nahes Auge zuletzt)."""
+    if isinstance(P, BabyPic):
+        # Baby: Augen in echten Pixeln, gleich groß wie beim großen Tier (wirkt niedlich)
+        hgt = 2 if len(pts) > 1 else 3  # zwei Augen (Kauz) eng beieinander: etwas kleiner
+        for x, y in pts:
+            mx, my = P.mapxy(x, y)
+            x, y = int(round(mx)), int(round(my)) - (0 if hgt == 2 else 1)
+            if kind in ("open", "look"):
+                P.glow(prect(P, x, y, x + 2, y + hgt), EYE)
+                lx = x + (1 if kind == "look" else 0)
+                P.over.append((prect(P, lx, y, lx + 1, y + 1), (255, 255, 255), 255))
+                if hgt == 3:
+                    P.over.append((prect(P, x + 1, y + 2, x + 2, y + 3), hx("#5a4a7a"), 255))
+            elif kind == "blink":
+                P.glow(prect(P, x, y + 1, x + 2, y + 2), EYE)
+            else:
+                yy = (0, 1, 1, 0) if kind == "happy" else (1, 2, 2, 1)
+                yy = tuple(1 - v for v in yy) if kind == "happy" else yy
+                for dx, dy in zip((-1, 0, 1, 2), yy):
+                    P.glow(prect(P, x + dx, y + dy, x + dx + 1, y + dy + 1), EYE)
+        return
     for i, (x, y) in enumerate(pts):
         x, y = int(round(x)), int(round(y))
         if kind == "open" or kind == "look":
@@ -90,6 +149,10 @@ def eyes(P, pts, kind, big=False):
 
 
 def blush(P, x, y, w=2):
+    if isinstance(P, BabyPic):
+        mx, my = P.mapxy(x, y)
+        P.glow(prect(P, int(mx), int(my) + 1, int(mx) + 2, int(my) + 2), "#ff7aa0", 170)
+        return
     P.glow(P.rect(int(x), int(y), int(x) + w, int(y) + 1), "#ff7aa0", 150)
 
 
@@ -302,20 +365,52 @@ def bug(P, sp, q):
     flap = q["step"] in (1, 3) or q["bob"] < -1
     wc = sp["wing"]
     if sp.get("moth"):
-        wy = -3 if flap else 0
-        # hinterer Flügel, vorderer großer Flügel (rund, mit Augenfleck), flauschiger Körper, großer Kopf
-        P.add(P.ell(bx - 5, by - 4 + wy * 0.5, 6, 5), ramp(shift(wc, -0.18)), base=2)
-        P.add(P.ell(bx - 3, by - 7 + wy, 6.5, 5), ramp(wc), base=3)
-        P.glow(P.circ(bx - 4, by - 8 + wy, 2.2), A)
-        P.glow(P.circ(bx - 4, by - 8 + wy, 1.1), shift(D, -0.3))
-        P.add(P.ell(bx, by + 1, 5, 4 + (0.5 if q["breath"] else 0)), ramp(shift(D, 0.25)), grad=0.3)
+        # Lichtmotte: runder, flauschiger Hinterleib mit leuchtender Spitze, zwei große
+        # Flügel nach oben (Schlag: hinterer Flügel klappt runter), Pelzkragen, Federfühler
+        up = 0 if flap else 1
+        wc2 = shift(wc, -0.15)
+        # hinterer Flügel (dunkler), beim Schlag nach hinten unten
+        if flap:
+            back = P.poly([(bx - 1, by - 2), (bx - 12, by + 1), (bx - 13, by + 5), (bx - 7, by + 5), (bx - 1, by + 1)])
+        else:
+            back = P.poly([(bx - 1, by - 2), (bx - 9, by - 13), (bx - 13, by - 11), (bx - 12, by - 5), (bx - 4, by + 1)])
+        P.add(back, ramp(wc2), base=2, grad=0.2)
+        # Leuchtende Hinterleib-Spitze und flauschiger Hinterleib
+        tail_x, tail_y = bx - 5, by + 2
+        P.glow(P.circ(tail_x - 2, tail_y, 4.2) & ~P.circ(tail_x - 2, tail_y, 2.4), A, 70)
+        P.add(P.ell(bx - 2, by + 1, 5.5, 3.6 + (0.4 if q["breath"] else 0)), ramp(shift(D, 0.5)), grad=0.3)
         for k in range(3):
-            P.mark(P.rect(bx - 4 + k * 3, 0, bx - 3 + k * 3, H) & P.ell(bx, by + 1, 5, 4.5), -1)
-        hx_, hy_ = bx + 6 + q["head"][0], by - 2 + q["head"][1]
+            P.mark(P.rect(bx - 5 + k * 2, 0, bx - 4 + k * 2, H) & P.ell(bx - 2, by + 1, 5.5, 4), -1)
+        P.add(P.circ(tail_x - 2, tail_y, 2.4), ramp(A), rim=False, base=3)
+        P.glow(P.circ(tail_x - 2.5, tail_y - 0.5, 1.0), "#fffbe0")
+        # vorderer großer Flügel: abgerundetes Dreieck nach oben, heller Rand, Augenfleck
+        if flap:
+            fw = [(bx + 1, by - 1), (bx - 4, by - 15), (bx - 10, by - 15), (bx - 11, by - 10), (bx - 6, by - 3), (bx - 1, by + 1)]
+        else:
+            fw = [(bx + 1, by - 1), (bx - 2, by - 14), (bx - 7, by - 16), (bx - 10, by - 12), (bx - 7, by - 4), (bx - 1, by + 1)]
+        wm = P.poly(fw)
+        wid = P.add(wm, ramp(wc), base=3, grad=0.25)
+        P.mark(wm & ~P.poly([(x * 0.82 + (bx) * 0.18, y * 0.82 + (by - 1) * 0.18) for x, y in fw]), 1, wid)
+        ex_, ey_ = (bx - 6, by - 10) if flap else (bx - 5, by - 10)
+        P.glow(P.circ(ex_, ey_, 2.0), A)
+        P.glow(P.circ(ex_, ey_, 0.9), shift(D, -0.35))
+        P.glow(P.line([(bx - 1, by - 2), (ex_ + 1, ey_ + 2)], 1), shift(wc, -0.28), 160)
+        # Pelzkragen und Kopf
+        hx_, hy_ = bx + 5 + q["head"][0], by - 2 + q["head"][1]
+        ruff = P.ell(hx_ - 3.5, hy_ + 1, 3.2, 3.8)
+        P.add(ruff, ramp("#ffe9a8"), base=3)
+        for dy in (-1, 2):
+            P.mark(P.rect(int(hx_ - 6), int(hy_ + dy), int(hx_ - 5), int(hy_ + dy) + 1) & ruff, -1)
         P.add(P.circ(hx_, hy_, 4), ramp(B))
-        for dx in (0, 2.5):
-            P.glow(P.line([(hx_ + dx - 1, hy_ - 3), (hx_ + dx + 1.5, hy_ - 7)], 1), D)
-            P.glow(P.rect(int(hx_ + dx + 1), int(hy_ - 8), int(hx_ + dx) + 3, int(hy_ - 7)), A)
+        # Federfühler: zwei kleine Federblätter nach hinten oben
+        for dx, k in ((-1.5, 0.75), (1.5, 1.0)):
+            fx, fy = hx_ + dx, hy_ - 3
+            ac = shift(D, -0.25)
+            tip = (fx + 3 * k, fy - 7 * k)
+            P.glow(P.line([(fx, fy), (fx + 0.8, fy - 3.5 * k), tip], 1), ac)
+            for t in (0.45, 0.7, 0.9):
+                px_ = fx + (tip[0] - fx) * t; py_ = fy + (tip[1] - fy) * t
+                P.dot(int(px_) - 1, int(py_), ac)
         eyes(P, [(hx_ + 0.5, hy_ - 1.5)], q["eyes"], big=True)
         blush(P, hx_, hy_ + 1.5, 2)
         return
@@ -536,7 +631,7 @@ SPECIES = {
     "drache": (quad, dict(col=("#ff7a4a", "#9a2a1a", "#ffd166"), belly="#ffd88a", ear="none", wings=True, tail="dragon", head_fx=horns, hr=6, hy=-5, brx=8.5, bry=5.5, leg=3.5, snout=2.4, legcol="#d8582a", body_fx=dots("#ffd166", 3))),
     "fohlen": (quad, dict(col=("#e8e0ff", "#8a7ac8", "#ffd166"), ear="horse", tail="horse", tailcol="#ffd166", head_fx=star_mane, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.6, legcol="#d8d0f8", paws="#8a7ac8")),
     "maulwurf": (quad, dict(col=("#5a5068", "#2e2836", "#ff9ab0"), ear="none", tail="stub", hr=5.5, hy=-3, brx=9, bry=6, leg=2, snout=2, snoutcol="#ff9ab0", nose="#ff6a90", paws="#ffb0c0", head_fx=light_face("#8a8098"))),
-    "motte": (bug, dict(col=("#f4ecd8", "#b0a080", "#ffe36a"), wing="#fff0c0", moth=True)),
+    "motte": (bug, dict(col=("#fbf4e6", "#a89070", "#ffe36a"), wing="#ddd0f2", moth=True)),
     "schildkroete": (turtle, dict(col=("#6ab05a", "#3a6a3a", "#e0a0ff"), skin="#a8d890", shroom=True)),
     "luchs": (quad, dict(col=("#b8ccff", "#6a6ab0", "#7ae8ff"), belly="#e8f0ff", ear="tuft", earin="#e8f0ff", tuftcol="#7ae8ff", earsize=1.1, tail="stub", hr=5.8, hy=-5, brx=8.5, bry=5, leg=5, snout=1.4, head_fx=cheeks("#e8f0ff"), body_fx=dots("#6a6ab0", 4))),
     "glutferkel": (quad, dict(col=("#ffa07a", "#a8402a", "#ffe36a"), ear="point", earsize=0.7, tail="thin", tailcol="#ff8a5a", hr=5.8, hy=-3, brx=9, bry=6, leg=2.5, snout=1.6, snoutcol="#ff8a7a", nose="#a8402a", body_fx=dots("#ffe36a", 4, True))),
@@ -553,21 +648,44 @@ SPECIES = {
 }
 
 
-def paint(id_, q):
+def baby_spec(fn, sp):
+    """Baby-Bauplan: großer Kopf, kurze Beine, kleiner Körper (nur Vierbeiner, die anderen sind schon rund)."""
+    if fn is not quad:
+        return sp
+    b = dict(sp)
+    hr = sp.get("hr", 6)
+    b["hr"] = hr * 1.22
+    if "hrx" in sp: b["hrx"] = sp["hrx"] * 1.22
+    if "hry" in sp: b["hry"] = sp["hry"] * 1.22
+    b["leg"] = max(2, sp.get("leg", 4) * 0.7)
+    b["brx"] = sp.get("brx", 8) * 0.88
+    b["hy"] = sp.get("hy", -6) - 1
+    if "hx" in sp: b["hx"] = sp["hx"] - 1
+    b["earsize"] = sp.get("earsize", 1.0) * 0.9
+    return b
+
+
+def paint(id_, q, baby=False):
     fn, sp = SPECIES[id_]
-    P = Pic(W, H, seed=zlib.crc32(id_.encode()) & 0xffff, outline=OUT_LINE)
-    fn(P, sp, q)
+    seed = zlib.crc32(id_.encode()) & 0xffff
+    if baby:
+        P = BabyPic(W, H, seed=seed, outline=OUT_LINE)
+        fn(P, baby_spec(fn, sp), q)
+    else:
+        P = Pic(W, H, seed=seed, outline=OUT_LINE)
+        fn(P, sp, q)
     return P.render()
 
 
 def build(id_):
     frames, anims = [], {}
-    for name in ANIMS:
-        poses, order, fps = POSES[name]
-        base = len(frames)
-        for p in poses:
-            frames.append(paint(id_, pose(p)))
-        anims[f"{id_}_{name}"] = {"frames": [base + i for i in order], "fps": fps}
+    for baby in (False, True):
+        for name in ANIMS:
+            poses, order, fps = POSES[name]
+            base = len(frames)
+            for p in poses:
+                frames.append(paint(id_, pose(p), baby))
+            anims[f"{id_}_{'baby_' if baby else ''}{name}"] = {"frames": [base + i for i in order], "fps": fps}
     img = Image.new("RGBA", (W * len(frames), H), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         img.paste(f, (i * W, 0))
@@ -596,4 +714,10 @@ if __name__ == "__main__":
     one = Image.new("RGBA", (W * len(ids), H), (86, 128, 80, 255))
     for i, r in enumerate(rows):
         f = r.crop((0, 0, W, H)); one.paste(f, (i * W, 0), f)
+    babies = Image.new("RGBA", (W * 2 * len(ids), H), (86, 128, 80, 255))
+    nb = len(rows[0].getbbox() and []) or 18
+    for i, r in enumerate(rows):
+        f = r.crop((0, 0, W, H)); babies.paste(f, (i * 2 * W, 0), f)
+        f = r.crop((18 * W, 0, 19 * W, H)); babies.paste(f, (i * 2 * W + W - 8, 0), f)
+    babies.resize((babies.width * 4, babies.height * 4), Image.NEAREST).save("/tmp/claude-0/z/tiere_babys.png")
     one.resize((one.width * 4, one.height * 4), Image.NEAREST).save("/tmp/claude-0/z/tiere_idle.png")
