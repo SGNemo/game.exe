@@ -229,6 +229,8 @@ interface Floater {
   coin?: number;
   /** kurzer „Plopp“ beim Dazukommen (1 → 0) */
   pop: number;
+  /** Wort-Text auf dem Nagelbrett (Runde 27: höchstens BOARD_WORDS gleichzeitig) */
+  board?: boolean;
 }
 
 interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number }
@@ -284,10 +286,10 @@ const LIP_SAMPLE = 10;
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
 export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
-/** Helle Blitz-Farbe gemütlich machen: Weiß wird warm-lila, sehr helle Töne etwas gedämpft (rein, als „r,g,b“). */
 /** Runde 27: Explosions-Bild ohne weißen Kern (Weiß/Hellgelb werden warmes Bernstein). */
 const COZY_BOOM: Record<string, [number, number, number]> = { '246,236,255': [236, 176, 128], '255,244,184': [250, 196, 122], '255,208,77': [242, 164, 72] };
 registerRecolor('cozyboom', (r, g, b) => COZY_BOOM[`${r},${g},${b}`] ?? null);
+/** Helle Blitz-Farbe gemütlich machen: Weiß wird warm-lila, sehr helle Töne etwas gedämpft (rein, als „r,g,b“). */
 export function cozyRgb(hex: string): string {
   const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
   const hi = Math.min(r, g, b) / 255;            // 1 = reines Weiß, 0 = gesättigt
@@ -295,6 +297,8 @@ export function cozyRgb(hex: string): string {
   const mix = (v: number, t: number) => Math.round(v + (t - v) * k);
   return `${mix(r, 214)},${mix(g, 176)},${mix(b, 206)}`;
 }
+/** Runde 27 (ruhiges Brett): Wörter wie „WÜRFEL ×4!“ höchstens so viele gleichzeitig auf dem Brett und höchstens so groß */
+export const BOARD_WORDS = 2, BOARD_WORD_SIZE = 7;
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
 /** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
 const BLOCK_BLEND = typeof location === 'undefined' || !/[?&]bloecke=0/.test(location.search);
@@ -3079,18 +3083,26 @@ export class Game {
    */
   float(x: number, y: number, text: string, color: string, size: number) {
     if (this.headless || this.quiet) return;
+    const board = this.onBoardText(x, y);
+    if (board) size = Math.min(size, BOARD_WORD_SIZE);
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
       if (size < 7) return;
-      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + 4, Math.max(o.size, size) + 0.4);
+      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + (board ? 1 : 4), Math.max(o.size, size) + 0.4);
       return;
     }
     // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_CROWD in der Nähe,
     // sonst wird das Feld zur Textwand. Der Effekt (Ring, Blitz) passiert trotzdem.
     if (size <= 8 && this.wordsNear(x, y) >= FLOAT_CROWD) return;
+    if (board && this.floaters.reduce((n, f) => n + (f.board && f.life >= 0.3 ? 1 : 0), 0) >= BOARD_WORDS) return;
     if (this.floaters.length > 80) this.floaters.shift();
-    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0 });
+    this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0, board });
+  }
+  /** Liegt der Punkt auf dem großen Nagelbrett (Nägel bis Fächer)? */
+  private onBoardText(x: number, y: number): boolean {
+    const L = this.boardLeft, R = L + this.binCount * this.binW;
+    return x >= L - 6 && x <= R + 6 && y >= this.boardTop - 30 && y <= this.binTop + 6;
   }
   /**
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
