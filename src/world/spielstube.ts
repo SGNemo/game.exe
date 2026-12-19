@@ -10,7 +10,9 @@
  */
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { stubeGuests, stubeLayout, STUBE_SCALE, STUBE_W, type Placed } from '../data/spielstube';
+import { STUBE_BY_ID, STUBEN_KRUEMEL } from '../data/stubenkruemel';
 import { isUnlocked } from '../data/unlocks';
+import { FC } from './fc';
 import { glowPx } from './glow';
 import { FX } from './fx';
 import { outlined } from './label';
@@ -34,6 +36,11 @@ export class Spielstube {
   /** Möbel in Welt-Koordinaten (x = Mitte), Boden-Höhe `fy`; gesetzt beim Backen. */
   items: Placed[] = [];
   fy = 0;
+  /** Runde 26: zuletzt eingezogener Stuben-Krümel (glänzt kurz), gesetzt von `game.findStubeKruemel`. */
+  fresh = '';
+  private freshT = -1;
+  /** Wo die Stuben-Krümel gerade stehen (für Klick/Hover), je Bild neu. */
+  private spots: { id: string; x: number; y: number }[] = [];
   private wall: { x: number; y: number; id: string }[] = [];
   private garlands: [number, number, number, number, number][] = [];
 
@@ -263,6 +270,68 @@ export class Spielstube {
     if (table && hasAnim('cozy', 'mug_steam')) drawSprite(ctx, 'cozy', 'mug_steam', t, table.x + 10, fy - 36, { scale: S });
     // Licht der Sitzecke
     if (sofa) lights.push([sofa.x, fy - 28, 90]);
+    this.renderResidents(ctx, t, ticketsOn);
+  }
+
+  /**
+   * Runde 26: Stuben-Krümel. Gefundene stehen vor den Möbeln (Lampe, Tisch, Pflanze, Klavier) und machen
+   * ruhig ihre Späße; an der Wand hängt eine Tafel mit allen sechs Plätzen (fehlende = „?“).
+   */
+  private renderResidents(ctx: CanvasRenderingContext2D, t: number, ticketsOn: boolean) {
+    this.spots = [];
+    if (!ticketsOn) return;
+    const g = this.g, fy = this.fy, found = g.s.stubeKr ?? [];
+    if (this.fresh && this.freshT < 0) this.freshT = t;
+    if (this.freshT >= 0 && t - this.freshT > 90) { this.fresh = ''; this.freshT = -1; }
+    // Stellplätze vor den Möbeln (nicht vor Bude/Sofa/Sessel, dort sitzen schon welche)
+    const free = this.items.filter(p => p.id === 'floorlamp' || p.id === 'table' || p.id === 'plant' || p.id === 'piano')
+      .sort((a, b) => Math.abs(a.x - g.boardRight) - Math.abs(b.x - g.boardRight));
+    const xs: number[] = [];
+    for (const p of free) xs.push(p.id === 'table' ? p.x - 14 : p.id === 'piano' ? p.x - (p.x > g.boardRight ? 1 : -1) * 18 : p.x);
+    const table = this.at('table');
+    if (table) { xs.push(table.x + 14); }
+    const kiosk = this.at('kiosk');
+    if (kiosk) xs.push(kiosk.x - 26);
+    let n = 0;
+    for (const k of STUBEN_KRUEMEL) {
+      if (!found.includes(k.id) || n >= xs.length) continue;
+      const x = xs[n++], sh = sheets[k.sheet] ? k.sheet : 'krumel';
+      const ph = (t * 0.04 + hash(n, 31)) % 1;
+      const an = ph < 0.6 ? 'idle' : ph < 0.72 ? 'wave' : ph < 0.84 ? 'hum' : ph < 0.92 ? 'dance' : 'juggle';
+      const y = fy - 16;
+      if (!g.inView(x, y, 40)) { this.spots.push({ id: k.id, x, y }); continue; }
+      if (k.id === this.fresh) {
+        glowPx(ctx, x, y - 4, 30, 'warm', 0.5 + 0.15 * Math.sin(t * 1.2));
+        ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
+        outlined(ctx, 'NEU', x, y - 26 + Math.round(Math.sin(t * 1.5)));
+        ctx.textAlign = 'left';
+      }
+      drawSprite(ctx, sh, hasAnim(sh, an) ? an : 'idle', t + n, x, y, { flip: hash(n, 5) < 0.5, scale: S });
+      this.spots.push({ id: k.id, x, y });
+    }
+    // Tafel an der Wand über Tisch/Sessel
+    const arm = this.at('armchair');
+    if (!table || !arm) return;
+    const cx = Math.round((table.x + arm.x) / 2), ty = fy - 118, cw = 16, w = STUBEN_KRUEMEL.length * cw + 8;
+    if (!g.inView(cx, ty, w)) return;
+    const x0 = cx - w / 2;
+    ctx.fillStyle = '#2a1810'; ctx.fillRect(x0 - 2, ty - 2, w + 4, 28);
+    ctx.fillStyle = '#5e3a22'; ctx.fillRect(x0, ty, w, 24);
+    ctx.fillStyle = '#3a2214'; ctx.fillRect(x0 + 2, ty + 2, w - 4, 20);
+    STUBEN_KRUEMEL.forEach((k, j) => {
+      const fx = x0 + 4 + j * cw, has = found.includes(k.id);
+      ctx.fillStyle = has ? '#4a2c1a' : '#2e1c12'; ctx.fillRect(fx + 1, ty + 4, cw - 2, 16);
+      if (has) drawSprite(ctx, sheets[k.sheet] ? k.sheet : 'krumel', 'idle', 0, fx + cw / 2, ty + 12, { frame: 0 });
+      else { ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#8a6a5a'; ctx.fillText('?', fx + cw / 2, ty + 16); }
+    });
+    ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2e6d0';
+    outlined(ctx, `Stuben-Krümel ${found.length}/${STUBEN_KRUEMEL.length}`, cx, ty - 6);
+    ctx.textAlign = 'left';
+  }
+
+  /** Runde 26: Klick auf einen Stuben-Krümel zeigt Name und Wirkung. */
+  private resident(x: number, y: number) {
+    return this.spots.find(p => Math.abs(x - p.x) <= 12 && Math.abs(y - p.y) <= 18) ?? null;
   }
 
   /** Klick in der Stube: Los-Bude öffnet die Rubbellose, Klavier die Musik-Box. */
@@ -270,11 +339,14 @@ export class Spielstube {
     const hit = this.hit(x, y);
     if (hit === 'kiosk') { this.g.onScratch?.(); return true; }
     if (hit === 'piano') { this.g.onJukebox?.(); return true; }
+    const r = this.resident(x, y), k = r && STUBE_BY_ID[r.id];
+    if (r && k) { this.g.float(r.x, r.y - 26, `${k.name}: ${k.text}`, FC.mult, 8); return true; }
     return false;
   }
 
-  hit(x: number, y: number): 'kiosk' | 'piano' | null {
+  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | null {
     if (!this.on) return null;
+    if (this.resident(x, y)) return 'kruemel';
     for (const p of this.items) {
       if (p.id !== 'kiosk' && p.id !== 'piano') continue;
       if (p.id === 'kiosk' && !isUnlocked(this.g.s, 'rubbel')) continue;

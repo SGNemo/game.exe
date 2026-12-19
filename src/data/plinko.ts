@@ -2,6 +2,7 @@
 // Hier stehen Upgrades, ausgerechnete Werte und die Walzen-Logik (ohne Grafik, damit testbar).
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
+import { stubeBonus } from './stubenkruemel';
 import type { UpgradeDef } from './upgrades';
 import { losChance, losCooldown } from './luck';
 import { autoDropEvery } from './autoshop';
@@ -101,13 +102,14 @@ export interface PlinkoStats {
 
 export function computePlinkoStats(s: GameState): PlinkoStats {
   const L = (id: string) => s.upgrades[id] || 0;
+  const kr = s.stubeKr ?? []; // Runde 26: Stuben-Krümel
   return {
     hotBins: hotBinCount(L('hotbin')), hotMult: hotBinMult(L('hotbin')), hotEvery: hotBinEvery(L('hotbin')),
     bumperPegs: 2 * L('bumperpeg'), luckyPegs: L('luckypeg'), luckyChance: luckyPegChance(L('luckypeg')),
     multiPegs: L('multipeg'), portalPegs: L('portalpeg'),
     giantBall: 0.02 * L('giantball'), rainbowBall: 0.02 * L('rainbowball'), luckyBall: 0.03 * L('luckyball'),
-    jackpot: L('jackpot') > 0, tokenChance: tokenChance(L('jackpot')), jackpotSpeed: 0.7,
-    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')), slotPay: Math.pow(1.3, L('slotpay')), slotBuild: L('slotbau'), losfach: L('losfach'),
+    jackpot: L('jackpot') > 0, tokenChance: Math.min(0.6, tokenChance(L('jackpot')) * stubeBonus(kr, 'muenze')), jackpotSpeed: 0.7,
+    slotLuck: nudge(L('slotluck')), feverDur: feverDur(L('fever')) * stubeBonus(kr, 'fieber'), slotPay: Math.pow(1.3, L('slotpay')) * stubeBonus(kr, 'kasse'), slotBuild: L('slotbau'), losfach: L('losfach'),
     starPegs: starPegs(L('sternpeg')), blitzPegs: blitzPegs(L('blitzpeg')), blitzLvl: L('blitzpeg'),
     schatzBall: schatzChance(L('schatzball')), kometBall: kometChance(L('kometball')), binEvent: L('binevent'),
     chainPegs: chainCount(L('kettenpeg')), spinPegs: spinnerCount(L('drehpeg')), bellPegs: bellCount(L('glockpeg')), bellLvl: L('glockpeg'),
