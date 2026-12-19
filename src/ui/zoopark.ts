@@ -64,6 +64,8 @@ class ZooPark {
   private bw = 480; private bh = SCENE_H; private k = 4;
   private bg: HTMLCanvasElement | null = null;
   private bgKey = '';
+  private bgNight: HTMLCanvasElement | null = null;
+  private bgNightKey = '';
   private walkers: Walker[] = [];
   private fx: Fx[] = [];
   private t = 0;
@@ -249,7 +251,19 @@ class ZooPark {
     }
   }
 
-  private night(): number { return 1 - daylight(dayPhase(this.g.time)); }
+  /** Runde 26 (Wunsch der Person: gemütlich, Nacht-Look): immer Abend bis Nacht, nie heller Tag. */
+  private night(): number { return 0.82 + 0.18 * (1 - daylight(dayPhase(this.g.time))); }
+
+  /** Laternen am Weg, am Teich und am Stall (x, y = Fuß des Pfahls). */
+  private get lamps(): [number, number][] {
+    const bw = this.bw, bh = this.bh, hor = this.hor, gate = Math.round(bw * 0.52), p = this.pond, b = this.barn;
+    const along = (k: number, side: number): [number, number] => {
+      const y = hor + 4 + k * (bh - hor - 4);
+      const cx = gate + Math.sin(k * 3.2) * bw * 0.06 - k * bw * 0.04;
+      return [Math.round(cx + side * (5 + k * 16 + 7)), Math.round(y)];
+    };
+    return [along(0.3, -1), along(0.62, 1), along(0.88, -1), [Math.round(p.x + p.rx + 8), Math.round(p.y - 2)], [b.x + b.w + 30, b.y + 10]];
+  }
 
   // ------------------------------------------------------------ Eingabe
   private toScene(e: PointerEvent): [number, number] {
@@ -326,27 +340,44 @@ class ZooPark {
     this.sky(c, night);
     const key = `${bw}x${bh}|${this.g.st.zoo.cave}|${this.g.st.zoo.tree}|${this.g.st.zoo.toys}`;
     if (key !== this.bgKey || !this.bg) { this.bgKey = key; this.bg = this.paintBg(); }
-    c.drawImage(this.bg, 0, 0);
+    // Nacht-Tönung der Landschaft (Lila, wie im Spiel), einmal je Stufe in die Kopie gemalt
+    const nk = Math.round(night * 20);
+    if (!this.bgNight || this.bgNightKey !== key + '|' + nk) {
+      this.bgNightKey = key + '|' + nk;
+      const cv = this.bgNight ?? document.createElement('canvas');
+      cv.width = bw; cv.height = bh;
+      const nc = cv.getContext('2d')!;
+      nc.clearRect(0, 0, bw, bh);
+      nc.drawImage(this.bg, 0, 0);
+      nc.globalCompositeOperation = 'multiply';
+      nc.fillStyle = mixHex('#ffffff', '#4a4088', nk / 20);
+      nc.fillRect(0, 0, bw, bh);
+      nc.globalCompositeOperation = 'destination-in';
+      nc.drawImage(this.bg, 0, 0);
+      this.bgNight = cv;
+    }
+    c.drawImage(this.bgNight, 0, 0);
     { const gate = Math.round(bw * 0.52), fy = this.hor + 6; this.tctx.font = `${Math.round(2.6 * this.k)}px Silkscreen, monospace`; this.tctx.textAlign = 'center'; this.tctx.fillStyle = mixHex('#5a3420', '#2a1a20', night); this.tctx.fillText('TIERGARTEN', Math.round(gate * this.k), Math.round((fy - 24.6) * this.k)); }
     this.drawPond(c, t);
     this.drawFood(c);
     // Tiere nach Tiefe sortiert
     const list = [...this.walkers].sort((a, b) => a.y - b.y);
+    this.groundLight(c, night);
     for (const w of list) this.drawWalker(c, w, t, night);
     this.drawBugs(c, t, night);
-    // Nacht: dunkler, dann Lichter
-    if (night > 0.02) {
-      c.fillStyle = `rgba(14,10,46,${0.55 * night})`;
-      c.fillRect(0, 0, bw, bh);
-      this.lights(c, t, night);
-    }
+    // Nacht: Tiere leicht abdunkeln (bleiben gut erkennbar), dann Lichter
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = mixHex('#ffffff', '#a89cd8', night);
+    c.fillRect(0, 0, bw, bh);
+    c.globalCompositeOperation = 'source-over';
+    this.lights(c, t, night);
     for (const w of list) this.drawOver(c, w, t);
     this.drawFx(c);
   }
 
   private sky(c: CanvasRenderingContext2D, night: number) {
     const hor = this.hor;
-    const top = mixHex('#7ab8ec', '#0c0a26', night), low = mixHex('#d8eef0', '#2c2458', night);
+    const top = mixHex('#7ab8ec', '#0e0a28', night), low = mixHex('#d8eef0', '#4a2e62', night);
     const gr = c.createLinearGradient(0, 0, 0, hor);
     gr.addColorStop(0, top); gr.addColorStop(1, low);
     c.fillStyle = gr;
@@ -354,6 +385,8 @@ class ZooPark {
     // Sonne bzw. Mond
     if (night < 0.6) { c.fillStyle = `rgba(255,236,170,${0.9 * (1 - night)})`; this.disc(c, this.bw * 0.82, hor * 0.3, 10); c.fillStyle = `rgba(255,250,220,${1 - night})`; this.disc(c, this.bw * 0.82, hor * 0.3, 7); }
     if (night > 0.3) {
+      c.fillStyle = `rgba(200,190,255,${0.08 * night})`; this.disc(c, this.bw * 0.2, hor * 0.28, 22);
+      c.fillStyle = `rgba(200,190,255,${0.1 * night})`; this.disc(c, this.bw * 0.2, hor * 0.28, 13);
       c.fillStyle = `rgba(240,236,255,${night})`; this.disc(c, this.bw * 0.2, hor * 0.28, 7);
       c.fillStyle = top; this.disc(c, this.bw * 0.2 + 3, hor * 0.28 - 2, 6);
       const r = rng(7);
@@ -361,7 +394,7 @@ class ZooPark {
     }
     // Wolken
     for (const cl of this.clouds) {
-      c.fillStyle = `rgba(255,255,255,${0.75 - night * 0.55})`;
+      c.fillStyle = night > 0.5 ? `rgba(90,70,140,${0.5 * night})` : `rgba(255,255,255,${0.75 - night * 0.55})`;
       for (let k = 0; k < 4; k++) this.disc(c, cl.x + k * cl.w / 4 - cl.w / 2, cl.y + (k % 2 ? -2 : 1), cl.w / 6 + (k === 1 || k === 2 ? 3 : 0));
       c.fillRect(Math.round(cl.x - cl.w / 2), Math.round(cl.y), Math.round(cl.w), 4);
     }
@@ -486,6 +519,13 @@ class ZooPark {
       c.fillStyle = '#8a8a96'; this.ellipse(c, x, y + 1, 3 + r() * 2, 2);
       c.fillStyle = '#b8b8c4'; c.fillRect(Math.round(x - 1), Math.round(y - 0.5), 2, 1);
     }
+    // Laternenpfähle (Licht kommt in lights)
+    for (const [lx, ly] of this.lamps) {
+      c.fillStyle = '#3a2a2a'; c.fillRect(lx - 1, ly - 22, 2, 22); c.fillRect(lx - 2, ly - 1, 4, 1);
+      c.fillStyle = '#5a4436'; c.fillRect(lx - 1, ly - 22, 1, 21);
+      c.fillStyle = '#2a1e22'; c.fillRect(lx - 3, ly - 28, 6, 1); c.fillRect(lx - 2, ly - 29, 4, 1);
+      c.fillStyle = '#3a2a2a'; c.fillRect(lx - 3, ly - 27, 1, 5); c.fillRect(lx + 2, ly - 27, 1, 5); c.fillRect(lx - 3, ly - 22, 6, 1);
+    }
     // Schilf links am Teich
     for (let i = 0; i < 7; i++) {
       const x = Math.round(p.x - p.rx + 2 + i * 2), y = Math.round(p.y - 2 + (i % 3));
@@ -508,6 +548,8 @@ class ZooPark {
     c.fillStyle = '#5a2a20'; c.fillRect(dx, y - 18, 20, 18);
     c.fillStyle = '#f0e8d8'; c.fillRect(dx, y - 18, 20, 1); c.fillRect(dx, y - 18, 1, 18); c.fillRect(dx + 19, y - 18, 1, 18); c.fillRect(dx + 9, y - 18, 2, 18);
     for (let i = 0; i < 9; i++) { c.fillRect(dx + 1 + i, y - 17 + i * 2, 1, 1); c.fillRect(dx + 18 - i, y - 17 + i * 2, 1, 1); }
+    // Seitenfenster (leuchten nachts, Licht in lights)
+    for (const wx of [x + 5, x + b.w - 13]) { c.fillStyle = '#3a2018'; c.fillRect(wx, y - 20, 8, 7); c.fillStyle = '#f0e8d8'; c.fillRect(wx, y - 21, 8, 1); }
     // Fenster oben
     c.fillStyle = '#3a2018'; c.fillRect(x + b.w / 2 - 4, y - 35, 8, 6);
     c.fillStyle = '#ffd88a'; c.fillRect(x + b.w / 2 - 3, y - 34, 6, 4);
@@ -575,26 +617,26 @@ class ZooPark {
 
   private drawPond(c: CanvasRenderingContext2D, t: number) {
     const p = this.pond, night = this.night();
-    c.fillStyle = '#3a6a8a'; this.ellipse(c, p.x, p.y, p.rx + 1, p.ry + 1);
-    c.fillStyle = mixHex('#5a9ac8', '#2a3a6a', night); this.ellipse(c, p.x, p.y, p.rx - 1, p.ry - 1);
-    c.fillStyle = mixHex('#7ab8e0', '#3a4a80', night); this.ellipse(c, p.x - 3, p.y - 2, p.rx * 0.7, p.ry * 0.55);
+    c.fillStyle = mixHex('#3a6a8a', '#1a1a3a', night); this.ellipse(c, p.x, p.y, p.rx + 1, p.ry + 1);
+    c.fillStyle = mixHex('#5a9ac8', '#1e2450', night); this.ellipse(c, p.x, p.y, p.rx - 1, p.ry - 1);
+    c.fillStyle = mixHex('#7ab8e0', '#262e60', night); this.ellipse(c, p.x - 3, p.y - 2, p.rx * 0.7, p.ry * 0.55);
     // Glitzern
     for (let i = 0; i < 6; i++) {
       const ph = (t * 0.4 + i * 0.37) % 1;
       const x = p.x - p.rx * 0.6 + ((i * 37) % 100) / 100 * p.rx * 1.2, y = p.y - p.ry * 0.5 + ((i * 53) % 100) / 100 * p.ry;
-      c.fillStyle = `rgba(255,255,255,${0.6 * Math.sin(ph * Math.PI)})`;
+      c.fillStyle = `rgba(220,215,255,${(0.6 - 0.35 * night) * Math.sin(ph * Math.PI)})`;
       c.fillRect(Math.round(x), Math.round(y), 3, 1);
     }
     // Seerosen
     for (const [dx, dy] of [[0.35, 0.2], [-0.2, 0.35], [0.5, -0.25]]) {
       const x = p.x + dx * p.rx + Math.sin(t * 0.5 + dx * 9) * 1, y = p.y + dy * p.ry;
-      c.fillStyle = '#4a9a4a'; this.ellipse(c, x, y, 4, 2);
-      c.fillStyle = '#6ac060'; c.fillRect(Math.round(x - 2), Math.round(y - 1), 3, 1);
+      c.fillStyle = mixHex('#4a9a4a', '#2a4a3a', night); this.ellipse(c, x, y, 4, 2);
+      c.fillStyle = mixHex('#6ac060', '#3a6a4a', night); c.fillRect(Math.round(x - 2), Math.round(y - 1), 3, 1);
       if (dx > 0.3) { c.fillStyle = '#ffb0d8'; c.fillRect(Math.round(x), Math.round(y - 2), 2, 2); c.fillStyle = '#fff0f8'; c.fillRect(Math.round(x), Math.round(y - 2), 1, 1); }
     }
     // Ringe
     const ph = (t * 0.35) % 1;
-    c.strokeStyle = `rgba(220,240,255,${0.5 * (1 - ph)})`;
+    c.strokeStyle = `rgba(200,200,255,${0.3 * (1 - ph)})`;
     c.lineWidth = 1;
     c.beginPath(); c.ellipse(Math.round(p.x + p.rx * 0.2) + 0.5, Math.round(p.y) + 0.5, 2 + ph * 10, 1 + ph * 4, 0, 0, Math.PI * 2); c.stroke();
   }
@@ -684,6 +726,24 @@ class ZooPark {
       c.fillStyle = `rgba(200,255,120,${0.12 * a * night})`; this.disc(c, b.x, b.y, 4);
       c.fillStyle = `rgba(230,255,170,${0.9 * a * night})`; c.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
     }
+    // Laternen: Glas + Schein
+    for (const [lx, ly] of this.lamps) {
+      const fl = 0.92 + 0.08 * Math.sin(t * 3 + lx);
+      c.fillStyle = `rgba(255,170,90,${0.07 * night * fl})`; this.disc(c, lx, ly - 25, 20);
+      c.fillStyle = `rgba(255,200,120,${0.12 * night * fl})`; this.disc(c, lx, ly - 25, 10);
+      c.fillStyle = `rgba(255,226,150,${night})`; c.fillRect(lx - 2, ly - 27, 4, 5);
+      c.fillStyle = `rgba(255,250,220,${night})`; c.fillRect(lx - 1, ly - 26, 2, 2);
+    }
+    // Lichterkette am Zaun (durchhängend zwischen den Pfosten)
+    { const fy0 = this.hor + 6, gate0 = Math.round(this.bw * 0.52), cols = ['255,140,170', '255,214,110', '150,210,255', '190,255,150'];
+      for (let x = 2, n = 0; x < this.bw; x += 4, n++) {
+        if (Math.abs(x - gate0) < 18) continue;
+        const sag = Math.sin(((x - 2) % 12) / 12 * Math.PI) * 2;
+        const y = Math.round(fy0 - 9 + sag), col = cols[n % 4];
+        const tw = 0.75 + 0.25 * Math.sin(t * 1.5 + n * 1.7);
+        c.fillStyle = `rgba(${col},${0.16 * night * tw})`; this.disc(c, x, y + 1, 2.5);
+        c.fillStyle = `rgba(${col},${0.95 * night * tw})`; c.fillRect(x, y + 1, 1, 1);
+      } }
     // Stallfenster, Laternen am Tor
     const b = this.barn, gate = Math.round(this.bw * 0.52), fy = this.hor + 6;
     const warm = (x: number, y: number, r: number, a: number) => {
@@ -696,6 +756,11 @@ class ZooPark {
     c.fillStyle = `rgba(255,230,160,${night})`;
     c.fillRect(gate - 15, fy - 33, 2, 3); c.fillRect(gate + 13, fy - 33, 2, 3);
     c.fillRect(b.x + b.w / 2 - 3, b.y - 34, 6, 4);
+    for (const wx of [b.x + 5, b.x + b.w - 13]) {
+      c.fillStyle = `rgba(255,190,110,${0.1 * night})`; this.disc(c, wx + 4, b.y - 17, 9);
+      c.fillStyle = `rgba(255,214,140,${night})`; c.fillRect(wx + 1, b.y - 19, 6, 5);
+      c.fillStyle = `rgba(120,60,40,${night})`; c.fillRect(wx + 4, b.y - 19, 1, 5); c.fillRect(wx + 1, b.y - 17, 6, 1);
+    }
     // Leucht-Tiere
     for (const w of this.walkers) {
       const gl = NIGHT_GLOW[w.id];
@@ -703,6 +768,23 @@ class ZooPark {
       const fy2 = w.y - (FLY[w.id] ?? 0) - 10;
       c.fillStyle = `rgba(${gl},${0.12 * night})`; this.disc(c, w.x, fy2, 14);
     }
+    c.globalCompositeOperation = op;
+  }
+
+  /** Warme Lichtflecken auf der Wiese unter den Laternen und vor dem Stall (unter den Tieren). */
+  private groundLight(c: CanvasRenderingContext2D, night: number) {
+    const op = c.globalCompositeOperation;
+    c.globalCompositeOperation = 'lighter';
+    const pool = (x: number, y: number, rx: number, ry: number) => {
+      c.fillStyle = `rgba(255,170,90,${0.06 * night})`; this.ellipse(c, x, y, rx, ry);
+      c.fillStyle = `rgba(255,190,110,${0.07 * night})`; this.ellipse(c, x, y, rx * 0.6, ry * 0.6);
+    };
+    for (const [lx, ly] of this.lamps) pool(lx, ly + 1, 22, 8);
+    const b = this.barn; pool(b.x + b.w / 2, b.y + 4, 30, 9);
+    // Mond im Teich
+    const p = this.pond;
+    c.fillStyle = `rgba(220,215,255,${0.25 * night})`; this.ellipse(c, p.x - p.rx * 0.35, p.y + 1, 5, 1.5);
+    c.fillStyle = `rgba(220,215,255,${0.12 * night})`; this.ellipse(c, p.x - p.rx * 0.35, p.y + 4, 3, 1);
     c.globalCompositeOperation = op;
   }
 
