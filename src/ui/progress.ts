@@ -83,7 +83,7 @@ export function openKernMenu(game: Game): HTMLElement {
     <div class="autolist">${owned.map(autoRow).join('')}</div>
     <p style="color:var(--dim)">Weitere Automatiken: Reiter „Auto“, je Lauf.</p>` : '';
   const p = openModal(`
-    <h2 style="color:#ff9a5a">Kernbruch</h2>
+    <h2>Kernbruch</h2>
     <p>${can
       ? `Kern erreicht (${s.run.maxDepth} m)! Ein Kernbruch gibt <b style="color:#ff9a5a">${oreTxt(gain, 'Kernsplitter')}</b>. Tiefer graben = mehr.`
       : `Ab ${kernDepth(s)} m Tiefe kannst du den Kern brechen. Bisher in diesem Lauf: ${s.run.maxDepth} m.`}</p>
