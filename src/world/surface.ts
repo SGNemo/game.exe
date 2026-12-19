@@ -204,25 +204,36 @@ export class Surface {
    * Runde 27: ferne Bergkette hinter den Bergen, als treppige Pixel-Silhouette in der Farbe des Himmels (etwas dunkler
    * als der Horizont, so wirkt sie weit weg). Ein Pfad, ein Zeichen-Aufruf. Boden = 0.
    */
+  private ridgePath: Path2D | null = null;
+  private ridgeA = 0;
+  private ridgeB = 0;
   private renderRidge(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const sky = this.g.sky, lo = sky.lo, hi = sky.hi;
     const k = 0.35, dark = 0.72 - 0.08 * this.night();
     const c = [0, 1, 2].map(i => Math.round((lo[i] + (hi[i] - lo[i]) * k) * dark));
     const off = this.g.camX * 0.94, step = 3;
-    const path = new Path2D();
-    const sx0 = Math.floor((x0 - off) / step) * step;
-    path.moveTo(sx0 + off, 2);
-    for (let x = sx0; x <= x1 - off + step; x += step) {
-      const hgt = Math.round(ridgeHeight(x) / 2) * 2;
-      path.lineTo(x + off, -hgt);
-      path.lineTo(x + off + step, -hgt);
+    // Leistung (Runde 27): Pfad in eigenen Koordinaten (ohne Parallaxe) zwischenspeichern, nur bei neuem Bereich neu bauen
+    const CH = 384, a = Math.floor((x0 - off) / CH), b = Math.ceil((x1 - off) / CH);
+    if (!this.ridgePath || this.ridgeA !== a || this.ridgeB !== b) {
+      const path = new Path2D();
+      const sx0 = a * CH, end = b * CH + step;
+      path.moveTo(sx0, 2);
+      for (let x = sx0; x <= end; x += step) {
+        const hgt = Math.round(ridgeHeight(x) / 2) * 2;
+        path.lineTo(x, -hgt);
+        path.lineTo(x + step, -hgt);
+      }
+      path.lineTo(end + step, 2);
+      path.closePath();
+      this.ridgePath = path; this.ridgeA = a; this.ridgeB = b;
     }
-    path.lineTo(x1 + step, 2);
-    path.closePath();
+    const path = this.ridgePath;
+    ctx.save();
+    ctx.translate(off, 0);
     ctx.fillStyle = `rgb(${c.join(',')})`;
     ctx.globalAlpha = 0.9;
     ctx.fill(path);
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   /** Ein fernes Bauwerk (Sheet surface_late): sitzt bei Kamera über dem Dorf `dx` neben dem Schacht, wandert mit Parallaxe. */
