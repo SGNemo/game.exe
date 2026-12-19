@@ -348,6 +348,12 @@ const PEG_RING: [number, number][] = (() => {
   return out;
 })();
 /** Pixel-Scheibe eines Nagels (Durchmesser 6): [dx, dy, Licht 1 / Schatten -1 / 0]. */
+/** Runde 27 (ruhiges Brett): Deckkraft normaler/Level-Nägel ohne Treffer, Stärke des Treffer-Glimmens, Fächer je Erz-Zahl */
+export const PEG_CALM = 0.72;
+export const PEG_HIT_ALPHA = 0.55;
+export const BIN_FLOAT_GROUP = 3;
+/** gesammelte Fach-Zahlen wachsen höchstens so viel (sonst riesige Zahlen über dem Brett) */
+export const BIN_FLOAT_GROW = 1;
 const PEG_DISC: [number, number, number][] = (() => {
   const out: [number, number, number][] = [];
   for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) {
@@ -2807,13 +2813,17 @@ export class Game {
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2, !!b.bonus);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
+    // Runde 27 (ruhiges Brett): kleiner Ring, Funken nur bei großen Fächern
     if (b.kind !== 'mini' && this.inView(b.x, this.binTop, 30)) {
-      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 16 : 11);
-      this.sparkle(b.x, this.binTop - 4, big ? 5 : 2);
+      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 11 : 7);
+      if (big) this.sparkle(b.x, this.binTop - 4, 2);
     }
-    this.floatNum(b.x, this.binTop - 8, gain, FC.ore, big ? 10 : 8);
+    // Zahlen je drei Fächer gesammelt (eine Zahl statt vieler), etwas kleiner
+    const grp = Math.floor(bin / BIN_FLOAT_GROUP) * BIN_FLOAT_GROUP;
+    const fx = this.boardLeft + (Math.min(this.binCount, grp + BIN_FLOAT_GROUP) + grp) / 2 * this.binW;
+    this.floatNum(fx, this.binTop - 8, gain, FC.ore, big ? 8 : 7, '+', '', BIN_FLOAT_GROW);
     if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
-    if (this.bins[bin] >= 8) { this.shake = Math.max(this.shake, 2.5); this.confetti(b.x, this.binTop, 22); }
+    if (this.bins[bin] >= 8) this.confetti(b.x, this.binTop, 8);
     if (b.kind === 'bounce' && !b.bounced) {
       b.bounced = true;
       b.value *= 1.5;
@@ -3085,12 +3095,12 @@ export class Game {
   /**
    * Schwebe-Zahl. Viele kleine Zahlen derselben Farbe dicht beieinander werden zu einer großen addiert.
    */
-  floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '') {
+  floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '', grow = 5) {
     if (this.headless || this.quiet) return;
     const o = this.nearFloater(x, y, color, undefined, pre + suf);
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
-      o.size = Math.min(size + 5, Math.max(o.size, size) + 0.5);
+      o.size = Math.min(size + grow, Math.max(o.size, size) + 0.5);
       const c = coinSplit(o.val!);
       o.text = pre + fmt(c.v) + suf; o.coin = c.t;
       return;
@@ -5141,36 +5151,36 @@ export class Game {
       if (kind && hasAnim('peg_kind', kid)) {
         // Runde 11 Grafik: eigene Pixel-Nägel je Art (Niete, Schraube, gefasster Knopf, Edelstein, Kristall …)
         // Schein ist im Sprite (ab Lv 4), Lv 5 bewegt sich selbst
+        // Runde 27 (ruhiges Brett): Nägel gedämpft, damit Kugeln vorne stehen; beim Treffer kurz voll
+        if (p.lit <= 0.3) ctx.globalAlpha = PEG_CALM;
         drawSprite(ctx, 'peg_kind', p.lit > 0.3 ? kid + '_lit' : kid, t + (p.x * 0.37 + p.y * 0.11) % 3, p.x, p.y);
+        ctx.globalAlpha = 1;
       } else if (kind) {
         const col = kind.color === 'rainbow' ? PEG_RAINBOW[Math.floor(t * 3 + p.x * 0.05) % PEG_RAINBOW.length] : kind.color;
         const X = Math.round(p.x), Y = Math.round(p.y), lv = p.lv!;
         if (lv >= 4) {
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = (lv >= 5 ? 0.32 : 0.22) + 0.1 * Math.sin(t * 3 + p.x * 0.2);
+          ctx.globalAlpha = lv >= 5 ? 0.12 : 0.08; // Runde 27: leises, ruhiges Glimmen statt Pulsieren
           ctx.fillStyle = col;
-          ctx.beginPath(); ctx.arc(p.x, p.y, lv >= 5 ? 5.5 : 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
         }
         // eigener Pixel-Nagel in der Farbe der Art: Licht oben links, Schatten unten rechts, beim Treffer heller
         for (const [dx, dy, sh] of PEG_DISC) {
           ctx.fillStyle = sh > 0 ? '#ffffff' : sh < 0 ? '#000000' : col;
-          ctx.globalAlpha = sh > 0 ? 0.55 : sh < 0 ? 0.35 : 1;
-          if (sh) { ctx.fillStyle = col; ctx.globalAlpha = 1; ctx.fillRect(X + dx, Y + dy, 1, 1); ctx.fillStyle = sh > 0 ? '#ffffff' : '#000000'; ctx.globalAlpha = sh > 0 ? 0.5 : 0.35; }
+          const calm = p.lit > 0.3 ? 1 : PEG_CALM;
+          ctx.globalAlpha = (sh > 0 ? 0.55 : sh < 0 ? 0.35 : 1) * calm;
+          if (sh) { ctx.fillStyle = col; ctx.globalAlpha = calm; ctx.fillRect(X + dx, Y + dy, 1, 1); ctx.fillStyle = sh > 0 ? '#ffffff' : '#000000'; ctx.globalAlpha = (sh > 0 ? 0.35 : 0.35) * calm; }
           ctx.fillRect(X + dx, Y + dy, 1, 1);
         }
         ctx.globalAlpha = 1;
-        if (p.lit > 0.3) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.5 * p.lit; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.globalAlpha = 1; }
+        if (p.lit > 0.3) { ctx.fillStyle = col; ctx.globalAlpha = 0.35 * p.lit; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.globalAlpha = 1; }
         if (lv >= 3) {
-          ctx.globalAlpha = 0.85;
+          ctx.globalAlpha = 0.5;
           ctx.fillStyle = kind.edge;
           for (const [dx, dy] of PEG_RING) ctx.fillRect(X + dx, Y + dy, 1, 1);
           ctx.globalAlpha = 1;
-        }
-        if (lv >= 5 && Math.sin(t * 2.3 + p.x * 1.7 + p.y) > 0.92) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(X + 2, Y - 3, 1, 1); ctx.fillRect(X + 1, Y - 3, 3, 1); ctx.fillRect(X + 2, Y - 4, 1, 3);
         }
       } else drawSprite(ctx, 'peg', this.px.pegAnim(p, this.st.pegBonus > 0), t, p.x, p.y);
     }
@@ -5179,21 +5189,21 @@ export class Game {
     const gb = this.pegBatch, q20 = (v: number) => Math.round(v * 20) / 20;
     for (const p of this.pegs) {
       if (p.lit <= 0 || !this.inView(p.x, p.y, 10)) continue;
-      const a = p.lit, X = Math.round(p.x), Y = Math.round(p.y);
-      const n = 2 + Math.round((1 - a) * 3), c = p.hue || '#fff6d8';
-      const sa = (a > 0.75 ? '#ffffff' : c) + '|' + q20(a), sc = c + '|' + q20(a);
+      // Runde 27 (ruhiges Brett, keine grellen Blitze): kurzes, weiches Aufglimmen in Kugel-Farbe, kein Weiß
+      const a = p.lit * PEG_HIT_ALPHA, X = Math.round(p.x), Y = Math.round(p.y);
+      const n = 1 + Math.round((1 - p.lit) * 2), c = p.hue || '#e8c890';
+      const sa = c + '|' + q20(a);
       gb.add(sa, X - 1 - n, Y - 1, 2 + 2 * n, 2);
-      gb.add(sa, X - 1, Y - 1 - n, 2, 2 + 2 * n);
-      const m = 2 + Math.round((1 - a) * 3);
-      gb.addShape(sc, [X - 1 - m, Y - 1 - m, 1, 1, X + m, Y - 1 - m, 1, 1, X - 1 - m, Y + m, 1, 1, X + m, Y + m, 1, 1]);
+      gb.add(sa, X - 1, Y - 1 - n, 2, 1 + n);
+      gb.add(sa, X - 1, Y + 1, 2, n);
       // Runde 13: kleiner Licht-Ring, der sich vom getroffenen Nagel ausbreitet und verblasst
-      if (a < 0.9 && !this.fxLean) {
-        const rr = 3 + (1 - a) * 7, ring: number[] = [];
+      if (p.lit < 0.9 && p.lit > 0.4 && !this.fxLean) {
+        const rr = 3 + (1 - p.lit) * 5, ring: number[] = [];
         for (let q = 0; q < 12; q++) {
           const an = q * Math.PI / 6;
           ring.push(Math.round(p.x + Math.cos(an) * rr), Math.round(p.y + Math.sin(an) * rr), 1, 1);
         }
-        gb.addShape(c + '|' + q20(0.45 * a), ring);
+        gb.addShape(c + '|' + q20(0.3 * a), ring);
       }
     }
     gb.flush(ctx, st => { const j = st.lastIndexOf('|'); ctx.fillStyle = st.slice(0, j); ctx.globalAlpha = Number(st.slice(j + 1)); });
