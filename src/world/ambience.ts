@@ -508,8 +508,16 @@ export class Ambience {
       if (p.kind === 'campfire') {
         glow(d, p.x, GROUND_Y - 6, 80 + fl * 6, WARM, 0.26);
         glow(d, p.x, GROUND_Y - 5, 22 + fl * 3, WARM_CORE, 0.4);
+        if (night > 0.2) this.groundPool(d, p.x, 46 + fl * 3, WARM, 0.22 * night); // Runde 28: Feuerschein auf dem Platz
         if (!lean) this.motes(d, p.x, GROUND_Y - 14, 30, 5, t);
-      } else if (p.kind === 'lamp') glow(d, p.x, GROUND_Y - 22, 40 + fl * 2, WARM, 0.12 + 0.18 * night);
+      } else if (p.kind === 'lamp') {
+        glow(d, p.x, GROUND_Y - 22, 40 + fl * 2, WARM, 0.12 + 0.18 * night);
+        // Runde 28: abends fällt ein weicher Lichtkegel auf den Weg und bildet eine warme Pfütze am Boden
+        if (night > 0.2) {
+          glowCone(d, p.x, GROUND_Y - 21, 26, 21, WARM, 0.16 * night);
+          this.groundPool(d, p.x, 22, WARM_CORE, 0.2 * night);
+        }
+      }
       else if (p.kind === 'smithy') glow(d, p.x + 8, GROUND_Y - 9, 30 + fl * 3, '255,120,60', 0.25);
     }
     for (const h of g.houses) if (h.used > 0 && vis(h.x, GROUND_Y, 40)) glow(d, h.x - 6, GROUND_Y - 14, 20, WINDOW, (0.12 + 0.28 * night) * (0.9 + 0.1 * Math.sin(t * 2 + h.x)));
@@ -529,6 +537,15 @@ export class Ambience {
     }
     // Mond
     for (const [x, y, r, a] of g.sky.lights) if (vis(x, y, r)) glow(d, x, y, r * 0.8, night > 0.5 ? MOON : '255,220,160', 0.06 * a);
+  }
+
+  /** Runde 28: flache, weiche Lichtpfütze auf dem Dorfboden (Ellipse, 1/4 so hoch wie breit). */
+  private groundPool(d: CanvasRenderingContext2D, x: number, r: number, rgb: string, a: number) {
+    d.save();
+    d.translate(x, GROUND_Y);
+    d.scale(1, 0.25);
+    glow(d, 0, 0, r, rgb, a);
+    d.restore();
   }
 
   /** Runde 12: Staub im Lichtkegel einer Fackel, sinkt langsam und taumelt (feste Bahnen, keine Partikel-Objekte). */

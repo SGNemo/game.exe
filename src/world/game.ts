@@ -28,6 +28,7 @@ import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, ORE_VALUE, oreAt,
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
+import { villageNightVeil, VEIL_H, VEIL_MAX } from './dorfabend';
 import { COSMOS_H, Cosmos } from './cosmos';
 import { Stories } from './stories';
 import { Weather } from './weather';
@@ -4662,6 +4663,19 @@ export class Game {
       d.fillStyle = g;
       d.fillRect(lx / 2, ty / 2, (rx - lx) / 2, (by - ty) / 2);
     }
+    {
+      // Runde 28: abends/nachts liegt über dem Dorf ein tiefer, kühler Schleier (oben weich auslaufend, der Himmel bleibt wie er ist),
+      // damit Fenster, Laternen und Lagerfeuer als warme Inseln leuchten statt alles taghell zu zeigen.
+      const nb = villageNightVeil(this.sky.day);
+      const [, gy] = this.toScreen(0, GROUND_Y), [, ty] = this.toScreen(0, GROUND_Y - VEIL_H), [, by] = this.toScreen(0, GROUND_Y + 10);
+      if (nb > 0.01 && by > 0 && ty < H) {
+        const g = d.createLinearGradient(0, ty / 2, 0, by / 2);
+        const c = (a: number) => `rgba(10,8,32,${(a * nb).toFixed(3)})`;
+        g.addColorStop(0, c(0)); g.addColorStop(0.55, c(0.55)); g.addColorStop((gy - ty) / (by - ty), c(1)); g.addColorStop(1, c(0));
+        d.fillStyle = g;
+        d.fillRect(0, Math.max(0, ty / 2), pw, Math.min(ph, by / 2) - Math.max(0, ty / 2));
+      }
+    }
     d.globalCompositeOperation = 'destination-out';
     const light = (wx: number, wy: number, r: number, a = 1) => {
       const [sx, sy] = this.toScreen(wx, wy);
@@ -4684,7 +4698,7 @@ export class Game {
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.curios.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
-    for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7);
+    for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7 - 0.3 * villageNightVeil(this.sky.day)); // Runde 28: nachts kleinere Lichtinseln, sonst ist das Dorf taghell
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
     for (const [x, y, r, a] of this.cosmos.lights) light(x, y, r, a);
     for (const [x, y, r] of this.ambience.lights) light(x, y, r, 0.7);
@@ -4692,9 +4706,20 @@ export class Game {
     {
       // Über dem Boden ist keine Höhle: nachts etwas, am Tag fast alle Dunkelheit wegnehmen
       const [, gy] = this.toScreen(0, GROUND_Y);
-      if (gy > 0) { d.globalAlpha = 0.4 + 0.45 * this.sky.day; d.fillStyle = '#000'; d.fillRect(0, 0, pw, Math.min(ph, gy / 2)); }
+      if (gy > 0) {
+        // Runde 28: über den Dächern wie bisher; zum Boden hin nimmt der Abend weniger Dunkelheit weg (Dorf bleibt dämmrig)
+        const A = 0.4 + 0.45 * this.sky.day, keep = 1 - 0.85 * villageNightVeil(this.sky.day) / VEIL_MAX;
+        const [, vy] = this.toScreen(0, GROUND_Y - VEIL_H);
+        if (keep < 0.99 && vy < gy) {
+          const gr = d.createLinearGradient(0, vy / 2, 0, gy / 2);
+          gr.addColorStop(0, `rgba(0,0,0,${A.toFixed(3)})`); gr.addColorStop(1, `rgba(0,0,0,${(A * keep).toFixed(3)})`);
+          d.globalAlpha = 1; d.fillStyle = gr;
+        } else { d.globalAlpha = A; d.fillStyle = '#000'; }
+        d.fillRect(0, 0, pw, Math.min(ph, gy / 2));
+      }
     }
-    for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 : p.kind === 'campfire' ? 70 : 36, 0.8);
+    const vk = 1 - 0.45 * villageNightVeil(this.sky.day);
+    for (const p of this.envProps) if (p.light) light(p.x, GROUND_Y + (p.kind === 'lamp' ? -22 : -12), p.kind === 'lamp' ? 60 * vk : p.kind === 'campfire' ? 70 : 36 * vk, 0.8);
     let n = 0;
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
     // Leistung: bei Hunderten Kugeln nur die ersten 160 im Bild als eigenes Licht (das Brett ist dann ohnehin hell)
