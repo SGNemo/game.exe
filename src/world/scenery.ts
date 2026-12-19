@@ -16,6 +16,7 @@ const BLEED_A = 0.32;
 
 import { Wonders } from './wonders';
 import { BackWall } from './backwall';
+import { CALM_TONE, calmRows } from './deepcalm';
 import { outlined } from './label';
 
 export type Mount = 'hang' | 'floor' | 'wall';
@@ -568,8 +569,42 @@ export class Scenery {
     this.renderHaze(ctx, v);
     this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
+    if (!g.headless && this.calmOn) this.renderCalm(ctx, map, v);
     this.renderDeco(ctx, v);
   }
+
+  /** Runde 28: ruhige Stimmung der tiefen Höhlen (`?tiefe=0` oder `game.scenery.calmOn = false` zum Vergleich). */
+  calmOn = typeof location === 'undefined' || !/[?&]tiefe=0/.test(location.search);
+  private calmKey = '';
+  private calmRows: { sat: Float32Array; dim: Float32Array } | null = null;
+  /** Je Reihe ein Wert (Mittel der Höhlen-Arten der Reihe, weich über Nachbar-Reihen), als senkrechter Verlauf gemalt: keine Kanten. */
+  private renderCalm(ctx: CanvasRenderingContext2D, map: CaveMap, v: { c0: number; c1: number; r0: number; r1: number }) {
+    const f = this.g.field;
+    if (this.calmKey !== map.key || !this.calmRows) {
+      this.calmKey = map.key;
+      this.calmRows = calmRows(map, f.rows, r => f.rowDepth(r), ci => ALL_CAVES[ci].id);
+    }
+    const { sat, dim } = this.calmRows;
+    const r0 = Math.max(0, v.r0 - 2), r1 = Math.min(f.rows - 1, v.r1 + 2);
+    let any = false;
+    for (let r = r0; r <= r1; r++) if (sat[r] >= 0.01 || dim[r] >= 0.01) { any = true; break; }
+    if (!any) return;
+    const y0 = r0 * BLOCK, y1 = (r1 + 1) * BLOCK, x0 = f.left + v.c0 * BLOCK, w = (v.c1 - v.c0 + 1) * BLOCK;
+    const grad = (vals: Float32Array, col: string) => {
+      const gr = ctx.createLinearGradient(0, y0, 0, y1);
+      for (let r = r0; r <= r1; r++) gr.addColorStop(Math.max(0, Math.min(1, ((r + 0.5) * BLOCK - y0) / (y1 - y0))), `rgba(${col},${vals[r].toFixed(3)})`);
+      return gr;
+    };
+    const op = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = grad(sat, '128,128,128');
+    ctx.fillRect(x0, y0, w, y1 - y0);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = grad(dim, CALM_TONE);
+    ctx.fillRect(x0, y0, w, y1 - y0);
+    ctx.globalCompositeOperation = op;
+  }
+
 
   /** Vergleich ohne weichen Übergang: `?saum=0` oder `game.scenery.bleedOn = false`. */
   bleedOn = typeof location === 'undefined' || !/[?&]saum=0/.test(location.search);
