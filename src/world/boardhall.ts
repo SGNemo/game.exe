@@ -14,6 +14,8 @@ import { seamless } from './rockart';
 import { glowPx } from './glow';
 import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
+import { Spielstube } from './spielstube';
+import { STUBE_PAD } from '../data/spielstube';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -37,10 +39,10 @@ export function wallInset(y: number, h: number, side: number, corner = 36): numb
 export interface HallBox { L: number; R: number; top: number; floor: number }
 
 /** Grenzen der Halle aus Brett, Tiefbrett und Automat. */
-export function hallBox(boardL: number, boardR: number, top: number, bottom: number, slotL: number | null, deepL?: number, deepR?: number): HallBox {
+export function hallBox(boardL: number, boardR: number, top: number, bottom: number, slotL: number | null, deepL?: number, deepR?: number, extra = 0): HallBox {
   let l = Math.min(boardL, deepL ?? boardL, slotL ?? boardL), r = Math.max(boardR, deepR ?? boardR);
   // symmetrisch um die Brett-Mitte, damit die Halle ruhig wirkt
-  const c = (boardL + boardR) / 2, half = Math.max(c - l, r - c) + Math.max(72, Math.round((boardR - boardL) * 0.16));
+  const c = (boardL + boardR) / 2, half = Math.max(c - l, r - c) + Math.max(72, Math.round((boardR - boardL) * 0.16)) + extra;
   l = Math.floor((c - half) / 4) * 4; r = Math.ceil((c + half) / 4) * 4;
   return { L: l, R: r, top, floor: Math.round(bottom + 12) };
 }
@@ -58,16 +60,21 @@ export class BoardHall {
   private cacheKey = '';
   private solidPat: CanvasPattern | null = null;
   private solidKey = '';
+  /** Runde 25: die Halle als gemütliche Spielstube (Möbel, Los-Bude, Klavier, Lichterketten). */
+  stube: Spielstube;
   constructor(private g: Game) {
     if (typeof location !== 'undefined' && /[?&]halle=0/.test(location.search)) this.on = false;
+    this.stube = new Spielstube(g);
   }
+  /** Zwischenspeicher verwerfen (nach Umschalten der Stube). */
+  reset() { this.cacheKey = ''; }
 
   box(): HallBox {
     const g = this.g, px = g.px as unknown as { slotBox?: () => { cx: number }; build?: number };
     let slotL: number | null = null;
     if (px?.slotBox) slotL = px.slotBox().cx - SLOT_W * SLOT_SCALE / 2 - 6;
     const d = g.deep as unknown as { on: boolean; left: number; right: number };
-    return hallBox(g.boardLeft, g.boardRight, g.field.height, g.boardBottom(), slotL, d.on ? d.left : undefined, d.on ? d.right : undefined);
+    return hallBox(g.boardLeft, g.boardRight, g.field.height, g.boardBottom(), slotL, d.on ? d.left : undefined, d.on ? d.right : undefined, this.stube?.on ? STUBE_PAD : 0);
   }
 
   /** Gesteins-Muster (dunkel wie der Fels neben dem Feld ganz unten). */
@@ -122,13 +129,15 @@ export class BoardHall {
       if (fr > bx1) ctx.fillRect(bx1, b.top, fr - bx1, 3);
     }
     // Halle aus dem Zwischenspeicher
-    const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}`;
+    const pxo = g.px as unknown as { slotOn?: () => boolean };
+    const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}|${this.stube.on}|${!!sheets.stube}|${!!pxo.slotOn?.()}|${g.boardLeft}|${g.boardRight}`;
     if (key !== this.cacheKey || !this.cache) { this.cache = this.bake(ctx, b, rock); this.cacheKey = key; }
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cache, bx0, b.top);
     ctx.imageSmoothingEnabled = sm;
     this.renderLive(ctx, b);
+    this.stube.render(ctx);
   }
 
   /** Statische Halle: Rückwand, Fels mit Kante, Decke mit Tropfsteinen, Stützen, Boden, Deko. */
@@ -154,8 +163,10 @@ export class BoardHall {
     // warmer Raum-Schein (das Brett und die Laternen beleuchten die Rückwand), auch bei dunklem Tiefen-Gestein
     {
       const rg = x.createRadialGradient(W / 2, hH * 0.55, 10, W / 2, hH * 0.55, Math.max(W, hH) * 0.6);
-      rg.addColorStop(0, 'rgba(70,48,80,0.5)');
-      rg.addColorStop(0.6, 'rgba(50,30,64,0.22)');
+      // Runde 25: als Spielstube wärmer (Lampenlicht statt kühlem Lila)
+      const warm = this.stube.on && !!sheets.stube;
+      rg.addColorStop(0, warm ? 'rgba(96,56,44,0.55)' : 'rgba(70,48,80,0.5)');
+      rg.addColorStop(0.6, warm ? 'rgba(64,36,40,0.26)' : 'rgba(50,30,64,0.22)');
       rg.addColorStop(1, 'rgba(40,24,56,0)');
       x.globalCompositeOperation = 'lighter';
       x.fillStyle = rg;
@@ -244,21 +255,23 @@ export class BoardHall {
     };
     const L0 = fl, R0 = fr, slotRight = this.slotRight() - ox;
     const leftRoom = (this.g.boardLeft - ox) - L0;
+    const stube = this.stube.on && !!sheets.stube;
+    if (stube) this.stube.bake(x, b, ox, b.top, wl, wr);
     // links (neben dem Automaten oft wenig Platz): nur, was hinpasst
-    if (leftRoom > 70) deco('cave_deco', 'coin_pile', L0 + 40);
-    if (leftRoom > 50) deco('cave_deco', 'barrel_old', L0 + 18, true);
-    if (leftRoom > 96 && slotRight < L0 + 60) deco('env_small', 'crate', L0 + 64);
+    else if (leftRoom > 70) deco('cave_deco', 'coin_pile', L0 + 40);
+    if (!stube && leftRoom > 50) deco('cave_deco', 'barrel_old', L0 + 18, true);
+    if (!stube && leftRoom > 96 && slotRight < L0 + 60) deco('env_small', 'crate', L0 + 64);
     deco('cave_deco', 'mushroom_glow', L0 + 6);
-    deco('cave_deco', 'moss_patch', L0 + 30);
+    if (!stube) deco('cave_deco', 'moss_patch', L0 + 30);
     // rechts
     const rightRoom = R0 - (this.g.boardRight - ox);
-    if (rightRoom > 40) {
+    if (!stube && rightRoom > 40) {
       if (hasAnim('cave_deco', 'rails')) for (let k = 0; k < 3; k++) deco('cave_deco', 'rails', R0 - 20 - k * 16);
       deco('cave_deco', 'minecart', R0 - 36);
       deco('env_small', 'barrel', R0 - 10);
     }
     deco('cave_deco', 'mushroom_glow', R0 - 4, true);
-    deco('cave_deco', 'moss_patch', R0 - 54, true);
+    if (!stube) deco('cave_deco', 'moss_patch', R0 - 54, true);
     // Wurzeln und Tropfsteine an den Decken-Ecken
     if (hasAnim('cozy', 'roots_hang')) { drawSprite(x, 'cozy', 'roots_hang', 0, b.L - ox + 44, 8, { frame: 0 }); drawSprite(x, 'cozy', 'roots_hang', 0, b.R - ox - 44, 8, { frame: 0, flip: true }); }
     if (hasAnim('cave_deco', 'stalactite')) { drawSprite(x, 'cave_deco', 'stalactite', 0, b.L - ox + 62, 10, { frame: 0 }); drawSprite(x, 'cave_deco', 'stalactite', 0, b.R - ox - 70, 10, { frame: 0, flip: true }); }

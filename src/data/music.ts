@@ -150,6 +150,16 @@ export const TRACKS: Track[] = [
   { name: 'Laternenreigen', bpm: 92, chords: [[50, 57, 62, 66], [55, 59, 62, 67], [47, 54, 59, 62], [52, 55, 59, 64]],
     scale: [62, 64, 66, 69, 71, 74, 76, 78], pad: 'bell', lead: 'motif', drums: 'brush', swing: 0.14, tone: 2100,
     tags: ['fest', 'dorf', 'nacht'] },
+  // ---- Runde 25: Spielstube (läuft, solange man in die Halle beim Nagelbrett schaut) ----
+  { name: 'Spielstube', bpm: 84, chords: [[50, 53, 57, 60, 64], [43, 53, 57, 59, 64], [48, 52, 55, 59, 62], [45, 49, 55, 58, 61]],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'keys', lead: 'motif', drums: 'shuffle', swing: 0.22, tone: 1900,
+    tags: ['spielstube'] },
+  { name: 'Glückspfennig', bpm: 78, chords: [[53, 57, 60, 64], [52, 56, 59, 62], [45, 52, 55, 60], [50, 54, 57, 60, 64]],
+    scale: [57, 60, 62, 64, 67, 69, 72, 74], pad: 'pluck', lead: 'sparse', drums: 'brush', swing: 0.18, tone: 1700,
+    tags: ['spielstube'] },
+  { name: 'Würfelwalzer', bpm: 72, chords: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57, 62], [43, 50, 55, 59, 65]],
+    scale: [60, 62, 64, 65, 67, 69, 72, 76], pad: 'warm', lead: 'bell', drums: 'half', swing: 0.12, tone: 1600,
+    tags: ['spielstube'] },
 ];
 
 /** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
@@ -165,7 +175,7 @@ const PLACE_HINT: Record<string, string> = {
   hardstone: 'Kristallgrotte', eis: 'Eishöhle', obsidian: 'Obsidian-Tiefen', riss: 'Sternenriss', magma: 'Magmakammer', asche: 'Aschefeld',
   kern: 'Glutmantel', leere: 'Die Leere', stern: 'Sternenader', urfeuer: 'Urfeuer', herz: 'Weltenherz', jenseits: 'Jenseits',
   moos: 'Moosgrotte', bernstein: 'Bernsteinhöhle', halle: 'Flüsterhalle', jade: 'Jadegarten', geist: 'Geisterhöhle', schwefel: 'Schwefelquellen',
-  schatz: 'Schatzgrotte', koralle: 'Korallengrotte', stube: 'Wurzelstube', uhr: 'Uhrwerkhalle',
+  schatz: 'Schatzgrotte', spielstube: 'Spielstube', koralle: 'Korallengrotte', stube: 'Wurzelstube', uhr: 'Uhrwerkhalle',
   tal: 'Lila Tal', herbst: 'Herbstwald', winter: 'Schneeberge', wueste: 'Rote Wüste', kueste: 'Sternenküste', kristall: 'Kristalltal',
 };
 const WHEN_HINT: Record<string, string> = {
@@ -196,6 +206,8 @@ export interface MusicMood {
   depth: number;
   /** Runde 16: im Dorf läuft gerade ein Fest */
   fest?: boolean;
+  /** Runde 25: Kamera schaut in die Spielstube beim Nagelbrett */
+  hall?: boolean;
 }
 
 export const MOOD_DEFAULT: MusicMood = { place: 'dorf', biome: 'tal', night: 0, dusk: 0, weather: 'klar', depth: 0 };
@@ -218,6 +230,8 @@ export function moodTags(m: MusicMood): Map<string, number> {
   if (day) t.set(day, dorf ? 1.5 : 0.5);
   // Runde 16: beim Dorffest spielt oben Festmusik
   if (m.fest && dorf) t.set('fest', 8);
+  // Runde 25: in der Spielstube läuft ihre eigene Musik
+  if (m.hall && !dorf) t.set('spielstube', 12);
   return t;
 }
 
@@ -228,6 +242,8 @@ export function trackScore(tr: Track, m: MusicMood): number {
   for (const tag of tr.tags) s += tags.get(tag) ?? 0;
   const other = m.place === 'dorf' ? 'hoehle' : 'dorf';
   if (tr.tags.includes(other) && !tr.tags.includes(m.place)) s *= 0.35;
+  // Stuben-Musik nur in der Stube
+  if (tr.tags.includes('spielstube') && !m.hall) s *= 0.25;
   return s;
 }
 
@@ -255,7 +271,7 @@ export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: ()
 
 /** Ein Schlüssel für den Ort: ändert er sich für eine Weile, darf die Musik früher wechseln. */
 export function moodKey(m: MusicMood): string {
-  return m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}` : `hoehle:${m.cave ?? ''}`;
+  return m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}` : `hoehle:${m.hall ? 'spielstube' : m.cave ?? ''}`;
 }
 
 /** Bestes Stück für den Ort (für die Anzeige „passt gerade“). */
