@@ -19,14 +19,14 @@ export function wantsIntro(s: GameState, isNew: boolean): boolean {
   return !s.tips?.intro && !(s.upgrades.more > 0) && (s.totals.playSec || 0) < 1;
 }
 
-/** Tagesstelle-Versatz fürs Intro: Spielzeit 66 s = kurz nach Sonnenaufgang (dayPhase 0,47). */
-const INTRO_DAWN = 0.11;
+/** Tagesstelle-Versatz fürs Intro: Spielzeit 324 s = Abenddämmerung (dayPhase 0,90). */
+const INTRO_DUSK = 0.54;
 
 export function startIntro(game: Game, refit: () => void): Intro {
   const intro = new Intro(game);
   game.intro = intro;
-  // Runde 25 (erster Eindruck, Wunsch der Person: heller): Intro im Morgenrot statt in der Nacht, danach wird es Tag
-  game.time = Math.max(game.time, INTRO_DAWN * DAY_LEN);
+  // Runde 26 (Wunsch der Person: gemütlich, dunkel): Intro in der Abenddämmerung, danach sanft Nacht
+  game.time = Math.max(game.time, INTRO_DUSK * DAY_LEN);
   const root = document.createElement('div');
   root.id = 'intro';
   root.innerHTML = `<div class="ibar top"></div><div class="ibar bot"></div><div class="ifade"></div>
