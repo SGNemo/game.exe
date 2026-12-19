@@ -1,0 +1,599 @@
+"""Runde 25 (Wunsch der Person: Tiere größer und schöner, runderes Bild): alle Tiergarten-Tiere neu gemalt.
+
+Je Tier ein Sheet `tier_<id>` (40x36, Füße unten mittig, schauen nach rechts) mit denselben Animationen wie
+im alten Sheet `animal`: idle, walk, happy, sleep, hop, sniff, look. Gemalt mit `wpaint.Pic` (Teile mit
+Farbleiter, Licht von oben links, Umriss automatisch): runde Körper, großer Kopf, große Augen mit Glanz,
+rosa Bäckchen. Das Spiel nimmt `tier_<id>` vor dem alten Bild (`drawAnimal` in src/world/zoo.ts).
+
+Neues Tier = Eintrag in SPECIES (Bauplan + Farben). Vorschau: python3 tools/sprites_tiere_gross.py
+"""
+import math
+import zlib
+
+import numpy as np
+from PIL import Image
+
+from wpaint import Pic, hx
+
+W, H = 40, 36
+G = 34  # Boden: Füße enden über dieser Zeile, darunter Platz für den Umriss
+OUT_LINE = "#1c1028"
+EYE = "#1a1022"
+
+
+def ramp(c, n=5, spread=1.0):
+    """Farbleiter dunkel -> hell: Schatten Richtung kühles Lila, Licht Richtung warmes Creme."""
+    base = hx(c)
+    dark, light = (46, 30, 72), (255, 248, 228)
+    out = []
+    for i in range(n):
+        k = (i - (n // 2)) / (n // 2) * spread
+        t, f = (dark, -k * 0.5) if k < 0 else (light, k * 0.4)
+        out.append(tuple(round(base[j] + (t[j] - base[j]) * f) for j in range(3)))
+    return out
+
+
+def shift(c, f):
+    r, g, b = hx(c)
+    if f < 0:
+        return "#%02x%02x%02x" % (round(r * (1 + f)), round(g * (1 + f)), round(b * (1 + f)))
+    return "#%02x%02x%02x" % (round(r + (255 - r) * f), round(g + (255 - g) * f), round(b + (255 - b) * f))
+
+
+# ------------------------------------------------------------------ Posen
+POSES = {
+    "idle": ([dict(), dict(breath=1), dict(eyes="blink")], [0, 0, 1, 1, 0, 2], 3),
+    "walk": ([dict(step=0, bob=0), dict(step=1, bob=-1), dict(step=2, bob=0), dict(step=3, bob=-1)], [0, 1, 2, 3], 8),
+    "happy": ([dict(eyes="happy", bob=-2, tail=1, step=1), dict(eyes="happy", bob=0, tail=1)], [0, 1], 4),
+    "sleep": ([dict(lie=1, eyes="closed"), dict(lie=1, eyes="closed", breath=1)], [0, 0, 1, 1], 2),
+    "hop": ([dict(crouch=1), dict(bob=-4, step=1, tail=1), dict(bob=-1)], [0, 1, 2], 6),
+    "sniff": ([dict(head=(1, 2), eyes="blink"), dict(head=(1, 3), nose=1)], [0, 1], 4),
+    "look": ([dict(eyes="look"), dict(eyes="look", head=(-1, 0))], [0, 1], 2),
+}
+ANIMS = list(POSES)
+
+
+def pose(p, **kw):
+    d = dict(step=-1, bob=0, eyes="open", tail=0, lie=0, breath=0, crouch=0, head=(0, 0), nose=0)
+    d.update(p)
+    d.update(kw)
+    return d
+
+
+def legs_off(step):
+    """x-Versatz der Beine (vorne nah, vorne fern, hinten nah, hinten fern) je Lauf-Bild."""
+    if step < 0:
+        return (0, 0, 0, 0)
+    return [(1.5, -1.5, -1.5, 1.5), (0.5, -0.5, -0.5, 0.5), (-1.5, 1.5, 1.5, -1.5), (-0.5, 0.5, 0.5, -0.5)][step % 4]
+
+
+# ------------------------------------------------------------------ Gesicht
+def eyes(P, pts, kind, big=False):
+    """pts = [(x, y)] obere linke Ecke je Auge (nahes Auge zuletzt)."""
+    for i, (x, y) in enumerate(pts):
+        x, y = int(round(x)), int(round(y))
+        if kind == "open" or kind == "look":
+            hgt = 3 if big else 2
+            P.glow(P.rect(x, y, x + 2, y + hgt), EYE)
+            sx = x if kind == "open" else x + 1
+            if kind == "look":
+                P.glow(P.rect(x, y, x + 1, y + hgt), EYE)
+            P.dot(sx + (0 if kind == "open" else -1) if kind == "look" else sx, y, "#ffffff")
+            if big:
+                P.dot(x + 1, y + 2, "#5a4a7a")
+        elif kind == "blink":
+            P.glow(P.rect(x, y + 1, x + 2, y + 2), EYE)
+        elif kind == "happy":
+            P.dot(x - 1, y + 1, EYE); P.dot(x, y, EYE); P.dot(x + 1, y, EYE); P.dot(x + 2, y + 1, EYE)
+        elif kind == "closed":
+            P.dot(x - 1, y + 1, EYE); P.dot(x, y + 2, EYE); P.dot(x + 1, y + 2, EYE); P.dot(x + 2, y + 1, EYE)
+
+
+def blush(P, x, y, w=2):
+    P.glow(P.rect(int(x), int(y), int(x) + w, int(y) + 1), "#ff7aa0", 150)
+
+
+# ------------------------------------------------------------------ Bauplan: Vierbeiner
+def quad(P, sp, q):
+    c = sp["col"]
+    B, D, A = c[0], c[1], c[2]
+    belly = sp.get("belly")
+    bob = q["bob"] + (2 if q["crouch"] else 0)
+    lie = q["lie"]
+    bx, by = sp.get("bx", 18), sp.get("by", 25)
+    brx, bry = sp.get("brx", 8), sp.get("bry", 5.5)
+    leg = sp.get("leg", 4)
+    if lie:
+        by = G - bry + 0.5
+        brx += 1
+    else:
+        by = G - leg - bry + 2 + bob
+    bry2 = bry + (0.5 if q["breath"] else 0)
+    hx_, hy_ = sp.get("hx", bx + brx - 1), sp.get("hy", -6)
+    hr = sp.get("hr", 6)
+    hdx, hdy = q["head"]
+    hcx = hx_ + hdx + (1 if lie else 0)
+    hcy = by + hy_ + hdy + (4 if lie else 0) - (q["tail"] * 0.5)
+    rb, rd, ra = ramp(B), ramp(D), ramp(A)
+    far = [shift(B, -0.22)]
+    # Schwanz
+    tail = sp.get("tail", "puff")
+    tx, ty = bx - brx + 1, by - bry * 0.4 - q["tail"] * 1.5
+    if tail == "puff":
+        P.add(P.circ(tx - 1, ty, 2.6), ramp(sp.get("tailcol", shift(B, 0.35))))
+    elif tail == "bushy":
+        tc = sp.get("tailcol", B)
+        P.add(P.taper([(tx + 1, ty + 1), (tx - 5, ty - 1), (tx - 6, ty - 6 - q["tail"] * 2)], 5, 3.5), ramp(tc))
+        if sp.get("tailtip"):
+            P.add(P.circ(tx - 6, ty - 6.5 - q["tail"] * 2, 2), ramp(sp["tailtip"]), sep=False)
+    elif tail == "curl":
+        tc = sp.get("tailcol", B)
+        P.add(P.taper([(tx + 1, ty + 2), (tx - 6, ty), (tx - 5, ty - 10), (tx - 1, ty - 8)], 5.5, 3.5, steps=60), ramp(tc))
+    elif tail == "thin":
+        P.add(P.taper([(tx + 1, ty + 1), (tx - 4, ty + 2), (tx - 7, ty - 2 - q["tail"] * 2)], 1.6, 1.2), ramp(sp.get("tailcol", shift(B, -0.1))))
+    elif tail == "long":
+        P.add(P.taper([(tx + 2, ty + 1), (tx - 4, ty + 3), (tx - 8, ty + 2 - q["tail"] * 2)], 4, 1.6), ramp(B))
+    elif tail == "ring":
+        m = P.taper([(tx + 1, ty + 1), (tx - 4, ty), (tx - 7, ty - 4 - q["tail"] * 2)], 4.5, 3.2)
+        pid = P.add(m, ramp(B))
+        for k in range(3):
+            P.mark(P.ell(tx - 2 - k * 2, ty - k * 1.5 - q["tail"], 0.8, 4) & m, -2, pid)
+    elif tail == "horse":
+        P.add(P.taper([(tx + 1, ty), (tx - 3, ty + 1), (tx - 4, ty + 7 - q["tail"] * 3)], 3.5, 2.2), ramp(sp.get("tailcol", A)))
+    elif tail == "stub":
+        P.add(P.circ(tx, ty + 1, 1.8), ramp(B))
+    elif tail == "dragon":
+        P.add(P.taper([(tx + 2, ty + 2), (tx - 5, ty + 4), (tx - 8, ty - 1 - q["tail"] * 2)], 4, 1.4), ramp(B))
+        P.add(P.poly([(tx - 9, ty - 4 - q["tail"] * 2), (tx - 6, ty - 1 - q["tail"] * 2), (tx - 10, ty - q["tail"] * 2)]), ramp(A))
+    # Flügel hinten (Drache)
+    if sp.get("wings"):
+        flap = -3 if q["step"] in (1, 3) or q["bob"] < -1 else 0
+        P.add(P.poly([(bx - 2, by - bry + 1), (bx - 6, by - bry - 7 + flap), (bx - 1, by - bry - 5 + flap), (bx + 3, by - bry - 7 + flap), (bx + 3, by - bry + 1)]), ramp(A), base=1)
+    # Beine
+    lo = legs_off(q["step"])
+    lt = sp.get("legw", 1.7)
+    fx, bkx = bx + brx - 3, bx - brx + 3
+
+    def legm(x, top):
+        return P.ell(x, (top + G) / 2, lt, (G - top) / 2 + 0.2)
+    if not lie:
+        top = by + bry * 0.3
+        leg_c = sp.get("legcol", B)
+        if sp.get("legs", 4) >= 4:
+            P.add(legm(fx + 1.5 + lo[1], top), ramp(shift(leg_c, -0.25)), base=1)
+            P.add(legm(bkx + 1.5 + lo[3], top), ramp(shift(leg_c, -0.25)), base=1)
+    # Körper
+    pid = P.add(P.ell(bx, by, brx, bry2), rb, grad=0.3)
+    if belly:
+        P.add(P.ell(bx + 1, by + bry * 0.45, brx * 0.7, bry * 0.5) & P.ell(bx, by, brx, bry2), ramp(belly), rim=False, sep=False, base=2)
+    if sp.get("body_fx"):
+        sp["body_fx"](P, bx, by, brx, bry2, q, pid)
+    if not lie:
+        leg_c = sp.get("legcol", B)
+        P.add(legm(fx + lo[0], top), ramp(leg_c), sep=True)
+        P.add(legm(bkx + lo[2], top), ramp(leg_c), sep=True)
+        if sp.get("paws"):
+            P.add(P.ell(fx + lo[0], G - 0.8, lt + 0.3, 1), ramp(sp["paws"]), sep=False)
+            P.add(P.ell(bkx + lo[2], G - 0.8, lt + 0.3, 1), ramp(sp["paws"]), sep=False)
+    else:
+        P.add(P.ell(hcx + 2, G - 1, 3, 1.4), ramp(sp.get("legcol", B)))
+    # Ohr hinten
+    ear = sp.get("ear", "round")
+    es = sp.get("earsize", 1.0)
+
+    def ear_mask(dx, back):
+        x0 = hcx + dx
+        y0 = hcy - hr + 1
+        if ear == "long":
+            droop = 2 if lie else 0
+            return P.taper([(x0, y0 + 1), (x0 - 1 - droop * 2, y0 - 5 * es + droop), (x0 - 2 - droop * 3, y0 - 9 * es + droop * 2)], 3, 2.4)
+        if ear == "point" or ear == "tuft":
+            return P.poly([(x0 - 2.5, y0 + 2), (x0 - 0.5, y0 - 5 * es), (x0 + 2.5, y0 + 1)])
+        if ear == "round":
+            return P.circ(x0, y0, 2.3 * es)
+        if ear == "small":
+            return P.circ(x0, y0 + 1, 1.5 * es)
+        if ear == "horse":
+            return P.poly([(x0 - 1.5, y0 + 2), (x0, y0 - 4 * es), (x0 + 1.5, y0 + 2)])
+        return None
+    if ear != "none":
+        m = ear_mask(-hr * 0.55, True)
+        if m is not None:
+            P.add(m, ramp(shift(sp.get("earcol", B), -0.18)))
+    # Kopf
+    hrx, hry = sp.get("hrx", hr), sp.get("hry", hr - 0.5)
+    hpid = P.add(P.ell(hcx, hcy, hrx, hry), rb, grad=0.25)
+    snout = sp.get("snout", 0)
+    if snout:
+        P.add(P.ell(hcx + hrx - 1 + snout * 0.3, hcy + 1.5, snout, 2.2), ramp(sp.get("snoutcol", B)), sep=False, rim=True)
+    if sp.get("head_fx"):
+        sp["head_fx"](P, hcx, hcy, hrx, hry, q, hpid)
+    if ear != "none":
+        m = ear_mask(hr * 0.15, False)
+        if m is not None:
+            P.add(m, ramp(sp.get("earcol", B)))
+            if ear in ("long", "point", "tuft") and sp.get("earin"):
+                x0, y0 = hcx + hr * 0.15, hcy - hr + 1
+                inner = P.poly([(x0 - 1, y0 + 1), (x0 - 0.3, y0 - 3 * es), (x0 + 1, y0 + 1)]) if ear != "long" else ear_mask(hr * 0.15, False) & P.ell(x0 - 1, y0 - 4 * es, 0.9, 4)
+                P.glow(inner, sp["earin"], 230)
+            if ear == "tuft":
+                x0, y0 = hcx + hr * 0.15, hcy - hr + 1
+                P.glow(P.rect(int(x0 - 1), int(y0 - 5 * es - 2), int(x0), int(y0 - 5 * es)), sp.get("tuftcol", A))
+    # Gesicht
+    ex = hcx + hrx * 0.25
+    ey = hcy - 1.5
+    kind = q["eyes"]
+    eyes(P, [(ex, ey)], kind, big=sp.get("bigeye", True))
+    if not sp.get("noblush"):
+        blush(P, ex - 0.5, ey + 3, 2)
+    nose_x = hcx + hrx - 1 + (snout * 1.2 if snout else 0)
+    nose_y = hcy + (0.5 if snout else 0.5) - (1 if q["nose"] else 0)
+    P.glow(P.rect(int(nose_x), int(nose_y), int(nose_x) + 2, int(nose_y) + 1), sp.get("nose", "#3a2030"))
+    if kind == "happy" or sp.get("smile"):
+        P.dot(nose_x - 1, nose_y + 2, "#3a2030")
+        P.dot(nose_x, nose_y + 2, "#ff7a9a")
+
+
+# ------------------------------------------------------------------ Bauplan: Vogel / Flieger
+def bird(P, sp, q):
+    B, D, A = sp["col"]
+    bob = q["bob"]
+    fly = sp.get("fly", 0)
+    by = (G - 9 if not q["lie"] else G - 7) + bob - fly + (1 if q["crouch"] else 0)
+    bx = 20
+    r = sp.get("r", 8)
+    flap = q["step"] in (1, 3) or q["bob"] < -1
+    if sp.get("feet", True) and not q["lie"] and not fly:
+        lo = legs_off(q["step"])
+        for dx in (-2.5 + lo[0] * 0.5, 2.5 + lo[1] * 0.5):
+            P.add(P.rect(bx + dx - 0.5, by + r - 2, bx + dx + 1, G), ramp("#e0a040"), sep=False, rim=False)
+            P.add(P.rect(bx + dx - 1.5, G - 1, bx + dx + 2, G), ramp("#e0a040"), sep=False, rim=False)
+    # Flügel hinten
+    wy = by - (4 if flap else 0)
+    if sp.get("kind") == "bug":
+        wc = sp.get("wing", A)
+        P.add(P.ell(bx - 3, wy - 6, 6, 4), ramp(wc), base=3, sep=False)
+        P.add(P.ell(bx - 5, by - 1, 5, 3), ramp(wc), base=3, sep=False)
+    pid = P.add(P.ell(bx, by, r, r - 0.5 + (0.5 if q["breath"] else 0)), ramp(B), grad=0.3)
+    if sp.get("belly"):
+        P.add(P.ell(bx + 1, by + 2, r * 0.6, r * 0.55) & P.ell(bx, by, r, r), ramp(sp["belly"]), rim=False, sep=False, base=2)
+    if sp.get("body_fx"):
+        sp["body_fx"](P, bx, by, r, r, q, pid)
+    if sp.get("kind") != "bug":
+        if flap:
+            P.add(P.poly([(bx - 3, by - 1), (bx - 10, by - 8), (bx - 7, by + 1), (bx - 2, by + 3)]), ramp(D))
+        else:
+            P.add(P.ell(bx - 3, by + 1, 4, r * 0.55), ramp(D))
+    else:
+        wc = sp.get("wing", A)
+        P.add(P.ell(bx + 1, wy - 7, 5, 3.5), ramp(wc), base=3, sep=False)
+    # Ohren-Federn / Kamm
+    if sp.get("tufts"):
+        P.add(P.poly([(bx - 5, by - r + 3), (bx - 6, by - r - 2), (bx - 2, by - r + 1)]), ramp(D))
+        P.add(P.poly([(bx + 5, by - r + 3), (bx + 6, by - r - 2), (bx + 2, by - r + 1)]), ramp(D))
+    if sp.get("crest"):
+        for k, dx in enumerate((-2, 0, 2)):
+            P.add(P.ell(bx + dx, by - r - 1 - (k % 2) * 1.5, 1.3, 2.5), ramp(sp["crest"]), sep=False)
+    if sp.get("antenna"):
+        P.glow(P.line([(bx + 4, by - r + 2), (bx + 7, by - r - 3)], 1), D)
+        P.glow(P.line([(bx + 2, by - r + 2), (bx + 3, by - r - 4)], 1), D)
+        P.dot(bx + 7, by - r - 4, A); P.dot(bx + 3, by - r - 5, A)
+    # Gesicht
+    big = sp.get("owl")
+    kind = q["eyes"]
+    if big:
+        P.add(P.circ(bx - 2.5, by - 2, 3), ramp(A), rim=False, sep=False, base=3)
+        P.add(P.circ(bx + 3.5, by - 2, 3), ramp(A), rim=False, sep=False, base=3)
+        eyes(P, [(bx - 3.5, by - 3), (bx + 2.5, by - 3)], kind, big=True)
+        P.add(P.poly([(bx, by), (bx + 2, by), (bx + 1, by + 2.5)]), ramp("#e8a040"), sep=False)
+    else:
+        ex = bx + r * 0.3
+        eyes(P, [(ex, by - 3)], kind, big=True)
+        blush(P, ex - 0.5, by, 2)
+        if sp.get("beak", True):
+            P.add(P.poly([(bx + r - 1.5, by - 2), (bx + r + 3, by - 0.5), (bx + r - 1.5, by + 1)]), ramp(sp.get("beakcol", "#f0b040")), sep=False)
+
+
+# ------------------------------------------------------------------ Bauplan: Insekt (schwebt)
+def bug(P, sp, q):
+    B, D, A = sp["col"]
+    bx = 19
+    by = 18 + q["bob"] + (6 if q["lie"] else 0) + (1 if q["crouch"] else 0)
+    flap = q["step"] in (1, 3) or q["bob"] < -1
+    wc = sp["wing"]
+    if sp.get("moth"):
+        wy = -3 if flap else 0
+        # hinterer Flügel, vorderer großer Flügel (rund, mit Augenfleck), flauschiger Körper, großer Kopf
+        P.add(P.ell(bx - 5, by - 4 + wy * 0.5, 6, 5), ramp(shift(wc, -0.18)), base=2)
+        P.add(P.ell(bx - 3, by - 7 + wy, 6.5, 5), ramp(wc), base=3)
+        P.glow(P.circ(bx - 4, by - 8 + wy, 2.2), A)
+        P.glow(P.circ(bx - 4, by - 8 + wy, 1.1), shift(D, -0.3))
+        P.add(P.ell(bx, by + 1, 5, 4 + (0.5 if q["breath"] else 0)), ramp(shift(D, 0.25)), grad=0.3)
+        for k in range(3):
+            P.mark(P.rect(bx - 4 + k * 3, 0, bx - 3 + k * 3, H) & P.ell(bx, by + 1, 5, 4.5), -1)
+        hx_, hy_ = bx + 6 + q["head"][0], by - 2 + q["head"][1]
+        P.add(P.circ(hx_, hy_, 4), ramp(B))
+        for dx in (0, 2.5):
+            P.glow(P.line([(hx_ + dx - 1, hy_ - 3), (hx_ + dx + 1.5, hy_ - 7)], 1), D)
+            P.glow(P.rect(int(hx_ + dx + 1), int(hy_ - 8), int(hx_ + dx) + 3, int(hy_ - 7)), A)
+        eyes(P, [(hx_ + 0.5, hy_ - 1.5)], q["eyes"], big=True)
+        blush(P, hx_, hy_ + 1.5, 2)
+        return
+    # Libelle: langer Hinterleib, vier Flügel oben
+    wy = -2 if flap else 0
+    for dx, ry in ((-3, 2.0), (3, 1.8)):
+        P.glow(P.ell(bx + dx - 1, by - 5 + wy, 5.5, ry), wc, 170)
+        P.glow(P.ell(bx + dx - 1, by - 5 + wy, 5.5, ry) & ~P.ell(bx + dx - 1, by - 5 + wy, 4.6, ry - 0.8), shift(wc, -0.35), 200)
+    tail = P.taper([(bx - 2, by), (bx - 8, by + 1), (bx - 15, by - 1 + (1 if q["step"] in (1, 3) else 0))], 3.4, 1.6)
+    tp = P.add(tail, ramp(B))
+    for k in range(4):
+        P.mark(P.rect(bx - 5 - k * 3, 0, bx - 4 - k * 3, H) & tail, -1, tp)
+    P.add(P.ell(bx + 1, by, 3.5, 3 + (0.4 if q["breath"] else 0)), ramp(D))
+    hx_, hy_ = bx + 5 + q["head"][0], by - 0.5 + q["head"][1]
+    P.add(P.circ(hx_, hy_, 3.4), ramp(B))
+    P.add(P.circ(hx_ + 1, hy_ - 1.5, 2.2), ramp(A), sep=False)
+    eyes(P, [(hx_ + 0.5, hy_ - 2)], q["eyes"], big=False)
+    blush(P, hx_, hy_ + 1.5, 2)
+
+
+# ------------------------------------------------------------------ Bauplan: Frosch / Echse / Kröte
+def frog(P, sp, q):
+    B, D, A = sp["col"]
+    bob = q["bob"]
+    lie = q["lie"]
+    long = sp.get("long", 0)
+    bx = 19 - long * 0.3
+    bry = 5 if not lie else 4.2
+    by = G - bry - (2 if not lie and not long else 1) + bob + (1 if q["crouch"] else 0)
+    brx = sp.get("brx", 8) + long
+    lo = legs_off(q["step"])
+    if sp.get("tail"):
+        P.add(P.taper([(bx - brx + 2, by + 1), (bx - brx - 4, by + 2), (bx - brx - 8, by - 1 - q["tail"] * 2)], 4, 1.4), ramp(B))
+    if not lie:
+        P.add(P.ell(bx - brx + 3 + lo[3], G - 1.5, 3, 1.6), ramp(shift(B, -0.25)), base=1)
+    pid = P.add(P.ell(bx, by + (0.5 if q["breath"] else 0), brx, bry + (0.5 if q["breath"] else 0)), ramp(B), grad=0.3)
+    if sp.get("belly"):
+        P.add(P.ell(bx + 1, by + 2.5, brx * 0.7, 2.5) & P.ell(bx, by, brx, bry), ramp(sp["belly"]), rim=False, sep=False, base=2)
+    if sp.get("body_fx"):
+        sp["body_fx"](P, bx, by, brx, bry, q, pid)
+    if not lie:
+        P.add(P.ell(bx + brx - 3 + lo[0], G - 1.3, 2.4, 1.4), ramp(B))
+        P.add(P.ell(bx - brx + 4 + lo[2], G - 1.5, 3, 1.8), ramp(B))
+    # Kopf: bei Fröschen Teil des Körpers, Augen oben drauf
+    hx_ = bx + brx - 3 + q["head"][0]
+    hy_ = by - 1 + q["head"][1]
+    P.add(P.ell(hx_, hy_, 5, 4), ramp(B), sep=False)
+    if sp.get("gills"):
+        for k in range(3):
+            P.add(P.ell(hx_ - 4, hy_ - 4 + k * 2.5, 2.2, 0.9), ramp(A), sep=False)
+    kind = q["eyes"]
+    if sp.get("bump", True):
+        P.add(P.circ(hx_ + 1, hy_ - 4, 2.6), ramp(B), sep=False)
+        eyes(P, [(hx_ + 0.5, hy_ - 5)], kind, big=True)
+    else:
+        eyes(P, [(hx_ + 1, hy_ - 2.5)], kind, big=True)
+    blush(P, hx_, hy_ + 0.5, 2)
+    P.glow(P.rect(int(hx_ + 1), int(hy_ + 2), int(hx_ + 4), int(hy_ + 3)), shift(B, -0.5))
+
+
+# ------------------------------------------------------------------ Bauplan: Schildkröte
+def turtle(P, sp, q):
+    B, D, A = sp["col"]
+    lie = q["lie"]
+    bob = q["bob"] + (1 if q["crouch"] else 0)
+    by = G - 6 + bob + (1 if lie else 0)
+    bx = 18
+    lo = legs_off(q["step"])
+    hx_ = bx + 9 + q["head"][0] - (3 if lie else 0)
+    hy_ = by - 1 + q["head"][1] + (2 if lie else 0)
+    P.add(P.ell(hx_, hy_, 4, 3.5), ramp(sp["skin"]))
+    if not lie:
+        for dx, o in ((-6, lo[2]), (5, lo[0])):
+            P.add(P.ell(bx + dx + o, G - 1.5, 2.2, 2), ramp(sp["skin"]))
+    pid = P.add(P.ell(bx, by, 10, 7) & P.rect(0, 0, W, by + 2), ramp(B), grad=0.2)
+    P.add(P.rect(bx - 10, by + 1, bx + 10, by + 3) & P.ell(bx, by + 1, 10.5, 3), ramp(D), sep=False)
+    for cx, cy in ((bx - 4, by - 3), (bx + 3, by - 3), (bx - 0.5, by - 6)):
+        P.mark(P.circ(cx, cy, 2.2), 1, pid)
+        P.mark(P.circ(cx, cy, 2.6) & ~P.circ(cx, cy, 2.0), -1, pid)
+    if sp.get("shroom"):
+        P.add(P.rect(bx + 1, by - 10, bx + 2.5, by - 6), ramp("#f0e8d8"), sep=False)
+        P.add(P.ell(bx + 1.7, by - 10, 3.5, 2.2) & P.rect(0, 0, W, by - 9.5), ramp(A))
+        P.dot(bx, by - 11, "#ffffff"); P.dot(bx + 3, by - 11, "#ffffff")
+    eyes(P, [(hx_ + 0.5, hy_ - 1.5)], q["eyes"], big=True)
+    blush(P, hx_, hy_ + 1, 2)
+    P.dot(hx_ + 2.5, hy_ + 1.5, "#2a3020")
+
+
+# ------------------------------------------------------------------ Bauplan: Qualle / Wal (schweben)
+def jelly(P, sp, q):
+    B, D, A = sp["col"]
+    by = 15 + q["bob"] + (3 if q["lie"] else 0) + (1 if q["breath"] else 0)
+    bx = 20
+    wave = q["step"] if q["step"] >= 0 else 0
+    for k in range(5):
+        x = bx - 6 + k * 3
+        P.add(P.taper([(x, by + 3), (x + (1 if (k + wave) % 2 else -1), by + 8), (x, by + 13)], 1.6, 1.0), ramp(D), sep=False, base=3)
+    P.add(P.ell(bx, by, 9, 7.5) & P.rect(0, 0, W, by + 3), ramp(B), grad=0.25, base=2)
+    P.add(P.ell(bx, by + 3, 9, 1.4), ramp(D), sep=False)
+    P.glow(P.ell(bx - 3, by - 4, 2, 1.5), "#ffffff", 120)
+    eyes(P, [(bx - 3, by - 1), (bx + 2, by - 1)], q["eyes"], big=True)
+    blush(P, bx - 4, by + 1, 2); blush(P, bx + 3, by + 1, 2)
+
+
+def whale(P, sp, q):
+    B, D, A = sp["col"]
+    by = 22 + q["bob"] + (2 if q["lie"] else 0)
+    bx = 19
+    fl = 2 if q["step"] in (1, 3) else 0
+    P.add(P.poly([(bx - 9, by), (bx - 15, by - 5 - fl), (bx - 13, by + 1), (bx - 15, by + 5 + fl)]), ramp(D))
+    P.add(P.ell(bx, by, 12, 7 + (0.5 if q["breath"] else 0)), ramp(B), grad=0.3)
+    P.add(P.ell(bx + 2, by + 4, 9, 3) & P.ell(bx, by, 12, 7), ramp(A), rim=False, sep=False, base=2)
+    for k in range(4):
+        P.glow(P.rect(bx - 2 + k * 3, by + 3, bx - 1 + k * 3, by + 6), shift(A, -0.2))
+    P.add(P.ell(bx - 1 + fl * 0.3, by + 4, 3.5, 1.8), ramp(D))
+    eyes(P, [(bx + 6, by - 1)], q["eyes"], big=True)
+    blush(P, bx + 6, by + 2, 2)
+    if not q["lie"]:
+        # kleine Fontäne
+        for k, (dx, dy) in enumerate(((0, -9), (-1, -11), (1, -11), (0, -13))):
+            P.glow(P.rect(bx + 4 + dx, by + dy - (1 if q["step"] in (1, 3) else 0), bx + 5 + dx, by + dy + 1), "#c8f0ff", 210)
+
+
+# ------------------------------------------------------------------ Muster (Extras)
+def spikes(col):
+    def fx(P, bx, by, brx, bry, q, pid):
+        for k in range(7):
+            x = bx - brx + 2 + k * 2.2
+            P.add(P.poly([(x - 1.6, by - bry + 2.5), (x - 0.5, by - bry - 2.2 - (k % 2)), (x + 1.4, by - bry + 2.5)]), ramp(col), sep=False)
+    return fx
+
+
+def panda_body(P, bx, by, brx, bry, q, pid):
+    P.add(P.ell(bx + brx * 0.3, by - 0.5, brx * 0.42, bry + 1) & P.ell(bx, by, brx, bry), ramp("#3a3448"), sep=False, rim=False, base=2)
+
+
+def panda_head(P, hx_, hy_, hrx, hry, q, pid):
+    P.add(P.ell(hx_ + hrx * 0.3 + 0.5, hy_ - 0.5, 2.2, 2.6), ramp("#3a3448"), sep=False, rim=False, base=2)
+
+
+def mask_head(P, hx_, hy_, hrx, hry, q, pid):
+    P.add(P.ell(hx_ + 0.5, hy_ - 1, hrx, 1.8) & P.ell(hx_, hy_, hrx, hry), ramp("#4a4458"), sep=False, rim=False, base=2)
+
+
+def light_face(col):
+    def fx(P, hx_, hy_, hrx, hry, q, pid):
+        P.add(P.ell(hx_ + hrx * 0.45, hy_ - 0.5, hrx * 0.6, hry * 0.6) & P.ell(hx_, hy_, hrx, hry), ramp(col), sep=False, rim=False, base=2)
+    return fx
+
+
+def stripe_head(P, hx_, hy_, hrx, hry, q, pid):
+    P.add(P.ell(hx_ + 1, hy_ - 1, hrx + 0.5, 1.4) & P.ell(hx_, hy_, hrx, hry), ramp("#f4f0e8"), sep=False, rim=False, base=3)
+
+
+def dots(col, n=5, glow=False):
+    def fx(P, bx, by, brx, bry, q, pid):
+        pts = [(-0.5, -0.4), (0.2, -0.6), (0.5, 0.1), (-0.2, 0.2), (0.0, -0.1), (-0.6, 0.1)][:n]
+        for u, v in pts:
+            m = P.rect(int(bx + u * brx), int(by + v * bry), int(bx + u * brx) + 1, int(by + v * bry) + 1)
+            P.glow(m, col, 255 if glow else 200)
+    return fx
+
+
+def crystal_back(P, bx, by, brx, bry, q, pid):
+    P.add(P.poly([(bx - 2, by - bry + 1.5), (bx, by - bry - 5), (bx + 2, by - bry + 1.5)]), ramp("#9af0ff"), sep=True)
+    P.add(P.poly([(bx + 2, by - bry + 2), (bx + 3.5, by - bry - 2), (bx + 4.5, by - bry + 2)]), ramp("#c8a8ff"))
+
+
+def antlers(P, hx_, hy_, hrx, hry, q, pid):
+    for dx in (-2, 1):
+        x = hx_ + dx
+        P.glow(P.line([(x, hy_ - hry + 1), (x - 1, hy_ - hry - 5), (x - 3, hy_ - hry - 7)], 1), "#9a6a4a")
+        P.glow(P.line([(x - 1, hy_ - hry - 3), (x + 1, hy_ - hry - 6)], 1), "#9a6a4a")
+        P.glow(P.rect(int(x - 4), int(hy_ - hry - 8), int(x - 2), int(hy_ - hry - 7)), "#7aff9a")
+        P.glow(P.rect(int(x + 1), int(hy_ - hry - 7), int(x + 2), int(hy_ - hry - 6)), "#7aff9a")
+
+
+def horns(P, hx_, hy_, hrx, hry, q, pid):
+    P.add(P.poly([(hx_ - 3, hy_ - hry + 1.5), (hx_ - 5, hy_ - hry - 3), (hx_ - 1, hy_ - hry + 0.5)]), ramp("#ffe0a0"))
+    P.add(P.poly([(hx_ + 0, hy_ - hry + 1), (hx_ - 1, hy_ - hry - 4), (hx_ + 2, hy_ - hry + 0.5)]), ramp("#ffe0a0"))
+
+
+def star_mane(P, hx_, hy_, hrx, hry, q, pid):
+    for k in range(4):
+        P.add(P.circ(hx_ - hrx + 1 - k * 0.6, hy_ - 2 + k * 2.2, 1.9), ramp("#ffd166"), sep=False)
+    P.dot(hx_ - 1, hy_ - hry - 1, "#fff8c0")
+
+
+def cheeks(col):
+    def fx(P, hx_, hy_, hrx, hry, q, pid):
+        P.add(P.ell(hx_ + hrx * 0.3, hy_ + hry * 0.45, hrx * 0.75, hry * 0.45) & P.ell(hx_, hy_, hrx, hry), ramp(col), rim=False, sep=False, base=2)
+    return fx
+
+
+def both(*fns):
+    def fx(*a):
+        for f in fns:
+            f(*a)
+    return fx
+
+
+def mole_paws(P, bx, by, brx, bry, q, pid):
+    pass
+
+
+# ------------------------------------------------------------------ Tiere
+SPECIES = {
+    "hase": (quad, dict(col=("#d8c8b0", "#8a7a68", "#ff9ad0"), belly="#f4ece0", ear="long", earsize=1.0, earin="#ff9ab8", tail="puff", tailcol="#ffffff", hr=5.8, hy=-6, brx=7.5, bry=5.5, leg=3.5, snout=0)),
+    "igel": (quad, dict(col=("#c89a78", "#4a3a2a", "#ffd8b0"), body_fx=spikes("#6a4a32"), ear="small", tail="none", hr=5, hy=-3, hx=25, brx=8.5, bry=5.5, leg=2.5, snout=2.2, snoutcol="#e8c8a0", nose="#2a1a20")),
+    "maus": (quad, dict(col=("#b8b0c8", "#6a6278", "#ffb0c8"), belly="#e8e4f0", ear="round", earsize=1.3, tail="thin", tailcol="#ffb0c8", hr=5, hy=-4, brx=6.5, bry=4.8, leg=2.5, snout=1.6, nose="#ff7aa0")),
+    "frosch": (frog, dict(col=("#7ad07a", "#3a8a4a", "#fff27a"), belly="#d8f8a8", body_fx=dots("#3a8a4a", 4))),
+    "fuchs": (quad, dict(col=("#ff9a4a", "#b0582a", "#fff0d8"), belly="#fff0d8", ear="point", earin="#fff0d8", earsize=1.1, tail="bushy", tailtip="#fff4e0", hr=5.5, hy=-5, brx=8, bry=4.8, leg=4.5, snout=2.4, snoutcol="#fff0d8", legcol="#5a3020", head_fx=cheeks("#fff0d8"))),
+    "kauz": (bird, dict(col=("#9a8ac8", "#5a4a8a", "#ffe36a"), belly="#c8bce8", owl=True, tufts=True, r=8.5, body_fx=dots("#5a4a8a", 4))),
+    "otter": (quad, dict(col=("#8a6448", "#4a3424", "#d8c0a0"), belly="#e0cca8", ear="small", tail="long", hr=5, hy=-3, brx=9, bry=4.5, leg=2.5, snout=2, snoutcol="#e0cca8", head_fx=cheeks("#e0cca8"))),
+    "kroete": (frog, dict(col=("#7ae8ff", "#3a8ab0", "#ffffff"), belly="#d8f8ff", body_fx=crystal_back, brx=8.5)),
+    "panda": (quad, dict(col=("#f8f4ff", "#2a2438", "#9aff9a"), ear="round", earcol="#2a2438", earsize=1.2, tail="stub", hr=6.5, hy=-5, brx=9, bry=6.5, leg=3, legcol="#2a2438", body_fx=panda_body, head_fx=panda_head, noblush=False, smile=True)),
+    "axolotl": (frog, dict(col=("#ff9ad0", "#b0508a", "#c89aff"), belly="#ffd0ea", tail=True, gills=True, long=2, bump=False)),
+    "drache": (quad, dict(col=("#ff7a4a", "#9a2a1a", "#ffd166"), belly="#ffd88a", ear="none", wings=True, tail="dragon", head_fx=horns, hr=6, hy=-5, brx=8.5, bry=5.5, leg=3.5, snout=2.4, legcol="#d8582a", body_fx=dots("#ffd166", 3))),
+    "fohlen": (quad, dict(col=("#e8e0ff", "#8a7ac8", "#ffd166"), ear="horse", tail="horse", tailcol="#ffd166", head_fx=star_mane, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.6, legcol="#d8d0f8", paws="#8a7ac8")),
+    "maulwurf": (quad, dict(col=("#5a5068", "#2e2836", "#ff9ab0"), ear="none", tail="stub", hr=5.5, hy=-3, brx=9, bry=6, leg=2, snout=2, snoutcol="#ff9ab0", nose="#ff6a90", paws="#ffb0c0", head_fx=light_face("#8a8098"))),
+    "motte": (bug, dict(col=("#f4ecd8", "#b0a080", "#ffe36a"), wing="#fff0c0", moth=True)),
+    "schildkroete": (turtle, dict(col=("#6ab05a", "#3a6a3a", "#e0a0ff"), skin="#a8d890", shroom=True)),
+    "luchs": (quad, dict(col=("#b8ccff", "#6a6ab0", "#7ae8ff"), belly="#e8f0ff", ear="tuft", earin="#e8f0ff", tuftcol="#7ae8ff", earsize=1.1, tail="stub", hr=5.8, hy=-5, brx=8.5, bry=5, leg=5, snout=1.4, head_fx=cheeks("#e8f0ff"), body_fx=dots("#6a6ab0", 4))),
+    "glutferkel": (quad, dict(col=("#ffa07a", "#a8402a", "#ffe36a"), ear="point", earsize=0.7, tail="thin", tailcol="#ff8a5a", hr=5.8, hy=-3, brx=9, bry=6, leg=2.5, snout=1.6, snoutcol="#ff8a7a", nose="#a8402a", body_fx=dots("#ffe36a", 4, True))),
+    "sternkatze": (quad, dict(col=("#3a3a7a", "#1e1a48", "#ffd25a"), ear="point", earin="#7a6ab8", tail="thin", tailcol="#3a3a7a", hr=5.8, hy=-5, brx=8, bry=4.8, leg=4.5, snout=0, nose="#ff9ad0", body_fx=dots("#ffd25a", 5, True), head_fx=lambda P, x, y, rx, ry, q, pid: P.dot(x - 2, y - ry + 1, "#ffd25a"))),
+    "leerqualle": (jelly, dict(col=("#c8a8ff", "#6a4ab0", "#f0e8ff"))),
+    "phoenix": (bird, dict(col=("#ff6a4a", "#b02a2a", "#ffd27a"), belly="#ffd27a", crest="#ffc04a", r=7.5)),
+    "weltenhirsch": (quad, dict(col=("#e8c0d8", "#9a5a8a", "#7aff9a"), belly="#fff0f8", ear="point", earsize=0.8, tail="puff", head_fx=antlers, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.2, legcol="#c89ab8", body_fx=dots("#ffffff", 4))),
+    "himmelswal": (whale, dict(col=("#9ad8ff", "#3a6aa8", "#ffffff"))),
+    "dachs": (quad, dict(col=("#a8a4b8", "#2e2a3a", "#f4f0e8"), ear="small", tail="stub", head_fx=both(light_face("#f4f0e8"), stripe_head), hr=5.5, hy=-3, brx=9, bry=5.5, leg=2.5, snout=2.4, snoutcol="#f4f0e8", legcol="#2e2a3a")),
+    "eichhorn": (quad, dict(col=("#e07a40", "#8a3a1a", "#ffe0b0"), belly="#ffe8c8", ear="tuft", earsize=0.9, tuftcol="#8a3a1a", tail="curl", tailcol="#e88a4a", hr=5, hy=-6, brx=6.5, bry=5, leg=3, snout=1.2)),
+    "waschbaer": (quad, dict(col=("#a8a6b8", "#3a3448", "#ffd25a"), ear="point", earsize=0.8, earin="#f4f0e8", tail="ring", hr=5.8, hy=-4, brx=8.5, bry=5.5, leg=3, snout=1.8, snoutcol="#f4f0e8", head_fx=mask_head, legcol="#3a3448")),
+    "libelle": (bug, dict(col=("#ffb04a", "#a0581a", "#7ae8ff"), wing="#c8f4ff")),
+    "gecko": (frog, dict(col=("#5ad0a0", "#1e7a5a", "#ffd25a"), belly="#b8f0d0", tail=True, long=2, bump=False, body_fx=dots("#ffd25a", 4))),
+}
+
+
+def paint(id_, q):
+    fn, sp = SPECIES[id_]
+    P = Pic(W, H, seed=zlib.crc32(id_.encode()) & 0xffff, outline=OUT_LINE)
+    fn(P, sp, q)
+    return P.render()
+
+
+def build(id_):
+    frames, anims = [], {}
+    for name in ANIMS:
+        poses, order, fps = POSES[name]
+        base = len(frames)
+        for p in poses:
+            frames.append(paint(id_, pose(p)))
+        anims[f"{id_}_{name}"] = {"frames": [base + i for i in order], "fps": fps}
+    img = Image.new("RGBA", (W * len(frames), H), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        img.paste(f, (i * W, 0))
+    return img, anims
+
+
+def add_tiere_gross(sheets):
+    for id_ in SPECIES:
+        img, anims = build(id_)
+        sheets[f"tier_{id_}"] = (img, W, H, anims)
+
+
+if __name__ == "__main__":
+    import sys
+    ids = sys.argv[1:] or list(SPECIES)
+    rows = []
+    for id_ in ids:
+        img, anims = build(id_)
+        rows.append(img)
+    w = max(r.width for r in rows)
+    out = Image.new("RGBA", (w, H * len(rows)), (86, 128, 80, 255))
+    for i, r in enumerate(rows):
+        out.paste(r, (0, i * H), r)
+    out.resize((out.width * 4, out.height * 4), Image.NEAREST).save("/tmp/claude-0/z/tiere_preview.png")
+    # nur Ruhebilder, groß
+    one = Image.new("RGBA", (W * len(ids), H), (86, 128, 80, 255))
+    for i, r in enumerate(rows):
+        f = r.crop((0, 0, W, H)); one.paste(f, (i * W, 0), f)
+    one.resize((one.width * 4, one.height * 4), Image.NEAREST).save("/tmp/claude-0/z/tiere_idle.png")

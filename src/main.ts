@@ -22,7 +22,7 @@ import { installCoinCss, numHtml } from './ui/coinart';
 import { isUnlocked } from './data/unlocks';
 import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
-import { closeModal, initModal, isModalOpen, openModal } from './ui/modal';
+import { closeModal, initModal, isModalOpen, openModal, tidySections } from './ui/modal';
 import { openOnePack, openPackMenu } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
@@ -52,6 +52,8 @@ import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
+import { openZooPark } from './ui/zoopark';
+import './ui/zoopark.css';
 import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { reloadFresh, versionText, watchForUpdates } from './version';
@@ -102,7 +104,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <h2>Einstellungen</h2>
     <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="tomenu">Hauptmenü</button></div>
     <h3>Anzeige</h3>
-    <p>UI-Größe (Schrift, Knöpfe, Leisten). „Automatisch“ passt zur Auflösung.</p>
+    <p>UI-Größe (Schrift, Knöpfe, Leisten)</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
     <p>Breite der Upgrade-Leiste</p>
     <div class="slider"><input type="range" id="sidew" min="${SIDE_MIN}" max="${SIDE_MAX}" step="20" value="${getSideW()}" aria-label="Breite der Upgrade-Leiste"><b id="sidewv">${Math.round(getSideW() / SIDE_DEF * 100)} %</b><button id="sidew0">Standard</button></div>
@@ -111,10 +113,10 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p>Grafik</p>
     <div class="row seg" id="gfx">${GFX_MODES.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === res.mode ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="gfxhint">${GFX_MODES.find(o => o.v === res.mode)!.hint}${res.mode === 'auto' && res.scale < 1 ? ` · gerade ${Math.round(res.scale * 100)} %` : ''}</p>
-    <p>Bildrate (Bilder je Sekunde). Weniger Bilder = weniger Arbeit für den Rechner.</p>
+    <p>Bildrate (Bilder je Sekunde)</p>
     <div class="row seg" id="fpscap">${FPS_CAPS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === perf.fps.v ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fpshint">${FPS_CAPS.find(o => o.v === perf.fps.v)!.hint}</p>
-    <p>Wenn das Spiel-Fenster nicht aktiv ist (du schaust woanders hin): keine Schwebe-Zahlen und höchstens ${AWAY_FPS} Bilder je Sekunde</p>
+    <p>Spiel im Hintergrund: keine Schwebe-Zahlen, höchstens ${AWAY_FPS} Bilder je Sekunde</p>
     <div class="row seg" id="awaysave"><button data-v="1" class="${perf.away.on ? 'on' : ''}">Sparen</button><button data-v="0" class="${perf.away.on ? '' : 'on'}">Normal weiter</button></div>
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
     <div class="row seg" id="fxlvl">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
@@ -126,9 +128,9 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <div class="row"><button id="mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Lautstärke Musik</p>
     <div class="slider"><input type="range" id="volm" min="0" max="100" step="5" value="${Math.round(getVolumes().music * 100)}" aria-label="Lautstärke Musik"><b id="volmv">${Math.round(getVolumes().music * 100)} %</b></div>
-    <p>Lautstärke Effekte (Krümel, Kugeln, Packs). Effekte sind immer etwas leiser gemischt als die Musik.</p>
+    <p>Lautstärke Effekte (Krümel, Kugeln, Packs)</p>
     <div class="slider"><input type="range" id="vols" min="0" max="100" step="5" value="${Math.round(getVolumes().sfx * 100)}" aria-label="Lautstärke Effekte"><b id="volsv">${Math.round(getVolumes().sfx * 100)} %</b><button id="vol0">Standard</button></div>
-    <p>Lautstärke Umgebung (Wind, Grillen, Feuerknistern, Tropfen in der Höhle). Liegt immer leise unter der Musik.</p>
+    <p>Lautstärke Umgebung (Wind, Grillen, Höhle)</p>
     <div class="slider"><input type="range" id="vola" min="0" max="100" step="5" value="${Math.round(getAmbVolume() * 100)}" aria-label="Lautstärke Umgebung"><b id="volav">${Math.round(getAmbVolume() * 100)} %</b></div>
     <div class="row"><span id="track">${currentTrack() ? 'Läuft gerade: ' + currentTrack() + (isFollowing() && fitsMood() ? ' (passt zum Ort)' : '') : 'Musik startet nach dem ersten Klick'}</span><button id="skip">Nächstes Stück</button></div>
     <div class="row"><button id="jukebox">Musik-Box öffnen ♪</button><button id="crackle">${isCrackleOn() ? 'Plattenknistern: an' : 'Plattenknistern: aus'}</button><span>Gesammelt: ${jukeboxCount().have} von ${TRACKS.length} Stücken</span></div>
@@ -153,6 +155,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <h3>Vollständiger Reset</h3>
     <p>Löscht alles: Spielstand, Karten, Einstellungen. Danach wie beim ersten Start. Tipp: vorher den Code sichern.</p>
     <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
+  tidySections(p);
   const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
     if (!b) return;
@@ -277,6 +280,8 @@ async function start() {
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
+  // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
+  game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
   game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
@@ -591,8 +596,10 @@ async function start() {
       const steps = Math.max(1, Math.min(8, Math.ceil(sdt / STEP - 0.01)));
       for (let i = 0; i < steps; i++) game.update(sdt / steps);
     }
-    game.render(ctx);
-    game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
+    if (!game.parkOpen) { // Runde 25: im Tiergarten-Gebiet ist die Welt verdeckt
+      game.render(ctx);
+      game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
+    }
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }

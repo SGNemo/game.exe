@@ -10,6 +10,7 @@ const DIST = resolve(arg('dist', 'dist')), OUT = resolve(arg('out', 'ui-bilder')
 const W = Number(arg('w', 2560)), H = Number(arg('h', 1440));
 const STAND = arg('stand', 'src/data/menudemo.json');
 const ONLY = arg('nur', '');
+const SCROLL = Number(arg('scroll', 0)); // Fenster vor dem Bild so weit nach unten scrollen (px)
 mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg' };
 const server = createServer((req, res) => {
@@ -41,7 +42,7 @@ const esc = async () => {
 };
 await esc();
 await page.evaluate(() => { const d = document.querySelector('#debug, .debugpanel, #debugpanel'); if (d) d.style.display = 'none'; });
-const shot = async (name) => { if (ONLY && !ONLY.split(',').includes(name)) return; await page.waitForTimeout(700); await page.screenshot({ path: join(OUT, name + '.png') }); console.log('bild', name); };
+const shot = async (name) => { if (ONLY && !ONLY.split(',').includes(name)) return; if (SCROLL) await page.evaluate(y => { const p = document.getElementById('panel'); if (p) p.scrollTop = y; }, SCROLL); await page.waitForTimeout(700); await page.screenshot({ path: join(OUT, name + '.png') }); console.log('bild', name); };
 const click = async (sel) => { const el = await page.$(sel); if (!el) { console.log('fehlt', sel); return false; } await el.click({ force: true }).catch(() => el.evaluate(e => e.click())); return true; };
 await shot('00_start');
 // Reiter der Leiste
