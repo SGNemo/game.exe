@@ -43,6 +43,8 @@ import { initAchievements } from './ui/achievements';
 import { initCollect, updateCollectHud } from './ui/collect';
 import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
+import { initEventLog, updateEventLog } from './ui/eventlog';
+import './ui/eventlog.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
@@ -289,6 +291,7 @@ async function start() {
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
+  initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   crewHud = new CrewHud(game);
   // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
   const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
@@ -552,6 +555,7 @@ async function start() {
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
+    updateEventLog();
     rewardHud.update();
     if (!game.intro) guide.update(0.1);
     peekBox.update();
