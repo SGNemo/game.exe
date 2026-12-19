@@ -111,42 +111,36 @@ export interface Vein { pts: number[] }
 export function veinPixels(seed: number, cols: number, rows: number, dir: number): Map<number, number[]> {
   const r = seeded(seed + 303), W = cols * BLK, H = rows * BLK;
   const out = new Map<number, number[]>();
-  const n = 2 + Math.floor(r() * 3) + Math.floor((cols * rows) / 500);
-  for (let v = 0; v < n; v++) {
-    const ang = dir * 0.5 + (r() - 0.5) * 1.4;
-    const len = 80 + r() * 260;
-    let x = r() * W, y = r() * H;
-    const dx = Math.cos(ang), dy = Math.sin(ang), wob = 1.5 + r() * 2.5, fq = 0.04 + r() * 0.05, ph = r() * 6.28;
-    const fork = r() < 0.4 ? len * (0.3 + r() * 0.4) : -1;
-    let lastKey = -1;
+  const put = (px: number, py: number) => {
+    if (px < 0 || py < 0 || px >= W || py >= H) return;
+    const cx = (px / BLK) | 0, cy = (py / BLK) | 0, ci = cy * cols + cx;
+    let a = out.get(ci);
+    if (!a) out.set(ci, (a = []));
+    const k = (py - cy * BLK) * BLK + (px - cx * BLK);
+    if (a[a.length - 1] !== k) a.push(k);
+  };
+  /**
+   * Runde 25 (Gesamtbild): Adern laufen wie Risse – die Richtung wandert langsam (statt gerader Linie über
+   * 300 px, die im Dunkeln wie ein Zeichenfehler aussah), sie sind kürzer, haben Lücken und laufen an den Enden aus.
+   */
+  const walk = (x: number, y: number, ang: number, len: number, depth: number) => {
+    let turn = 0, gapLeft = 0;
     for (let s = 0; s < len; s += 0.7) {
-      const w = Math.sin(s * fq + ph) * wob;
-      const px = Math.round(x + dx * s - dy * w), py = Math.round(y + dy * s + dx * w);
-      if (px < 0 || py < 0 || px >= W || py >= H) continue;
-      const key = py * W + px;
-      if (key === lastKey) continue;
-      lastKey = key;
-      const cx = (px / BLK) | 0, cy = (py / BLK) | 0, ci = cy * cols + cx;
-      let a = out.get(ci);
-      if (!a) out.set(ci, (a = []));
-      a.push((py - cy * BLK) * BLK + (px - cx * BLK));
-      // Abzweig: ein kürzerer Seitengang
-      if (fork > 0 && Math.abs(s - fork) < 0.4) {
-        x = x + dx * s - dy * w; y = y + dy * s + dx * w;
-        const a2 = ang + (r() < 0.5 ? 0.7 : -0.7);
-        const l2 = len * 0.35;
-        for (let t = 0; t < l2; t += 0.7) {
-          const qx = Math.round(x + Math.cos(a2) * t), qy = Math.round(y + Math.sin(a2) * t);
-          if (qx < 0 || qy < 0 || qx >= W || qy >= H) continue;
-          const qcx = (qx / BLK) | 0, qcy = (qy / BLK) | 0, qi = qcy * cols + qcx;
-          let b = out.get(qi);
-          if (!b) out.set(qi, (b = []));
-          b.push((qy - qcy * BLK) * BLK + (qx - qcx * BLK));
-        }
-        x -= dx * s - dy * w; y -= dy * s + dx * w;
-      }
+      turn += (r() - 0.5) * 0.09;
+      turn *= 0.94;
+      ang += turn;
+      x += Math.cos(ang) * 0.7; y += Math.sin(ang) * 0.7;
+      if (gapLeft > 0) { gapLeft -= 0.7; continue; }
+      if (r() < 0.012) { gapLeft = 2 + r() * 5; continue; }
+      // an den Enden ausdünnen
+      const edge = Math.min(s, len - s) / Math.min(14, len / 3);
+      if (edge < 1 && r() > edge) continue;
+      put(Math.round(x), Math.round(y));
+      if (depth === 0 && r() < 0.004) walk(x, y, ang + (r() < 0.5 ? 0.8 : -0.8), len * 0.3, 1);
     }
-  }
+  };
+  const n = 2 + Math.floor(r() * 3) + Math.floor((cols * rows) / 500);
+  for (let v = 0; v < n; v++) walk(r() * W, r() * H, dir * 0.5 + (r() - 0.5) * 1.4, 40 + r() * 110, 0);
   return out;
 }
 

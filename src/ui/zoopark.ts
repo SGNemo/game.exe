@@ -623,7 +623,11 @@ class ZooPark {
     if (glowC && night > 0.3) { c.fillStyle = `rgba(${glowC},${0.18 * night})`; this.disc(c, w.x, fy - 10 * s, 16 * s); }
     const anim = sleep ? '_sleep' : happy ? '_happy' : w.speed > 0 ? '_walk' : idleVariant(w.id, t + w.phase);
     const sheet = 'tier_' + w.id;
-    if (hasAnim(sheet, w.id + anim)) {
+    const babyAnim = w.id + '_baby' + anim;
+    if (w.baby && hasAnim(sheet, babyAnim)) {
+      // eigene Baby-Bilder: pixelgenau in Originalgröße (schon klein gemalt)
+      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - 18, { flip: w.dir < 0, tint: w.shiny ? '#ffc838' : undefined });
+    } else if (hasAnim(sheet, w.id + anim)) {
       c.imageSmoothingEnabled = w.baby;
       drawSprite(c, sheet, w.id + anim, t + w.phase, Math.round(w.x), Math.round(fy) - 18 * s, { flip: w.dir < 0, scale: s, tint: w.shiny ? '#ffc838' : undefined });
       c.imageSmoothingEnabled = false;
