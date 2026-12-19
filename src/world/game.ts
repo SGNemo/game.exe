@@ -299,6 +299,10 @@ const LIP_SAMPLE = 10;
 const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
 export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
+/** Runde 28: Blitze länger als BOLT_CALM_LEN px zeichnen mit BOLT_LONG_ALPHA und laufen bis BOLT_TAIL zum Ziel aus. */
+export const BOLT_CALM_LEN = 70, BOLT_LONG_ALPHA = 0.55, BOLT_TAIL = 0.3;
+/** Runde 28: „zu hart“-Aufleuchten ruhiger: Schein und Bild gedämpft, Schein nicht mehr additiv. */
+export const DENY_GLOW = 0.22, DENY_SPRITE = 0.6;
 /** Runde 27: Explosions-Bild ohne weißen Kern (Weiß/Hellgelb werden warmes Bernstein). */
 const COZY_BOOM: Record<string, [number, number, number]> = { '246,236,255': [236, 176, 128], '255,244,184': [250, 196, 122], '255,208,77': [242, 164, 72] };
 registerRecolor('cozyboom', (r, g, b) => COZY_BOOM[`${r},${g},${b}`] ?? null);
@@ -1961,7 +1965,7 @@ export class Game {
     for (let n = 0; n < this.st.blitzCount && all.length; n++) {
       const i = all[Math.floor(rnd() * all.length)];
       const [cx, cy] = this.field.center(i);
-      this.bolts.push({ x1: k.x, y1: k.y - 4, x2: cx, y2: cy, life: 0.28, color: '210,170,255' });
+      this.bolts.push({ x1: k.x, y1: k.y - 4, x2: cx, y2: cy, life: 0.28, color: '196,176,236' });
       this.flash(cx, cy, '#e8d8ff', 10);
       this.hit(i, this.power(k) * 3);
     }
@@ -3791,8 +3795,17 @@ export class Game {
     }
     ctx.globalCompositeOperation = 'source-over';
     for (const b of this.bolts) {
-      ctx.strokeStyle = `rgba(${b.color === '255,255,255' ? '232,222,250' : b.color},${Math.min(BOLT_ALPHA, b.life * 6)})`;
-      ctx.lineWidth = b.w ?? 1.5;
+      const col = b.color === '255,255,255' ? '232,222,250' : b.color, al = Math.min(BOLT_ALPHA, b.life * 6);
+      const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1);
+      if (len > BOLT_CALM_LEN) {
+        // Runde 28 (ruhiger, Wunsch der Person): lange Blitze leiser und zum Ziel hin weich auslaufend statt greller Strahlen quer durchs Bild
+        const a0 = al * BOLT_LONG_ALPHA, gr = ctx.createLinearGradient(b.x1, b.y1, b.x2, b.y2);
+        gr.addColorStop(0, `rgba(${col},${a0.toFixed(3)})`);
+        gr.addColorStop(Math.min(1, 60 / len), `rgba(${col},${(a0 * 0.8).toFixed(3)})`);
+        gr.addColorStop(1, `rgba(${col},${(a0 * BOLT_TAIL).toFixed(3)})`);
+        ctx.strokeStyle = gr;
+      } else ctx.strokeStyle = `rgba(${col},${al})`;
+      ctx.lineWidth = len > BOLT_CALM_LEN ? Math.min(1, b.w ?? 1.5) : b.w ?? 1.5;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y1);
       if (!b.straight) {
@@ -5040,20 +5053,18 @@ export class Game {
     const p = 1 - v / 0.6;
     const a = Math.sin(p * Math.PI);
     if (hasSheet('block_lock') && hasAnim('block_lock', 'deny')) {
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 16);
-      g.addColorStop(0, `rgba(255,74,90,${0.5 * a})`);
-      g.addColorStop(1, 'rgba(255,74,90,0)');
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 14);
+      g.addColorStop(0, `rgba(220,90,100,${DENY_GLOW * a})`);
+      g.addColorStop(1, 'rgba(220,90,100,0)');
       ctx.fillStyle = g;
-      ctx.fillRect(x - 16, y - 16, 32, 32);
-      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillRect(x - 14, y - 14, 28, 28);
       const n = sheets.block_lock.animations.deny.frames.length;
-      drawSprite(ctx, 'block_lock', 'deny', 0, x, y, { frame: Math.min(n - 1, Math.floor(p * n)) });
+      drawSprite(ctx, 'block_lock', 'deny', 0, x, y, { frame: Math.min(n - 1, Math.floor(p * n)), alpha: DENY_SPRITE * Math.min(1, 0.35 + a) });
       return;
     }
-    ctx.fillStyle = `rgba(255,60,100,${0.35 * a})`;
+    ctx.fillStyle = `rgba(220,80,100,${0.18 * a})`;
     ctx.fillRect(x - 8, y - 8, 16, 16);
-    ctx.strokeStyle = `rgba(255,110,140,${a})`;
+    ctx.strokeStyle = `rgba(230,130,150,${0.7 * a})`;
     ctx.lineWidth = 1;
     ctx.strokeRect(x - 7.5, y - 7.5, 15, 15);
     ctx.fillStyle = `rgba(255,220,230,${a})`;
