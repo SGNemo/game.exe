@@ -14,7 +14,7 @@ import { asleep, BIOME_FAVS, FAV_PET_DUR, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BAB
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
-import { drawSprite, hasAnim } from '../assets';
+import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { openZooAlbum } from '../ui/zoo';
 import type { Game } from './game';
 import { outlined } from './label';
@@ -629,25 +629,30 @@ export class Zoo {
       const sx = c.shake > 0 ? Math.sin(t * 60) * 1.2 : 0;
       if (c.kind !== 'cage' && hasAnim('rescue', 'amber_0')) { this.drawRescue(ctx, c, a, sx, t); continue; }
       glow(ctx, c.x, c.y, 18 + Math.sin(t * 4) * 2, c.rare ? '255,209,102' : '255,224,138', 0.4);
-      drawAnimal(ctx, a, c.x + sx, c.y + 6, t, Math.sin(t * 1.3) > 0 ? 1 : -1, 0, 0.9);
+      // Runde 42 (Wunsch der Person: lange Tiere ragten aus dem Käfig): Tier mittig, Käfig so groß wie das Tier
+      const dir = Math.sin(t * 1.3) > 0 ? 1 : -1, box = animalBox(a.id);
+      drawAnimal(ctx, a, c.x + sx - box.dx * dir, c.y + 6, t, dir, 0, 0.9);
       const spr = hasAnim('cage', 'cage_open');
-      if (spr) drawSprite(ctx, 'cage', c.shake > 0 ? 'cage_open' : 'cage_still', t, c.x, c.y);
+      if (box.w > 0) drawCageFit(ctx, Math.round(c.x + sx), Math.round(c.y + 8), box.w, box.h);
+      else if (spr) drawSprite(ctx, 'cage', c.shake > 0 ? 'cage_open' : 'cage_still', t, c.x, c.y);
       else this.drawBars(ctx, c.x + sx, c.y, 1, 1);
+      const top = box.w > 0 ? Math.min(c.y - 8, Math.round(c.y + 8) - cageH(box.h)) : c.y - 8;
+      const ly = top - (c.y - 8); // Name und Schloss-Leiste über großen Käfigen nach oben
       // Runde 41: wer drin sitzt (unbekannte Arten als ???), Sternenkäfig mit Sternen-Schimmer
       if (c.star) { glow(ctx, c.x, c.y, 24, '200,184,255', 0.3 + 0.08 * Math.sin(t * 2)); if (Math.sin(t * 5 + c.x) > 0.9) this.g.sparkle(c.x + (rnd() - 0.5) * 16, c.y + (rnd() - 0.5) * 16, 1); }
       ctx.font = '6px Silkscreen, monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = c.star ? '#ffe9a0' : RARITY_COLOR[a.rarity];
-      outlined(ctx, this.z.animals[c.id] ? a.name : '???', c.x, c.y - 16);
+      outlined(ctx, this.z.animals[c.id] ? a.name : '???', c.x, c.y - 16 + ly);
       ctx.textAlign = 'left';
       // Fortschritt des Schlosses
       const w = 14;
       ctx.fillStyle = 'rgba(20,10,30,0.85)';
-      ctx.fillRect(Math.round(c.x - w / 2 - 1), Math.round(c.y - 13), w + 2, 4);
+      ctx.fillRect(Math.round(c.x - w / 2 - 1), Math.round(c.y - 13 + ly), w + 2, 4);
       ctx.fillStyle = '#ffd166';
-      ctx.fillRect(Math.round(c.x - w / 2), Math.round(c.y - 12), Math.round(w * Math.min(1, c.prog)), 2);
+      ctx.fillRect(Math.round(c.x - w / 2), Math.round(c.y - 12 + ly), Math.round(w * Math.min(1, c.prog)), 2);
       // Schloss (im Sprite schon drin)
-      if (!spr) {
+      if (!spr && box.w <= 0) {
         ctx.fillStyle = '#ffd166';
         ctx.fillRect(Math.round(c.x - 2 + sx), Math.round(c.y + 1), 4, 3);
         ctx.fillStyle = '#8a5a1a';
@@ -1006,6 +1011,53 @@ export function idleVariant(id: string, t: number): string {
 export const BIG_SCALE = 0.58;
 /** Baby-Bilder sind auf 0,66 der Größe gemalt (tools/sprites_tiere_gross.py, BABY). */
 export const BABY_DRAWN = 0.66;
+
+// ---------------- Käfig nach Tiergröße (Runde 42) ----------------
+const BOXES = new Map<string, { w: number; h: number; dx: number }>();
+/** Sichtbare Größe eines Tier-Bilds (tier_<id>, Ruhe-Bild) und Versatz seiner Mitte zur Bild-Mitte; w = 0 ohne Bild. */
+export function animalBox(id: string): { w: number; h: number; dx: number } {
+  let b = BOXES.get(id);
+  if (b) return b;
+  b = { w: 0, h: 0, dx: 0 };
+  const big = 'tier_' + id, anim = id + '_idle';
+  if (hasAnim(big, anim) && typeof document !== 'undefined') {
+    const cv = spriteCanvas(big, anim, 1), d = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
+    let x0 = cv.width, x1 = -1, y0 = cv.height, y1 = -1;
+    for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+      if (d[(y * cv.width + x) * 4 + 3] < 40) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 >= 0) b = { w: x1 - x0 + 1, h: y1 - y0 + 1, dx: Math.round((x0 + x1 + 1) / 2 - cv.width / 2) };
+  }
+  BOXES.set(id, b);
+  return b;
+}
+/** Käfig-Breite: wie das Sprite (16 px, Stäbe alle 3 px), um je 3 px breiter, bis das Tier mit Luft hineinpasst. */
+export function cageW(w: number): number { return 16 + 3 * Math.max(0, Math.ceil((w + 4 - 16) / 3)); }
+export function cageH(h: number): number { return Math.max(16, h + 6); }
+const CAGE_COL = { gold: '#ffd04d', wood: '#8a5a3a', woodDark: '#5a3a2a', cap: '#fff0d0', bar: '#c8b090', barDark: '#8a7458', key: '#120c1c', lock: '#d08a2a' };
+/** Käfig im Stil des Sprites `cage`, unten mittig bei (cx, bottom), passend zur Tiergröße. */
+export function drawCageFit(ctx: CanvasRenderingContext2D, cx: number, bottom: number, aw: number, ah: number) {
+  const W = cageW(aw), H = cageH(ah), x0 = cx - (W >> 1), y0 = bottom - H;
+  const r = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x0 + x, y0 + y, w, h); };
+  // Stäbe: helle Kappe oben, Stab, dunkle Kante rechts unten (etwas Rundung statt flacher Striche)
+  for (let x = 1; x < W - 1; x += 3) {
+    r(x, 2, 1, 1, CAGE_COL.cap);
+    r(x, 3, 1, H - 5, CAGE_COL.bar);
+    r(x, H - 5, 1, 3, CAGE_COL.barDark);
+  }
+  // Balken oben/unten mit goldenen Ecken
+  r(1, 0, W - 2, 1, CAGE_COL.wood); r(0, 1, W, 1, CAGE_COL.woodDark);
+  r(0, 0, 1, 1, CAGE_COL.gold); r(W - 1, 0, 1, 1, CAGE_COL.gold);
+  r(0, H - 2, W, 1, CAGE_COL.wood); r(1, H - 1, W - 2, 1, CAGE_COL.woodDark);
+  r(0, H - 1, 1, 1, CAGE_COL.gold); r(W - 1, H - 1, 1, 1, CAGE_COL.gold);
+  // Vorhängeschloss in der Mitte
+  const lx = (W >> 1) - 2, ly = H - 9;
+  r(lx + 1, ly, 2, 1, CAGE_COL.key);
+  r(lx + 1, ly + 1, 2, 1, CAGE_COL.gold);
+  r(lx, ly + 2, 4, 2, CAGE_COL.gold);
+  r(lx + 1, ly + 3, 1, 1, CAGE_COL.lock);
+}
 
 export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean; drink?: boolean; baby?: boolean } = {}) {
   // Echte Tier-Sprites (Sheet animal: <id>_idle/_walk/_happy, 20x18, Füße unten mittig, schauen nach rechts)

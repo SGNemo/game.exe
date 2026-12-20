@@ -144,7 +144,7 @@ for (const w of Object.values(WORKERS)) if (w.fallback) {
 }
 /** Was ein Krümel oben im Dorf macht, wenn er gerade nichts zu graben hat oder Pause macht. */
 /** Runde 13 (nur Optik): kleine Ruhe-Animationen statt `idle`, fest per Hash je Krümel und 3-s-Fenster (keine Zufallszahlen). */
-const FIDGETS = ['yawn', 'scratch', 'shake', 'hum'];
+const FIDGETS = ['yawn', 'scratch', 'shake', 'hum', 'peek', 'nod', 'sneeze']; // Runde 42: umschauen, einnicken, niesen
 /** Fortbewegungs-Animationen: Wechsel zwischen ihnen erst nach ANIM_HOLD s (kein Flackern an Wegpunkten). */
 const LOCO_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'idle', 'look', 'climb', 'hover', 'phase', 'mwalk']);
 /** Schritt-Animationen: laufen im Takt der Schritte statt fest, aber gedeckelt (schnelle Krümel trippeln nicht hektisch). */
