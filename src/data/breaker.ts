@@ -5,14 +5,14 @@
 
 /** Erst nach so vielen Sekunden ohne neuen Tiefenrekord beginnt das Laden (normales Spiel merkt nichts). */
 export const BREAKER_WAIT = 300;
-/** So lange lädt der Brecher danach, bis er auslöst. */
+/** So lange lädt der Brecher danach, bis er zum ersten Mal auslöst (weitere Stufen laden schneller, siehe BREAKER_STEPS). */
 export const BREAKER_CHARGE = 600;
 /** Schub je Stufe an derselben Wand: Kraft ×mult für sec Sekunden (hebt auch, welche Blöcke sie schaffen). */
-export const BREAKER_STEPS: { mult: number; sec: number }[] = [
-  { mult: 2, sec: 180 },
-  { mult: 3, sec: 240 },
-  { mult: 5, sec: 300 },
-  { mult: 8, sec: 360 },
+export const BREAKER_STEPS: { mult: number; sec: number; charge: number }[] = [
+  { mult: 2, sec: 180, charge: 600 },
+  { mult: 3, sec: 240, charge: 420 },
+  { mult: 5, sec: 300, charge: 300 },
+  { mult: 8, sec: 360, charge: 240 },
 ];
 /** Alter Name: Schub der ersten Stufe. */
 export const BREAKER_MULT = BREAKER_STEPS[0].mult;
@@ -36,8 +36,8 @@ export function stepBreaker(b: Breaker, dt: number, stallSec: number): boolean {
   }
   b.calm = 0;
   b.charge += dt;
-  if (b.charge < BREAKER_CHARGE) return false;
   const step = BREAKER_STEPS[Math.min(b.lvl, BREAKER_STEPS.length - 1)];
+  if (b.charge < step.charge) return false;
   b.lvl = Math.min(b.lvl + 1, BREAKER_STEPS.length);
   b.charge = 0; b.boost = step.sec; b.mult = step.mult; b.fired++;
   return true;
@@ -45,4 +45,4 @@ export function stepBreaker(b: Breaker, dt: number, stallSec: number): boolean {
 /** Kraft-Faktor gerade jetzt. */
 export const breakerMult = (b: Breaker): number => (b.boost > 0 ? b.mult : 1);
 /** Ladung 0..1 (für Anzeigen). */
-export const breakerShare = (b: Breaker): number => Math.min(1, b.charge / BREAKER_CHARGE);
+export const breakerShare = (b: Breaker): number => Math.min(1, b.charge / BREAKER_STEPS[Math.min(b.lvl, BREAKER_STEPS.length - 1)].charge);

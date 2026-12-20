@@ -50,4 +50,11 @@ describe('Wand-Brecher wächst mit der Wand (Runde 32)', () => {
     fire(b);
     expect(b.mult).toBe(BREAKER_STEPS[0].mult);
   });
+  it('an einer Dauer-Wand kommt die stärkste Stufe nach höchstens 45 Minuten', () => {
+    const b = newBreaker();
+    let t = 0;
+    while (b.mult < 8 && t < 7200) { stepBreaker(b, 1, t); t += 1; }
+    expect(b.mult).toBe(8);
+    expect(t).toBeLessThanOrEqual(45 * 60);
+  });
 });
