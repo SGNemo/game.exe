@@ -122,7 +122,9 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
   // Runde 9 (Early länger): bis 40 m 1,2 je Meter (vorher 1,14/1,16/1,18), dafür 40-80 m sanfter (1,182 statt 1,22),
   // sodass die Härte bei 80 m genau wie vorher ist. Mid und Late bleiben unverändert.
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.182, 1.19, 1.2];
+  // Runde 39b (Wunsch der Person: Wand bei 56 m weg): 40-80 m nur 1,15 je Meter (die letzten Reihen einer Ebene waren
+  // ~5× härter als die ersten, dort stand alles still), dafür 80-130 m 1,225; ab 130 m etwas härter als vorher (×1,4).
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.2];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
@@ -264,6 +266,7 @@ export class Field {
         this.makeWings(w + dd, w - dd, chances, () => true);
       }
       if (chances.structure?.rock) { this.shapeEdges(() => true); this.tidyIslands(() => true); }
+      this.sealEnclosed(() => true);
       this.placeCaches(chances.caches || 0, () => true);
       if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells, this.goalSide(chances.goal));
       if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
@@ -599,6 +602,25 @@ export class Field {
     return n;
   }
 
+  /** Runde 39b (Wand bei 56 m): Blöcke, die nach dem Erzeugen ganz in Fels eingeschlossen sind, waren unerreichbar,
+   *  zählten aber für „Ebene geschafft“. Erst das Sicherheitsnetz nach 30 min Stillstand machte sie zu Fels.
+   *  Jetzt werden sie gleich beim Erzeugen Fels (gleicher Weg wie sealUnreachable). Gibt die Anzahl zurück. */
+  sealEnclosed(ok: (i: number) => boolean): number {
+    const W = this.cols, N = W * this.rows;
+    const pass = (i: number) => !this.solid[i] || this.isChasm(i);
+    const seen = new Uint8Array(N), q: number[] = [];
+    for (let x = 0; x < W && x < N; x++) if (pass(x)) { seen[x] = 1; q.push(x); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
+    let n = 0;
+    for (let i = 0; i < N; i++) if (!seen[i] && !this.solid[i] && ok(i)) {
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; n++;
+    }
+    this.sealedAtGen += n;
+    return n;
+  }
+  /** Zähler für Tests/Bot: so viele Zellen hat sealEnclosed versiegelt. */
+  sealedAtGen = 0;
+
   /** Sicherheitsnetz: die letzten zählenden Blöcke werden zu Fels (die Ebene gilt dann als geschafft). */
   collapseRest(): number {
     let n = 0;
@@ -797,6 +819,7 @@ export class Field {
     this.countAlive();
     this.refreshExposed();
   }
+
 
   /** Begehbar: abgebaut (oder Höhle) und kein Fels. */
   isOpen(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] <= 0 && !this.solid[i]; }
@@ -1323,6 +1346,7 @@ export class Field {
     else if (chances.blocks) this.fixReach();
     if (this.wing.ar) this.closeAreale(i => fresh[i]);
     if (chances.structure?.rock) { this.shapeEdges(i => fresh[i]); this.tidyIslands(i => fresh[i]); }
+    this.sealEnclosed(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
