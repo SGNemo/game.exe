@@ -19,6 +19,8 @@ import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import type { Game, Krumel } from './game';
 import type { EnvProp } from './village';
+import { MonsterFx } from './monsterfx';
+import { BADGE_MAX, BOSS_OMEN, RAGE_AT, REEL_AT, DASH_EVERY, DASH_MULT, DASH_TIME, QUIRK_TEXT, RAGE_STOMP, RALLY_DMG, RALLY_EVERY, RALLY_MAX, RALLY_R, SHELL_EVERY, STOMP_EVERY, STOMP_R, STOMP_WARN, TUNNEL_DIST, TUNNEL_EVERY, TUNNEL_TIME, badgeCount, badgeHunt, bossPhase, phaseSpeed, quirkOf, span } from '../data/monsterfight';
 
 const rnd = Math.random;
 const DIRS: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
@@ -49,6 +51,12 @@ export interface Monster {
   roarT?: number;
   /** nur Optik: Angriffs-Animation läuft noch so lange (s) */
   atk?: number;
+  /** Runde 40: Zeitgeber der Eigenart (Tunnel, Sturm-Lauf), Panzer-Pause, Sturm-Lauf läuft, unter der Erde (s) + Ziel */
+  qT?: number; shellT?: number; dashT?: number; tunnel?: number; tunTo?: number;
+  /** Runde 40 Bosse: Stampfer-Zeitgeber, Vorwarnung läuft (s, < 0 = nein), Phase, Steinchen-Takt */
+  stompT?: number; warnT?: number; phase?: 'calm' | 'rage' | 'reel'; rallyT?: number;
+  /** nur Optik: Rückstoß nach einem Treffer (px), Spur-Takt */
+  kb?: number; trailT?: number;
 }
 /** Runde 6: Monster-Nest auf dem Boden einer Höhle. Wacht auf, wenn Krümel in die Nähe kommen, und brütet ein paar Monster aus. */
 export interface Nest { cell: number; x: number; y: number; hp: number; maxHp: number; eggs: number; next: number; active: boolean; hurt: number; dying: number; t: number }
@@ -83,6 +91,8 @@ export class Monsters {
   private trapT = 4;
   /** schon ein Boss auf dieser Ebene? (höchstens einer je Ebene) */
   private bossHere = false;
+  /** Runde 40: Kampf-Optik (nur mit Grafik) */
+  fx = new MonsterFx();
   /** Runde 12: abgebaute Blöcke in der Schicht, deren Wächter noch fällig ist */
   private wardenBlocks = 0;
   private wardenFor = '';
@@ -101,6 +111,7 @@ export class Monsters {
     this.nests = [];
     this.traps = [];
     this.bossHere = false;
+    this.fx.reset();
   }
 
   /** Friedhof steht im Dorf, sobald der erste Krümel gestorben ist. */
@@ -134,29 +145,58 @@ export class Monsters {
     const maxHp = this.baseHp() * type.hp * (1 + f.depth(cell) / 120) * (boss ? BOSS_HP : 1) * (warden ? WARDEN_HP : 1);
     this.list.push({
       type, x, y, cell, next: cell, hp: maxHp, maxHp, t: rnd() * 5, cd: 2.5, life: warden ? WARDEN_LIFE : boss ? BOSS_LIFE : 70 + rnd() * 40, hurt: 0, stun: 0,
-      dir: rnd() < 0.5 ? -1 : 1, dying: -1, burrow: -1, chasing: false, rise: warden ? WARDEN_INTRO : boss ? 1.6 : 0.8, boss,
+      dir: rnd() < 0.5 ? -1 : 1, dying: -1, burrow: -1, chasing: false, rise: warden ? WARDEN_INTRO : boss ? BOSS_OMEN : 0.8, boss,
       warden, roarT: WARDEN_ROAR[0] * 0.6,
+      // Runde 40: Eigenart und Boss-Muster
+      qT: span(rnd(), TUNNEL_EVERY), shellT: 0, dashT: 0, tunnel: -1, stompT: span(rnd(), STOMP_EVERY) * 0.6, warnT: -1, phase: 'calm', rallyT: 0, kb: 0, trailT: 0,
     });
     if (!fromNest) this.spawnT = SPAWN_PAUSE * (0.7 + rnd() * 0.6);
     if (warden) { this.wardenIntro(type, warden, x, y); markWarden(g.s, type.id); this.bossHere = true; this.logSeen(); return; }
-    g.chips(x, y, type.col[0], boss ? 30 : 10);
-    g.ring(x, y, type.col[0], boss ? 40 : 16);
     if (boss) {
+      // Runde 40: erst bebt der Boden (Vorzeichen), dann bricht der Boss heraus (bossArrive)
       this.bossHere = true;
-      g.ring(x, y, '#ffd166', 60);
-      g.shake = Math.max(g.shake, 5);
-      g.float(x, y - 22, 'BOSS: ' + (BOSS_NAME[type.id] || type.name) + '!', '#ffd166', 10);
-      g.rewards.toast({ text: `Ein Boss ist aufgewacht: ${BOSS_NAME[type.id] || type.name}!`, sub: 'Er erschreckt nur, er tut keinem was. Jäger, Fallen und Klicks besiegen ihn: große Beute!', life: 8, color: '#ffd166', icon: 'monster' });
-      if (g.onScreen(x, y)) sfx('epic', 0.7);
-    } else g.float(x, y - 12, type.name + '!', type.col[0], 7);
-    if (g.onScreen(x, y)) sfx('heartbeat', boss ? 0.9 : 1.4);
-    this.logSeen();
+      g.chips(x, y + 4, type.col[1], 8);
+      if (!g.headless) this.fx.crack(x, y + 6, BOSS_OMEN + 0.6, '255,170,90');
+      g.float(x, y - 14, 'Der Boden bebt ...', '#ffc890', 8);
+      g.rewards.toast({ text: 'Der Boden bebt ...', sub: 'Etwas Großes regt sich im Untergrund!', life: 4, color: '#ffc890', icon: 'monster' });
+      if (g.onScreen(x, y)) sfx('heartbeat', 0.8);
+      this.logSeen(type);
+      return;
+    }
+    g.chips(x, y, type.col[0], 10);
+    g.ring(x, y, type.col[0], 16);
+    g.float(x, y - 12, type.name + '!', type.col[0], 7);
+    if (g.onScreen(x, y)) sfx('heartbeat', 1.4);
+    this.logSeen(type);
+  }
+
+  /** Runde 40: Ende des Bebens: der Boss bricht heraus. */
+  private bossArrive(m: Monster) {
+    const g = this.g, x = m.x, y = m.y, type = m.type;
+    const name = BOSS_NAME[type.id] || type.name;
+    g.chips(x, y, type.col[0], 30);
+    g.ring(x, y, type.col[0], 40);
+    g.ring(x, y, '#ffd166', 60);
+    g.boom(x, y, 14, 0.5);
+    if (g.onScreen(x, y)) g.shake = Math.max(g.shake, 4);
+    g.float(x, y - 30, 'BOSS: ' + name + '!', '#ffd166', 10);
+    const had = (g.s.monster.badges?.[type.id] || 0) > 0;
+    g.rewards.toast({ text: `Ein Boss ist aufgewacht: ${name}!`, sub: 'Er erschreckt nur, er tut keinem was. Er stampft (roter Kreis = weg da!), wird bei halbem Leben wütend und taumelt am Ende: dann werfen alle Krümel mit.' + (had ? '' : ' Sieg = neues Boss-Abzeichen!'), life: 9, color: '#ffd166', icon: 'monster' });
+    if (g.onScreen(x, y)) sfx('epic', 0.7);
   }
 
   /** Erstes Monster: Pack mit garantiertem Jäger und Tipp. Zählt gesehene Monster. */
-  private logSeen() {
+  private logSeen(type?: MonsterType) {
     const g = this.g;
     const log = g.s.monster;
+    // Runde 40: beim ersten Treffen einer Art kurz sagen, was sie Besonderes kann
+    if (type && log.seen) {
+      const met = log.met || (log.met = {});
+      if (!met[type.id]) {
+        met[type.id] = 1;
+        g.rewards.toast({ text: `Neues Monster: ${type.name}`, sub: `Es ${QUIRK_TEXT[quirkOf(type.id)]}.`, life: 6, color: type.col[0], icon: 'monster', quiet: g.calmStart() });
+      }
+    } else if (type) (log.met || (log.met = {}))[type.id] = 1;
     if (!log.seen) {
       // Runde 5: beim ersten Monster gibt es ein Pack mit garantiertem Jäger-Krümel und einen klaren Tipp
       const promise = !(g.s.cards.jaeger > 0);
@@ -180,7 +220,7 @@ export class Monsters {
   private wardenArrive(m: Monster) {
     const g = this.g, w = m.warden!;
     g.ring(m.x, m.y, w.color, 70);
-    g.ring(m.x, m.y, '#ffffff', 40);
+    g.ring(m.x, m.y, '#ffe9c0', 40);
     g.chips(m.x, m.y, m.type.col[0], 36);
     g.sparkle(m.x, m.y - 10, 24);
     g.boom(m.x, m.y, 20, 0.6);
@@ -252,10 +292,17 @@ export class Monsters {
           if (rnd() < dt * 14) g.chips(m.x + (rnd() - 0.5) * 28, m.y + 4, m.type.col[1], 1);
           if (m.rise > 1.2 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 1.5 + (WARDEN_INTRO - m.rise) * 1.2);
           if (m.rise > 1.2 && m.rise - dt <= 1.2) this.wardenArrive(m);
+        } else if (m.boss) {
+          // Runde 40: Boss-Vorzeichen: Beben, Steinchen springen, dann bricht er heraus
+          if (!g.headless && rnd() < dt * 10) g.chips(m.x + (rnd() - 0.5) * 24, m.y + 5, m.type.col[1], 1);
+          if (m.rise > 0.6 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 0.8 + (BOSS_OMEN - m.rise) * 0.6);
+          if (m.rise > 0.6 && m.rise - dt <= 0.6) this.bossArrive(m);
         }
         m.rise -= dt;
         continue;
       }
+      if (m.kb) m.kb *= Math.max(0, 1 - dt * 10);
+      if ((m.tunnel ?? -1) >= 0) { this.tunnelStep(m, dt); continue; }
       if (m.dying >= 0) { m.dying += dt; continue; }
       if (m.burrow >= 0) { m.burrow += dt; if (rnd() < dt * 10) g.chips(m.x, m.y + 4, m.type.col[1], 1); continue; }
       if (!walkable(f, m.cell)) { m.burrow = 0; continue; }
@@ -267,8 +314,11 @@ export class Monsters {
         continue;
       }
       if (m.stun > 0) { m.stun -= dt; continue; }
+      if (m.boss && !m.warden && this.bossPattern(m, dt)) continue;
+      if (this.quirk(m, dt)) continue;
       this.move(m, dt);
       this.scare(m);
+      if (!g.headless) this.trailStep(m, dt);
       if (m.warden) {
         m.roarT = (m.roarT ?? 0) - dt;
         if (m.roarT <= 0) { m.roarT = WARDEN_ROAR[0] + rnd() * (WARDEN_ROAR[1] - WARDEN_ROAR[0]); this.roar(m); }
@@ -278,8 +328,136 @@ export class Monsters {
     // Geistchen schweben zum Friedhof
     for (const s of this.souls) s.t += dt;
     this.souls = this.souls.filter(s => s.t < s.dur && s.k.mode === 'dead');
+    if (!g.headless) this.fx.update(dt);
     for (const d of this.drops) { d.life -= dt; d.vy += 220 * dt; d.x += d.vx * dt; d.y += d.vy * dt; }
     this.drops = this.drops.filter(d => d.life > 0);
+  }
+
+  // ---------------- Runde 40: Eigenarten ----------------
+  /** Eigenart je Art. true = dieser Schritt ist damit erledigt (z. B. unter der Erde). */
+  private quirk(m: Monster, dt: number): boolean {
+    const q = quirkOf(m.type.id);
+    if (m.shellT) m.shellT = Math.max(0, m.shellT - dt);
+    if (m.dashT) m.dashT = Math.max(0, m.dashT - dt);
+    m.qT = (m.qT ?? 0) - dt;
+    if (q === 'dash') {
+      if (m.chasing && m.qT <= 0) {
+        m.qT = DASH_EVERY * (0.8 + rnd() * 0.4);
+        m.dashT = DASH_TIME;
+        if (!this.g.headless) { this.g.chips(m.x, m.y + 5, '#6a5a7a', 4); if (this.g.onScreen(m.x, m.y)) wsfx('pip', 0.8); }
+      }
+      if (!this.g.headless && (m.dashT ?? 0) > 0 && rnd() < dt * 20) this.fx.trail(m.x - m.dir * 4, m.y + 6, '#8a7a9a', undefined, 0.5, 2);
+      return false;
+    }
+    if (q === 'tunnel' && !m.boss && !m.chasing && m.qT <= 0) {
+      m.qT = span(rnd(), TUNNEL_EVERY);
+      const to = this.tunnelTarget(m);
+      if (to < 0) return false;
+      m.tunnel = 0; m.tunTo = to;
+      if (!this.g.headless) { this.g.chips(m.x, m.y + 4, m.type.col[1], 8); this.fx.crack(m.x, m.y + 6, 0.8, '200,150,110'); }
+      return true;
+    }
+    return false;
+  }
+
+  /** Freie Zelle ein paar Schritte weiter (für den Tunnel), -1 = keine. */
+  private tunnelTarget(m: Monster): number {
+    const f = this.g.field, cx = f.x(m.cell), cy = f.y(m.cell);
+    for (let n = 0; n < 12; n++) {
+      const d = Math.round(span(rnd(), TUNNEL_DIST)), dx = Math.round((rnd() * 2 - 1) * d), dy = (d - Math.abs(dx)) * (rnd() < 0.5 ? -1 : 1);
+      const j = f.at(cx + dx, cy + dy);
+      if (j >= 0 && j !== m.cell && walkable(f, j) && !(this.g.fog?.hidden(j))) return j;
+    }
+    return -1;
+  }
+
+  /** Unter der Erde: erst einsinken, auf halber Zeit umziehen, dann auftauchen. */
+  private tunnelStep(m: Monster, dt: number) {
+    const before = m.tunnel!;
+    m.tunnel = before + dt;
+    if (before < TUNNEL_TIME / 2 && m.tunnel >= TUNNEL_TIME / 2 && m.tunTo !== undefined && walkable(this.g.field, m.tunTo)) {
+      const [x, y] = this.g.field.center(m.tunTo);
+      m.x = x; m.y = y; m.cell = m.next = m.tunTo;
+      if (!this.g.headless) { this.g.chips(x, y + 4, m.type.col[1], 8); this.fx.crack(x, y + 6, 0.7, '200,150,110'); }
+    }
+    if (m.tunnel >= TUNNEL_TIME) { m.tunnel = -1; m.cd = Math.max(m.cd, 0.8); }
+  }
+
+  /** Spur am Boden (hüpfen = Glibber, Spur = Glut). Nur Optik. */
+  private trailStep(m: Monster, dt: number) {
+    const q = quirkOf(m.type.id);
+    if (q !== 'hop' && q !== 'trail') return;
+    m.trailT = (m.trailT ?? 0) - dt;
+    if (m.trailT > 0 || !this.g.inView(m.x, m.y, 30)) return;
+    m.trailT = q === 'hop' ? 0.3 : 0.18;
+    const big = m.boss ? 2 : 1;
+    if (q === 'hop') this.fx.trail(m.x, m.y + 6, m.type.col[0], undefined, 2.2, 3 * big);
+    else this.fx.trail(m.x, m.y + 6, m.type.col[0], m.type.glow || '255,130,60', 2.8, 3 * big);
+  }
+
+  // ---------------- Runde 40: Boss-Muster ----------------
+  /** Stampfer mit Vorwarnung und Steinchen-Hagel, wenn er taumelt. true = steht gerade (Vorwarnung). */
+  private bossPattern(m: Monster, dt: number): boolean {
+    const g = this.g;
+    if (m.phase === 'reel') this.rally(m, dt);
+    if ((m.warnT ?? -1) >= 0) {
+      m.warnT! -= dt;
+      if (!g.headless && rnd() < dt * 8) g.chips(m.x + (rnd() - 0.5) * 10, m.y + 5, m.type.col[1], 1);
+      if (m.warnT! < 0) this.stomp(m);
+      return true;
+    }
+    m.stompT = (m.stompT ?? 0) - dt * (m.phase === 'rage' ? 1 / RAGE_STOMP : 1);
+    if (m.stompT <= 0 && m.phase !== 'reel') {
+      m.stompT = span(rnd(), STOMP_EVERY);
+      m.warnT = STOMP_WARN;
+      m.atk = STOMP_WARN; // holt aus
+      if (!g.headless) {
+        this.fx.warn(m.x, m.y + 6, STOMP_R * BLOCK, STOMP_WARN, m.phase === 'rage' ? '#ff6a5a' : '#ff9a6a');
+        if (g.onScreen(m.x, m.y) && rnd() < 0.5) g.float(m.x, m.y - 34, ['Hmmmpf ...', 'Holt aus ...', 'Grrr ...'][Math.floor(rnd() * 3)], '#ffb090', 7);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** Stampfer: Krümel im Kreis rennen weg (keiner kommt ins Grab), Jäger hüpfen kurz zurück. */
+  private stomp(m: Monster) {
+    const g = this.g, r = STOMP_R * BLOCK;
+    m.warnT = -1;
+    m.atk = ATTACK_ANIM;
+    if (!g.headless) {
+      g.chips(m.x, m.y + 4, m.type.col[1], 16);
+      g.ring(m.x, m.y + 4, m.type.col[0], r);
+      g.boom(m.x, m.y + 4, 10, 0.4);
+      if (g.onScreen(m.x, m.y)) { g.shake = Math.max(g.shake, 3); sfx('heartbeat', 0.5); }
+      g.float(m.x, m.y - 34, m.phase === 'rage' ? 'RUMMS!!' : 'RUMMS!', '#ffb090', 9);
+    }
+    for (const k of g.krumel) {
+      if (k.mode !== 'work' || k.kind === 'geist' || Math.abs(k.x - m.x) > r || Math.abs(k.y - m.y) > r) continue;
+      if (k.kind === 'jaeger') { k.x += (k.x >= m.x ? 1 : -1) * 5; if (!g.headless) g.float(k.x, k.y - 12, 'Hopp!', '#ffd0a0', 6); continue; }
+      this.flee(k, m);
+    }
+  }
+
+  /** Taumelnder Boss: Krümel in der Nähe werfen Steinchen (sie graben dabei weiter). */
+  private rally(m: Monster, dt: number) {
+    const g = this.g;
+    m.rallyT = (m.rallyT ?? 0) - dt;
+    if (m.rallyT > 0) return;
+    m.rallyT = RALLY_EVERY * (0.85 + rnd() * 0.3);
+    const r = RALLY_R * BLOCK;
+    let n = 0;
+    for (const k of g.krumel) {
+      if (n >= RALLY_MAX || m.dying >= 0) break;
+      if (k.mode !== 'work' || k.kind === 'jaeger' || k.kind === 'geist' || Math.abs(k.x - m.x) > r || Math.abs(k.y - m.y) > r) continue;
+      n++;
+      this.damage(m, g.power(k) * RALLY_DMG, k);
+      if (!g.headless) {
+        this.fx.pebble(k.x, k.y - 8, m.x + (rnd() - 0.5) * 10, m.y - 6);
+        k.toss = Math.max(k.toss ?? 0, 0.3);
+        if (rnd() < 0.15) g.float(k.x, k.y - 14, ['Wirf!', 'Hier!', 'Für das Dorf!', 'Treffer!'][Math.floor(rnd() * 4)], '#ffe0a0', 6);
+      }
+    }
   }
 
   /** Läuft von Zelle zu Zelle durch offene Gänge; sieht es einen Krümel, schleicht es hinterher. */
@@ -287,7 +465,7 @@ export class Monsters {
     const f = this.g.field;
     const [tx, ty] = f.center(m.next);
     const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
-    const v = m.type.speed * BLOCK * (m.chasing ? 1.25 : 1) * (m.boss ? 0.7 : 1) * dt;
+    const v = m.type.speed * BLOCK * (m.chasing ? 1.25 : 1) * (m.boss ? 0.7 * phaseSpeed(m.phase || 'calm') : 1) * ((m.dashT ?? 0) > 0 ? DASH_MULT : 1) * dt;
     if (d > v) {
       m.x += (dx / d) * v; m.y += (dy / d) * v;
       if (Math.abs(dx) > 0.5) m.dir = dx > 0 ? 1 : -1;
@@ -450,7 +628,7 @@ export class Monsters {
   /** Jäger: läuft zum nächsten erreichbaren Monster und haut mit dem Holzschwert drauf. */
   private hunt(k: Krumel, sp: number, dt: number): boolean {
     const g = this.g, f = g.field;
-    const prey: Target[] = this.awake().filter(m => m.rise <= 0).map(m => ({ x: m.x, y: m.y, cell: m.cell, m }));
+    const prey: Target[] = this.awake().filter(m => m.rise <= 0 && (m.tunnel ?? -1) < 0).map(m => ({ x: m.x, y: m.y, cell: m.cell, m }));
     for (const n of this.nests) if (n.active && n.dying < 0) prey.push({ x: n.x, y: n.y, cell: n.cell, n });
     k.hunt = (k.hunt ?? 0) - dt;
     if (!prey.length || f.appear < 1) {
@@ -469,6 +647,7 @@ export class Monsters {
         k.hunt = 0.7 * (0.85 + rnd() * 0.3);
         k.bite = 0.4; // Schwert-Animation
         const dmg = g.power(k) * g.st.monster.swordMult;
+        if (!g.headless) { this.fx.slash(k.x, k.y, near.x < k.x ? -1 : 1); this.fx.hit(near.x, near.y - 4, near.m ? near.m.type.col[2] : '#ffb09a', 4); }
         if (near.m) { this.damage(near.m, dmg, k); near.m.stun = Math.max(near.m.stun, 0.25); } else if (near.n) this.damageNest(near.n, dmg, k);
         if (rnd() < 0.35) g.float(near.x, near.y - 12, ['Zack!', 'Hah!', 'Pock!'][Math.floor(rnd() * 3)], '#ffe0a0', 6);
       }
@@ -500,11 +679,42 @@ export class Monsters {
 
   private damage(m: Monster, dmg: number, by: Krumel | null) {
     const g = this.g;
-    if (m.dying >= 0) return;
+    if (m.dying >= 0 || (m.tunnel ?? -1) >= 0) return;
+    // Runde 40: Panzer: ab und zu prallt ein Krümel-Treffer ab (Klicks und Fallen nie)
+    if (by && quirkOf(m.type.id) === 'shell' && !(m.shellT! > 0)) {
+      m.shellT = SHELL_EVERY;
+      if (!g.headless) {
+        g.float(m.x, m.y - 16, 'Klonk!', '#c8e8ff', 7);
+        this.fx.hit(m.x + (by.x < m.x ? -5 : 5), m.y - 4, '#e0f4ff', 6);
+        if (g.onScreen(m.x, m.y)) wsfx('pip', 0.6);
+      }
+      return;
+    }
     m.hp -= dmg;
     m.hurt = 1;
     g.chips(m.x, m.y, m.type.col[0], 3);
-    if (m.hp <= 0) this.defeat(m, by);
+    if (by && !g.headless) m.kb = (m.x >= by.x ? 1 : -1) * (m.boss ? 1.5 : 3);
+    if (m.hp <= 0) { this.defeat(m, by); return; }
+    if (m.boss && !m.warden) {
+      const ph = bossPhase(m.hp / m.maxHp);
+      if (ph !== (m.phase || 'calm')) {
+        m.phase = ph;
+        const name = BOSS_NAME[m.type.id] || m.type.name;
+        if (ph === 'rage') {
+          m.stompT = Math.min(m.stompT ?? 0, 2);
+          g.float(m.x, m.y - 36, 'wird wütend!', '#ff7a6a', 9);
+          if (!g.headless) this.fx.hit(m.x, m.y - 8, '#ff7a6a', 12);
+          if (g.onScreen(m.x, m.y)) { g.shake = Math.max(g.shake, 3); sfx('heartbeat', 0.6); }
+          g.rewards.toast({ text: `${name} wird wütend!`, sub: 'Halbes Leben geschafft. Jetzt stampft er öfter.', life: 4, color: '#ff7a6a', icon: 'monster' });
+        } else if (ph === 'reel') {
+          m.warnT = -1; m.atk = 0;
+          g.float(m.x, m.y - 36, 'taumelt!', '#ffe08a', 9);
+          g.sparkle(m.x, m.y - 16, 12);
+          g.rewards.toast({ text: `${name} taumelt!`, sub: 'Fast geschafft: alle Krümel in der Nähe werfen jetzt Steinchen mit!', life: 4, color: '#ffe08a', icon: 'monster' });
+          for (const k of g.krumel) if (k.mode === 'work' && k.kind !== 'geist' && Math.abs(k.x - m.x) < RALLY_R * BLOCK && Math.abs(k.y - m.y) < RALLY_R * BLOCK) k.party = Math.max(k.party ?? 0, 0.6);
+        }
+      }
+    }
   }
 
   /** Monster besiegt: Glibber, Kopfgeld, Konfetti, Jubel. */
@@ -538,8 +748,8 @@ export class Monsters {
       if (m.rise > 0 || Math.abs(m.x - x) > 11 || Math.abs(m.y - y) > 11) continue;
       this.damage(m, m.maxHp * (m.boss ? 0.04 : 0.3), null);
       m.stun = Math.max(m.stun, 0.6);
-      this.g.ring(m.x, m.y, '#ffffff', 14);
-      this.g.float(m.x, m.y - 12, 'Stups!', '#ffffff', 7);
+      this.g.ring(m.x, m.y, '#ffe9c0', 14);
+      this.g.float(m.x, m.y - 12, 'Stups!', '#ffe9c0', 7);
       this.g.shake = Math.max(this.g.shake, 2);
       return true;
     }
@@ -576,6 +786,23 @@ export class Monsters {
     s.gamble.keys = (s.gamble.keys || 0) + 1; loot.push('1 Tresor-Schlüssel');
     if (g.zoo.feedable()) { g.zoo.addFood(3, m.x, m.y); loot.push('3 Tierfutter'); }
     if (depth >= ZOO_DEPTH) { g.zoo.spawnCage(m.x, m.y - 4, depth, true, w?.animal); loot.push('ein goldener Käfig'); }
+    // Runde 40: Boss-Abzeichen je Art (erstes Mal = dauerhaft mehr Jäger-Schaden und Beute)
+    const bd = s.monster.badges || (s.monster.badges = {});
+    const newBadge = !bd[m.type.id];
+    bd[m.type.id] = (bd[m.type.id] || 0) + 1;
+    const nb = badgeCount(bd);
+    if (newBadge) loot.push(`Boss-Abzeichen ${nb}/${BADGE_MAX} (Jäger +${Math.round((badgeHunt(nb) - 1) * 100)} %)`);
+    if (!g.headless) {
+      // Sieges-Jubel: Krümel in der Nähe rufen, Funken in Boss-Farbe
+      let said = 0;
+      for (const k of g.krumel) {
+        if (said >= 4 || k.mode !== 'work' || Math.abs(k.x - m.x) > BLOCK * 7 || Math.abs(k.y - m.y) > BLOCK * 7) continue;
+        g.float(k.x, k.y - 14 - said * 2, ['Geschafft!', 'Juhu!', 'Sieg!', 'Hurra!'][said], '#ffe9a0', 7);
+        said++;
+      }
+      this.fx.hit(m.x, m.y - 8, m.type.col[0], 14);
+      this.fx.hit(m.x, m.y - 8, '#ffd166', 10);
+    }
     let firstWarden = false;
     if (w) {
       const wl = s.monster.wardens || (s.monster.wardens = {});
@@ -588,7 +815,7 @@ export class Monsters {
     g.confetti(m.x, m.y, 70);
     g.sparkle(m.x, m.y, 30);
     g.ring(m.x, m.y, '#ffd166', 50);
-    g.ring(m.x, m.y, '#ffffff', 80);
+    g.ring(m.x, m.y, '#ffe9a0', 80);
     g.boom(m.x, m.y, 30, 1);
     g.shake = Math.max(g.shake, 7);
     if (by) by.party = 2.5;
@@ -980,7 +1207,10 @@ export class Monsters {
     // Runde 18: Nester und Monster im Nebel bleiben verborgen, bis ein Gang sie freilegt
     for (const n of this.nests) if (g.inView(n.x, n.y, 20) && !g.fogAt(n.x, n.y)) this.drawNest(ctx, n);
     for (const tr of this.traps) if (g.inView(tr.x, tr.y, 12)) this.drawTrap(ctx, tr);
+    const vis = (x: number, y: number, mm: number) => g.inView(x, y, mm) && !g.fogAt(x, y);
+    this.fx.renderBack(ctx, vis);
     for (const m of this.list) if (g.inView(m.x, m.y, m.boss ? 40 : 20) && !g.fogAt(m.x, m.y)) this.drawMonster(ctx, m);
+    this.fx.renderFront(ctx, vis);
     const item = hasSheet('item_glibber');
     for (const d of this.drops) {
       if (item) { drawSprite(ctx, 'item_glibber', 'glibber', 0, d.x, d.y); continue; }
@@ -1070,7 +1300,10 @@ export class Monsters {
         for (let k = -3; k <= 3; k++) if (k) ctx.fillRect(Math.round(m.x + k * 4 * p * 2), Math.round(fy - 1 - (Math.abs(k) % 2)), 3, 1);
         if (m.rise > 1.2) return;
       }
-      glow(ctx, m.x, fy - 12, (w ? 40 : 30) + Math.sin(m.t * 3) * 3, wc, w ? 0.4 : 0.3, 'soft');
+      if (!w && m.rise > 0.6) { glow(ctx, m.x, fy - 2, 10 + (BOSS_OMEN - m.rise) * 6, '255,170,90', 0.2, 'soft'); return; }
+      // Runde 40: Wut = rötlicher, größerer Schein (sanft, kein Blinken)
+      const rage = !w && m.phase === 'rage';
+      glow(ctx, m.x, fy - 12, (w ? 40 : rage ? 36 : 30) + Math.sin(m.t * 3) * 3, rage ? '255,110,90' : wc, w ? 0.4 : rage ? 0.38 : 0.3, 'soft');
       // Runde 13: eigene Boss-Bilder in voller Auflösung (statt das kleine Monster grob hochzuskalieren)
       const bossSheet = 'boss_' + m.type.id;
       if (hasSheet(bossSheet)) this.drawMonsterBody(ctx, m, bossSheet, sc);
@@ -1090,7 +1323,7 @@ export class Monsters {
         ctx.fillStyle = '#ffd166';
         ctx.fillRect(x - 5, top - 2, 10, 3);
         ctx.fillRect(x - 5, top - 5, 2, 3); ctx.fillRect(x - 1, top - 6, 2, 4); ctx.fillRect(x + 3, top - 5, 2, 3);
-        ctx.fillStyle = Math.sin(m.t * 4) > 0 ? '#ff5a9a' : '#ffffff';
+        ctx.fillStyle = '#ff5a9a';
         ctx.fillRect(x - 1, top - 1, 2, 1);
         ctx.globalAlpha = 1;
       }
@@ -1109,6 +1342,20 @@ export class Monsters {
           ctx.fillText(w.title, x, top - 20);
         }
         ctx.textAlign = 'left';
+        if (!w) {
+          // Runde 40: Marken bei halbem Leben (wütend) und 20 % (taumelt) im Lebensbalken
+          ctx.fillStyle = '#1a1226';
+          ctx.fillRect(x - 14 + Math.round(28 * RAGE_AT), top - 11, 1, 4);
+          ctx.fillRect(x - 14 + Math.round(28 * REEL_AT), top - 11, 1, 4);
+          if (m.phase === 'reel') {
+            // taumelt: drei Sternchen kreisen über dem Kopf
+            for (let i = 0; i < 3; i++) {
+              const a = m.t * 3 + i * 2.09, sx = Math.round(x + Math.cos(a) * 9), sy = Math.round(top + 4 + Math.sin(a) * 3);
+              ctx.fillStyle = '#1a1226'; ctx.fillRect(sx - 1, sy - 1, 3, 3);
+              ctx.fillStyle = '#ffe08a'; ctx.fillRect(sx, sy - 1, 1, 3); ctx.fillRect(sx - 1, sy, 3, 1);
+            }
+          }
+        }
       }
       return;
     }
@@ -1118,9 +1365,14 @@ export class Monsters {
   /** big: eigenes Boss-Sheet, das schon groß gemalt ist (Faktor nur für Schatten, Licht und Einsinken). */
   private drawMonsterBody(ctx: CanvasRenderingContext2D, m: Monster, big?: string, sc = 1) {
     const t = m.t, id = m.type.id, [c0, c1, c2] = m.type.col;
-    const alpha = m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1;
-    const sink = (m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? Math.min(1.6, m.rise) * 10 : 0) * sc;
-    const x = Math.round(m.x), y = Math.round(m.y + 6 + sink); // y = Füße
+    // Runde 40: Tunnel (einsinken/auftauchen), Hüpfen, Rückstoß, Ducken vor dem Stampfer
+    const tun = (m.tunnel ?? -1) >= 0 ? 1 - Math.abs(m.tunnel! / TUNNEL_TIME * 2 - 1) : 0;
+    const alpha = (m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1) * (1 - tun);
+    if (alpha <= 0.02) return;
+    const hop = quirkOf(id) === 'hop' && m.stun <= 0 && m.dying < 0 && m.rise <= 0 ? Math.round(Math.abs(Math.sin(t * 7)) * 3 * sc) : 0;
+    const crouch = (m.warnT ?? -1) >= 0 ? Math.round(sc) : 0;
+    const sink = (m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? Math.min(1.6, m.rise) * 10 : tun * 12) * sc;
+    const x = Math.round(m.x + (m.kb || 0)), y = Math.round(m.y + 6 + sink + crouch - hop); // y = Füße
     const moving = m.stun <= 0 && m.dying < 0;
     const sheet = big || 'monster_' + id;
     if (m.type.glow || id === 'krabbe') glow(ctx, x, y - 5 * sc, 14 * sc, m.type.glow || '120,220,255', 0.35, 'soft');
@@ -1128,9 +1380,9 @@ export class Monsters {
     if (sink < 2 * sc) {
       const fly = !!m.type.fly, w = Math.round((fly ? 3 : 5) * sc);
       ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.2 : 0.34) * alpha).toFixed(2)})`;
-      ctx.fillRect(x - w + 1, y - 1, w * 2 - 2, 1);
+      ctx.fillRect(x - w + 1, y + hop - 1, w * 2 - 2, 1);
       ctx.fillStyle = `rgba(4,1,10,${((fly ? 0.12 : 0.22) * alpha).toFixed(2)})`;
-      ctx.fillRect(x - w, y, w * 2, 1);
+      ctx.fillRect(x - w, y + hop, w * 2, 1);
     }
     if (hasSheet(sheet)) {
       // Runde 13: Angriff (Ausholen + Zuschlagen) und Sterben laufen ab ihrem Anfang statt mitten in der Schleife
@@ -1204,7 +1456,7 @@ export class Monsters {
       ctx.fillStyle = '#9af07a';
       ctx.fillRect(x - 6, y - 17, Math.max(1, Math.round(12 * m.hp / m.maxHp)), 1);
     }
-    if (m.chasing && !m.boss && m.dying < 0 && m.burrow < 0 && Math.floor(m.t * 3) % 2 === 0) {
+    if (m.chasing && !m.boss && m.dying < 0 && m.burrow < 0 && (m.tunnel ?? -1) < 0) {
       ctx.fillStyle = '#ff7a7a';
       ctx.fillRect(x - 1, y - 24, 2, 4);
       ctx.fillRect(x - 1, y - 19, 2, 1);
