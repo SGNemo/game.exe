@@ -9,6 +9,7 @@ import { fameDmg } from './data/fame';
 import { curioDmg } from './data/curios';
 import { wonderSpeed } from './data/wonders';
 import { cosmosBonus } from './data/cosmos';
+import { boonStats } from './data/boons';
 import { BASE_ORE_TIERS } from './world/field';
 import type { GameState } from './state';
 import { packCost } from './data/cards';
@@ -245,11 +246,12 @@ export function computeStats(s: GameState): Stats {
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
+  const BO = boonStats(s.run?.boon?.have); // Runde 34: Boni-Wahl für diesen Lauf
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s), cosmos: 1 + cosmosBonus(s).dmg };
+  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s), cosmos: 1 + cosmosBonus(s).dmg, boon: BO.dmg };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
-  const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')));
-  const critChance = Math.min(0.6, 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
+  const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')) * BO.bite);
+  const critChance = Math.min(0.6, BO.crit + 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
   const critMult = 2 + 0.5 * L('critm');
   const critAvg = 1 + critChance * (critMult - 1);
   // Trommler feuern grob die Hälfte des Schwarms an
@@ -329,7 +331,7 @@ export function computeStats(s: GameState): Stats {
     eiferDur: 5 + L('eifer'),
     rageMult: L('wut') ? 1.5 + 0.5 * L('wut') : 1,
     beds,
-    sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult, // Runde 5: am Anfang länger schlafen
+    sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult * BO.rest, // Runde 5: am Anfang länger schlafen
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
     hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
@@ -338,11 +340,11 @@ export function computeStats(s: GameState): Stats {
     dmg,
     dmgParts,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed),
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed) * BO.speed,
     critChance,
     critMult,
     valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
-    goldChance: 0.0015 + 0.01 * (L('goldblk') + C('goldblock')),
+    goldChance: (0.0015 + 0.01 * (L('goldblk') + C('goldblock'))) * BO.gold,
     bombChance: 0.0015 + 0.01 * (L('bombblk') + C('bombenblock')),
     coinChance: 0.002 + 0.008 * L('coinblk'),
     veins: 1.6 * (1 + 0.3 * L('oreveins')),
@@ -358,7 +360,7 @@ export function computeStats(s: GameState): Stats {
     layerSpan: layerSpanFor(s.run?.layers || 0),
     storeCap: Math.round(STORE_BASE * Math.pow(1.5, L('store')) * vs.storeMult),
     dropRate: 12 * Math.pow(1.3, L('droprate')) * (1 + SB.drop + 0.1 * C('h_drache')),
-    treasureChance: !on('schaetze') ? 0 : 0.0005 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')),
+    treasureChance: !on('schaetze') ? 0 : 0.0005 * (1 + 0.25 * L('spuernase')) * vs.treasureMult * (1 + 0.1 * R('auge') + 0.1 * C('h_hexe')) * BO.gold,
     // Nagelbrett startet klein und wächst mit den ersten Ebenen (Endwert wie vorher 8 + Ausbau)
     boardRows: 5 + Math.min(3, s.run?.layers || 0) + L('boardrows'),
     pegBonus: 0.03 * L('peghit'),
@@ -380,7 +382,7 @@ export function computeStats(s: GameState): Stats {
     edgeMult: 1 + L('edge'),
     goldPegs: L('goldpeg') + C('doppel'),
     splitPegs: L('splitpeg') + C('teiler'),
-    extraBall: Math.min(0.9, 0.05 * L('extraball')),
+    extraBall: Math.min(0.9, 0.05 * L('extraball') + BO.extraBall),
     shardBin: 1 + L('shardbin'),
     magnet: C('magnet'),
     goldBall: Math.min(0.5, 0.03 * C('goldkugel')),
@@ -388,18 +390,18 @@ export function computeStats(s: GameState): Stats {
     bounceBall: Math.min(0.5, 0.05 * C('springkugel')),
     packDiscount: Math.pow(0.93, L('packcost')),
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
-    luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck,
+    luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck + BO.luck,
     offlineEff: Math.min(OFFLINE_MAX, OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule')),
-    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH,
+    offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH + BO.offH,
     tailwind: tw,
-    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore),
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore) * BO.ore,
     dps,
     build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),
     plinko: computePlinkoStats(s),
     village: vs,
     monster: ms,
-    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp); return r; })(),
+    rewards: (() => { const r = rewardStats(L); r.xpMult *= zs.xpMult * (1 + cosmosBonus(s).xp) * BO.xp; return r; })(),
     zoo: zs,
     expedition: expeditionStats(L),
   };

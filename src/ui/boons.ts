@@ -1,0 +1,139 @@
+// Runde 34: Fenster „Wähle einen Bonus“ (Boni-Wahl bei neuen Ebenen, Regeln in data/boons.ts).
+// Karten im Pixel-Stil mit eigenen kleinen Bildern (im Code gemalt, dunkler Rand automatisch), keine grellen Effekte.
+import { BOON_BY_ID, BOON_QUEUE, RARITY_NAME, boonLevelTxt, type BoonDef } from '../data/boons';
+import type { Game } from '../world/game';
+import { closeModal, esc, isModalOpen, openModal } from './modal';
+import { sfx } from '../sfx';
+import './boons.css';
+
+const PAL: Record<string, string> = {
+  w: '#fff3c8', y: '#ffd36a', o: '#e0903a', b: '#9a6a44', g: '#8fd16a', c: '#7ad7ff', p: '#c58aff',
+  r: '#ff8a7a', s: '#c8c0d8', d: '#6a5a7a', n: '#4a8a4a',
+};
+const OUT = '#1a1024';
+
+/** 12×12-Bilder je Bonus ('.' = leer). */
+const ICONS: Record<string, string[]> = {
+  hacke: ['....ssss....', '..ssddddss..', '.sd..bb..ds.', 's....bb....s', '.....bb.....', '.....bb.....', '.....bb.....', '.....bb.....', '.....bb.....', '.....bb.....', '....bbbb....', '............'],
+  glanz: ['..........w.', '.........www', '...cccc...w.', '..cwcccc....', '.cwccccpc...', 'cccccccppc..', '.cccccppc...', '..cccppc....', '...ccpc.....', '....cc......', '............', '............'],
+  fuesse: ['............', '....bbb.....', '....bbb.....', '....bbb.....', 'w...bbb.....', '....bbbb....', 'ww..bbbbbb..', '....bbbbbbb.', 'www.ddddddd.', '............', '............', '............'],
+  brotzeit: ['............', '....bbbb....', '...b....b...', '..b.oooo.b..', '..ooyyyyoo..', 'bbbbbbbbbbbb', '.bdbdbdbdbb.', '.bbbbbbbbbb.', '.bdbdbdbdbb.', '..bbbbbbbb..', '............', '............'],
+  erzregen: ['..y.....y...', '.yoy...yoy..', '..y.....y...', '.....y......', '....yoy.....', '.y...y...y..', 'yoy.....yoy.', '.y.......y..', '....y.......', '...yoy......', '....y.......', '............'],
+  kugelregen: ['...pp.......', '..pwpp..cc..', '..pppp.cwcc.', '...pp..cccc.', '........cc..', '.yy.........', 'ywyy...rr...', 'yyyy..rwrr..', '.yy...rrrr..', '.......rr...', '............', '............'],
+  funken: ['.....y......', '.....y......', '....yoy.....', 'y..ywwwy..y.', '.yywwwwwyy..', '..ywwwwwy...', '.yywwwwwyy..', 'y..ywwwy..y.', '....yoy.....', '.....y......', '.....y......', '............'],
+  takt: ['....wwww....', '..ww....ww..', '.w....d...w.', '.w....d...w.', 'w.....d....w', 'w.....dddd.w', 'w..........w', '.w........w.', '.w........w.', '..ww....ww..', '....wwww....', '............'],
+  lehrling: ['............', '.pppp..pppp.', 'pwwwwppwwwwp', 'pwddwppwddwp', 'pwwwwppwwwwp', 'pwddwppwddwp', 'pwwwwppwwwwp', 'pwddwppwddwp', 'pwwwwppwwwwp', '.pppppppppp.', '............', '............'],
+  schatz: ['oooooooooo..', 'owwwwwwwwo..', 'ow.r...r.wo.', 'ow..r.r..wo.', 'ow...r...wo.', 'ow..r.r..wo.', 'ow.r...r.wo.', 'owwwwwwwwwo.', '.oooooooooo.', '............', '............', '............'],
+  pack: ['..pppppppp..', '..pyyyyyyp..', '..pppppppp..', '..pccccccp..', '..pcwwwwcp..', '..pcwyywcp..', '..pcwyywcp..', '..pcwwwwcp..', '..pccccccp..', '..pppppppp..', '..pyyyyyyp..', '..pppppppp..'],
+  traum: ['......www...', '....wwyy....', '...wyy......', '..wyy...ccc.', '..wyy....c..', '..wyy...ccc.', '..wyy.......', '...wyy......', '....wwyy....', '......www...', '............', '............'],
+  riese: ['.oo.oo.oo...', '.oo.oo.oo...', '............', '..ooooooo...', '.ooooooooo..', '.oooobooooo.', '.ooooboooo..', '..oooooooo..', '...oooooo...', '....oooo....', '............', '............'],
+  muenze: ['....yyyy....', '..yyyyyyyy..', '.yyoooooyyy.', '.yoyyyyyyoy.', 'yyoyywwyyoyy', 'yyoywyywyoyy', 'yyoyyywyyoyy', 'yyoyywyyyoyy', '.yoyyyyyyoy.', '.yyoyyyyyoy.', '..yyoooooy..', '....yyyy....'],
+  klee: ['...gg..gg...', '..gggggggg..', '..ggnggngg..', '...gggggg...', '.gggg..gggg.', 'gngggggggngg', 'gggggggggggg', '.gggg..gggg.', '......n.....', '.....n......', '....n.......', '............'],
+  zwilling: ['............', '..pp....pp..', '.pwpp..pwpp.', '.pppp..pppp.', '..pp....pp..', '............', '....y..y....', '.....yy.....', '....y..y....', '............', '............', '............'],
+};
+
+/** Bild eines Bonus als kleine Leinwand (14×14 mit Rand), per CSS ganzzahlig hochskaliert. */
+export function boonIcon(id: string): HTMLCanvasElement {
+  const rows = ICONS[id] ?? ICONS.funken;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 14;
+  const ctx = cv.getContext('2d')!;
+  const at = (x: number, y: number) => y >= 0 && y < 12 && x >= 0 && x < 12 && rows[y][x] !== '.';
+  for (let y = -1; y <= 12; y++) for (let x = -1; x <= 12; x++) {
+    if (at(x, y)) { ctx.fillStyle = PAL[rows[y][x]] ?? PAL.w; ctx.fillRect(x + 1, y + 1, 1, 1); }
+    else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) { ctx.fillStyle = OUT; ctx.fillRect(x + 1, y + 1, 1, 1); }
+  }
+  return cv;
+}
+
+function cardHtml(d: BoonDef, have: number, i: number): string {
+  const lv = d.max > 0 ? boonLevelTxt(d, have + 1) : '';
+  const kind = d.max === 0 ? 'sofort' : have > 0 ? 'stärker' : 'neu';
+  return `<button class="bcard r-${d.rarity}" data-id="${d.id}" style="--i:${i}">
+    <span class="brar">${RARITY_NAME[d.rarity]}</span>
+    <span class="bpic" data-icon="${d.id}"></span>
+    <b>${esc(d.name)}</b>
+    <span class="btxt">${esc(d.text).replace(/ %/g, '&nbsp;%')}</span>
+    <small class="bkind">${kind === 'sofort' ? 'Sofort' : kind === 'stärker' ? `Stufe ${lv}` : lv ? `Stufe ${lv}` : 'Für diesen Lauf'}</small>
+  </button>`;
+}
+
+function haveHtml(game: Game): string {
+  const have = game.boonState().have;
+  const list = Object.entries(have).filter(([, n]) => n > 0);
+  if (!list.length) return '<p class="bnone">Noch keine Boni in diesem Lauf.</p>';
+  return `<div class="bhave">${list.map(([id, n]) => {
+    const d = BOON_BY_ID[id];
+    return `<span class="bchip r-${d.rarity}" title="${esc(d.text)}"><span class="bpic sm" data-icon="${id}"></span>${esc(d.name)}${d.max > 1 ? ` <em>${boonLevelTxt(d, n)}</em>` : ''}</span>`;
+  }).join('')}</div>`;
+}
+
+function fillIcons(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('[data-icon]').forEach(el => { if (!el.firstChild) el.appendChild(boonIcon(el.dataset.icon!)); });
+}
+
+export function openBoons(game: Game) {
+  const b = game.boonState();
+  const offer = b.offers[0];
+  if (!offer) {
+    const p = openModal(`<h2>Boni in diesem Lauf</h2><p class="bsub">Nach manchen Ebenen darfst du einen Bonus wählen. Er gilt bis zum nächsten Kernbruch.</p>${haveHtml(game)}`);
+    p.classList.add('boonpanel');
+    fillIcons(p);
+    return;
+  }
+  const more = b.offers.length - 1;
+  const p = openModal(`
+    <h2>Wähle einen Bonus</h2>
+    <p class="bsub">Gilt bis zum nächsten Kernbruch.${more > 0 ? ` <b>Noch ${more} ${more === 1 ? 'Wahl wartet' : 'Wahlen warten'}.</b>` : ''}</p>
+    <div class="bcards">${offer.map((id, i) => cardHtml(BOON_BY_ID[id], b.have[id] || 0, i)).join('')}</div>
+    <div class="bres" aria-live="polite"></div>
+    <h3>Deine Boni</h3>${haveHtml(game)}
+    <p class="bfoot">Lässt du die Wahl liegen, wartet sie. Warten schon ${BOON_QUEUE} Wahlen, nimmt das Spiel beim ältesten selbst den besten Bonus.</p>`);
+  p.classList.add('boonpanel');
+  fillIcons(p);
+  let done = false;
+  p.querySelectorAll<HTMLButtonElement>('.bcard').forEach(btn => btn.addEventListener('click', () => {
+    if (done) return;
+    done = true;
+    const r = game.chooseBoon(btn.dataset.id!);
+    if (!r) { closeModal(); return; }
+    btn.classList.add('picked');
+    p.querySelectorAll('.bcard').forEach(c => { if (c !== btn) c.classList.add('gone'); });
+    sfx('milestone');
+    const res = p.querySelector<HTMLElement>('.bres')!;
+    res.innerHTML = r.coin ? `<b>${r.coin === 'kopf' ? 'Kopf!' : 'Zahl!'}</b> ${esc(r.got.slice(1).join(' + '))}` : `<b>${esc(r.got[0])}</b> gewählt`;
+    res.classList.add('show');
+    window.setTimeout(() => { if (game.boonState().offers.length) openBoons(game); else if (p.classList.contains('boonpanel')) closeModal(); }, r.coin ? 1700 : 900);
+  }));
+}
+
+let waitT = 0;
+/** HUD-Knopf und sanftes Selbst-Öffnen (nur wenn du gerade da bist und nichts anderes offen ist). */
+export function updateBoonHud(game: Game, dt: number) {
+  const btn = document.getElementById('btn-boon');
+  if (!btn) return;
+  const b = game.s.run.boon;
+  const n = b?.offers.length ?? 0;
+  const show = n > 0 || Object.keys(b?.have ?? {}).length > 0;
+  if (btn.hidden === show) btn.hidden = !show;
+  btn.classList.toggle('waiting', n > 0);
+  const em = document.getElementById('booncount')!;
+  if (em.textContent !== String(n)) em.textContent = String(n);
+  em.hidden = n <= 0;
+  if (game.boonFresh) {
+    waitT += dt;
+    if (waitT > 2.2) {
+      waitT = 0;
+      game.boonFresh = false;
+      // nur wenn jemand zuschaut (kürzlich eine Eingabe) und kein Fenster/Pack offen ist; sonst wartet der Knopf
+      if (n > 0 && game.afkT < 45 && !isModalOpen() && !game.cinema.active) openBoons(game);
+    }
+  }
+}
+
+/** Kleines Bild auf dem HUD-Knopf. */
+export function initBoonHud(game: Game) {
+  const ico = document.getElementById('ico-boon');
+  if (ico && !ico.firstChild) ico.appendChild(boonIcon('funken'));
+  document.getElementById('btn-boon')?.addEventListener('click', () => openBoons(game));
+}

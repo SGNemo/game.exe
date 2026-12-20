@@ -1,0 +1,134 @@
+// Runde 34 (Wunsch der Person: Spiel zu passiv): Boni-Wahl bei neuen Ebenen.
+// Nach manchen geschafften Ebenen darf man aus 3 Boni einen wählen (nur für diesen Lauf, ein Kernbruch setzt zurück).
+// Wer weg ist, verliert nichts: Angebote warten (höchstens BOON_QUEUE), danach wählt das Spiel beim ältesten selbst.
+// Rein und testbar; Welt-Teil in world/game.ts (offerBoon/takeBoon), Fenster in ui/boons.ts, Wirkung in stats.ts.
+
+export type BoonRarity = 'normal' | 'selten' | 'besonders';
+
+/** Dauer-Wirkung für den Lauf (je Stufe; Faktoren werden je Stufe multipliziert, Plus-Werte addiert). */
+export interface BoonFx {
+  dmg?: number; ore?: number; speed?: number; bite?: number; rest?: number; xp?: number; gold?: number;
+  crit?: number; luck?: number; offH?: number; extraBall?: number;
+}
+export interface BoonDef {
+  id: string; name: string; text: string; rarity: BoonRarity;
+  /** Höchste Stufe; 0 = sofort-Bonus, beliebig oft */
+  max: number;
+  fx?: BoonFx;
+  /** Sofort: Erz wie so viele Sekunden Einkommen, Packs, Kugeln (je × Kugel-Schnitt) */
+  now?: { oreSec?: number; packs?: number; balls?: number; coin?: boolean };
+  /** nur anbieten, wenn Packs freigeschaltet sind */
+  needPacks?: boolean;
+  /** Rang für die automatische Wahl (Bot, voller Speicher): höher = lieber */
+  rank: number;
+}
+
+export const BOONS: BoonDef[] = [
+  { id: 'hacke', name: 'Scharfe Hacken', text: 'Krümel graben 10 % stärker.', rarity: 'normal', max: 3, fx: { dmg: 1.1 }, rank: 9 },
+  { id: 'glanz', name: 'Glänzendes Erz', text: 'Alles Erz ist 10 % mehr wert.', rarity: 'normal', max: 3, fx: { ore: 1.1 }, rank: 5 },
+  { id: 'fuesse', name: 'Flinke Füße', text: 'Krümel laufen 10 % schneller.', rarity: 'normal', max: 3, fx: { speed: 1.1 }, rank: 6 },
+  { id: 'brotzeit', name: 'Brotzeit-Korb', text: 'Pausen und Schlaf sind 15 % kürzer.', rarity: 'normal', max: 2, fx: { rest: 0.85 }, rank: 5 },
+  { id: 'erzregen', name: 'Erz-Regen', text: 'Sofort Erz wie 4 Minuten Einkommen.', rarity: 'normal', max: 0, now: { oreSec: 240 }, rank: 2 },
+  { id: 'kugelregen', name: 'Kugel-Regen', text: 'Sofort 40 Kugeln in den Trichter.', rarity: 'normal', max: 0, now: { balls: 40 }, rank: 2 },
+  { id: 'funken', name: 'Funkenflug', text: '+5 % Chance auf Volltreffer.', rarity: 'selten', max: 2, fx: { crit: 0.05 }, rank: 7 },
+  { id: 'takt', name: 'Schneller Takt', text: 'Krümel hauen 7 % schneller zu.', rarity: 'selten', max: 2, fx: { bite: 0.93 }, rank: 8 },
+  { id: 'lehrling', name: 'Fleißige Lehrlinge', text: '25 % mehr Erfahrung für dein Level.', rarity: 'selten', max: 2, fx: { xp: 1.25 }, rank: 3 },
+  { id: 'schatz', name: 'Schatzkarte', text: 'Gold- und Schatzblöcke 50 % öfter.', rarity: 'selten', max: 2, fx: { gold: 1.5 }, rank: 2 },
+  { id: 'pack', name: 'Booster-Fund', text: 'Sofort ein Booster-Pack.', rarity: 'selten', max: 0, now: { packs: 1 }, needPacks: true, rank: 3 },
+  { id: 'traum', name: 'Lange Träume', text: 'Während du weg bist, zählen 2 Stunden mehr.', rarity: 'selten', max: 2, fx: { offH: 2 }, rank: 1 },
+  { id: 'riese', name: 'Riesenschritt', text: 'Krümel 25 % stärker, aber 12 % langsamer.', rarity: 'besonders', max: 1, fx: { dmg: 1.25, speed: 0.88 }, rank: 10 },
+  { id: 'muenze', name: 'Münzwurf', text: 'Kopf: zwei zufällige Boni. Zahl: einer.', rarity: 'besonders', max: 0, now: { coin: true }, rank: 4 },
+  { id: 'klee', name: 'Glücksklee', text: 'Seltene Karten kommen öfter aus Packs.', rarity: 'besonders', max: 1, fx: { luck: 0.2 }, needPacks: true, rank: 3 },
+  { id: 'zwilling', name: 'Zwillingskugeln', text: '+10 % Chance, dass eine Kugel doppelt fällt.', rarity: 'besonders', max: 1, fx: { extraBall: 0.1 }, rank: 4 },
+];
+export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOONS.map(b => [b.id, b]));
+export const RARITY_WEIGHT: Record<BoonRarity, number> = { normal: 6, selten: 3, besonders: 1.2 };
+export const RARITY_NAME: Record<BoonRarity, string> = { normal: 'Gewöhnlich', selten: 'Selten', besonders: 'Besonders' };
+
+/** So viele Angebote warten höchstens; ein weiteres lässt das Spiel beim ältesten selbst wählen. */
+export const BOON_QUEUE = 3;
+/** Wahl aus so vielen Boni */
+export const BOON_CHOICES = 3;
+
+export interface BoonState { have: Record<string, number>; offers: string[][]; n: number; auto?: number }
+export const newBoons = (): BoonState => ({ have: {}, offers: [], n: 0 });
+
+/** Ältere oder kaputte Stände reparieren. */
+export function fixBoons(b: unknown): BoonState | undefined {
+  if (!b || typeof b !== 'object') return undefined;
+  const o = b as Partial<BoonState>;
+  const have: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.have || {})) if (BOON_BY_ID[k] && Number(v) > 0) have[k] = Math.min(Math.floor(Number(v)), BOON_BY_ID[k].max || 0);
+  const offers = Array.isArray(o.offers) ? o.offers.filter(a => Array.isArray(a)).map(a => a.filter(id => BOON_BY_ID[id])).filter(a => a.length).slice(0, BOON_QUEUE) : [];
+  return { have, offers, n: Math.max(0, Number(o.n) || 0), auto: Math.max(0, Number(o.auto) || 0) };
+}
+
+/**
+ * Takt: nach der 3., 5., 7. und 9. geschafften Ebene, ab der 10. nach jeder (die späten Ebenen dauern viel länger).
+ * Bis zum ersten Kernbruch (Ebene ~18) sind das etwa 13 Wahlen.
+ */
+export function boonDue(layersDone: number): boolean {
+  if (layersDone < 3) return false;
+  return layersDone >= 10 || layersDone % 2 === 1;
+}
+
+/** Darf dieser Bonus noch kommen? */
+export function boonOpen(b: BoonDef, have: Record<string, number>, packsOn: boolean): boolean {
+  if (b.needPacks && !packsOn) return false;
+  return b.max === 0 || (have[b.id] || 0) < b.max;
+}
+
+/** Zieht bis zu n verschiedene Boni nach Seltenheit. Ein Dauer-Bonus ist immer dabei, solange es einen gibt. */
+export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: () => number, n = BOON_CHOICES): string[] {
+  const pool = BOONS.filter(b => boonOpen(b, have, packsOn));
+  const out: string[] = [];
+  const take = (list: BoonDef[]) => {
+    let sum = 0;
+    for (const b of list) sum += RARITY_WEIGHT[b.rarity];
+    let r = rand() * sum;
+    for (const b of list) { r -= RARITY_WEIGHT[b.rarity]; if (r <= 0) return b; }
+    return list[list.length - 1];
+  };
+  const lasting = pool.filter(b => b.max > 0);
+  if (lasting.length) { const b = take(lasting); out.push(b.id); }
+  while (out.length < n) {
+    const rest = pool.filter(b => !out.includes(b.id));
+    if (!rest.length) break;
+    out.push(take(rest).id);
+  }
+  // Reihenfolge mischen, damit der sichere Dauer-Bonus nicht immer links steht
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
+/** Automatische Wahl (Bot, voller Speicher): höchster Rang. */
+export function bestBoon(ids: string[]): string {
+  let best = ids[0], r = -Infinity;
+  for (const id of ids) { const d = BOON_BY_ID[id]; if (d && d.rank > r) { r = d.rank; best = id; } }
+  return best;
+}
+
+export interface BoonStats { dmg: number; ore: number; speed: number; bite: number; rest: number; xp: number; gold: number; crit: number; luck: number; offH: number; extraBall: number }
+export const NO_BOONS: BoonStats = { dmg: 1, ore: 1, speed: 1, bite: 1, rest: 1, xp: 1, gold: 1, crit: 0, luck: 0, offH: 0, extraBall: 0 };
+const MULTS = ['dmg', 'ore', 'speed', 'bite', 'rest', 'xp', 'gold'] as const;
+const ADDS = ['crit', 'luck', 'offH', 'extraBall'] as const;
+
+/** Alle Lauf-Boni zusammengerechnet. */
+export function boonStats(have: Record<string, number> | undefined): BoonStats {
+  const st = { ...NO_BOONS };
+  if (!have) return st;
+  for (const [id, n] of Object.entries(have)) {
+    const fx = BOON_BY_ID[id]?.fx;
+    if (!fx || !(n > 0)) continue;
+    for (const k of MULTS) if (fx[k] !== undefined) st[k] *= Math.pow(fx[k]!, n);
+    for (const k of ADDS) if (fx[k] !== undefined) st[k] += fx[k]! * n;
+  }
+  return st;
+}
+
+/** Stufe als Text („II/III“) für Karten und Liste. */
+export function boonLevelTxt(b: BoonDef, n: number): string {
+  if (b.max <= 1) return '';
+  const R = ['', 'I', 'II', 'III', 'IV', 'V'];
+  return `${R[n] ?? n}/${R[b.max] ?? b.max}`;
+}

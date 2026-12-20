@@ -1,0 +1,38 @@
+/* Runde 34: Boni-Wahl. Pixel-Karten, ruhige Farben, Seltenheit nur als Rahmen/Streifen, kein Blinken. Fenster skaliert mit --ui. */
+#panel.boonpanel { max-width: 1060px; }
+#panel .bsub { color: var(--dim); margin: 2px 0 12px; font-size: 16px; }
+#panel .bsub b { color: #ffe08a; font-weight: normal; }
+.bcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 6px 0 10px; }
+#panel .bcard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 12px 12px; min-height: 300px;
+  background: linear-gradient(#24163a, #170e26); border: 2px solid var(--rc, #8a7a9a); box-shadow: inset 0 0 0 2px #0e0818, 4px 4px 0 #0b0614;
+  color: var(--ink); font: inherit; text-align: center; cursor: pointer; position: relative;
+  transition: transform .15s ease-out, box-shadow .15s ease-out, opacity .3s; animation: bdeal .35s ease-out backwards; animation-delay: calc(var(--i) * 90ms); }
+#panel .bcard:hover, #panel .bcard:focus-visible { transform: translateY(-6px); box-shadow: inset 0 0 0 2px #0e0818, 4px 10px 0 #0b0614, 0 0 22px var(--rg, rgba(200, 180, 255, .18)); }
+#panel .bcard b { font: 20px Silkscreen, monospace; color: #fff3c8; text-shadow: 2px 2px 0 #000; line-height: 1.15; }
+#panel .bcard .btxt { font-size: 16px; line-height: 1.35; color: var(--ink); flex: 1; }
+#panel .bcard .bkind { font-size: 13px; color: var(--dim); }
+#panel .bcard .brar { align-self: stretch; font: 12px Silkscreen, monospace; color: var(--rc); border-bottom: 1px solid #3a2a55; padding-bottom: 4px; letter-spacing: 1px; }
+.bpic { display: inline-block; width: 84px; height: 84px; background: radial-gradient(circle, rgba(255, 220, 150, .10), transparent 68%); }
+.bpic canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.bpic.sm { width: 28px; height: 28px; background: none; vertical-align: middle; margin-right: 6px; }
+.r-normal { --rc: #a898b8; --rg: rgba(200, 190, 220, .16); }
+.r-selten { --rc: #7ab0ff; --rg: rgba(122, 176, 255, .22); }
+.r-besonders { --rc: #ffcf6a; --rg: rgba(255, 207, 106, .25); }
+#panel .bcard.r-besonders { background: linear-gradient(#2e1d32, #1a1020); }
+#panel .bcard.picked { transform: translateY(-10px) scale(1.04); box-shadow: inset 0 0 0 2px #0e0818, 0 0 30px var(--rg); }
+#panel .bcard.gone { opacity: .25; transform: scale(.96); pointer-events: none; }
+.bres { min-height: 34px; text-align: center; font-size: 18px; color: var(--ink); opacity: 0; transition: opacity .25s; }
+.bres.show { opacity: 1; }
+#panel .bres b { color: #ffe08a; font: 20px Silkscreen, monospace; }
+#panel.boonpanel h3 { margin: 6px 0 6px; font-size: 16px; color: var(--dim); }
+.bhave { display: flex; flex-wrap: wrap; gap: 6px; }
+.bchip { display: inline-flex; align-items: center; padding: 3px 8px 3px 4px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid var(--rc); font-size: 14px; }
+.bchip em { font-style: normal; color: var(--dim); margin-left: 4px; font-size: 12px; }
+#panel .bnone, #panel .bfoot { color: var(--dim); font-size: 14px; }
+#btn-boon .ico canvas { width: 28px; height: 28px; image-rendering: pixelated; display: block; }
+#btn-boon em { background: #ffe08a; }
+#btn-boon.waiting { border-color: #ffcf6a; animation: bbreath 2.6s ease-in-out infinite; }
+@keyframes bdeal { from { transform: translateY(18px) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bbreath { 0%, 100% { box-shadow: 0 0 0 rgba(255, 207, 106, 0); } 50% { box-shadow: 0 0 14px rgba(255, 207, 106, .45); } }
+@media (prefers-reduced-motion: reduce) { #panel .bcard { animation: none; } #btn-boon.waiting { animation: none; } }
+@media (max-width: 900px) { .bcards { grid-template-columns: 1fr; } #panel .bcard { min-height: 0; } }
