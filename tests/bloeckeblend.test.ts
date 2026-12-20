@@ -50,3 +50,14 @@ describe('Blöcke ohne Kachel-Raster (Runde 22, nur Optik)', () => {
     }
   });
 });
+
+import { openEdgeCut, SIDE_L as L30, SIDE_U as U30 } from '../src/world/blockblend';
+describe('Runde 30: Kanten zum offenen Raum', () => {
+  it('ohne offene Seite bleibt alles, an offener Ecke rund, Kante nur flach angeknabbert', () => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) expect(openEdgeCut(x, y, 0, 5)).toBe(false);
+    expect(openEdgeCut(0, 0, L30 | U30, 5)).toBe(true);
+    expect(openEdgeCut(0, 0, L30, 5) && openEdgeCut(0, 1, L30, 5) && openEdgeCut(0, 2, L30, 5) && openEdgeCut(0, 3, L30, 5)).toBe(false);
+    for (let y = 0; y < 16; y++) for (let x = 3; x < 16; x++) expect(openEdgeCut(x, y, L30, 5)).toBe(false);
+    expect(openEdgeCut(8, 8, L30 | U30, 5)).toBe(false);
+  });
+});
