@@ -168,6 +168,7 @@ export class Ambience {
         night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
         fest: !!g.village?.life.fest,
         hall: g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY),
+        park: g.parkOpen,
       });
     }
   }

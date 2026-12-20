@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { pace, startDelay } from '../data/stagger';
 import { boosted } from '../data/specialcap';
 import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
@@ -1662,7 +1663,8 @@ export class Game {
   }
 
   kindSpeed(k: Krumel) {
-    return k.kind === 'flitzer' ? this.st.turbo : KIND_SPEED[k.kind] ?? 1;
+    // Runde 38: jeder Krümel hat sein eigenes Lauf-Tempo (im Mittel gleich), damit nicht alle im Gleichschritt laufen
+    return (k.kind === 'flitzer' ? this.st.turbo : KIND_SPEED[k.kind] ?? 1) * pace(k.phase);
   }
 
   /** Zufälliger Platz im Dorf (zum Bummeln und für Pausen). */
@@ -3046,7 +3048,8 @@ export class Game {
     for (const k of this.krumel) if (k.mode !== 'sleep' && k.y > GROUND_Y) { k.x = cx0 + (rnd() - 0.5) * 60; k.y = GROUND_Y - 8; k.target = -1; k.path = []; k.mining = false; }
     this.dirty();
     this.layout();
-    for (const k of this.krumel) k.target = -1;
+    // Runde 38: nicht alle im selben Bild los, sondern nacheinander (0 bis 1,4 s, fest je Krümel)
+    for (const k of this.krumel) { k.target = -1; k.retryT = startDelay(k.phase); }
   }
 
   // ---------------- Kugeln ----------------
@@ -3375,6 +3378,7 @@ export class Game {
    */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;

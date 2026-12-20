@@ -9,7 +9,7 @@
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
-import { animalBonusText, babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
+import { zooBonusShort, animalBonusText, babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
 import { asleep, BIOME_FAVS, FAV_PET_DUR, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
@@ -882,6 +882,15 @@ export class Zoo {
       drawHeart(ctx, h.x - (this.gardenX() - x), h.y, h.big ? '#ff7ab0' : '#ffb0d0', h.big ? 2 : 1);
     }
     ctx.globalAlpha = 1;
+    // Runde 38 (Wunsch der Person: sehen, dass Tiere etwas bringen): Gesamt-Bonus als Schild-Zeile
+    const zb = this.pets.length ? zooBonusShort(this.z) : '';
+    if (zb) {
+      ctx.textAlign = 'center';
+      ctx.font = '6px Silkscreen, monospace';
+      ctx.fillStyle = '#ffd166';
+      outlined(ctx, '♥ ' + zb, x, -30);
+      ctx.textAlign = 'left';
+    }
     this.g.village.places.zooFront(ctx, x);
   }
 
@@ -890,7 +899,7 @@ export class Zoo {
     const wish = this.pets.find(p => p.wish)?.wish;
     const ready = !wish && this.pets.some(p => p.ready <= 0 && p.love <= 0 && !p.baby && p.sleep <= 0.5);
     if (!wish && !ready) return;
-    const by = Math.round(-38 + Math.sin(t * 2.2) * 1.2);
+    const by = Math.round(-46 + Math.sin(t * 2.2) * 1.2);
     if (wish && hasAnim('zoo_care', 'wish_' + wish)) { drawSprite(ctx, 'zoo_care', 'wish_' + wish, 0, x, by); return; }
     ctx.fillStyle = '#120a18'; ctx.fillRect(x - 5, by - 2, 11, 8);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 4, by - 1, 9, 6);

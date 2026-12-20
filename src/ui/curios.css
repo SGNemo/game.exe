@@ -41,3 +41,7 @@
 .cab.won .cpic canvas { width: 100%; height: 100%; }
 .cab.won.gold { box-shadow: 0 0 16px rgba(255, 208, 77, .55); }
 .wgold { font: 12px Silkscreen, monospace; color: #ffd04d; }
+/* Runde 38: Kalender-Funde */
+#panel .cabcal { margin: 18px 0 2px; color: #ffe9a8; }
+#panel .cabcal small { color: var(--dim); margin-left: 8px; }
+#panel .cabcalp { margin: 0 0 10px; color: var(--dim); }

@@ -15,10 +15,14 @@
 //  - 'cosmos':  schwebt selten durchs All über dem Dorf (anklicken); need = volle Sternenbilder.
 //  - 'jukebox': kommt beim Wünschen eines Stücks an der Musik-Box; need = gesammelte Stücke.
 //  - 'wonder':  liegt neben einem frisch freigelegten Wunder; need = entdeckte Wunder-Arten.
+// Runde 38: zwei neue Fundorte (nur wer zuschaut, also nie im Bot):
+//  - 'click':   versteckte Klick-Reaktion (`poke` = einen Krümel oft hintereinander anklicken, `moon` = den Mond); need = Rekordtiefe.
+//  - 'date':    Kalender-Fund: liegt nur an bestimmten Tagen (`days`, 'MM-TT' oder 'fr13') neben der Statue im Dorf; need = Rekordtiefe.
+//               Zählen nicht für „alle Kuriositäten“ (sonst müsste man ein Jahr warten), stehen im Kabinett extra.
 // Runde 10: Fortsetzungen (`after`): kommen erst, wenn die Vorgänger-Kuriosität gefunden ist (Geschichten gehen weiter).
 import type { GameState } from '../state';
 
-export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient' | 'sky' | 'plinko' | 'portal' | 'camp' | 'cosmos' | 'jukebox' | 'wonder';
+export type CurioWhere = 'dig' | 'level' | 'kern' | 'ambient' | 'sky' | 'plinko' | 'portal' | 'camp' | 'cosmos' | 'jukebox' | 'wonder' | 'click' | 'date';
 
 export interface CurioDef {
   id: string;
@@ -32,6 +36,10 @@ export interface CurioDef {
   /** level: Spieler-Level; kern: Anzahl Kernbrüche; ambient/sky/plinko/portal/camp: ab dieser Rekordtiefe (m);
    *  cosmos: volle Sternenbilder; jukebox: gesammelte Stücke; wonder: entdeckte Wunder-Arten */
   need?: number;
+  /** click: welche Klick-Reaktion */
+  poke?: 'krumel' | 'moon';
+  /** date: an welchen Tagen ('MM-TT', z. B. '12-24', oder 'fr13' = Freitag, der 13.) */
+  days?: string[];
   /** Fortsetzung: erst wenn diese Kuriosität gefunden ist */
   after?: string;
   /** Anekdote im Kabinett. {name} = Name des Krümels, der sie gefunden hat. */
@@ -174,7 +182,66 @@ export const CURIOS: CurioDef[] = [
   { id: 'xmarke', name: 'Großes X am Boden', where: 'wonder', need: 4, color: '#ff6a5a', shout: 'Hier graben!',
     hint: 'Neben einem Wunder hat jemand etwas auf den Boden gemalt.',
     text: 'Neben einem Wunder war ein riesiges X auf den Boden gemalt. Alle Krümel gruben sofort genau dort. Es war nichts drunter. Ein alter Krümel brummte: „Das X ist nie die Stelle.“ Das Wunder stand ja auch direkt daneben.' },
+  // Runde 38 --------------------------------------------------------------------------------
+  // Warcraft-Bauer: „Hör auf, mich zu piksen!“
+  { id: 'arbeitsmuetze', name: 'Abgewetzte Arbeitsmütze', where: 'click', poke: 'krumel', need: 60, color: '#ffd04d', shout: 'Na gut, hier!',
+    hint: 'Krümel mögen es nicht, wenn man sie ständig anstupst. Oder doch?',
+    text: '{name} wurde so oft hintereinander angestupst, dass er irgendwann seine Mütze abnahm und sie einfach hergab: „Mehr Arbeit? Na gut. Aber nur, wenn du aufhörst.“ Er hat sich danach eine neue gestrickt.' },
+  // Méliès: Rakete im Auge des Mondes
+  { id: 'mondrakete', name: 'Rakete im Mondauge', where: 'click', poke: 'moon', need: 80, color: '#f2e6d0', shout: 'Autsch!',
+    hint: 'Der Mond schaut so still herunter. Ob er kitzelig ist?',
+    text: 'Jemand hat so oft gegen den Mond getippt, bis eine winzige Rakete herunterfiel. Sie steckte vorher in seinem Auge. Der Mond sieht seitdem viel entspannter aus, und {name} hat ein neues Spielzeug.' },
+  // Willy Wonka: goldenes Ticket in der Schokolade
+  { id: 'goldticket', name: 'Goldenes Ticket', where: 'dig', minDepth: 170, color: '#ffe14a', shout: 'GOLD!',
+    hint: 'Tief unten steckt etwas Süßes mit einer Einladung.',
+    text: 'In einer uralten Tafel Schokolade steckte ein goldener Zettel: eine Einladung zur Besichtigung einer Fabrik. Die Fabrik gibt es hier unten nicht. {name} hat die Schokolade trotzdem gerecht mit allen geteilt.' },
+  // Citizen Kane: der Schlitten mit der Rosenknospe
+  { id: 'schlitten', name: 'Schlitten mit Rosenknospe', where: 'dig', minDepth: 240, color: '#ff6a7a', shout: 'Rosen…',
+    hint: 'Ganz tief unten liegt ein Kinderspielzeug, das jemand sehr vermisst hat.',
+    text: 'Ein kleiner Holzschlitten, auf den jemand eine Rosenknospe gemalt hat. Ein alter Krümel flüsterte beim Anblick nur ein einziges Wort und lächelte. {name} hat ihn vorsichtig poliert.' },
+  // Alice im Wunderland: das weiße Kaninchen mit Taschenuhr
+  { id: 'eilhase', name: 'Eiliges Kaninchen', where: 'ambient', need: 140, color: '#f2e6d0', shout: 'Zu spät, zu spät!',
+    hint: 'Manchmal hetzt jemand mit einer Uhr durch die Stollen.',
+    text: 'Ein weißes Kaninchen mit Weste stand plötzlich im Stollen, schaute auf seine Taschenuhr und rief: „Zu spät, zu spät!“ Dann hüpfte es in ein Loch, das vorher nicht da war. {name} hat die Uhr aufgehoben. Sie geht nach.' },
+  // Nyan Cat: Gebäck-Katze mit Regenbogen
+  { id: 'sternkatze', name: 'Gebäck-Katze', where: 'sky', need: 160, color: '#ff9ad0', shout: 'nja nja nja …',
+    hint: 'Nachts zieht etwas Buntes und sehr Fröhliches am Mond vorbei.',
+    text: 'Eine Katze aus rosa Gebäck flog mit einem Regenbogen hinter sich am Mond vorbei und summte dabei ununterbrochen dieselbe Melodie. {name} hat sie seitdem als Ohrwurm.' },
+  // Kalender-Funde -----------------------------------------------------------------------------
+  // Rudolph: Rentier mit leuchtender Nase
+  { id: 'leuchtnase', name: 'Kleines Rentier mit Leuchtnase', where: 'date', need: 40, color: '#ff6a6a', shout: 'Frohes Winterfest!',
+    days: ['12-18', '12-19', '12-20', '12-21', '12-22', '12-23', '12-24', '12-25', '12-26'],
+    hint: 'Kommt nur in den dunkelsten Tagen des Jahres, wenn überall Kerzen brennen.',
+    text: 'Zum Winterfest stand ein kleines Rentier neben der Statue. Seine Nase leuchtete so rot, dass die anderen es früher ausgelacht hatten. Hier unten ist es dunkel, also ist es jetzt der Held des Dorfes.' },
+  // Neujahr: Glücksschwein
+  { id: 'gluecksschwein', name: 'Glücksschwein', where: 'date', need: 40, color: '#ff9ad0', shout: 'Frohes neues Jahr!', days: ['01-01'],
+    hint: 'Kommt nur am ersten Tag eines neuen Jahres.',
+    text: 'Am ersten Tag des Jahres saß ein rosa Schweinchen mit Kleeblatt im Maul neben der Statue. Es bringt angeblich Glück fürs ganze Jahr. {name} hat es sicherheitshalber lange gestreichelt.' },
+  // 1. April: Papierfisch auf dem Rücken
+  { id: 'papierfisch', name: 'Papierfisch', where: 'date', need: 40, color: '#e8dcc8', shout: 'Reingelegt!', days: ['04-01'],
+    hint: 'Kommt nur an einem Tag, an dem man niemandem trauen sollte.',
+    text: 'Jemand hat {name} heimlich einen Papierfisch auf den Rücken geklebt. {name} lief den ganzen Tag stolz damit herum. Alle haben gekichert. Niemand hat es ihm gesagt. Bis heute nicht.' },
+  // St. Patrick: Kleeblatt und Goldtopf
+  { id: 'kleeblatt', name: 'Vierblättriges Kleeblatt', where: 'date', need: 40, color: '#5cf07a', shout: 'Glück gehabt!', days: ['03-17'],
+    hint: 'Kommt nur an einem grünen Tag im März.',
+    text: 'An einem grünen Märztag wuchs neben der Statue ein Kleeblatt mit vier Blättern. Daneben stand ein winziger Topf mit Gold. Das Ende eines Regenbogens? {name} schwört, es war genau hier.' },
+  // Schalttag: der springende Frosch
+  { id: 'schaltfrosch', name: 'Schalttag-Frosch', where: 'date', need: 40, color: '#5cf07a', shout: 'Quak!', days: ['02-29'],
+    hint: 'Kommt nur an einem Tag, den es nicht jedes Jahr gibt.',
+    text: 'Ein Frosch, der nur alle vier Jahre auftaucht. Er sprang einmal über die Statue, sagte „Quak“ und war wieder für vier Jahre weg. {name} hat sich den Tag rot im Kalender angestrichen.' },
+  // Halloween / der Große Kürbis
+  { id: 'grosserkuerbis', name: 'Der Große Kürbis', where: 'date', need: 40, color: '#ff8a3c', shout: 'Buh!', days: ['10-31'],
+    hint: 'Kommt nur in der gruseligsten Nacht des Herbstes.',
+    text: 'Ein Krümel hat die ganze Nacht im Kürbisbeet gewartet, weil der Große Kürbis angeblich zu den Treuesten kommt. Am Morgen stand tatsächlich ein Kürbis mit Gesicht neben der Statue. {name} sagt, er hat gezwinkert.' },
+  // Freitag, der 13.: schwarze Katze
+  { id: 'schwarzekatze', name: 'Schwarze Katze', where: 'date', need: 40, color: '#bd6bff', shout: 'Miau.', days: ['fr13'],
+    hint: 'Kommt nur an einem Freitag mit einer ganz bestimmten Zahl.',
+    text: 'An einem Freitag, dem 13., lief eine schwarze Katze von links nach rechts durchs Dorf. Alle Krümel hielten den Atem an. Dann ließ sie sich kraulen und schnurrte. Pech hatte an diesem Tag niemand. {name} schon gar nicht.' },
 ];
+
+/** Runde 38: Kuriositäten ohne Kalender-Funde (die zählen für „alle gefunden“). */
+export const CURIO_MAIN = CURIOS.filter(d => d.where !== 'date');
+export const CURIO_DATES = CURIOS.filter(d => d.where === 'date');
 
 export const CURIO_BY_ID: Record<string, CurioDef> = Object.fromEntries(CURIOS.map(c => [c.id, c]));
 
@@ -265,3 +332,28 @@ export function dueMilestone(s: GameState): string | null {
 export function curioText(d: CurioDef, by?: string): string {
   return d.text.split('{name}').join(by || 'Ein Krümel');
 }
+
+// ---------------------------------------------------------------- Runde 38: Klick-Reaktionen und Kalender
+/** So viele Klicks hintereinander (je höchstens POKE_GAP s Pause) braucht eine Klick-Reaktion. */
+export const POKE_NEED: Record<'krumel' | 'moon', number> = { krumel: 8, moon: 7 };
+export const POKE_GAP = 1.6;
+/** Kalender-Fund: so lange (s) muss er im Bild sein, bis ein Krümel ihn von selbst aufhebt (Klick geht sofort). */
+export const CAL_SEEN = 25;
+
+/** Tages-Schlüssel 'MM-TT' (Ortszeit). */
+export const dayKey = (d: Date) => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Passt der Tag zu einem Eintrag aus `days`? */
+export function dayMatches(days: string[] | undefined, d: Date): boolean {
+  if (!days) return false;
+  const k = dayKey(d);
+  return days.some(x => x === k || (x === 'fr13' && d.getDay() === 5 && d.getDate() === 13));
+}
+
+/** Kalender-Funde, die heute fällig sind (noch nicht gefunden, Rekordtiefe reicht). */
+export function dateCurios(c: CurioState, maxDepth: number, now: Date): CurioDef[] {
+  return CURIO_DATES.filter(d => curioReady(c, d) && maxDepth >= (d.need || 0) && dayMatches(d.days, now));
+}
+
+export const mainCount = (s: Pick<GameState, 'curio'>) => CURIO_MAIN.filter(d => s.curio?.found[d.id]).length;
+export const dateCount = (s: Pick<GameState, 'curio'>) => CURIO_DATES.filter(d => s.curio?.found[d.id]).length;

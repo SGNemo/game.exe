@@ -4,7 +4,7 @@
 // Klick auf ein Tier = streicheln bzw. Wunsch erfüllen (dieselbe Logik wie im Dorf, `game.zoo`).
 // Nur Optik: Bewegung und Plätze hier rechnen mit Math.random, nichts davon wird gespeichert.
 import { drawSprite, hasAnim } from '../assets';
-import { animalBonusText, ANIMAL_BY_ID, ANIMALS, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
+import { CARE_PER, zooBonusText, animalBonusText, ANIMAL_BY_ID, ANIMALS, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
 import { WISH_NAME } from '../data/zoo';
 import { fmt, pct } from '../format';
 import { sfx } from '../sfx';
@@ -79,6 +79,8 @@ class ZooPark {
   private closing = false;
   private back: { x: number; y: number; z: number };
   private stats: HTMLElement;
+  private bonusEl: HTMLElement;
+  private buffEl: HTMLElement;
   private onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !isModalOpen()) { e.stopPropagation(); this.close(); } };
   private onResize = () => this.fit();
   private bugs: { x: number; y: number; a: number; c: string }[] = [];
@@ -97,7 +99,7 @@ class ZooPark {
     root.innerHTML = `
       <canvas class="zp-cv"></canvas><canvas class="zp-tx"></canvas>
       <div class="zp-top">
-        <div class="zp-title"><b>Tiergarten</b><span class="zp-stats"></span></div>
+        <div class="zp-title"><b>Tiergarten</b><span class="zp-bonus"></span><span class="zp-buff"></span><span class="zp-stats"></span></div>
         <div class="zp-btns"><button class="px-btn zp-album">Sammlung</button><button class="px-btn zp-close">Zurück ✕</button></div>
       </div>
       <div class="zp-hint">Tier anklicken = streicheln · Bläschen = Wunsch erfüllen · Sammlung zeigt, was Tiere bringen</div>`;
@@ -106,6 +108,8 @@ class ZooPark {
     this.tcv = root.querySelector('.zp-tx')!;
     this.tctx = this.tcv.getContext('2d')!;
     this.stats = root.querySelector('.zp-stats')!;
+    this.bonusEl = root.querySelector('.zp-bonus')!;
+    this.buffEl = root.querySelector('.zp-buff')!;
     root.querySelector('.zp-close')!.addEventListener('click', () => this.close());
     root.querySelector('.zp-album')!.addEventListener('click', () => openZooAlbum(g));
     this.cv.addEventListener('pointermove', e => this.move(e));
@@ -267,8 +271,13 @@ class ZooPark {
       const species = ANIMALS.filter(a => z.animals[a.id]).length;
       const tiere = Object.values(z.animals).reduce((a, b) => a + b, 0);
       const babies = Object.values(z.babies).reduce((a, b) => a + b, 0);
-      const buff = this.g.zoo.buff > 0 ? ` · ♥ Streichel-Glück ${Math.ceil(this.g.zoo.buff)} s` : '';
-      this.stats.textContent = `${species} Arten · ${tiere} Tiere · ${babies} Babys · Futter ${fmt(z.food)}${buff}`;
+      this.stats.textContent = `${species} Arten · ${tiere} Tiere · ${babies} Babys · Futter ${fmt(z.food)}`;
+      // Runde 38 (Wunsch der Person): klar ablesbar, was die Tiere bringen
+      const zb = zooBonusText(z);
+      this.bonusEl.textContent = zb ? `Für immer: ${zb}` : 'Jedes Tier gibt dir für immer einen Bonus';
+      const left = this.g.zoo.buff;
+      this.buffEl.textContent = left > 0 ? `♥ Streichel-Glück: Erz +${pct(this.g.st.zoo.petBuff)} · noch ${Math.ceil(left)} s` : '♥ Streicheln = kurz mehr Erz';
+      this.buffEl.classList.toggle('on', left > 0);
     }
   }
 
@@ -376,9 +385,14 @@ class ZooPark {
     const a = ANIMAL_BY_ID[w.id];
     const top = w.y - (FLY[w.id] ?? 0) - 24 * (w.baby ? 0.6 : 1);
     if (p.wish) {
-      const kind = p.wish;
+      const kind = p.wish, z = this.g.s.zoo;
+      const before = friendLevel(friendPoints(z, w.id));
       this.g.zoo.fulfil(p);
       this.text(w.x, top - 6, `Wunsch erfüllt: ${kind === 'ball' ? 'Ball!' : kind === 'brush' ? 'Bürsten!' : 'Leckerli!'}`, '#ff9ad0');
+      // Runde 38: zeigen, wohin die Pflege führt (mehr Freundschaft = mehr Bonus für immer)
+      const after = friendLevel(friendPoints(z, w.id));
+      if (after > before) this.text(w.x, top - 15, `Freundschaft ♥${after}: ${animalBonusText(z, w.id)} für immer!`, '#ffd166');
+      else this.text(w.x, top - 15, `Pflege ${(z.care[w.id] % CARE_PER) || CARE_PER}/${CARE_PER} bis mehr Bonus · Erz +${pct(this.g.st.zoo.petBuff)} kurz`, '#ffd166');
     } else {
       const ready = p.ready <= 0;
       this.g.zoo.pet(p);
