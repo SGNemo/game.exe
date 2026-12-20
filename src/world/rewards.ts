@@ -210,6 +210,8 @@ export class Rewards {
     // Runde 6: Spieler-XP gibt es ab Spielstart (Level schalten den Laden Stück für Stück frei)
     // bei vielen Kugeln: XP direkt verbuchen, sonst eine bis drei Kugeln
     if (this.orbs.length >= MAX_ORBS) { this.pendingXp += xp; return; }
+    // Runde 31: Blöcke außerhalb des Bildes schicken keine Kugeln quer durchs Dorf in den Himmel, die XP kommen direkt an
+    if (!this.g.headless && !this.g.onScreen(x, y)) { this.pendingXp += xp; return; }
     const n = big ? Math.min(6, 2 + Math.floor(xp / 10)) : 1;
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 50;
@@ -522,13 +524,15 @@ export class Rewards {
     // XP-Kugeln
     for (const o of this.orbs) {
       if (!g.inView(o.x, o.y, 8)) continue;
-      glow(ctx, o.x, o.y, o.big ? 9 : 6, '122,255,154', 0.5);
-      if (hasAnim('xp', 'orb')) drawSprite(ctx, 'xp', 'orb', t + o.n, o.x, o.y, { smooth: true, scale: o.big ? 1 : 0.7 });
+      glow(ctx, o.x, o.y, o.big ? 8 : 5, '122,255,154', 0.3);
+      // Runde 31: klare Pixel (kein weich gezeichnetes Bild), kleine Kugeln als 3er-Pixel
+      if (o.big && hasAnim('xp', 'orb')) drawSprite(ctx, 'xp', 'orb', t + o.n, Math.round(o.x), Math.round(o.y));
       else {
-        ctx.fillStyle = '#d8ffe0';
-        ctx.fillRect(o.x - 1.5, o.y - 1.5, 3, 3);
+        const ox = Math.round(o.x), oy = Math.round(o.y);
         ctx.fillStyle = '#3ad86a';
-        ctx.fillRect(o.x - 0.5, o.y - 0.5, 1, 1);
+        ctx.fillRect(ox - 1, oy - 1, 3, 3);
+        ctx.fillStyle = '#d8ffe0';
+        ctx.fillRect(ox - 1, oy - 1, 1, 1);
       }
     }
     // Effekt-Animationen

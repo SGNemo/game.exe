@@ -163693,61 +163693,43 @@
       "file": "sprites/skyline.png",
       "frameW": 480,
       "frameH": 128,
-      "frames": 12,
+      "frames": 6,
       "animations": {
         "mid_tal": {
           "frames": [
-            0,
-            0,
-            0,
-            1
+            0
           ],
-          "fps": 0.5
+          "fps": 1
         },
         "mid_herbst": {
           "frames": [
-            2,
-            2,
-            2,
-            3
+            1
           ],
-          "fps": 0.5
+          "fps": 1
         },
         "mid_winter": {
           "frames": [
-            4,
-            4,
-            4,
-            5
+            2
           ],
-          "fps": 0.5
+          "fps": 1
         },
         "mid_wueste": {
           "frames": [
-            6,
-            6,
-            6,
-            7
+            3
           ],
-          "fps": 0.5
+          "fps": 1
         },
         "mid_kueste": {
           "frames": [
-            8,
-            8,
-            8,
-            9
+            4
           ],
-          "fps": 0.5
+          "fps": 1
         },
         "mid_kristall": {
           "frames": [
-            10,
-            10,
-            10,
-            11
+            5
           ],
-          "fps": 0.5
+          "fps": 1
         }
       }
     },
