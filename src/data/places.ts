@@ -46,6 +46,8 @@ export const BUILDING_EXTRA: Record<string, { groups?: string[]; ids?: string[] 
   observatory: { ids: ['meteor'] },
   greenhouse: { ids: ['gaertner'] },
   gluecksrad: { ids: ['radspeicher', 'radgold'] },
+  steinbruch: { ids: ['steinmetz'] },
+  saegewerk: { ids: ['foerster'] },
   friedhof: { groups: ['Friedhof'] },
   tiergarten: { groups: ['Tiergarten'] },
 };
@@ -53,7 +55,7 @@ export const BUILDING_EXTRA: Record<string, { groups?: string[]; ids?: string[] 
 /** Gebäude mit Funktion in der Reihenfolge, in der sie im Reiter „Gebäude“ stehen. */
 export const FUNCTION_BUILDINGS = [
   'campfire', 'tavern', 'well', 'bakery', 'smithy', 'stall', 'storehouse', 'belltower', 'library', 'windmill',
-  'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall', 'gluecksrad', 'friedhof', 'tiergarten',
+  'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall', 'gluecksrad', 'steinbruch', 'saegewerk', 'friedhof', 'tiergarten',
 ];
 
 /** Namen der Orte ohne eigenes Upgrade. */

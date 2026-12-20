@@ -33,6 +33,7 @@ import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
+import { sprengMult } from '../data/werkhof';
 import { openBuildingInfo, openVillagerCard } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, RAIL_PERIOD, RAIL_SPAN, SKY } from './layout';
@@ -43,6 +44,8 @@ import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { MineDeco } from './minedeco';
 import { Cozy } from './cozy';
+import { Playground } from './playtime';
+import { playOn, PLAY_MULT, PLAY_SEC, PLAY_WORK } from '../data/playtime';
 import { RelicRun } from './relicrun';
 import { OreChute } from './orechute';
 import { Snug } from './snug';
@@ -69,6 +72,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
+import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, newBoons, rollBoons, type BoonState } from '../data/boons';
 import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -101,13 +105,15 @@ export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
   | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder' | 'jaeger'
   | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten'
-  | 'pilz' | 'imker' | 'spiegel' | 'flausch';
+  | 'pilz' | 'imker' | 'spiegel' | 'flausch'
+  | 'mond' | 'phoenix' | 'uhrwerk';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
   riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2, jaeger: 1,
   kristall: 2, glut: 2, lanze: 2.5, stern: 3, schatten: 4,
   pilz: 2, imker: 1.5, spiegel: 3, flausch: 1.8,
+  mond: 3, phoenix: 3, uhrwerk: 2,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
 const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2 };
@@ -123,9 +129,15 @@ for (const w of Object.values(WORKERS)) if (w.fallback) {
 /** Runde 13 (nur Optik): kleine Ruhe-Animationen statt `idle`, fest per Hash je Krümel und 3-s-Fenster (keine Zufallszahlen). */
 const FIDGETS = ['yawn', 'scratch', 'shake', 'hum'];
 /** Fortbewegungs-Animationen: Wechsel zwischen ihnen erst nach ANIM_HOLD s (kein Flackern an Wegpunkten). */
-const LOCO_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'idle', 'look', 'climb', 'hover', 'phase']);
+const LOCO_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'idle', 'look', 'climb', 'hover', 'phase', 'mwalk']);
 /** Schritt-Animationen: laufen im Takt der Schritte statt fest, aber gedeckelt (schnelle Krümel trippeln nicht hektisch). */
-const STRIDE_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'climb']);
+const STRIDE_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'climb', 'mwalk']);
+/** Runde 33: Mythische Krümel – Aura (Farbe, Radius) und Funken in Artfarbe, nur Optik. */
+const MYTHIC_AURA: Partial<Record<KKind, { rgb: string; r: number; sparks: string[]; rise: number }>> = {
+  mond: { rgb: '170,190,255', r: 13, sparks: ['#dfe6ff', '#a8b8f0', '#c8b8ff'], rise: -6 },
+  phoenix: { rgb: '255,130,60', r: 13, sparks: ['#ffd07a', '#ff8a3a', '#ff5a3a'], rise: -22 },
+  uhrwerk: { rgb: '240,196,110', r: 12, sparks: ['#ffe2a0', '#d8a84a', '#b8c0c8'], rise: -10 },
+};
 export const ANIM_HOLD = 0.22, WALK_REF = 55, STRIDE_MIN = 0.6, STRIDE_MAX = 1.25, STEPS_PER_SEC = 4;
 /** Tempo-Faktor der Schritt-Animation (rein, getestet). */
 export function strideRate(speed: number): number { return clamp(speed / WALK_REF, STRIDE_MIN, STRIDE_MAX); }
@@ -156,6 +168,7 @@ export const KIND_NAME: Record<KKind, string> = {
   riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann', jaeger: 'Jäger',
   kristall: 'Kristall', glut: 'Glut', lanze: 'Lanze', stern: 'Sternkind', schatten: 'Schatten',
   pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel', flausch: 'Flausch',
+  mond: 'Mond', phoenix: 'Phönix', uhrwerk: 'Uhrwerk',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
@@ -163,6 +176,7 @@ const VOICE: Record<KKind, number> = {
   riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5, jaeger: 0.9,
   kristall: 1.6, glut: 0.85, lanze: 0.95, stern: 1.45, schatten: 0.65,
   pilz: 1.1, imker: 1.0, spiegel: 1.35, flausch: 1.55,
+  mond: 1.7, phoenix: 1.2, uhrwerk: 0.9,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -226,6 +240,10 @@ export interface Krumel {
   /** nur Optik (Runde 27): Blickrichtung mit kurzer Verzögerung, Stärke des Stauchens, war in Bewegung */
   face?: number; faceT?: number; sqA?: number; wasMoving?: boolean;
   wing?: number; tilt?: number;              // nur Optik: Flatter-Flügel (0 = eingeklappt, 1 = offen), Schräglage im Flug
+  /** Runde 34 Spielecke: spielt gerade (Pause über `rest`), Arbeitszeit bis zur nächsten Spielpause (s) */
+  playing?: boolean; playIn?: number;
+  /** nur Optik: Mitte der Spielecke (NaN = spielt an Ort und Stelle), Platz in der Reihe, Ziel-x */
+  playX?: number; playN?: number; playGo?: number;
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag';
 type HudTarget = 'ore' | 'shard' | 'store';
@@ -542,6 +560,8 @@ export class Game {
   onScratch?: () => void;
   /** Runde 15: Glücksrad-Fenster öffnen */
   onWheel?: () => void;
+  /** Runde 34: neues Boni-Angebot (HUD-Knopf, Fenster öffnet sich, wenn jemand zuschaut) */
+  boonFresh = false;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
   onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
@@ -965,6 +985,7 @@ export class Game {
       ['jaeger', this.st.jaeger],
       ['kristall', this.st.kristall], ['glut', this.st.glut], ['lanze', this.st.lanze], ['stern', this.st.stern], ['schatten', this.st.schatten],
       ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel], ['flausch', this.st.flausch],
+      ['mond', this.st.mond], ['phoenix', this.st.phoenix], ['uhrwerk', this.st.uhrwerk],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
@@ -1234,6 +1255,9 @@ export class Game {
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
+    this.playOn = playOn(this.crewSize()); // Runde 34: Spielpausen erst ab ein paar Krümeln
+    this.playBoost = this.playOn ? PLAY_MULT : 1;
+    if (!this.headless) this.play.update();
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
     this.life.update(dt);
@@ -1289,7 +1313,17 @@ export class Game {
         }
         continue;
       }
-      if (k.target >= 0 && k.rest <= 0 && (k.energy -= dt) <= 0) {
+      if (this.playOn && k.target >= 0 && k.rest <= 0 && k.mode === 'work' && k.kind !== 'phoenix') {
+        // Runde 34 Spielecke: nach PLAY_WORK s Arbeit (laufen + graben) eine Spielpause, dafür stärker (neutral gerechnet)
+        if (k.playIn === undefined) k.playIn = PLAY_WORK * rnd();
+        if ((k.playIn -= dt) <= 0) {
+          k.mining = false;
+          k.rest = k.restMax = PLAY_SEC * (0.85 + rnd() * 0.3);
+          k.playIn = PLAY_WORK * (0.8 + rnd() * 0.4);
+          k.playing = true; k.seat = undefined; k.playX = undefined;
+        }
+      }
+      if (k.target >= 0 && k.rest <= 0 && k.kind !== 'phoenix' && (k.energy -= dt) <= 0) { // Phönix macht nie Pause
         k.mining = false;
         if (this.expedition.plus.toCamp(k)) continue; // Basislager: gleich unten schlafen
         if (st.beds - sleeping >= k.weight * 0.5 && this.houses.length && f.appear >= 1) {
@@ -1344,6 +1378,11 @@ export class Game {
         k.rest -= dt;
         k.mining = false;
         k.vx *= 0.8; k.vy *= 0.8;
+        if (k.playing) {
+          if (k.rest <= 0) k.playing = false;
+          else if (!this.headless) this.play.step(k, dt); // nur Optik: zur Spielecke laufen, Platz einnehmen
+          continue;
+        }
         if (!this.headless && this.cozy.seatStep(k, dt)) continue; // Runde 12: erst zum Feuer gehen, dann sitzen
         if (!k.placing && rnd() < dt * 1.2) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
         continue;
@@ -1391,7 +1430,8 @@ export class Game {
       }
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : k.kind === 'dicker' ? st.plumpEvery
         : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery
-        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery : 0;
+        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery
+        : k.kind === 'mond' ? st.moonEvery : k.kind === 'phoenix' ? st.phoenixEvery : k.kind === 'uhrwerk' ? st.clockEvery : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
@@ -1406,6 +1446,9 @@ export class Game {
           else if (k.kind === 'pilz') this.life.plant(k);
           else if (k.kind === 'spiegel') this.life.mirror(k);
           else if (k.kind === 'flausch') this.life.snow(k);
+          else if (k.kind === 'mond') this.moonRain(k);
+          else if (k.kind === 'phoenix') this.fireWing(k);
+          else if (k.kind === 'uhrwerk') this.windUp(k);
           else this.smash(k);
         }
       }
@@ -1846,12 +1889,12 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost * breakerMult(this.breaker);
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost * breakerMult(this.breaker) * this.playBoost;
   }
   /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“).
    *  Je einzelnem Krümel, nicht je Bündel: ein Bündel schafft keine härteren Blöcke als seine Krümel einzeln. */
   private reachPower(k: Krumel) {
-    return this.power(k) / this.afkFactor / Math.max(1, k.weight);
+    return this.power(k) / this.afkFactor / this.playBoost / Math.max(1, k.weight);
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -2240,6 +2283,94 @@ export class Game {
     }
   }
 
+  // ---------------- Runde 33: Mythische Krümel ----------------
+  /** Mondstrahlen (nur Optik): fallen sanft von oben auf den Block. */
+  private moonBeams: { x: number; y: number; t: number }[] = [];
+  /** Mond-Krümel: Mondregen – mehrere Blöcke im Umkreis bekommen je einen Mondstrahl. */
+  private moonRain(k: Krumel) {
+    const f = this.field, st = this.st, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), R = 5;
+    const cand: number[] = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (dx * dx + dy * dy > R * R) continue;
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      cand.push(j);
+    }
+    for (let n = cand.length - 1; n > 0; n--) { const m = Math.floor(rnd() * (n + 1)); [cand[n], cand[m]] = [cand[m], cand[n]]; }
+    const p = this.power(k) * st.moonMult;
+    this.hitter = k;
+    for (const j of cand.slice(0, st.moonN)) {
+      this.hit(j, p);
+      if (!this.headless) { const [jx, jy] = f.center(j); this.moonBeams.push({ x: jx, y: jy, t: 0.7 }); }
+    }
+    this.hitter = null;
+    k.cast = 0.8;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      this.ring(k.x, k.y - 6, '#a8b8f0', 10);
+      if (rnd() < 0.35) this.float(cx, cy - 12, 'Mondregen', '#c8d4ff', 7);
+      if (this.onScreen(cx, cy)) wsfx('pip', 1.7);
+    }
+  }
+  /** Phönix-Krümel: Feuerschwinge – setzt 3×3 Blöcke um das Ziel in Brand. */
+  private fireWing(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j >= 0) this.ignite(j, p * (dx || dy ? 0.7 : 1), k);
+    }
+    k.cast = 0.7;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      for (let n = 0; n < 10; n++) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 30, y: cy + (rnd() - 0.5) * 20, vx: (rnd() - 0.5) * 14, vy: -14 - rnd() * 14, life: 0.8, max: 0.8, color: rnd() < 0.5 ? '#ffb14a' : '#ff6a3a', size: 1, grav: 0 });
+      this.ring(cx, cy, '#ff8a3a', 16);
+      if (rnd() < 0.35) this.float(cx, cy - 12, 'FLAMMENFLÜGEL!', '#ffc070', 7);
+      if (this.onScreen(cx, cy)) wsfx('pip', 0.9);
+    }
+  }
+  /** Uhrwerk-Krümel: Aufziehen – alle arbeitenden Krümel im Umkreis werden eine Weile schneller (wie Trommeln, länger, weiter). */
+  private windUp(k: Krumel) {
+    const R = this.st.clockR * BLOCK;
+    let n = 0;
+    for (const o of this.krumel) {
+      if (o.mode !== 'work' || Math.abs(o.x - k.x) > R || Math.abs(o.y - k.y) > R) continue;
+      if (Math.hypot(o.x - k.x, o.y - k.y) > R) continue;
+      o.drum = Math.max(o.drum, 5);
+      n++;
+    }
+    k.cast = 0.9;
+    if (!this.headless) {
+      this.ring(k.x, k.y - 4, '#e8c070', R * 0.5);
+      if (n > 1 && rnd() < 0.45) this.float(k.x, k.y - 14, 'TICK-TACK!', '#ffe2a0', 7);
+      if (this.onScreen(k.x, k.y)) wsfx('pip', 1.2);
+    }
+  }
+  /** Mondstrahlen zeichnen: blasse Pixel-Säule von oben, verblasst in Stufen (kein Blitz). */
+  private renderMythic(ctx: CanvasRenderingContext2D, dt: number) {
+    if (!this.moonBeams.length) return;
+    for (const b of this.moonBeams) {
+      b.t -= dt;
+      if (b.t <= 0 || !this.onScreen(b.x, b.y)) continue;
+      const q = b.t / 0.7, a = Math.ceil(Math.min(1, q * 1.6) * 4) / 4;
+      const x = Math.round(b.x), y = Math.round(b.y), h = 46;
+      for (let d = 0; d < h; d += 2) {
+        const fa = a * (0.15 + 0.35 * (d / h));
+        ctx.fillStyle = `rgba(190,205,255,${fa.toFixed(2)})`;
+        ctx.fillRect(x - 1, y - h + d, 3, 2);
+      }
+      ctx.fillStyle = `rgba(230,236,255,${(0.6 * a).toFixed(2)})`;
+      ctx.fillRect(x, y - h, 1, h);
+      ctx.fillStyle = `rgba(200,212,255,${(0.5 * a).toFixed(2)})`;
+      ctx.fillRect(x - 3, y - 1, 7, 2);
+      this.ambience.lights.push([x, y, 10 * a]);
+    }
+    this.moonBeams = this.moonBeams.filter(b => b.t > 0);
+  }
+
   /** Runde 15: Spiegel-Krümel macht eine Fähigkeit nach (wie ein Krümel dieser Art, aber mit eigener Kraft). */
   castAs(k: Krumel, kind: KKind) {
     switch (kind) {
@@ -2255,6 +2386,7 @@ export class Game {
       case 'frost': this.freeze(k.target); break;
       case 'pilz': this.life.plant(k); break;
       case 'flausch': this.life.snow(k); break;
+      case 'mond': this.moonRain(k); break;
       default: return false;
     }
     return true;
@@ -2385,7 +2517,7 @@ export class Game {
     if (zv && ZONE_BY_ORE[zv]) this.zones.onZoneOre(zv, x, y, giga);
     this.s.totals.blocks++;
     // Runde 12: Bruchstein zum Bauen von Gebäuden (ab der Dorf-Freischaltung)
-    if (rnd() < STONE_CHANCE && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
+    if (rnd() < STONE_CHANCE * sprengMult(this.s.upgrades.steinmetz || 0) && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     const runDeep = f.depth(i) + (giga ? 2 : 1), newDeep = runDeep > this.s.run.maxDepth;
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, runDeep);
@@ -2547,6 +2679,7 @@ export class Game {
     const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
+    if (boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
     const f = this.field;
     this.shake = 10;
     for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
@@ -2555,6 +2688,58 @@ export class Game {
     this.clearT = 1.6;
     this.emit('pack');
     this.emit('field');
+  }
+
+  // ---------------- Runde 34: Boni-Wahl (data/boons.ts) ----------------
+  boonState(): BoonState { return (this.s.run.boon ??= newBoons()); }
+  /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
+  offerBoon() {
+    const b = this.boonState();
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd);
+    if (!ids.length) return;
+    b.n++;
+    if (this.headless) { this.takeBoon(bestBoon(ids), true); return; }
+    b.offers.push(ids);
+    while (b.offers.length > BOON_QUEUE) {
+      const old = b.offers.shift()!;
+      b.auto = (b.auto || 0) + 1;
+      this.takeBoon(bestBoon(old), true);
+    }
+    this.boonFresh = true;
+  }
+  /** Wahl aus dem ältesten Angebot (Fenster). */
+  chooseBoon(id: string): { got: string[]; coin?: 'kopf' | 'zahl' } | null {
+    const b = this.boonState();
+    const o = b.offers[0];
+    if (!o || !o.includes(id)) return null;
+    b.offers.shift();
+    return this.takeBoon(id);
+  }
+  /** Bonus nehmen: Stufe merken, Sofort-Teil auszahlen, Werte neu rechnen. */
+  takeBoon(id: string, auto = false, inner = false): { got: string[]; coin?: 'kopf' | 'zahl' } {
+    const d = BOON_BY_ID[id];
+    if (!d) return { got: [] };
+    const b = this.boonState();
+    const got = [d.name];
+    let coin: 'kopf' | 'zahl' | undefined;
+    if (d.max > 0) b.have[id] = Math.min(d.max, (b.have[id] || 0) + 1);
+    const now = d.now;
+    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
+    if (now?.packs) { this.s.packs += now.packs; this.emit('pack'); }
+    if (now?.balls) { const v = Math.max(1, this.px.avgBall); this.rainBalls(now.balls, v * now.balls); }
+    if (now?.coin && !inner) {
+      coin = rnd() < 0.5 ? 'kopf' : 'zahl';
+      const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4).filter(x => x !== 'muenze').slice(0, coin === 'kopf' ? 2 : 1);
+      for (const x of more) got.push(...this.takeBoon(x, auto, true).got);
+    }
+    if (inner) return { got };
+    this.st = computeStats(this.s);
+    this.emit('stats');
+    if (!this.headless) {
+      const what = coin ? `Münzwurf: ${coin === 'kopf' ? 'Kopf' : 'Zahl'}! ${got.slice(1).join(' + ')}` : d.name;
+      this.banner = { text: auto ? 'Bonus von selbst gewählt' : 'Bonus gewählt!', sub: auto ? `${what} (du warst weg, die Wahl lag schon länger)` : what, life: 3.5, color: '#ffcf6a' };
+    }
+    return { got, coin };
   }
 
   private nextField() {
@@ -3596,6 +3781,7 @@ export class Game {
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
     this.cozy.render(ctx);
+    this.play.render(ctx); // Runde 34: Spielecken (Wippe, Ballkiste, Laterne)
     this.snug.renderAreal(ctx);
     this.snug.renderRain(ctx);
     this.renderFog(ctx);
@@ -3629,8 +3815,9 @@ export class Game {
       k.fleeSeen = k.mode === 'flee';
       if (k.scare && k.scare > 0) k.scare -= rdt;
       if (k.toss && k.toss > 0) k.toss -= rdt;
-      const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : 'walk';
-      const special = k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
+      const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : sp('mwalk') ? 'mwalk' : 'walk';
+      const playA = k.playing && k.rest > 0 ? this.play.anim(k, moving, sp) : '';
+      const special = playA ? playA : k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
         : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
@@ -3658,7 +3845,7 @@ export class Game {
         : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
         : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
         : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
-      const anim0 = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
+      const anim0 = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && (k.playing || (k.seat === k.seat && k.seat !== undefined))) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
       // Runde 13 (nur Optik): beim Herumstehen ab und zu gähnen, am Kopf kratzen, Staub abschütteln oder summen
       let anim = anim0 === 'idle' && !moving && !k.mining ? fidget(k.phase, t, sp) : anim0;
       // Runde 23 (Feedback der Person: Animationen buggy und zu schnell): kurze Wechsel zwischen Laufen/Stehen/Hüpfen
@@ -3696,6 +3883,7 @@ export class Game {
       } else hopY = grounded ? (moving ? -Math.abs(Math.sin(stepPh * Math.PI)) * (k.mode === 'carry' ? 1.8 : 1.4) : restBreath(anim, t, k.phase))
         : air === 'fly' ? Math.sin(t * 5 + k.phase * 3) * (moving ? 0.8 : 1.4) // schwebt sanft auf und ab
         : -Math.abs(Math.sin(stepPh * Math.PI)) * 4;
+      if (k.playing && k.rest > 0 && grounded) hopY += this.play.lift(k); // Runde 34: auf der Wippe auf und ab
       if (grounded) {
         // kleiner Schatten unter den Füßen, Staubwölkchen bei jedem Schritt
         ctx.fillStyle = 'rgba(4,1,10,0.34)';
@@ -3739,6 +3927,14 @@ export class Game {
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
       if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
+      const aura = MYTHIC_AURA[k.kind];
+      if (aura) {
+        // Runde 33: sanfte Aura hinter dem Körper (langsam atmend, kein Blinken) und ein paar Funken in Artfarbe
+        softGlow(ctx, k.x, dy, aura.r, aura.rgb, 0.32 + 0.06 * Math.sin(t * 1.6 + k.phase));
+        if (rnd() < 4 * gdt && this.parts.length < FX.cap)
+          this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 12, y: dy + 2 - rnd() * 8, vx: (rnd() - 0.5) * 6, vy: aura.rise - rnd() * 6, life: 0.9, max: 0.9,
+            color: aura.sparks[Math.floor(rnd() * aura.sparks.length)], size: 1, grav: 0 });
+      }
       if (k.wing && k.wing > 0.05) this.drawWings(ctx, k, dy, fh, (sh?.frameW ?? 16) * ws.scale * ws.sx, t);
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
@@ -3778,6 +3974,8 @@ export class Game {
       }
     }
 
+    this.renderMythic(ctx, rdt);
+    this.play.renderFront(ctx); // Runde 34: Bälle zwischen spielenden Krümeln
     this.life.renderBees(ctx);
     this.life.renderSnow(ctx);
     this.monsters.render(ctx);
@@ -5230,6 +5428,10 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 34: Spielecke (Spielpausen an Ort und Stelle; mit Grafik zur Spielecke laufen und spielen) */
+  play = new Playground(this);
+  playOn = false;
+  playBoost = 1;
   /** Runde 29: Minenschacht und Lagerhöhle ausgeschmückt (nur Optik) */
   mineDeco = new MineDeco(this);
   /** Runde 21: Wasser fließt nach unten und versickert (nur Optik, siehe waterflow.ts) */

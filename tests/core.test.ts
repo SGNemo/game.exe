@@ -196,7 +196,7 @@ describe('Pack-Sorten', () => {
     for (let i = 0; i < 50; i++) {
       const cards = rollPackCards('holo', 3, 0);
       expect(cards.length).toBe(3 + PACK_KINDS.holo.extraCards);
-      expect(cards.some(c => c.def.rarity === 'epic' || c.def.rarity === 'legendary')).toBe(true);
+      expect(cards.some(c => c.def.rarity === 'epic' || c.def.rarity === 'legendary' || c.def.rarity === 'mythic')).toBe(true);
     }
   });
 });

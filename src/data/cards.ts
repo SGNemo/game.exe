@@ -2,7 +2,7 @@
 import { pct } from '../format';
 import { MAX_LEVEL } from './levels';
 
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges' | 'Held';
 
 export const RARITY: Record<Rarity, { name: string; weight: number; maxLevel: number; color: string }> = {
@@ -10,6 +10,8 @@ export const RARITY: Record<Rarity, { name: string; weight: number; maxLevel: nu
   rare: { name: 'Selten', weight: 23, maxLevel: MAX_LEVEL, color: '#5ab0ff' },
   epic: { name: 'Episch', weight: 6, maxLevel: MAX_LEVEL, color: '#c77dff' },
   legendary: { name: 'Legendär', weight: 1, maxLevel: MAX_LEVEL, color: '#ffc94a' },
+  // Runde 33 (Wunsch der Person): über Legendär, sehr selten, nur besondere Krümel mit Aura
+  mythic: { name: 'Mythisch', weight: 0.15, maxLevel: MAX_LEVEL, color: '#ff6fae' },
 };
 
 export interface CardIcon {
@@ -68,9 +70,13 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   spiegel: { sheet: 'krumel_spiegel', tint: '#c4d0e8', fallback: 'krumel' },
   // Flauschiger Schnee-Krümel (Wunsch der Person, eigene Art)
   flausch: { sheet: 'krumel_flausch', tint: '#e6eef8', fallback: 'krumel', scale: 1.05 },
+  // Runde 33: Mythisch (sehr selten, eigene Aura, eigene Animation, eigene Fähigkeit)
+  mond: { sheet: 'krumel_mond', tint: '#a8b8f0', fallback: 'krumel' },
+  phoenix: { sheet: 'krumel_phoenix', tint: '#ff7a3a', fallback: 'krumel' },
+  uhrwerk: { sheet: 'krumel_uhrwerk', tint: '#d8a84a', fallback: 'krumel' },
 };
 /** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
-export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170, flausch: 70 };
+export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170, flausch: 70, mond: 50, phoenix: 110, uhrwerk: 160 };
 /** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
 export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
   const w = WORKERS[kind];
@@ -150,6 +156,13 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Spiegel-Krümel: machen die Fähigkeit eines anderen Krümels im Schwarm nach`, icon: wicon('spiegel', 'cast') },
   { id: 'flausch', name: 'Flausch-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.flausch,
     effect: l => `${l} Flausch-Krümel: kuschelig rund, werfen Schneebälle im Bogen auf Blöcke in der Nähe`, icon: wicon('flausch', 'cast') },
+  // Runde 33: Mythisch
+  { id: 'mond', name: 'Mond-Krümel', rarity: 'mythic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.mond,
+    effect: l => `${l} Mond-Krümel: schweben, und ihr Mondregen trifft mehrere Blöcke ringsum mit sanften Strahlen`, icon: wicon('mond', 'cast') },
+  { id: 'phoenix', name: 'Phönix-Krümel', rarity: 'mythic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.phoenix,
+    effect: l => `${l} Phönix-Krümel: machen nie Pause und setzen mit ihren Flammenflügeln 3×3 Blöcke in Brand`, icon: wicon('phoenix', 'cast') },
+  { id: 'uhrwerk', name: 'Uhrwerk-Krümel', rarity: 'mythic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.uhrwerk,
+    effect: l => `${l} Uhrwerk-Krümel: ziehen sich auf und machen alle Krümel in der Nähe eine Weile schneller`, icon: wicon('uhrwerk', 'cast') },
   // Werkzeuge
   { id: 'diamant', name: 'Diamant-Zähne', rarity: 'common', kind: 'Werkzeug',
     effect: l => `Krümel-Schaden +${pct(0.15 * l)}`, icon: { sheet: 'block', anim: 'crystal' } },
@@ -200,6 +213,7 @@ export function rollRarity(luck: number, rnd: () => number = Math.random): Rarit
     ['rare', RARITY.rare.weight * (1 + luck)],
     ['epic', RARITY.epic.weight * (1 + 2 * luck)],
     ['legendary', RARITY.legendary.weight * (1 + 3 * luck)],
+    ['mythic', RARITY.mythic.weight * (1 + 4 * luck)],
   ];
   const total = w.reduce((a, [, v]) => a + v, 0);
   let r = rnd() * total;
@@ -213,8 +227,10 @@ export function rollRarity(luck: number, rnd: () => number = Math.random): Rarit
 export const cardOpen = (c: CardDef, depth: number) => !c.minDepth || depth >= c.minDepth;
 
 export function rollCard(luck: number, rnd: () => number = Math.random, depth = Infinity): CardDef {
-  const rarity = rollRarity(luck, rnd);
-  const pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth));
+  let rarity = rollRarity(luck, rnd);
+  let pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth));
+  // Runde 33: Mythisch gibt es erst ab Tiefe – vorher wird daraus eine legendäre Karte
+  if (!pool.length && rarity === 'mythic') { rarity = 'legendary'; pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth)); }
   return pool[Math.floor(rnd() * pool.length)];
 }
 

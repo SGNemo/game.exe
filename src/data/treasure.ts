@@ -23,7 +23,7 @@ export const RELICS: RelicDef[] = [
 export const RELIC_BY_ID: Record<string, RelicDef> = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
 /** Gewichte der Seltenheiten beim Fund. */
-export const RELIC_WEIGHT: Record<Rarity, number> = { common: 60, rare: 28, epic: 10, legendary: 2 };
+export const RELIC_WEIGHT: Record<Rarity, number> = { common: 60, rare: 28, epic: 10, legendary: 2, mythic: 0 };
 
 /** Würfelt ein Fundstück: erst Seltenheit (Glück hilft), dann eines aus der Gruppe. */
 export function rollRelic(luck = 0, rnd: () => number = Math.random): RelicDef {

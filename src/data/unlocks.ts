@@ -9,6 +9,7 @@ import { echoShare } from './endgame'; // nicht aus progress: Kreis-Import (prog
 import { AUTO_SWITCH, autoTaktMult } from './autoshop';
 import { cosmosOpen } from './cosmos';
 import { plannedCells, PORTAL_MIN_CELLS } from './portals';
+import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
 // ---------------- Freischaltungen ----------------
 export interface UnlockDef {
@@ -90,7 +91,7 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= SHINY_DEPTH || (s.totals.shinies || 0) > 0 || kern(s) },
   { id: 'album', name: 'Erz-Album', text: 'Zonen-Erz bringt Sticker. Volle Album-Seite = mehr Bonus.',
     when: s => (depth(s) >= ALBUM_DEPTH && sum(s.zoneOre) >= 10) || kern(s) },
-  { id: 'fusion', name: 'Karten-Fusion', text: '3 gleiche Karten = 1 Shiny-Karte. Das Level bleibt.',
+  { id: 'fusion', name: 'Karten-Fusion', text: 'Doppelte Karten verschmelzen von selbst zu Shiny-Karten. Das Level bleibt.',
     when: s => (depth(s) >= 28 && s.packsOpened >= 20) || has(s.fused) || kern(s) },
   { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
     when: s => depth(s) >= ERFOLGE_DEPTH || (s.gemsTotal || 0) > 0 || kern(s) },
@@ -130,6 +131,12 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => (depth(s) >= TIEFKRUEMEL_DEPTH && !!s.unlocked?.packs) || kern(s) },
   { id: 'gluecksrad', name: 'Glücksrad', text: 'Im Dorf kann jetzt ein Glücksrad gebaut werden. Es lädt sich von selbst auf.',
     when: s => (!!s.unlocked?.dorf && depth(s) >= 50 && lv(s, 'tavern') >= 3) || lv(s, 'gluecksrad') > 0 },
+  // Runde 34 (Wunsch der Person: Stein ist schwer zu bekommen): Werke im Dorf machen von selbst Baumaterial.
+  // Gleiche Zahlen wie BUILD_REQ steinbruch/saegewerk (data/werkhof.ts).
+  { id: 'steinbruch', name: 'Steinbruch', text: 'Im Dorf kann jetzt ein Steinbruch gebaut werden. Er macht von selbst Stein.',
+    when: s => (!!s.unlocked?.dorf && depth(s) >= STEINBRUCH_DEPTH) || lv(s, 'steinbruch') > 0 },
+  { id: 'saegewerk', name: 'Sägewerk', text: 'Neben dem Steinbruch geht jetzt ein Sägewerk. Es macht von selbst Holz.',
+    when: s => (lv(s, 'steinbruch') > 0 && depth(s) >= SAEGEWERK_DEPTH) || lv(s, 'saegewerk') > 0 },
   { id: 'wunsch', name: 'Wunschbrunnen', text: 'Der Brunnen ist groß genug: Jetzt geht der Wunschbrunnen.',
     when: s => (lv(s, 'well') >= 4 && depth(s) >= 60) || lv(s, 'wishwell') > 0 },
   { id: 'tiergarten', name: 'Tiere befreien', text: 'Tief unten warten Tiere in Käfigen. Befreite Tiere ziehen ins Dorf.',

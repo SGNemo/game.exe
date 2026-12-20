@@ -50,6 +50,7 @@ import { initAwaySummary, noteBack, showAwaySummary, updateAwaySummary } from '.
 import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
+import { initBoonHud, updateBoonHud } from './ui/boons';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
@@ -84,12 +85,14 @@ function applyOffline(s: GameState, now: number) {
   s.totals.ore += r.ore;
   s.shards += r.shards;
   s.packs += r.giftPacks;
+  if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
+  if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
-  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls });
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz });
 }
 
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
@@ -274,6 +277,7 @@ async function start() {
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
+  initBoonHud(game); // Runde 34: Boni-Wahl
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
@@ -554,6 +558,7 @@ async function start() {
     updateGoals(game);
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
+    updateBoonHud(game, 0.1);
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
