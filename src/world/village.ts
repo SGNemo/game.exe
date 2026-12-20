@@ -1524,7 +1524,7 @@ export class Village {
       lines.push(`Jede Stufe: dauerhaft +1 % Kernsplitter (jetzt +${Math.round((monKernMult(s) - 1) * 100)} %)`);
       return { title, lines, buttons: [{ label: 'Ziele ansehen', act: () => this.g.onDenkmal?.() }] };
     } else if (p.kind === 'tiergarten') {
-      title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
+      title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Klick auf den Tiergarten = hinein, dort Tiere streicheln (kurz mehr Erz). Die Tiergarten-Upgrades stehen links.');
       // Runde 30 (Wunsch der Person): sichtbar machen, was die Tiere bringen
       const zb = zooBonusText(s.zoo);
       if (zb) lines.push(`Deine Tiere geben dir für immer: ${zb}`);
