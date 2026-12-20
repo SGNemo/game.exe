@@ -213,6 +213,8 @@ const PLINKO_SOFT = 20;
 export interface Krumel {
   /** Runde 38 (nur Optik): Zeit bis zum nächsten Satz eines Helden */
   sayT?: number;
+  /** Runde 38 (nur Optik): Kopf-Lage des zuletzt gemalten Bildes, für Fähnchen und Namen der Helden */
+  headX?: number; headY?: number;
   kind: KKind; weight: number; shiny: boolean;
   x: number; y: number; vx: number; vy: number;
   target: number; tx: number; ty: number; sx: number; sy: number;
@@ -2523,10 +2525,13 @@ export class Game {
   }
   /** Namensschild und kleines Banner über jedem Helden; ab und zu ein Satz (nur Optik, Math.random). */
   private renderHeroes(ctx: CanvasRenderingContext2D, dt: number) {
+    const labels: [number, number][] = [];
     for (const k of this.krumel) {
-      if (!HERO_KINDS.has(k.kind) || !this.onScreen(k.x, k.y)) continue;
+      if (!HERO_KINDS.has(k.kind) || k.headY === undefined) continue; // nur wenn der Held in diesem Bild gemalt wurde
       const h = HELD_BY_ID[k.kind];
-      const x = Math.round(k.x), top = Math.round(k.y) - 13;
+      // Fähnchen sitzt am gemalten Kopf (Sitzen, Hüpfen, Seil, Boden-Ausgleich), nicht an k.y
+      const x = Math.round(k.headX!), top = Math.round(k.headY) - 1;
+      k.headX = k.headY = undefined;
       // kleines Banner: Stange + Fähnchen in Heldenfarbe (fest, kein Blinken)
       ctx.fillStyle = '#1a1020';
       ctx.fillRect(x - 1, top - 1, 3, 7);
@@ -2541,9 +2546,12 @@ export class Game {
       k.sayT = (k.sayT ?? 20 + Math.random() * 40) - dt;
       if (k.sayT <= 0 && k.mining && !this.quiet) {
         k.sayT = 45 + Math.random() * 60;
-        this.float(k.x, k.y - 22, h.says[Math.floor(Math.random() * h.says.length)], h.color, 7);
+        this.float(x, top - 8, h.says[Math.floor(Math.random() * h.says.length)], h.color, 7);
       }
       if (this.zoom < 1.2) continue;
+      // Namen nicht übereinander (z. B. mehrere Helden am Lagerfeuer): wer zu nah an einem schon gezeigten steht, bleibt ohne Namen
+      if (labels.some(([lx, ly]) => Math.abs(lx - x) < 34 && Math.abs(ly - top) < 8)) continue;
+      labels.push([x, top]);
       ctx.save();
       ctx.font = '5px "Pixelify Sans", monospace';
       ctx.textAlign = 'center';
@@ -4247,6 +4255,7 @@ export class Game {
             color: aura.sparks[Math.floor(rnd() * aura.sparks.length)], size: 1, grav: 0 });
       }
       if (k.wing && k.wing > 0.05) this.drawWings(ctx, k, dy, fh, (sh?.frameW ?? 16) * ws.scale * ws.sx, t);
+      if (hero) { k.headX = k.x + wob + lungeX; k.headY = dy - fh / 2; }
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
         ctx.translate(0, gv);
