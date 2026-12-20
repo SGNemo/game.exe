@@ -368,6 +368,21 @@ export function zooBonus(z: ZooState | undefined): Record<ZooBonus, number> {
   return out;
 }
 
+/**
+ * Runde 30 (Wunsch der Person: man wusste nicht, dass Tiere etwas bringen): Bonus einer Art in Worten,
+ * z. B. „Erz +4 %“ (mindestens Stufe 1, damit auch ein neues Tier zeigt, was es gibt).
+ */
+export function animalBonusText(z: ZooState | undefined, id: string): string {
+  const a = ANIMAL_BY_ID[id];
+  if (!a) return '';
+  return `${BONUS_NAME[a.bonus]} +${pct(a.per * Math.max(1, friendLevel(friendPoints(z, id))))}`;
+}
+/** Alle Tier-Boni zusammen in Worten („Erz +6 % · Tempo +3 %“), leer ohne Tiere. */
+export function zooBonusText(z: ZooState | undefined): string {
+  const b = zooBonus(z);
+  return (Object.keys(BONUS_NAME) as ZooBonus[]).filter(k => b[k] > 0).map(k => `${BONUS_NAME[k]} +${pct(b[k])}`).join(' · ');
+}
+
 export function zooStats(s: GameState, L: (id: string) => number): ZooStats {
   const b = zooBonus(s.zoo);
   return {

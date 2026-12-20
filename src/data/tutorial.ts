@@ -8,6 +8,7 @@ import type { GameState } from '../state';
 import { canKernbruch } from './progress';
 import { isUnlocked, UNLOCKS } from './unlocks';
 import { UPGRADES } from './upgrades';
+import { BUILD_HELP, buildHelpText } from './buildhelp';
 
 /**
  * Wohin der Pfeil zeigt. Der erste sichtbare Kandidat gewinnt. Vor allen Kandidaten wird
@@ -108,7 +109,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('tiefkruemel', 'Neue Krümel-Arten mit eigenen Kräften. Sie kommen aus Packs, tiefer gibt es mehr.', 'Knopf „Packs“, dann „Karten“', ['#btn-packs']),
   neu('gluecksrad', 'Bau das Glücksrad im Dorf. Es lädt sich auf, ein Dreh bringt Erz, Kugeln oder Packs.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau das Glücksrad', s => lv(s, 'gluecksrad') >= 1), cam: 'village' }),
   neu('wunsch', 'Wirf Erz in den Wunschbrunnen und wünsch dir etwas.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Wunschbrunnen', s => lv(s, 'wishwell') >= 1), cam: 'village' }),
-  neu('tiergarten', 'Käfige im Feld: Krümel befreien die Tiere. Im Dorf kannst du sie streicheln.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
+  neu('tiergarten', 'Käfige im Feld: Krümel befreien Tiere. Jedes Tier gibt dir für immer einen Bonus.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
   neu('kernblick', 'Ganz unten wartet der Kern. Brich ihn auf: alles startet neu, aber stärker.', 'Knopf „Kern“ oben', ['#btn-kern']),
   neu('ruhm', 'Besondere Krümel bekommen einen Platz in der Halle.', 'Im Dorf', ['world:village']),
   neu('meister', 'Lange Ziele über viele Läufe. Jedes Siegel bringt Splitter.', 'Knopf „Kern“', ['#btn-kern']),
@@ -136,7 +137,22 @@ export const HURDLE_TIPS: TipDef[] = [
     where: 'Upgrade-Leiste, Reiter Auto', targets: ['tab:auto'], when: s => (s.kern?.count || 0) > 0 },
 ];
 
-export const ALL_TIPS: TipDef[] = [...START_TIPS, ...UNLOCK_TIPS, ...HURDLE_TIPS];
+/**
+ * Runde 30 (Wunsch der Person): beim ersten Bau eines wichtigen Gebäudes sagen, was es bringt und wo man es nutzt;
+ * beim ersten Tier sagen, dass Tiere etwas bringen. Pfeil zeigt aufs Gebäude (world:prop:<id>).
+ */
+export const BUILD_TIPS: TipDef[] = [
+  ...Object.entries(BUILD_HELP).filter(([, h]) => h.tip).map(([id]): TipDef => ({
+    id: 'bau_' + id, kind: 'neu', title: `Gebaut: ${UPGRADES.find(u => u.id === id)?.name ?? id}`, text: buildHelpText(id),
+    where: 'Im Dorf: Klick aufs Gebäude', targets: ['world:prop:' + id, 'tab:bldg'], when: s => lv(s, id) >= 1,
+  })),
+  { id: 'tierbonus', kind: 'neu', title: 'Tiere helfen dir', text: 'Jedes Tier gibt dir für immer einen Bonus. Mehr Tiere einer Art = mehr Bonus.',
+    where: 'Im Dorf: Tiergarten anklicken', targets: ['world:prop:tiergarten', 'world:village'], when: s => (s.zoo?.freed || 0) >= 1 },
+];
+/** Merker im Spielstand: ab dieser Fassung gibt es Bau-Tipps (ältere Stände: schon Gebautes gilt als gesehen). */
+export const BUILD_TIPS_VER = 1;
+
+export const ALL_TIPS: TipDef[] = [...START_TIPS, ...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS];
 export const TIP_BY_ID: Record<string, TipDef> = Object.fromEntries(ALL_TIPS.map(t => [t.id, t]));
 
 /** Gesehen? (s.tips: id -> 1) */
@@ -154,7 +170,7 @@ export function nextTip(s: GameState): TipDef | null {
     }
     s.tips.start_done = 1;
   }
-  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS]) if (!tipSeen(s, t.id) && t.when(s)) return t;
+  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS]) if (!tipSeen(s, t.id) && t.when(s)) return t;
   return null;
 }
 
@@ -190,10 +206,15 @@ export function readTips(data: unknown, s: GameState): Record<string, number> {
   const out: Record<string, number> = {};
   if (data && typeof data === 'object') {
     for (const [k, v] of Object.entries(data as Record<string, unknown>)) if (Number(v) > 0) out[k] = k.startsWith('a_') && Number(v) >= 2 ? 2 : 1;
+    if (!out.bau_v) { // Runde 30: was schon steht, kennt man (keine Tipp-Flut)
+      for (const t of BUILD_TIPS) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
+      out.bau_v = BUILD_TIPS_VER;
+    }
     return out;
   }
   out.start_done = 1;
   for (const t of START_TIPS) out[t.id] = 1;
-  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS]) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
+  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS]) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
+  out.bau_v = BUILD_TIPS_VER;
   return out;
 }
