@@ -4026,6 +4026,38 @@ export class Game {
    * mit einer schnurgeraden Linie über der Höhle; jetzt hängt sie in kleinen, unregelmäßigen Zungen herab und wirft
    * einen weichen Schatten. Nur Optik, fest aus der Spalte (kein rnd()).
    */
+  /**
+   * Runde 31 (nur Optik): Das Gestein neben dem Feld greift in unregelmäßigen Zungen über den festen Rand-Fels
+   * der äußersten Spalten, statt mit einer schnurgeraden senkrechten Kante zu enden. Nur über Fels/Randzellen.
+   */
+  renderSideLip(ctx: CanvasRenderingContext2D) {
+    const f = this.field, v = this.view;
+    if (this.zoom < 0.9) return;
+    const pat = this.rockPattern(ctx, false);
+    if (!pat) return;
+    const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 11, 2654435761) >>> 0) % 1000) / 1000;
+    const y0 = Math.max(0, Math.floor(v.y0 / 2) * 2), y1 = Math.min(f.height, Math.ceil(v.y1));
+    for (const side of [0, 1] as const) {
+      const ex = side === 0 ? f.left : f.left + f.width;
+      if (ex < v.x0 - 16 || ex > v.x1 + 16) continue;
+      const col = side === 0 ? 0 : f.cols - 1;
+      const tip: [number, number, number][] = [];
+      ctx.fillStyle = pat;
+      for (let y = y0; y < y1; y += 2) {
+        const i = f.at(col, Math.floor(y / BLOCK));
+        if (i < 0 || !(f.solid[i] || f.edge[i]) || f.isChasm(i)) continue;
+        const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
+        const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
+        const w = Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 8);
+        const x = side === 0 ? ex : ex - w;
+        ctx.fillRect(x, y, w, 2);
+        tip.push([side === 0 ? ex + w : ex - w - 1, y, w]);
+      }
+      ctx.fillStyle = 'rgba(8,4,14,0.45)';
+      for (const [x, y] of tip) ctx.fillRect(x, y, 1, 2);
+    }
+  }
+
   private renderEarthLip(ctx: CanvasRenderingContext2D) {
     const f = this.field, v = this.view;
     if (v.y0 > BLOCK * 2 || v.y1 < 0 || this.zoom < 0.9) return;
@@ -4404,7 +4436,7 @@ export class Game {
     };
     // Pixel-Radius des Lichts -> Zellen (kleine Funzeln zählen nicht)
     const cells = (r: number) => r < 16 ? 0 : Math.min(6, Math.max(2.5, r / 9));
-    for (const [x, y] of this.torchSpots()) if (!this.intro?.hidesTorch(x, y)) add(x, y - 4, 6);
+    for (const [x, y] of this.shownTorches()) if (!this.intro?.hidesTorch(x, y)) add(x, y - 4, 6);
     for (const [x, y, r] of this.ambience.lights) { const R = cells(r); if (R) add(x, y, R); }
     for (const [x, y, r] of this.scenery.lights) { const R = cells(r * 2.4); if (R) add(x, y, R); }
     for (const src of [this.build.lights(), this.expedition.lights(), this.zoo.lights(), this.curios.lights()])
@@ -4777,7 +4809,7 @@ export class Game {
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
     const t = this.time;
-    for (const [x, y] of this.torchSpots()) if (!this.intro?.hidesTorch(x, y)) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
+    for (const [x, y] of this.shownTorches()) if (!this.intro?.hidesTorch(x, y)) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
     // leuchtende Blöcke und Höhlen-Deko (Kristalle, Pilze, Lava) scheinen durch die Dunkelheit
     const ol = this.oreLights;
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
@@ -4963,10 +4995,7 @@ export class Game {
     this.ambience.renderSurface(ctx);
     for (const c of f.ropeCols) this.drawRope(ctx, f.left + c * BLOCK + BLOCK / 2, c);
     this.intro?.renderCover(ctx, pat); // Runde 20: Intro beim ersten Start, Schacht noch nicht gegraben
-    // Schacht-Kanten des Feldes
-    ctx.fillStyle = 'rgba(181,107,255,0.25)';
-    ctx.fillRect(f.left - 1, 0, 1, f.height);
-    ctx.fillRect(f.left + f.width, 0, 1, f.height);
+    // Runde 31: keine gerade lila Rahmenlinie mehr an den Feld-Seiten (Fels und Feld gehen ineinander über)
     ctx.fillStyle = '#1a0f2a';
     ctx.fillRect(x0, f.height, f.left - x0, 3);
     ctx.fillRect(f.left + f.width, f.height, x1 - f.left - f.width, 3);
@@ -5222,10 +5251,48 @@ export class Game {
     return out;
   }
 
+  /**
+   * Runde 31 (nur Optik): wo die Fackeln zu sehen sind. Krümel-Fackeln stehen auf dem Boden statt frei in der Luft
+   * (nach Abbau der Umgebung fielen sie sonst als gleichmäßiges Gitter auf), die Fackeln am Feldrand stehen nicht
+   * mehr in starrem Takt. Die Spiel-Wirkung (`torchSpots`, Fackel-Bonus) bleibt unverändert.
+   */
+  shownTorches(): [number, number][] {
+    const f = this.field;
+    const src = this.torchSpots();
+    const c = this.shownTorchCache;
+    if (c && c.src === src && c.t === this.time) return c.out;
+    const out: [number, number][] = [];
+    const n0 = 4 + f.torches.length;
+    for (let k = 0; k < Math.min(4, src.length); k++) out.push(src[k]);
+    const free = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && f.isOpen(i); };
+    for (const cell of f.torches) {
+      let x = f.x(cell), y = f.y(cell);
+      const held = !free(x, y + 1) || y + 1 >= f.rows || !free(x - 1, y) || !free(x + 1, y);
+      if (!held) {
+        let d = 1;
+        while (d <= 10 && y + d < f.rows && free(x, y + d)) d++;
+        if (d > 10) continue; // tief unten kein Boden in Sicht: Fackel nicht zeigen
+        y += d - 1;
+      }
+      const [cx, cy] = f.center(f.at(x, y));
+      if (out.some(([ox, oy], j) => j >= 4 && Math.abs(ox - cx) < BLOCK * 2 && Math.abs(oy - cy) < BLOCK * 2)) continue;
+      out.push([cx, cy + 2]);
+    }
+    for (let k = n0; k < src.length; k++) {
+      const [x, y] = src[k], r = Math.round(y / BLOCK), side = x < f.left ? 0 : 1;
+      const h = ((r * 2654435761 + side * 40503 + f.layer * 97) >>> 0) % 1000 / 1000;
+      if (h < 0.25) continue; // nicht jede Stelle hat eine Fackel
+      out.push([x + (side ? 1 : -1) * Math.round(h * 4), y + Math.round((h - 0.5) * 5) * BLOCK / 2]);
+    }
+    this.shownTorchCache = { src, t: this.time, out };
+    return out;
+  }
+  private shownTorchCache: { src: [number, number][]; t: number; out: [number, number][] } | null = null;
+
   private renderTorches(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     const own = hasSheet('torch');
-    for (const [x, y] of this.torchSpots()) {
+    for (const [x, y] of this.shownTorches()) {
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
       if (!this.inView(x, y, 32) || this.intro?.hidesTorch(x, y)) continue;
       // warmes Feuerlicht: weiter, weicher Schein in Orange, heller Kern in Gelb
