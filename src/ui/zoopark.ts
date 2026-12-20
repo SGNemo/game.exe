@@ -4,7 +4,7 @@
 // Klick auf ein Tier = streicheln bzw. Wunsch erfüllen (dieselbe Logik wie im Dorf, `game.zoo`).
 // Nur Optik: Bewegung und Plätze hier rechnen mit Math.random, nichts davon wird gespeichert.
 import { drawSprite, hasAnim } from '../assets';
-import { ANIMAL_BY_ID, ANIMALS, growProgress, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
+import { ANIMAL_BY_ID, ANIMALS, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
 import { WISH_NAME } from '../data/zoo';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -327,11 +327,6 @@ class ZooPark {
   }
 
   /** Größe eines Babys im Gebiet: das älteste wächst sichtbar mit. */
-  private babyScale(w: Walker): number {
-    if (!w.baby) return 1;
-    const first = this.walkers.find(o => o.id === w.id && o.baby) === w;
-    return first ? 1 + 0.34 * growProgress(this.g.s.zoo, w.id) : 1;
-  }
 
   /** Runde 26 (Wunsch der Person: gemütlich, Nacht-Look): immer Abend bis Nacht, nie heller Tag. */
   private night(): number { return 0.82 + 0.18 * (1 - daylight(dayPhase(this.g.time))); }
@@ -778,8 +773,8 @@ class ZooPark {
     const babyAnim = w.id + '_baby' + anim;
     if (w.baby && hasAnim(sheet, babyAnim)) {
       // eigene Baby-Bilder: pixelgenau in Originalgröße (schon klein gemalt)
-      const bs = this.babyScale(w);
-      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - Math.round(18 * bs), { flip: w.dir < 0, scale: bs, tint: w.shiny ? '#ffc838' : undefined });
+      // pixelgenau (Maßstab 1), sonst verzerren die Pixel (Wunsch der Person: klare Pixel-Art)
+      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - 18, { flip: w.dir < 0, tint: w.shiny ? '#ffc838' : undefined });
     } else if (hasAnim(sheet, w.id + anim)) {
       c.imageSmoothingEnabled = w.baby;
       drawSprite(c, sheet, w.id + anim, t + w.phase, Math.round(w.x), Math.round(fy) - 18 * s, { flip: w.dir < 0, scale: s, tint: w.shiny ? '#ffc838' : undefined });
