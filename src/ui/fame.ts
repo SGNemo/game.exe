@@ -1,3 +1,5 @@
+import { HELDEN } from '../data/helden';
+import { openHelden } from './helden';
 // Ruhmeshalle-Fenster (Runde 8, Ausbau Runde 9). Öffnet per Klick auf die Halle im Dorf, im Kern-Menü oder im Hauptmenü.
 // Aufbau: Ehren-Podest mit goldenen Statuen der drei Besten, darunter die Galerie (Porträts mit Licht, Namensschild),
 // Klick auf ein Bild öffnet den Lebenslauf (Taten, Level, Lieblings-Erz, Umbenennen).
@@ -157,6 +159,7 @@ function renderHall(game: Game, body: HTMLElement, open: (e: FameEntry) => void)
   body.innerHTML = `
     <h2 class="fame-h"><span class="fame-hico"></span>Ruhmeshalle</h2>
     <p class="rc-dim">Deine besonderen Krümel, für immer. Klick = Lebenslauf.</p>
+    <button class="fame-heroes">Helden-Krümel (${(s.helden ?? []).length}/${HELDEN.length})</button>
     ${headInfo(s, list.length)}
     <div class="fame-hall" style="${wallCss()}">
       <div class="fame-dust"></div>
@@ -166,6 +169,7 @@ function renderHall(game: Game, body: HTMLElement, open: (e: FameEntry) => void)
     </div>
     <p class="rc-dim fame-how">Wer kommt hierher? ${(Object.keys(FAME_REASONS) as FameWhy[]).map(w => `<b style="color:${FAME_REASONS[w].color}">${esc(FAME_REASONS[w].name)}</b> (${esc(FAME_REASONS[w].text)})`).join(' · ')}</p>`;
   if (hasAnim('ruhmeshalle', 'idle')) body.querySelector('.fame-hico')!.appendChild(spriteCanvas('ruhmeshalle', 'idle', 1));
+  body.querySelector('.fame-heroes')?.addEventListener('click', () => openHelden(game, () => openFameHall(game)));
   // Staubkörnchen im Licht
   const dust = body.querySelector('.fame-dust')!;
   for (let i = 0; i < 18; i++) {

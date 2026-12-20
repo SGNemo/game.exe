@@ -79,6 +79,11 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   mond: { sheet: 'krumel_mond', tint: '#a8b8f0', fallback: 'krumel' },
   phoenix: { sheet: 'krumel_phoenix', tint: '#ff7a3a', fallback: 'krumel' },
   uhrwerk: { sheet: 'krumel_uhrwerk', tint: '#d8a84a', fallback: 'krumel' },
+  // Runde 38: Helden-Krümel (data/helden.ts), Einzelstücke ohne Karte
+  oma: { sheet: 'krumel_held_oma', tint: '#e8c8f0', fallback: 'krumel' },
+  bruno: { sheet: 'krumel_held_bruno', tint: '#ff9a5a', fallback: 'krumel' },
+  pip: { sheet: 'krumel_held_pip', tint: '#8ad8ff', fallback: 'krumel' },
+  mo: { sheet: 'krumel_held_mo', tint: '#9ae07a', fallback: 'krumel' },
 };
 /** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
 export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170, flausch: 70, mond: 50, phoenix: 110, uhrwerk: 160, igel: 15, wolke: 35, laterne: 130, golem: 250 };

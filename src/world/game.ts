@@ -102,6 +102,10 @@ import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
+import { HELD_BY_ID, HELD_IDS, heldDue, chainCells, type Held } from '../data/helden';
+import { outlined } from './label';
+/** Runde 38: Helden-Krümel (data/helden.ts) – je Held genau ein Krümel. */
+const HERO_KINDS = new Set<string>(HELD_IDS);
 
 export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer' | 'maulwurf' | 'fackler' | 'sammler'
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
@@ -109,7 +113,8 @@ export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer
   | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten'
   | 'pilz' | 'imker' | 'spiegel' | 'flausch'
   | 'mond' | 'phoenix' | 'uhrwerk'
-  | 'igel' | 'wolke' | 'laterne' | 'golem';
+  | 'igel' | 'wolke' | 'laterne' | 'golem'
+  | 'oma' | 'bruno' | 'pip' | 'mo';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
@@ -118,9 +123,10 @@ const KIND_MULT: Record<KKind, number> = {
   pilz: 2, imker: 1.5, spiegel: 3, flausch: 1.8,
   mond: 3, phoenix: 3, uhrwerk: 2,
   igel: 1.3, wolke: 1.5, laterne: 2, golem: 4,
+  oma: HELD_BY_ID.oma.mult, bruno: HELD_BY_ID.bruno.mult, pip: HELD_BY_ID.pip.mult, mo: HELD_BY_ID.mo.mult,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
-const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2, golem: 0.7, igel: 1.1 };
+const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2, golem: 0.7, igel: 1.1, oma: 0.85, mo: 0.75, pip: 1.15 };
 const KIND_BITE: Partial<Record<KKind, number>> = { riese: 1.5, dicker: 1.2, flitzer: 0.75, knirps: 0.9 };
 /** Klettern: Knirpse sind die besten Kletterer, Dicke und Riesen die schlechtesten. */
 const KIND_CLIMB: Partial<Record<KKind, number>> = { knirps: 1.7, flitzer: 1.3, glieder: 1.4, riese: 0.8, dicker: 0.7 };
@@ -174,6 +180,7 @@ export const KIND_NAME: Record<KKind, string> = {
   pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel', flausch: 'Flausch',
   mond: 'Mond', phoenix: 'Phönix', uhrwerk: 'Uhrwerk',
   igel: 'Igel', wolke: 'Wolke', laterne: 'Laterne', golem: 'Golem',
+  oma: 'Heldin', bruno: 'Held', pip: 'Heldin', mo: 'Held',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
@@ -183,6 +190,7 @@ const VOICE: Record<KKind, number> = {
   pilz: 1.1, imker: 1.0, spiegel: 1.35, flausch: 1.55,
   mond: 1.7, phoenix: 1.2, uhrwerk: 0.9,
   igel: 1.3, wolke: 1.45, laterne: 1.05, golem: 0.5,
+  oma: 1.15, bruno: 0.7, pip: 1.5, mo: 0.45,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -203,6 +211,8 @@ const SHINY_MULT = 3;
 const PLINKO_SOFT = 20;
 
 export interface Krumel {
+  /** Runde 38 (nur Optik): Zeit bis zum nächsten Satz eines Helden */
+  sayT?: number;
   kind: KKind; weight: number; shiny: boolean;
   x: number; y: number; vx: number; vy: number;
   target: number; tx: number; ty: number; sx: number; sy: number;
@@ -612,7 +622,7 @@ export class Game {
     return best ? { kind: best.kind, slot: this.rewards.data(best).slot } : undefined;
   }
   /** Runde 8: Name eines Krümels (fest je Art und Platz im Schwarm). */
-  nameOf(k: Krumel): string { return displayName(this.s, k.kind, this.rewards.data(k).slot); }
+  nameOf(k: Krumel): string { return HERO_KINDS.has(k.kind) ? HELD_BY_ID[k.kind].name : displayName(this.s, k.kind, this.rewards.data(k).slot); }
 
   restartRun() {
     this.relicRun.flushAll(); // Runde 20: getragene Fundstücke gehen nie verloren
@@ -1003,6 +1013,7 @@ export class Game {
       ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel], ['flausch', this.st.flausch],
       ['mond', this.st.mond], ['phoenix', this.st.phoenix], ['uhrwerk', this.st.uhrwerk],
       ['igel', this.st.igel], ['wolke', this.st.wolke], ['laterne', this.st.laterne], ['golem', this.st.golem],
+      ...HELD_IDS.map(id => [id, (this.s.helden ?? []).includes(id) ? 1 : 0] as [KKind, number]),
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
@@ -1449,7 +1460,8 @@ export class Game {
         : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery
         : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery
         : k.kind === 'mond' ? st.moonEvery : k.kind === 'phoenix' ? st.phoenixEvery : k.kind === 'uhrwerk' ? st.clockEvery
-        : k.kind === 'igel' ? st.igelEvery : k.kind === 'wolke' ? st.rainEvery : k.kind === 'laterne' ? st.glowEvery : k.kind === 'golem' ? st.stompEvery : 0;
+        : k.kind === 'igel' ? st.igelEvery : k.kind === 'wolke' ? st.rainEvery : k.kind === 'laterne' ? st.glowEvery : k.kind === 'golem' ? st.stompEvery
+        : HERO_KINDS.has(k.kind) ? HELD_BY_ID[k.kind].every : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
@@ -1469,6 +1481,7 @@ export class Game {
           else if (k.kind === 'wolke') this.rainCloud(k);
           else if (k.kind === 'laterne') this.lightWave(k);
           else if (k.kind === 'golem') this.stomp(k);
+          else if (HERO_KINDS.has(k.kind)) this.heroSkill(k);
           else if (k.kind === 'phoenix') this.fireWing(k);
           else if (k.kind === 'uhrwerk') this.windUp(k);
           else this.smash(k);
@@ -2392,6 +2405,154 @@ export class Game {
     }
   }
 
+  // ---------------- Runde 38: Helden-Krümel ----------------
+  /** Fund-Moment (UI: ui/helden.ts), gesetzt von main.ts. */
+  onHero?: (h: Held) => void;
+  /** Ein Held schließt sich an, wenn der Lauf zum ersten Mal in seine Tiefe gräbt. Kein `rnd()`. */
+  private findHeld(x: number, y: number) {
+    const s = this.s;
+    const h = heldDue(s.helden ??= [], s.run.maxDepth, s.kern.count);
+    if (!h) return;
+    s.helden.push(h.id);
+    this.syncKrumel();
+    noteMoment(s, 'hero', `${h.name} hat sich dem Schwarm angeschlossen`, 90, h.color);
+    if (this.headless) return;
+    const k = this.krumel.find(q => q.kind === h.id);
+    if (k) { k.x = x; k.y = y; k.party = 3; }
+    this.float(x, y - 14, h.name + '!', h.color, 10);
+    this.sparkle(x, y, 16);
+    this.ring(x, y, h.color, 16);
+    this.rewards.toast({ text: `${h.name} schließt sich an!`, sub: `${h.title} · ${h.skill}`, color: h.color, icon: 'feat' });
+    this.onHero?.(h);
+  }
+
+  /** Helden-Fähigkeit je Held (eigene Wirkung, die keine andere Art hat). */
+  private heroSkill(k: Krumel) {
+    const h = HELD_BY_ID[k.kind];
+    if (k.kind === 'oma') this.kennerblick(k);
+    else if (k.kind === 'bruno') this.grosserRums(k);
+    else if (k.kind === 'pip') this.kettenschlag(k);
+    else if (k.kind === 'mo') this.tiefenruf(k);
+    k.cast = 0.8;
+    if (!this.headless && h && rnd() < 0.3 && this.onScreen(k.x, k.y)) this.float(k.x, k.y - 16, h.skill + '!', h.color, 7);
+  }
+  /** Oma Krume: der wertvollste Erz-Block im Umkreis 4 bekommt einen sehr kräftigen Schlag. */
+  private kennerblick(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), R = 4;
+    let best = -1, bv = -1;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (dx * dx + dy * dy > R * R) continue;
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      const v = f.value(j);
+      if (v > bv) { bv = v; best = j; }
+    }
+    if (best < 0) return;
+    this.hitter = k;
+    this.hit(best, this.power(k) * 12);
+    this.hitter = null;
+    if (!this.headless) {
+      const [cx, cy] = f.center(best);
+      this.bolts.push({ x1: k.x, y1: k.y - 6, x2: cx, y2: cy, life: 0.4, color: '232,200,240', straight: true, w: 1 });
+      this.sparkle(cx, cy, 6);
+      if (this.onScreen(cx, cy)) wsfx('pip', 1.4);
+    }
+  }
+  /** Bruno Bumms: eine Ladung trifft alle Blöcke im Kreis mit Radius 2,5 (innen stärker). */
+  private grosserRums(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * 5;
+    this.hitter = k;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 6) continue;
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      this.hit(j, p * (d2 <= 2 ? 1 : 0.6));
+    }
+    this.hitter = null;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      this.ring(cx, cy, '#ff9a5a', 22);
+      for (let n = 0; n < 6; n++) this.chips(cx + (rnd() - 0.5) * 30, cy + (rnd() - 0.5) * 30, '#c87a4a', 2);
+      if (rnd() < 0.4) this.float(cx, cy - 14, 'RUMMS!', '#ff9a5a', 9);
+      if (this.onScreen(cx, cy)) { this.shake = Math.max(this.shake, 2); wsfx('break', 0.55); }
+    }
+  }
+  /** Pip Sternschnuppe: Kette durch bis zu 8 verbundene Blöcke (gleicher Weg wie ein Riss im Stein). */
+  private kettenschlag(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const chain = chainCells(t, 8, i => f.neighbors(i), j => f.isAlive(j) && !f.isLocked(j) && !this.tooHard(j, k));
+    const p = this.power(k) * 3;
+    this.hitter = k;
+    for (const j of chain) this.hit(j, p);
+    this.hitter = null;
+    if (!this.headless) {
+      for (let n = 1; n < chain.length; n++) {
+        const [ax, ay] = f.center(chain[n - 1]), [bx, by] = f.center(chain[n]);
+        this.bolts.push({ x1: ax, y1: ay, x2: bx, y2: by, life: 0.35 + n * 0.03, color: '138,216,255', straight: true, w: 1 });
+      }
+      const [cx, cy] = f.center(t);
+      this.sparkle(cx, cy, 5);
+      if (this.onScreen(cx, cy)) wsfx('pip', 1.6);
+    }
+  }
+  /** Mo Moosbart: eine Säule aus bis zu 7 Blöcken unter dem Ziel bricht auf (oben am stärksten). */
+  private tiefenruf(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * 6;
+    this.hitter = k;
+    for (let dy = 0; dy < 7; dy++) {
+      const j = f.at(x0, y0 + dy);
+      if (j < 0) break;
+      if (!f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      this.hit(j, p * (1 - dy * 0.08));
+    }
+    this.hitter = null;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      for (let dy = 0; dy < 7; dy++) this.chips(cx, cy + dy * BLOCK, '#7aa060', 1);
+      if (rnd() < 0.35) this.float(cx, cy - 14, 'HMMM…', '#9ae07a', 8);
+      if (this.onScreen(cx, cy)) { this.shake = Math.max(this.shake, 1.2); wsfx('dig', 0.45); }
+    }
+  }
+  /** Namensschild und kleines Banner über jedem Helden; ab und zu ein Satz (nur Optik, Math.random). */
+  private renderHeroes(ctx: CanvasRenderingContext2D, dt: number) {
+    for (const k of this.krumel) {
+      if (!HERO_KINDS.has(k.kind) || !this.onScreen(k.x, k.y)) continue;
+      const h = HELD_BY_ID[k.kind];
+      const x = Math.round(k.x), top = Math.round(k.y) - 13;
+      // kleines Banner: Stange + Fähnchen in Heldenfarbe (fest, kein Blinken)
+      ctx.fillStyle = '#1a1020';
+      ctx.fillRect(x - 1, top - 1, 3, 7);
+      ctx.fillRect(x + 1, top - 2, 6, 5);
+      ctx.fillStyle = '#d8c8a8';
+      ctx.fillRect(x, top, 1, 5);
+      ctx.fillStyle = h.color;
+      ctx.fillRect(x + 1, top - 1, 5, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(x + 1, top - 1, 5, 1);
+      this.ambience.lights.push([x, top, 6]);
+      k.sayT = (k.sayT ?? 20 + Math.random() * 40) - dt;
+      if (k.sayT <= 0 && k.mining && !this.quiet) {
+        k.sayT = 45 + Math.random() * 60;
+        this.float(k.x, k.y - 22, h.says[Math.floor(Math.random() * h.says.length)], h.color, 7);
+      }
+      if (this.zoom < 1.2) continue;
+      ctx.save();
+      ctx.font = '5px "Pixelify Sans", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = h.color;
+      outlined(ctx, h.name, x, top - 4);
+      ctx.restore();
+    }
+  }
+
   // ---------------- Runde 33: Mythische Krümel ----------------
   /** Mondstrahlen (nur Optik): fallen sanft von oben auf den Block. */
   private moonBeams: { x: number; y: number; t: number }[] = [];
@@ -2636,6 +2797,7 @@ export class Game {
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, runDeep);
     // Runde 26: Stuben-Krümel tauchen auf, wenn man zum ersten Mal in ihre Tiefe gräbt (höchstens einer je neuer Tiefe)
     if (newDeep) this.findStubeKruemel(x, y);
+    if (newDeep) this.findHeld(x, y);
     this.debris(x, y, this.colorOf(i));
     if (this.onScreen(x, y)) wsfx('break', 0.85 + rnd() * 0.3, matOf(f.ore(i), special));
     if (giga) {
@@ -4060,12 +4222,13 @@ export class Game {
       const spinFlip = k.spin > 0 && !sp('spin') ? Math.floor(t * 16) % 2 === 0 : climbAnim === 'climb' ? (air === 'wall' ? this.wallSide(k) < 0 : k.phase % 2 > 1) : climbAnim.startsWith('rope') ? false : flip;
       const alpha = k.kind === 'geist' ? 0.55 + 0.2 * Math.sin(t * 3 + k.phase) : undefined;
       // Gem-Skin: jede Art hat echte Skin-Sprites (Farbe + Hut, Sheet <art>_skin_<id>, bei anderen Arten erst bei Bedarf geladen); fehlt eins, wird eingefärbt
-      const skinSheet = !k.shiny && sheet.startsWith('krumel') && this.s.look.skin !== 'none' ? sheet + '_skin_' + this.s.look.skin : '';
+      const hero = HERO_KINDS.has(k.kind); // Runde 38: Helden behalten ihr eigenes Aussehen (kein Skin)
+      const skinSheet = !hero && !k.shiny && sheet.startsWith('krumel') && this.s.look.skin !== 'none' ? sheet + '_skin_' + this.s.look.skin : '';
       const name = skinSheet && ensureSheet(skinSheet) ? skinSheet : k.shiny && hasSheet(sheet + '_shiny') ? sheet + '_shiny' : sheet;
       const fh = (sh?.frameH ?? 16) * ws.scale;
       const wob = air === 'rope' ? this.ropeOffset(k) : climbAnim && climbAnim !== 'hover' && climbAnim !== 'idle' && !sp('climb') ? Math.sin(stepPh * Math.PI * 2) * 1.2 : 0; // ohne Kletter-Animation: hin und her ruckeln
       const dy = k.y + hopY + gv + 4 - fh / 2;
-      const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
+      const tint = ws.tint ?? (name === skinSheet || hero ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
       const swingT = k.mining || sceneA === 'hammer' || sceneA === 'dig';
@@ -4123,6 +4286,7 @@ export class Game {
     }
 
     this.renderMythic(ctx, rdt);
+    this.renderHeroes(ctx, rdt);
     this.play.renderFront(ctx); // Runde 34: Bälle zwischen spielenden Krümeln
     this.life.renderBees(ctx);
     this.life.renderSnow(ctx);
