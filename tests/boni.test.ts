@@ -46,3 +46,30 @@ describe('Boni-Wahl', () => {
     expect(f.offers[0]).toEqual(['hacke']);
   });
 });
+
+describe('Boni-Sets (Runde 36)', () => {
+  it('jedes Set hat 3 echte Dauer-Boni und wirkt nicht aufs Tempo', async () => {
+    const { BOON_SETS, BOON_BY_ID, boonStats, NO_BOONS } = await import('../src/data/boons');
+    for (const t of BOON_SETS) {
+      expect(t.ids.length).toBe(3);
+      for (const id of t.ids) expect(BOON_BY_ID[id]?.max).toBeGreaterThan(0);
+    }
+    const have: Record<string, number> = {};
+    for (const t of BOON_SETS) for (const id of t.ids) have[id] = 1;
+    const withSets = boonStats(have);
+    const s1 = boonStats({ hacke: 1, takt: 1 });
+    expect(s1.choices).toBe(NO_BOONS.choices);
+    expect(boonStats({ hacke: 1, takt: 1, funken: 1 }).choices).toBe(NO_BOONS.choices + 1);
+    expect(boonStats({ hacke: 1, takt: 1, funken: 1 }).dmg).toBeCloseTo(boonStats({ hacke: 1 }).dmg, 6);
+    expect(withSets.nowMult).toBe(2);
+    expect(withSets.offH).toBeGreaterThan(boonStats({ traum: 1 }).offH);
+  });
+  it('setCount/setDone zählen nur vorhandene Boni', async () => {
+    const { BOON_SETS, setCount, setDone, setsOf } = await import('../src/data/boons');
+    const t = BOON_SETS[0];
+    expect(setCount(t, {})).toBe(0);
+    expect(setCount(t, { [t.ids[0]]: 2 })).toBe(1);
+    expect(setDone(t, Object.fromEntries(t.ids.map(id => [id, 1])))).toBe(true);
+    expect(setsOf('schatz').length).toBe(2);
+  });
+});
