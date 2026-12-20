@@ -5,6 +5,8 @@ import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setM
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
 import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
 import { openWheel } from './ui/wheel';
+import './fonts.css'; // Runde 37: Schriften im Spiel statt aus dem Netz
+if (typeof document !== 'undefined') void Promise.all(['16px Silkscreen', '16px "Pixelify Sans"', '600 16px "Pixelify Sans"', '16px Tiny5'].map(f => document.fonts?.load(f, 'Aä0')));
 import './style.css';
 import './ui/recap.css'; // Runde 8: Rückblick, Ruhmeshalle, Automatik-Stufen (hier, damit der Bot ohne CSS läuft)
 import './ui/endgame.css'; // Runde 9: Meister-Siegel, Tiefer Kern

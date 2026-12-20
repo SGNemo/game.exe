@@ -88,6 +88,7 @@ export function showAwaySummary(awaySec: number, off?: OfflineInfo) {
   p.querySelectorAll<HTMLElement>('.awaytile').forEach(el => {
     const c = icon(el.dataset.icon!, 3);
     if (c) el.querySelector('.ai')!.appendChild(c);
+    else if (el.dataset.icon === 'stone') el.querySelector('.ai')!.innerHTML = '<span class="matico stone big"></span>'; // Runde 37: Stein hat kein Sprite
   });
   p.querySelector('#away-ok')!.addEventListener('click', () => { g.userActed(); closeModal(); });
   p.querySelector('#away-log')!.addEventListener('click', () => { g.userActed(); closeModal(); openLog(); });
