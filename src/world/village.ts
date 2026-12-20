@@ -1,5 +1,6 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { THEMES_ON } from './scenery';
 import { StripCache } from './stripcache';
 import { RectBatch } from './batch';
 /** Runde 14: weicher Schein eines Birnchens (Radius 4 um die Mitte 1 unter der Birne), einmal je Farbe gemalt */
@@ -31,7 +32,7 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, NO_SLOT, SLOTS, wishRoll } from '../data/village';
+import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS, wishRoll } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
@@ -152,7 +153,7 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}`;
+    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -417,7 +418,7 @@ export class Village {
   /** Runde 10: Stil eines Hauses – selbst gewählt (bleibt über den Kernbruch) oder der feste Zufall. */
   styleOf(i: number): number {
     const v = this.g.s.home?.styles?.[i];
-    return typeof v === 'number' && v >= 0 && v < HOUSE_STYLES.length ? v : houseStyle(i);
+    return typeof v === 'number' && v >= 0 && v < HOUSE_STYLES.length ? v : THEMES_ON.on ? houseStyleIn(i, this.g.surface?.biome?.id) : houseStyle(i);
   }
   setStyle(i: number, st: number | null) {
     const s = this.g.s;

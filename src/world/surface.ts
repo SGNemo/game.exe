@@ -54,7 +54,10 @@ export class Surface {
       if (this.caravanT > CARAVAN_TIME) this.caravanT = -1;
     }
     this.level = this.force.level ?? surfaceLevel(s);
+    const was = this.biome.id;
     this.biome = this.force.biome !== undefined ? surfaceBiomeAt(this.force.biome) : surfaceBiome(s);
+    // Runde 35: Haus-Stile hängen am Biom (kuratierte Auswahl) -> Dorf neu legen, wenn es wechselt
+    if (was !== this.biome.id && !this.g.headless) this.g.village?.layout?.();
     const st = Math.min(SURFACE_STAGES.length - 1, Math.floor(this.level + 1e-9));
     if (this.g.headless) { this.seenStage = st; this.seenBiome = this.biome.id; return; }
     if (this.seenBiome && this.biome.id !== this.seenBiome) {
