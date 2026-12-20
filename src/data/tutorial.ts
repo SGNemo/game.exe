@@ -108,6 +108,8 @@ export const UNLOCK_TIPS: TipDef[] = [
   // Runde 17: Ankündigungen für Dinge, die vorher still kamen
   neu('tiefkruemel', 'Neue Krümel-Arten mit eigenen Kräften. Sie kommen aus Packs, tiefer gibt es mehr.', 'Knopf „Packs“, dann „Karten“', ['#btn-packs']),
   neu('gluecksrad', 'Bau das Glücksrad im Dorf. Es lädt sich auf, ein Dreh bringt Erz, Kugeln oder Packs.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau das Glücksrad', s => lv(s, 'gluecksrad') >= 1), cam: 'village' }),
+  neu('steinbruch', 'Bau den Steinbruch im Dorf. Er macht von selbst Stein, auch wenn du weg bist.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Steinbruch', s => lv(s, 'steinbruch') >= 1), cam: 'village' }),
+  neu('saegewerk', 'Das Sägewerk macht von selbst Holz für Brücken, Leitern und Gebäude.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau das Sägewerk', s => lv(s, 'saegewerk') >= 1), cam: 'village' }),
   neu('wunsch', 'Wirf Erz in den Wunschbrunnen und wünsch dir etwas.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Wunschbrunnen', s => lv(s, 'wishwell') >= 1), cam: 'village' }),
   neu('tiergarten', 'Käfige im Feld: Krümel befreien Tiere. Jedes Tier gibt dir für immer einen Bonus.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
   neu('kernblick', 'Ganz unten wartet der Kern. Brich ihn auf: alles startet neu, aber stärker.', 'Knopf „Kern“ oben', ['#btn-kern']),

@@ -19,7 +19,7 @@ import { FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 export { fieldColsFor, fieldRowsFor, FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 import { BLOCK_UPGRADES } from './blocks';
 import { AUTO_UPGRADES } from './autoshop';
-import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WHEEL_UPGRADES } from './village';
+import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WERK_UPGRADES, WHEEL_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { anyBuyerActive, autoDiscount, autoPermanent, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
@@ -103,6 +103,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
   ...VILLAGE_UPGRADES,
   ...WHEEL_UPGRADES,
+  ...WERK_UPGRADES,
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 3.5, max: 20, unlockOre: 120,

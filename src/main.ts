@@ -82,6 +82,8 @@ function applyOffline(s: GameState, now: number) {
   s.totals.ore += r.ore;
   s.shards += r.shards;
   s.packs += r.giftPacks;
+  if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
+  if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
@@ -93,6 +95,7 @@ function applyOffline(s: GameState, now: number) {
       <div style="font-size:20px">+<b style="color:var(--ore)">${oreTxt(r.ore)}</b></div>
       ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${oreTxt(r.shards, 'Splitter')}</b></div>` : ''}
       ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
+      ${r.stein || r.holz ? `<div style="font-size:20px">${[r.stein ? `+<b>${fmt(r.stein)}</b> Stein aus dem Steinbruch` : '', r.holz ? `+<b>${fmt(r.holz)}</b> Holz aus dem Sägewerk` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Kugeln: <b style="color:var(--ore)">${r.rainBalls}</b> warten im Trichter. Wirf sie ein!</div>` : ''}
     </div>
     ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}

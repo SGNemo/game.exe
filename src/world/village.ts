@@ -50,6 +50,7 @@ import { outlined } from './label';
 import { goldArrow, hoverFrame, selectFrame } from './marks';
 import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
+import { holzRate, steinRate, werkOn, werkRates } from '../data/werkhof';
 import { BUILD_HELP } from '../data/buildhelp';
 import { zooBonusText } from '../data/zoo';
 import { isMusicOn } from '../sfx';
@@ -90,7 +91,7 @@ const DENKMAL_W = DENKMAL_GAP * 8 + 22;
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, signpost: 20,
+  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, steinbruch: 62, saegewerk: 62, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26, hausgarten: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
@@ -105,9 +106,9 @@ const grand = (kind: string) => hasSheet('env_grand') && hasAnim('env_grand', ki
 const SIGN_COLOR: Record<string, string> = {
   campfire: '#ff8a3c', tavern: '#e0a040', well: '#6ab8ff', bakery: '#ffcf8a', smithy: '#c8c8e0', stall: '#ff7aa8',
   storehouse: '#c8a070', belltower: '#ffd166', library: '#9a8aff', windmill: '#f0f0d0', bank: '#ffd166', cardshop: '#ff9ad0',
-  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
+  observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', steinbruch: '#b8b0c8', saegewerk: '#d89a5a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
-const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad/;
+const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad|steinbruch|saegewerk/;
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
 const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
 /** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
@@ -297,6 +298,8 @@ export class Village {
       T.bank = (T.bank || 0) + dt;
       if (T.bank >= vs.bankEvery) { T.bank = Math.min(T.bank - vs.bankEvery, vs.bankEvery); this.interest(); }
     }
+    // Runde 34: Steinbruch und Sägewerk machen von selbst Baumaterial (Rest wird mitgenommen, stimmt auch bei dt = 0,2 s)
+    this.werke(dt);
     // Runde 10: Wunschbrunnen – ab und zu wirft ein Bewohner eine Münze hinein
     if (vs.wishEveryMin > 0) {
       T.wish = (T.wish || 0) + dt;
@@ -727,6 +730,12 @@ export class Village {
 
   private drawPropInner(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
     const t = this.g.time;
+    // Runde 34: Steinbruch und Sägewerk sind nur animiert, wenn sie laufen
+    if ((p.kind === 'steinbruch' || p.kind === 'saegewerk') && grand(p.kind)) {
+      const on = werkOn(this.g.s, p.kind);
+      drawSprite(ctx, 'env_grand', on ? p.kind : p.kind + '_still', t + p.x * 0.01, p.x, -28, { pal: this.g.surface?.pal('building') });
+      return true;
+    }
     if (grand(p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_grand', 'belltower_ring');
       drawSprite(ctx, 'env_grand', ring ? 'belltower_ring' : p.kind, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, -28, { pal: this.g.surface?.pal('building') });
@@ -1437,6 +1446,28 @@ export class Village {
   }
 
   /** Was die Info-Blase zu einem Gebäude zeigt; live neu berechnet. */
+  /** Runde 34: Steinbruch und Sägewerk legen Stein/Holz in den Vorrat; ab und zu zeigt ein Schwebe-Text, was kam. */
+  private werke(dt: number) {
+    const g = this.g, s = g.s, T = s.village, r = werkRates(s);
+    for (const [kind, mat, rate] of [['steinbruch', 'stein', r.stein], ['saegewerk', 'holz', r.holz]] as const) {
+      if (rate <= 0) continue;
+      const acc = (T[kind + 'Acc'] || 0) + rate * dt, n = Math.floor(acc);
+      T[kind + 'Acc'] = acc - n;
+      if (n <= 0) continue;
+      s.mats[mat] = (s.mats[mat] || 0) + n;
+      T[kind + 'Made'] = (T[kind + 'Made'] || 0) + n;
+      if (g.headless) continue;
+      // gesammelt anzeigen (höchstens alle 6 s), damit es nicht flimmert
+      T[kind + 'Show'] = (T[kind + 'Show'] || 0) + n;
+      const now = g.time, last = this.werkShown[kind] ?? -99;
+      if (now - last < 6) continue;
+      const p = this.find(kind);
+      if (p) g.float(p.x, this.topY(p) - 4, `+${T[kind + 'Show']} ${mat === 'stein' ? 'Stein' : 'Holz'}`, mat === 'stein' ? '#d8d0e8' : '#e0a868', 7);
+      this.werkShown[kind] = now; T[kind + 'Show'] = 0;
+    }
+  }
+  private werkShown: Record<string, number> = {};
+
   info(p: EnvProp): { title: string; lines: string[]; timer?: { text: string; frac: number }; buttons?: InfoButton[] } | null {
     const g = this.g, s = g.s, vs = g.st.village, T = s.village;
     const lines: string[] = [];
@@ -1531,6 +1562,13 @@ export class Village {
     else if (p.kind === 'wishwell' && vs.wishEveryMin > 0) {
       next('Nächster Münzwurf', vs.wishEveryMin * 60 - (T.wish || 0), vs.wishEveryMin * 60);
       if (T.wishes) lines.push(`${fmt(T.wishes)} Wünsche erfüllt (in diesem Lauf)`);
+    } else if (p.kind === 'steinbruch' || p.kind === 'saegewerk') {
+      // Runde 34: Werke
+      const l = this.L(p.kind), stein = p.kind === 'steinbruch', on = werkOn(s, p.kind);
+      const rate = stein ? steinRate(l) : holzRate(l), mat = stein ? 'Stein' : 'Holz';
+      if (!on) lines.push(`angehalten: macht gerade kein ${mat} (sonst ${fmt(rate)} pro Minute)`);
+      lines.push(`du hast ${fmt(Math.floor(s.mats[stein ? 'stein' : 'holz'] || 0))} ${mat}`);
+      if (T[p.kind + 'Made']) lines.push(`${fmt(T[p.kind + 'Made'])} ${mat} gemacht (in diesem Lauf)`);
     } else if (p.kind === 'gluecksrad') {
       // Runde 15: Glücksrad
       const w = this.wheel, n = w.stock(), cap = w.cap(), left = w.nextIn();
@@ -1561,6 +1599,10 @@ export class Village {
       { label: '▶', act: () => this.browse(p, 1) },
     ] : undefined;
     if (p.kind === 'gluecksrad') return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: 'Zum Rad', act: () => this.g.onWheel?.() }, ...(buttons ?? [])] };
+    if ((p.kind === 'steinbruch' || p.kind === 'saegewerk') && up) {
+      const key = p.kind + 'Off', off = !!T[key];
+      return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: off ? 'Weiter arbeiten' : 'Anhalten', act: () => { if (off) delete T[key]; else T[key] = 1; } }, ...(buttons ?? [])] };
+    }
     return { title, lines: lines.filter(Boolean), timer, buttons };
   }
 
