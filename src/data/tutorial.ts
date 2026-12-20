@@ -91,7 +91,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld'], { cam: 'field' }),
   neu('shiny', 'Selten glitzert ein Shiny-Krümel. Er ist viel stärker.', 'Im Feld', ['world:field']),
   neu('album', 'Zonen-Erz gibt Sticker. Volle Seite = Bonus.', 'Knopf „Album“', ['#btn-album']),
-  neu('fusion', '3 gleiche Karten werden 1 Shiny-Karte.', 'Packs, dann „Karten“', ['#btn-packs'], task('Mach deine erste Shiny-Karte', s => anyOf(s.fused))),
+  neu('fusion', 'Doppelte Karten verschmelzen von selbst zu Shiny-Karten.', 'Packs, dann „Karten“', ['#btn-packs'], task('Mach deine erste Shiny-Karte', s => anyOf(s.fused))),
   neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),

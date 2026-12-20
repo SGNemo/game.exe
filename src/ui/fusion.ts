@@ -52,7 +52,7 @@ export function addFuseButton(el: HTMLElement, game: Game, def: CardDef) {
   const spare = spareCopies(s, def.id);
   const fz = fusedOf(s, def.id);
   const pr = shinyProgress(fz);
-  const tip = `Freie Kopien: ${spare} (${FUSE_COST} = 1 Fusion)` + (fz ? ` · ${fz} Fusionen, ${pr.next ? `nächster Stern bei ${pr.next}` : 'alle Sterne'}` : '');
+  const tip = `Glanz: ${spare % FUSE_COST} von ${FUSE_COST} (Doppelte verschmelzen beim Öffnen von selbst)` + (fz ? ` · ${fz} Fusionen, ${pr.next ? `nächster Stern bei ${pr.next}` : 'alle Sterne'}` : '');
   el.title = (el.title ? el.title + '\n' : '') + tip;
   if (n <= 0) {
     // kleine Anzeige, wie weit es bis zur nächsten Fusion ist
@@ -68,7 +68,7 @@ export function addFuseButton(el: HTMLElement, game: Game, def: CardDef) {
   b.innerHTML = `Fusion${n > 1 ? ` ×${n}` : ''}`;
   if (hasAnim('card_fusion', 'ready')) b.prepend(loopCanvas('card_fusion', 'ready', 1));
   else b.prepend('✦ ');
-  b.title = `3 gleiche Karten verschmelzen zu einer Shiny-Karte (${n}× möglich). Das Karten-Level bleibt.`;
+  b.title = `Alte Doppelte: 3 gleiche Karten verschmelzen zu Glanz (${n}× möglich). Neue Doppelte verschmelzen von selbst.`;
   b.addEventListener('click', e => { e.stopPropagation(); fuseScene(game, def.id); });
   el.appendChild(b);
 }
@@ -81,13 +81,14 @@ export function fusionPanel(s: GameState): string {
     <div class="fz-ico"></div>
     <div>
       <b class="rainbow">Karten-Fusion</b>
-      <details class="fzinfo"><summary>Wie geht Fusion?</summary><p>Hast du eine Karte mindestens 4-mal, verschmelzen je 3 Extra-Kopien zu einer <b class="rainbow">Shiny-Karte</b>.
+      <details class="fzinfo"><summary>Wie geht Fusion?</summary><p>Das geht von selbst: Ziehst du eine Karte doppelt, füllt sie ihren Glanz-Balken.
+      Je 3 Extra-Kopien verschmelzen beim Öffnen zu Glanz, die Karte wird eine <b class="rainbow">Shiny-Karte</b>.
       Das Karten-Level bleibt gleich. Mehr Fusionen geben Sterne (bei ${SHINY_STEPS.join(', ')} Fusionen),
       jeder Stern gibt etwas Schaden, ein Set ganz in Shiny wirkt 20 % stärker.</p></details>
       <div class="fz-stats"><span>${shinyCards(s.fused)} Shiny-Karten</span><span>${stars} / ${MAX_STARS()} Sterne</span>
         <span>${shinySets(s.fused)} Shiny-Sets</span><span>${esc(shinyText(s.fused))}</span></div>
     </div>
-    <button class="primary fz-all" id="f-all" ${ready ? '' : 'disabled'}>${ready ? `Alle fusionieren (${ready})` : 'Noch keine Fusion bereit'}</button>
+    <button class="primary fz-all" id="f-all" ${ready ? '' : 'disabled'}>${ready ? `Alte Doppelte verschmelzen (${ready})` : 'Verschmilzt von selbst'}</button>
   </div>`;
 }
 
