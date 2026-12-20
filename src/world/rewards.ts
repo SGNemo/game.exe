@@ -1,6 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { boosted, CAPPED_SPECIALS } from '../data/specialcap';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import {
@@ -170,7 +171,9 @@ export class Rewards {
     const g = this.g, f = g.field, rs = g.st.rewards;
     const depth = f.depth(i);
     const kind = giga ? 'giga' : special;
-    let xp = blockXp(depth) * (SPECIAL_XP[kind] || 1) * this.xpMult();
+    // Runde 36: gedeckelte Ding-Sonderblöcke geben entsprechend mehr XP (im Schnitt gleich)
+    const spx = SPECIAL_XP[kind] || 1;
+    let xp = blockXp(depth) * (!giga && (CAPPED_SPECIALS as readonly string[]).includes(kind) ? boosted(spx, f.spBoost) : spx) * this.xpMult();
     // Glücksfund: ein Block platzt mit viel XP und Erz
     const lucky = rnd() < rs.luckyBlock + (this.boost('luck') || 0);
     if (lucky) {
