@@ -23,7 +23,7 @@ import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
 import { outlined } from './label';
-import { paintChasm, paintVeil } from './chasmart';
+import { paintChasm, paintVeil, vnoise } from './chasmart';
 import { SIDE_CAVES } from './scenery';
 
 const rnd = Math.random;
@@ -580,6 +580,7 @@ export class Expedition {
   hostRock = typeof location === 'undefined' || !/[?&]schluchtfels=0/.test(location.search);
   /** Runde 22: gemalte Schlucht je Seite, neu nur wenn sich Feld oder Verlauf ändert. */
   private chasmArt: [{ key: string; c: HTMLCanvasElement; x0: number } | null, { key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
+  private chasmTmp: HTMLCanvasElement | null = null;
   private chasmCanvas(k: 0 | 1) {
     const f = this.g.field;
     if (typeof document === 'undefined') return null;
@@ -593,25 +594,55 @@ export class Expedition {
     const old = this.chasmArt[k];
     if (old && old.key === key) return old;
     const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open, this.hostRock);
-    const c = document.createElement('canvas');
+    const c = old?.c ?? document.createElement('canvas'); // Leistung Runde 32: Leinwand weiterverwenden
     c.width = art.w; c.height = art.h;
     const cc = c.getContext('2d')!;
     if (art.rock) {
       // Runde 30: Fels in den Schlucht-Zellen = Gestein wie die Nachbar-Blöcke (läuft ohne Schnitt herein), nur wo das Bild Fels zeigt
       cc.save();
       cc.translate(-(f.left + art.x0 * BLOCK), 0);
-      for (let y = 0; y < f.rows; y++) for (let n = 0; n < 2; n++) {
-        const x = f.chasmX(k, y) + n, i = f.at(x, y);
-        this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
+      // Runde 32: auch in offene Nachbarzellen, wo der Schlucht-Rand hineinschwingt (Gestein der angrenzenden Schlucht-Zelle)
+      const hostAt = (y: number, x: number, dy = 0) => {
+        const c = f.chasmX(k, y), n = x - c;
+        if (n < -1 || n > 2 || x < 0 || x >= f.cols || ((n < 0 || n > 1) && !open(x, y))) return;
+        const i = f.at(c + Math.max(0, Math.min(1, n)), y);
+        this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2 + dy, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
+      };
+      const xs = (y: number) => { const c = f.chasmX(k, y); return [c - 1, c, c + 1, c + 2]; };
+      for (let y = 0; y < f.rows; y++) for (const x of xs(y)) hostAt(y, x);
+      // Runde 32: Gesteinswechsel zwischen zwei Reihen wellig statt waagerechter Naht
+      const seed = (f.seed | 0) + k * 977;
+      for (let y = 1; y < f.rows; y++) {
+        const yb = y * BLOCK, x0 = (f.chasmX(k, y) - 1) * BLOCK, x1 = (f.chasmX(k, y) + 3) * BLOCK;
+        for (const dir of [1, -1]) {
+          cc.save();
+          cc.beginPath();
+          for (let px = x0; px < x1; px++) {
+            const wv = Math.round((vnoise(px / 6, y * 3.1, seed + 211) - 0.5) * 14);
+            if (dir === 1 && wv > 0) cc.rect(f.left + px, yb, 1, wv);
+            if (dir === -1 && wv < 0) cc.rect(f.left + px, yb + wv, 1, -wv);
+          }
+          cc.clip();
+          // obere Reihe läuft nach unten herein bzw. untere nach oben (gleiches Bild, nur verschoben)
+          if (dir === 1) for (const x of xs(y - 1)) hostAt(y - 1, x, BLOCK);
+          else for (const x of xs(y)) hostAt(y, x, -BLOCK);
+          cc.restore();
+        }
       }
       cc.restore();
-      const id = cc.getImageData(0, 0, art.w, art.h), d = id.data;
-      for (let p = 0; p < art.rock.length; p++) if (!art.rock[p]) d[p * 4 + 3] = 0;
-      cc.putImageData(id, 0, 0);
-      const top = document.createElement('canvas');
-      top.width = art.w; top.height = art.h;
-      top.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
-      cc.drawImage(top, 0, 0);
+      // Leistung Runde 32: Fels-Maske per destination-in statt getImageData (Rücklesen von der Grafikkarte ist langsam),
+      // Maske ist 0 oder 255 → gleiches Ergebnis wie Alpha auf 0 setzen
+      const mk = new ImageData(art.w, art.h), md = mk.data;
+      for (let p = 0; p < art.rock.length; p++) if (art.rock[p]) md[p * 4 + 3] = 255;
+      const tmp = this.chasmTmp ?? (this.chasmTmp = document.createElement('canvas'));
+      tmp.width = art.w; tmp.height = art.h;
+      const tc = tmp.getContext('2d')!;
+      tc.putImageData(mk, 0, 0);
+      cc.globalCompositeOperation = 'destination-in';
+      cc.drawImage(tmp, 0, 0);
+      cc.globalCompositeOperation = 'source-over';
+      tc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+      cc.drawImage(tmp, 0, 0);
     } else cc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
     return (this.chasmArt[k] = { key, c, x0: art.x0 });
   }
