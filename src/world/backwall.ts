@@ -10,7 +10,7 @@
 import { BLOCK } from './field';
 import { vnoise2, SUB, type CaveMap } from './cavemix';
 import { ALL_CAVES, hash } from './scenery';
-import { paintAmber } from './arealdetail';
+import { paintAmber, paintAreal, AREAL_DETAIL_KINDS, type ArealDetailKind } from './arealdetail';
 
 /** Welt-Pixel je Bild-Pixel des Relief-Bilds. */
 export const WALL_PX = 2;
@@ -240,24 +240,26 @@ export class BackWall {
     const x = this.cv.getContext('2d')!;
     x.imageSmoothingEnabled = false;
     x.drawImage(this.relief(f, map), 0, 0, this.cv.width, this.cv.height);
-    // Runde 31: Bernsteinhöhle mit Harz-Bändern, Einschlüssen und warmem Glimmen statt flacher Fläche
-    const amber = ALL_CAVES.findIndex(cv => cv.id === 'bernstein');
-    if (amber >= 0 && this.detailOn) {
-      const W = f.cols * BLOCK, H = f.rows * BLOCK, PS = BLOCK / SUB;
-      let any = false;
-      for (let i = 0; i < map.w * map.h && !any; i++) if (map.sub(i % map.w, (i / map.w) | 0) === amber) any = true;
-      if (any) {
-        const inside = (wx: number, wy: number) => wx >= 0 && wy >= 0 && wx < W && wy < H && map.sub(Math.min(map.w - 1, Math.floor(wx / PS)), Math.min(map.h - 1, Math.floor(wy / PS))) === amber;
+    // Runde 31: Areal-Höhlen mit Bändern, Wand-Dingen und Licht statt flacher Fläche (Bernstein + 8 weitere Arten)
+    if (this.detailOn) {
+      const W = f.cols * BLOCK, H = f.rows * BLOCK, PS = BLOCK / SUB, seed = (f.seed || f.depth0 * 7919) >>> 0;
+      const present = new Set<number>();
+      for (let i = 0; i < map.w * map.h; i++) present.add(map.sub(i % map.w, (i / map.w) | 0));
+      for (const id of ['bernstein', ...AREAL_DETAIL_KINDS]) {
+        const ci = ALL_CAVES.findIndex(cv => cv.id === id);
+        if (ci < 0 || !present.has(ci)) continue;
+        const inside = (wx: number, wy: number) => wx >= 0 && wy >= 0 && wx < W && wy < H && map.sub(Math.min(map.w - 1, Math.floor(wx / PS)), Math.min(map.h - 1, Math.floor(wy / PS))) === ci;
         x.save();
         x.setTransform(this.cv.width / W, 0, 0, this.cv.height / H, 0, 0);
-        paintAmber(x, W, H, inside, (f.seed || f.depth0 * 7919) >>> 0);
+        if (id === 'bernstein') paintAmber(x, W, H, inside, seed);
+        else paintAreal(id as ArealDetailKind, x, W, H, inside, seed);
         x.restore();
       }
     }
     this.reliefMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
   }
   reliefMs = 0;
-  /** Runde 31: Details je Areal-Art (Bernstein). Vergleich: `?arealdeko=0`. */
+  /** Runde 31: Details je Areal-Art. Vergleich: `?arealdeko=0`. */
   detailOn = typeof location === 'undefined' || !/[?&]arealdeko=0/.test(location.search);
 
   /** Grundbild: häufigste Höhle überall, die anderen mit weicher, abgerundeter Maske darüber (keine Treppen-Kanten). */
