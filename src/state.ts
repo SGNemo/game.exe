@@ -91,6 +91,7 @@ export interface GameState {
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
   /** Runde 26: gefundene Stuben-Krümel (data/stubenkruemel.ts), bleiben für immer */
   stubeKr: string[];
+  fullArt: Record<string, number>;  // Runde 37: Full-Art-Karten je Karte (data/fullart.ts), nur Sammeln, bleibt für immer
   fused: Record<string, number>;    // Runde 7: Karten-Fusionen je Karte (Shiny-Sterne, data/fusion.ts), bleibt für immer
   zoneGiga: Record<string, number>; // Runde 7: gefundene Riesenbrocken je Zonen-Erz (Erz-Album), bleibt für immer
   nameSeed: number;  // Runde 8: Zufalls-Samen für Krümel-Namen (data/names.ts), bleibt für immer
@@ -166,6 +167,7 @@ export function newState(): GameState {
     packPromise: '',
     stubeKr: [],
     fused: {},
+    fullArt: {},
     zoneGiga: {},
     nameSeed: newNameSeed(),
     fame: {},
@@ -208,6 +210,8 @@ export function deserialize(raw: string): GameState | null {
     s.stubeKr = Array.isArray(data.stubeKr) ? data.stubeKr.filter((x: unknown) => typeof x === 'string') : [];
     s.fused = {};
     for (const [k, v] of Object.entries(data.fused || {})) if (Number(v) > 0) s.fused[k] = Math.floor(Number(v));
+    s.fullArt = {};
+    for (const [k, v] of Object.entries(data.fullArt || {})) if (Number(v) > 0) s.fullArt[k] = Math.floor(Number(v));
     s.zoneGiga = {};
     for (const [k, v] of Object.entries(data.zoneGiga || {})) if (Number(v) > 0) s.zoneGiga[k] = Number(v);
     const g = data.gamble || {};

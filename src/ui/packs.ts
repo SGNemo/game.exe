@@ -20,6 +20,8 @@ import { noteMoment } from '../data/recap';
 import { FUSE_COST, fuse, fusedOf, setAllShiny, shinyStars, spareCopies } from '../data/fusion';
 import { addFuseButton, addShinyLook, fusionPanel, fuseAllScene } from './fusion';
 import { Motes, softGlow } from './packfx';
+import { addFullArt, fullArtOf, fullArtOwned, isFullArtPull } from '../data/fullart';
+import { fullArtCard } from './fullart';
 
 export interface Pull {
   def: CardDef;
@@ -28,6 +30,8 @@ export interface Pull {
   refund: number; holo: boolean;
   /** Runde 34: Doppelte verschmelzen von selbst (Fusionen dieses Packs, Sterne vorher/nachher, freie Kopien danach). */
   fuse?: { n: number; starsBefore: number; starsAfter: number; spare: number };
+  /** Runde 37: Full-Art-Variante gezogen (`fullFirst` = die erste dieser Karte). */
+  full?: boolean; fullFirst?: boolean;
 }
 
 const DUP_REFUND = 5;
@@ -71,7 +75,7 @@ export function openPack(game: Game): PackResult {
   const due = pityDue(s.packPity);
   const pity = applyPity(rolled, due, Math.random, promised?.id, depth) ? due : null;
   const setTiers = new Map(SETS.map(st => [st.id, { tier: setTier(st, s.cards), owned: setOwned(st, s.cards) }]));
-  for (const { def, holo } of rolled) {
+  rolled.forEach(({ def, holo }, slot) => {
     const copiesBefore = s.cardCopies[def.id] || 0;
     const before = s.cards[def.id] || 0;
     const gain = holo ? 2 : 1;
@@ -83,8 +87,9 @@ export function openPack(game: Game): PackResult {
     s.cardCopies[def.id] = copiesAfter;
     s.cards[def.id] = after;
     s.shards += refund;
-    pulls.push({ def, before, after, copiesBefore, copiesAfter, refund, holo });
-  }
+    const full = isFullArtPull(s.packsOpened, slot, def.id);
+    pulls.push({ def, before, after, copiesBefore, copiesAfter, refund, holo, full, fullFirst: full && addFullArt(s, def.id) });
+  });
   // Runde 34 (Wunsch der Person: nicht ständig mergen): Doppelte verschmelzen von selbst zu Shiny-Fortschritt.
   // Je Karte zählt das letzte Vorkommen im Pack (dort steht der Glanz-Balken), Sterne vorher/nachher fürs Aufdecken.
   if (isUnlocked(s, 'fusion')) {
@@ -108,6 +113,7 @@ export function openPack(game: Game): PackResult {
   }
   // Runde 8: seltene Karten sind beste Momente im Kernbruch-Rückblick
   for (const p of pulls) if (RANK[p.def.rarity] >= 2) noteMoment(s, 'pack', `${RARITY[p.def.rarity].name}: ${p.def.name}${p.holo ? ' (Holo)' : ''}`, RANK[p.def.rarity] === 3 ? 40 : 15, RARITY[p.def.rarity].color);
+  for (const p of pulls) if (p.full) noteMoment(s, 'pack', `Full-Art: ${p.def.name}`, 45, '#7fe8d8');
   for (const c of sets) if (c.tierBefore === 0 && c.tierAfter > 0) noteMoment(s, 'pack', `Set komplett: ${c.name}`, 25, '#8fe3a8');
   for (const p of pulls) if (p.fuse && p.fuse.starsAfter > p.fuse.starsBefore) noteMoment(s, 'pack', `Shiny ${'★'.repeat(p.fuse.starsAfter)}: ${p.def.name}`, p.fuse.starsBefore ? 20 : 30, '#ff9ad8');
   game.refreshStats();
@@ -378,7 +384,7 @@ function tearPack(anim: string, scale: number): { c: HTMLCanvasElement; set(p: n
 }
 
 function tagFor(p: Pull): string {
-  const h = p.holo ? '<span class="tag holo">HOLO ×2</span>' : '';
+  const h = (p.holo ? '<span class="tag holo">HOLO ×2</span>' : '') + (p.full ? `<span class="tag fa">${p.fullFirst && p.before > 0 ? 'NEU: ' : ''}FULL ART</span>` : '');
   if (p.refund) return `${h}<span class="tag dup">Max · +${p.refund} Splitter</span>`;
   if (p.before === 0) return `<span class="tag">NEU!</span>${h}`;
   if (p.after > p.before) return `<span class="tag up2">LEVEL ${p.after}!</span>${h}`;
@@ -410,7 +416,7 @@ function burstFx(cx: number, cy: number, rar: Rarity) {
 
 // ---------------------------------------------------------------- Menü (Album)
 /** Runde 13: welche Album-Karten gezeigt werden (gemerkt für die Sitzung). */
-let albumFilter: 'all' | 'have' | 'miss' = 'all';
+let albumFilter: 'all' | 'have' | 'miss' | 'full' = 'all';
 
 export function openPackMenu(game: Game) {
   const s = game.s;
@@ -465,7 +471,7 @@ export function openPackMenu(game: Game) {
         <span class="colstat">Sets ${setsDone}/${SETS.length}${maxed ? ` · MAX ${maxed}` : ''}</span>
       </div>
       <div class="albumtools">
-        <div class="seg albumfilter">${([['all', 'Alle'], ['have', 'Gefunden'], ['miss', 'Fehlt noch']] as const).map(([v, l]) => `<button data-f="${v}" class="${albumFilter === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="seg albumfilter">${([['all', 'Alle'], ['have', 'Gefunden'], ['miss', 'Fehlt noch']] as const).map(([v, l]) => `<button data-f="${v}" class="${albumFilter === v ? 'on' : ''}">${l}</button>`).join('')}<button data-f="full" class="fabtn${albumFilter === 'full' ? ' on' : ''}" title="Full-Art-Karten: ganz seltene Fassung einer Karte mit großem Bild">Full-Art ${fullArtOwned(s)}/${CARDS.length}</button></div>
         <div class="setchips">${groups.map(({ st }) => chip(st.id, st.name, setOwned(st, s.cards), st.cards.length, setTier(st, s.cards))).join('')}${loose.length ? chip('_loose', 'Weitere', loose.filter(c => s.cards[c.id]).length, loose.length, 0) : ''}</div>
       </div>
     </div>
@@ -495,15 +501,39 @@ export function openPackMenu(game: Game) {
     for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game, fresh(c.id)));
     album.appendChild(row);
   }
-  // Filter: Alle / Gefunden / Fehlt noch (Reihen ohne passende Karte klappen weg)
+  // Runde 37: eigene Seite für Full-Art-Karten (gefundene mit Bild, fehlende als Schattenriss)
+  const faRow = document.createElement('section');
+  faRow.className = 'setrow farow';
+  faRow.dataset.set = '_full';
+  const faN = fullArtOwned(s);
+  faRow.innerHTML = `<header><b>Full-Art-Karten</b><span class="setbar"><i style="width:${Math.round((faN / CARDS.length) * 100)}%"></i></span><span class="setn">${faN}/${CARDS.length}</span>
+    <span class="setfx">Ganz selten ist eine Karte im Pack eine Full-Art-Fassung mit großem Bild. Sie zählt wie eine normale Kopie, ist aber ein Sammelstück.</span></header><div class="cards"></div>`;
+  const faBox = faRow.querySelector('.cards')!;
+  for (const c of CARDS) {
+    const n = fullArtOf(s, c.id);
+    const el = fullArtCard(c, s.cards[c.id] || 1, ALBUM_U);
+    el.classList.add('acard');
+    if (!n) {
+      el.classList.add('unknown');
+      el.querySelector('.faname')!.textContent = '???';
+      el.querySelector('.pl')!.textContent = '';
+      el.insertAdjacentHTML('beforeend', '<i class="qmark">?</i>');
+      el.title = s.cards[c.id] ? `${c.name}: Full-Art noch nicht gefunden` : 'Noch nicht gefunden';
+    } else if (n > 1) el.insertAdjacentHTML('beforeend', `<span class="facount">×${n}</span>`);
+    faBox.appendChild(el);
+  }
+  album.prepend(faRow);
+  // Filter: Alle / Gefunden / Fehlt noch / Full-Art (Reihen ohne passende Karte klappen weg)
   const applyFilter = () => {
     album.className = 'f-' + albumFilter;
     for (const row of album.querySelectorAll<HTMLElement>('.setrow')) {
+      if (row === faRow || albumFilter === 'full') { row.hidden = (row === faRow) !== (albumFilter === 'full'); continue; }
       const cs = [...row.querySelectorAll('.acard')];
       const any = cs.some(c => albumFilter === 'all' || (albumFilter === 'miss') === c.classList.contains('unknown'));
       row.hidden = !any;
     }
     for (const b of p.querySelectorAll<HTMLElement>('.albumfilter button')) b.classList.toggle('on', b.dataset.f === albumFilter);
+    p.querySelector<HTMLElement>('.setchips')!.hidden = albumFilter === 'full';
   };
   applyFilter();
   p.querySelector('.albumfilter')!.addEventListener('click', e => {
@@ -751,18 +781,19 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
   const reveal = scene.querySelector<HTMLElement>('.reveal')!;
   scene.classList.add('dealt');
   // gewöhnliche zuerst, die besten zuletzt (Spannung)
-  const ordered = [...pulls].sort((a, b) => RANK[a.def.rarity] - RANK[b.def.rarity] || (a.holo ? 1 : 0) - (b.holo ? 1 : 0));
+  const ordered = [...pulls].sort((a, b) => (a.full ? 1 : 0) - (b.full ? 1 : 0) || RANK[a.def.rarity] - RANK[b.def.rarity] || (a.holo ? 1 : 0) - (b.holo ? 1 : 0));
   reveal.style.setProperty('--n', String(ordered.length));
   const u = cardUnit(ordered.length);
   reveal.style.setProperty('--u', u + 'px');
   const from = pkBody.getBoundingClientRect();
   const slots = ordered.map((pl, i) => {
     const starUp = !!pl.fuse && pl.fuse.starsAfter > pl.fuse.starsBefore;
-    const el = bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, pl.fuse ? pl.fuse.starsBefore : shinyStars(fusedOf(game.s, pl.def.id)));
+    // Runde 37: Full-Art-Karte = ganz eigenes Bild, kommt immer zuletzt und wird am stärksten angekündigt
+    const el = pl.full ? fullArtCard(pl.def, pl.after, u) : bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, pl.fuse ? pl.fuse.starsBefore : shinyStars(fusedOf(game.s, pl.def.id)));
     const wrap = document.createElement('div');
-    wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}${starUp ? ' starup' : ''}`;
+    wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}${starUp ? ' starup' : ''}${pl.full ? ' isfull' : ''}`;
     // Runde 34: Vorankündigung je Seltenheit (1 = leiser Schein, 2 = wackelt, 3 = wackelt stark + Funken); Farbe bleibt geheim
-    wrap.dataset.tease = String(Math.min(3, Math.max(RANK[pl.def.rarity], pl.holo || starUp ? 1 : 0)));
+    wrap.dataset.tease = pl.full ? '3' : String(Math.min(3, Math.max(RANK[pl.def.rarity], pl.holo || starUp ? 1 : 0)));
     // Vorahnung ja, aber nicht verraten: seltene Rücken leuchten erst blau, die echte Farbe steigt beim Aufdecken auf
     wrap.style.setProperty('--rc', RANK[pl.def.rarity] >= 1 ? RGB.rare : RGB[pl.def.rarity]);
     wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
@@ -771,7 +802,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
       cb.classList.add('sprite');
       cb.appendChild(spriteCanvas('card_back', 'back', u, backTint(game.s.look, i) || undefined)); // Kartenrücken aus dem Gem-Laden
     }
-    if (RANK[pl.def.rarity] >= 1 || pl.holo) wrap.classList.add('tease');
+    if (RANK[pl.def.rarity] >= 1 || pl.holo || pl.full) wrap.classList.add('tease');
     wrap.appendChild(el);
     const tags = document.createElement('div');
     tags.className = 'ptags';
@@ -834,13 +865,14 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     clearTimeout(autoTimer);
     const rar = sl.pl.def.rarity, rank = RANK[rar];
     // Spannung: je seltener, desto länger zittert die Karte (mit Herzschlag und abgedunkeltem Hintergrund)
-    const suspense = sl.pl.holo ? Math.max(700, [0, 350, 1100, 1800, 2400][rank]) : [0, 350, 1100, 1800, 2400][rank];
+    const base = [0, 350, 1100, 1800, 2400][rank];
+    const suspense = sl.pl.full ? Math.max(2200, base) : sl.pl.holo ? Math.max(700, base) : base;
     let sparkT = 0;
     if (suspense) {
       sl.wrap.classList.add('charging');
-      if (rank >= 2) scene.classList.add('dimmed');
+      if (rank >= 2 || sl.pl.full) scene.classList.add('dimmed');
       // Runde 13: Scheinwerfer auf die Karte (die anderen treten zurück), Funken steigen auf, Spannung schwillt an
-      if (rank >= 1 || sl.pl.holo) { scene.classList.add('spot'); sl.wrap.classList.add('focus'); }
+      if (rank >= 1 || sl.pl.holo || sl.pl.full) { scene.classList.add('spot'); sl.wrap.classList.add('focus'); }
       packSfx('swell', suspense / 1000);
       const t0 = performance.now();
       sparkT = window.setInterval(() => {
@@ -850,8 +882,8 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
         const col = `rgb(${getComputedStyle(sl.wrap).getPropertyValue('--rc').trim() || RGB.rare})`;
         motes.sparks(b.left + Math.random() * b.width, b.bottom - b.height * 0.05, 1 + Math.round(f * (1 + rank)), [col, '#ffffff'], 0.5 + f * 0.6);
       }, 70);
-      if (rank >= 3) setTimeout(() => { if (!sl.open) { sl.wrap.classList.add('hold'); packSfx('hush'); } }, suspense - 420);
-      if (rank >= 2) { sfx('heartbeat'); setTimeout(() => sfx('heartbeat', 1.15), suspense * 0.5); }
+      if (rank >= 3 || sl.pl.full) setTimeout(() => { if (!sl.open) { sl.wrap.classList.add('hold'); packSfx('hush'); } }, suspense - 420);
+      if (rank >= 2 || sl.pl.full) { sfx('heartbeat'); setTimeout(() => sfx('heartbeat', 1.15), suspense * 0.5); }
       if (rank >= 3) setTimeout(() => sfx('heartbeat', 1.3), suspense * 0.8);
       sfx('riser', rank >= 2 ? 0.6 : 1.2);
       // Farb-Aufstieg: blau -> lila -> gold, jede Stufe mit Glocke, Ruck und Funken
@@ -904,13 +936,14 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
         confetti(cx, cy, 10, 'common', 0, 0.6);
       }
       if (sl.pl.holo) { setTimeout(() => { sfx('holo'); confetti(cx, cy, 40, 'all', 8); }, 180); }
+      if (sl.pl.full) setTimeout(() => fullArtMoment(scene, sl.el, sl.pl, motes), 500);
       if (sl.pl.after > sl.pl.before && sl.pl.before > 0) setTimeout(() => sfx('win', 1.2), 250);
       // Runde 34: Doppelte füllen den Glanz-Balken; ein neuer Shiny-Stern ist der große Moment
       const extra = sl.gl ? sl.gl.play() : 0;
       if (sl.starUp) setTimeout(() => shinyUp(scene, sl.el, sl.pl, u, motes), 650);
       opened++;
-      const wait = (sl.starUp ? 1900 : extra) + (rank >= 2 ? 1700 : 900);
-      if (opened >= slots.length) setTimeout(finish, sl.starUp ? 1500 : 0);
+      const wait = (sl.starUp ? 1900 : extra) + (rank >= 2 || sl.pl.full ? 1700 : 900);
+      if (opened >= slots.length) setTimeout(finish, sl.starUp || sl.pl.full ? 1500 : 0);
       else autoTimer = window.setTimeout(() => next(), wait);
     }, suspense);
   };
@@ -1010,6 +1043,23 @@ function shinyUp(scene: HTMLElement, card: HTMLElement, pl: Pull, u: number, mot
   setTimeout(() => packSfx('sparkle', 1), 300);
 }
 
+/** Runde 37: Full-Art aufgedeckt: die Karte wiegt sich sanft, türkiser Schein (kein Blitz), Funken steigen auf. */
+function fullArtMoment(scene: HTMLElement, card: HTMLElement, pl: Pull, motes: Motes) {
+  if (!scene.isConnected) return;
+  card.classList.add('fashow');
+  const r = card.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  softGlow(FA_COLOR, 900, 0.3, cx, cy);
+  motes.ring(cx, cy, FA_COLOR, 52, 1.3);
+  motes.sparks(cx, r.bottom - r.height * 0.1, 34, [FA_COLOR, '#ffd27a', '#ffffff'], 1.1);
+  motes.ambient([FA_COLOR, '#ffd27a', FA_COLOR], 18);
+  confetti(cx, cy, pl.fullFirst ? 80 : 50, [FA_COLOR, '#ffd27a', '#c9a0ff', '#ffffff'], 10, 1.1);
+  banner(scene, 'FULL ART!', '127,232,216', true);
+  sfx('holo');
+  setTimeout(() => packSfx('sparkle', 1.1), 300);
+}
+const FA_COLOR = '#7fe8d8';
+
 function openAll(game: Game) {
   const agg = new Map<string, Pull & { count: number }>();
   const n = Math.min(game.s.packs, 50);
@@ -1025,7 +1075,7 @@ function openAll(game: Game) {
     for (const pl of pulls) {
       const a = agg.get(pl.def.id);
       if (a) {
-        a.after = pl.after; a.copiesAfter = pl.copiesAfter; a.refund += pl.refund; a.count++; a.holo ||= pl.holo;
+        a.after = pl.after; a.copiesAfter = pl.copiesAfter; a.refund += pl.refund; a.count++; a.holo ||= pl.holo; a.full ||= pl.full; a.fullFirst ||= pl.fullFirst;
         if (pl.fuse) a.fuse = a.fuse ? { n: a.fuse.n + pl.fuse.n, starsBefore: a.fuse.starsBefore, starsAfter: pl.fuse.starsAfter, spare: pl.fuse.spare } : { ...pl.fuse };
       } else agg.set(pl.def.id, { ...pl, fuse: pl.fuse && { ...pl.fuse }, count: 1 });
     }
@@ -1042,12 +1092,12 @@ function openAll(game: Game) {
   (reveal as HTMLElement).style.setProperty('--u', u + 'px');
   list.forEach((pl, i) => {
     const tag = (pl.before === 0 ? '<span class="tag">NEU!</span>' : pl.after > pl.before ? `<span class="tag up2">Lv ${pl.before} → ${pl.after}</span>` : '') +
-      (pl.holo ? '<span class="tag holo">HOLO</span>' : '') +
+      (pl.holo ? '<span class="tag holo">HOLO</span>' : '') + (pl.full ? `<span class="tag fa">${pl.fullFirst && pl.before > 0 ? 'NEU: ' : ''}FULL ART</span>` : '') +
       (pl.refund ? `<span class="tag dup">+${pl.refund} Splitter</span>` : '') + (pl.count > 1 ? ` <span class="tag dup">×${pl.count}</span>` : '') +
       (pl.fuse && pl.fuse.starsAfter > pl.fuse.starsBefore ? `<span class="tag fz">SHINY ${'★'.repeat(pl.fuse.starsAfter)}</span>` : pl.fuse?.n ? `<span class="tag fz">+${pl.fuse.n} Glanz</span>` : '');
     const el = document.createElement('div');
     el.className = `pslot r-${pl.def.rarity}`;
-    el.appendChild(bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, shinyStars(fusedOf(game.s, pl.def.id))));
+    el.appendChild(pl.full ? fullArtCard(pl.def, pl.after, u) : bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, shinyStars(fusedOf(game.s, pl.def.id))));
     const tags = document.createElement('div');
     tags.className = 'ptags';
     tags.innerHTML = tag;
@@ -1058,6 +1108,7 @@ function openAll(game: Game) {
       el.classList.add('in');
       if (i < 8) packSfx(i < 3 && best >= 1 ? (pl.def.rarity === 'mythic' ? 'legendary' : pl.def.rarity) : 'common', 1 + i * 0.05);
       const rk = RANK[pl.def.rarity];
+      if (pl.full) { el.querySelector('.pcard')?.classList.add('fashow'); const b = el.getBoundingClientRect(); motes.sparks(b.left + b.width / 2, b.bottom - b.height * 0.1, 24, [FA_COLOR, '#ffd27a', '#ffffff'], 1); }
       if (rk >= 1) { const b = el.getBoundingClientRect(); motes.sparks(b.left + b.width / 2, b.bottom - b.height * 0.1, 4 + rk * 6, [`rgb(${RGB[pl.def.rarity]})`, '#ffffff'], 0.6 + rk * 0.2); }
     }, 80 + i * 70);
   });
