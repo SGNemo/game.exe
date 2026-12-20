@@ -166906,6 +166906,92 @@
         }
       }
     },
+    "wonder_nest": {
+      "file": "sprites/wonder_nest.png",
+      "frameW": 224,
+      "frameH": 148,
+      "frames": 7,
+      "animations": {
+        "nest_skelett": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "nest_wurzel": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "nest_schiff": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "nest_golem": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "nest_tor": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "nest_drache": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        },
+        "nest_pilzwald": {
+          "frames": [
+            6
+          ],
+          "fps": 0
+        },
+        "nest_wal": {
+          "frames": [
+            7
+          ],
+          "fps": 0
+        },
+        "nest_stadt": {
+          "frames": [
+            8
+          ],
+          "fps": 0
+        },
+        "nest_uhrwerk": {
+          "frames": [
+            9
+          ],
+          "fps": 0
+        },
+        "nest_stern": {
+          "frames": [
+            10
+          ],
+          "fps": 0
+        },
+        "nest_schildkroete": {
+          "frames": [
+            11
+          ],
+          "fps": 0
+        },
+        "nest_waechter": {
+          "frames": [
+            12
+          ],
+          "fps": 0
+        }
+      }
+    },
     "ore_rock": {
       "file": "sprites/ore_rock.png",
       "frameW": 16,
