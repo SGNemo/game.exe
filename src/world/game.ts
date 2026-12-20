@@ -44,6 +44,8 @@ import { FX, fxN } from './fx';
 import { CaveLife } from './cavelife';
 import { MineDeco } from './minedeco';
 import { Cozy } from './cozy';
+import { Playground } from './playtime';
+import { playOn, PLAY_MULT, PLAY_SEC, PLAY_WORK } from '../data/playtime';
 import { RelicRun } from './relicrun';
 import { OreChute } from './orechute';
 import { Snug } from './snug';
@@ -237,6 +239,10 @@ export interface Krumel {
   /** nur Optik (Runde 27): Blickrichtung mit kurzer Verzögerung, Stärke des Stauchens, war in Bewegung */
   face?: number; faceT?: number; sqA?: number; wasMoving?: boolean;
   wing?: number; tilt?: number;              // nur Optik: Flatter-Flügel (0 = eingeklappt, 1 = offen), Schräglage im Flug
+  /** Runde 34 Spielecke: spielt gerade (Pause über `rest`), Arbeitszeit bis zur nächsten Spielpause (s) */
+  playing?: boolean; playIn?: number;
+  /** nur Optik: Mitte der Spielecke (NaN = spielt an Ort und Stelle), Platz in der Reihe, Ziel-x */
+  playX?: number; playN?: number; playGo?: number;
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag';
 type HudTarget = 'ore' | 'shard' | 'store';
@@ -1246,6 +1252,9 @@ export class Game {
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
+    this.playOn = playOn(this.crewSize()); // Runde 34: Spielpausen erst ab ein paar Krümeln
+    this.playBoost = this.playOn ? PLAY_MULT : 1;
+    if (!this.headless) this.play.update();
     for (const k of this.krumel) if ((k.mode === 'tobed' || k.mode === 'sleep') && k.house !== CAMP_HOUSE) sleeping += k.weight;
     this.updateEvents(dt);
     this.life.update(dt);
@@ -1300,6 +1309,16 @@ export class Game {
           if (rnd() < 0.3) this.float(k.x, k.y - 14, ['weiter!', 'auf gehts!', 'so!'][Math.floor(rnd() * 3)], FC.talk, 6);
         }
         continue;
+      }
+      if (this.playOn && k.target >= 0 && k.rest <= 0 && k.mode === 'work' && k.kind !== 'phoenix') {
+        // Runde 34 Spielecke: nach PLAY_WORK s Arbeit (laufen + graben) eine Spielpause, dafür stärker (neutral gerechnet)
+        if (k.playIn === undefined) k.playIn = PLAY_WORK * rnd();
+        if ((k.playIn -= dt) <= 0) {
+          k.mining = false;
+          k.rest = k.restMax = PLAY_SEC * (0.85 + rnd() * 0.3);
+          k.playIn = PLAY_WORK * (0.8 + rnd() * 0.4);
+          k.playing = true; k.seat = undefined; k.playX = undefined;
+        }
       }
       if (k.target >= 0 && k.rest <= 0 && k.kind !== 'phoenix' && (k.energy -= dt) <= 0) { // Phönix macht nie Pause
         k.mining = false;
@@ -1356,6 +1375,11 @@ export class Game {
         k.rest -= dt;
         k.mining = false;
         k.vx *= 0.8; k.vy *= 0.8;
+        if (k.playing) {
+          if (k.rest <= 0) k.playing = false;
+          else if (!this.headless) this.play.step(k, dt); // nur Optik: zur Spielecke laufen, Platz einnehmen
+          continue;
+        }
         if (!this.headless && this.cozy.seatStep(k, dt)) continue; // Runde 12: erst zum Feuer gehen, dann sitzen
         if (!k.placing && rnd() < dt * 1.2) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
         continue;
@@ -1862,12 +1886,12 @@ export class Game {
 
   power(k: Krumel) {
     return this.st.dmg * KIND_MULT[k.kind] * k.weight * (k.shiny ? SHINY_MULT : 1) * (k.rested > 0 ? this.st.restedMult : 1)
-      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost * breakerMult(this.breaker);
+      * (k.trait === 'stark' ? 1.2 : 1) * (k.rage > 0 ? this.st.rageMult : 1) * this.village.dmgMult * this.weather.dmgMult * this.rewards.powerMult(k) * this.afkFactor * this.mirrorBoost * breakerMult(this.breaker) * this.playBoost;
   }
   /** Kraft ohne AFK-Faktor: entscheidet, welche Blöcke ein Krümel überhaupt angeht (trödeln macht langsamer, aber nie „zu hart“).
    *  Je einzelnem Krümel, nicht je Bündel: ein Bündel schafft keine härteren Blöcke als seine Krümel einzeln. */
   private reachPower(k: Krumel) {
-    return this.power(k) / this.afkFactor / Math.max(1, k.weight);
+    return this.power(k) / this.afkFactor / this.playBoost / Math.max(1, k.weight);
   }
 
   /** Steht der Krümel im Licht einer Fackel? */
@@ -3701,6 +3725,7 @@ export class Game {
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
     this.cozy.render(ctx);
+    this.play.render(ctx); // Runde 34: Spielecken (Wippe, Ballkiste, Laterne)
     this.snug.renderAreal(ctx);
     this.snug.renderRain(ctx);
     this.renderFog(ctx);
@@ -3735,7 +3760,8 @@ export class Game {
       if (k.scare && k.scare > 0) k.scare -= rdt;
       if (k.toss && k.toss > 0) k.toss -= rdt;
       const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : sp('mwalk') ? 'mwalk' : 'walk';
-      const special = k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
+      const playA = k.playing && k.rest > 0 ? this.play.anim(k, moving, sp) : '';
+      const special = playA ? playA : k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
         : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
@@ -3763,7 +3789,7 @@ export class Game {
         : air === 'rope' && sp('rope') ? (moving ? 'rope' : sp('rope_idle') ? 'rope_idle' : 'rope')
         : (air === 'wall' || air === 'ladder' || (air === '' && k.climbing)) && moving ? (sp('climb') ? 'climb' : 'hop')
         : air === 'fly' ? (sp('hover') ? 'hover' : 'idle') : '';
-      const anim0 = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && k.seat === k.seat && k.seat !== undefined) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
+      const anim0 = special ? special : idleAnim ? idleAnim : climbAnim ? climbAnim : k.stare > 0 ? 'idle' : k.rest > 0 && k.placing && sh?.animations.place ? 'place' : k.rest > 0 && !(moving && (k.playing || (k.seat === k.seat && k.seat !== undefined))) ? (k.restMax - k.rest < 0.6 && sh?.animations.tired ? 'tired' : k.vari % 3 === 1 && k.restMax - k.rest > 1.2 && k.rest > 0.8 && sh?.animations.snack ? 'snack' : sh?.animations.rest ? 'rest' : sh?.animations.sleep ? 'sleep' : 'idle') : k.mining ? 'mine' : this.clearT >= 0 && sh?.animations.cheer ? 'cheer' : !moving ? (sh?.animations.look && k.phase % 3 < 1 ? 'look' : 'idle') : sh?.animations.walk && Math.abs(k.vy) < Math.abs(k.vx) * 1.5 ? walkAnim : 'hop';
       // Runde 13 (nur Optik): beim Herumstehen ab und zu gähnen, am Kopf kratzen, Staub abschütteln oder summen
       let anim = anim0 === 'idle' && !moving && !k.mining ? fidget(k.phase, t, sp) : anim0;
       // Runde 23 (Feedback der Person: Animationen buggy und zu schnell): kurze Wechsel zwischen Laufen/Stehen/Hüpfen
@@ -3801,6 +3827,7 @@ export class Game {
       } else hopY = grounded ? (moving ? -Math.abs(Math.sin(stepPh * Math.PI)) * (k.mode === 'carry' ? 1.8 : 1.4) : restBreath(anim, t, k.phase))
         : air === 'fly' ? Math.sin(t * 5 + k.phase * 3) * (moving ? 0.8 : 1.4) // schwebt sanft auf und ab
         : -Math.abs(Math.sin(stepPh * Math.PI)) * 4;
+      if (k.playing && k.rest > 0 && grounded) hopY += this.play.lift(k); // Runde 34: auf der Wippe auf und ab
       if (grounded) {
         // kleiner Schatten unter den Füßen, Staubwölkchen bei jedem Schritt
         ctx.fillStyle = 'rgba(4,1,10,0.34)';
@@ -3892,6 +3919,7 @@ export class Game {
     }
 
     this.renderMythic(ctx, rdt);
+    this.play.renderFront(ctx); // Runde 34: Bälle zwischen spielenden Krümeln
     this.life.renderBees(ctx);
     this.life.renderSnow(ctx);
     this.monsters.render(ctx);
@@ -5344,6 +5372,10 @@ export class Game {
   caveLife = new CaveLife(this);
   /** Runde 12: Wandlaternen, Rinnsale, Fledermäuse, Plätze am Feuer (nur Optik) */
   cozy = new Cozy(this);
+  /** Runde 34: Spielecke (Spielpausen an Ort und Stelle; mit Grafik zur Spielecke laufen und spielen) */
+  play = new Playground(this);
+  playOn = false;
+  playBoost = 1;
   /** Runde 29: Minenschacht und Lagerhöhle ausgeschmückt (nur Optik) */
   mineDeco = new MineDeco(this);
   /** Runde 21: Wasser fließt nach unten und versickert (nur Optik, siehe waterflow.ts) */
