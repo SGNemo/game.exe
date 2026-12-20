@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { boosted } from '../data/specialcap';
 import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
@@ -547,7 +548,7 @@ export class Game {
   private stallDepth = -1;
 
   private clearT = -1;
-  private bombs: { i: number; t: number }[] = [];
+  private bombs: { i: number; t: number; m: number }[] = [];
   private rateAcc = { ore: 0, shards: 0, t: 0 };
   private exposedCache: number[] | null = null;
   private aliveCache: number[] | null = null;
@@ -2543,10 +2544,12 @@ export class Game {
       this.sparkle(x, y, 6);
       this.float(x, y - 8, 'DICK ×3', FC.mult, 7);
     }
-    if (special === 'laser') this.laser(i);
-    if (special === 'gold') { value *= 10; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×10', FC.mult, 8); this.sparkle(x, y, 8); }
-    if (special === 'shard') this.addShards(2, x, y);
-    if (special === 'bomb') this.bombs.push({ i, t: 0.12 });
+    // Runde 36: seltener, dafür stärker (Anteil gedeckelt, f.spBoost gleicht im Schnitt aus)
+    const spb = f.spBoost;
+    if (special === 'laser') this.laser(i, spb);
+    if (special === 'gold') { const gm = boosted(10, spb); value *= gm; this.ring(x, y, '#f0d070', 12); this.float(x, y - 8, 'GOLD ×' + fmt(gm), FC.mult, 8); this.sparkle(x, y, 8); }
+    if (special === 'shard') this.addShards(2 * spb, x, y);
+    if (special === 'bomb') this.bombs.push({ i, t: 0.12, m: spb });
     if (special === 'treasure') {
       // Runde 20: ein Krümel trägt das Fundstück erst ins Lager hoch (ohne Grafik/Träger: sofort wie früher)
       const r = rollRelic(this.st.luck * 0.5, rnd);
@@ -2570,7 +2573,7 @@ export class Game {
     value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
-      const v = value * 12;
+      const v = value * boosted(12, f.spBoost);
       this.addOre(v, x, y);
       for (let n = 0; n < 7; n++) this.parts.length < FX.cap && this.parts.push({ k: 'home', x: x + (rnd() - 0.5) * 8, y, vx: (rnd() - 0.5) * 120, vy: -80 - rnd() * 60, life: 1.1 + rnd() * 0.5, max: 1.6, color: '', size: 1, grav: 0, sprite: 'copper', target: 'ore' });
       this.floatNum(x, y - 10, v, FC.ore, 9);
@@ -2632,11 +2635,11 @@ export class Game {
   }
 
   /** Laser-Block: Strahl durch Reihe und Spalte. */
-  private laser(i: number) {
+  private laser(i: number, m = 1) {
     const f = this.field;
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
-    const dmg = this.st.dmg * 30; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
+    const dmg = this.st.dmg * 30 * m; // etwa 30 Bisse, nicht die Kraft des ganzen Schwarms (sonst Kettenreaktion durchs ganze Feld)
     const hitSet = new Set<number>();
     // der Strahl endet an einer Schlucht (Seitenstollen)
     for (let xx = 0; xx < f.cols; xx++) if (xx !== x0 && f.side(xx, y0) === f.side(x0, y0)) hitSet.add(f.anchor(f.at(xx, y0)));
@@ -2654,12 +2657,12 @@ export class Game {
     }
   }
 
-  private explode(i: number) {
+  private explode(i: number, m = 1) {
     const f = this.field;
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
     this.boom(x, y, 26, 1.5);
-    const dmg = this.st.dmg * 20;
+    const dmg = this.st.dmg * 20 * m;
     const r = this.st.aoe.bombR;
     if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
@@ -3666,7 +3669,7 @@ export class Game {
     for (const b of this.bombs) b.t -= dt;
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
-    for (const b of ready) this.explode(b.i);
+    for (const b of ready) this.explode(b.i, b.m);
 
     // Kugeln: bei groben Schritten (Turbo-Sim) in Teilschritten von höchstens 1/30 s, sonst fliegen sie durch die Nägel
     { const n = Math.max(1, Math.ceil(dt * 30 - 1e-9)); for (let i = 0; i < n; i++) this.updateBalls(dt / n); }

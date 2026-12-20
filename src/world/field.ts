@@ -6,6 +6,7 @@ import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expg
 import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
 import { findGroups, formIsFree, pickShape, FORM_MIN, SHAPES } from './oreforms';
+import { nestGrow, rawSpecialSum, specialBoost, specialScale } from '../data/specialcap';
 export const BLOCK = 16;
 /** Schacht unter dem Dorf: so breit (Blöcke) und so tief (Reihen Erdreich bis zum Feld). */
 export const SHAFT_COLS = 5;
@@ -66,6 +67,7 @@ export interface FieldSave {
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
   shp?: number[];    // Runde 19: gesetzte Erz-Formen als Paare [Zelle, Form-Nummer, …] (nur diese verbinden sich)
   edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
+  spb?: number;      // Runde 36: wie viel stärker Ding-Sonderblöcke wirken (gedeckelter Anteil, data/specialcap.ts)
   pk?: number;       // Runde 30: meiste zählende Blöcke dieser Ebene (für die Ebenen-Leiste „noch X %“)
 }
 
@@ -171,6 +173,8 @@ export interface SpecialChances {
 }
 
 export class Field {
+  /** Runde 36: Ding-Sonderblöcke wirken so viel stärker, wie ihr Anteil beim Erzeugen gedeckelt wurde. */
+  spBoost = 1;
   hp: number[] = [];
   maxHp: number[] = [];
   special: Special[] = [];
@@ -244,7 +248,9 @@ export class Field {
         cs: Array.isArray(e.cs) && Array.isArray(e.cs[0]) && Array.isArray(e.cs[1]) ? [e.cs[0].map(v => v | 0), e.cs[1].map(v => v | 0)] : undefined,
         ar: Array.isArray(e.ar) && AREAL_BY_ID[e.ar[0]] && AREAL_BY_ID[e.ar[1]] ? [e.ar[0], e.ar[1]] : undefined };
     }
+    if (save?.spb && save.spb > 1 && isFinite(save.spb)) this.spBoost = save.spb;
     if (!save && chances) {
+      this.spBoost = specialBoost(rawSpecialSum(chances));
       this.placeSpecials(chances, () => true);
       this.paintVeins(chances, () => true);
       this.placeGiga(chances.giga, () => true);
@@ -286,9 +292,13 @@ export class Field {
     const cells: number[] = [];
     for (let i = 0; i < this.special.length; i++) if (ok(i)) cells.push(i);
     if (!cells.length) return;
+    // Runde 36: Ding-Sonderblöcke zusammen gedeckelt (data/specialcap.ts), dafür in größeren Nestern
+    const raw = rawSpecialSum(c), scale = specialScale(raw), grow = nestGrow(raw);
     for (const k of ['treasure', 'gold', 'bomb', 'laser', 'coin', 'shard'] as const) {
-      const [a, b] = SPECIAL_NEST[k];
-      const exp = (cells.length * c[k]) / ((a + b) / 2);
+      const capped = k !== 'treasure';
+      const [a0, b0] = SPECIAL_NEST[k];
+      const a = capped ? Math.round(a0 * grow) : a0, b = capped ? Math.round(b0 * grow) : b0;
+      const exp = (cells.length * c[k] * (capped ? scale : 1)) / ((a + b) / 2);
       const nests = Math.floor(exp) + (Math.random() < exp - Math.floor(exp) ? 1 : 0);
       for (let n = 0; n < nests; n++) {
         const start = cells[Math.floor(Math.random() * cells.length)];
@@ -1353,6 +1363,7 @@ export class Field {
       seed: this.seed,
       edge: this.edge.some(v => v) ? [...this.edge].flatMap((v, i) => (v ? [i] : [])) : undefined,
       shp: this.shape.some(v => v >= 0) ? [...this.shape].flatMap((v, i) => (v >= 0 ? [i, v] : [])) : undefined,
+      spb: this.spBoost > 1 ? Math.round(this.spBoost * 1000) / 1000 : undefined,
       pk: this.peak || undefined,
     };
   }
