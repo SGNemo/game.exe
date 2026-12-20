@@ -4639,20 +4639,26 @@ export class Game {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = '#000';
+    // alle Schnitt-Stücke als ein Pfad (überlappen nie, Ergebnis wie einzeln; Leistung Runde 30)
+    ctx.beginPath();
     for (let y = 0; y < BLOCK; y++) {
       let run = -1;
       for (let x = 0; x <= BLOCK; x++) {
         const cut = x < BLOCK && openEdgeCut(x, y, mask, seed);
         if (cut && run < 0) run = x;
-        if (!cut && run >= 0) { ctx.fillRect(L + run, T + y, x - run, 1); run = -1; }
+        if (!cut && run >= 0) { ctx.rect(L + run, T + y, x - run, 1); run = -1; }
         if (x < BLOCK && !cut && top[x] < 0) top[x] = y;
       }
     }
+    ctx.fill();
     ctx.restore();
     // helle Oberkante folgt der neuen Form (nur wo etwas weggebrochen ist, sonst liegt sie schon da)
     if (mask & SIDE_U) {
       ctx.fillStyle = this.calm ? RIM_TOP_CALM : RIM_TOP;
-      for (let x = 0; x < BLOCK; x++) if (top[x] > 0 && top[x] < BLOCK / 2) ctx.fillRect(L + x, T + top[x], 1, 1);
+      ctx.beginPath();
+      let any = false;
+      for (let x = 0; x < BLOCK; x++) if (top[x] > 0 && top[x] < BLOCK / 2) { ctx.rect(L + x, T + top[x], 1, 1); any = true; }
+      if (any) ctx.fill();
     }
   }
 

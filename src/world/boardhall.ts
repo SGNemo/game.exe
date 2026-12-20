@@ -387,7 +387,8 @@ export class BoardHall {
     if (v.y1 < y0 || v.y0 > y1) return;
     const x0 = Math.floor((Math.min(f.left, b.L) - SEAM_SIDE) / 4) * 4, x1 = Math.max(f.left + f.width, b.R) + SEAM_SIDE;
     const W = x1 - x0, H = y1 - y0, cx = (b.L + b.R) / 2;
-    const key = `${x0}|${W}|${y0}|${cx}|${this.solidKey}`;
+    // ohne Höhe im Schlüssel: das Bild hängt nur relativ an der Feld-Kante (Muster-Lage = SEAM_UP), wächst das Feld, wandert es mit
+    const key = `${x0}|${W}|${H}|${cx}|${this.solidKey}`;
     if (key !== this.seamKey || !this.seamImg) {
       this.seamImg = paintSeam(W, H, x0, y0, f.height, cx, this.solidPat, b.top);
       this.seamKey = key;
