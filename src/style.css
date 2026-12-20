@@ -994,3 +994,10 @@ body.flip.cine #camctl { left: 12px; right: auto; }
 #hudtip span + span { color: var(--dim); }
 #hudbtns.named > .big { font-size: 11px; font-family: Silkscreen, monospace; gap: 1px; min-height: 42px; white-space: nowrap; }
 #hudbtns.named #btn-ach .lbl { display: inline; }
+
+/* Runde 41 (erster Eindruck): Knöpfe immer mit Namen; ab 5 Knöpfen als Raster (höchstens 4 je Reihe) */
+#hudbtns.named.grid { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 3px; }
+#hudbtns.named > .big { overflow: visible; }
+#hudbtns.named.grid > .big { min-height: 40px; letter-spacing: -0.5px; }
+#hudbtns.named #btn-ach > .lbl { display: inline; }
+#hudbtns.named #btn-ach > em.gems { left: auto; right: -3px; top: -3px; bottom: auto; font-size: 11px; padding: 0 3px; letter-spacing: 0; }
