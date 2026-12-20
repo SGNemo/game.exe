@@ -29,7 +29,20 @@ export class Playground {
   private mates = new Map<Krumel, Krumel>();
   private mateOf = new Map<Krumel, Krumel>();
 
+  /** Leistung Runde 34: Wippe/Kiste/Laterne als kleine Bilder (je Neigungs-Muster bzw. Kisten-Farbe), statt je Bild ~100 Einzelpixel */
+  private sprites = new Map<string, HTMLCanvasElement>();
+
   constructor(private g: Game) {}
+
+  private sprite(key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+    let c = this.sprites.get(key);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = w; c.height = h;
+      paint(c.getContext('2d')!);
+      this.sprites.set(key, c);
+    }
+    return c;
+  }
 
   private free = (x: number, y: number) => { const f = this.g.field, i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
   private base(cy: number) { const f = this.g.field; return f.rowDepth(cy) * 1000 + f.layer * 37; }
@@ -246,8 +259,17 @@ export class Playground {
     // kleiner Schatten am Boden fehlt absichtlich: der Ball fliegt über Krümel-Höhe
   }
 
-  /** Wippe: Bock in der Mitte, Brett 23 px, neigt sich (-1 = links unten). Pixel mit dunklem Rand. */
+  /** Wippe als Bild: Schlüssel = Pixel-Versatz je Brett-Spalte (nur wenige Muster). */
   private drawSeesaw(ctx: CanvasRenderingContext2D, cx: number, floor: number, tilt: number) {
+    let key = 'w';
+    for (let dx = -14; dx <= 14; dx += 1) key += Math.round(dx / 14 * tilt * 3) + 3;
+    key += ':' + Math.round(-tilt * 3) + ':' + Math.round(tilt * 3) + ':' + Math.round(-10 / 14 * tilt * 3) + ':' + Math.round(10 / 14 * tilt * 3);
+    const img = this.sprite(key, 34, 18, c => this.paintSeesaw(c, 17, 17, tilt));
+    ctx.drawImage(img, Math.round(cx) - 17, floor - 17);
+  }
+
+  /** Wippe: Bock in der Mitte, Brett 23 px, neigt sich (-1 = links unten). Pixel mit dunklem Rand. */
+  private paintSeesaw(ctx: CanvasRenderingContext2D, cx: number, floor: number, tilt: number) {
     const px = Math.round(cx);
     // Schatten
     ctx.fillStyle = 'rgba(4,1,10,0.3)';
@@ -277,8 +299,13 @@ export class Playground {
     }
   }
 
-  /** Ballkiste: kleine Holzkiste, oben schauen zwei bunte Bälle heraus. */
   private drawCrate(ctx: CanvasRenderingContext2D, x: number, floor: number, seed: number) {
+    const img = this.sprite('k' + (seed % BALLS.length), 12, 12, c => this.paintCrate(c, 6, 12, seed));
+    ctx.drawImage(img, Math.round(x) - 6, floor - 12);
+  }
+
+  /** Ballkiste: kleine Holzkiste, oben schauen zwei bunte Bälle heraus. */
+  private paintCrate(ctx: CanvasRenderingContext2D, x: number, floor: number, seed: number) {
     const X = Math.round(x) - 4, Y = floor - 6;
     ctx.fillStyle = 'rgba(4,1,10,0.3)'; ctx.fillRect(X - 1, floor - 1, 10, 1);
     const a = BALLS[seed % BALLS.length], b = BALLS[(seed + 1) % BALLS.length];
@@ -295,9 +322,11 @@ export class Playground {
   /** Kleine Laterne auf einem Stab: warmes, ruhiges Licht für die Spielecke (kein Flackern). */
   private drawLantern(ctx: CanvasRenderingContext2D, x: number, floor: number, t: number, seed: number) {
     const X = Math.round(x);
-    ctx.fillStyle = OUT; ctx.fillRect(X - 1, floor - 11, 3, 11);
-    ctx.fillStyle = WOOD[1]; ctx.fillRect(X, floor - 10, 1, 10);
-    ctx.fillStyle = OUT; ctx.fillRect(X - 2, floor - 16, 5, 6);
+    ctx.drawImage(this.sprite('l', 5, 16, c => {
+      c.fillStyle = OUT; c.fillRect(1, 5, 3, 11);
+      c.fillStyle = WOOD[1]; c.fillRect(2, 6, 1, 10);
+      c.fillStyle = OUT; c.fillRect(0, 0, 5, 6);
+    }), X - 2, floor - 16);
     const a = 0.85 + 0.08 * Math.sin(t * 1.4 + h3(seed, 2) * 6);
     ctx.fillStyle = `rgba(255,176,96,${a.toFixed(2)})`; ctx.fillRect(X - 1, floor - 15, 3, 4);
     ctx.fillStyle = 'rgba(255,228,170,0.95)'; ctx.fillRect(X, floor - 14, 1, 2);
