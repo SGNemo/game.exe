@@ -322,9 +322,131 @@ def add_ikon(sheets):
             continue
         cols = shiny_cols(COLORS[kind]) if shiny else COLORS[kind]
         other = orig.get(base if shiny else base + "_shiny")
-        sheet, cmap = recolor(sheets[name], cols, _common(orig[name], other) if other else frozenset(), pearl=shiny)
+        keep = _common(orig[name], other) if other else frozenset()
+        sheet, cmap = recolor(sheets[name], cols, keep, pearl=shiny)
         if shiny:
             sheet = glint(sheet, cmap)
         if kind in MARKS:
             sheet = mark(sheet, cmap, MARKS[kind])
+        if kind in HATS or kind in SIDES or kind in REPLACE or kind in BITE:
+            sheet = outline_parts(sheet, cmap, kind, keep)
         sheets[name] = sheet
+
+
+# ================================================================ Umriss-Merkmale (Runde 33, Teil 2)
+# Wunsch der Person: jede Art auch am Umriss erkennbar (Hut, Werkzeug, Körperform), gleiche Körpergröße.
+# Zeichen: k = Umriss, sonst Farbe aus der Tabelle; "." = frei. Hüte: unterste Zeile liegt auf der
+# Umrisszeile über dem Körper. Seiten-Teile hängen an der Körperseite (r = vorn/rechts, l = hinten/links).
+INK = "#120c1c"
+
+
+def _grid(rows, key):
+    from PIL import Image
+    w = len(rows[0])
+    assert all(len(r) == w for r in rows), rows
+    im = Image.new("RGBA", (w, len(rows)), (0, 0, 0, 0))
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != ".":
+                im.putpixel((x, y), hexc(INK if ch == "k" else key[ch]))
+    return im
+
+
+STEEL = {"w": "#eef2fa", "m": "#a8b2c6", "l": "#66708a"}
+HATS = {  # höchstens 5 Zeilen: über dem Körper ist im 16er-Bild nur so viel Platz
+    "bohrer": (["...k...", "..kwk..", ".kwmlk.", "kyyyyyk", "kkkkkkk"], dict(STEEL, y="#f2c23a")),
+    "saeger": (["..k.k.k..", ".kmmmmmk.", "kmwmkmmlk", ".kmmmllk.", "..kkkkk.."], STEEL),
+    "sprenger": ([".....sf", "....k..", "..kkkk.", ".kgbbbk", ".kkkkkk"],
+                 {"f": "#ffe070", "s": "#ff8a30", "b": "#3a3448", "g": "#8a84a0"}),
+    "blitzer": (["...kk", "..kyk", ".kyyk", "kyyyk", "..kk."], {"y": "#ffe45a"}),
+    "fackler": ([".fFf.", "fFwFf", "kfFfk", ".kdk.", ".kkk."],
+                {"f": "#ff7a2a", "F": "#ffc04a", "w": "#fff4c0", "d": "#8a5a30"}),
+    "frost": (["...kwk...", "..kbbbk..", ".kbBbBbk.", "kwwwwwwwk", "kkkkkkkkk"],
+              {"w": "#f4faff", "b": "#3a7ad0", "B": "#7ab4f0"}),
+    "glueck": ([".kk.kk.", "kgGkGgk", "kggkggk", ".kkgkk.", "...k..."], {"g": "#3ab040", "G": "#8ae86a"}),
+    "wirbel": (["kkkk...kkkk", "krrrkykbbbk", ".kkkkykkkk.", "..kcccCck..", "kkkkkkkkkkk"],
+               {"r": "#ff6a6a", "b": "#5a8aff", "y": "#ffd84a", "c": "#e04848", "C": "#ff9a8a"}),
+    "schatz": (["..kkkkkkk..", ".khhhhhhHk.", ".kdddddddk.", "kbbbbbbbbbk", "kkkkkkkkkkk"],
+               {"h": "#f0e0b0", "H": "#c8b47c", "d": "#7a4a24", "b": "#d8c48c"}),
+    "kristall": (["..kck..", ".kkcCk.", "kckcCkk", "kcCcCck", "kkkkkkk"], {"c": "#d8f0ff", "C": "#7ab0f0"}),
+    "glut": (["f..f..f", "fF.F.Ff", "fFFwFFf", ".fFFFf.", "kkkkkkk"], {"f": "#ff6a2a", "F": "#ffb040", "w": "#fff0b0"}),
+    "stern": (["...k...", "..kyk..", "kkyYykk", ".kyyyk.", "kyk.kyk"], {"y": "#ffe070", "Y": "#fff8d0"}),
+    "schatten": (["k.........k", "kk.......kk", "kpk.....kpk", ".kpk...kpk.", "..kk...kk.."], {"p": "#9a7ad8"}),
+}
+# Seiten-Teile: (Bild, Seite, Höhe 0..1 im Körper für die Bildmitte)
+SIDES = {
+    "hammer": [(["kkkkk", "kmwmk", "kmmlk", "kkkkk", "..kdk", "..kdk", "..kkk"],
+                dict(STEEL, d="#8a5a30"), "r", .35)],
+    "maulwurf": [(["kkk..", "kppk.", "kpppk", ".kkkk"], {"p": "#ffb0c0"}, "r", .72),
+                 (["..kkk", ".kppk", "kpppk", "kkkk."], {"p": "#ffb0c0"}, "l", .72)],
+    "sammler": [(["..kk..", ".kddk.", "kssssk", "kssSsk", "ksssSk", ".kkkk."],
+                 {"s": "#e8d0a0", "S": "#b89860", "d": "#7a4a24"}, "l", .5)],
+    "flitzer": [(["kkk..", "krrkk", ".krrk", "..kk."], {"r": "#ff4a4a"}, "l", .25)],
+}
+REPLACE = set(HATS) | {"maulwurf", "sammler"}  # alte (kleine) Hüte/Werkzeuge oben weg
+BITE = {"krumel"}  # Keks mit Biss oben rechts
+
+
+def _reoutline(g, vals_out):
+    """Durchsichtige Pixel neben Körper/Teilen (nicht neben Umriss) bekommen den dunklen Rand."""
+    px = g.load()
+    W, H = g.size
+    add = []
+    for y in range(H):
+        for x in range(W):
+            if px[x, y][3]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (x + dx, y + dy)
+                if 0 <= q[0] < W and 0 <= q[1] < H:
+                    p = px[q]
+                    if p[3] > 200 and p[:3] != OUT[:3]:
+                        add.append((x, y))
+                        break
+    for p in add:
+        px[p] = OUT
+
+
+def outline_parts(sheet, cmap, kind, keep):
+    img, fw, fh, anims = sheet
+    vals = {c[:3] for c in cmap.values()}
+    keep3 = {c[:3] for c in keep}
+    hat = _grid(*HATS[kind]) if kind in HATS else None
+    sides = [(_grid(r, k), s, h) for (r, k, s, h) in SIDES.get(kind, [])]
+    frames = []
+    for f in frames_of(img, fw):
+        g = f.copy()
+        bb = _body_box(g, vals)
+        if not bb:
+            frames.append(g)
+            continue
+        x0, y0, x1, y1, pts = bb
+        px = g.load()
+        if kind in REPLACE:
+            for y in range(0, y0):
+                for x in range(g.width):
+                    p = px[x, y]
+                    if p[3] and (p[:3] in keep3 or p[:3] == OUT[:3]):
+                        px[x, y] = (0, 0, 0, 0)
+        if kind in BITE and y1 - y0 >= 6:
+            r = 2.5
+            cx, cy = x1 - .5, y0 + .5
+            for (x, y) in pts:
+                d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
+                if d < r - 1:
+                    px[x, y] = (0, 0, 0, 0)
+                elif d < r:
+                    px[x, y] = OUT
+        mx = (x0 + x1 + 1) // 2
+        for im, side, hh in sides:
+            yy = round(y0 + hh * (y1 - y0)) - im.height // 2
+            xx = x1 if side == "r" else x0 - im.width + 1
+            g.alpha_composite(im, (max(0, min(g.width - im.width, xx)), max(0, min(g.height - im.height, yy))))
+        if hat is not None:
+            hx = mx - hat.width // 2
+            hy = y0 - hat.height
+            src_y = max(0, -hy)
+            g.alpha_composite(hat, (max(0, min(g.width - hat.width, hx)), max(0, hy)), (0, src_y))
+        _reoutline(g, vals)
+        frames.append(g)
+    return (strip(frames), fw, fh, anims)
