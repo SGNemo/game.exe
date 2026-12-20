@@ -4043,6 +4043,8 @@ export class Game {
       const col = side === 0 ? 0 : f.cols - 1;
       const tip: [number, number, number][] = [];
       ctx.fillStyle = pat;
+      // alle Streifen einer Seite als ein Pfad (überlappen nie; Leistung Runde 31)
+      ctx.beginPath();
       for (let y = y0; y < y1; y += 2) {
         const i = f.at(col, Math.floor(y / BLOCK));
         if (i < 0 || !(f.solid[i] || f.edge[i]) || f.isChasm(i)) continue;
@@ -4050,11 +4052,15 @@ export class Game {
         const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
         const w = Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 8);
         const x = side === 0 ? ex : ex - w;
-        ctx.fillRect(x, y, w, 2);
+        ctx.rect(x, y, w, 2);
         tip.push([side === 0 ? ex + w : ex - w - 1, y, w]);
       }
+      if (!tip.length) continue;
+      ctx.fill();
       ctx.fillStyle = 'rgba(8,4,14,0.45)';
-      for (const [x, y] of tip) ctx.fillRect(x, y, 1, 2);
+      ctx.beginPath();
+      for (const [x, y] of tip) ctx.rect(x, y, 1, 2);
+      ctx.fill();
     }
   }
 
