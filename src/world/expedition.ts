@@ -580,6 +580,7 @@ export class Expedition {
   hostRock = typeof location === 'undefined' || !/[?&]schluchtfels=0/.test(location.search);
   /** Runde 22: gemalte Schlucht je Seite, neu nur wenn sich Feld oder Verlauf ändert. */
   private chasmArt: [{ key: string; c: HTMLCanvasElement; x0: number } | null, { key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
+  private chasmTmp: HTMLCanvasElement | null = null;
   private chasmCanvas(k: 0 | 1) {
     const f = this.g.field;
     if (typeof document === 'undefined') return null;
@@ -593,7 +594,7 @@ export class Expedition {
     const old = this.chasmArt[k];
     if (old && old.key === key) return old;
     const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open, this.hostRock);
-    const c = document.createElement('canvas');
+    const c = old?.c ?? document.createElement('canvas'); // Leistung Runde 32: Leinwand weiterverwenden
     c.width = art.w; c.height = art.h;
     const cc = c.getContext('2d')!;
     if (art.rock) {
@@ -629,13 +630,19 @@ export class Expedition {
         }
       }
       cc.restore();
-      const id = cc.getImageData(0, 0, art.w, art.h), d = id.data;
-      for (let p = 0; p < art.rock.length; p++) if (!art.rock[p]) d[p * 4 + 3] = 0;
-      cc.putImageData(id, 0, 0);
-      const top = document.createElement('canvas');
-      top.width = art.w; top.height = art.h;
-      top.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
-      cc.drawImage(top, 0, 0);
+      // Leistung Runde 32: Fels-Maske per destination-in statt getImageData (Rücklesen von der Grafikkarte ist langsam),
+      // Maske ist 0 oder 255 → gleiches Ergebnis wie Alpha auf 0 setzen
+      const mk = new ImageData(art.w, art.h), md = mk.data;
+      for (let p = 0; p < art.rock.length; p++) if (art.rock[p]) md[p * 4 + 3] = 255;
+      const tmp = this.chasmTmp ?? (this.chasmTmp = document.createElement('canvas'));
+      tmp.width = art.w; tmp.height = art.h;
+      const tc = tmp.getContext('2d')!;
+      tc.putImageData(mk, 0, 0);
+      cc.globalCompositeOperation = 'destination-in';
+      cc.drawImage(tmp, 0, 0);
+      cc.globalCompositeOperation = 'source-over';
+      tc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+      cc.drawImage(tmp, 0, 0);
     } else cc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
     return (this.chasmArt[k] = { key, c, x0: art.x0 });
   }
