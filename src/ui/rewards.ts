@@ -46,7 +46,7 @@ export class RewardHud {
     this.toasts = document.createElement('div');
     this.toasts.id = 'toasts';
     (document.getElementById('lane') ?? document.getElementById('stage')!).appendChild(this.toasts);
-    game.rewards.onToast(t => this.toast(t));
+    game.rewards.onToast(t => { if (!t.quiet) this.toast(t); });
   }
 
   /** Bildschirm-Mitte der XP-Leiste, Ziel für die fliegenden XP-Kugeln */

@@ -65,7 +65,7 @@ export class Surface {
       this.g.rewards?.toast({ text: `Das Dorf zieht weiter: ${this.biome.name}`, sub: this.biome.text, color: '#ffd36a', life: 7 });
     } else if (this.seenStage >= 0 && st > this.seenStage) {
       const S = SURFACE_STAGES[st];
-      this.g.rewards?.toast({ text: `Die Oberwelt wächst: ${S.name}`, sub: S.text, color: '#b8a8ff', life: 6 });
+      this.g.rewards?.toast({ text: `Die Oberwelt wächst: ${S.name}`, sub: S.text, color: '#b8a8ff', life: 6, quiet: this.g.calmStart() });
     }
     this.seenStage = st;
     this.seenBiome = this.biome.id;

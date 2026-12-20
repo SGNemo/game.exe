@@ -48,6 +48,8 @@ export class TutorialGuide {
     this.ring.id = 'tipring';
     this.ring.hidden = true;
     document.body.append(this.ring, this.box);
+    // Freischaltung mit eigenem Tipp: die Blase erklärt sie, die Meldung rechts entfällt
+    game.tipCovers = id => tipsOn() && !!TIP_BY_ID[id] && TIP_BY_ID[id].kind === 'neu' && !game.s.tips?.[id];
     // Klick auf das Ziel selbst = verstanden (z. B. Reiter angeklickt)
     document.addEventListener('click', e => {
       const t = this.cur;

@@ -79,7 +79,7 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => (plv(s) >= DORF_LEVEL && lv(s, 'more') >= DORF_KRUMEL) || lv(s, 'house') > 0 || kern(s) },
   { id: 'bauen', name: 'Holz und Bauen', text: 'Mit Holz aus den Höhlen bauen deine Krümel Leitern und Brücken.',
     when: s => (plv(s) >= BAUEN_LEVEL && (depth(s) >= BAUEN_DEPTH || (s.mats?.holz || 0) >= 15)) || kern(s) },
-  { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: Krümel, Nägel, Kräfte. Ab jetzt gibt es XP und Level.',
+  { id: 'packs', name: 'Booster-Packs', text: 'Packs bringen Karten: Krümel, Nägel, Kräfte.',
     when: s => depth(s) >= PACKS_DEPTH || (s.monster?.seen || 0) > 0 || s.packsOpened > 0 || kern(s) },
   { id: 'monster', name: 'Monster', text: 'Im Untergrund wachen Monster auf. Jäger-Krümel halten sie in Schach.',
     when: s => (s.monster?.seen || 0) > 0 || kern(s) },
