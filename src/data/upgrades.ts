@@ -401,9 +401,47 @@ export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 
     const c = levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
-  if (!best || bc > s.ore * share) return null;
+  // Runde 33 (Wunsch der Person): Erz fürs Spar-Ziel ist zurückgelegt, Auto-Käufe brechen es nicht an
+  if (!best || bc > (best.id === s.saveGoal ? s.ore : spendableOre(s)) * share) return null;
   payMats(s, best.id);
   s.ore -= bc;
   s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;
   return best.id;
+}
+
+// ---------------- Spar-Ziel (Runde 33, Wunsch der Person) ----------------
+// Ein Upgrade lässt sich anpinnen. Erz bis zum Preis seiner nächsten Stufe ist dann zurückgelegt: andere Käufe
+// (von Hand, Vorarbeiter, Lauf-Automatiken, Glücksautomat) dürfen nur den Rest ausgeben. Ohne Ziel ändert sich nichts.
+
+/** Das angepinnte Upgrade, solange es eine nächste Stufe hat (sonst null). */
+export function goalDef(s: GameState): UpgradeDef | null {
+  const id = s.saveGoal;
+  if (!id) return null;
+  const u = UPGRADE_BY_ID[id];
+  if (!u || !isVisible(s, u) || (s.upgrades[id] || 0) >= hardMax(s, u)) return null;
+  return u;
+}
+/** Preis der nächsten Stufe des Spar-Ziels (Infinity ohne Ziel). */
+export function goalCost(s: GameState): number {
+  const u = goalDef(s);
+  if (!u) return Infinity;
+  return levelCost(u, s.upgrades[u.id] || 0, costMult(s, u), capOf(s, u), memOf(s, u));
+}
+/** So viel Erz ist gerade fürs Spar-Ziel zurückgelegt. */
+export function reservedOre(s: GameState): number {
+  const c = goalCost(s);
+  return Number.isFinite(c) ? Math.max(0, Math.min(s.ore, c)) : 0;
+}
+/** So viel Erz darf für alles andere ausgegeben werden. */
+export function spendableOre(s: GameState): number {
+  return Math.max(0, s.ore - reservedOre(s));
+}
+/** Darf ein Kauf über `cost` Erz für dieses Upgrade (id) gerade passieren, ohne das Spar-Ziel anzubrechen? */
+export function canSpend(s: GameState, cost: number, id?: string): boolean {
+  return cost <= (id !== undefined && id === s.saveGoal ? s.ore : spendableOre(s));
+}
+/** Ist das Spar-Ziel erreicht (genug Erz und Material)? */
+export function goalReady(s: GameState): boolean {
+  const u = goalDef(s);
+  return !!u && goalCost(s) <= s.ore && hasMats(s, u.id);
 }
