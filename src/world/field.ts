@@ -87,6 +87,10 @@ export interface WingSave {
 }
 /** Schlucht-Breite in Spalten (siehe data/expedition.ts CHASM_W) */
 export const CHASM = 2;
+/** Runde 31: freistehende Fels-Inseln unter so vielen Zellen werden an Wand/Boden/Fels angebunden oder entfernt */
+export const ISLAND_MIN = 6;
+/** höchstens so viele Zellen Fels als Brücke zur Wand/zum Boden */
+export const ISLAND_LINK = 2;
 /** Seitenstollen sind etwas härter */
 export const WING_HP_MULT = 1.3;
 
@@ -253,7 +257,7 @@ export class Field {
         const dd = Math.max(-(w - CHASM - 3), Math.min(w - CHASM - 3, d));
         this.makeWings(w + dd, w - dd, chances, () => true);
       }
-      if (chances.structure?.rock) this.shapeEdges(() => true);
+      if (chances.structure?.rock) { this.shapeEdges(() => true); this.tidyIslands(() => true); }
       this.placeCaches(chances.caches || 0, () => true);
       if (chances.goal && this.wing.wl) placeGoal(this, chances.goal, this.caveCells, this.goalSide(chances.goal));
       if (chances.pockets) placePockets(this, chances.pockets, this.caveCells);
@@ -949,6 +953,56 @@ export class Field {
     this.fixReach();
   }
 
+  /**
+   * Runde 31 (Bewertung: in ausgegrabenen Höhlen schweben Mini-Inseln aus Fels): kleine Fels-Stücke ohne Halt
+   * (kein Feldrand, Boden, Buchten-Fels, Schlucht oder alter Fels) bekommen eine kurze Fels-Brücke zur Wand/zum Boden
+   * bzw. zu verankertem Fels, sonst werden sie zu normalen Blöcken. Brücken nur durch leere Steinblöcke (kein Erz,
+   * kein Sonderblock, nicht im Hauptschacht), danach wird die Erreichbarkeit geprüft und Übriggebliebenes entfernt.
+   */
+  tidyIslands(ok: (i: number) => boolean, link = true) {
+    const W = this.cols, H = this.rows, N = W * H, mid = Math.floor(W / 2);
+    const rock = (i: number) => this.solid[i] && !this.isChasm(i);
+    const fixed = (i: number) => !ok(i) || !!this.edge[i] || this.arealLine(i);
+    const border = (i: number) => { const x = this.x(i); return x === 0 || x === W - 1 || this.y(i) === H - 1; };
+    // verankert: Fels, der (über Fels) an Rand, Buchten, Schlucht, Areal-Linie oder altem Fels hängt
+    const anch = new Uint8Array(N), q: number[] = [];
+    for (let i = 0; i < N; i++) if (this.solid[i] && (this.isChasm(i) || fixed(i) || border(i))) { anch[i] = 1; q.push(i); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!anch[j] && rock(j)) { anch[j] = 1; q.push(j); }
+    const fill = (i: number) => ok(i) && !this.solid[i] && !this.special[i] && !this.vein[i] && this.link[i] < 0 && this.y(i) >= 2
+      && Math.abs(this.x(i) - mid) > 2 && !this.caveCells.includes(i) && !this.isChasm(i);
+    const seen = new Uint8Array(N);
+    let filled = false;
+    for (let s0 = 0; s0 < N; s0++) {
+      if (seen[s0] || anch[s0] || !rock(s0)) continue;
+      const comp = [s0]; seen[s0] = 1;
+      for (let h = 0; h < comp.length; h++) for (const j of this.neighbors(comp[h])) if (!seen[j] && rock(j) && !anch[j]) { seen[j] = 1; comp.push(j); }
+      if (comp.length >= ISLAND_MIN) continue;
+      let path: number[] | null = null;
+      if (link) {
+        // kürzeste Brücke (Breitensuche über leere Steinblöcke), unten zuerst, damit es eher wie ein Pfeiler aussieht
+        const from = new Map<number, number>(), front: number[] = [];
+        for (const c of comp) for (const j of [this.at(this.x(c), this.y(c) + 1), ...this.neighbors(c)])
+          if (j >= 0 && !from.has(j) && fill(j)) { from.set(j, -1); front.push(j); }
+        let depth = 1, hit = -1;
+        while (front.length && depth <= ISLAND_LINK && hit < 0) {
+          const next: number[] = [];
+          for (const i of front) {
+            if (border(i) || this.neighbors(i).some(j => anch[j])) { hit = i; break; }
+            for (const j of this.neighbors(i)) if (!from.has(j) && fill(j)) { from.set(j, i); next.push(j); }
+          }
+          front.length = 0; front.push(...next); depth++;
+        }
+        if (hit >= 0) { path = []; for (let i = hit; i >= 0; i = from.get(i)!) path.push(i); }
+      }
+      if (path) {
+        for (const i of path) { this.solid[i] = true; this.build[i] = 0; }
+        for (const i of [...comp, ...path]) anch[i] = 1;
+        filled = true;
+      } else for (const i of comp) { this.solid[i] = false; this.vein[i] = ''; }
+    }
+    if (filled) { this.fixReach(); this.tidyIslands(ok, false); }
+  }
+
   /** Jede Nicht-Fels-Zelle muss von oben erreichbar sein; sonst Fels an ihrem Rand entfernen. */
   private fixReach() {
     const W = this.cols, N = W * this.rows;
@@ -1258,7 +1312,7 @@ export class Field {
     if (this.wing.wl) this.paintChasm(i => fresh[i]);
     else if (chances.blocks) this.fixReach();
     if (this.wing.ar) this.closeAreale(i => fresh[i]);
-    if (chances.structure?.rock) this.shapeEdges(i => fresh[i]);
+    if (chances.structure?.rock) { this.shapeEdges(i => fresh[i]); this.tidyIslands(i => fresh[i]); }
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
       if (fresh[i]) this.hp[i] = this.maxHp[i];
