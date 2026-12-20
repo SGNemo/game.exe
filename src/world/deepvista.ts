@@ -109,7 +109,8 @@ function paintAsche(x: Ctx, v: number) {
     if (h3(X, v, 812) < 0.08) { const Y = top + 4 + Math.floor(h3(X, v, 813) * (H - top - 6)); px(x, '70,60,66', 0.7 * duneFade(Y, top), X, Y, 2, 1); }
   }
   // Glutrisse im Dünenkörper
-  for (let k = 0; k < 3 + v % 2; k++) {
+  // Runde 35: nur jede zweite Variante mit Glutrissen, weniger je Kachel (vorher Riss-Wellen im festen Takt)
+  for (let k = 0; k < (v % 2 ? 2 : 0); k++) {
     let X = 16 + Math.floor(r(20 + k) * (W - 32)), Y = ridge(X) + 8 + Math.floor(r(30 + k) * 20);
     const len = 10 + Math.floor(r(40 + k) * 16);
     for (let s = 0; s < len; s++) {

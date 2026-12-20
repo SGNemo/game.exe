@@ -9,6 +9,7 @@
 import type { FelsStil } from './rockscape';
 import { FELS_PAL, hh2, motifArt } from './rockscape';
 import { TOP_ART } from './topart';
+import { FAMILY_TOPS, STILL_TOPS, type Family } from './decotheme';
 
 export type TopId = 'skelett' | 'steinmann' | 'zelt' | 'laterne' | 'pilze' | 'kristalle' | 'busch' | 'kiste' | 'schild' | 'bank' | 'nest' | 'statue' | 'glut';
 /** Breite in Zellen. */
@@ -40,7 +41,7 @@ export const TOP_NEAR = 14;
  * gleiche Art nie in der Nähe. `gx0/gy0` = globale Lage der Zelle (0,0).
  */
 export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: number, gy0: number,
-  stilAt: (x: number, y: number) => FelsStil): Top[] {
+  stilAt: (x: number, y: number) => FelsStil, famAt?: (x: number, y: number) => Family): Top[] {
   const out: Top[] = [];
   const isTop = (x: number, y: number) => y > 0 && x >= 0 && x < cols && mask[y * cols + x] === 1 && mask[(y - 1) * cols + x] === 0;
   for (let y = 1; y < rows; y++) {
@@ -50,8 +51,12 @@ export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: numb
       let x1 = x;
       while (x1 + 1 < cols && isTop(x1 + 1, y)) x1++;
       const len = x1 - x + 1, gx = gx0 + x, gy = gy0 + y;
-      if (hh2(gx, gy, 81) < TOP_SHARE) {
-        const st = stilAt(x, y), list = topsFor(st).filter(id => TOP_W[id] <= len);
+      // Runde 35: nur Dinge, die zum Deko-Thema darüber passen; stille Bereiche bleiben meist leer
+      const fam = famAt?.(x, y);
+      if (hh2(gx, gy, 81) < TOP_SHARE * (fam === 'still' ? STILL_TOPS : 1)) {
+        const st = stilAt(x, y), allowed = fam ? FAMILY_TOPS[fam] : null;
+        let list = topsFor(st).filter(id => TOP_W[id] <= len && (!allowed || allowed.includes(id)));
+        if (!list.length && allowed) list = topsFor(st).filter(id => id === 'steinmann' && TOP_W[id] <= len);
         // Reihenfolge fest gemischt, erste passende Art ohne gleiche in der Nähe
         const order = list.map((id, k) => [hh2(gx * 31 + k, gy, 82), id] as const).sort((a, b) => a[0] - b[0]);
         // breite Szenen bevorzugen, wenn Platz ist (sonst kommen sie fast nie)

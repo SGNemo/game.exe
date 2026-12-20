@@ -86,7 +86,7 @@ export class CaveLife {
         if (!free(x, y)) continue;
         const L = f.left + x * BLOCK, T = y * BLOCK;
         // Lager (vor den Details, damit Moos nicht durch das Feuer wächst)
-        const camp = y >= 1 ? campAt(x, y, dk - y, free, f.rows) : null;
+        const camp = y >= 1 && campAt(x, y, dk - y, free, f.rows) && g.scenery.campOk(x, y) ? campAt(x, y, dk - y, free, f.rows) : null;
         if (camp && hasAnim('cozy_big', camp)) {
           drawSprite(ctx, 'cozy_big', camp, t + x * 0.37, L + BLOCK, T);
           const def = CAMP_KINDS.find(k => k.id === camp)!;

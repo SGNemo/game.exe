@@ -3,6 +3,8 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
+import { findPieces, planStamps } from './bgclusters';
+import { areaDensity, campShare, familyOf, keeps, lampShare, themeIndex, type Family } from './decotheme';
 import { drawFish } from './cavelife';
 import { FX } from './fx';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
@@ -282,6 +284,16 @@ export function hash(a: number, b: number, c = 0): number {
 }
 const REGION = 6;
 
+/** Runde 35: kuratierte Themen an/aus (`?themen=0`). */
+export const THEMES_ON = { on: typeof location === 'undefined' || !/[?&]themen=0/.test(location.search) };
+/** Feste Zahl je Höhlen-Art, damit zwei Arten nicht dieselben Leit-Themen-Bänder haben. */
+export function caveSalt(b: Biome): number { let h = 7; for (const ch of b.id) h = (h * 31 + ch.charCodeAt(0)) | 0; return h & 0xffff; }
+/** Familie des Deko-Themas an (x, Tiefe) in Höhle b (für Laternen, Lager, Dinge auf dem Fels). */
+export function familyAt(b: Biome, x: number, depth: number): Family {
+  if (!THEMES_ON.on || !b.themes.length) return 'wohnlich';
+  return familyOf(b.themes[themeIndex(b.themes.length, x, depth, caveSalt(b))].name);
+}
+
 export interface DecoPick { kind: string; mount: Mount; theme: string }
 
 /**
@@ -290,16 +302,17 @@ export interface DecoPick { kind: string; mount: Mount; theme: string }
  */
 export function decoAt(cols: number, rows: number, depth0: number, x: number, y: number, solid: (x: number, y: number) => boolean, has: (k: string) => boolean = () => true, depthOf?: (y: number) => number, caveOf?: (x: number, y: number) => Biome): DecoPick | null {
   const depth = depth0 + y;
+  // Runde 35: Dichte und Thema je großem Bereich (kuratiert statt bunt gemischt), Vergleich `?themen=0`
+  const curated = THEMES_ON.on;
   const rx = Math.floor(x / REGION), ry = Math.floor((depth) / REGION);
   const rh = hash(rx, ry, 7);
-  // Dichte je Region: manche Ecken sind üppig, manche fast leer
-  const dens = [0.08, 0.14, 0.2, 0.28, 0.38][rh % 5];
+  const dens = curated ? areaDensity(x, depth) : [0.08, 0.14, 0.2, 0.28, 0.38][rh % 5];
   const h = hash(x, depth, 3);
   if ((h % 1000) / 1000 >= dens) return null;
   // Abstand halten: keine zwei Deko-Teile direkt nebeneinander in einer Reihe
   if (x > 0 && (hash(x - 1, depth, 3) % 1000) / 1000 < dens && (h & 1)) return null;
   const b = caveOf ? caveOf(x, y) : caveAt(depthOf ? depthOf(y) : depth);
-  const theme = b.themes[(rh >>> 4) % b.themes.length];
+  const theme = curated ? b.themes[themeIndex(b.themes.length, x, depth, caveSalt(b))] : b.themes[(rh >>> 4) % b.themes.length];
   const up = y === 0 || solid(x, y - 1), down = y === rows - 1 || solid(x, y + 1);
   const side = solid(x - 1, y) || solid(x + 1, y) || x === 0 || x === cols - 1;
   const opts: [Mount, string[]][] = [];
@@ -346,6 +359,14 @@ export class Scenery {
 
   /** Höhlen-Art einer Zelle des aktuellen Feldes (mit weichen Übergängen und Seitenhöhlen). */
   caveCell(x: number, y: number): Biome { return ALL_CAVES[this.map.sync(this.g.field).cell(x, y)]; }
+  /** Runde 35: kuratierte Themen an/aus (für Vergleichsbilder; sonst `?themen=0`). */
+  setThemes(on: boolean) { THEMES_ON.on = on; }
+  /** Runde 35: Familie des Deko-Themas an Feld-Zelle (x, y). */
+  family(x: number, y: number): Family { return familyAt(this.caveCell(x, y), x, this.g.field.depth0 + y); }
+  /** Runde 35: Darf hier ein Krümel-Lager stehen (nur wo es zum Thema passt)? */
+  campOk(x: number, y: number): boolean { return keeps(campShare(this.family(x, y)), x, this.g.field.depth0 + y, 1); }
+  /** Runde 35: Darf hier eine Wandlaterne hängen? */
+  lampOk(x: number, y: number): boolean { return keeps(lampShare(this.family(x, y)), x, this.g.field.depth0 + y, 2); }
 
   /** Bekannte Deko-Sprites (neue Namen aus der Grafik-Runde 2 erst, wenn sie da sind). */
   has = (k: string) => (hasSheet('cave_deco') && hasAnim('cave_deco', k)) || FALLBACK.has(k);
@@ -559,7 +580,8 @@ export class Scenery {
       else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
       // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
       if (mid) {
-        if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        if (this.wall.on && this.groupsOn) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        else if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
         else tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
       }
       // Runde 16: ferne Kulisse der tiefsten Höhlen (Aschefeld, Urfeuer, Leere)
@@ -573,6 +595,37 @@ export class Scenery {
     this.wonders.render(ctx, this.colLights, this.lights);
     if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked);
     this.renderDeco(ctx, v);
+  }
+
+  /** Runde 35: Silhouetten in Gruppen mit Lücken statt Kachel-Takt (`?gruppen=0` oder `game.scenery.groupsOn = false` zum Vergleich). */
+  groupsOn = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
+  private pieces = new WeakMap<HTMLCanvasElement, { c: HTMLCanvasElement[]; sizes: [number, number][] }>();
+
+  /** Teile einer Silhouetten-Kachel (Brustkorb, Eisnadel-Bündel …) einzeln ausgeschnitten, einmal je Kachel. */
+  private piecesOf(mid: HTMLCanvasElement) {
+    let P = this.pieces.get(mid);
+    if (P) return P;
+    const w = mid.width, h = mid.height, d = mid.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) alpha[i] = d[i * 4 + 3];
+    P = { c: [], sizes: [] };
+    for (const [x, y, pw, ph] of findPieces(alpha, w, h)) {
+      const c = document.createElement('canvas');
+      c.width = pw; c.height = ph;
+      c.getContext('2d')!.drawImage(mid, x, y, pw, ph, 0, 0, pw, ph);
+      P.c.push(c); P.sizes.push([pw, ph]);
+    }
+    this.pieces.set(mid, P);
+    return P;
+  }
+
+  private midGroups(ctx: CanvasRenderingContext2D, mid: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number) {
+    const P = this.piecesOf(mid);
+    for (const s of planStamps(x - ox, y - oy, x + w - ox, y + h - oy, P.sizes, 520 + salt)) {
+      const c = P.c[s.piece], X = ox + s.x, Y = oy + s.y;
+      if (s.flip) { ctx.save(); ctx.translate(X + c.width, Y); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore(); }
+      else ctx.drawImage(c, X, Y);
+    }
   }
 
   /** Runde 28: ruhige Stimmung der tiefen Höhlen (`?tiefe=0` oder `game.scenery.calmOn = false` zum Vergleich). */

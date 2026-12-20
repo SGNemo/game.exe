@@ -18,26 +18,64 @@ export interface AmberBand { y: number; x0: number; x1: number; amp: number; per
 /** Raster der Einschlüsse (Welt-Pixel). */
 export const AMBER_GRID = 22;
 
+/**
+ * Runde 35 (Bewertung: Areale wirkten wie ein gleichmäßiges Raster): Plätze als Nester statt Gitter.
+ * Wenige Nest-Mitten frei in großen Zellen, je Nest 3-8 Dinge dicht beieinander (eine Haupt-Art), dazwischen
+ * ruhige Flächen und nur selten ein einzelnes Ding. Rein, fest je Saat.
+ */
+export interface NestSpot { x: number; y: number; s: number; big: boolean; v: number; nest: number }
+export const NEST_CELL = 64;
+export function nestSpots(W: number, H: number, inside: (x: number, y: number) => boolean, seed: number, vars: number, opt: { nestP?: number; loneP?: number; minN?: number; maxN?: number } = {}): NestSpot[] {
+  const out: NestSpot[] = [], C = NEST_CELL, nestP = opt.nestP ?? 0.55, loneP = opt.loneP ?? 0.16, minN = opt.minN ?? 3, maxN = opt.maxN ?? 8;
+  const fits = (x: number, y: number, s: number) => {
+    const m = s + 4;
+    if (!inside(x - m, y - m) || !inside(x + m, y + m) || !inside(x + m, y - m) || !inside(x - m, y + m)) return false;
+    return out.every(o => (o.x - x) ** 2 + (o.y - y) ** 2 >= (o.s + s + 3) ** 2);
+  };
+  let nest = 0;
+  for (let gy = 0; gy * C < H; gy++) for (let gx = 0; gx * C < W; gx++) {
+    // Mitte frei in der ganzen Zelle (kein Raster sichtbar), Zeilen gegeneinander versetzt
+    const cx = Math.round((gx + (gy % 2) * 0.5) * C + hh(gx, gy, seed + 41) * C), cy = Math.round(gy * C + hh(gx, gy, seed + 42) * C);
+    if (hh(gx, gy, seed + 40) < nestP) {
+      const n = minN + Math.floor(hh(gx, gy, seed + 43) * (maxN - minN + 1)), main = Math.floor(hh(gx, gy, seed + 44) * vars), R = 6 + n * 1.8;
+      nest++;
+      for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
+        const a = hh(tries, gx * 31 + gy, seed + 45) * Math.PI * 2, d = (hh(tries, gx * 31 + gy, seed + 46) + hh(tries, gx * 31 + gy, seed + 47)) * 0.5 * R * (k === 0 ? 0.2 : 1);
+        const x = Math.round(cx + Math.cos(a) * d * 1.3), y = Math.round(cy + Math.sin(a) * d * 0.8);
+        // groß in der Mitte, kleiner nach außen
+        const big = k === 0 && hh(gx, gy, seed + 48) < 0.7;
+        const sz = big ? 5 + Math.floor(hh(tries, gy, seed + 49) * 2) : d < R * 0.5 ? 4 : 3;
+        if (!fits(x, y, sz)) continue;
+        out.push({ x, y, s: sz, big, v: hh(tries, gx, seed + 50) < 0.72 ? main : Math.floor(hh(tries, gy, seed + 51) * vars), nest });
+        k++;
+      }
+    } else if (hh(gx, gy, seed + 52) < loneP / (1 - nestP)) {
+      const sz = 3 + Math.floor(hh(gx, gy, seed + 53) * 2);
+      if (fits(cx, cy, sz)) out.push({ x: cx, y: cy, s: sz, big: false, v: Math.floor(hh(gx, gy, seed + 54) * vars), nest: -1 });
+    }
+  }
+  return out;
+}
+
+/** Band nur stückweise: lange Stücke, lange Lücken (statt gleichmäßiger Linien). */
+export function bandOn(px: number, by: number, seed: number): boolean {
+  const seg = 40 + Math.floor(hh(by, 5, seed) * 40);
+  return hh(Math.floor((px + hh(by, 6, seed) * 200) / seg), by, seed + 9) < 0.5;
+}
+
 /** Platz-Plan (rein, getestet): `inside(x, y)` = Welt-Pixel liegt in der Bernsteinhöhle. */
 export function amberPlan(W: number, H: number, inside: (x: number, y: number) => boolean, seed: number): { drops: AmberDrop[]; bands: AmberBand[] } {
   const drops: AmberDrop[] = [];
-  for (let gy = 0; gy * AMBER_GRID < H; gy++) for (let gx = 0; gx * AMBER_GRID < W; gx++) {
-    const r = hh(gx, gy, seed);
-    if (r > 0.55) continue;
-    const big = r < 0.16;
-    const rx = big ? 5 + Math.floor(hh(gx, gy, seed + 1) * 3) : 3 + Math.floor(hh(gx, gy, seed + 1) * 2);
-    const ry = Math.max(2, rx - 1 + Math.floor(hh(gx, gy, seed + 2) * 2));
-    const x = Math.round(gx * AMBER_GRID + 6 + hh(gx, gy, seed + 3) * (AMBER_GRID - 12));
-    const y = Math.round(gy * AMBER_GRID + 6 + hh(gx, gy, seed + 4) * (AMBER_GRID - 12));
-    if (!inside(x - rx - 2, y - ry - 2) || !inside(x + rx + 2, y + ry + 2) || !inside(x + rx + 2, y - ry - 2) || !inside(x - rx - 2, y + ry + 2)) continue;
-    const q = hh(gx, gy, seed + 5);
-    drops.push({ x, y, rx, ry, inner: big && q < 0.45 ? 1 : big && q < 0.7 ? 2 : 0 });
+  for (const sp of nestSpots(W, H, inside, seed, 3)) {
+    const rx = sp.big ? sp.s + Math.floor(hh(sp.x, sp.y, seed + 1) * 2) : sp.s;
+    const ry = Math.max(2, rx - 1 + Math.floor(hh(sp.x, sp.y, seed + 2) * 2));
+    drops.push({ x: sp.x, y: sp.y, rx: Math.min(rx, sp.s + 1), ry: Math.min(ry, sp.s + 1), inner: !sp.big ? 0 : hh(sp.x, sp.y, seed + 5) < 0.5 ? 1 : hh(sp.x, sp.y, seed + 6) < 0.6 ? 2 : 0 });
   }
   const bands: AmberBand[] = [];
   for (let y = 18, k = 0; y < H; k++) {
     const x0 = 0, x1 = W; // Lücken macht der Hash je 16 px beim Malen
     bands.push({ y, x0, x1, amp: 3 + hh(k, 11, seed) * 4, per: 14 + hh(k, 12, seed) * 18, ph: hh(k, 13, seed) * 6.28, th: 4 + Math.floor(hh(k, 14, seed) * 4) });
-    y += 26 + Math.floor(hh(k, 15, seed) * 30);
+    y += 34 + Math.floor(hh(k, 15, seed) * 50);
   }
   return { drops, bands };
 }
@@ -50,7 +88,7 @@ export function paintAmber(x: CanvasRenderingContext2D, W: number, H: number, in
   const p = amberPlan(W, H, inside, seed);
   // Harz-Bänder: helle Oberkante, dunkle Unterkante, mit Lücken, nur in der Höhle
   for (const b of p.bands) for (let px = b.x0; px < b.x1; px += 2) {
-    if (hh(px >> 4, b.y, seed) < 0.22) continue;
+    if (!bandOn(px, b.y, seed)) continue;
     const y = Math.round(b.y + Math.sin(px / b.per + b.ph) * b.amp);
     if (!inside(px, y) || !inside(px, y + b.th + 1)) continue;
     x.fillStyle = 'rgba(255,200,110,0.5)'; x.fillRect(px, y, 2, 1);
@@ -104,7 +142,8 @@ export type ArealDetailKind = 'moos' | 'schatz' | 'jade' | 'halle' | 'koralle' |
 export const AREAL_DETAIL_KINDS: ArealDetailKind[] = ['moos', 'schatz', 'jade', 'halle', 'koralle', 'stube', 'uhr', 'geist'];
 
 interface DetailSpec {
-  grid: number; p: number; big: number; vars: number;
+  /** p = Anteil der Nest-Zellen, big = Anteil Einzel-Dinge dazwischen (×0,5), vars = Bild-Varianten. */
+  p: number; big: number; vars: number;
   /** Band: Form, Farben oben/Körper/unten, Abstand, Dicke. */
   band: { shape: 'sin' | 'flat' | 'zig'; top: string; body: string; bot: string; gap: number; th: number; joints?: number } | null;
   /** Licht-Farbe (r,g,b) und welche Varianten leuchten. */
@@ -114,28 +153,28 @@ interface DetailSpec {
 }
 
 const SPEC: Record<ArealDetailKind, DetailSpec> = {
-  moos: { grid: 24, p: 0.5, big: 0.2, vars: 3, lit: [2],
+  moos: { p: 0.5, big: 0.2, vars: 3, lit: [2],
     band: { shape: 'sin', top: 'rgba(140,200,90,0.35)', body: 'rgba(30,60,24,0.3)', bot: 'rgba(8,16,6,0.45)', gap: 30, th: 3 },
     glow: '150,230,120', pal: ['#0e1c0c', '#2c5a24', '#4f8a34', '#8cc455', '#e8d27a', '#d27a9a', '#d8c8a0', '#a8e0ff'] },
-  schatz: { grid: 22, p: 0.5, big: 0.18, vars: 3, lit: [1],
+  schatz: { p: 0.5, big: 0.18, vars: 3, lit: [1],
     band: { shape: 'sin', top: 'rgba(255,214,110,0.4)', body: 'rgba(120,80,20,0.28)', bot: 'rgba(20,12,4,0.5)', gap: 34, th: 2 },
     glow: '255,200,90', pal: ['#24160a', '#8a5a14', '#d49a26', '#ffd65a', '#fff3c0', '#a8203a', '#ff5a6e', '#3a8ad8'] },
-  jade: { grid: 24, p: 0.48, big: 0.22, vars: 2, lit: [0, 1],
+  jade: { p: 0.48, big: 0.22, vars: 2, lit: [0, 1],
     band: { shape: 'zig', top: 'rgba(140,255,200,0.35)', body: 'rgba(20,90,60,0.3)', bot: 'rgba(4,20,14,0.5)', gap: 32, th: 3 },
     glow: '90,240,170', pal: ['#082018', '#1c6a4a', '#30a072', '#6ee0aa', '#d0fff0', '#2a4a40'] },
-  halle: { grid: 30, p: 0.42, big: 0.3, vars: 2, lit: [0],
+  halle: { p: 0.42, big: 0.3, vars: 2, lit: [0],
     band: { shape: 'flat', top: 'rgba(190,190,240,0.22)', body: 'rgba(40,40,70,0.22)', bot: 'rgba(8,8,18,0.5)', gap: 22, th: 2, joints: 18 },
     glow: '255,190,110', pal: ['#0c0c18', '#2a2a44', '#46466a', '#7070a0', '#f0d8a0', '#ffb050', '#e8e8f0'] },
-  koralle: { grid: 24, p: 0.5, big: 0.22, vars: 3, lit: [2],
+  koralle: { p: 0.5, big: 0.22, vars: 3, lit: [2],
     band: { shape: 'sin', top: 'rgba(150,230,255,0.3)', body: 'rgba(20,70,100,0.25)', bot: 'rgba(4,14,24,0.45)', gap: 28, th: 3 },
     glow: '120,210,255', pal: ['#0a1420', '#a03a50', '#e06a6a', '#ffa890', '#f0e0c8', '#c89070', '#8ad8ff', '#d0f4ff'] },
-  stube: { grid: 30, p: 0.42, big: 0.3, vars: 3, lit: [0],
+  stube: { p: 0.42, big: 0.3, vars: 3, lit: [0],
     band: { shape: 'sin', top: 'rgba(200,150,90,0.3)', body: 'rgba(70,40,20,0.3)', bot: 'rgba(16,8,4,0.5)', gap: 36, th: 3 },
     glow: '255,180,90', pal: ['#1a0e06', '#5a3418', '#8a5428', '#c08048', '#ffd890', '#ffb040', '#6a8a4a', '#c86a5a'] },
-  uhr: { grid: 26, p: 0.48, big: 0.25, vars: 3, lit: [2],
+  uhr: { p: 0.48, big: 0.25, vars: 3, lit: [2],
     band: { shape: 'flat', top: 'rgba(230,190,120,0.35)', body: 'rgba(90,60,30,0.32)', bot: 'rgba(14,8,4,0.55)', gap: 38, th: 4, joints: 26 },
     glow: '255,200,120', pal: ['#140c06', '#5a3a1a', '#9a6a2a', '#d4a050', '#ffe0a0', '#3a3a40', '#e8e0d0'] },
-  geist: { grid: 30, p: 0.38, big: 0.3, vars: 3, lit: [0, 2],
+  geist: { p: 0.38, big: 0.3, vars: 3, lit: [0, 2],
     band: { shape: 'sin', top: 'rgba(200,230,255,0.16)', body: 'rgba(160,200,255,0.08)', bot: 'rgba(4,6,14,0.35)', gap: 40, th: 5 },
     glow: '170,210,255', pal: ['#080a14', '#2a3048', '#485070', '#c8dcff', '#f0f6ff', '#1a1c28', '#8ab0ff'] },
 };
@@ -226,22 +265,13 @@ export function itemArt(kind: ArealDetailKind, v: number, s: number, h: number):
 
 /** Platz-Plan (rein, getestet). */
 export function arealPlan(kind: ArealDetailKind, W: number, H: number, inside: (x: number, y: number) => boolean, seed: number): { items: ArealItem[]; bands: AmberBand[] } {
-  const sp = SPEC[kind], G = sp.grid, items: ArealItem[] = [];
-  for (let gy = 0; gy * G < H; gy++) for (let gx = 0; gx * G < W; gx++) {
-    const r = hh(gx, gy, seed + 31);
-    if (r > sp.p) continue;
-    const big = r < sp.p * sp.big;
-    const s = big ? 5 + Math.floor(hh(gx, gy, seed + 32) * 2) : 3 + Math.floor(hh(gx, gy, seed + 33) * 2);
-    const x = Math.round(gx * G + 7 + hh(gx, gy, seed + 34) * (G - 14)), y = Math.round(gy * G + 7 + hh(gx, gy, seed + 35) * (G - 14));
-    const m = s * 2 + 3;
-    if (!inside(x - m, y - m) || !inside(x + m, y + m) || !inside(x + m, y - m) || !inside(x - m, y + m)) continue;
-    items.push({ x, y, s, big, v: Math.floor(hh(gx, gy, seed + 36) * sp.vars) });
-  }
+  const sp = SPEC[kind];
+  const items: ArealItem[] = nestSpots(W, H, inside, seed + 31, sp.vars, { nestP: sp.p, loneP: sp.big * 0.5 }).map(n => ({ x: n.x, y: n.y, s: n.s, v: n.v, big: n.big }));
   const bands: AmberBand[] = [];
   if (sp.band) for (let y = 14, k = 0; y < H; k++) {
     const flat = sp.band.shape === 'flat';
     bands.push({ y, x0: 0, x1: W, amp: flat ? 0 : 2 + hh(k, 11, seed) * 4, per: 14 + hh(k, 12, seed) * 18, ph: hh(k, 13, seed) * 6.28, th: sp.band.th + Math.floor(hh(k, 14, seed) * 2) });
-    y += sp.band.gap + Math.floor(hh(k, 15, seed) * sp.band.gap * 0.6);
+    y += Math.round(sp.band.gap * 1.3) + Math.floor(hh(k, 15, seed) * sp.band.gap);
   }
   return { items, bands };
 }
@@ -250,7 +280,7 @@ export function arealPlan(kind: ArealDetailKind, W: number, H: number, inside: (
 export function paintAreal(kind: ArealDetailKind, x: CanvasRenderingContext2D, W: number, H: number, inside: (x: number, y: number) => boolean, seed: number) {
   const sp = SPEC[kind], p = arealPlan(kind, W, H, inside, seed), bs = sp.band;
   if (bs) for (const b of p.bands) for (let px = 0; px < W; px += 2) {
-    if (hh(px >> 4, b.y, seed + 3) < 0.2) continue;
+    if (!bandOn(px, b.y, seed + 3)) continue;
     const t = px / b.per + b.ph;
     const wave = bs.shape === 'zig' ? (Math.abs(((t / Math.PI) % 2 + 2) % 2 - 1) * 2 - 1) : Math.sin(t);
     const y = Math.round(b.y + wave * b.amp);

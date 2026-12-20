@@ -317,7 +317,11 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
 /** Runde 25: Erd-Zungen nehmen ihr Muster so viele Pixel weiter oben (dort ist sicher Erde, nicht schon Feld-Gestein). */
 const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
-const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
+const FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
+/** Runde 35 (Bewertung: Schwebe-Texte überladen das Feld): kleine Wörter höchstens 1 im Umkreis, mittlere (GIGA, LASER …)
+ *  höchstens FLOAT_MID_CROWD im Umkreis FLOAT_MID_R, im ganzen Bild höchstens FLOAT_SCREEN_WORDS frische Wörter.
+ *  Große Momente (ab FLOAT_BIG) zeigen sich immer. Zahlen erst ab Zoom FLOAT_NUM_ZOOM (nah dran), große Summen ab FLOAT_BIG immer. */
+export const FLOAT_SMALL_CROWD = 1, FLOAT_MID_CROWD = 1, FLOAT_MID_R = 360, FLOAT_SCREEN_WORDS = 4, FLOAT_BIG = 11, FLOAT_NUM_ZOOM = 3, FLOAT_NUM_R = 110;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
 /** Runde 29: Frost-Schleier über Blöcken ruhiger. */
 export const FROST_ALPHA = 0.35;
@@ -3302,9 +3306,14 @@ export class Game {
       o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + (board ? 1 : FLOAT_WORD_GROW), Math.max(o.size, size) + 0.3); // Runde 31: Wort-Bündel wachsen nur wenig
       return;
     }
-    // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_CROWD in der Nähe,
+    // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_SMALL_CROWD in der Nähe,
     // sonst wird das Feld zur Textwand. Der Effekt (Ring, Blitz) passiert trotzdem.
-    if (size <= 8 && this.wordsNear(x, y) >= FLOAT_CROWD) return;
+    if (size <= 8 && this.wordsNear(x, y) >= FLOAT_SMALL_CROWD) return;
+    if (!board && size < FLOAT_BIG) {
+      // Runde 35: auch mittlere Wörter nicht stapeln, und im ganzen Bild nur wenige gleichzeitig
+      if (size > 8 && this.wordsNear(x, y, FLOAT_MID_R) >= FLOAT_MID_CROWD) return;
+      if (this.wordsNear(x, y, 1e5) >= FLOAT_SCREEN_WORDS) return;
+    }
     if (board && this.floaters.reduce((n, f) => n + (f.board && f.life >= 0.3 ? 1 : 0), 0) >= BOARD_WORDS) return;
     if (this.floaters.length > 80) this.floaters.shift();
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text, color, life: 1, size, n: 1, pop: 0, board });
@@ -3333,8 +3342,8 @@ export class Game {
     this.floaters.push({ x: x + (rnd() - 0.5) * 6, y, text: pre + fmt(c.v) + suf, color, life: 1, size, n: 1, val, pre, suf, pop: 0, coin: c.t });
   }
   /** Wie viele frische kleine Wort-Texte (keine Zahlen) im Umkreis von FLOAT_CROWD_R Bildschirm-Pixeln schweben. */
-  private wordsNear(x: number, y: number): number {
-    const r = FLOAT_CROWD_R / Math.max(0.2, this.zoom), r2 = r * r;
+  private wordsNear(x: number, y: number, rScreen = FLOAT_CROWD_R): number {
+    const r = rScreen / Math.max(0.2, this.zoom), r2 = r * r;
     let n = 0;
     for (const o of this.floaters) {
       if (o.val !== undefined || o.life < 0.3 || o.size > 12) continue;
@@ -3348,7 +3357,7 @@ export class Game {
     // Runde 31 (Wunsch der Person: kein doppeltes JACKPOT, kein Wortsalat): gleiche Wörter bündeln auch bei anderer Farbe,
     // große Wörter in weiterem Umkreis
     const big = text !== undefined && text.length > 4;
-    const r = (big ? FLOAT_SAME_R : 64) / Math.max(0.2, this.zoom), r2 = r * r;
+    const r = (big ? FLOAT_SAME_R : text === undefined ? FLOAT_NUM_R : 64) / Math.max(0.2, this.zoom), r2 = r * r; // Runde 35: Zahlen weiter bündeln
     const fl = this.floaters;
     for (let i = fl.length - 1; i >= 0; i--) {
       const o = fl[i];
@@ -4124,7 +4133,9 @@ export class Game {
     const far = this.zoom < this.fitZoom() * 1.05;
     const minPx = Math.round(13 * Math.max(1, ui * 0.8));
     const weight = (fl: Floater) => fl.size + (fl.val !== undefined ? 3 : 0) + Math.min(4, fl.n - 1);
-    const order = this.floaters.filter(fl => !(far && fl.size < 7 && fl.n === 1 && fl.val === undefined)).sort((a, b) => weight(b) - weight(a));
+    // Runde 35: Zahlen nur nah dran (große Summen immer), damit das Feld beim Zuschauen ruhig bleibt
+    const numsOk = this.zoom >= FLOAT_NUM_ZOOM;
+    const order = this.floaters.filter(fl => !(far && fl.size < 7 && fl.n === 1 && fl.val === undefined) && (fl.val === undefined || numsOk || fl.size >= FLOAT_BIG || fl.board || this.onBoardText(fl.x, fl.y))).sort((a, b) => weight(b) - weight(a));
     const placed: number[] = [];
     const hits = (x0: number, y0: number, x1: number, y1: number) => {
       for (let i = 0; i < placed.length; i += 4) if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) return true;
@@ -4142,7 +4153,7 @@ export class Game {
       const pad = 4;
       y -= fl.lift ?? 0;
       let tries = 0;
-      while (hits(x - hw - pad, y - hh - pad, x + hw + pad, y + hh + pad) && tries < 3 && (fl.lift ?? 0) < hh * 6.6) { y -= hh * 2.2; fl.lift = (fl.lift ?? 0) + hh * 2.2; tries++; }
+      while (hits(x - hw - pad, y - hh - pad, x + hw + pad, y + hh + pad) && tries < 1 && (fl.lift ?? 0) < hh * 2.2) { y -= hh * 2.2; fl.lift = (fl.lift ?? 0) + hh * 2.2; tries++; }
       // immer noch im Gedränge: lieber weglassen als übereinander (Wichtigeres steht schon da)
       if (hits(x - hw - pad, y - hh - pad, x + hw + pad, y + hh + pad)) continue;
       placed.push(x - hw, y - hh, x + hw, y + hh);
@@ -4372,12 +4383,13 @@ export class Game {
     const fogged = (i: number) => this.fog.hidden(i);
     const calm = this.calm = this.calmOn && f.depth0 >= CALM_DEPTH;
     /** Zonen-Erz leuchtet in der Tiefe nur an offenen Kanten. */
-    const zoneGlow = (i: number) => (calm && !f.exposed[i] ? undefined : ZONE_GLOW[f.vein[f.anchor(i)]]);
+    const zoneGlow = (i: number) => (calm && !f.exposed[i]) || !this.oreBodies.glows(f, i, ((i + f.depth0 * 977) * 2654435761) >>> 0) ? undefined : ZONE_GLOW[f.vein[f.anchor(i)]];
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
     const selfGlow = (i: number, x: number, y: number, key: string, hh: number, dens: number, size: number) => {
       const og = ORE_GLOW[key];
       if (fogged(i)) return;
       if (!og || !glowsAt(calm, f.exposed[i], dens === 2, hh, og[2]) || (thin > 1 && (hh >>> 3) % thin !== 0)) return;
+      if (!this.oreBodies.glows(f, i, hh)) return; // Runde 35: bei viel Erz leuchtet nur das Leit-Erz, und nur jeder n-te Block
       const rich = dens === 2 ? 1 : dens === 1 ? 0.7 : 0.45;
       const ex = f.exposed[i] ? 1 : 0.6;
       // Runde 11 (Wunsch Person: weniger Blinken): langsames, sanftes Atmen statt Aufblitzen
@@ -4511,7 +4523,11 @@ export class Game {
         const host = () => this.paintHost(ctx, i, bx, by, hh, seams, seamB);
         if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, host) && !this.oreBodies.drawSingle(ctx, f, i, bx, by, hh, host)) {
           const ra = sheets.ore_rock!.animations[oreA];
+          // Runde 35: bei viel Erz verschwimmen Nicht-Leit-Erze leise im Gestein (kein Erz-Konfetti)
+          const qa = this.oreBodies.quietAlpha(f, i);
+          if (qa < 1) { host(); ctx.globalAlpha = qa; }
           drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+          ctx.globalAlpha = 1;
           if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
           this.paintRockVariety(ctx, i, bx, by, 'ore', hh);
         }
@@ -4523,9 +4539,12 @@ export class Game {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
         const za = sheets.zone_ore?.animations[anim];
         const zfr = za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined;
-        if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); drawSprite(ctx, itemSheet('zone_ore', true), anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr }); }
+        const qz = this.oreBodies.quietAlpha(f, i);
+        if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); ctx.globalAlpha = qz; drawSprite(ctx, itemSheet('zone_ore', true), anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr }); ctx.globalAlpha = 1; }
         else {
+          if (qz < 1) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); ctx.globalAlpha = qz; }
           drawSprite(ctx, seamZ, anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr });
+          ctx.globalAlpha = 1;
           if (seamZ !== 'zone_ore') seams.note(i, anim);
         }
         const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
@@ -4539,7 +4558,9 @@ export class Game {
         if (this.blend && sp && !hidden && isItemAnim(anim) && seamB !== 'block') {
           // Runde 22: Ding im Gestein der Umgebung statt auf eigener Fliese
           this.paintHost(ctx, i, bx, by, hh, seams, seamB);
+          ctx.globalAlpha = this.oreBodies.specialAlpha(f, i); // Runde 35: viele gleiche Dinge verschwimmen etwas im Gestein
           drawSprite(ctx, itemSheet('block'), anim, t, bx, by, { frame: vfr });
+          ctx.globalAlpha = 1;
         } else drawSprite(ctx, smooth ? seamB : 'block', anim, t, bx, by, { frame: vfr, flip: !f.special[i] && (hh & 64) > 0 });
         if (smooth) {
           seams.note(i, anim);
@@ -4816,7 +4837,9 @@ export class Game {
       // Runde 22: Ding sitzt im Gestein der Umgebung statt auf eigener Stein-Fliese
       if (this.blend && isItemAnim(anim) && seamB !== 'block' && (sp === 'treasure' || sp === 'ultra' ? f.exposed[i] : true)) {
         this.paintHost(ctx, i, x, y, hh, seams, seamB);
+        ctx.globalAlpha = this.oreBodies.specialAlpha(f, i);
         drawSprite(ctx, itemSheet('block'), anim, t, x, y, { frame: fr, flip: false });
+        ctx.globalAlpha = 1;
       } else if (this.blend && seamB !== 'block' && !isItemAnim(anim) && !anim.startsWith('grass')) {
         // Sonderblock, der wie Gestein/Erz aussieht (Käfig, Bernstein …): randlos wie ein gewöhnlicher Block
         drawSprite(ctx, seamB, anim, t, x, y, { frame: fr, flip: (hh & 64) > 0 });
@@ -4829,7 +4852,10 @@ export class Game {
       const host = () => this.paintHost(ctx, i, x, y, hh, seams, seamB);
       if (!this.oreBodies.draw(ctx, f, i, x, y, hh, host) && !this.oreBodies.drawSingle(ctx, f, i, x, y, hh, host)) {
         const ra = sheets.ore_rock!.animations[oreA];
+        const qa = this.oreBodies.quietAlpha(f, i);
+        if (qa < 1) { host(); ctx.globalAlpha = qa; }
         drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+        ctx.globalAlpha = 1;
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
         this.paintRockVariety(ctx, i, x, y, 'ore', hh);
       }
@@ -4840,9 +4866,12 @@ export class Game {
       const za = sheets.zone_ore?.animations[anim];
       const zfr = za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined;
       // Runde 30: Zonen-Erz sitzt im Gestein der Nachbarn statt auf eigener Fliese (sonst harte Kachel-Kante)
-      if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, x, y, hh, seams, seamB); drawSprite(ctx, itemSheet('zone_ore', true), anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr }); }
+      const qz = this.oreBodies.quietAlpha(f, i);
+      if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, x, y, hh, seams, seamB); ctx.globalAlpha = qz; drawSprite(ctx, itemSheet('zone_ore', true), anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr }); ctx.globalAlpha = 1; }
       else {
+        if (qz < 1) { this.paintHost(ctx, i, x, y, hh, seams, seamB); ctx.globalAlpha = qz; }
         drawSprite(ctx, seamZ, anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr });
+        ctx.globalAlpha = 1;
         if (seamZ !== 'zone_ore') seams.note(i, anim);
       }
       const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;

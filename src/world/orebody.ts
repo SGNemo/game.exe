@@ -5,6 +5,7 @@ import { BLOCK, type Field } from './field';
 import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
 import { isBigOre, singlePixels } from './oresingle';
 import { lumpPixels } from './orejoin';
+import { glowOk, oreCalmMap, quietAlpha, singleLook, specialAlpha, type OreCalm } from './orecalm';
 
 /** so viele Varianten je Erz/Dichte/Maske (Wellen der Kante, Kristalle) */
 const VARIANTS = 6;
@@ -19,6 +20,45 @@ export class OreBodies {
   /** Runde 30: verbundene Erze als Erz-Haufen (false = alte Ader, ?erzart=alt zum Vergleichen) */
   lumps = typeof location === 'undefined' || !/[?&]erzart=alt/.test(location.search);
   private cells = new Map<string, HTMLCanvasElement | null>();
+  /** Runde 35: ruhige Erz-Optik bei viel Erz (Leit-Erz, kleine Körner, wenig Leuchten), ?erzruhe=0 = aus */
+  calmOn = typeof location === 'undefined' || !/[?&]erzruhe=0/.test(location.search);
+  private calmKey = '';
+  private calmMap: OreCalm | null = null;
+
+  /** Erz-Anteil und Leit-Erz des Feldes (einmal je Feld gerechnet) */
+  calm(f: Field): OreCalm | null {
+    if (!this.calmOn) return null;
+    const key = `${f.depth0}|${f.seed}|${f.cols}|${f.rows}`;
+    if (key !== this.calmKey || !this.calmMap) {
+      this.calmKey = key;
+      this.calmMap = oreCalmMap(f.cols, f.rows, i => f.vein[i], i => !f.solid[i] && f.maxHp[i] < Infinity, i => f.special[i] || '');
+    }
+    return this.calmMap;
+  }
+
+  /** Deckkraft des Erz-Bildes: 1 = normal; bei viel Erz verschwimmen Nicht-Leit-Erze im Gestein (Bilder ohne eigene Körner-Fassung) */
+  quietAlpha(f: Field, i: number): number {
+    const c = this.calm(f);
+    if (!c) return 1;
+    const a = f.anchor(i);
+    return quietAlpha(f.vein[a], c.lead[a], c.share);
+  }
+
+  /** Deckkraft eines Ding-Sonderblocks: bei viel Bunt bleibt nur das häufigste Ding im Bereich klar */
+  specialAlpha(f: Field, i: number): number {
+    const c = this.calm(f);
+    if (!c) return 1;
+    return specialAlpha(f.special[i] || '', c.leadSp[i], c.share);
+  }
+
+  /** Darf Erz/Sonderblock i leuchten? (Erz-Konfetti vermeiden) */
+  glows(f: Field, i: number, hh: number): boolean {
+    const c = this.calm(f);
+    if (!c) return true;
+    if (specialAlpha(f.special[i] || '', c.leadSp[i], c.share) < 1) return false;
+    const a = f.anchor(i);
+    return glowOk(f.vein[a], c.lead[a], hh, c.share);
+  }
 
   /** gehören i und j zum selben Brocken? Nur Zellen derselben gesetzten Form (Wunsch der Person), gleiches Erz, normale Blöcke */
   private same(f: Field, i: number, j: number): boolean {
@@ -116,7 +156,9 @@ export class OreBodies {
   /** Einzel-Erz (18.12.): Gestein wie die Nachbarn (host) + Erz-Bild ohne Stein, groß (alter Erz-Block) oder klein. */
   drawSingle(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, host: () => void): boolean {
     if (!this.on) return false;
-    const ore = f.vein[f.anchor(i)], dens = f.density[i], big = isBigOre(dens, hh), v = hh % (VARIANTS * 2);
+    const a = f.anchor(i), ore = f.vein[a], c = this.calm(f);
+    const look = c ? singleLook(ore, c.lead[a], f.density[i], hh, c.share) : { big: isBigOre(f.density[i], hh), dens: f.density[i] };
+    const dens = look.dens, big = look.big, v = hh % (VARIANTS * 2);
     const key = `s|${ore}|${dens}|${big}|${v}`;
     let im = this.imgs.get(key);
     if (im === undefined) {
