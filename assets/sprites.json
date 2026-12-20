@@ -229124,6 +229124,92 @@
           "fps": 0
         }
       }
+    },
+    "card_art": {
+      "file": "sprites/card_art.png",
+      "frameW": 26,
+      "frameH": 20,
+      "frames": 13,
+      "animations": {
+        "doppel": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "teiler": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "magnet": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "goldkugel": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "bombenkugel": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "springkugel": {
+          "frames": [
+            5
+          ],
+          "fps": 1
+        },
+        "eule": {
+          "frames": [
+            6
+          ],
+          "fps": 1
+        },
+        "klee": {
+          "frames": [
+            7
+          ],
+          "fps": 1
+        },
+        "schatz": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        },
+        "diamant": {
+          "frames": [
+            9
+          ],
+          "fps": 1
+        },
+        "gluecksbiss": {
+          "frames": [
+            10
+          ],
+          "fps": 1
+        },
+        "goldhammer": {
+          "frames": [
+            11
+          ],
+          "fps": 1
+        },
+        "kette": {
+          "frames": [
+            12
+          ],
+          "fps": 1
+        }
+      }
     }
   },
   "workers": {

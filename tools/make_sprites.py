@@ -1089,33 +1089,73 @@ STAR = [
 
 
 def pack_body(frame, shine=None):
+    """Runde 42 (Wunsch der Person: schöner, nicht billig): Folien-Tüte mit Rundung (Licht links, Schatten rechts),
+    Knitterfalten an den Siegelnähten, Medaillon hinter dem Stern, Banderole mit Schrift-Zeichen.
+    Nur die Farben violet_hi/violet/violet_lo/pink/teal_hi für die Folie, damit die Varianten (Gold, Holo, Mond) sie umfärben."""
     W, H = 32, 44
     img = Image.new("RGBA", (W, H), CLEAR)
     K, hi, mid, lo = rgba("outline"), rgba("violet_hi"), rgba("violet"), rgba("violet_lo")
+    pk, tw = rgba("pink"), rgba("teal_hi")
     top = 7 if frame == 2 else 5
     rect(img, 2, top, 29, 39, K)
-    rect(img, 3, top + 1, 28, 38, mid)
-    # Holo-Folie: diagonale Streifen
+    # Rundung der Tüte: Licht links, Schatten rechts, dazwischen ruhige Folie (wenig Raster, sonst wirkt es verrauscht)
     for y in range(top + 1, 39):
         for x in range(3, 29):
+            c = mid
+            if x == 3 or x >= 26: c = lo
+            elif x in (5, 6): c = hi
+            elif x == 25: c = lo if y % 2 else mid
+            elif x == 7: c = hi if y % 3 == 0 else mid
+            img.putpixel((x, y), c)
+    # Holo-Folie: schräge Streifen wie früher, aber gestrichelt und im Schatten dunkler (Folie bleibt erkennbar)
+    for y in range(top + 3, 37):
+        for x in range(4, 28):
             v = (x + y) % 7
-            if v == 0:
-                img.putpixel((x, y), rgba("pink"))
-            elif v == 1:
-                img.putpixel((x, y), rgba("violet_hi"))
-            elif v == 4 and (x * 3 + y) % 5 == 0:
-                img.putpixel((x, y), rgba("teal_hi"))
-    rect(img, 3, top + 1, 3, 38, hi)
-    rect(img, 27, top + 1, 28, 38, lo)
-    # Banderole
-    rect(img, 3, 28, 28, 32, rgba("outline"))
-    rect(img, 3, 29, 28, 31, rgba("paper"))
-    for x in range(5, 27, 3):
-        img.putpixel((x, 30), rgba("teal"))
-    # Stern mit Leuchtrand
+            if v == 0 and (y // 3) % 3 != 2:
+                c = img.getpixel((x, y))
+                img.putpixel((x, y), pk if c[:3] == mid[:3] else mid if c[:3] == lo[:3] else c)
+            elif v == 1 and (y // 3) % 3 == 0 and img.getpixel((x, y))[:3] == mid[:3]:
+                img.putpixel((x, y), hi)
+    # Knitterfalten an beiden Nähten: Paare aus Licht und Schatten
+    for x in range(4, 26):
+        for y in (top + 1, top + 2, 37, 38):
+            if x % 4 == 1: img.putpixel((x, y), hi)
+            elif x % 4 == 2: img.putpixel((x, y), lo)
+    for x in range(4, 26, 4):
+        img.putpixel((x + 1, top + 3), hi); img.putpixel((x + 2, 36), lo)
+    # Folien-Glitzer: wenige kleine Funkel-Kreuze und kurze schräge Striche
+    for (x, y) in [(9, top + 6), (23, top + 9), (6, 25), (24, 24), (11, 35), (20, 34)]:
+        img.putpixel((x, y), tw)
+        for (dx, dy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if img.getpixel((x + dx, y + dy))[:3] != K[:3]:
+                img.putpixel((x + dx, y + dy), hi)
+    for (x, y) in [(20, top + 4), (26, 13), (8, 31), (16, 34), (4, 15)]:
+        img.putpixel((x, y), pk); img.putpixel((x + 1, y - 1), pk)
+    # Medaillon hinter dem Stern: dunkle Scheibe, schwarzer Ring, heller Rand oben links
+    cx, cy = 15.5, 18.5
+    for y in range(9, 29):
+        for x in range(4, 28):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
+            if d < 8.2:
+                img.putpixel((x, y), K)
+            if d < 7.3:
+                lit = (x - cx) + (y - cy) < -2
+                img.putpixel((x, y), (pk if lit else lo) if d >= 6.4 else lo)
     star = from_grid(STAR, {"k": "outline", "y": "gold"})
-    img.alpha_composite(halo(star, "gold_hi", .9, 1), (10, 13))
-    img.putpixel((15, 17), rgba("gold_hi")); img.putpixel((14, 18), rgba("gold_hi")); img.putpixel((16, 16), rgba("white"))
+    img.alpha_composite(star, (10, 13))
+    # Stern mit Licht oben links (nur gold/gold_hi/white, damit die Gold-Variante ihn sauber umfärbt)
+    for (x, y) in [(15, 14), (15, 15), (14, 16), (15, 16), (12, 17), (13, 17), (14, 17), (13, 18)]:
+        img.putpixel((x, y), rgba("gold_hi"))
+    img.putpixel((15, 15), rgba("white"))
+    # Banderole: Papier mit Kante, kleine Schrift-Zeichen und Pünktchen
+    rect(img, 3, 28, 28, 32, K)
+    rect(img, 3, 29, 28, 31, rgba("paper"))
+    rect(img, 3, 29, 28, 29, rgba("obs_hi"))
+    for x in range(5, 27):
+        g = (x * 5) % 7
+        if x % 4 != 0 and g < 4:
+            img.putpixel((x, 30), tw if g == 0 else rgba("metal_hi") if g < 3 else rgba("metal"))
+    img.putpixel((3, 30), pk); img.putpixel((28, 30), pk)
     # Glanzband
     if shine is not None:
         for y in range(top + 1, 39):
@@ -1124,10 +1164,13 @@ def pack_body(frame, shine=None):
                 if 0 <= d < 3:
                     c = img.getpixel((x, y))
                     w = rgba("white")
-                    img.putpixel((x, y), tuple(int(c[i] * .35 + w[i] * .65) for i in range(3)) + (255,))
-    # Crimp unten
+                    k = .65 if 0.5 <= d < 2.5 else .35
+                    img.putpixel((x, y), tuple(int(c[i] * (1 - k) + w[i] * k) for i in range(3)) + (255,))
+    # Siegelnaht unten: Metall mit Riefen, Licht oben
     rect(img, 2, 39, 29, 41, K)
     rect(img, 3, 39, 28, 40, rgba("metal"))
+    for x in range(3, 29):
+        img.putpixel((x, 39), rgba("metal_hi") if x % 2 else rgba("metal"))
     for x in range(3, 29, 2):
         img.putpixel((x, 41), CLEAR)
         img.putpixel((x, 40), rgba("metal_lo"))
@@ -1136,12 +1179,14 @@ def pack_body(frame, shine=None):
         rect(img, 3, 3, 28, 4, rgba("metal"))
         for x in range(3, 29, 2):
             img.putpixel((x, 2), CLEAR)
-            img.putpixel((x, 3), rgba("metal_lo"))
+            img.putpixel((x, 3), rgba("metal_hi"))
+            img.putpixel((x + 1, 4), rgba("metal_lo"))
     elif frame == 1:
         rect(img, 4, 0, 31, 3, K)
         rect(img, 5, 1, 30, 2, rgba("metal"))
         for x in range(5, 31, 2):
             img.putpixel((x, 0), CLEAR)
+            img.putpixel((x, 1), rgba("metal_hi"))
         for x in range(2, 30):
             if x % 3 == 0:
                 img.putpixel((x, top), CLEAR)
@@ -1164,17 +1209,54 @@ def make_pack():
 
 
 def card_back():
+    """Runde 42: Kartenrücken mit Tiefe: abgesetzter Rand mit Licht/Schatten, Rauten-Gitter mit Knoten,
+    das zum Rand hin dunkler wird, Medaillon mit goldenem Ring hinter dem Stern, kleine Eck-Zierden."""
+    import math
     W, H = 40, 56
     img = Image.new("RGBA", (W, H), CLEAR)
-    rect(img, 1, 0, W - 2, H - 1, rgba("outline")); rect(img, 0, 1, W - 1, H - 2, rgba("outline"))
+    K = rgba("outline")
+    rect(img, 1, 0, W - 2, H - 1, K); rect(img, 0, 1, W - 1, H - 2, K)
     rect(img, 1, 1, W - 2, H - 2, rgba("violet_lo"))
+    rect(img, 1, 1, W - 2, 1, rgba("violet")); rect(img, 1, 1, 1, H - 2, rgba("violet"))
+    rect(img, 2, H - 2, W - 2, H - 2, rgba("violet_dk")); rect(img, W - 2, 2, W - 2, H - 2, rgba("violet_dk"))
     rect(img, 3, 3, W - 4, H - 4, rgba("violet_dk"))
+    rect(img, 3, 3, W - 4, 3, K); rect(img, 3, 3, 3, H - 4, K)
+    cx, cy = (W - 1) / 2, (H - 1) / 2
     for y in range(4, H - 4):
         for x in range(4, W - 4):
-            if (x + y) % 6 == 0 or (x - y) % 6 == 0:
+            edge = min(x - 4, W - 5 - x, y - 4, H - 5 - y)
+            on = (x + y) % 6 == 0 or (x - y) % 6 == 0
+            node = (x + y) % 6 == 0 and (x - y) % 6 == 0
+            if node and edge > 1:
+                img.putpixel((x, y), rgba("violet"))
+            elif on and (edge > 2 or (x + y) % 2 == 0):
                 img.putpixel((x, y), rgba("obs_hi"))
+    # Medaillon: schwarzer Ring, goldener Rand mit Licht oben links, dunkle Mitte
+    for y in range(H):
+        for x in range(W):
+            d = math.hypot(x - cx, y - cy)
+            if d < 10.5:
+                img.putpixel((x, y), K)
+            if d < 9.5:
+                lit = (x - cx) + (y - cy) < -1
+                img.putpixel((x, y), (rgba("gold") if lit else rgba("gold_lo")) if d >= 8.5 else rgba("night"))
+            if d < 8.5 and d >= 7.5:
+                img.putpixel((x, y), K)
+    for k in range(12):
+        a = k * math.pi / 6
+        for r in (3.5, 4.5, 5.5, 6.5):
+            x, y = int(round(cx + math.cos(a) * r)), int(round(cy + math.sin(a) * r))
+            if (int(r) + k) % 2 == 0:
+                img.putpixel((x, y), rgba("violet_dk"))
     star = from_grid(STAR, {"k": "outline", "y": "gold"})
     img.alpha_composite(halo(star, "gold_hi", .8, 1), (14, 21))
+    for (x, y) in [(19, 23), (19, 24), (18, 25), (19, 25), (17, 26), (18, 26)]:
+        img.putpixel((x, y), rgba("gold_hi"))
+    img.putpixel((19, 24), rgba("white"))
+    # Eck-Zierden
+    for (x, y, dx, dy) in ((5, 5, 1, 1), (W - 6, 5, -1, 1), (5, H - 6, 1, -1), (W - 6, H - 6, -1, -1)):
+        img.putpixel((x, y), rgba("gold")); img.putpixel((x + dx, y), rgba("gold_lo")); img.putpixel((x, y + dy), rgba("gold_lo"))
+        img.putpixel((x + 2 * dx, y), rgba("violet")); img.putpixel((x, y + 2 * dy), rgba("violet"))
     return img
 
 
@@ -1220,6 +1302,22 @@ def card(rarity):
     rect(img, 4, 36, W - 5, H - 5, K)
     rect(img, 5, 37, W - 6, H - 6, rgba("paper"))
     rect(img, 5, H - 6, W - 6, H - 6, rgba("paper_lo"))
+    # Runde 42 (Wunsch der Person: schöner, nicht billig): Rahmen mit Tiefe statt flacher Leiste.
+    # Über den Fenstern liegt Schatten (lo), darunter fängt die Kante Licht (hi),
+    # das Textfeld bekommt eine weiche Innenkante oben/links.
+    for (x0, y0, x1, y1) in ((4, 6, W - 5, 33), (4, 36, W - 5, H - 5)):
+        for x in range(x0, x1 + 1):
+            if img.getpixel((x, y0 - 1))[:3] == mid[:3]: img.putpixel((x, y0 - 1), lo)
+            if img.getpixel((x, y1 + 1))[:3] == mid[:3]: img.putpixel((x, y1 + 1), hi)
+        for y in range(y0, y1 + 1):
+            if img.getpixel((x0 - 1, y))[:3] == mid[:3] and y % 6: img.putpixel((x0 - 1, y), lo if y % 2 else mid)
+            if img.getpixel((x1 + 1, y))[:3] == mid[:3]: img.putpixel((x1 + 1, y), hi if y % 3 == 0 else mid)
+    for x in range(5, W - 5):
+        img.putpixel((x, 37), rgba("paper_lo"))
+    for y in range(37, H - 6):
+        img.putpixel((5, y), rgba("paper_lo"))
+    for x in range(6, W - 6):
+        img.putpixel((x, 38), rgba("paper"))
     # Stein oben in der Mitte
     gem = from_grid([".kk.", "kwhk", "khlk", ".kk."],
                     {"k": "outline", "w": "white", "h": RARITY[rarity][0], "l": RARITY[rarity][1]})
@@ -1991,6 +2089,8 @@ def main():
     sprites_bloecke2.add_bloecke2(sheets)
     import sprites_detail42  # Runde 42: glatte Flächen mit Volumen und Struktur (Wolken …)
     sprites_detail42.add_detail42(sheets)
+    import sprites_kartenbilder  # Runde 42: eigene Kartenbilder in voller Fenstergröße
+    sprites_kartenbilder.add_kartenbilder(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
