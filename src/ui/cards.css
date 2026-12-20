@@ -131,3 +131,39 @@
 .newtag.inline { position: static; display: inline-block; margin: 0 4px; }
 .acard.fresh { outline: 2px solid #ffd04d; outline-offset: 1px; }
 #btn-packs.cardnew::before { content: ''; position: absolute; left: -2px; top: -2px; width: 10px; height: 10px; background: #ffd04d; box-shadow: 0 0 0 1px #000; z-index: 2; }
+
+/* ---------- Runde 34: einzeln aufdecken, Vorankündigung, Glanz-Balken (Doppelte verschmelzen von selbst) ---------- */
+/* Vorankündigung: Stärke statt Farbe (die echte Farbe steigt erst beim Aufdecken auf) */
+.cardwrap[data-tease="2"] .cardback { box-shadow: 0 0 18px rgba(var(--rc), .7); }
+.cardwrap[data-tease="3"] .cardback { box-shadow: 0 0 26px rgba(var(--rc), .85), 0 0 60px rgba(var(--rc), .35); }
+.cardwrap.starup .cardback { box-shadow: 0 0 16px rgba(255,154,216,.7), 0 0 40px rgba(63,240,220,.25); }
+/* wartet auf Antippen: hebt sich, atmet, bei jedem Herzschlag ein Ruck (je seltener, desto stärker) */
+.packstage .reveal .cardwrap.await { z-index: 3; transform: translateY(-14px) scale(1.08); cursor: pointer; }
+.packstage .reveal .cardwrap.await .cardback { filter: brightness(1.25); }
+.packstage .reveal .cardwrap.await.nudge { animation: nudge1 .5s ease-out; }
+.packstage .reveal .cardwrap.await[data-tease="2"].nudge { animation: nudge2 .6s ease-out; }
+.packstage .reveal .cardwrap.await[data-tease="3"].nudge { animation: nudge3 .7s ease-out; }
+@keyframes nudge1 { 0%, 100% { transform: translateY(-14px) scale(1.08); } 40% { transform: translateY(-18px) scale(1.1); } }
+@keyframes nudge2 { 0%, 100% { transform: translateY(-14px) scale(1.08) rotate(0); } 25% { transform: translateY(-18px) scale(1.11) rotate(-3deg); } 60% { transform: translateY(-16px) scale(1.1) rotate(2.5deg); } }
+@keyframes nudge3 { 0%, 100% { transform: translateY(-14px) scale(1.08) rotate(0); } 20% { transform: translateY(-22px) scale(1.13) rotate(-4deg); } 45% { transform: translateY(-19px) scale(1.12) rotate(4deg); } 70% { transform: translateY(-17px) scale(1.1) rotate(-2deg); } }
+.packstage .reveal .cardwrap.await::after { content: 'Tippen!'; position: absolute; left: 50%; top: -1.6em; transform: translateX(-50%);
+  font: max(14px, calc(2.6 * var(--u))) Silkscreen, monospace; color: #fff2c8; text-shadow: 0 2px 0 #120c1c; white-space: nowrap; pointer-events: none;
+  animation: tapin .4s ease-out; }
+@keyframes tapin { from { opacity: 0; transform: translate(-50%, 6px); } }
+/* Glanz-Balken unter der Karte */
+.cardwrap .glanz { position: relative; margin: calc(.6 * var(--u)) auto 0; width: 70%; height: calc(3.2 * var(--u)); min-height: 18px; background: #120c1c;
+  outline: 2px solid #3a2a55; opacity: 0; transition: opacity .3s; }
+.cardwrap .glanz.on { opacity: 1; }
+.cardwrap .glanz i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff4fb4, #ffd04d, #3ff0dc); transition: width .45s ease-out; }
+.cardwrap .glanz b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: max(12px, calc(2 * var(--u))) Silkscreen, monospace;
+  color: #fff; text-shadow: 1px 1px 0 #120c1c, -1px 1px 0 #120c1c; font-weight: normal; }
+.cardwrap .glanz.pop { animation: glanzpop .5s ease-out; }
+@keyframes glanzpop { 40% { transform: scale(1.15); } }
+/* neuer Shiny-Stern: Karte hüpft weich, die Folie blendet herein */
+.pcard.shinyup { animation: shinyup .9s cubic-bezier(.3,1.5,.5,1); }
+@keyframes shinyup { 0% { transform: scale(1); } 35% { transform: scale(1.14) rotate(-2deg); } 70% { transform: scale(.98) rotate(1deg); } 100% { transform: scale(1); } }
+.pcard.shinyup .sfoil, .pcard.shinyup .shinyfoil { animation-name: foilin; animation-duration: 1.2s; }
+@keyframes foilin { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .packstage .reveal .cardwrap.await.nudge, .pcard.shinyup { animation: none; }
+}

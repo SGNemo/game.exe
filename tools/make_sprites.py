@@ -1931,6 +1931,8 @@ def main():
     sprites_leben.add_workers4(sheets)  # Runde 15: Pilz, Imker, Spiegel (gleicher Grund)
     sprites_flausch.add_workers5(sheets)  # Flausch-Krümel (gleicher Grund)
     sprites_round3.add_round3(sheets)
+    import sprites_kruemel_ikon  # Runde 33: jede Krümel-Art eigene klare Farbe + Merkmal (vor Skins/Gesichtern)
+    sprites_kruemel_ikon.add_ikon(sheets)
     sprites_round4.add_round4(sheets)
     sprites_round5.add_round5(sheets)
     sprites_round6.add_round6(sheets)

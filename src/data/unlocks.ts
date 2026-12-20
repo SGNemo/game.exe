@@ -91,7 +91,7 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= SHINY_DEPTH || (s.totals.shinies || 0) > 0 || kern(s) },
   { id: 'album', name: 'Erz-Album', text: 'Zonen-Erz bringt Sticker. Volle Album-Seite = mehr Bonus.',
     when: s => (depth(s) >= ALBUM_DEPTH && sum(s.zoneOre) >= 10) || kern(s) },
-  { id: 'fusion', name: 'Karten-Fusion', text: '3 gleiche Karten = 1 Shiny-Karte. Das Level bleibt.',
+  { id: 'fusion', name: 'Karten-Fusion', text: 'Doppelte Karten verschmelzen von selbst zu Shiny-Karten. Das Level bleibt.',
     when: s => (depth(s) >= 28 && s.packsOpened >= 20) || has(s.fused) || kern(s) },
   { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
     when: s => depth(s) >= ERFOLGE_DEPTH || (s.gemsTotal || 0) > 0 || kern(s) },
