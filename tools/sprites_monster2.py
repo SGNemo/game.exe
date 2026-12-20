@@ -185,8 +185,8 @@ def wurm(z, mode, k, B, cols):
     n = 6 if B else 5
     pts = []
     for i in range(n):
-        x = 3 + i * 2.6
-        y = G - 2.4
+        x = 3.4 + i * 2.5
+        y = G - 2.9
         if mode == "idle":
             y -= max(0, osc(k, 6, -i * .9)) * .8
         if mode == "move":   # Raupengang: Buckel wandert nach vorn
@@ -199,14 +199,17 @@ def wurm(z, mode, k, B, cols):
             y -= up
             x += fw
         pts.append((x, y))
+    # Runde 31 (zweite Liste): Ringe abwechselnd hell/dunkel, Glanz oben, heller Bauch (vorher wie ein Holzscheit)
+    R2 = ramp(mix(cols[0], "#ffffff", .18), cols[1], cols[2])
     for i, (x, y) in enumerate(pts[:-1]):
-        r = 2.2 + i * .12
-        pid = z.add(z.circ(x, y, r), R, base=3 if i % 2 else 2, grad=.35, sep=True)
-        z.mark(z.rect(x - r, y + r * .35, x + r, y + r + 1), -1, pid)
+        r = 2.5 + i * .18
+        pid = z.add(z.circ(x, y, r), R2 if i % 2 else R, base=3, grad=.45, sep=True)
+        z.glow(z.rect(x - r * .6, y + r * .45, x + r * .6, y + r * .85), mix(cols[2], cols[0], .4), 200)
+        z.fpx(x - .6, y - r + .9, cols[2], 220)
         if B:  # Stacheln auf dem Rücken
             z.add(z.poly([(x - .8, y - r + .4), (x + .2, y - r - 1.8), (x + 1, y - r + .4)]), ramp("#e8d0b0", "#5a3a2a", "#ffffff"), base=3, grad=0)
     hx_, hy = pts[-1]
-    head = z.circ(hx_, hy - .4, 2.9 if not B else 3.1)
+    head = z.circ(hx_ + .3, hy - .9, 3.3 if not B else 3.5)
     z.add(head, R, base=3)
     # Bauch-Streifen
     ey = hy - 1.6
@@ -593,6 +596,8 @@ def pochling(z, mode, k, B, cols):
     if squash > 1:
         body = z.ell(cx, cy + 2.4, s * 1.1, s * .9) | heart(z, cx, cy + 1, s)
     pid = z.add(body, R, base=3, grad=.3)
+    # Runde 31: Kerbe oben, damit man das Herz auch klein erkennt (vorher wie ein Fünfeck)
+    z.cut(z.poly([(cx - s * .28, cy - s * .95), (cx, cy - s * .3), (cx + s * .28, cy - s * .95)]))
     if B:  # Naht/Flicken
         z.mark(z.line([(cx - 2.2, cy - 2.6), (cx - .6, cy - .8)], .9), -2, pid)
         for i in range(3):

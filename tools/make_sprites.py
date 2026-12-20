@@ -1197,6 +1197,16 @@ def card(rarity):
     rect(img, 1, 1, W - 2, H - 2, mid)
     rect(img, 1, 1, W - 2, 1, hi); rect(img, 1, 1, 1, H - 2, hi)
     rect(img, 2, H - 2, W - 2, H - 2, lo); rect(img, W - 2, 2, W - 2, H - 2, lo)
+    # Runde 31 (zweite Liste): Rahmen mit Profil, Eck-Beschlägen und Nieten statt glatter Fläche
+    for y in range(4, H - 4):
+        if y % 6 != 0:
+            img.putpixel((2, y), lo); img.putpixel((W - 3, y), lo)
+    for (cx, cy, dx, dy) in ((1, 1, 1, 1), (W - 2, 1, -1, 1), (1, H - 2, 1, -1), (W - 2, H - 2, -1, -1)):
+        for k in range(4):
+            img.putpixel((cx + dx * k, cy + dy * 2), lo); img.putpixel((cx + dx * 2, cy + dy * k), lo)
+        img.putpixel((cx + dx, cy + dy), hi)
+    for (x, y) in ((2, 34), (W - 3, 34), (W // 2 - 1, H - 3), (W // 2, H - 3)):
+        img.putpixel((x, y), K); img.putpixel((x, y - 1), hi)
     # Bildfenster
     rect(img, 4, 6, W - 5, 33, K)
     rect(img, 5, 7, W - 6, 32, rgba("night"))
@@ -1236,10 +1246,11 @@ RELICS = {
                ".kbbbkybbbk.", ".kbBbkkbBbk.", ".kbBbbbbBbk.", ".kBBBBBBBBk.", ".kkkkkkkkkk.",
                "............", "............"],
               {"k": "outline", "g": "clay", "G": "clay_lo", "b": "clay_hi", "B": "clay_lo", "y": "gold_hi"}),
-    "fossil": (["............", "....kkkk....", "..kkhhhhkk..", ".khhhkhhhhk.", ".khhhkhhhhk.",
-                "khhhhhhkhhhk", "khkhhhhhhhhk", "khhhhhkhhhhk", ".khhhhhhhhk.", "..kkhhhhkk..",
-                "....kkkk....", "............"],
-               {"k": "outline", "h": "pearl"}),
+    # Runde 31 (zweite Liste): Ammonit mit Spirale statt runder Scheibe
+    "fossil": (["............", "...kkkkkk...", "..kssshhhk..", ".kshkkkkhhk.", ".kskhhhhkhdk",
+                "kshkhkkhkhdk", "kshkhkhhkhdk", "khhkhhhkhhdk", ".khkkkkkhddk", ".khhhhhhddk.",
+                "..kkdddddk..", "....kkkkk..."],
+               {"k": "outline", "h": "pearl", "s": "pearl_hi", "d": "pearl_lo"}),
     "gear": (["....k..k....", "...kmkkmk...", "..kmmmmmmk..", ".kmmmllmmmk.", "kmmmlkklmmmk",
               ".kmmlkklmmk.", ".kmmlkklmmk.", "kmmmllllmmmk", ".kmmmmmmmmk.", "..kmmmmmmk..",
               "...kmkkmk...", "....k..k...."],
@@ -1963,6 +1974,8 @@ def main():
     sprites_dorfdeko2.add_dorfdeko2(sheets)
     import sprites_bewohner2  # Runde 31: Bewohner neu
     sprites_bewohner2.add_bewohner2(sheets)
+    import sprites_uiicons2  # Runde 31: blasse UI-Icons neu
+    sprites_uiicons2.add_uiicons2(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
