@@ -12,7 +12,7 @@ export const DORF_RANG: DorfStufe[] = [
   { at: 10, name: 'Pflaster', text: 'Das Dorf bekommt Pflastersteine.' },
   { at: 18, name: 'Wegleuchten', text: 'Kleine Leuchten säumen den Weg, die Plätze füllen sich.' },
   { at: 28, name: 'Blumenwege', text: 'Blumen wachsen am Weg, im Pflaster liegen Mosaik-Steine.' },
-  { at: 40, name: 'Schmuckstück', text: 'Das Dorf ist ein Schmuckstück: Leuchten an jeder Ecke.' },
+  { at: 40, name: 'Schmuckstück', text: 'Blumenlaternen säumen den Weg, überall Mosaik-Steine.' },
 ];
 
 /** Punkte für den Dorf-Rang. Kernbrüche zählen viel, damit spätere Läufe nicht wieder ganz schlicht beginnen. */

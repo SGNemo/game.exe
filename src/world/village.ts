@@ -908,16 +908,16 @@ export class Village {
     const hx = hall ? Math.round(hall.x + hallParts(this.g.s).off) : 0;
     // Runde 14 (Leistung): der Weg steht still, darum einmal in Kacheln malen statt jedes Bild ~2500 Rechtecke
     const pk = pathKind(this.rang), fl = FLOWER_SHARE[this.rang] ?? 0, bio = this.g.surface?.biome?.id ?? 'tal';
-    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}|${pk}|${fl}|${bio}`,
+    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}|${pk}|${fl}|${bio}|${this.rang >= 5}`,
       (c, xa, xb) => {
         if (pk <= 1) this.paintTrail(c, a, b, s0, s1, pk, xa, xb);
-        else this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb, pk === 3);
+        else this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb, pk === 3 ? (this.rang >= 5 ? 0.13 : 0.07) : 0);
         if (fl > 0) this.paintFlowers(c, a, b, s0, s1, fl, bio, xa, xb);
       });
   }
   private pathCache = new StripCache(-3, 7);
   /** Malt die Wegsteine von a bis b; gezeichnet wird nur, was zwischen xa und xb liegt (die Steinfolge bleibt gleich). */
-  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number, mosaic = false) {
+  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number, mosaic = 0) {
     const [h0, h1, hx] = hall ?? [0, 0, 0];
     const to = Math.ceil(b);
     let x = Math.floor(a);
@@ -936,7 +936,7 @@ export class Village {
       const w = 3 + Math.floor(hash01(Math.floor(x) * 0.91 + 4) * 4);
       if (x + w > s0 && x < s1) { x = s1; continue; }
       // Runde 39: ab Rang 4 liegt ab und zu ein Mosaik-Stein (Sonne) im Pflaster
-      if (mosaic && Math.min(x - a, b - x) > 20 && hash01(Math.floor(x / 7) * 3.7 + 1) < 0.07 && x + 7 >= xa) {
+      if (mosaic > 0 && Math.min(x - a, b - x) > 20 && hash01(Math.floor(x / 7) * 3.7 + 1) < mosaic && x + 7 >= xa) {
         this.paintMosaic(ctx, x);
         x += 7;
         continue;
@@ -972,10 +972,13 @@ export class Village {
       if (edge < 14 && r > edge / 14) continue; // läuft zu den Enden aus
       if (kind === 0) {
         // Erde, mal schmaler, mal breiter; ab und zu ein Grasbüschel mitten im Pfad
-        const w = r < 0.25 ? 1 : 2;
-        ctx.fillStyle = r < 0.5 ? '#5e4a44' : '#6a5450'; ctx.fillRect(x, 0, 1, w);
-        if (r > 0.93) { ctx.fillStyle = '#3f6a4a'; ctx.fillRect(x, -1, 1, 1); }
-        else if (r < 0.04) { ctx.fillStyle = '#7a6f88'; ctx.fillRect(x, 0, 1, 1); }
+        // Runde 39b: heller, staubiger Lehm mit dunkler Unterkante, damit der Pfad auf dem dunklen Boden zu sehen ist
+        const w = r < 0.2 ? 2 : 3;
+        ctx.fillStyle = '#3a2c30'; ctx.fillRect(x, w - 1, 1, 1);                    // Schatten unten
+        ctx.fillStyle = r < 0.5 ? '#8a7060' : '#967a68'; ctx.fillRect(x, 0, 1, w - 1);
+        if (r > 0.7) { ctx.fillStyle = '#b0967e'; ctx.fillRect(x, 0, 1, 1); }       // Staub im Licht
+        if (r > 0.95) { ctx.fillStyle = '#4f7a5a'; ctx.fillRect(x, -1, 1, 1); }     // Grasbüschel im Pfad
+        else if (r < 0.05) { ctx.fillStyle = '#5a4a48'; ctx.fillRect(x, 1, 1, 1); } // Fußtapfe
       } else {
         // Kies: graue Körnchen, dazwischen kleine flache Steine
         ctx.fillStyle = r < 0.5 ? '#5a5064' : '#655a70'; ctx.fillRect(x, 0, 1, 3);
@@ -1070,6 +1073,7 @@ export class Village {
     const night = 1 - daylight(dayPhase(this.g.time));
     for (const x of xs) {
       if (x < x0 - 6 || x > x1 + 6) continue;
+      if (this.rang >= 5) { this.drawFlowerLamp(ctx, x, night); continue; }
       stamp(ctx, 'waylamp2', x - 2, -9, 5, 9, c => {
         c.fillStyle = '#1a1226'; c.fillRect(1, 0, 3, 1); c.fillRect(0, 1, 5, 4); c.fillRect(1, 5, 3, 2); c.fillRect(0, 7, 5, 2);
         c.fillStyle = '#7a3a3a'; c.fillRect(1, 1, 3, 1);                       // Dächlein
@@ -1080,6 +1084,30 @@ export class Village {
       ctx.fillStyle = night > 0.3 ? '#ffd98a' : '#8a7458'; ctx.fillRect(x - 1, -7, 3, 2);
       ctx.fillStyle = night > 0.3 ? '#fff0c0' : '#a88a5a'; ctx.fillRect(x - 1, -7, 1, 1);
     }
+  }
+
+  /** Rang 5: Blumenlaterne – schlanker Eisenmast mit Laterne und hängendem Blumenkorb (17 px hoch). */
+  private drawFlowerLamp(ctx: CanvasRenderingContext2D, x: number, night: number) {
+    const bio = this.g.surface?.biome?.id ?? 'tal';
+    const fl = bio === 'winter' ? '#dfe8f5' : bio === 'wueste' ? '#e8a050' : bio === 'kristall' ? '#8af0ff' : bio === 'herbst' ? '#e8a040' : '#ff9ad8';
+    const leaf = bio === 'winter' ? '#6a8a8a' : bio === 'wueste' ? '#7a7a3a' : '#3f6a4a';
+    stamp(ctx, `flowerlamp|${bio}`, x - 5, -17, 10, 17, c => {
+      const O = '#1a1226';
+      c.fillStyle = O;
+      c.fillRect(3, 0, 3, 1); c.fillRect(2, 1, 5, 5);           // Laterne
+      c.fillRect(3, 6, 3, 9); c.fillRect(2, 15, 5, 2);          // Mast und Fuß
+      c.fillRect(0, 7, 4, 1); c.fillRect(0, 8, 1, 2);           // Arm zum Korb
+      c.fillRect(0, 9, 5, 1); c.fillRect(0, 10, 5, 3); c.fillRect(1, 13, 3, 1); // Korb mit Umriss (links)
+      c.fillStyle = '#7a3a3a'; c.fillRect(3, 1, 3, 1);          // Dach
+      c.fillStyle = '#3a3448'; c.fillRect(4, 6, 1, 9); c.fillRect(3, 15, 3, 1); c.fillRect(1, 7, 2, 1);
+      c.fillStyle = '#5a4e66'; c.fillRect(4, 7, 1, 3);          // Licht am Mast
+      c.fillStyle = '#7a5a3a'; c.fillRect(1, 11, 3, 2);         // Korb
+      c.fillStyle = leaf; c.fillRect(0, 10, 5, 1); c.fillRect(1, 12, 1, 2);
+      c.fillStyle = fl; c.fillRect(1, 9, 1, 1); c.fillRect(3, 9, 1, 1); c.fillRect(2, 10, 1, 1); c.fillRect(0, 11, 1, 1);
+    });
+    // Glas der Laterne (kein Blinken)
+    ctx.fillStyle = night > 0.3 ? '#ffd98a' : '#8a7458'; ctx.fillRect(x - 2, -15, 3, 3);
+    ctx.fillStyle = night > 0.3 ? '#fff0c0' : '#a88a5a'; ctx.fillRect(x - 2, -15, 1, 1);
   }
 
   /** Rang 1+: Hühner picken vor einigen Häusern (nur aus der Zeit berechnet, nachts sitzen sie). */
@@ -1257,7 +1285,7 @@ export class Village {
       const [lx, ly] = this.signLamp(p);
       out.push([lx, ly, 9]);
     }
-    for (const x of this.wayLamps()) out.push([x, -6, 10]); // Runde 39: Wegleuchten
+    for (const x of this.wayLamps()) out.push(this.rang >= 5 ? [x - 1, -14, 14] : [x, -6, 10]); // Runde 39: Wegleuchten
     this.life.lights(out);
     return out;
   }
