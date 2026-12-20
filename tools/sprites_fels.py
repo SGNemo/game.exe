@@ -14,6 +14,7 @@
 Wird von make_sprites.main() als letztes aufgerufen: add_fels(sheets).
 """
 import math
+import os
 import random
 
 import numpy as np
@@ -431,11 +432,59 @@ def crack(t, glow, n=1):
                 t.put(px_, py_, glow[0])
 
 
+FABRIC = os.environ.get("FABRIC", "1") != "0"
+
+
+def deep_fabric(t, kind, feat):
+    """Runde 42: eigenes Gefüge je Kern-Gestein statt nur gleichmäßiger Sprenkel (Grund bleibt häufigste Stufe,
+    nur innen, nie über die volle Breite: sonst Reihen-Muster im randlosen Fels)."""
+    rng = t.rng
+    if kind in ("deep_kern", "deep_urfeuer"):
+        # gepresste, wellige Schichtfugen (Stücke) mit Lichtkante darüber
+        for k in range(rng.randint(1, 2)):
+            y0, x0, ph = rng.randint(4, 11), rng.randint(1, 4), rng.uniform(0, 6)
+            for x in range(x0, x0 + rng.randint(6, 10)):
+                y = y0 + round(math.sin(x / 3 + ph) * 1.1)
+                t.lvl(x, y, 1); t.lvl(x, y - 1, 3)
+        if kind == "deep_urfeuer" and feat % 2 == 0:   # Basalt-Zelle: kleine Fünfeck-Fuge
+            cx, cy, r = rng.randint(5, 10), rng.randint(5, 10), rng.uniform(2.2, 3.2)
+            for a in range(16):
+                ang = a / 16 * math.tau
+                t.lvl(cx + math.cos(ang) * r, cy + math.sin(ang) * r * .8, 1)
+            t.lvl(cx - 1, cy - 1, 3)
+    elif kind == "deep_stern":
+        # körnig: kleine Kiesel-Klumpen in Gruppen
+        cx, cy = rng.randint(4, 10), rng.randint(4, 10)
+        for _ in range(rng.randint(2, 3)):
+            pebble(t, cx + rng.randint(-3, 3), cy + rng.randint(-3, 3), 2, 2)
+    elif kind == "deep_leere":
+        # weiche Schwebe-Linse: dunkle Mulde mit heller Unterkante
+        cx, cy, w = rng.randint(4, 9), rng.randint(4, 10), rng.randint(4, 6)
+        for i in range(w):
+            d = 1 if 0 < i < w - 1 else 0
+            t.lvl(cx + i, cy, 1); t.lvl(cx + i, cy + d, 1); t.lvl(cx + i, cy + d + 1, 3)
+    elif kind == "deep_herz":
+        # Fasern: schräge weiche Stränge
+        for k in range(rng.randint(2, 3)):
+            x, y = rng.randint(2, 8), rng.randint(3, 8)
+            for i in range(rng.randint(4, 7)):
+                t.lvl(x + i, y + i // 2, 3 if k % 2 else 1)
+    elif kind == "deep_jenseits":
+        # Muschelbruch-Bogen wie Glas
+        cx, cy, r = rng.randint(5, 10), rng.randint(6, 10), rng.uniform(2.5, 3.8)
+        for a in range(9):
+            ang = -2.7 + a * .3
+            t.lvl(cx + math.cos(ang) * r, cy + math.sin(ang) * r, 3)
+            t.lvl(cx + math.cos(ang) * (r + 1), cy + math.sin(ang) * (r + 1), 1)
+
+
 def deep(t, kind, feat, plain):
     rng = t.rng
     mottle(t, .14, .1, 7, (1.4, 3.2), .05)
     if plain:
         return
+    if FABRIC:
+        deep_fabric(t, kind, feat)
     g = GLOW[kind]
     if kind == "deep_kern":
         if feat % 3 == 0:
