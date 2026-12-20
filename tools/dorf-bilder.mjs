@@ -32,7 +32,7 @@ for (const bi of BIOME) {
     localStorage.setItem('kb-tips', '0'); localStorage.setItem('kb-cinema', '0'); localStorage.setItem('kb-cam-tour', '0');
   }, [JSON.stringify(save), version]);
   page.on('pageerror', e => console.error('Seitenfehler:', e.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}/?intro=0&oberwelt=${STUFE}&biom=${bi}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?intro=0&oberwelt=${STUFE}&biom=${bi}${arg('q', '') ? '&' + arg('q', '') : ''}`);
   await page.click('[data-a="continue"]', { timeout: 30000 });
   await page.waitForFunction(() => !!window.game, null, { timeout: 30000 });
   await page.waitForTimeout(2000);
