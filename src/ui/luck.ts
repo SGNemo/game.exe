@@ -49,11 +49,11 @@ function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: Ticket
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, SIZE, SIZE);
   // Los-Papier
-  ctx.fillStyle = gold ? '#ffe9a0' : '#f3e6c4';
+  ctx.fillStyle = gold ? '#cdb47a' : '#f3e6c4'; // Runde 31: Gold gedämpft (war grell)
   ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = gold ? '#e8c060' : '#d9c49a';
+  ctx.fillStyle = gold ? '#a98a4e' : '#d9c49a';
   for (let y = 0; y < SIZE; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < SIZE; x += 4) ctx.fillRect(x, y, 1, 1);
-  ctx.fillStyle = gold ? '#c08020' : '#7a4a9a';
+  ctx.fillStyle = gold ? '#7a5424' : '#7a4a9a';
   ctx.fillRect(0, 0, SIZE, 2); ctx.fillRect(0, SIZE - 2, SIZE, 2); ctx.fillRect(0, 0, 2, SIZE); ctx.fillRect(SIZE - 2, 0, 2, SIZE);
   cells.forEach((sym, i) => {
     const [x, y] = cellXY(i);
@@ -86,6 +86,13 @@ function drawCover(ctx: CanvasRenderingContext2D, gold = false) {
     ctx.textBaseline = 'middle';
     ctx.fillText('?', x + CELL / 2, y + CELL / 2 + 1);
   }
+  // Runde 31 (Bewertung: Gold-Felder zu grell): goldene Rubbel-Schicht abdunkeln, Form bleibt
+  if (gold) {
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(46,24,64,0.38)';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.globalCompositeOperation = 'source-over';
+  }
 }
 
 /** Anteil freigerubbelt je Feld (0..1). */
@@ -112,6 +119,13 @@ function closeScratch() {
   stage?.remove();
   stage = null;
 }
+
+// Runde 31: Escape schließt das Rubbellos wie „Weiterspielen“ (halb gerubbelt wird aufgedeckt)
+if (typeof document !== 'undefined') document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !stage) return;
+  const close = stage.querySelector<HTMLButtonElement>('#sc-close');
+  if (close) close.click(); else closeScratch();
+});
 
 export function openScratch(game: Game) {
   if (!isUnlocked(game.s, 'rubbel')) return;

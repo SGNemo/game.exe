@@ -41,7 +41,7 @@ export class LayerBar {
     s.visibility = '';
     s.left = `${Math.round(r.left)}px`;
     s.width = `${Math.round(r.width)}px`;
-    s.bottom = `${Math.round(innerHeight - r.top + 6 * ui)}px`;
+    s.bottom = `${Math.round(innerHeight - r.top + 4 * ui)}px`;
   }
 
   update(f: LayerField, show: boolean) {
