@@ -119,6 +119,10 @@ export interface MonsterLog {
   /** Runde 12: besiegte Wächter je Monster-Art; welche Wächter in diesem Lauf (Kernbruch-Zähler k) schon auftraten */
   wardens: Record<string, number>;
   wardenRun?: { k: number; ids: string[] };
+  /** Runde 40: besiegte Bosse je Monster-Art (Boss-Abzeichen, bleibt für immer) */
+  badges?: Record<string, number>;
+  /** Runde 40: schon getroffene Monster-Arten (Erklärung der Eigenart nur einmal) */
+  met?: Record<string, number>;
 }
 export const newMonsterLog = (): MonsterLog => ({ seen: 0, kills: 0, deaths: 0, revived: 0, bosses: 0, nests: 0, trapped: 0, wardens: {} });
 
@@ -265,6 +269,10 @@ export function deserialize(raw: string): GameState | null {
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];
     s.monster = { ...newMonsterLog(), ...(data.monster || {}) };
     if (!s.monster.wardens || typeof s.monster.wardens !== 'object') s.monster.wardens = {};
+    if (s.monster.badges && typeof s.monster.badges !== 'object') delete s.monster.badges;
+    if (s.monster.met && typeof s.monster.met !== 'object') delete s.monster.met;
+    // Runde 40: besiegte Wächter von früher zählen als Boss-Abzeichen
+    if (!s.monster.badges && Object.keys(s.monster.wardens).length) s.monster.badges = { ...s.monster.wardens };
     const wr = s.monster.wardenRun;
     if (wr && (typeof wr.k !== 'number' || !Array.isArray(wr.ids))) delete s.monster.wardenRun;
     s.store = { n: Number(data.store?.n) || 0, value: Number(data.store?.value) || 0 };

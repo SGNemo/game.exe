@@ -21,6 +21,7 @@ import { buildStats, type BuildStats } from './data/build';
 import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
 import { monsterStats, type MonsterStats } from './data/monsters';
+import { badgeCount, badgeHunt, badgeLoot } from './data/monsterfight';
 import { rewardStats, type RewardStats } from './data/rewards';
 import { storyChance } from './data/stories';
 import { eventDur, eventEvery, eventPower, zoneOreShare, zoneStats, type ZoneStats } from './data/zones';
@@ -242,6 +243,7 @@ export function computeStats(s: GameState): Stats {
   const dicker = SC(C('dicker'));
   const glieder = SC(C('glieder'));
   const ms = monsterStats(L, C);
+  { const nb = badgeCount(s.monster?.badges); ms.swordMult *= badgeHunt(nb); ms.lootMult *= badgeLoot(nb); } // Runde 40: Boss-Abzeichen
   const jaeger = SC(ms.jaeger);
   const kristall = SC(C('kristall'));
   const glut = SC(C('glut'));
