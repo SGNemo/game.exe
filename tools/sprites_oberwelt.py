@@ -94,31 +94,148 @@ def far_winter():
 
 
 def far_wueste():
+    """Runde 31 (Wunsch: keine flachen Klötze): Tafelberge mit Deckplatte, Steilwand, Schutthang davor,
+    Gesteinsbändern, Erosionsrinnen, Licht von links; dazwischen Felsnadeln und ein Felsbogen."""
     base, hi, band = BIOMES["wueste"]["far"]
+    shade, groove, strat, lip = "#28192f", "#20142a", "#3a2440", "#7a4650"
     img = blank(W, H)
-    # Tafelberge: flache Kuppen mit steilen Flanken, dazwischen niedrige Ebene
-    lvl = [30.0] * W
     rng = random.Random(53)
-    x = 0
-    while x < W:
-        w = rng.randint(30, 70)
-        h = rng.randint(55, 92)
-        for k in range(w):
-            edge = min(k, w - 1 - k)
-            lvl[(x + k) % W] = max(lvl[(x + k) % W], h - max(0, 6 - edge) * 6)
-        x += w + rng.randint(20, 60)
-    for x in range(W):
-        top = H - lvl[x]
-        for y in range(int(top), H):
-            d = y - top
-            c = base
-            if lvl[x] > 45 and d < 3:
-                c = band
-            elif lvl[x] > 45 and 10 < d < 13:
-                c = hi
-            elif lvl[x] > 45 and 24 < d < 26 and x % 5:
-                c = hi
-            px(img, x, y, c)
+    plain = [26 + n for n in wrap_noise(W, 12, -1.5, 1.5, 54)]
+    talus = list(plain)           # Höhe von Ebene + Schutthängen
+    top = list(plain)             # Gesamthöhe
+    owner = [None] * W            # (Mitte, Halbbreite oben, Höhe) des Bergs, dem die Wand gehört
+    mesas = []
+    x = 8
+    while x < W - 30:
+        tw = rng.randint(8, 26)
+        h = rng.randint(50, 86)
+        cx = x + tw + 10
+        mesas.append((cx, tw, h))
+        x = cx + tw + rng.randint(26, 58)
+    capn = wrap_noise(W, 3, -1.2, 1.2, 55)
+    for cx, tw, h in mesas:
+        side = [a + b for a, b in zip(wrap_noise(W, 6, -2.5, 2.5, cx), wrap_noise(W, 2, -0.8, 0.8, cx + 1))]
+        # Stufen: je Seite eine Felsbank auf 40-70 % der Höhe, Wand verjüngt sich nach oben
+        benches = {s_: (rng.randint(int(h * 0.4), int(h * 0.7)), rng.randint(5, 14)) if rng.random() < 0.8 else (0, 0) for s_ in (-1, 1)}
+        # manchmal ein schmaler Restturm oben drauf (nicht mittig)
+        stack = (rng.randint(-tw // 2, tw // 2), rng.randint(4, max(5, tw // 2)), rng.randint(5, 12)) if tw > 11 and rng.random() < 0.6 else None
+        slope = rng.uniform(2.6, 4.2)
+        for dx in range(-tw - 50, tw + 51):
+            xx = (cx + dx) % W
+            d = abs(dx) + side[xx]
+            hb, bw = benches[-1 if dx < 0 else 1]
+            # Schutthang: beginnt bei ~45 % der Höhe am Fuß der Wand, läuft konkav aus
+            foot = d - tw - bw - h * 0.45 / slope
+            ta = h * 0.42 - max(0, foot) * 0.7 - max(0, foot) ** 1.5 * 0.05
+            talus[xx] = max(talus[xx], ta)
+            wall = h + capn[xx] if d <= tw else h - (d - tw) * slope
+            if stack and abs(dx - stack[0]) + side[xx] * 0.3 <= stack[1]:
+                wall = h + stack[2] + capn[xx]
+            if hb:
+                wall = max(wall, min(hb, hb + 1 - (d - tw - bw) * slope) if d > tw else 0)
+            if wall > top[xx]:
+                top[xx] = wall
+                owner[xx] = (cx, tw, h)
+    for xx in range(W):
+        top[xx] = max(top[xx], talus[xx])
+    # Felsnadeln zwischen den Bergen
+    spires = []
+    for cx, tw, h in mesas:
+        sx = (cx + tw + rng.randint(12, 20)) % W
+        if rng.random() < 0.7 and top[sx] < plain[sx] + 14:
+            sh = rng.randint(20, 38)
+            spires.append((sx, sh))
+            for k in range(-1, 2):
+                xx = (sx + k) % W
+                if sh + plain[xx] > top[xx]:
+                    top[xx] = plain[xx] + sh
+                    owner[xx] = (sx, 1, sh)
+            for k in (-2, 2):  # Kappe
+                xx = (sx + k) % W
+                top[xx] = max(top[xx], plain[xx] + sh - 3)
+                owner[xx] = owner[xx] or (sx, 2, sh)
+    def solid(xx, yy):
+        return yy >= H - top[xx % W]
+    # Felsbogen im breitesten Berg
+    arch = max(mesas, key=lambda m: m[1])
+    acx, atw, ah = arch
+    hole = set()
+    for dx in range(-atw + 4, atw - 3):
+        for yy in range(H):
+            hy = H - talus[(acx + dx) % W] - 4
+            r = (atw - 4) * 0.62
+            fx = dx / max(1, r)
+            if abs(fx) < 1 and hy - math.sqrt(1 - fx * fx) * min(ah * 0.25, 14) < yy <= hy + 2:
+                hole.add(((acx + dx) % W, yy))
+    # ferne, blassere Reihe niedriger Tafelberge dahinter (Tiefe)
+    far2 = wrap_noise(W, 40, 20, 62, 57)
+    rough = wrap_noise(W, 3, -1.5, 1.5, 58)
+    for xx in range(W):
+        bh = far2[xx]
+        bh = 30 + (min(bh, 50) - 30) * 1.8 + rough[xx] if bh > 30 else bh
+        for yy in range(int(H - bh), H):
+            dd = yy - int(H - bh)
+            px(img, xx, yy, "#45304e" if dd == 0 else "#3c2848" if ((yy // 6) % 2 and dd > 3) else "#382545")
+    for xx in range(W):
+        t0 = int(H - top[xx])
+        ty = H - talus[xx]
+        o = owner[xx]
+        for yy in range(max(0, t0), H):
+            if (xx, yy) in hole:
+                continue
+            d = yy - t0
+            in_wall = o is not None and yy < ty
+            left_open = not solid(xx - 1, yy) or (xx - 1) % W in () or ((xx - 1) % W, yy) in hole
+            right_open = not solid(xx + 1, yy) or ((xx + 1) % W, yy) in hole
+            if in_wall:
+                cx = o[0]
+                c = base
+                # Gesteinsbänder, leicht wellig
+                sb = (yy + int(1.4 * math.sin(xx / 9 + cx))) % 8
+                if sb in (0, 1):
+                    c = strat
+                # Erosionsrinnen von oben
+                if (xx * 7 + cx) % 5 == 0 and d < 6 + (xx * 13 % 23):
+                    c = groove
+                # rechts im Schatten, links im Licht
+                if xx > cx + 1 and (xx - cx) % W < W // 2:
+                    c = shade if c == base else groove if c == groove else base
+                if left_open:
+                    c = hi
+                elif not solid(xx - 2, yy) and xx <= cx:
+                    c = strat if c != groove else c
+                if right_open:
+                    c = groove
+                # Deckplatte
+                if d == 0:
+                    c = lip if xx <= cx else band
+                elif d in (1, 2):
+                    c = band if xx <= cx + 2 else strat
+                elif d == 3:
+                    c = groove
+            else:
+                # Schutthang und Ebene: Körnung, oben eine helle Kante auf der Lichtseite
+                lit_slope = top[(xx + 2) % W] - top[(xx - 2) % W] > 0.6
+                c = base
+                if d == 0:
+                    c = hi if lit_slope else strat
+                elif lit_slope and d < 4 and (xx + yy) % 2 == 0:
+                    c = strat
+                elif not lit_slope and top[(xx - 2) % W] - top[(xx + 2) % W] > 0.6 and d < 6:
+                    c = shade
+                n = (xx * 31 + yy * 17) % 29
+                if n == 0:
+                    c = hi
+                elif n in (5, 11):
+                    c = groove
+            px(img, xx, yy, c)
+    # Felsbrocken auf den Hängen
+    for k in range(40):
+        bx = rng.randrange(W)
+        by = int(H - talus[bx]) + rng.randint(1, 6)
+        if owner[bx] is not None and by < H - talus[bx]:
+            continue
+        px(img, bx, by, hi); px(img, (bx + 1) % W, by, shade); px(img, bx, by + 1, groove)
     return img
 
 
@@ -344,51 +461,181 @@ def near_kristall():
 
 
 # ---------------------------------------------------------------- mid (ferne Siedlung)
-def house(img, x, gy, w, h, roof="pointed", lit=(), snow=False):
+# Runde 31 (Wunsch: ferne Siedlung als stimmige Pixel-Silhouette mit Details und Lichtern statt flacher Klötze):
+# Häuser mit Licht- und Schattenkante, Stockwerk-Linien, Fensterreihen (wenige warm erleuchtet, ruhig, kein Flackern),
+# Türen, Schornsteine, Dachkanten; dazwischen Bäume/Palmen/Tannen/Kristalle je Biom, Laternen und Lichterketten.
+SIL_DK = "#201833"
+WIN_OFF = "#1a132c"
+HALO = "#3e2c4a"
+ROOF = {"tal": "#342852", "herbst": "#3a2642", "winter": "#30385e", "wueste": "#3a2a4c", "kueste": "#2a2c52", "kristall": "#2c2660"}
+
+
+def halo(img, x, y):
+    """Schwacher warmer Schein um ein Licht (nur auf Silhouette oder Luft, ganz dunkel gehalten)."""
+    for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        if img.getpixel(((x + dx) % W, y + dy))[3] == 0 or img.getpixel(((x + dx) % W, y + dy))[:3] != (0, 0, 0):
+            if img.getpixel(((x + dx) % W, y + dy))[:3] not in ((255, 180, 90), (255, 216, 144), (255, 138, 74)):
+                px(img, (x + dx) % W, y + dy, HALO)
+
+
+def house(img, x, gy, w, h, roof="pointed", rng=None, snow=False, kind="tal"):
+    rng = rng or random.Random(x * 7 + h)
+    rc = ROOF.get(kind, SIL_HI)
     for yy in range(gy - h, gy + 1):
         for xx in range(x, x + w):
-            px(img, xx, yy, SIL)
+            c = SIL
+            if xx == x:
+                c = SIL_HI
+            elif xx == x + w - 1:
+                c = SIL_DK
+            px(img, xx % W, yy, c)
+    # Stockwerk-Linien bei höheren Häusern
+    for fy in range(gy - h + 5, gy - 1, 5):
+        for xx in range(x + 1, x + w - 1):
+            px(img, xx % W, fy, SIL_DK)
+    # Fensterreihen
+    lights = []
+    for wy in range(gy - h + 2, gy - 2, 5 if h >= 9 else 4):
+        for wx in range(x + 2, x + w - 2, 3):
+            on = rng.random() < 0.32
+            px(img, wx % W, wy, WIN[rng.randrange(3)] if on else WIN_OFF)
+            if h >= 12 and wy + 1 < gy - 2:
+                px(img, wx % W, wy + 1, WIN[0] if on else WIN_OFF)
+            if on:
+                lights.append((wx, wy))
+    # Tür
+    dx = x + w // 2
+    door = WIN[2] if rng.random() < 0.3 else WIN_OFF
+    px(img, dx % W, gy - 1, door); px(img, dx % W, gy, door)
+    # Dach
     if roof == "pointed":
         for i in range(w // 2 + 2):
             for xx in range(x - 1 + i, x + w + 1 - i):
-                px(img, xx, gy - h - i, "#b8c4e8" if snow and i < 2 else SIL_HI if xx == x - 1 + i else SIL)
+                c = rc
+                if snow and i < 2:
+                    c = "#8e9ac8"
+                elif xx == x - 1 + i:
+                    c = SIL_HI if not snow else "#8e9ac8"
+                elif xx == x + w - i:
+                    c = SIL_DK
+                px(img, xx % W, gy - h - i, c)
+        for xx in range(x - 1, x + w + 1):  # Traufe
+            px(img, xx % W, gy - h, SIL_DK if xx > x else SIL_HI)
+        if rng.random() < 0.55:  # Schornstein
+            cx = x + w - 3
+            for yy in range(gy - h - w // 2 - 1, gy - h - 1):
+                px(img, cx % W, yy, SIL_DK); px(img, (cx + 1) % W, yy, SIL)
     elif roof == "barn":
         for i in range(4):
             for xx in range(x - 1 + (i // 2), x + w + 1 - (i // 2)):
-                px(img, xx, gy - h - i, SIL_HI if i == 3 else SIL)
+                px(img, xx % W, gy - h - i, SIL_HI if i == 3 or xx == x - 1 + (i // 2) else rc)
+        px(img, (x + w // 2) % W, gy - h - 2, WIN_OFF)
     elif roof == "dome":
         r = w // 2
         for dy in range(r + 1):
             hw = int(math.sqrt(max(0, r * r - dy * dy)))
             for xx in range(x + r - hw, x + r + hw + 1):
-                px(img, xx, gy - h - dy, SIL_HI if xx == x + r - hw else SIL)
+                px(img, xx % W, gy - h - dy, SIL_HI if xx <= x + r - hw + (1 if dy < r // 2 else 0) else rc if xx < x + r + hw else SIL_DK)
+        px(img, (x + r) % W, gy - h - r - 1, SIL_HI); px(img, (x + r) % W, gy - h - r - 2, WIN[1])
+        lights.append((x + r, gy - h - r - 2))
+    elif roof == "flat":
+        for xx in range(x - 1, x + w + 1):  # Brüstung mit Zinnen
+            px(img, xx % W, gy - h - 1, rc if (xx - x) % 3 else SIL_HI)
+            px(img, xx % W, gy - h, SIL_HI if xx < x + w // 2 else rc)
     elif roof == "spire":
         for i in range(w * 2 + 4):
             hw = max(0, (w * 2 + 4 - i) // 4)
             for xx in range(x + w // 2 - hw, x + w // 2 + hw + 1):
-                px(img, xx, gy - h - i, SIL)
-    for i, (wx, wy) in enumerate(lit):
-        px(img, x + wx, gy - wy, WIN[i % 3])
+                px(img, xx % W, gy - h - i, SIL_HI if xx == x + w // 2 - hw else rc if xx < x + w // 2 + hw else SIL_DK)
+        px(img, (x + w // 2) % W, gy - h - w * 2 - 4, "#4ec8c8")
+    return lights
+
+
+def tree(img, x, gy, kind, rng):
+    """Baum zwischen den Häusern, je Biom."""
+    if kind == "wueste":  # Palme
+        h = rng.randint(8, 12)
+        lean = rng.choice((-1, 1))
+        for i in range(h):
+            px(img, (x + (lean if i > h * 0.6 else 0)) % W, gy - i, SIL_HI if i % 3 == 0 else SIL)
+        tx, ty = x + lean, gy - h
+        for ddx, ddy in ((-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1), (-4, 2), (4, 2), (1, 0), (-1, 0)):
+            px(img, (tx + ddx) % W, ty + ddy, "#2c3e30" if ddy < 1 else SIL)
+        return
+    if kind == "winter":  # Tanne mit Schnee
+        h = rng.randint(7, 11)
+        for i in range(h):
+            hw = (h - i) // 3
+            for ddx in range(-hw, hw + 1):
+                px(img, (x + ddx) % W, gy - i - 1, "#8e9ac8" if (i % 3 == 0 and ddx == -hw) else "#1e2a40")
+        return
+    if kind == "kristall":  # leuchtende Kristallsäule
+        h = rng.randint(5, 9)
+        for i in range(h):
+            for ddx in range(-1 if i < h - 2 else 0, 1):
+                px(img, (x + ddx) % W, gy - i, "#2e2458" if ddx else "#3a3070")
+        px(img, x % W, gy - h, "#4ec8c8")
+        return
+    if kind == "kueste":  # Steg mit Pfosten
+        for i in range(6):
+            px(img, (x + i) % W, gy - 2, SIL_HI)
+        for i in (0, 3, 5):
+            px(img, (x + i) % W, gy - 1, SIL); px(img, (x + i) % W, gy, SIL)
+        return
+    # Laubbaum (tal, herbst)
+    r = rng.randint(2, 4)
+    leaf = "#3a2232" if kind == "herbst" else "#24223e"
+    for i in range(3):
+        px(img, x % W, gy - i, SIL_DK)
+    cy = gy - 2 - r
+    for ddy in range(-r, r + 1):
+        for ddx in range(-r, r + 1):
+            if ddx * ddx + ddy * ddy <= r * r + 1:
+                c = leaf
+                if ddx < 0 and ddy < 0 and ddx * ddx + ddy * ddy >= (r - 1) ** 2:
+                    c = SIL_HI
+                elif ddx > 0 and ddy > 0:
+                    c = SIL_DK
+                px(img, (x + ddx) % W, cy + ddy, c)
+
+
+def lamp(img, x, gy):
+    for i in range(1, 6):
+        px(img, x % W, gy - i, SIL_HI if i == 5 else SIL_DK)
+    px(img, x % W, gy - 6, WIN[1])
+    halo(img, x, gy - 6)
+
+
+def fairy(img, x0, x1, y, sag):
+    """Lichterkette zwischen zwei Dächern: dunkle Schnur, jedes dritte Pixel ein warmes Licht (feste Farben)."""
+    n = max(1, x1 - x0)
+    for i in range(n + 1):
+        t = i / n
+        yy = int(round(y + sag * 4 * t * (1 - t)))
+        if (i % 3) == 1:
+            px(img, (x0 + i) % W, yy, WIN[(i // 3) % 3])
+        else:
+            px(img, (x0 + i) % W, yy, SIL_DK)
 
 
 def skyline(kind):
-    img0, img1 = blank(W, H), blank(W, H)
-    rng = random.Random(hash(kind) % 1000 + 7 if False else sum(map(ord, kind)) * 13)
+    img = blank(W, H)
+    rng = random.Random(sum(map(ord, kind)) * 13)
     ground = [6 + wave(x, [(3, 2, 0.5), (2, 5, 1)]) for x in range(W)]
-    for img in (img0, img1):
-        for x in range(W):
-            fill_col(img, x, H - ground[x], SIL)
+    for x in range(W):
+        fill_col(img, x, H - ground[x], SIL)
+        px(img, x, int(H - ground[x]), SIL_HI if (x // 4) % 3 else SIL)
+    lamps = []
     # Gruppen von Gebäuden mit Lücken (jede ~120 px eine kleine Siedlung)
     for gx in range(20, W, 120):
         gx += rng.randint(-10, 10)
-        n = rng.randint(3, 6)
+        n = rng.randint(4, 7)
         x = gx
+        roofs = []
         for k in range(n):
             gy = int(H - ground[x % W])
-            w = rng.randint(6, 10)
-            h = rng.randint(5, 11)
-            wins = [(rng.randint(1, w - 2), rng.randint(2, h - 1)) for _ in range(rng.randint(1, 2))]
-            off = [] if rng.random() < 0.35 else wins[:1]
+            w = rng.randint(7, 12)
+            h = rng.randint(6, 14)
             roof = "pointed"
             snow = False
             extra = None
@@ -418,51 +665,80 @@ def skyline(kind):
                     extra = "mill"
                 elif k == 3:
                     extra = "church"
-            for img, ws in ((img0, wins), (img1, [p for p in wins if p not in off])):
-                house(img, x, gy, w, h, roof if roof != "flat" else "none", ws, snow)
-                if extra == "silo":
-                    for yy in range(gy - h - 10, gy + 1):
-                        for xx in range(x + w + 1, x + w + 5):
-                            px(img, xx, yy, SIL)
+            house(img, x, gy, w, h, roof, rng, snow, kind)
+            roofs.append((x, gy - h - (0 if roof in ("flat", "none") else 2), w))
+            if extra == "silo":
+                for yy in range(gy - h - 10, gy + 1):
                     for xx in range(x + w + 1, x + w + 5):
-                        px(img, xx, gy - h - 11, SIL_HI)
-                if extra == "tower":
-                    for yy in range(gy - h - 16, gy + 1):
-                        for xx in range(x + w + 1, x + w + 4):
-                            px(img, xx, yy, SIL)
-                    px(img, x + w + 2, gy - h - 17, SIL_HI); px(img, x + w + 2, gy - h - 12, WIN[1])
-                if extra == "mill":
-                    cx, cy = x + w // 2, gy - h - 4
-                    for i in range(-6, 7):
-                        px(img, cx + i, cy + i, SIL_HI if img is img0 else SIL)
-                        px(img, cx + i, cy - i, SIL if img is img0 else SIL_HI)
-                if extra == "church":
-                    for yy in range(gy - h - 12, gy - h + 1):
-                        for xx in range(x + 1, x + 4):
-                            px(img, xx, yy, SIL)
-                    for i in range(6):
-                        px(img, x + 2, gy - h - 12 - i, SIL_HI if i == 5 else SIL)
-                    px(img, x + 2, gy - h - 8, WIN[1])
-                if extra == "lighthouse":
-                    top = gy - 34
-                    for yy in range(top, gy + 1):
-                        hw = 2 + (yy - top) // 14
-                        for xx in range(x + 4 - hw, x + 5 + hw):
-                            px(img, xx, yy, "#4a3a5e" if ((yy - top) // 5) % 2 else SIL)
-                    for xx in range(x + 2, x + 7):
-                        px(img, xx, top - 1, SIL_HI)
-                    for xx in range(x + 3, x + 6):
-                        px(img, xx, top - 3, "#fff0b0" if img is img0 else WIN[1])
-                        px(img, xx, top - 2, WIN[0])
-                    px(img, x + 4, top - 5, SIL_HI); px(img, x + 4, top - 4, SIL)
-                if extra == "mast":
-                    for yy in range(gy - 22, gy - 2):
-                        px(img, x + w + 4, yy, SIL_HI)
-                    for i in range(8):
-                        for xx in range(x + w + 5, x + w + 5 + (8 - i) // 2):
-                            px(img, xx, gy - 20 + i, "#3a3256")
-            x += w + rng.randint(1, 4)
-    return [img0, img1]
+                        px(img, xx % W, yy, SIL_HI if xx == x + w + 1 else SIL_DK if xx == x + w + 4 else SIL)
+                for xx in range(x + w + 1, x + w + 5):
+                    px(img, xx % W, gy - h - 11, SIL_HI)
+                for yy in range(gy - h - 8, gy, 4):
+                    px(img, (x + w + 2) % W, yy, SIL_DK); px(img, (x + w + 3) % W, yy, SIL_DK)
+                w += 5
+            if extra == "tower":  # Minarett mit Laterne oben
+                for yy in range(gy - h - 18, gy + 1):
+                    for xx in range(x + w + 1, x + w + 4):
+                        px(img, xx % W, yy, SIL_HI if xx == x + w + 1 else SIL_DK if xx == x + w + 3 else SIL)
+                for xx in range(x + w, x + w + 5):
+                    px(img, xx % W, gy - h - 12, SIL_HI)
+                px(img, (x + w + 2) % W, gy - h - 19, SIL_HI); px(img, (x + w + 2) % W, gy - h - 20, SIL_HI)
+                px(img, (x + w + 2) % W, gy - h - 15, WIN[1]); halo(img, x + w + 2, gy - h - 15)
+                w += 4
+            if extra == "mill":
+                cx, cy = x + w // 2, gy - h - 4
+                for i in range(-6, 7):
+                    px(img, (cx + i) % W, cy + i, SIL_HI)
+                    px(img, (cx + i) % W, cy - i, SIL)
+                px(img, cx % W, cy, WIN_OFF)
+            if extra == "church":
+                for yy in range(gy - h - 12, gy - h + 1):
+                    for xx in range(x + 1, x + 4):
+                        px(img, xx % W, yy, SIL_HI if xx == x + 1 else SIL)
+                for i in range(6):
+                    px(img, (x + 2) % W, gy - h - 12 - i, SIL_HI if i == 5 else SIL)
+                px(img, (x + 2) % W, gy - h - 8, WIN[1]); halo(img, x + 2, gy - h - 8)
+            if extra == "lighthouse":
+                top = gy - 34
+                for yy in range(top, gy + 1):
+                    hw = 2 + (yy - top) // 14
+                    for xx in range(x + 4 - hw, x + 5 + hw):
+                        px(img, xx % W, yy, SIL_HI if xx == x + 4 - hw else "#4a3a5e" if ((yy - top) // 5) % 2 else SIL)
+                for xx in range(x + 2, x + 7):
+                    px(img, xx % W, top - 1, SIL_HI)
+                for xx in range(x + 3, x + 6):
+                    px(img, xx % W, top - 3, WIN[1])
+                    px(img, xx % W, top - 2, WIN[0])
+                px(img, (x + 4) % W, top - 5, SIL_HI); px(img, (x + 4) % W, top - 4, SIL)
+                halo(img, x + 2, top - 3); halo(img, x + 6, top - 3)
+            if extra == "mast":
+                for yy in range(gy - 22, gy - 2):
+                    px(img, (x + w + 4) % W, yy, SIL_HI)
+                for i in range(8):
+                    for xx in range(x + w + 5, x + w + 5 + (8 - i) // 2):
+                        px(img, xx % W, gy - 20 + i, "#3a3256")
+                px(img, (x + w + 4) % W, gy - 23, WIN[2])
+            nx = x + w + rng.randint(1, 4)
+            # zwischen den Häusern: Baum oder Laterne
+            r = rng.random()
+            if r < 0.4 and nx - (x + w) >= 2:
+                tree(img, x + w + 1 + (nx - x - w) // 2, int(H - ground[(x + w + 2) % W]), kind, rng)
+                nx += 3
+            elif r < 0.6:
+                lamps.append(x + w + 2)
+                nx += 2
+            x = nx
+        # eine Lichterkette je Siedlung zwischen zwei Nachbardächern
+        if len(roofs) >= 3:
+            i = rng.randrange(len(roofs) - 1)
+            (ax, ay, aw), (bx, by, bw) = roofs[i], roofs[i + 1]
+            fairy(img, ax + aw // 2, bx + bw // 2, min(ay, by) + 1, 3)
+        # ein Baum am Rand der Siedlung
+        tree(img, gx - 4, int(H - ground[(gx - 4) % W]), kind, rng)
+        tree(img, x + 3, int(H - ground[(x + 3) % W]), kind, rng)
+    for lx in lamps:
+        lamp(img, lx, int(H - ground[lx % W]))
+    return [img]
 
 
 # ---------------------------------------------------------------- Bodendeko 16x16
@@ -691,7 +967,7 @@ def add_oberwelt(sheets):
     for name in ("tal", "herbst", "winter", "wueste", "kueste", "kristall"):
         a = len(frames)
         frames += skyline(name)
-        anims[f"mid_{name}"] = {"frames": [a, a, a, a + 1], "fps": 0.5}
+        anims[f"mid_{name}"] = {"frames": [a], "fps": 1}  # Runde 31: ruhige Lichter, kein Flackern
     sheets["skyline"] = (strip(frames), W, H, anims)
     frames, anims = [], {}
     for biome, imgs in deco_sprites().items():
