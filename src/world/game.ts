@@ -100,6 +100,8 @@ import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
 export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
+/** Ruhiger Anfang: so viele Spiel-Sekunden lang nur Wichtiges in der Meldungs-Spur (Runde 39). */
+export const CALM_START_SEC = 600;
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
 import { HELD_BY_ID, HELD_IDS, heldDue, chainCells, type Held } from '../data/helden';
@@ -488,6 +490,11 @@ export class Game {
     if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2 });
   }
   get banner(): { text: string; sub: string; life: number; color: string } | null { return null; }
+  /**
+   * Ruhiger Anfang (Runde 39): in den ersten Minuten eines neuen Spiels landen Stimmungs-Meldungen
+   * (neue Höhle, Seitenhöhle, Oberwelt) nur im Verlauf, damit Tipps und Ziele nicht untergehen.
+   */
+  calmStart(): boolean { return this.s.totals.playSec < CALM_START_SEC && !this.s.kern.count; }
   /** Großer Schriftzug mit kurzem Farbwechsel des ganzen Bildes: nur für den Zonen-Wechsel. */
   splash: { label: string; text: string; sub: string; color: string; life: number; max: number } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
@@ -3811,7 +3818,8 @@ export class Game {
     if (changed) this.refreshStats();
     if (this.unlockQueue.length) {
       const u = this.unlockQueue.shift()!;
-      this.banner = { text: 'Neu: ' + u.name + '!', sub: u.text, life: 3.4, color: '#8fd3ff' };
+      // Erklärt die Tipp-Blase die Freischaltung schon, keine zweite Meldung mit gleichem Text (Runde 39)
+      if (!this.tipCovers?.(u.id)) this.banner = { text: 'Neu: ' + u.name + '!', sub: u.text, life: 3.4, color: '#8fd3ff' };
       this.confetti(0, -BLOCK * 3, 60);
       sfx('relic', 1.1);
     }
@@ -3819,6 +3827,8 @@ export class Game {
   private runAutoT = 0;
   private autoT: Record<string, number> = {};
   private unlockQueue: UnlockDef[] = [];
+  /** Tutorial meldet: zu dieser Freischaltung kommt gleich eine Tipp-Blase (dann keine eigene Meldung). */
+  tipCovers?: (unlockId: string) => boolean;
 
   // ---------------- Hauptschleife ----------------
   /** Runde 19: frisch freigegrabene Erz-Formen kurz zeigen (nur Optik) */

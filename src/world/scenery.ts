@@ -387,7 +387,7 @@ export class Scenery {
     const cave = caveIndex(Math.max(0, (g.s.run?.maxDepth ?? g.s.totals.maxDepth) - 1));
     if (g.s.village.cave === undefined) g.s.village.cave = cave;
     if (cave !== g.s.village.cave) {
-      if (cave > g.s.village.cave || cave >= LATE_CAVE) g.banner = { text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 3, color: `rgb(${CAVES[cave].pColor})` };
+      if (cave > g.s.village.cave || cave >= LATE_CAVE) g.rewards?.toast({ text: `Neue Höhle: ${CAVES[cave].name}`, sub: `Zone ${BIOMES[zone].name}`, life: 4.2, color: `rgb(${CAVES[cave].pColor})`, quiet: g.calmStart() });
       g.s.village.cave = cave;
     }
     this.wonders.update(dt);
@@ -463,7 +463,7 @@ export class Scenery {
       const c = this.caveCell(x, y);
       if (!SIDE_CAVES.includes(c) || seen[`cave:${c.id}`]) continue;
       seen[`cave:${c.id}`] = Date.now();
-      g.rewards.toast({ text: `Seitenhöhle entdeckt: ${c.name}`, sub: 'eine eigene kleine Welt neben dem Hauptstollen', color: `rgb(${c.pColor})` });
+      g.rewards.toast({ text: `Seitenhöhle entdeckt: ${c.name}`, sub: 'eine eigene kleine Welt neben dem Hauptstollen', color: `rgb(${c.pColor})`, quiet: g.calmStart() });
       break;
     }
   }
