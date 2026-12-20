@@ -16,6 +16,9 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
     o.classList.remove('fadein'); void o.offsetWidth; o.classList.add('fadein');
     sfx('open');
   }
+  // Runde 33 (Fehler der Person „Wundergalerie lässt sich nicht scrollen“): Sonder-Klassen eines vorigen Fensters
+  // (z. B. Verlauf `logpanel` mit overflow: hidden) blieben am Fenster hängen, danach scrollte kein Fenster mehr.
+  p.className = '';
   p.innerHTML = (closable ? '<button class="close" aria-label="Schließen">✕</button>' : '') + html;
   overlay().hidden = false;
   // Neues Fenster immer oben anfangen: sonst behält das Fenster die Scroll-Stelle des vorigen (z. B. Packs öffnete unten im Album)
@@ -29,6 +32,7 @@ export function closeModal() {
   if (!overlay().hidden) fadeOut();
   overlay().hidden = true;
   panel().innerHTML = '';
+  panel().className = '';
   panel().scrollTop = 0;
   const cb = onClose;
   onClose = null;

@@ -109,8 +109,41 @@ function iconCanvas(icon: CardIcon, scale: number): HTMLCanvasElement {
   return spriteCanvas(icon.sheet, icon.anim, scale, icon.tint);
 }
 
+/**
+ * Runde 33 (Wunsch der Person): neue Karten tragen im Album ein „NEU“, bis man das Album einmal mit ihnen gesehen hat.
+ * Gesehene Karten nur im Browser (`kb-cards-seen`), nicht im Spielstand. Erster Aufruf: alles Vorhandene gilt als gesehen.
+ */
+const SEEN_KEY = 'kb-cards-seen';
+let seenCache: Set<string> | null | undefined;
+function readSeen(): Set<string> | null {
+  if (seenCache !== undefined) return seenCache;
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    seenCache = raw ? new Set(JSON.parse(raw) as string[]) : null;
+  } catch { seenCache = null; }
+  return seenCache;
+}
+function loadSeen(owned: string[]): Set<string> {
+  const seen = readSeen();
+  if (seen) return new Set(seen);
+  saveSeen(owned);
+  return new Set(owned);
+}
+function saveSeen(ids: Iterable<string>) {
+  seenCache = new Set(ids);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seenCache])); } catch { /* egal */ }
+}
+/** Wie viele gefundene Karten noch ein „NEU“ tragen (für den Packs-Knopf). Ohne Merkliste (erster Start): keine. */
+export function unseenCards(owned: Record<string, number>): number {
+  const seen = readSeen();
+  if (!seen) return 0;
+  let n = 0;
+  for (const id in owned) if (owned[id] > 0 && !seen.has(id)) n++;
+  return n;
+}
+
 /** Karte fürs Album im großen Karten-Look (wie auf der Pack-Bühne), nur kleiner. Unbekannte Karten: dunkel, Schattenriss, „???“. */
-function albumCard(def: CardDef, copies: number, level: number, game?: Game): HTMLElement {
+function albumCard(def: CardDef, copies: number, level: number, game?: Game, fresh = false): HTMLElement {
   const known = level > 0;
   const fz = game ? fusedOf(game.s, def.id) : 0;
   const el = bigCard(def, copies, level, ALBUM_U, false, shinyStars(fz));
@@ -120,11 +153,14 @@ function albumCard(def: CardDef, copies: number, level: number, game?: Game): HT
     el.querySelector('.pn')!.textContent = '???';
     el.querySelector('.pl')!.textContent = '';
     el.querySelector('.pc')!.textContent = '';
+    // Runde 33 (Wunsch der Person): fehlende Karte = schwarzer Schattenriss mit „?“ in der Mitte
+    el.querySelector('.pi')!.insertAdjacentHTML('beforeend', '<i class="qmark">?</i>');
     el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(def.kind)}</b>${def.minDepth && game && Math.max(game.s.totals.maxDepth || 0, game.s.run?.maxDepth || 0) < def.minDepth ? `Tiefen-Karte: erst ab ${def.minDepth} m in Packs` : 'Noch nicht gefunden'}`;
   } else {
     const pr = levelProgress(copies);
     el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';
     if (game && isUnlocked(game.s, 'fusion')) addFuseButton(el, game, def);
+    if (fresh) { el.classList.add('fresh'); el.insertAdjacentHTML('beforeend', '<span class="newtag">NEU</span>'); }
   }
   requestAnimationFrame(() => fitCard(el));
   return el;
@@ -362,7 +398,12 @@ let albumFilter: 'all' | 'have' | 'miss' = 'all';
 export function openPackMenu(game: Game) {
   const s = game.s;
   const { have, cost } = game.packProgress();
-  const owned = CARDS.filter(c => s.cards[c.id]).length;
+  const ownedIds = CARDS.filter(c => s.cards[c.id]).map(c => c.id);
+  const owned = ownedIds.length;
+  const seen = loadSeen(ownedIds);
+  const fresh = (id: string) => !!s.cards[id] && !seen.has(id);
+  const freshN = ownedIds.filter(fresh).length;
+  saveSeen([...seen, ...ownedIds]);
   const maxed = CARDS.filter(c => (s.cards[c.id] || 0) >= MAX_LEVEL).length;
   const inSet = new Set(SETS.flatMap(st => st.cards));
   const groups = SETS.map(st => ({ st, cards: st.cards.map(id => CARD_BY_ID[id]).filter(Boolean) }));
@@ -402,6 +443,7 @@ export function openPackMenu(game: Game) {
       <div class="albumtop">
         <h3>Kartenalbum</h3>
         <span class="colbar" title="${owned} von ${CARDS.length} Karten gefunden"><i style="width:${Math.round((owned / CARDS.length) * 100)}%"></i><b>${owned} / ${CARDS.length}</b></span>
+        ${freshN ? `<span class="newtag inline">${freshN} NEU</span>` : ''}
         ${rar}
         <span class="colstat">Sets ${setsDone}/${SETS.length}${maxed ? ` · MAX ${maxed}` : ''}</span>
       </div>
@@ -425,7 +467,7 @@ export function openPackMenu(game: Game) {
       <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}</span></header>
       <div class="cards"></div>`;
     const box = row.querySelector('.cards')!;
-    for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game));
+    for (const c of cards) box.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game, fresh(c.id)));
     album.appendChild(row);
   }
   if (loose.length) {
@@ -433,7 +475,7 @@ export function openPackMenu(game: Game) {
     row.className = 'setrow';
     row.dataset.set = '_loose';
     row.innerHTML = '<header><b>Weitere Karten</b></header><div class="cards"></div>';
-    for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game));
+    for (const c of loose) row.querySelector('.cards')!.appendChild(albumCard(c, s.cardCopies[c.id] || 0, s.cards[c.id] || 0, game, fresh(c.id)));
     album.appendChild(row);
   }
   // Filter: Alle / Gefunden / Fehlt noch (Reihen ohne passende Karte klappen weg)
