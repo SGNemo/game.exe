@@ -55,6 +55,67 @@ function wallRock(depth: number): string {
   return r;
 }
 
+/** Saum Feld → Halle (Runde 30): so weit über/unter der Feld-Unterkante und seitlich über Feld/Halle hinaus. */
+export const SEAM_UP = 44, SEAM_DOWN = 40, SEAM_SIDE = 760, SEAM_GAP = 44;
+
+/** Saum-Profil (rein, getestet): Oberkante `top` (px über der Kante, 0…14) und Unterkante `bot` (px darunter) je 2-px-Spalte. */
+export function seamProfile(wx: number, gapDist: number): { top: number; bot: number } {
+  const k = Math.floor(wx / 2), h = hallHash(k >> 1, 41);
+  let top = Math.round(6 + Math.sin(wx * 0.037) * 4 + Math.sin(wx * 0.11 + 2) * 2 + h * 2);
+  let bot = Math.round(12 + Math.sin(wx * 0.029 + 1) * 5 + Math.sin(wx * 0.09) * 3 + hallHash(k >> 2, 43) * 3);
+  const tip = hallHash(k >> 1, 47);
+  if (tip > 0.93) bot += 6 + Math.round(hallHash(k >> 1, 49) * 8); // Tropfstein
+  // zur freien Mitte hin rund auslaufen
+  if (gapDist < SEAM_GAP + 16) {
+    const q = Math.max(0, (gapDist - SEAM_GAP) / 16);
+    top = Math.round(top * q); bot = Math.round(bot * q);
+  }
+  return { top: Math.max(0, Math.min(14, top)), bot: Math.max(0, bot) };
+}
+
+function paintSeam(W: number, H: number, ox: number, oy: number, edge: number, cx: number, pat: CanvasPattern, patTop: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  const ey = edge - oy; // Kante im Bild
+  // Schatten nach oben ins Feld (weich, dunkel)
+  const sh = x.createLinearGradient(0, 0, 0, ey);
+  sh.addColorStop(0, 'rgba(34,24,40,0)'); sh.addColorStop(0.55, 'rgba(34,24,40,0.3)'); sh.addColorStop(1, 'rgba(34,24,40,0.7)');
+  for (let px = 0; px < W; px += 2) {
+    const gd = Math.abs(px + ox - cx);
+    if (gd < SEAM_GAP) continue;
+    const q = Math.min(1, (gd - SEAM_GAP) / 24);
+    x.globalAlpha = q; x.fillStyle = sh; x.fillRect(px, 0, 2, ey);
+  }
+  x.globalAlpha = 1;
+  // Fels-Körper mit dem Muster der Halle (gleiche Lage wie in der Welt)
+  pat.setTransform(new DOMMatrix().translate(-ox, patTop - oy));
+  for (let px = 0; px < W; px += 2) {
+    const wx = px + ox, gd = Math.abs(wx - cx);
+    if (gd < SEAM_GAP) continue;
+    const { top, bot } = seamProfile(wx, gd);
+    if (top + bot <= 0) continue;
+    x.fillStyle = pat; x.fillRect(px, ey - top, 2, top + bot);
+    // Kante oben: dunkle Fuge, darauf zarter Kiesel-Schimmer
+    x.fillStyle = 'rgba(4,2,10,0.55)'; x.fillRect(px, ey - top - 1, 2, 1);
+    if (hallHash(Math.floor(wx / 2), 53) > 0.82) { x.fillStyle = 'rgba(170,140,190,0.22)'; x.fillRect(px, ey - top, 1, 1); }
+    // unten: warmer Licht-Saum der Halle + kleine Spitze
+    x.fillStyle = 'rgba(255,200,150,0.13)'; x.fillRect(px, ey + bot - 1, 2, 1);
+    if (bot > 10) { x.fillStyle = pat; x.fillRect(px + (wx & 2 ? 0 : 1), ey + bot, 1, 2); }
+  }
+  // Moos-Polster und Wurzel-Fäden hier und da (gemütlich, dunkel)
+  for (let wx = Math.ceil(ox / 6) * 6; wx < ox + W; wx += 6) {
+    const gd = Math.abs(wx - cx);
+    if (gd < SEAM_GAP + 16) continue;
+    const h = hallHash(Math.floor(wx / 6), 59), px = wx - ox;
+    const { top, bot } = seamProfile(wx, gd);
+    if (h > 0.86) { x.fillStyle = 'rgba(70,96,64,0.55)'; x.fillRect(px, ey - top - 1, 4, 1); x.fillStyle = 'rgba(110,140,90,0.35)'; x.fillRect(px + 1, ey - top - 2, 2, 1); }
+    else if (h < 0.06) { x.fillStyle = 'rgba(60,44,40,0.7)'; const len = 3 + Math.floor(hallHash(Math.floor(wx / 6), 61) * 6); x.fillRect(px + 1, ey + bot, 1, len); x.fillRect(px + 2, ey + bot + len, 1, 2); }
+  }
+  return c;
+}
+
 export class BoardHall {
   on = true;
   private cache: HTMLCanvasElement | null = null;
@@ -65,11 +126,16 @@ export class BoardHall {
   under = true;
   private underImg: HTMLCanvasElement | null = null;
   private underKey = '';
+  /** Runde 30: weicher Fels-Saum zwischen Feld und Halle (statt gerader Schnittkante). */
+  seam = true;
+  private seamImg: HTMLCanvasElement | null = null;
+  private seamKey = '';
   /** Runde 25: die Halle als gemütliche Spielstube (Möbel, Los-Bude, Klavier, Lichterketten). */
   stube: Spielstube;
   constructor(private g: Game) {
     if (typeof location !== 'undefined' && /[?&]halle=0/.test(location.search)) this.on = false;
     if (typeof location !== 'undefined' && /[?&]unterfels=0/.test(location.search)) this.under = false;
+    if (typeof location !== 'undefined' && /[?&]saum=0/.test(location.search)) this.seam = false;
     this.stube = new Spielstube(g);
   }
   /** Zwischenspeicher verwerfen (nach Umschalten der Stube). */
@@ -308,6 +374,30 @@ export class BoardHall {
   }
 
   /** Laternen an Ketten (sanft, kein Blinken), Licht in der Dunkelheit, Staub im Licht. */
+  /**
+   * Runde 30 (Wunsch der Person: Übergang Feld → Brett-Halle zu hart): Saum aus Fels an der Feld-Unterkante.
+   * Unregelmäßige Oberkante (Krümel werden danach gezeichnet und bleiben sichtbar), herabhängende Felsnasen und
+   * Tropfsteine nach unten, Schatten nach oben ins Feld, warmer Licht-Saum von der Halle. In der Mitte frei
+   * (dort fallen Erz und Kugeln in den Trichter). Einmal je Halle gemalt, aufgerufen vor dem Nebel.
+   */
+  renderSeam(ctx: CanvasRenderingContext2D) {
+    if (!this.on || !this.seam || !this.solidPat) return;
+    const g = this.g, v = g.view, f = g.field, b = this.box();
+    const y0 = f.height - SEAM_UP, y1 = f.height + SEAM_DOWN;
+    if (v.y1 < y0 || v.y0 > y1) return;
+    const x0 = Math.floor((Math.min(f.left, b.L) - SEAM_SIDE) / 4) * 4, x1 = Math.max(f.left + f.width, b.R) + SEAM_SIDE;
+    const W = x1 - x0, H = y1 - y0, cx = (b.L + b.R) / 2;
+    const key = `${x0}|${W}|${y0}|${cx}|${this.solidKey}`;
+    if (key !== this.seamKey || !this.seamImg) {
+      this.seamImg = paintSeam(W, H, x0, y0, f.height, cx, this.solidPat, b.top);
+      this.seamKey = key;
+    }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.seamImg, x0, y0);
+    ctx.imageSmoothingEnabled = sm;
+  }
+
   private renderLive(ctx: CanvasRenderingContext2D, b: HallBox) {
     const g = this.g, t = g.time;
     const spots = this.lanterns(b);
