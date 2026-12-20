@@ -383,6 +383,14 @@ export function zooBonusText(z: ZooState | undefined): string {
   return (Object.keys(BONUS_NAME) as ZooBonus[]).filter(k => b[k] > 0).map(k => `${BONUS_NAME[k]} +${pct(b[k])}`).join(' · ');
 }
 
+/** Runde 38: kurz fürs Schild im Dorf: größter Tier-Bonus und wie viele es noch gibt („Erz +6 % (+2)“). */
+export function zooBonusShort(z: ZooState | undefined): string {
+  const b = zooBonus(z);
+  const ks = (Object.keys(BONUS_NAME) as ZooBonus[]).filter(k => b[k] > 0).sort((x, y) => b[y] - b[x]);
+  if (!ks.length) return '';
+  return `${BONUS_NAME[ks[0]]} +${pct(b[ks[0]])}${ks.length > 1 ? ` (+${ks.length - 1})` : ''}`;
+}
+
 export function zooStats(s: GameState, L: (id: string) => number): ZooStats {
   const b = zooBonus(s.zoo);
   return {
