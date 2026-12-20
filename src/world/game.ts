@@ -4372,12 +4372,13 @@ export class Game {
     const fogged = (i: number) => this.fog.hidden(i);
     const calm = this.calm = this.calmOn && f.depth0 >= CALM_DEPTH;
     /** Zonen-Erz leuchtet in der Tiefe nur an offenen Kanten. */
-    const zoneGlow = (i: number) => (calm && !f.exposed[i] ? undefined : ZONE_GLOW[f.vein[f.anchor(i)]]);
+    const zoneGlow = (i: number) => (calm && !f.exposed[i]) || !this.oreBodies.glows(f, i, ((i + f.depth0 * 977) * 2654435761) >>> 0) ? undefined : ZONE_GLOW[f.vein[f.anchor(i)]];
     /** Erz, Magma und Sonderblöcke leuchten selbst: farbiger Schein (additiv) plus ein Loch in der Dunkelheit. */
     const selfGlow = (i: number, x: number, y: number, key: string, hh: number, dens: number, size: number) => {
       const og = ORE_GLOW[key];
       if (fogged(i)) return;
       if (!og || !glowsAt(calm, f.exposed[i], dens === 2, hh, og[2]) || (thin > 1 && (hh >>> 3) % thin !== 0)) return;
+      if (!this.oreBodies.glows(f, i, hh)) return; // Runde 35: bei viel Erz leuchtet nur das Leit-Erz, und nur jeder n-te Block
       const rich = dens === 2 ? 1 : dens === 1 ? 0.7 : 0.45;
       const ex = f.exposed[i] ? 1 : 0.6;
       // Runde 11 (Wunsch Person: weniger Blinken): langsames, sanftes Atmen statt Aufblitzen
@@ -4511,7 +4512,11 @@ export class Game {
         const host = () => this.paintHost(ctx, i, bx, by, hh, seams, seamB);
         if (!this.oreBodies.draw(ctx, f, i, bx, by, hh, host) && !this.oreBodies.drawSingle(ctx, f, i, bx, by, hh, host)) {
           const ra = sheets.ore_rock!.animations[oreA];
+          // Runde 35: bei viel Erz verschwimmen Nicht-Leit-Erze leise im Gestein (kein Erz-Konfetti)
+          const qa = this.oreBodies.quietAlpha(f, i);
+          if (qa < 1) { host(); ctx.globalAlpha = qa; }
           drawSprite(ctx, seamO, oreA, t, bx, by, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+          ctx.globalAlpha = 1;
           if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
           this.paintRockVariety(ctx, i, bx, by, 'ore', hh);
         }
@@ -4523,9 +4528,12 @@ export class Game {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
         const za = sheets.zone_ore?.animations[anim];
         const zfr = za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined;
-        if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); drawSprite(ctx, itemSheet('zone_ore', true), anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr }); }
+        const qz = this.oreBodies.quietAlpha(f, i);
+        if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); ctx.globalAlpha = qz; drawSprite(ctx, itemSheet('zone_ore', true), anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr }); ctx.globalAlpha = 1; }
         else {
+          if (qz < 1) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); ctx.globalAlpha = qz; }
           drawSprite(ctx, seamZ, anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr });
+          ctx.globalAlpha = 1;
           if (seamZ !== 'zone_ore') seams.note(i, anim);
         }
         const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
@@ -4539,7 +4547,9 @@ export class Game {
         if (this.blend && sp && !hidden && isItemAnim(anim) && seamB !== 'block') {
           // Runde 22: Ding im Gestein der Umgebung statt auf eigener Fliese
           this.paintHost(ctx, i, bx, by, hh, seams, seamB);
+          ctx.globalAlpha = this.oreBodies.specialAlpha(f, i); // Runde 35: viele gleiche Dinge verschwimmen etwas im Gestein
           drawSprite(ctx, itemSheet('block'), anim, t, bx, by, { frame: vfr });
+          ctx.globalAlpha = 1;
         } else drawSprite(ctx, smooth ? seamB : 'block', anim, t, bx, by, { frame: vfr, flip: !f.special[i] && (hh & 64) > 0 });
         if (smooth) {
           seams.note(i, anim);
@@ -4816,7 +4826,9 @@ export class Game {
       // Runde 22: Ding sitzt im Gestein der Umgebung statt auf eigener Stein-Fliese
       if (this.blend && isItemAnim(anim) && seamB !== 'block' && (sp === 'treasure' || sp === 'ultra' ? f.exposed[i] : true)) {
         this.paintHost(ctx, i, x, y, hh, seams, seamB);
+        ctx.globalAlpha = this.oreBodies.specialAlpha(f, i);
         drawSprite(ctx, itemSheet('block'), anim, t, x, y, { frame: fr, flip: false });
+        ctx.globalAlpha = 1;
       } else if (this.blend && seamB !== 'block' && !isItemAnim(anim) && !anim.startsWith('grass')) {
         // Sonderblock, der wie Gestein/Erz aussieht (Käfig, Bernstein …): randlos wie ein gewöhnlicher Block
         drawSprite(ctx, seamB, anim, t, x, y, { frame: fr, flip: (hh & 64) > 0 });
@@ -4829,7 +4841,10 @@ export class Game {
       const host = () => this.paintHost(ctx, i, x, y, hh, seams, seamB);
       if (!this.oreBodies.draw(ctx, f, i, x, y, hh, host) && !this.oreBodies.drawSingle(ctx, f, i, x, y, hh, host)) {
         const ra = sheets.ore_rock!.animations[oreA];
+        const qa = this.oreBodies.quietAlpha(f, i);
+        if (qa < 1) { host(); ctx.globalAlpha = qa; }
         drawSprite(ctx, seamO, oreA, t, x, y, { flip: (hh & 64) > 0, frame: hh % ra.frames.length });
+        ctx.globalAlpha = 1;
         if (seamO !== 'ore_rock') seams.note(i, oreA.slice(oreA.indexOf('@') + 1));
         this.paintRockVariety(ctx, i, x, y, 'ore', hh);
       }
@@ -4840,9 +4855,12 @@ export class Game {
       const za = sheets.zone_ore?.animations[anim];
       const zfr = za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined;
       // Runde 30: Zonen-Erz sitzt im Gestein der Nachbarn statt auf eigener Fliese (sonst harte Kachel-Kante)
-      if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, x, y, hh, seams, seamB); drawSprite(ctx, itemSheet('zone_ore', true), anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr }); }
+      const qz = this.oreBodies.quietAlpha(f, i);
+      if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, x, y, hh, seams, seamB); ctx.globalAlpha = qz; drawSprite(ctx, itemSheet('zone_ore', true), anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr }); ctx.globalAlpha = 1; }
       else {
+        if (qz < 1) { this.paintHost(ctx, i, x, y, hh, seams, seamB); ctx.globalAlpha = qz; }
         drawSprite(ctx, seamZ, anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr });
+        ctx.globalAlpha = 1;
         if (seamZ !== 'zone_ore') seams.note(i, anim);
       }
       const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
