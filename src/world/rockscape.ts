@@ -21,6 +21,7 @@ import { decoAt } from './scenery';
 import { campAt } from './cavelife';
 import { restAt } from './ambience';
 import { planTops, topLight, topSprite, TOP_H, type Top } from './rocktops';
+import { MOTIF_ART, MOTIF_ART_LIGHT, MOTIF_ART_OFF } from './motifart';
 
 // ---------------------------------------------------------------- rein: Zufall, Paletten, Motiv-Plan
 
@@ -288,8 +289,51 @@ function prism(b: Brush, bx: number, base: number, h: number, lean: number, acc:
   b.set(bx + Math.round(lean * h / 4), base - h, out);
 }
 
+/** Runde 30: gemalte Motive an (`?motive=0` zeigt die alten Strich-Zeichnungen zum Vergleich). */
+export const motifArt = { on: typeof location === 'undefined' || new URLSearchParams(location.search).get('motive') !== '0' };
+/** Feste Farben der Motiv-Bilder (Zeichen → Farbe), siehe `motifart.ts`. */
+const ART_FIX: Record<string, number> = Object.fromEntries(Object.entries({
+  B: '#efe4c8', b: '#cbbb96', c: '#8f8066', W: '#a06a44', w: '#74482f', v: '#4a2c1e', Y: '#fff0b8', y: '#ffcf7a',
+  G: '#86b452', g: '#507c36', m: '#b4b8c4', M: '#5c6070', P: '#c87a48', p: '#a0563a', n: '#c89a4a', N: '#8a6430', u: '#ecc878', s: '#9a8a74',
+}).map(([k, c]) => [k, hex(c)]));
+/** Motive, die nie gespiegelt werden (Schrift, Licht von links oben). */
+const NO_FLIP = new Set(['runenband', 'schild', 'gesicht', 'saeule', 'statue', 'nische', 'fenster', 'geode', 'runen', 'fossil', 'kiesel', 'zahnrad']);
+
+/** Ein gemaltes Motiv-Bild (Runde 30) in den Bereich setzen: mittig, leicht versetzt, Variante und Spiegelung aus `v`. */
+function paintArt(b: Brush, m: Motif, lights: Light[]): boolean {
+  const vs = MOTIF_ART[m.id];
+  if (!vs || !motifArt.on) return false;
+  const P = b.pal, W = m.w * BLOCK, H = m.h * BLOCK, v = m.v;
+  const n = (v >> 1) % vs.length, art = vs[n], aw = art[0].length, ah = art.length;
+  const flip = !NO_FLIP.has(m.id) && v % 2 === 1;
+  const jx = ((v >> 3) % 3) - 1, jy = ((v >> 5) % 3) - 1;
+  const ox = Math.max(0, Math.min(W - aw, ((W - aw) >> 1) + jx)), oy = m.id === 'wurzel' ? 0 : Math.max(0, Math.min(H - ah, ((H - ah) >> 1) + jy));
+  const col: Record<string, number> = {
+    ...ART_FIX, O: P[0], 1: P[1], 2: P[2], 3: P[3], 4: P[4], a: P[5],
+    A: mixAbgr(P[5], 0xffffffff, 0.45), q: mixAbgr(P[5], P[1], 0.5),
+  };
+  for (let y = 0; y < ah; y++) {
+    const row = art[y];
+    for (let x = 0; x < aw; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      const c = col[ch];
+      if (c !== undefined) b.set(ox + (flip ? aw - 1 - x : x), oy + y, c);
+    }
+  }
+  const ls = MOTIF_ART_LIGHT[m.id], off = MOTIF_ART_OFF[m.id]?.[n] ?? [0, 0];
+  const l = ls?.[Math.min(n, ls.length - 1)];
+  if (l) {
+    const lx = l[0] - off[0], ly = l[1] - off[1], warm = !!l[4];
+    const rgb = warm ? '255,200,120' : m.stil === 'magma' || m.stil === 'asche' || m.stil === 'kern' ? '255,140,70' : '200,160,255';
+    lights.push({ x: b.ox + ox + (flip ? aw - 1 - lx : lx), y: b.oy + oy + ly, rgb, r: l[2], a: l[3], warm, ph: (v % 628) / 100 });
+  }
+  return true;
+}
+
 /** Ein Motiv malen. Gibt Lichtpunkte (lokal in Pixeln des Motivs) zurück. */
 function paintMotif(b: Brush, m: Motif, lights: Light[]) {
+  if (paintArt(b, m, lights)) return;
   const P = b.pal, W = m.w * BLOCK, H = m.h * BLOCK, v = m.v;
   const acc = P[5];
   const L = (x: number, y: number, rgb: string, r: number, a: number, warm = false) => lights.push({ x: b.ox + x, y: b.oy + y, rgb, r, a, warm, ph: (v % 628) / 100 });
@@ -728,7 +772,7 @@ export class Rockscape {
   private key(f: Field): string {
     let h = 0, n = 0;
     for (let i = 0; i < f.solid.length; i++) if (this.isRock(f, i)) { h = (Math.imul(h, 31) + i) | 0; n++; }
-    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}`;
+    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}|${motifArt.on}`;
   }
 
   /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). */
@@ -1122,6 +1166,9 @@ export class Rockscape {
     }
     return false;
   }
+
+  /** Vergleich: gemalte Motive (Runde 30) an/aus, malt den Fels neu. */
+  setArt(on: boolean) { motifArt.on = on; }
 
   /** Für Tests/Bilder: Motive im aktuellen Feld. */
   motifs(): Motif[] { return this.sync().motifs; }
