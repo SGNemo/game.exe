@@ -1,6 +1,7 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
 import { THEMES_ON } from './scenery';
+import { PLATZ_OUTLINE, PLATZ_W, platzArt, platzColor, platzFor, type PlatzId } from './dorfplatz';
 import { StripCache } from './stripcache';
 import { RectBatch } from './batch';
 /** Runde 14: weicher Schein eines Birnchens (Radius 4 um die Mitte 1 unter der Birne), einmal je Farbe gemalt */
@@ -66,6 +67,8 @@ export interface EnvProp {
   floors?: number; n?: number;
   /** Runde 32: echte Stockwerke (floors = sichtbare, höchstens `showCap`). */
   realFloors?: number;
+  /** Runde 36: Szene eines Dorf-Platzes (dorfplatz.ts). */
+  scene?: string;
   /** Gesperrter Bauplatz: Name und Bedingung */
   lockName?: string; lockText?: string;
 }
@@ -168,6 +171,7 @@ export class Village {
     const tier = L('houselvl');
     const floors = houseFloors(L('house'), floorsBuilt(L));
     let locked: string | null = null;
+    let lastPlatz = -99, nPlatz = 0;
     const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
       const si = side < 0 ? 0 : 1, w = kind === 'ruhmeshalle' ? hallParts(s).w : grand(kind) ? GRAND_W : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
       const x = cur[si] + side * w / 2;
@@ -192,7 +196,11 @@ export class Village {
       const side = n++ % 2 ? 1 : -1;
       // Runde 20: vor manchen Häusern ein kleiner Hausgarten statt Deko (gleiche Breite, nichts verschiebt sich)
       const deco = DECOR[d++ % DECOR.length];
-      place(side, b === 'house' && houseN >= 2 && WIDTH[deco] === 26 && hashN(houseN * 11 + 1) % 3 === 0 ? 'hausgarten' : deco);
+      const garden = b === 'house' && houseN >= 2 && WIDTH[deco] === 26 && hashN(houseN * 11 + 1) % 3 === 0;
+      // Runde 36: selten ein kleiner Szenen-Platz je Biom (Brunnen, Marktstand, Holzstapel …), gleiche Breite wie die Deko
+      const platz = !garden && b === 'house' && WIDTH[deco] === PLATZ_W && THEMES_ON.on ? platzFor(houseN, this.g.surface?.biome?.id, hashN, lastPlatz, nPlatz) : null;
+      if (platz) { place(side, 'dorfplatz', { scene: platz }); lastPlatz = houseN; nPlatz++; }
+      else place(side, garden ? 'hausgarten' : deco);
       if (b === 'house') {
         const kind = 'house_' + HOUSE_STYLES[this.styleOf(houseN)];
         const fl = floors[houseN] ?? 0;
@@ -761,6 +769,7 @@ export class Village {
     if (p.kind === 'denkmal') { this.drawDenkmal(ctx, p, dark); return true; }
     if (SPOT_KINDS.has(p.kind)) { this.drawSpot(ctx, p); return true; }
     if (p.kind === 'hausgarten') { this.drawHomeGarden(ctx, p); return true; }
+    if (p.kind === 'dorfplatz') { this.drawPlatz(ctx, p); return true; }
     // Runde 11 (Polish): detailreiche Fassungen der Gebäude, 48x40, Boden unten
     if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) {
       const ring = p.kind === 'belltower' && this.bellRing > 0 && hasAnim('env_detail', 'belltower_ring');
@@ -1923,6 +1932,21 @@ export class Village {
         for (let k = 0; k < 7; k += 2) ctx.fillRect(bx + k, by - 3, 1, 3);
       }
     }
+  }
+
+  /** Runde 36: Szenen-Platz zwischen zwei Häusern (von Hand gesetztes Pixel-Bild je Biom, einmal gemalt, dann gestempelt). */
+  private drawPlatz(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const id = p.scene as PlatzId | undefined;
+    if (!id) return;
+    const biome = this.g.surface?.biome?.id ?? 'tal';
+    const art = platzArt(id, biome), h = art.length, w = art[0].length;
+    stamp(ctx, `platz|${id}|${biome}`, Math.round(p.x) - Math.floor(w / 2), -h, w, h, c => {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const ch = art[y][x];
+        const col = ch === 'O' ? PLATZ_OUTLINE : platzColor(ch, x, biome);
+        if (col) { c.fillStyle = col; c.fillRect(x, y, 1, 1); }
+      }
+    });
   }
 
   /** Runde 20: kleiner Hausgarten in der Lücke zwischen zwei Häusern (Zaun, Beet, Busch, mal Vogelbad oder Apfelbaum). */
