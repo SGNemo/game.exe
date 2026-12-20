@@ -5,13 +5,13 @@ import { drawSprite, hasAnim } from '../assets';
 import { completedCount } from '../data/cosmos';
 import {
   AMBIENT_EVERY, AMBIENT_STAY, CAMP_STAY, COSMOS_STAY, CURIO_BY_ID, CURIO_GAP_MILESTONE, CURIOS, curioCount, curioReady, dueMilestone,
-  EVENT_EVERY, JUKEBOX_CHANCE, pickDigCurio, PLINKO_EVERY, PLINKO_STAY, SKY_EVERY, SKY_STAY, type CurioDef, type CurioWhere,
+  EVENT_EVERY, JUKEBOX_CHANCE, pickDigCurio, CAL_SEEN, dateCurios, POKE_GAP, POKE_NEED, PLINKO_EVERY, PLINKO_STAY, SKY_EVERY, SKY_STAY, type CurioDef, type CurioWhere,
 } from '../data/curios';
 import { wonderKinds } from '../data/wonders';
 import { SPACE_Y } from './cosmos';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
-import { BLOCK, type Field } from './field';
+import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
 import { PEG_DY } from './layout';
 import type { Game } from './game';
@@ -50,6 +50,13 @@ export class Curios {
   private cos: Flyer | null = null;
   /** Fund im Basislager (steht am Feuer) */
   private camp: Ambient | null = null;
+  /** Runde 38: Kalender-Fund neben der Statue (t = Zeit im Bild) */
+  private cal: Ambient | null = null;
+  private calChk = 0;
+  /** Runde 38: Klick-Reaktionen – wer zuletzt angestupst wurde, wie oft, Zeit seit dem letzten Stupser */
+  private pokeKey: unknown = null;
+  private pokeN = 0;
+  private pokeT = 0;
 
   constructor(private g: Game) {}
 
@@ -79,6 +86,8 @@ export class Curios {
     this.updatePlinko(dt);
     this.updateCosmos(dt);
     this.updateCamp(dt);
+    this.updateCal(dt);
+    this.pokeT += dt;
     for (const p of this.pops) p.t += dt;
     if (this.pops.length) this.pops = this.pops.filter(p => p.t < 3);
   }
@@ -157,7 +166,11 @@ export class Curios {
       this.amb.t += dt;
       if (this.amb.t >= AMBIENT_STAY) {
         // verpasst: verschwindet mit einem Wwwrrr, kommt irgendwann wieder
-        if (!g.headless && g.onScreen(this.amb.x, this.amb.y)) { g.float(this.amb.x, this.amb.y - 18, 'Wwwrrr…', '#5aa2ff', 7); sfx('portal'); }
+        if (!g.headless && g.onScreen(this.amb.x, this.amb.y)) {
+          const hase = this.amb.id === 'eilhase';
+          g.float(this.amb.x, this.amb.y - 18, hase ? 'Zu spät!' : 'Wwwrrr…', hase ? '#f2e6d0' : '#5aa2ff', 7);
+          sfx(hase ? 'pop' : 'portal');
+        }
         this.amb = null;
       }
       return;
@@ -193,6 +206,13 @@ export class Curios {
 
   /** Klick auf die Zeitkabine. */
   click(x: number, y: number): boolean {
+    const cl = this.cal;
+    if (cl && Math.abs(x - cl.x) < 12 && Math.abs(y - cl.y) < 12) {
+      this.cal = null;
+      const k = this.nearest(x, y);
+      this.find(cl.id, cl.x, cl.y, k ? this.g.nameOf(k) : undefined);
+      return true;
+    }
     if (this.clickFlyer(this.sky, x, y, 18)) { this.sky = null; return true; }
     if (this.clickFlyer(this.cos, x, y, 28)) { this.cos = null; return true; }
     const cp = this.camp;
@@ -206,6 +226,74 @@ export class Curios {
     this.find(a.id, a.x, a.y, k ? g.nameOf(k) : undefined);
     sfx('portal');
     return true;
+  }
+
+  // ---------------- Runde 38: Klick-Reaktionen ----------------
+  /**
+   * Jeder Klick in die Welt (aus game.click, vor allem anderen; nimmt den Klick nie weg).
+   * Oft hintereinander auf denselben Krümel bzw. auf den Mond = kleine Reaktion, am Ende eine Kuriosität.
+   */
+  poke(x: number, y: number) {
+    const g = this.g;
+    if (g.headless) return;
+    const depth = g.s.totals.maxDepth || 0;
+    const open = CURIOS.filter(d => d.where === 'click' && curioReady(this.c, d) && depth >= (d.need || 0));
+    if (!open.length) return;
+    let key: unknown = null, kind: 'krumel' | 'moon' | null = null, px = x, py = y;
+    const m = g.sky.moon;
+    if (m && m[2] > 0.5 && Math.hypot(x - m[0], y - m[1]) < 17 && open.some(d => d.poke === 'moon')) { key = 'moon'; kind = 'moon'; px = m[0]; py = m[1] - 18; }
+    else if (open.some(d => d.poke === 'krumel')) {
+      let best = 10;
+      for (const k of g.krumel) {
+        const dd = Math.hypot(k.x - x, k.y - 5 - y);
+        if (dd < best) { best = dd; key = k; px = k.x; py = k.y - 16; }
+      }
+      if (key) kind = 'krumel';
+    }
+    if (!kind) { this.pokeN = 0; return; }
+    if (key !== this.pokeKey || this.pokeT > POKE_GAP) this.pokeN = 0;
+    this.pokeKey = key;
+    this.pokeT = 0;
+    this.pokeN++;
+    const need = POKE_NEED[kind], n = this.pokeN;
+    const d = open.find(q => q.poke === kind)!;
+    if (n >= need) {
+      this.pokeN = 0;
+      this.pokeKey = null;
+      const by = kind === 'krumel' ? g.nameOf(key as Parameters<Game['nameOf']>[0]) : (() => { const k = this.nearest(px, GROUND_Y); return k ? g.nameOf(k) : undefined; })();
+      this.find(d.id, px, py, by);
+      return;
+    }
+    // kleine Reaktion, damit man merkt: da passiert etwas (nicht bei jedem Klick)
+    const say = kind === 'krumel'
+      ? ({ 3: 'Hm?', 5: 'Ja, bitte?', 6: 'Ich arbeite doch!', 7: 'Hör auf zu stupsen!' } as Record<number, string>)[n]
+      : ({ 3: 'tock', 5: 'tock tock', 6: '…kicher' } as Record<number, string>)[n];
+    if (say) g.float(px, py, say, kind === 'krumel' ? '#ffe9a8' : '#f2e6d0', 7);
+  }
+
+  // ---------------- Runde 38: Kalender-Fund neben der Statue ----------------
+  private updateCal(dt: number) {
+    const g = this.g;
+    if (g.headless) return;
+    const c = this.cal;
+    if (c) {
+      if (g.onScreen(c.x, c.y)) c.t += dt;
+      if (c.t >= CAL_SEEN) {
+        // lange genug angeschaut: ein Krümel hebt ihn auf
+        this.cal = null;
+        const k = this.nearest(c.x, c.y);
+        this.find(c.id, c.x, c.y, k ? g.nameOf(k) : undefined);
+      }
+      return;
+    }
+    this.calChk -= dt;
+    if (this.calChk > 0) return;
+    this.calChk = 30;
+    const open = dateCurios(this.c, g.s.totals.maxDepth || 0, new Date());
+    if (!open.length) return;
+    const st = g.village.props.find(p => p.kind === 'statue');
+    if (!st) return;
+    this.cal = { x: st.x + st.w / 2 + 9, y: GROUND_Y - 8, t: 0, id: open[0].id };
   }
 
   // ---------------- Runde 10: Fahrrad vor dem Mond ----------------
@@ -392,7 +480,7 @@ export class Curios {
       // auftauchen / verschwinden: weich ein- und ausblenden (kein Blinken)
       const fadeIn = Math.min(1, a.t / 2.5), fadeOut = Math.min(1, (AMBIENT_STAY - a.t) / 3);
       const al = Math.min(fadeIn, fadeOut);
-      glow(ctx, a.x, a.y - 4, 16 + Math.sin(t * 1.5) * 2, '90,162,255', 0.35 * al);
+      glow(ctx, a.x, a.y - 4, 16 + Math.sin(t * 1.5) * 2, a.id === 'zeitkabine' ? '90,162,255' : hexRgb(CURIO_BY_ID[a.id]?.color || '#ffffff'), 0.3 * al);
       drawCurio(ctx, a.id, t, a.x, a.y, al);
       glow(ctx, a.x, a.y - 9, 5, '255,255,220', (0.3 + 0.2 * Math.sin(t * 1.8)) * al);
     }
@@ -415,6 +503,12 @@ export class Curios {
       glow(ctx, f.x, f.y, 30, '255,178,122', 0.3 * al);
       drawCurio(ctx, f.id, t, f.x, f.y, al, 3);
     }
+    if (this.cal) {
+      // Kalender-Fund: steht still neben der Statue, wiegt sich leicht, sanfter Schein (kein Blinken)
+      const c = this.cal;
+      glow(ctx, c.x, c.y - 2, 13, hexRgb(CURIO_BY_ID[c.id]?.color || '#ffffff'), 0.22);
+      drawCurio(ctx, c.id, t, c.x, c.y + (Math.sin(t * 2.2) > 0.7 ? -1 : 0));
+    }
     if (this.camp) {
       const c = this.camp, al = Math.min(1, c.t / 2.5, (CAMP_STAY - c.t) / 1.5);
       glow(ctx, c.x, c.y - 2, 12, '255,232,200', (0.18 + 0.08 * Math.sin(t * 1.4)) * al);
@@ -436,6 +530,7 @@ export class Curios {
     if (this.amb) out.push([this.amb.x, this.amb.y, 26]);
     if (this.pl) out.push([this.pl.x, this.pl.y, 20]);
     if (this.camp) out.push([this.camp.x, this.camp.y, 18]);
+    if (this.cal) out.push([this.cal.x, this.cal.y, 16]);
     for (const p of this.pops) out.push([p.x, p.y - 20, 24]);
     return out;
   }

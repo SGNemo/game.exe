@@ -193366,7 +193366,7 @@
       "file": "sprites/curio.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 62,
+      "frames": 88,
       "animations": {
         "frageblock": {
           "frames": [
@@ -193758,10 +193758,179 @@
           ],
           "fps": 4
         },
-        "mampfkreis": {
+        "arbeitsmuetze": {
           "frames": [
             60,
+            60,
+            60,
+            60,
+            60,
+            60,
+            60,
             61
+          ],
+          "fps": 4
+        },
+        "goldticket": {
+          "frames": [
+            62,
+            62,
+            62,
+            62,
+            62,
+            62,
+            62,
+            63
+          ],
+          "fps": 4
+        },
+        "schlitten": {
+          "frames": [
+            64,
+            64,
+            64,
+            64,
+            64,
+            64,
+            64,
+            65
+          ],
+          "fps": 4
+        },
+        "eilhase": {
+          "frames": [
+            66,
+            66,
+            66,
+            66,
+            66,
+            66,
+            66,
+            67
+          ],
+          "fps": 4
+        },
+        "sternkatze": {
+          "frames": [
+            68,
+            68,
+            68,
+            68,
+            68,
+            68,
+            68,
+            69
+          ],
+          "fps": 4
+        },
+        "leuchtnase": {
+          "frames": [
+            70,
+            70,
+            70,
+            70,
+            70,
+            70,
+            70,
+            71
+          ],
+          "fps": 4
+        },
+        "gluecksschwein": {
+          "frames": [
+            72,
+            72,
+            72,
+            72,
+            72,
+            72,
+            72,
+            73
+          ],
+          "fps": 4
+        },
+        "papierfisch": {
+          "frames": [
+            74,
+            74,
+            74,
+            74,
+            74,
+            74,
+            74,
+            75
+          ],
+          "fps": 4
+        },
+        "kleeblatt": {
+          "frames": [
+            76,
+            76,
+            76,
+            76,
+            76,
+            76,
+            76,
+            77
+          ],
+          "fps": 4
+        },
+        "schaltfrosch": {
+          "frames": [
+            78,
+            78,
+            78,
+            78,
+            78,
+            78,
+            78,
+            79
+          ],
+          "fps": 4
+        },
+        "grosserkuerbis": {
+          "frames": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            81
+          ],
+          "fps": 4
+        },
+        "schwarzekatze": {
+          "frames": [
+            82,
+            82,
+            82,
+            82,
+            82,
+            82,
+            82,
+            83
+          ],
+          "fps": 4
+        },
+        "mondrakete": {
+          "frames": [
+            84,
+            84,
+            84,
+            84,
+            84,
+            84,
+            84,
+            85
+          ],
+          "fps": 4
+        },
+        "mampfkreis": {
+          "frames": [
+            86,
+            87
           ],
           "fps": 6
         }

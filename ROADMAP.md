@@ -93,6 +93,24 @@ Wunsch der Person (2026-12-15): augenzwinkernde Anspielungen auf bekannte Filme,
 | Großes X am Boden | Indiana Jones 3 („X ist nie die Stelle“) | `wonder`: neben einem frisch freigelegten Wunder, ab 4 Wunder-Arten |
 | Kiste „Teil 4“ | Half-Life 3 (zum dritten Mal) | nach dem 5. Kernbruch, Fortsetzung von „Teil 3, wirklich“ |
 
+**Runde 38 (+13, jetzt 44, davon 7 Kalender-Funde):** neue Fundorte `click` (versteckte Klick-Reaktionen, `game.curios.poke` aus `game.click`, nimmt den Klick nie weg) und `date` (nur an bestimmten Tagen neben der Statue, `dateCurios`, Klick oder 25 s im Bild = gefunden). Kalender-Funde zählen nicht für „alle“ (eigener Abschnitt im Kabinett, Erfolg „Rot im Kalender“). Sprites `tools/sprites_kurios38.py` (aus `add_round12`). Nur mit Grafik, Bot unverändert (bis auf die 2 neuen Block-Funde ab 170 m). Test `tests/kurios38.test.ts`.
+
+| Kuriosität | Anspielung | Wo |
+|---|---|---|
+| Abgewetzte Arbeitsmütze | Warcraft-Bauer („Hör auf zu piksen“) | `click`: denselben Krümel 8× schnell anklicken, ab 60 m |
+| Rakete im Mondauge | Méliès, Die Reise zum Mond | `click`: Mond 7× anklicken (nachts), ab 80 m |
+| Goldenes Ticket | Charlie und die Schokoladenfabrik | `dig` ab 170 m |
+| Schlitten mit Rosenknospe | Citizen Kane („Rosebud“) | `dig` ab 240 m |
+| Eiliges Kaninchen | Alice im Wunderland | `ambient` ab 140 m (wie Zeitkabine) |
+| Gebäck-Katze | Nyan Cat | `sky` ab 160 m (am Mond vorbei) |
+| Rentier mit Leuchtnase | Rudolph | `date` 18.–26.12., ab 40 m |
+| Glücksschwein | Neujahr | `date` 1.1. |
+| Papierfisch | Aprilscherz (Poisson d'avril) | `date` 1.4. |
+| Vierblättriges Kleeblatt + Goldtopf | St. Patrick's Day | `date` 17.3. |
+| Schalttag-Frosch | Schalttag (leap frog) | `date` 29.2. |
+| Der Große Kürbis | Halloween / Die Peanuts | `date` 31.10. |
+| Schwarze Katze | Freitag, der 13. | `date` jeder Freitag, der 13. |
+
 **Ideen für später (verbessern und neu):**
 
 - Folge-Funde (Loop): Zeitkabine besucht später das Dorf, Würfel mit Herz bekommt einen Kuchen (Portal-Paar), Fangkugel-Fortsetzung (Tierpfleger-Abzeichen), Rastfeuer in jedem Biom.
