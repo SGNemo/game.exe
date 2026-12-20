@@ -152,7 +152,24 @@ export const BUILD_TIPS: TipDef[] = [
 /** Merker im Spielstand: ab dieser Fassung gibt es Bau-Tipps (ältere Stände: schon Gebautes gilt als gesehen). */
 export const BUILD_TIPS_VER = 1;
 
-export const ALL_TIPS: TipDef[] = [...START_TIPS, ...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS];
+/**
+ * Runde 33 (Wunsch der Person: „auch über die Zeit ranführen“): Dinge aus Mid/Late, die vorher still kamen.
+ * Alte Spielstände: was schon gilt, zählt als gesehen (Merker s.tips.mid_v).
+ */
+export const MID_TIPS: TipDef[] = [
+  { id: 'm_stein', kind: 'neu', title: 'Stein gefunden', text: 'Stein fällt ab und zu beim Graben. Damit baust du Gebäude im Dorf.',
+    where: 'Oben rechts bei den Materialien', targets: ['#mat-stein'], when: s => (s.mats?.stein || 0) > 0 },
+  { id: 'm_wunder', kind: 'neu', title: 'Ein Wunder!', text: 'Wunder sind seltene Orte im Hintergrund. Jede Art macht dich etwas schneller.',
+    where: 'Knopf „Album“, dann Wunder-Galerie', targets: ['#btn-album'], when: s => Object.keys(s.wonders ?? {}).some(k => !k.startsWith('cave:')) },
+  { id: 'm_boss', kind: 'neu', title: 'Boss besiegt!', text: 'Bosse bringen ein Pack, einen Tresor-Schlüssel und viel Glibber.',
+    where: 'Im Feld, Reiter Kampf hilft', targets: ['tab:kampf', 'world:field'], when: s => (s.monster?.bosses || 0) > 0 || anyOf(s.monster?.wardens) },
+  { id: 'm_stube', kind: 'neu', title: 'Ein Stuben-Krümel', text: 'Ein verirrter Krümel wohnt jetzt in der Spielstube und hilft beim Glücksspiel.',
+    where: 'Beim Nagelbrett: Klick auf ihn zeigt, was er kann', targets: ['world:board'], when: s => (s.stubeKr?.length || 0) > 0 },
+];
+/** Merker im Spielstand für MID_TIPS (ältere Stände: was schon gilt, ist gesehen). */
+export const MID_TIPS_VER = 1;
+
+export const ALL_TIPS: TipDef[] = [...START_TIPS, ...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS, ...MID_TIPS];
 export const TIP_BY_ID: Record<string, TipDef> = Object.fromEntries(ALL_TIPS.map(t => [t.id, t]));
 
 /** Gesehen? (s.tips: id -> 1) */
@@ -170,7 +187,7 @@ export function nextTip(s: GameState): TipDef | null {
     }
     s.tips.start_done = 1;
   }
-  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS]) if (!tipSeen(s, t.id) && t.when(s)) return t;
+  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS, ...MID_TIPS]) if (!tipSeen(s, t.id) && t.when(s)) return t;
   return null;
 }
 
@@ -210,11 +227,16 @@ export function readTips(data: unknown, s: GameState): Record<string, number> {
       for (const t of BUILD_TIPS) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
       out.bau_v = BUILD_TIPS_VER;
     }
+    if (!out.mid_v) { // Runde 33: genauso für die Mid/Late-Tipps
+      for (const t of MID_TIPS) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
+      out.mid_v = MID_TIPS_VER;
+    }
     return out;
   }
   out.start_done = 1;
   for (const t of START_TIPS) out[t.id] = 1;
-  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS]) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
+  for (const t of [...UNLOCK_TIPS, ...HURDLE_TIPS, ...BUILD_TIPS, ...MID_TIPS]) { try { if (t.when(s)) out[t.id] = 1; } catch { /* unfertiger Spielstand */ } }
   out.bau_v = BUILD_TIPS_VER;
+  out.mid_v = MID_TIPS_VER;
   return out;
 }

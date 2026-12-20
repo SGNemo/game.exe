@@ -120,3 +120,14 @@
 .fusionbox .fzinfo { margin: 4px 0; font-size: 14px; color: var(--dim); }
 .fusionbox .fzinfo summary { cursor: pointer; font: 12px Silkscreen, monospace; color: var(--ink); }
 .fusionbox .fzinfo p { margin: 4px 0; }
+
+/* Runde 33 (Wunsch der Person): fehlende Karten = schwarzer Schattenriss mit „?“, neue Karten mit „NEU“ */
+.acard.unknown .pi { background: radial-gradient(circle at 50% 55%, #3b2a5e, #1a1030 75%); }
+.acard.unknown .pi canvas { filter: brightness(0) drop-shadow(0 0 calc(.5 * var(--u)) #8a6ac8) !important; opacity: 1; }
+.acard.unknown .pi .qmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+  font: normal calc(9 * var(--u)) / 1 Silkscreen, monospace; color: #e8dcff; text-shadow: calc(.5 * var(--u)) calc(.5 * var(--u)) 0 #000, 0 0 calc(2 * var(--u)) #000; }
+.pcard .newtag, .newtag { position: absolute; left: calc(-1 * var(--u, 4px)); top: calc(-1 * var(--u, 4px)); z-index: 5; pointer-events: none;
+  font: 12px/1 Silkscreen, monospace; color: #120c1c; background: #ffd04d; padding: 3px 5px 2px; box-shadow: 1px 1px 0 #000; }
+.newtag.inline { position: static; display: inline-block; margin: 0 4px; }
+.acard.fresh { outline: 2px solid #ffd04d; outline-offset: 1px; }
+#btn-packs.cardnew::before { content: ''; position: absolute; left: -2px; top: -2px; width: 10px; height: 10px; background: #ffd04d; box-shadow: 0 0 0 1px #000; z-index: 2; }

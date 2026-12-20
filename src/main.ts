@@ -24,7 +24,7 @@ import { isUnlocked } from './data/unlocks';
 import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal, tidySections } from './ui/modal';
-import { openOnePack, openPackMenu } from './ui/packs';
+import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
@@ -301,10 +301,7 @@ async function start() {
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   crewHud = new CrewHud(game);
-  // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
-  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
-  hudTitles(); setInterval(hudTitles, 3000);
-  initHudTips(); // Knopf-Reihe: Name + Erklärung beim Drüberfahren
+  initHudTips(); // Knopf-Reihe und Rohstoffe: Name + Erklärung (woher/wofür) beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {
@@ -527,6 +524,7 @@ async function start() {
     const pc = $('packcount');
     pc.hidden = s.packs <= 0;
     txt('packcount', String(s.packs));
+    { const nc = unseenCards(s.cards) > 0; if (last.get('cardnew') !== String(nc)) { last.set('cardnew', String(nc)); $('btn-packs').classList.toggle('cardnew', nc); } }
     const uc = $('ultracount');
     uc.hidden = s.ultra <= 0;
     txt('ultracount', String(s.ultra));
