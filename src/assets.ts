@@ -1,4 +1,5 @@
 // Sprites: werden aus assets/sprites/*.png geladen (Beschreibung in assets/sprites.json).
+import { softenSheet, softKruemelOn } from './softkruemel';
 // Fehlt eine Datei, zeichnet das Spiel einen Platzhalter in derselben Größe.
 // Format: waagerechter Streifen gleich großer Frames; Animationen = Name -> Frame-Indizes + fps.
 
@@ -6,7 +7,7 @@ import { bust } from './version';
 
 export interface Anim { frames: number[]; fps: number }
 /** frameW/frameH = Größe im Spiel; res = Auflösung des Bildes (2 = doppelt so feine Pixel, z. B. Krümel seit Runde 28). */
-export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean; res?: number }
+export interface Sheet { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; img: CanvasImageSource; cols: number; custom: boolean; res?: number; smoothDraw?: boolean }
 
 type Painter = (p: Pix, frame: number) => void;
 interface Def { file: string; frameW: number; frameH: number; animations: Record<string, Anim>; paint: Painter; frames: number }
@@ -289,6 +290,7 @@ export async function loadAssets(): Promise<string[]> {
     sheets[name] = { file, frameW, frameH, animations: normAnims(m?.animations, d.animations), img, cols: Math.max(1, Math.floor(w / (frameW * res))), custom: true, res };
     loaded.push(file);
   }));
+  if (softKruemelOn()) for (const name of Object.keys(sheets)) softenSheet(name); // Test-Fassung weiche Krümel
   return loaded;
 }
 
@@ -306,6 +308,7 @@ export function ensureSheet(name: string): boolean {
     if (!img) return;
     const frameW = Number(m.frameW) || 16, frameH = Number(m.frameH) || 16, res = Number(m.res) || 1;
     sheets[name] = { file, frameW, frameH, animations: normAnims(m.animations, {}), img, cols: Math.max(1, Math.floor((img as ImageBitmap).width / (frameW * res))), custom: true, res };
+    softenSheet(name);
   });
   return false;
 }
@@ -409,6 +412,8 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
   // bewegte Figuren (smooth) nicht auf ganze Welt-Pixel runden, sonst ruckeln sie beim Reinzoomen
   const dx = o.smooth ? x - w / 2 : Math.round(x - w / 2), dy = o.smooth ? y - h / 2 : Math.round(y - h / 2);
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+  const sm = sh.smoothDraw && !ctx.imageSmoothingEnabled; // weiche Krümel (Test): geglättet zeichnen
+  if (sm) ctx.imageSmoothingEnabled = true;
   if (o.flip) {
     ctx.save();
     ctx.translate(dx + w, dy);
@@ -418,6 +423,7 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, anim: st
   } else {
     ctx.drawImage(img, sx, sy, sw, shh, dx, dy, w, h);
   }
+  if (sm) ctx.imageSmoothingEnabled = false;
   if (o.alpha !== undefined) ctx.globalAlpha = 1;
 }
 
