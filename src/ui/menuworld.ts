@@ -22,9 +22,12 @@ interface Rect { x0: number; y0: number; x1: number; y1: number }
 const MENU_WEATHER: WeatherId[] = ['klar', 'schnee', 'sterne', 'klar', 'regen', 'klar'];
 /** Reihenfolge der Kamera-Fahrten (Krümel-Nahaufnahmen dazwischen). */
 // Runde 25: mehr helles Dorf und Nagelbrett, das dunkle Feld seltener
-const SHOTS: Shot[] = ['village', 'krumel', 'board', 'village', 'field', 'krumel'];
+// Runde 41 (erster Eindruck: Menü zu voll/dunkel): das ruhige, helle Dorf jedes zweite Mal, nur eine Nahaufnahme
+const SHOTS: Shot[] = ['village', 'field', 'village', 'krumel', 'village', 'board'];
 /** Besondere Orte (Runde 13+): kommen nur, wenn es sie im Spielstand gibt, abwechselnd zwischen den normalen Fahrten. */
 // Runde 18: Glücksrad (dreht sich), Tiergarten, Dorffest (fängt an, wenn die Kamera kommt) und Areale hinter den Schluchten
+/** Ab so vielen Bildschirmen Weg wird geschnitten statt gefahren, Dauer je Hälfte (s). */
+const CUT_FAR = 1.3, CUT_SEC = 0.55;
 const SPECIALS: Shot[] = ['fest', 'sky', 'wheel', 'areal', 'jukebox', 'zoo', 'portal', 'camp', 'monster'];
 /** Neue Krümel-Arten (Runde 15) kommen in Nahaufnahmen öfter dran, mit Namen der Art in der Beschriftung. */
 const NEW_KINDS = new Set(['igel', 'wolke', 'laterne', 'golem', 'mond', 'phoenix', 'uhrwerk']);
@@ -51,7 +54,8 @@ const MENU_MAX_PX = 2_400_000;
 /** Dunkelheit im Menü zu diesem Anteil (Runde 26: abends gemütlich, aber Titel/Dorf noch gut zu sehen). */
 const MENU_DARK = 0.8;
 /** Runde 26: Menü beginnt am Abend (Tagesstelle, siehe world/sky.ts). */
-const MENU_EVENING = 0.9;
+// Runde 41 (erster Eindruck: Menü zu dunkel): etwas früher am Abend, noch Dämmerlicht, Laternen brennen schon
+const MENU_EVENING = 0.88;
 
 export class MenuWorld {
   readonly root = document.createElement('div');
@@ -69,6 +73,8 @@ export class MenuWorld {
   private shot: Shot = 'village';
   private cam = { x: 0, y: 0, z: 1 };
   private camSet = false;
+  /** Weicher Schnitt bei weiten Wegen (Runde 41): 0 = aus, sonst Fortschritt 0..2 (abblenden, springen, aufblenden). */
+  private cutT = 0;
   private eventT = 25;
   private t = 0;
   private names = new Set<string>();
@@ -105,7 +111,7 @@ export class MenuWorld {
     // Tageszeit zufällig (eigenes Dorf: wie es gerade ist, plus etwas Zufall), damit jedes Öffnen anders aussieht
     // Runde 26 (Wunsch der Person: gemütlich und dunkel, keine Flashbangs): Abend bis Nacht, Laternen brennen.
     // Tagesstelle 0,9-0,98 + gut 3 Minuten Menü bleibt sicher vor dem Morgen (0,42).
-    const phase = MENU_EVENING + Math.random() * 0.08;
+    const phase = MENU_EVENING + Math.random() * 0.05;
     g.time = ((phase - 0.36 + 1) % 1) * DAY_LEN;
     if (Math.random() < 0.35) g.weather.set(MENU_WEATHER[Math.floor(Math.random() * MENU_WEATHER.length)], true);
     this.shotI = 0; // Runde 25: immer im hellen Dorf anfangen (erster Eindruck)
@@ -131,7 +137,8 @@ export class MenuWorld {
     if (shot === 'wheel') return g.village.wheel.built() && g.village.props.some(p => p.kind === 'gluecksrad');
     if (shot === 'zoo') return g.village.props.some(p => p.kind === 'tiergarten') && g.zoo.petSpots().length > 0;
     if (shot === 'fest') return !!g.village.life.fest || g.village.life.canFest();
-    if (shot === 'areal') return !!(g.field.arealOf(-1) || g.field.arealOf(1));
+    // Runde 41: nur wenn dort schon gegraben wurde (sonst zeigt die Kamera fast nur Nebel)
+    if (shot === 'areal') return ([-1, 1] as const).some(sd => g.field.arealOf(sd) && this.arealOpen(sd) > 6);
     return true;
   }
 
@@ -237,10 +244,22 @@ export class MenuWorld {
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : this.g.krumel[0];
   }
 
+  /** Offene Zellen auf einer Areal-Seite. */
+  private arealOpen(sd: -1 | 1): number {
+    const f = this.g.field;
+    let n = 0;
+    for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) {
+      if (f.side(x, y) !== sd) continue;
+      const i = f.at(x, y);
+      if (i >= 0 && !f.solid[i]) n++;
+    }
+    return n;
+  }
+
   /** Areal-Einstellung: eine Seite mit Areal wählen und dorthin schauen, wo es schon offen ist (sonst in die Mitte). */
   private aimAreal() {
     const f = this.g.field;
-    const sides = ([-1, 1] as const).filter(sd => f.arealOf(sd));
+    const sides = ([-1, 1] as const).filter(sd => f.arealOf(sd) && this.arealOpen(sd) > 6);
     const sd = sides[Math.floor(Math.random() * sides.length)] ?? -1;
     let n = 0, sx = 0, sy = 0, m = 0, mx = 0, my = 0;
     for (let y = 0; y < f.rows; y++) for (let x = 0; x < f.cols; x++) {
@@ -356,6 +375,18 @@ export class MenuWorld {
     const sway = Math.sin(this.t * 0.13) * 6;
     const tx = (r.x0 + r.x1) / 2 + sway, ty = (r.y0 + r.y1) / 2;
     if (!this.camSet) { this.cam = { x: tx, y: ty, z }; this.camSet = true; }
+    // Weiter Weg (z. B. vom Sternenhimmel ins Dorf): statt langer Fahrt durch dunkle Leere kurz ab- und aufblenden
+    if (this.dive <= 0 && !this.cutT && this.shotT > this.shotLen - 0.1) {
+      const far = Math.hypot(tx - this.cam.x, ty - this.cam.y) * this.cam.z;
+      if (far > Math.max(W, H) * CUT_FAR) this.cutT = 0.001;
+    }
+    if (this.cutT > 0) {
+      const was = this.cutT;
+      this.cutT += dt / CUT_SEC;
+      if (was < 1 && this.cutT >= 1) this.cam = { x: tx, y: ty, z };
+      this.root.style.opacity = String(this.cutT < 1 ? 1 - ease(this.cutT) : this.cutT < 2 ? ease(this.cutT - 1) : 1);
+      if (this.cutT >= 2) { this.cutT = 0; this.root.style.opacity = ''; }
+    }
     // Übergang ins Spiel: Kamera bleibt, wo sie ist, und zoomt sanft hinein (0,7 s), danach blendet das Menü aus
     if (this.dive > 0) {
       if (!this.diveZ) this.diveZ = this.cam.z;

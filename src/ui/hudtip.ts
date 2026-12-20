@@ -18,8 +18,14 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-boon': ['Bonus', 'Nach neuen Ebenen einen Bonus wählen. Gilt bis zum nächsten Kernbruch'],
 };
 
-/** Höchstens so viele sichtbare Knöpfe: dann passt der Name unter das Bild. */
+/** Bis zu so vielen Knöpfen eine Reihe; mehr = Raster mit Namen (Runde 41). */
 export const LABEL_MAX = 4;
+/** Spalten im Knopf-Raster: höchstens 4 je Reihe, Reihen möglichst gleich voll. */
+export function hudCols(n: number): number {
+  if (n <= LABEL_MAX) return Math.max(1, n);
+  const rows = Math.ceil(n / LABEL_MAX);
+  return Math.ceil(n / rows);
+}
 
 function info(el: HTMLElement): [string, string] {
   const known = HUD_TIPS[el.id];
@@ -83,9 +89,13 @@ export function initHudTips() {
   });
   main?.addEventListener('mouseleave', hide);
   row.addEventListener('click', hide);
+  // Runde 41 (erster Eindruck): Namen immer unter dem Bild; bei vielen Knöpfen in 2–3 Reihen statt winziger Bilder
   const label = () => {
     const shown = [...row.children].filter(c => !(c as HTMLElement).hidden).length;
-    row.classList.toggle('named', shown <= LABEL_MAX);
+    const cols = hudCols(shown);
+    row.classList.add('named');
+    row.classList.toggle('grid', shown > LABEL_MAX);
+    if (row.style.getPropertyValue('--cols') !== String(cols)) row.style.setProperty('--cols', String(cols));
   };
   label(); setInterval(label, 1000);
 }
