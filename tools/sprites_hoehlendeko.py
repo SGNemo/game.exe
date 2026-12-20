@@ -32,6 +32,8 @@ FIX = {
     'F': '#ffd27a', 'f': '#f08a3a', 'x': '#b0402a', 'X': '#5a2026',
     'S': '#8a8296', 's': '#5e5868', 'i': '#3c3644',
     'K': '#b6a0e0', 'Q': '#7a62a8',
+    # Wiesen-Grün wie die Gras-Blöcke oben am Feld
+    'J': '#8fd69a', 'j': '#4f9e70', 'H': '#2f6552',
 }
 # Farb-Leitern für Kristalle/Pilze (A hell, a mittel, q dunkel)
 RAMPS = {
@@ -916,8 +918,330 @@ DRAW = {
 }
 
 
-def frames_for(kind):
-    fn, n, ramps = DRAW[kind]
+# ---------------------------------------------------------------- Oberfläche und Höhlenkanten (Runde 31)
+def _blade(g, x, h, lean, c, tip):
+    for y in range(h):
+        xx = x + round(lean * y / max(h - 1, 1))
+        g.p(xx, 15 - y, c if y < h - 1 else tip)
+
+
+def tuft(v):
+    """Grasbüschel: kurze Halme in drei Grüntönen."""
+    g = G(16, 16)
+    for (x, h, ln, c) in ((5, 3, -1, 'h'), (6, 5, -1, 'g'), (7, 4, 0, 'g'), (8, 6, 1, 'g'), (9, 3, 1, 'h'), (10, 4, 2, 'g')):
+        _blade(g, x, h, ln, c, 'G')
+    g.p(7, 13, 'G'); g.p(8, 12, 'G')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(5, 15, 6, 1, 'h')
+    return g
+
+
+def tuft_tall(v):
+    """Hohes Gras mit Rispen."""
+    g = G(16, 16)
+    for (x, h, ln, c) in ((3, 6, -1, 'h'), (4, 9, -1, 'g'), (6, 7, 0, 'g'), (7, 12, 0, 'h'), (8, 10, 1, 'g'), (10, 8, 1, 'g'),
+                          (11, 11, 2, 'h'), (12, 5, 2, 'g')):
+        _blade(g, x, h, ln, c, 'G')
+    for (x, y) in ((6, 3), (10, 4)):
+        g.p(x, y, 'b'); g.p(x, y + 1, 'c'); g.p(x + 1, y + 1, 'b')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(3, 15, 10, 1, 'h')
+    return g
+
+
+def flowers(v):
+    """Zwei Blumen mit Stiel, Blättern und vier Blütenblättern (Farbe aus der Leiter)."""
+    g = G(16, 16)
+    for (x, top) in ((5, 7), (10, 4)):
+        g.r(x, top + 2, 1, 15 - top - 2, 'g')
+        g.p(x - 1, 12, 'G'); g.p(x - 2, 11, 'g'); g.p(x + 1, 10 if x > 6 else 13, 'G')
+        g.p(x, top, 'y'); g.p(x - 1, top, 'a'); g.p(x + 1, top, 'a'); g.p(x, top - 1, 'A'); g.p(x, top + 1, 'q')
+        g.p(x - 2, top, 'q'); g.p(x + 2, top, 'q'); g.p(x, top - 2, 'a'); g.p(x - 1, top - 1, 'A'); g.p(x + 1, top + 1, 'q')
+    _blade(g, 7, 3, 0, 'h', 'g'); _blade(g, 12, 2, 1, 'h', 'g')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(4, 15, 9, 1, 'h')
+    return g
+
+
+def pebble(v):
+    """Kleiner runder Stein mit Glanz und etwas Moos."""
+    g = G(16, 16)
+    g.d(8, 13, 4, 2, '3', lambda x, y: '4' if y < 0 and x < 0 else '3' if y < 1 and x < 3 else '2')
+    g.p(6, 12, 'e'); g.p(10, 14, '1'); g.p(9, 11, 'G'); g.p(10, 11, 'g'); g.p(11, 12, 'g')
+    g.d(13, 15, 1, 0, '2', lambda x, y: '3' if x < 0 else '2')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(4, 15, 11, 1, '2'); g.r(5, 15, 3, 1, '3')
+    return g
+
+
+def bush(v):
+    """Runder Busch aus Blätter-Ballen mit ein paar Beeren."""
+    g = G(16, 16)
+    for (cx, cy, r) in ((5, 11, 3), (10, 10, 4), (8, 12, 3), (13, 12, 2)):
+        g.d(cx, cy, r, r - 1, 'g', lambda x, y: 'G' if x + y < -1 else 'g' if x + y < 2 else 'h')
+    for (x, y) in ((4, 9), (9, 7), (12, 9), (7, 11)):
+        g.p(x, y, 'G')
+    for (x, y) in ((6, 12), (11, 11), (13, 13)):
+        g.p(x, y, 'P'); g.p(x, y - 1, 'p')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(3, 15, 12, 1, 'h')
+    return g
+
+
+def shroom_red(v):
+    """Fliegenpilz: roter Hut mit weißen Tupfen, heller Stiel."""
+    g = G(16, 16)
+    g.r(7, 10, 3, 6, 'b'); g.r(7, 10, 1, 6, 'B'); g.r(9, 11, 1, 5, 'c')
+    g.d(8, 8, 4, 2, 'a', lambda x, y: 'A' if y < 0 and x < -1 else 'a' if y < 1 else 'q')
+    g.r(4, 10, 9, 1, 'q'); g.r(6, 11, 5, 1, 'c')
+    for (x, y) in ((6, 7), (9, 6), (11, 8), (8, 8)):
+        g.p(x, y, 'B')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(5, 15, 7, 1, 'h'); g.r(7, 15, 3, 1, 'c')
+    return g
+
+
+def reeds(v):
+    """Rohrkolben: grüne Halme, braune Kolben."""
+    g = G(16, 16)
+    for (x, h, kol) in ((4, 9, True), (7, 13, True), (9, 7, False), (11, 11, True), (13, 6, False)):
+        _blade(g, x, h, 0, 'g', 'G')
+        if kol:
+            g.r(x, 15 - h + 1, 1, 3, 'W'); g.p(x + 1, 15 - h + 2, 'w'); g.p(x + 1, 15 - h + 3, 'v'); g.p(x, 15 - h, 'g')
+            g.p(x, 15 - h + 1, 'R')
+    g.p(6, 11, 'G'); g.p(5, 10, 'g'); g.p(12, 10, 'G')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(3, 15, 11, 1, 'h')
+    return g
+
+
+def clover_patch(v):
+    """Kleeblätter dicht am Boden, eine weiße Blüte."""
+    g = G(16, 16)
+    for (cx, cy) in ((4, 13), (8, 12), (12, 13)):
+        for (dx, dy) in ((-1, 0), (1, 0), (0, -1)):
+            g.d(cx + dx, cy + dy, 0, 0, 'g', lambda x, y: 'g')
+        g.p(cx - 1, cy, 'G'); g.p(cx, cy - 1, 'G'); g.p(cx + 1, cy, 'g'); g.p(cx, cy, 'h'); g.p(cx, cy + 1, 'h'); g.p(cx, cy + 2, 'h')
+    g.p(10, 9, 'B'); g.p(9, 10, 'b'); g.p(11, 10, 'b'); g.p(10, 10, 'B'); g.p(10, 11, 'h')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(2, 15, 12, 1, 'h')
+    return g
+
+
+def roots_ceiling(v):
+    """Wurzeln, die aus der Höhlendecke hängen: je Bild eine andere Anordnung, mit Würzelchen, Knoten, mal ein Blatt."""
+    g = G(16, 16)
+    sets = [((4, 11, 1), (9, 14, -1), (12, 7, 1)), ((3, 8, 1), (7, 13, 1), (11, 10, -1)),
+            ((5, 14, -1), (10, 9, 1)), ((2, 6, 1), (6, 10, -1), (9, 15, 1), (13, 8, -1))][v]
+    for n, (x, L, sd) in enumerate(sets):
+        xx = x
+        for y in range(L):
+            if y and y % 5 == 0:
+                xx += sd
+            w = 2 if y < L * .4 else 1
+            for k in range(w):
+                g.p(xx + k, y, 'R' if k == 0 and w == 2 else 'r')
+            if y == L // 2:
+                g.p(xx - sd, y + 1, 'r'); g.p(xx - 2 * sd, y + 2, 'r')
+        g.p(xx, L, 'd')
+    if v == 1:
+        g.p(8, 14, 'G'); g.p(9, 14, 'g')
+    if v == 3:
+        g.p(9, 15, 'z')
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(1, 0, 14, 1, 'd')
+    for (x, L, sd) in sets:
+        g.p(x, 0, 'R')
+    return g
+
+
+def grass_lip(v):
+    """Grasnarbe an der Kante: Erde oben, Gras hängt drüber, mal Blüte, mal Moos."""
+    g = G(16, 16)
+    g.r(0, 0, 16, 2, 'd'); g.r(0, 2, 16, 1, 'h')
+    for x in range(16):
+        L = 1 + ((x * 7 + v * 5) % 5 == 0) * 3 + ((x * 3 + v) % 4 == 0) * 1 + (v * 2 + x) % 2
+        for y in range(L):
+            g.p(x, 2 + y, 'g' if y < L - 1 else 'G' if L < 4 else 'h')
+    for x in range(0, 16, 3):
+        g.p(x + (v % 2), 0, 'R'); g.p(x + 1, 1, 'r')
+    if v == 2:
+        g.p(5, 5, 'p'); g.p(6, 6, 'P')
+    if v == 3:
+        g.p(11, 6, 'y'); g.p(3, 4, 'Y')
+    if v == 1:
+        g.l(9, 3, 9, 8, 'r'); g.p(10, 9, 'r')
+    g.out()
+    g.r(0, 0, 16, 1, 'd')
+    return g
+
+
+def _meadow(fn):
+    def f(v):
+        g = fn(v)
+        for row in g.a:
+            for i, ch in enumerate(row):
+                row[i] = {'G': 'J', 'g': 'j', 'h': 'H'}.get(ch, ch)
+        return g
+    return f
+
+
+EXTRA = {
+    'flora': {
+        'tuft': (_meadow(tuft), 1, None), 'tuft_tall': (_meadow(tuft_tall), 1, None),
+        'flower_pink': (_meadow(flowers), 1, ['pink']), 'flower_gold': (_meadow(flowers), 1, ['gelb']), 'flower_blue': (_meadow(flowers), 1, ['blau']),
+        'rock': (_meadow(pebble), 1, None), 'bush': (_meadow(bush), 1, None), 'shroom_red': (_meadow(shroom_red), 1, ['rot']),
+        'reeds': (_meadow(reeds), 1, None), 'clover_patch': (_meadow(clover_patch), 1, None),
+    },
+    'cozy': {
+        'roots_hang': (roots_ceiling, 4, None), 'grass_lip': (_meadow(grass_lip), 4, None),
+    },
+}
+
+
+# ---------------------------------------------------------------- Sonderblöcke (Runde 31)
+# Volle 16×16-Kacheln (das Spiel franst die Kanten selbst aus), deshalb deckend und ohne Umriss außen.
+def _hash(x, y, k):
+    n = (x * 374761393 + y * 668265263 + k * 2246822519) & 0xffffffff
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
+    return (n ^ (n >> 16)) / 0xffffffff
+
+
+BLOCK_PAL = {
+    # Urgestein: warmer, alter Fels, goldene Einschlüsse
+    'U': '#8a7254', 'u': '#66523e', 'V': '#4a3c32', 'o': '#302622', 'X': '#1a1412', 'N': '#e8cc8a', 'n': '#b08a44',
+    # Kristallpanzer: lila Platten
+    'L': '#bcaaf4', 'l': '#806cd8', 'k': '#5a48b0', 'K': '#382a74', 'Z': '#1a1234',
+    # Glutkern: Basalt mit glühenden Rissen
+    'b': '#4a2a2c', 'B': '#62383a', 'd': '#2e1a1e', 'D': '#180c10', 'F': '#ffd27a', 'f': '#f08a3a', 'x': '#b0402a',
+}
+
+
+def _tile_img(rows):
+    im = Image.new('RGBA', (16, 16))
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = hexc(BLOCK_PAL[rows[y][x]])
+    return im
+
+
+def _voronoi(seeds):
+    """Zelle und Abstand zur Grenze je Pixel (kachelbar: Nachbar-Kopien der Saatpunkte)."""
+    own, edge = {}, {}
+    pts = [(sx + ox, sy + oy, n) for n, (sx, sy) in enumerate(seeds) for ox in (-16, 0, 16) for oy in (-16, 0, 16)]
+    for y in range(16):
+        for x in range(16):
+            d = sorted(((x - a) ** 2 + (y - b) ** 2, n) for (a, b, n) in pts)
+            own[x, y] = d[0][1]
+            edge[x, y] = math.sqrt(d[1][0]) - math.sqrt(d[0][0])
+    return own, edge
+
+
+def urgestein(v):
+    """Uralter Fels aus runden Brocken mit dunklen Fugen; in einem Brocken ein goldener Fund (Ammonit, Rune, Ader, Knolle)."""
+    seeds = [[(4, 4), (12, 6), (6, 12), (13, 14)], [(5, 6), (12, 3), (11, 12), (3, 14)],
+             [(8, 5), (3, 11), (12, 12)], [(4, 3), (11, 8), (5, 13), (14, 2)]][v]
+    own, edge = _voronoi(seeds)
+    rows = [['V'] * 16 for _ in range(16)]
+    for (x, y), e in edge.items():
+        sx, sy = seeds[own[x, y]]
+        lit = (x - sx) + (y - sy)
+        h = _hash(x, y, 7 + v)
+        if e < 1.0:
+            c = 'X'
+        elif e < 1.8:
+            c = 'o' if lit > -1 else 'u'
+        else:
+            c = 'U' if lit < -3 else 'u' if lit < 2 else 'V'
+            if h < .08:
+                c = 'o'
+            elif h > .95 and c != 'U':
+                c = 'U'
+        rows[y][x] = c
+    cx, cy = seeds[0]
+    if v == 0:  # Ammonit
+        for (dx, dy, c) in ((0, 0, 'n'), (1, 0, 'N'), (1, 1, 'n'), (0, 1, 'n'), (-1, 1, 'N'), (-1, 0, 'n'), (-1, -1, 'N'), (0, -1, 'N'),
+                            (1, -1, 'N'), (2, -1, 'n'), (2, 0, 'N'), (2, 1, 'n'), (2, 2, 'n'), (1, 2, 'n'), (0, 2, 'o'), (-1, 2, 'n')):
+            rows[cy + dy][cx + dx] = c
+    elif v == 1:  # Rune
+        for (dx, dy) in ((0, -2), (0, -1), (0, 0), (0, 1), (0, 2), (1, -1), (2, -2), (1, 1), (2, 2)):
+            rows[cy + dy][cx + dx] = 'N'
+            if rows[cy + dy + 1][cx + dx] not in 'N':
+                rows[cy + dy + 1][cx + dx] = 'o'
+    elif v == 2:  # Goldader quer
+        for x in range(3, 13):
+            y = cy + round(math.sin(x * .7) * 1.2)
+            rows[y][x] = 'N' if x % 3 else 'n'
+            rows[y + 1][x] = 'n' if x % 2 else 'o'
+    else:  # Goldknolle
+        for (dx, dy, c) in ((0, 0, 'N'), (1, 0, 'n'), (0, 1, 'n'), (1, 1, 'n'), (-1, 0, 'n'), (0, -1, 'N'), (2, 1, 'o'), (1, 2, 'o')):
+            rows[cy + dy][cx + dx] = c
+    return _tile_img(rows)
+
+
+def panzer(v):
+    """Kristallpanzer: Kruste aus lila Kristall-Facetten, jede Fläche flach schattiert, heller Grat oben links, dunkle Fugen."""
+    seeds = [[(3, 3), (10, 2), (14, 9), (7, 9), (2, 13), (11, 14)], [(5, 2), (13, 4), (9, 9), (2, 9), (6, 14), (14, 14)],
+             [(2, 5), (8, 3), (14, 2), (11, 10), (5, 11), (13, 15)], [(4, 4), (12, 3), (8, 8), (3, 12), (12, 12), (8, 15)]][v]
+    own, edge = _voronoi(seeds)
+    tone = ['l', 'k', 'K', 'k', 'l', 'K']
+    rows = [['K'] * 16 for _ in range(16)]
+    for (x, y), e in edge.items():
+        n = own[x, y]
+        if e < 1.0:
+            c = 'Z'
+        else:
+            c = tone[(n + v) % 6]
+            # heller Grat an der Kante oben/links der Facette
+            up = own.get((x, y - 1), n) != n or own.get((x - 1, y), n) != n
+            if e < 2.0 and up:
+                c = 'L' if c != 'K' else 'l'
+        rows[y][x] = c
+    sx, sy = seeds[0]
+    rows[sy][sx] = 'L'
+    return _tile_img(rows)
+
+
+def glut(v):
+    """Glutkern: dunkler Basalt mit Rissen, die von innen glühen; in der Mitte ein heißer Kern."""
+    rows = [['b'] * 16 for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            h = _hash(x, y, 40 + v)
+            rows[y][x] = 'B' if h < .18 else 'd' if h > .8 else 'b'
+            if (x + y) % 7 == 0 and h < .5:
+                rows[y][x] = 'B'
+    cx, cy = [(8, 8), (7, 9), (9, 7), (8, 9)][v]
+    # Risse vom Kern nach außen (zur Kante, damit Nachbarn passen)
+    rng = [((0, -1), (1, 1), (-1, 1)), ((1, 0), (-1, -1), (0, 1)), ((-1, 0), (1, -1), (1, 1)), ((0, 1), (1, -1), (-1, -1))][v]
+    for k, (dx, dy) in enumerate(rng):
+        x, y = cx, cy
+        for st in range(9):
+            jx = 1 if _hash(st, k, v) > .7 else 0
+            x += dx if dx else (jx if st % 2 else -jx)
+            y += dy if dy else (jx if st % 2 else -jx)
+            if not (0 <= x < 16 and 0 <= y < 16):
+                break
+            rows[y][x] = 'f' if st < 3 else 'x'
+            for (ax, ay) in ((x + 1, y), (x, y + 1)):
+                if 0 <= ax < 16 and 0 <= ay < 16 and rows[ay][ax] not in 'fxF':
+                    rows[ay][ax] = 'D'
+    for (dx, dy) in ((-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (0, -2)):
+        rows[cy + dy][cx + dx] = 'f'
+    for (dx, dy) in ((0, 0), (-1, 0), (0, -1)):
+        rows[cy + dy][cx + dx] = 'F'
+    for (dx, dy) in ((-2, -2), (2, -2), (-3, 1), (3, 1), (-1, 3), (1, 3), (2, 2), (-2, 2)):
+        if rows[cy + dy][cx + dx] not in 'fxF':
+            rows[cy + dy][cx + dx] = 'D'
+    return _tile_img(rows)
+
+
+BLOCK_DRAW = {'urgestein': urgestein, 'panzer': panzer, 'glut': glut}
+
+
+def frames_for(kind, table=None):
+    fn, n, ramps = (table or DRAW)[kind]
     return [to_img(fn(v), ramps[v] if ramps else 'lila') for v in range(n)]
 
 
@@ -937,3 +1261,32 @@ def add_hoehlendeko(sheets):
             img.paste((0, 0, 0, 0), (x, y, x + fw, y + fh))
             img.paste(im, (x, y), im)
     sheets['cave_deco'] = (img, fw, fh, anims)
+    for name, table in EXTRA.items():
+        if name in sheets:
+            sheets[name] = _replace(sheets[name], table)
+    if 'block_kind' in sheets:
+        img, fw, fh, anims = sheets['block_kind']
+        img = img.copy()
+        cols = img.width // fw
+        for kind, fn in BLOCK_DRAW.items():
+            for k, f in enumerate(anims[kind]['frames']):
+                im = fn(k % 4)
+                img.paste(im, ((f % cols) * fw, (f // cols) * fh))
+        sheets['block_kind'] = (img, fw, fh, anims)
+
+
+def _replace(sheet, table):
+    img, fw, fh, anims = sheet
+    img = img.copy()
+    cols = img.width // fw
+    for kind in table:
+        a = anims.get(kind)
+        if not a:
+            continue
+        new = frames_for(kind, table)
+        for k, f in enumerate(a['frames']):
+            im = new[k % len(new)]
+            x, y = (f % cols) * fw, (f // cols) * fh
+            img.paste((0, 0, 0, 0), (x, y, x + fw, y + fh))
+            img.paste(im, (x, y), im)
+    return (img, fw, fh, anims)
