@@ -3319,10 +3319,11 @@ export class Game {
       this.boom(b.x, this.binTop, 14, 0.6);
       for (const k of [bin - 1, bin + 1]) if (k >= 0 && k < this.binCount) this.binFlash[k] = 1;
     }
-    const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * pegLvMult(b.lvSum || 0) * this.px.onLand(b, bin));
+    const gain = this.capPlinko(b, b.value * mult * (1 + st.pegBonus * b.hits) * pegLvMult(b.lvSum || 0) * this.px.onLand(b, bin) * this.px.ziel.mult(bin));
     this.binFlash[bin] = 1;
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2, !!b.bonus);
+    this.px.ziel.onLand(b, bin);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
     // Runde 27 (ruhiges Brett): kleiner Ring, Funken nur bei großen Fächern

@@ -8,6 +8,7 @@ import { losChance, losCooldown } from './luck';
 import { autoDropEvery } from './autoshop';
 import { bellCount, bellPause, BELL_MULT, BELL_RING, chainCount, CHAIN_FULL, CHAIN_LEN, CHAIN_STEP, spinnerCount, SPIN_MULT } from './spezialnaegel';
 import { binEventEvery, blitzPegs, blitzTargets, BLITZ_CHARGE, BLITZ_MULT, GOLD_MULT, kometChance, schatzChance, starPegs, STAR_MULT } from './plinkofun';
+import { zielBurst, zielMult, zielNeed, ZIEL_MAX } from './zielfach';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -53,6 +54,9 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
     effect: l => `${spinnerCount(l)} ${spinnerCount(l) === 1 ? 'Drehkreuz wirbelt' : 'Drehkreuze wirbeln'} Kugeln zur Seite (einmal ${x(SPIN_MULT)})` },
   { id: 'glockpeg', name: 'Glocken-Nägel', group: 'Nagelbrett', baseCost: 1200000, growth: 2.8, max: 4, unlockOre: 600000,
     effect: l => `${bellCount(l)} ${bellCount(l) === 1 ? 'Glocke läutet' : 'Glocken läuten'} das Fach darunter golden (${x(BELL_MULT)}, ${BELL_RING} s, Pause ${fmt(bellPause(l))} s)` },
+  // Runde 39: Zielfach (Klick auf ein Fach), siehe data/zielfach.ts
+  { id: 'zielfach', name: 'Zielfach', group: 'Nagelbrett', baseCost: 40000, growth: 2.6, max: ZIEL_MAX, unlockOre: 20000,
+    effect: l => `Klick auf ein Fach = Ziel: Kugeln dort ${x(zielMult(l))}, alle ${zielNeed(l)} Treffer Volltreffer (${zielBurst(l)} Kugelwerte)` },
   // Glücksspiel
   { id: 'binevent', name: 'Fächer-Überraschung', group: 'Glücksspiel', baseCost: 20000, growth: 2.5, max: 6, unlockOre: 10000,
     effect: l => `etwa alle ${fmt(binEventEvery(l))} s: Goldfach (×${GOLD_MULT}), ?-Fach, Glücks-Ballon oder Kugelschauer` },
