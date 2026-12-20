@@ -267,7 +267,7 @@ export class Cozy {
         if (d < bd) { bd = d; best = [sx, fire]; }
         continue;
       }
-      const kind = restAt(x, cy, base + cy, freeR, f.rows);
+      const kind = this.g.rockscape?.sceneNear(x, cy, 1) ? null : restAt(x, cy, base + cy, freeR, f.rows);
       const def = kind ? REST_KINDS.find(r => r.id === kind) : null;
       if (def && !def.hang) {
         const ox = L + 3 + Math.floor(h3(x, cy, 3) * 10);

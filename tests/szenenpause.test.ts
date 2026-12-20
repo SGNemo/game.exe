@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SCENE_SLOTS, SCENES, sceneX, TOP_W, type Top } from '../src/world/rocktops';
+import { AREAL_SCENES, SCENE_SLOTS, SCENES, sceneX, TOP_W, type Top } from '../src/world/rocktops';
 
 describe('Krümel nutzen Fels-Szenen in Pausen (Runde 36)', () => {
   it('jede Szene hat Plätze im Bild, mit Abstand zueinander', () => {
-    for (const v of Object.values(SCENES)) {
-      const id = v!.id, w = TOP_W[id] * 16, slots = SCENE_SLOTS[id];
+    for (const v of [...Object.values(SCENES).flatMap(l => l!), ...Object.values(AREAL_SCENES)]) {
+      const id = v.id, w = TOP_W[id] * 16, slots = SCENE_SLOTS[id];
       expect(slots?.length, id).toBeGreaterThan(0);
       for (const s of slots!) {
         expect(s.x).toBeGreaterThanOrEqual(4); expect(s.x).toBeLessThan(w - 4);

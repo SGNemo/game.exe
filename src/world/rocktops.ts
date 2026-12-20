@@ -12,11 +12,15 @@ import { TOP_ART } from './topart';
 import { FAMILY_TOPS, STILL_TOPS, type Family } from './decotheme';
 
 export type TopId = 'skelett' | 'steinmann' | 'zelt' | 'laterne' | 'pilze' | 'kristalle' | 'busch' | 'kiste' | 'schild' | 'bank' | 'nest' | 'statue' | 'glut'
-  | 'rastplatz' | 'grabung' | 'kristallgarten' | 'pilzhain' | 'esse';
+  | 'rastplatz' | 'grabung' | 'kristallgarten' | 'pilzhain' | 'esse'
+  | 'vorrat' | 'werkbank' | 'gedenkplatz' | 'schleiferei' | 'tuempel' | 'schmelze'
+  | 'moosgarten' | 'muenzberg' | 'jadeschrein' | 'harzzapfer' | 'kerzenaltar' | 'perlenbank' | 'wohnecke' | 'zahnradlager' | 'spukecke';
 /** Breite in Zellen. */
 export const TOP_W: Record<TopId, number> = {
   skelett: 3, steinmann: 1, zelt: 2, laterne: 1, pilze: 1, kristalle: 1, busch: 1, kiste: 1, schild: 1, bank: 2, nest: 1, statue: 1, glut: 1,
   rastplatz: 5, grabung: 5, kristallgarten: 4, pilzhain: 4, esse: 4,
+  vorrat: 4, werkbank: 4, gedenkplatz: 4, schleiferei: 4, tuempel: 4, schmelze: 4,
+  moosgarten: 4, muenzberg: 4, jadeschrein: 4, harzzapfer: 4, kerzenaltar: 4, perlenbank: 4, wohnecke: 4, zahnradlager: 4, spukecke: 4,
 };
 
 /**
@@ -24,17 +28,28 @@ export const TOP_W: Record<TopId, number> = {
  * zusammen eine kleine Geschichte erzählen. Nur auf langen flachen Oberseiten (Breite + `SCENE_PAD` frei), nur im
  * Bereich ihrer Deko-Familie und zum Fels-Stil passend, selten (`SCENE_SHARE`) und mit großem Abstand (`SCENE_NEAR`).
  */
-export const SCENES: Partial<Record<Family, { id: TopId; stil: FelsStil[] | null }>> = {
-  wohnlich: { id: 'rastplatz', stil: null },
-  knochen: { id: 'grabung', stil: ['erde', 'lehm', 'stein', 'see', 'asche', 'magma'] },
-  glanz: { id: 'kristallgarten', stil: null },
-  wild: { id: 'pilzhain', stil: ['erde', 'lehm', 'stein', 'see'] },
-  glut: { id: 'esse', stil: null },
+type SceneDef = { id: TopId; stil: FelsStil[] | null };
+const SOFT: FelsStil[] = ['erde', 'lehm', 'stein', 'see'];
+/** Runde 36b: 2–3 Varianten je Familie (gewählt fest je Ort). */
+export const SCENES: Partial<Record<Family, SceneDef[]>> = {
+  wohnlich: [{ id: 'rastplatz', stil: null }, { id: 'vorrat', stil: null }, { id: 'werkbank', stil: null }],
+  knochen: [{ id: 'grabung', stil: [...SOFT, 'asche', 'magma'] }, { id: 'gedenkplatz', stil: null }],
+  glanz: [{ id: 'kristallgarten', stil: null }, { id: 'schleiferei', stil: null }],
+  wild: [{ id: 'pilzhain', stil: SOFT }, { id: 'tuempel', stil: SOFT }],
+  glut: [{ id: 'esse', stil: null }, { id: 'schmelze', stil: null }],
 };
+/** Runde 36b: eigene Szene je Areal-Art (Höhlen-Id des Areals), geht vor der Familie. */
+export const AREAL_SCENES: Record<string, SceneDef> = {
+  moos: { id: 'moosgarten', stil: null }, schatz: { id: 'muenzberg', stil: null }, jade: { id: 'jadeschrein', stil: null },
+  bernstein: { id: 'harzzapfer', stil: null }, halle: { id: 'kerzenaltar', stil: null }, koralle: { id: 'perlenbank', stil: null },
+  stube: { id: 'wohnecke', stil: null }, uhr: { id: 'zahnradlager', stil: null }, geist: { id: 'spukecke', stil: null },
+};
+/** Areale sind klein: dort Szenen häufiger und dichter. */
+export const AREAL_SCENE_SHARE = 0.8, AREAL_SCENE_NEAR = 14;
 export const SCENE_SHARE = 0.5;
 export const SCENE_PAD = 2;
 export const SCENE_NEAR = 36;
-const SCENE_IDS = new Set<TopId>(Object.values(SCENES).map(v => v!.id));
+const SCENE_IDS = new Set<TopId>([...Object.values(SCENES).flatMap(v => v!.map(d => d.id)), ...Object.values(AREAL_SCENES).map(d => d.id)]);
 export const isScene = (id: TopId) => SCENE_IDS.has(id);
 /** Höhe des Bildes in Pixeln (unterste Reihe sitzt auf der Fels-Oberkante). */
 export const TOP_H = 26;
@@ -61,7 +76,7 @@ export const TOP_NEAR = 14;
  * gleiche Art nie in der Nähe. `gx0/gy0` = globale Lage der Zelle (0,0).
  */
 export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: number, gy0: number,
-  stilAt: (x: number, y: number) => FelsStil, famAt?: (x: number, y: number) => Family): Top[] {
+  stilAt: (x: number, y: number) => FelsStil, famAt?: (x: number, y: number) => Family, caveAt?: (x: number, y: number) => string): Top[] {
   const out: Top[] = [];
   const isTop = (x: number, y: number) => y > 0 && x >= 0 && x < cols && mask[y * cols + x] === 1 && mask[(y - 1) * cols + x] === 0;
   for (let y = 1; y < rows; y++) {
@@ -73,11 +88,13 @@ export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: numb
       const len = x1 - x + 1, gx = gx0 + x, gy = gy0 + y;
       // Runde 35: nur Dinge, die zum Deko-Thema darüber passen; stille Bereiche bleiben meist leer
       const fam = famAt?.(x, y);
-      const sc = fam ? SCENES[fam] : undefined;
-      if (sc && len >= TOP_W[sc.id] + SCENE_PAD && hh2(gx, gy, 86) < SCENE_SHARE) {
-        const st = stilAt(x, y), w = TOP_W[sc.id];
+      const ar = famAt ? AREAL_SCENES[caveAt?.(x, y) ?? ''] : undefined;
+      const fl = fam ? SCENES[fam] : undefined;
+      const sc = ar ?? (fl ? fl[Math.floor(hh2(gx >> 3, gy, 89) * fl.length)] : undefined);
+      if (sc && len >= TOP_W[sc.id] + SCENE_PAD && hh2(gx, gy, 86) < (ar ? AREAL_SCENE_SHARE : SCENE_SHARE)) {
+        const st = stilAt(x, y), w = TOP_W[sc.id], near = ar ? AREAL_SCENE_NEAR : SCENE_NEAR;
         const px = x + 1 + Math.floor(hh2(gx, gy, 87) * (len - w - 1));
-        const far = out.every(o => !isScene(o.id) || Math.max(Math.abs(o.x - px), Math.abs(o.y - y) * 2) >= SCENE_NEAR);
+        const far = out.every(o => !isScene(o.id) || Math.max(Math.abs(o.x - px), Math.abs(o.y - y) * 2) >= (o.id === sc.id ? Math.max(near, SCENE_NEAR) : near));
         if ((!sc.stil || sc.stil.includes(st)) && far) {
           out.push({ id: sc.id, x: px, y, w, stil: st, flip: hh2(gx, gy, 88) < 0.5 });
           x = x1 + 1;
@@ -120,6 +137,22 @@ export const SCENE_SLOTS: Partial<Record<TopId, SceneSlot[]>> = {
   grabung: [{ x: 37, face: 18, act: 'dig' }, { x: 67, face: 74, act: 'look' }],
   kristallgarten: [{ x: 27, face: 12, act: 'look' }, { x: 49, face: 56, act: 'look' }],
   pilzhain: [{ x: 26, face: 19, act: 'snack' }, { x: 11, face: 19, act: 'sit' }],
+  // Runde 36b
+  vorrat: [{ x: 30, face: 38, act: 'look' }, { x: 46, face: 52, act: 'look' }],
+  werkbank: [{ x: 16, face: 14, act: 'hammer' }, { x: 53, face: 42, act: 'look' }],
+  gedenkplatz: [{ x: 40, face: 33, act: 'look' }, { x: 26, face: 13, act: 'look' }],
+  schleiferei: [{ x: 24, face: 14, act: 'hammer' }, { x: 52, face: 40, act: 'look' }],
+  tuempel: [{ x: 52, face: 30, act: 'sit' }, { x: 58, face: 37, act: 'look' }],
+  schmelze: [{ x: 26, face: 14, act: 'hammer' }, { x: 50, face: 38, act: 'look' }],
+  moosgarten: [{ x: 34, face: 20, act: 'dig' }, { x: 16, face: 22, act: 'look' }],
+  muenzberg: [{ x: 26, face: 15, act: 'look' }, { x: 42, face: 34, act: 'look' }],
+  jadeschrein: [{ x: 13, face: 32, act: 'look' }, { x: 50, face: 32, act: 'look' }],
+  harzzapfer: [{ x: 23, face: 16, act: 'look' }, { x: 49, face: 44, act: 'look' }],
+  kerzenaltar: [{ x: 36, face: 32, act: 'look' }, { x: 16, face: 8, act: 'warm' }],
+  perlenbank: [{ x: 21, face: 30, act: 'look' }, { x: 54, face: 50, act: 'look' }],
+  wohnecke: [{ x: 13, face: 28, act: 'sit', lift: 5 }, { x: 33, face: 43, act: 'look' }],
+  zahnradlager: [{ x: 20, face: 11, act: 'hammer' }, { x: 47, face: 52, act: 'look' }],
+  spukecke: [{ x: 20, face: 28, act: 'look' }, { x: 37, face: 44, act: 'look' }],
 };
 /** Bild-Pixel einer Szene → Welt-x (linke Kante `L`), mit Spiegelung. */
 export const sceneX = (t: Top, px: number, L: number) => L + (t.flip ? t.w * 16 - 1 - px : px);
@@ -139,6 +172,13 @@ export function topLight(t: Top): [number, number, string, number, number, boole
     case 'kristallgarten': return [10, 9, rgb, 16, 0.35, false];
     case 'pilzhain': return [19, 18, '122,224,255', 16, 0.3, false];
     case 'esse': return [14, 5, '255,140,70', 18, 0.45, true];
+    case 'schmelze': return [14, 4, '255,140,70', 16, 0.4, true];
+    case 'gedenkplatz': return [32, 5, '255,190,110', 12, 0.3, true];
+    case 'kerzenaltar': return [32, 14, '255,190,110', 18, 0.4, true];
+    case 'jadeschrein': return [32, 6, rgb, 16, 0.4, false];
+    case 'schleiferei': return [40, 11, rgb, 12, 0.3, false];
+    case 'spukecke': return [44, 10, '150,230,200', 14, 0.3, false];
+    case 'muenzberg': return [16, 6, '255,210,120', 14, 0.25, true];
     default: return null;
   }
 }
