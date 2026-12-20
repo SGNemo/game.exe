@@ -226,9 +226,13 @@ def quad(P, sp, q):
             P.add(legm(fx + 1.5 + lo[1], top), ramp(shift(leg_c, -0.25)), base=1)
             P.add(legm(bkx + 1.5 + lo[3], top), ramp(shift(leg_c, -0.25)), base=1)
     # Körper
-    pid = P.add(P.ell(bx, by, brx, bry2), rb, grad=0.3)
+    body = P.ell(bx, by, brx, bry2)
+    pid = P.add(body, rb, grad=0.3)
+    if sp.get("fur", True):
+        fur_marks(P, body, pid, by - bry2)
     if belly:
-        P.add(P.ell(bx + 1, by + bry * 0.45, brx * 0.7, bry * 0.5) & P.ell(bx, by, brx, bry2), ramp(belly), rim=False, sep=False, base=2)
+        bm = P.ell(bx + 1, by + bry * 0.45, brx * 0.7, bry * 0.5) & body
+        P.add(tuft_edge(bm), ramp(belly), rim=False, sep=False, base=2)
     if sp.get("body_fx"):
         sp["body_fx"](P, bx, by, brx, bry2, q, pid)
     if not lie:
@@ -238,6 +242,9 @@ def quad(P, sp, q):
         if sp.get("paws"):
             P.add(P.ell(fx + lo[0], G - 0.8, lt + 0.3, 1), ramp(sp["paws"]), sep=False)
             P.add(P.ell(bkx + lo[2], G - 0.8, lt + 0.3, 1), ramp(sp["paws"]), sep=False)
+        # Zehen: kleine Kerbe vorn an jedem nahen Fuß
+        for x in (fx + lo[0], bkx + lo[2]):
+            P.mark(prect(P, int(round(x)), G - 1, int(round(x)) + 1, G), -2)
     else:
         P.add(P.ell(hcx + 2, G - 1, 3, 1.4), ramp(sp.get("legcol", B)))
     # Ohr hinten
@@ -265,7 +272,15 @@ def quad(P, sp, q):
             P.add(m, ramp(shift(sp.get("earcol", B), -0.18)))
     # Kopf
     hrx, hry = sp.get("hrx", hr), sp.get("hry", hr - 0.5)
-    hpid = P.add(P.ell(hcx, hcy, hrx, hry), rb, grad=0.25)
+    headm = P.ell(hcx, hcy, hrx, hry)
+    if sp.get("fur", True) and sp.get("fluff", True) and not lie:
+        # Fell-Büschel an der Wange hinten unten (zackige Silhouette statt glattem Kreis)
+        for k in range(3):
+            ax, ay = hcx - hrx * 0.55 + k * 1.6, hcy + hry * 0.75
+            headm |= P.poly([(ax - 1.2, ay - 1.5), (ax - 0.6 - (k == 0), ay + 1.6), (ax + 1.2, ay - 1)])
+    hpid = P.add(headm, rb, grad=0.25)
+    if sp.get("fur", True):
+        fur_marks(P, P.ell(hcx, hcy, hrx, hry), hpid, 0)
     snout = sp.get("snout", 0)
     if snout:
         P.add(P.ell(hcx + hrx - 1 + snout * 0.3, hcy + 1.5, snout, 2.2), ramp(sp.get("snoutcol", B)), sep=False, rim=True)
@@ -875,8 +890,8 @@ SPECIES = {
     "kroete": (frog, dict(col=("#7ae8ff", "#3a8ab0", "#ffffff"), belly="#d8f8ff", body_fx=crystal_back, brx=8.5)),
     "panda": (quad, dict(col=("#f8f4ff", "#2a2438", "#9aff9a"), ear="round", earcol="#2a2438", earsize=1.2, tail="stub", hr=6.5, hy=-5, brx=9, bry=6.5, leg=3, legcol="#2a2438", body_fx=panda_body, head_fx=panda_head, noblush=False, smile=True)),
     "axolotl": (frog, dict(col=("#ff9ad0", "#b0508a", "#c89aff"), belly="#ffd0ea", tail=True, gills=True, long=2, bump=False)),
-    "drache": (quad, dict(col=("#ff7a4a", "#9a2a1a", "#ffd166"), belly="#ffd88a", ear="none", wings=True, tail="dragon", head_fx=horns, hr=6, hy=-5, brx=8.5, bry=5.5, leg=3.5, snout=2.4, legcol="#d8582a", body_fx=dots("#ffd166", 3))),
-    "fohlen": (quad, dict(col=("#e8e0ff", "#8a7ac8", "#ffd166"), ear="horse", tail="horse", tailcol="#ffd166", head_fx=star_mane, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.6, legcol="#d8d0f8", paws="#8a7ac8")),
+    "drache": (quad, dict(fur=False, col=("#ff7a4a", "#9a2a1a", "#ffd166"), belly="#ffd88a", ear="none", wings=True, tail="dragon", head_fx=horns, hr=6, hy=-5, brx=8.5, bry=5.5, leg=3.5, snout=2.4, legcol="#d8582a", body_fx=dots("#ffd166", 3))),
+    "fohlen": (quad, dict(fluff=False, col=("#e8e0ff", "#8a7ac8", "#ffd166"), ear="horse", tail="horse", tailcol="#ffd166", head_fx=star_mane, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.6, legcol="#d8d0f8", paws="#8a7ac8")),
     "maulwurf": (quad, dict(col=("#5a5068", "#2e2836", "#ff9ab0"), ear="none", tail="stub", hr=5.5, hy=-3, brx=9, bry=6, leg=2, snout=2, snoutcol="#ff9ab0", nose="#ff6a90", paws="#ffb0c0", head_fx=light_face("#8a8098"))),
     "motte": (bug, dict(col=("#fbf4e6", "#a89070", "#ffe36a"), wing="#ddd0f2", moth=True)),
     "schildkroete": (turtle, dict(col=("#6ab05a", "#3a6a3a", "#e0a0ff"), skin="#a8d890", shroom=True)),
@@ -885,7 +900,7 @@ SPECIES = {
     "sternkatze": (quad, dict(col=("#3a3a7a", "#1e1a48", "#ffd25a"), ear="point", earin="#7a6ab8", tail="thin", tailcol="#3a3a7a", hr=5.8, hy=-5, brx=8, bry=4.8, leg=4.5, snout=0, nose="#ff9ad0", body_fx=dots("#ffd25a", 5, True), head_fx=lambda P, x, y, rx, ry, q, pid: P.dot(x - 2, y - ry + 1, "#ffd25a"))),
     "leerqualle": (jelly, dict(col=("#c8a8ff", "#6a4ab0", "#f0e8ff"))),
     "phoenix": (bird, dict(col=("#ff6a4a", "#b02a2a", "#ffd27a"), belly="#ffd27a", crest="#ffc04a", r=7.5)),
-    "weltenhirsch": (quad, dict(col=("#e8c0d8", "#9a5a8a", "#7aff9a"), belly="#fff0f8", ear="point", earsize=0.8, tail="puff", head_fx=antlers, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.2, legcol="#c89ab8", body_fx=dots("#ffffff", 4))),
+    "weltenhirsch": (quad, dict(fluff=False, col=("#e8c0d8", "#9a5a8a", "#7aff9a"), belly="#fff0f8", ear="point", earsize=0.8, tail="puff", head_fx=antlers, hr=5, hy=-7, brx=8.5, bry=5, leg=7, legw=1.4, snout=2.2, legcol="#c89ab8", body_fx=dots("#ffffff", 4))),
     "himmelswal": (whale, dict(col=("#9ad8ff", "#3a6aa8", "#ffffff"))),
     "dachs": (quad, dict(col=("#a8a4b8", "#2e2a3a", "#f4f0e8"), ear="small", tail="stub", head_fx=both(light_face("#f4f0e8"), stripe_head), hr=5.5, hy=-3, brx=9, bry=5.5, leg=2.5, snout=2.4, snoutcol="#f4f0e8", legcol="#2e2a3a")),
     "eichhorn": (quad, dict(col=("#e07a40", "#8a3a1a", "#ffe0b0"), belly="#ffe8c8", ear="tuft", earsize=0.9, tuftcol="#8a3a1a", tail="curl", tailcol="#e88a4a", hr=5, hy=-6, brx=6.5, bry=5, leg=3, snout=1.2)),
@@ -903,7 +918,7 @@ SPECIES.update({
     "dachs": (quad, dict(col=("#9a96a8", "#3a3448", "#f4f0e8"), belly="#3a3448", ear="small", earcol="#f4f0e8", earsize=1.2, tail="stub", head_fx=badger_face, hr=5.4, hry=4.6, hy=-2.5, brx=9.5, bry=5.5, leg=2.6, snout=2.6, snoutcol="#f4f0e8", nose="#1a1420", legcol="#2e2a3a", paws="#1e1a28", body_fx=dots("#b8b4c4", 5))),
     "phoenix": (bird, dict(col=("#ff6a4a", "#b02a2a", "#ffd27a"), belly="#ffd27a", crest="#ffc04a", r=7.5, plume=True)),
     "libelle": (dragonfly, dict(col=("#4ac0e8", "#2a5a9a", "#7affc8"), wing="#d8f4ff")),
-    "glutferkel": (quad, dict(col=("#ffa890", "#b04a3a", "#ffe36a"), ear="point", earsize=0.75, earin="#ffd0c0", tail="none", hr=5.8, hy=-3, brx=9, bry=6, leg=2.8, snout=0, nose="#ffa890", paws="#7a3a30", head_fx=pig_snout, body_fx=both(dots("#ffe36a", 4, True), curly_tail))),
+    "glutferkel": (quad, dict(fluff=False, col=("#ffa890", "#b04a3a", "#ffe36a"), ear="point", earsize=0.75, earin="#ffd0c0", tail="none", hr=5.8, hy=-3, brx=9, bry=6, leg=2.8, snout=0, nose="#ffa890", paws="#7a3a30", head_fx=pig_snout, body_fx=both(dots("#ffe36a", 4, True), curly_tail))),
     "otter": (quad, dict(col=("#8a6448", "#4a3424", "#d8c0a0"), belly="#e8d4b0", ear="small", earsize=1.1, tail="long", hr=5.4, hy=-3.5, brx=9, bry=5, leg=3.2, snout=2.2, snoutcol="#eadcc0", nose="#2a1a18", paws="#4a3424", head_fx=both(cheeks("#e0cca8"), whiskers("#fff4e0")))),
     "maulwurf": (quad, dict(col=("#5a5068", "#2e2836", "#ff9ab0"), ear="none", tail="stub", hr=5.5, hy=-3, brx=9, bry=6, leg=2, snout=2, snoutcol="#ff9ab0", nose="#ff6a90", paws="#ffb0c0", head_fx=both(light_face("#8a8098"), whiskers("#d8d0e0")), body_fx=mole_hands)),
 })
@@ -926,16 +941,59 @@ def baby_spec(fn, sp):
     return b
 
 
+# ------------------------------------------------------------------ Runde 29b: Pixel-Details statt glatter Flächen
+# Wunsch der Person: Tiere sollen klar nach Pixel-Art aussehen, mit mehr Details, nicht nur rund.
+_YY, _XX = np.mgrid[0:H, 0:W]
+
+
+def fur_marks(P, body, pid, top):
+    """Fell: kurze schräge Striche unten/hinten dunkler, Glanz-Sprenkel oben heller (echtes Pixel-Raster)."""
+    inner = body.copy()
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        inner &= np.roll(np.roll(body, dy, 0), dx, 1)
+    rows = np.where(body.any(axis=1))[0]
+    if not len(rows):
+        return
+    top, h = rows[0], max(1, rows[-1] - rows[0])
+    rel = (_YY - top) / h
+    strokes = ((_XX + _YY * 2) % 5 == 0) & ((_XX * 3 + _YY) % 7 < 3) & (rel > 0.45)
+    P.mark(inner & strokes, -1, pid)
+    speck = ((_XX * 2 + _YY) % 6 == 0) & ((_XX + _YY * 3) % 5 < 2) & (rel < 0.4) & (rel > 0.12)
+    P.mark(inner & speck, 1, pid)
+
+
+def tuft_edge(m):
+    """Obere Kante einer Fläche (Bauch, Brust) als Fell-Zacken statt glatter Linie."""
+    top = m & ~np.roll(m, 1, 0)
+    return m & ~(top & (_XX % 2 == 0))
+
+
+def selout(img):
+    """Pixel-Art-Umriss: oben/links nur dunkle Fassung der Farbe innen, unten/rechts dunkler Umriss."""
+    a = np.array(img).astype(np.int32)
+    ol = np.array(hx(OUT_LINE))
+    is_ol = (a[..., 3] > 0) & (np.abs(a[..., :3] - ol).sum(-1) < 6)
+    fill = (a[..., 3] > 0) & ~is_ol
+    out = a.copy()
+    for dy, dx in ((1, 0), (0, 1), (1, 1)):  # Nachbar unten / rechts ist Fläche = Umriss oben/links
+        nb_fill = np.roll(np.roll(fill, -dy, 0), -dx, 1)
+        nb_col = np.roll(np.roll(a, -dy, 0), -dx, 1)
+        sel = is_ol & nb_fill & (out[..., :3] == ol).all(-1)
+        out[sel, :3] = (nb_col[sel, :3] * 0.42 + ol * 0.58).astype(np.int32)
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def paint(id_, q, baby=False):
     fn, sp = SPECIES[id_]
     seed = zlib.crc32(id_.encode()) & 0xffff
     if baby:
         P = BabyPic(W, H, seed=seed, outline=OUT_LINE)
         fn(P, baby_spec(fn, sp), q)
+        return selout(P.render())
     else:
         P = Pic(W, H, seed=seed, outline=OUT_LINE)
         fn(P, sp, q)
-    return P.render()
+    return selout(P.render())
 
 
 def build(id_):
