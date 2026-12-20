@@ -1987,6 +1987,8 @@ def main():
     sprites_uiicons2.add_uiicons2(sheets)
     import sprites_bloecke2  # Runde 31: Bombe und Kernsplitter-Blöcke neu
     sprites_bloecke2.add_bloecke2(sheets)
+    import sprites_detail42  # Runde 42: glatte Flächen mit Volumen und Struktur (Wolken …)
+    sprites_detail42.add_detail42(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
