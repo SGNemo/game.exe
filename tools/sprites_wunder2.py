@@ -43,12 +43,12 @@ def coins(p, box, n, seed):
 
 
 def drache(f):
-    p = Pic(W, H, seed=61, S=S)
+    p = Pic(W, H, seed=61, vol=True, texk=.3, S=S)
     br = f % 2            # Atmen: Rücken hebt sich um 1
     p.add(p.ell(90, 101, 80, 11), ROCK, base=1, tex=.12, grad=0)
     # Goldberg hinter dem Drachen + Haufen davor
     back = p.ell(112, 82, 46, 18) | p.ell(150, 88, 14, 10) | p.ell(70, 90, 26, 10)
-    p.add(back, GOLDC, base=2, grad=.2)
+    p.add(back, GOLDC, base=2, grad=.2, tex=.2)
     coins(p, (68, 64, 158, 98), 120, 3)
     # Truhe rechts, halb im Gold
     p.add(p.rect(136, 70, 156, 84), WOOD, base=3)
@@ -56,16 +56,16 @@ def drache(f):
     p.add(p.rect(136, 64, 156, 71) & p.ell(146, 71, 11, 7), WOOD, base=4)
     for x in (139, 152):
         p.add(p.rect(x, 64, x + 2, 84), GOLDC, base=3, grad=0, sep=False)
-    p.add(p.rect(144, 73, 148, 77), GOLDC, base=4, grad=0)
-    p.add(p.ell(146, 86, 14, 5) | p.ell(128, 88, 10, 5), GOLDC, base=3, grad=0)
+    p.add(p.rect(144, 73, 148, 77), GOLDC, base=4, grad=0, tex=.2)
+    p.add(p.ell(146, 86, 14, 5) | p.ell(128, 88, 10, 5), GOLDC, base=3, grad=0, tex=.2)
     coins(p, (128, 82, 160, 92), 30, 5)
     # Schwanz hinten herum nach vorne
     tail = [(124, 70 - br), (150, 66), (158, 94), (120, 94)]
-    p.add(p.taper(tail, 12, 4, 50), DRAGON, base=3, grad=.25)
+    p.add(p.taper(tail, 12, 4, 50), DRAGON, base=3, grad=.25, tex=.2)
     for (x, y), w in _taper_pts(tail, 12, 4, 9)[1:-1]:
         p.add(p.poly([(x - 2, y - w / 2 + 1), (x, y - w / 2 - 3), (x + 2, y - w / 2 + 1)]), HORN, base=2, grad=0, sep=False)
     tx, ty = bez(tail, 1)
-    p.add(p.poly([(tx + 2, ty - 1), (tx - 5, ty - 6), (tx - 11, ty), (tx - 5, ty + 4)]), DRAGON, base=2, grad=0)
+    p.add(p.poly([(tx + 2, ty - 1), (tx - 5, ty - 6), (tx - 11, ty), (tx - 5, ty + 4)]), DRAGON, base=2, grad=0, tex=.2)
     # Flügel hinter dem Körper
     sh_x, sh_y = 92, 50 - br
     elb = (98, 30 - br)
@@ -82,12 +82,12 @@ def drache(f):
         prev = e
     for e in ends:
         p.add(p.taper([wr, ((wr[0] + e[0]) / 2 + 2, (wr[1] + e[1]) / 2 - 2), e], 2.4, 1.2, 20), DRAGON, base=4, grad=0, sep=False)
-    p.add(p.taper([(sh_x, sh_y), elb, wr], 5, 3, 30), DRAGON, base=4, grad=0)
-    p.add(p.circ(*wr, 2.4), DRAGON, base=5, grad=0)
+    p.add(p.taper([(sh_x, sh_y), elb, wr], 5, 3, 30), DRAGON, base=4, grad=0, tex=.2)
+    p.add(p.circ(*wr, 2.4), DRAGON, base=5, grad=0, tex=.2)
     p.add(p.poly([(wr[0] - 2, wr[1] - 1), (wr[0] - 6, wr[1] - 7), (wr[0] + 1, wr[1] - 2)]), HORN, base=3, grad=0)
     # Körper: runder Rücken
     body = p.ell(108, 64 - br, 27, 19 + br) | p.ell(88, 70, 12, 12)
-    pb = p.add(body, DRAGON, base=3, grad=.3)
+    pb = p.add(body, DRAGON, base=3, grad=.3, tex=.2)
     p.mark(p.ell(108, 48 - br, 20, 4) & (p.part == pb), -1)          # dunkler Rückenstreif
     for i in range(6):                                              # Rücken-Zacken
         a = math.pi * (.88 - i * .12)
@@ -106,35 +106,35 @@ def drache(f):
     for i in range(8):
         p.mark(p.rect(74 + i * 6.4, 78, 75 + i * 6.4, 92) & belly, -1)
     # Hinterbein
-    p.add(p.ell(122, 78 - br, 11, 11), DRAGON, base=3)
+    p.add(p.ell(122, 78 - br, 11, 11), DRAGON, base=3, tex=.2)
     p.mark(p.ell(119, 74 - br, 6, 5), 1)
-    p.add(p.ell(118, 90, 10, 4), DRAGON, base=2, grad=0)
+    p.add(p.ell(118, 90, 10, 4), DRAGON, base=2, grad=0, tex=.2)
     for k in range(3):
         p.add(p.poly([(109 + k * 4, 90), (107 + k * 4, 94), (111 + k * 4, 92)]), HORN, base=4, grad=0, sep=False)
     # Goldhaufen vorne: der Drache liegt darin
     front = p.ell(92, 96, 56, 9) | p.ell(60, 94, 20, 7) | p.ell(122, 95, 18, 7)
-    p.add(front, GOLDC, base=3, grad=.2)
+    p.add(front, GOLDC, base=3, grad=.2, tex=.2)
     coins(p, (40, 88, 146, 98), 120, 9)
-    p.add(p.poly([(76, 84), (82, 84), (80, 88), (81, 92), (77, 92), (78, 88)]) | p.ell(79, 83, 4, 1.4), GOLDC, base=4, grad=0)
+    p.add(p.poly([(76, 84), (82, 84), (80, 88), (81, 92), (77, 92), (78, 88)]) | p.ell(79, 83, 4, 1.4), GOLDC, base=4, grad=0, tex=.2)
     for (x, y, c) in ((98, 90, GEM), (66, 92, ["#0a2a1a", "#145a32", "#1e8a4a", "#3ec46a", "#a0ffc0"]), (132, 93, GEM)):
         p.add(p.poly([(x, y - 2.5), (x + 2.5, y), (x, y + 2.5), (x - 2.5, y)]), c, base=3, grad=0, sep=False)
     # Hals im Bogen nach unten zum Kopf
     neck = [(88, 60 - br), (70, 50), (54, 58), (40, 70)]
-    pn = p.add(p.taper(neck, 13, 9, 50), DRAGON, base=3, grad=.25)
+    pn = p.add(p.taper(neck, 13, 9, 50), DRAGON, base=3, grad=.25, tex=.2)
     for (x, y), w in _taper_pts(neck, 13, 9, 6)[1:-1]:
         p.mark(p.circ(x, y + w * .3, w * .28) & (p.part == pn), 1)
     for (x, y), w in _taper_pts(neck, 13, 9, 6)[1:-1]:
         p.add(p.poly([(x - 2, y - w / 2 + 1), (x, y - w / 2 - 4), (x + 2, y - w / 2 + 1)]), HORN, base=2, grad=0, sep=False)
     # Vorderpfoten, Kopf liegt darauf
-    p.add(p.ell(50, 89, 12, 5), DRAGON, base=3)
+    p.add(p.ell(50, 89, 12, 5), DRAGON, base=3, tex=.2)
     for k in range(4):
         p.add(p.poly([(38 + k * 4, 90), (36 + k * 4, 95), (40 + k * 4, 93)]), HORN, base=4, grad=0, sep=False)
     # Kopf
     p.add(p.taper([(32, 66), (46, 58), (60, 58)], 4.5, 1.2, 24), HORN, base=3, grad=0)
     p.add(p.taper([(28, 68), (38, 62), (48, 64)], 3.2, 1, 20), HORN, base=2, grad=0)
-    p.add(p.poly([(4, 84), (14, 88), (36, 88), (40, 82), (12, 81)]), DRAGON, base=2, grad=0)   # Unterkiefer
+    p.add(p.poly([(4, 84), (14, 88), (36, 88), (40, 82), (12, 81)]), DRAGON, base=2, grad=0, tex=.2)   # Unterkiefer
     head = p.ell(30, 76, 14, 9.5) | p.poly([(4, 78), (10, 72), (22, 70), (24, 84), (4, 84)])
-    ph = p.add(head, DRAGON, base=4, grad=.2)
+    ph = p.add(head, DRAGON, base=4, grad=.2, tex=.2)
     p.add(p.poly([(20, 70), (32, 66), (38, 70), (26, 72)]), DRAGON, base=5, grad=0, sep=False)   # Brauenwulst
     p.mark(p.line([(6, 83), (32, 83)], 1) & (p.part == ph), -2)                                # Maul
     for k in range(4):
@@ -252,7 +252,7 @@ STARC = ["#3a2010", "#6e4418", "#a8702a", "#d8a040", "#f4cc6a", "#fff0b4"]
 GLOWC = ["#5a1e10", "#a8401a", "#e07030", "#ffa850", "#ffd890"]
 
 
-def stern(f):
+def stern(f, star=True, stones=True):
     p = Pic(W, H, seed=21, S=S)
     # Krater: Wall aus Fels, innen dunkel, Risse glühen
     p.add(p.ell(80, 84, 78, 14), CRATER, base=2, grad=.2)
@@ -270,10 +270,13 @@ def stern(f):
     for c in cracks:
         p.glow(p.line(c, 1), GLOWC[2] if f == 0 else GLOWC[3], 220)
     # ausgeworfene Steinchen, die noch schweben
-    for i in range(7):
+    for i in range(7 if stones else 0):
         x = 30 + i * 17 + (hsh(22, i) - .5) * 6
         y = 46 + hsh(22, i, 1) * 18 - f * (i % 2)
         p.add(p.ell(x, y, 1.8, 1.4), CRATER, base=3, grad=0)
+    if not star:
+        p.glow(p.ell(80, 82, 34, 5), "#ff9a4a", 40 if f else 28)
+        return p.render()
     # Stern: fünf Zacken, jede Zacke zwei Facetten (hell/dunkel)
     cx, cy = 80, 56 - f
     R, r = 30, 13
@@ -674,5 +677,217 @@ def waechter(f):
     return p.render()
 
 
-NEW = {"drache": drache, "wal": wal, "stern": stern, "schildkroete": schildkroete, "wurzel": wurzel,
-       "tor": tor, "stadt": stadt, "waechter": waechter}
+# ================================================================== Runde 41b (Feedback der Person)
+# Alte Fassungen hatten mehr Detail, die neuen die schönere Form. Mischungen: Wurzel = neue Form mit altem
+# Detail (Rinde, Knoten, Härchen, Moos, Leuchtpilze), Wal = alter Wal mit neuer Schwanzflosse,
+# Tor = neuer Rahmen mit altem Nebel-Wirbel. Stern, Schildkröte, Stadt, Wächter bleiben alt.
+
+def wurzel_mix(f):
+    import sprites_wunder as SW
+    p = Pic(W, H, seed=12, vol=True, texk=.3, S=S)
+    for (x, y, r) in ((14, 88, 9), (44, 92, 6), (120, 92, 7), (146, 86, 10), (84, 94, 6)):
+        p.add(p.ell(x, y, r * 1.2, r * .8), ROCK, base=2, tex=.06)
+        p.mark(p.line([(x - r * .5, y - r * .2), (x + r * .3, y + r * .3)], 1), -1)
+    rubble(p, 0, 160, 97, seed=12, big=5, mound=False)
+    tips = []
+    side = [([(22, 46), (34, 58), (28, 70)], 5), ([(138, 46), (126, 58), (132, 72)], 5), ([(50, 66), (40, 80), (24, 94)], 4),
+            ([(106, 66), (118, 80), (136, 94)], 4)]
+    for k, (pts, t0) in enumerate(side):
+        SW.root(p, pts, t0, 1.6, 30 + k, 0, ROOT, 2, tips, n=30)
+    roots = [([(64, 32), (30, 34), (12, 60), (8, 94)], 15), ([(70, 38), (46, 52), (58, 78), (38, 96)], 13),
+             ([(80, 40), (88, 62), (70, 80), (80, 96)], 13), ([(90, 38), (112, 52), (100, 78), (122, 96)], 13),
+             ([(96, 32), (130, 34), (148, 60), (152, 94)], 15)]
+    for k, (pts, t0) in enumerate(roots):
+        SW.root(p, pts, t0, 4, 40 + k, 1, ROOT, 3 if k % 2 else 2, tips, n=60)
+    # Stamm aus der Decke, unten weit in die Wurzeln ausgestellt
+    L = [bez([(46, 0), (62, 12), (64, 24), (58, 36)], k / 20) for k in range(21)]
+    R = [bez([(102, 36), (96, 24), (98, 12), (114, 0)], k / 20) for k in range(21)]
+    pid = p.add(p.poly(L + [(70, 40), (80, 42), (90, 40)] + R), ROOT, base=2, grad=.1, tex=.12)
+    for k in range(9):
+        x0 = 52 + k * 7
+        line = [bez([(x0, 0), (x0 + (80 - x0) * .35 + (2 if k % 2 else -2), 14), (x0 + (80 - x0) * .4, 26), (x0 + (80 - x0) * .2, 38)], j / 16) for j in range(17)]
+        for j in range(16):
+            if hsh(51, k, j) < .75:
+                p.mark(p.line(line[j:j + 2], 1) & (p.part == pid), -1)
+    for s_ in (-1, 1):
+        tw = [(80 + s_ * 14, 0), (80 - s_ * 6, 12), (80 + s_ * 8, 26), (80 - s_ * 2, 38)]
+        p.mark(p.taper(tw, 1.6, 1, 40) & (p.part == pid), -2)
+    for k in range(10):
+        kx, ky = 62 + hsh(52, k) * 36, 4 + hsh(52, k, 1) * 30
+        p.mark(p.ell(kx, ky, 1.4, 1) & (p.part == pid), -2)
+        p.mark(p.rect(kx - 1, ky - 1, kx, ky) & (p.part == pid), 1)
+    # Astloch mit Leuchtsaft
+    p.add(p.ell(80, 18, 5, 6.4), ["#08060a", "#120c10", "#1c1418"], base=1, grad=0, rim=False)
+    p.mark(p.ell(80, 18, 6.4, 7.8, hole=.65), 1)
+    p.glow(p.ell(81, 20, 2, 1.4), "#8affe8", 160 if f else 110)
+    p.glow(p.ell(79, 22, 1.2, .8), "#8affe8", 130)
+    # Moos-Polster oben auf den Wurzeln, Baumpilze mit Licht
+    for i in range(18):
+        x = 10 + hsh(61, i) * 140
+        for y in range(4, 92):
+            if p.at(x, y) > 0:
+                break
+        else:
+            continue
+        if y < 30 or y > 84:
+            continue
+        p.add(p.ell(x, y + .6, 2.6, 1.2) & (p.Y < y + 1.4), MOSS, base=3, grad=0)
+        p.dot(x - 1, y, "#8ad070", 220)
+    for (x, y, r) in ((70, 34, 3), (92, 34, 2.6), (30, 44, 2.6), (130, 60, 2.6), (58, 58, 2.2), (112, 58, 2.2)):
+        sh_ = p.add(p.ell(x, y, r, r * .55) & (p.Y < y + .6), SW.GLOWCYAN, base=3, grad=0)
+        p.mark(p.rect(x - r, y, x + r, y + 1) & (p.part == sh_), -1)
+        p.glow(p.ell(x, y + 1, r * .8, .6), "#a0fff0", 150 if f else 100)
+    tips = [t for t in tips if 20 < t[1] < 94]
+    for i, (x, y) in enumerate(tips[::2][:10]):
+        on = (i + f) % 3 != 0
+        p.glow(p.circ(x, y + .5, 2.2), "#1a6a62", 90)
+        p.glow(p.circ(x, y + .5, 1), "#8affe8" if on else "#4ad8c0", 230)
+    SW.motes(p, 22, 12, f, ["#a0fff0", "#e0ffd0", "#80e0ff"], a=(170, 90))
+    return p.render()
+
+
+def tor_mix(f):
+    """Rahmen aus `tor` (neu), in der Öffnung der Nebel-Wirbel der alten Fassung."""
+    import numpy as np
+    import sprites_wunder as SW
+    new = np.array(tor(f))
+    old = np.array(SW.tor(f))
+    p = Pic(W, H, S=S)
+    door = p.rect(58, 44, 102, 86) | p.ell(80, 44, 22, 30)
+    m = door & (old[..., 3] > 0)
+    new[m] = old[m]
+    from PIL import Image
+    return Image.fromarray(new, "RGBA")
+
+
+def wal_mix(f):
+    """Kristall-Wal (Runde 29): echter Buckelwal im Fels. Kehlfurchen, lange Brustflosse mit Höckern,
+    Seepocken, Narben, Fluke mit gezackter Hinterkante; ein paar Eiskristalle wachsen aus dem Rücken."""
+    p = Pic(W, H, seed=18, vol=True, texk=.3, S=S)
+    sw = 1 if f else -1
+    import numpy as np
+    from sprites_wunder import WBACK, WBELLY, BARN, curve, motes
+    # Fels-Bröckchen, die er hinter sich lässt, und Blasen
+    for i in range(9):
+        x = 150 + hsh(18, i) * 8 - (i % 3) * 2
+        y = 16 + i * 8 + (hsh(18, i, 1) - .5) * 4
+        r = 1.2 + hsh(18, i, 2) * 2
+        p.add(p.ell(x + (f if i % 2 else -f), y, r * 1.2, r), ROCK, base=2 + (i % 2), grad=0)
+    # --- Schwanz hebt sich, Fluke waagerecht (Runde 41b: Form aus der neuen Fassung)
+    lift = 2 if f else -1
+    stem = [(110, 44), (124, 42), (134, 32 - lift)]
+    sp = p.add(p.taper(stem, 12, 6, 30), WBACK, base=4, tex=.06)
+    p.mark(p.taper([(112, 48), (124, 46), (134, 36 - lift)], 3, 1.5, 20) & (p.part == sp), -1)
+    fx, fy = 136, 28 - lift
+    fl = p.poly([(fx - 2, fy + 3), (fx - 8, fy), (fx - 16, fy - 2), (fx - 21, fy - 6), (fx - 12, fy - 6), (fx - 3, fy - 3), (fx, fy - 2),
+                 (fx + 3, fy - 3), (fx + 12, fy - 6), (fx + 21, fy - 6), (fx + 16, fy - 2), (fx + 8, fy), (fx + 2, fy + 3)])
+    flp = p.add(fl, WBACK, base=4)
+    p.mark(p.rect(fx - 22, fy - 1.5, fx + 22, fy + 4) & (p.part == flp), -1)
+    for k in (-1, 1):
+        p.mark(p.line([(fx + k * 18, fy - 5), (fx + k * 13, fy - 2)], 1) & (p.part == flp), 1)
+        for j in range(4):                                         # Zacken an der Hinterkante
+            p.cut(p.circ(fx + k * (6 + j * 4), fy + .6 - j * .6, .7))
+    # --- Körper
+    top = curve([(8, 50), (12, 30), (40, 26), (70, 28)], 30) + curve([(70, 28), (98, 30), (110, 40), (118, 44)], 30)
+    bot = curve([(118, 50), (110, 58), (96, 68), (70, 70)], 30) + curve([(70, 70), (42, 72), (18, 66), (8, 54)], 30)
+    body = p.poly(top + bot)
+    bp = p.add(body, WBACK, base=4, tex=.06)
+    # Bauch hell (Gegenschattierung), Grenze wellig
+    bl = lambda x: 56 + (x - 20) * .02 + math.sin(x * .25) * .8
+    belly = body & (p.Y > np.vectorize(bl)(p.X)) & (p.X < 112)
+    bel = p.add(belly, WBELLY, base=3, sep=False)
+    # Kehlfurchen: feine Linien vom Kinn bis zum Nabel
+    for k in range(9):
+        y0 = 59 + k * 1.5
+        pts = curve([(12 + k * 1.2, y0 - 2), (40, y0 + 1 + k * .2), (70, y0 + .5 + k * .15), (96 - k * 2, y0 - 2 + k * .3)], 40)
+        p.mark(p.line(pts, .5) & (p.part == bel), -2)
+    # Maul (lange Linie, nach hinten gebogen) und Unterkiefer-Kante
+    mouth = curve([(8, 53), (20, 55), (34, 57), (44, 56)], 30)
+    p.glow(p.line(mouth, .5), "#060a14")
+    p.mark(p.line([(pt[0], pt[1] - .5) for pt in mouth], .5) & (p.part == bp), 1)
+    # Höcker (Tuberkel) auf dem Oberkiefer, mit je einem Härchen-Punkt
+    for i in range(9):
+        x = 11 + i * 3.4
+        y = 50 - math.sin(i / 9 * 2.6) * 8 + hsh(18, i, 5) * 1.5
+        p.add(p.ell(x, y, 1.1, .9), WBACK, base=5, grad=0)
+        p.dot(x - .5, y - .5, "#8aa4c8", 200, s=.5)
+    # Auge mit hellem Ring und Lid
+    ex, ey = 46, 53
+    p.add(p.ell(ex, ey, 2.4, 1.8), WBELLY, base=2, grad=0)
+    p.add(p.ell(ex, ey, 1.5, 1.1), ["#04060c", "#0a1020"], base=1, grad=0, rim=False)
+    p.glow(p.ell(ex + .2, ey, .8, .7), "#8ad8ff" if f else "#6ac0f0")
+    p.dot(ex - .5, ey - .5, "#ffffff", s=.5)
+    p.mark(p.ell(ex, ey - 2, 3.4, 1) & (p.part == bp), 1)
+    # Blasloch
+    p.mark(p.ell(34, 28.6, 2, .7), -2)
+    p.mark(p.ell(34, 27.6, 2.4, .6) & (p.part == bp), 1)
+    # Rückenfinne (klein, mit Höcker davor)
+    p.add(p.poly([(96, 31), (104, 26), (106, 33)]), WBACK, base=4)
+    for k in range(3):
+        p.add(p.ell(110 + k * 5, 36 + k * 2.6, 2, 1), WBACK, base=4, grad=0)
+    # Narben (feine helle Kratzer)
+    for (pts, a) in (([(60, 34), (68, 37), (76, 36)], 150), ([(84, 40), (90, 44)], 120), ([(54, 40), (58, 44), (57, 49)], 130),
+                     ([(24, 36), (30, 34)], 140)):
+        p.glow(p.line(curve(pts if len(pts) > 2 else pts, 12) if len(pts) > 2 else pts, .5), "#7e94b4", a)
+    # Seepocken-Grüppchen (Kinn, Kopf, Flosse)
+    def barnacles(cx, cy, n, sd):
+        for i in range(n):
+            x = cx + (hsh(sd, i) - .5) * 7
+            y = cy + (hsh(sd, i, 1) - .5) * 4
+            r = .7 + hsh(sd, i, 2) * .7
+            p.add(p.circ(x, y, r), BARN, base=3, grad=0)
+            p.dot(x, y, "#2a2a30", s=.5)
+    barnacles(14, 60, 7, 31)
+    barnacles(22, 34, 5, 32)
+    barnacles(60, 62, 4, 33)
+    # --- Brustflosse (lang, hell, Höcker an der Vorderkante)
+    fpts = curve([(52, 62), (60, 76), (74, 86 + sw), (94, 88 + sw)], 24) + curve([(94, 88 + sw), (86, 82), (72, 72), (66, 62)], 24)
+    fin = p.add(p.poly(fpts), WBELLY, base=3)
+    p.mark(p.poly(curve([(56, 64), (66, 76), (80, 84 + sw), (94, 88 + sw)], 20) + curve([(94, 88 + sw), (78, 80), (66, 70), (60, 64)], 20)) & (p.part == fin), -2)
+    for k in range(7):
+        x, y = bez([(52, 62), (60, 76), (74, 86 + sw), (94, 88 + sw)], .12 + k * .12)
+        p.add(p.circ(x - .8, y + .4, 1.3), WBELLY, base=4, grad=0)
+    barnacles(76, 84, 4, 34)
+    # --- Eiskristalle wachsen aus dem Rücken (Kristall-Wal)
+    clusters = [(56, 28, 3, 9), (72, 28, 4, 13), (88, 30, 3, 8)]
+    for ci, (cx, cy, n, hgt) in enumerate(clusters):
+        for s_ in range(n):
+            off = (s_ - (n - 1) / 2) * 3.2
+            hh = hgt * (1 - abs(off) / 10) * (.7 + hsh(18, ci, s_) * .4)
+            lean = off * .45
+            shard = p.poly([(cx + off - 1.6, cy + 2), (cx + off - 1.2, cy - hh * .7), (cx + off + lean, cy - hh), (cx + off + 1.4, cy - hh * .75), (cx + off + 1.6, cy + 2)])
+            sp_ = p.add(shard, ICE, base=3, grad=.15)
+            p.mark(shard & (p.X < cx + off + lean * .4), 1)
+            p.mark(shard & (p.X > cx + off + lean * .4 + .8), -1)
+            p.dot(cx + off + lean * .7 - .5, cy - hh * .9, "#ffffff", 230, s=.5)
+        p.glow(p.ell(cx, cy - hgt * .4, n * 2.4, hgt * .5), "#a8e4ff", 40 if f else 28)
+        p.add(p.ell(cx, cy + 1.6, n * 1.9, 1.4), WBACK, base=3, grad=0)
+    # Blasen vor dem Kopf
+    for k in range(5):
+        cy = 40 - k * 6 - f * 3
+        cx = 10 - k * .8 + (k % 2)
+        r = 1.6 - k * .15
+        p.glow(p.circ(cx, cy, r) & ~p.circ(cx, cy, r - .5), "#a8e4ff", 190)
+        p.dot(cx - r * .4, cy - r * .5, "#ffffff", 200, s=.5)
+    motes(p, 8, 19, f, ["#a8e4ff", "#d8f4ff"], box=(20, 6, 150, 90), a=(150, 80))
+    return p.render()
+
+
+def stern_mix(f):
+    """Alter Stern mit Gesicht über dem neuen Krater (ohne schwebende Steinchen)."""
+    import numpy as np
+    import sprites_wunder as SW
+    from PIL import Image
+    base = np.array(stern(f, star=False, stones=False))
+    old = np.roll(np.array(SW.stern(f)), 4, axis=0)
+    old[:4] = 0
+    yy, xx = np.mgrid[0:H, 0:W]
+    r, g, b, a = (old[..., i].astype(int) for i in range(4))
+    top = (yy < 70) & (a > 0)
+    tip = (yy >= 70) & (yy < 79) & (xx > 56) & (xx < 100) & (a > 0) & (r > 120) & (r > b + 60) & (g > 90)
+    m = top | tip
+    base[m] = old[m]
+    return Image.fromarray(base.astype(np.uint8), "RGBA")
+
+
+NEW = {"drache": drache, "wurzel": wurzel_mix, "tor": tor_mix, "stern": stern_mix, "wal": wal_mix}
