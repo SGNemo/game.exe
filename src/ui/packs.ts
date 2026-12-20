@@ -240,7 +240,7 @@ export function bigCard(def: CardDef, copies: number, level: number, u: number, 
     <span class="pb${pr.next ? '' : ' max'}"><i style="width:${Math.round((pr.next ? pr.frac : 1) * 100)}%"></i></span>`;
   el.prepend(spriteCanvas('card_frame', def.rarity, u));
   const probe = iconCanvas(def.icon, 1);
-  const s = Math.max(1, Math.floor(Math.min((26 * u) / probe.width, (19 * u) / probe.height)));
+  const s = Math.max(1, Math.floor(Math.min((26 * u) / probe.width, ((def.icon.sheet === 'card_art' ? 20 : 19) * u) / probe.height)));
   // Kartenbild lebt: hat das Sprite mehrere Bilder, läuft die Animation; sonst wippt es sacht (CSS)
   const ic = def.icon, live = !ic.tint && hasAnim(ic.sheet, ic.anim) && (sheets[ic.sheet]?.animations[ic.anim]?.frames.length ?? 0) > 1;
   const pi = el.querySelector('.pi')!;
