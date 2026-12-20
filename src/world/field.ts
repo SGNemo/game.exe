@@ -618,6 +618,19 @@ export class Field {
     this.sealedAtGen += n;
     return n;
   }
+  /** Runde 41: Beim Verbreitern (ungerade Zahl neuer Spalten) rutscht die Mitte um eine Spalte; alter Fels
+   *  neben dem alten Hauptschacht lag dann im neuen. Er wird frei: alte Zellen werden offen (Rückgabe),
+   *  neue normale Blöcke. Der Förderkorb kommt so immer bis ganz unten. */
+  private clearShaft(fresh: boolean[]): number[] {
+    const mid = Math.floor(this.cols / 2), opened: number[] = [];
+    for (let y = 0; y < this.rows; y++) for (let x = mid - 2; x <= mid + 2; x++) {
+      const i = this.at(x, y);
+      if (i < 0 || !this.solid[i] || this.isChasm(i)) continue;
+      this.solid[i] = false; this.edge[i] = 0; this.special[i] = ''; this.vein[i] = '';
+      if (!fresh[i]) { this.hp[i] = Infinity; opened.push(i); }
+    }
+    return opened;
+  }
   /** Zähler für Tests/Bot: so viele Zellen hat sealEnclosed versiegelt. */
   sealedAtGen = 0;
 
@@ -1346,6 +1359,7 @@ export class Field {
     else if (chances.blocks) this.fixReach();
     if (this.wing.ar) this.closeAreale(i => fresh[i]);
     if (chances.structure?.rock) { this.shapeEdges(i => fresh[i]); this.tidyIslands(i => fresh[i]); }
+    const opened = this.clearShaft(fresh);
     this.sealEnclosed(i => fresh[i]);
     for (let i = 0; i < this.hp.length; i++) {
       this.maxHp.push(this.calcMax(i));
@@ -1354,6 +1368,7 @@ export class Field {
       else if (!this.solid[i] && this.hp[i] > 0 && !Number.isFinite(this.hp[i])) this.hp[i] = this.maxHp[i];
     }
     for (const i of this.caveCells) this.hp[i] = -1;
+    for (const i of opened) this.hp[i] = -1;
     this.caveCells = [];
     // Taschen dürfen nach dem Wachsen nichts abschneiden, sonst fallen die ungesicherten weg
     if (this.wing.pockets?.length && !reachOk(this, new Set(this.wing.pockets.filter(p => !p.secured).flatMap(p => p.cells))))
