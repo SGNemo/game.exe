@@ -12,3 +12,7 @@
 .zp-btns { display: flex; gap: 8px; pointer-events: auto; }
 .zp-btns button { font: 15px Silkscreen, monospace; padding: 8px 14px; }
 .zp-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); zoom: var(--ui); font: 13px Silkscreen, monospace; color: #fff0f8; background: rgba(20,10,34,.7); padding: 6px 12px; pointer-events: none; white-space: nowrap; }
+/* Runde 38: was die Tiere bringen */
+.zp-bonus { font: 15px Silkscreen, monospace; color: #ffd166; text-shadow: 1px 1px 0 #000; }
+.zp-buff { font: 13px Silkscreen, monospace; color: #c8a0c0; }
+.zp-buff.on { color: #ff9ad0; text-shadow: 1px 1px 0 #000; }

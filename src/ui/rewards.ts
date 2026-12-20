@@ -5,6 +5,7 @@
 import { numHtml } from './coinart';
 import { POWER_BY_ID, xpNeed, type PowerKind } from '../data/rewards';
 import type { Game } from '../world/game';
+import { pct } from '../format';
 import type { Toast } from '../world/rewards';
 
 /** So viele Meldungen sind gleichzeitig zu sehen, der Rest wartet (höchstens MAX_QUEUE, die ältesten fallen weg). */
@@ -21,6 +22,8 @@ export class RewardHud {
   private boosts: HTMLElement;
   private toasts: HTMLElement;
   private chips = new Map<PowerKind, { el: HTMLElement; fill: HTMLElement; t: HTMLElement }>();
+  /** Runde 38: Streichel-Glück der Tiere als eigener Balken in der Powerup-Reihe. */
+  private petChip: { el: HTMLElement; fill: HTMLElement; t: HTMLElement; nm: HTMLElement; max: number; last: number } | null = null;
   private last = '';
   private shown: Shown[] = [];
   private queue: Toast[] = [];
@@ -98,6 +101,29 @@ export class RewardHud {
       c.el.classList.toggle('mega', a.mega);
       c.el.classList.toggle('ending', a.t < 4);
     }
+    this.petBuffChip(g);
+  }
+
+  /** Runde 38 (Wunsch der Person: sehen, dass Tiere etwas bringen): laufendes Streichel-Glück zeigen. */
+  private petBuffChip(g: Game) {
+    const left = g.zoo?.buff || 0;
+    if (left <= 0) { if (this.petChip) { this.petChip.el.remove(); this.petChip = null; } return; }
+    let c = this.petChip;
+    if (!c) {
+      const el = document.createElement('div');
+      el.className = 'boost petbuff';
+      el.style.setProperty('--c', '#ff9ad0');
+      el.innerHTML = `<span class="nm"></span><span class="tm"></span><span class="fl"><i></i></span>`;
+      el.title = 'Streichel-Glück: gestreichelte oder gepflegte Tiere geben kurz mehr Erz';
+      this.boosts.appendChild(el);
+      c = this.petChip = { el, fill: el.querySelector('i')!, t: el.querySelector('.tm')!, nm: el.querySelector('.nm')!, max: left, last: left };
+    }
+    if (left > c.last + 0.5) c.max = left; // neu gestreichelt: Balken wieder voll
+    c.max = Math.max(c.max, left); c.last = left;
+    c.nm.textContent = `♥ Tiere: Erz +${pct(g.st.zoo.petBuff)}`;
+    c.t.textContent = Math.ceil(left) + ' s';
+    c.fill.style.width = ((left / c.max) * 100).toFixed(1) + '%';
+    c.el.classList.toggle('ending', left < 4);
   }
 
   private toast(t: Toast) {
