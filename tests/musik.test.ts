@@ -105,3 +105,14 @@ describe('Runde 16: Umgebungs-Klänge je Ort', () => {
     for (const k of AMB_KEYS) expect((AMB_SILENT as unknown as Record<string, number | undefined>)[k] ?? 0).toBe(0);
   });
 });
+
+describe('Runde 38: neue Stücke', () => {
+  it('Tiergarten-Gebiet spielt eigene Stücke, tiefe Zonen haben neue', async () => {
+    const { trackScore, TRACKS, MOOD_DEFAULT, moodKey } = await import('../src/data/music');
+    const park = { ...MOOD_DEFAULT, night: 0.9, park: true };
+    const best = TRACKS.reduce((b, t, i) => trackScore(t, park) > trackScore(TRACKS[b], park) ? i : b, 0);
+    expect(TRACKS[best].tags).toContain('tiergarten');
+    expect(moodKey(park)).toBe('tiergarten');
+    for (const n of ['Basaltwiege', 'Herzschlummer', 'Sternenader-Lied', 'Kartenhaus', 'Pfötchen']) expect(TRACKS.some(t => t.name === n)).toBe(true);
+  });
+});
