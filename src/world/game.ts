@@ -22,6 +22,7 @@ import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlo
 import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
 import { isBlockKind } from '../data/blocks';
+import { BREAK_COLOR, BREAK_FX_BURST, BREAK_FX_PER_SEC, EXTRA_COLOR, breakStyle, bodyOf, nuggetCount, rimOf, shineOf, takeBreakFx, twinkleArm } from './breakfx';
 import { CAMP_HOUSE } from './expedition2';
 import { OreBodies } from './orebody';
 import { Relics } from './relicdraw';
@@ -270,13 +271,17 @@ export interface Krumel {
   /** nur Optik: Mitte der Spielecke (NaN = spielt an Ort und Stelle), Platz in der Reihe, Ziel-x */
   playX?: number; playN?: number; playGo?: number;
 }
-type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag';
+type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag' | 'chunk' | 'twinkle';
 type HudTarget = 'ore' | 'shard' | 'store';
 interface Part {
   k: PartKind; x: number; y: number; vx: number; vy: number; life: number; max: number;
   color: string; size: number; grav: number; sprite?: string; target?: HudTarget;
   /** 'frag': Ausschnitt aus einem Sprite-Sheet [Sheet, Quell-x, Quell-y] (Bruchstück eines Blocks) */
   src?: [string, number, number];
+  /** Runde 40 (nur Optik): Boden, auf dem Brocken aufprallen (Welt-y), Rückprall 0–1; liegt danach still */
+  floor?: number; bounce?: number;
+  /** 'chunk': Höhe (sonst = size), dunkler Rand, Glanz-Pixel; tw = beim ersten Aufprall kurz funkeln (Erz-Nugget) */
+  h?: number; rim?: string; shine?: string; tw?: boolean;
 }
 interface Floater {
   x: number; y: number; text: string; color: string; life: number; size: number;
@@ -2789,9 +2794,13 @@ export class Game {
     let value = f.value(i) * st.valueMult * st.oreMult * this.village.oreBoost * this.weather.oreMult;
     value *= this.rewards.onBreak(i, x, y, special, giga, value, this.hitter);
     const frag = !giga && !this.headless ? this.fragSource(i) : null;
+    // Runde 40: Bruch-Effekt je Material, vor dem Abbau festhalten (nur Optik)
+    const fancy = !giga && !this.headless && this.onScreen(x, y) && this.takeBreakFx();
+    const look = fancy ? { mat: matOf(oreName, special), kind: isBlockKind(special) ? special : null, ore: oreName, vein: !!f.vein[f.anchor(i)], col: this.colorOf(i) } : null;
     f.kill(i);
     this.dirty();
-    if (frag) this.fragments(x, y, frag);
+    const floor = fancy || frag ? this.floorBelow(i, y) : undefined;
+    if (frag) this.fragments(x, y, frag, floor);
     if (special === 'tree') {
       // Baum: Holz statt Erz
       this.build.onTree(i, x, y);
@@ -2817,7 +2826,8 @@ export class Game {
     // Runde 26: Stuben-Krümel tauchen auf, wenn man zum ersten Mal in ihre Tiefe gräbt (höchstens einer je neuer Tiefe)
     if (newDeep) this.findStubeKruemel(x, y);
     if (newDeep) this.findHeld(x, y);
-    this.debris(x, y, this.colorOf(i));
+    if (look) this.breakFx(x, y, look, dens, floor);
+    else this.debris(x, y, this.colorOf(i));
     if (this.onScreen(x, y)) wsfx('break', 0.85 + rnd() * 0.3, matOf(f.ore(i), special));
     if (giga) {
       for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
@@ -3509,7 +3519,7 @@ export class Game {
     return [name, a.fps === 0 ? a.frames[hh % a.frames.length] : a.frames[0]];
   }
   /** Block zerspringt in vier Viertel, die wegfliegen, fallen und verblassen. */
-  private fragments(x: number, y: number, [name, fi]: [string, number]) {
+  private fragments(x: number, y: number, [name, fi]: [string, number], floor?: number) {
     const sh = sheets[name];
     if (!sh || (FX.level === 'low' && rnd() < 0.5)) return;
     const q = sh.frameW / 2;
@@ -3520,8 +3530,76 @@ export class Game {
       this.push({
         k: 'frag', x: x + (ox - 0.5) * q, y: y + (oy - 0.5) * q, vx: dx * (25 + rnd() * 45), vy: dy * (40 + rnd() * 50) - 30,
         life: 0.55 + rnd() * 0.3, max: 0.85, color: '', size: q, grav: 520, src: [name, fx + ox * q, fy + oy * q],
+        floor: floor === undefined ? undefined : floor - q * 0.3, bounce: 0.3,
       });
     }
+  }
+  /** Runde 40: Bruch-Effekte je Sekunde gedeckelt (im Late brechen sehr viele Blöcke gleichzeitig). */
+  private breakPot = BREAK_FX_BURST;
+  private takeBreakFx(): boolean {
+    if (this.fxLean && Math.random() < 0.5) return false;
+    const n = takeBreakFx(this.breakPot);
+    if (n < 0) return false;
+    this.breakPot = n;
+    return true;
+  }
+  /** Boden unter einer gerade abgebauten Zelle (Welt-y): erste nicht offene Zelle darunter, höchstens 3 Reihen tief. */
+  private floorBelow(i: number, y: number): number | undefined {
+    const f = this.field, cx = f.x(i), cy = f.y(i);
+    for (let d = 1; d <= 3; d++) {
+      const j = f.at(cx, cy + d);
+      if (j < 0 || !f.isOpen(j)) return y + BLOCK / 2 + (d - 1) * BLOCK - 1;
+    }
+    return undefined;
+  }
+  /**
+   * Runde 40 (Wunsch der Person: Blockbruch saftiger, ruhig): Pixel-Brocken mit dunklem Rand springen weg,
+   * prallen einmal auf und verblassen; je Material eine leise Zutat; Erz-Fund = Nugget hüpft heraus und funkelt.
+   * Nur mit Grafik, `Math.random` (nichts davon wirkt aufs Spiel).
+   */
+  private breakFx(x: number, y: number, look: { mat: string; kind: string | null; ore: string; vein: boolean; col: string | undefined }, dens: number, floor?: number) {
+    const R = Math.random, st = breakStyle(look.mat, look.kind);
+    const rock = BREAK_COLOR[look.ore] ?? look.col ?? '#a9a6b8';
+    const fx = EXTRA_COLOR[st.extra];
+    const n = fxN(st.chunks);
+    for (let k = 0; k < n; k++) {
+      const side = k % 2 ? 1 : -1, sz = st.size[0] + Math.floor(R() * (st.size[1] - st.size[0] + 1));
+      const c = bodyOf(look.vein && k === 0 ? (look.col ?? rock) : rock);
+      this.push({
+        k: 'chunk', x: x + (R() - 0.5) * 8, y: y + (R() - 0.5) * 6, vx: side * (20 + R() * 55), vy: -st.hop * (0.6 + R() * 0.6),
+        life: 1.1 + R() * 0.5, max: 1.6, color: c, size: sz, h: look.kind === 'zaeh' || R() < 0.4 ? Math.max(2, sz - 1) : sz,
+        rim: rimOf(c), shine: shineOf(c), grav: 460, floor, bounce: st.bounce,
+      });
+    }
+    // Staub: ein, zwei weiche Wölkchen in Gesteinsfarbe statt grauem Fleck
+    const dust = st.extra === 'dust' ? EXTRA_COLOR.dust : 'rgba(170,160,190,';
+    for (let k = 0; k < st.dust; k++) this.push({ k: 'smoke', x: x + (R() - 0.5) * 10, y: y + 2 + R() * 4, vx: (R() - 0.5) * 14, vy: -6 - R() * 8, life: 0.7, max: 0.7, color: dust, size: 4 + R() * 3, grav: 0 });
+    const m = fxN(st.extraN);
+    for (let k = 0; k < m; k++) {
+      if (st.extra === 'slivers') {
+        const a = -Math.PI / 2 + (R() - 0.5) * 2.4, sp = 70 + R() * 70, up = R() < 0.5;
+        this.push({ k: 'chunk', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.7 + R() * 0.3, max: 1, color: fx, size: up ? 1 : 2, h: up ? 2 : 1, grav: 380, floor, bounce: 0.5 });
+      } else if (st.extra === 'embers') {
+        this.push({ k: 'dot', x: x + (R() - 0.5) * 10, y: y + (R() - 0.5) * 6, vx: (R() - 0.5) * 18, vy: -18 - R() * 22, life: 0.9 + R() * 0.6, max: 1.5, color: R() < 0.5 ? '#ffb060' : '#e87a40', size: 1, grav: -12 });
+      } else if (st.extra === 'sparks') {
+        const a = -Math.PI / 2 + (R() - 0.5) * 2, sp = 90 + R() * 80;
+        this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.25 + R() * 0.2, max: 0.45, color: R() < 0.5 ? '#ffd890' : '#ffb070', size: 1, grav: 320 });
+      } else if (st.extra === 'twinkle') {
+        this.push({ k: 'twinkle', x: x + (R() - 0.5) * 12, y: y + (R() - 0.5) * 10, vx: 0, vy: -4, life: 0.45 + R() * 0.25, max: 0.7, color: shineOf(look.col ?? '#b6a2e0'), size: 1, grav: 0 });
+      }
+    }
+    // kleiner Lichtschein in Gesteinsfarbe (warm, leise) statt hellem Fleck
+    this.flash(x, y, /^#[0-9a-f]{6}$/i.test(rock) ? rock : '#e8d8f0', 5);
+    // Erz-Fund: Nugget(s) hüpfen heraus, funkeln beim Aufprall einmal
+    const nug = nuggetCount(look.vein, dens);
+    const oc = look.col ?? rock;
+    for (let k = 0; k < nug; k++) {
+      this.push({
+        k: 'chunk', x: x + (k ? 3 : -2), y: y - 2, vx: (k ? 1 : -1) * (14 + R() * 22), vy: -130 - R() * 40,
+        life: 1.5 + R() * 0.3, max: 1.8, color: oc, size: 3, h: 3, rim: rimOf(oc), shine: shineOf(oc), grav: 420, floor, bounce: 0.4, tw: true,
+      });
+    }
+    if (nug) this.push({ k: 'twinkle', x, y: y - 4, vx: 0, vy: -10, life: 0.6, max: 0.6, color: shineOf(oc), size: 2, grav: 0 });
   }
   boom(x: number, y: number, r: number, power: number) {
     if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
@@ -4014,9 +4092,17 @@ export class Game {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (p.k === 'smoke') p.size += dt * 6;
+        else if (p.floor !== undefined && p.y > p.floor && p.vy > 0) {
+          // Runde 40: Brocken prallen einmal auf, rollen ein Stück und bleiben liegen
+          p.y = p.floor;
+          if (p.tw) { p.tw = false; this.push({ k: 'twinkle', x: p.x, y: p.y - 3, vx: 0, vy: -6, life: 0.5, max: 0.5, color: p.shine ?? '#f0e4ff', size: 1, grav: 0 }); }
+          if (p.vy * (p.bounce ?? 0) > 28) { p.vy *= -(p.bounce ?? 0); p.vx *= 0.6; }
+          else { p.vy = 0; p.grav = 0; p.vx *= 0.3; p.floor = undefined; p.y = Math.round(p.y); }
+        }
       }
     }
     this.parts = this.parts.filter(p => p.life > 0);
+    this.breakPot = Math.min(BREAK_FX_BURST, this.breakPot + dt * BREAK_FX_PER_SEC);
     for (const fl of this.floaters) { fl.life -= dt * 0.9; fl.y -= dt * 20; if (fl.pop > 0) fl.pop = Math.max(0, fl.pop - dt * 6); }
     this.floaters = this.floaters.filter(fl => fl.life > 0);
     for (const b of this.bolts) b.life -= dt;
@@ -4401,6 +4487,27 @@ export class Game {
           ctx.globalAlpha = Math.min(1, k * 1.4);
           ctx.drawImage(sh.img, p.src![1], p.src![2], p.size, p.size, Math.round(p.x - w / 2), Math.round(p.y - w / 2), w, w);
         }
+      } else if (p.k === 'chunk') {
+        // Runde 40: Pixel-Brocken mit dunklem Rand und Glanz-Pixel; liegt er, verblasst er in Stufen
+        // voll deckend (sonst scheint der Rand durch); am Ende bröselt er in Stufen kleiner statt durchsichtig zu werden
+        const left = p.life / p.max, sh = left < 0.12 ? 2 : left < 0.25 ? 1 : 0;
+        const w = Math.max(1, p.size - sh), h = Math.max(1, (p.h ?? p.size) - sh), bx = Math.round(p.x - w / 2), by = Math.round(p.y - h);
+        if (p.rim && sh < 2) pb.add(p.rim + '|1', bx - 1, by - 1, w + 2, h + 2);
+        pb.add(p.color + '|1', bx, by, w, h);
+        if (p.shine && w > 1 && h > 1) pb.add(p.shine + '|1', bx, by, 1, 1);
+        continue;
+      } else if (p.k === 'twinkle') {
+        // Runde 40: Funkel-Kreuz, Arme wachsen und schrumpfen einmal (kein Blinken)
+        const arm = twinkleArm(1 - p.life / p.max) * p.size;
+        if (arm > 0) {
+          const cx = Math.round(p.x), cy = Math.round(p.y), al = 0.85;
+          pb.add(p.color + '|' + al, cx - arm, cy, arm, 1);
+          pb.add(p.color + '|' + al, cx + 1, cy, arm, 1);
+          pb.add(p.color + '|' + al, cx, cy - arm, 1, arm);
+          pb.add(p.color + '|' + al, cx, cy + 1, 1, arm);
+          pb.add(p.color + '|' + al, cx, cy, 1, 1);
+        }
+        continue;
       } else if (p.k === 'home') {
         if (!(p.target === 'ore' && this.fogAt(p.x, p.y))) drawSprite(ctx, 'ore', p.sprite!, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3), smooth: true });
       } else if (p.k === 'ring') {
