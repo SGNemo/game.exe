@@ -17,3 +17,21 @@ describe('Bernstein-Areal (Rückwand-Details)', () => {
     expect(amberPlan(1000, 400, () => false, 1).drops.length).toBe(0);
   });
 });
+
+import { arealPlan, itemArt, AREAL_DETAIL_KINDS } from '../src/world/arealdetail';
+describe('Areal-Arten (Rückwand-Details)', () => {
+  const inside = (x: number, y: number) => x >= 0 && x < 300 && y >= 0 && y < 400;
+  it.each(AREAL_DETAIL_KINDS)('%s: fester Plan, Dinge mit Umriss', kind => {
+    const a = arealPlan(kind, 1000, 400, inside, 7);
+    expect(a).toEqual(arealPlan(kind, 1000, 400, inside, 7));
+    expect(a.items.length).toBeGreaterThan(5);
+    for (const it of a.items) expect(inside(it.x - it.s * 2 - 3, it.y - it.s * 2 - 3) && inside(it.x + it.s * 2 + 3, it.y + it.s * 2 + 3)).toBe(true);
+    for (let v = 0; v < 3; v++) for (const s of [3, 6]) {
+      const art = itemArt(kind, v, s, 0.3);
+      const vals = [...art.values()];
+      expect(vals.filter(c => c > 0).length).toBeGreaterThan(3);
+      expect(vals).toContain(0);
+      for (const k of art.keys()) { const dx = Math.floor(k / 256) - 64, dy = (k % 256) - 64; expect(Math.max(Math.abs(dx), Math.abs(dy))).toBeLessThanOrEqual(s * 2 + 3); }
+    }
+  });
+});
