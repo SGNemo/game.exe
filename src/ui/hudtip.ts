@@ -1,6 +1,9 @@
 // HUD-Knöpfe verständlich (Erster Eindruck, Wunsch der Person): die Knopf-Reihe zeigt nur Bilder.
 // Beim Drüberfahren erscheint sofort ein gut lesbares Schild mit Namen und kurzer Erklärung,
 // und solange nur wenige Knöpfe da sind (Early), steht der Name klein unter dem Bild.
+// Runde 33 (Wunsch der Person: „woher kommt was“): auch Erz, Splitter, XP, Ebene und Materialien zeigen
+// beim Drüberfahren, woher sie kommen und wofür man sie braucht (Texte in data/sources.ts).
+import { sourceLines } from '../data/sources';
 
 /** Name + kurze Erklärung je Knopf. Unbekannte Knöpfe nehmen ihren Text bzw. title. */
 export const HUD_TIPS: Record<string, [string, string]> = {
@@ -9,7 +12,7 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-daily': ['Aufgaben', 'Drei kleine Ziele pro Tag mit Truhe'],
   'btn-treasure': ['Schätze', 'Deine Fundstücke aus dem Feld und ihre Boni'],
   'btn-album': ['Album', 'Erz-Album: Sticker für jede Zone'],
-  'btn-ach': ['Erfolge', 'Erfolge ansehen und Gems im Laden ausgeben'],
+  'btn-ach': ['Erfolge', 'Erfolge bringen Gems (auch Tagesaufgaben und Bewohner-Herzen). Ausgeben im Gem-Laden'],
   'btn-ultra': ['Ultra', 'Ultra-Punkte für dauerhafte Verbesserungen ausgeben'],
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
 };
@@ -25,6 +28,20 @@ function info(el: HTMLElement): [string, string] {
   return [name || desc, name ? desc : ''];
 }
 
+/** Rohstoff-Anzeigen im HUD -> Eintrag in data/sources.ts. */
+const SOURCE_EL: [string, string][] = [
+  ['.res.ore', 'erz'], ['.res.shard', 'splitter'], ['.res.xp', 'xp'], ['#mat-stein', 'stein'], ['#mat-holz', 'holz'],
+  ['#mat-glibber', 'glibber'], ['#mat-zahnrad', 'zahnrad'], ['#mat-kristall', 'kristall'], ['#fieldinfo', 'feld'],
+];
+const SOURCE_SEL = SOURCE_EL.map(([sel]) => sel).join(', ');
+const FIELD_INFO: [string, string[]] = ['Ebene', ['Sind alle Blöcke einer Ebene abgebaut, geht es tiefer.', 'Tiefer = neue Gesteine, mehr Erz und Neues.']];
+
+function sourceInfo(el: HTMLElement): [string, string[]] | null {
+  const hit = SOURCE_EL.find(([sel]) => el.matches(sel));
+  if (!hit) return null;
+  return hit[1] === 'feld' ? FIELD_INFO : sourceLines(hit[1]);
+}
+
 export function initHudTips() {
   const row = document.getElementById('hudbtns');
   if (!row) return;
@@ -33,15 +50,10 @@ export function initHudTips() {
   tip.hidden = true;
   document.getElementById('hud')?.appendChild(tip);
   const hide = () => { tip.hidden = true; };
-  row.addEventListener('mouseover', e => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('#hudbtns > button');
-    if (!b) return;
-    // eigenes Schild statt kleinem Browser-Tooltip
-    if (b.title) { b.dataset.desc = b.title; b.removeAttribute('title'); }
-    const [name, desc] = info(b);
-    tip.innerHTML = `<b></b>${desc ? '<span></span>' : ''}`;
+  const show = (b: HTMLElement, name: string, lines: string[]) => {
+    tip.innerHTML = '<b></b>' + lines.map(() => '<span></span>').join('');
     tip.querySelector('b')!.textContent = name;
-    if (desc) tip.querySelector('span')!.textContent = desc;
+    tip.querySelectorAll('span').forEach((sp, k) => { sp.textContent = lines[k]; });
     tip.hidden = false;
     // unter den Knopf, innerhalb des HUD (zoom-Koordinaten)
     const hud = tip.parentElement!, hr = hud.getBoundingClientRect(), br = b.getBoundingClientRect();
@@ -49,8 +61,26 @@ export function initHudTips() {
     const left = (br.left - hr.left + br.width / 2) / z - tip.offsetWidth / 2;
     tip.style.left = Math.max(0, Math.min(hud.offsetWidth - tip.offsetWidth, left)) + 'px';
     tip.style.top = ((br.bottom - hr.top) / z + 6) + 'px';
+  };
+  row.addEventListener('mouseover', e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('#hudbtns > button');
+    if (!b) return;
+    // eigenes Schild statt kleinem Browser-Tooltip
+    if (b.title) { b.dataset.desc = b.title; b.removeAttribute('title'); }
+    const [name, desc] = info(b);
+    show(b, name, desc ? [desc] : []);
   });
   row.addEventListener('mouseleave', hide);
+  // Rohstoffe: woher / wofür
+  const main = document.getElementById('hudmain');
+  main?.addEventListener('mouseover', e => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>(SOURCE_SEL);
+    const got = el && sourceInfo(el);
+    if (!el || !got) { hide(); return; }
+    if (el.title) el.removeAttribute('title');
+    show(el, got[0], got[1]);
+  });
+  main?.addEventListener('mouseleave', hide);
   row.addEventListener('click', hide);
   const label = () => {
     const shown = [...row.children].filter(c => !(c as HTMLElement).hidden).length;

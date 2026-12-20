@@ -300,10 +300,7 @@ async function start() {
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   crewHud = new CrewHud(game);
-  // Kompaktes HUD: Knopf- und Material-Namen sind ausgeblendet, darum als Tooltip
-  const hudTitles = () => { for (const el of document.querySelectorAll<HTMLElement>('#mats > span')) if (!el.title) el.title = (el.textContent ?? '').replace(/[\d.,]+[KMBT]?/g, '').trim(); };
-  hudTitles(); setInterval(hudTitles, 3000);
-  initHudTips(); // Knopf-Reihe: Name + Erklärung beim Drüberfahren
+  initHudTips(); // Knopf-Reihe und Rohstoffe: Name + Erklärung (woher/wofür) beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
   if (loaded && migratedOldBalance) {
