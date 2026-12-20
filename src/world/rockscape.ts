@@ -20,7 +20,7 @@ import { hasSheet } from '../assets';
 import { decoAt, THEMES_ON } from './scenery';
 import { campAt } from './cavelife';
 import { restAt } from './ambience';
-import { planTops, topLight, topSprite, TOP_H, type Top } from './rocktops';
+import { isScene, planTops, topLight, topSprite, TOP_H, type Top } from './rocktops';
 import { MOTIF_ART, MOTIF_ART_LIGHT, MOTIF_ART_OFF } from './motifart';
 
 // ---------------------------------------------------------------- rein: Zufall, Paletten, Motiv-Plan
@@ -1158,6 +1158,14 @@ export class Rockscape {
       if (decoAt(f.cols, f.rows, f.depth0, x, y, solid, sc.has, yy => f.rowDepth(yy), (xx, yy) => sc.caveCell(xx, yy))) return true;
       if ((campAt(x, y, dk, freeC, f.rows) && sc.campOk(x, y)) || restAt(x, y, dk + y, freeR, f.rows)) return true;
     }
+    return false;
+  }
+
+  /** Runde 36: steht auf dem Fels unter Zelle (x, y) (bis `pad` Zellen daneben) eine Szenen-Vorlage? Dann keine Spielecke dort. */
+  sceneNear(x: number, y: number, pad = 2): boolean {
+    const c = this.c;
+    if (!c) return false;
+    for (const t of c.tops) if (isScene(t.id) && t.y === y + 1 && x >= t.x - pad && x < t.x + t.w + pad) return true;
     return false;
   }
 

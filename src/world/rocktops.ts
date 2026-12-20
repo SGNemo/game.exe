@@ -11,11 +11,31 @@ import { FELS_PAL, hh2, motifArt } from './rockscape';
 import { TOP_ART } from './topart';
 import { FAMILY_TOPS, STILL_TOPS, type Family } from './decotheme';
 
-export type TopId = 'skelett' | 'steinmann' | 'zelt' | 'laterne' | 'pilze' | 'kristalle' | 'busch' | 'kiste' | 'schild' | 'bank' | 'nest' | 'statue' | 'glut';
+export type TopId = 'skelett' | 'steinmann' | 'zelt' | 'laterne' | 'pilze' | 'kristalle' | 'busch' | 'kiste' | 'schild' | 'bank' | 'nest' | 'statue' | 'glut'
+  | 'rastplatz' | 'grabung' | 'kristallgarten' | 'pilzhain' | 'esse';
 /** Breite in Zellen. */
 export const TOP_W: Record<TopId, number> = {
   skelett: 3, steinmann: 1, zelt: 2, laterne: 1, pilze: 1, kristalle: 1, busch: 1, kiste: 1, schild: 1, bank: 2, nest: 1, statue: 1, glut: 1,
+  rastplatz: 5, grabung: 5, kristallgarten: 4, pilzhain: 4, esse: 4,
 };
+
+/**
+ * Runde 36 „Szenen-Vorlagen“ (Wunsch 7b der Person: nur dort, wo sie sich perfekt einfügen): mehrere Dinge, die
+ * zusammen eine kleine Geschichte erzählen. Nur auf langen flachen Oberseiten (Breite + `SCENE_PAD` frei), nur im
+ * Bereich ihrer Deko-Familie und zum Fels-Stil passend, selten (`SCENE_SHARE`) und mit großem Abstand (`SCENE_NEAR`).
+ */
+export const SCENES: Partial<Record<Family, { id: TopId; stil: FelsStil[] | null }>> = {
+  wohnlich: { id: 'rastplatz', stil: null },
+  knochen: { id: 'grabung', stil: ['erde', 'lehm', 'stein', 'see', 'asche', 'magma'] },
+  glanz: { id: 'kristallgarten', stil: null },
+  wild: { id: 'pilzhain', stil: ['erde', 'lehm', 'stein', 'see'] },
+  glut: { id: 'esse', stil: null },
+};
+export const SCENE_SHARE = 0.5;
+export const SCENE_PAD = 2;
+export const SCENE_NEAR = 36;
+const SCENE_IDS = new Set<TopId>(Object.values(SCENES).map(v => v!.id));
+export const isScene = (id: TopId) => SCENE_IDS.has(id);
 /** Höhe des Bildes in Pixeln (unterste Reihe sitzt auf der Fels-Oberkante). */
 export const TOP_H = 26;
 
@@ -53,6 +73,17 @@ export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: numb
       const len = x1 - x + 1, gx = gx0 + x, gy = gy0 + y;
       // Runde 35: nur Dinge, die zum Deko-Thema darüber passen; stille Bereiche bleiben meist leer
       const fam = famAt?.(x, y);
+      const sc = fam ? SCENES[fam] : undefined;
+      if (sc && len >= TOP_W[sc.id] + SCENE_PAD && hh2(gx, gy, 86) < SCENE_SHARE) {
+        const st = stilAt(x, y), w = TOP_W[sc.id];
+        const px = x + 1 + Math.floor(hh2(gx, gy, 87) * (len - w - 1));
+        const far = out.every(o => !isScene(o.id) || Math.max(Math.abs(o.x - px), Math.abs(o.y - y) * 2) >= SCENE_NEAR);
+        if ((!sc.stil || sc.stil.includes(st)) && far) {
+          out.push({ id: sc.id, x: px, y, w, stil: st, flip: hh2(gx, gy, 88) < 0.5 });
+          x = x1 + 1;
+          continue;
+        }
+      }
       if (hh2(gx, gy, 81) < TOP_SHARE * (fam === 'still' ? STILL_TOPS : 1)) {
         const st = stilAt(x, y), allowed = fam ? FAMILY_TOPS[fam] : null;
         let list = topsFor(st).filter(id => TOP_W[id] <= len && (!allowed || allowed.includes(id)));
@@ -87,6 +118,11 @@ export function topLight(t: Top): [number, number, string, number, number, boole
     case 'pilze': return [8, 8, '122,224,255', 10, 0.3, false];
     case 'kristalle': return [8, 9, rgb, 12, 0.35, false];
     case 'glut': return [8, 9, '255,140,70', 14, 0.45, true];
+    case 'rastplatz': return [38, 5, '255,170,90', 22, 0.5, true];
+    case 'grabung': return [62, 3, '255,190,110', 16, 0.45, true];
+    case 'kristallgarten': return [10, 9, rgb, 16, 0.35, false];
+    case 'pilzhain': return [19, 18, '122,224,255', 16, 0.3, false];
+    case 'esse': return [14, 5, '255,140,70', 18, 0.45, true];
     default: return null;
   }
 }
