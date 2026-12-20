@@ -114,8 +114,14 @@ describe('Erz-Formen (Runde 19)', () => {
   });
 
   it('erzeugte Felder: Formen kommen vor, keine hängt fest', () => {
+    // Feste Zufallszahlen (Runde 36): Formen sind seit Runde 21/23 seltener (im Schnitt ~0,6 je Feld),
+    // mit echtem Zufall lag die Summe über 20 Felder manchmal unter der Grenze -> Test war wacklig.
+    const real = Math.random;
+    let seed = 7;
+    Math.random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
     let forms = 0;
-    for (let n = 0; n < 20; n++) {
+    try {
+    for (let n = 0; n < 40; n++) {
       const f = new Field(34, 22, 3, 60, chances({ veins: 1.6, oreTiers: 5, structure: { rock: true, caves: 3, trees: 1 }, blocks: 1 }), undefined, 12);
       forms += f.forms.length;
       for (const fm of f.forms) {
@@ -124,6 +130,7 @@ describe('Erz-Formen (Runde 19)', () => {
         expect(fm.cells.every(c => f.vein[c] === ore && f.isAlive(c))).toBe(true);
       }
     }
+    } finally { Math.random = real; }
     expect(forms).toBeGreaterThan(5);
   });
 

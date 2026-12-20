@@ -9,7 +9,7 @@ import { sfx } from '../sfx';
 import { bump, fireworks, sparks, spent, tag } from './juice';
 import { isCrown, milestones, msCrossed, msLook, msNext, msProgress, msRank, placeGlanz } from '../data/upmilestones';
 import { msIcon } from './msicon';
-import { bedLimited, bulkCost, canSpend, capOf, costMult, goalCost, goalDef, goalReady, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, reservedOre, spendableOre, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bedLimited, bulkCost, canSpend, capOf, costMult, goalBudget, goalList, goalReadyFor, hardMax, hasMatsFor, heldMats, isVisible, MAX_GOALS, memOf, nextCapDepth, nextLevelCost, OVERCAP, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { etaText, goalEta, keyMarks, type KeyMarks } from '../data/savegoal';
 import { fmt } from '../format';
 import { effectStep } from './modal';
@@ -171,6 +171,8 @@ export class UpgradePanel {
   private marks: KeyMarks = { top: new Set(), opens: new Set(), suggest: null };
   private marksAt = -Infinity;
   private goalKey = '';
+  /** Runde 36: kleine Spar-Ziel-Anzeige im HUD (unter dem Erz). */
+  private hudGoal: HTMLElement | null = null;
   /** Spar-Ziel sofort kaufen, sobald genug Erz da ist (Schalter im Kasten) */
   private goalAuto = (() => { try { return localStorage.getItem('kb-goal-auto') !== '0'; } catch { return true; } })();
 
@@ -213,25 +215,38 @@ export class UpgradePanel {
     this.goalBox.id = 'savegoal';
     this.root.parentElement!.insertBefore(this.goalBox, this.root);
     this.goalBox.addEventListener('click', e => this.goalClick(e));
+    this.hudGoal = document.getElementById('hudgoal');
+    this.hudGoal?.addEventListener('click', () => { const id = this.hudGoal?.dataset.id; if (id) this.showUpgrade(id); });
     this.seedSeen();
     this.rebuild(true);
   }
 
-  /** Budget für ein Upgrade: alles Erz fürs Spar-Ziel selbst, sonst nur, was nicht zurückgelegt ist. */
+  /** Budget für ein Upgrade: ein Spar-Ziel nimmt alles außer dem der Ziele davor, sonst nur den freien Rest. */
   private budget(def: UpgradeDef): number {
-    const s = this.game.s;
-    return def.id === s.saveGoal ? s.ore : spendableOre(s);
+    return goalBudget(this.game.s, def.id);
   }
+  private isGoal(id: string): boolean { return (this.game.s.saveGoals ?? []).includes(id); }
 
-  /** Spar-Ziel setzen bzw. (gleiches Upgrade nochmal) lösen. */
+  /** Spar-Ziel setzen bzw. (gleiches Upgrade nochmal) lösen. Runde 36: bis zu MAX_GOALS, hinten angehängt. */
   setGoal(id: string | undefined) {
     const s = this.game.s;
-    if (id && s.saveGoal === id) id = undefined;
-    s.saveGoal = id;
-    sfx('toggle', id ? 1.1 : 0.7);
-    if (id) {
+    const list = (s.saveGoals ?? []).filter(g => goalList(s).some(u => u.id === g));
+    if (!id) { s.saveGoals = []; this.goalKey = ''; sfx('toggle', 0.7); this.update(); return; }
+    if (list.includes(id)) {
+      s.saveGoals = list.filter(g => g !== id);
+      sfx('toggle', 0.7);
+    } else {
+      if (list.length >= MAX_GOALS) {
+        this.game.rewards.toast({ text: `Höchstens ${MAX_GOALS} Spar-Ziele`, sub: 'Löse erst ein anderes (✕ im Kasten oben)', color: '#ffb36a', icon: 'feat' });
+        bump(this.goalBox, 'jbump');
+        sfx('deny');
+        return;
+      }
+      s.saveGoals = [...list, id];
+      sfx('toggle', 1.1);
       const def = UPGRADE_BY_ID[id];
-      this.game.rewards.toast({ text: 'Spar-Ziel gesetzt', sub: `${def?.name ?? id} · Erz dafür wird zurückgelegt`, color: '#ffd166', icon: 'feat' });
+      const mats = Object.keys(matCost(s, id)).length ? 'Erz und Material' : 'Erz';
+      this.game.rewards.toast({ text: list.length ? `Spar-Ziel ${list.length + 1} gesetzt` : 'Spar-Ziel gesetzt', sub: `${def?.name ?? id} · ${mats} dafür wird zurückgelegt`, color: '#ffd166', icon: 'feat' });
       const row = this.rows.find(r => r.def.id === id);
       if (row) { bump(row.el, 'bought'); tag(row.pin ?? row.el, 'Ziel!', '#ffd166'); }
     }
@@ -239,62 +254,138 @@ export class UpgradePanel {
     this.update();
   }
 
+  /** Ziel eine Stelle nach vorn (bekommt sein Erz zuerst). */
+  private goalUp(id: string) {
+    const s = this.game.s, l = [...(s.saveGoals ?? [])], i = l.indexOf(id);
+    if (i <= 0) return;
+    [l[i - 1], l[i]] = [l[i], l[i - 1]];
+    s.saveGoals = l;
+    sfx('toggle', 1);
+    this.goalKey = '';
+    this.update();
+  }
+
+  /** Zum Upgrade in der Leiste springen. */
+  showUpgrade(id: string) {
+    const d = UPGRADE_BY_ID[id];
+    if (!d) return;
+    const p = this.placeOf(d);
+    this.openPlace(p.tab, p.cat.startsWith('b:') ? p.cat.slice(2) : undefined, true, p.cat.startsWith('b:') ? undefined : p.cat);
+    window.setTimeout(() => document.getElementById('up-' + d.id)?.scrollIntoView({ block: 'center' }), 60);
+  }
+
   private goalClick(e: MouseEvent) {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-g]');
     if (!b) return;
-    const s = this.game.s, a = b.dataset.g;
-    if (a === 'clear') this.setGoal(undefined);
-    else if (a === 'buy') { const d = goalDef(s); if (d) this.buy(d, true); }
+    const a = b.dataset.g, id = b.dataset.id;
+    if (a === 'clear' && id) this.setGoal(id);
+    else if (a === 'up' && id) this.goalUp(id);
+    else if (a === 'buy' && id) { const d = UPGRADE_BY_ID[id]; if (d) this.buy(d, true); }
     else if (a === 'auto') { this.goalAuto = !this.goalAuto; try { localStorage.setItem('kb-goal-auto', this.goalAuto ? '1' : '0'); } catch { /* egal */ } this.goalKey = ''; sfx('toggle', this.goalAuto ? 1.1 : 0.7); }
-    else if (a === 'pin' && b.dataset.id) this.setGoal(b.dataset.id);
-    else if (a === 'show') { const d = goalDef(s); if (d) { const p = this.placeOf(d); this.openPlace(p.tab, undefined, true, p.cat.startsWith('b:') ? undefined : p.cat); window.setTimeout(() => document.getElementById('up-' + d.id)?.scrollIntoView({ block: 'center' }), 60); } }
+    else if (a === 'pin' && id) this.setGoal(id);
+    else if (a === 'show' && id) this.showUpgrade(id);
   }
 
-  /** Kasten oben: Fortschritt zum Spar-Ziel (oder ein Vorschlag, wenn keins gesetzt ist). */
+  /** Kasten oben: Fortschritt je Spar-Ziel (oder ein Vorschlag, wenn keins gesetzt ist), dazu die kleine HUD-Anzeige. */
   private renderGoal() {
     const s = this.game.s, box = this.goalBox;
-    const d = goalDef(s);
-    if (!d && s.saveGoal) s.saveGoal = undefined; // fertig (MAX) oder nach dem Kernbruch nicht mehr da
-    if (!d) {
+    const goals = goalList(s);
+    // fertige (MAX) oder nach dem Kernbruch nicht mehr sichtbare Ziele fallen still heraus
+    if ((s.saveGoals?.length ?? 0) !== goals.length) s.saveGoals = goals.map(u => u.id);
+    this.renderHudGoal(goals);
+    if (!goals.length) {
       const sg = this.marks.suggest;
       const key = 'none|' + (sg?.u.id ?? '');
       box.classList.remove('ready');
       box.classList.toggle('empty', true);
       // ganz am Anfang (nur eine Handvoll Upgrades) bleibt der Kasten weg, damit die Leiste ruhig ist
-      box.hidden = this.game.s.totals.playSec < 600 && !sg;
+      box.hidden = s.totals.playSec < 600 && !sg;
       if (this.goalKey === key) return;
       this.goalKey = key;
       box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span></div>`
-        + `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade: das Erz dafür wird zurückgelegt.</div>`
+        + `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade (bis zu ${MAX_GOALS}): Erz und Material dafür werden zurückgelegt.</div>`
         + (sg ? `<button class="sg-sug" data-g="pin" data-id="${sg.u.id}" title="Als Spar-Ziel anpinnen">Vorschlag: <b>${sg.u.name}</b> · ${oreTxt(sg.cost)}</button>` : '');
       return;
     }
     box.hidden = false;
     box.classList.remove('empty');
-    const cost = goalCost(s), have = reservedOre(s), ready = goalReady(s);
-    const matsOk = hasMats(s, d.id);
-    const lvl = s.upgrades[d.id] || 0;
-    const key = `${d.id}|${lvl}|${ready}|${matsOk}|${this.goalAuto}`;
-    box.classList.toggle('ready', ready);
+    const info = goals.map(u => ({ u, lvl: s.upgrades[u.id] || 0, ready: goalReadyFor(s, u), mats: matCost(s, u.id) as Partial<Record<Mat, number>> }));
+    box.classList.toggle('ready', info.some(g => g.ready));
+    const key = info.map(g => `${g.u.id}:${g.lvl}:${g.ready}:${Object.keys(g.mats).join('')}`).join('|') + '|' + this.goalAuto;
     if (this.goalKey !== key) {
       this.goalKey = key;
-      box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span><button class="sg-x" data-g="clear" title="Spar-Ziel lösen">✕</button></div>`
-        + `<button class="sg-name" data-g="show" title="Zum Upgrade springen"><span class="sg-ico"></span><b>${d.name}</b>${lvl ? `<i>→ Lv ${lvl + 1}</i>` : ''}</button>`
-        + `<div class="sg-bar"><i></i></div>`
-        + `<div class="sg-row"><span class="sg-num"></span><span class="sg-eta"></span></div>`
-        + `<div class="sg-row">${ready ? '<button class="sg-buy" data-g="buy">Jetzt kaufen</button>' : ''}`
-        + `<button class="sg-auto${this.goalAuto ? ' on' : ''}" data-g="auto" title="Sobald genug Erz da ist, kauft das Spiel das Ziel selbst">${this.goalAuto ? '☑' : '☐'} selbst kaufen</button></div>`;
-      box.querySelector('.sg-ico')!.appendChild(upgradeIcon(d));
+      let h = `<div class="sg-hd">${PIN_SVG}<span>${goals.length > 1 ? `Spar-Ziele ${goals.length}/${MAX_GOALS}` : 'Spar-Ziel'}</span></div>`;
+      info.forEach((g, i) => {
+        h += `<div class="sg-goal${g.ready ? ' ready' : ''}" data-i="${i}">`
+          + `<div class="sg-top"><button class="sg-name" data-g="show" data-id="${g.u.id}" title="Zum Upgrade springen"><span class="sg-ico"></span><b>${g.u.name}</b>${g.lvl ? `<i>→ Lv ${g.lvl + 1}</i>` : ''}</button>`
+          + (i > 0 ? `<button class="sg-x" data-g="up" data-id="${g.u.id}" title="Nach vorn: bekommt sein Erz zuerst">▲</button>` : '')
+          + `<button class="sg-x" data-g="clear" data-id="${g.u.id}" title="Dieses Spar-Ziel lösen">✕</button></div>`
+          + `<div class="sg-bar"><i></i></div>`
+          + `<div class="sg-row"><span class="sg-num"></span><span class="sg-eta"></span></div>`
+          + (Object.keys(g.mats).length ? `<div class="sg-mats"></div>` : '')
+          + (g.ready ? `<div class="sg-row"><button class="sg-buy" data-g="buy" data-id="${g.u.id}">Jetzt kaufen</button></div>` : '')
+          + `</div>`;
+      });
+      h += `<div class="sg-row sg-foot"><button class="sg-auto${this.goalAuto ? ' on' : ''}" data-g="auto" title="Sobald genug da ist, kauft das Spiel die Ziele selbst (der Reihe nach)">${this.goalAuto ? '☑' : '☐'} selbst kaufen</button></div>`;
+      box.innerHTML = h;
+      box.querySelectorAll<HTMLElement>('.sg-goal').forEach((el, i) => el.querySelector('.sg-ico')!.appendChild(upgradeIcon(info[i].u)));
     }
-    const f = Math.max(0, Math.min(1, have / Math.max(1, cost)));
-    const fill = box.querySelector<HTMLElement>('.sg-bar i');
+    // Zahlen je Ziel: Erz, das nach den Zielen davor übrig ist, gegen den Preis; Material ebenso
+    let before = 0;
+    const els = box.querySelectorAll<HTMLElement>('.sg-goal');
+    info.forEach((g, i) => {
+      const el = els[i];
+      if (!el) return;
+      const cost = nextLevelCost(s, g.u);
+      const have = Math.max(0, Math.min(cost, s.ore - before));
+      before += cost;
+      const f = Math.max(0, Math.min(1, have / Math.max(1, cost)));
+      const fill = el.querySelector<HTMLElement>('.sg-bar i');
+      const w = Math.round(f * 1000) / 10 + '%';
+      if (fill && fill.style.width !== w) fill.style.width = w;
+      const num = el.querySelector<HTMLElement>('.sg-num'), eta = el.querySelector<HTMLElement>('.sg-eta');
+      const nT = `${Math.floor(f * 100)} % von ${oreTxt(cost)}`;
+      if (num && num.textContent !== nT) num.textContent = nT;
+      const matsOk = hasMatsFor(s, g.u.id);
+      const eT = g.ready ? 'bereit!' : f >= 1 && !matsOk ? 'Material fehlt' : etaText(goalEta(before - s.ore, s.oreRate));
+      if (eta && eta.textContent !== eT) eta.textContent = eT;
+      const mEl = el.querySelector<HTMLElement>('.sg-mats');
+      if (mEl) {
+        const held = heldMats(s, i);
+        const mh = (Object.entries(g.mats) as [Mat, number][]).map(([m, n]) => {
+          const got = Math.max(0, Math.min(n, Math.floor((s.mats[m] || 0) - (held[m] || 0))));
+          return `<i class="${got >= n ? 'ok' : ''}"><span class="matico ${MAT_ICO[m]}"></span>${fmt(got)}/${fmt(n)} ${MAT_NAME[m]}</i>`;
+        }).join('');
+        if (mEl.dataset.k !== mh) { mEl.dataset.k = mh; mEl.innerHTML = mh; }
+      }
+    });
+  }
+
+  /** Runde 36: kleine Anzeige im HUD unter dem Erz (erstes Ziel, Balken, Prozent; Klick springt hin). */
+  private renderHudGoal(goals: UpgradeDef[]) {
+    const el = this.hudGoal;
+    if (!el) return;
+    const s = this.game.s;
+    if (!goals.length) { if (!el.hidden) el.hidden = true; return; }
+    el.hidden = false;
+    const g = goals[0];
+    const cost = nextLevelCost(s, g), f = Math.max(0, Math.min(1, s.ore / Math.max(1, cost)));
+    const ready = goalReadyFor(s, g);
+    const key = g.id + '|' + goals.length + '|' + ready;
+    if (el.dataset.k !== key) {
+      el.dataset.k = key;
+      el.dataset.id = g.id;
+      el.classList.toggle('ready', ready);
+      el.innerHTML = `${PIN_SVG}<span class="hg-n">${g.name}</span>${goals.length > 1 ? `<small>+${goals.length - 1}</small>` : ''}<span class="bar"><i></i></span><b class="hg-p"></b>`;
+      el.title = `Spar-Ziel: ${g.name}` + (goals.length > 1 ? ` (und ${goals.length - 1} weitere)` : '') + ' · Klick: zum Upgrade';
+    }
+    const matsOk = hasMatsFor(s, g.id);
+    const p = ready ? 'bereit' : f >= 1 && !matsOk ? 'Material' : Math.floor(f * 100) + ' %';
+    const pe = el.querySelector<HTMLElement>('.hg-p');
+    if (pe && pe.textContent !== p) pe.textContent = p;
+    const fill = el.querySelector<HTMLElement>('.bar i');
     const w = Math.round(f * 1000) / 10 + '%';
     if (fill && fill.style.width !== w) fill.style.width = w;
-    const num = box.querySelector<HTMLElement>('.sg-num'), eta = box.querySelector<HTMLElement>('.sg-eta');
-    const nT = `${Math.floor(f * 100)} % von ${oreTxt(cost)}`;
-    if (num && num.textContent !== nT) num.textContent = nT;
-    const eT = !matsOk ? 'Material fehlt' : ready ? 'bereit!' : etaText(goalEta(cost - s.ore, s.oreRate));
-    if (eta && eta.textContent !== eT) eta.textContent = eT;
   }
 
   /** Runde 33: wichtige Upgrades neu bestimmen (Berater rechnet alle durch, deshalb nur ab und zu). */
@@ -447,7 +538,7 @@ export class UpgradePanel {
     // weiche Tiefen-Grenze (Runde 3): über der Tiefen-Stufe kaufbar, aber teurer
     const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
     const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s, def), cap, memOf(s, def), max).cost;
-    return { lvl, atMax, locked, one, can: one <= s.ore && canSpend(s, one, def.id) && hasMats(s, def.id) };
+    return { lvl, atMax, locked, one, can: one <= s.ore && canSpend(s, one, def.id) && hasMatsFor(s, def.id) };
   }
 
   /** Was pro Kategorie im aktuellen Reiter gezeigt wird. */
@@ -688,13 +779,13 @@ export class UpgradePanel {
       this.update();
       return;
     }
-    const isGoal = def.id === s.saveGoal;
+    const isGoal = this.isGoal(def.id);
     // Runde 33: Spar-Ziel kauft immer genau eine Stufe; andere dürfen das zurückgelegte Erz nicht anbrechen
     const budget = this.budget(def);
     const { n, cost } = bulkCost(def, lvl, budget, isGoal ? 1 : s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
     if (n === 0 || cost > budget) {
       const want = n === 0 ? bulkCost(def, lvl, Infinity, 1, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def)).cost : cost;
-      if (!isGoal && want <= s.ore && goalDef(s)) {
+      if (!isGoal && want <= s.ore && goalList(s).length) {
         const row = this.rows.find(r => r.def.id === def.id);
         if (row) { tag(row.el.querySelector('.ct'), 'Erz ist fürs Ziel', '#ffd166'); bump(row.el, 'denied'); }
         bump(this.goalBox, 'jbump');
@@ -703,7 +794,7 @@ export class UpgradePanel {
       return;
     }
     // Runde 12b: Gebäude bauen braucht Material aus dem Untergrund
-    if (!hasMats(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), 'Material fehlt', '#ff8a8a'); if (row) bump(row.el, 'denied'); sfx('deny'); return; }
+    if (!hasMatsFor(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), hasMats(s, def.id) ? 'Material ist fürs Ziel' : 'Material fehlt', hasMats(s, def.id) ? '#ffd166' : '#ff8a8a'); if (row) bump(row.el, 'denied'); sfx('deny'); return; }
     payMats(s, def.id);
     const before = new Set(this.visibleDefs().map(d => d.id));
     const efBefore = lvl > 0 ? def.effect(lvl) : '';
@@ -735,7 +826,7 @@ export class UpgradePanel {
     spent(cost);
     // Runde 33: Spar-Ziel gekauft: Ziel lösen und feiern
     if (isGoal) {
-      s.saveGoal = undefined;
+      s.saveGoals = (s.saveGoals ?? []).filter(g => g !== def.id);
       this.goalKey = '';
       this.game.rewards.toast({ text: 'Spar-Ziel erreicht!', sub: fromGoal ? `${def.name} gekauft (selbst, sobald genug da war)` : `${def.name} gekauft`, color: '#ffd166', icon: 'feat' });
       sparks(this.goalBox, 18, ['#ffd166', '#fff3a8', '#ffffff']);
@@ -839,7 +930,7 @@ export class UpgradePanel {
     // Runde 33: wichtige Upgrades, Spar-Ziel-Kasten, Ziel selbst kaufen
     const now0 = performance.now() / 1000;
     this.refreshMarks(now0);
-    if (this.goalAuto && goalReady(s)) { const d = goalDef(s); if (d) { this.buy(d, true); return; } }
+    if (this.goalAuto) { const d = goalList(s).find(u => goalReadyFor(s, u)); if (d) { this.buy(d, true); return; } }
     this.renderGoal();
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
@@ -853,7 +944,7 @@ export class UpgradePanel {
       b.classList.toggle('fresh', id !== this.tab && vis.some(d => this.placeOf(d).tab === id && this.isFresh(d)));
       // Runde 33: Reiter mit einem „lohnt sich“-Upgrade oder dem Spar-Ziel bekommt ein kleines Zeichen
       b.classList.toggle('hastop', vis.some(d => this.placeOf(d).tab === id && this.marks.top.has(d.id)));
-      b.classList.toggle('hasgoal', !!s.saveGoal && vis.some(d => d.id === s.saveGoal && this.placeOf(d).tab === id));
+      b.classList.toggle('hasgoal', vis.some(d => this.isGoal(d.id) && this.placeOf(d).tab === id));
     }
     // Runde 12: kaufbare Upgrades je Gebäude (Zahl an der Gebäude-Reihe) und je Ort in der Welt (goldener Pfeil)
     this.hints.clear();
@@ -909,14 +1000,14 @@ export class UpgradePanel {
       const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
       const over = !atMax && lvl >= cap; // über der Tiefen-Stufe: kaufbar, aber ×OVERCAP teurer (jede weitere noch teurer)
       const want = s.buyMode === 0 ? 0 : s.buyMode;
-      const isGoal = r.def.id === s.saveGoal, budget = this.budget(r.def);
+      const isGoal = this.isGoal(r.def.id), budget = this.budget(r.def);
       let { n, cost } = bulkCost(r.def, lvl, budget, isGoal ? 1 : want, costMult(s, r.def), cap, memOf(s, r.def), max);
       if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s, r.def), cap, memOf(s, r.def), max));
-      const can = !atMax && !locked && n > 0 && cost <= budget && hasMats(s, r.def.id);
+      const can = !atMax && !locked && n > 0 && cost <= budget && hasMatsFor(s, r.def.id);
       r.el.classList.toggle('can', can);
       // Runde 33: Spar-Ziel und wichtige Upgrades markieren; „gesperrt fürs Ziel“ = genug Erz, aber zurückgelegt
       r.el.classList.toggle('goal', isGoal);
-      const held = !atMax && !isGoal && n > 0 && cost <= s.ore && cost > budget;
+      const held = !atMax && !isGoal && n > 0 && ((cost <= s.ore && cost > budget) || (cost <= budget && hasMats(s, r.def.id) && !hasMatsFor(s, r.def.id)));
       r.el.classList.toggle('held', held);
       const mk = atMax || r.def.autoOf ? '' : this.marks.top.has(r.def.id) ? 'top' : this.marks.opens.has(r.def.id) ? 'opens' : '';
       if ((r.el.dataset.mark || '') !== mk) {

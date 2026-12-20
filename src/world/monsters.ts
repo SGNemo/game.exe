@@ -8,6 +8,7 @@
 import { isUnlocked } from '../data/unlocks';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheetFrameH } from '../assets';
+import { freeMat } from '../data/upgrades';
 import { markWarden, WARDEN_BLOCKS, WARDEN_BY_TYPE, WARDEN_HP, WARDEN_INTRO, WARDEN_LIFE, WARDEN_ORE, WARDEN_ROAR, wardenDue, MONSTER_BY_ID, type WardenDef, BOSS_CHANCE, BOSS_DEPTH, BOSS_HP, BOSS_LIFE, BOSS_NAME, BOSS_ORE_SEC, bossGlibber, deathChance, maxMonsters, monstersAt, NEST_DEPTH, NEST_EGGS, NEST_EVERY, NEST_GLIBBER, NEST_HP, NEST_ORE_SEC, nestsPerField, spawnChance, TRAP_COST, TRAP_USES, type MonsterType } from '../data/monsters';
 import { ZOO_DEPTH } from '../data/zoo';
 import { addFame } from '../data/fame';
@@ -739,7 +740,7 @@ export class Monsters {
     if (this.trapT > 0) return;
     this.trapT = 5 + rnd() * 4;
     if (this.traps.length >= ms.trapMax || f.appear < 1) return;
-    if ((s.mats.holz || 0) - g.expedition.woodReserve() < TRAP_COST.holz || (s.mats.glibber || 0) < TRAP_COST.glibber) return;
+    if (freeMat(s, 'holz') - g.expedition.woodReserve() < TRAP_COST.holz || freeMat(s, 'glibber') < TRAP_COST.glibber) return; // Runde 36: Material der Spar-Ziele bleibt liegen
     const spots: number[] = [];
     for (const m of this.awake()) if (m.rise <= 0) spots.push(m.cell);
     for (const n of this.nests) if (n.active && n.dying < 0) spots.push(n.cell);
