@@ -28,7 +28,7 @@ import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { villageNightVeil, VEIL_H, VEIL_MAX } from './dorfabend';
-import { COSMOS_H, Cosmos } from './cosmos';
+import { COSMOS_H, Cosmos, SPACE_Y } from './cosmos';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
@@ -189,6 +189,8 @@ const ENV_W = 150;
 const CAM_SKY = 100;
 /** Wie weit (Anteil der Bildbreite/-höhe) man frei über den Rand schauen darf, ohne Zurückfedern. */
 const CAM_FREE = 0.3;
+/** Im All wird der Nacht-Schleier über SPACE_CLEAR_H Welt-Pixel zu diesem Anteil weggenommen (Runde 36). */
+const SPACE_CLEAR = 0.75, SPACE_CLEAR_H = 320;
 /** Kleinster Zoom: etwas weiter raus als „ganze Szene“. */
 const ZOOM_MIN = 0.7;
 const SHINY_MULT = 3;
@@ -5048,6 +5050,17 @@ export class Game {
       }
     }
     d.globalCompositeOperation = 'destination-out';
+    {
+      // Runde 36: im All liegt kein Nacht-Schleier (sonst sieht man Sterne nur, wo der Mond ein Loch stanzt);
+      // weicher Übergang über dem Himmel, ganz oben bleibt ein Rest, damit es ruhig und dunkel bleibt
+      const [, sy] = this.toScreen(0, SPACE_Y), [, ty] = this.toScreen(0, SPACE_Y - SPACE_CLEAR_H);
+      if (sy > 0) {
+        const g = d.createLinearGradient(0, sy / 2, 0, ty / 2);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${SPACE_CLEAR})`);
+        d.fillStyle = g;
+        d.fillRect(0, 0, pw, Math.min(ph, sy / 2));
+      }
+    }
     const light = (wx: number, wy: number, r: number, a = 1) => {
       const [sx, sy] = this.toScreen(wx, wy);
       const R = r * this.zoom;
