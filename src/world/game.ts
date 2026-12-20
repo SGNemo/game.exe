@@ -76,6 +76,7 @@ import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
 import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { Meister } from './meister';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
@@ -507,6 +508,8 @@ export class Game {
   scenery: Scenery = new Scenery(this);
   /** Flächen-Schaden: Beben-Biss, Bröckel-Kette, Sternschnuppen */
   aoe: Aoe = new Aoe(this);
+  /** Runde 39: Zündschnur, Wünschelrute, Kugel-Glocke */
+  meister: Meister = new Meister(this);
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
   life: LifeKinds = new LifeKinds(this);
   /** Stärke, solange ein Spiegel-Krümel eine fremde Fähigkeit nachmacht (sonst 1) */
@@ -650,6 +653,7 @@ export class Game {
     this.life.clear();
     this.luck.resetRun();
     this.bombs = [];
+    this.meister.reset();
     this.monsters.reset();
     this.zones.reset();
     this.stories.reset();
@@ -3953,6 +3957,7 @@ export class Game {
     this.scenery.update(dt);
     this.water.update(dt);
     this.aoe.update(dt);
+    this.meister.update(dt);
     this.zones.update(dt);
     this.stories.update(dt);
     this.weather.update(dt);
@@ -4106,6 +4111,7 @@ export class Game {
     this.portals.render(ctx);
     this.rewards.renderLoot(ctx);
     this.aoe.render(ctx);
+    this.meister.render(ctx);
     this.zones.render(ctx);
     this.stories.render(ctx);
     // Runde 31 (Wunsch der Person): Rinne vor Hintergrund, Deko und Nebel, aber nicht über ungegrabenen Blöcken
