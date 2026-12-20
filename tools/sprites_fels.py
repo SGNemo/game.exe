@@ -154,6 +154,8 @@ def walk(t, x, y, n, dx=1, dy=0, turn=.3):
 
 # ------------------------------------------------------------------ Gestein
 def rock(kind, v, plain=False):
+    if v >= EXTRA_FROM.get(kind, 99) and not plain:
+        return rock_extra(kind, v)
     t = Tile(ROCKS[kind], 9000 + hash_s(kind) * 97 + v * 13 + (500 if plain else 0))
     rng = t.rng
     feat = v % 8
@@ -252,6 +254,165 @@ def rock(kind, v, plain=False):
                 t.put(rng.randint(3, 12), rng.randint(3, 12), "#ffb04a")
     else:
         deep(t, kind, feat, plain)
+    return t.img()
+
+
+# Runde 40 (Dauerthema Varianten): weitere Muster je Gestein, ab dieser Variante (Basis 16 -> 24, Kern 8 -> 12)
+EXTRA_FROM = {**{k: 16 for k in BASE_ROCKS}, **{k: 8 for k in DEEP_ROCKS}}
+EXTRA_N = {**{k: 8 for k in BASE_ROCKS}, **{k: 4 for k in DEEP_ROCKS}}
+
+
+def rock_extra(kind, v):
+    """Neue Merkmale: wenige klare Pixel, nur innen, Grundfarbe bleibt die häufigste."""
+    t = Tile(ROCKS[kind], 31000 + hash_s(kind) * 101 + v * 17)
+    rng = t.rng
+    k = v - EXTRA_FROM[kind]
+    if kind == "dirt":
+        mottle(t, .16, .1, 8, (1.4, 3))
+        if k in (0, 4):          # Knöchelchen
+            x, y = rng.randint(4, 9), rng.randint(5, 10)
+            for i in range(4):
+                t.put(x + i, y, "#d8c4a8")
+            for dx, dy in ((-1, -1), (-1, 1), (4, -1), (4, 1)):
+                t.put(x + dx, y + dy, "#d8c4a8")
+            for i in range(4):
+                t.put(x + i, y + 1, "#7a5c4a")
+        elif k in (1, 5):        # Wurzelknoten mit Härchen
+            cx, cy = rng.randint(5, 10), rng.randint(5, 10)
+            for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                t.put(cx + dx, cy + dy, "#4a2e20")
+            for dx, dy in ((-1, -1), (2, -1), (-1, 2), (2, 2), (3, 0)):
+                t.put(cx + dx, cy + dy, "#8c6448")
+        elif k in (2, 6):        # Kiesnest
+            cx, cy = rng.randint(4, 10), rng.randint(4, 10)
+            for _ in range(4):
+                pebble(t, cx + rng.randint(-2, 2), cy + rng.randint(-2, 2), 2, 2)
+        else:                    # Krümel-Spur: helle Körnchen in einer Reihe
+            y = rng.randint(4, 11)
+            for x in range(3, 13, 2):
+                t.lvl(x, y + rng.choice((0, 0, 1)), 3)
+    elif kind == "loam":
+        mottle(t, .12, .1, 6, (2, 4))
+        if k in (0, 4):          # Blatt-Abdruck
+            cx, cy = rng.randint(5, 10), rng.randint(5, 10)
+            for i in range(-3, 4):
+                t.lvl(cx + i, cy + i // 2, 1)
+                w = 2 - abs(i) // 2
+                for j in range(1, w + 1):
+                    t.lvl(cx + i, cy + i // 2 - j, 3); t.lvl(cx + i, cy + i // 2 + j, 3)
+        elif k in (1, 5):        # Tonlinse (heller Fleck mit dunklem Rand unten)
+            cx, cy = rng.randint(4, 10), rng.randint(5, 10)
+            for x in range(cx, cx + 5):
+                t.lvl(x, cy, 3); t.lvl(x, cy + 1, 1)
+            t.lvl(cx + 1, cy - 1, 3); t.lvl(cx + 3, cy - 1, 3)
+        elif k in (2, 6):        # Schneckenhaus klein
+            cx, cy = rng.randint(5, 10), rng.randint(5, 10)
+            for a in range(9):
+                r = .4 + a * .18
+                t.put(cx + math.cos(a * .9) * r, cy + math.sin(a * .9) * r, "#c8a8b8" if a % 2 else "#6a4a64")
+        else:                    # doppelte Schichtlinie, eng
+            y0 = rng.randint(5, 10)
+            for x in range(1, N - 1):
+                y = y0 + round(math.sin(x / 3) * .8)
+                t.lvl(x, y, 1); t.lvl(x, y + 2, 1); t.lvl(x, y + 1, 3)
+    elif kind == "stone":
+        mottle(t, .14, .12, 7, (1.2, 2.8), .1)
+        if k in (0, 4):          # Quarzband schräg
+            o = rng.randint(-3, 3)
+            for i in range(2, 14):
+                if rng.random() < .85:
+                    t.put(i, i + o, "#9890c0")
+                    t.lvl(i + 1, i + o, 1)
+        elif k in (1, 5):        # Druse: kleiner Hohlraum mit Kristallspitzen
+            cx, cy = rng.randint(5, 9), rng.randint(5, 9)
+            for dx in range(3):
+                for dy in range(2):
+                    t.lvl(cx + dx, cy + dy, 0)
+            t.put(cx + 1, cy, "#c8c0f0"); t.put(cx, cy + 1, "#8a80ae")
+            t.lvl(cx - 1, cy, 3); t.lvl(cx + 3, cy + 1, 3)
+        elif k in (2, 6):        # Bruch-Kante mit Absatz
+            y = rng.randint(5, 10)
+            for x in range(2, 8):
+                t.lvl(x, y, 3); t.lvl(x, y + 1, 1)
+            for x in range(8, 14):
+                t.lvl(x, y + 1, 3); t.lvl(x, y + 2, 1)
+        else:                    # Flechten-Tupfen
+            for _ in range(rng.randint(3, 5)):
+                t.put(rng.randint(2, 13), rng.randint(2, 13), "#6e7aa0")
+    elif kind == "hardstone":
+        mottle(t, .12, .1, 6, (1.4, 3), .05)
+        if k in (0, 4):          # Kreuzbruch
+            cx, cy = rng.randint(5, 10), rng.randint(5, 10)
+            for i in range(-3, 4):
+                t.lvl(cx + i, cy, 1); t.lvl(cx, cy + i, 1)
+            t.lvl(cx + 1, cy - 1, 3)
+        elif k in (1, 5):        # Granat-Korn
+            x, y = rng.randint(4, 11), rng.randint(4, 11)
+            t.put(x, y, "#8a3a5a"); t.put(x + 1, y, "#c45a7a"); t.put(x, y + 1, "#4a1a30")
+        elif k in (2, 6):        # Bänderung (Stücke, nicht über die ganze Breite)
+            for y in (rng.randint(3, 6), rng.randint(9, 12)):
+                x0 = rng.randint(1, 5)
+                for x in range(x0, x0 + rng.randint(6, 9)):
+                    if rng.random() < .8:
+                        t.lvl(x, y, 3)
+        else:                    # Glimmer-Schuppen
+            for _ in range(3):
+                x, y = rng.randint(3, 12), rng.randint(3, 12)
+                t.put(x, y, "#8a82b0"); t.put(x + 1, y, "#5e5682")
+    elif kind == "obsidian":
+        mottle(t, .1, .08, 5, (2.4, 4.4), .02)
+        if k in (0, 4):          # Fließbänder
+            ph, x0 = rng.uniform(0, 6), rng.randint(1, 4)
+            for x in range(x0, x0 + rng.randint(7, 10)):
+                t.lvl(x, 6 + round(math.sin(x / 3 + ph)), 3)
+                t.lvl(x, 10 + round(math.sin(x / 3 + ph + 1)), 1)
+        elif k in (1, 5):        # Schneeflocken-Obsidian: helle Flecken
+            for _ in range(rng.randint(2, 3)):
+                x, y = rng.randint(3, 11), rng.randint(3, 11)
+                for dx, dy in ((0, 0), (1, 0), (0, 1)):
+                    t.put(x + dx, y + dy, "#5a4a7a")
+        elif k in (2, 6):        # Splitterkante hell
+            x0, y0 = rng.randint(3, 7), rng.randint(9, 12)
+            for i in range(6):
+                t.lvl(x0 + i, y0 - i, 4 if i in (2, 3) else 3)
+        else:                    # Regenbogen-Schimmer, dezent
+            x, y = rng.randint(4, 10), rng.randint(4, 10)
+            for i, c in enumerate(("#6a4aa0", "#4a5aa0", "#4a7a9a")):
+                t.put(x + i, y + i, c)
+    elif kind == "magma":
+        mottle(t, .16, .1, 7, (1.4, 3), .06)
+        if k in (0, 4):          # Gasblasen
+            for _ in range(rng.randint(3, 5)):
+                x, y = rng.randint(3, 12), rng.randint(3, 12)
+                t.lvl(x, y, 0); t.lvl(x, y - 1, 3)
+        elif k in (1, 5):        # Glutkorn im Inneren
+            x, y = rng.randint(4, 11), rng.randint(4, 11)
+            t.put(x, y, GLOW["magma"][1]); t.put(x + 1, y, GLOW["magma"][0]); t.put(x, y + 1, GLOW["magma"][0])
+        elif k in (2, 6):        # Stricklava: kurze Bögen
+            for r0 in (rng.randint(4, 6), rng.randint(9, 11)):
+                x0 = rng.randint(2, 5)
+                for x in range(x0, x0 + rng.randint(5, 8)):
+                    t.lvl(x, r0 + (1 if (x // 2) % 2 else 0), 3)
+        else:                    # Ascheflecken
+            for _ in range(3):
+                t.put(rng.randint(3, 12), rng.randint(3, 12), "#6a4a52")
+    else:
+        mottle(t, .14, .1, 7, (1.4, 3.2), .05)
+        g = GLOW[kind]
+        if k == 0:               # Ader aus Punkten
+            for (x, y) in walk(t, 2, rng.randint(4, 11), 12, 1, 0, .5)[::2]:
+                t.lvl(x, y, 3)
+        elif k == 1:             # kleiner Glimmer
+            t.put(rng.randint(4, 11), rng.randint(4, 11), g[1])
+        elif k == 2:             # Hohlraum
+            cx, cy = rng.randint(5, 9), rng.randint(5, 9)
+            for dx in range(3):
+                t.lvl(cx + dx, cy, 0); t.lvl(cx + dx, cy - 1, 3)
+        else:                    # kurze gewellte Linse (nie über die ganze Breite, sonst Reihen-Muster)
+            x0, y0 = rng.randint(2, 6), rng.randint(5, 10)
+            for x in range(x0, x0 + rng.randint(5, 8)):
+                y = y0 + round(math.sin(x / 2.5))
+                t.lvl(x, y, 3); t.lvl(x, y + 1, 1)
     return t.img()
 
 
@@ -535,9 +696,9 @@ def grid(frames, anims, cols=64):
 def add_fels(sheets):
     rep = {}
     for k in BASE_ROCKS:
-        rep[k] = [rock(k, v) for v in range(16)]
+        rep[k] = [rock(k, v) for v in range(16 + EXTRA_N[k])]
     for k in DEEP_ROCKS:
-        rep[k] = [rock(k, v) for v in range(8)]
+        rep[k] = [rock(k, v) for v in range(8 + EXTRA_N[k])]
     for o in VEIN:
         for d in DENS:
             rep[o + d] = [ore(o, d, HOME[o], v) for v in range(4)]
