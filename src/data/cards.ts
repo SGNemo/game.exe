@@ -71,12 +71,17 @@ export const WORKERS: Record<string, { sheet: string; tint: string; fallback?: s
   // Flauschiger Schnee-Krümel (Wunsch der Person, eigene Art)
   flausch: { sheet: 'krumel_flausch', tint: '#e6eef8', fallback: 'krumel', scale: 1.05 },
   // Runde 33: Mythisch (sehr selten, eigene Aura, eigene Animation, eigene Fähigkeit)
+  // Runde 37: mehr Krümel (Wunsch der Person), über die Seltenheiten verteilt
+  igel: { sheet: 'krumel_igel', tint: '#8a6a4a', fallback: 'krumel' },
+  wolke: { sheet: 'krumel_wolke', tint: '#c8dcf0', fallback: 'krumel' },
+  laterne: { sheet: 'krumel_laterne', tint: '#f0b048', fallback: 'krumel' },
+  golem: { sheet: 'krumel_golem', tint: '#7a8a6a', fallback: 'krumel' },
   mond: { sheet: 'krumel_mond', tint: '#a8b8f0', fallback: 'krumel' },
   phoenix: { sheet: 'krumel_phoenix', tint: '#ff7a3a', fallback: 'krumel' },
   uhrwerk: { sheet: 'krumel_uhrwerk', tint: '#d8a84a', fallback: 'krumel' },
 };
 /** Tiefen-Krümel: ab welcher Rekordtiefe (m) ihre Karte in Packs liegen kann. */
-export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170, flausch: 70, mond: 50, phoenix: 110, uhrwerk: 160 };
+export const DEEP_KINDS: Record<string, number> = { kristall: 45, glut: 80, lanze: 120, stern: 200, schatten: 300, pilz: 60, imker: 100, spiegel: 170, flausch: 70, mond: 50, phoenix: 110, uhrwerk: 160, igel: 15, wolke: 35, laterne: 130, golem: 250 };
 /** Sheet, das gerade wirklich da ist (eigenes oder Platzhalter). */
 export function workerSheet(kind: string, has: (n: string) => boolean): { sheet: string; tint?: string; scale: number; sx: number } {
   const w = WORKERS[kind];
@@ -156,6 +161,15 @@ export const CARDS: CardDef[] = [
     effect: l => `${l} Spiegel-Krümel: machen die Fähigkeit eines anderen Krümels im Schwarm nach`, icon: wicon('spiegel', 'cast') },
   { id: 'flausch', name: 'Flausch-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.flausch,
     effect: l => `${l} Flausch-Krümel: kuschelig rund, werfen Schneebälle im Bogen auf Blöcke in der Nähe`, icon: wicon('flausch', 'cast') },
+  // Runde 37: mehr Krümel
+  { id: 'igel', name: 'Igel-Krümel', rarity: 'common', kind: 'Krümel-Art', minDepth: DEEP_KINDS.igel,
+    effect: l => `${l} Igel-Krümel: rollen sich zur Stachelkugel ein und kugeln durch ein paar Blöcke`, icon: wicon('igel', 'cast') },
+  { id: 'wolke', name: 'Wolken-Krümel', rarity: 'rare', kind: 'Krümel-Art', minDepth: DEEP_KINDS.wolke,
+    effect: l => `${l} Wolken-Krümel: lassen es auf eine Reihe Blöcke regnen`, icon: wicon('wolke', 'cast') },
+  { id: 'laterne', name: 'Laternen-Krümel', rarity: 'epic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.laterne,
+    effect: l => `${l} Laternen-Krümel: eine warme Lichtwelle trifft alle Blöcke ringsum`, icon: wicon('laterne', 'cast') },
+  { id: 'golem', name: 'Golem-Krümel', rarity: 'legendary', kind: 'Krümel-Art', minDepth: DEEP_KINDS.golem,
+    effect: l => `${l} Golem-Krümel: stampfen auf und erschüttern zwei ganze Reihen Blöcke`, icon: wicon('golem', 'cast') },
   // Runde 33: Mythisch
   { id: 'mond', name: 'Mond-Krümel', rarity: 'mythic', kind: 'Krümel-Art', minDepth: DEEP_KINDS.mond,
     effect: l => `${l} Mond-Krümel: schweben, und ihr Mondregen trifft mehrere Blöcke ringsum mit sanften Strahlen`, icon: wicon('mond', 'cast') },
