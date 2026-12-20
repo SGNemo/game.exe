@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { ballArc, playBalance, playMult, playOn, playRole, playSlot, playSpotAt, seesawTilt, PLAY_MIN_CREW } from '../src/data/playtime';
 
 describe('Spielecke (Runde 34)', () => {
-  it('ist rechnerisch neutral: weniger Arbeitszeit, dafür stärker', () => {
-    expect(playBalance()).toBeGreaterThan(0.97);
-    expect(playBalance(0.45)).toBeGreaterThan(0.93);
-    expect(playBalance()).toBeLessThan(1.03);
+  it('kostet etwas Tempo: weniger Arbeitszeit, dafür stärker (Gesamt-Balancing: Spiel war zu schnell)', () => {
+    expect(playBalance()).toBeGreaterThan(0.88);
+    expect(playBalance(0.45)).toBeGreaterThan(0.85);
+    expect(playBalance()).toBeLessThan(0.97);
   });
   it('gilt erst ab ein paar Krümeln', () => {
     expect(playOn(PLAY_MIN_CREW - 1)).toBe(false);

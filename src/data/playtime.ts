@@ -5,6 +5,8 @@
  * Neutral gerechnet: Ein Krümel spielt `PLAY_SEC` nach je `PLAY_WORK` Sekunden Arbeit (laufen + graben), also 1/4 der Zeit.
  * Die Stärke hilft nur beim Graben, nicht beim Laufen zum nächsten Block (im Bot ~40-50 % der Arbeitszeit). Erster Versuch
  * 1/3 Spielzeit und ×1,5 war im Szenario-Check 17-24 % langsamer; mit 1/4 und ×1,8: 0,75 / (0,45 + 0,55 / 1,8) ≈ 1.
+ * Gesamt-Balancing nach Runde 34: im Turbo war ×1,8 doch der größte Tempo-Schub (1. Kernbruch −0,3 bis −0,6 h), jetzt ×1,5
+ * (rechnerisch ~0,92) und erst ab 8 Krümeln, damit das Early wie vorher bleibt.
  */
 
 /** So lange spielt ein Krümel (s, ±15 %). */
@@ -12,9 +14,9 @@ export const PLAY_SEC = 12;
 /** So lange arbeitet er zwischen zwei Spielpausen (s, ±20 %). */
 export const PLAY_WORK = 36;
 /** Stärke beim Graben, solange die Spielecke offen ist (ab `PLAY_MIN_CREW` Krümeln). */
-export const PLAY_MULT = 1.8;
+export const PLAY_MULT = 1.5;
 /** Erst ab so vielen Krümeln gibt es Spielpausen: allein spielt es sich schlecht, und das Early bleibt wie es ist. */
-export const PLAY_MIN_CREW = 6;
+export const PLAY_MIN_CREW = 8;
 /** So weit (Zellen, gleiche Reihe, offener Weg) läuft ein Krümel zur nächsten Spielecke. */
 export const PLAY_REACH = 6;
 /** Ungefähr jede wievielte passende Stelle ohne Lager daneben eine Spielecke hat. */
