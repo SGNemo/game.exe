@@ -297,10 +297,14 @@ export class BoardArt {
       ctx.fillStyle = '#6e4420'; ctx.fillRect(x0 + 1, top, bw - 2, 2);
       ctx.fillStyle = a > 0.4 ? '#e8b050' : '#d08a2a'; ctx.fillRect(x0 + 1, top, bw - 2, 1);
       const up = Math.round(3 * a);
-      ctx.fillStyle = 'rgba(10,6,18,0.55)';
-      ctx.fillRect(x0 + 3, top + (star ? 8 : 13) - up - 4, bw - 6, 8);
+      // Runde 31 (Bewertung: Fach-Zahlen winzig): kurze Zahl, so groß wie das Fach erlaubt, dunkles Schild
+      const label = binLabel(m), ly = top + (star ? 8 : 13) - up;
+      const fs = binFont(ctx, label, bw - 5);
+      ctx.font = `${fs}px Silkscreen, monospace`;
+      ctx.fillStyle = 'rgba(10,6,18,0.7)';
+      ctx.fillRect(x0 + 2, ly - Math.ceil(fs / 2) - 1, bw - 4, fs + 2);
       ctx.fillStyle = a > 0.5 ? '#ffe9b8' : g.px.isHot(k) ? '#ffb36a' : hot ? '#ffe08a' : m >= 1 ? neon : '#9c94b2';
-      ctx.fillText('×' + fmt(m), x0 + bw / 2, top + (star ? 8 : 13) - up);
+      ctx.fillText(label, x0 + bw / 2, ly);
       if (star) drawSprite(ctx, 'ore', 'shard', t, x0 + bw / 2, top + 19);
     }
     // Trennwände (eine mehr als Fächer)
@@ -395,4 +399,27 @@ export class BoardArt {
     ctx.fillStyle = drop ? '#ffe08a' : '#5c4f78';
     ctx.fillRect(-20, ty + 5, 40, 2);
   }
+}
+
+/** Runde 31: kurze Fach-Zahl („×16K“ statt „×16,2K“, „×1,1M“). */
+const BIN_SUF = ['', 'K', 'M', 'B', 'T', 'Q'];
+export function binLabel(m: number): string {
+  if (!isFinite(m)) return '×∞';
+  if (m < 1000) return '×' + fmt(m);
+  const tier = Math.min(BIN_SUF.length - 1, Math.floor(Math.log10(m) / 3));
+  const v = m / Math.pow(1000, tier), d = v < 10 ? 1 : 0, f = Math.pow(10, d);
+  return '×' + (Math.floor(v * f + 1e-9) / f).toString().replace('.', ',') + BIN_SUF[tier];
+}
+const binFontCache = new Map<string, number>();
+/** Größte Schrift (9 … 6 px), in der die Zahl ins Fach passt. */
+function binFont(ctx: CanvasRenderingContext2D, label: string, maxW: number): number {
+  const key = label + '|' + Math.round(maxW);
+  let fs = binFontCache.get(key);
+  if (fs === undefined) {
+    fs = 6;
+    for (const s of [9, 8, 7]) { ctx.font = `${s}px Silkscreen, monospace`; if (ctx.measureText(label).width <= maxW) { fs = s; break; } }
+    if (binFontCache.size > 500) binFontCache.clear();
+    binFontCache.set(key, fs);
+  }
+  return fs;
 }

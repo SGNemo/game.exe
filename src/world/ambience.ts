@@ -182,7 +182,7 @@ export class Ambience {
     // Feuer: nächste Fackel/Lagerfeuer in Bildmitte
     let fire = 0;
     const cx = g.camX, cy = g.camY;
-    for (const [x, y] of g.torchSpots()) { const d = Math.hypot(x - cx, y - cy); if (d < 160) fire = Math.max(fire, 1 - d / 160); }
+    for (const [x, y] of g.shownTorches()) { const d = Math.hypot(x - cx, y - cy); if (d < 160) fire = Math.max(fire, 1 - d / 160); }
     for (const p of g.envProps) if (p.kind === 'campfire') { const d = Math.hypot(p.x - cx, GROUND_Y - cy); if (d < 220) fire = Math.max(fire, 1 - d / 220); }
     const deep = cave ? f.rowDepth(Math.max(0, Math.min(f.rows - 1, Math.floor(cy / BLOCK)))) : 0;
     const lava = cave && (cave.particle === 'ember' || cave.amb.includes('bubble') || cave.rock === 'magma') ? 1 : 0;
@@ -491,7 +491,7 @@ export class Ambience {
     // Runde 16: Lichter der fernen Kulisse und warmes Licht an der Kern-Naht
     g.deepVista.light(d);
     // Fackeln: warmer Schein, Kern flackert
-    for (const [x, y] of g.torchSpots()) {
+    for (const [x, y] of g.shownTorches()) {
       if (!vis(x, y, 60)) continue;
       const fl = Math.sin(t * 9 + x) * 0.5 + Math.sin(t * 13.7 + y) * 0.5;
       glow(d, x, y - 4, (g.calm ? 40 : 52) + fl * 4, WARM, g.calm ? 0.17 : 0.22); // Runde 22: ruhige Tiefe, kleinerer Hof
