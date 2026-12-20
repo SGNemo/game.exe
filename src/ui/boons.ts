@@ -1,6 +1,6 @@
 // Runde 34: Fenster „Wähle einen Bonus“ (Boni-Wahl bei neuen Ebenen, Regeln in data/boons.ts).
 // Karten im Pixel-Stil mit eigenen kleinen Bildern (im Code gemalt, dunkler Rand automatisch), keine grellen Effekte.
-import { BOON_BY_ID, BOON_QUEUE, RARITY_NAME, boonLevelTxt, type BoonDef } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { sfx } from '../sfx';
@@ -46,7 +46,42 @@ export function boonIcon(id: string): HTMLCanvasElement {
   return cv;
 }
 
-function cardHtml(d: BoonDef, have: number, i: number): string {
+const AUTO_KEY = 'kb-boon-auto';
+export const boonAutoOn = (): boolean => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch { return false; } };
+
+/** Runde 36: kleines Set-Schild auf der Karte („Set Bergmann 1/3“, mit dieser Karte gezählt). */
+function setTags(id: string, have: Record<string, number>): string {
+  return setsOf(id).map(t => {
+    const done = setDone(t, have);
+    const n = setCount(t, { ...have, [id]: 1 });
+    return `<span class="bset${done ? ' done' : n >= t.ids.length ? ' full' : ''}" title="${esc(t.text)}">Set ${esc(t.name)} ${done ? '✓' : `${n}/${t.ids.length}`}</span>`;
+  }).join('');
+}
+
+function setsHtml(have: Record<string, number>): string {
+  return `<div class="bsets">${BOON_SETS.map(t => {
+    const done = setDone(t, have);
+    return `<div class="bsetrow${done ? ' done' : ''}"><b>${esc(t.name)}</b> <em>${setCount(t, have)}/${t.ids.length}</em>
+      <span class="bsetids">${t.ids.map(id => `<span class="${(have[id] || 0) > 0 ? 'on' : ''}">${esc(BOON_BY_ID[id].name)}</span>`).join(' · ')}</span>
+      <span class="bsettxt">${esc(t.text)}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function autoHtml(): string {
+  return `<label class="bauto"><input type="checkbox" class="bauto-cb"${boonAutoOn() ? ' checked' : ''}> Boni automatisch wählen <small>(nimmt immer den stärksten, gut wenn du lange weg bist)</small></label>`;
+}
+
+function wireAuto(p: HTMLElement, game: Game) {
+  const cb = p.querySelector<HTMLInputElement>('.bauto-cb');
+  cb?.addEventListener('change', () => {
+    try { localStorage.setItem(AUTO_KEY, cb.checked ? '1' : '0'); } catch { /* egal */ }
+    const had = game.boonState().offers.length;
+    game.setBoonAuto(cb.checked);
+    if (cb.checked && had) openBoons(game);
+  });
+}
+
+function cardHtml(d: BoonDef, have: number, i: number, all: Record<string, number> = {}): string {
   const lv = d.max > 0 ? boonLevelTxt(d, have + 1) : '';
   const kind = d.max === 0 ? 'sofort' : have > 0 ? 'stärker' : 'neu';
   return `<button class="bcard r-${d.rarity}" data-id="${d.id}" style="--i:${i}">
@@ -55,6 +90,7 @@ function cardHtml(d: BoonDef, have: number, i: number): string {
     <b>${esc(d.name)}</b>
     <span class="btxt">${esc(d.text).replace(/ %/g, '&nbsp;%')}</span>
     <small class="bkind">${kind === 'sofort' ? 'Sofort' : kind === 'stärker' ? `Stufe ${lv}` : lv ? `Stufe ${lv}` : 'Für diesen Lauf'}</small>
+    ${setTags(d.id, all)}
   </button>`;
 }
 
@@ -76,21 +112,25 @@ export function openBoons(game: Game) {
   const b = game.boonState();
   const offer = b.offers[0];
   if (!offer) {
-    const p = openModal(`<h2>Boni in diesem Lauf</h2><p class="bsub">Nach manchen Ebenen darfst du einen Bonus wählen. Er gilt bis zum nächsten Kernbruch.</p>${haveHtml(game)}`);
+    const p = openModal(`<h2>Boni in diesem Lauf</h2><p class="bsub">Nach manchen Ebenen darfst du einen Bonus wählen. Er gilt bis zum nächsten Kernbruch.</p>${haveHtml(game)}
+      <h3>Sets</h3>${setsHtml(b.have)}${autoHtml()}`);
     p.classList.add('boonpanel');
     fillIcons(p);
+    wireAuto(p, game);
     return;
   }
   const more = b.offers.length - 1;
   const p = openModal(`
     <h2>Wähle einen Bonus</h2>
     <p class="bsub">Gilt bis zum nächsten Kernbruch.${more > 0 ? ` <b>Noch ${more} ${more === 1 ? 'Wahl wartet' : 'Wahlen warten'}.</b>` : ''}</p>
-    <div class="bcards">${offer.map((id, i) => cardHtml(BOON_BY_ID[id], b.have[id] || 0, i)).join('')}</div>
+    <div class="bcards${offer.length > 3 ? ' four' : ''}">${offer.map((id, i) => cardHtml(BOON_BY_ID[id], b.have[id] || 0, i, b.have)).join('')}</div>
     <div class="bres" aria-live="polite"></div>
     <h3>Deine Boni</h3>${haveHtml(game)}
-    <p class="bfoot">Lässt du die Wahl liegen, wartet sie. Warten schon ${BOON_QUEUE} Wahlen, nimmt das Spiel beim ältesten selbst den besten Bonus.</p>`);
+    <h3>Sets</h3>${setsHtml(b.have)}
+    <p class="bfoot">Lässt du die Wahl liegen, wartet sie. Warten schon ${BOON_QUEUE} Wahlen, nimmt das Spiel beim ältesten selbst den besten Bonus.</p>${autoHtml()}`);
   p.classList.add('boonpanel');
   fillIcons(p);
+  wireAuto(p, game);
   let done = false;
   p.querySelectorAll<HTMLButtonElement>('.bcard').forEach(btn => btn.addEventListener('click', () => {
     if (done) return;
@@ -135,5 +175,6 @@ export function updateBoonHud(game: Game, dt: number) {
 export function initBoonHud(game: Game) {
   const ico = document.getElementById('ico-boon');
   if (ico && !ico.firstChild) ico.appendChild(boonIcon('funken'));
+  game.setBoonAuto(boonAutoOn());
   document.getElementById('btn-boon')?.addEventListener('click', () => openBoons(game));
 }

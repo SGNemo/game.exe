@@ -14,6 +14,7 @@ import { campAt } from './cavelife';
 import { glow, glowPx } from './glow';
 import { FX } from './fx';
 import { shroomLightAt } from './snug';
+import { SCENE_SLOTS, sceneX, type SceneAct } from './rocktops';
 
 /** Ungefähr jede wievielte passende Wandstelle eine Laterne bekommt. */
 export const LAMP_EVERY = 16;
@@ -25,6 +26,12 @@ export const BAT_EVERY = 18;
 export const BAT_DEPTH = 8;
 /** So weit (in Zellen) sucht ein rastender Krümel nach einem Lager oder Rastplatz. */
 export const SEAT_REACH = 3;
+/** Runde 36: so weit (Zellen) geht ein Krümel in der Pause zu einer Szene auf dem Fels (Rastplatz, Esse …). */
+export const SCENE_REACH = 5;
+/** Takt beim Hämmern/Graben an einer Szene (s), nur Optik. */
+export const SCENE_SWING = 0.75;
+/** Lauftempo zu einer Szene (px/s), etwas flotter als zum Lagerfeuer, damit noch Zeit dort bleibt. */
+export const SCENE_WALK = 42;
 
 type Free = (x: number, y: number) => boolean;
 
@@ -226,7 +233,7 @@ export class Cozy {
    * Platz für einen rastenden Krümel im Gang: nahes Lager (Feuer, Bank, Teestand) oder Rastplatz in derselben Reihe.
    * Gibt [Sitz-x, x der Wärmequelle] oder null.
    */
-  seatFor(k: Krumel): [number, number] | null {
+  seatFor(k: Krumel): [number, number, SceneAct?, number?] | null {
     const f = this.g.field;
     if (k.y < GROUND_Y + BLOCK) return null;
     const cx = Math.floor((k.x - f.left) / BLOCK), cy = Math.floor(k.y / BLOCK);
@@ -234,7 +241,19 @@ export class Cozy {
     const freeC = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
     const freeR = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i); };
     const base = f.rowDepth(cy) * 1000 + f.layer * 37;
-    let best: [number, number] | null = null, bd = Infinity;
+    let best: [number, number, SceneAct?, number?] | null = null, bd = Infinity;
+    const pathOpen = (x: number) => { for (let s = Math.min(x, cx); s <= Math.max(x, cx); s++) if (!freeR(s, cy)) return false; return true; };
+    // Runde 36: Szenen auf dem Fels (Rastplatz, Esse, Grabung …) zählen mehr als ein Lager; besetzte Plätze bleiben frei
+    for (const t of this.g.rockscape?.scenesFor(cy) ?? []) {
+      const L = f.left + t.x * BLOCK;
+      for (const sl of SCENE_SLOTS[t.id] ?? []) {
+        const sx = sceneX(t, sl.x, L);
+        if (Math.abs(sx - k.x) > SCENE_REACH * BLOCK || Math.abs(sx - k.x) / SCENE_WALK > k.rest * 0.5 || !pathOpen(Math.floor((sx - f.left) / BLOCK))) continue;
+        if (this.g.krumel.some(o => o !== k && o.rest > 0 && o.seat === sx)) continue;
+        const d = Math.abs(sx - k.x) - 20;
+        if (d < bd) { bd = d; best = [sx, sceneX(t, sl.face, L), sl.act, sl.lift ?? 0]; }
+      }
+    }
     for (let dx = -SEAT_REACH; dx <= SEAT_REACH; dx++) {
       const x = cx + dx;
       // der Weg dorthin muss offen sein (keine Wand dazwischen)
@@ -248,7 +267,7 @@ export class Cozy {
         if (d < bd) { bd = d; best = [sx, fire]; }
         continue;
       }
-      const kind = restAt(x, cy, base + cy, freeR, f.rows);
+      const kind = this.g.rockscape?.sceneNear(x, cy, 1) ? null : restAt(x, cy, base + cy, freeR, f.rows);
       const def = kind ? REST_KINDS.find(r => r.id === kind) : null;
       if (def && !def.hang) {
         const ox = L + 3 + Math.floor(h3(x, cy, 3) * 10);
@@ -267,18 +286,31 @@ export class Cozy {
   seatStep(k: Krumel, dt: number): boolean {
     if (k.seat === undefined) {
       const s = k.placing ? null : this.seatFor(k);
-      k.seat = s ? s[0] : NaN; k.seatFire = s ? s[1] : NaN;
+      k.seat = s ? s[0] : NaN; k.seatFire = s ? s[1] : NaN; k.seatAct = s?.[2]; k.seatLift = s?.[3] ?? 0;
     }
     if (k.seat !== k.seat) return false;
     const d = k.seat - k.x;
-    if (Math.abs(d) > (SEAT_REACH + 2) * BLOCK || k.rest <= 0.05) { k.seat = NaN; return false; } // alter Platz von einer früheren Pause
+    if (Math.abs(d) > ((k.seatAct ? SCENE_REACH : SEAT_REACH) + 2) * BLOCK || k.rest <= 0.05) { k.seat = NaN; k.seatAct = undefined; return false; } // alter Platz von einer früheren Pause
     if (Math.abs(d) > 0.6 && k.rest > 0.5) {
-      const sp = 30;
+      const sp = k.seatAct ? SCENE_WALK : 30;
       k.x += Math.sign(d) * Math.min(Math.abs(d), sp * dt);
       k.vx = Math.sign(d) * sp; // für die Lauf-Animation
       return true;
     }
     k.vx = k.seatFire! < k.x ? -0.1 : 0.1; // Blick zum Feuer
+    if (k.seatAct === 'hammer' || k.seatAct === 'dig') {
+      // Runde 36 (nur Optik): im Takt hämmern bzw. graben; `bite` steuert nur den Werkzeug-Schwung
+      const was = k.bite;
+      k.bite = Math.max(0, k.bite - dt);
+      k.seatSwing = (k.seatSwing ?? h3(k.phase, 7, 9) * SCENE_SWING) + dt;
+      if (k.seatSwing >= SCENE_SWING && was <= 0) { k.seatSwing -= SCENE_SWING; k.bite = 0.14; }
+    }
     return false;
+  }
+
+  /** Runde 36: sitzt/steht der Krümel gerade an seinem Platz einer Szene? Dann die Tätigkeit dort. */
+  sceneAct(k: Krumel): SceneAct | undefined {
+    if (!k.seatAct || k.rest <= 0 || k.seat === undefined || k.seat !== k.seat || Math.abs(k.seat - k.x) > 2) return undefined;
+    return k.seatAct;
   }
 }

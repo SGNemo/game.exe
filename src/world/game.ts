@@ -29,7 +29,7 @@ import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
 import { villageNightVeil, VEIL_H, VEIL_MAX } from './dorfabend';
-import { COSMOS_H, Cosmos } from './cosmos';
+import { COSMOS_H, Cosmos, SPACE_Y } from './cosmos';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
@@ -73,7 +73,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, newBoons, rollBoons, type BoonState } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
 import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -190,6 +190,8 @@ const ENV_W = 150;
 const CAM_SKY = 100;
 /** Wie weit (Anteil der Bildbreite/-höhe) man frei über den Rand schauen darf, ohne Zurückfedern. */
 const CAM_FREE = 0.3;
+/** Im All wird der Nacht-Schleier über SPACE_CLEAR_H Welt-Pixel zu diesem Anteil weggenommen (Runde 36). */
+const SPACE_CLEAR = 0.75, SPACE_CLEAR_H = 320;
 /** Kleinster Zoom: etwas weiter raus als „ganze Szene“. */
 const ZOOM_MIN = 0.7;
 const SHINY_MULT = 3;
@@ -206,6 +208,8 @@ export interface Krumel {
   placing?: boolean;
   /** Runde 12 (nur Optik): Sitzplatz am Lagerfeuer/Rastplatz in einer Pause (NaN = keiner) und wo die Wärme ist */
   seat?: number; seatFire?: number;
+  /** Runde 36 (nur Optik): Tätigkeit an einer Fels-Szene (sitzen, hämmern, graben, staunen …), Höhe dort, Takt */
+  seatAct?: import('./rocktops').SceneAct; seatLift?: number; seatSwing?: number;
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee' | 'carry'; house: number; rested: number; warm: number; biteN: number; vari: number;
@@ -567,6 +571,8 @@ export class Game {
   onWheel?: () => void;
   /** Runde 34: neues Boni-Angebot (HUD-Knopf, Fenster öffnet sich, wenn jemand zuschaut) */
   boonFresh = false;
+  /** Runde 36: Schalter „Boni automatisch wählen“ (aus kb-boon-auto, nicht im Spielstand) */
+  boonAuto = false;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
   onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
@@ -1389,7 +1395,7 @@ export class Game {
           continue;
         }
         if (!this.headless && this.cozy.seatStep(k, dt)) continue; // Runde 12: erst zum Feuer gehen, dann sitzen
-        if (!k.placing && rnd() < dt * 1.2) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
+        if (!k.placing && rnd() < dt * 1.2 && !this.cozy.sceneAct(k)) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
         continue;
       }
       if (k.mining) {
@@ -1657,7 +1663,7 @@ export class Game {
       k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : act === 'juggle' || act === 'snack' || act === 'dance' ? 2.5 + rnd() * 3 : 1.5 + rnd() * 3;
       if (act === 'stroll') k.idleX = this.villageSpot();
       // Runde 12 (nur Optik, nie im Bot): zum Sitzen gern ans Lagerfeuer im Dorf
-      k.seat = NaN;
+      k.seat = NaN; k.seatAct = undefined;
       if (act === 'sit' && !this.headless) {
         const fire = this.envProps.find(p => p.kind === 'campfire');
         if (fire && h3(k.phase * 13.7, this.time | 0) < 0.65) {
@@ -2702,10 +2708,11 @@ export class Game {
   /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
   offerBoon() {
     const b = this.boonState();
-    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd);
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices);
     if (!ids.length) return;
     b.n++;
-    if (this.headless) { this.takeBoon(bestBoon(ids), true); return; }
+    // Bot wählt sofort; Runde 36: Schalter „Boni automatisch wählen“ (für alle, die lange weg sind) ebenso
+    if (this.headless || this.boonAuto) { this.takeBoon(bestBoon(ids), true); return; }
     b.offers.push(ids);
     while (b.offers.length > BOON_QUEUE) {
       const old = b.offers.shift()!;
@@ -2713,6 +2720,13 @@ export class Game {
       this.takeBoon(bestBoon(old), true);
     }
     this.boonFresh = true;
+  }
+  /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
+  setBoonAuto(on: boolean) {
+    this.boonAuto = on;
+    if (!on) return;
+    const b = this.boonState();
+    while (b.offers.length) { const old = b.offers.shift()!; b.auto = (b.auto || 0) + 1; this.takeBoon(bestBoon(old), true); }
   }
   /** Wahl aus dem ältesten Angebot (Fenster). */
   chooseBoon(id: string): { got: string[]; coin?: 'kopf' | 'zahl' } | null {
@@ -2729,11 +2743,14 @@ export class Game {
     const b = this.boonState();
     const got = [d.name];
     let coin: 'kopf' | 'zahl' | undefined;
+    const before = setsOf(id).filter(t => !setDone(t, b.have));
     if (d.max > 0) b.have[id] = Math.min(d.max, (b.have[id] || 0) + 1);
+    const newSets = before.filter(t => setDone(t, b.have));
     const now = d.now;
-    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
-    if (now?.packs) { this.s.packs += now.packs; this.emit('pack'); }
-    if (now?.balls) { const v = Math.max(1, this.px.avgBall); this.rainBalls(now.balls, v * now.balls); }
+    const nm = boonStats(b.have).nowMult; // Runde 36: Set „Händler“
+    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec * nm; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
+    if (now?.packs) { this.s.packs += now.packs * nm; this.emit('pack'); }
+    if (now?.balls) { const v = Math.max(1, this.px.avgBall); const n = Math.round(now.balls * nm); this.rainBalls(n, v * n); }
     if (now?.coin && !inner) {
       coin = rnd() < 0.5 ? 'kopf' : 'zahl';
       const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4).filter(x => x !== 'muenze').slice(0, coin === 'kopf' ? 2 : 1);
@@ -2744,7 +2761,9 @@ export class Game {
     this.emit('stats');
     if (!this.headless) {
       const what = coin ? `Münzwurf: ${coin === 'kopf' ? 'Kopf' : 'Zahl'}! ${got.slice(1).join(' + ')}` : d.name;
-      this.banner = { text: auto ? 'Bonus von selbst gewählt' : 'Bonus gewählt!', sub: auto ? `${what} (du warst weg, die Wahl lag schon länger)` : what, life: 3.5, color: '#ffcf6a' };
+      const why = this.boonAuto ? '' : ' (du warst weg, die Wahl lag schon länger)';
+      this.banner = { text: auto ? 'Bonus von selbst gewählt' : 'Bonus gewählt!', sub: auto ? `${what}${why}` : what, life: 3.5, color: '#ffcf6a' };
+      for (const t of newSets) this.rewards.toast({ text: `Set „${t.name}“ komplett!`, sub: t.text, color: '#ff9ad5' });
     }
     return { got, coin };
   }
@@ -3829,7 +3848,11 @@ export class Game {
       if (k.toss && k.toss > 0) k.toss -= rdt;
       const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : sp('mwalk') ? 'mwalk' : 'walk';
       const playA = k.playing && k.rest > 0 ? this.play.anim(k, moving, sp) : '';
-      const special = playA ? playA : k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
+      // Runde 36 (nur Optik): an einer Fels-Szene sitzen, hämmern, graben, staunen oder naschen
+      const sceneA = !moving && !k.playing ? this.cozy.sceneAct(k) : undefined;
+      const sceneAnim = !sceneA ? '' : sceneA === 'hammer' || sceneA === 'dig' ? (sp('mine') ? 'mine' : '')
+        : sceneA === 'look' ? (sp('look') ? 'look' : 'idle') : sceneA === 'snack' ? (sp('snack') ? 'snack' : '') : sp('sit') ? 'sit' : '';
+      const special = playA ? playA : sceneAnim ? sceneAnim : k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
         : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
@@ -3896,6 +3919,7 @@ export class Game {
         : air === 'fly' ? Math.sin(t * 5 + k.phase * 3) * (moving ? 0.8 : 1.4) // schwebt sanft auf und ab
         : -Math.abs(Math.sin(stepPh * Math.PI)) * 4;
       if (k.playing && k.rest > 0 && grounded) hopY += this.play.lift(k); // Runde 34: auf der Wippe auf und ab
+      if (sceneA && grounded) hopY -= k.seatLift ?? 0; // Runde 36: auf dem Baumstamm am Rastplatz
       if (grounded) {
         // kleiner Schatten unter den Füßen, Staubwölkchen bei jedem Schritt
         ctx.fillStyle = 'rgba(4,1,10,0.34)';
@@ -3938,7 +3962,13 @@ export class Game {
       const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
-      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
+      const swingT = k.mining || sceneA === 'hammer' || sceneA === 'dig';
+      if (swingT && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
+      if (sceneA === 'hammer' && k.toolHit === t && grounded && floorY === floorY && this.zoom >= 1.2) {
+        // Runde 36: kleine Funken am Amboss (Glut-Farben, kein Weiß)
+        const ax = k.seatFire!, ay = floorY - 10;
+        for (let m = 0; m < 3; m++) this.push({ k: 'dot', x: ax + (m - 1) * 2, y: ay, vx: (m - 1) * 18 + (k.x < ax ? 6 : -6), vy: -26 - m * 8, life: 0.35, max: 0.35, color: m === 1 ? '#ffc861' : '#f08a3c', size: 1, grav: 150 });
+      }
       const aura = MYTHIC_AURA[k.kind];
       if (aura) {
         // Runde 33: sanfte Aura hinter dem Körper (langsam atmend, kein Blinken) und ein paar Funken in Artfarbe
@@ -3964,10 +3994,10 @@ export class Game {
       if (tilted) ctx.restore();
       if (k.mode === 'carry') this.relicRun.draw(ctx, k, k.x + wob, dy - fh / 2, t); // Runde 20: Fundstück über dem Kopf
       // Runde 18 (nur Optik): am Feuer Hände wärmen oder eine Tasse halten
-      if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack'))
+      if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack') && (!sceneA || sceneA === 'sit' || sceneA === 'warm'))
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
       // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
-      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
+      if (swingT && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
       if (k.weight > 1 && this.zoom >= 3.2 && k.stare <= 0) {
         // Runde 31 (Wunsch der Person: kein „×2“-Schild über jedem Bündel): kleine Pixel-Punkte über dem Kopf, je Krümel einer (höchstens 4)
         const n = Math.min(4, k.weight), px0 = Math.round(k.x + wob - n), py0 = Math.round(dy - fh / 2 - 3);
@@ -5038,6 +5068,17 @@ export class Game {
       }
     }
     d.globalCompositeOperation = 'destination-out';
+    {
+      // Runde 36: im All liegt kein Nacht-Schleier (sonst sieht man Sterne nur, wo der Mond ein Loch stanzt);
+      // weicher Übergang über dem Himmel, ganz oben bleibt ein Rest, damit es ruhig und dunkel bleibt
+      const [, sy] = this.toScreen(0, SPACE_Y), [, ty] = this.toScreen(0, SPACE_Y - SPACE_CLEAR_H);
+      if (sy > 0) {
+        const g = d.createLinearGradient(0, sy / 2, 0, ty / 2);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${SPACE_CLEAR})`);
+        d.fillStyle = g;
+        d.fillRect(0, 0, pw, Math.min(ph, sy / 2));
+      }
+    }
     const light = (wx: number, wy: number, r: number, a = 1) => {
       const [sx, sy] = this.toScreen(wx, wy);
       const R = r * this.zoom;

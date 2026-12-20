@@ -813,7 +813,8 @@ export class Rockscape {
     // Runde 22: Rand-Buchten (f.edge) bekommen die Fels-Textur mit, aber keine Motive/Dinge
     const inner = mask.map((v, i) => (v && !f.edge[i] ? 1 : 0));
     const motifs = planMotifs(inner, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
-    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein', THEMES_ON.on ? (x, y) => this.g.scenery.family(x, y - 1) : undefined);
+    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein', THEMES_ON.on ? (x, y) => this.g.scenery.family(x, y - 1) : undefined,
+      (x, y) => { try { return this.g.scenery.caveCell(x, y - 1).id; } catch { return ''; } });
     const cover = new Uint8Array(N);
     for (const t of tops) for (let k = 0; k < t.w; k++) cover[t.y * cols + t.x + k] = 1;
     const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0, tops, cover };
@@ -1148,6 +1149,7 @@ export class Rockscape {
 
   /** Steht über dem Ding schon andere Deko (Höhlen-Deko, Krümel-Lager, Rastplatz)? Dann bleibt es weg. */
   private busyAbove(tp: Top): boolean {
+    if (isScene(tp.id)) return false; // Runde 36b: Szenen gehen vor, Deko/Lager/Rastplatz weichen aus
     const g = this.g, f = g.field, sc = g.scenery, y = tp.y - 1;
     const solid = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && f.hp[j] > 0; };
     const freeC = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && !f.isAlive(j) && !f.solid[j]; };
@@ -1161,13 +1163,39 @@ export class Rockscape {
     return false;
   }
 
+  /**
+   * Runde 36 (nur Optik): sichtbare Szenen, auf denen ein Krümel in Zeile `y` stehen kann (Fels in Zeile y + 1,
+   * darüber alles offen, nicht im Nebel, keine andere Deko). Gleiche Regel wie beim Zeichnen in `renderEdges`.
+   */
+  scenesFor(y: number): Top[] {
+    const c = this.c, g = this.g, f = g.field;
+    if (!c) return [];
+    const out: Top[] = [];
+    for (const t of c.tops) {
+      if (!isScene(t.id) || t.y !== y + 1) continue;
+      let free = true;
+      for (let k = 0; k < t.w && free; k++) { const i = f.at(t.x + k, y); if (i < 0 || !f.isOpen(i)) free = false; }
+      if (!free || g.fogAt(f.left + t.x * BLOCK + t.w * BLOCK / 2, t.y * BLOCK - 6) || this.busyAbove(t)) continue;
+      out.push(t);
+    }
+    return out;
+  }
+
   /** Runde 36: steht auf dem Fels unter Zelle (x, y) (bis `pad` Zellen daneben) eine Szenen-Vorlage? Dann keine Spielecke dort. */
   sceneNear(x: number, y: number, pad = 2): boolean {
     const c = this.c;
     if (!c) return false;
-    for (const t of c.tops) if (isScene(t.id) && t.y === y + 1 && x >= t.x - pad && x < t.x + t.w + pad) return true;
+    // Leistung Runde 36: Szenen je Reihe merken, statt bei jeder Zelle alle Dinge auf dem Fels durchzugehen
+    if (this.sceneRowsOf !== c.tops) {
+      this.sceneRowsOf = c.tops; this.sceneRows.clear();
+      for (const t of c.tops) if (isScene(t.id)) { let l = this.sceneRows.get(t.y); if (!l) this.sceneRows.set(t.y, l = []); l.push(t); }
+    }
+    const row = this.sceneRows.get(y + 1);
+    if (row) for (const t of row) if (x >= t.x - pad && x < t.x + t.w + pad) return true;
     return false;
   }
+  private sceneRows = new Map<number, Top[]>();
+  private sceneRowsOf: Top[] | null = null;
 
   /** Vergleich: gemalte Motive (Runde 30) an/aus, malt den Fels neu. */
   setArt(on: boolean) { motifArt.on = on; }
