@@ -13,6 +13,8 @@ const LIGHT = 0.22;        // Licht oben links (Richtung warmes Creme)
 const LIGHT_COL = [255, 240, 214];
 const BLUR = 3;            // Weichheit des Volumens in Bild-Pixeln (bei res 4)
 const EDGE = 0.55;         // Deckkraft der weichen Außenkante
+const BULGE = 0.22;        // Wölbung: gerade Seiten werden bauchig, Ecken kommen herein (0 = aus)
+const BULGE_MAX = 1.45;    // ab diesem Abstand (in Körper-Radien) nicht weiter stauchen (Füße, Hüte)
 
 let on = false;
 try { on = typeof localStorage !== 'undefined' && localStorage.getItem(KEY) === '1'; } catch { /* egal */ }
@@ -37,13 +39,13 @@ export function softenSheet(name: string): void {
   if (!on || !wantsSoft(name) || originals.has(name)) return;
   const sh = sheets[name];
   if (!sh || !sh.custom || (sh.res ?? 1) !== 2 || typeof document === 'undefined') return;
-  const img = soften(sh.img);
+  const img = soften(sh.img, sh.frameW * 2, sh.frameH * 2, name.startsWith('krumel') && !name.startsWith('krumel_glieder'));
   if (!img) return;
   originals.set(name, sh);
   sheets[name] = { ...sh, img, res: 4, smoothDraw: true };
 }
 
-function soften(src: CanvasImageSource): HTMLCanvasElement | null {
+function soften(src: CanvasImageSource, fw: number, fh: number, bulge: boolean): HTMLCanvasElement | null {
   const w = (src as HTMLCanvasElement).width, h = (src as HTMLCanvasElement).height;
   if (!w || !h) return null;
   const c0 = document.createElement('canvas');
@@ -52,7 +54,8 @@ function soften(src: CanvasImageSource): HTMLCanvasElement | null {
   x0.drawImage(src, 0, 0);
   const a = x0.getImageData(0, 0, w, h).data;
   const W = w * 2, H = h * 2;
-  const big = scale2x(a, w, h);
+  let big = scale2x(a, w, h);
+  if (bulge && BULGE > 0) big = bulgeFrames(big, W, H, fw * 2, fh * 2);
 
   // Silhouette und zwei versetzte, weichgezeichnete Fassungen für Licht/Schatten
   const sil = document.createElement('canvas');
@@ -90,6 +93,40 @@ function soften(src: CanvasImageSource): HTMLCanvasElement | null {
   }
   sx.putImageData(out, 0, 0);
   return sil;
+}
+
+/** Wölbt jeden Körper (Runde 29b, Wunsch der Person: eckige Krümel wie Glut/Kristall/Imker sollen so rund
+ *  wirken wie der Grund-Krümel): Mitte und Radius aus den breiten Zeilen des Bildes, dann tonnenförmig
+ *  verzerrt. Die Seiten bleiben, wo sie sind, die Ecken rücken herein, die Mitte wird etwas größer. */
+function bulgeFrames(a: Uint8ClampedArray, W: number, H: number, fw: number, fh: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(a.length);
+  const cols = Math.floor(W / fw), rows = Math.floor(H / fh);
+  const rowW = new Int32Array(fh);
+  for (let fy = 0; fy < rows; fy++) for (let fx = 0; fx < cols; fx++) {
+    const ox = fx * fw, oy = fy * fh;
+    let mx = 0;
+    for (let y = 0; y < fh; y++) {
+      let n = 0;
+      for (let x = 0; x < fw; x++) if (a[((oy + y) * W + ox + x) * 4 + 3]) n++;
+      rowW[y] = n; if (n > mx) mx = n;
+    }
+    if (!mx) continue;
+    let y0 = -1, y1 = -1, x0 = fw, x1 = -1;
+    for (let y = 0; y < fh; y++) if (rowW[y] >= mx * 0.6) { if (y0 < 0) y0 = y; y1 = y; }
+    for (let y = y0; y <= y1; y++) for (let x = 0; x < fw; x++) if (a[((oy + y) * W + ox + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+    const cx = (x0 + x1 + 1) / 2, cy = (y0 + y1) / 2;
+    const R = Math.max((x1 - x0 + 1) / 2, (y1 - y0 + 1) / 2);
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+      const rr = Math.min(Math.hypot(dx, dy) / R, BULGE_MAX);
+      const f = (1 + BULGE * rr * rr) / (1 + BULGE);
+      const sx = Math.floor(cx + dx * f), sy = Math.floor(cy + dy * f);
+      if (sx < 0 || sy < 0 || sx >= fw || sy >= fh) continue;
+      const s = ((oy + sy) * W + ox + sx) * 4, t = ((oy + y) * W + ox + x) * 4;
+      out[t] = a[s]; out[t + 1] = a[s + 1]; out[t + 2] = a[s + 2]; out[t + 3] = a[s + 3];
+    }
+  }
+  return out;
 }
 
 /** Scale2x/EPX: Farben exakt verglichen, durchsichtig zählt als eine Farbe. */
