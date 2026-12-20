@@ -1185,9 +1185,17 @@ export class Rockscape {
   sceneNear(x: number, y: number, pad = 2): boolean {
     const c = this.c;
     if (!c) return false;
-    for (const t of c.tops) if (isScene(t.id) && t.y === y + 1 && x >= t.x - pad && x < t.x + t.w + pad) return true;
+    // Leistung Runde 36: Szenen je Reihe merken, statt bei jeder Zelle alle Dinge auf dem Fels durchzugehen
+    if (this.sceneRowsOf !== c.tops) {
+      this.sceneRowsOf = c.tops; this.sceneRows.clear();
+      for (const t of c.tops) if (isScene(t.id)) { let l = this.sceneRows.get(t.y); if (!l) this.sceneRows.set(t.y, l = []); l.push(t); }
+    }
+    const row = this.sceneRows.get(y + 1);
+    if (row) for (const t of row) if (x >= t.x - pad && x < t.x + t.w + pad) return true;
     return false;
   }
+  private sceneRows = new Map<number, Top[]>();
+  private sceneRowsOf: Top[] | null = null;
 
   /** Vergleich: gemalte Motive (Runde 30) an/aus, malt den Fels neu. */
   setArt(on: boolean) { motifArt.on = on; }
