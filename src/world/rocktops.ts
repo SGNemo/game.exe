@@ -125,6 +125,38 @@ export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: numb
   return out;
 }
 
+/**
+ * Runde 36 (nur Optik): Plätze für Krümel in Pausen an den Szenen. x = Bild-Pixel von links (ungespiegelt), wo der
+ * Krümel steht, face = wohin er schaut, act = was er dort tut, lift = Pixel nach oben (auf dem Baumstamm sitzen).
+ */
+export type SceneAct = 'sit' | 'warm' | 'hammer' | 'dig' | 'look' | 'snack';
+export interface SceneSlot { x: number; face: number; act: SceneAct; lift?: number }
+export const SCENE_SLOTS: Partial<Record<TopId, SceneSlot[]>> = {
+  rastplatz: [{ x: 53, face: 38, act: 'sit', lift: 3 }, { x: 60, face: 38, act: 'warm', lift: 3 }, { x: 27, face: 38, act: 'warm' }],
+  esse: [{ x: 47, face: 36, act: 'hammer' }, { x: 27, face: 14, act: 'warm' }],
+  grabung: [{ x: 37, face: 18, act: 'dig' }, { x: 67, face: 74, act: 'look' }],
+  kristallgarten: [{ x: 27, face: 12, act: 'look' }, { x: 49, face: 56, act: 'look' }],
+  pilzhain: [{ x: 26, face: 19, act: 'snack' }, { x: 11, face: 19, act: 'sit' }],
+  // Runde 36b
+  vorrat: [{ x: 30, face: 38, act: 'look' }, { x: 46, face: 52, act: 'look' }],
+  werkbank: [{ x: 16, face: 14, act: 'hammer' }, { x: 53, face: 42, act: 'look' }],
+  gedenkplatz: [{ x: 40, face: 33, act: 'look' }, { x: 26, face: 13, act: 'look' }],
+  schleiferei: [{ x: 24, face: 14, act: 'hammer' }, { x: 52, face: 40, act: 'look' }],
+  tuempel: [{ x: 52, face: 30, act: 'sit' }, { x: 58, face: 37, act: 'look' }],
+  schmelze: [{ x: 26, face: 14, act: 'hammer' }, { x: 50, face: 38, act: 'look' }],
+  moosgarten: [{ x: 34, face: 20, act: 'dig' }, { x: 16, face: 22, act: 'look' }],
+  muenzberg: [{ x: 26, face: 15, act: 'look' }, { x: 42, face: 34, act: 'look' }],
+  jadeschrein: [{ x: 13, face: 32, act: 'look' }, { x: 50, face: 32, act: 'look' }],
+  harzzapfer: [{ x: 23, face: 16, act: 'look' }, { x: 49, face: 44, act: 'look' }],
+  kerzenaltar: [{ x: 36, face: 32, act: 'look' }, { x: 16, face: 8, act: 'warm' }],
+  perlenbank: [{ x: 21, face: 30, act: 'look' }, { x: 54, face: 50, act: 'look' }],
+  wohnecke: [{ x: 13, face: 28, act: 'sit', lift: 5 }, { x: 33, face: 43, act: 'look' }],
+  zahnradlager: [{ x: 20, face: 11, act: 'hammer' }, { x: 47, face: 52, act: 'look' }],
+  spukecke: [{ x: 20, face: 28, act: 'look' }, { x: 37, face: 44, act: 'look' }],
+};
+/** Bild-Pixel einer Szene → Welt-x (linke Kante `L`), mit Spiegelung. */
+export const sceneX = (t: Top, px: number, L: number) => L + (t.flip ? t.w * 16 - 1 - px : px);
+
 /** Licht eines Dings (Mitte relativ zur linken unteren Ecke, nicht gespiegelt): x, y nach oben, rgb, Radius, Stärke, warm. */
 export function topLight(t: Top): [number, number, string, number, number, boolean] | null {
   const acc = FELS_PAL[t.stil][5];

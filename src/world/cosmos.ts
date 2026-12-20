@@ -212,6 +212,132 @@ function makeStation(): HTMLCanvasElement {
   return c;
 }
 
+// ---------------- Tiefes All über dem Nebel (Runde 36) ----------------
+/** Höhe des tiefen Alls über dem Nebel (Welt-Pixel); das Bild überlappt den Nebel unten um DEEP_OVER. */
+export const DEEP_H = 820;
+const DEEP_OVER = 140;
+/** Ferne Schleier im tiefen All: kühler und viel blasser als der Nebel darunter. */
+const DEEP_LAYERS = [
+  { seed: 51, ramp: [[34, 30, 84], [48, 42, 110], [66, 58, 134]] }, // Tiefblau
+  { seed: 63, ramp: [[56, 28, 78], [78, 40, 104], [100, 56, 126]] }, // Pflaume
+];
+const DEEP_ALPHA = [0, 40, 60, 80];
+
+/**
+ * Tiefes All (Runde 36, Wunsch der Person: oben war es leer): fern und ruhig, ein Bild, nahtlos nach rechts.
+ * Blasse ferne Schleier in wenigen Stufen, dichtes feines Sternenfeld (nach oben dünner), kleine ferne Galaxien
+ * als Pixel-Ellipsen und lockere Sternhaufen. Unten weich in den Nebel, oben weich ins leere Schwarz.
+ */
+export function makeDeepSky(w: number, h: number): HTMLCanvasElement {
+  const [c, x] = canvas(w, h);
+  const img = x.createImageData(w, h), d = img.data;
+  const fadeAt = (v: number) => Math.min(1, v / 0.35) * Math.min(1, (1 - v) / 0.22); // v = 0 oben, 1 unten
+  // ferne Schleier auf Viertel-Raster, bilinear, dann in Stufen
+  const q = 4, cw = Math.ceil(w / q) + 1, ch = Math.ceil(h / q) + 1;
+  const wrap = (u: number, v: number, sd: number) => fbm(u * 4, v * 3, sd) * (1 - u) + fbm((u - 1) * 4, v * 3, sd) * u;
+  const fields = DEEP_LAYERS.map(L => {
+    const f = new Float32Array(cw * ch);
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const u = Math.min(1, (i * q) / w), v = Math.min(1, (j * q) / h);
+      const wy = (wrap(u, v, L.seed + 9) - 0.5) * 0.2;
+      const n = wrap(u, Math.max(0, Math.min(1, v + wy)), L.seed);
+      f[j * cw + i] = Math.max(0, Math.min(1, (n - 0.5) * 2.6 * fadeAt(v)));
+    }
+    return f;
+  });
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const fx = Math.min(cw - 1.001, i / q), fy = Math.min(ch - 1.001, j / q);
+    const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy, k = iy * cw + ix;
+    let best = -1, a = 0;
+    for (let L = 0; L < fields.length; L++) {
+      const f = fields[L];
+      const v = (f[k] * (1 - ax) + f[k + 1] * ax) * (1 - ay) + (f[k + cw] * (1 - ax) + f[k + cw + 1] * ax) * ay;
+      if (v > a) { a = v; best = L; }
+    }
+    if (best < 0) continue;
+    const lv = Math.floor(a * 3 + (dith(i, j) - 0.5) * 0.3);
+    if (lv <= 0) continue;
+    const col = DEEP_LAYERS[best].ramp[Math.min(2, lv - 1)], o = (j * w + i) * 4;
+    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = DEEP_ALPHA[Math.min(3, lv)];
+  }
+  const put = (i: number, j: number, col: number[], a: number) => {
+    i = ((i % w) + w) % w;
+    if (j < 0 || j >= h) return;
+    const o = (j * w + i) * 4, oa = d[o + 3] / 255, na = a + oa * (1 - a);
+    for (let k = 0; k < 3; k++) d[o + k] = Math.round((col[k] * a + d[o + k] * oa * (1 - a)) / Math.max(0.001, na));
+    d[o + 3] = Math.round(na * 255);
+  };
+  const COLS = [[200, 200, 240], [236, 214, 240], [184, 214, 248], [244, 226, 196]];
+  // feines Sternenfeld: viele schwache, nach oben dünner
+  const n = Math.round((w * h) / 150);
+  for (let s = 0; s < n; s++) {
+    const i = Math.floor(hash(s * 4.3 + 61) * w), j = Math.floor(hash(s * 6.1 + 67) * h);
+    const v = j / h, keep = Math.min(1, v / 0.5) * Math.min(1, (1 - v) / 0.25);
+    if (hash(s * 2.3 + 71) > keep) continue;
+    const b = hash(s * 3.7 + 73);
+    put(i, j, COLS[s % 5 === 0 ? 1 + (s >> 3) % 3 : 0], 0.1 + 0.36 * b * b);
+  }
+  // ferne Galaxien: kleine Ellipsen aus Pixeln, heller Kern, schräg; alle verschieden
+  for (let g = 0; g < 9; g++) {
+    const gx = hash(g * 11.3 + 500) * w, gy = h * (0.12 + hash(g * 5.9 + 510) * 0.62);
+    const rx = 5 + hash(g * 3.1 + 520) * 9, ry = rx * (0.18 + hash(g * 2.7 + 530) * 0.4);
+    const ang = (hash(g * 8.3 + 540) - 0.5) * 1.6, ca = Math.cos(ang), sa = Math.sin(ang);
+    const tone = COLS[1 + (g % 3)], dim = 0.6 + 0.4 * fadeAt(gy / h);
+    for (let yy = -Math.ceil(rx); yy <= rx; yy++) for (let xx = -Math.ceil(rx); xx <= rx; xx++) {
+      const u = (xx * ca + yy * sa) / rx, v = (-xx * sa + yy * ca) / ry, e = u * u + v * v;
+      if (e > 1) continue;
+      const lv = Math.floor((1 - e) * 3 + (dith(xx + 8, yy + 8) - 0.5) * 0.6);
+      if (lv <= 0) continue;
+      put(Math.round(gx + xx), Math.round(gy + yy), lv >= 3 ? [250, 240, 220] : tone, (0.08 + lv * 0.09) * dim);
+    }
+  }
+  // lockere Sternhaufen
+  for (let k = 0; k < 6; k++) {
+    const cx = hash(k * 17.9 + 600) * w, cy = h * (0.25 + hash(k * 9.3 + 610) * 0.5);
+    for (let s = 0; s < 26; s++) {
+      const r = (hash(k * 40 + s * 1.7 + 4) ** 1.6) * 22, a = hash(k * 40 + s * 3.1 + 9) * Math.PI * 2;
+      put(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.8), COLS[(s + k) % 4], 0.16 + 0.3 * hash(k * 7 + s));
+    }
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
+/** Dunkler Rand um alles Gemalte (Pixel-Stil wie im restlichen Spiel). */
+function outline(src: HTMLCanvasElement, col = '#140a26'): HTMLCanvasElement {
+  const [c, x] = canvas(src.width + 2, src.height + 2);
+  const sd = src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
+  const solid = (i: number, j: number) => i >= 0 && j >= 0 && i < src.width && j < src.height && sd[(j * src.width + i) * 4 + 3] > 90;
+  x.fillStyle = col;
+  for (let j = -1; j <= src.height; j++) for (let i = -1; i <= src.width; i++) {
+    if (solid(i, j)) continue;
+    if (solid(i - 1, j) || solid(i + 1, j) || solid(i, j - 1) || solid(i, j + 1)) x.fillRect(i + 1, j + 1, 1, 1);
+  }
+  x.drawImage(src, 1, 1);
+  return c;
+}
+
+/** Pixel-Bild aus Zeichen-Zeilen ('.' = leer). */
+function pixelArt(rows: string[], pal: Record<string, string>): HTMLCanvasElement {
+  const [c, x] = canvas(rows[0].length, rows.length);
+  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(i, j, 1, 1); } }));
+  return outline(c);
+}
+const ROCK_PAL = { a: '#3a3048', b: '#584a68', c: '#7a6a8a', d: '#a090ac' };
+const ROCKS = [
+  ['..bbb.', '.bccbb', 'bcdcab', 'bccbaa', '.baaa.'],
+  ['.bb.', 'bcdb', 'bcca', '.aa.'],
+  ['...bbb..', '.bbccbb.', 'bccdccba', 'bcccbbaa', '.bbbaaa.', '..aaa...'],
+  ['bb.', 'cdb', 'baa'],
+  ['.bbb', 'bccb', 'bcba', 'baa.'],
+];
+/** Verlorene Spitzhacke treibt durchs All (kleiner Gruß aus der Mine). */
+const PICK = ['.aaaaa..', 'a.....a.', '...b....', '...b....', '...b....', '...b....', '...c....'];
+const PICK_PAL = { a: '#b8bccc', b: '#9a6838', c: '#6e4626' };
+/** Alter kleiner Satellit mit Antenne. */
+const SAT = ['....d....', '....c....', 'bbb.a.bbb', 'bebbaabeb', 'bbb.a.bbb', '...a.a...'];
+const SAT_PAL = { a: '#c8bcd0', b: '#3c5690', e: '#6c8cc8', c: '#8a8298', d: '#ffd890' };
+
 interface Fly { t: number; ci: number; si: number; x0: number; y0: number }
 interface Spark { x: number; y: number; vx: number; vy: number; t: number; c: string }
 
@@ -226,6 +352,7 @@ export class Cosmos {
   private sparks: Spark[] = [];
   private neb: HTMLCanvasElement | null = null;
   private nebExtra = false;
+  private deep: HTMLCanvasElement | null = null;
   private art: Record<string, HTMLCanvasElement> = {};
   private cometT = 8;
   private comet: { t: number; y: number; dir: number } | null = null;
@@ -355,7 +482,7 @@ export class Cosmos {
     const g = this.g, v = g.view, t = g.time;
     this.lights.length = 0;
     if (v.y0 >= SPACE_Y + 40) return;
-    const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, SPACE_Y - COSMOS_H - 400);
+    const x0 = v.x0, w = v.x1 - v.x0, top = v.y0;
     const day = g.sky.day;
     const done = completedCount(g.s.cosmos?.placed || 0);
     // Übergang Himmel -> All (Runde 31): ein weicher Verlauf statt sichtbarer Treppen-Bänder; am Tag wird nur das
@@ -381,17 +508,26 @@ export class Cosmos {
     if (!this.neb || this.nebExtra !== extra) { this.neb = makeNebula(NEB_W, COSMOS_H, extra); this.nebExtra = extra; }
     const nw = NEB_W, ny = SPACE_Y - COSMOS_H - 40, ox = cx - nw / 2 + par(0.35);
     ctx.imageSmoothingEnabled = false;
+    // Runde 36: tiefes All darüber (ferner, wandert stärker mit), danach der Nebel
+    const dy = ny - DEEP_H + DEEP_OVER;
+    if (top < dy + DEEP_H) {
+      this.deep ??= makeDeepSky(NEB_W, DEEP_H);
+      const dox = cx - nw / 2 + par(0.42);
+      for (let k = Math.floor((x0 - dox) / nw); dox + k * nw < v.x1; k++) ctx.drawImage(this.deep, dox + k * nw, dy, nw, DEEP_H);
+      if (top < dy + DEEP_H - 40) this.renderDeepThings(ctx, cx, ny, par, t);
+    }
     for (let k = Math.floor((x0 - ox) / nw); ox + k * nw < v.x1; k++) ctx.drawImage(this.neb, ox + k * nw, ny, nw, COSMOS_H);
 
     // Hintergrund-Sterne: feste Plätze je Kachel, funkeln
     const px = Math.max(1, Math.round(Math.max(2, g.zoom)) / g.zoom);
-    const tile = 600, per = FX.level === 'low' ? 60 : FX.level === 'high' ? 170 : 115;
+    const tile = 600, reach = COSMOS_H + 80 + DEEP_H + 500; // bis ganz nach oben (Runde 36), gleiche Dichte
+    const per = Math.round((FX.level === 'low' ? 60 : FX.level === 'high' ? 170 : 115) * reach / (COSMOS_H + 80));
     const sx0 = cx + par(0.25);
     const k0 = Math.floor((x0 - sx0) / tile), k1 = Math.floor((v.x1 - sx0) / tile);
     for (let k = k0; k <= k1; k++) for (let i = 0; i < per; i++) {
       const hsh = (k * 977 + i) * 1.37;
       const fy = hash(hsh + 5);
-      const sy = SPACE_Y - 30 - fy * (COSMOS_H + 80);
+      const sy = SPACE_Y - 30 - fy * reach;
       if (sy < top - 2) continue;
       const sx = Math.round((sx0 + (k + hash(hsh)) * tile) * g.zoom) / g.zoom;
       const tw = 0.6 + 0.4 * Math.sin(t * (0.3 + hash(hsh + 9) * 0.9) + i); // langsam, kein Blinken
@@ -489,6 +625,57 @@ export class Cosmos {
       put(km, mx, my);
       this.lights.push([mx, my, 60, 0.6]);
     }
+  }
+
+  /**
+   * Ruhige Dinge im tiefen All (Runde 36, immer da, nicht an Sternenbilder gebunden): ferner Eisplanet mit Mond,
+   * kleiner roter Planet, Doppelstern, treibende Felsbrocken, alter Satellit und eine verlorene Spitzhacke.
+   * Alles Pixel-Bilder mit dunklem Rand, langsam, kein Blinken.
+   */
+  private renderDeepThings(ctx: CanvasRenderingContext2D, cx: number, ny: number, par: (k: number) => number, t: number) {
+    const sp = this.spread();
+    const put = (c: HTMLCanvasElement, x: number, y: number, a = 1, sc = 1) => {
+      ctx.globalAlpha = a; ctx.drawImage(c, Math.round(x - (c.width * sc) / 2), Math.round(y - (c.height * sc) / 2), c.width * sc, c.height * sc); ctx.globalAlpha = 1;
+    };
+    // ferner Eisplanet mit kleinem Mond
+    const ice = this.sprite('ice', () => outline(makePlanet({ r: 16, seed: 41, bands: 9, pal: [[38, 58, 104], [58, 96, 150], [96, 146, 190], [150, 196, 224], [206, 232, 246]] })));
+    const ix = cx - 380 * sp + par(0.38), iy = ny - 300;
+    put(ice, ix, iy);
+    const mo = this.sprite('icemoon', () => outline(makePlanet({ r: 3, seed: 47, pal: [[90, 86, 110], [150, 146, 170], [210, 206, 226]] })));
+    const ma = t * 0.05;
+    put(mo, ix + Math.cos(ma) * 32, iy + Math.sin(ma) * 8);
+    // kleiner roter Planet, weit weg
+    const red = this.sprite('redp', () => outline(makePlanet({ r: 8, seed: 53, craters: 3, pal: [[84, 34, 40], [138, 60, 54], [186, 100, 72], [228, 150, 104]] })));
+    put(red, cx + 430 * sp + par(0.4), ny - 520);
+    // Doppelstern: zwei kleine Kreuze mit zartem Schein
+    const bx = cx + 90 * sp + par(0.4), by = ny - 610;
+    for (const [ox, oy, col, rgbs] of [[0, 0, '#ffe6c0', '255,214,170'], [7, 3, '#c8dcff', '190,210,255']] as [number, number, string, string][]) {
+      const tw = 0.8 + 0.2 * Math.sin(t * 0.4 + ox);
+      glow(ctx, bx + ox + 0.5, by + oy + 0.5, 9, rgbs, 0.16 * tw);
+      ctx.fillStyle = col; ctx.globalAlpha = 0.9 * tw;
+      ctx.fillRect(bx + ox, by + oy, 1, 1);
+      ctx.globalAlpha = 0.4 * tw;
+      ctx.fillRect(bx + ox - 1, by + oy, 1, 1); ctx.fillRect(bx + ox + 1, by + oy, 1, 1);
+      ctx.fillRect(bx + ox, by + oy - 1, 1, 1); ctx.fillRect(bx + ox, by + oy + 1, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    // Felsbrocken treiben langsam als lockere Gruppe vorbei
+    const rocks = ROCKS.map((r, i) => this.sprite('rock' + i, () => pixelArt(r, ROCK_PAL)));
+    const span = 1700 * sp, drift = ((t * 1.6) % span + span) % span;
+    for (let i = 0; i < 11; i++) {
+      const rx = cx - span / 2 + ((drift + hash(i * 3.3 + 700) * span * 0.35) % span) + par(0.3);
+      const ry = ny - 140 - hash(i * 5.1 + 710) * 90 + Math.sin(t * 0.2 + i * 1.7) * 3;
+      put(rocks[i % rocks.length], rx, ry, 0.9, i % 3 === 0 ? 2 : 1); // nähere Brocken doppelt groß
+    }
+    // alter Satellit auf langsamer Bahn (Lämpchen glimmt sanft)
+    const sat = this.sprite('sat', () => pixelArt(SAT, SAT_PAL));
+    const sk = ((t * 0.008 + 0.3) % 1 + 1) % 1, sw = 1500 * sp;
+    const sx = cx + sw / 2 - sk * sw + par(0.25), sy = ny - 420 + Math.sin(sk * Math.PI * 2) * 20;
+    put(sat, sx, sy, 1, 2);
+    glow(ctx, sx, sy - 10, 8, '255,216,144', 0.18 + 0.08 * Math.sin(t * 0.7));
+    // verlorene Spitzhacke treibt und schaukelt leicht (nur in ganzen Pixeln, kein Drehen)
+    const pick = this.sprite('pick', () => pixelArt(PICK, PICK_PAL));
+    put(pick, cx + 250 * sp + par(0.33) + Math.sin(t * 0.07) * 30, ny - 230 + Math.sin(t * 0.17) * 6, 1, 2);
   }
 
   private renderComet(ctx: CanvasRenderingContext2D, t: number) {

@@ -35,4 +35,20 @@
 @keyframes bdeal { from { transform: translateY(18px) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes bbreath { 0%, 100% { box-shadow: 0 0 0 rgba(255, 207, 106, 0); } 50% { box-shadow: 0 0 14px rgba(255, 207, 106, .45); } }
 @media (prefers-reduced-motion: reduce) { #panel .bcard { animation: none; } #btn-boon.waiting { animation: none; } }
-@media (max-width: 900px) { .bcards { grid-template-columns: 1fr; } #panel .bcard { min-height: 0; } }
+/* Runde 36: Sets und Auto-Schalter */
+.bcards.four { grid-template-columns: repeat(4, 1fr); }
+.bset { display: block; margin-top: 4px; font-size: 12px; color: #d9a8ff; border-top: 1px dashed #3a2a55; padding-top: 3px; }
+.bset.full { color: #ff9ad5; }
+.bset.done { color: #8fd16a; }
+.bsets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; margin-bottom: 8px; }
+.bsetrow { background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid #6a4a8a; padding: 4px 8px; font-size: 14px; }
+.bsetrow.done { border-left-color: #8fd16a; }
+.bsetrow em { font-style: normal; color: var(--dim); font-size: 12px; }
+.bsetids { display: block; font-size: 12px; color: var(--dim); }
+.bsetids .on { color: #fff3c8; }
+.bsettxt { display: block; font-size: 13px; color: #d9c8ef; }
+.bsetrow.done .bsettxt { color: #b8f09a; }
+.bauto { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; cursor: pointer; }
+.bauto small { color: var(--dim); font-size: 13px; }
+.bauto input { width: 18px; height: 18px; accent-color: #c58aff; }
+@media (max-width: 900px) { .bcards, .bcards.four, .bsets { grid-template-columns: 1fr; } #panel .bcard { min-height: 0; } }
