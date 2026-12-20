@@ -1001,7 +1001,7 @@ export function idleVariant(id: string, t: number): string {
  * Platzhalter-Tier aus Rechtecken. (x, y) = Füße, dir = Blickrichtung, happy = Augen zu (freut sich).
  * Wird ersetzt, sobald es Tier-Sprites gibt (animal_<id>).
  */
-/** Runde 25: Maßstab der neuen Tier-Bilder (40x36, doppelte Auflösung) gegenüber den alten (20x18). */
+/** Runde 25: Maßstab der Tier-Bilder gegenüber den alten (20x18). Seit Runde 30 im Spiel-Raster gemalt, nur noch für Abstände genutzt. */
 export const BIG_SCALE = 0.58;
 /** Baby-Bilder sind auf 0,66 der Größe gemalt (tools/sprites_tiere_gross.py, BABY). */
 export const BABY_DRAWN = 0.66;
@@ -1021,13 +1021,12 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
   // Babys: eigene Bilder (großer Kopf, große Augen), schon auf Baby-Größe gemalt
   const babyAnim = a.id + '_baby' + anim.slice(a.id.length);
   if (opts.baby && hasAnim(big, babyAnim)) {
-    const hs = (s / BABY_DRAWN) * BIG_SCALE;
-    drawSprite(ctx, big, babyAnim, t, x, y - 18 * hs, { flip: dir < 0, scale: hs, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
+    // Runde 30: im selben Pixel-Raster wie die Krümel (Maßstab 1, ganze Pixel)
+    drawSprite(ctx, big, babyAnim, t, Math.round(x), Math.round(y) - 18, { flip: dir < 0, tint: opts.shiny ? SHINY_TINT : undefined });
     return;
   }
   if (hasAnim(big, anim)) {
-    const hs = s * BIG_SCALE;
-    drawSprite(ctx, big, anim, t, x, y - 18 * hs, { flip: dir < 0, scale: hs, smooth: true, tint: opts.shiny ? SHINY_TINT : undefined });
+    drawSprite(ctx, big, anim, t, Math.round(x), Math.round(y) - 18, { flip: dir < 0, tint: opts.shiny ? SHINY_TINT : undefined });
     return;
   }
   if (hasAnim('animal', anim)) {

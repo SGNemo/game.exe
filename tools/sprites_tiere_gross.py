@@ -17,7 +17,7 @@ from wpaint import Pic, hx
 
 W, H = 40, 36
 G = 34  # Boden: Füße enden über dieser Zeile, darunter Platz für den Umriss
-OUT_LINE = "#1c1028"
+OUT_LINE = "#120a18"  # Runde 30 (Wunsch der Person): schwarzer Rand ringsum wie bei den Krümeln
 EYE = "#1a1022"
 
 
@@ -68,13 +68,17 @@ def legs_off(step):
 
 
 # ------------------------------------------------------------------ Babys
-BABY = 0.66  # Baby-Bild = so groß wie das erwachsene Tier, Kopf und Augen bleiben groß
+BABY = 0.72  # Baby-Bild = so groß wie das erwachsene Tier, Kopf und Augen bleiben groß
+# Runde 30 (Wunsch der Person: gleiches Pixel-Raster wie Krümel, kein Stilbruch): die Baupläne rechnen
+# weiter in 40x36, gemalt wird aber verkleinert in echten Spiel-Pixeln (Tier ~26 px, Krümel 16 px).
+ADULT = 0.66
 
 
-class BabyPic(Pic):
-    """Malt denselben Bauplan verkleinert (Mitte unten bleibt stehen). Augen und Punkte bleiben pixelgenau groß."""
+class ScaledPic(Pic):
+    """Malt denselben Bauplan verkleinert (Mitte unten bleibt stehen). Augen und Punkte bleiben pixelgenau."""
+    baby = False
 
-    def __init__(self, w, h, s=BABY, **kw):
+    def __init__(self, w, h, s=ADULT, **kw):
         super().__init__(w, h, **kw)
         self.s = s
         yy, xx = np.mgrid[0:h, 0:w]
@@ -99,6 +103,13 @@ class BabyPic(Pic):
         self.over.append((prect(self, int(cx), int(cy), int(cx) + 1, int(cy) + 1), hx(color), a))
 
 
+class BabyPic(ScaledPic):
+    baby = True
+
+    def __init__(self, w, h, s=ADULT * BABY, **kw):
+        super().__init__(w, h, s=s, **kw)
+
+
 def prect(P, x0, y0, x1, y1):
     """Rechteck in echten Bild-Pixeln (auch beim Baby unverkleinert)."""
     m = np.zeros((P.h, P.w), bool)
@@ -109,9 +120,9 @@ def prect(P, x0, y0, x1, y1):
 # ------------------------------------------------------------------ Gesicht
 def eyes(P, pts, kind, big=False):
     """pts = [(x, y)] obere linke Ecke je Auge (nahes Auge zuletzt)."""
-    if isinstance(P, BabyPic):
-        # Baby: Augen in echten Pixeln, gleich groß wie beim großen Tier (wirkt niedlich)
-        hgt = 2 if len(pts) > 1 else 3  # zwei Augen (Kauz) eng beieinander: etwas kleiner
+    if isinstance(P, ScaledPic):
+        # Augen in echten Pixeln: Baby groß mit Glanz (niedlich), erwachsen 2 Pixel hoch wie bei den Krümeln
+        hgt = (2 if len(pts) > 1 else 3) if P.baby else 2
         for x, y in pts:
             mx, my = P.mapxy(x, y)
             x, y = int(round(mx)), int(round(my)) - (0 if hgt == 2 else 1)
@@ -149,7 +160,7 @@ def eyes(P, pts, kind, big=False):
 
 
 def blush(P, x, y, w=2):
-    if isinstance(P, BabyPic):
+    if isinstance(P, ScaledPic):
         mx, my = P.mapxy(x, y)
         P.glow(prect(P, int(mx), int(my) + 1, int(mx) + 2, int(my) + 2), "#ff7aa0", 170)
         return
@@ -244,7 +255,8 @@ def quad(P, sp, q):
             P.add(P.ell(bkx + lo[2], G - 0.8, lt + 0.3, 1), ramp(sp["paws"]), sep=False)
         # Zehen: kleine Kerbe vorn an jedem nahen Fuß
         for x in (fx + lo[0], bkx + lo[2]):
-            P.mark(prect(P, int(round(x)), G - 1, int(round(x)) + 1, G), -2)
+            mx = int(round(P.mapxy(x, G)[0])) if isinstance(P, ScaledPic) else int(round(x))
+            P.mark(prect(P, mx, G - 1, mx + 1, G), -2)
     else:
         P.add(P.ell(hcx + 2, G - 1, 3, 1.4), ramp(sp.get("legcol", B)))
     # Ohr hinten
@@ -989,11 +1001,10 @@ def paint(id_, q, baby=False):
     if baby:
         P = BabyPic(W, H, seed=seed, outline=OUT_LINE)
         fn(P, baby_spec(fn, sp), q)
-        return selout(P.render())
-    else:
-        P = Pic(W, H, seed=seed, outline=OUT_LINE)
-        fn(P, sp, q)
-    return selout(P.render())
+        return P.render()
+    P = ScaledPic(W, H, seed=seed, outline=OUT_LINE)
+    fn(P, sp, q)
+    return P.render()
 
 
 def build(id_):
