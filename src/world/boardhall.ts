@@ -16,7 +16,7 @@ import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 import { Spielstube } from './spielstube';
 import { STUBE_PAD } from '../data/spielstube';
-import { paintUnder, UNDER_SIDE, UNDER_BELOW } from './underrock';
+import { paintSlabs, paintUnder, UNDER_SIDE, UNDER_BELOW } from './underrock';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -264,15 +264,33 @@ export class BoardHall {
     }
     // fester Fels: links/rechts der unregelmäßigen Wand und unter dem Boden
     const solid = x.createPattern(this.pattern(ctx, rock, 0.86, false), 'repeat')!;
-    x.fillStyle = solid;
     const wl: number[] = [], wr: number[] = [];
     for (let y = 0; y < hH; y += 4) {
       const cr = Math.max(36, Math.round(hH * 0.22)), il = wallInset(y, hH, 0, cr), ir = wallInset(y, hH, 1, cr);
       wl.push(b.L - ox + il); wr.push(b.R - ox - ir);
-      x.fillRect(0, y, b.L - ox + il, 4);
-      x.fillRect(b.R - ox - ir, y, W - (b.R - ox - ir), 4);
+    }
+    const inside = (px: number, py: number) => { const k = py >> 2; return py < hH && k < wl.length && px >= wl[k] && px < wr[k]; };
+    // Runde 31: Rückwand mit Tiefe: große, flache Fels-Platten und Schatten an Wänden und Decke
+    if (this.under) {
+      paintSlabs(x, W, hH, 44, 0x7a11, 0.75, ox, b.top, inside);
+      const ao = (x0: number, dir: number) => {
+        const g2 = x.createLinearGradient(x0, 0, x0 + dir * 46, 0);
+        g2.addColorStop(0, 'rgba(6,3,12,0.55)'); g2.addColorStop(1, 'rgba(6,3,12,0)');
+        x.fillStyle = g2; x.fillRect(Math.min(x0, x0 + dir * 46), 0, 46, hH);
+      };
+      ao(Math.min(...wl), 1); ao(Math.max(...wr), -1);
+      const gc = x.createLinearGradient(0, 0, 0, 40);
+      gc.addColorStop(0, 'rgba(6,3,12,0.5)'); gc.addColorStop(1, 'rgba(6,3,12,0)');
+      x.fillStyle = gc; x.fillRect(0, 0, W, 40);
+    }
+    x.fillStyle = solid;
+    for (let k = 0; k < wl.length; k++) {
+      x.fillRect(0, k * 4, wl[k], 4);
+      x.fillRect(wr[k], k * 4, W - wr[k], 4);
     }
     x.fillRect(0, hH, W, H - hH);
+    // Runde 31: dieselben Fels-Platten wie im Fels drumherum (`underrock`), nahtlos
+    if (this.under) paintSlabs(x, W, H, 34, 0x5eed, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
     // Kante: dunkle Fuge außen, zarter Licht-Saum innen
     for (let k = 0; k < wl.length; k++) {
       const y = k * 4;
