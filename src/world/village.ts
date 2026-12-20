@@ -1,7 +1,8 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
 import { THEMES_ON } from './scenery';
-import { PLATZ_OUTLINE, PLATZ_W, platzArt, platzColor, platzFor, type PlatzId } from './dorfplatz';
+import { DORF_RANG, PLATZ_RANK, RANK_DECO, decoShown, dorfRang, FLOWER_SHARE, henCount, lampEvery, pathKind } from '../data/dorfrang';
+import { PLATZ_OUTLINE, PLATZ_W, withOutline, platzArt, platzColor, platzFor, type PlatzId } from './dorfplatz';
 import { StripCache } from './stripcache';
 import { RectBatch } from './batch';
 /** Runde 14: weicher Schein eines Birnchens (Radius 4 um die Mitte 1 unter der Birne), einmal je Farbe gemalt */
@@ -69,6 +70,8 @@ export interface EnvProp {
   realFloors?: number;
   /** Runde 36: Szene eines Dorf-Platzes (dorfplatz.ts). */
   scene?: string;
+  /** Runde 39: Deko, die vor dem Platz steht, solange das Dorf noch klein ist. */
+  deco?: string;
   /** Gesperrter Bauplatz: Name und Bedingung */
   lockName?: string; lockText?: string;
 }
@@ -113,6 +116,12 @@ const SIGN_COLOR: Record<string, string> = {
   observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', steinbruch: '#b8b0c8', saegewerk: '#d89a5a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
 const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad|steinbruch|saegewerk/;
+/** Runde 39: Huhn (Blick nach rechts), Umriss kommt automatisch. w Körper, d Flügel, r Kamm, b Schnabel, e Auge, y Beine. */
+const HEN_ART: Record<string, string[]> = {
+  walk: ['.....r.', '....web', 'ww.www.', 'wwddww.', '.wwww..', '..y.y..'],
+  peck: ['.......', 'w......', 'wwwww..', 'wwddwwr', '.wwwweb', '..y.y..'],
+  sit: ['.......', '.....r.', '....web', 'ww.www.', 'wwddww.', '.wwww..'],
+};
 const DECOR = ['lamp', 'tree', 'barrel', 'tree_round', 'bench', 'crate', 'lamp', 'tree_blossom', 'fence', 'sign', 'tree'];
 const SPOT_KINDS = new Set(['woodpile', 'garden_patch', 'notice_board', 'maypole', 'signpost']);
 /** Runde 11: Schornsteine in den Sprites aus env_detail (dx zur Mitte, y über dem Boden). */
@@ -150,6 +159,16 @@ export class Village {
   get oreBoost() { return this.life.ore; }
 
   private L(id: string) { return this.g.s.upgrades[id] || 0; }
+  /** Runde 39: Dorf-Rang 0-5 (nur Optik, siehe data/dorfrang.ts). */
+  rang = 0;
+  private seenRang = -1;
+  private calcRang(): number {
+    const s = this.g.s;
+    if (!isUnlocked(s, 'dorf')) return 0;
+    const force = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dorfrang') : null;
+    if (force !== null && force !== '') return Math.max(0, Math.min(DORF_RANG.length - 1, Number(force) | 0));
+    return dorfRang({ houses: this.L('house'), buildings: BUILDINGS.filter(b => this.L(b) > 0).length, kern: s.kern.count | 0, depth: s.run.maxDepth || 0 });
+  }
   private find(kind: string) { return this.props.find(p => p.kind === kind); }
 
   /** Gebäude abwechselnd links und rechts vom Schacht; nur Gebautes rückt zusammen, außen je ein Baufeld. */
@@ -199,7 +218,7 @@ export class Village {
       const garden = b === 'house' && houseN >= 2 && WIDTH[deco] === 26 && hashN(houseN * 11 + 1) % 3 === 0;
       // Runde 36: selten ein kleiner Szenen-Platz je Biom (Brunnen, Marktstand, Holzstapel …), gleiche Breite wie die Deko
       const platz = !garden && b === 'house' && WIDTH[deco] === PLATZ_W && THEMES_ON.on ? platzFor(houseN, this.g.surface?.biome?.id, hashN, lastPlatz, nPlatz) : null;
-      if (platz) { place(side, 'dorfplatz', { scene: platz }); lastPlatz = houseN; nPlatz++; }
+      if (platz) { place(side, 'dorfplatz', { scene: platz, deco }); lastPlatz = houseN; nPlatz++; }
       else place(side, garden ? 'hausgarten' : deco);
       if (b === 'house') {
         const kind = 'house_' + HOUSE_STYLES[this.styleOf(houseN)];
@@ -275,6 +294,15 @@ export class Village {
     const g = this.g, vs = g.st.village, T = g.s.village;
     this.checkPlans();
     this.layout();
+    // Runde 39: Dorf-Rang (nur Optik, darum nicht im Bot)
+    if (!g.headless) {
+      this.rang = this.calcRang();
+      if (this.seenRang >= 0 && this.rang > this.seenRang) {
+        const R = DORF_RANG[this.rang];
+        g.rewards?.toast({ text: `Das Dorf wird schöner: ${R.name}`, sub: R.text, color: '#ffd36a', life: 6 });
+      }
+      this.seenRang = this.rang;
+    }
     for (const b of this.buildFx) {
       b.t -= dt;
       if (rnd() < dt * 20) this.parts.push({ x: b.x + (rnd() - 0.5) * 24, y: b.top + rnd() * 6, vx: (rnd() - 0.5) * 20, vy: -10 - rnd() * 10, life: 0.8, max: 0.8, kind: 'dust' });
@@ -528,6 +556,9 @@ export class Village {
   /** Zeichnet ein Gebäude mit Sprite oder Platzhalter. false = nicht zuständig (Game zeichnet es). ctx steht auf Bodenhöhe. */
   drawProp(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean): boolean {
     // Runde 12: Gebäude mit Funktion heben sich ab (eigener gepflasterter Platz, Schild), Statue für die Arbeiter
+    // Runde 39: kleines Dorf = weniger Kleinkram; dafür Gras und Steinchen am Platz
+    if (RANK_DECO.has(p.kind) && isUnlocked(this.g.s, 'dorf') && !decoShown(this.rang, hash01(p.x * 0.77 + 3))) { this.drawTuft(ctx, p.x); return true; }
+    if (p.kind === 'dorfplatz' && this.rang < PLATZ_RANK) return this.drawPlatzDeco(ctx, p);
     const fn = FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten';
     if (fn) this.drawYard(ctx, p);
     if (p.kind === 'statue') this.drawStatue(ctx, p);
@@ -876,12 +907,17 @@ export class Village {
     const h0 = hall ? hall.x - hall.w / 2 + 4 : 0, h1 = hall ? hall.x + hall.w / 2 - 4 : 0;
     const hx = hall ? Math.round(hall.x + hallParts(this.g.s).off) : 0;
     // Runde 14 (Leistung): der Weg steht still, darum einmal in Kacheln malen statt jedes Bild ~2500 Rechtecke
-    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}`,
-      (c, xa, xb) => this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb));
+    const pk = pathKind(this.rang), fl = FLOWER_SHARE[this.rang] ?? 0, bio = this.g.surface?.biome?.id ?? 'tal';
+    this.pathCache.draw(ctx, Math.max(a, x0) - 8, Math.min(b, x1) + 8, `${a}|${b}|${s0}|${s1}|${h0}|${h1}|${hx}|${pk}|${fl}|${bio}`,
+      (c, xa, xb) => {
+        if (pk <= 1) this.paintTrail(c, a, b, s0, s1, pk, xa, xb);
+        else this.paintPath(c, a, b, s0, s1, hall ? [h0, h1, hx] : null, xa, xb, pk === 3);
+        if (fl > 0) this.paintFlowers(c, a, b, s0, s1, fl, bio, xa, xb);
+      });
   }
-  private pathCache = new StripCache(0, 4);
+  private pathCache = new StripCache(-3, 7);
   /** Malt die Wegsteine von a bis b; gezeichnet wird nur, was zwischen xa und xb liegt (die Steinfolge bleibt gleich). */
-  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number) {
+  private paintPath(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, hall: [number, number, number] | null, xa: number, xb: number, mosaic = false) {
     const [h0, h1, hx] = hall ?? [0, 0, 0];
     const to = Math.ceil(b);
     let x = Math.floor(a);
@@ -899,6 +935,12 @@ export class Village {
       }
       const w = 3 + Math.floor(hash01(Math.floor(x) * 0.91 + 4) * 4);
       if (x + w > s0 && x < s1) { x = s1; continue; }
+      // Runde 39: ab Rang 4 liegt ab und zu ein Mosaik-Stein (Sonne) im Pflaster
+      if (mosaic && Math.min(x - a, b - x) > 20 && hash01(Math.floor(x / 7) * 3.7 + 1) < 0.07 && x + 7 >= xa) {
+        this.paintMosaic(ctx, x);
+        x += 7;
+        continue;
+      }
       // zu den Enden hin lückenhafter (Weg läuft aus)
       const edge = Math.min(x - a, b - x);
       const r = hash01(x * 1.31 + 9);
@@ -920,6 +962,157 @@ export class Village {
     }
   }
 
+  // ---------------- Runde 39: Dorf wächst mit dem Spielstand (nur Optik) ----------------
+  /** Rang 0-1: Trampelpfad (Erde) bzw. Kiesweg (Kies mit einzelnen Steinen). */
+  private paintTrail(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, kind: number, xa: number, xb: number) {
+    const x0 = Math.max(Math.floor(a), Math.floor(xa)), x1 = Math.min(Math.ceil(b), Math.ceil(xb));
+    for (let x = x0; x < x1; x++) {
+      if (x >= s0 && x < s1) continue;
+      const edge = Math.min(x - a, b - x), r = hash01(x * 1.73 + 5);
+      if (edge < 14 && r > edge / 14) continue; // läuft zu den Enden aus
+      if (kind === 0) {
+        // Erde, mal schmaler, mal breiter; ab und zu ein Grasbüschel mitten im Pfad
+        const w = r < 0.25 ? 1 : 2;
+        ctx.fillStyle = r < 0.5 ? '#5e4a44' : '#6a5450'; ctx.fillRect(x, 0, 1, w);
+        if (r > 0.93) { ctx.fillStyle = '#3f6a4a'; ctx.fillRect(x, -1, 1, 1); }
+        else if (r < 0.04) { ctx.fillStyle = '#7a6f88'; ctx.fillRect(x, 0, 1, 1); }
+      } else {
+        // Kies: graue Körnchen, dazwischen kleine flache Steine
+        ctx.fillStyle = r < 0.5 ? '#5a5064' : '#655a70'; ctx.fillRect(x, 0, 1, 3);
+        if (r > 0.6) { ctx.fillStyle = '#8c8198'; ctx.fillRect(x, (r * 7 | 0) % 3, 1, 1); }
+        if (hash01(Math.floor(x / 9) * 2.3 + 7) < 0.35 && x % 9 < 4) {
+          ctx.fillStyle = '#3e3448'; ctx.fillRect(x, 0, 1, 3);
+          ctx.fillStyle = '#8c8198'; ctx.fillRect(x, 0, 1, 2);
+          if (x % 9 < 3) { ctx.fillStyle = '#b4a8bc'; ctx.fillRect(x, 0, 1, 1); }
+        }
+      }
+    }
+  }
+
+  /** Rang 4+: kleiner Mosaik-Stein (Sonne) im Pflaster, 7 px breit. */
+  private paintMosaic(ctx: CanvasRenderingContext2D, x: number) {
+    ctx.fillStyle = '#3e3448'; ctx.fillRect(x, 0, 7, 4);
+    ctx.fillStyle = '#9a8ea4'; ctx.fillRect(x, 0, 6, 3);
+    ctx.fillStyle = '#c8a050'; ctx.fillRect(x + 2, 0, 2, 3); ctx.fillRect(x + 1, 1, 4, 1);
+    ctx.fillStyle = '#e8c878'; ctx.fillRect(x + 2, 1, 2, 1);
+    ctx.fillStyle = '#b4a8bc'; ctx.fillRect(x, 0, 1, 1); ctx.fillRect(x + 5, 0, 1, 1);
+  }
+
+  /** Rang 2+: Blumentupfer am Wegrand (über dem Weg, zwischen den Häusern sichtbar). */
+  private paintFlowers(ctx: CanvasRenderingContext2D, a: number, b: number, s0: number, s1: number, share: number, biome: string, xa: number, xb: number) {
+    const cols = biome === 'winter' ? ['#dfe8f5', '#a8c8e8', '#f0d0e0'] : biome === 'wueste' ? ['#e8a050', '#d06a5a', '#f0d070'] : biome === 'kristall' ? ['#8af0ff', '#c8a0ff', '#ff9ad8'] : biome === 'herbst' ? ['#e8a040', '#d0603a', '#f0d070'] : ['#ff9ad8', '#ffd36a', '#a8d8ff', '#f0f0e0'];
+    const stem = biome === 'winter' ? '#6a8a8a' : biome === 'wueste' ? '#7a7a3a' : '#3f6a4a';
+    for (let x = Math.max(Math.floor(a) + 4, Math.floor(xa)); x < Math.min(b - 4, xb); x += 3) {
+      if (x >= s0 - 2 && x < s1 + 2) continue;
+      const r = hash01(x * 2.17 + 31);
+      if (r >= share) continue;
+      const tall = r < share * 0.4;
+      ctx.fillStyle = stem; ctx.fillRect(x, tall ? -2 : -1, 1, tall ? 2 : 1);
+      if (r < share * 0.5) ctx.fillRect(x + 1, -1, 1, 1);
+      ctx.fillStyle = cols[Math.floor(hash01(x * 0.61 + 3) * cols.length)];
+      ctx.fillRect(x, tall ? -3 : -2, 1, 1);
+    }
+  }
+
+  /** Statt Kleinkram: ein Büschel Gras und ein Steinchen (kleines Dorf). */
+  private drawTuft(ctx: CanvasRenderingContext2D, px: number) {
+    const x = Math.round(px), h = hashN(x * 5 + 2), bio = this.g.surface?.biome?.id ?? 'tal';
+    const g1 = bio === 'winter' ? '#c8d4e4' : bio === 'wueste' ? '#8a6a3a' : bio === 'herbst' ? '#7a6a32' : bio === 'kristall' ? '#4a6a7a' : '#3f6a4a';
+    const g2 = bio === 'winter' ? '#eef4fa' : bio === 'wueste' ? '#a8844a' : bio === 'herbst' ? '#a08a3a' : bio === 'kristall' ? '#6a9aaa' : '#5a8a5a';
+    const dx = (h % 7) - 3;
+    ctx.fillStyle = '#1a1226';
+    ctx.fillRect(x + dx - 3, -3, 1, 3); ctx.fillRect(x + dx - 1, -5, 1, 5); ctx.fillRect(x + dx + 1, -4, 1, 4);
+    ctx.fillStyle = g1; ctx.fillRect(x + dx - 2, -2, 1, 2); ctx.fillRect(x + dx, -4, 1, 4);
+    ctx.fillStyle = g2; ctx.fillRect(x + dx, -4, 1, 1); ctx.fillRect(x + dx - 2, -2, 1, 1);
+    if (h & 8) { // Steinchen daneben
+      const sx = x + dx + ((h & 16) ? 4 : -7);
+      ctx.fillStyle = '#1a1226'; ctx.fillRect(sx - 1, -2, 5, 2); ctx.fillRect(sx, -3, 3, 1);
+      ctx.fillStyle = '#7a6f88'; ctx.fillRect(sx, -2, 3, 2);
+      ctx.fillStyle = '#9a8ea4'; ctx.fillRect(sx, -2, 2, 1);
+    }
+  }
+
+  /** Dorf-Platz, solange das Dorf noch klein ist: die Deko, die vorher dort stand. */
+  private drawPlatzDeco(ctx: CanvasRenderingContext2D, p: EnvProp): boolean {
+    const d = p.deco ?? 'tree';
+    if (d.startsWith('tree')) return this.drawTree(ctx, { ...p, kind: d });
+    if (RANK_DECO.has(d) && !decoShown(this.rang, hash01(p.x * 0.77 + 3))) { this.drawTuft(ctx, p.x); return true; }
+    if (hasSheet('env_small') && hasAnim('env_small', d)) { drawSprite(ctx, 'env_small', d, this.g.time + p.x * 0.01, p.x, -16); return true; }
+    this.drawTuft(ctx, p.x);
+    return true;
+  }
+
+  /** Rang 3+: Plätze der Wegleuchten an den Grenzen zwischen Häusern/Gebäuden (Welt-x). */
+  private wayLamps(): number[] {
+    const every = lampEvery(this.rang);
+    if (!every || !isUnlocked(this.g.s, 'dorf')) return [];
+    const key = `${this.props.length}|${every}|${this.props[0]?.x ?? 0}|${this.props[this.props.length - 1]?.x ?? 0}`;
+    if (key === this.lampKey) return this.lampXs;
+    const f = this.g.field, s0 = f.shaftX0 - 12, s1 = f.shaftX1 + 12;
+    const big = this.props.filter(q => q.kind !== 'shaft' && !q.kind.startsWith('tree') && q.w >= 26).sort((u, v) => u.x - v.x);
+    const out: number[] = [];
+    for (let i = 0; i + 1 < big.length; i++) {
+      const x = Math.round((big[i].x + big[i].w / 2 + big[i + 1].x - big[i + 1].w / 2) / 2);
+      if (x > s0 && x < s1) continue;
+      if (big[i + 1].x - big[i + 1].w / 2 - (big[i].x + big[i].w / 2) > 40) continue; // keine Leuchte mitten im Nichts
+      if (hashN(x * 7 + 3) % every === 0) out.push(x);
+    }
+    this.lampKey = key; this.lampXs = out;
+    return out;
+  }
+  private lampKey = '';
+  private lampXs: number[] = [];
+
+  /** Kleine Wegleuchte (Steinpfosten mit warmem Licht), vor den Häusern. */
+  private drawWayLamps(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const xs = this.wayLamps();
+    if (!xs.length) return;
+    const night = 1 - daylight(dayPhase(this.g.time));
+    for (const x of xs) {
+      if (x < x0 - 6 || x > x1 + 6) continue;
+      stamp(ctx, 'waylamp2', x - 2, -9, 5, 9, c => {
+        c.fillStyle = '#1a1226'; c.fillRect(1, 0, 3, 1); c.fillRect(0, 1, 5, 4); c.fillRect(1, 5, 3, 2); c.fillRect(0, 7, 5, 2);
+        c.fillStyle = '#7a3a3a'; c.fillRect(1, 1, 3, 1);                       // Dächlein
+        c.fillStyle = '#4a3e52'; c.fillRect(2, 5, 1, 2); c.fillRect(1, 7, 3, 1); // Pfosten und Fuß
+        c.fillStyle = '#6a5a72'; c.fillRect(1, 7, 1, 1);
+      });
+      // Glas: am Tag gedämpft, abends warm (kein Blinken)
+      ctx.fillStyle = night > 0.3 ? '#ffd98a' : '#8a7458'; ctx.fillRect(x - 1, -7, 3, 2);
+      ctx.fillStyle = night > 0.3 ? '#fff0c0' : '#a88a5a'; ctx.fillRect(x - 1, -7, 1, 1);
+    }
+  }
+
+  /** Rang 1+: Hühner picken vor einigen Häusern (nur aus der Zeit berechnet, nachts sitzen sie). */
+  private drawHens(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
+    const n = henCount(this.rang);
+    if (!n) return;
+    const homes = this.props.filter(q => q.kind.startsWith('house_')).sort((u, v) => u.x - v.x);
+    if (!homes.length) return;
+    const t = this.g.time, night = 1 - daylight(dayPhase(t));
+    for (let i = 0; i < n; i++) {
+      const home = homes[Math.min(homes.length - 1, Math.floor((i + 0.5) * homes.length / n))];
+      const seed = hash01(home.x * 0.37 + i * 11);
+      const span = 8 + seed * 6;
+      const ph = t * (0.12 + seed * 0.06) + seed * 9;
+      const x = Math.round(home.x + (seed < 0.5 ? -1 : 1) * 6 + Math.sin(ph) * span);
+      if (x < x0 - 8 || x > x1 + 8) continue;
+      const dir = Math.cos(ph) >= 0 ? 1 : -1;
+      const brown = seed > 0.55;
+      const pose = night > 0.6 ? 'sit' : Math.floor(t * 0.9 + seed * 7) % 3 === 0 ? 'peck' : 'walk';
+      this.drawHen(ctx, x, pose, dir, brown);
+    }
+  }
+  private drawHen(ctx: CanvasRenderingContext2D, x: number, pose: string, dir: number, brown: boolean) {
+    const art = withOutline(HEN_ART[pose] ?? HEN_ART.walk), h = art.length, w = art[0].length;
+    stamp(ctx, `hen|${pose}|${dir}|${brown}`, x - Math.floor(w / 2), -h + 1, w, h, c => {
+      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+        const ch = art[y][dir > 0 ? xx : w - 1 - xx];
+        const col = ch === 'O' ? PLATZ_OUTLINE : ch === 'w' ? (brown ? '#b0764a' : '#ece4d6') : ch === 'd' ? (brown ? '#8a5436' : '#c8bcae') : ch === 'r' ? '#d0443e' : ch === 'b' ? '#f0b040' : ch === 'y' ? '#d89a3a' : ch === 'e' ? '#1a1226' : null;
+        if (col) { c.fillStyle = col; c.fillRect(xx, y, 1, 1); }
+      }
+    });
+  }
+
   /** Runde 13 (nur Optik): Bewohner strecken sich, schauen sich um, gähnen, winken, summen oder klopfen Staub ab.
    *  Fest per Hash je Bewohner und 4-s-Fenster, ohne Zufallszahlen. */
   private idleFidget(v: Villager): string {
@@ -936,6 +1129,8 @@ export class Village {
     const t = this.g.time;
     this.drawBuildingGlow(ctx, x0, x1);
     this.drawLanterns(ctx, t, x0, x1);
+    this.drawWayLamps(ctx, x0, x1);
+    this.drawHens(ctx, x0, x1);
     this.life.render(ctx, x0, x1);
     for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
     for (const v of this.villagers) {
@@ -1062,6 +1257,7 @@ export class Village {
       const [lx, ly] = this.signLamp(p);
       out.push([lx, ly, 9]);
     }
+    for (const x of this.wayLamps()) out.push([x, -6, 10]); // Runde 39: Wegleuchten
     this.life.lights(out);
     return out;
   }
