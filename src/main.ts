@@ -23,7 +23,7 @@ import { isUnlocked } from './data/unlocks';
 import { computeOffline, loadLocal, migratedOldBalance, newState, saveLocal, wipeAll, type GameState } from './state';
 import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal, tidySections } from './ui/modal';
-import { openOnePack, openPackMenu } from './ui/packs';
+import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
@@ -526,6 +526,7 @@ async function start() {
     const pc = $('packcount');
     pc.hidden = s.packs <= 0;
     txt('packcount', String(s.packs));
+    { const nc = unseenCards(s.cards) > 0; if (last.get('cardnew') !== String(nc)) { last.set('cardnew', String(nc)); $('btn-packs').classList.toggle('cardnew', nc); } }
     const uc = $('ultracount');
     uc.hidden = s.ultra <= 0;
     txt('ultracount', String(s.ultra));
