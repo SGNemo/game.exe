@@ -193,7 +193,7 @@ export function fuseAllScene(game: Game) {
   if (!results.length) return;
   game.refreshStats();
   // seltenste und neue Sterne zuletzt (Höhepunkt am Ende)
-  const rank = (r: FuseResult) => ['common', 'rare', 'epic', 'legendary'].indexOf(CARD_BY_ID[r.id].rarity) + (r.starsAfter > r.starsBefore ? 4 : 0);
+  const rank = (r: FuseResult) => ['common', 'rare', 'epic', 'legendary', 'mythic'].indexOf(CARD_BY_ID[r.id].rarity) + (r.starsAfter > r.starsBefore ? 4 : 0);
   results.sort((a, b) => rank(a) - rank(b));
   const scene = makeStage('fusion fzall');
   const n = results.length;

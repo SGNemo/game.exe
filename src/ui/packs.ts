@@ -31,9 +31,9 @@ export interface Pull {
 }
 
 const DUP_REFUND = 5;
-const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
-const RGB: Record<Rarity, string> = { common: '185,195,207', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80' };
-const BANNER: Record<Rarity, string> = { common: '', rare: 'Selten!', epic: 'EPISCH!', legendary: 'LEGENDÄR!!' };
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+const RGB: Record<Rarity, string> = { common: '185,195,207', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80', mythic: '255,111,174' };
+const BANNER: Record<Rarity, string> = { common: '', rare: 'Selten!', epic: 'EPISCH!', legendary: 'LEGENDÄR!!', mythic: 'MYTHISCH!!!' };
 
 /** Runde 10: Set-Fortschritt durch ein Pack (neue Karte in einer Reihe, Set komplett, Set-Stufe hoch). */
 export interface SetChange { id: string; name: string; owned: number; total: number; tierBefore: number; tierAfter: number; ownedBefore: number }
@@ -271,6 +271,7 @@ const CONFETTI: Record<Rarity | 'all', string[]> = {
   rare: ['#5ab0ff', '#bfe0ff', '#ffffff', '#3ff0dc'],
   epic: ['#c77dff', '#ecc4ff', '#ff4fb4', '#ffffff'],
   legendary: ['#ffd04d', '#fff3a8', '#ffffff', '#ff8a4c', '#ffc94a'],
+  mythic: ['#ff6fae', '#ffc2de', '#b89aff', '#8ff0e8', '#ffffff'],
 };
 
 /** Pixel-Konfetti; Sterne (aus sparkle.png) mischen sich bei seltenen Karten mit rein. */
@@ -761,7 +762,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     const wrap = document.createElement('div');
     wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}${starUp ? ' starup' : ''}`;
     // Runde 34: Vorankündigung je Seltenheit (1 = leiser Schein, 2 = wackelt, 3 = wackelt stark + Funken); Farbe bleibt geheim
-    wrap.dataset.tease = String(Math.max(RANK[pl.def.rarity], pl.holo || starUp ? 1 : 0));
+    wrap.dataset.tease = String(Math.min(3, Math.max(RANK[pl.def.rarity], pl.holo || starUp ? 1 : 0)));
     // Vorahnung ja, aber nicht verraten: seltene Rücken leuchten erst blau, die echte Farbe steigt beim Aufdecken auf
     wrap.style.setProperty('--rc', RANK[pl.def.rarity] >= 1 ? RGB.rare : RGB[pl.def.rarity]);
     wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
@@ -833,7 +834,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     clearTimeout(autoTimer);
     const rar = sl.pl.def.rarity, rank = RANK[rar];
     // Spannung: je seltener, desto länger zittert die Karte (mit Herzschlag und abgedunkeltem Hintergrund)
-    const suspense = sl.pl.holo ? Math.max(700, [0, 350, 1100, 1800][rank]) : [0, 350, 1100, 1800][rank];
+    const suspense = sl.pl.holo ? Math.max(700, [0, 350, 1100, 1800, 2400][rank]) : [0, 350, 1100, 1800, 2400][rank];
     let sparkT = 0;
     if (suspense) {
       sl.wrap.classList.add('charging');
@@ -874,7 +875,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
       scene.classList.remove('dimmed');
       const rr = sl.wrap.getBoundingClientRect();
       const cx = rr.left + rr.width / 2, cy = rr.top + rr.height * 0.3;
-      packSfx(rar);
+      packSfx(rar === 'mythic' ? 'legendary' : rar);
       if (rank >= 1) burstFx(cx, rr.top + rr.height / 2, rar);
       // Runde 13: Lichtring + Funken, danach schwebt Staub in der besten Farbe über der Bühne
       const midY = rr.top + rr.height / 2;
@@ -884,7 +885,12 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
         setTimeout(() => packSfx('sparkle', rank >= 3 ? 1 : 0.9), 700);
         if (rank > ambRank) { ambRank = rank; motes.ambient([`rgb(${RGB[rar]})`, '#ffffff', `rgb(${RGB[rar]})`], rank >= 3 ? 26 : 14); }
       }
-      if (rar === 'legendary') {
+      if (rar === 'mythic') {
+        // Runde 33: Mythisch – kein Bildschirm-Blitz (Wunsch der Person: keine Flashbangs), dafür sanfter rosa Funkenregen
+        banner(scene, BANNER.mythic, RGB.mythic, true);
+        confetti(cx, cy, 180, 'mythic', 24, 1.3); setTimeout(() => confetti(cx, cy, 120, 'mythic', 16, 1.6), 400);
+        setTimeout(() => confetti(cx, cy, 80, 'all', 12, 1.2), 1000);
+      } else if (rar === 'legendary') {
         flashScreen('#ffd04d', 800); banner(scene, sl.pl.def.kind === 'Held' ? 'HELD!!' : BANNER.legendary, RGB.legendary, true);
         confetti(cx, cy, 160, 'legendary', 24, 1.4); setTimeout(() => confetti(cx, cy, 90, 'all', 14, 1.6), 350);
         setTimeout(() => confetti(cx, cy, 60, 'legendary', 10, 1.2), 900);
@@ -1050,7 +1056,7 @@ function openAll(game: Game) {
     fitCard(el);
     setTimeout(() => {
       el.classList.add('in');
-      if (i < 8) packSfx(i < 3 && best >= 1 ? pl.def.rarity : 'common', 1 + i * 0.05);
+      if (i < 8) packSfx(i < 3 && best >= 1 ? (pl.def.rarity === 'mythic' ? 'legendary' : pl.def.rarity) : 'common', 1 + i * 0.05);
       const rk = RANK[pl.def.rarity];
       if (rk >= 1) { const b = el.getBoundingClientRect(); motes.sparks(b.left + b.width / 2, b.bottom - b.height * 0.1, 4 + rk * 6, [`rgb(${RGB[pl.def.rarity]})`, '#ffffff'], 0.6 + rk * 0.2); }
     }, 80 + i * 70);
@@ -1058,8 +1064,8 @@ function openAll(game: Game) {
   celebrateSets(scene, [...setsDone.values()], best >= 2 ? 1600 : 500);
   if (best >= 1) motes.ambient([`rgb(${RGB[RARITIES[best]]})`, '#ffffff'], best >= 3 ? 20 : best * 6);
   if (best >= 2) setTimeout(() => {
-    packSfx(best === 3 ? 'legendary' : 'epic');
-    confetti(window.innerWidth / 2, window.innerHeight * 0.3, 120, best === 3 ? 'legendary' : 'epic', 16, 1.4);
+    packSfx(best >= 3 ? 'legendary' : 'epic');
+    confetti(window.innerWidth / 2, window.innerHeight * 0.3, 120, best >= 4 ? 'mythic' : best === 3 ? 'legendary' : 'epic', 16, 1.4);
   }, 300);
   scene.querySelector('#album')!.addEventListener('click', () => closeStage(() => openPackMenu(game)));
   scene.querySelector('#back')!.addEventListener('click', () => closeStage());
