@@ -74,10 +74,9 @@ def blob_layer(spec, body, st):
     for y in range(top, bottom + 1):
         for x in range(x0, x0 + bw):
             nx, ny = (x - cx) / rx, (y - cy) / ry
-            if abs(nx) ** 2.6 + abs(ny) ** 2.6 <= 1.0 and 0 <= x < W and 0 <= y < H:
-                s = nx * .8 + ny
-                c = lo if s > .55 else hi if s < -.75 else mid
-                lay.putpixel((x, y), rgba(c))
+            if abs(nx) ** 2.2 + abs(ny) ** 2.2 <= 1.0 and 0 <= x < W and 0 <= y < H:
+                # Runde 30: fuenf Toene (Glanz, hell, mittel, Schatten, tief) statt drei
+                lay.putpixel((x, y), M.body_tones(body)[M.tone_at(nx, ny)])
     g = dict(x0=x0, top=top, bottom=bottom, bw=bw, bh=bh, cx=cx, cy=cy)
     # Aermchen (Koerperfarbe, bekommen den gemeinsamen Umriss)
     arms = st.get("arms")
