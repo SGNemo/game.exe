@@ -55,7 +55,7 @@ import { PORTAL_HOP } from '../data/portals';
 import type { Intro } from './intro';
 import { glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
-import { ShadeLayer, isItemAnim, itemSheet, type ShadeCell } from './blockblend';
+import { ShadeLayer, isItemAnim, itemSheet, openEdgeCut, SIDE_L, SIDE_R, SIDE_U, SIDE_D, type ShadeCell } from './blockblend';
 import { RockVariety } from './rockvariety';
 import { FieldCache } from './fieldcache';
 import { Fog } from './fog';
@@ -4132,7 +4132,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
       const shadeKey = (i: number) => {
@@ -4260,8 +4260,12 @@ export class Game {
       } else if (!sp && hasAnim('zone_ore', anim)) {
         // Zonen-Erz (Runde 3): eigenes Sheet, leuchtet in der Farbe der Zone
         const za = sheets.zone_ore?.animations[anim];
-        drawSprite(ctx, seamZ, anim, t, bx, by, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
-        if (seamZ !== 'zone_ore') seams.note(i, anim);
+        const zfr = za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined;
+        if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, bx, by, hh, seams, seamB); drawSprite(ctx, itemSheet('zone_ore', true), anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr }); }
+        else {
+          drawSprite(ctx, seamZ, anim, t, bx, by, { flip: (hh & 64) > 0, frame: zfr });
+          if (seamZ !== 'zone_ore') seams.note(i, anim);
+        }
         const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
         if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(bx - BLOCK / 2, by - BLOCK / 2, BLOCK, BLOCK); }
         const zc = zoneGlow(i);
@@ -4572,8 +4576,13 @@ export class Game {
     } else if (hasAnim('zone_ore', anim)) {
       kind = 2;
       const za = sheets.zone_ore?.animations[anim];
-      drawSprite(ctx, seamZ, anim, t, x, y, { flip: (hh & 64) > 0, frame: za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined });
-      if (seamZ !== 'zone_ore') seams.note(i, anim);
+      const zfr = za && za.fps === 0 && za.frames.length > 1 ? hh % za.frames.length : undefined;
+      // Runde 30: Zonen-Erz sitzt im Gestein der Nachbarn statt auf eigener Fliese (sonst harte Kachel-Kante)
+      if (this.zoneInHost(seamB)) { this.paintHost(ctx, i, x, y, hh, seams, seamB); drawSprite(ctx, itemSheet('zone_ore', true), anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr }); }
+      else {
+        drawSprite(ctx, seamZ, anim, t, x, y, { flip: (hh & 64) > 0, frame: zfr });
+        if (seamZ !== 'zone_ore') seams.note(i, anim);
+      }
       const shz = this.blend ? 0 : DEPTH_SHADE[odist[i]] ?? 0;
       if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else {
@@ -4597,6 +4606,7 @@ export class Game {
     const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
     if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
     if (rimOn) this.rim(ctx, f, i);
+    if (this.blend && this.openSoft) this.softOpenEdge(ctx, f, i, hh);
     if (!this.blend && !sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
       ctx.fillStyle = 'rgba(10,6,20,0.3)';
       ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK);
@@ -4613,6 +4623,36 @@ export class Game {
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.fillRect(L + k, T + yy, 1, 1);
       if (yy + 1 < BLOCK) { ctx.fillStyle = 'rgba(255,250,230,0.12)'; ctx.fillRect(L + k, T + yy + 1, 1, 1); }
+    }
+  }
+
+  /** Runde 30 (Wunsch der Person: weniger harte Schnitte): Kanten zum offenen Raum leicht angeknabbert, Ecken rund. */
+  openSoft = typeof location === 'undefined' || !/[?&]kanten=0/.test(location.search);
+  private zoneInHost(seamB: string) { return this.blend && this.openSoft && seamB !== 'block'; }
+  private softOpenEdge(ctx: CanvasRenderingContext2D, f: Field, i: number, hh: number) {
+    const xx = f.x(i), yy = f.y(i), cols = f.cols;
+    const mask = (xx > 0 && f.isOpen(i - 1) ? SIDE_L : 0) | (xx < cols - 1 && f.isOpen(i + 1) ? SIDE_R : 0)
+      | (yy > 0 && f.isOpen(i - cols) ? SIDE_U : 0) | (yy < f.rows - 1 && f.isOpen(i + cols) ? SIDE_D : 0);
+    if (!mask) return;
+    const L = f.left + xx * BLOCK, T = yy * BLOCK, seed = hh & 0xffff;
+    const top = new Int8Array(BLOCK).fill(-1);
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    for (let y = 0; y < BLOCK; y++) {
+      let run = -1;
+      for (let x = 0; x <= BLOCK; x++) {
+        const cut = x < BLOCK && openEdgeCut(x, y, mask, seed);
+        if (cut && run < 0) run = x;
+        if (!cut && run >= 0) { ctx.fillRect(L + run, T + y, x - run, 1); run = -1; }
+        if (x < BLOCK && !cut && top[x] < 0) top[x] = y;
+      }
+    }
+    ctx.restore();
+    // helle Oberkante folgt der neuen Form (nur wo etwas weggebrochen ist, sonst liegt sie schon da)
+    if (mask & SIDE_U) {
+      ctx.fillStyle = this.calm ? RIM_TOP_CALM : RIM_TOP;
+      for (let x = 0; x < BLOCK; x++) if (top[x] > 0 && top[x] < BLOCK / 2) ctx.fillRect(L + x, T + top[x], 1, 1);
     }
   }
 
