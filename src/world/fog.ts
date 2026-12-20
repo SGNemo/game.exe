@@ -20,12 +20,12 @@ export interface FogGrid {
 /** Abstand ab dem es ganz dunkel ist. */
 export const FOG_CAP = 6;
 /**
- * Größte Deckkraft ganz weit weg. Runde 31 (Bewertung: 2/3 des Bildes pechschwarz, neues Feld wirkt kaputt):
- * nicht mehr ganz schwarz, die Ferne bleibt leicht erahnbar. Verborgen (`hidden`, ab 0,6) bleibt alles wie vorher.
+ * Größte Deckkraft ganz weit weg. Runde 31: nicht mehr ganz schwarz (neues Feld wirkte kaputt). Runde 32 (Person:
+ * zu viel sichtbar): wieder fast dicht, nur die Form ist ganz dunkel zu erahnen.
  */
-export const FOG_FAR = 0.76;
+export const FOG_FAR = 0.95;
 /** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich ins Dunkle; Wunsch der Person: einen Block früher). */
-export const FOG_ALPHA = [0, 0, 0.55, 0.68, 0.73, FOG_FAR, FOG_FAR];
+export const FOG_ALPHA = [0, 0, 0.55, 0.84, 0.92, FOG_FAR, FOG_FAR];
 
 /**
  * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
@@ -68,6 +68,11 @@ export function fogDistance(g: FogGrid, cap = FOG_CAP): Uint8Array {
 export const LIGHT_INNER = 0.5;
 /** Lichter zählen nur, wenn sie selbst im Aufgedeckten stehen (sonst würde eine Lampe in einer unentdeckten Höhle sie verraten). */
 export const LIGHT_MAX_DIST = 1;
+/**
+ * Runde 32 (Person: hinter dem Nebel schienen Fackeln, Stege, Truhen durch): Licht lichtet nur den Rand am Aufgedeckten
+ * (Abstand bis hier), nie tiefer – sonst leuchtet eine Fackel am Schluchtrand das ganze Areal dahinter aus.
+ */
+export const LIGHT_REACH_DIST = 3;
 
 /**
  * Deckkraft-Deckel je Zelle durch Licht (1 = kein Licht, 0 = ganz hell).
@@ -93,6 +98,7 @@ export function lightReveal(cols: number, rows: number, dist: Uint8Array, lights
         let a = d <= r0 ? 0 : (d - r0) / span;
         a = a * a * (3 - 2 * a); // weich
         const i = y * cols + x;
+        if (dist[i] > LIGHT_REACH_DIST) continue;
         if (a < o[i]) o[i] = a;
       }
     }

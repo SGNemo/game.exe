@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOG_ALPHA, FOG_CAP, fogDistance, lightReveal } from '../src/world/fog';
+import { FOG_ALPHA, FOG_CAP, LIGHT_REACH_DIST, fogDistance, lightReveal } from '../src/world/fog';
 
 // Feld aus Text: '.' offen, '#' Block, 'x' gesperrt (Seitenstollen ohne Brücke)
 function grid(rows: string[]) {
@@ -28,7 +28,7 @@ describe('Fog of War', () => {
     expect(d[9 * 10 + 3]).toBe(FOG_CAP);
     expect(FOG_ALPHA[1]).toBe(0);
     expect(FOG_ALPHA[2]).toBeGreaterThan(0.4); // ab dem zweiten Block wird es schon dunkel
-    expect(FOG_ALPHA[FOG_CAP]).toBeGreaterThan(0.7);
+    expect(FOG_ALPHA[FOG_CAP]).toBeGreaterThan(0.9);
     expect(FOG_ALPHA[FOG_CAP]).toBeLessThan(1); // Runde 31: Ferne leicht erahnbar
   });
 
@@ -88,6 +88,11 @@ describe('Licht lichtet den Nebel', () => {
     expect(lit[4 * 10 + 5]).toBeLessThan(0.2); // 2 Zellen daneben: fast klar (ohne Licht Abstand 2 = dunkler)
     expect(lit[4 * 10 + 6]).toBeGreaterThan(lit[4 * 10 + 5]); // weicher Rand
     expect(lit[4 * 10 + 8]).toBe(1); // außerhalb des Radius kein Licht
+  });
+
+  it('Licht lichtet nur den Rand, nicht tief in den Nebel', () => {
+    const lit = lightReveal(10, 7, d, [3.5, 4.5, 8]);
+    for (let i = 0; i < 70; i++) if (d[i] > LIGHT_REACH_DIST) expect(lit[i]).toBe(1);
   });
 
   it('Lampe in einer unentdeckten Höhle verrät nichts', () => {
