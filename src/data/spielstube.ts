@@ -3,7 +3,7 @@
 
 /** Breite der Teile am Boden (Pixel im Sheet `stube`, Teil sitzt unten mittig im 48x40-Rahmen). */
 /** (Sprite-Pixel; in der Welt × STUBE_SCALE) */
-export const STUBE_W = { kiosk: 40, sofa: 40, armchair: 22, table: 20, floorlamp: 14, plant: 18, piano: 36 } as const;
+export const STUBE_W = { kiosk: 40, sofa: 40, armchair: 22, table: 34, floorlamp: 14, plant: 18, piano: 36 } as const;
 export type StubeItem = keyof typeof STUBE_W;
 /** Die Stube ist doppelt so groß gemalt wie die Welt (wie der Glücksautomat daneben). */
 export const STUBE_SCALE = 2;
@@ -41,7 +41,7 @@ export function lineUp(items: StubeItem[], from: number, to: number, dir: 1 | -1
  */
 export function stubeLayout(innerL: number, innerR: number, boardR: number, leftEnd: number): Placed[] {
   const left = lineUp(['piano', 'plant', 'floorlamp'], leftEnd - 8, innerL, -1);
-  const right: StubeItem[] = ['kiosk', 'floorlamp', 'sofa', 'table', 'armchair', 'plant'];
+  const right: StubeItem[] = ['kiosk', 'sofa', 'table', 'armchair', 'floorlamp', 'plant'];
   if (!left.some(p => p.id === 'piano')) right.splice(2, 0, 'piano');
   const r = lineUp(right, boardR + 10, innerR, 1);
   // Lampe und Pflanze nicht doppelt

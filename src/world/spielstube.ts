@@ -11,6 +11,7 @@
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { stubeGuests, stubeLayout, STUBE_SCALE, STUBE_W, type Placed } from '../data/spielstube';
 import { STUBE_BY_ID, STUBEN_KRUEMEL } from '../data/stubenkruemel';
+import { TABLE_HALF } from './wuerfel';
 import { isUnlocked } from '../data/unlocks';
 import { FC } from './fc';
 import { glowPx } from './glow';
@@ -49,6 +50,8 @@ export class Spielstube {
   }
 
   private at(id: string) { return this.items.find(p => p.id === id); }
+  /** Runde 40: wo der Spieltisch steht (für Schwebe-Texte des Würfelbechers). */
+  tableAt(): { x: number; y: number } | null { const t = this.at('table'); return t ? { x: t.x, y: this.fy } : null; }
 
   /** Kamera schaut gerade in die Halle (für die Musik). */
   inHall(x: number, y: number): boolean {
@@ -122,8 +125,12 @@ export class Spielstube {
       put(w.id, w.x - ox, w.y - oy);
     }
     this.wall = this.wall.filter(w => w.id);
-    // Möbel (Los-Bude ohne Theke: die malt `render` über den Verkäufer)
-    for (const p of this.items) put(p.id, p.x - ox, fy);
+    // Möbel (Los-Bude ohne Theke: die malt `render` über den Verkäufer). Runde 40: statt Kaffeetisch der Spieltisch
+    // mit Würfelbecher (src/world/wuerfel.ts), Filz und Holzrand werden hier mitgebacken.
+    for (const p of this.items) {
+      if (p.id === 'table') this.g.dice.bakeTable(x, p.x - ox, fy);
+      else put(p.id, p.x - ox, fy);
+    }
 
     // Lichterketten: je Seite zwei Bögen zwischen Decke und Brett-Ecke
     const ceil = b.top + 14, bl = g.boardLeft, br = g.boardRight;
@@ -274,7 +281,11 @@ export class Spielstube {
       drawSprite(ctx, sh, hasAnim(sh, an) ? an : 'sit', t + i, sx, sy, { flip, scale: S });
     }
     if (arm && guests < 3 && hasAnim('cozy', 'cat_sleep')) drawSprite(ctx, 'cozy', 'cat_sleep', t, arm.x, fy - 30, { scale: S });
-    if (table && hasAnim('cozy', 'mug_steam')) drawSprite(ctx, 'cozy', 'mug_steam', t, table.x + 10, fy - 36, { scale: S });
+    // Runde 40: Würfelbecher und Würfel auf dem Spieltisch
+    if (table) {
+      if (g.inView(table.x, fy - 50, 90)) g.dice.render(ctx, table.x, fy, t);
+      lights.push([table.x, fy - 50, 90]);
+    }
     // Licht der Sitzecke
     if (sofa) lights.push([sofa.x, fy - 28, 90]);
     this.renderResidents(ctx, t, ticketsOn);
@@ -346,14 +357,17 @@ export class Spielstube {
     const hit = this.hit(x, y);
     if (hit === 'kiosk') { this.g.onScratch?.(); return true; }
     if (hit === 'piano') { this.g.onJukebox?.(); return true; }
+    if (hit === 'dice') { this.g.dice.click(x, y); return true; }
     const r = this.resident(x, y), k = r && STUBE_BY_ID[r.id];
     if (r && k) { this.g.float(r.x, r.y - 26, `${k.name}: ${k.text}`, FC.mult, 8); return true; }
     return false;
   }
 
-  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | null {
+  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | 'dice' | null {
     if (!this.on) return null;
     if (this.resident(x, y)) return 'kruemel';
+    const table = this.at('table');
+    if (table && this.g.dice.on() && Math.abs(x - table.x) <= (TABLE_HALF + 1) * S && y <= this.fy + 2 && y >= this.fy - 60) return 'dice';
     for (const p of this.items) {
       if (p.id !== 'kiosk' && p.id !== 'piano') continue;
       if (p.id === 'kiosk' && !isUnlocked(this.g.s, 'rubbel')) continue;

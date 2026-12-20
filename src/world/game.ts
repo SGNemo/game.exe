@@ -67,6 +67,7 @@ import { Fog } from './fog';
 import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
+import { DiceGame } from './wuerfel';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
@@ -507,6 +508,8 @@ export class Game {
   px: PlinkoExtras = new PlinkoExtras(this);
   /** Runde 7: Rubbellose und Doppelt oder nichts */
   luck: LuckSystem = new LuckSystem(this);
+  /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
+  dice: DiceGame = new DiceGame(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
   deep: DeepBoard = new DeepBoard(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
@@ -4065,6 +4068,7 @@ export class Game {
     this.px.update(dt);
     this.deep.update(dt);
     this.luck.update(dt);
+    this.dice.update(dt);
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {
