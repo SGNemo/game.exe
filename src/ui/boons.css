@@ -35,6 +35,11 @@
 @keyframes bdeal { from { transform: translateY(18px) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes bbreath { 0%, 100% { box-shadow: 0 0 0 rgba(255, 207, 106, 0); } 50% { box-shadow: 0 0 14px rgba(255, 207, 106, .45); } }
 @media (prefers-reduced-motion: reduce) { #panel .bcard { animation: none; } #btn-boon.waiting { animation: none; } }
+/* Runde 37: Haken- und Zonen-Boni */
+.btag { display: block; margin-top: 4px; font-size: 12px; }
+.btag.haken { color: #ff9a7a; }
+.btag.zone { color: #8fd3ff; }
+.bcard.haken { border-style: dashed; }
 /* Runde 36: Sets und Auto-Schalter */
 .bcards.four { grid-template-columns: repeat(4, 1fr); }
 .bset { display: block; margin-top: 4px; font-size: 12px; color: #d9a8ff; border-top: 1px dashed #3a2a55; padding-top: 3px; }

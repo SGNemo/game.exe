@@ -21,6 +21,10 @@ export interface BoonDef {
   needPacks?: boolean;
   /** Rang für die automatische Wahl (Bot, voller Speicher): höher = lieber */
   rank: number;
+  /** Runde 37: stärker, aber mit Haken (die automatische Wahl nimmt sie nie, wenn es etwas anderes gibt) */
+  haken?: boolean;
+  /** Runde 37: Zonen-Bonus, kommt nur in dieser Zone (Index wie ZONES in data/zones.ts) */
+  zone?: number;
 }
 
 export const BOONS: BoonDef[] = [
@@ -40,6 +44,18 @@ export const BOONS: BoonDef[] = [
   { id: 'muenze', name: 'Münzwurf', text: 'Kopf: zwei zufällige Boni. Zahl: einer.', rarity: 'besonders', max: 0, now: { coin: true }, rank: 4 },
   { id: 'klee', name: 'Glücksklee', text: 'Seltene Karten kommen öfter aus Packs.', rarity: 'besonders', max: 1, fx: { luck: 0.2 }, needPacks: true, rank: 3 },
   { id: 'zwilling', name: 'Zwillingskugeln', text: '+10 % Chance, dass eine Kugel doppelt fällt.', rarity: 'besonders', max: 1, fx: { extraBall: 0.1 }, rank: 4 },
+  // Runde 37: Boni mit Haken (spannende Entscheidung, Plus und Minus etwa gleich groß)
+  { id: 'wackel', name: 'Wilde Hacken', text: 'Krümel graben 18 % stärker, aber ihre Pausen dauern 20 % länger.', rarity: 'besonders', max: 1, fx: { dmg: 1.18, rest: 1.2 }, haken: true, rank: 0 },
+  { id: 'goldrausch', name: 'Goldrausch', text: 'Goldblöcke und Schätze doppelt so oft, aber Krümel graben 5 % schwächer.', rarity: 'besonders', max: 1, fx: { gold: 2, dmg: 0.95 }, haken: true, rank: 0 },
+  { id: 'hetze', name: 'Hetzjagd', text: 'Krümel laufen 15 % schneller, aber hauen 6 % langsamer zu.', rarity: 'besonders', max: 1, fx: { speed: 1.15, bite: 1.06 }, haken: true, rank: 0 },
+  { id: 'nachtwache', name: 'Nachtwache', text: 'Während du weg bist, zählen 3 Stunden mehr, aber Pausen dauern 10 % länger.', rarity: 'besonders', max: 1, fx: { offH: 3, rest: 1.1 }, haken: true, rank: 0 },
+  // Runde 37: Zonen-Boni, passend zur Zone, in der du gerade gräbst
+  { id: 'wurzelpfad', name: 'Wurzelpfade', text: 'Krümel kennen Abkürzungen durchs Wurzelwerk: 5 % schneller.', rarity: 'selten', max: 1, fx: { speed: 1.05 }, zone: 0, rank: 6 },
+  { id: 'lehmkrug', name: 'Lehmkrüge', text: 'Jade und alles andere Erz ist 5 % mehr wert.', rarity: 'selten', max: 1, fx: { ore: 1.05 }, zone: 1, rank: 5 },
+  { id: 'tropfquelle', name: 'Tropfquelle', text: 'Frisches Quellwasser: Pausen sind 8 % kürzer.', rarity: 'selten', max: 1, fx: { rest: 0.92 }, zone: 2, rank: 5 },
+  { id: 'kristallklang', name: 'Kristallklang', text: '+3 % Chance auf Volltreffer, der Kristall singt mit.', rarity: 'selten', max: 1, fx: { crit: 0.03 }, zone: 3, rank: 7 },
+  { id: 'obsidian', name: 'Obsidian-Klingen', text: 'Scharfe Klingen aus Obsidian: Krümel graben 5 % stärker.', rarity: 'selten', max: 1, fx: { dmg: 1.05 }, zone: 4, rank: 9 },
+  { id: 'glutherz', name: 'Glutherz', text: 'Die Hitze treibt an: Krümel hauen 4 % schneller zu.', rarity: 'selten', max: 1, fx: { bite: 0.96 }, zone: 5, rank: 8 },
 ];
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOONS.map(b => [b.id, b]));
 export const RARITY_WEIGHT: Record<BoonRarity, number> = { normal: 6, selten: 3, besonders: 1.2 };
@@ -73,14 +89,15 @@ export function boonDue(layersDone: number): boolean {
 }
 
 /** Darf dieser Bonus noch kommen? */
-export function boonOpen(b: BoonDef, have: Record<string, number>, packsOn: boolean): boolean {
+export function boonOpen(b: BoonDef, have: Record<string, number>, packsOn: boolean, zone = -1): boolean {
   if (b.needPacks && !packsOn) return false;
+  if (b.zone !== undefined && b.zone !== zone) return false;
   return b.max === 0 || (have[b.id] || 0) < b.max;
 }
 
 /** Zieht bis zu n verschiedene Boni nach Seltenheit. Ein Dauer-Bonus ist immer dabei, solange es einen gibt. */
-export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: () => number, n = BOON_CHOICES): string[] {
-  const pool = BOONS.filter(b => boonOpen(b, have, packsOn));
+export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: () => number, n = BOON_CHOICES, zone = -1): string[] {
+  const pool = BOONS.filter(b => boonOpen(b, have, packsOn, zone));
   const out: string[] = [];
   const take = (list: BoonDef[]) => {
     let sum = 0;
@@ -101,10 +118,15 @@ export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: 
   return out;
 }
 
-/** Automatische Wahl (Bot, voller Speicher): höchster Rang. */
+/** Automatische Wahl (Bot, voller Speicher, Schalter): höchster Rang; Boni mit Haken nur, wenn nichts anderes da ist. */
 export function bestBoon(ids: string[]): string {
   let best = ids[0], r = -Infinity;
-  for (const id of ids) { const d = BOON_BY_ID[id]; if (d && d.rank > r) { r = d.rank; best = id; } }
+  for (const id of ids) {
+    const d = BOON_BY_ID[id];
+    if (!d) continue;
+    const v = d.haken ? d.rank - 100 : d.rank;
+    if (v > r) { r = v; best = id; }
+  }
   return best;
 }
 
