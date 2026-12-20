@@ -41,7 +41,7 @@ export function drawExpMap(game: Game): HTMLCanvasElement {
     else if (goal.has(i)) col = goalCol;
     else if (pocket.has(i)) col = pocket.get(i)!;
     else if (found.has(i)) col = '#ffffff';
-    else if (w.scanned.includes(i)) col = '#8af0ff';
+    else if (w.scanned?.includes(i)) col = '#8af0ff';
     else if (f.vein[i]) col = (ORE_VALUE[f.vein[i]] || 1) > 6 ? '#b08ad0' : '#8a6aa0';
     else col = f.sideOf(i) ? '#5a4a3a' : '#6a5a48';
     ctx.fillStyle = col;
@@ -70,6 +70,22 @@ export function drawExpMap(game: Game): HTMLCanvasElement {
     ctx.fillRect(kx, ky, 1, 1);
   }
   return c;
+}
+
+/**
+ * Runde 31 (Bewertung: Karte zeigte nur Text): Fehler beim Zeichnen dürfen die Karte nicht leer lassen.
+ * Dann bleibt die zuletzt gute Karte stehen bzw. es kommt ein leerer Rahmen mit Hinweis.
+ */
+let lastGood: HTMLCanvasElement | null = null;
+function safeMap(game: Game): HTMLElement {
+  try { lastGood = drawExpMap(game); return lastGood; } catch (e) {
+    console.warn('Expeditions-Karte:', e);
+    if (lastGood) return lastGood;
+    const d = document.createElement('div');
+    d.className = 'expmap-empty';
+    d.textContent = 'Die Karte wird gleich gezeichnet …';
+    return d;
+  }
 }
 
 function buildRow(name: string, lvl: number, built: boolean, cost: { holz: number; zahnrad: number; kristall: number }, extra = ''): string {
@@ -130,10 +146,10 @@ export function openExpMap(game: Game) {
     <h3>Rang-Vorteile</h3>
     <ul class="expperks">${perkHtml}</ul>`);
   const box = p.querySelector('#expmap-box')!;
-  box.appendChild(drawExpMap(game));
+  box.appendChild(safeMap(game));
   // Karte lebt: alle 0,5 s neu zeichnen, solange das Fenster offen ist
   const iv = setInterval(() => {
     if (!isModalOpen() || !document.body.contains(box)) { clearInterval(iv); return; }
-    box.replaceChildren(drawExpMap(game));
+    box.replaceChildren(safeMap(game));
   }, 500);
 }
