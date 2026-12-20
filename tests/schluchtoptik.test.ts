@@ -58,6 +58,27 @@ describe('Schlucht-Optik (Runde 22)', () => {
     for (let y = 0; y < 8 * B; y++) for (let x = 0; x < o.w; x++) expect(o.data[(y * o.w + x) * 4 + 3]).toBe(a.data[(y * a.w + x) * 4 + 3]);
   });
 
+  it('Runde 32: neben ausgegrabenen Höhlen keine Treppen und keine geraden Stücke', () => {
+    for (const sd of [99, 7, 1234]) {
+      const pr = chasmProfile(rows, sd, 8), c = (y: number) => 12 + pr[y];
+      const o = paintChasm(c, rows, B, sd, () => true);
+      const first = (y: number, dark: boolean) => {
+        for (let x = 0; x < o.w; x++) { const q = (y * o.w + x) * 4; if (o.data[q + 3] && (!dark || o.data[q] + o.data[q + 1] + o.data[q + 2] < 60)) return x; }
+        return -1;
+      };
+      let run = 0, longest = 0;
+      for (let y = 1; y < o.h; y++) {
+        // Abgrund und Felsrand springen von Pixelzeile zu Pixelzeile höchstens wenig (vorher bis 7 bzw. 10 px, gerade bis 39 px)
+        expect(Math.abs(first(y, true) - first(y - 1, true))).toBeLessThan(6);
+        expect(Math.abs(first(y, false) - first(y - 1, false))).toBeLessThan(5);
+        run = first(y, false) === first(y - 1, false) ? run + 1 : 0;
+        longest = Math.max(longest, run);
+      }
+      // keine lange senkrechte Gerade am äußeren Rand
+      expect(longest).toBeLessThan(B);
+    }
+  });
+
   it('gleiche Saat = gleiches Bild', () => {
     expect(paintChasm(cx, rows, B, 5).data).toEqual(a.data);
   });

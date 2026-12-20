@@ -23,7 +23,7 @@ import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
 import { outlined } from './label';
-import { paintChasm, paintVeil } from './chasmart';
+import { paintChasm, paintVeil, vnoise } from './chasmart';
 import { SIDE_CAVES } from './scenery';
 
 const rnd = Math.random;
@@ -600,9 +600,33 @@ export class Expedition {
       // Runde 30: Fels in den Schlucht-Zellen = Gestein wie die Nachbar-Blöcke (läuft ohne Schnitt herein), nur wo das Bild Fels zeigt
       cc.save();
       cc.translate(-(f.left + art.x0 * BLOCK), 0);
-      for (let y = 0; y < f.rows; y++) for (let n = 0; n < 2; n++) {
-        const x = f.chasmX(k, y) + n, i = f.at(x, y);
-        this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
+      // Runde 32: auch in offene Nachbarzellen, wo der Schlucht-Rand hineinschwingt (Gestein der angrenzenden Schlucht-Zelle)
+      const hostAt = (y: number, x: number, dy = 0) => {
+        const c = f.chasmX(k, y), n = x - c;
+        if (n < -1 || n > 2 || x < 0 || x >= f.cols || ((n < 0 || n > 1) && !open(x, y))) return;
+        const i = f.at(c + Math.max(0, Math.min(1, n)), y);
+        this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2 + dy, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
+      };
+      const xs = (y: number) => { const c = f.chasmX(k, y); return [c - 1, c, c + 1, c + 2]; };
+      for (let y = 0; y < f.rows; y++) for (const x of xs(y)) hostAt(y, x);
+      // Runde 32: Gesteinswechsel zwischen zwei Reihen wellig statt waagerechter Naht
+      const seed = (f.seed | 0) + k * 977;
+      for (let y = 1; y < f.rows; y++) {
+        const yb = y * BLOCK, x0 = (f.chasmX(k, y) - 1) * BLOCK, x1 = (f.chasmX(k, y) + 3) * BLOCK;
+        for (const dir of [1, -1]) {
+          cc.save();
+          cc.beginPath();
+          for (let px = x0; px < x1; px++) {
+            const wv = Math.round((vnoise(px / 6, y * 3.1, seed + 211) - 0.5) * 14);
+            if (dir === 1 && wv > 0) cc.rect(f.left + px, yb, 1, wv);
+            if (dir === -1 && wv < 0) cc.rect(f.left + px, yb + wv, 1, -wv);
+          }
+          cc.clip();
+          // obere Reihe läuft nach unten herein bzw. untere nach oben (gleiches Bild, nur verschoben)
+          if (dir === 1) for (const x of xs(y - 1)) hostAt(y - 1, x, BLOCK);
+          else for (const x of xs(y)) hostAt(y, x, -BLOCK);
+          cc.restore();
+        }
       }
       cc.restore();
       const id = cc.getImageData(0, 0, art.w, art.h), d = id.data;
