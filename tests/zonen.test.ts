@@ -67,10 +67,13 @@ describe('Balancing Runde 3', () => {
     for (const z of HP_ZONE_DEPTH.slice(1)) expect(hpAt(z) / hpAt(z - 1)).toBeLessThan(1.6);
     const g = (d: number) => hpAt(d + 1) / hpAt(d);
     expect(g(3)).toBeGreaterThan(g(50));
-    // bei 80 m so hart wie vor Runde 9 (Mid/Late-Balancing bleibt gültig)
-    const old = 2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 40);
-    expect(hpAt(80) / old).toBeGreaterThan(0.95);
-    expect(hpAt(80) / old).toBeLessThan(1.05);
+    // ab 130 m so hart wie vor Runde 9 (Late-Balancing bleibt gültig); Gesamt-Balancing Runde 34: 40-130 m steiler
+    const old = (d: number) => 2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 40) * Math.pow(1.19, Math.min(50, d - 80)) * Math.pow(1.2, Math.max(0, d - 130));
+    for (const d of [130, 160, 200]) {
+      expect(hpAt(d) / old(d)).toBeGreaterThan(0.95);
+      expect(hpAt(d) / old(d)).toBeLessThan(1.05);
+    }
+    expect(hpAt(80) / old(80)).toBeLessThan(2); // Mid etwas härter, aber kein Sprung
   });
   it('Ebenen-Meter hängen nicht an der Feldgröße', () => {
     const f = new Field(10, 48, 3, 51, undefined, undefined, 24);

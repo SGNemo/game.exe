@@ -86,7 +86,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'combo', name: 'Combo-Biss', group: 'Krümel', baseCost: 800, growth: 7, max: 8, unlockOre: 500,
     effect: l => l ? `jeder 5. Biss ${x(2 + l)} Schaden` : 'jeder 5. Biss trifft extra hart' },
   // Dorf: Häuser (Betten) und Gebäude mit Funktion
-  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 300, growth: 2.2, max: 24, unlockOre: 0, depthStep: 4,
+  { id: 'house', name: 'Haus bauen', group: 'Dorf', baseCost: 300, growth: 2.5, max: 24, unlockOre: 0, depthStep: 4,
     effect: l => `${l} Häuser · ${l * 2} Betten: ausgeschlafene Krümel arbeiten lange durch` },
   { id: 'beds', name: 'Stockbetten', group: 'Dorf', baseCost: 600, growth: 4, max: 4, unlockOre: 300,
     effect: l => `${2 + l} Betten pro Haus` },

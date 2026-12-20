@@ -120,7 +120,9 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   const g = Number((globalThis as { SIM_HPG?: number }).SIM_HPG);
   // Runde 9 (Early länger): bis 40 m 1,2 je Meter (vorher 1,14/1,16/1,18), dafür 40-80 m sanfter (1,182 statt 1,22),
   // sodass die Härte bei 80 m genau wie vorher ist. Mid und Late bleiben unverändert.
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.182, 1.19, 1.2];
+  // Gesamt-Balancing nach Runde 34 (Spiel war zu schnell): 40-130 m steiler, bei 130 m wieder genau die alte Härte,
+  // damit Late und Kernbrüche gleich bleiben.
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.195, 1.1797, 1.2];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
