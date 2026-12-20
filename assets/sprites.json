@@ -178082,7 +178082,7 @@
       "file": "sprites/env_grand.png",
       "frameW": 64,
       "frameH": 56,
-      "frames": 72,
+      "frames": 90,
       "animations": {
         "campfire": {
           "frames": [
@@ -178245,6 +178245,44 @@
             71
           ],
           "fps": 2
+        },
+        "steinbruch": {
+          "frames": [
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79
+          ],
+          "fps": 7
+        },
+        "steinbruch_still": {
+          "frames": [
+            80
+          ],
+          "fps": 1
+        },
+        "saegewerk": {
+          "frames": [
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88
+          ],
+          "fps": 8
+        },
+        "saegewerk_still": {
+          "frames": [
+            89
+          ],
+          "fps": 1
         }
       }
     },

@@ -84,12 +84,14 @@ function applyOffline(s: GameState, now: number) {
   s.totals.ore += r.ore;
   s.shards += r.shards;
   s.packs += r.giftPacks;
+  if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
+  if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
-  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls });
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz });
 }
 
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {

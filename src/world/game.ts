@@ -33,6 +33,7 @@ import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
 import { STONE_CHANCE } from '../data/buildmats';
+import { sprengMult } from '../data/werkhof';
 import { openBuildingInfo, openVillagerCard } from '../ui/buildinginfo';
 import { openFameHall } from '../ui/fame';
 import { BIN_H, binBase, FIELD_GAP, PEG_DX, PEG_DY, PEG_R, RAIL_PERIOD, RAIL_SPAN, SKY } from './layout';
@@ -2489,7 +2490,7 @@ export class Game {
     if (zv && ZONE_BY_ORE[zv]) this.zones.onZoneOre(zv, x, y, giga);
     this.s.totals.blocks++;
     // Runde 12: Bruchstein zum Bauen von Gebäuden (ab der Dorf-Freischaltung)
-    if (rnd() < STONE_CHANCE && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
+    if (rnd() < STONE_CHANCE * sprengMult(this.s.upgrades.steinmetz || 0) && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
     const runDeep = f.depth(i) + (giga ? 2 : 1), newDeep = runDeep > this.s.run.maxDepth;
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, runDeep);

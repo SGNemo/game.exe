@@ -35,6 +35,9 @@ export const BUILD_MATS: Record<string, Partial<Record<Mat, number>>> = {
   wishwell: { stein: 550, glibber: 50, kristall: 3 },
   townhall: { stein: 900, holz: 250, zahnrad: 20 },
   gluecksrad: { stein: 400, holz: 120 },
+  // Runde 34: die Werke selbst sind billig (sie sollen ja gegen Stein-Mangel helfen)
+  steinbruch: { stein: 15 },
+  saegewerk: { stein: 30 },
 };
 
 /** Was das Upgrade auf der nächsten Stufe an Material kostet (leer = nichts). */
