@@ -125,8 +125,8 @@ export function openBoons(game: Game) {
     <p class="bsub">Gilt bis zum nächsten Kernbruch.${more > 0 ? ` <b>Noch ${more} ${more === 1 ? 'Wahl wartet' : 'Wahlen warten'}.</b>` : ''}</p>
     <div class="bcards${offer.length > 3 ? ' four' : ''}">${offer.map((id, i) => cardHtml(BOON_BY_ID[id], b.have[id] || 0, i, b.have)).join('')}</div>
     <div class="bres" aria-live="polite"></div>
-    <h3>Deine Boni</h3>${haveHtml(game)}
-    <h3>Sets</h3>${setsHtml(b.have)}
+    <h3>Deine Boni</h3><div class="bhavebox">${haveHtml(game)}</div>
+    <h3>Sets</h3><div class="bsetbox">${setsHtml(b.have)}</div>
     <p class="bfoot">Lässt du die Wahl liegen, wartet sie. Warten schon ${BOON_QUEUE} Wahlen, nimmt das Spiel beim ältesten selbst den besten Bonus.</p>${autoHtml()}`);
   p.classList.add('boonpanel');
   fillIcons(p);
@@ -143,6 +143,11 @@ export function openBoons(game: Game) {
     const res = p.querySelector<HTMLElement>('.bres')!;
     res.innerHTML = r.coin ? `<b>${r.coin === 'kopf' ? 'Kopf!' : 'Zahl!'}</b> ${esc(r.got.slice(1).join(' + '))}` : `<b>${esc(r.got[0])}</b> gewählt`;
     res.classList.add('show');
+    // Runde 37: „Deine Boni“ und Sets gleich mit dem neuen Bonus zeigen (stand sonst noch auf dem alten Stand)
+    const hb = p.querySelector<HTMLElement>('.bhavebox'), sb = p.querySelector<HTMLElement>('.bsetbox');
+    if (hb) hb.innerHTML = haveHtml(game);
+    if (sb) sb.innerHTML = setsHtml(game.boonState().have);
+    fillIcons(p);
     window.setTimeout(() => { if (game.boonState().offers.length) openBoons(game); else if (p.classList.contains('boonpanel')) closeModal(); }, r.coin ? 1700 : 900);
   }));
 }

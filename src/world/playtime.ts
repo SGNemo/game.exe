@@ -244,13 +244,13 @@ export class Playground {
         done.add(p.a); done.add(p.b);
         const { q, h } = ballArc(g.time + p.seed);
         const x = p.a.x + 4 + (p.b.x - p.a.x - 8) * q, y = (p.a.y + (p.b.y - p.a.y) * q) - 7 - h;
-        if (!g.fogAt(x, y)) this.drawBall(ctx, x, y, Math.floor(p.seed + p.a.phase) % BALLS.length);
+        if (!g.fogAt(x, y)) this.drawBall(ctx, x, y, ((Math.floor(p.seed + p.a.phase) % BALLS.length) + BALLS.length) % BALLS.length);
       }
     }
   }
 
   private drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, c: number) {
-    const X = Math.round(x) - 2, Y = Math.round(y) - 2, [fill, hi] = BALLS[c];
+    const X = Math.round(x) - 2, Y = Math.round(y) - 2, [fill, hi] = BALLS[c] ?? BALLS[0];
     ctx.fillStyle = OUT;
     ctx.fillRect(X + 1, Y, 3, 5); ctx.fillRect(X, Y + 1, 5, 3);
     ctx.fillStyle = fill;
