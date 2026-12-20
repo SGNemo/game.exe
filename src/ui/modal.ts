@@ -71,6 +71,20 @@ export function initModal() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && isModalOpen() && panel().querySelector('.close')) closeModal();
   });
+  // Runde 30 (Fehler der Person „Einstellungen lassen sich nicht scrollen“): das Mausrad neben dem Fenster
+  // (dunkler Rand, bei 1440p links und rechts je 400 px) scrollt jetzt auch das Fenster.
+  overlay().addEventListener('wheel', e => {
+    const p = panel();
+    if (overlay().hidden || p.contains(e.target as Node)) return;
+    p.scrollTop += wheelPx(e, p);
+  }, { passive: true });
+}
+
+/** Mausrad-Weg in Pixeln des Fensters (Zeilen-/Seiten-Modus, UI-Zoom des Fensters herausgerechnet). */
+export function wheelPx(e: WheelEvent, p: HTMLElement): number {
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? p.clientHeight : 1;
+  const zoom = p.offsetHeight > 0 ? p.getBoundingClientRect().height / p.offsetHeight : 1;
+  return (e.deltaY * unit) / (zoom > 0 ? zoom : 1);
 }
 
 export function esc(s: string): string {

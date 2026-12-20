@@ -48,6 +48,7 @@ import './ui/eventlog.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
+import { LayerBar } from './ui/layerbar';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
@@ -494,6 +495,7 @@ async function start() {
   const last = new Map<string, string>();
   const txt = (id: string, v: string) => { if (last.get(id) !== v) { last.set(id, v); $(id).textContent = v; } };
   const css = (id: string, k: 'width', v: string) => { const key = id + k; if (last.get(key) !== v) { last.set(key, v); $(id).style[k] = v; } };
+  const layerBar = new LayerBar(); // Runde 30: „Ebene noch X %“ über dem Kugel-Knopf
   function hud() {
     const s = game.s;
     // Menü oder Pack-Szene offen = der Spieler schaut gerade hin: kein Kino-Modus
@@ -529,6 +531,7 @@ async function start() {
     txt('ultracount', String(s.ultra));
     const f = game.field;
     txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m`);
+    layerBar.update(f, true);
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
     const bonusN = s.store.bn || 0;
