@@ -3,6 +3,7 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
+import { findPieces, planStamps } from './bgclusters';
 import { areaDensity, campShare, familyOf, keeps, lampShare, themeIndex, type Family } from './decotheme';
 import { drawFish } from './cavelife';
 import { FX } from './fx';
@@ -579,7 +580,8 @@ export class Scenery {
       else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
       // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
       if (mid) {
-        if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        if (this.wall.on && this.groupsOn) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        else if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
         else tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
       }
       // Runde 16: ferne Kulisse der tiefsten Höhlen (Aschefeld, Urfeuer, Leere)
@@ -593,6 +595,37 @@ export class Scenery {
     this.wonders.render(ctx, this.colLights, this.lights);
     if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked);
     this.renderDeco(ctx, v);
+  }
+
+  /** Runde 35: Silhouetten in Gruppen mit Lücken statt Kachel-Takt (`?gruppen=0` oder `game.scenery.groupsOn = false` zum Vergleich). */
+  groupsOn = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
+  private pieces = new WeakMap<HTMLCanvasElement, { c: HTMLCanvasElement[]; sizes: [number, number][] }>();
+
+  /** Teile einer Silhouetten-Kachel (Brustkorb, Eisnadel-Bündel …) einzeln ausgeschnitten, einmal je Kachel. */
+  private piecesOf(mid: HTMLCanvasElement) {
+    let P = this.pieces.get(mid);
+    if (P) return P;
+    const w = mid.width, h = mid.height, d = mid.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) alpha[i] = d[i * 4 + 3];
+    P = { c: [], sizes: [] };
+    for (const [x, y, pw, ph] of findPieces(alpha, w, h)) {
+      const c = document.createElement('canvas');
+      c.width = pw; c.height = ph;
+      c.getContext('2d')!.drawImage(mid, x, y, pw, ph, 0, 0, pw, ph);
+      P.c.push(c); P.sizes.push([pw, ph]);
+    }
+    this.pieces.set(mid, P);
+    return P;
+  }
+
+  private midGroups(ctx: CanvasRenderingContext2D, mid: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number) {
+    const P = this.piecesOf(mid);
+    for (const s of planStamps(x - ox, y - oy, x + w - ox, y + h - oy, P.sizes, 520 + salt)) {
+      const c = P.c[s.piece], X = ox + s.x, Y = oy + s.y;
+      if (s.flip) { ctx.save(); ctx.translate(X + c.width, Y); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore(); }
+      else ctx.drawImage(c, X, Y);
+    }
   }
 
   /** Runde 28: ruhige Stimmung der tiefen Höhlen (`?tiefe=0` oder `game.scenery.calmOn = false` zum Vergleich). */

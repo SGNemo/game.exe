@@ -14,6 +14,7 @@ import { h3 } from './ambience';
 import { glow } from './glow';
 import { FX } from './fx';
 import { RectBatch } from './batch';
+import { inCluster } from './bgclusters';
 
 /** Die Höhlen-Arten mit eigenem Tiefen-Detail (Ids aus CAVES in scenery.ts). */
 export const DEEP_STYLES = ['eis', 'obsidian', 'riss', 'magma', 'asche', 'kern', 'stern', 'leere', 'urfeuer', 'herz', 'jenseits'] as const;
@@ -43,6 +44,9 @@ export const BIG_REG = 3;
 export function bigMotifAt(rx: number, ry: number, base: number): boolean {
   return h3(rx, ry + base, 131) < 0.34;
 }
+
+/** Runde 35: Rückwand-Motive nur in Gruppen (Größe in Zellen bzw. 3×3-Feldern, Anteil der Fläche). */
+export const BACK_GROUP = 7, BACK_SHARE = 0.32, BIG_GROUP = 3, BIG_SHARE = 0.32;
 
 /** Kanten-Detail an Decke/Boden/Wand: welche Variante (0..n-1) oder -1 = keins. Rein, fest je Ort. */
 export function edgePick(h: number, share: number, n: number): number {
@@ -79,6 +83,8 @@ const BATCH = new RectBatch();
 function fill(style: string, x: number, y: number, w: number, h: number) { if (!style.endsWith(',0)')) BATCH.add(style, x, y, w, h); }
 
 export class DeepDetail {
+  /** Runde 35: Rückwand-Motive in Gruppen (`?gruppen=0` bzw. `game.deepDetail.grouped = false` = alter Takt). */
+  grouped = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
   constructor(private g: Game) {}
 
   private visible() {
@@ -100,10 +106,13 @@ export class DeepDetail {
     if (!v) return;
     BOOST = BACK_BOOST;
     const open = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i]; };
+    const gsalt = f.layer * 131 + f.depth0 + 77;
     for (let y = v.r0; y <= v.r1; y++) {
       const dk = f.rowDepth(y) * 1000 + f.layer * 37 + y;
       for (let x = v.c0; x <= v.c1; x++) {
         if (!backMotifAt(x, dk) || !open(x, y)) continue;
+        // Runde 35: nur in Gruppen mit großen Lücken dazwischen (sonst Tapete im festen Takt)
+        if (this.grouped && !inCluster(x, y, BACK_GROUP, BACK_SHARE, gsalt)) continue;
         const st = deepStyleOf(g.scenery.caveCell(x, y).id);
         if (!st) continue;
         const cx = f.left + x * BLOCK + 3 + Math.floor(h3(x, dk, 92) * 10), cy = y * BLOCK + 3 + Math.floor(h3(x, dk, 93) * 10);
@@ -115,6 +124,7 @@ export class DeepDetail {
     for (let ry = Math.floor(v.r0 / BIG_REG) - 1; ry <= Math.floor(v.r1 / BIG_REG) + 1; ry++)
       for (let rx = Math.floor(v.c0 / BIG_REG) - 1; rx <= Math.floor(v.c1 / BIG_REG) + 1; rx++) {
         if (!bigMotifAt(rx, ry, base)) continue;
+        if (this.grouped && !inCluster(rx, ry, BIG_GROUP, BIG_SHARE, base + 5)) continue;
         const x = rx * BIG_REG + 1, y = ry * BIG_REG + 1;
         if (!open(x, y)) continue;
         const st = deepStyleOf(g.scenery.caveCell(x, y).id);
