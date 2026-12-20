@@ -3578,10 +3578,6 @@ export class Game {
     this.pets.begin();
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
-    // Runde 30 (Wunsch der Person): Erz-Rinne läuft hinter den Blöcken, nur im offenen Schacht sichtbar
-    this.chute.renderChute(ctx);
-    this.chute.renderChunks(ctx);
-    this.chute.renderPuffs(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
@@ -3601,6 +3597,10 @@ export class Game {
     this.aoe.render(ctx);
     this.zones.render(ctx);
     this.stories.render(ctx);
+    // Runde 31 (Wunsch der Person): Rinne vor Hintergrund, Deko und Nebel, aber nicht über ungegrabenen Blöcken
+    this.chute.renderChute(ctx);
+    this.chute.renderChunks(ctx);
+    this.chute.renderPuffs(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     else this.boardHall.renderSeam(ctx); // Runde 30: Saum Feld → Halle (sonst in renderBoard nach dem Brett-Hintergrund)
     this.deep.render(ctx, this.time);
