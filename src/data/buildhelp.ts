@@ -28,6 +28,8 @@ export const BUILD_HELP: Record<string, BuildHelp> = {
   wishwell: { bringt: 'Ab und zu ein Münzwurf: Erz, Kugeln, Splitter oder ein Pack.', nutzen: 'Wirkt von allein.', tip: true },
   townhall: { bringt: 'Bäckerei, Glocke, Zinsen, Packs, Brunnen und Rad kommen öfter.', nutzen: 'Wirkt von allein.', tip: true },
   gluecksrad: { bringt: 'Ein Dreh bringt Erz, Kugeln oder Packs.', nutzen: 'Klick aufs Rad zum Drehen.', tip: true },
+  steinbruch: { bringt: 'Macht von selbst Stein, auch wenn du weg bist.', nutzen: 'Klick drauf: ausbauen, Steinmetz, anhalten.', tip: true },
+  saegewerk: { bringt: 'Macht von selbst Holz, auch wenn du weg bist.', nutzen: 'Klick drauf: ausbauen, Förster, anhalten.', tip: true },
 };
 
 /** Beide Sätze zusammen (für Tipp und Meldung). */

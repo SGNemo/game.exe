@@ -91,7 +91,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld'], { cam: 'field' }),
   neu('shiny', 'Selten glitzert ein Shiny-Krümel. Er ist viel stärker.', 'Im Feld', ['world:field']),
   neu('album', 'Zonen-Erz gibt Sticker. Volle Seite = Bonus.', 'Knopf „Album“', ['#btn-album']),
-  neu('fusion', '3 gleiche Karten werden 1 Shiny-Karte.', 'Packs, dann „Karten“', ['#btn-packs'], task('Mach deine erste Shiny-Karte', s => anyOf(s.fused))),
+  neu('fusion', 'Doppelte Karten verschmelzen von selbst zu Shiny-Karten.', 'Packs, dann „Karten“', ['#btn-packs'], task('Mach deine erste Shiny-Karte', s => anyOf(s.fused))),
   neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),
@@ -108,6 +108,8 @@ export const UNLOCK_TIPS: TipDef[] = [
   // Runde 17: Ankündigungen für Dinge, die vorher still kamen
   neu('tiefkruemel', 'Neue Krümel-Arten mit eigenen Kräften. Sie kommen aus Packs, tiefer gibt es mehr.', 'Knopf „Packs“, dann „Karten“', ['#btn-packs']),
   neu('gluecksrad', 'Bau das Glücksrad im Dorf. Es lädt sich auf, ein Dreh bringt Erz, Kugeln oder Packs.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau das Glücksrad', s => lv(s, 'gluecksrad') >= 1), cam: 'village' }),
+  neu('steinbruch', 'Bau den Steinbruch im Dorf. Er macht von selbst Stein, auch wenn du weg bist.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Steinbruch', s => lv(s, 'steinbruch') >= 1), cam: 'village' }),
+  neu('saegewerk', 'Das Sägewerk macht von selbst Holz für Brücken, Leitern und Gebäude.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau das Sägewerk', s => lv(s, 'saegewerk') >= 1), cam: 'village' }),
   neu('wunsch', 'Wirf Erz in den Wunschbrunnen und wünsch dir etwas.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Wunschbrunnen', s => lv(s, 'wishwell') >= 1), cam: 'village' }),
   neu('tiergarten', 'Käfige im Feld: Krümel befreien Tiere. Jedes Tier gibt dir für immer einen Bonus.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
   neu('kernblick', 'Ganz unten wartet der Kern. Brich ihn auf: alles startet neu, aber stärker.', 'Knopf „Kern“ oben', ['#btn-kern']),

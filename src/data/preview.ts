@@ -7,6 +7,7 @@ import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
 import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, DOPPELT_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
 import { COSMOS_DEPTH } from './cosmos';
+import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
 const depth = (s: GameState) => s.totals.maxDepth || 0;
 const lvlOf = (s: GameState) => s.xp?.lvl ?? 1;
@@ -78,6 +79,14 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
     if (d < 50) miss.push('50 m');
     if (t < 3) miss.push(`Taverne Stufe 3 (hast ${t})`);
     return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 50) / 50 + Math.min(t, 3) / 3) / 2) };
+  },
+  steinbruch: byDepth(STEINBRUCH_DEPTH),
+  saegewerk: s => {
+    const d = depth(s), b = (s.upgrades?.steinbruch || 0) > 0;
+    const miss: string[] = [];
+    if (d < SAEGEWERK_DEPTH) miss.push(`${SAEGEWERK_DEPTH} m`);
+    if (!b) miss.push('Steinbruch gebaut');
+    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, SAEGEWERK_DEPTH) / SAEGEWERK_DEPTH + (b ? 1 : 0)) / 2) };
   },
   wunsch: s => {
     const d = s.totals.maxDepth || 0, w = s.upgrades?.well || 0;

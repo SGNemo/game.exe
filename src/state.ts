@@ -7,6 +7,7 @@ export const BACKUP_KEY = 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
+import { werkYield } from './data/werkhof';
 import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
@@ -315,6 +316,9 @@ export interface OfflineResult {
   /** Runde 6: Willkommens-Kugelregen aufs Nagelbrett (Anzahl und Gesamtwert, kommt zum Erz dazu) */
   rainBalls: number;
   rainValue: number;
+  /** Runde 34: was Steinbruch und Sägewerk in der Zeit gemacht haben */
+  stein: number;
+  holz: number;
 }
 
 /** Weggehen belohnen (Runde 6): ab so vielen Sekunden Abwesenheit regnet es Kugeln aufs Nagelbrett. */
@@ -336,6 +340,7 @@ export function computeOffline(s: GameState, now: number, capHours: number, effi
     giftPacks: Math.min(3, Math.floor(seconds / 3600)),
     rainBalls: seconds >= RAIN_MIN_SEC ? Math.min(RAIN_MAX, Math.floor(seconds / RAIN_EVERY)) : 0,
     rainValue: seconds >= RAIN_MIN_SEC ? s.oreRate * seconds * efficiency * RAIN_SHARE : 0,
+    ...werkYield(s, seconds, efficiency),
   };
 }
 

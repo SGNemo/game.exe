@@ -4,6 +4,7 @@
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import { fmt } from '../format';
 import { sfx, wsfx } from '../sfx';
+import { foersterMult } from '../data/werkhof';
 import { TRAMP_GLIBBER, TRAMP_WOOD, LADDER_COST, BRIDGE_COST, TREE_REGROW_SEC } from '../data/build';
 import { BLOCK, BRIDGE, LADDER, TRAMPOLINE, type Field } from './field';
 import { glow } from './glow';
@@ -100,7 +101,7 @@ export class Builder {
     const g = this.g, f = g.field;
     if ((this.scanT -= dt) <= 0) {
       this.scanT = 5;
-      for (let i = 0; i < f.build.length; i++) if (f.build[i] === STUMP && f.hp[i] <= 0 && !this.regrow.has(i)) this.regrow.set(i, TREE_REGROW_SEC * (0.8 + 0.4 * rnd()));
+      for (let i = 0; i < f.build.length; i++) if (f.build[i] === STUMP && f.hp[i] <= 0 && !this.regrow.has(i)) this.regrow.set(i, TREE_REGROW_SEC * foersterMult(this.g.s.upgrades.foerster || 0) * (0.8 + 0.4 * rnd()));
     }
     for (const [i, left] of this.regrow) {
       if (f.build[i] !== STUMP || f.hp[i] > 0) { this.regrow.delete(i); continue; }

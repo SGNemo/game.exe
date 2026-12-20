@@ -6,7 +6,7 @@ import { RELICS, ULTRAS } from '../data/treasure';
 import type { Game } from '../world/game';
 import { effectStep, esc, openModal } from './modal';
 
-const ORDER = ['legendary', 'epic', 'rare', 'common'] as const;
+const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'common'] as const;
 
 /** Icon eines Fundstücks: eigenes Sprite (Sheet "relic"), sonst das allgemeine Fundstück-Erz. */
 export function relicIcon(id: string, scale: number): HTMLCanvasElement {
