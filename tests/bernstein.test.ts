@@ -25,7 +25,10 @@ describe('Areal-Arten (Rückwand-Details)', () => {
     const a = arealPlan(kind, 1000, 400, inside, 7);
     expect(a).toEqual(arealPlan(kind, 1000, 400, inside, 7));
     expect(a.items.length).toBeGreaterThan(5);
-    for (const it of a.items) expect(inside(it.x - it.s * 2 - 3, it.y - it.s * 2 - 3) && inside(it.x + it.s * 2 + 3, it.y + it.s * 2 + 3)).toBe(true);
+    for (const it of a.items) expect(inside(it.x - it.s - 4, it.y - it.s - 4) && inside(it.x + it.s + 4, it.y + it.s + 4)).toBe(true);
+    // Nester statt Raster: Dinge liegen in Gruppen (mittlerer Abstand zum nächsten Nachbarn klein)
+    const nn = a.items.map(p => Math.min(...a.items.filter(q => q !== p).map(q => Math.hypot(p.x - q.x, p.y - q.y))));
+    expect(nn.filter(d => d < 18).length / nn.length).toBeGreaterThan(0.5);
     for (let v = 0; v < 3; v++) for (const s of [3, 6]) {
       const art = itemArt(kind, v, s, 0.3);
       const vals = [...art.values()];
