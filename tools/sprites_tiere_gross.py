@@ -922,7 +922,17 @@ SPECIES = {
 }
 
 # Runde 29: neue Baupläne / Merkmale (Wunsch der Person: Tiere sofort erkennbar)
+def moon_mark(P, x, y, rx, ry, q, pid):
+    """Runde 41: kleiner Mond auf der Stirn."""
+    for dx, dy in ((-1, 0), (0, -1), (1, -1), (-1, 1)):
+        P.dot(x + dx - 1, y - ry + 2 + dy, "#ffe9a0")
+
+
 SPECIES.update({
+    # Runde 41: seltene Tiere aus Sternenkäfigen
+    "mondhase": (quad, dict(col=("#e0e8ff", "#7a86c0", "#ffe9a0"), belly="#f8f8ff", ear="long", earsize=1.05, earin="#c8b8ff", tail="puff", tailcol="#ffffff", hr=5.8, hy=-6, brx=7.5, bry=5.5, leg=3.5, snout=0, head_fx=moon_mark, body_fx=dots("#ffe9a0", 5, True))),
+    "nebelfuchs": (quad, dict(col=("#b8a0e8", "#5a4890", "#f4ecff"), belly="#f4ecff", ear="point", earin="#f4ecff", earsize=1.15, tail="bushy", tailtip="#ffffff", hr=5.5, hy=-5, brx=8, bry=4.8, leg=4.5, snout=2.4, snoutcol="#f4ecff", legcol="#4a3a78", head_fx=cheeks("#f4ecff"), body_fx=dots("#e8dcff", 4))),
+    "goldeule": (bird, dict(col=("#ffd27a", "#a8742a", "#fff4c8"), belly="#fff0c0", owl=True, tufts=True, r=8.5, body_fx=dots("#a8742a", 4))),
     "schildkroete": (turtle2, dict(col=("#6a9a4a", "#3a5a32", "#c8b070"), skin="#9ad080", shroom=True)),
     "himmelswal": (whale2, dict(col=("#7ab8f0", "#3a5aa0", "#e8f4ff"))),
     "axolotl": (lizard, dict(col=("#ffa8d8", "#b0508a", "#ff5aa0"), belly="#ffd8ee", gills=True, gillcol="#d8407e", fin="#ffd0ec")),

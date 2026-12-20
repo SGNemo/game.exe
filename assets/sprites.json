@@ -208093,6 +208093,378 @@
         }
       }
     },
+    "tier_mondhase": {
+      "file": "sprites/tier_mondhase.png",
+      "frameW": 40,
+      "frameH": 36,
+      "frames": 36,
+      "animations": {
+        "mondhase_idle": {
+          "frames": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            2
+          ],
+          "fps": 3
+        },
+        "mondhase_walk": {
+          "frames": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "fps": 8
+        },
+        "mondhase_happy": {
+          "frames": [
+            7,
+            8
+          ],
+          "fps": 4
+        },
+        "mondhase_sleep": {
+          "frames": [
+            9,
+            9,
+            10,
+            10
+          ],
+          "fps": 2
+        },
+        "mondhase_hop": {
+          "frames": [
+            11,
+            12,
+            13
+          ],
+          "fps": 6
+        },
+        "mondhase_sniff": {
+          "frames": [
+            14,
+            15
+          ],
+          "fps": 4
+        },
+        "mondhase_look": {
+          "frames": [
+            16,
+            17
+          ],
+          "fps": 2
+        },
+        "mondhase_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "mondhase_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "mondhase_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "mondhase_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "mondhase_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "mondhase_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "mondhase_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
+        }
+      }
+    },
+    "tier_nebelfuchs": {
+      "file": "sprites/tier_nebelfuchs.png",
+      "frameW": 40,
+      "frameH": 36,
+      "frames": 36,
+      "animations": {
+        "nebelfuchs_idle": {
+          "frames": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            2
+          ],
+          "fps": 3
+        },
+        "nebelfuchs_walk": {
+          "frames": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "fps": 8
+        },
+        "nebelfuchs_happy": {
+          "frames": [
+            7,
+            8
+          ],
+          "fps": 4
+        },
+        "nebelfuchs_sleep": {
+          "frames": [
+            9,
+            9,
+            10,
+            10
+          ],
+          "fps": 2
+        },
+        "nebelfuchs_hop": {
+          "frames": [
+            11,
+            12,
+            13
+          ],
+          "fps": 6
+        },
+        "nebelfuchs_sniff": {
+          "frames": [
+            14,
+            15
+          ],
+          "fps": 4
+        },
+        "nebelfuchs_look": {
+          "frames": [
+            16,
+            17
+          ],
+          "fps": 2
+        },
+        "nebelfuchs_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "nebelfuchs_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "nebelfuchs_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "nebelfuchs_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "nebelfuchs_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "nebelfuchs_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "nebelfuchs_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
+        }
+      }
+    },
+    "tier_goldeule": {
+      "file": "sprites/tier_goldeule.png",
+      "frameW": 40,
+      "frameH": 36,
+      "frames": 36,
+      "animations": {
+        "goldeule_idle": {
+          "frames": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            2
+          ],
+          "fps": 3
+        },
+        "goldeule_walk": {
+          "frames": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "fps": 8
+        },
+        "goldeule_happy": {
+          "frames": [
+            7,
+            8
+          ],
+          "fps": 4
+        },
+        "goldeule_sleep": {
+          "frames": [
+            9,
+            9,
+            10,
+            10
+          ],
+          "fps": 2
+        },
+        "goldeule_hop": {
+          "frames": [
+            11,
+            12,
+            13
+          ],
+          "fps": 6
+        },
+        "goldeule_sniff": {
+          "frames": [
+            14,
+            15
+          ],
+          "fps": 4
+        },
+        "goldeule_look": {
+          "frames": [
+            16,
+            17
+          ],
+          "fps": 2
+        },
+        "goldeule_baby_idle": {
+          "frames": [
+            18,
+            18,
+            19,
+            19,
+            18,
+            20
+          ],
+          "fps": 3
+        },
+        "goldeule_baby_walk": {
+          "frames": [
+            21,
+            22,
+            23,
+            24
+          ],
+          "fps": 8
+        },
+        "goldeule_baby_happy": {
+          "frames": [
+            25,
+            26
+          ],
+          "fps": 4
+        },
+        "goldeule_baby_sleep": {
+          "frames": [
+            27,
+            27,
+            28,
+            28
+          ],
+          "fps": 2
+        },
+        "goldeule_baby_hop": {
+          "frames": [
+            29,
+            30,
+            31
+          ],
+          "fps": 6
+        },
+        "goldeule_baby_sniff": {
+          "frames": [
+            32,
+            33
+          ],
+          "fps": 4
+        },
+        "goldeule_baby_look": {
+          "frames": [
+            34,
+            35
+          ],
+          "fps": 2
+        }
+      }
+    },
     "stube": {
       "file": "sprites/stube.png",
       "frameW": 48,
