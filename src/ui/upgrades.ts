@@ -15,6 +15,7 @@ import { effectStep } from './modal';
 import type { Game } from '../world/game';
 import { kindIcon, upgradeIcon, type IconKind } from './icons';
 import { worldView } from '../world/showoff';
+import { BUILD_HELP } from '../data/buildhelp';
 import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
 import { hasMats, matCost, MAT_NAME, payMats, type Mat } from '../data/buildmats';
 import { BUILD_REQ, buildUnlocked } from '../data/village';
@@ -601,7 +602,7 @@ export class UpgradePanel {
     // Runde 15: Gebäude neu gebaut: Konfetti am Gebäude im Dorf und Meldung
     if (lvl === 0 && FUNCTION_BUILDINGS.includes(def.id)) {
       this.game.village.placeParty(def.id, '#ffd166', true);
-      this.game.rewards.toast({ text: `${def.name} gebaut!`, sub: 'Steht jetzt im Dorf · Klick drauf für seine Upgrades', color: '#ffd166', icon: 'feat' });
+      this.game.rewards.toast({ text: `${def.name} gebaut!`, sub: BUILD_HELP[def.id]?.bringt ?? 'Steht jetzt im Dorf · Klick drauf für seine Upgrades', color: '#ffd166', icon: 'feat' });
     }
     spent(cost);
     // Runde 17 (Wunsch der Person): Kauf verändert die Welt? Kamera fährt kurz hin, damit man sieht, was passiert
@@ -778,7 +779,10 @@ export class UpgradePanel {
       // Runde 14: Vorher/Nachher nur an den Stellen, die sich ändern („+34 → +35 Krümel im Schwarm“)
       // Runde 16: Krümel brauchen Betten
       const beds = atMax && r.def.id === 'more' && bedLimited(s);
-      const efT = beds ? `${r.def.effect(lvl)} · Betten voll: bau ein Haus` : lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
+      const efT0 = beds ? `${r.def.effect(lvl)} · Betten voll: bau ein Haus` : lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
+      // Runde 30 (Wunsch der Person): ungebautes Gebäude sagt, wo man es nutzt
+      const bh = lvl === 0 ? BUILD_HELP[r.def.id] : undefined;
+      const efT = bh ? `${efT0}<span class="bh">${bh.nutzen}</span>` : efT0;
       if (r.ef.dataset.t !== efT) { r.ef.dataset.t = efT; r.ef.innerHTML = efT; }
       const nextT = atMax ? nextTierLevel(s, r.def.id) : null;
       // Münzstufen: Preis in seiner Stufe (z. B. „406K“ + Silber-Icon)

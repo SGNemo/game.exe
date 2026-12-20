@@ -13,6 +13,8 @@ import { noteMoment } from '../data/recap';
 
 export { WONDERS, type WonderDef } from '../data/wonders';
 export const WONDER_W = 160, WONDER_H = 96;
+/** Mitte der Felsnische (Sheet wonder_nest, 224x148, Wunder liegt darin bei 32/36) relativ zur Mitte des Wunders */
+const NEST_DX = 0, NEST_DY = 148 / 2 - 36 - WONDER_H / 2;
 
 /** Alle so viele Meter ein Platz für ein Wunder; bis jede Art einmal da war, ist jeder Platz belegt, danach gut jeder zweite. */
 export const WONDER_STEP = 24;
@@ -487,6 +489,12 @@ export class Wonders {
       if (!this.revealed(x, y)) continue; // Wunsch der Person: nichts durch den Nebel verraten
       const anim = wonderAnim(p.def.id, p.gold);
       const frame = wonderFrame(p.def.id, t);
+      // Runde 30 (Wunsch der Person): Felsnische mit Boden, Licht und Deko, damit das Wunder nicht in der Luft hängt
+      const nest = `nest_${p.def.id}`;
+      if (hasAnim('wonder_nest', nest)) {
+        drawSprite(ctx, 'wonder_nest', nest, t, x + NEST_DX, y + NEST_DY);
+        glow(ctx, x, y + WONDER_H / 2 - 6, 60, '255,190,120', 0.08, 'lin');
+      }
       ctx.save();
       ctx.globalAlpha = anim ? (p.gold ? 0.92 : 0.88) : p.gold ? 0.8 : 0.62; // Runde 25: klarer (Sprites sind dunkel genug gemalt)
       if (anim) drawSprite(ctx, 'wonder', anim, t, x, y, { frame });

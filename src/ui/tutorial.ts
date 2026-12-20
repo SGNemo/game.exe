@@ -129,8 +129,9 @@ export class TutorialGuide {
       this.close();
     });
     this.box.querySelector('.tlook')?.addEventListener('click', () => {
-      const a = world!.slice(6) as 'field' | 'board' | 'village';
-      this.game.focus(a);
+      const a = world!.slice(6);
+      if (a.startsWith('prop:')) this.lookProp(a.slice(5));
+      else this.game.focus(a as 'field' | 'board' | 'village');
     });
     // Runde 17: bei Neuem in der Welt fährt die Kamera einmal von selbst hin (nicht beim Nachschlagen)
     if (t.cam && !replay && t.kind === 'neu') this.game.focus(t.cam);
@@ -210,10 +211,25 @@ export class TutorialGuide {
     return null;
   }
 
+  /** Runde 30: Gebäude im Dorf, auf das ein Tipp zeigt. */
+  private propOf(kind: string) { return this.game.village.props.find(p => p.kind === kind); }
+
+  /** Runde 30: Kamera fährt zum Gebäude (Knopf „Hinsehen“). */
+  private lookProp(kind: string) {
+    const p = this.propOf(kind);
+    if (p) this.game.zoomTo(p.x, (this.game.village.topY(p) + GROUND_Y) / 2, 6);
+    else this.game.focus('village');
+  }
+
   private worldRect(which: string): Rect | null {
     const g = this.game, f = g.field;
     let x0: number, x1: number, y0: number, y1: number;
-    if (which === 'field') { x0 = f.left; x1 = f.left + f.width; y0 = 0; y1 = Math.min(f.height, 8 * BLOCK); }
+    if (which.startsWith('prop:')) {
+      const p = this.propOf(which.slice(5));
+      if (!p) return null;
+      const w = Math.max(24, p.w || 30);
+      x0 = p.x - w / 2; x1 = p.x + w / 2; y0 = Math.min(GROUND_Y - 24, g.village.topY(p)); y1 = GROUND_Y;
+    } else if (which === 'field') { x0 = f.left; x1 = f.left + f.width; y0 = 0; y1 = Math.min(f.height, 8 * BLOCK); }
     else if (which === 'board') { x0 = g.boardLeft; x1 = g.boardRight; y0 = g.boardTop; y1 = g.boardBottom(); }
     else { x0 = -Math.min(200, f.width * 0.45); x1 = -x0; y0 = GROUND_Y - 60; y1 = GROUND_Y; }
     const [ax, ay] = g.toScreen(x0, y0), [bx, by] = g.toScreen(x1, y1);

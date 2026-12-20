@@ -133,3 +133,12 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 13px; let
 #layerbar b { flex: none; color: var(--ink); font-weight: normal; min-width: calc(76px * var(--ui)); text-align: right; }
 #layerbar.done b { color: var(--ore); }
 body.cine #layerbar, body.intro #layerbar { display: none !important; }
+
+/* Runde 30 (Wunsch der Person): ungebautes Gebäude sagt in der Leiste, wo man es nutzt */
+.up .ef .bh { display: block; color: var(--dim); font-size: 0.9em; margin-top: 2px; }
+/* Runde 30 (Wunsch der Person): Tier-Boni klar sichtbar */
+.zoo-sum { border: 1px solid var(--line); border-left: 4px solid #ffd166; padding: 8px 10px; margin: 6px 0 10px; color: #fff; }
+.zoo-sum b { color: #ffd166; }
+.zoo-sum span { color: var(--dim); font-size: 0.9em; }
+.card .zb { color: #ffd166; font-size: 13px; font-weight: bold; }
+.card .zb.dim { color: var(--dim); font-weight: normal; }

@@ -576,12 +576,14 @@ export class Expedition {
 
   /** Runde 22c: Felskante der Schlucht zu offenen Höhlen nur als schmaler Rand (Vergleich: false) */
   edgeOpen = true;
+  /** Runde 30 (Wunsch der Person: keine harten Schnitte): Schlucht-Fels im Gestein der Nachbar-Blöcke (Vergleich ?schluchtfels=0) */
+  hostRock = typeof location === 'undefined' || !/[?&]schluchtfels=0/.test(location.search);
   /** Runde 22: gemalte Schlucht je Seite, neu nur wenn sich Feld oder Verlauf ändert. */
   private chasmArt: [{ key: string; c: HTMLCanvasElement; x0: number } | null, { key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
   private chasmCanvas(k: 0 | 1) {
     const f = this.g.field;
     if (typeof document === 'undefined') return null;
-    let key = `${f.seed}|${f.rows}|${f.cols}|${this.edgeOpen}|`;
+    let key = `${f.seed}|${f.rows}|${f.cols}|${this.edgeOpen}|${this.hostRock}|`;
     // offene Nachbarzellen (Höhle neben der Schlucht) ändern die Felskante: Bitmuster je Reihe im Schlüssel
     const open = (x: number, y: number) => this.edgeOpen && x >= 0 && x < f.cols && y >= 0 && y < f.rows && f.isOpen(f.at(x, y));
     for (let y = 0; y < f.rows; y++) {
@@ -590,10 +592,27 @@ export class Expedition {
     }
     const old = this.chasmArt[k];
     if (old && old.key === key) return old;
-    const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open);
+    const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open, this.hostRock);
     const c = document.createElement('canvas');
     c.width = art.w; c.height = art.h;
-    c.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+    const cc = c.getContext('2d')!;
+    if (art.rock) {
+      // Runde 30: Fels in den Schlucht-Zellen = Gestein wie die Nachbar-Blöcke (läuft ohne Schnitt herein), nur wo das Bild Fels zeigt
+      cc.save();
+      cc.translate(-(f.left + art.x0 * BLOCK), 0);
+      for (let y = 0; y < f.rows; y++) for (let n = 0; n < 2; n++) {
+        const x = f.chasmX(k, y) + n, i = f.at(x, y);
+        this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
+      }
+      cc.restore();
+      const id = cc.getImageData(0, 0, art.w, art.h), d = id.data;
+      for (let p = 0; p < art.rock.length; p++) if (!art.rock[p]) d[p * 4 + 3] = 0;
+      cc.putImageData(id, 0, 0);
+      const top = document.createElement('canvas');
+      top.width = art.w; top.height = art.h;
+      top.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
+      cc.drawImage(top, 0, 0);
+    } else cc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
     return (this.chasmArt[k] = { key, c, x0: art.x0 });
   }
 

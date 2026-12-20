@@ -8,7 +8,7 @@
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
-import { babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
+import { animalBonusText, babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
 import { asleep, BIOME_FAVS, FAV_PET_DUR, NIGHT_GLOW, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
@@ -249,8 +249,9 @@ export class Zoo {
     const dur = st.petDur * (fav ? FAV_PET_DUR : 1);
     this.buff = Math.max(this.buff, dur);
     if (fav && !byKeeper) g.float(x, GROUND_Y - 40, `fühlt sich hier pudelwohl ♪`, '#9af07a', 6);
-    g.float(x, GROUND_Y - 22, byKeeper ? `♥ Tierpfleger` : `♥ ${a.name}`, '#ff9ad0', byKeeper ? 6 : 8);
-    if (!byKeeper) g.float(x, GROUND_Y - 32, `Erz +${pct(st.petBuff)} · ${fmt(dur)} s`, '#ffd166', 7);
+    // Runde 30 (Wunsch der Person): zeigen, was das Tier für immer bringt, und was Streicheln kurz bringt
+    g.float(x, GROUND_Y - 22, byKeeper ? `♥ Tierpfleger` : `♥ ${a.name} · gibt dir ${animalBonusText(this.z, p.id)}`, '#ff9ad0', byKeeper ? 6 : 8);
+    if (!byKeeper) g.float(x, GROUND_Y - 32, `Streicheln: Erz +${pct(st.petBuff)} für ${fmt(dur)} s`, '#ffd166', 7);
     if (byKeeper) sfx('card', 1.6);
     else { sfx('pet', 1.1); sfx('coin', 1.2); }
   }

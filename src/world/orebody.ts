@@ -4,6 +4,7 @@
 import { BLOCK, type Field } from './field';
 import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
 import { isBigOre, singlePixels } from './oresingle';
+import { lumpPixels } from './orejoin';
 
 /** so viele Varianten je Erz/Dichte/Maske (Wellen der Kante, Kristalle) */
 const VARIANTS = 6;
@@ -15,6 +16,9 @@ export class OreBodies {
   /** Schalter zum Vergleichen (?formen=0) */
   on = typeof location === 'undefined' || !/[?&]formen=0/.test(location.search);
   private imgs = new Map<string, Img | null>();
+  /** Runde 30: verbundene Erze als Erz-Haufen (false = alte Ader, ?erzart=alt zum Vergleichen) */
+  lumps = typeof location === 'undefined' || !/[?&]erzart=alt/.test(location.search);
+  private cells = new Map<string, HTMLCanvasElement | null>();
 
   /** gehören i und j zum selben Brocken? Nur Zellen derselben gesetzten Form (Wunsch der Person), gleiches Erz, normale Blöcke */
   private same(f: Field, i: number, j: number): boolean {
@@ -78,11 +82,35 @@ export class OreBodies {
   draw(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, host: () => void): boolean {
     const m = this.mask(f, i);
     if (!(m & (M_L | M_R | M_T | M_B))) return false;
+    if (this.lumps) {
+      const cv = this.joinCell(f, i, m);
+      if (!cv) return false;
+      host();
+      ctx.drawImage(cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
+      return true;
+    }
     const im = this.img(f.vein[i], f.density[i], m, hh % VARIANTS, this.edgeW(f, i, m));
     if (!im) return false;
     host();
     ctx.drawImage(im.cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
     return true;
+  }
+
+  /** Bild einer Form-Zelle (hängt an der Lage im Feld, damit Brocken über die Kante nahtlos weiterlaufen) */
+  private joinCell(f: Field, i: number, m: number): HTMLCanvasElement | null {
+    const key = `${f.depth0}|${i}|${m}|${f.vein[i]}|${f.density[i]}`;
+    let cv = this.cells.get(key);
+    if (cv !== undefined) return cv;
+    const px = lumpPixels(f.vein[i], f.density[i], m, f.x(i), f.y(i), f.depth0, BLOCK);
+    if (!px || typeof document === 'undefined') cv = null;
+    else {
+      cv = document.createElement('canvas');
+      cv.width = cv.height = BLOCK;
+      cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px), BLOCK, BLOCK), 0, 0);
+    }
+    if (this.cells.size > 4000) this.cells.clear();
+    this.cells.set(key, cv);
+    return cv;
   }
 
   /** Einzel-Erz (18.12.): Gestein wie die Nachbarn (host) + Erz-Bild ohne Stein, groß (alter Erz-Block) oder klein. */

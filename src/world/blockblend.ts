@@ -328,3 +328,28 @@ export class ShadeLayer {
   }
   reset() { this.key = ''; this.cells.clear(); }
 }
+
+/**
+ * Runde 30 (Wunsch der Person: weniger harte Schnitte zum offenen Raum): Tiefe (px), um die ein Block an einer
+ * offenen Seite angeknabbert ist, je Pixel entlang der Kante (`k`), leise Welle 0–1 px, selten 2 px; an Ecken zwischen
+ * zwei offenen Seiten rund ausgebrochen (Radius `OPEN_ROUND`). 0 = nichts weg. Rein, für Kachel-Zwischenspeicher.
+ */
+export const OPEN_ROUND = 4;
+export function openEdgeCut(x: number, y: number, mask: number, seed: number): boolean {
+  const depth = (k: number, side: number) => {
+    const w = h3(Math.floor(k / 4), side, seed + 31) % 5, w2 = h3(Math.floor(k / 4) + 1, side, seed + 31) % 5;
+    const u = (k % 4) / 4, a = (w < 2 ? 1 : 0) * (1 - u) + (w2 < 2 ? 1 : 0) * u;
+    return Math.round(a) + (h3(k, side, seed + 37) % 11 === 0 ? 1 : 0);
+  };
+  if ((mask & SIDE_L) && x < depth(y, 1)) return true;
+  if ((mask & SIDE_R) && B - 1 - x < depth(y, 2)) return true;
+  if ((mask & SIDE_U) && y < depth(x, 3)) return true;
+  if ((mask & SIDE_D) && B - 1 - y < depth(x, 4)) return true;
+  const left = x < B / 2, top = y < B / 2;
+  const sx = left ? SIDE_L : SIDE_R, sy = top ? SIDE_U : SIDE_D;
+  if ((mask & sx) && (mask & sy)) {
+    const cx = left ? x : B - 1 - x, cy = top ? y : B - 1 - y, r = OPEN_ROUND + (h3(sx, sy, seed) % 2);
+    if (cx < r && cy < r) { const dx = r - cx - 0.5, dy = r - cy - 0.5; if (dx * dx + dy * dy > r * r) return true; }
+  }
+  return false;
+}
