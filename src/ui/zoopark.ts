@@ -774,11 +774,10 @@ class ZooPark {
     if (w.baby && hasAnim(sheet, babyAnim)) {
       // eigene Baby-Bilder: pixelgenau in Originalgröße (schon klein gemalt)
       // pixelgenau (Maßstab 1), sonst verzerren die Pixel (Wunsch der Person: klare Pixel-Art)
-      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - 18, { flip: w.dir < 0, tint: w.shiny ? '#ffc838' : undefined });
+      drawSprite(c, sheet, babyAnim, t + w.phase, Math.round(w.x), Math.round(fy) - 36, { flip: w.dir < 0, scale: 2, tint: w.shiny ? '#ffc838' : undefined });
     } else if (hasAnim(sheet, w.id + anim)) {
-      c.imageSmoothingEnabled = w.baby;
-      drawSprite(c, sheet, w.id + anim, t + w.phase, Math.round(w.x), Math.round(fy) - 18 * s, { flip: w.dir < 0, scale: s, tint: w.shiny ? '#ffc838' : undefined });
-      c.imageSmoothingEnabled = false;
+      // Runde 30: Maßstab 2 wie Tierpfleger und Krümel im Gebiet (gleiches Pixel-Raster)
+      drawSprite(c, sheet, w.id + anim, t + w.phase, Math.round(w.x), Math.round(fy) - 36, { flip: w.dir < 0, scale: 2, tint: w.shiny ? '#ffc838' : undefined });
     } else drawAnimal(c, a, w.x, fy, t + w.phase, w.dir, happy ? 1 : 0, 1.6 * s, { sleep, moving: w.speed > 0, shiny: w.shiny });
     if (w.shiny && Math.sin(t * 5 + w.phase * 3) > 0.9) this.fx.push({ kind: 'spark', x: w.x + (Math.random() - 0.5) * 16, y: fy - 6 - Math.random() * 12, vx: 0, vy: -4, life: 0.6, max: 0.6, color: '#fff2a0' });
   }
