@@ -32,6 +32,8 @@ export interface AnimalDef {
   deep?: boolean;
   /** Runde 15: steckt nicht im Käfig, sondern im Bernstein oder als scheues Tier in einem Bau (zählt nicht für 100 %) */
   via?: 'amber' | 'burrow';
+  /** Runde 41: seltenes Tier aus einem Sternenkäfig (spätes Mid/Late, zählt nicht für 100 %) */
+  late?: boolean;
 }
 /** Runde 15: wie ein Tier im Untergrund festsitzt. */
 export type RescueKind = 'cage' | 'amber' | 'burrow';
@@ -55,6 +57,10 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'luchs', name: 'Kristall-Luchs', from: 132, rarity: 'epic', bonus: 'dmg', per: 0.05, col: ['#b0c8ff', '#6a6ab0', '#7ae8ff'], shape: 'long', desc: 'seine Pinselohren glitzern wie Kristall' },
   { id: 'drache', name: 'Glutdrachen-Baby', from: 145, rarity: 'legendary', bonus: 'dmg', per: 0.08, col: ['#ff7a4a', '#9a2a1a', '#ffe36a'], shape: 'big', desc: 'niest kleine Funken' },
   { id: 'fohlen', name: 'Sternenfohlen', from: 160, rarity: 'legendary', bonus: 'shard', per: 0.1, col: ['#e0d8ff', '#8a7ac8', '#ffd166'], shape: 'big', desc: 'hinterlässt Sternenstaub, wo es trabt' },
+  // Runde 41 (Wunsch der Person): seltene Tiere aus Sternenkäfigen, nur ab spätem Mid
+  { id: 'mondhase', name: 'Mondhäschen', from: 150, rarity: 'epic', bonus: 'xp', per: 0.04, col: ['#e0e8ff', '#7a86c0', '#ffe9a0'], shape: 'hop', desc: 'auf der Stirn schimmert ein kleiner Mond', late: true },
+  { id: 'nebelfuchs', name: 'Nebelfuchs', from: 185, rarity: 'epic', bonus: 'shard', per: 0.04, col: ['#b8a0e8', '#5a4890', '#f4ecff'], shape: 'long', desc: 'sein Schwanz zieht kleine Nebelfäden hinter sich her', late: true },
+  { id: 'goldeule', name: 'Goldfeder-Eule', from: 230, rarity: 'legendary', bonus: 'ore', per: 0.04, col: ['#ffd27a', '#a8742a', '#fff4c8'], shape: 'bird', desc: 'jede Nacht verliert sie eine goldene Feder', late: true },
   // Runde 12: je Kern-Schicht ein Tier (auch in den Käfigen der Wächter)
   { id: 'glutferkel', name: 'Glutferkel', from: 200, rarity: 'rare', bonus: 'ore', per: 0.02, col: ['#ff9a6a', '#a8402a', '#ffe36a'], shape: 'round', desc: 'wälzt sich am liebsten in warmer Asche', deep: true },
   { id: 'sternkatze', name: 'Sternenkätzchen', from: 250, rarity: 'epic', bonus: 'xp', per: 0.03, col: ['#3a3a7a', '#1e1a48', '#ffd25a'], shape: 'long', desc: 'im Fell funkeln kleine Sterne, nachts ist es wach', deep: true },
@@ -70,7 +76,7 @@ export const ANIMALS: AnimalDef[] = [
   { id: 'gecko', name: 'Urzeit-Gecko', from: 118, rarity: 'epic', bonus: 'ore', per: 0.04, col: ['#5ad0a0', '#1e7a5a', '#ffd25a'], shape: 'long', desc: 'klebt an jeder Wand, sogar an Wolken', via: 'amber' },
 ];
 /** Tiere für den Spielfortschritt „alle Tiere“ (ohne Kern-Schichten und ohne die Runde-15-Tiere aus Bau/Bernstein). */
-export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep && !a.via);
+export const BASE_ANIMALS = ANIMALS.filter(a => !a.deep && !a.via && !a.late);
 
 // ---------------- Runde 12: kleine Tiergarten-Momente ----------------
 /** Nachtaktive Tiere: schlafen tagsüber, sind nachts wach (alle anderen schlafen nachts). */
@@ -250,6 +256,9 @@ export function animalsAt(depth: number, via: RescueKind = 'cage'): AnimalDef[] 
 export function rollAnimal(depth: number, have: Record<string, number>, rare = false, r: () => number = Math.random, via: RescueKind = 'cage'): AnimalDef {
   let pool = animalsAt(depth, via);
   if (!pool.length) pool = animalsAt(depth);
+  // Runde 41: Sternenkäfig-Tiere nur selten (seltene Käfige immer, wenn es eins gibt)
+  const lates = pool.filter(a => a.late);
+  if (lates.length) pool = rare || r() < LATE_CHANCE ? lates : pool.filter(a => !a.late);
   if (!pool.length) return ANIMALS[0];
   // Runde 12: Tiere der aktuellen Kern-Schicht kommen dort deutlich öfter (Tiere je Zone)
   const w = pool.map(a => RARITY_WEIGHT[a.rarity] * (rare && a.rarity !== 'common' ? 3 : 1) * (have[a.id] ? 1 : 2.5) * (a.deep && depth - a.from < DEEP_HOME ? DEEP_HOME_BOOST : 1));
@@ -257,6 +266,9 @@ export function rollAnimal(depth: number, have: Record<string, number>, rare = f
   for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return pool[i]; }
   return pool[pool.length - 1];
 }
+
+/** Runde 41: Chance je normalem Käfig (ab der Tiefe des ersten Sternenkäfig-Tiers) auf einen Sternenkäfig. */
+export const LATE_CHANCE = 0.1;
 
 /** Runde 12: Tiere einer Kern-Schicht kommen in den ersten so vielen Metern ab ihrer Schicht so viel öfter. */
 export const DEEP_HOME = 120;
