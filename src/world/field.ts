@@ -631,6 +631,30 @@ export class Field {
     }
     return opened;
   }
+  /** Runde 41 (Wand bei 56/67 m kam wieder): Blöcke, an die Krümel auch durch Graben nicht herankommen, weil nur
+   *  Schlucht, Fels oder gesperrte Blöcke (Werkzeug fehlt, Taschen) dazwischen liegen. Oft ein Stück Seitenstollen,
+   *  das an die Schlucht grenzt, aber durch Fels von der Brücke getrennt ist. Solche Blöcke zählten für die Ebene,
+   *  die Ebene endete erst mit dem Einsturz nach 45 min. Weg = von oben durch alles Nicht-Feste, das nicht gesperrt
+   *  ist (geschlossene Erz-Formen zählen als Weg, sie öffnen sich beim Freigraben). Seitenstollen ohne fertige Brücke
+   *  bleiben unberührt. Gibt die Anzahl versiegelter Zellen zurück. */
+  sealStuck(): number {
+    const W = this.cols, N = W * this.rows;
+    const pass = (i: number) => !this.solid[i] && !this.kindLocked(i);
+    const seen = new Uint8Array(N), q: number[] = [];
+    for (let x = 0; x < W && x < N; x++) if (pass(x)) { seen[x] = 1; q.push(x); }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
+    const keep = new Uint8Array(N);
+    for (const c of this.wing.goal?.cells || []) if (c >= 0 && c < N) keep[c] = 1;
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      if (seen[i] || keep[i] || this.solid[i] || !(this.hp[i] > 0) || !this.counts(i) || this.link[i] >= 0) continue;
+      const sd = this.sideOf(i);
+      if (sd !== 0 && !this.wing.open[sd < 0 ? 0 : 1]) continue;
+      this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.maxHp[i] = Infinity; n++;
+    }
+    if (n) { this.formDirty = true; this.refreshExposed(); this.countAlive(); }
+    return n;
+  }
   /** Zähler für Tests/Bot: so viele Zellen hat sealEnclosed versiegelt. */
   sealedAtGen = 0;
 
@@ -831,6 +855,7 @@ export class Field {
     w.open[side] = true; w.bRow[side] = y; w.bProg[side] = 0;
     this.countAlive();
     this.refreshExposed();
+    this.sealStuck();
   }
 
 

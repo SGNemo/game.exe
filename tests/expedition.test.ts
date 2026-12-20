@@ -51,7 +51,11 @@ describe('Expedition: Seitenstollen und Schluchten', () => {
       expect(f.isOpen(i)).toBe(true);
       expect(f.build[i]).toBe(BRIDGE);
     }
-    expect(f.alive).toBe(before + wingAlive);
+    // Runde 41: Teile, die von der Brücke aus nicht erreichbar sind, werden beim Öffnen zu Fels (sealStuck)
+    const wingNow = f.hp.filter((h, i) => h > 0 && !f.solid[i] && f.sideOf(i) === -1).length;
+    expect(wingNow).toBeLessThanOrEqual(wingAlive);
+    expect(wingNow).toBeGreaterThan(0);
+    expect(f.alive).toBe(before + wingNow);
   });
 
   it('Block im verschlossenen Stollen ändert die Ebenen-Zählung nicht', () => {

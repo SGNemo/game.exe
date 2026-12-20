@@ -340,6 +340,8 @@ function trackStall() {
     log(`!!! STILLSTAND seit ${st.min} min bei ${st.depth} m (Ebene ${st.layer + 1}), zu hart ${Math.round(st.hardShare * 100)} %, Erz ${fmt(st.ore)}, Rate ${fmt(st.rate)}/s, bestes ${st.best}`);
     log(`    Tipp im Spiel: ${st.hint}`);
   }
+  // Runde 41: echte Länge der Wand nachtragen (vorher stand dort immer der Schwellwert, z. B. 30 min)
+  if (stuckOpen && res.stucks.length) { const last = res.stucks[res.stucks.length - 1]; last.min = Math.max(last.min, Math.round(min)); }
   if (min < 1) stuckOpen = false;
 }
 
