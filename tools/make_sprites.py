@@ -1974,6 +1974,8 @@ def main():
     sprites_dorfdeko2.add_dorfdeko2(sheets)
     import sprites_bewohner2  # Runde 31: Bewohner neu
     sprites_bewohner2.add_bewohner2(sheets)
+    import sprites_uiicons2  # Runde 31: blasse UI-Icons neu
+    sprites_uiicons2.add_uiicons2(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
