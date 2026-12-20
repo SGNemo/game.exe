@@ -37,7 +37,7 @@ export function planUnder(W: number, H: number, hall: Hole, seed: number): Under
     y += 70 + Math.floor(hh(seed + 1, k) * 60);
   }
   const crystals: Crystal[] = [];
-  for (let k = 0, tries = 0; crystals.length < Math.round(W * H / 60000) && tries < 400; tries++, k++) {
+  for (let k = 0, tries = 0; crystals.length < Math.round(W * H / 85000) && tries < 400; tries++, k++) {
     const x = 12 + hh(seed + 2, k) * (W - 24), y = 12 + hh(seed + 3, k) * (H - 24);
     if (inHall(x, y, 30)) continue;
     if (crystals.some(c => Math.abs(c.x - x) < 80 && Math.abs(c.y - y) < 56)) continue;
@@ -195,65 +195,157 @@ function drawCrystal(x: CanvasRenderingContext2D, cr: Crystal) {
   }
 }
 
+/**
+ * Runde 31 (Bewertung: Fels unter der Halle flach, Dinge schweben): Fels-Platten wie gestapelte Brocken
+ * (Voronoi, waagerecht gestreckt). Je Pixel ein Code: Bits 0-1 Art (0 oben, 1 Fuge, 2 Licht-Kante unter einer
+ * Fuge, 3 untere Hälfte im Schatten), Bits 2-3 Ton der Platte (0..2). Rein und getestet.
+ */
+export function slabCodes(W: number, H: number, cell: number, seed: number, ox = 0, oy = 0): Uint8Array {
+  const cw = Math.round(cell * 1.6), ch = cell;
+  // Raster in Welt-Lage (ox/oy), damit zwei Bilder nebeneinander dieselben Platten zeigen
+  const i0 = Math.floor(ox / cw) - 1, j0 = Math.floor(oy / ch) - 1;
+  const gx = Math.ceil(W / cw) + 3, gy = Math.ceil(H / ch) + 3;
+  const sx = new Float32Array(gx * gy), sy = new Float32Array(gx * gy), tone = new Uint8Array(gx * gy);
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+    const k = j * gx + i, I = i + i0, J = j + j0;
+    sx[k] = (I + 0.05 + 0.9 * hh(seed + 40, I * 131 + J)) * cw - ox;
+    sy[k] = (J + 0.1 + 0.8 * hh(seed + 41, I * 131 + J)) * ch - oy;
+    tone[k] = Math.floor(hh(seed + 42, I * 131 + J) * 3);
+  }
+  const out = new Uint8Array(W * H), S = 1.6;
+  for (let y = 0; y < H; y++) {
+    const cj = Math.floor((y + oy) / ch) - j0;
+    for (let x = 0; x < W; x++) {
+      const ci = Math.floor((x + ox) / cw) - i0;
+      let d1 = 1e9, d2 = 1e9, k1 = 0, k2 = 0;
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        if (j < 0 || j >= gy) continue;
+        for (let i = ci - 1; i <= ci + 1; i++) {
+          if (i < 0 || i >= gx) continue;
+          const k = j * gx + i, dx = (x - sx[k]) / S, dy = y - sy[k], d = dx * dx + dy * dy;
+          if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = k; } else if (d < d2) { d2 = d; k2 = k; }
+        }
+      }
+      // Abstand zur Grenze zwischen den zwei nächsten Platten (im gestreckten Raum)
+      const bx = (sx[k2] - sx[k1]) / S, by = sy[k2] - sy[k1], e = (d2 - d1) / (2 * Math.sqrt(bx * bx + by * by) || 1);
+      let kind = y > sy[k1] + ch * 0.3 ? 3 : 0;
+      if (e < 0.75) kind = 1;
+      else if (e < 1.9 && sy[k2] < sy[k1] - ch * 0.2) kind = 2;
+      out[y * W + x] = kind | (tone[k1] << 2);
+    }
+  }
+  return out;
+}
+
+/** Malt die Platten (`slabCodes`) mit Deckkraft `a` (1 = normal) in ein Bild. */
+export function paintSlabs(x: CanvasRenderingContext2D, W: number, H: number, cell: number, seed: number, a = 1, ox = 0, oy = 0, mask?: (px: number, py: number) => boolean) {
+  const codes = slabCodes(W, H, cell, seed, ox, oy);
+  const img = x.getImageData(0, 0, W, H), d = img.data;
+  // [r, g, b, Deckkraft] je Art und Ton
+  const col = (kind: number, tone: number): [number, number, number, number] =>
+    kind === 1 ? [4, 2, 10, 0.5] : kind === 2 ? [190, 160, 214, 0.11] : kind === 3 ? [4, 2, 10, 0.07 + tone * 0.03] : tone === 2 ? [120, 100, 150, 0.06] : tone === 1 ? [70, 58, 96, 0.04] : [4, 2, 10, 0.05];
+  const lut = Array.from({ length: 16 }, (_, c) => col(c & 3, c >> 2));
+  for (let p = 0, q = 0; p < codes.length; p++, q += 4) {
+    if (mask && !mask(p % W, (p / W) | 0)) continue;
+    const [r, g, b, al0] = lut[codes[p]], al = Math.min(1, al0 * a);
+    const da = d[q + 3] / 255, oa = al + da * (1 - al);
+    if (oa <= 0) continue;
+    d[q] = Math.round((r * al + d[q] * da * (1 - al)) / oa);
+    d[q + 1] = Math.round((g * al + d[q + 1] * da * (1 - al)) / oa);
+    d[q + 2] = Math.round((b * al + d[q + 2] * da * (1 - al)) / oa);
+    d[q + 3] = Math.round(oa * 255);
+  }
+  x.putImageData(img, 0, 0);
+}
+
+/** Ausmaß eines Kristall-Bilds (nicht leere Pixel) relativ zum Fußpunkt. */
+function artBox(cr: Crystal) {
+  const a = crystalArt(cr);
+  let x0 = a.w, x1 = 0, y0 = a.h, y1 = 0;
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (a.px[y * a.w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return { l: x0 - a.ox, r: x1 - a.ox, t: y0 - a.oy, b: y1 - a.oy };
+}
+
+/** Ausgehöhlte Nische (Hohlraum mit dunklem Rand, Boden-Kante hell): `floor` = Boden-Höhe bzw. bei hängend die Decke. */
+function paintNiche(x: CanvasRenderingContext2D, cx: number, top: number, bot: number, halfW: number, key: number, hanging: boolean) {
+  const h = bot - top;
+  const rows: [number, number][] = [];
+  for (let yy = 0; yy <= h; yy++) {
+    // Boden (bzw. Decke bei hängend) flach, Gegenseite gewölbt
+    const u = hanging ? yy / h : 1 - yy / h;
+    const half = Math.round(halfW * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, u - 0.25) / 0.75, 2))) + (hh(key, yy) - 0.5) * 1.6);
+    rows.push([Math.round(cx - half), Math.round(cx + half)]);
+  }
+  rows.forEach(([l, r], yy) => {
+    if (r <= l) return;
+    const y = top + yy, dark = hanging ? yy > h - 3 : yy < 3;
+    x.fillStyle = dark ? 'rgba(8,4,14,0.92)' : 'rgba(22,15,34,0.92)'; x.fillRect(l, y, r - l, 1);
+    // Rand: außen dunkle Fuge, auf der Lichtseite (oben links) ein Hauch heller Fels
+    x.fillStyle = 'rgba(2,1,6,0.85)'; x.fillRect(l - 1, y, 1, 1); x.fillRect(r, y, 1, 1);
+    x.fillStyle = 'rgba(150,124,176,0.12)'; x.fillRect(r + 1, y, 1, 1);
+    const prev = rows[yy - 1];
+    if (prev) { // Stufen schließen
+      x.fillStyle = 'rgba(2,1,6,0.85)';
+      if (l !== prev[0]) x.fillRect(Math.min(l, prev[0]) - 1, y, Math.abs(l - prev[0]) + 1, 1);
+      if (r !== prev[1]) x.fillRect(Math.min(r, prev[1]), y, Math.abs(r - prev[1]) + 1, 1);
+    }
+  });
+  const [l0, r0] = rows[0], [lb, rb] = rows[h];
+  x.fillStyle = 'rgba(2,1,6,0.85)'; x.fillRect(l0, top - 1, r0 - l0, 1); x.fillRect(lb, bot + 1, rb - lb, 1);
+  if (!hanging) {
+    // Boden: helle Kante und ein paar Steinchen
+    x.fillStyle = 'rgba(132,108,156,0.45)'; x.fillRect(lb, bot, rb - lb, 1);
+    for (let k = 0; k < 3; k++) {
+      const px = lb + 2 + Math.floor(hh(key + 3, k) * Math.max(1, rb - lb - 4));
+      x.fillStyle = '#2a2138'; x.fillRect(px, bot - 1, 2, 1); x.fillStyle = 'rgba(160,136,184,0.35)'; x.fillRect(px, bot - 1, 1, 1);
+    }
+  } else { x.fillStyle = 'rgba(132,108,156,0.3)'; x.fillRect(l0, top, r0 - l0, 1); }
+}
+
 /** Malt den Plan in ein Bild der Größe W×H (Bild-Koordinaten). */
 export function paintUnder(W: number, H: number, hall: Hole, seed: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const x = c.getContext('2d')!;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
   x.imageSmoothingEnabled = false;
   const p = planUnder(W, H, hall, seed);
-  // große, weiche Gesteins-Flecken gegen die gleichförmige Fläche
-  for (let k = 0; k < Math.round(W * H / 90000); k++) {
-    const bx = hh(seed + 30, k) * W, by = hh(seed + 31, k) * H, r = 60 + hh(seed + 32, k) * 120;
-    const rg = x.createRadialGradient(bx, by, 0, bx, by, r);
-    rg.addColorStop(0, k % 3 ? 'rgba(52,38,72,0.22)' : 'rgba(64,44,52,0.2)'); rg.addColorStop(1, 'rgba(52,38,72,0)');
-    x.fillStyle = rg; x.fillRect(bx - r, by - r, r * 2, r * 2);
-  }
-  // Schichten: zarte helle Linie, darunter dunkle Fuge, mit Lücken
-  for (const s of p.strata) {
-    for (let px = 0; px < W; px += 2) {
-      if (hh(px >> 3, s.y) < 0.18) continue;
-      const y = Math.round(s.y + Math.sin(px / s.per + s.ph) * s.amp + Math.sin(px / 23 + s.ph) * 1.2);
-      x.fillStyle = 'rgba(150,120,170,0.13)'; x.fillRect(px, y, 2, 1);
-      x.fillStyle = 'rgba(4,2,10,0.35)'; x.fillRect(px, y + 1, 2, 1);
+  // Runde 31: gestapelte Fels-Platten statt flacher Fläche und Linien ins Nichts
+  paintSlabs(x, W, H, 34, seed);
+  // Grotten: Hohlraum mit Rand, Boden-Leiste, kleinen Tropfsteinen, Tümpel, Glühwürmchen und einem Kristall
+  for (const [gi, g] of p.grottos.entries()) {
+    const cx = g.x + g.w / 2, key = g.x * 31 + g.y;
+    paintNiche(x, cx, g.y, g.y + g.h, g.w / 2, key, false);
+    // Tropfsteine von der Decke
+    for (let k = 0; k < 3 + (g.w >> 5); k++) {
+      const sx = Math.round(g.x + g.w * (0.2 + 0.6 * hh(key + 5, k))), len = 3 + Math.floor(hh(key + 6, k) * 5), top = g.y + 2;
+      for (let q = 0; q < len; q++) { const w = Math.max(1, 3 - Math.floor(q * 3 / len)); x.fillStyle = q === len - 1 ? 'rgba(150,124,176,0.3)' : '#241c30'; x.fillRect(sx - (w >> 1), top + q, w, 1); }
     }
-  }
-  // Kiesel
-  for (let k = 0; k < W * H / 900; k++) {
-    const kx = Math.floor(hh(seed + 20, k) * W), ky = Math.floor(hh(seed + 21, k) * H);
-    x.fillStyle = hh(seed + 22, k) < 0.5 ? 'rgba(170,140,190,0.12)' : 'rgba(4,2,10,0.3)';
-    x.fillRect(kx, ky, 1 + (k % 2), 1);
-  }
-  // Grotten: dunkler runder Hohlraum, Kante unten hell, Tümpel, Glühwürmchen an der Decke
-  for (const g of p.grottos) {
-    const cx = g.x + g.w / 2, cy = g.y + g.h / 2;
-    for (let yy = 0; yy < g.h; yy++) {
-      const u = (yy - g.h / 2) / (g.h / 2), half = Math.round((g.w / 2) * Math.sqrt(Math.max(0, 1 - u * u)) * (0.92 + 0.08 * hh(g.x, yy)));
-      if (half <= 0) continue;
-      x.fillStyle = `rgba(${22 + Math.round(8 * (yy / g.h))},${16 + Math.round(6 * (yy / g.h))},36,0.8)`; x.fillRect(Math.round(cx - half), g.y + yy, half * 2, 1);
-      x.fillStyle = yy > g.h * 0.6 ? 'rgba(170,130,150,0.12)' : 'rgba(4,2,10,0.5)';
-      x.fillRect(Math.round(cx - half) - 1, g.y + yy, 1, 1); x.fillRect(Math.round(cx + half), g.y + yy, 1, 1);
-    }
-    // Tümpel
-    const pw = Math.round(g.w * 0.45), py = g.y + g.h - 5;
-    x.fillStyle = 'rgba(40,60,96,0.55)'; x.fillRect(Math.round(cx - pw / 2), py, pw, 3);
-    x.fillStyle = 'rgba(120,150,200,0.18)'; x.fillRect(Math.round(cx - pw / 2) + 1, py, pw - 2, 1);
-    // Glühwürmchen: weicher Schein + Pünktchen (Spiegelung im Tümpel)
-    const glow = x.createRadialGradient(cx, cy - 2, 2, cx, cy - 2, g.w * 0.7);
-    glow.addColorStop(0, `rgba(150,200,140,${UNDER_GLOW})`); glow.addColorStop(1, 'rgba(150,200,140,0)');
-    x.globalCompositeOperation = 'lighter'; x.fillStyle = glow;
-    x.fillRect(g.x - g.w * 0.3, g.y - g.h, g.w * 1.6, g.h * 3);
-    // Rückwand der Grotte: ein paar Felsflecken
-    for (let k = 0; k < g.w >> 3; k++) { const bx = g.x + 8 + Math.floor(hh(g.x, k + 50) * (g.w - 16)), by = g.y + 4 + Math.floor(hh(g.y, k + 50) * (g.h - 10)); x.fillStyle = 'rgba(70,56,90,0.35)'; x.fillRect(bx, by, 2 + (k % 3), 1); }
+    // Tümpel in der Mulde
+    const pw = Math.round(g.w * 0.42), py = g.y + g.h - 3;
+    x.fillStyle = '#1c2a44'; x.fillRect(Math.round(cx - pw / 2), py, pw, 3);
+    x.fillStyle = 'rgba(120,150,200,0.35)'; x.fillRect(Math.round(cx - pw / 2) + 1, py, pw - 2, 1);
+    // Glühwürmchen: zarter Schein, Pünktchen mit Spiegelung
+    const glow = x.createRadialGradient(cx, g.y + g.h * 0.4, 1, cx, g.y + g.h * 0.4, g.w * 0.45);
+    glow.addColorStop(0, `rgba(150,200,140,${UNDER_GLOW * 0.7})`); glow.addColorStop(1, 'rgba(150,200,140,0)');
+    x.globalCompositeOperation = 'lighter'; x.fillStyle = glow; x.fillRect(g.x, g.y, g.w, g.h);
     x.globalCompositeOperation = 'source-over';
-    for (let k = 0; k < 6 + (g.w >> 4); k++) {
-      const fx = g.x + 6 + Math.floor(hh(g.x + k, g.y) * (g.w - 12)), fy = g.y + 3 + Math.floor(hh(g.y + k, g.x) * g.h * 0.45);
-      x.fillStyle = 'rgba(200,236,170,0.55)'; x.fillRect(fx, fy, 1, 1);
-      if (fx > cx - pw / 2 && fx < cx + pw / 2) { x.fillStyle = 'rgba(200,236,170,0.18)'; x.fillRect(fx, py + 1, 1, 1); }
+    for (let k = 0; k < 5 + (g.w >> 4); k++) {
+      const fx = g.x + 10 + Math.floor(hh(g.x + k, g.y) * (g.w - 20)), fy = g.y + 6 + Math.floor(hh(g.y + k, g.x) * g.h * 0.4);
+      x.fillStyle = 'rgba(200,236,170,0.6)'; x.fillRect(fx, fy, 1, 1);
+      if (fx > cx - pw / 2 && fx < cx + pw / 2) { x.fillStyle = 'rgba(200,236,170,0.2)'; x.fillRect(fx, py + 1, 1, 1); }
     }
+    // ein Kristall-Busch auf dem Boden neben dem Tümpel
+    const side = gi % 2 ? 1 : -1;
+    drawCrystal(x, { x: Math.round(cx + side * (pw / 2 + 10)), y: g.y + g.h - 1, n: 3, col: Math.floor(hh(key, 9) * CRYSTAL_PAL.length), kind: 'busch', size: 9, moss: true });
   }
-  // Kristall-Fundorte (Runde 30): Büsche, große Spitzen, Geoden, hängende Kristalle, Kristall-Säume
-  for (const cr of p.crystals) drawCrystal(x, cr);
+  // Kristall-Fundorte in eigenen Nischen: stehen auf dem Nischen-Boden bzw. hängen von der Decke
+  for (const cr of p.crystals) {
+    const b = artBox(cr), hang = cr.kind === 'haenger', key = cr.x * 7 + cr.y;
+    const halfW = Math.max(9, Math.round(Math.max(-b.l, b.r) + 5));
+    if (hang) paintNiche(x, cr.x, cr.y + b.t, cr.y + b.b + 6, halfW, key, true);
+    else paintNiche(x, cr.x, cr.y + b.t - 6, cr.y + 1, halfW, key, false);
+    drawCrystal(x, cr);
+  }
   // nach außen und unten dunkler, damit die Deko weich im Fels verschwindet
   x.globalCompositeOperation = 'destination-out';
   const fadeY = x.createLinearGradient(0, 0, 0, H);

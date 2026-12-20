@@ -37,3 +37,22 @@ describe('Kristall-Fundorte (Runde 30)', () => {
     }
   });
 });
+
+describe('Fels-Platten und Fach-Zahlen (Runde 31)', () => {
+  it('Platten haben Fugen, Licht-Kanten und Schatten, und zwei Ausschnitte passen nahtlos', async () => {
+    const { slabCodes } = await import('../src/world/underrock');
+    const a = slabCodes(300, 200, 34, 7);
+    const kinds = new Set(Array.from(a, v => v & 3));
+    expect(kinds).toEqual(new Set([0, 1, 2, 3]));
+    const b = slabCodes(100, 100, 34, 7, 120, 60);
+    for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) expect(b[y * 100 + x]).toBe(a[(y + 60) * 300 + x + 120]);
+  });
+  it('Fach-Zahlen sind kurz', async () => {
+    const { binLabel } = await import('../src/world/boardart');
+    expect(binLabel(5.5)).toBe('×5,5');
+    expect(binLabel(149)).toBe('×149');
+    expect(binLabel(1110)).toBe('×1,1K');
+    expect(binLabel(16200)).toBe('×16K');
+    expect(binLabel(2.5e6)).toBe('×2,5M');
+  });
+});

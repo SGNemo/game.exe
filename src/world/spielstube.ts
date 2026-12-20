@@ -136,6 +136,13 @@ export class Spielstube {
         const wx = x0 + (x1 - x0) * t, wy = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag;
         x.fillRect(Math.round(wx - ox), Math.round(wy - oy), 1, 1);
       }
+      // Runde 31: jedes Ende hängt an einer Schnur von der Decke mit Haken (nichts endet in der Luft)
+      for (const [ex, ey] of [[x0, y0], [x1, y1]]) {
+        const hx = Math.round(ex - ox), hy = Math.round(ey - oy);
+        x.fillStyle = 'rgba(30,20,40,0.95)'; x.fillRect(hx, 0, 1, hy);
+        x.fillStyle = '#1a1020'; x.fillRect(hx - 1, hy - 1, 3, 3);
+        x.fillStyle = '#9a8460'; x.fillRect(hx, hy - 1, 1, 2);
+      }
     }
   }
 
