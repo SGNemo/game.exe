@@ -7,6 +7,7 @@ export const BACKUP_KEY = 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
+import { fixBoons } from './data/boons';
 import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
 import { copiesFor } from './data/levels';
@@ -242,6 +243,8 @@ export function deserialize(raw: string): GameState | null {
       if (l > 1) { m.trichter = 1; m.trichter_takt = Math.max(Number(m.trichter_takt) || 0, l - 1); }
     }
     s.run = { ...newRun(), ...(data.run || {}) };
+    s.run.boon = fixBoons(s.run.boon); // Runde 34: Boni-Wahl (alte Stände ohne)
+    if (!s.run.boon) delete s.run.boon;
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];

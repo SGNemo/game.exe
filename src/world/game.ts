@@ -69,6 +69,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
+import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, newBoons, rollBoons, type BoonState } from '../data/boons';
 import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -542,6 +543,8 @@ export class Game {
   onScratch?: () => void;
   /** Runde 15: Glücksrad-Fenster öffnen */
   onWheel?: () => void;
+  /** Runde 34: neues Boni-Angebot (HUD-Knopf, Fenster öffnet sich, wenn jemand zuschaut) */
+  boonFresh = false;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
   onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
@@ -2547,6 +2550,7 @@ export class Game {
     const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
+    if (boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
     const f = this.field;
     this.shake = 10;
     for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
@@ -2555,6 +2559,58 @@ export class Game {
     this.clearT = 1.6;
     this.emit('pack');
     this.emit('field');
+  }
+
+  // ---------------- Runde 34: Boni-Wahl (data/boons.ts) ----------------
+  boonState(): BoonState { return (this.s.run.boon ??= newBoons()); }
+  /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
+  offerBoon() {
+    const b = this.boonState();
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd);
+    if (!ids.length) return;
+    b.n++;
+    if (this.headless) { this.takeBoon(bestBoon(ids), true); return; }
+    b.offers.push(ids);
+    while (b.offers.length > BOON_QUEUE) {
+      const old = b.offers.shift()!;
+      b.auto = (b.auto || 0) + 1;
+      this.takeBoon(bestBoon(old), true);
+    }
+    this.boonFresh = true;
+  }
+  /** Wahl aus dem ältesten Angebot (Fenster). */
+  chooseBoon(id: string): { got: string[]; coin?: 'kopf' | 'zahl' } | null {
+    const b = this.boonState();
+    const o = b.offers[0];
+    if (!o || !o.includes(id)) return null;
+    b.offers.shift();
+    return this.takeBoon(id);
+  }
+  /** Bonus nehmen: Stufe merken, Sofort-Teil auszahlen, Werte neu rechnen. */
+  takeBoon(id: string, auto = false, inner = false): { got: string[]; coin?: 'kopf' | 'zahl' } {
+    const d = BOON_BY_ID[id];
+    if (!d) return { got: [] };
+    const b = this.boonState();
+    const got = [d.name];
+    let coin: 'kopf' | 'zahl' | undefined;
+    if (d.max > 0) b.have[id] = Math.min(d.max, (b.have[id] || 0) + 1);
+    const now = d.now;
+    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
+    if (now?.packs) { this.s.packs += now.packs; this.emit('pack'); }
+    if (now?.balls) { const v = Math.max(1, this.px.avgBall); this.rainBalls(now.balls, v * now.balls); }
+    if (now?.coin && !inner) {
+      coin = rnd() < 0.5 ? 'kopf' : 'zahl';
+      const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4).filter(x => x !== 'muenze').slice(0, coin === 'kopf' ? 2 : 1);
+      for (const x of more) got.push(...this.takeBoon(x, auto, true).got);
+    }
+    if (inner) return { got };
+    this.st = computeStats(this.s);
+    this.emit('stats');
+    if (!this.headless) {
+      const what = coin ? `Münzwurf: ${coin === 'kopf' ? 'Kopf' : 'Zahl'}! ${got.slice(1).join(' + ')}` : d.name;
+      this.banner = { text: auto ? 'Bonus von selbst gewählt' : 'Bonus gewählt!', sub: auto ? `${what} (du warst weg, die Wahl lag schon länger)` : what, life: 3.5, color: '#ffcf6a' };
+    }
+    return { got, coin };
   }
 
   private nextField() {

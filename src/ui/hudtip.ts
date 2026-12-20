@@ -15,6 +15,7 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-ach': ['Erfolge', 'Erfolge bringen Gems (auch Tagesaufgaben und Bewohner-Herzen). Ausgeben im Gem-Laden'],
   'btn-ultra': ['Ultra', 'Ultra-Punkte für dauerhafte Verbesserungen ausgeben'],
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
+  'btn-boon': ['Bonus', 'Nach neuen Ebenen einen Bonus wählen. Gilt bis zum nächsten Kernbruch'],
 };
 
 /** Höchstens so viele sichtbare Knöpfe: dann passt der Name unter das Bild. */

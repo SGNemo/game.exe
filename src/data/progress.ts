@@ -75,6 +75,8 @@ export interface RunState {
   pegXp?: Record<string, number>;
   /** Runde 17: Areal-Arten links/rechts hinter den Schluchten in diesem Lauf (data/areale.ts) */
   areas?: [string, string];
+  /** Runde 34: Boni-Wahl bei neuen Ebenen (data/boons.ts), nur für diesen Lauf */
+  boon?: import('./boons').BoonState;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }

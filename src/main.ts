@@ -48,6 +48,7 @@ import { initEventLog, updateEventLog } from './ui/eventlog';
 import './ui/eventlog.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
+import { initBoonHud, updateBoonHud } from './ui/boons';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
@@ -282,6 +283,7 @@ async function start() {
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
+  initBoonHud(game); // Runde 34: Boni-Wahl
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
@@ -561,6 +563,7 @@ async function start() {
     updateGoals(game);
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
+    updateBoonHud(game, 0.1);
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
