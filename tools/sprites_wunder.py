@@ -1645,6 +1645,11 @@ WONDERS = [  # id, Funktion, Bilder
     ("waechter", waechter, 2),
 ]
 
+# Runde 41 (eigene Design-Runde): alle Wunder außer Skelett und Uhrwerk neu gezeichnet in sprites_wunder2.py,
+# gleiche Ids/Bildzahl. Die alten Fassungen oben bleiben als Rückfall/Vergleich.
+import sprites_wunder2  # noqa: E402
+WONDERS = [(wid, sprites_wunder2.NEW.get(wid, fn), n) for wid, fn, n in WONDERS]
+
 
 def add_wonders(sheets, res_map=None):
     frames, anims = [], {}
