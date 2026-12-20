@@ -1971,6 +1971,8 @@ def main():
     sprites_portal.add_portal(sheets)
     sprites_denkmal.add_denkmal(sheets)
     sprites_kruemel_gesicht.add_gesichter(sheets)  # Gesichter/Gefühle/Füße, ganz am Ende
+    import sprites_idle42  # Runde 42: umschauen/einnicken/niesen (braucht die fertigen Gesichter)
+    sprites_idle42.add_idles42(sheets)
     sprites_nagelbrett.add_nagelbrett(sheets)
     sprites_biomdeko.add_biomdeko(sheets)
     sprites_gluecksrad.add_gluecksrad(sheets)  # Runde 15
