@@ -14,6 +14,7 @@ const LIGHT_COL = [255, 240, 214];
 const BLUR = 3;            // Weichheit des Volumens in Bild-Pixeln (bei res 4)
 const EDGE = 0.55;         // Deckkraft der weichen Außenkante
 const BULGE = 0.22;        // Wölbung: gerade Seiten werden bauchig, Ecken kommen herein (0 = aus)
+const BULGE_FADE = 3;      // Übergang (Bild-Pixel) vom Körper zu Hut/Füßen, die ungewölbt bleiben
 const BULGE_MAX = 1.45;    // ab diesem Abstand (in Körper-Radien) nicht weiter stauchen (Füße, Hüte)
 
 let on = false;
@@ -119,7 +120,9 @@ function bulgeFrames(a: Uint8ClampedArray, W: number, H: number, fw: number, fh:
     for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
       const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
       const rr = Math.min(Math.hypot(dx, dy) / R, BULGE_MAX);
-      const f = (1 + BULGE * rr * rr) / (1 + BULGE);
+      // nur der Körper: Hüte, Hörner, Flammen und Füße (außerhalb der breiten Zeilen) bleiben gerade
+      const outside = Math.min(1, Math.max(0, Math.max(y0 - (y + 0.5), y + 0.5 - (y1 + 1)) / BULGE_FADE));
+      const f = ((1 + BULGE * rr * rr) / (1 + BULGE)) * (1 - outside) + outside;
       const sx = Math.floor(cx + dx * f), sy = Math.floor(cy + dy * f);
       if (sx < 0 || sy < 0 || sx >= fw || sy >= fh) continue;
       const s = ((oy + sy) * W + ox + sx) * 4, t = ((oy + y) * W + ox + x) * 4;
