@@ -28,6 +28,10 @@ FIX = {
     'e': '#aaa6c0', 'E': '#6a6684',
     'z': '#c8ffe0', 'Z': '#6ad8a8',
     'p': '#e88aa0', 'P': '#b0506a',
+    # Runde 31: Glut/Lava, Asche, Dampf
+    'F': '#ffd27a', 'f': '#f08a3a', 'x': '#b0402a', 'X': '#5a2026',
+    'S': '#8a8296', 's': '#5e5868', 'i': '#3c3644',
+    'K': '#b6a0e0', 'Q': '#7a62a8',
 }
 # Farb-Leitern für Kristalle/Pilze (A hell, a mittel, q dunkel)
 RAMPS = {
@@ -37,6 +41,7 @@ RAMPS = {
     'rot': ('#ffc8b8', '#e0604a', '#8a2a2a'), 'gelb': ('#fff0b0', '#e8c048', '#9a7420'),
     'obsidian': ('#8a74b8', '#3e3058', '#1c1428'), 'eis': ('#f0fcff', '#a8e0f8', '#5a9ac8'),
     'stein': ('#8e86a6', '#5a5272', '#342e48'),
+    'herz': ('#f2a0c8', '#b83c78', '#661c46'),
 }
 
 
@@ -616,6 +621,245 @@ def ice_block(v):
     return g
 
 
+# ---------------------------------------------------------------- bewegte Deko (Runde 31)
+def drip(fi):
+    """Tropfstein-Nase, an der ein Tropfen wächst, sich löst und fällt (kein Boden: hängt frei unter der Decke)."""
+    g = G(16, 16)
+    ramp_fill(g, [(4, 0), (12, 0), (10, 2), (9, 5), (8, 7), (7, 5), (6, 2)])
+    ramp_fill(g, [(11, 0), (14, 0), (12, 3)])
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(3, 0, 12, 1, 'q')
+    if fi == 0:
+        g.p(8, 8, 't')
+    elif fi == 1:
+        g.p(8, 8, 't'); g.p(8, 9, 'T')
+    elif fi == 2:
+        g.p(8, 10, 't'); g.p(8, 11, 'T'); g.p(8, 12, 'u')
+    else:
+        g.p(8, 14, 't'); g.p(8, 15, 'T'); g.p(8, 9, 'u')
+    return g
+
+
+def lava_pool(fi):
+    """Kleiner Lavasee im Steinrand: Blase steigt auf und platzt, Kruste treibt."""
+    g = G(16, 16)
+    # Steinrand
+    g.d(8, 13, 7, 2, 's', lambda x, y: 'S' if y < 0 and x < 2 else 's' if y <= 0 else 'i')
+    g.r(3, 12, 10, 2, 'f'); g.r(4, 12, 8, 1, 'F'); g.r(3, 13, 1, 1, 'x'); g.r(12, 13, 1, 1, 'x')
+    g.r(5, 13, 6, 1, 'x'); g.p(6, 13, 'f'); g.p(9, 13, 'f')
+    # Kruste treibt nach rechts
+    cx = 4 + (fi * 2) % 8
+    g.p(cx, 12, 'X'); g.p(cx + 1, 12, 'x')
+    # Blase
+    bx = 9
+    if fi == 0:
+        g.p(bx, 12, 'Y')
+    elif fi == 1:
+        g.p(bx, 11, 'F'); g.p(bx - 1, 12, 'F'); g.p(bx + 1, 12, 'F'); g.p(bx, 12, 'Y')
+    g.out()
+    # Steinbrocken am Rand
+    for (x, y) in ((1, 13), (14, 13), (2, 12)):
+        if g.g(x, y) == 'O':
+            g.p(x, y, 'i')
+    if fi == 2:
+        g.p(bx - 1, 9, 'y'); g.p(bx + 1, 9, 'F'); g.p(bx, 10, 'f')
+    if fi == 3:
+        g.p(bx - 2, 8, 'x'); g.p(bx + 2, 7, 'f')
+    return g
+
+
+def ember_vent(fi):
+    """Glut-Spalte zwischen zwei Steinen, Funken steigen auf und verglühen."""
+    g = G(16, 16)
+    for (cx, w) in ((3, 2), (12, 2)):
+        g.d(cx, 13, w, 2, 's', lambda x, y: 'S' if y < 0 and x < 1 else 's' if y < 1 else 'i')
+    g.r(7, 12, 2, 4, 'f'); g.p(7, 12, 'F'); g.p(8, 13, 'F'); g.p(7, 14, 'F'); g.p(8, 15, 'x')
+    g.p(5, 11, 'S'); g.p(11, 11, 'S'); g.p(3, 14, 'i'); g.p(13, 14, 'i')
+    g.out()
+    g.r(0, 15, 16, 1, '.')
+    g.r(1, 15, 6, 1, 'i'); g.r(9, 15, 6, 1, 'i'); g.r(7, 15, 2, 1, 'x')
+    # Funken: drei Bahnen, je Bild 3 Pixel höher
+    for k, (x0, ph) in enumerate(((7, 0), (9, 2), (6, 3))):
+        y = 9 - ((fi + ph) % 4) * 3
+        x = x0 + (1 if (fi + k) % 2 else 0)
+        c = 'Y' if y > 6 else 'f' if y > 2 else 'x'
+        g.p(x, y, c)
+    return g
+
+
+def purple_vent():
+    """Schlot aus Stein mit lila Glut und runden Dampfwölkchen."""
+    g = G(16, 16)
+    ramp_fill(g, [(4, 16), (5, 11), (6, 10), (11, 10), (12, 11), (13, 16)], 'S', 's', 'i')
+    g.r(6, 10, 6, 1, 'Q'); g.r(7, 10, 4, 1, 'K')
+    g.p(6, 13, 'S'); g.p(10, 12, 'i'); g.p(11, 14, 'i')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(3, 15, 11, 1, 'i'); g.r(4, 15, 3, 1, 's')
+    # Dampf: Wölkchen ohne Rand, unten dicht, oben locker
+    g.rows(3, 1, [
+        '     KQ  ',
+        '         ',
+        '  KK     ',
+        ' KKKQ    ',
+        '  QQ  K  ',
+        '    KKKQ ',
+        '   KKKKQQ',
+        '    QQQQ ',
+        '     KQ  ',
+    ])
+    return g
+
+
+def ash_pile(fi):
+    """Aschehaufen mit verkohlten Stückchen und Glutpunkten, die abwechselnd glimmen."""
+    g = G(16, 16)
+    g.d(8, 14, 6, 4, 's', lambda x, y: 'S' if y < -1 and x < 2 else 's' if y < 1 else 'i')
+    g.p(4, 13, 'k'); g.p(10, 11, 'k'); g.p(11, 11, 'i'); g.p(7, 14, 'k'); g.p(12, 13, 'k'); g.p(6, 10, 'k')
+    g.p(7, 10, 'e'); g.p(8, 10, 'S')
+    on = ((5, 13), (9, 13)) if fi == 0 else ((8, 12), (11, 14))
+    for (x, y) in on:
+        g.p(x, y, 'f'); g.p(x + 1, y, 'x')
+    g.p(on[0][0], on[0][1], 'F')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(1, 15, 14, 1, 'i'); g.r(3, 15, 4, 1, 's')
+    # Rauchfaden
+    g.p(8 + fi, 7, 'E'); g.p(8, 5 - fi, 'E')
+    return g
+
+
+def star_shard(fi):
+    """Sternsplitter: kleiner Kristall im Kiesel, Funkeln wandert über die Spitzen."""
+    g = G(16, 16)
+    prism(g, 8, 13, 9, 4, 0)
+    prism(g, 5, 14, 5, 2, -1)
+    prism(g, 11, 14, 4, 2, 1)
+    g.out()
+    g.r(0, 15, 16, 1, '.')
+    g.r(3, 15, 10, 1, '2'); g.p(4, 15, '3'); g.p(10, 15, '3'); g.r(2, 14, 1, 1, '2'); g.p(13, 14, '2')
+    tips = [(8, 4), (4, 9), (12, 10), (9, 7)]
+    x, y = tips[fi]
+    g.p(x, y, 'Y')
+    if fi in (0, 2):
+        g.p(x - 1, y, 'e'); g.p(x + 1, y, 'e'); g.p(x, y - 1, 'e')
+    return g
+
+
+def lily(fi):
+    """Seerose auf dem Wasser: Blatt mit Kerbe, rosa Blüte, Wellen wandern."""
+    g = G(16, 16)
+    g.d(8, 13, 5, 1, 'g', lambda x, y: 'G' if y < 0 else 'g' if x < 3 else 'h')
+    g.p(10, 12, '.'); g.p(11, 12, '.'); g.p(10, 13, '.')  # Kerbe
+    g.l(5, 13, 7, 13, 'G')
+    # Blüte
+    g.p(7, 11, 'P'); g.p(9, 11, 'P'); g.p(8, 11, 'p')
+    g.p(6, 10, 'p'); g.p(8, 9, 'B' if fi % 2 else 'p'); g.p(10, 10, 'p'); g.p(7, 10, 'p'); g.p(9, 10, 'p')
+    g.p(8, 10, 'y')
+    g.out()
+    g.r(0, 14, 16, 2, '.')
+    g.r(0, 15, 16, 1, 'u'); g.r(1, 14, 14, 1, 'T')
+    for k in range(3):
+        x = (fi * 2 + k * 6) % 16
+        g.p(x, 15, 'T'); g.p((x + 1) % 16, 14, 't')
+    return g
+
+
+def heart_vein(fi):
+    """Herz-Ader quer durchs Bild, mit Knoten und Seitenästen; ein Pulsschlag läuft entlang."""
+    g = G(16, 16)
+    path = [(1, 14), (3, 12), (5, 11), (7, 9), (9, 7), (10, 5), (12, 3), (14, 1)]
+    for (a, b) in zip(path, path[1:]):
+        g.l(a[0], a[1] + 1, b[0], b[1] + 1, 'q'); g.l(a[0], a[1], b[0], b[1], 'a'); g.l(a[0] + 1, a[1], b[0] + 1, b[1], 'a')
+    g.l(5, 11, 3, 8, 'q'); g.l(4, 10, 2, 7, 'a'); g.l(9, 7, 13, 9, 'q'); g.l(9, 6, 13, 8, 'a'); g.l(10, 5, 8, 2, 'q')
+    for (x, y) in ((5, 11), (9, 7), (12, 3)):
+        g.r(x - 1, y - 1, 3, 3, 'a'); g.p(x - 1, y - 1, 'A'); g.p(x + 1, y + 1, 'q')
+    g.out()
+    px, py = path[(fi * 2 + 1) % len(path)]
+    g.r(px - 1, py - 1, 3, 2, 'A'); g.p(px, py - 1, 'B'); g.p(px + 1, py + 1, 'a')
+    return g
+
+
+def heart_root(v):
+    """Herz-Knolle auf dickem Strunk, unten breiten sich Wurzeln aus."""
+    g = G(16, 16)
+    hx, hy = (8, 4) if v == 0 else (7, 5)
+    # Strunk
+    g.r(hx - 1, hy + 3, 3, 12 - hy - 2, 'a'); g.r(hx - 1, hy + 3, 1, 12 - hy - 2, 'A'); g.r(hx + 1, hy + 4, 1, 12 - hy - 3, 'q')
+    # Wurzeln: zwei kräftige nach außen, eine kleine
+    sp = (5, 4) if v == 0 else (4, 6)
+    g.l(hx - 1, 10, hx - sp[0], 15, 'a'); g.l(hx - 1, 11, hx - sp[0] + 1, 15, 'A')
+    g.l(hx + 1, 10, hx + sp[1], 15, 'q'); g.l(hx + 1, 11, hx + sp[1] - 1, 15, 'a')
+    g.l(hx, 12, hx + (2 if v == 0 else -2), 15, 'q')
+    # Herz-Knolle
+    for y in range(-3, 4):
+        for x in range(-4, 5):
+            if (x + 1.5) ** 2 + (y + 1) ** 2 <= 4.5 or (x - 1.5) ** 2 + (y + 1) ** 2 <= 4.5 or (y >= -1 and abs(x) <= 3 - (y + 1)):
+                g.p(hx + x, hy + y, 'a')
+    g.p(hx - 2, hy - 2, 'A'); g.p(hx - 3, hy - 1, 'A'); g.p(hx - 2, hy - 1, 'B')
+    g.p(hx + 2, hy + 1, 'q'); g.p(hx + 1, hy + 2, 'q'); g.p(hx + 3, hy, 'q')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(hx - 4, 15, 9, 1, 'q'); g.r(hx - 1, 15, 3, 1, 'a')
+    return g
+
+
+def kelp(fi):
+    """Seetang: drei Halme mit wenigen Blättern, wiegen sich (Phase je Bild)."""
+    g = G(16, 16)
+    for n, (x, L, c, cl) in enumerate(((4, 11, 'g', 'G'), (8, 14, 'h', 'g'), (12, 9, 'g', 'G'))):
+        pts = []
+        for y in range(L):
+            sw = round(math.sin(y * .5 + (fi + n * 1.3) * math.pi / 2) * (y / L) * 1.5)
+            pts.append((x + sw, 15 - y))
+        for (a, b) in zip(pts, pts[1:]):
+            g.l(a[0], a[1], b[0], b[1], c); g.p(b[0] + 1, b[1], cl if b[1] % 2 else c)
+        for k in range(3, L - 1, 4):
+            px, py = pts[k]
+            sd = -1 if (k // 4 + n) % 2 else 2
+            g.p(px + sd, py, cl); g.p(px + sd + (1 if sd > 0 else -1), py - 1, cl)
+        tx, ty = pts[-1]
+        g.p(tx, ty - 1, cl)
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(2, 15, 13, 1, 'h')
+    return g
+
+
+def giant_shroom(fi):
+    """Riesenpilz mit gepunktetem Hut, Lamellen und Stiel; ab und zu fliegt eine Spore."""
+    g = G(16, 16)
+    g.r(7, 7, 3, 9, 'b'); g.r(7, 7, 1, 9, 'B'); g.r(9, 8, 1, 8, 'c')
+    g.d(8, 4, 6, 3, 'a', lambda x, y: 'A' if y < 0 and x < -1 else 'a' if y < 1 else 'q')
+    g.r(2, 6, 13, 1, '.')
+    g.r(3, 6, 11, 1, 'q'); g.r(5, 7, 7, 1, 'P')
+    for (x, y) in ((5, 3), (9, 2), (11, 4), (7, 5)):
+        g.p(x, y, 'B')
+    g.p(8, 3, 'b')
+    g.out()
+    g.r(0, 15, 16, 1, '.'); g.r(5, 15, 7, 1, 'c'); g.p(6, 15, 'O'); g.p(11, 15, 'O')
+    if fi == 1:
+        g.p(13, 0, 'p')
+    else:
+        g.p(2, 1, 'p')
+    return g
+
+
+def clover_glow(fi):
+    """Leuchtendes Kleeblatt mit vier Herzblättern; der Glanz läuft reihum."""
+    g = G(16, 16)
+    leaves = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    cx, cy = 8, 7
+    for k, (dx, dy) in enumerate(leaves):
+        lx, ly = cx + dx * 3, cy + dy * 3
+        g.d(lx, ly, 2, 2, 'g', lambda x, y, dx=dx, dy=dy: 'h' if x * dx + y * dy > 1 else 'g')
+    g.r(cx - 1, cy - 1, 3, 3, 'g'); g.p(cx, cy, 'h')
+    g.l(cx, cy + 2, cx + 1, 15, 'h'); g.p(cx + 2, 14, 'g')
+    lx, ly = leaves[fi]
+    g.p(cx + lx * 3, cy + ly * 3, 'z'); g.p(cx + lx * 3 - 1, cy + ly * 3, 'Z'); g.p(cx + lx * 3, cy + ly * 3 - 1, 'Z')
+    for (dx, dy) in leaves:
+        if (dx, dy) != leaves[fi]:
+            g.p(cx + dx * 3 - 1, cy + dy * 3 - 1, 'G')
+    g.out()
+    return g
+
+
 DRAW = {
     'mushroom': (lambda v: mushroom(v)[0], 3, ['teal', 'pink', 'orange']),
     'crystal_small': (crystal_small, 4, ['lila', 'orange', 'gruen', 'blau']),
@@ -656,6 +900,19 @@ DRAW = {
     'barrel_old': (barrel_old, 2, None),
     'clay_pot': (clay_pot, 3, None),
     'ice_block': (lambda v: ice_block(v), 1, ['eis']),
+    # Runde 31: bewegte Deko, je Bild ein Aufruf (gleiche Bildzahl wie vorher)
+    'drip': (drip, 4, ['stein'] * 4),
+    'lava_pool': (lava_pool, 4, None),
+    'ember_vent': (ember_vent, 4, None),
+    'purple_vent': (lambda v: purple_vent(), 1, None),
+    'ash_pile': (ash_pile, 2, None),
+    'star_shard': (star_shard, 4, ['lila'] * 4),
+    'lily': (lily, 4, None),
+    'heart_vein': (heart_vein, 4, ['herz'] * 4),
+    'heart_root': (heart_root, 2, ['herz'] * 2),
+    'kelp': (kelp, 4, None),
+    'giant_shroom': (giant_shroom, 2, ['pink'] * 2),
+    'clover_glow': (clover_glow, 4, None),
 }
 
 
