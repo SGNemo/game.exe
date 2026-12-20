@@ -17,7 +17,7 @@ import { BLOCK } from './field';
 import { glowMany } from './glow';
 import { RectBatch } from './batch';
 import { hasSheet } from '../assets';
-import { decoAt } from './scenery';
+import { decoAt, THEMES_ON } from './scenery';
 import { campAt } from './cavelife';
 import { restAt } from './ambience';
 import { planTops, topLight, topSprite, TOP_H, type Top } from './rocktops';
@@ -813,7 +813,7 @@ export class Rockscape {
     // Runde 22: Rand-Buchten (f.edge) bekommen die Fels-Textur mit, aber keine Motive/Dinge
     const inner = mask.map((v, i) => (v && !f.edge[i] ? 1 : 0));
     const motifs = planMotifs(inner, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
-    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein');
+    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein', THEMES_ON.on ? (x, y) => this.g.scenery.family(x, y - 1) : undefined);
     const cover = new Uint8Array(N);
     for (const t of tops) for (let k = 0; k < t.w; k++) cover[t.y * cols + t.x + k] = 1;
     const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0, tops, cover };
@@ -1156,7 +1156,7 @@ export class Rockscape {
     for (let x = tp.x - 1; x <= tp.x + tp.w; x++) {
       if (x < 0 || x >= f.cols) continue;
       if (decoAt(f.cols, f.rows, f.depth0, x, y, solid, sc.has, yy => f.rowDepth(yy), (xx, yy) => sc.caveCell(xx, yy))) return true;
-      if (campAt(x, y, dk, freeC, f.rows) || restAt(x, y, dk + y, freeR, f.rows)) return true;
+      if ((campAt(x, y, dk, freeC, f.rows) && sc.campOk(x, y)) || restAt(x, y, dk + y, freeR, f.rows)) return true;
     }
     return false;
   }
