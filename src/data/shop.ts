@@ -39,7 +39,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   zuendschnur: 12, wuenschelrute: 13, kugelglocke: 14, // Runde 39 (dazu Tiefe 62/75/95 m)
   // Dorf (erst nach der Dorf-Freischaltung)
   house: 1, campfire: 6, well: 6, beds: 7, floors: 7, lanterns: 7,
-  tavern: 8, storehouse: 8, stall: 9, bakery: 9, smithy: 10,
+  tavern: 8, storehouse: 8, stall: 9, bakery: 9, smithy: 8,
   houselvl: 10, belltower: 11, library: 11, windmill: 12,
   bank: 13, cardshop: 14, observatory: 16,
   greenhouse: 14, wishwell: 15, townhall: 17,
