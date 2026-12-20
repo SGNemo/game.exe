@@ -1,7 +1,7 @@
 // Pack-Sorten und Kartenziehen (ohne DOM, testbar).
 import { CARDS, cardOpen, rollCard, type CardDef, type Rarity } from './cards';
 
-export const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+export const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 /** Chance je Karte auf eine Holo-Karte (zählt doppelt). */
 export const HOLO_CHANCE = 0.04;
 
