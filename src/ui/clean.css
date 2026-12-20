@@ -119,3 +119,12 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 13px; let
 /* Verlauf: Titel wie alle Fenster */
 #panel .loghead h2 { color: var(--ink); }
 #panel .loghead h2 { margin: 0 52px 10px 0; padding: 0 0 12px; border-bottom: 2px solid var(--line); font: 24px/1.15 Silkscreen, monospace; letter-spacing: .02em; }
+
+/* Runde 30 (Wunsch der Person): ungebautes Gebäude sagt in der Leiste, wo man es nutzt */
+.up .ef .bh { display: block; color: var(--dim); font-size: 0.9em; margin-top: 2px; }
+/* Runde 30 (Wunsch der Person): Tier-Boni klar sichtbar */
+.zoo-sum { border: 1px solid var(--line); border-left: 4px solid #ffd166; padding: 8px 10px; margin: 6px 0 10px; color: #fff; }
+.zoo-sum b { color: #ffd166; }
+.zoo-sum span { color: var(--dim); font-size: 0.9em; }
+.card .zb { color: #ffd166; font-size: 13px; font-weight: bold; }
+.card .zb.dim { color: var(--dim); font-weight: normal; }

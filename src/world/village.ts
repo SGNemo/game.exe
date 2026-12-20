@@ -50,6 +50,8 @@ import { outlined } from './label';
 import { goldArrow, hoverFrame, selectFrame } from './marks';
 import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
+import { BUILD_HELP } from '../data/buildhelp';
+import { zooBonusText } from '../data/zoo';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
 import { Wheel } from './wheel';
@@ -1477,6 +1479,9 @@ export class Village {
       return { title, lines, buttons: [{ label: 'Ziele ansehen', act: () => this.g.onDenkmal?.() }] };
     } else if (p.kind === 'tiergarten') {
       title = 'Tiergarten'; lines.push('Befreite Tiere wohnen hier. Tiere anklicken = streicheln. Die Tiergarten-Upgrades stehen links.');
+      // Runde 30 (Wunsch der Person): sichtbar machen, was die Tiere bringen
+      const zb = zooBonusText(s.zoo);
+      if (zb) lines.push(`Deine Tiere geben dir für immer: ${zb}`);
       if (this.g.zoo.pets.length && this.g.onZooPark) return { title, lines, buttons: [{ label: 'Betreten ♥', act: () => this.g.onZooPark?.() }] };
     } else if (p.kind === 'plot') {
       title = 'Bauplatz'; lines.push('Hier kann als Nächstes gebaut werden: schau im Reiter Dorf.');
@@ -1503,6 +1508,10 @@ export class Village {
       if (p.kind === 'woodpile') lines.push(`${fmt(T.logs || 0)} Scheite gebracht`);
     } else if (up) {
       lines.push(`Stufe ${lvl} · ${up.effect(lvl)}`);
+      // Runde 30 (Wunsch der Person): sagen, wo bzw. wie man das Gebäude nutzt
+      const bh = BUILD_HELP[p.kind];
+      const use = bh?.nutzen.replace(/^Wirkt von allein\.\s*/, '').replace(/^Klick drauf zeigt.*$/, '').replace(/^Klick drauf: h/, 'H') ?? '';
+      if (use) lines.push(use);
     }
     // Zeitgeber: wann tut das Gebäude wieder etwas?
     const fest = this.life.fest;

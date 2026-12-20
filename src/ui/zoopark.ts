@@ -4,9 +4,9 @@
 // Klick auf ein Tier = streicheln bzw. Wunsch erfüllen (dieselbe Logik wie im Dorf, `game.zoo`).
 // Nur Optik: Bewegung und Plätze hier rechnen mit Math.random, nichts davon wird gespeichert.
 import { drawSprite, hasAnim } from '../assets';
-import { ANIMAL_BY_ID, ANIMALS, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
+import { animalBonusText, ANIMAL_BY_ID, ANIMALS, friendLevel, friendPoints, NIGHT_GLOW, RARITY_COLOR, type AnimalDef } from '../data/zoo';
 import { WISH_NAME } from '../data/zoo';
-import { fmt } from '../format';
+import { fmt, pct } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { GROUND_Y } from '../world/field';
@@ -100,7 +100,7 @@ class ZooPark {
         <div class="zp-title"><b>Tiergarten</b><span class="zp-stats"></span></div>
         <div class="zp-btns"><button class="px-btn zp-album">Sammlung</button><button class="px-btn zp-close">Zurück ✕</button></div>
       </div>
-      <div class="zp-hint">Tier anklicken = streicheln · Bläschen = Wunsch erfüllen</div>`;
+      <div class="zp-hint">Tier anklicken = streicheln · Bläschen = Wunsch erfüllen · Sammlung zeigt, was Tiere bringen</div>`;
     this.cv = root.querySelector('.zp-cv')!;
     this.ctx = this.cv.getContext('2d')!;
     this.tcv = root.querySelector('.zp-tx')!;
@@ -382,8 +382,9 @@ class ZooPark {
     } else {
       const ready = p.ready <= 0;
       this.g.zoo.pet(p);
-      this.text(w.x, top - 6, `♥ ${a.name}`, '#ff9ad0');
-      if (ready) this.text(w.x, top - 15, 'Streichel-Glück!', '#ffd166');
+      // Runde 30 (Wunsch der Person): was das Tier für immer bringt, und was Streicheln kurz bringt
+      this.text(w.x, top - 6, `♥ ${a.name} · gibt dir ${animalBonusText(this.g.s.zoo, w.id)}`, '#ff9ad0');
+      if (ready) this.text(w.x, top - 15, `Streicheln: Erz +${pct(this.g.st.zoo.petBuff)} kurz`, '#ffd166');
     }
     w.hearts = 1.3; w.wait = Math.max(w.wait, 1.3);
     for (let k = 0; k < 7; k++) this.fx.push({ kind: 'heart', x: w.x + (Math.random() - 0.5) * 14, y: top + 4, vx: (Math.random() - 0.5) * 10, vy: -16 - Math.random() * 14, life: 1.3, max: 1.3, color: k < 2 ? '#ff4a8a' : '#ff9ad0' });
@@ -400,9 +401,11 @@ class ZooPark {
     c.globalAlpha = alpha;
     c.font = `${Math.round(size * k)}px Silkscreen, monospace`;
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    const X = Math.round(x * k), Y = Math.round(y * k);
+    // Runde 30: längere Texte (Tier-Bonus) bleiben am Bildrand ganz im Bild
+    const tw = c.measureText(text).width, cw = c.canvas.width, pad = k * 3;
+    const X = Math.round(Math.max(tw / 2 + pad, Math.min(cw - tw / 2 - pad, x * k))), Y = Math.round(y * k);
     if (box) {
-      const w = c.measureText(text).width, h = size * k;
+      const w = tw, h = size * k;
       c.fillStyle = box; c.fillRect(Math.round(X - w / 2 - k * 2), Math.round(Y - h - k), Math.round(w + k * 4), Math.round(h + k * 2.4));
     }
     c.fillStyle = '#1a0e24'; c.fillText(text, X + Math.max(1, Math.round(k / 2)), Y + Math.max(1, Math.round(k / 2)));
@@ -825,6 +828,8 @@ class ZooPark {
       const y = top - (p?.wish && w.pet ? 16 : 6);
       this.txt(name, w.x, y - 4, RARITY_COLOR[a.rarity], 3.4, 1, 'rgba(20,10,34,0.85)');
       this.txt('♥'.repeat(lvl) || '·', w.x, y + 1, '#ff9ad0', 3);
+      // Runde 30 (Wunsch der Person): was das Tier für immer bringt
+      if (!w.baby) this.txt(`gibt dir ${animalBonusText(this.g.s.zoo, w.id)}`, w.x, y + 6, '#ffd166', 3, 1, 'rgba(20,10,34,0.85)');
       if (p?.wish && w.pet) this.txt(WISH_NAME[p.wish], w.x, w.y + 8, '#ffe0f0', 3, 1, 'rgba(20,10,34,0.75)');
     }
   }
@@ -928,7 +933,7 @@ class ZooPark {
       } else if (f.kind === 'spark') {
         c.fillStyle = f.color!; c.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
       } else {
-        this.txt(f.text!, f.x, f.y, f.color!, 3.4, a);
+        this.txt(f.text!, f.x, f.y, f.color!, 4.2, a);
       }
     }
     c.globalAlpha = 1;

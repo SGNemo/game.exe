@@ -154,7 +154,7 @@ export function newState(): GameState {
     gemsTotal: 0,
     look: newLook(),
     unlocked: {},
-    tips: {},
+    tips: { bau_v: 1 },
     autoOff: {},
     zoo: newZoo(),
     unlockVer: UNLOCK_VERSION,
