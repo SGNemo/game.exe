@@ -24,7 +24,7 @@ import { isBlockKind } from '../data/blocks';
 import { CAMP_HOUSE } from './expedition2';
 import { OreBodies } from './orebody';
 import { Relics } from './relicdraw';
-import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, ORE_VALUE, oreAt, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
+import { BLOCK, BRIDGE, DENSITY_ANIM, Field, GROUND_Y, LADDER, ORE_VALUE, oreAt, zoneIndex, ZONE_NOISE_SEED, EDGE_MIN_COLS, EDGE_PAD, SHAFT_COLS, SHAFT_ROWS, TRAMPOLINE, type SpecialChances } from './field';
 import { bandTint, geoFor, softNoise } from './geology';
 import { BoardArt } from './boardart';
 import { Sky } from './sky';
@@ -2808,7 +2808,7 @@ export class Game {
   /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
   offerBoon() {
     const b = this.boonState();
-    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices);
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices, this.boonZone());
     if (!ids.length) return;
     b.n++;
     // Bot wählt sofort; Runde 36: Schalter „Boni automatisch wählen“ (für alle, die lange weg sind) ebenso
@@ -2821,6 +2821,8 @@ export class Game {
     }
     this.boonFresh = true;
   }
+  /** Runde 37: Zone, in der gerade gegraben wird (für Zonen-Boni) */
+  boonZone(): number { return zoneIndex(this.field.depth0 + this.field.span / 2); }
   /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
   setBoonAuto(on: boolean) {
     this.boonAuto = on;
@@ -2853,7 +2855,7 @@ export class Game {
     if (now?.balls) { const v = Math.max(1, this.px.avgBall); const n = Math.round(now.balls * nm); this.rainBalls(n, v * n); }
     if (now?.coin && !inner) {
       coin = rnd() < 0.5 ? 'kopf' : 'zahl';
-      const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4).filter(x => x !== 'muenze').slice(0, coin === 'kopf' ? 2 : 1);
+      const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4, this.boonZone()).filter(x => x !== 'muenze' && !BOON_BY_ID[x]?.haken).slice(0, coin === 'kopf' ? 2 : 1);
       for (const x of more) got.push(...this.takeBoon(x, auto, true).got);
     }
     if (inner) return { got };

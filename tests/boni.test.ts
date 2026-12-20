@@ -73,3 +73,32 @@ describe('Boni-Sets (Runde 36)', () => {
     expect(setsOf('schatz').length).toBe(2);
   });
 });
+
+describe('Haken- und Zonen-Boni (Runde 37)', () => {
+  it('automatische Wahl nimmt keinen Bonus mit Haken, wenn es etwas anderes gibt', async () => {
+    const { bestBoon, BOONS } = await import('../src/data/boons');
+    const haken = BOONS.filter(b => b.haken).map(b => b.id);
+    expect(haken.length).toBeGreaterThanOrEqual(3);
+    expect(bestBoon([haken[0], 'erzregen', haken[1]])).toBe('erzregen');
+    expect(bestBoon([haken[0], haken[1]])).toBeTruthy();
+  });
+  it('Haken-Boni haben ein Plus und ein Minus', async () => {
+    const { BOONS, boonStats } = await import('../src/data/boons');
+    for (const b of BOONS.filter(x => x.haken)) {
+      const st = boonStats({ [b.id]: 1 });
+      const worse = st.dmg < 1 || st.speed < 1 || st.bite > 1 || st.rest > 1;
+      const better = st.dmg > 1 || st.speed > 1 || st.gold > 1 || st.offH > 0;
+      expect(worse && better).toBe(true);
+    }
+  });
+  it('Zonen-Boni kommen nur in ihrer Zone', async () => {
+    const { BOONS, rollBoons } = await import('../src/data/boons');
+    const zoneIds = new Set(BOONS.filter(b => b.zone !== undefined).map(b => b.id));
+    for (let z = 0; z < 6; z++) expect(BOONS.some(b => b.zone === z)).toBe(true);
+    for (let i = 0; i < 300; i++) {
+      const ids = rollBoons({}, true, rand, 3, 2);
+      for (const id of ids) if (zoneIds.has(id)) expect(BOONS.find(b => b.id === id)!.zone).toBe(2);
+      for (const id of rollBoons({}, true, rand, 3, -1)) expect(zoneIds.has(id)).toBe(false);
+    }
+  });
+});

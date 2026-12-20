@@ -2,6 +2,7 @@
 // Karten im Pixel-Stil mit eigenen kleinen Bildern (im Code gemalt, dunkler Rand automatisch), keine grellen Effekte.
 import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
 import type { Game } from '../world/game';
+import { ZONES } from '../data/zones';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { sfx } from '../sfx';
 import './boons.css';
@@ -30,6 +31,16 @@ const ICONS: Record<string, string[]> = {
   muenze: ['....yyyy....', '..yyyyyyyy..', '.yyoooooyyy.', '.yoyyyyyyoy.', 'yyoyywwyyoyy', 'yyoywyywyoyy', 'yyoyyywyyoyy', 'yyoyywyyyoyy', '.yoyyyyyyoy.', '.yyoyyyyyoy.', '..yyoooooy..', '....yyyy....'],
   klee: ['...gg..gg...', '..gggggggg..', '..ggnggngg..', '...gggggg...', '.gggg..gggg.', 'gngggggggngg', 'gggggggggggg', '.gggg..gggg.', '......n.....', '.....n......', '....n.......', '............'],
   zwilling: ['............', '..pp....pp..', '.pwpp..pwpp.', '.pppp..pppp.', '..pp....pp..', '............', '....y..y....', '.....yy.....', '....y..y....', '............', '............', '............'],
+  wackel: ['r...ssss...r', '.rssddddss..', '.sd..bb..ds.', 's....bb....s', '.....bb..r..', '.....bb.....', '..r..bb.....', '.....bb...r.', '.....bb.....', '.r...bb.....', '....bbbb....', '............'],
+  goldrausch: ['............', '.....y......', '....ywy.....', '....yyo.....', '.y.........y', 'yoy..yy..yoy', '.y..ywyy..y.', '...yyyyoy...', '..ywyyyyoo..', '.yyyyyyyyoo.', '............', '............'],
+  hetze: ['............', '....rrr.....', '....rrr.....', 'w...rrr.....', '....rrr.....', 'ww..rrrr....', '....rrrrrr..', 'www.rrrrrrr.', '....ddddddd.', '............', '............', '............'],
+  nachtwache: ['.....dd.....', '....d..d....', '...dddddd...', '...dyyyyd...', '...dywwyd...', '...dywwyd...', '...dyyyyd...', '...dyyyyd...', '...dddddd...', '....dddd....', '............', '............'],
+  wurzelpfad: ['bbbbbbbbbbbb', '..b...b..b..', '..b..bb..b..', '.bb..b...bb.', '.b...b....b.', '.b..bb....bb', 'bb..b......b', 'b...bg.....g', 'g...g.......', '............', '............', '............'],
+  lehmkrug: ['............', '....oooo....', '.....oo.....', '....oooo.o..', '...oooooo.o.', '..oooooooo.o', '..ogggggoo.o', '..oooooooo..', '...oooooo...', '....oooo....', '............', '............'],
+  tropfquelle: ['.....c......', '.....c......', '....ccc.....', '....ccc.....', '...ccwcc....', '...cwccc....', '..ccwcccc...', '..cccccpc...', '..ccccccc...', '...ccccc....', '....ccc.....', '............'],
+  kristallklang: ['..........w.', '.....p...ww.', '....pwp...w.', '....pwp..ww.', '...pwppp....', '...pwppp....', '..pwppppp...', '..pwppppp...', '..ppppppp...', '...ppppp....', '....ppp.....', '............'],
+  obsidian: ['..........ss', '.........sdd', '........sdd.', '.......sdd..', '......sdd...', '.....sdd....', '....sdd.....', '..bsdd......', '..bbd.......', '.bbb........', 'bb..........', '............'],
+  glutherz: ['............', '.rr....rr...', 'roorr.rroo..', 'royyorroyor.', 'roywyyoyyor.', '.royyyyyyr..', '..royyyyor..', '...royyor...', '....roor....', '.....rr.....', '............', '............'],
 };
 
 /** Bild eines Bonus als kleine Leinwand (14×14 mit Rand), per CSS ganzzahlig hochskaliert. */
@@ -68,7 +79,7 @@ function setsHtml(have: Record<string, number>): string {
 }
 
 function autoHtml(): string {
-  return `<label class="bauto"><input type="checkbox" class="bauto-cb"${boonAutoOn() ? ' checked' : ''}> Boni automatisch wählen <small>(nimmt immer den stärksten, gut wenn du lange weg bist)</small></label>`;
+  return `<label class="bauto"><input type="checkbox" class="bauto-cb"${boonAutoOn() ? ' checked' : ''}> Boni automatisch wählen <small>(nimmt den stärksten, nie einen mit Haken; gut, wenn du lange weg bist)</small></label>`;
 }
 
 function wireAuto(p: HTMLElement, game: Game) {
@@ -84,12 +95,13 @@ function wireAuto(p: HTMLElement, game: Game) {
 function cardHtml(d: BoonDef, have: number, i: number, all: Record<string, number> = {}): string {
   const lv = d.max > 0 ? boonLevelTxt(d, have + 1) : '';
   const kind = d.max === 0 ? 'sofort' : have > 0 ? 'stärker' : 'neu';
-  return `<button class="bcard r-${d.rarity}" data-id="${d.id}" style="--i:${i}">
+  return `<button class="bcard r-${d.rarity}${d.haken ? ' haken' : ''}" data-id="${d.id}" style="--i:${i}">
     <span class="brar">${RARITY_NAME[d.rarity]}</span>
     <span class="bpic" data-icon="${d.id}"></span>
     <b>${esc(d.name)}</b>
     <span class="btxt">${esc(d.text).replace(/ %/g, '&nbsp;%')}</span>
     <small class="bkind">${kind === 'sofort' ? 'Sofort' : kind === 'stärker' ? `Stufe ${lv}` : lv ? `Stufe ${lv}` : 'Für diesen Lauf'}</small>
+    ${d.haken ? '<span class="btag haken" title="Stärker als sonst, aber mit Nachteil. Die automatische Wahl nimmt das nie.">Mit Haken</span>' : ''}${d.zone !== undefined ? `<span class="btag zone" title="Kommt nur in dieser Zone">Nur hier: ${esc(ZONES[d.zone]?.name ?? '')}</span>` : ''}
     ${setTags(d.id, all)}
   </button>`;
 }
