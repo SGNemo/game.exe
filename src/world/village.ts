@@ -62,6 +62,8 @@ export interface EnvProp {
   kind: string; x: number; light: boolean; w: number; tier?: number;
   /** Häuser: Stockwerke über dem Erdgeschoss und Nummer (für Zufalls-Deko) */
   floors?: number; n?: number;
+  /** Runde 32: echte Stockwerke (floors = sichtbare, höchstens `showCap`). */
+  realFloors?: number;
   /** Gesperrter Bauplatz: Name und Bedingung */
   lockName?: string; lockText?: string;
 }
@@ -192,9 +194,12 @@ export class Village {
       if (b === 'house') {
         const kind = 'house_' + HOUSE_STYLES[this.styleOf(houseN)];
         const fl = floors[houseN] ?? 0;
-        const x = place(side, kind, { tier, floors: fl, n: houseN });
+        // Runde 32 (Wunsch der Person: keine schmalen Hochhaus-Türme): höchstens 1-3 Stockwerke sichtbar (fest je Haus),
+        // die übrigen zeigt der Dachaufbau (Gaube, Türmchen, Doppel-Schornstein)
+        const cap = showCap(houseN, kind);
+        const x = place(side, kind, { tier, floors: Math.min(fl, cap), realFloors: fl, n: houseN });
         const before = this.floorMem.get(houseN);
-        if (before !== undefined && fl > before) this.buildFx.push({ x, top: -this.houseTop(kind, fl), t: 1.4 });
+        if (before !== undefined && fl > before) this.buildFx.push({ x, top: -this.houseTop(kind, Math.min(fl, cap)), t: 1.4 });
         this.floorMem.set(houseN, fl);
         this.g.houses.push({ x, used: used[this.g.houses.length] ?? 0 });
         houseN++;
@@ -1443,7 +1448,7 @@ export class Village {
     if (p.kind.startsWith('house_')) {
       const hs = g.houses.find(h => h.x === p.x);
       title = `Haus ${(p.n ?? 0) + 1}`;
-      lines.push(`${(p.floors ?? 0) + 1} Stockwerk${p.floors ? 'e' : ''} · ${hs && hs.used > 0 ? `${hs.used} Krümel schlafen hier` : 'gerade schläft niemand hier'}`);
+      lines.push(`${(p.realFloors ?? p.floors ?? 0) + 1} Stockwerk${(p.realFloors ?? p.floors) ? 'e' : ''} · ${hs && hs.used > 0 ? `${hs.used} Krümel schlafen hier` : 'gerade schläft niemand hier'}`);
       const people = this.villagers.filter(v => !v.courier && this.life.homeX(v) === p.x);
       if (people.length) lines.push(`Hier wohnen: ${people.slice(0, 3).map(v => this.life.nameOf(v) + (v.job ? ` (${v.job.name})` : '')).join(', ')}${people.length > 3 ? ' …' : ''}`);
       // Runde 10: Ausbaustufe und Stil (Stil per Klick wählbar, bleibt für immer)
@@ -1717,12 +1722,7 @@ export class Village {
     if (own('deco_pumpkin') && ((h >>> 16) & 7) === 2) put('deco_pumpkin', -half - 3, -8);
     if (own('deco_lantern') && ((h >>> 18) & 3) === 3) put('deco_lantern', half + 3, -12);
     if (own('deco_birdhouse') && fl >= 1 && ((h >>> 20) & 3) === 0) put('deco_birdhouse', -half - 4, base - storey * fl);
-    if (own('deco_antenna') && ((h >>> 22) & 3) === 1) { put('deco_antenna', -4, roofTop - 2); return; }
-    if (((h >>> 7) & 3) === 3) { // Wetterfahne
-      ctx.fillStyle = '#8a7a9a'; ctx.fillRect(x, roofTop - 5, 1, 5);
-      const d = Math.sin(t * 0.4 + x) > 0 ? 1 : -1;
-      ctx.fillStyle = '#c8a86a'; ctx.fillRect(d > 0 ? x + 1 : x - 3, roofTop - 5, 3, 1);
-    }
+    // Runde 32 (Wunsch der Person): keine Antenne und keine Wetterfahne mehr auf dem Dach
     if (((h >>> 9) & 3) === 1) { // Schild an der Tür
       if (own('deco_sign')) put('deco_sign', -half - 4, -8);
       else { ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x - half - 4, -10, 5, 3); ctx.fillRect(x - half - 2, -7, 1, 7); }
@@ -1772,9 +1772,9 @@ export class Village {
    * Taubenschlag oder Doppel-Schornstein. So wird die Dach-Linie unruhig wie in einem echten Dorf.
    */
   roofExtra(p: EnvProp): number {
-    if (!p.kind.startsWith('house_') || (p.floors ?? 0) < 2) return 0;
-    const h = hashN((p.n ?? 0) * 7 + 3);
-    return [0, 1, 2, 0, 3, 4, 2, 1][h % 8];
+        // Runde 32: Dachaufbauten wirkten wie Kisten auf dem Dach, deshalb aus (Code bleibt für später)
+    void p;
+    return 0;
   }
   roofExtraH(p: EnvProp): number { return [0, 6, 13, 10, 9][this.roofExtra(p)]; }
   private drawRoofExtra(ctx: CanvasRenderingContext2D, p: EnvProp, dark: boolean) {
@@ -1845,25 +1845,17 @@ export class Village {
         ctx.fillRect(Math.round(cx - 1 + Math.sin(ph * 5 + k) * 2), Math.round(cy - 8 - ph * 12), 2, 2);
       }
     }
-    if (tier >= 4) { // Fahne auf dem Dach
-      const fx = x - side * 4, fy = top + 2;
-      const wave = Math.sin(t * 3 + x) > 0 ? 1 : 0;
-      ctx.fillStyle = ['#ff6a8a', '#6ad0ff', '#ffd36a'][h % 3];
-      ctx.fillRect(fx + 1, fy - 10 + wave, 5, 2); ctx.fillRect(fx + 1, fy - 8 + wave, 3, 1);
-    }
-    if (tier >= 5) { // goldene Spitze und bunte Lichterkette unter dem Dach
-      ctx.fillStyle = '#ffd76a'; ctx.fillRect(x, top - 4, 1, 5); ctx.fillRect(x - 1, top - 5, 3, 2);
-      if (Math.sin(t * 2 + x) > 0.7) { ctx.fillStyle = '#fff6c0'; ctx.fillRect(x - 2, top - 5, 1, 1); ctx.fillRect(x + 2, top - 5, 1, 1); }
-      const cols = ['#ffd36a', '#ff8ad8', '#8af0ff'];
+    // Runde 32 (Wunsch der Person: komische Flaggen): keine Fahne und keine Goldspitze mehr auf dem Dach
+    if (tier >= 5) { // warme Lichterkette unter dem Dach, feste Farben (kein Blinken)
+      const cols = ['#ffd36a', '#ffb07a', '#ffe0a0'];
       for (let k = -half - 1, i = 0; k <= half + 1; k += 3, i++) {
-        const on = ((i + Math.floor(t * 2.5)) % 4) !== 0;
-        ctx.fillStyle = on ? cols[i % 3] : '#4a3a5a';
+        ctx.fillStyle = cols[i % 3];
         ctx.fillRect(x + k, eave + 1 + (i & 1), 1, 1);
       }
     }
   }
   /** Feste Teile der Haus-Ausbaustufen (ohne Bewegung). */
-  private tierStatic(ctx: CanvasRenderingContext2D, x: number, tier: number, fl: number, top: number, side: number, half: number, eave: number) {
+  private tierStatic(ctx: CanvasRenderingContext2D, x: number, tier: number, fl: number, _top: number, side: number, half: number, eave: number) {
     const cx = x + side * Math.min(7, half - 3), cy = eave - 5;
     ctx.fillStyle = '#4a2e36'; ctx.fillRect(cx - 2, cy - 5, 4, 6);
     ctx.fillStyle = '#7a4a52'; ctx.fillRect(cx - 3, cy - 6, 6, 2);
@@ -1879,9 +1871,7 @@ export class Village {
       for (let k = -17; k <= 17; k += 3) ctx.fillRect(x + k, -3, 1, 3);
       ctx.fillRect(x - 17, -2, 35, 1);
     }
-    if (tier >= 4) { // Fahnenmast, Balkon am obersten Stockwerk
-      const fx = x - side * 4, fy = top + 2;
-      ctx.fillStyle = '#9a8aaa'; ctx.fillRect(fx, fy - 10, 1, 10);
+    if (tier >= 4) { // Balkon am obersten Stockwerk (Runde 32: ohne Fahnenmast)
       if (fl >= 1) {
         const by = eave + 12, bx = side > 0 ? x - half - 5 : x + half - 1;
         ctx.fillStyle = '#3a2a3a'; ctx.fillRect(bx, by, 7, 1);
@@ -2079,6 +2069,13 @@ const HOUSE_LOOK: Record<string, { w: number; base: number; storey: number; roof
   g: { w: 26, base: 13, storey: 10, roofH: 9, wall: '#5a3e2a', trim: '#3a2818', roof: '#c89a48' },
   h: { w: 18, base: 15, storey: 13, roofH: 16, wall: '#3a2a5a', trim: '#24183a', roof: '#3a8a8a' },
 };
+
+/** Runde 32: wie viele Stockwerke ein Haus höchstens zeigt (fest je Haus: 1, 2 oder selten 3), damit keine Hochhaus-Türme entstehen. */
+export function showCap(n: number, kind = ''): number {
+  const c = [2, 1, 2, 3, 2, 1, 2][hashN(n * 5 + 2) % 7];
+  // schmale Stile (Türmchenhaus, Pilzhaus) höchstens 1 bzw. 2 Stockwerke
+  return kind.endsWith('_h') ? Math.min(1, c) : kind.endsWith('_e') ? Math.min(2, c) : c;
+}
 
 function hashN(n: number): number {
   let h = Math.imul(n + 1, 2654435761) >>> 0;
