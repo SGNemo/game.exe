@@ -53,8 +53,8 @@ export interface GameState {
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
-  /** Runde 33: Spar-Ziel (Upgrade-Id). Erz bis zum Preis der nächsten Stufe ist zurückgelegt (data/upgrades.ts goalDef). */
-  saveGoal?: string;
+  /** Runde 33/36: Spar-Ziele (Upgrade-Ids, Reihenfolge = Vorrang). Erz und Material dafür sind zurückgelegt (data/upgrades.ts goalList). */
+  saveGoals?: string[];
   gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number; goldTickets?: number; doubleWins?: number; bonusRounds?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
@@ -201,7 +201,9 @@ export function deserialize(raw: string): GameState | null {
     // Runde 20: unterwegs getragene Fundstücke gehen nie verloren: beim Laden sofort gutschreiben
     if (Array.isArray(data.relicCarry)) for (const id of data.relicCarry) if (typeof id === 'string') s.relics[id] = (s.relics[id] || 0) + 1;
     s.relicCarry = [];
-    s.saveGoal = typeof data.saveGoal === 'string' ? data.saveGoal : undefined;
+    // Runde 36: mehrere Ziele; alte Stände hatten ein einzelnes `saveGoal`
+    s.saveGoals = Array.isArray(data.saveGoals) ? data.saveGoals.filter((x: unknown) => typeof x === 'string').slice(0, 3) : typeof data.saveGoal === 'string' ? [data.saveGoal] : [];
+    delete (s as { saveGoal?: unknown }).saveGoal;
     s.zoneOre = { ...(data.zoneOre || {}) };
     s.stubeKr = Array.isArray(data.stubeKr) ? data.stubeKr.filter((x: unknown) => typeof x === 'string') : [];
     s.fused = {};

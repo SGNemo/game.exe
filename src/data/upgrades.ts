@@ -1,5 +1,5 @@
 // Erz-Upgrades. Effekte werden in stats.ts ausgewertet, hier stehen nur Namen, Kosten und Texte.
-import { hasMats, payMats } from './buildmats';
+import { matCost, payMats, type Mat } from './buildmats';
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
@@ -405,51 +405,98 @@ export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= hardMax(s, u)) continue;
-    if (!hasMats(s, u.id)) continue; // Runde 12: Gebäude brauchen Baumaterial
+    if (!hasMatsFor(s, u.id)) continue; // Runde 12: Gebäude brauchen Baumaterial (Runde 36: ohne das der Spar-Ziele)
     const c = levelCost(u, lvl, costMult(s, u), capOf(s, u), memOf(s, u));
     if (c < bc) { bc = c; best = u; }
   }
   // Runde 33 (Wunsch der Person): Erz fürs Spar-Ziel ist zurückgelegt, Auto-Käufe brechen es nicht an
-  if (!best || bc > (best.id === s.saveGoal ? s.ore : spendableOre(s)) * share) return null;
+  if (!best || bc > goalBudget(s, best.id) * share) return null;
   payMats(s, best.id);
   s.ore -= bc;
   s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;
   return best.id;
 }
 
-// ---------------- Spar-Ziel (Runde 33, Wunsch der Person) ----------------
-// Ein Upgrade lässt sich anpinnen. Erz bis zum Preis seiner nächsten Stufe ist dann zurückgelegt: andere Käufe
-// (von Hand, Vorarbeiter, Lauf-Automatiken, Glücksautomat) dürfen nur den Rest ausgeben. Ohne Ziel ändert sich nichts.
+// ---------------- Spar-Ziele (Runde 33/36, Wunsch der Person) ----------------
+// Bis zu MAX_GOALS Upgrades lassen sich anpinnen, in einer Reihenfolge. Erz bis zum Preis ihrer nächsten Stufe
+// und das Baumaterial dafür (Stein, Holz …) sind zurückgelegt: andere Käufe (von Hand, Vorarbeiter,
+// Lauf-Automatiken, Glücksautomat, Klebefallen) dürfen nur den Rest ausgeben. Ein Ziel darf alles nehmen, was
+// nicht für die Ziele vor ihm zurückgelegt ist. Ohne Ziel ändert sich nichts (der Bot setzt nie eins).
 
-/** Das angepinnte Upgrade, solange es eine nächste Stufe hat (sonst null). */
-export function goalDef(s: GameState): UpgradeDef | null {
-  const id = s.saveGoal;
-  if (!id) return null;
-  const u = UPGRADE_BY_ID[id];
-  if (!u || !isVisible(s, u) || (s.upgrades[id] || 0) >= hardMax(s, u)) return null;
-  return u;
+/** So viele Spar-Ziele gleichzeitig. */
+export const MAX_GOALS = 3;
+
+/** Die angepinnten Upgrades in ihrer Reihenfolge, nur die mit einer nächsten Stufe. */
+export function goalList(s: GameState): UpgradeDef[] {
+  const out: UpgradeDef[] = [];
+  for (const id of s.saveGoals ?? []) {
+    const u = UPGRADE_BY_ID[id];
+    if (u && isVisible(s, u) && (s.upgrades[id] || 0) < hardMax(s, u) && !out.includes(u)) out.push(u);
+  }
+  return out;
 }
-/** Preis der nächsten Stufe des Spar-Ziels (Infinity ohne Ziel). */
-export function goalCost(s: GameState): number {
-  const u = goalDef(s);
-  if (!u) return Infinity;
+/** Erstes Spar-Ziel (oder null). */
+export function goalDef(s: GameState): UpgradeDef | null { return goalList(s)[0] ?? null; }
+/** Preis der nächsten Stufe eines Upgrades. */
+export function nextLevelCost(s: GameState, u: UpgradeDef): number {
   return levelCost(u, s.upgrades[u.id] || 0, costMult(s, u), capOf(s, u), memOf(s, u));
 }
-/** So viel Erz ist gerade fürs Spar-Ziel zurückgelegt. */
+/** Preis der nächsten Stufe des ersten Spar-Ziels (Infinity ohne Ziel). */
+export function goalCost(s: GameState): number {
+  const u = goalDef(s);
+  return u ? nextLevelCost(s, u) : Infinity;
+}
+/** Stelle des Upgrades in der Ziel-Liste (alle gültigen Ziele zählen, sonst -1). */
+function goalIndex(s: GameState, id?: string): number {
+  return id === undefined ? -1 : goalList(s).findIndex(u => u.id === id);
+}
+/** Erz, das für die Ziele vor Stelle `upto` (bzw. alle, -1) zurückgelegt ist (ohne Deckel durch s.ore). */
+function heldFor(s: GameState, upto: number): number {
+  const l = goalList(s), n = upto < 0 ? l.length : upto;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += nextLevelCost(s, l[i]);
+  return sum;
+}
+/** So viel Erz ist gerade für alle Spar-Ziele zurückgelegt. */
 export function reservedOre(s: GameState): number {
-  const c = goalCost(s);
-  return Number.isFinite(c) ? Math.max(0, Math.min(s.ore, c)) : 0;
+  return Math.max(0, Math.min(s.ore, heldFor(s, -1)));
+}
+/** So viel Erz darf für dieses Upgrade ausgegeben werden (Ziel: alles außer den Zielen davor; sonst nur der Rest). */
+export function goalBudget(s: GameState, id?: string): number {
+  return Math.max(0, s.ore - heldFor(s, goalIndex(s, id)));
 }
 /** So viel Erz darf für alles andere ausgegeben werden. */
-export function spendableOre(s: GameState): number {
-  return Math.max(0, s.ore - reservedOre(s));
-}
-/** Darf ein Kauf über `cost` Erz für dieses Upgrade (id) gerade passieren, ohne das Spar-Ziel anzubrechen? */
+export function spendableOre(s: GameState): number { return goalBudget(s); }
+/** Darf ein Kauf über `cost` Erz für dieses Upgrade (id) gerade passieren, ohne ein Spar-Ziel anzubrechen? */
 export function canSpend(s: GameState, cost: number, id?: string): boolean {
-  return cost <= (id !== undefined && id === s.saveGoal ? s.ore : spendableOre(s));
+  return cost <= goalBudget(s, id);
 }
-/** Ist das Spar-Ziel erreicht (genug Erz und Material)? */
+/** Für die Ziele vor Stelle `upto` (bzw. alle) zurückgelegtes Material. */
+export function heldMats(s: GameState, upto = -1): Partial<Record<Mat, number>> {
+  const l = goalList(s), n = upto < 0 ? l.length : upto;
+  const out: Partial<Record<Mat, number>> = {};
+  for (let i = 0; i < n; i++) for (const [m, k] of Object.entries(matCost(s, l[i].id)) as [Mat, number][]) out[m] = (out[m] || 0) + k;
+  return out;
+}
+/** So viel von einem Material darf frei ausgegeben werden (ohne das für Spar-Ziele zurückgelegte). */
+export function freeMat(s: GameState, m: Mat): number {
+  return Math.max(0, (s.mats[m] || 0) - (heldMats(s)[m] || 0));
+}
+/** Wie hasMats, aber Material der Spar-Ziele (davor) bleibt liegen. */
+export function hasMatsFor(s: GameState, id: string): boolean {
+  const need = matCost(s, id) as Partial<Record<Mat, number>>;
+  const keys = Object.keys(need) as Mat[];
+  if (!keys.length) return true;
+  const held = heldMats(s, goalIndex(s, id));
+  for (const m of keys) if ((s.mats[m] || 0) - (held[m] || 0) < (need[m] || 0)) return false;
+  return true;
+}
+/** Ist dieses Ziel erreicht (genug Erz und Material, ohne die Ziele davor anzubrechen)? */
+export function goalReadyFor(s: GameState, u: UpgradeDef): boolean {
+  return nextLevelCost(s, u) <= goalBudget(s, u.id) && hasMatsFor(s, u.id);
+}
+/** Ist das erste Spar-Ziel erreicht? */
 export function goalReady(s: GameState): boolean {
   const u = goalDef(s);
-  return !!u && goalCost(s) <= s.ore && hasMats(s, u.id);
+  return !!u && goalReadyFor(s, u);
 }
