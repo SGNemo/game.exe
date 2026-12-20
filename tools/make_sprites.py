@@ -1851,6 +1851,7 @@ def main():
     import sprites_flausch  # Flausch-Krümel (flauschiger Schnee-Krümel), läuft direkt nach sprites_leben
     import sprites_mythisch  # Runde 33: Mythische Krümel (Mond, Phönix, Uhrwerk), läuft direkt nach sprites_flausch
     import sprites_kruemel37  # Runde 37: Igel, Wolke, Laterne, Golem, läuft direkt nach sprites_mythisch
+    import sprites_helden  # Runde 38: Helden-Krümel, läuft direkt nach sprites_kruemel37
     import sprites_spielstube  # Runde 25: Spielstube in der Brett-Halle
     import sprites_round13  # Runde 10: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere je Biom, Burg/Sternwarte/Zeppelin
     import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
@@ -1935,6 +1936,7 @@ def main():
     sprites_flausch.add_workers5(sheets)  # Flausch-Krümel (gleicher Grund)
     sprites_mythisch.add_workers6(sheets)  # Runde 33: Mythische Krümel (gleicher Grund)
     sprites_kruemel37.add_workers7(sheets)  # Runde 37: mehr Krümel (gleicher Grund)
+    sprites_helden.add_heroes(sheets)  # Runde 38: Helden-Krümel
     sprites_round3.add_round3(sheets)
     import sprites_kruemel_ikon  # Runde 33: jede Krümel-Art eigene klare Farbe + Merkmal (vor Skins/Gesichtern)
     sprites_kruemel_ikon.add_ikon(sheets)

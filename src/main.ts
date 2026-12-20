@@ -15,6 +15,7 @@ import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Ka
 import './ui/milestones.css';
 import './ui/intro.css'; // Runde 20: Intro beim ersten Start // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
 import './ui/savegoal.css'; // Runde 33: Spar-Ziel, wichtige Upgrades
+import './ui/helden.css'; // Runde 38: Helden-Krümel
 import './ui/clean.css'; // Runde 25: aufgeräumte Oberfläche (zuletzt laden)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
@@ -63,6 +64,7 @@ import { openZooPark } from './ui/zoopark';
 import './ui/zoopark.css';
 import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
+import { showHeroFind } from './ui/helden';
 import { reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -279,6 +281,7 @@ async function start() {
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
+  game.onHero = h => showHeroFind(game, h); // Runde 38: Helden-Krümel
   initBoonHud(game); // Runde 34: Boni-Wahl
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
