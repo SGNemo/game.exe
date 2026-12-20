@@ -1099,6 +1099,147 @@ EXTRA = {
 }
 
 
+# ---------------------------------------------------------------- Sonderblöcke (Runde 31)
+# Volle 16×16-Kacheln (das Spiel franst die Kanten selbst aus), deshalb deckend und ohne Umriss außen.
+def _hash(x, y, k):
+    n = (x * 374761393 + y * 668265263 + k * 2246822519) & 0xffffffff
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xffffffff
+    return (n ^ (n >> 16)) / 0xffffffff
+
+
+BLOCK_PAL = {
+    # Urgestein: warmer, alter Fels, goldene Einschlüsse
+    'U': '#8a7254', 'u': '#66523e', 'V': '#4a3c32', 'o': '#302622', 'X': '#1a1412', 'N': '#e8cc8a', 'n': '#b08a44',
+    # Kristallpanzer: lila Platten
+    'L': '#bcaaf4', 'l': '#806cd8', 'k': '#5a48b0', 'K': '#382a74', 'Z': '#1a1234',
+    # Glutkern: Basalt mit glühenden Rissen
+    'b': '#4a2a2c', 'B': '#62383a', 'd': '#2e1a1e', 'D': '#180c10', 'F': '#ffd27a', 'f': '#f08a3a', 'x': '#b0402a',
+}
+
+
+def _tile_img(rows):
+    im = Image.new('RGBA', (16, 16))
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = hexc(BLOCK_PAL[rows[y][x]])
+    return im
+
+
+def _voronoi(seeds):
+    """Zelle und Abstand zur Grenze je Pixel (kachelbar: Nachbar-Kopien der Saatpunkte)."""
+    own, edge = {}, {}
+    pts = [(sx + ox, sy + oy, n) for n, (sx, sy) in enumerate(seeds) for ox in (-16, 0, 16) for oy in (-16, 0, 16)]
+    for y in range(16):
+        for x in range(16):
+            d = sorted(((x - a) ** 2 + (y - b) ** 2, n) for (a, b, n) in pts)
+            own[x, y] = d[0][1]
+            edge[x, y] = math.sqrt(d[1][0]) - math.sqrt(d[0][0])
+    return own, edge
+
+
+def urgestein(v):
+    """Uralter Fels aus runden Brocken mit dunklen Fugen; in einem Brocken ein goldener Fund (Ammonit, Rune, Ader, Knolle)."""
+    seeds = [[(4, 4), (12, 6), (6, 12), (13, 14)], [(5, 6), (12, 3), (11, 12), (3, 14)],
+             [(8, 5), (3, 11), (12, 12)], [(4, 3), (11, 8), (5, 13), (14, 2)]][v]
+    own, edge = _voronoi(seeds)
+    rows = [['V'] * 16 for _ in range(16)]
+    for (x, y), e in edge.items():
+        sx, sy = seeds[own[x, y]]
+        lit = (x - sx) + (y - sy)
+        h = _hash(x, y, 7 + v)
+        if e < 1.0:
+            c = 'X'
+        elif e < 1.8:
+            c = 'o' if lit > -1 else 'u'
+        else:
+            c = 'U' if lit < -3 else 'u' if lit < 2 else 'V'
+            if h < .08:
+                c = 'o'
+            elif h > .95 and c != 'U':
+                c = 'U'
+        rows[y][x] = c
+    cx, cy = seeds[0]
+    if v == 0:  # Ammonit
+        for (dx, dy, c) in ((0, 0, 'n'), (1, 0, 'N'), (1, 1, 'n'), (0, 1, 'n'), (-1, 1, 'N'), (-1, 0, 'n'), (-1, -1, 'N'), (0, -1, 'N'),
+                            (1, -1, 'N'), (2, -1, 'n'), (2, 0, 'N'), (2, 1, 'n'), (2, 2, 'n'), (1, 2, 'n'), (0, 2, 'o'), (-1, 2, 'n')):
+            rows[cy + dy][cx + dx] = c
+    elif v == 1:  # Rune
+        for (dx, dy) in ((0, -2), (0, -1), (0, 0), (0, 1), (0, 2), (1, -1), (2, -2), (1, 1), (2, 2)):
+            rows[cy + dy][cx + dx] = 'N'
+            if rows[cy + dy + 1][cx + dx] not in 'N':
+                rows[cy + dy + 1][cx + dx] = 'o'
+    elif v == 2:  # Goldader quer
+        for x in range(3, 13):
+            y = cy + round(math.sin(x * .7) * 1.2)
+            rows[y][x] = 'N' if x % 3 else 'n'
+            rows[y + 1][x] = 'n' if x % 2 else 'o'
+    else:  # Goldknolle
+        for (dx, dy, c) in ((0, 0, 'N'), (1, 0, 'n'), (0, 1, 'n'), (1, 1, 'n'), (-1, 0, 'n'), (0, -1, 'N'), (2, 1, 'o'), (1, 2, 'o')):
+            rows[cy + dy][cx + dx] = c
+    return _tile_img(rows)
+
+
+def panzer(v):
+    """Kristallpanzer: Kruste aus lila Kristall-Facetten, jede Fläche flach schattiert, heller Grat oben links, dunkle Fugen."""
+    seeds = [[(3, 3), (10, 2), (14, 9), (7, 9), (2, 13), (11, 14)], [(5, 2), (13, 4), (9, 9), (2, 9), (6, 14), (14, 14)],
+             [(2, 5), (8, 3), (14, 2), (11, 10), (5, 11), (13, 15)], [(4, 4), (12, 3), (8, 8), (3, 12), (12, 12), (8, 15)]][v]
+    own, edge = _voronoi(seeds)
+    tone = ['l', 'k', 'K', 'k', 'l', 'K']
+    rows = [['K'] * 16 for _ in range(16)]
+    for (x, y), e in edge.items():
+        n = own[x, y]
+        if e < 1.0:
+            c = 'Z'
+        else:
+            c = tone[(n + v) % 6]
+            # heller Grat an der Kante oben/links der Facette
+            up = own.get((x, y - 1), n) != n or own.get((x - 1, y), n) != n
+            if e < 2.0 and up:
+                c = 'L' if c != 'K' else 'l'
+        rows[y][x] = c
+    sx, sy = seeds[0]
+    rows[sy][sx] = 'L'
+    return _tile_img(rows)
+
+
+def glut(v):
+    """Glutkern: dunkler Basalt mit Rissen, die von innen glühen; in der Mitte ein heißer Kern."""
+    rows = [['b'] * 16 for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            h = _hash(x, y, 40 + v)
+            rows[y][x] = 'B' if h < .18 else 'd' if h > .8 else 'b'
+            if (x + y) % 7 == 0 and h < .5:
+                rows[y][x] = 'B'
+    cx, cy = [(8, 8), (7, 9), (9, 7), (8, 9)][v]
+    # Risse vom Kern nach außen (zur Kante, damit Nachbarn passen)
+    rng = [((0, -1), (1, 1), (-1, 1)), ((1, 0), (-1, -1), (0, 1)), ((-1, 0), (1, -1), (1, 1)), ((0, 1), (1, -1), (-1, -1))][v]
+    for k, (dx, dy) in enumerate(rng):
+        x, y = cx, cy
+        for st in range(9):
+            jx = 1 if _hash(st, k, v) > .7 else 0
+            x += dx if dx else (jx if st % 2 else -jx)
+            y += dy if dy else (jx if st % 2 else -jx)
+            if not (0 <= x < 16 and 0 <= y < 16):
+                break
+            rows[y][x] = 'f' if st < 3 else 'x'
+            for (ax, ay) in ((x + 1, y), (x, y + 1)):
+                if 0 <= ax < 16 and 0 <= ay < 16 and rows[ay][ax] not in 'fxF':
+                    rows[ay][ax] = 'D'
+    for (dx, dy) in ((-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (0, -2)):
+        rows[cy + dy][cx + dx] = 'f'
+    for (dx, dy) in ((0, 0), (-1, 0), (0, -1)):
+        rows[cy + dy][cx + dx] = 'F'
+    for (dx, dy) in ((-2, -2), (2, -2), (-3, 1), (3, 1), (-1, 3), (1, 3), (2, 2), (-2, 2)):
+        if rows[cy + dy][cx + dx] not in 'fxF':
+            rows[cy + dy][cx + dx] = 'D'
+    return _tile_img(rows)
+
+
+BLOCK_DRAW = {'urgestein': urgestein, 'panzer': panzer, 'glut': glut}
+
+
 def frames_for(kind, table=None):
     fn, n, ramps = (table or DRAW)[kind]
     return [to_img(fn(v), ramps[v] if ramps else 'lila') for v in range(n)]
@@ -1123,6 +1264,15 @@ def add_hoehlendeko(sheets):
     for name, table in EXTRA.items():
         if name in sheets:
             sheets[name] = _replace(sheets[name], table)
+    if 'block_kind' in sheets:
+        img, fw, fh, anims = sheets['block_kind']
+        img = img.copy()
+        cols = img.width // fw
+        for kind, fn in BLOCK_DRAW.items():
+            for k, f in enumerate(anims[kind]['frames']):
+                im = fn(k % 4)
+                img.paste(im, ((f % cols) * fw, (f // cols) * fh))
+        sheets['block_kind'] = (img, fw, fh, anims)
 
 
 def _replace(sheet, table):

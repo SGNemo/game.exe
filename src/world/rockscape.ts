@@ -1059,20 +1059,15 @@ export class Rockscape {
           // Pilzchen (manche leuchten sanft)
           const mx = L + 3 + Math.floor(hB * 10), lit = !cool || hB < 0.4;
           const hot = st === 'magma' || st === 'kern' || st === 'asche';
-          const cap = hot ? '#ff9a5a' : lit ? '#7ae0ff' : '#d06a5a';
-          R('#e8dcc8', mx, T - 3, 1, 3);
-          R(cap, mx - 1, T - 4, 3, 1); R(cap, mx, T - 5, 1, 1);
+          const cap = hot ? EDGE_CAP.hot : lit ? EDGE_CAP.lit : EDGE_CAP.red;
+          edgeArt(R, EDGE_SHROOM, mx - 2, T - 5, { C: cap[0], c: cap[1], q: cap[2] }, hB > 0.5);
           if (lit && !g.fogAt(mx, T - 4)) glows.push([mx, T - 4, hot ? '255,150,90' : '122,224,255', 6, 0.22 + 0.06 * Math.sin(t * 0.8 + hA * 9)]);
         } else if (hA < 0.16) {
-          R(pal[3], L + 4 + Math.floor(hB * 7), T - 2, 3, 2);
-          R(pal[4], L + 4 + Math.floor(hB * 7), T - 3, 2, 1);
+          edgeArt(R, EDGE_PEBBLE, L + 4 + Math.floor(hB * 7), T - 3, { 2: pal[2], 3: pal[3], 4: pal[4] }, hB > 0.5);
         } else if (hA < 0.2 && cool && near) {
           // Schnecke kriecht langsam hin und her
           const ph = t * 0.05 + hB * 6.28, dir = Math.cos(ph) >= 0 ? 1 : -1, X = Math.round(L + 8 + Math.sin(ph) * 7);
-          R('#c8b090', X - 2 * dir - (dir < 0 ? 1 : 0), T - 1, 5, 1);
-          R('#b06a3a', X - 1 - (dir > 0 ? 1 : 0), T - 4, 3, 3);
-          R('#e0a060', X - (dir > 0 ? 1 : 0), T - 3, 1, 1);
-          R('#c8b090', X + 2 * dir, T - 3, 1, 2);
+          edgeArt(R, EDGE_SNAIL, X - 4, T - 5, EDGE_SNAIL_PAL, dir < 0);
         }
       }
       // unten offen: Ranken, Wurzeln, Glühwurm-Fäden, Eiszapfen, Glut, Spinne
@@ -1113,8 +1108,7 @@ export class Rockscape {
           // Spinne am Faden, wippt langsam
           const sx = L + 4 + Math.floor(hB * 8), d = Math.round(6 + Math.sin(t * 0.4 + hB * 6) * 3);
           R('rgba(220,220,240,0.35)', sx, Bt - 1, 1, d);
-          R('#2a2030', sx - 1, Bt + d - 1, 3, 2);
-          R('#4a3a50', sx - 2, Bt + d, 1, 1); R('#4a3a50', sx + 2, Bt + d, 1, 1);
+          edgeArt(R, EDGE_SPIDER, sx - 2, Bt + d - 1, EDGE_SPIDER_PAL, false);
         }
       }
       // seitlich offen: Efeu
@@ -1172,6 +1166,28 @@ export class Rockscape {
 
   /** Für Tests/Bilder: Motive im aktuellen Feld. */
   motifs(): Motif[] { return this.sync().motifs; }
+}
+
+// Runde 31 (Wunsch der Person: keine lieblosen Grafiken): kleine Kanten-Deko als Pixel-Bilder mit dunklem Rand.
+// '.' = frei, 'O' = Umriss, sonst Farbe aus der Palette des Aufrufs.
+const EDGE_O = '#120c1c';
+export const EDGE_SHROOM = ['.OOO.', 'OCccO', 'OqqqO', '.OsO.', '.OsO.'];
+export const EDGE_PEBBLE = ['.OOO...', 'O443OO.', 'O332O4O'];
+export const EDGE_SNAIL = ['..OOO...', '.OAAaO.O', '.OAqaObO', 'OOaaqObb', 'Obbbbbbb'];
+export const EDGE_SPIDER = ['.k..k.', 'kOOOOk', '.OssO.', 'kOppOk', '.k..k.'];
+const EDGE_CAP: Record<'hot' | 'lit' | 'red', [string, string, string]> = {
+  hot: ['#ffc890', '#ff9a5a', '#b0502a'], lit: ['#c8f4ff', '#7ae0ff', '#3a8ab0'], red: ['#f09a80', '#d06a5a', '#8a3a3a'],
+};
+const EDGE_SNAIL_PAL: Record<string, string> = { A: '#e0a060', a: '#b06a3a', q: '#6a3a20', b: '#c8b090' };
+const EDGE_SPIDER_PAL: Record<string, string> = { k: '#2a2030', s: '#4a3a50', p: '#c0607a' };
+function edgeArt(R: (st: string, x: number, y: number, w: number, h: number) => void, art: string[], x: number, y: number,
+  pal: Record<string, string>, flip: boolean) {
+  const w = art[0].length;
+  for (let j = 0; j < art.length; j++) for (let k = 0; k < w; k++) {
+    const ch = art[j][flip ? w - 1 - k : k];
+    if (ch === '.') continue;
+    R(ch === 'O' ? EDGE_O : ch === 's' && !pal.s ? '#e8dcc8' : pal[ch], x + k, y + j, 1, 1);
+  }
 }
 
 /** Nur zum Ansehen (Galerie im Browser): Motive eines Stils auf schlichtem Fels nebeneinander. */
