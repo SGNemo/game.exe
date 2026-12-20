@@ -91,6 +91,8 @@ export interface GameState {
   unlockVer: number; // Stand der Freischalt-Liste (neue Freischaltungen schalten alte Spielstände still frei)
   /** Runde 26: gefundene Stuben-Krümel (data/stubenkruemel.ts), bleiben für immer */
   stubeKr: string[];
+  /** Runde 39: Zielfach am Nagelbrett (data/zielfach.ts): gewähltes Fach (-1 = Mitte) und Treffer-Leiste */
+  ziel: { bin: number; n: number };
   /** Runde 38: gefundene Helden-Krümel (data/helden.ts), bleiben für immer */
   helden: string[];
   fullArt: Record<string, number>;  // Runde 37: Full-Art-Karten je Karte (data/fullart.ts), nur Sammeln, bleibt für immer
@@ -168,6 +170,7 @@ export function newState(): GameState {
     packPity: newPity(),
     packPromise: '',
     stubeKr: [],
+    ziel: { bin: -1, n: 0 },
     helden: [],
     fused: {},
     fullArt: {},
@@ -210,6 +213,7 @@ export function deserialize(raw: string): GameState | null {
     s.saveGoals = Array.isArray(data.saveGoals) ? data.saveGoals.filter((x: unknown) => typeof x === 'string').slice(0, 3) : typeof data.saveGoal === 'string' ? [data.saveGoal] : [];
     delete (s as { saveGoal?: unknown }).saveGoal;
     s.zoneOre = { ...(data.zoneOre || {}) };
+    s.ziel = { bin: Number.isFinite(data.ziel?.bin) ? Math.floor(data.ziel.bin) : -1, n: Number.isFinite(data.ziel?.n) ? Math.max(0, Math.floor(data.ziel.n)) : 0 };
     s.stubeKr = Array.isArray(data.stubeKr) ? data.stubeKr.filter((x: unknown) => typeof x === 'string') : [];
     s.helden = Array.isArray(data.helden) ? [...new Set(data.helden.filter((x: unknown) => typeof x === 'string'))] as string[] : [];
     s.fused = {};
