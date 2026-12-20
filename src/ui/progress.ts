@@ -20,12 +20,17 @@ const $ = (id: string) => document.getElementById(id)!;
 /** Prüft das aktuelle Ziel, gibt die Belohnung und zeigt Fortschritt. Läuft mit dem HUD (10x pro Sekunde). */
 export function updateGoals(game: Game) {
   const s = game.s;
-  for (const g of claimGoals(s)) {
-    game.banner = { text: 'Ziel geschafft!', sub: `${g.text} · ${goalRewardText(g, s.oreRate)}`, life: 2.6, color: '#9fe3a0' };
+  const done = claimGoals(s);
+  if (done.length) {
+    // mehrere auf einmal: eine Meldung statt einer Kette (Runde 39, ruhiger Anfang)
+    const g = done[done.length - 1];
+    game.banner = done.length > 1
+      ? { text: `${done.length} Ziele geschafft!`, sub: done.map(d => d.text).join(' · '), life: 3, color: '#9fe3a0' }
+      : { text: 'Ziel geschafft!', sub: `${g.text} · ${goalRewardText(g, s.oreRate)}`, life: 2.6, color: '#9fe3a0' };
     sfx('relic', 1.2);
     const el = $('goal');
     el.classList.remove('done'); void el.offsetWidth; el.classList.add('done');
-    game.emitPack();
+    for (let n = 0; n < done.length; n++) game.emitPack();
   }
   const g = goalAt(currentGoal(s));
   // gesperrtes Ziel (nur wenn gerade kein anderes machbar ist): sagen, was noch fehlt

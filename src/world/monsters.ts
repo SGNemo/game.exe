@@ -161,7 +161,7 @@ export class Monsters {
       // Runde 5: beim ersten Monster gibt es ein Pack mit garantiertem Jäger-Krümel und einen klaren Tipp
       const promise = !(g.s.cards.jaeger > 0);
       if (promise) { g.s.packPromise = 'jaeger'; g.s.packs += 1; g.emitPack(); }
-      g.rewards.toast({ text: 'Ein Monster ist aufgewacht!', sub: promise ? 'Tipp: Öffne jetzt ein Pack (oben links), um Monster zu bekämpfen. Darin wartet ein Jäger-Krümel!' : 'Krümel rennen weg und graben woanders weiter · Jäger-Krümel helfen', life: 9, color: '#ff9a7a', icon: 'pack' });
+      g.rewards.toast({ text: 'Ein Monster ist aufgewacht!', sub: promise ? 'Tipp: Öffne jetzt ein Pack (Knopf „Packs“ oben), um Monster zu bekämpfen. Darin wartet ein Jäger-Krümel!' : 'Krümel rennen weg und graben woanders weiter · Jäger-Krümel helfen', life: 9, color: '#ff9a7a', icon: 'pack' });
     }
     log.seen++;
   }

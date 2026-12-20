@@ -132,7 +132,14 @@ export function openBoons(game: Game) {
     return;
   }
   const more = b.offers.length - 1;
-  const p = openModal(`
+  // Runde 39 (erster Eindruck): allererste Wahl ohne leere „Deine Boni“, Sets und Kleingedrucktes
+  const first = !Object.keys(b.have).length && !game.s.kern.count;
+  const p = openModal(first ? `
+    <h2>Wähle einen Bonus</h2>
+    <p class="bsub">Gilt bis zum nächsten Kernbruch. Ab jetzt darfst du nach manchen Ebenen wieder wählen.</p>
+    <div class="bcards${offer.length > 3 ? ' four' : ''}">${offer.map((id, i) => cardHtml(BOON_BY_ID[id], b.have[id] || 0, i, b.have)).join('')}</div>
+    <div class="bres" aria-live="polite"></div>
+    <p class="bfoot">„Mit Haken“ = Plus und Minus. 3 Boni eines Sets geben extra etwas.</p>` : `
     <h2>Wähle einen Bonus</h2>
     <p class="bsub">Gilt bis zum nächsten Kernbruch.${more > 0 ? ` <b>Noch ${more} ${more === 1 ? 'Wahl wartet' : 'Wahlen warten'}.</b>` : ''}</p>
     <div class="bcards${offer.length > 3 ? ' four' : ''}">${offer.map((id, i) => cardHtml(BOON_BY_ID[id], b.have[id] || 0, i, b.have)).join('')}</div>

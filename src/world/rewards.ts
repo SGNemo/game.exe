@@ -35,7 +35,8 @@ interface Burst { x: number; y: number; t: number; sheet: string; anim: string; 
 /** Eine Meldung für die Meldungs-Spur. life = Sekunden sichtbar (ohne Angabe 3,6). */
 /** Anlass zum Feiern (nur Anzeige). step = Stufe des Meilensteins (0 = erste). */
 export interface Celebrate { kind: 'level' | 'feat'; lvl?: number; step?: number; last?: boolean }
-export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number }
+/** quiet: nur in den Verlauf, nicht in die Meldungs-Spur (ruhiger Anfang, Runde 39). */
+export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
 const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: number) => string }[] = [

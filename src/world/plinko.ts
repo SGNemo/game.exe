@@ -15,6 +15,7 @@ import type { Game } from './game';
 import { BIN_H } from './layout';
 import { PlinkoFun } from './plinkofun';
 import { SpecialPegs } from './spezialnaegel';
+import { Zielfach } from './zielfach';
 import { outlined } from './label';
 
 export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet';
@@ -83,13 +84,15 @@ export class PlinkoExtras {
   readonly fun: PlinkoFun;
   /** Runde 16: Ketten-, Dreh- und Glocken-Nägel */
   readonly spec: SpecialPegs;
+  /** Runde 39: Zielfach (Klick wählt ein Fach, Treffer-Leiste, Volltreffer) */
+  readonly ziel: Zielfach;
   private coinFly: { x: number; y: number; t: number }[] = [];
   private lastReels: Sym[] = ['seven', 'seven', 'seven'];
   private lastGrid: Sym[][] = [['star', 'clover', 'ball'], ['seven', 'seven', 'seven'], ['ball', 'shard', 'ore']];
   /** Runde 11: offene Freispiele der Bonus-Runde */
   freeLeft = 0;
 
-  constructor(private g: Game) { this.fun = new PlinkoFun(g, this); this.spec = new SpecialPegs(g); }
+  constructor(private g: Game) { this.fun = new PlinkoFun(g, this); this.spec = new SpecialPegs(g); this.ziel = new Zielfach(g); }
 
   private get ps() { return this.g.st.plinko; }
 
@@ -250,6 +253,7 @@ export class PlinkoExtras {
   slotOn(): boolean { return isUnlocked(this.g.s, 'gamble'); }
   /** Klick in Welt-Koordinaten. true, wenn der Automat getroffen wurde. */
   click(wx: number, wy: number): boolean {
+    if (this.ziel.click(wx, wy)) return true;
     if (!this.slotOn()) return false;
     const { cx: sx, cy: sy, h, w } = this.slotBox();
     if (Math.abs(wx - sx) > w / 2 + 6 || Math.abs(wy - sy) > h / 2 + 24) return false;
@@ -415,6 +419,7 @@ export class PlinkoExtras {
     }
     this.fun.update(dt);
     this.spec.update(dt);
+    this.ziel.update(dt);
     // Fieber
     if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); if (this.fever === 0) this.feverMult = 1; }
     // Münzen fliegen zum Automaten
@@ -542,6 +547,7 @@ export class PlinkoExtras {
     const g = this.g;
     this.fun.render(ctx, t);
     this.spec.render(ctx, t);
+    this.ziel.render(ctx, t);
     for (const k of this.hot) {
       const x = this.binX(k), y = g.binTop;
       ctx.globalCompositeOperation = 'lighter';
@@ -873,6 +879,7 @@ export class PlinkoExtras {
     for (const k of this.hot) out.push([this.binX(k), this.g.binTop, 40, 0.9]);
     this.fun.lights(out);
     this.spec.lights(out);
+    this.ziel.lights(out);
     return out;
   }
 }
