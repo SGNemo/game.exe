@@ -322,13 +322,62 @@ def body_img(rows, body, blink=False, mouth_open=False, look=0, sleep=False):
             if r[x] == "k":
                 r[x] = "c"
     # Mund: ".." Platzhalter
-    for r in rows:
+    keep = set()
+    for y, r in enumerate(rows):
         line = "".join(r)
         if ".." in line[3:9]:
             i = line.index("..", 3)
             r[i] = r[i + 1] = ("k" if mouth_open else "C")
+            keep |= {(i, y), (i + 1, y)}
     rows = ["".join(r) for r in rows]
-    return from_grid(rows, {"k": "outline", "h": hi, "c": mid, "C": lo})
+    img = from_grid(rows, {"k": "outline", "h": hi, "c": mid, "C": lo})
+    return shade_body(img, body, keep)
+
+
+def body_tones(body):
+    """Fuenf Toene je Teig: Glanz, hell, mittel, Schatten, tiefer Schatten (Runde 30)."""
+    hi, mid, lo = (rgba(n) for n in BODIES[body])
+    mx = lambda a, b, t: tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3)) + (255,)
+    return mx(hi, rgba("white"), .45), hi, mid, lo, mx(lo, rgba("outline"), .38)
+
+
+def tone_at(nx, ny):
+    """Kugel-Licht von oben links: 0 Glanz .. 4 tiefer Schatten (nx, ny in -1..1).
+    Ringe um den Lichtpunkt statt schraeger Kante, damit der Koerper rund wirkt."""
+    d = ((nx + .36) ** 2 + (ny + .46) ** 2) ** .5
+    if d < .2:
+        return 0
+    if d < .62:
+        return 1
+    if d < 1.08:
+        return 2
+    if d < 1.38:
+        return 3
+    return 4
+
+
+def shade_body(img, body, keep=()):
+    """Malt den Koerper neu mit fuenf Toenen und ein paar Krumen-Poren; Umriss/Augen/Mund bleiben."""
+    W, H = img.size
+    px = img.load()
+    out_c = rgba("outline")
+    pts = [(x, y) for y in range(H) for x in range(W) if px[x, y][3] and px[x, y] != out_c]
+    if not pts:
+        return img
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    rx, ry = (max(xs) - min(xs)) / 2 + .5, (max(ys) - min(ys)) / 2 + .5
+    tones = body_tones(body)
+    for (x, y) in pts:
+        if (x, y) in keep:
+            continue
+        px[x, y] = tones[tone_at((x - cx) / rx, (y - cy) / ry)]
+    # Krumen-Poren: zwei kleine Kuhlen (dunkel mit hellem Rand oben links)
+    for (ax, ay) in ((.55, -.35), (-.55, .55)):
+        x, y = round(cx + ax * rx), round(cy + ay * ry)
+        if (x, y) in pts and (x, y) not in keep and (x - 1, y - 1) in pts:
+            px[x, y] = tones[3]
+    return img
 
 
 def frame16(body_im, dy=0):
