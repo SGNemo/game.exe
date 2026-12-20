@@ -69,7 +69,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { newBreaker, stepBreaker, breakerMult, BREAKER_MULT, BREAKER_SEC, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
@@ -3184,7 +3184,8 @@ export class Game {
     if (stepBreaker(this.breaker, dt, this.stallT)) {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
-      this.banner = { text: 'Wand-Brecher geladen!', sub: `Krümel ×${BREAKER_MULT} so stark für ${BREAKER_SEC / 60} Minuten.`, life: 4, color: '#ffb36a' };
+      const b = this.breaker;
+      this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
     // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.

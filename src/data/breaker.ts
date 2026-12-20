@@ -1,29 +1,48 @@
 // Wand-Brecher (Runde 22, Wunsch der Person): lädt sich nebenbei auf, solange es nicht tiefer geht,
 // und gibt dann einen kurzen Abbau-Schub plus etwas Erz. Rein und testbar; Welt-Teil in world/game.ts (updateStall).
+// Runde 32 (Wand nach dem 4. Kernbruch): Er wächst mit der Wand. Jeder weitere Schub an derselben Wand ist
+// stärker und länger (BREAKER_STEPS), bis es wieder eine Weile ohne Wand vorangeht (BREAKER_CALM).
 
 /** Erst nach so vielen Sekunden ohne neuen Tiefenrekord beginnt das Laden (normales Spiel merkt nichts). */
 export const BREAKER_WAIT = 300;
 /** So lange lädt der Brecher danach, bis er auslöst. */
 export const BREAKER_CHARGE = 600;
-/** Schub: Krümel-Kraft ×BREAKER_MULT für BREAKER_SEC Sekunden (hebt auch, welche Blöcke sie schaffen). */
-export const BREAKER_MULT = 2;
-export const BREAKER_SEC = 180;
+/** Schub je Stufe an derselben Wand: Kraft ×mult für sec Sekunden (hebt auch, welche Blöcke sie schaffen). */
+export const BREAKER_STEPS: { mult: number; sec: number }[] = [
+  { mult: 2, sec: 180 },
+  { mult: 3, sec: 240 },
+  { mult: 5, sec: 300 },
+  { mult: 8, sec: 360 },
+];
+/** Alter Name: Schub der ersten Stufe. */
+export const BREAKER_MULT = BREAKER_STEPS[0].mult;
+export const BREAKER_SEC = BREAKER_STEPS[0].sec;
 /** Dazu Erz wie so viele Sekunden Einkommen (Bonus-Erz). */
 export const BREAKER_ORE_SECS = 90;
+/** So lange ohne Wand (kein Laden), dann fängt der Brecher wieder bei Stufe 1 an. */
+export const BREAKER_CALM = 900;
 
-export interface Breaker { charge: number; boost: number; fired: number }
-export const newBreaker = (): Breaker => ({ charge: 0, boost: 0, fired: 0 });
+export interface Breaker { charge: number; boost: number; fired: number; lvl: number; calm: number; mult: number }
+export const newBreaker = (): Breaker => ({ charge: 0, boost: 0, fired: 0, lvl: 0, calm: 0, mult: 1 });
 
-/** Ein Schritt. Gibt true zurück, wenn der Brecher gerade auslöst. */
+/** Ein Schritt. Gibt true zurück, wenn der Brecher gerade auslöst (dann steht die Stufe in b.lvl, 1 = erste). */
 export function stepBreaker(b: Breaker, dt: number, stallSec: number): boolean {
-  if (b.boost > 0) { b.boost = Math.max(0, b.boost - dt); return false; }
-  if (stallSec < BREAKER_WAIT) { b.charge = 0; return false; }
+  if (b.boost > 0) { b.boost = Math.max(0, b.boost - dt); if (b.boost <= 0) b.mult = 1; return false; }
+  if (stallSec < BREAKER_WAIT) {
+    b.charge = 0;
+    b.calm += dt;
+    if (b.calm >= BREAKER_CALM) b.lvl = 0;
+    return false;
+  }
+  b.calm = 0;
   b.charge += dt;
   if (b.charge < BREAKER_CHARGE) return false;
-  b.charge = 0; b.boost = BREAKER_SEC; b.fired++;
+  const step = BREAKER_STEPS[Math.min(b.lvl, BREAKER_STEPS.length - 1)];
+  b.lvl = Math.min(b.lvl + 1, BREAKER_STEPS.length);
+  b.charge = 0; b.boost = step.sec; b.mult = step.mult; b.fired++;
   return true;
 }
 /** Kraft-Faktor gerade jetzt. */
-export const breakerMult = (b: Breaker): number => (b.boost > 0 ? BREAKER_MULT : 1);
+export const breakerMult = (b: Breaker): number => (b.boost > 0 ? b.mult : 1);
 /** Ladung 0..1 (für Anzeigen). */
 export const breakerShare = (b: Breaker): number => Math.min(1, b.charge / BREAKER_CHARGE);
