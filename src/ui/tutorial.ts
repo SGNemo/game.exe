@@ -1,6 +1,8 @@
 // Start-Tutorial und Erklär-Tipps: kleine Blase mit Pfeil und sanft leuchtendem Rahmen um das Neue.
 // Blockiert nichts (kein Fenster), wartet, solange ein Fenster/Pack offen ist. Inhalt: data/tutorial.ts.
 // Nachschlagen: Knopf „?“ oben (alle bekannten Tipps, nochmal zeigen, an/aus, Tutorial neu).
+import { RESOURCE_SOURCES } from '../data/sources';
+import { blockLexicon } from '../data/blockinfo';
 import { claimTasks, lexiconTips, nextTip, startTask, TIP_BY_ID, type TipDef, type TipKind } from '../data/tutorial';
 import { sfx } from '../sfx';
 import { BLOCK, GROUND_Y } from '../world/field';
@@ -316,11 +318,21 @@ export function openLexicon(game: Game, guide: TutorialGuide) {
       <div class="lexrow"><div><b>${esc(t.title.replace(/^Neu: /, ''))}</b><p>${esc(t.text)}</p><small>Wo: ${esc(t.where)}</small></div>
       <button data-show="${t.id}">Zeigen</button></div>`).join('')}</div>`;
   }).join('');
+  // Runde 33 (Wunsch der Person): woher kommt was, welcher Block macht was
+  const res = RESOURCE_SOURCES.filter(r => r.known(s)).map(r => `
+      <div class="lexrow lexsrc"><div><b>${esc(r.name)}</b><p>${esc(r.from)}</p><small>${esc(r.use)}</small></div></div>`).join('');
+  const blocks = blockLexicon(s);
+  const nSeen = blocks.filter(b => b.seen).length;
+  const blk = blocks.map(b => b.seen
+    ? `<div class="lexblk" style="--c:${b.color}"><b>${esc(b.name)}</b><p>${esc(b.help)}</p></div>`
+    : `<div class="lexblk unk"><b>???</b><p>Noch nicht entdeckt.</p></div>`).join('');
   const p = openModal(`
     <h2>Tipps und Erklärungen</h2>
     <p>Alles, was du schon freigeschaltet hast. „Zeigen“ zeigt mit dem Pfeil, wo es ist.</p>
     <div class="row"><button id="tipsonoff">${tipsOn() ? 'Neue Tipps: an' : 'Neue Tipps: aus'}</button><button id="tipsrestart">Tutorial neu starten</button></div>
-    ${groups}`);
+    ${groups}
+    <h3>Woher kommt was?</h3><div class="lexlist">${res}</div>
+    <h3>Blöcke <small>${nSeen} / ${blocks.length} entdeckt</small></h3><p class="lexnote">Klick auf einen Block im Feld sagt auch, was er macht.</p><div class="lexblocks">${blk}</div>`);
   p.querySelector('#tipsonoff')!.addEventListener('click', e => {
     setTipsOn(!tipsOn());
     (e.currentTarget as HTMLElement).textContent = tipsOn() ? 'Neue Tipps: an' : 'Neue Tipps: aus';

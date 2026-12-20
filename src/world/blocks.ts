@@ -10,6 +10,13 @@ import { FC } from './fc';
 import type { Game } from './game';
 import { SIDE_D, SIDE_L, SIDE_R, SIDE_U, raggedSheet } from './blockblend';
 import { NATURAL_KINDS, materialCanvas } from './matblend';
+import { FORM_INFO, SPECIAL_COLOR, SPECIAL_HELP, specialName } from '../data/blockinfo';
+import { startDone } from '../data/tutorial';
+
+/** Runde 33: Sonderblöcke beim ersten Sehen erklären, höchstens alle so viele Sekunden einer. */
+export const SPECIAL_SEEN_GAP = 25;
+/** Alte Spielstände ab dieser Rekordtiefe kennen die Sonderblöcke schon (keine Meldungs-Flut). */
+export const SPECIAL_SEEN_OLD_DEPTH = 10;
 
 export class BlockFx {
   /** Werkzeug-Fieber (aus dem Glücksautomaten): so lange sind alle gesperrten Blöcke offen */
@@ -17,6 +24,7 @@ export class BlockFx {
   toolMax = 1;
   private syncT = 0;
   private seenT = 2;
+  private spGap = 0;
 
   constructor(private g: Game) {}
 
@@ -35,6 +43,7 @@ export class BlockFx {
   update(dt: number) {
     if (this.toolT > 0) { this.toolT = Math.max(0, this.toolT - dt); if (this.toolT === 0) this.sync(); }
     if ((this.syncT -= dt) <= 0) { this.syncT = 0.5; this.sync(); }
+    this.spGap -= dt;
     if ((this.seenT -= dt) <= 0) { this.seenT = 3; this.checkSeen(); }
   }
 
@@ -54,6 +63,34 @@ export class BlockFx {
       g.ring(x, y, def.color, 20);
       g.momentAt = { x, y, t: g.time };
       return; // eine Meldung reicht pro Runde
+    }
+    this.checkSpecials(seen);
+  }
+
+  /**
+   * Runde 33 (Wunsch der Person: „welcher Block was macht“): Sonderblöcke (Gold, Bombe, Splitter …) und
+   * gesperrte Erz-Adern beim ersten Sehen kurz erklären. Merker `sp_<art>` bzw. `form` in s.seenBlocks.
+   */
+  private checkSpecials(seen: Record<string, number>) {
+    const g = this.g, f = g.field, s = g.s;
+    if (!seen.sp_v) { // alte Stände: wer schon tief war, kennt sie (sie stehen dann gleich im Nachschlagen)
+      if ((s.totals.maxDepth || 0) >= SPECIAL_SEEN_OLD_DEPTH) { for (const k in SPECIAL_HELP) seen['sp_' + k] = 1; seen.form = 1; }
+      seen.sp_v = 1;
+    }
+    if (this.spGap > 0 || !startDone(s) || g.intro) return;
+    for (let i = 0; i < f.exposed.length; i++) {
+      if (!f.exposed[i] || !f.isAlive(i) || g.fog.hidden(i)) continue;
+      const sp = f.special[i] || '';
+      let key = '', name = '', help = '', color = '';
+      if (sp && SPECIAL_HELP[sp] && !seen['sp_' + sp]) { key = 'sp_' + sp; name = specialName(sp); help = SPECIAL_HELP[sp]; color = SPECIAL_COLOR[sp] ?? '#ffe066'; }
+      else if (!seen.form && f.formClosed(i)) { key = 'form'; name = FORM_INFO.name; help = FORM_INFO.help; color = FORM_INFO.color; }
+      if (!key) continue;
+      seen[key] = 1;
+      this.spGap = SPECIAL_SEEN_GAP;
+      g.rewards.toast({ text: 'Neu: ' + name, sub: help, color });
+      const [x, y] = f.center(f.anchor(i));
+      g.ring(x, y, color, 16);
+      return;
     }
   }
 
