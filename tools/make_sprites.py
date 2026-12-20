@@ -1813,6 +1813,7 @@ def main():
     import sprites_werkzeug  # Runde 16: Werkzeug-Stufen
     import sprites_spezialnaegel  # Runde 16: Ketten- und Dreh-Nägel
     import sprites_tiere_gross  # Runde 25: Tiere groß und rund (tier_<id>)
+    import sprites_hoehlendeko  # Runde 30: Höhlen-Deko neu
     import sprites_kruemel_rund  # Runde 28: Krümel runder, doppelte Auflösung (läuft als letztes)
     ores_b = ["coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
     blocks = ([l + v for l in LAYERS for v in VARS]
@@ -1908,6 +1909,7 @@ def main():
     sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
     sprites_tiere_gross.add_tiere_gross(sheets)  # Runde 25: Tiergarten-Tiere neu gemalt
     sprites_spielstube.add_spielstube(sheets)  # Runde 25: Spielstube (Los-Bude, Sofa, Klavier …)
+    sprites_hoehlendeko.add_hoehlendeko(sheets)  # Runde 30: Höhlen-Deko von Hand neu gezeichnet
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
