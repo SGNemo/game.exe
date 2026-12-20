@@ -29,7 +29,7 @@ export function galleryButton(s: GameState, onOpen: () => void): HTMLElement | n
 
 function picture(id: string, gold: boolean, found: boolean): HTMLCanvasElement | null {
   const anim = found ? wonderAnim(id, gold) : null;
-  if (anim) return spriteCanvas('wonder', anim, 2); // Runde 29: Bild hat doppelt feine Pixel
+  if (anim) return spriteCanvas('wonder', anim, 2);
   const img = wonderImage(id, 0, gold);
   if (!img) return null;
   const c = document.createElement('canvas');

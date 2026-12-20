@@ -1872,8 +1872,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "ultra": {
       "file": "sprites/ultra.png",
@@ -17058,8 +17057,7 @@
           ],
           "fps": 5
         }
-      },
-      "res": 2
+      }
     },
     "firefly": {
       "file": "sprites/firefly.png",
@@ -20800,8 +20798,7 @@
           ],
           "fps": 6
         }
-      },
-      "res": 2
+      }
     },
     "house_parts": {
       "file": "sprites/house_parts.png",
@@ -29441,8 +29438,7 @@
           ],
           "fps": 0
         }
-      },
-      "res": 2
+      }
     },
     "grave_fresh": {
       "file": "sprites/grave_fresh.png",
@@ -29456,8 +29452,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "friedhof_props": {
       "file": "sprites/friedhof_props.png",
@@ -29489,8 +29484,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "ghost_krumel": {
       "file": "sprites/ghost_krumel.png",
@@ -30681,8 +30675,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_wurm": {
       "file": "sprites/monster_wurm.png",
@@ -30740,8 +30733,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_fledermaus": {
       "file": "sprites/monster_fledermaus.png",
@@ -30799,8 +30791,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_krabbe": {
       "file": "sprites/monster_krabbe.png",
@@ -30858,8 +30849,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_kaefer": {
       "file": "sprites/monster_kaefer.png",
@@ -30917,8 +30907,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_schnecke": {
       "file": "sprites/monster_schnecke.png",
@@ -30976,8 +30965,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "powerup": {
       "file": "sprites/powerup.png",
@@ -31189,8 +31177,7 @@
           ],
           "fps": 5
         }
-      },
-      "res": 2
+      }
     },
     "loot_glint": {
       "file": "sprites/loot_glint.png",
@@ -33920,8 +33907,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "expedition": {
       "file": "sprites/expedition.png",
@@ -160266,8 +160252,7 @@
           ],
           "fps": 2
         }
-      },
-      "res": 2
+      }
     },
     "monster_nest": {
       "file": "sprites/monster_nest.png",
@@ -160297,8 +160282,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "trap": {
       "file": "sprites/trap.png",
@@ -160347,8 +160331,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "boss_crown": {
       "file": "sprites/boss_crown.png",
@@ -160363,8 +160346,7 @@
           ],
           "fps": 3
         }
-      },
-      "res": 2
+      }
     },
     "wonder": {
       "file": "sprites/wonder.png",
@@ -160570,8 +160552,7 @@
           ],
           "fps": 0
         }
-      },
-      "res": 2
+      }
     },
     "expedition2": {
       "file": "sprites/expedition2.png",
@@ -162664,8 +162645,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "fame_wing": {
       "file": "sprites/fame_wing.png",
@@ -163020,8 +163000,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "light_glow": {
       "file": "sprites/light_glow.png",
@@ -165087,8 +165066,7 @@
           ],
           "fps": 1
         }
-      },
-      "res": 2
+      }
     },
     "house_parts2": {
       "file": "sprites/house_parts2.png",
@@ -165473,8 +165451,7 @@
           ],
           "fps": 2
         }
-      },
-      "res": 2
+      }
     },
     "friedhof_bg": {
       "file": "sprites/friedhof_bg.png",
@@ -166294,8 +166271,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_sternwicht": {
       "file": "sprites/monster_sternwicht.png",
@@ -166353,8 +166329,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_leerling": {
       "file": "sprites/monster_leerling.png",
@@ -166412,8 +166387,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_salamander": {
       "file": "sprites/monster_salamander.png",
@@ -166471,8 +166445,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_pochling": {
       "file": "sprites/monster_pochling.png",
@@ -166530,8 +166503,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "monster_irrlicht": {
       "file": "sprites/monster_irrlicht.png",
@@ -166589,8 +166561,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_schleim": {
       "file": "sprites/boss_schleim.png",
@@ -166648,8 +166619,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_wurm": {
       "file": "sprites/boss_wurm.png",
@@ -166707,8 +166677,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_fledermaus": {
       "file": "sprites/boss_fledermaus.png",
@@ -166766,8 +166735,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_krabbe": {
       "file": "sprites/boss_krabbe.png",
@@ -166825,8 +166793,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_kaefer": {
       "file": "sprites/boss_kaefer.png",
@@ -166884,8 +166851,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_schnecke": {
       "file": "sprites/boss_schnecke.png",
@@ -166943,8 +166909,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_glutkobold": {
       "file": "sprites/boss_glutkobold.png",
@@ -167002,8 +166967,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_sternwicht": {
       "file": "sprites/boss_sternwicht.png",
@@ -167061,8 +167025,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_leerling": {
       "file": "sprites/boss_leerling.png",
@@ -167120,8 +167083,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_salamander": {
       "file": "sprites/boss_salamander.png",
@@ -167179,8 +167141,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_pochling": {
       "file": "sprites/boss_pochling.png",
@@ -167238,8 +167199,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "boss_irrlicht": {
       "file": "sprites/boss_irrlicht.png",
@@ -167297,8 +167257,7 @@
           ],
           "fps": 8
         }
-      },
-      "res": 2
+      }
     },
     "kwings": {
       "file": "sprites/kwings.png",
@@ -171187,8 +171146,7 @@
           ],
           "fps": 0
         }
-      },
-      "res": 2
+      }
     },
     "jukebox": {
       "file": "sprites/jukebox.png",
@@ -171215,8 +171173,7 @@
           ],
           "fps": 0
         }
-      },
-      "res": 2
+      }
     },
     "portal": {
       "file": "sprites/portal.png",
