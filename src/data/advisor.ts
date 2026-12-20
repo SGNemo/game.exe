@@ -4,8 +4,11 @@ import type { GameState } from '../state';
 import { computeStats, type Stats } from '../stats';
 import { hasMats, matCost, type Mat } from './buildmats';
 import { BUILDINGS, buildUnlocked } from './village';
+import { dynDpsUnits, meisterOreShare } from './meister';
 import { bedCount, bedLimited, capOf, costMult, hardMax, isVisible, levelCost, memOf, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from './upgrades';
 
+/** Runde 39: grobe Kugeln je Sekunde, gegen die der Berater die Kugel-Glocke misst. */
+const BELL_REF_BALLS = 2;
 const BED_UPS = new Set(['house', 'beds', 'houselvl', 'floors']);
 
 /** Runde 34: welches Material ein Werk macht. */
@@ -26,11 +29,12 @@ export function werkGain(s: GameState, id: string, lvl: number): number {
 }
 
 /** Wie stark ist der Schwarm gerade? Schaden pro Sekunde. */
-export const dmgScore = (st: Stats) => st.dps; // Runde 5: keine Klick-Upgrades mehr
+// Runde 39: Zündschnur zählt grob mit (Dynamit trifft eine Fläche), Wünschelrute/Kugel-Glocke im Wert
+export const dmgScore = (st: Stats) => st.dps + st.dmg * dynDpsUnits(st.meister); // Runde 5: keine Klick-Upgrades mehr
 /** Wie hart darf ein Block höchstens sein (ein normaler Krümel, mit Krit und Schmiede)? */
 export const reachScore = (st: Stats) => st.dmg * st.critMult * st.hardReach;
 /** Wie viel Erz bringt ein Block (Wert, Erz-Multiplikator, Fächer)? */
-export const valueScore = (st: Stats) => st.valueMult * st.oreMult * st.binMult * (1 + 0.3 * (st.edgeMult - 1)) * (1 + st.extraBall);
+export const valueScore = (st: Stats) => st.valueMult * st.oreMult * st.binMult * (1 + 0.3 * (st.edgeMult - 1)) * (1 + st.extraBall) * (1 + meisterOreShare(st.meister, BELL_REF_BALLS));
 /** Gesamt: Erz pro Sekunde ungefähr Schaden × Wert, plus etwas Reichweite (harte Blöcke). */
 export const totalScore = (st: Stats) => dmgScore(st) * valueScore(st) * Math.sqrt(reachScore(st));
 

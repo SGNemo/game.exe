@@ -16,6 +16,7 @@ import { packCost } from './data/cards';
 import { OFFLINE_BASE, OFFLINE_MAX, OFFLINE_PER_NIGHT } from './data/afk';
 import { FIELD_UP_COLS, FIELD_UP_ROWS, STORE_BASE, fieldColsFor, fieldRowsFor, layerSpanFor } from './data/upgrades';
 import { aoeStats, type AoeStats } from './data/aoe';
+import { meisterStats, type MeisterStats } from './data/meister';
 import { buildStats, type BuildStats } from './data/build';
 import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
@@ -194,6 +195,7 @@ export interface Stats {
   dps: number;           // geschätzter Schwarm-Schaden pro Sekunde
   build: BuildStats;     // Holz, Leitern, Brücken, Trampoline, Markierungen, Feld-Struktur
   aoe: AoeStats;         // Flächen-Schaden: Beben, Bröckeln, Sternschnuppen, Bomben-Radius
+  meister: MeisterStats; // Runde 39: Zündschnur, Wünschelrute, Kugel-Glocke
   plinko: PlinkoStats;   // Spezial-Nägel, Spezial-Kugeln, heiße Fächer, Glücksautomat
   village: VillageStats; // Dorf-Gebäude (Bäckerei, Glocke, Schatzkammer, Kartenladen ...)
   monster: MonsterStats; // Monster und Friedhof
@@ -426,6 +428,7 @@ export function computeStats(s: GameState): Stats {
     dps,
     build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),
+    meister: meisterStats(L),
     plinko: computePlinkoStats(s),
     village: vs,
     monster: ms,

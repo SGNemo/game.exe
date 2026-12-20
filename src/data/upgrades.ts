@@ -3,6 +3,7 @@ import { matCost, payMats, type Mat } from './buildmats';
 import { fmt, pct } from '../format';
 import { BASE_ORE_TIERS, ORE_NAME, VEIN_ORES } from '../world/field';
 import { AOE_UPGRADES } from './aoe';
+import { MEISTER_UPGRADES } from './meister';
 import { OFFLINE_BASE, OFFLINE_PER_NIGHT } from './afk';
 import { BUILD_UPGRADES } from './build';
 import { EXPEDITION_UPGRADES } from './expedition';
@@ -146,6 +147,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => `Feld +${FIELD_UP_COLS * l} Spalten, +${FIELD_UP_ROWS * l} Reihen` },
   // Flächen-Schaden (Beben, Bröckeln, Sternschnuppen, Sprengmeister): siehe data/aoe.ts
   ...AOE_UPGRADES,
+  ...MEISTER_UPGRADES, // Runde 39
   // Zonen: Ereignisse und Zonen-Erz (Runde 3)
   ...ZONE_UPGRADES,
   ...STORY_UPGRADES,
