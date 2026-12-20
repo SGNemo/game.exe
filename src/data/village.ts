@@ -176,6 +176,37 @@ export function houseStyle(i: number): number {
 }
 
 /**
+ * Runde 35 (Wunsch der Person: kontrollierte Zufälligkeit statt „alles gemischt“): je Biom eine kleine, passende
+ * Auswahl an Haus-Stilen (Indizes in `HOUSE_STYLES`). Selbst gewählte Stile bleiben (siehe `village.styleOf`).
+ * 0 Giebel, 1 Stadt, 2 Ziegel, 3 Fachwerk, 4 Pilz, 5 Stein, 6 Holzhütte, 7 Türmchen.
+ */
+export const BIOME_HOUSE_STYLES: Record<string, number[]> = {
+  tal: [0, 3, 6, 4],
+  herbst: [3, 6, 4, 0],
+  winter: [6, 5, 0],
+  wueste: [5, 2, 7],
+  kueste: [1, 0, 7, 5],
+  kristall: [7, 4, 1],
+};
+
+/** Stil von Haus i im Biom: aus der Biom-Auswahl, nie zwei gleiche nebeneinander (Nachbarn i-2, i+2). */
+export function houseStyleIn(i: number, biome: string | undefined): number {
+  const set = biome ? BIOME_HOUSE_STYLES[biome] : undefined;
+  if (!set || set.length < 2) return houseStyle(i);
+  // das erste Haus immer im Leit-Stil, danach gewichtet (Leit-Stil öfter)
+  const w = set.map((_, k) => (k === 0 ? 3 : k === set.length - 1 ? 1 : 2));
+  const pickAt = (j: number): number => {
+    let p = mix(j, 141) % w.reduce((a, b) => a + b, 0);
+    let k = 0; while (p >= w[k]) p -= w[k++];
+    return k;
+  };
+  if (i < 0) return set[0];
+  let k = i === 0 ? 0 : pickAt(i);
+  if (i >= 2 && set[k] === houseStyleIn(i - 2, biome)) k = (k + 1 + (mix(i, 142) % (set.length - 1))) % set.length;
+  return set[k];
+}
+
+/**
  * Verteilt `floors` Stockwerke auf `houses` Häuser: grob reihum, aber mit Zufall pro Haus,
  * damit die Dachlinie abwechslungsreich ist (Unterschied meist 1-2 Stockwerke).
  * Das k-te Stockwerk von Haus i kommt an die Reihe bei k + Zufall(i, k) * 1.5.

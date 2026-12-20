@@ -104,7 +104,7 @@ export class Cozy {
         const fall = fallAt(x, y, dk, free, rock, f.rows);
         if (fall && g.scenery.caveCell(x, y).rock !== 'magma') this.drawFall(ctx, L + 4 + Math.floor(h3(x, dk, 72) * 8), T, fall * BLOCK, t, x + y);
         if (T > v.y1 + 4 || T + BLOCK < v.y0 - 4) continue;
-        const side = wallLampAt(x, y, dk, free);
+        const side = wallLampAt(x, y, dk, free) && g.scenery.lampOk(x, y) ? wallLampAt(x, y, dk, free) : 0;
         if (side) this.drawLamp(ctx, side < 0 ? L + 1 : L + BLOCK - 1, T + 5, side, t, x);
         if (near && batAt(x, y, dk, dm, free, rock)) {
           // Runde 19: Fledermäuse streicheln (wackeln vor Freude), nicht im Nebel
@@ -242,7 +242,7 @@ export class Cozy {
       for (let s = Math.min(x, cx); s <= Math.max(x, cx); s++) if (!freeR(s, cy)) { open = false; break; }
       if (!open) continue;
       const L = f.left + x * BLOCK;
-      if (campAt(x, cy, base, freeC, f.rows)) {
+      if (campAt(x, cy, base, freeC, f.rows) && this.g.scenery.campOk(x, cy)) {
         const fire = L + BLOCK, sx = k.x < fire ? fire - 12 : fire + 12;
         const d = Math.abs(sx - k.x);
         if (d < bd) { bd = d; best = [sx, fire]; }
