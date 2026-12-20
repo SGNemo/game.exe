@@ -40,7 +40,7 @@ export const BG_SAT = 0.6;
  * Dinge wie die Bombe bestehen auch daraus). Hintergrund = vom Rand aus erreichbare Pixel mit einer Palette-Farbe,
  * im Rand selbst jedes blasse Pixel (Fase). Gibt eine Maske zurück (1 = Hintergrund).
  */
-export function findBackground(px: Uint32Array, stride: number, off: number, w: number, h: number): Uint8Array {
+export function findBackground(px: Uint32Array, stride: number, off: number, w: number, h: number, speckled = false): Uint8Array {
   const ring = (x: number, y: number) => x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
   const cnt = new Map<number, number>();
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -50,7 +50,8 @@ export function findBackground(px: Uint32Array, stride: number, off: number, w: 
     const v = c & 0xffffff;
     cnt.set(v, (cnt.get(v) ?? 0) + 1);
   }
-  let cols = [...cnt].filter(([, n]) => n >= 3).map(([c]) => c);
+  // Runde 42: bei gefleckten Steinen (Gold) zählt jede blasse Randfarbe; vorher erst ab 3×, Rest blieb als Quadrat stehen
+  let cols = [...cnt].filter(([, n]) => n >= (speckled ? 1 : 3)).map(([c]) => c);
   if (!cols.length) cols = [...cnt.keys()];
   let dark = -1, dl = 1e9;
   for (const c of cols) { const l = luma(c); if (l < dl) { dl = l; dark = c; } }
@@ -71,6 +72,28 @@ export function findBackground(px: Uint32Array, stride: number, off: number, w: 
     if (x < w - 1) st.push(k + 1);
     if (y > 0) st.push(k - w);
     if (y < h - 1) st.push(k + w);
+  }
+  // Runde 42: einzelne Pixel der dunkelsten Steinfarbe, fast ganz von Hintergrund umgeben, sind Stein-Sprenkel
+  if (speckled) for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x;
+    if (bg[k] || (px[off + y * stride + x] & 0xffffff) !== dark) continue;
+    let n = 0;
+    if (x === 0 || bg[k - 1]) n++;
+    if (x === w - 1 || bg[k + 1]) n++;
+    if (y === 0 || bg[k - w]) n++;
+    if (y === h - 1 || bg[k + w]) n++;
+    if (n >= 3) bg[k] = 1;
+  }
+  // Runde 42: dunkle Pixel direkt am Ding (Gold-Umriss) bleiben, sonst verliert es seinen dunklen Rand
+  if (speckled) {
+    const ls = pal.map(luma).sort((a, b) => a - b), med = ls[ls.length >> 1] ?? 0, keep: number[] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, c = px[off + y * stride + x];
+      if (!bg[k] || !(c >>> 24) || luma(c) >= med) continue;
+      const item = (xx: number, yy: number) => xx >= 0 && yy >= 0 && xx < w && yy < h && !bg[yy * w + xx] && sat(px[off + yy * stride + xx]) >= BG_SAT;
+      if (item(x - 1, y) || item(x + 1, y) || item(x, y - 1) || item(x, y + 1)) keep.push(k);
+    }
+    for (const k of keep) bg[k] = 0;
   }
   // Nieten in den Ecken (einzelne Pixel nahe der Ecke, rundherum Hintergrund) gehören zur Fliese
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -122,6 +145,8 @@ export function raggedCut(x: number, y: number, mask: number, seed: number): boo
 const ITEM_SUFFIX = '_item';
 const itemMade = new Map<string, CanvasImageSource>();
 /** Sonderblöcke im Sheet `block`, deren Bild ein Ding auf Stein-Hintergrund ist. */
+/** Runde 42: Dinge auf stark geflecktem Stein (eigene Hintergrund-Suche, siehe `findBackground`). */
+export const SPECKLED_ANIMS = ['gold'];
 export const ITEM_ANIMS = ['bomb', 'gold', 'shard', 'coin', 'laser', 'treasure', 'ultra', 'key', 'chest', 'star', 'gem'];
 
 /** Dinge, deren Körper selbst steinfarben ist (Bombe): rundes Loch im Gestein statt Farb-Suche. */
@@ -163,7 +188,7 @@ export function itemSheet(name = 'block', all = false): string {
       done.add(fi);
       const sx = (fi % sh.cols) * fw, sy = Math.floor(fi / sh.cols) * fh;
       const off = sy * W + sx;
-      const bg = ROUND_ANIMS.includes(a) ? roundMask(fw, fh) : findBackground(px, W, off, fw, fh);
+      const bg = ROUND_ANIMS.includes(a) ? roundMask(fw, fh) : findBackground(px, W, off, fw, fh, SPECKLED_ANIMS.includes(a));
       for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) if (bg[yy * fw + xx]) px[off + yy * W + xx] = 0;
     }
   }

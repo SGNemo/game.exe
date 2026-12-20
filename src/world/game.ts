@@ -398,6 +398,8 @@ const ORE_GLOW: Record<string, [string, number, number]> = {
 };
 /** Kantenlicht: Fels, der an einen Gang grenzt (oben = begehbare Kante, Seiten, Unterseite). */
 const RIM_TOP2 = 'rgba(255,236,208,0.08)';
+/** Runde 42: Volumen frei stehender Blöcke, untere 8 px in 2-px-Stufen dunkler (von oben nach unten). */
+const VOLUME_STEPS = ['rgba(8,3,18,0.05)', 'rgba(8,3,18,0.09)', 'rgba(8,3,18,0.13)', 'rgba(8,3,18,0.18)'];
 const RIM_TOP = 'rgba(255,236,208,0.30)', RIM_SIDE = 'rgba(214,196,255,0.15)',
   // Runde 22 (Bewertung: Tiefe wirkt unruhig): ab CALM_DEPTH zartere Kanten, damit nicht jede Block-Stufe hell umrandet ist
   RIM_TOP_CALM = 'rgba(255,236,208,0.17)', RIM_TOP2_CALM = 'rgba(255,236,208,0.04)', RIM_SIDE_CALM = 'rgba(214,196,255,0.07)', RIM_UNDER = 'rgba(5,2,12,0.5)', RIM_AO = 'rgba(5,2,12,0.26)';
@@ -4857,7 +4859,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
       const shadeKey = (i: number) => {
@@ -5370,6 +5372,8 @@ export class Game {
 
   /** Runde 30 (Wunsch der Person: weniger harte Schnitte): Kanten zum offenen Raum leicht angeknabbert, Ecken rund. */
   openSoft = typeof location === 'undefined' || !/[?&]kanten=0/.test(location.search);
+  /** Runde 42: frei stehende Blöcke (2+ offene Seiten) unten dunkler in 2-px-Stufen = Volumen statt blasser Fläche (`?volumen=0`). */
+  blockVolume = typeof location === 'undefined' || !/[?&]volumen=0/.test(location.search);
   private zoneInHost(seamB: string) { return this.blend && this.openSoft && seamB !== 'block'; }
   private softOpenEdge(ctx: CanvasRenderingContext2D, f: Field, i: number, hh: number) {
     const xx = f.x(i), yy = f.y(i), cols = f.cols;
@@ -5409,6 +5413,13 @@ export class Game {
     const xx = f.x(i), yy = f.y(i);
     const L = f.left + xx * BLOCK, T = yy * BLOCK;
     const calm = this.calm, side = calm ? RIM_SIDE_CALM : RIM_SIDE;
+    if (this.blockVolume) {
+      const n = (yy > 0 && f.isOpen(i - f.cols) ? 1 : 0) + (xx > 0 && f.isOpen(i - 1) ? 1 : 0)
+        + (xx < f.cols - 1 && f.isOpen(i + 1) ? 1 : 0) + (yy < f.rows - 1 && f.isOpen(i + f.cols) ? 1 : 0);
+      if (n >= 2) for (let k = 0; k < VOLUME_STEPS.length; k++) {
+        ctx.fillStyle = VOLUME_STEPS[k]; ctx.fillRect(L, T + BLOCK - 2 * (VOLUME_STEPS.length - k), BLOCK, 2);
+      }
+    }
     if (yy === 0 ? f.isEntry(xx) : f.isOpen(i - f.cols)) { ctx.fillStyle = calm ? RIM_TOP_CALM : RIM_TOP; ctx.fillRect(L, T, BLOCK, 1); ctx.fillStyle = calm ? RIM_TOP2_CALM : RIM_TOP2; ctx.fillRect(L, T + 1, BLOCK, 2); }
     if (xx > 0 && f.isOpen(i - 1)) { ctx.fillStyle = side; ctx.fillRect(L, T, 1, BLOCK); }
     if (xx < f.cols - 1 && f.isOpen(i + 1)) { ctx.fillStyle = side; ctx.fillRect(L + BLOCK - 1, T, 1, BLOCK); }
