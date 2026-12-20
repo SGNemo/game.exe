@@ -1892,6 +1892,8 @@ def main():
     sprites_round18.add_round18(sheets)
     sprites_idle2.add_idle2(sheets)
     sprites_wunder.add_wonders(sheets, RES)
+    import sprites_wunder_nische  # Runde 30: Felsnische mit Boden und Deko hinter jedem Wunder
+    sprites_wunder_nische.add_nests(sheets)
     sprites_wunder.add_goals(sheets)
     sprites_fels.add_fels(sheets)
     sprites_lager.add_lager(sheets)  # Runde 13: Basislager-Ausbau
