@@ -626,45 +626,81 @@ def skyline(kind):
         fill_col(img, x, H - ground[x], SIL)
         px(img, x, int(H - ground[x]), SIL_HI if (x // 4) % 3 else SIL)
     lamps = []
-    # Gruppen von Gebäuden mit Lücken (jede ~120 px eine kleine Siedlung)
-    for gx in range(20, W, 120):
-        gx += rng.randint(-10, 10)
-        n = rng.randint(4, 7)
+    # Runde 35 (Bewertung: Siedlung wirkte wie gleich hohe Trapeze im Takt): kontrollierte Zufälligkeit.
+    # Gruppen verschiedener Größe (Einzelhof, Weiler, Städtchen) mit ungleichen Lücken, je Gruppe eine
+    # Höhen-Hüllkurve (Mitte hoch, Hang links/rechts, flach), Häuser mal dicht, mal locker; Bäume als
+    # Wäldchen in den Lücken, Laternen nur in manchen Gruppen und unregelmäßig.
+    groups = []
+    start = rng.randint(0, 40)
+    x = start
+    sizes = [1, 2, 3, 3, 4, 5, 5, 6, 7, 8]
+    while True:
+        n = rng.choice(sizes)
+        est = n * 11
+        if x + est > start + W - 30:
+            if x + 14 <= start + W - 24:
+                groups.append((x, 1))  # Einzelhof füllt den Rest
+            break
+        groups.append((x, n))
+        x += est + rng.choice((10, 16, 24, 34, 48, 62))
+    big = max(range(len(groups)), key=lambda i: groups[i][1])
+    used = set()
+
+    def copse(cx, k):
+        for _ in range(k):
+            tx = cx + rng.randint(-5, 5)
+            tree(img, tx, int(H - ground[tx % W]), kind, rng)
+
+    for gi, (gx, n) in enumerate(groups):
         x = gx
         roofs = []
+        shape = rng.choice(("mitte", "mitte", "links", "rechts", "flach"))
+        amp = 4 + n + (6 if gi == big else 0)
+        base = rng.randint(5, 8) if n > 1 else rng.randint(5, 7)
+        dense = rng.random() < 0.5
+        lamp_k = rng.sample(range(n), min(n, rng.choice((0, 0, 1, 2)))) if n >= 2 else []
+        xk = rng.randrange(n)  # Sonderbau sitzt nicht immer am selben Platz
         for k in range(n):
             gy = int(H - ground[x % W])
-            w = rng.randint(7, 12)
-            h = rng.randint(6, 14)
+            t = (k + 0.5) / n
+            env = {"mitte": 1 - abs(t - 0.5) * 2, "links": 1 - t, "rechts": t, "flach": 0.25}[shape]
+            h = int(base + amp * env + rng.randint(-2, 3))
+            h = max(5, h)
+            w = rng.choice((7, 8, 8, 9, 10, 11, 12, 13))
+            if h <= 7:
+                w = max(w, 9)  # niedrige Häuser eher breit (Scheune, Hof)
             roof = "pointed"
             snow = False
             extra = None
+            special = k == xk and n >= 3
             if kind == "herbst":
                 roof = rng.choice(("barn", "barn", "pointed"))
-                if k == 1:
+                if special and "silo" not in used:
                     extra = "silo"
             elif kind == "winter":
                 snow = True
-                if k == 2:
+                if special and gi == big:
                     roof, h = "dome", h + 4
             elif kind == "wueste":
-                roof = rng.choice(("flat", "flat", "dome"))
-                if k == 2:
+                roof = rng.choice(("flat", "flat", "flat", "dome"))
+                if special and "tower" not in used:
                     extra = "tower"
             elif kind == "kueste":
-                if k == 0 and gx < 200:
+                if gi == 0 and k == 0:
                     extra = "lighthouse"
-                elif k == n - 1:
+                elif k == n - 1 and n >= 3 and "mast" not in used:
                     extra = "mast"
             elif kind == "kristall":
                 roof = "spire"
-                h += rng.randint(4, 14)
+                h += rng.randint(2, 6) + int(env * 8)
                 w = max(5, w - 2)
             elif kind == "tal":
-                if k == 1:
+                if special and gi != big and "mill" not in used:
                     extra = "mill"
-                elif k == 3:
+                elif gi == big and k == n // 2:
                     extra = "church"
+            if extra in ("silo", "tower", "mill", "mast"):
+                used.add(extra)
             house(img, x, gy, w, h, roof, rng, snow, kind)
             roofs.append((x, gy - h - (0 if roof in ("flat", "none") else 2), w))
             if extra == "silo":
@@ -718,24 +754,26 @@ def skyline(kind):
                     for xx in range(x + w + 5, x + w + 5 + (8 - i) // 2):
                         px(img, xx % W, gy - 20 + i, "#3a3256")
                 px(img, (x + w + 4) % W, gy - 23, WIN[2])
-            nx = x + w + rng.randint(1, 4)
-            # zwischen den Häusern: Baum oder Laterne
-            r = rng.random()
-            if r < 0.4 and nx - (x + w) >= 2:
-                tree(img, x + w + 1 + (nx - x - w) // 2, int(H - ground[(x + w + 2) % W]), kind, rng)
-                nx += 3
-            elif r < 0.6:
-                lamps.append(x + w + 2)
+            nx = x + w + (rng.choice((0, 1, 1, 2)) if dense else rng.choice((1, 2, 3, 5)))
+            if k in lamp_k:
+                lamps.append(x + w + rng.randint(0, 2))
                 nx += 2
+            elif not dense and rng.random() < 0.25 and k < n - 1:
+                tree(img, x + w + 3, int(H - ground[(x + w + 3) % W]), kind, rng)
+                nx += 5
             x = nx
-        # eine Lichterkette je Siedlung zwischen zwei Nachbardächern
-        if len(roofs) >= 3:
+        # Lichterkette nur in manchen größeren Siedlungen
+        if len(roofs) >= 3 and rng.random() < 0.6:
             i = rng.randrange(len(roofs) - 1)
             (ax, ay, aw), (bx, by, bw) = roofs[i], roofs[i + 1]
             fairy(img, ax + aw // 2, bx + bw // 2, min(ay, by) + 1, 3)
-        # ein Baum am Rand der Siedlung
-        tree(img, gx - 4, int(H - ground[(gx - 4) % W]), kind, rng)
-        tree(img, x + 3, int(H - ground[(x + 3) % W]), kind, rng)
+        # Wäldchen in der Lücke danach (ungleich groß, manchmal keins)
+        nxt = groups[gi + 1][0] if gi + 1 < len(groups) else groups[0][0] + W
+        gap = nxt - x
+        if gap >= 14:
+            copse(x + gap // 2 + rng.randint(-gap // 5, gap // 5), rng.choice((0, 1, 2, 2, 3, 4)))
+        elif gap >= 7 and rng.random() < 0.4:
+            copse(x + gap // 2, 1)
     for lx in lamps:
         lamp(img, lx, int(H - ground[lx % W]))
     return [img]
