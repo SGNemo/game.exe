@@ -7,7 +7,8 @@
  * Gezeichnet wird nur, wenn über dem Fels offen ist (`Rockscape.renderEdges`). Kein rnd(), nichts in `update`.
  */
 import type { FelsStil } from './rockscape';
-import { FELS_PAL, hh2 } from './rockscape';
+import { FELS_PAL, hh2, motifArt } from './rockscape';
+import { TOP_ART } from './topart';
 
 export type TopId = 'skelett' | 'steinmann' | 'zelt' | 'laterne' | 'pilze' | 'kristalle' | 'busch' | 'kiste' | 'schild' | 'bank' | 'nest' | 'statue' | 'glut';
 /** Breite in Zellen. */
@@ -92,7 +93,7 @@ const cache = new Map<string, HTMLCanvasElement>();
 
 /** Bild eines Dings (einmal gemalt), unten = Fels-Oberkante. */
 export function topSprite(t: Top): HTMLCanvasElement | null {
-  const key = `${t.id}|${t.stil}|${t.flip ? 1 : 0}`;
+  const key = `${t.id}|${t.stil}|${t.flip ? 1 : 0}|${motifArt.on ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
   if (typeof document === 'undefined') return null;
@@ -109,8 +110,34 @@ export function topSprite(t: Top): HTMLCanvasElement | null {
   return cv;
 }
 
+/** Feste Farben der gemalten Bilder (Runde 30), gleiche Zeichen wie die Fels-Motive. */
+const TOP_FIX: Record<string, string> = {
+  B: '#efe4c8', b: '#cbbb96', c: '#8f8066', W: '#a06a44', w: '#74482f', v: '#4a2c1e', Y: '#fff0b8', y: '#ffcf7a',
+  G: '#86b452', g: '#507c36', h: '#365a2a', m: '#b4b8c4', M: '#5c6070', P: '#c87a48', p: '#a0563a', n: '#c89a4a', N: '#8a6430', u: '#ecc878', s: '#9a8a74',
+};
+const mixHex = (a: string, b: string, k: number) => {
+  const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+  const ch = (s: number) => Math.round(((A >> s) & 255) * (1 - k) + ((B >> s) & 255) * k);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+};
+
+/** Gemaltes Bild (Runde 30): unterste Zeile = Fels-Oberkante. */
+function paintTopArt(t: Top, p: Px): boolean {
+  const art = TOP_ART[t.id];
+  if (!art || !motifArt.on) return false;
+  const P = FELS_PAL[t.stil];
+  const col: Record<string, string> = { ...TOP_FIX, O: P[0], 1: P[1], 2: P[2], 3: P[3], 4: P[4], a: P[5], A: mixHex(P[5], '#ffffff', 0.45), q: mixHex(P[5], P[1], 0.5) };
+  const h = art.length;
+  for (let j = 0; j < h; j++) for (let x = 0; x < art[j].length; x++) {
+    const c = col[art[j][x]];
+    if (c) p(x, h - 1 - j, c);
+  }
+  return true;
+}
+
 /** y zählt von unten (0 = Fels-Oberkante). */
 function paintTop(t: Top, p: Px) {
+  if (paintTopArt(t, p)) return;
   const P = FELS_PAL[t.stil];
   const r = (x: number, y: number, w: number, h: number, c: string) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) p(xx, yy, c); };
   const OUT = '#1a1216';

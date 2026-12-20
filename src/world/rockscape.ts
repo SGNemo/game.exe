@@ -294,7 +294,7 @@ export const motifArt = { on: typeof location === 'undefined' || new URLSearchPa
 /** Feste Farben der Motiv-Bilder (Zeichen → Farbe), siehe `motifart.ts`. */
 const ART_FIX: Record<string, number> = Object.fromEntries(Object.entries({
   B: '#efe4c8', b: '#cbbb96', c: '#8f8066', W: '#a06a44', w: '#74482f', v: '#4a2c1e', Y: '#fff0b8', y: '#ffcf7a',
-  G: '#86b452', g: '#507c36', m: '#b4b8c4', M: '#5c6070', P: '#c87a48', p: '#a0563a', n: '#c89a4a', N: '#8a6430', u: '#ecc878', s: '#9a8a74',
+  G: '#86b452', g: '#507c36', h: '#365a2a', m: '#b4b8c4', M: '#5c6070', P: '#c87a48', p: '#a0563a', n: '#c89a4a', N: '#8a6430', u: '#ecc878', s: '#9a8a74',
 }).map(([k, c]) => [k, hex(c)]));
 /** Motive, die nie gespiegelt werden (Schrift, Licht von links oben). */
 const NO_FLIP = new Set(['runenband', 'schild', 'gesicht', 'saeule', 'statue', 'nische', 'fenster', 'geode', 'runen', 'fossil', 'kiesel', 'zahnrad']);
