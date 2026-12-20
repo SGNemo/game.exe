@@ -108,6 +108,22 @@ export function planTops(mask: Uint8Array, cols: number, rows: number, gx0: numb
   return out;
 }
 
+/**
+ * Runde 36 (nur Optik): Plätze für Krümel in Pausen an den Szenen. x = Bild-Pixel von links (ungespiegelt), wo der
+ * Krümel steht, face = wohin er schaut, act = was er dort tut, lift = Pixel nach oben (auf dem Baumstamm sitzen).
+ */
+export type SceneAct = 'sit' | 'warm' | 'hammer' | 'dig' | 'look' | 'snack';
+export interface SceneSlot { x: number; face: number; act: SceneAct; lift?: number }
+export const SCENE_SLOTS: Partial<Record<TopId, SceneSlot[]>> = {
+  rastplatz: [{ x: 53, face: 38, act: 'sit', lift: 3 }, { x: 60, face: 38, act: 'warm', lift: 3 }, { x: 27, face: 38, act: 'warm' }],
+  esse: [{ x: 47, face: 36, act: 'hammer' }, { x: 27, face: 14, act: 'warm' }],
+  grabung: [{ x: 37, face: 18, act: 'dig' }, { x: 67, face: 74, act: 'look' }],
+  kristallgarten: [{ x: 27, face: 12, act: 'look' }, { x: 49, face: 56, act: 'look' }],
+  pilzhain: [{ x: 26, face: 19, act: 'snack' }, { x: 11, face: 19, act: 'sit' }],
+};
+/** Bild-Pixel einer Szene → Welt-x (linke Kante `L`), mit Spiegelung. */
+export const sceneX = (t: Top, px: number, L: number) => L + (t.flip ? t.w * 16 - 1 - px : px);
+
 /** Licht eines Dings (Mitte relativ zur linken unteren Ecke, nicht gespiegelt): x, y nach oben, rgb, Radius, Stärke, warm. */
 export function topLight(t: Top): [number, number, string, number, number, boolean] | null {
   const acc = FELS_PAL[t.stil][5];

@@ -108,8 +108,25 @@ export function bestBoon(ids: string[]): string {
   return best;
 }
 
-export interface BoonStats { dmg: number; ore: number; speed: number; bite: number; rest: number; xp: number; gold: number; crit: number; luck: number; offH: number; extraBall: number }
-export const NO_BOONS: BoonStats = { dmg: 1, ore: 1, speed: 1, bite: 1, rest: 1, xp: 1, gold: 1, crit: 0, luck: 0, offH: 0, extraBall: 0 };
+// Runde 36: Boni-Sets. Wer alle Boni eines Sets im Lauf hat, bekommt etwas dazu.
+// Wunsch Koordinator: Tempo darf nicht steigen -> Set-Boni wirken nicht auf Graben/Laufen/Erz,
+// sondern auf Auswahl, Weg-Zeit, Glück bei Packs und Sofort-Boni.
+export interface BoonSetFx { choices?: number; offH?: number; luck?: number; nowMult?: number }
+export interface BoonSet { id: string; name: string; ids: string[]; text: string; fx: BoonSetFx }
+export const BOON_SETS: BoonSet[] = [
+  { id: 'bergmann', name: 'Bergmann', ids: ['hacke', 'takt', 'funken'], text: 'Jede Wahl zeigt 4 Karten statt 3.', fx: { choices: 1 } },
+  { id: 'wanderer', name: 'Wanderer', ids: ['fuesse', 'brotzeit', 'traum'], text: 'Während du weg bist, zählen 2 Stunden mehr.', fx: { offH: 2 } },
+  { id: 'glueckskind', name: 'Glückskind', ids: ['klee', 'schatz', 'zwilling'], text: 'Seltene Karten kommen noch öfter aus Packs.', fx: { luck: 0.1 } },
+  { id: 'haendler', name: 'Händler', ids: ['glanz', 'lehrling', 'schatz'], text: 'Sofort-Boni (Erz, Kugeln, Packs) zählen doppelt.', fx: { nowMult: 2 } },
+];
+/** Sets, zu denen dieser Bonus gehört. */
+export const setsOf = (id: string): BoonSet[] => BOON_SETS.filter(t => t.ids.includes(id));
+/** Wie viele Teile des Sets sind im Lauf da? */
+export const setCount = (t: BoonSet, have: Record<string, number> | undefined): number => t.ids.filter(id => (have?.[id] || 0) > 0).length;
+export const setDone = (t: BoonSet, have: Record<string, number> | undefined): boolean => setCount(t, have) >= t.ids.length;
+
+export interface BoonStats { dmg: number; ore: number; speed: number; bite: number; rest: number; xp: number; gold: number; crit: number; luck: number; offH: number; extraBall: number; choices: number; nowMult: number }
+export const NO_BOONS: BoonStats = { dmg: 1, ore: 1, speed: 1, bite: 1, rest: 1, xp: 1, gold: 1, crit: 0, luck: 0, offH: 0, extraBall: 0, choices: BOON_CHOICES, nowMult: 1 };
 const MULTS = ['dmg', 'ore', 'speed', 'bite', 'rest', 'xp', 'gold'] as const;
 const ADDS = ['crit', 'luck', 'offH', 'extraBall'] as const;
 
@@ -122,6 +139,13 @@ export function boonStats(have: Record<string, number> | undefined): BoonStats {
     if (!fx || !(n > 0)) continue;
     for (const k of MULTS) if (fx[k] !== undefined) st[k] *= Math.pow(fx[k]!, n);
     for (const k of ADDS) if (fx[k] !== undefined) st[k] += fx[k]! * n;
+  }
+  for (const t of BOON_SETS) {
+    if (!setDone(t, have)) continue;
+    st.choices += t.fx.choices ?? 0;
+    st.offH += t.fx.offH ?? 0;
+    st.luck += t.fx.luck ?? 0;
+    st.nowMult *= t.fx.nowMult ?? 1;
   }
   return st;
 }
