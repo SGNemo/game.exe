@@ -1184,6 +1184,7 @@ RARITY = {
     "rare": ("sky_hi", "sky", "sky_lo"),
     "epic": ("violet_hi", "violet", "violet_lo"),
     "legendary": ("gold_hi", "gold", "gold_lo"),
+    "mythic": ("pink_hi", "pink", "pink_lo"),  # Runde 33
 }
 
 
@@ -1848,6 +1849,7 @@ def main():
     import sprites_round15  # Runde 11: Tiefen-Krümel (Kristall, Glut, Lanze, Stern, Schatten), läuft direkt nach Runde 2
     import sprites_leben  # Runde 15: Pilz-, Imker-, Spiegel-Krümel, läuft direkt nach Runde 11 (add_workers3)
     import sprites_flausch  # Flausch-Krümel (flauschiger Schnee-Krümel), läuft direkt nach sprites_leben
+    import sprites_mythisch  # Runde 33: Mythische Krümel (Mond, Phönix, Uhrwerk), läuft direkt nach sprites_flausch
     import sprites_spielstube  # Runde 25: Spielstube in der Brett-Halle
     import sprites_round13  # Runde 10: Kern-Gestein, Endgame-Höhlen, Uhrwerkhalle, Tiere je Biom, Burg/Sternwarte/Zeppelin
     import sprites_round14  # Runde 11 Polish: detailreichere Dorf-Gebäude (env_detail)
@@ -1880,7 +1882,7 @@ def main():
               + [o + d for o in ores_b for d in ("_poor", "", "_rich")]
               + ["core", "bomb", "laser", "coin", "treasure", "ultra"])
     ores = ["stone", "coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard", "coin", "relic", "ultra"]
-    rarities = ["common", "rare", "epic", "legendary"]
+    rarities = ["common", "rare", "epic", "legendary", "mythic"]
     gigas = ["stone", "hardstone", "obsidian", "coal", "copper", "iron", "crystal", "gold", "emerald", "stardust", "shard"]
 
     crumb, crumb_anims = make_worker("crumb", "none")
@@ -1930,7 +1932,10 @@ def main():
     sprites_round15.add_workers3(sheets)  # neue Arten vor Runde 3, damit Füße/Seil/Skins sie mitnehmen
     sprites_leben.add_workers4(sheets)  # Runde 15: Pilz, Imker, Spiegel (gleicher Grund)
     sprites_flausch.add_workers5(sheets)  # Flausch-Krümel (gleicher Grund)
+    sprites_mythisch.add_workers6(sheets)  # Runde 33: Mythische Krümel (gleicher Grund)
     sprites_round3.add_round3(sheets)
+    import sprites_kruemel_ikon  # Runde 33: jede Krümel-Art eigene klare Farbe + Merkmal (vor Skins/Gesichtern)
+    sprites_kruemel_ikon.add_ikon(sheets)
     sprites_round4.add_round4(sheets)
     sprites_round5.add_round5(sheets)
     sprites_round6.add_round6(sheets)

@@ -84,6 +84,15 @@ export interface Stats {
   snowEvery: number;     // Flausch: Sekunden zwischen zwei Schneeball-Salven
   snowN: number;         // Flausch: Schneebälle je Salve
   snowMult: number;      // Flausch: Schaden je Schneeball (× eigener Schaden), Nachbarn ein Teil davon
+  mond: number;          // Mythisch: Mond-Krümel
+  moonEvery: number;     // Mond: Sekunden zwischen zwei Mondregen
+  moonN: number;         // Mond: Mondstrahlen je Mondregen
+  moonMult: number;      // Mond: Schaden je Strahl (× eigener Schaden)
+  phoenix: number;       // Mythisch: Phönix-Krümel (macht nie Pause)
+  phoenixEvery: number;  // Phönix: Sekunden zwischen zwei Feuerschwingen
+  uhrwerk: number;       // Mythisch: Uhrwerk-Krümel
+  clockEvery: number;    // Uhrwerk: Sekunden zwischen zwei Aufzieh-Wellen
+  clockR: number;        // Uhrwerk: Umkreis der Welle (Zellen)
   ropes: number;         // Kletterseile: Stufe (0 = nur Hauptschacht)
   climbMult: number;     // Klettertempo an Seilen und senkrechten Gängen
   rieseRubble: number;   // Riese: Chance, dass der Block dahinter mit zerbröselt
@@ -227,8 +236,11 @@ export function computeStats(s: GameState): Stats {
   const imker = SC(C('imker'));
   const spiegel = SC(C('spiegel'));
   const flausch = SC(C('flausch'));
+  const mond = SC(C('mond'));
+  const phoenix = SC(C('phoenix'));
+  const uhrwerk = SC(C('uhrwerk'));
   const total = krumel + bohr + saeger + spreng + magier + hammer + maulwurf + fackler + sammler + geist + frost + trommler + glueck + wirbel + sucher
-    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel + flausch;
+    + riese + flitzer + knirps + dicker + glieder + jaeger + kristall + glut + lanze + stern + schatten + pilz + imker + spiegel + flausch + mond + phoenix + uhrwerk;
   const ks = kernStats(s);
   const zs = zooStats(s, L);
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
@@ -250,7 +262,7 @@ export function computeStats(s: GameState): Stats {
   const weighted = (krumel + 3 * bohr + 3 * saeger + 5 * spreng + 6 * magier + 10 * hammer + 4 * maulwurf + 2 * fackler + 4 * sammler
     + 8 * geist + 2 * frost + 1 * trommler + 3 * glueck + 4 * wirbel + 3 * sucher
     + 4 * riese + 2 * flitzer + 0.6 * knirps + 4 * dicker + 6 * glieder + jaeger
-    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel + 4 * flausch) * drumBoost * frostBoost;
+    + 4 * kristall + 4 * glut + 6 * lanze + 7 * stern + 9 * schatten + 4 * pilz + 5 * imker + 8 * spiegel + 4 * flausch + 8 * mond + 8 * phoenix + 4 * uhrwerk) * drumBoost * frostBoost;
   const comboMult = L('combo') ? 2 + L('combo') : 1;
   const vs = villageStats(L);
   const beds = L('house') * (2 + L('beds') + vs.bedsPerHouse) + BEDS_PER_FLOOR * floorsBuilt(L);
@@ -265,7 +277,7 @@ export function computeStats(s: GameState): Stats {
     krumel, bohr, saeger, spreng, magier, hammer, maulwurf, fackler, sammler,
     geist, frost, trommler, glueck, wirbel, sucher,
     riese, flitzer, knirps, dicker, glieder, jaeger,
-    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel, flausch,
+    kristall, glut, lanze, stern, schatten, pilz, imker, spiegel, flausch, mond, phoenix, uhrwerk,
     resoEvery: 6 * Math.pow(0.9, L('klangkristall')),
     resoN: 4 + L('klangkristall'),
     resoMult: 2 + 0.25 * L('klangkristall'),
@@ -290,6 +302,12 @@ export function computeStats(s: GameState): Stats {
     snowEvery: 7 * Math.pow(0.9, L('schneeball')),
     snowN: 2 + Math.floor(L('schneeball') / 3),
     snowMult: 3 + 0.5 * L('schneeball'),
+    moonEvery: 9 * Math.pow(0.9, L('mondlicht')),
+    moonN: 4 + L('mondlicht'),
+    moonMult: 3 + 0.5 * L('mondlicht'),
+    phoenixEvery: 10 * Math.pow(0.9, L('phoenixfeder')),
+    clockEvery: 12 * Math.pow(0.9, L('uhrfeder')),
+    clockR: 4 + L('uhrfeder'),
     ropes: L('seile'),
     climbMult: 1 + 0.15 * L('kletterschuh'),
     rieseRubble: Math.min(0.9, 0.3 + 0.08 * L('riesenkraft')),

@@ -17,7 +17,7 @@ import { packSfx, sfx } from '../sfx';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { isUnlocked } from '../data/unlocks';
 import { noteMoment } from '../data/recap';
-import { fusedOf, setAllShiny, shinyStars } from '../data/fusion';
+import { FUSE_COST, fuse, fusedOf, setAllShiny, shinyStars, spareCopies } from '../data/fusion';
 import { addFuseButton, addShinyLook, fusionPanel, fuseAllScene } from './fusion';
 import { Motes, softGlow } from './packfx';
 
@@ -26,12 +26,14 @@ export interface Pull {
   before: number; after: number;            // Level vorher/nachher
   copiesBefore: number; copiesAfter: number; // Kopien vorher/nachher
   refund: number; holo: boolean;
+  /** Runde 34: Doppelte verschmelzen von selbst (Fusionen dieses Packs, Sterne vorher/nachher, freie Kopien danach). */
+  fuse?: { n: number; starsBefore: number; starsAfter: number; spare: number };
 }
 
 const DUP_REFUND = 5;
-const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
-const RGB: Record<Rarity, string> = { common: '185,195,207', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80' };
-const BANNER: Record<Rarity, string> = { common: '', rare: 'Selten!', epic: 'EPISCH!', legendary: 'LEGENDÄR!!' };
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+const RGB: Record<Rarity, string> = { common: '185,195,207', rare: '90,170,255', epic: '200,110,255', legendary: '255,205,80', mythic: '255,111,174' };
+const BANNER: Record<Rarity, string> = { common: '', rare: 'Selten!', epic: 'EPISCH!', legendary: 'LEGENDÄR!!', mythic: 'MYTHISCH!!!' };
 
 /** Runde 10: Set-Fortschritt durch ein Pack (neue Karte in einer Reihe, Set komplett, Set-Stufe hoch). */
 export interface SetChange { id: string; name: string; owned: number; total: number; tierBefore: number; tierAfter: number; ownedBefore: number }
@@ -83,6 +85,19 @@ export function openPack(game: Game): PackResult {
     s.shards += refund;
     pulls.push({ def, before, after, copiesBefore, copiesAfter, refund, holo });
   }
+  // Runde 34 (Wunsch der Person: nicht ständig mergen): Doppelte verschmelzen von selbst zu Shiny-Fortschritt.
+  // Je Karte zählt das letzte Vorkommen im Pack (dort steht der Glanz-Balken), Sterne vorher/nachher fürs Aufdecken.
+  if (isUnlocked(s, 'fusion')) {
+    const seen = new Set<string>();
+    for (let i = pulls.length - 1; i >= 0; i--) {
+      const pl = pulls[i];
+      if (seen.has(pl.def.id)) continue;
+      seen.add(pl.def.id);
+      const before = fusedOf(s, pl.def.id);
+      const r = fuse(s, pl.def.id);
+      pl.fuse = { n: r?.n ?? 0, starsBefore: shinyStars(before), starsAfter: shinyStars(r?.after ?? before), spare: spareCopies(s, pl.def.id) };
+    }
+  }
   const best = pulls.reduce((b, pl) => Math.max(b, RANK[pl.def.rarity]), 0);
   stepPity(s.packPity, best);
   const sets: SetChange[] = [];
@@ -94,6 +109,7 @@ export function openPack(game: Game): PackResult {
   // Runde 8: seltene Karten sind beste Momente im Kernbruch-Rückblick
   for (const p of pulls) if (RANK[p.def.rarity] >= 2) noteMoment(s, 'pack', `${RARITY[p.def.rarity].name}: ${p.def.name}${p.holo ? ' (Holo)' : ''}`, RANK[p.def.rarity] === 3 ? 40 : 15, RARITY[p.def.rarity].color);
   for (const c of sets) if (c.tierBefore === 0 && c.tierAfter > 0) noteMoment(s, 'pack', `Set komplett: ${c.name}`, 25, '#8fe3a8');
+  for (const p of pulls) if (p.fuse && p.fuse.starsAfter > p.fuse.starsBefore) noteMoment(s, 'pack', `Shiny ${'★'.repeat(p.fuse.starsAfter)}: ${p.def.name}`, p.fuse.starsBefore ? 20 : 30, '#ff9ad8');
   game.refreshStats();
   return { kind, pulls, no: s.packsOpened, gift, pity, sets };
 }
@@ -255,6 +271,7 @@ const CONFETTI: Record<Rarity | 'all', string[]> = {
   rare: ['#5ab0ff', '#bfe0ff', '#ffffff', '#3ff0dc'],
   epic: ['#c77dff', '#ecc4ff', '#ff4fb4', '#ffffff'],
   legendary: ['#ffd04d', '#fff3a8', '#ffffff', '#ff8a4c', '#ffc94a'],
+  mythic: ['#ff6fae', '#ffc2de', '#b89aff', '#8ff0e8', '#ffffff'],
 };
 
 /** Pixel-Konfetti; Sterne (aus sparkle.png) mischen sich bei seltenen Karten mit rein. */
@@ -740,9 +757,12 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
   reveal.style.setProperty('--u', u + 'px');
   const from = pkBody.getBoundingClientRect();
   const slots = ordered.map((pl, i) => {
-    const el = bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo);
+    const starUp = !!pl.fuse && pl.fuse.starsAfter > pl.fuse.starsBefore;
+    const el = bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, pl.fuse ? pl.fuse.starsBefore : shinyStars(fusedOf(game.s, pl.def.id)));
     const wrap = document.createElement('div');
-    wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}`;
+    wrap.className = `cardwrap r-${pl.def.rarity}${pl.holo ? ' isholo' : ''}${starUp ? ' starup' : ''}`;
+    // Runde 34: Vorankündigung je Seltenheit (1 = leiser Schein, 2 = wackelt, 3 = wackelt stark + Funken); Farbe bleibt geheim
+    wrap.dataset.tease = String(Math.min(3, Math.max(RANK[pl.def.rarity], pl.holo || starUp ? 1 : 0)));
     // Vorahnung ja, aber nicht verraten: seltene Rücken leuchten erst blau, die echte Farbe steigt beim Aufdecken auf
     wrap.style.setProperty('--rc', RANK[pl.def.rarity] >= 1 ? RGB.rare : RGB[pl.def.rarity]);
     wrap.innerHTML = '<div class="cardrays"></div><div class="cardback"></div>';
@@ -757,9 +777,11 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     tags.className = 'ptags';
     tags.innerHTML = tagFor(pl);
     wrap.appendChild(tags);
+    const gl = glanzMeter(pl);
+    if (gl) wrap.appendChild(gl.el);
     reveal.appendChild(wrap);
     fitCard(el);
-    return { wrap, el, pl, open: false, busy: false, i };
+    return { wrap, el, pl, open: false, busy: false, i, starUp, gl };
   });
   // Flug aus der Pack-Öffnung an den Platz (FLIP): erst Endposition messen, dann von dort einfliegen
   slots.forEach(sl => {
@@ -790,9 +812,12 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     const nUp = pulls.filter(x => x.before > 0 && x.after > x.before).length;
     const nHolo = pulls.filter(x => x.holo).length;
     const shards = pulls.reduce((a, x) => a + x.refund, 0);
+    const nFuse = pulls.reduce((a, x) => a + (x.fuse?.n || 0), 0);
+    const nStar = pulls.filter(x => x.fuse && x.fuse.starsAfter > x.fuse.starsBefore).length;
+    stopTease();
     scene.classList.add('finished');
     const after = scene.querySelector('.after')!;
-    after.innerHTML = `<div class="packsum">${nNew ? `<span class="tag">${nNew} neu</span>` : ''}${nUp ? `<span class="tag up2">${nUp} Level-up</span>` : ''}${nHolo ? `<span class="tag holo">${nHolo} Holo</span>` : ''}${shards ? `<span class="tag dup">+${shards} Splitter</span>` : ''}${setTags(res.sets)}</div>
+    after.innerHTML = `<div class="packsum">${nNew ? `<span class="tag">${nNew} neu</span>` : ''}${nUp ? `<span class="tag up2">${nUp} Level-up</span>` : ''}${nHolo ? `<span class="tag holo">${nHolo} Holo</span>` : ''}${shards ? `<span class="tag dup">+${shards} Splitter</span>` : ''}${nFuse ? `<span class="tag fz">+${nFuse} Glanz</span>` : ''}${nStar ? `<span class="tag fz">${nStar} Shiny-Stern${nStar > 1 ? 'e' : ''}</span>` : ''}${setTags(res.sets)}</div>
       ${luckStrip(game.s)}
       <div class="row">${game.s.packs > 0 ? `<button class="primary" id="again">Nächstes Pack (${game.s.packs})</button>` : ''}<button id="album">Album</button><button id="back">Weiterspielen</button></div>`;
     after.querySelector('#again')?.addEventListener('click', () => openingScene(game));
@@ -809,7 +834,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
     clearTimeout(autoTimer);
     const rar = sl.pl.def.rarity, rank = RANK[rar];
     // Spannung: je seltener, desto länger zittert die Karte (mit Herzschlag und abgedunkeltem Hintergrund)
-    const suspense = sl.pl.holo ? Math.max(700, [0, 350, 1100, 1800][rank]) : [0, 350, 1100, 1800][rank];
+    const suspense = sl.pl.holo ? Math.max(700, [0, 350, 1100, 1800, 2400][rank]) : [0, 350, 1100, 1800, 2400][rank];
     let sparkT = 0;
     if (suspense) {
       sl.wrap.classList.add('charging');
@@ -850,7 +875,7 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
       scene.classList.remove('dimmed');
       const rr = sl.wrap.getBoundingClientRect();
       const cx = rr.left + rr.width / 2, cy = rr.top + rr.height * 0.3;
-      packSfx(rar);
+      packSfx(rar === 'mythic' ? 'legendary' : rar);
       if (rank >= 1) burstFx(cx, rr.top + rr.height / 2, rar);
       // Runde 13: Lichtring + Funken, danach schwebt Staub in der besten Farbe über der Bühne
       const midY = rr.top + rr.height / 2;
@@ -860,7 +885,12 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
         setTimeout(() => packSfx('sparkle', rank >= 3 ? 1 : 0.9), 700);
         if (rank > ambRank) { ambRank = rank; motes.ambient([`rgb(${RGB[rar]})`, '#ffffff', `rgb(${RGB[rar]})`], rank >= 3 ? 26 : 14); }
       }
-      if (rar === 'legendary') {
+      if (rar === 'mythic') {
+        // Runde 33: Mythisch – kein Bildschirm-Blitz (Wunsch der Person: keine Flashbangs), dafür sanfter rosa Funkenregen
+        banner(scene, BANNER.mythic, RGB.mythic, true);
+        confetti(cx, cy, 180, 'mythic', 24, 1.3); setTimeout(() => confetti(cx, cy, 120, 'mythic', 16, 1.6), 400);
+        setTimeout(() => confetti(cx, cy, 80, 'all', 12, 1.2), 1000);
+      } else if (rar === 'legendary') {
         flashScreen('#ffd04d', 800); banner(scene, sl.pl.def.kind === 'Held' ? 'HELD!!' : BANNER.legendary, RGB.legendary, true);
         confetti(cx, cy, 160, 'legendary', 24, 1.4); setTimeout(() => confetti(cx, cy, 90, 'all', 14, 1.6), 350);
         setTimeout(() => confetti(cx, cy, 60, 'legendary', 10, 1.2), 900);
@@ -875,27 +905,109 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
       }
       if (sl.pl.holo) { setTimeout(() => { sfx('holo'); confetti(cx, cy, 40, 'all', 8); }, 180); }
       if (sl.pl.after > sl.pl.before && sl.pl.before > 0) setTimeout(() => sfx('win', 1.2), 250);
+      // Runde 34: Doppelte füllen den Glanz-Balken; ein neuer Shiny-Stern ist der große Moment
+      const extra = sl.gl ? sl.gl.play() : 0;
+      if (sl.starUp) setTimeout(() => shinyUp(scene, sl.el, sl.pl, u, motes), 650);
       opened++;
-      if (opened >= slots.length) finish();
-      else autoTimer = window.setTimeout(() => flip(slots.findIndex(s => !s.open && !s.busy)), rank >= 2 ? 1700 : 900);
+      const wait = (sl.starUp ? 1900 : extra) + (rank >= 2 ? 1700 : 900);
+      if (opened >= slots.length) setTimeout(finish, sl.starUp ? 1500 : 0);
+      else autoTimer = window.setTimeout(() => next(), wait);
     }, suspense);
   };
-  slots.forEach((sl, k) => sl.wrap.addEventListener('click', () => flip(k)));
+  // Runde 34: Karten einzeln aufdecken. Gewöhnliche drehen sich von selbst um; vor einer besonderen Karte wartet das
+  // Spiel, die Karte hebt sich, leuchtet und wackelt (je seltener, desto stärker) und will angetippt werden.
+  let teaseT = 0;
+  const stopTease = () => { clearInterval(teaseT); slots.forEach(x => x.wrap.classList.remove('await')); };
+  const next = () => {
+    const k = slots.findIndex(x => !x.open && !x.busy);
+    if (k < 0) return;
+    const sl = slots[k];
+    const lv = Number(sl.wrap.dataset.tease || 0);
+    if (!lv) return flip(k);
+    sl.wrap.classList.add('await');
+    let beats = 0;
+    const beat = () => {
+      if (sl.open || sl.busy || !scene.isConnected) return stopTease();
+      packSfx('tease', 0.9 + lv * 0.12 + beats * 0.03);
+      sl.wrap.classList.remove('nudge'); void sl.wrap.offsetWidth; sl.wrap.classList.add('nudge');
+      const b = sl.wrap.getBoundingClientRect();
+      if (lv >= 2) motes.sparks(b.left + b.width / 2, b.bottom - b.height * 0.08, lv * 3, [sl.starUp ? '#ff9ad8' : `rgb(${RGB.rare})`, '#ffffff'], 0.5);
+      if (++beats >= 3) { stopTease(); flip(k); }
+    };
+    beat();
+    teaseT = window.setInterval(beat, 1300);
+  };
+  slots.forEach((sl, k) => sl.wrap.addEventListener('click', () => { stopTease(); flip(k); }));
   const after = scene.querySelector('.after')!;
   setTimeout(() => {
     if (opened) return;
     after.innerHTML = '<button id="flipall">Alle aufdecken</button>';
     after.querySelector('#flipall')!.addEventListener('click', () => {
       after.innerHTML = '';
+      stopTease();
       let delay = 0;
       slots.forEach((sl, k) => {
         if (sl.open || sl.busy) return;
         setTimeout(() => flip(k), delay);
-        delay += RANK[sl.pl.def.rarity] >= 2 ? 2300 : RANK[sl.pl.def.rarity] === 1 ? 700 : 160;
+        delay += (RANK[sl.pl.def.rarity] >= 2 ? 2300 : RANK[sl.pl.def.rarity] === 1 ? 700 : 160) + (sl.starUp ? 1900 : 0);
       });
     });
   }, dealT);
-  autoTimer = window.setTimeout(() => flip(0), dealT + 900);
+  autoTimer = window.setTimeout(() => next(), dealT + 900);
+}
+
+const RAINBOW = ['#ff4fb4', '#ffd04d', '#5cf07a', '#3ff0dc', '#5ab0ff', '#bd6bff'];
+
+/** Runde 34: Glanz-Balken unter einer Karte: Doppelte füllen ihn, bei 3 verschmelzen sie von selbst (+1 Glanz). */
+function glanzMeter(pl: Pull): { el: HTMLElement; play(): number } | null {
+  const f = pl.fuse;
+  const gained = pl.copiesAfter - pl.copiesBefore;
+  if (!f || pl.before === 0 || gained <= 0) return null;
+  const before = Math.max(0, f.spare + FUSE_COST * f.n - gained) % FUSE_COST;
+  const el = document.createElement('div');
+  el.className = 'glanz';
+  el.title = `${FUSE_COST} doppelte Karten verschmelzen von selbst zu Glanz (Shiny-Stern bei 1, 3, 8, 20, 50 Mal)`;
+  el.innerHTML = `<i style="width:${Math.round((before / FUSE_COST) * 100)}%"></i><b>Glanz ${before}/${FUSE_COST}</b>`;
+  return {
+    el,
+    play() {
+      const bar = el.querySelector('i')!, txt = el.querySelector('b')!;
+      el.classList.add('on');
+      const end = f.spare % FUSE_COST;
+      if (!f.n) {
+        setTimeout(() => { bar.style.width = `${Math.round((end / FUSE_COST) * 100)}%`; txt.textContent = `Glanz ${end}/${FUSE_COST}`; packSfx('tease', 1.4); }, 350);
+        return 0;
+      }
+      setTimeout(() => { bar.style.width = '100%'; txt.textContent = `Glanz ${FUSE_COST}/${FUSE_COST}`; }, 350);
+      setTimeout(() => {
+        el.classList.add('pop');
+        txt.textContent = `+${f.n} Glanz`;
+        sfx('chime', 1.2);
+        const b = el.getBoundingClientRect();
+        confetti(b.left + b.width / 2, b.top, 10, RAINBOW, 2, 0.5);
+      }, 850);
+      setTimeout(() => { bar.style.transition = 'none'; bar.style.width = `${Math.round((end / FUSE_COST) * 100)}%`; }, 1500);
+      return 700;
+    },
+  };
+}
+
+/** Runde 34: Neuer Shiny-Stern beim Aufdecken: die Karte bekommt ihre Glanz-Folie, Regenbogen-Funken, sanfter Schein. */
+function shinyUp(scene: HTMLElement, card: HTMLElement, pl: Pull, u: number, motes: Motes) {
+  if (!scene.isConnected || !pl.fuse) return;
+  const st = pl.fuse.starsAfter;
+  card.querySelectorAll('.sfoil, .shinyfoil, .pstars').forEach(x => x.remove());
+  addShinyLook(card, st, u);
+  card.classList.remove('shinyup'); void card.offsetWidth; card.classList.add('shinyup');
+  const r = card.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  softGlow('#ff9ad8', 700, 0.35, cx, cy);
+  motes.ring(cx, cy, '#ff9ad8', 46, 1.2);
+  motes.sparks(cx, r.bottom - r.height * 0.1, 30, RAINBOW, 1.1);
+  confetti(cx, cy, st === 1 ? 70 : 50, RAINBOW, 10, 1.1);
+  banner(scene, st === 1 ? 'SHINY!' : `SHINY ${'★'.repeat(st)}`, '255,154,216', st === 1 || st >= 3);
+  sfx('holo');
+  setTimeout(() => packSfx('sparkle', 1), 300);
 }
 
 function openAll(game: Game) {
@@ -912,7 +1024,10 @@ function openAll(game: Game) {
     }
     for (const pl of pulls) {
       const a = agg.get(pl.def.id);
-      if (a) { a.after = pl.after; a.copiesAfter = pl.copiesAfter; a.refund += pl.refund; a.count++; a.holo ||= pl.holo; } else agg.set(pl.def.id, { ...pl, count: 1 });
+      if (a) {
+        a.after = pl.after; a.copiesAfter = pl.copiesAfter; a.refund += pl.refund; a.count++; a.holo ||= pl.holo;
+        if (pl.fuse) a.fuse = a.fuse ? { n: a.fuse.n + pl.fuse.n, starsBefore: a.fuse.starsBefore, starsAfter: pl.fuse.starsAfter, spare: pl.fuse.spare } : { ...pl.fuse };
+      } else agg.set(pl.def.id, { ...pl, fuse: pl.fuse && { ...pl.fuse }, count: 1 });
     }
   }
   const special = SPECIAL_KINDS.filter(k => kinds[k]).map(k => `<span class="tag" style="background:rgb(${PACK_KINDS[k].color})">${kinds[k]}× ${PACK_KINDS[k].name}</span>`).join(' ');
@@ -928,10 +1043,11 @@ function openAll(game: Game) {
   list.forEach((pl, i) => {
     const tag = (pl.before === 0 ? '<span class="tag">NEU!</span>' : pl.after > pl.before ? `<span class="tag up2">Lv ${pl.before} → ${pl.after}</span>` : '') +
       (pl.holo ? '<span class="tag holo">HOLO</span>' : '') +
-      (pl.refund ? `<span class="tag dup">+${pl.refund} Splitter</span>` : '') + (pl.count > 1 ? ` <span class="tag dup">×${pl.count}</span>` : '');
+      (pl.refund ? `<span class="tag dup">+${pl.refund} Splitter</span>` : '') + (pl.count > 1 ? ` <span class="tag dup">×${pl.count}</span>` : '') +
+      (pl.fuse && pl.fuse.starsAfter > pl.fuse.starsBefore ? `<span class="tag fz">SHINY ${'★'.repeat(pl.fuse.starsAfter)}</span>` : pl.fuse?.n ? `<span class="tag fz">+${pl.fuse.n} Glanz</span>` : '');
     const el = document.createElement('div');
     el.className = `pslot r-${pl.def.rarity}`;
-    el.appendChild(bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo));
+    el.appendChild(bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, shinyStars(fusedOf(game.s, pl.def.id))));
     const tags = document.createElement('div');
     tags.className = 'ptags';
     tags.innerHTML = tag;
@@ -940,7 +1056,7 @@ function openAll(game: Game) {
     fitCard(el);
     setTimeout(() => {
       el.classList.add('in');
-      if (i < 8) packSfx(i < 3 && best >= 1 ? pl.def.rarity : 'common', 1 + i * 0.05);
+      if (i < 8) packSfx(i < 3 && best >= 1 ? (pl.def.rarity === 'mythic' ? 'legendary' : pl.def.rarity) : 'common', 1 + i * 0.05);
       const rk = RANK[pl.def.rarity];
       if (rk >= 1) { const b = el.getBoundingClientRect(); motes.sparks(b.left + b.width / 2, b.bottom - b.height * 0.1, 4 + rk * 6, [`rgb(${RGB[pl.def.rarity]})`, '#ffffff'], 0.6 + rk * 0.2); }
     }, 80 + i * 70);
@@ -948,8 +1064,8 @@ function openAll(game: Game) {
   celebrateSets(scene, [...setsDone.values()], best >= 2 ? 1600 : 500);
   if (best >= 1) motes.ambient([`rgb(${RGB[RARITIES[best]]})`, '#ffffff'], best >= 3 ? 20 : best * 6);
   if (best >= 2) setTimeout(() => {
-    packSfx(best === 3 ? 'legendary' : 'epic');
-    confetti(window.innerWidth / 2, window.innerHeight * 0.3, 120, best === 3 ? 'legendary' : 'epic', 16, 1.4);
+    packSfx(best >= 3 ? 'legendary' : 'epic');
+    confetti(window.innerWidth / 2, window.innerHeight * 0.3, 120, best >= 4 ? 'mythic' : best === 3 ? 'legendary' : 'epic', 16, 1.4);
   }, 300);
   scene.querySelector('#album')!.addEventListener('click', () => closeStage(() => openPackMenu(game)));
   scene.querySelector('#back')!.addEventListener('click', () => closeStage());

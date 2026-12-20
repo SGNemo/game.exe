@@ -19,7 +19,7 @@ import { FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 export { fieldColsFor, fieldRowsFor, FIELD_UP_COLS, FIELD_UP_ROWS } from './fieldsize';
 import { BLOCK_UPGRADES } from './blocks';
 import { AUTO_UPGRADES } from './autoshop';
-import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WHEEL_UPGRADES } from './village';
+import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WERK_UPGRADES, WHEEL_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
 import { anyBuyerActive, autoDiscount, autoPermanent, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
@@ -103,6 +103,7 @@ export const UPGRADES: UpgradeDef[] = [
     effect: l => l ? `alles Erz ${x(1 + 0.2 * l)}` : 'verkauft Erz teurer' },
   ...VILLAGE_UPGRADES,
   ...WHEEL_UPGRADES,
+  ...WERK_UPGRADES,
   { id: 'wings', name: 'Flinke Flügel', group: 'Krümel', baseCost: 40, growth: 1.8, max: 15, unlockOre: 20,
     effect: l => `Fluggeschwindigkeit ${x(Math.pow(1.12, l))}` },
   { id: 'critc', name: 'Kritischer Biss', group: 'Krümel', baseCost: 150, growth: 3.5, max: 20, unlockOre: 120,
@@ -217,6 +218,13 @@ export const UPGRADES: UpgradeDef[] = [
   // Flausch-Krümel
   { id: 'schneeball', name: 'Schneeballschlacht', group: 'Spezial-Krümel', baseCost: 2e6, growth: 3, max: 6, unlockOre: 0, needCard: 'flausch',
     effect: l => `${2 + Math.floor(l / 3)} Schneebälle alle ${fmt(7 * Math.pow(0.9, l))} s, jeder trifft mit ${x(3 + 0.5 * l)}` },
+  // Runde 33: Mythische Krümel
+  { id: 'mondlicht', name: 'Mondlicht', group: 'Spezial-Krümel', baseCost: 1e6, growth: 3.2, max: 6, unlockOre: 0, needCard: 'mond',
+    effect: l => `Mondregen alle ${fmt(9 * Math.pow(0.9, l))} s mit ${4 + l} Strahlen, jeder ${x(3 + 0.5 * l)}` },
+  { id: 'phoenixfeder', name: 'Phönixfeder', group: 'Spezial-Krümel', baseCost: 1e8, growth: 3.2, max: 6, unlockOre: 0, needCard: 'phoenix',
+    effect: l => `Feuerschwinge alle ${fmt(10 * Math.pow(0.9, l))} s auf 3×3 Blöcke` },
+  { id: 'uhrfeder', name: 'Uhrfeder', group: 'Spezial-Krümel', baseCost: 3e9, growth: 3.4, max: 6, unlockOre: 0, needCard: 'uhrwerk',
+    effect: l => `Aufziehen alle ${fmt(12 * Math.pow(0.9, l))} s, Umkreis ${4 + l} Blöcke` },
   // Nagelbrett
   { id: 'boardrows', name: 'Längeres Nagelbrett', group: 'Nagelbrett', baseCost: 250, growth: 3.2, max: 6, unlockOre: 150,
     effect: l => `+${l} Reihen Nägel: jede Kugel trifft mehr Nägel, und jeder Nagel steigt mit seinen Treffern im Level (+${pct(PEG_LV_BONUS)} Kugel-Wert je Level und Treffer)` },

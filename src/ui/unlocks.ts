@@ -8,7 +8,7 @@ import type { Game } from '../world/game';
 import { isModalOpen } from './modal';
 import { openOnePack } from './packs';
 
-const RANK: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const RANK: Record<string, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 /** Wie oft der Pack-Bote ein Pack öffnet (Sekunden). */
 
 let botT = 0;

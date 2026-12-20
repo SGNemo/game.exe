@@ -74,7 +74,10 @@ export function updateEventLog() {
   if (open && !document.getElementById('logbox')) { open = false; log.seen = Date.now(); dirty = true; }
 }
 
-function openLog() {
+/** Runde 34: Einträge für die Zusammenfassung „Während du weg warst“. */
+export function logEntries(): readonly LogEntry[] { return log.list; }
+
+export function openLog() {
   openedSeen = log.seen;
   open = true;
   const neu = log.unseen();

@@ -4,6 +4,7 @@ import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
 import { GOLD_STEPS, radCap, radMin, SEG_LOOK } from './wheel';
+import { foersterMult, holzRate, SAEGEWERK_DEPTH, sprengMult, steinRate, STEINBRUCH_DEPTH } from './werkhof';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -42,6 +43,19 @@ export const VILLAGE_UPGRADES: UpgradeDef[] = [
   // Runde 15: Glücksrad (Mid). Stufe = schneller aufladen und größere Gewinne; zwei kleine Upgrades im Gebäude.
   { id: 'gluecksrad', name: 'Glücksrad', group: 'Dorf', baseCost: 20000, growth: 4.5, max: 8, unlockOre: 15000,
     effect: l => `alle ${fmt(radMin(l))} min eine Drehung · Gewinne wachsen mit der Stufe` },
+  // Runde 34 (Wunsch der Person: Stein ist schwer zu bekommen): Werke, die von selbst Baumaterial machen
+  { id: 'steinbruch', name: 'Steinbruch', group: 'Dorf', baseCost: 30000, growth: 3, max: 10, unlockOre: 20000,
+    effect: l => `${fmt(steinRate(l))} Stein pro Minute, auch wenn du weg bist` },
+  { id: 'saegewerk', name: 'Sägewerk', group: 'Dorf', baseCost: 40000, growth: 3, max: 10, unlockOre: 25000,
+    effect: l => `${fmt(holzRate(l))} Holz pro Minute, auch wenn du weg bist` },
+];
+
+/** Runde 34: kleine Upgrades in Steinbruch und Sägewerk (Gruppe Bauen, wandern ins Werk, sobald es steht). */
+export const WERK_UPGRADES: UpgradeDef[] = [
+  { id: 'steinmetz', name: 'Steinmetz', group: 'Bauen', baseCost: 60000, growth: 4, max: 4, unlockOre: 40000,
+    effect: l => `Stein beim Abbau ${x(sprengMult(l))} so oft` },
+  { id: 'foerster', name: 'Förster', group: 'Bauen', baseCost: 80000, growth: 4, max: 4, unlockOre: 50000,
+    effect: l => `Bäume wachsen ${pct(1 - foersterMult(l))} schneller nach` },
 ];
 
 
@@ -77,7 +91,7 @@ export const bellMult = (l: number) => 1.5 + 0.25 * l;
 export const cardshopMin = (l: number) => Math.max(8, 30 - 2 * (l - 1));
 
 /** Alle Gebäude mit Funktion (Stufe > 0 = steht im Dorf). */
-export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall', 'gluecksrad'];
+export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lanterns', 'storehouse', 'bakery', 'belltower', 'library', 'windmill', 'bank', 'cardshop', 'observatory', 'greenhouse', 'wishwell', 'townhall', 'gluecksrad', 'steinbruch', 'saegewerk'];
 
 /**
  * Reihenfolge im Dorf: von innen (am Schacht) nach außen, abwechselnd links und rechts.
@@ -86,8 +100,8 @@ export const BUILDINGS = ['campfire', 'tavern', 'well', 'smithy', 'stall', 'lant
 export const SLOTS = [
   'house', 'campfire', 'house', 'tavern', 'house', 'well', 'house', 'bakery', 'house', 'smithy',
   'house', 'stall', 'house', 'storehouse', 'house', 'belltower', 'house', 'library', 'house', 'windmill',
-  'house', 'bank', 'house', 'cardshop', 'house', 'gluecksrad', 'observatory', 'house', 'greenhouse', 'house', 'wishwell',
-  'house', 'townhall', 'house', 'house', 'house', 'house', 'house', 'house', 'house', 'house',
+  'house', 'bank', 'house', 'cardshop', 'house', 'gluecksrad', 'observatory', 'house', 'greenhouse', 'house', 'wishwell', 'steinbruch',
+  'house', 'townhall', 'saegewerk', 'house', 'house', 'house', 'house', 'house', 'house', 'house', 'house',
 ];
 /** Laternenweg ist kein eigenes Haus, sondern Lichterketten zwischen den Häusern. */
 export const NO_SLOT = new Set(['lanterns']);
@@ -205,6 +219,8 @@ export const FLOOR_UPGRADE: UpgradeDef = {
 export interface BuildReq { text: string; ok: (s: GameState) => boolean }
 const lv = (s: GameState, id: string) => s.upgrades[id] || 0;
 const depth = (s: GameState) => s.run?.maxDepth || 0;
+/** Runde 34: Rekordtiefe über alle Läufe (Werke bleiben nach dem Kernbruch gleich früh baubar). */
+const maxDepth = (s: GameState) => s.totals?.maxDepth || 0;
 const relics = (s: GameState) => Object.values(s.relics || {}).reduce((a, b) => a + b, 0);
 
 /**
@@ -235,6 +251,10 @@ export const BUILD_REQ: Record<string, BuildReq> = {
   gluecksrad: { text: '50 m tief und Taverne Stufe 3', ok: s => depth(s) >= 50 && lv(s, 'tavern') >= 3 },
   radspeicher: { text: 'Glücksrad', ok: s => lv(s, 'gluecksrad') >= 1 },
   radgold: { text: 'Glücksrad', ok: s => lv(s, 'gluecksrad') >= 1 },
+  steinbruch: { text: `${STEINBRUCH_DEPTH} m tief graben`, ok: s => depth(s) >= STEINBRUCH_DEPTH || maxDepth(s) >= STEINBRUCH_DEPTH },
+  saegewerk: { text: `Steinbruch und ${SAEGEWERK_DEPTH} m tief`, ok: s => lv(s, 'steinbruch') >= 1 && (depth(s) >= SAEGEWERK_DEPTH || maxDepth(s) >= SAEGEWERK_DEPTH) },
+  steinmetz: { text: 'Steinbruch', ok: s => lv(s, 'steinbruch') >= 1 },
+  foerster: { text: 'Sägewerk', ok: s => lv(s, 'saegewerk') >= 1 },
 };
 
 /** Darf dieses Upgrade/Gebäude schon gekauft werden? (ohne Bauplan-Regel immer ja; Gekauftes bleibt) */

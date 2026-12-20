@@ -438,6 +438,7 @@ try {
         s.lastSave = 0;
         const r = computeOffline(s, S.away * 1000, g.st.offlineCapH, g.st.offlineEff);
         s.ore += r.ore; s.totals.ore += r.ore; s.run.ore += r.ore; s.shards += r.shards; s.packs += r.giftPacks;
+        s.mats.stein = (s.mats.stein || 0) + r.stein; s.mats.holz = (s.mats.holz || 0) + r.holz; // Runde 34: Werke
         log(`(offline ${fmtTime(S.away)}: +${fmt(r.ore)} Erz, +${r.giftPacks} Packs)`);
         t += S.away; sessStart = t; next = t;
         continue;
