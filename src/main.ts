@@ -12,6 +12,7 @@ import './ui/cards.css'; // Runde 13: Pack-Öffnen, Kartenbilder, Album
 import './ui/polish.css'; // Runde 12: ruhige UI-Animationen (Hover, Fenster, Kauf, Reiter)
 import './ui/milestones.css';
 import './ui/intro.css'; // Runde 20: Intro beim ersten Start // Runde 15: Upgrade-Meilensteine, Kauf-Zahl, Freischalt-Leuchten
+import './ui/savegoal.css'; // Runde 33: Spar-Ziel, wichtige Upgrades
 import './ui/clean.css'; // Runde 25: aufgeräumte Oberfläche (zuletzt laden)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';

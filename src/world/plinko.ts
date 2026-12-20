@@ -1,5 +1,6 @@
 // Plinko-Ausbau in der Welt: Spezial-Nägel, Spezial-Kugeln, heiße Fächer, wanderndes Jackpot-Fach,
 // Kugel-Fieber und der Glücksautomat neben dem Brett.
+import { canSpend } from '../data/upgrades';
 import { oreTxt } from '../coins';
 import { noteMoment } from '../data/recap';
 import { isUnlocked } from '../data/unlocks';
@@ -256,8 +257,9 @@ export class PlinkoExtras {
     const s = this.g.s;
     if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); return true; }
     const cost = this.spinCost();
-    if (s.ore < cost) {
-      this.g.float(sx, sy - h / 2 - 14, `braucht ${oreTxt(cost)}`, '#ff8a8a', 9);
+    if (s.ore < cost || !canSpend(s, cost)) {
+      // Runde 33: Erz fürs Spar-Ziel bleibt liegen
+      this.g.float(sx, sy - h / 2 - 14, s.ore < cost ? `braucht ${oreTxt(cost)}` : 'Erz ist fürs Spar-Ziel', '#ff8a8a', 9);
       return true;
     }
     s.ore -= cost;
