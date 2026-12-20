@@ -1,6 +1,7 @@
 // Flächen-Schaden im Feld: Beben-Biss, Bröckel-Kette und Sternschnuppen.
 // Treffer laufen über eine Warteschlange (kleine Verzögerung), damit Ketten als Welle sichtbar sind
 // und sich nie rekursiv aufschaukeln.
+import { drawPixelRing } from './pixelfx';
 import { sfx } from '../sfx';
 import { BLOCK } from './field';
 import { glow } from './glow';
@@ -124,9 +125,9 @@ export class Aoe {
     for (const w of this.waves) {
       const q = 1 - w.life / w.max;
       // Runde 29: dünner, warmer Ring statt dickem hochskaliertem Bild (ruhiger)
-      ctx.strokeStyle = `rgba(${w.color},${WAVE_ALPHA * (1 - q)})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(w.x, w.y, 3 + q * w.r, 0, Math.PI * 2); ctx.stroke();
+      // Runde 31: Pixel-Ring (groß gepunktet) statt glatter Kreis, Ausblenden in Stufen
+      ctx.fillStyle = `rgba(${w.color},${(WAVE_ALPHA * Math.ceil((1 - q) * 3) / 3).toFixed(3)})`;
+      drawPixelRing(ctx, w.x, w.y, 3 + q * w.r);
     }
     if (!this.meteors.length) return;
     ctx.globalCompositeOperation = 'lighter';
