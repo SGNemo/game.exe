@@ -45,6 +45,26 @@ export function chasmCenter(cx: (row: number) => number, rows: number, B: number
 }
 
 /**
+ * Runde 32: wie offen die Höhle neben der Schlucht auf Höhe py ist (0 = Block/Fels daneben, 1 = Höhle).
+ * Weich über die Reihen: der Übergang liegt ganz in der offenen Reihe (neben einem Block bleibt Fels bis zur Zellkante)
+ * und ist je Stelle verschieden lang, so entsteht statt einer Stufe ein schräger, unregelmäßiger Hang.
+ */
+export function openness(cx: (row: number) => number, rows: number, B: number, py: number,
+  open: (cell: number, row: number) => boolean, k: 0 | 1, seed: number): number {
+  const row = Math.floor(py / B);
+  const nb = (r: number) => r < 0 || r >= rows ? null : open(k === 0 ? cx(r) - 1 : cx(r) + 2, r);
+  if (!nb(row)) return 0;
+  const fy = py - row * B + 0.5;
+  const up = nb(row - 1) === false ? fy : Infinity, dn = nb(row + 1) === false ? B - fy : Infinity;
+  const dist = Math.min(up, dn);
+  if (dist === Infinity) return 1;
+  const span = 6 + 9 * vnoise(py / 11, 2.5 + k * 4, seed + 181);
+  // kleine Buckel, damit der Hang nicht als gerade Schräge läuft
+  const t = Math.max(0, Math.min(1, (dist + (vnoise(py / 3.5, 9.5 + k * 4, seed + 191) - 0.5) * 6) / span));
+  return t * t * (3 - 2 * t);
+}
+
+/**
  * Malt eine Schlucht (2 Zellen breit je Reihe, linke Spalte `cx(row)`).
  * Pixel außerhalb der Schlucht-Zellen bleiben durchsichtig, damit nie ein Block verdeckt wird.
  */
@@ -71,43 +91,39 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
     // leicht ausgefranst, nur wo der Hang schräg läuft (auf der Zellkante bleibt sie gerade)
     const fray = Math.min(1, Math.abs(base - c0px) / 3) * 2.5;
     let Lo = base + (vnoise(py / 4, 2.5, seed + 141) - 0.5) * fray, Ro = base + 2 * B + (vnoise(py / 4, 6.5, seed + 143) - 0.5) * fray;
-    // neben offener Höhle kein Keil (dort bleibt der ausgefranste Rand der Zelle)
-    if (open && open(c0 - 1, row)) Lo = Math.max(Lo, c0px);
-    if (open && open(c0 + 2, row)) Ro = Math.min(Ro, c0px + 2 * B);
+    // Runde 32 (Wunsch der Person: Kanten organisch, ohne Treppen und gerade Stücke): neben offener Höhle wird die Kante
+    // nicht mehr an die Zellgrenze geklemmt. Offenheit je Seite läuft weich über die Reihen (oL/oR 0 … 1), der Abgrund
+    // darf dort frei schwingen, vom Fels bleibt nur ein ausgefranster Rand, der dem Abgrund folgt
+    const oL = open ? openness(cx, rows, B, py, open, 0, seed) : 0, oR = open ? openness(cx, rows, B, py, open, 1, seed) : 0;
     // Runde 30 (Wunsch der Person: mehr Abwechslung): selten Felsnasen, die ein Stück in den Abgrund ragen
     const nose = (k: number) => { const v = vnoise(py / 21, k, seed + 161); return v > 0.68 ? ((v - 0.68) / 0.32) ** 2 * B * 0.36 : 0; };
     let L = mid - half + lipL - 1 + nose(0.5), R = mid + half - lipR + 1 - nose(4.5);
-    L = Math.max(L, Lo + 0.5 + lipL * 0.7); R = Math.min(R, Ro - 0.5 - lipR * 0.7);
+    L = Math.max(L, Lo - oL * B * 0.5 + 0.5 + lipL * 0.7); R = Math.min(R, Ro + oR * B * 0.5 - 0.5 - lipR * 0.7);
     if (R - L < 6) { const m = Math.max(Lo + 4.5, Math.min(Ro - 4.5, (L + R) / 2)); L = m - 3; R = m + 3; }
+    // äußere Felsgrenze: zur geschlossenen Seite bis Lo/Ro, zur Höhle nur ein Rand von 2,5 … 7 px hinter dem Abgrund
+    const keepL = 2.5 + 3.5 * vnoise(py / 6, 5.5, seed + 91) + (h01(py >> 1, 7, seed) < 0.25 ? 1 : 0);
+    const keepR = 2.5 + 3.5 * vnoise(py / 6, 8.5, seed + 91) + (h01(py >> 1, 8, seed) < 0.25 ? 1 : 0);
+    const XL = Lo + (L - keepL - Lo) * oL, XR = Ro + (R + keepR - Ro) * oR;
     pitL[py] = L; pitR[py] = R;
     for (let px = 0; px < w; px++) {
       const cell = Math.floor(px / B) + lo;
       const o = (py * w + px) * 4, x = px + 0.5;
-      if (cell !== c0 && cell !== c0 + 1) {
-        // Hang-Keil in der Nachbarzelle (nur direkt daneben, nie über offener Höhle)
+      const inCh = cell === c0 || cell === c0 + 1;
+      // offene Nachbarzelle: dort darf der Abgrund mit seinem Rand hineinschwingen (Fels dort = Gestein der Schlucht)
+      const nbO = !inCh && !!open && open(cell, row);
+      if (!inCh) {
+        // Hang-Keil in der Nachbarzelle (nur direkt daneben)
         if (cell !== c0 - 1 && cell !== c0 + 2) continue;
-        if (x < Lo || x > Ro || (open && open(cell, row))) continue;
-      } else if (x < Lo - 0.5 || x > Ro + 0.5) continue;
+        if (!nbO && (x < Lo || x > Ro)) continue;
+      }
+      if (x < XL - (inCh ? 0.5 : 0) || x > XR + (inCh ? 0.5 : 0)) continue;
       const d = Math.min(x - L, R - x);
       let col: number[];
       if (d < 0) {
-        // Runde 22c: grenzt die Nachbarzelle an eine offene Höhle, bleibt nur ein ausgefranster Felsrand stehen,
-        // dahinter scheint die Höhle durch (sonst stünde dort eine dunkle Zell-Treppe)
-        if (open) {
-          const left = x < L, k = left ? 0 : 1;
-          const nbOpen = (r: number) => r >= 0 && r < rows && open(left ? cx(r) - 1 : cx(r) + 2, r);
-          // weicher Übergang zur Nachbarreihe: nahe der Reihengrenze zählt auch die offene Nachbarreihe
-          const fy = py - row * B, bleed = 2 + 4 * vnoise(px / 5, row + k * 0.5, seed + 97);
-          const isOpen = nbOpen(row) || (fy < bleed && nbOpen(row - 1)) || (B - 1 - fy < bleed && nbOpen(row + 1));
-          if (isOpen) {
-            const keep = 2.5 + 3.5 * vnoise(py / 6, 5.5 + k * 3, seed + 91) + (h01(py >> 1, 7 + k, seed) < 0.25 ? 1 : 0);
-            if (-d > keep) continue;
-          }
-        }
         if (rock) {
           // Runde 30 (Wunsch der Person: keine harten Schnitte): der Fels ist das Gestein der Nachbar-Blöcke (malt die Welt),
           // hier nur Lippe und Schatten zur Kante hin, in Raster-Stufen statt weich
-          if (cell === c0 || cell === c0 + 1) rock[py * w + px] = 1;
+          if (inCh || nbO) rock[py * w + px] = 1;
           const lip = d > -1.2 && h01(px >> 1, py >> 2, seed + 3) < 0.6;
           let a: number, c: number[];
           if (lip) { a = 0.5; c = LIP; }
