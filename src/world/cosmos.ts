@@ -22,6 +22,8 @@ const U = 10;
 /** Lage der Sternenbilder: Abstand zur Mitte (x) und Höhe über SPACE_Y (y). Zickzack in zwei Reihen. */
 const SPOTS: [number, number][] = [[-420, 150], [-160, 215], [100, 160], [360, 225], [-320, 385], [-50, 445], [210, 390], [470, 455]];
 const SPACE = [9, 5, 22];
+/** Breite des Nebel-Bilds (wiederholt sich nach rechts) */
+const NEB_W = 1500;
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 const dith = (x: number, y: number) => BAYER[(y & 3) * 4 + (x & 3)];
@@ -44,31 +46,107 @@ function vnoise(x: number, y: number, seed: number) {
 }
 const fbm = (x: number, y: number, seed: number) => vnoise(x, y, seed) * 0.55 + vnoise(x * 2.1, y * 2.1, seed + 3) * 0.3 + vnoise(x * 4.3, y * 4.3, seed + 7) * 0.15;
 
-/** Nebel-Bild (gekachelt nach rechts), 3 Welt-Pixel je Zelle, gestufte Deckkraft mit Raster (Pixel-Look). */
-function makeNebula(w: number, h: number, extra: boolean): HTMLCanvasElement {
-  const cell = 3, cw = Math.ceil(w / cell), ch = Math.ceil(h / cell);
-  const [c, x] = canvas(cw, ch);
-  const img = x.createImageData(cw, ch), d = img.data;
-  const cols = [[150, 70, 190], [230, 110, 180], [70, 170, 200], [255, 200, 120]];
-  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-    const u = i / cw, v = j / ch;
-    // nahtlos nach rechts: zwei Rausch-Felder überblenden
-    const n = (s: number) => fbm(u * 6, v * 3.2, s) * (1 - u) + fbm((u - 1) * 6, v * 3.2, s) * u;
-    const fade = Math.min(1, v * 3) * Math.min(1, (1 - v) * 2.2);
+/**
+ * Nebel-Bild (gekachelt nach rechts), Runde 31 neu gemalt (Bewertung: grobes Punktraster, wirkte leer):
+ * 1 Welt-Pixel je Pixel, weiche verwirbelte Wolken mit Staubbahnen, Farbe in Stufen von dunklem Rand zu hellerem
+ * Kern (Pixel-Art-Stufen statt Halbton-Raster, Raster nur fein an den Stufenkanten), dazu fest eingemalte feine
+ * Sterne mit einem schrägen Milchstraßen-Band und kleinen Sternhaufen. Einmal gemalt, danach nur ein Bild.
+ */
+export function makeNebula(w: number, h: number, extra: boolean): HTMLCanvasElement {
+  const [c, x] = canvas(w, h);
+  const img = x.createImageData(w, h), d = img.data;
+  const { dens, cw, ch } = nebulaField(w, h, extra);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    // Dichte weich aus dem halben Raster, dann in Stufen (feines Raster nur an den Stufenkanten)
+    const fx = Math.min(cw - 1.001, i / 2), fy = Math.min(ch - 1.001, j / 2);
+    const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
     let best = -1, a = 0;
-    const layers = extra ? 3 : 2;
-    for (let L = 0; L < layers; L++) {
-      const val = (n(L * 11 + 1) - 0.52) * 2.6 * fade;
-      if (val > a) { a = val; best = L === 2 ? 3 : L === 1 && v > 0.5 ? 2 : L; }
+    for (let L = 0; L < NEB_LAYERS.length; L++) {
+      const f = dens[L];
+      if (!f) continue;
+      const k = iy * cw + ix;
+      const v = (f[k] * (1 - ax) + f[k + 1] * ax) * (1 - ay) + (f[k + cw] * (1 - ax) + f[k + cw + 1] * ax) * ay;
+      if (v > a) { a = v; best = L; }
     }
     if (best < 0) continue;
-    const lv = Math.floor(Math.min(0.99, a) * 4 + dith(i, j) * 0.9); // 0..3 Stufen
+    const lv = Math.floor(a * NEB_STEPS + (dith(i, j) - 0.5) * 0.3);
     if (lv <= 0) continue;
-    const k = (j * cw + i) * 4, col = cols[best];
-    d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = [0, 26, 48, 72][Math.min(3, lv)];
+    const ramp = NEB_LAYERS[best].ramp, col = ramp[Math.min(ramp.length - 1, lv - 1)];
+    const o = (j * w + i) * 4;
+    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = NEB_ALPHA[Math.min(NEB_ALPHA.length - 1, lv)];
   }
+  bakeStars(d, w, h, dens, cw);
   x.putImageData(img, 0, 0);
   return c;
+}
+
+/** Nebel-Schichten: Farbleiter vom Rand zum Kern (gemütlich gedämpft, kein Weiß). */
+const NEB_LAYERS: { ramp: number[][]; seed: number }[] = [
+  { seed: 1, ramp: [[74, 40, 120], [104, 52, 150], [146, 70, 172], [190, 96, 186], [224, 136, 196]] }, // Lila-Rosa
+  { seed: 12, ramp: [[30, 60, 110], [38, 92, 140], [56, 128, 164], [90, 168, 186], [140, 200, 206]] }, // Blaugrün
+  { seed: 23, ramp: [[110, 70, 60], [150, 96, 70], [196, 132, 84], [230, 172, 110], [250, 206, 150]] }, // Gold (ab 7 Sternenbildern)
+];
+const NEB_STEPS = 5;
+const NEB_ALPHA = [0, 44, 68, 92, 114, 134];
+
+/** Dichte je Schicht auf halbem Raster (nahtlos nach rechts), 0..1. Rein bis auf das Rauschen. */
+function nebulaField(w: number, h: number, extra: boolean) {
+  const cw = Math.ceil(w / 2) + 1, ch = Math.ceil(h / 2) + 1;
+  const dens: (Float32Array | null)[] = [];
+  const wrap = (u: number, v: number, sd: number, f: (x: number, y: number, s: number) => number, sx: number, sy: number) =>
+    f(u * sx, v * sy, sd) * (1 - u) + f((u - 1) * sx, v * sy, sd) * u;
+  const fbm4 = (x: number, y: number, sd: number) => fbm(x, y, sd) * 0.85 + vnoise(x * 9.1, y * 9.1, sd + 13) * 0.15;
+  for (let L = 0; L < NEB_LAYERS.length; L++) {
+    if (L === 2 && !extra) { dens.push(null); continue; }
+    const f = new Float32Array(cw * ch), sd = NEB_LAYERS[L].seed;
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const u = Math.min(1, (i * 2) / w), v = (j * 2) / h;
+      // verwirbelt: Lage leicht verschoben, damit Fäden und Bögen entstehen statt runder Flecken
+      const wx = (wrap(u, v, sd + 40, fbm, 3, 2) - 0.5) * 0.12, wy = (wrap(u, v, sd + 50, fbm, 3, 2) - 0.5) * 0.18;
+      const uu = Math.min(1, Math.max(0, u + wx)), vv = v + wy;
+      const n = wrap(uu, vv, sd, fbm4, 5, 2.6);
+      const lane = wrap(uu, vv, sd + 70, fbm, 11, 6); // dunkle Staubbahnen
+      const fade = Math.min(1, v * 4) * Math.min(1, (1 - v) * 2.4);
+      const body = (n - (L === 0 ? 0.43 : 0.5)) * (L === 0 ? 2.5 : 2.3);
+      f[j * cw + i] = Math.max(0, Math.min(1, body * fade - Math.max(0, lane - 0.6) * 1.6));
+    }
+    dens.push(f);
+  }
+  return { dens, cw, ch };
+}
+
+/** Feine Sterne fest ins Nebel-Bild: Grundschicht, schräges Milchstraßen-Band, Haufen; im Nebel etwas mehr. */
+function bakeStars(d: Uint8ClampedArray, w: number, h: number, dens: (Float32Array | null)[], cw: number) {
+  const put = (i: number, j: number, col: number[], a: number) => {
+    if (i < 0 || j < 0 || i >= w || j >= h) return;
+    const o = (j * w + i) * 4, oa = d[o + 3] / 255, na = a + oa * (1 - a);
+    for (let q = 0; q < 3; q++) d[o + q] = Math.round((col[q] * a + d[o + q] * oa * (1 - a)) / Math.max(0.001, na));
+    d[o + 3] = Math.round(na * 255);
+  };
+  const COLS = [[220, 214, 255], [255, 226, 240], [196, 228, 255], [255, 236, 196]];
+  const at = (i: number, j: number) => { const f = dens[0]; return f ? f[Math.floor(j / 2) * cw + Math.floor(i / 2)] : 0; };
+  const n = Math.round((w * h) / 210);
+  for (let s = 0; s < n; s++) {
+    const i = Math.floor(hash(s * 3.1 + 5) * w), j = Math.floor(hash(s * 7.7 + 9) * h);
+    const v = j / h, fade = Math.min(1, v * 4) * Math.min(1, (1 - v) * 3);
+    // Milchstraße: Band als sanfte Welle durchs Bild (nahtlos nach rechts, weil periodisch über die Breite)
+    const bandY = h * (0.52 + 0.24 * Math.cos((i / w) * Math.PI * 2));
+    const band = Math.exp(-(((j - bandY) / (h * 0.11)) ** 2));
+    const keep = 0.32 + 0.68 * band + at(i, j) * 0.5;
+    if (hash(s * 1.9 + 2) > keep * fade) continue;
+    const b = hash(s * 5.3 + 1);
+    const col = COLS[s % 4 === 0 ? 1 + (s >> 2) % 3 : 0];
+    put(i, j, col, 0.18 + 0.5 * b * b);
+    if (b > 0.985) { put(i - 1, j, col, 0.22); put(i + 1, j, col, 0.22); put(i, j - 1, col, 0.22); put(i, j + 1, col, 0.22); }
+  }
+  // ein paar kleine Sternhaufen
+  for (let k = 0; k < 7; k++) {
+    const cx = hash(k * 13.3 + 400) * w, cy = h * (0.2 + hash(k * 7.1 + 410) * 0.55);
+    for (let s = 0; s < 34; s++) {
+      const r = Math.abs(hash(k * 50 + s * 1.3 + 3) - 0.5) * 2 * 26, a = hash(k * 50 + s * 2.7 + 8) * Math.PI * 2;
+      put(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.7), COLS[(s + k) % 4], 0.2 + 0.35 * hash(k * 9 + s));
+    }
+  }
 }
 
 interface PlanetOpts { r: number; pal: number[][]; bands?: number; ring?: number[]; craters?: number; seed: number }
@@ -280,25 +358,28 @@ export class Cosmos {
     const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, SPACE_Y - COSMOS_H - 400);
     const day = g.sky.day;
     const done = completedCount(g.s.cosmos?.placed || 0);
-    // Übergang Himmel -> All: Stufen von durchsichtig zu tiefem Dunkel (am Tag wird nur das obere Stück dunkel)
-    const steps = 9, bandH = 26;
-    for (let i = 0; i < steps; i++) {
-      const y = SPACE_Y - (i + 1) * bandH;
-      if (y + bandH < top) continue;
-      ctx.globalAlpha = Math.min(1, ((i + 1) / steps) * (0.55 + 0.45 * (1 - day)) + (i / steps) * 0.3 * day);
-      ctx.fillStyle = rgb(SPACE);
-      ctx.fillRect(x0, Math.max(top, y), w, Math.min(bandH, y + bandH - Math.max(top, y)) + 0.5);
+    // Übergang Himmel -> All (Runde 31): ein weicher Verlauf statt sichtbarer Treppen-Bänder; am Tag wird nur das
+    // obere Stück dunkel
+    const fadeH = 260, fTop = SPACE_Y - fadeH;
+    if (top < SPACE_Y) {
+      const gr = ctx.createLinearGradient(0, SPACE_Y, 0, fTop);
+      const sp = `${SPACE[0]},${SPACE[1]},${SPACE[2]}`;
+      gr.addColorStop(0, `rgba(${sp},0)`);
+      gr.addColorStop(0.45, `rgba(${sp},${(0.45 * (1 - day) + 0.18 * day).toFixed(3)})`);
+      gr.addColorStop(1, `rgba(${sp},1)`);
+      ctx.fillStyle = gr;
+      const y0 = Math.max(top, fTop);
+      ctx.fillRect(x0, y0, w, SPACE_Y - y0);
     }
-    const solid = SPACE_Y - steps * bandH;
-    if (top < solid) { ctx.globalAlpha = 1; ctx.fillStyle = rgb(SPACE); ctx.fillRect(x0, top, w, solid - top + 0.5); }
+    if (top < fTop) { ctx.globalAlpha = 1; ctx.fillStyle = rgb(SPACE); ctx.fillRect(x0, top, w, fTop - top + 0.5); }
     ctx.globalAlpha = 1;
     const cx = this.centerX();
     const par = (k: number) => (g.camX - cx) * k; // leichte Parallaxe: Fernes wandert mit
 
     // Nebel (gekachelt), ab 7 vollen Sternenbildern mit goldenem Schleier
     const extra = done >= 7;
-    if (!this.neb || this.nebExtra !== extra) { this.neb = makeNebula(1500, COSMOS_H, extra); this.nebExtra = extra; }
-    const nw = 1500, ny = SPACE_Y - COSMOS_H - 40, ox = cx - nw / 2 + par(0.35);
+    if (!this.neb || this.nebExtra !== extra) { this.neb = makeNebula(NEB_W, COSMOS_H, extra); this.nebExtra = extra; }
+    const nw = NEB_W, ny = SPACE_Y - COSMOS_H - 40, ox = cx - nw / 2 + par(0.35);
     ctx.imageSmoothingEnabled = false;
     for (let k = Math.floor((x0 - ox) / nw); ox + k * nw < v.x1; k++) ctx.drawImage(this.neb, ox + k * nw, ny, nw, COSMOS_H);
 
@@ -313,7 +394,7 @@ export class Cosmos {
       const sy = SPACE_Y - 30 - fy * (COSMOS_H + 80);
       if (sy < top - 2) continue;
       const sx = Math.round((sx0 + (k + hash(hsh)) * tile) * g.zoom) / g.zoom;
-      const tw = 0.55 + 0.45 * Math.sin(t * (0.6 + hash(hsh + 9) * 2) + i);
+      const tw = 0.6 + 0.4 * Math.sin(t * (0.3 + hash(hsh + 9) * 0.9) + i); // langsam, kein Blinken
       const low = Math.min(1, (SPACE_Y - sy) / 160); // unten blasser (Übergang)
       ctx.globalAlpha = low * (0.3 + 0.6 * tw) * (0.55 + 0.45 * (1 - day * 0.6));
       ctx.fillStyle = i % 9 === 0 ? '#ffd9f4' : i % 6 === 0 ? '#bfe6ff' : i % 13 === 0 ? '#fff0b0' : '#ffffff';
