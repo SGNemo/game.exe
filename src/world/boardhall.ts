@@ -137,7 +137,8 @@ export class BoardHall {
     // Runde 29: Fels um und unter der Halle mit dezenter Deko statt leerer dunkler Fläche
     if (this.under) {
       const W = bx1 - bx0 + 2 * UNDER_SIDE, H = by1 - b.top + UNDER_BELOW;
-      const uk = `${W}|${H}|${bx0}|${b.top}`;
+      // Bild hängt nur von Größe und Halle ab (nicht von der Lage): wächst das Feld, wandert es mit, statt neu gemalt zu werden
+      const uk = `${W}|${H}|${bx1 - bx0}|${by1 - b.top}`;
       if (uk !== this.underKey || !this.underImg) {
         this.underImg = paintUnder(W, H, { x: UNDER_SIDE, y: 0, w: bx1 - bx0, h: by1 - b.top }, 0x5eed);
         this.underKey = uk;

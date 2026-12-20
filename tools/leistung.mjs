@@ -67,6 +67,7 @@ await page.addInitScript(([sv, ver]) => {
   localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false'); // ohne Bildraten-Bremse messen
 }, [JSON.stringify(save), version]);
 page.on('pageerror', e => console.error('Seitenfehler:', e.message));
+page.on('console', m => { const t = m.text(); if (t.startsWith('[perf]')) console.log(t); }); // eigene Ausgaben aus --js
 await page.goto(url);
 await page.click('[data-a="continue"]', { timeout: 30000 });
 await page.waitForFunction(() => !!window.game, null, { timeout: 30000 });

@@ -153,6 +153,8 @@ export class MineDeco {
   private shaftB: Bake = { key: '', cv: null, ox: 0, oy: 0 };
   private campBack: Bake = { key: '', cv: null, ox: 0, oy: 0 };
   private campMid: Bake = { key: '', cv: null, ox: 0, oy: 0 };
+  private camp: Record<string, Bake> = {};
+  private bakeOf(k: string): Bake { return this.camp[k] ?? (this.camp[k] = { key: '', cv: null, ox: 0, oy: 0 }); }
   constructor(private g: Game) {}
 
   // ---------------- Minenschacht (immer da) ----------------
@@ -296,9 +298,13 @@ export class MineDeco {
       const tents = lay.spots.find(sp => sp.kind === 'tents');
       if (side < 0 && T >= CAMP_DECO.waesche && tents && tents.x > a && tents.x < b) {
         const x0 = Math.round(tents.x - 17), x1 = Math.round(tents.x + 17), y = TOP + 10;
-        R(ctx, x0, y - 3, 1, 14, '#4a2e18'); R(ctx, x1, y - 3, 1, 14, '#4a2e18');
-        ctx.fillStyle = '#8a7a6a';
-        for (let x = x0; x <= x1; x++) ctx.fillRect(x, Math.round(y + Math.sin(((x - x0) / Math.max(1, x1 - x0)) * Math.PI) * 2), 1, 1);
+        // Leine und Pfosten stehen still: einmal gemalt (Leistung, Runde 29)
+        this.camp['line' + side] = bake(this.bakeOf('line' + side), `${x0},${x1},${y}`, x0 - 1, y - 4, x1 - x0 + 3, 18, c => {
+          R(c, x0, y - 3, 1, 14, '#4a2e18'); R(c, x1, y - 3, 1, 14, '#4a2e18');
+          c.fillStyle = '#8a7a6a';
+          for (let x = x0; x <= x1; x++) c.fillRect(x, Math.round(y + Math.sin(((x - x0) / Math.max(1, x1 - x0)) * Math.PI) * 2), 1, 1);
+        });
+        blit(ctx, this.camp['line' + side]);
         const cloth = ['#6a7aa0', '#a06a6a', '#c8b48a', '#6a9a7a', '#9a7ab0'];
         for (let n = 0, x = x0 + 3; x < x1 - 2; n++, x += 5) {
           const sy = Math.round(y + Math.sin(((x - x0) / Math.max(1, x1 - x0)) * Math.PI) * 2) + 1;
@@ -311,15 +317,24 @@ export class MineDeco {
       if (T >= CAMP_DECO.lichterkette) {
         const pts = [a + 3, ...campPosts(a, b).map(p => p + 1), b - 3];
         const bulb = ['#ffcf7a', '#f0a0a0', '#a0d0c0', '#ffe0a0'];
-        for (let k = 0; k + 1 < pts.length; k++) {
-          const p0 = pts[k], p1 = pts[k + 1], w = p1 - p0, y = TOP + 7;
-          if (w < 6) continue;
-          ctx.fillStyle = 'rgba(60,48,40,0.9)';
-          for (let x = p0; x <= p1; x += 1) ctx.fillRect(x, Math.round(y + Math.sin(((x - p0) / w) * Math.PI) * 3), 1, 1);
-          for (let x = p0 + 3, n = 0; x < p1 - 1; x += 5, n++) {
-            ctx.fillStyle = bulb[(n + k) % bulb.length];
-            ctx.fillRect(x, Math.round(y + Math.sin(((x - p0) / w) * Math.PI) * 3) + 1, 1, 2);
+        // Kette und Birnen stehen still: einmal je Teil gemalt (Leistung, Runde 29)
+        const y = TOP + 7, ck = 'chain' + side;
+        this.camp[ck] = bake(this.bakeOf(ck), `${a},${b},${y}`, a - 2, y - 2, b - a + 4, 10, c => {
+          for (let k = 0; k + 1 < pts.length; k++) {
+            const p0 = pts[k], p1 = pts[k + 1], w = p1 - p0;
+            if (w < 6) continue;
+            c.fillStyle = 'rgba(60,48,40,0.9)';
+            for (let x = p0; x <= p1; x += 1) c.fillRect(x, Math.round(y + Math.sin(((x - p0) / w) * Math.PI) * 3), 1, 1);
+            for (let x = p0 + 3, n = 0; x < p1 - 1; x += 5, n++) {
+              c.fillStyle = bulb[(n + k) % bulb.length];
+              c.fillRect(x, Math.round(y + Math.sin(((x - p0) / w) * Math.PI) * 3) + 1, 1, 2);
+            }
           }
+        });
+        blit(ctx, this.camp[ck]);
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const p0 = pts[k], p1 = pts[k + 1], w = p1 - p0;
+          if (w < 6) continue;
           glowPx(ctx, (p0 + p1) / 2, y + 4, Math.min(22, w * 0.45), 'warm', 0.12);
         }
       }
