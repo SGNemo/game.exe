@@ -16,7 +16,6 @@ import './ui/clean.css'; // Runde 25: aufgeräumte Oberfläche (zuletzt laden)
 import { hasAnim, loadAssets, spriteCanvas } from './assets';
 import { bulkCost, upgradeCost, UPGRADES } from './data/upgrades';
 import { fmt, fmtTime } from './format';
-import { setSoftKruemel, softKruemelOn } from './softkruemel';
 import { COIN_TIERS, coinsEnabled, coinSplit, oreTxt, setCoinsEnabled } from './coins';
 const COIN_COLOR = COIN_TIERS.map(t => t.color), COIN_NAME = COIN_TIERS.map(t => t.name);
 import { installCoinCss, numHtml } from './ui/coinart';
@@ -122,8 +121,6 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
     <div class="row seg" id="fxlvl">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fxhint">${FX_LEVELS.find(o => o.v === FX.level)!.hint}</p>
-    <p>Krümel-Aussehen (Test): weich = noch runder, mit weichem Licht und Schatten. Rund = Standard.</p>
-    <div class="row seg" id="softkr"><button data-v="0" class="${softKruemelOn() ? '' : 'on'}">Rund</button><button data-v="1" class="${softKruemelOn() ? 'on' : ''}">Weich (Test)</button></div>
     <p>Große Zahlen: Münzstufen fangen alle 1 Mio wieder bei 1 an, mit eigenem Icon (1 Bronze = 1 Mio Erz, 1 Silber = 1 Mio Bronze …)</p>
     <div class="row seg" id="coins"><button data-v="1" class="${coinsEnabled() ? 'on' : ''}">Münzstufen</button><button data-v="0" class="${coinsEnabled() ? '' : 'on'}">Normal (Mio, Mrd …)</button></div>
     <div class="cointable">${COIN_TIERS.map((c, i) => `<div class="${i <= (game.s.coinTop || 0) ? 'got' : ''}"><i class="coin c${i}"></i><span style="color:${c.color}">${i <= (game.s.coinTop || 0) || i === 1 ? c.name : '???'}</span></div>`).join('')}</div>
@@ -169,7 +166,6 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   seg('camtour', v => { game.tourOn = v === '1'; try { localStorage.setItem('kb-cam-tour', v); } catch { /* egal */ } });
   seg('autoshare', v => { game.autoShare = Number(v); try { localStorage.setItem('kb-auto-share', v); } catch { /* egal */ } });
   seg('coins', v => setCoinsEnabled(v === '1'));
-  seg('softkr', v => setSoftKruemel(v === '1'));
   seg('sideleft', v => { setSideLeft(v === '1'); refit(); window.dispatchEvent(new Event('resize')); });
   // Regler wirken sofort (beim Ziehen), gespeichert wird bei jeder Änderung
   const uis = p.querySelector<HTMLInputElement>('#uisize')!, sw = p.querySelector<HTMLInputElement>('#sidew')!;

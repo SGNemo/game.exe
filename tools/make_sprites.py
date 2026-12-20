@@ -1906,7 +1906,7 @@ def main():
     sprites_spezialnaegel.add_spezialnaegel(sheets)  # Runde 16: Ketten- und Dreh-Nägel
     sprites_tiere_gross.add_tiere_gross(sheets)  # Runde 25: Tiergarten-Tiere neu gemalt
     sprites_spielstube.add_spielstube(sheets)  # Runde 25: Spielstube (Los-Bude, Sofa, Klavier …)
-    sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28: alle Krümel-Bilder runder (immer zuletzt)
+    # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
         for w, (_, _, r, a) in WORKERS.items()}}
