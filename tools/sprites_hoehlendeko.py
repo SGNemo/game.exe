@@ -1,0 +1,682 @@
+"""Runde 30 „Lieblose Grafiken neu zeichnen“ (nur Optik, Wunsch der Person: jede Grafik mit Liebe, sofort zu erkennen,
+klare Pixel-Art mit dunklem Rand, gemütlich und dunkel, keine Stilbrüche).
+
+Die häufigsten Höhlen-Deko-Bilder (Sheet `cave_deco`, 16×16) von Hand neu gesetzt: Wurzeln, Spinnweben, Pilze, Knochen,
+Fossilien, Kristalle, Tropfsteine, Ranken, Moos, Würmer, Glühwürmchen, Lore und Schienen … Gleiche Namen, gleiche Zahl an
+Varianten, gleiche Lage im Bild (Boden-Deko unten, hängende oben), damit das Spiel nichts ändern muss.
+Läuft in make_sprites.main() nach allen anderen Runden.
+"""
+import math
+import os
+import sys
+
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(__file__))
+from pixelgrid import G  # noqa: E402
+
+FIX = {
+    'O': '#120c1c',
+    'B': '#efe4c8', 'b': '#cbbb96', 'c': '#8f8066',
+    'W': '#a06a44', 'w': '#74482f', 'v': '#4a2c1e',
+    'R': '#8e6040', 'r': '#62402a', 'd': '#3e271a',
+    'G': '#8cc056', 'g': '#5a8a3a', 'h': '#365a2a',
+    '1': '#262034', '2': '#3a3250', '3': '#544a6c', '4': '#786c92',
+    'm': '#c0c4d0', 'M': '#7a7e90', 'k': '#44465a',
+    't': '#9ad8f0', 'T': '#4c8cb8', 'u': '#2a4a74',
+    'Y': '#ffe49a', 'y': '#e8b040', 'n': '#9a6a20',
+    'e': '#aaa6c0', 'E': '#6a6684',
+    'z': '#c8ffe0', 'Z': '#6ad8a8',
+    'p': '#e88aa0', 'P': '#b0506a',
+}
+# Farb-Leitern für Kristalle/Pilze (A hell, a mittel, q dunkel)
+RAMPS = {
+    'lila': ('#e2c8ff', '#a47ae8', '#5e3aa0'), 'teal': ('#b8fff0', '#46d0c0', '#1e7a80'),
+    'pink': ('#ffd0e8', '#f070b0', '#962a6a'), 'gruen': ('#d8ffb0', '#78d050', '#3a7a2a'),
+    'blau': ('#d0ecff', '#6aa8f0', '#2e4e9a'), 'orange': ('#ffe0b0', '#f09040', '#9a4a1e'),
+    'rot': ('#ffc8b8', '#e0604a', '#8a2a2a'), 'gelb': ('#fff0b0', '#e8c048', '#9a7420'),
+    'obsidian': ('#8a74b8', '#3e3058', '#1c1428'), 'eis': ('#f0fcff', '#a8e0f8', '#5a9ac8'),
+    'stein': ('#8e86a6', '#5a5272', '#342e48'),
+}
+
+
+def hexc(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+
+
+def to_img(g, ramp='lila'):
+    pal = {k: hexc(v) for k, v in FIX.items()}
+    A, a, q = RAMPS[ramp]
+    pal.update(A=hexc(A), a=hexc(a), q=hexc(q))
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            ch = g.a[y][x]
+            if ch != '.':
+                px[x, y] = pal[ch]
+    return im
+
+
+def ramp_fill(g, pts, hi='A', mid='a', lo='q'):
+    """Polygon (Prisma) füllen: linkes Drittel hell, Mitte, rechts dunkel."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    for y in range(min(ys), max(ys) + 1):
+        inside = []
+        for x in range(min(xs), max(xs) + 1):
+            if _pin(x + .5, y + .5, pts):
+                inside.append(x)
+        if not inside:
+            continue
+        L, R = inside[0], inside[-1]
+        for x in inside:
+            rel = (x - L) / max(R - L, 1)
+            g.p(x, y, hi if rel < .34 and R > L else lo if rel > .66 else mid)
+
+
+def _pin(x, y, pts):
+    n = len(pts)
+    c = False
+    j = n - 1
+    for i in range(n):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi:
+            c = not c
+        j = i
+    return c
+
+
+def prism(g, x, base, h, w, lean=0):
+    """Kristall-Säule: Spitze oben, Grundlinie `base`."""
+    hw = w / 2
+    top = (x + lean, base - h)
+    pts = [(round(x - hw), base + 1), (round(x - hw + lean * .6), base - h + w // 2 + 1), top,
+           (round(x + hw + lean * .6), base - h + w // 2 + 1), (round(x + hw), base + 1)]
+    ramp_fill(g, pts)
+    g.p(round(top[0]), round(top[1]) + 1, 'A')
+
+
+# ---------------------------------------------------------------- Boden
+def mushroom(v):
+    g = G(16, 16)
+    specs = [[(5, 9, 3, 'rot'), (10, 11, 2, 'rot')], [(8, 8, 4, 'gelb')], [(4, 11, 2, 'lila'), (9, 9, 3, 'lila'), (13, 12, 1, 'lila')]][v]
+    for (x, top, r, _) in specs:
+        stem_h = 15 - top - 1
+        g.r(x - 1 if r > 1 else x, top + 1, 2 if r > 1 else 1, stem_h, 'b')
+        g.p(x - 1 if r > 1 else x, top + 1, 'c')
+        for yy in range(-2 if r > 2 else -1, 1):
+            for xx in range(-r, r + 1):
+                if abs(xx) <= r + yy * (1 if r > 2 else 1) + (1 if yy == 0 else 0) and not (yy < 0 and abs(xx) > r - 1 + yy + 1):
+                    g.p(x + xx, top + yy, 'A' if yy < 0 and xx < 0 else 'q' if yy == 0 else 'a')
+        g.r(x - r + 1, top + 1, 2 * r - 1, 1, 'q')
+        if r >= 3:
+            g.p(x - 1, top - 1, 'B'); g.p(x + 1, top, 'B'); g.p(x - 2, top, 'B')
+        elif r == 2:
+            g.p(x - 1, top - 1, 'B')
+    g.r(2, 15, 12, 1, 'h')
+    g.out()
+    g.r(0, 15, 16, 1, '.')
+    for x in range(3, 13):
+        if g.g(x, 14) != '.':
+            g.p(x, 15, 'h')
+    return g, specs[0][3]
+
+
+def crystal_small(v):
+    g = G(16, 16)
+    sets = [[(9, 15, 7, 3, -1), (11, 15, 4, 3, 1)], [(8, 15, 8, 3, 0), (5, 15, 4, 3, -1)],
+            [(7, 15, 6, 3, -1), (10, 15, 8, 3, 1)], [(9, 15, 5, 3, 0), (6, 15, 3, 3, -1), (12, 15, 4, 3, 1)]]
+    for s in sets[v]:
+        prism(g, *s)
+    g.out()
+    return g
+
+
+def crystal_big(v):
+    g = G(16, 16)
+    sets = [[(6, 15, 9, 4, -2), (10, 15, 12, 5, 1), (13, 15, 5, 3, 2)], [(8, 15, 12, 5, 0), (4, 15, 6, 3, -2), (12, 15, 7, 3, 2)],
+            [(5, 15, 10, 4, -1), (10, 15, 9, 5, 2), (8, 15, 5, 3, 0)]]
+    for s in sets[v]:
+        prism(g, *s)
+    g.out()
+    return g
+
+
+def crystal_cluster(v):
+    g = G(16, 16)
+    sets = [[(3, 15, 6, 3, -2), (7, 15, 11, 4, -1), (11, 15, 9, 4, 1), (14, 15, 5, 3, 2)],
+            [(4, 15, 8, 4, -2), (9, 15, 12, 5, 0), (13, 15, 6, 3, 2)],
+            [(3, 15, 5, 3, -1), (6, 15, 9, 4, -1), (10, 15, 7, 4, 1), (13, 15, 10, 4, 1)]]
+    for s in sets[v]:
+        prism(g, *s)
+    g.r(2, 15, 13, 1, '2')
+    g.out()
+    return g
+
+
+def gems(v):
+    g = G(16, 16)
+    sets = [[(6, 15, 6, 3, -1), (10, 15, 8, 3, 1)], [(8, 15, 7, 3, 0), (11, 15, 4, 3, 2), (5, 15, 3, 3, -1)]]
+    for s in sets[v]:
+        prism(g, *s)
+    g.r(4, 15, 9, 1, '3')
+    g.out()
+    return g
+
+
+def obsidian_shard(v):
+    g = G(16, 16)
+    if v == 0:
+        ramp_fill(g, [(4, 16), (6, 6), (8, 4), (10, 8), (12, 16)])
+        ramp_fill(g, [(10, 16), (12, 10), (14, 16)])
+    else:
+        ramp_fill(g, [(3, 16), (6, 9), (9, 16)])
+        ramp_fill(g, [(7, 16), (9, 5), (11, 4), (13, 16)])
+    for y in range(6, 15, 3):
+        x = 7 + (y % 2)
+        if g.g(x, y) != '.':
+            g.p(x, y, 'A')
+    g.out()
+    return g
+
+
+def stalagmite(v):
+    g = G(16, 16)
+    if v == 0:
+        ramp_fill(g, [(3, 16), (6, 8), (7, 4), (8, 8), (11, 16)], 'A', 'a', 'q')
+        ramp_fill(g, [(10, 16), (12, 11), (14, 16)])
+    else:
+        ramp_fill(g, [(2, 16), (5, 10), (7, 9), (9, 16)])
+        ramp_fill(g, [(7, 16), (10, 6), (11, 3), (12, 7), (15, 16)])
+    for y in range(5, 15, 3):
+        for x in range(16):
+            if g.g(x, y) == 'a' and g.g(x - 1, y) == 'A':
+                g.p(x, y, 'q')
+                break
+    g.out()
+    return g
+
+
+def bones(v):
+    g = G(16, 16)
+    if v == 0:  # gekreuzte Knochen
+        for (x0, y0, x1, y1) in ((3, 12, 12, 15), (3, 15, 12, 12)):
+            g.l(x0, y0, x1, y1, 'b')
+        for (x, y) in ((2, 11), (2, 15), (13, 11), (13, 15)):
+            g.r(x, y - 1 if y > 12 else y, 2, 2, 'B')
+        g.p(7, 13, 'c'); g.p(8, 14, 'c')
+    else:  # ein langer Knochen + Wirbel
+        g.l(2, 14, 11, 12, 'b'); g.l(2, 15, 11, 13, 'c')
+        g.r(1, 13, 2, 3, 'B'); g.r(11, 11, 2, 3, 'B'); g.p(12, 13, 'b'); g.p(2, 15, 'b')
+        g.r(13, 14, 2, 2, 'b'); g.p(13, 14, 'B')
+    g.out()
+    return g
+
+
+def skull_pile():
+    g = G(16, 16)
+    # Schädel links, Knochen rechts
+    g.d(5, 12, 3, 3, None, lambda x, y: 'B' if x + y < -1 else 'c' if x + y > 2 else 'b')
+    g.r(3, 11, 2, 2, 'O'); g.r(6, 11, 2, 2, 'O'); g.p(5, 13, 'O')
+    g.r(3, 15, 5, 1, 'b'); g.p(4, 15, 'O'); g.p(6, 15, 'O')
+    g.l(9, 15, 15, 12, 'b'); g.r(14, 11, 2, 2, 'B'); g.p(9, 14, 'B')
+    g.l(10, 12, 14, 15, 'c'); g.p(10, 11, 'B')
+    g.out()
+    return g
+
+
+def ribs():
+    g = G(16, 16)
+    # Brustkorb liegt auf dem Boden: Wirbelsäule unten, Rippen-Bögen nach oben
+    g.l(2, 15, 14, 15, 'b')
+    for x in range(2, 15, 2):
+        g.p(x, 15, 'B')
+    for n, x in enumerate(range(3, 14, 3)):
+        h = [6, 9, 10, 8][n]
+        for k in range(h):
+            g.p(x + (1 if k > h * .55 else 0) + (1 if k > h * .85 else 0), 14 - k, 'B' if k > h - 3 else 'b')
+    g.out()
+    return g
+
+
+def worm():
+    g = G(16, 16)
+    # dicker Regenwurm im Bogen, Ringe, Köpfchen mit Auge
+    for x in range(2, 12):
+        y = 13 - round(2 * math.sin((x - 2) / 9 * math.pi))
+        g.p(x, y, 'p'); g.p(x, y + 1, 'p'); g.p(x, y + 2, 'P')
+        if x % 3 == 0:
+            g.p(x, y, 'P'); g.p(x, y + 1, 'P')
+    g.r(11, 11, 3, 3, 'p'); g.p(11, 13, 'P'); g.p(13, 13, 'P')
+    g.p(12, 12, 'O'); g.p(12, 11, 'e'); g.p(14, 12, 'p')
+    g.out()
+    return g
+
+
+def puddle():
+    g = G(16, 16)
+    g.r(3, 14, 10, 2, 'T'); g.r(4, 14, 8, 1, 't'); g.r(2, 15, 12, 1, 'u'); g.p(6, 14, 'e'); g.p(10, 15, 'T')
+    g.out()
+    g.r(0, 15, 16, 1, '.')
+    g.r(2, 15, 12, 1, 'u'); g.r(4, 15, 8, 1, 'T')
+    return g
+
+
+def moss_patch(v):
+    g = G(16, 16)
+    w = (1, 14) if v == 0 else (3, 12)
+    for x in range(w[0], w[0] + w[1]):
+        h = 1 + ((x * 5 + v * 3) % 3)
+        for y in range(h):
+            g.p(x, 15 - y, 'G' if y == h - 1 else 'g')
+    for x in range(w[0] + 2, w[0] + w[1] - 1, 4):
+        g.p(x, 15 - 3 - (x % 2), 'G'); g.p(x, 15 - 2, 'g')
+    if v == 1:
+        g.p(6, 11, 'Y'); g.p(10, 12, 'p')
+    g.out()
+    g.r(0, 15, 16, 1, '.')
+    for x in range(w[0], w[0] + w[1]):
+        g.p(x, 15, 'h')
+    return g
+
+
+def mushroom_glow(v):
+    g = G(16, 16)
+    specs = [[(5, 8, 3), (11, 11, 2)], [(8, 7, 4)], [(4, 10, 2), (8, 7, 3), (12, 11, 2)]][v]
+    for (x, top, r) in specs:
+        g.r(x, top + 1, 1, 15 - top - 1, 'e')
+        if r > 2:
+            g.p(x - 1, 15 - 1, 'E')
+        for yy in range(-(r - 1), 1):
+            for xx in range(-r, r + 1):
+                if xx * xx / (r + .3) ** 2 + (yy / (r - .2 if r > 1 else 1)) ** 2 <= 1.05:
+                    g.p(x + xx, top + yy, 'A' if yy < 0 and xx <= 0 else 'a' if yy < 0 else 'q')
+        g.r(x - r + 1, top, 2 * r - 1, 1, 'q')
+        g.p(x - 1, top - r + 2, 'e')
+        for k in range(-r + 1, r, 2):
+            g.p(x + k, top + 1, 'A')
+    g.out()
+    return g
+
+
+def minecart():
+    g = G(16, 16)
+    g.r(2, 7, 12, 1, 'm'); g.r(3, 8, 10, 4, 'M'); g.r(3, 8, 10, 1, 'm'); g.r(4, 9, 8, 2, 'k')
+    for x in (4, 8, 12): g.p(x, 9, 'M')
+    # Erz im Wagen
+    g.r(4, 5, 3, 2, 'a'); g.p(4, 5, 'A'); g.r(7, 6, 3, 1, 'y'); g.p(7, 5, 'Y'); g.r(10, 5, 2, 2, 'a'); g.p(10, 5, 'A')
+    g.r(3, 12, 10, 1, 'k')
+    for x in (5, 10):
+        g.r(x - 1, 13, 3, 2, 'k'); g.p(x, 13, 'M'); g.p(x, 14, 'm')
+    g.out()
+    g.r(0, 15, 16, 1, '.')
+    g.r(0, 15, 16, 1, 'v'); [g.p(x, 15, 'W') for x in range(1, 16, 5)]
+    return g
+
+
+def rails():
+    g = G(16, 16)
+    # Schwellen aus Holz, darauf eine Eisen-Schiene (durchgehend, damit Stücke aneinander passen)
+    for x in (1, 6, 11):
+        g.r(x, 14, 4, 2, 'w'); g.r(x, 14, 4, 1, 'W'); g.p(x + 3, 15, 'v')
+    g.r(0, 12, 16, 1, 'm'); g.r(0, 13, 16, 1, 'M')
+    for x in (2, 7, 12):
+        g.p(x, 13, 'k')
+    return g
+
+
+def pickaxe():
+    g = G(16, 16)
+    g.l(4, 14, 11, 6, 'W'); g.l(5, 14, 12, 6, 'w')
+    g.l(7, 3, 10, 4, 'm'); g.l(10, 4, 13, 7, 'M'); g.l(13, 7, 14, 10, 'M'); g.p(7, 3, 'm'); g.p(6, 3, 'M'); g.p(14, 11, 'k')
+    g.p(11, 5, 'k')
+    g.out()
+    return g
+
+
+def beam_frame():
+    g = G(16, 16)
+    g.r(1, 1, 3, 15, 'w'); g.r(1, 1, 1, 15, 'W'); g.r(12, 1, 3, 15, 'w'); g.r(12, 1, 1, 15, 'W')
+    g.r(0, 0, 16, 3, 'w'); g.r(0, 0, 16, 1, 'W'); g.r(0, 2, 16, 1, 'v')
+    for y in (5, 9, 13):
+        g.p(2, y, 'v'); g.p(13, y, 'v')
+    g.l(4, 3, 6, 5, 'w'); g.l(11, 3, 9, 5, 'w')  # Streben
+    g.p(2, 1, 'm'); g.p(13, 1, 'm')
+    return g
+
+
+# ---------------------------------------------------------------- hängend (oben)
+def roots():
+    g = G(16, 16)
+    for (pts, c) in (([(7, 0), (6, 4), (8, 8), (7, 12)], 'R'), ([(6, 3), (3, 7), (4, 10)], 'r'), ([(8, 6), (11, 9), (11, 12)], 'r'),
+                     ([(9, 0), (10, 3), (12, 5)], 'r')):
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            g.l(x0, y0, x1, y1, c)
+    g.r(6, 0, 4, 2, 'R'); g.p(6, 0, 'd'); g.r(7, 2, 1, 3, 'R')
+    for (x, y) in ((7, 12), (4, 10), (11, 12), (12, 5)):
+        g.p(x, y + 1, 'd')
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(5, 0, 6, 1, 'R'); g.p(9, 0, 'r')
+    return g
+
+
+def roots_hang():
+    g = G(16, 16)
+    for n, x in enumerate((4, 8, 12)):
+        L = (11, 13, 8)[n]
+        for y in range(L):
+            g.p(x + (1 if y > L // 2 else 0) - (1 if y > L - 3 and n == 0 else 0), y, 'R' if y < 3 else 'r')
+        g.p(x - 1, 5, 'r'); g.p(x - 2, 6, 'r')
+    g.p(8, 12, 'G'); g.p(9, 13, 'g')
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(2, 0, 12, 1, 'd'); [g.p(x, 0, 'R') for x in (4, 8, 12)]
+    return g
+
+
+def cobweb():
+    g = G(16, 16)
+    # Ecke oben links: Speichen + Fäden
+    for (x1, y1) in ((11, 0), (10, 5), (7, 8), (3, 10), (0, 11)):
+        g.l(0, 0, x1, y1, 'E')
+    for r in (4, 8):
+        prev = None
+        for (x1, y1) in ((11, 0), (10, 5), (7, 8), (3, 10), (0, 11)):
+            L = math.hypot(x1, y1); p = (round(x1 * r / L), round(y1 * r / L))
+            if prev:
+                g.l(prev[0], prev[1], p[0], p[1], 'e')
+            prev = p
+    return g
+
+
+def web_spider():
+    g = cobweb_small()
+    # Spinne am Faden
+    g.l(10, 0, 10, 8, 'E')
+    g.r(9, 9, 3, 3, 'k'); g.p(9, 9, 'M'); g.p(10, 10, 'p')
+    for (x0, x1, y) in ((8, 6, 9), (8, 6, 11), (12, 14, 9), (12, 14, 11)):
+        g.l(x0, y, x1, y + 1, 'k')
+    return g
+
+
+def cobweb_small():
+    g = G(16, 16)
+    for (x1, y1) in ((7, 0), (6, 4), (3, 6), (0, 7)):
+        g.l(0, 0, x1, y1, 'E')
+    for r in (3, 5):
+        prev = None
+        for (x1, y1) in ((7, 0), (6, 4), (3, 6), (0, 7)):
+            L = math.hypot(x1, y1); p = (round(x1 * r / L), round(y1 * r / L))
+            if prev:
+                g.l(prev[0], prev[1], p[0], p[1], 'e')
+            prev = p
+    return g
+
+
+def stalactite():
+    g = G(16, 16)
+    ramp_fill(g, [(2, 0), (14, 0), (12, 3), (10, 6), (9, 13), (8, 14), (7, 8), (5, 4), (4, 3)], 'A', 'a', 'q')
+    ramp_fill(g, [(3, 0), (6, 0), (5, 7), (4, 8)], 'A', 'a', 'q')
+    ramp_fill(g, [(11, 0), (14, 0), (12, 9)], 'A', 'a', 'q')
+    g.p(8, 15, 't')
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(2, 0, 13, 1, 'q')
+    return g
+
+
+def icicle():
+    g = G(16, 16)
+    for (x, L) in ((4, 9), (8, 13), (11, 7), (13, 4)):
+        for y in range(L):
+            w = 2 if y < L * .55 else 1
+            for k in range(w):
+                g.p(x + k, y, 'A' if k == 0 else 'a')
+        g.p(x, L, 't')
+    g.r(2, 0, 13, 2, 'a'); g.r(2, 0, 13, 1, 'A')
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(2, 0, 13, 1, 'A')
+    return g
+
+
+def vine():
+    g = G(16, 16)
+    for (x, L, ph) in ((4, 14, 0), (9, 11, 2), (12, 8, 1)):
+        for y in range(L):
+            xx = x + (1 if (y + ph) % 6 >= 3 else 0)
+            g.p(xx, y, 'g')
+            if (y + ph) % 4 == 1:
+                g.p(xx - 1, y, 'G'); g.p(xx - 2, y + 1, 'g')
+            if (y + ph) % 4 == 3:
+                g.p(xx + 1, y, 'G'); g.p(xx + 2, y + 1, 'g')
+    g.p(5, 14, 'p'); g.p(10, 11, 'Y')
+    g.out()
+    g.r(0, 0, 16, 1, '.'); g.r(3, 0, 11, 1, 'h')
+    return g
+
+
+def glowworms():
+    g = G(16, 16)
+    for (x, L) in ((3, 6), (5, 10), (8, 7), (10, 11), (13, 5)):
+        g.l(x, 0, x, L - 1, 'E')
+        g.p(x, L, 'z'); g.p(x, L + 1, 'Z')
+    return g
+
+
+# ---------------------------------------------------------------- Wand
+def fossil_fish():
+    g = G(16, 16)
+    # kleines Fisch-Gerippe mit Schädel, Wirbeln, Rippen, Schwanz
+    g.d(3, 8, 2, 2, None, lambda x, y: 'B' if x + y < 0 else 'b')
+    g.p(2, 7, 'O'); g.p(1, 9, 'c'); g.p(2, 10, 'c')
+    for x in range(5, 12):
+        g.p(x, 8, 'B' if x % 2 else 'b')
+    for x in range(6, 12, 2):
+        L = 3 if x < 10 else 2
+        for k in range(1, L + 1):
+            g.p(x + (k > 1), 8 - k, 'b'); g.p(x + (k > 1), 8 + k, 'c')
+    g.l(12, 8, 14, 5, 'b'); g.l(12, 8, 14, 11, 'b'); g.p(13, 8, 'c'); g.p(14, 7, 'c'); g.p(14, 9, 'c')
+    g.out()
+    return g
+
+
+def fossil_shell():
+    g = G(16, 16)
+    cx, cy, R = 7, 8, 5
+    a = R / (2 * math.pi * 2.0)
+    for y in range(-R, R + 1):
+        for x in range(-R, R + 1):
+            r = math.hypot(x, y)
+            if r > R + .3:
+                continue
+            th = math.atan2(y, x) % (2 * math.pi)
+            best = min(abs(r - a * (th + 2 * math.pi * k)) for k in range(3))
+            if best < .6 and r > 1:
+                c = 'O'
+            elif best < 1.2:
+                c = 'c'
+            else:
+                c = 'B' if x + y < -2 else 'b'
+            g.p(cx + x, cy + y, c)
+    g.out()
+    return g
+
+
+def gold_vein():
+    g = G(16, 16)
+    pts = [(0, 6), (3, 5), (6, 6), (9, 4), (12, 5), (15, 4)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        g.l(x0, y0, x1, y1, 'y')
+    for (x, y) in ((3, 5), (9, 4), (13, 5)):
+        g.r(x - 1, y - 1, 2, 2, 'y'); g.p(x - 1, y - 1, 'Y')
+    g.p(6, 7, 'n'); g.p(11, 6, 'n'); g.p(7, 5, 'Y')
+    g.out()
+    return g
+
+
+def coral(v):
+    g = G(16, 16)
+    def br(pts):
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            g.l(x0, y0, x1, y1, 'a'); g.l(x0 + 1, y0, x1 + 1, y1, 'q')
+    if v == 0:
+        br([(7, 15), (7, 10), (4, 7), (4, 4)]); br([(7, 11), (10, 8), (10, 4)]); br([(4, 7), (2, 6)]); br([(10, 8), (13, 6), (13, 3)])
+    else:
+        br([(8, 15), (8, 9), (6, 5)]); br([(8, 10), (11, 6), (12, 3)]); br([(6, 5), (3, 4), (3, 2)]); br([(8, 12), (4, 10)])
+    for y in range(16):
+        for x in range(16):
+            if g.g(x, y) == 'a' and g.g(x, y - 1) == '.':
+                g.p(x, y, 'A')
+    g.out()
+    return g
+
+
+# ---------------------------------------------------------------- Runde 30b: weitere häufige Deko
+def candle(v):
+    g = G(16, 16)
+    sets = [[(7, 9, 3)], [(5, 10, 2), (9, 8, 3)], [(4, 11, 2), (7, 9, 3), (11, 12, 2)]][v]
+    for (x, top, w) in sets:
+        g.r(x, top, w, 15 - top, 'B'); g.r(x + w - 1, top, 1, 15 - top, 'b'); g.p(x, top, 'b')
+        g.p(x + w // 2, top - 1, 'v')
+        g.p(x + w // 2, top - 2, 'y'); g.p(x + w // 2, top - 3, 'Y')
+        g.p(x + w - 1, top + 2, 'B')  # Wachstropfen
+    g.r(3, 15, 11, 1, 'c')
+    g.out()
+    return g
+
+
+def skull(v):
+    g = G(16, 16)
+    g.d(8, 11, 3, 3, None, lambda x, y: 'B' if x + y < -1 else 'c' if x + y > 2 else 'b')
+    g.r(6, 10, 2, 2, 'O'); g.r(9, 10, 2, 2, 'O'); g.p(8, 12, 'O')
+    g.r(6, 14, 5, 2, 'b'); g.p(7, 15, 'O'); g.p(9, 15, 'O'); g.p(6, 15, 'c'); g.p(10, 15, 'c')
+    if v == 1:  # mit Kerze obendrauf
+        g.r(8, 5, 2, 3, 'B'); g.p(9, 5, 'b'); g.p(8, 4, 'y'); g.p(8, 3, 'Y')
+    else:       # mit Moos
+        g.p(6, 8, 'G'); g.p(7, 7, 'g'); g.p(8, 8, 'G')
+    g.out()
+    return g
+
+
+def lantern(v):
+    g = G(16, 16)
+    g.l(7, 0, 7, 3, 'k')
+    g.r(5, 4, 5, 1, 'M'); g.r(6, 3, 3, 1, 'k')
+    g.r(5, 5, 5, 6, 'k'); g.r(6, 5, 3, 6, 'y' if v == 0 else 'T'); g.r(6, 6, 2, 3, 'Y' if v == 0 else 't'); g.p(7, 7, 'B' if v == 0 else 'e')
+    g.r(5, 11, 5, 1, 'M'); g.p(7, 12, 'k')
+    g.out()
+    return g
+
+
+def mushroom_big(v):
+    g = G(16, 16)
+    g.r(7, 8, 3, 8, 'b'); g.r(7, 8, 1, 8, 'B'); g.r(9, 8, 1, 8, 'c'); g.r(6, 14, 5, 2, 'b')
+    for yy in range(-4, 1):
+        for xx in range(-6, 7):
+            if (xx / 6.5) ** 2 + ((yy + .3) / 4.6) ** 2 <= 1:
+                g.p(8 + xx, 7 + yy, 'A' if yy < -1 and xx < 1 else 'q' if yy == 0 else 'a')
+    g.r(4, 8, 9, 1, 'q')
+    for (x, y) in ((5, 5), (8, 4), (11, 6), (6, 3)):
+        g.p(x, y, 'B')
+    g.out()
+    return g
+
+
+def barrel_old(v):
+    g = G(16, 16)
+    g.r(5, 6, 7, 10, 'w')
+    for x in (6, 8, 10):
+        g.r(x, 6, 1, 10, 'W' if x == 6 else 'v')
+    g.r(5, 7, 7, 1, 'M'); g.r(5, 13, 7, 1, 'M'); g.r(5, 7, 1, 1, 'm'); g.r(5, 13, 1, 1, 'm')
+    g.r(5, 6, 7, 1, 'W')
+    if v == 1:
+        g.p(10, 9, 'd'); g.p(9, 10, 'd'); g.r(4, 15, 2, 1, 'G'); g.p(12, 15, 'g')
+    g.out()
+    return g
+
+
+def clay_pot(v):
+    g = G(16, 16)
+    col = [('W', 'w', 'v'), ('Y', 'y', 'n'), ('t', 'T', 'u')][v]
+    for y in range(7, 16):
+        r = [2, 3, 4, 4, 4, 4, 3, 3, 2][y - 7]
+        for x in range(-r, r + 1):
+            g.p(8 + x, y, col[0] if x < -r // 2 else col[2] if x > r // 2 else col[1])
+    g.r(6, 6, 5, 1, col[1]); g.r(6, 6, 5, 1, col[0]); g.p(10, 6, col[2])
+    g.r(5, 11, 7, 1, col[2]); g.p(6, 10, 'B')
+    g.out()
+    return g
+
+
+def ice_block(v):
+    g = G(16, 16)
+    g.r(3, 6, 10, 10, 'a'); g.r(3, 6, 10, 1, 'A'); g.r(3, 6, 1, 10, 'A'); g.r(12, 7, 1, 9, 'q'); g.r(4, 15, 9, 1, 'q')
+    g.l(5, 8, 7, 8, 'A'); g.l(5, 9, 5, 10, 'A'); g.l(9, 11, 11, 13, 'q')
+    g.out()
+    return g
+
+
+DRAW = {
+    'mushroom': (lambda v: mushroom(v)[0], 3, ['teal', 'pink', 'orange']),
+    'crystal_small': (crystal_small, 4, ['lila', 'orange', 'gruen', 'blau']),
+    'crystal_big': (crystal_big, 3, ['lila', 'rot', 'gruen']),
+    'crystal_cluster': (crystal_cluster, 3, ['teal', 'pink', 'gruen']),
+    'gems_teal': (gems, 2, ['teal', 'teal']),
+    'gems_pink': (gems, 2, ['pink', 'pink']),
+    'obsidian_shard': (obsidian_shard, 2, ['obsidian', 'obsidian']),
+    'stalagmite': (stalagmite, 2, ['stein', 'stein']),
+    'bones': (bones, 2, None),
+    'bones_pile': (lambda v: skull_pile(), 1, None),
+    'ribs': (lambda v: ribs(), 1, None),
+    'worm': (lambda v: worm(), 1, None),
+    'puddle': (lambda v: puddle(), 1, None),
+    'moss_patch': (moss_patch, 2, None),
+    'mushroom_glow': (mushroom_glow, 3, ['teal', 'blau', 'orange']),
+    'minecart': (lambda v: minecart(), 1, ['teal']),
+    'rails': (lambda v: rails(), 1, None),
+    'pickaxe': (lambda v: pickaxe(), 1, None),
+    'beam': (lambda v: beam_frame(), 1, None),
+    'roots': (lambda v: roots(), 1, None),
+    'roots_hang': (lambda v: roots_hang(), 1, None),
+    'cobweb': (lambda v: cobweb(), 1, None),
+    'web_spider': (lambda v: web_spider(), 1, None),
+    'stalactite': (lambda v: stalactite(), 1, ['stein']),
+    'icicle': (lambda v: icicle(), 1, ['eis']),
+    'vine': (lambda v: vine(), 1, None),
+    'glowworms': (lambda v: glowworms(), 1, None),
+    'fossil_fish': (lambda v: fossil_fish(), 1, None),
+    'fossil_shell': (lambda v: fossil_shell(), 1, None),
+    'gold_vein': (lambda v: gold_vein(), 1, None),
+    'coral_pink': (coral, 2, ['pink', 'pink']),
+    'coral_teal': (coral, 2, ['teal', 'teal']),
+    'candle': (candle, 3, None),
+    'skull': (skull, 2, None),
+    'lantern': (lantern, 2, None),
+    'mushroom_big': (mushroom_big, 3, ['pink', 'gruen', 'lila']),
+    'barrel_old': (barrel_old, 2, None),
+    'clay_pot': (clay_pot, 3, None),
+    'ice_block': (lambda v: ice_block(v), 1, ['eis']),
+}
+
+
+def frames_for(kind):
+    fn, n, ramps = DRAW[kind]
+    return [to_img(fn(v), ramps[v] if ramps else 'lila') for v in range(n)]
+
+
+def add_hoehlendeko(sheets):
+    img, fw, fh, anims = sheets['cave_deco']
+    img = img.copy()
+    cols = img.width // fw
+    for kind in DRAW:
+        a = anims.get(kind)
+        if not a:
+            continue
+        new = frames_for(kind)
+        # gleiche Bilder ersetzen (Zahl der Varianten bleibt)
+        for k, f in enumerate(a['frames']):
+            im = new[k % len(new)]
+            x, y = (f % cols) * fw, (f // cols) * fh
+            img.paste((0, 0, 0, 0), (x, y, x + fw, y + fh))
+            img.paste(im, (x, y), im)
+    sheets['cave_deco'] = (img, fw, fh, anims)
