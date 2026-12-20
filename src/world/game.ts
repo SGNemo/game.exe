@@ -3213,6 +3213,7 @@ export class Game {
    */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
     if (this.px.click(x, y)) return true;
