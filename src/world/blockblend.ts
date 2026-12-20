@@ -287,16 +287,33 @@ export class ShadeLayer {
       }
       if (k) { dv[i] = sd / k; lv[i] = sl / k; }
     }
-    this.dv = soften(dv, cols, rows); this.lv = soften(lv, cols, rows);
+    const nd = soften(dv, cols, rows), nl = soften(lv, cols, rows);
+    this.dropChanged(nd, nl, cols, rows);
+    this.dv = nd; this.lv = nl;
   }
-  /** Leistung: fertige Schattierung je Block als kleines Bild (bis zu 32 Rechtecke → 1 Bild-Aufruf), neu bei neuem Schlüssel. */
+  /**
+   * Leistung (Runde 37): der Schlüssel ändert sich bei jedem abgebauten Block. Statt alle Block-Bilder wegzuwerfen,
+   * nur die Blöcke neu malen, deren Werte im 3×3-Umkreis (mehr liest `bilinear` nicht) sich geändert haben.
+   */
+  private dropChanged(nd: Float32Array, nl: Float32Array, cols: number, rows: number) {
+    const od = this.dv, ol = this.lv;
+    if (od.length !== nd.length || this.cellCols !== cols) { this.cells.clear(); this.cellCols = cols; return; }
+    for (let i = 0; i < nd.length; i++) {
+      if (od[i] === nd[i] && ol[i] === nl[i]) continue;
+      const x = i % cols, y = (i - x) / cols;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && xx < cols && yy >= 0 && yy < rows) this.cells.delete(yy * cols + xx);
+      }
+    }
+  }
+  /** Leistung: fertige Schattierung je Block als kleines Bild (bis zu 32 Rechtecke → 1 Bild-Aufruf), neu nur bei geänderten Werten. */
   private cells = new Map<number, HTMLCanvasElement | null>();
-  private cellsKey = '';
+  private cellCols = 0;
   /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). */
   cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number) {
     if (i >= this.dv.length) return;
     if (typeof document === 'undefined') { this.paintCell(ctx, i, L, T); return; }
-    if (this.cellsKey !== this.key) { this.cells.clear(); this.cellsKey = this.key; }
     let cv = this.cells.get(i);
     if (cv === undefined) {
       const c = document.createElement('canvas');
