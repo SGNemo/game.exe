@@ -1161,6 +1161,24 @@ export class Rockscape {
     return false;
   }
 
+  /**
+   * Runde 36 (nur Optik): sichtbare Szenen, auf denen ein Krümel in Zeile `y` stehen kann (Fels in Zeile y + 1,
+   * darüber alles offen, nicht im Nebel, keine andere Deko). Gleiche Regel wie beim Zeichnen in `renderEdges`.
+   */
+  scenesFor(y: number): Top[] {
+    const c = this.c, g = this.g, f = g.field;
+    if (!c) return [];
+    const out: Top[] = [];
+    for (const t of c.tops) {
+      if (!isScene(t.id) || t.y !== y + 1) continue;
+      let free = true;
+      for (let k = 0; k < t.w && free; k++) { const i = f.at(t.x + k, y); if (i < 0 || !f.isOpen(i)) free = false; }
+      if (!free || g.fogAt(f.left + t.x * BLOCK + t.w * BLOCK / 2, t.y * BLOCK - 6) || this.busyAbove(t)) continue;
+      out.push(t);
+    }
+    return out;
+  }
+
   /** Runde 36: steht auf dem Fels unter Zelle (x, y) (bis `pad` Zellen daneben) eine Szenen-Vorlage? Dann keine Spielecke dort. */
   sceneNear(x: number, y: number, pad = 2): boolean {
     const c = this.c;

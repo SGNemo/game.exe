@@ -207,6 +207,8 @@ export interface Krumel {
   placing?: boolean;
   /** Runde 12 (nur Optik): Sitzplatz am Lagerfeuer/Rastplatz in einer Pause (NaN = keiner) und wo die Wärme ist */
   seat?: number; seatFire?: number;
+  /** Runde 36 (nur Optik): Tätigkeit an einer Fels-Szene (sitzen, hämmern, graben, staunen …), Höhe dort, Takt */
+  seatAct?: import('./rocktops').SceneAct; seatLift?: number; seatSwing?: number;
   /** break = Pause oben im Dorf (kein Bett frei) */
   /** dead = liegt auf dem Friedhof, flee = rennt vor einem Monster weg (Runde 3, world/monsters.ts) */
   mode: 'work' | 'tobed' | 'sleep' | 'break' | 'dead' | 'flee' | 'carry'; house: number; rested: number; warm: number; biteN: number; vari: number;
@@ -1390,7 +1392,7 @@ export class Game {
           continue;
         }
         if (!this.headless && this.cozy.seatStep(k, dt)) continue; // Runde 12: erst zum Feuer gehen, dann sitzen
-        if (!k.placing && rnd() < dt * 1.2) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
+        if (!k.placing && rnd() < dt * 1.2 && !this.cozy.sceneAct(k)) this.float(k.x + 4, k.y - 10, 'z', '#b9a7e8', 5);
         continue;
       }
       if (k.mining) {
@@ -1658,7 +1660,7 @@ export class Game {
       k.idleT = act === 'nap' ? 5 + rnd() * 6 : act === 'stroll' ? 10 : act === 'sit' ? 3 + rnd() * 5 : act === 'juggle' || act === 'snack' || act === 'dance' ? 2.5 + rnd() * 3 : 1.5 + rnd() * 3;
       if (act === 'stroll') k.idleX = this.villageSpot();
       // Runde 12 (nur Optik, nie im Bot): zum Sitzen gern ans Lagerfeuer im Dorf
-      k.seat = NaN;
+      k.seat = NaN; k.seatAct = undefined;
       if (act === 'sit' && !this.headless) {
         const fire = this.envProps.find(p => p.kind === 'campfire');
         if (fire && h3(k.phase * 13.7, this.time | 0) < 0.65) {
@@ -3828,7 +3830,11 @@ export class Game {
       if (k.toss && k.toss > 0) k.toss -= rdt;
       const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : sp('mwalk') ? 'mwalk' : 'walk';
       const playA = k.playing && k.rest > 0 ? this.play.anim(k, moving, sp) : '';
-      const special = playA ? playA : k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
+      // Runde 36 (nur Optik): an einer Fels-Szene sitzen, hämmern, graben, staunen oder naschen
+      const sceneA = !moving && !k.playing ? this.cozy.sceneAct(k) : undefined;
+      const sceneAnim = !sceneA ? '' : sceneA === 'hammer' || sceneA === 'dig' ? (sp('mine') ? 'mine' : '')
+        : sceneA === 'look' ? (sp('look') ? 'look' : 'idle') : sceneA === 'snack' ? (sp('snack') ? 'snack' : '') : sp('sit') ? 'sit' : '';
+      const special = playA ? playA : sceneAnim ? sceneAnim : k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
         : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
         : k.party > 0 ? (k.kind === 'glueck' && sp('jackpot') ? 'jackpot' : k.vari % 2 === 1 && sp('dance') ? 'dance' : sp('cheer') ? 'cheer' : '')
@@ -3895,6 +3901,7 @@ export class Game {
         : air === 'fly' ? Math.sin(t * 5 + k.phase * 3) * (moving ? 0.8 : 1.4) // schwebt sanft auf und ab
         : -Math.abs(Math.sin(stepPh * Math.PI)) * 4;
       if (k.playing && k.rest > 0 && grounded) hopY += this.play.lift(k); // Runde 34: auf der Wippe auf und ab
+      if (sceneA && grounded) hopY -= k.seatLift ?? 0; // Runde 36: auf dem Baumstamm am Rastplatz
       if (grounded) {
         // kleiner Schatten unter den Füßen, Staubwölkchen bei jedem Schritt
         ctx.fillStyle = 'rgba(4,1,10,0.34)';
@@ -3937,7 +3944,13 @@ export class Game {
       const tint = ws.tint ?? (name === skinSheet ? undefined : skinTint(this.s.look, k.kind, t, k.phase)); // Skin aus dem Gem-Laden
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
-      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
+      const swingT = k.mining || sceneA === 'hammer' || sceneA === 'dig';
+      if (swingT && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
+      if (sceneA === 'hammer' && k.toolHit === t && grounded && floorY === floorY && this.zoom >= 1.2) {
+        // Runde 36: kleine Funken am Amboss (Glut-Farben, kein Weiß)
+        const ax = k.seatFire!, ay = floorY - 10;
+        for (let m = 0; m < 3; m++) this.push({ k: 'dot', x: ax + (m - 1) * 2, y: ay, vx: (m - 1) * 18 + (k.x < ax ? 6 : -6), vy: -26 - m * 8, life: 0.35, max: 0.35, color: m === 1 ? '#ffc861' : '#f08a3c', size: 1, grav: 150 });
+      }
       const aura = MYTHIC_AURA[k.kind];
       if (aura) {
         // Runde 33: sanfte Aura hinter dem Körper (langsam atmend, kein Blinken) und ein paar Funken in Artfarbe
@@ -3963,10 +3976,10 @@ export class Game {
       if (tilted) ctx.restore();
       if (k.mode === 'carry') this.relicRun.draw(ctx, k, k.x + wob, dy - fh / 2, t); // Runde 20: Fundstück über dem Kopf
       // Runde 18 (nur Optik): am Feuer Hände wärmen oder eine Tasse halten
-      if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack'))
+      if (!moving && !k.mining && k.seat === k.seat && k.seat !== undefined && Math.abs(k.seat - k.x) < 3 && (k.rest > 0 || k.idle === 'sit') && !va.startsWith('snack') && (!sceneA || sceneA === 'sit' || sceneA === 'warm'))
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
       // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
-      if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
+      if (swingT && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
       if (k.weight > 1 && this.zoom >= 3.2 && k.stare <= 0) {
         // Runde 31 (Wunsch der Person: kein „×2“-Schild über jedem Bündel): kleine Pixel-Punkte über dem Kopf, je Krümel einer (höchstens 4)
         const n = Math.min(4, k.weight), px0 = Math.round(k.x + wob - n), py0 = Math.round(dy - fh / 2 - 3);
