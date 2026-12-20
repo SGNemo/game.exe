@@ -2,14 +2,15 @@
 // Ablauf: Ein neues Feld ab ZOO_DEPTH bekommt ab und zu einen Käfig-Block (Field.special 'cage').
 // Bricht er, steht ein offener Käfig da; Krümel in der Nähe knacken das Schloss von selbst
 // (ein Klick ruckelt kräftig mit). Das Tier hüpft dann in hohem Bogen ins Dorf in den Tiergarten.
-// Im Tiergarten laufen die Tiere herum; ein Herz-Bläschen zeigt, wer gestreichelt werden will.
+// Runde 31: Die Tiere laufen nur im eigenen Tiergarten-Gebiet (ui/zoopark.ts) herum; im Dorf zeigt
+// ein Bläschen über dem Tor, ob jemand gestreichelt werden will (Klick = hinein).
 // Streicheln: Herzen, Ton und „Streichel-Glück“ (alles Erz eine Weile mehr). Ein Tierpfleger macht das später von selbst.
 // Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde, Namen siehe ROADMAP.md).
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
 import { animalBonusText, babiesLeft, growProgress, stepGrow, CARE_PER, LURE_FOOD, LURE_SPEED, rollRescue, SHY_SPEED, WISH_KINDS, WISH_LIFE, WISH_MAX, WISH_NAME, type RescueKind, type WishKind } from '../data/zoo';
-import { asleep, BIOME_FAVS, FAV_PET_DUR, NIGHT_GLOW, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
+import { asleep, BIOME_FAVS, FAV_PET_DUR, ANIMAL_BY_ID, ANIMALS, BABY_LEVEL, BABY_MAX, cagesPerField, FEED_EVERY, FEED_PER, friendLevel, friendPoints, BONUS_NAME, HELPERS, helperEvery, RARITY_COLOR, RARITY_NAME, rollAnimal, SHINY_CHANCE, ZOO_DEPTH, type AnimalDef, type HelperDef } from '../data/zoo';
 import { fmt } from '../format';
 import { BLOCK, GROUND_Y, type Field } from './field';
 import { glow } from './glow';
@@ -45,8 +46,6 @@ export const GARDEN_W = 128;
 const POND_X = GARDEN_W / 2 - 20;
 /** Abklingzeit, bis ein Tier wieder gestreichelt werden will (s). */
 export const PET_COOLDOWN = 25;
-/** Runde 25: so viele Tiere zeigt der kleine Tiergarten im Dorf (alle im eigenen Gebiet, `ui/zoopark.ts`). */
-export const VILLAGE_PETS = 14;
 /** Ab dieser Tiefe steht der (noch leere) Tiergarten als Vorgeschmack im Dorf. */
 export const GARDEN_TEASE = 50;
 /** Runde 15: Plätze der Gehege-Deko (relativ zur Mitte des Tiergartens). */
@@ -269,15 +268,8 @@ export class Zoo {
     if (!this.hasGarden()) return false;
     const gx = this.gardenX();
     if (Math.abs(x - gx) > GARDEN_W / 2 + 4 || y < GROUND_Y - 30 || y > GROUND_Y + 4) return false;
-    let best: Pet | null = null, bd = 10;
-    for (const p of this.pets) {
-      const d = Math.abs(gx + p.x - x);
-      if (d < bd) { bd = d; best = p; }
-    }
-    // neben ein Tier geklickt: Wunsch erfüllen oder streicheln, sonst die Sammlung öffnen
-    if (best?.wish) this.fulfil(best);
-    else if (best) this.pet(best);
-    else if (this.g.onZooPark) this.g.onZooPark(); // Runde 25: daneben geklickt = ins eigene Tiergarten-Gebiet
+    // Runde 31: Tiere wohnen nur noch im Gebiet, ein Klick auf den Tiergarten führt hinein
+    if (this.g.onZooPark) this.g.onZooPark();
     else openZooAlbum(this.g);
     return true;
   }
@@ -805,8 +797,6 @@ export class Zoo {
     return spots[(p.n + p.id.length) % spots.length];
   }
 
-  private petMoving(p: Pet): boolean { return p.sleep <= 0 && p.wait <= 0 && Math.abs(p.tx - p.x) >= 1; }
-
   /** Runde 12: 0 = Tag, 1 = tiefe Nacht (Dorf-Himmel). */
   night(): number { return 1 - daylight(dayPhase(this.g.time)); }
   /** Lieblingstier im aktuellen Biom der Oberwelt? */
@@ -874,71 +864,13 @@ export class Zoo {
       ctx.font = '6px Silkscreen, monospace';
       outlined(ctx, fmt(this.z.food), x - half + 28, -16);
     }
-    const night = this.night();
-    for (let pi = 0; pi < this.pets.length; pi++) {
-      const p = this.pets[pi];
-      // Runde 25: im Dorf nur ein Teil der Tiere (mit Wunsch immer), alle zusammen im eigenen Tiergarten-Gebiet
-      if (pi >= VILLAGE_PETS && !p.wish) continue;
-      const a = ANIMAL_BY_ID[p.id];
-      // Runde 12: Leuchte-Tiere nachts mit kleinem Schein
-      const gl = NIGHT_GLOW[p.id];
-      if (gl && night > 0.3) glow(ctx, x + p.x, -6, p.baby ? 10 : 14, gl, 0.35 * night * (0.85 + 0.15 * Math.sin(t * 2 + p.n)), 'soft');
-      if (p.sleep > 0.5) {
-        // schlafend: Augen zu (Blinzel-Bild), leises Atmen, Zzz steigen auf
-        const breath = Math.sin(t * 1.6 + p.n) > 0.6 ? 0.5 : 0;
-        if (p.den) glow(ctx, x + p.x, -4, 9, '255,200,150', 0.12, 'soft');
-        const py = p.perch ? p.perchY || 0 : 0;
-        drawAnimal(ctx, a, x + p.x, -1 + breath - py, 1.17, p.dir, 0, this.babyScale(p), { shadow: true, shiny: p.shiny, sleep: true, baby: p.baby });
-        this.spot(p, a, x, -1 - py);
-        const ph = ((t * 0.5 + p.n * 0.37) % 1);
-        ctx.globalAlpha = 0.7 * Math.min(1, (1 - ph) * 1.6) * Math.min(1, (p.sleep - 0.5) * 2);
-        ctx.fillStyle = '#d8d0ff';
-        ctx.font = `${ph < 0.5 ? 5 : 6}px Silkscreen, monospace`;
-        ctx.fillText('z', Math.round(x + p.x + 3 + ph * 5), Math.round(-12 - ph * 10 - py));
-        ctx.globalAlpha = 1;
-        continue;
-      }
-      const hop = (p.hop > 0 ? Math.abs(Math.sin(p.hop * 12)) * 3 : 0) + (p.perch ? p.perchY || 0 : 0);
-      const wiggle = p.love > 0 ? Math.sin(t * 30) * 0.7 : 0;
-      const chew = p.eat > 0 ? Math.abs(Math.sin(t * 14)) * 0.6 : 0;
-      drawAnimal(ctx, a, x + p.x + wiggle, -1 - hop + chew, t + p.n, p.dir, p.love > 0 || p.eat > 0 ? 1 : 0, this.babyScale(p), { moving: this.petMoving(p), shadow: hop < 1, shiny: p.shiny, drink: (p.drink || 0) > 0, baby: p.baby });
-      this.spot(p, a, x, -1 - hop);
-      if (p.shiny && Math.sin(t * 5 + p.n * 2) > 0.85) this.g.sparkle(this.gardenX() + p.x + (rnd() - 0.5) * 8, GROUND_Y - 6 - rnd() * 8, 1);
-      if (p.eat > 0) {
-        const kind = FOOD_KINDS[p.n % FOOD_KINDS.length];
-        if (hasAnim('item_food', kind)) drawSprite(ctx, 'item_food', kind, 0, x + p.x + p.dir * 6, -4);
-        else r(x + p.x + p.dir * 6 - 1, -4, 3, 2, FOOD_COL[kind]);
-      }
-      // Runde 15: Wunsch-Bläschen (geht vor dem Herz-Bläschen)
-      if (p.wish) {
-        const by = -22 - hop + Math.sin(t * 2.2 + p.x) * 1.2;
-        const fade = Math.min(1, (p.wishT || 0) / 6);
-        ctx.globalAlpha = 0.45 + 0.55 * fade;
-        if (hasAnim('zoo_care', 'wish_' + p.wish)) drawSprite(ctx, 'zoo_care', 'wish_' + p.wish, 0, x + p.x, by);
-        else { r(x + p.x - 4, by - 4, 9, 7, '#ffffff'); r(x + p.x - 1, by - 2, 3, 3, p.wish === 'ball' ? '#ff5a7a' : p.wish === 'brush' ? '#b07a50' : '#e0a070'); }
-        ctx.globalAlpha = 1;
-      } else if (p.ready <= 0 && p.love <= 0 && !p.baby && !p.perch) {
-        const by = -18 + Math.sin(t * 3 + p.x) * 1.5;
-        r(x + p.x - 3, by - 1, 7, 6, '#ffffff');
-        drawHeart(ctx, x + p.x, by + 2, '#ff5a9a');
-      }
-    }
-    for (const nt of this.notes) {
-      ctx.globalAlpha = Math.min(1, nt.life);
-      ctx.fillStyle = '#9af07a';
-      ctx.font = '6px Silkscreen, monospace';
-      ctx.fillText('♪', Math.round(x + nt.x + 2), Math.round(nt.y));
-    }
-    for (const f of this.fluffs) {
-      ctx.globalAlpha = Math.min(1, f.life * 1.5);
-      if (hasAnim('zoo_care', 'fluff')) drawSprite(ctx, 'zoo_care', 'fluff', 0, x + f.x, f.y, { frame: f.v });
-      else r(x + f.x, f.y, 1, 1, '#f0e8e0');
-    }
-    ctx.globalAlpha = 1;
+    // Runde 31 (Wunsch der Person): keine Tiere mehr im Dorf (wirkte zu voll). Sie leben im eigenen
+    // Tiergarten-Gebiet; hier zeigt nur ein Bläschen über dem Tor, ob jemand gestreichelt werden will.
+    this.drawGateBubble(ctx, x, t);
     // Spielball (immer da mit Spielzeugkiste, sonst nur kurz nach einem Ball-Wunsch)
     const b = this.ball;
-    if (this.g.st.zoo.toys > 0 || b.life > 0) {
-      ctx.globalAlpha = this.g.st.zoo.toys > 0 ? 1 : Math.min(1, b.life);
+    if (this.g.st.zoo.toys > 0) {
+      ctx.globalAlpha = 1;
       r(x + b.x - 2, -1, 4, 1, 'rgba(4,1,10,0.3)');
       if (hasAnim('zoo_care', 'ball')) drawSprite(ctx, 'zoo_care', 'ball', b.vx ? t : 0, x + b.x, b.y - 3, { flip: b.vx < 0 });
       else r(x + b.x - 2, b.y - 5, 4, 4, '#ff5a7a');
@@ -952,11 +884,18 @@ export class Zoo {
     this.g.village.places.zooFront(ctx, x);
   }
 
-  /** Runde 19: Tier im Tiergarten als Streichel-Ziel melden (x = Gartenmitte, y relativ zum Boden). */
-  private spot(p: Pet, a: AnimalDef, x: number, y: number) {
-    const s = (p.baby ? 0.6 : 1) * (a.shape === 'big' ? 1.1 : 1);
-    this.g.pets.add({ key: 'zoo:' + this.pets.indexOf(p), x: x + p.x, y: GROUND_Y + y, w: 14 * s, h: 14 * s, name: a.name,
-      act: () => { if (p.wish) this.fulfil(p); else this.pet(p); } });
+  /** Runde 31: Bläschen über dem Tor: Wunsch (geht vor) oder Herz, wenn ein Tier gestreichelt werden will. */
+  private drawGateBubble(ctx: CanvasRenderingContext2D, x: number, t: number) {
+    const wish = this.pets.find(p => p.wish)?.wish;
+    const ready = !wish && this.pets.some(p => p.ready <= 0 && p.love <= 0 && !p.baby && p.sleep <= 0.5);
+    if (!wish && !ready) return;
+    const by = Math.round(-38 + Math.sin(t * 2.2) * 1.2);
+    if (wish && hasAnim('zoo_care', 'wish_' + wish)) { drawSprite(ctx, 'zoo_care', 'wish_' + wish, 0, x, by); return; }
+    ctx.fillStyle = '#120a18'; ctx.fillRect(x - 5, by - 2, 11, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 4, by - 1, 9, 6);
+    ctx.fillRect(x - 1, by + 5, 2, 1);
+    if (wish) { ctx.fillStyle = wish === 'ball' ? '#ff5a7a' : wish === 'brush' ? '#b07a50' : '#e0a070'; ctx.fillRect(x - 1, by + 1, 3, 3); }
+    else drawHeart(ctx, x, by + 2, '#ff5a9a');
   }
 
   /** Runde 15: Gehege-Deko hinter den Tieren (Kletterbaum, Kuschelhöhle, Spielzeugkiste). */

@@ -178,6 +178,14 @@ export class OreChute {
     return c;
   }
 
+  /** Runde 31: Steht an dieser Höhe der Rinne noch ein Block (oder Fels)? Dann liegt die Rinne dahinter. */
+  covered(y: number): boolean {
+    const f = this.g.field;
+    if (y < 0 || y >= f.height) return false;
+    const i = f.indexAt(this.x, y);
+    return i >= 0 && !f.isOpen(i);
+  }
+
   renderChute(ctx: CanvasRenderingContext2D) {
     if (!this.on) return;
     const g = this.g, v = g.view, W = CHUTE_W;
@@ -192,7 +200,7 @@ export class OreChute {
       ctx.drawImage(cv, 0, runFrom - top, cv.width, to - runFrom, x - 6, runFrom, cv.width, to - runFrom);
     };
     for (let ya = Math.floor(y0 / 16) * 16; ya < y1; ya += 16) {
-      const al = g.fogAt(this.x, ya + 8) ? 0.3 : 1;
+      const al = this.covered(ya + 8) ? 0 : g.fogAt(this.x, ya + 8) ? 0.3 : 1;
       if (al !== runA) { flush(Math.max(ya, y0)); runA = al; runFrom = Math.max(ya, y0); }
     }
     flush(y1);
@@ -211,7 +219,7 @@ export class OreChute {
     if (!this.chunks.length) return;
     const g = this.g, t = g.time;
     for (const c of this.chunks) {
-      if (!g.inView(c.x, c.y, 8)) continue;
+      if (!g.inView(c.x, c.y, 8) || (c.slide && this.covered(c.y))) continue;
       // in der Rinne etwas kleiner (liegt drin), im Flug ganz
       const sc = (c.crumb ? 0.65 : 1) * (c.slide ? 0.85 : 1);
       drawSprite(ctx, 'ore', hasAnim('ore', c.ore) ? c.ore : 'stone', 0, c.x, c.y, { smooth: true, scale: sc });

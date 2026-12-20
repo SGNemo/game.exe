@@ -3578,10 +3578,6 @@ export class Game {
     this.pets.begin();
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
-    // Runde 30 (Wunsch der Person): Erz-Rinne läuft hinter den Blöcken, nur im offenen Schacht sichtbar
-    this.chute.renderChute(ctx);
-    this.chute.renderChunks(ctx);
-    this.chute.renderPuffs(ctx);
     this.renderField(ctx);
     this.renderFrozen(ctx);
     this.renderDeep(ctx);
@@ -3601,6 +3597,10 @@ export class Game {
     this.aoe.render(ctx);
     this.zones.render(ctx);
     this.stories.render(ctx);
+    // Runde 31 (Wunsch der Person): Rinne vor Hintergrund, Deko und Nebel, aber nicht über ungegrabenen Blöcken
+    this.chute.renderChute(ctx);
+    this.chute.renderChunks(ctx);
+    this.chute.renderPuffs(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
     else this.boardHall.renderSeam(ctx); // Runde 30: Saum Feld → Halle (sonst in renderBoard nach dem Brett-Hintergrund)
     this.deep.render(ctx, this.time);
@@ -4639,20 +4639,26 @@ export class Game {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = '#000';
+    // alle Schnitt-Stücke als ein Pfad (überlappen nie, Ergebnis wie einzeln; Leistung Runde 30)
+    ctx.beginPath();
     for (let y = 0; y < BLOCK; y++) {
       let run = -1;
       for (let x = 0; x <= BLOCK; x++) {
         const cut = x < BLOCK && openEdgeCut(x, y, mask, seed);
         if (cut && run < 0) run = x;
-        if (!cut && run >= 0) { ctx.fillRect(L + run, T + y, x - run, 1); run = -1; }
+        if (!cut && run >= 0) { ctx.rect(L + run, T + y, x - run, 1); run = -1; }
         if (x < BLOCK && !cut && top[x] < 0) top[x] = y;
       }
     }
+    ctx.fill();
     ctx.restore();
     // helle Oberkante folgt der neuen Form (nur wo etwas weggebrochen ist, sonst liegt sie schon da)
     if (mask & SIDE_U) {
       ctx.fillStyle = this.calm ? RIM_TOP_CALM : RIM_TOP;
-      for (let x = 0; x < BLOCK; x++) if (top[x] > 0 && top[x] < BLOCK / 2) ctx.fillRect(L + x, T + top[x], 1, 1);
+      ctx.beginPath();
+      let any = false;
+      for (let x = 0; x < BLOCK; x++) if (top[x] > 0 && top[x] < BLOCK / 2) { ctx.rect(L + x, T + top[x], 1, 1); any = true; }
+      if (any) ctx.fill();
     }
   }
 
