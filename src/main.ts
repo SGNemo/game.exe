@@ -46,6 +46,8 @@ import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
 import { initEventLog, updateEventLog } from './ui/eventlog';
 import './ui/eventlog.css';
+import { initAwaySummary, noteBack, showAwaySummary, updateAwaySummary } from './ui/awaysum';
+import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { CrewHud } from './ui/status';
@@ -86,18 +88,8 @@ function applyOffline(s: GameState, now: number) {
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
-  openModal(`
-    <h2>Willkommen zurück!</h2>
-    <p>Du warst ${fmtTime(r.away)} weg. Deine Krümel haben ${capped ? `${fmtTime(r.seconds)} lang ` : ''}mit ${Math.round(st.offlineEff * 100)} % Tempo weitergearbeitet.</p>
-    <div class="packbox" style="margin-top:12px">
-      <div style="font-size:20px">+<b style="color:var(--ore)">${oreTxt(r.ore)}</b></div>
-      ${r.shards ? `<div style="font-size:20px">+<b style="color:var(--shard)">${oreTxt(r.shards, 'Splitter')}</b></div>` : ''}
-      ${r.giftPacks ? `<div style="font-size:20px">+<b>${r.giftPacks}</b> Geschenk-${r.giftPacks === 1 ? 'Pack' : 'Packs'}</div>` : ''}
-      ${r.rainBalls ? `<div style="font-size:20px">Willkommens-Kugeln: <b style="color:var(--ore)">${r.rainBalls}</b> warten im Trichter. Wirf sie ein!</div>` : ''}
-    </div>
-    ${capped ? `<p>Offline zählen höchstens ${st.offlineCapH} Stunden. Das Upgrade „Lange Träume“ verlängert das.</p>` : ''}
-    <div class="row" style="margin-top:14px"><button class="primary" id="ok">Weiter</button></div>`);
-  $('ok').addEventListener('click', closeModal);
+  // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls });
 }
 
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
@@ -300,6 +292,7 @@ async function start() {
   initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
   initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
+  initAwaySummary(game); // Runde 34: Vergleichsstand für „Während du weg warst“ (vor dem Offline-Erz)
   crewHud = new CrewHud(game);
   initHudTips(); // Knopf-Reihe und Rohstoffe: Name + Erklärung (woher/wofür) beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
@@ -403,7 +396,7 @@ async function start() {
   });
 
   // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
-  const anyInput = () => { game.noteInput(); game.markActive(); };
+  const anyInput = () => { noteBack(); game.noteInput(); game.markActive(); };
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, anyInput, { capture: true, passive: true });
 
   // Ton geht erst nach der ersten Berührung/Taste (Browser-Regel)
@@ -607,7 +600,7 @@ async function start() {
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
     hudT += dt;
-    if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); }
+    if (hudT > 0.1) { hintBox.update(hudT); hudT = 0; hud(); updateAwaySummary(); }
   }
   // Runde 20 (Wunsch der Person): ganz neues Spiel = kleines Intro, der ankommende Krümel wird dein erster Arbeiter
   if (wantsIntro(s, !loaded)) startIntro(game, fit);
