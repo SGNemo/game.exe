@@ -102,6 +102,11 @@ def add_detail42(sheets):
     import sprites_spielstube as S
     replace_frames(sheets, "stube", {"sofa": S.place(sofa42()), "armchair": S.place(armchair42()),
                                      "piano": S.place(piano42()), "neon": S.place(neon42())})
+    # Runde 42b: Burg/Sternwarte (Oberwelt spät) und Vitrine
+    img, fw, fh, anims = sheets["surface_late"]
+    sheets["surface_late"] = (strip([castle42(f) for f in range(4)] + [observatory42(f) for f in range(4)]), fw, fh, anims)
+    img, fw, fh, anims = sheets["vitrine"]
+    sheets["vitrine"] = (strip([vitrine42(f) for f in range(6)] + [vitrine42(0, empty=True)]), fw, fh, anims)
     img, fw, fh, anims = sheets["slot_machine"]
     sheets["slot_machine"] = (strip(slot42()), fw, fh, anims)
     replace_frames(sheets, "zoo_props", {"hay": hay42(), "trough": trough42(), "pond": pond42()})
@@ -506,3 +511,276 @@ def slot42():
         rect(img, 47, 46, 51, 46, rgba("gold_lo"))
         return img
     return [base(0), base(1), base(0), base(1), base(2), base(0, True), base(1, True)]
+
+
+# ---------------------------------------------------------------- Oberwelt spät: Burg und Sternwarte
+# Gleiche Formen und Lagen wie sprites_round13.castle/observatory (Silhouette in der Ferne, dunkel),
+# dazu Mauerwerk, Licht- und Schattenseite, Dachschindeln, Fallgitter, Weg, Büsche, Kuppel-Rippen.
+def _late_helpers():
+    import sprites_round13 as R
+    from make_sprites import rect
+    from sprites_round9 import C, px, star4
+    from sprites_round1 import blank, outline
+    return R, rect, C, px, star4, blank, outline
+
+
+def _bricks(img, x0, y0, x1, y1, seed=0):
+    """Mauerwerk auf der Silhouette: Lagerfugen alle 3 Reihen, versetzte Stoßfugen, einzelne helle Steine."""
+    R, rect, C, px, star4, blank, outline = _late_helpers()
+    import random as _r
+    rng = _r.Random(seed)
+    for y in range(y0, y1 + 1):
+        row = (y - y0) // 3
+        for x in range(x0, x1 + 1):
+            if img.getpixel((x, y)) != C(R.SIL):
+                continue
+            if (y - y0) % 3 == 2:
+                px(img, x, y, "#322750")
+            elif (x + row * 3 + seed) % 6 == 0 and (y - y0) % 3 == 1:
+                px(img, x, y, "#322750")
+            elif rng.random() < 0.05:
+                px(img, x, y, "#443868")
+
+
+def _tower42(img, x0, x1, top, roof_c, f, wins=2, seed=0):
+    R, rect, C, px, star4, blank, outline = _late_helpers()
+    LH = R.LH
+    rect(img, x0, top, x1, LH - 1, C(R.SIL))
+    _bricks(img, x0 + 1, top + 2, x1 - 1, LH - 1, seed)
+    rect(img, x0, top, x0, LH - 1, C(R.SIL_HI))
+    if x1 - x0 >= 6:
+        rect(img, x0 + 1, top, x0 + 1, LH - 1, C("#443868"))
+        rect(img, x1 - 1, top, x1 - 1, LH - 1, C("#30264e"))
+    rect(img, x1, top, x1, LH - 1, C(R.SIL_LO))
+    # Wehrgang unter dem Dach: Kragsteine
+    rect(img, x0 - 1, top, x1 + 1, top, C(R.SIL_HI))
+    for x in range(x0, x1 + 1, 2):
+        px(img, x, top + 1, R.SIL_LO)
+    # Spitzdach mit Schindel-Reihen, rechte Hälfte im Schatten
+    w = x1 - x0
+    dark = {"#7a3456": "#5a2442", "#52223e": "#3e1830", "#336473": "#244a56"}.get(roof_c, roof_c)
+    for k in range(w // 2 + 2):
+        y = top - 1 - k
+        a, b = x0 - 1 + k, x1 + 1 - k
+        if a > b:
+            break
+        mid = (a + b) // 2
+        for x in range(a, b + 1):
+            c = roof_c if x <= mid else dark
+            if k % 2 == 1 and (x + k) % 3 == 0:
+                c = dark if x <= mid else "#2a1430"  # Schindel-Kanten
+            px(img, x, y, c)
+        px(img, a, y, "#a24a6c" if roof_c != "#336473" else "#4a8a9a")
+    peak = (x0 + x1) // 2, top - 1 - (w // 2 + 1)
+    R._line(img, peak[0], peak[1], peak[0], peak[1] - 5, "metal")
+    px(img, peak[0], peak[1] - 6, "gold_hi")
+    wave = [0, 1, 1, 0][f]
+    rect(img, peak[0] + 1, peak[1] - 5, peak[0] + 4, peak[1] - 4 + wave, C("gold"))
+    px(img, peak[0] + 1, peak[1] - 5, "gold_hi")
+    px(img, peak[0] + 4, peak[1] - 4 - wave, "gold_lo")
+    import random as _r
+    rng = _r.Random(seed)
+    for i in range(wins):
+        y = top + 4 + i * 8
+        if y > LH - 6:
+            break
+        on = (f + i + seed) % 4 != 0 or rng.random() < .5
+        cx = (x0 + x1) // 2
+        rect(img, cx, y, cx, y + 2, C(R.WIN[(i + f) % 3] if on else R.SIL_LO))
+        px(img, cx, y - 1, R.SIL_LO)          # Bogen über dem Fenster
+        px(img, cx, y + 3, R.SIL_HI)          # Sims
+        if w >= 8:
+            px(img, cx - 1, y, R.SIL_LO); px(img, cx + 1, y, R.SIL_LO)
+
+
+def castle42(f):
+    R, rect, C, px, star4, blank, outline = _late_helpers()
+    import math as _m
+    LW, LH = R.LW, R.LH
+    img = blank(LW, LH)
+    for x in range(LW):   # Hügel mit Grasbüscheln
+        h = 10 + round(6 * _m.sin(x / LW * _m.pi))
+        rect(img, x, LH - h, x, LH - 1, C("#241a3c"))
+        px(img, x, LH - h, "#30254f")
+        if x % 5 == 2:
+            px(img, x, LH - h - 1, "#30254f")
+        if x % 7 == 3:
+            px(img, x, LH - h + 3, "#1c1430")
+    # Mauer mit Zinnen (Zinnen mit Schattenseite)
+    rect(img, 14, 46, 82, LH - 9, C(R.SIL))
+    _bricks(img, 15, 48, 81, LH - 10, 7)
+    rect(img, 14, 46, 82, 46, C(R.SIL_HI))
+    rect(img, 14, 47, 82, 47, C("#30264e"))
+    for x in range(14, 83, 4):
+        rect(img, x, 43, x + 1, 45, C(R.SIL))
+        px(img, x, 43, R.SIL_HI); px(img, x + 1, 44, R.SIL_LO); px(img, x + 1, 45, R.SIL_LO)
+    # Tor mit Bogensteinen, Fallgitter und warmem Licht dahinter
+    for y in range(58, LH - 9):
+        hw = 4 if y > 60 else round(_m.sqrt(max(0, 16 - (60 - y) ** 2)))
+        rect(img, 48 - hw, y, 48 + hw, y, C("#1a1230"))
+        px(img, 48 - hw - 1, y, R.SIL_HI)
+    for y in range(64, LH - 9):
+        rect(img, 46, y, 50, y, C("#3a2430"))
+    px(img, 48, LH - 10, "#5a3a2a")
+    for x in range(45, 52, 2):
+        for y in range(59, LH - 11):
+            if img.getpixel((x, y)) != (0, 0, 0, 0):
+                px(img, x, y, "brass_lo")
+    for y in range(60, LH - 11, 3):
+        rect(img, 45, y, 51, y, C("brass_dk"))
+    rect(img, 44, 62, 52, 62, C("brass_lo"))
+    # Weg vom Tor den Hügel hinab
+    for k, y in enumerate(range(LH - 9, LH)):
+        rect(img, 46 - k // 2, y, 50 + k // 2, y, C("#2e2440"))
+        if k % 2 == 0:
+            px(img, 47 + (k % 3), y, "#3a2e50")
+    # Türme
+    _tower42(img, 8, 18, 30, "#7a3456", f, wins=4, seed=1)
+    _tower42(img, 78, 88, 32, "#7a3456", f, wins=4, seed=2)
+    _tower42(img, 40, 56, 14, "#52223e", f, wins=4, seed=3)
+    _tower42(img, 26, 32, 36, "#336473", f, wins=1, seed=4)
+    _tower42(img, 64, 70, 38, "#336473", f, wins=1, seed=5)
+    # Mauerfenster mit Bogen
+    for x in range(20, 80, 9):
+        if abs(x - 48) < 8:
+            continue
+        on = (x + f * 3) % 4 != 0
+        rect(img, x, 51, x + 1, 53, C(R.WIN[x % 3] if on else R.SIL_LO))
+        rect(img, x, 50, x + 1, 50, C(R.SIL_LO))
+        rect(img, x, 54, x + 1, 54, C(R.SIL_HI))
+    # Büsche am Hügel
+    for bx in (4, 22, 60, 90):
+        by = LH - 10 - round(6 * _m.sin(bx / LW * _m.pi)) + 1
+        for (dx, dy, c) in ((0, 0, "#1e3a3a"), (1, 0, "#1e3a3a"), (2, 0, "#16302e"), (1, -1, "#2a4a48"), (0, -1, "#2a4a48"), (2, -1, "#1e3a3a")):
+            px(img, bx + dx, by + dy, c)
+    outline(img)
+    return img
+
+
+def observatory42(f):
+    R, rect, C, px, star4, blank, outline = _late_helpers()
+    import math as _m
+    LW, LH = R.LW, R.LH
+    img = blank(LW, LH)
+    for x in range(LW):   # Felsnadel mit Kanten und Rissen
+        h = 8 + round(16 * max(0, 1 - abs(x - 48) / 34) ** 1.4)
+        rect(img, x, LH - h, x, LH - 1, C("#241a3c"))
+        px(img, x, LH - h, "#30254f")
+        if x < 48 and x % 4 == 1:
+            px(img, x, LH - h + 1, "#2c2148")
+        if x % 9 == 4:
+            rect(img, x, LH - h + 3, x, LH - h + 5, C("#1a1230"))
+    for (lx, ly, ln) in ((20, LH - 9, 6), (58, LH - 13, 7), (70, LH - 8, 5)):  # Felsbänder
+        rect(img, lx, ly, lx + ln, ly, C("#30254f"))
+        rect(img, lx, ly + 1, lx + ln, ly + 1, C("#1c1430"))
+    # Turm mit Mauerwerk, Licht links, Schatten rechts
+    rect(img, 36, 34, 60, LH - 20, C(R.SIL))
+    _bricks(img, 37, 35, 59, LH - 20, 11)
+    rect(img, 36, 34, 36, LH - 20, C(R.SIL_HI)); rect(img, 37, 34, 37, LH - 20, C("#443868"))
+    rect(img, 59, 34, 59, LH - 20, C("#30264e")); rect(img, 60, 34, 60, LH - 20, C(R.SIL_LO))
+    rect(img, 35, 34, 61, 34, C(R.SIL_HI)); rect(img, 35, 35, 61, 35, C(R.SIL_LO))  # Gesims
+    # Kuppel: Licht links, Schatten rechts, Rippen, heller Rand
+    for y in range(14):
+        hw = round(_m.sqrt(max(0, 196 - y * y)))
+        for x in range(48 - hw, 48 + hw + 1):
+            u = (x - 48) / 14
+            c = "#8fb0e8" if y >= 10 else "#6a8fd0" if u < -0.35 else "#5a7fc0" if u < 0.4 else "#46669e"
+            if y < 10 and x in (48 - round(hw * .6), 48 + round(hw * .6), 48 - round(hw * .25), 48 + round(hw * .25)):
+                c = "#3e5a8e" if u > 0 else "#5a7fc0"
+            px(img, x, 33 - y, c)
+        px(img, 48 - hw, 33 - y, "#8fb0e8")
+    px(img, 48, 19, "brass_hi")
+    # Spalt + Teleskop
+    ang = [-.95, -.85, -.75, -.85][f]
+    rect(img, 47, 20, 49, 33, C("#1a1230"))
+    px(img, 48, 21, "#2e2448")
+    x1, y1 = 48 + _m.cos(ang) * 16, 26 + _m.sin(ang) * 16
+    R._line(img, 48, 26, round(x1), round(y1), "brass")
+    R._line(img, 48, 27, round(x1), round(y1) + 1, "brass_lo")
+    px(img, round(x1), round(y1), "brass_hi")
+    # Fenster mit Bogen, Tür unten
+    for i, y in enumerate((40, 48)):
+        rect(img, 47, y, 49, y + 3, C(R.WIN[(i + f) % 3]))
+        rect(img, 47, y - 1, 49, y - 1, C(R.SIL_LO)); rect(img, 46, y + 4, 50, y + 4, C(R.SIL_HI))
+        px(img, 48, y + 1, R.WIN[(i + f + 1) % 3])
+    rect(img, 46, LH - 25, 50, LH - 21, C("#2a1a26"))
+    rect(img, 46, LH - 26, 50, LH - 26, C(R.SIL_LO))
+    px(img, 49, LH - 23, "brass")
+    outline(img)
+    for (x, y, k) in ((14, 10, 0), (80, 6, 1), (70, 20, 2), (24, 24, 3)):
+        if (f + k) % 4 != 0:
+            star4(img, x, y, 1 + (f + k) % 2, C("star_hi"), "white")
+    return img
+
+
+# ---------------------------------------------------------------- Vitrine (Erfolge-Fenster)
+def vitrine42(f, empty=False):
+    """Wie sprites_round9.vitrine (gleiche Maße, Glas, Böden, wandernder Glanz), aber mit Kranz-Profil,
+    Holzmaserung, Füllungen im Sockel, Schatten unter den Böden, Scharnieren und Messing-Griff."""
+    import sprites_round9 as R9
+    from make_sprites import rect
+    from sprites_round9 import C, px, blend
+    from sprites_round1 import blank
+    W, H = 48, 64
+    img = blank(W, H)
+    wh, wm, wl = (C(c) for c in R9.WOOD)
+    wd = C("#3e2416")
+    OUT = R9.OUT
+    rect(img, 2, 2, W - 3, H - 1, OUT)
+    rect(img, 3, 3, W - 4, H - 2, wm)
+    # Maserung im Rahmen: lange, leicht wellige dunkle Linien
+    for x, off in ((4, 0), (W - 5, 7)):
+        for y in range(8, H - 10):
+            if (y + off) % 14 < 4:
+                px(img, x + ((y + off) % 14 == 3), y, wl)
+    rect(img, 3, 3, 3, H - 2, wh)
+    rect(img, W - 4, 4, W - 4, H - 2, wl)
+    # Kranz oben mit Stufen-Profil
+    rect(img, 1, 1, W - 2, 6, OUT)
+    rect(img, 2, 2, W - 3, 2, wh)
+    rect(img, 2, 3, W - 3, 3, wm)
+    rect(img, 2, 4, W - 3, 4, wl)
+    rect(img, 3, 5, W - 4, 5, wd)
+    for x in range(4, W - 4, 3):
+        px(img, x, 3, wh)  # Zahnfries
+    px(img, W // 2 - 1, 2, "gold_hi"); px(img, W // 2, 2, "gold")  # kleine Messing-Rosette
+    # Sockel mit zwei Füllungen
+    rect(img, 4, H - 8, W - 5, H - 3, wl)
+    rect(img, 4, H - 8, W - 5, H - 8, wm)
+    for x0 in (6, W // 2 + 1):
+        x1 = x0 + W // 2 - 8
+        rect(img, x0, H - 6, x1, H - 4, wd)
+        rect(img, x0, H - 6, x1, H - 6, OUT)
+        rect(img, x0 + 1, H - 4, x1, H - 4, wm)
+        px(img, (x0 + x1) // 2, H - 5, "gold_lo")
+    rect(img, 3, H - 2, 5, H - 1, wd); rect(img, W - 6, H - 2, W - 4, H - 1, wd)  # Füße
+    # Glas-Fenster
+    rect(img, 6, 7, W - 7, H - 9, OUT)
+    for y in range(8, H - 9):
+        for x in range(7, W - 7):
+            base = "#2a2048" if not empty else "#221a3a"
+            if x <= 8 or y <= 9:
+                base = "#1e1636" if not empty else "#1a1430"  # Schatten des Rahmens auf der Rückwand
+            img.putpixel((x, y), C(base))
+    for sy in (24, 40):   # Böden mit Kante und Schatten darunter
+        rect(img, 7, sy, W - 8, sy + 1, wl); rect(img, 7, sy, W - 8, sy, wh)
+        rect(img, 7, sy + 2, W - 8, sy + 2, C("#1a1430"))
+        px(img, 7, sy + 1, wd)
+    if not empty:   # Licht von oben (Lämpchen unter dem Kranz)
+        for y in range(8, 23):
+            for x in range(12, W - 12):
+                if (x + y) % 3 == 0 and y < 12 + (x % 5):
+                    blend(img, x, y, C("gold_hi"), 50)
+        px(img, W // 2 - 1, 8, "gold_hi"); px(img, W // 2, 8, "gold_hi")
+    # Glanzstreifen wandert über das Glas
+    pos = -10 + f * 14
+    for y in range(8, H - 9):
+        for x in range(7, W - 7):
+            d = x - (pos + (H - y) * .35)
+            if 0 <= d < 2 or 4 <= d < 5:
+                blend(img, x, y, C("white"), 70 if not empty else 40)
+    # Scharniere links, Messing-Griff rechts
+    for hy in (12, H - 14):
+        px(img, 5, hy, R9.BRASS[0]); px(img, 5, hy + 1, R9.BRASS[2])
+    px(img, W - 9, H // 2 - 1, R9.BRASS[0]); px(img, W - 9, H // 2, R9.BRASS[1]); px(img, W - 9, H // 2 + 1, R9.BRASS[2])
+    return img
