@@ -9,7 +9,7 @@
 }
 
 /* ---------- Fenster ---------- */
-#panel { padding: 20px 22px 22px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+#panel { padding: 20px 22px 22px; scrollbar-width: thin; scrollbar-color: #7a5bb8 transparent; overscroll-behavior: contain; }
 #panel > .close { right: 12px; top: 12px; width: 40px; min-height: 40px; font-size: 18px; z-index: 2; }
 /* Kopfzeile: Titel immer gleich (weiß, groß), darunter eine ruhige Trennlinie */
 #panel > .close + h2,
@@ -119,3 +119,17 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 13px; let
 /* Verlauf: Titel wie alle Fenster */
 #panel .loghead h2 { color: var(--ink); }
 #panel .loghead h2 { margin: 0 52px 10px 0; padding: 0 0 12px; border-bottom: 2px solid var(--line); font: 24px/1.15 Silkscreen, monospace; letter-spacing: .02em; }
+
+/* Runde 30 (Wunsch der Person): Ebenen-Leiste über dem Kugel-Knopf, wie viel der Ebene noch fehlt.
+   Ruhig: dunkler Kasten, Rahmen --line, lila Füllung (kein Gold, nichts blinkt). Lage setzt layerbar.ts. */
+#layerbar { position: absolute; z-index: 4; display: flex; align-items: center; gap: calc(10px * var(--ui));
+  height: calc(26px * var(--ui)); padding: 0 calc(12px * var(--ui)); box-sizing: border-box;
+  background: rgba(22,13,38,.92); border: calc(2px * var(--ui)) solid var(--line); clip-path: var(--notch);
+  font: calc(12px * var(--ui)) Silkscreen, monospace; color: var(--dim); letter-spacing: .03em; pointer-events: auto; white-space: nowrap; }
+#layerbar[hidden] { display: none; }
+#layerbar #lbname { flex: none; }
+#layerbar .lbtrack { flex: 1; min-width: calc(40px * var(--ui)); height: calc(8px * var(--ui)); background: #120b20; box-shadow: inset 0 0 0 calc(1px * var(--ui)) var(--line); position: relative; overflow: hidden; }
+#layerbar .lbtrack i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(90deg, #8f63e0 0 calc(6px * var(--ui)), #7a52c8 calc(6px * var(--ui)) calc(8px * var(--ui))); transition: width .4s; }
+#layerbar b { flex: none; color: var(--ink); font-weight: normal; min-width: calc(76px * var(--ui)); text-align: right; }
+#layerbar.done b { color: var(--ore); }
+body.cine #layerbar, body.intro #layerbar { display: none !important; }

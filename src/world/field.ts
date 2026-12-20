@@ -66,6 +66,7 @@ export interface FieldSave {
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
   shp?: number[];    // Runde 19: gesetzte Erz-Formen als Paare [Zelle, Form-Nummer, …] (nur diese verbinden sich)
   edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
+  pk?: number;       // Runde 30: meiste zählende Blöcke dieser Ebene (für die Ebenen-Leiste „noch X %“)
 }
 
 /** Expedition im Feld: Seitenstollen links/rechts hinter einer Schlucht (Spalten am inneren Rand). */
@@ -199,6 +200,8 @@ export class Field {
   /** Zufalls-Saat für die Optik */
   seed = 0;
   alive = 0;
+  /** Runde 30: höchste Zahl zählender Blöcke dieser Ebene (nur Anzeige: Ebenen-Leiste „noch X %“). */
+  peak = 0;
   appear = 1; // 0..1 Aufbau von unten nach oben
   /** Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen */
   wing: WingSave = { wl: 0, wr: 0, loot: 1, open: [false, false], bRow: [-1, -1], bProg: [0, 0], caches: [], scanned: [] };
@@ -265,6 +268,8 @@ export class Field {
     this.caveCells = [];
     this.buildForms();
     this.countAlive();
+    // alter Spielstand ohne pk: abgebaute zählende Zellen dazurechnen (Höhlen zählen dann kurz mit, nur Anzeige)
+    if (save) this.peak = Math.max(this.alive, save.pk ?? this.alive + this.minedCount());
     this.refreshExposed();
     if (!save) this.appear = 0;
   }
@@ -594,7 +599,16 @@ export class Field {
     let n = 0;
     for (let i = 0; i < this.hp.length; i++) if (this.hp[i] > 0 && !this.solid[i] && this.counts(i)) n++;
     this.alive = n;
+    if (n > this.peak) this.peak = n;
   }
+  /** Abgebaute Zellen, die zur Ebene zählen würden (Schätzung für alte Spielstände). */
+  private minedCount(): number {
+    let n = 0;
+    for (let i = 0; i < this.hp.length; i++) if (this.hp[i] <= 0 && !this.solid[i] && !this.build[i] && this.counts(i)) n++;
+    return n;
+  }
+  /** Runde 30: Anteil der Ebene, der noch fehlt (0..1), für die Ebenen-Leiste. */
+  get leftShare(): number { return this.peak > 0 ? Math.min(1, this.alive / this.peak) : 0; }
 
   // ---------------- Expedition: Seitenstollen und Schluchten ----------------
   /** Spalte x: 0 = Hauptfeld, -1/1 = Seitenstollen links/rechts, -2/2 = Schlucht links/rechts. */
@@ -1162,6 +1176,7 @@ export class Field {
     this.hp[i] = hp; this.maxHp[i] = hp;
     this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
     this.alive++;
+    if (this.alive > this.peak) this.peak = this.alive;
     this.formDirty = true;
     this.exposed[i] = this.calcExposed(i);
     for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
@@ -1284,6 +1299,7 @@ export class Field {
       seed: this.seed,
       edge: this.edge.some(v => v) ? [...this.edge].flatMap((v, i) => (v ? [i] : [])) : undefined,
       shp: this.shape.some(v => v >= 0) ? [...this.shape].flatMap((v, i) => (v >= 0 ? [i, v] : [])) : undefined,
+      pk: this.peak || undefined,
     };
   }
 }
