@@ -4,7 +4,6 @@ import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
 import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
-import { outlined } from './label';
 import { mergeSize, splitWeights, mergeColor } from '../data/merge';
 import { RELICS, relicLevel, rollRelic } from '../data/treasure';
 
@@ -92,6 +91,7 @@ import { Cinema } from './cinema';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Rewards, STALL_XP_AFTER } from './rewards';
+import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
 export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 import { noteMoment } from '../data/recap';
@@ -239,6 +239,8 @@ interface Floater {
   x: number; y: number; text: string; color: string; life: number; size: number;
   /** gebündelt: so viele gleiche Texte/Zahlen stecken drin; val = Summe der Zahlen; pre/suf = Text davor/danach */
   n: number; val?: number; pre?: string; suf?: string;
+  /** Runde 31: so weit (Bildschirm-Pixel) ist der Text schon nach oben ausgewichen */
+  lift?: number;
   /** Münzstufe der Zahl (0 = normales Erz): Icon hinter dem Text */
   coin?: number;
   /** kurzer „Plopp“ beim Dazukommen (1 → 0) */
@@ -247,7 +249,7 @@ interface Floater {
   board?: boolean;
 }
 
-interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number }
+interface Bolt { x1: number; y1: number; x2: number; y2: number; life: number; color: string; straight?: boolean; w?: number; max?: number; pts?: number[] }
 
 const ORE_COLOR: Record<string, string> = {
   stone: '#a9a6b8', copper: '#d99a6c', crystal: '#9ad7e0', stardust: '#b6a2e0',
@@ -297,15 +299,15 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
 /** Runde 25: Erd-Zungen nehmen ihr Muster so viele Pixel weiter oben (dort ist sicher Erde, nicht schon Feld-Gestein). */
 const LIP_SAMPLE = 10;
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
-const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240;
+const FLOAT_CROWD = 2, FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
 /** Runde 29: Frost-Schleier über Blöcken ruhiger. */
 export const FROST_ALPHA = 0.35;
 /** Runde 29: Deckkraft des Laser-Kreuzes. */
 export const LASER_ALPHA = 0.55;
 export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
-/** Runde 28: Blitze länger als BOLT_CALM_LEN px zeichnen mit BOLT_LONG_ALPHA und laufen bis BOLT_TAIL zum Ziel aus. */
-export const BOLT_CALM_LEN = 70, BOLT_LONG_ALPHA = 0.55, BOLT_TAIL = 0.3;
+/** Runde 31: Blitze bis BOLT_SHORT px als ganze Pixel-Linie, längere nur als wandernder Funke von BOLT_DASH px. Laser-Strahl LASER_REACH Blöcke weit sichtbar. */
+export const BOLT_SHORT = 40, BOLT_DASH = 14, LASER_REACH = 4, RING_ALPHA = 0.55;
 /** Runde 28: „zu hart“-Aufleuchten ruhiger: Schein und Bild gedämpft, Schein nicht mehr additiv. */
 export const DENY_GLOW = 0.22, DENY_SPRITE = 0.6;
 /** Runde 27: Explosions-Bild ohne weißen Kern (Weiß/Hellgelb werden warmes Bernstein). */
@@ -973,7 +975,7 @@ export class Game {
       const mine = this.krumel.filter(k => k.kind === kind);
       while (mine.length > visual) {
         const k = mine.pop()!;
-        if (size > before && this.time > 1) this.mergeFx(k, mine, size);
+        if (size > before && this.time > 1) this.mergeFx(k, mine);
         if (k.house >= 0 && this.houses[k.house]) this.houses[k.house].used--;
         this.krumel.splice(this.krumel.indexOf(k), 1);
       }
@@ -1008,13 +1010,12 @@ export class Game {
   /** Wie viele Krümel es wirklich sind (Bündel zählen alle ihre Krümel). Für Anzeigen statt krumel.length. */
   crewSize(): number { let n = 0; for (const k of this.krumel) n += k.weight; return n; }
   /** Ein Krümel geht in einem anderen seiner Art auf: kleiner Funkenstrich zum Partner. */
-  private mergeFx(k: Krumel, rest: Krumel[], size: number) {
+  private mergeFx(k: Krumel, rest: Krumel[]) {
     if (this.headless || !rest.length) return;
     const o = rest[Math.floor(rnd() * rest.length)];
     this.bolts.push({ x1: k.x, y1: k.y - 4, x2: o.x, y2: o.y - 4, life: 0.35, color: '255,233,160', straight: true, w: 1 });
     this.sparkle(k.x, k.y - 4, 4);
     o.party = Math.max(o.party, 0.8);
-    if (this.inView(o.x, o.y, 24)) this.float(o.x, o.y - 14, `×${size}`, mergeColor(size), 7);
   }
 
   exposed(): number[] {
@@ -1518,8 +1519,7 @@ export class Game {
       o.drum = 3.5;
       n++;
     }
-    this.ring(k.x, k.y, '#ff9ad0', R * 0.5);
-    this.ring(k.x, k.y, '#ff9ad0', R);
+    this.ring(k.x, k.y, '#ff9ad0', R * 0.6); // Runde 31: ein leiser Pixel-Ring statt zwei großer Kreise
     if (n > 1 && rnd() < 0.5) this.float(k.x, k.y - 12, 'TAM-TAM!', FC.shout, 7);
   }
 
@@ -3111,7 +3111,7 @@ export class Game {
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
       if (size < 7) return;
-      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + (board ? 1 : 4), Math.max(o.size, size) + 0.4);
+      o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1; o.size = Math.min(size + (board ? 1 : FLOAT_WORD_GROW), Math.max(o.size, size) + 0.3); // Runde 31: Wort-Bündel wachsen nur wenig
       return;
     }
     // Runde 25 (Gesamtbild ruhiger): kleine Kampf-Wörter (KRIT!, COMBO! …) höchstens FLOAT_CROWD in der Nähe,
@@ -3157,11 +3157,14 @@ export class Game {
   }
   /** Ein frischer Schwebe-Text derselben Art in der Nähe (Abstand in Bildschirm-Pixeln, also zoom-abhängig). */
   private nearFloater(x: number, y: number, color: string, text?: string, numKey?: string): Floater | null {
-    const r = 64 / Math.max(0.2, this.zoom), r2 = r * r;
+    // Runde 31 (Wunsch der Person: kein doppeltes JACKPOT, kein Wortsalat): gleiche Wörter bündeln auch bei anderer Farbe,
+    // große Wörter in weiterem Umkreis
+    const big = text !== undefined && text.length > 4;
+    const r = (big ? FLOAT_SAME_R : 64) / Math.max(0.2, this.zoom), r2 = r * r;
     const fl = this.floaters;
     for (let i = fl.length - 1; i >= 0; i--) {
       const o = fl[i];
-      if (o.life < 0.45 || o.color !== color) continue;
+      if (o.life < 0.45 || (text === undefined && o.color !== color)) continue;
       if (text !== undefined ? (o.val !== undefined || o.text !== text) : (o.val === undefined || (o.pre || '') + (o.suf || '') !== numKey)) continue;
       const dx = o.x - x, dy = o.y - y;
       if (dx * dx + dy * dy <= r2) return o;
@@ -3753,12 +3756,13 @@ export class Game {
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
       // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
       if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
-      if (k.weight > 1 && this.zoom >= 3.2 && k.stare <= 0) { // Runde 25: erst ganz nah (vorher Zahlen-Wald im Gewusel)
-        // Bündel-Zahl über dem Kopf (nur nah dran, sonst reicht der Ring)
-        ctx.font = '6px Tiny5, monospace';
-        ctx.textAlign = 'center';
+      if (k.weight > 1 && this.zoom >= 3.2 && k.stare <= 0) {
+        // Runde 31 (Wunsch der Person: kein „×2“-Schild über jedem Bündel): kleine Pixel-Punkte über dem Kopf, je Krümel einer (höchstens 4)
+        const n = Math.min(4, k.weight), px0 = Math.round(k.x + wob - n), py0 = Math.round(dy - fh / 2 - 3);
+        ctx.fillStyle = 'rgba(18,13,28,0.75)';
+        ctx.fillRect(px0 - 1, py0 - 1, n * 2 + 1, 3);
         ctx.fillStyle = mergeColor(k.weight);
-        outlined(ctx, `×${k.weight}`, k.x + 7, dy - fh / 2 + 3, 1.4);
+        for (let d = 0; d < n; d++) ctx.fillRect(px0 + d * 2, py0, 1, 1);
       }
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
@@ -3776,52 +3780,68 @@ export class Game {
     this.zoo.render(ctx);
     this.curios.render(ctx);
 
-    ctx.globalCompositeOperation = 'lighter';
+    // Runde 31 (Wunsch der Person: keine glatten Vektor-Linien quer durchs Bild): Laser als kurzer Pixel-Strahl,
+    // der aus dem Block ein paar Blöcke weit herausschießt und in Stufen verblasst (Schaden bleibt die ganze Reihe/Spalte)
     for (const l of this.lasers) {
-      // Runde 29: ruhiger (kein Flackern, kein weißer Kern, schneller ausgeblendet zu den Rändern)
-      const a = Math.min(1, l.life * 3) * LASER_ALPHA;
-      const w = 2 + 6 * Math.max(0, l.life - 0.3);
-      // Runde 20 (Design-Rundgang): Strahl leuchtet am Treffpunkt und läuft zu den Feld-Rändern weich aus,
-      // statt als hartes Kreuz übers ganze Feld zu liegen
-      const hx0 = l.w0 - 20, hx1 = l.w1 + 20, vy0 = -20, vy1 = l.h1 + 20;
-      const fade = (rgb: string, al: number, horiz: boolean) => {
-        const g = horiz ? ctx.createLinearGradient(hx0, 0, hx1, 0) : ctx.createLinearGradient(0, vy0, 0, vy1);
-        const c = clamp(horiz ? (l.x - hx0) / (hx1 - hx0) : (l.y - vy0) / (vy1 - vy0), 0.02, 0.98);
-        g.addColorStop(0, `rgba(${rgb},0)`);
-        g.addColorStop(Math.max(0, c - 0.15), `rgba(${rgb},${0.3 * al})`);
-        g.addColorStop(c, `rgba(${rgb},${al})`);
-        g.addColorStop(Math.min(1, c + 0.15), `rgba(${rgb},${0.3 * al})`);
-        g.addColorStop(1, `rgba(${rgb},0)`);
-        return g;
-      };
-      for (const [ww, rgb, al] of [[w * 2.2, '255,60,200', 0.25 * a], [w, '255,120,230', 0.7 * a], [Math.max(1, w * 0.35), '255,214,240', a]] as [number, string, number][]) {
-        ctx.fillStyle = fade(rgb, al, true);
-        ctx.fillRect(hx0, l.y - ww / 2, hx1 - hx0, ww);
-        ctx.fillStyle = fade(rgb, al, false);
-        ctx.fillRect(l.x - ww / 2, vy0, ww, vy1 - vy0);
+      const q = 1 - l.life / 0.5;
+      const reach = Math.round(LASER_REACH * BLOCK * Math.min(1, q * 3));
+      const fade = Math.ceil(Math.min(1, l.life * 3) * 4) / 4 * LASER_ALPHA;
+      const cx = Math.round(l.x), cy = Math.round(l.y);
+      const x0 = Math.max(Math.round(l.w0), cx - reach), x1 = Math.min(Math.round(l.w1), cx + reach);
+      const y0 = Math.max(0, cy - reach), y1 = Math.min(Math.round(l.h1), cy + reach);
+      // in Stufen je halbem Block nach außen leiser; 4 Arme, je Arm Schein (3 px) + Kern (1 px)
+      const arms: [number, number, number][] = [[-1, 0, cx - x0], [1, 0, x1 - cx], [0, -1, cy - y0], [0, 1, y1 - cy]];
+      const step = BLOCK / 2;
+      for (let d = 1; d < reach; d += step) {
+        const a = fade * Math.ceil((1 - d / reach) * 4) / 4;
+        if (a <= 0.01) continue;
+        for (const [dx, dy, lim] of arms) {
+          const e = Math.min(d + step, reach, lim + 1);
+          if (e <= d) continue;
+          const n = e - d;
+          const rx = dx < 0 ? cx - d - n + 1 : dx > 0 ? cx + d : cx, ry = dy < 0 ? cy - d - n + 1 : dy > 0 ? cy + d : cy;
+          const w = dx ? n : 1, h = dy ? n : 1;
+          ctx.fillStyle = `rgba(255,110,220,${(a * 0.4).toFixed(3)})`;
+          ctx.fillRect(dx ? rx : rx - 1, dy ? ry : ry - 1, dx ? w : 3, dy ? h : 3);
+          ctx.fillStyle = `rgba(255,206,240,${(a * 0.6).toFixed(3)})`;
+          ctx.fillRect(rx, ry, w, h);
+        }
       }
+      ctx.fillStyle = `rgba(255,206,240,${fade.toFixed(3)})`;
+      ctx.fillRect(cx - 1, cy - 1, 3, 3);
     }
-    ctx.globalCompositeOperation = 'source-over';
+    // Runde 31: Blitze/Arme/Strahlen als Pixel statt glatter Linien. Kurze ganz (in Stufen ausgeblendet),
+    // lange nur als kleiner Funke, der vom Krümel zum Ziel wandert (kein Strahlen-Fächer quer übers Bild).
     for (const b of this.bolts) {
-      const col = b.color === '255,255,255' ? '232,222,250' : b.color, al = Math.min(BOLT_ALPHA, b.life * 6);
-      const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1);
-      if (len > BOLT_CALM_LEN) {
-        // Runde 28 (ruhiger, Wunsch der Person): lange Blitze leiser und zum Ziel hin weich auslaufend statt greller Strahlen quer durchs Bild
-        const a0 = al * BOLT_LONG_ALPHA, gr = ctx.createLinearGradient(b.x1, b.y1, b.x2, b.y2);
-        gr.addColorStop(0, `rgba(${col},${a0.toFixed(3)})`);
-        gr.addColorStop(Math.min(1, 60 / len), `rgba(${col},${(a0 * 0.8).toFixed(3)})`);
-        gr.addColorStop(1, `rgba(${col},${(a0 * BOLT_TAIL).toFixed(3)})`);
-        ctx.strokeStyle = gr;
-      } else ctx.strokeStyle = `rgba(${col},${al})`;
-      ctx.lineWidth = len > BOLT_CALM_LEN ? Math.min(1, b.w ?? 1.5) : b.w ?? 1.5;
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      if (!b.straight) {
-        const n = 4;
-        for (let s = 1; s < n; s++) ctx.lineTo(b.x1 + ((b.x2 - b.x1) * s) / n + (rnd() - 0.5) * 10, b.y1 + ((b.y2 - b.y1) * s) / n + (rnd() - 0.5) * 10);
+      if (b.max === undefined) b.max = b.life;
+      const col = b.color === '255,255,255' ? '232,222,250' : b.color;
+      const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1), k = b.life / b.max;
+      const sz = len > BOLT_SHORT ? 1 : Math.max(1, Math.min(2, Math.round(b.w ?? 1)));
+      if (len <= BOLT_SHORT) {
+        ctx.fillStyle = `rgba(${col},${(BOLT_ALPHA * Math.ceil(k * 3) / 3).toFixed(3)})`;
+        if (!b.straight) {
+          if (!b.pts) {
+            // Zickzack einmal festlegen (kein Zittern je Bild), Knicke auf ganzen Pixeln
+            b.pts = [b.x1, b.y1];
+            for (let s = 1; s < 3; s++) b.pts.push(Math.round(b.x1 + ((b.x2 - b.x1) * s) / 3 + (Math.random() - 0.5) * 6), Math.round(b.y1 + ((b.y2 - b.y1) * s) / 3 + (Math.random() - 0.5) * 6));
+            b.pts.push(b.x2, b.y2);
+          }
+          for (let s = 0; s + 3 < b.pts.length; s += 2) drawPixelLine(ctx, b.pts[s], b.pts[s + 1], b.pts[s + 2], b.pts[s + 3], 0, 1, sz);
+        } else drawPixelLine(ctx, b.x1, b.y1, b.x2, b.y2, 0, 1, sz);
+        continue;
       }
-      ctx.lineTo(b.x2, b.y2);
-      ctx.stroke();
+      const [t0, t1] = pulseSpan(1 - k, len, BOLT_DASH);
+      const mid = (t0 + t1) / 2;
+      ctx.fillStyle = `rgba(${col},${(BOLT_ALPHA * 0.35).toFixed(3)})`;
+      drawPixelLine(ctx, b.x1, b.y1, b.x2, b.y2, t0, mid, 1);
+      ctx.fillStyle = `rgba(${col},${BOLT_ALPHA.toFixed(3)})`;
+      drawPixelLine(ctx, b.x1, b.y1, b.x2, b.y2, mid, t1, 1);
+      if (t1 >= 1) {
+        // angekommen: kleines Pixel-Kreuz am Ziel
+        const tx = Math.round(b.x2), ty = Math.round(b.y2);
+        ctx.fillStyle = `rgba(${col},${(BOLT_ALPHA * Math.ceil(k * 3) / 3).toFixed(3)})`;
+        ctx.fillRect(tx - 1, ty, 3, 1); ctx.fillRect(tx, ty - 1, 1, 3);
+      }
     }
 
     const pb = this.partBatch;
@@ -3844,13 +3864,11 @@ export class Game {
       } else if (p.k === 'home') {
         if (!(p.target === 'ore' && this.fogAt(p.x, p.y))) drawSprite(ctx, 'ore', p.sprite!, 0, p.x, p.y, { alpha: Math.min(1, p.life * 3), smooth: true });
       } else if (p.k === 'ring') {
-        // Runde 25: feiner Ring (1 px, etwas leiser), vorher dicke Vektor-Kreise überall im Feld
-        ctx.strokeStyle = p.color;
-        ctx.globalAlpha = (p.life / p.max) * 0.7;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (1 - p.life / p.max) + 2, 0, Math.PI * 2);
-        ctx.stroke();
+        // Runde 31: Ring aus Pixeln (große gepunktet), leiser und in Stufen ausgeblendet statt glatter Vektor-Kreise
+        const k = p.life / p.max;
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.ceil(k * 3) / 3 * RING_ALPHA;
+        drawPixelRing(ctx, p.x, p.y, p.size * (1 - k) + 2);
       } else if (p.k === 'flash') {
         // Runde 25: weicher Lichtschein statt flacher weißer Scheibe
         const k = p.life / p.max;
@@ -3915,12 +3933,16 @@ export class Game {
       if (x < -60 || y < -30 || x > W + 60 || y > H + 30) continue;
       const px = Math.max(minPx, Math.round(fl.size * fs * (1 + 0.3 * fl.pop)));
       ctx.font = `${px}px Silkscreen, monospace`;
-      const tx = fl.n > 1 && fl.val === undefined ? `${fl.text} ×${fl.n}` : fl.text;
+      // Runde 31: kein „JACKPOT ×10 ×2“ – Texte mit eigener ×-Zahl zählen nicht noch einmal
+      const tx = fl.n > 1 && fl.val === undefined && !fl.text.includes('×') ? `${fl.text} ×${fl.n}` : fl.text;
       const hw = ctx.measureText(tx).width / 2 + 2 + (fl.coin ? px * 0.6 : 0), hh = px * 0.55;
+      // Runde 31: einmal ausgewichen bleibt der Text dort (kein Springen je Bild), Abstand etwas großzügiger
+      const pad = 4;
+      y -= fl.lift ?? 0;
       let tries = 0;
-      while (hits(x - hw, y - hh, x + hw, y + hh) && tries < 4) { y -= hh * 2.2; tries++; }
+      while (hits(x - hw - pad, y - hh - pad, x + hw + pad, y + hh + pad) && tries < 3 && (fl.lift ?? 0) < hh * 6.6) { y -= hh * 2.2; fl.lift = (fl.lift ?? 0) + hh * 2.2; tries++; }
       // immer noch im Gedränge: lieber weglassen als übereinander (Wichtigeres steht schon da)
-      if (tries === 4 && hits(x - hw, y - hh, x + hw, y + hh)) continue;
+      if (hits(x - hw - pad, y - hh - pad, x + hw + pad, y + hh + pad)) continue;
       placed.push(x - hw, y - hh, x + hw, y + hh);
       ctx.globalAlpha = Math.min(1, fl.life * 2);
       ctx.lineWidth = fl.n > 1 ? edge + 1 : edge;
@@ -3931,14 +3953,14 @@ export class Game {
         const ic = Math.max(10, Math.round(fsz / 10) * 10), half = ctx.measureText(tx).width / 2;
         const cx = Math.round(x - ic / 2 - 1);
         ctx.strokeText(tx, cx, y);
-        ctx.fillStyle = fl.pop > 0.5 ? '#ffffff' : fl.color;
+        ctx.fillStyle = fl.color; // Runde 31: beim Aufploppen nicht mehr weiß (kein Aufblitzen)
         ctx.fillText(tx, cx, y);
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(coinCanvas(fl.coin), Math.round(cx + half + 2), Math.round(y - ic / 2), ic, ic);
         continue;
       }
       ctx.strokeText(tx, x, y);
-      ctx.fillStyle = fl.pop > 0.5 ? '#ffffff' : fl.color;
+      ctx.fillStyle = fl.color; // Runde 31: beim Aufploppen nicht mehr weiß (kein Aufblitzen)
       ctx.fillText(tx, x, y);
     }
     ctx.globalAlpha = 1;
