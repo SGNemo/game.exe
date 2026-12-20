@@ -72,7 +72,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, newBoons, rollBoons, type BoonState } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
 import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -570,6 +570,8 @@ export class Game {
   onWheel?: () => void;
   /** Runde 34: neues Boni-Angebot (HUD-Knopf, Fenster öffnet sich, wenn jemand zuschaut) */
   boonFresh = false;
+  /** Runde 36: Schalter „Boni automatisch wählen“ (aus kb-boon-auto, nicht im Spielstand) */
+  boonAuto = false;
   /** Runde 14: Denkmal-Platz angeklickt -> Ziele zeigen (main.ts) */
   onDenkmal?: () => void;
   /** Runde 12b: Pfeile in der Info-Blase: nächstes Gebäude öffnen. */
@@ -2703,10 +2705,11 @@ export class Game {
   /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
   offerBoon() {
     const b = this.boonState();
-    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd);
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices);
     if (!ids.length) return;
     b.n++;
-    if (this.headless) { this.takeBoon(bestBoon(ids), true); return; }
+    // Bot wählt sofort; Runde 36: Schalter „Boni automatisch wählen“ (für alle, die lange weg sind) ebenso
+    if (this.headless || this.boonAuto) { this.takeBoon(bestBoon(ids), true); return; }
     b.offers.push(ids);
     while (b.offers.length > BOON_QUEUE) {
       const old = b.offers.shift()!;
@@ -2714,6 +2717,13 @@ export class Game {
       this.takeBoon(bestBoon(old), true);
     }
     this.boonFresh = true;
+  }
+  /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
+  setBoonAuto(on: boolean) {
+    this.boonAuto = on;
+    if (!on) return;
+    const b = this.boonState();
+    while (b.offers.length) { const old = b.offers.shift()!; b.auto = (b.auto || 0) + 1; this.takeBoon(bestBoon(old), true); }
   }
   /** Wahl aus dem ältesten Angebot (Fenster). */
   chooseBoon(id: string): { got: string[]; coin?: 'kopf' | 'zahl' } | null {
@@ -2730,11 +2740,14 @@ export class Game {
     const b = this.boonState();
     const got = [d.name];
     let coin: 'kopf' | 'zahl' | undefined;
+    const before = setsOf(id).filter(t => !setDone(t, b.have));
     if (d.max > 0) b.have[id] = Math.min(d.max, (b.have[id] || 0) + 1);
+    const newSets = before.filter(t => setDone(t, b.have));
     const now = d.now;
-    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
-    if (now?.packs) { this.s.packs += now.packs; this.emit('pack'); }
-    if (now?.balls) { const v = Math.max(1, this.px.avgBall); this.rainBalls(now.balls, v * now.balls); }
+    const nm = boonStats(b.have).nowMult; // Runde 36: Set „Händler“
+    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec * nm; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
+    if (now?.packs) { this.s.packs += now.packs * nm; this.emit('pack'); }
+    if (now?.balls) { const v = Math.max(1, this.px.avgBall); const n = Math.round(now.balls * nm); this.rainBalls(n, v * n); }
     if (now?.coin && !inner) {
       coin = rnd() < 0.5 ? 'kopf' : 'zahl';
       const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4).filter(x => x !== 'muenze').slice(0, coin === 'kopf' ? 2 : 1);
@@ -2745,7 +2758,9 @@ export class Game {
     this.emit('stats');
     if (!this.headless) {
       const what = coin ? `Münzwurf: ${coin === 'kopf' ? 'Kopf' : 'Zahl'}! ${got.slice(1).join(' + ')}` : d.name;
-      this.banner = { text: auto ? 'Bonus von selbst gewählt' : 'Bonus gewählt!', sub: auto ? `${what} (du warst weg, die Wahl lag schon länger)` : what, life: 3.5, color: '#ffcf6a' };
+      const why = this.boonAuto ? '' : ' (du warst weg, die Wahl lag schon länger)';
+      this.banner = { text: auto ? 'Bonus von selbst gewählt' : 'Bonus gewählt!', sub: auto ? `${what}${why}` : what, life: 3.5, color: '#ffcf6a' };
+      for (const t of newSets) this.rewards.toast({ text: `Set „${t.name}“ komplett!`, sub: t.text, color: '#ff9ad5' });
     }
     return { got, coin };
   }
