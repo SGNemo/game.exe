@@ -17,7 +17,7 @@ from wpaint import Pic, bez, gold
 from sprites_round7 import sheet
 
 W, H = 160, 96
-S = 2   # Runde 29: Wunder in doppelt feiner Auflösung (Bild 320x192, im Spiel 160x96)
+S = 1   # Runde 30 (Wunsch der Person): wieder klare Pixel wie das restliche Spiel; 2 = doppelt feine Pixel
 
 BONE = ["#2a221e", "#54483e", "#82745f", "#ad9e83", "#d3c6a8", "#efe5cc"]
 ROCK = ["#1a1624", "#2e2a40", "#45405a", "#5f5a78", "#7e7a98", "#a09cb8"]
