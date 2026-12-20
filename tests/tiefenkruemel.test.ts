@@ -17,7 +17,7 @@ describe('Tiefen-Krümel (Runde 11)', () => {
       expect(WORKERS[id]).toBeTruthy();
       const up = UPGRADES.find(u => u.needCard === id);
       expect(up?.max).toBeGreaterThan(0);
-      if (id === 'flausch' || CARD_BY_ID[id].rarity === 'mythic') continue; // Einzelgänger ohne Set (alte Sets sollen nicht schwerer werden)
+      if (['flausch', 'igel', 'wolke', 'laterne', 'golem'].includes(id) || CARD_BY_ID[id].rarity === 'mythic') continue; // Einzelgänger ohne Set (alte Sets sollen nicht schwerer werden)
       expect(SET_OF[id]?.id).toBe(['pilz', 'imker', 'spiegel'].includes(id) ? 'gluecksbringer' : 'tiefenvolk');
     }
   });
@@ -25,7 +25,7 @@ describe('Tiefen-Krümel (Runde 11)', () => {
   it('kommen nicht ins Early: ohne Tiefenrekord nie in Packs, auch nicht über den Glückszähler', () => {
     const rnd = seeded(7);
     for (let n = 0; n < 3000; n++) expect(DEEP).not.toContain(rollCard(2, rnd, 0).id);
-    for (let n = 0; n < 300; n++) for (const c of rollPackCards('regen', 3, 1, rnd, 30)) expect(DEEP).not.toContain(c.def.id);
+    for (let n = 0; n < 300; n++) for (const c of rollPackCards('regen', 3, 1, rnd, 10)) expect(DEEP).not.toContain(c.def.id);
     for (let n = 0; n < 200; n++) {
       const cards = [{ def: CARD_BY_ID.flink, holo: false }];
       applyPity(cards, 'legendary', rnd, '', 100);

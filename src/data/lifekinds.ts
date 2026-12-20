@@ -14,7 +14,7 @@ export const BEE_EVERY = 0.9, BEE_STINGS = 4, BEE_SPEED = 70, BEE_R = 3;
 /** Bienen fliegen schon voraus, wenn der Imker höchstens so weit (px) von seinem Ziel-Block weg ist. */
 export const BEE_REACH = 160;
 /** Fähigkeiten, die der Spiegel-Krümel nachmachen kann (nie Spiegel selbst, sonst Endlos-Kette). */
-export const MIRRORABLE = ['spreng', 'magier', 'hammer', 'dicker', 'kristall', 'lanze', 'stern', 'schatten', 'glut', 'frost', 'pilz', 'flausch', 'mond'] as const;
+export const MIRRORABLE = ['spreng', 'magier', 'hammer', 'dicker', 'kristall', 'lanze', 'stern', 'schatten', 'glut', 'frost', 'pilz', 'flausch', 'mond', 'igel', 'wolke', 'laterne', 'golem'] as const;
 
 // Flausch-Krümel (flauschiger Schnee-Krümel): wirft Schneebälle im Bogen auf Blöcke in der Nähe.
 /** Flugzeit eines Schneeballs (s), Suchradius um den eigenen Block (Zellen), Abstand zwischen zwei Würfen einer Salve (s). */

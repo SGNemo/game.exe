@@ -107,7 +107,8 @@ export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer
   | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder' | 'jaeger'
   | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten'
   | 'pilz' | 'imker' | 'spiegel' | 'flausch'
-  | 'mond' | 'phoenix' | 'uhrwerk';
+  | 'mond' | 'phoenix' | 'uhrwerk'
+  | 'igel' | 'wolke' | 'laterne' | 'golem';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
@@ -115,9 +116,10 @@ const KIND_MULT: Record<KKind, number> = {
   kristall: 2, glut: 2, lanze: 2.5, stern: 3, schatten: 4,
   pilz: 2, imker: 1.5, spiegel: 3, flausch: 1.8,
   mond: 3, phoenix: 3, uhrwerk: 2,
+  igel: 1.3, wolke: 1.5, laterne: 2, golem: 4,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
-const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2 };
+const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2, golem: 0.7, igel: 1.1 };
 const KIND_BITE: Partial<Record<KKind, number>> = { riese: 1.5, dicker: 1.2, flitzer: 0.75, knirps: 0.9 };
 /** Klettern: Knirpse sind die besten Kletterer, Dicke und Riesen die schlechtesten. */
 const KIND_CLIMB: Partial<Record<KKind, number>> = { knirps: 1.7, flitzer: 1.3, glieder: 1.4, riese: 0.8, dicker: 0.7 };
@@ -170,6 +172,7 @@ export const KIND_NAME: Record<KKind, string> = {
   kristall: 'Kristall', glut: 'Glut', lanze: 'Lanze', stern: 'Sternkind', schatten: 'Schatten',
   pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel', flausch: 'Flausch',
   mond: 'Mond', phoenix: 'Phönix', uhrwerk: 'Uhrwerk',
+  igel: 'Igel', wolke: 'Wolke', laterne: 'Laterne', golem: 'Golem',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
@@ -178,6 +181,7 @@ const VOICE: Record<KKind, number> = {
   kristall: 1.6, glut: 0.85, lanze: 0.95, stern: 1.45, schatten: 0.65,
   pilz: 1.1, imker: 1.0, spiegel: 1.35, flausch: 1.55,
   mond: 1.7, phoenix: 1.2, uhrwerk: 0.9,
+  igel: 1.3, wolke: 1.45, laterne: 1.05, golem: 0.5,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -997,6 +1001,7 @@ export class Game {
       ['kristall', this.st.kristall], ['glut', this.st.glut], ['lanze', this.st.lanze], ['stern', this.st.stern], ['schatten', this.st.schatten],
       ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel], ['flausch', this.st.flausch],
       ['mond', this.st.mond], ['phoenix', this.st.phoenix], ['uhrwerk', this.st.uhrwerk],
+      ['igel', this.st.igel], ['wolke', this.st.wolke], ['laterne', this.st.laterne], ['golem', this.st.golem],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
@@ -1442,7 +1447,8 @@ export class Game {
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : k.kind === 'dicker' ? st.plumpEvery
         : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery
         : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery
-        : k.kind === 'mond' ? st.moonEvery : k.kind === 'phoenix' ? st.phoenixEvery : k.kind === 'uhrwerk' ? st.clockEvery : 0;
+        : k.kind === 'mond' ? st.moonEvery : k.kind === 'phoenix' ? st.phoenixEvery : k.kind === 'uhrwerk' ? st.clockEvery
+        : k.kind === 'igel' ? st.igelEvery : k.kind === 'wolke' ? st.rainEvery : k.kind === 'laterne' ? st.glowEvery : k.kind === 'golem' ? st.stompEvery : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
@@ -1458,6 +1464,10 @@ export class Game {
           else if (k.kind === 'spiegel') this.life.mirror(k);
           else if (k.kind === 'flausch') this.life.snow(k);
           else if (k.kind === 'mond') this.moonRain(k);
+          else if (k.kind === 'igel') this.igelRoll(k);
+          else if (k.kind === 'wolke') this.rainCloud(k);
+          else if (k.kind === 'laterne') this.lightWave(k);
+          else if (k.kind === 'golem') this.stomp(k);
           else if (k.kind === 'phoenix') this.fireWing(k);
           else if (k.kind === 'uhrwerk') this.windUp(k);
           else this.smash(k);
@@ -2294,6 +2304,92 @@ export class Game {
     }
   }
 
+  // ---------------- Runde 37: mehr Krümel ----------------
+  /** Igel-Krümel: rollt sich ein und kugelt geradeaus durch ein paar Blöcke (bleibt in zu hartem Stein stecken). */
+  private igelRoll(k: Krumel) {
+    const f = this.field, st = this.st, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * st.igelMult;
+    let n = 0;
+    this.hitter = k;
+    for (let d = 0; d < st.igelLen; d++) {
+      const j = f.at(x0 - k.sx * d, y0 - k.sy * d);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) break;
+      this.hit(j, p);
+      n++;
+      if (!this.headless) { const [jx, jy] = f.center(j); this.chips(jx, jy, this.colorOf(j), 2); }
+    }
+    this.hitter = null;
+    k.cast = 0.6;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      if (n >= 3 && rnd() < 0.35) this.float(cx, cy - 12, 'KULLER!', '#e8c898', 7);
+      if (this.onScreen(cx, cy)) wsfx('dig', 0.9);
+    }
+  }
+  /** Wolken-Krümel: Regenschauer auf eine Reihe Blöcke um das Ziel. */
+  private rainCloud(k: Krumel) {
+    const f = this.field, st = this.st, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * st.rainMult, half = (st.rainW - 1) / 2;
+    this.hitter = k;
+    for (let dx = -half; dx <= half; dx++) {
+      const j = f.at(x0 + dx, y0);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      this.hit(j, p);
+    }
+    this.hitter = null;
+    k.cast = 0.8;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      for (let n = 0; n < 12; n++) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * BLOCK * st.rainW, y: cy - 22 - rnd() * 8, vx: 0, vy: 60 + rnd() * 30, life: 0.4, max: 0.4, color: rnd() < 0.5 ? '#9cc8f0' : '#c8e0f8', size: 1, grav: 0 });
+      if (rnd() < 0.3) this.float(cx, cy - 14, 'Platsch!', '#b8d8f4', 7);
+      if (this.onScreen(cx, cy)) wsfx('pip', 1.4);
+    }
+  }
+  /** Laternen-Krümel: warme Lichtwelle auf alle Blöcke im Umkreis 2 um das Ziel. */
+  private lightWave(k: Krumel) {
+    const f = this.field, st = this.st, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * st.glowMult;
+    this.hitter = k;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (dx * dx + dy * dy > 5) continue;
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      this.hit(j, p);
+    }
+    this.hitter = null;
+    k.cast = 0.8;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      this.ring(cx, cy, '#f0b048', BLOCK * 1.6);
+      this.ambience.lights.push([cx, cy, 26]);
+      if (rnd() < 0.3) this.float(cx, cy - 14, 'Lichtlein', '#ffd88a', 7);
+      if (this.onScreen(cx, cy)) wsfx('pip', 1.9);
+    }
+  }
+  /** Golem-Krümel: Stampfer – 5 Blöcke in der Ziel-Reihe, die Reihe darunter halb so stark. */
+  private stomp(k: Krumel) {
+    const f = this.field, st = this.st, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k) * st.stompMult;
+    this.hitter = k;
+    for (let dy = 0; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      this.hit(j, p * (dy ? 0.5 : 1));
+    }
+    this.hitter = null;
+    k.cast = 0.7;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      for (let dx = -2; dx <= 2; dx++) this.chips(cx + dx * BLOCK, cy + BLOCK / 2, '#8a8a78', 2);
+      if (rnd() < 0.35) this.float(cx, cy - 14, 'BUMM!', '#c8c8a8', 8);
+      if (this.onScreen(cx, cy)) { this.shake = Math.max(this.shake, 1.5); wsfx('dig', 0.6); }
+    }
+  }
+
   // ---------------- Runde 33: Mythische Krümel ----------------
   /** Mondstrahlen (nur Optik): fallen sanft von oben auf den Block. */
   private moonBeams: { x: number; y: number; t: number }[] = [];
@@ -2398,6 +2494,10 @@ export class Game {
       case 'pilz': this.life.plant(k); break;
       case 'flausch': this.life.snow(k); break;
       case 'mond': this.moonRain(k); break;
+      case 'igel': this.igelRoll(k); break;
+      case 'wolke': this.rainCloud(k); break;
+      case 'laterne': this.lightWave(k); break;
+      case 'golem': this.stomp(k); break;
       default: return false;
     }
     return true;
