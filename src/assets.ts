@@ -134,12 +134,13 @@ function packFrame(p: Pix, f: number) {
   if (f === 2) { p.r(4, top + 1, 24, 6, '#2a1d33'); p.r(6, top - 2, 6, 4, '#f4f0ff'); p.r(14, top - 4, 6, 6, '#f4f0ff'); }
 }
 
-const CARD_ORDER = ['common', 'rare', 'epic', 'legendary'];
+const CARD_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const CARD_COLORS: Record<string, [string, string]> = {
   common: ['#b9c3cf', '#7c8796'],
   rare: ['#5ab0ff', '#2a6fc0'],
   epic: ['#c77dff', '#7d3bc0'],
   legendary: ['#ffc94a', '#c48a12'],
+  mythic: ['#ff6fae', '#a83a78'],
 };
 function cardFrame(p: Pix, f: number) {
   const [c, d] = CARD_COLORS[CARD_ORDER[f]];
@@ -164,7 +165,7 @@ const DEFS: Record<string, Def> = {
     animations: Object.fromEntries(ORE_ORDER.map((n, i) => [n, one(i)])) },
   pack: { file: 'pack.png', frameW: 32, frameH: 44, frames: 3, paint: packFrame,
     animations: { closed: one(0), tear: one(1), open: one(2) } },
-  card_frame: { file: 'card_frame.png', frameW: 40, frameH: 56, frames: 4, paint: cardFrame,
+  card_frame: { file: 'card_frame.png', frameW: 40, frameH: 56, frames: 5, paint: cardFrame,
     animations: Object.fromEntries(CARD_ORDER.map((n, i) => [n, one(i)])) },
 };
 

@@ -102,13 +102,15 @@ export type KKind = 'normal' | 'bohr' | 'saeger' | 'spreng' | 'magier' | 'hammer
   | 'geist' | 'frost' | 'trommler' | 'glueck' | 'wirbel' | 'sucher'
   | 'riese' | 'flitzer' | 'knirps' | 'dicker' | 'glieder' | 'jaeger'
   | 'kristall' | 'glut' | 'lanze' | 'stern' | 'schatten'
-  | 'pilz' | 'imker' | 'spiegel' | 'flausch';
+  | 'pilz' | 'imker' | 'spiegel' | 'flausch'
+  | 'mond' | 'phoenix' | 'uhrwerk';
 const KIND_MULT: Record<KKind, number> = {
   normal: 1, bohr: 1.5, saeger: 1.5, spreng: 1.5, magier: 3, hammer: 2, maulwurf: 2, fackler: 1.2, sammler: 2,
   geist: 2.5, frost: 1.2, trommler: 0.8, glueck: 1, wirbel: 1.2, sucher: 1.5,
   riese: 4, flitzer: 0.8, knirps: 0.6, dicker: 2.5, glieder: 2, jaeger: 1,
   kristall: 2, glut: 2, lanze: 2.5, stern: 3, schatten: 4,
   pilz: 2, imker: 1.5, spiegel: 3, flausch: 1.8,
+  mond: 3, phoenix: 3, uhrwerk: 2,
 };
 /** Lauf-Tempo und Biss-Takt je Art (1 = normal). Flitzer-Tempo kommt aus den Stats (Turbo-Sohlen). */
 const KIND_SPEED: Partial<Record<KKind, number>> = { riese: 0.6, dicker: 0.65, knirps: 1.1, glieder: 1.4, lanze: 1.1, schatten: 1.2 };
@@ -124,9 +126,15 @@ for (const w of Object.values(WORKERS)) if (w.fallback) {
 /** Runde 13 (nur Optik): kleine Ruhe-Animationen statt `idle`, fest per Hash je Krümel und 3-s-Fenster (keine Zufallszahlen). */
 const FIDGETS = ['yawn', 'scratch', 'shake', 'hum'];
 /** Fortbewegungs-Animationen: Wechsel zwischen ihnen erst nach ANIM_HOLD s (kein Flackern an Wegpunkten). */
-const LOCO_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'idle', 'look', 'climb', 'hover', 'phase']);
+const LOCO_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'idle', 'look', 'climb', 'hover', 'phase', 'mwalk']);
 /** Schritt-Animationen: laufen im Takt der Schritte statt fest, aber gedeckelt (schnelle Krümel trippeln nicht hektisch). */
-const STRIDE_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'climb']);
+const STRIDE_ANIMS = new Set(['walk', 'walk_tired', 'flee', 'run', 'hop', 'climb', 'mwalk']);
+/** Runde 33: Mythische Krümel – Aura (Farbe, Radius) und Funken in Artfarbe, nur Optik. */
+const MYTHIC_AURA: Partial<Record<KKind, { rgb: string; r: number; sparks: string[]; rise: number }>> = {
+  mond: { rgb: '170,190,255', r: 13, sparks: ['#dfe6ff', '#a8b8f0', '#c8b8ff'], rise: -6 },
+  phoenix: { rgb: '255,130,60', r: 13, sparks: ['#ffd07a', '#ff8a3a', '#ff5a3a'], rise: -22 },
+  uhrwerk: { rgb: '240,196,110', r: 12, sparks: ['#ffe2a0', '#d8a84a', '#b8c0c8'], rise: -10 },
+};
 export const ANIM_HOLD = 0.22, WALK_REF = 55, STRIDE_MIN = 0.6, STRIDE_MAX = 1.25, STEPS_PER_SEC = 4;
 /** Tempo-Faktor der Schritt-Animation (rein, getestet). */
 export function strideRate(speed: number): number { return clamp(speed / WALK_REF, STRIDE_MIN, STRIDE_MAX); }
@@ -157,6 +165,7 @@ export const KIND_NAME: Record<KKind, string> = {
   riese: 'Riese', flitzer: 'Flitzer', knirps: 'Knirps', dicker: 'Dicker', glieder: 'Gliedermann', jaeger: 'Jäger',
   kristall: 'Kristall', glut: 'Glut', lanze: 'Lanze', stern: 'Sternkind', schatten: 'Schatten',
   pilz: 'Pilz', imker: 'Imker', spiegel: 'Spiegel', flausch: 'Flausch',
+  mond: 'Mond', phoenix: 'Phönix', uhrwerk: 'Uhrwerk',
 };
 const VOICE: Record<KKind, number> = {
   normal: 1, bohr: 0.8, saeger: 1.1, spreng: 0.9, magier: 1.3, hammer: 0.7, maulwurf: 0.75, fackler: 1.05, sammler: 1.2,
@@ -164,6 +173,7 @@ const VOICE: Record<KKind, number> = {
   riese: 0.55, flitzer: 1.35, knirps: 1.8, dicker: 0.6, glieder: 0.5, jaeger: 0.9,
   kristall: 1.6, glut: 0.85, lanze: 0.95, stern: 1.45, schatten: 0.65,
   pilz: 1.1, imker: 1.0, spiegel: 1.35, flausch: 1.55,
+  mond: 1.7, phoenix: 1.2, uhrwerk: 0.9,
 };
 /** Charakterzüge: jeder Krümel bekommt beim Schlüpfen zufällig einen (oder keinen). */
 type Trait = '' | 'fleissig' | 'flink' | 'stark' | 'traeumer' | 'mutig' | 'gierig';
@@ -966,6 +976,7 @@ export class Game {
       ['jaeger', this.st.jaeger],
       ['kristall', this.st.kristall], ['glut', this.st.glut], ['lanze', this.st.lanze], ['stern', this.st.stern], ['schatten', this.st.schatten],
       ['pilz', this.st.pilz], ['imker', this.st.imker], ['spiegel', this.st.spiegel], ['flausch', this.st.flausch],
+      ['mond', this.st.mond], ['phoenix', this.st.phoenix], ['uhrwerk', this.st.uhrwerk],
     ];
     const total = want.reduce((a, [, n]) => a + n, 0);
     // Krümel-Bündel: ab MERGE_GOAL Krümeln schließen sich je `size` zu einem zusammen (gleiche Stärke, weniger Gewusel)
@@ -1290,7 +1301,7 @@ export class Game {
         }
         continue;
       }
-      if (k.target >= 0 && k.rest <= 0 && (k.energy -= dt) <= 0) {
+      if (k.target >= 0 && k.rest <= 0 && k.kind !== 'phoenix' && (k.energy -= dt) <= 0) { // Phönix macht nie Pause
         k.mining = false;
         if (this.expedition.plus.toCamp(k)) continue; // Basislager: gleich unten schlafen
         if (st.beds - sleeping >= k.weight * 0.5 && this.houses.length && f.appear >= 1) {
@@ -1392,7 +1403,8 @@ export class Game {
       }
       const every = k.kind === 'spreng' ? 3 : k.kind === 'magier' ? 4 : k.kind === 'hammer' ? st.hammerEvery : k.kind === 'dicker' ? st.plumpEvery
         : k.kind === 'kristall' ? st.resoEvery : k.kind === 'lanze' ? st.lanceEvery : k.kind === 'stern' ? st.starEvery : k.kind === 'schatten' ? st.shadeEvery
-        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery : 0;
+        : k.kind === 'pilz' ? st.pilzEvery : k.kind === 'spiegel' ? st.mirrorEvery : k.kind === 'flausch' ? st.snowEvery
+        : k.kind === 'mond' ? st.moonEvery : k.kind === 'phoenix' ? st.phoenixEvery : k.kind === 'uhrwerk' ? st.clockEvery : 0;
       if (every) {
         k.zapT -= dt;
         if (k.zapT <= 0 && k.mining) {
@@ -1407,6 +1419,9 @@ export class Game {
           else if (k.kind === 'pilz') this.life.plant(k);
           else if (k.kind === 'spiegel') this.life.mirror(k);
           else if (k.kind === 'flausch') this.life.snow(k);
+          else if (k.kind === 'mond') this.moonRain(k);
+          else if (k.kind === 'phoenix') this.fireWing(k);
+          else if (k.kind === 'uhrwerk') this.windUp(k);
           else this.smash(k);
         }
       }
@@ -2241,6 +2256,94 @@ export class Game {
     }
   }
 
+  // ---------------- Runde 33: Mythische Krümel ----------------
+  /** Mondstrahlen (nur Optik): fallen sanft von oben auf den Block. */
+  private moonBeams: { x: number; y: number; t: number }[] = [];
+  /** Mond-Krümel: Mondregen – mehrere Blöcke im Umkreis bekommen je einen Mondstrahl. */
+  private moonRain(k: Krumel) {
+    const f = this.field, st = this.st, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), R = 5;
+    const cand: number[] = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      if (dx * dx + dy * dy > R * R) continue;
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j < 0 || !f.isAlive(j) || f.isLocked(j) || this.tooHard(j, k)) continue;
+      cand.push(j);
+    }
+    for (let n = cand.length - 1; n > 0; n--) { const m = Math.floor(rnd() * (n + 1)); [cand[n], cand[m]] = [cand[m], cand[n]]; }
+    const p = this.power(k) * st.moonMult;
+    this.hitter = k;
+    for (const j of cand.slice(0, st.moonN)) {
+      this.hit(j, p);
+      if (!this.headless) { const [jx, jy] = f.center(j); this.moonBeams.push({ x: jx, y: jy, t: 0.7 }); }
+    }
+    this.hitter = null;
+    k.cast = 0.8;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      this.ring(k.x, k.y - 6, '#a8b8f0', 10);
+      if (rnd() < 0.35) this.float(cx, cy - 12, 'Mondregen', '#c8d4ff', 7);
+      if (this.onScreen(cx, cy)) wsfx('pip', 1.7);
+    }
+  }
+  /** Phönix-Krümel: Feuerschwinge – setzt 3×3 Blöcke um das Ziel in Brand. */
+  private fireWing(k: Krumel) {
+    const f = this.field, t = k.target;
+    if (t < 0 || !f.isAlive(t)) return;
+    const x0 = f.x(t), y0 = f.y(t), p = this.power(k);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const j = f.at(x0 + dx, y0 + dy);
+      if (j >= 0) this.ignite(j, p * (dx || dy ? 0.7 : 1), k);
+    }
+    k.cast = 0.7;
+    if (!this.headless) {
+      const [cx, cy] = f.center(t);
+      for (let n = 0; n < 10; n++) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: cx + (rnd() - 0.5) * 30, y: cy + (rnd() - 0.5) * 20, vx: (rnd() - 0.5) * 14, vy: -14 - rnd() * 14, life: 0.8, max: 0.8, color: rnd() < 0.5 ? '#ffb14a' : '#ff6a3a', size: 1, grav: 0 });
+      this.ring(cx, cy, '#ff8a3a', 16);
+      if (rnd() < 0.35) this.float(cx, cy - 12, 'FLAMMENFLÜGEL!', '#ffc070', 7);
+      if (this.onScreen(cx, cy)) wsfx('pip', 0.9);
+    }
+  }
+  /** Uhrwerk-Krümel: Aufziehen – alle arbeitenden Krümel im Umkreis werden eine Weile schneller (wie Trommeln, länger, weiter). */
+  private windUp(k: Krumel) {
+    const R = this.st.clockR * BLOCK;
+    let n = 0;
+    for (const o of this.krumel) {
+      if (o.mode !== 'work' || Math.abs(o.x - k.x) > R || Math.abs(o.y - k.y) > R) continue;
+      if (Math.hypot(o.x - k.x, o.y - k.y) > R) continue;
+      o.drum = Math.max(o.drum, 5);
+      n++;
+    }
+    k.cast = 0.9;
+    if (!this.headless) {
+      this.ring(k.x, k.y - 4, '#e8c070', R * 0.5);
+      if (n > 1 && rnd() < 0.45) this.float(k.x, k.y - 14, 'TICK-TACK!', '#ffe2a0', 7);
+      if (this.onScreen(k.x, k.y)) wsfx('pip', 1.2);
+    }
+  }
+  /** Mondstrahlen zeichnen: blasse Pixel-Säule von oben, verblasst in Stufen (kein Blitz). */
+  private renderMythic(ctx: CanvasRenderingContext2D, dt: number) {
+    if (!this.moonBeams.length) return;
+    for (const b of this.moonBeams) {
+      b.t -= dt;
+      if (b.t <= 0 || !this.onScreen(b.x, b.y)) continue;
+      const q = b.t / 0.7, a = Math.ceil(Math.min(1, q * 1.6) * 4) / 4;
+      const x = Math.round(b.x), y = Math.round(b.y), h = 46;
+      for (let d = 0; d < h; d += 2) {
+        const fa = a * (0.15 + 0.35 * (d / h));
+        ctx.fillStyle = `rgba(190,205,255,${fa.toFixed(2)})`;
+        ctx.fillRect(x - 1, y - h + d, 3, 2);
+      }
+      ctx.fillStyle = `rgba(230,236,255,${(0.6 * a).toFixed(2)})`;
+      ctx.fillRect(x, y - h, 1, h);
+      ctx.fillStyle = `rgba(200,212,255,${(0.5 * a).toFixed(2)})`;
+      ctx.fillRect(x - 3, y - 1, 7, 2);
+      this.ambience.lights.push([x, y, 10 * a]);
+    }
+    this.moonBeams = this.moonBeams.filter(b => b.t > 0);
+  }
+
   /** Runde 15: Spiegel-Krümel macht eine Fähigkeit nach (wie ein Krümel dieser Art, aber mit eigener Kraft). */
   castAs(k: Krumel, kind: KKind) {
     switch (kind) {
@@ -2256,6 +2359,7 @@ export class Game {
       case 'frost': this.freeze(k.target); break;
       case 'pilz': this.life.plant(k); break;
       case 'flausch': this.life.snow(k); break;
+      case 'mond': this.moonRain(k); break;
       default: return false;
     }
     return true;
@@ -3630,7 +3734,7 @@ export class Game {
       k.fleeSeen = k.mode === 'flee';
       if (k.scare && k.scare > 0) k.scare -= rdt;
       if (k.toss && k.toss > 0) k.toss -= rdt;
-      const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : 'walk';
+      const walkAnim = k.mode === 'flee' && sp('flee') ? 'flee' : (k.mode === 'tobed' || k.mode === 'break') && sp('walk_tired') ? 'walk_tired' : sp('mwalk') ? 'mwalk' : 'walk';
       const special = k.scare && k.scare > 0 && !k.mining && sp('scared') ? 'scared'
         : k.huntOn && k.bite > 0 && sp('attack') ? 'attack'
         : k.spin > 0 ? (sp('spin') ? 'spin' : 'hop')
@@ -3740,6 +3844,14 @@ export class Game {
       const tilted = Math.abs(k.tilt ?? 0) > 0.01;
       if (tilted) { ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt!); ctx.translate(-k.x, -k.y); }
       if (k.mining && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, false);
+      const aura = MYTHIC_AURA[k.kind];
+      if (aura) {
+        // Runde 33: sanfte Aura hinter dem Körper (langsam atmend, kein Blinken) und ein paar Funken in Artfarbe
+        softGlow(ctx, k.x, dy, aura.r, aura.rgb, 0.32 + 0.06 * Math.sin(t * 1.6 + k.phase));
+        if (rnd() < 4 * gdt && this.parts.length < FX.cap)
+          this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 12, y: dy + 2 - rnd() * 8, vx: (rnd() - 0.5) * 6, vy: aura.rise - rnd() * 6, life: 0.9, max: 0.9,
+            color: aura.sparks[Math.floor(rnd() * aura.sparks.length)], size: 1, grav: 0 });
+      }
       if (k.wing && k.wing > 0.05) this.drawWings(ctx, k, dy, fh, (sh?.frameW ?? 16) * ws.scale * ws.sx, t);
       if (k.kind === 'glieder' && sheet !== WORKERS.glieder.sheet) {
         ctx.save();
@@ -3779,6 +3891,7 @@ export class Game {
       }
     }
 
+    this.renderMythic(ctx, rdt);
     this.life.renderBees(ctx);
     this.life.renderSnow(ctx);
     this.monsters.render(ctx);
