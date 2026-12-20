@@ -3602,6 +3602,7 @@ export class Game {
     this.zones.render(ctx);
     this.stories.render(ctx);
     if (this.view.y1 >= this.boardTop - 80) this.renderBoard(ctx);
+    else this.boardHall.renderSeam(ctx); // Runde 30: Saum Feld → Halle (sonst in renderBoard nach dem Brett-Hintergrund)
     this.deep.render(ctx, this.time);
 
     const glowDef = GLOW_BY_ID[this.s.look.glow], glow = glowDef && glowDef.rate > 0 ? glowDef : null, gdt = rdt * FX.count;
@@ -5219,6 +5220,7 @@ export class Game {
   private renderBoard(ctx: CanvasRenderingContext2D) {
     const t = this.time;
     this.art.renderBack(ctx, t);
+    this.boardHall.renderSeam(ctx); // Runde 30: weicher Saum Feld → Brett-Halle (über dem Brett-Hintergrund, unter Texten/Kugeln)
     this.px.spec.renderBack(ctx, t);
     // Nägel: beim Treffer ein kurzer Pixel-Blitz in der Farbe der Kugel
     for (const p of this.pegs) {
