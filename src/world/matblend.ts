@@ -32,8 +32,9 @@ function wave(X: number, row: number, amp: number): number {
 type RGBA = [number, number, number, number];
 const ZAEH_LINE: RGBA = [16, 9, 26, 0.66];
 const ZAEH_SOFT: RGBA = [16, 9, 26, 0.22];
-const ZAEH_HI: RGBA = [226, 216, 246, 0.26];
-const ZAEH_TINT: RGBA = [92, 84, 112, 0.16];
+// Runde 31 (Bewertung: „graue Platte“ am Nebelrand): helle Bänder und Grauton schwächer, damit zäh nicht als helle Fläche heraussticht
+const ZAEH_HI: RGBA = [226, 216, 246, 0.11];
+const ZAEH_TINT: RGBA = [40, 30, 58, 0.14];
 const IRON_PAL: RGBA[] = [[96, 102, 124, 1], [146, 153, 176, 1], [192, 198, 218, 1], [234, 238, 248, 1]];
 const IRON_EDGE: RGBA = [40, 34, 52, 0.95];
 const IRON_SHINE: RGBA = [250, 252, 255, 1];

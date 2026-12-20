@@ -19,8 +19,13 @@ export interface FogGrid {
 
 /** Abstand ab dem es ganz dunkel ist. */
 export const FOG_CAP = 6;
-/** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich in Schwarz; Wunsch der Person: einen Block früher). */
-export const FOG_ALPHA = [0, 0, 0.55, 0.85, 0.96, 1, 1];
+/**
+ * Größte Deckkraft ganz weit weg. Runde 31 (Bewertung: 2/3 des Bildes pechschwarz, neues Feld wirkt kaputt):
+ * nicht mehr ganz schwarz, die Ferne bleibt leicht erahnbar. Verborgen (`hidden`, ab 0,6) bleibt alles wie vorher.
+ */
+export const FOG_FAR = 0.76;
+/** Deckkraft je Abstand zum Aufgedeckten (0 = aufgedeckt, 1 = sichtbar, ab 2 weich ins Dunkle; Wunsch der Person: einen Block früher). */
+export const FOG_ALPHA = [0, 0, 0.55, 0.68, 0.73, FOG_FAR, FOG_FAR];
 
 /**
  * Abstand jeder Zelle zum Aufgedeckten (0 … FOG_CAP).
@@ -161,7 +166,7 @@ export class Fog {
       if (fresh) {
         this.key = key; this.cols = g.cols; this.rows = g.rows; this.top = top;
         this.cur = new Float32Array(n);
-        for (let i = 0; i < n; i++) this.cur[i] = FOG_ALPHA[this.dist[i]] ?? 1;
+        for (let i = 0; i < n; i++) this.cur[i] = FOG_ALPHA[this.dist[i]] ?? FOG_FAR;
         this.lit = new Float32Array(0);
         this.img = null; this.dirty = true;
       }
@@ -170,7 +175,7 @@ export class Fog {
     const d = this.dist, c = this.cur, up = CLOSE_RATE * dt, down = CLEAR_RATE * dt;
     const lit = this.lit.length === n ? this.lit : null;
     for (let i = 0; i < n; i++) {
-      let goal = FOG_ALPHA[d[i]] ?? 1;
+      let goal = FOG_ALPHA[d[i]] ?? FOG_FAR;
       if (lit && lit[i] < goal) goal = lit[i];
       const v = c[i];
       if (v === goal) continue;
@@ -218,7 +223,7 @@ export class Fog {
       const px = this.img.data, c = this.cur, cols = this.cols;
       for (let y = 0; y < H; y++) {
         // Gestein neben dem Feld: unter dem Dorf weich ab dem Boden ausgeblendet, tiefer dunkel, zum Feldrand hin angeglichen
-        const side = y < this.top ? Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? 1)) : 255;
+        const side = y < this.top ? Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? FOG_FAR)) : Math.round(255 * FOG_FAR);
         for (let xx = 0; xx < W; xx++) {
           const cx = xx - M;
           let a: number;
@@ -230,7 +235,7 @@ export class Fog {
             a = Math.round(edge + (far - edge) * Math.min(1, k * 1.5));
           }
           const o = (y * W + xx) * 4;
-          px[o] = 3; px[o + 1] = 1; px[o + 2] = 8; px[o + 3] = a;
+          px[o] = 6; px[o + 1] = 3; px[o + 2] = 14; px[o + 3] = a;
         }
       }
       this.soften(px, W, H, M);

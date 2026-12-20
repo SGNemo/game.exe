@@ -28,7 +28,8 @@ describe('Fog of War', () => {
     expect(d[9 * 10 + 3]).toBe(FOG_CAP);
     expect(FOG_ALPHA[1]).toBe(0);
     expect(FOG_ALPHA[2]).toBeGreaterThan(0.4); // ab dem zweiten Block wird es schon dunkel
-    expect(FOG_ALPHA[FOG_CAP]).toBeGreaterThan(0.9);
+    expect(FOG_ALPHA[FOG_CAP]).toBeGreaterThan(0.7);
+    expect(FOG_ALPHA[FOG_CAP]).toBeLessThan(1); // Runde 31: Ferne leicht erahnbar
   });
 
   it('Oberkante nur am Schacht bekannt, unter dem Dorf-Fels dunkel', () => {
