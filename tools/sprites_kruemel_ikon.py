@@ -375,12 +375,12 @@ HATS = {  # höchstens 5 Zeilen: über dem Körper ist im 16er-Bild nur so viel 
 }
 # Seiten-Teile: (Bild, Seite, Höhe 0..1 im Körper für die Bildmitte)
 SIDES = {
-    "hammer": [(["kkkkk", "kmwmk", "kmmlk", "kkkkk", "..kdk", "..kdk", "..kkk"],
-                dict(STEEL, d="#8a5a30"), "r", .35)],
+    "hammer": [(["kkkkk", "kmwmk", "kmmlk", "kkkkk", "..kdk", "..kkk"],
+                dict(STEEL, d="#8a5a30"), "r", .9)],  # Runde 42: Hammer tiefer in der Hand, Augen frei (vorher verdeckt)
     "maulwurf": [(["kkk..", "kppk.", "kpppk", ".kkkk"], {"p": "#ffb0c0"}, "r", .72),
                  (["..kkk", ".kppk", "kpppk", "kkkk."], {"p": "#ffb0c0"}, "l", .72)],
     "sammler": [(["..kk..", ".kddk.", "kssssk", "kssSsk", "ksssSk", ".kkkk."],
-                 {"s": "#e8d0a0", "S": "#b89860", "d": "#7a4a24"}, "l", .5)],
+                 {"s": "#e8d0a0", "S": "#b89860", "d": "#7a4a24"}, "l", .72)],  # Runde 42: unter den Augen
     "flitzer": [(["kkk..", "krrkk", ".krrk", "..kk."], {"r": "#ff4a4a"}, "l", .25)],
 }
 REPLACE = set(HATS) | {"maulwurf", "sammler"}  # alte (kleine) Hüte/Werkzeuge oben weg
@@ -429,8 +429,9 @@ def outline_parts(sheet, cmap, kind, keep):
                     if p[3] and (p[:3] in keep3 or p[:3] == OUT[:3]):
                         px[x, y] = (0, 0, 0, 0)
         if kind in BITE and y1 - y0 >= 6:
-            r = 2.5
-            cx, cy = x1 - .5, y0 + .5
+            # Runde 42: Biss kleiner und höher, damit das rechte Auge frei bleibt (vorher wirkte der Keks einäugig)
+            r = 1.8
+            cx, cy = x1 + .3, y0 - .3
             for (x, y) in pts:
                 d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
                 if d < r - 1:

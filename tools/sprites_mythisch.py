@@ -62,7 +62,7 @@ def mond_extra(img, g, st, layer):
     put(img, [(sx, sy + 2), (sx + 1, sy + 2), (sx, sy + 3), (sx + 1, sy + 3)], "my_luna")
     put(img, [(sx + 1, sy + 4), (sx + 2, sy + 4)], "my_luna_lo")
     # zwei kleine Sterne im Teig (Muster), heller Glanz-Pixel
-    put(img, [(x0 + 2, b - 2), (x0 + bw - 3, t + 3)], "my_luna_hi")
+    put(img, [(x0 + 2, b - 2), (x0 + bw - 3, b - 4)], "my_luna_hi")  # Runde 42: Stern nicht mehr aufs Auge
     put(img, [(x0 + bw - 4, b - 1)], "my_moon_hi")
     if st.get("glow"):
         for (x, y) in [(sx - 3, sy + 1), (sx + 5, sy), (sx + 6, sy + 4), (sx - 3, sy + 5)]:
