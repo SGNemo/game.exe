@@ -153,3 +153,11 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 /* Knopf hat Pixel-Ecken (clip-path), alles außerhalb wird abgeschnitten: Abzeichen bleibt innen, Zahl höchstens 4 Zeichen */
 #hudbtns #btn-ach em.gems { left: 1px; right: 1px; bottom: 1px; transform: none; justify-content: center; white-space: nowrap; z-index: 3; padding: 0; overflow: hidden; font-size: 10px; letter-spacing: -1px; }
 #hudbtns #btn-ach em.gems .gemico { display: none; } /* zu schmal für Symbol + Zahl; Farbe und Tooltip sagen „Gems“ */
+
+/* Runde 37: eine Knopf-Schrift. Schriften liegen jetzt im Spiel (src/fonts.css), damit nie eine
+   Ersatz-Schrift auftaucht; die letzten Knöpfe mit Fließtext-Schrift bekommen Silkscreen. */
+.mm-box button.mm-small { font: 13px Silkscreen, monospace; letter-spacing: .03em; }
+.cabbtn b { font: 13px Silkscreen, monospace; letter-spacing: .03em; }
+.cabbtn.fresh { animation: none; box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
+#savegoal .sg-cost { white-space: nowrap; }
+.awaytile .matico.big { width: 30px; height: 30px; margin: 0; border-width: 4px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.35); }

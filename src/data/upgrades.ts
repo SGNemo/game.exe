@@ -218,6 +218,15 @@ export const UPGRADES: UpgradeDef[] = [
   // Flausch-Krümel
   { id: 'schneeball', name: 'Schneeballschlacht', group: 'Spezial-Krümel', baseCost: 2e6, growth: 3, max: 6, unlockOre: 0, needCard: 'flausch',
     effect: l => `${2 + Math.floor(l / 3)} Schneebälle alle ${fmt(7 * Math.pow(0.9, l))} s, jeder trifft mit ${x(3 + 0.5 * l)}` },
+  // Runde 37: mehr Krümel
+  { id: 'stachelrolle', name: 'Stachelrolle', group: 'Spezial-Krümel', baseCost: 8000, growth: 2.8, max: 6, unlockOre: 0, needCard: 'igel',
+    effect: l => `Rollen alle ${fmt(6 * Math.pow(0.9, l))} s durch ${3 + Math.floor(l / 2)} Blöcke, je ${x(2 + 0.3 * l)}` },
+  { id: 'regenguss', name: 'Regenguss', group: 'Spezial-Krümel', baseCost: 1e5, growth: 3, max: 6, unlockOre: 0, needCard: 'wolke',
+    effect: l => `Regen alle ${fmt(7 * Math.pow(0.9, l))} s auf ${3 + Math.floor(l / 3) * 2} Blöcke, je ${x(2 + 0.4 * l)}` },
+  { id: 'lichtdocht', name: 'Lichtdocht', group: 'Spezial-Krümel', baseCost: 1e9, growth: 3.2, max: 6, unlockOre: 0, needCard: 'laterne',
+    effect: l => `Lichtwelle alle ${fmt(9 * Math.pow(0.9, l))} s, ${x(1.2 + 0.2 * l)} auf alle Blöcke im Umkreis 2` },
+  { id: 'felsfaust', name: 'Felsfaust', group: 'Spezial-Krümel', baseCost: 3e11, growth: 3.4, max: 6, unlockOre: 0, needCard: 'golem',
+    effect: l => `Stampfer alle ${fmt(10 * Math.pow(0.9, l))} s: ${x(5 + l)} auf 5 Blöcke, die Reihe darunter die Hälfte` },
   // Runde 33: Mythische Krümel
   { id: 'mondlicht', name: 'Mondlicht', group: 'Spezial-Krümel', baseCost: 1e6, growth: 3.2, max: 6, unlockOre: 0, needCard: 'mond',
     effect: l => `Mondregen alle ${fmt(9 * Math.pow(0.9, l))} s mit ${4 + l} Strahlen, jeder ${x(3 + 0.5 * l)}` },

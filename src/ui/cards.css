@@ -184,3 +184,36 @@
 .pcard.r-mythic .psheen::before { background: linear-gradient(90deg, transparent, rgba(255,214,236,.3), transparent); animation-duration: 6.5s; }
 .pcard.r-mythic .pi .tw { background: #ffd6ec; }
 @media (prefers-reduced-motion: reduce) { .pcard.r-mythic .pi .pibg { animation: none; } }
+
+/* ---------- Runde 37: Full-Art-Karten (großes Bild über die ganze Karte, ruhiger türkiser Schimmer, kein Blitz) ---------- */
+.pcard.fullart { overflow: hidden; }
+.pcard.fullart .faart { z-index: 0; }
+.pcard.fullart .pl { left: calc(3 * var(--u)); top: calc(3 * var(--u)); height: auto; z-index: 2; color: #f4ecff;
+  text-shadow: calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #0c0812; }
+.pcard.fullart .fatag { right: calc(3 * var(--u)); top: calc(3 * var(--u)); z-index: 2; font: calc(2.2 * var(--u))/1 Silkscreen, monospace;
+  color: #0c0812; background: #7fe8d8; padding: calc(.4 * var(--u)) calc(.7 * var(--u)) calc(.2 * var(--u)); box-shadow: calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #0c0812; }
+.pcard.fullart .faname { left: calc(2 * var(--u)); right: calc(2 * var(--u)); bottom: calc(2 * var(--u)); height: calc(7 * var(--u)); z-index: 2;
+  display: grid; place-items: center; font-family: Silkscreen, monospace; line-height: 1; white-space: nowrap; overflow: hidden; color: #fff;
+  background: linear-gradient(rgba(12,8,18,0), rgba(12,8,18,.82) 35%); text-shadow: calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #0c0812; }
+/* Glanzstreifen zieht langsam schräg über das Bild (sanft, keine Weiß-Fläche) */
+.pcard.fullart .fashine { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.pcard.fullart .fashine::before { content: ''; position: absolute; top: -20%; bottom: -20%; width: 35%; left: -60%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(127,232,216,.16), rgba(255,226,170,.14), transparent); animation: fasheen 7s ease-in-out infinite; }
+@keyframes fasheen { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.cardwrap.isfull .pcard.in, .pslot .pcard.fullart, .acard.fullart:not(.unknown) { filter: drop-shadow(0 0 calc(1.4 * var(--u)) rgba(127,232,216,.55)); }
+.cardwrap.isfull { --rc: 127,232,216; }
+/* Nach dem Aufdecken wiegt sich die Karte sanft (Schaukasten) */
+.pcard.fullart.fashow { animation: fasway 4.5s ease-in-out infinite; }
+@keyframes fasway { 0%, 100% { transform: rotate(-1.2deg) translateY(0); } 50% { transform: rotate(1.2deg) translateY(calc(-1 * var(--u))); } }
+.tag.fa { background: #7fe8d8; color: #0c0812; }
+/* Album-Seite */
+.albumfilter .fabtn { color: #7fe8d8; }
+.albumfilter .fabtn.on { background: #1f4a46; color: #dffcf6; }
+.farow .cards .pcard { margin-bottom: calc(3 * var(--u)); }
+.acard.fullart.unknown .faart { filter: brightness(.12) saturate(0); }
+.acard.fullart.unknown .fashine, .acard.fullart.unknown .fatag { display: none; }
+.acard.fullart .qmark { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+  font: normal calc(9 * var(--u)) / 1 Silkscreen, monospace; color: #bff3ea; text-shadow: calc(.5 * var(--u)) calc(.5 * var(--u)) 0 #000; }
+.acard.fullart .facount { position: absolute; right: calc(2 * var(--u)); top: calc(7.5 * var(--u)); z-index: 3; font: 12px/1 Silkscreen, monospace;
+  color: #0c0812; background: #ffd27a; padding: 2px 4px; box-shadow: 1px 1px 0 #000; }
+@media (prefers-reduced-motion: reduce) { .pcard.fullart.fashow, .pcard.fullart .fashine::before { animation: none; } }

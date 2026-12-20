@@ -27,7 +27,7 @@ const SHOTS: Shot[] = ['village', 'krumel', 'board', 'village', 'field', 'krumel
 // Runde 18: Glücksrad (dreht sich), Tiergarten, Dorffest (fängt an, wenn die Kamera kommt) und Areale hinter den Schluchten
 const SPECIALS: Shot[] = ['fest', 'sky', 'wheel', 'areal', 'jukebox', 'zoo', 'portal', 'camp', 'monster'];
 /** Neue Krümel-Arten (Runde 15) kommen in Nahaufnahmen öfter dran, mit Namen der Art in der Beschriftung. */
-const NEW_KINDS = new Set(['pilz', 'imker', 'spiegel', 'flausch', 'mond', 'phoenix', 'uhrwerk']);
+const NEW_KINDS = new Set(['igel', 'wolke', 'laterne', 'golem', 'mond', 'phoenix', 'uhrwerk']);
 /** Kleine Beschriftung unten im Bild je Einstellung (Krümel: der Name). */
 const CAPTION: Partial<Record<Shot, string>> = {
   village: 'Das Dorf', field: 'Unter dem Dorf', board: 'Das Nagelbrett', sky: 'Der Sternenhimmel',

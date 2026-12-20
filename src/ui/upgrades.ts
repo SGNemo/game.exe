@@ -304,7 +304,7 @@ export class UpgradePanel {
       this.goalKey = key;
       box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span></div>`
         + `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade (bis zu ${MAX_GOALS}): Erz und Material dafür werden zurückgelegt.</div>`
-        + (sg ? `<button class="sg-sug" data-g="pin" data-id="${sg.u.id}" title="Als Spar-Ziel anpinnen">Vorschlag: <b>${sg.u.name}</b> · ${oreTxt(sg.cost)}</button>` : '');
+        + (sg ? `<button class="sg-sug" data-g="pin" data-id="${sg.u.id}" title="Als Spar-Ziel anpinnen">Vorschlag: <b>${sg.u.name}</b> <span class="sg-cost">· ${oreTxt(sg.cost)}</span></button>` : '');
       return;
     }
     box.hidden = false;
