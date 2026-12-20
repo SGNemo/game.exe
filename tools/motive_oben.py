@@ -336,9 +336,262 @@ def esse():
     return g
 
 
+# ---------------------------------------------------------------- Runde 36b: Varianten je Familie + Szenen je Areal
+
+def barrel(g, x, gy, h=9):
+    g.r(x, gy - h + 1, 7, h, 'w'); g.r(x, gy - h + 1, 1, h, 'W'); g.r(x + 1, gy - h + 1, 5, 1, 'W')
+    g.r(x, gy - h + 3, 7, 1, 'M'); g.r(x, gy - 2, 7, 1, 'M'); g.p(x + 6, gy - h + 2, 'v')
+
+
+def sack(g, cx, gy, r=3):
+    g.d(cx, gy - r, r, r, None, lambda x, y: 'u' if x + y < -1 else 'N' if x + y > 1 else 'n')
+    g.r(cx - 1, gy - 2 * r - 1, 3, 2, 'n'); g.p(cx, gy - 2 * r - 2, 'N')
+
+
+def crate(g, x, gy, w=8, h=7):
+    g.r(x, gy - h + 1, w, h, 'w'); g.r(x, gy - h + 1, w, 1, 'W'); g.r(x, gy - h + 1, 1, h, 'W')
+    g.l(x + 1, gy - h + 2, x + w - 2, gy - 1, 'v')
+
+
+def candle(g, x, gy, h=4):
+    g.r(x, gy - h + 1, 2, h, 'B'); g.r(x + 1, gy - h + 1, 1, h, 'b')
+    g.p(x, gy - h, 'y'); g.p(x, gy - h - 1, 'Y')
+
+
+def stone(g, x, gy, w=7, h=9):
+    g.r(x, gy - h + 2, w, h - 1, '3'); g.r(x + 1, gy - h + 1, w - 2, 1, '3')
+    g.r(x, gy - h + 2, 1, h - 1, '4'); g.r(x + 1, gy - h + 1, w - 2, 1, '4')
+    g.l(x + 2, gy - h + 4, x + w - 3, gy - h + 4, '2'); g.l(x + 2, gy - h + 6, x + w - 4, gy - h + 6, '2')
+
+
+def gear(g, cx, cy, r, c='M', hi='m'):
+    import math
+    for y in range(-r - 2, r + 3):
+        for x in range(-r - 2, r + 3):
+            d = (x * x + y * y) ** .5
+            a = math.atan2(y, x)
+            teeth = max(6, round(r * 1.4))
+            tooth = r - .4 + (1.8 if math.cos(a * teeth) > .55 else 0)
+            if d <= tooth and not (r * .38 < d < r * .62 and r >= 5):
+                g.p(cx + x, cy + y, hi if x + y < -1 else c)
+    g.p(cx, cy, 'v')
+
+
+def coins(g, cx, gy, w, h):
+    for x in range(-w, w + 1):
+        hh = round(h * (1 - (x / (w + .5)) ** 2))
+        for y in range(0, hh + 1):
+            g.p(cx + x, gy - y, 'u' if (x * 3 + y * 5) % 7 == 0 else 'n' if y < hh else 'N' if x > 0 else 'u')
+
+
+def vorrat():
+    g = G(64, H); gy = 25
+    barrel(g, 3, gy, 11); barrel(g, 11, gy, 9)
+    sack(g, 23, gy, 3); sack(g, 28, gy, 2)
+    crate(g, 33, gy, 10, 8); crate(g, 35, gy - 8, 7, 6)
+    g.l(48, gy, 54, gy - 20, 'w'); g.l(52, gy, 58, gy - 20, 'w')            # Leiter an der Wand
+    for k in range(1, 7): g.l(48 + k, gy - k * 3, 52 + k, gy - k * 3, 'W')
+    g.r(59, gy - 3, 4, 3, 'p'); g.r(59, gy - 3, 4, 1, 'P')                  # Krug
+    g.out()
+    return g
+
+
+def werkbank():
+    g = G(64, H); gy = 25
+    g.r(4, gy - 9, 26, 2, 'w'); g.r(4, gy - 9, 26, 1, 'W')                   # Tischplatte
+    for x in (5, 27): g.r(x, gy - 7, 2, 8, 'v')
+    g.r(7, gy - 4, 20, 1, 'v')
+    g.l(10, gy - 10, 18, gy - 10, 'm'); g.r(17, gy - 12, 4, 2, 'w')          # Säge
+    g.r(22, gy - 11, 5, 2, 'W'); g.p(26, gy - 12, 'M')                       # Hobel
+    for k in range(4):                                                         # Holzstapel
+        g.r(34, gy - 2 - k * 3, 16 - k * 2, 3, 'w'); g.r(34, gy - 2 - k * 3, 16 - k * 2, 1, 'W')
+        g.r(49 - k * 2, gy - 2 - k * 3, 1, 3, 'n')
+    for (x, y) in ((54, gy), (57, gy - 1), (60, gy)): g.p(x, y, 'u')         # Späne
+    g.out()
+    return g
+
+
+def gedenkplatz():
+    g = G(64, H); gy = 25
+    stone(g, 6, gy, 9, 13); stone(g, 20, gy, 7, 10); stone(g, 46, gy, 7, 9)
+    g.l(9, gy - 9, 11, gy - 9, '2'); g.l(10, gy - 10, 10, gy - 7, '2')       # Kreuz-Ritzung
+    candle(g, 31, gy, 5); candle(g, 35, gy, 3); candle(g, 56, gy, 4)
+    for (x, c) in ((17, 'p'), (29, 'a'), (42, 'P'), (44, 'a')):              # Blümchen
+        g.p(x, gy, 'g'); g.p(x, gy - 1, 'g'); g.p(x, gy - 2, c)
+    g.l(38, gy, 42, gy - 1, 'B'); g.p(37, gy, 'b')                            # kleiner Knochen
+    g.out()
+    return g
+
+
+def schleiferei():
+    g = G(64, H); gy = 25
+    g.d(14, gy - 9, 7, 7, None, lambda x, y: '4' if x + y < -3 else '2' if x + y > 3 else '3')   # Schleifstein-Rad
+    g.d(14, gy - 9, 1, 1, 'M')
+    g.r(5, gy - 2, 18, 3, 'w'); g.r(5, gy - 2, 18, 1, 'W'); g.l(14, gy - 9, 22, gy - 13, 'v')    # Gestell + Kurbel
+    g.r(28, gy - 8, 22, 2, 'w'); g.r(28, gy - 8, 22, 1, 'W'); g.r(29, gy - 6, 2, 7, 'v'); g.r(47, gy - 6, 2, 7, 'v')
+    for s in ((33, gy - 9, 5, 3, 0), (38, gy - 9, 3, 1, 0), (43, gy - 9, 6, 3, 1)):
+        prism(g, *s)
+    g.d(56, gy - 3, 3, 3, None, lambda x, y: 'A' if x + y < -1 else 'a')     # großer roher Kristall-Brocken
+    g.p(58, gy - 5, 'q')
+    g.out()
+    return g
+
+
+def tuempel():
+    g = G(64, H); gy = 25
+    g.r(8, gy - 1, 40, 2, '3'); g.r(6, gy, 44, 1, '3')
+    g.r(10, gy - 2, 36, 2, 'q'); g.r(11, gy - 2, 34, 1, 'a'); g.l(16, gy - 2, 22, gy - 2, 'A')   # Wasser
+    for x in (5, 7, 49, 52):                                                   # Schilf
+        g.l(x, gy, x, gy - 11 + (x % 3), 'g'); g.r(x, gy - 13 + (x % 3), 1, 3, 'N')
+    g.d(30, gy - 2, 3, 1, None, lambda x, y: 'G' if x + y < 0 else 'g')        # Seerosenblatt
+    g.d(37, gy - 4, 2, 2, None, lambda x, y: 'G' if x + y < 0 else 'g'); g.p(36, gy - 6, 'O'); g.p(38, gy - 6, 'O')   # Frosch
+    g.r(56, gy - 3, 5, 4, '3'); g.r(56, gy - 3, 5, 1, '4')                    # Stein
+    g.out()
+    return g
+
+
+def schmelze():
+    g = G(64, H); gy = 25
+    g.r(6, gy - 4, 16, 5, '3'); g.r(6, gy - 4, 16, 1, '4'); g.r(9, gy - 3, 10, 3, 'p'); g.r(11, gy - 3, 6, 2, 'y')   # Glutbett
+    g.r(9, gy - 11, 10, 7, 'M'); g.r(9, gy - 11, 10, 1, 'm'); g.r(10, gy - 12, 8, 1, 'M')      # Tiegel
+    g.r(10, gy - 11, 8, 1, 'y'); g.p(13, gy - 11, 'Y')
+    g.l(19, gy - 10, 26, gy - 16, 'v')                                          # Zange
+    for k in range(3):                                                           # Barren-Stapel
+        for j in range(3 - k):
+            g.r(32 + j * 7 + k * 3, gy - 2 - k * 3, 6, 3, 'n'); g.r(32 + j * 7 + k * 3, gy - 2 - k * 3, 6, 1, 'u')
+    g.r(55, gy - 7, 7, 8, 'w'); g.r(55, gy - 7, 7, 1, 'M'); g.r(56, gy - 7, 5, 1, 'v')   # Kohle-Eimer
+    g.r(56, gy - 8, 2, 1, 'O'); g.r(59, gy - 8, 1, 1, 'O')
+    g.out()
+    return g
+
+
+# Areale
+def moosgarten():
+    g = G(64, H); gy = 25
+    g.r(3, gy - 2, 30, 3, 'w'); g.r(3, gy - 2, 30, 1, 'W')                       # Beet-Rahmen
+    for x in range(6, 31, 5):                                                     # Setzlinge
+        g.l(x, gy - 3, x, gy - 6, 'g'); g.p(x - 1, gy - 6, 'G'); g.p(x + 1, gy - 7, 'G'); g.p(x, gy - 7, 'g')
+    g.r(37, gy - 6, 7, 5, 'M'); g.r(37, gy - 6, 7, 1, 'm'); g.l(44, gy - 5, 47, gy - 8, 'M'); g.p(48, gy - 8, 'm')   # Gießkanne
+    g.l(38, gy - 8, 43, gy - 8, 'M')
+    g.r(50, gy - 5, 10, 3, 'w'); g.r(50, gy - 5, 10, 1, 'W'); g.d(52, gy - 1, 1, 1, 'M')   # Schubkarre
+    g.l(59, gy - 4, 62, gy - 8, 'v'); g.r(51, gy - 7, 7, 2, 'g'); g.p(53, gy - 8, 'G')
+    g.out()
+    return g
+
+
+def muenzberg():
+    g = G(64, H); gy = 25
+    coins(g, 15, gy, 12, 8); coins(g, 46, gy, 7, 4)
+    g.r(28, gy - 7, 12, 8, 'w'); g.r(28, gy - 7, 12, 1, 'n'); g.r(28, gy - 4, 12, 1, 'n')   # offene Truhe
+    g.r(28, gy - 12, 12, 4, 'w'); g.r(28, gy - 12, 12, 1, 'W'); g.r(28, gy - 9, 12, 1, 'n')
+    g.r(29, gy - 7, 10, 2, 'u'); g.p(33, gy - 3, 'M')
+    for (x, y) in ((12, gy - 10), (16, gy - 11), (20, gy - 9)): g.p(x, y, 'Y')   # Glanz
+    g.r(55, gy - 4, 6, 2, 'n'); g.p(55, gy - 5, 'u'); g.p(58, gy - 6, 'u'); g.p(60, gy - 5, 'u'); g.p(58, gy - 4, 'a')   # Krone
+    g.out()
+    return g
+
+
+def jadeschrein():
+    g = G(64, H); gy = 25
+    g.r(18, gy - 2, 28, 3, '3'); g.r(18, gy - 2, 28, 1, '4')                     # Sockel
+    g.r(22, gy - 14, 3, 12, '3'); g.r(39, gy - 14, 3, 12, '3')                    # Säulen
+    g.r(18, gy - 17, 28, 3, '4'); g.r(20, gy - 19, 24, 2, '3'); g.r(24, gy - 21, 16, 2, '4')   # Dach
+    g.r(29, gy - 10, 6, 8, 'q'); g.r(30, gy - 9, 4, 6, 'a'); g.r(31, gy - 8, 2, 2, 'A')        # Jade-Licht
+    for s in ((6, gy, 9, 3, -1), (10, gy, 6, 3, 1), (54, gy, 8, 3, 1), (58, gy, 5, 1, 0)):
+        prism(g, *s)
+    g.out()
+    return g
+
+
+def harzzapfer():
+    g = G(64, H); gy = 25
+    g.r(8, gy - 20, 6, 21, '2'); g.r(8, gy - 20, 1, 21, '3')                       # alter Stamm (versteinert)
+    g.r(14, gy - 12, 4, 1, 'M'); g.l(17, gy - 11, 17, gy - 9, 'n')               # Zapfhahn + Tropfen
+    g.r(14, gy - 6, 8, 7, 'w'); g.r(14, gy - 6, 8, 1, 'M'); g.r(15, gy - 6, 6, 1, 'n')   # Eimer mit Harz
+    for (cx, r) in ((30, 3), (37, 2), (44, 4)):                                   # Bernstein-Klumpen
+        g.d(cx, gy - r, r, r, None, lambda x, y: 'u' if x + y < -1 else 'N' if x + y > 1 else 'n')
+    g.p(44, gy - 4, 'O'); g.p(45, gy - 4, 'v')                                    # Käfer im Bernstein
+    g.r(52, gy - 9, 9, 2, 'w'); g.r(53, gy - 7, 1, 8, 'v'); g.r(59, gy - 7, 1, 8, 'v')   # Ablage
+    g.r(54, gy - 11, 3, 2, 'n'); g.p(55, gy - 12, 'u')
+    g.out()
+    return g
+
+
+def kerzenaltar():
+    g = G(64, H); gy = 25
+    for x in (6, 52):                                                              # Kerzenständer
+        g.r(x + 2, gy - 12, 2, 13, 'M'); g.r(x, gy, 6, 1, 'M'); g.r(x - 1, gy - 12, 8, 1, 'M')
+        for dx in (0, 3, 6): candle(g, x - 1 + dx, gy - 13, 4 - (dx % 2))
+    g.r(24, gy - 11, 16, 2, 'w'); g.r(24, gy - 11, 16, 1, 'W'); g.r(30, gy - 9, 4, 10, 'v')   # Lesepult
+    g.r(25, gy - 14, 7, 3, 'B'); g.r(32, gy - 14, 7, 3, 'b'); g.p(31, gy - 13, 'c')      # offenes Buch
+    candle(g, 19, gy, 3); candle(g, 43, gy, 5); candle(g, 46, gy, 2)
+    g.out()
+    return g
+
+
+def perlenbank():
+    g = G(64, H); gy = 25
+    for (cx, c1, c2) in ((8, 'a', 'q'), (16, 'P', 'p'), (50, 'a', 'q')):          # Muscheln
+        for x in range(-3, 4):
+            hh = 3 - abs(x) // 2
+            for y in range(hh):
+                g.p(cx + x, gy - y, c1 if (x + y) % 2 else c2)
+    g.r(24, gy - 7, 12, 8, 'w'); g.r(24, gy - 7, 12, 1, 'W')                      # Korb
+    for x in range(25, 36, 2): g.l(x, gy - 6, x, gy, 'v')
+    for (x, y) in ((26, gy - 8), (29, gy - 9), (32, gy - 8), (34, gy - 9)): g.p(x, y, 'B'); g.p(x + 1, y, 'b')   # Perlen
+    for k in range(5): g.l(39 + k * 2, gy, 41 + k * 2, gy - 6, 's')                # Netz
+    g.l(39, gy - 3, 48, gy - 3, 's')
+    g.d(58, gy - 2, 2, 2, None, lambda x, y: 'P' if x + y < 0 else 'p')            # Seestern-Knubbel
+    g.out()
+    return g
+
+
+def wohnecke():
+    g = G(64, H); gy = 25
+    g.r(4, gy, 40, 1, 'P'); g.l(6, gy, 42, gy, 'p')                                # Teppich
+    g.r(7, gy - 9, 12, 9, 'p'); g.r(7, gy - 9, 12, 1, 'P'); g.r(5, gy - 6, 3, 6, 'p'); g.r(18, gy - 6, 3, 6, 'p')   # Sessel
+    g.r(9, gy - 4, 8, 2, 'P')
+    g.r(24, gy - 6, 8, 2, 'w'); g.r(27, gy - 4, 2, 4, 'v'); g.r(26, gy - 8, 3, 2, 'B'); g.p(27, gy - 10, 's')   # Tischchen + Tasse
+    g.r(36, gy - 18, 14, 19, 'w'); g.r(36, gy - 18, 14, 1, 'W')                   # Regal
+    for (y, cols) in ((gy - 16, 'pnPgB'), (gy - 10, 'BgnPp'), (gy - 4, 'nPBpg')):
+        for k, c in enumerate(cols): g.r(37 + k * 2 + (k > 2), y, 2, 5, c)
+        g.r(37, y + 5, 12, 1, 'v')
+    g.r(54, gy - 3, 7, 4, 'n'); g.d(57, gy - 5, 2, 1, 'g')                        # Blumentopf
+    g.out()
+    return g
+
+
+def zahnradlager():
+    g = G(64, H); gy = 25
+    gear(g, 11, gy - 7, 6); gear(g, 24, gy - 4, 3); gear(g, 52, gy - 5, 4)
+    g.r(30, gy - 2, 14, 3, 'M'); g.r(30, gy - 2, 14, 1, 'm')                      # Eisenplatte
+    g.r(33, gy - 8, 5, 6, 'n'); g.r(33, gy - 8, 5, 1, 'u'); g.l(38, gy - 6, 41, gy - 9, 'n')   # Ölkanne
+    g.l(41, gy - 3, 45, gy - 10, 'v'); g.r(44, gy - 12, 3, 3, 'm')               # Schraubenschlüssel
+    g.out()
+    return g
+
+
+def spukecke():
+    g = G(64, H); gy = 25
+    stone(g, 8, gy, 8, 11)
+    for k in range(5): g.l(8, gy - 10 + k, 8 + k * 2, gy - 10, 's')               # Spinnweben
+    g.r(26, gy - 8, 5, 1, 'M'); g.r(26, gy - 7, 5, 5, 'M'); g.r(27, gy - 7, 3, 5, 'a'); g.p(28, gy - 6, 'A'); g.r(26, gy - 2, 5, 1, 'M')   # Geisterlaterne
+    g.r(28, gy - 1, 1, 2, 'M')
+    g.d(44, gy - 10, 3, 3, None, lambda x, y: 'A' if y < 0 else 'a')              # kleiner Geist
+    for x in range(-3, 4, 2): g.p(44 + x, gy - 6, 'a')
+    g.p(43, gy - 11, 'O'); g.p(45, gy - 11, 'O')
+    g.r(52, gy - 4, 8, 5, 'w'); g.r(52, gy - 4, 8, 1, 'W'); g.l(53, gy - 3, 58, gy - 1, 'v')   # alte Kiste
+    g.p(60, gy - 5, 'B'); g.p(61, gy - 5, 'b')
+    g.out()
+    return g
+
+
 for k, f in dict(skelett=skelett, steinmann=steinmann, zelt=zelt, laterne=laterne, pilze=pilze, kristalle=kristalle,
                  busch=busch, kiste=kiste, schild=schild, bank=bank, nest=nest, statue=statue, glut=glut,
-                 rastplatz=rastplatz, grabung=grabung, kristallgarten=kristallgarten, pilzhain=pilzhain, esse=esse).items():
+                 rastplatz=rastplatz, grabung=grabung, kristallgarten=kristallgarten, pilzhain=pilzhain, esse=esse,
+                 vorrat=vorrat, werkbank=werkbank, gedenkplatz=gedenkplatz, schleiferei=schleiferei, tuempel=tuempel, schmelze=schmelze,
+                 moosgarten=moosgarten, muenzberg=muenzberg, jadeschrein=jadeschrein, harzzapfer=harzzapfer, kerzenaltar=kerzenaltar,
+                 perlenbank=perlenbank, wohnecke=wohnecke, zahnradlager=zahnradlager, spukecke=spukecke).items():
     T[k] = f()
 
 

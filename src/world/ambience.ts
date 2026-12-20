@@ -363,7 +363,7 @@ export class Ambience {
       const depth = f.rowDepth(y) * 1000 + f.layer * 37;
       for (let x = c0; x <= c1; x++) {
         const kind = restAt(x, y, depth + y, free, f.rows);
-        if (!kind) continue;
+        if (!kind || this.g.rockscape?.sceneNear(x, y, 1)) continue;
         const def = REST_KINDS.find(k => k.id === kind)!;
         const L = f.left + x * BLOCK, T = y * BLOCK;
         const ox = 3 + Math.floor(h3(x, y, 3) * 10);

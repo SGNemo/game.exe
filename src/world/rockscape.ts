@@ -813,7 +813,8 @@ export class Rockscape {
     // Runde 22: Rand-Buchten (f.edge) bekommen die Fels-Textur mit, aber keine Motive/Dinge
     const inner = mask.map((v, i) => (v && !f.edge[i] ? 1 : 0));
     const motifs = planMotifs(inner, cols, rows, gx0, gy0, 0, (x, y) => stil[y * cols + x] ?? 'stein');
-    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein', THEMES_ON.on ? (x, y) => this.g.scenery.family(x, y - 1) : undefined);
+    const tops = planTops(inner, cols, rows, gx0, gy0, (x, y) => stil[y * cols + x] ?? 'stein', THEMES_ON.on ? (x, y) => this.g.scenery.family(x, y - 1) : undefined,
+      (x, y) => { try { return this.g.scenery.caveCell(x, y - 1).id; } catch { return ''; } });
     const cover = new Uint8Array(N);
     for (const t of tops) for (let k = 0; k < t.w; k++) cover[t.y * cols + t.x + k] = 1;
     const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0, tops, cover };
@@ -1148,6 +1149,7 @@ export class Rockscape {
 
   /** Steht über dem Ding schon andere Deko (Höhlen-Deko, Krümel-Lager, Rastplatz)? Dann bleibt es weg. */
   private busyAbove(tp: Top): boolean {
+    if (isScene(tp.id)) return false; // Runde 36b: Szenen gehen vor, Deko/Lager/Rastplatz weichen aus
     const g = this.g, f = g.field, sc = g.scenery, y = tp.y - 1;
     const solid = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && f.hp[j] > 0; };
     const freeC = (x: number, yy: number) => { const j = f.at(x, yy); return j >= 0 && !f.isAlive(j) && !f.solid[j]; };

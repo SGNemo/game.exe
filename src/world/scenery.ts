@@ -364,7 +364,7 @@ export class Scenery {
   /** Runde 35: Familie des Deko-Themas an Feld-Zelle (x, y). */
   family(x: number, y: number): Family { return familyAt(this.caveCell(x, y), x, this.g.field.depth0 + y); }
   /** Runde 35: Darf hier ein Krümel-Lager stehen (nur wo es zum Thema passt)? */
-  campOk(x: number, y: number): boolean { return keeps(campShare(this.family(x, y)), x, this.g.field.depth0 + y, 1); }
+  campOk(x: number, y: number): boolean { return !this.g.rockscape?.sceneNear(x, y, 1) && keeps(campShare(this.family(x, y)), x, this.g.field.depth0 + y, 1); }
   /** Runde 35: Darf hier eine Wandlaterne hängen? */
   lampOk(x: number, y: number): boolean { return keeps(lampShare(this.family(x, y)), x, this.g.field.depth0 + y, 2); }
 
@@ -887,7 +887,7 @@ export class Scenery {
     for (let y = v.r0; y <= v.r1; y++)
       for (let x = v.c0; x <= v.c1; x++) {
         const i = y * f.cols + x;
-        if (f.hp[i] > 0) continue;
+        if (f.hp[i] > 0 || this.g.rockscape?.sceneNear(x, y, 0)) continue; // Runde 36b: Szene hat den Platz
         const d = decoAt(f.cols, f.rows, f.depth0, x, y, solid, this.has, depthOf, caveOf);
         if (!d) continue;
         const cx = f.left + x * BLOCK + BLOCK / 2, cy = y * BLOCK + BLOCK / 2;
