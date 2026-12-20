@@ -148,3 +148,8 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #drop { width: 280px; min-width: 0; max-width: 280px; min-height: 0; padding: 4px 12px 5px; background: rgba(30,18,51,.86); }
 #drop .lbl { font-size: 14px; white-space: nowrap; }
 #drop small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+/* Runde 33: Gem-Abzeichen am Erfolge-Knopf mittig unter dem Knopf, kurz und über den Nachbarn (verschob sich bei großen Zahlen) */
+/* Knopf hat Pixel-Ecken (clip-path), alles außerhalb wird abgeschnitten: Abzeichen bleibt innen, Zahl höchstens 4 Zeichen */
+#hudbtns #btn-ach em.gems { left: 1px; right: 1px; bottom: 1px; transform: none; justify-content: center; white-space: nowrap; z-index: 3; padding: 0; overflow: hidden; font-size: 10px; letter-spacing: -1px; }
+#hudbtns #btn-ach em.gems .gemico { display: none; } /* zu schmal für Symbol + Zahl; Farbe und Tooltip sagen „Gems“ */

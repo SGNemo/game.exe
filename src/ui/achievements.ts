@@ -83,9 +83,23 @@ export function applyLook() {
   updateBtn();
 }
 
+/** Kurz für das Abzeichen am Knopf (höchstens ~4 Zeichen), die ganze Zahl steht im Tooltip. */
+export function gemShort(n: number): string {
+  n = Math.max(0, Math.floor(n || 0));
+  if (n < 1000) return String(n);
+  const units = ['K', 'M', 'B', 'T'];
+  let i = -1;
+  while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+  const s = n < 10 ? (Math.floor(n * 10) / 10).toFixed(1).replace('.', ',').replace(',0', '') : String(Math.floor(n));
+  return s + units[i];
+}
+
 function updateBtn() {
-  const v = fmt(game.s.gems);
-  if (gemEl.textContent !== v) gemEl.textContent = v;
+  const v = gemShort(game.s.gems);
+  if (gemEl.textContent !== v) {
+    gemEl.textContent = v;
+    gemEl.parentElement!.title = `${fmt(game.s.gems)} Gems`;
+  }
 }
 
 function tick() {

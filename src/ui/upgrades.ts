@@ -9,7 +9,8 @@ import { sfx } from '../sfx';
 import { bump, fireworks, sparks, spent, tag } from './juice';
 import { isCrown, milestones, msCrossed, msLook, msNext, msProgress, msRank, placeGlanz } from '../data/upmilestones';
 import { msIcon } from './msicon';
-import { bedLimited, bulkCost, capOf, costMult, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bedLimited, bulkCost, canSpend, capOf, costMult, goalCost, goalDef, goalReady, hardMax, isVisible, memOf, nextCapDepth, OVERCAP, reservedOre, spendableOre, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { etaText, goalEta, keyMarks, type KeyMarks } from '../data/savegoal';
 import { fmt } from '../format';
 import { effectStep } from './modal';
 import type { Game } from '../world/game';
@@ -92,6 +93,10 @@ const SEEN_KEY = 'kb-shop-seen';
 /** So lange (Sekunden) steht „NEU“ sichtbar in der offenen Leiste, dann gilt es als gesehen. */
 const FRESH_SECONDS = 6;
 const stripTags = (t: string) => t.replace(/<[^>]*>/g, '');
+/** Runde 33: so oft (Sekunden) rechnet die Leiste neu, welche Upgrades „lohnt“/„öffnet“ bekommen */
+const MARK_EVERY = 3;
+/** Pixel-Nadel fürs Spar-Ziel (wie die anderen Pixel-Symbole: klare Kästchen, kein Weichzeichnen) */
+const PIN_SVG = '<svg class="pinico" viewBox="0 0 7 9" width="14" height="18" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="5" height="1" fill="#6b2a10"/><rect x="0" y="1" width="7" height="3" fill="#6b2a10"/><rect x="1" y="1" width="5" height="2" fill="#ff8a5a"/><rect x="2" y="1" width="2" height="1" fill="#ffd0b0"/><rect x="2" y="4" width="3" height="1" fill="#6b2a10"/><rect x="3" y="5" width="1" height="4" fill="#cfc6e0"/></svg>';
 
 /**
  * Runde 15: Kauf zeigt die Wirkung als kleine aufsteigende Zahl über der Zeile: nur der Teil, der sich ändert
@@ -128,7 +133,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { ms?: HTMLElement; mbar?: HTMLElement; lastLvl?: number; msKey?: string; mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { nm: HTMLElement; pin?: HTMLElement; ms?: HTMLElement; mbar?: HTMLElement; lastLvl?: number; msKey?: string; mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -161,6 +166,13 @@ export class UpgradePanel {
   /** Runde 15: Meilensteine, die gleich als eine Meldung gesammelt kommen. */
   private msQueue: { def: UpgradeDef; lvl: number }[] = [];
   private msTimer = 0;
+  /** Runde 33: Spar-Ziel-Kasten über der Liste und wichtige Upgrades (neu berechnet alle MARK_EVERY s) */
+  private goalBox!: HTMLElement;
+  private marks: KeyMarks = { top: new Set(), opens: new Set(), suggest: null };
+  private marksAt = -Infinity;
+  private goalKey = '';
+  /** Spar-Ziel sofort kaufen, sobald genug Erz da ist (Schalter im Kasten) */
+  private goalAuto = (() => { try { return localStorage.getItem('kb-goal-auto') !== '0'; } catch { return true; } })();
 
   constructor(private game: Game) {
     const bm = document.getElementById('buymode')!;
@@ -196,8 +208,100 @@ export class UpgradePanel {
       bar.appendChild(b);
       this.tabEls.set(t.id, b);
     }
+    // Runde 33 (Wunsch der Person): Spar-Ziel-Kasten zwischen Kaufmenge und Liste, immer sichtbar
+    this.goalBox = document.createElement('div');
+    this.goalBox.id = 'savegoal';
+    this.root.parentElement!.insertBefore(this.goalBox, this.root);
+    this.goalBox.addEventListener('click', e => this.goalClick(e));
     this.seedSeen();
     this.rebuild(true);
+  }
+
+  /** Budget für ein Upgrade: alles Erz fürs Spar-Ziel selbst, sonst nur, was nicht zurückgelegt ist. */
+  private budget(def: UpgradeDef): number {
+    const s = this.game.s;
+    return def.id === s.saveGoal ? s.ore : spendableOre(s);
+  }
+
+  /** Spar-Ziel setzen bzw. (gleiches Upgrade nochmal) lösen. */
+  setGoal(id: string | undefined) {
+    const s = this.game.s;
+    if (id && s.saveGoal === id) id = undefined;
+    s.saveGoal = id;
+    sfx('toggle', id ? 1.1 : 0.7);
+    if (id) {
+      const def = UPGRADE_BY_ID[id];
+      this.game.rewards.toast({ text: 'Spar-Ziel gesetzt', sub: `${def?.name ?? id} · Erz dafür wird zurückgelegt`, color: '#ffd166', icon: 'feat' });
+      const row = this.rows.find(r => r.def.id === id);
+      if (row) { bump(row.el, 'bought'); tag(row.pin ?? row.el, 'Ziel!', '#ffd166'); }
+    }
+    this.goalKey = '';
+    this.update();
+  }
+
+  private goalClick(e: MouseEvent) {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-g]');
+    if (!b) return;
+    const s = this.game.s, a = b.dataset.g;
+    if (a === 'clear') this.setGoal(undefined);
+    else if (a === 'buy') { const d = goalDef(s); if (d) this.buy(d, true); }
+    else if (a === 'auto') { this.goalAuto = !this.goalAuto; try { localStorage.setItem('kb-goal-auto', this.goalAuto ? '1' : '0'); } catch { /* egal */ } this.goalKey = ''; sfx('toggle', this.goalAuto ? 1.1 : 0.7); }
+    else if (a === 'pin' && b.dataset.id) this.setGoal(b.dataset.id);
+    else if (a === 'show') { const d = goalDef(s); if (d) { const p = this.placeOf(d); this.openPlace(p.tab, undefined, true, p.cat.startsWith('b:') ? undefined : p.cat); window.setTimeout(() => document.getElementById('up-' + d.id)?.scrollIntoView({ block: 'center' }), 60); } }
+  }
+
+  /** Kasten oben: Fortschritt zum Spar-Ziel (oder ein Vorschlag, wenn keins gesetzt ist). */
+  private renderGoal() {
+    const s = this.game.s, box = this.goalBox;
+    const d = goalDef(s);
+    if (!d && s.saveGoal) s.saveGoal = undefined; // fertig (MAX) oder nach dem Kernbruch nicht mehr da
+    if (!d) {
+      const sg = this.marks.suggest;
+      const key = 'none|' + (sg?.u.id ?? '');
+      box.classList.remove('ready');
+      box.classList.toggle('empty', true);
+      // ganz am Anfang (nur eine Handvoll Upgrades) bleibt der Kasten weg, damit die Leiste ruhig ist
+      box.hidden = this.game.s.totals.playSec < 600 && !sg;
+      if (this.goalKey === key) return;
+      this.goalKey = key;
+      box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span></div>`
+        + `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade: das Erz dafür wird zurückgelegt.</div>`
+        + (sg ? `<button class="sg-sug" data-g="pin" data-id="${sg.u.id}" title="Als Spar-Ziel anpinnen">Vorschlag: <b>${sg.u.name}</b> · ${oreTxt(sg.cost)}</button>` : '');
+      return;
+    }
+    box.hidden = false;
+    box.classList.remove('empty');
+    const cost = goalCost(s), have = reservedOre(s), ready = goalReady(s);
+    const matsOk = hasMats(s, d.id);
+    const lvl = s.upgrades[d.id] || 0;
+    const key = `${d.id}|${lvl}|${ready}|${matsOk}|${this.goalAuto}`;
+    box.classList.toggle('ready', ready);
+    if (this.goalKey !== key) {
+      this.goalKey = key;
+      box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span><button class="sg-x" data-g="clear" title="Spar-Ziel lösen">✕</button></div>`
+        + `<button class="sg-name" data-g="show" title="Zum Upgrade springen"><span class="sg-ico"></span><b>${d.name}</b>${lvl ? `<i>→ Lv ${lvl + 1}</i>` : ''}</button>`
+        + `<div class="sg-bar"><i></i></div>`
+        + `<div class="sg-row"><span class="sg-num"></span><span class="sg-eta"></span></div>`
+        + `<div class="sg-row">${ready ? '<button class="sg-buy" data-g="buy">Jetzt kaufen</button>' : ''}`
+        + `<button class="sg-auto${this.goalAuto ? ' on' : ''}" data-g="auto" title="Sobald genug Erz da ist, kauft das Spiel das Ziel selbst">${this.goalAuto ? '☑' : '☐'} selbst kaufen</button></div>`;
+      box.querySelector('.sg-ico')!.appendChild(upgradeIcon(d));
+    }
+    const f = Math.max(0, Math.min(1, have / Math.max(1, cost)));
+    const fill = box.querySelector<HTMLElement>('.sg-bar i');
+    const w = Math.round(f * 1000) / 10 + '%';
+    if (fill && fill.style.width !== w) fill.style.width = w;
+    const num = box.querySelector<HTMLElement>('.sg-num'), eta = box.querySelector<HTMLElement>('.sg-eta');
+    const nT = `${Math.floor(f * 100)} % von ${oreTxt(cost)}`;
+    if (num && num.textContent !== nT) num.textContent = nT;
+    const eT = !matsOk ? 'Material fehlt' : ready ? 'bereit!' : etaText(goalEta(cost - s.ore, s.oreRate));
+    if (eta && eta.textContent !== eT) eta.textContent = eT;
+  }
+
+  /** Runde 33: wichtige Upgrades neu bestimmen (Berater rechnet alle durch, deshalb nur ab und zu). */
+  private refreshMarks(now: number) {
+    if (now - this.marksAt < MARK_EVERY) return;
+    this.marksAt = now;
+    try { this.marks = keyMarks(this.game.s); } catch { /* Anzeige darf nie das Spiel stören */ }
   }
 
   private tierOf(def: UpgradeDef) { return Math.max(1, tierIndex(this.game.s, def.id)); }
@@ -343,7 +447,7 @@ export class UpgradePanel {
     // weiche Tiefen-Grenze (Runde 3): über der Tiefen-Stufe kaufbar, aber teurer
     const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
     const one = atMax ? Infinity : bulkCost(def, lvl, Infinity, 1, costMult(s, def), cap, memOf(s, def), max).cost;
-    return { lvl, atMax, locked, one, can: one <= s.ore && hasMats(s, def.id) };
+    return { lvl, atMax, locked, one, can: one <= s.ore && canSpend(s, one, def.id) && hasMats(s, def.id) };
   }
 
   /** Was pro Kategorie im aktuellen Reiter gezeigt wird. */
@@ -521,7 +625,19 @@ export class UpgradePanel {
     if (!initial && !this.shown.has(def.id)) el.classList.add('new');
     this.shown.add(def.id);
     el.addEventListener('click', () => this.buy(def));
-    const row: Row = { def, el, lv, ef, ct, mc, ms, mbar };
+    // Runde 33: Spar-Ziel-Nadel rechts oben an der Zeile (Rechtsklick auf die Zeile geht auch)
+    let pin: HTMLElement | undefined;
+    if (!def.autoOf && def.group !== 'Automatik') {
+      pin = document.createElement('span');
+      pin.className = 'pin';
+      pin.setAttribute('role', 'button');
+      pin.title = 'Als Spar-Ziel anpinnen: Erz dafür wird zurückgelegt';
+      pin.innerHTML = PIN_SVG;
+      pin.addEventListener('click', e => { e.stopPropagation(); this.setGoal(def.id); });
+      el.addEventListener('contextmenu', e => { e.preventDefault(); this.setGoal(def.id); });
+      el.appendChild(pin);
+    }
+    const row: Row = { def, el, nm, lv, ef, ct, mc, ms, mbar, pin };
     // Runde 7: „NEU“ / „NEU II“ mit Glanz, bis man mit der Maus drüber war oder kauft
     if (this.isFresh(def)) {
       const t = this.tierOf(def);
@@ -561,7 +677,7 @@ export class UpgradePanel {
     return this.state(def).can;
   }
 
-  private buy(def: UpgradeDef) {
+  private buy(def: UpgradeDef, fromGoal = false) {
     const s = this.game.s;
     const lvl = s.upgrades[def.id] || 0;
     // Runde 9: gekaufter Automatik-Schalter: Klick schaltet an/aus
@@ -572,8 +688,20 @@ export class UpgradePanel {
       this.update();
       return;
     }
-    const { n, cost } = bulkCost(def, lvl, s.ore, s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
-    if (n === 0 || cost > s.ore) return;
+    const isGoal = def.id === s.saveGoal;
+    // Runde 33: Spar-Ziel kauft immer genau eine Stufe; andere dürfen das zurückgelegte Erz nicht anbrechen
+    const budget = this.budget(def);
+    const { n, cost } = bulkCost(def, lvl, budget, isGoal ? 1 : s.buyMode, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def));
+    if (n === 0 || cost > budget) {
+      const want = n === 0 ? bulkCost(def, lvl, Infinity, 1, costMult(s, def), capOf(s, def), memOf(s, def), hardMax(s, def)).cost : cost;
+      if (!isGoal && want <= s.ore && goalDef(s)) {
+        const row = this.rows.find(r => r.def.id === def.id);
+        if (row) { tag(row.el.querySelector('.ct'), 'Erz ist fürs Ziel', '#ffd166'); bump(row.el, 'denied'); }
+        bump(this.goalBox, 'jbump');
+        sfx('deny');
+      }
+      return;
+    }
     // Runde 12b: Gebäude bauen braucht Material aus dem Untergrund
     if (!hasMats(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), 'Material fehlt', '#ff8a8a'); if (row) bump(row.el, 'denied'); sfx('deny'); return; }
     payMats(s, def.id);
@@ -605,6 +733,14 @@ export class UpgradePanel {
       this.game.rewards.toast({ text: `${def.name} gebaut!`, sub: BUILD_HELP[def.id]?.bringt ?? 'Steht jetzt im Dorf · Klick drauf für seine Upgrades', color: '#ffd166', icon: 'feat' });
     }
     spent(cost);
+    // Runde 33: Spar-Ziel gekauft: Ziel lösen und feiern
+    if (isGoal) {
+      s.saveGoal = undefined;
+      this.goalKey = '';
+      this.game.rewards.toast({ text: 'Spar-Ziel erreicht!', sub: fromGoal ? `${def.name} gekauft (selbst, sobald genug da war)` : `${def.name} gekauft`, color: '#ffd166', icon: 'feat' });
+      sparks(this.goalBox, 18, ['#ffd166', '#fff3a8', '#ffffff']);
+      bump(this.goalBox, 'jbump');
+    }
     // Runde 17 (Wunsch der Person): Kauf verändert die Welt? Kamera fährt kurz hin, damit man sieht, was passiert
     const view = worldView(this.game, def.id, lvl);
     if (view) this.game.showOff(view);
@@ -700,6 +836,11 @@ export class UpgradePanel {
       const p = this.plan();
       if (this.planKey(p) !== this.key) { this.rebuild(false, p); return; }
     }
+    // Runde 33: wichtige Upgrades, Spar-Ziel-Kasten, Ziel selbst kaufen
+    const now0 = performance.now() / 1000;
+    this.refreshMarks(now0);
+    if (this.goalAuto && goalReady(s)) { const d = goalDef(s); if (d) { this.buy(d, true); return; } }
+    this.renderGoal();
     const vis = this.visibleDefs();
     // Punkt am Reiter, wenn dort etwas kaufbar ist
     for (const [id, b] of this.tabEls) {
@@ -710,6 +851,9 @@ export class UpgradePanel {
       if (dot) { const t = nCan > 9 ? '9+' : nCan ? String(nCan) : ''; if (dot.textContent !== t) dot.textContent = t; }
       // Runde 7: Glanz am Reiter, wenn dort etwas Neues oder eine neue Stufe wartet
       b.classList.toggle('fresh', id !== this.tab && vis.some(d => this.placeOf(d).tab === id && this.isFresh(d)));
+      // Runde 33: Reiter mit einem „lohnt sich“-Upgrade oder dem Spar-Ziel bekommt ein kleines Zeichen
+      b.classList.toggle('hastop', vis.some(d => this.placeOf(d).tab === id && this.marks.top.has(d.id)));
+      b.classList.toggle('hasgoal', !!s.saveGoal && vis.some(d => d.id === s.saveGoal && this.placeOf(d).tab === id));
     }
     // Runde 12: kaufbare Upgrades je Gebäude (Zahl an der Gebäude-Reihe) und je Ort in der Welt (goldener Pfeil)
     this.hints.clear();
@@ -765,10 +909,28 @@ export class UpgradePanel {
       const locked = false; // Runde 5: über der Tiefen-Grenze immer kaufbar, nur sehr teuer
       const over = !atMax && lvl >= cap; // über der Tiefen-Stufe: kaufbar, aber ×OVERCAP teurer (jede weitere noch teurer)
       const want = s.buyMode === 0 ? 0 : s.buyMode;
-      let { n, cost } = bulkCost(r.def, lvl, s.ore, want, costMult(s, r.def), cap, memOf(s, r.def), max);
+      const isGoal = r.def.id === s.saveGoal, budget = this.budget(r.def);
+      let { n, cost } = bulkCost(r.def, lvl, budget, isGoal ? 1 : want, costMult(s, r.def), cap, memOf(s, r.def), max);
       if (s.buyMode === 0 && n === 0) ({ n, cost } = bulkCost(r.def, lvl, Infinity, 1, costMult(s, r.def), cap, memOf(s, r.def), max));
-      const can = !atMax && !locked && n > 0 && cost <= s.ore && hasMats(s, r.def.id);
+      const can = !atMax && !locked && n > 0 && cost <= budget && hasMats(s, r.def.id);
       r.el.classList.toggle('can', can);
+      // Runde 33: Spar-Ziel und wichtige Upgrades markieren; „gesperrt fürs Ziel“ = genug Erz, aber zurückgelegt
+      r.el.classList.toggle('goal', isGoal);
+      const held = !atMax && !isGoal && n > 0 && cost <= s.ore && cost > budget;
+      r.el.classList.toggle('held', held);
+      const mk = atMax || r.def.autoOf ? '' : this.marks.top.has(r.def.id) ? 'top' : this.marks.opens.has(r.def.id) ? 'opens' : '';
+      if ((r.el.dataset.mark || '') !== mk) {
+        r.el.dataset.mark = mk;
+        r.nm.querySelector('.kmark')?.remove();
+        if (mk) {
+          const b = document.createElement('span');
+          b.className = 'kmark ' + mk;
+          b.textContent = mk === 'top' ? '★ lohnt' : '◆ öffnet';
+          b.title = mk === 'top' ? 'Bringt gerade am meisten Fortschritt für sein Erz' : 'Erste Stufe öffnet Neues (Gebäude oder weitere Upgrades)';
+          r.nm.insertBefore(b, r.lv);
+        }
+      }
+      if (r.pin) r.pin.classList.toggle('on', isGoal);
       r.el.classList.toggle('max', atMax);
       r.el.classList.toggle('locked', locked);
       r.el.setAttribute('aria-disabled', String(!can));
@@ -816,7 +978,8 @@ export class UpgradePanel {
         continue;
       }
       const tip = locked ? `Grab tiefer: die nächste Stufe gibt es ab ${nextCapDepth(r.def, lvl)} m.` : over ? `Tiefen-Stufe erreicht: jede Stufe mehr kostet ×${fmt(OVERCAP)} und mehr. Ab ${nextCapDepth(r.def, lvl)} m wird sie wieder normal teuer.` : '';
-      if (r.el.title !== tip) r.el.title = tip;
+      const tip2 = held ? 'Erz ist fürs Spar-Ziel zurückgelegt (oben in der Leiste lösen)' + (tip ? ' · ' + tip : '') : tip;
+      if (r.el.title !== tip2) r.el.title = tip2;
       // Erinnerung: Stufe schon in einem früheren Lauf gekauft -> billiger
       const mem = !atMax && !locked && lvl < memOf(s, r.def);
       if (r.ct.classList.contains('mem') !== mem) { r.ct.classList.toggle('mem', mem); r.ct.title = mem ? 'Erinnerung: kennst du schon aus dem letzten Lauf, kostet nur ein Viertel' : ''; }

@@ -75,7 +75,7 @@ import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
 import { CRUST_VALUE, RUBBLE_VALUE, ZONE_GLOW, ZoneFx } from './zones';
 import { ZONE_BY_ORE } from '../data/zones';
-import { blockLabel } from '../data/blockinfo';
+import { blockHelp, blockLabel } from '../data/blockinfo';
 import { DigPlans, type DigPlan } from './digplans';
 import { Builder } from './build';
 import { EXP_START_WOOD } from '../data/build';
@@ -2962,7 +2962,10 @@ export class Game {
     // Erster Eindruck (Wunsch der Person): kurz sagen, was das für ein Block ist (nicht im Nebel)
     if (f.isAlive(i) && !this.fog.hidden(i)) {
       const a = f.anchor(i), ore = f.ore(i), [bx, by] = f.center(a);
-      this.float(bx, by - 22, blockLabel(ore, f.special[a] || '', ORE_VALUE[ore] || 1), '#ffffff', 6);
+      // Runde 33: und was er macht (gesperrte Arten sagen es gleich selbst über blocks.hint), als ein Text
+      const help = f.isLocked(i) && f.kindOf(i) ? '' : blockHelp(f.special[a] || '', f.formClosed(a));
+      const label = blockLabel(ore, f.special[a] || '', ORE_VALUE[ore] || 1);
+      this.float(bx, by - 22, help ? `${label}: ${help}` : label, '#ffffff', 6);
     }
     if (this.blocks.hint(i) || this.expedition.plus.hint(i)) { this.userActed(); return true; }
     const msg = this.build.toggleMark(i);
