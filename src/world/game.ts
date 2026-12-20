@@ -103,6 +103,8 @@ import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
 export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
+/** Runde 41: ab so vielen Sekunden Stillstand werden unerreichbare Blöcke versiegelt (Field.sealStuck). */
+export const STUCK_SEAL_AFTER = 300;
 /** Ruhiger Anfang: so viele Spiel-Sekunden lang nur Wichtiges in der Meldungs-Spur (Runde 39). */
 export const CALM_START_SEC = 600;
 import { noteMoment } from '../data/recap';
@@ -580,6 +582,7 @@ export class Game {
   /** Wand-Brecher (Runde 22), nicht gespeichert */
   breaker: Breaker = newBreaker();
   private stallCheckT = 0;
+  private stuckCheckT = 0;
   /** wie oft das Sicherheitsnetz die letzten Blöcke einstürzen ließ (für den Bot) */
   collapses = 0;
   /** Sekunden seit dem letzten abgebauten Block */
@@ -3777,6 +3780,14 @@ export class Game {
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
     // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
+    // Runde 41: ab 5 min Stillstand jede Minute Blöcke versiegeln, an die Krümel gar nicht herankommen (Field.sealStuck)
+    if (this.stallT > STUCK_SEAL_AFTER) {
+      this.stuckCheckT += dt;
+      if (this.stuckCheckT >= 60) {
+        this.stuckCheckT -= 60;
+        if (this.field.sealStuck() > 0) this.checkCleared();
+      }
+    } else this.stuckCheckT = 0;
     if (this.stallT > 1800) {
       this.stallCheckT += dt;
       if (this.stallCheckT >= 60) {
