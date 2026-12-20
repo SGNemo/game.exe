@@ -590,6 +590,7 @@ export class Zoo {
     for (let i = 0; i < f.special.length; i++) {
       const sp = f.special[i];
       if ((sp !== 'cage' && sp !== 'amber' && sp !== 'burrow') || f.hp[i] <= 0) continue;
+      if (g.fog.hidden(i)) continue; // Runde 31: kein Käfig, der allein im Nebel schwebt
       const [x, y] = f.center(i);
       if (sp !== 'cage' && hasAnim('rescue', 'amber_block')) {
         // Runde 15: Bernstein bzw. Tierbau im Fels

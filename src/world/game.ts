@@ -3614,7 +3614,7 @@ export class Game {
       if (k.mode === 'sleep' || k.mode === 'dead') continue; // schläft im Haus / liegt im Grab
       if (k.tpT && k.tpT > 0) continue; // gerade im Portal-Wirbel
       if (!this.inView(k.x, k.y, 24)) continue;
-      if (this.fogAlpha(k.x, k.y - 4) > 0.9) continue; // z. B. Geist im Fels: im dichten Nebel nicht zu sehen
+      if (this.fogAlpha(k.x, k.y - 4) > 0.65) continue; // z. B. Geist im Fels: im dichten Nebel nicht zu sehen
       const moving = Math.hypot(k.vx, k.vy) >= 5;
       const ws = workerSheet(k.kind, hasSheet);
       const sh = sheets[ws.sheet];
@@ -4804,7 +4804,7 @@ export class Game {
       if (sx + R < 0 || sy + R < 0 || sx - R > W || sy - R > H) return;
       // Licht im Nebel stanzt kein Loch in die Dunkelheit (sonst schaut dort der schwarze Nebel als dunkler Fleck durch)
       const fa = this.fogAlpha(wx, wy);
-      if (fa >= 0.98) return;
+      if (fa >= 0.7) return;
       d.globalAlpha = a * (1 - fa);
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
