@@ -7,6 +7,7 @@
  * - Schatten an festem Fels (Umgebungs-Verdeckung): die Höhle wirkt dort tiefer.
  * Alles rein aus Feld + Saat (kein rnd(), nichts in update) → Bot unverändert. Je Bild nur ein drawImage.
  */
+import { inCluster } from './bgclusters';
 import { BLOCK } from './field';
 import { vnoise2, SUB, type CaveMap } from './cavemix';
 import { ALL_CAVES, hash } from './scenery';
@@ -110,7 +111,9 @@ export interface Drip { x: number; y: number; w: number; len: number; up: boolea
  * Ferne Tropfsteine (Welt-Pixel relativ zum Feld): hängend an gedachten Decken-Linien, stehend an Boden-Linien,
  * in Gruppen statt gleichmäßig verteilt. Rein, fest je Feld.
  */
-export function planDrips(W: number, H: number, seed: number): Drip[] {
+/** Runde 35: Tropfstein-Gruppen in Haufen (Größe in 90-px-Plätzen, Anteil). */
+export const DRIP_GROUP = 4, DRIP_SHARE = 0.4;
+export function planDrips(W: number, H: number, seed: number, grouped = true): Drip[] {
   const out: Drip[] = [];
   const lines = Math.max(2, Math.round(H / 150));
   for (let l = 0; l < lines; l++) {
@@ -119,14 +122,16 @@ export function planDrips(W: number, H: number, seed: number): Drip[] {
     // Gruppen entlang der Linie
     for (let gx = 0; gx < W; gx += 90) {
       const h = hash(gx, l, seed + 411);
-      if (h % 100 < 45) continue;
+      // Runde 35: Gruppen nur in Haufen mit langen Lücken, jede Gruppe auf eigener Höhe (keine durchgehende Reihe)
+      if (grouped ? !inCluster(gx / 90, l * 2.5, DRIP_GROUP, DRIP_SHARE, seed + 413) || h % 100 < 20 : h % 100 < 45) continue;
       const n = 2 + (h >>> 7) % 4;
+      const gy = grouped ? baseY + ((h >>> 11) % 41) - 20 : baseY;
       let x = gx + (h >>> 3) % 40;
       for (let k = 0; k < n && x < W; k++) {
         const hk = hash(x, l * 31 + k, seed + 412);
         const w = 4 + (hk % 7) * 2;
         const len = 10 + ((hk >>> 4) % 38) + (k === 1 ? 14 : 0);
-        out.push({ x, y: baseY + ((hk >>> 9) % 9) - 4, w, len, up });
+        out.push({ x, y: gy + ((hk >>> 9) % 9) - 4, w, len, up });
         x += w + 2 + (hk >>> 12) % 16;
       }
     }
@@ -147,6 +152,8 @@ interface FieldLike {
 export class BackWall {
   /** Vergleich ohne Relief: `?wand=0` oder `game.scenery.wall.on = false`. */
   on = typeof location === 'undefined' || !/[?&]wand=0/.test(location.search);
+  /** Runde 35: Tropfsteine in Haufen (false = alte Reihen, nur zum Vergleich). */
+  groupDrips = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
   private key = '';
   private cv: HTMLCanvasElement | null = null;
 
@@ -159,7 +166,7 @@ export class BackWall {
     let solidN = 0;
     for (let i = 0; i < f.solid.length; i++) if (f.solid[i]) solidN += i;
     const ready = farOf(map.sub(0, 0)) ? 1 : 0;
-    const key = `${map.key}|${f.seed}|${solidN}|${ready}`;
+    const key = `${map.key}|${f.seed}|${solidN}|${ready}|${this.groupDrips}`;
     // Grundbild und Relief in zwei Bildern malen, damit der Feldwechsel nicht stockt
     if (key !== this.key || !this.cv) { this.key = key; this.cv = this.paint(f, map, farOf); this.pending = true; }
     else if (this.pending) { this.pending = false; this.addRelief(f, map); }
@@ -423,7 +430,7 @@ export class BackWall {
 
   /** Ferne Tropfsteine und Säulen als dunkle Silhouetten in der Farbe der Höhle, mit heller Kante links. */
   private drips(x: CanvasRenderingContext2D, map: CaveMap, seed: number, W: number, H: number, tints: number[][], quietOf: number[]) {
-    for (const dr of planDrips(W, H, seed)) {
+    for (const dr of planDrips(W, H, seed, this.groupDrips)) {
       const sx = Math.min(map.w - 1, Math.floor((dr.x / BLOCK) * SUB)), sy = Math.max(0, Math.min(map.h - 1, Math.floor((dr.y / BLOCK) * SUB)));
       const ci = map.sub(sx, sy), q = quietOf[ci];
       if (q < 1) continue; // in der Weite der Leere keine Tropfsteine
