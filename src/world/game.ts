@@ -5472,6 +5472,8 @@ export class Game {
     return c;
   }
   private darkCv: HTMLCanvasElement | null = null;
+  /** Runde 43c: gesetzt = Lichtinseln nur sammeln (x, y, R, a in CSS-Pixeln), die Grafikkarte stanzt sie (world/gpulight.ts) */
+  gpuLights: number[] | null = null;
   private lightCv: HTMLCanvasElement | null = null;
   /** Dunkelheit mit Lichtinseln (Fackeln, Laternen der Krümel, Kugeln, Fächer). */
   private renderDark(ctx: CanvasRenderingContext2D) {
@@ -5535,6 +5537,7 @@ export class Game {
         d.fillRect(0, 0, pw, Math.min(ph, sy / 2));
       }
     }
+    const gl = this.gpuLights;
     const light = (wx: number, wy: number, r: number, a = 1) => {
       const [sx, sy] = this.toScreen(wx, wy);
       const R = r * this.zoom;
@@ -5542,6 +5545,7 @@ export class Game {
       // Licht im Nebel stanzt kein Loch in die Dunkelheit (sonst schaut dort der schwarze Nebel als dunkler Fleck durch)
       const fa = this.fogAlpha(wx, wy);
       if (fa >= 0.8) return;
+      if (gl) { gl.push(sx, sy, R, Math.min(1, a * (1 - fa))); return; } // Runde 43c: Lichtinseln malt die Grafikkarte
       d.globalAlpha = a * (1 - fa);
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
@@ -5593,7 +5597,7 @@ export class Game {
     // eigene Ebene: der Browser skaliert sie beim Zusammensetzen hoch; Vignette als fertiges Bild dazu
     if (dc === this.layers.dark) {
       d.globalCompositeOperation = 'source-over';
-      d.drawImage(this.vignette(pw, ph), 0, 0);
+      if (!gl) d.drawImage(this.vignette(pw, ph), 0, 0); // mit Grafikkarte macht der Shader die Vignette
       return;
     }
     ctx.save();
