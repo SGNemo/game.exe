@@ -72,7 +72,7 @@ describe('Glücksautomat in der Welt', () => {
     s.upgrades.jackpot = 5; s.upgrades.fever = 2; s.upgrades.hotbin = 4; s.oreRate = 10; s.unlocked.gamble = 1;
     const calls: string[] = [];
     const g = {
-      s, st: computeStats(s), binCount: 15, binW: 20, boardLeft: -150, boardRight: 150, boardTop: 0, binTop: 200, shake: 0, banner: null as unknown,
+      s, st: computeStats(s), headless: true, awaySec: 0, binCount: 15, binW: 20, boardLeft: -150, boardRight: 150, boardTop: 0, binTop: 200, shake: 0, banner: null as unknown,
       ring() {}, flash() {}, sparkle() {}, confetti() {}, boom() {}, chips() {}, float(_x: number, _y: number, t: string) { calls.push(t); },
       addOre(v: number) { s.ore += v; }, addShards(n: number) { s.shards += n; }, addToDrop() { calls.push('drop'); }, emitPack() { calls.push('pack'); },
     };

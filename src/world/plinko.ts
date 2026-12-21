@@ -17,6 +17,9 @@ import { PlinkoFun } from './plinkofun';
 import { SpecialPegs } from './spezialnaegel';
 import { Zielfach } from './zielfach';
 import { outlined } from './label';
+import { CoinShower } from './coinshower';
+import { glowPx } from './glow';
+import { coinBurst, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
 
 export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet';
 export interface Ball {
@@ -87,6 +90,9 @@ export class PlinkoExtras {
   /** Runde 39: Zielfach (Klick wählt ein Fach, Treffer-Leiste, Volltreffer) */
   readonly ziel: Zielfach;
   private coinFly: { x: number; y: number; t: number }[] = [];
+  /** Runde 43: Münzen springen bei Gewinnen aus dem Automaten; Gewinne hintereinander (nur Anzeige). */
+  shower = new CoinShower();
+  private streak = 0;
   private lastReels: Sym[] = ['seven', 'seven', 'seven'];
   private lastGrid: Sym[][] = [['star', 'clover', 'ball'], ['seven', 'seven', 'seven'], ['ball', 'shard', 'ore']];
   /** Runde 11: offene Freispiele der Bonus-Runde */
@@ -259,7 +265,7 @@ export class PlinkoExtras {
     if (Math.abs(wx - sx) > w / 2 + 6 || Math.abs(wy - sy) > h / 2 + 24) return false;
     if (this.spin && !this.spin.done || this.freeLeft > 0) return true;
     const s = this.g.s;
-    if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(false); return true; }
+    if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(true); return true; }
     const cost = this.spinCost();
     if (s.ore < cost || !canSpend(s, cost)) {
       // Runde 33: Erz fürs Spar-Ziel bleibt liegen
@@ -425,14 +431,21 @@ export class PlinkoExtras {
     // Münzen fliegen zum Automaten
     for (const c of this.coinFly) c.t += dt * 1.6;
     this.coinFly = this.coinFly.filter(c => c.t < 1);
-    // Automat: Münzen drehen von selbst
+    // Automat: Freispiele laufen von selbst. Münzen (Runde 43, Wunsch der Person): lange nur von Hand, ein Gast dreht
+    // sie erst, wenn du länger weg bist; spät im Spiel (data/gamblehand.ts) wieder von selbst. Bot: immer sofort.
     if (!this.spin && this.freeLeft > 0 && this.slotOn()) { this.freeLeft--; this.startSpin(false, true); }
-    else if (!this.spin && s.gamble.tokens > 0 && this.slotOn()) { s.gamble.tokens--; this.startSpin(false); }
+    else if (!this.spin && s.gamble.tokens > 0 && this.slotOn() && mayAutoPlay(s, g.awaySec, g.headless)) { s.gamble.tokens--; this.startSpin(false); }
+    if (!g.headless) this.shower.update(dt);
     const sp = this.spin;
     if (sp) {
       const before = sp.t;
       sp.t += dt;
       for (let i = 0; i < sp.stops.length; i++) if (before < sp.stops[i] && sp.t >= sp.stops[i]) sfx('tick', 0.6 + i * 0.25);
+      // Runde 43: Spannung hörbar machen – die letzte Walze dreht länger, dazu Herzschlag
+      if (!g.headless && sp.stops.length >= 3 && sp.stops[2] - sp.stops[1] > 1 && sp.t > sp.stops[1] && !sp.done) {
+        const k0 = Math.floor((before - sp.stops[1]) / 0.55), k1 = Math.floor((sp.t - sp.stops[1]) / 0.55);
+        if (k1 !== k0 || before <= sp.stops[1]) sfx('heartbeat', 1 + 0.08 * Math.max(0, k1));
+      }
       if (!sp.done && sp.t > 0.1 && Math.floor(sp.t * 14) !== Math.floor(before * 14)) sfx('tick', 1.6);
       if (!sp.done && sp.t >= sp.stops[sp.stops.length - 1]) {
         sp.done = true;
@@ -476,12 +489,22 @@ export class PlinkoExtras {
         const [x, y] = this.slotPos();
         if (tier === 4) { sfx('legendary'); sfx('holo'); g.shake = Math.max(g.shake, 10); g.confetti(x, y - 20, 120); g.boom(x, y - 10, 40, 1.4); }
         else if (tier === 3) { sfx('legendary'); g.shake = Math.max(g.shake, 8); g.confetti(x, y - 20, 80); g.boom(x, y - 10, 30, 1.2); }
-        else if (tier === 2) { sfx('epic'); g.shake = Math.max(g.shake, 4); g.confetti(x, y - 20, 40); g.flash(x, y, '#fff2c8', 30); }
+        else if (tier === 2) { sfx('epic'); g.shake = Math.max(g.shake, 4); g.confetti(x, y - 20, 40); }
         else if (tier === 1) { sfx('win'); g.sparkle(x, y - 10, 12); }
         if (vier) { /* Schriftzug kommt aus payVier */ }
         else if (sp.bonus) { /* Schriftzug kommt aus der Bonus-Runde */ }
         else if (tier >= 2 && prize.kind !== 'jackpot' && (best ? best.tier >= 2 : true)) g.banner = { text: 'DRILLING!', sub: sp.label, life: 2.6, color: SYM_COLOR[lineReels[0]] };
-        g.float(x, this.slotBox().cy - this.slotBox().h / 2 - 16, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#ffffff' : '#b8b0d0', tier >= 2 ? 12 : 9);
+        g.float(x, this.slotBox().cy - this.slotBox().h / 2 - 16, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#f6e6b0' : '#b8b0d0', tier >= 2 ? 12 : 9);
+        // Runde 43: Münzregen aus der Schale, Beinahe-Treffer, Glückssträhne (nur Optik)
+        this.streak = tier > 0 ? this.streak + 1 : 0;
+        if (!g.headless) {
+          const box = this.slotBox(), fl = g.boardHall?.box().floor;
+          const n = coinBurst(Math.min(4, tier + (sp.bonus || vier ? 1 : 0)));
+          if (n) this.shower.burst(box.cx, box.cy + box.h * 0.3, n, (fl ?? box.cy + box.h / 2 + 20) - 4);
+          if (slotNearMiss(lineReels, tier)) { sfx('nearmiss'); g.float(x, this.slotBox().cy - this.slotBox().h / 2 - 30, 'Knapp am Drilling vorbei!', '#ffb070', 12); }
+          const st = streakText(this.streak);
+          if (st) g.float(x, this.slotBox().cy - this.slotBox().h / 2 - 44, st, '#ffd166', 10);
+        }
       }
       if (sp.done) {
         sp.show += dt;
@@ -616,7 +639,16 @@ export class PlinkoExtras {
     this.renderSlotBody(ctx, t);
     ctx.restore();
     // fliegende Münzen (Welt-Koordinaten)
-    const { cx, cy } = this.slotBox();
+    const { cx, cy, h } = this.slotBox();
+    // Runde 43: Münzen warten auf dich (lange nur von Hand): sanfter warmer Schein und ein Hinweis
+    const gs = this.g.s.gamble;
+    if (gs.tokens > 0 && !this.spin && !mayAutoPlay(this.g.s, this.g.awaySec, this.g.headless)) {
+      glowPx(ctx, cx, cy, 46, 'warm', 0.35 + 0.12 * Math.sin(t * 1.6));
+      ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
+      outlined(ctx, 'Klick: drehen!', cx, cy - h / 2 - 20 + Math.round(Math.sin(t * 2) * 1.5));
+      ctx.textAlign = 'left';
+    }
+    this.shower.render(ctx);
     for (const c of this.coinFly) {
       const e = c.t * c.t;
       const x = c.x + (cx - c.x) * e, y = c.y + (cy - c.y) * e - Math.sin(c.t * Math.PI) * 30;
