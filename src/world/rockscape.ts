@@ -11,6 +11,7 @@
  * Der Fels wird je Feld einmal in eine Leinwand gemalt (`Rockscape.sync`), nur die Kanten-Details laufen je Bild.
  * Kein rnd(), nichts in `update` → Bot und Balancing bleiben gleich. Vergleich mit altem Aussehen: `?kulisse=0`.
  */
+import { runAll, runSlice, type Job } from './slicejob';
 import type { Game } from './game';
 import type { Field, Rock } from './field';
 import { BLOCK } from './field';
@@ -748,7 +749,7 @@ function paintMotif(b: Brush, m: Motif, lights: Light[]) {
 // ---------------------------------------------------------------- Welt-Teil
 
 interface Cache {
-  key: string; cv: HTMLCanvasElement | null; W: number; H: number;
+  key: string; dims?: string; cv: HTMLCanvasElement | null; W: number; H: number;
   mask: Uint8Array; stil: FelsStil[]; motifs: Motif[]; lights: Light[]; gx0: number; gy0: number;
   ctx?: CanvasRenderingContext2D; img?: ImageData; px?: Uint32Array; alpha?: Uint8Array;
   base?: Float32Array; dist?: Uint8Array; sig?: Uint8Array; rocks?: number[];
@@ -777,8 +778,22 @@ export class Rockscape {
 
   /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). */
   sync(): Cache {
-    const f = this.g.field, key = this.key(f);
-    if (this.c && this.c.key === key) { this.refresh(f, this.c); return this.c; }
+    const f = this.g.field, key = this.key(f), dims = `${f.depth0}|${f.cols}|${f.seed}|${f.left}`; // Runde 43: ohne Reihen (Feld wächst nach unten)
+    if (this.c && this.c.key === key) { this.job = null; this.jobKey = ''; this.refresh(f, this.c); return this.c; }
+    // Runde 43: dasselbe Feld, nur Fels geändert: neues Bild in Häppchen, bis dahin bleibt das alte (kein Stocker)
+    if (this.c?.cv && this.c.dims === dims && typeof document !== 'undefined') {
+      if (this.jobKey !== key) { this.jobKey = key; this.job = this.build(f, key, dims); }
+      if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; return this.c; }
+      if (this.c.H === f.rows * BLOCK) this.refresh(f, this.c);
+      return this.c;
+    }
+    this.job = null; this.jobKey = '';
+    return runAll(this.build(f, key, dims));
+  }
+  private job: Job<Cache> | null = null;
+  private jobKey = '';
+
+  private *build(f: Field, key: string, dims: string): Job<Cache> {
     const cols = f.cols, rows = f.rows, N = cols * rows;
     const mask = new Uint8Array(N);
     for (let i = 0; i < N; i++) mask[i] = this.isRock(f, i) ? 1 : 0;
@@ -817,8 +832,9 @@ export class Rockscape {
       (x, y) => { try { return this.g.scenery.caveCell(x, y - 1).id; } catch { return ''; } });
     const cover = new Uint8Array(N);
     for (const t of tops) for (let k = 0; k < t.w; k++) cover[t.y * cols + t.x + k] = 1;
-    const c: Cache = { key, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0, tops, cover };
-    if (typeof document !== 'undefined' && mask.some(v => v)) this.paint(f, c);
+    const c: Cache = { key, dims, cv: null, W: cols * BLOCK, H: rows * BLOCK, mask, stil, motifs, lights: [], gx0, gy0, tops, cover };
+    yield;
+    if (typeof document !== 'undefined' && mask.some(v => v)) yield* this.paint(f, c);
     this.c = c;
     return c;
   }
@@ -829,7 +845,7 @@ export class Rockscape {
    * gemischt. Umriss und runde Kanten nur zur offenen Höhle; zu Blöcken ein weicher Saum ohne Fugen.
    * Wird ein Nachbar-Block abgebaut, malt `refresh` nur die betroffenen Zellen neu.
    */
-  private paint(f: Field, c: Cache) {
+  private *paint(f: Field, c: Cache): Job<void> {
     const { W, H, mask, stil } = c, cols = f.cols, rows = f.rows, N = cols * rows;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
@@ -851,6 +867,7 @@ export class Rockscape {
     // Grundfarbe je Zelle (auch Blöcke, damit der Übergang weich wird)
     const base = new Float32Array(N * 3), rv = this.g.rockVariety;
     for (let j = 0; j < N; j++) {
+      if ((j & 511) === 511) yield;
       const x = j % cols, y = (j - x) / cols, rock = this.g.shownRock(j);
       let [r, gg, bb] = parseCol(rv.baseColor(rock));
       const t = rv.tintAt(rock, f.xc(x), c.gy0 + y);
@@ -866,9 +883,9 @@ export class Rockscape {
     c.base = base;
     c.sig = new Uint8Array(N);
     c.rocks = [];
-    for (let i = 0; i < N; i++) if (mask[i]) { c.rocks.push(i); c.sig[i] = this.sigOf(f, c, i); this.paintCell(f, c, i); }
+    for (let i = 0; i < N; i++) if (mask[i]) { c.rocks.push(i); c.sig[i] = this.sigOf(f, c, i); this.paintCell(f, c, i); if ((c.rocks.length & 31) === 0) yield; }
     const lights: Light[] = [];
-    for (const m of c.motifs) this.paintMotifInto(c, m, lights);
+    for (const m of c.motifs) { this.paintMotifInto(c, m, lights); yield; }
     ctx.putImageData(img, 0, 0);
     c.lights = lights;
   }
@@ -1023,7 +1040,7 @@ export class Rockscape {
     const x0 = Math.max(0, Math.floor(v.x0 - f.left)), x1 = Math.min(c.W, Math.ceil(v.x1 - f.left));
     if (y1 <= y0 || x1 <= x0) return;
     ctx.drawImage(c.cv, x0, y0, x1 - x0, y1 - y0, f.left + x0, y0, x1 - x0, y1 - y0);
-    this.renderEdges(ctx, c, r0);
+    if (!g.lite) this.renderEdges(ctx, c, r0);
   }
 
   private batch = new RectBatch();
@@ -1032,7 +1049,7 @@ export class Rockscape {
   private renderEdges(ctx: CanvasRenderingContext2D, c: Cache, r0: number) {
     const g = this.g, f = g.field, v = g.view, t = g.time, cols = f.cols;
     const cx0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK) - 1), cx1 = Math.min(cols - 1, Math.ceil((v.x1 - f.left) / BLOCK));
-    const cy0 = Math.max(r0, Math.floor(v.y0 / BLOCK) - 1), cy1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
+    const cy0 = Math.max(r0, Math.floor(v.y0 / BLOCK) - 1), cy1 = Math.min(Math.min(f.rows, c.H / BLOCK) - 1, Math.ceil(v.y1 / BLOCK));
     const near = g.zoom >= 1.4;
     const B = this.batch, R = (st: string, x: number, y: number, w: number, h: number) => B.add(st, x, y, w, h);
     const glows: [number, number, string, number, number?][] = [];

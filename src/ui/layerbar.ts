@@ -20,6 +20,7 @@ export class LayerBar {
   private drop = document.getElementById('drop') as HTMLElement;
   private key = '';
   private posKey = '';
+  private placedAt = -1e9;
 
   constructor() {
     const place = () => this.place();
@@ -56,6 +57,8 @@ export class LayerBar {
     this.left.textContent = grow ? 'wächst …' : leftText(f.alive, f.peak);
     this.fill.style.width = grow ? '0%' : `${(done * 100).toFixed(1)}%`;
     this.el.classList.toggle('done', !grow && f.alive <= 0);
-    this.place();
+    // Leistung (Runde 43): Lage abfragen erzwingt ein Layout; Größe/Seite melden die Beobachter, sonst höchstens 1× je Sekunde
+    const now = performance.now();
+    if (now - this.placedAt > 1000) { this.placedAt = now; this.place(); }
   }
 }
