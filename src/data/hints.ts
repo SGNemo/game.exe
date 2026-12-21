@@ -6,6 +6,7 @@ import type { Stats } from '../stats';
 import { fmt } from '../format';
 import { bestUpgrade, rankUpgrades, dmgScore, reachScore, totalScore } from './advisor';
 import { canKernbruch, kernGain } from './progress';
+import { breakerLine, kernPayoff, kernPayoffText, type BreakerState } from './wall';
 
 /** Was das Spiel gerade über den Stillstand weiß (kommt aus der Game-Laufzeit). */
 export interface StallInfo {
@@ -18,10 +19,12 @@ export interface StallInfo {
   /** gesammelte Kugeln im Speicher und Speichergröße */
   store: number;
   storeCap: number;
+  /** Wand-Brecher (Runde 43, It's-Fine-Wände): lädt er, wirkt er? */
+  breaker?: BreakerState | null;
 }
 
 export type HintKind = 'packs' | 'kern' | 'hard' | 'store' | 'slow';
-export interface Hint { kind: HintKind; text: string; upgrade?: string }
+export interface Hint { kind: HintKind; text: string; upgrade?: string; /** zweite Zeile: Wand-Brecher */ sub?: string }
 
 /** Ab so vielen Sekunden ohne Fortschritt zeigt das Spiel einen Tipp. */
 export const HINT_AFTER_SEC = 150;
@@ -29,8 +32,16 @@ export const HINT_AFTER_SEC = 150;
 /** Liefert einen Tipp, wenn es gerade nicht weitergeht (sonst null). */
 export function stuckHint(s: GameState, st: Stats, info: StallInfo, force = false): Hint | null {
   if (!force && info.stallSec < HINT_AFTER_SEC && info.sinceBreak < HINT_AFTER_SEC / 2) return null;
+  const h = baseHint(s, st, info);
+  if (h && info.breaker) h.sub = (h.kind === 'kern' ? 'Oder warten: ' : '') + breakerLine(info.breaker);
+  return h;
+}
+
+function baseHint(s: GameState, st: Stats, info: StallInfo): Hint | null {
   if (canKernbruch(s) && kernGain(s) > 0 && info.stallSec > HINT_AFTER_SEC * 2) {
-    return { kind: 'kern', text: `Am Kern! Kernbruch = Neustart mit ${oreTxt(kernGain(s), 'Kernsplitter')} für dauerhafte Upgrades.` };
+    const p = kernPayoff(s);
+    const shards = oreTxt(kernGain(s), 'Kernsplitter');
+    return { kind: 'kern', text: p ? kernPayoffText(p, shards) : `Am Kern! Kernbruch = Neustart mit ${shards} für dauerhafte Upgrades.` };
   }
   if (st.krumel <= 0) { // Runde 5: Start ohne Krümel
     return { kind: 'slow', upgrade: 'more', text: 'Noch kein Krümel: kauf „Mehr Krümel“.' };
