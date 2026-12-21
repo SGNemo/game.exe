@@ -102,3 +102,41 @@ describe('Haken- und Zonen-Boni (Runde 37)', () => {
     }
   });
 });
+
+describe('Lauf-Themen (Runde 43)', () => {
+  it('jedes Thema hat Plus und Minus und nur echte Boni', async () => {
+    const { RUN_THEMES, BOON_BY_ID, boonStats } = await import('../src/data/boons');
+    expect(RUN_THEMES.length).toBeGreaterThanOrEqual(5);
+    for (const t of RUN_THEMES) {
+      for (const id of t.boons) expect(BOON_BY_ID[id], id).toBeTruthy();
+      const st = boonStats({}, t.id);
+      const worse = st.dmg < 1 || st.speed < 1 || st.bite > 1 || st.rest > 1;
+      const better = st.dmg > 1 || st.speed > 1 || st.ore > 1 || st.offH > 0 || st.crit > 0 || st.luck > 0;
+      expect(worse && better, t.id).toBe(true);
+    }
+  });
+  it('erst ab dem 1. Kernbruch, einmal je Lauf, nie das letzte Thema', async () => {
+    const { themeDue, rollThemes, bestTheme, fixBoons } = await import('../src/data/boons');
+    expect(themeDue(0, undefined)).toBe(false);
+    expect(themeDue(1, undefined)).toBe(true);
+    expect(themeDue(1, { have: {}, offers: [], n: 0, theme: 'erzrausch' })).toBe(false);
+    for (let i = 0; i < 100; i++) {
+      const ids = rollThemes('erzrausch', rand);
+      expect(ids.length).toBe(3);
+      expect(new Set(ids).size).toBe(3);
+      expect(ids).not.toContain('erzrausch');
+      expect(ids).toContain(bestTheme(ids));
+    }
+    expect(fixBoons({ have: {}, offers: [], n: 0, theme: 'gibtsnicht' })!.theme).toBeUndefined();
+    expect(fixBoons({ have: {}, offers: [], n: 0, themeOffer: ['glueckstag', 'x'] })!.themeOffer).toEqual(['glueckstag']);
+  });
+  it('Boni des Themas kommen öfter', async () => {
+    const { rollBoons } = await import('../src/data/boons');
+    let a = 0, b = 0;
+    for (let i = 0; i < 2000; i++) {
+      if (rollBoons({}, true, rand, 3, -1).includes('klee')) a++;
+      if (rollBoons({}, true, rand, 3, -1, ['klee']).includes('klee')) b++;
+    }
+    expect(b).toBeGreaterThan(a * 1.5);
+  });
+});

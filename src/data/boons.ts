@@ -66,7 +66,11 @@ export const BOON_QUEUE = 3;
 /** Wahl aus so vielen Boni */
 export const BOON_CHOICES = 3;
 
-export interface BoonState { have: Record<string, number>; offers: string[][]; n: number; auto?: number }
+export interface BoonState {
+  have: Record<string, number>; offers: string[][]; n: number; auto?: number;
+  /** Runde 43: Lauf-Thema (ab dem 1. Kernbruch) und die angebotenen Themen, solange noch nicht gewählt */
+  theme?: string; themeOffer?: string[];
+}
 export const newBoons = (): BoonState => ({ have: {}, offers: [], n: 0 });
 
 /** Ältere oder kaputte Stände reparieren. */
@@ -76,7 +80,13 @@ export function fixBoons(b: unknown): BoonState | undefined {
   const have: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.have || {})) if (BOON_BY_ID[k] && Number(v) > 0) have[k] = Math.min(Math.floor(Number(v)), BOON_BY_ID[k].max || 0);
   const offers = Array.isArray(o.offers) ? o.offers.filter(a => Array.isArray(a)).map(a => a.filter(id => BOON_BY_ID[id])).filter(a => a.length).slice(0, BOON_QUEUE) : [];
-  return { have, offers, n: Math.max(0, Number(o.n) || 0), auto: Math.max(0, Number(o.auto) || 0) };
+  const out: BoonState = { have, offers, n: Math.max(0, Number(o.n) || 0), auto: Math.max(0, Number(o.auto) || 0) };
+  if (typeof o.theme === 'string' && THEME_BY_ID[o.theme]) out.theme = o.theme;
+  if (!out.theme && Array.isArray(o.themeOffer)) {
+    const t = o.themeOffer.filter(id => THEME_BY_ID[id]);
+    if (t.length) out.themeOffer = t;
+  }
+  return out;
 }
 
 /**
@@ -96,14 +106,15 @@ export function boonOpen(b: BoonDef, have: Record<string, number>, packsOn: bool
 }
 
 /** Zieht bis zu n verschiedene Boni nach Seltenheit. Ein Dauer-Bonus ist immer dabei, solange es einen gibt. */
-export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: () => number, n = BOON_CHOICES, zone = -1): string[] {
+export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: () => number, n = BOON_CHOICES, zone = -1, fav?: string[]): string[] {
   const pool = BOONS.filter(b => boonOpen(b, have, packsOn, zone));
   const out: string[] = [];
+  const w = (b: BoonDef) => RARITY_WEIGHT[b.rarity] * (fav?.includes(b.id) ? THEME_FAV_WEIGHT : 1);
   const take = (list: BoonDef[]) => {
     let sum = 0;
-    for (const b of list) sum += RARITY_WEIGHT[b.rarity];
+    for (const b of list) sum += w(b);
     let r = rand() * sum;
-    for (const b of list) { r -= RARITY_WEIGHT[b.rarity]; if (r <= 0) return b; }
+    for (const b of list) { r -= w(b); if (r <= 0) return b; }
     return list[list.length - 1];
   };
   const lasting = pool.filter(b => b.max > 0);
@@ -153,8 +164,13 @@ const MULTS = ['dmg', 'ore', 'speed', 'bite', 'rest', 'xp', 'gold'] as const;
 const ADDS = ['crit', 'luck', 'offH', 'extraBall'] as const;
 
 /** Alle Lauf-Boni zusammengerechnet. */
-export function boonStats(have: Record<string, number> | undefined): BoonStats {
+export function boonStats(have: Record<string, number> | undefined, theme?: string): BoonStats {
   const st = { ...NO_BOONS };
+  const tfx = theme ? THEME_BY_ID[theme]?.fx : undefined;
+  if (tfx) {
+    for (const k of MULTS) if (tfx[k] !== undefined) st[k] *= tfx[k]!;
+    for (const k of ADDS) if (tfx[k] !== undefined) st[k] += tfx[k]!;
+  }
   if (!have) return st;
   for (const [id, n] of Object.entries(have)) {
     const fx = BOON_BY_ID[id]?.fx;
@@ -177,4 +193,46 @@ export function boonLevelTxt(b: BoonDef, n: number): string {
   if (b.max <= 1) return '';
   const R = ['', 'I', 'II', 'III', 'IV', 'V'];
   return `${R[n] ?? n}/${R[b.max] ?? b.max}`;
+}
+
+// ---------------- Runde 43: Lauf-Themen ----------------
+// Kritiker-Liste (freigegeben von der Person): Lauf 2+ fühlte sich gleich an. Ab dem 1. Kernbruch wählt man
+// zu Beginn jedes Laufs aus 3 Themen eins. Ein Thema hat ein Plus und ein Minus (Tempo etwa gleich) und
+// lässt passende Boni öfter kommen. Das letzte Thema kommt im nächsten Lauf nicht wieder.
+export interface RunTheme {
+  id: string; name: string; text: string; fx: BoonFx; boons: string[]; color: string;
+  /** Bild = Bonus-Bild mit dieser Id */
+  icon: string;
+  /** automatische Wahl (Bot, Schalter, Warteschlange): höher = lieber */
+  rank: number;
+}
+export const RUN_THEMES: RunTheme[] = [
+  { id: 'erzrausch', name: 'Erz-Rausch', text: 'Alles Erz ist 15 % mehr wert, aber Krümel graben 10 % schwächer.', fx: { ore: 1.15, dmg: 0.9 }, boons: ['glanz', 'schatz', 'lehmkrug', 'goldrausch', 'erzregen'], color: '#ffd36a', icon: 'glanz', rank: 3 },
+  { id: 'funkenregen', name: 'Funkenregen', text: '+5 % Chance auf Volltreffer, aber Krümel hauen 6 % langsamer zu.', fx: { crit: 0.05, bite: 1.06 }, boons: ['funken', 'takt', 'kristallklang', 'hacke'], color: '#ffb347', icon: 'funken', rank: 4 },
+  { id: 'glueckstag', name: 'Glückstag', text: 'Seltene Karten öfter und mehr doppelte Kugeln, aber Krümel graben 6 % schwächer.', fx: { luck: 0.15, extraBall: 0.05, dmg: 0.94 }, boons: ['klee', 'zwilling', 'muenze', 'pack', 'kugelregen'], color: '#8fd16a', icon: 'klee', rank: 2 },
+  { id: 'wanderjahr', name: 'Wanderjahr', text: 'Krümel laufen 12 % schneller, aber ihre Pausen dauern 10 % länger.', fx: { speed: 1.12, rest: 1.1 }, boons: ['fuesse', 'brotzeit', 'hetze', 'wurzelpfad'], color: '#7ad7ff', icon: 'fuesse', rank: 5 },
+  { id: 'riesenlauf', name: 'Riesen-Lauf', text: 'Krümel graben 10 % stärker, aber laufen 10 % langsamer.', fx: { dmg: 1.1, speed: 0.9 }, boons: ['hacke', 'riese', 'wackel', 'obsidian'], color: '#e0903a', icon: 'riese', rank: 6 },
+  { id: 'traumzeit', name: 'Traumzeit', text: 'Während du weg bist, zählen 2 Stunden mehr, aber Krümel graben 4 % schwächer.', fx: { offH: 2, dmg: 0.96 }, boons: ['traum', 'nachtwache', 'brotzeit', 'tropfquelle'], color: '#c58aff', icon: 'traum', rank: 1 },
+];
+export const THEME_BY_ID: Record<string, RunTheme> = Object.fromEntries(RUN_THEMES.map(t => [t.id, t]));
+/** So viel öfter kommen die Boni des Themas */
+export const THEME_FAV_WEIGHT = 2.5;
+/** So viele Themen stehen zur Wahl */
+export const THEME_CHOICES = 3;
+
+/** Ab dem 1. Kernbruch bekommt jeder Lauf ein Thema. */
+export const themeDue = (kernCount: number, b: BoonState | undefined): boolean => kernCount >= 1 && !b?.theme && !b?.themeOffer;
+
+/** Zieht n verschiedene Themen, nie das vom letzten Lauf. */
+export function rollThemes(last: string | undefined, rand: () => number, n = THEME_CHOICES): string[] {
+  const pool = RUN_THEMES.map(t => t.id).filter(id => id !== last);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, n);
+}
+
+/** Automatische Wahl: höchster Rang. */
+export function bestTheme(ids: string[]): string {
+  let best = ids[0], r = -Infinity;
+  for (const id of ids) { const t = THEME_BY_ID[id]; if (t && t.rank > r) { r = t.rank; best = id; } }
+  return best;
 }
