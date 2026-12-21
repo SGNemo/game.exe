@@ -124,7 +124,8 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   // sodass die Härte bei 80 m genau wie vorher ist. Mid und Late bleiben unverändert.
   // Runde 39b (Wunsch der Person: Wand bei 56 m weg): 40-80 m nur 1,15 je Meter (die letzten Reihen einer Ebene waren
   // ~5× härter als die ersten, dort stand alles still), dafür 80-130 m 1,225; ab 130 m etwas härter als vorher (×1,4).
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.2];
+  // Runde 42: ab 130 m 1,17 statt 1,2 je Meter (Wand bei ~138 m vor dem 1. Kernbruch, Spielweise faul bis 117 min).
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.17];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
@@ -645,12 +646,39 @@ export class Field {
     for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
     const keep = new Uint8Array(N);
     for (const c of this.wing.goal?.cells || []) if (c >= 0 && c < N) keep[c] = 1;
+    // Runde 42: ein Expeditions-Ziel, das nur an der Schlucht lag (Bot "oft" 104 min fest bei 114 m), bekommt
+    // einen Gang durch den Fels zum nächsten erreichbaren Feld, statt die Ebene für immer offen zu halten.
+    const lost = (this.wing.goal?.cells || []).filter(c => c >= 0 && c < N && !seen[c] && this.hp[c] > 0 && !this.solid[c] && this.wing.open[this.sideOf(c) < 0 ? 0 : 1]);
+    if (lost.length && this.tunnelTo(lost, seen) > 0) return this.sealStuck();
     let n = 0;
     for (let i = 0; i < N; i++) {
       if (seen[i] || keep[i] || this.solid[i] || !(this.hp[i] > 0) || !this.counts(i) || this.link[i] >= 0) continue;
       const sd = this.sideOf(i);
       if (sd !== 0 && !this.wing.open[sd < 0 ? 0 : 1]) continue;
       this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.maxHp[i] = Infinity; n++;
+    }
+    if (n) { this.formDirty = true; this.refreshExposed(); this.countAlive(); }
+    return n;
+  }
+  /** Runde 42: kürzester Weg von `from` durch Fels (keine Schlucht, keine Areal-Außenlinie) zu einer Zelle aus `seen`; der Fels darauf wird zu normalen Blöcken. */
+  private tunnelTo(from: number[], seen: Uint8Array): number {
+    const N = this.cols * this.rows, prev = new Int32Array(N).fill(-2), q: number[] = [];
+    for (const c of from) { prev[c] = -1; q.push(c); }
+    const hpRef = Math.min(...from.map(c => this.maxHp[c]).filter(v => isFinite(v) && v > 0), Infinity);
+    let end = -1;
+    for (let h = 0; h < q.length && end < 0; h++) for (const j of this.neighbors(q[h])) {
+      if (prev[j] !== -2) continue;
+      if (seen[j]) { prev[j] = q[h]; end = j; break; }
+      const rock = this.solid[j] && !this.isChasm(j) && !this.arealLine(j);
+      if (!rock && (this.solid[j] || this.kindLocked(j))) continue;
+      prev[j] = q[h]; q.push(j);
+    }
+    if (end < 0) return 0;
+    let n = 0;
+    for (let i = prev[end]; i >= 0; i = prev[i]) if (this.solid[i]) {
+      this.solid[i] = false; this.edge[i] = 0; this.vein[i] = ''; this.special[i] = '';
+      if (isFinite(hpRef)) { this.maxHp[i] = hpRef; this.hp[i] = hpRef; } else if (!isFinite(this.maxHp[i])) this.hp[i] = 0;
+      n++;
     }
     if (n) { this.formDirty = true; this.refreshExposed(); this.countAlive(); }
     return n;
