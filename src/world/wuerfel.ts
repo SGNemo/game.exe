@@ -8,7 +8,7 @@ import { isUnlocked } from '../data/unlocks';
 import { DICE_COLOR, dicePrize, pipGrid, rollDice, WURF_CAP, WURF_MIN, type DicePrize } from '../data/wuerfel';
 import { diceSecs, diceStops, gambleAutoOn, HAND_UNTIL_KERN, mayAutoPlay } from '../data/gamblehand';
 import { CoinShower } from './coinshower';
-import { goldDice, POT_DICE_PIP, POT_SHARE, potTime } from '../data/jackpot';
+import { goldDice, LADDER, LADDER_UP_MIN, LADDER_WAIT, ladderBonus, POT_DICE_PIP, POT_SHARE, potTime } from '../data/jackpot';
 import { duckMusic, sfx } from '../sfx';
 import { STUBE_SCALE } from '../data/spielstube';
 import { glowPx } from './glow';
@@ -23,7 +23,7 @@ const INK = '#1a1020';
 /** Abstand der Tisch-Lampe über der Platte (Welt-Pixel). */
 const LAMP_UP = 48;
 
-interface Throw { t: number; dice: [number, number, number]; manual: boolean; prize: DicePrize; paid: boolean; secs: number; stops: [number, number, number]; landed: number; gold?: boolean }
+interface Throw { t: number; dice: [number, number, number]; manual: boolean; prize: DicePrize; paid: boolean; secs: number; stops: [number, number, number]; landed: number; gold?: boolean; looked?: boolean }
 /** Münzen je Ergebnis (nur Optik). */
 const COINS: Record<DicePrize['kind'], number> = { summe: 3, pasch: 8, strasse: 14, drilling: 28, sechser: 44 };
 
@@ -37,6 +37,12 @@ export class DiceGame {
   /** Runde 43: Münzen springen vom Tisch, Würfel mit Treffer leuchten warm (nur Optik). */
   private shower = new CoinShower();
   private hit: boolean[] = [false, false, false];
+  /**
+   * Runde 43c: Gewinn-Leiter nach einem eigenen Pasch. Weiter = ein Würfel, 4–6 eine Stufe hoch, 1–3 abgerutscht
+   * (nur der Leiter-Bonus ist weg, der Pasch bleibt). Nehmen zahlt den Bonus. Nur mit Grafik.
+   */
+  ladder: { base: number; rung: number; wait: number; roll: number; face: number; x: number; y: number } | null = null;
+  private ladderFx = { t: 0, text: '', col: '' };
   constructor(private g: Game) {}
 
   on() { return isUnlocked(this.g.s, 'rubbel'); }
@@ -68,6 +74,7 @@ export class DiceGame {
     if (this.res.t > 0) this.res.t -= dt;
     if (!g.headless) this.shower.update(dt);
     const c = this.cur;
+    this.updateLadder(dt);
     if (!c) return;
     const before = c.t;
     c.t += dt;
@@ -77,6 +84,7 @@ export class DiceGame {
       const k0 = Math.floor((before - c.stops[1] * c.secs) / 0.5), k1 = Math.floor((c.t - c.stops[1] * c.secs) / 0.5);
       if (k1 !== k0) sfx('heartbeat', 1 + 0.1 * k1);
       if (!g.headless) duckMusic(true);
+      if (!c.looked && c.manual) { c.looked = true; const tb = g.boardHall?.stube?.tableAt?.(); if (tb) g.tenseLook(tb.x, tb.y - 30); }
     }
     if (!c.paid && c.landed >= 3) this.pay(c);
     if (c.t >= c.secs) this.cur = null;
@@ -86,6 +94,7 @@ export class DiceGame {
   start(manual: boolean, gold = false): boolean {
     const G = this.g.s.gamble;
     if (!this.on() || this.cur || (!gold && (G.diceN || 0) <= 0)) return false;
+    if (this.ladder) this.ladderTake();
     // Runde 43b: Goldwurf (mit Gems, über den Jackpot-Topf) braucht keinen gespeicherten Wurf
     if (!gold) G.diceN = (G.diceN || 0) - 1;
     const dice = gold ? goldDice(Math.random) : rollDice(Math.random);
@@ -110,7 +119,10 @@ export class DiceGame {
     // drei Sechsen den ganzen Topf. Nichts geht verloren.
     if (p.kind === 'summe') { const sum = c.dice[0] + c.dice[1] + c.dice[2]; g.pot.add(sum * POT_DICE_PIP); parts.push('in den Jackpot-Topf'); }
     else if (p.kind === 'drilling' || p.kind === 'sechser') { const v = g.pot.pay(POT_SHARE[p.kind], c.gold ? 'Goldwurf' : p.name, x, y); parts.push(`+${oreTxt(v)} aus dem Topf`); }
-    else if (p.oreSec) { const v = rate * p.oreSec; g.addOre(v, x, y, true); parts.push(`+${oreTxt(v)}`); }
+    else if (p.oreSec) {
+      const v = rate * p.oreSec; g.addOre(v, x, y, true); parts.push(`+${oreTxt(v)}`);
+      if (p.kind === 'pasch' && c.manual && !g.headless) this.openLadder(v);
+    }
     if (p.balls) { const v = Math.max(1, g.px.avgBall); g.rainBalls(p.balls, v * p.balls); parts.push(`${p.balls} Kugeln`); }
     if (p.tickets) { g.luck.addTicket(p.tickets, x, y - 10); parts.push('ein Rubbellos'); }
     if (p.packs) { s.packs += p.packs; g.emit('pack'); parts.push('ein Pack'); }
@@ -226,6 +238,7 @@ export class DiceGame {
       }
       ctx.globalAlpha = 1; ctx.textAlign = 'left';
     }
+    this.renderLadder(ctx, t);
   }
 
   /** Lederbecher (Sprite-Pixel 8 breit oben, 6 unten, 9 hoch), unten mittig bei (x, bottom). tilt = gekippt. */
@@ -264,8 +277,118 @@ export class DiceGame {
     for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) if (g[r * 3 + q]) ctx.fillRect(x + (1 + q * 2) * S, y0 + (1 + r * 2) * S, S, S);
   }
 
+  private openLadder(base: number) {
+    const tb = this.g.boardHall?.stube?.tableAt?.();
+    if (!tb) return;
+    this.ladder = { base, rung: 0, wait: LADDER_WAIT, roll: 0, face: 1, x: tb.x, y: tb.y };
+    if (!this.g.s.gamble.ladderBest) this.g.rewards?.toast({ text: 'Gewinn-Leiter', sub: 'Weiter: bei 4 bis 6 eine Stufe höher. Abrutschen kostet nur den Bonus, dein Pasch bleibt. Nehmen zahlt aus.', color: '#ffd166', life: 6 });
+  }
+  private updateLadder(dt: number) {
+    if (this.ladderFx.t > 0) this.ladderFx.t -= dt;
+    const L = this.ladder;
+    if (!L) return;
+    if (L.roll > 0) {
+      L.roll -= dt;
+      if (L.roll <= 0) {
+        if (L.face >= LADDER_UP_MIN) {
+          L.rung++; L.wait = LADDER_WAIT;
+          sfx('win', 1 + L.rung * 0.12);
+          if (L.rung >= LADDER.length - 1) this.ladderTake();
+        } else {
+          sfx('nearmiss');
+          this.ladderFx = { t: 2.5, text: 'Abgerutscht! Dein Pasch bleibt', col: '#ffb070' };
+          this.ladder = null;
+          duckMusic(false);
+        }
+      }
+      return;
+    }
+    L.wait -= dt;
+    if (L.wait <= 0) this.ladderTake();
+  }
+  private ladderTake() {
+    const L = this.ladder, g = this.g;
+    if (!L) return;
+    this.ladder = null;
+    duckMusic(false);
+    const bonus = ladderBonus(L.base, L.rung);
+    if (bonus <= 0) return;
+    g.addOre(bonus, L.x, L.y - 40, true);
+    const G = g.s.gamble;
+    G.ladderBest = Math.max(G.ladderBest || 0, L.rung);
+    this.shower.burst(L.x, L.y - (TOP_H + 2) * S - 6, 6 + L.rung * 8, L.y - 2, 1.2);
+    sfx(L.rung >= 3 ? 'epic' : 'win', 1.1);
+    this.ladderFx = { t: 3, text: `Leiter ×${String(LADDER[L.rung]).replace('.', ',')}: +${oreTxt(bonus)}`, col: '#ffd166' };
+  }
+  /** Knöpfe der Leiter: Nehmen links, Weiter rechts (Welt-Koordinaten). */
+  private ladderBoxes(): { take: number[]; up: number[]; row: number[] } | null {
+    const L = this.ladder;
+    if (!L) return null;
+    // unter dem Boden der Stube (dunkler Fels, dort überdeckt nichts die Knöpfe)
+    const y = L.y + 8, rowW = LADDER.length * 21;
+    const x0 = L.x - rowW / 2;
+    return { row: [x0, y, rowW, 11], take: [x0 - 42, y, 38, 11], up: [x0 + rowW + 4, y, 38, 11] };
+  }
+  ladderHit(x: number, y: number): 'take' | 'up' | null {
+    const b = this.ladderBoxes();
+    if (!b) return null;
+    const inb = (r: number[]) => x >= r[0] - 2 && x <= r[0] + r[2] + 2 && y >= r[1] - 3 && y <= r[1] + r[3] + 3;
+    return inb(b.take) ? 'take' : inb(b.up) ? 'up' : null;
+  }
+  private ladderClick(x: number, y: number): boolean {
+    const L = this.ladder;
+    if (!L) return false;
+    const h = this.ladderHit(x, y);
+    if (L.roll > 0) return true;
+    if (h === 'take') this.ladderTake();
+    else if (h === 'up') { L.roll = 0.9; L.face = 1 + Math.min(5, Math.floor(Math.random() * 6)); sfx('riser', 0.9); duckMusic(true); }
+    return true;
+  }
+  private renderLadder(ctx: CanvasRenderingContext2D, t: number) {
+    const L = this.ladder, b = this.ladderBoxes();
+    if (this.ladderFx.t > 0 && !L) {
+      const tb = this.g.boardHall?.stube?.tableAt?.();
+      if (tb) {
+        ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = this.ladderFx.col;
+        ctx.globalAlpha = Math.min(1, this.ladderFx.t);
+        outlined(ctx, this.ladderFx.text, tb.x, tb.y + 16 - Math.round((3 - this.ladderFx.t) * 2));
+        ctx.globalAlpha = 1; ctx.textAlign = 'left';
+      }
+    }
+    if (!L || !b) return;
+    const box = (r: number[], fill: string, edge = INK) => {
+      ctx.fillStyle = edge; ctx.fillRect(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
+      ctx.fillStyle = fill; ctx.fillRect(r[0], r[1], r[2], r[3]);
+    };
+    ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center';
+    // Stufen: erreichte golden, aktuelle hell mit warmem Schein, kommende dunkel
+    for (let i = 0; i < LADDER.length; i++) {
+      const r = [b.row[0] + i * 21, b.row[1], 19, 11];
+      const cur = i === L.rung, done = i < L.rung;
+      if (cur) glowPx(ctx, r[0] + 9, r[1] + 5, 14, 'warm', 0.5 + 0.1 * Math.sin(t * 2));
+      box(r, cur ? '#ffd166' : done ? '#8a6a2a' : '#2e2238', cur ? '#c8902a' : INK);
+      ctx.fillStyle = cur ? '#1a1020' : done ? '#f2e2b0' : '#b8a0c8';
+      ctx.fillText(`×${String(LADDER[i]).replace('.', ',')}`, r[0] + 10, r[1] + 9);
+    }
+    // Nehmen (sicher) und Weiter (Würfel)
+    box(b.take, '#2a4a3a', '#1a1020');
+    ctx.fillStyle = '#9dffc8'; ctx.fillText('Nehmen', b.take[0] + b.take[2] / 2, b.take[1] + 9);
+    if (L.roll > 0) {
+      const f = 1 + (Math.floor(L.roll * 12) % 6);
+      this.drawDie(ctx, b.up[0] + b.up[2] / 2 - 3 * S, b.up[1] + 13, L.roll < 0.25 ? L.face : f, true);
+    } else {
+      box(b.up, '#4a3220', '#c8902a');
+      ctx.fillStyle = '#ffd166'; ctx.fillText('Weiter', b.up[0] + b.up[2] / 2, b.up[1] + 9);
+    }
+    // Wartezeit als feine Leiste unter der Reihe
+    const w = Math.round(b.row[2] * Math.max(0, L.wait) / LADDER_WAIT);
+    ctx.fillStyle = '#c8902a'; ctx.fillRect(b.row[0], b.row[1] + 13, w, 1);
+    ctx.textAlign = 'left';
+  }
+
   /** Klick auf den Tisch: würfeln oder sagen, wann der nächste Wurf kommt. */
   click(x: number, y: number) {
+    if (this.ladderClick(x, y)) return;
     if (this.start(true)) return;
     if (this.cur) return;
     const sec = this.nextIn();
