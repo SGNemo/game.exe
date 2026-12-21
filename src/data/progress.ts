@@ -98,7 +98,15 @@ export function kernGain(s: GameState): number {
  * jetzt muss jeder Lauf ein Stück tiefer kommen.
  */
 export const KERN_STEP = Number((globalThis as Record<string, unknown>).SIM_KSTEP) || 15;
-export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(s.kern?.count || 0, 30); }
+/**
+ * Runde 43 (Wunsch der Person: Kernbruch ging ab ~160 m in jedem Lauf): nach einem Bruch liegt der Kern immer
+ * mindestens `KERN_GAP` m unter der bisher tiefsten Stelle (`s.kern.best`, gesetzt beim Bruch), nie flacher als die alte Regel.
+ */
+export const KERN_GAP = Number((globalThis as Record<string, unknown>).SIM_KGAP) || 20;
+export function kernDepth(s: GameState): number {
+  const n = s.kern?.count || 0, base = KERN_DEPTH + KERN_STEP * Math.min(n, 30);
+  return n > 0 ? Math.max(base, (s.kern?.best || 0) + KERN_GAP) : base;
+}
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 
 export interface KernUpDef {
