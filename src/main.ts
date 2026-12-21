@@ -31,7 +31,8 @@ import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap } from './ui/display';
+import { FpsMeter } from './ui/fpsmeter';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite } from './ui/display';
 import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
@@ -102,6 +103,8 @@ function applyOffline(s: GameState, now: number) {
   showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz });
 }
 
+/** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
+let fpsMeter: FpsMeter;
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
   const t = game.s.totals;
   const p = openModal(`
@@ -120,6 +123,10 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p>Bildrate (Bilder je Sekunde)</p>
     <div class="row seg" id="fpscap">${FPS_CAPS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === perf.fps.v ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fpshint">${FPS_CAPS.find(o => o.v === perf.fps.v)!.hint}</p>
+    <p>Leistungs-Modus: halbe Auflösung, wenig Effekte, kleine Deko weg (für langsame Rechner)</p>
+    <div class="row seg" id="litemode"><button data-v="1" class="${getLite() ? 'on' : ''}">An</button><button data-v="0" class="${getLite() ? '' : 'on'}">Aus</button></div>
+    <p>Anzeige Bilder je Sekunde (unten am Spielfeld)</p>
+    <div class="row seg" id="showfps"><button data-v="1" class="${getShowFps() ? 'on' : ''}">An</button><button data-v="0" class="${getShowFps() ? '' : 'on'}">Aus</button></div>
     <p>Spiel im Hintergrund: keine Schwebe-Zahlen, höchstens ${AWAY_FPS} Bilder je Sekunde</p>
     <div class="row seg" id="awaysave"><button data-v="1" class="${perf.away.on ? 'on' : ''}">Sparen</button><button data-v="0" class="${perf.away.on ? '' : 'on'}">Normal weiter</button></div>
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
@@ -184,6 +191,16 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
   seg('fpscap', v => { perf.fps.v = Number(v); setFpsCap(perf.fps.v); $('fpshint').textContent = FPS_CAPS.find(o => o.v === perf.fps.v)!.hint; });
   seg('awaysave', v => { perf.away.on = v === '1'; setAwaySave(perf.away.on); });
+  seg('showfps', v => { setShowFps(v === '1'); fpsMeter.show(v === '1'); });
+  seg('litemode', v => {
+    const on = v === '1';
+    setLite(on); game.lite = on;
+    // Voreinstellung: an = Flüssig + wenig Effekte, aus = wieder Automatisch + normal
+    res.mode = on ? 'fast' : 'auto'; res.level = 0; setGfx(res.mode); refit();
+    setFxLevel(on ? 'low' as FxLevel : 'normal' as FxLevel); setFx(FX.level);
+    $('gfxhint').textContent = GFX_MODES.find(o => o.v === res.mode)!.hint; $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint;
+    for (const [id, val] of [['gfx', res.mode], ['fxlvl', FX.level]] as const) p.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === val));
+  });
   seg('gfx', v => {
     res.mode = v as Gfx;
     res.level = 0;
@@ -343,6 +360,8 @@ async function start() {
   game.layers.fx = fx;
   const res = new AutoRes(getGfx());
   const fpsCap = { v: getFpsCap() }, awaySave = { on: getAwaySave() };
+  game.lite = getLite();
+  fpsMeter = new FpsMeter(getShowFps());
   function fit() {
     const w = window.innerWidth, h = window.innerHeight;
     // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
@@ -596,6 +615,7 @@ async function start() {
     const away = awaySave.on && !document.hasFocus();
     if (!gate.pass(t, away ? Math.min(fpsCap.v || AWAY_FPS, AWAY_FPS) : fpsCap.v)) return;
     if (away !== game.quiet) { game.quiet = away; if (away) game.floaters.length = 0; }
+    const w0 = performance.now();
     let dt = (t - lastT) / 1000;
     lastT = t;
     if (res.sample(dt)) fit();
@@ -613,6 +633,7 @@ async function start() {
       game.render(ctx);
       game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
     }
+    fpsMeter.frame(performance.now() - w0);
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }

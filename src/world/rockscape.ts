@@ -1040,7 +1040,7 @@ export class Rockscape {
     const x0 = Math.max(0, Math.floor(v.x0 - f.left)), x1 = Math.min(c.W, Math.ceil(v.x1 - f.left));
     if (y1 <= y0 || x1 <= x0) return;
     ctx.drawImage(c.cv, x0, y0, x1 - x0, y1 - y0, f.left + x0, y0, x1 - x0, y1 - y0);
-    this.renderEdges(ctx, c, r0);
+    if (!g.lite) this.renderEdges(ctx, c, r0);
   }
 
   private batch = new RectBatch();
