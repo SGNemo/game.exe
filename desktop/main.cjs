@@ -7,6 +7,7 @@ const { app, BrowserWindow, protocol, net, shell, Menu, screen, ipcMain } = requ
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
+const { createUpdater, cleanupOld, waitForPid } = require('./update.cjs');
 
 const SCHEME = 'app';
 const HOST = 'kruemel';
@@ -19,10 +20,19 @@ protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
+// Nach einem portablen Update startet die neue Fassung mit --kb-wait=<pid>: erst warten, bis die alte ganz zu ist
+// (sonst ist der Spielstand noch gesperrt), dann normal starten.
+const waitArg = process.argv.find((a) => a.startsWith('--kb-wait='));
+const waitPid = waitArg ? parseInt(waitArg.slice('--kb-wait='.length), 10) : 0;
+if (waitPid > 0) waitForPid(waitPid).then(boot);
+else boot();
+
+function boot() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   let win = null;
+  const updater = createUpdater((st) => { if (win && !win.isDestroyed()) win.webContents.send('kb:update', st); });
 
   app.on('second-instance', () => {
     if (!win) return;
@@ -126,6 +136,8 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('kb:toggle-fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); return win ? win.isFullScreen() : false; });
   ipcMain.handle('kb:is-fullscreen', () => (win ? win.isFullScreen() : false));
   ipcMain.handle('kb:quit', () => { if (win) win.close(); });
+  ipcMain.handle('kb:update-state', () => updater.state());
+  ipcMain.handle('kb:update-install', () => updater.install());
 
   app.whenReady().then(() => {
     // app://kruemel/<pfad> -> Datei in app/ (Pfad-Ausbruch wird abgewiesen)
@@ -140,7 +152,10 @@ if (!app.requestSingleInstanceLock()) {
       return net.fetch(pathToFileURL(file).toString());
     });
     createWindow();
+    updater.start();
+    cleanupOld(process.argv);
   });
 
   app.on('window-all-closed', () => app.quit());
+}
 }

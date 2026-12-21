@@ -19,20 +19,49 @@
     "appId": "de.sgnemo.kruemelbruch",
     "productName": "Krümelbruch",
     "artifactName": "Kruemelbruch-${version}-${arch}.${ext}",
-    "directories": { "output": "release" },
-    "files": ["main.cjs", "preload.cjs", "app/**/*", "package.json"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "update.cjs",
+      "app/**/*",
+      "package.json"
+    ],
     "win": {
       "target": [
-        { "target": "portable", "arch": ["x64"] },
-        { "target": "nsis", "arch": ["x64"] }
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
-    "portable": { "artifactName": "Kruemelbruch-${version}-portable.exe" },
+    "portable": {
+      "artifactName": "Kruemelbruch-${version}-portable.exe"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Kruemelbruch-${version}-Setup.exe",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/SGNemo/game.exe/releases/download/desktop-develop/"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -54,6 +54,8 @@ jobs:
           name: Kruemelbruch-Windows
           path: |
             desktop/release/*.exe
+            desktop/release/latest.yml
+            desktop/release/*.blockmap
           if-no-files-found: error
 
       - name: Vorab-Release "desktop-develop" ersetzen
@@ -63,10 +65,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete desktop-develop --cleanup-tag --yes || true
-          gh release create desktop-develop desktop/release/*.exe \
+          # latest.yml + .blockmap braucht das Auto-Update im Spiel (desktop/update.cjs)
+          gh release create desktop-develop desktop/release/*.exe desktop/release/latest.yml desktop/release/*.blockmap \
             --target "$GITHUB_SHA" --prerelease \
             --title "Krümelbruch Desktop (neuester develop-Stand)" \
-            --notes "Automatisch gebaut aus develop (${GITHUB_SHA::7}). Portable .exe: einfach starten. Setup.exe: installiert mit Startmenü-Eintrag. Spielstand liegt in %APPDATA%\\Krümelbruch und bleibt bei Updates erhalten."
+            --notes "Automatisch gebaut aus develop (${GITHUB_SHA::7}). Setup.exe: installiert mit Startmenü-Eintrag und aktualisiert sich danach selbst. Portable .exe: einfach starten, lädt Updates in denselben Ordner. Spielstand liegt in %APPDATA%\\Krümelbruch und bleibt bei Updates erhalten."
 
       - name: Release für Tag
         if: startsWith(github.ref, 'refs/tags/v')
