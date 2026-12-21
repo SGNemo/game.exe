@@ -34,6 +34,21 @@ void main(){ float r2 = dot(q, q); if (r2 >= 1.0) discard;
   float f = pow(1.0 - r2, 1.7);
   o = vec4(0.0, 0.0, 0.0, a * f); }`;
 
+// Runde 44: farbige Lichtflecken der Licht-Ebene (statt Bild-Stempel je Fleck in Canvas2D). Ein Viereck je Fleck,
+// gleicher Verlauf wie das alte Stempel-Bild (glow.ts: 1 / 0,4 bei 40 % / 0 bzw. gleichmäßig), additiv vormultipliziert.
+const VS_GLOW = `#version 300 es
+in vec2 p; in vec4 L; in vec4 C; uniform vec2 size; out vec2 q; out vec4 col;
+void main(){ q = p; col = C; vec2 c = L.xy + p * L.zw; gl_Position = vec4(c.x / size.x * 2.0 - 1.0, 1.0 - c.y / size.y * 2.0, 0.0, 1.0); }`;
+const FS_GLOW = `#version 300 es
+precision mediump float; in vec2 q; in vec4 col; out vec4 o;
+void main(){ float t = length(q); if (t >= 1.0) discard;
+  float a = abs(col.a);
+  float f = col.a < 0.0 ? 1.0 - t : (t < 0.4 ? 1.0 - t * 1.5 : 0.4 * (1.0 - t) / 0.6);
+  o = vec4(col.rgb * a * f, a * f); }`;
+const FS_COPY = `#version 300 es
+precision mediump float; in vec2 uv; out vec4 o; uniform sampler2D src;
+void main(){ o = texture(src, uv); }`;
+
 // Heller Schein: helle, angeleuchtete Pixel herausziehen (Viertel-Auflösung)
 const FS_BRIGHT = `#version 300 es
 precision mediump float; in vec2 uv; out vec4 o;
@@ -75,7 +90,7 @@ void main(){
   float va = clamp((rr - r0) / (r1 - r0), 0.0, 1.0) * 0.55 * inV;
   c = c * (1.0 - va) + vec3(4.0, 0.0, 10.0) / 255.0 * va;
   // farbiges Licht: strahlt die Oberflächen in seiner Farbe an, dann sanft aufhellen (Bildschirm-Mischung)
-  vec3 L = texture(light, du).rgb * inV;
+  vec3 L = min(texture(light, du).rgb, vec3(1.0)) * inV;
   c += w * L * tint * (1.0 - d.a * 0.5);
   c = c + L * (1.0 - c);
   // weicher Schein um helle Dinge, nur zart
@@ -105,6 +120,12 @@ export class GpuLight {
   private mask: Target | null = null;
   private b1: Target | null = null;
   private b2: Target | null = null;
+  private lit: Target | null = null;
+  private glowVao!: WebGLVertexArrayObject;
+  private glowBuf!: WebGLBuffer;
+  private glowData = new Float32Array(8 * 256);
+  /** Licht-Ebene in Halb-Gleitkomma (keine Farbstufen beim Aufaddieren), falls die Grafikkarte das kann */
+  private floatLit = false;
   private lost = false;
   private data = new Float32Array(4 * 512);
   /** Grafikkarte da und nicht nur Software-Ersatz */
@@ -140,12 +161,13 @@ export class GpuLight {
           if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
           gl.attachShader(p, s);
         }
-        gl.bindAttribLocation(p, 0, 'p'); gl.bindAttribLocation(p, 1, 'L');
+        gl.bindAttribLocation(p, 0, 'p'); gl.bindAttribLocation(p, 1, 'L'); gl.bindAttribLocation(p, 2, 'C');
         gl.linkProgram(p);
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
         return p;
       };
-      this.progs = { light: mk(VS_LIGHT, FS_LIGHT), bright: mk(VS_QUAD, FS_BRIGHT), blur: mk(VS_QUAD, FS_BLUR), final: mk(VS_QUAD, FS_FINAL) };
+      this.progs = { light: mk(VS_LIGHT, FS_LIGHT), bright: mk(VS_QUAD, FS_BRIGHT), blur: mk(VS_QUAD, FS_BLUR), final: mk(VS_QUAD, FS_FINAL), glow: mk(VS_GLOW, FS_GLOW), copy: mk(VS_QUAD, FS_COPY) };
+      this.floatLit = !!gl.getExtension('EXT_color_buffer_float');
       const quadBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -160,13 +182,22 @@ export class GpuLight {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lightBuf);
       gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
+      this.glowVao = gl.createVertexArray()!;
+      gl.bindVertexArray(this.glowVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      this.glowBuf = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.glowData.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(2, 1);
       gl.bindVertexArray(null);
       for (const k of ['world', 'dark', 'light']) this.tex[k] = this.newTex(gl);
       // Spielwelt 1:1 und scharf (Pixel-Art): nächster Nachbar statt weich
       gl.bindTexture(gl.TEXTURE_2D, this.tex.world);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      this.mask = this.b1 = this.b2 = null;
+      this.mask = this.b1 = this.b2 = this.lit = null;
       this.gl = gl;
     } catch (e) {
       console.warn('Licht auf der Grafikkarte nicht möglich:', e);
@@ -185,12 +216,13 @@ export class GpuLight {
     return t;
   }
 
-  private target(old: Target | null, w: number, h: number): Target {
+  private target(old: Target | null, w: number, h: number, float = false): Target {
     const gl = this.gl!;
     if (old && old.w === w && old.h === h) return old;
     if (old) { gl.deleteFramebuffer(old.fb); gl.deleteTexture(old.tex); }
     const tex = this.newTex(gl);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     const fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -217,7 +249,7 @@ export class GpuLight {
    * vormultipliziert), light = farbiges Licht (halbe Auflösung), lights = Lichtinseln, viewW/H = Spielfläche in CSS-Pixeln.
    * Gibt false zurück, wenn es nicht ging (dann malt der Aufrufer den alten Weg).
    */
-  render(world: HTMLCanvasElement, cssW: number, dark: HTMLCanvasElement, light: HTMLCanvasElement | null, lights: LightList, viewW: number, viewH: number, darkAlpha = 1): boolean {
+  render(world: HTMLCanvasElement, cssW: number, dark: HTMLCanvasElement, light: HTMLCanvasElement | null, lights: LightList, viewW: number, viewH: number, darkAlpha = 1, glows: number[] | null = null): boolean {
     const gl = this.gl;
     if (!gl || this.lost || gl.isContextLost()) return false;
     const W = world.width, H = world.height;
@@ -259,6 +291,36 @@ export class GpuLight {
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.uniform1i(gl.getUniformLocation(p, name), unit);
     };
+    // 1b) Runde 44: farbige Lichtflecken auf die Licht-Ebene (Rest der Ebene kommt aus der Leinwand)
+    let lightTex = this.tex.light;
+    if (glows && light && light.width) {
+      const lw = light.width, lh = light.height;
+      const lit = this.lit = this.target(this.lit, lw, lh, this.floatLit);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, lit.fb);
+      gl.viewport(0, 0, lw, lh);
+      let p = this.progs.copy;
+      gl.useProgram(p);
+      bind(p, 0, 'src', this.tex.light);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      const n = glows.length >> 3;
+      if (n > 0) {
+        if (this.glowData.length < glows.length) this.glowData = new Float32Array(glows.length * 2);
+        this.glowData.set(glows);
+        p = this.progs.glow;
+        gl.useProgram(p);
+        gl.uniform2f(gl.getUniformLocation(p, 'size'), lw, lh);
+        gl.bindVertexArray(this.glowVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.glowBuf);
+        if (this.glowData.byteLength > gl.getBufferParameter(gl.ARRAY_BUFFER, gl.BUFFER_SIZE)) gl.bufferData(gl.ARRAY_BUFFER, this.glowData.byteLength, gl.DYNAMIC_DRAW);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.glowData, 0, n * 8);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        gl.disable(gl.BLEND);
+        gl.bindVertexArray(this.quad);
+      }
+      lightTex = lit.tex;
+    }
     // 2) weicher Schein in Viertel-Auflösung
     const bk = this.look.bloom;
     const bw = Math.max(1, Math.ceil(W / 4)), bh = Math.max(1, Math.ceil(H / 4));
@@ -291,7 +353,7 @@ export class GpuLight {
     const p = this.progs.final;
     gl.useProgram(p);
     bind(p, 0, 'world', this.tex.world); bind(p, 1, 'dark', this.tex.dark); bind(p, 2, 'mask', mask.tex);
-    bind(p, 3, 'light', this.tex.light); bind(p, 4, 'bloom', bk > 0 && this.b1 ? this.b1.tex : this.tex.light);
+    bind(p, 3, 'light', lightTex); bind(p, 4, 'bloom', bk > 0 && this.b1 ? this.b1.tex : this.tex.light);
     gl.uniform2f(gl.getUniformLocation(p, 'size'), W, H);
     gl.uniform1f(gl.getUniformLocation(p, 'tint'), this.look.tint);
     gl.uniform1f(gl.getUniformLocation(p, 'bloomK'), bk);

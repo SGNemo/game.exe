@@ -7,7 +7,7 @@ import { StripCache } from './stripcache';
 import type { Game } from './game';
 import { BLOCK, GROUND_Y } from './field';
 import { dayPhase, daylight, twilight } from './sky';
-import { glow, glowCone, glowPx } from './glow';
+import { glow, glowCone, glowPx, glowSink } from './glow';
 import { FX } from './fx';
 import { drawSprite, hasAnim } from '../assets';
 import type { AmbMix } from '../ambsound';
@@ -528,14 +528,16 @@ export class Ambience {
     for (const [x, y, r] of g.village.lights()) if (vis(x, GROUND_Y + y, r)) glow(d, x, GROUND_Y + y, r * 0.9, WARM, 0.08 + 0.14 * night);
     for (const [x, y, r] of this.lights) if (vis(x, y, r) && !g.fogAt(x, y)) glow(d, x, y, r * 0.7, WARM, 0.18);
     // Höhlen-Deko, Glühwürmchen, Lava: in ihrer eigenen Farbe
-    const cl = g.scenery.colLights, step = lean ? 3 : cl.length > 120 ? 2 : 1;
+    // Runde 44: malt die Grafikkarte die Flecken, kosten sie fast nichts: alle Lichter statt jedes zweiten
+    const onGpu = glowSink.ctx === d && !!glowSink.list;
+    const cl = g.scenery.colLights, step = lean ? 3 : cl.length > 120 && !onGpu ? 2 : 1;
     for (let i = 0; i < cl.length; i += step) { const [x, y, c, r] = cl[i]; if (vis(x, y, r * 3) && !g.fogAt(x, y)) glow(d, x, y, r * 3, c, 0.14); }
     // Laternen der Krümel unter Tage: kleine warme Kreise
     if (!lean) {
       let n = 0;
       for (const k of g.krumel) {
         if (k.y < 2 || !vis(k.x, k.y, 16)) continue;
-        if (n++ > 70) break;
+        if (n++ > (onGpu ? 240 : 70)) break;
         glow(d, k.x, k.y - 4, 16, WARM, 0.09);
       }
     }

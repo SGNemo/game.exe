@@ -5671,7 +5671,7 @@ export class Game {
     for (const k of this.krumel) { if (n++ > 120) break; light(k.x, k.y - 4, 22, 0.7); }
     // Leistung: bei Hunderten Kugeln nur die ersten 160 im Bild als eigenes Licht (das Brett ist dann ohnehin hell)
     let nb = 0;
-    for (const b of this.balls) { if (!this.inView(b.x, b.y, 12)) continue; if (nb++ > 160) break; light(b.x, b.y, 12, 0.6); }
+    for (const b of this.balls) { if (!this.inView(b.x, b.y, 12)) continue; if (nb++ > (gl ? 600 : 160)) break; light(b.x, b.y, 12, 0.6); }
     for (const [x, y, r, a] of this.px.lights()) light(x, y, r, a);
     for (const [x, y, r, a] of this.deep.lights()) light(x, y, r, a);
     for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));

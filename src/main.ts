@@ -36,6 +36,7 @@ import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { FpsMeter } from './ui/fpsmeter';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite, getGpuLight, setGpuLight } from './ui/display';
+import { glowSink } from './world/glow';
 import { GpuLight } from './world/gpulight';
 import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
@@ -682,8 +683,12 @@ async function start() {
       // Runde 43c: Licht über die Grafikkarte (weicher, farbig); sonst und im Leistungs-Modus der alte Weg
       const useGpu = !!gpu?.usable && getGpuLight() && !game.lite;
       game.gpuLights = useGpu ? [] : null;
-      game.render(ctx);
-      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH);
+      // Runde 44: farbige Lichtflecken der Licht-Ebene malt dann auch die Grafikkarte
+      const lc = useGpu && game.layers.light ? game.layers.light.getContext('2d') : null;
+      glowSink.ctx = lc; glowSink.list = lc ? [] : null;
+      try { game.render(ctx); } finally { glowSink.ctx = null; }
+      const glows = glowSink.list; glowSink.list = null;
+      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH, 1, glows);
       game.gpuLights = null;
       if (!ok) game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
       if (gpu && gpu.active !== ok) gpu.show(ok);
