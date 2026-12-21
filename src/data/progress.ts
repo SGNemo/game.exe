@@ -67,6 +67,8 @@ export interface KernState {
   hist?: Recap[];
   /** Runde 17: Areale des letzten Laufs (der nächste Lauf würfelt andere) */
   lastAreas?: string[];
+  /** Runde 43: Lauf-Thema des letzten Laufs (kommt im nächsten nicht wieder) */
+  lastTheme?: string;
 }
 export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
