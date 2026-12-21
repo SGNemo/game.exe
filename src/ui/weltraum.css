@@ -1,4 +1,4 @@
-/* Kristall-Raum (Weltenbruch): Vollbild-Szene im Kern, Pixel-Kisten über leuchtendem Raster, Lila/Gold */
+/* Kristallgrotte (Weltenbruch): gemütliche Höhle im Kern, jedes Welt-Upgrade ein eigenes Ding */
 #weltraum { position: fixed; inset: 0; z-index: 40; background: #05020c; overflow: hidden; }
 #weltraum .wr-cv { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 #weltraum .wr-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(10px * var(--ui)); pointer-events: none; }
@@ -18,7 +18,7 @@
 #weltraum .wr-card[hidden] { display: none; }
 #weltraum .wr-card.pop { animation: nc-pop .25s cubic-bezier(.2,1.4,.4,1); }
 #weltraum .wr-ch { display: flex; align-items: center; gap: calc(10px * var(--ui)); text-align: left; padding-bottom: calc(8px * var(--ui)); border-bottom: calc(2px * var(--ui)) solid #3b2566; margin-bottom: calc(8px * var(--ui)); }
-#weltraum .wr-ic { width: calc(36px * var(--ui)); height: calc(36px * var(--ui)); image-rendering: pixelated; flex: none; }
+#weltraum .wr-ic { width: calc(48px * var(--ui)); height: calc(48px * var(--ui)); object-fit: contain; image-rendering: pixelated; flex: none; }
 #weltraum .wr-ch b { display: block; font: calc(18px * var(--ui)) Silkscreen, monospace; color: #ffd25a; }
 #weltraum .wr-ch small { font: calc(13px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--dim, #b9a9d6); }
 #weltraum .wr-card p { margin: 0 0 calc(8px * var(--ui)); font: calc(15px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--ink, #eee); }
@@ -33,6 +33,8 @@
 #weltraum .wr-bar div:first-child { border-left: 0; }
 #weltraum .wr-bar b { display: block; font: calc(24px * var(--ui)) Silkscreen, monospace; color: #fff; }
 #weltraum .wr-bar small { font: calc(14px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: #c9b8f0; }
+#weltraum .wr-tag { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap; font: calc(14px * var(--ui)) Silkscreen, monospace; color: #ffe9b0; background: rgba(14,8,32,.92); padding: calc(3px * var(--ui)) calc(8px * var(--ui)); box-shadow: inset 0 0 0 calc(2px * var(--ui)) #3b2566, 0 0 0 calc(2px * var(--ui)) #0b0616; }
+#weltraum .wr-tag[hidden] { display: none; }
 /* Weltenbruch-Reiter im Kernbruch-Fenster */
 .wb-prog { display: flex; gap: 6px; margin: 8px 0; }
 .wb-prog i { flex: 1; height: 12px; background: #2a1748; box-shadow: inset 0 0 0 2px #3b2566; }
