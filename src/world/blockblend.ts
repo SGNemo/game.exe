@@ -332,7 +332,10 @@ export class ShadeLayer {
       }
     }
   }
-  /** Leistung: fertige Schattierung je Block als kleines Bild (bis zu 32 Rechtecke → 1 Bild-Aufruf), neu nur bei geänderten Werten. */
+  /**
+   * Leistung: fertige Schattierung je Block als kleines Bild, neu nur bei geänderten Werten. Runde 43: das Bild hat nur
+   * SHADE_SUB×SHADE_SUB Pixel (ein `putImageData` statt bis zu 32 Rechtecken) und wird scharf auf Block-Größe gezogen.
+   */
   private cells = new Map<number, HTMLCanvasElement | null>();
   private cellCols = 0;
   /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). */
@@ -340,16 +343,38 @@ export class ShadeLayer {
     if (i >= this.dv.length) return;
     if (typeof document === 'undefined') { this.paintCell(ctx, i, L, T); return; }
     let cv = this.cells.get(i);
-    if (cv === undefined) {
-      const c = document.createElement('canvas');
-      c.width = B; c.height = B;
-      const x = c.getContext('2d')!;
-      cv = this.paintCell(x, i, 0, 0) ? c : null;
-      this.cells.set(i, cv);
-    }
-    if (cv) ctx.drawImage(cv, L, T);
+    if (cv === undefined) { cv = this.paintSmall(i); this.cells.set(i, cv); }
+    if (!cv) return;
+    const sm = ctx.imageSmoothingEnabled;
+    if (sm) ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cv, L, T, B, B);
+    if (sm) ctx.imageSmoothingEnabled = true;
   }
-  /** Malt die Schattierung; true, wenn etwas gemalt wurde. */
+  /** Gleiche Werte wie `paintCell` (2-%-Stufen), dunkel und hell übereinander gemischt, als S×S-Bild. null = nichts. */
+  private paintSmall(i: number): HTMLCanvasElement | null {
+    const cols = this.cols, rows = this.rows, x = i % cols, y = (i - x) / cols, S = SHADE_SUB;
+    const img = new ImageData(S, S), d = img.data;
+    let any = false;
+    for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+      const fx = x + (sx + 0.5) / S - 0.5, fy = y + (sy + 0.5) / S - 0.5;
+      const ad = Math.max(0, Math.round(Math.min(1, bilinear(this.dv, cols, rows, fx, fy)) * 50) / 50);
+      const al = Math.max(0, Math.round(Math.min(1, bilinear(this.lv, cols, rows, fx, fy)) * 50) / 50);
+      if (ad <= 0 && al <= 0) continue;
+      any = true;
+      // „hell über dunkel“ (source-over): Deckkraft und Farbe der Mischung
+      const kd = ad * (1 - al), A = al + kd, o = (sy * S + sx) * 4;
+      d[o] = Math.round((255 * al + 8 * kd) / A);
+      d[o + 1] = Math.round((236 * al + 3 * kd) / A);
+      d[o + 2] = Math.round((210 * al + 20 * kd) / A);
+      d[o + 3] = Math.round(A * 255);
+    }
+    if (!any) return null;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    c.getContext('2d')!.putImageData(img, 0, 0);
+    return c;
+  }
+  /** Malt die Schattierung; true, wenn etwas gemalt wurde (ohne Browser, z. B. in Tests). */
   private paintCell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number): boolean {
     let any = false;
     const cols = this.cols, rows = this.rows, x = i % cols, y = (i - x) / cols, S = SHADE_SUB, q = B / S;
