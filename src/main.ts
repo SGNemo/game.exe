@@ -34,7 +34,8 @@ import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { FpsMeter } from './ui/fpsmeter';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite } from './ui/display';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite, getGpuLight, setGpuLight } from './ui/display';
+import { GpuLight } from './world/gpulight';
 import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
@@ -108,6 +109,13 @@ function applyOffline(s: GameState, now: number) {
 
 /** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
 let fpsMeter: FpsMeter;
+let gpu: GpuLight | null = null;
+/** Hinweis unter dem Licht-Schalter: was gerade wirklich läuft */
+function gpuHint(): string {
+  if (!getGpuLight() || getLite()) return 'Einfach: das alte Licht (spart Leistung).';
+  if (!gpu?.usable) return 'Die Grafikkarte ist im Browser gerade nicht verfügbar, darum läuft das einfache Licht. Tipp: im Browser „Hardwarebeschleunigung“ einschalten oder die Desktop-Version nutzen.';
+  return 'Schön: weiches, farbiges Licht über die Grafikkarte.';
+}
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
   const t = game.s.totals;
   const p = openModal(`
@@ -128,6 +136,9 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p id="fpshint">${FPS_CAPS.find(o => o.v === perf.fps.v)!.hint}</p>
     <p>Leistungs-Modus: halbe Auflösung, wenig Effekte, kleine Deko weg (für langsame Rechner)</p>
     <div class="row seg" id="litemode"><button data-v="1" class="${getLite() ? 'on' : ''}">An</button><button data-v="0" class="${getLite() ? '' : 'on'}">Aus</button></div>
+    <p>Licht: weiches, farbiges Licht über die Grafikkarte oder der alte, einfache Weg</p>
+    <div class="row seg" id="gpulicht"><button data-v="1" class="${getGpuLight() ? 'on' : ''}">Schön</button><button data-v="0" class="${getGpuLight() ? '' : 'on'}">Einfach</button></div>
+    <p id="gpuhint">${gpuHint()}</p>
     <p>Anzeige Bilder je Sekunde (unten am Spielfeld)</p>
     <div class="row seg" id="showfps"><button data-v="1" class="${getShowFps() ? 'on' : ''}">An</button><button data-v="0" class="${getShowFps() ? '' : 'on'}">Aus</button></div>
     <p>Spiel im Hintergrund: keine Schwebe-Zahlen, höchstens ${AWAY_FPS} Bilder je Sekunde</p>
@@ -194,6 +205,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
   seg('fpscap', v => { perf.fps.v = Number(v); setFpsCap(perf.fps.v); $('fpshint').textContent = FPS_CAPS.find(o => o.v === perf.fps.v)!.hint; });
   seg('awaysave', v => { perf.away.on = v === '1'; setAwaySave(perf.away.on); });
+  seg('gpulicht', v => { setGpuLight(v === '1'); $('gpuhint').textContent = gpuHint(); });
   seg('showfps', v => { setShowFps(v === '1'); fpsMeter.show(v === '1'); });
   seg('litemode', v => {
     const on = v === '1';
@@ -202,7 +214,8 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     res.mode = on ? 'fast' : 'auto'; res.level = 0; setGfx(res.mode); refit();
     setFxLevel(on ? 'low' as FxLevel : 'normal' as FxLevel); setFx(FX.level);
     $('gfxhint').textContent = GFX_MODES.find(o => o.v === res.mode)!.hint; $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint;
-    for (const [id, val] of [['gfx', res.mode], ['fxlvl', FX.level]] as const) p.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === val));
+    setGpuLight(!on); $('gpuhint').textContent = gpuHint();
+    for (const [id, val] of [['gfx', res.mode], ['fxlvl', FX.level], ['gpulicht', on ? '0' : '1']] as const) p.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === val));
   });
   seg('gfx', v => {
     res.mode = v as Gfx;
@@ -367,6 +380,7 @@ async function start() {
   const fpsCap = { v: getFpsCap() }, awaySave = { on: getAwaySave() };
   game.lite = getLite();
   fpsMeter = new FpsMeter(getShowFps());
+  gpu = new GpuLight($('stage'), fxCanvas, new URLSearchParams(location.search).get('gpulicht') === '1');
   function fit() {
     const w = window.innerWidth, h = window.innerHeight;
     // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
@@ -393,6 +407,7 @@ async function start() {
       x.imageSmoothingEnabled = false;
     }
     game.setView(w - side, h);
+    gpu?.place(canvas);
     // Dunkel- und Licht-Ebene haben die Breite der Spielfläche, sonst sitzen die Lichtinseln verschoben (Runde 9)
     for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) { el.style.width = (w - side) + 'px'; el.style.left = vx + 'px'; } }
     // Ziele für fliegende Erz-/XP-Funken in Spielflächen-Koordinaten
@@ -637,9 +652,15 @@ async function start() {
       for (let i = 0; i < steps; i++) game.update(sdt / steps);
     }
     if (!game.parkOpen) { // Runde 25: im Tiergarten-Gebiet ist die Welt verdeckt
+      // Runde 43c: Licht über die Grafikkarte (weicher, farbig); sonst und im Leistungs-Modus der alte Weg
+      const useGpu = !!gpu?.usable && getGpuLight() && !game.lite;
+      game.gpuLights = useGpu ? [] : null;
       game.render(ctx);
-      game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
-    }
+      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH);
+      game.gpuLights = null;
+      if (!ok) game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
+      if (gpu && gpu.active !== ok) gpu.show(ok);
+    } else if (gpu?.active) gpu.show(false);
     fpsMeter.frame(performance.now() - w0);
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
@@ -664,7 +685,7 @@ async function start() {
   const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
   if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
-  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug } });
+  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug, gpu } });
 }
 
 start();
