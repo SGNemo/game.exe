@@ -48,7 +48,7 @@ export interface GameState {
   /** Runde 20: Fundstücke, die ein Krümel gerade ins Lager trägt (zählen beim Laden sofort) */
   relicCarry?: string[];
   zoneOre: Record<string, number>;    // gesammeltes Zonen-Erz (für immer, Sammel-Boni)     // Fundstücke: gefundene Kopien (Level über Schwellen)
-  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number; drops?: number; fests?: number; festGifts?: number };
+  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number; drops?: number; fests?: number; festGifts?: number; /** Runde 43: Wände, Wand-Brecher-Schübe, Wände am offenen Kern (nur für Erklär-Karten) */ walls?: number; breaks?: number; kernWalls?: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()

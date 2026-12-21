@@ -77,8 +77,9 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
-import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { BOON_BY_ID, BOON_QUEUE, THEME_BY_ID, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
+import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -3018,6 +3019,7 @@ export class Game {
     const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
+    if (themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme(); // Runde 43: Lauf-Thema
     if (boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
     const f = this.field;
     this.shake = 10;
@@ -3034,13 +3036,14 @@ export class Game {
   /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
   offerBoon() {
     const b = this.boonState();
-    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices, this.boonZone());
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices, this.boonZone(), b.theme ? THEME_BY_ID[b.theme]?.boons : undefined);
     if (!ids.length) return;
     b.n++;
     // Bot wählt sofort; Runde 36: Schalter „Boni automatisch wählen“ (für alle, die lange weg sind) ebenso
     if (this.headless || this.boonAuto) { this.takeBoon(bestBoon(ids), true); return; }
     b.offers.push(ids);
     while (b.offers.length > BOON_QUEUE) {
+      if (b.themeOffer) this.takeTheme(bestTheme(b.themeOffer), true);
       const old = b.offers.shift()!;
       b.auto = (b.auto || 0) + 1;
       this.takeBoon(bestBoon(old), true);
@@ -3049,11 +3052,34 @@ export class Game {
   }
   /** Runde 37: Zone, in der gerade gegraben wird (für Zonen-Boni) */
   boonZone(): number { return zoneIndex(this.field.depth0 + this.field.span / 2); }
+  /** Runde 43: Lauf-Thema anbieten (ab dem 1. Kernbruch, einmal je Lauf). */
+  offerTheme() {
+    const b = this.boonState();
+    const ids = rollThemes(this.s.kern.lastTheme, rnd);
+    if (!ids.length) return;
+    if (this.headless || this.boonAuto) { this.takeTheme(bestTheme(ids), true); return; }
+    b.themeOffer = ids;
+    this.boonFresh = true;
+  }
+  /** Runde 43: Thema für diesen Lauf festlegen. */
+  takeTheme(id: string, auto = false): boolean {
+    const t = THEME_BY_ID[id];
+    if (!t) return false;
+    const b = this.boonState();
+    b.theme = id;
+    delete b.themeOffer;
+    this.s.kern.lastTheme = id;
+    this.st = computeStats(this.s);
+    this.emit('stats');
+    if (!this.headless) this.banner = { text: auto ? `Lauf-Thema: ${t.name}` : `Thema gewählt: ${t.name}`, sub: t.text, life: 4, color: t.color };
+    return true;
+  }
   /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
   setBoonAuto(on: boolean) {
     this.boonAuto = on;
     if (!on) return;
     const b = this.boonState();
+    if (b.themeOffer) this.takeTheme(bestTheme(b.themeOffer), true);
     while (b.offers.length) { const old = b.offers.shift()!; b.auto = (b.auto || 0) + 1; this.takeBoon(bestBoon(old), true); }
   }
   /** Wahl aus dem ältesten Angebot (Fenster). */
@@ -3795,7 +3821,14 @@ export class Game {
   private updateStall(dt: number) {
     const d = this.s.run.maxDepth;
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
-    else this.stallT += dt;
+    else {
+      const was = this.stallT;
+      this.stallT += dt;
+      // Runde 43 (Wände wie in „It's Fine“ erklären): Zähler für die Erklär-Karten, nur Zählen, keine Wirkung
+      const tt = this.s.totals;
+      if (was < BREAKER_WAIT && this.stallT >= BREAKER_WAIT) tt.walls = (tt.walls || 0) + 1;
+      if (was < KERN_WALL_SEC && this.stallT >= KERN_WALL_SEC && canKernbruch(this.s)) tt.kernWalls = (tt.kernWalls || 0) + 1;
+    }
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
@@ -3803,6 +3836,7 @@ export class Game {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
+      this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
       this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
@@ -3858,7 +3892,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {

@@ -1,0 +1,38 @@
+/* Neu-Fenster (Vorbild „It's Fine“, in Lila/Gold): Karte in der Bildmitte mit Ausschnitt + Pfeil */
+#neucard { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#neucard[hidden] { display: none; }
+#neucard .nc-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(8,4,18,.55), rgba(8,4,18,.78)); pointer-events: auto; }
+/* Pixel-Rahmen: Schachbrett aus Gold und Dunkel, wie gestickt */
+#neucard .nc-frame { position: relative; pointer-events: auto; padding: calc(6px * var(--ui));
+  background: repeating-conic-gradient(#ffd25a 0 25%, #2a1748 0 50%) 0 0 / calc(12px * var(--ui)) calc(12px * var(--ui));
+  box-shadow: 0 0 0 calc(2px * var(--ui)) #0b0616, 0 0 calc(40px * var(--ui)) rgba(255,210,90,.22); max-width: calc(100vw - 40px); }
+#neucard.nc-huerde .nc-frame { background: repeating-conic-gradient(#ffb36a 0 25%, #2a1748 0 50%) 0 0 / calc(12px * var(--ui)) calc(12px * var(--ui)); }
+#neucard .nc-box { display: flex; gap: calc(16px * var(--ui)); align-items: stretch; background: #0e0820; padding: calc(14px * var(--ui)); box-shadow: inset 0 0 0 calc(2px * var(--ui)) #0b0616; }
+#neucard .nc-prev { position: relative; flex: none; width: calc(248px * var(--ui)); height: calc(168px * var(--ui)); align-self: center;
+  background: #120a24; box-shadow: inset 0 0 0 calc(2px * var(--ui)) #3b2566, 0 0 0 calc(2px * var(--ui)) #0b0616; overflow: hidden; }
+#neucard .nc-shot { position: absolute; inset: 0; }
+#neucard .nc-shot.empty { display: flex; align-items: center; justify-content: center; }
+#neucard .nc-star { font: calc(48px * var(--ui)) Silkscreen, monospace; color: #ffd25a; text-shadow: 0 0 12px rgba(255,210,90,.4); }
+#neucard .nc-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#neucard .nc-clone { position: absolute !important; margin: 0 !important; transform-origin: 0 0; pointer-events: none; box-shadow: 0 0 0 2px #ffd25a, 0 0 14px rgba(255,210,90,.45); }
+#neucard .nc-arrow { position: absolute; animation: nc-bob 1.2s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255,210,90,.4)); }
+#neucard .nc-arrow canvas { display: block; image-rendering: pixelated; }
+@keyframes nc-bob { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(calc(5px * var(--ui))); } }
+#neucard .nc-body { display: flex; flex-direction: column; gap: calc(7px * var(--ui)); width: calc(400px * var(--ui)); max-width: 52vw; }
+#neucard .nc-tag { align-self: flex-start; padding: calc(3px * var(--ui)) calc(8px * var(--ui)); background: #ffd25a; color: #1a1030; font: calc(13px * var(--ui)) Silkscreen, monospace; letter-spacing: .04em; text-transform: uppercase; }
+#neucard.nc-huerde .nc-tag { background: #ffb36a; }
+#neucard h3 { margin: 0; font: calc(26px * var(--ui)) Silkscreen, monospace; color: #fff; line-height: 1.1; }
+#neucard p { margin: 0; font: calc(17px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; line-height: 1.4; color: var(--ink, #eee); }
+#neucard .nc-where { font: calc(13px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--dim, #b9a9d6); }
+#neucard .ttask { padding: calc(5px * var(--ui)) calc(8px * var(--ui)); background: rgba(159,227,160,.08); border-left: calc(2px * var(--ui)) solid #9fe3a0; color: #cfeecf; font: calc(14px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; display: flex; gap: calc(6px * var(--ui)); align-items: center; }
+#neucard .ttask i { flex: none; width: calc(10px * var(--ui)); height: calc(10px * var(--ui)); border: calc(2px * var(--ui)) solid #9fe3a0; box-sizing: border-box; }
+#neucard .ttask.done i { background: #9fe3a0; }
+#neucard .nc-row { display: flex; gap: calc(8px * var(--ui)); justify-content: flex-end; margin-top: auto; padding-top: calc(4px * var(--ui)); }
+#neucard .nc-row button { font: calc(15px * var(--ui)) Silkscreen, monospace; padding: calc(7px * var(--ui)) calc(16px * var(--ui)); }
+#neucard .nc-cool { background: #ffd25a; color: #1a1030; border: calc(2px * var(--ui)) solid #ffd25a; box-shadow: 0 calc(3px * var(--ui)) 0 #b8892a; }
+#neucard .nc-cool:hover { background: #ffe08a; }
+#neucard.pop .nc-frame { animation: nc-pop .32s cubic-bezier(.2,1.4,.4,1); }
+#neucard.pop .nc-dim { animation: nc-fade .25s ease-out; }
+@keyframes nc-pop { from { transform: scale(.85) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes nc-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 900px) { #neucard .nc-box { flex-direction: column; } #neucard .nc-body { max-width: 80vw; } }
