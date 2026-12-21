@@ -103,11 +103,14 @@ export const KERN_STEP = Number((globalThis as Record<string, unknown>).SIM_KSTE
  * Runde 43 (Wunsch der Person: Kernbruch ging ab ~160 m in jedem Lauf): nach einem Bruch liegt der Kern immer
  * mindestens `KERN_GAP` m unter der bisher tiefsten Stelle (`s.kern.best`, gesetzt beim Bruch), nie flacher als die alte Regel.
  * Weltenbruch: zählt nur Kernbrüche dieser Welt (`kernsHere`), `best` steht nach dem Weltenbruch auf 0.
+ * Runde 44 (Wunsch der Person: Lauf 2 etwas bremsen): nach dem 1. Kernbruch `KERN_GAP_FIRST` (35 m), klug brauchte für
+ * Lauf 2 nur ~32 min. 35 m für jeden Lauf machte ab Lauf 3 Wände von 1,5-2 h bei 210-250 m.
  */
 export const KERN_GAP = Number((globalThis as Record<string, unknown>).SIM_KGAP) || 20;
+export const KERN_GAP_FIRST = 35;
 export function kernDepth(s: GameState): number {
   const n = kernsHere(s), base = KERN_DEPTH + KERN_STEP * Math.min(n, 30);
-  return n > 0 ? Math.max(base, (s.kern?.best || 0) + KERN_GAP) : base;
+  return n > 0 ? Math.max(base, (s.kern?.best || 0) + (n === 1 ? KERN_GAP_FIRST : KERN_GAP)) : base;
 }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 

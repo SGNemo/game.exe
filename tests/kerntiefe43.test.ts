@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KERN_DEPTH, KERN_GAP, KERN_STEP, canKernbruch, doKernbruch, kernDepth } from '../src/data/progress';
+import { KERN_DEPTH, KERN_GAP, KERN_GAP_FIRST, KERN_STEP, canKernbruch, doKernbruch, kernDepth } from '../src/data/progress';
 import { newState } from '../src/state';
 
 describe('Kern wandert unter die Rekordtiefe (Runde 43)', () => {
@@ -11,9 +11,14 @@ describe('Kern wandert unter die Rekordtiefe (Runde 43)', () => {
     const s = newState();
     s.run.maxDepth = 171;
     doKernbruch(s);
-    expect(kernDepth(s)).toBe(171 + KERN_GAP);
+    expect(kernDepth(s)).toBe(171 + KERN_GAP_FIRST); // Runde 44: nach dem 1. Bruch tiefer
     s.run.maxDepth = 165;
     expect(canKernbruch(s)).toBe(false);
+  });
+  it('ab dem 2. Bruch wieder der normale Abstand', () => {
+    const s = newState();
+    s.kern.count = 2; s.kern.best = 200;
+    expect(kernDepth(s)).toBe(200 + KERN_GAP);
   });
   it('nie flacher als die alte Regel', () => {
     const s = newState();
