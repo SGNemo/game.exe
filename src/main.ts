@@ -32,7 +32,7 @@ import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap } from './ui/display';
-import { openKernMenu, updateGoals } from './ui/progress';
+import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
 import { UpgradePanel } from './ui/upgrades';
@@ -289,7 +289,7 @@ async function start() {
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
-  game.onDenkmal = () => { const p = openKernMenu(game); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
+  game.onDenkmal = () => { const p = openKernMenu(game, 'mehr'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   try { game.tourOn = localStorage.getItem('kb-cam-tour') !== '0'; } catch { /* egal */ }
@@ -588,6 +588,7 @@ async function start() {
   const debug = debugAllowed() ? new DebugPanel(game, () => { save(); resetting = true; }) : null;
   let lastT = performance.now();
   let hudT = 0;
+  let holdSeen = false;
   // Leistung: Bildrate begrenzen (Standard 60, auch auf 144-Hz-Bildschirmen) und sparen, wenn das Fenster nicht aktiv ist
   const gate = new FrameGate();
   function frame(t: number) {
@@ -600,7 +601,10 @@ async function start() {
     if (res.sample(dt)) fit();
     if (dt > 0.25) dt = 0.25;
     if (game.intro?.active) game.intro.tick(dt); // Runde 20: Intro beim ersten Start, das Spiel steht so lange still
-    else if (dt > 0 && !debug?.run(dt)) {
+    else if (game.hold) { // Runde 43: nach dem Kernbruch wartet der neue Lauf aufs Skillen
+      if (isModalOpen()) holdSeen = true;
+      else if (holdSeen) { holdSeen = false; startHeldRun(game); }
+    } else if (dt > 0 && !debug?.run(dt)) {
       const sdt = dt * game.timeScale; // Erster Eindruck: Zeitlupe bei wichtigen ersten Momenten
       const steps = Math.max(1, Math.min(8, Math.ceil(sdt / STEP - 0.01)));
       for (let i = 0; i < steps; i++) game.update(sdt / steps);

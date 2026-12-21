@@ -144,6 +144,8 @@ export class UpgradePanel {
   /** einmal bezahlbar gewesen = bleibt sichtbar (Liste springt nicht hin und her) */
   private sticky = new Set<string>();
   private root = document.getElementById('upgrades')!;
+  private lastBuy = ''; // Runde 43: zuletzt gekaufte Zeile hält beim Neuaufbau ihre Lage
+  private lastBuyT = 0;
   private tabEls = new Map<Tab, HTMLButtonElement>();
   private prefs = loadPrefs();
   /** gesehene Ausbau-Stufe je Upgrade (null = alter Spielstand: einmal still alles Sichtbare merken) */
@@ -608,6 +610,9 @@ export class UpgradePanel {
     tabsEl?.classList.toggle('two', nTabs > 5);
     tabsEl?.classList.toggle('many', nTabs > 6); // Runde 12: 4 je Reihe -> Symbol über dem Namen, sonst wird er abgeschnitten
     const scroll = this.root.scrollTop;
+    // Runde 43 (Fehler der Person: nach einem Kauf sprang die Liste): Zeile oben im Blick merken und nach dem
+    // Neuaufbau an dieselbe Stelle setzen; reines scrollTop passt nicht, wenn darüber Zeilen kommen oder gehen.
+    const anchor = this.anchorRow();
     this.root.innerHTML = '';
     this.rows = [];
     this.cats = [];
@@ -642,6 +647,32 @@ export class UpgradePanel {
     }
     this.root.scrollTop = scroll;
     this.update(false);
+    // erst nach update(): das blendet Zeilen ein/aus und ändert die Höhe darüber
+    if (anchor) {
+      const el = this.root.querySelector<HTMLElement>('#' + anchor.id);
+      if (el) this.root.scrollTop = this.rowY(el) - anchor.top;
+    }
+  }
+
+  /** Erste sichtbare Upgrade-Zeile (Id + Abstand zur Oberkante der Liste), nur wenn die Liste gescrollt ist. */
+  private anchorRow(): { id: string; top: number } | null {
+    if (this.root.scrollTop < 1) return null;
+    const st = this.root.scrollTop, h = this.root.clientHeight;
+    // Zeile unter der Maus bzw. gerade gekauft bleibt stehen, sonst die oberste sichtbare
+    const hov = this.root.querySelector<HTMLElement>('.up[id]:hover') ?? (this.lastBuy ? this.root.querySelector<HTMLElement>('#up-' + this.lastBuy) : null);
+    if (hov) { const y = this.rowY(hov); if (y + hov.offsetHeight > st && y < st + h) return { id: hov.id, top: y - st }; }
+    for (const el of this.root.querySelectorAll<HTMLElement>('.up[id]')) {
+      const y = this.rowY(el);
+      if (y + el.offsetHeight > st + 4 && el.offsetHeight > 0) return { id: el.id, top: y - st };
+    }
+    return null;
+  }
+
+  /** Lage einer Zeile in der Liste (ohne Animations-Verschiebung, anders als getBoundingClientRect). */
+  private rowY(el: HTMLElement): number {
+    let y = 0;
+    for (let e: HTMLElement | null = el; e && e !== this.root; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+    return y;
   }
 
   /** Kategorie-Kasten mit klickbarem Kopf (einklappen merkt sich das Spiel). */
@@ -796,6 +827,9 @@ export class UpgradePanel {
     // Runde 12b: Gebäude bauen braucht Material aus dem Untergrund
     if (!hasMatsFor(s, def.id)) { const row = this.rows.find(r => r.def.id === def.id); if (row) tag(row.el.querySelector('.mc'), hasMats(s, def.id) ? 'Material ist fürs Ziel' : 'Material fehlt', hasMats(s, def.id) ? '#ffd166' : '#ff8a8a'); if (row) bump(row.el, 'denied'); sfx('deny'); return; }
     payMats(s, def.id);
+    this.lastBuy = def.id;
+    window.clearTimeout(this.lastBuyT);
+    this.lastBuyT = window.setTimeout(() => { this.lastBuy = ''; }, 6000);
     const before = new Set(this.visibleDefs().map(d => d.id));
     const efBefore = lvl > 0 ? def.effect(lvl) : '';
     s.ore -= cost;
