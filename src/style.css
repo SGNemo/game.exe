@@ -523,6 +523,8 @@ body:has(.packstage) #toasts { opacity: 0; }
 #stuckhint[hidden] { display: none; }
 #stuckhint .hl { display: block; font: 12px Silkscreen, monospace; color: #ffb36a; margin-bottom: 3px; }
 #stuckhint .hx { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-width: 0; font-size: 14px; line-height: 18px; }
+#stuckhint .hb { display: block; margin-top: 5px; padding: 3px 6px; background: rgba(255,179,106,.12); border-left: 2px solid #ffb36a; color: #ffd9b0; }
+#stuckhint .hb[hidden] { display: none; }
 #stuckhint.pop { animation: hintpop .5s ease-out; }
 @keyframes hintpop { 0% { transform: translateY(-6px); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* Runde 4: frisch freigeschalteter Knopf leuchtet kurz auf */
