@@ -980,10 +980,16 @@ export class Game {
    * Dorf = über der Erdkante, Plinko = ab dem Spalt über dem Brett, sonst Mine. Kino-Modus = null (fährt nur herum).
    */
   viewArea(): 'village' | 'field' | 'board' | null {
-    if (this.cinema.active || this.tour) return null;
     if (this.camY < GROUND_Y / 2) return 'village';
     if (this.camY > this.boardTop - FIELD_GAP / 2) return 'board';
     return 'field';
+  }
+  /**
+   * Runde 45b: Steuert gerade der Spieler die Kamera? Nein bei Kino-Modus (auch per Knopf), Krümel folgen,
+   * Kamera-Fahrten (Tipps, Kauf-Tour, Spannungsmoment) und ohne Eingabe seit ein paar Sekunden.
+   */
+  playerCam(): boolean {
+    return !this.cinema.active && !this.cinema.forced && !this.tour && !this.camGoal && !this.follow && this.idleT < 4;
   }
   /** Runde 44: Kamera zu einem Welt-Rechteck [x0, y0, x1, y1] fahren und dort bleiben (z. B. Hinweis „Spielstube“). */
   focusRect(r: [number, number, number, number]) {
