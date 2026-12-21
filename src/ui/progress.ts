@@ -70,7 +70,18 @@ function showPhaseIntro(ph: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-export function openKernMenu(game: Game): HTMLElement {
+type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr';
+let kernTab: KernTab = 'baum';
+
+/** Runde 43: der nach dem Kernbruch angehaltene Lauf geht los (Fenster zu oder Knopf „Lauf starten“). */
+export function startHeldRun(game: Game) {
+  if (!game.hold) return;
+  game.hold = false;
+  sfx('ultra', 1.2);
+  game.banner = { text: 'Neuer Lauf!', sub: `Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(game.s)} m`, life: 4, color: '#ff9a5a' };
+}
+
+export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const s = game.s;
   const gain = kernGain(s);
   const can = canKernbruch(s);
@@ -88,29 +99,56 @@ export function openKernMenu(game: Game): HTMLElement {
   const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · mit Kernsplittern ausbauen</span></h3>
     <div class="autolist">${owned.map(autoRow).join('')}</div>
     <p style="color:var(--dim)">Weitere Automatiken: Reiter „Auto“, je Lauf.</p>` : '';
+  // Runde 43 (Person: Fenster verwirrend und überladen): oben immer nur Kern, Splitter und der eine Knopf,
+  // darunter Reiter statt einer langen Seite. Nach einem Kernbruch wartet der neue Lauf, bis man fertig geskillt hat.
+  const hold = game.hold;
+  const tabs: [KernTab, string, boolean][] = [
+    ['baum', 'Kern-Baum', true],
+    ['bruch', 'Kernbruch', !hold],
+    ['auto', 'Automatik', owned.length > 0],
+    ['regeln', 'Regeln', true],
+    ['mehr', 'Chronik', true],
+  ];
+  if (tab) kernTab = tab;
+  if (hold && kernTab === 'bruch') kernTab = 'baum';
+  if (!tabs.some(t => t[0] === kernTab && t[2])) kernTab = 'baum';
+  const pane = (id: KernTab, html: string) => `<div class="kb-pane" data-pane="${id}"${id === kernTab ? '' : ' hidden'}>${html}</div>`;
+  const head = hold
+    ? `<div class="kb-head kb-wait"><div><b>Neuer Lauf wartet</b><small>Das Spiel steht still. Gib in Ruhe deine Kernsplitter aus und starte dann.</small></div>
+        <button class="primary" id="kb-go">Lauf starten</button></div>`
+    : `<div class="kb-head${can ? ' kb-ready' : ''}"><div><b>${can ? `Kern erreicht · ${s.run.maxDepth} m` : `Kern ab ${kernDepth(s)} m`}</b>
+        <small>${can ? `Bringt ${oreTxt(gain, 'Kernsplitter')}. Tiefer graben = mehr.` : `Bisher in diesem Lauf: ${s.run.maxDepth} m.`}</small></div>
+        <button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button></div>`;
   const p = openModal(`
     <h2>Kernbruch</h2>
-    <p>${can
-      ? `Kern erreicht (${s.run.maxDepth} m)! Ein Kernbruch gibt <b style="color:#ff9a5a">${oreTxt(gain, 'Kernsplitter')}</b>. Tiefer graben = mehr.`
-      : `Ab ${kernDepth(s)} m Tiefe kannst du den Kern brechen. Bisher in diesem Lauf: ${s.run.maxDepth} m.`}</p>
-    <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
-    <ul class="kernperks">
-      <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ein Viertel.</li>
-      <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz bis zur halben Rekordtiefe${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * 0.5)} m)` : ''}.</li>
-      ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
-    </ul>
-    ${autoHtml}
-    <div class="row"><button class="primary" id="kb" ${can ? '' : 'disabled'}>Kern brechen${can ? ` (+${fmt(gain)})` : ''}</button>
-      ${isUnlocked(s, 'ruhm') ? '<button id="kb-fame">Ruhmeshalle</button>' : ''}</div>
-    ${chalSectionHtml(game)}
-    ${chronicleHtml(s)}
-    <h3>Kern-Baum <span style="color:#ff9a5a">· ${oreTxt(s.kern.shards, 'Kernsplitter')}</span></h3>
-    <p style="color:var(--dim)">Kern-Upgrades bleiben für immer. Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</p>
-    <div class="cards" id="kernups"></div>
-    ${s.kern.count > 0 ? `<h3>Tiefer Kern <span style="color:#ff9ad8">· Stufe 2 des Kern-Baums</span> <span style="color:var(--dim)">· ab dem 3. Kernbruch</span></h3>
-    <div class="cards" id="kernups2"></div>` : ''}
-    ${meisterSectionHtml(game)}
-    ${denkmalSectionHtml(game)}`);
+    ${head}
+    <div class="kb-shards">${oreTxt(s.kern.shards, 'Kernsplitter')} zum Ausgeben · Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</div>
+    <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
+    ${pane('bruch', `
+      <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
+      <ul class="kernperks">
+        <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ein Viertel.</li>
+        <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz bis zur halben Rekordtiefe${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * 0.5)} m)` : ''}.</li>
+        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
+      </ul>
+      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`)}
+    ${pane('baum', `
+      <p class="kb-note">Kern-Upgrades bleiben für immer.</p>
+      <div class="cards" id="kernups"></div>
+      ${s.kern.count > 0 ? `<h3>Tiefer Kern <span style="color:var(--dim)">· ab dem 3. Kernbruch</span></h3>
+      <div class="cards" id="kernups2"></div>` : ''}`)}
+    ${pane('auto', autoHtml)}
+    ${pane('regeln', chalSectionHtml(game))}
+    ${pane('mehr', chronicleHtml(s) + meisterSectionHtml(game) + denkmalSectionHtml(game))}`, true, hold ? () => startHeldRun(game) : undefined);
+  for (const b of p.querySelectorAll<HTMLButtonElement>('[data-kt]')) {
+    b.addEventListener('click', () => {
+      kernTab = b.dataset.kt as KernTab;
+      sfx('tab');
+      for (const x of p.querySelectorAll<HTMLElement>('[data-kt]')) x.classList.toggle('on', x === b);
+      for (const x of p.querySelectorAll<HTMLElement>('.kb-pane')) x.hidden = x.dataset.pane !== kernTab;
+    });
+  }
+  p.querySelector('#kb-go')?.addEventListener('click', () => closeModal());
   const box = p.querySelector('#kernups')!, box2 = p.querySelector('#kernups2');
   for (const u of KERN_UPS) {
     const lvl = s.kern.ups[u.id] || 0;
@@ -186,14 +224,15 @@ export function openKernMenu(game: Game): HTMLElement {
       if (!canKernbruch(s)) return;
       const got = doKernbruch(s, { deep: game.deepestKrumel() });
       game.restartRun();
+      game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
       sfx('ultra');
       const fresh = AUTOMATIONS[s.kern.count - 1];
       game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
         const rc = s.kern.hist?.[s.kern.hist.length - 1];
-        if (rc) openRecap(game, rc, true, () => openKernMenu(game));
-        else openKernMenu(game);
+        if (rc) openRecap(game, rc, true, () => openKernMenu(game, 'baum'));
+        else openKernMenu(game, 'baum');
       }, (BREAK_END - BREAK_PEAK) * 1000 * 0.75);
     }, BREAK_PEAK * 1000);
   });
