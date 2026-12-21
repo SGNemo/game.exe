@@ -61,6 +61,8 @@ export const SLOT_SCALE = 2;
 const BALL_PRIZE_MAX = 160;
 
 interface Spin {
+  /** Runde 43c: Kamera ist zum Spannungsmoment schon hingefahren */
+  tenseSeen?: boolean;
   reels: Sym[]; stops: number[]; t: number; done: boolean; show: number; paid: boolean; tier: number; label: string; manual: boolean; /** Runde 9: vierte Walze (null = nicht gebaut) */ r4: Sym4 | null;
   /** Runde 11: großer Automat: Feld [Reihe][Walze] (null = kleiner Automat), Gewinnlinien, Freispiel */
   grid: Sym[][] | null; wins: LineWin[]; free: boolean; bonus: boolean;
@@ -259,11 +261,16 @@ export class PlinkoExtras {
   }
   slotOn(): boolean { return isUnlocked(this.g.s, 'gamble'); }
   /** Klick in Welt-Koordinaten. true, wenn der Automat getroffen wurde. */
+  /** Runde 45: was der letzte erfolgreiche Klick getroffen hat (Zielfach oder Automat). */
+  lastHit: 'ziel' | 'slot' | null = null;
   click(wx: number, wy: number): boolean {
+    this.lastHit = 'ziel';
     if (this.ziel.click(wx, wy)) return true;
+    this.lastHit = null;
     if (!this.slotOn()) return false;
     const { cx: sx, cy: sy, h, w } = this.slotBox();
     if (Math.abs(wx - sx) > w / 2 + 6 || Math.abs(wy - sy) > h / 2 + 24) return false;
+    this.lastHit = 'slot';
     if (this.spin && !this.spin.done || this.freeLeft > 0) return true;
     const s = this.g.s;
     if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(true); return true; }
@@ -449,6 +456,10 @@ export class PlinkoExtras {
       if (!g.headless && sp.stops.length >= 3 && sp.stops[2] - sp.stops[1] > 1 && sp.t > sp.stops[1] && !sp.done) {
         const k0 = Math.floor((before - sp.stops[1]) / 0.55), k1 = Math.floor((sp.t - sp.stops[1]) / 0.55);
         if (k1 !== k0 || before <= sp.stops[1]) sfx('heartbeat', 1 + 0.08 * Math.max(0, k1));
+        if (!sp.tenseSeen) {
+          sp.tenseSeen = true;
+          if (sp.manual) { const b = this.slotBox(); g.tenseLook(b.cx, b.cy); }
+        }
         duckMusic(true);
       }
       if (!sp.done && sp.t > 0.1 && Math.floor(sp.t * 14) !== Math.floor(before * 14)) sfx('tick', 1.6);

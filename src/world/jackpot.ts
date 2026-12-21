@@ -5,7 +5,8 @@
 // Goldwurf mit Gems (zweimal klicken, damit nichts aus Versehen weggeht). Optik nur mit Grafik, im 2er-Raster
 // der Stube, dunkler Rand, kein Weiß.
 import { oreTxt } from '../coins';
-import { GOLD_COST, POT_BASE, POT_CAP, potAdd, potSec, potTake } from '../data/jackpot';
+import { GOLD_COST, POT_BASE, POT_CAP, potAdd, potPrize, potSec, potTake } from '../data/jackpot';
+import { owns } from '../data/cosmetics';
 import { STUBE_SCALE } from '../data/spielstube';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
@@ -57,7 +58,21 @@ export class JackpotPot {
     sfx('legendary', 1); sfx('holo', 1);
     g.confetti(p?.x ?? 0, (p?.y ?? 0) - 30, full ? 90 : 50);
     noteMoment(s, 'jackpot', full ? 'Jackpot-Topf geleert!' : 'Halber Jackpot-Topf!', full ? 38 : 30, '#ffd166');
-    g.banner = { text: full ? 'JACKPOT-TOPF!' : 'HALBER TOPF!', sub: `${why} · +${oreTxt(v)}`, life: 4, color: '#ffd166' };
+    // Runde 43c: der volle Topf hat dazu einen Sachpreis (nur mit Grafik, Bot unverändert)
+    let extra = '';
+    if (full) {
+      if (potPrize(owns(s, 'skin:gold')) === 'skin') {
+        s.look.owned.push('skin:gold');
+        extra = ' · Goldkrümel-Aussehen frei!';
+        g.rewards?.toast({ text: 'Goldkrümel gewonnen!', sub: 'Neues Aussehen für deine Krümel: im Gem-Laden anlegen', color: '#ffd04d', life: 5 });
+      } else {
+        s.packs += 1; s.gamble.mythPacks = (s.gamble.mythPacks || 0) + 1;
+        g.emitPack();
+        extra = ' · Mythen-Pack!';
+        g.rewards?.toast({ text: 'Mythen-Pack gewonnen!', sub: 'Regenbogen-Pack, ab 50 m Rekordtiefe mit einer mythischen Karte', color: '#ff6edc', life: 5 });
+      }
+    }
+    g.banner = { text: full ? 'JACKPOT-TOPF!' : 'HALBER TOPF!', sub: `${why} · +${oreTxt(v)}${extra}`, life: 4, color: '#ffd166' };
     return v;
   }
 
@@ -115,7 +130,7 @@ export class JackpotPot {
     px(0, -6, 2, 4, INK); px(JW - 2, -6, 2, 4, INK); px(0, -5, 1, 3, '#5e3a22'); px(JW - 1, -5, 1, 3, '#5e3a22');
     // Glas: Umriss, dunkles Glas, Münzen von unten
     px(0, 0, JW, JH, INK); px(1, 1, JW - 2, JH - 1, '#2e2a44');
-    const rows = Math.round(1 + full * (JH - 3));
+    const rows = Math.round(3 + full * (JH - 5));
     for (let r = 0; r < rows; r++) for (let c = 1; c < JW - 1; c++) {
       const top = r === rows - 1;
       const k = (c + r * 2) % 4;

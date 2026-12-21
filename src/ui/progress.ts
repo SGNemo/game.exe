@@ -11,6 +11,7 @@ import { loopCanvas } from './packs';
 import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
+import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { bindChalSection, chalSectionHtml } from './daily';
@@ -71,7 +72,7 @@ function showPhaseIntro(ph: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-export type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr' | 'siegel' | 'denkmal';
+export type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr' | 'siegel' | 'denkmal' | 'welt';
 let kernTab: KernTab = 'baum';
 
 /** Runde 43: der nach dem Kernbruch angehaltene Lauf geht los (Fenster zu oder Knopf „Lauf starten“). */
@@ -114,6 +115,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ['mehr', 'Chronik', true],
     ['siegel', 'Siegel', !!siegelHtml],
     ['denkmal', 'Denkmäler', !!denkHtml],
+    ['welt', 'Weltenbruch', weltTabShown(game)], // Vorbild „It's Fine“: große Reset-Stufe ab 5 Kernbrüchen
   ];
   if (tab) kernTab = tab;
   if (hold && kernTab === 'bruch') kernTab = 'baum';
@@ -143,7 +145,8 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ${pane('regeln', chalSectionHtml(game))}
     ${pane('mehr', chronicleHtml(s))}
     ${pane('siegel', siegelHtml)}
-    ${pane('denkmal', denkHtml)}`, true, hold ? () => startHeldRun(game) : undefined);
+    ${pane('denkmal', denkHtml)}
+    ${pane('welt', weltTabShown(game) ? weltSectionHtml(game) : '')}`, true, hold ? () => startHeldRun(game) : undefined);
   for (const b of p.querySelectorAll<HTMLButtonElement>('[data-kt]')) {
     b.addEventListener('click', () => {
       kernTab = b.dataset.kt as KernTab;
@@ -158,6 +161,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   if (tree) mountKernTree(game, tree, () => { if (kshards) kshards.textContent = shardsLine(); });
   bindMeisterSection(p);
   bindDenkmalSection(p);
+  bindWeltSection(game, p, () => openKernMenu(game, 'welt'));
   for (const el of p.querySelectorAll<HTMLElement>('span.al-tier')) {
     const l = Number(el.dataset.tier);
     if (hasAnim('auto_badge', 'idle')) {
