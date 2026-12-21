@@ -16,6 +16,7 @@ import { isUnlocked } from './unlocks';
 import { UNLOCK_NEED } from './preview';
 import { EXP_START_WOOD } from './build';
 import { matsFrac, missingMatsText } from './buildmats';
+import { kernsHere, weltFx } from './weltfx';
 
 // ---------------- Phasen ----------------
 /** Ab dieser Tiefe beginnt das Mid Game (Hartstein, erste Gesteinsgrenze). */
@@ -96,7 +97,8 @@ export function kernGain(s: GameState): number {
  * jetzt muss jeder Lauf ein Stück tiefer kommen.
  */
 export const KERN_STEP = Number((globalThis as Record<string, unknown>).SIM_KSTEP) || 15;
-export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(s.kern?.count || 0, 30); }
+// Weltenbruch: der Kern fängt in jeder neuen Welt wieder flach an (kernsHere = Kernbrüche in dieser Welt)
+export function kernDepth(s: GameState): number { return KERN_DEPTH + KERN_STEP * Math.min(kernsHere(s), 30); }
 export function canKernbruch(s: GameState): boolean { return s.run.maxDepth >= kernDepth(s); }
 
 export interface KernUpDef {
@@ -136,7 +138,7 @@ export function chimeNeed(l: number) { return 40 - 5 * Math.min(5, l); }
 export function chimeBalls(l: number) { return 20 + 4 * Math.min(5, l); }
 /** Kann man dieses Kern-Upgrade schon kaufen (Kernbrüche, Vorgänger)? */
 export function kernUpOpen(s: GameState, u: KernUpDef): boolean {
-  if (u.needKern && (s.kern?.count || 0) < u.needKern) return false;
+  if (u.needKern && kernsHere(s) < u.needKern) return false;
   if (u.needUp && !(s.kern?.ups?.[u.needUp] > 0)) return false;
   return true;
 }
@@ -166,9 +168,10 @@ export interface KernStats {
 }
 export function kernStats(s: GameState): KernStats {
   const K = (id: string) => s.kern?.ups[id] || 0;
+  const W = weltFx(s); // Weltenbruch: kleine Dauer-Boni aus dem Kristall-Raum
   return {
-    dmgMult: Math.pow(1.6, K('k_power')),
-    oreMult: Math.pow(1.5, K('k_value')),
+    dmgMult: Math.pow(1.6, K('k_power')) * W.dmg,
+    oreMult: Math.pow(1.5, K('k_value')) * W.ore,
     costMult: Math.pow(0.9, K('k_cheap')),
     reachMult: 1 + 0.5 * K('k_reach'),
     startOre: kernStartOre(K('k_start')),
@@ -176,7 +179,7 @@ export function kernStats(s: GameState): KernStats {
     shardMult: 1 + 0.5 * K('k_shards'),
     autoBuyEvery: K('k_buyer') ? autoBuyEvery(K('k_buyer')) : 0,
     packsPerLayer: Math.min(2, K('k_packs')), // Runde 7: max 2 (alte Spielstände hatten bis 5)
-    gainMult: 1 + 0.25 * K('k_gain'),
+    gainMult: (1 + 0.25 * K('k_gain')) * W.shards,
   };
 }
 

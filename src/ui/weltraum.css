@@ -1,0 +1,44 @@
+/* Kristall-Raum (Weltenbruch): Vollbild-Szene im Kern, Pixel-Kisten über leuchtendem Raster, Lila/Gold */
+#weltraum { position: fixed; inset: 0; z-index: 40; background: #05020c; overflow: hidden; }
+#weltraum .wr-cv { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+#weltraum .wr-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(10px * var(--ui)); pointer-events: none; }
+#weltraum .wr-top > * { pointer-events: auto; }
+#weltraum .wr-lvl, #weltraum .wr-kris { background: rgba(14,8,32,.92); padding: calc(8px * var(--ui)) calc(14px * var(--ui)); box-shadow: inset 0 0 0 calc(2px * var(--ui)) #3b2566, 0 0 0 calc(2px * var(--ui)) #0b0616; }
+#weltraum .wr-lvl b { display: block; font: calc(20px * var(--ui)) Silkscreen, monospace; color: #ffd25a; }
+#weltraum .wr-gems { display: flex; gap: calc(4px * var(--ui)); margin-top: calc(6px * var(--ui)); }
+#weltraum .wr-kris { display: flex; align-items: center; gap: calc(8px * var(--ui)); }
+#weltraum .wr-kris b { font: calc(24px * var(--ui)) Silkscreen, monospace; color: #fff; }
+#weltraum .wr-kris small { font: calc(13px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--dim, #b9a9d6); }
+/* Urkristall als Pixel-Raute (CSS-Pixel) */
+#weltraum .wr-k { display: inline-block; width: calc(12px * var(--ui)); height: calc(14px * var(--ui)); background: #a78bff;
+  clip-path: polygon(50% 0, 100% 35%, 100% 65%, 50% 100%, 0 65%, 0 35%); box-shadow: inset calc(-3px * var(--ui)) calc(-3px * var(--ui)) 0 #5b3fb0, inset calc(3px * var(--ui)) calc(3px * var(--ui)) 0 #e8e0ff; }
+#weltraum .wr-back { font: calc(15px * var(--ui)) Silkscreen, monospace; padding: calc(8px * var(--ui)) calc(16px * var(--ui)); }
+#weltraum .wr-card { position: absolute; z-index: 2; width: calc(300px * var(--ui)); padding: calc(12px * var(--ui)) calc(14px * var(--ui)); background: #0e0820;
+  box-shadow: inset 0 0 0 calc(2px * var(--ui)) #c99a3a, 0 0 0 calc(2px * var(--ui)) #0b0616, 0 0 calc(24px * var(--ui)) rgba(255,210,90,.2); text-align: center; }
+#weltraum .wr-card[hidden] { display: none; }
+#weltraum .wr-card.pop { animation: nc-pop .25s cubic-bezier(.2,1.4,.4,1); }
+#weltraum .wr-ch { display: flex; align-items: center; gap: calc(10px * var(--ui)); text-align: left; padding-bottom: calc(8px * var(--ui)); border-bottom: calc(2px * var(--ui)) solid #3b2566; margin-bottom: calc(8px * var(--ui)); }
+#weltraum .wr-ic { width: calc(36px * var(--ui)); height: calc(36px * var(--ui)); image-rendering: pixelated; flex: none; }
+#weltraum .wr-ch b { display: block; font: calc(18px * var(--ui)) Silkscreen, monospace; color: #ffd25a; }
+#weltraum .wr-ch small { font: calc(13px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--dim, #b9a9d6); }
+#weltraum .wr-card p { margin: 0 0 calc(8px * var(--ui)); font: calc(15px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--ink, #eee); }
+#weltraum .wr-bonus { background: #1d0f3a; padding: calc(6px * var(--ui)); font: calc(14px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: #e8e0ff; margin-bottom: calc(8px * var(--ui)); }
+#weltraum .wr-bonus span { color: #ffd25a; }
+#weltraum .wr-cost { display: flex; align-items: center; justify-content: center; gap: calc(6px * var(--ui)); font: calc(15px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: #fff; margin-bottom: calc(8px * var(--ui)); }
+#weltraum .wr-max { font: calc(14px * var(--ui)) Silkscreen, monospace; color: #ffd25a; }
+#weltraum .wr-buy { font: calc(15px * var(--ui)) Silkscreen, monospace; padding: calc(7px * var(--ui)) calc(22px * var(--ui)); background: #ffd25a; color: #1a1030; border: calc(2px * var(--ui)) solid #ffd25a; box-shadow: 0 calc(3px * var(--ui)) 0 #b8892a; }
+#weltraum .wr-buy:disabled { background: #3b2566; color: #b9a9d6; border-color: #3b2566; box-shadow: none; }
+#weltraum .wr-bar { position: absolute; left: calc(10px * var(--ui)); right: calc(10px * var(--ui)); bottom: calc(10px * var(--ui)); display: flex; background: rgba(8,4,18,.94); box-shadow: inset 0 0 0 calc(2px * var(--ui)) #3b2566, 0 0 0 calc(2px * var(--ui)) #0b0616; }
+#weltraum .wr-bar div { flex: 1; text-align: center; padding: calc(10px * var(--ui)) calc(6px * var(--ui)); border-left: calc(2px * var(--ui)) solid #2a1748; }
+#weltraum .wr-bar div:first-child { border-left: 0; }
+#weltraum .wr-bar b { display: block; font: calc(24px * var(--ui)) Silkscreen, monospace; color: #fff; }
+#weltraum .wr-bar small { font: calc(14px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: #c9b8f0; }
+/* Weltenbruch-Reiter im Kernbruch-Fenster */
+.wb-prog { display: flex; gap: 6px; margin: 8px 0; }
+.wb-prog i { flex: 1; height: 12px; background: #2a1748; box-shadow: inset 0 0 0 2px #3b2566; }
+.wb-prog i.on { background: #a78bff; box-shadow: inset 0 0 0 2px #c9b8ff; }
+.wb-keep { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.wb-keep div { background: rgba(255,255,255,.03); padding: 8px 10px; border-left: 2px solid #3b2566; }
+.wb-keep b { display: block; margin-bottom: 4px; }
+.wb-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+#wb-go.sure { background: #ff8a5a; border-color: #ff8a5a; }

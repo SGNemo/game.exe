@@ -1,4 +1,5 @@
 // Rechnet aus Upgrades und Karten die aktuellen Spielwerte aus.
+import { weltFx } from './data/weltfx';
 import { isUnlocked, tailwind } from './data/unlocks';
 import { activeChallenge } from './data/challenges';
 import { kernStats } from './data/progress';
@@ -372,7 +373,7 @@ export function computeStats(s: GameState): Stats {
     dmg,
     dmgParts,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed) * BO.speed,
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed) * BO.speed * weltFx(s).speed,
     critChance,
     critMult,
     valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
