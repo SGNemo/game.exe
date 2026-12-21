@@ -994,6 +994,14 @@ export class Game {
     this.follow = null;
     this.idleT = Math.min(this.idleT, -8);
   }
+  /**
+   * Runde 43c: Spannungsmoment am Glücksspiel – schaut man gerade in die Spielstube, fährt die Kamera sanft
+   * näher an Automat oder Spieltisch und danach zurück. Nur Optik, nur bei eigenem Spiel.
+   */
+  tenseLook(x: number, y: number, hold = 2.4) {
+    if (this.headless || this.tour || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
+    this.showOff(() => [x - 70, y - 70, x + 70, y + 20], hold);
+  }
   /** Schalter in den Einstellungen (kb-cam-tour). */
   tourOn = true;
   /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */

@@ -383,6 +383,7 @@ export class Spielstube {
     if (!this.on) return null;
     if (this.resident(x, y)) return 'kruemel';
     if (this.g.dice.on() && this.g.pot.hit(x, y)) return 'pot';
+    if (this.g.dice.ladderHit(x, y)) return 'dice';
     const table = this.at('table');
     if (table && this.g.dice.on() && Math.abs(x - table.x) <= (TABLE_HALF + 1) * S && y <= this.fy + 2 && y >= this.fy - 60) return 'dice';
     for (const p of this.items) {
