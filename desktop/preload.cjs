@@ -1,4 +1,4 @@
-// Kleine Brücke zwischen Spiel und Desktop-Hülle (läuft im Sandbox-Preload, nur diese drei Dinge sind sichtbar).
+// Kleine Brücke zwischen Spiel und Desktop-Hülle (läuft im Sandbox-Preload, nur diese Dinge sind sichtbar).
 // Das Spiel prüft `window.kruemelDesktop` und nutzt dann echtes Fenster-Vollbild statt der Browser-Vollbild-API.
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -9,4 +9,8 @@ contextBridge.exposeInMainWorld('kruemelDesktop', {
   onFullscreen: (cb) => { ipcRenderer.on('kb:fullscreen', (_e, on) => cb(!!on)); return ipcRenderer.invoke('kb:is-fullscreen'); },
   /** Spiel beenden (Hauptmenü-Knopf „Beenden“). */
   quit: () => ipcRenderer.invoke('kb:quit'),
+  /** Updates: meldet {state, current, version, percent, kind}; gibt den aktuellen Stand zurück. */
+  onUpdate: (cb) => { ipcRenderer.on('kb:update', (_e, st) => cb(st)); return ipcRenderer.invoke('kb:update-state'); },
+  /** Fertiges Update einspielen (Neustart). Bei Fehler: Download-Seite öffnen. */
+  installUpdate: () => ipcRenderer.invoke('kb:update-install'),
 });

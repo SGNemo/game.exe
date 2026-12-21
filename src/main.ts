@@ -2,7 +2,7 @@ import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
 import { initHudMore, updateHudMore } from './ui/hudmore';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
-import { toggleFullscreen } from './desktop';
+import { installDesktopUpdate, onDesktopUpdate, toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
 import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
@@ -70,7 +70,7 @@ import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { showHeroFind } from './ui/helden';
 import { diceOffline } from './data/wuerfel';
-import { reloadFresh, versionText, watchForUpdates } from './version';
+import { BUILD, reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const OFFLINE_MIN_SEC = 60;
@@ -653,12 +653,32 @@ async function start() {
   requestAnimationFrame(frame);
 
   // Versionsnummer steht in den Einstellungen (Runde 5: nicht mehr über dem Himmel); Hinweis, sobald auf dem Server eine neuere liegt
-  watchForUpdates(r => {
-    const b = document.createElement('button');
-    b.id = 'updatebar';
-    b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} · Klicken zum Neuladen (dein Spielstand bleibt)`;
+  // Wunsch der Person: neben der neuen Version steht immer auch die, die man gerade hat
+  const updateBar = () => {
+    let b = document.getElementById('updatebar') as HTMLButtonElement | null;
+    if (!b) { b = document.createElement('button'); b.id = 'updatebar'; $('stage').appendChild(b); }
+    return b;
+  };
+  const desktopUpd = onDesktopUpdate(st => {
+    if (st.state === 'idle') return;
+    const b = updateBar();
+    const have = `<span class="have">(du hast v${st.current})</span>`;
+    if (st.state === 'downloading') {
+      b.innerHTML = `<b>Update v${st.version}</b> ${have} · wird geladen … ${st.percent} %`;
+      b.onclick = null;
+    } else if (st.state === 'ready') {
+      b.innerHTML = `<b>Update v${st.version} bereit!</b> ${have} · Klicken zum Neustarten (dein Spielstand bleibt)`
+        + (st.kind === 'setup' ? ' · sonst beim nächsten Beenden' : '');
+      b.onclick = () => { save(); installDesktopUpdate(); };
+    } else {
+      b.innerHTML = `<b>Update konnte nicht geladen werden</b> ${have} · Klicken für die Download-Seite`;
+      b.onclick = () => installDesktopUpdate();
+    }
+  });
+  if (!desktopUpd) watchForUpdates(r => {
+    const b = updateBar();
+    b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} <span class="have">(du hast v${BUILD.version})</span> · Klicken zum Neuladen (dein Spielstand bleibt)`;
     b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
-    $('stage').appendChild(b);
   });
   // Ruhmeshalle aus dem Hauptmenü: öffnet, sobald Willkommens-/Update-Fenster zu sind
   const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
