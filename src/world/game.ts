@@ -960,6 +960,14 @@ export class Game {
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
   }
+  /** Runde 44: Kamera zu einem Welt-Rechteck [x0, y0, x1, y1] fahren und dort bleiben (z. B. Hinweis „Spielstube“). */
+  focusRect(r: [number, number, number, number]) {
+    this.tour = null;
+    this.cinema.stop();
+    this.follow = null;
+    this.camGoal = this.rectGoal(r);
+    this.idleT = -6;
+  }
   /**
    * Runde 17 (Wunsch der Person): Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude …): Kamera fährt
    * sanft hin, bleibt `hold` Sekunden und fährt dann zurück, wo man vorher war. `rect` wird jedes Bild neu gefragt
