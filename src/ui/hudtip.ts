@@ -16,11 +16,12 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-ach': ['Erfolge', 'Erfolge bringen Gems (auch Tagesaufgaben und Bewohner-Herzen). Ausgeben im Gem-Laden'],
   'btn-ultra': ['Ultra', 'Ultra-Punkte für dauerhafte Verbesserungen ausgeben'],
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
+  'btn-more': ['Mehr', 'Aufgaben, Schätze, Album und Erfolge'],
   'btn-boon': ['Bonus', 'Nach neuen Ebenen einen Bonus wählen. Gilt bis zum nächsten Kernbruch'],
 };
 
 /** Bis zu so vielen Knöpfen eine Reihe; mehr = Raster mit Namen (Runde 41). */
-export const LABEL_MAX = 4;
+export const LABEL_MAX = 5;
 /** Spalten im Knopf-Raster: höchstens 4 je Reihe, Reihen möglichst gleich voll. */
 export function hudCols(n: number): number {
   if (n <= LABEL_MAX) return Math.max(1, n);

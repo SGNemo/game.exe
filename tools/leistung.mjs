@@ -114,8 +114,64 @@ if (arg('dauer')) {
   }
   await browser.close(); server.close(); process.exit(0);
 }
+// --ruckler=N: N Minuten normal spielen (--tempo, Standard ×1, „spielt selbst“) und lange Bilder (Ruckler) finden.
+// Alle Methoden der Spiel-Teile (game.*, game.*.*) werden gemessen; bei einem Bild über --grenze ms (Standard 40)
+// steht in der Ausgabe, welche Funktionen darin so lange brauchten. Am Ende: Verteilung der Bild-Zeiten.
+if (arg('ruckler')) {
+  const min = Number(arg('ruckler')), tempo = Number(arg('tempo', 1)), lim = Number(arg('grenze', 40));
+  await page.evaluate(([t, lim]) => {
+    const d = window.dev.debug; d.speed = t; d.auto = true;
+    const g = window.game, acc = new Map(); let depth = 0;
+    const big = new Map(); const R = window.__rk = { spikes: [], frames: [], acc, big };
+    const seen = new Set(), hot = [];
+    setInterval(() => { for (const r of hot) r(); }, 1000);
+    const wrapObj = (o, name) => {
+      if (!o || typeof o !== 'object' || seen.has(o) || o === window || o instanceof Node || ArrayBuffer.isView(o) || Array.isArray(o)) return;
+      seen.add(o);
+      let proto = Object.getPrototypeOf(o);
+      const keys = new Set(Object.keys(o));
+      while (proto && proto !== Object.prototype) { for (const k of Object.getOwnPropertyNames(proto)) keys.add(k); proto = Object.getPrototypeOf(proto); }
+      for (const k of keys) {
+        if (k === 'constructor' || (o === g && (k === 'update' || k === 'render'))) continue;
+        const dsc = Object.getOwnPropertyDescriptor(o, k) || (() => { let p = Object.getPrototypeOf(o); while (p) { const x = Object.getOwnPropertyDescriptor(p, k); if (x) return x; p = Object.getPrototypeOf(p); } })();
+        if (!dsc || dsc.get || dsc.set || typeof dsc.value !== 'function') continue;
+        const f = dsc.value, label = `${name}.${k}`;
+        const own = Object.prototype.hasOwnProperty.call(o, k);
+        let n = 0;
+        const w = function (...a) { if (++n > 400) { if (own) o[k] = f; else delete o[k]; } const t0 = performance.now(); try { return f.apply(this, a); } finally { const dt = performance.now() - t0; if (dt > 0.5) acc.set(label, (acc.get(label) || 0) + dt); if (dt > 4) { const b = big.get(label) || [0, 0, 0]; b[0]++; b[1] += dt; b[2] = Math.max(b[2], dt); big.set(label, b); } } };
+        hot.push(() => { n = 0; });
+        try { o[k] = w; } catch { }
+      }
+    };
+    wrapObj(g, 'g');
+    for (const k of Object.keys(g)) { const v = g[k]; if (v && typeof v === 'object') { wrapObj(v, k); for (const k2 of Object.keys(v)) { const w = v[k2]; if (w && typeof w === 'object' && !Array.isArray(w)) wrapObj(w, `${k}.${k2}`); } } }
+    const ou = g.update.bind(g), or = g.render.bind(g);
+    let up = 0;
+    g.update = dt => { const t0 = performance.now(); ou(dt); up += performance.now() - t0; };
+    g.render = ctx => {
+      const t0 = performance.now(); or(ctx); const re = performance.now() - t0, tot = re + up;
+      R.frames.push(tot);
+      if (tot > lim) R.spikes.push({ t: Math.round(g.time), up: +up.toFixed(1), re: +re.toFixed(1), top: [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([k, v]) => `${k} ${v.toFixed(1)}`) });
+      acc.clear(); up = 0;
+    };
+  }, [tempo, lim]);
+  if (arg('blick')) await page.evaluate(fn => new Function('return ' + fn)()(window.game), arg('blick'));
+  console.log(`Ruckler-Suche ${min} min × ${tempo}, Grenze ${lim} ms`);
+  for (let k = 0; k < min * 4; k++) {
+    await page.waitForTimeout(15000);
+    const r = await page.evaluate(() => { const R = window.__rk, s = R.spikes; R.spikes = []; const g = window.game; return { s, n: R.frames.length, tiefe: g.s.run.maxDepth, feld: g.field.depth0 }; });
+    if (!flag('still')) for (const x of r.s) console.log(`  ${x.up + x.re} ms (update ${x.up}, render ${x.re}) @${x.t}s: ${x.top.join(' | ')}`);
+    console.log(`[${(k + 1) * 15}s] Bilder ${r.n}, Tiefe ${r.tiefe}, Feld ab ${r.feld}`);
+  }
+  if (flag('einzeln')) console.log((await page.evaluate(() => [...window.__rk.big.entries()].sort((a, b) => b[1][1] - a[1][1]).slice(0, 40).map(([k, [n, t, m]]) => `${k}: ${n}× über 4 ms, zusammen ${t.toFixed(0)} ms, max ${m.toFixed(0)} ms`))).join('\n'));
+  const fr = await page.evaluate(() => window.__rk.frames);
+  const s = [...fr].sort((a, b) => a - b), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1);
+  console.log(`Bild-Zeit (update+render) p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} max ${q(1)} ms | über 33 ms: ${s.filter(x => x > 33).length}, über 50: ${s.filter(x => x > 50).length}, über 100: ${s.filter(x => x > 100).length} von ${s.length}`);
+  await browser.close(); server.close(); process.exit(0);
+}
 const cdp = await page.context().newCDPSession(page);
-const views = [
+const VIEWS_ONLY = arg('nur');
+const views0 = [
   ['Start-Ansicht', 'g => {}'],
   ['Feld nah', "g => g.focus('field')"],
   ['Dorf', "g => g.focus('village')"],
@@ -123,6 +179,7 @@ const views = [
   ['Alles (rausgezoomt)', 'g => g.showAll()'],
   ['Kino', 'g => g.setCinema(true)'],
 ];
+const views = VIEWS_ONLY ? views0.filter(v => VIEWS_ONLY.split(',').some(n => v[0].startsWith(n))) : views0;
 const stat = a => { const s = [...a].sort((x, y) => x - y); const q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))] || 0; const avg = s.reduce((x, y) => x + y, 0) / (s.length || 1); return { avg: +avg.toFixed(2), p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2), max: +q(1).toFixed(2) }; };
 const out = { version, stand: STAND, size: `${W}x${H}`, views: [] };
 if (flag('profil')) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); }
@@ -143,6 +200,7 @@ for (const [name, fn] of views) {
   });
   const row = { name, fps: +(1000 / stat(r.fr).avg).toFixed(1), frame: stat(r.fr), update: stat(r.up), render: stat(r.re), calls: stat(r.dc).avg, heapMB: +(r.heap / 1048576).toFixed(1), n: r.n };
   if (prof) row.top = flag('inkl') ? topTotal(prof, 60) : topSelf(prof, 25);
+  if (prof && arg('cpuprofile')) writeFileSync(arg('cpuprofile').replace('.json', `-${out.views.length}.json`), JSON.stringify(prof));
   out.views.push(row);
   console.log(`${name.padEnd(20)} fps ${String(row.fps).padStart(5)} | update ${row.update.avg} ms (p95 ${row.update.p95}) | render ${row.render.avg} ms (p95 ${row.render.p95}) | ${Math.round(row.calls)} Zeichen-Aufrufe | Heap ${row.heapMB} MB | ${JSON.stringify(r.n)}`);
   if (r.who) { const tot = r.fr.length || 1; for (const [k, v] of Object.entries(r.who).sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`    ${String(Math.round(v / tot)).padStart(6)} je Bild  ${k}`); }
