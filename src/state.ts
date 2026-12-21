@@ -18,6 +18,7 @@ import { loadExpRank, newExpRank, type ExpRank } from './data/expquest';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
 import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
+import { newWelt, type WeltState } from './data/weltfx';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
 import { readFame, type FameEntry } from './data/fame';
 import { newNameSeed } from './data/names';
@@ -67,6 +68,8 @@ export interface GameState {
   wx?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
+  /** Weltenbruch (große Reset-Stufe ab 5 Kernbrüchen, data/welt.ts): Urkristalle und Welt-Upgrades, bleibt für immer */
+  welt: WeltState;
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   goalAhead: number[]; // Ziele nach s.goal, die schon vorgezogen geschafft sind (weil s.goal noch gesperrt war)
@@ -150,6 +153,7 @@ export function newState(): GameState {
     gamble: { tokens: 0, spins: 0, jackpots: 0, best: 0 },
     village: {},
     kern: newKern(),
+    welt: newWelt(),
     run: newRun(),
     goal: 0,
     goalAhead: [],
@@ -256,6 +260,8 @@ export function deserialize(raw: string): GameState | null {
     s.home = readHome(data.home);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
+    const w = data.welt || {};
+    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) } }; // Weltenbruch: alte Stände haben noch keinen
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
     for (const m of [s.upgrades, s.kern.mem]) {
       const l = Number(m.trichter) || 0;

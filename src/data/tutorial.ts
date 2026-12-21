@@ -6,6 +6,8 @@
 // Rein (ohne DOM), damit es testbar ist. Anzeige: ui/tutorial.ts.
 import type { GameState } from '../state';
 import { canKernbruch } from './progress';
+import { kernsHere } from './weltfx';
+import { WELT_NEED } from './welt';
 import { isUnlocked, UNLOCKS } from './unlocks';
 import { UPGRADES } from './upgrades';
 import { BUILD_HELP, buildHelpText } from './buildhelp';
@@ -142,6 +144,8 @@ export const HURDLE_TIPS: TipDef[] = [
     where: 'Im Feld', targets: ['world:field'], when: s => (s.totals.breaks || 0) >= 1 },
   { id: 'h_kernwand', kind: 'huerde', title: 'Jetzt lohnt sich ein Kernbruch', text: 'Der Kern ist offen. Ein Kernbruch macht dich jetzt schneller. Der Kasten sagt, wie viel.',
     where: 'Knopf „Kern“ oben', targets: ['#btn-kern', '#stuckhint'], when: s => (s.totals.kernWalls || 0) >= 1 },
+  { id: 'h_welt', kind: 'huerde', title: 'Weltenbruch möglich', text: 'Die große Stufe: auch der Kern fängt neu an. Dafür gibt es Urkristalle für Dauer-Boni.',
+    where: 'Knopf „Kern“, Reiter Weltenbruch', targets: ['#btn-kern'], when: s => kernsHere(s) >= WELT_NEED || (s.welt?.n || 0) > 0 },
   { id: 'h_auto', kind: 'huerde', title: 'Automatik', text: 'Automatiken kaufen und arbeiten für dich. Schalter 0/1 = an/aus.',
     where: 'Upgrade-Leiste, Reiter Auto', targets: ['tab:auto'], when: s => (s.kern?.count || 0) > 0 },
 ];

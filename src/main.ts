@@ -54,7 +54,8 @@ import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
 import { initEventLog, updateEventLog } from './ui/eventlog';
 import './ui/eventlog.css';
-import './ui/neucard.css'; // Neu-Fenster je Freischaltung (Vorbild It's Fine)
+import './ui/neucard.css';
+import './ui/weltraum.css'; // Weltenbruch: Kristall-Raum // Neu-Fenster je Freischaltung (Vorbild It's Fine)
 import { initAwaySummary, noteBack, showAwaySummary, updateAwaySummary } from './ui/awaysum';
 import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
