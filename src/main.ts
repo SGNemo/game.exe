@@ -1,3 +1,4 @@
+import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
 import { initHudMore, updateHudMore } from './ui/hudmore';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
@@ -95,7 +96,7 @@ function applyOffline(s: GameState, now: number) {
   if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
   if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
-  if (isUnlocked(s, 'rubbel')) Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds));
+  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
@@ -349,6 +350,7 @@ async function start() {
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
   $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
+  $('ico-stube').appendChild(spriteCanvas('slot_symbols', 'seven', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
   $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
@@ -482,6 +484,7 @@ async function start() {
   $('full').addEventListener('click', () => toggleFullscreen());
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
+  $('btn-stube').addEventListener('click', () => game.focusHall());
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res, { fps: fpsCap, away: awaySave }));

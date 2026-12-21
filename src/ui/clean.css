@@ -182,6 +182,9 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kb-pane > h3:first-child { margin-top: 2px; }
 #panel .kb-note { color: var(--dim); margin: 0 0 8px; }
 
+/* Runde 43b: Abkürzung zur Spielstube – ruhiger goldener Schein, wenn Münzen oder Würfe warten (kein Blinken) */
+#btn-stube.waits { border-color: #c8902a; box-shadow: 0 0 8px rgba(255, 209, 102, 0.35); }
+#btn-stube.waits em { background: #c8902a; color: #1a1020; }
 /* Runde 44: HUD entrümpelt – seltene Knöpfe im Menü „Mehr“ */
 #btn-more { position: relative; }
 #btn-more .moreico { display: inline-flex; gap: 3px; align-items: center; justify-content: center; height: 20px; }

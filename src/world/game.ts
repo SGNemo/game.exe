@@ -68,6 +68,7 @@ import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { DiceGame } from './wuerfel';
+import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
@@ -516,6 +517,8 @@ export class Game {
   luck: LuckSystem = new LuckSystem(this);
   /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
   dice: DiceGame = new DiceGame(this);
+  /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
+  pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
   deep: DeepBoard = new DeepBoard(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
@@ -947,6 +950,14 @@ export class Game {
   /** Kamera fährt nah an eine Stelle der Welt (z = Zoom relativ zur ganzen Szene). */
   zoomTo(x: number, y: number, z = 4) {
     this.camGoal = { x, y, z: clamp(z, 1, 8) };
+    this.idleT = -6;
+  }
+  /** Runde 43b: Kamera fährt in die Spielstube (Brett-Halle unter dem Feld). */
+  focusHall() {
+    const b = this.boardHall.box();
+    const x0 = b.L - 20, x1 = b.R + 20, y0 = b.top - 10, y1 = b.floor + 30;
+    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
+    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6;
   }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
@@ -4096,6 +4107,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
     this.dice.update(dt);
+    this.pot.update(dt);
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {

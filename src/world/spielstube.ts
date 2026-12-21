@@ -43,6 +43,8 @@ export class Spielstube {
   /** Wo die Stuben-Krümel gerade stehen (für Klick/Hover), je Bild neu. */
   private spots: { id: string; x: number; y: number }[] = [];
   private wall: { x: number; y: number; id: string }[] = [];
+  /** Runde 43b: Platz des Jackpot-Topfs an der Wand (Mitte unten), gesetzt beim Backen. */
+  private potSpot: { x: number; y: number } | null = null;
   private garlands: [number, number, number, number, number][] = [];
 
   constructor(private g: Game) {
@@ -113,7 +115,14 @@ export class Spielstube {
     const r0 = g.boardRight + 40, r1 = pr + ox - 30;
     const posters = ['poster_777', 'poster_karte', 'poster_klee'];
     const n = Math.max(0, Math.min(3, Math.floor((r1 - r0) / 70)));
-    for (let k = 0; k < n; k++) this.wall.push({ id: posters[k], x: r0 + 18 + (r1 - r0 - 36) * (n === 1 ? 0.5 : k / (n - 1)), y: py - (k % 2) * 16 });
+    // Runde 43b: die Mitte der Plakat-Reihe bleibt frei für den Jackpot-Topf (Glas auf einem Wandbrett)
+    const mid = (r0 + r1) / 2;
+    this.potSpot = n > 0 ? { x: Math.round(mid), y: py } : null;
+    for (let k = 0; k < n; k++) {
+      const px = r0 + 18 + (r1 - r0 - 36) * (n === 1 ? 0.5 : k / (n - 1));
+      if (Math.abs(px - mid) < 40) continue;
+      this.wall.push({ id: posters[k], x: px, y: py - (k % 2) * 16 });
+    }
     if (piano && !this.items.some(p => p.id === 'piano' && p.x > g.boardRight)) this.wall.push({ id: 'poster_wuerfel', x: piano.x, y: F - 110 });
     for (const w of this.wall) {
       // Wandteile nur, wenn sie ganz vor der Rückwand hängen
@@ -286,6 +295,12 @@ export class Spielstube {
       if (g.inView(table.x, fy - 50, 90)) g.dice.render(ctx, table.x, fy, t);
       lights.push([table.x, fy - 50, 90]);
     }
+    // Runde 43b: Jackpot-Topf auf einem Wandbrett über dem Sessel (sonst rechts neben dem Spieltisch)
+    if (table && g.dice.on()) {
+      const hb = g.boardHall.box();
+      g.pot.pos = this.potSpot ?? { x: Math.min(arm ? arm.x : table.x + 70, hb.R - 40), y: fy - 150 };
+      g.pot.render(ctx, t);
+    } else g.pot.pos = null;
     // Licht der Sitzecke
     if (sofa) lights.push([sofa.x, fy - 28, 90]);
     this.renderResidents(ctx, t, ticketsOn);
@@ -358,14 +373,16 @@ export class Spielstube {
     if (hit === 'kiosk') { this.g.onScratch?.(); return true; }
     if (hit === 'piano') { this.g.onJukebox?.(); return true; }
     if (hit === 'dice') { this.g.dice.click(x, y); return true; }
+    if (hit === 'pot') { this.g.pot.click(); return true; }
     const r = this.resident(x, y), k = r && STUBE_BY_ID[r.id];
     if (r && k) { this.g.float(r.x, r.y - 26, `${k.name}: ${k.text}`, FC.mult, 8); return true; }
     return false;
   }
 
-  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | 'dice' | null {
+  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | 'dice' | 'pot' | null {
     if (!this.on) return null;
     if (this.resident(x, y)) return 'kruemel';
+    if (this.g.dice.on() && this.g.pot.hit(x, y)) return 'pot';
     const table = this.at('table');
     if (table && this.g.dice.on() && Math.abs(x - table.x) <= (TABLE_HALF + 1) * S && y <= this.fy + 2 && y >= this.fy - 60) return 'dice';
     for (const p of this.items) {
