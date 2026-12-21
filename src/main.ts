@@ -306,7 +306,7 @@ async function start() {
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
-  game.onDenkmal = () => { const p = openKernMenu(game, 'mehr'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
+  game.onDenkmal = () => { const p = openKernMenu(game, 'denkmal'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   try { game.tourOn = localStorage.getItem('kb-cam-tour') !== '0'; } catch { /* egal */ }
