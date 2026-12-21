@@ -49,3 +49,16 @@ export function goldDice(r: () => number): [number, number, number] {
   if (c >= a) c++;
   return [a, a, c];
 }
+
+/** Gewinn-Leiter (Runde 43c): nach einem Pasch selbst weiter hoch. Stufen = Faktor auf den Pasch-Gewinn. */
+export const LADDER = [1, 1.5, 2, 3, 5] as const;
+/** Weiter klappt mit diesen Augen (4–6 = halbe Chance). Abrutschen kostet nur den Leiter-Bonus, der Pasch bleibt. */
+export const LADDER_UP_MIN = 4;
+/** So lange wartet die Leiter auf eine Wahl, dann wird der Stand genommen. */
+export const LADDER_WAIT = 15;
+/** Bonus (zusätzlich zum schon gezahlten Grundgewinn) auf Stufe `rung`. */
+export function ladderBonus(base: number, rung: number): number {
+  return base * (LADDER[Math.max(0, Math.min(LADDER.length - 1, rung))] - 1);
+}
+/** Sachpreis beim vollen Topf: erst das Goldkrümel-Aussehen (wenn noch nicht da), sonst ein Mythen-Pack. */
+export function potPrize(hasGoldSkin: boolean): 'skin' | 'myth' { return hasGoldSkin ? 'myth' : 'skin'; }
