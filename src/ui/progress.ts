@@ -1,7 +1,7 @@
 // Fortschritts-Anzeige: Ziel-Leiste, Phasen-Einführung und Kernbruch mit Kern-Baum.
 import { numHtml } from './coinart';
 import { oreTxt } from '../coins';
-import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, KERN_BY_ID, KERN_UPS, kernGain, kernUpOpen, phaseOf, PHASES } from '../data/progress';
+import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, kernGain, phaseOf, PHASES } from '../data/progress';
 import { bindDenkmalSection, bindMeisterSection, denkmalSectionHtml, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
 import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
@@ -12,8 +12,9 @@ import { openFameHall } from './fame';
 import { sfx } from '../sfx';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import type { Game } from '../world/game';
-import { closeModal, effectStep, esc, isModalOpen, openModal } from './modal';
+import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { bindChalSection, chalSectionHtml } from './daily';
+import { mountKernTree } from './kerntree';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -70,7 +71,7 @@ function showPhaseIntro(ph: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr';
+export type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr' | 'siegel' | 'denkmal';
 let kernTab: KernTab = 'baum';
 
 /** Runde 43: der nach dem Kernbruch angehaltene Lauf geht los (Fenster zu oder Knopf „Lauf starten“). */
@@ -102,12 +103,17 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   // Runde 43 (Person: Fenster verwirrend und überladen): oben immer nur Kern, Splitter und der eine Knopf,
   // darunter Reiter statt einer langen Seite. Nach einem Kernbruch wartet der neue Lauf, bis man fertig geskillt hat.
   const hold = game.hold;
+  // Runde 43: Chronik, Meister-Siegel und Denkmäler je ein eigener Reiter
+  const siegelHtml = meisterSectionHtml(game), denkHtml = denkmalSectionHtml(game);
+  const shardsLine = () => `${oreTxt(s.kern.shards, 'Kernsplitter')} zum Ausgeben · Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m`;
   const tabs: [KernTab, string, boolean][] = [
     ['baum', 'Kern-Baum', true],
     ['bruch', 'Kernbruch', !hold],
     ['auto', 'Automatik', owned.length > 0],
     ['regeln', 'Regeln', true],
     ['mehr', 'Chronik', true],
+    ['siegel', 'Siegel', !!siegelHtml],
+    ['denkmal', 'Denkmäler', !!denkHtml],
   ];
   if (tab) kernTab = tab;
   if (hold && kernTab === 'bruch') kernTab = 'baum';
@@ -122,7 +128,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const p = openModal(`
     <h2>Kernbruch</h2>
     ${head}
-    <div class="kb-shards">${oreTxt(s.kern.shards, 'Kernsplitter')} zum Ausgeben · Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m</div>
+    <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
     ${pane('bruch', `
       <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
@@ -132,14 +138,12 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
         ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
       </ul>
       ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`)}
-    ${pane('baum', `
-      <p class="kb-note">Kern-Upgrades bleiben für immer.</p>
-      <div class="cards" id="kernups"></div>
-      ${s.kern.count > 0 ? `<h3>Tiefer Kern <span style="color:var(--dim)">· ab dem 3. Kernbruch</span></h3>
-      <div class="cards" id="kernups2"></div>` : ''}`)}
+    ${pane('baum', `<div id="kerntree"></div>`)}
     ${pane('auto', autoHtml)}
     ${pane('regeln', chalSectionHtml(game))}
-    ${pane('mehr', chronicleHtml(s) + meisterSectionHtml(game) + denkmalSectionHtml(game))}`, true, hold ? () => startHeldRun(game) : undefined);
+    ${pane('mehr', chronicleHtml(s))}
+    ${pane('siegel', siegelHtml)}
+    ${pane('denkmal', denkHtml)}`, true, hold ? () => startHeldRun(game) : undefined);
   for (const b of p.querySelectorAll<HTMLButtonElement>('[data-kt]')) {
     b.addEventListener('click', () => {
       kernTab = b.dataset.kt as KernTab;
@@ -149,31 +153,9 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     });
   }
   p.querySelector('#kb-go')?.addEventListener('click', () => closeModal());
-  const box = p.querySelector('#kernups')!, box2 = p.querySelector('#kernups2');
-  for (const u of KERN_UPS) {
-    const lvl = s.kern.ups[u.id] || 0;
-    const max = u.max !== undefined && lvl >= u.max;
-    const cost = u.cost(lvl);
-    const open = kernUpOpen(s, u);
-    const deep = !!u.needKern;
-    if (deep && !box2) continue;
-    const el = document.createElement('div');
-    el.className = 'card r-legendary' + (deep ? ' k-deep' : '') + (open ? '' : ' k-locked');
-    const need = open ? '' : u.needKern && s.kern.count < u.needKern ? `ab dem ${u.needKern}. Kernbruch` : u.needUp ? `braucht ${KERN_BY_ID[u.needUp]?.name ?? ''}` : '';
-    el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl + (u.max ? '/' + u.max : '') : ''}</span><span class="cn">${esc(u.name)}</span>
-      <span class="ce">${!lvl ? esc(u.effect(1)) : max ? esc(u.effect(lvl)) : effectStep(u.effect(lvl), u.effect(lvl + 1))}</span>
-      ${need ? `<span class="ck-need">${esc(need)}</span>` : ''}
-      <button ${max || !open || s.kern.shards < cost ? 'disabled' : ''}>${max ? 'MAX' : `${oreTxt(cost, 'Kernsplitter')}`}</button>`;
-    el.querySelector('button')!.addEventListener('click', () => {
-      if (s.kern.shards < cost || max || !kernUpOpen(s, u)) return;
-      s.kern.shards -= cost;
-      s.kern.ups[u.id] = lvl + 1;
-      sfx('relic');
-      game.refreshStats();
-      openKernMenu(game);
-    });
-    (deep ? box2! : box).appendChild(el);
-  }
+  const kshards = p.querySelector<HTMLElement>('.kb-shards');
+  const tree = p.querySelector<HTMLElement>('#kerntree');
+  if (tree) mountKernTree(game, tree, () => { if (kshards) kshards.textContent = shardsLine(); });
   bindMeisterSection(p);
   bindDenkmalSection(p);
   for (const el of p.querySelectorAll<HTMLElement>('span.al-tier')) {

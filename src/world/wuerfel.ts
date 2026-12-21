@@ -8,8 +8,9 @@ import { isUnlocked } from '../data/unlocks';
 import { DICE_COLOR, dicePrize, pipGrid, rollDice, WURF_CAP, WURF_MIN, type DicePrize } from '../data/wuerfel';
 import { diceSecs, diceStops, gambleAutoOn, HAND_UNTIL_KERN, mayAutoPlay } from '../data/gamblehand';
 import { CoinShower } from './coinshower';
+import { goldDice, POT_DICE_PIP, POT_SHARE, potTime } from '../data/jackpot';
+import { duckMusic, sfx } from '../sfx';
 import { STUBE_SCALE } from '../data/spielstube';
-import { sfx } from '../sfx';
 import { glowPx } from './glow';
 import { outlined } from './label';
 import type { Game } from './game';
@@ -22,7 +23,7 @@ const INK = '#1a1020';
 /** Abstand der Tisch-Lampe über der Platte (Welt-Pixel). */
 const LAMP_UP = 48;
 
-interface Throw { t: number; dice: [number, number, number]; manual: boolean; prize: DicePrize; paid: boolean; secs: number; stops: [number, number, number]; landed: number }
+interface Throw { t: number; dice: [number, number, number]; manual: boolean; prize: DicePrize; paid: boolean; secs: number; stops: [number, number, number]; landed: number; gold?: boolean }
 /** Münzen je Ergebnis (nur Optik). */
 const COINS: Record<DicePrize['kind'], number> = { summe: 3, pasch: 8, strasse: 14, drilling: 28, sechser: 44 };
 
@@ -49,6 +50,7 @@ export class DiceGame {
     if (!this.on()) return;
     const G = this.g.s.gamble, every = this.everySec();
     G.diceT = (G.diceT || 0) + dt;
+    potTime(this.g.s, dt);
     // Rest mitnehmen (auch bei groben Schritten im Bot); voll = Zeitgeber wartet
     while (G.diceT >= every) {
       if ((G.diceN || 0) >= WURF_CAP) { G.diceT = every; break; }
@@ -74,18 +76,20 @@ export class DiceGame {
     if (c.landed === 2 && c.dice[0] === c.dice[1]) {
       const k0 = Math.floor((before - c.stops[1] * c.secs) / 0.5), k1 = Math.floor((c.t - c.stops[1] * c.secs) / 0.5);
       if (k1 !== k0) sfx('heartbeat', 1 + 0.1 * k1);
+      if (!g.headless) duckMusic(true);
     }
     if (!c.paid && c.landed >= 3) this.pay(c);
     if (c.t >= c.secs) this.cur = null;
   }
 
   /** Startet einen Wurf (verbraucht einen gespeicherten). false = keiner da oder es wird gerade gewürfelt. */
-  start(manual: boolean): boolean {
+  start(manual: boolean, gold = false): boolean {
     const G = this.g.s.gamble;
-    if (!this.on() || this.cur || (G.diceN || 0) <= 0) return false;
-    G.diceN = (G.diceN || 0) - 1;
-    const dice = rollDice(Math.random);
-    this.cur = { t: 0, dice, manual, prize: dicePrize(dice), paid: false, secs: diceSecs(dice), stops: diceStops(dice), landed: 0 };
+    if (!this.on() || this.cur || (!gold && (G.diceN || 0) <= 0)) return false;
+    // Runde 43b: Goldwurf (mit Gems, über den Jackpot-Topf) braucht keinen gespeicherten Wurf
+    if (!gold) G.diceN = (G.diceN || 0) - 1;
+    const dice = gold ? goldDice(Math.random) : rollDice(Math.random);
+    this.cur = { t: 0, dice, manual, prize: dicePrize(dice), paid: false, secs: diceSecs(dice) + (gold ? 0.6 : 0), stops: diceStops(dice), landed: 0, gold };
     this.hit = [false, false, false];
     if (this.g.headless) { this.pay(this.cur); this.cur = null; }
     else sfx('riser', 0.7);
@@ -102,11 +106,16 @@ export class DiceGame {
     const x = t ? t.x : g.boardRight, y = t ? t.y - 30 : g.boardBottom();
     const rate = Math.max(1, s.oreRate);
     const parts: string[] = [];
-    if (p.oreSec) { const v = rate * p.oreSec; g.addOre(v, x, y, true); parts.push(`+${oreTxt(v)}`); }
+    // Runde 43b (wenige, aber große Gewinne): kleine Augen-Würfe gehen in den Jackpot-Topf, Drilling holt den halben,
+    // drei Sechsen den ganzen Topf. Nichts geht verloren.
+    if (p.kind === 'summe') { const sum = c.dice[0] + c.dice[1] + c.dice[2]; g.pot.add(sum * POT_DICE_PIP); parts.push('in den Jackpot-Topf'); }
+    else if (p.kind === 'drilling' || p.kind === 'sechser') { const v = g.pot.pay(POT_SHARE[p.kind], c.gold ? 'Goldwurf' : p.name, x, y); parts.push(`+${oreTxt(v)} aus dem Topf`); }
+    else if (p.oreSec) { const v = rate * p.oreSec; g.addOre(v, x, y, true); parts.push(`+${oreTxt(v)}`); }
     if (p.balls) { const v = Math.max(1, g.px.avgBall); g.rainBalls(p.balls, v * p.balls); parts.push(`${p.balls} Kugeln`); }
     if (p.tickets) { g.luck.addTicket(p.tickets, x, y - 10); parts.push('ein Rubbellos'); }
     if (p.packs) { s.packs += p.packs; g.emit('pack'); parts.push('ein Pack'); }
     if (g.headless) return;
+    duckMusic(false);
     const big = p.kind === 'drilling' || p.kind === 'sechser';
     if (big) this.glowT = 3;
     const col = DICE_COLOR[p.kind];
@@ -122,6 +131,7 @@ export class DiceGame {
     if (big) g.confetti(x, y - 10, p.kind === 'sechser' ? 70 : 40);
     // Beinahe-Treffer: die ersten zwei gleich, der dritte knapp daneben
     if (d[0] === d[1] && d[2] !== d[0]) { sfx('nearmiss'); this.res.near = 'Fast ein Drilling!'; }
+    else if (p.kind === 'summe') this.res.near = 'Münzen in den Topf';
     const first = G.diceRolls === 1;
     if (!c.manual || first || big) {
       g.rewards?.toast({
@@ -190,7 +200,7 @@ export class DiceGame {
       const hop = rolling ? Math.round(Math.abs(Math.sin(c!.t * (slow ? 9 : 18) + i)) * 2) * S : 0;
       const dx = cx - 6 * S + i * 8 * S + (rolling ? (Math.floor(c!.t * 10 + i) % 2) * S : 0);
       if (lit && this.hit[i]) glowPx(ctx, dx + 3 * S, top - 4 * S, 16, 'warm', 0.45 + 0.15 * Math.sin(t * 3));
-      this.drawDie(ctx, dx, top - hop, f, lit && this.hit[i]);
+      this.drawDie(ctx, dx, top - hop, f, (lit && this.hit[i]) || !!c?.gold);
     }
     this.shower.render(ctx);
     // Würfe warten auf dich: der Becher wackelt sacht (lange nur von Hand)

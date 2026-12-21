@@ -9,7 +9,8 @@ import type { Payout } from '../data/luck';
 import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, prizeFor4, rollReels, rollSym4, slotShards, spinCost, VIER_KERN, VIER_PACKS, type Prize, type Sym, type Sym4 } from '../data/plinko';
 import { meister } from '../data/endgame';
 import { EXTRA_LINE_PAY, freeSpinMult, freeSpinsFor, LINES, lineWins, linesFor, rollGrid, scatterHit, sideLinePrize, spinCostMult, type LineWin } from '../data/slots';
-import { sfx } from '../sfx';
+import { duckMusic, sfx } from '../sfx';
+import { POT_SHARE, POT_SLOT_MISS } from '../data/jackpot';
 import { currentPackCost } from '../stats';
 import type { Game } from './game';
 import { BIN_H } from './layout';
@@ -358,11 +359,14 @@ export class PlinkoExtras {
         s.gamble.keys = (s.gamble.keys || 0) + JACKPOT_KEYS;
         g.blocks?.sync();
         g.emitPack();
-        const v = oreFor(180);
-        g.addOre(v, x, y, true);
+        // Runde 43b: 777 leert den Jackpot-Topf (mindestens so viel wie früher)
+        const v0 = oreFor(180), potV = g.pot.value();
+        let v = v0;
+        if (potV > v0) v = g.pot.pay(POT_SHARE.jackpot, 'Jackpot 777', x, y);
+        else g.addOre(v0, x, y, true);
         this.startFever(this.ps.feverDur, 3);
         noteMoment(s, 'jackpot', 'Jackpot 777!', 35, '#ff5f6d');
-        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${oreTxt(v)} · Fieber ×3`, life: 3.6, color: '#ff5f6d' };
+        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${oreTxt(v)} · Fieber ×3`, life: 4, color: '#ff5f6d' };
         return 'JACKPOT!';
       }
       case 'tokens': {
@@ -445,10 +449,12 @@ export class PlinkoExtras {
       if (!g.headless && sp.stops.length >= 3 && sp.stops[2] - sp.stops[1] > 1 && sp.t > sp.stops[1] && !sp.done) {
         const k0 = Math.floor((before - sp.stops[1]) / 0.55), k1 = Math.floor((sp.t - sp.stops[1]) / 0.55);
         if (k1 !== k0 || before <= sp.stops[1]) sfx('heartbeat', 1 + 0.08 * Math.max(0, k1));
+        duckMusic(true);
       }
       if (!sp.done && sp.t > 0.1 && Math.floor(sp.t * 14) !== Math.floor(before * 14)) sfx('tick', 1.6);
       if (!sp.done && sp.t >= sp.stops[sp.stops.length - 1]) {
         sp.done = true;
+        if (!g.headless) duckMusic(false);
         this.lastReels = sp.reels;
         if (sp.grid) { this.lastGrid = sp.grid; sp.wins = lineWins(sp.grid, linesFor(this.build)); }
         // großer Automat: die beste Gewinnlinie zahlt voll (mit Bonus-Walze), die anderen weiter unten
@@ -497,6 +503,8 @@ export class PlinkoExtras {
         g.float(x, this.slotBox().cy - this.slotBox().h / 2 - 16, sp.label, tier >= 2 ? '#ffe066' : tier === 1 ? '#f6e6b0' : '#b8b0d0', tier >= 2 ? 12 : 9);
         // Runde 43: Münzregen aus der Schale, Beinahe-Treffer, Glückssträhne (nur Optik)
         this.streak = tier > 0 ? this.streak + 1 : 0;
+        // Runde 43b: Nieten füllen den Jackpot-Topf (nichts geht verloren)
+        if (tier === 0 && !sp.free) g.pot.add(POT_SLOT_MISS);
         if (!g.headless) {
           const box = this.slotBox(), fl = g.boardHall?.box().floor;
           const n = coinBurst(Math.min(4, tier + (sp.bonus || vier ? 1 : 0)));

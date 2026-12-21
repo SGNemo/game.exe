@@ -68,6 +68,7 @@ import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { DiceGame } from './wuerfel';
+import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
@@ -77,7 +78,8 @@ import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, THEME_BY_ID, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
-import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -476,6 +478,8 @@ export class Game {
   headless = false;
   /** Leistung: Fenster nicht aktiv (man schaut woanders hin) = keine Schwebe-Zahlen/-Texte (nur Optik, aus main.ts) */
   quiet = false;
+  /** Runde 43: Leistungs-Modus (Einstellungen): kleine Deko weglassen. */
+  lite = false;
   /** Bildschirm-Pixel links, die verdeckt sind (Hauptmenü): Sonne und Mond ziehen ihren Bogen nur im freien Teil. */
   skyInset = 0;
   bolts: Bolt[] = [];
@@ -514,6 +518,8 @@ export class Game {
   luck: LuckSystem = new LuckSystem(this);
   /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
   dice: DiceGame = new DiceGame(this);
+  /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
+  pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
   deep: DeepBoard = new DeepBoard(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
@@ -947,6 +953,14 @@ export class Game {
     this.camGoal = { x, y, z: clamp(z, 1, 8) };
     this.idleT = -6;
   }
+  /** Runde 43b: Kamera fährt in die Spielstube (Brett-Halle unter dem Feld). */
+  focusHall() {
+    const b = this.boardHall.box();
+    const x0 = b.L - 20, x1 = b.R + 20, y0 = b.top - 10, y1 = b.floor + 30;
+    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
+    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
+    this.idleT = -6;
+  }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
   focus(which: 'village' | 'field' | 'board') {
     const f = this.field;
@@ -957,6 +971,14 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /** Runde 44: Kamera zu einem Welt-Rechteck [x0, y0, x1, y1] fahren und dort bleiben (z. B. Hinweis „Spielstube“). */
+  focusRect(r: [number, number, number, number]) {
+    this.tour = null;
+    this.cinema.stop();
+    this.follow = null;
+    this.camGoal = this.rectGoal(r);
+    this.idleT = -6;
   }
   /**
    * Runde 17 (Wunsch der Person): Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude …): Kamera fährt
@@ -3799,7 +3821,14 @@ export class Game {
   private updateStall(dt: number) {
     const d = this.s.run.maxDepth;
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
-    else this.stallT += dt;
+    else {
+      const was = this.stallT;
+      this.stallT += dt;
+      // Runde 43 (Wände wie in „It's Fine“ erklären): Zähler für die Erklär-Karten, nur Zählen, keine Wirkung
+      const tt = this.s.totals;
+      if (was < BREAKER_WAIT && this.stallT >= BREAKER_WAIT) tt.walls = (tt.walls || 0) + 1;
+      if (was < KERN_WALL_SEC && this.stallT >= KERN_WALL_SEC && canKernbruch(this.s)) tt.kernWalls = (tt.kernWalls || 0) + 1;
+    }
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
@@ -3807,6 +3836,7 @@ export class Game {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
+      this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
       this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
@@ -3862,7 +3892,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {
@@ -4111,6 +4141,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
     this.dice.update(dt);
+    this.pot.update(dt);
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {
@@ -4888,7 +4919,8 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
       const shadeKey = (i: number) => {
@@ -5780,7 +5812,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
-    this.villageFx.render(ctx);
+    if (!this.lite) this.villageFx.render(ctx);
     this.weather.renderFront(ctx);
   }
 

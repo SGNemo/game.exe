@@ -177,7 +177,61 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kb-head .primary { flex: none; }
 #panel .kb-shards { color: var(--dim); font-size: 14px; margin: 0 2px 8px; }
 #panel .kb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
-#panel .kb-tabs button { min-height: 34px; padding: 3px 12px; }
+#panel .kb-tabs button { min-height: 34px; padding: 3px 9px; letter-spacing: 0; }
 #panel .kb-tabs button.on { border-color: var(--neon); background: #2a1748; color: #fff; box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
 #panel .kb-pane > h3:first-child { margin-top: 2px; }
 #panel .kb-note { color: var(--dim); margin: 0 0 8px; }
+
+/* Runde 43b: Abkürzung zur Spielstube – ruhiger goldener Schein, wenn Münzen oder Würfe warten (kein Blinken) */
+#btn-stube.waits { border-color: #c8902a; box-shadow: 0 0 8px rgba(255, 209, 102, 0.35); }
+#btn-stube.waits em { background: #c8902a; color: #1a1020; }
+/* Runde 44: HUD entrümpelt – seltene Knöpfe im Menü „Mehr“ */
+#btn-more { position: relative; }
+#btn-more .moreico { display: inline-flex; gap: 3px; align-items: center; justify-content: center; height: 20px; }
+#btn-more .moreico i { width: 4px; height: 4px; background: currentColor; box-shadow: 1px 1px 0 #000; }
+#btn-more.on { border-color: var(--accent, #c77dff); background: #2c1a4a; }
+#btn-more em.moredot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; min-width: 0; padding: 0; background: #ffe066; border: 2px solid #1b0f30; box-shadow: none; animation: none; }
+#btn-more em.moredot[hidden] { display: none; }
+#moremenu { position: absolute; z-index: 45; width: 230px; padding: 4px; display: grid; gap: 3px; background: #1b0f30; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000; }
+#moremenu[hidden] { display: none; }
+#moremenu > .big { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; padding: 4px 8px; font: 12px Silkscreen, monospace; text-align: left; white-space: nowrap; position: relative; }
+#moremenu > .big[hidden] { display: none; }
+#moremenu > .big .ico { flex: 0 0 22px; display: flex; justify-content: center; }
+#moremenu > .big .ico canvas { max-height: 20px; width: auto; }
+#moremenu > .big em { position: static; margin-left: auto; font-size: 12px; padding: 0 4px; transform: none; }
+#moremenu #btn-ach > .lbl { display: inline; }
+#moremenu #btn-ach > em.gems { position: static; margin-left: auto; left: auto; right: auto; top: auto; bottom: auto; font-size: 12px; padding: 0 4px; letter-spacing: 0; }
+#moremenu #btn-ach > em.gems .gemico { display: inline-block; }
+#moremenu > .big:hover { border-color: #ffe066; }
+
+/* Hinweis: in der Spielstube wartet etwas (sanft, ohne Blinken) */
+#gamblehint { display: flex; align-items: center; gap: 6px; width: 100%; margin: 3px 0 0; padding: 3px 6px; font: 12px 'Pixelify Sans', sans-serif; text-align: left; color: var(--ink); background: #1b0f30; border: 2px solid var(--line); border-left: 4px solid #ffe066; }
+#gamblehint[hidden] { display: none; }
+#gamblehint i { width: 6px; height: 6px; background: #ffe066; box-shadow: 0 0 4px #ffe06688; flex: 0 0 auto; }
+#gamblehint span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gamblehint b { font: 11px Silkscreen, monospace; color: #ffe066; }
+#gamblehint:hover { border-color: #ffe066; }
+
+/* Runde 44: Erklär-Absätze zeigen nur den ersten Satz, Rest über „mehr“ */
+#panel button.morep { display: inline; margin: 0 0 0 4px; padding: 0 5px; min-height: 0; font: 11px Silkscreen, monospace; color: var(--dim); background: none; border: 1px solid var(--line); box-shadow: none; vertical-align: baseline; }
+#panel button.morep:hover { color: #ffe066; border-color: #ffe066; }
+#panel button.morep[hidden], #panel .restp[hidden] { display: none; }
+/* Runde 43: Kern-Baum als Pixel-Szene (src/ui/kerntree.ts) */
+#panel .kt-legend { display: flex; justify-content: center; gap: 18px; margin: 0 0 6px; font: 12px Silkscreen, monospace; color: var(--dim); }
+#panel .kt-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--c); box-shadow: 0 0 0 2px #000; vertical-align: -1px; }
+#panel .kt-stage { position: relative; margin: 0 auto; border: 2px solid #000; box-shadow: 0 0 0 2px var(--line); }
+#panel .kt-stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+#panel .kt-node { position: absolute; padding: 0; min-height: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer; clip-path: none; }
+#panel .kt-node:hover, #panel .kt-node:focus-visible { background: transparent; outline: none; }
+#panel .kt-lv { position: absolute; transform: translateX(-50%); font: 12px Silkscreen, monospace; color: #fff; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; pointer-events: none; white-space: nowrap; }
+#panel .kt-body { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#panel .kt-body.side { flex-direction: row; align-items: stretch; }
+#panel .kt-body.side .kt-info { grid-template-columns: 1fr; align-content: start; margin: 0; flex: 1; min-width: 200px; }
+#panel .kt-body.side .kt-info > button { grid-column: 1; grid-row: auto; margin-top: 8px; }
+#panel .kt-info { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; margin: 0 auto 4px; width: 100%; box-sizing: border-box; padding: 8px 12px; border: 2px solid var(--line); border-left: 6px solid var(--c, var(--neon)); background: #160c26; max-width: 720px; }
+#panel .kt-ihead { grid-column: 1; display: flex; flex-direction: column; }
+#panel .kt-ihead b { color: #fff; font-size: 16px; }
+#panel .kt-ihead small { color: var(--dim); }
+#panel .kt-eff { grid-column: 1; }
+#panel .kt-info .ck-need { grid-column: 1; }
+#panel .kt-info > button { grid-column: 2; grid-row: 1 / span 3; min-width: 150px; }

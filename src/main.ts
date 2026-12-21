@@ -1,4 +1,6 @@
+import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
+import { initHudMore, updateHudMore } from './ui/hudmore';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
 import { toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
@@ -31,7 +33,8 @@ import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap } from './ui/display';
+import { FpsMeter } from './ui/fpsmeter';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite } from './ui/display';
 import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
@@ -49,6 +52,7 @@ import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
 import { initEventLog, updateEventLog } from './ui/eventlog';
 import './ui/eventlog.css';
+import './ui/neucard.css'; // Neu-Fenster je Freischaltung (Vorbild It's Fine)
 import { initAwaySummary, noteBack, showAwaySummary, updateAwaySummary } from './ui/awaysum';
 import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
@@ -93,7 +97,7 @@ function applyOffline(s: GameState, now: number) {
   if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
   if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
-  if (isUnlocked(s, 'rubbel')) Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds));
+  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
@@ -102,6 +106,8 @@ function applyOffline(s: GameState, now: number) {
   showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz });
 }
 
+/** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
+let fpsMeter: FpsMeter;
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
   const t = game.s.totals;
   const p = openModal(`
@@ -120,6 +126,10 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p>Bildrate (Bilder je Sekunde)</p>
     <div class="row seg" id="fpscap">${FPS_CAPS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === perf.fps.v ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fpshint">${FPS_CAPS.find(o => o.v === perf.fps.v)!.hint}</p>
+    <p>Leistungs-Modus: halbe Auflösung, wenig Effekte, kleine Deko weg (für langsame Rechner)</p>
+    <div class="row seg" id="litemode"><button data-v="1" class="${getLite() ? 'on' : ''}">An</button><button data-v="0" class="${getLite() ? '' : 'on'}">Aus</button></div>
+    <p>Anzeige Bilder je Sekunde (unten am Spielfeld)</p>
+    <div class="row seg" id="showfps"><button data-v="1" class="${getShowFps() ? 'on' : ''}">An</button><button data-v="0" class="${getShowFps() ? '' : 'on'}">Aus</button></div>
     <p>Spiel im Hintergrund: keine Schwebe-Zahlen, höchstens ${AWAY_FPS} Bilder je Sekunde</p>
     <div class="row seg" id="awaysave"><button data-v="1" class="${perf.away.on ? 'on' : ''}">Sparen</button><button data-v="0" class="${perf.away.on ? '' : 'on'}">Normal weiter</button></div>
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
@@ -184,6 +194,16 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
   seg('fpscap', v => { perf.fps.v = Number(v); setFpsCap(perf.fps.v); $('fpshint').textContent = FPS_CAPS.find(o => o.v === perf.fps.v)!.hint; });
   seg('awaysave', v => { perf.away.on = v === '1'; setAwaySave(perf.away.on); });
+  seg('showfps', v => { setShowFps(v === '1'); fpsMeter.show(v === '1'); });
+  seg('litemode', v => {
+    const on = v === '1';
+    setLite(on); game.lite = on;
+    // Voreinstellung: an = Flüssig + wenig Effekte, aus = wieder Automatisch + normal
+    res.mode = on ? 'fast' : 'auto'; res.level = 0; setGfx(res.mode); refit();
+    setFxLevel(on ? 'low' as FxLevel : 'normal' as FxLevel); setFx(FX.level);
+    $('gfxhint').textContent = GFX_MODES.find(o => o.v === res.mode)!.hint; $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint;
+    for (const [id, val] of [['gfx', res.mode], ['fxlvl', FX.level]] as const) p.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === val));
+  });
   seg('gfx', v => {
     res.mode = v as Gfx;
     res.level = 0;
@@ -289,7 +309,7 @@ async function start() {
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
-  game.onDenkmal = () => { const p = openKernMenu(game, 'mehr'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
+  game.onDenkmal = () => { const p = openKernMenu(game, 'denkmal'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   try { game.tourOn = localStorage.getItem('kb-cam-tour') !== '0'; } catch { /* egal */ }
@@ -306,6 +326,7 @@ async function start() {
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   initAwaySummary(game); // Runde 34: Vergleichsstand für „Während du weg warst“ (vor dem Offline-Erz)
   crewHud = new CrewHud(game);
+  initHudMore(game); // Runde 44: seltene Knöpfe ins Menü „Mehr“, Hinweis wartende Münzen/Würfe
   initHudTips(); // Knopf-Reihe und Rohstoffe: Name + Erklärung (woher/wofür) beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
@@ -330,6 +351,7 @@ async function start() {
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
   $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
+  $('ico-stube').appendChild(spriteCanvas('slot_symbols', 'seven', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
   $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
@@ -343,6 +365,8 @@ async function start() {
   game.layers.fx = fx;
   const res = new AutoRes(getGfx());
   const fpsCap = { v: getFpsCap() }, awaySave = { on: getAwaySave() };
+  game.lite = getLite();
+  fpsMeter = new FpsMeter(getShowFps());
   function fit() {
     const w = window.innerWidth, h = window.innerHeight;
     // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
@@ -461,6 +485,7 @@ async function start() {
   $('full').addEventListener('click', () => toggleFullscreen());
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
+  $('btn-stube').addEventListener('click', () => game.focusHall());
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res, { fps: fpsCap, away: awaySave }));
@@ -570,6 +595,7 @@ async function start() {
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
+    updateHudMore();
     updateEventLog();
     rewardHud.update();
     if (!game.intro) guide.update(0.1);
@@ -596,6 +622,7 @@ async function start() {
     const away = awaySave.on && !document.hasFocus();
     if (!gate.pass(t, away ? Math.min(fpsCap.v || AWAY_FPS, AWAY_FPS) : fpsCap.v)) return;
     if (away !== game.quiet) { game.quiet = away; if (away) game.floaters.length = 0; }
+    const w0 = performance.now();
     let dt = (t - lastT) / 1000;
     lastT = t;
     if (res.sample(dt)) fit();
@@ -613,6 +640,7 @@ async function start() {
       game.render(ctx);
       game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
     }
+    fpsMeter.frame(performance.now() - w0);
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
