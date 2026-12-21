@@ -302,15 +302,8 @@ function paintNiche(x: CanvasRenderingContext2D, cx: number, top: number, bot: n
   } else { x.fillStyle = 'rgba(132,108,156,0.3)'; x.fillRect(l0, top, r0 - l0, 1); }
 }
 
-/** Malt den Plan in ein Bild der Größe W×H (Bild-Koordinaten). */
-export function paintUnder(W: number, H: number, hall: Hole, seed: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const x = c.getContext('2d', { willReadFrequently: true })!;
-  x.imageSmoothingEnabled = false;
-  const p = planUnder(W, H, hall, seed);
-  // Runde 31: gestapelte Fels-Platten statt flacher Fläche und Linien ins Nichts
-  paintSlabs(x, W, H, 34, seed);
+/** Malt Grotten und Kristall-Nischen eines Plans in ein Bild. */
+export function paintDeco(x: CanvasRenderingContext2D, p: { crystals: Crystal[]; grottos: Hole[] }) {
   // Grotten: Hohlraum mit Rand, Boden-Leiste, kleinen Tropfsteinen, Tümpel, Glühwürmchen und einem Kristall
   for (const [gi, g] of p.grottos.entries()) {
     const cx = g.x + g.w / 2, key = g.x * 31 + g.y;
@@ -346,6 +339,77 @@ export function paintUnder(W: number, H: number, hall: Hole, seed: number): HTML
     else paintNiche(x, cr.x, cr.y + b.t - 6, cr.y + 1, halfW, key, false);
     drawCrystal(x, cr);
   }
+}
+
+/**
+ * Runde 43 (Wunsch der Person: Detail halten, nicht glatt): feiner Kleinkram im Fels in Welt-Lage (Raster
+ * `GRIT_CELL`, Ursprung `ox`/`oy` wie die Platten): Kiesel mit Lichtkante, kurze Risse, selten eine kleine
+ * Muschel oder ein Moos-Tupfen. Nahtlos über Bild-Grenzen, weil jede Stelle nur von ihrer Welt-Zelle abhängt.
+ */
+export const GRIT_CELL = 8;
+export function gritAt(I: number, J: number, seed: number): { kind: 0 | 1 | 2 | 3 | 4 | 5; dx: number; dy: number; v: number } {
+  const h = hh(seed + 90, I * 92821 + J * 68917), dx = Math.floor(hh(seed + 91, I * 31 + J * 977) * 8), dy = Math.floor(hh(seed + 92, I * 57 + J * 389) * 8);
+  const v = hh(seed + 93, I * 13 + J * 7);
+  const kind = h < 0.085 ? 1 : h < 0.12 ? 2 : h < 0.125 ? 3 : h < 0.132 ? 4 : h < 0.142 ? 5 : 0;
+  return { kind, dx, dy, v };
+}
+export function paintGrit(x: CanvasRenderingContext2D, W: number, H: number, seed: number, ox = 0, oy = 0) {
+  const C = GRIT_CELL;
+  const i0 = Math.floor(ox / C), i1 = Math.floor((ox + W) / C), j0 = Math.floor(oy / C), j1 = Math.floor((oy + H) / C);
+  for (let J = j0; J <= j1; J++) for (let I = i0; I <= i1; I++) {
+    const g = gritAt(I, J, seed);
+    if (!g.kind) continue;
+    const px = I * C + g.dx - ox, py = J * C + g.dy - oy;
+    if (g.kind === 1) { // Kiesel: Körper, Lichtkante oben links, Schatten drunter
+      const w = g.v < 0.5 ? 2 : 3, h = g.v < 0.75 ? 1 : 2;
+      x.fillStyle = 'rgba(4,2,10,0.5)'; x.fillRect(px, py + h, w, 1);
+      x.fillStyle = g.v < 0.3 ? '#2c2338' : '#251d31'; x.fillRect(px, py, w, h);
+      x.fillStyle = 'rgba(170,146,196,0.3)'; x.fillRect(px, py, 1, 1);
+    } else if (g.kind === 2) { // Riss: schräg, 3-6 Pixel, mit hellem Rand darunter
+      const len = 3 + Math.floor(g.v * 4), dir = g.dx & 1 ? 1 : -1;
+      for (let q = 0; q < len; q++) {
+        const cx = px + q * dir, cy = py + (q >> 1);
+        x.fillStyle = 'rgba(4,2,10,0.5)'; x.fillRect(cx, cy, 1, 1);
+        x.fillStyle = 'rgba(150,124,176,0.12)'; x.fillRect(cx, cy + 1, 1, 1);
+      }
+    } else if (g.kind === 3) { // kleine Muschel (Fossil): Bogen mit Rippen
+      x.fillStyle = 'rgba(4,2,10,0.55)'; x.fillRect(px, py + 3, 5, 1);
+      x.fillStyle = 'rgba(150,128,160,0.3)'; x.fillRect(px + 1, py, 3, 1); x.fillRect(px, py + 1, 5, 2);
+      x.fillStyle = 'rgba(40,30,50,0.6)'; x.fillRect(px + 1, py + 1, 1, 2); x.fillRect(px + 3, py + 1, 1, 2);
+    } else if (g.kind === 5) { // Erz-Sprenkel: Körnchen in einer Kristall-Farbe der Gegend, dunkler Rand
+      const zone = Math.floor(hh((I * C) >> 9, ((J * C) >> 9) + seed + 7) * CRYSTAL_PAL.length);
+      const pal = CRYSTAL_PAL[g.v < 0.8 ? zone : Math.floor(g.v * 97) % CRYSTAL_PAL.length];
+      x.fillStyle = 'rgba(4,2,10,0.6)'; x.fillRect(px - 1, py, 4, 2); x.fillRect(px, py - 1, 2, 4);
+      x.fillStyle = pal[1]; x.fillRect(px, py, 2, 2);
+      x.fillStyle = pal[2]; x.fillRect(px, py, 1, 1);
+    } else { // Moos-Tupfen
+      x.fillStyle = 'rgba(46,90,52,0.45)'; x.fillRect(px, py + 1, 3, 1); x.fillRect(px + 1, py, 1, 1);
+      x.fillStyle = 'rgba(90,130,80,0.3)'; x.fillRect(px + 1, py, 1, 1);
+    }
+  }
+}
+
+/** Runde 43: Rand, den Deko zu Bild-Kanten hält (sonst wird eine Nische abgeschnitten). */
+export const SIDE_MARGIN = 30;
+
+/** Malt den Plan in ein Bild der Größe W×H (Bild-Koordinaten). `fade` = alter Weg: nach außen/unten ausblenden. */
+export function paintUnder(W: number, H: number, hall: Hole, seed: number, fade = true): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.imageSmoothingEnabled = false;
+  const p = planUnder(W, H, hall, seed);
+  // Runde 31: gestapelte Fels-Platten statt flacher Fläche und Linien ins Nichts
+  paintSlabs(x, W, H, 34, seed);
+  // Runde 43: ohne Ausblenden geht die Fels-Kulisse ringsum nahtlos weiter, nur Deko nicht an der Bild-Kante
+  if (!fade) {
+    const m = SIDE_MARGIN, ok = (px: number, py: number) => px > m && px < W - m && py > m && py < H - m;
+    p.crystals = p.crystals.filter(cr => ok(cr.x, cr.y));
+    p.grottos = p.grottos.filter(g => ok(g.x, g.y) && ok(g.x + g.w, g.y + g.h));
+    paintGrit(x, W, H, seed);
+  }
+  paintDeco(x, p);
+  if (!fade) return c;
   // nach außen und unten dunkler, damit die Deko weich im Fels verschwindet
   x.globalCompositeOperation = 'destination-out';
   const fadeY = x.createLinearGradient(0, 0, 0, H);
@@ -355,5 +419,71 @@ export function paintUnder(W: number, H: number, hall: Hole, seed: number): HTML
   fadeX.addColorStop(0, 'rgba(0,0,0,1)'); fadeX.addColorStop(0.18, 'rgba(0,0,0,0)'); fadeX.addColorStop(0.82, 'rgba(0,0,0,0)'); fadeX.addColorStop(1, 'rgba(0,0,0,1)');
   x.fillStyle = fadeX; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+/**
+ * Runde 43 (Wunsch der Person: neben dem Mining-Feld nur Schwarz): Fels-Kulisse ringsum in Kacheln von
+ * `SIDE_CHUNK` px. Raster und Platten liegen im selben Bezug wie das Bild um die Halle (Ursprung `ox`/`oy`),
+ * damit alles nahtlos ist. Je Kachel ein kleiner Plan: mal ruhig, mal ein Kristall-Nest, selten eine Grotte.
+ */
+export const SIDE_CHUNK = 320;
+/** Anteil ruhiger Kacheln (höchstens ein kleiner Kristall). */
+export const SIDE_QUIET = 0.22;
+/** Anteil Kacheln mit Grotte. */
+export const SIDE_GROTTO = 0.3;
+
+/** Plan einer Kachel (rein, getestet): Lage in Kachel-Koordinaten, nichts näher als `SIDE_MARGIN` am Rand. */
+export function planSide(ci: number, cj: number, seed: number, S = SIDE_CHUNK): { crystals: Crystal[]; grottos: Hole[] } {
+  const key = ci * 7919 + cj * 104729, m = SIDE_MARGIN;
+  const dens = hh(seed + 60, key), quiet = dens < SIDE_QUIET;
+  const grottos: Hole[] = [];
+  if (!quiet && hh(seed + 61, key) < SIDE_GROTTO) {
+    const w = 72 + Math.floor(hh(seed + 62, key) * 72), h = 32 + Math.floor(hh(seed + 63, key) * 22);
+    grottos.push({ x: Math.round(m + hh(seed + 64, key) * (S - w - 2 * m)), y: Math.round(m + hh(seed + 65, key) * (S - h - 2 * m)), w, h });
+  }
+  const crystals: Crystal[] = [];
+  const want = quiet ? (hh(seed + 66, key) < 0.5 ? 1 : 0) : 2 + Math.floor((dens - SIDE_QUIET) / (1 - SIDE_QUIET) * 4.99);
+  // Nest: die meisten um einen Mittelpunkt, ab und zu einer frei
+  const ax = m + hh(seed + 67, key) * (S - 2 * m), ay = m + hh(seed + 68, key) * (S - 2 * m);
+  for (let k = 0, tries = 0; crystals.length < want && tries < 60; tries++, k++) {
+    const near = hh(seed + 69, key + k) < 0.72;
+    const x = near ? ax + (hh(seed + 70, key + k) - 0.5) * 200 : m + hh(seed + 71, key + k) * (S - 2 * m);
+    const y = near ? ay + (hh(seed + 72, key + k) - 0.5) * 140 : m + hh(seed + 73, key + k) * (S - 2 * m);
+    if (x < m || x > S - m || y < m + 8 || y > S - m) continue;
+    if (crystals.some(c => Math.abs(c.x - x) < 58 && Math.abs(c.y - y) < 44)) continue;
+    if (grottos.some(g => x > g.x - 24 && x < g.x + g.w + 24 && y > g.y - 24 && y < g.y + g.h + 30)) continue;
+    const kind = CRYSTAL_KINDS[Math.floor(hh(seed + 74, key + k) * CRYSTAL_KINDS.length)];
+    const zone = Math.floor(hh(Math.floor((ci * S + x) / 420), Math.floor((cj * S + y) / 360) + seed) * CRYSTAL_PAL.length);
+    const col = hh(seed + 75, key + k) < 0.75 ? zone : Math.floor(hh(seed + 76, key + k) * CRYSTAL_PAL.length);
+    const small = quiet ? 4 : 0;
+    crystals.push({
+      x: Math.round(x), y: Math.round(y), n: 3 + Math.floor(hh(seed + 77, key + k) * 4), col, kind,
+      size: Math.max(8, 11 - small + Math.floor(hh(seed + 78, key + k) * (kind === 'spitze' ? 12 : 10))), moss: hh(seed + 79, key + k) < 0.4,
+    });
+  }
+  return { crystals, grottos };
+}
+
+/**
+ * Malt eine Kachel (Welt-Lage = Ursprung + ci/cj × S): Grund `base`, Platten wie um die Halle, Deko außer an
+ * Stellen, für die `skip` (Kachel-Koordinaten) wahr ist.
+ */
+export function paintSideChunk(ci: number, cj: number, seed: number, base: (x: CanvasRenderingContext2D) => void,
+  skip?: (px: number, py: number) => boolean, S = SIDE_CHUNK): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.imageSmoothingEnabled = false;
+  base(x);
+  paintSlabs(x, S, S, 34, seed, 1, ci * S, cj * S);
+  paintGrit(x, S, S, seed, ci * S, cj * S);
+  const p = planSide(ci, cj, seed, S);
+  if (skip) {
+    const m = SIDE_MARGIN;
+    p.crystals = p.crystals.filter(cr => !skip(cr.x, cr.y) && !skip(cr.x - m, cr.y - m) && !skip(cr.x + m, cr.y + m));
+    p.grottos = p.grottos.filter(g => !skip(g.x - 8, g.y - 8) && !skip(g.x + g.w + 8, g.y - 8) && !skip(g.x - 8, g.y + g.h + 8) && !skip(g.x + g.w + 8, g.y + g.h + 8));
+  }
+  paintDeco(x, p);
   return c;
 }
