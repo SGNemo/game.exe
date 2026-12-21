@@ -18,7 +18,10 @@ import { glowPx } from './glow';
 import { FX } from './fx';
 import { outlined } from './label';
 import type { Game } from './game';
-import type { HallBox } from './boardhall';
+import { hallHash, POST_IN, type HallBox } from './boardhall';
+
+/** Runde 44: so weit ragt der gemauerte Sockel neben der Stütze nach außen in den Fels. */
+const PIER_OUT = 20;
 
 const hash = (a: number, b = 0) => {
   let h = (Math.imul(a | 0, 2246822519) ^ Math.imul(b | 0, 3266489917)) | 0;
@@ -63,6 +66,81 @@ export class Spielstube {
   }
 
   /**
+   * Runde 44: kleine Messing-Laterne an jeder Stütze (über der Täfelung), mit warmem Schein. Nach den Stützen
+   * gebacken; Pixel-Bild mit dunklem Rand.
+   */
+  bakeEnds(x: CanvasRenderingContext2D, b: HallBox, ox: number) {
+    if (!this.on || !sheets.stube) return;
+    const fy = b.floor - b.top - 3, y = fy - 52 - 26;
+    const ART = [
+      '..ooo..',
+      '..obo..',
+      '.ooooo.',
+      'obbbbbo',
+      'oyLLLyo',
+      'oyLWLyo',
+      'oyLLLyo',
+      'obbbbbo',
+      '.ooooo.',
+    ];
+    const COL: Record<string, string> = { o: '#140b18', b: '#a8743a', y: '#6a4a24', L: '#ffc46a', W: '#fff0c8' };
+    for (const side of [0, 1]) {
+      const px = side === 0 ? b.L - ox + POST_IN + 9 : b.R - ox - POST_IN - 15;
+      // Haken-Arm an der Stütze
+      const ax = side === 0 ? b.L - ox + POST_IN + 4 : b.R - ox - POST_IN - 12;
+      x.fillStyle = '#140b18'; x.fillRect(ax - 1, y - 4, 10, 3);
+      x.fillStyle = '#6a5040'; x.fillRect(ax, y - 3, 8, 1);
+      const g2 = x.createRadialGradient(px + 3.5, y + 5, 1, px + 3.5, y + 5, 30);
+      g2.addColorStop(0, 'rgba(255,170,90,0.26)'); g2.addColorStop(1, 'rgba(255,170,90,0)');
+      x.fillStyle = g2; x.fillRect(px - 28, y - 24, 64, 60);
+      ART.forEach((row, ry) => { for (let rx = 0; rx < row.length; rx++) { const c = COL[row[rx]]; if (c) { x.fillStyle = c; x.fillRect(px + rx, y - 2 + ry, 1, 1); } } });
+    }
+  }
+
+  /**
+   * Runde 44: gemauerter Sockel zwischen Felswand und Stütze (y0 … y1), damit die Stube an beiden Enden
+   * sauber abschließt. Steine mit dunkler Fuge, Licht oben links, nach außen dunkler; fest aus der Lage.
+   */
+  private paintPier(x: CanvasRenderingContext2D, pl: number, pr: number, y0: number, y1: number) {
+    const PAL = ['#3a2c3e', '#45344a', '#4e3c50', '#3f3044'];
+    for (const side of [0, 1]) {
+      let row = 0;
+      for (let y = y1; y > y0; row++) {
+        const h = 6 + (hallHash(row, side * 13 + 3) > 0.6 ? 1 : 0);
+        const top = Math.max(y0, y - h);
+        // gerade gemauerte Säule hinter der Stütze, außen etwas breiter (deckt die unruhige Felskante)
+        const a = side === 0 ? pl - PIER_OUT : pr - 2;
+        const e = side === 0 ? pl + 2 : pr + PIER_OUT;
+        let sx = a - (row % 2) * 5;
+        for (let n = 0; sx < e; n++) {
+          const w = 9 + Math.floor(hallHash(row * 7 + n, side * 29 + 11) * 6);
+          const bx = Math.max(a, sx), bw = Math.min(e, sx + w) - bx;
+          if (bw > 1) {
+            const c = PAL[Math.floor(hallHash(row * 5 + n, side + 41) * PAL.length)];
+            x.fillStyle = '#140b18'; x.fillRect(bx, top, bw, y - top);
+            x.fillStyle = c; x.fillRect(bx + 1, top + 1, bw - 2, y - top - 2);
+            x.fillStyle = 'rgba(255,214,170,0.14)'; x.fillRect(bx + 1, top + 1, bw - 2, 1); x.fillRect(bx + 1, top + 1, 1, y - top - 2);
+            x.fillStyle = 'rgba(8,4,14,0.35)'; x.fillRect(bx + 1, y - 2, bw - 2, 1);
+            if (hallHash(row * 3 + n, side + 77) > 0.7) { x.fillStyle = 'rgba(8,4,14,0.4)'; x.fillRect(bx + 2 + (n % 3), top + 3, 2, 1); }
+            // Moos-Tupfen an manchen Steinen
+            if (hallHash(row * 11 + n, side + 5) > 0.86) { x.fillStyle = '#3d5a34'; x.fillRect(bx + 2, top + 1, 3, 1); x.fillStyle = '#5a7a44'; x.fillRect(bx + 3, top + 1, 1, 1); }
+          }
+          sx += w;
+        }
+        y = top;
+      }
+      // Abschluss oben: Deckstein-Kante
+      const a = side === 0 ? pl - PIER_OUT : pr - 2, e = side === 0 ? pl + 2 : pr + PIER_OUT;
+      x.fillStyle = '#140b18'; x.fillRect(a, y0 - 1, e - a, 3);
+      x.fillStyle = '#5a4860'; x.fillRect(a + 1, y0, e - a - 2, 1);
+      // nach außen in den Fels verschatten
+      const g2 = x.createLinearGradient(side === 0 ? a : e, 0, side === 0 ? a + 10 : e - 10, 0);
+      g2.addColorStop(0, 'rgba(6,3,12,0.6)'); g2.addColorStop(1, 'rgba(6,3,12,0)');
+      x.fillStyle = g2; x.fillRect(side === 0 ? a : e - 10, y0 - 1, 10, y1 - y0 + 1);
+    }
+  }
+
+  /**
    * Statische Teile in die Hallen-Leinwand: Vertäfelung, Teppich, Plakate, Regal, Schild, Möbel.
    * `ox/oy` = Welt-Ursprung der Leinwand, `wl/wr` = Wand-Kanten je 4-px-Reihe (Leinwand-Koordinaten).
    */
@@ -83,8 +161,13 @@ export class Spielstube {
 
     // Holzvertäfelung unten an der Rückwand (zwischen den Wänden), oben eine Leiste
     const panelH = 52;
+    // Runde 44 (Wunsch der Person: links/rechts unten durchgehend): Täfelung endet sauber an den Stützen,
+    // zwischen Stütze und Felswand gemauerte Steine statt ausgefranster Holzkante
+    const pl = b.L - ox + POST_IN, pr = b.R - ox - POST_IN;
+    this.paintPier(x, pl, pr, fy - panelH - 6, fy);
     for (let y = fy - panelH; y < fy; y += 1) {
-      const [l, r] = wallAt(y);
+      const [l0, r0] = wallAt(y);
+      const l = Math.max(l0, pl), r = Math.min(r0, pr);
       x.fillStyle = y === fy - panelH ? '#8a5a34' : y === fy - panelH + 1 ? '#3a2214' : (y - (fy - panelH)) % 17 === 16 ? '#4a2c1a' : '#5e3a22';
       x.fillRect(l, y, r - l, 1);
     }
@@ -102,8 +185,12 @@ export class Spielstube {
     }
     // Teppich über den ganzen Boden
     const put = (id: string, cx: number, bottom: number) => drawSprite(x, 'stube', id, 0, cx, bottom - FH * S / 2, { frame: 0, scale: S });
-    x.save(); x.beginPath(); x.rect(iL, fy - 4 * S, iR - iL, 4 * S); x.clip();
-    for (let rx = iL; rx < iR; rx += 32 * S) put('rug', rx + 16 * S, fy);
+    // Boden-Kante durchgehend bis unter die Stützen, Teppich von Stütze zu Stütze
+    x.fillStyle = '#1a0f2c'; x.fillRect(pl - 9, fy - 1, pr - pl + 18, 4);
+    x.fillStyle = '#2a1f3a'; x.fillRect(pl - 8, fy, pr - pl + 16, 3);
+    x.fillStyle = '#4a3a5e'; x.fillRect(pl - 8, fy, pr - pl + 16, 1);
+    x.save(); x.beginPath(); x.rect(pl, fy - 4 * S, pr - pl, 4 * S); x.clip();
+    for (let rx = pl; rx < pr; rx += 32 * S) put('rug', rx + 16 * S, fy);
     x.restore();
     // Wand: Leuchtschild über der Los-Bude, Regal über dem Sofa, Plakate weiter oben
     const F = b.floor - 3;
@@ -111,8 +198,8 @@ export class Spielstube {
     if (kiosk) this.wall.push({ id: 'neon', x: kiosk.x + 10, y: F - 104 });
     if (sofa) this.wall.push({ id: 'shelf', x: sofa.x, y: F - 96 });
     const py = F - 150;
-    const [, pr] = wallAt(py - b.top - 44);
-    const r0 = g.boardRight + 40, r1 = pr + ox - 30;
+    const [, wR] = wallAt(py - b.top - 44);
+    const r0 = g.boardRight + 40, r1 = wR + ox - 30;
     const posters = ['poster_777', 'poster_karte', 'poster_klee'];
     const n = Math.max(0, Math.min(3, Math.floor((r1 - r0) / 70)));
     // Runde 43b: die Mitte der Plakat-Reihe bleibt frei für den Jackpot-Topf (Glas auf einem Wandbrett)
