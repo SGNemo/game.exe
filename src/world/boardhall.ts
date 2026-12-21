@@ -38,6 +38,41 @@ export function wallInset(y: number, h: number, side: number, corner = 36): numb
   return Math.max(0, Math.round(d + wave + 8 + hallHash(k, side * 31 + 7) * 3));
 }
 
+/** Abstand der Grubenholz-Stützen von der Hallen-Kante (Runde 44: auch die Spielstube richtet sich danach). */
+export const POST_IN = 22;
+/** So hoch reicht die Stütze vor der Stuben-Vertäfelung (neu gemalt über Täfelung und Teppich). */
+export const STUBE_POST_H = 64;
+
+/** Grubenholz-Stützen (je Seite eine), auf Wunsch mit Kopfbalken, Strebe und Fuß-Stein. */
+function drawPosts(x: CanvasRenderingContext2D, sideX: number[], top: number, bot: number, head: boolean) {
+  const post = sheets.shaft_wall?.animations.post ? 'post' : null;
+  for (const [i, sx] of sideX.entries()) {
+    if (post) for (let y = top; y < bot; y += BLOCK) {
+      const hgt = Math.min(BLOCK, bot - y);
+      x.save(); x.beginPath(); x.rect(sx - 8, y, 16, hgt); x.clip();
+      drawSprite(x, 'shaft_wall', 'post', 0, sx, y + BLOCK / 2);
+      x.restore();
+    } else { x.fillStyle = '#6e4420'; x.fillRect(sx - 3, top, 6, bot - top); x.fillStyle = '#3a2210'; x.fillRect(sx + 2, top, 1, bot - top); }
+    if (head) {
+      // Kopfbalken nach innen + Strebe
+      const dir = i === 0 ? 1 : -1, len = 34;
+      const bx = dir > 0 ? sx - 4 : sx - len + 4;
+      x.fillStyle = '#1a0f2c'; x.fillRect(bx - 1, top, len + 2, 7);
+      x.fillStyle = '#6e4420'; x.fillRect(bx, top, len, 5);
+      x.fillStyle = '#d08a2a'; x.fillRect(bx, top, len, 1);
+      x.fillStyle = '#3a2210'; x.fillRect(bx, top + 4, len, 1);
+      for (let s = 0; s < 14; s++) {
+        x.fillStyle = '#5a3818'; x.fillRect(sx + dir * (3 + s), top + 5 + 14 - s, 2, 2);
+        x.fillStyle = '#2a1608'; x.fillRect(sx + dir * (3 + s), top + 7 + 14 - s, 2, 1);
+      }
+    }
+    // Fuß-Stein
+    x.fillStyle = '#1a0f2c'; x.fillRect(sx - 6, bot - 4, 12, 4);
+    x.fillStyle = '#2a1f3a'; x.fillRect(sx - 5, bot - 3, 10, 3);
+    x.fillStyle = '#4a3a5e'; x.fillRect(sx - 5, bot - 3, 10, 1);
+  }
+}
+
 export interface HallBox { L: number; R: number; top: number; floor: number }
 
 /** Grenzen der Halle aus Brett, Tiefbrett und Automat. */
@@ -363,31 +398,8 @@ export class BoardHall {
     }
     yield;
     // Grubenholz: zwei Stützen mit Kopfbalken und Strebe
-    const post = sheets.shaft_wall?.animations.post ? 'post' : null;
-    const sideX = [b.L - ox + 22, b.R - ox - 22];
-    for (const [i, sx] of sideX.entries()) {
-      const top = 2, bot = fy - 3;
-      if (post) for (let y = top; y < bot; y += BLOCK) {
-        const hgt = Math.min(BLOCK, bot - y);
-        x.save(); x.beginPath(); x.rect(sx - 8, y, 16, hgt); x.clip();
-        drawSprite(x, 'shaft_wall', 'post', 0, sx, y + BLOCK / 2);
-        x.restore();
-      } else { x.fillStyle = '#6e4420'; x.fillRect(sx - 3, top, 6, bot - top); x.fillStyle = '#3a2210'; x.fillRect(sx + 2, top, 1, bot - top); }
-      // Kopfbalken nach innen + Strebe
-      const dir = i === 0 ? 1 : -1, len = 34;
-      const bx = dir > 0 ? sx - 4 : sx - len + 4;
-      x.fillStyle = '#1a0f2c'; x.fillRect(bx - 1, top, len + 2, 7);
-      x.fillStyle = '#6e4420'; x.fillRect(bx, top, len, 5);
-      x.fillStyle = '#d08a2a'; x.fillRect(bx, top, len, 1);
-      x.fillStyle = '#3a2210'; x.fillRect(bx, top + 4, len, 1);
-      for (let s = 0; s < 14; s++) {
-        x.fillStyle = '#5a3818'; x.fillRect(sx + dir * (3 + s), top + 5 + 14 - s, 2, 2);
-        x.fillStyle = '#2a1608'; x.fillRect(sx + dir * (3 + s), top + 7 + 14 - s, 2, 1);
-      }
-      // Fuß-Stein
-      x.fillStyle = '#2a1f3a'; x.fillRect(sx - 5, bot - 3, 10, 3);
-      x.fillStyle = '#4a3a5e'; x.fillRect(sx - 5, bot - 3, 10, 1);
-    }
+    const sideX = [b.L - ox + POST_IN, b.R - ox - POST_IN];
+    drawPosts(x, sideX, 2, fy - 3, true);
     yield;
     // Boden-Deko: links Erz-Häufchen und Fässer, rechts Lore auf Schienen und Kisten; Pilze/Moos an den Wänden
     const deco = (sheet: string, an: string, wx: number, flip = false) => {
@@ -398,7 +410,12 @@ export class BoardHall {
     const L0 = fl, R0 = fr, slotRight = this.slotRight() - ox;
     const leftRoom = (this.g.boardLeft - ox) - L0;
     const stube = this.stube.on && !!sheets.stube;
-    if (stube) this.stube.bake(x, b, ox, b.top, wl, wr);
+    if (stube) {
+      this.stube.bake(x, b, ox, b.top, wl, wr);
+      // Runde 44: Stützen stehen vor der Vertäfelung bis auf den Boden, Ränder durchgehend
+      drawPosts(x, sideX, fy - 3 - STUBE_POST_H, fy - 3, false);
+      this.stube.bakeEnds(x, b, ox);
+    }
     // links (neben dem Automaten oft wenig Platz): nur, was hinpasst
     else if (leftRoom > 70) deco('cave_deco', 'coin_pile', L0 + 40);
     if (!stube && leftRoom > 50) deco('cave_deco', 'barrel_old', L0 + 18, true);
