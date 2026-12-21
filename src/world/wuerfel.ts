@@ -158,32 +158,44 @@ export class DiceGame {
   bakeTable(x: CanvasRenderingContext2D, cx: number, fy: number) {
     const px = (sx: number, sy: number, w: number, h: number, c: string) => { x.fillStyle = c; x.fillRect(cx + sx * S, fy - sy * S, w * S, h * S); };
     const H = TABLE_HALF;
-    // Beine (gedrechselt) mit Fußleiste
+    // Runde 44 (Detail-Runde): Holz mit Maserung, gedrechselte Beine mit Ring, Filz mit Licht, Lampe mit Rippen.
+    const grain = (i: number) => ((i * 37 + 11) % 7 === 0) || ((i * 13 + 5) % 11 === 0); // fest, ohne Takt
+    // Beine (gedrechselt) mit Ring und Fußleiste
     for (const lx of [-H + 2, H - 4]) {
       px(lx - 1, TOP_H - 2, 4, TOP_H - 2, INK);
       px(lx, TOP_H - 3, 2, TOP_H - 4, '#5e3a22');
       px(lx, TOP_H - 3, 1, TOP_H - 4, '#8a5a34');
-      px(lx - 1, 5, 4, 1, '#3a2214');
+      px(lx + 1, TOP_H - 3, 1, 1, '#3a2214');                    // Schatten unter der Zarge
+      px(lx, 8, 2, 1, '#b07a44'); px(lx + 1, 8, 1, 1, '#8a5a34'); px(lx, 7, 2, 1, '#3a2214'); // gedrechselter Ring
+      px(lx - 1, 5, 4, 1, '#3a2214');                              // Fußleiste unten
     }
     px(-H + 3, 4, 2 * H - 6, 2, INK); px(-H + 4, 4, 2 * H - 8, 1, '#4a2c1a');
+    for (let k = -H + 5; k < H - 5; k++) if (grain(k)) px(k, 4, 2, 1, '#5e3a22'); // Fußleiste mit Licht-Flecken
     // Platte: Umriss, Zarge, Holzrand, Filz
     px(-H - 1, TOP_H + 2, 2 * H + 2, 6, INK);
     px(-H, TOP_H - 1, 2 * H, 2, '#4a2c1a');               // Zarge vorn
     px(-H, TOP_H - 1, 2 * H, 1, '#5e3a22');
-    for (let k = -H + 3; k < H - 2; k += 6) px(k, TOP_H - 2, 2, 1, '#8a6a3a'); // Messing-Nieten
+    for (let k = -H + 1; k < H - 1; k++) if (grain(k + 3)) px(k, TOP_H - 2, 3, 1, '#553420'); // Maserung
+    px(-H, TOP_H - 1, 1, 2, '#6a4428'); px(H - 2, TOP_H - 1, 2, 2, '#3a2214');                // Ecken: Licht links, Schatten rechts
+    for (let k = -H + 3; k < H - 2; k += 6) { px(k, TOP_H - 2, 2, 1, '#8a6a3a'); px(k, TOP_H - 2, 1, 1, '#c8a060'); } // Messing-Nieten
     px(-H, TOP_H + 1, 2 * H, 2, '#8a5a34');                // Holzrand oben
     px(-H, TOP_H + 1, 2 * H, 1, '#b07a44');
-    px(-H + 2, TOP_H + 1, 2 * H - 4, 1, '#2f6a4a');        // Filz (von vorn ein Streifen)
-    px(-H + 2, TOP_H + 1, 2 * H - 4, 1, '#3a7a56');
+    for (let k = -H + 1; k < H - 1; k++) if (grain(k)) px(k, TOP_H, 2, 1, '#7a4c2c'); // Maserung am Rand
+    px(-H, TOP_H, 2, 1, '#9a6a3c'); px(H - 2, TOP_H, 2, 1, '#6a4428');
+    px(-H + 2, TOP_H + 1, 2 * H - 4, 1, '#3a7a56');        // Filz (von vorn ein Streifen)
+    px(-H + 2, TOP_H + 1, 2, 1, '#2f6a4a'); px(H - 4, TOP_H + 1, 2, 1, '#2f6a4a');
+    px(-6, TOP_H + 1, 10, 1, '#46886a'); px(-3, TOP_H + 1, 4, 1, '#52967a'); // Lampenlicht auf dem Filz
     // Spieltisch-Lampe: grüner Schirm an einem Messing-Arm, der an der Wand hängt
     const ly = fy - (TOP_H + 2) * S - LAMP_UP;
     const q = (sx: number, sy: number, w: number, h: number, col: string) => { x.fillStyle = col; x.fillRect(cx + sx * S, ly - sy * S, w * S, h * S); };
-    q(-3, 12, 6, 4, INK); q(-2, 11, 4, 2, '#8a6a3a'); q(-2, 11, 4, 1, '#c8a060'); // Wandplatte
+    q(-3, 12, 6, 4, INK); q(-2, 11, 4, 2, '#8a6a3a'); q(-2, 11, 4, 1, '#c8a060'); q(1, 10, 1, 1, '#5e4628'); // Wandplatte
     q(-1, 9, 2, 4, INK); q(0, 8, 1, 3, '#c8a060');                               // Arm
     q(-4, 5, 8, 1, INK); q(-6, 4, 12, 4, INK);
-    q(-3, 4, 6, 1, '#3a7a56'); q(-5, 3, 10, 2, '#2f6a4a'); q(-5, 3, 3, 2, '#4a9a6a'); q(3, 3, 2, 2, '#1f4a34');
-    q(-5, 1, 10, 1, '#c8a060');
-    q(-2, 0, 4, 1, '#ffe0a0');
+    q(-3, 4, 6, 1, '#3a7a56'); q(-3, 4, 2, 1, '#5aaa7a');                         // Kappe mit Glanz
+    q(-5, 3, 10, 2, '#2f6a4a'); q(-5, 3, 3, 2, '#4a9a6a'); q(-4, 3, 1, 1, '#6ab88a'); q(3, 3, 2, 2, '#1f4a34');
+    q(-1, 3, 1, 2, '#28583e'); q(2, 3, 1, 2, '#22503a');                          // Rippen im Schirm
+    q(-5, 1, 10, 1, '#c8a060'); q(-5, 1, 2, 1, '#e0c080'); q(3, 1, 2, 1, '#8a6a3a'); // Messing-Rand
+    q(-2, 0, 4, 1, '#ffe0a0'); q(-1, 0, 2, 1, '#fff0c8');
     // Schatten unter dem Tisch
     x.fillStyle = 'rgba(10,6,16,0.35)'; x.fillRect(cx - (H + 1) * S, fy - 1 * S, (2 * H + 2) * S, S);
   }
