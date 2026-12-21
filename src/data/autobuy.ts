@@ -11,6 +11,8 @@ import type { GameState } from '../state';
 
 /** So viel Mal den Preis muss man haben, damit eine Automatik kauft. */
 export const AUTO_NEED = 3;
+/** Ab so vielen Sekunden ohne neue Tiefe (Wand) kaufen Automatiken auch „★ lohnt“. */
+export const AUTO_STAR_STALL = 900;
 /** Nie automatisch, auch ausgebaut nicht. */
 export const AUTO_NEVER = new Set<string>(['smithy', ...MEISTER_UPGRADES.map(u => u.id)]);
 /** Upgrades, die andere freischalten (needUp), sind beim ersten Kauf „◆ öffnet“. */

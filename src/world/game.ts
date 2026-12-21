@@ -17,7 +17,8 @@ import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
 import { PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
-import { autoBuyIn } from '../data/autobuy';
+import { AUTO_STAR_STALL, autoBuyIn } from '../data/autobuy';
+const NO_STARS: ReadonlySet<string> = new Set();
 import { keyMarks } from '../data/savegoal';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
@@ -4019,10 +4020,13 @@ export class Game {
   }
   private runAutoT = 0;
   private autoT: Record<string, number> = {};
-  /** Runde 43: „★ lohnt“ (zwei beste Käufe laut Berater) kauft keine Automatik; alle STAR_EVERY s neu bestimmt. */
+  /** Runde 43: „★ lohnt“ (zwei beste Käufe laut Berater) kauft keine Automatik; alle 10 s neu bestimmt. */
   private starSet: ReadonlySet<string> = new Set();
   private starT = Infinity;
   private autoStars(_dt: number): ReadonlySet<string> {
+    // An einer Wand (Stillstand ab AUTO_STAR_STALL) dürfen die Automatiken auch „★ lohnt“ kaufen, sonst steht ein
+    // Spieler, der lange weg ist, stundenlang (Turbo „oft“: 164 min bei 138 m).
+    if (this.stallT > AUTO_STAR_STALL) return NO_STARS;
     const now = this.s.totals.playSec;
     if (!(Math.abs(now - this.starT) < 10)) {
       this.starT = now;
