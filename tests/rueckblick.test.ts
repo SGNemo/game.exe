@@ -66,7 +66,7 @@ describe('Runde 8: Kernbruch-Rückblick', () => {
     expect(r.n).toBe(1);
     expect(r.depth).toBe(kernDepth({ ...s, kern: { ...s.kern, count: 0 } } as any) + 5);
     expect(r.blocks).toBe(500);
-    expect(r.auto).toBe(AUTOMATIONS[0].name);
+    expect(r.auto).toBeUndefined(); // Runde 43: erst der zweite Kernbruch schenkt eine Automatik
     expect(r.records).toEqual([]); // erster Lauf: noch nichts zu schlagen
     expect(s.fame['normal#1'].why.held).toBe(1);
     expect(s.fame['jaeger#0'].why.kernbrecher).toBe(1);
@@ -114,7 +114,7 @@ describe('Runde 8: Automatik-Stufen', () => {
 
   it('Boni bleiben klein: Rabatt höchstens 12 %, Kern-Gärtner höchstens +12 %, Pack-Bote höchstens +4 Packs', () => {
     const s = newState();
-    s.kern.count = AUTOMATIONS.length;
+    s.kern.count = AUTOMATIONS.length * 2;
     for (const a of AUTOMATIONS) s.autoLvl[a.id] = 99;
     expect(autoDiscount(s, 'Dorf')).toBeCloseTo(0.88);
     expect(autoDiscount(s, 'Gibt es nicht')).toBe(1);

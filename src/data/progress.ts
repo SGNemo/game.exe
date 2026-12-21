@@ -5,7 +5,7 @@ import type { GameState } from '../state';
 import { newExpedition } from './expedition';
 import { rankPerks } from './expquest';
 import { zoneStats } from './zones';
-import { AUTOMATIONS, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
+import { automationOfKern, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
@@ -43,7 +43,7 @@ export const PHASES: PhaseDef[] = [
     intro: [
       'Der Kern ist gebrochen! Jeder neue Lauf geht schneller und tiefer.',
       'Kernsplitter kaufen dauerhafte Kern-Upgrades: mehr Kraft, Startbonus und Automatik.',
-      'Jeder Kernbruch bringt eine neue Gratis-Automatik. Upgrades, die du schon kanntest, kosten nur ein Viertel, und Rückenwind trägt dich schnell nach unten.',
+      'Jeder zweite Kernbruch bringt eine neue Gratis-Automatik. Upgrades, die du schon kanntest, kosten nur die Hälfte, und Rückenwind hilft dir am Anfang.',
       'Je tiefer du vor dem nächsten Kernbruch gräbst, desto mehr Kernsplitter gibt es.',
     ],
   },
@@ -185,7 +185,7 @@ export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: n
   const gain = kernGain(s);
   if (gain <= 0) return 0;
   // Runde 8: Rückblick vor dem Zurücksetzen (landet in s.kern.hist)
-  finishRun(s, gain, { deep: opts.deep, auto: AUTOMATIONS[s.kern.count]?.name });
+  finishRun(s, gain, { deep: opts.deep, auto: automationOfKern(s.kern.count + 1)?.name });
   s.kern.count++;
   s.kern.shards += gain;
   s.kern.total += gain;

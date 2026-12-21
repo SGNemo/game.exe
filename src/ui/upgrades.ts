@@ -1107,7 +1107,7 @@ export class UpgradePanel {
       if (r.el.title !== tip2) r.el.title = tip2;
       // Erinnerung: Stufe schon in einem früheren Lauf gekauft -> billiger
       const mem = !atMax && !locked && lvl < memOf(s, r.def);
-      if (r.ct.classList.contains('mem') !== mem) { r.ct.classList.toggle('mem', mem); r.ct.title = mem ? 'Erinnerung: kennst du schon aus dem letzten Lauf, kostet nur ein Viertel' : ''; }
+      if (r.ct.classList.contains('mem') !== mem) { r.ct.classList.toggle('mem', mem); r.ct.title = mem ? 'Erinnerung: kennst du schon aus dem letzten Lauf, kostet nur die Hälfte' : ''; }
     }
   }
 }

@@ -2,7 +2,7 @@
 // - Funktionen (Packs, Nagelbrett-Ausbau, Dorf ...) erscheinen nacheinander, nicht alle am Anfang.
 //   Einmal freigeschaltet bleibt eine Funktion für immer (auch über Kernbrüche).
 // - Nach jedem Kernbruch: eine neue Gratis-Automatik, Erinnerung (Rabatt auf schon einmal gekaufte Stufen)
-//   und Rückenwind (am Laufstart stärker, bis zur halben Rekordtiefe).
+//   und Rückenwind (am Laufstart stärker, bis ein Drittel der Rekordtiefe).
 import type { GameState } from '../state';
 import { chalLocksGroup, chalNoAuto } from './challenges';
 import { echoShare } from './endgame'; // nicht aus progress: Kreis-Import (progress braucht PACKS_DEPTH beim Laden)
@@ -196,7 +196,20 @@ export interface AutomationDef {
   /** Upgrade-Gruppen, die diese Automatik selbst kauft (leer = Sonderfunktion) */
   groups: string[];
 }
-/** Nach dem n-ten Kernbruch kommt AUTOMATIONS[n-1] dazu (für immer, abschaltbar). */
+/** Runde 43 (Wunsch der Person: Spiel zu schnell automatisch): nur jeder AUTO_KERN_EVERY-te Kernbruch
+ * schenkt die nächste Automatik aus AUTOMATIONS (für immer, abschaltbar). Vorher: jeder Kernbruch. */
+export const AUTO_KERN_EVERY = 2;
+/** So viele dauerhafte Automatiken bringen `count` Kernbrüche. */
+export function automationsEarned(count: number): number { return Math.floor((count || 0) / AUTO_KERN_EVERY); }
+/** Kernbrüche bis zur nächsten geschenkten Automatik (1 = der nächste). */
+export function kernsToNextAutomation(s: GameState): number {
+  return AUTO_KERN_EVERY * (automationsEarned(s.kern?.count || 0) + 1) - (s.kern?.count || 0);
+}
+/** Die Automatik, die genau dieser Kernbruch geschenkt hat (oder null). */
+export function automationOfKern(count: number): AutomationDef | null {
+  return count > 0 && count % AUTO_KERN_EVERY === 0 ? AUTOMATIONS[count / AUTO_KERN_EVERY - 1] ?? null : null;
+}
+/** Dauerhafte Automatiken in dieser Reihenfolge (eine je AUTO_KERN_EVERY Kernbrüche). */
 export const AUTOMATIONS: AutomationDef[] = [
   { id: 'a_dorf', name: 'Bautrupp', text: 'baut Häuser und Dorf-Gebäude von selbst', groups: ['Dorf'] },
   { id: 'a_kruemel', name: 'Krümel-Werber', text: 'kauft Krümel-Upgrades von selbst', groups: ['Krümel', 'Spezial-Krümel'] },
@@ -232,7 +245,7 @@ export const AUTO_KERN_BONUS = 0.03;
 /** Dauerhaft da (Geschenk eines Kernbruchs)? */
 export function autoPermanent(s: GameState, id: string): boolean {
   const i = AUTOMATIONS.findIndex(a => a.id === id);
-  return i >= 0 && i < (s.kern?.count || 0);
+  return i >= 0 && i < automationsEarned(s.kern?.count || 0);
 }
 /** Runde 9: in diesem Lauf im Laden gekauft (Schalter-Upgrade, data/autoshop.ts)? */
 export function autoBought(s: GameState, id: string): boolean {
@@ -292,7 +305,7 @@ export function autoLevelText(a: AutomationDef, l: number): string {
 
 /** Dauerhaft freigeschaltete Automatiken (unabhängig davon, ob abgeschaltet). */
 export function automationsOwned(s: GameState): AutomationDef[] {
-  return AUTOMATIONS.slice(0, Math.min(AUTOMATIONS.length, s.kern.count));
+  return AUTOMATIONS.slice(0, Math.min(AUTOMATIONS.length, automationsEarned(s.kern.count)));
 }
 /** Runde 9: alle, die in diesem Lauf laufen können (dauerhaft oder im Laden gekauft). */
 export function automationsActive(s: GameState): AutomationDef[] {
@@ -306,14 +319,15 @@ export function automationOn(s: GameState, id: string): boolean {
 export function anyBuyerActive(s: GameState): boolean {
   return automationsActive(s).some(a => a.id !== 'a_kern');
 }
-/** Was der nächste Kernbruch an neuer Automatik bringt (oder null, wenn alle da sind). */
+/** Die nächste geschenkte Automatik (oder null, wenn alle da sind); wann: kernsToNextAutomation. */
 export function nextAutomation(s: GameState): AutomationDef | null {
-  return AUTOMATIONS[s.kern.count] ?? null;
+  return AUTOMATIONS[automationsEarned(s.kern.count)] ?? null;
 }
 
 // ---------------- Erinnerung ----------------
-/** Stufen unter dem bisherigen Rekord (aus früheren Läufen) kosten nur so viel. */
-export const MEMORY_COST = 0.25;
+/** Stufen unter dem bisherigen Rekord (aus früheren Läufen) kosten nur so viel (Runde 43: Hälfte statt Viertel,
+ * damit der Lauf nach dem Kernbruch nicht in Minuten wieder oben ist). */
+export const MEMORY_COST = 0.5;
 export function memoryLevel(s: GameState, id: string): number {
   return s.kern?.mem?.[id] || 0;
 }
@@ -324,12 +338,13 @@ export function rememberRun(s: GameState) {
 }
 
 // ---------------- Rückenwind ----------------
-export const TAILWIND_MAX = 3;
-/** Bis zu welcher Tiefe Rückenwind hilft (halbe Rekordtiefe). */
+/** Runde 43: ×2 statt ×3 (Lauf nach dem Kernbruch langsamer, Wunsch der Person). */
+export const TAILWIND_MAX = 2;
+/** Bis zu welcher Tiefe Rückenwind hilft (ein Drittel der Rekordtiefe, mit Tiefen-Echo mehr). */
 export function tailwindDepth(s: GameState): number {
   return s.kern.count > 0 ? Math.floor(s.kern.best * echoShare(s.kern.ups?.k_echo || 0)) : 0;
 }
-/** Schaden- und Erz-Faktor am Laufstart: ×3, sinkt linear bis zur halben Rekordtiefe auf ×1. */
+/** Schaden- und Erz-Faktor am Laufstart: ×TAILWIND_MAX, sinkt linear bis tailwindDepth auf ×1. */
 export function tailwind(s: GameState): number {
   if (s.chal?.cur) return 1; // Runde 8: in einer Lauf-Herausforderung gibt es keinen Rückenwind
   const d = tailwindDepth(s);

@@ -16,7 +16,9 @@ import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
-import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
+import { PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
+import { autoBuyIn } from '../data/autobuy';
+import { keyMarks } from '../data/savegoal';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
@@ -3858,7 +3860,7 @@ export class Game {
       this.autoBuyT += dt;
       if (this.autoBuyT >= ks.autoBuyEvery) {
         this.autoBuyT = 0;
-        const id = buyCheapest(this.s, this.autoShare);
+        const id = autoBuyIn(this.s, undefined, this.autoShare, this.autoStars(dt));
         if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
       }
     }
@@ -3870,7 +3872,7 @@ export class Game {
       const at = (this.autoT[a.id] || 0) + dt;
       if (at < autoEvery(this.s, a.id)) { this.autoT[a.id] = at; continue; }
       this.autoT[a.id] = 0;
-      const id = buyCheapestIn(this.s, a.groups, this.autoShare);
+      const id = autoBuyIn(this.s, a.groups, this.autoShare, this.autoStars(0));
       if (!id) continue;
       changed = true;
       const u = UPGRADE_BY_ID[id];
@@ -3928,6 +3930,17 @@ export class Game {
   }
   private runAutoT = 0;
   private autoT: Record<string, number> = {};
+  /** Runde 43: „★ lohnt“ (zwei beste Käufe laut Berater) kauft keine Automatik; alle STAR_EVERY s neu bestimmt. */
+  private starSet: ReadonlySet<string> = new Set();
+  private starT = Infinity;
+  private autoStars(_dt: number): ReadonlySet<string> {
+    const now = this.s.totals.playSec;
+    if (!(Math.abs(now - this.starT) < 10)) {
+      this.starT = now;
+      try { this.starSet = keyMarks(this.s).top; } catch { this.starSet = new Set(); }
+    }
+    return this.starSet;
+  }
   private unlockQueue: UnlockDef[] = [];
   /** Tutorial meldet: zu dieser Freischaltung kommt gleich eine Tipp-Blase (dann keine eigene Meldung). */
   tipCovers?: (unlockId: string) => boolean;
