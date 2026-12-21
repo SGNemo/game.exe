@@ -80,7 +80,7 @@ function fadeOut() {
 /** Fenster, in denen „mehr“ schon geöffnet wurde (bleibt bis zum Neuladen offen). */
 const opened = new Set<string>();
 export function shortenText(p: HTMLElement, title: string) {
-  if (p.querySelector('.kb-tabs, .kb-head')) return;
+  if (p.querySelector('.kb-tabs, .kb-head, .kt-stage')) return;
   const open = opened.has(title);
   for (const el of p.querySelectorAll<HTMLElement>('p')) {
     if (el.id || el.children.length || el.closest('.srow, .sbox, .kb-pane, [data-keep], .mm-cap')) continue;
