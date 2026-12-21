@@ -79,7 +79,7 @@ import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
-import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -3784,6 +3784,7 @@ export class Game {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
+      b.mult = adaptMult(b.lvl, b.mult, this.wallNeed());
       this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
@@ -3822,6 +3823,19 @@ export class Game {
     const v = this.blockWorth() * p.springValue * (stalled ? 2 : 1);
     if (!(v > 0)) return;
     this.spawnBall(this.chuteX(), this.boardTop + 5, v, this.field.ore(0), true);
+  }
+  /** Runde 43: um welchen Faktor der leichteste freie, zählende Block über der Reichweite liegt (≤ 1 = erreichbar). */
+  wallNeed(): number {
+    const ex = this.exposed(), f = this.field;
+    const reach = this.st.dmg * this.st.critMult * this.st.hardReach;
+    if (!ex.length || !(reach > 0)) return 0;
+    let low = Infinity;
+    for (const i of ex) {
+      if (f.solid[i] || !f.isAlive(i) || f.isLocked(i)) continue;
+      const hp = f.effHp(i);
+      if (hp < low) low = hp;
+    }
+    return isFinite(low) ? low / reach : 0;
   }
   /** Anteil der freiliegenden Blöcke, die für einen normalen Krümel zu hart sind. */
   hardShare(): number {
