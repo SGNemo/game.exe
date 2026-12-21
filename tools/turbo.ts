@@ -120,6 +120,13 @@ L.push(`| Spielweise | ${DD.map(d => d + ' m').join(' | ')} |`, '|' + '---|'.rep
 for (const st of STRATS) { const rs = by(st); if (rs.length) L.push(`| ${st} | ${DD.map(d => cell(rs, r => r.depthAt[d])).join(' | ')} |`); }
 L.push('');
 
+if (results.some(r => r.kernAt.length > 1)) { // mit --weiter: alle Kernbrüche je Lauf (Lauf 2, 3 …; ab dem 5. ist der Weltenbruch möglich)
+  const nK = Math.max(...results.map(r => r.kernAt.length));
+  L.push('## Kernbrüche je Lauf (Zeitpunkt, Dauer des Laufs davor)', '', `| Lauf | ${Array.from({ length: nK }, (_, i) => `${i + 1}. KB`).join(' | ')} |`, '|' + '---|'.repeat(nK + 1));
+  for (const r of results) L.push(`| ${r.strat}#${r.seed} | ${Array.from({ length: nK }, (_, i) => r.kernAt[i] === undefined ? '–' : `${h(r.kernAt[i])}${i ? ` (+${h(r.kernAt[i] - r.kernAt[i - 1])})` : ''}`).join(' | ')} |`);
+  L.push('');
+}
+writeFileSync(OUT.replace(/\.md$/, '') + '.json', JSON.stringify(results));
 const stucks = results.flatMap(r => r.stucks.map(s => ({ ...s, who: `${r.strat}#${r.seed}` })));
 L.push('## Wände (Stillstand ≥ 30 min)', '', ...(stucks.length ? stucks.slice(0, 30).map(s => `- **${s.who}** nach ${h(s.at)}: ${s.min} min fest bei ${s.depth} m, bestes Upgrade ${s.best}. Tipp: „${s.hint}“`) : ['- keine']), '');
 const bugs = results.flatMap(r => r.bugs.map(b => `${r.strat}#${r.seed}: ${b}`)).concat(fails);
