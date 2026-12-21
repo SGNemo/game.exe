@@ -78,7 +78,8 @@ import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
-import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -3795,7 +3796,14 @@ export class Game {
   private updateStall(dt: number) {
     const d = this.s.run.maxDepth;
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
-    else this.stallT += dt;
+    else {
+      const was = this.stallT;
+      this.stallT += dt;
+      // Runde 43 (Wände wie in „It's Fine“ erklären): Zähler für die Erklär-Karten, nur Zählen, keine Wirkung
+      const tt = this.s.totals;
+      if (was < BREAKER_WAIT && this.stallT >= BREAKER_WAIT) tt.walls = (tt.walls || 0) + 1;
+      if (was < KERN_WALL_SEC && this.stallT >= KERN_WALL_SEC && canKernbruch(this.s)) tt.kernWalls = (tt.kernWalls || 0) + 1;
+    }
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
@@ -3803,6 +3811,7 @@ export class Game {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
+      this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
       this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
@@ -3858,7 +3867,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {
