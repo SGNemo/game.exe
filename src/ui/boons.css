@@ -57,3 +57,10 @@
 .bauto small { color: var(--dim); font-size: 13px; }
 .bauto input { width: 18px; height: 18px; accent-color: #c58aff; }
 @media (max-width: 900px) { .bcards, .bcards.four, .bsets { grid-template-columns: 1fr; } #panel .bcard { min-height: 0; } }
+
+/* Runde 43: Lauf-Themen */
+.tcard { --rc: var(--tc); border-color: var(--tc) !important; }
+.tcard .brar { color: var(--tc); }
+.btheme { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; padding: 4px 8px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid var(--tc); font-size: 14px; }
+.btheme b { color: var(--tc); }
+.btheme span:last-child { color: #d9c8ef; }

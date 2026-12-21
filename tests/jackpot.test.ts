@@ -40,3 +40,19 @@ describe('Jackpot-Topf (Runde 43b)', () => {
     expect(triples / 3000).toBeLessThan(GOLD_TRIPLE + 0.05);
   });
 });
+
+describe('Gewinn-Leiter und Sachpreise (43c)', () => {
+  it('Leiter gibt nur Bonus, nie weniger', async () => {
+    const { LADDER, ladderBonus } = await import('../src/data/jackpot');
+    expect(ladderBonus(100, 0)).toBe(0);
+    expect(ladderBonus(100, 1)).toBe(50);
+    expect(ladderBonus(100, LADDER.length - 1)).toBe(400);
+    expect(ladderBonus(100, 99)).toBe(400);
+    for (let i = 1; i < LADDER.length; i++) expect(LADDER[i]).toBeGreaterThan(LADDER[i - 1]);
+  });
+  it('voller Topf: erst Goldkrümel, dann Mythen-Pack', async () => {
+    const { potPrize } = await import('../src/data/jackpot');
+    expect(potPrize(false)).toBe('skin');
+    expect(potPrize(true)).toBe('myth');
+  });
+});
