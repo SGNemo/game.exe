@@ -27,10 +27,30 @@ function sprite(rgb: string, shape: GlowShape): HTMLCanvasElement {
   return c;
 }
 
+/**
+ * Runde 44 (Licht über die Grafikkarte, Schritt 2): solange `ctx` gesetzt ist, landen Lichtflecken, die in genau
+ * diese Leinwand gehen (Licht-Ebene), als Zahlen in `list` statt als Bild: je Fleck 8 Zahlen (Mitte x, y und
+ * Halbachsen rx, ry in Leinwand-Pixeln, Farbe r, g, b 0..1, Stärke; negative Stärke = gleichmäßiger Verlauf 'lin').
+ * Die Grafikkarte malt sie dann in einem Rutsch (src/world/gpulight.ts).
+ */
+export const glowSink: { ctx: CanvasRenderingContext2D | null; list: number[] | null } = { ctx: null, list: null };
+const rgbCache = new Map<string, [number, number, number]>();
+function rgbOf(rgb: string): [number, number, number] {
+  let c = rgbCache.get(rgb);
+  if (!c) { const p = rgb.split(',').map(Number); c = [(p[0] || 0) / 255, (p[1] || 0) / 255, (p[2] || 0) / 255]; rgbCache.set(rgb, c); }
+  return c;
+}
+function sinkGlow(ctx: CanvasRenderingContext2D, list: number[], x: number, y: number, r: number, rgb: string, a: number, shape: GlowShape) {
+  const m = ctx.getTransform(), c = rgbOf(rgb);
+  const al = ctx.globalAlpha * Math.min(1, a);
+  list.push(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * Math.hypot(m.a, m.b), r * Math.hypot(m.c, m.d), c[0], c[1], c[2], shape === 'lin' ? -al : al);
+}
+
 /** Zeichnet additiv einen Lichtfleck mit Radius r und Stärke a (0..1) bei (x, y). */
 export function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a = 1, shape: GlowShape = 'soft') {
   a *= FX.glow;
   if (r <= 0 || a <= 0.003) return;
+  if (ctx === glowSink.ctx && glowSink.list) { sinkGlow(ctx, glowSink.list, x, y, r, rgb, a, shape); return; }
   const pa = ctx.globalAlpha, op = ctx.globalCompositeOperation, sm = ctx.imageSmoothingEnabled;
   ctx.globalAlpha = pa * Math.min(1, a);
   ctx.globalCompositeOperation = 'lighter';
@@ -44,6 +64,10 @@ export function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: num
 /** Runde 14 (Leistung): viele Lichtflecken auf einmal, Zeichen-Zustand nur einmal setzen (gleiches Bild wie glow je Fleck). */
 export function glowMany(ctx: CanvasRenderingContext2D, list: [number, number, string, number, number?][], def = 0.55) {
   if (!list.length) return;
+  if (ctx === glowSink.ctx && glowSink.list) {
+    for (const [x, y, rgb, r, a0] of list) { const a = (a0 ?? def) * FX.glow; if (r > 0 && a > 0.003) sinkGlow(ctx, glowSink.list, x, y, r, rgb, a, 'soft'); }
+    return;
+  }
   const pa = ctx.globalAlpha, op = ctx.globalCompositeOperation, sm = ctx.imageSmoothingEnabled;
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
