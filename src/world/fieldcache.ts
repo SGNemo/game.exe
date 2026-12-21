@@ -11,7 +11,10 @@ const PX = FC_CELLS * BLOCK;
 /** Teile des Block-Codes, die auch die Nachbarn verändern (lebt, steht schon, Fels) – siehe code() in game.ts */
 export const NEIGHBOR_BITS = 1 | 2 | 4;
 
-interface Tile { cv: HTMLCanvasElement; snap: Int32Array; ok: boolean }
+interface Tile { cv: HTMLCanvasElement; snap: Int32Array; ok: boolean; stale?: boolean }
+
+/** Runde 43: so viele ms je Bild dürfen veraltete Kacheln neu gemalt werden (mindestens eine). */
+export const STALE_MS = 4;
 
 /** Woran die Kachel erkennt, dass sie neu gemalt werden muss: ein Zahlen-Code je Block (Kachel + 1 Block Rand). */
 export type CellCode = (i: number) => number;
@@ -25,10 +28,26 @@ export class FieldCache {
   painted = 0;
 
   /** Neuer Schlüssel (anderes Feld, andere Grafik, Fels-Schatten neu …) = alle Kacheln verwerfen. */
-  begin(key: string, cells: number) {
-    if (key !== this.key) { this.tiles.clear(); this.key = key; }
-    if (this.kind.length !== cells) { this.kind = new Uint8Array(cells); this.tiles.clear(); }
+  begin(key: string, cells: number, same = '') {
+    this.staleT = 0;
+    // Runde 43 (Leistung): dasselbe Feld (z. B. nur Reihen dazu, Einstellung anders): Kacheln nicht wegwerfen,
+    // sondern als veraltet markieren und nach und nach neu malen (bis dahin bleibt das alte Bild, kein Stocker)
+    const keep = !!same && same === this.same && this.tiles.size > 0 && cells >= this.kind.length;
+    if (key !== this.key) {
+      if (keep) for (const t of this.tiles.values()) t.stale = true;
+      else this.tiles.clear();
+      this.key = key;
+    }
+    this.same = same;
+    if (this.kind.length !== cells) {
+      const k = new Uint8Array(cells);
+      if (keep) k.set(this.kind); else this.tiles.clear();
+      this.kind = k;
+    }
   }
+  private same = '';
+  private staleT = 0;
+  private staleAt = 0;
 
   /**
    * Zeichnet alle Kacheln im Bereich (Spalten c0..c1, Reihen r0..r1). Veraltete Kacheln werden vorher neu gemalt:
@@ -53,7 +72,13 @@ export class FieldCache {
         }
         // geänderte Blöcke suchen (Code je Block mit dem gemerkten vergleichen)
         let bx0 = Infinity, by0 = Infinity, bx1 = -1, by1 = -1;
-        const full = !tile.ok || tile.snap.length !== n;
+        let full = !tile.ok || tile.snap.length !== n;
+        if (!full && tile.stale && this.staleT < STALE_MS) {
+          const t0 = performance.now();
+          full = true; tile.stale = false;
+          this.staleT += 1e-3; // gilt als angefangen, auch wenn die Zeit unten erst dazukommt
+          this.staleAt = t0;
+        }
         if (full) tile.snap = tile.snap.length === n ? tile.snap : new Int32Array(n);
         {
           let k = 0;
@@ -86,6 +111,8 @@ export class FieldCache {
           paint(c, cells);
           c.restore();
           tile.ok = true;
+          if (full) tile.stale = false;
+          if (this.staleAt) { this.staleT += performance.now() - this.staleAt; this.staleAt = 0; }
           this.painted += full ? 1 : (rw * rh) / (PX * PX);
         }
         ctx.drawImage(tile.cv, left + tx * PX, ty * PX);
