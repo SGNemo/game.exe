@@ -447,47 +447,100 @@ class WeltRaum {
         x += dx * (0.8 + r() * 0.6); y += (r() - 0.35) * 0.9;
       }
       const cx = Math.round(x), cy = Math.round(y);
-      if (isIn(cx, cy - 4) && cy < this.floorY(cx) - 6) { crystal(pp, cx, cy, 5, pal); crystal(pp, cx + 3, cy, 3, pal); crystal(pp, cx - 3, cy, 2, pal); }
+      void cx; void cy; void pp; void crystal; void pal; // keine losen Kristalle mitten auf der Wand (wirkten schwebend)
     }
+    // Kristall-Trauben, die von der Decke nach unten wachsen (fest am Fels, dunkler Rand)
+    this.lamps = [];
+    const hangPx: [number, number, string][] = [], hangX: number[] = [];
+    const hangPal: Pal3[] = [PINK, TEAL, VIOL, GOLD, TEAL, PINK];
+    [0.27, 0.41, 0.5, 0.59, 0.73, 0.33].forEach((k, n) => {
+      const x0 = Math.round(W * k);
+      let y0 = 0; while (y0 < H && !isIn(x0, y0)) y0++;
+      if (y0 >= H * 0.4 || !isIn(x0 - 4, y0 + 1) || !isIn(x0 + 5, y0 + 1)) return;
+      const px: [number, number, string][] = [];
+      const grab: Px = (x, y, col) => px.push([Math.round(x), Math.round(y), col]);
+      const pal = hangPal[n % hangPal.length];
+      [[-4, 6], [0, 10 + (n % 3) * 2], [4, 7], [7, 4]].forEach(([dx, h], i) => {
+        if (i === 3 && n % 2) return;
+        const top = y0 - 2; // 2 px im Fels verankert
+        const tmp: [number, number, string][] = [];
+        crystal((x, y, col) => tmp.push([x, y, col]), x0 + dx, top + h - 1, h, pal, i === 1);
+        for (const [x, y, col] of tmp) grab(x, 2 * top + h - 1 - y, col); // spiegeln: Spitze nach unten
+      });
+      const own = new Set(px.map(([x, y]) => x + ',' + y));
+      for (const [x, y] of px) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+        if (!own.has(x + dx + ',' + (y + dy)) && isIn(x + dx, y + dy)) hangPx.push([x + dx, y + dy, OUT]);
+      hangPx.push(...px);
+      hangX.push(x0);
+      this.lamps.push({ x: x0 + 1, y: y0 + 7, kind: pal === GOLD ? 'warm' : pal === TEAL ? 'cool' : 'pink', r: 1 });
+    });
     g.putImageData(im, 0, 0);
     // Deko aus den Spiel-Sprites: Tropfsteine, Kristalle, Pilze, Laternen, Wurzeln
     const ds = (sheet: string, anim: string, x: number, y: number, frame = 0, flip = false) => {
       if (hasAnim(sheet, anim)) drawSprite(g, sheet, anim, 0, x, y, { frame, flip });
     };
+    /** sichtbarer Bereich eines Sprite-Bilds relativ zur Mitte (drawSprite zeichnet mittig) */
+    const span = (anim: string, frame = 0) => {
+      const t = document.createElement('canvas'); t.width = t.height = 96;
+      const tg = t.getContext('2d')!;
+      if (hasAnim('cave_deco', anim)) drawSprite(tg, 'cave_deco', anim, 0, 48, 48, { frame });
+      const a = tg.getImageData(0, 0, 96, 96).data;
+      let top = 96, bot = -1;
+      for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) if (a[(y * 96 + x) * 4 + 3] > 40) { if (y < top) top = y; bot = y; }
+      return { top: top - 48, bot: bot - 48 };
+    };
+    /** Decke über x: erste Höhlen-Zeile von oben */
+    const ceil = (x: number) => { let y = 0; while (y < H && !isIn(x, y)) y++; return y; };
+    /** hängend: oberstes Pixel 2 px im Fels; stehend: unterstes Pixel 1 px im Boden */
+    const hang = (anim: string, x: number, frame = 0, flip = false) => ds('cave_deco', anim, x, ceil(x) - 2 - span(anim, frame).top, frame, flip);
+    const stand = (anim: string, x: number, yb: number, frame = 0, flip = false) => ds('cave_deco', anim, x, yb + 1 - span(anim, frame).bot, frame, flip);
     const fy = (x: number) => this.floorY(Math.round(x));
     for (let x = 10; x < W - 10; x += 12 + Math.floor(hash(x, 1, 3) * 12)) {
-      let y = 0; while (y < H && !isIn(x, y)) y++;
-      if (y > 1 && y < H * 0.45) ds('cave_deco', 'stalactite', x, y + 7, 0, hash(x, 2) > 0.5);
+      const y = ceil(x);
+      // nur an der Decke, nicht an den steilen Seitenwänden (dort hingen sie schräg in der Luft)
+      if (y > 1 && y < H * 0.4 && isIn(x - 3, y + 1) && isIn(x + 3, y + 1) && Math.abs(ceil(x - 3) - ceil(x + 3)) <= 3)
+        if (!hangX.some(h => Math.abs(h - x) < 12)) hang('stalactite', x, 0, hash(x, 2) > 0.5);
     }
+    for (const [x, y, col] of hangPx) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
     // Seiten: gemütliche Kristall- und Pilzecken
     const corner = (x0: number, dir: number, list: [string, number][]) =>
-      list.forEach(([a, f], i) => { const x = x0 + dir * i * 10; ds('cave_deco', a, x, fy(x) - 7, f, dir < 0); });
+      list.forEach(([a, f], i) => { const x = x0 + dir * i * 10; stand(a, x, fy(x), f, dir < 0); });
     corner(Math.round(W * 0.04), 1, [['giant_shroom', 0], ['crystal_cluster', 1], ['mushroom_glow', 0]]);
     corner(Math.round(W * 0.96), -1, [['crystal_big', 0], ['geode', 0], ['mushroom_glow', 0]]);
-    this.lamps = [
+    this.lamps.push(
       { x: Math.round(W * 0.04 + 10), y: fy(W * 0.04 + 10) - 9, kind: 'pink', r: 2 },
       { x: Math.round(W * 0.04 + 20), y: fy(W * 0.04 + 20) - 6, kind: 'moss', r: 1 },
       { x: Math.round(W * 0.96), y: fy(W * 0.96) - 9, kind: 'cool', r: 2 },
       { x: Math.round(W * 0.96 - 20), y: fy(W * 0.96 - 20) - 6, kind: 'moss', r: 1 },
-    ];
+    );
     for (const k of [0.2, 0.8]) {
       const x = Math.round(W * k), y = Math.round(H * 0.4);
       ds('cave_deco', 'lantern_wall', x, y);
       this.lamps.push({ x, y: y + 1, kind: 'warm', r: 3 });
     }
-    for (const [k, a, f, kind] of [[0.31, 'crystal_cluster', 2, 'pink'], [0.69, 'crystal_cluster', 0, 'cool'], [0.12, 'gems_pink', 0, 'pink'], [0.88, 'gems_teal', 0, 'cool']] as const) {
-      // auf kleinen Felsvorsprüngen an der Wand (unten am Boden stehen die Welt-Dinge)
-      const x = Math.round(W * k), y = Math.round(H * (k === 0.31 || k === 0.69 ? 0.47 : 0.36));
-      g.fillStyle = OUT; g.fillRect(x - 8, y - 1, 17, 4);
-      g.fillStyle = '#5b4468'; g.fillRect(x - 7, y - 1, 15, 1);
-      g.fillStyle = '#3d2a4b'; g.fillRect(x - 7, y, 15, 2);
-      g.fillStyle = '#261a33'; g.fillRect(x - 5, y + 2, 11, 1);
-      ds('cave_deco', a, x, y - 8, f, k > 0.5);
-      this.lamps.push({ x, y: y - 9, kind, r: 2 });
+    // Kristalle auf Felsvorsprüngen, die aus der Seitenwand wachsen
+    for (const [left, a, f, kind] of [[true, 'gems_pink', 0, 'pink'], [false, 'gems_teal', 0, 'cool']] as const) {
+      const y = Math.round(H * 0.44);
+      let wx = left ? 0 : W - 1;
+      while (wx > 0 && wx < W - 1 && !isIn(wx, y)) wx += left ? 1 : -1;
+      const d = left ? 1 : -1, len = 16;
+      for (let i = -2; i < len; i++) { // Vorsprung: oben flach, unten schräg zur Wand
+        const x = wx + d * i, depth = Math.max(1, 4 - Math.floor(i / 4));
+        g.fillStyle = OUT; g.fillRect(x, y - 2, 1, depth + 3);
+        if (i < len - 1) {
+          g.fillStyle = '#5b4468'; g.fillRect(x, y - 1, 1, 1);
+          g.fillStyle = '#3d2a4b'; g.fillRect(x, y, 1, depth);
+        }
+      }
+      const cx = wx + d * 9;
+      stand(a, cx, y - 2, f, !left);
+      this.lamps.push({ x: cx, y: y - 6, kind, r: 2 });
     }
-    ds('cave_deco', 'roots_hang', Math.round(W * 0.36), Math.round(H * 0.14), 0);
-    ds('cave_deco', 'root_lamp', Math.round(W * 0.62), Math.round(H * 0.16), 0);
-    this.lamps.push({ x: Math.round(W * 0.62), y: Math.round(H * 0.16) + 4, kind: 'warm', r: 2 });
+    // Wurzeln und Wurzel-Lampe hängen direkt an der Decke
+    hang('roots_hang', Math.round(W * 0.36));
+    const rl = Math.round(W * 0.62);
+    hang('root_lamp', rl);
+    this.lamps.push({ x: rl, y: ceil(rl) - 2 - span('root_lamp').top + span('root_lamp').bot - 2, kind: 'warm', r: 2 });
     // Lagerfeuer-Platz
     const f = this.fire;
     ds('cave_deco', 'rug', f.x, f.y + 3);
@@ -515,7 +568,7 @@ class WeltRaum {
   }
 
   private frame = (now: number) => {
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); // rAF-Zeit kann vor dem Öffnen liegen
     this.last = now;
     this.t += dt;
     if (this.closing >= 0) {
