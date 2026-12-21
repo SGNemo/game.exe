@@ -169,6 +169,8 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p>Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude): Kamera fährt kurz hin und wieder zurück.</p>
     <div class="row seg" id="camtour"><button data-v="1" class="${game.tourOn ? 'on' : ''}">Hinfahren</button><button data-v="0" class="${game.tourOn ? '' : 'on'}">Aus</button></div>
+    <p>Upgrade-Leiste zeigt den Ort, an dem die Kamera gerade ist (Dorf oben, Mine in der Mitte, Plinko unten).</p>
+    <div class="row seg" id="upfollow"><button data-v="1" class="${panel.follow ? 'on' : ''}">Mitgehen</button><button data-v="0" class="${panel.follow ? '' : 'on'}">Aus</button></div>
     <h3>Auto-Kauf</h3>
     <p>So viel vom Erz dürfen Automatiken ausgeben. Der Rest bleibt für deine eigenen Käufe.</p>
     <div class="row seg" id="autoshare">${[1, 0.75, 0.5, 0.25].map(v => `<button data-v="${v}" class="${v === game.autoShare ? 'on' : ''}">${v * 100} %</button>`).join('')}</div>
@@ -189,6 +191,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     on(b.dataset.v!);
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
+  seg('upfollow', v => { panel.follow = v === '1'; try { localStorage.setItem('kb-up-follow', v); } catch { /* egal */ } });
   seg('camtour', v => { game.tourOn = v === '1'; try { localStorage.setItem('kb-cam-tour', v); } catch { /* egal */ } });
   seg('autoshare', v => { game.autoShare = Number(v); try { localStorage.setItem('kb-auto-share', v); } catch { /* egal */ } });
   seg('coins', v => setCoinsEnabled(v === '1'));
@@ -257,7 +260,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
   $('tipslex').addEventListener('click', () => openLexicon(game, guide));
-  $('tomenu').addEventListener('click', () => { save(); resetting = true; location.reload(); });
+  $('tomenu').addEventListener('click', toMainMenu);
 }
 
 /** Vollständiger Reset mit eigener Bestätigung: man muss RESET eintippen. */
@@ -283,6 +286,24 @@ function confirmReset() {
 
 /** Seit wann der Tab versteckt ist (0 = sichtbar). Solange zählt die Abwesenheit ab diesem Moment. */
 let awaySince = 0;
+/**
+ * Runde 45 (Wunsch der Person: Upgrades je Ort): fährt die Kamera in einen anderen Bereich (Dorf/Mine/Plinko) und
+ * bleibt dort kurz, zeigt die Leiste dessen Upgrades. Nur beim Wechsel, damit ein selbst gewählter Reiter bleibt.
+ */
+let camArea: ReturnType<Game['viewArea']> = null, camAreaT = 0, camAreaDone: ReturnType<Game['viewArea']> = null;
+function followArea() {
+  const a = game.viewArea();
+  if (a !== camArea) { camArea = a; camAreaT = 0; return; }
+  if (!a || a === camAreaDone) return;
+  camAreaT += 0.1;
+  if (camAreaT < 0.8) return;
+  camAreaDone = a;
+  panel.followArea(a);
+}
+
+/** Runde 45: zurück ins Hauptmenü (Knopf oben und in den Einstellungen). */
+function toMainMenu() { save(); resetting = true; location.reload(); }
+
 function save() {
   if (resetting) return;
   game.saveField();
@@ -434,6 +455,8 @@ async function start() {
   game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
     if (kind === 'jukebox') { openJukebox(); return; }
+    // Runde 45: Automat/Würfel/Glas angeklickt -> Glücksspiel-Upgrades zeigen (Leiste klappt dafür nicht auf)
+    if (kind === 'gamble') { panel.openPlace('board', undefined, panel.tab !== 'board', 'Glücksspiel'); return; }
     const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
     if (!t) return;
     if (document.body.classList.contains('collapsed')) toggleSide();
@@ -499,6 +522,7 @@ async function start() {
   $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
   $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
   $('full').addEventListener('click', () => toggleFullscreen());
+  $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
   $('btn-stube').addEventListener('click', () => game.focusHall());
@@ -612,6 +636,7 @@ async function start() {
     updateCosmosHud(game);
     updateDaily(game);
     updateHudMore();
+    followArea();
     updateEventLog();
     rewardHud.update();
     if (!game.intro) guide.update(0.1);
