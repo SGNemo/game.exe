@@ -4859,7 +4859,8 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
       const shadeKey = (i: number) => {

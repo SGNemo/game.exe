@@ -12,6 +12,7 @@ import { BLOCK } from './field';
 import { vnoise2, SUB, type CaveMap } from './cavemix';
 import { ALL_CAVES, hash } from './scenery';
 import { paintAmber, paintAreal, AREAL_DETAIL_KINDS, type ArealDetailKind } from './arealdetail';
+import { runSlice, type Job } from './slicejob';
 
 /** Welt-Pixel je Bild-Pixel des Relief-Bilds. */
 export const WALL_PX = 2;
@@ -155,7 +156,26 @@ export class BackWall {
   /** Runde 35: Tropfsteine in Haufen (false = alte Reihen, nur zum Vergleich). */
   groupDrips = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
   private key = '';
+  private dims = '';
   private cv: HTMLCanvasElement | null = null;
+  private spare: HTMLCanvasElement | null = null;
+  private lastW = 0;
+  private lastH = 0;
+  /** Welt-Größe des gezeigten Bilds (kann beim Wachsen kurz kleiner sein als das Feld). */
+  private cvW = 0;
+  private cvH = 0;
+  private job: Job | null = null;
+  private jobKey = '';
+
+  /** Runde 43: neues Bild im Hintergrund (Häppchen), dann austauschen. */
+  private *rebuild(f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, key: string, dims: string): Job<void> {
+    const c = this.spare ?? document.createElement('canvas');
+    const major = yield* this.paintInto(c, f, map, farOf);
+    const W = this.lastW, H = this.lastH;
+    yield;
+    yield* this.addRelief(c, f, map);
+    this.spare = this.cv; this.cv = c; this.cvW = W; this.cvH = H; this.key = key; this.dims = dims; this.major = major;
+  }
 
   /**
    * Zeichnet die ferne Rückwand des Feldes (ein drawImage). `farOf(ci)` liefert das Kachel-Bild einer Höhlen-Art
@@ -167,12 +187,17 @@ export class BackWall {
     for (let i = 0; i < f.solid.length; i++) if (f.solid[i]) solidN += i;
     const ready = farOf(map.sub(0, 0)) ? 1 : 0;
     const key = `${map.key}|${f.seed}|${solidN}|${ready}|${this.groupDrips}`;
-    // Grundbild und Relief in zwei Bildern malen, damit der Feldwechsel nicht stockt
-    if (key !== this.key || !this.cv) { this.key = key; this.cv = this.paint(f, map, farOf); this.pending = true; }
-    else if (this.pending) { this.pending = false; this.addRelief(f, map); }
+    const dims = `${f.cols}|${f.left}|${f.seed}|${f.depth0}`; // Runde 43: ohne Reihen (Feld wächst nach unten)
+    // Runde 43: Neu malen läuft in Häppchen (höchstens ein paar ms je Bild). Dasselbe Feld (Fels geändert, Feld
+    // gewachsen): bis dahin bleibt das alte Bild. Neues Feld: bis dahin die gekachelte Rückwand (Rückgabe false).
+    if (key !== this.key || !this.cv) {
+      if (this.jobKey !== key) { this.jobKey = key; this.job = this.rebuild(f, map, farOf, key, dims); }
+      if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; }
+      if (!this.cv || (this.key !== key && this.dims !== dims)) return false;
+    }
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.calmed(f) ?? this.cv, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
+    ctx.drawImage(this.calmed() ?? this.cv!, f.left, 0, this.cvW, this.cvH);
     ctx.imageSmoothingEnabled = sm;
     return true;
   }
@@ -186,13 +211,13 @@ export class BackWall {
   calmTag = '';
   private shown: HTMLCanvasElement | null = null;
   private shownKey = '';
-  private calmed(f: FieldLike): HTMLCanvasElement | null {
+  private calmed(): HTMLCanvasElement | null {
     const sat = this.calmSat, cv = this.cv;
     if (!sat || !cv || typeof document === 'undefined') return null;
     let any = false;
     for (let r = 0; r < sat.length; r++) if (sat[r] >= 0.01) { any = true; break; }
     if (!any) return null;
-    const key = `${this.key}|${this.pending}|${this.calmTag}`;
+    const key = `${this.key}|${this.calmTag}`;
     if (key === this.shownKey && this.shown) return this.shown;
     this.shownKey = key;
     const c = this.shown ?? document.createElement('canvas');
@@ -201,7 +226,7 @@ export class BackWall {
     x.clearRect(0, 0, c.width, c.height);
     x.drawImage(cv, 0, 0);
     const img = x.getImageData(0, 0, c.width, c.height), d = img.data, W = c.width;
-    const sy = (f.rows * BLOCK) / c.height, n = sat.length;
+    const sy = this.cvH / c.height, n = sat.length;
     for (let cy = 0; cy < c.height; cy++) {
       // wie der senkrechte Verlauf: Werte in der Reihen-Mitte, dazwischen gerade gemischt
       const rf = ((cy + 0.5) * sy) / BLOCK - 0.5, r = Math.floor(rf), t = rf - r;
@@ -223,30 +248,30 @@ export class BackWall {
   /** Malzeit des letzten Bilds in ms (zum Messen). */
   lastMs = 0;
 
-  private pending = false;
 
-  private paint(f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null): HTMLCanvasElement {
+  private *paintInto(c: HTMLCanvasElement, f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null): Job<Set<number>> {
     const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     const W = f.cols * BLOCK, H = f.rows * BLOCK;
     // sehr große Felder in halber Auflösung (Speicher), sonst 1:1
     const k = W * H > 2_500_000 ? 2 : 1;
-    const c = this.cv ?? document.createElement('canvas');
     c.width = Math.ceil(W / k); c.height = Math.ceil(H / k);
     const x = c.getContext('2d')!;
     x.setTransform(1 / k, 0, 0, 1 / k, 0, 0);
-    this.base(x, W, H, map, farOf, (f.seed || f.depth0 * 7919) >>> 0);
+    const major = yield* this.base(x, W, H, map, farOf, (f.seed || f.depth0 * 7919) >>> 0);
     x.setTransform(1, 0, 0, 1, 0, 0);
     this.lastMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
-    return c;
+    this.lastW = W; this.lastH = H;
+    return major;
   }
 
   /** Relief, Schatten und Tropfsteine aufs Grundbild legen (ein Bild nach dem Grundbild). */
-  private addRelief(f: FieldLike, map: CaveMap) {
-    if (!this.cv) return;
+  private *addRelief(cv: HTMLCanvasElement | null, f: FieldLike, map: CaveMap): Job<void> {
+    if (!cv) return;
     const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    const x = this.cv.getContext('2d')!;
+    const rel = yield* this.relief(f, map);
+    const x = cv.getContext('2d')!;
     x.imageSmoothingEnabled = false;
-    x.drawImage(this.relief(f, map), 0, 0, this.cv.width, this.cv.height);
+    x.drawImage(rel, 0, 0, cv.width, cv.height);
     // Runde 31: Areal-Höhlen mit Bändern, Wand-Dingen und Licht statt flacher Fläche (Bernstein + 8 weitere Arten)
     if (this.detailOn) {
       const W = f.cols * BLOCK, H = f.rows * BLOCK, PS = BLOCK / SUB, seed = (f.seed || f.depth0 * 7919) >>> 0;
@@ -255,9 +280,10 @@ export class BackWall {
       for (const id of ['bernstein', ...AREAL_DETAIL_KINDS]) {
         const ci = ALL_CAVES.findIndex(cv => cv.id === id);
         if (ci < 0 || !present.has(ci)) continue;
+        yield;
         const inside = (wx: number, wy: number) => wx >= 0 && wy >= 0 && wx < W && wy < H && map.sub(Math.min(map.w - 1, Math.floor(wx / PS)), Math.min(map.h - 1, Math.floor(wy / PS))) === ci;
         x.save();
-        x.setTransform(this.cv.width / W, 0, 0, this.cv.height / H, 0, 0);
+        x.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
         if (id === 'bernstein') paintAmber(x, W, H, inside, seed);
         else paintAreal(id as ArealDetailKind, x, W, H, inside, seed);
         x.restore();
@@ -270,11 +296,11 @@ export class BackWall {
   detailOn = typeof location === 'undefined' || !/[?&]arealdeko=0/.test(location.search);
 
   /** Grundbild: häufigste Höhle überall, die anderen mit weicher, abgerundeter Maske darüber (keine Treppen-Kanten). */
-  private base(x: CanvasRenderingContext2D, W: number, H: number, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, seed: number) {
+  private *base(x: CanvasRenderingContext2D, W: number, H: number, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, seed: number): Job<Set<number>> {
     const count = new Map<number, number>();
     for (let i = 0; i < map.w * map.h; i++) { const ci = map.sub(i % map.w, (i / map.w) | 0); count.set(ci, (count.get(ci) ?? 0) + 1); }
     const order = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!);
-    this.major = new Set(order.filter(ci => count.get(ci)! >= map.w * map.h * MAJOR_SHARE));
+    const major = new Set(order.filter(ci => count.get(ci)! >= map.w * map.h * MAJOR_SHARE));
     const fill = (g: CanvasRenderingContext2D, ci: number, fx = 0, fy = 0, fw = W, fh = H) => {
       const far = farOf(ci);
       if (far) {
@@ -287,7 +313,7 @@ export class BackWall {
     };
     x.imageSmoothingEnabled = false;
     fill(x, order[0]);
-    if (order.length < 2) return;
+    if (order.length < 2) return major;
     const tmp = document.createElement('canvas');
     tmp.width = W; tmp.height = H;
     const tx = tmp.getContext('2d')!;
@@ -297,6 +323,7 @@ export class BackWall {
     mc.width = mw; mc.height = mh;
     const mx = mc.getContext('2d')!;
     for (const ci of order.slice(1)) {
+      yield;
       const soft = caveSoft(map, ci);
       // nur im Rechteck um die Fläche arbeiten (Taschen sind klein)
       let s0x = map.w, s0y = map.h, s1x = -1, s1y = -1;
@@ -310,10 +337,12 @@ export class BackWall {
       const bw = p1x - p0x, bh = p1y - p0y;
       const md = mx.createImageData(bw, bh), dd = md.data;
       for (let py = 0; py < bh; py++) for (let px = 0; px < bw; px++) {
+        if (px === 0 && (py & 31) === 31) yield;
         const o = (py * bw + px) * 4;
         dd[o] = dd[o + 1] = dd[o + 2] = 255;
         dd[o + 3] = Math.round(maskAt(soft, map.w, map.h, (px + p0x) * WALL_PX + 1, (py + p0y) * WALL_PX + 1, seed) * 255);
       }
+      yield;
       mx.clearRect(0, 0, mw, mh);
       mx.putImageData(md, 0, 0);
       const X = p0x * WALL_PX, Y = p0y * WALL_PX, BW = bw * WALL_PX, BH = bh * WALL_PX;
@@ -325,14 +354,15 @@ export class BackWall {
       tx.imageSmoothingEnabled = true;
       tx.drawImage(mc, 0, 0, bw, bh, 0, 0, BW, BH);
       // Taschen lassen die große Höhle ein wenig durchscheinen: wirken wie eine Nische statt aufgeklebt
-      x.globalAlpha = this.major.has(ci) ? 1 : POCKET_ALPHA;
+      x.globalAlpha = major.has(ci) ? 1 : POCKET_ALPHA;
       x.drawImage(tmp, 0, 0, BW, BH, X, Y, BW, BH);
       x.globalAlpha = 1;
     }
+    return major;
   }
 
   /** Relief, Schatten am Fels, Schichten und Tropfsteine als Bild in halber Auflösung. */
-  private relief(f: FieldLike, map: CaveMap): HTMLCanvasElement {
+  private *relief(f: FieldLike, map: CaveMap): Job<HTMLCanvasElement> {
     const W = f.cols * BLOCK, H = f.rows * BLOCK, w = Math.ceil(W / WALL_PX), h = Math.ceil(H / WALL_PX);
     const seed = (f.seed || f.depth0 * 7919) >>> 0;
     const c = document.createElement('canvas');
@@ -343,11 +373,13 @@ export class BackWall {
     const tints = ALL_CAVES.map(cv => cv.tint.split(',').map(Number));
     const quietOf = ALL_CAVES.map(cv => quiet(cv.id));
     // Schatten am festen Fels je 4-px-Teil
-    const aoD = this.aoMap(f, map);
+    const aoD = yield* this.aoMap(f, map);
+    yield;
     const PS = BLOCK / SUB; // Welt-Pixel je Teil
     const gw = (w >> 1) + 2, gh = (h >> 1) + 2, rg = new Float32Array(gw * gh);
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) rg[gy * gw + gx] = reliefAt(gx * 2 * WALL_PX, gy * 2 * WALL_PX + f.depth0 * 40, seed);
     for (let py = 0; py < h; py++) {
+      if ((py & 15) === 15) yield;
       const wy = py * WALL_PX, sy = Math.min(map.h - 1, Math.floor(wy / PS));
       for (let px = 0; px < w; px++) {
         const wx = px * WALL_PX, sx = Math.min(map.w - 1, Math.floor(wx / PS));
@@ -372,14 +404,16 @@ export class BackWall {
         }
       }
     }
+    yield;
     this.strata(d, map, seed, w, h, quietOf);
+    yield;
     x.putImageData(img, 0, 0);
     this.drips(x, map, seed, W, H, tints, quietOf);
     return c;
   }
 
   /** Schatten-Deckkraft je 4-px-Teil nach Abstand zum nächsten festen Fels (ohne Schlucht). */
-  private aoMap(f: FieldLike, map: CaveMap): Float32Array {
+  private *aoMap(f: FieldLike, map: CaveMap): Job<Float32Array> {
     const n = map.w * map.h, R = Math.ceil(AO_R), out = new Float32Array(n);
     const offs: [number, number, number][] = [];
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const dd = Math.hypot(dx, dy); if (dd < AO_R) offs.push([dx, dy, dd]); }
@@ -396,6 +430,7 @@ export class BackWall {
         const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < f.cols && y < f.rows) near[y * f.cols + x] = 1;
       }
     for (let sy = 0; sy < map.h; sy++) for (let sx = 0; sx < map.w; sx++) {
+      if (sx === 0 && (sy & 7) === 7) yield;
       const cx = Math.floor(sx / SUB), cy = Math.floor(sy / SUB);
       if (cx >= f.cols || cy >= f.rows || !near[cy * f.cols + cx]) continue;
       // Versätze nach Abstand sortiert: der erste Treffer ist der nächste Fels

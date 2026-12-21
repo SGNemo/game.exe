@@ -8,6 +8,7 @@
  * Statische Teile liegen in einem Bild-Zwischenspeicher (neu nur, wenn sich die Halle verändert), je Bild kommen
  * nur Laternen, Lichtpunkte und Staub dazu. Vergleich mit dem alten Aussehen: `?halle=0` bzw. `game.boardHall.on = false`.
  */
+import { runAll, runSlice, type Job } from './slicejob';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { BLOCK } from './field';
 import { seamless } from './rockart';
@@ -220,7 +221,18 @@ export class BoardHall {
     // Halle aus dem Zwischenspeicher
     const pxo = g.px as unknown as { slotOn?: () => boolean };
     const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}|${this.stube.on}|${!!sheets.stube}|${!!pxo.slotOn?.()}|${g.boardLeft}|${g.boardRight}`;
-    if (key !== this.cacheKey || !this.cache) { this.cache = this.bake(ctx, b, rock); this.cacheKey = key; }
+    // Runde 43: gleiche Breite (Feld wächst, neue Ebene): neue Halle in Häppchen, bis dahin die alte an neuer Stelle
+    const same = `${b.L}|${b.R}|${this.stube.on}|${g.boardLeft}|${g.boardRight}`;
+    if (key !== this.cacheKey || !this.cache) {
+      if (this.cache && same === this.sameKey && typeof performance !== 'undefined') {
+        if (this.jobKey !== key) { this.jobKey = key; this.job = this.bake(ctx, b, rock); }
+        if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; this.cache = this.lastBake!; this.cacheKey = key; }
+      } else {
+        this.job = null; this.jobKey = '';
+        this.cache = runAll(this.bake(ctx, b, rock)); this.cacheKey = key;
+      }
+      this.sameKey = same;
+    }
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cache, bx0, b.top);
@@ -229,8 +241,12 @@ export class BoardHall {
     this.stube.render(ctx);
   }
 
+  private job: Job<HTMLCanvasElement> | null = null;
+  private jobKey = '';
+  private sameKey = '';
+  private lastBake: HTMLCanvasElement | null = null;
   /** Statische Halle: Rückwand, Fels mit Kante, Decke mit Tropfsteinen, Stützen, Boden, Deko. */
-  private bake(ctx: CanvasRenderingContext2D, b: HallBox, rock: string): HTMLCanvasElement {
+  private *bake(ctx: CanvasRenderingContext2D, b: HallBox, rock: string): Job<HTMLCanvasElement> {
     const pad = 48;
     const W = b.R - b.L + 2 * pad, H = b.floor - b.top + 40;
     const c = document.createElement('canvas');
@@ -239,6 +255,7 @@ export class BoardHall {
     x.imageSmoothingEnabled = false;
     const ox = b.L - pad; // Welt -> Bild: (wx - ox, wy - b.top)
     const hH = b.floor - b.top;
+    yield;
     // Rückwand (dunkler Fels, oben etwas heller vom Brett-Licht)
     const back = x.createPattern(this.pattern(ctx, rock, 0.5, true), 'repeat')!;
     x.fillStyle = back;
@@ -249,6 +266,7 @@ export class BoardHall {
     gr.addColorStop(1, 'rgba(10,5,22,0.35)');
     x.fillStyle = gr;
     x.fillRect(0, 0, W, hH);
+    yield;
     // warmer Raum-Schein (das Brett und die Laternen beleuchten die Rückwand), auch bei dunklem Tiefen-Gestein
     {
       const rg = x.createRadialGradient(W / 2, hH * 0.55, 10, W / 2, hH * 0.55, Math.max(W, hH) * 0.6);
@@ -262,6 +280,7 @@ export class BoardHall {
       x.fillRect(0, 0, W, hH);
       x.globalCompositeOperation = 'source-over';
     }
+    yield;
     // fester Fels: links/rechts der unregelmäßigen Wand und unter dem Boden
     const solid = x.createPattern(this.pattern(ctx, rock, 0.86, false), 'repeat')!;
     const wl: number[] = [], wr: number[] = [];
@@ -270,6 +289,7 @@ export class BoardHall {
       wl.push(b.L - ox + il); wr.push(b.R - ox - ir);
     }
     const inside = (px: number, py: number) => { const k = py >> 2; return py < hH && k < wl.length && px >= wl[k] && px < wr[k]; };
+    yield;
     // Runde 31: Rückwand mit Tiefe: große, flache Fels-Platten und Schatten an Wänden und Decke
     if (this.under) {
       paintSlabs(x, W, hH, 44, 0x7a11, 0.75, ox, b.top, inside);
@@ -289,8 +309,10 @@ export class BoardHall {
       x.fillRect(wr[k], k * 4, W - wr[k], 4);
     }
     x.fillRect(0, hH, W, H - hH);
+    yield;
     // Runde 31: dieselben Fels-Platten wie im Fels drumherum (`underrock`), nahtlos
     if (this.under) paintSlabs(x, W, H, 34, 0x5eed, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
+    yield;
     // Kante: dunkle Fuge außen, zarter Licht-Saum innen
     for (let k = 0; k < wl.length; k++) {
       const y = k * 4;
@@ -302,6 +324,7 @@ export class BoardHall {
       const m = wr[k + 1];
       if (m !== undefined && m !== wr[k]) { x.fillStyle = 'rgba(4,2,10,0.7)'; x.fillRect(Math.min(m, wr[k]), y + 3, Math.abs(m - wr[k]) + 1, 1); }
     }
+    yield;
     // Decke: Felsnasen und Tropfsteine (Mitte frei, dort fallen die Kugeln)
     const cx = (b.L + b.R) / 2 - ox;
     x.fillStyle = solid;
@@ -318,6 +341,7 @@ export class BoardHall {
     }
     x.fillStyle = 'rgba(4,2,10,0.5)';
     x.fillRect(0, 0, W, 1);
+    yield;
     // Boden: Steinkante mit Licht oben, darunter Fels
     const fy = hH;
     const fl = wl[wl.length - 1] ?? pad, fr = wr[wr.length - 1] ?? W - pad;
@@ -328,6 +352,7 @@ export class BoardHall {
       x.fillStyle = hz > 0.5 ? '#3a2d4c' : '#231a32';
       x.fillRect(px, fy - 2, hz > 0.7 ? 3 : 2, 1);
     }
+    yield;
     // Grubenholz: zwei Stützen mit Kopfbalken und Strebe
     const post = sheets.shaft_wall?.animations.post ? 'post' : null;
     const sideX = [b.L - ox + 22, b.R - ox - 22];
@@ -354,6 +379,7 @@ export class BoardHall {
       x.fillStyle = '#2a1f3a'; x.fillRect(sx - 5, bot - 3, 10, 3);
       x.fillStyle = '#4a3a5e'; x.fillRect(sx - 5, bot - 3, 10, 1);
     }
+    yield;
     // Boden-Deko: links Erz-Häufchen und Fässer, rechts Lore auf Schienen und Kisten; Pilze/Moos an den Wänden
     const deco = (sheet: string, an: string, wx: number, flip = false) => {
       if (!hasAnim(sheet, an)) return;
@@ -370,6 +396,7 @@ export class BoardHall {
     if (!stube && leftRoom > 96 && slotRight < L0 + 60) deco('env_small', 'crate', L0 + 64);
     deco('cave_deco', 'mushroom_glow', L0 + 6);
     if (!stube) deco('cave_deco', 'moss_patch', L0 + 30);
+    yield;
     // rechts
     const rightRoom = R0 - (this.g.boardRight - ox);
     if (!stube && rightRoom > 40) {
@@ -379,10 +406,12 @@ export class BoardHall {
     }
     deco('cave_deco', 'mushroom_glow', R0 - 4, true);
     if (!stube) deco('cave_deco', 'moss_patch', R0 - 54, true);
+    yield;
     // Wurzeln und Tropfsteine an den Decken-Ecken
     if (hasAnim('cozy', 'roots_hang')) { drawSprite(x, 'cozy', 'roots_hang', 0, b.L - ox + 44, 8, { frame: 0 }); drawSprite(x, 'cozy', 'roots_hang', 0, b.R - ox - 44, 8, { frame: 0, flip: true }); }
     if (hasAnim('cave_deco', 'stalactite')) { drawSprite(x, 'cave_deco', 'stalactite', 0, b.L - ox + 62, 10, { frame: 0 }); drawSprite(x, 'cave_deco', 'stalactite', 0, b.R - ox - 70, 10, { frame: 0, flip: true }); }
     void slotRight;
+    this.lastBake = c;
     return c;
   }
 
