@@ -235,3 +235,21 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kt-eff { grid-column: 1; }
 #panel .kt-info .ck-need { grid-column: 1; }
 #panel .kt-info > button { grid-column: 2; grid-row: 1 / span 3; min-width: 150px; }
+
+/* ---------- Runde 45: Bereiche der Upgrade-Leiste (Dorf / Mine / Plinko) ---------- */
+#uparea { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 8px 8px 0; border: 2px solid var(--line); background: #140b24; }
+#uparea[hidden] { display: none; }
+#uparea button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 3px 4px; font: 14px Silkscreen, monospace; border: 0; border-right: 2px solid var(--line-soft); background: transparent; color: var(--dim); box-shadow: none; }
+#uparea button:last-child { border-right: 0; }
+#uparea button[hidden] { display: none; }
+#uparea button .ic12 { width: 20px; height: 20px; opacity: .75; }
+#uparea button:hover:not(.on) { color: var(--ink); background: #1e1234; }
+#uparea button.on { color: #fff; background: #2a1748; box-shadow: inset 0 -3px 0 var(--neon); }
+#uparea button.on .ic12 { opacity: 1; }
+#uparea button.can:not(.on) { color: var(--ink); box-shadow: inset 0 -3px 0 rgba(255,209,102,.6); }
+#uparea .dot { display: none; position: absolute; top: 2px; right: 3px; min-width: 14px; padding: 1px 3px 0; font: 12px/1 Silkscreen, monospace; color: #1a0f2c; background: var(--ore); text-align: center; box-shadow: 0 0 0 1px #000; }
+#uparea button.can .dot { display: block; }
+#uparea button.fresh::after { content: ''; position: absolute; top: 4px; left: 5px; width: 6px; height: 6px; background: #ffd04d; box-shadow: 0 0 0 1px #000; }
+#uparea button.hasgoal:not(.on) { box-shadow: inset 0 -3px 0 #d9a54a; }
+#uparea:not([hidden]) + #uptabs { padding-top: 6px; }
+#uptabs.solo { display: none; }

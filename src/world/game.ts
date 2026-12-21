@@ -972,6 +972,16 @@ export class Game {
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
   }
+  /**
+   * Runde 45 (Wunsch der Person: Upgrades je Ort): welcher Bereich gerade im Bild ist, aus der Kamera-Mitte.
+   * Dorf = über der Erdkante, Plinko = ab dem Spalt über dem Brett, sonst Mine. Kino-Modus = null (fährt nur herum).
+   */
+  viewArea(): 'village' | 'field' | 'board' | null {
+    if (this.cinema.active || this.tour) return null;
+    if (this.camY < GROUND_Y / 2) return 'village';
+    if (this.camY > this.boardTop - FIELD_GAP / 2) return 'board';
+    return 'field';
+  }
   /** Runde 44: Kamera zu einem Welt-Rechteck [x0, y0, x1, y1] fahren und dort bleiben (z. B. Hinweis „Spielstube“). */
   focusRect(r: [number, number, number, number]) {
     this.tour = null;
@@ -3445,8 +3455,10 @@ export class Game {
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
-    if (this.px.click(x, y)) return true;
-    if (this.boardHall.stube.click(x, y)) { this.userActed(); return true; }
+    // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
+    if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
+    const sh = this.boardHall.stube.hit(x, y);
+    if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk') this.onPlace?.('gamble'); this.userActed(); return true; }
     if (this.monsters.click(x, y)) return true;
     if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }

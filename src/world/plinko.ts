@@ -259,11 +259,16 @@ export class PlinkoExtras {
   }
   slotOn(): boolean { return isUnlocked(this.g.s, 'gamble'); }
   /** Klick in Welt-Koordinaten. true, wenn der Automat getroffen wurde. */
+  /** Runde 45: was der letzte erfolgreiche Klick getroffen hat (Zielfach oder Automat). */
+  lastHit: 'ziel' | 'slot' | null = null;
   click(wx: number, wy: number): boolean {
+    this.lastHit = 'ziel';
     if (this.ziel.click(wx, wy)) return true;
+    this.lastHit = null;
     if (!this.slotOn()) return false;
     const { cx: sx, cy: sy, h, w } = this.slotBox();
     if (Math.abs(wx - sx) > w / 2 + 6 || Math.abs(wy - sy) > h / 2 + 24) return false;
+    this.lastHit = 'slot';
     if (this.spin && !this.spin.done || this.freeLeft > 0) return true;
     const s = this.g.s;
     if (s.gamble.tokens > 0) { s.gamble.tokens--; this.startSpin(true); return true; }

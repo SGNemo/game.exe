@@ -26,6 +26,12 @@ import { hasSheet } from '../assets';
 export type Tab = PlaceTab;
 /** Kamera-Bereiche (Dorf oben, Feld in der Mitte, Plinko unten) und welche Reiter dazu gehören. */
 export type Area = 'village' | 'field' | 'board';
+/** Runde 45 (Wunsch der Person: Upgrades je Ort, nicht alles auf einem Haufen): Bereiche der Leiste = Orte der Welt. */
+const AREAS: { id: Area; label: string; icon: IconKind; tip: string }[] = [
+  { id: 'village', label: 'Dorf', icon: 'house', tip: 'Oben: Dorf, Gebäude und Häuser' },
+  { id: 'field', label: 'Mine', icon: 'block', tip: 'Mitte: Arbeiter, Feld, Bauen, Kampf, Automatik' },
+  { id: 'board', label: 'Plinko', icon: 'peg', tip: 'Unten: Nagelbrett und Spielstube' },
+];
 // Runde 12 (Wunsch der Person, „alles etwas aufgeräumter“): Reiter = Orte im Spiel. Arbeiter-Upgrades an der
 // Krümel-Statue, Plinko am Brett, jedes Gebäude hat seine eigenen Upgrades, Wohnhäuser eigene. Übergeordnetes
 // (Feld, Bauen, Kampf, Automatik) bleibt als normales Menü dahinter. Wo was steht: src/data/places.ts.
@@ -147,6 +153,11 @@ export class UpgradePanel {
   private lastBuy = ''; // Runde 43: zuletzt gekaufte Zeile hält beim Neuaufbau ihre Lage
   private lastBuyT = 0;
   private tabEls = new Map<Tab, HTMLButtonElement>();
+  /** Runde 45: Bereich-Knöpfe (Dorf/Mine/Plinko) über den Reitern; Maus über der Leiste = Kamera wechselt sie nicht. */
+  private areaEls = new Map<Area, HTMLButtonElement>();
+  private hoverSide = false;
+  /** Leiste folgt der Kamera (Einstellung kb-up-follow). */
+  follow = (() => { try { return localStorage.getItem('kb-up-follow') !== '0'; } catch { return true; } })();
   private prefs = loadPrefs();
   /** gesehene Ausbau-Stufe je Upgrade (null = alter Spielstand: einmal still alles Sichtbare merken) */
   private seen = loadSeen();
@@ -195,6 +206,34 @@ export class UpgradePanel {
     all.addEventListener('click', () => { this.prefs.all = !this.prefs.all; all.classList.toggle('on', this.prefs.all); this.savePrefs(); this.rebuild(true); });
     bm.parentElement!.insertBefore(all, bm);
     const bar = document.getElementById('uptabs')!;
+    const areaBar = document.createElement('nav');
+    areaBar.id = 'uparea';
+    areaBar.setAttribute('aria-label', 'Orte');
+    for (const a of AREAS) {
+      const b = document.createElement('button');
+      b.dataset.area = a.id;
+      b.title = a.tip;
+      b.appendChild(kindIcon(a.icon));
+      const lb = document.createElement('span');
+      lb.className = 'tl';
+      lb.textContent = a.label;
+      b.appendChild(lb);
+      const dot = document.createElement('i');
+      dot.className = 'dot';
+      b.appendChild(dot);
+      b.addEventListener('click', () => {
+        this.game.userActed();
+        if (a.id !== this.area()) sfx('tab');
+        this.setArea(a.id);
+        this.game.focus(a.id);
+      });
+      areaBar.appendChild(b);
+      this.areaEls.set(a.id, b);
+    }
+    bar.parentElement!.insertBefore(areaBar, bar);
+    const side = document.getElementById('side');
+    side?.addEventListener('pointerenter', () => { this.hoverSide = true; });
+    side?.addEventListener('pointerleave', () => { this.hoverSide = false; });
     for (const t of TABS) {
       const b = document.createElement('button');
       b.dataset.tab = t.id;
@@ -504,11 +543,30 @@ export class UpgradePanel {
     this.tab = tab;
     this.rebuild(true);
     if (!same) { this.root.scrollTop = 0; bump(this.root, 'tabin'); }
+    // Runde 45: ohne Chip-Reihe (2–3 Kategorien) zur Kategorie scrollen, z. B. Glücksspiel unter dem Nagelbrett
+    if (cat && !this.sel[tab]) {
+      const sec = [...this.root.querySelectorAll<HTMLElement>('section.cat')].find(e => e.dataset.group === cat);
+      if (sec) {
+        const rb = this.root.getBoundingClientRect(), sb = sec.getBoundingClientRect();
+        // nur scrollen, wenn die Überschrift nicht schon im Blick ist (wiederholte Klicks auf den Automaten reißen nicht)
+        if (sb.top < rb.top || sb.top > rb.bottom - 60) this.root.scrollTop = Math.max(0, sb.top - rb.top + this.root.scrollTop - 4);
+      }
+    }
     if (flash) { const el = document.getElementById('side'); el?.classList.remove('placeflash'); void el?.offsetWidth; el?.classList.add('placeflash'); }
   }
 
   private savePrefs() {
     try { localStorage.setItem(PREF_KEY, JSON.stringify(this.prefs)); } catch { /* egal */ }
+  }
+
+  /** Runde 45: Bereich des aktuellen Reiters. */
+  area(): Area { return tabArea(this.tab); }
+
+  /** Runde 45: Kamera ist in einen anderen Bereich gefahren: Leiste zieht mit (nicht, solange die Maus auf der Leiste ist). */
+  followArea(a: Area) {
+    if (!this.follow || this.hoverSide || a === this.area()) return;
+    if (!TABS.some(t => t.area === a && this.live.has(t.id))) return;
+    this.setArea(a);
   }
 
   /** Kamera-Ansicht gewechselt: passenden Reiter zeigen (bleibt, wenn der aktuelle schon dazu gehört). */
@@ -598,17 +656,30 @@ export class UpgradePanel {
 
   private rebuild(initial = false, plan = this.plan()) {
     this.key = this.planKey(plan);
-    for (const [id, b] of this.tabEls) {
-      b.classList.toggle('on', id === this.tab);
-      const hide = !this.live.has(id);
+    // Runde 45: nur die Reiter des Bereichs, in dem man gerade ist; die anderen Bereiche als Knöpfe darüber
+    const area = this.area();
+    const liveAreas = AREAS.filter(a => TABS.some(t => t.area === a.id && this.live.has(t.id)));
+    for (const [id, b] of this.areaEls) {
+      b.classList.toggle('on', id === area);
+      const hide = !liveAreas.some(a => a.id === id);
       if (b.hidden !== hide) { b.hidden = hide; if (!hide && !initial) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
     }
-    const nTabs = TABS.filter(t => this.live.has(t.id)).length;
+    const areaBar = document.getElementById('uparea');
+    if (areaBar) areaBar.hidden = liveAreas.length < 2;
+    for (const [id, b] of this.tabEls) {
+      b.classList.toggle('on', id === this.tab);
+      const other = tabArea(id) !== area;
+      if (other) b.dataset.other = '1'; else delete b.dataset.other;
+      const hide = !this.live.has(id) || other;
+      if (b.hidden !== hide) { b.hidden = hide; if (!hide && !initial && !other) { b.classList.remove('newly'); void b.offsetWidth; b.classList.add('newly'); } }
+    }
+    const nTabs = TABS.filter(t => this.live.has(t.id) && t.area === area).length;
     // Ab 6 Reitern zwei Reihen (Symbol neben dem Namen), damit die Namen nicht abgeschnitten werden
     const tabsEl = document.getElementById('uptabs');
     tabsEl?.style.setProperty('--ntab', String(Math.max(1, nTabs > 5 ? Math.ceil(nTabs / 2) : nTabs)));
     tabsEl?.classList.toggle('two', nTabs > 5);
     tabsEl?.classList.toggle('many', nTabs > 6); // Runde 12: 4 je Reihe -> Symbol über dem Namen, sonst wird er abgeschnitten
+    tabsEl?.classList.toggle('solo', nTabs < 2); // Runde 45: nur ein Reiter im Bereich -> Reiter-Reihe weg
     const scroll = this.root.scrollTop;
     // Runde 43 (Fehler der Person: nach einem Kauf sprang die Liste): Zeile oben im Blick merken und nach dem
     // Neuaufbau an dieselbe Stelle setzen; reines scrollTop passt nicht, wenn darüber Zeilen kommen oder gehen.
@@ -679,6 +750,7 @@ export class UpgradePanel {
   private section(group: string, label: string, icon: IconKind, count = true): HTMLElement {
     const cat = document.createElement('section');
     cat.className = 'cat';
+    cat.dataset.group = group;
     cat.classList.toggle('shut', this.prefs.shut.includes(group));
     const hd = document.createElement('button');
     hd.className = 'hd';
@@ -980,6 +1052,16 @@ export class UpgradePanel {
       b.classList.toggle('hastop', vis.some(d => this.placeOf(d).tab === id && this.marks.top.has(d.id)));
       b.classList.toggle('hasgoal', vis.some(d => this.isGoal(d.id) && this.placeOf(d).tab === id));
     }
+    // Runde 45: Zahl am Bereich-Knopf = kaufbar in den anderen Bereichen
+    const curArea = this.area();
+    for (const [id, b] of this.areaEls) {
+      const nCan = id === curArea ? 0 : vis.filter(d => tabArea(this.placeOf(d).tab) === id && this.affordable(d)).length;
+      b.classList.toggle('can', nCan > 0);
+      const dot = b.querySelector<HTMLElement>('.dot');
+      if (dot) { const t = nCan > 9 ? '9+' : nCan ? String(nCan) : ''; if (dot.textContent !== t) dot.textContent = t; }
+      b.classList.toggle('fresh', id !== curArea && vis.some(d => tabArea(this.placeOf(d).tab) === id && this.isFresh(d)));
+      b.classList.toggle('hasgoal', vis.some(d => this.isGoal(d.id) && tabArea(this.placeOf(d).tab) === id));
+    }
     // Runde 12: kaufbare Upgrades je Gebäude (Zahl an der Gebäude-Reihe) und je Ort in der Welt (goldener Pfeil)
     this.hints.clear();
     for (const d of vis) {
@@ -1112,3 +1194,6 @@ export class UpgradePanel {
   }
 }
 
+
+/** Runde 45: zu welchem Bereich (Dorf/Mine/Plinko) ein Reiter gehört. */
+export function tabArea(t: Tab): Area { return TABS.find(x => x.id === t)?.area ?? 'field'; }

@@ -1,6 +1,7 @@
 // Start-Tutorial und Erklär-Tipps: kleine Blase mit Pfeil und sanft leuchtendem Rahmen um das Neue.
 // Blockiert nichts (kein Fenster), wartet, solange ein Fenster/Pack offen ist. Inhalt: data/tutorial.ts.
 // Nachschlagen: Knopf „?“ oben (alle bekannten Tipps, nochmal zeigen, an/aus, Tutorial neu).
+import { tabArea, type Tab } from './upgrades';
 import { RESOURCE_SOURCES } from '../data/sources';
 import { moreProxy } from './hudmore';
 import { blockLexicon } from '../data/blockinfo';
@@ -349,7 +350,12 @@ function setPos(el: HTMLElement, x: number, y: number) {
 function findEl(sel: string): HTMLElement | null {
   try {
     if (sel.startsWith('up:')) return document.getElementById('up-' + sel.slice(3));
-    if (sel.startsWith('tab:')) return document.querySelector<HTMLElement>(`#uptabs [data-tab="${sel.slice(4)}"]`);
+    if (sel.startsWith('tab:')) {
+      const el = document.querySelector<HTMLElement>(`#uptabs [data-tab="${sel.slice(4)}"]`);
+      // Runde 45: Reiter liegt in einem anderen Bereich (Dorf/Mine/Plinko) -> auf dessen Knopf zeigen
+      if (el?.dataset.other) return document.querySelector<HTMLElement>(`#uparea [data-area="${tabArea(sel.slice(4) as Tab)}"]`);
+      return el;
+    }
     return moreProxy(document.querySelector<HTMLElement>(sel));
   } catch { return null; }
 }
