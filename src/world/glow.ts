@@ -143,3 +143,24 @@ export function glowCone(ctx: CanvasRenderingContext2D, x: number, y: number, w:
   ctx.globalCompositeOperation = op;
   ctx.imageSmoothingEnabled = sm;
 }
+
+// Runde 44: CSS-Farbe als [r, g, b, a] (0..1) für die Grafikkarte; null = unbekannte Schreibweise (dann Canvas-Weg).
+const cssCache = new Map<string, [number, number, number, number] | null>();
+export function cssRgba(col: string): [number, number, number, number] | null {
+  let c = cssCache.get(col);
+  if (c !== undefined) return c;
+  c = null;
+  const s = col.trim();
+  if (s[0] === '#') {
+    const h = s.slice(1);
+    if (/^[0-9a-f]{3}$/i.test(h)) c = [parseInt(h[0] + h[0], 16) / 255, parseInt(h[1] + h[1], 16) / 255, parseInt(h[2] + h[2], 16) / 255, 1];
+    else if (/^[0-9a-f]{6}$/i.test(h)) c = [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255, 1];
+    else if (/^[0-9a-f]{8}$/i.test(h)) c = [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255, parseInt(h.slice(6, 8), 16) / 255];
+  } else {
+    const m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(s);
+    if (m) c = [+m[1] / 255, +m[2] / 255, +m[3] / 255, m[4] === undefined ? 1 : Math.max(0, Math.min(1, +m[4]))];
+  }
+  if (cssCache.size > 4000) cssCache.clear();
+  cssCache.set(col, c);
+  return c;
+}

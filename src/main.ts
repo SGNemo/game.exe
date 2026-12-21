@@ -37,6 +37,21 @@ import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { FpsMeter } from './ui/fpsmeter';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite, getGpuLight, setGpuLight } from './ui/display';
 import { glowSink } from './world/glow';
+
+/** Runde 44: Teilchen über die Grafikkarte; Vergleich mit dem alten Weg `?gputeile=0`. */
+const GPU_PARTS = typeof location === 'undefined' || new URLSearchParams(location.search).get('gputeile') !== '0';
+/** Runde 44: Teilchen-Rechtecke (Leinwand-Pixel, Farbe vormultipliziert) doch per Canvas malen. */
+function drawRects(ctx: CanvasRenderingContext2D, r: number[]) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i + 7 < r.length; i += 8) {
+    const a = r[i + 7];
+    if (a <= 0) continue;
+    ctx.fillStyle = `rgba(${Math.round(r[i + 4] / a * 255)},${Math.round(r[i + 5] / a * 255)},${Math.round(r[i + 6] / a * 255)},${a})`;
+    ctx.fillRect(r[i], r[i + 1], r[i + 2], r[i + 3]);
+  }
+  ctx.restore();
+}
 import { GpuLight } from './world/gpulight';
 import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
@@ -683,13 +698,16 @@ async function start() {
       // Runde 43c: Licht über die Grafikkarte (weicher, farbig); sonst und im Leistungs-Modus der alte Weg
       const useGpu = !!gpu?.usable && getGpuLight() && !game.lite;
       game.gpuLights = useGpu ? [] : null;
+      game.gpuRects = useGpu && GPU_PARTS ? [] : null;
       // Runde 44: farbige Lichtflecken der Licht-Ebene malt dann auch die Grafikkarte
       const lc = useGpu && game.layers.light ? game.layers.light.getContext('2d') : null;
       glowSink.ctx = lc; glowSink.list = lc ? [] : null;
       try { game.render(ctx); } finally { glowSink.ctx = null; }
       const glows = glowSink.list; glowSink.list = null;
-      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH, 1, glows);
+      const rects = game.gpuRects; game.gpuRects = null;
+      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH, 1, glows, rects);
       game.gpuLights = null;
+      if (!ok && rects?.length) drawRects(ctx, rects); // Grafikkarte ging doch nicht: Teilchen in die Leinwand
       if (!ok) game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
       if (gpu && gpu.active !== ok) gpu.show(ok);
     } else if (gpu?.active) gpu.show(false);
