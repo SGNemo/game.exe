@@ -157,3 +157,8 @@ export class FrameGate {
     return true;
   }
 }
+
+/** Runde 43c: Licht über die Grafikkarte (schön) oder der alte Weg (einfach). Leistungs-Modus stellt auf einfach. */
+const LIGHT_KEY = 'kb-light';
+export const getGpuLight = () => read<boolean>(LIGHT_KEY, v => typeof v === 'boolean', true);
+export const setGpuLight = (v: boolean) => write(LIGHT_KEY, v);
