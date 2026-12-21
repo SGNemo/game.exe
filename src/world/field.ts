@@ -125,8 +125,9 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   // Runde 39b (Wunsch der Person: Wand bei 56 m weg): 40-80 m nur 1,15 je Meter (die letzten Reihen einer Ebene waren
   // ~5× härter als die ersten, dort stand alles still), dafür 80-130 m 1,225; ab 130 m etwas härter als vorher (×1,4).
   // Runde 42: ab 130 m 1,17 statt 1,2 je Meter (Wand bei ~138 m vor dem 1. Kernbruch, Spielweise faul bis 117 min).
-  // Runde 43: ab 160 m (erst nach dem 1. Kernbruch erreichbar) eigene Zone, zum Testen über SIM_HPZ mit 7 Werten.
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.17, 1.17];
+  // Runde 43: ab 160 m (erst nach dem 1. Kernbruch erreichbar) 1,13 statt 1,17 je Meter: Wände von 50–85 min nach dem
+  // 5.–7. Kernbruch, die Kern-Kraft wuchs langsamer als die Härte (jeder Kernbruch legt den Kern 15–20 m tiefer).
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.17, 1.13];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
