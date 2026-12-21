@@ -1,4 +1,5 @@
 import { initHudTips } from './ui/hudtip';
+import { initHudMore, updateHudMore } from './ui/hudmore';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
 import { toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
@@ -306,6 +307,7 @@ async function start() {
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   initAwaySummary(game); // Runde 34: Vergleichsstand für „Während du weg warst“ (vor dem Offline-Erz)
   crewHud = new CrewHud(game);
+  initHudMore(game); // Runde 44: seltene Knöpfe ins Menü „Mehr“, Hinweis wartende Münzen/Würfe
   initHudTips(); // Knopf-Reihe und Rohstoffe: Name + Erklärung (woher/wofür) beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
@@ -570,6 +572,7 @@ async function start() {
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
+    updateHudMore();
     updateEventLog();
     rewardHud.update();
     if (!game.intro) guide.update(0.1);

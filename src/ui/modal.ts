@@ -1,4 +1,5 @@
 import { diffEffect } from '../format';
+import { splitFirst } from '../data/shorttext';
 // Einfaches Overlay-Fenster (statt alert/confirm, die im Browser-Rahmen gesperrt sein können).
 const overlay = () => document.getElementById('overlay')!;
 const panel = () => document.getElementById('panel')!;
@@ -35,6 +36,9 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
   if (keep) queueMicrotask(() => { if (!overlay().hidden && p.scrollTop < keep) p.scrollTop = keep; });
   onClose = closeCb ?? null;
   p.querySelector('.close')?.addEventListener('click', closeModal);
+  // Runde 44: lange Erklär-Absätze kürzen (erst nach dem Füllen durch den Aufrufer)
+  const title = lastTitle;
+  queueMicrotask(() => { if (!overlay().hidden && lastTitle === title) shortenText(p, title); });
   return p;
 }
 
@@ -71,6 +75,35 @@ function fadeOut() {
     sfx('close');
     window.setTimeout(() => ghost.remove(), 200);
   });
+}
+
+/** Fenster, in denen „mehr“ schon geöffnet wurde (bleibt bis zum Neuladen offen). */
+const opened = new Set<string>();
+export function shortenText(p: HTMLElement, title: string) {
+  if (p.querySelector('.kb-tabs, .kb-head')) return;
+  const open = opened.has(title);
+  for (const el of p.querySelectorAll<HTMLElement>('p')) {
+    if (el.id || el.children.length || el.closest('.srow, .sbox, .kb-pane, [data-keep], .mm-cap')) continue;
+    const parts = splitFirst(el.textContent ?? '');
+    if (!parts) continue;
+    el.classList.add('shortp');
+    el.textContent = parts[0] + ' ';
+    const rest = document.createElement('span');
+    rest.className = 'restp';
+    rest.textContent = parts[1];
+    rest.hidden = !open;
+    const more = document.createElement('button');
+    more.className = 'morep';
+    more.textContent = 'mehr';
+    more.hidden = open;
+    more.addEventListener('click', e => {
+      e.stopPropagation();
+      opened.add(title);
+      p.querySelectorAll<HTMLElement>('.restp').forEach(r => { r.hidden = false; });
+      p.querySelectorAll<HTMLElement>('.morep').forEach(b => { b.hidden = true; });
+    });
+    el.append(rest, more);
+  }
 }
 
 export function isModalOpen() {
