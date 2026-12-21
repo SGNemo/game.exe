@@ -350,7 +350,9 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   // Runde 15: Upgrade-Meilenstein (Stern/Krone) und „Neues Upgrade freigeschaltet“
   | 'milestone' | 'unlock'
   // Runde 19: Tier streicheln (weiches Schnurren + zwei helle Töne)
-  | 'pet';
+  | 'pet'
+  // Runde 43: Glücksspiel unten – Beinahe-Treffer (zwei fallende Töne) und Würfel auf Filz (dumpfes Klacken)
+  | 'nearmiss' | 'dieland';
 
 /** Mindestabstand je Sound (s): sonst stapeln sich gleiche Töne zu Lärm. */
 const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2 };
@@ -399,6 +401,8 @@ export function sfx(name: SfxName, pitch = 1) {
     case 'win': [784, 988, 1175].forEach((f, i) => pluck(f * p, 0.25, 0.07, i * 0.06)); break;
     case 'portal': tone(300, 0.3, 'sine', 0.09, 4); tone(1200, 0.25, 'sine', 0.03, 0.3); break;
     // Münz-Klang: zwei helle Töne, aber rund (Sinus/Dreieck statt Rechteck)
+    case 'nearmiss': pluck(784 * p, 0.22, 0.06); pluck(587 * p, 0.3, 0.06, 0.13); tone(196, 0.25, 'sine', 0.05, 0.9, 0.13); break;
+    case 'dieland': tone(240 * p, 0.05, 'triangle', 0.07, 0.6); noise(0.03, 0.04, 1400 * p, 'bandpass', 0, 1.2); break;
     case 'coin': tone(1319 * p, 0.07, 'triangle', 0.05); bell(1760 * p, 0.04, 0.06, 0.35); break;
     case 'legendary': duck(1.4); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.7, 'sine', 0.085, 1, i * 0.08)); pad([262, 330, 392], 1.2, 0.02, 0.05); break;
     // ---------- Runde 12 ----------

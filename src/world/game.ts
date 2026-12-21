@@ -570,6 +570,8 @@ export class Game {
   /** Runde 11: ruhiger Kino-Modus (Einstellungen mit Überfahrt, auch Ereignisse/Tiere/Bürger), src/world/cinema.ts */
   cinema = new Cinema(this);
   private idleT = 0;
+  /** Runde 43: Sekunden ohne Eingabe (für Gäste, die im Glücksspiel-Raum für dich spielen). */
+  get awaySec() { return Math.max(0, this.idleT); }
   private dropQueue = 0;
   private dropEach = 0;
   /** Davon Willkommens-Regen (Offline-Belohnung): zählt nicht in die Erz-Rate, sonst würde die nächste Offline-Zeit mit aufgeblähter Rate gerechnet. */
