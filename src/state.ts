@@ -18,6 +18,7 @@ import { loadExpRank, newExpRank, type ExpRank } from './data/expquest';
 import { loadLook, newLook, type LookState } from './data/cosmetics';
 import { checkUnlocks, UNLOCK_VERSION } from './data/unlocks';
 import { newKern, newRun, START_ORE, startRun, type KernState, type RunState } from './data/progress';
+import { newWelt, type WeltState } from './data/weltfx';
 import { newZoo, readZoo, type ZooState } from './data/zoo';
 import { readFame, type FameEntry } from './data/fame';
 import { newNameSeed } from './data/names';
@@ -48,14 +49,14 @@ export interface GameState {
   /** Runde 20: Fundstücke, die ein Krümel gerade ins Lager trägt (zählen beim Laden sofort) */
   relicCarry?: string[];
   zoneOre: Record<string, number>;    // gesammeltes Zonen-Erz (für immer, Sammel-Boni)     // Fundstücke: gefundene Kopien (Level über Schwellen)
-  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number; drops?: number; fests?: number; festGifts?: number };
+  totals: { ore: number; blocks: number; layers: number; clicks: number; balls: number; playSec: number; maxDepth: number; shinies: number; drops?: number; fests?: number; festGifts?: number; /** Runde 43: Wände, Wand-Brecher-Schübe, Wände am offenen Kern (nur für Erklär-Karten) */ walls?: number; breaks?: number; kernWalls?: number };
   oreRate: number;    // Erz pro Sekunde (gleitender Schnitt), für Offline-Fortschritt
   shardRate: number;  // Splitter pro Sekunde
   lastSave: number;   // Date.now()
   buyMode: number;    // 1, 10 oder 0 (=max)
   /** Runde 33/36: Spar-Ziele (Upgrade-Ids, Reihenfolge = Vorrang). Erz und Material dafür sind zurückgelegt (data/upgrades.ts goalList). */
   saveGoals?: string[];
-  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number; goldTickets?: number; doubleWins?: number; bonusRounds?: number; diceT?: number; diceN?: number; diceRolls?: number; diceTriples?: number; handNote?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
+  gamble: { tokens: number; spins: number; jackpots: number; best: number; keys?: number; tickets?: number; scratched?: number; donWins?: number; donBest?: number; donLost?: number; stars?: number; balloons?: number; treasures?: number; streakBest?: number; goldTickets?: number; doubleWins?: number; bonusRounds?: number; diceT?: number; diceN?: number; diceRolls?: number; diceTriples?: number; handNote?: number; pot?: number; goldThrows?: number; mythPacks?: number; ladderBest?: number }; // Glücksautomat (keys: Schlüssel für Tresor-Blöcke)
   /** Block-Arten, die man schon gesehen hat (Hinweis beim ersten Mal, data/blocks.ts) */
   seenBlocks?: Record<string, number>;
   /** Start-Tutorial und Erklär-Tipps: gesehene Tipps (data/tutorial.ts), bleibt für immer */
@@ -67,6 +68,8 @@ export interface GameState {
   wx?: Record<string, number>;
   village: Record<string, number>; // Dorf-Zeitgeber (Bäckerei, Glocke, Zinsen, Kartenladen) in Sekunden
   kern: KernState;  // Kernbruch (Prestige): Kernsplitter und Kern-Baum, bleibt für immer
+  /** Weltenbruch (große Reset-Stufe ab 5 Kernbrüchen, data/welt.ts): Urkristalle und Welt-Upgrades, bleibt für immer */
+  welt: WeltState;
   run: RunState;    // aktueller Lauf seit dem letzten Kernbruch
   goal: number;     // Ziel-Leiste: Nummer des aktuellen Ziels
   goalAhead: number[]; // Ziele nach s.goal, die schon vorgezogen geschafft sind (weil s.goal noch gesperrt war)
@@ -150,6 +153,7 @@ export function newState(): GameState {
     gamble: { tokens: 0, spins: 0, jackpots: 0, best: 0 },
     village: {},
     kern: newKern(),
+    welt: newWelt(),
     run: newRun(),
     goal: 0,
     goalAhead: [],
@@ -227,7 +231,7 @@ export function deserialize(raw: string): GameState | null {
     s.zoneGiga = {};
     for (const [k, v] of Object.entries(data.zoneGiga || {})) if (Number(v) > 0) s.zoneGiga[k] = Number(v);
     const g = data.gamble || {};
-    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0, goldTickets: Number(g.goldTickets) || 0, doubleWins: Number(g.doubleWins) || 0, bonusRounds: Number(g.bonusRounds) || 0, diceT: Number(g.diceT) || 0, diceN: Number(g.diceN) || 0, diceRolls: Number(g.diceRolls) || 0, diceTriples: Number(g.diceTriples) || 0, handNote: Number(g.handNote) || 0 };
+    s.gamble = { tokens: Number(g.tokens) || 0, spins: Number(g.spins) || 0, jackpots: Number(g.jackpots) || 0, best: Number(g.best) || 0, keys: Number(g.keys) || 0, tickets: Number(g.tickets) || 0, scratched: Number(g.scratched) || 0, donWins: Number(g.donWins) || 0, donBest: Number(g.donBest) || 0, donLost: Number(g.donLost) || 0, stars: Number(g.stars) || 0, balloons: Number(g.balloons) || 0, treasures: Number(g.treasures) || 0, streakBest: Number(g.streakBest) || 0, goldTickets: Number(g.goldTickets) || 0, doubleWins: Number(g.doubleWins) || 0, bonusRounds: Number(g.bonusRounds) || 0, diceT: Number(g.diceT) || 0, diceN: Number(g.diceN) || 0, diceRolls: Number(g.diceRolls) || 0, diceTriples: Number(g.diceTriples) || 0, handNote: Number(g.handNote) || 0, pot: Number(g.pot) || 0, goldThrows: Number(g.goldThrows) || 0, mythPacks: Number(g.mythPacks) || 0, ladderBest: Number(g.ladderBest) || 0 };
     s.village = { ...(data.village || {}) };
     s.mats = { ...(data.mats || {}) };
     s.xp = { ...newPlayerXp(), ...(data.xp || {}) };
@@ -256,6 +260,8 @@ export function deserialize(raw: string): GameState | null {
     s.home = readHome(data.home);
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
+    const w = data.welt || {};
+    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) } }; // Weltenbruch: alte Stände haben noch keinen
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
     for (const m of [s.upgrades, s.kern.mem]) {
       const l = Number(m.trichter) || 0;

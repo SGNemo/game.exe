@@ -1,6 +1,9 @@
+import { kernDepth } from './data/progress';
+import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
+import { initHudMore, updateHudMore } from './ui/hudmore';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
-import { toggleFullscreen } from './desktop';
+import { installDesktopUpdate, onDesktopUpdate, toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
 import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
@@ -31,7 +34,9 @@ import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
 import { openExpMap } from './ui/expmap';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
-import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap } from './ui/display';
+import { FpsMeter } from './ui/fpsmeter';
+import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite, getGpuLight, setGpuLight } from './ui/display';
+import { GpuLight } from './world/gpulight';
 import { openKernMenu, startHeldRun, updateGoals } from './ui/progress';
 import { openBuildingInfo } from './ui/buildinginfo';
 import { tabForProp } from './data/places';
@@ -49,6 +54,8 @@ import { initCosmos, updateCosmosHud } from './ui/cosmos';
 import { initDaily, updateDaily } from './ui/daily';
 import { initEventLog, updateEventLog } from './ui/eventlog';
 import './ui/eventlog.css';
+import './ui/neucard.css';
+import './ui/weltraum.css'; // Weltenbruch: Kristall-Raum // Neu-Fenster je Freischaltung (Vorbild It's Fine)
 import { initAwaySummary, noteBack, showAwaySummary, updateAwaySummary } from './ui/awaysum';
 import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
@@ -66,7 +73,7 @@ import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { showHeroFind } from './ui/helden';
 import { diceOffline } from './data/wuerfel';
-import { reloadFresh, versionText, watchForUpdates } from './version';
+import { BUILD, reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const OFFLINE_MIN_SEC = 60;
@@ -93,7 +100,7 @@ function applyOffline(s: GameState, now: number) {
   if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
   if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
-  if (isUnlocked(s, 'rubbel')) Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds));
+  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
@@ -102,6 +109,15 @@ function applyOffline(s: GameState, now: number) {
   showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz });
 }
 
+/** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
+let fpsMeter: FpsMeter;
+let gpu: GpuLight | null = null;
+/** Hinweis unter dem Licht-Schalter: was gerade wirklich läuft */
+function gpuHint(): string {
+  if (!getGpuLight() || getLite()) return 'Einfach: das alte Licht (spart Leistung).';
+  if (!gpu?.usable) return 'Die Grafikkarte ist im Browser gerade nicht verfügbar, darum läuft das einfache Licht. Tipp: im Browser „Hardwarebeschleunigung“ einschalten oder die Desktop-Version nutzen.';
+  return 'Schön: weiches, farbiges Licht über die Grafikkarte.';
+}
 function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; away: { on: boolean } }) {
   const t = game.s.totals;
   const p = openModal(`
@@ -120,6 +136,13 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p>Bildrate (Bilder je Sekunde)</p>
     <div class="row seg" id="fpscap">${FPS_CAPS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === perf.fps.v ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p id="fpshint">${FPS_CAPS.find(o => o.v === perf.fps.v)!.hint}</p>
+    <p>Leistungs-Modus: halbe Auflösung, wenig Effekte, kleine Deko weg (für langsame Rechner)</p>
+    <div class="row seg" id="litemode"><button data-v="1" class="${getLite() ? 'on' : ''}">An</button><button data-v="0" class="${getLite() ? '' : 'on'}">Aus</button></div>
+    <p>Licht: weiches, farbiges Licht über die Grafikkarte oder der alte, einfache Weg</p>
+    <div class="row seg" id="gpulicht"><button data-v="1" class="${getGpuLight() ? 'on' : ''}">Schön</button><button data-v="0" class="${getGpuLight() ? '' : 'on'}">Einfach</button></div>
+    <p id="gpuhint">${gpuHint()}</p>
+    <p>Anzeige Bilder je Sekunde (unten am Spielfeld)</p>
+    <div class="row seg" id="showfps"><button data-v="1" class="${getShowFps() ? 'on' : ''}">An</button><button data-v="0" class="${getShowFps() ? '' : 'on'}">Aus</button></div>
     <p>Spiel im Hintergrund: keine Schwebe-Zahlen, höchstens ${AWAY_FPS} Bilder je Sekunde</p>
     <div class="row seg" id="awaysave"><button data-v="1" class="${perf.away.on ? 'on' : ''}">Sparen</button><button data-v="0" class="${perf.away.on ? '' : 'on'}">Normal weiter</button></div>
     <p>Effekte: Leuchten, Partikel und Bildwackeln</p>
@@ -147,6 +170,8 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p>Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude): Kamera fährt kurz hin und wieder zurück.</p>
     <div class="row seg" id="camtour"><button data-v="1" class="${game.tourOn ? 'on' : ''}">Hinfahren</button><button data-v="0" class="${game.tourOn ? '' : 'on'}">Aus</button></div>
+    <p>Upgrade-Leiste zeigt den Ort, an dem die Kamera gerade ist (Dorf oben, Mine in der Mitte, Plinko unten).</p>
+    <div class="row seg" id="upfollow"><button data-v="1" class="${panel.follow ? 'on' : ''}">Mitgehen</button><button data-v="0" class="${panel.follow ? '' : 'on'}">Aus</button></div>
     <h3>Auto-Kauf</h3>
     <p>So viel vom Erz dürfen Automatiken ausgeben. Der Rest bleibt für deine eigenen Käufe.</p>
     <div class="row seg" id="autoshare">${[1, 0.75, 0.5, 0.25].map(v => `<button data-v="${v}" class="${v === game.autoShare ? 'on' : ''}">${v * 100} %</button>`).join('')}</div>
@@ -167,6 +192,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     on(b.dataset.v!);
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
+  seg('upfollow', v => { panel.follow = v === '1'; try { localStorage.setItem('kb-up-follow', v); } catch { /* egal */ } });
   seg('camtour', v => { game.tourOn = v === '1'; try { localStorage.setItem('kb-cam-tour', v); } catch { /* egal */ } });
   seg('autoshare', v => { game.autoShare = Number(v); try { localStorage.setItem('kb-auto-share', v); } catch { /* egal */ } });
   seg('coins', v => setCoinsEnabled(v === '1'));
@@ -184,6 +210,18 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   seg('fxlvl', v => { setFxLevel(v as FxLevel); setFx(FX.level); $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint; });
   seg('fpscap', v => { perf.fps.v = Number(v); setFpsCap(perf.fps.v); $('fpshint').textContent = FPS_CAPS.find(o => o.v === perf.fps.v)!.hint; });
   seg('awaysave', v => { perf.away.on = v === '1'; setAwaySave(perf.away.on); });
+  seg('gpulicht', v => { setGpuLight(v === '1'); $('gpuhint').textContent = gpuHint(); });
+  seg('showfps', v => { setShowFps(v === '1'); fpsMeter.show(v === '1'); });
+  seg('litemode', v => {
+    const on = v === '1';
+    setLite(on); game.lite = on;
+    // Voreinstellung: an = Flüssig + wenig Effekte, aus = wieder Automatisch + normal
+    res.mode = on ? 'fast' : 'auto'; res.level = 0; setGfx(res.mode); refit();
+    setFxLevel(on ? 'low' as FxLevel : 'normal' as FxLevel); setFx(FX.level);
+    $('gfxhint').textContent = GFX_MODES.find(o => o.v === res.mode)!.hint; $('fxhint').textContent = FX_LEVELS.find(o => o.v === FX.level)!.hint;
+    setGpuLight(!on); $('gpuhint').textContent = gpuHint();
+    for (const [id, val] of [['gfx', res.mode], ['fxlvl', FX.level], ['gpulicht', on ? '0' : '1']] as const) p.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach(b => b.classList.toggle('on', b.dataset.v === val));
+  });
   seg('gfx', v => {
     res.mode = v as Gfx;
     res.level = 0;
@@ -223,7 +261,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
   $('tipslex').addEventListener('click', () => openLexicon(game, guide));
-  $('tomenu').addEventListener('click', () => { save(); resetting = true; location.reload(); });
+  $('tomenu').addEventListener('click', toMainMenu);
 }
 
 /** Vollständiger Reset mit eigener Bestätigung: man muss RESET eintippen. */
@@ -249,6 +287,24 @@ function confirmReset() {
 
 /** Seit wann der Tab versteckt ist (0 = sichtbar). Solange zählt die Abwesenheit ab diesem Moment. */
 let awaySince = 0;
+/**
+ * Runde 45 (Wunsch der Person: Upgrades je Ort): fährt die Kamera in einen anderen Bereich (Dorf/Mine/Plinko) und
+ * bleibt dort kurz, zeigt die Leiste dessen Upgrades. Nur beim Wechsel, damit ein selbst gewählter Reiter bleibt.
+ */
+let camArea: ReturnType<Game['viewArea']> = null, camAreaT = 0, camAreaDone: ReturnType<Game['viewArea']> = null;
+function followArea() {
+  const a = game.viewArea();
+  if (a !== camArea) { camArea = a; camAreaT = 0; return; }
+  if (!a || a === camAreaDone) return;
+  camAreaT += 0.1;
+  if (camAreaT < 0.8) return;
+  camAreaDone = a;
+  panel.followArea(a);
+}
+
+/** Runde 45: zurück ins Hauptmenü (Knopf oben und in den Einstellungen). */
+function toMainMenu() { save(); resetting = true; location.reload(); }
+
 function save() {
   if (resetting) return;
   game.saveField();
@@ -289,7 +345,7 @@ async function start() {
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
-  game.onDenkmal = () => { const p = openKernMenu(game, 'mehr'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
+  game.onDenkmal = () => { const p = openKernMenu(game, 'denkmal'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
   game.idleDelay = getCinema();
   try { game.tourOn = localStorage.getItem('kb-cam-tour') !== '0'; } catch { /* egal */ }
@@ -306,6 +362,7 @@ async function start() {
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   initAwaySummary(game); // Runde 34: Vergleichsstand für „Während du weg warst“ (vor dem Offline-Erz)
   crewHud = new CrewHud(game);
+  initHudMore(game); // Runde 44: seltene Knöpfe ins Menü „Mehr“, Hinweis wartende Münzen/Würfe
   initHudTips(); // Knopf-Reihe und Rohstoffe: Name + Erklärung (woher/wofür) beim Drüberfahren
   peekBox = new PeekBox(game); // Vorfreude: nächstes Level, nächste Freischaltung
   juice = new Juice(game); // kleine Belohnungs-Momente (Feuerwerk, Zähler-Pop)
@@ -330,6 +387,7 @@ async function start() {
   $('ico-shard').appendChild(spriteCanvas('ore', 'shard', 2));
   $('ico-pack').appendChild(spriteCanvas('pack', 'closed', 1));
   $('ico-rubbel').appendChild(hasAnim('scratch_icon', 'icon') ? spriteCanvas('scratch_icon', 'icon', 2) : hasAnim('ui_icons', 'scratch') ? spriteCanvas('ui_icons', 'scratch', 2) : spriteCanvas('slot_symbols', 'clover', 2));
+  $('ico-stube').appendChild(spriteCanvas('slot_symbols', 'seven', 2));
   $('ico-ultra').appendChild(spriteCanvas('ore', 'ultra', 2));
   $('ico-relic').appendChild(spriteCanvas('ore', 'relic', 2));
 
@@ -343,6 +401,9 @@ async function start() {
   game.layers.fx = fx;
   const res = new AutoRes(getGfx());
   const fpsCap = { v: getFpsCap() }, awaySave = { on: getAwaySave() };
+  game.lite = getLite();
+  fpsMeter = new FpsMeter(getShowFps());
+  gpu = new GpuLight($('stage'), fxCanvas, new URLSearchParams(location.search).get('gpulicht') === '1');
   function fit() {
     const w = window.innerWidth, h = window.innerHeight;
     // UI-Größe folgt der Auflösung (2560x1440 = doppelt so groß wie 1280x720)
@@ -369,6 +430,7 @@ async function start() {
       x.imageSmoothingEnabled = false;
     }
     game.setView(w - side, h);
+    gpu?.place(canvas);
     // Dunkel- und Licht-Ebene haben die Breite der Spielfläche, sonst sitzen die Lichtinseln verschoben (Runde 9)
     for (const id of ['dark', 'glowlayer']) { const el = document.getElementById(id); if (el) { el.style.width = (w - side) + 'px'; el.style.left = vx + 'px'; } }
     // Ziele für fliegende Erz-/XP-Funken in Spielflächen-Koordinaten
@@ -394,6 +456,8 @@ async function start() {
   game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
     if (kind === 'jukebox') { openJukebox(); return; }
+    // Runde 45: Automat/Würfel/Glas angeklickt -> Glücksspiel-Upgrades zeigen (Leiste klappt dafür nicht auf)
+    if (kind === 'gamble') { panel.openPlace('board', undefined, panel.tab !== 'board', 'Glücksspiel'); return; }
     const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
     if (!t) return;
     if (document.body.classList.contains('collapsed')) toggleSide();
@@ -459,8 +523,10 @@ async function start() {
   $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
   $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
   $('full').addEventListener('click', () => toggleFullscreen());
+  $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
+  $('btn-stube').addEventListener('click', () => game.focusHall());
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res, { fps: fpsCap, away: awaySave }));
@@ -534,7 +600,7 @@ async function start() {
     uc.hidden = s.ultra <= 0;
     txt('ultracount', String(s.ultra));
     const f = game.field;
-    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m`);
+    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m${s.kern.count > 0 ? ` · Kern ${kernDepth(s)} m` : ''}`);
     layerBar.update(f, true);
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
@@ -570,6 +636,8 @@ async function start() {
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
+    updateHudMore();
+    followArea();
     updateEventLog();
     rewardHud.update();
     if (!game.intro) guide.update(0.1);
@@ -596,6 +664,7 @@ async function start() {
     const away = awaySave.on && !document.hasFocus();
     if (!gate.pass(t, away ? Math.min(fpsCap.v || AWAY_FPS, AWAY_FPS) : fpsCap.v)) return;
     if (away !== game.quiet) { game.quiet = away; if (away) game.floaters.length = 0; }
+    const w0 = performance.now();
     let dt = (t - lastT) / 1000;
     lastT = t;
     if (res.sample(dt)) fit();
@@ -610,9 +679,16 @@ async function start() {
       for (let i = 0; i < steps; i++) game.update(sdt / steps);
     }
     if (!game.parkOpen) { // Runde 25: im Tiergarten-Gebiet ist die Welt verdeckt
+      // Runde 43c: Licht über die Grafikkarte (weicher, farbig); sonst und im Leistungs-Modus der alte Weg
+      const useGpu = !!gpu?.usable && getGpuLight() && !game.lite;
+      game.gpuLights = useGpu ? [] : null;
       game.render(ctx);
-      game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
-    }
+      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH);
+      game.gpuLights = null;
+      if (!ok) game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
+      if (gpu && gpu.active !== ok) gpu.show(ok);
+    } else if (gpu?.active) gpu.show(false);
+    fpsMeter.frame(performance.now() - w0);
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
     if (so !== shownOre) { shownOre = so; txt('ore', fmt(coinSplit(so).v)); }
@@ -625,18 +701,38 @@ async function start() {
   requestAnimationFrame(frame);
 
   // Versionsnummer steht in den Einstellungen (Runde 5: nicht mehr über dem Himmel); Hinweis, sobald auf dem Server eine neuere liegt
-  watchForUpdates(r => {
-    const b = document.createElement('button');
-    b.id = 'updatebar';
-    b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} · Klicken zum Neuladen (dein Spielstand bleibt)`;
+  // Wunsch der Person: neben der neuen Version steht immer auch die, die man gerade hat
+  const updateBar = () => {
+    let b = document.getElementById('updatebar') as HTMLButtonElement | null;
+    if (!b) { b = document.createElement('button'); b.id = 'updatebar'; $('stage').appendChild(b); }
+    return b;
+  };
+  const desktopUpd = onDesktopUpdate(st => {
+    if (st.state === 'idle') return;
+    const b = updateBar();
+    const have = `<span class="have">(du hast v${st.current})</span>`;
+    if (st.state === 'downloading') {
+      b.innerHTML = `<b>Update v${st.version}</b> ${have} · wird geladen … ${st.percent} %`;
+      b.onclick = null;
+    } else if (st.state === 'ready') {
+      b.innerHTML = `<b>Update v${st.version} bereit!</b> ${have} · Klicken zum Neustarten (dein Spielstand bleibt)`
+        + (st.kind === 'setup' ? ' · sonst beim nächsten Beenden' : '');
+      b.onclick = () => { save(); installDesktopUpdate(); };
+    } else {
+      b.innerHTML = `<b>Update konnte nicht geladen werden</b> ${have} · Klicken für die Download-Seite`;
+      b.onclick = () => installDesktopUpdate();
+    }
+  });
+  if (!desktopUpd) watchForUpdates(r => {
+    const b = updateBar();
+    b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} <span class="have">(du hast v${BUILD.version})</span> · Klicken zum Neuladen (dein Spielstand bleibt)`;
     b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
-    $('stage').appendChild(b);
   });
   // Ruhmeshalle aus dem Hauptmenü: öffnet, sobald Willkommens-/Update-Fenster zu sind
   const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
   if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
-  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug } });
+  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug, gpu } });
 }
 
 start();

@@ -110,6 +110,19 @@ export function lightReveal(cols: number, rows: number, dist: Uint8Array, lights
 const CLEAR_RATE = 1.1, CLOSE_RATE = 1.2;
 /** Rand neben dem Feld (Spalten), damit das Gestein daneben genauso ausblendet. */
 export const FOG_MARGIN = 6;
+/**
+ * Runde 43 (Wunsch der Person: neben dem Feld nur Schwarz): liegt neben dem Feld Fels-Kulisse (`sideClear`),
+ * dunkelt der Nebel dort nur bis `SIDE_DIM`; oben (unter dem Erdreich) über `SIDE_RAMP_TOP` Reihen weich aus dem
+ * Dunkel, unten über `SIDE_RAMP_BOT` Reihen ganz klar, damit es an der Halle ohne Stufe weitergeht.
+ */
+export const SIDE_DIM = 0.3, SIDE_RAMP_TOP = 5, SIDE_RAMP_BOT = 6;
+
+/** Deckkraft neben dem Feld in Feld-Reihe r von rows (rein). */
+export function sideFog(r: number, rows: number): number {
+  const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+  const top = FOG_FAR + (SIDE_DIM - FOG_FAR) * ease((r + 0.5) / SIDE_RAMP_TOP);
+  return top * ease((rows - 1 - r + 0.5) / SIDE_RAMP_BOT);
+}
 
 /**
  * Nebel-Ebene: eine kleine Leinwand mit einem Pixel je Zelle (Deckkraft), beim Zeichnen weich hochskaliert.
@@ -119,6 +132,10 @@ export class Fog {
   /** Schalter zum Vergleichen (?nebel=0 hinter der Adresse) */
   on = typeof location === 'undefined' || !/[?&]nebel=0/.test(location.search);
   private key = '';
+  /** Runde 43: Fels-Kulisse neben dem Feld sichtbar lassen (setzt die Brett-Halle je Bild) */
+  private sideOn = false;
+  get sideClear() { return this.sideOn; }
+  set sideClear(v: boolean) { if (v !== this.sideOn) { this.sideOn = v; this.dirty = true; } }
   private ver = -1;
   private at = -99;
   dist: Uint8Array = new Uint8Array(0);
@@ -229,7 +246,8 @@ export class Fog {
       const px = this.img.data, c = this.cur, cols = this.cols;
       for (let y = 0; y < H; y++) {
         // Gestein neben dem Feld: unter dem Dorf weich ab dem Boden ausgeblendet, tiefer dunkel, zum Feldrand hin angeglichen
-        const side = y < this.top ? Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? FOG_FAR)) : Math.round(255 * FOG_FAR);
+        const side = y < this.top ? Math.round(255 * (FOG_ALPHA[Math.min(FOG_CAP, y + 1)] ?? FOG_FAR))
+          : Math.round(255 * (this.sideOn ? sideFog(y - this.top, H - this.top) : FOG_FAR));
         for (let xx = 0; xx < W; xx++) {
           const cx = xx - M;
           let a: number;

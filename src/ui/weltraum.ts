@@ -1,0 +1,736 @@
+// Kristallgrotte (Weltenbruch, Wunsch der Person 21.12., Antwort 6a). Erste Fassung mit schwebenden Kisten über
+// einem Neon-Raster sah dem Vorbild zu ähnlich, die Kisten unterschieden sich nur im Bild, der Hintergrund war ein
+// Stilbruch (Person 21.12. 02:32). Jetzt: eine gemütliche Höhle tief im Kern mit Kristall-Adern, Lichterkette und
+// Lagerfeuer mit Krümeln. Jedes Welt-Upgrade ist ein eigenes Ding auf einem Steinsockel (Amboss, Erz-Lore, Sanduhr,
+// Splitterquelle, Vorratsregal, Kristallbaum) und wächst sichtbar mit der Stufe. Klick = Karte mit Kaufen.
+// Alles echte Pixel mit dunklem Rand (Szene klein gemalt, ganzzahlig hochskaliert, Deko-Sprites aus dem Spiel).
+// Nur Anzeige und Kauf; Regeln und Zahlen: data/welt.ts.
+import { drawSprite, hasAnim } from '../assets';
+import { fmt } from '../format';
+import { sfx } from '../sfx';
+import { buyWeltUp, WELT_MAX, WELT_UPS, weltCost, weltLevel, weltUpOpen, welt, type WeltUpDef } from '../data/welt';
+import { WELT_STEP } from '../data/weltfx';
+import type { Game } from '../world/game';
+import { esc } from './modal';
+
+const SCENE_H = 135;
+const OUT = '#0b0616';
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const roman = (n: number) => ROMAN[n] ?? String(n);
+
+// ---------- kleine Pixel-Helfer ----------
+type Px = (x: number, y: number, c: string) => void;
+type Pal3 = [string, string, string];
+const hash = (x: number, y: number, s = 0) => {
+  let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** weiches Rauschen 0..1, fest je Ort */
+function noise(x: number, y: number, s: number, cell: number) {
+  const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+  const sm = (t: number) => t * t * (3 - 2 * t);
+  const u = sm(x / cell - gx), v = sm(y / cell - gy);
+  const a = hash(gx, gy, s), b = hash(gx + 1, gy, s), c = hash(gx, gy + 1, s), d = hash(gx + 1, gy + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/** Farbleiter mit Bayer-Mischung (klare Pixel, kein Verlauf) */
+const ramp = (pal: string[], v: number, x: number, y: number) => {
+  const f = Math.max(0, Math.min(pal.length - 1.001, v * (pal.length - 1)));
+  const i = Math.floor(f);
+  return pal[f - i > (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 ? i + 1 : i];
+};
+
+/** Bild malen und danach automatisch dunkel umranden (Stil des Spiels). */
+function bake(w: number, h: number, paint: (p: Px) => void): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w + 2; c.height = h + 2;
+  const g = c.getContext('2d')!;
+  paint((x, y, col) => { g.fillStyle = col; g.fillRect(Math.round(x) + 1, Math.round(y) + 1, 1, 1); });
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  const on = (x: number, y: number) => x >= 0 && y >= 0 && x < c.width && y < c.height && d[(y * c.width + x) * 4 + 3] > 0;
+  g.fillStyle = OUT;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++)
+    if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) g.fillRect(x, y, 1, 1);
+  return c;
+}
+/** Schattenriss (noch verborgen): gleiche Form, dunkel, mit feiner Kante oben */
+function silhouette(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(src, 0, 0);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (!d[i + 3]) continue;
+    const top = y > 0 && !d[((y - 1) * w + x) * 4 + 3];
+    const dark = d[i] < 20 && d[i + 1] < 12 && d[i + 2] < 30; // Umriss bleibt
+    if (dark) continue;
+    const [r, gg, b] = top ? [0x3a, 0x2c, 0x4c] : [0x1d, 0x14, 0x2a];
+    d[i] = r; d[i + 1] = gg; d[i + 2] = b;
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+/** Kristall-Spitze: Prisma mit Spitze, Licht links, Schatten rechts */
+function crystal(p: Px, x: number, y: number, h: number, pal: Pal3, wide = false) {
+  const w = wide ? 4 : 3;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (j === 0 && !(i === 1 || (wide && i === 2))) continue;
+    p(x + i, y - h + 1 + j, i === 0 ? pal[0] : i === w - 1 ? pal[2] : pal[1]);
+  }
+}
+
+const PINK: Pal3 = ['#ffd6f5', '#ff8adf', '#b04a9e'];
+const TEAL: Pal3 = ['#d4fff4', '#5fe0c8', '#2a8a86'];
+const VIOL: Pal3 = ['#e8e0ff', '#a78bff', '#5b3fb0'];
+const GOLD: Pal3 = ['#fff1b8', '#ffd25a', '#b8892a'];
+const EMBER: Pal3 = ['#ffe0b8', '#ff9a5a', '#b84a2a'];
+const SKY: Pal3 = ['#e6f6ff', '#8fd3ff', '#4a7fb0'];
+const WOOD = ['#4a2c1a', '#6b3f24', '#8a5530', '#a8703a'];
+const STONE = ['#2c2238', '#3d3049', '#51425c', '#6b5a76'];
+const STEEL = ['#4a4458', '#6e6880', '#9a93ad', '#d4cfe2'];
+
+// ---------- die sechs Dinge der Grotte ----------
+interface StationArt {
+  w: number; h: number; accent: Pal3; glow: 'warm' | 'cool' | 'pink';
+  /** festes Bild; lvl 0–8, je höher, desto voller */
+  paint(p: Px, lvl: number): void;
+  /** Bewegtes darüber (ohne Umriss), x/y = links oben des Dings */
+  anim?(g: CanvasRenderingContext2D, x: number, y: number, t: number, lvl: number): void;
+}
+const sparkle = (g: CanvasRenderingContext2D, x: number, y: number, a: number, col = '#fffbe8') => {
+  g.globalAlpha = a; g.fillStyle = col;
+  g.fillRect(x, y - 1, 1, 3); g.fillRect(x - 1, y, 3, 1);
+  g.globalAlpha = 1;
+};
+
+const STATIONS: Record<string, StationArt> = {
+  // Urkraft: Amboss auf Holzklotz, Hammer lehnt daneben, Glut-Kristalle wachsen auf dem Amboss
+  kraft: { w: 27, h: 22, accent: EMBER, glow: 'warm', paint(p, lvl) {
+    for (let y = 15; y < 22; y++) for (let x = 4; x < 20; x++)
+      p(x, y, y === 15 ? WOOD[3] : (x * 7 + y * 3) % 11 === 0 ? WOOD[0] : ramp(WOOD, 0.62 - (y - 15) * 0.07 - (x > 17 ? 0.25 : 0), x, y));
+    for (let x = 6; x < 18; x += 4) p(x, 17 + (x % 3), WOOD[0]);
+    const rows: [number, number, number][] = [[14, 6, 18], [13, 7, 17], [12, 9, 15], [11, 9, 15], [10, 7, 17], [9, 3, 21], [8, 2, 23], [7, 2, 25], [6, 2, 24]];
+    for (const [y, a, b] of rows) for (let x = a; x < b; x++)
+      p(x, y, y === 6 ? STEEL[3] : ramp(STEEL, 0.7 - (x - a) / (b - a) * 0.4 - (y > 9 ? 0.15 : 0), x, y));
+    p(4, 7, STEEL[3]); p(21, 8, STEEL[0]);
+    for (let y = 9; y < 21; y++) p(23 + Math.floor((21 - y) / 5), y, y % 3 ? WOOD[2] : WOOD[1]); // Stiel
+    for (let x = 23; x < 28; x++) for (let y = 6; y < 9; y++) p(x, y, y === 6 ? STEEL[3] : y === 8 ? STEEL[0] : STEEL[1]);
+    if (lvl > 0) crystal(p, 9, 5, 2 + Math.min(4, Math.ceil(lvl / 2)), EMBER, lvl >= 5);
+    if (lvl >= 3) crystal(p, 15, 5, 2 + Math.min(3, Math.floor(lvl / 3)), EMBER);
+    if (lvl >= 7) crystal(p, 5, 5, 3, EMBER);
+  }, anim(g, x, y, t, lvl) {
+    const n = 1 + Math.min(4, lvl);
+    for (let i = 0; i < n; i++) {
+      const k = (t * 0.6 + i / n) % 1;
+      g.globalAlpha = 0.9 * (1 - k);
+      g.fillStyle = k < 0.4 ? '#ffe0b8' : '#ff9a5a';
+      g.fillRect(Math.round(x + 12 + Math.sin(i * 2.3 + t) * 4), Math.round(y + 3 - k * 12), 1, 1);
+    }
+    g.globalAlpha = 1;
+  } },
+  // Urglanz: Erz-Lore auf Schienen, der Goldhaufen wird mit jeder Stufe höher
+  glanz: { w: 26, h: 21, accent: GOLD, glow: 'warm', paint(p, lvl) {
+    for (let x = 0; x < 26; x++) { p(x, 20, WOOD[1]); if (x % 5 === 1) p(x, 19, WOOD[2]); p(x, 18, STEEL[2]); }
+    for (let y = 9; y < 16; y++) {
+      const a = 3 + Math.floor((y - 9) / 4), b = 23 - Math.floor((y - 9) / 4);
+      for (let x = a; x < b; x++) p(x, y, y === 9 ? WOOD[3] : x === a ? WOOD[3] : x === b - 1 ? WOOD[0] : y === 12 ? STEEL[1] : ramp(WOOD, 0.62 - (y - 9) * 0.05, x, y));
+    }
+    for (const x of [7, 13, 19]) for (let y = 10; y < 16; y += 2) p(x, y, STEEL[2]);
+    for (const cx of [7, 18]) for (let dy = -2; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) > 3) continue;
+      p(cx + dx, 17 + dy, dx === 0 && dy === -1 ? STEEL[3] : Math.abs(dx) + Math.abs(dy) < 2 ? STEEL[1] : STEEL[0]);
+    }
+    const hh = 1 + Math.min(6, Math.ceil(lvl * 0.8));
+    for (let x = 4; x < 22; x++) {
+      const top = 9 - Math.round(hh * Math.sin(((x - 4) / 18) * Math.PI));
+      for (let y = top; y < 9; y++) p(x, y, ramp(['#8a5a1a', '#b8892a', '#ffd25a', '#fff1b8'], 0.35 + (9 - y) / 10 + (hash(x, y, 3) - 0.5) * 0.5, x, y));
+    }
+    if (lvl >= 4) crystal(p, 11, 9 - hh, 3, GOLD);
+    if (lvl >= 6) crystal(p, 15, 9 - hh + 1, 3, TEAL);
+  }, anim(g, x, y, t, lvl) {
+    const k = (t * 0.3) % 1, hh = 1 + Math.min(6, Math.ceil(lvl * 0.8));
+    const gx = 5 + Math.round(k * 16);
+    const gy = 9 - Math.round(hh * Math.sin(((gx - 4) / 18) * Math.PI));
+    sparkle(g, x + gx, y + gy, Math.sin(k * Math.PI));
+  } },
+  // Flinke Welt: Sanduhr im Holzgestell, Sand läuft leise durch, Mondsteine je Stufe am Gestell
+  tempo: { w: 15, h: 27, accent: SKY, glow: 'cool', paint(p, lvl) {
+    for (let x = 0; x < 15; x++) { p(x, 0, WOOD[3]); p(x, 1, WOOD[1]); p(x, 25, WOOD[3]); p(x, 26, WOOD[1]); }
+    for (let y = 2; y < 25; y++) { p(1, y, y % 4 ? WOOD[2] : WOOD[3]); p(13, y, WOOD[0]); }
+    for (let y = 2; y < 25; y++) {
+      const hw = Math.max(1, Math.min(5, Math.round(Math.abs(y - 13) * 0.5)));
+      for (let x = 7 - hw; x <= 7 + hw; x++) p(x, y, x === 7 - hw ? '#cfe6ff' : x === 7 + hw ? '#1f2944' : '#2d3a5c');
+    }
+    for (let i = 0; i < Math.min(lvl, 8); i++) { p(13, 4 + i * 2.5, SKY[1]); }
+  }, anim(g, x, y, t) {
+    const cyc = (t / 20) % 1;
+    g.fillStyle = '#ffe9a8';
+    for (let yy = 3; yy < 25; yy++) {
+      const hw = Math.max(1, Math.min(5, Math.round(Math.abs(yy - 13) * 0.5))) - 1;
+      const top = yy < 13 && yy >= 4 + cyc * 8, bot = yy > 13 && yy >= 24 - cyc * 9;
+      if ((top || bot) && hw > 0) g.fillRect(x + 7 - hw + 1, y + yy, hw * 2 - 1, 1);
+    }
+    for (let yy = 13; yy < 24 - cyc * 9; yy++) if ((yy + Math.floor(t * 8)) % 2) g.fillRect(x + 7, y + yy, 1, 1);
+  } },
+  // Splitterquelle: Steinbecken mit Druse, rosa Splitter springen heraus
+  splitter: { w: 28, h: 20, accent: PINK, glow: 'pink', paint(p, lvl) {
+    for (let y = 12; y < 20; y++) {
+      const inset = y < 14 ? 14 - y : 0;
+      for (let x = 1 + inset; x < 27 - inset; x++) p(x, y, y === 12 ? STONE[3] : ramp(STONE, 0.75 - (y - 12) * 0.08 - (x > 24 ? 0.2 : 0) + (hash(x, y, 9) - 0.5) * 0.3, x, y));
+    }
+    for (let x = 4; x < 24; x++) p(x, 13, x % 6 ? '#3a6aa0' : '#7fd0ff');
+    for (let y = 4; y < 13; y++) for (let x = 8; x < 20; x++) {
+      const r = Math.hypot((x - 13.5) / 5.5, (y - 12) / 7.5);
+      if (r < 1) p(x, y, r > 0.78 ? STONE[2] : r > 0.6 ? '#5a2a5a' : '#2a1030');
+    }
+    const n = 2 + Math.min(5, lvl);
+    for (let i = 0; i < n; i++) crystal(p, 10 + Math.round((i / Math.max(1, n - 1)) * 6), 12, 3 + ((i * 5) % 4) + (lvl >= 6 ? 1 : 0), PINK);
+  }, anim(g, x, y, t, lvl) {
+    const n = 2 + Math.min(4, Math.ceil(lvl / 2));
+    for (let i = 0; i < n; i++) {
+      const k = (t * 0.45 + i / n) % 1;
+      const dx = (i % 2 ? 1 : -1) * (3 + i * 1.5) * k, dy = -14 * k + 18 * k * k;
+      g.fillStyle = i % 3 ? '#ff8adf' : '#ffd6f5';
+      g.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
+      g.fillRect(Math.round(x + 14 + dx), Math.round(y + 6 + dy), 1, 2);
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = '#d4f0ff'; g.fillRect(x + 5 + Math.floor((t * 3) % 17), y + 13, 1, 1);
+  } },
+  // Splittervorrat: Holzregal mit Einmachgläsern, je Stufe ein volles Glas mehr
+  vorrat: { w: 26, h: 26, accent: PINK, glow: 'pink', paint(p, lvl) {
+    for (let y = 2; y < 24; y++) for (let x = 2; x < 24; x++) if (y !== 12 && y !== 13) p(x, y, (x * 3 + y * 7) % 17 === 0 ? '#22140c' : y % 5 === 0 ? '#2e1c12' : '#3a2416');
+    for (let y = 0; y < 26; y++) { p(0, y, WOOD[3]); p(1, y, WOOD[2]); p(24, y, WOOD[1]); p(25, y, WOOD[0]); }
+    for (const sy of [0, 12, 24]) for (let x = 0; x < 26; x++) { p(x, sy, WOOD[3]); p(x, sy + 1, WOOD[1]); }
+    const jars = Math.min(8, lvl);
+    const slots: [number, number][] = [[3, 12], [9, 12], [15, 12], [20, 12], [3, 24], [9, 24], [15, 24], [20, 24]];
+    slots.forEach(([jx, jy], i) => {
+      const full = i < jars;
+      if (!full && i >= Math.max(2, jars + 1)) return; // leere Plätze bleiben frei, höchstens ein leeres Glas
+      for (let y = jy - 7; y < jy; y++) for (let x = jx; x < jx + 4; x++) {
+        if (y === jy - 7) { p(x, y, full ? '#c08a4a' : '#5a4436'); continue; }
+        p(x, y, x === jx ? '#8fa8c8' : full && y >= jy - 5 ? (x === jx + 1 ? '#ffd6f5' : (x + y) % 3 ? '#ff8adf' : '#b04a9e') : '#2a2a40');
+      }
+    });
+  }, anim(g, x, y, t, lvl) {
+    const jars = Math.min(8, lvl);
+    if (!jars) return;
+    const slots = [[3, 12], [9, 12], [15, 12], [20, 12], [3, 24], [9, 24], [15, 24], [20, 24]];
+    const i = Math.floor(t * 0.7) % jars, k = (t * 0.7) % 1;
+    sparkle(g, x + slots[i][0] + 2, y + slots[i][1] - 4, Math.sin(k * Math.PI) * 0.8, '#ffe6fa');
+  } },
+  // Kristallquelle: kleiner Kristallbaum, die Krone wird mit jeder Stufe voller
+  quelle: { w: 28, h: 32, accent: VIOL, glow: 'cool', paint(p, lvl) {
+    for (let x = 7; x < 21; x++) for (let y = 29; y < 32; y++) p(x, y, ramp(STONE, 0.65 - (y - 29) * 0.15 + (hash(x, y, 4) - 0.5) * 0.4, x, y));
+    for (let y = 13; y < 29; y++) { const w = y > 25 ? 4 : 3; for (let i = 0; i < w; i++) p(13 + i - (y > 25 ? 1 : 0), y, i === 0 ? WOOD[2] : i === w - 1 ? WOOD[0] : WOOD[1]); }
+    const branch = (x0: number, y0: number, dx: number, len: number) => { for (let i = 0; i < len; i++) p(x0 + dx * i, y0 - Math.floor(i * 0.7), i < 2 ? WOOD[1] : WOOD[0]); };
+    branch(13, 20, -1, 8); branch(15, 19, 1, 8); branch(13, 15, -1, 5); branch(15, 14, 1, 5); branch(14, 13, 0, 5);
+    const spots: [number, number, Pal3][] = [[5, 16, VIOL], [21, 15, TEAL], [8, 12, PINK], [18, 11, VIOL], [13, 9, GOLD], [3, 20, TEAL], [24, 19, PINK], [9, 7, VIOL], [17, 6, TEAL], [13, 4, PINK]];
+    spots.slice(0, 3 + Math.min(7, lvl)).forEach(([x, y, pal], i) => crystal(p, x, y, 4 + (i % 3), pal, i % 4 === 0));
+  }, anim(g, x, y, t, lvl) {
+    const n = 3 + Math.min(7, lvl);
+    const spots = [[6, 13], [22, 12], [9, 9], [19, 8], [14, 6], [4, 17], [25, 16], [10, 4], [18, 3], [14, 1]];
+    const i = Math.floor(t * 0.8) % n, k = (t * 0.8) % 1;
+    sparkle(g, x + spots[i][0], y + spots[i][1], Math.sin(k * Math.PI) * 0.9);
+  } },
+};
+
+/** Steinsockel mit Stufen-Kristallen vorn (WELT_MAX Plätze) */
+function paintPlinth(p: Px, w: number, lvl: number, accent: Pal3, open: boolean) {
+  for (let y = 0; y < 7; y++) for (let x = 0; x < w; x++) {
+    if (y === 0 && (x === 0 || x === w - 1)) continue;
+    p(x, y, y === 0 ? STONE[3] : ramp(STONE, 0.72 - y * 0.08 - (x > w - 4 ? 0.22 : 0) + (hash(x, y, 7) - 0.5) * 0.25, x, y));
+  }
+  p(3, 3, STONE[0]); p(4, 4, STONE[0]); p(w - 6, 2, STONE[0]);
+  if (!open) return;
+  const gap = Math.max(2, Math.floor((w - 4) / WELT_MAX));
+  const x0 = Math.round((w - gap * (WELT_MAX - 1)) / 2);
+  for (let i = 0; i < WELT_MAX; i++) {
+    const x = x0 + i * gap;
+    if (i < lvl) { p(x, 2, accent[0]); p(x, 3, accent[1]); p(x, 4, accent[2]); }
+    else p(x, 4, STONE[0]);
+  }
+}
+
+/** Bild eines Dings mit Sockel (für Grotte und Karte) */
+function stationImage(u: WeltUpDef, lvl: number, open: boolean): HTMLCanvasElement {
+  const art = STATIONS[u.icon];
+  const pw = Math.max(art.w + 4, 22);
+  const img = bake(pw, art.h + 7, p => {
+    const ox = Math.round((pw - art.w) / 2);
+    art.paint((x, y, c) => p(x + ox, y, c), open ? lvl : 0);
+    paintPlinth((x, y, c) => p(x, y + art.h, c), pw, lvl, art.accent, open);
+  });
+  return open ? img : silhouette(img);
+}
+
+interface Station { u: WeltUpDef; art: StationArt; x: number; y: number; img: HTMLCanvasElement; key: string; hover: number; pop: number }
+
+let cur: WeltRaum | null = null;
+export const weltRaumOpen = () => !!cur;
+
+export function openWeltRaum(game: Game, onClose?: () => void) {
+  if (cur) return;
+  cur = new WeltRaum(game, onClose);
+}
+
+class WeltRaum {
+  private root: HTMLElement;
+  private cv: HTMLCanvasElement;
+  private g: CanvasRenderingContext2D;
+  private bg: HTMLCanvasElement | null = null;
+  private W = 240; private H = SCENE_H; private scale = 2;
+  private st: Station[] = [];
+  private sel: Station | null = null;
+  private hot: Station | null = null;
+  private t = 0;
+  private last = performance.now();
+  private raf = 0;
+  private flies: { x: number; y: number; p: number; v: number }[] = [];
+  private bits: { x: number; y: number; vx: number; vy: number; life: number; c: string }[] = [];
+  private lamps: { x: number; y: number; kind: string; r: number }[] = [];
+  private bulbs: { x: number; y: number; c: string; k: string }[] = [];
+  private fire = { x: 0, y: 0 };
+  private iris = 0;
+  private closing = -1;
+
+  constructor(private game: Game, private onClose?: () => void) {
+    this.root = document.createElement('div');
+    this.root.id = 'weltraum';
+    this.root.innerHTML = `
+      <canvas class="wr-cv"></canvas>
+      <div class="wr-top"><div class="wr-lvl"><b>Weltenbruch ${roman(welt(game.s).n)}</b><span class="wr-gems"></span></div>
+        <button class="wr-back">◀ Zurück</button>
+        <div class="wr-kris"><i class="wr-k"></i><b></b><small>Urkristalle</small></div></div>
+      <div class="wr-tag" hidden></div>
+      <div class="wr-card" hidden></div>
+      <div class="wr-bar"></div>`;
+    document.body.append(this.root);
+    this.cv = this.root.querySelector('.wr-cv')!;
+    this.g = this.cv.getContext('2d')!;
+    game.parkOpen = true; // Welt nicht malen, solange die Grotte offen ist
+    this.root.querySelector('.wr-back')!.addEventListener('click', () => this.close());
+    this.cv.addEventListener('pointermove', e => this.hover(e));
+    this.cv.addEventListener('pointerleave', () => { this.hot = null; this.showTag(); });
+    this.cv.addEventListener('click', e => this.click(e));
+    addEventListener('keydown', this.onKey);
+    addEventListener('resize', this.fit);
+    this.fit();
+    this.renderHud();
+    sfx('ultra', 0.7);
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  private onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    if (this.sel) { this.select(null); return; }
+    this.close();
+  };
+
+  private fit = () => {
+    this.scale = Math.max(1, Math.floor(innerHeight / SCENE_H));
+    this.W = Math.ceil(innerWidth / this.scale);
+    this.H = Math.ceil(innerHeight / this.scale);
+    this.cv.width = this.W; this.cv.height = this.H;
+    this.cv.style.width = `${this.W * this.scale}px`;
+    this.cv.style.height = `${this.H * this.scale}px`;
+    this.root.style.setProperty('--wr', String(this.scale));
+    this.layout();
+    this.bakeBg();
+  };
+
+  private floorY(x: number) { return Math.round(this.H * 0.62 + Math.sin(x * 0.05) * 1.5 + (noise(x, 0, 21, 14) - 0.5) * 3); }
+  /** Höhlen-Hohlraum: weiter Bogen mit welligem Rand */
+  private inside(x: number, y: number) {
+    const nx = (x - this.W / 2) / (this.W * 0.54), ny = (y - this.H * 0.82) / (this.H * 0.78);
+    return nx * nx + ny * ny < 1 + (noise(x, y, 5, 9) - 0.5) * 0.2;
+  }
+
+  /** Dinge auf dem Boden: außen etwas weiter hinten, Mitte vorn; Lagerfeuer hinten in der Mitte */
+  private layout() {
+    const W = this.W, H = this.H, n = WELT_UPS.length;
+    const old = new Map(this.st.map(c => [c.u.id, c]));
+    // Lagerfeuer in der Mitte, die Dinge links und rechts davon im Halbkreis
+    const gap = 74, side = Math.ceil(n / 2);
+    const room = Math.max(side * 30, (W - gap) / 2 - 16);
+    const step = room / side;
+    this.st = WELT_UPS.map((u, i) => {
+      const left = i < side, j = left ? i : i - side;
+      const x = Math.round(left ? 16 + step * (j + 0.5) : W / 2 + gap / 2 + step * (j + 0.5));
+      const out = Math.abs(x - W / 2) / (W / 2);
+      const y = Math.round(H * (0.86 - out * 0.06));
+      const o = old.get(u.id);
+      return { u, art: STATIONS[u.icon], x, y, img: o?.img ?? document.createElement('canvas'), key: o?.key ?? '', hover: o?.hover ?? 0, pop: 0 };
+    });
+    this.fire = { x: Math.round(W / 2), y: Math.round(H * 0.72) };
+    this.refreshImages();
+    let a = 99;
+    const r = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
+    this.flies = Array.from({ length: Math.round(W / 9) }, () => ({ x: r() * W, y: H * (0.22 + r() * 0.45), p: r() * 6.28, v: 0.25 + r() * 0.5 }));
+  }
+
+  private refreshImages() {
+    const s = this.game.s;
+    for (const c of this.st) {
+      const open = weltUpOpen(s, c.u), lvl = weltLevel(s, c.u.id), key = `${open}:${lvl}`;
+      if (key !== c.key) { c.img = stationImage(c.u, lvl, open); c.key = key; }
+    }
+  }
+
+  /** Hintergrund einmal je Größe: Fels, Rückwand mit Kristall-Adern, Boden mit Moos, Deko aus dem Spiel */
+  private bakeBg() {
+    const W = this.W, H = this.H;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    const im = g.createImageData(W, H), d = im.data;
+    const put = (x: number, y: number, hex: string) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const i = (y * W + x) * 4, v = parseInt(hex.slice(1), 16);
+      d[i] = v >> 16; d[i + 1] = (v >> 8) & 255; d[i + 2] = v & 255; d[i + 3] = 255;
+    };
+    const ROCK = ['#0f0914', '#170e1e', '#21152a', '#2c1c35', '#382542'];
+    const WALL = ['#1d1328', '#261a33', '#31213f', '#3d2a4b', '#4a3457', '#57405f'];
+    const EARTH = ['#1c1219', '#271922', '#33212c', '#402a37'];
+    const inn: boolean[] = new Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) inn[y * W + x] = this.inside(x, y);
+    const isIn = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && inn[y * W + x];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const n1 = noise(x, y, 1, 7), n2 = noise(x, y, 2, 3);
+      if (!isIn(x, y)) {
+        // vorderer Fels: Brocken-Struktur aus zwei Rauschen, Fugen dunkel
+        const edge = isIn(x + 1, y) || isIn(x - 1, y) || isIn(x, y + 1) || isIn(x, y - 1);
+        const crack = Math.abs(noise(x, y, 11, 6) - 0.5) < 0.03;
+        put(x, y, edge ? OUT : crack ? ROCK[0] : ramp(ROCK, n1 * 0.75 + n2 * 0.25, x, y));
+        continue;
+      }
+      const fy = this.floorY(x);
+      if (y >= fy) { // Boden: Erde, oben Moos mit Grasbüscheln
+        const top = y - fy;
+        const moss = top < 2 && noise(x, 0, 8, 6) > 0.32;
+        put(x, y, moss ? (top === 0 ? '#5c8f5a' : '#3f6b4a') : top === 0 ? '#4a3340' : ramp(EARTH, 0.85 - top / (H - fy) * 0.75 + (n2 - 0.5) * 0.35, x, y));
+        if (top === 0 && moss && hash(x, 3, 8) > 0.82) { put(x, y - 1, '#5c8f5a'); if (hash(x, 4, 8) > 0.5) put(x, y - 2, '#7cb06a'); }
+        if (top > 3 && hash(x, y, 31) > 0.985) { put(x, y, '#5a4450'); put(x + 1, y, '#3d2a34'); } // Kiesel
+        continue;
+      }
+      // Rückwand: zur Mitte wärmer und heller, Schichten, Felsplatten
+      const mid = 1 - Math.min(1, Math.abs(x - W / 2) / (W * 0.55));
+      const band = Math.sin(y * 0.4 + n1 * 5) * 0.07;
+      const slab = Math.abs(noise(x * 0.6, y, 13, 8) - 0.5) < 0.025 ? -0.25 : 0;
+      put(x, y, ramp(WALL, 0.18 + mid * 0.38 + (y / H) * 0.22 + band + slab + (n2 - 0.5) * 0.22, x, y));
+    }
+    // Lichtkante innen am Fels oben/seitlich
+    for (let y = 1; y < H; y++) for (let x = 1; x < W - 1; x++)
+      if (isIn(x, y) && y < this.floorY(x) && (!isIn(x, y - 1) || !isIn(x - 1, y) || !isIn(x + 1, y))) put(x, y, '#4a3557');
+    // Kristall-Adern auf der Rückwand (schräg, abgebrochen) mit kleinen Kristallen
+    const veins: Pal3[] = [PINK, TEAL, GOLD, VIOL];
+    let seed = 7;
+    const r = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const pp: Px = (x, y, col) => put(Math.round(x), Math.round(y), col);
+    for (let v = 0; v < Math.round(W / 22); v++) {
+      const pal = veins[v % veins.length];
+      let x = r() * W, y = H * (0.14 + r() * 0.38);
+      const dx = r() < 0.5 ? 1 : -1, len = 12 + r() * 24;
+      for (let i = 0; i < len; i++) {
+        const px = Math.round(x), py = Math.round(y);
+        if (isIn(px, py) && py < this.floorY(px) - 4 && hash(px, py, 77) > 0.12) {
+          // Riss im Fels: dunkle Fuge, darunter helle Kante, ab und zu ein Glitzern der Ader
+          put(px, py, '#140c1c'); put(px, py + 1, '#4f3a5c');
+          if (i % 7 === 3) put(px, py, pal[1]);
+        }
+        x += dx * (0.8 + r() * 0.6); y += (r() - 0.35) * 0.9;
+      }
+      const cx = Math.round(x), cy = Math.round(y);
+      if (isIn(cx, cy - 4) && cy < this.floorY(cx) - 6) { crystal(pp, cx, cy, 5, pal); crystal(pp, cx + 3, cy, 3, pal); crystal(pp, cx - 3, cy, 2, pal); }
+    }
+    g.putImageData(im, 0, 0);
+    // Deko aus den Spiel-Sprites: Tropfsteine, Kristalle, Pilze, Laternen, Wurzeln
+    const ds = (sheet: string, anim: string, x: number, y: number, frame = 0, flip = false) => {
+      if (hasAnim(sheet, anim)) drawSprite(g, sheet, anim, 0, x, y, { frame, flip });
+    };
+    const fy = (x: number) => this.floorY(Math.round(x));
+    for (let x = 10; x < W - 10; x += 12 + Math.floor(hash(x, 1, 3) * 12)) {
+      let y = 0; while (y < H && !isIn(x, y)) y++;
+      if (y > 1 && y < H * 0.45) ds('cave_deco', 'stalactite', x, y + 7, 0, hash(x, 2) > 0.5);
+    }
+    // Seiten: gemütliche Kristall- und Pilzecken
+    const corner = (x0: number, dir: number, list: [string, number][]) =>
+      list.forEach(([a, f], i) => { const x = x0 + dir * i * 10; ds('cave_deco', a, x, fy(x) - 7, f, dir < 0); });
+    corner(Math.round(W * 0.04), 1, [['giant_shroom', 0], ['crystal_cluster', 1], ['mushroom_glow', 0]]);
+    corner(Math.round(W * 0.96), -1, [['crystal_big', 0], ['geode', 0], ['mushroom_glow', 0]]);
+    this.lamps = [
+      { x: Math.round(W * 0.04 + 10), y: fy(W * 0.04 + 10) - 9, kind: 'pink', r: 2 },
+      { x: Math.round(W * 0.04 + 20), y: fy(W * 0.04 + 20) - 6, kind: 'moss', r: 1 },
+      { x: Math.round(W * 0.96), y: fy(W * 0.96) - 9, kind: 'cool', r: 2 },
+      { x: Math.round(W * 0.96 - 20), y: fy(W * 0.96 - 20) - 6, kind: 'moss', r: 1 },
+    ];
+    for (const k of [0.2, 0.8]) {
+      const x = Math.round(W * k), y = Math.round(H * 0.4);
+      ds('cave_deco', 'lantern_wall', x, y);
+      this.lamps.push({ x, y: y + 1, kind: 'warm', r: 3 });
+    }
+    for (const [k, a, f, kind] of [[0.31, 'crystal_cluster', 2, 'pink'], [0.69, 'crystal_cluster', 0, 'cool'], [0.12, 'gems_pink', 0, 'pink'], [0.88, 'gems_teal', 0, 'cool']] as const) {
+      // auf kleinen Felsvorsprüngen an der Wand (unten am Boden stehen die Welt-Dinge)
+      const x = Math.round(W * k), y = Math.round(H * (k === 0.31 || k === 0.69 ? 0.47 : 0.36));
+      g.fillStyle = OUT; g.fillRect(x - 8, y - 1, 17, 4);
+      g.fillStyle = '#5b4468'; g.fillRect(x - 7, y - 1, 15, 1);
+      g.fillStyle = '#3d2a4b'; g.fillRect(x - 7, y, 15, 2);
+      g.fillStyle = '#261a33'; g.fillRect(x - 5, y + 2, 11, 1);
+      ds('cave_deco', a, x, y - 8, f, k > 0.5);
+      this.lamps.push({ x, y: y - 9, kind, r: 2 });
+    }
+    ds('cave_deco', 'roots_hang', Math.round(W * 0.36), Math.round(H * 0.14), 0);
+    ds('cave_deco', 'root_lamp', Math.round(W * 0.62), Math.round(H * 0.16), 0);
+    this.lamps.push({ x: Math.round(W * 0.62), y: Math.round(H * 0.16) + 4, kind: 'warm', r: 2 });
+    // Lagerfeuer-Platz
+    const f = this.fire;
+    ds('cave_deco', 'rug', f.x, f.y + 3);
+    ds('cave_deco', 'moss_patch', f.x - 34, fy(f.x - 34) - 3);
+    ds('cave_deco', 'moss_patch', f.x + 36, fy(f.x + 36) - 3, 0, true);
+    // Lichterkette: Bogen über die Höhle, Birnen bunt
+    this.bulbs = [];
+    const bc: [string, string][] = [['#ffd25a', 'warm'], ['#ff8adf', 'pink'], ['#5fe0c8', 'cool'], ['#a78bff', 'pink'], ['#ff9a5a', 'warm']];
+    const x0 = Math.round(W * 0.12), x1 = Math.round(W * 0.88), yy = Math.round(H * 0.2);
+    let prev = -1;
+    for (let x = x0; x <= x1; x++) {
+      const k = (x - x0) / (x1 - x0), y = Math.round(yy + Math.sin(k * Math.PI) * H * 0.1);
+      if (!isIn(x, y)) continue;
+      g.fillStyle = '#120a18'; g.fillRect(x, y, 1, 1);
+      if (prev >= 0 && Math.abs(y - prev) > 1) g.fillRect(x, Math.min(y, prev) + 1, 1, Math.abs(y - prev) - 1);
+      prev = y;
+      if ((x - x0) % 9 === 4) { const [col, kind] = bc[this.bulbs.length % bc.length]; this.bulbs.push({ x, y: y + 1, c: col, k: kind }); }
+    }
+    for (const b of this.bulbs) { g.fillStyle = OUT; g.fillRect(b.x - 1, b.y, 3, 3); g.fillStyle = b.c; g.fillRect(b.x, b.y + 1, 1, 1); }
+    // Rand dunkler (Blick zur Mitte)
+    const vg = g.createRadialGradient(W / 2, H * 0.6, H * 0.35, W / 2, H * 0.6, W * 0.72);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,2,12,.5)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    this.bg = c;
+  }
+
+  private frame = (now: number) => {
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    this.t += dt;
+    if (this.closing >= 0) {
+      this.closing += dt;
+      if (this.closing > 0.35) { this.finish(); return; }
+    } else this.iris = Math.min(1, this.iris + dt * 2.2);
+    for (const c of this.st) {
+      c.hover += ((c === this.sel || c === this.hot ? 1 : 0) - c.hover) * Math.min(1, dt * 10);
+      c.pop = Math.max(0, c.pop - dt * 3);
+    }
+    for (const b of this.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt; b.life -= dt; }
+    this.bits = this.bits.filter(b => b.life > 0);
+    this.draw();
+    this.placeCard();
+    this.raf = requestAnimationFrame(this.frame);
+  };
+
+  private glow(x: number, y: number, kind: string, scale: number, alpha: number) {
+    if (alpha > 0.01) drawSprite(this.g, 'light_glow', kind, 0, Math.round(x), Math.round(y), { scale, alpha: Math.min(1, alpha) });
+  }
+
+  private draw() {
+    const g = this.g, W = this.W, H = this.H, t = this.t, s = this.game.s;
+    g.imageSmoothingEnabled = false;
+    if (this.bg) g.drawImage(this.bg, 0, 0);
+    // Lagerfeuer mit Krümeln, Becher und Katze
+    const f = this.fire;
+    drawSprite(g, 'cozy_big', 'campfire', t, f.x, f.y - 8);
+    const sit = (sheet: string, anim: string, x: number, flip: boolean, ph: number) =>
+      drawSprite(g, sheet, hasAnim(sheet, anim) ? anim : 'idle', t + ph, x, f.y - 6, { flip });
+    sit('krumel', 'sit', f.x - 17, false, 0);
+    sit('krumel_kristall', 'hum', f.x + 17, true, 1.3);
+    if (hasAnim('cozy', 'mug_steam')) drawSprite(g, 'cozy', 'mug_steam', t, f.x - 27, f.y - 5);
+    if (hasAnim('cozy', 'cat_sleep')) drawSprite(g, 'cozy', 'cat_sleep', t, f.x + 28, f.y - 5, { flip: true });
+    for (const c of [...this.st].sort((a, b) => a.y - b.y)) this.drawStation(c);
+    for (const b of this.bits) { g.globalAlpha = Math.min(1, b.life * 2); g.fillStyle = b.c; g.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); }
+    g.globalAlpha = 1;
+    // Licht: weich und bunt, nie grell
+    g.globalCompositeOperation = 'screen';
+    this.glow(f.x, f.y - 10, 'warm', 4, 0.5 + 0.05 * Math.sin(t * 5) + 0.03 * Math.sin(t * 13));
+    for (const l of this.lamps) this.glow(l.x, l.y, l.kind, l.r, 0.35);
+    for (const b of this.bulbs) this.glow(b.x, b.y + 1, b.k, 1, 0.3 + 0.06 * Math.sin(t * 0.8 + b.x));
+    for (const c of this.st) if (weltUpOpen(s, c.u))
+      this.glow(c.x, c.y - c.img.height * 0.6, c.art.glow, 2, 0.14 + weltLevel(s, c.u.id) * 0.025 + c.hover * 0.16);
+    for (const w of this.flies) {
+      const x = Math.round((w.x + Math.sin(t * w.v + w.p) * 10 + W) % W), y = Math.round(w.y + Math.sin(t * w.v * 1.7 + w.p * 2) * 5);
+      const a = 0.3 + 0.3 * Math.sin(t * 1.2 + w.p);
+      g.globalAlpha = a; g.fillStyle = '#d8ff8a'; g.fillRect(x, y, 1, 1); g.globalAlpha = 1;
+      this.glow(x, y, 'moss', 1, a * 0.35);
+    }
+    g.globalCompositeOperation = 'source-over';
+    // Iris beim Ein- und Ausblenden
+    const k = this.closing >= 0 ? 1 - this.closing / 0.35 : this.iris;
+    if (k < 1) {
+      g.fillStyle = '#05020c';
+      const r = Math.max(0, k) * Math.hypot(W, H) * 0.6;
+      g.beginPath(); g.rect(0, 0, W, H); g.arc(W / 2, H * 0.6, r, 0, Math.PI * 2, true); g.fill();
+    }
+  }
+
+  private drawStation(c: Station) {
+    const g = this.g, s = this.game.s;
+    const open = weltUpOpen(s, c.u), lvl = weltLevel(s, c.u.id);
+    const lift = Math.round(Math.sin(c.pop * Math.PI) * 3);
+    const x = Math.round(c.x - c.img.width / 2), y = Math.round(c.y - c.img.height) - lift;
+    g.globalAlpha = 0.45; g.fillStyle = '#05020a';
+    g.fillRect(x + 2, c.y - 1, c.img.width - 4, 2); g.fillRect(x + 5, c.y + 1, c.img.width - 10, 1);
+    g.globalAlpha = 1;
+    g.drawImage(c.img, x, y);
+    const pw = c.img.width - 2, ox = Math.round((pw - c.art.w) / 2) + 1;
+    if (open) c.art.anim?.(g, x + ox, y + 1, this.t, lvl);
+    else { // Fragezeichen über dem Schattenriss
+      const qx = Math.round(c.x) - 1, qy = y + Math.round(c.art.h / 2) - 3;
+      g.fillStyle = '#7a6a96';
+      for (const [dx, dy] of [[0, 0], [1, 0], [2, 0], [3, 1], [2, 2], [1, 3], [1, 5]]) g.fillRect(qx + dx, qy + dy, 1, 1);
+    }
+    // Kaufbar: kleiner goldener Pfeil, der sanft wippt
+    if (open && lvl < WELT_MAX && welt(s).kristall >= weltCost(lvl)) {
+      const ay = y - 7 + Math.round(Math.sin(this.t * 3) * 1.5), ax = Math.round(c.x);
+      g.fillStyle = OUT; g.fillRect(ax - 3, ay - 1, 7, 2); g.fillRect(ax - 2, ay + 1, 5, 1); g.fillRect(ax - 1, ay + 2, 3, 1); g.fillRect(ax, ay + 3, 1, 1);
+      g.fillStyle = '#ffd25a'; g.fillRect(ax - 2, ay, 5, 1); g.fillRect(ax - 1, ay + 1, 3, 1); g.fillRect(ax, ay + 2, 1, 1);
+    }
+    // Hover/Auswahl: goldene Ecken wie im Spiel
+    if (c.hover > 0.3) {
+      g.globalAlpha = Math.min(1, c.hover);
+      g.fillStyle = '#ffd25a';
+      const x0 = x - 2, y0 = y - 2, x1 = x + c.img.width + 1, y1 = y + c.img.height + 1;
+      for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]])
+        g.fillRect(Math.min(cx, cx + sx * 2), cy, 3, 1), g.fillRect(cx, Math.min(cy, cy + sy * 2), 1, 3);
+      g.globalAlpha = 1;
+    }
+  }
+
+  private toScene(e: MouseEvent) {
+    const r = this.cv.getBoundingClientRect();
+    return [(e.clientX - r.left) / this.scale, (e.clientY - r.top) / this.scale];
+  }
+  private stationAt(e: MouseEvent): Station | null {
+    const [mx, my] = this.toScene(e);
+    let best: Station | null = null;
+    for (const c of [...this.st].sort((a, b) => a.y - b.y)) {
+      const hw = c.img.width / 2 + 2;
+      if (mx > c.x - hw && mx < c.x + hw && my > c.y - c.img.height - 4 && my < c.y + 3) best = c;
+    }
+    return best;
+  }
+  private hover(e: MouseEvent) {
+    const c = this.stationAt(e);
+    if (c !== this.hot) { this.hot = c; this.cv.style.cursor = c ? 'pointer' : 'default'; this.showTag(); }
+  }
+  /** Name über dem Ding beim Drüberfahren */
+  private showTag() {
+    const tag = this.root.querySelector<HTMLElement>('.wr-tag')!;
+    const c = this.hot;
+    if (!c || c === this.sel) { tag.hidden = true; return; }
+    tag.textContent = weltUpOpen(this.game.s, c.u) ? c.u.name : '???';
+    tag.hidden = false;
+    tag.style.left = `${Math.round(c.x * this.scale - tag.offsetWidth / 2)}px`;
+    tag.style.top = `${Math.round((c.y - c.img.height - 9) * this.scale - tag.offsetHeight)}px`;
+  }
+  private click(e: MouseEvent) {
+    const c = this.stationAt(e);
+    this.select(c === this.sel ? null : c);
+    this.showTag();
+    if (c) sfx('tab');
+  }
+
+  private select(c: Station | null) {
+    this.sel = c;
+    const card = this.root.querySelector<HTMLElement>('.wr-card')!;
+    if (!c) { card.hidden = true; return; }
+    this.renderCard();
+    card.hidden = false;
+    card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+  }
+
+  private renderCard() {
+    const c = this.sel, card = this.root.querySelector<HTMLElement>('.wr-card')!;
+    if (!c) return;
+    const s = this.game.s, u = c.u;
+    const open = weltUpOpen(s, u), l = weltLevel(s, u.id), max = l >= WELT_MAX;
+    const cost = weltCost(l), have = welt(s).kristall;
+    card.innerHTML = open ? `
+      <div class="wr-ch"><canvas class="wr-ic"></canvas><div><b>${esc(u.name)}</b><small>Stufe ${l} / ${WELT_MAX}</small></div></div>
+      <p>${esc(u.desc)}</p>
+      <div class="wr-bonus">${l ? esc(u.text(l)) : 'Noch nichts'}${max ? '' : ` <span>→</span> ${esc(u.text(l + 1))}`}</div>
+      ${max ? '<div class="wr-max">Ganz ausgebaut</div>' : `<div class="wr-cost">Kosten <i class="wr-k"></i> <b>${fmt(cost)}</b></div>
+      <button class="wr-buy" ${have < cost ? 'disabled' : ''}>${have < cost ? `Fehlt: ${fmt(cost - have)}` : 'Kaufen'}</button>`}`
+      : `<div class="wr-ch"><canvas class="wr-ic"></canvas><div><b>Noch verborgen</b><small>ab dem ${u.needN}. Weltenbruch</small></div></div>
+      <p>Dieses Ding wacht mit dem nächsten Weltenbruch auf.</p>`;
+    const ic = card.querySelector<HTMLCanvasElement>('.wr-ic');
+    if (ic) { ic.width = c.img.width; ic.height = c.img.height; ic.getContext('2d')!.drawImage(c.img, 0, 0); }
+    card.querySelector('.wr-buy')?.addEventListener('click', () => {
+      if (!buyWeltUp(s, u.id)) return;
+      sfx('relic', 1.2);
+      this.game.refreshStats();
+      this.refreshImages();
+      c.pop = 1;
+      this.burst(c);
+      this.renderCard();
+      this.renderHud();
+    });
+  }
+
+  /** Kauf: Kristall-Splitter springen aus dem Ding (Farbe des Dings, kein Weiß-Blitz) */
+  private burst(c: Station) {
+    const pal = c.art.accent;
+    for (let i = 0; i < 18; i++) {
+      const a = -Math.PI / 2 + (i / 17 - 0.5) * 2.2;
+      this.bits.push({ x: c.x, y: c.y - c.img.height * 0.6, vx: Math.cos(a) * (18 + (i % 4) * 8), vy: Math.sin(a) * (30 + (i % 3) * 10), life: 0.8 + (i % 5) * 0.12, c: pal[i % 3] });
+    }
+  }
+
+  /** Karte neben dem gewählten Ding halten, nie unter der Leiste */
+  private placeCard() {
+    const c = this.sel;
+    if (!c) return;
+    const card = this.root.querySelector<HTMLElement>('.wr-card')!;
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    const hw = c.img.width / 2 + 6;
+    const right = (c.x + hw) * this.scale, left = (c.x - hw) * this.scale - cw;
+    let x = right + cw < innerWidth - 8 ? right : left;
+    x = Math.max(8, Math.min(innerWidth - cw - 8, x));
+    const bar = this.root.querySelector<HTMLElement>('.wr-bar')!.offsetTop;
+    let y = (c.y - c.img.height / 2) * this.scale - ch / 2;
+    y = Math.max(70, Math.min(bar - ch - 10, y));
+    card.style.left = `${Math.round(x)}px`; card.style.top = `${Math.round(y)}px`;
+  }
+
+  private renderHud() {
+    const s = this.game.s, w = welt(s);
+    this.root.querySelector('.wr-kris b')!.textContent = fmt(w.kristall);
+    this.root.querySelector('.wr-gems')!.innerHTML = Array.from({ length: Math.min(10, w.n) }, () => '<i class="wr-k"></i>').join('');
+    const bar = this.root.querySelector<HTMLElement>('.wr-bar')!;
+    const val = (u: WeltUpDef) => {
+      const l = weltLevel(s, u.id), st = WELT_STEP[u.id];
+      return u.id === 'urvorrat' ? `+${st * l}` : `+${Math.round(st * l * 100)} %`;
+    };
+    const short: Record<string, string> = { urkraft: 'Krümel-Kraft', urglanz: 'Erz', urtempo: 'Lauftempo', ursplitter: 'Kernsplitter', urvorrat: 'Start-Splitter', urquelle: 'Urkristalle' };
+    bar.innerHTML = WELT_UPS.filter(u => weltUpOpen(s, u)).map(u => `<div><b>${val(u)}</b><small>${short[u.id] ?? esc(u.name)}</small></div>`).join('');
+  }
+
+  private close() {
+    if (this.closing >= 0) return;
+    this.select(null);
+    this.closing = 0;
+  }
+
+  private finish() {
+    cancelAnimationFrame(this.raf);
+    removeEventListener('keydown', this.onKey);
+    removeEventListener('resize', this.fit);
+    this.root.remove();
+    this.game.parkOpen = false;
+    cur = null;
+    this.onClose?.();
+  }
+}

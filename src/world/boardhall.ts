@@ -8,6 +8,7 @@
  * Statische Teile liegen in einem Bild-Zwischenspeicher (neu nur, wenn sich die Halle verändert), je Bild kommen
  * nur Laternen, Lichtpunkte und Staub dazu. Vergleich mit dem alten Aussehen: `?halle=0` bzw. `game.boardHall.on = false`.
  */
+import { runAll, runSlice, type Job } from './slicejob';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { BLOCK } from './field';
 import { seamless } from './rockart';
@@ -16,7 +17,7 @@ import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 import { Spielstube } from './spielstube';
 import { STUBE_PAD } from '../data/spielstube';
-import { paintSlabs, paintUnder, UNDER_SIDE, UNDER_BELOW } from './underrock';
+import { paintSlabs, paintUnder, paintSideChunk, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -128,6 +129,10 @@ export class BoardHall {
   private underKey = '';
   /** Runde 30: weicher Fels-Saum zwischen Feld und Halle (statt gerader Schnittkante). */
   seam = true;
+  /** Runde 43: Fels-Kulisse links/rechts neben dem Feld und ringsum (Vergleich `?seitenfels=0`) */
+  sides = true;
+  private solidCv: HTMLCanvasElement | null = null;
+  private chunks = new Map<string, { key: string; cv: HTMLCanvasElement; used: number }>();
   private seamImg: HTMLCanvasElement | null = null;
   private seamKey = '';
   /** Runde 25: die Halle als gemütliche Spielstube (Möbel, Los-Bude, Klavier, Lichterketten). */
@@ -136,6 +141,7 @@ export class BoardHall {
     if (typeof location !== 'undefined' && /[?&]halle=0/.test(location.search)) this.on = false;
     if (typeof location !== 'undefined' && /[?&]unterfels=0/.test(location.search)) this.under = false;
     if (typeof location !== 'undefined' && /[?&]saum=0/.test(location.search)) this.seam = false;
+    if (typeof location !== 'undefined' && /[?&]seitenfels=0/.test(location.search)) this.sides = false;
     this.stube = new Spielstube(g);
   }
   /** Zwischenspeicher verwerfen (nach Umschalten der Stube). */
@@ -176,19 +182,23 @@ export class BoardHall {
     if (!this.on) return;
     const g = this.g, v = g.view, f = g.field;
     const b = this.box();
-    if (v.y1 < b.top || v.y0 > b.floor + 400) return;
     const depth = f.depth0 + f.span;
     const rock = wallRock(depth);
     // fester Fels drumherum
     const sk = `${rock}|${!!sheets.block}|${!!sheets.cave_wall}|${seamless('block')}`;
     if (sk !== this.solidKey || !this.solidPat) {
-      this.solidPat = ctx.createPattern(this.pattern(ctx, rock, 0.86, false), 'repeat');
+      this.solidCv = this.pattern(ctx, rock, 0.86, false);
+      this.solidPat = ctx.createPattern(this.solidCv, 'repeat');
       this.solidKey = sk;
       this.cacheKey = '';
     }
     const pad = 48;
     const bx0 = b.L - pad, bx1 = b.R + pad, by1 = b.floor + 40;
-    if (this.solidPat) {
+    const sideOn = this.sides && this.under;
+    g.fog.sideClear = sideOn;
+    if (sideOn) this.renderSides(ctx, b, bx0, bx1, by1, sk);
+    if (v.y1 < b.top || v.y0 > b.floor + 400) return;
+    if (this.solidPat && !sideOn) {
       this.solidPat.setTransform(new DOMMatrix().translate(0, b.top));
       ctx.fillStyle = this.solidPat;
       const top = b.top + 3; // die dunkle Linie unter dem Fels neben dem Feld bleibt
@@ -204,9 +214,9 @@ export class BoardHall {
     if (this.under) {
       const W = bx1 - bx0 + 2 * UNDER_SIDE, H = by1 - b.top + UNDER_BELOW;
       // Bild hängt nur von Größe und Halle ab (nicht von der Lage): wächst das Feld, wandert es mit, statt neu gemalt zu werden
-      const uk = `${W}|${H}|${bx1 - bx0}|${by1 - b.top}`;
+      const uk = `${W}|${H}|${bx1 - bx0}|${by1 - b.top}|${sideOn}`;
       if (uk !== this.underKey || !this.underImg) {
-        this.underImg = paintUnder(W, H, { x: UNDER_SIDE, y: 0, w: bx1 - bx0, h: by1 - b.top }, 0x5eed);
+        this.underImg = paintUnder(W, H, { x: UNDER_SIDE, y: 0, w: bx1 - bx0, h: by1 - b.top }, 0x5eed, !sideOn);
         this.underKey = uk;
       }
       const ux = bx0 - UNDER_SIDE;
@@ -220,7 +230,18 @@ export class BoardHall {
     // Halle aus dem Zwischenspeicher
     const pxo = g.px as unknown as { slotOn?: () => boolean };
     const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}|${this.stube.on}|${!!sheets.stube}|${!!pxo.slotOn?.()}|${g.boardLeft}|${g.boardRight}`;
-    if (key !== this.cacheKey || !this.cache) { this.cache = this.bake(ctx, b, rock); this.cacheKey = key; }
+    // Runde 43: gleiche Breite (Feld wächst, neue Ebene): neue Halle in Häppchen, bis dahin die alte an neuer Stelle
+    const same = `${b.L}|${b.R}|${this.stube.on}|${g.boardLeft}|${g.boardRight}`;
+    if (key !== this.cacheKey || !this.cache) {
+      if (this.cache && same === this.sameKey && typeof performance !== 'undefined') {
+        if (this.jobKey !== key) { this.jobKey = key; this.job = this.bake(ctx, b, rock); }
+        if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; this.cache = this.lastBake!; this.cacheKey = key; }
+      } else {
+        this.job = null; this.jobKey = '';
+        this.cache = runAll(this.bake(ctx, b, rock)); this.cacheKey = key;
+      }
+      this.sameKey = same;
+    }
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cache, bx0, b.top);
@@ -229,8 +250,12 @@ export class BoardHall {
     this.stube.render(ctx);
   }
 
+  private job: Job<HTMLCanvasElement> | null = null;
+  private jobKey = '';
+  private sameKey = '';
+  private lastBake: HTMLCanvasElement | null = null;
   /** Statische Halle: Rückwand, Fels mit Kante, Decke mit Tropfsteinen, Stützen, Boden, Deko. */
-  private bake(ctx: CanvasRenderingContext2D, b: HallBox, rock: string): HTMLCanvasElement {
+  private *bake(ctx: CanvasRenderingContext2D, b: HallBox, rock: string): Job<HTMLCanvasElement> {
     const pad = 48;
     const W = b.R - b.L + 2 * pad, H = b.floor - b.top + 40;
     const c = document.createElement('canvas');
@@ -239,6 +264,7 @@ export class BoardHall {
     x.imageSmoothingEnabled = false;
     const ox = b.L - pad; // Welt -> Bild: (wx - ox, wy - b.top)
     const hH = b.floor - b.top;
+    yield;
     // Rückwand (dunkler Fels, oben etwas heller vom Brett-Licht)
     const back = x.createPattern(this.pattern(ctx, rock, 0.5, true), 'repeat')!;
     x.fillStyle = back;
@@ -249,6 +275,7 @@ export class BoardHall {
     gr.addColorStop(1, 'rgba(10,5,22,0.35)');
     x.fillStyle = gr;
     x.fillRect(0, 0, W, hH);
+    yield;
     // warmer Raum-Schein (das Brett und die Laternen beleuchten die Rückwand), auch bei dunklem Tiefen-Gestein
     {
       const rg = x.createRadialGradient(W / 2, hH * 0.55, 10, W / 2, hH * 0.55, Math.max(W, hH) * 0.6);
@@ -262,6 +289,7 @@ export class BoardHall {
       x.fillRect(0, 0, W, hH);
       x.globalCompositeOperation = 'source-over';
     }
+    yield;
     // fester Fels: links/rechts der unregelmäßigen Wand und unter dem Boden
     const solid = x.createPattern(this.pattern(ctx, rock, 0.86, false), 'repeat')!;
     const wl: number[] = [], wr: number[] = [];
@@ -270,6 +298,7 @@ export class BoardHall {
       wl.push(b.L - ox + il); wr.push(b.R - ox - ir);
     }
     const inside = (px: number, py: number) => { const k = py >> 2; return py < hH && k < wl.length && px >= wl[k] && px < wr[k]; };
+    yield;
     // Runde 31: Rückwand mit Tiefe: große, flache Fels-Platten und Schatten an Wänden und Decke
     if (this.under) {
       paintSlabs(x, W, hH, 44, 0x7a11, 0.75, ox, b.top, inside);
@@ -289,8 +318,10 @@ export class BoardHall {
       x.fillRect(wr[k], k * 4, W - wr[k], 4);
     }
     x.fillRect(0, hH, W, H - hH);
+    yield;
     // Runde 31: dieselben Fels-Platten wie im Fels drumherum (`underrock`), nahtlos
     if (this.under) paintSlabs(x, W, H, 34, 0x5eed, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
+    yield;
     // Kante: dunkle Fuge außen, zarter Licht-Saum innen
     for (let k = 0; k < wl.length; k++) {
       const y = k * 4;
@@ -302,6 +333,7 @@ export class BoardHall {
       const m = wr[k + 1];
       if (m !== undefined && m !== wr[k]) { x.fillStyle = 'rgba(4,2,10,0.7)'; x.fillRect(Math.min(m, wr[k]), y + 3, Math.abs(m - wr[k]) + 1, 1); }
     }
+    yield;
     // Decke: Felsnasen und Tropfsteine (Mitte frei, dort fallen die Kugeln)
     const cx = (b.L + b.R) / 2 - ox;
     x.fillStyle = solid;
@@ -318,6 +350,7 @@ export class BoardHall {
     }
     x.fillStyle = 'rgba(4,2,10,0.5)';
     x.fillRect(0, 0, W, 1);
+    yield;
     // Boden: Steinkante mit Licht oben, darunter Fels
     const fy = hH;
     const fl = wl[wl.length - 1] ?? pad, fr = wr[wr.length - 1] ?? W - pad;
@@ -328,6 +361,7 @@ export class BoardHall {
       x.fillStyle = hz > 0.5 ? '#3a2d4c' : '#231a32';
       x.fillRect(px, fy - 2, hz > 0.7 ? 3 : 2, 1);
     }
+    yield;
     // Grubenholz: zwei Stützen mit Kopfbalken und Strebe
     const post = sheets.shaft_wall?.animations.post ? 'post' : null;
     const sideX = [b.L - ox + 22, b.R - ox - 22];
@@ -354,6 +388,7 @@ export class BoardHall {
       x.fillStyle = '#2a1f3a'; x.fillRect(sx - 5, bot - 3, 10, 3);
       x.fillStyle = '#4a3a5e'; x.fillRect(sx - 5, bot - 3, 10, 1);
     }
+    yield;
     // Boden-Deko: links Erz-Häufchen und Fässer, rechts Lore auf Schienen und Kisten; Pilze/Moos an den Wänden
     const deco = (sheet: string, an: string, wx: number, flip = false) => {
       if (!hasAnim(sheet, an)) return;
@@ -370,6 +405,7 @@ export class BoardHall {
     if (!stube && leftRoom > 96 && slotRight < L0 + 60) deco('env_small', 'crate', L0 + 64);
     deco('cave_deco', 'mushroom_glow', L0 + 6);
     if (!stube) deco('cave_deco', 'moss_patch', L0 + 30);
+    yield;
     // rechts
     const rightRoom = R0 - (this.g.boardRight - ox);
     if (!stube && rightRoom > 40) {
@@ -379,10 +415,12 @@ export class BoardHall {
     }
     deco('cave_deco', 'mushroom_glow', R0 - 4, true);
     if (!stube) deco('cave_deco', 'moss_patch', R0 - 54, true);
+    yield;
     // Wurzeln und Tropfsteine an den Decken-Ecken
     if (hasAnim('cozy', 'roots_hang')) { drawSprite(x, 'cozy', 'roots_hang', 0, b.L - ox + 44, 8, { frame: 0 }); drawSprite(x, 'cozy', 'roots_hang', 0, b.R - ox - 44, 8, { frame: 0, flip: true }); }
     if (hasAnim('cave_deco', 'stalactite')) { drawSprite(x, 'cave_deco', 'stalactite', 0, b.L - ox + 62, 10, { frame: 0 }); drawSprite(x, 'cave_deco', 'stalactite', 0, b.R - ox - 70, 10, { frame: 0, flip: true }); }
     void slotRight;
+    this.lastBake = c;
     return c;
   }
 
@@ -403,7 +441,9 @@ export class BoardHall {
     const g = this.g, v = g.view, f = g.field, b = this.box();
     const y0 = f.height - SEAM_UP, y1 = f.height + SEAM_DOWN;
     if (v.y1 < y0 || v.y0 > y1) return;
-    const x0 = Math.floor((Math.min(f.left, b.L) - SEAM_SIDE) / 4) * 4, x1 = Math.max(f.left + f.width, b.R) + SEAM_SIDE;
+    // Runde 43: mit Fels-Kulisse ringsum nur unter dem Feld (daneben gehen die Platten ohne Kante weiter)
+    const side = this.sides && this.under ? 0 : SEAM_SIDE;
+    const x0 = Math.floor((Math.min(f.left, side ? b.L : f.left) - side) / 4) * 4, x1 = Math.max(f.left + f.width, side ? b.R : 0) + side;
     const W = x1 - x0, H = y1 - y0, cx = (b.L + b.R) / 2;
     // ohne Höhe im Schlüssel: das Bild hängt nur relativ an der Feld-Kante (Muster-Lage = SEAM_UP), wächst das Feld, wandert es mit
     const key = `${x0}|${W}|${H}|${cx}|${this.solidKey}`;
@@ -416,6 +456,72 @@ export class BoardHall {
     ctx.drawImage(this.seamImg, x0, y0);
     ctx.imageSmoothingEnabled = sm;
   }
+
+  /**
+   * Runde 43 (Wunsch der Person: links/rechts vom Feld nur Schwarz, unten nicht durchgängig): Fels-Kulisse in
+   * Kacheln überall außerhalb des Felds (ab Feld-Oberkante), im selben Raster wie das Bild um die Halle. Das Bild
+   * um die Halle liegt darüber und hat dort die Deko; Kacheln lassen Deko dort und am Feldrand weg. Kacheln
+   * werden je Bild nur in einem Zeit-Budget neu gemalt, bis dahin bleibt die alte Kachel stehen.
+   */
+  private renderSides(ctx: CanvasRenderingContext2D, b: HallBox, bx0: number, bx1: number, by1: number, sk: string) {
+    const g = this.g, v = g.view, f = g.field, S = SIDE_CHUNK;
+    const base = this.solidCv;
+    if (!base || v.y1 < 0) return;
+    const fl = f.left, fr = f.left + f.width, fh = f.height;
+    const ux = bx0 - UNDER_SIDE, uy = b.top;
+    const uw = bx1 - bx0 + 2 * UNDER_SIDE, uh = by1 - b.top + UNDER_BELOW;
+    const key = `${sk}|${ux}|${uy}|${uw}|${uh}|${fl}|${fr}|${fh}`;
+    const i0 = Math.floor((v.x0 - ux) / S), i1 = Math.floor((v.x1 - ux) / S);
+    const j0 = Math.floor((Math.max(0, v.y0) - uy) / S), j1 = Math.floor((v.y1 - uy) / S);
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+    let painted = 0;
+    const frame = (this.chunkFrame = (this.chunkFrame + 1) | 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(v.x0, 0, v.x1 - v.x0, Math.max(0, v.y1));
+    ctx.rect(fl, 0, fr - fl, fh);
+    ctx.clip('evenodd');
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const wx = ux + i * S, wy = uy + j * S;
+      if (wy + S <= 0) continue;
+      if (wx >= fl && wx + S <= fr && wy + S <= fh) continue; // ganz im Feld
+      const id = `${i}|${j}`;
+      let e = this.chunks.get(id);
+      const fresh = e && e.key === key;
+      // neu malen im Zeit-Budget (mindestens eine Kachel je Bild); bis dahin alte Kachel bzw. schlichter Fels
+      if (!fresh && (painted === 0 || (typeof performance !== 'undefined' && performance.now() - t0 < 6))) {
+        const skip = (px: number, py: number) => {
+          const X = wx + px, Y = wy + py;
+          if (X > fl - 24 && X < fr + 24 && Y < fh + 24) return true; // Feld + Rand
+          return X > ux && X < ux + uw && Y > uy && Y < uy + uh; // dort hat das Bild um die Halle die Deko
+        };
+        const cv = paintSideChunk(i, j, 0x5eed, x => {
+          const pat = x.createPattern(base, 'repeat');
+          if (!pat) return;
+          pat.setTransform(new DOMMatrix().translate(-wx, uy - wy));
+          x.fillStyle = pat; x.fillRect(0, 0, S, S);
+        }, skip, S);
+        e = { key, cv, used: frame };
+        this.chunks.set(id, e);
+        painted++;
+      }
+      if (e) { e.used = frame; ctx.drawImage(e.cv, wx, wy); }
+      else if (this.solidPat) {
+        this.solidPat.setTransform(new DOMMatrix().translate(0, uy));
+        ctx.fillStyle = this.solidPat; ctx.fillRect(wx, wy, S, S);
+      }
+    }
+    ctx.imageSmoothingEnabled = sm;
+    ctx.restore();
+    // Speicher begrenzen: lange nicht gezeigte Kacheln weg
+    if (this.chunks.size > 140) {
+      const old = [...this.chunks.entries()].sort((a, b2) => a[1].used - b2[1].used);
+      for (let k = 0; k < old.length - 110; k++) this.chunks.delete(old[k][0]);
+    }
+  }
+  private chunkFrame = 0;
 
   private renderLive(ctx: CanvasRenderingContext2D, b: HallBox) {
     const g = this.g, t = g.time;

@@ -417,6 +417,42 @@ def rock_extra(kind, v):
     return t.img()
 
 
+def pore(t, glow):
+    """Glühende Pore: kleines dunkles Loch, Glut innen, ein heller Punkt."""
+    rng = t.rng
+    x, y = rng.randint(4, 10), rng.randint(4, 10)
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        t.lvl(x + dx, y + dy, 0)
+    t.put(x, y + 1, glow[0]); t.put(x + 1, y + 1, glow[1]); t.put(x + 1, y, glow[0])
+    t.lvl(x - 1, y - 1, 3); t.lvl(x, y - 1, 3)
+
+
+def hairline(t, glow):
+    """Haarriss: kurz, nur dunkle Glut, mit Lücken (kaum sichtbar, bricht die Wiederholung)."""
+    rng = t.rng
+    dx, dy = rng.choice(((1, 0), (1, 1), (0, 1), (1, -1)))
+    x, y = rng.randint(3, 8), rng.randint(4 if dy >= 0 else 8, 9 if dy >= 0 else 12)
+    for i in range(rng.randint(4, 6)):
+        if i != 2:
+            t.put(x, y, glow[0])
+        x += dx; y += dy
+        if rng.random() < .3:
+            y += rng.choice((-1, 1)) if dx else 0
+
+
+def knot(t, glow):
+    """Pochknoten: kleines Glut-Knötchen mit 2-3 kurzen Härchen in verschiedene Richtungen."""
+    rng = t.rng
+    x, y = rng.randint(5, 9), rng.randint(5, 9)
+    t.put(x, y, glow[1]); t.put(x + 1, y, glow[0]); t.put(x, y + 1, glow[0])
+    dirs = [(-1, -1), (2, -1), (-1, 2), (2, 1), (0, -2)]
+    rng.shuffle(dirs)
+    for ddx, ddy in dirs[:rng.randint(2, 3)]:
+        sx = 1 if ddx > 0 else (-1 if ddx < 0 else 0); sy = 1 if ddy > 0 else (-1 if ddy < 0 else 0)
+        for k in range(1, rng.randint(2, 4)):
+            t.put(x + sx * k + (1 if ddx > 1 else 0), y + sy * k, glow[0])
+
+
 def crack(t, glow, n=1):
     """Glühende Risse (nur innen), die sich verzweigen."""
     rng = t.rng
@@ -440,13 +476,17 @@ def deep_fabric(t, kind, feat):
     nur innen, nie über die volle Breite: sonst Reihen-Muster im randlosen Fels)."""
     rng = t.rng
     if kind in ("deep_kern", "deep_urfeuer"):
-        # gepresste, wellige Schichtfugen (Stücke) mit Lichtkante darüber
-        for k in range(rng.randint(1, 2)):
-            y0, x0, ph = rng.randint(4, 11), rng.randint(1, 4), rng.uniform(0, 6)
-            for x in range(x0, x0 + rng.randint(6, 10)):
-                y = y0 + round(math.sin(x / 3 + ph) * 1.1)
-                t.lvl(x, y, 1); t.lvl(x, y - 1, 3)
-        if kind == "deep_urfeuer" and feat % 2 == 0:   # Basalt-Zelle: kleine Fünfeck-Fuge
+        # Runde 43: gepresste Schichtfugen als gerade, leicht schräge Stücke mit Lücken (Sinus-Wellen sahen wie
+        # Würmer aus), nur auf jeder zweiten Variante
+        if feat % 2:
+            y0, x0, L = rng.randint(4, 11), rng.randint(1, 5), rng.randint(5, 9)
+            step = rng.choice((0, 0, 1, -1))
+            for i in range(L):
+                if rng.random() < .15:
+                    continue
+                y = y0 + (step if i >= L // 2 else 0)
+                t.lvl(x0 + i, y, 1); t.lvl(x0 + i, y - 1, 3)
+        if kind == "deep_urfeuer" and feat in (2, 6):   # Basalt-Zelle: kleine Fünfeck-Fuge
             cx, cy, r = rng.randint(5, 10), rng.randint(5, 10), rng.uniform(2.2, 3.2)
             for a in range(16):
                 ang = a / 16 * math.tau
@@ -464,11 +504,11 @@ def deep_fabric(t, kind, feat):
             d = 1 if 0 < i < w - 1 else 0
             t.lvl(cx + i, cy, 1); t.lvl(cx + i, cy + d, 1); t.lvl(cx + i, cy + d + 1, 3)
     elif kind == "deep_herz":
-        # Fasern: schräge weiche Stränge
-        for k in range(rng.randint(2, 3)):
-            x, y = rng.randint(2, 8), rng.randint(3, 8)
-            for i in range(rng.randint(4, 7)):
-                t.lvl(x + i, y + i // 2, 3 if k % 2 else 1)
+        # Fasern: kurze schräge Stränge, nur jede zweite Variante (Runde 43: weniger Strich-Muster)
+        if feat % 2:
+            x, y = rng.randint(2, 8), rng.randint(3, 9)
+            for i in range(rng.randint(3, 5)):
+                t.lvl(x + i, y + i // 2, 3)
     elif kind == "deep_jenseits":
         # Muschelbruch-Bogen wie Glas
         cx, cy, r = rng.randint(5, 10), rng.randint(6, 10), rng.uniform(2.5, 3.8)
@@ -487,9 +527,14 @@ def deep(t, kind, feat, plain):
         deep_fabric(t, kind, feat)
     g = GLOW[kind]
     if kind == "deep_kern":
-        if feat % 3 == 0:
+        # Runde 43: weniger gleiche Glut-Haken, dafür verschiedene Arten (Riss, Pore, Haarriss, Glutkorn, nichts)
+        if feat == 0:
             crack(t, g)
-        else:
+        elif feat == 3:
+            pore(t, g)
+        elif feat == 5:
+            hairline(t, g)
+        elif feat in (1, 6):
             t.put(rng.randint(3, 12), rng.randint(3, 12), g[2])
     elif kind == "deep_stern":
         for (x, y) in walk(t, 1, rng.randint(3, 12), 14, 1, 0, .6)[::3]:
@@ -510,20 +555,36 @@ def deep(t, kind, feat, plain):
                 a, r = k * .7, k * .32
                 t.lvl(cx + math.cos(a) * r, cy + math.sin(a) * r, 3)
     elif kind == "deep_urfeuer":
-        for _ in range(feat % 2):
+        if feat in (1, 5):       # Glutzunge, mal lang, mal kurz
             x = rng.randint(3, 12)
             y = 13
-            for k in range(rng.randint(4, 8)):
-                t.put(x, y, g[1] if k < 3 else g[0])
+            for k in range(rng.randint(3, 8) if feat == 1 else rng.randint(2, 4)):
+                t.put(x, y, g[1] if k < 2 else g[0])
                 y -= 1
                 x += rng.choice((-1, 0, 0, 1))
-            t.put(x, y, g[2])
-    elif kind == "deep_herz" and feat % 2 == 0:
-        for k in range(2):
-            pts = walk(t, rng.randint(2, 6), rng.randint(3, 12), 10 - k * 3, 1, 0, .6)
+            t.put(x, y, g[2] if feat == 1 else g[1])
+        elif feat == 3:
+            pore(t, g)
+        elif feat == 7:
+            hairline(t, g)
+    elif kind == "deep_herz":
+        # Runde 43 (Person: "Würmer" zu viel und zu oft): statt zwei gleicher Wellen-Linien auf jeder zweiten
+        # Variante je Variante eine andere Form: Ader mit Ast (dunkel, nur Kern hell), Pochknoten, Haarader, Korn
+        if feat == 0:
+            dx, dy = rng.choice(((1, 0), (0, 1), (1, 0)))
+            pts = walk(t, rng.randint(2, 5) if dx else rng.randint(4, 11), rng.randint(4, 11) if dx else 2,
+                       rng.randint(7, 11), dx, dy, .35)
             for i, (x, y) in enumerate(pts):
-                t.put(x, y, g[0] if i % 3 else g[1])
-        if feat % 2:
+                t.put(x, y, g[1] if len(pts) // 3 <= i <= len(pts) // 2 else g[0])
+            if len(pts) > 5:
+                bx, by = pts[len(pts) // 2]
+                for (x, y) in walk(t, bx, by, rng.randint(2, 4), dy, dx, .5)[1:]:
+                    t.put(x, y, g[0])
+        elif feat == 4:
+            knot(t, g)
+        elif feat == 6:
+            hairline(t, g)
+        elif feat == 3:
             t.put(rng.randint(3, 12), rng.randint(3, 12), g[2])
     elif kind == "deep_jenseits":
         o = rng.randint(-3, 3)

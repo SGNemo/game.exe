@@ -3,6 +3,17 @@ interface DesktopBridge {
   toggleFullscreen(): Promise<boolean>;
   onFullscreen(cb: (on: boolean) => void): Promise<boolean>;
   quit(): Promise<void>;
+  onUpdate?(cb: (st: DesktopUpdate) => void): Promise<DesktopUpdate>;
+  installUpdate?(): Promise<void>;
+}
+
+/** Stand eines Desktop-Updates (aus desktop/update.cjs). */
+export interface DesktopUpdate {
+  state: 'idle' | 'downloading' | 'ready' | 'error';
+  current: string;
+  version: string;
+  percent: number;
+  kind: 'setup' | 'portable';
 }
 
 function bridge(): DesktopBridge | null {
@@ -48,3 +59,14 @@ export function toggleFullscreen() {
 
 /** Desktop: Spiel beenden (speichert vorher über das normale beforeunload). */
 export function quitGame() { void bridge()?.quit(); }
+
+/** Desktop: meldet jede Änderung am Update (laden, fertig, Fehler). Im Browser passiert nichts. */
+export function onDesktopUpdate(cb: (st: DesktopUpdate) => void): boolean {
+  const b = bridge();
+  if (!b?.onUpdate) return false;
+  void b.onUpdate(cb).then(cb).catch(() => {});
+  return true;
+}
+
+/** Desktop: fertiges Update einspielen (Spiel startet neu) bzw. bei Fehler die Download-Seite öffnen. */
+export function installDesktopUpdate() { void bridge()?.installUpdate?.(); }

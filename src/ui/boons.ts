@@ -1,6 +1,6 @@
 // Runde 34: Fenster „Wähle einen Bonus“ (Boni-Wahl bei neuen Ebenen, Regeln in data/boons.ts).
 // Karten im Pixel-Stil mit eigenen kleinen Bildern (im Code gemalt, dunkler Rand automatisch), keine grellen Effekte.
-import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, THEME_BY_ID, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
 import type { Game } from '../world/game';
 import { ZONES } from '../data/zones';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
@@ -107,6 +107,9 @@ function cardHtml(d: BoonDef, have: number, i: number, all: Record<string, numbe
 }
 
 function haveHtml(game: Game): string {
+  return themeHtml(game) + haveList(game);
+}
+function haveList(game: Game): string {
   const have = game.boonState().have;
   const list = Object.entries(have).filter(([, n]) => n > 0);
   if (!list.length) return '<p class="bnone">Noch keine Boni in diesem Lauf.</p>';
@@ -120,8 +123,52 @@ function fillIcons(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('[data-icon]').forEach(el => { if (!el.firstChild) el.appendChild(boonIcon(el.dataset.icon!)); });
 }
 
+/** Runde 43: Schild „Lauf-Thema“ über den Boni. */
+function themeHtml(game: Game): string {
+  const t = THEME_BY_ID[game.boonState().theme ?? ''];
+  if (!t) return '';
+  return `<div class="btheme" style="--tc:${t.color}"><span class="bpic sm" data-icon="${t.icon}"></span><b>Lauf-Thema: ${esc(t.name)}</b> <span>${esc(t.text).replace(/ %/g, '&nbsp;%')}</span></div>`;
+}
+
+/** Runde 43: Thema für den Lauf wählen (ab dem 1. Kernbruch, einmal je Lauf). */
+function openThemes(game: Game, ids: string[]) {
+  const p = openModal(`
+    <h2>Wähle ein Thema für diesen Lauf</h2>
+    <p class="bsub">Jeder Lauf nach einem Kernbruch bekommt ein Thema: ein Plus, ein Minus, und passende Boni kommen öfter.</p>
+    <div class="bcards">${ids.map((id, i) => {
+      const t = THEME_BY_ID[id];
+      const favs = t.boons.map(x => BOON_BY_ID[x]?.name).filter(Boolean).slice(0, 3).join(', ');
+      return `<button class="bcard tcard" data-id="${id}" style="--i:${i};--tc:${t.color}">
+        <span class="brar">Lauf-Thema</span>
+        <span class="bpic" data-icon="${t.icon}"></span>
+        <b>${esc(t.name)}</b>
+        <span class="btxt">${esc(t.text).replace(/ %/g, '&nbsp;%')}</span>
+        <small class="bkind">Öfter: ${esc(favs)}</small>
+      </button>`;
+    }).join('')}</div>
+    <div class="bres" aria-live="polite"></div>
+    <p class="bfoot">Das Thema gilt bis zum nächsten Kernbruch. Das vom letzten Lauf kommt nicht gleich wieder.</p>${autoHtml()}`);
+  p.classList.add('boonpanel');
+  fillIcons(p);
+  wireAuto(p, game);
+  let done = false;
+  p.querySelectorAll<HTMLButtonElement>('.tcard').forEach(btn => btn.addEventListener('click', () => {
+    if (done) return;
+    done = true;
+    if (!game.takeTheme(btn.dataset.id!)) { closeModal(); return; }
+    btn.classList.add('picked');
+    p.querySelectorAll('.tcard').forEach(c => { if (c !== btn) c.classList.add('gone'); });
+    sfx('milestone');
+    const res = p.querySelector<HTMLElement>('.bres')!;
+    res.innerHTML = `<b>${esc(THEME_BY_ID[btn.dataset.id!].name)}</b> gilt für diesen Lauf`;
+    res.classList.add('show');
+    window.setTimeout(() => { if (game.boonState().offers.length) openBoons(game); else if (p.classList.contains('boonpanel')) closeModal(); }, 1100);
+  }));
+}
+
 export function openBoons(game: Game) {
   const b = game.boonState();
+  if (b.themeOffer?.length) { openThemes(game, b.themeOffer); return; }
   const offer = b.offers[0];
   if (!offer) {
     const p = openModal(`<h2>Boni in diesem Lauf</h2><p class="bsub">Nach manchen Ebenen darfst du einen Bonus wählen. Er gilt bis zum nächsten Kernbruch.</p>${haveHtml(game)}
@@ -177,8 +224,8 @@ export function updateBoonHud(game: Game, dt: number) {
   const btn = document.getElementById('btn-boon');
   if (!btn) return;
   const b = game.s.run.boon;
-  const n = b?.offers.length ?? 0;
-  const show = n > 0 || Object.keys(b?.have ?? {}).length > 0;
+  const n = (b?.offers.length ?? 0) + (b?.themeOffer?.length ? 1 : 0);
+  const show = n > 0 || Object.keys(b?.have ?? {}).length > 0 || !!b?.theme;
   if (btn.hidden === show) btn.hidden = !show;
   btn.classList.toggle('waiting', n > 0);
   const em = document.getElementById('booncount')!;

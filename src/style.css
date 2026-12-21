@@ -116,6 +116,7 @@ body.collapsed #topright { right: 44px; }
 #version { margin: 0; font: 12px Silkscreen, monospace; color: var(--dim); opacity: .7; text-shadow: 2px 2px 0 #000; pointer-events: none; }
 #updatebar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); zoom: var(--ui); z-index: 6; font: 13px Silkscreen, monospace; background: #2a1748; border-color: var(--ore); color: var(--ink); animation: glow 1.2s steps(4) infinite; }
 #updatebar b { color: var(--ore); }
+#updatebar .have { color: var(--dim); }
 
 #drop { position: absolute; left: 12px; bottom: 14px; min-width: 260px; min-height: 52px; padding: 6px 18px; overflow: hidden; display: grid; justify-items: center; background: rgba(30,18,51,.97); border-color: #b56bff; font: 15px Silkscreen, monospace; }
 #drop .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(90deg, rgba(240,208,112,.28) 0 6px, rgba(240,208,112,.18) 6px 8px); transition: width .2s; }
@@ -523,6 +524,8 @@ body:has(.packstage) #toasts { opacity: 0; }
 #stuckhint[hidden] { display: none; }
 #stuckhint .hl { display: block; font: 12px Silkscreen, monospace; color: #ffb36a; margin-bottom: 3px; }
 #stuckhint .hx { position: absolute; top: 2px; right: 2px; padding: 0 6px; min-width: 0; font-size: 14px; line-height: 18px; }
+#stuckhint .hb { display: block; margin-top: 5px; padding: 3px 6px; background: rgba(255,179,106,.12); border-left: 2px solid #ffb36a; color: #ffd9b0; }
+#stuckhint .hb[hidden] { display: none; }
 #stuckhint.pop { animation: hintpop .5s ease-out; }
 @keyframes hintpop { 0% { transform: translateY(-6px); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* Runde 4: frisch freigeschalteter Knopf leuchtet kurz auf */
@@ -1001,3 +1004,8 @@ body.flip.cine #camctl { left: 12px; right: auto; }
 #hudbtns.named.grid > .big { min-height: 40px; letter-spacing: -0.5px; }
 #hudbtns.named #btn-ach > .lbl { display: inline; }
 #hudbtns.named #btn-ach > em.gems { left: auto; right: -3px; top: -3px; bottom: auto; font-size: 11px; padding: 0 3px; letter-spacing: 0; }
+
+/* Runde 43: FPS-Anzeige (Einstellungen → Anzeige Bilder je Sekunde) */
+#fpsmeter { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); zoom: var(--ui); z-index: 30; pointer-events: none;
+  font: 12px 'Tiny5', monospace; color: #bcaadf; background: rgba(14, 8, 28, 0.72); padding: 2px 8px; border: 1px solid var(--line, #3a2a5a); }
+#fpsmeter.slow { color: #f0b070; }

@@ -123,6 +123,15 @@ export const FPS_CAPS: { v: number; label: string; hint: string }[] = [
 export const getFpsCap = () => read<number>(FPS_KEY, v => FPS_CAPS.some(s => s.v === v), 60);
 export const setFpsCap = (v: number) => write(FPS_KEY, v);
 
+/** Runde 43: kleine Anzeige „Bilder je Sekunde · ms Rechenzeit“ (zum Prüfen, wie flüssig es läuft). */
+const SHOWFPS_KEY = 'kb-show-fps';
+export const getShowFps = () => read<boolean>(SHOWFPS_KEY, v => typeof v === 'boolean', false);
+export const setShowFps = (v: boolean) => write(SHOWFPS_KEY, v);
+/** Runde 43: Leistungs-Modus = halbe Auflösung, wenig Effekte und kleine Deko (Moos am Fels, Tiefen-Motive, Dorf-Rauch) weglassen. */
+const LITE_KEY = 'kb-lite';
+export const getLite = () => read<boolean>(LITE_KEY, v => typeof v === 'boolean', false);
+export const setLite = (v: boolean) => write(LITE_KEY, v);
+
 /** Sparen, wenn das Spiel-Fenster nicht aktiv ist (man schaut woanders hin): keine Schwebe-Zahlen, höchstens 30 Bilder/s. */
 const AWAY_KEY = 'kb-away-save';
 export const AWAY_FPS = 30;
@@ -148,3 +157,8 @@ export class FrameGate {
     return true;
   }
 }
+
+/** Runde 43c: Licht über die Grafikkarte (schön) oder der alte Weg (einfach). Leistungs-Modus stellt auf einfach. */
+const LIGHT_KEY = 'kb-light';
+export const getGpuLight = () => read<boolean>(LIGHT_KEY, v => typeof v === 'boolean', true);
+export const setGpuLight = (v: boolean) => write(LIGHT_KEY, v);

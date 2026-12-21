@@ -1,13 +1,17 @@
 // Start-Tutorial und Erklär-Tipps: kleine Blase mit Pfeil und sanft leuchtendem Rahmen um das Neue.
 // Blockiert nichts (kein Fenster), wartet, solange ein Fenster/Pack offen ist. Inhalt: data/tutorial.ts.
 // Nachschlagen: Knopf „?“ oben (alle bekannten Tipps, nochmal zeigen, an/aus, Tutorial neu).
+import { tabArea, type Tab } from './upgrades';
 import { RESOURCE_SOURCES } from '../data/sources';
+import { moreProxy } from './hudmore';
 import { blockLexicon } from '../data/blockinfo';
 import { claimTasks, lexiconTips, nextTip, startTask, TIP_BY_ID, type TipDef, type TipKind } from '../data/tutorial';
 import { sfx } from '../sfx';
 import { BLOCK, GROUND_Y } from '../world/field';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
+import { NeuCard, type CardSource } from './neucard';
+import { packOpen } from './rewards';
 
 const KEY = 'kb-tips';
 /** Tipps an? (Einstellung je Gerät, Standard an) */
@@ -24,6 +28,10 @@ const ZIEL_HIDE = 15;
 const SLOW_SCALE = 0.25;
 const SLOW_MAX = 10;
 const SLOW_FRESH = 20;
+/** Neu-Fenster (Wunsch der Person 21.12.): nur zeigen, wenn jemand da ist (Sekunden ohne Eingabe). */
+const CARD_AWAY = 20;
+/** Nach „Cool!“ leuchtet das Neue noch so lange an seinem echten Platz. */
+const RING_AFTER = 3.5;
 
 type Rect = { l: number; t: number; r: number; b: number };
 
@@ -38,6 +46,11 @@ export class TutorialGuide {
   private slowT = -1;
   private waitT = 3; // nach dem Laden kurz warten
   private scrolled = false;
+  /** Neu-Fenster statt Blase (Freischaltungen und Hürden, nicht beim Nachschlagen). */
+  private card = new NeuCard();
+  private cardMode = false;
+  /** Nach „Cool!“: nur noch der leuchtende Rahmen am echten Platz (Sekunden). */
+  private ringT = -1;
 
   constructor(private game: Game) {
     this.box = document.createElement('div');
@@ -83,10 +96,13 @@ export class TutorialGuide {
       this.game.rewards.toast({ text: 'Erste Aufgabe geschafft!', sub: t.task!.text, color: '#9fe3a0', icon: 'feat' });
       this.game.confetti(0, -BLOCK * 3, 30);
       sfx('milestone');
-      if (this.cur === t && !this.replay) { this.box.querySelector('.ttask')?.classList.add('done'); this.shownT = Math.max(this.shownT, AUTO_HIDE - 3); }
+      if (this.cur === t && !this.replay) { this.box.querySelector('.ttask')?.classList.add('done'); this.card.taskDone(); this.shownT = Math.max(this.shownT, AUTO_HIDE - 3); }
     }
     if (this.slowT >= 0 && ((this.slowT += dt) > SLOW_MAX || isModalOpen())) this.endSlow(); // nie hängen bleiben
-    if (isModalOpen()) { this.hideVisual(); return; }
+    if (isModalOpen() || packOpen()) { this.hideVisual(); if (this.cardMode) this.card.root.hidden = true; return; }
+    if (this.cardMode && this.card.root.hidden) this.card.root.hidden = false;
+    if (this.ringT >= 0) { if ((this.ringT -= dt) < 0) this.close(); else this.placeRing(); return; }
+    if (this.cur && this.cardMode) { this.shownT += dt; return; } // wartet auf „Cool!“
     if (this.cur) {
       this.shownT += dt;
       const t = this.cur;
@@ -102,6 +118,8 @@ export class TutorialGuide {
     const t = nextTip(s);
     if (!t) return;
     if (!tipsOn()) { s.tips![t.id] = 1; if (t.kind === 'start') s.tips!.start_done = 1; return; }
+    // Neu-Fenster nur, wenn jemand da ist (sonst wartet es, bis die Person zurück ist)
+    if (t.kind !== 'start' && this.game.awaySec > CARD_AWAY) return;
     this.show(t, false);
   }
 
@@ -146,9 +164,49 @@ export class TutorialGuide {
       this.slowT = 0;
       this.game.zoomTo(m.x, m.y, 4);
     }
+    this.cardMode = !replay && !start;
+    this.ringT = -1;
+    if (this.cardMode) { this.showCard(t, !!world, taskHtml); return; }
     this.box.hidden = false;
     this.box.classList.remove('pop'); void this.box.offsetWidth; this.box.classList.add('pop');
     this.place();
+  }
+
+  /** Neu-Fenster (Vorbild „It's Fine“): Karte in der Mitte, Ausschnitt mit Pfeil, „Cool!“. */
+  private showCard(t: TipDef, look: boolean, taskHtml: string) {
+    this.hideVisual();
+    this.card.onCool = () => this.cool();
+    this.card.onLook = () => { this.cool(); this.box.querySelector<HTMLElement>('.tlook')?.click(); };
+    this.card.show(t, this.cardSource(), { look, taskHtml });
+    sfx('unlock');
+  }
+
+  private cardSource(): CardSource {
+    // Im Neu-Fenster lieber die Welt zeigen (Brett, Dorf, Gebäude): ein Bild sagt mehr als ein Reiter
+    const w = this.cur?.targets.find(x => x.startsWith('world:'));
+    const wr = w ? this.worldRect(w.slice(6)) : null;
+    if (wr) return { rect: wr, el: null, world: true };
+    const tr = this.targetRect();
+    return { rect: tr?.r ?? null, el: tr && !tr.world ? this.targetEl() : null, world: !!tr?.world };
+  }
+
+  /** „Cool!“: Karte zu, das Neue leuchtet noch kurz an seinem echten Platz. */
+  private cool() {
+    if (!this.cardMode) return;
+    this.cardMode = false;
+    this.card.hide();
+    if (this.cur && !this.replay) this.game.s.tips![this.cur.id] = 1;
+    this.ringT = RING_AFTER;
+    this.placeRing();
+  }
+
+  private placeRing() {
+    const tr = this.cur ? this.targetRect() : null;
+    if (!tr) { this.ring.hidden = true; return; }
+    const r = tr.r, pad = tr.world ? 2 : 4;
+    this.ring.hidden = false;
+    this.ring.classList.toggle('world', tr.world);
+    Object.assign(this.ring.style, { left: `${r.l - pad}px`, top: `${r.t - pad}px`, width: `${r.r - r.l + 2 * pad}px`, height: `${r.b - r.t + 2 * pad}px` });
   }
 
   /**
@@ -156,6 +214,8 @@ export class TutorialGuide {
    * Kamera fährt (vorher nur 10x pro Sekunde = hing hinterher).
    */
   follow() {
+    if (this.cardMode) { if (!this.card.root.hidden) this.card.follow(this.cardSource()); return; }
+    if (this.ringT >= 0) { this.placeRing(); return; }
     if (this.cur && !this.box.hidden && !isModalOpen()) this.place();
   }
 
@@ -172,6 +232,8 @@ export class TutorialGuide {
     this.cur = null;
     this.replay = false;
     this.waitT = GAP;
+    this.ringT = -1;
+    if (this.cardMode) { this.cardMode = false; this.card.hide(); }
     this.hideVisual();
   }
 
@@ -288,8 +350,13 @@ function setPos(el: HTMLElement, x: number, y: number) {
 function findEl(sel: string): HTMLElement | null {
   try {
     if (sel.startsWith('up:')) return document.getElementById('up-' + sel.slice(3));
-    if (sel.startsWith('tab:')) return document.querySelector<HTMLElement>(`#uptabs [data-tab="${sel.slice(4)}"]`);
-    return document.querySelector<HTMLElement>(sel);
+    if (sel.startsWith('tab:')) {
+      const el = document.querySelector<HTMLElement>(`#uptabs [data-tab="${sel.slice(4)}"]`);
+      // Runde 45: Reiter liegt in einem anderen Bereich (Dorf/Mine/Plinko) -> auf dessen Knopf zeigen
+      if (el?.dataset.other) return document.querySelector<HTMLElement>(`#uparea [data-area="${tabArea(sel.slice(4) as Tab)}"]`);
+      return el;
+    }
+    return moreProxy(document.querySelector<HTMLElement>(sel));
   } catch { return null; }
 }
 

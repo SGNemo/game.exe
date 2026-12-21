@@ -70,6 +70,7 @@ import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { DiceGame } from './wuerfel';
+import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
@@ -78,8 +79,9 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, bestBoon, boonDue, boonStats, newBoons, rollBoons, setDone, setsOf, type BoonState } from '../data/boons';
-import { adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, type Breaker } from '../data/breaker';
+import { BOON_BY_ID, BOON_QUEUE, THEME_BY_ID, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
+import { adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -478,6 +480,8 @@ export class Game {
   headless = false;
   /** Leistung: Fenster nicht aktiv (man schaut woanders hin) = keine Schwebe-Zahlen/-Texte (nur Optik, aus main.ts) */
   quiet = false;
+  /** Runde 43: Leistungs-Modus (Einstellungen): kleine Deko weglassen. */
+  lite = false;
   /** Bildschirm-Pixel links, die verdeckt sind (Hauptmenü): Sonne und Mond ziehen ihren Bogen nur im freien Teil. */
   skyInset = 0;
   bolts: Bolt[] = [];
@@ -516,6 +520,8 @@ export class Game {
   luck: LuckSystem = new LuckSystem(this);
   /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
   dice: DiceGame = new DiceGame(this);
+  /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
+  pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
   deep: DeepBoard = new DeepBoard(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
@@ -949,6 +955,14 @@ export class Game {
     this.camGoal = { x, y, z: clamp(z, 1, 8) };
     this.idleT = -6;
   }
+  /** Runde 43b: Kamera fährt in die Spielstube (Brett-Halle unter dem Feld). */
+  focusHall() {
+    const b = this.boardHall.box();
+    const x0 = b.L - 20, x1 = b.R + 20, y0 = b.top - 10, y1 = b.floor + 30;
+    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
+    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
+    this.idleT = -6;
+  }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
   focus(which: 'village' | 'field' | 'board') {
     const f = this.field;
@@ -959,6 +973,24 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /**
+   * Runde 45 (Wunsch der Person: Upgrades je Ort): welcher Bereich gerade im Bild ist, aus der Kamera-Mitte.
+   * Dorf = über der Erdkante, Plinko = ab dem Spalt über dem Brett, sonst Mine. Kino-Modus = null (fährt nur herum).
+   */
+  viewArea(): 'village' | 'field' | 'board' | null {
+    if (this.cinema.active || this.tour) return null;
+    if (this.camY < GROUND_Y / 2) return 'village';
+    if (this.camY > this.boardTop - FIELD_GAP / 2) return 'board';
+    return 'field';
+  }
+  /** Runde 44: Kamera zu einem Welt-Rechteck [x0, y0, x1, y1] fahren und dort bleiben (z. B. Hinweis „Spielstube“). */
+  focusRect(r: [number, number, number, number]) {
+    this.tour = null;
+    this.cinema.stop();
+    this.follow = null;
+    this.camGoal = this.rectGoal(r);
+    this.idleT = -6;
   }
   /**
    * Runde 17 (Wunsch der Person): Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude …): Kamera fährt
@@ -973,6 +1005,14 @@ export class Game {
     this.cinema.stop();
     this.follow = null;
     this.idleT = Math.min(this.idleT, -8);
+  }
+  /**
+   * Runde 43c: Spannungsmoment am Glücksspiel – schaut man gerade in die Spielstube, fährt die Kamera sanft
+   * näher an Automat oder Spieltisch und danach zurück. Nur Optik, nur bei eigenem Spiel.
+   */
+  tenseLook(x: number, y: number, hold = 2.4) {
+    if (this.headless || this.tour || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
+    this.showOff(() => [x - 70, y - 70, x + 70, y + 20], hold);
   }
   /** Schalter in den Einstellungen (kb-cam-tour). */
   tourOn = true;
@@ -2999,6 +3039,7 @@ export class Game {
     const gain = packsOn ? meterPacks + (f0.span >= 10 ? kp : 0) : 0;
     this.s.packs += gain;
     this.st = computeStats(this.s);
+    if (themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme(); // Runde 43: Lauf-Thema
     if (boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
     const f = this.field;
     this.shake = 10;
@@ -3015,13 +3056,14 @@ export class Game {
   /** Neues Angebot. Ohne Grafik (Bot) wird sofort der beste genommen; sonst wartet es (höchstens BOON_QUEUE). */
   offerBoon() {
     const b = this.boonState();
-    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices, this.boonZone());
+    const ids = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, boonStats(b.have).choices, this.boonZone(), b.theme ? THEME_BY_ID[b.theme]?.boons : undefined);
     if (!ids.length) return;
     b.n++;
     // Bot wählt sofort; Runde 36: Schalter „Boni automatisch wählen“ (für alle, die lange weg sind) ebenso
     if (this.headless || this.boonAuto) { this.takeBoon(bestBoon(ids), true); return; }
     b.offers.push(ids);
     while (b.offers.length > BOON_QUEUE) {
+      if (b.themeOffer) this.takeTheme(bestTheme(b.themeOffer), true);
       const old = b.offers.shift()!;
       b.auto = (b.auto || 0) + 1;
       this.takeBoon(bestBoon(old), true);
@@ -3030,11 +3072,34 @@ export class Game {
   }
   /** Runde 37: Zone, in der gerade gegraben wird (für Zonen-Boni) */
   boonZone(): number { return zoneIndex(this.field.depth0 + this.field.span / 2); }
+  /** Runde 43: Lauf-Thema anbieten (ab dem 1. Kernbruch, einmal je Lauf). */
+  offerTheme() {
+    const b = this.boonState();
+    const ids = rollThemes(this.s.kern.lastTheme, rnd);
+    if (!ids.length) return;
+    if (this.headless || this.boonAuto) { this.takeTheme(bestTheme(ids), true); return; }
+    b.themeOffer = ids;
+    this.boonFresh = true;
+  }
+  /** Runde 43: Thema für diesen Lauf festlegen. */
+  takeTheme(id: string, auto = false): boolean {
+    const t = THEME_BY_ID[id];
+    if (!t) return false;
+    const b = this.boonState();
+    b.theme = id;
+    delete b.themeOffer;
+    this.s.kern.lastTheme = id;
+    this.st = computeStats(this.s);
+    this.emit('stats');
+    if (!this.headless) this.banner = { text: auto ? `Lauf-Thema: ${t.name}` : `Thema gewählt: ${t.name}`, sub: t.text, life: 4, color: t.color };
+    return true;
+  }
   /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
   setBoonAuto(on: boolean) {
     this.boonAuto = on;
     if (!on) return;
     const b = this.boonState();
+    if (b.themeOffer) this.takeTheme(bestTheme(b.themeOffer), true);
     while (b.offers.length) { const old = b.offers.shift()!; b.auto = (b.auto || 0) + 1; this.takeBoon(bestBoon(old), true); }
   }
   /** Wahl aus dem ältesten Angebot (Fenster). */
@@ -3425,8 +3490,10 @@ export class Game {
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
-    if (this.px.click(x, y)) return true;
-    if (this.boardHall.stube.click(x, y)) { this.userActed(); return true; }
+    // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
+    if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
+    const sh = this.boardHall.stube.hit(x, y);
+    if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk') this.onPlace?.('gamble'); this.userActed(); return true; }
     if (this.monsters.click(x, y)) return true;
     if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -3776,7 +3843,14 @@ export class Game {
   private updateStall(dt: number) {
     const d = this.s.run.maxDepth;
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
-    else this.stallT += dt;
+    else {
+      const was = this.stallT;
+      this.stallT += dt;
+      // Runde 43 (Wände wie in „It's Fine“ erklären): Zähler für die Erklär-Karten, nur Zählen, keine Wirkung
+      const tt = this.s.totals;
+      if (was < BREAKER_WAIT && this.stallT >= BREAKER_WAIT) tt.walls = (tt.walls || 0) + 1;
+      if (was < KERN_WALL_SEC && this.stallT >= KERN_WALL_SEC && canKernbruch(this.s)) tt.kernWalls = (tt.kernWalls || 0) + 1;
+    }
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
@@ -3785,6 +3859,7 @@ export class Game {
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
       b.mult = adaptMult(b.lvl, b.mult, this.wallNeed());
+      this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
       this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
@@ -3853,7 +3928,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {
@@ -4113,6 +4188,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
     this.dice.update(dt);
+    this.pot.update(dt);
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {
@@ -4890,7 +4966,8 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows);
+      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+        `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
       const shadeKey = (i: number) => {
@@ -5476,6 +5553,8 @@ export class Game {
     return c;
   }
   private darkCv: HTMLCanvasElement | null = null;
+  /** Runde 43c: gesetzt = Lichtinseln nur sammeln (x, y, R, a in CSS-Pixeln), die Grafikkarte stanzt sie (world/gpulight.ts) */
+  gpuLights: number[] | null = null;
   private lightCv: HTMLCanvasElement | null = null;
   /** Dunkelheit mit Lichtinseln (Fackeln, Laternen der Krümel, Kugeln, Fächer). */
   private renderDark(ctx: CanvasRenderingContext2D) {
@@ -5539,6 +5618,7 @@ export class Game {
         d.fillRect(0, 0, pw, Math.min(ph, sy / 2));
       }
     }
+    const gl = this.gpuLights;
     const light = (wx: number, wy: number, r: number, a = 1) => {
       const [sx, sy] = this.toScreen(wx, wy);
       const R = r * this.zoom;
@@ -5546,6 +5626,7 @@ export class Game {
       // Licht im Nebel stanzt kein Loch in die Dunkelheit (sonst schaut dort der schwarze Nebel als dunkler Fleck durch)
       const fa = this.fogAlpha(wx, wy);
       if (fa >= 0.8) return;
+      if (gl) { gl.push(sx, sy, R, Math.min(1, a * (1 - fa))); return; } // Runde 43c: Lichtinseln malt die Grafikkarte
       d.globalAlpha = a * (1 - fa);
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
@@ -5597,7 +5678,7 @@ export class Game {
     // eigene Ebene: der Browser skaliert sie beim Zusammensetzen hoch; Vignette als fertiges Bild dazu
     if (dc === this.layers.dark) {
       d.globalCompositeOperation = 'source-over';
-      d.drawImage(this.vignette(pw, ph), 0, 0);
+      if (!gl) d.drawImage(this.vignette(pw, ph), 0, 0); // mit Grafikkarte macht der Shader die Vignette
       return;
     }
     ctx.save();
@@ -5782,7 +5863,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
-    this.villageFx.render(ctx);
+    if (!this.lite) this.villageFx.render(ctx);
     this.weather.renderFront(ctx);
   }
 
