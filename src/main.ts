@@ -310,6 +310,9 @@ let awaySince = 0;
 let camArea: ReturnType<Game['viewArea']> = null, camAreaT = 0, camAreaDone: ReturnType<Game['viewArea']> = null;
 function followArea() {
   const a = game.viewArea();
+  // Runde 45b (Fehler-Durchgang): Kino-Modus und Kamera-Fahrten ohne Eingabe wechseln die Leiste nicht;
+  // was die Kamera dabei zeigt, gilt als schon gesehen (sonst springt die Leiste danach nach)
+  if (!game.playerCam()) { camArea = camAreaDone = a; camAreaT = 0; return; }
   if (a !== camArea) { camArea = a; camAreaT = 0; return; }
   if (!a || a === camAreaDone) return;
   camAreaT += 0.1;
@@ -479,13 +482,6 @@ async function start() {
     if (document.body.classList.contains('collapsed')) toggleSide();
     panel.openPlace(t.tab, 'bld' in t ? t.bld : undefined, true, 'cat' in t ? t.cat : undefined);
   };
-  $('views').addEventListener('click', e => {
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
-    if (!b) return;
-    game.userActed();
-    game.focus(b.dataset.view as 'village' | 'field' | 'board');
-    panel.setArea(b.dataset.view as 'village' | 'field' | 'board');
-  });
 
   // Kino-Modus nur bei echter Abwesenheit: jede Maus-/Tastatur-/Touch-Eingabe irgendwo (auch Upgrade-Leiste, Menüs) setzt den Timer zurück
   const anyInput = () => { noteBack(); game.noteInput(); game.markActive(); };
