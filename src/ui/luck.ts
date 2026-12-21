@@ -295,6 +295,17 @@ export function updateLuckHud(game: Game) {
     if (em.textContent !== String(n)) em.textContent = String(n);
     em.hidden = n <= 0;
   }
+  // Runde 43b: Abkürzung zur Spielstube, mit sanftem Glanz, wenn etwas auf dich wartet (Münzen, Würfe)
+  const sb = document.getElementById('btn-stube');
+  if (sb) {
+    const on = isUnlocked(s, 'rubbel');
+    if (sb.hidden === on) sb.hidden = !on;
+    const n = (s.gamble.tokens || 0) + (s.gamble.diceN || 0);
+    const em = document.getElementById('stubecount')!;
+    if (em.textContent !== String(n)) em.textContent = String(n);
+    em.hidden = n <= 0;
+    sb.classList.toggle('waits', n > 0);
+  }
   const el = ensureDon(game);
   const o = game.luck.offer;
   // Runde 14: nicht über anderen Fenstern (Album, Einstellungen …) aufpoppen; das Angebot wartet, bis das Fenster zu ist

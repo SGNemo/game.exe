@@ -9,6 +9,7 @@ import { sourceLines } from '../data/sources';
 export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-packs': ['Packs', 'Booster öffnen: neue Karten für Krümel, Nägel und Upgrades'],
   'btn-rubbel': ['Lose', 'Rubbellose freirubbeln und Preise abholen'],
+  'btn-stube': ['Stube', 'Zur Spielstube: Automat, Würfelbecher und Jackpot-Topf. Die Zahl zeigt, was auf dich wartet'],
   'btn-daily': ['Aufgaben', 'Drei kleine Ziele pro Tag mit Truhe'],
   'btn-treasure': ['Schätze', 'Deine Fundstücke aus dem Feld und ihre Boni'],
   'btn-album': ['Album', 'Erz-Album: Sticker für jede Zone'],

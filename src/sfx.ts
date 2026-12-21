@@ -83,7 +83,15 @@ export function setVolumes(v: { music?: number; sfx?: number }) {
 
 /** Nähe 0..1: rausgezoomt leise Welt + etwas mehr Musik, reingezoomt Welt-Geräusche hörbar. Die Musik bleibt immer gut hörbar. */
 let musicLevel = 0.6;
-const musicTarget = () => musicLevel * volMusic * 1.6;
+let duckLevel = 1;
+const musicTarget = () => musicLevel * volMusic * 1.6 * duckLevel;
+/** Runde 43b: Musik beim Spannungsmoment am Glücksspiel sanft leiser (true) und danach wieder normal (false). */
+export function duckMusic(on: boolean) {
+  const want = on ? 0.45 : 1;
+  if (want === duckLevel) return;
+  duckLevel = want;
+  if (ac && musicBus && musicOn) musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime, on ? 0.35 : 0.9);
+}
 export function setCloseness(c: number) {
   if (!ac || !worldBus) return;
   worldBus.gain.setTargetAtTime(Math.max(0, Math.min(1, c)) * 0.8, ac.currentTime, 0.3);
