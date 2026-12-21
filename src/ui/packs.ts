@@ -5,7 +5,7 @@
 import { numHtml } from './coinart';
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
 import { backTint } from '../data/cosmetics';
-import { CARD_BY_ID, CARDS, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
+import { CARD_BY_ID, CARDS, cardOpen, RARITY, type CardDef, type CardIcon, type Rarity } from '../data/cards';
 import { levelFor, levelProgress, MAX_LEVEL } from '../data/levels';
 import {
   applyPity, betterKind, giftFor, nextGift, PACK_KINDS, pityDue, PITY_EPIC, PITY_LEG, RANK, rollPackCards, rollPackKind, SPECIAL_KINDS, stepPity, type PackKind,
@@ -61,7 +61,10 @@ export function openPack(game: Game): PackResult {
   s.packsOpened++;
   const rolledKind = rollPackKind(game.st.luck);
   // Sammel-Geschenk: jedes 10./25./100./500. Pack ist mindestens Mond/Gold/Holo/Regenbogen
-  const kind = betterKind(rolledKind, giftFor(s.packsOpened));
+  // Runde 43c: Mythen-Pack aus dem Jackpot-Topf = Regenbogen-Pack, eine Karte mythisch (wenn die Tiefe es erlaubt)
+  const myth = (s.gamble.mythPacks || 0) > 0;
+  if (myth) s.gamble.mythPacks = (s.gamble.mythPacks || 0) - 1;
+  const kind = betterKind(rolledKind, myth ? 'regen' : giftFor(s.packsOpened));
   const gift = kind !== rolledKind;
   const pulls: Pull[] = [];
   // Tiefen-Karten (Runde 11) erst ab Rekordtiefe
@@ -71,6 +74,10 @@ export function openPack(game: Game): PackResult {
   const promised = s.packPromise ? CARD_BY_ID[s.packPromise] : undefined;
   s.packPromise = '';
   if (promised && !rolled.some(r => r.def.id === promised.id)) rolled[rolled.length - 1] = { def: promised, holo: false };
+  if (myth) {
+    const pool = CARDS.filter(c => c.rarity === 'mythic' && cardOpen(c, depth));
+    if (pool.length) rolled[0] = { def: pool[Math.floor(Math.random() * pool.length)], holo: false };
+  }
   // Glückszähler: zu lange Pech gehabt -> diese Karte ist sicher (die versprochene bleibt)
   const due = pityDue(s.packPity);
   const pity = applyPity(rolled, due, Math.random, promised?.id, depth) ? due : null;
