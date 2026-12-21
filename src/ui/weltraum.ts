@@ -1,7 +1,7 @@
 // Kristallgrotte (Weltenbruch, Wunsch der Person 21.12., Antwort 6a). Erste Fassung mit schwebenden Kisten über
 // einem Neon-Raster sah dem Vorbild zu ähnlich, die Kisten unterschieden sich nur im Bild, der Hintergrund war ein
-// Stilbruch (Person 21.12. 02:32). Jetzt: eine gemütliche Höhle tief im Kern mit Kristall-Adern, Lichterkette und
-// Lagerfeuer mit Krümeln. Jedes Welt-Upgrade ist ein eigenes Ding auf einem Steinsockel (Amboss, Erz-Lore, Sanduhr,
+// Stilbruch (Person 21.12. 02:32). Jetzt: eine gemütliche Höhle tief im Kern mit Tropfsteinen, Kristallen aus der Wand
+// und Lagerfeuer mit Krümeln. Jedes Welt-Upgrade ist ein eigenes Ding auf einem Steinsockel (Amboss, Erz-Lore, Sanduhr,
 // Splitterquelle, Vorratsregal, Kristallbaum) und wächst sichtbar mit der Stufe. Klick = Karte mit Kaufen.
 // Alles echte Pixel mit dunklem Rand (Szene klein gemalt, ganzzahlig hochskaliert, Deko-Sprites aus dem Spiel).
 // Nur Anzeige und Kauf; Regeln und Zahlen: data/welt.ts.
@@ -449,31 +449,101 @@ class WeltRaum {
       const cx = Math.round(x), cy = Math.round(y);
       void cx; void cy; void pp; void crystal; void pal; // keine losen Kristalle mitten auf der Wand (wirkten schwebend)
     }
-    // Kristall-Trauben, die von der Decke nach unten wachsen (fest am Fels, dunkler Rand)
     this.lamps = [];
-    const hangPx: [number, number, string][] = [], hangX: number[] = [];
-    const hangPal: Pal3[] = [PINK, TEAL, VIOL, GOLD, TEAL, PINK];
-    [0.27, 0.41, 0.5, 0.59, 0.73, 0.33].forEach((k, n) => {
-      const x0 = Math.round(W * k);
-      let y0 = 0; while (y0 < H && !isIn(x0, y0)) y0++;
-      if (y0 >= H * 0.4 || !isIn(x0 - 4, y0 + 1) || !isIn(x0 + 5, y0 + 1)) return;
-      const px: [number, number, string][] = [];
-      const grab: Px = (x, y, col) => px.push([Math.round(x), Math.round(y), col]);
-      const pal = hangPal[n % hangPal.length];
-      [[-4, 6], [0, 10 + (n % 3) * 2], [4, 7], [7, 4]].forEach(([dx, h], i) => {
-        if (i === 3 && n % 2) return;
-        const top = y0 - 2; // 2 px im Fels verankert
-        const tmp: [number, number, string][] = [];
-        crystal((x, y, col) => tmp.push([x, y, col]), x0 + dx, top + h - 1, h, pal, i === 1);
-        for (const [x, y, col] of tmp) grab(x, 2 * top + h - 1 - y, col); // spiegeln: Spitze nach unten
+    const inCave = (x: number, y: number) => isIn(x, y) && y < this.floorY(x);
+    const ceilY = (x: number) => { let y = 0; while (y < H && !isIn(x, y)) y++; return y; };
+    /** Pixel einer Form setzen: nur in der Höhle sichtbar (der Rest steckt im Fels), dunkler Rand nur zur Höhle */
+    const stamp = (px: Map<string, string>) => {
+      for (const k of px.keys()) {
+        const [x, y] = k.split(',').map(Number);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+          if (!px.has(`${x + dx},${y + dy}`) && inCave(x + dx, y + dy)) put(x + dx, y + dy, OUT);
+      }
+      for (const [k, col] of px) { const [x, y] = k.split(',').map(Number); put(x, y, col); }
+    };
+    // Tropfsteine: wachsen aus dem Fels der Decke (gleiches Gestein, oben breiter Ansatz, keine Kante dazwischen)
+    const STAL = ['#1d1326', '#2a1c34', '#3a2846', '#4c3858', '#62506e'];
+    for (let sx = 9; sx < W - 9;) {
+      const cy = ceilY(sx);
+      const flat = Math.abs(ceilY(sx - 4) - ceilY(sx + 4)) <= 3;
+      const hw = 2 + Math.floor(hash(sx, 5, 3) * 2.6);
+      if (cy > 2 && cy < H * 0.36 && flat && hash(sx, 9, 3) > 0.15) {
+        const len = 4 + Math.floor(hash(sx, 6, 3) * (6 + hw * 3));
+        const lean = (hash(sx, 7, 3) - 0.5) * 0.3;
+        const px = new Map<string, string>();
+        for (let r = -3; r <= len; r++) {
+          const k = Math.max(0, r) / len;
+          const w = r <= 0 ? hw + 2 : hw * Math.pow(1 - k, 0.8) + Math.max(0, 2 - r) * 0.8; // weicher Ansatz an der Decke
+          const c = sx + lean * Math.max(0, r);
+          const x0 = Math.round(c - w), x1 = Math.round(c + w);
+          for (let x = x0; x <= x1; x++) {
+            const y = cy + r;
+            const t = (x - x0 + 0.5) / (x1 - x0 + 1);
+            const col = ramp(STAL, 0.9 - t * 0.75 + (noise(x, y, 4, 3) - 0.5) * 0.2, x, y);
+            if (inCave(x, y)) px.set(`${x},${y}`, col);
+            else if (r >= -2 && x > x0 && x < x1) put(x, y, ramp(ROCK, 0.55 + (noise(x, y, 1, 7) - 0.5) * 0.3, x, y)); // Fels-Kante über dem Ansatz schließen
+          }
+        }
+        stamp(px);
+        if (hash(sx, 8, 3) > 0.45) { const tx = Math.round(sx + lean * len); put(tx, cy + len + 2, '#8fd3ff'); }
+        sx += hw * 2 + 6 + Math.floor(hash(sx, 4, 3) * 9);
+      } else sx += 3;
+    }
+    // Kristalle als klare Pixel-Säulen (helle Kante links, dunkle rechts, Spitze), schräg nur in Pixel-Treppen
+    const column = (px: Map<string, string>, bx: number, by: number, h: number, w: number, shear: number, dir: number, pal: Pal3, ok: (x: number, y: number) => boolean) => {
+      for (let r = 0; r < h; r++) {
+        const ww = r >= h - 1 ? 1 : r >= h - 2 ? Math.max(1, w - 2) : w;
+        const x0 = Math.round(bx + shear * r - (ww - 1) / 2), y = by + dir * r;
+        for (let c = 0; c < ww; c++) {
+          const x = x0 + c;
+          if (!ok(x, y)) continue;
+          let col = c === 0 ? pal[0] : c === ww - 1 && ww > 1 ? pal[2] : pal[1];
+          if (r === h - 3 && c === 1 && ww > 2) col = pal[0]; // Facetten-Glanz
+          px.set(`${x},${y}`, col);
+        }
+      }
+    };
+    // Ecken unten: Gruppen wachsen aus Boden und Wand, Fuß steckt in der Erde
+    const cornerCluster = (left: boolean, pal: Pal3, seed: number) => {
+      const px = new Map<string, string>();
+      const d = left ? 1 : -1;
+      const spec: [number, number, number, number][] = [[0, 13, 4, 0.35], [5, 9, 3, 0.55], [-3, 8, 3, 0.15], [9, 6, 3, 0.75], [3, 15, 4, 0.12]];
+      spec.forEach(([dx, h, w, sh], i) => {
+        const bx = (left ? 3 : W - 4) + d * dx;
+        column(px, bx, this.floorY(bx) + 1, h + Math.round(hash(seed, i, 3) * 3), w, d * sh, -1, pal, inCave);
       });
-      const own = new Set(px.map(([x, y]) => x + ',' + y));
-      for (const [x, y] of px) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-        if (!own.has(x + dx + ',' + (y + dy)) && isIn(x + dx, y + dy)) hangPx.push([x + dx, y + dy, OUT]);
-      hangPx.push(...px);
-      hangX.push(x0);
-      this.lamps.push({ x: x0 + 1, y: y0 + 7, kind: pal === GOLD ? 'warm' : pal === TEAL ? 'cool' : 'pink', r: 1 });
-    });
+      stamp(px);
+      this.lamps.push({ x: left ? 6 : W - 7, y: this.floorY(left ? 6 : W - 7) - 8, kind: pal === TEAL ? 'cool' : 'pink', r: 3 });
+    };
+    cornerCluster(true, PINK, 3);
+    cornerCluster(false, TEAL, 8);
+    // Kristall-Drusen in der Rückwand: dunkle Höhlung mit Felsrand, Kristalle wachsen von innen aus dem Rand
+    const geode = (cx: number, cy: number, rx: number, ry: number, pal: Pal3, seed: number) => {
+      const ell = (x: number, y: number) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + (noise(x, y, seed, 3) - 0.5) * 0.12;
+      for (let y = cy - ry - 3; y <= cy + ry + 3; y++) for (let x = cx - rx - 3; x <= cx + rx + 3; x++) {
+        if (!inCave(x, y)) continue;
+        const e = ell(x, y);
+        if (e < 1) put(x, y, ramp(['#0b0612', '#140c1c', '#1d1328'], 0.2 + ((y - cy) / ry) * 0.4, x, y));
+        else if (e < 1.45) put(x, y, (x - cx) / rx + (y - cy) / ry < 0 ? '#2a1c34' : '#62506e'); // Rand: innen oben im Schatten, unten hell
+        else if (e < 1.75) put(x, y, OUT);
+      }
+      const px = new Map<string, string>();
+      const inside = (x: number, y: number) => ell(x, y) < 1.05;
+      for (let x = cx - rx + 2; x <= cx + rx - 2; x += 3) { // unten nach oben, Mitte höher
+        const mid = 1 - Math.abs(x - cx) / rx;
+        const h = 3 + Math.round(mid * ry * 0.9 + hash(seed, x, 3) * 2);
+        column(px, x, cy + ry, h, 3, 0, -1, pal, inside);
+      }
+      for (let x = cx - rx + 4; x <= cx + rx - 4; x += 4) { // oben kleine nach unten
+        column(px, x, cy - ry, 2 + Math.round(hash(seed, x, 4) * 2), 3, 0, 1, pal, inside);
+      }
+      for (const [k, col] of px) { const [x, y] = k.split(',').map(Number); put(x, y, col); }
+      this.lamps.push({ x: cx, y: cy + 1, kind: pal === TEAL ? 'cool' : pal === GOLD ? 'warm' : 'pink', r: 2 });
+    };
+    geode(Math.round(W * 0.31), Math.round(H * 0.25), 10, 6, VIOL, 11);
+    geode(Math.round(W * 0.68), Math.round(H * 0.22), 9, 5, GOLD, 17);
+    geode(Math.round(W * 0.11), Math.round(H * 0.5), 9, 5, TEAL, 21);
+    geode(Math.round(W * 0.89), Math.round(H * 0.45), 9, 6, PINK, 14);
     g.putImageData(im, 0, 0);
     // Deko aus den Spiel-Sprites: Tropfsteine, Kristalle, Pilze, Laternen, Wurzeln
     const ds = (sheet: string, anim: string, x: number, y: number, frame = 0, flip = false) => {
@@ -495,46 +565,21 @@ class WeltRaum {
     const hang = (anim: string, x: number, frame = 0, flip = false) => ds('cave_deco', anim, x, ceil(x) - 2 - span(anim, frame).top, frame, flip);
     const stand = (anim: string, x: number, yb: number, frame = 0, flip = false) => ds('cave_deco', anim, x, yb + 1 - span(anim, frame).bot, frame, flip);
     const fy = (x: number) => this.floorY(Math.round(x));
-    for (let x = 10; x < W - 10; x += 12 + Math.floor(hash(x, 1, 3) * 12)) {
-      const y = ceil(x);
-      // nur an der Decke, nicht an den steilen Seitenwänden (dort hingen sie schräg in der Luft)
-      if (y > 1 && y < H * 0.4 && isIn(x - 3, y + 1) && isIn(x + 3, y + 1) && Math.abs(ceil(x - 3) - ceil(x + 3)) <= 3)
-        if (!hangX.some(h => Math.abs(h - x) < 12)) hang('stalactite', x, 0, hash(x, 2) > 0.5);
-    }
-    for (const [x, y, col] of hangPx) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
     // Seiten: gemütliche Kristall- und Pilzecken
     const corner = (x0: number, dir: number, list: [string, number][]) =>
       list.forEach(([a, f], i) => { const x = x0 + dir * i * 10; stand(a, x, fy(x), f, dir < 0); });
-    corner(Math.round(W * 0.04), 1, [['giant_shroom', 0], ['crystal_cluster', 1], ['mushroom_glow', 0]]);
-    corner(Math.round(W * 0.96), -1, [['crystal_big', 0], ['geode', 0], ['mushroom_glow', 0]]);
+    corner(Math.round(W * 0.06), 1, [['giant_shroom', 0], ['mushroom_glow', 0]]);
+    corner(Math.round(W * 0.94), -1, [['mushroom_glow', 0], ['giant_shroom', 0]]);
     this.lamps.push(
-      { x: Math.round(W * 0.04 + 10), y: fy(W * 0.04 + 10) - 9, kind: 'pink', r: 2 },
-      { x: Math.round(W * 0.04 + 20), y: fy(W * 0.04 + 20) - 6, kind: 'moss', r: 1 },
-      { x: Math.round(W * 0.96), y: fy(W * 0.96) - 9, kind: 'cool', r: 2 },
-      { x: Math.round(W * 0.96 - 20), y: fy(W * 0.96 - 20) - 6, kind: 'moss', r: 1 },
+      { x: Math.round(W * 0.06), y: fy(W * 0.06) - 9, kind: 'pink', r: 2 },
+      { x: Math.round(W * 0.06 + 10), y: fy(W * 0.06 + 10) - 6, kind: 'moss', r: 1 },
+      { x: Math.round(W * 0.94 - 10), y: fy(W * 0.94 - 10) - 9, kind: 'pink', r: 2 },
+      { x: Math.round(W * 0.94), y: fy(W * 0.94) - 6, kind: 'moss', r: 1 },
     );
     for (const k of [0.2, 0.8]) {
       const x = Math.round(W * k), y = Math.round(H * 0.4);
       ds('cave_deco', 'lantern_wall', x, y);
       this.lamps.push({ x, y: y + 1, kind: 'warm', r: 3 });
-    }
-    // Kristalle auf Felsvorsprüngen, die aus der Seitenwand wachsen
-    for (const [left, a, f, kind] of [[true, 'gems_pink', 0, 'pink'], [false, 'gems_teal', 0, 'cool']] as const) {
-      const y = Math.round(H * 0.44);
-      let wx = left ? 0 : W - 1;
-      while (wx > 0 && wx < W - 1 && !isIn(wx, y)) wx += left ? 1 : -1;
-      const d = left ? 1 : -1, len = 16;
-      for (let i = -2; i < len; i++) { // Vorsprung: oben flach, unten schräg zur Wand
-        const x = wx + d * i, depth = Math.max(1, 4 - Math.floor(i / 4));
-        g.fillStyle = OUT; g.fillRect(x, y - 2, 1, depth + 3);
-        if (i < len - 1) {
-          g.fillStyle = '#5b4468'; g.fillRect(x, y - 1, 1, 1);
-          g.fillStyle = '#3d2a4b'; g.fillRect(x, y, 1, depth);
-        }
-      }
-      const cx = wx + d * 9;
-      stand(a, cx, y - 2, f, !left);
-      this.lamps.push({ x: cx, y: y - 6, kind, r: 2 });
     }
     // Wurzeln und Wurzel-Lampe hängen direkt an der Decke
     hang('roots_hang', Math.round(W * 0.36));
@@ -546,20 +591,7 @@ class WeltRaum {
     ds('cave_deco', 'rug', f.x, f.y + 3);
     ds('cave_deco', 'moss_patch', f.x - 34, fy(f.x - 34) - 3);
     ds('cave_deco', 'moss_patch', f.x + 36, fy(f.x + 36) - 3, 0, true);
-    // Lichterkette: Bogen über die Höhle, Birnen bunt
-    this.bulbs = [];
-    const bc: [string, string][] = [['#ffd25a', 'warm'], ['#ff8adf', 'pink'], ['#5fe0c8', 'cool'], ['#a78bff', 'pink'], ['#ff9a5a', 'warm']];
-    const x0 = Math.round(W * 0.12), x1 = Math.round(W * 0.88), yy = Math.round(H * 0.2);
-    let prev = -1;
-    for (let x = x0; x <= x1; x++) {
-      const k = (x - x0) / (x1 - x0), y = Math.round(yy + Math.sin(k * Math.PI) * H * 0.1);
-      if (!isIn(x, y)) continue;
-      g.fillStyle = '#120a18'; g.fillRect(x, y, 1, 1);
-      if (prev >= 0 && Math.abs(y - prev) > 1) g.fillRect(x, Math.min(y, prev) + 1, 1, Math.abs(y - prev) - 1);
-      prev = y;
-      if ((x - x0) % 9 === 4) { const [col, kind] = bc[this.bulbs.length % bc.length]; this.bulbs.push({ x, y: y + 1, c: col, k: kind }); }
-    }
-    for (const b of this.bulbs) { g.fillStyle = OUT; g.fillRect(b.x - 1, b.y, 3, 3); g.fillStyle = b.c; g.fillRect(b.x, b.y + 1, 1, 1); }
+    this.bulbs = []; // Lichterkette weg (Wunsch der Person)
     // Rand dunkler (Blick zur Mitte)
     const vg = g.createRadialGradient(W / 2, H * 0.6, H * 0.35, W / 2, H * 0.6, W * 0.72);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,2,12,.5)');
