@@ -161,3 +161,23 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 .cabbtn.fresh { animation: none; box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
 #savegoal .sg-cost { white-space: nowrap; }
 .awaytile .matico.big { width: 30px; height: 30px; margin: 0; border-width: 4px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.35); }
+
+/* Runde 43: die Leiste hält ihre Lage nach einem Kauf selbst (anchorRow); der Browser soll nicht zusätzlich verschieben. */
+#upgrades, #panel { overflow-anchor: none; }
+#upgrades { position: relative; }
+
+/* Runde 43: Kernbruch-Fenster aufgeräumt: Kopf mit dem einen Knopf, Splitter-Zeile, Reiter statt langer Seite */
+#panel .kb-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; padding: 10px 12px; background: #1e1233;
+  border: 2px solid var(--line); border-left: 4px solid var(--line2); clip-path: var(--notch); }
+#panel .kb-head > div { flex: 1; display: grid; gap: 2px; }
+#panel .kb-head b { font: 15px Silkscreen, monospace; letter-spacing: .03em; color: var(--ink); }
+#panel .kb-head small { color: var(--dim); font-size: 14px; }
+#panel .kb-head.kb-ready, #panel .kb-head.kb-wait { border-left-color: #ff9a5a; background: #2a1a2a; }
+#panel .kb-head.kb-ready b, #panel .kb-head.kb-wait b { color: #ffb27a; }
+#panel .kb-head .primary { flex: none; }
+#panel .kb-shards { color: var(--dim); font-size: 14px; margin: 0 2px 8px; }
+#panel .kb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+#panel .kb-tabs button { min-height: 34px; padding: 3px 12px; }
+#panel .kb-tabs button.on { border-color: var(--neon); background: #2a1748; color: #fff; box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
+#panel .kb-pane > h3:first-child { margin-top: 2px; }
+#panel .kb-note { color: var(--dim); margin: 0 0 8px; }

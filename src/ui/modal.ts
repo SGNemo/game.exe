@@ -8,8 +8,16 @@ import { sfx } from '../sfx';
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+let lastTitle = '';
+
 export function openModal(html: string, closable = true, closeCb?: () => void): HTMLElement {
   const p = panel();
+  // Runde 43 (Fehler der Person: nach einem Kauf sprang das Fenster nach oben): zeichnet ein offenes Fenster sich selbst
+  // neu (gleiche Überschrift, z. B. Kern-Baum nach einem Kauf), bleibt die Scroll-Stelle.
+  const titleOf = (h: string) => /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(h)?.[1].replace(/<[^>]*>/g, '').trim() ?? '';
+  const same = !overlay().hidden && !!lastTitle && titleOf(html) === lastTitle;
+  const keep = same ? p.scrollTop : 0;
+  lastTitle = titleOf(html);
   // Runde 12: nur beim echten Aufgehen weich einblenden (nicht, wenn ein offenes Fenster neu gezeichnet wird)
   if (overlay().hidden) {
     const o = overlay();
@@ -22,7 +30,9 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
   p.innerHTML = (closable ? '<button class="close" aria-label="Schließen">✕</button>' : '') + html;
   overlay().hidden = false;
   // Neues Fenster immer oben anfangen: sonst behält das Fenster die Scroll-Stelle des vorigen (z. B. Packs öffnete unten im Album)
-  p.scrollTop = 0;
+  p.scrollTop = keep;
+  // der Aufrufer füllt das Fenster oft erst danach (z. B. Kern-Karten): dann noch einmal setzen
+  if (keep) queueMicrotask(() => { if (!overlay().hidden && p.scrollTop < keep) p.scrollTop = keep; });
   onClose = closeCb ?? null;
   p.querySelector('.close')?.addEventListener('click', closeModal);
   return p;

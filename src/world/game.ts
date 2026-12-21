@@ -603,6 +603,8 @@ export class Game {
   /** Runde 25: eigenes Tiergarten-Gebiet öffnen (ui/zoopark.ts); solange offen, malt main.ts die Welt nicht. */
   onZooPark?: () => void;
   parkOpen = false;
+  /** Runde 43 (Wunsch der Person): nach dem Kernbruch steht das Spiel still, bis man im Kern-Baum fertig ist. Nur UI, nie im Bot. */
+  hold = false;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
   /** Runde 25: Klick auf die Los-Bude in der Spielstube öffnet die Rubbellose. */
