@@ -61,7 +61,7 @@ import { DeepVista } from './deepvista';
 import { Portals } from './portals';
 import { PORTAL_HOP } from '../data/portals';
 import type { Intro } from './intro';
-import { glowMany, glowPx } from './glow';
+import { cssRgba, glowMany, glowPx } from './glow';
 import { DEPTH_SHADE, RockShade, SEAM_SAME, Seams, seamless } from './rockart';
 import { ShadeLayer, isItemAnim, itemSheet, openEdgeCut, SIDE_L, SIDE_R, SIDE_U, SIDE_D, type ShadeCell } from './blockblend';
 import { RockVariety } from './rockvariety';
@@ -4599,6 +4599,16 @@ export class Game {
     }
 
     const pb = this.partBatch;
+    // Runde 44 (Grafikkarte Schritt 3): einfarbige Teilchen-Rechtecke malt im GPU-Weg die Grafikkarte
+    // (8 Zahlen je Rechteck in Leinwand-Pixeln: x, y, w, h, r, g, b, a); sonst wie bisher gebündelt per RectBatch.
+    const gr = this.gpuRects, tm = gr ? ctx.getTransform() : null;
+    const put = (col: string, al: number, x: number, y: number, w: number, h: number) => {
+      const c = gr ? cssRgba(col) : null;
+      if (!c) { pb.add(col + '|' + al, x, y, w, h); return; }
+      const A = c[3] * al;
+      if (A <= 0 || w <= 0 || h <= 0) return;
+      gr!.push(tm!.a * x + tm!.e, tm!.d * y + tm!.f, tm!.a * w, tm!.d * h, c[0] * A, c[1] * A, c[2] * A, A);
+    };
     for (const p of this.parts) {
       // Runde 14 (Leistung): Partikel außerhalb des Bildes nicht zeichnen (Explosionen sind bis ~size×20 groß)
       if (!this.inView(p.x, p.y, 40 + p.size * (p.k === 'sprite' ? 24 : 2))) continue;
@@ -4620,20 +4630,20 @@ export class Game {
         // voll deckend (sonst scheint der Rand durch); am Ende bröselt er in Stufen kleiner statt durchsichtig zu werden
         const left = p.life / p.max, sh = left < 0.12 ? 2 : left < 0.25 ? 1 : 0;
         const w = Math.max(1, p.size - sh), h = Math.max(1, (p.h ?? p.size) - sh), bx = Math.round(p.x - w / 2), by = Math.round(p.y - h);
-        if (p.rim && sh < 2) pb.add(p.rim + '|1', bx - 1, by - 1, w + 2, h + 2);
-        pb.add(p.color + '|1', bx, by, w, h);
-        if (p.shine && w > 1 && h > 1) pb.add(p.shine + '|1', bx, by, 1, 1);
+        if (p.rim && sh < 2) put(p.rim, 1, bx - 1, by - 1, w + 2, h + 2);
+        put(p.color, 1, bx, by, w, h);
+        if (p.shine && w > 1 && h > 1) put(p.shine, 1, bx, by, 1, 1);
         continue;
       } else if (p.k === 'twinkle') {
         // Runde 40: Funkel-Kreuz, Arme wachsen und schrumpfen einmal (kein Blinken)
         const arm = twinkleArm(1 - p.life / p.max) * p.size;
         if (arm > 0) {
           const cx = Math.round(p.x), cy = Math.round(p.y), al = 0.85;
-          pb.add(p.color + '|' + al, cx - arm, cy, arm, 1);
-          pb.add(p.color + '|' + al, cx + 1, cy, arm, 1);
-          pb.add(p.color + '|' + al, cx, cy - arm, 1, arm);
-          pb.add(p.color + '|' + al, cx, cy + 1, 1, arm);
-          pb.add(p.color + '|' + al, cx, cy, 1, 1);
+          put(p.color, al, cx - arm, cy, arm, 1);
+          put(p.color, al, cx + 1, cy, arm, 1);
+          put(p.color, al, cx, cy - arm, 1, arm);
+          put(p.color, al, cx, cy + 1, 1, arm);
+          put(p.color, al, cx, cy, 1, 1);
         }
         continue;
       } else if (p.k === 'home') {
@@ -4656,10 +4666,10 @@ export class Game {
         ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2);
       } else if (p.k === 'smoke') {
         // Leistung: gleiche Farbe/Deckkraft in einen Pfad (Deckkraft in 5-%-Stufen), gezeichnet nach der Schleife
-        pb.add(p.color + (Math.round(7 * (p.life / p.max)) / 20).toFixed(2) + ')|1', p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        put(p.color + (Math.round(7 * (p.life / p.max)) / 20).toFixed(2) + ')', 1, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
         continue;
       } else {
-        pb.add(p.color + '|' + (Math.round(a * 20) / 20), p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        put(p.color, Math.round(a * 20) / 20, p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
         continue;
       }
       ctx.globalAlpha = 1;
@@ -5559,6 +5569,8 @@ export class Game {
   private darkCv: HTMLCanvasElement | null = null;
   /** Runde 43c: gesetzt = Lichtinseln nur sammeln (x, y, R, a in CSS-Pixeln), die Grafikkarte stanzt sie (world/gpulight.ts) */
   gpuLights: number[] | null = null;
+  /** Runde 44: Teilchen-Rechtecke für die Grafikkarte (gesetzt von main.ts, nur im GPU-Weg) */
+  gpuRects: number[] | null = null;
   private lightCv: HTMLCanvasElement | null = null;
   /** Dunkelheit mit Lichtinseln (Fackeln, Laternen der Krümel, Kugeln, Fächer). */
   private renderDark(ctx: CanvasRenderingContext2D) {
