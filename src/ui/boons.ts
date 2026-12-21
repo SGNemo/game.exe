@@ -7,40 +7,43 @@ import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { sfx } from '../sfx';
 import './boons.css';
 
+// Runde 44 (Detail-Runde): je Farbe hell/mittel/dunkel, Licht oben links, Schatten unten rechts
 const PAL: Record<string, string> = {
   w: '#fff3c8', y: '#ffd36a', o: '#e0903a', b: '#9a6a44', g: '#8fd16a', c: '#7ad7ff', p: '#c58aff',
-  r: '#ff8a7a', s: '#c8c0d8', d: '#6a5a7a', n: '#4a8a4a',
+  r: '#ff8a7a', s: '#c8c0d8', d: '#6a5a7a', n: '#4a8a4a', Y: '#ffe9a0', O: '#a8582a', B: '#c08a5a',
+  k: '#6a4228', G: '#c4ee9a', N: '#2e5a36', C: '#d4f4ff', e: '#3a8ac8', P: '#e8c8ff', q: '#8a52d0',
+  Q: '#5a3290', R: '#ffc4b4', x: '#c8484a', X: '#8a2a3a', S: '#eae4f4', D: '#463a58',
 };
 const OUT = '#1a1024';
 
 /** 12×12-Bilder je Bonus ('.' = leer). */
 const ICONS: Record<string, string[]> = {
-  hacke: ['....ssss....', '..ssddddss..', '.sd..bb..ds.', 's....bb....s', '.....bb.....', '.....bb.....', '.....bb.....', '.....bb.....', '.....bb.....', '.....bb.....', '....bbbb....', '............'],
-  glanz: ['..........w.', '.........www', '...cccc...w.', '..cwcccc....', '.cwccccpc...', 'cccccccppc..', '.cccccppc...', '..cccppc....', '...ccpc.....', '....cc......', '............', '............'],
-  fuesse: ['............', '....bbb.....', '....bbb.....', '....bbb.....', 'w...bbb.....', '....bbbb....', 'ww..bbbbbb..', '....bbbbbbb.', 'www.ddddddd.', '............', '............', '............'],
-  brotzeit: ['............', '....bbbb....', '...b....b...', '..b.oooo.b..', '..ooyyyyoo..', 'bbbbbbbbbbbb', '.bdbdbdbdbb.', '.bbbbbbbbbb.', '.bdbdbdbdbb.', '..bbbbbbbb..', '............', '............'],
-  erzregen: ['..y.....y...', '.yoy...yoy..', '..y.....y...', '.....y......', '....yoy.....', '.y...y...y..', 'yoy.....yoy.', '.y.......y..', '....y.......', '...yoy......', '....y.......', '............'],
-  kugelregen: ['...pp.......', '..pwpp..cc..', '..pppp.cwcc.', '...pp..cccc.', '........cc..', '.yy.........', 'ywyy...rr...', 'yyyy..rwrr..', '.yy...rrrr..', '.......rr...', '............', '............'],
-  funken: ['.....y......', '.....y......', '....yoy.....', 'y..ywwwy..y.', '.yywwwwwyy..', '..ywwwwwy...', '.yywwwwwyy..', 'y..ywwwy..y.', '....yoy.....', '.....y......', '.....y......', '............'],
-  takt: ['....wwww....', '..ww....ww..', '.w....d...w.', '.w....d...w.', 'w.....d....w', 'w.....dddd.w', 'w..........w', '.w........w.', '.w........w.', '..ww....ww..', '....wwww....', '............'],
-  lehrling: ['............', '.pppp..pppp.', 'pwwwwppwwwwp', 'pwddwppwddwp', 'pwwwwppwwwwp', 'pwddwppwddwp', 'pwwwwppwwwwp', 'pwddwppwddwp', 'pwwwwppwwwwp', '.pppppppppp.', '............', '............'],
-  schatz: ['oooooooooo..', 'owwwwwwwwo..', 'ow.r...r.wo.', 'ow..r.r..wo.', 'ow...r...wo.', 'ow..r.r..wo.', 'ow.r...r.wo.', 'owwwwwwwwwo.', '.oooooooooo.', '............', '............', '............'],
-  pack: ['..pppppppp..', '..pyyyyyyp..', '..pppppppp..', '..pccccccp..', '..pcwwwwcp..', '..pcwyywcp..', '..pcwyywcp..', '..pcwwwwcp..', '..pccccccp..', '..pppppppp..', '..pyyyyyyp..', '..pppppppp..'],
-  traum: ['......www...', '....wwyy....', '...wyy......', '..wyy...ccc.', '..wyy....c..', '..wyy...ccc.', '..wyy.......', '...wyy......', '....wwyy....', '......www...', '............', '............'],
-  riese: ['.oo.oo.oo...', '.oo.oo.oo...', '............', '..ooooooo...', '.ooooooooo..', '.oooobooooo.', '.ooooboooo..', '..oooooooo..', '...oooooo...', '....oooo....', '............', '............'],
-  muenze: ['....yyyy....', '..yyyyyyyy..', '.yyoooooyyy.', '.yoyyyyyyoy.', 'yyoyywwyyoyy', 'yyoywyywyoyy', 'yyoyyywyyoyy', 'yyoyywyyyoyy', '.yoyyyyyyoy.', '.yyoyyyyyoy.', '..yyoooooy..', '....yyyy....'],
-  klee: ['...gg..gg...', '..gggggggg..', '..ggnggngg..', '...gggggg...', '.gggg..gggg.', 'gngggggggngg', 'gggggggggggg', '.gggg..gggg.', '......n.....', '.....n......', '....n.......', '............'],
-  zwilling: ['............', '..pp....pp..', '.pwpp..pwpp.', '.pppp..pppp.', '..pp....pp..', '............', '....y..y....', '.....yy.....', '....y..y....', '............', '............', '............'],
-  wackel: ['r...ssss...r', '.rssddddss..', '.sd..bb..ds.', 's....bb....s', '.....bb..r..', '.....bb.....', '..r..bb.....', '.....bb...r.', '.....bb.....', '.r...bb.....', '....bbbb....', '............'],
-  goldrausch: ['............', '.....y......', '....ywy.....', '....yyo.....', '.y.........y', 'yoy..yy..yoy', '.y..ywyy..y.', '...yyyyoy...', '..ywyyyyoo..', '.yyyyyyyyoo.', '............', '............'],
-  hetze: ['............', '....rrr.....', '....rrr.....', 'w...rrr.....', '....rrr.....', 'ww..rrrr....', '....rrrrrr..', 'www.rrrrrrr.', '....ddddddd.', '............', '............', '............'],
-  nachtwache: ['.....dd.....', '....d..d....', '...dddddd...', '...dyyyyd...', '...dywwyd...', '...dywwyd...', '...dyyyyd...', '...dyyyyd...', '...dddddd...', '....dddd....', '............', '............'],
-  wurzelpfad: ['bbbbbbbbbbbb', '..b...b..b..', '..b..bb..b..', '.bb..b...bb.', '.b...b....b.', '.b..bb....bb', 'bb..b......b', 'b...bg.....g', 'g...g.......', '............', '............', '............'],
-  lehmkrug: ['............', '....oooo....', '.....oo.....', '....oooo.o..', '...oooooo.o.', '..oooooooo.o', '..ogggggoo.o', '..oooooooo..', '...oooooo...', '....oooo....', '............', '............'],
-  tropfquelle: ['.....c......', '.....c......', '....ccc.....', '....ccc.....', '...ccwcc....', '...cwccc....', '..ccwcccc...', '..cccccpc...', '..ccccccc...', '...ccccc....', '....ccc.....', '............'],
-  kristallklang: ['..........w.', '.....p...ww.', '....pwp...w.', '....pwp..ww.', '...pwppp....', '...pwppp....', '..pwppppp...', '..pwppppp...', '..ppppppp...', '...ppppp....', '....ppp.....', '............'],
-  obsidian: ['..........ss', '.........sdd', '........sdd.', '.......sdd..', '......sdd...', '.....sdd....', '....sdd.....', '..bsdd......', '..bbd.......', '.bbb........', 'bb..........', '............'],
-  glutherz: ['............', '.rr....rr...', 'roorr.rroo..', 'royyorroyor.', 'roywyyoyyor.', '.royyyyyyr..', '..royyyyor..', '...royyor...', '....roor....', '.....rr.....', '............', '............'],
+  hacke: ['....SSss....', '..SSsddDss..', '.Ss..Bk..dd.', 'S....Bk....D', '.....Bk.....', '.....Bk.....', '.....Bk.....', '.....oO.....', '.....oO.....', '.....Bk.....', '....Bbbk....', '............'],
+  glanz: ['..........w.', '.........www', '...CCcc...w.', '..CwCccc....', '.CwCcccpc...', 'Ccccccqppc..', '.cccccqpq...', '..ccceqq....', '...ceqq.....', '....ee......', '............', '............'],
+  fuesse: ['............', '....Bbk.....', '....Byk.....', '....Byk.....', 'w...Bbk.....', '....Bbbk....', 'ww..BBbbbb..', '....bbbbbbk.', 'www.DDDDDDD.', '............', '............', '............'],
+  brotzeit: ['............', '....kkkk....', '...k....k...', '..k.oYyo.k..', '..oYyyyyoO..', 'BBBBBBBBbbbk', '.bdbdbdbdbk.', '.Bbbbbbbbbk.', '.bdbdbdbdbk.', '..kkkkkkkk..', '............', '............'],
+  erzregen: ['..Y.....Y...', '.Ywo...Ywo..', '..o.....o...', '.....Y......', '....Ywo.....', '.Y...o...Y..', 'Ywo.....Ywo.', '.o.......o..', '....Y.......', '...Ywo......', '....o.......', '............'],
+  kugelregen: ['...Pp.......', '..Pwpq..Cc..', '..ppqq.Cwce.', '...qQ..ccee.', '........ee..', '.Yy.........', 'Ywyo...Rr...', 'yyoo..Rwrx..', '.oO...rrxx..', '.......xX...', '............', '............'],
+  funken: ['.....y......', '.....y......', '....yYy.....', 'y..yYwwy..y.', '.yyYwwwwyo..', '..yYwwwwo...', '.yyywwwYoo..', 'y..yyYYo..o.', '....yoo.....', '.....o......', '.....o......', '............'],
+  takt: ['....SSss....', '..SSwwwwss..', '.SwwwwDwwwd.', '.SwwwwDwwwd.', 'SwwwwwDwwwwd', 'SwwwwwDDDwwd', 'swwwwwwwwwwD', '.swwwwwwwYD.', '.sYwwwwwYYD.', '..ddYYYYDD..', '....DDDD....', '............'],
+  lehrling: ['............', '.Pppp..pppq.', 'pwwwwYqwwwwq', 'pwddwYqwddwq', 'pwwwwYqwwwwq', 'pwddwYqwddwq', 'pwwwwYqwwwwq', 'pwddwYqwddwq', 'pwwwwYqwwwYq', '.qqqqqqqqqq.', '..QQQQQQQQ..', '............'],
+  schatz: ['yyyyyyyyyo..', 'ywwwwwwwwYo.', 'ywwxwwwxwYo.', 'ywwwxwxwwYo.', 'ywwwwXwwwYo.', 'ywwwxwxwwYo.', 'ywwxwwwxwYo.', 'yYYYYYYYYYo.', '.ooooooooOO.', '............', '............', '............'],
+  pack: ['..Pppppppq..', '..pYyyyyoq..', '..pppppppq..', '..pCCCCCeq..', '..pCwwwweq..', '..pCwyyweq..', '..pCwyoweq..', '..pCwwwYeq..', '..peeeeeeq..', '..pppppppq..', '..pyyyyooq..', '..qqqqqqqQ..'],
+  traum: ['......wwY...', '....wwyy....', '...wyyo.....', '..wyyo..CCc.', '..wyyo...c..', '..wyyo..cce.', '..Yyyo......', '...Yyyo.....', '....Yyoo....', '......ooO...', '............', '............'],
+  riese: ['............', '.YyOYyOYyO..', '.yyOyyOyyOo.', '.yyOyyOyyOo.', '.ooOooOooOO.', '.yYYYYyoyyo.', 'yyyyyyyoyyo.', '.oooooooyyo.', '..yyyyyyyo..', '...yyyyyo...', '...Bbbbbk...', '...kkkkkk...'],
+  muenze: ['....YYyy....', '..YYyyyyyo..', '.YyOOOOOyyo.', '.YOYyyyyyOo.', 'YyOYywwyyOyO', 'YyOywyywyOyO', 'yyOyyywyyOyO', 'yyOyywyyyOoO', '.yOyyyyyyOo.', '.yoOyyyyyOo.', '..ooOOOOOo..', '....oOOO....'],
+  klee: ['...GG..GG...', '..Gggggggg..', '..ggnggngg..', '...ggggnn...', '.GGgg..GGgg.', 'gngggggggngn', 'ggggggggggnn', '.nnnn..nnnn.', '......n.....', '.....n......', '....N.......', '............'],
+  zwilling: ['............', '..Pp....Pp..', '.Pwpq..Pwpq.', '.pppq..pppq.', '..qQ....qQ..', '............', '....y..y....', '.....yo.....', '....o..o....', '............', '............', '............'],
+  wackel: ['r...SSss...r', '.rSSsddDss..', '.Ss..Bk..dd.', 'S....Bk....D', '.....Bk..r..', '.....Bk.....', '..r..Bk.....', '.....oO...r.', '.....oO.....', '.r...Bk.....', '....Bbbk....', '............'],
+  goldrausch: ['............', '.....Y......', '....Ywy.....', '....yoO.....', '.Y.........Y', 'Ywo..Yy..Ywo', '.o..YwyY..o.', '...Yyyyoy...', '..Ywyyyyoo..', '.YyyyyoyoOO.', '............', '............'],
+  hetze: ['............', '....Rrx.....', '....Ryx.....', '....Ryx.....', 'w...Rrx.....', '....Rrrx....', 'ww..RRrrrr..', '....rrrrrrx.', 'www.DDDDDDD.', '............', '............', '............'],
+  nachtwache: ['.....sd.....', '....s..D....', '...ssdddD...', '...sYyyoD...', '...sYwwoD...', '...sywwoD...', '...syyyoD...', '...sooooD...', '...sdddDD...', '....DDDD....', '............', '............'],
+  wurzelpfad: ['BBBBBBBBBBBB', 'kkkkkkkkkkkk', '..b...b..b..', '..b..bb..b..', '.bb..b...bb.', '.b...b....b.', '.b..bb....bb', 'bb..b......b', 'b...bG.....G', 'G...G.......', '............', '............'],
+  lehmkrug: ['............', '....yooO....', '.....oO.....', '....yooO.o..', '...yyoooO.O.', '..yYooooOO.O', '..yGgggnOO.O', '..yoooooOO..', '...ooooOO...', '....OOOO....', '............', '............'],
+  tropfquelle: ['.....C......', '.....c......', '....Cce.....', '....Cce.....', '...Cwcce....', '...cwcce....', '..Ccwccce...', '..cccccpe...', '..cccccee...', '...ceeee....', '....eee.....', '............'],
+  kristallklang: ['..........w.', '.....P...ww.', '....Pwq...w.', '....Pwq..ww.', '...Pwpqq....', '...Pwpqq....', '..Pwppqqq...', '..Pwppqqq...', '..ppppqqQ...', '...pqqQQ....', '....QQQ.....', '............'],
+  obsidian: ['..........Ss', '.........SdD', '........SdD.', '.......SdD..', '......SdD...', '.....SdD....', '....SdD.....', '..ySdD......', '..yyD.......', '.Bbk........', 'Bk..........', '............'],
+  glutherz: ['............', '.RR....Rx...', 'Roorr.rroox.', 'Royyorroyox.', 'roywyyoyyox.', '.royyyyyyx..', '..royyyyox..', '...royyox...', '....xoox....', '.....xX.....', '............', '............'],
 };
 
 /** Bild eines Bonus als kleine Leinwand (14×14 mit Rand), per CSS ganzzahlig hochskaliert. */

@@ -13,10 +13,10 @@ export const TREE_W = 240, TREE_H = 200;
 const CORE = { x: 120, y: 106 };
 
 export type BranchId = 'graben' | 'brett' | 'glueck';
-export const BRANCHES: Record<BranchId, { name: string; col: string; hi: string; dark: string }> = {
-  graben: { name: 'Graben', col: '#ff8a4a', hi: '#ffc48a', dark: '#7a3418' },
-  brett: { name: 'Erz & Brett', col: '#4ad8e8', hi: '#b4f4ff', dark: '#155a6a' },
-  glueck: { name: 'Glück', col: '#e86ad8', hi: '#ffc0f4', dark: '#6a1e62' },
+export const BRANCHES: Record<BranchId, { name: string; col: string; hi: string; dark: string; mid: string }> = {
+  graben: { name: 'Graben', col: '#ff8a4a', hi: '#ffc48a', dark: '#7a3418', mid: '#c4602e' },
+  brett: { name: 'Erz & Brett', col: '#4ad8e8', hi: '#b4f4ff', dark: '#155a6a', mid: '#2a9aac' },
+  glueck: { name: 'Glück', col: '#e86ad8', hi: '#ffc0f4', dark: '#6a1e62', mid: '#b044a4' },
 };
 
 export interface TreeNode { id: string; x: number; y: number; branch: BranchId; parent: string | null; icon: [string, string, number] }
@@ -73,6 +73,42 @@ function strokeCurve(c: CanvasRenderingContext2D, a: { x: number; y: number }, b
     c.fillRect(Math.round(p.x - w / 2), Math.round(p.y - w / 2), w, w);
   }
 }
+
+/**
+ * Runde 44 (Detail-Runde): Ast mit Rinde statt flacher Linie. Licht oben links, Schatten unten rechts,
+ * dazu kurze Rillen quer und ab und zu ein Astknoten (fest per Hash, ändert sich nie).
+ */
+function barkCurve(c: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }, bend: number, w0: number, w1: number,
+  pal: { base: string; hi: string; lo: string; groove: string }, seed: number) {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 1.5);
+  const n0 = bez(a, b, bend, 0);
+  const flip = n0.nx + n0.ny > 0 ? -1 : 1; // Licht-Seite zeigt nach oben links
+  strokeCurve(c, a, b, bend, w0, w1, pal.base);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, p = bez(a, b, bend, t), w = Math.round(w0 + (w1 - w0) * t);
+    if (w < 3) continue;
+    const o = (w - 1) / 2;
+    px(c, p.x + p.nx * flip * o, p.y + p.ny * flip * o, pal.hi);
+    px(c, p.x - p.nx * flip * o, p.y - p.ny * flip * o, pal.lo);
+    if (w >= 5) px(c, p.x - p.nx * flip * (o - 1), p.y - p.ny * flip * (o - 1), pal.lo);
+  }
+  // Rillen: kurze dunkle Striche längs der Rinde, nicht im Takt
+  for (let i = 2; i < steps - 2; i += 3 + Math.floor(hash(seed * 31 + i) * 4)) {
+    const t = i / steps, p = bez(a, b, bend, t), w = Math.round(w0 + (w1 - w0) * t);
+    if (w < 4) continue;
+    const off = (hash(seed * 17 + i * 5) - 0.5) * (w - 3);
+    const q = bez(a, b, bend, Math.min(1, t + 2 / steps));
+    px(c, p.x + p.nx * off, p.y + p.ny * off, pal.groove);
+    px(c, q.x + q.nx * off, q.y + q.ny * off, pal.groove);
+  }
+  // ein Astknoten je längerem Ast
+  if (steps > 30) {
+    const t = 0.35 + 0.3 * hash(seed * 7 + 1), p = bez(a, b, bend, t);
+    px(c, p.x - 1, p.y - 1, pal.groove, 2, 2); px(c, p.x - 1, p.y - 1, pal.lo);
+  }
+}
+const BARK = { base: '#43304e', hi: '#64507a', lo: '#2e2038', groove: '#21162c' };
+const ROOT_BARK = { base: '#3a2630', hi: '#5a3c40', lo: '#281820', groove: '#1c1016' };
 
 interface EdgeDef { from: { x: number; y: number }; to: TreeNode; bend: number; w0: number; w1: number }
 function edgesOf(): EdgeDef[] {
@@ -150,19 +186,18 @@ export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: strin
   // 1) schwarzer Umriss aller Äste und Wurzeln
   for (const e of shown) strokeCurve(c, e.from, e.to, e.bend, e.w0 + 2, e.w1 + 2, '#000');
   // 2) Rinde (noch nicht gewachsen = dunkles Holz)
-  for (const e of shown) {
-    const root = e.to.branch === 'graben';
-    strokeCurve(c, e.from, e.to, e.bend, e.w0, e.w1, root ? '#3a2630' : '#43304e');
-    strokeCurve(c, { x: e.from.x - 1, y: e.from.y - 1 }, { x: e.to.x - 1, y: e.to.y - 1 }, e.bend, 1, 1, root ? '#54383c' : '#5e4670');
-  }
+  shown.forEach((e, i) => barkCurve(c, e.from, e.to, e.bend, e.w0, e.w1, e.to.branch === 'graben' ? ROOT_BARK : BARK, i + 1));
   // 3) gewachsene Teile leuchten in der Farbe des Weges (vom Kern nach außen)
   for (const e of shown) {
     const b = BRANCHES[e.to.branch];
     const has = st.lvl(e.to.id) > 0;
     const t = grow?.id === e.to.id ? grow.t : has ? 1 : 0;
     if (t <= 0) continue;
-    strokeCurve(c, e.from, e.to, e.bend, Math.max(2, e.w0 - 2), Math.max(1, e.w1 - 2), b.col, Math.min(1, t * 1.6));
-    strokeCurve(c, { x: e.from.x - 1, y: e.from.y - 1 }, { x: e.to.x - 1, y: e.to.y - 1 }, e.bend, 1, 1, b.hi, Math.min(1, t * 1.6));
+    const u = Math.min(1, t * 1.6);
+    // leuchtende Ader mit dunklerem Saum unten rechts (nicht flach)
+    strokeCurve(c, { x: e.from.x + 1, y: e.from.y + 1 }, { x: e.to.x + 1, y: e.to.y + 1 }, e.bend, Math.max(2, e.w0 - 2), Math.max(1, e.w1 - 2), b.mid, u);
+    strokeCurve(c, e.from, e.to, e.bend, Math.max(2, e.w0 - 2), Math.max(1, e.w1 - 2), b.col, u);
+    strokeCurve(c, { x: e.from.x - 1, y: e.from.y - 1 }, { x: e.to.x - 1, y: e.to.y - 1 }, e.bend, 1, 1, b.hi, u);
   }
   // 4) Blätter, Blüten und Wurzelhaare: je mehr Stufen auf einem Weg, desto voller
   EDGES.forEach((e, i) => {
@@ -193,8 +228,7 @@ export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: strin
   });
   // Stamm über den Ast-Anfängen
   strokeCurve(c, { x: CORE.x, y: CORE.y }, fork, 0, 12, 10, '#000');
-  strokeCurve(c, { x: CORE.x, y: CORE.y }, fork, 0, 10, 8, '#43304e');
-  strokeCurve(c, { x: CORE.x - 2, y: CORE.y }, { x: fork.x - 2, y: fork.y }, 0, 1, 1, '#5e4670');
+  barkCurve(c, { x: CORE.x, y: CORE.y }, fork, 0, 10, 8, BARK, 99);
   if (total > 0) strokeCurve(c, { x: CORE.x, y: CORE.y }, fork, 0, 3, 2, '#ffb07a');
 
   // 5) der Kern in der Mitte
@@ -228,7 +262,9 @@ export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: strin
       }
     }
     shape(c, n.x, n.y, rr + 1, '#000');
-    shape(c, n.x, n.y, rr, !open ? '#2a2236' : mx ? '#ffd24a' : lv ? b.col : '#55456a');
+    // Ring mit Licht oben links und Schatten unten rechts
+    shape(c, n.x, n.y, rr, !open ? '#1e1828' : mx ? '#b8862a' : lv ? b.mid : '#3c3050');
+    shape(c, n.x - 1, n.y - 1, rr - 1, !open ? '#2a2236' : mx ? '#ffd24a' : lv ? b.col : '#55456a');
     shape(c, n.x, n.y, rr - 2, '#000');
     shape(c, n.x, n.y, rr - 3, lv ? b.dark : '#1a1026');
     if (lv) px(c, n.x - (deep ? 3 : 4), n.y - (deep ? 5 : 6), b.hi, deep ? 2 : 3, 1); // Lichtkante oben links
