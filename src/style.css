@@ -1001,3 +1001,8 @@ body.flip.cine #camctl { left: 12px; right: auto; }
 #hudbtns.named.grid > .big { min-height: 40px; letter-spacing: -0.5px; }
 #hudbtns.named #btn-ach > .lbl { display: inline; }
 #hudbtns.named #btn-ach > em.gems { left: auto; right: -3px; top: -3px; bottom: auto; font-size: 11px; padding: 0 3px; letter-spacing: 0; }
+
+/* Runde 43: FPS-Anzeige (Einstellungen → Anzeige Bilder je Sekunde) */
+#fpsmeter { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); zoom: var(--ui); z-index: 30; pointer-events: none;
+  font: 12px 'Tiny5', monospace; color: #bcaadf; background: rgba(14, 8, 28, 0.72); padding: 2px 8px; border: 1px solid var(--line, #3a2a5a); }
+#fpsmeter.slow { color: #f0b070; }

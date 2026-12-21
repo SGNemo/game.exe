@@ -591,7 +591,7 @@ export class Scenery {
     // die gemalte Rückwand hat schon weiche Grenzen; der Farbsaum gäbe dort nur helle Ränder
     if (!baked) this.renderBleed(ctx, map);
     this.renderHaze(ctx, v);
-    this.g.deepDetail.renderBack(ctx);
+    if (!g.lite) this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
     if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked);
     this.renderDeco(ctx, v);

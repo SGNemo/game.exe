@@ -2,6 +2,7 @@
 // Blockiert nichts (kein Fenster), wartet, solange ein Fenster/Pack offen ist. Inhalt: data/tutorial.ts.
 // Nachschlagen: Knopf „?“ oben (alle bekannten Tipps, nochmal zeigen, an/aus, Tutorial neu).
 import { RESOURCE_SOURCES } from '../data/sources';
+import { moreProxy } from './hudmore';
 import { blockLexicon } from '../data/blockinfo';
 import { claimTasks, lexiconTips, nextTip, startTask, TIP_BY_ID, type TipDef, type TipKind } from '../data/tutorial';
 import { sfx } from '../sfx';
@@ -349,7 +350,7 @@ function findEl(sel: string): HTMLElement | null {
   try {
     if (sel.startsWith('up:')) return document.getElementById('up-' + sel.slice(3));
     if (sel.startsWith('tab:')) return document.querySelector<HTMLElement>(`#uptabs [data-tab="${sel.slice(4)}"]`);
-    return document.querySelector<HTMLElement>(sel);
+    return moreProxy(document.querySelector<HTMLElement>(sel));
   } catch { return null; }
 }
 

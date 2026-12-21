@@ -68,6 +68,7 @@ import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { DiceGame } from './wuerfel';
+import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
@@ -476,6 +477,8 @@ export class Game {
   headless = false;
   /** Leistung: Fenster nicht aktiv (man schaut woanders hin) = keine Schwebe-Zahlen/-Texte (nur Optik, aus main.ts) */
   quiet = false;
+  /** Runde 43: Leistungs-Modus (Einstellungen): kleine Deko weglassen. */
+  lite = false;
   /** Bildschirm-Pixel links, die verdeckt sind (Hauptmenü): Sonne und Mond ziehen ihren Bogen nur im freien Teil. */
   skyInset = 0;
   bolts: Bolt[] = [];
@@ -514,6 +517,8 @@ export class Game {
   luck: LuckSystem = new LuckSystem(this);
   /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
   dice: DiceGame = new DiceGame(this);
+  /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
+  pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
   deep: DeepBoard = new DeepBoard(this);
   /** Untergrund-Szenerie je Tiefe: Biome, Deko, Hintergrund, Partikel */
@@ -947,6 +952,14 @@ export class Game {
     this.camGoal = { x, y, z: clamp(z, 1, 8) };
     this.idleT = -6;
   }
+  /** Runde 43b: Kamera fährt in die Spielstube (Brett-Halle unter dem Feld). */
+  focusHall() {
+    const b = this.boardHall.box();
+    const x0 = b.L - 20, x1 = b.R + 20, y0 = b.top - 10, y1 = b.floor + 30;
+    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
+    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
+    this.idleT = -6;
+  }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
   focus(which: 'village' | 'field' | 'board') {
     const f = this.field;
@@ -957,6 +970,14 @@ export class Game {
     const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
     this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
     this.idleT = -6; // nach dem Hinfahren etwas länger stehen bleiben
+  }
+  /** Runde 44: Kamera zu einem Welt-Rechteck [x0, y0, x1, y1] fahren und dort bleiben (z. B. Hinweis „Spielstube“). */
+  focusRect(r: [number, number, number, number]) {
+    this.tour = null;
+    this.cinema.stop();
+    this.follow = null;
+    this.camGoal = this.rectGoal(r);
+    this.idleT = -6;
   }
   /**
    * Runde 17 (Wunsch der Person): Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude …): Kamera fährt
@@ -4086,6 +4107,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
     this.dice.update(dt);
+    this.pot.update(dt);
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) {
@@ -5756,7 +5778,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
-    this.villageFx.render(ctx);
+    if (!this.lite) this.villageFx.render(ctx);
     this.weather.renderFront(ctx);
   }
 
