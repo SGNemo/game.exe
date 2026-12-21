@@ -476,6 +476,8 @@ export class Game {
   headless = false;
   /** Leistung: Fenster nicht aktiv (man schaut woanders hin) = keine Schwebe-Zahlen/-Texte (nur Optik, aus main.ts) */
   quiet = false;
+  /** Runde 43: Leistungs-Modus (Einstellungen): kleine Deko weglassen. */
+  lite = false;
   /** Bildschirm-Pixel links, die verdeckt sind (Hauptmenü): Sonne und Mond ziehen ihren Bogen nur im freien Teil. */
   skyInset = 0;
   bolts: Bolt[] = [];
@@ -5756,7 +5758,7 @@ export class Game {
       glow(ctx, h.x - 6, -14, 14, '255,185,120', 0.45 + 0.1 * Math.sin(t * 2 + h.x), 'lin');
     }
     ctx.restore();
-    this.villageFx.render(ctx);
+    if (!this.lite) this.villageFx.render(ctx);
     this.weather.renderFront(ctx);
   }
 
