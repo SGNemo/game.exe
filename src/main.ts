@@ -1,3 +1,4 @@
+import { kernDepth } from './data/progress';
 import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
 import { initHudMore, updateHudMore } from './ui/hudmore';
@@ -559,7 +560,7 @@ async function start() {
     uc.hidden = s.ultra <= 0;
     txt('ultracount', String(s.ultra));
     const f = game.field;
-    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m`);
+    txt('fieldname', `Ebene ${f.layer + 1} · ${f.depth0} m${s.kern.count > 0 ? ` · Kern ${kernDepth(s)} m` : ''}`);
     layerBar.update(f, true);
     txt('fieldleft', f.appear < 1 ? 'wächst nach …' : `${fmt(f.alive)} ${f.alive === 1 ? 'Block' : 'Blöcke'}${f.ultraLeft > 0 ? ` · ${f.ultraLeft} Ultra` : ''}`);
     const cap = game.st.storeCap;
