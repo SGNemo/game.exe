@@ -61,6 +61,7 @@ describe('Lauf-Herausforderungen', () => {
     expect(groupUnlocked(s, 'Dorf')).toBe(false);
     s.chal.cur = 'brett';
     expect(groupUnlocked(s, 'Nagelbrett')).toBe(false);
+    s.kern.count = Math.max(s.kern.count, 2); // Runde 43: Bautrupp kommt mit dem 2. Kernbruch
     s.chal.cur = 'hand';
     expect(automationOn(s, 'a_dorf')).toBe(false);
     s.chal.cur = '';

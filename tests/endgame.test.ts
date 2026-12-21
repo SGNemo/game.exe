@@ -30,13 +30,13 @@ describe('Tiefer Kern (Kern-Baum Stufe 2)', () => {
   it('alle Stufe-2-Upgrades sind gedeckelt', () => {
     for (const u of KERN_UPS) if (u.needKern) expect(u.max, u.id).toBeGreaterThan(0);
   });
-  it('Tiefen-Echo verlängert den Rückenwind bis höchstens 80 %', () => {
+  it('Tiefen-Echo verlängert den Rückenwind (Runde 43: ab einem Drittel, höchstens ~63 %)', () => {
     const s = newState();
-    s.kern.count = 4; s.kern.best = 200;
+    s.kern.count = 4; s.kern.best = 300;
     expect(tailwindDepth(s)).toBe(100);
     s.kern.ups.k_echo = 6;
-    expect(tailwindDepth(s)).toBe(160);
-    expect(echoShare(99)).toBeCloseTo(0.8);
+    expect(tailwindDepth(s)).toBe(190);
+    expect(echoShare(99)).toBeCloseTo(1 / 3 + 0.3);
   });
   it('Glockengießer: weniger Treffer, mehr Goldregen', () => {
     expect(chimeNeed(0)).toBeGreaterThan(chimeNeed(5));

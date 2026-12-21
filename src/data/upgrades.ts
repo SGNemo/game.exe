@@ -409,10 +409,12 @@ export function buyCheapest(s: GameState, share = 1): string | null {
 }
 /** Wie buyCheapest, aber nur in diesen Gruppen (Lauf-Automatiken). Ohne Gruppen: alle. */
 /** Wunsch der Person: Auto-Käufe nutzen nur diesen Anteil des Erzes (Rest bleibt für eigene Käufe). */
-export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 1): string | null {
+/** Runde 43: `ok` filtert Upgrades aus (Automatik-Regeln in data/autobuy.ts), `need` = so viel Mal den Preis muss man haben. */
+export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 1, ok?: (u: UpgradeDef) => boolean, need = 1): string | null {
   let best: UpgradeDef | null = null, bc = Infinity;
   for (const u of UPGRADES) {
     if (groups && !groups.includes(u.group)) continue;
+    if (ok && !ok(u)) continue;
     if (!isVisible(s, u)) continue;
     const lvl = s.upgrades[u.id] || 0;
     if (lvl >= hardMax(s, u)) continue;
@@ -421,7 +423,7 @@ export function buyCheapestIn(s: GameState, groups?: readonly string[], share = 
     if (c < bc) { bc = c; best = u; }
   }
   // Runde 33 (Wunsch der Person): Erz fürs Spar-Ziel ist zurückgelegt, Auto-Käufe brechen es nicht an
-  if (!best || bc > goalBudget(s, best.id) * share) return null;
+  if (!best || bc * need > goalBudget(s, best.id) * share) return null;
   payMats(s, best.id);
   s.ore -= bc;
   s.upgrades[best.id] = (s.upgrades[best.id] || 0) + 1;

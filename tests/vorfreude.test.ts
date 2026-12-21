@@ -28,9 +28,11 @@ describe('Vorfreude (Runde 7)', () => {
   it('zeigt nach allen Freischaltungen die nächste Kernbruch-Automatik', () => {
     const s = newState();
     s.unlocked = Object.fromEntries(UNLOCKS.map(u => [u.id, 1]));
+    expect(unlockSoon(s)).toBeNull(); // Runde 43: erst der zweite Kernbruch schenkt eine Automatik
+    s.kern.count = 1;
     const n = unlockSoon(s)!;
     expect(n.name).toContain(AUTOMATIONS[0].name);
-    s.kern.count = AUTOMATIONS.length;
+    s.kern.count = AUTOMATIONS.length * 2;
     expect(unlockSoon(s)).toBeNull();
   });
 

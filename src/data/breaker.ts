@@ -14,6 +14,20 @@ export const BREAKER_STEPS: { mult: number; sec: number; charge: number }[] = [
   { mult: 5, sec: 300, charge: 300 },
   { mult: 8, sec: 360, charge: 240 },
 ];
+/** Runde 43 (Wand nach dem 5./6. Kernbruch, 57–64 min): ab dieser Stufe misst der Brecher die Wand und wird so stark,
+ * dass der leichteste freie Block in Reichweite kommt (mal ADAPT_PAD), höchstens ADAPT_MAX. Die festen Stufen bleiben
+ * die Untergrenze, also ändert sich bei kleinen Wänden nichts. */
+export const ADAPT_FROM = 3;
+export const ADAPT_PAD = 2;
+export const ADAPT_MAX = 1000;
+/** Schub einer Stufe: fest oder, ab ADAPT_FROM, so viel wie die Wand braucht. `need` = härtester nötiger Faktor (≤ 1 = nichts). */
+export function adaptMult(lvl: number, stepMult: number, need: number): number {
+  if (lvl < ADAPT_FROM || !(need > 0) || !isFinite(need)) return stepMult;
+  const m = Math.min(ADAPT_MAX, need * ADAPT_PAD);
+  if (m <= stepMult) return stepMult;
+  const p = Math.pow(10, Math.floor(Math.log10(m)));
+  return Math.ceil(m / p) * p; // runde Zahl für die Meldung (×20, ×300 …)
+}
 /** Alter Name: Schub der ersten Stufe. */
 export const BREAKER_MULT = BREAKER_STEPS[0].mult;
 export const BREAKER_SEC = BREAKER_STEPS[0].sec;

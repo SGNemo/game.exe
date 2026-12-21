@@ -8,8 +8,8 @@ import type { GameState } from '../state';
 import { CHAL_TIERS } from './challenges';
 import type { DenkmalState } from './denkmal';
 
-/** Tiefen-Echo (Kern-Upgrade k_echo): Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = 50 %). */
-export function echoShare(l: number) { return 0.5 + 0.05 * Math.min(6, l); }
+/** Tiefen-Echo (Kern-Upgrade k_echo): Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = ein Drittel, Runde 43; vorher 50 %). */
+export function echoShare(l: number) { return 1 / 3 + 0.05 * Math.min(6, l); }
 
 export interface MeisterState {
   /** erreichte Siegel: id -> Zeitpunkt (ms) */

@@ -16,7 +16,10 @@ import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
-import { buyCheapest, buyCheapestIn, PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
+import { PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
+import { AUTO_STAR_STALL, autoBuyIn } from '../data/autobuy';
+const NO_STARS: ReadonlySet<string> = new Set();
+import { keyMarks } from '../data/savegoal';
 import { chalNoAuto } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
@@ -78,7 +81,7 @@ import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, THEME_BY_ID, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
-import { newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
@@ -3856,6 +3859,7 @@ export class Game {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
+      b.mult = adaptMult(b.lvl, b.mult, this.wallNeed());
       this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
       this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
@@ -3896,6 +3900,19 @@ export class Game {
     if (!(v > 0)) return;
     this.spawnBall(this.chuteX(), this.boardTop + 5, v, this.field.ore(0), true);
   }
+  /** Runde 43: um welchen Faktor der leichteste freie, zählende Block über der Reichweite liegt (≤ 1 = erreichbar). */
+  wallNeed(): number {
+    const ex = this.exposed(), f = this.field;
+    const reach = this.st.dmg * this.st.critMult * this.st.hardReach;
+    if (!ex.length || !(reach > 0)) return 0;
+    let low = Infinity;
+    for (const i of ex) {
+      if (f.solid[i] || !f.isAlive(i) || f.isLocked(i)) continue;
+      const hp = f.effHp(i);
+      if (hp < low) low = hp;
+    }
+    return isFinite(low) ? low / reach : 0;
+  }
   /** Anteil der freiliegenden Blöcke, die für einen normalen Krümel zu hart sind. */
   hardShare(): number {
     const ex = this.exposed(), f = this.field;
@@ -3933,7 +3950,7 @@ export class Game {
       this.autoBuyT += dt;
       if (this.autoBuyT >= ks.autoBuyEvery) {
         this.autoBuyT = 0;
-        const id = buyCheapest(this.s, this.autoShare);
+        const id = autoBuyIn(this.s, undefined, this.autoShare, this.autoStars(dt));
         if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
       }
     }
@@ -3945,7 +3962,7 @@ export class Game {
       const at = (this.autoT[a.id] || 0) + dt;
       if (at < autoEvery(this.s, a.id)) { this.autoT[a.id] = at; continue; }
       this.autoT[a.id] = 0;
-      const id = buyCheapestIn(this.s, a.groups, this.autoShare);
+      const id = autoBuyIn(this.s, a.groups, this.autoShare, this.autoStars(0));
       if (!id) continue;
       changed = true;
       const u = UPGRADE_BY_ID[id];
@@ -4003,6 +4020,20 @@ export class Game {
   }
   private runAutoT = 0;
   private autoT: Record<string, number> = {};
+  /** Runde 43: „★ lohnt“ (zwei beste Käufe laut Berater) kauft keine Automatik; alle 10 s neu bestimmt. */
+  private starSet: ReadonlySet<string> = new Set();
+  private starT = Infinity;
+  private autoStars(_dt: number): ReadonlySet<string> {
+    // An einer Wand (Stillstand ab AUTO_STAR_STALL) dürfen die Automatiken auch „★ lohnt“ kaufen, sonst steht ein
+    // Spieler, der lange weg ist, stundenlang (Turbo „oft“: 164 min bei 138 m).
+    if (this.stallT > AUTO_STAR_STALL) return NO_STARS;
+    const now = this.s.totals.playSec;
+    if (!(Math.abs(now - this.starT) < 10)) {
+      this.starT = now;
+      try { this.starSet = keyMarks(this.s).top; } catch { this.starSet = new Set(); }
+    }
+    return this.starSet;
+  }
   private unlockQueue: UnlockDef[] = [];
   /** Tutorial meldet: zu dieser Freischaltung kommt gleich eine Tipp-Blase (dann keine eigene Meldung). */
   tipCovers?: (unlockId: string) => boolean;

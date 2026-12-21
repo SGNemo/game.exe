@@ -4,7 +4,8 @@ import { oreTxt } from '../coins';
 import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, goalRewardText, kernDepth, kernGain, phaseOf, PHASES } from '../data/progress';
 import { bindDenkmalSection, bindMeisterSection, denkmalSectionHtml, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
-import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
+import { echoShare } from '../data/endgame';
+import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationOfKern, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, kernsToNextAutomation, MEMORY_COST, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { bindChronicle, chronicleHtml, openRecap } from './recap';
 import { loopCanvas } from './packs';
@@ -135,9 +136,9 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ${pane('bruch', `
       <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
       <ul class="kernperks">
-        <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ein Viertel.</li>
-        <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz bis zur halben Rekordtiefe${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * 0.5)} m)` : ''}.</li>
-        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}.</li>` : ''}
+        <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ${MEMORY_COST === 0.5 ? 'die Hälfte' : Math.round(MEMORY_COST * 100) + ' %'}.</li>
+        <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz am Laufstart, wird bis ${Math.round(100 * echoShare(s.kern.ups?.k_echo || 0))} % der Rekordtiefe schwächer${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * echoShare(s.kern.ups?.k_echo || 0))} m)` : ''}.</li>
+        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${kernsToNextAutomation(s) <= 1 ? `${esc(next.name)} ${esc(next.text)}` : `${esc(next.name)} nach ${kernsToNextAutomation(s)} weiteren Kernbrüchen (jeder zweite Kernbruch bringt eine)`}.</li>` : ''}
       </ul>
       ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`)}
     ${pane('baum', `<div id="kerntree"></div>`)}
@@ -212,7 +213,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       game.restartRun();
       game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
       sfx('ultra');
-      const fresh = AUTOMATIONS[s.kern.count - 1];
+      const fresh = automationOfKern(s.kern.count);
       game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum

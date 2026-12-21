@@ -42,14 +42,14 @@ describe('Freischalten Stück für Stück', () => {
 });
 
 describe('Reset ohne Frust', () => {
-  it('jeder Kernbruch bringt eine neue Automatik', () => {
+  it('jeder zweite Kernbruch bringt eine neue Automatik (Runde 43)', () => {
     const s = newState();
     expect(automationsOwned(s)).toEqual([]);
     expect(nextAutomation(s)?.id).toBe(AUTOMATIONS[0].id);
-    for (let n = 1; n <= 3; n++) {
+    for (let n = 1; n <= 6; n++) {
       s.run.maxDepth = kernDepth(s);
       doKernbruch(s);
-      expect(automationsOwned(s).length).toBe(n);
+      expect(automationsOwned(s).length).toBe(Math.floor(n / 2));
     }
     expect(automationOn(s, 'a_dorf')).toBe(true);
     s.autoOff.a_dorf = 1;
@@ -63,7 +63,7 @@ describe('Reset ohne Frust', () => {
     const id = buyCheapestIn(s, ['Dorf'])!;
     expect(UPGRADE_BY_ID[id].group).toBe('Dorf');
   });
-  it('Erinnerung: Stufen aus früheren Läufen kosten nur ein Viertel', () => {
+  it('Erinnerung: Stufen aus früheren Läufen kosten weniger (Runde 43: die Hälfte)', () => {
     const s = newState();
     s.upgrades = { teeth: 4 };
     s.run.maxDepth = KERN_DEPTH;
@@ -74,16 +74,16 @@ describe('Reset ohne Frust', () => {
     expect(upgradeCost(t, 2, 1, 4)).toBe(Math.ceil(upgradeCost(t, 2) * MEMORY_COST));
     expect(upgradeCost(t, 4, 1, 4)).toBe(upgradeCost(t, 4));
   });
-  it('Rückenwind: stark am Laufstart, weg ab der halben Rekordtiefe', () => {
+  it('Rückenwind: stark am Laufstart, weg ab einem Drittel der Rekordtiefe (Runde 43)', () => {
     const s = newState();
     expect(tailwind(s)).toBe(1);
-    s.run.maxDepth = 160;
+    s.run.maxDepth = 159;
     doKernbruch(s);
     expect(tailwind(s)).toBe(TAILWIND_MAX);
     const base = computeStats(s).dmg;
-    s.run.maxDepth = 40;
-    expect(tailwind(s)).toBeCloseTo(2);
-    s.run.maxDepth = 80;
+    s.run.maxDepth = 26.5;
+    expect(tailwind(s)).toBeCloseTo(1 + (TAILWIND_MAX - 1) / 2);
+    s.run.maxDepth = 53;
     expect(tailwind(s)).toBe(1);
     expect(computeStats(s).dmg).toBeCloseTo(base / TAILWIND_MAX);
   });
