@@ -746,7 +746,7 @@ export class PlinkoExtras {
     ctx.font = '5px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6);
+    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6, undefined, LABEL_NEAR);
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
     const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
     ctx.fillStyle = keys ? '#e0b060' : '#c8c0e0';
