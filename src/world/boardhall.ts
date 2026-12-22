@@ -8,7 +8,7 @@
  * Statische Teile liegen in einem Bild-Zwischenspeicher (neu nur, wenn sich die Halle verändert), je Bild kommen
  * nur Laternen, Lichtpunkte und Staub dazu. Vergleich mit dem alten Aussehen: `?halle=0` bzw. `game.boardHall.on = false`.
  */
-import { runAll, runSlice, type Job } from './slicejob';
+import { runAll, runSlice, sliceValue, type Job } from './slicejob';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { BLOCK } from './field';
 import { seamless } from './rockart';
@@ -17,7 +17,7 @@ import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 import { Spielstube } from './spielstube';
 import { STUBE_PAD } from '../data/spielstube';
-import { paintSlabs, paintUnder, paintSideChunk, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
+import { slabJob, underJob, paintSideChunk, keepSide, planSide, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -90,6 +90,9 @@ function wallRock(depth: number): string {
   for (const [d, n] of ROCK_DEPTHS) if (depth >= d) r = n;
   return r;
 }
+
+/** Saat der Fels-Kulisse (gleich wie das Bild um die Halle). */
+const SIDE_SEED = 0x5eed;
 
 /** Saum Feld → Halle (Runde 30): so weit über/unter der Feld-Unterkante und seitlich über Feld/Halle hinaus. */
 export const SEAM_UP = 44, SEAM_DOWN = 40, SEAM_SIDE = 760, SEAM_GAP = 44;
@@ -167,7 +170,7 @@ export class BoardHall {
   /** Runde 43: Fels-Kulisse links/rechts neben dem Feld und ringsum (Vergleich `?seitenfels=0`) */
   sides = true;
   private solidCv: HTMLCanvasElement | null = null;
-  private chunks = new Map<string, { key: string; cv: HTMLCanvasElement; used: number }>();
+  private chunks = new Map<string, { key: string; look: string; cv: HTMLCanvasElement; used: number }>();
   private seamImg: HTMLCanvasElement | null = null;
   private seamKey = '';
   /** Runde 25: die Halle als gemütliche Spielstube (Möbel, Los-Bude, Klavier, Lichterketten). */
@@ -251,14 +254,18 @@ export class BoardHall {
       // Bild hängt nur von Größe und Halle ab (nicht von der Lage): wächst das Feld, wandert es mit, statt neu gemalt zu werden
       const uk = `${W}|${H}|${bx1 - bx0}|${by1 - b.top}|${sideOn}`;
       if (uk !== this.underKey || !this.underImg) {
-        this.underImg = paintUnder(W, H, { x: UNDER_SIDE, y: 0, w: bx1 - bx0, h: by1 - b.top }, 0x5eed, !sideOn);
-        this.underKey = uk;
+        // Runde 45: neues Bild in Häppchen (am Stück ~0,5 s), bis dahin bleibt das alte mittig stehen
+        if (this.underJobKey !== uk) { this.underJobKey = uk; this.underJob = underJob(W, H, { x: UNDER_SIDE, y: 0, w: bx1 - bx0, h: by1 - b.top }, SIDE_SEED, !sideOn); }
+        if (this.underJob) {
+          const done = this.underImg && typeof performance !== 'undefined' ? sliceValue(this.underJob) : runAll(this.underJob);
+          if (done) { this.underImg = done; this.underKey = uk; this.underJob = null; this.underJobKey = ''; }
+        }
       }
-      const ux = bx0 - UNDER_SIDE;
-      if (ux < v.x1 && ux + W > v.x0 && b.top < v.y1 && b.top + H > v.y0) {
+      const uW = this.underImg!.width, ux = bx0 - UNDER_SIDE + Math.round((W - uW) / 2);
+      if (ux < v.x1 && ux + uW > v.x0 && b.top < v.y1 && b.top + this.underImg!.height > v.y0) {
         const sm0 = ctx.imageSmoothingEnabled;
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(this.underImg, ux, b.top);
+        ctx.drawImage(this.underImg!, ux, b.top);
         ctx.imageSmoothingEnabled = sm0;
       }
     }
@@ -285,6 +292,8 @@ export class BoardHall {
     this.stube.render(ctx);
   }
 
+  private underJob: Job<HTMLCanvasElement> | null = null;
+  private underJobKey = '';
   private job: Job<HTMLCanvasElement> | null = null;
   private jobKey = '';
   private sameKey = '';
@@ -336,7 +345,7 @@ export class BoardHall {
     yield;
     // Runde 31: Rückwand mit Tiefe: große, flache Fels-Platten und Schatten an Wänden und Decke
     if (this.under) {
-      paintSlabs(x, W, hH, 44, 0x7a11, 0.75, ox, b.top, inside);
+      yield* slabJob(x, W, hH, 44, 0x7a11, 0.75, ox, b.top, inside);
       const ao = (x0: number, dir: number) => {
         const g2 = x.createLinearGradient(x0, 0, x0 + dir * 46, 0);
         g2.addColorStop(0, 'rgba(6,3,12,0.55)'); g2.addColorStop(1, 'rgba(6,3,12,0)');
@@ -355,7 +364,7 @@ export class BoardHall {
     x.fillRect(0, hH, W, H - hH);
     yield;
     // Runde 31: dieselben Fels-Platten wie im Fels drumherum (`underrock`), nahtlos
-    if (this.under) paintSlabs(x, W, H, 34, 0x5eed, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
+    if (this.under) yield* slabJob(x, W, H, 34, SIDE_SEED, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
     yield;
     // Kante: dunkle Fuge außen, zarter Licht-Saum innen
     for (let k = 0; k < wl.length; k++) {
@@ -506,21 +515,28 @@ export class BoardHall {
       if (wx >= fl && wx + S <= fr && wy + S <= fh) continue; // ganz im Feld
       const id = `${i}|${j}`;
       let e = this.chunks.get(id);
+      const skip = (px: number, py: number) => {
+        const X = wx + px, Y = wy + py;
+        if (X > fl - 24 && X < fr + 24 && Y < fh + 24) return true; // Feld + Rand
+        return X > ux && X < ux + uw && Y > uy && Y < uy + uh; // dort hat das Bild um die Halle die Deko
+      };
+      // Runde 45: Das Bild hängt nur am Gestein, an der Muster-Lage und daran, welche Deko wegfällt. Wächst das
+      // Feld und ändert sich davon nichts, bleibt die Kachel (vorher wurden dann alle neu gemalt).
+      let look = e?.look ?? '';
+      if (!e || e.key !== key) {
+        look = `${sk}|${((ux % base.width) + base.width) % base.width}|${keepSide(planSide(i, j, SIDE_SEED, S), skip)}`;
+        if (e && e.look === look) e.key = key;
+      }
       const fresh = e && e.key === key;
       // neu malen im Zeit-Budget (mindestens eine Kachel je Bild); bis dahin alte Kachel bzw. schlichter Fels
       if (!fresh && (painted === 0 || (typeof performance !== 'undefined' && performance.now() - t0 < 6))) {
-        const skip = (px: number, py: number) => {
-          const X = wx + px, Y = wy + py;
-          if (X > fl - 24 && X < fr + 24 && Y < fh + 24) return true; // Feld + Rand
-          return X > ux && X < ux + uw && Y > uy && Y < uy + uh; // dort hat das Bild um die Halle die Deko
-        };
-        const cv = paintSideChunk(i, j, 0x5eed, x => {
+        const cv = paintSideChunk(i, j, SIDE_SEED, x => {
           const pat = x.createPattern(base, 'repeat');
           if (!pat) return;
           pat.setTransform(new DOMMatrix().translate(-wx, uy - wy));
           x.fillStyle = pat; x.fillRect(0, 0, S, S);
         }, skip, S);
-        e = { key, cv, used: frame };
+        e = { key, look, cv, used: frame };
         this.chunks.set(id, e);
         painted++;
       }

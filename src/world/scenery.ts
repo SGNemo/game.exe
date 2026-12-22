@@ -687,9 +687,10 @@ export class Scenery {
       const c = this.bleedCv ?? document.createElement('canvas');
       c.width = map.w; c.height = map.h;
       const x = c.getContext('2d')!, img = x.createImageData(map.w, map.h), d = img.data;
+      const tints = ALL_CAVES.map(o => o.tint.split(',').map(Number));
       for (let i = 0; i < other.length; i++) {
         if (other[i] < 0) continue;
-        const o = ALL_CAVES[other[i]], [r, gg, b] = o.tint.split(',').map(Number);
+        const o = tints[other[i]], r = o[0], gg = o[1], b = o[2];
         d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b;
         d[i * 4 + 3] = Math.round(255 * BLEED_A * near[i] * near[i]);
       }

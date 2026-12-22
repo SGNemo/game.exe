@@ -2,7 +2,8 @@
 // Spielzeit, fester Kamera und festem Zufall und vergleicht die Bildschirmfotos Pixel für Pixel.
 // So lässt sich prüfen, dass schnelleres Zeichnen gleich aussieht.
 //
-//   node tools/leistung-bild.mjs --alt=<dist-alt> --neu=<dist-neu> --stand=<spielstand.json> [--out=<ordner>]
+//   node tools/leistung-bild.mjs --alt=<dist-alt> --neu=<dist-neu> --stand=<spielstand.json> [--out=<ordner>] [--frage='nebel=0'] [--nur=feld,tief-nah]
+// Für Fels, Rückwand und Schluchten: halb abgebautes Feld als Spielstand und --frage='nebel=0' (sonst verdeckt der Nebel alles).
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
@@ -30,11 +31,12 @@ const save = JSON.parse(readFileSync(arg('stand'), 'utf8'));
 save.lastSave = Date.now();
 
 // Ansichten: [Name, Kamera-Funktion, Spielzeit]
+const NUR = arg('nur', '');
 const VIEWS = [
   ['start-tag', 'home', 200], ['start-nacht', 'home', 10],
   ['feld', 'field', 200], ['dorf-tag', 'village', 200], ['dorf-nacht', 'village', 10], ['brett', 'board', 200],
   ['schacht-nah', 'shaft', 200], ['tief-nah', 'deep', 200], ['himmel', 'sky', 10],
-];
+].filter(v => !NUR || NUR.split(',').includes(v[0]));
 
 async function shoot(dir, label) {
   const server = await serve(dir);
@@ -55,6 +57,10 @@ async function shoot(dir, label) {
       g.update = () => {};
       const r = g.render.bind(g);
       g.render = ctx => { window.__ctx = ctx; if (window.__allow) r(ctx); };
+      // Die Spielschleife legt Dunkel/Licht nach jedem Bild in die Leinwand. Angehalten käme das immer wieder auf
+      // dasselbe Bild (alles schwarz bzw. überstrahlt), deshalb nur hier von Hand genau einmal (Runde 45).
+      const fl = g.flattenLayers.bind(g);
+      g.flattenLayers = (...a) => { if (window.__allow) fl(...a); };
     } });
     if (sessionStorage.getItem('kb-perf')) return;
     sessionStorage.setItem('kb-perf', '1');
@@ -62,11 +68,11 @@ async function shoot(dir, label) {
     localStorage.setItem('kruemelbruch-save', sv);
     localStorage.setItem('kb-seen-version', ver);
     localStorage.setItem('kb-tips', '0');
-    localStorage.setItem('kb-gfx', 'sharp');
+    localStorage.setItem('kb-gfx', '"sharp"'); // JSON, sonst greift die automatische Auflösung
     localStorage.setItem('kb-cinema', '0');
     localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false');
   }, [JSON.stringify(save), version]);
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/${arg('frage') ? '?' + arg('frage') : ''}`);
   await page.click('[data-a="continue"]', { timeout: 30000 });
   await page.waitForFunction(() => !!window.game && !!window.__ctx, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
@@ -89,6 +95,7 @@ async function shoot(dir, label) {
       window.__allow = true;
       g.lastRenderT = time - 2;
       for (let k = 0; k <= 90; k++) { fix(time - (90 - k) / 60); window.__reseed(777 + k); g.render(window.__ctx); }
+      g.flattenLayers(window.__ctx);
       window.__allow = false;
     }, [cam, time]);
     await page.waitForTimeout(pass ? 300 : 600);
