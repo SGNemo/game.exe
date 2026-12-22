@@ -1,11 +1,9 @@
 // Dorfbrett (HUD-Knopf und Fenster: Bitten der Bewohner, Geschenke, Dorfkiste) und die HUD-Zeile der
-// Lauf-Herausforderung. Logik: src/data/errands.ts, src/data/daily.ts, src/world/errands.ts, src/data/challenges.ts.
+// schweren Lauf-Themas. Logik: src/data/errands.ts, src/data/daily.ts, src/world/errands.ts, src/data/challenges.ts.
 import { oreTxt } from '../coins';
 import './daily.css';
-import {
-  CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TITLES, CHALLENGE_BY_ID, CHALLENGES, chalStars, checkChallenge, giveUpChallenge,
-  nextChalTier, pickChallenge, runFresh,
-} from '../data/challenges';
+import { CHAL_TIERS, CHALLENGE_BY_ID, checkChallenge, HARD_KERN, nextChalTier } from '../data/challenges';
+import { openBoons } from './boons';
 import { TITLE_BY_ID } from '../data/cosmetics';
 import { canSwap, CRATE_GEMS, CRATE_NEED, crateGifts, paySwap, SWAP_GEMS, type CrateGift } from '../data/daily';
 import { errandProg, heartRow, heartsOf, swapErrand, VILLAGE_V, type Errand } from '../data/errands';
@@ -43,7 +41,8 @@ export function initDaily(g: Game) {
   chalBox = document.createElement('div');
   chalBox.id = 'chalinfo';
   chalBox.hidden = true;
-  chalBox.title = 'Lauf-Herausforderung (Klick: Kern-Menü)';
+  chalBox.title = 'Schweres Lauf-Thema (Klick: Thema und Boni)';
+  chalBox.addEventListener('click', () => openBoons(game));
   const goal = document.getElementById('goal');
   if (goal?.parentElement) goal.parentElement.insertBefore(chalBox, goal.nextSibling);
 }
@@ -60,12 +59,13 @@ export function updateDaily(g: Game, dt = 0.1) {
   checkT += dt;
   if (checkT < 1) return;
   checkT = 0;
-  // Lauf-Herausforderung: neue Stufe?
+  // Schweres Thema: neue Stufe?
   for (const r of checkChallenge(s)) {
     const c = CHALLENGE_BY_ID[s.chal.cur];
-    const parts = r.first ? [`+${r.shards} Kernsplitter`, `+${r.gems} Gems`] : ['schon einmal geschafft'];
+    const parts = r.first ? [`+${r.shards} Kernsplitter`, `+${r.gems} Gems`] : [];
+    parts.push(`+${Math.round(HARD_KERN * 100)} % Kernsplitter in diesem Lauf`);
     for (const t of r.titles) parts.push(`neuer Titel: ${TITLE_BY_ID[t]?.name ?? t}`);
-    g.banner = { text: `${c?.name ?? 'Herausforderung'}: Stufe ${r.tier}!`, sub: `${r.depth} m mit Regel · ${parts.join(' · ')}`, life: 3.6, color: '#ff8a4a' };
+    g.banner = { text: `${c?.name ?? 'Schweres Thema'}: Stufe ${r.tier}!`, sub: `${r.depth} m · ${parts.join(' · ')}`, life: 3.6, color: '#ff8a4a' };
     const [x, y] = g.toWorld(g.viewW / 2, g.viewH / 3);
     g.confetti(x, y, r.first ? 60 : 20);
     sfx(r.first ? 'legendary' : 'relic');
@@ -92,7 +92,7 @@ function updateChalHud(g: Game) {
   const nx = nextChalTier(s);
   const d = s.run.maxDepth;
   let html: string;
-  if (!nx) html = `<b>★ ${esc(c.name)}</b><span>alle 5 Stufen geschafft!</span>`;
+  if (!nx) html = `<b>★ ${esc(c.name)}</b><span>alle Stufen geschafft!</span>`;
   else {
     const from = nx.tier > 1 ? CHAL_TIERS[nx.tier - 2] : 0;
     const prog = Math.max(0, Math.min(1, (d - from) / (nx.depth - from)));
@@ -106,15 +106,13 @@ function updateChalHud(g: Game) {
 const er = () => game.village.life.errands;
 
 function openDaily() {
-  const p = openModal(`
+  openModal(`
     <h2>Dorfbrett</h2>
     <p class="dailynote">Das wünschen sich die Bewohner. Es passiert beim Spielen fast von selbst.</p>
     <div id="dailybox"></div>
-    <div id="dcrate"></div>
-    ${chalSummaryHtml()}`);
+    <div id="dcrate"></div>`);
   modalOpen = true;
   renderDailyRows();
-  p.querySelector('#gochal')?.addEventListener('click', () => document.getElementById('btn-kern')?.click());
 }
 
 function rowHtml(e: Errand, i: number): string {
@@ -172,71 +170,4 @@ function renderDailyRows() {
       b.addEventListener('click', () => { er().crate(c, true); renderDailyRows(); });
     });
   }
-}
-
-function chalSummaryHtml(): string {
-  const s = game.s;
-  if (!isUnlocked(s, 'chal') && s.kern.count <= 0) return '';
-  const c = CHALLENGE_BY_ID[s.chal.cur];
-  const nx = nextChalTier(s);
-  return `<h3>Lauf-Herausforderung</h3><p class="dailynote">${c
-    ? `Aktiv: <b>${esc(c.name)}</b> – ${esc(c.rule)}${nx ? ` Nächste Stufe bei ${nx.depth} m.` : ' Alle Stufen geschafft!'}`
-    : 'Gerade keine. Wähle eine im Kern-Menü: freiwillige Regel für einen Lauf, Belohnung Kernsplitter, Gems und Titel.'}</p>
-    <div class="row"><button id="gochal">Zum Kern-Menü</button></div>`;
-}
-
-// ---------------- Abschnitt im Kern-Menü ----------------
-const stars = (n: number) => `<i class="on">${'★'.repeat(n)}</i><i class="off">${'★'.repeat(CHAL_TIERS.length - n)}</i>`;
-
-/** Bilder aus dem Grafik-Thread (Runde 8, Sheet challenge_badge 24×24). */
-const BADGE: Record<string, string> = { trupp: 'solo', stein: 'hart', mager: 'dunkel', brett: 'chain', zelt: 'flag', hand: 'tempo' };
-
-export function chalSectionHtml(g: Game): string {
-  const s = g.s;
-  if (!isUnlocked(s, 'chal') && s.kern.count <= 0) return '';
-  const fresh = runFresh(s) && !s.chal.cur;
-  const total = chalStars(s), max = CHALLENGES.length * CHAL_TIERS.length;
-  const titles = CHAL_TITLES.map(t => `${TITLE_BY_ID[t.id]?.name ?? t.id} (${t.need} ★)`).join(', ');
-  const rows = CHALLENGES.map(c => {
-    const best = s.chal.best[c.id] || 0;
-    const nextRw = best < CHAL_TIERS.length ? `Stufe ${best + 1} bei ${CHAL_TIERS[best]} m: +${CHAL_SHARDS[best]} Kernsplitter, +${CHAL_GEMS[best]} Gems` : 'alle Belohnungen geholt';
-    let b: string;
-    if (s.chal.cur === c.id) b = `<button data-giveup="1" title="Regel aus. Was du schon bekommen hast, bleibt.">Aufgeben</button>`;
-    else if (fresh) b = `<button class="primary" data-chal="${c.id}">Jetzt starten</button>`;
-    else if (s.chal.next === c.id) b = `<button class="on" data-chal="">Gewählt ✓</button>`;
-    else b = `<button data-chal="${c.id}">Nächster Lauf</button>`;
-    return `<div class="chal${s.chal.cur === c.id ? ' active' : ''}"><span class="cbadge" data-badge="${best >= CHAL_TIERS.length ? 'done' : BADGE[c.id] ?? 'flag'}"></span><b>${esc(c.name)} <span class="stars">${stars(best)}</span></b>
-      <small>${esc(c.rule)}</small><small class="rw">${esc(nextRw)}</small>${b}</div>`;
-  }).join('');
-  const cur = CHALLENGE_BY_ID[s.chal.cur];
-  const intro = cur ? `Aktiv in diesem Lauf: <b>${esc(cur.name)}</b>.`
-    : fresh ? 'Lauf gerade begonnen: jetzt noch wählbar.'
-      : 'Gilt ab dem nächsten Kernbruch.';
-  return `<h3>Lauf-Herausforderung <span style="color:var(--dim)">· ${total} von ${max} ★</span></h3>
-    <p style="color:var(--dim)">Freiwillig: eine Regel macht den Lauf schwerer. Jede Stufe gibt einmal Kernsplitter und Gems. ${intro}<br>Titel: ${esc(titles)}</p>
-    <div class="chals">${rows}</div>`;
-}
-
-export function bindChalSection(p: HTMLElement, g: Game, reopen: () => void) {
-  p.querySelectorAll<HTMLElement>('[data-badge]').forEach(el => {
-    const a = el.dataset.badge!;
-    if (hasAnim('challenge_badge', a)) el.appendChild(spriteCanvas('challenge_badge', a, 2));
-    else el.remove();
-  });
-  p.querySelectorAll<HTMLButtonElement>('[data-chal]').forEach(b => b.addEventListener('click', () => {
-    const id = b.dataset.chal || '';
-    const r = pickChallenge(g.s, id);
-    if (r === 'now' && id) {
-      g.refreshStats();
-      g.banner = { text: 'Herausforderung: ' + CHALLENGE_BY_ID[id].name, sub: CHALLENGE_BY_ID[id].rule, life: 3.2, color: '#ff8a4a' };
-      sfx('relic');
-    } else sfx('click');
-    reopen();
-  }));
-  p.querySelector('[data-giveup]')?.addEventListener('click', () => {
-    giveUpChallenge(g.s);
-    g.refreshStats();
-    sfx('click', 0.7);
-    reopen();
-  });
 }

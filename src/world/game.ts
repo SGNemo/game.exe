@@ -22,7 +22,7 @@ import { PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { AUTO_STAR_STALL, autoBuyIn } from '../data/autobuy';
 const NO_STARS: ReadonlySet<string> = new Set();
 import { keyMarks } from '../data/savegoal';
-import { chalNoAuto } from '../data/challenges';
+import { chalNoAuto, giveUpChallenge, startRule } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
@@ -83,7 +83,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_ID, VEIN_SIZE, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_ID, VEIN_SIZE, bestBoon, bestTheme, boonDue, boonStats, hardId, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
@@ -3224,6 +3224,8 @@ export class Game {
   /** Runde 43: Lauf-Thema anbieten (ab dem 1. Kernbruch, einmal je Lauf). */
   offerTheme() {
     const b = this.boonState();
+    // Runde 47: Regel läuft schon (alter Spielstand, vorgemerkt, Bot mit CHAL=…): sie ist das Thema
+    if (this.s.chal.cur) { this.takeTheme(hardId(this.s.chal.cur), true); return; }
     const ids = rollThemes(this.s.kern.lastTheme, rnd);
     if (!ids.length) return;
     if (this.headless || this.boonAuto) { this.takeTheme(bestTheme(ids), true); return; }
@@ -3233,7 +3235,7 @@ export class Game {
   /** Runde 43: Thema für diesen Lauf festlegen. */
   takeTheme(id: string, auto = false): boolean {
     const t = THEME_BY_ID[id];
-    if (!t) return false;
+    if (!t || (t.rule && !startRule(this.s, t.rule))) return false;
     const b = this.boonState();
     b.theme = id;
     delete b.themeOffer;
@@ -3241,8 +3243,17 @@ export class Game {
     this.s.kern.lastTheme = id;
     this.st = computeStats(this.s);
     this.emit('stats');
-    if (!this.headless) this.banner = { text: auto ? `Lauf-Thema: ${t.name}` : `Thema gewählt: ${t.name}`, sub: t.text, life: 4, color: t.color };
+    if (!this.headless) this.banner = { text: t.rule ? `Schweres Thema: ${t.name}` : auto ? `Lauf-Thema: ${t.name}` : `Thema gewählt: ${t.name}`, sub: t.text, life: 4, color: t.color };
     return true;
+  }
+  /** Runde 47: schweres Thema aufgeben. Schon Geholtes bleibt, gleich danach steht ein neues Thema zur Wahl. */
+  giveUpRule() {
+    const b = this.boonState();
+    if (THEME_BY_ID[b.theme ?? '']?.rule) delete b.theme;
+    giveUpChallenge(this.s);
+    this.st = computeStats(this.s);
+    this.emit('stats');
+    if (themeDue(this.s.kern.count, b)) this.offerTheme();
   }
   /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
   setBoonAuto(on: boolean) {
@@ -4281,6 +4292,8 @@ export class Game {
     this.s.totals.playSec += dt;
     this.s.run.sec += dt;
     this.automate(dt);
+    // Runde 47: das Thema gleich zu Beginn des Laufs wählen (Bot wie bisher nach der ersten Ebene)
+    if (!this.headless && themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme();
     const f = this.field;
     if (f.appear < 1) {
       f.appear = Math.min(1, f.appear + dt / (1.5 + f.rows / 10));

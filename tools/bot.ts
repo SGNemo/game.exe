@@ -274,11 +274,11 @@ function ultraShop() {
   }
   g.refreshStats();
 }
-/** Runde 8: CHAL=stein (o. ä.) spielt jeden Lauf nach dem 1. Kernbruch mit dieser Lauf-Herausforderung. */
+/** Runde 8: CHAL=stein (o. ä.) spielt jeden Lauf nach dem 1. Kernbruch mit diesem schweren Thema (Regel-Id). */
 function chalLog() {
   if (!s.chal?.cur) return;
   const r = checkChallenge(s);
-  if (r.length) log(`Herausforderung ${s.chal.cur}: Stufe ${s.chal.tier} (${s.run.maxDepth} m)${r.some(x => x.first) ? ' – neue Belohnung' : ''}`);
+  if (r.length) log(`Schweres Thema ${s.chal.cur}: Stufe ${s.chal.tier} (${s.run.maxDepth} m)${r.some(x => x.first) ? ' – neue Belohnung' : ''}`);
 }
 function kernbruch(why: string) {
   chalLog();

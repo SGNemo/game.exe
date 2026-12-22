@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TOTAL_GEMS, CHAL_TOTAL_SHARDS, CHALLENGES, checkChallenge, giveUpChallenge, pickChallenge,
+  CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TOTAL_GEMS, CHAL_TOTAL_SHARDS, CHALLENGES, checkChallenge, giveUpChallenge, HARD_KERN, HARD_UNTIL, hardKernMult, startRule, suggestRule,
 } from '../src/data/challenges';
+import { bestTheme, BOON_BY_ID, HARD_THEMES, rollThemes, THEME_BY_ID } from '../src/data/boons';
 import { owns, buyLook } from '../src/data/cosmetics';
 import { CRATE_GEMS, CRATE_MAX, CRATE_NEED, crateGifts, fillCrate, openCrate, readDaily, refreshDaily } from '../src/data/daily';
-import { doKernbruch, kernDepth } from '../src/data/progress';
+import { doKernbruch, kernDepth, kernGain } from '../src/data/progress';
 import { automationOn, checkUnlocks, groupUnlocked, isUnlocked } from '../src/data/unlocks';
 import { hardMax, UPGRADE_BY_ID } from '../src/data/upgrades';
 import { deserialize, newState, serialize } from '../src/state';
@@ -18,7 +19,7 @@ function afterKern() {
   return s;
 }
 
-describe('Lauf-Herausforderungen', () => {
+describe('Schwere Lauf-Themen (früher Lauf-Herausforderungen)', () => {
   it('erst nach dem ersten Kernbruch, Tagesaufgaben ab dem Mid Game', () => {
     const s = newState();
     checkUnlocks(s);
@@ -31,25 +32,48 @@ describe('Lauf-Herausforderungen', () => {
     expect(isUnlocked(afterKern(), 'chal')).toBe(true);
   });
 
-  it('frischer Lauf: sofort starten, später nur für den nächsten Lauf', () => {
+  it('schweres Thema nur am Anfang des Laufs; vorgemerkte Regel aus alten Ständen läuft an', () => {
     const s = afterKern();
-    expect(pickChallenge(s, 'stein')).toBe('now');
+    expect(startRule(s, 'gibtsnicht')).toBe(false);
+    expect(startRule(s, 'stein')).toBe(true);
     expect(s.chal.cur).toBe('stein');
     giveUpChallenge(s);
-    s.run.maxDepth = 20;
-    expect(pickChallenge(s, 'mager')).toBe('next');
+    s.run.maxDepth = HARD_UNTIL;
+    expect(startRule(s, 'mager')).toBe(false);
     expect(s.chal.cur).toBe('');
+    s.chal.next = 'mager';
     s.run.maxDepth = kernDepth(s);
     doKernbruch(s);
     expect(s.chal.cur).toBe('mager');
     expect(s.chal.next).toBe('');
   });
 
+  it('Vorschlag: Regel mit den wenigsten Stufen, nicht gleich wieder dieselbe', () => {
+    const s = afterKern();
+    expect(suggestRule(s)).toBe('trupp');
+    expect(suggestRule(s, 'trupp')).toBe('stein');
+    for (const c of CHALLENGES) s.chal.best[c.id] = c.id === 'zelt' ? 1 : 3;
+    expect(suggestRule(s, 'zelt')).toBe('zelt');
+  });
+
+  it('jede Stufe mit der Regel gibt in jedem Lauf mehr Kernsplitter beim Kernbruch', () => {
+    const s = afterKern();
+    s.run.maxDepth = kernDepth(s) + 20;
+    const plain = kernGain(s);
+    s.chal.cur = 'stein'; s.chal.best.stein = 5;
+    checkChallenge(s);
+    expect(s.chal.tier).toBeGreaterThan(2);
+    expect(hardKernMult(s)).toBeCloseTo(1 + HARD_KERN * s.chal.tier);
+    expect(kernGain(s)).toBeGreaterThan(plain);
+    giveUpChallenge(s);
+    expect(kernGain(s)).toBe(plain);
+  });
+
   it('Regeln machen es schwerer', () => {
     const s = afterKern();
     s.upgrades.more = 20;
     const base = computeStats(s);
-    pickChallenge(s, 'trupp');
+    startRule(s, 'trupp');
     expect(computeStats(s).krumel).toBe(3);
     expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(3);
     giveUpChallenge(s);
@@ -71,7 +95,7 @@ describe('Lauf-Herausforderungen', () => {
 
   it('Belohnung je Stufe nur einmal, gedeckelt', () => {
     const s = afterKern();
-    pickChallenge(s, 'stein');
+    startRule(s, 'stein');
     const sh = s.kern.shards, gems = s.gems;
     s.run.maxDepth = CHAL_TIERS[1];
     const r = checkChallenge(s);
@@ -103,7 +127,7 @@ describe('Lauf-Herausforderungen', () => {
 
   it('bleibt beim Speichern erhalten', () => {
     const s = afterKern();
-    pickChallenge(s, 'hand');
+    startRule(s, 'hand');
     s.chal.best.stein = 3;
     const t = deserialize(serialize(s))!;
     expect(t.chal.cur).toBe('hand');
@@ -113,6 +137,32 @@ describe('Lauf-Herausforderungen', () => {
     const u = deserialize(JSON.stringify(old))!;
     expect(u.chal.cur).toBe('');
     expect(u.daily.crates).toBe(0);
+  });
+
+  it('alte Stände: laufende Herausforderung wird das Thema, nichts geht verloren', () => {
+    const s = afterKern();
+    s.chal = { cur: 'stein', tier: 2, next: 'mager', best: { stein: 2, hand: 5 }, runs: 4 };
+    // noch kein Thema: Regel wird das Thema, das offene Angebot fällt weg
+    s.run.boon = { have: { hacke: 1 }, offers: [['glanz']], n: 2, themeOffer: ['erzrausch'] };
+    const a = deserialize(serialize(s))!;
+    expect(a.run.boon!.theme).toBe('schwer_stein');
+    expect(a.run.boon!.themeOffer).toBeUndefined();
+    expect(a.run.boon!.have.hacke).toBe(1);
+    expect(a.chal).toEqual(s.chal);
+    // Thema lief schon: beides gilt bis zum nächsten Kernbruch
+    s.run.boon = { have: {}, offers: [], n: 0, theme: 'erzrausch' };
+    const b = deserialize(serialize(s))!;
+    expect(b.run.boon!.theme).toBe('erzrausch');
+    expect(b.chal.cur).toBe('stein');
+    // ganz ohne Boni-Stand
+    delete s.run.boon;
+    expect(deserialize(serialize(s))!.run.boon!.theme).toBe('schwer_stein');
+  });
+
+  it('automatische Wahl und normale Auslosung nehmen nie ein schweres Thema', () => {
+    for (const t of HARD_THEMES) for (const id of t.boons) expect(BOON_BY_ID[id], id).toBeTruthy();
+    for (let i = 0; i < 50; i++) for (const id of rollThemes(undefined, Math.random)) expect(THEME_BY_ID[id].rule).toBeUndefined();
+    expect(bestTheme(['traumzeit', HARD_THEMES[0].id])).toBe('traumzeit');
   });
 });
 

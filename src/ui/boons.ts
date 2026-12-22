@@ -1,6 +1,9 @@
 // Runde 34: Fenster „Wähle einen Bonus“ (Boni-Wahl bei neuen Ebenen, Regeln in data/boons.ts).
 // Karten im Pixel-Stil mit eigenen kleinen Bildern (im Code gemalt, dunkler Rand automatisch), keine grellen Effekte.
-import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, THEME_BY_ID, boonGains, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, HARD_THEMES, RARITY_NAME, THEME_BY_ID, boonGains, hardId, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
+import { CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TITLES, chalStars, HARD_KERN, HARD_UNTIL, hardOpen, suggestRule } from '../data/challenges';
+import { TITLE_BY_ID } from '../data/cosmetics';
+import { hasAnim, spriteCanvas } from '../assets';
 import type { Game } from '../world/game';
 import { ZONES } from '../data/zones';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
@@ -97,7 +100,7 @@ function wireAuto(p: HTMLElement, game: Game) {
   const cb = p.querySelector<HTMLInputElement>('.bauto-cb');
   cb?.addEventListener('change', () => {
     try { localStorage.setItem(AUTO_KEY, cb.checked ? '1' : '0'); } catch { /* egal */ }
-    const had = game.boonState().offers.length;
+    const had = game.boonState().offers.length || game.boonState().themeOffer;
     game.setBoonAuto(cb.checked);
     if (cb.checked && had) openBoons(game);
   });
@@ -140,46 +143,110 @@ function gainHtml(game: Game, id: string): string {
 
 function fillIcons(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('[data-icon]').forEach(el => { if (!el.firstChild) el.appendChild(boonIcon(el.dataset.icon!)); });
+  root.querySelectorAll<HTMLElement>('[data-badge]').forEach(el => {
+    if (el.firstChild) return;
+    el.appendChild(hasAnim('challenge_badge', el.dataset.badge!) ? spriteCanvas('challenge_badge', el.dataset.badge!, 3) : boonIcon('hacke'));
+  });
 }
 
-/** Runde 43: Schild „Lauf-Thema“ über den Boni. */
+// ---------------- Schwere Themen (Runde 47, früher Lauf-Herausforderungen im Kern-Menü) ----------------
+/** Bilder je Regel (Sheet challenge_badge 24×24). */
+const BADGE: Record<string, string> = { trupp: 'solo', stein: 'hart', mager: 'dunkel', brett: 'chain', zelt: 'flag', hand: 'tempo' };
+const themePic = (t: { icon: string; rule?: string }, sm = '') => `<span class="bpic${sm}" ${t.rule ? `data-badge="${BADGE[t.rule] ?? 'flag'}"` : `data-icon="${t.icon}"`}></span>`;
+const pctKern = Math.round(HARD_KERN * 100);
+const starsHtml = (n: number) => `<span class="hstars" title="${n} von ${CHAL_TIERS.length} Stufen geschafft"><i>${'★'.repeat(n)}</i>${'★'.repeat(CHAL_TIERS.length - n)}</span>`;
+/** Was die nächste noch nie geschaffte Stufe einmalig bringt. */
+function firstReward(best: number): string {
+  return best < CHAL_TIERS.length ? `Bei ${CHAL_TIERS[best]} m: +${CHAL_SHARDS[best]} Kernsplitter, +${CHAL_GEMS[best]} Gems` : 'Alle Stufen geschafft';
+}
+function hardCardInner(game: Game, rule: string): string {
+  const t = THEME_BY_ID[hardId(rule)], best = game.s.chal.best[rule] || 0;
+  return `<span class="brar">Schweres Thema</span>${themePic(t)}
+    <b>${esc(t.name)}</b>${starsHtml(best)}
+    <span class="btxt">${esc(t.text)}</span>
+    <small class="bkind hrw">${firstReward(best)}</small>`;
+}
+/** Sammlung der schweren Themen (Sterne, nächste Belohnung), im Fenster „Boni in diesem Lauf“. */
+function hardListHtml(game: Game): string {
+  const s = game.s;
+  if (s.kern.count < 1) return '';
+  const titles = CHAL_TITLES.map(x => `${TITLE_BY_ID[x.id]?.name ?? x.id} (${x.need} ★)`).join(', ');
+  return `<h3>Schwere Themen <span class="hsum">${chalStars(s)} von ${HARD_THEMES.length * CHAL_TIERS.length} ★</span></h3>
+    <div class="hlist">${HARD_THEMES.map(t => {
+      const best = s.chal.best[t.rule!] || 0;
+      return `<div class="hrow${s.chal.cur === t.rule ? ' on' : ''}" title="${esc(t.text)}">${themePic(t, ' sm')}<b>${esc(t.name)}</b>${starsHtml(best)}<small>${firstReward(best)}</small></div>`;
+    }).join('')}</div>
+    <p class="bfoot">Wählbar am Anfang jedes Laufs. Titel: ${esc(titles)}</p>`;
+}
+
+/** Runde 43: Schild „Lauf-Thema“ über den Boni. Alte Stände können bis zum nächsten Kernbruch Thema und Regel zugleich haben. */
 function themeHtml(game: Game): string {
-  const t = THEME_BY_ID[game.boonState().theme ?? ''];
-  if (!t) return '';
-  return `<div class="btheme" style="--tc:${t.color}"><span class="bpic sm" data-icon="${t.icon}"></span><b>Lauf-Thema: ${esc(t.name)}</b> <span>${esc(t.text).replace(/ %/g, '&nbsp;%')}</span>${gainHtml(game, t.id)}</div>`;
+  const s = game.s, ids = [game.boonState().theme ?? ''];
+  if (s.chal.cur && ids[0] !== hardId(s.chal.cur)) ids.push(hardId(s.chal.cur));
+  return ids.map(id => THEME_BY_ID[id]).filter(Boolean).map(t => {
+    const won = t.rule && s.chal.tier > 0 ? ` <small class="bgain">+${s.chal.tier * pctKern} % Kernsplitter in diesem Lauf</small>` : '';
+    return `<div class="btheme" style="--tc:${t.color}">${themePic(t, ' sm')}<b>${t.rule ? 'Schweres Thema' : 'Lauf-Thema'}: ${esc(t.name)}</b> <span>${esc(t.text).replace(/ %/g, '&nbsp;%')}</span>${gainHtml(game, t.id)}${won}${t.rule
+      ? '<button class="hgive" title="Regel aus. Was du schon bekommen hast, bleibt.">Aufgeben</button>' : ''}</div>`;
+  }).join('');
+}
+function wireGiveUp(p: HTMLElement, game: Game) {
+  const btn = p.querySelector<HTMLButtonElement>('.hgive');
+  btn?.addEventListener('click', () => {
+    if (btn.textContent !== 'Wirklich?') { btn.textContent = 'Wirklich?'; sfx('click'); return; } // zweiter Klick zählt
+    game.giveUpRule();
+    game.boonFresh = false;
+    sfx('click', 0.7);
+    openBoons(game);
+  });
 }
 
-/** Runde 43: Thema für den Lauf wählen (ab dem 1. Kernbruch, einmal je Lauf). */
+/** Runde 43: Thema für den Lauf wählen (ab dem 1. Kernbruch, einmal je Lauf). Runde 47: vierte Karte = ein schweres Thema. */
 function openThemes(game: Game, ids: string[]) {
+  const s = game.s, hard = hardOpen(s);
+  let rule = suggestRule(s, THEME_BY_ID[s.kern.lastTheme ?? '']?.rule);
   const p = openModal(`
     <h2>Wähle ein Thema für diesen Lauf</h2>
-    <p class="bsub">Jeder Lauf nach einem Kernbruch bekommt ein Thema: ein Plus, ein Minus, und passende Boni kommen öfter.</p>
-    <div class="bcards">${ids.map((id, i) => {
+    <p class="bsub">Es gilt bis zum nächsten Kernbruch, und passende Boni kommen öfter.</p>
+    <div class="bcards${hard ? ' four' : ''}">${ids.map((id, i) => {
       const t = THEME_BY_ID[id];
       const favs = t.boons.map(x => BOON_BY_ID[x]?.name).filter(Boolean).slice(0, 3).join(', ');
       return `<button class="bcard tcard" data-id="${id}" style="--i:${i};--tc:${t.color}">
         <span class="brar">Lauf-Thema</span>
-        <span class="bpic" data-icon="${t.icon}"></span>
+        ${themePic(t)}
         <b>${esc(t.name)}</b>
         <span class="btxt">${esc(t.text).replace(/ %/g, '&nbsp;%')}</span>
         <small class="bkind">Öfter: ${esc(favs)}</small>
       </button>`;
-    }).join('')}</div>
+    }).join('')}${hard ? `<div class="hslot"><button class="bcard tcard hcard" data-id="${hardId(rule)}" style="--i:${ids.length};--tc:${THEME_BY_ID[hardId(rule)].color}">${hardCardInner(game, rule)}</button>
+      <button class="hswap">Andere Regel</button></div>` : ''}</div>
     <div class="bres" aria-live="polite"></div>
-    <p class="bfoot">Das Thema gilt bis zum nächsten Kernbruch. Das vom letzten Lauf kommt nicht gleich wieder.</p>${autoHtml()}`);
+    <p class="bfoot">${hard ? `Schweres Thema: jede Stufe bringt einmal Kernsplitter und Gems, dazu jedes Mal +${pctKern} % Kernsplitter beim nächsten Kernbruch. Kein Rückenwind. Aufgeben geht jederzeit. Wählbar bis ${HARD_UNTIL} m.`
+      : `Schwere Themen gibt es wieder am Anfang des nächsten Laufs (bis ${HARD_UNTIL} m).`}</p>${autoHtml()}`);
   p.classList.add('boonpanel');
   fillIcons(p);
   wireAuto(p, game);
   let done = false;
+  p.querySelector('.hswap')?.addEventListener('click', () => {
+    if (done) return;
+    rule = HARD_THEMES[(HARD_THEMES.findIndex(t => t.rule === rule) + 1) % HARD_THEMES.length].rule!;
+    const c = p.querySelector<HTMLElement>('.hcard')!;
+    c.dataset.id = hardId(rule);
+    c.innerHTML = hardCardInner(game, rule);
+    fillIcons(c);
+    sfx('click');
+  });
   p.querySelectorAll<HTMLButtonElement>('.tcard').forEach(btn => btn.addEventListener('click', () => {
     if (done) return;
+    const id = btn.dataset.id!;
+    // zu tief für ein schweres Thema (Fenster lange offen): normal weiter wählen
+    if (game.boonState().theme || !game.takeTheme(id)) { openBoons(game); return; }
     done = true;
-    if (!game.takeTheme(btn.dataset.id!)) { closeModal(); return; }
     btn.classList.add('picked');
     p.querySelectorAll('.tcard').forEach(c => { if (c !== btn) c.classList.add('gone'); });
+    p.querySelector('.hswap')?.classList.add('gone');
     sfx('milestone');
     const res = p.querySelector<HTMLElement>('.bres')!;
-    res.innerHTML = `<b>${esc(THEME_BY_ID[btn.dataset.id!].name)}</b> gilt für diesen Lauf`;
+    res.innerHTML = `<b>${esc(THEME_BY_ID[id].name)}</b> gilt für diesen Lauf`;
     res.classList.add('show');
     window.setTimeout(() => { if (game.boonState().offers.length) openBoons(game); else if (p.classList.contains('boonpanel')) closeModal(); }, 1100);
   }));
@@ -191,10 +258,11 @@ export function openBoons(game: Game) {
   const offer = b.offers[0];
   if (!offer) {
     const p = openModal(`<h2>Boni in diesem Lauf</h2><p class="bsub">Nach manchen Ebenen darfst du einen Bonus wählen. Er gilt bis zum nächsten Kernbruch.</p>${haveHtml(game)}
-      <h3>Sets</h3>${setsHtml(b.have)}${autoHtml()}`);
+      <h3>Sets</h3>${setsHtml(b.have)}${hardListHtml(game)}${autoHtml()}`);
     p.classList.add('boonpanel');
     fillIcons(p);
     wireAuto(p, game);
+    wireGiveUp(p, game);
     return;
   }
   const more = b.offers.length - 1;
@@ -216,6 +284,7 @@ export function openBoons(game: Game) {
   p.classList.add('boonpanel');
   fillIcons(p);
   wireAuto(p, game);
+  wireGiveUp(p, game);
   let done = false;
   p.querySelectorAll<HTMLButtonElement>('.bcard').forEach(btn => btn.addEventListener('click', () => {
     if (done) return;

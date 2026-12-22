@@ -7,7 +7,7 @@ export const BACKUP_KEY = 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
-import { fixBoons } from './data/boons';
+import { fixBoons, mergeRule } from './data/boons';
 import { werkYield } from './data/werkhof';
 import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
@@ -106,7 +106,7 @@ export interface GameState {
   nameSeed: number;  // Runde 8: Zufalls-Samen für Krümel-Namen (data/names.ts), bleibt für immer
   fame: Record<string, FameEntry>; // Runde 8: Ruhmeshalle (data/fame.ts), bleibt für immer
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
-  chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
+  chal: ChalState;   // schwere Lauf-Themen, früher Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
   daily: DailyState; // Dorfkiste und Tauschen am Dorfbrett (früher Tagesaufgaben), bleibt für immer
   winter: WinterState; // Runde 45: Winterfest (Anhänger am Baum, wartende Geschenke), bleibt für immer
   errands: ErrandState; // Runde 18: Bitten der Dorfbewohner und Freundschaft (data/errands.ts), bleibt für immer
@@ -274,6 +274,7 @@ export function deserialize(raw: string): GameState | null {
     }
     s.run = { ...newRun(), ...(data.run || {}) };
     s.run.boon = fixBoons(s.run.boon); // Runde 34: Boni-Wahl (alte Stände ohne)
+    s.run.boon = mergeRule(s.run.boon, s.chal); // Runde 47: laufende Herausforderung wird das Thema des Laufs
     if (!s.run.boon) delete s.run.boon;
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
