@@ -75,6 +75,7 @@ import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { RaceGame } from './rennen';
+import { Nahsicht } from './nahsicht';
 import { DiceGame } from './wuerfel';
 import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
@@ -94,6 +95,7 @@ import { Meister } from './meister';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
 import { Geode } from './geode';
+import { Dorfrunde } from './dorfrunde';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -550,6 +552,8 @@ export class Game {
   dice: DiceGame = new DiceGame(this);
   /** Runde 50: Krümel-Rennen an der Wand der Spielstube (nur mit Grafik). */
   race: RaceGame = new RaceGame(this);
+  /** Runde 51: Spielstube aus der Nähe (Geräte groß ins Bild, nur Kamera/Anzeige). */
+  nah: Nahsicht = new Nahsicht(this);
   /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
   pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
@@ -567,6 +571,8 @@ export class Game {
   /** Runde 49: Herzschlag und Klangsteine kurz vor dem Kern */
   klang: Klang = new Klang(this);
   geode: Geode = new Geode(this);
+  /** Runde 51: ein Krümel holt im Dorf alles Wartende ab */
+  runde: Dorfrunde = new Dorfrunde(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
   get ort(): OrtDef | null { return this.field?.ort ? ORT_BY_ID[this.field.ort.id as OrtId] ?? null : null; }
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
@@ -934,8 +940,9 @@ export class Game {
   /** Zoomt um einen Bildschirmpunkt (z. B. Mauszeiger). */
   zoomAt(f: number, sx = this.viewW / 2, sy = this.viewH / 2) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, 8);
+    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, Math.max(8, this.userZoom));
     this.zoom = this.fitZoom() * this.userZoom;
+    this.touchT = this.time;
     const [ax, ay] = this.toWorld(sx, sy);
     this.camX += wx - ax;
     this.camY += wy - ay;
@@ -980,6 +987,7 @@ export class Game {
     this.markActive();
     this.camGoal = null;
     this.tour = null;
+    this.runde.letGo();
     if (this.follow) { this.follow = null; }
     if (!this.cinema.forced) this.cinema.stop();
   }
@@ -1101,9 +1109,24 @@ export class Game {
    * näher an Automat oder Spieltisch und danach zurück. Nur Optik, nur bei eigenem Spiel.
    */
   tenseLook(x: number, y: number, hold = 2.4) {
-    if (this.headless || this.tour || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
+    if (this.headless || this.tour || this.nah.cur || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
     this.showOff(() => [x - 70, y - 70, x + 70, y + 20], hold);
   }
+  /** Runde 51 (Nahansicht): Kamera-Ziel direkt setzen (z relativ zur ganzen Szene, ohne Obergrenze). */
+  lookGoal(v: { x: number; y: number; z: number }) {
+    this.tour = null;
+    this.follow = null;
+    this.camGoal = { ...v };
+    this.idleT = Math.min(this.idleT, 0);
+  }
+  camAt() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
+  hasCamGoal() { return !!this.camGoal; }
+  /** Kino-Modus noch nicht starten (Nahansicht offen, dort läuft gerade etwas). */
+  holdIdle() { this.idleT = Math.min(this.idleT, 0); }
+  /** Zuletzt selbst gezogen oder per Mausrad/Knopf gezoomt (Spielzeit). */
+  private touchT = -99;
+  /** Hat der Spieler die Kamera gerade eben selbst bewegt? (einmal abfragen, dann vergessen) */
+  camTouched(): boolean { const r = this.touchT > -99; this.touchT = -99; return r; }
   /** Schalter in den Einstellungen (kb-cam-tour). */
   tourOn = true;
   /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */
@@ -1134,6 +1157,14 @@ export class Game {
     this.camGoal = { x, y, z: Math.max(this.userZoom, 2) };
     this.idleT = -6;
   }
+  /** Runde 51 (Dorfrunde): Kamera bleibt bei einem wandernden Rechteck, camSpot/camBack = vorher merken und zurück. */
+  lookBox(r: [number, number, number, number]) {
+    this.tour = null; this.follow = null;
+    this.camGoal = this.freeGoal(r, 0, ZOOM_MIN, 8);
+    this.idleT = -6;
+  }
+  camSpot() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
+  camBack(to: { x: number; y: number; z: number }) { this.camGoal = { ...to }; this.idleT = -6; }
   /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
   lookSky() {
     const [x, y] = this.cosmos.viewPoint();
@@ -1156,6 +1187,7 @@ export class Game {
     this.camX -= Math.sign(wx) === Math.sign(this.camX - sx) || this.camX === sx ? wx * fx : wx;
     this.camY -= Math.sign(wy) === Math.sign(this.camY - sy) || this.camY === sy ? wy * fy : wy;
     this.panT = this.time;
+    this.touchT = this.time;
     this.clampCam();
   }
 
@@ -3771,6 +3803,9 @@ export class Game {
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.cosmos.clickWish(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
+    // Runde 51: ein kleines Gerät der Spielstube holt der erste Klick nur groß ins Bild (dann sieht man die Spannung)
+    const ng = this.headless || (x >= this.boardLeft - 6 && x <= this.boardRight + 6) ? null : this.nah.at(x, y);
+    if (ng && this.nah.small(ng)) { this.userActed(); this.nah.open(ng); return true; }
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
     if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk' || sh === 'race') this.onPlace?.('gamble'); this.userActed(); return true; }
@@ -4391,7 +4426,7 @@ export class Game {
     fadeAll(f.flash, dt * 6);
     for (const [i, v] of this.denyFx) { if (v - dt <= 0) this.denyFx.delete(i); else this.denyFx.set(i, v - dt); }
     if (this.clearT >= 0) {
-      this.clearT -= dt;
+      if (!this.geode.holds) this.clearT -= dt;
       if (this.clearT < 0) this.nextField();
     }
 
@@ -4483,6 +4518,7 @@ export class Game {
     this.wurm.update(dt);
     this.klang.update(dt);
     this.geode.update(dt);
+    this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
     this.stories.update(dt);
@@ -4528,6 +4564,7 @@ export class Game {
     this.luck.update(dt);
     this.dice.update(dt);
     this.race.update(dt);
+    if (!this.headless) this.nah.update();
     this.pot.update(dt);
 
     this.chute.update(dt);

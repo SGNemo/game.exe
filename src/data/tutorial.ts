@@ -184,6 +184,8 @@ export const MID_TIPS: TipDef[] = [
     where: 'Beim Nagelbrett: Klick auf ihn zeigt, was er kann', targets: ['world:board'], when: s => (s.stubeKr?.length || 0) > 0 },
   { id: 'm_weltkraft', kind: 'neu', title: 'Neu: Weltenkraft', text: 'Jede Welt hat eine eigene Regel und Kraft. Ist der Kristall voll, klick ihn an.',
     where: 'Knopf neben den Kugeln', targets: ['#weltkraft'], when: s => (s.welt?.n || 0) > 0 },
+  { id: 'm_runde', kind: 'neu', title: 'Neu: Dorfrunde', text: 'Im Dorf wartet einiges. Ein Klick, und ein Krümel mit Korb holt alles auf einmal ab.',
+    where: 'Knopf über den Kugeln', targets: ['#rundebox'], when: s => (s.village?.rundeDa || 0) > 0 },
 ];
 /** Merker im Spielstand für MID_TIPS (ältere Stände: was schon gilt, ist gesehen). */
 export const MID_TIPS_VER = 1;

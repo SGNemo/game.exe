@@ -319,7 +319,7 @@ export function updateBoonHud(game: Game, dt: number) {
   const em = document.getElementById('booncount')!;
   if (em.textContent !== String(n)) em.textContent = String(n);
   em.hidden = n <= 0;
-  if (game.boonFresh) {
+  if (game.boonFresh && !game.runde.lauf) {
     waitT += dt;
     if (waitT > 2.2) {
       waitT = 0;

@@ -15,10 +15,21 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
+## Runde 51: Klicks, die sich lohnen (fertig, v0.10.344)
+- Fertig: Klangsteine, Grabwurm und Weltenkraft halb so oft, dafür doppelt so stark; von Hand noch einmal deutlich mehr. Geoden-Kristalle von Hand dreimal so viel, die Geode wartet kurz auf dich.
+- Fertig: Dorfrunde, ein Krümel mit Korb holt Drehungen, Wünsche, Geschenke und Kisten auf einen Klick ab.
+- Idee: Dorfrunde auch für das Festgeschenk am Ballon; eigener Korb-Krümel mit Namen, der mit jeder Runde Erfahrung sammelt.
+
 ## Runde 45: Rhythmus und Automatik ab Lauf 3 (fertig, v0.10.317)
 
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
+
+## Runde 51: Neues besser verteilt (fertig)
+
+- Stunde 1 bis 3 war zu voll. Sternenhimmel kommt kurz vor dem 1. Kernbruch, Portale, Glücksrad, Doppelt oder nichts, Wunschbrunnen, Meister-Siegel, Vitrine und Denkmäler in Lauf 2 bis 5.
+- Alte Spielstände behalten alles, was schon da war.
+- Ideen: im Kernbruch-Fenster zeigen, was im nächsten Lauf unterwegs dazukommt; Lauf 6 bis 8 brauchen noch eigene neue Dinge.
 
 ## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.336)
 

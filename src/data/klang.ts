@@ -1,4 +1,4 @@
-// Runde 49: der Kern schlägt. Auf den letzten Metern vor dem Kern läuft alle zwei Minuten ein Herzschlag durch das Feld.
+// Runde 49: der Kern schlägt. Auf den letzten Metern vor dem Kern läuft alle paar Minuten ein Herzschlag durch das Feld.
 // Gespielt wird er mit Klangsteinen: Du stellst sie ins Feld, beim Schlag bricht alles, was zwischen ihnen liegt.
 // Zwei Steine spannen eine Linie, drei ein Dreieck, vier ein Viereck. Wer nichts tut, verliert nichts: kurz vor dem
 // Schlag stellen die Krümel die Steine selbst auf, nur enger. Rein, ohne Welt (Ablauf und Bild: world/klang.ts).
@@ -10,15 +10,16 @@ import type { GameState } from '../state';
 export const KLANG_AB = 32;
 export const STEIN_AB = [KLANG_AB, KLANG_AB, 20, 9];
 /** Pause zwischen zwei Schlägen: erst lang, direkt am Kern kürzer. */
-export const BEAT_SEC = 120;
-export const BEAT_MIN = 90;
+// Runde 51: halb so oft, dafür doppelt so viele Blöcke; selbst gestellt noch einmal doppelt.
+export const BEAT_SEC = 240;
+export const BEAT_MIN = 180;
 /** Fehlen noch Steine, stellen die Krümel sie so viele Sekunden vor dem Schlag auf. */
 export const SELF_SEC = 18;
 /** Blöcke je Schlag nach Zahl der Steine; von selbst aufgestellt nur dieser Anteil. */
-export const KLANG_CAP = [0, 0, 16, 28, 42];
-export const SELF_SHARE = 0.6;
+export const KLANG_CAP = [0, 0, 40, 68, 100];
+export const SELF_SHARE = 0.5;
 /** Weiter dürfen zwei Steine nicht auseinander stehen (in Blöcken). */
-export const KLANG_REACH = 10;
+export const KLANG_REACH = 14;
 
 /** Stand im Lauf (`s.run.klang`). Aufgestellte Steine werden nicht gespeichert, sie liegen nach dem Laden wieder bereit. */
 export interface KlangState { t: number; beats: number; blocks: number; own: number; best: number; seen: number }
@@ -39,6 +40,9 @@ export const steine = (left: number) => STEIN_AB.filter(m => left <= m).length;
 export const beatSec = (left: number) => BEAT_SEC - (BEAT_SEC - BEAT_MIN) * klangNear(left);
 export const klangCap = (n: number, self: boolean) => Math.round((KLANG_CAP[n] ?? 0) * (self ? SELF_SHARE : 1));
 
+/** Halbe Breite der Bahn zwischen zwei Steinen. */
+export const LINE_W = 1.4;
+
 export type P = readonly [number, number];
 /** Darf der neue Stein hier stehen? Nicht auf einem anderen und nicht zu weit weg. */
 export const inReach = (have: readonly P[], p: P) => have.every(q => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return d >= 1 && d <= KLANG_REACH; });
@@ -57,7 +61,7 @@ function segDist(p: P, a: P, b: P): number {
 /** Liegt der Punkt in der Fläche (oder auf der Saite) der Steine? `pts` schon in `around`-Reihenfolge. */
 export function inKlang(pts: readonly P[], p: P): boolean {
   if (pts.length < 2) return false;
-  if (pts.length === 2) return segDist(p, pts[0], pts[1]) <= 0.72;
+  if (pts.length === 2) return segDist(p, pts[0], pts[1]) <= LINE_W;
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     const a = pts[i], b = pts[j];
@@ -81,6 +85,6 @@ export function klangCells(have: readonly P[], cap: number, ok: (x: number, y: n
 /** So stellen die Krümel die Steine um ein Ziel auf (feste Formen, wechseln mit jedem Schlag). */
 export function selfShape(n: number, beat: number): [number, number][] {
   if (n <= 2) return beat % 2 ? [[-4, -1], [4, 1]] : [[-3, 3], [3, -3]];
-  if (n === 3) return beat % 2 ? [[-4, 2], [4, 2], [0, -3]] : [[-4, -2], [4, -2], [0, 3]];
-  return beat % 2 ? [[-4, -2], [4, -2], [4, 2], [-4, 2]] : [[0, -4], [4, 0], [0, 4], [-4, 0]];
+  if (n === 3) return beat % 2 ? [[-5, 3], [5, 3], [0, -4]] : [[-5, -3], [5, -3], [0, 4]];
+  return beat % 2 ? [[-5, -2], [5, -2], [5, 2], [-5, 2]] : [[0, -5], [5, 0], [0, 5], [-5, 0]];
 }

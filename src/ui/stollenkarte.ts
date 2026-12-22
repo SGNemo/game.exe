@@ -133,7 +133,7 @@ export function updateKarteHud(game: Game, dt: number) {
   if (btn.hidden === show) btn.hidden = !show;
   btn.classList.toggle('waiting', wait);
   if (!game.karteFresh || !show) return;
-  if (isModalOpen()) { waitT = 0; return; }
+  if (isModalOpen() || game.runde.lauf) { waitT = 0; return; }
   waitT += dt;
   if (waitT < 3) return;
   waitT = 0;

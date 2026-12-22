@@ -3,6 +3,7 @@
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
+import { SPAETER, spaeterDa } from './spaeter';
 import { wishMin } from './wishwell';
 import { GOLD_STEPS, radCap, radMin, SEG_LOOK } from './wheel';
 import { foersterMult, holzRate, SAEGEWERK_DEPTH, sprengMult, steinRate, STEINBRUCH_DEPTH } from './werkhof';
@@ -265,9 +266,9 @@ export const BUILD_REQ: Record<string, BuildReq> = {
   cardshop: { text: '10 Packs geöffnet', ok: s => (s.packsOpened || 0) >= 10 },
   observatory: { text: 'einen Shiny-Krümel gesehen', ok: s => (s.totals.shinies || 0) >= 1 },
   greenhouse: { text: '3 Dorffeste gefeiert', ok: s => (s.village.fests || 0) >= 3 },
-  wishwell: { text: 'Brunnen Stufe 4 und 60 m tief', ok: s => lv(s, 'well') >= 4 && depth(s) >= 60 },
+  wishwell: { text: `Brunnen Stufe 4 und Lauf ${SPAETER.wunsch.kern + 1}, ${SPAETER.wunsch.tief} m tief`, ok: s => lv(s, 'well') >= 4 && depth(s) >= 60 && spaeterDa(s, 'wunsch') },
   townhall: { text: '18 Häuser und Glockenturm', ok: s => lv(s, 'house') >= 18 && lv(s, 'belltower') >= 1 },
-  gluecksrad: { text: '50 m tief und Taverne Stufe 3', ok: s => depth(s) >= 50 && lv(s, 'tavern') >= 3 },
+  gluecksrad: { text: `Taverne Stufe 3 und Lauf ${SPAETER.gluecksrad.kern + 1}, ${SPAETER.gluecksrad.tief} m tief`, ok: s => depth(s) >= 50 && lv(s, 'tavern') >= 3 && spaeterDa(s, 'gluecksrad') },
   radspeicher: { text: 'Glücksrad', ok: s => lv(s, 'gluecksrad') >= 1 },
   radgold: { text: 'Glücksrad', ok: s => lv(s, 'gluecksrad') >= 1 },
   steinbruch: { text: `${STEINBRUCH_DEPTH} m tief graben`, ok: s => depth(s) >= STEINBRUCH_DEPTH || maxDepth(s) >= STEINBRUCH_DEPTH },
@@ -276,6 +277,9 @@ export const BUILD_REQ: Record<string, BuildReq> = {
   foerster: { text: 'Sägewerk', ok: s => lv(s, 'saegewerk') >= 1 },
 };
 
+/** Runde 51: gesperrte Gebäude, die erst in einem späteren Lauf kommen, stehen in Vorschauen hinten. */
+export const erstSpaeter = (id: string, s: GameState): boolean =>
+  (id === 'gluecksrad' && !spaeterDa(s, 'gluecksrad')) || (id === 'wishwell' && !spaeterDa(s, 'wunsch'));
 /** Darf dieses Upgrade/Gebäude schon gekauft werden? (ohne Bauplan-Regel immer ja; Gekauftes bleibt) */
 export function buildUnlocked(id: string, s: GameState): boolean {
   const r = BUILD_REQ[id];
