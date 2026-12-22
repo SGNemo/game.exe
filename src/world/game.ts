@@ -539,7 +539,7 @@ export class Game {
    */
   calmStart(): boolean { return this.s.totals.playSec < CALM_START_SEC && !this.s.kern.count; }
   /** Großer Schriftzug mit kurzem Farbwechsel des ganzen Bildes: nur für den Zonen-Wechsel. */
-  splash: { label: string; text: string; sub: string; color: string; life: number; max: number } | null = null;
+  splash: { label: string; text: string; sub: string; color: string; life: number; max: number; area?: { x0: number; y0: number; x1: number; y1: number } | null } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
   px: PlinkoExtras = new PlinkoExtras(this);
   /** Runde 7: Rubbellose und Doppelt oder nichts */
@@ -5051,7 +5051,11 @@ export class Game {
     // Runde 27 (Wunsch der Person: keine „Flashbangs“): nur noch ein leiser Farbschleier statt kräftiger Färbung
     if (fl > 0) { ctx.globalAlpha = SPLASH_TINT * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
     const cy = Math.round(H * 0.5);
-    const size = Math.round(Math.min(64 * ui, (W * 0.86) / Math.max(6, b.text.length) / 0.84));
+    // Runde 50: Schrift mittig im freien Teil des Bilds (lief vorher hinter die Leiste rechts: „Wurzelwa…“)
+    const f = b.area === undefined ? (b.area = this.headless ? null : this.freeArea?.() ?? null) : b.area;
+    const mx = f && f.x1 - f.x0 > W * 0.3 ? (f.x0 + f.x1) / 2 : W / 2;
+    const span = f && f.x1 - f.x0 > W * 0.3 ? f.x1 - f.x0 : W;
+    const size = Math.round(Math.min(64 * ui, (span * 0.86) / Math.max(6, b.text.length) / 0.84));
     ctx.globalAlpha = out;
     // dunkles Band nur hinter der Schrift, Kanten als Raster
     const bh = Math.round(size * 2.1), by = cy - Math.round(bh * 0.52);
@@ -5059,22 +5063,22 @@ export class Game {
     ctx.fillRect(0, by, W, bh);
     ctx.fillStyle = b.color;
     const grow = clamp(age / 0.35, 0, 1), lw = Math.round(W * 0.5 * grow), px = Math.max(2, Math.round(2 * ui));
-    ctx.fillRect(W / 2 - lw, by, lw * 2, px);
-    ctx.fillRect(W / 2 - lw, by + bh - px, lw * 2, px);
+    ctx.fillRect(mx - lw, by, lw * 2, px);
+    ctx.fillRect(mx - lw, by + bh - px, lw * 2, px);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `${Math.round(size * 0.3)}px Silkscreen, monospace`;
     ctx.lineWidth = Math.max(3, size * 0.06);
     ctx.strokeStyle = '#120d1c';
-    ctx.strokeText(b.label, W / 2, cy - size * 0.66);
+    ctx.strokeText(b.label, mx, cy - size * 0.66);
     ctx.fillStyle = '#e8e2f2';
-    ctx.fillText(b.label, W / 2, cy - size * 0.66);
+    ctx.fillText(b.label, mx, cy - size * 0.66);
     // Name: Buchstaben ploppen nacheinander auf, die ersten Momente blinkt die Schrift zwischen Weiß und Zonen-Farbe
     ctx.font = `${size}px Silkscreen, monospace`;
     const shown = Math.min(b.text.length, Math.floor(age / 0.045));
     const full = ctx.measureText(b.text).width;
     ctx.textAlign = 'left';
     ctx.lineWidth = Math.max(5, size * 0.12);
-    let x = W / 2 - full / 2;
+    let x = mx - full / 2;
     for (let i = 0; i < shown; i++) {
       const ch = b.text[i], w = ctx.measureText(ch).width;
       const fresh = age - i * 0.045 < 0.12;
@@ -5088,9 +5092,9 @@ export class Game {
     if (age > 0.5) {
       ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
-      ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
+      ctx.strokeText(b.sub, mx, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';
-      ctx.fillText(b.sub, W / 2, cy + size * 0.82);
+      ctx.fillText(b.sub, mx, cy + size * 0.82);
     }
     ctx.globalAlpha = 1;
   }

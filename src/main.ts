@@ -1,4 +1,5 @@
 import { openUpdateWindow } from './ui/updatebox';
+import { updateCalmCalls } from './ui/calmcalls';
 import { kernDepth } from './data/progress';
 import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
@@ -691,6 +692,7 @@ async function start() {
     updateCosmosHud(game);
     updateDaily(game);
     updateHudMore();
+    updateCalmCalls();
     followArea();
     updateEventLog();
     rewardHud.update();
