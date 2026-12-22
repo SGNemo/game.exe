@@ -223,6 +223,7 @@ export class Village {
       return x;
     };
     const next: string[] = [];
+    const edge = typeof document !== 'undefined' && !this.g.headless; // Bot (ohne Seite): altes Dorf, siehe unten
     for (const b of SLOTS) {
       if (NO_SLOT.has(b)) continue;
       const built = b === 'house' ? houseN < L('house') : L(b) > 0;
@@ -237,8 +238,9 @@ export class Village {
         continue;
       }
       // Runde 52 (Wunsch der Person): Steinbruch und Sägewerk stehen ganz außen (siehe unten); Seite und Deko der
-      // anderen Gebäude bleiben, wie sie waren, damit alte Dörfer nicht durcheinandergeraten
-      if (WERKE.has(b)) { n++; d++; continue; }
+      // anderen Gebäude bleiben, wie sie waren, damit alte Dörfer nicht durcheinandergeraten. Nur mit Grafik: ohne
+      // Grafik (Bot) bleibt das alte Dorf, sonst ändern sich die Wege der Dorf-Jobs und das Bot-Ergebnis
+      if (edge && WERKE.has(b)) { n++; d++; continue; }
       const side = n++ % 2 ? 1 : -1;
       // Runde 20: vor manchen Häusern ein kleiner Hausgarten statt Deko (gleiche Breite, nichts verschiebt sich)
       const deco = DECOR[d++ % DECOR.length];
@@ -288,11 +290,11 @@ export class Village {
     // Runde 10: Wegweiser nach dem ersten Kernbruch – hier wählt man, wohin das Dorf zieht
     if (dorf && s.kern.count > 0) place(1, 'signpost');
     // Runde 52: Steinbruch ganz links, Sägewerk ganz rechts, je mit einem Werkplatz nach außen, der mit der Stufe wächst
-    if (L('steinbruch') > 0) {
+    if (edge && L('steinbruch') > 0) {
       cur[0] -= YARD; place(-1, 'steinbruch'); cur[0] -= 2;
       place(-1, 'werkhof_stein', { w: steinWidth(L('steinbruch')), light: false });
     }
-    if (L('saegewerk') > 0) {
+    if (edge && L('saegewerk') > 0) {
       cur[1] += YARD; place(1, 'saegewerk'); cur[1] += 2;
       place(1, 'werkhof_holz', { w: holzWidth(L('saegewerk')), light: false });
     }
