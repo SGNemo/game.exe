@@ -76,7 +76,7 @@ export class Zoo {
   /** Restzeit Streichel-Glück (s) */
   buff = 0;
   private keeperT = 0;
-  private petKey = '';
+  private petSeen: number[] = []; // Bestand je Tierart beim letzten Abgleich
   private loaded = false;
   private feedT = 0;
   private helpT: Record<string, number> = {};
@@ -220,10 +220,14 @@ export class Zoo {
   /** Sichtbare Tiere: je Art eins, bei vielen Freunden zwei (höchstens 16). */
   private syncPets() {
     const z = this.z;
-    const key = ANIMALS.map(a => `${z.animals[a.id] || 0}.${z.babies[a.id] || 0}.${z.shiny[a.id] || 0}.${z.grown?.[a.id] || 0}`).join(',');
-    if (key === this.petKey) return;
-    const first = !this.petKey;
-    this.petKey = key;
+    const seen = this.petSeen, first = !seen.length;
+    let same = !first, n0 = 0;
+    for (const a of ANIMALS) for (const m of [z.animals, z.babies, z.shiny, z.grown]) {
+      const v = m?.[a.id] || 0;
+      if (seen[n0] !== v) { seen[n0] = v; same = false; }
+      n0++;
+    }
+    if (same) return;
     // je Art: ein Tier (Shiny, wenn vorhanden), bei vielen ein zweites, dazu bis zu 2 Babys
     const want: { id: string; shiny: boolean; baby: boolean }[] = [];
     for (const a of ANIMALS) {

@@ -3776,6 +3776,7 @@ export class Game {
   private push(p: Part) { if (this.parts.length < FX.cap) this.parts.push(p); }
   chips(x: number, y: number, color: string, n: number) {
     n = fxN(n);
+    if (this.headless) { for (let k = 4 * n; k > 0; k--) rnd(); return; } // ohne Grafik nur die gleichen Zufallszahlen ziehen
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 80;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.4 + rnd() * 0.4, max: 0.8, color, size: rnd() < 0.3 ? 2 : 1, grav: 260 });
@@ -3944,6 +3945,7 @@ export class Game {
   }
   sparkle(x: number, y: number, n: number) {
     n = fxN(n);
+    if (this.headless) { for (let k = 4 * n; k > 0; k--) rnd(); return; } // wie bei chips
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#f0e4ff' : '#ffe2a0', size: 1, grav: 30 });
