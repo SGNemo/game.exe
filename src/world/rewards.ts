@@ -38,7 +38,7 @@ interface Burst { x: number; y: number; t: number; sheet: string; anim: string; 
 export interface Celebrate { kind: 'level' | 'feat'; lvl?: number; step?: number; last?: boolean }
 /** quiet: nur in den Verlauf, nicht in die Meldungs-Spur (ruhiger Anfang, Runde 39). */
 /** quiet = nur Verlauf; keep = immer in der Spur (große Funde, Jackpots, Freischaltungen), sonst entscheidet `CalmLane`. */
-export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean; keep?: boolean }
+export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean; keep?: boolean; /** Runde 52: Klick auf die Meldung (z. B. Kamera hin) */ go?: () => void }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
 const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: number) => string }[] = [

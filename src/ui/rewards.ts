@@ -137,7 +137,9 @@ export class RewardHud {
       this.arm(same, t.life);
       return;
     }
-    if (this.shown.length >= MAX_TOASTS || this.hold) {
+    // Runde 52: Ankündigungen (mit Klick) gelten nur jetzt: nie in die Warteschlange, notfalls eine mehr in der Spur
+    if (t.go && this.hold) return;
+    if (!t.go && (this.shown.length >= MAX_TOASTS || this.hold)) {
       const q = this.queue.find(o => o.text === t.text);
       if (q) { q.sub = t.sub; return; }
       this.queue.push(t);
@@ -150,6 +152,7 @@ export class RewardHud {
     el.innerHTML = `<b><span></span><em></em></b><small></small>`;
     el.querySelector('span')!.textContent = t.text;
     el.querySelector('small')!.textContent = t.sub;
+    if (t.go) { const go = t.go; el.classList.add('go'); el.addEventListener('click', () => { go(); el.classList.add('out'); }); }
     this.toasts.appendChild(el);
     const o: Shown = { el, text: t.text, n: 1, out: 0, gone: 0 };
     this.shown.push(o);
