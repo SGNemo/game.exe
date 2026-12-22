@@ -75,3 +75,24 @@ export function stepTimer(t: number, every: number, dt: number): { t: number; re
   const n = Math.min(every, Math.max(0, t) + Math.max(0, dt));
   return { t: n, ready: n >= every };
 }
+
+// Runde 52 (Wunsch der Person: man soll vorher sehen, wann eine Sonderkugel kommt, um bereit zu sein)
+/** So viele Sekunden vorher kommt die sanfte Ankündigung (Schild glimmt auf, Meldung, wenn man woanders ist). */
+export const SOON_SEC = 8;
+/** Meldung nur, wenn jemand da ist: höchstens so lange ohne Eingabe. */
+export const SOON_AWAY_MAX = 90;
+
+/** Stand eines Zeitgebers für die Anzeige: Rest in Sekunden, Anteil 0–1, bald, bereit (wartet auf die nächste Kugel). */
+export function timerView(t: number, every: number): { left: number; frac: number; soon: boolean; ready: boolean } {
+  if (!(every > 0)) return { left: 0, frac: 0, soon: false, ready: false };
+  const tt = Math.min(every, Math.max(0, t));
+  const left = every - tt;
+  return { left, frac: tt / every, soon: left <= SOON_SEC, ready: left <= 0 };
+}
+
+/** Restzeit kurz und lesbar: „0:42“, „1:05“, bereit = „gleich“. */
+export function leftText(left: number): string {
+  if (!(left > 0)) return 'gleich';
+  const s = Math.ceil(left);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
