@@ -89,6 +89,8 @@ export interface RunState {
   klang?: import('./klang').KlangState;
   /** Runde 49: Riesen-Geoden dieses Laufs (data/geode.ts) */
   geode?: import('./geode').GeodeState;
+  /** Runde 51: Etappen der aktuellen Ebene (25/50/75 %) */
+  etappe?: import('./etappen').EtappenState;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
