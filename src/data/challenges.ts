@@ -1,12 +1,13 @@
-// Runde 8 "Jeder Lauf anders": Lauf-Herausforderungen.
-// Nach dem ersten Kernbruch kann man für einen Lauf eine freiwillige Regel wählen (z. B. nur 5 Krümel,
-// harte Blöcke). Wer mit der Regel bestimmte Tiefen erreicht, bekommt einmalig Kernsplitter und Gems,
-// für viele geschaffte Stufen auch Titel. Aufgeben geht jederzeit, ohne Strafe.
+// Runde 8 "Jeder Lauf anders": Lauf-Herausforderungen. Seit Runde 47 sind sie die schweren Lauf-Themen: eine Regel
+// (z. B. nur 3 Krümel, harte Blöcke) steht im Themen-Fenster neben den normalen Themen (HARD_THEMES in boons.ts).
+// Wer mit der Regel bestimmte Tiefen erreicht, bekommt einmalig Kernsplitter und Gems, für viele Stufen auch Titel;
+// dazu gibt jede geschaffte Stufe in jedem Lauf mehr Kernsplitter beim Kernbruch (hardKernMult).
+// Aufgeben geht jederzeit, ohne Strafe (danach wählt man ein normales Thema).
 //
-// Balancing: Belohnungen gibt es je Herausforderung und Stufe nur EINMAL (s.chal.best), also gedeckelt:
+// Balancing: Einmal-Belohnungen je Regel und Stufe nur EINMAL (s.chal.best), also gedeckelt:
 // alle Stufen zusammen = CHAL_TOTAL_SHARDS Kernsplitter und CHAL_TOTAL_GEMS Gems.
 // Die Regeln selbst machen das Spiel nur schwerer (Schaden/Erz kleiner, Gruppen gesperrt), nie leichter.
-// In jeder Herausforderung gibt es keinen Rückenwind (sonst fallen die ersten Stufen in wenigen Minuten, Bot Runde 8).
+// Mit einer Regel gibt es keinen Rückenwind (sonst fallen die ersten Stufen in wenigen Minuten, Bot Runde 8).
 // Kein Import von Spiel-Werten (nur Typen), damit unlocks.ts, upgrades.ts und stats.ts das hier nutzen können.
 import type { GameState } from '../state';
 
@@ -49,8 +50,8 @@ export const CHAL_TOTAL_GEMS = CHALLENGES.length * CHAL_GEMS.reduce((a, b) => a 
 
 /** Titel als Belohnung (nicht im Gem-Laden kaufbar): wie viele Stufen insgesamt nötig sind. */
 export const CHAL_TITLES: { id: string; need: number; text: string }[] = [
-  { id: 'mutprobe', need: 1, text: 'erste Stufe einer Lauf-Herausforderung' },
-  { id: 'regelbrecher', need: 18, text: 'alle Lauf-Herausforderungen bis Stufe 3' },
+  { id: 'mutprobe', need: 1, text: 'erste Stufe eines schweren Themas' },
+  { id: 'regelbrecher', need: 18, text: 'alle schweren Themen bis Stufe 3' },
 ];
 
 export interface ChalState {
@@ -58,7 +59,7 @@ export interface ChalState {
   cur: string;
   /** in diesem Lauf mit der Regel geschaffte Stufe (0..5) */
   tier: number;
-  /** für den nächsten Lauf gewählt (wird beim Kernbruch zu cur) */
+  /** für den nächsten Lauf gewählt (nur noch aus Ständen vor Runde 47 und vom Bot; wird beim Kernbruch zu cur) */
   next: string;
   /** beste Stufe je Herausforderung (Belohnung gibt es nur beim ersten Mal) */
   best: Record<string, number>;
@@ -92,32 +93,42 @@ export function chalStars(s: GameState): number {
   return Object.values(s.chal?.best || {}).reduce((a, b) => a + b, 0);
 }
 
-/** Ein Lauf ist noch "frisch" (Herausforderung darf noch gewählt werden), solange man kaum gegraben hat. */
-export const FRESH_DEPTH = 3;
-export function runFresh(s: GameState): boolean {
-  return (s.run?.maxDepth || 0) < FRESH_DEPTH;
+/** Runde 47: eine Regel gibt es nur am Anfang eines Laufs (sonst gräbt man leicht vor und holt die Stufen geschenkt). */
+export const HARD_UNTIL = 40;
+export function hardOpen(s: GameState): boolean {
+  return (s.kern?.count || 0) >= 1 && (s.run?.maxDepth || 0) < HARD_UNTIL;
 }
-
-/** Wählt eine Herausforderung: im frischen Lauf sofort, sonst für den nächsten Lauf. '' = keine. */
-export function pickChallenge(s: GameState, id: string): 'now' | 'next' {
-  const ok = id === '' || !!CHALLENGE_BY_ID[id];
-  if (!ok) return 'next';
-  if (runFresh(s) && !s.chal.cur) {
-    s.chal.cur = id;
-    s.chal.tier = 0;
-    s.chal.next = '';
-    if (id) s.chal.runs++;
-    return 'now';
+/** Vorschlag fürs Themen-Fenster: die Regel mit den wenigsten Stufen, möglichst nicht die vom letzten Lauf. */
+export function suggestRule(s: GameState, last = ''): string {
+  let best = CHALLENGES[0].id, v = Infinity;
+  for (const c of CHALLENGES) {
+    const w = (s.chal?.best[c.id] || 0) + (c.id === last ? 0.5 : 0);
+    if (w < v) { v = w; best = c.id; }
   }
-  s.chal.next = id;
-  return 'next';
+  return best;
+}
+/** Regel für diesen Lauf einschalten (schweres Thema gewählt). */
+export function startRule(s: GameState, id: string): boolean {
+  if (!CHALLENGE_BY_ID[id]) return false;
+  if (s.chal.cur === id) return true;
+  if (!hardOpen(s)) return false;
+  s.chal.cur = id;
+  s.chal.tier = 0;
+  s.chal.next = '';
+  s.chal.runs++;
+  return true;
+}
+/** Dauer-Lohn: jede in diesem Lauf mit der Regel geschaffte Stufe gibt so viel mehr Kernsplitter beim Kernbruch. */
+export const HARD_KERN = 0.1;
+export function hardKernMult(s: GameState): number {
+  return s.chal?.cur ? 1 + HARD_KERN * Math.min(CHAL_TIERS.length, s.chal.tier || 0) : 1;
 }
 /** Aufgeben: Regel aus, Belohnungen dieses Laufs bleiben. */
 export function giveUpChallenge(s: GameState) {
   s.chal.cur = '';
   s.chal.tier = 0;
 }
-/** Beim Laufstart (startRun): die gewählte Herausforderung wird aktiv. */
+/** Beim Laufstart (startRun): eine vorgemerkte Regel wird aktiv (game.offerTheme macht daraus das Thema des Laufs). */
 export function startChallengeRun(s: GameState) {
   if (!s.chal) s.chal = newChal();
   s.chal.cur = s.chal.next;

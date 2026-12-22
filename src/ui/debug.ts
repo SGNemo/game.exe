@@ -4,7 +4,7 @@
 import * as P from '../data/progress';
 import { fmtTime } from '../format';
 import { autoPlay } from '../world/autoplay';
-import { SCENARIOS, SCENARIO_BY_ID, scenarioReached } from '../data/scenarios';
+import { SCENARIOS, SCENARIO_BY_ID, scenarioPassed, scenarioReached } from '../data/scenarios';
 import { deserialize } from '../state';
 import { applyImport } from './savexfer';
 import type { Game } from '../world/game';
@@ -60,8 +60,8 @@ export class DebugPanel {
     r5.appendChild(btn('Zufall', () => { seed.value = String(1 + Math.floor(Math.random() * 4)); void this.loadScenario(sel.value, Number(seed.value), m => { msg.textContent = m; }); }));
     r5.appendChild(btn('Erspielen', () => {
       const sc = SCENARIO_BY_ID[sel.value];
-      if (sc.id === 'welt1') { msg.textContent = 'geht nur über „Laden“ (npm run szenario -- --bauen --profile=welt1)'; return; }
-      this.jump({ label: sc.name, done: g => scenarioReached(g.s, sc) || (sc.id !== 'end' && g.s.kern.count > sc.kern), kern: g => sc.id === 'end' || g.s.kern.count < sc.kern });
+      if (sc.welt) { msg.textContent = 'Geht nur über „Laden“ (der Bot bricht die Welt nicht von selbst)'; return; }
+      this.jump({ label: sc.name, done: g => scenarioReached(g.s, sc) || scenarioPassed(g.s, sc), kern: g => sc.id === 'end' || g.s.kern.count < sc.kern });
     }));
     r5.appendChild(msg);
     // Runde 10: Oberwelt-Stufen und -Biome ansehen (nur Anzeige, Spielstand bleibt)

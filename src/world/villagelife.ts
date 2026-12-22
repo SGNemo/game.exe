@@ -196,12 +196,22 @@ export class VillageLife {
       if (!free) break;
       free.job = j; free.js = undefined; free.v = 16 + rnd() * 8; // wer einen Job hat, läuft zügig
     }
-    const houses = this.v.props.filter(p => p.kind.startsWith('house_'));
+    const houses = this.houseProps();
     for (const p of people) if (p.home === undefined || p.home >= houses.length) p.home = houses.length ? Math.floor(rnd() * houses.length) : undefined;
   }
 
+  /** Wohnhäuser im Dorf, gemerkt bis das Dorf neu angeordnet wird (wird jedes Bild gebraucht). */
+  private houseProps() {
+    const ps = this.v.props, c = this.houseCache;
+    if (c && c.ps === ps && c.n === ps.length) return c.out;
+    const out = ps.filter(q => q.kind.startsWith('house_'));
+    this.houseCache = { ps, n: ps.length, out };
+    return out;
+  }
+  private houseCache: { ps: unknown; n: number; out: VillageLife['v']['props'] } | null = null;
+
   homeX(p: Villager): number | null {
-    const houses = this.v.props.filter(q => q.kind.startsWith('house_'));
+    const houses = this.houseProps();
     if (!houses.length || p.home === undefined) return null;
     return houses[p.home % houses.length].x;
   }

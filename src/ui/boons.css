@@ -71,3 +71,20 @@
 .btheme { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; padding: 4px 8px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid var(--tc); font-size: 14px; }
 .btheme b { color: var(--tc); }
 .btheme span:last-child { color: #d9c8ef; }
+
+/* Runde 47: schwere Themen (früher Lauf-Herausforderungen) als vierte Karte, Sammlung im Boni-Fenster */
+.hslot { display: flex; flex-direction: column; gap: 8px; }
+#panel .hslot .bcard { flex: 1; width: 100%; background: linear-gradient(#331a26, #1c0e1c); }
+.hslot .hswap { align-self: center; }
+.hslot .hswap.gone { visibility: hidden; }
+#panel .bcard .hrw { color: #9fe3a0; }
+.hstars { font-size: 16px; letter-spacing: 2px; color: #4a3a5e; }
+.hstars i { font-style: normal; color: #ffd04d; }
+.hsum { color: var(--dim); font-size: 14px; }
+.hlist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 6px 0; }
+.hrow { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 6px; align-items: center; padding: 6px 8px; background: #1a1030; border: 1px solid #3a2a55; border-left: 3px solid #6a5a7a; }
+.hrow.on { border-left-color: #ff8a4a; }
+.hrow b { font-weight: normal; color: #fff3c8; }
+.hrow small { grid-column: 2 / -1; font-size: 13px; color: var(--dim); }
+.btheme .hgive { margin-left: auto; }
+@media (max-width: 900px) { .hlist { grid-template-columns: 1fr; } }

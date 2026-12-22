@@ -6,10 +6,12 @@
 //          npm run turbo -- --hours=20 --seeds=3 --strats=klug,faul --weiter   (--weiter: nach dem Kernbruch weiterspielen)
 //          npm run turbo -- --dt=0.0333           (feine Schritte wie der alte Bot, zum Vergleichen)
 //          npm run turbo -- --start=late1 --hours=3   (ab Test-Szenario statt bei 0, siehe npm run szenario)
+//          npm run turbo -- --vergleich=origin/develop --strats=klug --seeds=6   (alt gegen neu mit Urteil „echt oder Zufall“)
 // Bericht: tools/turbo-report.md (oder --out=datei.md)
-import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
 import { writeFileSync } from 'node:fs';
+import { altBaum, baueBot, laufe, probeEnv } from './laeufe';
+import { vergleichTabelle, type Messung } from './statistik';
 
 const opt = (k: string, d: string) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
 const flag = (k: string) => process.argv.includes(`--${k}`);
@@ -23,9 +25,10 @@ const STOP = !flag('weiter');
 // --start=mid (Test-Szenario, src/data/scenarios.ts): alle Läufe starten dort statt bei 0, jeder mit dem Szenario seiner Saat
 const START = opt('start', '');
 if (START) { // Start-Spielstände vorher einmal erspielen (sonst täten es mehrere Läufe derselben Saat gleichzeitig)
-  const { buildScenarios } = await import('./szenario-cache');
+  const { buildScenarios, festSaaten } = await import('./szenario-cache');
   const [id, sd] = START.split(':');
-  await buildScenarios([id], sd ? [Number(sd)] : Array.from({ length: Number(opt('seeds', '2')) }, (_, i) => i + 1), { log: m => process.stderr.write(m + '\n') });
+  const fehlt = (sd ? [Number(sd)] : Array.from({ length: SEEDS }, (_, i) => i + 1)).filter(x => !festSaaten(id).includes(x)); // die anderen liegen fertig in tools/staende/
+  if (fehlt.length) await buildScenarios([id], fehlt, { log: m => process.stderr.write(m + '\n') });
 }
 
 interface Res {
@@ -33,35 +36,30 @@ interface Res {
   depthAt: Record<string, number>; pctAt: Record<string, number>; kernAt: number[];
   lvlAt: Record<string, number>; unlockAt: Record<string, number>;
   stucks: { at: number; min: number; depth: number; hint: string; best: string }[];
-  maxStallMin: number; bugs: string[]; final: any; speed: number;
+  maxStallMin: number; bugs: string[]; final: any; speed: number; fp: string;
 }
 
 const jobs = STRATS.flatMap(st => Array.from({ length: SEEDS }, (_, i) => ({ st, seed: i + 1 })));
-const results: Res[] = [];
-const fails: string[] = [];
+const VS = opt('vergleich', ''), PROBE = opt('probe', ''); // --probe=HPZ=1.15: Bot-Schalter nur für die neue Seite
 const t0 = Date.now();
 process.stderr.write(`Turbo${START ? ` ab Szenario ${START}` : ''}: ${jobs.length} Läufe (${STRATS.join(', ')} × ${SEEDS}), ${HOURS} h${STOP ? ' oder bis 1. Kernbruch' : ''}, Schritt ${DT} s, ${PAR} parallel\n`);
 
-function run(job: { st: string; seed: number }): Promise<void> {
-  return new Promise(done => {
-    const args = ['tsx', 'tools/bot.ts', `--strat=${job.st}`, `--hours=${HOURS}`, `--seed=${job.seed}`, `--dt=${DT}`, '--json'];
-    if (STOP) args.push('--stopkern');
-    if (START) args.push(`--start=${START.includes(':') ? START : `${START}:${job.seed}`}`);
-    const p = spawn(process.execPath, ['--import', 'tsx', ...args.slice(1)], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
-    let out = '', err = '';
-    p.stdout.on('data', d => (out += d));
-    p.stderr.on('data', d => (err += d));
-    p.on('close', code => {
-      const line = out.split('\n').find(l => l.startsWith('BOTJSON '));
-      if (line) results.push(JSON.parse(line.slice(8)));
-      else fails.push(`${job.st}#${job.seed}: Exit ${code} ${err.split('\n').slice(0, 5).join(' | ')}`);
-      process.stderr.write(`  fertig: ${job.st} #${job.seed} (${results.length + fails.length}/${jobs.length}, ${Math.round((Date.now() - t0) / 1000)} s)\n`);
-      done();
-    });
-  });
-}
-const queue = [...jobs];
-await Promise.all(Array.from({ length: Math.min(PAR, jobs.length) }, async () => { for (let j = queue.shift(); j; j = queue.shift()) await run(j); }));
+const auftraege = jobs.map(j => ({
+  name: `${j.st} #${j.seed}`,
+  args: [`--strat=${j.st}`, `--hours=${HOURS}`, `--seed=${j.seed}`, `--dt=${DT}`, ...(STOP ? ['--stopkern'] : []), ...(START ? [`--start=${START.includes(':') ? START : `${START}:${j.seed}`}`] : [])],
+}));
+const log = (m: string) => process.stderr.write(m + '\n');
+let altRes: (Res | undefined)[] | null = null, neuRes: (Res | undefined)[], fails: string[];
+const baum = VS ? altBaum(VS) : null;
+try {
+  const par = baum ? Math.max(1, Math.ceil(PAR / 2)) : PAR;
+  const [neu, alt] = await Promise.all([
+    laufe<Res>(await baueBot(), auftraege, { par, label: baum ? 'neu' : '', env: probeEnv(PROBE), log }),
+    baum ? laufe<Res>(await baueBot(baum.root), auftraege, { root: baum.root, par, label: 'alt', log }) : null,
+  ]);
+  neuRes = neu.res; altRes = alt?.res ?? null; fails = [...neu.fails, ...(alt?.fails ?? []).map(x => 'alt ' + x)];
+} finally { baum?.weg(); }
+const results = neuRes.filter((r): r is Res => !!r);
 
 // ---------- Bericht ----------
 const h = (sec?: number) => (sec === undefined ? '–' : sec < 3600 ? `${Math.round(sec / 60)} min` : `${(sec / 3600).toFixed(1)} h`);
@@ -78,6 +76,15 @@ const wall = Math.round((Date.now() - t0) / 1000);
 const simH = results.reduce((a, r) => a + (r.final?.t || 0), 0) / 3600;
 L.push('# Turbo-Bericht', '', `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · ${results.length} Läufe · ${simH.toFixed(1)} h Spielzeit in ${wall} s gerechnet (${Math.round(simH * 3600 / Math.max(1, wall))}× Echtzeit insgesamt, je Lauf ca. ${median(results.map(r => r.speed))}×) · Schritt ${DT} s · Werte: Median`, '');
 
+if (altRes) { // Runde 47: alt gegen neu, Zeit bis zu den Meilensteinen
+  const std = (sec?: number) => (sec === undefined ? undefined : sec / 60);
+  const mess: Messung[] = [10, 20, 40, 60, 80, 100, 140].map(d => ({ id: 'd' + d, name: `Zeit bis ${d} m`, art: 'faktor' as const, einheit: 'min' }));
+  mess.push({ id: 'kern', name: 'Zeit bis zum 1. Kernbruch', art: 'faktor', einheit: 'min' }, { id: 'wall', name: 'Längste Wand', art: 'faktor', plus: 1, einheit: 'min' }, { id: 'pct', name: 'Fortschritt am Ende', art: 'zahl', einheit: '%' });
+  const werte = (r: Res) => ({ ...Object.fromEntries([10, 20, 40, 60, 80, 100, 140].map(d => ['d' + d, std(r.depthAt[d]) || undefined])), kern: std(r.kernAt[0]), wall: r.maxStallMin, pct: r.final?.pct as number });
+  const paare = jobs.flatMap((j, n) => { const a = altRes![n], b = neuRes[n]; return a && b ? [{ st: j.st, alt: werte(a), neu: werte(b), gleich: !!b.fp && a.fp === b.fp }] : []; });
+  L.push(`## Alt (${VS}) gegen neu${PROBE ? ` (Probe: ${PROBE})` : ''}`, '', `**${paare.filter(p => p.gleich).length} von ${paare.length} Läufen enden genau gleich.**`, '');
+  L.push(...vergleichTabelle([...STRATS.map(st => ({ name: st, paare: paare.filter(p => p.st === st) })), ...(STRATS.length > 1 ? [{ name: '**Alles zusammen**', paare }] : [])], mess), '');
+}
 L.push('## Meilensteine', '');
 const LV = [3, 5, 8, 10, 15];
 const DEP = [10, 20, 40, 80, 140];

@@ -111,7 +111,7 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => s.totals.playSec >= OFFLINE_PLAYSEC || kern(s) },
   { id: 'ultra', name: 'Ultra-Punkte', text: 'Tief unten liegen Ultra-Punkte für starke, dauerhafte Upgrades.',
     when: s => depth(s) >= 40 || s.ultra > 0 || has(s.ultraUps) || kern(s) },
-  // Runde 8 "Jeder Lauf anders": Dorfbrett (Id „daily“) im Mid Game, Lauf-Herausforderungen nach dem ersten Kernbruch
+  // Runde 8 "Jeder Lauf anders": Dorfbrett (Id „daily“) im Mid Game, Lauf-Themen (Id „chal“) nach dem ersten Kernbruch
   // Runde 12: Sternenhimmel über dem Dorf (Tagesstern, Sternenbilder mit kleinen Dauer-Boni)
   // Runde 13: sobald das Basislager zum ersten Mal steht
   { id: 'lager', name: 'Lager-Ausbau', text: 'Das Basislager wächst: Lagerfeuer, Kochstelle, Betten und Werkbank.',
@@ -120,7 +120,7 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => cosmosOpen(s) },
   { id: 'daily', name: 'Dorfbrett', text: 'Bitten der Bewohner erfüllen sich fast von selbst. Jede fünfte bringt eine Kiste.',
     when: s => depth(s) >= DAILY_DEPTH || (s.daily?.doneTotal || 0) > 0 || kern(s) },
-  { id: 'chal', name: 'Lauf-Herausforderungen', text: 'Kern-Menü: freiwillige Regel für einen Lauf. Lohn: Kernsplitter, Gems, Titel.',
+  { id: 'chal', name: 'Lauf-Themen', text: 'Nach jedem Kernbruch wählst du ein Thema für den Lauf. Schwere Themen geben Kernsplitter, Gems und Titel.',
     when: s => kern(s) },
   { id: 'doppelt', name: 'Doppelt oder nichts', text: 'Gewinne verdoppeln: 50:50. Nichts tun = behalten.',
     when: s => depth(s) >= DOPPELT_DEPTH || (s.gamble?.donWins || 0) > 0 || kern(s) },
@@ -358,7 +358,7 @@ export function tailwindDepth(s: GameState): number {
 }
 /** Schaden- und Erz-Faktor am Laufstart: ×TAILWIND_MAX, sinkt linear bis tailwindDepth auf ×1. */
 export function tailwind(s: GameState): number {
-  if (s.chal?.cur) return 1; // Runde 8: in einer Lauf-Herausforderung gibt es keinen Rückenwind
+  if (s.chal?.cur) return 1; // Runde 8: mit einem schweren Thema gibt es keinen Rückenwind
   const d = tailwindDepth(s);
   if (d <= 0) return 1;
   const left = Math.max(0, 1 - s.run.maxDepth / d);

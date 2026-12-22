@@ -7,7 +7,7 @@ import { rankPerks } from './expquest';
 import { zoneStats } from './zones';
 import { earnAutomation, nextAutomation, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
-import { startChallengeRun } from './challenges';
+import { hardKernMult, startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
 import { monKernMult } from './denkmal';
 import { upgradeLockReasonId } from './lockinfo';
@@ -93,7 +93,7 @@ export function kernGain(s: GameState): number {
   if (d < kernDepth(s)) return 0;
   // wächst mit der Tiefe quadratisch (nicht exponentiell), damit Kernsplitter nicht explodieren
   const base = 5 * Math.pow((d - 100) / 40, 2) + Math.max(0, Math.log10(Math.max(1, s.run.ore)) - 8);
-  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s) * sealKernMult(s) * monKernMult(s));
+  return Math.floor(base * kernStats(s).gainMult * zoneStats(s.zoneOre, 1, s.zoneGiga).kern * autoKernMult(s) * sealKernMult(s) * monKernMult(s) * hardKernMult(s));
 }
 /**
  * Ab welcher Tiefe der Kern brechbar ist. Balancing Runde 6: jeder Kernbruch schiebt den Kern 10 m tiefer
@@ -236,7 +236,7 @@ export function startRun(s: GameState) {
   if (sm) { s.mats.kristall = sm.kristall; s.mats.zahnrad = sm.zahnrad; }
   s.exp = newExpedition();
   beginRun(s);
-  startChallengeRun(s); // Runde 8: gewählte Lauf-Herausforderung wird aktiv
+  startChallengeRun(s); // Runde 47: nur noch vorgemerkte Regeln (alte Stände, Bot)
 }
 
 // ---------------- Ziel-Leiste ----------------

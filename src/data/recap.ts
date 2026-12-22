@@ -66,7 +66,7 @@ export interface Recap {
   moments: Moment[];
   records: RecordId[];
   auto?: string;      // neue Automatik (Name)
-  chal?: string;      // Lauf-Herausforderung (Name), falls es eine gab
+  chal?: string;      // schweres Lauf-Thema (Name), falls es eines gab
 }
 
 export type RecordId = 'depth' | 'fastest' | 'ore' | 'blocks' | 'bosses';
