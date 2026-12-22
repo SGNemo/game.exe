@@ -9,7 +9,7 @@ import { oreTxt } from '../coins';
 import { isUnlocked } from '../data/unlocks';
 import { guestPlays } from '../data/gamblehand';
 import {
-  finishTimes, LEAVE_RACE, pickOrder, RACE_AFTER, RACE_CAP, RACE_DEPTH, RACE_GEMS, RACE_MIN,
+  finishTimes, LEAVE_RACE, pickOrder, RACE_AFTER, RACE_CAP, RACE_DEPTH, RACE_GEMS, RACE_MIN, RACE_ODDS,
   RACE_READY, RACE_SECS, racePrize, RUNNERS, runnerPath, shuffleOdds, posAt,
 } from '../data/rennen';
 import { duckMusic, sfx } from '../sfx';
@@ -36,7 +36,9 @@ export class RaceGame {
   /** Lage der Bahn in der Welt (null = kein Platz in dieser Halle). */
   box: { x0: number; x1: number; top: number; bot: number } | null = null;
   /** Quoten je Läufer für den nächsten Lauf. */
-  odds: number[] = shuffleOdds(Math.random);
+  odds: number[] = [...RACE_ODDS];
+  /** Quoten erst mischen, wenn die Bahn läuft (ohne Grafik nie ein Zufallswurf: der Bot bleibt gleich). */
+  private mixed = false;
   private cur: Race | null = null;
   /** Ergebnis-Zeile über der Bahn. */
   private res = { t: 0, text: '', sub: '', col: '' };
@@ -59,6 +61,7 @@ export class RaceGame {
 
   update(dt: number) {
     if (!this.on()) return;
+    if (!this.mixed) { this.mixed = true; this.odds = shuffleOdds(Math.random); }
     const g = this.g, G = g.s.gamble, every = RACE_MIN * 60;
     G.raceT = (G.raceT || 0) + dt;
     while (G.raceT >= every) {
