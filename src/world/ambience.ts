@@ -11,6 +11,7 @@ import { glow, glowCone, glowPx, glowSink } from './glow';
 import { FX } from './fx';
 import { drawSprite, hasAnim } from '../assets';
 import type { AmbMix } from '../ambsound';
+import { weltArt } from '../data/weltfx';
 
 // Ton-Teil erst beim Spielen laden (braucht den Browser; Tests und Bot laufen ohne)
 let snd: typeof import('../ambsound') | null = null;
@@ -98,11 +99,33 @@ const HOLLOW_CAVES: Record<string, number> = { halle: 1, geist: 0.9, leere: 0.8,
 /** Runde 27: Umgebung der Spielstube (warm, Kamin, leises Gemurmel) und des Tiergarten-Gebiets (gemütliche Nacht). */
 export const HALL_MIX: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0.9, drip: 0.15, hum: 0.35, lava: 0, rain: 0, murmur: 1 };
 export const PARK_MIX: AmbMix = { wind: 0.35, crickets: 1, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0, water: 0.7, owl: 0.8, frogs: 0.8 };
+/**
+ * Runde 48: eigene Umgebung je Welt nach dem Weltenbruch (nur unter der Erde, weich dazugemischt mit WELT_AMB).
+ * Amethyst = Klangschalen und Kristall-Glöckchen, Gold = warme Schatzkammer, Türkis = Wasser, Rosen = Garten bei Nacht, Glut = Glimmen.
+ */
+export const WELT_MIX: Record<string, Partial<AmbMix>> = {
+  amethyst: { glass: 1, chime: 0.45, hollow: 0.35 },
+  gold: { glass: 0.45, chime: 0.3, fire: 0.35 },
+  tuerkis: { water: 0.8, drip: 0.7 },
+  rosen: { crickets: 0.45, water: 0.25, owl: 0.2 },
+  glut: { fire: 0.6, lava: 0.45, hollow: 0.3 },
+};
+/** So stark legt sich die Welt über den Ort (Rest bleibt die Höhle). */
+export const WELT_AMB = 0.55;
+/** Runde 48: Winterfest im Dorf: ganz leise Schellen in der Ferne. */
+export const WINTER_JINGLE = 0.7;
 /** Gleich wie `AMB_KEYS` in ambsound.ts (Test prüft das); hier eigene Liste, damit ambience.ts den Ton nicht lädt. */
-export const MIX_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs'] as const;
+export const MIX_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs', 'glass', 'jingle'] as const;
 /** Überblend-Tempo (je Sekunde): ganz drin nach gut 1,5 s. */
 export const PLACE_FADE = 0.7;
 /** Zwei Mischungen weich mischen (k = 0: a, 1: b), auch die optionalen Klänge. */
+const AMB_ZERO: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0 };
+/** Runde 48: je Klang das Lautere von beiden (die Welt legt sich drüber, nimmt der Höhle aber nichts weg). */
+export function maxMix(a: AmbMix, b: AmbMix): AmbMix {
+  const out = {} as Record<string, number>;
+  for (const key of MIX_KEYS) out[key] = Math.max(a[key] ?? 0, b[key] ?? 0);
+  return out as unknown as AmbMix;
+}
 export function blendMix(a: AmbMix, b: AmbMix, k: number): AmbMix {
   const out = {} as Record<string, number>;
   for (const key of MIX_KEYS) out[key] = (a[key] ?? 0) * (1 - k) + (b[key] ?? 0) * k;
@@ -169,6 +192,8 @@ export class Ambience {
         fest: !!g.village?.life.fest,
         hall: g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY),
         park: g.parkOpen,
+        welt: weltArt(g.s)?.id,
+        winter: g.winter.on,
       });
     }
   }
@@ -212,6 +237,9 @@ export class Ambience {
   /** Runde 27: weicher Übergang 0..1 in die eigene Umgebung von Spielstube und Tiergarten-Gebiet. */
   private hallK = 0;
   private parkK = 0;
+  private weltK = 0;
+  private weltId = '';
+  private winterK = 0;
   /** Eigene Klänge für Spielstube (Kaminknistern, Gemurmel) und Tiergarten-Gebiet (Nacht: Grillen, Wasser, Eule, Frösche), weich überblendet. */
   private placeMix(base: AmbMix, dt: number): AmbMix {
     const g = this.g;
@@ -220,6 +248,19 @@ export class Ambience {
     const step = (k: number, t: number) => k + Math.max(-1, Math.min(1, t - k)) * Math.min(1, Math.max(0, dt) * PLACE_FADE);
     this.hallK = step(this.hallK, inHall); this.parkK = step(this.parkK, inPark);
     let m: AmbMix = base;
+    // Runde 48: Welt-Klang unter der Erde, Winterfest-Schellen oben (beides weich ein- und ausgeblendet)
+    const welt = weltArt(g.s)?.id ?? '';
+    const under = g.camY >= 4 ? 1 : 0;
+    this.weltK = step(this.weltK, welt && WELT_MIX[welt] ? under : 0);
+    if (welt) this.weltId = welt;
+    const wm = WELT_MIX[this.weltId];
+    if (wm && this.weltK > 0.001) {
+      const add = { ...AMB_ZERO, ...wm } as AmbMix;
+      if (this.weltId === 'tuerkis') add.water = Math.min(1.4, (add.water ?? 0) + g.regel.flutQ * 0.9);
+      m = blendMix(m, maxMix(m, add), this.weltK * WELT_AMB);
+    }
+    this.winterK = step(this.winterK, g.winter.on && !under ? 1 : 0);
+    if (this.winterK > 0.001) m = { ...m, jingle: Math.max(m.jingle ?? 0, WINTER_JINGLE * this.winterK) };
     if (this.hallK > 0.001) m = blendMix(m, HALL_MIX, this.hallK);
     if (this.parkK > 0.001) m = blendMix(m, PARK_MIX, this.parkK);
     return m;

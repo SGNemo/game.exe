@@ -179,6 +179,26 @@ export const TRACKS: Track[] = [
   { name: 'Kartenhaus', bpm: 80, chords: [[46, 50, 53, 57], [43, 50, 53, 58], [51, 55, 58, 62], [41, 48, 51, 57]],
     scale: [58, 60, 62, 65, 67, 70, 72, 74], pad: 'keys', lead: 'motif', drums: 'shuffle', swing: 0.2, tone: 1500,
     tags: ['spielstube'] },
+
+  // ---- Runde 48: eine Stimmung je Welt nach dem Weltenbruch, dazu ein Stück fürs Winterfest ----
+  { name: 'Klangschalen', bpm: 58, chords: [[51, 55, 58, 62], [48, 55, 58, 63], [44, 51, 55, 60], [46, 53, 56, 60]],
+    scale: [63, 65, 67, 70, 72, 75, 77, 79], pad: 'glass', lead: 'bell', drums: 'none', swing: 0.06, tone: 1900,
+    tags: ['welt_amethyst', 'nacht'] },
+  { name: 'Goldene Stunde', bpm: 72, chords: [[53, 57, 60, 64], [50, 57, 60, 65], [46, 53, 57, 62], [48, 55, 58, 64]],
+    scale: [60, 62, 64, 65, 67, 69, 72, 74], pad: 'keys', lead: 'motif', drums: 'brush', swing: 0.16, tone: 1600,
+    tags: ['welt_gold', 'abend'] },
+  { name: 'Gezeitenlied', bpm: 64, chords: [[50, 54, 57, 61], [47, 54, 57, 62], [43, 50, 54, 59], [45, 52, 54, 57]],
+    scale: [62, 64, 66, 69, 71, 74, 76, 78], pad: 'kalimba', lead: 'flute', drums: 'soft', swing: 0.1, tone: 1700, waves: true,
+    tags: ['welt_tuerkis', 'nacht'] },
+  { name: 'Rosenlaube', bpm: 70, chords: [[55, 59, 62, 66], [52, 59, 62, 67], [48, 55, 59, 64], [50, 57, 60, 62]],
+    scale: [62, 64, 67, 69, 71, 74, 76, 79], pad: 'pluck', lead: 'flute', drums: 'brush', swing: 0.14, tone: 1600,
+    tags: ['welt_rosen', 'abend'] },
+  { name: 'Glutnest', bpm: 58, chords: [[45, 52, 55, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55]],
+    scale: [57, 60, 62, 64, 67, 69, 72, 74], pad: 'warm', lead: 'sparse', drums: 'half', swing: 0.08, tone: 1150,
+    tags: ['welt_glut', 'nacht'] },
+  { name: 'Kerzenschein', bpm: 60, chords: [[48, 52, 55, 59], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 53, 59]],
+    scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'choir', lead: 'bell', drums: 'none', swing: 0.05, tone: 1700,
+    tags: ['winterfest', 'dorf', 'nacht', 'schnee'] },
 ];
 
 /** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
@@ -195,6 +215,7 @@ const PLACE_HINT: Record<string, string> = {
   kern: 'Glutmantel', leere: 'Die Leere', stern: 'Sternenader', urfeuer: 'Urfeuer', herz: 'Weltenherz', jenseits: 'Jenseits',
   moos: 'Moosgrotte', bernstein: 'Bernsteinhöhle', halle: 'Flüsterhalle', jade: 'Jadegarten', geist: 'Geisterhöhle', schwefel: 'Schwefelquellen',
   schatz: 'Schatzgrotte', spielstube: 'Spielstube', tiergarten: 'Tiergarten-Gebiet', koralle: 'Korallengrotte', stube: 'Wurzelstube', uhr: 'Uhrwerkhalle',
+  welt_amethyst: 'Amethystwelt', welt_gold: 'Goldwelt', welt_tuerkis: 'Türkiswelt', welt_rosen: 'Rosenwelt', welt_glut: 'Glutwelt', winterfest: 'Winterfest',
   tal: 'Lila Tal', herbst: 'Herbstwald', winter: 'Schneeberge', wueste: 'Rote Wüste', kueste: 'Sternenküste', kristall: 'Kristalltal',
 };
 const WHEN_HINT: Record<string, string> = {
@@ -229,9 +250,19 @@ export interface MusicMood {
   hall?: boolean;
   /** Runde 38: das Tiergarten-Gebiet ist offen */
   park?: boolean;
+  /** Runde 48: Welt-Art nach dem Weltenbruch (amethyst, gold …) */
+  welt?: string;
+  /** Runde 48: das Winterfest läuft */
+  winter?: boolean;
 }
 
 export const MOOD_DEFAULT: MusicMood = { place: 'dorf', biome: 'tal', night: 0, dusk: 0, weather: 'klar', depth: 0 };
+
+/** Runde 48: Gewicht des Welt-Schildchens unter der Erde und im Dorf, Winterfest im Dorf, Faktor außerhalb. */
+export const WELT_TAG = 7;
+export const WELT_TAG_DORF = 2.5;
+export const WINTER_TAG = 5;
+export const OFF_PLACE = 0.15;
 
 /** Ab dieser Tiefe passt alles mit dem Schildchen „tief“. */
 export const DEEP_M = 80;
@@ -255,6 +286,9 @@ export function moodTags(m: MusicMood): Map<string, number> {
   if (m.hall && !dorf) t.set('spielstube', 12);
   // Runde 38: im Tiergarten-Gebiet eigene ruhige Stücke
   if (m.park) t.set('tiergarten', 12);
+  // Runde 48: jede Welt hat ihr Stück, unten deutlich, oben im Dorf nur ab und zu; Winterfest-Stück im Dorf
+  if (m.welt) t.set('welt_' + m.welt, dorf ? WELT_TAG_DORF : WELT_TAG);
+  if (m.winter && dorf) t.set('winterfest', WINTER_TAG);
   return t;
 }
 
@@ -268,6 +302,10 @@ export function trackScore(tr: Track, m: MusicMood): number {
   // Stuben-Musik nur in der Stube
   if (tr.tags.includes('spielstube') && !m.hall) s *= 0.25;
   if (tr.tags.includes('tiergarten') && !m.park) s *= 0.5;
+  // Runde 48: Welt-Stücke nur in ihrer Welt, Winterfest-Stück nur in der Festzeit (sonst ganz selten)
+  const wt = tr.tags.find(x => x.startsWith('welt_'));
+  if (wt && wt !== 'welt_' + (m.welt ?? '')) s *= OFF_PLACE;
+  if (tr.tags.includes('winterfest') && !m.winter) s *= OFF_PLACE;
   return s;
 }
 
@@ -295,7 +333,8 @@ export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: ()
 
 /** Ein Schlüssel für den Ort: ändert er sich für eine Weile, darf die Musik früher wechseln. */
 export function moodKey(m: MusicMood): string {
-  return m.park ? 'tiergarten' : m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}` : `hoehle:${m.hall ? 'spielstube' : m.cave ?? ''}`;
+  const w = m.welt ? ':' + m.welt : '';
+  return m.park ? 'tiergarten' : m.place === 'dorf' ? `dorf:${m.biome ?? ''}:${m.weather ?? ''}${m.fest ? ':fest' : ''}${m.winter ? ':winter' : ''}` : `hoehle:${m.hall ? 'spielstube' : m.cave ?? ''}${w}`;
 }
 
 /** Bestes Stück für den Ort (für die Anzeige „passt gerade“). */
