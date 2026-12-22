@@ -14,7 +14,7 @@ describe('Zahlen-Format', () => {
     expect(fmt(1234)).toBe('1,23K');
     expect(fmt(2_500_000)).toBe('2,5Mio');
     expect(fmt(1e60)).toBe('1 Sternen'); // jenseits der Kürzel: Münzstufen-Namen statt e-Schreibweise
-    expect(fmt(1e300)).toMatch(/e300$/);
+    expect(fmt(1e300)).not.toMatch(/\de\d/); // Runde 48: Stufen gestapelt statt e-Schreibweise
   });
 });
 
