@@ -2,7 +2,7 @@
 // Kränze, Mützen, Schnee. Regeln und Zahlen: data/winterfest.ts. Nur mit Grafik: der Bot merkt nichts davon.
 import { drawSprite, frameAt, hasAnim, hasSheet, sheets } from '../assets';
 import { oreTxt } from '../coins';
-import { openPresent, ORNAMENTS, PRESENT_CAP, PRESENT_EVERY, stepPresents, winterOn, winterYear, type WinterMode } from '../data/winterfest';
+import { isNewYear, momentDue, NEWYEAR_SEC, openPackage, openPresent, ORNAMENTS, PACKAGE_AUTO, PRESENT_CAP, PRESENT_EVERY, startBescherung, startSilvester, stepPresents, winterOn, winterYear, type WinterMode, type WinterMoment } from '../data/winterfest';
 import { isUnlocked } from '../data/unlocks';
 import { fmtLeft } from '../data/villagelife';
 import { sfx } from '../sfx';
@@ -12,6 +12,8 @@ import { fxN } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { goldArrow } from './marks';
+import { Feuerwerk, SHOW_SEC } from './feuerwerk';
+import { DAY_LEN, daylight, dayPhase } from './sky';
 import type { EnvProp } from './village';
 import { topProfile } from './villagefx';
 
@@ -26,6 +28,11 @@ export const ORN_AT: [number, number][] = [
 ];
 /** Plätze der wartenden Geschenke am Fuß des Baums. */
 const GIFT_AT = [24, -16, 14];
+/** Runde 49: Sack bzw. Silvester-Kiste stehen links vom Baum, die Päckchen liegen davor (Reihenfolge = Auspacken, oben zuerst). */
+const SPOT_X = -27;
+const PACK_AT: [number, number][] = [[-3, -19], [-24, -10], [7, -10], [-34, -10], [-8, -10]];
+/** Kerzen im Baum ab der Bescherung. */
+const CANDLES: [number, number][] = [[-18, -20], [17, -20], [-9, -23], [10, -29], [-12, -34], [9, -44], [-6, -48], [3, -59], [-1, -35], [1, -22]];
 /** Krümel-Arten mit freiem Kopf: nur sie tragen eine Mütze (die anderen haben schon Helm, Blatt, Docht …). */
 export const HAT_KINDS = new Set(['knabber', 'maulwurf', 'sammler', 'dicker', 'spiegel']);
 
@@ -78,6 +85,12 @@ export class Winterfest {
   private garlands = new Map<string, HTMLCanvasElement | null>();
   /** eben aufgehängter Anhänger (klingt sanft aus) */
   private fresh = { orn: -1, t: 0 };
+  /** Runde 49: Bescherung und Silvester */
+  readonly show = new Feuerwerk();
+  private fake: string | null = null;
+  private packT = PACKAGE_AUTO;
+  private said: WinterMoment | null = null;
+  private shownNight = -1;
 
   constructor(private g: Game) {}
 
@@ -92,9 +105,23 @@ export class Winterfest {
     if (this.chk <= 0) {
       this.chk = 10;
       const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('winterfest') : null;
-      this.cached = q === '1' || (q !== '0' && winterOn(this.mode, new Date()));
+      this.fake = q === 'heiligabend' || q === 'silvester' ? q : null;
+      this.cached = q === '1' || this.fake !== null || (q !== '0' && winterOn(this.mode, new Date()));
     }
     return this.cached;
+  }
+
+  /** Heutiges Datum (zum Testen: ?winterfest=heiligabend bzw. silvester). */
+  private today(): Date {
+    const d = new Date();
+    return this.fake ? new Date(d.getFullYear(), 11, this.fake === 'silvester' ? 31 : 24, 18) : d;
+  }
+  /** Sack oder Kiste neben dem Baum (erst wenn die Päckchen der Bescherung ausgepackt sind). */
+  private get due(): WinterMoment | null { return this.g.s.winter.p > 0 ? null : momentDue(this.g.s.winter, this.today()); }
+  /** Sekunden, bis die Nacht lang genug für ein ganzes Feuerwerk ist (0 = jetzt). */
+  private get nightIn(): number {
+    const p = dayPhase(this.g.time), left = ((0.42 - p + 1) % 1) * DAY_LEN;
+    return daylight(p) === 0 && left >= SHOW_SEC ? 0 : ((0.965 - p + 1) % 1) * DAY_LEN;
   }
 
   private get tree(): EnvProp | undefined { return this.on ? this.g.envProps.find(p => p.kind === 'winterbaum') : undefined; }
@@ -108,12 +135,90 @@ export class Winterfest {
     this.fresh.t = Math.max(0, this.fresh.t - dt);
     const g = this.g, w = g.s.winter;
     if (!isUnlocked(g.s, 'dorf') || !this.tree) return;
-    const y = winterYear(new Date());
+    const now = this.today(), y = winterYear(now);
     if (w.y !== y) {
       w.y = y;
       g.rewards.toast({ text: 'Winterfest im Dorf!', sub: 'neben dem Schacht steht ein Baum · ab und zu liegt ein Geschenk darunter', color: '#ffb0a0' });
     }
     if (stepPresents(w, dt) && w.w === 1) g.rewards.toast({ text: 'Ein Geschenk liegt unter dem Baum', sub: 'anklicken zum Auspacken · es wartet auf dich', color: '#ffdf8a', quiet: w.o > 0 });
+    this.moments(dt, now);
+  }
+
+  // ---------------- Runde 49: Bescherung und Silvester ----------------
+  private moments(dt: number, now: Date) {
+    const g = this.g, w = g.s.winter, due = this.due;
+    if (due && due !== this.said) {
+      this.said = due;
+      g.rewards.toast(due === 'bescherung'
+        ? { text: 'Heute ist Bescherung!', sub: 'am Winterfest-Baum steht ein Sack · anklicken, wann du magst', color: '#ffcf8a' }
+        : { text: 'Silvester im Dorf!', sub: 'neben dem Baum steht eine Kiste mit Raketen · anklicken, wann du magst', color: '#a8b8f0' });
+    }
+    if (w.p > 0) {
+      this.packT -= dt;
+      if (this.packT <= 0) this.unpack();
+    }
+    if (this.show.on) {
+      if (this.show.update(dt)) g.rewards.toast({ text: `Frohes neues Jahr ${winterYear(now) + 1}!`, sub: 'wünscht dir das ganze Dorf', color: '#ffdf8a' });
+      return;
+    }
+    if (this.nightIn > 0) return;
+    // An Silvester und Neujahr jede Nacht, sonst einmal, wenn man die Kiste geöffnet hat
+    const night = Math.floor((g.time + DAY_LEN / 2) / DAY_LEN);
+    if (!w.r && (!isNewYear(now) || night === this.shownNight)) return;
+    this.shownNight = night;
+    if (w.r) { w.r = 0; g.village.life.winterMoment('silvester'); }
+    this.show.start(this.tree!.x, winterYear(now) + 1, () => this.inView());
+  }
+
+  /** Sieht man das Dorf gerade? (nur dann klingt das Feuerwerk) */
+  private inView(): boolean {
+    const v = this.g.view, x = this.treeX ?? 0;
+    return v.y0 < GROUND_Y - 60 && v.x0 < x + 120 && v.x1 > x - 120;
+  }
+
+  private burst(x: number, n: number) {
+    const parts = this.g.village.parts;
+    for (let k = 0; k < fxN(n); k++) parts.push({ x, y: -10, vx: (rnd() - 0.5) * 70, vy: -30 - rnd() * 45, life: 1.6, max: 1.6, kind: 'confetti', c: PAPER[k % PAPER.length] });
+  }
+  private joy(x: number) {
+    for (const v of this.g.village.villagers) if (Math.abs(v.x - x) < 60 && !v.asleep && v.inside <= 0) this.g.village.life.cheer(v);
+  }
+
+  private unpack() {
+    const g = this.g, w = g.s.winter, i = PACK_AT.length - w.p, p = openPackage(w);
+    this.packT = PACKAGE_AUTO;
+    if (!p) return;
+    const x = (this.treeX ?? 0) + PACK_AT[i][0], v = Math.max(1, g.s.oreRate) * p.sec;
+    g.addOre(v, x, GROUND_Y - 14, true);
+    g.float(x, GROUND_Y - 30, p.text, '#ffdf8a', 11);
+    this.burst(x, 22); this.joy(x);
+    if (this.inView()) sfx('win');
+    if (p.last) g.rewards.toast({ text: 'Alles ausgepackt!', sub: 'der Holzzug fährt jetzt um den Baum', color: '#ffcf8a' });
+    g.emit('stats');
+  }
+
+  private spotAt(x: number, y: number): boolean {
+    const tr = this.tree;
+    return !!tr && this.due !== null && Math.abs(x - tr.x - SPOT_X) <= 12 && y > GROUND_Y - 26 && y < GROUND_Y + 3;
+  }
+  private packAt(x: number, y: number): boolean {
+    const tr = this.tree, n = this.g.s.winter.p;
+    if (!tr || n <= 0) return false;
+    return PACK_AT.slice(PACK_AT.length - n).some(([px, py]) => Math.abs(x - tr.x - px) <= 7 && y > GROUND_Y + py - 6 && y < GROUND_Y + py + 12);
+  }
+  private startMoment() {
+    const g = this.g, w = g.s.winter, now = this.today(), x = this.treeX! + SPOT_X;
+    if (startBescherung(w, now)) {
+      this.packT = PACKAGE_AUTO + 4;
+      g.village.life.winterMoment('bescherung');
+    } else if (startSilvester(w, now)) {
+      const v = Math.max(1, g.s.oreRate) * NEWYEAR_SEC, wait = this.nightIn;
+      g.addOre(v, x, GROUND_Y - 14, true);
+      g.float(x, GROUND_Y - 30, `Viel Glück! +${oreTxt(v)}`, '#ffdf8a', 11);
+      g.rewards.toast({ text: 'Die Raketen stehen bereit!', sub: wait > 0 ? `das Feuerwerk beginnt, sobald es dunkel ist (in ${fmtLeft(wait)})` : 'schau in den Himmel über dem Dorf', color: '#a8b8f0' });
+      this.burst(x, 26); this.joy(x); sfx('win');
+    }
+    g.emit('stats');
   }
 
   // ---------------- Klick ----------------
@@ -126,6 +231,8 @@ export class Winterfest {
   }
 
   click(x: number, y: number): boolean {
+    if (this.spotAt(x, y)) { this.startMoment(); return true; }
+    if (this.packAt(x, y)) { this.unpack(); return true; }
     const i = this.giftAt(x, y);
     if (i < 0) return false;
     const g = this.g, w = g.s.winter, tr = this.tree!, gx = tr.x + GIFT_AT[i], p = openPresent(w);
@@ -151,6 +258,10 @@ export class Winterfest {
     if (kind === 'winterstand') return { title: 'Punsch-Bude', lines: ['Heißer Punsch, Lebkuchen und kandierte Äpfel.', 'In der Winterfest-Zeit ist hier jedes zweite Dorffest ein Punschabend.'] };
     const w = this.g.s.winter, lines = [`${w.n} von ${ORNAMENTS.length} Anhängern hängen am Baum.`];
     if (w.w > 0) lines.push(w.w === 1 ? 'Ein Geschenk wartet: anklicken!' : `${w.w} Geschenke warten: anklicken!`);
+    const due = this.due;
+    if (due === 'bescherung') lines.push('Der Sack steht bereit: anklicken für die Bescherung. Das geht bis zum 6. Januar.');
+    else if (due === 'silvester') lines.push('Die Raketen-Kiste steht bereit: anklicken. Das geht bis zum 6. Januar.');
+    else if (w.r) lines.push(`Das Feuerwerk beginnt in ${fmtLeft(this.nightIn)}, wenn es dunkel ist.`);
     lines.push('Geschenke verfallen nie. Der Schmuck bleibt für das nächste Jahr aufgehoben.');
     return { title: 'Winterfest-Baum', lines, timer: w.w < PRESENT_CAP ? { text: `Nächstes Geschenk in ${fmtLeft(w.t)}`, frac: 1 - Math.min(1, w.t / PRESENT_EVERY) } : undefined };
   }
@@ -160,6 +271,7 @@ export class Winterfest {
     const t = this.g.time, x = Math.round(p.x);
     if (p.kind === 'winterstand') {
       drawSprite(ctx, 'winter_stand', 'stand', 0, x, -16);
+      if (this.g.s.winter.v > 0 && hasSheet('winter_moment')) drawSprite(ctx, 'winter_moment', 'schwein', 0, x + 28, -14); // Glücksschwein seit Silvester
       // Dampf über dem Punsch-Kessel
       for (let k = 0; k < 3; k++) {
         const q = (t * 0.32 + k / 3) % 1;
@@ -169,6 +281,8 @@ export class Winterfest {
       return;
     }
     const w = this.g.s.winter;
+    const own = hasSheet('winter_moment'), train = own && w.b > 0 && w.p === 0;
+    if (train) this.drawTrain(ctx, x, t, false);
     drawSprite(ctx, 'winter_tree', 'tree', 0, x, -40);
     for (let i = 0; i < Math.min(w.n, ORN_AT.length); i++) {
       const [dx, dy] = ORN_AT[i], hop = this.fresh.orn === i && this.fresh.t > 0 ? Math.round(Math.sin(t * 5) * Math.min(1, this.fresh.t / 3)) : 0;
@@ -176,12 +290,32 @@ export class Winterfest {
     }
     drawSprite(ctx, 'winter', this.full ? 'star' : 'star_dim', 0, x, -77);
     for (let i = 0; i < w.w; i++) drawSprite(ctx, 'winter', 'gift_' + ((w.o + i) % 4), 0, x + GIFT_AT[i], -10); // liegt auf dem Schnee
+    if (w.b > 0) for (const [dx, dy] of CANDLES) {
+      ctx.fillStyle = '#120c1c'; ctx.fillRect(x + dx - 1, dy, 3, 4);
+      ctx.fillStyle = '#fff3dc'; ctx.fillRect(x + dx, dy, 1, 3);
+      ctx.fillStyle = '#ffb050'; ctx.fillRect(x + dx, dy - 2, 1, 2);
+    }
+    if (own) {
+      for (let i = PACK_AT.length - w.p; i < PACK_AT.length; i++) drawSprite(ctx, 'winter', 'gift_' + (i % 4), 0, x + PACK_AT[i][0], PACK_AT[i][1]);
+      if (train) this.drawTrain(ctx, x, t, true);
+      if (w.p > 0 || this.due) return;
+    }
     if (w.w > 0) goldArrow(ctx, x + GIFT_AT[0], -24 + Math.round(Math.sin(t * 2)), 1);
+  }
+
+  /** Holzzug aus der Bescherung: fährt gemächlich vor und hinter dem Baum im Kreis. */
+  private drawTrain(ctx: CanvasRenderingContext2D, x: number, t: number, front: boolean) {
+    for (let k = 0; k < 3; k++) {
+      const a = t * 0.32 - k * 0.36, s = Math.sin(a);
+      if ((s > 0) !== front) continue;
+      drawSprite(ctx, 'winter_moment', k ? 'wagen_' + (k - 1) : 'lok', 0, x + Math.round(Math.cos(a) * 31), -14 + Math.round(s * 2), { flip: front });
+    }
   }
 
   /** Schneehäufchen am Wegrand (hinter den Gebäuden). */
   renderGround(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     if (!this.on || !hasSheet('winter')) return;
+    this.show.render(ctx); // hinter den Häusern
     const f = this.g.field;
     for (let k = Math.floor(x0 / 23) - 1; k * 23 < x1 + 16; k++) {
       const h = hash(k), x = k * 23 + Math.round(hash(k + 500) * 12);
@@ -193,6 +327,12 @@ export class Winterfest {
   /** Lichterketten an den Dächern, Kränze an den Türen, Schleifen an den Laternen (vor den Gebäuden). */
   renderDecor(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     if (!this.on || !hasSheet('winter')) return;
+    const tr = this.tree, due = this.due;
+    if (tr && due && hasSheet('winter_moment')) { // vor Bude und Baum
+      const x = Math.round(tr.x) + SPOT_X;
+      drawSprite(ctx, 'winter_moment', due === 'bescherung' ? 'sack' : 'kiste', 0, x, -13);
+      goldArrow(ctx, x, -32 + Math.round(Math.sin(this.g.time * 2)), 1);
+    }
     for (const p of this.g.envProps) {
       if (p.x < x0 - 34 || p.x > x1 + 34) continue;
       if (p.kind.startsWith('house_')) {
@@ -279,6 +419,8 @@ export class Winterfest {
       for (let i = 0; i < 6; i++) glow(d, tr.x + ORN_AT[i][0] + 4, y + ORN_AT[i][1] - 5, 7, WARM, (0.1 + 0.2 * night) * (0.85 + 0.15 * Math.sin(t * 0.8 + i * 2)));
       if (this.full) glow(d, tr.x, y - 75, 24, '255,220,140', (0.2 + 0.25 * night) * br);
     }
+    for (const [x, by, r, c, a] of this.show.glows()) if (vis(x, y + by, r)) glow(d, x, y + by, r, c, a);
+    if (this.g.s.winter.b > 0) for (const [dx, dy] of CANDLES) glow(d, tr.x + dx, y + dy - 1, 6, WARM, 0.12 + 0.22 * night);
     if (night > 0.2) for (const p of this.g.envProps) {
       if (p.kind === 'winterstand' && vis(p.x, y - 14, 40)) glow(d, p.x, y - 14, 34, WARM, 0.26 * night);
       else if (p.kind.startsWith('house_') && vis(p.x, y - 20, 24)) glow(d, p.x, y - 15 - 16 * (p.floors ?? 0), 19, WARM, 0.12 * night * br);
@@ -288,6 +430,7 @@ export class Winterfest {
   /** Lichtinseln in der Dunkelheit (relativ zum Boden). */
   lights(out: [number, number, number][]) {
     if (!this.on) return;
+    for (const [x, y, r] of this.show.glows()) out.push([x, y, Math.round(r)]);
     for (const p of this.g.envProps) {
       if (p.kind === 'winterbaum') out.push([p.x, -20, 34], [p.x, -50, 24], [p.x, -74, this.full ? 16 : 8]);
       else if (p.kind === 'winterstand') out.push([p.x, -14, 26]);

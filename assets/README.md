@@ -347,6 +347,7 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 | Sheet | Größe | Inhalt |
 |---|---|---|
 | `winter` | 16×16 | Varianten (fps 0, Boden unten): `orn_0`–`orn_11` Anhänger, `gift_0`–`3`, Mützen `hat_0`–`3` (Krümel) und `cap_0`–`3` (Bewohner), `wreath`, `bow`, `star`/`star_dim`, `drift_0`–`2`, `cane` |
+| `winter_moment` | 28×28 | Runde 49: `sack`, `kiste` (Raketen), `lok`, `wagen_0/1`, `schwein` |
 | `winter_tree` | 64×80 | `tree`: Winterfest-Baum mit Goldketten |
 | `winter_stand` | 44×32 | `stand`: Punsch-Bude |
 

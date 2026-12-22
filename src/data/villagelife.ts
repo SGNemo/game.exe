@@ -51,6 +51,8 @@ export interface FestDef {
   sub: string;
   /** Gebäude, das dafür stehen muss */
   need: string;
+  /** Runde 49: ohne Raketen, Konfetti-Regen und Festgeschenk */
+  calm?: boolean;
   /** nur nachts (mit Feuerwerk) */
   night?: boolean;
   dur: number;
@@ -77,6 +79,9 @@ export const FESTS: FestDef[] = [
   { id: 'kern', name: 'Kernbruch-Feier', sub: 'das Dorf feiert den Kernbruch · ×1,15 Tempo und Schaden', need: 'campfire', dur: 120, speed: 1.15, dmg: 1.15, ore: 1, color: '#ffe08a', deco: 'core', special: true },
   // Runde 45: nur in der Winterfest-Zeit (data/winterfest.ts), dann jedes zweite Fest, rund um den Baum
   { id: 'punsch', name: 'Punschabend', sub: 'heißer Punsch am Winterbaum · ×1,15 Tempo und Schaden', need: 'campfire', dur: 90, speed: 1.15, dmg: 1.15, ore: 1, color: '#ff9a8a', deco: 'punsch', special: true },
+  // Runde 49: die zwei besonderen Momente im Winterfest (Klick auf Sack bzw. Kiste am Baum, je Winter einmal)
+  { id: 'bescherung', name: 'Bescherung', sub: 'alle packen am Baum aus · ×1,15 Tempo und Schaden', need: 'campfire', dur: 90, speed: 1.15, dmg: 1.15, ore: 1, color: '#ffcf8a', deco: 'punsch', special: true, calm: true },
+  { id: 'silvester', name: 'Silvester', sub: 'Feuerwerk über dem Dorf · ×1,15 Tempo und Schaden', need: 'campfire', dur: 80, speed: 1.15, dmg: 1.15, ore: 1, color: '#a8b8f0', deco: 'punsch', special: true, calm: true },
 ];
 export const FEST_BY_ID: Record<string, FestDef> = Object.fromEntries(FESTS.map(f => [f.id, f]));
 
