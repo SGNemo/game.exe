@@ -2101,6 +2101,8 @@ def main():
     sprites_stube47.add_stube47(sheets)
     import sprites_los47  # Runde 47: Rubbellos (Papier, Rubbelschicht, Gewinn-Feld)
     sprites_los47.add_los47(sheets)
+    import sprites_tiergarten48  # Runde 48: Tiergarten-Gebiet, Gehege-Deko, Käfig
+    sprites_tiergarten48.add_tiergarten48(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
