@@ -120,7 +120,8 @@ export class WishWell {
       ctx.globalAlpha = 1;
     }
     if (n > 0 && !f) {
-      const y = -50 + Math.round(Math.sin(t * 1.4));
+      const wp = this.g.village.props.find(p => p.kind === 'wishwell'); // Runde 52b: Höhe je Bild-Stufe
+      const y = (wp ? this.g.village.topY(wp) + 6 : -50) + Math.round(Math.sin(t * 1.4));
       ctx.fillStyle = '#1d1530'; ctx.fillRect(x - 7, y - 1, 15, 12); ctx.fillRect(x - 1, y + 11, 3, 1); ctx.fillRect(x, y + 12, 1, 1);
       ctx.fillStyle = '#8ad0ff'; ctx.fillRect(x - 6, y, 13, 10); ctx.fillRect(x, y + 10, 1, 1);
       ctx.fillStyle = '#16244a'; ctx.fillRect(x - 5, y + 1, 11, 8);

@@ -34,7 +34,7 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { ZIER, ZIER_COLOR, ZIER_OUTLINE, zierArt, zierCount, zierPlaces } from './bauzier';
+import { BAU_STUFEN, bauStufe, naechsteBauStufe, STUFE_NAME } from '../data/baustufe';
 import { BUILD_REQ, BUILDINGS, VILLAGE_UPGRADES, buildUnlocked, erstSpaeter, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
@@ -118,6 +118,7 @@ const WERKHOF: Record<string, string> = { werkhof_stein: 'steinbruch', werkhof_h
  * Bis dahin die normalen 48x40-Sprites.
  */
 const GRAND_W = 62;
+const STUFEN = new Set<string>(BAU_STUFEN);
 const grand = (kind: string) => hasSheet('env_grand') && hasAnim('env_grand', kind);
 /** Farbe des Schilds je Gebäude (Runde 12). */
 const SIGN_COLOR: Record<string, string> = {
@@ -340,6 +341,7 @@ export class Village {
         g.rewards?.toast({ text: `Das Dorf wird schöner: ${R.name}`, sub: R.text, color: '#ffd36a', life: 6 });
       }
       this.seenRang = this.rang;
+      this.checkBauStufen();
     }
     for (const b of this.buildFx) {
       b.t -= dt;
@@ -419,12 +421,15 @@ export class Village {
     if (p.kind === 'winterbaum') return -82;
     if (p.kind === 'forscher') return -64;
     if (p.kind === 'gluecksrad') return -56;
+    const bb = this.bauBild(p);
+    if (bb) return bb[2] * 2;
     if (grand(p.kind)) return -56;
     return -40 - (p.tier ? 14 : 0);
   }
   /** Runde 11: Schornstein der detailreichen Gebäude (env_detail), versetzt zur Mitte und y relativ zum Boden. */
   chimney(p: EnvProp): [number, number] {
-    const c = hasSheet('env_detail') && hasAnim('env_detail', p.kind) ? DETAIL_CHIMNEY[p.kind] : undefined;
+    const bb = this.bauBild(p), detail = bb ? bb[0] === 'env_detail' : hasSheet('env_detail') && hasAnim('env_detail', p.kind);
+    const c = detail ? DETAIL_CHIMNEY[p.kind] : undefined;
     return c ?? [6, this.topY(p) + 6];
   }
   topAt(x: number): number {
@@ -583,36 +588,43 @@ export class Village {
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
     if (p.kind === 'forscher') this.drawForscher(ctx, p);
     const done = p.kind === 'statue' || p.kind === 'jukebox' || p.kind === 'forscher' || this.drawPropInner(ctx, p, dark);
-    if (done && fn && ZIER[p.kind]) this.drawZier(ctx, p);
     if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;
   }
 
   /**
-   * Runde 52 (Wunsch der Person: Upgrades sollen das Gebäude sichtbar verändern): je Stufe mehr Dinge vor dem
-   * Gebäude (Kisten am Lager, Gold an der Schatzkammer …, `bauzier.ts`). Fest aus der Stufe, einmal je Stufe gemalt.
+   * Runde 52b (Wunsch der Person: Gebäude sollen sich beim Aufwerten richtig verändern): Bild-Stufe I–III aus der
+   * Ausbau-Stufe (`data/baustufe.ts`). Gibt Sheet, Animation und y der Mitte (über dem Boden) zurück, oder null,
+   * wenn das Gebäude keine Stufen hat. I = schlichte 48x40-Fassung, II = große, III = Pracht (64x72).
    */
-  private drawZier(ctx: CanvasRenderingContext2D, p: EnvProp) {
-    const lvl = this.g.s.upgrades[p.kind] || 0;
-    const max = VILLAGE_UPGRADES.find(u => u.id === p.kind)?.max ?? 10;
-    const n = zierCount(p.kind, lvl, max);
-    if (!n) return;
-    const places = zierPlaces(p.kind, n);
-    const W = Math.max(...places.map(q => q.dx + 6)) + 6;
-    const H = Math.max(...places.map(q => q.dy + zierArt(q.id).length)) + 1;
-    const right = Math.round(p.x) + Math.round(p.w / 2) + 5; // an der rechten Hauswand, steht etwas davor
-    stamp(ctx, `zier|${p.kind}|${n}`, right - W, -H, W, H, c => {
-      for (const q of places) {
-        const art = zierArt(q.id), h = art.length, w = art[0].length;
-        const x0 = W - q.dx - Math.ceil(w / 2), y0 = H - q.dy - h;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          const ch = art[y][x];
-          if (ch === '.') continue;
-          c.fillStyle = ch === 'O' ? ZIER_OUTLINE : ZIER_COLOR[ch] ?? ZIER_OUTLINE;
-          c.fillRect(x0 + x, y0 + y, 1, 1);
-        }
+  bauBild(p: EnvProp, anim = p.kind): [string, string, number] | null {
+    if (!STUFEN.has(p.kind) || !grand(p.kind)) return null;
+    const st = this.bauStufeOf(p.kind);
+    if (st === 3 && hasAnim('env_pracht', anim)) return ['env_pracht', anim, -36];
+    if (st === 1) {
+      for (const sh of ['env_detail', 'env_wide']) if (hasAnim(sh, anim)) return [sh, anim, -20];
+    }
+    return hasAnim('env_grand', anim) ? ['env_grand', anim, -28] : null;
+  }
+  bauStufeOf(kind: string): 1 | 2 | 3 {
+    const lvl = this.g.s.upgrades[kind] || 0;
+    const max = VILLAGE_UPGRADES.find(u => u.id === kind)?.max ?? 10;
+    return bauStufe(lvl, max);
+  }
+  /** Bild-Stufe gestiegen: Konfetti am Gebäude und eine Meldung (nur mit Grafik, nur nach einem Kauf). */
+  private bauSeen = new Map<string, number>();
+  private checkBauStufen() {
+    for (const kind of BAU_STUFEN) {
+      const lvl = this.g.s.upgrades[kind] || 0;
+      if (!lvl) { this.bauSeen.delete(kind); continue; }
+      const st = this.bauStufeOf(kind), was = this.bauSeen.get(kind);
+      this.bauSeen.set(kind, st);
+      if (was !== undefined && st > was && this.find(kind)) {
+        this.placeParty(kind, '#ffd166', st === 3);
+        const name = VILLAGE_UPGRADES.find(u => u.id === kind)?.name ?? kind;
+        this.g.rewards?.toast({ text: st === 3 ? `${name}: Prachtbau!` : `${name} ausgebaut!`, sub: st === 3 ? 'Stufe III, mit Türmchen' : 'Stufe II, jetzt groß', color: '#ffd166' });
       }
-    });
+    }
   }
 
   /** Runde 15: welches Gebäude zu einem Ort-Schlüssel der Upgrade-Leiste gehört (statue, homes, Gebäude-Art). */
@@ -795,6 +807,8 @@ export class Village {
 
   /** Runde 29: aus welchem Sheet ein Gebäude gezeichnet wird (Sheet, Anim, Mitte-y relativ zum Boden). */
   lightSrc(p: EnvProp): [string, string, number] | null {
+    const bb = this.bauBild(p);
+    if (bb) return bb;
     if (grand(p.kind)) return ['env_grand', p.kind, -28];
     if (hasSheet('env_detail') && hasAnim('env_detail', p.kind)) return ['env_detail', p.kind, -20];
     return null;
@@ -858,6 +872,15 @@ export class Village {
     if ((p.kind === 'steinbruch' || p.kind === 'saegewerk') && grand(p.kind)) {
       const on = werkOn(this.g.s, p.kind);
       drawSprite(ctx, 'env_grand', on ? p.kind : p.kind + '_still', t + p.x * 0.01, p.x, -28, { pal: this.g.surface?.pal('building') });
+      return true;
+    }
+    const bb = this.bauBild(p);
+    if (bb) {
+      const ring = p.kind === 'belltower' && this.bellRing > 0;
+      const bloom = p.kind === 'greenhouse' && this.life.fest;
+      const alt = ring ? this.bauBild(p, 'belltower_ring') : bloom ? this.bauBild(p, 'greenhouse_bloom') : null;
+      const [sh, anim, y] = alt ?? bb;
+      drawSprite(ctx, sh, anim, (p.kind === 'windmill' && this.rushT > 0 ? t * 2 : t) + p.x * 0.01, p.x, y, { pal: this.g.surface?.pal('building') });
       return true;
     }
     if (grand(p.kind)) {
@@ -1880,6 +1903,11 @@ export class Village {
       if (p.kind === 'woodpile') lines.push(`${fmt(T.logs || 0)} Scheite gebracht`);
     } else if (up) {
       lines.push(`Stufe ${lvl} · ${up.effect(lvl)}`);
+      // Runde 52b: wann sich das Gebäude sichtbar verändert
+      if (STUFEN.has(p.kind) && lvl > 0) {
+        const nx = naechsteBauStufe(lvl, up.max ?? 10), st = this.bauStufeOf(p.kind);
+        lines.push(nx ? `Aussehen ${STUFE_NAME[st]} · ab Stufe ${nx} ${st === 1 ? 'groß ausgebaut' : 'ein Prachtbau'}` : 'Aussehen III · Prachtbau');
+      }
       // Runde 30 (Wunsch der Person): sagen, wo bzw. wie man das Gebäude nutzt
       const bh = BUILD_HELP[p.kind];
       const use = bh?.nutzen.replace(/^Wirkt von allein\.\s*/, '').replace(/^Klick drauf zeigt.*$/, '').replace(/^Klick drauf: h/, 'H') ?? '';
