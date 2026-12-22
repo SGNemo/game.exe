@@ -706,7 +706,7 @@ export class Game {
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
   private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), kerns: this.s.kern.count, ...this.expedition.chances() };
+    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), best: this.s.kern.best, ...this.expedition.chances() };
   }
 
   refreshStats() {

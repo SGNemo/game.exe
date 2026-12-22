@@ -60,7 +60,7 @@ export interface FieldSave {
   vein?: string[];   // Erz-Ader pro Zelle ('' = Gestein)
   torches?: number[];
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
-  kn?: number;       // Runde 45: Kernbrüche beim Erzeugen (Härte-Verlauf, data/rhythm.ts)
+  kb?: number;       // Runde 45: tiefster Kern beim Erzeugen (Härte-Verlauf, data/rhythm.ts)
   span?: number;     // so viele Meter ist die Ebene tief (ältere Stände: = rows)
   solid?: number[];  // unabbaubarer Fels (Zellen-Index)
   build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
@@ -177,8 +177,8 @@ export interface SpecialChances {
   goal?: string; pockets?: { wasser: number; gas: number }; ultraExtra?: number;
   /** Runde 17: Areal-Arten links/rechts hinter den Schluchten (data/areale.ts), je Lauf neu */
   areas?: [string, string];
-  /** Runde 45: Kernbrüche bisher (Härte-Verlauf späterer Läufe, data/rhythm.ts) */
-  kerns?: number;
+  /** Runde 45: tiefster Kern bisher (Härte-Verlauf späterer Läufe, data/rhythm.ts) */
+  best?: number;
 }
 
 export class Field {
@@ -227,14 +227,14 @@ export class Field {
    * „Größeres Feld“ gibt mehr Blöcke (Loot, AoE), macht aber keine Tiefen-Sprünge (Balancing Runde 3).
    */
   span: number;
-  /** Runde 45: Kernbrüche beim Erzeugen (bestimmt den Härte-Verlauf) */
-  kerns = 0;
+  /** Runde 45: tiefster Kern bisher beim Erzeugen (bestimmt den Härte-Verlauf, data/rhythm.ts) */
+  best = 0;
   /** Härte in dieser Tiefe, in diesem Lauf */
-  hpOf(depth: number): number { return hpAt(depth) * rhythmHp(depth, this.kerns); }
+  hpOf(depth: number): number { return hpAt(depth) * rhythmHp(depth, this.best, hpAt); }
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
-    this.kerns = save ? save.kn ?? 0 : chances?.kerns ?? 0;
+    this.best = save ? save.kb ?? 0 : chances?.best ?? 0;
     this.seed = save ? save.seed ?? (depth0 * 7919 + 17) % 100000 : Math.floor(Math.random() * 100000);
     const n = cols * rows;
     this.shape = new Int32Array(n).fill(-1);
@@ -1457,7 +1457,7 @@ export class Field {
 
   toSave(): FieldSave {
     return {
-      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span, kn: this.kerns || undefined,
+      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span, kb: this.best || undefined,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
       density: this.density, vein: this.vein, link: this.link, torches: this.torches,
       solid: this.solid.flatMap((v, i) => (v ? [i] : [])),
