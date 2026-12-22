@@ -281,7 +281,7 @@ export class Ambience {
     const g = this.g, f = g.field, v = g.view, t = g.time;
     if (v.y0 > 40 || v.y1 < GROUND_Y - 40) return;
     const S0 = f.shaftX0, S1 = f.shaftX1;
-    const gr = g.surface?.biome.grass ?? ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
+    const gr = g.surface ? g.weltOben.grass(g.surface.biome.grass) : ['#2f6e4f', '#3f8a5c', '#6fc98a']; // Gras-Farbe je Oberwelt-Biom (Runde 10)
     // Runde 14 (Leistung): Gras, Wurzeln und Steinchen stehen still, darum in Kacheln zwischengespeichert
     this.edgeCache.draw(ctx, v.x0, v.x1, `${S0}|${S1}|${f.left}|${f.width}|${gr.join()}`, (c, xa, xb) => this.paintEdge(c, xa, xb, gr));
     // Lichterkette erst ab Oberwelt-Stufe 1 (Runde 10: die Lichtung startet schlicht)
@@ -532,6 +532,7 @@ export class Ambience {
     this.renderRays(d, t);
     // Runde 16: Lichter der fernen Kulisse und warmes Licht an der Kern-Naht
     g.deepVista.light(d);
+    g.klang.light(d); // Runde 49
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.shownTorches()) {
       if (!vis(x, y, 60)) continue;

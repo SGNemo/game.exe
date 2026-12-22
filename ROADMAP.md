@@ -20,10 +20,16 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
-## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.332)
+## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.334)
 
 - [x] Forscher-Reisen statt Aufträgen, Forscherhaus im Dorf, Ausstellungs-Regal für Kuriositäten, Geschenk je 20 Erfolge, Farben der Gem-Skins repariert.
 - Ideen: kleine Begebenheit unterwegs (Postkarte vom Trupp), Andenken je Ziel fürs Regal.
+
+## Runde 49: Mitte des Spiels (40 m bis zum 1. Kernbruch)
+
+Gemessen (Turbo, klug/oft): bis 70 m kommt oft etwas Neues, danach nur noch Sägewerk (75 m) und „Kern in Sicht“ (100 m), dann 50 bis 60 min nichts bis zum Kernbruch.
+- Fertig: **Der Kern schlägt** ab 32 m über dem Kern (108 m im 1. Lauf). Herzschlag alle 2 min, Klangsteine ins Feld stellen, beim Schlag bricht alles dazwischen; dritter Stein bei 120 m, vierter bei 131 m. In jedem Lauf.
+- Ideen dazu: besondere Klangsteine (z. B. Echo = schlägt zweimal), Muster der alten Bergleute nachstellen, Kern antwortet beim Kernbruch auf die Zahl der eigenen Schläge.
 
 ## Runde 49: Basislager und Bauten in der Mine (fertig, v0.10.330)
 
@@ -35,6 +41,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - [x] Bosse, Monster und Gräber mit mehr Tiefe
 - [x] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau, Expeditions-Ziele)
 - Kandidaten für später: Eisen- und Tresor-Blöcke, Förderkorb-Kabine, Trampolin, Teile des Basislagers.
+
+## Runde 49: Welten auch oben (fertig)
+
+- Himmel, ferne Landschaft, Dorfrand und Häuser sehen in jeder der fünf Welten anders aus, dazu eine Meldung beim Ankommen.
+- Ideen: eigene Tiere und Besucher je Welt oben, Gebäude-Farben je Welt, kleine Ankunfts-Szene nach dem Weltenbruch.
 
 ## Runde 48: Jeder Kernbruch bringt etwas zum Spielen (fertig)
 

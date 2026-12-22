@@ -63,9 +63,11 @@ function scrollPruefung() {
   g.weather.set(alt[3], true);
   // 2. Lichter der fernen Kulisse liegen hinter dem Fels: nie auf festem Fels oder im Nebel
   const f = g.field, B = f.width / f.cols, dv = g.deepVista;
-  let gesehen = 0;
+  let gesehen = 0, alte = 0;
   for (let y = 40; y < f.height; y += 71.3) {
     g.time += 0.01; mal(-20.6, y, 1.9);
+    // nur Lichter aus genau diesem Bild: ältere bleiben in der Liste stehen, das Spiel zeichnet sie aber nicht mehr
+    if (dv.litT !== g.time) { alte += dv.lits.length; continue; }
     for (const l of dv.lits) {
       gesehen++;
       let frei = false;
@@ -74,7 +76,7 @@ function scrollPruefung() {
       if (!frei) aus.add('Hintergrund-Licht leuchtet auf Fels oder im Nebel (wandert beim Scrollen)');
     }
   }
-  window.himmelWerte?.push('Lichter ' + gesehen + ' ' + g.field.depth0);
+  window.himmelWerte?.push('Lichter ' + gesehen + ', alte ' + alte + ', Feld ab ' + g.field.depth0);
   [g.camX, g.camY, g.zoom] = alt;
   return [...aus];
 }

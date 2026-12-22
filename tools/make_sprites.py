@@ -2115,6 +2115,8 @@ def main():
     sprites_forscher49.add_forscher49(sheets)
     import sprites_skins49  # Runde 49: Körperfarben der Gem-Skins (seit der neuen Teig-Farbe verloren)
     sprites_skins49.add_skins49(sheets)
+    import sprites_mitte49  # Runde 49: Klangsteine
+    sprites_mitte49.add_mitte49(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}

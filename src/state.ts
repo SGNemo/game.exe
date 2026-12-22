@@ -9,6 +9,7 @@ export let migratedOldBalance = false;
 
 import { fixBoons, mergeRule } from './data/boons';
 import { fixWurm } from './data/wurm';
+import { fixKlang } from './data/klang';
 import { fixKarte } from './data/stollenkarte';
 import { werkYield } from './data/werkhof';
 import { coinTierOf } from './coins';
@@ -287,6 +288,7 @@ export function deserialize(raw: string): GameState | null {
     s.run.boon = mergeRule(s.run.boon, s.chal); // Runde 47: laufende Herausforderung wird das Thema des Laufs
     if (!s.run.boon) delete s.run.boon;
     s.run.wurm = fixWurm(s.run.wurm); if (!s.run.wurm) delete s.run.wurm; // Runde 48
+    s.run.klang = fixKlang(s.run.klang); if (!s.run.klang) delete s.run.klang; // Runde 49
     s.run.karte = fixKarte(s.run.karte); if (!s.run.karte) delete s.run.karte;
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
