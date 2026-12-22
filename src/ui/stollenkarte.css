@@ -1,5 +1,5 @@
 /* Runde 48: Stollenkarte. Gemaltes Bild, darauf Schilder; Gold = gewählt, blass = von hier nicht zu erreichen. */
-#panel.kartepanel { max-width: 960px; }
+#panel.kartepanel { max-width: 1060px; }
 .kartepanel .sk-map { position: relative; border: 2px solid var(--line); }
 .kartepanel .sk-map > canvas { display: block; width: 100%; image-rendering: pixelated; }
 .kartepanel .sk-lab { position: absolute; left: 6px; font: 12px/1.2 Silkscreen, monospace; color: #cbbbe0; background: rgba(14, 8, 22, .82); padding: 2px 5px; z-index: 2; }
@@ -8,6 +8,9 @@
 .kartepanel .sk-t { display: grid; gap: 2px; min-width: 0; }
 .kartepanel .sk-node b { font: 13px/1.15 Silkscreen, monospace; letter-spacing: 0; color: #fff; }
 .kartepanel .sk-node small { font-size: 13px; line-height: 1.2; color: var(--dim); white-space: normal; }
+.kartepanel .sk-node .e { color: #efe6f8; }
+.kartepanel .sk-node .n { margin-top: 2px; padding-top: 3px; border-top: 1px solid #43305a; }
+.kartepanel .sk-node .gut { color: var(--ore); }
 .kartepanel .sk-node .p { color: #9fe3a0; }
 .kartepanel .sk-node .m { color: #e0a08a; }
 .kartepanel .sk-node.can { cursor: pointer; }

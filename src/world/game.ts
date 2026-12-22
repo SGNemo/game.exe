@@ -95,6 +95,8 @@ import { Meister } from './meister';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
 import { Geode } from './geode';
+import { OrtDing } from './ortding';
+import { DING } from '../data/ortding';
 import { Dorfrunde } from './dorfrunde';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
@@ -571,6 +573,8 @@ export class Game {
   /** Runde 49: Herzschlag und Klangsteine kurz vor dem Kern */
   klang: Klang = new Klang(this);
   geode: Geode = new Geode(this);
+  /** Runde 51: das eigene Ding der Gegend (Goldkäfer, Runen-Truhe, Riesenwurzel …) */
+  ding: OrtDing = new OrtDing(this);
   /** Runde 51: ein Krümel holt im Dorf alles Wartende ab */
   runde: Dorfrunde = new Dorfrunde(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
@@ -1506,7 +1510,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult * (this.ort?.speed ?? 1);
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult * (this.ort?.speed ?? 1) * this.ding.speedMult;
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
@@ -3380,7 +3384,7 @@ export class Game {
     const run = this.s.run, e = etappeVon(run.layers);
     run.karte ??= newKarte(rnd() * 1e6);
     const o = betrete(run.karte, e, this.headless);
-    if (o && (run.layers - 1) % ETAPPE === 0) this.splash = { label: `Etappe ${e + 1}`, text: o.name, sub: `${o.plus}, ${o.minus}`, color: o.color, life: 3.6, max: 3.6 };
+    if (o && (run.layers - 1) % ETAPPE === 0) this.splash = { label: `Etappe ${e + 1}`, text: o.name, sub: DING[o.id].kurz, color: o.color, life: 3.6, max: 3.6 };
     return o;
   }
 
@@ -3797,7 +3801,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.klang.on && this.klang.takes()) { this.userActed(); return this.klang.click(x, y); }
-    if (this.geode.click(x, y)) { this.userActed(); return true; }
+    if (this.geode.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
     if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
@@ -3846,7 +3850,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
     if (this.klang.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
-    if (this.geode.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.geode.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
@@ -4518,6 +4522,7 @@ export class Game {
     this.wurm.update(dt);
     this.klang.update(dt);
     this.geode.update(dt);
+    this.ding.update(dt);
     this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
@@ -4875,6 +4880,7 @@ export class Game {
     this.monsters.render(ctx);
     this.klang.render(ctx);
     this.geode.renderFront(ctx);
+    this.ding.renderFront(ctx);
     this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
@@ -5299,13 +5305,13 @@ export class Game {
       const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
       this.fogT = t;
       // Gitter ab dem Dorf-Boden: Erdreich-Reihen (Schacht, Seile, Lagerhöhle offen) + Feld
-      const S = SHAFT_ROWS, cols = f.cols, { portals, wurm, klang } = this, lay = this.expedition.plus.campLayout();
+      const S = SHAFT_ROWS, cols = f.cols, { portals, wurm, klang, ding } = this, lay = this.expedition.plus.campLayout();
       const earthOpen = (x: number, r: number) => f.isEntry(x) || (!!lay && r >= S - 2 && f.left + (x + 0.5) * BLOCK > lay.x0 && f.left + (x + 0.5) * BLOCK < lay.x1);
       fog.update({ cols, rows: f.rows + S,
         isOpen: j => { const r = Math.floor(j / cols); if (r < S) return earthOpen(j - r * cols, r); const i = j - S * cols; return !f.isAlive(i) && !f.solid[i]; },
         canSee: j => { if (j < S * cols) return true; const sd = f.sideOf(j - S * cols); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; },
         // erst beim Neurechnen des Nebels gelesen (die Gänge des Wurms werden lang, je Bild wäre das viel kurzlebiger Speicher)
-        get extra() { return portals.active || wurm.tunnel.length || klang.tunnel.length ? [...(portals.active ? portals.cells : []), ...wurm.tunnel, ...klang.tunnel].map(c => c + S * cols) : undefined; } },
+        get extra() { return portals.active || wurm.tunnel.length || klang.tunnel.length || ding.tunnel.length ? [...(portals.active ? portals.cells : []), ...wurm.tunnel, ...klang.tunnel, ...ding.tunnel].map(c => c + S * cols) : undefined; } },
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);
@@ -5544,6 +5550,7 @@ export class Game {
     this.renderEarthLip(ctx);
     this.build.render(ctx);
     this.geode.render(ctx); // Runde 49
+    this.ding.render(ctx); // Runde 51
     this.digPlans.render(ctx);
     this.expedition.render(ctx);
     // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)

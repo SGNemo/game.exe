@@ -1,6 +1,7 @@
 // Runde 48: Fenster „Stollenkarte“: der Weg nach unten als gemalte Karte (Regeln in data/stollenkarte.ts).
 // Oben die Gegend, in der du bist, darunter die nächsten Gabelungen zum Anklicken, weiter unten liegt es im Dunkeln.
 import { ETAPPE, etappeVon, karteOpen, karteWartet, ORT_BY_ID, reihe, SICHT, SPALTEN, verbunden, waehlbar, waehle } from '../data/stollenkarte';
+import { DING, nutzen } from '../data/ortding';
 import { kernDepth } from '../data/progress';
 import { spriteCanvas } from '../assets';
 import { sfx } from '../sfx';
@@ -16,7 +17,7 @@ function hash2(x: number, y: number, n: number): number {
 }
 
 /** Karte in Pixeln (×3 vergrößert): Breite, Höhe je Etappe, Kopf (Mund des Stollens) und Fuß (Kern). */
-const W = 300, ROW = 54, TOP = 4, FOOT = 30, DARK = 1;
+const W = 300, ROW = 62, TOP = 4, FOOT = 30, DARK = 1;
 const colX = (c: number) => 56 + c * 94;
 
 const rocks = new Map<number, HTMLCanvasElement>();
@@ -105,9 +106,11 @@ export function openKarte(game: Game) {
     if (e > now + SICHT) { for (let c = 0; c < SPALTEN; c++) html += `<div class="sk-node far" style="${pos(e, c)}" data-ico="frage"></div>`; continue; }
     reihe(k.seed, e).forEach((id, c) => {
       const o = ORT_BY_ID[id], on = k.pick[e] === c, can = waehlbar(k, now, e, c);
+      // Runde 51: das Eigene der Gegend und wofür sie gerade nützt
+      const span = game.field.span, n = nutzen(game.s, o, game.field.depth0 + span * (e * ETAPPE + 1 - run.layers), game.st.packDiscount);
       const cls = e === now ? (on ? 'here' : 'gone') : `${on ? 'on' : ''} ${can ? 'can' : 'off'}`;
       html += `<button class="sk-node ${cls}" style="${pos(e, c)};--c:${o.color}" data-e="${e}" data-c="${c}" data-ico="${id}" ${can ? '' : 'disabled'}>
-        <span class="sk-t"><b>${o.name}</b>${e === now ? (on ? '<small>Hier bist du</small>' : '') : `<small class="p">+ ${o.plus}</small><small class="m">− ${o.minus}</small>`}</span></button>`;
+        <span class="sk-t"><b>${o.name}</b>${e === now ? (on ? `<small>${DING[id].kurz}</small><small>Hier bist du</small>` : '') : `<small class="e">${DING[id].kurz}</small><small class="p">+ ${o.plus}</small><small class="m">− ${o.minus}</small><small class="${n.gut ? 'n gut' : 'n'}">${n.text}</small>`}</span></button>`;
     });
   }
   const p = openModal(`<h2>Stollenkarte</h2>
