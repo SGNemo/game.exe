@@ -19,6 +19,7 @@ const PLATZ: [number, number][] = [[47, 62], [73, 56], [99, 63], [39, 86], [70, 
 const KW = 22, KH = 30;
 /** Takt des Glimmens: normale Kristalle einmal, das Herz zweimal kurz hintereinander. */
 const GLIMM = 5.2;
+const NOTE_SEC = 3.2;
 
 export class Geode {
   /** Kristall unter der Maus (-1 = keiner) */
@@ -28,6 +29,8 @@ export class Geode {
   private since = 99;
   private end = 0;
   private field: Field | null = null;
+  /** Was ein Kristall gebracht hat, steht kurz an seinem Platz. */
+  private notes: { x: number; y: number; t: number; lines: string[]; color: string }[] = [];
 
   constructor(private g: Game) {}
 
@@ -51,8 +54,9 @@ export class Geode {
 
   update(dt: number) {
     const g = this.g, f = g.field, k = f.knolle;
-    if (f !== this.field) { this.field = f; this.over = -1; this.next = 0; this.since = 99; this.end = 0; }
+    if (f !== this.field) { this.field = f; this.over = -1; this.next = 0; this.since = 99; this.end = 0; this.notes = []; }
     if (!k) return;
+    if (this.notes.length) { for (const n of this.notes) n.t += dt; this.notes = this.notes.filter(n => n.t < NOTE_SEC); }
     this.since += dt;
     if (!k.auf) {
       // Sicherheitsnetz: alle Zellen einzeln weggesprengt
@@ -104,7 +108,9 @@ export class Geode {
     if (g.headless) return;
     g.sparkle(x, y - 12, herz ? 18 : 6);
     if (herz) g.ring(x, y - 12, a.color, 34);
-    g.float(x, y - (herz ? 34 : 26), `${herz ? 'Herzkristall! ' : ''}+${parts.join(', ')}`, herz ? '#ffe9b0' : a.color, herz ? 13 : 11); // selbst gewählt: immer zu lesen
+    // eigene Schrift statt Schwebe-Text: bleibt länger stehen und fällt im Gedränge nicht weg
+    this.notes = this.notes.filter(n => Math.abs(n.y - y + 9) > 14 || Math.abs(n.x - x) > 60);
+    this.notes.push({ x, y: y - 9, t: 0, lines: herz ? ['Herzkristall!', '+' + parts.join(', ')] : ['+' + parts.join(', ')], color: herz ? '#fff1cf' : a.color });
     if (g.onScreen(x, y)) { if (herz) sfx('ultra'); else sfx('klang', 1 + (i % 3) * 0.125); }
     if (k.picks.length >= WAHL) { this.end = 0; this.over = -1; }
   }
@@ -149,7 +155,7 @@ export class Geode {
       drawSprite(ctx, 'geode', `zu_${k.art}`, 0, x + Math.round(j), y, { frame: rest > 0.7 ? 0 : rest > 0.35 ? 1 : 2 });
       return;
     }
-    if (this.open) g.ambience.lights.push([x, y, 92], [x, y - 58, 60]); // die Höhlung und ihre Beschriftung sind gut zu sehen
+    if (this.open || this.notes.length) g.ambience.lights.push([x, y, 92], [x, y - 58, 60]); // die Höhlung und ihre Beschriftung sind gut zu sehen
     drawSprite(ctx, 'geode', `auf_${k.art}`, 0, x, y);
     const fade = k.picks.length < WAHL ? 1 : Math.max(0, 1 - Math.max(0, this.end - 1.6) / 1.4);
     if (!fade) return;
@@ -174,9 +180,16 @@ export class Geode {
   /** Beschriftung über den Krümeln */
   renderFront(ctx: CanvasRenderingContext2D) {
     const k = this.now;
-    if (!k || !this.open || !this.shown(k) || this.since < 1) return;
+    if (!k?.auf || !this.shown(k) || this.since < 1) return;
+    ctx.font = '7px Silkscreen, monospace'; ctx.textAlign = 'center';
+    for (const n of this.notes) {
+      ctx.globalAlpha = Math.min(1, (NOTE_SEC - n.t) * 2); ctx.fillStyle = n.color;
+      n.lines.forEach((l, i) => outlined(ctx, l, n.x, n.y + i * 9 - Math.min(6, n.t * 14)));
+    }
+    ctx.globalAlpha = 1;
+    if (!this.open) return;
     const [x] = this.center(k), n = WAHL - k.picks.length;
-    ctx.font = '7px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = geodeArt(k.art).color;
+    ctx.fillStyle = geodeArt(k.art).color;
     outlined(ctx, n > 1 ? `Nimm ${n} Kristalle` : 'Nimm noch einen', x, k.y * BLOCK + 4);
   }
   /** Farbiges Licht: geschlossen ein sanfter Schein, der auch durch den Nebel lockt; offen leuchten die Kristalle. */
