@@ -367,12 +367,15 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   // Runde 19: Tier streicheln (weiches Schnurren + zwei helle Töne)
   | 'pet'
   // Runde 43: Glücksspiel unten – Beinahe-Treffer (zwei fallende Töne) und Würfel auf Filz (dumpfes Klacken)
-  | 'nearmiss' | 'dieland';
+  | 'nearmiss' | 'dieland'
+  // Runde 48: leise Klänge der Welt-Regeln (Klangkristall, Gold steckt an, Flut, Ranke, Glut springt über) und Weltenkraft je Welt
+  | 'klang' | 'gild' | 'flut' | 'ranke' | 'glimm'
+  | 'kraft_amethyst' | 'kraft_gold' | 'kraft_tuerkis' | 'kraft_rosen' | 'kraft_glut';
 
 /** Mindestabstand je Sound (s): sonst stapeln sich gleiche Töne zu Lärm. */
-const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2 };
+const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2, klang: 0.14, gild: 0.12, flut: 4, ranke: 1.2, glimm: 0.5 };
 /** Große Momente zählen doppelt für die Dichte-Bremse (danach klingen kleine Töne kurz weicher). */
-const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'ultra', 'chime', 'holo']);
+const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'ultra', 'chime', 'holo', 'kraft_amethyst', 'kraft_gold', 'kraft_tuerkis', 'kraft_rosen', 'kraft_glut']);
 
 /** Spielt einen Sound, höchstens alle `gap` Sekunden pro Name. Für Nagel-Treffer und Fächer ist `pitch` ein Ton-Index (siehe unten). */
 export function sfx(name: SfxName, pitch = 1) {
@@ -460,6 +463,30 @@ export function sfx(name: SfxName, pitch = 1) {
     case 'open': noise(0.12, 0.05, 900, 'bandpass', 0, 0.7); tone(520 * p, 0.08, 'sine', 0.03, 1.25); break;
     case 'close': noise(0.1, 0.04, 700, 'bandpass', 0, 0.7); tone(560 * p, 0.08, 'sine', 0.025, 0.8); break;
     case 'tab': tone(880 * p, 0.04, 'sine', 0.03, 1.1); break;
+    // ---- Runde 48: Welt-Regeln. Alles tief und weich, kurz, aus der Pentatonik, leiser als 'bell' früher ----
+    case 'klang': { // Klangkristall: eine kleine Klangschale (Grundton + leiser, unharmonischer Oberton)
+      const f = 392 * pitch;
+      tone(f, 0.9, 'sine', 0.035); tone(f * 2.01, 0.5, 'sine', 0.009); tone(f * 0.5, 0.7, 'sine', 0.012);
+      break;
+    }
+    case 'gild': pluck(1047 * p, 0.14, 0.028); tone(1568 * p, 0.12, 'sine', 0.008, 1, 0.04); break; // Gold steckt an: winziges „Kling“
+    case 'flut': // Flut steigt: tiefes, langsames Anschwellen und zwei weiche Wellen-Töne
+      pad([131, 196, 262], 3.2, 0.012, 0);
+      tone(196, 1.4, 'sine', 0.03, 1.12, 0.3); tone(262, 1.6, 'sine', 0.02, 1.08, 1.1);
+      break;
+    case 'ranke': pluck(330 * p, 0.22, 0.03); pluck(440 * p, 0.2, 0.018, 0.09); break; // Ranke treibt aus: hölzernes Zupfen
+    case 'glimm': tone(150 * p, 0.12, 'sine', 0.03, 0.8); noise(0.08, 0.012, 900, 'bandpass', 0.02, 1.5); break; // Glut springt über
+    // Weltenkraft: je Welt ein eigener ruhiger Moment, Musik macht kurz Platz
+    case 'kraft_amethyst':
+      duck(1.2); [262, 330, 392, 523].forEach((f, i) => bell(f, 0.04, i * 0.18, 1.6)); pad([131, 196], 2, 0.012, 0.1); break;
+    case 'kraft_gold':
+      duck(1.2); [523, 659, 784, 1047].forEach((f, i) => pluck(f, 0.35, 0.05, i * 0.09)); pad([262, 330, 392], 1.4, 0.014, 0.05); break;
+    case 'kraft_tuerkis':
+      duck(1.4); pad([98, 147, 196], 2.6, 0.016, 0); [392, 440, 523].forEach((f, i) => tone(f, 0.8, 'sine', 0.03, 1.05, 0.4 + i * 0.3)); break;
+    case 'kraft_rosen':
+      duck(1.2); [392, 440, 523, 587, 659].forEach((f, i) => pluck(f, 0.3, 0.045, i * 0.11)); pad([196, 262], 1.6, 0.012, 0.05); break;
+    case 'kraft_glut':
+      duck(1.2); tone(98, 1.2, 'sine', 0.06, 0.9); pad([131, 196, 247], 1.8, 0.016, 0.05); [294, 392].forEach((f, i) => bell(f, 0.035, 0.3 + i * 0.25, 1.2)); break;
   }
 }
 

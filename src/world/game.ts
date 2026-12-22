@@ -3476,9 +3476,10 @@ export class Game {
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
     const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
     const sp = this.px.special(kind, value);
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: true, goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0,
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0,
       // Runde 45 (Leistung): alle Felder gleich anlegen, sonst hat jede Kugel eine andere innere Form und jeder Zugriff ist langsam
-      star: undefined, zap: undefined, kHits: undefined, chainMask: undefined, chainN: undefined, chainFull: undefined, spun: undefined, lvSum: undefined, bonus: bonus ? true : undefined });
+      star: undefined, zap: undefined, kHits: undefined, chainMask: undefined, chainN: undefined, chainFull: undefined, spun: undefined, lvSum: undefined, bonus: bonus ? true : undefined, hell: undefined, lg: undefined });
+    if (sp.kind === 'laterne' || sp.kind === 'igel') this.px.sonder.announce(this.balls[this.balls.length - 1]);
   }
 
   private updateBalls(dt: number) {
@@ -3496,10 +3497,12 @@ export class Game {
   private moveBall(b: Ball, dt: number, add: Ball[]) {
     const st = this.st, pegTop = this.boardTop + 12;
     b.px = b.x; b.py = b.y;
-    b.vy += 380 * dt;
+    const sk = b.kind === 'laterne' || b.kind === 'igel';
+    b.vy += (sk ? this.px.sonder.grav(b) : 380) * dt;
+    if (sk) this.px.sonder.sway(b, dt);
     if (b.y > this.boardTop && st.magnet) b.vx += Math.sign(b.x) * 22 * st.magnet * dt;
     b.vx = clamp(b.vx, -180, 180);
-    b.vy = Math.min(b.vy, 420);
+    b.vy = Math.min(b.vy, sk ? this.px.sonder.vmax(b) : 420);
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     if (b.x < this.boardLeft + b.r) { b.x = this.boardLeft + b.r; b.vx = Math.abs(b.vx) * 0.6; }
@@ -3542,6 +3545,7 @@ export class Game {
       // Runde 12: leises Glöckchen je Nagel (Ton aus der Lage, Pentatonik)
       if (!this.headless && this.onScreen(p.x, p.y)) sfx('peg', Math.round(p.x / 9) + Math.round(p.y / 9) * 2);
       if (b.kind === 'komet') this.px.fun.kometHit(b, p);
+      else if (b.kind === 'laterne' || b.kind === 'igel') this.px.sonder.pegHit(b, p);
       this.pegLevelHit(b, p);
       if (p.type === 1 && b.goldHits < 3) {
         b.goldHits++;
@@ -3677,6 +3681,7 @@ export class Game {
     sfx('bin', 0.8 + Math.min(1.5, this.binMult(bin) / 6));
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2, !!b.bonus);
     this.px.ziel.onLand(b, bin);
+    this.px.sonder.onLand(b, bin);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
     // Runde 27 (ruhiges Brett): kleiner Ring, Funken nur bei großen Fächern
@@ -6557,9 +6562,12 @@ export class Game {
     ctx.globalCompositeOperation = 'source-over';
     for (const b of this.balls) {
       if (!this.inView(b.x, b.y, 16)) continue;
+      if (b.kind === 'laterne' || b.kind === 'igel') continue;
       const d = this.px.ballDraw(b, t);
       drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
+    // Runde 48: Sonderkugeln zuletzt, damit sie im Gewimmel sichtbar bleiben
+    for (const b of this.balls) if ((b.kind === 'laterne' || b.kind === 'igel') && this.inView(b.x, b.y, 16)) this.px.sonder.drawBall(ctx, b);
     this.art.renderRail(ctx, t);
     this.chute.renderPile(ctx);
     this.art.renderFunnel(ctx, t);

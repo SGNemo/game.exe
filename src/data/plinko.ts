@@ -9,6 +9,7 @@ import { autoDropEvery } from './autoshop';
 import { bellCount, bellPause, BELL_MULT, BELL_RING, chainCount, CHAIN_FULL, CHAIN_LEN, CHAIN_STEP, spinnerCount, SPIN_MULT } from './spezialnaegel';
 import { binEventEvery, blitzPegs, blitzTargets, BLITZ_CHARGE, BLITZ_MULT, GOLD_MULT, kometChance, schatzChance, starPegs, STAR_MULT } from './plinkofun';
 import { zielBurst, zielMult, zielNeed, ZIEL_MAX } from './zielfach';
+import { IGEL_MAX, igelEvery, igelWalk, LATERNE_MAX, laterneCap, laterneEvery, laterneStep } from './sonderkugeln';
 
 const x = (v: number) => '×' + fmt(v);
 
@@ -57,6 +58,11 @@ export const PLINKO_UPGRADES: UpgradeDef[] = [
   // Runde 39: Zielfach (Klick auf ein Fach), siehe data/zielfach.ts
   { id: 'zielfach', name: 'Zielfach', group: 'Nagelbrett', baseCost: 40000, growth: 2.6, max: ZIEL_MAX, unlockOre: 20000,
     effect: l => `Klick auf ein Fach = Ziel: Kugeln dort ${x(zielMult(l))}, alle ${zielNeed(l)} Treffer Volltreffer (${zielBurst(l)} Kugelwerte)` },
+  // Runde 48: seltene Sonderkugeln, siehe data/sonderkugeln.ts
+  { id: 'laternekugel', name: 'Laternen-Kugel', group: 'Nagelbrett', baseCost: 2500000, growth: 3, max: LATERNE_MAX, unlockOre: 1200000,
+    effect: l => `alle ${laterneEvery(l)} s schwebt eine Laterne durchs Brett: +${pct(laterneStep(l))} Wert je Nagel (bis ${x(1 + laterneCap(l))}), Klick = doppelt` },
+  { id: 'igelkugel', name: 'Igel-Kugel', group: 'Nagelbrett', baseCost: 6000000, growth: 3, max: IGEL_MAX, unlockOre: 3000000,
+    effect: l => `alle ${igelEvery(l)} s hüpft ein Igel ins Brett und läuft danach ${igelWalk(l)} Fächer weit, sammelt dort ein (Klick = 2 weiter)` },
   // Glücksspiel
   { id: 'binevent', name: 'Fächer-Überraschung', group: 'Glücksspiel', baseCost: 20000, growth: 2.5, max: 6, unlockOre: 10000,
     effect: l => `etwa alle ${fmt(binEventEvery(l))} s: Goldfach (×${GOLD_MULT}), ?-Fach, Glücks-Ballon oder Kugelschauer` },

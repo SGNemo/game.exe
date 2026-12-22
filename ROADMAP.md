@@ -20,6 +20,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 48: Grafik in Mine, Monster, Tiergarten (läuft)
+- [x] Tiergarten-Gebiet, Tiergarten-Deko und Käfige neu gemalt (v0.10.321)
+- [ ] Bosse, Monster und Gräber mit mehr Tiefe
+- [ ] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau)
+
 ## Runde 48: Jeder Kernbruch bringt etwas zum Spielen (fertig)
 
 - Lauf 3: Grabwurm (losschicken, füttern). Lauf 4: Tiefbrett geschenkt. Lauf 5: Stollenkarte (Weg nach unten wählen). Vorschau im Kernbruch-Fenster.
@@ -38,7 +43,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Angesehen und gut gelassen: Expedition, Portale, Basislager, Kuriositäten, Sammelalbum, Glücksrad.
 - Lauf-Herausforderungen sind jetzt **schwere Lauf-Themen** (fertig): eine einzige Wahl nach dem Kernbruch, vierte Karte mit Regel, je geschaffter Stufe +10 % Kernsplitter in diesem Lauf. Alte Sterne, Titel und laufende Regeln bleiben.
 
-## Runde 47: Schwächste Grafiken neu gemalt (läuft)
+## Runde 47: Schwächste Grafiken neu gemalt (fertig, v0.10.312)
 
 - Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.309).
 - Fertig: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube (v0.10.310).

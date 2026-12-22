@@ -100,6 +100,8 @@ export interface GameState {
   stubeKr: string[];
   /** Runde 39: Zielfach am Nagelbrett (data/zielfach.ts): gewähltes Fach (-1 = Mitte) und Treffer-Leiste */
   ziel: { bin: number; n: number };
+  /** Runde 48: Zeitgeber der Sonderkugeln (data/sonderkugeln.ts): Laterne, Igel (Sekunden), Anzahl bisher */
+  sonder: { lt: number; it: number; n: number };
   /** Runde 38: gefundene Helden-Krümel (data/helden.ts), bleiben für immer */
   helden: string[];
   fullArt: Record<string, number>;  // Runde 37: Full-Art-Karten je Karte (data/fullart.ts), nur Sammeln, bleibt für immer
@@ -184,6 +186,7 @@ export function newState(): GameState {
     packPromise: '',
     stubeKr: [],
     ziel: { bin: -1, n: 0 },
+    sonder: { lt: 0, it: 0, n: 0 },
     helden: [],
     fused: {},
     fullArt: {},
@@ -228,6 +231,7 @@ export function deserialize(raw: string): GameState | null {
     delete (s as { saveGoal?: unknown }).saveGoal;
     s.zoneOre = { ...(data.zoneOre || {}) };
     s.ziel = { bin: Number.isFinite(data.ziel?.bin) ? Math.floor(data.ziel.bin) : -1, n: Number.isFinite(data.ziel?.n) ? Math.max(0, Math.floor(data.ziel.n)) : 0 };
+    { const d = data.sonder, num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0); s.sonder = { lt: num(d?.lt), it: num(d?.it), n: Math.floor(num(d?.n)) }; }
     s.stubeKr = Array.isArray(data.stubeKr) ? data.stubeKr.filter((x: unknown) => typeof x === 'string') : [];
     s.helden = Array.isArray(data.helden) ? [...new Set(data.helden.filter((x: unknown) => typeof x === 'string'))] as string[] : [];
     s.fused = {};
