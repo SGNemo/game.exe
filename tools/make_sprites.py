@@ -2119,6 +2119,8 @@ def main():
     sprites_mitte49.add_mitte49(sheets)
     import sprites_geode49  # Runde 49: Riesen-Geode und ihre Kristalle
     sprites_geode49.add_geode49(sheets)
+    import sprites_hausinnen50  # Runde 50: Möbel für den Blick in die Wohnhäuser
+    sprites_hausinnen50.add_hausinnen50(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}

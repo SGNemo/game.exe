@@ -93,6 +93,8 @@ import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
+import { openHausBlick } from './ui/hausblick';
+import './ui/hausblick.css';
 import { openZooPark } from './ui/zoopark';
 import './ui/zoopark.css';
 import { openSaveTransfer } from './ui/savexfer';
@@ -385,6 +387,7 @@ async function start() {
   initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
+  game.onHouseView = n => openHausBlick(game, n);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
   game.onDenkmal = () => { const p = openKernMenu(game, 'denkmal'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser

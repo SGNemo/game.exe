@@ -662,6 +662,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 25: eigenes Tiergarten-Gebiet öffnen (ui/zoopark.ts); solange offen, malt main.ts die Welt nicht. */
   onZooPark?: () => void;
+  /** Runde 50: in ein Wohnhaus hineinschauen (Hausnummer) */
+  onHouseView?: (n: number) => void;
   parkOpen = false;
   /** Runde 43 (Wunsch der Person): nach dem Kernbruch steht das Spiel still, bis man im Kern-Baum fertig ist. Nur UI, nie im Bot. */
   hold = false;
