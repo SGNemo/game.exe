@@ -37,3 +37,21 @@
 .chal .cbadge canvas, .dtask .dchk canvas, .dchest canvas, #btn-daily .ico canvas { image-rendering: pixelated; display: block; }
 .dtask .dchk.spr { border: 0; }
 .dchest { display: flex; align-items: center; gap: 10px; }
+/* Runde 47: Dorfbrett (Bitten und Dorfkiste) */
+.dtask .dchk { grid-row: 1 / span 4; }
+.dtask .swap, .dtask .take { grid-column: 3; grid-row: 1 / span 4; }
+.dtask .take { background: #ffd166; color: #20152e; }
+.dtask .dsay { color: #f3ecff; font-size: 14px; }
+.dhearts { font-style: normal; font-size: 14px; color: #ff8ac8; margin-left: 6px; }
+.dchest { background: var(--panel2); border: 2px solid var(--line); border-left: var(--strip) solid #a0703a; padding: 8px 12px; clip-path: var(--notch); }
+.dchest.full { border-left-color: #ffe066; }
+.dchest b { font-size: 16px; }
+.dchest small { color: var(--dim); }
+.dpips { display: flex; gap: 4px; margin: 4px 0; }
+.dpips i { width: 18px; height: 8px; background: #20152e; border: 2px solid #000; }
+.dpips i.on { background: #ffd04d; }
+.dpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.dpick button { display: grid; justify-items: center; gap: 6px; padding: 12px 8px; }
+.dpick canvas { image-rendering: pixelated; display: block; }
+.dtask { grid-template-columns: 46px 1fr auto; }
+.dtask .dchk { width: 45px; height: 42px; }

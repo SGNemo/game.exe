@@ -16,7 +16,7 @@ import { isUnlocked } from '../data/unlocks';
 import { FC } from './fc';
 import { glowPx } from './glow';
 import { FX } from './fx';
-import { outlined } from './label';
+import { outlined, LABEL_NEAR } from './label';
 import type { Game } from './game';
 import { hallHash, POST_IN, type HallBox } from './boardhall';
 
@@ -332,7 +332,7 @@ export class Spielstube {
           ctx.fillStyle = '#ff4fb4'; ctx.fillRect(tx + 2, ty + 1, 1, 2);
         }
         if (n > 0) {
-          ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center';
+          ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center';
           ctx.fillStyle = '#7dffd0';
           outlined(ctx, n === 1 ? '1 Los' : `${n} Lose`, kiosk.x, fy - 86 + Math.round(Math.sin(t * 1.5)));
           ctx.textAlign = 'left';
@@ -422,7 +422,7 @@ export class Spielstube {
       if (!g.inView(x, y, 40)) { this.spots.push({ id: k.id, x, y }); continue; }
       if (k.id === this.fresh) {
         glowPx(ctx, x, y - 4, 30, 'warm', 0.5 + 0.15 * Math.sin(t * 1.2));
-        ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
+        ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
         outlined(ctx, 'NEU', x, y - 26 + Math.round(Math.sin(t * 1.5)));
         ctx.textAlign = 'left';
       }
@@ -442,10 +442,10 @@ export class Spielstube {
       const fx = x0 + 4 + j * cw, has = found.includes(k.id);
       ctx.fillStyle = has ? '#4a2c1a' : '#2e1c12'; ctx.fillRect(fx + 1, ty + 4, cw - 2, 16);
       if (has) drawSprite(ctx, sheets[k.sheet] ? k.sheet : 'krumel', 'idle', 0, fx + cw / 2, ty + 12, { frame: 0 });
-      else { ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#8a6a5a'; ctx.fillText('?', fx + cw / 2, ty + 16); }
+      else { ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#8a6a5a'; ctx.fillText('?', fx + cw / 2, ty + 16); }
     });
-    ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2e6d0';
-    outlined(ctx, `Stuben-Krümel ${found.length}/${STUBEN_KRUEMEL.length}`, cx, ty - 6);
+    ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#f2e6d0';
+    outlined(ctx, `Stuben-Krümel ${found.length}/${STUBEN_KRUEMEL.length}`, cx, ty - 6, 1.6, LABEL_NEAR);
     ctx.textAlign = 'left';
   }
 

@@ -210,11 +210,11 @@ export const ACHIEVEMENTS: AchDef[] = [
   ...series('kern', 'kern', ['KERNBRUCH!', 'Kern-Kenner', 'Kern-Profi', 'Kern-Meister', 'Kern-Legende'],
     g => `Mach ${g} Kernbrüche`, c => c.s.kern.count, [1, 3, 10, 25, 50], { minTier: 2 }),
   ...series('kshards', 'kern', 'Kernsplitter-Sammler', g => `Sammle insgesamt ${fmt(g)} Kernsplitter`, c => c.s.kern.total, [10, 100, 1000, 10000], { minTier: 1 }),
-  // Runde 8: Lauf-Herausforderungen und Tagesaufgaben
+  // Runde 8: Lauf-Herausforderungen und Bitten vom Dorfbrett (früher Tagesaufgaben)
   ...series('chal', 'kern', ['Regel-Probe', 'Herausforderer', 'Regel-Meister', 'Unbeugsam'],
     g => `Schaffe ${g} Stufe${g > 1 ? 'n' : ''} bei Lauf-Herausforderungen`, c => Object.values(c.s.chal?.best || {}).reduce((a, b) => a + b, 0), [1, 6, 18, 30], { minTier: 1 }),
   ...series('daily', 'spieler', ['Tagwerk', 'Fleißig', 'Gewohnheitstier', 'Alltagsheld'],
-    g => `Schaffe ${g} Tagesaufgabe${g > 1 ? 'n' : ''}`, c => c.s.daily?.doneTotal || 0, [1, 15, 60, 200]),
+    g => `Erfülle ${g} Bitte${g > 1 ? 'n' : ''} vom Dorfbrett`, c => c.s.daily?.doneTotal || 0, [1, 15, 60, 200]),
 
   // ---- Spieler ----
   ...series('plvl', 'spieler', ['Neuling', 'Auf dem Weg', 'Erfahren', 'Profi', 'Experte', 'Großmeister', 'Krümelkönig'],
