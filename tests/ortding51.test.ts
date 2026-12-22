@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DING, fixDing, newDing, nutzen, shiftDing, WURZEL, wurzelHolz, wurzelSchritt } from '../src/data/ortding';
+import { BLUME, blumeDmg, DING, fixDing, newDing, nutzen, shiftDing, WURZEL, wurzelHolz, wurzelSchritt } from '../src/data/ortding';
 import { ORT_BY_ID, ORTE } from '../src/data/stollenkarte';
 import { newWurm } from '../src/data/wurm';
 import { deserialize, newState, serialize } from '../src/state';
@@ -57,6 +57,9 @@ describe('Runde 51: jede Gegend hat etwas Eigenes', () => {
     expect(fixDing({ id: 'quatsch' })).toBeUndefined();
     expect(fixDing({ ...newDing('gold', 1, 9), c: [[1, 'x']], d: [0] })).toBeUndefined();
     expect(fixDing(null)).toBeUndefined();
+  });
+  it('Blumen von selbst: alle Strahlen zusammen bleiben ein kleiner Teil des Krümel-Schadens', () => {
+    for (const gr of [1, 3, 6]) expect(blumeDmg(100, gr) * (1 + 4 * BLUME.len) / (BLUME.every / gr)).toBeLessThanOrEqual(10);
   });
   it('Tipp auf der Karte: was fehlt, geht vor', () => {
     const s = newState();

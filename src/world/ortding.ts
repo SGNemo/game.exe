@@ -5,7 +5,7 @@
  * Ob eine Zelle weg ist, liest es aus dem Feld, darum überlebt alles Speichern und Laden (`s.run.ding`).
  */
 import { drawSprite } from '../assets';
-import { BLUME, DING, FASS, GELEGE, groesse, KAEFER, newDing, PILZ, RUNEN, shiftDing, TEE, WURZEL, wurzelHolz, wurzelSchritt, type DingState } from '../data/ortding';
+import { BLUME, blumeDmg, DING, FASS, GELEGE, groesse, KAEFER, newDing, PILZ, RUNEN, shiftDing, TEE, WURZEL, wurzelHolz, wurzelSchritt, type DingState } from '../data/ortding';
 import { ORT_BY_ID, type OrtId } from '../data/stollenkarte';
 import { monstersAt } from '../data/monsters';
 import { oreTxt } from '../coins';
@@ -363,15 +363,18 @@ export class OrtDing {
   }
   private strahle(b: Blume) {
     const g = this.g, f = g.field, x = f.x(b.i), y = f.y(b.i), [cx, cy] = f.center(b.i), len = b.hand ? BLUME.hand : BLUME.len;
-    this.brich(b.i, false);
+    const dmg = b.hand ? 0 : blumeDmg(g.st.dps, this.gr);
+    if (b.hand) this.brich(b.i, false); else g.hit(b.i, dmg);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       let n = 0, q = 0;
       for (q = 1; q <= BLUME.reach && n < len; q++) {
         const i = f.at(x + dx * q, y + dy * q);
         if (i < 0 || f.solid[i] || f.sideOf(i) !== 0) break;
-        // von selbst nur normale Blöcke: Riesenbrocken und Erz-Formen auf einen Schlag wären viel zu stark
-        if (f.isAlive(i) && ((!b.hand && !g.regel.isPlain(i)) || !this.brich(i))) break;
-        else n++;
+        if (f.isAlive(i)) {
+          if (!f.isMinable(i)) break;
+          if (b.hand) { if (!this.brich(i)) break; } else g.hit(i, dmg);
+        }
+        n++;
         if (g.field !== f || g.clearT >= 0) return;
       }
       if (!g.headless) this.strahlen.push({ x: cx, y: cy, x2: cx + dx * (q - 0.5) * BLOCK, y2: cy + dy * (q - 0.5) * BLOCK, t: 0 });

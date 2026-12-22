@@ -23,7 +23,7 @@ export const ORTE: OrtDef[] = [
   { id: 'pilz', name: 'Pilzwald', plus: 'Krümel sind flinker', minus: 'etwas weniger Erz', color: '#e87a50', cave: 'moos', hp: 1, ore: 0.85, speed: 1.2 },
   { id: 'schatz', name: 'Schatzkammer', plus: 'Schätze, Münzen, Splitter', minus: 'viel härter', color: '#ffb84a', cave: 'bernstein', hp: 1.35, ore: 1, mul: { treasure: 2, shard: 2, coin: 2 } },
   { id: 'pulver', name: 'Pulverkammer', plus: 'viele Bomben und Laser', minus: 'etwas weniger Erz', color: '#e8604a', cave: 'schwefel', hp: 1, ore: 0.85, mul: { bomb: 3, laser: 3 } },
-  { id: 'kristall', name: 'Kristallgarten', plus: 'Adern, Riesenbrocken', minus: 'härterer Stein', color: '#84dc9e', cave: 'jade', hp: 1.3, ore: 1, mul: { veins: 1.5, giga: 1.8 } },
+  { id: 'kristall', name: 'Kristallgarten', plus: 'Adern, Riesenbrocken', minus: 'härterer Stein', color: '#84dc9e', cave: 'jade', hp: 1.25, ore: 1, mul: { veins: 1.5, giga: 1.8 } },
   { id: 'rast', name: 'Ruhige Höhle', plus: 'weicher Stein', minus: 'viel weniger Erz', color: '#f0a860', cave: 'stube', hp: 0.7, ore: 0.65, monster: 0.4 },
   { id: 'holz', name: 'Wurzelwald', plus: 'viele Bäume, viel Holz', minus: 'etwas weniger Erz', color: '#76aa48', cave: 'moos', hp: 1, ore: 0.9, mul: { trees: 3.2 } },
 ];

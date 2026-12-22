@@ -17,7 +17,7 @@ export const DING: Record<OrtId, DingDef> = {
   pilz: { name: 'Sporenpilze', kurz: 'Sporen machen Krümel flink', text: 'Reife Pilze platzen, dann laufen alle Krümel schneller. Klick auf einen reifen Pilz: Die Sporen wirken länger.' },
   schatz: { name: 'Runen-Truhe', kurz: 'Drei Runen öffnen eine Truhe', text: 'In jeder Ebene stecken drei Runensteine. Sind alle abgebaut, taucht die Truhe auf. Selbst öffnen lohnt sich.' },
   pulver: { name: 'Pulverfässer', kurz: 'Fässer an einer langen Lunte', text: 'Geht ein Fass hoch, läuft der Funke zum nächsten. Klick auf ein freies Fass: größerer Knall.' },
-  kristall: { name: 'Kristallblumen', kurz: 'Blumen schießen Lichtstrahlen', text: 'Reife Blumen schicken Strahlen in vier Richtungen durch den Fels. Klick auf eine reife Blume: längere Strahlen.' },
+  kristall: { name: 'Kristallblumen', kurz: 'Blumen schießen Lichtstrahlen', text: 'Reife Blumen schicken Strahlen in vier Richtungen durch den Fels. Klick auf eine reife Blume: Die Strahlen brechen ganze Blöcke.' },
   rast: { name: 'Teekessel', kurz: 'Heißer Tee macht munter', text: 'Pfeift der Kessel, trinken alle Krümel Tee und sind munter. Klick auf den vollen Kessel: Es gibt früher Tee.' },
   holz: { name: 'Riesenwurzel', kurz: 'Eine Wurzel wächst durch den Fels', text: 'Die Riesenwurzel bohrt sich Block für Block nach unten und gibt Holz. Klick auf die Spitze: Sie wächst ein Stück.' },
 };
@@ -30,7 +30,11 @@ export const GELEGE = { n: 3, most: 7, glibber: 3, stun: 5, hp: 0.5, maxMonsters
 export const PILZ = { n: 3, grow: 63, ripe: 0.7, dur: 10, hand: 15, cap: 22, speed: 1.3 };
 export const RUNEN = { n: 3, sec: 45, hand: 1.6, wait: 14 };
 export const FASS = { chains: 2, most: 7, n: 4, gap: 0.55 };
-export const BLUME = { max: 3, every: 32, grow: 24, burst: 36, len: 1, hand: 3, reach: 6 };
+/** share: von selbst machen alle Strahlen zusammen höchstens diesen Teil des Krümel-Schadens. Ganze Blöcke auf einen
+ *  Schlag waren in harten Ebenen viel zu stark (Wand 10 statt 17 min, Tempo +30 %). Nur ein Klick bricht sie ganz. */
+export const BLUME = { max: 6, every: 20, grow: 24, burst: 36, len: 2, hand: 3, reach: 6, share: 0.08 };
+/** Schaden je Block, wenn eine Blume von selbst aufgeht (`gr` = groesse, höchstens 1 + 4 × len Blöcke je Blume) */
+export const blumeDmg = (dps: number, gr: number) => BLUME.share * dps * (BLUME.every / gr) / (1 + 4 * BLUME.len);
 export const TEE = { every: 45, ready: 0.55, dur: 12, speed: 1.2, energy: 12 };
 export const WURZEL = { every: 13, max: 14, len: 90, woodEach: 5, hand: 3, pause: 25, most: 42 };
 
