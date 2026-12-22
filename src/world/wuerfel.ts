@@ -243,11 +243,11 @@ export class DiceGame {
     const label = this.res.t > 0 ? this.res.name : n > 0 && !c ? (n === 1 ? '1 Wurf' : `${n} Würfe`) : '';
     if (label) {
       const big = this.res.t > 0;
-      ctx.font = `${big ? 10 : 8}px "Pixel", monospace`; ctx.textAlign = 'center'; ctx.fillStyle = big ? this.res.col : '#ffd36a';
+      ctx.font = `${big ? 7 : 6}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.fillStyle = big ? this.res.col : '#ffd36a';
       ctx.globalAlpha = big ? Math.min(1, this.res.t) : 1;
       outlined(ctx, label, cx, top - 26 + (big ? -Math.round((4 - this.res.t) * 2) : Math.round(Math.sin(t * 1.5))));
       if (big && this.res.near) {
-        ctx.font = '8px "Pixel", monospace'; ctx.fillStyle = '#ffb070';
+        ctx.font = '6px Silkscreen, monospace'; ctx.fillStyle = '#ffb070';
         outlined(ctx, this.res.near, cx, top - 14 + (big ? -Math.round((4 - this.res.t) * 2) : 0));
       }
       ctx.globalAlpha = 1; ctx.textAlign = 'left';
@@ -363,7 +363,7 @@ export class DiceGame {
     if (this.ladderFx.t > 0 && !L) {
       const tb = this.g.boardHall?.stube?.tableAt?.();
       if (tb) {
-        ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = this.ladderFx.col;
+        ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = this.ladderFx.col;
         ctx.globalAlpha = Math.min(1, this.ladderFx.t);
         outlined(ctx, this.ladderFx.text, tb.x, tb.y + 16 - Math.round((3 - this.ladderFx.t) * 2));
         ctx.globalAlpha = 1; ctx.textAlign = 'left';
@@ -374,7 +374,7 @@ export class DiceGame {
       ctx.fillStyle = edge; ctx.fillRect(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2);
       ctx.fillStyle = fill; ctx.fillRect(r[0], r[1], r[2], r[3]);
     };
-    ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center';
+    ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center';
     // Stufen: erreichte golden, aktuelle hell mit warmem Schein, kommende dunkel
     for (let i = 0; i < LADDER.length; i++) {
       const r = [b.row[0] + i * 21, b.row[1], 19, 11];
