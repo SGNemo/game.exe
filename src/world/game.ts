@@ -105,6 +105,7 @@ import { Monsters } from './monsters';
 import { Cinema } from './cinema';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
+import { Drusen } from './drusen';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
@@ -554,6 +555,8 @@ export class Game {
   pets = new WildPets(this);
   /** Kuriositäten (Easter Eggs, world/curios.ts) */
   curios: Curios = new Curios(this);
+  /** Runde 45: Urkristall-Drusen und Welt-Ziele, nur nach einem Weltenbruch (world/drusen.ts) */
+  drusen: Drusen = new Drusen(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   digPlans = new DigPlans(this);
@@ -2787,7 +2790,7 @@ export class Game {
   // ---------------- Blöcke ----------------
   private colorOf(i: number) {
     const sp = this.field.special[i];
-    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' ? sp : this.field.ore(i)];
+    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' && sp !== 'urdruse' ? sp : this.field.ore(i)];
   }
 
   private chainDepth = 0;
@@ -2933,6 +2936,7 @@ export class Game {
     if (special === 'cage' || special === 'amber' || special === 'burrow') this.zoo.onBreak(x, y, f.depth(i), special);
     else this.zoo.onDig(x, y, false);
     if (special === 'curio') this.curios.onBreak(x, y);
+    if (special === 'urdruse') this.drusen.onBreak(x, y, f.depth(i));
     value *= this.zoo.valueMult();
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
@@ -4185,6 +4189,7 @@ export class Game {
     this.zoo.update(dt);
     this.pets.update(dt);
     this.curios.update(dt);
+    this.drusen.update(dt);
     this.cosmos.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
@@ -4545,6 +4550,7 @@ export class Game {
     this.monsters.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
+    this.drusen.render(ctx);
 
     // Runde 31 (Wunsch der Person: keine glatten Vektor-Linien quer durchs Bild): Laser als kurzer Pixel-Strahl,
     // der aus dem Block ein paar Blöcke weit herausschießt und in Stufen verblasst (Schaden bleibt die ganze Reihe/Spalte)
@@ -5255,7 +5261,7 @@ export class Game {
     for (const [x, y] of this.shownTorches()) if (!this.intro?.hidesTorch(x, y)) add(x, y - 4, 6);
     for (const [x, y, r] of this.ambience.lights) { const R = cells(r); if (R) add(x, y, R); }
     for (const [x, y, r] of this.scenery.lights) { const R = cells(r * 2.4); if (R) add(x, y, R); }
-    for (const src of [this.build.lights(), this.expedition.lights(), this.zoo.lights(), this.curios.lights()])
+    for (const src of [this.build.lights(), this.expedition.lights(), this.zoo.lights(), this.curios.lights(), this.drusen.lights()])
       for (const [x, y, r] of src) { const R = cells(r); if (R) add(x, y, R); }
     let n = 0;
     for (const k of this.krumel) { if (n++ > 200) break; add(k.x, k.y - 4, 3.6); }
@@ -5668,6 +5674,7 @@ export class Game {
     for (const [x, y, r] of this.expedition.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.zoo.lights()) light(x, y, r, 0.8);
     for (const [x, y, r] of this.curios.lights()) light(x, y, r, 0.8);
+    for (const [x, y, r] of this.drusen.lights()) light(x, y, r, 0.6);
     for (const [x, y, r] of this.rewards.lights()) light(x, y, r + Math.sin(t * 5 + x) * 3);
     for (const [x, y, r] of this.village.lights()) light(x, GROUND_Y + y, r, 0.7 - 0.3 * villageNightVeil(this.sky.day)); // Runde 28: nachts kleinere Lichtinseln, sonst ist das Dorf taghell
     for (const [x, y, r, a] of this.sky.lights) light(x, y, r, a);
@@ -6048,7 +6055,7 @@ export class Game {
   private blockAnim(i: number): string {
     const f = this.field;
     const sp = f.special[i];
-    if (sp && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
+    if (sp && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' && sp !== 'urdruse' && !((sp === 'treasure' || sp === 'ultra') && !f.exposed[i])) return sp;
     const ore = f.ore(i);
     // Runde 10: ab 200 m hat jede Kern-Schicht ihr eigenes Gestein (nur Optik, bleibt Magma)
     if (!sp && ore === 'magma' && f.depth0 + f.span >= 200) {

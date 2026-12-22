@@ -7,6 +7,7 @@
 // Automatiken, Sammlungen) und die Welt-Upgrades selbst. Rein und testbar; Fenster/Raum: ui/weltraum.ts.
 import type { GameState } from '../state';
 import { canKernbruch, doKernbruch, startRun } from './progress';
+import { claimWeltZiele, syncWelt } from './weltziele';
 import { kernsHere, newWelt, WELT_STEP, weltFx, type WeltState } from './weltfx';
 
 export { kernsHere, newWelt, weltFx, type WeltState };
@@ -76,6 +77,7 @@ export function doWeltenbruch(s: GameState, opts: { deep?: { kind: string; slot:
   if (!canWeltenbruch(s)) return 0;
   const gain = weltGain(s);
   const here = kernsHere(s);
+  claimWeltZiele(s); // was in der alten Welt geschafft ist, zahlt noch aus
   if (doKernbruch(s, opts) <= 0) return 0;
   const w = welt(s);
   w.n++;
@@ -89,6 +91,7 @@ export function doWeltenbruch(s: GameState, opts: { deep?: { kind: string; slot:
   k.ups = {};
   k.mem = {};
   k.best = 0;
+  syncWelt(s); // Runde 45: Welt-Ziele beginnen neu
   startRun(s); // neu starten, damit der Lauf ohne die alten Kern-Startboni beginnt
   return gain;
 }
