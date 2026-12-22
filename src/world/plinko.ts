@@ -373,7 +373,7 @@ export class PlinkoExtras {
         else g.addOre(v0, x, y, true);
         this.startFever(this.ps.feverDur, 3);
         noteMoment(s, 'jackpot', 'Jackpot 777!', 35, '#ff5f6d');
-        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${oreTxt(v)} · Fieber ×3`, life: 4, color: '#ff5f6d' };
+        g.banner = { text: 'JACKPOT 777!', sub: `+1 Booster-Pack · +${JACKPOT_KEYS} Schlüssel · +${oreTxt(v)} · Fieber ×3`, life: 4, color: '#ff5f6d', keep: true };
         return 'JACKPOT!';
       }
       case 'tokens': {
@@ -404,7 +404,7 @@ export class PlinkoExtras {
     if (kern) { s.kern.shards += kern; s.kern.total += kern; }
     noteMoment(s, 'vier', 'Vierling!', 40, '#ffe066');
     const sub = `+${VIER_PACKS} Booster-Pack${kern ? ` · +${kern} Kernsplitter` : ''} · Drillings-Gewinn ×4`;
-    g.banner = { text: sym === 'seven' ? 'MEGA-JACKPOT 7777!' : 'VIERLING!', sub, life: 4, color: '#ffe066' };
+    g.banner = { text: sym === 'seven' ? 'MEGA-JACKPOT 7777!' : 'VIERLING!', sub, life: 4, color: '#ffe066', keep: true };
     return 'VIERLING';
   }
 
@@ -499,7 +499,7 @@ export class PlinkoExtras {
             tier = Math.max(tier, 2);
             s.gamble.bonusRounds = (s.gamble.bonusRounds || 0) + 1;
             noteMoment(s, 'bonusrunde', 'Bonus-Runde!', 25, '#ffe066');
-            g.banner = { text: 'BONUS-RUNDE!', sub: `3 Sterne: ${n} Freispiele, jeder Gewinn ×${freeSpinMult(this.build)}`, life: 3.2, color: '#ffe066' };
+            g.banner = { text: 'BONUS-RUNDE!', sub: `3 Sterne: ${n} Freispiele, jeder Gewinn ×${freeSpinMult(this.build)}`, life: 3.2, color: '#ffe066', keep: true };
           }
         }
         s.gamble.best = Math.max(s.gamble.best, Math.min(3, tier));

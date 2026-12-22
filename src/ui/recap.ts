@@ -119,7 +119,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   // Runde 9: Vergleich mit dem Lauf davor (+/- je Zahl)
   const prevR = (s.kern.hist || []).find(h => h.n === r.n - 1);
   const prevTiles = prevR ? new Map(tiles(prevR).map(tl => [tl.id, tl.value])) : null;
-  if (prevR) p.querySelector('.rc-sub')!.insertAdjacentHTML('beforeend', ` · <span class="rc-dim">▲▼ = Vergleich mit Lauf #${prevR.n}</span>`);
+  if (prevR) p.querySelector('.rc-sub')!.insertAdjacentHTML('beforeend', ` · <span class="rc-dim">▲▼ = je Minute gegen Lauf #${prevR.n}</span>`);
   for (const tl of tiles(r)) {
     const el = document.createElement('div');
     const rec = tl.rec && r.records.includes(tl.rec);
@@ -129,7 +129,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     el.appendChild(recapIcon(tl.icon));
     el.insertAdjacentHTML('beforeend', `<b>0</b><small>${esc(tl.label)}</small>${rec ? '<i class="rc-stamp">REKORD!</i>' : ''}`);
     const pv = prevTiles?.get(tl.id);
-    if (pv !== undefined) el.insertAdjacentHTML('beforeend', deltaHtml(tl.id, tl.value, pv));
+    if (pv !== undefined && prevR) el.insertAdjacentHTML('beforeend', deltaHtml(tl.id, tl.value, pv, r.sec, prevR.sec));
     box.appendChild(el);
   }
   // Held des Laufs
@@ -182,15 +182,21 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   animate(p);
 }
 
-/** Kleine Zeile unter einer Kachel: Vergleich mit dem Lauf davor. Bei der Laufzeit ist weniger besser. */
-function deltaHtml(id: string, v: number, prev: number): string {
+/**
+ * Kleine Zeile unter einer Kachel: Vergleich mit dem Lauf davor. Bei der Laufzeit ist weniger besser.
+ * Runde 46 (Kritiker: kurze Läufe zeigten fast nur rote Minuszahlen): Zähler (Erz, Blöcke, Monster …)
+ * je Minute vergleichen, Tiefe und Laufzeit wie bisher.
+ */
+function deltaHtml(id: string, v: number, prev: number, sec: number, prevSec: number): string {
+  const rate = id !== 'time' && id !== 'depth' && sec > 0 && prevSec > 0;
+  if (rate) { v = v / sec * 60; prev = prev / prevSec * 60; }
   const better = id === 'time' ? v < prev : v > prev;
-  if (Math.abs(v - prev) < 1e-9 || (prev > 0 && Math.abs(v - prev) / prev < 0.005)) return '<i class="rc-delta same">wie zuvor</i>';
+  if (Math.abs(v - prev) < 1e-9 || (prev > 0 && Math.abs(v - prev) / prev < 0.03)) return '<i class="rc-delta same">wie zuvor</i>';
   const pct = prev > 0 ? Math.round((v / prev - 1) * 100) : 0;
   const txt = id === 'time' ? `${v < prev ? '−' : '+'}${fmtShort(Math.abs(v - prev))}`
     : id === 'depth' ? `${v > prev ? '+' : '−'}${Math.round(Math.abs(v - prev))} m`
-    : prev > 0 && Math.abs(pct) < 1000 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %` : `${v > prev ? '+' : '−'}${fmt(Math.abs(v - prev))}`;
-  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="Vergleich mit dem Lauf davor">${better ? "▲" : "▼"} ${txt}</i>`;
+    : prev > 0 && Math.abs(pct) < 1000 ? `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %` : prev > 0 && v > prev ? `×${fmt(Math.round(v / prev))}` : `${v > prev ? '+' : '−'}${fmt(Math.abs(v - prev))}`;
+  return `<i class="rc-delta ${better ? 'up' : 'down'}" title="${rate ? 'je Minute, verglichen mit dem Lauf davor' : 'Vergleich mit dem Lauf davor'}">${better ? "▲" : "▼"} ${txt}</i>`;
 }
 
 /** Ehrung: neue Einträge der Ruhmeshalle aus diesem Lauf als Statuen/Porträts, die sich verbeugen. */

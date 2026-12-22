@@ -506,10 +506,10 @@ export class Game {
    * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
    * und überdeckt weder HUD noch Feld-Mitte. `game.banner = {...}` bleibt als Schreibweise gültig.
    */
-  set banner(b: { text: string; sub: string; life: number; color: string } | null) {
-    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2 });
+  set banner(b: { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null) {
+    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2, quiet: b.quiet, keep: b.keep });
   }
-  get banner(): { text: string; sub: string; life: number; color: string } | null { return null; }
+  get banner(): { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null { return null; }
   /**
    * Ruhiger Anfang (Runde 39): in den ersten Minuten eines neuen Spiels landen Stimmungs-Meldungen
    * (neue Höhle, Seitenhöhle, Oberwelt) nur im Verlauf, damit Tipps und Ziele nicht untergehen.
@@ -2981,7 +2981,9 @@ export class Game {
       sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
     }
     const head = before === 0 ? `${RARITY[r.rarity].name}es Fundstück!` : lvl > before ? `Fundstück Level ${lvl}!` : 'Fundstück!';
-    this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col };
+    // Runde 46: nur neue und große Fundstücke in der Spur, Wiederholungen nur im Verlauf (Schwebe-Text bleibt)
+    const news = before === 0 || big;
+    this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col, keep: news, quiet: !news };
     this.st = computeStats(this.s);
     this.emit('relic', r.id);
   }
@@ -2995,8 +2997,9 @@ export class Game {
     const first = this.s.ultra === 1 && !Object.values(this.s.ultraUps || {}).some(v => v > 0);
     if (first) this.momentAt = { x, y, t: this.time };
     this.banner = first
-      ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff' }
-      : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
+      ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff', keep: true }
+      : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff', quiet: true };
+    if (!first) this.float(x, y - 14, 'Ultra-Punkt!', '#b6f0ff', 9);
     this.shake = Math.max(this.shake, 8);
     this.emit('ultra');
   }
