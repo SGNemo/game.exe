@@ -9,6 +9,7 @@
 // Belohnung = 60 s Erz-Einkommen, von Hand abgeholt 100 s (+10 % je Herz, höchstens +50 %), neues Herz: 2 Gems,
 // beste Freundschaft (5 Herzen): einmal ein Booster-Pack. Läuft nur im echten Spiel (nicht im Bot).
 import type { GameState } from '../state';
+import { fmt } from '../format';
 import { buildUnlocked } from './village';
 import { isUnlocked } from './unlocks';
 
@@ -178,12 +179,12 @@ export function makeErrand(s: GameState, v: number, wish: string | null, salt: s
 export function errandText(e: Errand, bName = 'etwas Schönes'): string {
   const d = ERRAND_KINDS[e.kind];
   const t = d.text[Math.abs(e.v + e.t0) % d.text.length | 0] ?? d.text[0];
-  return t.replace('{n}', String(e.goal)).replace('{b}', bName);
+  return t.replace('{n}', fmt(e.goal)).replace('{b}', bName);
 }
 /** Fortschritt als Text („12 / 40“), bei Einzel-Zielen leer */
 export function errandProgText(s: GameState, e: Errand): string {
   if (e.goal <= 1) return '';
-  return `${Math.min(e.goal, Math.floor(errandProg(s, e)))} / ${e.goal}`;
+  return `${fmt(Math.min(e.goal, Math.floor(errandProg(s, e))))} / ${fmt(e.goal)}`;
 }
 
 /** Erz-Belohnung (Sekunden Einkommen) je Herz-Zahl */
