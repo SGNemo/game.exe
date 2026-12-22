@@ -1,7 +1,8 @@
-/* Runde 8: Tagesaufgaben-Fenster, Lauf-Herausforderungen im Kern-Menü, HUD-Zeile der aktiven Herausforderung */
+/* Dorfbrett-Fenster und HUD-Zeile des schweren Lauf-Themas */
 #btn-daily .dailyico { color: #ffe066; font-size: 18px; line-height: 20px; text-align: center; }
 #btn-daily.done { animation: newly 1.6s ease-out 1; }
-#chalinfo { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; background: rgba(12,7,22,.9); border: 2px solid #a0542a; padding: 4px 10px; margin-top: 4px; font: 12px Silkscreen, monospace; color: #ffe6d4; clip-path: var(--notch); box-shadow: var(--bevel); pointer-events: none; }
+#chalinfo { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; background: rgba(12,7,22,.9); border: 2px solid #a0542a; padding: 4px 10px; margin-top: 4px; font: 12px Silkscreen, monospace; color: #ffe6d4; clip-path: var(--notch); box-shadow: var(--bevel); pointer-events: auto; cursor: pointer; }
+#chalinfo:hover { border-color: #ff8a4a; }
 #chalinfo[hidden] { display: none; }
 #chalinfo b { color: #ff8a4a; font-weight: normal; }
 #chalinfo span { color: var(--dim); font-size: 12px; }
@@ -18,23 +19,7 @@
 .dtask .swap { grid-column: 3; grid-row: 1 / span 3; }
 .dtask.done { border-color: #ffe066; }
 .dtask.done b { color: #ffe066; }
-.chals { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 8px 0 14px; }
-.chal { display: flex; flex-direction: column; gap: 4px; background: var(--panel2); border: 2px solid var(--line2); padding: 8px 10px; clip-path: var(--notch); }
-.chal.active { border-color: #ff8a4a; box-shadow: 0 0 0 2px #ff8a4a inset; }
-.chal b { color: #ffd0a0; }
-.chal .stars { letter-spacing: 1px; }
-.chal .stars i { font-style: normal; }
-.chal .stars .on { color: #ffd04d; }
-.chal .stars .off { color: #4a3a5e; }
-.chal small { color: var(--dim); }
-.chal small.rw { color: #9fe3a0; }
-.chal button { align-self: flex-start; margin-top: auto; }
 .shop.titles .item.earn small { display: block; color: var(--dim); font-size: 12px; }
-.chal:has(.cbadge) { display: grid; grid-template-columns: 48px 1fr; column-gap: 10px; align-content: start; }
-.chal:has(.cbadge) > * { grid-column: 2; }
-.chal .cbadge { grid-column: 1 !important; grid-row: 1 / span 4; width: 48px; height: 48px; }
-.chal:has(.cbadge) button { justify-self: start; margin-top: 4px; }
-.chal .cbadge canvas, .dtask .dchk canvas, .dchest canvas, #btn-daily .ico canvas { image-rendering: pixelated; display: block; }
 .dtask .dchk.spr { border: 0; }
 .dchest { display: flex; align-items: center; gap: 10px; }
 /* Runde 47: Dorfbrett (Bitten und Dorfkiste) */
@@ -55,3 +40,4 @@
 .dpick canvas { image-rendering: pixelated; display: block; }
 .dtask { grid-template-columns: 46px 1fr auto; }
 .dtask .dchk { width: 45px; height: 42px; }
+.dtask .dchk canvas, .dchest canvas, #btn-daily .ico canvas { image-rendering: pixelated; display: block; }
