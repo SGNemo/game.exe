@@ -2906,7 +2906,7 @@ export class Game {
     this.hitter = k;
     for (const j of cand.slice(0, st.moonN)) {
       this.hit(j, p);
-      if (!this.headless) { const [jx, jy] = f.center(j); this.moonBeams.push({ x: jx, y: jy, t: 0.7 }); }
+      if (!this.headless) { const [jx, jy] = f.center(j); if (!this.fogAt(jx, jy)) this.moonBeams.push({ x: jx, y: jy, t: 0.7 }); } // im Dunkeln wären es nur lose Linien
     }
     this.hitter = null;
     k.cast = 0.8;
@@ -5534,7 +5534,7 @@ export class Game {
       // Treffer: der Block ruckt kurz (klingt mit dem weißen Blitz ab)
       const fl = f.flash[i];
       const bx = fl > 0 ? x + Math.sin(t * 85 + i) * fl * 1.3 : x, by = fl > 0 ? y + Math.cos(t * 67 + i) * fl * 0.7 : y;
-      if (sp === 'rubble' || sp === 'crust') ZoneFx.drawBlock(ctx, sp, i, bx, by);
+      if (sp === 'rubble' || sp === 'crust') this.zones.drawBlock(ctx, sp, i, bx, by);
       else if (isBlockKind(sp)) this.blocks.draw(ctx, i, bx, by, t);
       else if (!sp && f.vein[f.anchor(i)] && (oreA = this.oreRockAnim(i, anim))) {
         // Runde 12: Erz sitzt im Gestein drumherum (Sheet ore_rock, `<erz>@<gestein>`); Fuge wie im Fels
@@ -5598,7 +5598,7 @@ export class Game {
       }
       if (this.blend && !(sp === 'rubble' || sp === 'crust')) this.shadeLayer.cell(ctx, i, bx - BLOCK / 2, by - BLOCK / 2);
       if (crackFrame >= 0 && !(this.crackNew && drawCrack(ctx, hh, crackFrame, bx, by))) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
-      if (rimOn) this.rim(ctx, f, i);
+      if (rimOn && sp !== 'crust') this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
       const dn = this.denyFx.get(i);
       if (dn !== undefined) this.drawDeny(ctx, x, y, dn);
