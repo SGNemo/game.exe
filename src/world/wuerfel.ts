@@ -150,6 +150,8 @@ export class DiceGame {
         text: `Würfelbecher: ${p.name}`,
         sub: first ? `${parts.join(' · ')} · alle ${WURF_MIN} min ein Wurf, Klick auf den Spieltisch würfelt selbst` : `${parts.join(' · ')}${c.manual ? '' : ' · ein Gast hat gewürfelt'}`,
         color: col, life: 3.5,
+        // Runde 46: kleine Gast-Würfe nur im Verlauf
+        quiet: !c.manual && !first && !big, keep: first || big,
       });
     }
   }

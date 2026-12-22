@@ -405,7 +405,7 @@ export class ExpeditionPlus {
     g.sparkle(x, y, 24);
     g.shake = Math.max(g.shake, 5);
     sfx(first ? 'epic' : 'relic');
-    g.banner = { text: (first ? 'Neu entdeckt: ' : '') + def.name + '!', sub: parts.join(' · '), life: 3.6, color: def.color };
+    g.banner = { text: (first ? 'Neu entdeckt: ' : '') + def.name + '!', sub: parts.join(' · '), life: 3.6, color: def.color, keep: first };
     this.addRuf(goalRuf(kind), x, y);
     this.note('goal', kind, x, y);
     this.note('anygoal', undefined, x, y);

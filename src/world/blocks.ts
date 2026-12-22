@@ -58,7 +58,7 @@ export class BlockFx {
       if (!k || seen[k]) continue;
       seen[k] = 1;
       const def = BLOCK_KINDS[k];
-      g.rewards.toast({ text: 'Neu: ' + def.name, sub: def.hint, color: def.color });
+      g.rewards.toast({ text: 'Neu: ' + def.name, sub: def.hint, color: def.color, keep: true });
       const [x, y] = f.center(i);
       g.ring(x, y, def.color, 20);
       g.momentAt = { x, y, t: g.time };
