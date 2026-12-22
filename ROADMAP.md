@@ -15,6 +15,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
+## Runde 47: Jede Welt spielt sich anders (fertig, v0.10.313)
+
+- Kritiker-Paket 3: Feld sieht in jeder Welt anders aus, jede Welt hat eine eigene Regel, der erste Weltenbruch schaltet die Weltenkraft frei.
+- Ideen: Upgrades für die Weltenkraft in der Kristallgrotte, eigene Musik je Welt, Bot-Szenario nach dem Weltenbruch.
+
 ## Runde 47: Schwache alte Mechaniken überarbeitet (fertig, v0.10.311)
 
 - **Dorfbrett** ersetzt Tagesaufgaben und Bewohner-Bitten (zweimal dieselbe Mechanik): Bitten laufen von selbst mit, Geschenk anklicken oder abwarten, jede fünfte füllt eine Dorfkiste (1 aus 3).

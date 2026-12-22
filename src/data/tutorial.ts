@@ -178,6 +178,8 @@ export const MID_TIPS: TipDef[] = [
     where: 'Im Feld, Mine, Reiter Kampf hilft', targets: ['tab:kampf', 'world:field'], when: s => (s.monster?.bosses || 0) > 0 || anyOf(s.monster?.wardens) },
   { id: 'm_stube', kind: 'neu', title: 'Ein Stuben-Krümel', text: 'Ein verirrter Krümel wohnt jetzt in der Spielstube und hilft beim Glücksspiel.',
     where: 'Beim Nagelbrett: Klick auf ihn zeigt, was er kann', targets: ['world:board'], when: s => (s.stubeKr?.length || 0) > 0 },
+  { id: 'm_weltkraft', kind: 'neu', title: 'Neu: Weltenkraft', text: 'Jede Welt hat eine eigene Regel und Kraft. Ist der Kristall voll, klick ihn an.',
+    where: 'Knopf neben den Kugeln', targets: ['#weltkraft'], when: s => (s.welt?.n || 0) > 0 },
 ];
 /** Merker im Spielstand für MID_TIPS (ältere Stände: was schon gilt, ist gesehen). */
 export const MID_TIPS_VER = 1;

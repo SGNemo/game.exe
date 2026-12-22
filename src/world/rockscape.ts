@@ -203,7 +203,7 @@ const mixAbgr = (a: number, b: number, t: number): number => {
 /** Helligkeits-Leiter (× Grundfarbe): Umriss, dunkel, mittel, hell, Licht. Mittel ≈ Blöcke, etwas fester. */
 const LADDER = [0.4, 0.78, 0.88, 0.97, 1.18];
 /** Fuge zwischen Brocken (weicher als ein Umriss), Tönung durch die Stil-Palette, Saum-Breite zu Blöcken in Pixeln. */
-const CRACK = 0.56, TINT = 0.24, SEAM = 3;
+const CRACK = 0.56, TINT = 0.24, SEAM = 3, WELT_TINT = 0.55;
 /** Motive im Fels: so viel Stein scheint durch (dezent). */
 const MOTIF_FADE = 0.45;
 const VS = 6; // Brocken-Größe in Pixeln (früher 8)
@@ -775,7 +775,7 @@ export class Rockscape {
   private key(f: Field): string {
     let h = 0, n = 0;
     for (let i = 0; i < f.solid.length; i++) if (this.isRock(f, i)) { h = (Math.imul(h, 31) + i) | 0; n++; }
-    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}|${motifArt.on}`;
+    return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}|${motifArt.on}|${this.g.weltLook.id}`;
   }
 
   /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). null = neue Ebene, Bild noch im Bau. */
@@ -874,7 +874,7 @@ export class Rockscape {
     }
     c.dist = dist;
     // Grundfarbe je Zelle (auch Blöcke, damit der Übergang weich wird)
-    const base = new Float32Array(N * 3), rv = this.g.rockVariety;
+    const base = new Float32Array(N * 3), rv = this.g.rockVariety, wl = this.g.weltLook.look;
     for (let j = 0; j < N; j++) {
       if ((j & 511) === 511) yield;
       const x = j % cols, y = (j - x) / cols, rock = this.g.shownRock(j);
@@ -886,6 +886,10 @@ export class Rockscape {
         const [pr, pg, pb] = parseCol(FELS_PAL[stil[j]][3]);
         const l0 = lum(r, gg, bb), l1 = Math.max(1, lum(pr, pg, pb)), k = l0 / l1;
         r += (pr * k - r) * TINT; gg += (pg * k - gg) * TINT; bb += (pb * k - bb) * TINT;
+        if (wl) { // Runde 47: Fels in der Farbe der Welt, Helligkeit bleibt
+          const [wr, wg, wb] = parseCol(wl.rock), q = lum(r, gg, bb) / Math.max(1, lum(wr, wg, wb));
+          r += (wr * q - r) * WELT_TINT; gg += (wg * q - gg) * WELT_TINT; bb += (wb * q - bb) * WELT_TINT;
+        }
       }
       base[j * 3] = r; base[j * 3 + 1] = gg; base[j * 3 + 2] = bb;
     }
@@ -1080,8 +1084,9 @@ export class Rockscape {
       const purple = st === 'kristall' || st === 'riss' || st === 'leere';
       // oben offen: Moos/Gras (Schnee, Kristallflaum, Asche), Pilzchen, Kiesel, Schnecke
       if (open(x, y - 1)) {
-        const mossC = cool ? (st === 'see' ? '#3a8a7a' : '#4f7a36') : st === 'eis' ? '#cfeaff' : st === 'jade' ? '#3aa070' : purple ? '#7a5ac0' : '#5a4a50';
-        const mossL = cool ? (st === 'see' ? '#6ad0b0' : '#7aa84a') : st === 'eis' ? '#ffffff' : st === 'jade' ? '#7dffc0' : purple ? '#b090ff' : '#8a7a7a';
+        const wm = this.g.weltLook.look?.moss; // Runde 47: Bewuchs je Welt
+        const mossC = wm ? wm[0] : cool ? (st === 'see' ? '#3a8a7a' : '#4f7a36') : st === 'eis' ? '#cfeaff' : st === 'jade' ? '#3aa070' : purple ? '#7a5ac0' : '#5a4a50';
+        const mossL = wm ? wm[1] : cool ? (st === 'see' ? '#6ad0b0' : '#7aa84a') : st === 'eis' ? '#ffffff' : st === 'jade' ? '#7dffc0' : purple ? '#b090ff' : '#8a7a7a';
         // runde Ecken frei lassen (dort ist der Fels abgerundet)
         const ka = open(x - 1, y) ? 4 : 0, kb = open(x + 1, y) ? BLOCK - 4 : BLOCK;
         for (let k = ka; k < kb; k += 2) {
