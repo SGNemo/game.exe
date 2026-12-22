@@ -26,6 +26,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - [x] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau, Expeditions-Ziele)
 - Kandidaten für später: Eisen- und Tresor-Blöcke, Förderkorb-Kabine, Trampolin, Teile des Basislagers.
 
+## Runde 49: Welten auch oben (fertig)
+
+- Himmel, ferne Landschaft, Dorfrand und Häuser sehen in jeder der fünf Welten anders aus, dazu eine Meldung beim Ankommen.
+- Ideen: eigene Tiere und Besucher je Welt oben, Gebäude-Farben je Welt, kleine Ankunfts-Szene nach dem Weltenbruch.
+
 ## Runde 48: Jeder Kernbruch bringt etwas zum Spielen (fertig)
 
 - Lauf 3: Grabwurm (losschicken, füttern). Lauf 4: Tiefbrett geschenkt. Lauf 5: Stollenkarte (Weg nach unten wählen). Vorschau im Kernbruch-Fenster.

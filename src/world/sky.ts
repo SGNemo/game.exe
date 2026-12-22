@@ -93,13 +93,16 @@ export class Sky {
     // Runde 10: Himmel-Tönung je Oberwelt-Biom (nach Kernbruch zieht das Dorf um)
     const sf = g.surface, tint = sf?.biome.tint;
     if (tint && tint.k > 0) { hi = mixc(hi, tint.hi, tint.k * (0.5 + 0.5 * d)); lo = mixc(lo, tint.lo, tint.k * (0.35 + 0.65 * Math.max(d, tw))); }
+    // Runde 49: Farbton der Welt nach einem Weltenbruch (nachts dunkler Ton, damit es Nacht bleibt)
+    const welt = g.weltOben?.look;
+    if (welt) { const m = 0.42 + 0.58 * Math.max(d, tw * 0.8); hi = mixc(hi, welt.hi.map(c => c * m), welt.k); lo = mixc(lo, welt.lo.map(c => c * m), welt.k * 0.9); }
     // Frühe Oberwelt-Stufen: Himmel ruhiger und blasser, wird mit dem Fortschritt satter
     const rich = sf ? 0.75 + 0.25 * Math.min(1, sf.level / 2) : 1;
     this.hi = hi; this.lo = lo;
     ctx.globalAlpha = (0.55 + 0.4 * Math.max(de, hg * 0.8)) * rich;
     // Runde 48: Stufen stoßen auf ganzen Bildschirm-Pixeln genau aneinander (der Himmel ist durchscheinend: jede
     // Überlappung wäre eine helle Linie quer über den Himmel, jede Lücke eine dunkle)
-    const sc = ctx.getTransform().d || 1, edge = (y: number) => top + Math.round((y - top) * sc) / sc;
+    const tf = ctx.getTransform(), sc = tf.d || 1, edge = (y: number) => (Math.round(y * sc + tf.f) - tf.f) / sc;
     const y1 = GROUND_Y, yTop = Math.max(top, GROUND_Y - SKY_H);
     if (top < yTop) { ctx.fillStyle = `rgb(${hi.map(Math.round).join(',')})`; ctx.fillRect(x0, top, w, edge(yTop) - top); }
     const bh = SKY_H / BANDS;
@@ -215,6 +218,7 @@ export class Sky {
           if (warm > 0.03) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y + c.sc, { scale: c.sc, alpha: warm * 0.5 * c.a, tint: '#c47a86' });
           if (d < 1) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y, { scale: c.sc, alpha: 0.75 * (1 - de) * c.a });
           if (d > 0) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: (0.5 + 0.15 * tw) * de * c.a });
+          if (welt) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: 0.2 * c.a, tint: welt.cloud });
         }
       }
     }
