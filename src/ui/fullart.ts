@@ -2,6 +2,8 @@
 // (Höhle mit Laterne, Nagelbrett, Nachthimmel, Schmiede, Gestein, Burg …), das Karten-Bild groß davor, dunkler Rand.
 // Gemalt einmal je Karte in 40×56 Sprite-Pixeln (wie der normale Kartenrahmen), dann ganzzahlig hochskaliert.
 // Stil: dunkel und gemütlich, warmes Licht, keine grellen Flächen.
+import { WELT_ARTEN } from '../data/weltfx';
+import { WELT_OF_CARD } from '../data/weltregel';
 import { hasAnim, spriteCanvas } from '../assets';
 import { RARITY, type CardDef, type Rarity } from '../data/cards';
 import { esc } from './modal';
@@ -72,6 +74,12 @@ function stars(p: Pix, r: () => number, n: number, col: RGB, maxY: number) {
 }
 
 /** Höhle mit Laterne: Felswände links/rechts, Tropfsteine, Boden mit Kieseln (Krümel-Arten). */
+/** Runde 48: Weltkarten leuchten in der Farbe ihrer Welt. */
+function weltGlow(id: string): RGB | null {
+  const w = WELT_ARTEN.find(a => a.id === WELT_OF_CARD[id]);
+  return w ? hex(w.color) : null;
+}
+
 function sceneCave(p: Pix, r: () => number, glow: RGB, rock: RGB) {
   const dark = mix(rock, INK, 0.55), lit = mix(rock, glow, 0.25);
   p.glow(20, 30, 20, glow, 0.45);
@@ -204,6 +212,7 @@ export function paintFullArt(def: CardDef): HTMLCanvasElement {
   else if (k === 'Werkzeug') sceneForge(p, r, glow);
   else if (k === 'Würfel-Block') sceneStrata(p, r, glow, mix(rock, [90, 80, 100], 0.6));
   else if (k === 'Held') sceneCastle(p, r, glow);
+  else if (k === 'Weltsplitter') sceneStrata(p, r, weltGlow(def.id) ?? glow, mix(rock, [70, 60, 90], 0.6));
   else sceneSky(p, r, glow);
   // Rahmen: dunkler Rand, innen ein Strich in Seltenheits-Farbe, Ecken-Funkel
   const rc = hex(RARITY[def.rarity].color);

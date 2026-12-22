@@ -217,3 +217,9 @@
 .acard.fullart .facount { position: absolute; right: calc(2 * var(--u)); top: calc(7.5 * var(--u)); z-index: 3; font: 12px/1 Silkscreen, monospace;
   color: #0c0812; background: #ffd27a; padding: 2px 4px; box-shadow: 1px 1px 0 #000; }
 @media (prefers-reduced-motion: reduce) { .pcard.fullart.fashow, .pcard.fullart .fashine::before { animation: none; } }
+
+/* Runde 48: Weltkarten. Strahlen in der Farbe ihrer Welt (--rc0 kommt aus packs.ts), weicher Schein ringsum */
+.pslot .pcard.wk, .acard.wk:not(.unknown) { filter: drop-shadow(0 0 calc(1.4 * var(--u)) rgba(var(--rc0), .6)); }
+.pcard.wk .pi .pibg { background:
+  radial-gradient(circle at 50% 50%, rgba(var(--rc0), .5), transparent 42%),
+  repeating-conic-gradient(from 0deg, rgba(var(--rc0), .24) 0 8deg, rgba(200,110,255,.12) 8deg 12deg, transparent 12deg 26deg); }

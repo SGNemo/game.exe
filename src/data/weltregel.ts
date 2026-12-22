@@ -27,6 +27,30 @@ export const WELT_REGELN: Record<string, WeltRegel> = {
     kraft: 'Glutwelle', kraftText: 'Viele freie Blöcke fangen auf einmal Feuer.',
   },
 };
+/**
+ * Runde 48: Weltkarten (eine je Welt, Album-Set „Weltensplitter“). Mit Karte wirkt die Regel ihrer Welt auch in jeder
+ * anderen Welt, schwächer (`echo`); in der eigenen Welt wirkt sie stärker. Stärke 1 = Regel wie in ihrer Welt ohne Karte.
+ */
+export const WELT_CARD: Record<string, string> = { amethyst: 'w_amethyst', gold: 'w_gold', tuerkis: 'w_tuerkis', rosen: 'w_rosen', glut: 'w_glut' };
+export const WELT_OF_CARD: Record<string, string> = Object.fromEntries(Object.entries(WELT_CARD).map(([w, c]) => [c, w]));
+export const ECHO_BASE = 0.25;
+export const ECHO_STEP = 0.03;
+export const ECHO_MAX = 0.6;
+export const NATIVE_STEP = 0.04;
+/** Stärke der Regel in einer anderen Welt bei Karten-Level `lvl` (0 = keine Karte). */
+export const echoPow = (lvl: number) => (lvl > 0 ? Math.min(ECHO_MAX, ECHO_BASE + ECHO_STEP * (lvl - 1)) : 0);
+/** Stärke der Regel in ihrer eigenen Welt. */
+export const nativePow = (lvl: number) => 1 + NATIVE_STEP * Math.max(0, lvl);
+/** Stärke der Regel `rule` in der Welt `current` (beide Welt-Ids), `cards` = Karten-Level. */
+export function regelPow(rule: string, current: string, cards: Record<string, number>): number {
+  const lvl = cards[WELT_CARD[rule]] || 0;
+  return rule === current ? nativePow(lvl) : echoPow(lvl);
+}
+/** Neue Weltkarte im Pack: nach dem Weltenbruch hat jedes Pack diese Chance auf die Karte der aktuellen Welt. */
+export const WELT_PULL = 0.15;
+/** Weltenkraft: Set „Weltensplitter“ lädt sie schneller, höchstens so viel. */
+export const KRAFT_RATE_MAX = 0.6;
+
 export const regelOf = (id: string | undefined): WeltRegel | null => (id && WELT_REGELN[id]) || null;
 
 /** Weltenkraft: lädt so viele Sekunden, danach löst sie auf Klick aus oder nach KRAFT_WAIT s von selbst. */
@@ -40,10 +64,10 @@ export const RANKE = { every: 4, max: 18, life: 24, dmg: 1.2, mult: 2, kraft: 12
 export const GLUT = { chance: 0.14, power: 3, kraft: 12, kraftPower: 6 };
 
 /** Laden der Weltenkraft (in s.welt.kraft, 0 … KRAFT_SEC). Gibt true, wenn sie jetzt von selbst auslöst. */
-export function stepKraft(w: WeltState, dt: number, auto: boolean): boolean {
+export function stepKraft(w: WeltState, dt: number, auto: boolean, rate = 0): boolean {
   if (!(w.n > 0)) return false;
   const top = KRAFT_SEC + KRAFT_WAIT;
-  w.kraft = Math.min(top, (w.kraft || 0) + dt);
+  w.kraft = Math.min(top, (w.kraft || 0) + dt * (1 + Math.min(KRAFT_RATE_MAX, Math.max(0, rate))));
   return w.kraft >= top || (auto && w.kraft >= KRAFT_SEC);
 }
 export const kraftReady = (w: WeltState | undefined) => !!w && w.n > 0 && (w.kraft || 0) >= KRAFT_SEC;

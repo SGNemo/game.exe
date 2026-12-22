@@ -43,6 +43,10 @@ PAL = {
     'S': '#c8d4ff', 's': '#7a86c8',
     # Rosa
     'Q': '#ffc0dc', 'z': '#f070a8',
+    # Runde 48 Weltkarten: Amethyst, Stein, dunkles Rosenrot
+    'A': '#efe2ff', 'a': '#b890ff', 'i': '#7c56d4', 'I': '#48308c',
+    'L': '#9a92aa', 'l': '#6a6280',
+    'Z': '#b8357a', '9': '#6e1e4a',
 }
 
 
@@ -366,11 +370,208 @@ def kette():
     return finish(g)
 
 
+# ---------------------------------------------------------------- Runde 48: Weltkarten (eine je Welt)
+def crystal(g, cx, top, base, hw, slope=0.0):
+    """Kristall-Nadel: Spitze oben, linke Fläche im Licht, rechte im Schatten, Kante dunkel."""
+    for y in range(top, base + 1):
+        w = min(hw, (y - top) * 0.75 + 0.5)
+        c = cx + slope * (base - y)
+        x0, x1 = round(c - w), round(c + w)
+        for x in range(x0, x1 + 1):
+            dx = x - c
+            col = 'A' if dx < -w / 3 else 'a' if dx <= w / 4 else 'i'
+            if x == x1 and w >= 1.5:
+                col = 'I'
+            g.p(x, y, col)
+        # Mittelkante als feine helle Linie, ab und zu ein Funkeln im Kristall
+        if y > top + 2 and (y - top) % 4 == 1:
+            g.p(round(c - w / 3), y, 'w')
+    g.p(round(cx + slope * (base - top)), top, 'A')
+
+
+def w_amethyst():
+    g = G(W, H)
+    # Felsbrocken als Sockel
+    g.d(13, 17, 10, 2, 'l', lambda x, y: 'L' if y < 0 and x < 4 else '3' if y > 0 and x > 2 else 'l')
+    for x in (6, 10, 15, 19):
+        g.p(x, 17, '3')
+    # drei Kristall-Nadeln, die mittlere am größten
+    crystal(g, 6.5, 6, 15, 2.2, -0.22)
+    crystal(g, 19.5, 5, 15, 2.2, 0.22)
+    crystal(g, 13, 1, 16, 3.2)
+    # kleine Kristalle am Fuß
+    crystal(g, 9.5, 12, 16, 1.2, -0.3)
+    crystal(g, 16.5, 12, 16, 1.2, 0.3)
+    # Klang: gepunktete Bögen laufen nach außen
+    for x0, sgn in ((2, -1), (23, 1)):
+        for k, y in enumerate(range(5, 13)):
+            if k % 3 != 2:
+                g.p(x0 + sgn * (1 if 7 <= y <= 10 else 0), y, 'a' if k % 2 else 'S')
+    for x, y in ((0, 7), (0, 9), (25, 6), (25, 9)):
+        g.p(x, y, 's')
+    sparkle(g, 9, 2, 'w', 'a')
+    return finish(g)
+
+
+def stone_block(g, x, y, w, h, ramp=('L', 'l', '3', '2')):
+    """Runder Steinblock: Licht oben links, Schatten unten rechts, ein paar Risse."""
+    g.r(x + 1, y, w - 2, h, ramp[1]); g.r(x, y + 1, w, h - 2, ramp[1])
+    g.r(x + 1, y, w - 2, 1, ramp[0]); g.r(x, y + 1, 1, h - 3, ramp[0])
+    g.r(x + 1, y + h - 1, w - 2, 1, ramp[2]); g.r(x + w - 1, y + 2, 1, h - 3, ramp[2])
+    g.p(x + w - 2, y + h - 2, ramp[3])
+
+
+def w_gold():
+    g = G(W, H)
+    # vier Blöcke: oben links reines Gold, das Gold kriecht in die Nachbarn
+    stone_block(g, 2, 1, 10, 8, ('Y', 'y', 'n', 'N'))
+    for x, y in ((4, 3), (8, 5), (6, 6)):
+        g.p(x, y, 'n')
+    g.p(4, 2, 'w'); g.p(5, 2, 'Y')
+    stone_block(g, 13, 1, 10, 8)
+    stone_block(g, 2, 10, 10, 8)
+    stone_block(g, 13, 10, 10, 8)
+    # Goldadern von der Kante des Goldblocks hinein
+    for pts in (((13, 3), (15, 4), (16, 3), (18, 5), (19, 5)), ((13, 6), (14, 7), (16, 7)),
+                ((4, 10), (5, 12), (4, 13), (6, 15)), ((8, 10), (8, 12), (9, 13)),
+                ((13, 10), (14, 11), (15, 11))):
+        for a, b in zip(pts, pts[1:]):
+            g.l(a[0], a[1], b[0], b[1], 'y')
+        g.p(pts[0][0], pts[0][1], 'Y')
+    for x, y in ((16, 4), (5, 14), (18, 6)):
+        g.p(x, y, 'n')
+    # Funken springen über
+    sparkle(g, 12, 0, 'w', 'Y'); sparkle(g, 12, 9, 'Y', 'y'); sparkle(g, 23, 0, 'Y', 'y')
+    g.p(20, 13, 'y'); g.p(18, 15, 'Y')
+    return finish(g)
+
+
+def w_tuerkis():
+    g = G(W, H)
+    cx, cy = 13, 13
+    # Muschel: Fächer mit Rippen, Licht oben links
+    for y in range(2, 14):
+        for x in range(3, 24):
+            d = math.hypot(x - cx, (y - cy) * 1.05)
+            if d > 10.2:
+                continue
+            a = math.atan2(cy - y, x - cx)
+            band = int(a / (math.pi / 9))
+            edge = d > 9.2
+            if edge and (a % (math.pi / 9)) < 0.07:
+                continue  # Wellenkante zwischen den Rippen
+            col = 'P' if band % 2 == 0 else 'p'
+            if x > cx + 3 and col == 'p':
+                col = 'q'
+            if edge:
+                col = 'q' if x > cx else 'p'
+            g.p(x, y, col)
+    # Rippen als dunkle Linien vom Scharnier nach außen
+    for k in range(1, 9):
+        a = k * math.pi / 9
+        for r in range(4, 10):
+            x, y = round(cx + math.cos(a) * r), round(cy - math.sin(a) * r / 1.05)
+            if g.g(x, y) != '.':
+                g.p(x, y, 'q' if x <= cx + 3 else 'b')
+    for x in range(9, 18):
+        g.p(x, 13, 'q')
+    g.r(11, 14, 5, 2, 'p'); g.p(11, 15, 'q'); g.p(15, 15, 'q')
+    g.p(9, 5, 'w'); g.p(10, 4, 'w')
+    # Perle am Scharnier
+    ball(g, 13, 11, 2, ('C', 'c', 'd'))
+    # Wellen unten
+    for x in range(0, W):
+        top = 16 + round(math.sin(x * 0.75) * 0.9)
+        for y in range(top, H):
+            g.p(x, y, 'C' if y == top else 'c' if y == top + 1 else 'd' if y < 19 else 'D')
+    # Blasen
+    for x, y in ((3, 4), (2, 7), (22, 3), (23, 6)):
+        g.p(x, y, 'C')
+    g.p(4, 5, 'c'); g.p(21, 4, 'c')
+    return finish(g)
+
+
+def w_rosen():
+    g = G(W, H)
+    # Ranke: kringelt sich von unten links nach oben, mit Dornen und Blättern
+    path = [(1, 19), (3, 17), (5, 16), (7, 16), (9, 15), (10, 13), (12, 12), (13, 12)]
+    for a, b in zip(path, path[1:]):
+        g.l(a[0], a[1], b[0], b[1], 'j')
+    for x, y in ((4, 18), (6, 17), (8, 17)):
+        g.p(x, y, 'J')
+    for x, y in ((4, 15), (8, 14), (11, 14)):
+        g.p(x, y, 'G')  # Dornen
+    g.l(18, 19, 21, 16, 'j'); g.l(21, 16, 23, 16, 'j'); g.p(22, 15, 'G')
+    for cx, cy, rx in ((4, 13, 2), (20, 14, 2), (24, 14, 1)):
+        g.d(cx, cy, rx, 1, 'g', lambda x, y: 'G' if y < 0 else 'g' if x < 1 else 'j')
+    # Blüte: Schalen von außen nach innen, Licht oben links
+    bx, by = 15, 7
+    for y in range(0, 15):
+        for x in range(7, 24):
+            d = math.hypot(x - bx, (y - by) * 1.1)
+            if d > 6.4:
+                continue
+            lit = (x - bx) + (y - by) < -2
+            col = 'Q' if lit and d > 4.2 else 'z' if d > 4.2 or lit else 'Z'
+            if d > 5.6 and (x - bx) + (y - by) > 3:
+                col = 'Z'
+            g.p(x, y, col)
+    # Blütenblatt-Kanten als Spirale
+    for k in range(40):
+        a = k * 0.32
+        r = 0.6 + a * 0.42
+        if r > 5.2:
+            break
+        g.p(round(bx + math.cos(a) * r), round(by + math.sin(a) * r * 0.9), '9' if r < 2.5 else 'Z')
+    g.p(bx, by, '9')
+    g.p(11, 3, 'w'); g.p(12, 2, 'Q')
+    # Kelch
+    g.p(13, 13, 'g'); g.p(14, 13, 'G'); g.p(16, 13, 'g'); g.p(17, 12, 'j')
+    # Knospe oben links
+    g.d(4, 4, 1, 2, 'z', lambda x, y: 'Q' if x < 0 else 'z' if y < 1 else 'Z')
+    g.p(4, 7, 'g'); g.p(5, 8, 'j'); g.p(6, 9, 'j')
+    return finish(g)
+
+
+def w_glut():
+    g = G(W, H)
+    # Glutbrocken: dunkle Kohle mit glühenden Rissen
+    poly(g, [(5, 10), (9, 7), (15, 6), (20, 8), (22, 12), (21, 16), (16, 18), (8, 18), (4, 15)], '3')
+    for y in range(6, 19):
+        for x in range(4, 23):
+            if g.g(x, y) == '3':
+                if (x - 9) + (y - 9) < -1:
+                    g.p(x, y, '4')
+                elif (x - 15) + (y - 16) > 2:
+                    g.p(x, y, '2')
+    for pts in (((7, 12), (10, 11), (12, 13), (15, 12), (18, 13), (20, 12)),
+                ((12, 13), (11, 16), (12, 17)), ((15, 12), (16, 9), (15, 7)), ((18, 13), (19, 16))):
+        for a, b in zip(pts, pts[1:]):
+            g.l(a[0], a[1], b[0], b[1], 'e')
+    for x, y in ((10, 11), (12, 13), (15, 12), (16, 9), (11, 15), (18, 13)):
+        g.p(x, y, 'f')
+    g.p(13, 13, 'F'); g.p(15, 11, 'F')
+    # kleine Flammen oben
+    for cx, h0 in ((10, 4), (14, 5), (18, 3)):
+        for k in range(h0):
+            y = 7 - k
+            wdt = max(0, 1 - k // 2)
+            for x in range(cx - wdt, cx + wdt + 1):
+                g.p(x, y, 'F' if k < 1 and x == cx else 'f' if k < 3 else 'e')
+        g.p(cx, 8 - h0, 'e')
+    # Funken
+    for x, y in ((6, 3), (21, 1), (3, 8), (23, 5), (8, 1)):
+        g.p(x, y, 'f' if (x + y) % 2 else 'e')
+    return finish(g)
+
+
 ART = {
     'doppel': doppel, 'teiler': teiler, 'magnet': magnet,
     'goldkugel': goldkugel, 'bombenkugel': bombenkugel, 'springkugel': springkugel,
     'eule': eule, 'klee': klee, 'schatz': schatz,
     'diamant': diamant, 'gluecksbiss': gluecksbiss, 'goldhammer': goldhammer, 'kette': kette,
+    # Runde 48
+    'w_amethyst': w_amethyst, 'w_gold': w_gold, 'w_tuerkis': w_tuerkis, 'w_rosen': w_rosen, 'w_glut': w_glut,
 }
 
 

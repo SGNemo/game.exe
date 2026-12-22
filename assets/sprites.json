@@ -229133,7 +229133,7 @@
       "file": "sprites/card_art.png",
       "frameW": 26,
       "frameH": 20,
-      "frames": 13,
+      "frames": 18,
       "animations": {
         "doppel": {
           "frames": [
@@ -229210,6 +229210,36 @@
         "kette": {
           "frames": [
             12
+          ],
+          "fps": 1
+        },
+        "w_amethyst": {
+          "frames": [
+            13
+          ],
+          "fps": 1
+        },
+        "w_gold": {
+          "frames": [
+            14
+          ],
+          "fps": 1
+        },
+        "w_tuerkis": {
+          "frames": [
+            15
+          ],
+          "fps": 1
+        },
+        "w_rosen": {
+          "frames": [
+            16
+          ],
+          "fps": 1
+        },
+        "w_glut": {
+          "frames": [
+            17
           ],
           "fps": 1
         }

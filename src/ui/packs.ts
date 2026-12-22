@@ -22,6 +22,8 @@ import { addFuseButton, addShinyLook, fusionPanel, fuseAllScene } from './fusion
 import { Motes, softGlow } from './packfx';
 import { addFullArt, fullArtOf, fullArtOwned, isFullArtPull } from '../data/fullart';
 import { fullArtCard } from './fullart';
+import { WELT_ARTEN, weltArt } from '../data/weltfx';
+import { WELT_CARD, WELT_OF_CARD, WELT_PULL } from '../data/weltregel';
 
 export interface Pull {
   def: CardDef;
@@ -69,18 +71,28 @@ export function openPack(game: Game): PackResult {
   const pulls: Pull[] = [];
   // Tiefen-Karten (Runde 11) erst ab Rekordtiefe
   const depth = Math.max(s.totals.maxDepth || 0, s.run?.maxDepth || 0);
-  const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck, Math.random, depth);
+  // Runde 48: Weltkarten erst, wenn ihre Welt schon besucht wurde
+  const weltN = s.welt?.n || 0;
+  const rolled = rollPackCards(kind, game.st.cardsPerPack, game.st.luck, Math.random, depth, weltN);
   // Versprochene Karte (z. B. Jäger beim ersten Monster) kommt sicher mit
   const promised = s.packPromise ? CARD_BY_ID[s.packPromise] : undefined;
   s.packPromise = '';
   if (promised && !rolled.some(r => r.def.id === promised.id)) rolled[rolled.length - 1] = { def: promised, holo: false };
   if (myth) {
-    const pool = CARDS.filter(c => c.rarity === 'mythic' && cardOpen(c, depth));
+    const pool = CARDS.filter(c => c.rarity === 'mythic' && cardOpen(c, depth, weltN));
     if (pool.length) rolled[0] = { def: pool[Math.floor(Math.random() * pool.length)], holo: false };
+  }
+  // Runde 48: Karte der aktuellen Welt. Fehlt sie noch, kommt sie sicher im nächsten Pack, sonst mit WELT_PULL.
+  // Sie ersetzt die schwächste Karte (nie die versprochene). Vor dem ersten Weltenbruch passiert hier nichts.
+  const art = weltArt(s), wc = art ? CARD_BY_ID[WELT_CARD[art.id]] : undefined;
+  if (wc && !rolled.some(r => r.def.id === wc.id) && (!(s.cards[wc.id] > 0) || Math.random() < WELT_PULL)) {
+    let low = -1;
+    rolled.forEach((c, i) => { if (c.def.id !== promised?.id && (low < 0 || RANK[c.def.rarity] < RANK[rolled[low].def.rarity])) low = i; });
+    if (low >= 0) rolled[low] = { def: wc, holo: rolled[low].holo };
   }
   // Glückszähler: zu lange Pech gehabt -> diese Karte ist sicher (die versprochene bleibt)
   const due = pityDue(s.packPity);
-  const pity = applyPity(rolled, due, Math.random, promised?.id, depth) ? due : null;
+  const pity = applyPity(rolled, due, Math.random, promised?.id, depth, weltN) ? due : null;
   const setTiers = new Map(SETS.map(st => [st.id, { tier: setTier(st, s.cards), owned: setOwned(st, s.cards) }]));
   rolled.forEach(({ def, holo }, slot) => {
     const copiesBefore = s.cardCopies[def.id] || 0;
@@ -171,6 +183,14 @@ export function unseenCards(owned: Record<string, number>): number {
   return n;
 }
 
+/** Runde 48: Farbe der Welt einer Weltkarte als „r,g,b“ (sonst ''). */
+export function weltRgb(id: string): string {
+  const w = WELT_ARTEN.find(a => a.id === WELT_OF_CARD[id]);
+  if (!w) return '';
+  const h = w.color.replace('#', '');
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+}
+
 /** Karte fürs Album im großen Karten-Look (wie auf der Pack-Bühne), nur kleiner. Unbekannte Karten: dunkel, Schattenriss, „???“. */
 function albumCard(def: CardDef, copies: number, level: number, game?: Game, fresh = false): HTMLElement {
   const known = level > 0;
@@ -230,6 +250,9 @@ export function bigCard(def: CardDef, copies: number, level: number, u: number, 
   const el = document.createElement('div');
   el.className = `pcard r-${def.rarity}${holo ? ' holo' : ''}${stars ? ' shiny' : ''}`;
   el.style.setProperty('--u', u + 'px');
+  // Runde 48: Weltkarten leuchten in der Farbe ihrer Welt (Strahlen hinter dem Bild, weicher Schein)
+  const wcol = weltRgb(def.id);
+  if (wcol) { el.classList.add('wk'); el.style.setProperty('--rc0', wcol); }
   const r = RARITY[def.rarity];
   const pr = levelProgress(copies);
   const lvl = Math.max(1, level);
@@ -934,6 +957,12 @@ function dealCards(game: Game, scene: HTMLElement, res: PackResult, pkBody: HTML
         confetti(cx, cy, 160, 'legendary', 24, 1.4); setTimeout(() => confetti(cx, cy, 90, 'all', 14, 1.6), 350);
         setTimeout(() => confetti(cx, cy, 60, 'legendary', 10, 1.2), 900);
         shake(scene, true);
+      } else if (rar === 'epic' && sl.pl.def.kind === 'Weltsplitter') {
+        // Runde 48: Weltkarte in der Farbe ihrer Welt, ruhig (kein Bildschirm-Blitz)
+        const wc = weltRgb(sl.pl.def.id);
+        banner(scene, 'WELTKARTE!', wc);
+        motes.ring(cx, rr.top + rr.height / 2, `rgb(${wc})`, 44, 1.2);
+        confetti(cx, cy, 70, 'epic', 10, 1.1);
       } else if (rar === 'epic') {
         flashScreen('#c86eff', 450); banner(scene, BANNER.epic, RGB.epic);
         confetti(cx, cy, 80, 'epic', 12, 1.2); shake(scene);
