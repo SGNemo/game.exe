@@ -1009,3 +1009,11 @@ body.flip.cine #camctl { left: 12px; right: auto; }
 #fpsmeter { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); zoom: var(--ui); z-index: 30; pointer-events: none;
   font: 12px 'Tiny5', monospace; color: #bcaadf; background: rgba(14, 8, 28, 0.72); padding: 2px 8px; border: 1px solid var(--line, #3a2a5a); }
 #fpsmeter.slow { color: #f0b070; }
+
+/* Fenster „Nach Updates suchen“ */
+.upd-box { border: 2px solid var(--line, #3a2a5a); padding: 10px 14px; margin-top: 8px; }
+.upd-line { font-weight: bold; margin: 0 0 4px; }
+.upd-dim { color: var(--dim); }
+.upd-sub { margin: 0; min-height: 1.2em; }
+.upd-bar { height: 10px; margin-top: 8px; background: #1a1030; border: 1px solid var(--line, #3a2a5a); }
+.upd-bar > i { display: block; height: 100%; width: 0; background: #b48cff; transition: width .3s; }

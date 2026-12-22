@@ -1,3 +1,4 @@
+import { openUpdateWindow } from './ui/updatebox';
 import { kernDepth } from './data/progress';
 import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
@@ -139,7 +140,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="tomenu">Hauptmenü</button></div>
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="updcheck">Nach Updates suchen</button><button id="tomenu">Hauptmenü</button></div>
     <h3>Anzeige</h3>
     <p>UI-Größe (Schrift, Knöpfe, Leisten)</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
@@ -280,6 +281,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
+  $('updcheck').addEventListener('click', () => openUpdateWindow({ save }));
   $('tipslex').addEventListener('click', () => openLexicon(game, guide));
   $('tomenu').addEventListener('click', toMainMenu);
 }
@@ -761,19 +763,21 @@ async function start() {
     return b;
   };
   const desktopUpd = onDesktopUpdate(st => {
-    if (st.state === 'idle') return;
+    const old = document.getElementById('updatebar');
+    // suchen/aktuell zeigt nur das Fenster „Nach Updates suchen“; die Leiste kommt erst, wenn es etwas gibt
+    if (st.state === 'idle' || st.state === 'checking' || st.state === 'uptodate') { old?.remove(); return; }
     const b = updateBar();
     const have = `<span class="have">(du hast v${st.current})</span>`;
     if (st.state === 'downloading') {
       b.innerHTML = `<b>Update v${st.version}</b> ${have} · wird geladen … ${st.percent} %`;
-      b.onclick = null;
+      b.onclick = () => openUpdateWindow({ save });
     } else if (st.state === 'ready') {
       b.innerHTML = `<b>Update v${st.version} bereit!</b> ${have} · Klicken zum Neustarten (dein Spielstand bleibt)`
         + (st.kind === 'setup' ? ' · sonst beim nächsten Beenden' : '');
       b.onclick = () => { save(); installDesktopUpdate(); };
     } else {
-      b.innerHTML = `<b>Update konnte nicht geladen werden</b> ${have} · Klicken für die Download-Seite`;
-      b.onclick = () => installDesktopUpdate();
+      b.innerHTML = `<b>Update hat nicht geklappt</b> ${have} · Klicken für Grund und Download-Link`;
+      b.onclick = () => openUpdateWindow({ save });
     }
   });
   if (!desktopUpd) watchForUpdates(r => {

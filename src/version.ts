@@ -42,3 +42,14 @@ export function reloadFresh() {
   u.searchParams.set('v', Date.now().toString(36));
   location.replace(u.toString());
 }
+
+/** Einmal nachsehen, ob auf dem Server eine neuere Version liegt (für den Knopf „Nach Updates suchen“ im Browser). */
+export async function checkWebVersion(): Promise<{ state: 'dev' } | { state: 'uptodate' } | { state: 'new'; version: string; time: string } | { state: 'error' }> {
+  if (BUILD.id === 'dev') return { state: 'dev' };
+  try {
+    const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return { state: 'error' };
+    const j: unknown = await res.json();
+    return isNewer(j) ? { state: 'new', version: j.version, time: j.time } : { state: 'uptodate' };
+  } catch { return { state: 'error' }; }
+}

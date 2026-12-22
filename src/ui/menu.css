@@ -64,3 +64,4 @@ body.inmenu #stage { visibility: hidden; }
 .mm-box button.mm-main { font-size: 24px; padding: 16px 14px; justify-content: center; }
 .mm-more { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .mm-more button { font: 13px Silkscreen, monospace; padding: 8px 6px; justify-content: center; text-align: center; }
+.mm-more .mm-wide { grid-column: 1 / -1; }

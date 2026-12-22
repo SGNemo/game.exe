@@ -98,6 +98,7 @@ if (!app.requestSingleInstanceLock()) {
       win.on(ev, () => { if (!win.isDestroyed()) win.webContents.send('kb:fullscreen', win.isFullScreen()); });
     }
     win.on('close', writeState);
+    win.on('focus', () => updater.focused());
 
     // Tasten: F11 / Alt+Enter = Vollbild umschalten. F12 = Entwicklerwerkzeuge (zum Fehlersuchen).
     win.webContents.on('before-input-event', (e, input) => {
@@ -138,6 +139,8 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('kb:quit', () => { if (win) win.close(); });
   ipcMain.handle('kb:update-state', () => updater.state());
   ipcMain.handle('kb:update-install', () => updater.install());
+  ipcMain.handle('kb:update-check', () => updater.check());
+  ipcMain.handle('kb:update-page', () => updater.openPage());
 
   app.whenReady().then(() => {
     // app://kruemel/<pfad> -> Datei in app/ (Pfad-Ausbruch wird abgewiesen)
