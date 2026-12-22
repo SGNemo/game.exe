@@ -113,6 +113,7 @@ import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Drusen } from './drusen';
 import { WeltLook } from './weltlook';
+import { WeltOben } from './weltoben';
 import { WeltRegelWelt } from './weltregel';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
@@ -587,6 +588,8 @@ export class Game {
   drusen: Drusen = new Drusen(this);
   /** Runde 45: eigenes Aussehen je Welt nach einem Weltenbruch (nur Optik, world/weltlook.ts) */
   weltLook: WeltLook = new WeltLook(this);
+  /** Runde 49: dieselbe Welt auch oben: Himmel, Horizont, Dorf (nur Optik, world/weltoben.ts) */
+  weltOben: WeltOben = new WeltOben(this);
   /** Runde 47: eigene Regel je Welt und die Weltenkraft (world/weltregel.ts) */
   regel: WeltRegelWelt = new WeltRegelWelt(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
@@ -6116,6 +6119,7 @@ export class Game {
     ctx.save();
     ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
+    this.weltOben.renderGround(ctx, x0, x1);
     this.surface.renderGround(ctx, x0, x1);
     this.village.drawPath(ctx, x0, x1);
     this.winter.renderGround(ctx, x0, x1);
@@ -6128,7 +6132,7 @@ export class Game {
       if (iv < 1) { ctx.save(); ctx.beginPath(); ctx.rect(p.x - 80, -this.intro!.propH(p.kind) * iv, 160, 200); ctx.clip(); }
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
-      if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
+      if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { if (hs) this.weltOben.renderHaus(ctx, p.x, p.w, p.n ?? 0); /* Dorf zeichnet selbst */ }
       else if (p.kind.startsWith('tree') && this.village.drawTree(ctx, p)) { /* Runde 11: Dorfbäume mit Varianten */ }
       else if (hasSheet('env_small') && hasAnim('env_small', p.kind)) drawSprite(ctx, 'env_small', p.kind, t + p.x * 0.01, p.x, -16); // Runde 11: detailreichere Deko
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
@@ -6147,6 +6151,7 @@ export class Game {
     this.intro?.render(ctx);
     this.village.drawHover(ctx);
     this.surface.renderFront(ctx, x0, x1);
+    this.weltOben.renderMotes(ctx, x0, x1);
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
