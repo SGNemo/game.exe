@@ -20,6 +20,20 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 47: Schwache alte Mechaniken überarbeitet (fertig, v0.10.311)
+
+- **Dorfbrett** ersetzt Tagesaufgaben und Bewohner-Bitten (zweimal dieselbe Mechanik): Bitten laufen von selbst mit, Geschenk anklicken oder abwarten, jede fünfte füllt eine Dorfkiste (1 aus 3).
+- **Wunschbrunnen**: selbst Erz, Kugeln, Splitter oder Tempo wünschen (vorher stiller Zufall alle 20 min), früher und billiger zu bauen.
+- **Sternenbilder**: Reihenfolge wählen, jede Nacht leuchtet ein volles Bild über dem Dorf mit starkem Bonus, Wunschstern zum Anklicken.
+- Angesehen und gut gelassen: Expedition, Portale, Basislager, Kuriositäten, Sammelalbum, Glücksrad.
+- Vorschlag (noch nicht gemacht): **Lauf-Herausforderungen** lohnen sich kaum (einmalig 1–6 Kernsplitter). Idee: mit den Lauf-Themen zusammenlegen, sodass ein schweres Thema dauerhaft belohnt.
+
+## Runde 47: Schwächste Grafiken neu gemalt (läuft)
+
+- Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.309).
+- Fertig: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube (v0.10.310).
+- Fertig: Rubbellos und Erdreich unter dem Dorf (v0.10.312).
+
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
 
 - Fertig: Baum mit zwölf Anhängern, Geschenke, Punsch-Bude, Lichterketten, Mützen, Punschabend; 15.12. bis 6.1. nach echtem Datum, in den Einstellungen auch immer an.

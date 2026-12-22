@@ -42,7 +42,7 @@ export const SHOP_LEVEL: Record<string, number> = {
   tavern: 8, storehouse: 8, stall: 9, bakery: 9, smithy: 10,
   houselvl: 10, belltower: 11, library: 11, windmill: 12,
   bank: 13, cardshop: 14, observatory: 16,
-  greenhouse: 14, wishwell: 15, townhall: 17,
+  greenhouse: 14, wishwell: 11, townhall: 17,
   gluecksrad: 13, radspeicher: 14, radgold: 15,
   steinbruch: 12, saegewerk: 13, steinmetz: 13, foerster: 14, // Runde 34
   // Bauen

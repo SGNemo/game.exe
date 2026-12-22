@@ -3,7 +3,7 @@ import {
   CHAL_GEMS, CHAL_SHARDS, CHAL_TIERS, CHAL_TOTAL_GEMS, CHAL_TOTAL_SHARDS, CHALLENGES, checkChallenge, giveUpChallenge, pickChallenge,
 } from '../src/data/challenges';
 import { owns, buyLook } from '../src/data/cosmetics';
-import { checkDaily, dayKey, refreshDaily, swapTask, taskProg } from '../src/data/daily';
+import { CRATE_GEMS, CRATE_MAX, CRATE_NEED, crateGifts, fillCrate, openCrate, readDaily, refreshDaily } from '../src/data/daily';
 import { doKernbruch, kernDepth } from '../src/data/progress';
 import { automationOn, checkUnlocks, groupUnlocked, isUnlocked } from '../src/data/unlocks';
 import { hardMax, UPGRADE_BY_ID } from '../src/data/upgrades';
@@ -112,53 +112,42 @@ describe('Lauf-Herausforderungen', () => {
     delete old.chal; delete old.daily;
     const u = deserialize(JSON.stringify(old))!;
     expect(u.chal.cur).toBe('');
-    expect(u.daily.tasks).toEqual([]);
+    expect(u.daily.crates).toBe(0);
   });
 });
 
-describe('Tagesaufgaben', () => {
+describe('Dorfkiste (früher Tagesaufgaben)', () => {
   const day1 = new Date(2026, 11, 15, 10), day2 = new Date(2026, 11, 16, 9);
 
-  it('drei verschiedene Aufgaben pro Tag, gleich nach Neuladen', () => {
+  it('jede fünfte Bitte füllt eine Kiste, Gems nur in der ersten am Tag', () => {
     const s = newState();
-    s.totals.playSec = 3600; s.totals.blocks = 20000; s.totals.balls = 5000; s.totals.layers = 20;
-    expect(refreshDaily(s, day1)).toBe(true);
-    expect(s.daily.day).toBe(dayKey(day1));
-    expect(s.daily.tasks.length).toBe(3);
-    expect(new Set(s.daily.tasks.map(t => t.kind)).size).toBe(3);
+    s.unlocked = { packs: 1, erfolge: 1 };
+    refreshDaily(s, day1);
+    for (let i = 1; i < CRATE_NEED; i++) expect(fillCrate(s)).toBe('part');
+    expect(fillCrate(s)).toBe('full');
+    expect(crateGifts(s)).toEqual(['ore', 'pack']);
+    expect(openCrate(s)).toEqual({ gems: CRATE_GEMS, titles: [] });
+    expect(openCrate(s)).toBeNull();
+    for (let k = 0; k < CRATE_MAX * CRATE_NEED; k++) fillCrate(s);
+    expect(s.daily.crates).toBe(CRATE_MAX);
+    expect(openCrate(s)!.gems).toBe(0);
+    s.daily.crates = CRATE_MAX; s.daily.part = CRATE_NEED - 1;
+    expect(fillCrate(s)).toBe('over'); // das Dorf öffnet sie selbst, nichts geht verloren
+    expect(openCrate(s, false)).not.toBeNull();
+    expect(s.daily.crates).toBe(CRATE_MAX);
     expect(refreshDaily(s, day1)).toBe(false);
-    for (const t of s.daily.tasks) expect(t.goal).toBeGreaterThan(0);
+    expect(refreshDaily(s, day2)).toBe(true);
+    expect(s.daily.crates).toBe(CRATE_MAX);
+    expect(openCrate(s)!.gems).toBe(CRATE_GEMS);
+    expect(s.daily.fullDays).toBe(2);
   });
 
-  it('Fortschritt, Belohnung, Truhe und keine Strafe bei verpassten Tagen', () => {
+  it('alte Stände: Zähler bleiben, geschaffte Tagesaufgaben liegen in der Kiste', () => {
+    const d = readDaily({ day: '2026-12-15', tasks: [{ kind: 'blocks', done: 1 }, { kind: 'play', done: 1 }, { kind: 'ore', done: 0 }], swapped: 1, chest: 0, fullDays: 6, doneTotal: 22 });
+    expect(d).toEqual({ day: '2026-12-15', swapped: 1, chest: 0, fullDays: 6, doneTotal: 22, part: 2, crates: 0 });
     const s = newState();
-    s.unlocked = { packs: 1 };
-    s.totals.playSec = 3600;
-    refreshDaily(s, day1);
-    expect(checkDaily(s)).toEqual([]);
-    // alles schaffen
-    s.totals.blocks += 1e9; s.totals.balls += 1e9; s.totals.layers += 1e3; s.totals.ore += 1e12; s.totals.playSec += 1e6; s.totals.clicks += 100;
-    for (const t of s.daily.tasks) expect(taskProg(s, t)).toBe(t.goal);
-    const ev = checkDaily(s);
-    expect(ev.filter(e => e.kind === 'task').length).toBe(3);
-    expect(ev.find(e => e.kind === 'chest')?.reward).toContain('pack');
-    expect(checkDaily(s)).toEqual([]);
-    expect(s.daily.fullDays).toBe(1);
-    // nächster Tag: neue Aufgaben, Zähler bleiben
-    refreshDaily(s, day2);
-    expect(s.daily.tasks.every(t => !t.done)).toBe(true);
-    expect(s.daily.chest).toBe(0);
-    expect(s.daily.fullDays).toBe(1);
-    // höchstens ein Pack pro Tag aus Aufgaben
-    expect(s.daily.tasks.filter(t => t.reward === 'pack').length).toBeLessThanOrEqual(1);
-  });
-
-  it('einmal pro Tag tauschen', () => {
-    const s = newState();
-    refreshDaily(s, day1);
-    const k = s.daily.tasks[0].kind;
-    expect(swapTask(s, 0)).toBe(true);
-    expect(s.daily.tasks[0].kind).not.toBe(k);
-    expect(swapTask(s, 1)).toBe(false);
+    s.daily = d; s.daily.crates = 1;
+    expect(openCrate(s)!.titles).toEqual(['fleissbiene']);
+    expect(readDaily(undefined).crates).toBe(0);
   });
 });
