@@ -26,6 +26,8 @@ const LANES = RUNNERS.length;
 export const RACE_H = FRAME * 2 + HEAD + LANE * LANES + RAIL;
 const PLATE = 22, FINISH = 6;
 const MIN_W = 150, MAX_W = 236;
+/** Nahansicht im Lauf: so breit ist der Ausschnitt um die Läufer mindestens (Welt-Pixel), und so lange nach dem letzten Zieleinlauf bleibt sie nah. */
+export const FOLLOW_W = 120, FOLLOW_TAIL = 0.6;
 
 interface Race {
   t: number; bet: number; manual: boolean; gold: boolean; order: number[]; times: number[]; paths: number[][];
@@ -56,6 +58,26 @@ export class RaceGame {
   shown() { return this.on(); }
   stock() { return this.g.s.gamble.raceN || 0; }
   busy() { return !!this.cur; }
+  /**
+   * Nahansicht während des Laufs (nur Kamera): Welt-Rechteck um die Läufer, wandert mit ihnen über die Bahn.
+   * Vor dem Startschuss und sobald alle im Ziel sind null (dann zeigt die Nahansicht die ganze Bahn mit Schrift).
+   */
+  follow(): [number, number, number, number] | null {
+    const b = this.box, c = this.cur;
+    if (!b || !c) return null;
+    const rt = c.t - RACE_READY;
+    if (rt < 0 || rt > Math.max(...c.times) + FOLLOW_TAIL) return null;
+    const sx = b.x0 + FRAME + PLATE, ex = b.x1 - FRAME - FINISH;
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < LANES; k++) {
+      const x = sx + 9 + posAt(c.paths[k], c.times[k], rt) * (ex - sx - 18);
+      lo = Math.min(lo, x); hi = Math.max(hi, x);
+    }
+    const w = Math.min(b.x1 - b.x0 + 16, Math.max(FOLLOW_W, hi - lo + 44));
+    let x0 = (lo + hi) / 2 - w / 2;
+    x0 = Math.max(b.x0 - 8, Math.min(b.x1 + 8 - w, x0));
+    return [x0, b.top - 4, x0 + w, b.bot + 4];
+  }
   /** Sekunden bis zum nächsten Lauf (−1 = voll oder aus). */
   nextIn() { return !this.on() || this.stock() >= RACE_CAP ? -1 : Math.max(0, RACE_MIN * 60 - (this.g.s.gamble.raceT || 0)); }
 
@@ -111,6 +133,8 @@ export class RaceGame {
     this.cur = { t: 0, bet: lane, manual, gold, order, times: ft.times, paths, photo: ft.photo, paid: false, looked: false, beat: -99, end: RACE_READY + last + RACE_AFTER };
     this.res.t = 0;
     sfx('riser', 0.8);
+    // selbst getippt: die Bahn kommt groß ins Bild und die Kamera läuft mit (nur Kamera)
+    if (manual && !this.g.headless && this.g.nah.cur !== 'race') this.g.nah.open('race');
     return true;
   }
 
@@ -313,6 +337,14 @@ export class RaceGame {
       // Schatten unter dem Läufer
       ctx.fillStyle = 'rgba(10,4,16,0.45)'; ctx.fillRect(rx - 4, ry - 1, 8, 1);
       drawSprite(ctx, sh, anim, t * (an === 'walk' ? 1.6 : 1) + k * 0.37, rx, ry - 8, { flip: false });
+      // Name läuft hinter dem Läufer her (nur im Lauf, wenn Platz ist)
+      if (c && rt > 0 && pos < 1) {
+        const nw = ctx.measureText(run.name).width;
+        if (rx - 9 - nw > sx + 2) {
+          ctx.textAlign = 'right'; ctx.fillStyle = mine ? '#ffd166' : '#a08cb0';
+          ctx.fillText(run.name, rx - 9, top + 11);
+        }
+      }
     }
     // Hinweis über der Bahn
     ctx.textAlign = 'center';

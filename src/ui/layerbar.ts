@@ -37,6 +37,16 @@ export class LayerBar {
     const place = () => this.place();
     new ResizeObserver(place).observe(this.drop);
     window.addEventListener('resize', place);
+    // Runde 51: vier Kästen im Stapel reichen bis an die HUD-Spalte. Dann ruht die Zeile „arbeiten/ruhen“, statt halb verdeckt zu sein.
+    const crew = document.querySelector<HTMLElement>('#hud .crew');
+    if (this.dock && crew) {
+      const dock = this.dock, eng = () => {
+        const d = dock.getBoundingClientRect(), k = crew.getBoundingClientRect();
+        crew.style.visibility = d.height > 0 && d.top < k.bottom && d.left < k.right && d.right > k.left ? 'hidden' : '';
+      };
+      const ro = new ResizeObserver(eng);
+      for (const e of [dock, crew, document.getElementById('hud')!]) ro.observe(e);
+    }
     // Leiste links/rechts umgeschaltet: Kugel-Knopf wechselt die Seite
     new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
