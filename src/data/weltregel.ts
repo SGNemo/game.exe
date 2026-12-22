@@ -54,14 +54,17 @@ export const KRAFT_RATE_MAX = 0.6;
 export const regelOf = (id: string | undefined): WeltRegel | null => (id && WELT_REGELN[id]) || null;
 
 /** Weltenkraft: lädt so viele Sekunden, danach löst sie auf Klick aus oder nach KRAFT_WAIT s von selbst. */
-export const KRAFT_SEC = 240;
+/** Runde 51: halb so oft, dafür doppelt so stark; selbst ausgelöst noch einmal KRAFT_HAND-mal so viel. */
+export const KRAFT_SEC = 480;
+export const KRAFT_HAND = 1.7;
+export const kraftN = (n: number, hand: boolean) => Math.round(n * (hand ? KRAFT_HAND : 1));
 export const KRAFT_WAIT = 60;
 
-export const KLANG = { share: 0.03, r: 3, dmg: 8, echo: 2.5, kraft: 10 };
-export const GOLD = { chance: 0.22, gen: 3, kraft: 6 };
-export const FLUT = { every: 80, rise: 5, hold: 8, fall: 5, high: 0.65, soft: 0.3, kraftSoft: 0.5, speed: 1.4 };
-export const RANKE = { every: 4, max: 18, life: 24, dmg: 1.2, mult: 2, kraft: 12 };
-export const GLUT = { chance: 0.14, power: 3, kraft: 12, kraftPower: 6 };
+export const KLANG = { share: 0.03, r: 3, dmg: 8, echo: 2.5, kraft: 20 };
+export const GOLD = { chance: 0.22, gen: 3, kraft: 12 };
+export const FLUT = { every: 80, rise: 5, hold: 8, fall: 5, high: 0.65, soft: 0.3, kraftSoft: 0.7, kraftHand: 0.92, speed: 1.4 };
+export const RANKE = { every: 4, max: 18, life: 24, dmg: 1.2, mult: 2, kraft: 24 };
+export const GLUT = { chance: 0.14, power: 3, kraft: 24, kraftPower: 6 };
 
 /** Laden der Weltenkraft (in s.welt.kraft, 0 … KRAFT_SEC). Gibt true, wenn sie jetzt von selbst auslöst. */
 export function stepKraft(w: WeltState, dt: number, auto: boolean, rate = 0): boolean {

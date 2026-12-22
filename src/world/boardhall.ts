@@ -273,7 +273,7 @@ export class BoardHall {
     }
     // Halle aus dem Zwischenspeicher
     const pxo = g.px as unknown as { slotOn?: () => boolean };
-    const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}|${this.stube.on}|${!!sheets.stube}|${!!pxo.slotOn?.()}|${g.boardLeft}|${g.boardRight}`;
+    const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}|${this.stube.on}|${!!sheets.stube}|${!!pxo.slotOn?.()}|${g.boardLeft}|${g.boardRight}|${g.race.shown()}`;
     // Runde 43: gleiche Breite (Feld wächst, neue Ebene): neue Halle in Häppchen, bis dahin die alte an neuer Stelle
     // (Runde 47: auch wenn das Brett breiter wird, die alte Halle steht dann kurz in der Mitte)
     const same = `${this.stube.on}`;

@@ -22,7 +22,7 @@ describe('Sternenhimmel', () => {
   });
   it('ein Stern pro Tag, keine Strafe für verpasste Tage', () => {
     const s = newState();
-    s.totals.maxDepth = 36; // Sternenhimmel ab COSMOS_DEPTH (Runde 17: 36 m)
+    s.totals.maxDepth = 36; s.unlocked = { sterne: 1 }; // Runde 51: neu erst ab COSMOS_DEPTH, alte Stände behalten ihn
     const a = earnStars(s, day(1));
     expect(a.map(x => x.src).sort()).toEqual(['meilenstein', 'tag']);
     expect(earnStars(s, day(1))).toEqual([]); // gleicher Tag: nichts

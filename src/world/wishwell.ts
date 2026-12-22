@@ -22,6 +22,8 @@ export class WishWell {
 
   private get T() { return this.g.s.village; }
   private L(id: string) { return this.g.s.upgrades[id] || 0; }
+  /** Ein Wunsch läuft noch. */
+  get busy() { return !!this.fx; }
   built() { return this.L('wishwell') > 0; }
   stock() { return this.T.wishN || 0; }
   everySec() { return wishMin(this.L('wishwell')) * 60 / (1 + TOWN_SPEED * this.L('townhall')); }
@@ -43,7 +45,7 @@ export class WishWell {
     if (!f) return;
     const before = f.t;
     f.t += dt;
-    if (before < COIN_T && f.t >= COIN_T) this.pay();
+    if (before < COIN_T && f.t >= COIN_T) this.g.runde.zaehl(() => this.pay());
     if (f.t >= COIN_T + RISE_T) this.fx = null;
   }
 

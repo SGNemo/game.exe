@@ -34,7 +34,7 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
+import { BUILD_REQ, BUILDINGS, buildUnlocked, erstSpaeter, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
@@ -219,7 +219,7 @@ export class Village {
         const def = UPGRADE_BY_ID[b];
         const seen = b === 'house' ? houseN === L('house') && houseN < (def?.max ?? 99) : def && s.totals.ore >= def.unlockOre;
         // Baupläne: noch gesperrte Gebäude zeigen einen Bauplatz mit Schloss (nur das nächste)
-        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked) locked = b; continue; }
+        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked || (erstSpaeter(locked, s) && !erstSpaeter(b, s))) locked = b; continue; }
         if (seen && next.length < 2 && !next.includes(b)) next.push(b);
         if (b === 'house') houseN++;
         continue;
@@ -1204,6 +1204,7 @@ export class Village {
     this.drawChat(ctx, x0, x1);
     this.life.errands.draw(ctx, x0, x1);
     this.well.draw(ctx, x0, x1);
+    this.g.runde.render(ctx);
     const sel = this.selected;
     if (sel && this.villagers.includes(sel) && sel.inside <= 0) {
       const x = Math.round(sel.x), y = -18 - Math.round(Math.abs(Math.sin(t * 3)) * 2) - this.life.lift(sel);
@@ -1747,6 +1748,7 @@ export class Village {
       const i = p.n ?? 0, st = this.styleOf(i), own = s.home?.styles?.[i] !== undefined;
       lines.push(`${HOUSE_TIERS[Math.min(HOUSE_TIERS.length - 1, p.tier ?? 0)]} · Stil: ${HOUSE_STYLE_NAMES[st]}${own ? '' : ' (Zufall)'}`);
       return { title, lines, buttons: [
+        ...(this.g.onHouseView ? [{ label: 'Hineinschauen ⌂', act: () => this.g.onHouseView?.(i) }] : []),
         { label: '◀', act: () => this.setStyle(i, st - 1) },
         { label: 'Stil ▶', act: () => this.setStyle(i, st + 1) },
         ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),

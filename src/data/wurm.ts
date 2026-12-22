@@ -4,8 +4,11 @@
 // Rein, ohne Welt (Ablauf und Bild: world/wurm.ts). Alles gedeckelt über die Zahl der Blöcke.
 export const WURM_KERN = 2;
 /** So lange ruht er nach einer Grabung; danach wartet er auf deinen Klick, nach WURM_WAIT s gräbt er von selbst. */
-export const WURM_SEC = 150;
+// Runde 51: halb so oft, dafür doppelt so lange Gänge; von Hand geschickt noch einmal deutlich mehr (WURM_HAND).
+export const WURM_SEC = 300;
 export const WURM_WAIT = 60;
+/** So viel mal länger und breiter gräbt er, wenn du ihn selbst schickst. */
+export const WURM_HAND = 1.6;
 export const WURM_MEALS = 6;
 /** Frisst von selbst, wenn seit so vielen Sekunden eine Mahlzeit möglich ist (nur aus großem Vorrat, Bau geht vor). */
 export const WURM_SELF_SEC = 420;
@@ -62,10 +65,10 @@ export function wurmArt(w: WurmState): WurmArt {
 export const wurmName = (w: WurmState) => { const a = wurmArt(w); return a === 'jung' ? 'Jungwurm' : FUTTER_BY_ID[a].art; };
 
 /** Gang-Länge in Blöcken. */
-export const wurmLen = (w: WurmState) => 16 + 2 * meals(w) + 5 * w.eat.zahnrad;
+export const wurmLen = (w: WurmState, hand = false) => Math.round((32 + 4 * meals(w) + 10 * w.eat.zahnrad) * (hand ? WURM_HAND : 1));
 /** Blöcke, die er zusätzlich links und rechts vom Gang frisst. Er schafft jeden normalen Block (gedeckelt ist nur die Zahl:
  *  mit Schaden als Vielfachem der Krümel fraß er in Bot-Läufen fast nie einen Block, weil die Härte zu steil wächst). */
-export const wurmSide = (w: WurmState) => 7 * w.eat.stein;
+export const wurmSide = (w: WurmState, hand = false) => Math.round(14 * w.eat.stein * (hand ? WURM_HAND : 1));
 /** Erz-Faktor der Blöcke, die er selbst frisst. */
 export const wurmOre = (w: WurmState) => 1 + 0.5 * w.eat.glibber;
 

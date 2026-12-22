@@ -128,22 +128,43 @@ export class JackpotPot {
     // Wandbrett mit zwei Winkeln
     px(-3, -2, JW + 6, 3, INK); px(-2, -1, JW + 4, 1, '#8a5a34'); px(-2, -2, JW + 4, 1, '#5e3a22');
     px(0, -6, 2, 4, INK); px(JW - 2, -6, 2, 4, INK); px(0, -5, 1, 3, '#5e3a22'); px(JW - 1, -5, 1, 3, '#5e3a22');
-    // Glas: Umriss, dunkles Glas, Münzen von unten
-    px(0, 0, JW, JH, INK); px(1, 1, JW - 2, JH - 1, '#2e2a44');
-    const rows = Math.round(3 + full * (JH - 5));
-    for (let r = 0; r < rows; r++) for (let c = 1; c < JW - 1; c++) {
-      const top = r === rows - 1;
-      // Runde 47: liegende Münzen (Licht, Körper, Schattenfuge) je Reihe versetzt statt Schachbrett; zum Rand dunkler
-      const k = (c + [0, 2, 1, 3, 0, 1, 3, 2][r % 8]) % 4, dim = c > JW - 4;
-      px(c, 1 + r, 1, 1, top ? (k < 2 ? '#ffd98a' : '#d89a34') : k === 0 ? (dim ? '#e0a83a' : '#ffd98a') : k === 1 ? (dim ? '#b87a24' : '#e6b044') : k === 2 ? (dim ? '#96601c' : '#c8902a') : '#7a4a18');
+    // Runde 51 (Nahansicht): bauchiges Glas mit Schultern und Hals, Glasrand, liegende Münzen mit Rand und Licht,
+    // Messing-Schild vorn, Deckel mit Wulst. Gleiches Raster (STUBE_SCALE), dunkler Rand, kein Weiß.
+    const inside = (c: number, r: number) => {
+      if (r < 0 || r > JH - 2) return false;
+      if (r === 0) return c >= 2 && c <= JW - 3;           // runder Boden
+      if (r <= JH - 6) return c >= 1 && c <= JW - 2;       // Bauch
+      if (r <= JH - 4) return c >= 2 && c <= JW - 3;       // Schultern
+      return c >= 3 && c <= JW - 4;                        // Hals
+    };
+    // Umriss: jede Zelle neben dem Inneren
+    for (let r = -1; r <= JH - 1; r++) for (let c = -1; c <= JW; c++) {
+      if (inside(c, r)) continue;
+      if (inside(c - 1, r) || inside(c + 1, r) || inside(c, r - 1) || inside(c, r + 1)) px(c, r, 1, 1, INK);
     }
-    if (this.bump > 0) px(5 + Math.round(Math.sin(t * 9)), Math.min(JH - 2, rows + 1 + Math.round(this.bump * 6)), 2, 2, '#ffd166');
-    // Glanz-Streifen am Glas (hell-lila, kein Weiß) und Rand-Hals
-    px(2, 3, 1, JH - 5, '#7f78a8'); px(3, JH - 3, 1, 1, '#7f78a8');
-    px(-1, JH - 1, JW + 2, 2, INK); px(0, JH - 1, JW, 1, '#4a4466');
-    // Deckel mit Knauf
-    px(0, JH + 1, JW, 3, INK); px(1, JH + 1, JW - 2, 2, '#8a5a2a'); px(1, JH + 2, JW - 2, 1, '#b07a3a');
-    px(JW / 2 - 2, JH + 4, 4, 2, INK); px(JW / 2 - 1, JH + 4, 2, 1, '#ffd166');
+    const rows = Math.round(2 + full * (JH - 7));
+    for (let r = 0; r <= JH - 2; r++) for (let c = 0; c < JW; c++) {
+      if (!inside(c, r)) continue;
+      const edge = !inside(c - 1, r) || !inside(c + 1, r) || !inside(c, r - 1) || !inside(c, r + 1);
+      let col: string;
+      if (r < rows) {
+        // gestapelte Münzen auf der Kante: je Münze 3 Zellen (Fuge, Licht, Körper), Reihen versetzt; oben liegen sie flach
+        // Münzen als Stapel: helle Scheiben-Reihen (Licht links, Schatten rechts), dazwischen dunkle Fugen mit Lücken
+        const dim = c >= JW - 4, lite = c <= 3;
+        if (r === rows - 1) col = (c * 7 + r * 3) % 5 === 0 ? '#ffe7a8' : '#ffd166';
+        else if (r % 2 === 0) col = dim ? '#c8902a' : lite ? '#ffd98a' : '#e6b044';
+        else col = (c + r * 3) % 5 === 0 ? '#5a3410' : dim ? '#8a5a1c' : '#b07a24';
+      } else col = (c + r) % 5 === 0 && r > rows + 1 ? '#34304e' : '#2a2640';
+      if (edge) col = r < rows ? '#8a5a20' : '#4a4466'; // Glaswand: etwas heller (Dicke des Glases)
+      px(c, r, 1, 1, col);
+    }
+    if (this.bump > 0) px(5 + Math.round(Math.sin(t * 9)), Math.min(JH - 4, rows + Math.round(this.bump * 6)), 2, 2, '#ffd166');
+    // Glanz am Glas (hell-lila, kein Weiß): langer Streifen links, kurzer an der Schulter rechts
+    px(2, 2, 1, JH - 8, '#8f88b8'); px(3, JH - 6, 1, 1, '#8f88b8'); px(JW - 3, JH - 5, 1, 1, '#6a6490');
+    // Hals-Wulst und Deckel mit Knauf
+    px(2, JH - 1, JW - 4, 2, INK); px(3, JH - 1, JW - 6, 1, '#4a4466');
+    px(1, JH + 1, JW - 2, 3, INK); px(2, JH + 1, JW - 4, 2, '#8a5a2a'); px(2, JH + 2, JW - 4, 1, '#b07a3a'); px(3, JH + 2, 2, 1, '#d89a4a');
+    px(JW / 2 - 2, JH + 4, 4, 2, INK); px(JW / 2 - 1, JH + 4, 2, 1, '#ffd166'); px(JW / 2 - 1, JH + 5, 1, 1, '#ffe7a8');
     // Schrift: Name über dem Glas, Wert darunter (zwischen Brett und Tafel); bei Frage die Bestätigung
     ctx.textAlign = 'center';
     ctx.font = '6px Silkscreen, monospace'; ctx.fillStyle = '#ffd166';

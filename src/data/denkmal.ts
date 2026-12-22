@@ -7,6 +7,7 @@
 // Rein (keine Welt, kein DOM): getestet in tests/denkmal.test.ts.
 import type { GameState } from '../state';
 import { meister } from './endgame';
+import { SPAETER, spaeterDa } from './spaeter';
 
 export interface MonTier { name: string; color: string; glow: number }
 /** Die sechs Stufen. glow = Stärke des sanften Leuchtens im Dorf (0 = keins). */
@@ -75,8 +76,8 @@ export const MONUMENT_BY_ID: Record<string, MonumentDef> = Object.fromEntries(MO
 export const MON_STAGES = MONUMENTS.length * MON_TIERS.length;
 
 /** Ab wann es die Denkmäler gibt: einen Kernbruch nach dem Tiefen Kern (4. Kernbruch). */
-export const DENKMAL_KERN = 4;
-export function denkmalOn(s: GameState): boolean { return (s.kern?.count || 0) >= DENKMAL_KERN; }
+export const DENKMAL_KERN = SPAETER.denkmal.kern;
+export function denkmalOn(s: GameState): boolean { return spaeterDa(s, 'denkmal'); }
 
 export interface DenkmalState {
   /** erreichte Stufe je Denkmal (0 = noch keine, 1 = Bronze … 6 = Sternen) */

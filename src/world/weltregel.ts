@@ -5,7 +5,8 @@
  * Rest mit. Merkt sich nichts im Spielstand außer dem Laden der Kraft (`s.welt.kraft`).
  */
 import { weltArt } from '../data/weltfx';
-import { FLUT, flutLevel, GLUT, GOLD, KLANG, KRAFT_SEC, kraftReady, RANKE, regelOf, regelPow, stepKraft, WELT_CARD } from '../data/weltregel';
+import { FLUT, flutLevel, GLUT, GOLD, KLANG, kraftN, KRAFT_SEC, kraftReady, RANKE, regelOf, regelPow, stepKraft, WELT_CARD } from '../data/weltregel';
+import { trophyPow, weltBossWins } from '../data/weltboss';
 import { sfx, type SfxName } from '../sfx';
 import { h3 } from './ambience';
 import { RectBatch } from './batch';
@@ -45,6 +46,7 @@ export class WeltRegelWelt {
   private flutT = -1; // Sekunden seit Beginn der Flut, -1 = Ebbe
   private flutWait = 0;
   private flutBig = false;
+  private flutHand = false;
   private soaked = false;
   private wet = 0;
   private batch = new RectBatch();
@@ -61,7 +63,8 @@ export class WeltRegelWelt {
     const s = this.g.s, cur = this.id;
     this.any = false;
     for (const rule in WELT_CARD) {
-      const p = cur ? regelPow(rule, cur, s.cards) : 0;
+      // Runde 50: jeder Sieg über den Boss dieser Welt macht ihre Regel etwas stärker (gedeckelt)
+      const p = cur ? regelPow(rule, cur, s.cards) * (rule === cur ? trophyPow(weltBossWins(s, rule)) : 1) : 0;
       this.pw[rule] = p;
       if (p > 0) this.any = true;
     }
@@ -92,13 +95,13 @@ export class WeltRegelWelt {
     if (id === 'amethyst') {
       const f = g.field, all = [...this.klang].filter(i => f.isMinable(i)).sort(() => rnd() - 0.5);
       // von Hand: erst die Kristalle im Bild, dann freier Fels im Bild; sonst irgendwo im Feld
-      const list = byHand ? all.filter(i => this.inSight(i)).slice(0, KLANG.kraft) : all.slice(0, KLANG.kraft);
-      if (list.length < KLANG.kraft) list.push(...this.free(KLANG.kraft - list.length, byHand));
-      list.forEach((i, n) => this.ringAt(i, -0.3 * n));
-    } else if (id === 'gold') for (const i of this.free(GOLD.kraft, byHand)) this.toGold(i, 0);
-    else if (id === 'tuerkis') { this.flutT = 0; this.flutBig = true; this.soaked = false; }
-    else if (id === 'rosen') for (const i of this.free(RANKE.kraft, byHand)) this.vines.set(i, { t: 0, hit: 0 });
-    else if (id === 'glut') for (const i of this.free(GLUT.kraft, byHand)) g.ignite(i, g.st.dmg * GLUT.kraftPower, null);
+      const want = kraftN(KLANG.kraft, byHand), list = (byHand ? all.filter(i => this.inSight(i)) : all).slice(0, want);
+      if (list.length < want) list.push(...this.free(want - list.length, byHand));
+      list.forEach((i, n) => this.ringAt(i, -Math.min(0.3, 5 / list.length) * n));
+    } else if (id === 'gold') for (const i of this.free(kraftN(GOLD.kraft, byHand), byHand)) this.toGold(i, 0);
+    else if (id === 'tuerkis') { this.flutT = 0; this.flutBig = true; this.flutHand = byHand; this.soaked = false; }
+    else if (id === 'rosen') for (const i of this.free(kraftN(RANKE.kraft, byHand), byHand)) this.vines.set(i, { t: 0, hit: 0 });
+    else if (id === 'glut') for (const i of this.free(kraftN(GLUT.kraft, byHand), byHand)) g.ignite(i, g.st.dmg * GLUT.kraftPower, null);
     if (!g.headless) {
       const col = weltArt(g.s)!.color;
       const ks = g.krumel.filter(k => k.y > 0);
@@ -107,6 +110,29 @@ export class WeltRegelWelt {
       if (byHand) sfx(`kraft_${id}` as SfxName);
     }
     return true;
+  }
+
+  // ---------------- Runde 50: Wirkungen des Welt-Bosses (world/weltboss.ts) ----------------
+  /** gewöhnlicher, freier Block ohne Sonderart */
+  isPlain(i: number): boolean { return this.plain(i); }
+  /** Block wird zu Gold (steckt wie üblich an). */
+  gildAt(i: number): boolean { if (!this.plain(i)) return false; this.toGold(i, 1); return true; }
+  /** Ranke auf einem Block (gräbt mit, doppelt Erz). */
+  vineAt(i: number): boolean {
+    if (!this.plain(i) || this.vines.has(i)) return false;
+    this.vines.set(i, { t: 0, hit: 0 });
+    return true;
+  }
+  /** Klangkristalle im Umkreis r (Zellen) um (cx, cy) klingen mit; gibt die Zahl zurück. */
+  ringNear(cx: number, cy: number, r: number): number {
+    const f = this.g.field;
+    let n = 0;
+    for (const i of this.klang) {
+      if (!f.isAlive(i) || Math.abs(f.x(i) - cx) > r || Math.abs(f.y(i) - cy) > r) continue;
+      this.ringAt(i, -0.15 * n++);
+      if (n >= 6) break;
+    }
+    return n;
   }
 
   /** Von Hand ausgelöst wirkt die Kraft möglichst dort, wo man hinschaut (im Bild, nicht im Nebel). */
@@ -220,7 +246,7 @@ export class WeltRegelWelt {
     this.flutT += dt;
     if (!this.soaked && this.flutT >= FLUT.rise) {
       this.soaked = true; this.wet = 14;
-      const top = f.rows * (1 - (this.flutBig ? 1 : FLUT.high)), soft = this.flutBig ? FLUT.kraftSoft : FLUT.soft;
+      const top = f.rows * (1 - (this.flutBig ? 1 : FLUT.high)), soft = this.flutBig ? (this.flutHand ? FLUT.kraftHand : FLUT.kraftSoft) : FLUT.soft;
       const seen = new Set<number>();
       for (const i of [...g.exposed()]) {
         if (f.y(i) < top || !f.isMinable(i)) continue;

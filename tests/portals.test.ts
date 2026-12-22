@@ -5,7 +5,7 @@ import { UNLOCK_TIPS } from '../src/data/tutorial';
 import { UPGRADE_BY_ID } from '../src/data/upgrades';
 import type { GameState } from '../src/state';
 
-const st = (layers: number, field = 0, portal = 0) => ({ run: { layers }, upgrades: { field, portal } }) as unknown as GameState;
+const st = (layers: number, field = 0, portal = 0, kern = 1) => ({ run: { layers, maxDepth: 90 }, kern: { count: kern }, upgrades: { field, portal } }) as unknown as GameState;
 
 describe('Krümel-Portale', () => {
   it('kommen erst bei großem Feld', () => {
@@ -14,6 +14,7 @@ describe('Krümel-Portale', () => {
     expect(u.when(st(0))).toBe(false);
     expect(u.when(st(5))).toBe(false);   // 25 × 16 Zellen: noch klein
     expect(u.when(st(13))).toBe(true);   // volle Größe 48 × 28
+    expect(u.when(st(13, 0, 0, 0))).toBe(false); // Runde 51: noch nicht im ersten Lauf
     expect(u.when(st(0, 0, 1))).toBe(true); // schon gekauft = bleibt frei
     expect(plannedCells(st(13))).toBeGreaterThanOrEqual(PORTAL_MIN_CELLS);
     expect(bigField(10, 6)).toBe(false);

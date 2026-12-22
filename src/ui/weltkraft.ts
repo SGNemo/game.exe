@@ -6,7 +6,7 @@ import type { Game } from '../world/game';
 import { druseImage } from '../world/drusen';
 import './weltkraft.css';
 
-let shownArt = '', key = '', placedAt = -1e9;
+let shownArt = '', key = '';
 const el = () => document.getElementById('weltkraft') as HTMLButtonElement;
 
 export function initWeltKraft(game: Game) {
@@ -23,7 +23,7 @@ export function updateWeltKraft(game: Game) {
     b.querySelector('.wk-ico')!.replaceChildren(copy(druseImage(art.id, 1)));
     b.querySelector('b')!.textContent = R.kraft;
     b.style.setProperty('--wk', art.color);
-    b.title = `Weltenkraft der ${art.name}: ${R.kraftText} Lädt in ${KRAFT_SEC / 60} Minuten, danach klicken. Nach ${KRAFT_WAIT} Sekunden löst sie von selbst aus.`;
+    b.title = `Weltenkraft der ${art.name}: ${R.kraftText} Lädt in ${KRAFT_SEC / 60} Minuten, danach klicken. Nach ${KRAFT_WAIT} Sekunden löst sie von selbst aus, dann aber viel schwächer.`;
   }
   const have = s.welt.kraft || 0, ready = kraftReady(s.welt);
   const left = Math.ceil(KRAFT_SEC - have);
@@ -34,17 +34,7 @@ export function updateWeltKraft(game: Game) {
     b.querySelector<HTMLElement>('.fill')!.style.width = `${Math.min(100, have / KRAFT_SEC * 100).toFixed(1)}%`;
     b.classList.toggle('ready', ready);
   }
-  // Lage: links neben dem Kugel-Knopf (bzw. rechts, wenn der links sitzt); Layout höchstens 1× je Sekunde abfragen
-  const now = performance.now();
-  if (now - placedAt < 1000) return;
-  placedAt = now;
-  const r = document.getElementById('drop')!.getBoundingClientRect();
-  if (!r.width) { b.style.visibility = 'hidden'; return; }
-  b.style.visibility = '';
-  const right = r.left + r.width / 2 > innerWidth / 2, st = b.style;
-  st.left = right ? '' : `${Math.round(r.right + 8)}px`;
-  st.right = right ? `${Math.round(innerWidth - r.left + 8)}px` : '';
-  st.bottom = `${Math.round(innerHeight - r.bottom)}px`;
+  // Lage: im Stapel über dem Kugel-Knopf (#actdock, Runde 50), gesetzt in layerbar.ts
 }
 
 function copy(src: HTMLCanvasElement): HTMLCanvasElement {

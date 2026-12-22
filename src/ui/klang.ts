@@ -6,7 +6,7 @@ import type { Game } from '../world/game';
 import './klang.css';
 
 const el = () => document.getElementById('klangbox') as HTMLButtonElement;
-let key = '', placedAt = -1e9, pic = false;
+let key = '', pic = false;
 
 /** Zielen an/aus. Stehen schon alle Steine, nimmt der Klick sie zurück und fängt neu an. */
 function aim(game: Game) {
@@ -41,18 +41,7 @@ export function updateKlangHud(game: Game) {
     b.querySelector<HTMLElement>('.fill')!.style.width = `${Math.min(100, (1 - k.left / beatSec(toKern(game.s))) * 100).toFixed(1)}%`;
     b.classList.toggle('aim', k.aim);
     b.classList.toggle('set', n > 1 && !k.self);
-    b.title = `Klick hier, dann ins Feld: So stellst du ${max} Klangsteine auf. Beim nächsten Herzschlag bricht alles zwischen ihnen. Ohne dich stellen die Krümel sie ${SELF_SEC} Sekunden vorher auf, nur enger.`;
+    b.title = `Klick hier, dann ins Feld: So stellst du ${max} Klangsteine auf. Beim nächsten Herzschlag bricht alles zwischen ihnen. Ohne dich stellen die Krümel sie ${SELF_SEC} Sekunden vorher auf, dann bricht nur halb so viel.`;
   }
-  const now = performance.now();
-  if (now - placedAt < 1000) return;
-  placedAt = now;
-  const rect = (id: string) => document.getElementById(id)!.getBoundingClientRect(), r = rect('drop');
-  if (!r.width) { b.style.visibility = 'hidden'; return; }
-  b.style.visibility = '';
-  // über Weltenkraft und Grabwurm, wenn es sie gibt
-  const over = [rect('wurmbox'), rect('weltkraft')].filter(q => q.height).map(q => q.top - 8);
-  const right = r.left + r.width / 2 > innerWidth / 2, st = b.style;
-  st.left = right ? '' : `${Math.round(r.right + 8)}px`;
-  st.right = right ? `${Math.round(innerWidth - r.left + 8)}px` : '';
-  st.bottom = `${Math.round(innerHeight - (over.length ? Math.min(...over) : r.bottom))}px`;
+  // Lage: im Stapel über dem Kugel-Knopf (#actdock, Runde 50), gesetzt in layerbar.ts
 }

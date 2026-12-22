@@ -77,6 +77,8 @@ export function segAt(a: number, n = 8): number {
 
 /** Dauer einer Drehung in Sekunden (die Spannung am Ende gehört dazu). */
 export const SPIN_SECS = 4.2;
+/** weitere Drehungen am selben Halt der Dorfrunde */
+export const QUICK_SECS = 1.6;
 /** Erwartete Bonus-Erz-Sekunden je Drehung (für Test und Balancing, ohne Packs/Schlüssel). */
 export function expectedOreSec(gold: number, l: number): number {
   const segs = wheelSegments(gold);

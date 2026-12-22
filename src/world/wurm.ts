@@ -13,7 +13,7 @@ import type { Game } from './game';
 /** Tempo in Blöcken je Sekunde, Abstand der Körperringe in Blöcken, Zeit zum Ab- und Auftauchen. */
 const SPEED = 7, GAP = 0.44, DIVE = 0.45, REST = 0.6;
 
-interface Grab { path: [number, number][]; at: number; field: Field; side: number; last: number; wait: number; blocks: number; sides: number }
+interface Grab { path: [number, number][]; at: number; field: Field; side: number; last: number; wait: number; blocks: number; sides: number; hand: boolean }
 
 export class Wurm {
   /** wartet auf deinen Klick ins Feld (Knopf gedrückt) */
@@ -92,7 +92,7 @@ export class Wurm {
   }
 
   /** Weg zum Ziel: Start = nächster offener Gang auf derselben Seite. */
-  private route(target: number): { path: [number, number][]; side: number } | null {
+  private route(target: number, hand = false): { path: [number, number][]; side: number } | null {
     const f = this.g.field, w = this.state;
     if (target < 0) return null;
     const tx = f.x(target), ty = f.y(target), side = f.sideOf(target);
@@ -108,16 +108,16 @@ export class Wurm {
     let x0 = tx, x1 = tx;
     while (x0 > 0 && f.side(x0 - 1, ty) === side) x0--;
     while (x1 < f.cols - 1 && f.side(x1 + 1, ty) === side) x1++;
-    return { path: wurmPath(sx, sy, tx, ty, wurmLen(w), { x0: Math.min(x0, sx), x1: Math.max(x1, sx), rows: f.rows }, w.digs + 1), side };
+    return { path: wurmPath(sx, sy, tx, ty, wurmLen(w, hand), { x0: Math.min(x0, sx), x1: Math.max(x1, sx), rows: f.rows }, w.digs + 1), side };
   }
 
   /** Losschicken. `target` = Zelle im Feld. */
   dig(target: number, byHand = false): boolean {
     const w = this.state;
     if (!this.on || this.grab || !wurmReady(w)) return false;
-    const r = this.route(target);
+    const r = this.route(target, byHand);
     if (!r) return false;
-    this.grab = { path: r.path, at: 0, field: this.g.field, side: r.side, last: -1, wait: this.home >= 0 ? DIVE : 0, blocks: 0, sides: 0 };
+    this.grab = { path: r.path, at: 0, field: this.g.field, side: r.side, last: -1, wait: this.home >= 0 ? DIVE : 0, blocks: 0, sides: 0, hand: byHand };
     w.load = 0;
     w.digs++;
     this.aim = false;
@@ -162,7 +162,7 @@ export class Wurm {
       if (!g.headless && g.onScreen(cx, cy)) { g.chips(cx, cy, '#b08a70', 3); if (n % 8 < 2) sfx('break', 0.7); }
       this.bite(q, i);
       // breiter Gang: abwechselnd links und rechts, gleichmäßig über den Weg verteilt
-      const due = Math.min(wurmSide(w), Math.ceil(n / end * wurmSide(w)));
+      const due = Math.min(wurmSide(w, q.hand), Math.ceil(n / end * wurmSide(w, q.hand)));
       const [bx, by] = q.path[Math.max(0, n - 2)], flat = Math.abs(px - bx) >= Math.abs(py - by);
       for (const d of q.sides % 2 ? [1, -1] : [-1, 1]) {
         if (q.sides >= due || g.field !== f || g.clearT >= 0) break;
@@ -183,7 +183,7 @@ export class Wurm {
     if (g.headless || g.clearT >= 0) return;
     this.settle();
     const [hx, hy] = this.pos() ?? [f.left + ex * BLOCK, ey * BLOCK];
-    if (q.blocks) g.float(hx, hy - 18, `${q.blocks} Blöcke gefressen`, '#ffcf8a', 8);
+    if (q.blocks) g.float(hx, hy - 18, `${q.blocks} Blöcke gefressen`, '#ffcf8a', q.hand ? 10 : 8);
     else g.float(hx, hy - 18, 'Uff, harter Stein!', '#ffcf8a', 8);
   }
 
@@ -314,7 +314,7 @@ export class Wurm {
     const i = f.indexAt(m[0], m[1]);
     if (i < 0) return;
     const key = `${i}|${this.state.digs}|${wurmLen(this.state)}|${f.alive}`;
-    if (this.plan?.key !== key) this.plan = { key, pts: this.route(i)?.path ?? [] };
+    if (this.plan?.key !== key) this.plan = { key, pts: this.route(i, true)?.path ?? [] };
     const off = Math.floor(this.g.time * 6) % 4;
     for (let n = off; n < this.plan.pts.length; n += 4) {
       const [x, y] = this.plan.pts[n], X = Math.round(f.left + x * BLOCK), Y = Math.round(y * BLOCK);

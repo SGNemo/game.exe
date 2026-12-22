@@ -234,8 +234,12 @@ export class Winterfest {
     if (this.spotAt(x, y)) { this.startMoment(); return true; }
     if (this.packAt(x, y)) { this.unpack(); return true; }
     const i = this.giftAt(x, y);
-    if (i < 0) return false;
-    const g = this.g, w = g.s.winter, tr = this.tree!, gx = tr.x + GIFT_AT[i], p = openPresent(w);
+    return i >= 0 && this.takeGift(i);
+  }
+  /** Geschenk Nummer i am Baum auspacken. */
+  takeGift(i: number): boolean {
+    if (!this.tree || this.g.s.winter.w <= 0) return false;
+    const g = this.g, w = g.s.winter, tr = this.tree, gx = tr.x + GIFT_AT[i], p = openPresent(w);
     if (!p) return false;
     if (p.orn >= 0) {
       const v = Math.max(1, g.s.oreRate) * p.sec;

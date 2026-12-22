@@ -71,7 +71,7 @@ export const CONST_BY_ID: Record<string, ConstellationDef> = Object.fromEntries(
 export const TOTAL_STARS = CONSTELLATIONS.reduce((a, c) => a + c.pts.length, 0);
 
 /** Ab dieser Rekordtiefe (oder nach dem ersten Kernbruch) ist der Sternenhimmel offen. */
-export const COSMOS_DEPTH = 36; // Runde 17 „Takt“: vorher 30 m
+export const COSMOS_DEPTH = 128; // Runde 51: vorher 36 m, füllt jetzt die Strecke vor dem 1. Kernbruch
 /** So viele angeklickte Sternenstaub-Funken (Wetter „Sternennacht“) ergeben einen Stern. */
 export const STARDUST_PER_STAR = 20;
 /** Ein verdienter Stern setzt sich nach so vielen Sekunden von selbst (anklicken geht sofort). */
@@ -135,7 +135,7 @@ export function readCosmos(d: unknown): CosmosState {
   };
 }
 
-export const cosmosOpen = (s: GameState) => best(s) >= COSMOS_DEPTH || (s.kern?.count || 0) > 0;
+export const cosmosOpen = (s: GameState) => !!s.unlocked?.sterne || best(s) >= COSMOS_DEPTH || (s.kern?.count || 0) > 0;
 
 /** Tages-Schlüssel in Ortszeit. */
 export function starDay(now: Date = new Date()): string {

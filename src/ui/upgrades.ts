@@ -19,7 +19,7 @@ import { worldView } from '../world/showoff';
 import { BUILD_HELP } from '../data/buildhelp';
 import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
 import { hasMats, matCost, MAT_NAME, payMats, type Mat } from '../data/buildmats';
-import { BUILD_REQ, buildUnlocked } from '../data/village';
+import { BUILD_REQ, buildUnlocked, erstSpaeter } from '../data/village';
 import { isUnlocked } from '../data/unlocks';
 import { hasSheet } from '../assets';
 
@@ -85,8 +85,11 @@ const GROUP_ORDER = TABS.flatMap(t => t.groups);
 /** Reihenfolge der Kategorien im Reiter: erst Unterkategorien, dann Gruppen, Gebäude in Dorf-Reihenfolge. */
 const CAT_ORDER = [...SUB_ORDER, ...GROUP_ORDER, ...FUNCTION_BUILDINGS.map(b => 'b:' + b)];
 const catRank = (c: string) => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i; };
-/** Kurz-Bedingung für gesperrte Gebäude: nur die Tiefe („20 m“), sonst nichts (Text beim Anklicken). */
-export const lockShort = (id: string) => /(\d+) m tief/.exec(BUILD_REQ[id]?.text ?? '')?.[1] ?? '';
+/** Kurz-Bedingung für gesperrte Gebäude: nur Tiefe („20 m“) oder Lauf („Lauf 2“), sonst nichts (Text beim Anklicken). */
+export const lockShort = (id: string) => {
+  const text = BUILD_REQ[id]?.text ?? '', lauf = /Lauf \d+/.exec(text)?.[0], m = /(\d+) m tief/.exec(text)?.[1];
+  return lauf ?? (m ? `${m} m` : ''); // Runde 51: kommt es erst in einem späteren Lauf, steht das da
+};
 const groupRank = (g: string) => { const i = GROUP_ORDER.indexOf(g); return i < 0 ? GROUP_ORDER.length : i; };
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
 const TEASERS = 1;
@@ -345,12 +348,16 @@ export class UpgradePanel {
       box.hidden = s.totals.playSec < 600 && !sg;
       if (this.goalKey === key) return;
       this.goalKey = key;
+      // Runde 50 (Übersicht): leerer Kasten nur eine Zeile; die Erklärung steht im Schild beim Drüberfahren
+      // und nur noch, solange es keinen Vorschlag gibt
+      box.title = `Spar-Ziel: Tippe auf die Nadel an einem Upgrade (bis zu ${MAX_GOALS}). Erz und Material dafür werden zurückgelegt.`;
       box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span></div>`
-        + `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade (bis zu ${MAX_GOALS}): Erz und Material dafür werden zurückgelegt.</div>`
+        + (sg ? '' : `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade (bis zu ${MAX_GOALS}): Erz und Material dafür werden zurückgelegt.</div>`)
         + (sg ? `<button class="sg-sug" data-g="pin" data-id="${sg.u.id}" title="Als Spar-Ziel anpinnen">Vorschlag: <b>${sg.u.name}</b> <span class="sg-cost">· ${oreTxt(sg.cost)}</span></button>` : '');
       return;
     }
     box.hidden = false;
+    box.title = '';
     box.classList.remove('empty');
     const info = goals.map(u => ({ u, lvl: s.upgrades[u.id] || 0, ready: goalReadyFor(s, u), mats: matCost(s, u.id) as Partial<Record<Mat, number>> }));
     box.classList.toggle('ready', info.some(g => g.ready));
@@ -506,7 +513,7 @@ export class UpgradePanel {
           const l = document.createElement('span');
           l.className = 'lk';
           const d = lockShort(k);
-          l.textContent = '🔒' + (d ? ` ${d} m` : '');
+          l.textContent = '🔒' + (d ? ` ${d}` : '');
           b.appendChild(l);
         } else if (!(this.game.s.upgrades[k] || 0) && !PLACE_NAME[k]) b.classList.add('todo');
       } else {
@@ -618,7 +625,8 @@ export class UpgradePanel {
     this.catList = [...new Set(defs.map(catOf))].sort((a, b) => catRank(a) - catRank(b));
     // Gebäude: die nächsten gesperrten als Schloss dazu (Bedingung erst beim Anklicken)
     if (this.tab === 'bldg' && isUnlocked(this.game.s, 'dorf')) {
-      const locked = FUNCTION_BUILDINGS.filter(b => UPGRADES.some(u => u.id === b) && !buildUnlocked(b, this.game.s)).slice(0, 2);
+      const locked = FUNCTION_BUILDINGS.filter(b => UPGRADES.some(u => u.id === b) && !buildUnlocked(b, this.game.s))
+        .sort((a, b) => Number(erstSpaeter(a, this.game.s)) - Number(erstSpaeter(b, this.game.s))).slice(0, 2);
       this.catList.push(...locked.map(b => 'lock:' + b));
     }
     if (this.tab === 'bldg' && !this.live.has('bldg') && this.catList.length) this.live.add('bldg');

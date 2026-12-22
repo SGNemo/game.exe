@@ -1,11 +1,12 @@
 // Runde 9: Endgame im Kern-Menü: Meister-Siegel (lange Ziele) und Kern-Schichten.
 import { numHtml } from './coinart';
-import { MEISTER_KERN, meister, meisterOn, SEAL_KERN, SEALS, sealCount, sealKernMult, STRATA, stratumAt } from '../data/endgame';
+import { spaeterText } from '../data/spaeter';
+import { meister, meisterOn, SEAL_KERN, SEALS, sealCount, sealKernMult, STRATA, stratumAt } from '../data/endgame';
 import { fmt } from '../format';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from '../world/game';
 import { esc } from './modal';
-import { denkmal, denkmalOn, DENKMAL_KERN, GLANZ_GEMS, glanzTotal, MON_GEMS, MON_KERN, MON_SHARDS, MON_STAGES, MON_TIERS, MONUMENTS, monKernMult, monProgress, nextGoal, rankOfStages, stagesDone } from '../data/denkmal';
+import { denkmal, denkmalOn, GLANZ_GEMS, glanzTotal, MON_GEMS, MON_KERN, MON_SHARDS, MON_STAGES, MON_TIERS, MONUMENTS, monKernMult, monProgress, nextGoal, rankOfStages, stagesDone } from '../data/denkmal';
 
 const pctOf = (cur: number, goal: number) => Math.max(0, Math.min(100, Math.round((cur / goal) * 100)));
 
@@ -14,7 +15,7 @@ export function meisterSectionHtml(game: Game): string {
   const s = game.s;
   if ((s.kern?.count || 0) < 1) return '';
   if (!meisterOn(s)) {
-    return `<h3>Meister-Siegel <span style="color:var(--dim)">· ab dem ${MEISTER_KERN}. Kernbruch</span></h3>
+    return `<h3>Meister-Siegel <span style="color:var(--dim)">· ${spaeterText('meister')}</span></h3>
       <p style="color:var(--dim)">Lange Ziele über viele Läufe. Jedes Siegel bringt Kernsplitter.</p>`;
   }
   const m = meister(s), n = sealCount(s);
@@ -59,7 +60,7 @@ export function denkmalSectionHtml(game: Game): string {
   const s = game.s;
   if ((s.kern?.count || 0) < 1) return '';
   if (!denkmalOn(s)) {
-    return `<h3 id="kb-denkmal">Denkmäler <span style="color:var(--dim)">· ab dem ${DENKMAL_KERN}. Kernbruch</span></h3>
+    return `<h3 id="kb-denkmal">Denkmäler <span style="color:var(--dim)">· ${spaeterText('denkmal')}</span></h3>
       <p style="color:var(--dim)">Acht Denkmäler im Dorf wachsen mit langen Zielen: Bronze bis Sternen.</p>`;
   }
   const d = denkmal(s), n = stagesDone(s), r = rankOfStages(n), gl = glanzTotal(s);

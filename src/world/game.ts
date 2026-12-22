@@ -74,6 +74,8 @@ import { Fog } from './fog';
 import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
+import { RaceGame } from './rennen';
+import { Nahsicht } from './nahsicht';
 import { DiceGame } from './wuerfel';
 import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
@@ -91,6 +93,7 @@ import { Meister } from './meister';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
 import { Geode } from './geode';
+import { Dorfrunde } from './dorfrunde';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -538,13 +541,17 @@ export class Game {
    */
   calmStart(): boolean { return this.s.totals.playSec < CALM_START_SEC && !this.s.kern.count; }
   /** Großer Schriftzug mit kurzem Farbwechsel des ganzen Bildes: nur für den Zonen-Wechsel. */
-  splash: { label: string; text: string; sub: string; color: string; life: number; max: number } | null = null;
+  splash: { label: string; text: string; sub: string; color: string; life: number; max: number; area?: { x0: number; y0: number; x1: number; y1: number } | null } | null = null;
   /** Spezial-Nägel/-Kugeln, heiße Fächer, Jackpot-Fach, Fieber und Glücksautomat */
   px: PlinkoExtras = new PlinkoExtras(this);
   /** Runde 7: Rubbellose und Doppelt oder nichts */
   luck: LuckSystem = new LuckSystem(this);
   /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
   dice: DiceGame = new DiceGame(this);
+  /** Runde 50: Krümel-Rennen an der Wand der Spielstube (nur mit Grafik). */
+  race: RaceGame = new RaceGame(this);
+  /** Runde 51: Spielstube aus der Nähe (Geräte groß ins Bild, nur Kamera/Anzeige). */
+  nah: Nahsicht = new Nahsicht(this);
   /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
   pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
@@ -562,6 +569,8 @@ export class Game {
   /** Runde 49: Herzschlag und Klangsteine kurz vor dem Kern */
   klang: Klang = new Klang(this);
   geode: Geode = new Geode(this);
+  /** Runde 51: ein Krümel holt im Dorf alles Wartende ab */
+  runde: Dorfrunde = new Dorfrunde(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
   get ort(): OrtDef | null { return this.field?.ort ? ORT_BY_ID[this.field.ort.id as OrtId] ?? null : null; }
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
@@ -662,6 +671,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 25: eigenes Tiergarten-Gebiet öffnen (ui/zoopark.ts); solange offen, malt main.ts die Welt nicht. */
   onZooPark?: () => void;
+  /** Runde 50: in ein Wohnhaus hineinschauen (Hausnummer) */
+  onHouseView?: (n: number) => void;
   parkOpen = false;
   /** Runde 43 (Wunsch der Person): nach dem Kernbruch steht das Spiel still, bis man im Kern-Baum fertig ist. Nur UI, nie im Bot. */
   hold = false;
@@ -927,8 +938,9 @@ export class Game {
   /** Zoomt um einen Bildschirmpunkt (z. B. Mauszeiger). */
   zoomAt(f: number, sx = this.viewW / 2, sy = this.viewH / 2) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, 8);
+    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, Math.max(8, this.userZoom));
     this.zoom = this.fitZoom() * this.userZoom;
+    this.touchT = this.time;
     const [ax, ay] = this.toWorld(sx, sy);
     this.camX += wx - ax;
     this.camY += wy - ay;
@@ -973,6 +985,7 @@ export class Game {
     this.markActive();
     this.camGoal = null;
     this.tour = null;
+    this.runde.letGo();
     if (this.follow) { this.follow = null; }
     if (!this.cinema.forced) this.cinema.stop();
   }
@@ -1094,9 +1107,24 @@ export class Game {
    * näher an Automat oder Spieltisch und danach zurück. Nur Optik, nur bei eigenem Spiel.
    */
   tenseLook(x: number, y: number, hold = 2.4) {
-    if (this.headless || this.tour || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
+    if (this.headless || this.tour || this.nah.cur || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
     this.showOff(() => [x - 70, y - 70, x + 70, y + 20], hold);
   }
+  /** Runde 51 (Nahansicht): Kamera-Ziel direkt setzen (z relativ zur ganzen Szene, ohne Obergrenze). */
+  lookGoal(v: { x: number; y: number; z: number }) {
+    this.tour = null;
+    this.follow = null;
+    this.camGoal = { ...v };
+    this.idleT = Math.min(this.idleT, 0);
+  }
+  camAt() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
+  hasCamGoal() { return !!this.camGoal; }
+  /** Kino-Modus noch nicht starten (Nahansicht offen, dort läuft gerade etwas). */
+  holdIdle() { this.idleT = Math.min(this.idleT, 0); }
+  /** Zuletzt selbst gezogen oder per Mausrad/Knopf gezoomt (Spielzeit). */
+  private touchT = -99;
+  /** Hat der Spieler die Kamera gerade eben selbst bewegt? (einmal abfragen, dann vergessen) */
+  camTouched(): boolean { const r = this.touchT > -99; this.touchT = -99; return r; }
   /** Schalter in den Einstellungen (kb-cam-tour). */
   tourOn = true;
   /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */
@@ -1127,6 +1155,14 @@ export class Game {
     this.camGoal = { x, y, z: Math.max(this.userZoom, 2) };
     this.idleT = -6;
   }
+  /** Runde 51 (Dorfrunde): Kamera bleibt bei einem wandernden Rechteck, camSpot/camBack = vorher merken und zurück. */
+  lookBox(r: [number, number, number, number]) {
+    this.tour = null; this.follow = null;
+    this.camGoal = this.freeGoal(r, 0, ZOOM_MIN, 8);
+    this.idleT = -6;
+  }
+  camSpot() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
+  camBack(to: { x: number; y: number; z: number }) { this.camGoal = { ...to }; this.idleT = -6; }
   /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
   lookSky() {
     const [x, y] = this.cosmos.viewPoint();
@@ -1149,6 +1185,7 @@ export class Game {
     this.camX -= Math.sign(wx) === Math.sign(this.camX - sx) || this.camX === sx ? wx * fx : wx;
     this.camY -= Math.sign(wy) === Math.sign(this.camY - sy) || this.camY === sy ? wy * fy : wy;
     this.panT = this.time;
+    this.touchT = this.time;
     this.clampCam();
   }
 
@@ -3764,9 +3801,12 @@ export class Game {
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.cosmos.clickWish(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
+    // Runde 51: ein kleines Gerät der Spielstube holt der erste Klick nur groß ins Bild (dann sieht man die Spannung)
+    const ng = this.headless || (x >= this.boardLeft - 6 && x <= this.boardRight + 6) ? null : this.nah.at(x, y);
+    if (ng && this.nah.small(ng)) { this.userActed(); this.nah.open(ng); return true; }
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
-    if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk') this.onPlace?.('gamble'); this.userActed(); return true; }
+    if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk' || sh === 'race') this.onPlace?.('gamble'); this.userActed(); return true; }
     if (this.monsters.click(x, y)) return true;
     if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -4367,7 +4407,7 @@ export class Game {
     fadeAll(f.flash, dt * 6);
     for (const [i, v] of this.denyFx) { if (v - dt <= 0) this.denyFx.delete(i); else this.denyFx.set(i, v - dt); }
     if (this.clearT >= 0) {
-      this.clearT -= dt;
+      if (!this.geode.holds) this.clearT -= dt;
       if (this.clearT < 0) this.nextField();
     }
 
@@ -4459,6 +4499,7 @@ export class Game {
     this.wurm.update(dt);
     this.klang.update(dt);
     this.geode.update(dt);
+    this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
     this.stories.update(dt);
@@ -4503,6 +4544,8 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
     this.dice.update(dt);
+    this.race.update(dt);
+    if (!this.headless) this.nah.update();
     this.pot.update(dt);
 
     this.chute.update(dt);
@@ -5049,7 +5092,11 @@ export class Game {
     // Runde 27 (Wunsch der Person: keine „Flashbangs“): nur noch ein leiser Farbschleier statt kräftiger Färbung
     if (fl > 0) { ctx.globalAlpha = SPLASH_TINT * fl; ctx.fillStyle = b.color; ctx.fillRect(0, 0, W, H); }
     const cy = Math.round(H * 0.5);
-    const size = Math.round(Math.min(64 * ui, (W * 0.86) / Math.max(6, b.text.length) / 0.84));
+    // Runde 50: Schrift mittig im freien Teil des Bilds (lief vorher hinter die Leiste rechts: „Wurzelwa…“)
+    const f = b.area === undefined ? (b.area = this.headless ? null : this.freeArea?.() ?? null) : b.area;
+    const mx = f && f.x1 - f.x0 > W * 0.3 ? (f.x0 + f.x1) / 2 : W / 2;
+    const span = f && f.x1 - f.x0 > W * 0.3 ? f.x1 - f.x0 : W;
+    const size = Math.round(Math.min(64 * ui, (span * 0.86) / Math.max(6, b.text.length) / 0.84));
     ctx.globalAlpha = out;
     // dunkles Band nur hinter der Schrift, Kanten als Raster
     const bh = Math.round(size * 2.1), by = cy - Math.round(bh * 0.52);
@@ -5057,22 +5104,22 @@ export class Game {
     ctx.fillRect(0, by, W, bh);
     ctx.fillStyle = b.color;
     const grow = clamp(age / 0.35, 0, 1), lw = Math.round(W * 0.5 * grow), px = Math.max(2, Math.round(2 * ui));
-    ctx.fillRect(W / 2 - lw, by, lw * 2, px);
-    ctx.fillRect(W / 2 - lw, by + bh - px, lw * 2, px);
+    ctx.fillRect(mx - lw, by, lw * 2, px);
+    ctx.fillRect(mx - lw, by + bh - px, lw * 2, px);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `${Math.round(size * 0.3)}px Silkscreen, monospace`;
     ctx.lineWidth = Math.max(3, size * 0.06);
     ctx.strokeStyle = '#120d1c';
-    ctx.strokeText(b.label, W / 2, cy - size * 0.66);
+    ctx.strokeText(b.label, mx, cy - size * 0.66);
     ctx.fillStyle = '#e8e2f2';
-    ctx.fillText(b.label, W / 2, cy - size * 0.66);
+    ctx.fillText(b.label, mx, cy - size * 0.66);
     // Name: Buchstaben ploppen nacheinander auf, die ersten Momente blinkt die Schrift zwischen Weiß und Zonen-Farbe
     ctx.font = `${size}px Silkscreen, monospace`;
     const shown = Math.min(b.text.length, Math.floor(age / 0.045));
     const full = ctx.measureText(b.text).width;
     ctx.textAlign = 'left';
     ctx.lineWidth = Math.max(5, size * 0.12);
-    let x = W / 2 - full / 2;
+    let x = mx - full / 2;
     for (let i = 0; i < shown; i++) {
       const ch = b.text[i], w = ctx.measureText(ch).width;
       const fresh = age - i * 0.045 < 0.12;
@@ -5086,9 +5133,9 @@ export class Game {
     if (age > 0.5) {
       ctx.font = `${Math.round(Math.max(15 * ui, size * 0.26))}px Tiny5, "Pixelify Sans", sans-serif`;
       ctx.lineWidth = Math.max(3, Math.round(2 * ui));
-      ctx.strokeText(b.sub, W / 2, cy + size * 0.82);
+      ctx.strokeText(b.sub, mx, cy + size * 0.82);
       ctx.fillStyle = '#e8e2f2';
-      ctx.fillText(b.sub, W / 2, cy + size * 0.82);
+      ctx.fillText(b.sub, mx, cy + size * 0.82);
     }
     ctx.globalAlpha = 1;
   }

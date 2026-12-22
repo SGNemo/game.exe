@@ -1,4 +1,5 @@
 import { openUpdateWindow } from './ui/updatebox';
+import { updateCalmCalls } from './ui/calmcalls';
 import { kernDepth } from './data/progress';
 import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
@@ -83,21 +84,26 @@ import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
+import { initDorfrunde, updateDorfrunde } from './ui/dorfrunde';
 import { initGeode, updateGeodeHud } from './ui/geode';
 import { initKarte, updateKarteHud } from './ui/stollenkarte';
 import { initWeltKraft, updateWeltKraft } from './ui/weltkraft';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
+import { initNahsicht } from './ui/nahsicht';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { autoPlay, DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
+import { openHausBlick } from './ui/hausblick';
+import './ui/hausblick.css';
 import { openZooPark } from './ui/zoopark';
 import './ui/zoopark.css';
 import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { showHeroFind } from './ui/helden';
 import { diceOffline } from './data/wuerfel';
+import { raceOffline } from './data/rennen';
 import { BUILD, reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -125,7 +131,7 @@ function applyOffline(s: GameState, now: number) {
   if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
   if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
-  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); }
+  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); Object.assign(s.gamble, raceOffline(s.gamble.raceT || 0, s.gamble.raceN || 0, r.seconds)); }
   // Runde 49: Forscher-Trupps ziehen weiter, ihre Kisten warten danach im Forscherhaus
   if (isUnlocked(s, 'expedition')) {
     const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
@@ -379,11 +385,12 @@ async function start() {
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
   game.onHero = h => showHeroFind(game, h); // Runde 38: Helden-Krümel
-  initWurm(game); initKlang(game); initGeode(game); initKarte(game); // Runde 48
+  initWurm(game); initKlang(game); initGeode(game); initDorfrunde(game); initKarte(game); // Runde 48
   initBoonHud(game); // Runde 34: Boni-Wahl
   initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
+  game.onHouseView = n => openHausBlick(game, n);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
   game.onDenkmal = () => { const p = openKernMenu(game, 'denkmal'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
@@ -560,7 +567,8 @@ async function start() {
   $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
-  $('btn-stube').addEventListener('click', () => { game.userActed(); game.focusHall(); });
+  $('btn-stube').addEventListener('click', () => { game.userActed(); if (!game.nah.openBest()) game.focusHall(); });
+  initNahsicht(game); // Runde 51: Spielstube aus der Nähe
   // Runde 46: Kamera-Ziele (Stube, Kamerafahrten) in den Teil des Bilds legen, den keine Leiste verdeckt
   game.freeArea = () => {
     const W = game.viewW, H = game.viewH;
@@ -685,12 +693,13 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateBoonHud(game, 0.1);
-    updateWurmHud(game); updateKlangHud(game); updateGeodeHud(game); updateKarteHud(game, 0.1);
+    updateWurmHud(game); updateKlangHud(game); updateGeodeHud(game); updateDorfrunde(game); updateKarteHud(game, 0.1);
     updateWeltKraft(game);
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
     updateHudMore();
+    updateCalmCalls();
     followArea();
     updateEventLog();
     rewardHud.update();

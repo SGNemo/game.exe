@@ -9,7 +9,7 @@ import './wurm.css';
 
 const ICO: Record<Futter, string> = { stein: 'stone', zahnrad: 'cog', glibber: 'glibber' };
 const el = () => document.getElementById('wurmbox') as HTMLElement;
-let key = '', art = '', placedAt = -1e9;
+let key = '', art = '';
 
 /** Klick auf „Losschicken“: zielen, noch ein Klick bricht ab. Ist das Feld nicht im Bild, fährt die Kamera hin. */
 function aim(game: Game) {
@@ -49,20 +49,11 @@ export function updateWurmHud(game: Game) {
     b.classList.toggle('aim', W.aim);
     b.classList.toggle('hungry', hungry);
     b.querySelector<HTMLElement>('.wb-go')!.title = ready
-      ? `Klick hier, dann ins Feld: Der Wurm gräbt dorthin. Sonst gräbt er nach ${WURM_WAIT} Sekunden von selbst.`
-      : 'Nach dem Graben ruht der Wurm zweieinhalb Minuten.';
+      ? `Klick hier, dann ins Feld: Der Wurm gräbt dorthin, und zwar viel weiter als allein. Sonst gräbt er nach ${WURM_WAIT} Sekunden von selbst.`
+      : 'Nach dem Graben ruht der Wurm fünf Minuten.';
     b.querySelector<HTMLElement>('.wb-feed')!.title = hungry ? 'Er hat Hunger: Futter aussuchen' : 'Futter und Können ansehen';
   }
-  const now = performance.now();
-  if (now - placedAt < 1000) return;
-  placedAt = now;
-  const r = document.getElementById('drop')!.getBoundingClientRect(), wk = document.getElementById('weltkraft')!.getBoundingClientRect();
-  if (!r.width) { b.style.visibility = 'hidden'; return; }
-  b.style.visibility = '';
-  const right = r.left + r.width / 2 > innerWidth / 2, st = b.style;
-  st.left = right ? '' : `${Math.round(r.right + 8)}px`;
-  st.right = right ? `${Math.round(innerWidth - r.left + 8)}px` : '';
-  st.bottom = `${Math.round(innerHeight - (wk.height ? wk.top - 8 : r.bottom))}px`;
+  // Lage: im Stapel über dem Kugel-Knopf (#actdock, Runde 50), gesetzt in layerbar.ts
 }
 
 /** Der ganze Wurm, liegend: Schwanz, Ringe je Mahlzeit, Kopf. */
@@ -87,7 +78,7 @@ export function openWurm(game: Game) {
   const num = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
   const p = openModal(`<h2>${wurmName(w)}</h2>
     <div class="wf-top"><div class="wf-pic"></div>
-      <div class="wf-stats"><span>Gang <b>${wurmLen(w)} Blöcke</b></span><span>Seiten <b>+${wurmSide(w)} Blöcke</b></span><span>Erz <b>×${num(wurmOre(w))}</b></span></div></div>
+      <div class="wf-stats"><span>Gang <b>${wurmLen(w, true)} Blöcke</b></span><span>Seiten <b>+${wurmSide(w, true)} Blöcke</b></span><span>Erz <b>×${num(wurmOre(w))}</b></span></div></div>
     <p>Futter macht ihn größer. Was er am meisten frisst, das wird er. Beim Kernbruch schlüpft ein neuer.</p>
     <div class="wf-meals" title="Mahlzeiten in diesem Lauf">${Array.from({ length: WURM_MEALS }, (_, i) => `<i>${eaten[i] ? `<span class="matico ${eaten[i]}"></span>` : ''}</i>`).join('')}<small>${n >= WURM_MEALS ? 'Er ist satt.' : `${n} von ${WURM_MEALS} Mahlzeiten`}</small></div>
     <div class="wf-food">${FUTTER.map(f => {

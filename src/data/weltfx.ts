@@ -27,6 +27,10 @@ export interface WeltState {
   seals: number;
   /** Runde 47: Laden der Weltenkraft in Sekunden (data/weltregel.ts) */
   kraft: number;
+  /** Runde 50: Welt-Boss in diesem Lauf (data/weltboss.ts), Siege je Welt-Art, Welten mit erstem Sieg */
+  wb?: { k: number; n: number; beaten: boolean; hp: number };
+  wbWins?: Record<string, number>;
+  wbFirst?: number[];
 }
 export const newWelt = (): WeltState => ({
   n: 0, base: 0, kristall: 0, total: 0, ups: {}, bestKerns: 0,

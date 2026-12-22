@@ -7,12 +7,20 @@ import { KLANG_AB, toKern } from './klang';
 import { GEODE_AB } from './geode';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
-import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, DOPPELT_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { SPAETER, spaeterProg, spaeterReif, spaeterText, type SpaeterId } from './spaeter';
 import { COSMOS_DEPTH } from './cosmos';
 import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
 const depth = (s: GameState) => s.totals.maxDepth || 0;
 const lvlOf = (s: GameState) => s.xp?.lvl ?? 1;
+/** Runde 51: Dinge, die erst in Lauf 2 bis 5 kommen (data/spaeter.ts), dazu was sonst noch fehlt. */
+const later = (id: SpaeterId, more?: (s: GameState) => string | null) => (s: GameState) => {
+  const miss = [spaeterReif(s, id) ? null : spaeterText(id), more?.(s) ?? null].filter(Boolean) as string[];
+  const left = (s.kern?.count || 0) === SPAETER[id].kern && miss.length === 1 && !spaeterReif(s, id)
+    ? ` · noch ${Math.ceil(SPAETER[id].tief - (s.run?.maxDepth || 0))} m` : '';
+  return { text: miss.length ? miss.join(' · ') + left : 'gleich!', prog: spaeterProg(s, id) * (more?.(s) ? 0.8 : 1) };
+};
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const byDepth = (m: number) => (s: GameState) => ({ text: `ab ${m} m · noch ${Math.max(0, Math.ceil(m - depth(s)))} m`, prog: clamp(depth(s) / m) });
 
@@ -61,27 +69,18 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
     return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 28) / 28 + Math.min(p, 20) / 20) / 2) };
   },
   erfolge: byDepth(ERFOLGE_DEPTH),
-  vitrine: s => {
-    const n = Object.keys(s.ach || {}).length;
-    return { text: `nach 8 Erfolgen · noch ${Math.max(0, 8 - n)}`, prog: clamp(n / 8) };
-  },
+  vitrine: later('vitrine', s => { const n = Object.keys(s.ach || {}).length; return n < 8 ? `noch ${8 - n} Erfolge` : null; }),
   gamble: byDepth(GAMBLE_DEPTH),
   expedition: byDepth(EXPEDITION_DEPTH),
-  portal: s => { const c = plannedCells(s); return { text: `wenn das Feld groß ist · ${c} von ${PORTAL_MIN_CELLS} Blöcken`, prog: clamp(c / PORTAL_MIN_CELLS) }; },
+  portal: later('portal', s => { const c = plannedCells(s); return c < PORTAL_MIN_CELLS ? `großes Feld (${c} von ${PORTAL_MIN_CELLS} Blöcken)` : null; }),
   rubbel: byDepth(RUBBEL_DEPTH),
   offline: s => ({ text: `nach ${OFFLINE_PLAYSEC / 60} min Spielzeit · noch ${Math.max(1, Math.ceil((OFFLINE_PLAYSEC - s.totals.playSec) / 60))} min`, prog: clamp(s.totals.playSec / OFFLINE_PLAYSEC) }),
   ultra: byDepth(40),
   lager: s => ({ text: 'wenn das Basislager steht', prog: (s.upgrades?.basislager || 0) > 0 ? 0.7 : clamp((s.totals.maxDepth || 0) / 60) * 0.5 }),
-  doppelt: byDepth(DOPPELT_DEPTH),
+  doppelt: later('doppelt'),
   // Runde 17: Ankündigungen
   tiefkruemel: byDepth(TIEFKRUEMEL_DEPTH),
-  gluecksrad: s => {
-    const d = s.totals.maxDepth || 0, t = s.upgrades?.tavern || 0;
-    const miss: string[] = [];
-    if (d < 50) miss.push('50 m');
-    if (t < 3) miss.push(`Taverne Stufe 3 (hast ${t})`);
-    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 50) / 50 + Math.min(t, 3) / 3) / 2) };
-  },
+  gluecksrad: later('gluecksrad', s => (s.upgrades?.tavern || 0) < 3 ? `Taverne Stufe 3 (hast ${s.upgrades?.tavern || 0})` : null),
   steinbruch: byDepth(STEINBRUCH_DEPTH),
   saegewerk: s => {
     const d = depth(s), b = (s.upgrades?.steinbruch || 0) > 0;
@@ -90,25 +89,20 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
     if (!b) miss.push('Steinbruch gebaut');
     return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, SAEGEWERK_DEPTH) / SAEGEWERK_DEPTH + (b ? 1 : 0)) / 2) };
   },
-  wunsch: s => {
-    const d = s.totals.maxDepth || 0, w = s.upgrades?.well || 0;
-    const miss: string[] = [];
-    if (d < 60) miss.push('60 m');
-    if (w < 4) miss.push(`Brunnen Stufe 4 (hast ${w})`);
-    return { text: miss.length ? 'mit ' + miss.join(' und ') : 'gleich!', prog: clamp((Math.min(d, 60) / 60 + Math.min(w, 4) / 4) / 2) };
-  },
+  wunsch: later('wunsch', s => (s.upgrades?.well || 0) < 4 ? `Brunnen Stufe 4 (hast ${s.upgrades?.well || 0})` : null),
   tiergarten: byDepth(ZOO_AT),
   kernblick: byDepth(KERNBLICK_DEPTH),
-  geode: byDepth(GEODE_AB),
+  // Runde 50: Tiefe erreicht = die Geode steckt im nächsten Feld (vorher stand dort „noch 0 m“)
+  geode: s => depth(s) >= GEODE_AB ? { text: 'steckt bald im Feld · grab weiter', prog: 1 } : byDepth(GEODE_AB)(s),
   klang: s => ({ text: `${KLANG_AB} m über dem Kern · noch ${Math.ceil(Math.max(0, toKern(s) - KLANG_AB))} m`, prog: clamp((s.run?.maxDepth || 0) / Math.max(1, kernDepth(s) - KLANG_AB)) }),
   ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
   // Runde 9: Endgame
   // Runde 48
   grabwurm: s => ({ text: `nach dem 2. Kernbruch · noch ${Math.max(0, 2 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 2) }),
   stollenkarte: s => ({ text: `nach dem 4. Kernbruch · noch ${Math.max(0, 4 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 4) }),
-  meister: s => ({ text: `nach dem 2. Kernbruch · noch ${Math.max(0, 2 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 2) }),
+  meister: later('meister'),
   tiefkern: s => ({ text: `nach dem 3. Kernbruch · noch ${Math.max(0, 3 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 3) }),
-  denkmal: s => ({ text: `nach dem 4. Kernbruch · noch ${Math.max(0, 4 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 4) }),
+  denkmal: later('denkmal'),
 };
 
 export interface UnlockSoon { name: string; text: string; prog: number; def?: UnlockDef }

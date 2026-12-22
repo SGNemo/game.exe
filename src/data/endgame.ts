@@ -7,6 +7,7 @@
 import type { GameState } from '../state';
 import { CHAL_TIERS } from './challenges';
 import type { DenkmalState } from './denkmal';
+import { SPAETER, spaeterDa } from './spaeter';
 
 /** Tiefen-Echo (Kern-Upgrade k_echo): Anteil der Rekordtiefe, bis zu dem Rückenwind hilft (Stufe 0 = ein Drittel, Runde 43; vorher 50 %). */
 export function echoShare(l: number) { return 1 / 3 + 0.05 * Math.min(6, l); }
@@ -83,7 +84,7 @@ export interface SealDef {
 /** Jedes Siegel: dauerhaft so viel mehr Kernsplitter (24 Siegel = ×1,72). */
 export const SEAL_KERN = 0.03;
 /** Ab so vielen Kernbrüchen erscheinen die Siegel (vorher zählen sie still nicht). */
-export const MEISTER_KERN = 2;
+export const MEISTER_KERN = SPAETER.meister.kern;
 
 const recDepth = (s: GameState) => Math.max(s.totals.maxDepth || 0, s.kern?.best || 0, s.run?.maxDepth || 0);
 const chalStages = (s: GameState) => Object.values(s.chal?.best || {}).reduce((a, b) => a + (b || 0), 0);
@@ -115,7 +116,7 @@ export const SEALS: SealDef[] = [
 ];
 export const SEAL_BY_ID: Record<string, SealDef> = Object.fromEntries(SEALS.map(d => [d.id, d]));
 
-export function meisterOn(s: GameState): boolean { return (s.kern?.count || 0) >= MEISTER_KERN; }
+export function meisterOn(s: GameState): boolean { return spaeterDa(s, 'meister'); }
 export function sealCount(s: GameState): number { return Object.keys(s.meister?.seals || {}).filter(id => SEAL_BY_ID[id]).length; }
 /** Kernsplitter-Faktor aus den Siegeln. */
 export function sealKernMult(s: GameState): number { return 1 + SEAL_KERN * sealCount(s); }
