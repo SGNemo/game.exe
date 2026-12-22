@@ -114,6 +114,12 @@ export class RaceGame {
     return true;
   }
 
+  /** Spiel wird geschlossen: ein laufendes Rennen zählt sofort (sonst wären Lauf bzw. Gems des Goldlaufs weg). */
+  settle() {
+    const c = this.cur;
+    if (c && !c.paid) this.pay(c);
+  }
+
   private pay(c: Race) {
     c.paid = true;
     const g = this.g, s = g.s, G = s.gamble, b = this.box;

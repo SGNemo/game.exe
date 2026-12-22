@@ -1,5 +1,5 @@
 // Kleine, weiche Synth-Sounds per WebAudio (keine Dateien). Gedrosselt, abschaltbar.
-import { startTracks } from './music';
+import { pauseTracks, startTracks } from './music';
 const KEY = 'kruemelbruch-mute';
 const KEY_MUSIC = 'kruemelbruch-music';
 let ac: AudioContext | null = null;
@@ -68,6 +68,7 @@ export function setMusic(on: boolean) {
   musicOn = on;
   localStorage.setItem(KEY_MUSIC, on ? '1' : '0');
   if (musicBus && ac) musicBus.gain.setTargetAtTime(on ? musicTarget() : 0, ac.currentTime, 0.5);
+  pauseTracks(!on);
   if (on) startMusic();
 }
 
@@ -92,8 +93,11 @@ export function duckMusic(on: boolean) {
   duckLevel = want;
   if (ac && musicBus && musicOn) musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime, on ? 0.35 : 0.9);
 }
+let lastClose = -1;
 export function setCloseness(c: number) {
-  if (!ac || !worldBus) return;
+  // Leistung (Runde 50): kommt dauernd. Nur bei Änderung weitergeben, sonst sammelt der Ton über Stunden Tausende Regler-Befehle.
+  if (!ac || !worldBus || Math.abs(c - lastClose) < 0.01) return;
+  lastClose = c;
   worldBus.gain.setTargetAtTime(Math.max(0, Math.min(1, c)) * 0.8, ac.currentTime, 0.3);
   musicLevel = 0.62 - 0.12 * c;
   if (musicBus && musicOn) musicBus.gain.setTargetAtTime(musicTarget(), ac.currentTime, 0.6);

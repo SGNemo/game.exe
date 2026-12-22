@@ -4607,6 +4607,8 @@ export class Game {
 
   // ---------------- Zeichnen ----------------
   /** ctx ist auf CSS-Pixel skaliert (devicePixelRatio schon eingerechnet). */
+  /** Runde 50: die Welt läuft, wird aber nicht gemalt (Tiergarten-Gebiet offen): Listen leeren, die sonst nur das Zeichnen abräumt. */
+  unseen() { this.moonBeams.length = 0; this.ambience.lights.length = 0; }
   render(ctx: CanvasRenderingContext2D) {
     beginSliceFrame();
     const t = this.time, W = this.viewW, H = this.viewH;
