@@ -1106,9 +1106,40 @@ export class Game {
     // an die alte Kino-Stelle); der Kino-Modus wartet dann wieder die volle Zeit.
     const back = this.tour ? this.tour.back : this.camSpot();
     this.tour = { rect, back, hold, t: 0 };
+    this.tourKey = '';
     this.cinema.stop();
     this.follow = null;
     this.idleT = Math.min(this.idleT, -8);
+  }
+  /**
+   * Runde 52 (Wunsch der Person): Klick auf ein Gebäude-Upgrade (Kauf oder Gebäude-Chip) zeigt das Gebäude.
+   * Nervt beim schnellen Kaufen nicht: steht das Gebäude schon gut sichtbar im Bild, bewegt sich nichts; läuft
+   * gerade die Fahrt zu genau diesem Gebäude, bleibt sie dort einfach länger stehen (kein Hin und Her).
+   * `stay` = dort bleiben statt zurückfahren (Chip angeklickt: man will hinschauen). Nur Optik.
+   */
+  showPlace(key: string, stay = false): boolean {
+    if (this.headless || this.cinema.forced || !this.tourOn) return false;
+    const rect = () => this.village.placeRect(key);
+    const r = rect();
+    if (!r) return false;
+    if (this.tour && this.tourKey === key) {
+      // schon unterwegs oder dort: Haltezeit verlängern, nicht neu anfahren
+      this.tour.t = Math.min(this.tour.t, 1.4);
+      return true;
+    }
+    if (this.placeInView(r)) return false;
+    if (stay) { this.focusRect(r); this.tourKey = ''; return true; }
+    this.showOff(rect, 3.2);
+    this.tourKey = key;
+    return true;
+  }
+  private tourKey = '';
+  /** Steht das Welt-Rechteck ganz im freien Teil des Bilds und ist groß genug zu erkennen? */
+  private placeInView(r: [number, number, number, number]): boolean {
+    const f = this.freeArea?.() ?? { x0: 0, y0: 0, x1: this.viewW, y1: this.viewH };
+    const [ax, ay] = this.toScreen(r[0], r[1]), [bx, by] = this.toScreen(r[2], r[3]);
+    const inside = ax >= f.x0 - 8 && bx <= f.x1 + 8 && ay >= f.y0 - 40 && by <= f.y1 + 8;
+    return inside && bx - ax >= Math.min(260, (f.x1 - f.x0) * 0.22);
   }
   /**
    * Runde 43c: Spannungsmoment am Glücksspiel – schaut man gerade in die Spielstube, fährt die Kamera sanft

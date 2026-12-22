@@ -14,7 +14,9 @@ import { etaText, goalEta, keyMarks, type KeyMarks } from '../data/savegoal';
 import { fmt } from '../format';
 import { effectStep } from './modal';
 import type { Game } from '../world/game';
-import { kindIcon, upgradeIcon, type IconKind } from './icons';
+import { bldChipCanvas, kindIcon, upgradeIcon, type IconKind } from './icons';
+import { paintWheel } from '../world/wheel';
+import { wheelSegments } from '../data/wheel';
 import { worldView } from '../world/showoff';
 import { BUILD_HELP } from '../data/buildhelp';
 import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
@@ -507,7 +509,9 @@ export class UpgradePanel {
         b.dataset.tip = 'bld-' + k;
         b.title = c.startsWith('lock:') ? 'Bauplan: ' + this.bldName(k) : this.bldName(k);
         const sheet = ['env_detail', 'env_wide', 'env'].find(n => hasSheet(n) && hasAnim(n, k));
-        b.appendChild(sheet ? spriteCanvas(sheet, k, 1) : kindIcon(k === 'friedhof' ? 'friedhof' : k === 'tiergarten' ? 'luck' : 'building'));
+        // Runde 52: Steinbruch, Sägewerk und Glücksrad haben kein kleines Gebäude-Bild: eigener Ausschnitt
+        const chip = sheet ? null : bldChipCanvas(k, (x, R) => paintWheel(x, R, 0, wheelSegments(this.game.s.upgrades.radgold || 0)));
+        b.appendChild(sheet ? spriteCanvas(sheet, k, 1) : chip ?? kindIcon(k === 'friedhof' ? 'friedhof' : k === 'tiergarten' ? 'luck' : 'building'));
         if (c.startsWith('lock:')) {
           b.classList.add('lock');
           const l = document.createElement('span');
@@ -525,7 +529,13 @@ export class UpgradePanel {
       const dot = document.createElement('i');
       dot.className = 'dot';
       b.appendChild(dot);
-      b.addEventListener('click', () => { this.sel[this.tab] = (this.sel[this.tab] ?? '') === c ? '' : c; this.rebuild(true); });
+      b.addEventListener('click', () => {
+        const pick = (this.sel[this.tab] ?? '') !== c;
+        this.sel[this.tab] = pick ? c : '';
+        this.rebuild(true);
+        // Runde 52 (Wunsch der Person): Gebäude gewählt -> Kamera fährt hin (steht es schon im Bild, bleibt sie)
+        if (pick && c.startsWith('b:') && this.built(k)) this.game.showPlace(k, true);
+      });
       bar.appendChild(b);
       this.chips.set(c, b);
     }
@@ -951,6 +961,13 @@ export class UpgradePanel {
     // Runde 17 (Wunsch der Person): Kauf verändert die Welt? Kamera fährt kurz hin, damit man sieht, was passiert
     const view = worldView(this.game, def.id, lvl);
     if (view) this.game.showOff(view);
+    else {
+      // Runde 52 (Wunsch der Person): Upgrade eines Gebäudes gekauft -> Kamera zeigt das Gebäude (nur wenn es nicht
+      // schon im Bild steht; bei schnellem Nachkaufen bleibt sie einfach dort, siehe game.showPlace)
+      const pl = this.placeOf(def);
+      const k = pl.cat.startsWith('b:') ? pl.cat.slice(2) : '';
+      if (k && !fromGoal && this.built(k)) this.game.showPlace(k);
+    }
     this.update();
     // Runde 15: hat der Kauf etwas Neues freigeschaltet? Dann sagen, was, und die neuen Zeilen kurz aufleuchten lassen
     const fresh = this.visibleDefs().filter(d => !before.has(d.id));

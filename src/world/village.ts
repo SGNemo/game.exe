@@ -34,7 +34,8 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, erstSpaeter, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
+import { ZIER, ZIER_COLOR, ZIER_OUTLINE, zierArt, zierCount, zierPlaces } from './bauzier';
+import { BUILD_REQ, BUILDINGS, VILLAGE_UPGRADES, buildUnlocked, erstSpaeter, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
@@ -556,8 +557,36 @@ export class Village {
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
     if (p.kind === 'forscher') this.drawForscher(ctx, p);
     const done = p.kind === 'statue' || p.kind === 'jukebox' || p.kind === 'forscher' || this.drawPropInner(ctx, p, dark);
+    if (done && fn && ZIER[p.kind]) this.drawZier(ctx, p);
     if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;
+  }
+
+  /**
+   * Runde 52 (Wunsch der Person: Upgrades sollen das Gebäude sichtbar verändern): je Stufe mehr Dinge vor dem
+   * Gebäude (Kisten am Lager, Gold an der Schatzkammer …, `bauzier.ts`). Fest aus der Stufe, einmal je Stufe gemalt.
+   */
+  private drawZier(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const lvl = this.g.s.upgrades[p.kind] || 0;
+    const max = VILLAGE_UPGRADES.find(u => u.id === p.kind)?.max ?? 10;
+    const n = zierCount(p.kind, lvl, max);
+    if (!n) return;
+    const places = zierPlaces(p.kind, n);
+    const W = Math.max(...places.map(q => q.dx + 6)) + 6;
+    const H = Math.max(...places.map(q => q.dy + zierArt(q.id).length)) + 1;
+    const right = Math.round(p.x) + Math.round(p.w / 2) + 5; // an der rechten Hauswand, steht etwas davor
+    stamp(ctx, `zier|${p.kind}|${n}`, right - W, -H, W, H, c => {
+      for (const q of places) {
+        const art = zierArt(q.id), h = art.length, w = art[0].length;
+        const x0 = W - q.dx - Math.ceil(w / 2), y0 = H - q.dy - h;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const ch = art[y][x];
+          if (ch === '.') continue;
+          c.fillStyle = ch === 'O' ? ZIER_OUTLINE : ZIER_COLOR[ch] ?? ZIER_OUTLINE;
+          c.fillRect(x0 + x, y0 + y, 1, 1);
+        }
+      }
+    });
   }
 
   /** Runde 15: welches Gebäude zu einem Ort-Schlüssel der Upgrade-Leiste gehört (statue, homes, Gebäude-Art). */
