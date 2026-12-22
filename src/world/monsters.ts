@@ -20,6 +20,9 @@ import { glow } from './glow';
 import type { Game, Krumel } from './game';
 import type { EnvProp } from './village';
 import { MonsterFx } from './monsterfx';
+import type { WeltBossDef } from '../data/weltboss';
+import { wbDmgMult, WB_CLICK, WB_CLICK_WEAK, WB_OMEN } from '../data/weltboss';
+import { WeltBoss, type WbMon } from './weltboss';
 import { BADGE_MAX, BOSS_OMEN, RAGE_AT, REEL_AT, DASH_EVERY, DASH_MULT, DASH_TIME, QUIRK_TEXT, RAGE_STOMP, RALLY_DMG, RALLY_EVERY, RALLY_MAX, RALLY_R, SHELL_EVERY, STOMP_EVERY, STOMP_R, STOMP_WARN, TUNNEL_DIST, TUNNEL_EVERY, TUNNEL_TIME, badgeCount, badgeHunt, bossPhase, phaseSpeed, quirkOf, span } from '../data/monsterfight';
 
 const rnd = Math.random;
@@ -57,6 +60,8 @@ export interface Monster {
   stompT?: number; warnT?: number; phase?: 'calm' | 'rage' | 'reel'; rallyT?: number;
   /** nur Optik: Rückstoß nach einem Treffer (px), Spur-Takt */
   kb?: number; trailT?: number;
+  /** Runde 50: Boss einer Welt nach dem Weltenbruch (world/weltboss.ts) und sein Takt */
+  welt?: WeltBossDef; wb?: WbMon;
 }
 /** Runde 6: Monster-Nest auf dem Boden einer Höhle. Wacht auf, wenn Krümel in die Nähe kommen, und brütet ein paar Monster aus. */
 export interface Nest { cell: number; x: number; y: number; hp: number; maxHp: number; eggs: number; next: number; active: boolean; hurt: number; dying: number; t: number }
@@ -90,9 +95,11 @@ export class Monsters {
   traps: Trap[] = [];
   private trapT = 4;
   /** schon ein Boss auf dieser Ebene? (höchstens einer je Ebene) */
-  private bossHere = false;
+  bossHere = false;
   /** Runde 40: Kampf-Optik (nur mit Grafik) */
   fx = new MonsterFx();
+  /** Runde 50: Boss der Welt nach dem Weltenbruch */
+  wb: WeltBoss;
   /** Runde 12: abgebaute Blöcke in der Schicht, deren Wächter noch fällig ist */
   private wardenBlocks = 0;
   private wardenFor = '';
@@ -100,7 +107,7 @@ export class Monsters {
   private dist = new Int32Array(0);
   private queue = new Int32Array(0);
 
-  constructor(private g: Game) {}
+  constructor(private g: Game) { this.wb = new WeltBoss(g, this); }
 
   reset() {
     this.list = [];
@@ -125,6 +132,7 @@ export class Monsters {
     const g = this.g, f = g.field;
     if (f !== this.fieldRef) return;
     const depth = f.depth(i);
+    if (this.wb.onBreak(i)) return;
     // Runde 12: Betritt man eine neue Kern-Schicht, kommt ihr Wächter nach ein paar Blöcken sicher (einmal je Lauf)
     const due = this.bossHere ? null : wardenDue(this.g.s, depth);
     if (due) {
@@ -260,7 +268,7 @@ export class Monsters {
   }
 
   /** Lebenspunkte eines Grund-Monsters: so viel wie ca. 10 Jäger-Hiebe ohne Upgrades. */
-  private baseHp() {
+  baseHp() {
     const g = this.g;
     let w = 0;
     for (const k of g.krumel) w += k.weight;
@@ -274,6 +282,7 @@ export class Monsters {
     if (f !== this.fieldRef) {
       // neues Feld (Ebene geschafft, Feld vergrößert, Kernbruch): alte Monster sind weg
       this.fieldRef = f;
+      for (const m of this.list) if (m.welt) this.wb.leave(m, true);
       this.list = [];
       this.nests = [];
       this.traps = [];
@@ -289,7 +298,11 @@ export class Monsters {
       if (m.atk) m.atk = Math.max(0, m.atk - dt);
       if (m.rise > 0) {
         // Wächter: grollt erst im Boden, dann bricht er heraus
-        if (m.warden) {
+        if (m.welt) {
+          if (!g.headless && rnd() < dt * 12) g.chips(m.x + (rnd() - 0.5) * 30, m.y + 5, m.type.col[1], 1);
+          if (m.rise > 0.8 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 1 + (WB_OMEN - m.rise) * 0.7);
+          if (m.rise > 0.8 && m.rise - dt <= 0.8) this.wb.arrive(m);
+        } else if (m.warden) {
           if (rnd() < dt * 14) g.chips(m.x + (rnd() - 0.5) * 28, m.y + 4, m.type.col[1], 1);
           if (m.rise > 1.2 && g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 1.5 + (WARDEN_INTRO - m.rise) * 1.2);
           if (m.rise > 1.2 && m.rise - dt <= 1.2) this.wardenArrive(m);
@@ -311,10 +324,17 @@ export class Monsters {
       m.life -= dt;
       if (m.life <= 0) {
         m.burrow = 0;
+        if (m.welt) { this.wb.leave(m); continue; }
         g.float(m.x, m.y - 12, m.boss ? 'Der Boss zieht weiter ...' : 'gähn ... buddelt sich ein', '#c8c0e0', m.boss ? 8 : 6);
         continue;
       }
       if (m.stun > 0) { m.stun -= dt; continue; }
+      if (m.welt) {
+        if (this.wb.step(m, dt)) continue;
+        this.move(m, dt);
+        this.scare(m);
+        continue;
+      }
       if (m.boss && !m.warden && this.bossPattern(m, dt)) continue;
       if (this.quirk(m, dt)) continue;
       this.move(m, dt);
@@ -678,9 +698,11 @@ export class Monsters {
     return true;
   }
 
-  private damage(m: Monster, dmg: number, by: Krumel | null) {
+  /** raw = Schaden ohne Welt-Boss-Faktor (Klick rechnet selbst) */
+  damage(m: Monster, dmg: number, by: Krumel | null, raw = false) {
     const g = this.g;
-    if (m.dying >= 0 || (m.tunnel ?? -1) >= 0) return;
+    if (m.dying >= 0 || (m.tunnel ?? -1) >= 0 || (m.welt && m.rise > 0)) return;
+    if (m.welt && !raw) dmg *= wbDmgMult(this.wb.weak(m));
     // Runde 40: Panzer: ab und zu prallt ein Krümel-Treffer ab (Klicks und Fallen nie)
     if (by && quirkOf(m.type.id) === 'shell' && !(m.shellT! > 0)) {
       m.shellT = SHELL_EVERY;
@@ -696,7 +718,7 @@ export class Monsters {
     g.chips(m.x, m.y, m.type.col[0], 3);
     if (by && !g.headless) m.kb = (m.x >= by.x ? 1 : -1) * (m.boss ? 1.5 : 3);
     if (m.hp <= 0) { this.defeat(m, by); return; }
-    if (m.boss && !m.warden) {
+    if (m.boss && !m.warden && !m.welt) {
       const ph = bossPhase(m.hp / m.maxHp);
       if (ph !== (m.phase || 'calm')) {
         m.phase = ph;
@@ -723,6 +745,7 @@ export class Monsters {
     const g = this.g, ms = g.st.monster, s = g.s;
     m.dying = 0;
     if ((g.st.boon?.monster ?? 1) > 1) g.boonCount('monster', 1); // Runde 46: Monster-Lauf zählt mit
+    if (m.welt) { this.wb.defeat(m, by); return; }
     if (m.boss) { this.defeatBoss(m, by); return; }
     const n = Math.round((m.type.glibber + ms.glibberBonus) * (g.st.boon?.loot ?? 1));
     s.mats.glibber = (s.mats.glibber || 0) + n;
@@ -747,6 +770,16 @@ export class Monsters {
   /** Klick auf ein Monster: kräftiger Stups. */
   click(x: number, y: number): boolean {
     for (const m of this.awake()) {
+      if (m.welt && m.rise <= 0 && Math.abs(m.x - x) < 20 && y > m.y - 36 && y < m.y + 9) {
+        // Runde 50: Welt-Boss: in der Schwäche trifft ein Klick kräftig, sonst nur ein bisschen
+        const weak = this.wb.weak(m);
+        this.damage(m, m.maxHp * (weak ? WB_CLICK_WEAK : WB_CLICK), null, true);
+        this.g.ring(m.x, m.y - 8, weak ? '#ffe08a' : '#e0d8f0', weak ? 22 : 14);
+        this.g.float(m.x, m.y - 30, weak ? 'Volltreffer!' : 'Stups!', weak ? '#ffe08a' : '#e0d8f0', weak ? 9 : 7);
+        if (weak) this.fx.hit(m.x, m.y - 10, '#ffe08a', 8);
+        this.g.shake = Math.max(this.g.shake, weak ? 3 : 1);
+        return true;
+      }
       if (m.rise > 0 || Math.abs(m.x - x) > 11 || Math.abs(m.y - y) > 11) continue;
       this.damage(m, m.maxHp * (m.boss ? 0.04 : 0.3), null);
       m.stun = Math.max(m.stun, 0.6);
@@ -1278,7 +1311,43 @@ export class Monsters {
     for (let u = 0; u < tr.uses; u++) r(x - 3 + u * 3, y + 2, 2, 1, '#e0c090');
   }
 
+  /** Runde 50: Welt-Boss mit eigenem großen Bild, Namen, Titel, Lebensbalken in Weltfarbe. */
+  private drawWeltBoss(ctx: CanvasRenderingContext2D, m: Monster) {
+    const def = m.welt!, fy = m.y + 6, sheet = 'weltboss_' + def.welt;
+    if (m.rise > 0.8) {
+      // Beben: nur ein warmer Schein im Boden, der wächst
+      glow(ctx, m.x, fy - 2, 10 + (WB_OMEN - m.rise) * 7, def.glow, 0.22, 'soft');
+      return;
+    }
+    glow(ctx, m.x, fy - 16, 34 + Math.sin(m.t * 2) * 2, def.glow, 0.3, 'soft');
+    this.wb.renderBack(ctx, m);
+    if (hasSheet(sheet)) this.drawMonsterBody(ctx, m, sheet, 2.6);
+    else {
+      ctx.save();
+      ctx.translate(m.x, fy); ctx.scale(2.4, 2.4); ctx.translate(-m.x, -fy);
+      this.drawMonsterBody(ctx, m);
+      ctx.restore();
+    }
+    const fh = hasSheet(sheet) ? sheetFrameH(sheet) : 40;
+    const x = Math.round(m.x), top = Math.round(fy - fh + 4 + (m.rise > 0 ? m.rise * 12 : 0) + (m.burrow >= 0 ? m.burrow * 8 : 0));
+    this.wb.renderFront(ctx, m, top);
+    if (m.dying >= 0 || m.burrow >= 0) return;
+    ctx.fillStyle = 'rgba(20,10,30,0.85)';
+    ctx.fillRect(x - 19, top - 9, 38, 4);
+    ctx.fillStyle = def.color;
+    ctx.fillRect(x - 18, top - 8, Math.max(1, Math.round(36 * m.hp / m.maxHp)), 2);
+    ctx.font = '6px Silkscreen, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = def.color;
+    ctx.fillText(def.name, x, top - 11);
+    ctx.font = '5px Silkscreen, monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText(def.title, x, top - 18);
+    ctx.textAlign = 'left';
+  }
+
   private drawMonster(ctx: CanvasRenderingContext2D, m: Monster) {
+    if (m.welt) { this.drawWeltBoss(ctx, m); return; }
     if (m.boss) {
       // Boss: doppelt so groß, mit Krone und Namen; Wächter (Runde 12) noch größer, in ihrer Farbe, mit Auftritt
       const fy = m.y + 6;
@@ -1371,7 +1440,7 @@ export class Monsters {
     const tun = (m.tunnel ?? -1) >= 0 ? 1 - Math.abs(m.tunnel! / TUNNEL_TIME * 2 - 1) : 0;
     const alpha = (m.dying >= 0 ? Math.max(0, 1 - m.dying / 0.6) : m.burrow >= 0 ? Math.max(0, 1 - m.burrow / 1.2) : 1) * (1 - tun);
     if (alpha <= 0.02) return;
-    const hop = quirkOf(id) === 'hop' && m.stun <= 0 && m.dying < 0 && m.rise <= 0 ? Math.round(Math.abs(Math.sin(t * 7)) * 3 * sc) : 0;
+    const hop = !m.welt && quirkOf(id) === 'hop' && m.stun <= 0 && m.dying < 0 && m.rise <= 0 ? Math.round(Math.abs(Math.sin(t * 7)) * 3 * sc) : 0;
     const crouch = (m.warnT ?? -1) >= 0 ? Math.round(sc) : 0;
     const sink = (m.burrow >= 0 ? m.burrow * 8 : m.rise > 0 ? Math.min(1.6, m.rise) * 10 : tun * 12) * sc;
     const x = Math.round(m.x + (m.kb || 0)), y = Math.round(m.y + 6 + sink + crouch - hop); // y = Füße
@@ -1389,7 +1458,9 @@ export class Monsters {
     if (hasSheet(sheet)) {
       // Runde 13: Angriff (Ausholen + Zuschlagen) und Sterben laufen ab ihrem Anfang statt mitten in der Schleife
       const atk = (m.atk ?? 0) > 0 && m.dying < 0 && hasAnim(sheet, 'attack');
-      const anim = m.dying >= 0 && hasAnim(sheet, 'die') ? 'die' : m.hurt > 0.5 && hasAnim(sheet, 'hurt') ? 'hurt' : atk ? 'attack' : moving && hasAnim(sheet, 'move') ? 'move' : 'idle';
+      // Runde 50: Welt-Boss holt in der Vorwarnung aus (cast) und ist danach schwach (weak)
+      const wbA = m.wb && m.dying < 0 ? (m.wb.weak >= 0 && hasAnim(sheet, 'weak') ? 'weak' : m.wb.warn >= 0 && hasAnim(sheet, 'cast') ? 'cast' : '') : '';
+      const anim = m.dying >= 0 && hasAnim(sheet, 'die') ? 'die' : m.hurt > 0.5 && hasAnim(sheet, 'hurt') ? 'hurt' : atk ? 'attack' : wbA || (moving && hasAnim(sheet, 'move') ? 'move' : 'idle');
       const at = anim === 'die' ? m.dying : anim === 'attack' ? Math.min(ATTACK_ANIM - 0.01, ATTACK_ANIM - (m.atk ?? 0)) : anim === 'hurt' ? 0.5 - m.hurt * 0.5 : t;
       drawSprite(ctx, sheet, anim, at, x, y - Math.round(sheetFrameH(sheet) / 2), { flip: m.dir < 0, alpha });
     } else {
