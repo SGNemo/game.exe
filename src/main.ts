@@ -89,10 +89,13 @@ import { initKarte, updateKarteHud } from './ui/stollenkarte';
 import { initWeltKraft, updateWeltKraft } from './ui/weltkraft';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
+import { initNahsicht } from './ui/nahsicht';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
+import { openHausBlick } from './ui/hausblick';
+import './ui/hausblick.css';
 import { openZooPark } from './ui/zoopark';
 import './ui/zoopark.css';
 import { openSaveTransfer } from './ui/savexfer';
@@ -386,6 +389,7 @@ async function start() {
   initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
+  game.onHouseView = n => openHausBlick(game, n);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
   game.onDenkmal = () => { const p = openKernMenu(game, 'denkmal'); p.querySelector('#kb-denkmal')?.scrollIntoView({ block: 'start' }); };
   if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game; // zum Testen im Browser
@@ -562,7 +566,8 @@ async function start() {
   $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
-  $('btn-stube').addEventListener('click', () => { game.userActed(); game.focusHall(); });
+  $('btn-stube').addEventListener('click', () => { game.userActed(); if (!game.nah.openBest()) game.focusHall(); });
+  initNahsicht(game); // Runde 51: Spielstube aus der Nähe
   // Runde 46: Kamera-Ziele (Stube, Kamerafahrten) in den Teil des Bilds legen, den keine Leiste verdeckt
   game.freeArea = () => {
     const W = game.viewW, H = game.viewH;

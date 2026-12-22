@@ -75,6 +75,7 @@ import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
 import { RaceGame } from './rennen';
+import { Nahsicht } from './nahsicht';
 import { DiceGame } from './wuerfel';
 import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
@@ -548,6 +549,8 @@ export class Game {
   dice: DiceGame = new DiceGame(this);
   /** Runde 50: Krümel-Rennen an der Wand der Spielstube (nur mit Grafik). */
   race: RaceGame = new RaceGame(this);
+  /** Runde 51: Spielstube aus der Nähe (Geräte groß ins Bild, nur Kamera/Anzeige). */
+  nah: Nahsicht = new Nahsicht(this);
   /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
   pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
@@ -665,6 +668,8 @@ export class Game {
   onPlace?: (kind: string) => void;
   /** Runde 25: eigenes Tiergarten-Gebiet öffnen (ui/zoopark.ts); solange offen, malt main.ts die Welt nicht. */
   onZooPark?: () => void;
+  /** Runde 50: in ein Wohnhaus hineinschauen (Hausnummer) */
+  onHouseView?: (n: number) => void;
   parkOpen = false;
   /** Runde 43 (Wunsch der Person): nach dem Kernbruch steht das Spiel still, bis man im Kern-Baum fertig ist. Nur UI, nie im Bot. */
   hold = false;
@@ -930,8 +935,9 @@ export class Game {
   /** Zoomt um einen Bildschirmpunkt (z. B. Mauszeiger). */
   zoomAt(f: number, sx = this.viewW / 2, sy = this.viewH / 2) {
     const [wx, wy] = this.toWorld(sx, sy);
-    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, 8);
+    this.userZoom = clamp(this.userZoom * f, ZOOM_MIN, Math.max(8, this.userZoom));
     this.zoom = this.fitZoom() * this.userZoom;
+    this.touchT = this.time;
     const [ax, ay] = this.toWorld(sx, sy);
     this.camX += wx - ax;
     this.camY += wy - ay;
@@ -1097,9 +1103,24 @@ export class Game {
    * näher an Automat oder Spieltisch und danach zurück. Nur Optik, nur bei eigenem Spiel.
    */
   tenseLook(x: number, y: number, hold = 2.4) {
-    if (this.headless || this.tour || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
+    if (this.headless || this.tour || this.nah.cur || !this.boardHall.stube.inHall(this.camX, this.camY)) return;
     this.showOff(() => [x - 70, y - 70, x + 70, y + 20], hold);
   }
+  /** Runde 51 (Nahansicht): Kamera-Ziel direkt setzen (z relativ zur ganzen Szene, ohne Obergrenze). */
+  lookGoal(v: { x: number; y: number; z: number }) {
+    this.tour = null;
+    this.follow = null;
+    this.camGoal = { ...v };
+    this.idleT = Math.min(this.idleT, 0);
+  }
+  camAt() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
+  hasCamGoal() { return !!this.camGoal; }
+  /** Kino-Modus noch nicht starten (Nahansicht offen, dort läuft gerade etwas). */
+  holdIdle() { this.idleT = Math.min(this.idleT, 0); }
+  /** Zuletzt selbst gezogen oder per Mausrad/Knopf gezoomt (Spielzeit). */
+  private touchT = -99;
+  /** Hat der Spieler die Kamera gerade eben selbst bewegt? (einmal abfragen, dann vergessen) */
+  camTouched(): boolean { const r = this.touchT > -99; this.touchT = -99; return r; }
   /** Schalter in den Einstellungen (kb-cam-tour). */
   tourOn = true;
   /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */
@@ -1152,6 +1173,7 @@ export class Game {
     this.camX -= Math.sign(wx) === Math.sign(this.camX - sx) || this.camX === sx ? wx * fx : wx;
     this.camY -= Math.sign(wy) === Math.sign(this.camY - sy) || this.camY === sy ? wy * fy : wy;
     this.panT = this.time;
+    this.touchT = this.time;
     this.clampCam();
   }
 
@@ -3767,6 +3789,9 @@ export class Game {
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.cosmos.clickWish(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
+    // Runde 51: ein kleines Gerät der Spielstube holt der erste Klick nur groß ins Bild (dann sieht man die Spannung)
+    const ng = this.headless || (x >= this.boardLeft - 6 && x <= this.boardRight + 6) ? null : this.nah.at(x, y);
+    if (ng && this.nah.small(ng)) { this.userActed(); this.nah.open(ng); return true; }
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
     if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk' || sh === 'race') this.onPlace?.('gamble'); this.userActed(); return true; }
@@ -4507,6 +4532,7 @@ export class Game {
     this.luck.update(dt);
     this.dice.update(dt);
     this.race.update(dt);
+    if (!this.headless) this.nah.update();
     this.pot.update(dt);
 
     this.chute.update(dt);
