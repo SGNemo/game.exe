@@ -1188,43 +1188,52 @@ export class Field {
    * Gestein einer Zelle mit weichem Übergang (nur Optik): an Zonen-Grenzen greift das Gestein der
    * Nachbar-Zone in welligen Zungen ein paar Meter hinüber, statt einer geraden Linie.
    */
-  rock(i: number): Rock { this.ensureGeo(); return this.rockOf[i] ?? oreAt(this.depth(i)); }
+  rock(i: number): Rock {
+    this.ensureGeo();
+    const r = this.rockOf[i];
+    if (r) return r;
+    if (!(i >= 0 && i < this.tintOf.length)) return oreAt(this.depth(i));
+    this.calcGeo(i);
+    return this.rockOf[i]!;
+  }
   /** Helligkeit eines Gesteins-Blocks nach Schicht (nur Optik, -0,14 … +0,1). */
-  tint(i: number): number { this.ensureGeo(); return this.tintOf[i] || 0; }
+  tint(i: number): number { this.rock(i); return this.tintOf[i] || 0; }
   /** Geologie dieses Feldes (Schichten, Verwerfung, Linsen, Kluft-Richtung) aus der Saat. */
   get geo(): Geo { return geoFor(this.seed); }
   /** Spalte relativ zur Feld-Mitte (bleibt beim Vergrößern ungefähr gleich). */
   xc(x: number): number { return x - Math.floor(this.cols / 2); }
-  private rockOf: Rock[] = [];
+  private rockOf: (Rock | undefined)[] = [];
   private tintOf: Float32Array = new Float32Array(0);
   private geoKey: number[] = [];
   /**
    * Gestein und Helligkeit je Zelle (Runde 11): Zonen-Grenzen folgen den schrägen, welligen Schichten,
    * dazu Linsen aus Nachbar-Gestein und helle/dunkle Bänder. Wird gemerkt, bis das Feld wächst.
+   * Runde 45 (Leistung): je Zelle erst gerechnet, wenn sie gebraucht wird (sonst ein Hänger bei jedem Wachsen).
    */
   private ensureGeo() {
     // schneller Vergleich ohne Text (wird für jeden Block in jedem Bild gefragt)
     const k = this.geoKey;
     if (k[0] === this.cols && k[1] === this.rows && k[2] === this.seed && k[3] === this.depth0 && k[4] === this.span) return;
     this.geoKey = [this.cols, this.rows, this.seed, this.depth0, this.span];
-    const g = this.geo, n = this.cols * this.rows, mPerRow = this.span / this.rows;
+    const n = this.cols * this.rows;
     this.rockOf = new Array(n);
     this.tintOf = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = this.x(i), y = this.y(i), xc = this.xc(x);
-      // Runde 11b: Übergang folgt den Schichten und greift in weichen Zungen und Flecken über (Rauschen)
-      const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow) + softNoise(xc, this.depth(i), ZONE_NOISE_SEED) * 4.2, -6, 6);
-      let rock = oreAt(Math.max(0, this.depth(i) + Math.round(off) + rockGrain(x, y, this.seed)));
-      const l = lensAt(g, xc, y);
-      if (l && l.step) {
-        // Linse aus dem Gestein direkt über oder unter der Zone dieser Tiefe (nie zwei Zonen weit weg)
-        const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l.step;
-        if (k >= 0 && k < ROCK_ORDER.length) rock = ROCK_ORDER[k];
-      }
-      this.rockOf[i] = rock;
-      if (l && !l.step) { this.tintOf[i] = 0.13; continue; }
-      this.tintOf[i] = bandTint(g, xc, y, this.seed);
+  }
+  private calcGeo(i: number) {
+    const g = this.geo, mPerRow = this.span / this.rows;
+    const x = this.x(i), y = this.y(i), xc = this.xc(x);
+    // Runde 11b: Übergang folgt den Schichten und greift in weichen Zungen und Flecken über (Rauschen)
+    const off = clampN(strataShift(g, xc, y) * Math.max(0.5, mPerRow) + softNoise(xc, this.depth(i), ZONE_NOISE_SEED) * 4.2, -6, 6);
+    let rock = oreAt(Math.max(0, this.depth(i) + Math.round(off) + rockGrain(x, y, this.seed)));
+    const l = lensAt(g, xc, y);
+    if (l && l.step) {
+      // Linse aus dem Gestein direkt über oder unter der Zone dieser Tiefe (nie zwei Zonen weit weg)
+      const k = ROCK_ORDER.indexOf(oreAt(this.depth(i))) + l.step;
+      if (k >= 0 && k < ROCK_ORDER.length) rock = ROCK_ORDER[k];
     }
+    this.rockOf[i] = rock;
+    if (l && !l.step) { this.tintOf[i] = 0.13; return; }
+    this.tintOf[i] = bandTint(g, xc, y, this.seed);
   }
   /** Loot eines (ganzen) Blocks inkl. Dichte; Giga-Blöcke geben ×8. */
   value(i: number) {
@@ -1237,12 +1246,20 @@ export class Field {
   isAlive(i: number) { return i >= 0 && i < this.hp.length && this.hp[i] > 0; }
   at(x: number, y: number) { return x < 0 || y < 0 || x >= this.cols || y >= this.rows ? -1 : y * this.cols + x; }
 
-  neighbors(i: number): number[] {
+  private nbs: (readonly number[])[] = [];
+  private nbCols = -1;
+  private nbRows = -1;
+  /** Nachbarn links, rechts, oben, unten. Runde 45: je Feldgröße einmal gerechnet und geteilt (nicht verändern!). */
+  neighbors(i: number): readonly number[] {
+    if (this.nbCols !== this.cols || this.nbRows !== this.rows) { this.nbCols = this.cols; this.nbRows = this.rows; this.nbs = []; }
+    return this.nbs[i] ?? (this.nbs[i] = this.calcNeighbors(i));
+  }
+  private calcNeighbors(i: number): number[] {
     const x = this.x(i), y = this.y(i), out: number[] = [];
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-      const j = this.at(x + dx, y + dy);
-      if (j >= 0) out.push(j);
-    }
+    let j = this.at(x - 1, y); if (j >= 0) out.push(j);
+    j = this.at(x + 1, y); if (j >= 0) out.push(j);
+    j = this.at(x, y - 1); if (j >= 0) out.push(j);
+    j = this.at(x, y + 1); if (j >= 0) out.push(j);
     return out;
   }
 

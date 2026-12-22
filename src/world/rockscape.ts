@@ -207,7 +207,9 @@ const CRACK = 0.56, TINT = 0.24, SEAM = 3;
 /** Motive im Fels: so viel Stein scheint durch (dezent). */
 const MOTIF_FADE = 0.45;
 const VS = 6; // Brocken-Größe in Pixeln (früher 8)
-const vor = (gx: number, gy: number): [number, number, number] => {
+/** Ergebnis von `vor` (geteilt, sofort auslesen): Abstand zum nächsten/zweitnächsten Brocken und dessen Nummer. */
+let vorA = 0, vorB = 0, vorId = 0;
+const vor = (gx: number, gy: number): void => {
   const cx = Math.floor(gx / VS), cy = Math.floor(gy / VS);
   let d1 = 1e9, d2 = 1e9, id = 0;
   for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
@@ -216,9 +218,9 @@ const vor = (gx: number, gy: number): [number, number, number] => {
     const dx = gx - fx, dy = (gy - fy) * 1.35, d = Math.sqrt(dx * dx + dy * dy);
     if (d < d1) { d2 = d1; d1 = d; id = X * 7919 + Y; } else if (d < d2) d2 = d;
   }
-  return [d1, d2, id];
+  vorA = d1; vorB = d2; vorId = id;
 };
-const crackAt = (gx: number, gy: number) => { const [a, b] = vor(gx, gy); return b - a < 0.95; };
+const crackAt = (gx: number, gy: number) => { vor(gx, gy); return vorB - vorA < 0.95; };
 const lum = (r: number, g: number, b: number) => r * 0.3 + g * 0.59 + b * 0.11;
 const cl = (v: number) => v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 const rgbAbgr = (r: number, g: number, b: number): number => (0xff000000 | (cl(b) << 16) | (cl(g) << 8) | cl(r)) >>> 0;
@@ -776,8 +778,8 @@ export class Rockscape {
     return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}|${motifArt.on}`;
   }
 
-  /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). */
-  sync(): Cache {
+  /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). null = neue Ebene, Bild noch im Bau. */
+  sync(): Cache | null {
     const f = this.g.field, key = this.key(f), dims = `${f.depth0}|${f.cols}|${f.seed}|${f.left}`; // Runde 43: ohne Reihen (Feld wächst nach unten)
     if (this.c && this.c.key === key) { this.job = null; this.jobKey = ''; this.refresh(f, this.c); return this.c; }
     // Runde 43: dasselbe Feld, nur Fels geändert: neues Bild in Häppchen, bis dahin bleibt das alte (kein Stocker)
@@ -785,6 +787,13 @@ export class Rockscape {
       if (this.jobKey !== key) { this.jobKey = key; this.job = this.build(f, key, dims); }
       if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; return this.c; }
       if (this.c.H === f.rows * BLOCK) this.refresh(f, this.c);
+      return this.c;
+    }
+    // Runde 46: neue Ebene wächst erst von unten herein (`appear`): Bild in Häppchen bauen (am Stück ~150 ms),
+    // bis dahin zeichnet `build.render` die einfachen Fels-Kacheln
+    if (typeof document !== 'undefined' && (f.appear < 1 || (this.job && this.jobKey === key))) {
+      if (this.jobKey !== key) { this.c = null; this.jobKey = key; this.job = this.build(f, key, dims); }
+      if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; }
       return this.c;
     }
     this.job = null; this.jobKey = '';
@@ -938,7 +947,7 @@ export class Rockscape {
     const bU = nU === 2, bD = nD === 2, bL = nL === 2, bR = nR === 2;
     const distAt = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows) ? 4 : dist[y * cols + x];
     const bAt = (x: number, y: number, k: number) => base[(Math.min(rows - 1, Math.max(0, y)) * cols + Math.min(cols - 1, Math.max(0, x))) * 3 + k];
-    const R = 6;
+    const R = 6, rgb = [0, 0, 0];
     const corner = (ax: number, ay: number) => { const dx = Math.max(0, R - ax), dy = Math.max(0, R - ay); return dx > 0 && dy > 0 ? R - Math.sqrt(dx * dx + dy * dy) : 99; };
     for (let ly = 0; ly < BLOCK; ly++) for (let lx = 0; lx < BLOCK; lx++) {
       const X = cx * BLOCK + lx, Y = cy * BLOCK + ly, k = Y * W + X;
@@ -968,13 +977,13 @@ export class Rockscape {
       // Grundfarbe: weich zwischen den Zellmitten gemischt
       const fx = (X + 0.5) / BLOCK - 0.5, fy = (Y + 0.5) / BLOCK - 0.5;
       const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
-      const rgb = [0, 0, 0];
       for (let ch = 0; ch < 3; ch++) {
         const a = bAt(x0, y0, ch), b = bAt(x0 + 1, y0, ch), cc = bAt(x0, y0 + 1, ch), d = bAt(x0 + 1, y0 + 1, ch);
         rgb[ch] = (a + (b - a) * tx) * (1 - ty) + (cc + (d - cc) * tx) * ty;
       }
       // Brocken (kleiner als früher) + Rauschen
-      const [d1, d2, id] = vor(gx, gy);
+      vor(gx, gy);
+      const d1 = vorA, d2 = vorB, id = vorId;
       const nz = vnoise(gx / 5, gy / 4, 7) * 0.55 + vnoise(gx / 2, gy / 2, 9) * 0.25 + hh2(id, 3) * 0.45;
       let fac = nz < 0.42 ? LADDER[1] : nz < 0.75 ? LADDER[2] : LADDER[3];
       const crack = d2 - d1 < 0.95;
@@ -1029,8 +1038,15 @@ export class Rockscape {
   }
 
   /** Den Fels des sichtbaren Teils zeichnen (statt der alten Kacheln). */
-  render(ctx: CanvasRenderingContext2D) {
+  /** false = Bild der neuen Ebene ist noch im Bau (Fels muss anders gezeichnet werden). */
+  render(ctx: CanvasRenderingContext2D): boolean {
     const c = this.sync();
+    if (!c) return false;
+    this.draw(ctx, c);
+    return true;
+  }
+
+  private draw(ctx: CanvasRenderingContext2D, c: Cache) {
     if (!c.cv) return;
     const g = this.g, f = g.field, v = g.view;
     // während des Aufbaus nur die schon gewachsenen Reihen
@@ -1218,7 +1234,7 @@ export class Rockscape {
   setArt(on: boolean) { motifArt.on = on; }
 
   /** Für Tests/Bilder: Motive im aktuellen Feld. */
-  motifs(): Motif[] { return this.sync().motifs; }
+  motifs(): Motif[] { return this.sync()?.motifs ?? []; }
 }
 
 // Runde 31 (Wunsch der Person: keine lieblosen Grafiken): kleine Kanten-Deko als Pixel-Bilder mit dunklem Rand.

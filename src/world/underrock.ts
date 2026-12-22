@@ -7,6 +7,7 @@
  * Runde 30 (Wunsch der Person: Kristalle schöner, vielfältiger): Fundorte als Pixel-Art mit dunklem Umriss in
  * fünf Arten (`CRYSTAL_KINDS`) und sechs gedämpften Farben (`CRYSTAL_PAL`), Bild je Fundort aus `crystalArt`.
  */
+import { runAll, type Job } from './slicejob';
 
 /** fester Pseudo-Zufall 0..1 */
 function hh(a: number, b = 0): number {
@@ -201,8 +202,16 @@ function drawCrystal(x: CanvasRenderingContext2D, cr: Crystal) {
  * Fuge, 3 untere Hälfte im Schatten), Bits 2-3 Ton der Platte (0..2). Rein und getestet.
  */
 export function slabCodes(W: number, H: number, cell: number, seed: number, ox = 0, oy = 0): Uint8Array {
+  const out = new Uint8Array(W * H);
+  slabRows(out, slabGrid(W, H, cell, seed, ox, oy), W, 0, H);
+  return out;
+}
+
+interface SlabGrid { cw: number; ch: number; ox: number; oy: number; i0: number; j0: number; gx: number; gy: number; sx: Float32Array; sy: Float32Array; tone: Uint8Array }
+
+/** Platten-Mitten im Raster. Raster in Welt-Lage (ox/oy), damit zwei Bilder nebeneinander dieselben Platten zeigen. */
+function slabGrid(W: number, H: number, cell: number, seed: number, ox: number, oy: number): SlabGrid {
   const cw = Math.round(cell * 1.6), ch = cell;
-  // Raster in Welt-Lage (ox/oy), damit zwei Bilder nebeneinander dieselben Platten zeigen
   const i0 = Math.floor(ox / cw) - 1, j0 = Math.floor(oy / ch) - 1;
   const gx = Math.ceil(W / cw) + 3, gy = Math.ceil(H / ch) + 3;
   const sx = new Float32Array(gx * gy), sy = new Float32Array(gx * gy), tone = new Uint8Array(gx * gy);
@@ -212,19 +221,33 @@ export function slabCodes(W: number, H: number, cell: number, seed: number, ox =
     sy[k] = (J + 0.1 + 0.8 * hh(seed + 41, I * 131 + J)) * ch - oy;
     tone[k] = Math.floor(hh(seed + 42, I * 131 + J) * 3);
   }
-  const out = new Uint8Array(W * H), S = 1.6;
-  for (let y = 0; y < H; y++) {
+  return { cw, ch, ox, oy, i0, j0, gx, gy, sx, sy, tone };
+}
+
+/** Rechnet die Zeilen ya…yb-1 (Runde 45: Nachbar-Mitten je Raster-Zelle nur einmal holen, nicht je Pixel). */
+function slabRows(out: Uint8Array, g: SlabGrid, W: number, ya: number, yb: number) {
+  const { cw, ch, ox, oy, i0, j0, gx, gy, sx, sy, tone } = g, S = 1.6;
+  const nk = new Int32Array(9), nx = new Float64Array(9), ny = new Float64Array(9);
+  for (let y = ya; y < yb; y++) {
     const cj = Math.floor((y + oy) / ch) - j0;
+    let last = NaN, n = 0;
     for (let x = 0; x < W; x++) {
       const ci = Math.floor((x + ox) / cw) - i0;
-      let d1 = 1e9, d2 = 1e9, k1 = 0, k2 = 0;
-      for (let j = cj - 1; j <= cj + 1; j++) {
-        if (j < 0 || j >= gy) continue;
-        for (let i = ci - 1; i <= ci + 1; i++) {
-          if (i < 0 || i >= gx) continue;
-          const k = j * gx + i, dx = (x - sx[k]) / S, dy = y - sy[k], d = dx * dx + dy * dy;
-          if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = k; } else if (d < d2) { d2 = d; k2 = k; }
+      if (ci !== last) {
+        last = ci; n = 0;
+        for (let j = cj - 1; j <= cj + 1; j++) {
+          if (j < 0 || j >= gy) continue;
+          for (let i = ci - 1; i <= ci + 1; i++) {
+            if (i < 0 || i >= gx) continue;
+            const k = j * gx + i, dy = y - sy[k];
+            nk[n] = k; nx[n] = sx[k]; ny[n] = dy * dy; n++;
+          }
         }
+      }
+      let d1 = 1e9, d2 = 1e9, k1 = 0, k2 = 0;
+      for (let q = 0; q < n; q++) {
+        const dx = (x - nx[q]) / S, d = dx * dx + ny[q];
+        if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = nk[q]; } else if (d < d2) { d2 = d; k2 = nk[q]; }
       }
       // Abstand zur Grenze zwischen den zwei nächsten Platten (im gestreckten Raum)
       const bx = (sx[k2] - sx[k1]) / S, by = sy[k2] - sy[k1], e = (d2 - d1) / (2 * Math.sqrt(bx * bx + by * by) || 1);
@@ -234,27 +257,42 @@ export function slabCodes(W: number, H: number, cell: number, seed: number, ox =
       out[y * W + x] = kind | (tone[k1] << 2);
     }
   }
-  return out;
 }
 
 /** Malt die Platten (`slabCodes`) mit Deckkraft `a` (1 = normal) in ein Bild. */
 export function paintSlabs(x: CanvasRenderingContext2D, W: number, H: number, cell: number, seed: number, a = 1, ox = 0, oy = 0, mask?: (px: number, py: number) => boolean) {
-  const codes = slabCodes(W, H, cell, seed, ox, oy);
+  runAll(slabJob(x, W, H, cell, seed, a, ox, oy, mask));
+}
+
+/** Zeilen je Häppchen beim Malen der Platten. */
+const SLAB_ROWS = 24;
+
+/** Wie `paintSlabs`, aber in Häppchen (Runde 45). Bis zum Ende darf niemand sonst in das Bild malen. */
+export function* slabJob(x: CanvasRenderingContext2D, W: number, H: number, cell: number, seed: number, a = 1, ox = 0, oy = 0, mask?: (px: number, py: number) => boolean): Job<void> {
+  const grid = slabGrid(W, H, cell, seed, ox, oy), codes = new Uint8Array(W * H);
   const img = x.getImageData(0, 0, W, H), d = img.data;
   // [r, g, b, Deckkraft] je Art und Ton
   const col = (kind: number, tone: number): [number, number, number, number] =>
     kind === 1 ? [4, 2, 10, 0.5] : kind === 2 ? [190, 160, 214, 0.11] : kind === 3 ? [4, 2, 10, 0.07 + tone * 0.03] : tone === 2 ? [120, 100, 150, 0.06] : tone === 1 ? [70, 58, 96, 0.04] : [4, 2, 10, 0.05];
-  const lut = Array.from({ length: 16 }, (_, c) => col(c & 3, c >> 2));
-  for (let p = 0, q = 0; p < codes.length; p++, q += 4) {
-    if (mask && !mask(p % W, (p / W) | 0)) continue;
-    const [r, g, b, al0] = lut[codes[p]], al = Math.min(1, al0 * a);
-    const da = d[q + 3] / 255, oa = al + da * (1 - al);
-    if (oa <= 0) continue;
-    d[q] = Math.round((r * al + d[q] * da * (1 - al)) / oa);
-    d[q + 1] = Math.round((g * al + d[q + 1] * da * (1 - al)) / oa);
-    d[q + 2] = Math.round((b * al + d[q + 2] * da * (1 - al)) / oa);
-    d[q + 3] = Math.round(oa * 255);
+  // flache Tabelle statt Listen je Pixel (Leistung: sonst Millionen kurzlebiger Objekte je Bild)
+  const lut = new Float64Array(16 * 4);
+  for (let c = 0; c < 16; c++) lut.set(col(c & 3, c >> 2), c * 4);
+  for (let ya = 0; ya < H; ya += SLAB_ROWS) {
+    if (ya) yield;
+    const yb = Math.min(H, ya + SLAB_ROWS);
+    slabRows(codes, grid, W, ya, yb);
+    for (let p = ya * W, q = p * 4; p < yb * W; p++, q += 4) {
+      if (mask && !mask(p % W, (p / W) | 0)) continue;
+      const l = codes[p] * 4, r = lut[l], g = lut[l + 1], b = lut[l + 2], al = Math.min(1, lut[l + 3] * a);
+      const da = d[q + 3] / 255, oa = al + da * (1 - al);
+      if (oa <= 0) continue;
+      d[q] = Math.round((r * al + d[q] * da * (1 - al)) / oa);
+      d[q + 1] = Math.round((g * al + d[q + 1] * da * (1 - al)) / oa);
+      d[q + 2] = Math.round((b * al + d[q + 2] * da * (1 - al)) / oa);
+      d[q + 3] = Math.round(oa * 255);
+    }
   }
+  yield;
   x.putImageData(img, 0, 0);
 }
 
@@ -394,19 +432,26 @@ export const SIDE_MARGIN = 30;
 
 /** Malt den Plan in ein Bild der Größe W×H (Bild-Koordinaten). `fade` = alter Weg: nach außen/unten ausblenden. */
 export function paintUnder(W: number, H: number, hall: Hole, seed: number, fade = true): HTMLCanvasElement {
+  return runAll(underJob(W, H, hall, seed, fade));
+}
+
+/** Wie `paintUnder`, aber in Häppchen (Runde 45). */
+export function* underJob(W: number, H: number, hall: Hole, seed: number, fade = true): Job<HTMLCanvasElement> {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true })!;
   x.imageSmoothingEnabled = false;
   const p = planUnder(W, H, hall, seed);
   // Runde 31: gestapelte Fels-Platten statt flacher Fläche und Linien ins Nichts
-  paintSlabs(x, W, H, 34, seed);
+  yield* slabJob(x, W, H, 34, seed);
+  yield;
   // Runde 43: ohne Ausblenden geht die Fels-Kulisse ringsum nahtlos weiter, nur Deko nicht an der Bild-Kante
   if (!fade) {
     const m = SIDE_MARGIN, ok = (px: number, py: number) => px > m && px < W - m && py > m && py < H - m;
     p.crystals = p.crystals.filter(cr => ok(cr.x, cr.y));
     p.grottos = p.grottos.filter(g => ok(g.x, g.y) && ok(g.x + g.w, g.y + g.h));
     paintGrit(x, W, H, seed);
+    yield;
   }
   paintDeco(x, p);
   if (!fade) return c;
@@ -465,6 +510,24 @@ export function planSide(ci: number, cj: number, seed: number, S = SIDE_CHUNK): 
   return { crystals, grottos };
 }
 
+/** Wirft Deko an verbotenen Stellen aus dem Plan und gibt zurück, was bleibt (als Text für den Kachel-Schlüssel). */
+export function keepSide(p: { crystals: Crystal[]; grottos: Hole[] }, skip: (px: number, py: number) => boolean): string {
+  const m = SIDE_MARGIN;
+  let sig = '';
+  p.crystals = p.crystals.filter(cr => {
+    const ok = !skip(cr.x, cr.y) && !skip(cr.x - m, cr.y - m) && !skip(cr.x + m, cr.y + m);
+    sig += ok ? '1' : '0';
+    return ok;
+  });
+  sig += '/';
+  p.grottos = p.grottos.filter(g => {
+    const ok = !skip(g.x - 8, g.y - 8) && !skip(g.x + g.w + 8, g.y - 8) && !skip(g.x - 8, g.y + g.h + 8) && !skip(g.x + g.w + 8, g.y + g.h + 8);
+    sig += ok ? '1' : '0';
+    return ok;
+  });
+  return sig;
+}
+
 /**
  * Malt eine Kachel (Welt-Lage = Ursprung + ci/cj × S): Grund `base`, Platten wie um die Halle, Deko außer an
  * Stellen, für die `skip` (Kachel-Koordinaten) wahr ist.
@@ -479,11 +542,7 @@ export function paintSideChunk(ci: number, cj: number, seed: number, base: (x: C
   paintSlabs(x, S, S, 34, seed, 1, ci * S, cj * S);
   paintGrit(x, S, S, seed, ci * S, cj * S);
   const p = planSide(ci, cj, seed, S);
-  if (skip) {
-    const m = SIDE_MARGIN;
-    p.crystals = p.crystals.filter(cr => !skip(cr.x, cr.y) && !skip(cr.x - m, cr.y - m) && !skip(cr.x + m, cr.y + m));
-    p.grottos = p.grottos.filter(g => !skip(g.x - 8, g.y - 8) && !skip(g.x + g.w + 8, g.y - 8) && !skip(g.x - 8, g.y + g.h + 8) && !skip(g.x + g.w + 8, g.y + g.h + 8));
-  }
+  if (skip) keepSide(p, skip);
   paintDeco(x, p);
   return c;
 }

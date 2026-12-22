@@ -331,7 +331,7 @@ export class Surface {
   private night() { return 1 - daylight(dayPhase(this.g.time)); }
 
   /** Polarlicht (ab Stufe 4, nachts): weiche, wehende Bänder in Pixel-Streifen. */
-  private auroraPaths = new Map<string, Path2D>();
+  private auroraPaths = new Map<number, Path2D>();
   private renderAurora(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const a = stageAlpha(this.level, PART_STAGE.aurora) * this.night();
     if (a <= 0.02 || FX.level === 'low') return;
@@ -348,23 +348,24 @@ export class Surface {
     // Streifen einer Farbe überlappen sich nie, darum sieht es genauso aus wie tausende einzelne Rechtecke.
     const paths = this.auroraPaths;
     paths.clear();
-    const add = (col: string, x: number, y: number, w: number, h: number) => {
-      let p = paths.get(col);
-      if (!p) { p = new Path2D(); paths.set(col, p); }
+    // Schlüssel = Band und Deckkraft in Tausendsteln als Zahl (kein Text je Streifen, Runde 45)
+    const add = (key: number, x: number, y: number, w: number, h: number) => {
+      let p = paths.get(key);
+      if (!p) { p = new Path2D(); paths.set(key, p); }
       p.rect(x, y, w, h);
     };
     for (let band = 0; band < 2; band++) {
-      const base = -250 + band * 34, c = cols[band];
+      const base = -250 + band * 34, kb = band * 1000;
       for (let x = Math.floor(x0 / step) * step; x < x1; x += step) {
         const u = (x - par) * 0.004 + band * 2;
         const y = base + Math.sin(u * 2 + t * 0.15) * 22 + Math.sin(u * 5.3 - t * 0.27) * 8;
         const k = 0.5 + 0.5 * Math.sin(u * 3.1 + t * 0.4 + band);
         const h = 26 + 22 * k;
-        add(`rgba(${c},${(a * 0.1 * (0.3 + 0.7 * k)).toFixed(3)})`, x, y, step, h);
-        add(`rgba(${c},${(a * 0.05 * k).toFixed(3)})`, x, y + h, step, h * 0.6);
+        add(kb + Math.round(a * 100 * (0.3 + 0.7 * k)), x, y, step, h);
+        add(kb + Math.round(a * 50 * k), x, y + h, step, h * 0.6);
       }
     }
-    for (const [col, p] of paths) { ctx.fillStyle = col; ctx.fill(p); }
+    for (const [key, p] of paths) { ctx.fillStyle = `rgba(${cols[key >= 1000 ? 1 : 0]},${(key % 1000) / 1000})`; ctx.fill(p); }
     paths.clear();
     ctx.globalCompositeOperation = op;
   }
