@@ -13,14 +13,24 @@ export type Job<T = unknown> = Generator<unknown, T, unknown>;
 
 /** Läuft weiter, bis `ms` verbraucht sind. true = fertig. */
 export function runSlice(job: Job, ms = SLICE_MS): boolean {
+  return sliceStep(job, ms) !== null;
+}
+
+/** Wie `runSlice`, gibt aber das Ergebnis des Jobs zurück, sobald er fertig ist (sonst null). */
+export function sliceValue<T>(job: Job<T>, ms = SLICE_MS): T | null {
+  return sliceStep(job, ms)?.value ?? null;
+}
+
+function sliceStep<T>(job: Job<T>, ms: number): { value: T } | null {
   const t0 = performance.now();
   // langsamer Rechner (lange Bilder): etwas mehr je Bild, sonst dauert der Neubau dort sehr lange
   const gap = t0 - LAST.get(job)!;
   LAST.set(job, t0);
   if (gap > 0 && gap < 1000) ms = Math.max(ms, gap * SLICE_SHARE);
   for (;;) {
-    if (job.next().done) return true;
-    if (performance.now() - t0 >= ms) return false;
+    const r = job.next();
+    if (r.done) return { value: r.value };
+    if (performance.now() - t0 >= ms) return null;
   }
 }
 

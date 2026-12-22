@@ -418,14 +418,14 @@ export class BackWall {
     const offs: [number, number, number][] = [];
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const dd = Math.hypot(dx, dy); if (dd < AO_R) offs.push([dx, dy, dd]); }
     offs.sort((a, b) => a[2] - b[2]);
-    const rock = (cx: number, cy: number) => {
-      if (cx < 0 || cy < 0 || cx >= f.cols || cy >= f.rows) return false;
-      const i = cy * f.cols + cx;
-      return f.solid[i] && !f.isChasm(i);
-    };
+    // flache Listen statt kleiner Objekte: diese Suche läuft über jedes Teil des Felds (Leistung, Runde 45)
+    const N = offs.length, ox = new Int16Array(N), oy = new Int16Array(N), oa = new Float64Array(N);
+    for (let k = 0; k < N; k++) { ox[k] = offs[k][0]; oy[k] = offs[k][1]; oa[k] = aoAlpha(offs[k][2]); }
+    const cols = f.cols, rows = f.rows, rock = new Uint8Array(cols * rows);
+    for (let i = 0; i < rock.length; i++) rock[i] = f.solid[i] && !f.isChasm(i) ? 1 : 0;
     // nur Teile in der Nähe von Fels lohnen die Suche
     const near = new Uint8Array(f.cols * f.rows);
-    for (let cy = 0; cy < f.rows; cy++) for (let cx = 0; cx < f.cols; cx++) if (rock(cx, cy))
+    for (let cy = 0; cy < f.rows; cy++) for (let cx = 0; cx < f.cols; cx++) if (rock[cy * f.cols + cx])
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const x = cx + dx, y = cy + dy; if (x >= 0 && y >= 0 && x < f.cols && y < f.rows) near[y * f.cols + x] = 1;
       }
@@ -434,8 +434,9 @@ export class BackWall {
       const cx = Math.floor(sx / SUB), cy = Math.floor(sy / SUB);
       if (cx >= f.cols || cy >= f.rows || !near[cy * f.cols + cx]) continue;
       // Versätze nach Abstand sortiert: der erste Treffer ist der nächste Fels
-      for (const [dx, dy, dd] of offs) {
-        if (rock(Math.floor((sx + dx) / SUB), Math.floor((sy + dy) / SUB))) { out[sy * map.w + sx] = aoAlpha(dd); break; }
+      for (let k = 0; k < N; k++) {
+        const x = Math.floor((sx + ox[k]) / SUB), y = Math.floor((sy + oy[k]) / SUB);
+        if (x >= 0 && y >= 0 && x < cols && y < rows && rock[y * cols + x]) { out[sy * map.w + sx] = oa[k]; break; }
       }
     }
     return out;

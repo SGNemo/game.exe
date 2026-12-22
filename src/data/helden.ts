@@ -93,7 +93,7 @@ export function nextHeld(found: string[], kerns: number): Held | null {
 }
 
 /** Pip: Kette verbundener Blöcke ab `start` (Breitensuche über Nachbarn, `ok` prüft Zelle). Rein, getestet. */
-export function chainCells(start: number, max: number, neigh: (i: number) => number[], ok: (i: number) => boolean): number[] {
+export function chainCells(start: number, max: number, neigh: (i: number) => readonly number[], ok: (i: number) => boolean): number[] {
   const out = [start], seen = new Set([start]);
   for (let q = 0; q < out.length && out.length < max; q++) {
     for (const j of neigh(out[q])) {
