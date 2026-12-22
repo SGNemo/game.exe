@@ -372,3 +372,5 @@ Neu gemalt mit gleichen Namen: `fame_statue`, `ruhmeshalle`, `fame_wing`, `slot_
 | `park_small` | 28×16 | `fence` (24 breit, kachelbar), `bed_0..2`, `bowls`, `sack` |
 
 Neu gemalt mit gleichen Namen: `zoo_deco`, `cage`.
+
+Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein Wurm/Krabbe) und `tools/sprites_mine48.py` (`cave_tree`, `rescue`, `expedition2`, `grave`, `grave_fresh`, `friedhof_props` Laterne, `monster_nest`, `trap`): gleiche Namen und Größen, neu gemalt.
