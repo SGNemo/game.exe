@@ -10,6 +10,7 @@ import { FC } from './fc';
 import type { Game } from './game';
 import { SIDE_D, SIDE_L, SIDE_R, SIDE_U, raggedSheet } from './blockblend';
 import { NATURAL_KINDS, materialCanvas } from './matblend';
+import { drawTile, type Tile } from './tilestore';
 import { FORM_INFO, SPECIAL_COLOR, SPECIAL_HELP, specialName } from '../data/blockinfo';
 import { startDone } from '../data/tutorial';
 
@@ -156,7 +157,7 @@ export class BlockFx {
   // ---------------- Zeichnen ----------------
   /** Block einer Art zeichnen (Sprite aus 'block_kind', sonst Platzhalter auf dem Gestein). */
   /** Runde 22: ausgefranstes Material-Bild; Seiten zu Block-Nachbarn anderer Art bekommen Franse (zum Gang bleibt die Kante). */
-  private ragged(i: number, k: BlockKind, hh: number): HTMLCanvasElement | null {
+  private ragged(i: number, k: BlockKind, hh: number): Tile | null {
     const f = this.g.field, cx = f.x(i), cy = f.y(i);
     const other = (dx: number, dy: number) => { const j = f.at(cx + dx, cy + dy); return j >= 0 && f.isAlive(j) && !f.solid[j] && f.kindOf(j) !== k; };
     const mask = (other(-1, 0) ? SIDE_L : 0) | (other(1, 0) ? SIDE_R : 0) | (other(0, -1) ? SIDE_U : 0) | (other(0, 1) ? SIDE_D : 0);
@@ -181,7 +182,7 @@ export class BlockFx {
     } else if (rg) {
       // Runde 22: Material im Gestein, ohne Fase, Kante zu anderen Nachbarn ausgefranst
       this.g.paintHost(ctx, i, x, y, hh, null);
-      ctx.drawImage(rg, Math.round(x - h), Math.round(y - h));
+      drawTile(ctx, rg, Math.round(x - h), Math.round(y - h));
     } else if (hasAnim('block_kind', k)) {
       const n = sheets.block_kind.animations[k].frames.length;
       drawSprite(ctx, 'block_kind', k, t, x, y, { frame: n > 1 ? hh % n : undefined });

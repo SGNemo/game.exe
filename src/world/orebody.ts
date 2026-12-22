@@ -4,6 +4,7 @@
 import { BLOCK, type Field } from './field';
 import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
 import { isBigOre, singlePixels } from './oresingle';
+import { drawTile, TileStore, type Tile } from './tilestore';
 import { lumpPixels } from './orejoin';
 import { glowOk, oreCalmMap, quietAlpha, singleLook, specialAlpha, type OreCalm } from './orecalm';
 
@@ -19,7 +20,11 @@ export class OreBodies {
   private imgs = new Map<string, Img | null>();
   /** Runde 30: verbundene Erze als Erz-Haufen (false = alte Ader, ?erzart=alt zum Vergleichen) */
   lumps = typeof location === 'undefined' || !/[?&]erzart=alt/.test(location.search);
-  private cells = new Map<string, HTMLCanvasElement | null>();
+  /** Leistung (Runde 50): Bilder auf wenigen gemeinsamen Leinwänden statt je Block eine eigene */
+  private cells = new TileStore<string>(BLOCK, 4096);
+  private singles = new TileStore<string>(BLOCK, 2048);
+  /** Erze ohne eigene Pixel-Fassung (dann malt game.ts das alte Bild) */
+  private none = new Set<string>();
   /** Runde 35: ruhige Erz-Optik bei viel Erz (Leit-Erz, kleine Körner, wenig Leuchten), ?erzruhe=0 = aus */
   calmOn = typeof location === 'undefined' || !/[?&]erzruhe=0/.test(location.search);
   private calmKey = '';
@@ -123,10 +128,10 @@ export class OreBodies {
     const m = this.mask(f, i);
     if (!(m & (M_L | M_R | M_T | M_B))) return false;
     if (this.lumps) {
-      const cv = this.joinCell(f, i, m);
-      if (!cv) return false;
+      const tile = this.joinCell(f, i, m);
+      if (!tile) return false;
       host();
-      ctx.drawImage(cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
+      drawTile(ctx, tile, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
       return true;
     }
     const im = this.img(f.vein[i], f.density[i], m, hh % VARIANTS, this.edgeW(f, i, m));
@@ -137,20 +142,16 @@ export class OreBodies {
   }
 
   /** Bild einer Form-Zelle (hängt an der Lage im Feld, damit Brocken über die Kante nahtlos weiterlaufen) */
-  private joinCell(f: Field, i: number, m: number): HTMLCanvasElement | null {
+  private joinCell(f: Field, i: number, m: number): Tile | null {
     const key = `${f.depth0}|${i}|${m}|${f.vein[i]}|${f.density[i]}`;
-    let cv = this.cells.get(key);
-    if (cv !== undefined) return cv;
-    const px = lumpPixels(f.vein[i], f.density[i], m, f.x(i), f.y(i), f.depth0, BLOCK);
-    if (!px || typeof document === 'undefined') cv = null;
-    else {
-      cv = document.createElement('canvas');
-      cv.width = cv.height = BLOCK;
-      cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px), BLOCK, BLOCK), 0, 0);
-    }
-    if (this.cells.size > 4000) this.cells.clear();
-    this.cells.set(key, cv);
-    return cv;
+    return this.cells.get(key) ?? this.make(this.cells, key, f.vein[i], () => lumpPixels(f.vein[i], f.density[i], m, f.x(i), f.y(i), f.depth0, BLOCK));
+  }
+  /** Bild malen und ablegen; null, wenn das Erz keine Pixel-Fassung hat (oder ohne Browser). */
+  private make(store: TileStore<string>, key: string, ore: string, paint: () => ArrayLike<number> | null): Tile | null {
+    if (typeof document === 'undefined' || this.none.has(ore)) return null;
+    const px = paint();
+    if (!px) { this.none.add(ore); return null; }
+    return store.put(key, new ImageData(new Uint8ClampedArray(px), BLOCK, BLOCK));
   }
 
   /** Einzel-Erz (18.12.): Gestein wie die Nachbarn (host) + Erz-Bild ohne Stein, groß (alter Erz-Block) oder klein. */
@@ -160,21 +161,10 @@ export class OreBodies {
     const look = c ? singleLook(ore, c.lead[a], f.density[i], hh, c.share) : { big: isBigOre(f.density[i], hh), dens: f.density[i] };
     const dens = look.dens, big = look.big, v = hh % (VARIANTS * 2);
     const key = `s|${ore}|${dens}|${big}|${v}`;
-    let im = this.imgs.get(key);
-    if (im === undefined) {
-      const px = singlePixels(ore, dens, v * 31 + 7, big, BLOCK);
-      if (!px || typeof document === 'undefined') im = null;
-      else {
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = BLOCK;
-        cv.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px), BLOCK, BLOCK), 0, 0);
-        im = { cv, a: new Uint8Array(0) };
-      }
-      this.imgs.set(key, im);
-    }
+    const im = this.singles.get(key) ?? this.make(this.singles, key, ore, () => singlePixels(ore, dens, v * 31 + 7, big, BLOCK));
     if (!im) return false;
     host();
-    ctx.drawImage(im.cv, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
+    drawTile(ctx, im, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
     return true;
   }
 }

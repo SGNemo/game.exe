@@ -8,12 +8,15 @@ import { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } from '../data/unloc
 import { fuseAll } from '../data/fusion';
 import { ULTRAS } from '../data/treasure';
 import * as P from '../data/progress';
+import * as W from '../data/welt';
 import { openOnePack } from '../ui/packs';
 import type { Game } from './game';
 
 export interface AutoPlayOpts {
   /** Kernbruch selbst auslösen (Standard ja) */
   kern?: boolean;
+  /** Weltenbruch selbst auslösen, sobald es geht (Standard nein; für Dauerläufe) */
+  welt?: boolean;
   /** 0..1: so oft wird statt des besten ein zufälliges bezahlbares Upgrade gekauft (Spielweise „nicht ganz klug“) */
   noise?: number;
   /** Zufallsquelle für noise (Standard Math.random) */
@@ -54,6 +57,17 @@ export function autoPlay(g: Game, opts: AutoPlayOpts = {}) {
   }
   kernShop(s);
   g.refreshStats();
+  if (opts.welt && W.canWeltenbruch(s)) {
+    if (W.doWeltenbruch(s) > 0) {
+      g.restartRun();
+      for (;;) { // immer das billigste Welt-Upgrade
+        const u = W.WELT_UPS.filter(x => W.weltUpOpen(s, x)).sort((a, b) => W.weltCost(W.weltLevel(s, a.id)) - W.weltCost(W.weltLevel(s, b.id)))[0];
+        if (!u || !W.buyWeltUp(s, u.id)) break;
+      }
+      g.refreshStats();
+    }
+    return;
+  }
   if (opts.kern !== false && P.canKernbruch(s) && (s.run.sec > 1800 || P.kernGain(s) > 2 * Math.max(5, s.kern.total))) {
     if (P.doKernbruch(s) > 0) { g.restartRun(); kernShop(s); g.refreshStats(); }
   }

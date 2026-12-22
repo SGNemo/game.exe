@@ -12,6 +12,7 @@
  */
 import { sheets } from '../assets';
 import { BLOCK } from './field';
+import { drawTile, TileStore, type Tile } from './tilestore';
 
 const B = BLOCK;
 
@@ -200,13 +201,14 @@ export function itemSheet(name = 'block', all = false): string {
 /** Hat das Block-Bild einen abgelösten Vordergrund? */
 export function isItemAnim(anim: string): boolean { return ITEM_ANIMS.includes(anim); }
 
-const raggedCache = new Map<string, HTMLCanvasElement>();
+const raggedCache = new TileStore<string>(B, 1024); // Leistung (Runde 50): gemeinsame Leinwände
+let raggedWork: CanvasRenderingContext2D | null = null;
 let raggedImg: CanvasImageSource | null = null;
 /**
  * Material-Block (Frame `frame` von `anim` im Sheet `name`) mit Seiten-Franse `mask`, ohne Fase. Zwischengespeichert.
  * Gibt null zurück, solange es nicht geht (dann zeichnet der Aufrufer das alte Bild).
  */
-export function raggedSheet(name: string, anim: string, frame: number, mask: number): HTMLCanvasElement | null {
+export function raggedSheet(name: string, anim: string, frame: number, mask: number): Tile | null {
   const sh = sheets[name];
   if (!sh || !sh.custom || typeof document === 'undefined') return null;
   if (raggedImg !== sh.img) { raggedCache.clear(); raggedImg = sh.img; }
@@ -214,14 +216,18 @@ export function raggedSheet(name: string, anim: string, frame: number, mask: num
   if (!a) return null;
   const fi = a.frames[Math.min(frame, a.frames.length - 1)];
   const key = `${name}|${fi}|${mask}`;
-  let c = raggedCache.get(key);
-  if (c) return c;
+  const have = raggedCache.get(key);
+  if (have) return have;
   const fw = sh.frameW, fh = sh.frameH;
   if (fw !== B || fh !== B) return null;
-  c = document.createElement('canvas');
-  c.width = fw; c.height = fh;
-  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!raggedWork) {
+    const c = document.createElement('canvas');
+    c.width = c.height = B;
+    raggedWork = c.getContext('2d', { willReadFrequently: true });
+  }
+  const x = raggedWork;
   if (!x) return null;
+  x.clearRect(0, 0, B, B);
   x.drawImage(sh.img, (fi % sh.cols) * fw, Math.floor(fi / sh.cols) * fh, fw, fh, 0, 0, fw, fh);
   const d = x.getImageData(0, 0, fw, fh);
   const px = new Uint32Array(d.data.buffer), src = px.slice();
@@ -233,9 +239,7 @@ export function raggedSheet(name: string, anim: string, frame: number, mask: num
   }
   const seed = h3(fi, mask, 31);
   for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) if (raggedCut(xx, yy, mask, seed)) px[yy * fw + xx] = 0;
-  x.putImageData(d, 0, 0);
-  raggedCache.set(key, c);
-  return c;
+  return raggedCache.put(key, d);
 }
 
 // ---------- weiche Schatten-Ebene ----------
@@ -343,51 +347,50 @@ export class ShadeLayer {
    * Leistung: fertige Schattierung je Block als kleines Bild, neu nur bei geänderten Werten. Runde 43: das Bild hat nur
    * SHADE_SUB×SHADE_SUB Pixel (ein `putImageData` statt bis zu 32 Rechtecken) und wird scharf auf Block-Größe gezogen.
    */
-  private cells = new Map<number, HTMLCanvasElement | null>();
+  private cells = new TileStore<number>(SHADE_SUB, 1 << 16);
+  /** Blöcke, deren Bild gilt: 1 = liegt in `cells`, 2 = nichts zu malen */
+  private state = new Uint8Array(0);
   private cellCols = 0;
   /**
    * Leistung (Runde 47): Hier entstanden im Late-Game ~170 neue Leinwände je Bild. Jede ist für den Browser ein
    * schweres Objekt; alle paar Sekunden hielt er dafür 100-400 ms zum Aufräumen an. Darum: nie wegwerfen, sondern
-   * wiederverwenden. `free` = gerade nicht gebrauchte Block-Bilder, `ring` = Zwischenbilder beim Malen der Feld-Kacheln
+   * wiederverwenden. Seit Runde 50 teilen sich die Block-Bilder wenige Leinwände (`cells`), `ring` = Zwischenbilder beim Malen der Feld-Kacheln
    * (die Kachel merkt sich das Ergebnis selbst, ein eigenes Bild je Block ist dort überflüssig).
    */
-  private free: HTMLCanvasElement[] = [];
   private ring: HTMLCanvasElement[] = [];
   private ringAt = 0;
   private img: ImageData | null = null;
   private drop(i: number) {
-    const cv = this.cells.get(i);
-    if (cv) this.free.push(cv);
-    this.cells.delete(i);
+    if (this.state[i] === 1) this.cells.drop(i);
+    this.state[i] = 0;
   }
   private dropAll() {
-    for (const cv of this.cells.values()) if (cv) this.free.push(cv);
     this.cells.clear();
-    if (this.free.length > 512) this.free.length = 512;
+    this.state = new Uint8Array(this.cols * this.rows);
   }
   /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). `once` = wird nur in eine Feld-Kachel gemalt (nicht merken). */
   cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number, once = false) {
     if (i >= this.dv.length) return;
     if (typeof document === 'undefined') { this.paintCell(ctx, i, L, T); return; }
-    let cv = this.cells.get(i);
-    if (cv === undefined) {
+    let tile: Tile | undefined, ring: HTMLCanvasElement | undefined;
+    if (this.state[i] === 1) tile = this.cells.get(i);
+    else if (this.state[i] === 2) return;
+    else {
+      const img = this.paintSmall(i);
+      if (!img) { if (!once) this.state[i] = 2; return; }
       if (once) {
-        const k = this.ringAt;
-        cv = this.paintSmall(i, () => this.ring[k] ?? (this.ring[k] = smallCanvas()));
-        if (cv) this.ringAt = (k + 1) % SHADE_RING;
-      } else {
-        cv = this.paintSmall(i, () => this.free.pop() ?? smallCanvas());
-        this.cells.set(i, cv);
-      }
+        ring = this.ring[this.ringAt] ??= smallCanvas();
+        this.ringAt = (this.ringAt + 1) % SHADE_RING;
+        ring.getContext('2d')!.putImageData(img, 0, 0);
+      } else { tile = this.cells.put(i, img); this.state[i] = 1; }
     }
-    if (!cv) return;
     const sm = ctx.imageSmoothingEnabled;
     if (sm) ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(cv, L, T, B, B);
+    if (tile) drawTile(ctx, tile, L, T, B); else if (ring) ctx.drawImage(ring, L, T, B, B);
     if (sm) ctx.imageSmoothingEnabled = true;
   }
   /** Gleiche Werte wie `paintCell` (2-%-Stufen), dunkel und hell übereinander gemischt, als S×S-Bild. null = nichts. */
-  private paintSmall(i: number, take: () => HTMLCanvasElement): HTMLCanvasElement | null {
+  private paintSmall(i: number): ImageData | null {
     const cols = this.cols, rows = this.rows, x = i % cols, y = (i - x) / cols, S = SHADE_SUB;
     const img = this.img ?? (this.img = new ImageData(S, S)), d = img.data;
     d.fill(0);
@@ -405,10 +408,7 @@ export class ShadeLayer {
       d[o + 2] = Math.round((210 * al + 20 * kd) / A);
       d[o + 3] = Math.round(A * 255);
     }
-    if (!any) return null;
-    const c = take();
-    c.getContext('2d')!.putImageData(img, 0, 0);
-    return c;
+    return any ? img : null;
   }
   /** Malt die Schattierung; true, wenn etwas gemalt wurde (ohne Browser, z. B. in Tests). */
   private paintCell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number): boolean {

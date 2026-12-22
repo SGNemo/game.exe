@@ -543,7 +543,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   // Musik startet schon im Menü, sobald der Browser Ton erlaubt (erster Klick oder Taste)
   const track = foot.querySelector<HTMLElement>('#mm-track')!;
   const showTrack = (name = currentTrack()) => { if (name) track.textContent = '♪ ' + name; };
-  onTrackChange(n => { if (alive) showTrack(n); });
+  const offTrack = onTrackChange(n => { if (alive) showTrack(n); });
   const wake = () => {
     unlockAudio();
     if (!isMusicOn() || isMuted()) track.textContent = isMuted() ? '♪ Ton ist aus' : '♪ Musik ist aus';
@@ -561,6 +561,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       removeEventListener('resize', onResize);
       removeEventListener('keydown', onKey);
       offFs();
+      offTrack();
       unlockAudio();
       // Übergang: Knöpfe gleiten weg, die Kamera fährt ins Bild hinein, dann blendet das Menü ins Spiel über
       root.classList.add('go');
@@ -569,7 +570,11 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         alive = false;
         root.classList.add('out');
         document.body.classList.remove('inmenu');
-        setTimeout(() => root.remove(), 700);
+        setTimeout(() => {
+          root.remove();
+          // Runde 50: die Menü-Welt ist ein ganzes zweites Spiel mit großen Leinwänden, sie darf nicht im Speicher bleiben
+          world = null; cv.width = cv.height = 0;
+        }, 700);
         resolve(c);
       }, world && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 650 : 0);
     };

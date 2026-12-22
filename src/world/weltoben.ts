@@ -147,7 +147,7 @@ export class WeltOben {
   /** Ferne Landschaft im Voraus malen, je Bild ein Teil (sonst stockt der erste Blick ins Dorf rund 60 ms). */
   prepare() {
     const id = this.id;
-    if (!id || this.far?.id === id) return;
+    if (!id || this.far?.id === id || typeof document === 'undefined') return;
     const v = this.vor;
     if (v?.id !== id) this.vor = { id, k: paintKulisse(id) };
     else if (!v.tag) v.tag = bild(v.k, kulisseFarben(id, false), null, false);

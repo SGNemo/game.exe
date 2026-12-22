@@ -11,6 +11,7 @@
  */
 import { BLOCK } from './field';
 import { raggedCut } from './blockblend';
+import { TileStore, type Tile } from './tilestore';
 
 const B = BLOCK;
 
@@ -113,20 +114,14 @@ export function materialPixels(kind: string, gx: number, gy: number, mask: numbe
   return px;
 }
 
-const cache = new Map<string, HTMLCanvasElement>();
+const store = new TileStore<string>(B, 4096); // Leistung (Runde 50): gemeinsame Leinwände
 /** Fertiges Overlay-Bild je Zelle (zwischengespeichert). */
-export function materialCanvas(kind: string, gx: number, gy: number, mask: number): HTMLCanvasElement | null {
+export function materialCanvas(kind: string, gx: number, gy: number, mask: number): Tile | null {
   if (typeof document === 'undefined') return null;
   const key = `${kind}|${gx}|${gy}|${mask}`;
-  let c = cache.get(key);
-  if (c) return c;
-  if (cache.size > 4000) cache.clear();
-  c = document.createElement('canvas');
-  c.width = c.height = B;
-  const x = c.getContext('2d')!;
-  const img = x.createImageData(B, B);
+  const have = store.get(key);
+  if (have) return have;
+  const img = new ImageData(B, B);
   img.data.set(materialPixels(kind, gx, gy, mask));
-  x.putImageData(img, 0, 0);
-  cache.set(key, c);
-  return c;
+  return store.put(key, img);
 }
