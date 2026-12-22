@@ -41,7 +41,7 @@ export function updateKlangHud(game: Game) {
     b.querySelector<HTMLElement>('.fill')!.style.width = `${Math.min(100, (1 - k.left / beatSec(toKern(game.s))) * 100).toFixed(1)}%`;
     b.classList.toggle('aim', k.aim);
     b.classList.toggle('set', n > 1 && !k.self);
-    b.title = `Klick hier, dann ins Feld: So stellst du ${max} Klangsteine auf. Beim nächsten Herzschlag bricht alles zwischen ihnen. Ohne dich stellen die Krümel sie ${SELF_SEC} Sekunden vorher auf, nur enger.`;
+    b.title = `Klick hier, dann ins Feld: So stellst du ${max} Klangsteine auf. Beim nächsten Herzschlag bricht alles zwischen ihnen. Ohne dich stellen die Krümel sie ${SELF_SEC} Sekunden vorher auf, dann bricht nur halb so viel.`;
   }
   // Lage: im Stapel über dem Kugel-Knopf (#actdock, Runde 50), gesetzt in layerbar.ts
 }

@@ -88,19 +88,19 @@ export class Geode {
   }
 
   private take(k: Knolle, i: number, own: boolean) {
-    const g = this.g, s = g.s, p = lohn(k, i), herz = i === herzOf(k.seed), a = geodeArt(k.art), [x, y] = this.foot(k, i);
+    const g = this.g, s = g.s, p = lohn(k, i, own), herz = i === herzOf(k.seed), a = geodeArt(k.art), [x, y] = this.foot(k, i);
     k.picks.push(i);
     const st = s.run.geode;
     if (st) { if (herz) st.herz++; if (own) st.own++; }
     const parts: string[] = [];
     // was es noch nicht gibt, wird zu Erz
     let ore = p.oreSec || 0;
-    if (p.los) { if (g.luck.ticketsOn()) { g.luck.addTicket(p.los, x, y); parts.push('Rubbellos'); } else ore += 30; }
+    if (p.los) { if (g.luck.ticketsOn()) { g.luck.addTicket(p.los, x, y); parts.push(p.los > 1 ? `${p.los} Rubbellose` : 'Rubbellos'); } else ore += 30 * p.los; }
     if (p.packFrac) {
       if (isUnlocked(s, 'packs')) {
         const n = Math.max(1, Math.round(packCost(s.packsOpened + s.packs, g.st.packDiscount) * p.packFrac));
         g.addShards(n / Math.max(1e-9, g.st.shardMult * g.rewards.shardMult()), x, y); parts.push(oreTxt(n, 'Splitter'));
-      } else ore += 40;
+      } else ore += 130 * p.packFrac;
     }
     if (p.stein) { if (isUnlocked(s, 'dorf')) { s.mats.stein = (s.mats.stein || 0) + p.stein; parts.push(`${p.stein} Stein`); } else ore += 10; }
     if (p.balls) { g.rainBalls(p.balls, Math.max(1, g.px.avgBall) * p.balls); parts.push(`${p.balls} Kugeln`); }

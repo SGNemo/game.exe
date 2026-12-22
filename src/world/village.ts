@@ -1204,6 +1204,7 @@ export class Village {
     this.drawChat(ctx, x0, x1);
     this.life.errands.draw(ctx, x0, x1);
     this.well.draw(ctx, x0, x1);
+    this.g.runde.render(ctx);
     const sel = this.selected;
     if (sel && this.villagers.includes(sel) && sel.inside <= 0) {
       const x = Math.round(sel.x), y = -18 - Math.round(Math.abs(Math.sin(t * 3)) * 2) - this.life.lift(sel);
