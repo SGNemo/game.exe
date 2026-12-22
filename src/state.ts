@@ -261,7 +261,7 @@ export function deserialize(raw: string): GameState | null {
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     const w = data.welt || {};
-    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) } }; // Weltenbruch: alte Stände haben noch keinen
+    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) }, done: { ...(w.done || {}) }, snap: { ...(w.snap || {}) } }; // Weltenbruch: alte Stände haben noch keinen
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
     for (const m of [s.upgrades, s.kern.mem]) {
       const l = Number(m.trichter) || 0;
