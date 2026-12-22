@@ -347,6 +347,7 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 | Sheet | Größe | Inhalt |
 |---|---|---|
 | `winter` | 16×16 | Varianten (fps 0, Boden unten): `orn_0`–`orn_11` Anhänger, `gift_0`–`3`, Mützen `hat_0`–`3` (Krümel) und `cap_0`–`3` (Bewohner), `wreath`, `bow`, `star`/`star_dim`, `drift_0`–`2`, `cane` |
+| `winter_moment` | 28×28 | Runde 49: `sack`, `kiste` (Raketen), `lok`, `wagen_0/1`, `schwein` |
 | `winter_tree` | 64×80 | `tree`: Winterfest-Baum mit Goldketten |
 | `winter_stand` | 44×32 | `stand`: Punsch-Bude |
 
@@ -378,3 +379,5 @@ Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein 
 `wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
 
 Runde 49: `tools/sprites_mine49.py` (`camp` ganz, `expedition` lift_cabin/lift_wheel, `build` trampoline, `block_kind` tresor, `story_chest`): gleiche Namen und Größen, neu gemalt.
+
+Runde 49: `tools/sprites_forscher49.py`: `forscher` (Forscherhaus, 104×60), `forscher_ding` (Kiste, goldene Kiste, Rucksack, 16×16), `reisekiste` (36×32, zu/auf), `reiseziel` (72×44, ein Bild je Ziel). `tools/sprites_skins49.py`: Körperfarben der Sheets `krumel_skin_*`.

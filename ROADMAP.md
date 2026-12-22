@@ -20,6 +20,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.332)
+
+- [x] Forscher-Reisen statt Aufträgen, Forscherhaus im Dorf, Ausstellungs-Regal für Kuriositäten, Geschenk je 20 Erfolge, Farben der Gem-Skins repariert.
+- Ideen: kleine Begebenheit unterwegs (Postkarte vom Trupp), Andenken je Ziel fürs Regal.
+
 ## Runde 49: Basislager und Bauten in der Mine (fertig, v0.10.330)
 
 - [x] Basislager (alle Stufen), Förderkorb mit Seilrad, Trampolin, Tresor, Truhe, Eisen-Blöcke und Erz-Rutsche neu gemalt.
@@ -54,6 +59,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.309).
 - Fertig: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube (v0.10.310).
 - Fertig: Rubbellos und Erdreich unter dem Dorf (v0.10.312).
+
+## Runde 49: Heiligabend und Silvester im Dorf (fertig, v0.10.331)
+
+- Bescherung am Winterfest-Baum (ab 24.12.) und ruhiges Feuerwerk mit Jahreszahl (ab 31.12.), beides bis 6.1. nachholbar.
+- Idee für später: weitere Jahreszeiten-Feste nach demselben Muster.
 
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
 

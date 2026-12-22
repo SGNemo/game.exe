@@ -421,12 +421,18 @@ export class VillageLife {
     return this.g.winter.treeX !== null && (this.T.fests || 0) % 2 === 0 ? FEST_BY_ID.punsch : null;
   }
 
+  /** Runde 49: Bescherung oder Silvester am Winterbaum (world/winterfest.ts). */
+  winterMoment(id: 'bescherung' | 'silvester') {
+    if (this.fest) this.endFest();
+    this.startFest(FEST_BY_ID[id]);
+  }
+
   private startFest(def: FestDef) {
     const g = this.g, T = this.T;
     T.fest = 0;
     T.festNext = festGap(rnd()) * (g.st.village.festGapMult || 1);
     const x = (def.deco === 'punsch' ? this.g.winter.treeX : null) ?? this.festX();
-    this.fest = { def, left: def.dur, dur: def.dur, x, gift: 1, roles: new Map() };
+    this.fest = { def, left: def.dur, dur: def.dur, x, gift: def.calm ? 0 : 1, roles: new Map() };
     if (def.id === 'kern') T.kernFest = 1;
     this.flyaway = null;
     for (const p of this.v.villagers) if (!p.courier) { p.asleep = false; p.inside = 0; p.js = undefined; p.watch = false; }
@@ -463,6 +469,7 @@ export class VillageLife {
     if (k === undefined) { k = f.roles.size; f.roles.set(p, k); }
     if (k === 0) return f.x + FEST_SPOT.music;
     if (k === 1 && (f.def.deco === 'lukas' || f.def.deco === 'scope')) return f.x + FEST_SPOT.side - 4;
+    if (f.def.calm) return Math.round(f.x + (k % 2 ? 1 : -1) * (30 + ((k - 1) >> 1) * 8)); // Runde 49: Halbkreis, damit man Baum und Päckchen sieht
     const n = Math.max(1, f.roles.size - 1), a = this.g.time * 0.5 + (k / n) * Math.PI * 2;
     return Math.round(f.x + Math.cos(a) * (12 + (k % 3) * 6));
   }
@@ -501,6 +508,7 @@ export class VillageLife {
   private festFx(dt: number) {
     const f = this.fest!, parts = this.v.parts;
     if (rnd() < dt * 3) parts.push({ x: f.x + FEST_SPOT.music + (rnd() - 0.5) * 8, y: -14, vx: (rnd() - 0.5) * 10, vy: -16, life: 1.6, max: 1.6, kind: 'note' });
+    if (f.def.calm) return; // Runde 49: Bescherung ohne Raketen, Silvester hat sein eigenes, ruhiges Feuerwerk
     if (rnd() < dt * 4) parts.push({ x: f.x + (rnd() - 0.5) * 80, y: -60 - rnd() * 20, vx: (rnd() - 0.5) * 10, vy: 10 + rnd() * 10, life: 3, max: 3, kind: 'confetti', c: CONFETTI[Math.floor(rnd() * CONFETTI.length)] });
     // nachts (oder bei Nacht-Festen): Feuerwerk
     if (this.night || f.def.night || f.def.special) {

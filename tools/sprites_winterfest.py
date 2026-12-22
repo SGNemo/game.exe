@@ -1,6 +1,6 @@
 """Runde 45: Winterfest im Dorf (Baum, Schmuck, Geschenke, Mützen, Punsch-Bude, Schneehäufchen).
 Klare Pixel-Art im normalen Raster: dunkler Rand, Licht oben links, viele kleine Details.
-Allein laufen lassen (schreibt nur die drei Winter-Sheets):  python3 tools/sprites_winterfest.py"""
+Allein laufen lassen (schreibt nur die Winter-Sheets):  python3 tools/sprites_winterfest.py"""
 import json
 import os
 from PIL import Image
@@ -220,6 +220,78 @@ STAND = [
 ]
 
 
+# Runde 49: Bescherung und Silvester (28x28, unten bündig)
+MOMENT = {
+    'sack': [
+        "......QR....Yg......",
+        "....sQRRR..YGg.cb...",
+        "...ssSRYYR.HHhcBBb..",
+        "...HHWRRr.HkHkhBb...",
+        "....HHWWHHHHHhhW....",
+        ".....YGYYGGYGggw....",
+        "......HYGgGHgW......",
+        ".....fHHWYgHHHWw....",
+        "....fHHHHWHHWHHWw...",
+        "...fHHHHHHWHHHWHWw..",
+        "..fHHfHHRRQRRHHHWWw.",
+        "..fHHHHRRQiQRRHHHWw.",
+        ".fHHHHHRQiiiQRHHWHWw",
+        ".fHWHHHRRQiQRRHHHHWw",
+        ".fHHHHHHRRQRRHHHHWWw",
+        ".HHHHHWHHHHHHHHWHHWw",
+        ".HHHWHHHHHHHWHHHHWWw",
+        "..HHHHHHHWHHHHHHWWw.",
+        "..WHHWHHHHHHHWHWWww.",
+        "...WWWWWWWWWWWWWww..",
+        "ssSssssSssssSSssSSSz",
+    ],
+    'kiste': [
+        "....Q.......c.......",
+        "...QRr..Y..cBb..q...",
+        "...RRr.YGg.BBb.qPp..",
+        "...iSi.GGg.iSi.PPp..",
+        "...RRr.iSi.BBb.iSi..",
+        "...iSi.GGg.iSi.PPp..",
+        "...RRr.iSi.BBb.iSi..",
+        "...iSi.GGg.iSi.PPp..",
+        "....v..iSi..v..iSi..",
+        "....v...v...v...v...",
+        ".VVVVVVVVVVVVVVVVVv.",
+        ".vWvvWvvvvWvvvWvvWw.",
+        ".vWvvvvvYvvvvvvvvWw.",
+        ".vWWWWWYYGWWWWWWWWw.",
+        ".VVVVYYYiGGgVVVVVVv.",
+        ".vWvvvYiGGgvvvvWvWw.",
+        ".vWvvvYGvGgvvvvvvWw.",
+        ".vWvvvGvvvgvWvvvvWw.",
+        ".WwwwwwwwwwwwwwwwWw.",
+        "ssSsssSSssssSssSSSSz",
+    ],
+    'lok': [
+        ".RRRRr..Yg",
+        ".vcbW...Rr",
+        ".vcbWQRRRr",
+        ".vWWWRRRRr",
+        "GGGGGGGGGg",
+        ".kKk..kKk.",
+    ],
+    'wagen_0': ["..Q..mN.", ".QRrmNNn", "vVVVVVVW", "vvYvvYvW", "WwwwwwwW", ".kKkkKk."],
+    'wagen_1': [".cB.HHh.", "cBBbHkHk", "vVVVVVVW", "vvRvvRvW", "WwwwwwwW", ".kKkkKk."],
+    'schwein': [
+        ".q.......q..",
+        ".qqqqqqqqPN.",
+        "qqkqqkqqPnmN",
+        "qqqqqqqqPPN.",
+        "qqPkPkqqPPPp",
+        "qqqPPqqPPPPp",
+        ".qRRRRRPPPp.",
+        ".qPPYGPPPPp.",
+        "..Pp..PPpp..",
+        "..pp...pp...",
+    ],
+}
+
+
 def sheet(frames, fw, fh):
     im = Image.new('RGBA', (fw * len(frames), fh))
     for i, f in enumerate(frames.values()):
@@ -235,6 +307,7 @@ def add_winterfest(sheets):
     sheets['winter'] = sheet(fr, 16, 16)
     sheets['winter_tree'] = sheet({'tree': tree()}, TW, TH)
     sheets['winter_stand'] = sheet({'stand': art(STAND, 44, 32)}, 44, 32)
+    sheets['winter_moment'] = sheet({k: art(r, 28, 28, dy=1 if k not in ('sack', 'kiste') else 0) for k, r in MOMENT.items()}, 28, 28)
 
 
 if __name__ == '__main__':
