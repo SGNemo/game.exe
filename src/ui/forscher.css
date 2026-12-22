@@ -75,3 +75,4 @@
 #panel .achgiftnext { margin: 6px 0 0; color: var(--dim); }
 #btn-ach.waits, #moremenu #btn-ach.waits { border-color: #c8902a; }
 #btn-ach.waits .lbl::after { content: ' · Geschenk!'; color: #ffd166; }
+.shop .pv .sw { width: 120px; }
