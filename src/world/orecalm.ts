@@ -105,3 +105,18 @@ export function specialAlpha(sp: string, leadSp: string, share: number): number 
   if (!CALM_SPECIALS.has(sp) || !leadSp || sp === leadSp) return 1;
   return 1 - (1 - SPECIAL_ALPHA) * calmLevel(share);
 }
+
+/**
+ * Runde 51 (Wunsch der Person: „Rand voller Löcher, rosa Punkt auf jedem Block“): die kleine Kugel, die aus
+ * freiliegendem Erz spitzt, saß auf JEDEM Erz-Block an derselben Stelle oben rechts. Spät, wenn die Zonen-Erze
+ * fast alles Erz ersetzen, war das ein Punkt-Raster. Jetzt: dicke Adern immer, sonst nur jeder PEEK_STEP-te
+ * (bei viel Erz nur noch das Leit-Erz über `glowOk`), und die Stelle wechselt je Block (`peekSpot`).
+ */
+export const PEEK_STEP = 3;
+export function peekOk(dens: number, hh: number, glows: boolean): boolean {
+  if (!glows) return false;
+  return dens === 2 || ((hh >>> 11) % PEEK_STEP) === 0;
+}
+const PEEK_SPOTS: readonly [number, number][] = [[4, -4], [-4, -4], [5, -2], [-5, -2], [2, -5], [-2, -5], [4, 3], [-4, 3]];
+/** Wo die Kugel aus dem Block spitzt (Abstand zur Mitte), fest je Block. */
+export function peekSpot(hh: number): [number, number] { return PEEK_SPOTS[(hh >>> 13) % PEEK_SPOTS.length]; }

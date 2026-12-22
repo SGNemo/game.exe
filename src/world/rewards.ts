@@ -19,6 +19,7 @@ import { BLOCK, GROUND_Y } from './field';
 import { FC } from './fc';
 import type { Game, Krumel } from './game';
 import { glow } from './glow';
+import { peekOk, peekSpot } from './orecalm';
 
 const rnd = Math.random;
 const MAX_ORBS = 140;
@@ -472,18 +473,25 @@ export class Rewards {
       } else if (vein && f.density[i] >= 1) {
         // Erz-Block: kleine Plinko-Kugel, die rausspitzt (dicke Adern größer und heller)
         const big = f.density[i] === 2;
+        const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
+        // Runde 51: nicht mehr auf jedem Erz-Block an derselben Stelle (Punkt-Raster), `?guck=0` = alt
+        let px = 4, py = -4;
+        if (g.peekCalm) {
+          if (!peekOk(f.density[i], hh, g.oreBodies.glows(f, i, hh))) continue;
+          [px, py] = peekSpot(hh);
+        }
         const s = Math.sin(ph);
         ctx.globalAlpha = big ? 0.9 : 0.6 + 0.12 * s; // immer da, atmet nur leicht (kein Ein-/Ausblinken)
-        if (hasAnim('loot', 'ball')) drawSprite(ctx, 'loot', 'ball', t, x + 4, y - 4, { smooth: true, scale: big ? 1 : 0.7 });
+        if (hasAnim('loot', 'ball')) drawSprite(ctx, 'loot', 'ball', t, x + px, y + py, { smooth: true, scale: big ? 1 : 0.7 });
         else {
           const r = big ? 2.5 : 1.8;
           ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(x + 4, y - 4, r + 0.6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + px, y + py, r + 0.6, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#ffd166';
-          ctx.beginPath(); ctx.arc(x + 4, y - 4, r, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x + px, y + py, r, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
-        if (big) glow(ctx, x + 4, y - 4, 8, '255,209,102', 0.28 + 0.06 * s);
+        if (big) glow(ctx, x + px, y + py, 8, '255,209,102', 0.28 + 0.06 * s);
       }
     }
     // versteckte Schätze schimmern ab und zu durchs Gestein

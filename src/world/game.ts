@@ -5849,6 +5849,8 @@ export class Game {
   /** Runde 30 (Wunsch der Person: weniger harte Schnitte): Kanten zum offenen Raum leicht angeknabbert, Ecken rund. */
   openSoft = typeof location === 'undefined' || !/[?&]kanten=0/.test(location.search);
   /** Runde 42: frei stehende Blöcke (2+ offene Seiten) unten dunkler in 2-px-Stufen = Volumen statt blasser Fläche (`?volumen=0`). */
+  /** Runde 51: Erz-Guck-Kugel nur an manchen Blöcken und an wechselnder Stelle (`?guck=0` = alt). */
+  peekCalm = typeof location === 'undefined' || !/[?&]guck=0/.test(location.search);
   /** Runde 51: eigene Riss-Form je Block statt überall dasselbe X (`?risse=0` = alt). */
   crackNew = typeof location === 'undefined' || !/[?&]risse=0/.test(location.search);
   blockVolume = typeof location === 'undefined' || !/[?&]volumen=0/.test(location.search);
