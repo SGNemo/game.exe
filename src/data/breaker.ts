@@ -18,11 +18,15 @@ export const BREAKER_STEPS: { mult: number; sec: number; charge: number }[] = [
  * dass der leichteste freie Block in Reichweite kommt (mal ADAPT_PAD), höchstens ADAPT_MAX. Die festen Stufen bleiben
  * die Untergrenze, also ändert sich bei kleinen Wänden nichts. */
 export const ADAPT_FROM = 3;
+/** Runde 45: nach dem 1. Kernbruch schon ab Stufe 2 (ganze Ebenen liegen dort auf einmal weit über der Reichweite,
+ * die Wand dauerte sonst immer mindestens ~35 min). */
+export const ADAPT_FROM_KERN = 2;
+export const adaptFrom = (kerns: number): number => (kerns > 0 ? ADAPT_FROM_KERN : ADAPT_FROM);
 export const ADAPT_PAD = 2;
-export const ADAPT_MAX = 1000;
+export const ADAPT_MAX = 1e6;
 /** Schub einer Stufe: fest oder, ab ADAPT_FROM, so viel wie die Wand braucht. `need` = härtester nötiger Faktor (≤ 1 = nichts). */
-export function adaptMult(lvl: number, stepMult: number, need: number): number {
-  if (lvl < ADAPT_FROM || !(need > 0) || !isFinite(need)) return stepMult;
+export function adaptMult(lvl: number, stepMult: number, need: number, from = ADAPT_FROM): number {
+  if (lvl < from || !(need > 0) || !isFinite(need)) return stepMult;
   const m = Math.min(ADAPT_MAX, need * ADAPT_PAD);
   if (m <= stepMult) return stepMult;
   const p = Math.pow(10, Math.floor(Math.log10(m)));
