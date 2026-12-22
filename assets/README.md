@@ -341,3 +341,11 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 | Sheet | Größe | Inhalt |
 |---|---|---|
 | `gluecksrad` | 56×56 | `stand` (4, 3 fps): Stand mit goldenem Lämpchen-Ring (reihum sanft heller), Wimpel-Kette, Pult, Zirkus-Bühne. Das Rad (Radius 15, Mitte x 28 / y 22) und den Zeiger malt das Spiel Pixel für Pixel (`src/world/wheel.ts`) |
+
+## Runde 45 Winterfest (`tools/sprites_winterfest.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `winter` | 16×16 | Varianten (fps 0, Boden unten): `orn_0`–`orn_11` Anhänger, `gift_0`–`3`, Mützen `hat_0`–`3` (Krümel) und `cap_0`–`3` (Bewohner), `wreath`, `bow`, `star`/`star_dim`, `drift_0`–`2`, `cane` |
+| `winter_tree` | 64×80 | `tree`: Winterfest-Baum mit Goldketten |
+| `winter_stand` | 44×32 | `stand`: Punsch-Bude |

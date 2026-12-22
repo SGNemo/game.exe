@@ -165,7 +165,7 @@ export class Ambience {
       const f = g.field, cy = Math.max(0, Math.min(f.rows - 1, Math.floor(g.camY / BLOCK)));
       music()?.setMusicMood({
         place: g.camY < 4 ? 'dorf' : 'hoehle', cave: cave?.id, biome: g.surface?.biome.id,
-        night: 1 - this.day, dusk: this.dusk, weather: g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
+        night: 1 - this.day, dusk: this.dusk, weather: g.winter.on && g.weather.id === 'klar' ? 'schnee' : g.weather.id, depth: g.camY < 4 ? 0 : f.rowDepth(cy),
         fest: !!g.village?.life.fest,
         hall: g.camY > 4 && g.boardHall.stube.inHall(g.camX, g.camY),
         park: g.parkOpen,
@@ -503,6 +503,7 @@ export class Ambience {
         if (!lean) this.coneDust(d, x, y - 2, 46, 64, 7, t);
       } else if (!lean) this.motes(d, x, y - 6, 22, 3, t);
     }
+    g.winter.light(d, night, vis); // Runde 45
     // Dorf: Lampen, Lagerfeuer, Schmiede, Fenster
     for (const p of g.envProps) {
       if (!vis(p.x, GROUND_Y, 90)) continue;
