@@ -17,7 +17,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 ## Runde 47: Schwächste Grafiken neu gemalt (läuft)
 
-- Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.308).
+- Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.309).
 - In Arbeit: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube, Rubbellos, Erdreich unter dem Dorf.
 
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
