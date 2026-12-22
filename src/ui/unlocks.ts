@@ -60,7 +60,7 @@ export function updateUnlockHud(game: Game, dt: number) {
         const r = RARITY[best.def.rarity];
         const up = best.after > best.before ? (best.before ? ` · Lv ${best.after}` : ' · NEU!') : '';
         game.float(0, -40, `Pack-Bote: ${best.def.name}${up}`, r.color, 7);
-        if (RANK[best.def.rarity] >= 2) { game.banner = { text: 'Pack-Bote: ' + r.name + '!', sub: best.def.name + up, life: 2.4, color: r.color }; sfx('relic'); }
+        if (RANK[best.def.rarity] >= 2) { game.banner = { text: 'Pack-Bote: ' + r.name + '!', sub: best.def.name + up, life: 2.4, color: r.color, keep: RANK[best.def.rarity] >= 3 }; sfx('relic'); }
       }
     }
   } else botT = 0;

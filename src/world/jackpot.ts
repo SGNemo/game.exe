@@ -72,7 +72,7 @@ export class JackpotPot {
         g.rewards?.toast({ text: 'Mythen-Pack gewonnen!', sub: 'Regenbogen-Pack, ab 50 m Rekordtiefe mit einer mythischen Karte', color: '#ff6edc', life: 5 });
       }
     }
-    g.banner = { text: full ? 'JACKPOT-TOPF!' : 'HALBER TOPF!', sub: `${why} · +${oreTxt(v)}${extra}`, life: 4, color: '#ffd166' };
+    g.banner = { text: full ? 'JACKPOT-TOPF!' : 'HALBER TOPF!', sub: `${why} · +${oreTxt(v)}${extra}`, life: 4, color: '#ffd166', keep: true };
     return v;
   }
 

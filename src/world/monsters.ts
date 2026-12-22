@@ -195,7 +195,7 @@ export class Monsters {
       const met = log.met || (log.met = {});
       if (!met[type.id]) {
         met[type.id] = 1;
-        g.rewards.toast({ text: `Neues Monster: ${type.name}`, sub: `Es ${QUIRK_TEXT[quirkOf(type.id)]}.`, life: 6, color: type.col[0], icon: 'monster', quiet: g.calmStart() });
+        g.rewards.toast({ text: `Neues Monster: ${type.name}`, sub: `Es ${QUIRK_TEXT[quirkOf(type.id)]}.`, life: 6, color: type.col[0], icon: 'monster', quiet: g.calmStart(), keep: true });
       }
     } else if (type) (log.met || (log.met = {}))[type.id] = 1;
     if (!log.seen) {

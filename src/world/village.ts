@@ -372,7 +372,7 @@ export class Village {
     }
     if (!fresh) return;
     const name = UPGRADE_BY_ID[fresh]?.name ?? fresh;
-    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0' };
+    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0', keep: true };
     g.emit('stats');
   }
 

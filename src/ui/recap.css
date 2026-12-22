@@ -20,11 +20,11 @@
 .rc-tile b { font: 20px/1.1 Silkscreen, monospace; color: var(--ink); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 .rc-tile small { color: var(--dim); font: 12px Silkscreen, monospace; }
 .rc-tile.rec { border-color: #ffd166; }
-.rc-tile .rc-stamp { position: absolute; right: 2px; bottom: 2px; font: 12px Silkscreen, monospace; font-style: normal; color: #120c1c; background: #ffd166;
-  padding: 1px 4px; transform: rotate(-6deg) scale(0); }
+.rc-tile .rc-stamp { grid-column: 1 / -1; justify-self: start; margin-top: 4px; font: 12px Silkscreen, monospace; font-style: normal; color: #120c1c; background: #ffd166;
+  padding: 1px 5px; transform: rotate(-3deg) scale(0); }
 .rc-tile.stamp .rc-stamp { animation: rcstamp .35s cubic-bezier(.2,1.8,.4,1) forwards; }
 .rc-tile.stamp { box-shadow: 0 0 12px rgba(255,209,102,.6), var(--bevel); }
-@keyframes rcstamp { to { transform: rotate(-6deg) scale(1); } }
+@keyframes rcstamp { to { transform: rotate(-3deg) scale(1); } }
 
 .rc-ico { image-rendering: pixelated; display: inline-block; vertical-align: middle; }
 .rc-glyph { font: 20px/1 Silkscreen, monospace; width: 24px; text-align: center; text-shadow: 2px 2px 0 #000; }
@@ -143,6 +143,6 @@
 .rc-delta { grid-column: 1 / -1; font: 12px Silkscreen, monospace; font-style: normal; opacity: 0; transition: opacity .4s; white-space: nowrap; }
 .rc-tile.in .rc-delta { opacity: 1; }
 .rc-delta.up { color: #7aff9a; }
-.rc-delta.down { color: #ff7a7a; }
+.rc-delta.down { color: #e0a080; }
 .rc-delta.same { color: var(--dim); }
 .rc-honoree .rc-ped { animation: none; margin-top: -10px; }
