@@ -20,6 +20,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 47: Jede Welt spielt sich anders (fertig, v0.10.313)
+
+- Kritiker-Paket 3: Feld sieht in jeder Welt anders aus, jede Welt hat eine eigene Regel, der erste Weltenbruch schaltet die Weltenkraft frei.
+- Ideen: Upgrades für die Weltenkraft in der Kristallgrotte, eigene Musik je Welt, Bot-Szenario nach dem Weltenbruch.
+
 ## Runde 47: Schwache alte Mechaniken überarbeitet (fertig, v0.10.311)
 
 - **Dorfbrett** ersetzt Tagesaufgaben und Bewohner-Bitten (zweimal dieselbe Mechanik): Bitten laufen von selbst mit, Geschenk anklicken oder abwarten, jede fünfte füllt eine Dorfkiste (1 aus 3).

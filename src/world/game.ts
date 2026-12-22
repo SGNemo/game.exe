@@ -109,6 +109,8 @@ import { Cinema } from './cinema';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Drusen } from './drusen';
+import { WeltLook } from './weltlook';
+import { WeltRegelWelt } from './weltregel';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
@@ -569,6 +571,10 @@ export class Game {
   curios: Curios = new Curios(this);
   /** Runde 45: Urkristall-Drusen und Welt-Ziele, nur nach einem Weltenbruch (world/drusen.ts) */
   drusen: Drusen = new Drusen(this);
+  /** Runde 45: eigenes Aussehen je Welt nach einem Weltenbruch (nur Optik, world/weltlook.ts) */
+  weltLook: WeltLook = new WeltLook(this);
+  /** Runde 47: eigene Regel je Welt und die Weltenkraft (world/weltregel.ts) */
+  regel: WeltRegelWelt = new WeltRegelWelt(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   digPlans = new DigPlans(this);
@@ -1430,7 +1436,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult;
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
@@ -2268,7 +2274,7 @@ export class Game {
   private shooters: { x: number; y: number; tx: number; ty: number; t: number; max: number; i: number; p: number }[] = [];
 
   /** Glut-Krümel: Block brennt eine Weile; höchstens 60 Glutnester gleichzeitig. */
-  private ignite(i: number, power: number, k: Krumel | null, gen = 0) {
+  ignite(i: number, power: number, k: Krumel | null, gen = 0) {
     const f = this.field, st = this.st;
     if (!f.isAlive(i) || f.isLocked(i) || (k && this.tooHard(i, k))) return;
     const cur = this.burning.get(i);
@@ -3003,7 +3009,8 @@ export class Game {
     else this.zoo.onDig(x, y, false);
     if (special === 'curio') this.curios.onBreak(x, y);
     if (special === 'urdruse') this.drusen.onBreak(x, y, f.depth(i));
-    value *= this.zoo.valueMult();
+    value *= this.zoo.valueMult() * this.regel.valueMult(i);
+    this.regel.onBreak(i, special);
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * boosted(12, f.spBoost);
@@ -4362,6 +4369,7 @@ export class Game {
     this.pets.update(dt);
     this.curios.update(dt);
     this.drusen.update(dt);
+    this.regel.update(dt);
     this.cosmos.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
@@ -4475,6 +4483,7 @@ export class Game {
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
+    this.weltLook.render(ctx);
     this.cozy.render(ctx);
     this.play.render(ctx); // Runde 34: Spielecken (Wippe, Ballkiste, Laterne)
     this.snug.renderAreal(ctx);
@@ -4694,6 +4703,7 @@ export class Game {
     this.zoo.render(ctx);
     this.curios.render(ctx);
     this.drusen.render(ctx);
+    this.regel.render(ctx);
 
     // Runde 31 (Wunsch der Person: keine glatten Vektor-Linien quer durchs Bild): Laser als kurzer Pixel-Strahl,
     // der aus dem Block ein paar Blöcke weit herausschießt und in Stufen verblasst (Schaden bleibt die ganze Reihe/Spalte)
@@ -5141,7 +5151,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+      fc.begin(`${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
@@ -5509,6 +5519,7 @@ export class Game {
         drawSprite(c, seamless('block'), r, this.time, x + dx * BLOCK, y + dy * BLOCK, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hj % ra.frames.length : undefined, flip: (hj & 64) > 0 });
       },
     } : undefined);
+    if (ore === false) this.weltLook.paintRock(ctx, x - BLOCK / 2, y - BLOCK / 2, f.xc(cx), this.globalRow(cy));
   }
   /** Reihe im ganzen Untergrund (für Muster, die über Ebenen-Grenzen weiterlaufen). */
   private globalRow(y: number): number {
