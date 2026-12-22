@@ -302,7 +302,7 @@ export class VillageFx {
       } else if (SNOWY_ENV.has(p.kind)) {
         const tree = TREE.test(p.kind) ? `${p.kind}_${Math.floor(hash01(p.x * 0.73 + 3) * 3)}` : '';
         const [sheet, anim, mid] = tree && hasAnim('env_tree', tree) ? ['env_tree', tree, 24]
-          : hasAnim('env_grand', p.kind) ? ['env_grand', p.kind, 28] : hasAnim('env_detail', p.kind) ? ['env_detail', p.kind, 20] : ['env', p.kind, 16];
+          : g.village.bauBild(p) ? ((b) => [b[0], b[1], -b[2]] as const)(g.village.bauBild(p)!) : hasAnim('env_grand', p.kind) ? ['env_grand', p.kind, 28] : hasAnim('env_detail', p.kind) ? ['env_detail', p.kind, 20] : ['env', p.kind, 16];
         if (!hasAnim(sheet, anim)) continue;
         const sh = sheets[sheet], flip = !!tree && hash01(p.x * 1.7 + 11) < 0.5, prof = topProfile(sheet, anim);
         cap(`${sheet}/${anim}${flip ? '<' : ''}`, prof && flip ? [...prof].reverse() : prof, p.x, GROUND_Y - mid - sh.frameH / 2, sh.frameW);
