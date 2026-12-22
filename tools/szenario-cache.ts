@@ -5,10 +5,41 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { spawn } from 'node:child_process';
 
 export const ROOT = new URL('..', import.meta.url).pathname;
 export const CACHE = join(ROOT, 'tools', 'szenarien');
+
+// ---------- Feste Start-Spielstände (Runde 47) ----------
+// Liegen fertig im Repo (tools/staende/<id>-<saat>.json.gz), damit niemand sie erst erspielen muss (bis late3 ~5 min,
+// Endgame ~30 min je Saat). Sie stammen von einem etwas älteren Spiel-Stand, wie bei jemandem, der nach einem Update
+// weiterspielt; für alt gegen neu zählt nur, dass beide gleich anfangen. Neu erspielen: npm run szenario -- --bauen --fest
+export const FEST = join(ROOT, 'tools', 'staende');
+export function festDatei(id: string, seed: number) { return join(FEST, `${id}-${seed}.json.gz`); }
+export interface FestInfo { version: string; at: string }
+export function festInfo(): FestInfo | null {
+  try { return JSON.parse(readFileSync(join(FEST, 'staende.json'), 'utf8')) as FestInfo; } catch { return null; }
+}
+/** Saaten, für die es dieses Szenario fertig gibt. */
+export function festSaaten(id: string): number[] {
+  if (!existsSync(FEST)) return [];
+  return readdirSync(FEST).map(n => n.match(/^(\w+)-(\d+)\.json\.gz$/)).filter(m => m && m[1] === id).map(m => Number(m![2])).sort((a, b) => a - b);
+}
+/** Übernimmt frisch erspielte Szenarien aus dem Zwischenspeicher als feste Start-Spielstände. */
+export function schreibeFest(ids: string[], seeds: number[], hash = codeHash()): string[] {
+  mkdirSync(FEST, { recursive: true });
+  const out: string[] = [];
+  for (const id of ids) for (const sd of seeds) {
+    const f = scenarioFile(id, sd, hash);
+    if (!existsSync(f)) continue;
+    writeFileSync(festDatei(id, sd), gzipSync(readFileSync(f), { level: 9 }));
+    out.push(`${id}-${sd}`);
+  }
+  const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version as string;
+  writeFileSync(join(FEST, 'staende.json'), JSON.stringify({ version, at: new Date().toISOString().slice(0, 10) } satisfies FestInfo) + '\n');
+  return out;
+}
 
 function walk(dir: string, out: string[]) {
   for (const n of readdirSync(dir)) {
@@ -48,31 +79,43 @@ export async function buildScenarios(ids: string[], seeds: number[], opts: { roo
   const dir = join(CACHE, hash);
   mkdirSync(dir, { recursive: true });
   const { SCENARIO_BY_ID } = await import('../src/data/scenarios');
-  const todo = seeds.filter(sd => ids.some(id => !existsSync(join(dir, `${id}-${sd}.json`)) && !existsSync(join(dir, `${id}-${sd}.miss`))));
-  if (!todo.length) return;
-  const hours = Math.max(...ids.map(id => SCENARIO_BY_ID[id]?.maxHours ?? 10));
-  const par = opts.par ?? 4;
-  const queue = [...todo];
-  const t0 = Date.now();
-  opts.log?.(`Szenarien erspielen: ${ids.join(', ')} · Saaten ${todo.join(', ')} · bis ${hours} h Spielzeit (einmalig, danach zwischengespeichert)`);
-  await Promise.all(Array.from({ length: Math.min(par, queue.length) }, async () => {
-    for (let sd = queue.shift(); sd !== undefined; sd = queue.shift()) {
-      await new Promise<void>(done => {
-        const args = ['--import', 'tsx', join(root, 'tools', 'bot.ts'), `--strat=${opts.strat ?? 'klug'}`, `--hours=${hours}`, `--seed=${sd}`, '--dt=0.2', '--quiet', `--saveat=${ids.join(',')}`, `--savedir=${dir}`, '--stopsaved'];
-        const p = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
-        let err = '';
-        p.stderr.on('data', d => (err += d));
-        p.on('close', code => {
-          if (code) opts.log?.(`  Saat ${sd}: Fehler ${code} ${err.split('\n').slice(0, 3).join(' | ')}`);
-          // nicht erreichte Szenarien merken (sonst würde jeder Aufruf neu spielen)
-          for (const id of ids) { const f = join(dir, `${id}-${sd}.json`); if (!existsSync(f)) writeFileSync(join(dir, `${id}-${sd}.miss`), 'nicht erreicht\n'); }
-          opts.log?.(`  Saat ${sd} fertig (${Math.round((Date.now() - t0) / 1000)} s)`);
-          if (root === ROOT) writeIndex(hash);
-          done();
+  // Szenarien nach dem Weltenbruch: eigener Lauf ab late3 derselben Saat, der die Welt bricht, sobald es geht
+  const welt = ids.filter(id => SCENARIO_BY_ID[id]?.welt);
+  if (welt.length) {
+    const rest = ids.filter(id => !welt.includes(id));
+    await buildScenarios([...new Set([...rest, 'late3'])], seeds, opts);
+    await erspielen(welt, seeds.filter(sd => existsSync(join(dir, `late3-${sd}.json`))), sd => ['--welt', `--start=${join(dir, `late3-${sd}.json`)}`]);
+    return;
+  }
+  await erspielen(ids, seeds, () => []);
+
+  async function erspielen(ids: string[], seeds: number[], extra: (sd: number) => string[]) {
+    const todo = seeds.filter(sd => ids.some(id => !existsSync(join(dir, `${id}-${sd}.json`)) && !existsSync(join(dir, `${id}-${sd}.miss`))));
+    if (!todo.length) return;
+    const hours = Math.max(...ids.map(id => SCENARIO_BY_ID[id]?.maxHours ?? 10));
+    const par = opts.par ?? 4;
+    const queue = [...todo];
+    const t0 = Date.now();
+    opts.log?.(`Szenarien erspielen: ${ids.join(', ')} · Saaten ${todo.join(', ')} · bis ${hours} h Spielzeit (einmalig, danach zwischengespeichert)`);
+    await Promise.all(Array.from({ length: Math.min(par, queue.length) }, async () => {
+      for (let sd = queue.shift(); sd !== undefined; sd = queue.shift()) {
+        await new Promise<void>(done => {
+          const args = ['--import', 'tsx', join(root, 'tools', 'bot.ts'), `--strat=${opts.strat ?? 'klug'}`, `--hours=${hours}`, `--seed=${sd}`, '--dt=0.2', '--quiet', `--saveat=${ids.join(',')}`, `--savedir=${dir}`, '--stopsaved', ...extra(sd)];
+          const p = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+          let err = '';
+          p.stderr.on('data', d => (err += d));
+          p.on('close', code => {
+            if (code) opts.log?.(`  Saat ${sd}: Fehler ${code} ${err.split('\n').slice(0, 3).join(' | ')}`);
+            // nicht erreichte Szenarien merken (sonst würde jeder Aufruf neu spielen)
+            for (const id of ids) { const f = join(dir, `${id}-${sd}.json`); if (!existsSync(f)) writeFileSync(join(dir, `${id}-${sd}.miss`), 'nicht erreicht\n'); }
+            opts.log?.(`  Saat ${sd} fertig (${Math.round((Date.now() - t0) / 1000)} s)`);
+            if (root === ROOT) writeIndex(hash);
+            done();
+          });
         });
-      });
-    }
-  }));
+      }
+    }));
+  }
 }
 
 /** Liste der fertigen Szenario-Spielstände für das Test-Menü im Browser (lädt sie über den Entwicklungsserver). */

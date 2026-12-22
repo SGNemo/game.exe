@@ -5,3 +5,5 @@ tools/__pycache__/
 tools/szenarien/
 tools/szenario-report.md
 preview/runde12/
+tools/bot.gebaut-*.mjs
+tools/turbo-report.json

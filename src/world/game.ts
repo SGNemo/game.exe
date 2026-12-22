@@ -1285,22 +1285,14 @@ export class Game {
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
     // (hier ist das Feld immer fertig aufgebaut, siehe f.appear oben)
     const solid = f.solid, hp = f.hp, build = f.build;
-    const openE = (e: number): boolean => {
-      const v = og[e];
-      if (v) return v === 1;
-      const o = e < W ? f.isEntry(e) : !solid[e - W] && hp[e - W] <= 0;
-      og[e] = o ? 1 : 2;
-      return o;
+    // og: 1 = offen, 2 = zu, 0 = noch nicht nachgesehen. Runde 47: Reihe 0 gleich ganz, der Rest unten in der Suche
+    // direkt an Ort und Stelle statt über kleine Funktionen (die Wegsuche ist der größte Posten im Bot).
+    for (let e = 0; e < W; e++) og[e] = f.isEntry(e) ? 1 : 2;
+    const open = (ex: number, ey: number) => {
+      const e = ey * W + ex;
+      return (og[e] || (og[e] = !solid[e - W] && hp[e - W] <= 0 ? 1 : 2)) === 1;
     };
-    const open = (ex: number, ey: number) => openE(ey * W + ex);
-    // wie supportAt, nur über die gemerkten Zellen
-    const supOf = (ne: number, nx: number, ny: number): number => {
-      if (ny === 0) return 1;
-      const b = build[ne - W];
-      if (b === LADDER || b === BRIDGE) return 3;
-      if (ny === H - 1 || !openE(ne + W)) return 2;
-      return nx === 0 || nx === W - 1 || !openE(ne - 1) || !openE(ne + 1) ? 1 : 0;
-    };
+    const lastRow = N - W; // erste Zelle der untersten Reihe
     const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
     const fromTop = k.y < -BLOCK / 2;
@@ -1330,21 +1322,35 @@ export class Game {
       }
       if (!(qh < qt && found < want && qh < 4000)) break;
       const e = q[qh++];
-      const ex = e % W, ey = (e - ex) / W, d = dist[e];
+      const ex = e % W, d = dist[e], supE = sup[e];
       if (hopD === -1 && pOn && pmark[e]) { hopD = d + PORTAL_HOP; hopFrom = e; }
       for (let di = 0; di < 4; di++) {
-        const dx = DIR_X[di], dy = DIR_Y[di], nx = ex + dx, ny = ey + dy;
-        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
-        const ne = ny * W + nx;
-        if (dist[ne] >= 0) {
+        const dx = DIR_X[di], dy = DIR_Y[di], nx = ex + dx, ne = e + dy * W + dx;
+        if (nx < 0 || nx >= W || ne < 0 || ne >= N) continue;
+        const dn = dist[ne];
+        if (dn >= 0) {
           // Runde 17: gleich lange Wege gibt es viele, lieber den am Boden, an der Wand oder über Leitern/Brücken
-          if (dist[ne] === d + 1 && prev[ne] >= 0 && sup[e] > sup[prev[ne]]) { sup[ne] += sup[e] - sup[prev[ne]]; prev[ne] = e; }
+          if (dn === d + 1) { const pn = prev[ne]; if (pn >= 0 && supE > sup[pn]) { sup[ne] += supE - sup[pn]; prev[ne] = e; } }
           continue;
         }
-        if (openE(ne)) { dist[ne] = d + 1; prev[ne] = e; sup[ne] = sup[e] + supOf(ne, nx, ny); q[qt++] = ne; continue; }
+        if ((og[ne] || (og[ne] = !solid[ne - W] && hp[ne - W] <= 0 ? 1 : 2)) === 1) {
+          // Halt der Zelle wie supportAt, nur über die gemerkten Zellen: Leiter/Brücke 3, Boden 2, Wand 1, Luft 0
+          let su = 1;
+          if (ne >= W) {
+            const b = build[ne - W];
+            if (b === LADDER || b === BRIDGE) su = 3;
+            else if (ne >= lastRow || (og[ne + W] || (og[ne + W] = !solid[ne] && hp[ne] <= 0 ? 1 : 2)) === 2) su = 2;
+            else if (nx > 0 && nx < W - 1
+              && (og[ne - 1] || (og[ne - 1] = !solid[ne - 1 - W] && hp[ne - 1 - W] <= 0 ? 1 : 2)) === 1
+              && (og[ne + 1] || (og[ne + 1] = !solid[ne + 1 - W] && hp[ne + 1 - W] <= 0 ? 1 : 2)) === 1) su = 0;
+          }
+          dist[ne] = d + 1; prev[ne] = e; sup[ne] = supE + su; q[qt++] = ne;
+          continue;
+        }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
-        if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
-        if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
+        if (e < W && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
+        if (ne < W) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
+        const ny = (ne - nx) / W;
         const i = (ny - 1) * W + nx;
         if (f.solid[i] || f.isLocked(i) || f.effHp(i) >= k.hardLimit) continue; // Fels, gesperrt oder schon gemerkt: zu hart
         found++;
@@ -2091,9 +2097,21 @@ export class Game {
 
   /** Steht der Krümel im Licht einer Fackel? */
   private nearTorch(x: number, y: number) {
-    for (const [tx, ty] of this.torchSpots()) if (Math.abs(tx - x) + Math.abs(ty - y) < BLOCK * 4) return true;
+    // Runde 47: Fackeln einmal nach Höhe in Fächer sortiert, nur die nahen Fächer ansehen (spät sind es Hunderte)
+    const spots = this.torchSpots(), R = BLOCK * 4;
+    if (this.torchRowsOf !== spots) {
+      this.torchRowsOf = spots; this.torchRows = new Map();
+      for (const t of spots) { const r = Math.floor(t[1] / R), l = this.torchRows.get(r); if (l) l.push(t[0], t[1]); else this.torchRows.set(r, [t[0], t[1]]); }
+    }
+    const r0 = Math.floor(y / R);
+    for (let r = r0 - 1; r <= r0 + 1; r++) {
+      const l = this.torchRows.get(r);
+      if (l) for (let n = 0; n < l.length; n += 2) if (Math.abs(l[n] - x) + Math.abs(l[n + 1] - y) < R) return true;
+    }
     return false;
   }
+  private torchRowsOf: unknown = null;
+  private torchRows = new Map<number, number[]>();
 
   private bite(k: Krumel) {
     const st = this.st, f = this.field;
@@ -3461,9 +3479,14 @@ export class Game {
       for (let r = r0 - 1; r <= r0 + 1; r++) {
         const row = this.pegRows[r];
         if (!row) continue;
-        for (const p of row) {
-          const dx = b.x - p.x, dy = b.y - p.y;
+        // Runde 47 (Leistung): Nägel einer Reihe stehen nach x geordnet im Abstand PEG_DX (±2,4 verwackelt), also nur die
+        // in Reichweite prüfen. Gleiche Reihenfolge und gleiche Treffer wie beim Durchgehen der ganzen Reihe.
+        if (!row.length) continue;
+        for (let c = Math.max(0, Math.floor((b.x - PEG_R - b.r - row[0].x - 6) / PEG_DX)); c < row.length; c++) {
+          const p = row[c];
           const min = PEG_R + b.r;
+          if (p.x >= b.x + min) break;
+          const dx = b.x - p.x, dy = b.y - p.y;
           const d2 = dx * dx + dy * dy;
           if (d2 < min * min) this.hitPeg(b, p, d2, min, add);
         }
@@ -3775,6 +3798,7 @@ export class Game {
   private push(p: Part) { if (this.parts.length < FX.cap) this.parts.push(p); }
   chips(x: number, y: number, color: string, n: number) {
     n = fxN(n);
+    if (this.headless) { for (let k = 4 * n; k > 0; k--) rnd(); return; } // ohne Grafik nur die gleichen Zufallszahlen ziehen
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 30 + rnd() * 80;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.4 + rnd() * 0.4, max: 0.8, color, size: rnd() < 0.3 ? 2 : 1, grav: 260 });
@@ -3943,6 +3967,7 @@ export class Game {
   }
   sparkle(x: number, y: number, n: number) {
     n = fxN(n);
+    if (this.headless) { for (let k = 4 * n; k > 0; k--) rnd(); return; } // wie bei chips
     for (let k = 0; k < n; k++) {
       const a = rnd() * Math.PI * 2, sp = 10 + rnd() * 60;
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, life: 0.5 + rnd() * 0.6, max: 1.1, color: rnd() < 0.5 ? '#f0e4ff' : '#ffe2a0', size: 1, grav: 30 });
@@ -4413,7 +4438,9 @@ export class Game {
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) this.movePart(p, dt);
-    dropDead(this.parts);
+    // Ohne Grafik bewegt niemand die Teilchen (Splitter-Flug aus addShards), also laufen sie nie ab: Liste leeren.
+    // Vorher wuchs sie um ~17 000 je Spielstunde und bremste lange Bot-Läufe immer mehr aus.
+    if (this.headless) this.parts.length = 0; else dropDead(this.parts);
     this.breakPot = Math.min(BREAK_FX_BURST, this.breakPot + dt * BREAK_FX_PER_SEC);
     this.fadeFx(dt);
     this.shake = Math.max(0, this.shake - dt * 20);
