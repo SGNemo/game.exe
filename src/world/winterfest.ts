@@ -345,15 +345,16 @@ export class Winterfest {
         if (hasAnim('house_parts2', 'house_base_' + st)) drawSprite(ctx, 'winter', 'wreath', 0, p.x + (st === 'e' || st === 'h' ? 0 : 6), -11);
       } else if (p.kind === 'lamp') drawSprite(ctx, 'winter', 'bow', 0, p.x, -19);
       else if (ROOFED.has(p.kind) && hasAnim('env_grand', p.kind)) {
-        const cv = this.garland('env_grand', p.kind, false, 0);
-        if (cv) ctx.drawImage(cv, Math.round(p.x - cv.width / 2), -56);
+        const [sh, anim, mid] = this.g.village.bauBild(p) ?? ['env_grand', p.kind, -28]; // Runde 52b: Bild-Stufe
+        const cv = this.garland(sh, anim, false, 0);
+        if (cv) ctx.drawImage(cv, Math.round(p.x - cv.width / 2), mid * 2);
       }
     }
   }
 
   /** Kette als fertiges Bild: Häuser als Tannengirlande unter der Traufe, Gebäude als Birnchen entlang der Dachkante. */
   private garland(sheet: string, anim: string, eave: boolean, n: number): HTMLCanvasElement | null {
-    const key = `${anim}|${n % 3}`;
+    const key = `${sheet}|${anim}|${n % 3}`;
     const got = this.garlands.get(key);
     if (got !== undefined) return got;
     let cv: HTMLCanvasElement | null = null;
