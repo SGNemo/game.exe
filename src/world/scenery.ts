@@ -3,14 +3,14 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
-import { findPieces, planStamps } from './bgclusters';
+import { cutFade, tilePieces, planStamps } from './bgclusters';
 import { areaDensity, campShare, familyOf, keeps, lampShare, themeIndex, type Family } from './decotheme';
 import { drawFish } from './cavelife';
 import { FX } from './fx';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import { BLOCK, oreAt, type Rock } from './field';
 import { webGlint } from './cozy';
-import { glow } from './glow';
+import { glow, glowMany } from './glow';
 import type { Game } from './game';
 import { CaveMap, SUB, bleedMap } from './cavemix';
 /** Wie kräftig die Nachbar-Farbe direkt an einer Höhlen-Grenze ist (Runde 22). */
@@ -582,7 +582,7 @@ export class Scenery {
       else { ctx.fillStyle = `rgba(${cave.tint},${cave.tintA})`; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); }
       // weit rausgezoomt erkennt man die Silhouetten nicht mehr: dann sparen wir sie uns
       if (mid) {
-        if (this.wall.on && this.groupsOn) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
+        if (this.wall.on && this.groupsOn) { if (!baked) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from, ci); }
         else if (this.wall.on) tileSparse(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, cave.from);
         else tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
       }
@@ -590,6 +590,7 @@ export class Scenery {
       const soft = baked ? this.wall.soft.get(ci) : undefined;
       if (!pocket && !soft) g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
       ctx.restore();
+      if (mid && baked && this.wall.on && this.groupsOn) this.midGroups(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0 - BLOCK, by0 - BLOCK, bx1 - bx0 + BLOCK * 2, by1 - by0 + BLOCK * 2, cave.from, ci, soft);
       // Runde 48: mit derselben weichen Kante wie die Rückwand statt an den 4-px-Teilen abgeschnitten (graue Klötze)
       if (!pocket && soft) g.deepVista.paint(ctx, cave.id, bx0 - BLOCK, by0 - BLOCK, bx1 - bx0 + BLOCK * 2, by1 - by0 + BLOCK * 2, soft);
     }
@@ -605,31 +606,64 @@ export class Scenery {
 
   /** Runde 35: Silhouetten in Gruppen mit Lücken statt Kachel-Takt (`?gruppen=0` oder `game.scenery.groupsOn = false` zum Vergleich). */
   groupsOn = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
-  private pieces = new WeakMap<HTMLCanvasElement, { c: HTMLCanvasElement[]; sizes: [number, number][] }>();
+  private pieces = new Map<string, { c: HTMLCanvasElement[]; sizes: [number, number][] }>();
+  private midTmp: HTMLCanvasElement | null = null;
 
-  /** Teile einer Silhouetten-Kachel (Brustkorb, Eisnadel-Bündel …) einzeln ausgeschnitten, einmal je Kachel. */
-  private piecesOf(mid: HTMLCanvasElement) {
-    let P = this.pieces.get(mid);
+  /** Teile einer Silhouetten-Kachel (Brustkorb, Eisnadel-Bündel …) einzeln ausgeschnitten, einmal je Kachel und Welt. */
+  private piecesOf(mid: HTMLCanvasElement, ci: number) {
+    const look = this.g.weltLook.look, key = ci + '|' + this.g.weltLook.id;
+    let P = this.pieces.get(key);
     if (P) return P;
     const w = mid.width, h = mid.height, d = mid.getContext('2d')!.getImageData(0, 0, w, h).data;
     const alpha = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) alpha[i] = d[i * 4 + 3];
     P = { c: [], sizes: [] };
-    for (const [x, y, pw, ph] of findPieces(alpha, w, h)) {
+    for (const p of tilePieces(alpha, w, h)) {
       const c = document.createElement('canvas');
-      c.width = pw; c.height = ph;
-      c.getContext('2d')!.drawImage(mid, x, y, pw, ph, 0, 0, pw, ph);
-      P.c.push(c); P.sizes.push([pw, ph]);
+      c.width = p.w; c.height = p.h;
+      const x = c.getContext('2d', { willReadFrequently: true })!;
+      x.drawImage(mid, -p.x, -p.y); x.drawImage(mid, w - p.x, -p.y);
+      const im = x.getImageData(0, 0, p.w, p.h);
+      // Runde 49: in einer neuen Welt tragen auch die fernen Umrisse deren Farbe (vorher blaue Kristalle in der Goldwelt)
+      if (look) {
+        x.globalCompositeOperation = 'color'; x.globalAlpha = look.wallA; x.fillStyle = look.wall;
+        x.fillRect(0, 0, p.w, p.h);
+        const to = x.getImageData(0, 0, p.w, p.h).data;
+        for (let i = 0; i < to.length; i += 4) if (im.data[i + 3]) { im.data[i] = to[i]; im.data[i + 1] = to[i + 1]; im.data[i + 2] = to[i + 2]; }
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      }
+      for (let yy = 0; yy < p.h; yy++) for (let xx = 0; xx < p.w; xx++) { const o = (yy * p.w + xx) * 4 + 3; if (im.data[o]) im.data[o] *= cutFade(p, xx, yy); }
+      x.putImageData(im, 0, 0);
+      P.c.push(c); P.sizes.push([p.w, p.h]);
     }
-    this.pieces.set(mid, P);
+    this.pieces.set(key, P);
     return P;
   }
 
-  private midGroups(ctx: CanvasRenderingContext2D, mid: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number) {
-    const P = this.piecesOf(mid);
+  /** `soft`: weiche Fläche dieser Höhlen-Art; Teile an der Grenze laufen damit aus statt an den 4-px-Teilen abgeschnitten zu sein. */
+  private midGroups(ctx: CanvasRenderingContext2D, mid: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, w: number, h: number, salt: number, ci: number, soft?: HTMLCanvasElement) {
+    const P = this.piecesOf(mid, ci), f = this.g.field, map = this.map, u = BLOCK / SUB;
     for (const s of planStamps(x - ox, y - oy, x + w - ox, y + h - oy, P.sizes, 520 + salt)) {
-      const c = P.c[s.piece], X = ox + s.x, Y = oy + s.y;
-      if (s.flip) { ctx.save(); ctx.translate(X + c.width, Y); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore(); }
+      const c = P.c[s.piece];
+      const X = ox + s.x, Y = oy + s.y, cw = c.width, ch = c.height;
+      let whole = !soft;
+      if (soft) {
+        // liegt das Teil ganz in dieser Höhlen-Art? Dann reicht das fertige Bild
+        const a = Math.floor((X - f.left) / u) - 2, b = Math.ceil((X + cw - f.left) / u) + 2, t0 = Math.floor(Y / u) - 2, t1 = Math.ceil((Y + ch) / u) + 2;
+        whole = a >= 0 && t0 >= 0 && b < map.w && t1 < map.h;
+        for (let j = t0; whole && j <= t1; j += 2) for (let i = a; i <= b; i += 2) if (map.data[j * map.w + i] !== ci) { whole = false; break; }
+      }
+      if (!whole && soft) {
+        const tmp = this.midTmp ??= document.createElement('canvas');
+        if (tmp.width < cw || tmp.height < ch) { tmp.width = Math.max(tmp.width, cw); tmp.height = Math.max(tmp.height, ch); }
+        const q = tmp.getContext('2d')!, k = soft.width / f.width;
+        q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'copy'; q.imageSmoothingEnabled = false;
+        if (s.flip) q.setTransform(-1, 0, 0, 1, cw, 0);
+        q.drawImage(c, 0, 0);
+        q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'destination-in'; q.imageSmoothingEnabled = true;
+        q.drawImage(soft, f.left - X, -Y, soft.width / k, soft.height / k);
+        ctx.drawImage(tmp, 0, 0, cw, ch, X, Y, cw, ch);
+      } else if (s.flip) { ctx.save(); ctx.translate(X + cw, Y); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0); ctx.restore(); }
       else ctx.drawImage(c, X, Y);
     }
   }
@@ -864,9 +898,9 @@ export class Scenery {
       }
     }
     this.renderLake(ctx);
-    // farbiges Licht: liegt über den Blöcken, färbt also den Fels ringsum (bei sehr vielen Lichtern nur jedes zweite)
-    const cl = this.colLights, step = cl.length > 140 ? 2 : 1;
-    for (let n = 0; n < cl.length; n += step) glow(ctx, cl[n][0], cl[n][1], cl[n][3] * 3.2, cl[n][2], 0.16 * step);
+    // farbiges Licht: liegt über den Blöcken, färbt also den Fels ringsum (Runde 49: immer alle. Vorher bei vielen nur
+    // jedes zweite, beim Scrollen wechselte dann, welche an waren, und die Lichter sprangen)
+    glowMany(ctx, this.colLights, 0.16, 3.2);
     // Grenze zwischen zwei Höhlen-Arten: Name am linken Rand
     ctx.textBaseline = 'bottom';
     ctx.textAlign = 'right';
@@ -878,7 +912,8 @@ export class Scenery {
       const bm = CAVES[b];
       ctx.fillStyle = `rgba(${bm.pColor},${0.5 + 0.2 * Math.sin(t * 2)})`;
       ctx.fillRect(f.left - 10, y, 6, 1);
-      outlined(ctx, bm.name, f.left - 12, y - 1);
+      // Runde 49: unter der Tiefen-Zahl (alle 5 Reihen), sonst liegen beide Schriften übereinander
+      outlined(ctx, bm.name, f.left - 12, r % 5 === 0 ? y : r % 5 === 1 ? y + 5 : y - 1);
     }
     ctx.textAlign = 'left';
   }

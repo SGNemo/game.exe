@@ -24,7 +24,7 @@ import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
 import { Reisen } from './reisen';
 import { outlined } from './label';
-import { chasmJob, veilJob, vnoise } from './chasmart';
+import { chasmCenter, chasmJob, paintUnexplored, veilJob, vnoise } from './chasmart';
 import { sliceValue, type Job } from './slicejob';
 import { SIDE_CAVES } from './scenery';
 
@@ -43,7 +43,7 @@ const LIFT_VIEW_STEP = 3;
 
 export class Expedition {
   /** Leistung: Zwischenspeicher für den wabernden Nebel über unerforschten Stollen (je Seite) */
-  private fogCv: (HTMLCanvasElement | undefined)[] = [];
+  private fogCv: (HTMLCanvasElement[] | undefined)[] = [];
   private fogKey: string[] = [];
   private field: Field | null = null;
   private pulses: Pulse[] = [];
@@ -425,52 +425,55 @@ export class Expedition {
     for (const k of [0, 1] as const) if ((k === 0 ? f.wing.wl : f.wing.wr) && !f.wing.open[k]) this.renderUnexploredWing(ctx, k);
   }
 
+  /** Bilder für den Nebel über dem unerforschten Areal: dunkle Fläche und zwei Schwaden, neu nur bei anderem Feld. */
+  private unexplored(k: 0 | 1, ww: number): HTMLCanvasElement[] {
+    const f = this.g.field, w = f.wing, H = f.rows * BLOCK / 2;
+    // Kante zur Schlucht je Reihe, in Pixeln (Raster 2) ab der Außenwand
+    const at = (r: number) => { const y = Math.max(0, Math.min(f.rows - 1, r)); return !w.cs ? ww : k === 0 ? f.chasmX(0, y) : f.cols - f.chasmX(1, y) - CHASM; };
+    let W = 0, key = `${f.layer}:${f.depth0}:${f.rows}`;
+    for (let r = 0; r < f.rows; r++) { const c = at(r); W = Math.max(W, c); key += ',' + c; }
+    W = Math.max(1, (W + 1) * BLOCK / 2);
+    const cvs = this.fogCv[k] ??= [0, 1, 2].map(() => document.createElement('canvas'));
+    if (this.fogKey[k] !== key) {
+      this.fogKey[k] = key;
+      // dieselbe geschwungene Mitte wie die Schlucht selbst, bis knapp an ihren Rand
+      const cseed = (f.seed | 0) + k * 977;
+      const end = (y: number) => {
+        if (!w.cs) return ww * BLOCK / 2;
+        const c = chasmCenter(r => f.chasmX(k, r), f.rows, BLOCK, y * 2 + 1, cseed);
+        return ((k === 0 ? c : f.cols * BLOCK - c) - 10) / 2;
+      };
+      (['dark', 'a', 'b'] as const).forEach((layer, i) => {
+        const c = cvs[i];
+        c.width = W; c.height = H;
+        const x = c.getContext('2d')!, d = x.createImageData(W, H);
+        d.data.set(paintUnexplored(W, H, end, 71 + k * 13 + (f.depth0 % 97), layer, k === 1));
+        x.putImageData(d, 0, 0);
+      });
+    }
+    return cvs;
+  }
+
   private renderUnexploredWing(ctx: CanvasRenderingContext2D, k: 0 | 1) {
     const g = this.g, f = g.field, w = f.wing, t = g.time;
     const x0 = k === 0 ? f.left : f.left + (f.cols - w.wr + 2) * BLOCK;
     const ww = (k === 0 ? w.wl : w.wr) - 2;
     ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     {
-      // unerforscht: Nebel über dem Stollen
+      // unerforscht: Nebel über dem Stollen (Runde 49: ein weiches Bild je Feld statt Kacheln)
       const building = w.bRow[k] >= 0;
-      ctx.fillStyle = building ? 'rgba(10,6,20,0.3)' : 'rgba(10,6,20,0.55)';
-      // Runde 17: Stollen-Breite je Reihe (die Schlucht verläuft schräg)
-      const span = (yy: number): [number, number] => k === 0 ? [0, f.chasmX(0, yy)] : [f.chasmX(1, yy) + CHASM, f.cols];
-      if (!w.cs) ctx.fillRect(x0, 0, ww * BLOCK, f.height);
-      else {
-        // Leistung: nur sichtbare Reihen
-        const v = g.view, r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
-        for (let yy = r0; yy <= r1; yy++) { const [a, b] = span(yy); ctx.fillRect(f.left + a * BLOCK, yy * BLOCK, (b - a) * BLOCK, BLOCK); }
+      const [dark, va, vb] = this.unexplored(k, ww);
+      const cw = dark.width * 2, X = k === 0 ? f.left : f.left + f.width - cw, q = 0.5 + 0.5 * Math.sin(t * 0.35 + k);
+      const sm = ctx.imageSmoothingEnabled, pa = ctx.globalAlpha;
+      ctx.imageSmoothingEnabled = false;
+      if (building) ctx.globalAlpha = pa * 0.55;
+      ctx.drawImage(dark, X, 0, cw, dark.height * 2);
+      if (!building) {
+        // zwei Schwaden-Ebenen lösen sich langsam ab: der Nebel wabert, ohne zu wandern
+        ctx.globalAlpha = pa * (0.35 + 0.65 * q); ctx.drawImage(va, X, 0, cw, va.height * 2);
+        ctx.globalAlpha = pa * (1 - 0.65 * q); ctx.drawImage(vb, X, 0, cw, vb.height * 2);
       }
-      if (!building && hasAnim('chasm', 'fog')) {
-        // wabernder Pixel-Nebel über dem unerforschten Stollen (nur sichtbare Reihen/Spalten).
-        // Leistung: in eine Leinwand gemalt, neu höchstens 4× je Sekunde (Bilder wechseln nur 2× je Sekunde)
-        const v = g.view;
-        const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK));
-        let ca = f.cols, cb = 0;
-        for (let yy = r0; yy <= r1; yy++) { const [a, b] = span(yy); ca = Math.min(ca, a); cb = Math.max(cb, b); }
-        ca = Math.max(ca, Math.floor((v.x0 - f.left) / BLOCK) - 1); cb = Math.min(cb, Math.ceil((v.x1 - f.left) / BLOCK) + 1);
-        if (cb > ca && r1 >= r0) {
-          const tq = Math.floor(t * 4) / 4;
-          const key = `${k}:${r0}:${r1}:${ca}:${cb}:${tq}:${f.layer}:${f.depth0}`;
-          const fc = this.fogCv[k] ??= document.createElement('canvas');
-          if (this.fogKey[k] !== key) {
-            this.fogKey[k] = key;
-            const Wc = (cb - ca) * BLOCK, Hc = (r1 - r0 + 1) * BLOCK;
-            if (fc.width !== Wc || fc.height !== Hc) { fc.width = Wc; fc.height = Hc; }
-            const x = fc.getContext('2d')!;
-            x.imageSmoothingEnabled = false;
-            x.clearRect(0, 0, Wc, Hc);
-            for (let yy = r0; yy <= r1; yy++) {
-              const [a, b] = span(yy);
-              const xa = Math.max(a, ca), xb = Math.min(b, cb);
-              for (let xx = xa; xx < xb; xx++)
-                drawSprite(x, 'chasm', 'fog', tq + ((xx - a) * 3 + yy * 5) * 0.37, (xx - ca) * BLOCK + BLOCK / 2, (yy - r0) * BLOCK + BLOCK / 2, { alpha: 0.7 });
-            }
-          }
-          ctx.drawImage(fc, f.left + ca * BLOCK, r0 * BLOCK);
-        }
-      }
+      ctx.globalAlpha = pa; ctx.imageSmoothingEnabled = sm;
       if (!building) {
         ctx.fillStyle = 'rgba(200,180,240,0.7)';
         const ar = f.arealOf(k === 0 ? -1 : 1);

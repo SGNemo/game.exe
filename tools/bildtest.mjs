@@ -3,6 +3,7 @@
 // sonst ausgeschaltet (?gpulicht=1 erzwingt ihn). Hauptmenü → Weiterspielen → scrollen, ziehen, Bereiche wechseln.
 // Runde 48 dazu: Himmel (Linien und harte Kanten quer durchs Bild, je Wetter an mehreren Stellen mit krummer Kamera-Lage
 // und mehreren Zoomstufen) und Hintergrund-Lichter (dürfen nie auf Fels oder im Nebel leuchten).
+// Runde 49 dazu: Lichter häufen sich bei stehender Zeit nicht an und gehen beim Scrollen nicht an und aus.
 //
 //   npm run build && npm run bildtest [-- --stand=a.json,b.json --dauer=20 --dist=dist --bilder=<ordner>]
 import { createRequire } from 'node:module';
@@ -76,6 +77,31 @@ function scrollPruefung() {
       if (!frei) aus.add('Hintergrund-Licht leuchtet auf Fels oder im Nebel (wandert beim Scrollen)');
     }
   }
+  // 3. Runde 49: steht die Spielzeit still (Fenster offen, Kernbruch), darf kein Bild mehr Lichter haben als das davor
+  const zahl = () => [dv.lits.length, g.ambience.lights.length, g.scenery.colLights.length, g.scenery.lights.length].join('/');
+  for (const y of [f.height * 0.3, f.height * 0.8]) {
+    mal(-20.6, y, 1.9); const eins = zahl();
+    mal(-20.6, y, 1.9); mal(-20.6, y, 1.9);
+    if (zahl() !== eins) aus.add(`Lichter häufen sich bei stehender Zeit (${eins} wird ${zahl()})`);
+  }
+  // 4. Runde 49: beim Scrollen geht kein Licht an oder aus, das in beiden Bildern mitten im Ausschnitt liegt
+  const lichter = () => {
+    const v = g.view, m = 40, l = [...g.ambience.lights, ...g.scenery.colLights].map(q => Array.isArray(q) ? q : [q.x, q.y]);
+    return { v: [v.x0 + m, v.y0 + m, v.x1 - m, v.y1 - m], l: new Set(l.map(q => Math.round(q[0]) + ',' + Math.round(q[1]))) };
+  };
+  let paare = 0;
+  for (let y = 30; y < f.height + 120; y += 97.4) {
+    mal(10.4, y, 2.1); const a = lichter();
+    mal(28.4, y + 21, 2.1); const b = lichter();
+    const v = [Math.max(a.v[0], b.v[0]), Math.max(a.v[1], b.v[1]), Math.min(a.v[2], b.v[2]), Math.min(a.v[3], b.v[3])];
+    for (const [von, nach] of [[a, b], [b, a]]) for (const p of von.l) {
+      const [x, yy] = p.split(',').map(Number);
+      if (x < v[0] || yy < v[1] || x > v[2] || yy > v[3]) continue;
+      paare++;
+      if (!nach.l.has(p)) aus.add(`Licht geht beim Scrollen an oder aus (bei ${p}, Kamera ${y.toFixed(1)})`);
+    }
+  }
+  window.himmelWerte?.push('Licht-Paare ' + paare);
   window.himmelWerte?.push('Lichter ' + gesehen + ', alte ' + alte + ', Feld ab ' + g.field.depth0);
   [g.camX, g.camY, g.zoom] = alt;
   return [...aus];
