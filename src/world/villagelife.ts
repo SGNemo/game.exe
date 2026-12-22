@@ -591,7 +591,7 @@ export class VillageLife {
     if (this.fest?.gift === 1) drawFestGift(ctx, this.fest.x + FEST_SPOT.gift, this.giftY(), this.fest.def.color, t);
     if (this.flyaway) drawFestGift(ctx, this.flyaway.x, this.flyaway.y, this.flyaway.c, t);
     if (this.fest) {
-      const anchors = this.v.props.filter(p => p.w >= 26 && !p.kind.startsWith('tree') && !/plot|bench|fence|friedhof|tiergarten/.test(p.kind)).sort((a, b) => a.x - b.x);
+      const anchors = this.v.props.filter(p => p.w >= 26 && !p.kind.startsWith('tree') && !/plot|bench|fence|friedhof|tiergarten|werkhof/.test(p.kind)).sort((a, b) => a.x - b.x);
       const own = hasSheet('env') && hasAnim('env', 'bunting');
       for (let k = 0; k + 1 < anchors.length; k++) {
         const a = anchors[k], b = anchors[k + 1];
