@@ -4,6 +4,7 @@
 // - Boden: Schmetterlinge am Tag (Tal, Herbst, Küste), Glühwürmchen in der Nacht, Schnee-Glitzern (Winter),
 //   Hitzeflimmern und Steppenroller (Wüste), aufsteigende Leuchtsporen (Kristalltal)
 // Neues Leben erst ab der Stufe, ab der auch die Bodendeko kommt (Early bleibt schlicht).
+import { wrapX } from './weather';
 import { stageAlpha } from '../data/surface';
 import { FX } from './fx';
 import type { Game } from './game';
@@ -52,12 +53,12 @@ export class BiomeLife {
 
   /** Vogelzug als kleine Pixel-Möwen-Form, gleitet langsam über den Himmel und schlägt ab und zu mit den Flügeln. */
   private flock(ctx: CanvasRenderingContext2D, x0: number, x1: number, a: number, col: string, seed: number) {
-    const t = this.g.time, span = Math.max(900, x1 - x0 + 400), cx = this.center();
+    const t = this.g.time, span = Math.max(900, x1 - x0 + 400);
     const groups = seed ? 2 : 1;
     ctx.fillStyle = col;
     for (let gi = 0; gi < groups; gi++) {
       const sp = 9 + h1(gi + seed * 7) * 6, dir = (gi + seed) % 2 ? -1 : 1;
-      const head = cx - span / 2 + wrap(t * sp * dir + h1(gi * 3 + seed) * span, span);
+      const head = wrapX(t * sp * dir + h1(gi * 3 + seed) * span, span, x0 - 200);
       const baseY = -150 - h1(gi + 11 + seed) * 70 + Math.sin(t * 0.2 + gi) * 6;
       const n = seed ? 3 : 5;
       for (let i = 0; i < n; i++) {
@@ -77,8 +78,9 @@ export class BiomeLife {
   private boat(ctx: CanvasRenderingContext2D, a: number) {
     const g = this.g, t = g.time, span = 1600, cx = this.center();
     const off = g.camX * 0.86;
-    const x = Math.round(cx * 0.14 + off - span / 2 + wrap(t * 2.2, span));
+    const gone = wrap(t * 2.2, span), x = Math.round(cx * 0.14 + off - span / 2 + gone);
     const y = Math.round(-34 + Math.sin(t * 0.9) * 0.8);
+    a *= Math.max(0, Math.min(1, gone / 90, (span - gone) / 90));
     ctx.globalAlpha = a;
     ctx.fillStyle = '#3a2a40'; ctx.fillRect(x - 5, y, 10, 2); ctx.fillRect(x - 4, y + 2, 8, 1);
     ctx.fillStyle = '#5a3a2c'; ctx.fillRect(x, y - 9, 1, 9);

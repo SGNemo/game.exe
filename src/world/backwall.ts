@@ -12,7 +12,6 @@ import { BLOCK } from './field';
 import { vnoise2, SUB, type CaveMap } from './cavemix';
 import { ALL_CAVES, hash } from './scenery';
 import { paintAmber, paintAreal, AREAL_DETAIL_KINDS, type ArealDetailKind } from './arealdetail';
-import { vistaStyleOf } from './deepvista';
 import { runSlice, runAll, type Job } from './slicejob';
 
 /** Welt-Pixel je Bild-Pixel des Relief-Bilds. */
@@ -345,7 +344,7 @@ export class BackWall {
     };
     x.imageSmoothingEnabled = false;
     fill(x, order[0]);
-    // Runde 48: gleiche weiche Fläche auch für die ferne Kulisse der tiefen Höhlen (die malt jedes Bild live)
+    // Runde 48: gleiche weiche Fläche auch für die ferne Kulisse und (Runde 49) die Silhouetten, die jedes Bild live gemalt werden
     const vis = new Map<number, CanvasRenderingContext2D>();
     this.softNext = new Map();
     const visOf = (ci: number, full: boolean) => {
@@ -355,7 +354,7 @@ export class BackWall {
       if (full) vx.fillRect(0, 0, v.width, v.height);
       vis.set(ci, vx); this.softNext.set(ci, v);
     };
-    if (vistaStyleOf(ALL_CAVES[order[0]].id)) visOf(order[0], true);
+    visOf(order[0], true);
     if (order.length < 2) return major;
     const tmp = document.createElement('canvas');
     tmp.width = W; tmp.height = H;
@@ -389,7 +388,7 @@ export class BackWall {
       mx.clearRect(0, 0, mw, mh);
       mx.putImageData(md, 0, 0);
       for (const vx of vis.values()) { vx.globalCompositeOperation = 'destination-out'; vx.drawImage(mc, 0, 0, bw, bh, p0x, p0y, bw, bh); }
-      if (major.has(ci) && vistaStyleOf(ALL_CAVES[ci].id)) { visOf(ci, false); vis.get(ci)!.drawImage(mc, 0, 0, bw, bh, p0x, p0y, bw, bh); }
+      if (major.has(ci)) { visOf(ci, false); vis.get(ci)!.drawImage(mc, 0, 0, bw, bh, p0x, p0y, bw, bh); }
       const X = p0x * WALL_PX, Y = p0y * WALL_PX, BW = bw * WALL_PX, BH = bh * WALL_PX;
       tx.globalCompositeOperation = 'source-over';
       tx.clearRect(0, 0, BW, BH);

@@ -124,3 +124,36 @@ export function findPieces(alpha: ArrayLike<number>, w: number, h: number, gap =
   }
   return boxes.filter(b => b[4] >= minArea).map(([x0, y0, x1, y1]) => [x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
 }
+
+/** Ein Silhouetten-Teil: Rechteck (x darf über die Kachel-Breite hinausgehen, dann läuft es links weiter) und welche Seiten abgeschnitten sind. */
+export interface Piece { x: number; y: number; w: number; h: number; top: boolean; bottom: boolean; side: boolean }
+
+/**
+ * Runde 49: Teile einer Silhouetten-Kachel ohne abgeschnittene Splitter. Die Kachel läuft links und rechts weiter:
+ * was über die Naht ragt, bleibt EIN Teil (vorher blieb am Rand z. B. ein einzelner heller Strich übrig). Teile, die
+ * oben oder unten an der Kachel enden, sind dort abgeschnitten; `cutFade` lässt sie weich auslaufen.
+ */
+export function tilePieces(alpha: ArrayLike<number>, w: number, h: number): Piece[] {
+  const two = new Uint8Array(w * 2 * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w * 2; x++) two[y * w * 2 + x] = alpha[y * w + x % w];
+  const out: Piece[] = [];
+  for (const [x, y, pw, ph] of findPieces(two, w * 2, h)) {
+    const end = (yy: number) => ({ top: yy <= 1, bottom: y + ph >= h - 1 });
+    if (pw >= w * 0.9) { // läuft durch die ganze Kachel (Hügel, Nebelstreifen): eine Kachel breit, seitlich auslaufend
+      if (!out.some(p => p.side && p.y === y)) out.push({ x: 0, y, w, h: ph, ...end(y), side: true });
+    } else if (x > 0 && x <= w) out.push({ x, y, w: pw, h: ph, ...end(y), side: false });
+  }
+  return out;
+}
+
+/** So viele Pixel läuft ein abgeschnittenes Ende aus. */
+export const CUT_FADE = 22;
+/** Deckkraft 0..1 eines Teils am Punkt (x, y) seines Rechtecks: an abgeschnittenen Enden weich auf 0. Rein. */
+export function cutFade(p: Piece, x: number, y: number): number {
+  const len = Math.min(CUT_FADE, p.h * 0.45), soft = (d: number, l: number) => { const u = Math.max(0, Math.min(1, d / l)); return u * u * (3 - 2 * u); };
+  let a = 1;
+  if (p.top) a *= soft(y, len);
+  if (p.bottom) a *= soft(p.h - 1 - y, len);
+  if (p.side) a *= soft(Math.min(x, p.w - 1 - x), 40);
+  return a;
+}

@@ -256,16 +256,23 @@ export function viewShare(ax: number, ay: number, a: number, b: number, c: numbe
   return Math.max(0, (v - 0.5) * 2);
 }
 
+/** Sicherheits-Grenze: so hoch, dass auch weit rausgezoomt alle Lichter Platz haben (sonst wechseln sie beim Scrollen). */
+const LITS_MAX = 400;
+
 export class DeepVista {
   private tiles = new Map<VistaStyle, HTMLCanvasElement[]>();
   private planets: HTMLCanvasElement[] = [];
   private lits: Lit[] = [];
-  /** Spielzeit, zu der `lits` gesammelt wurde (alte Lichter nicht weiterzeichnen). */
-  private litT = -1;
   /** Kernbruch-Moment: Startzeit (performance.now) oder 0. */
   private breakAt = 0;
 
   constructor(private g: Game) {}
+
+  /**
+   * Zu Beginn jedes Bildes (game.render): Lichter neu sammeln. Runde 49: nicht an der Spielzeit festmachen, denn steht
+   * das Spiel still (Kernbruch-Fenster, Intro), kamen sonst mit jedem Bild dieselben Lichter dazu und wurden immer greller.
+   */
+  begin() { this.lits.length = 0; }
 
   private tileSet(st: VistaStyle) {
     let set = this.tiles.get(st);
@@ -287,7 +294,6 @@ export class DeepVista {
     if (g.headless || g.zoom < 0.5) return;
     const st = vistaStyleOf(caveId);
     if (!st) return;
-    if (this.litT !== g.time) { this.lits.length = 0; this.litT = g.time; }
     const v = g.view;
     let x0 = Math.max(bx, v.x0), y0 = Math.max(by, v.y0), x1 = Math.min(bx + bw, v.x1), y1 = Math.min(by + bh, v.y1);
     if (soft) { x0 = Math.floor(Math.max(x0, f.left)); y0 = Math.floor(Math.max(y0, 0)); x1 = Math.ceil(Math.min(x1, f.left + f.width)); y1 = Math.ceil(Math.min(y1, f.height)); }
@@ -371,7 +377,7 @@ export class DeepVista {
 
   /** Bewegte Teile je Kachel: Flammensäulen im Urfeuer, Glut atmet im Aschefeld, helle Sterne in der Leere. */
   private animTile(st: VistaStyle, vr: number, X: number, Y: number, tx: number, ty: number, t: number) {
-    const lit = this.lits.length < 80;
+    const lit = this.lits.length < LITS_MAX;
     if (st === 'urfeuer') {
       // große Flammensäule (zwei von vier Varianten): Zeilen, deren Breite wie Feuer nach oben wandert
       if (vr === 1 || vr === 3) {
@@ -436,7 +442,7 @@ export class DeepVista {
         ctx.globalAlpha = 0.9;
         ctx.drawImage(pl, X, Y);
         ctx.globalAlpha = 1;
-        if (this.lits.length < 80) this.lits.push({ x: X + pl.width / 2, y: Y + pl.height / 2, r: pl.width * 0.6, c: '170,140,255', a: 0.12 });
+        if (this.lits.length < LITS_MAX) this.lits.push({ x: X + pl.width / 2, y: Y + pl.height / 2, r: pl.width * 0.6, c: '170,140,255', a: 0.12 });
       }
     ctx.imageSmoothingEnabled = sm;
   }
@@ -548,7 +554,7 @@ export class DeepVista {
   /** Licht-Ebene (aus ambience.renderLight, Welt-Koordinaten): Kulissen-Lichter und warmes Licht vom Kern. */
   light(d: Ctx) {
     const g = this.g, t = g.time;
-    if (this.litT === g.time) for (const l of this.lits) glow(d, l.x, l.y, l.r, l.c, l.a);
+    for (const l of this.lits) glow(d, l.x, l.y, l.r, l.c, l.a);
     const r = this.kernRow(), f = g.field;
     if (r < 0) return;
     const y = r * BLOCK, v = g.view;
@@ -568,7 +574,7 @@ export class DeepVista {
   darkLights(out: (x: number, y: number, r: number, a: number) => void) {
     const g = this.g;
     if (g.headless) return;
-    if (this.litT === g.time) for (const l of this.lits) out(l.x, l.y, l.r * 1.6, Math.min(0.6, l.a * 2.5));
+    for (const l of this.lits) out(l.x, l.y, l.r * 1.6, Math.min(0.6, l.a * 2.5));
     const r = this.kernRow();
     if (r < 0) return;
     const f = g.field, y = r * BLOCK, reached = canKernbruch(g.s);
