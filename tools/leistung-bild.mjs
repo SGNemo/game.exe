@@ -2,7 +2,8 @@
 // Spielzeit, fester Kamera und festem Zufall und vergleicht die Bildschirmfotos Pixel für Pixel.
 // So lässt sich prüfen, dass schnelleres Zeichnen gleich aussieht.
 //
-//   node tools/leistung-bild.mjs --alt=<dist-alt> --neu=<dist-neu> --stand=<spielstand.json> [--out=<ordner>]
+//   node tools/leistung-bild.mjs --alt=<dist-alt> --neu=<dist-neu> --stand=<spielstand.json> [--out=<ordner>] [--frage='nebel=0'] [--nur=feld,tief-nah]
+// Für Fels, Rückwand und Schluchten: halb abgebautes Feld als Spielstand und --frage='nebel=0' (sonst verdeckt der Nebel alles).
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
@@ -30,11 +31,12 @@ const save = JSON.parse(readFileSync(arg('stand'), 'utf8'));
 save.lastSave = Date.now();
 
 // Ansichten: [Name, Kamera-Funktion, Spielzeit]
+const NUR = arg('nur', '');
 const VIEWS = [
   ['start-tag', 'home', 200], ['start-nacht', 'home', 10],
   ['feld', 'field', 200], ['dorf-tag', 'village', 200], ['dorf-nacht', 'village', 10], ['brett', 'board', 200],
   ['schacht-nah', 'shaft', 200], ['tief-nah', 'deep', 200], ['himmel', 'sky', 10],
-];
+].filter(v => !NUR || NUR.split(',').includes(v[0]));
 
 async function shoot(dir, label) {
   const server = await serve(dir);
@@ -70,7 +72,7 @@ async function shoot(dir, label) {
     localStorage.setItem('kb-cinema', '0');
     localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false');
   }, [JSON.stringify(save), version]);
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/${arg('frage') ? '?' + arg('frage') : ''}`);
   await page.click('[data-a="continue"]', { timeout: 30000 });
   await page.waitForFunction(() => !!window.game && !!window.__ctx, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
