@@ -224,3 +224,28 @@ export function* veilJob(cols: number, rows: number, q: number, tint: [number, n
   }
   return { x0: 0, w, h, data };
 }
+
+/**
+ * Runde 49: Nebel über einem unerforschten Areal als ein weiches Bild (vorher Kachel für Kachel: sichtbares Gewebe,
+ * Treppen an der Schlucht und eine gerade Kante am Feldrand). Raster 2 Welt-Pixel, rein. `end` = Schlucht-Kante je
+ * Bildzeile in Pixeln ab der Außenwand; `sway` wählt eine von zwei Schwaden-Ebenen, die sich im Spiel ablösen.
+ */
+export function paintUnexplored(W: number, H: number, end: (y: number) => number, seed: number, layer: 'dark' | 'a' | 'b', flip = false): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(W * H * 4), soft = (v: number) => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+  const sd = seed + (layer === 'b' ? 57 : 0);
+  for (let y = 0; y < H; y++) {
+    const e = end(y);
+    for (let x = 0; x < W; x++) {
+      const frag = vnoise(x / 7, y / 7, seed + 3) * 5;
+      const edge = soft((e - x - frag) / 9) * soft((x + 3 - frag) / 9) * soft((y + 2) / 5) * soft((H - y) / 8);
+      if (edge <= 0) continue;
+      const o = (y * W + (flip ? W - 1 - x : x)) * 4;
+      if (layer === 'dark') { out[o] = 10; out[o + 1] = 6; out[o + 2] = 20; out[o + 3] = Math.round(140 * edge); continue; }
+      // Schwaden: breit gezogenes Rauschen in wenigen Stufen, der Übergang gerastert (Pixel-Look)
+      const n = vnoise(x / 22, y / 9, sd) * 0.6 + vnoise(x / 9, y / 5, sd + 11) * 0.4;
+      const step = Math.floor(soft((n - 0.3) / 0.45) * 4 + BAYER[(y & 3) * 4 + (x & 3)]) / 4;
+      out[o] = 40; out[o + 1] = 30; out[o + 2] = 64; out[o + 3] = Math.round(66 * edge * step);
+    }
+  }
+  return out;
+}

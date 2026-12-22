@@ -4560,6 +4560,7 @@ export class Game {
     ctx.translate(-this.camX, -this.camY);
 
     this.ambience.lights.length = 0;
+    this.deepVista.begin();
     this.pets.begin();
     this.renderEnv(ctx);
     this.boardHall.render(ctx);
@@ -5077,12 +5078,12 @@ export class Game {
    */
   /**
    * Runde 31 (nur Optik): Das Gestein neben dem Feld greift in unregelmäßigen Zungen über den festen Rand-Fels
-   * der äußersten Spalten, statt mit einer schnurgeraden senkrechten Kante zu enden. Nur über Fels/Randzellen.
+   * der äußersten Spalten, statt mit einer schnurgeraden senkrechten Kante zu enden.
    */
   renderSideLip(ctx: CanvasRenderingContext2D) {
     const f = this.field, v = this.view;
     if (this.zoom < 0.9) return;
-    const pat = this.rockPattern(ctx, false);
+    const pat = this.boardHall.sideFill() ?? this.rockPattern(ctx, false); // Runde 49: dasselbe Gestein wie daneben
     if (!pat) return;
     const h1 = (n: number) => ((Math.imul(n + f.seed * 31 + 11, 2654435761) >>> 0) % 1000) / 1000;
     const y0 = Math.max(0, Math.floor(v.y0 / 2) * 2), y1 = Math.min(f.height, Math.ceil(v.y1));
@@ -5096,10 +5097,12 @@ export class Game {
       ctx.beginPath();
       for (let y = y0; y < y1; y += 2) {
         const i = f.at(col, Math.floor(y / BLOCK));
-        if (i < 0 || !(f.solid[i] || f.edge[i]) || f.isChasm(i)) continue;
+        if (i < 0 || f.isChasm(i)) continue;
         const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
         const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
-        const w = Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 8);
+        let w = Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 8);
+        // Runde 49: auch über Blöcke und offene Höhle, sonst steht am kleinen Feld eine schnurgerade Wand; Blöcke nur am Saum
+        if (!(f.solid[i] || f.edge[i]) && f.hp[i] > 0) w = Math.min(9, Math.ceil(w * 0.85));
         const x = side === 0 ? ex : ex - w;
         ctx.rect(x, y, w, 2);
         tip.push([side === 0 ? ex + w : ex - w - 1, y, w]);

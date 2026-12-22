@@ -234,7 +234,9 @@ export class BoardHall {
     const bx0 = b.L - pad, bx1 = b.R + pad, by1 = b.floor + 40;
     const sideOn = this.sides && this.under;
     g.fog.sideClear = sideOn;
+    this.sideAt = sideOn ? [bx0, b.top] : null;
     if (sideOn) this.renderSides(ctx, b, bx0, bx1, by1, sk);
+    this.pushLights(b);
     if (v.y1 < b.top || v.y0 > b.floor + 400) return;
     if (this.solidPat && !sideOn) {
       this.solidPat.setTransform(new DOMMatrix().translate(0, b.top));
@@ -565,9 +567,30 @@ export class BoardHall {
       for (let k = 0; k < old.length - keep; k++) this.chunks.delete(old[k][0]);
     }
   }
+  private sideAt: [number, number] | null = null;
+  /** Runde 49: das Gestein neben dem Feld als Füllung in Welt-Lage (für die Zungen über die Feld-Kante), sonst null. */
+  sideFill(): CanvasPattern | null {
+    if (!this.sideAt || !this.solidPat) return null;
+    this.solidPat.setTransform(new DOMMatrix().translate(this.sideAt[0], this.sideAt[1]));
+    return this.solidPat;
+  }
   private chunkFrame = 0;
   private sideJob: Job<HTMLCanvasElement> | null = null;
   private sideJobKey = '';
+
+  /**
+   * Runde 49: Lichter der Halle immer melden, auch wenn die Halle noch unter dem Bildrand liegt. Ihr Schein reicht weit
+   * ins Feld hinauf und ging sonst beim Scrollen mit einem Schlag an und aus.
+   */
+  private pushLights(b: HallBox) {
+    const g = this.g, L = g.ambience.lights;
+    for (const [lx, ly] of this.lanterns(b)) L.push([Math.round(lx + Math.sin(g.time * 0.9 + lx * 0.05) * 0.8), ly + 2, 110]);
+    // die Halle selbst ist ein beleuchteter Raum: weiches Grundlicht über der ganzen Fläche
+    const cx = (b.L + b.R) / 2, hw = (b.R - b.L) / 2;
+    for (const fx of [-0.55, 0, 0.55]) L.push([cx + fx * hw, (b.top + b.floor) / 2, hw * 0.75]);
+    // Pilz-Schein an den Wänden
+    L.push([b.L + 12, b.floor - 8, 30], [b.R - 12, b.floor - 8, 30]);
+  }
 
   private renderLive(ctx: CanvasRenderingContext2D, b: HallBox) {
     const g = this.g, t = g.time;
@@ -582,7 +605,6 @@ export class BoardHall {
       if (hasAnim('cozy', 'lantern_hang')) drawSprite(ctx, 'cozy', 'lantern_hang', t + lx * 0.1, ex, ly + 4);
       else { ctx.fillStyle = '#ffd36a'; ctx.fillRect(ex - 2, ly - 2, 4, 5); }
       glowPx(ctx, ex, ly + 2, 26, 'warm', 0.5);
-      g.ambience.lights.push([ex, ly + 2, 110]);
       // feiner Staub im Laternenlicht
       for (let k = 0; k < 4; k++) {
         const p = hallHash(Math.round(lx), k);
@@ -591,12 +613,6 @@ export class BoardHall {
         ctx.fillRect(Math.round(ex + dx), Math.round(ly + 6 + dy), 1, 1);
       }
     }
-    // die Halle selbst ist ein beleuchteter Raum: weiches Grundlicht über der ganzen Fläche
-    const cx = (b.L + b.R) / 2, hw = (b.R - b.L) / 2;
-    for (const fx of [-0.55, 0, 0.55]) g.ambience.lights.push([cx + fx * hw, (b.top + b.floor) / 2, hw * 0.75]);
-    // Pilz-Schein an den Wänden
-    g.ambience.lights.push([b.L + 12, b.floor - 8, 30]);
-    g.ambience.lights.push([b.R - 12, b.floor - 8, 30]);
   }
 
   /** Laternen-Plätze: über den Stützen und (bei breiter Halle) dazwischen. */

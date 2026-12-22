@@ -29,7 +29,7 @@ export function skyPart(p: number): SkyPart {
 }
 
 const SKY_H = 300;          // so hoch reicht der Farbverlauf über dem Boden (Welt-Pixel)
-const BANDS = 10;           // Verlauf in Stufen (Pixel-Look)
+const SKY_STOPS = 10;       // Stützstellen des Farbverlaufs
 // Runde 27 (Wunsch der Person: gemütlich und dunkel, keine grellen Flächen): Tag etwas gedämpfter, Abendrot weicher
 const NIGHT_TOP = [18, 11, 40], NIGHT_LOW = [40, 24, 72];
 const DAY_TOP = [48, 54, 116], DAY_LOW = [138, 116, 186];
@@ -72,15 +72,31 @@ export class Sky {
   lo: number[] = NIGHT_LOW.slice();
   /** Horizont-Leuchten der letzten Zeichnung (0..1) */
   glowH = 0;
+  /** Scheibe von Mond und Sonne der letzten Zeichnung: Wolken davor sind deckend */
+  private discs: [number, number][] = [];
   private starBatch: Path2D[] = [];
 
   constructor(private g: Game) {}
+
+  /**
+   * Runde 49: wie sehr eine Wolke gerade vor Mond oder Sonne liegt (0..1, läuft weich an). Dort wird sie deckend,
+   * sonst scheint die Scheibe durch die Wolke.
+   */
+  covers(x: number, y: number, sc: number): number {
+    let c = 0;
+    for (const [mx, my] of this.discs) {
+      const q = Math.max(Math.abs(x - mx) - 32 * sc, Math.abs(y - my) - 12 * sc);
+      c = Math.max(c, Math.min(1, (70 - q) / 45));
+    }
+    return c * c * (3 - 2 * c);
+  }
 
   /** Zeichnet in Welt-Koordinaten, hinter Bergen und Dorf. Nur wenn der Himmel im Bild ist. */
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, v = g.view, t = g.time;
     this.lights.length = 0;
     this.moon = null;
+    this.discs.length = 0;
     const p = dayPhase(t), d = daylight(p), tw = twilight(p), hg = horizonGlow(p), de = ease(d);
     this.day = d;
     this.glowH = hg;
@@ -97,20 +113,11 @@ export class Sky {
     const rich = sf ? 0.75 + 0.25 * Math.min(1, sf.level / 2) : 1;
     this.hi = hi; this.lo = lo;
     ctx.globalAlpha = (0.55 + 0.4 * Math.max(de, hg * 0.8)) * rich;
-    // Runde 48: Stufen stoßen auf ganzen Bildschirm-Pixeln genau aneinander (der Himmel ist durchscheinend: jede
-    // Überlappung wäre eine helle Linie quer über den Himmel, jede Lücke eine dunkle)
-    const sc = ctx.getTransform().d || 1, edge = (y: number) => top + Math.round((y - top) * sc) / sc;
-    const y1 = GROUND_Y, yTop = Math.max(top, GROUND_Y - SKY_H);
-    if (top < yTop) { ctx.fillStyle = `rgb(${hi.map(Math.round).join(',')})`; ctx.fillRect(x0, top, w, edge(yTop) - top); }
-    const bh = SKY_H / BANDS;
-    for (let b = 0; b < BANDS; b++) {
-      const by = GROUND_Y - SKY_H + b * bh;
-      if (by + bh < top) continue;
-      const c = mixc(hi, lo, ((b + 1) / BANDS) ** 1.5);
-      ctx.fillStyle = `rgb(${c.map(Math.round).join(',')})`;
-      const e0 = edge(by), e1 = b === BANDS - 1 ? y1 + 0.5 : edge(by + bh);
-      ctx.fillRect(x0, e0, w, e1 - e0);
-    }
+    // Runde 49: EIN Verlauf statt zehn Stufen (die Stufen waren als waagerechte Linien im Abendhimmel zu sehen)
+    const y0 = GROUND_Y - SKY_H, gr = ctx.createLinearGradient(0, y0, 0, GROUND_Y);
+    for (let b = 0; b <= SKY_STOPS; b++) gr.addColorStop(b / SKY_STOPS, `rgb(${mixc(hi, lo, (b / SKY_STOPS) ** 1.5).map(Math.round).join(',')})`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(x0, top, w, GROUND_Y + 0.5 - top);
     ctx.globalAlpha = 1;
 
     // Sterne (Runde 27): zwei Ebenen für Tiefe. Hinten viele feine, matte Punkte, die fast stillstehen; vorne die
@@ -177,6 +184,7 @@ export class Sky {
         glow(ctx, mx, my, 130, '150,140,230', 0.07 * night); // Runde 27: weiter, zarter Hof um den Mond
         glow(ctx, mx, my, 46, '200,190,255', 0.3 * night);
         this.lights.push([mx, my, 60, Math.min(1, night * 1.4)]);
+        this.discs.push([mx, my]);
         this.moon = [mx, my, Math.min(1, night * 1.4)];
         drawSprite(ctx, 'sky', 'moon', 0, mx, my, { scale: 2, alpha: Math.min(1, night * 1.4) });
       }
@@ -190,6 +198,7 @@ export class Sky {
       if (dp > 0 && dp < 1) {
         const sx = cx + (dp - 0.5) * 2 * half, sy = GROUND_Y - 30 - Math.sin(dp * Math.PI) * 190;
         glow(ctx, sx, sy, 70, '255,200,130', 0.4 * Math.max(d, tw));
+        this.discs.push([sx, sy]);
         this.lights.push([sx, sy, 110, 1]);
         drawSprite(ctx, 'sky', 'sun', 0, sx, sy, { scale: 2 });
       }
@@ -212,9 +221,10 @@ export class Sky {
           const y = GROUND_Y - c.y0 - hash(q + 80) * (c.y1 - c.y0);
           if (y + 30 < top) continue;
           const kind = ((i + L) % 3) + 1;
+          const cov = this.covers(x, y, c.sc), an = 0.75 * (1 - de) * c.a, ad = (0.5 + 0.15 * tw) * de * c.a;
           if (warm > 0.03) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y + c.sc, { scale: c.sc, alpha: warm * 0.5 * c.a, tint: '#c47a86' });
-          if (d < 1) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y, { scale: c.sc, alpha: 0.75 * (1 - de) * c.a });
-          if (d > 0) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: (0.5 + 0.15 * tw) * de * c.a });
+          if (d < 1) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y, { scale: c.sc, alpha: an + (1 - an) * cov });
+          if (d > 0) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: ad + (de - ad) * cov });
         }
       }
     }

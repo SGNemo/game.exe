@@ -13,6 +13,7 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { dayPhase, daylight } from './sky';
+import { vnoise } from './chasmart';
 /** Runde 27: wie stark der Himmel beim Blitz aufleuchtet (vorher 0,28 fast weiß). */
 export const SKY_FLASH = 0.1;
 
@@ -39,6 +40,36 @@ function snowTile(): HTMLCanvasElement | null {
 }
 
 const hash = (n: number) => { const x = Math.sin(n * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
+
+/**
+ * Runde 49: Lage eines Wetter-Teilchens (Tropfen, Flocke, Schwade): fest in der Welt, wiederholt sich alle `span`
+ * Pixel ab `lo`. Vorher hing es an der Kamera und wanderte beim seitlichen Scrollen über das Dorf mit. Rein.
+ */
+export function wrapX(a: number, span: number, lo: number): number {
+  return ((a - lo) % span + span) % span + lo;
+}
+
+/** Runde 49: eine Nebelschwade als weiches, gerastertes Pixel-Bild (vorher drei Rechtecke mit harten Kanten). */
+const MIST_W = 260, MIST_H = 26;
+const mistImg = new Map<string, HTMLCanvasElement>();
+function mistTile(rgb: string): HTMLCanvasElement | null {
+  let cv = mistImg.get(rgb);
+  if (cv || typeof document === 'undefined') return cv ?? null;
+  cv = document.createElement('canvas');
+  cv.width = MIST_W; cv.height = MIST_H;
+  const c = cv.getContext('2d');
+  if (!c) return null;
+  const col = rgb.split(',').map(Number), d = c.createImageData(MIST_W, MIST_H);
+  for (let y = 0; y < MIST_H; y++) for (let x = 0; x < MIST_W; x++) {
+    const u = x / MIST_W * 2 - 1, mid = MIST_H / 2 + (vnoise(x / 34, 0.5, 9) - 0.5) * 9, q = (y - mid) / (MIST_H * 0.36);
+    const a = Math.max(0, 1 - u * u) * Math.max(0, 1 - q * q) * (0.55 + 0.45 * vnoise(x / 19, y / 5, 4)), o = (y * MIST_W + x) * 4;
+    for (let k = 0; k < 3; k++) d.data[o + k] = col[k];
+    d.data[o + 3] = Math.round(255 * a);
+  }
+  c.putImageData(d, 0, 0);
+  mistImg.set(rgb, cv);
+  return cv;
+}
 
 interface Star { x: number; y: number; tx: number; ty: number; t: number; land: number; life: number; ph: number }
 /** Runde 48: So hoch über dem Boden reicht das Wetter; ab VEIL_FULL läuft es weich aus, damit das All frei bleibt. */
@@ -74,6 +105,8 @@ function skyVeil(ctx: CanvasRenderingContext2D, x0: number, w: number, viewTop: 
 interface Bolt { x: number; pts: [number, number][]; branch: [number, number][]; t: number }
 
 export class Weather {
+  /** Runde 49: Wetter-Schleier am Horizont der letzten Zeichnung; surface.ts färbt die fernen Berge damit */
+  haze: { rgb: number[]; a: number } | null = null;
   id: WeatherId = 'klar';
   /** Stärke 0..1 (blendet ein und aus) */
   k = 0;
@@ -249,6 +282,7 @@ export class Weather {
   /** Hinter Dorf und Bergen: Himmel trüben, Regenbogen. */
   renderBack(ctx: CanvasRenderingContext2D) {
     const g = this.g, v = g.view;
+    this.haze = null;
     if (v.y0 >= GROUND_Y || this.k <= 0) return;
     const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - VEIL_TOP);
     const id = this.id;
@@ -259,6 +293,7 @@ export class Weather {
       const dense = id === 'gewitter' ? 2.5 : id === 'sturm' ? 1.7 : 1;
       // Runde 48: ein weicher Verlauf, fest am Himmel statt an der Kamera (vorher sechs überlappende Streifen: Linien,
       // die beim Scrollen wanderten), der nach oben ausläuft, bevor das All beginnt (vorher harte Kante)
+      this.haze = { rgb: col.split(',').map(Number), a: Math.min(0.68, 0.15 * dense) * this.k };
       skyVeil(ctx, x0, w, v.y0, col, y => Math.min(0.68, (0.28 - 0.175 * Math.max(0, y)) * dense) * this.k);
     }
     // dicke Wolken ziehen mit dem Wind über den Himmel (Regen, Sturm, Gewitter)
@@ -269,7 +304,7 @@ export class Weather {
         const y = GROUND_Y - 115 - hash(i + 32) * 120;
         if (y + 40 < top) continue;
         const lit = this.flash > 0 && id === 'gewitter' ? this.flash : 0;
-        drawSprite(ctx, 'sky_cloud', 'night_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.85 * this.k });
+        drawSprite(ctx, 'sky_cloud', 'night_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: (0.85 + 0.15 * g.sky.covers(x, y, 3 + (i % 2))) * this.k });
         if (lit > 0.05) drawSprite(ctx, 'sky_cloud', 'day_' + ((i % 3) + 1), 0, x, y, { scale: 3 + (i % 2), alpha: 0.22 * lit * this.k });
       }
     }
@@ -311,7 +346,7 @@ export class Weather {
         const sp = (260 + hash(i) * 120) * (heavy > 1 ? 1.25 : 1);
         const fy = (hash(i + 7) * VEIL_TOP + t * sp) % VEIL_TOP;
         if (hiddenFall(fy, v.y0, i)) continue;
-        const x = ((hash(i + 3) * span + t * 40 + fy / sp * drift - g.camX * 0.2) % span + span) % span + x0 - 80;
+        const x = wrapX(hash(i + 3) * span + t * 40 + fy / sp * drift, span, x0 - 80);
         const y = fy + GROUND_Y - VEIL_TOP;
         if (slant) { ctx.fillRect(Math.round(x), Math.round(y), 1, 3); ctx.fillRect(Math.round(x) + slant, Math.round(y) + 3, 1, 3); }
         else ctx.fillRect(Math.round(x), Math.round(y), 1, 5);
@@ -323,7 +358,7 @@ export class Weather {
       const n = Math.round(26 * many * k), span = w + 300, dir = Math.sign(this.wind) || 1;
       for (let i = 0; i < n; i++) {
         const len = 14 + hash(i + 50) * 30, sp = 220 + hash(i + 51) * 200;
-        const x = ((hash(i + 52) * span + t * sp * dir) % span + span) % span + x0 - 150;
+        const x = wrapX(hash(i + 52) * span + t * sp * dir, span, x0 - 150);
         const y = GROUND_Y - 6 - hash(i + 53) * Math.min(h, 220) + Math.sin(t * 2 + i) * 3;
         const sc = style === 'sand' ? '240,170,110' : style === 'spray' ? '190,225,255' : '220,230,255';
         ctx.fillStyle = `rgba(${sc},${(style === 'sand' || style === 'blizzard' ? 0.18 : 0.1) + 0.12 * hash(i + 54)})`;
@@ -336,7 +371,7 @@ export class Weather {
         const sp = 18 + hash(i) * 18;
         const fy = (hash(i + 7) * VEIL_TOP + t * sp) % VEIL_TOP;
         if (hiddenFall(fy, v.y0, i)) continue;
-        const x = ((hash(i + 3) * span + Math.sin(t * 0.8 + i) * 10 + fy / sp * this.wind * 40 - g.camX * 0.1) % span + span) % span + x0 - 40;
+        const x = wrapX(hash(i + 3) * span + Math.sin(t * 0.8 + i) * 10 + fy / sp * this.wind * 40, span, x0 - 40);
         const y = fy + GROUND_Y - VEIL_TOP;
         ctx.fillStyle = i % 4 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(220,230,255,0.75)';
         if (style === 'glitter') {
@@ -352,13 +387,13 @@ export class Weather {
       // Nebelschwaden: breite, flache Bänder ziehen langsam vorbei
       for (let i = 0; i < 7; i++) {
         const bw = 220 + hash(i) * 200, span = w + bw * 2;
-        const x = ((hash(i + 11) * span + t * (6 + hash(i + 2) * 8)) % span + span) % span + x0 - bw;
+        const x = wrapX(hash(i + 11) * span + t * (6 + hash(i + 2) * 8), span, x0 - bw);
         const y = GROUND_Y - 8 - hash(i + 5) * 70;
-        for (let s = 0; s < 3; s++) {
-          const nc = style === 'seafog' ? '190,215,240' : style === 'shimmer' ? '200,170,255' : style === 'frost' ? '225,240,255' : '210,200,235';
-          ctx.fillStyle = `rgba(${nc},${(0.08 - s * 0.02) * k * (style === 'seafog' ? 1.6 : 1)})`;
-          ctx.fillRect(Math.round(x + s * 12), Math.round(y - 6 + s * 3), Math.round(bw - s * 24), 10 - s * 3);
-        }
+        const mist = mistTile(style === 'seafog' ? '190,215,240' : style === 'shimmer' ? '200,170,255' : style === 'frost' ? '225,240,255' : '210,200,235');
+        if (!mist) continue;
+        ctx.globalAlpha = Math.min(1, 0.2 * k * (style === 'seafog' ? 1.6 : 1));
+        ctx.drawImage(mist, Math.round(x), Math.round(y - MIST_H / 2), Math.round(bw), MIST_H);
+        ctx.globalAlpha = 1;
       }
     }
     if (k > 0 && style) this.renderStyle(ctx, style, x0, w, h, many);
@@ -400,7 +435,7 @@ export class Weather {
       const n = Math.round(260 * many * k), span = w + 200;
       for (let i = 0; i < n; i++) {
         const sp = 160 + hash(i + 70) * 220;
-        const x = ((hash(i + 71) * span + t * sp * dir) % span + span) % span + x0 - 100;
+        const x = wrapX(hash(i + 71) * span + t * sp * dir, span, x0 - 100);
         const y = GROUND_Y - 2 - hash(i + 72) * Math.min(h, 160) + Math.sin(t * 3 + i) * 4;
         ctx.fillStyle = i % 3 ? 'rgba(240,190,120,0.7)' : 'rgba(200,120,70,0.7)';
         ctx.fillRect(Math.round(x), Math.round(y), i % 4 ? 2 : 4, 1);
@@ -412,7 +447,7 @@ export class Weather {
         const sp = 140 + hash(i + 80) * 160;
         const fy = (hash(i + 81) * VEIL_TOP + t * (30 + hash(i) * 30)) % VEIL_TOP;
         if (hiddenFall(fy, g.view.y0, i)) continue;
-        const x = ((hash(i + 82) * span + t * sp * dir) % span + span) % span + x0 - 100;
+        const x = wrapX(hash(i + 82) * span + t * sp * dir, span, x0 - 100);
         ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.85)' : 'rgba(210,225,255,0.7)';
         ctx.fillRect(Math.round(x), Math.round(fy + GROUND_Y - VEIL_TOP), i % 5 ? 3 : 5, i % 3 ? 1 : 2);
       }
@@ -422,7 +457,7 @@ export class Weather {
       const cols = ['#c0702a', '#a04a2a', '#d08a3a', '#e0b040'];
       for (let i = 0; i < n; i++) {
         const sp = (this.id === 'sturm' ? 120 : 30) + hash(i + 90) * 60;
-        const x = ((hash(i + 91) * span + t * sp * dir) % span + span) % span + x0 - 80;
+        const x = wrapX(hash(i + 91) * span + t * sp * dir, span, x0 - 80);
         const y = GROUND_Y - 4 - ((hash(i + 92) * Math.min(h, 200) + Math.sin(t * 2 + i) * 18 + t * 12) % Math.min(h, 200));
         ctx.fillStyle = cols[i % 4];
         const flip = Math.sin(t * 6 + i) > 0;
@@ -433,7 +468,7 @@ export class Weather {
       const n = Math.round(90 * many * k), span = w + 200;
       for (let i = 0; i < n; i++) {
         const sp = 200 + hash(i + 100) * 160;
-        const x = ((hash(i + 101) * span + t * sp * dir) % span + span) % span + x0 - 100;
+        const x = wrapX(hash(i + 101) * span + t * sp * dir, span, x0 - 100);
         const y = GROUND_Y - 3 - hash(i + 102) * 70 - Math.abs(Math.sin(t * 2 + i)) * 10;
         ctx.fillStyle = i % 2 ? 'rgba(220,240,255,0.6)' : 'rgba(150,200,240,0.5)';
         ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
@@ -444,7 +479,7 @@ export class Weather {
       for (let i = 0; i < n; i++) {
         const tw = Math.sin(t * 3 + i * 2.3);
         if (tw < 0.6) continue;
-        const x = x0 + hash(i + 110) * w, y = GROUND_Y - 4 - hash(i + 111) * Math.min(h, 160);
+        const x = wrapX(hash(i + 110) * w, w, x0), y = GROUND_Y - 4 - hash(i + 111) * Math.min(h, 160);
         ctx.fillStyle = i % 2 ? '#7ef0e0' : '#e0c8ff';
         ctx.globalAlpha = (tw - 0.6) * 2.5 * k;
         ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
