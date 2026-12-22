@@ -12,6 +12,7 @@ import { BLOCK } from './field';
 import { vnoise2, SUB, type CaveMap } from './cavemix';
 import { ALL_CAVES, hash } from './scenery';
 import { paintAmber, paintAreal, AREAL_DETAIL_KINDS, type ArealDetailKind } from './arealdetail';
+import { vistaStyleOf } from './deepvista';
 import { runSlice, runAll, type Job } from './slicejob';
 
 /** Welt-Pixel je Bild-Pixel des Relief-Bilds. */
@@ -173,6 +174,7 @@ export class BackWall {
   private *rebuild(f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, key: string, dims: string): Job<void> {
     const c = this.spare ?? document.createElement('canvas');
     const major = yield* this.paintInto(c, f, map, farOf);
+    const soft = this.softNext;
     const W = this.lastW, H = this.lastH;
     yield;
     yield* this.addRelief(c, f, map);
@@ -184,7 +186,7 @@ export class BackWall {
       yield* this.calmPaint(s, c, W, H);
       this.shownSpare = this.shown; this.shown = s; this.shownKey = sk; this.shownBase = key;
     }
-    this.spare = this.cv; this.cv = c; this.cvW = W; this.cvH = H; this.key = key; this.dims = dims; this.major = major;
+    this.spare = this.cv; this.cv = c; this.cvW = W; this.cvH = H; this.key = key; this.dims = dims; this.major = major; this.soft = soft;
   }
 
   /**
@@ -219,6 +221,9 @@ export class BackWall {
    */
   calmSat: Float32Array | null = null;
   calmTag = '';
+  /** Runde 48: weiche Fläche (halbe Auflösung, ab Feld-Ecke) der großen Höhlen mit ferner Kulisse, passend zum gezeigten Bild. */
+  soft = new Map<number, HTMLCanvasElement>();
+  private softNext = new Map<number, HTMLCanvasElement>();
   /** Runde 45: Aussehen je Welt (weltlook.ts) malt einmal je Feld Farbton und ferne Dinge ins fertige Bild. */
   toneTag = '';
   toneFn: ((c: HTMLCanvasElement, w: number, h: number) => void) | null = null;
@@ -340,6 +345,17 @@ export class BackWall {
     };
     x.imageSmoothingEnabled = false;
     fill(x, order[0]);
+    // Runde 48: gleiche weiche Fläche auch für die ferne Kulisse der tiefen Höhlen (die malt jedes Bild live)
+    const vis = new Map<number, CanvasRenderingContext2D>();
+    this.softNext = new Map();
+    const visOf = (ci: number, full: boolean) => {
+      const v = document.createElement('canvas');
+      v.width = Math.ceil(W / WALL_PX); v.height = Math.ceil(H / WALL_PX);
+      const vx = v.getContext('2d')!;
+      if (full) vx.fillRect(0, 0, v.width, v.height);
+      vis.set(ci, vx); this.softNext.set(ci, v);
+    };
+    if (vistaStyleOf(ALL_CAVES[order[0]].id)) visOf(order[0], true);
     if (order.length < 2) return major;
     const tmp = document.createElement('canvas');
     tmp.width = W; tmp.height = H;
@@ -372,6 +388,8 @@ export class BackWall {
       yield;
       mx.clearRect(0, 0, mw, mh);
       mx.putImageData(md, 0, 0);
+      for (const vx of vis.values()) { vx.globalCompositeOperation = 'destination-out'; vx.drawImage(mc, 0, 0, bw, bh, p0x, p0y, bw, bh); }
+      if (major.has(ci) && vistaStyleOf(ALL_CAVES[ci].id)) { visOf(ci, false); vis.get(ci)!.drawImage(mc, 0, 0, bw, bh, p0x, p0y, bw, bh); }
       const X = p0x * WALL_PX, Y = p0y * WALL_PX, BW = bw * WALL_PX, BH = bh * WALL_PX;
       tx.globalCompositeOperation = 'source-over';
       tx.clearRect(0, 0, BW, BH);

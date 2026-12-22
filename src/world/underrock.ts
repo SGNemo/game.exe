@@ -337,7 +337,13 @@ export function* slabJob(x: CanvasRenderingContext2D, W: number, H: number, cell
       let tx = mod(ox, T.W);
       for (let px = 0, q = y * W * 4; px < W; px++, q += 4, tx = tx + 1 === T.W ? 0 : tx + 1) {
         if (mask && !mask(px, y)) continue;
-        const l = T.px[row + tx] * 4, al = lut[l + 3], da = d[q + 3] / 255 * (1 - al), oa = al + da;
+        const l = T.px[row + tx] * 4, al = lut[l + 3];
+        if (d[q + 3] === 255) { // deckender Grund (fast immer): ohne Teilen
+          const k = 1 - al;
+          d[q] = lut[l] + d[q] * k + 0.5; d[q + 1] = lut[l + 1] + d[q + 1] * k + 0.5; d[q + 2] = lut[l + 2] + d[q + 2] * k + 0.5;
+          continue;
+        }
+        const da = d[q + 3] / 255 * (1 - al), oa = al + da;
         if (oa <= 0) continue;
         d[q] = (lut[l] + d[q] * da) / oa + 0.5;
         d[q + 1] = (lut[l + 1] + d[q + 1] * da) / oa + 0.5;

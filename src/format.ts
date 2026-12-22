@@ -17,7 +17,8 @@ export function fmt(n: number): string {
   // jenseits der Kürzel: Münzstufen-Namen (je ×1 Mio) statt „3,29e63“
   const t = Math.min(TIER_NAMES.length - 1, Math.floor(Math.log10(n) / 6 + 1e-9));
   const v = n / Math.pow(1e6, t);
-  if (v >= 1e6) { const exp = Math.floor(Math.log10(n)); return trimDec(n / Math.pow(10, exp), 2) + 'e' + exp; }
+  // Runde 48: über der letzten Stufe die Stufen stapeln („4,31K Rubin-Kosmos“) statt „4,31e105“
+  if (v >= 1e6) return fmt(v) + '-' + TIER_NAMES[t];
   return fmt(v) + ' ' + TIER_NAMES[t];
 }
 

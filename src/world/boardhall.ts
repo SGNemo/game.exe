@@ -500,7 +500,7 @@ export class BoardHall {
     const key = `${sk}|${ux}|${uy}|${uw}|${uh}|${fl}|${fr}|${fh}`;
     const i0 = Math.floor((v.x0 - ux) / S), i1 = Math.floor((v.x1 - ux) / S);
     const j0 = Math.floor((Math.max(0, v.y0) - uy) / S), j1 = Math.floor((v.y1 - uy) / S);
-    let busy = false;
+    let busy = false, shown = 0;
     const frame = (this.chunkFrame = (this.chunkFrame + 1) | 0);
     ctx.save();
     ctx.beginPath();
@@ -523,7 +523,8 @@ export class BoardHall {
       // Runde 45: Das Bild hängt nur am Gestein und daran, welche Deko wegfällt. Wächst das
       // Feld und ändert sich davon nichts, bleibt die Kachel (vorher wurden dann alle neu gemalt).
       let look = e?.look ?? '';
-      if (!e || e.key !== key) {
+      // Plan nur ausrechnen, wenn er gebraucht wird: fehlende Kacheln warten, bis sie dran sind
+      if (e ? e.key !== key : !busy) {
         look = `${sk}|${keepSide(planSide(i, j, SIDE_SEED, S), skip)}`;
         if (e && e.look === look) e.key = key;
       }
@@ -548,7 +549,7 @@ export class BoardHall {
           this.chunks.set(id, e);
         } else busy = true;
       }
-      if (e) { e.used = frame; ctx.drawImage(e.cv, wx, wy); }
+      if (e) { shown++; e.used = frame; ctx.drawImage(e.cv, wx, wy); }
       else if (this.solidPat) {
         this.solidPat.setTransform(new DOMMatrix().translate(bx0, uy));
         ctx.fillStyle = this.solidPat; ctx.fillRect(wx, wy, S, S);
@@ -557,9 +558,11 @@ export class BoardHall {
     ctx.imageSmoothingEnabled = sm;
     ctx.restore();
     // Speicher begrenzen: lange nicht gezeigte Kacheln weg
-    if (this.chunks.size > 140) {
+    // Runde 48: nie gezeigte wegwerfen. Weit rausgezoomt sind auf 2560x1440 über 140 im Bild, die wurden sonst endlos neu gemalt.
+    const keep = Math.max(110, shown + 20);
+    if (this.chunks.size > keep + 30) {
       const old = [...this.chunks.entries()].sort((a, b2) => a[1].used - b2[1].used);
-      for (let k = 0; k < old.length - 110; k++) this.chunks.delete(old[k][0]);
+      for (let k = 0; k < old.length - keep; k++) this.chunks.delete(old[k][0]);
     }
   }
   private chunkFrame = 0;

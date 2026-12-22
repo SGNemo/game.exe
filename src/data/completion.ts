@@ -3,7 +3,7 @@
 // Neue Spielbereiche (Tiergarten, Expedition, Achievements ...) hängen hier einfach einen Teil an.
 import { MAX_RANK, RANKS, rankOf } from './expquest';
 import type { GameState } from '../state';
-import { CARDS } from './cards';
+import { CORE_CARDS } from './cards';
 import { levelFor } from './levels';
 import { KERN_UPS } from './progress';
 import { RELICS } from './treasure';
@@ -45,8 +45,8 @@ export const COMPLETION_PARTS: CompletionPart[] = [
   { id: 'kern', name: 'Kernbrüche', weight: 1, goal: `${COMPLETE.kern} Kernbrüche`, prog: s => clamp01(s.kern.count / COMPLETE.kern) },
   { id: 'kerntree', name: 'Kern-Baum', weight: 1, goal: 'alle begrenzten Kern-Upgrades voll',
     prog: s => clamp01(CAPPED_KERN.reduce((a, k) => a + Math.min(k.max!, s.kern.ups[k.id] || 0), 0) / CAPPED_KERN.reduce((a, k) => a + k.max!, 0)) },
-  { id: 'cards', name: 'Karten', weight: 1, goal: `alle ${CARDS.length} Karten auf Level ${COMPLETE.cardLevel}`,
-    prog: s => avg(CARDS.map(c => clamp01(levelFor(s.cardCopies[c.id] || 0) / COMPLETE.cardLevel))) },
+  { id: 'cards', name: 'Karten', weight: 1, goal: `alle ${CORE_CARDS.length} Karten auf Level ${COMPLETE.cardLevel}`,
+    prog: s => avg(CORE_CARDS.map(c => clamp01(levelFor(s.cardCopies[c.id] || 0) / COMPLETE.cardLevel))) },
   { id: 'relics', name: 'Fundstücke', weight: 1, goal: `alle ${RELICS.length} Fundstücke auf Level ${COMPLETE.relicLevel}`,
     prog: s => avg(RELICS.map(r => clamp01(levelFor(s.relics[r.id] || 0) / COMPLETE.relicLevel))) },
   { id: 'zoo', name: 'Tiergarten', weight: 1, goal: `alle ${BASE_ANIMALS.length} Tiere auf Freundschaft ${COMPLETE.animalLevel}`,

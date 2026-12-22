@@ -5,7 +5,7 @@
  * Rest mit. Merkt sich nichts im Spielstand außer dem Laden der Kraft (`s.welt.kraft`).
  */
 import { weltArt } from '../data/weltfx';
-import { FLUT, flutLevel, GLUT, GOLD, KLANG, KRAFT_SEC, kraftReady, RANKE, regelOf, stepKraft } from '../data/weltregel';
+import { FLUT, flutLevel, GLUT, GOLD, KLANG, KRAFT_SEC, kraftReady, RANKE, regelOf, regelPow, stepKraft, WELT_CARD } from '../data/weltregel';
 import { sfx, type SfxName } from '../sfx';
 import { h3 } from './ambience';
 import { RectBatch } from './batch';
@@ -49,10 +49,23 @@ export class WeltRegelWelt {
   private wet = 0;
   private batch = new RectBatch();
   private deep = 0;
+  /** Runde 48: Stärke jeder Regel (eigene Welt 1+, mit Weltkarte auch in anderen Welten, sonst 0) */
+  private pw: Record<string, number> = {};
+  private any = false;
 
   constructor(private g: Game) {}
 
   private get id(): WeltId | '' { return (weltArt(this.g.s)?.id as WeltId | undefined) ?? ''; }
+  private on(rule: WeltId): number { return this.pw[rule] || 0; }
+  private syncPow() {
+    const s = this.g.s, cur = this.id;
+    this.any = false;
+    for (const rule in WELT_CARD) {
+      const p = cur ? regelPow(rule, cur, s.cards) : 0;
+      this.pw[rule] = p;
+      if (p > 0) this.any = true;
+    }
+  }
 
   update(dt: number) {
     const g = this.g, w = g.s.welt;
@@ -62,11 +75,12 @@ export class WeltRegelWelt {
       this.field = f;
       this.waves = []; this.gild.clear(); this.vines.clear(); this.klang.clear(); this.klangCols = 0;
     }
-    if (f.appear < 1) return;
-    if (stepKraft(w, dt, g.headless)) this.kraft(false);
-    if (id === 'amethyst') this.stepKlang(dt);
-    else if (id === 'tuerkis') this.stepFlut(dt);
-    else if (id === 'rosen') this.stepVines(dt);
+    this.syncPow();
+    if (f.appear < 1 || !id) return;
+    if (stepKraft(w, dt, g.headless, g.st.kraftRate)) this.kraft(false);
+    if (this.on('amethyst')) this.stepKlang(dt);
+    if (this.on('tuerkis')) this.stepFlut(dt);
+    if (this.on('rosen')) this.stepVines(dt);
   }
 
   /** Weltenkraft auslösen (Klick oder von selbst). */
@@ -116,23 +130,23 @@ export class WeltRegelWelt {
 
   /** Ein Block ist gebrochen (aus game.breakBlock). `special` = seine Sonderart vorher. */
   onBreak(i: number, special: string) {
-    const g = this.g, id = this.id;
-    if (!id || this.deep > 4) return;
+    const g = this.g;
+    if (!this.any || this.deep > 4) return;
     this.deep++;
     try {
       const f = g.field;
-      if (id === 'amethyst') { if (this.klang.delete(i)) this.ringAt(i, 0); }
-      else if (id === 'gold') {
-        if (special !== 'gold') return;
+      if (this.on('amethyst') && this.klang.delete(i)) this.ringAt(i, 0);
+      if (this.on('gold') && special === 'gold') {
         const gen = this.gild.get(i) ?? 0;
         this.gild.delete(i);
-        if (gen < GOLD.gen) for (const j of f.neighbors(i)) if (this.plain(j) && rnd() < GOLD.chance) this.toGold(j, gen + 1);
-      } else if (id === 'rosen') {
-        if (this.vines.delete(i) && !g.headless) {
-          const [x, y] = f.center(i), pal = DRUSEN_PAL.rosen;
-          g.chips(x, y, pal[1], 5); g.chips(x, y, pal[0], 3);
-        }
-      } else if (id === 'glut' && rnd() < GLUT.chance) {
+        const ch = Math.min(0.6, GOLD.chance * this.on('gold'));
+        if (gen < GOLD.gen) for (const j of f.neighbors(i)) if (this.plain(j) && rnd() < ch) this.toGold(j, gen + 1);
+      }
+      if (this.on('rosen') && this.vines.delete(i) && !g.headless) {
+        const [x, y] = f.center(i), pal = DRUSEN_PAL.rosen;
+        g.chips(x, y, pal[1], 5); g.chips(x, y, pal[0], 3);
+      }
+      if (this.on('glut') && rnd() < GLUT.chance * this.on('glut')) {
         const nb = f.neighbors(i).filter(j => f.isMinable(j) && !g.burning.has(j));
         if (nb.length) {
           const j = nb[Math.floor(rnd() * nb.length)];
@@ -145,9 +159,9 @@ export class WeltRegelWelt {
   /** Erz-Faktor eines Blocks, vor onBreak gefragt. */
   valueMult(i: number): number { return this.vines.size && this.vines.has(i) ? RANKE.mult : 1; }
   /** Runde 48: Höhe der Flut 0 … 1 (nur Ton/Optik). */
-  get flutQ(): number { return this.flutT >= 0 && this.id === 'tuerkis' ? flutLevel(this.flutT) * (this.flutBig ? 1 : FLUT.high) : 0; }
+  get flutQ(): number { return this.flutT >= 0 && this.on('tuerkis') ? flutLevel(this.flutT) * (this.flutBig ? 1 : FLUT.high) : 0; }
   /** Lauf-Tempo der Krümel (Flut). */
-  get speedMult(): number { return this.flutT >= 0 && this.id === 'tuerkis' ? 1 + (FLUT.speed - 1) * flutLevel(this.flutT) : 1; }
+  get speedMult(): number { return this.flutT >= 0 && this.on('tuerkis') ? 1 + (FLUT.speed - 1) * flutLevel(this.flutT) : 1; }
 
   // ---------------- Gold ----------------
   private toGold(i: number, gen: number) {
@@ -163,7 +177,7 @@ export class WeltRegelWelt {
   // ---------------- Amethyst ----------------
   private isKlang(i: number): boolean {
     const f = this.g.field;
-    return h3(i % f.cols, Math.floor(i / f.cols), (f.seed ^ (f.layer * 131)) & 0xffff) < KLANG.share && this.plain(i);
+    return h3(i % f.cols, Math.floor(i / f.cols), (f.seed ^ (f.layer * 131)) & 0xffff) < KLANG.share * this.on('amethyst') && this.plain(i);
   }
   private ringAt(i: number, t: number) {
     const [x, y] = this.g.field.center(i);
@@ -196,9 +210,10 @@ export class WeltRegelWelt {
     const g = this.g, f = g.field;
     if (this.wet > 0) this.wet -= dt;
     if (this.flutT < 0) {
+      const every = FLUT.every / this.on('tuerkis');
       this.flutWait += dt;
-      if (this.flutWait < FLUT.every) return;
-      this.flutWait -= FLUT.every;
+      if (this.flutWait < every) return;
+      this.flutWait -= every;
       this.flutT = 0; this.flutBig = false; this.soaked = false;
       if (!g.headless && g.camY > 4) sfx('flut');
     }
@@ -229,10 +244,11 @@ export class WeltRegelWelt {
   // ---------------- Rosen ----------------
   private stepVines(dt: number) {
     const g = this.g, f = g.field;
+    const p = this.on('rosen'), every = RANKE.every / p, max = Math.max(1, Math.round(RANKE.max * p));
     this.vineT += dt;
-    while (this.vineT >= RANKE.every) {
-      this.vineT -= RANKE.every;
-      if (this.vines.size >= RANKE.max) continue;
+    while (this.vineT >= every) {
+      this.vineT -= every;
+      if (this.vines.size >= max) continue;
       // lieber an einer Ranke weiterwachsen, sonst irgendwo neu austreiben
       const next: number[] = [];
       if (rnd() < 0.75) for (const i of this.vines.keys()) for (const j of f.neighbors(i)) if (f.exposed[j] && this.plain(j) && !this.vines.has(j)) next.push(j);
@@ -242,7 +258,7 @@ export class WeltRegelWelt {
         if (this.inSight(i)) sfx('ranke', PENTA[i % PENTA.length]);
       }
     }
-    for (const [i, v] of [...this.vines]) {
+    for (const [i, v] of this.vines) { // Löschen beim Durchlaufen ist bei Map erlaubt
       if (g.field !== f) return;
       if (!f.isAlive(i)) { this.vines.delete(i); continue; }
       v.t += dt; v.hit += dt;
@@ -254,9 +270,9 @@ export class WeltRegelWelt {
 
   // ---------------- Bilder ----------------
   render(ctx: CanvasRenderingContext2D) {
-    const g = this.g, id = this.id, f = g.field, t = g.time;
-    if (!id || g.headless || f !== this.field) return;
-    if (id === 'amethyst') {
+    const g = this.g, f = g.field, t = g.time;
+    if (!this.any || g.headless || f !== this.field) return;
+    if (this.on('amethyst')) {
       for (const i of this.klang) {
         if (!(f.hp[i] > 0) || g.fog.hidden(i)) continue;
         const [x, y] = f.center(i);
@@ -278,7 +294,8 @@ export class WeltRegelWelt {
           for (let k = 0; k < n; k++) if (k % 5 < 3) this.batch.add(col, Math.round(w.x + Math.cos(k / n * 6.2832) * r), Math.round(w.y + Math.sin(k / n * 6.2832) * r), 2, 2);
         }
       }
-    } else if (id === 'rosen') {
+    }
+    if (this.on('rosen')) {
       for (const [i, v] of this.vines) {
         if (g.fog.hidden(i) || !f.isAlive(i)) continue;
         const [x, y] = f.center(i);
@@ -288,18 +305,20 @@ export class WeltRegelWelt {
         if (i & 1) { ctx.save(); ctx.translate(x + 8, y - 8); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0); ctx.restore(); }
         else ctx.drawImage(img, x - 8, y - 8);
       }
-    } else if (id === 'tuerkis') this.renderWater(t);
+    }
+    if (this.on('tuerkis')) this.renderWater(ctx, t);
     this.batch.flush(ctx);
   }
 
-  private renderWater(t: number) {
+  private renderWater(ctx: CanvasRenderingContext2D, t: number) {
     const g = this.g, f = g.field, v = g.view, y0 = this.waterY();
     const c0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK)), c1 = Math.min(f.cols - 1, Math.floor((v.x1 - f.left) / BLOCK));
     const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.floor(v.y1 / BLOCK));
     if (c0 > c1 || r0 > r1) return;
     const open = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i] && !g.fog.hidden(i); };
     if (y0 !== null) {
-      const top = Math.floor(y0 / BLOCK);
+      // Wasser-Flächen überlappen sich nie: ein einziger Pfad statt RectBatch (dessen Überlappungs-Prüfung kostet hier viel)
+      const top = Math.floor(y0 / BLOCK), body = new Path2D(), foam = new Path2D();
       for (let y = Math.max(r0, top); y <= r1; y++) {
         const T = y * BLOCK, surf = y === top;
         // je Reihe zusammenhängende offene Stücke: ruhiges, dunkles Türkis, tiefer etwas dichter
@@ -308,13 +327,13 @@ export class WeltRegelWelt {
           let e = x;
           while (e < c1 && open(e + 1, y)) e++;
           const X = Math.round(f.left + x * BLOCK), W = (e - x + 1) * BLOCK;
-          if (!surf) this.batch.add('rgba(22,96,104,0.34)', X, T, W, BLOCK);
+          if (!surf) body.rect(X, T, W, BLOCK);
           else for (let px = 0; px < W; px += 4) {
             const yy = Math.round(y0 + Math.sin((X + px) * 0.09 + t * 1.6) * 1.4);
             const h = T + BLOCK - yy;
             if (h <= 0) continue;
-            this.batch.add('rgba(22,96,104,0.34)', X + px, yy, 4, h);
-            this.batch.add('rgba(122,220,206,0.55)', X + px, yy, 4, 1);
+            body.rect(X + px, yy, 4, h);
+            foam.rect(X + px, yy, 4, 1);
           }
           // Luftblasen steigen auf
           for (let q = x; q <= e; q++) {
@@ -326,6 +345,8 @@ export class WeltRegelWelt {
           x = e;
         }
       }
+      ctx.fillStyle = 'rgba(22,96,104,0.34)'; ctx.fill(body);
+      ctx.fillStyle = 'rgba(122,220,206,0.55)'; ctx.fill(foam);
     }
     // nach der Flut tropft es noch von den nassen Blöcken
     if (this.wet > 0 && g.zoom >= 0.9) for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {

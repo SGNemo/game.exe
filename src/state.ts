@@ -8,6 +8,8 @@ export const BACKUP_KEY = 'kruemelbruch-backup';
 export let migratedOldBalance = false;
 
 import { fixBoons, mergeRule } from './data/boons';
+import { fixWurm } from './data/wurm';
+import { fixKarte } from './data/stollenkarte';
 import { werkYield } from './data/werkhof';
 import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
@@ -280,6 +282,8 @@ export function deserialize(raw: string): GameState | null {
     s.run.boon = fixBoons(s.run.boon); // Runde 34: Boni-Wahl (alte Stände ohne)
     s.run.boon = mergeRule(s.run.boon, s.chal); // Runde 47: laufende Herausforderung wird das Thema des Laufs
     if (!s.run.boon) delete s.run.boon;
+    s.run.wurm = fixWurm(s.run.wurm); if (!s.run.wurm) delete s.run.wurm; // Runde 48
+    s.run.karte = fixKarte(s.run.karte); if (!s.run.karte) delete s.run.karte;
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];

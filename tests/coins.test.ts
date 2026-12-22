@@ -28,7 +28,10 @@ describe('Münzstufen', () => {
   it('riesige Zahlen bleiben in der letzten Stufe und zeigen etwas Lesbares', () => {
     const t = coinSplit(1e200).t;
     expect(t).toBe(COIN_TIERS.length - 1);
-    expect(fmtCoin(1e200)).toMatch(/e\d+/);
+    expect(fmtCoin(1e200)).not.toMatch(/\de\d/);
+    // Runde 48: Endgame-Packpreise (1e105) ohne e-Schreibweise, Stufen gestapelt
+    expect(fmt(4.31e105)).toBe('4,31K Rubin-Kosmos');
+    expect(fmt(1e300)).not.toMatch(/\de\d/);
     expect(fmt(3.29e63)).toBe('3,29K Sternen');
     expect(COIN_TIERS.map(c => c.name)).toEqual(TIER_NAMES);
     expect(coinTierOf(Infinity)).toBe(COIN_TIERS.length - 1);

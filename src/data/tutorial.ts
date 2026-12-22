@@ -116,8 +116,10 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('tiergarten', 'Käfige im Feld: Krümel befreien Tiere. Jedes Tier gibt dir für immer einen Bonus.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
   neu('kernblick', 'Ganz unten wartet der Kern. Brich ihn auf: alles startet neu, aber stärker.', 'Knopf „Kern“ oben', ['#btn-kern']),
   neu('ruhm', 'Besondere Krümel bekommen einen Platz in der Halle.', 'Im Dorf', ['world:village']),
+  neu('grabwurm', 'Klick auf den Knopf, dann ins Feld: Er gräbt dorthin. Mit Futter wird er groß.', 'Knopf neben den Kugeln', ['#wurmbox'], task('Schick den Wurm einmal los', s => (s.run.wurm?.digs || 0) > 0)),
+  neu('stollenkarte', 'Such dir aus, durch welche Gegend es nach unten geht.', 'Knopf „Karte“', ['#btn-karte'], task('Wähle deinen Weg', s => (s.run.karte?.pick || []).some(p => p >= 0))),
   neu('meister', 'Lange Ziele über viele Läufe. Jedes Siegel bringt Splitter.', 'Knopf „Kern“', ['#btn-kern']),
-  neu('tiefkern', 'Neue Stufe im Kern-Baum.', 'Knopf „Kern“', ['#btn-kern']),
+  neu('tiefkern', 'Unter dem Nagelbrett liegt jetzt ein zweites, geschenkt. Im Kern-Baum gibt es neue Äste.', 'Unter dem Nagelbrett', ['world:board', '#btn-kern'], { cam: 'board' }),
   neu('denkmal', 'Denkmäler wachsen mit langen Zielen. Jede Stufe bringt Splitter.', 'Im Dorf, oder Knopf „Kern“', ['world:village', '#btn-kern']),
 ];
 

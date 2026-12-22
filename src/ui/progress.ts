@@ -16,6 +16,8 @@ import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
+import { KERN_WEG } from '../data/kernweg';
+import './stollenkarte.css';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -86,6 +88,15 @@ export function startHeldRun(game: Game) {
   game.banner = { text: 'Neuer Lauf!', sub: `Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(game.s)} m`, life: 4, color: '#ff9a5a' };
 }
 
+/** Runde 48: was jeder Kernbruch zum Spielen mitbringt. */
+function kernWegHtml(count: number): string {
+  if (count >= KERN_WEG.length) return '';
+  return `<h3>Das bringt jeder Kernbruch</h3><div class="kernweg">${KERN_WEG.map(k => {
+    const st = k.n <= count ? 'done' : k.n === count + 1 ? 'next' : 'later';
+    return `<div class="${st}"><i>${st === 'done' ? '✓ hast du' : st === 'next' ? 'als Nächstes' : `${k.n}. Kernbruch`}</i><span data-kw="${k.icon}"></span><b>${esc(k.name)}</b><small>${esc(k.text)}</small></div>`;
+  }).join('')}</div>`;
+}
+
 export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const s = game.s;
   const gain = kernGain(s);
@@ -136,7 +147,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ${head}
     <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
-    ${pane('lauf', sec(hold ? '' : `<h3>Kernbruch</h3>
+    ${pane('lauf', sec(kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
       <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
       <ul class="kernperks">
         <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ${MEMORY_COST === 0.5 ? 'die Hälfte' : Math.round(MEMORY_COST * 100) + ' %'}.</li>
@@ -159,6 +170,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const kshards = p.querySelector<HTMLElement>('.kb-shards');
   const tree = p.querySelector<HTMLElement>('#kerntree');
   if (tree) mountKernTree(game, tree, () => { if (kshards) kshards.textContent = shardsLine(); });
+  for (const x of p.querySelectorAll<HTMLElement>('[data-kw]')) x.appendChild(spriteCanvas('karte_icon', x.dataset.kw!, 2));
   bindMeisterSection(p);
   bindDenkmalSection(p);
   bindWeltSection(game, p, () => openKernMenu(game, 'welt'));
