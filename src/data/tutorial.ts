@@ -115,6 +115,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('wunsch', 'Bau den Wunschbrunnen, klick ihn an und wünsch dir etwas.', 'Im Dorf, Reiter Gebäude', ['tab:bldg', 'world:village'], { ...task('Bau den Wunschbrunnen', s => lv(s, 'wishwell') >= 1), cam: 'village' }),
   neu('tiergarten', 'Käfige im Feld: Krümel befreien Tiere. Jedes Tier gibt dir für immer einen Bonus.', 'Im Feld, danach im Dorf', ['world:field', 'world:village'], { ...task('Befrei dein erstes Tier', s => (s.zoo?.freed || 0) >= 1), cam: 'field' }),
   neu('kernblick', 'Ganz unten wartet der Kern. Brich ihn auf: alles startet neu, aber stärker.', 'Knopf „Kern“ oben', ['#btn-kern']),
+  neu('geode', 'Grabt die Knolle frei, dann bricht sie auf. Das Herz glimmt doppelt!', 'Im Feld, der bunte Schein im Fels', ['#geodebox', 'world:field'], task('Nimm selbst einen Kristall', s => (s.run.geode?.own || 0) > 0)),
   neu('klang', 'Stell Klangsteine ins Feld. Beim Herzschlag bricht alles, was zwischen ihnen liegt.', 'Knopf neben den Kugeln', ['#klangbox'], task('Stell selbst zwei Klangsteine auf', s => (s.run.klang?.own || 0) > 0)),
   neu('ruhm', 'Besondere Krümel bekommen einen Platz in der Halle.', 'Im Dorf', ['world:village']),
   neu('grabwurm', 'Klick auf den Knopf, dann ins Feld: Er gräbt dorthin. Mit Futter wird er groß.', 'Knopf neben den Kugeln', ['#wurmbox'], task('Schick den Wurm einmal los', s => (s.run.wurm?.digs || 0) > 0)),

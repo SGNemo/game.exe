@@ -4,6 +4,7 @@ import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { KLANG_AB, toKern } from './klang';
+import { GEODE_AB } from './geode';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
 import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, DOPPELT_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
@@ -98,6 +99,7 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   },
   tiergarten: byDepth(ZOO_AT),
   kernblick: byDepth(KERNBLICK_DEPTH),
+  geode: byDepth(GEODE_AB),
   klang: s => ({ text: `${KLANG_AB} m über dem Kern · noch ${Math.ceil(Math.max(0, toKern(s) - KLANG_AB))} m`, prog: clamp((s.run?.maxDepth || 0) / Math.max(1, kernDepth(s) - KLANG_AB)) }),
   ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
   // Runde 9: Endgame

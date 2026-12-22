@@ -20,7 +20,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
-## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.335)
+## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.336)
 
 - [x] Forscher-Reisen statt Aufträgen, Forscherhaus im Dorf, Ausstellungs-Regal für Kuriositäten, Geschenk je 20 Erfolge, Farben der Gem-Skins repariert.
 - Ideen: kleine Begebenheit unterwegs (Postkarte vom Trupp), Andenken je Ziel fürs Regal.
@@ -29,6 +29,8 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 Gemessen (Turbo, klug/oft): bis 70 m kommt oft etwas Neues, danach nur noch Sägewerk (75 m) und „Kern in Sicht“ (100 m), dann 50 bis 60 min nichts bis zum Kernbruch.
 - Fertig: **Der Kern schlägt** ab 32 m über dem Kern (108 m im 1. Lauf). Herzschlag alle 2 min, Klangsteine ins Feld stellen, beim Schlag bricht alles dazwischen; dritter Stein bei 120 m, vierter bei 131 m. In jedem Lauf.
+- Fertig: **Riesen-Geode** ab 72 m, danach alle paar Ebenen. Große Knolle im Fels freigraben, sie bricht am Stück auf, dann drei von sechs Kristallen wählen. Der Herzkristall glimmt doppelt.
+- Ideen für die Geode: seltene Doppel-Geode, Sammelregal für die vier Herzkristalle, Tier oder Fossil im Inneren.
 - Ideen dazu: besondere Klangsteine (z. B. Echo = schlägt zweimal), Muster der alten Bergleute nachstellen, Kern antwortet beim Kernbruch auf die Zahl der eigenen Schläge.
 
 ## Runde 49: Basislager und Bauten in der Mine (fertig, v0.10.330)

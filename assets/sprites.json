@@ -230106,6 +230106,174 @@
         }
       }
     },
+    "geode": {
+      "file": "sprites/geode.png",
+      "frameW": 144,
+      "frameH": 112,
+      "frames": 16,
+      "animations": {
+        "zu_citrin": {
+          "frames": [
+            0,
+            1,
+            2
+          ],
+          "fps": 0
+        },
+        "auf_citrin": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "zu_tuerkis": {
+          "frames": [
+            4,
+            5,
+            6
+          ],
+          "fps": 0
+        },
+        "auf_tuerkis": {
+          "frames": [
+            7
+          ],
+          "fps": 0
+        },
+        "zu_amethyst": {
+          "frames": [
+            8,
+            9,
+            10
+          ],
+          "fps": 0
+        },
+        "auf_amethyst": {
+          "frames": [
+            11
+          ],
+          "fps": 0
+        },
+        "zu_rosen": {
+          "frames": [
+            12,
+            13,
+            14
+          ],
+          "fps": 0
+        },
+        "auf_rosen": {
+          "frames": [
+            15
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "geode_kristall": {
+      "file": "sprites/geode_kristall.png",
+      "frameW": 22,
+      "frameH": 30,
+      "frames": 16,
+      "animations": {
+        "citrin0": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "citrin1": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "citrin2": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "citrin_herz": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "tuerkis0": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "tuerkis1": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        },
+        "tuerkis2": {
+          "frames": [
+            6
+          ],
+          "fps": 0
+        },
+        "tuerkis_herz": {
+          "frames": [
+            7
+          ],
+          "fps": 0
+        },
+        "amethyst0": {
+          "frames": [
+            8
+          ],
+          "fps": 0
+        },
+        "amethyst1": {
+          "frames": [
+            9
+          ],
+          "fps": 0
+        },
+        "amethyst2": {
+          "frames": [
+            10
+          ],
+          "fps": 0
+        },
+        "amethyst_herz": {
+          "frames": [
+            11
+          ],
+          "fps": 0
+        },
+        "rosen0": {
+          "frames": [
+            12
+          ],
+          "fps": 0
+        },
+        "rosen1": {
+          "frames": [
+            13
+          ],
+          "fps": 0
+        },
+        "rosen2": {
+          "frames": [
+            14
+          ],
+          "fps": 0
+        },
+        "rosen_herz": {
+          "frames": [
+            15
+          ],
+          "fps": 0
+        }
+      }
+    },
     "forscher": {
       "file": "sprites/forscher.png",
       "frameW": 104,

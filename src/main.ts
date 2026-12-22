@@ -83,6 +83,7 @@ import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
 import { initWurm, updateWurmHud } from './ui/wurm';
 import { initKlang, updateKlangHud } from './ui/klang';
+import { initGeode, updateGeodeHud } from './ui/geode';
 import { initKarte, updateKarteHud } from './ui/stollenkarte';
 import { initWeltKraft, updateWeltKraft } from './ui/weltkraft';
 import { CrewHud } from './ui/status';
@@ -378,7 +379,7 @@ async function start() {
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
   game.onHero = h => showHeroFind(game, h); // Runde 38: Helden-Krümel
-  initWurm(game); initKlang(game); initKarte(game); // Runde 48
+  initWurm(game); initKlang(game); initGeode(game); initKarte(game); // Runde 48
   initBoonHud(game); // Runde 34: Boni-Wahl
   initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
@@ -683,7 +684,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateBoonHud(game, 0.1);
-    updateWurmHud(game); updateKlangHud(game); updateKarteHud(game, 0.1);
+    updateWurmHud(game); updateKlangHud(game); updateGeodeHud(game); updateKarteHud(game, 0.1);
     updateWeltKraft(game);
     updateCollectHud(game);
     updateCosmosHud(game);

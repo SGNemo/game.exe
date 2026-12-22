@@ -87,6 +87,8 @@ export interface RunState {
   karte?: import('./stollenkarte').KarteState;
   /** Runde 49: Herzschlag und Klangsteine (data/klang.ts) */
   klang?: import('./klang').KlangState;
+  /** Runde 49: Riesen-Geoden dieses Laufs (data/geode.ts) */
+  geode?: import('./geode').GeodeState;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
