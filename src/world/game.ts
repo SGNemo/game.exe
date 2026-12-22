@@ -6,7 +6,7 @@ import { boosted } from '../data/specialcap';
 import { WaterFlow } from './waterflow';
 import { BoardHall } from './boardhall';
 import { GLOW_BY_ID, skinTint, trailTint } from '../data/cosmetics';
-import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
+import { drawSprite, ensureSheet, fallbackSheets, hasAnim, hasSheet, sheets } from '../assets';
 import { RARITY, WORKERS, workerSheet } from '../data/cards';
 import { mergeSize, splitWeights, mergeColor } from '../data/merge';
 import { RELICS, relicLevel, rollRelic } from '../data/treasure';
@@ -390,9 +390,6 @@ export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT 
 export const BOLT_SHORT = 40, BOLT_DASH = 14, LASER_REACH = 4, RING_ALPHA = 0.55;
 /** Runde 28: „zu hart“-Aufleuchten ruhiger: Schein und Bild gedämpft, Schein nicht mehr additiv. */
 export const DENY_GLOW = 0.22, DENY_SPRITE = 0.6;
-/** Runde 27: Explosions-Bild ohne weißen Kern (Weiß/Hellgelb werden warmes Bernstein). */
-const COZY_BOOM: Record<string, [number, number, number]> = { '246,236,255': [236, 176, 128], '255,244,184': [250, 196, 122], '255,208,77': [242, 164, 72] };
-registerRecolor('cozyboom', (r, g, b) => COZY_BOOM[`${r},${g},${b}`] ?? null);
 /** Helle Blitz-Farbe gemütlich machen: Weiß wird warm-lila, sehr helle Töne etwas gedämpft (rein, als „r,g,b“). */
 export function cozyRgb(hex: string): string {
   const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
@@ -4009,7 +4006,7 @@ export class Game {
     if (nug) this.push({ k: 'twinkle', x, y: y - 4, vx: 0, vy: -10, life: 0.6, max: 0.6, color: shineOf(oc), size: 2, grav: 0 });
   }
   boom(x: number, y: number, r: number, power: number) {
-    if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(1, r / 16), grav: 0, sprite: 'boom' });
+    if (sheets.explosion) this.push({ k: 'sprite', x, y, vx: 0, vy: 0, life: 0.6, max: 0.6, color: '', size: Math.max(0.5, r / 32), grav: 0, sprite: 'boom' });
     this.flash(x, y, '#ffc890', r * 0.8);
     this.ring(x, y, '#ffb070', r);
     if (this.onScreen(x, y)) sfx('boom');
@@ -4958,12 +4955,12 @@ export class Game {
     };
     for (const p of this.parts) {
       // Runde 14 (Leistung): Partikel außerhalb des Bildes nicht zeichnen (Explosionen sind bis ~size×20 groß)
-      if (!this.inView(p.x, p.y, 40 + p.size * (p.k === 'sprite' ? 24 : 2))) continue;
+      if (!this.inView(p.x, p.y, 40 + p.size * (p.k === 'sprite' ? 48 : 2))) continue;
       const a = Math.max(0, Math.min(1, (p.life / p.max) * 2));
       if (p.k === 'sprite') {
         const a = sheets.explosion.animations.boom;
         const fr = Math.min(a.frames.length - 1, Math.floor((1 - p.life / p.max) * a.frames.length));
-        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true, alpha: BOOM_ALPHA, pal: 'cozyboom' });
+        drawSprite(ctx, 'explosion', 'boom', 0, p.x, p.y, { frame: fr, scale: p.size, smooth: true, alpha: BOOM_ALPHA });
       } else if (p.k === 'frag') {
         const sh = sheets[p.src![0]];
         if (sh) {

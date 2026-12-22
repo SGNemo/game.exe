@@ -52,6 +52,8 @@ const LOOK: Record<InnenStil, Look> = {
 };
 const CURTAIN = ['#8a3a52', '#3a5a8a', '#4a7a4a', '#8a6a2a', '#6a4a8a'];
 /** Himmel im Fenster je Tageszeit [oben, unten] */
+/** Raster für weiche Farb-Übergänge in Pixel-Art */
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const SKY: Record<Tageszeit, [string, string]> = {
   Morgen: ['#4a3a7a', '#d68a7a'], Tag: ['#3a4a8a', '#8a86c0'], Abend: ['#3e2868', '#c86a6a'], Nacht: ['#0e0a22', '#1e1640'],
 };
@@ -71,6 +73,10 @@ interface Fx { x: number; y: number; vx: number; vy: number; life: number; max: 
 
 let offen: HausBlick | null = null;
 
+/** Tupfen auf dem Pilz-Dach: Lage im Dach (−1…1, 0…1) und Radius */
+const TUPFEN: readonly (readonly [number, number, number])[] = [
+  [-0.86, 0.8, 4], [-0.72, 0.56, 2.5], [-0.58, 0.6, 1.6], [-0.5, 0.32, 4.5], [-0.3, 0.2, 2.4], [-0.14, 0.09, 3.4], [0.1, 0.13, 4.6], [0.3, 0.14, 2.2], [0.42, 0.33, 3.8], [0.6, 0.42, 2.4], [0.72, 0.62, 4.4], [0.9, 0.86, 3],
+];
 export function openHausBlick(g: Game, n: number) {
   if (offen) return;
   const p = g.village.props.find(q => q.kind.startsWith('house_') && q.n === n);
@@ -303,10 +309,15 @@ class HausBlick {
     c.clearRect(0, 0, SW, this.sh);
     const L = LOOK[this.stil];
     const px = (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-    // Himmel hinter dem Haus (Bänder statt glattem Verlauf)
+    // Himmel hinter dem Haus: Stufen mit gerastertem Übergang (Runde 51, vorher harte Streifen)
     const [st, sb] = SKY[this.zeit];
     const sky = this.sh - GROUND;
-    for (let b = 0; b < 8; b++) { px(0, Math.floor((sky * b) / 8), SW, Math.ceil(sky / 8) + 1, mix(st, sb, b / 7)); }
+    const N = 14, stufen = Array.from({ length: N + 1 }, (_, b) => mix(st, sb, b / N));
+    for (let y = 0; y < sky; y++) {
+      const v = (y / sky) * N, b = Math.floor(v);
+      px(0, y, SW, 1, stufen[b]);
+      for (let k = 0; k < 4; k++) if (v - b > (BAYER4[(y & 3) * 4 + k] + 0.5) / 16) { c.fillStyle = stufen[b + 1]; for (let x = k; x < SW; x += 4) c.fillRect(x, y, 1, 1); }
+    }
     if (this.zeit === 'Nacht' || this.zeit === 'Abend') for (let i = 0; i < 40; i++) {
       const h = hashN(i * 7 + 3), x = h % SW, y = (h >>> 9) % Math.max(10, sky - 30);
       if (x > HX - 4 && x < HX + RW + 2 * WALL + 4) continue;
@@ -467,8 +478,18 @@ class HausBlick {
         const row = Math.floor((y - peak) / 3);
         const tile = ((x + (row % 2) * 3) % 6 === 0) || (y - peak) % 3 === 0;
         let col = edge ? L.dach[0] : tile ? L.dach[0] : x < mid ? L.dach[2] : L.dach[1];
-        if (pilz && !edge && hashN(Math.floor(x / 5) * 13 + Math.floor(y / 4) * 7) % 7 === 0) col = '#e8dcc8';
-        if (!edge && !tile && (y - peak) % 3 === 1 && x < mid - 2) col = L.dachHell;
+        if (pilz && !edge) {
+          // Pilz-Hut statt Ziegel: weiche Lamellen-Tönung und runde Tupfen mit Rand und Schatten
+          const n = Math.sin(x * 0.19 + y * 0.31) + Math.sin(x * 0.07 - y * 0.23), k = hashN(x * 11 + y * 37) % 21;
+          col = x < mid - w * 0.25 ? (n > 0.9 ? L.dachHell : L.dach[2]) : n > 0.7 ? L.dach[2] : L.dach[1];
+          if (k === 0) col = L.dach[0];
+          if (y > base) col = L.dach[0];
+          for (const [tx, ty, r] of TUPFEN) {
+            const dx = (x + 0.5 - (mid + tx * half)) / r, dy = (y + 0.5 - (peak + ty * (base - peak))) / (r * 0.75), q = dx * dx + dy * dy;
+            if (q > 1.35 || q > 1 && r < 2) continue;
+            col = q > 1 ? L.dach[0] : dx + dy > 0.65 ? '#a89a94' : dx + dy < -0.5 ? '#eadfcc' : '#cfc0b0';
+          }
+        } else if (!edge && !tile && (y - peak) % 3 === 1 && x < mid - 2) col = L.dachHell;
         px(x, y, 1, 1, col);
       }
     }
