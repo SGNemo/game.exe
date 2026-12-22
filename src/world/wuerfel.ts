@@ -273,8 +273,11 @@ export class DiceGame {
     p(-3, 7, 6, 3, '#7a3a2a'); p(-2, 4, 4, 3, '#7a3a2a');
     p(-3, 7, 1, 3, '#a05a3a'); p(-2, 4, 1, 3, '#a05a3a');
     p(2, 7, 1, 3, '#5a2a1e'); p(1, 4, 1, 3, '#5a2a1e');
-    // Naht und kleiner Stern
-    p(-2, 5, 4, 1, '#c8a060'); p(0, 7, 1, 1, '#f0d890');
+    // Naht und kleiner Stern; Runde 51 (Nahansicht): Mittelton im Leder, Steppstiche, Fuß-Band
+    p(-2, 7, 1, 3, '#8e4632'); p(-1, 4, 1, 3, '#8e4632');
+    p(-2, 5, 4, 1, '#c8a060'); p(-2, 5, 1, 1, '#e0c080'); p(1, 5, 1, 1, '#a07a40');
+    p(-1, 8, 1, 1, '#5a2a1e'); p(1, 8, 1, 1, '#5a2a1e');
+    p(0, 7, 1, 1, '#f0d890');
   }
 
   /** Würfel 7x7 (Sprite-Pixel) mit dunklem Rand, unten links bei (x, bottom). Augen auf 1/3/5, Licht oben links. */
@@ -284,6 +287,8 @@ export class DiceGame {
     ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x, y0, 7 * S, 7 * S);
     ctx.fillStyle = '#f6eed8'; ctx.fillRect(x, y0, 6 * S, S); ctx.fillRect(x, y0, S, 6 * S);
     ctx.fillStyle = '#c0ae90'; ctx.fillRect(x + 6 * S, y0 + S, S, 6 * S); ctx.fillRect(x + S, y0 + 6 * S, 6 * S, S);
+    // Runde 51 (Nahansicht): weicher Mittelton zur Schattenseite (Elfenbein statt flacher Fläche)
+    ctx.fillStyle = '#ddcfb0'; ctx.fillRect(x + 4 * S, y0 + 5 * S, 2 * S, S); ctx.fillRect(x + 5 * S, y0 + 3 * S, S, 2 * S);
     // abgerundete Ecken
     ctx.fillStyle = lit ? '#c8902a' : INK; for (const [ex, ey] of [[0, 0], [6, 0], [0, 6], [6, 6]]) ctx.fillRect(x + ex * S, y0 + ey * S, S, S);
     const g = pipGrid(face);
