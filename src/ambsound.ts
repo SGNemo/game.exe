@@ -40,6 +40,8 @@ interface Nodes {
   ac: BaseAudioContext; bus: GainNode; echoIn: GainNode;
   wind: GainNode; windLp: BiquadFilterNode; hum: GainNode; fire: GainNode; rain: GainNode;
   noise: AudioBuffer;
+  /** Runde 50: hängt die Geräusche an den Ausgang bzw. nimmt sie ganz weg (dann rechnet der Browser sie nicht mehr). */
+  plug: (on: boolean) => void;
 }
 let nodes: Nodes | null = null;
 let fadeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -99,7 +101,13 @@ function makeNodes(ac: BaseAudioContext, out: AudioNode, vol: number): Nodes {
   const rainLp = ac.createBiquadFilter(); rainLp.type = 'lowpass'; rainLp.frequency.value = 1100; rainLp.Q.value = 0.5;
   const rain = ac.createGain(); rain.gain.value = 0;
   rainHp.connect(rainLp).connect(rain).connect(bus); loop(ac, brown, rainHp);
-  return { ac, bus, echoIn, wind, windLp, hum, fire, rain, noise: white };
+  let plugged = true;
+  const plug = (on: boolean) => {
+    if (on === plugged) return;
+    plugged = on;
+    if (on) soft.connect(out); else soft.disconnect();
+  };
+  return { ac, bus, echoIn, wind, windLp, hum, fire, rain, noise: white, plug };
 }
 
 /** Ein kurzer Ton mit Hüllkurve (Tropfen, Grille, Vogel, Blubbern). */
@@ -159,11 +167,14 @@ export function setAmbience(m: AmbMix, win = 0.25) {
   const n = build();
   if (!n) return;
   const ac = n.ac;
+  n.plug(true);
   plan(n, m, win, ac.currentTime);
   if (fadeTimer) clearTimeout(fadeTimer);
   fadeTimer = setTimeout(() => {
     const t = ac.currentTime;
     for (const g of [n.wind, n.hum, n.fire, n.rain]) g.gain.setTargetAtTime(0, t, 0.6);
+    // ausgeblendet: ganz abhängen, sonst rechnet der Browser das stille Rauschen stundenlang weiter
+    fadeTimer = setTimeout(() => n.plug(false), 5000);
   }, 1200);
 }
 

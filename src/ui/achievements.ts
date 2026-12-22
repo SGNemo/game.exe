@@ -68,7 +68,7 @@ export function initAchievements(g: Game) {
 
   applyLook();
   tick();
-  setInterval(tick, 1000);
+  setInterval(() => { if (!document.hidden) tick(); }, 1000);
 }
 
 /** Theme-Farben und Titel anwenden */

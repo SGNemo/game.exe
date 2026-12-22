@@ -35,7 +35,8 @@ let timer = 0;
 let current = -1;
 let listeners: ((name: string) => void)[] = [];
 
-export function onTrackChange(fn: (name: string) => void) { listeners.push(fn); }
+/** Rückgabe = wieder abmelden */
+export function onTrackChange(fn: (name: string) => void): () => void { listeners.push(fn); return () => { listeners = listeners.filter(f => f !== fn); }; }
 export function currentTrack(): string { return current >= 0 ? TRACKS[current].name : ''; }
 
 // ---------------- Ort, Stimmung, gehörte Stücke ----------------
@@ -421,14 +422,20 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
   if (lastBars) noise(d, t + eighth / 2, 0.05, 0.04, 6000, 'highpass');
 }
 
+/** Runde 50: Musik in den Einstellungen aus = auch keine stummen Töne mehr erzeugen. */
+export function pauseTracks(on: boolean) { paused = on; }
+let paused = false;
+
 function schedule() {
   const a = ac;
   if (!a || !bus) return;
-  if (a.state !== 'running') { for (const p of players) p.next = a.currentTime + 0.1; return; }
+  if (a.state !== 'running' || paused) { for (const p of players) p.next = a.currentTime + 0.1; return; }
   const horizon = a.currentTime + 0.35;
   moodSwitch(a.currentTime);
   for (const p of [...players]) {
     const eighth = 60 / p.tr.bpm / 2;
+    // Runde 50: war der Zeitgeber lange gebremst (verdecktes Fenster, langer Ruckler), nicht alle verpassten Töne auf einmal nachholen
+    if (p.next < a.currentTime - 0.25) p.next = a.currentTime + 0.05;
     while (p.next < horizon && (!p.endAt || p.next < p.endAt)) {
       const bar = Math.floor(p.step / 8);
       // Übergang: einige Takte vor Schluss setzt das nächste Stück auf einen Taktanfang ein

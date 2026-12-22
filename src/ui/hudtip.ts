@@ -100,5 +100,5 @@ export function initHudTips() {
     row.classList.toggle('grid', shown > LABEL_MAX);
     if (row.style.getPropertyValue('--cols') !== String(cols)) row.style.setProperty('--cols', String(cols));
   };
-  label(); setInterval(label, 1000);
+  label(); setInterval(() => { if (!document.hidden) label(); }, 1000);
 }

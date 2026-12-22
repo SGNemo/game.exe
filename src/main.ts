@@ -90,7 +90,7 @@ import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
-import { DebugPanel, debugAllowed } from './ui/debug';
+import { autoPlay, DebugPanel, debugAllowed } from './ui/debug';
 import { showMainMenu } from './ui/menu';
 import { openZooPark } from './ui/zoopark';
 import './ui/zoopark.css';
@@ -590,7 +590,8 @@ async function start() {
   });
 
   // Speichern
-  setInterval(save, 10000);
+  // Runde 50: verdeckt steht das Spiel still und ist schon gespeichert, also nicht alle 10 s denselben Stand neu schreiben
+  setInterval(() => { if (!awaySince) save(); }, 10000);
   window.addEventListener('beforeunload', save);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (!awaySince) { save(); awaySince = Date.now(); } }
@@ -759,7 +760,7 @@ async function start() {
       if (!ok && rects?.length) drawRects(ctx, rects); // Grafikkarte ging doch nicht: Teilchen in die Leinwand
       if (!ok) game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
       if (gpu && gpu.active !== ok) gpu.show(ok);
-    } else if (gpu?.active) gpu.show(false);
+    } else { game.unseen(); if (gpu?.active) gpu.show(false); }
     fpsMeter.frame(performance.now() - w0);
     guide.follow();
     const so = roll(shownOre, game.s.ore, dt);
@@ -806,7 +807,7 @@ async function start() {
   const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
   if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
-  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug, gpu } });
+  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug, gpu, autoPlay } });
 }
 
 start();
