@@ -17,7 +17,7 @@ import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 import { Spielstube } from './spielstube';
 import { STUBE_PAD } from '../data/spielstube';
-import { slabJob, underJob, paintSideChunk, keepSide, planSide, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
+import { ROCK_CELL, WALL_CELL, slabJob, underJob, paintSideChunk, keepSide, planSide, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -345,7 +345,7 @@ export class BoardHall {
     yield;
     // Runde 31: Rückwand mit Tiefe: große, flache Fels-Platten und Schatten an Wänden und Decke
     if (this.under) {
-      yield* slabJob(x, W, hH, 44, 0x7a11, 0.75, ox, b.top, inside);
+      yield* slabJob(x, W, hH, WALL_CELL, 0x7a11, 0.6, ox, b.top, inside);
       const ao = (x0: number, dir: number) => {
         const g2 = x.createLinearGradient(x0, 0, x0 + dir * 46, 0);
         g2.addColorStop(0, 'rgba(6,3,12,0.55)'); g2.addColorStop(1, 'rgba(6,3,12,0)');
@@ -364,7 +364,7 @@ export class BoardHall {
     x.fillRect(0, hH, W, H - hH);
     yield;
     // Runde 31: dieselben Fels-Platten wie im Fels drumherum (`underrock`), nahtlos
-    if (this.under) yield* slabJob(x, W, H, 34, SIDE_SEED, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
+    if (this.under) yield* slabJob(x, W, H, ROCK_CELL, SIDE_SEED, 1, UNDER_SIDE, 0, (px, py) => !inside(px, py));
     yield;
     // Kante: dunkle Fuge außen, zarter Licht-Saum innen
     for (let k = 0; k < wl.length; k++) {

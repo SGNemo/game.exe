@@ -2093,6 +2093,12 @@ def main():
     sprites_kartenbilder.add_kartenbilder(sheets)
     import sprites_winterfest  # Runde 45: Winterfest (Baum, Schmuck, Geschenke, Mützen, Punsch-Bude)
     sprites_winterfest.add_winterfest(sheets)
+    import sprites_statue47, sprites_halle47, sprites_automat47  # Runde 47: Statuen, Ruhmeshalle, Glücksautomaten neu gemalt
+    sprites_statue47.add_statue47(sheets)
+    sprites_halle47.add_halle47(sheets)
+    sprites_automat47.add_automat47(sheets)
+    import sprites_stube47  # Runde 47: Kleinmöbel und Plakate der Spielstube
+    sprites_stube47.add_stube47(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
