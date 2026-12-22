@@ -1,13 +1,16 @@
-/* Runde 49: Herzschlag-Knopf (Klangsteine). Kasten wie Weltenkraft und Grabwurm, warmer Streifen links. */
-#klangbox { position: absolute; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 10px; min-height: 0; padding: 5px 14px 5px 12px; overflow: hidden; text-align: left; background: rgba(30, 18, 51, .9); border-color: var(--line); box-shadow: inset 4px 0 0 #ff9a4e, var(--bevel); }
-#klangbox[hidden] { display: none; }
-#klangbox > span, #klangbox > b, #klangbox > small { position: relative; }
-#klangbox .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #ff9a4e; opacity: .16; transition: width .4s; }
-#klangbox .kl-ico { grid-row: 1 / 3; }
-#klangbox canvas { width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); image-rendering: pixelated; display: block; }
-#klangbox b { font: calc(14px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
-#klangbox small { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: var(--dim); white-space: nowrap; }
-#klangbox.aim { border-color: var(--ore); }
-#klangbox.aim small, #klangbox.set small { color: var(--ore); }
-body.cine #klangbox { display: none !important; }
-#klangbox { min-width: calc(300px * var(--ui)); }
+/* Runde 49: Herzschlag-Knopf (Klangsteine) und Knopf „Geode offen“. Kasten wie Weltenkraft und Grabwurm, warmer Streifen links. */
+.feldbox { position: absolute; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 10px; min-height: 0; padding: 5px 14px 5px 12px; overflow: hidden; text-align: left; background: rgba(30, 18, 51, .9); border-color: var(--line); box-shadow: inset 4px 0 0 #ff9a4e, var(--bevel); }
+.feldbox[hidden] { display: none; }
+.feldbox > span, .feldbox > b, .feldbox > small { position: relative; }
+.feldbox .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #ff9a4e; opacity: .16; transition: width .4s; }
+.feldbox .kl-ico { grid-row: 1 / 3; }
+.feldbox canvas { object-fit: contain; width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); image-rendering: pixelated; display: block; }
+.feldbox b { font: calc(14px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
+.feldbox small { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: var(--dim); white-space: nowrap; }
+.feldbox.aim { border-color: var(--ore); }
+.feldbox.aim small, .feldbox.set small { color: var(--ore); }
+body.cine .feldbox { display: none !important; }
+.feldbox { min-width: calc(300px * var(--ui)); }
+#geodebox { box-shadow: inset 4px 0 0 var(--art, #f0b448), var(--bevel); }
+#geodebox .fill { background: var(--art, #f0b448); }
+#geodebox small { color: var(--ore); }

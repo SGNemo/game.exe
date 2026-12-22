@@ -6,6 +6,7 @@ import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } f
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
 import { AREAL_BY_ID } from '../data/areale';
 import { bandTint, geoFor, lensAt, softNoise, strataShift, type Geo } from './geology';
+import { fixKnolle, GEODE_H, GEODE_W, geodeCells, geodeHash, type GeodeArt, type Knolle } from '../data/geode';
 import { findGroups, formIsFree, pickShape, FORM_MIN, SHAPES } from './oreforms';
 import { nestGrow, rawSpecialSum, specialBoost, specialScale } from '../data/specialcap';
 export const BLOCK = 16;
@@ -32,6 +33,8 @@ export type Special = '' | 'gold' | 'bomb' | 'shard' | 'laser' | 'coin' | 'treas
 /** Sonderblöcke kommen in kleinen Nestern (natürlicher Zufall): Nest-Größe min..max je Art. */
 // Runde 11c: Sonderblöcke kleiner, oft auch einzeln (Menge über die Chancen gleich)
 const SPECIAL_NEST: Record<string, [number, number]> = { gold: [1, 2], bomb: [1, 3], shard: [1, 2], laser: [1, 1], coin: [1, 3], treasure: [1, 1] };
+/** Runde 49: diese Blöcke darf eine Riesen-Geode überdecken (alles Wertvolle bleibt). */
+const GEODE_OVER = new Set<string>(['zaeh', 'urgestein', 'coin', 'bomb']);
 /** Baum in einer Höhle: weicher als Gestein, gibt Holz statt Erz. */
 export const TREE_HP = 0.6;
 /** Erz-Dichte: 0 = dünn (wenig Loot), 1 = normal, 2 = dick (viel Loot, etwas härter). */
@@ -68,6 +71,7 @@ export interface FieldSave {
   exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
   ort?: { id: string; cave: string; hp: number }; // Runde 48: Gegend der Stollenkarte
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
+  geode?: Knolle;    // Runde 49: Riesen-Geode (data/geode.ts)
   shp?: number[];    // Runde 19: gesetzte Erz-Formen als Paare [Zelle, Form-Nummer, …] (nur diese verbinden sich)
   edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
   spb?: number;      // Runde 36: wie viel stärker Ding-Sonderblöcke wirken (gedeckelter Anteil, data/specialcap.ts)
@@ -205,6 +209,9 @@ export class Field {
   shape: Int32Array = new Int32Array(0);
   private shapeNext = 0;
   forms: { cells: number[]; open: boolean }[] = [];
+  /** Runde 49: Riesen-Geode dieser Ebene (data/geode.ts) und ihre Nummer in `forms` (-1 = offen oder keine) */
+  knolle?: Knolle;
+  knolleForm = -1;
   /** Erz-Bild hat sich geändert: Formen beim nächsten Zugriff neu bestimmen */
   formDirty = true;
   flash: number[] = [];
@@ -297,6 +304,7 @@ export class Field {
     }
     if (!save) for (const i of this.caveCells) this.hp[i] = -1;
     this.caveCells = [];
+    if (save?.geode) this.knolle = fixKnolle(save.geode, cols, rows);
     this.buildForms();
     this.countAlive();
     // alter Spielstand ohne pk: abgebaute zählende Zellen dazurechnen (Höhlen zählen dann kurz mit, nur Anzeige)
@@ -403,7 +411,47 @@ export class Field {
       this.forms.push({ cells, open: keepOpen });
       for (const c of cells) this.form[c] = id;
     }
+    // Runde 49: die geschlossene Riesen-Geode ist eine große Form (gleiche Regeln: erst freigraben, dann bricht sie am Stück)
+    this.knolleForm = -1;
+    const kn = this.knolle && !this.knolle.auf ? this.knolleCells().filter(c => this.hp[c] > 0 && !this.solid[c]) : [];
+    if (kn.length) {
+      const old = wasForm.length === n ? wasForm[kn[0]] : -1;
+      this.knolleForm = this.forms.length;
+      this.forms.push({ cells: kn, open: old >= 0 && was[old]?.open === true });
+      for (const c of kn) this.form[c] = this.knolleForm;
+    }
     for (let id = 0; id < this.forms.length; id++) if (!this.forms[id].open) this.forms[id].open = this.formFree(id);
+  }
+  /** Alle Zellen der Riesen-Geode (auch schon abgebaute) */
+  knolleCells(): number[] { return this.knolle ? geodeCells(this.knolle.x, this.knolle.y).map(([x, y]) => this.at(x, y)) : []; }
+  /**
+   * Riesen-Geode in ein frisches Feld setzen: im Hauptfeld neben dem Schacht, wo am wenigsten im Weg ist. Ohne rnd(),
+   * der Platz kommt aus der Saat. Gibt false zurück, wenn kein Platz frei ist (dann eben in einer späteren Ebene).
+   */
+  plantGeode(art: GeodeArt): boolean {
+    let best = Infinity, bx = 0, by = 0;
+    for (let y = 3; y + GEODE_H < this.rows; y++) for (let x = 1; x + GEODE_W < this.cols; x++) {
+      let cost = geodeHash(this.seed, y * 211 + x) * 7 + Math.max(0, 6 - y) + Math.abs(x + 4 - Math.floor(this.cols / 2)) * 0.12;
+      for (const [cx, cy] of geodeCells(x, y)) {
+        const i = this.at(cx, cy), sp = this.special[i];
+        if (this.inShaft(cx) || this.sideOf(i) || this.isChasm(i) || this.edge[i] || this.link[i] >= 0 || this.build[i] || this.pocketLock[i]
+          || (sp && !GEODE_OVER.has(sp))) { cost = Infinity; break; }
+        if (this.solid[i] || !(this.hp[i] > 0)) cost += 0.9;
+        else if (sp || this.shape[i] >= 0) cost += 0.35;
+      }
+      if (cost < best) { best = cost; bx = x; by = y; }
+    }
+    if (!Number.isFinite(best)) return false;
+    this.knolle = { x: bx, y: by, art, seed: this.seed, picks: [] };
+    for (const i of this.knolleCells()) {
+      this.solid[i] = false; this.special[i] = ''; this.vein[i] = ''; this.shape[i] = -1; this.density[i] = 1;
+      this.maxHp[i] = this.hp[i] = this.calcMax(i);
+    }
+    this.formDirty = true;
+    this.buildForms();
+    this.countAlive();
+    this.refreshExposed();
+    return true;
   }
   /** Form der Zelle (-1 = keine) */
   formOf(i: number): number {
@@ -1427,6 +1475,7 @@ export class Field {
     const addL = Math.floor((cols - this.cols) / 2);
     const old = { hp: this.hp, special: this.special, density: this.density, vein: this.vein, link: this.link, solid: this.solid, build: this.build, edge: this.edge, cols: this.cols, rows: this.rows };
     const remap = (oi: number) => Math.floor(oi / old.cols) * cols + (oi % old.cols) + addL;
+    if (this.knolle) this.knolle.x += addL;
     const oldShape = this.shape;
     this.shape = new Int32Array(cols * rows).fill(-1);
     for (let oi = 0; oi < oldShape.length; oi++) if (oldShape[oi] >= 0) { const ni = remap(oi); if (ni >= 0 && ni < this.shape.length && (oi % old.cols) + addL < cols) this.shape[ni] = oldShape[oi]; }
@@ -1520,6 +1569,7 @@ export class Field {
       shp: this.shape.some(v => v >= 0) ? [...this.shape].flatMap((v, i) => (v >= 0 ? [i, v] : [])) : undefined,
       spb: this.spBoost > 1 ? Math.round(this.spBoost * 1000) / 1000 : undefined,
       pk: this.peak || undefined,
+      geode: this.knolle,
       ort: this.ort,
     };
   }

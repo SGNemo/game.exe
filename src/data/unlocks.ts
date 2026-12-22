@@ -146,6 +146,9 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= ZOO_AT || kern(s) },
   { id: 'kernblick', name: 'Der Kern in Sicht', text: 'Unten glüht der Kern. Brich ihn auf und starte stärker neu.',
     when: s => depth(s) >= KERNBLICK_DEPTH || kern(s) },
+  // Runde 49: große Knolle im Fels, aus der man Kristalle wählt (data/geode.ts)
+  { id: 'geode', name: 'Riesen-Geode', text: 'Im Fels steckt eine Riesen-Geode. Grabt sie frei und wähle drei Kristalle.',
+    when: s => (s.run?.geode?.n || 0) > 0 },
   // Runde 49: die letzten Meter vor dem Kern (data/klang.ts)
   { id: 'klang', name: 'Klangsteine', text: 'Der Kern schlägt. Stell Klangsteine auf: Beim Schlag bricht alles dazwischen.',
     when: s => klangOpen(s) },
