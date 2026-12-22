@@ -229979,6 +229979,50 @@
           "fps": 0
         }
       }
+    },
+    "winter_moment": {
+      "file": "sprites/winter_moment.png",
+      "frameW": 28,
+      "frameH": 28,
+      "frames": 6,
+      "animations": {
+        "sack": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "kiste": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "lok": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "wagen_0": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "wagen_1": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "schwein": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {

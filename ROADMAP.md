@@ -55,6 +55,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube (v0.10.310).
 - Fertig: Rubbellos und Erdreich unter dem Dorf (v0.10.312).
 
+## Runde 49: Heiligabend und Silvester im Dorf (fertig, v0.10.331)
+
+- Bescherung am Winterfest-Baum (ab 24.12.) und ruhiges Feuerwerk mit Jahreszahl (ab 31.12.), beides bis 6.1. nachholbar.
+- Idee für später: weitere Jahreszeiten-Feste nach demselben Muster.
+
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
 
 - Fertig: Baum mit zwölf Anhängern, Geschenke, Punsch-Bude, Lichterketten, Mützen, Punschabend; 15.12. bis 6.1. nach echtem Datum, in den Einstellungen auch immer an.
