@@ -6,6 +6,8 @@
  * - Areal: Farbschleier mit Flecken statt flacher Fläche, Dunkel zur Außenwand und zur Felslinie.
  */
 
+import { runAll, type Job } from './slicejob';
+
 /** kleiner deterministischer Hash 0 … 1 */
 export function h01(a: number, b: number, s: number): number {
   let h = (a * 374761393 + b * 668265263 + s * 1442695041) | 0;
@@ -69,13 +71,20 @@ export function openness(cx: (row: number) => number, rows: number, B: number, p
  * Pixel außerhalb der Schlucht-Zellen bleiben durchsichtig, damit nie ein Block verdeckt wird.
  */
 export function paintChasm(cx: (row: number) => number, rows: number, B: number, seed: number,
-  open?: (cell: number, row: number) => boolean, host = false): PixelArt {
+  open?: (cell: number, row: number) => boolean, host = false): PixelArt { return runAll(chasmJob(cx, rows, B, seed, open, host)); }
+
+/** Pixel-Zeilen je Häppchen. */
+const JOB_ROWS = 16;
+/** Wie `paintChasm`, aber in Häppchen (Runde 47). `open` muss bis zum Ende dasselbe sagen. */
+export function* chasmJob(cx: (row: number) => number, rows: number, B: number, seed: number,
+  open?: (cell: number, row: number) => boolean, host = false): Job<PixelArt> {
   let lo = Infinity, hi = -Infinity;
   for (let y = 0; y < rows; y++) { lo = Math.min(lo, cx(y) - 1); hi = Math.max(hi, cx(y) + 2); }
   const w = (hi - lo + 1) * B, h = rows * B, data = new Uint8ClampedArray(w * h * 4);
   const rock = host ? new Uint8Array(w * h) : undefined;
   const pit = new Uint8Array(w * h), pitL = new Float32Array(h), pitR = new Float32Array(h);
   for (let py = 0; py < h; py++) {
+    if (py % JOB_ROWS === 0) yield;
     const row = Math.floor(py / B), c0 = cx(row);
     const mid = chasmCenter(cx, rows, B, py + 0.5, seed) - lo * B;
     // Breite atmet: mal enger, mal weiter
@@ -187,8 +196,14 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
  */
 export function paintVeil(cols: number, rows: number, q: number, tint: [number, number, number], seed: number,
   inside: (x: number, y: number) => boolean, wall: (x: number, y: number) => number): PixelArt {
+  return runAll(veilJob(cols, rows, q, tint, seed, inside, wall));
+}
+/** Wie `paintVeil`, aber in Häppchen (Runde 47). */
+export function* veilJob(cols: number, rows: number, q: number, tint: [number, number, number], seed: number,
+  inside: (x: number, y: number) => boolean, wall: (x: number, y: number) => number): Job<PixelArt> {
   const w = cols * q, h = rows * q, data = new Uint8ClampedArray(w * h * 4);
   for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    if (px === 0 && py % 4 === 0) yield;
     const x = Math.floor(px / q), y = Math.floor(py / q);
     if (!inside(x, y)) continue;
     const u = (px + 0.5) / q, v = (py + 0.5) / q;

@@ -37,10 +37,13 @@ save.lastSave = Date.now(); // kein Offline-Fortschritt beim Laden
 const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).version;
 
 // --gpu: Canvas über SwiftShader im GPU-Prozess (näher an einem echten PC: Zeichnen läuft nicht im Haupt-Thread)
+// --rechnen: Zeichnen auf den Bildschirm überspringen (kleine Zwischenspeicher-Bilder werden echt gemalt). Ohne
+// Grafikkarte frisst reine Füllfläche fast die ganze Zeit; so bleibt nur, was auch ein echter PC im Haupt-Thread
+// rechnen muss, das Spiel läuft fast mit 60 Bildern/s und Ruckler (--ruckler=N --grenze=16) sind echt.
 const ARGS = flag('gpu') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-accelerated-2d-canvas'] : [];
 const browser = await chromium.launch({ args: [...ARGS, '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-await page.addInitScript(() => {
+await page.addInitScript(ohne => {
   // Zeichen-Aufrufe zählen (je Bild): unabhängig von Rechner und Grafikkarte
   const P = CanvasRenderingContext2D.prototype; const c = window.__calls = { n: 0 };
   for (const k of ['drawImage', 'fillRect', 'fillText', 'strokeText', 'fill', 'stroke', 'strokeRect', 'clearRect', 'putImageData']) {
@@ -51,10 +54,12 @@ await page.addInitScript(() => {
         const key = st.slice(0, 3).join(' < ');
         c.who[key] = (c.who[key] || 0) + 7;
       }
+      // --rechnen: große Leinwände (Bildschirm) nicht wirklich malen, siehe unten
+      if (ohne && (this.canvas.isConnected || this.canvas.width * this.canvas.height > 2e6)) return;
       return o.apply(this, a);
     };
   }
-});
+}, flag('rechnen'));
 await page.addInitScript(([sv, ver]) => {
   if (sessionStorage.getItem('kb-perf')) return;
   sessionStorage.setItem('kb-perf', '1');
@@ -62,7 +67,7 @@ await page.addInitScript(([sv, ver]) => {
   localStorage.setItem('kruemelbruch-save', sv);
   localStorage.setItem('kb-seen-version', ver);
   localStorage.setItem('kb-tips', '0');
-  localStorage.setItem('kb-gfx', 'sharp');
+  localStorage.setItem('kb-gfx', '"sharp"');
   localStorage.setItem('kb-cinema', '0');
   localStorage.setItem('kb-fps', '0'); localStorage.setItem('kb-away-save', 'false'); // ohne Bildraten-Bremse messen
 }, [JSON.stringify(save), version]);
@@ -189,7 +194,7 @@ if (arg('ruckler')) {
   if (flag('einzeln')) console.log((await page.evaluate(() => [...window.__rk.big.entries()].sort((a, b) => b[1][1] - a[1][1]).slice(0, 40).map(([k, [n, t, m]]) => `${k}: ${n}× über 4 ms, zusammen ${t.toFixed(0)} ms, max ${m.toFixed(0)} ms`))).join('\n'));
   const fr = await page.evaluate(() => window.__rk.frames);
   const s = [...fr].sort((a, b) => a - b), q = p => s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1);
-  console.log(`Bild-Zeit (update+render) p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} max ${q(1)} ms | über 33 ms: ${s.filter(x => x > 33).length}, über 50: ${s.filter(x => x > 50).length}, über 100: ${s.filter(x => x > 100).length} von ${s.length}`);
+  console.log(`Bild-Zeit (update+render) p50 ${q(0.5)} p95 ${q(0.95)} p99 ${q(0.99)} max ${q(1)} ms | über 16 ms: ${s.filter(x => x > 16.7).length}, über 33 ms: ${s.filter(x => x > 33).length}, über 50: ${s.filter(x => x > 50).length}, über 100: ${s.filter(x => x > 100).length} von ${s.length}`);
   await browser.close(); server.close(); process.exit(0);
 }
 const cdp = await page.context().newCDPSession(page);

@@ -281,6 +281,8 @@ export class RockVariety {
     const pc = ore === 'ore' ? null : this.prov;
     const half = ore === true;
     if (pc) {
+      // samt Nachbar-Reihen: beim weichen Vergrößern zählt der Rand der Nachbar-Reihe ein wenig mit
+      for (let y = cy - 1; y <= cy + 1; y++) if (this.provRow[y] === 0) this.fillProv(y);
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = true;
       if (half) ctx.globalAlpha = 0.5;
@@ -339,8 +341,8 @@ export class RockVariety {
   tintAt(rock: string, X: number, Y: number): [number, number, number, number] | null { return this.on ? this.mixAt(rock, X, Y) : null; }
 
   /** Provinz-Farbe (Mischung aller Arten) an einem Punkt, oder null. */
-  private mixAt(rock: string, X: number, Y: number): [number, number, number, number] | null {
-    const list = faciesList(rock);
+  private mixAt(rock: string, X: number, Y: number): [number, number, number, number] | null { return this.mixOf(faciesList(rock), X, Y); }
+  private mixOf(list: Facies[], X: number, Y: number): [number, number, number, number] | null {
     let r = 0, g = 0, b = 0, a = 0;
     for (let k = 0; k < list.length; k++) {
       const u = faciesStrength(X, Y, k);
@@ -374,30 +376,37 @@ export class RockVariety {
     this.veins = this.on ? veinPixels(seed, cols, rows, dir) : new Map();
     this.prov = null;
     if (!this.on || typeof document === 'undefined') return;
-    const R = PROV_RES, W = cols * R, H = rows * R;
     const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const x = c.getContext('2d')!;
-    const img = x.createImageData(W, H), d = img.data;
+    c.width = cols * PROV_RES; c.height = rows * PROV_RES;
     this.domK = new Uint8Array(cols * rows);
     this.domU = new Float32Array(cols * rows);
-    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
-      const cx = (px / R) | 0, cy = (py / R) | 0;
-      const rock = rockAt(cx, cy);
-      const X = X0 + (px + 0.5) / R - 0.5, Y = Y0 + (py + 0.5) / R - 0.5;
-      const m = this.mixAt(rock, X, Y);
-      if (!m) continue;
-      const o = (py * W + px) * 4;
-      d[o] = m[0]; d[o + 1] = m[1]; d[o + 2] = m[2]; d[o + 3] = Math.round(m[3] * 255);
-    }
-    x.putImageData(img, 0, 0);
-    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      const list = faciesList(rockAt(cx, cy));
+    this.provRow = new Uint8Array(rows);
+    this.provSrc = { cols, X0, Y0, rockAt };
+    this.prov = c;
+  }
+  private provRow = new Uint8Array(0);
+  private provSrc: { cols: number; X0: number; Y0: number; rockAt: (x: number, y: number) => string } | null = null;
+  /** Runde 47 (Leistung): eine Reihe der Provinz-Karte erst rechnen, wenn dort der erste Block gemalt wird. */
+  private fillProv(cy: number) {
+    const src = this.provSrc, x = this.prov?.getContext('2d');
+    if (!src || !x || cy < 0 || cy >= this.provRow.length) return;
+    this.provRow[cy] = 1;
+    const { cols, X0, Y0, rockAt } = src, R = PROV_RES, W = cols * R;
+    const img = x.createImageData(W, R), d = img.data;
+    for (let cx = 0; cx < cols; cx++) {
+      const list = faciesList(rockAt(cx, cy)), n = list.length;
+      for (let qy = 0; qy < R; qy++) for (let qx = 0; qx < R; qx++) {
+        const px = cx * R + qx, py = cy * R + qy;
+        const m = this.mixOf(list, X0 + (px + 0.5) / R - 0.5, Y0 + (py + 0.5) / R - 0.5);
+        if (!m) continue;
+        const o = (qy * W + px) * 4;
+        d[o] = m[0]; d[o + 1] = m[1]; d[o + 2] = m[2]; d[o + 3] = Math.round(m[3] * 255);
+      }
       let bu = 0, bk = 0;
-      for (let k = 0; k < list.length; k++) { const u = faciesStrength(X0 + cx, Y0 + cy, k); if (u > bu) { bu = u; bk = k; } }
+      for (let k = 0; k < n; k++) { const u = faciesStrength(X0 + cx, Y0 + cy, k); if (u > bu) { bu = u; bk = k; } }
       this.domK[cy * cols + cx] = bk; this.domU[cy * cols + cx] = bu;
     }
-    this.prov = c;
+    x.putImageData(img, 0, cy * R);
   }
   /** Zum Umschalten: alles beim nächsten Bild neu. */
   reset() { this.veinKey = ''; }
