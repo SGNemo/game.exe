@@ -120,3 +120,47 @@ export function peekOk(dens: number, hh: number, glows: boolean): boolean {
 const PEEK_SPOTS: readonly [number, number][] = [[4, -4], [-4, -4], [5, -2], [-5, -2], [2, -5], [-2, -5], [4, 3], [-4, 3]];
 /** Wo die Kugel aus dem Block spitzt (Abstand zur Mitte), fest je Block. */
 export function peekSpot(hh: number): [number, number] { return PEEK_SPOTS[(hh >>> 13) % PEEK_SPOTS.length]; }
+
+/**
+ * Runde 51b (Koordinator nach Bild der Person: spät fast jeder Block ein lila Kristall in der Mitte = Punkt-Raster).
+ * Bei viel Erz zeigt nur ein Netz aus wenigen gewundenen Adern (`aderAt`, Welt-Koordinaten in Zellen) das Erz deutlich;
+ * dazwischen ruhiger Fels mit zarten Körnern oder leichtem Schimmer, unregelmäßig und nie mittig (`faintLook`).
+ * Dieselbe Regel hält bunte Gesteins-Varianten (orange Glut-Striche im Magma) in Bändern (`aderAt(..., ROCK_SEED)`).
+ * Nur Optik: Erz-Art, Menge und Wert bleiben gleich.
+ */
+export const ADER_SCALE = 6;
+/** Schwelle der Grat-Funktion: höher = schmalere Adern (gemessen: ~27 % der Zellen liegen in einer Ader) */
+export const ADER_CUT = 0.87;
+export const ROCK_SEED = 7;
+function hash2(x: number, y: number, s: number): number {
+  let h = (x * 374761393 + y * 668265263 + s * 2246822519) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x: number, y: number, s: number): number {
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash2(x0, y0, s), b = hash2(x0 + 1, y0, s), c = hash2(x0, y0 + 1, s), d = hash2(x0 + 1, y0 + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+/** 0..1, nahe 1 = Mitte einer Ader (Grat einer gewellten Rausch-Fläche) */
+export function aderValue(gx: number, gy: number, seed = 0): number {
+  const wx = gx + (vnoise(gx / 9, gy / 9, seed + 31) - 0.5) * 5;
+  const n = vnoise(wx / ADER_SCALE, gy / (ADER_SCALE * 0.8), seed) * 0.7 + vnoise(wx / 2.5, gy / 2.5, seed + 13) * 0.3;
+  return 1 - Math.abs(n * 2 - 1);
+}
+export function aderAt(gx: number, gy: number, seed = 0): boolean {
+  return aderValue(gx, gy, seed) > ADER_CUT;
+}
+
+/** Zarte Fassung eines Erz-Blocks außerhalb der Adern: 0 = nur Schimmer, 1–2 = so viele Körner. null = normal zeigen. */
+export function faintLook(dens: number, hh: number, share: number, inAder: boolean): number | null {
+  const lv = calmLevel(share);
+  if (lv <= 0 || inAder) return null;
+  if (((hh >>> 15) % 100) / 100 >= lv) return null;
+  const r = (hh >>> 19) % 10;
+  return dens === 2 ? (r < 4 ? 2 : 1) : r < 3 ? 0 : r < 8 ? 1 : 2;
+}
+
+/** In Adern zeigt das Leit-Erz öfter große Brocken (das Auge soll die Ader als zusammengehörig sehen). */
+export const ADER_BIG = 0.55;
