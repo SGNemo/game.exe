@@ -3,6 +3,7 @@
 // Wer weg ist, verliert nichts: Angebote warten (höchstens BOON_QUEUE), danach wählt das Spiel beim ältesten selbst.
 // Rein und testbar; Welt-Teil in world/game.ts (offerBoon/takeBoon), Fenster in ui/boons.ts, Wirkung in stats.ts.
 
+import { CHALLENGES, type ChalState } from './challenges';
 export type BoonRarity = 'normal' | 'selten' | 'besonders' | 'wende';
 
 /** Dauer-Wirkung für den Lauf (je Stufe; Faktoren werden je Stufe multipliziert, Plus-Werte addiert). */
@@ -116,7 +117,7 @@ export function fixBoons(b: unknown): BoonState | undefined {
     out.cnt = c;
   }
   if (!out.theme && Array.isArray(o.themeOffer)) {
-    const t = o.themeOffer.filter(id => THEME_BY_ID[id]);
+    const t = o.themeOffer.filter(id => THEME_BY_ID[id] && !THEME_BY_ID[id].rule);
     if (t.length) out.themeOffer = t;
   }
   return out;
@@ -261,6 +262,8 @@ export interface RunTheme {
   icon: string;
   /** automatische Wahl (Bot, Schalter, Warteschlange): höher = lieber */
   rank: number;
+  /** Runde 47: schweres Thema = Regel aus data/challenges.ts (früher Lauf-Herausforderung) */
+  rule?: string;
 }
 export const RUN_THEMES: RunTheme[] = [
   // Runde 46 (Kritiker-Paket 2): Plus und Minus deutlich größer, dazu meist etwas, das man sieht
@@ -273,7 +276,21 @@ export const RUN_THEMES: RunTheme[] = [
   { id: 'sturmzeit', name: 'Sturmzeit', text: 'Alle 20 Sekunden schlägt ein Blitz in den härtesten Block, aber Krümel laufen 10 % langsamer.', fx: { storm: 3, speed: 0.9 }, boons: ['gewitter', 'takt', 'funken', 'glutherz'], color: '#9ad0ff', icon: 'gewitter', rank: 3.5 },
   { id: 'jagdzeit', name: 'Jagdzeit', text: 'Doppelt so viele Monster mit doppelter Beute, aber Pausen dauern 10 % länger.', fx: { monster: 2, loot: 2, rest: 1.1 }, boons: ['monsterlauf', 'hacke', 'riese', 'schatz'], color: '#ff8a7a', icon: 'monsterlauf', rank: 1.5 },
 ];
-export const THEME_BY_ID: Record<string, RunTheme> = Object.fromEntries(RUN_THEMES.map(t => [t.id, t]));
+/** Runde 47: schwere Themen. Die Regel wirkt über s.chal.cur, hier nur Lieblings-Boni und Aussehen. Die automatische Wahl nimmt sie nie. */
+const HARD_BOONS: Record<string, string[]> = {
+  trupp: ['hacke', 'riese', 'takt', 'fuesse', 'kette'],
+  stein: ['hacke', 'riese', 'funken', 'takt', 'gewitter', 'kette'],
+  mager: ['glanz', 'schatz', 'goldrausch', 'erzregen', 'goldadern'],
+  brett: ['zwilling', 'kugelregen', 'glanz', 'kugelflut'],
+  zelt: ['brotzeit', 'fuesse', 'wurzelpfad', 'takt'],
+  hand: ['schatz', 'pack', 'klee', 'glanz'],
+};
+export const HARD_COLOR = '#ff8a4a';
+export const hardId = (rule: string) => 'schwer_' + rule;
+export const HARD_THEMES: RunTheme[] = CHALLENGES.map(c => ({
+  id: hardId(c.id), name: c.name, text: c.rule, fx: {}, boons: HARD_BOONS[c.id] ?? [], color: HARD_COLOR, icon: 'hacke', rank: -1, rule: c.id,
+}));
+export const THEME_BY_ID: Record<string, RunTheme> = Object.fromEntries([...RUN_THEMES, ...HARD_THEMES].map(t => [t.id, t]));
 /** So viel öfter kommen die Boni des Themas */
 export const THEME_FAV_WEIGHT = 2.5;
 /** So viele Themen stehen zur Wahl */
@@ -287,6 +304,20 @@ export function rollThemes(last: string | undefined, rand: () => number, n = THE
   const pool = RUN_THEMES.map(t => t.id).filter(id => id !== last);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   return pool.slice(0, n);
+}
+
+/**
+ * Runde 47: alte Spielstände umziehen. Eine laufende Herausforderung wird das Thema dieses Laufs; lief schon ein normales
+ * Thema, gelten beide bis zum nächsten Kernbruch weiter (nichts geht verloren).
+ */
+export function mergeRule(b: BoonState | undefined, chal: ChalState): BoonState | undefined {
+  const own = b?.theme ? THEME_BY_ID[b.theme]?.rule : undefined;
+  if (own && chal.cur !== own) chal.cur = own;
+  if (!chal.cur || b?.theme) return b;
+  const out = b ?? newBoons();
+  delete out.themeOffer;
+  out.theme = hardId(chal.cur);
+  return out;
 }
 
 /** Automatische Wahl: höchster Rang. */

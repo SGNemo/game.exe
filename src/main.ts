@@ -77,6 +77,7 @@ import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
+import { initWeltKraft, updateWeltKraft } from './ui/weltkraft';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
@@ -364,6 +365,7 @@ async function start() {
   game.onWheel = () => openWheel(game);
   game.onHero = h => showHeroFind(game, h); // Runde 38: Helden-Krümel
   initBoonHud(game); // Runde 34: Boni-Wahl
+  initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
@@ -380,7 +382,7 @@ async function start() {
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
-  initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
+  initDaily(game); // Dorfbrett und HUD-Zeile des schweren Themas
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   initAwaySummary(game); // Runde 34: Vergleichsstand für „Während du weg warst“ (vor dem Offline-Erz)
   crewHud = new CrewHud(game);
@@ -664,6 +666,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateBoonHud(game, 0.1);
+    updateWeltKraft(game);
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);

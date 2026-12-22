@@ -562,6 +562,8 @@ export class Scenery {
     // Runde 22: ferne Rückwand je Feld einmal gemalt (weiche Grenzen, Relief, Schatten am Fels) statt Kacheln je Höhle
     if (!g.headless && this.calmOn) this.syncCalm(map);
     this.wall.calmSat = !g.headless && this.calmOn && this.calmRows ? this.calmRows.sat : null;
+    this.wall.toneTag = g.weltLook.id; // Runde 47: Aussehen je Welt
+    this.wall.toneFn ??= (c, w, h) => g.weltLook.paintWall(c, w, h);
     const baked = !g.headless && this.wall.render(ctx, f, map, ci => this.layer(ALL_CAVES[ci], 'far', true));
     for (const [ci, list] of rects) {
       const cave = ALL_CAVES[ci];

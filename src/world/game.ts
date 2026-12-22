@@ -22,7 +22,7 @@ import { PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
 import { AUTO_STAR_STALL, autoBuyIn } from '../data/autobuy';
 const NO_STARS: ReadonlySet<string> = new Set();
 import { keyMarks } from '../data/savegoal';
-import { chalNoAuto } from '../data/challenges';
+import { chalNoAuto, giveUpChallenge, startRule } from '../data/challenges';
 import { autoEvery, automationOn, automationsActive, AUTOMATION_EVERY, checkUnlocks, isUnlocked, tailwind, type UnlockDef } from '../data/unlocks';
 import { pegKind, pegLevel, pegLvMult, PEG_LV_MAX } from '../data/plinkofun';
 import { BlockFx } from './blocks';
@@ -83,7 +83,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_ID, VEIN_SIZE, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_ID, VEIN_SIZE, bestBoon, bestTheme, boonDue, boonStats, hardId, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
@@ -108,6 +108,8 @@ import { Cinema } from './cinema';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Drusen } from './drusen';
+import { WeltLook } from './weltlook';
+import { WeltRegelWelt } from './weltregel';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
@@ -569,6 +571,10 @@ export class Game {
   curios: Curios = new Curios(this);
   /** Runde 45: Urkristall-Drusen und Welt-Ziele, nur nach einem Weltenbruch (world/drusen.ts) */
   drusen: Drusen = new Drusen(this);
+  /** Runde 45: eigenes Aussehen je Welt nach einem Weltenbruch (nur Optik, world/weltlook.ts) */
+  weltLook: WeltLook = new WeltLook(this);
+  /** Runde 47: eigene Regel je Welt und die Weltenkraft (world/weltregel.ts) */
+  regel: WeltRegelWelt = new WeltRegelWelt(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   digPlans = new DigPlans(this);
@@ -1430,7 +1436,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult;
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
@@ -2268,7 +2274,7 @@ export class Game {
   private shooters: { x: number; y: number; tx: number; ty: number; t: number; max: number; i: number; p: number }[] = [];
 
   /** Glut-Krümel: Block brennt eine Weile; höchstens 60 Glutnester gleichzeitig. */
-  private ignite(i: number, power: number, k: Krumel | null, gen = 0) {
+  ignite(i: number, power: number, k: Krumel | null, gen = 0) {
     const f = this.field, st = this.st;
     if (!f.isAlive(i) || f.isLocked(i) || (k && this.tooHard(i, k))) return;
     const cur = this.burning.get(i);
@@ -3003,7 +3009,8 @@ export class Game {
     else this.zoo.onDig(x, y, false);
     if (special === 'curio') this.curios.onBreak(x, y);
     if (special === 'urdruse') this.drusen.onBreak(x, y, f.depth(i));
-    value *= this.zoo.valueMult();
+    value *= this.zoo.valueMult() * this.regel.valueMult(i);
+    this.regel.onBreak(i, special);
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * boosted(12, f.spBoost);
@@ -3200,6 +3207,8 @@ export class Game {
   /** Runde 43: Lauf-Thema anbieten (ab dem 1. Kernbruch, einmal je Lauf). */
   offerTheme() {
     const b = this.boonState();
+    // Runde 47: Regel läuft schon (alter Spielstand, vorgemerkt, Bot mit CHAL=…): sie ist das Thema
+    if (this.s.chal.cur) { this.takeTheme(hardId(this.s.chal.cur), true); return; }
     const ids = rollThemes(this.s.kern.lastTheme, rnd);
     if (!ids.length) return;
     if (this.headless || this.boonAuto) { this.takeTheme(bestTheme(ids), true); return; }
@@ -3209,7 +3218,7 @@ export class Game {
   /** Runde 43: Thema für diesen Lauf festlegen. */
   takeTheme(id: string, auto = false): boolean {
     const t = THEME_BY_ID[id];
-    if (!t) return false;
+    if (!t || (t.rule && !startRule(this.s, t.rule))) return false;
     const b = this.boonState();
     b.theme = id;
     delete b.themeOffer;
@@ -3217,8 +3226,17 @@ export class Game {
     this.s.kern.lastTheme = id;
     this.st = computeStats(this.s);
     this.emit('stats');
-    if (!this.headless) this.banner = { text: auto ? `Lauf-Thema: ${t.name}` : `Thema gewählt: ${t.name}`, sub: t.text, life: 4, color: t.color };
+    if (!this.headless) this.banner = { text: t.rule ? `Schweres Thema: ${t.name}` : auto ? `Lauf-Thema: ${t.name}` : `Thema gewählt: ${t.name}`, sub: t.text, life: 4, color: t.color };
     return true;
+  }
+  /** Runde 47: schweres Thema aufgeben. Schon Geholtes bleibt, gleich danach steht ein neues Thema zur Wahl. */
+  giveUpRule() {
+    const b = this.boonState();
+    if (THEME_BY_ID[b.theme ?? '']?.rule) delete b.theme;
+    giveUpChallenge(this.s);
+    this.st = computeStats(this.s);
+    this.emit('stats');
+    if (themeDue(this.s.kern.count, b)) this.offerTheme();
   }
   /** Runde 36: Schalter an = wartende Wahlen gleich selbst erledigen. */
   setBoonAuto(on: boolean) {
@@ -4250,6 +4268,8 @@ export class Game {
     this.s.totals.playSec += dt;
     this.s.run.sec += dt;
     this.automate(dt);
+    // Runde 47: das Thema gleich zu Beginn des Laufs wählen (Bot wie bisher nach der ersten Ebene)
+    if (!this.headless && themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme();
     const f = this.field;
     if (f.appear < 1) {
       f.appear = Math.min(1, f.appear + dt / (1.5 + f.rows / 10));
@@ -4362,6 +4382,7 @@ export class Game {
     this.pets.update(dt);
     this.curios.update(dt);
     this.drusen.update(dt);
+    this.regel.update(dt);
     this.cosmos.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
@@ -4475,6 +4496,7 @@ export class Game {
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
+    this.weltLook.render(ctx);
     this.cozy.render(ctx);
     this.play.render(ctx); // Runde 34: Spielecken (Wippe, Ballkiste, Laterne)
     this.snug.renderAreal(ctx);
@@ -4694,6 +4716,7 @@ export class Game {
     this.zoo.render(ctx);
     this.curios.render(ctx);
     this.drusen.render(ctx);
+    this.regel.render(ctx);
 
     // Runde 31 (Wunsch der Person: keine glatten Vektor-Linien quer durchs Bild): Laser als kurzer Pixel-Strahl,
     // der aus dem Block ein paar Blöcke weit herausschießt und in Stufen verblasst (Schaden bleibt die ganze Reihe/Spalte)
@@ -5141,7 +5164,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+      fc.begin(`${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
@@ -5509,6 +5532,7 @@ export class Game {
         drawSprite(c, seamless('block'), r, this.time, x + dx * BLOCK, y + dy * BLOCK, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hj % ra.frames.length : undefined, flip: (hj & 64) > 0 });
       },
     } : undefined);
+    if (ore === false) this.weltLook.paintRock(ctx, x - BLOCK / 2, y - BLOCK / 2, f.xc(cx), this.globalRow(cy));
   }
   /** Reihe im ganzen Untergrund (für Muster, die über Ebenen-Grenzen weiterlaufen). */
   private globalRow(y: number): number {

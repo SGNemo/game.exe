@@ -23,10 +23,12 @@ export interface WeltState {
   snapN: number;
   /** Welten, in denen alle Ziele geschafft wurden (Weltsiegel) */
   seals: number;
+  /** Runde 47: Laden der Weltenkraft in Sekunden (data/weltregel.ts) */
+  kraft: number;
 }
 export const newWelt = (): WeltState => ({
   n: 0, base: 0, kristall: 0, total: 0, ups: {}, bestKerns: 0,
-  staub: 0, drusen: 0, drusenAll: 0, done: {}, snap: {}, snapN: 0, seals: 0,
+  staub: 0, drusen: 0, drusenAll: 0, done: {}, snap: {}, snapN: 0, seals: 0, kraft: 0,
 });
 
 /** Runde 45: jede neue Welt nach einem Weltenbruch hat eine eigene Art (Farbe der Drusen, ein spürbarer Vorteil). */

@@ -150,6 +150,8 @@ interface FieldLike {
   solid: boolean[]; isChasm(i: number): boolean;
 }
 
+const NO_SAT = new Float32Array(0);
+
 export class BackWall {
   /** Vergleich ohne Relief: `?wand=0` oder `game.scenery.wall.on = false`. */
   on = typeof location === 'undefined' || !/[?&]wand=0/.test(location.search);
@@ -177,9 +179,9 @@ export class BackWall {
     // Runde 47: Tiefen-Stimmung gleich mit in Häppchen (vorher am Stück beim ersten Zeichnen, samt neuer Leinwand)
     if (this.calmNeeded()) {
       yield;
-      const s = this.shownSpare ?? document.createElement('canvas'), sk = `${key}|${this.calmTag}`;
+      const s = this.shownSpare ?? document.createElement('canvas'), sk = `${key}|${this.calmTag}|${this.toneTag}`;
       this.shownSpare = null;
-      yield* this.calmPaint(s, c, H, this.calmSat!);
+      yield* this.calmPaint(s, c, W, H);
       this.shownSpare = this.shown; this.shown = s; this.shownKey = sk; this.shownBase = key;
     }
     this.spare = this.cv; this.cv = c; this.cvW = W; this.cvH = H; this.key = key; this.dims = dims; this.major = major;
@@ -217,34 +219,39 @@ export class BackWall {
    */
   calmSat: Float32Array | null = null;
   calmTag = '';
+  /** Runde 45: Aussehen je Welt (weltlook.ts) malt einmal je Feld Farbton und ferne Dinge ins fertige Bild. */
+  toneTag = '';
+  toneFn: ((c: HTMLCanvasElement, w: number, h: number) => void) | null = null;
   private shown: HTMLCanvasElement | null = null;
   private shownKey = '';
   private shownBase = '';
   private shownSpare: HTMLCanvasElement | null = null;
-  private calmNeeded(): boolean {
+  private calmNeeded(): boolean { return !!this.toneTag || this.satAny(); }
+  private satAny(): boolean {
     const sat = this.calmSat;
     if (sat) for (let r = 0; r < sat.length; r++) if (sat[r] >= 0.01) return true;
     return false;
   }
   private calmed(): HTMLCanvasElement | null {
     if (!this.cv || typeof document === 'undefined' || !this.calmNeeded()) return null;
-    const key = `${this.key}|${this.calmTag}`;
+    const key = `${this.key}|${this.calmTag}|${this.toneTag}`;
     if (key === this.shownKey && this.shown) return this.shown;
     // läuft schon ein neues Bild (Feld gewachsen), bleibt das alte samt alter Stimmung stehen, statt es dafür umzurechnen
     if (this.job && this.shown && this.shownBase === this.key) return this.shown;
     this.shownBase = this.key;
     this.shownKey = key;
     this.shown ??= document.createElement('canvas');
-    runAll(this.calmPaint(this.shown, this.cv, this.cvH, this.calmSat!));
+    runAll(this.calmPaint(this.shown, this.cv, this.cvW, this.cvH));
     return this.shown;
   }
-  private *calmPaint(c: HTMLCanvasElement, cv: HTMLCanvasElement, cvH: number, sat: Float32Array): Job<void> {
+  private *calmPaint(c: HTMLCanvasElement, cv: HTMLCanvasElement, cvW: number, cvH: number): Job<void> {
+    const sat = this.calmSat ?? NO_SAT, any = this.satAny(), tone = this.toneTag ? this.toneFn : null;
     c.width = cv.width; c.height = cv.height;
     const x = c.getContext('2d', { willReadFrequently: true })!;
     x.clearRect(0, 0, c.width, c.height);
     x.drawImage(cv, 0, 0);
     const W = c.width, sy = cvH / c.height, n = sat.length, STEP = 64;
-    for (let y0 = 0; y0 < c.height; y0 += STEP) {
+    if (any) for (let y0 = 0; y0 < c.height; y0 += STEP) {
       yield;
       const h = Math.min(STEP, c.height - y0), img = x.getImageData(0, y0, W, h), d = img.data;
       for (let q = 0; q < h; q++) {
@@ -260,6 +267,7 @@ export class BackWall {
       }
       x.putImageData(img, 0, y0);
     }
+    if (tone) { yield; tone(c, cvW, cvH); }
   }
 
   /** Höhlen-Arten mit großem Anteil am Feld (nur dort ferne Silhouetten/Kulisse, Taschen bleiben ruhig). */
