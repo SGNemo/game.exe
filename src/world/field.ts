@@ -1347,8 +1347,9 @@ export class Field {
     if (!this.isOpen(i) || this.build[i] || this.link[i] >= 0) return false;
     this.hp[i] = hp; this.maxHp[i] = hp;
     this.special[i] = special; this.vein[i] = ''; this.density[i] = 1; this.flash[i] = 1;
-    this.alive++;
-    if (this.alive > this.peak) this.peak = this.alive;
+    // Runde 45 (Wand bei 226/232/245 m): Lava-Kruste und Geröll fallen auch in Seitenstollen ohne Brücke. Dort zählt
+    // nichts zur Ebene; zählten sie hier trotzdem hoch, blieb am Ende ein Rest stehen, den es gar nicht gibt.
+    if (this.counts(i)) { this.alive++; if (this.alive > this.peak) this.peak = this.alive; }
     this.formDirty = true;
     this.exposed[i] = this.calcExposed(i);
     for (const j of this.neighbors(i)) this.exposed[j] = this.calcExposed(j);
