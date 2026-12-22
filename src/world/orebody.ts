@@ -3,10 +3,10 @@
 // Zeichnen. 18.12.: Einzel-Erz = Einzelbild, verbundene Erze = EIN durchgehendes Stück ohne Einzelbilder.
 import { BLOCK, type Field } from './field';
 import { bodyPixels, EW_MID, M_B, M_BL, M_BR, M_L, M_R, M_T, M_TL, M_TR } from './oreforms';
-import { isBigOre, singlePixels } from './oresingle';
+import { faintPixels, isBigOre, singlePixels } from './oresingle';
 import { drawTile, TileStore, type Tile } from './tilestore';
 import { lumpPixels } from './orejoin';
-import { glowOk, oreCalmMap, quietAlpha, singleLook, specialAlpha, type OreCalm } from './orecalm';
+import { ADER_BIG, aderAt, calmLevel, faintLook, glowOk, oreCalmMap, quietAlpha, singleLook, specialAlpha, type OreCalm } from './orecalm';
 
 /** so viele Varianten je Erz/Dichte/Maske (Wellen der Kante, Kristalle) */
 const VARIANTS = 6;
@@ -28,6 +28,12 @@ export class OreBodies {
   /** Runde 35: ruhige Erz-Optik bei viel Erz (Leit-Erz, kleine Körner, wenig Leuchten), ?erzruhe=0 = aus */
   calmOn = typeof location === 'undefined' || !/[?&]erzruhe=0/.test(location.search);
   private calmKey = '';
+  /** Runde 51b: bei viel Erz nur wenige Adern deutlich, dazwischen zarte Körner (?adern=0 = aus) */
+  aderOn = typeof location === 'undefined' || !/[?&]adern=0/.test(location.search);
+  /** liegt Zelle i in einer sichtbaren Erz-Ader? (Welt-Lage in Zellen, damit es über Felder weiterläuft) */
+  inAder(f: Field, i: number): boolean {
+    return aderAt(f.xc(f.x(i)), Math.round(f.depth0 / Math.max(0.25, f.span / f.rows)) + f.y(i));
+  }
   private calmMap: OreCalm | null = null;
 
   /** Erz-Anteil und Leit-Erz des Feldes (einmal je Feld gerechnet) */
@@ -62,6 +68,7 @@ export class OreBodies {
     if (!c) return true;
     if (specialAlpha(f.special[i] || '', c.leadSp[i], c.share) < 1) return false;
     const a = f.anchor(i);
+    if (this.aderOn && f.vein[a] && calmLevel(c.share) > 0.5 && !this.inAder(f, i)) return false;
     return glowOk(f.vein[a], c.lead[a], hh, c.share);
   }
 
@@ -158,10 +165,14 @@ export class OreBodies {
   drawSingle(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, hh: number, host: () => void): boolean {
     if (!this.on) return false;
     const a = f.anchor(i), ore = f.vein[a], c = this.calm(f);
+    const ader = !!c && this.aderOn && this.inAder(f, i);
+    const faint = c && this.aderOn ? faintLook(f.density[i], hh, c.share, ader) : null;
     const look = c ? singleLook(ore, c.lead[a], f.density[i], hh, c.share) : { big: isBigOre(f.density[i], hh), dens: f.density[i] };
+    // in einer Ader zeigt das Leit-Erz öfter den großen Erz-Block, damit die Ader als Ganzes lesbar ist
+    if (ader && c && ore === c.lead[a] && ((hh >>> 9) % 100) / 100 < ADER_BIG * calmLevel(c.share)) look.big = true;
     const dens = look.dens, big = look.big, v = hh % (VARIANTS * 2);
-    const key = `s|${ore}|${dens}|${big}|${v}`;
-    const im = this.singles.get(key) ?? this.make(this.singles, key, ore, () => singlePixels(ore, dens, v * 31 + 7, big, BLOCK));
+    const key = faint !== null ? `f|${ore}|${faint}|${hh % 24}` : `s|${ore}|${dens}|${big}|${v}`;
+    const im = this.singles.get(key) ?? this.make(this.singles, key, ore, () => faint !== null ? faintPixels(ore, faint, (hh % 24) * 53 + 11, BLOCK) : singlePixels(ore, dens, v * 31 + 7, big, BLOCK));
     if (!im) return false;
     host();
     drawTile(ctx, im, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
