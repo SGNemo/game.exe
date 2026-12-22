@@ -24,7 +24,7 @@ import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
 import { Reisen } from './reisen';
 import { outlined } from './label';
-import { chasmCenter, chasmJob, paintUnexplored, veilJob, vnoise } from './chasmart';
+import { chasmCenter, chasmJob, unexploredLayers, veilJob, vnoise } from './chasmart';
 import { sliceValue, type Job } from './slicejob';
 import { SIDE_CAVES } from './scenery';
 
@@ -443,11 +443,11 @@ export class Expedition {
         const c = chasmCenter(r => f.chasmX(k, r), f.rows, BLOCK, y * 2 + 1, cseed);
         return ((k === 0 ? c : f.cols * BLOCK - c) - 10) / 2;
       };
-      (['dark', 'a', 'b'] as const).forEach((layer, i) => {
+      unexploredLayers(W, H, end, 71 + k * 13 + (f.depth0 % 97), k === 1).forEach((px, i) => {
         const c = cvs[i];
         c.width = W; c.height = H;
         const x = c.getContext('2d')!, d = x.createImageData(W, H);
-        d.data.set(paintUnexplored(W, H, end, 71 + k * 13 + (f.depth0 % 97), layer, k === 1));
+        d.data.set(px);
         x.putImageData(d, 0, 0);
       });
     }
