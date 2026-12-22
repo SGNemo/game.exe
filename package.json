@@ -1,6 +1,6 @@
 {
   "name": "kruemelbruch",
-  "version": "0.10.350",
+  "version": "0.10.351",
   "private": true,
   "type": "module",
   "description": "Krümelbruch: Idle-Spiel mit Würfel, Krümel-Schwarm, Nagelbrett und Booster-Packs",
