@@ -150,7 +150,7 @@ export function cssRgba(col: string): [number, number, number, number] | null {
   let c = cssCache.get(col);
   if (c !== undefined) return c;
   c = null;
-  const s = col.trim();
+  const s = typeof col === 'string' ? col.trim() : ''; // fehlende Farbe darf nie das ganze Bild abstürzen lassen
   if (s[0] === '#') {
     const h = s.slice(1);
     if (/^[0-9a-f]{3}$/i.test(h)) c = [parseInt(h[0] + h[0], 16) / 255, parseInt(h[1] + h[1], 16) / 255, parseInt(h[2] + h[2], 16) / 255, 1];
