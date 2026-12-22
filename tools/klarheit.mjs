@@ -7,7 +7,7 @@
 //
 //   npm run build && npm run klarheit -- --out=<ordner>
 //   npm run klarheit -- --alt=<alter build> --dist=dist --out=<ordner>     (alt gegen neu)
-//   Optionen: --stand=early-1,mid-1,late1-1,late3-1  --orte=dorf,feld,brett  --ohne-aktionen
+//   Optionen: --stand=early-1,mid-1,late1-1,late3-1  --orte=dorf,feld,brett  --ohne-aktionen  --film (dazu 3 s Film als 30 Einzelbilder je Serie)
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
@@ -19,6 +19,7 @@ const OUT = resolve(arg('out', 'tools/klarheit')), ALT = arg('alt', '');
 const STAENDE = arg('stand', 'early-1,mid-1,late1-1,late3-1').split(',');
 const ORTE = arg('orte', 'dorf,feld,brett').split(',');
 const TASTE = { dorf: '1', feld: '2', brett: '3' };
+const FILM = process.argv.includes('--film');
 const AKTIONEN = !process.argv.includes('--ohne-aktionen');
 const BAUTEN = [...(ALT ? [['alt', resolve(ALT)]] : []), ['neu', resolve(arg('dist', 'dist'))]];
 for (const [, d] of BAUTEN) if (!existsSync(join(d, 'index.html'))) { console.error('Kein Build in ' + d + ' (erst npm run build)'); process.exit(2); }
@@ -105,8 +106,9 @@ for (const [bau, dir] of BAUTEN) {
     await pg.clock.pauseAt(await pg.evaluate(() => Date.now()) + 1000);
     /** ms Spielzeit weiter; davon nur die letzten Bilder wirklich malen */
     const weiter = async ms => {
-      if (ms > 100) { await pg.evaluate(() => window.__malen(false)); await pg.clock.runFor(ms - 64); }
-      await pg.evaluate(() => window.__malen(true)); await pg.clock.runFor(Math.min(ms, 64));
+      const nah = ms > 100 ? 64 : Math.min(ms, 32);
+      if (ms > nah) { await pg.evaluate(() => window.__malen(false)); await pg.clock.runFor(ms - nah); }
+      await pg.evaluate(() => window.__malen(true)); await pg.clock.runFor(nah);
     };
     const zu = async () => { for (let i = 0; i < 4 && await pg.evaluate(() => !document.getElementById('overlay')?.hidden || !!document.querySelector('.modal.open, #modal.open')); i++) { await pg.keyboard.press('Escape'); await weiter(300); } };
     const bild = async d => { const f = `${bau}-${name}-${d}.png`; await pg.screenshot({ path: join(OUT, 'bilder', f), animations: 'disabled' }); return f; };
@@ -122,6 +124,7 @@ for (const [bau, dir] of BAUTEN) {
         z.push({ ...await pg.evaluate(vergleich, true), ...await pg.evaluate(zaehle) });
         bilder.push(await bild(`${ort}-${i + 1}`));
       }
+      if (FILM) for (let i = 0; i < 30; i++) { await weiter(100); await bild(`${ort}-film-${String(i).padStart(2, '0')}`); }
       zeilen.push({ bau, stand: name, ort, art: 'serie', bilder, ...rund(Object.fromEntries(Object.keys(z[0]).map(k => [k, mittel(z.map(q => q[k]))]))) });
     }
     if (AKTIONEN) for (const [akt, ort] of [['kaufen', 'feld'], ['einwerfen', 'brett'], ['markieren', 'feld']]) {
@@ -166,8 +169,8 @@ const urteil = z => !eich?.grenzen ? '–' : Object.entries(eich.grenzen).filter
 let md = `# Klarheits-Check\n\n${eich?.grenzen ? '' : 'Noch nicht geeicht: Die Person hat noch keine Bildserien bewertet, die Zahlen sind nur zum Vergleichen da.\n\n'}`
   + '| Stand | Ort | Build | bewegt % | Blitz % | Texte | Meldungen | Knöpfe | verdeckt % | Teilchen | über Grenze |\n|---|---|---|---|---|---|---|---|---|---|---|\n'
   + serien.map(z => `| ${z.stand} | ${z.ort} | ${z.bau} | ${z.bewegt} | ${z.blitz} | ${z.texte} | ${z.meldungen} | ${z.knoepfe} | ${z.verdeckt} | ${z.teilchen} | ${urteil(z)} |`).join('\n')
-  + '\n\n## Handgriffe\n\nVeränderung in der Spielwelt (ohne Leisten und Knöpfe) in 1/4 s. „mit“ sollte über „ohne“ liegen, sonst geht der Handgriff unter.\n\n| Stand | Handgriff | Build | ohne % | mit % |\n|---|---|---|---|---|\n'
-  + akte.map(z => `| ${z.stand} | ${z.art} | ${z.bau} | ${z.ohne} | ${z.ging ? z.mit : 'ging nicht'} |`).join('\n')
+  + (!akte.length ? '' : '\n\n## Handgriffe\n\nVeränderung in der Spielwelt (ohne Leisten und Knöpfe) in 1/4 s. „mit“ sollte über „ohne“ liegen, sonst geht der Handgriff unter.\n\n| Stand | Handgriff | Build | ohne % | mit % |\n|---|---|---|---|---|\n'
+  + akte.map(z => `| ${z.stand} | ${z.art} | ${z.bau} | ${z.ohne} | ${z.ging ? z.mit : 'ging nicht'} |`).join('\n'))
   + (fehler.length ? '\n\n## Fehler\n\n' + [...new Set(fehler)].map(f => '- ' + f).join('\n') : '') + '\n';
 writeFileSync(join(OUT, 'bericht.md'), md);
 writeFileSync(join(OUT, 'werte.json'), JSON.stringify(zeilen, null, 1));
