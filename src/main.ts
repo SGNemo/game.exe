@@ -600,7 +600,7 @@ async function start() {
   // Speichern
   // Runde 50: verdeckt steht das Spiel still und ist schon gespeichert, also nicht alle 10 s denselben Stand neu schreiben
   setInterval(() => { if (!awaySince) save(); }, 10000);
-  window.addEventListener('beforeunload', save);
+  window.addEventListener('beforeunload', () => { try { game.race.settle(); } catch { /* egal */ } save(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (!awaySince) { save(); awaySince = Date.now(); } }
     else if (awaySince) {
