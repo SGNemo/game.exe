@@ -6300,7 +6300,7 @@ export class Game {
     this.winter.renderGround(ctx, x0, x1);
     this.surface.renderAnimals(ctx, x0, x1);
     for (const p of this.envProps) {
-      if (p.x < x0 - 40 || p.x > x1 + 40) continue;
+      if (p.x + p.w / 2 < x0 - 40 || p.x - p.w / 2 > x1 + 40) continue;
       // Runde 20: im Intro wachsen Förderturm und Denkmal Stück für Stück von unten
       const iv = this.intro?.propVis(p.kind) ?? 1;
       if (iv <= 0) continue;

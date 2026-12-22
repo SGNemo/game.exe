@@ -55,6 +55,8 @@ import { goldArrow, hoverFrame, selectFrame } from './marks';
 import { drawWindows, drawYardLife, houseGlow, type HouseView } from './houselife';
 import { FUNCTION_BUILDINGS } from '../data/places';
 import { holzRate, steinRate, werkOn, werkRates } from '../data/werkhof';
+import { holzWidth, steinWidth } from '../data/werkplatz';
+import { Werkplatz } from './werkplatz';
 import { BUILD_HELP } from '../data/buildhelp';
 import { zooBonusText } from '../data/zoo';
 import { isMusicOn } from '../sfx';
@@ -108,6 +110,9 @@ const WIDTH: Record<string, number> = {
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
 const YARD = 9;
+/** Runde 52: Werke mit eigenem Werkplatz am Dorfrand (Prop `werkhof_stein`/`werkhof_holz`). */
+const WERKE = new Set(['steinbruch', 'saegewerk']);
+const WERKHOF: Record<string, string> = { werkhof_stein: 'steinbruch', werkhof_holz: 'saegewerk' };
 /**
  * Runde 12: größere Fassungen der Gebäude mit Funktion (Sheet env_grand, 64x56, Boden unten), sobald die Grafik sie liefert.
  * Bis dahin die normalen 48x40-Sprites.
@@ -159,7 +164,13 @@ export class Village {
   /** Runde 15: Glücksrad */
   wheel: Wheel;
   well: WishWell;
-  constructor(private g: Game) { this.places = new PlaceLife(g); this.wheel = new Wheel(g); this.well = new WishWell(g); }
+  constructor(private g: Game) {
+    this.places = new PlaceLife(g); this.wheel = new Wheel(g); this.well = new WishWell(g);
+    const L = (id: string) => this.L(id);
+    this.werkplatz = new Werkplatz({ get time() { return g.time; }, level: L, get state() { return g.s; }, pal: part => g.surface?.pal(part) });
+  }
+  /** Runde 52: Werkplätze von Steinbruch und Sägewerk (nur Optik) */
+  private werkplatz: Werkplatz;
   /** Aufbau der Ruhmeshalle (für das Orts-Leben). */
   hallInfo() { return hallParts(this.g.s); }
   get game() { return this.g; }
@@ -205,13 +216,14 @@ export class Village {
     let locked: string | null = null;
     let lastPlatz = -99, nPlatz = 0;
     const place = (side: number, kind: string, extra: Partial<EnvProp> = {}) => {
-      const si = side < 0 ? 0 : 1, w = kind === 'ruhmeshalle' ? hallParts(s).w : grand(kind) ? GRAND_W : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26;
+      const si = side < 0 ? 0 : 1, w = extra.w ?? (kind === 'ruhmeshalle' ? hallParts(s).w : grand(kind) ? GRAND_W : WIDTH[kind.replace(/_[a-c]$/, '')] ?? WIDTH[kind] ?? 26);
       const x = cur[si] + side * w / 2;
       cur[si] += side * w;
       this.props.push({ kind, x, light: LIT.test(kind), w, ...extra });
       return x;
     };
     const next: string[] = [];
+    const edge = typeof document !== 'undefined' && !this.g.headless; // Bot (ohne Seite): altes Dorf, siehe unten
     for (const b of SLOTS) {
       if (NO_SLOT.has(b)) continue;
       const built = b === 'house' ? houseN < L('house') : L(b) > 0;
@@ -225,6 +237,10 @@ export class Village {
         if (b === 'house') houseN++;
         continue;
       }
+      // Runde 52 (Wunsch der Person): Steinbruch und Sägewerk stehen ganz außen (siehe unten); Seite und Deko der
+      // anderen Gebäude bleiben, wie sie waren, damit alte Dörfer nicht durcheinandergeraten. Nur mit Grafik: ohne
+      // Grafik (Bot) bleibt das alte Dorf, sonst ändern sich die Wege der Dorf-Jobs und das Bot-Ergebnis
+      if (edge && WERKE.has(b)) { n++; d++; continue; }
       const side = n++ % 2 ? 1 : -1;
       // Runde 20: vor manchen Häusern ein kleiner Hausgarten statt Deko (gleiche Breite, nichts verschiebt sich)
       const deco = DECOR[d++ % DECOR.length];
@@ -273,6 +289,15 @@ export class Village {
     }
     // Runde 10: Wegweiser nach dem ersten Kernbruch – hier wählt man, wohin das Dorf zieht
     if (dorf && s.kern.count > 0) place(1, 'signpost');
+    // Runde 52: Steinbruch ganz links, Sägewerk ganz rechts, je mit einem Werkplatz nach außen, der mit der Stufe wächst
+    if (edge && L('steinbruch') > 0) {
+      cur[0] -= YARD; place(-1, 'steinbruch'); cur[0] -= 2;
+      place(-1, 'werkhof_stein', { w: steinWidth(L('steinbruch')), light: false });
+    }
+    if (edge && L('saegewerk') > 0) {
+      cur[1] += YARD; place(1, 'saegewerk'); cur[1] += 2;
+      place(1, 'werkhof_holz', { w: holzWidth(L('saegewerk')), light: false });
+    }
     place(-1, 'tree'); place(1, 'tree_round');
     place(-1, 'tree_blossom'); place(1, 'tree');
     this.half = Math.max(-cur[0], cur[1]) + 10;
@@ -297,7 +322,7 @@ export class Village {
   }
 
   private randomSpot(): number {
-    const doors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26);
+    const doors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !(p.kind in WERKHOF));
     if (!doors.length) return (rnd() - 0.5) * 100;
     return doors[Math.floor(rnd() * doors.length)].x + (rnd() - 0.5) * 8;
   }
@@ -551,6 +576,7 @@ export class Village {
     // Runde 39: kleines Dorf = weniger Kleinkram; dafür Gras und Steinchen am Platz
     if (RANK_DECO.has(p.kind) && isUnlocked(this.g.s, 'dorf') && !decoShown(this.rang, hash01(p.x * 0.77 + 3))) { this.drawTuft(ctx, p.x); return true; }
     if (p.kind === 'dorfplatz' && this.rang < PLATZ_RANK) return this.drawPlatzDeco(ctx, p);
+    if (p.kind in WERKHOF) { this.drawWerkhof(ctx, p); return true; }
     const fn = FUNCTION_BUILDINGS.includes(p.kind) && p.kind !== 'tiergarten';
     if (fn) this.drawYard(ctx, p);
     if (p.kind === 'statue') this.drawStatue(ctx, p);
@@ -603,6 +629,9 @@ export class Village {
       ? this.props.filter(q => q.kind.startsWith('house_')).reduce<EnvProp | undefined>((a, q) => (!a || (q.n ?? 0) > (a.n ?? 0) ? q : a), undefined)
       : this.propFor(key);
     if (!p) return null;
+    // Runde 52: bei den Werken gehört der Werkplatz dazu (dort sieht man, was die Stufe gebracht hat)
+    const yard = WERKE.has(key) ? this.find(key === 'steinbruch' ? 'werkhof_stein' : 'werkhof_holz') : undefined;
+    if (yard) { const a = Math.min(p.x - p.w / 2, yard.x - yard.w / 2), b = Math.max(p.x + p.w / 2, yard.x + yard.w / 2); return [a - 20, GROUND_Y - 70, b + 20, GROUND_Y + 14]; }
     const w = Math.max(p.w ?? 30, 40);
     return [p.x - w * 1.6, GROUND_Y + this.topY(p) - 24, p.x + w * 1.6, GROUND_Y + 14];
   }
@@ -660,6 +689,12 @@ export class Village {
   }
 
   /** Runde 12: Pflaster-Platz und Schild mit Farbe des Gebäudes. Nur Optik. */
+  /** Runde 52: Werkplatz neben Steinbruch (links) bzw. Sägewerk (rechts); Kante am Gebäude = innere Seite des Props. */
+  private drawWerkhof(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    if (!this.werkplatz.ready()) return;
+    if (p.kind === 'werkhof_stein') this.werkplatz.drawStein(ctx, Math.round(p.x + p.w / 2));
+    else this.werkplatz.drawHolz(ctx, Math.round(p.x - p.w / 2));
+  }
   private drawYard(ctx: CanvasRenderingContext2D, p: EnvProp) {
     // Runde 14 (Leistung): Platz und Schild sind fest, darum einmal je Art und Breite als Bild gemalt
     const half = Math.round(p.w / 2) + YARD - 2;
@@ -947,7 +982,7 @@ export class Village {
     if (!isUnlocked(this.g.s, 'dorf')) return;
     let a = Infinity, b = -Infinity;
     for (const p of this.props) {
-      if (p.kind === 'shaft' || p.kind.startsWith('tree') || p.kind === 'friedhof' || p.kind === 'tiergarten') continue;
+      if (p.kind === 'shaft' || p.kind.startsWith('tree') || p.kind === 'friedhof' || p.kind === 'tiergarten' || p.kind in WERKHOF) continue;
       a = Math.min(a, p.x - p.w / 2); b = Math.max(b, p.x + p.w / 2);
     }
     if (!(b > a)) return;
@@ -1102,7 +1137,7 @@ export class Village {
     const key = `${this.props.length}|${every}|${this.props[0]?.x ?? 0}|${this.props[this.props.length - 1]?.x ?? 0}`;
     if (key === this.lampKey) return this.lampXs;
     const f = this.g.field, s0 = f.shaftX0 - 12, s1 = f.shaftX1 + 12;
-    const big = this.props.filter(q => q.kind !== 'shaft' && !q.kind.startsWith('tree') && q.w >= 26).sort((u, v) => u.x - v.x);
+    const big = this.props.filter(q => q.kind !== 'shaft' && !q.kind.startsWith('tree') && q.w >= 26 && !(q.kind in WERKHOF)).sort((u, v) => u.x - v.x);
     const out: number[] = [];
     for (let i = 0; i + 1 < big.length; i++) {
       const x = Math.round((big[i].x + big[i].w / 2 + big[i + 1].x - big[i + 1].w / 2) / 2);
@@ -1341,6 +1376,8 @@ export class Village {
       const [lx, ly] = this.signLamp(p);
       out.push([lx, ly, 9]);
     }
+    const ws = this.find('werkhof_stein'), wh = this.find('werkhof_holz');
+    if (ws || wh) this.werkplatz.lights(out, ws ? ws.x + ws.w / 2 : null, wh ? wh.x - wh.w / 2 : null);
     for (const x of this.wayLamps()) out.push(this.rang >= 5 ? [x - 1, -14, 14] : [x, -6, 10]); // Runde 39: Wegleuchten
     this.life.lights(out);
     return out;
@@ -1351,7 +1388,7 @@ export class Village {
     const lvl = this.L('lanterns');
     if (!lvl) return [];
     // Ketten zwischen benachbarten Gebäuden, von der Mitte nach außen, 2 pro Stufe
-    const anchors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !p.kind.startsWith('tree') && p.kind !== 'plot' && p.kind !== 'bench' && p.kind !== 'fence').sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
+    const anchors = this.props.filter(p => p.kind !== 'shaft' && p.w >= 26 && !(p.kind in WERKHOF) && !p.kind.startsWith('tree') && p.kind !== 'plot' && p.kind !== 'bench' && p.kind !== 'fence').sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
     const out: [number, number, string][] = [];
     const cols = BULB_COLS; // Runde 28: ruhige warme Farben, kein Farbwechsel
     let chains = 0;
@@ -1713,9 +1750,10 @@ export class Village {
     const gy = y - GROUND_Y;
     if (gy > 3) return null;
     let best: EnvProp | null = null, bd = 1e9;
-    for (const p of this.props) {
+    for (const q of this.props) {
+      const p = q.kind in WERKHOF ? this.find(WERKHOF[q.kind]) ?? q : q;
       if (!infoKind(p.kind) || (early && p.kind !== 'statue')) continue;
-      const half = Math.max(8, p.w / 2 - 2), d = Math.abs(p.x - x);
+      const half = Math.max(8, q.w / 2 - 2), d = Math.abs(q.x - x);
       if (d > half || gy < this.topY(p) - 2) continue;
       if (d < bd) { bd = d; best = p; }
     }
