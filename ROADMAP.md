@@ -27,7 +27,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 - Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.309).
 - Fertig: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube (v0.10.310).
-- Fertig: Rubbellos und Erdreich unter dem Dorf (v0.10.311).
+- Fertig: Rubbellos und Erdreich unter dem Dorf (v0.10.312).
 
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
 
