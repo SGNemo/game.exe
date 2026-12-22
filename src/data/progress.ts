@@ -11,7 +11,7 @@ import { startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
 import { monKernMult } from './denkmal';
 import { upgradeLockReasonId } from './lockinfo';
-import { capOf, nextCapDepth, UPGRADE_BY_ID } from './upgrades';
+import { capOf, krumelBedCap, nextCapDepth, UPGRADE_BY_ID } from './upgrades';
 import { isUnlocked } from './unlocks';
 import { UNLOCK_NEED } from './preview';
 import { EXP_START_WOOD } from './build';
@@ -273,6 +273,12 @@ const needKrumel = (n: number) => (s: GameState) => {
   const d = nextCapDepth(u, n - 1);
   return d === null ? null : `mehr Krümel ab ${fmt(d)} m Tiefe`;
 };
+/**
+ * Runde 47 (Erster Eindruck): „Habe 15 Krümel“ stand ~30 min unerreichbar in der Leiste, weil ohne Haus nur 8 Betten
+ * frei sind und Häuser erst mit dem Dorf kommen. Erst zeigen, wenn genug Betten da sind (sonst kommt ein späteres Ziel).
+ */
+const needBeds = (n: number) => (s: GameState) =>
+  lvl(s, 'more') >= n ? null : krumelBedCap(s) >= n || s.kern?.count > 0 ? needKrumel(n)(s) : 'braucht Betten: erst Häuser im Dorf';
 const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs } });
 
 /** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
@@ -290,7 +296,7 @@ export const GOALS: GoalDef[] = [
   // und "Öffne 2 Packs" hing fest. Die Plätze 0..11 bleiben gleich lang, damit alte Spielstände passen.
   { text: 'Schaffe 5 Ebenen', prog: s => frac(s.totals.layers, 5), reward: { oreSec: 60 } },
   { text: 'Baue ein Haus', prog: s => frac(lvl(s, 'house'), 1), reward: { oreSec: 60 }, lock: needUp('house') },
-  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { oreSec: 90 } },
+  { text: 'Habe 15 Krümel', prog: s => frac(lvl(s, 'more'), 15), reward: { oreSec: 90 }, lock: needBeds(15) },
   depthGoal(PACKS_DEPTH),
   { text: 'Öffne 2 Packs', prog: s => frac(s.packsOpened, 2), reward: { oreSec: 60 }, lock: needUnlock('packs', 'Booster-Packs') },
   { text: 'Kaufe Bessere Fächer', prog: s => frac(lvl(s, 'bins'), 1), reward: { oreSec: 60 }, lock: needUp('bins') },
