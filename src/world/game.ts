@@ -5208,12 +5208,13 @@ export class Game {
       const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
       this.fogT = t;
       // Gitter ab dem Dorf-Boden: Erdreich-Reihen (Schacht, Seile, Lagerhöhle offen) + Feld
-      const S = SHAFT_ROWS, cols = f.cols, lay = this.expedition.plus.campLayout();
+      const S = SHAFT_ROWS, cols = f.cols, { portals, wurm } = this, lay = this.expedition.plus.campLayout();
       const earthOpen = (x: number, r: number) => f.isEntry(x) || (!!lay && r >= S - 2 && f.left + (x + 0.5) * BLOCK > lay.x0 && f.left + (x + 0.5) * BLOCK < lay.x1);
       fog.update({ cols, rows: f.rows + S,
         isOpen: j => { const r = Math.floor(j / cols); if (r < S) return earthOpen(j - r * cols, r); const i = j - S * cols; return !f.isAlive(i) && !f.solid[i]; },
         canSee: j => { if (j < S * cols) return true; const sd = f.sideOf(j - S * cols); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; },
-        extra: this.portals.active || this.wurm.tunnel.length ? [...(this.portals.active ? this.portals.cells : []), ...this.wurm.tunnel].map(c => c + S * cols) : undefined },
+        // erst beim Neurechnen des Nebels gelesen (die Gänge des Wurms werden lang, je Bild wäre das viel kurzlebiger Speicher)
+        get extra() { return portals.active || wurm.tunnel.length ? [...(portals.active ? portals.cells : []), ...wurm.tunnel].map(c => c + S * cols) : undefined; } },
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);

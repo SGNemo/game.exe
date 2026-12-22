@@ -640,6 +640,8 @@ export class Cosmos {
   }
 
   /** Runde 47: das Sternenbild der Nacht steht groß und ruhig über dem Dorf (kein Blinken). */
+  private signKey = '';
+  private signPath: Path2D | null = null;
   private renderNightSign(ctx: CanvasRenderingContext2D) {
     const g = this.g, c = g.s.cosmos, d = CONSTELLATIONS[c?.night ?? -1];
     if (!d || !this.open || g.view.y0 >= GROUND_Y - 100) return;
@@ -654,10 +656,20 @@ export class Cosmos {
     const pos = d.pts.map(q => [Math.round(cx + (q[0] - ww / 2) * S), Math.round(top + q[1] * S)] as [number, number]);
     ctx.fillStyle = '#ffe3a0';
     ctx.globalAlpha = 0.7 * a;
-    for (const [i, j] of d.lines) {
-      const [ax, ay] = pos[i], [bx, by] = pos[j], n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 4));
-      for (let k = 1; k < n; k++) ctx.fillRect(Math.round(ax + ((bx - ax) * k) / n), Math.round(ay + ((by - ay) * k) / n), 1, 1);
+    // Punkte der Linien liegen fest, darum ein gemerkter Pfad statt hunderter einzelner Rechtecke je Bild
+    const lk = `${c.night}|${cx}|${top}`;
+    if (this.signKey !== lk) {
+      this.signKey = lk; this.signPath = new Path2D();
+      const seen = new Set<string>();
+      for (const [i, j] of d.lines) {
+        const [ax, ay] = pos[i], [bx, by] = pos[j], n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 4));
+        for (let k = 1; k < n; k++) {
+          const X = Math.round(ax + ((bx - ax) * k) / n), Y = Math.round(ay + ((by - ay) * k) / n), id = X + ',' + Y;
+          if (!seen.has(id)) { seen.add(id); this.signPath.rect(X, Y, 1, 1); }
+        }
+      }
     }
+    ctx.fill(this.signPath!);
     pos.forEach(([x, y], i) => {
       const tw = 0.85 + 0.15 * Math.sin(g.time * 0.6 + i * 1.7);
       glow(ctx, x, y, 14, '255,226,150', 0.6 * tw * a);
