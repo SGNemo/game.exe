@@ -250,9 +250,11 @@ export class Rewards {
     if (packs) g.emitPack();
     g.luck.onLevelUp();
     const news = shopNews(s, lvl);
-    const sub = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : (news.length ? 'Neu im Laden!' : `nächstes Level bei ${oreTxt(xpNeed(lvl), 'XP')}`);
+    // Runde 47 (Erster Eindruck): Level und „Neu im Laden“ in einer Meldung statt zwei gleichzeitig
+    const newsTxt = news.length ? 'Neu im Laden: ' + news.slice(0, 3).join(' · ') + (news.length > 3 ? ` · +${news.length - 3}` : '') : '';
+    const packTxt = packs ? `+${packs} Booster-${packs > 1 ? 'Packs' : 'Pack'}` : '';
+    const sub = [packTxt, newsTxt].filter(Boolean).join(' · ') || `nächstes Level bei ${oreTxt(xpNeed(lvl), 'XP')}`;
     g.banner = { text: `LEVEL ${lvl}!`, sub, life: 3.2, color: '#7aff9a' };
-    if (news.length) this.toast({ text: 'Neu im Laden', sub: news.slice(0, 4).join(' · ') + (news.length > 4 ? ` · +${news.length - 4}` : ''), color: '#ffd36a', icon: 'feat' });
     const [cx, cy] = g.toWorld(g.viewW / 2, g.viewH / 2);
     g.confetti(cx, cy, 90);
     this.burst(cx, cy, 'fx_levelup', 'burst', 3 / Math.max(0.5, g.zoom));

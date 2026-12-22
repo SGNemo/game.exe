@@ -9,7 +9,7 @@ import { canKernbruch } from './progress';
 import { kernsHere } from './weltfx';
 import { WELT_NEED } from './welt';
 import { isUnlocked, UNLOCKS } from './unlocks';
-import { UPGRADES } from './upgrades';
+import { isVisible, UPGRADES } from './upgrades';
 import { BUILD_HELP, buildHelpText } from './buildhelp';
 
 /**
@@ -61,7 +61,7 @@ const anyOf = (r: Record<string, number> | undefined) => !!r && Object.values(r)
 /** Start-Tutorial: nur bei einem neuen Spiel, der Reihe nach. */
 export const START_TIPS: TipDef[] = [
   { id: 'start_kruemel', kind: 'start', title: 'Willkommen!', text: 'Hol dir deinen ersten Krümel. Er gräbt ganz von allein.',
-    where: 'Upgrade-Leiste, Reiter Arbeiter (oder Klick auf die Statue)', targets: ['up:more', 'tab:krumel'], when: () => true, done: s => lv(s, 'more') >= 1 },
+    where: 'Upgrade-Leiste: Mine, Reiter Arbeiter (oder Klick auf die Statue)', targets: ['up:more', 'tab:krumel'], when: () => true, done: s => lv(s, 'more') >= 1 },
   { id: 'start_feld', kind: 'start', title: 'Das Feld', text: 'Jeder Block wird zu einer Kugel. Klick in das Feld: dort graben die Krümel zuerst.',
     where: 'Mitte: das Block-Feld', targets: ['world:field'], when: () => true, done: s => (s.totals.clicks || 0) >= 1 },
   { id: 'start_drop', kind: 'start', title: 'Kugeln', text: 'Kugeln sammeln sich hier. Wirf sie ins Nagelbrett, sie werden zu Erz.',
@@ -74,21 +74,21 @@ export const START_TIPS: TipDef[] = [
 ];
 
 /** Tipp zu einer Freischaltung (id = Freischalt-id, damit Menüs data-tip="<id>" setzen können). */
-const neu = (id: string, text: string, where: string, targets: TipTarget[], extra: Pick<TipDef, 'task' | 'cam'> = {}): TipDef => {
+const neu = (id: string, text: string, where: string, targets: TipTarget[], extra: Partial<Pick<TipDef, 'task' | 'cam' | 'when'>> = {}): TipDef => {
   const u = UNLOCKS.find(x => x.id === id);
-  return { id, kind: 'neu', title: 'Neu: ' + (u?.name ?? id), text, where, targets, when: un(id), ...extra };
+  return { id, kind: 'neu', title: 'Neu: ' + (u?.name ?? id), text, where, targets, ...extra, when: extra.when ?? un(id) };
 };
 const task = (text: string, done: (s: GameState) => boolean) => ({ task: { text, done } });
 
 export const UNLOCK_TIPS: TipDef[] = [
-  neu('brett', 'Längeres Brett und bessere Fächer = mehr Erz pro Kugel.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Upgrade fürs Nagelbrett', boughtIn('Nagelbrett')), cam: 'board' }),
-  neu('feld', 'Mehr Erzadern und reichere Blöcke.', 'Upgrade-Leiste, Reiter Feld', ['tab:feld'], task('Kauf ein Feld-Upgrade', boughtIn('Feld'))),
-  neu('dorf', 'Häuser lassen müde Krümel ausschlafen. Danach arbeiten sie länger.', 'Upgrade-Leiste, Reiter Dorf', ['tab:village', 'tab:bldg', 'world:village'], { ...task('Bau dein erstes Haus', s => lv(s, 'house') >= 1), cam: 'village' }),
+  neu('brett', 'Längeres Brett und bessere Fächer = mehr Erz pro Kugel.', 'Upgrade-Leiste: Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Upgrade fürs Nagelbrett', boughtIn('Nagelbrett')), cam: 'board' }),
+  neu('feld', 'Mehr Erzadern und reichere Blöcke.', 'Upgrade-Leiste: Mine, Reiter Feld', ['tab:feld'], { ...task('Kauf ein Feld-Upgrade', boughtIn('Feld')), when: s => un('feld')(s) && UPGRADES.some(u => u.group === 'Feld' && isVisible(s, u)) }),
+  neu('dorf', 'Häuser bringen Betten: Platz für mehr Krümel. Ausgeschlafene arbeiten länger.', 'Upgrade-Leiste: Dorf', ['tab:village', 'tab:bldg', 'world:village'], { ...task('Bau dein erstes Haus', s => lv(s, 'house') >= 1), cam: 'village' }),
   { id: 'orte', kind: 'neu', title: 'Gebäude anklicken', text: 'Klick auf ein Gebäude oder die Statue: dort sind seine Upgrades.',
-    where: 'Im Dorf, oder Reiter Gebäude', targets: ['world:village', 'tab:bldg'], when: un('dorf') },
-  neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste, Reiter Bauen', ['tab:bau'], task('Kauf ein Bau-Upgrade', boughtIn('Bauen'))),
+    where: 'Im Dorf, oder Upgrade-Leiste: Dorf, Reiter Gebäude', targets: ['world:village', 'tab:bldg'], when: un('dorf') },
+  neu('bauen', 'Holz aus Höhlen-Bäumen: Krümel bauen Leitern und Brücken.', 'Upgrade-Leiste: Mine, Reiter Bauen', ['tab:bau'], task('Kauf ein Bau-Upgrade', boughtIn('Bauen'))),
   neu('packs', 'Packs bringen Karten. Klick zum Öffnen!', 'Knopf „Packs“ oben', ['#btn-packs'], task('Öffne dein erstes Pack', s => (s.packsOpened || 0) >= 1)),
-  neu('monster', 'Monster stören die Krümel. Jäger-Krümel helfen.', 'Upgrade-Leiste, Reiter Kampf', ['tab:kampf', 'world:field'], { ...task('Besiege ein Monster', s => (s.monster?.kills || 0) >= 1), cam: 'field' }),
+  neu('monster', 'Monster stören die Krümel. Jäger-Krümel aus Packs halten sie in Schach.', 'Upgrade-Leiste: Mine, Reiter Kampf', ['tab:kampf', 'world:field'], { ...task('Besiege ein Monster', s => (s.monster?.kills || 0) >= 1), cam: 'field' }),
   neu('schaetze', 'Fundstücke aus tiefen Blöcken. Jedes gibt einen Dauer-Bonus.', 'Knopf „Schätze“ oben', ['#btn-treasure'], task('Finde dein erstes Fundstück', s => anyOf(s.relics))),
   neu('powerups', 'Leuchtende Powerups im Feld: anklicken oder die Krümel holen sie.', 'Im Feld, Upgrades unter Feld', ['world:field', 'tab:feld'], { cam: 'field' }),
   neu('shiny', 'Selten glitzert ein Shiny-Krümel. Er ist viel stärker.', 'Im Feld', ['world:field']),
@@ -96,13 +96,13 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('fusion', 'Doppelte Karten verschmelzen von selbst zu Shiny-Karten.', 'Packs, dann „Karten“', ['#btn-packs'], task('Mach deine erste Shiny-Karte', s => anyOf(s.fused))),
   neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
-  neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste, Reiter Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),
-  neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Reiter Welt', ['#expmap', 'tab:welt'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
-  neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste, Reiter Welt', ['up:portal', 'tab:welt'], task('Bau das erste Portal', s => lv(s, 'portal') >= 1)),
+  neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste: Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),
+  neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Upgrade-Leiste: Mine, Reiter Welt', ['#expmap', 'tab:welt'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
+  neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste: Mine, Reiter Welt', ['up:portal', 'tab:welt'], task('Bau das erste Portal', s => lv(s, 'portal') >= 1)),
   neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel'], task('Rubbel dein erstes Los frei', s => (s.gamble?.scratched || 0) >= 1)),
-  neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg'], task('Kauf ein Nachtschicht-Upgrade', boughtIn('Offline'))),
+  neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste: Dorf, Reiter Häuser', ['tab:homes', 'tab:bldg'], task('Kauf ein Nachtschicht-Upgrade', boughtIn('Offline'))),
   neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra'], task('Kauf ein Ultra-Upgrade', s => anyOf(s.ultraUps))),
-  neu('lager', 'Bau das Basislager aus, vor allem mit Stein. Wer dort schläft, wird warm und satt.', 'Klick aufs Lager im Schacht, oder Reiter Welt', ['tab:welt', 'world:field']),
+  neu('lager', 'Bau das Basislager aus, vor allem mit Stein. Wer dort schläft, wird warm und satt.', 'Klick aufs Lager im Schacht, oder Mine, Reiter Welt', ['tab:welt', 'world:field']),
   neu('sterne', 'Wähle ein Sternenbild. Ist es voll, leuchtet es nachts und macht dich stärker.', 'Knopf ✦ bei den Zoom-Knöpfen, oder nach oben schieben', ['#skybtn']),
   neu('daily', 'Bewohner hängen Bitten ans Dorfbrett. Fünf erfüllt: eine Kiste zum Aussuchen!', 'Knopf „Dorfbrett“', ['#btn-daily'], task('Erfüll eine Bitte', s => (s.daily?.doneTotal || 0) >= 1)),
   neu('chal', 'Freiwillige Regel für einen Lauf. Lohn: Splitter und Gems.', 'Knopf „Kern“', ['#btn-kern']),
@@ -126,13 +126,13 @@ export const HURDLE_TIPS: TipDef[] = [
   { id: 'h_zaeh', kind: 'huerde', slow: true, title: 'Zäher Brocken', text: 'Braucht lange. Die Krümel bleiben dran, warte einfach.',
     where: 'Im Feld', targets: ['world:field'], when: s => seen(s, 'zaeh') },
   { id: 'h_eisen', kind: 'huerde', slow: true, title: 'Eisenfels', text: 'Gesperrt! Erst mit „Stahlspitzen“ knacken die Krümel ihn.',
-    where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_eisen', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'eisen') },
+    where: 'Mine, Reiter Feld, oder in der Schmiede', targets: ['up:tool_eisen', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'eisen') },
   { id: 'h_panzer', kind: 'huerde', slow: true, title: 'Kristallpanzer', text: 'Gesperrt! Braucht den „Diamantbohrer“.',
-    where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_panzer', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'panzer') },
-  { id: 'h_glut', kind: 'huerde', slow: true, title: 'Glutkern', text: 'Gesperrt! Braucht ein Werkzeug aus dem Reiter Feld.',
-    where: 'Reiter Feld oder Schmiede, Werkzeug', targets: ['up:tool_glut', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'glut') },
+    where: 'Mine, Reiter Feld, oder in der Schmiede', targets: ['up:tool_panzer', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'panzer') },
+  { id: 'h_glut', kind: 'huerde', slow: true, title: 'Glutkern', text: 'Gesperrt! Braucht ein Werkzeug (Mine, Reiter Feld).',
+    where: 'Mine, Reiter Feld, oder in der Schmiede', targets: ['up:tool_glut', 'tab:feld', 'tab:bldg'], when: s => seen(s, 'glut') },
   { id: 'h_tresor', kind: 'huerde', slow: true, title: 'Tresor', text: 'Braucht einen Schlüssel. Den gibt der Glücksautomat.',
-    where: 'Reiter Plinko, Glücksspiel', targets: ['tab:board', 'world:board'], when: s => seen(s, 'tresor') },
+    where: 'Upgrade-Leiste: Plinko, Glücksspiel', targets: ['tab:board', 'world:board'], when: s => seen(s, 'tresor') },
   { id: 'h_ultra', kind: 'huerde', slow: true, title: 'Dein erster Ultra-Punkt!', text: 'Selten und wertvoll! Gib sie im Ultra-Laden aus: starke Upgrades, die dauerhaft wirken.',
     where: 'Knopf „Ultra“ oben', targets: ['#btn-ultra'], when: s => s.ultra > 0 || anyOf(s.ultraUps), ...task('Kauf ein Ultra-Upgrade', s => anyOf(s.ultraUps)) },
   { id: 'h_kern', kind: 'huerde', title: 'Kernbruch!', text: 'Du kannst neu starten: stärker und mit Kernsplittern. Karten und Funde bleiben.',
@@ -147,7 +147,7 @@ export const HURDLE_TIPS: TipDef[] = [
   { id: 'h_welt', kind: 'huerde', title: 'Weltenbruch möglich', text: 'Die große Stufe: auch der Kern fängt neu an. Dafür gibt es Urkristalle für Dauer-Boni.',
     where: 'Knopf „Kern“, Reiter Weltenbruch', targets: ['#btn-kern'], when: s => kernsHere(s) >= WELT_NEED || (s.welt?.n || 0) > 0 },
   { id: 'h_auto', kind: 'huerde', title: 'Automatik', text: 'Automatiken kaufen und arbeiten für dich. Schalter 0/1 = an/aus.',
-    where: 'Upgrade-Leiste, Reiter Auto', targets: ['tab:auto'], when: s => (s.kern?.count || 0) > 0 },
+    where: 'Upgrade-Leiste: Mine, Reiter Auto', targets: ['tab:auto'], when: s => (s.kern?.count || 0) > 0 },
 ];
 
 /**
@@ -175,7 +175,7 @@ export const MID_TIPS: TipDef[] = [
   { id: 'm_wunder', kind: 'neu', title: 'Ein Wunder!', text: 'Wunder sind seltene Orte im Hintergrund. Jede Art macht dich etwas schneller.',
     where: 'Knopf „Album“, dann Wunder-Galerie', targets: ['#btn-album'], when: s => Object.keys(s.wonders ?? {}).some(k => !k.startsWith('cave:')) },
   { id: 'm_boss', kind: 'neu', title: 'Boss besiegt!', text: 'Bosse bringen ein Pack, einen Tresor-Schlüssel und viel Glibber.',
-    where: 'Im Feld, Reiter Kampf hilft', targets: ['tab:kampf', 'world:field'], when: s => (s.monster?.bosses || 0) > 0 || anyOf(s.monster?.wardens) },
+    where: 'Im Feld, Mine, Reiter Kampf hilft', targets: ['tab:kampf', 'world:field'], when: s => (s.monster?.bosses || 0) > 0 || anyOf(s.monster?.wardens) },
   { id: 'm_stube', kind: 'neu', title: 'Ein Stuben-Krümel', text: 'Ein verirrter Krümel wohnt jetzt in der Spielstube und hilft beim Glücksspiel.',
     where: 'Beim Nagelbrett: Klick auf ihn zeigt, was er kann', targets: ['world:board'], when: s => (s.stubeKr?.length || 0) > 0 },
   { id: 'm_weltkraft', kind: 'neu', title: 'Neu: Weltenkraft', text: 'Jede Welt hat eine eigene Regel und Kraft. Ist der Kristall voll, klick ihn an.',
