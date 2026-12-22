@@ -152,7 +152,9 @@ export function openVillagerCard(g: Game, v: Villager) {
       setTimeout(() => openVillagerCard(g, q), 0);
     };
     const buttons: InfoButton[] = [{ label: 'Hallo!', act: () => life.greet(v) }];
-    if (life.errands.of(v)) buttons.push({ label: 'Nein danke', act: () => life.errands.decline(v) });
+    const ask = life.errands.of(v);
+    if (ask?.ready !== undefined) buttons.unshift({ label: 'Geschenk annehmen', act: () => life.errands.click(v) });
+    else if (ask) buttons.push({ label: 'Nein danke', act: () => life.errands.decline(v) });
     if (people.length > 1) buttons.unshift({ label: '◀', act: () => browse(-1) }), buttons.push({ label: '▶', act: () => browse(1) });
     return { title: who.name, quote: life.line(v), lines, buttons, wx: v.x, wy: GROUND_Y - 14 };
   }, c => {

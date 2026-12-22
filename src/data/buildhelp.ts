@@ -25,7 +25,7 @@ export const BUILD_HELP: Record<string, BuildHelp> = {
   cardshop: { bringt: 'Ab und zu ein Gratis-Pack.', nutzen: 'Klick drauf: hier gibt es alle Pack-Upgrades.', tip: true },
   observatory: { bringt: 'Shiny-Krümel kommen öfter.', nutzen: 'Klick drauf: hier gibt es die Sternschnuppen.', tip: true },
   greenhouse: { bringt: 'Dorffeste sind stärker und kommen öfter.', nutzen: 'Klick drauf: hier gibt es den Höhlen-Gärtner.', tip: true },
-  wishwell: { bringt: 'Ab und zu ein Münzwurf: Erz, Kugeln, Splitter oder ein Pack.', nutzen: 'Wirkt von allein.', tip: true },
+  wishwell: { bringt: 'Erfüllt Wünsche: Erz, Kugeln, Splitter oder Tempo.', nutzen: 'Klick drauf und wünsch dir etwas.', tip: true },
   townhall: { bringt: 'Bäckerei, Glocke, Zinsen, Packs, Brunnen und Rad kommen öfter.', nutzen: 'Wirkt von allein.', tip: true },
   gluecksrad: { bringt: 'Ein Dreh bringt Erz, Kugeln oder Packs.', nutzen: 'Klick aufs Rad zum Drehen.', tip: true },
   steinbruch: { bringt: 'Macht von selbst Stein, auch wenn du weg bist.', nutzen: 'Klick drauf: ausbauen, Steinmetz, anhalten.', tip: true },

@@ -3,7 +3,7 @@
 // (Monde, Galaxie, Komet, Krümel-Astronaut ...). Regeln und Zahlen: data/cosmos.ts, Fenster: ui/cosmos.ts.
 import { drawSprite, hasAnim } from '../assets';
 import {
-  AUTO_PLACE, completedCount, CONSTELLATIONS, earnStars, isComplete, litIn, placeStar, starSlot, type StarGain,
+  AUTO_PLACE, completedCount, CONSTELLATIONS, earnStars, isComplete, litIn, nextSlot, nightPick, placeStar, type StarGain, WISHSTAR_CLICK, WISHSTAR_IDLE,
 } from '../data/cosmos';
 import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
@@ -12,6 +12,7 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { outlined } from './label';
+import { dayPhase, daylight, starsOut } from './sky';
 
 /** Oberkante des Tag/Nacht-Verlaufs (wie SKY_H in sky.ts): darüber beginnt das All. */
 export const SPACE_Y = GROUND_Y - 300;
@@ -338,6 +339,27 @@ const PICK_PAL = { a: '#b8bccc', b: '#9a6838', c: '#6e4626' };
 const SAT = ['....d....', '....c....', 'bbb.a.bbb', 'bebbaabeb', 'bbb.a.bbb', '...a.a...'];
 const SAT_PAL = { a: '#c8bcd0', b: '#3c5690', e: '#6c8cc8', c: '#8a8298', d: '#ffd890' };
 
+/** Runde 47: der Wunschstern fällt so lange (s) und bleibt bis WISH_STAY liegen. */
+const WISH_FALL = 1.6, WISH_STAY = 150;
+
+/** Wunschstern als Pixel-Bild (Gesicht wie ein kleiner Krümel). */
+const WISH_ART = [
+  '......k......',
+  '.....kck.....',
+  '.....kck.....',
+  '....kcbck....',
+  'kkkkkcbbkkkkk',
+  'kccccbbbbbbak',
+  '.kcbbkbbkbak.',
+  '..kcbkbbkak..',
+  '..kbbbbbbak..',
+  '..kbbbbbbak..',
+  '.kbbbakabbak.',
+  '.kbaakk.kaak.',
+  '.kkkk.....kk.',
+];
+const WISH_PAL: Record<string, string> = { k: '#3a2414', a: '#d8923a', b: '#ffcf5e', c: '#fff0b0' };
+
 interface Fly { t: number; ci: number; si: number; x0: number; y0: number }
 interface Spark { x: number; y: number; vx: number; vy: number; t: number; c: string }
 
@@ -358,6 +380,11 @@ export class Cosmos {
   private comet: { t: number; y: number; dir: number } | null = null;
   /** Zuletzt gesetzter Stern blitzt kurz auf: [ci, si, Zeit] */
   private flash: [number, number, number] | null = null;
+
+  /** Runde 47: war es beim letzten Schritt Nacht? null = gerade geladen */
+  private wasNight: boolean | null = null;
+  /** Runde 47: Wunschstern im Dorf (fällt einmal je Nacht): Ziel x, Zeit seit dem Start (s) */
+  private wish: { x: number; t: number } | null = null;
 
   constructor(private g: Game) {}
 
@@ -398,6 +425,7 @@ export class Cosmos {
       this.pendT += dt;
       if (g.headless || this.pendT >= AUTO_PLACE) this.place(false);
     } else this.pendT = 0;
+    this.updateNight(dt);
     if (g.headless) return;
     for (const f of this.fly) f.t += dt;
     for (let i = this.fly.length - 1; i >= 0; i--) {
@@ -406,6 +434,52 @@ export class Cosmos {
     }
     for (const p of this.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; }
     this.sparks = this.sparks.filter(p => p.t < 1.2);
+  }
+
+  /** Runde 47: jede Nacht leuchtet ein volles Sternenbild über dem Dorf (starker Bonus) und ein Wunschstern fällt. */
+  private updateNight(dt: number) {
+    const g = this.g, c = g.s.cosmos, p = dayPhase(g.time), night = daylight(p) < 0.1;
+    if (night !== this.wasNight) {
+      const fresh = this.wasNight === null; // gerade geladen: Bild zeigen, aber keinen neuen Stern verschenken
+      this.wasNight = night;
+      if (night && !fresh) c.nights++;
+      const was = c.night;
+      c.night = night ? nightPick(c, c.nights) : -1;
+      if (c.night !== was) g.refreshStats();
+      if (night && !fresh) {
+        if (g.headless) c.wishDust += WISHSTAR_IDLE;
+        else {
+          const half = Math.max(120, g.villageHalf * 0.8);
+          this.wish = { x: Math.round(((g.field.shaftX0 + g.field.shaftX1) / 2) + (Math.random() * 2 - 1) * half), t: -25 - Math.random() * 40 };
+          // nur die ersten Male melden, danach steht es am Himmel
+          const d = CONSTELLATIONS[c.night];
+          if (d && c.nights <= 3) g.rewards.toast({ text: `Heute Nacht leuchtet: ${d.name}`, sub: d.nightText, color: '#ffe08a', life: 3.5 });
+        }
+      }
+    }
+    const w = this.wish;
+    if (!w) return;
+    w.t += dt;
+    if (w.t >= WISH_STAY || (w.t > WISH_FALL && !night)) this.takeWish(false);
+  }
+
+  private takeWish(clicked: boolean) {
+    const g = this.g, w = this.wish;
+    if (!w) return;
+    this.wish = null;
+    const n = clicked ? WISHSTAR_CLICK : WISHSTAR_IDLE;
+    g.s.cosmos.wishDust += n;
+    g.float(w.x, GROUND_Y - 22, `+${n} Sternenstaub`, '#ffe38a', clicked ? 8 : 6);
+    g.sparkle(w.x, GROUND_Y - 6, clicked ? 16 : 6);
+    if (clicked) { g.ring(w.x, GROUND_Y - 5, '#ffe38a', 22); sfx('relic', 1.8); }
+  }
+
+  /** Klick auf den liegenden Wunschstern. */
+  clickWish(x: number, y: number): boolean {
+    const w = this.wish;
+    if (!w || w.t < WISH_FALL || Math.abs(x - w.x) > 13 || Math.abs(y - (GROUND_Y - 7)) > 14) return false;
+    this.takeWish(true);
+    return true;
   }
 
   private announce(got: StarGain[]) {
@@ -441,7 +515,7 @@ export class Cosmos {
         setTimeout(() => { this.burst(b.x, b.y, 60); sfx('legendary'); }, byClick ? 700 : 1700);
       }
     } else if (!g.headless && byClick) {
-      g.float(...this.starPos(r.ci, r.si), `${litIn(s.cosmos.placed, r.ci)}/${c.pts.length}`, '#bfe0ff', 7);
+      g.float(...this.starPos(r.ci, r.si), `${litIn(s.cosmos, r.ci)}/${c.pts.length}`, '#bfe0ff', 7);
     }
     return true;
   }
@@ -459,7 +533,7 @@ export class Cosmos {
   click(x: number, y: number): boolean {
     if (!this.open || y > SPACE_Y + 20) return false;
     const s = this.g.s;
-    const next = starSlot(s.cosmos.placed);
+    const next = nextSlot(s.cosmos);
     if (s.cosmos.pending > 0) {
       if (!next) { this.place(true); return true; }
       const [px, py] = this.starPos(next.ci, next.si);
@@ -481,10 +555,11 @@ export class Cosmos {
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, v = g.view, t = g.time;
     this.lights.length = 0;
+    this.renderNightSign(ctx);
     if (v.y0 >= SPACE_Y + 40) return;
     const x0 = v.x0, w = v.x1 - v.x0, top = v.y0;
     const day = g.sky.day;
-    const done = completedCount(g.s.cosmos?.placed || 0);
+    const done = completedCount(g.s.cosmos);
     // Übergang Himmel -> All (Runde 31): ein weicher Verlauf statt sichtbarer Treppen-Bänder; am Tag wird nur das
     // obere Stück dunkel
     const fadeH = 260, fTop = SPACE_Y - fadeH;
@@ -562,6 +637,66 @@ export class Cosmos {
       ctx.fillStyle = p.c; ctx.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** Runde 47: das Sternenbild der Nacht steht groß und ruhig über dem Dorf (kein Blinken). */
+  private renderNightSign(ctx: CanvasRenderingContext2D) {
+    const g = this.g, c = g.s.cosmos, d = CONSTELLATIONS[c?.night ?? -1];
+    if (!d || !this.open || g.view.y0 >= GROUND_Y - 100) return;
+    const w = g.weather, cloudy = w.id === 'klar' || w.id === 'sterne' ? 0 : w.k * 0.6;
+    const a = starsOut(dayPhase(g.time)) * (1 - cloudy);
+    if (a <= 0.02) return;
+    const S = 11, ww = Math.max(...d.pts.map(q => q[0])), hh = Math.max(...d.pts.map(q => q[1]));
+    const cx = Math.round((g.field.shaftX0 + g.field.shaftX1) / 2) - 130, top = GROUND_Y - 268;
+    if (cx + 90 < g.view.x0 || cx - 90 > g.view.x1) return;
+    const pos = d.pts.map(q => [Math.round(cx + (q[0] - ww / 2) * S), Math.round(top + q[1] * S)] as [number, number]);
+    ctx.fillStyle = '#ffe3a0';
+    ctx.globalAlpha = 0.42 * a;
+    for (const [i, j] of d.lines) {
+      const [ax, ay] = pos[i], [bx, by] = pos[j], n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 4));
+      for (let k = 1; k < n; k++) ctx.fillRect(Math.round(ax + ((bx - ax) * k) / n), Math.round(ay + ((by - ay) * k) / n), 1, 1);
+    }
+    pos.forEach(([x, y], i) => {
+      const tw = 0.85 + 0.15 * Math.sin(g.time * 0.6 + i * 1.7);
+      glow(ctx, x, y, 10, '255,226,150', 0.4 * tw * a);
+      ctx.globalAlpha = a; ctx.fillStyle = '#fff3c8';
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+      ctx.globalAlpha = 0.45 * tw * a;
+      ctx.fillRect(x - 3, y, 7, 1); ctx.fillRect(x, y - 3, 1, 7);
+      this.lights.push([x, y, 12, 0.4 * a]);
+    });
+    ctx.globalAlpha = 0.9 * a; ctx.fillStyle = '#ffe08a';
+    ctx.font = '8px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    outlined(ctx, d.name, cx, top + hh * S + 8, 1.4);
+    ctx.fillStyle = '#cfe0ff';
+    outlined(ctx, d.nightText, cx, top + hh * S + 18, 1.4);
+    this.lights.push([cx, top + (hh * S) / 2, 70, 0.45 * a], [cx, top + hh * S + 18, 60, 0.5 * a]);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Runde 47: Wunschstern vor dem Dorf: fällt schräg herab, liegt dann leuchtend am Boden. */
+  renderWish(ctx: CanvasRenderingContext2D) {
+    const g = this.g, w = this.wish;
+    if (!w || w.t < 0) return;
+    const y1 = GROUND_Y - 7;
+    if (w.t < WISH_FALL) {
+      const q = w.t / WISH_FALL, x = w.x - 190 * (1 - q), y = y1 - 270 * (1 - q);
+      for (let j = 1; j < 14; j++) {
+        ctx.globalAlpha = 0.7 * (1 - j / 14); ctx.fillStyle = j < 5 ? '#fff3c8' : '#ffd98a';
+        ctx.fillRect(Math.round(x - j * 3.2), Math.round(y - j * 4.5), j < 5 ? 2 : 1, 2);
+      }
+      ctx.globalAlpha = 1;
+      glow(ctx, x, y, 14, '255,227,138', 0.6);
+      ctx.fillStyle = '#fffbe6'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+      g.sky.lights.push([x, y, 34, 0.8]);
+      return;
+    }
+    const a = Math.min(1, (WISH_STAY - w.t) / 3), y = y1 + Math.round(Math.sin(g.time * 1.4) * 1);
+    glow(ctx, w.x, y, 20, '255,227,138', 0.5 * a);
+    ctx.globalAlpha = a;
+    WISH_ART.forEach((r, j) => [...r].forEach((ch, i) => { if (WISH_PAL[ch]) { ctx.fillStyle = WISH_PAL[ch]; ctx.fillRect(w.x - 6 + i, y - 6 + j, 1, 1); } }));
+    ctx.globalAlpha = 1;
+    g.sky.lights.push([w.x, y, 34, 0.8 * a]);
   }
 
   private sprite(key: string, make: () => HTMLCanvasElement) { return this.art[key] ??= make(); }
@@ -701,17 +836,17 @@ export class Cosmos {
   }
 
   private renderConstellations(ctx: CanvasRenderingContext2D, t: number) {
-    const s = this.g.s, placed = s.cosmos.placed;
-    const next = starSlot(placed);
+    const s = this.g.s, c0 = s.cosmos;
+    const next = nextSlot(c0);
     const flying = new Set(this.fly.map(f => f.ci * 100 + f.si));
     ctx.font = '6px Silkscreen, monospace';
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (let ci = 0; ci < CONSTELLATIONS.length; ci++) {
       const c = CONSTELLATIONS[ci];
-      let lit = litIn(placed, ci);
+      let lit = litIn(c0, ci);
       // Sterne im Anflug leuchten erst bei Ankunft
       for (let si = 0; si < c.pts.length; si++) if (flying.has(ci * 100 + si)) lit = Math.min(lit, si);
-      const full = isComplete(placed, ci) && lit >= c.pts.length;
+      const full = isComplete(c0, ci) && lit >= c.pts.length;
       const cur = next?.ci === ci;
       const pos = c.pts.map((_, i) => this.starPos(ci, i));
       // Linien: gesetzte hell, beim aktuellen Sternenbild die fehlenden zart vorgezeichnet
@@ -754,7 +889,7 @@ export class Cosmos {
         }
       }
       // Name: volle in Gold, aktuelles mit Zähler, Rest blass
-      if (full || cur || ci <= (next?.ci ?? 99) + 1) {
+      if (full || cur || lit > 0 || ci < 3) {
         const b = this.box(ci);
         ctx.globalAlpha = full ? 0.9 : cur ? 0.75 : 0.3;
         ctx.fillStyle = full ? '#ffe08a' : '#cfe0ff';

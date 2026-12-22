@@ -34,7 +34,7 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS, wishRoll } from '../data/village';
+import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
@@ -59,6 +59,7 @@ import { zooBonusText } from '../data/zoo';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
 import { Wheel } from './wheel';
+import { WishWell } from './wishwell';
 import { denkmal, glanzTotal, MON_TIERS, MON_STAGES, MONUMENTS, monKernMult, rankOfStages, stagesDone } from '../data/denkmal';
 
 const rnd = Math.random;
@@ -140,7 +141,7 @@ export class Village {
   parts: VPart[] = [];
   /** Runde 6: Jobs, Tag/Nacht-Alltag, Dorffeste */
   life = new VillageLife(this);
-  private rushT = 0;
+  rushT = 0;
   private bellT = 0;
   private bellRing = 0;
   /** Stockwerke je Haus beim letzten Layout (für die Bau-Animation) */
@@ -151,7 +152,8 @@ export class Village {
   places: PlaceLife;
   /** Runde 15: Glücksrad */
   wheel: Wheel;
-  constructor(private g: Game) { this.places = new PlaceLife(g); this.wheel = new Wheel(g); }
+  well: WishWell;
+  constructor(private g: Game) { this.places = new PlaceLife(g); this.wheel = new Wheel(g); this.well = new WishWell(g); }
   /** Aufbau der Ruhmeshalle (für das Orts-Leben). */
   hallInfo() { return hallParts(this.g.s); }
   get game() { return this.g; }
@@ -340,12 +342,7 @@ export class Village {
     }
     // Runde 34: Steinbruch und Sägewerk machen von selbst Baumaterial (Rest wird mitgenommen, stimmt auch bei dt = 0,2 s)
     this.werke(dt);
-    // Runde 10: Wunschbrunnen – ab und zu wirft ein Bewohner eine Münze hinein
-    if (vs.wishEveryMin > 0) {
-      T.wish = (T.wish || 0) + dt;
-      const every = vs.wishEveryMin * 60;
-      if (T.wish >= every) { T.wish = Math.min(T.wish - every, every); this.wish(); }
-    }
+    this.well.update(dt); // Runde 47: Wunschbrunnen
     // Kartenladen: ab und zu ein Gratis-Pack
     if (vs.packEveryMin > 0) {
       T.pack = (T.pack || 0) + dt;
@@ -402,9 +399,9 @@ export class Village {
   }
 
   /** Sekunden bis zum nächsten Ereignis eines Gebäudes (für Anzeigen), sonst -1. */
-  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack' | 'wish'): number {
+  timeLeft(kind: 'rush' | 'bell' | 'bank' | 'pack'): number {
     const vs = this.g.st.village, T = this.g.s.village;
-    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? vs.bankEvery : 0) : kind === 'wish' ? vs.wishEveryMin * 60 : vs.packEveryMin * 60;
+    const every = kind === 'rush' ? vs.rushEvery : kind === 'bell' ? vs.bellEvery : kind === 'bank' ? (vs.bankPct > 0 ? vs.bankEvery : 0) : vs.packEveryMin * 60;
     return every > 0 ? Math.max(0, every - (T[kind] || 0)) : -1;
   }
 
@@ -469,24 +466,6 @@ export class Village {
     this.layout();
     const p = this.props.find(q => q.n === i && q.kind.startsWith('house_'));
     if (p) this.buildFx.push({ x: p.x, top: -this.houseTop(p.kind, p.floors ?? 0), t: 0.8 });
-  }
-
-  /** Wunschbrunnen: Münze fliegt hinein, dann ein Zufalls-Geschenk (alles klein, kein Multiplikator). */
-  private wish() {
-    const g = this.g, w = this.find('wishwell');
-    const x = w ? w.x : 0;
-    const r = wishRoll(rnd(), this.L('wishwell'));
-    const rate = Math.max(1, g.s.oreRate);
-    for (let k = 0; k < fxN(18); k++) this.parts.push({ x, y: -14, vx: (rnd() - 0.5) * 50, vy: -50 - rnd() * 50, life: 1.2, max: 1.2, kind: k % 3 ? 'star' : 'coin' });
-    g.s.village.wishes = (g.s.village.wishes || 0) + 1;
-    let text = '';
-    if (r.kind === 'pack') { g.s.packs++; g.emit('pack'); text = 'ein Pack!'; }
-    else if (r.kind === 'shards' && isUnlocked(g.s, 'packs')) { g.addShards(r.n, x, GROUND_Y - 20); text = `${r.n} Splitter`; }
-    else if (r.kind === 'rain') { g.rainBalls(r.balls, rate * r.sec); text = `Kugel-Regen (${r.balls} Kugeln)`; }
-    else { const v = rate * (r.kind === 'ore' ? r.sec : 40); g.addOre(v, x, GROUND_Y - 20, true); text = `+${oreTxt(v)}`; }
-    if (g.headless) return;
-    g.float(x, GROUND_Y - 40, 'Wunsch erfüllt!', '#9fe8ff', 8);
-    g.rewards?.toast({ text: `Wunschbrunnen: ${text}`, sub: 'ein Bewohner hat eine Münze geworfen', color: '#9fe8ff', life: 3.5 });
   }
 
   private freePack() {
@@ -1186,6 +1165,7 @@ export class Village {
     }
     this.drawChat(ctx, x0, x1);
     this.life.errands.draw(ctx, x0, x1);
+    this.well.draw(ctx, x0, x1);
     const sel = this.selected;
     if (sel && this.villagers.includes(sel) && sel.inside <= 0) {
       const x = Math.round(sel.x), y = -18 - Math.round(Math.abs(Math.sin(t * 3)) * 2) - this.life.lift(sel);
@@ -1802,8 +1782,9 @@ export class Village {
       next('Nächste Zinsen', vs.bankEvery - (T.bank || 0), vs.bankEvery);
       lines.push(`etwa +${oreTxt(Math.min(s.ore * vs.bankPct, Math.max(1, s.oreRate) * vs.bankCapSec))}`);
     } else if (p.kind === 'cardshop' && vs.packEveryMin > 0) next('Nächstes Gratis-Pack', vs.packEveryMin * 60 - (T.pack || 0), vs.packEveryMin * 60);
-    else if (p.kind === 'wishwell' && vs.wishEveryMin > 0) {
-      next('Nächster Münzwurf', vs.wishEveryMin * 60 - (T.wish || 0), vs.wishEveryMin * 60);
+    else if (p.kind === 'wishwell') {
+      lines.push(...this.well.info().lines);
+      if (this.well.nextIn() >= 0) next('Nächster Wunsch', this.well.nextIn(), this.well.everySec());
       if (T.wishes) lines.push(`${fmt(T.wishes)} Wünsche erfüllt (in diesem Lauf)`);
     } else if (p.kind === 'steinbruch' || p.kind === 'saegewerk') {
       // Runde 34: Werke
@@ -1841,6 +1822,8 @@ export class Village {
       { label: '◀', act: () => this.browse(p, -1) },
       { label: '▶', act: () => this.browse(p, 1) },
     ] : undefined;
+    if (p.kind === 'wishwell') return { title, lines: lines.filter(Boolean), timer, buttons: [...this.well.info().buttons, ...(buttons ?? [])] };
+    if (p.kind === 'notice_board' && isUnlocked(this.g.s, 'daily')) return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: 'Bitten ansehen', act: () => this.g.onBoard?.() }, ...(buttons ?? [])] };
     if (p.kind === 'gluecksrad') return { title, lines: lines.filter(Boolean), timer, buttons: [{ label: 'Zum Rad', act: () => this.g.onWheel?.() }, ...(buttons ?? [])] };
     if ((p.kind === 'steinbruch' || p.kind === 'saegewerk') && up) {
       const key = p.kind + 'Off', off = !!T[key];

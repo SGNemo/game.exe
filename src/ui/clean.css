@@ -55,7 +55,7 @@
 .toast { border-left-width: var(--strip); padding: 5px 10px 6px; }
 #lane { gap: var(--gap); }
 
-/* ---------- Tagesaufgaben ---------- */
+/* ---------- Dorfbrett ---------- */
 #panel .dtask { border-color: var(--line); border-left: var(--strip) solid var(--line2); }
 #panel .dtask.done { border-color: var(--line); border-left-color: #ffe066; background: #1f1630; }
 

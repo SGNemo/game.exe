@@ -1,4 +1,4 @@
-// Runde 44 (Kritiker-Paket „HUD entrümpeln“, von der Person freigegeben): seltene HUD-Knöpfe (Aufgaben, Schätze,
+// Runde 44 (Kritiker-Paket „HUD entrümpeln“, von der Person freigegeben): seltene HUD-Knöpfe (Dorfbrett, Schätze,
 // Album, Erfolge) wohnen in einem Menü „Mehr“. Die Knöpfe bleiben dieselben Elemente (Ids, Zähler, hidden), sie
 // werden nur umgehängt; so ändert sich in daily/collect/achievements nichts. Neues im Menü = Gold-Punkt am Knopf,
 // bis man das Menü öffnet. Dazu ein sanfter Hinweis-Chip, wenn am Brett Münzen oder Würfe bzw. am Rad Drehungen
@@ -35,7 +35,7 @@ export function initHudMore(g: Game) {
   btn = document.createElement('button');
   btn.id = 'btn-more';
   btn.className = 'big';
-  btn.title = 'Mehr: Aufgaben, Schätze, Album, Erfolge';
+  btn.title = 'Mehr: Dorfbrett, Schätze, Album, Erfolge';
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
   btn.innerHTML = '<span class="ico moreico" aria-hidden="true"><i></i><i></i><i></i></span>Mehr<em class="moredot" hidden></em>';
@@ -126,7 +126,7 @@ export function updateHudMore() {
   const shown = items().filter(b => !b.hidden);
   if (btn.hidden !== !shown.length) btn.hidden = !shown.length;
   if (!menu.hidden && !shown.length) close();
-  const fresh = shown.some(b => !seen.has(b.id) || b.classList.contains('curionew'));
+  const fresh = shown.some(b => !seen.has(b.id) || b.classList.contains('curionew') || b.classList.contains('crateready'));
   const dot = btn.querySelector<HTMLElement>('.moredot')!;
   if (dot.hidden === fresh) dot.hidden = !fresh;
   // Hinweis-Chip: nur wenn gerade niemand von selbst spielt und man nicht schon dort ist

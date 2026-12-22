@@ -16,7 +16,14 @@
 .ccard { display: flex; gap: 10px; align-items: center; background: #0c0818; border: 2px solid #2c2448; padding: 8px; clip-path: var(--notch); }
 .ccard.cur { border-color: #8fb8ff; }
 .ccard.full { border-color: #ffe08a; }
-.ccard.far { opacity: .55; }
+.ccard.far { opacity: .75; }
+button.ccard { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.ccard:disabled { cursor: default; opacity: 1; }
+button.ccard:not(:disabled):hover { border-color: #cfe0ff; }
+.cnote b { color: #cfe0ff; font-weight: normal; }
+.cnight { color: #ffe08a; background: #1a1230; border: 2px solid #5a4a30; padding: 6px 10px; clip-path: var(--notch); }
+.ccard small.cngt { color: #ffe08a; }
+.ccard small.ccur { color: #8fb8ff; }
 .ccard div { display: flex; flex-direction: column; gap: 2px; }
 .ccard b { color: #e6eeff; font-weight: normal; }
 .ccard.full b { color: #ffe08a; }

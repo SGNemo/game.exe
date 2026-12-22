@@ -1,5 +1,5 @@
-// Runde 8: Tagesaufgaben (HUD-Knopf "Aufgaben", Fenster, Auszahlen) und die HUD-Zeile der Lauf-Herausforderung.
-// Logik: src/data/daily.ts und src/data/challenges.ts.
+// Dorfbrett (HUD-Knopf und Fenster: Bitten der Bewohner, Geschenke, Dorfkiste) und die HUD-Zeile der
+// Lauf-Herausforderung. Logik: src/data/errands.ts, src/data/daily.ts, src/world/errands.ts, src/data/challenges.ts.
 import { oreTxt } from '../coins';
 import './daily.css';
 import {
@@ -7,10 +7,8 @@ import {
   nextChalTier, pickChallenge, runFresh,
 } from '../data/challenges';
 import { TITLE_BY_ID } from '../data/cosmetics';
-import {
-  CHEST_GEMS, CHEST_ORE_SECS, checkDaily, DAILY_GEMS, DAILY_ORE_SECS, DAILY_TITLES, refreshDaily, SWAP_GEMS, swapTask, taskProg, taskText,
-  type DailyRewardKind,
-} from '../data/daily';
+import { canSwap, CRATE_GEMS, CRATE_NEED, crateGifts, paySwap, SWAP_GEMS, type CrateGift } from '../data/daily';
+import { errandProg, heartRow, heartsOf, swapErrand, VILLAGE_V, type Errand } from '../data/errands';
 import { isUnlocked } from '../data/unlocks';
 import { hasAnim, spriteCanvas } from '../assets';
 import { fmt } from '../format';
@@ -29,9 +27,9 @@ export function initDaily(g: Game) {
   btn = document.createElement('button');
   btn.id = 'btn-daily';
   btn.className = 'big';
-  btn.title = 'Tagesaufgaben: drei kleine Ziele pro Tag';
+  btn.title = 'Dorfbrett: Bitten der Bewohner und die Dorfkiste';
   btn.hidden = true;
-  btn.innerHTML = '<span class="ico dailyico"></span>Aufgaben<em id="dailycount" hidden>0</em>';
+  btn.innerHTML = '<span class="ico dailyico"></span>Dorfbrett<em id="dailycount" hidden>0</em>';
   const ico = btn.querySelector('.ico')!;
   if (hasAnim('ui_icons', 'daily')) ico.appendChild(spriteCanvas('ui_icons', 'daily', 2));
   else ico.textContent = '✔';
@@ -39,32 +37,14 @@ export function initDaily(g: Game) {
   if (ref?.parentElement) ref.parentElement.insertBefore(btn, ref.nextSibling);
   btn.addEventListener('click', () => openDaily());
 
+  g.onBoard = openDaily;
+
   chalBox = document.createElement('div');
   chalBox.id = 'chalinfo';
   chalBox.hidden = true;
   chalBox.title = 'Lauf-Herausforderung (Klick: Kern-Menü)';
   const goal = document.getElementById('goal');
   if (goal?.parentElement) goal.parentElement.insertBefore(chalBox, goal.nextSibling);
-}
-
-// ---------------- Belohnungen ----------------
-const REWARD_NAME: Record<DailyRewardKind, string> = { ore: 'Erz', pack: 'Booster-Pack', ticket: 'Rubbellos', gems: 'Gems' };
-function rewardText(r: DailyRewardKind, chest = false): string {
-  const s = game.s;
-  if (r === 'ore') return `${oreTxt(oreFor(chest ? CHEST_ORE_SECS : DAILY_ORE_SECS, s.oreRate))}`;
-  if (r === 'gems') return `${chest ? CHEST_GEMS : DAILY_GEMS} Gems`;
-  return '1 ' + REWARD_NAME[r];
-}
-const oreFor = (sec: number, rate: number) => Math.max(50, rate * sec);
-
-function pay(r: DailyRewardKind, chest: boolean): string {
-  const s = game.s, txt = rewardText(r, chest);
-  const [x, y] = game.toWorld(game.viewW / 2, game.viewH / 2);
-  if (r === 'ore') game.addOre(oreFor(chest ? CHEST_ORE_SECS : DAILY_ORE_SECS, s.oreRate), x, y, true);
-  else if (r === 'pack') { s.packs += 1; game.emitPack(); }
-  else if (r === 'ticket') game.luck.addTicket(1);
-  else if (r === 'gems') { const n = chest ? CHEST_GEMS : DAILY_GEMS; s.gems = (s.gems || 0) + n; s.gemsTotal = (s.gemsTotal || 0) + n; }
-  return txt;
 }
 
 // ---------------- Schleife (10x pro Sekunde mit dem HUD) ----------------
@@ -91,34 +71,15 @@ export function updateDaily(g: Game, dt = 0.1) {
     g.refreshStats();
   }
   if (!on) return;
-  if (refreshDaily(s) && s.daily.doneTotal > 0) {
-    g.banner = { text: 'Neue Tagesaufgaben!', sub: 'Drei kleine Ziele für heute. Ganz ohne Druck.', life: 2.6, color: '#ffe066' };
-  }
-  for (const ev of checkDaily(s)) {
-    const got = ev.reward.map(r => pay(r, ev.kind === 'chest'));
-    if (ev.kind === 'chest') {
-      const titles: string[] = [];
-      for (const t of DAILY_TITLES) {
-        const key = 'title:' + t.id;
-        if (s.daily.fullDays >= t.need && !s.look.owned.includes(key)) { s.look.owned.push(key); titles.push(TITLE_BY_ID[t.id]?.name ?? t.id); }
-      }
-      g.banner = { text: 'Tages-Truhe!', sub: 'Alle drei Aufgaben geschafft · ' + [...got, ...titles.map(t => 'neuer Titel: ' + t)].join(' · '), life: 3.6, color: '#ffe066' };
-      const [x, y] = g.toWorld(g.viewW / 2, g.viewH / 3);
-      g.confetti(x, y, 70);
-      sfx('epic');
-    } else {
-      g.banner = { text: 'Tagesaufgabe geschafft!', sub: `${ev.text} · ${got.join(' · ')}`, life: 2.8, color: '#ffe066' };
-      sfx('relic', 1.3);
-    }
-    if (btn) { btn.classList.remove('done'); void btn.offsetWidth; btn.classList.add('done'); }
-  }
-  const open = s.daily.tasks.filter(t => !t.done).length;
+  // Zahl am Knopf: Geschenke und Kisten, die auf einen Klick warten (offene Bitten laufen ja von selbst)
+  const n = s.daily.crates + s.errands.list.filter(e => e.ready !== undefined).length;
   const em = document.getElementById('dailycount');
   if (em) {
-    const t = String(open);
+    const t = String(n);
     if (em.textContent !== t) em.textContent = t;
-    em.hidden = open <= 0;
+    em.hidden = n <= 0;
   }
+  btn?.classList.toggle('crateready', s.daily.crates > 0);
   if (modalOpen && isModalOpen() && document.getElementById('dailybox')) renderDailyRows();
   else modalOpen = false;
 }
@@ -141,50 +102,77 @@ function updateChalHud(g: Game) {
 }
 
 // ---------------- Fenster ----------------
+const er = () => game.village.life.errands;
+
 function openDaily() {
-  const s = game.s;
-  refreshDaily(s);
   const p = openModal(`
-    <h2>Tagesaufgaben</h2>
-    <p class="dailynote">3 kleine Ziele für heute, meist von selbst. Verpasst? Morgen gibt es neue.</p>
+    <h2>Dorfbrett</h2>
+    <p class="dailynote">Das wünschen sich die Bewohner. Es passiert beim Spielen fast von selbst.</p>
     <div id="dailybox"></div>
-    <div class="dchest"><span id="dchestimg"></span><p class="dailynote" id="dailychest"></p></div>
+    <div id="dcrate"></div>
     ${chalSummaryHtml()}`);
   modalOpen = true;
   renderDailyRows();
   p.querySelector('#gochal')?.addEventListener('click', () => document.getElementById('btn-kern')?.click());
 }
 
+function rowHtml(e: Errand, i: number): string {
+  const s = game.s, ready = e.ready !== undefined, pr = Math.min(e.goal, errandProg(s, e));
+  const h = e.v === VILLAGE_V ? '' : `<i class="dhearts">${heartRow(heartsOf(s.errands, e.v))}</i>`;
+  const free = !s.daily.swapped;
+  const knob = ready ? `<button class="take" data-take="${i}">Annehmen</button>`
+    : free || (s.gemsTotal || 0) > 0 ? `<button class="swap" data-swap="${i}" ${canSwap(s) ? '' : 'disabled'} title="${free ? 'Einmal am Tag frei' : `Noch einmal tauschen kostet ${SWAP_GEMS} Gems`}">Tauschen${free ? '' : ` · ${SWAP_GEMS} Gems`}</button>` : '';
+  const what = ready ? 'Geschenk liegt bereit' : e.goal > 1 ? `${fmt(Math.floor(pr))} / ${fmt(e.goal)}` : 'noch offen';
+  return `<div class="dtask${ready ? ' done' : ''}"><span class="dchk"></span>
+    <b>${esc(er().nameFor(e))} ${h}</b><small class="dsay">${esc(er().text(e))}</small>
+    <small>${what} · ${esc(oreTxt(er().oreFor(e, true)))}</small>
+    <span class="bar"><i style="width:${ready ? 100 : Math.round((pr / e.goal) * 100)}%"></i></span>${knob}</div>`;
+}
+
+const CRATE_ICON: Record<CrateGift, [string, string]> = { ore: ['ui_icons', 'ore'], pack: ['ui_icons', 'pack'], ticket: ['ui_icons', 'scratch'] };
+
 function renderDailyRows() {
-  const s = game.s, box = document.getElementById('dailybox');
-  if (!box) return;
-  const html = s.daily.tasks.map((t, i) => {
-    const pr = taskProg(s, t), pc = Math.round((pr / t.goal) * 100);
-    const swap = t.done ? '' : !s.daily.swapped ? `<button class="swap" data-swap="${i}" title="Einmal am Tag darfst du eine Aufgabe tauschen">Tauschen</button>`
-      : (s.gemsTotal || 0) > 0 ? `<button class="swap" data-swap="${i}" data-pay="1" ${(s.gems || 0) < SWAP_GEMS ? 'disabled' : ''} title="Noch einmal tauschen kostet ${SWAP_GEMS} Gems">Tauschen · ${SWAP_GEMS} Gems</button>` : '';
-    return `<div class="dtask${t.done ? ' done' : ''}"><span class="dchk">${t.done ? '✔' : ''}</span>
-      <b>${esc(taskText(t))}</b><small>${t.done ? 'geschafft' : t.kind === 'play' ? `${Math.floor(pr / 60)} / ${Math.round(t.goal / 60)} Min` : `${fmt(pr)} / ${fmt(t.goal)}`} · Belohnung: ${esc(rewardText(t.reward))}</small>
-      <span class="bar"><i style="width:${pc}%"></i></span>${swap}</div>`;
-  }).join('');
+  const s = game.s, box = document.getElementById('dailybox'), cr = document.getElementById('dcrate');
+  if (!box || !cr) return;
+  const list = s.errands.list;
+  const html = (list.map(rowHtml).join('') || '<p class="dailynote">Gerade ist alles erledigt. Die nächste Bitte hängt bald hier.</p>');
   if (box.dataset.h !== html) {
     box.dataset.h = html;
     box.innerHTML = html;
-    if (hasAnim('ui_icons', 'daily_done')) box.querySelectorAll<HTMLElement>('.dchk').forEach((el, i) => {
-      el.textContent = '';
-      el.classList.add('spr');
-      el.appendChild(spriteCanvas('ui_icons', s.daily.tasks[i]?.done ? 'daily_done' : 'daily', 2));
+    box.querySelectorAll<HTMLElement>('.dchk').forEach((el, i) => {
+      const a = list[i]?.ready !== undefined ? 'gift' : 'daily';
+      if (hasAnim('ui_icons', a)) { el.classList.add('spr'); el.appendChild(spriteCanvas('ui_icons', a, 2)); }
     });
-    box.querySelectorAll<HTMLButtonElement>('[data-swap]').forEach(b => b.addEventListener('click', () => {
-      if (swapTask(s, Number(b.dataset.swap), b.dataset.pay === '1')) { sfx('click'); renderDailyRows(); }
-    }));
+    box.querySelectorAll<HTMLButtonElement>('[data-take]').forEach(b => {
+      const e = list[Number(b.dataset.take)];
+      b.addEventListener('click', () => { er().collect(e, true); renderDailyRows(); });
+    });
+    box.querySelectorAll<HTMLButtonElement>('[data-swap]').forEach(b => {
+      const e = list[Number(b.dataset.swap)];
+      b.addEventListener('click', () => {
+        if (!canSwap(s) || !swapErrand(s, e)) return;
+        paySwap(s);
+        sfx('click');
+        renderDailyRows();
+      });
+    });
   }
-  const ch = document.getElementById('dailychest');
-  if (ch) {
-    const t = s.daily.chest ? `Tages-Truhe heute schon geöffnet. Tage mit allen drei Aufgaben: ${s.daily.fullDays}.`
-      : `Alle drei geschafft = Tages-Truhe (Booster-Pack und mehr). Tage mit allen drei Aufgaben: ${s.daily.fullDays}.`;
-    if (ch.textContent !== t) ch.textContent = t;
-    const img = document.getElementById('dchestimg'), a = s.daily.chest ? 'open' : 'closed';
-    if (img && img.dataset.a !== a && hasAnim('daily_chest', a)) { img.dataset.a = a; img.replaceChildren(spriteCanvas('daily_chest', a, 2)); }
+  const gifts = crateGifts(s), full = s.daily.crates > 0;
+  const pips = Array.from({ length: CRATE_NEED }, (_, i) => `<i class="${full || i < s.daily.part ? 'on' : ''}"></i>`).join('');
+  const gem = !s.daily.chest && s.unlocked?.erfolge ? ` Heute noch mit ${CRATE_GEMS} Gems!` : '';
+  const h2 = `<div class="dchest${full ? ' full' : ''}"><span id="dchestimg"></span><div><b>${full ? `Dorfkiste: such dir eins aus${s.daily.crates > 1 ? ` (noch ${s.daily.crates})` : ''}` : 'Dorfkiste'}</b>
+    <span class="dpips">${pips}</span><small>${full ? gem.trim() || 'Danke für deine Hilfe!' : `Noch ${CRATE_NEED - s.daily.part} ${CRATE_NEED - s.daily.part === 1 ? 'Bitte' : 'Bitten'}.${gem}`}</small></div></div>
+    ${full ? `<div class="dpick">${gifts.map(c => `<button data-crate="${c}"><span class="dico"></span>${esc(er().crateText(c))}</button>`).join('')}</div>` : ''}`;
+  if (cr.dataset.h !== h2) {
+    cr.dataset.h = h2;
+    cr.innerHTML = h2;
+    const a = full ? 'open' : 'closed';
+    if (hasAnim('daily_chest', a)) cr.querySelector('#dchestimg')!.appendChild(spriteCanvas('daily_chest', a, 2));
+    cr.querySelectorAll<HTMLButtonElement>('[data-crate]').forEach(b => {
+      const c = b.dataset.crate as CrateGift, [sh, an] = CRATE_ICON[c];
+      if (hasAnim(sh, an)) b.querySelector('.dico')!.appendChild(spriteCanvas(sh, an, 2));
+      b.addEventListener('click', () => { er().crate(c, true); renderDailyRows(); });
+    });
   }
 }
 
