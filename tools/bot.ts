@@ -172,6 +172,45 @@ if (process.env.PACKSRC) {
 g.viewW = 1280; g.viewH = 800;
 // Ohne Bildschirm: Optik (Partikel, Schwebe-Texte, Kamera, Stimmen) aus. --optik schaltet sie zum Vergleichen wieder an.
 if (!flag('optik')) { g.headless = true; const { FX } = await import('../src/world/fx'); FX.cap = 0; FX.count = 0; }
+// HAND=1 (Runde 51, Messen): spielt, was man selbst auslösen kann, mit der Stärke „von Hand“ (Geode, Klangsteine,
+// Grabwurm, Weltenkraft, Reise-Kisten, Wunschbrunnen, Powerups, Sternenstaub, Festgeschenk, Monster, Bitten).
+// CPS=0: ohne das Markieren von Blöcken (sonst 1 Klick je Sekunde auf einen zufälligen Block).
+// HAND=0: niemand klickt, nur die Bitten zahlen sich von selbst aus (im Bot laufen sie sonst gar nicht). Ohne HAND bleibt der Bot, wie er ist.
+const HAND = process.env.HAND ?? '';
+let handTick: (dt: number) => void = () => {};
+if (HAND) {
+  const { GAP_MIN, GAP_MAX, ERRAND_HAND_SECS, ERRAND_ORE_SECS } = await import('../src/data/errands');
+  const { idleWish } = await import('../src/data/wishwell');
+  const { FEST_SPOT } = await import('../src/world/festdeco');
+  const { GROUND_Y } = await import('../src/world/layout');
+  const own = HAND === '1', G = g as any;
+  if (own) {
+    const force = (o: any, name: string, pos: number) => { const f = o[name].bind(o); o[name] = (...a: any[]) => { while (a.length <= pos) a.push(undefined); a[pos] = true; return f(...a); }; };
+    force(G.geode, 'take', 2);
+    force(G.wurm, 'dig', 1);
+    force(G.regel, 'kraft', 0);
+    force(G.expedition.reisen, 'zahle', 1);
+    G.regel.inSight = () => true;
+    const place = G.klang.selfPlace.bind(G.klang);
+    G.klang.selfPlace = () => { place(); G.klang.self = false; };
+  }
+  let bitte = 0, sek = 0;
+  handTick = dt => {
+    if (isUnlocked(s, 'dorf') && (bitte += dt) >= (GAP_MIN + GAP_MAX) / 2) {
+      bitte -= (GAP_MIN + GAP_MAX) / 2;
+      g.addOre(s.oreRate * (own ? ERRAND_HAND_SECS : ERRAND_ORE_SECS), 0, 0, true);
+    }
+    if (!own || (sek += dt) < 1) return;
+    sek -= 1;
+    for (const p of G.rewards.powers) if (p.life > 0) G.rewards.click(p.x, p.y);
+    for (const q of [...G.weather.stars]) if (q.land >= 0 && q.life > 0) G.weather.click(q.x, q.y);
+    for (const m of G.monsters.awake().slice(0, 2)) G.monsters.click(m.x, m.y - (m.welt ? 8 : 0));
+    const life = G.village.life, f = life.fest;
+    if (f) life.click(f.x + FEST_SPOT.gift, GROUND_Y + life.giftY() - 5);
+    const T = s.village as any;
+    if (G.village.well.built() && T.wishN > 0) G.village.well.make(idleWish(undefined, T.wishes || 0), true);
+  };
+}
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
 if (process.env.ORT) { const o = ORTE.find(q => q.id === process.env.ORT) ?? null; (g as any).nextOrt = () => o; } // Messen: immer dieselbe Gegend der Stollenkarte
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
@@ -502,7 +541,8 @@ try {
     if (CLUMP && t >= clumpNext) { clumpNext = t + 30; sampleClump(); }
     if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
     if (!away) activeT += DT;
-    const cps = away ? 0 : strat.clicks(t);
+    if (!away) handTick(DT);
+    const cps = away || HAND === '0' ? 0 : HAND === '1' ? Number(process.env.CPS ?? 1) : strat.clicks(t);
     if (cps > 0) {
       clickAcc += cps * DT;
       while (clickAcc >= 1) {

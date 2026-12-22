@@ -61,7 +61,7 @@ describe('Zonen-Ereignisse', () => {
 });
 
 describe('Balancing Runde 3', () => {
-  it('Härte steigt stetig, ohne Sprünge (Runde 9: Early steiler; Runde 39b: 40-80 m sanfter, 80-130 m steiler)', () => {
+  it('Härte steigt stetig, ohne Sprünge (Runde 9: Early steiler; Runde 39b: 40-80 m sanfter, 80-130 m steiler; Runde 51: 40-66 m noch sanfter)', () => {
     for (let d = 1; d < 300; d++) expect(hpAt(d)).toBeGreaterThan(hpAt(d - 1));
     // keine Sprünge an den Zonen-Grenzen
     for (const z of HP_ZONE_DEPTH.slice(1)) expect(hpAt(z) / hpAt(z - 1)).toBeLessThan(1.6);
@@ -69,7 +69,10 @@ describe('Balancing Runde 3', () => {
     expect(g(3)).toBeGreaterThan(g(50));
     // Runde 39b: 40-80 m flacher (Wand bei 56 m), dafür 80-130 m steiler; ab 130 m ~×1,4 gegenüber vorher
     const old = 2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 40);
-    expect(hpAt(80) / old).toBeLessThan(0.4);
+    expect(hpAt(66) / (2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 26))).toBeLessThan(0.5);
+    // Runde 51: 40-66 m leichter, dafür 66-80 m steil; am Ende (130 m) bleibt alles gleich
+    expect(hpAt(80) / old).toBeLessThan(0.6);
+    expect(g(50)).toBeLessThan(g(73));
     expect(hpAt(130) / (old * Math.pow(1.19, 50))).toBeGreaterThan(1.3);
     expect(hpAt(130) / (old * Math.pow(1.19, 50))).toBeLessThan(1.55);
     expect(g(50)).toBeLessThan(1.16);
