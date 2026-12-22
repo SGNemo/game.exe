@@ -6,7 +6,7 @@
  */
 import { weltArt } from '../data/weltfx';
 import { FLUT, flutLevel, GLUT, GOLD, KLANG, KRAFT_SEC, kraftReady, RANKE, regelOf, stepKraft } from '../data/weltregel';
-import { sfx } from '../sfx';
+import { sfx, type SfxName } from '../sfx';
 import { h3 } from './ambience';
 import { RectBatch } from './batch';
 import { DRUSEN_PAL } from './drusen';
@@ -90,7 +90,7 @@ export class WeltRegelWelt {
       const ks = g.krumel.filter(k => k.y > 0);
       const k = ks[Math.floor(rnd() * ks.length)];
       if (k) { g.float(k.x, k.y - 20, `${R.kraft}!`, col, 9); g.ring(k.x, k.y, col, 26); }
-      if (byHand) sfx('chime');
+      if (byHand) sfx(`kraft_${id}` as SfxName);
     }
     return true;
   }
@@ -134,12 +134,18 @@ export class WeltRegelWelt {
         }
       } else if (id === 'glut' && rnd() < GLUT.chance) {
         const nb = f.neighbors(i).filter(j => f.isMinable(j) && !g.burning.has(j));
-        if (nb.length) g.ignite(nb[Math.floor(rnd() * nb.length)], g.st.dmg * GLUT.power, null);
+        if (nb.length) {
+          const j = nb[Math.floor(rnd() * nb.length)];
+          g.ignite(j, g.st.dmg * GLUT.power, null);
+          if (this.inSight(j)) sfx('glimm', 0.9 + (j % 5) * 0.06);
+        }
       }
     } finally { this.deep--; }
   }
   /** Erz-Faktor eines Blocks, vor onBreak gefragt. */
   valueMult(i: number): number { return this.vines.size && this.vines.has(i) ? RANKE.mult : 1; }
+  /** Runde 48: Höhe der Flut 0 … 1 (nur Ton/Optik). */
+  get flutQ(): number { return this.flutT >= 0 && this.id === 'tuerkis' ? flutLevel(this.flutT) * (this.flutBig ? 1 : FLUT.high) : 0; }
   /** Lauf-Tempo der Krümel (Flut). */
   get speedMult(): number { return this.flutT >= 0 && this.id === 'tuerkis' ? 1 + (FLUT.speed - 1) * flutLevel(this.flutT) : 1; }
 
@@ -151,7 +157,7 @@ export class WeltRegelWelt {
     if (g.headless) return;
     const [x, y] = f.center(i);
     g.sparkle(x, y, 5);
-    if (g.onScreen(x, y)) sfx('coin', 0.9 + gen * 0.12);
+    if (g.onScreen(x, y)) sfx('gild', 0.9 + gen * 0.12);
   }
 
   // ---------------- Amethyst ----------------
@@ -174,7 +180,7 @@ export class WeltRegelWelt {
     for (const w of this.waves) { const was = w.t; w.t += dt; if (was < 0.25 && w.t >= 0.25) due.push(w); }
     this.waves = this.waves.filter(w => w.t < 0.9);
     for (const w of due) {
-      if (!g.headless && g.onScreen(w.x, w.y)) sfx('bell', PENTA[w.cell % PENTA.length] * 0.75);
+      if (!g.headless && g.onScreen(w.x, w.y)) sfx('klang', PENTA[w.cell % PENTA.length]);
       const cx = f.x(w.cell), cy = f.y(w.cell), R = KLANG.r;
       for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
         if (dx * dx + dy * dy > R * R + 1) continue;
@@ -194,6 +200,7 @@ export class WeltRegelWelt {
       if (this.flutWait < FLUT.every) return;
       this.flutWait -= FLUT.every;
       this.flutT = 0; this.flutBig = false; this.soaked = false;
+      if (!g.headless && g.camY > 4) sfx('flut');
     }
     this.flutT += dt;
     if (!this.soaked && this.flutT >= FLUT.rise) {
@@ -230,7 +237,10 @@ export class WeltRegelWelt {
       const next: number[] = [];
       if (rnd() < 0.75) for (const i of this.vines.keys()) for (const j of f.neighbors(i)) if (f.exposed[j] && this.plain(j) && !this.vines.has(j)) next.push(j);
       const i = next.length ? next[Math.floor(rnd() * next.length)] : this.free(1)[0];
-      if (i !== undefined && !this.vines.has(i)) this.vines.set(i, { t: 0, hit: 0 });
+      if (i !== undefined && !this.vines.has(i)) {
+        this.vines.set(i, { t: 0, hit: 0 });
+        if (this.inSight(i)) sfx('ranke', PENTA[i % PENTA.length]);
+      }
     }
     for (const [i, v] of [...this.vines]) {
       if (g.field !== f) return;

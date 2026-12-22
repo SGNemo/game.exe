@@ -40,6 +40,10 @@ try {
         'Kauf-Serie': (S, t, i) => { if (i % 6 === 0) S.sfx('buy'); if (i % 60 === 0) S.sfx('buymax'); },
         'Meldungen': (S, t, i) => { if (i % 9 === 0) S.sfx('coin', 1.3); if (i % 17 === 0) S.sfx('win', 1.2); if (i % 31 === 0) S.sfx('relic', 2); if (i % 47 === 0) S.sfx('tick'); },
         'Großer Moment': (S, t, i) => { if (i === 2) S.sfx('legendary'); if (i === 60) S.sfx('levelup'); if (i === 120) S.sfx('giga'); if (i === 160) S.sfx('boom'); },
+        // Runde 48: Welt-Regeln (alt: bell/coin/chime, neu: eigene leise Töne). N = neuer Code.
+        'Klangkristalle': (S, t, i, N) => { if (i % 5 === 0) S.sfx(N ? 'klang' : 'bell', [1, 1.125, 1.25, 1.5, 1.6667, 2][i % 6] * (N ? 1 : 0.75)); },
+        'Gold steckt an': (S, t, i, N) => { if (i % 4 === 0) S.sfx(N ? 'gild' : 'coin', 0.9 + (i % 3) * 0.12); },
+        'Weltenkraft': (S, t, i, N) => { if (i === 4) S.sfx(N ? 'kraft_amethyst' : 'chime'); if (i === 70) S.sfx(N ? 'kraft_glut' : 'chime'); if (i === 140) S.sfx(N ? 'kraft_tuerkis' : 'chime'); },
         'Pack legendär': (S, t, i) => { if (i < 12) S.packSfx('rip', 1, 'gold'); if (i === 14) S.packSfx('ripdone', 1, 'gold'); if (i === 30) S.packSfx('swell', 1.5); if (i === 60) S.packSfx('legendary'); if (i === 100) S.packSfx('sparkle'); },
       };
       for (const [name, fn] of Object.entries(SCENES)) {
@@ -56,7 +60,7 @@ try {
         S.sfx('tab');
         S.setCloseness(1);
         let i = 0;
-        for (fakeT = 0.05; fakeT < SEC - 2; fakeT += 0.05, i++) fn(S, fakeT, i);
+        for (fakeT = 0.05; fakeT < SEC - 2; fakeT += 0.05, i++) fn(S, fakeT, i, file === 'src/sfx.ts');
         // den Kontext über den Bus finden: der erste Ton hat ihn gebaut
         const ac = S.audioOut().ac;
         const d = (await OfflineAudioContext.prototype.startRendering.call(ac)).getChannelData(0);
