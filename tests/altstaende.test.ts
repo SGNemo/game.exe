@@ -1,6 +1,5 @@
 import { exec } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { deserialize, serialize } from '../src/state';
@@ -35,10 +34,11 @@ describe('Alte Spielstände', () => {
   });
 
   it('jeder läuft im Spiel ohne Fehler weiter', async () => {
-    const start = promisify(exec), offen = [...DATEIEN], fertig: string[] = [];
+    const start = (cmd: string) => new Promise<string>((ok, nein) => exec(cmd, { maxBuffer: 1 << 26 }, (err, out) => (err ? nein(err) : ok(out))));
+    const offen = [...DATEIEN], fertig: string[] = [];
     const arbeiter = async () => {
       for (let f = offen.shift(); f; f = offen.shift()) {
-        const { stdout } = await start(`node --import tsx tools/bot.ts --strat=klug --start=${ORDNER}${f} --hours=0.1 --seed=1 --dt=0.2 --json`, { maxBuffer: 1 << 26 });
+        const stdout = await start(`node --import tsx tools/bot.ts --strat=klug --start=${ORDNER}${f} --hours=0.1 --seed=1 --dt=0.2 --json`);
         const res = JSON.parse(stdout.split('\n').find(l => l.startsWith('BOTJSON '))!.slice(8)) as { bugs: string[] };
         expect(res.bugs, f).toEqual([]);
         fertig.push(f);
