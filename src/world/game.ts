@@ -965,10 +965,32 @@ export class Game {
   /** Runde 43b: Kamera fährt in die Spielstube (Brett-Halle unter dem Feld). */
   focusHall() {
     const b = this.boardHall.box();
-    const x0 = b.L - 20, x1 = b.R + 20, y0 = b.top - 10, y1 = b.floor + 30;
-    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
-    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
+    this.tour = null;
+    this.follow = null;
+    this.camGoal = this.freeGoal([b.L - 20, b.top - 10, b.R + 20, b.floor + 30], 0, 1, 8);
     this.idleT = -6;
+  }
+  /**
+   * Runde 46 (Wunsch der Person: der Knopf „Stube“ zeigte den Würfeltisch hinter der rechten Leiste):
+   * freier Teil des Spielbilds in Bild-Koordinaten (ohne HUD, Kugel-Knopf, Zoom-Leiste). main.ts misst ihn.
+   */
+  freeArea: (() => { x0: number; y0: number; x1: number; y1: number } | null) | null = null;
+  /** Ziel-Ansicht, die das Welt-Rechteck in den freien Teil des Bilds legt (nicht unter die Leisten). */
+  private freeGoal(r: [number, number, number, number], pad: number, zMin: number, zMax: number) {
+    const [x0, y0, x1, y1] = r;
+    const W = this.viewW, H = this.viewH;
+    let f = this.headless ? null : this.freeArea?.() ?? null;
+    // nur nutzen, wenn genug Platz bleibt (sonst lieber ganz ins Bild)
+    if (f && (f.x1 - f.x0 < W * 0.45 || f.y1 - f.y0 < H * 0.45)) f = null;
+    const a = f ?? { x0: 0, y0: 0, x1: W, y1: H };
+    const fw = a.x1 - a.x0, fh = a.y1 - a.y0;
+    const fit = this.fitZoom();
+    const z = clamp(Math.min(fw / (x1 - x0 + 2 * pad), fh / (y1 - y0 + 2 * pad)) / fit, zMin, zMax);
+    const zoom = fit * z;
+    // Mitte des Rechtecks auf die Mitte der freien Fläche legen
+    const cx = (x0 + x1) / 2 - ((a.x0 + a.x1) / 2 - W / 2) / zoom;
+    const cy = (y0 + y1) / 2 - ((a.y0 + a.y1) / 2 - H / 2) / zoom;
+    return { x: cx, y: cy, z };
   }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
   focus(which: 'village' | 'field' | 'board') {
@@ -1034,9 +1056,7 @@ export class Game {
   private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
   /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
   private rectGoal(r: [number, number, number, number]) {
-    const [x0, y0, x1, y1] = r, pad = 24;
-    const z = Math.min(this.viewW / (x1 - x0 + 2 * pad), this.viewH / (y1 - y0 + 2 * pad)) / this.fitZoom();
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z, ZOOM_MIN, 4) };
+    return this.freeGoal(r, 24, ZOOM_MIN, 4);
   }
   private updateTour(dt: number) {
     const tr = this.tour;
