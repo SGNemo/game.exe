@@ -129,7 +129,7 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   // Runde 42: ab 130 m 1,17 statt 1,2 je Meter (Wand bei ~138 m vor dem 1. Kernbruch, Spielweise faul bis 117 min).
   // Runde 43: ab 160 m (erst nach dem 1. Kernbruch erreichbar) 1,13 statt 1,17 je Meter: Wände von 50–85 min nach dem
   // 5.–7. Kernbruch, die Kern-Kraft wuchs langsamer als die Härte (jeder Kernbruch legt den Kern 15–20 m tiefer).
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.17, 1.13];
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.17, 1.11];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone

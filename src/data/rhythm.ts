@@ -19,3 +19,10 @@ export function rhythmHp(depth: number, best: number, hp: (d: number) => number)
   const t = Math.min(1, (depth - RISE_FROM) / (RISE_TO - RISE_FROM));
   return Math.pow(hp(even) / hp(depth), FLATTEN * t * t * (3 - 2 * t));
 }
+
+/** So viel vom Rekord der alten Welten bremst nach einem Weltenbruch mit: schneller als vorher, aber kein Durchrennen. */
+export const WELT_SHARE = 0.7;
+/** Rekord, an dem sich der Verlauf ausrichtet: tiefster Kern dieser Welt, mindestens ein Teil der alten. */
+export function rhythmBest(s: { kern: { best: number }; welt?: { tief?: number } }): number {
+  return Math.max(s.kern.best, (s.welt?.tief || 0) * WELT_SHARE);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVEN_SHARE, rhythmHp, RISE_FROM } from '../src/data/rhythm';
+import { EVEN_SHARE, rhythmHp, RISE_FROM, rhythmBest, WELT_SHARE } from '../src/data/rhythm';
 import { Field, hpAt } from '../src/world/field';
 import { meisterStats, reachStep } from '../src/data/meister';
 
@@ -31,5 +31,13 @@ describe('Runde 45: Tiefen-Käufe', () => {
     const m = meisterStats(() => 3);
     expect([m.dynN, m.rodN]).toEqual([4, 4]);
     expect(reachStep(8)).toBeCloseTo(4.2);
+  });
+});
+
+describe('Rhythmus nach dem Weltenbruch', () => {
+  it('richtet sich mindestens nach einem Teil des alten Rekords', () => {
+    expect(rhythmBest({ kern: { best: 0 } })).toBe(0);
+    expect(rhythmBest({ kern: { best: 0 }, welt: { tief: 300 } })).toBeCloseTo(300 * WELT_SHARE);
+    expect(rhythmBest({ kern: { best: 260 }, welt: { tief: 300 } })).toBe(260);
   });
 });
