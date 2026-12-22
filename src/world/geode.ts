@@ -3,7 +3,7 @@
  * Geschlossen ist sie eine große Form (Field.knolle): freigraben, dann bricht sie am Stück auf. Danach stehen sechs
  * Kristalle in der Höhlung, drei davon nimmt man per Klick, sonst nach einer Weile die Krümel. Ohne Grafik sofort.
  */
-import { artFor, GEODE_H, GEODE_W, geodeArt, geodeDue, herzOf, lohn, selfOrder, SELF_SEC, SELF_STEP, WAHL, type Knolle } from '../data/geode';
+import { artFor, GEODE_H, GEODE_W, geodeArt, geodeDue, GNADE_SEC, herzOf, lohn, selfOrder, SELF_SEC, SELF_STEP, WAHL, type Knolle } from '../data/geode';
 import { drawSprite } from '../assets';
 import { oreTxt } from '../coins';
 import { packCost } from '../data/cards';
@@ -25,6 +25,7 @@ export class Geode {
   /** Kristall unter der Maus (-1 = keiner) */
   over = -1;
   private next = 0;
+  private gnade = GNADE_SEC;
   /** frisch aufgebrochen bzw. fertig: Sekunden seitdem, nur Optik */
   private since = 99;
   private end = 0;
@@ -38,7 +39,9 @@ export class Geode {
   /** Offen und es darf noch gewählt werden */
   get open(): boolean { const k = this.now; return !!k?.auf && k.picks.length < WAHL; }
   /** Sekunden, bis die Krümel selbst zugreifen */
-  get left(): number { return Math.max(0, SELF_SEC - (this.now?.t || 0)); }
+  get left(): number { const l = Math.max(0, SELF_SEC - (this.now?.t || 0)); return this.g.clearT >= 0 ? Math.min(l, this.gnade) : l; }
+  /** Ebene ist geschafft, aber jemand ist da und darf noch wählen: kurz warten (höchstens GNADE_SEC). */
+  get holds(): boolean { return !this.g.headless && this.g.clearT >= 0 && this.open && this.gnade > 0 && this.g.afkT < 45; }
   /** Mitte in Welt-Koordinaten */
   center(k = this.now!): [number, number] { return [this.g.field.left + (k.x + GEODE_W / 2) * BLOCK, (k.y + GEODE_H / 2) * BLOCK]; }
 
@@ -54,7 +57,7 @@ export class Geode {
 
   update(dt: number) {
     const g = this.g, f = g.field, k = f.knolle;
-    if (f !== this.field) { this.field = f; this.over = -1; this.next = 0; this.since = 99; this.end = 0; this.notes = []; }
+    if (f !== this.field) { this.field = f; this.over = -1; this.next = 0; this.gnade = GNADE_SEC; this.since = 99; this.end = 0; this.notes = []; }
     if (!k) return;
     if (this.notes.length) { for (const n of this.notes) n.t += dt; this.notes = this.notes.filter(n => n.t < NOTE_SEC); }
     this.since += dt;
@@ -66,7 +69,8 @@ export class Geode {
     if (k.picks.length >= WAHL) { this.end += dt; return; }
     k.t = (k.t || 0) + dt;
     // Ebene geschafft: der Rest wird noch schnell eingesammelt, nichts geht verloren
-    const eilig = g.clearT >= 0;
+    const eilig = g.clearT >= 0 && !this.holds;
+    if (this.holds) this.gnade = Math.max(0, this.gnade - dt);
     if (k.t < SELF_SEC && !eilig) return;
     this.next -= dt;
     while (this.next <= 0 && k.picks.length < WAHL) { this.self(k); this.next += eilig ? 0.15 : SELF_STEP; }
@@ -88,19 +92,19 @@ export class Geode {
   }
 
   private take(k: Knolle, i: number, own: boolean) {
-    const g = this.g, s = g.s, p = lohn(k, i), herz = i === herzOf(k.seed), a = geodeArt(k.art), [x, y] = this.foot(k, i);
+    const g = this.g, s = g.s, p = lohn(k, i, own), herz = i === herzOf(k.seed), a = geodeArt(k.art), [x, y] = this.foot(k, i);
     k.picks.push(i);
     const st = s.run.geode;
     if (st) { if (herz) st.herz++; if (own) st.own++; }
     const parts: string[] = [];
     // was es noch nicht gibt, wird zu Erz
     let ore = p.oreSec || 0;
-    if (p.los) { if (g.luck.ticketsOn()) { g.luck.addTicket(p.los, x, y); parts.push('Rubbellos'); } else ore += 30; }
+    if (p.los) { if (g.luck.ticketsOn()) { g.luck.addTicket(p.los, x, y); parts.push(p.los > 1 ? `${p.los} Rubbellose` : 'Rubbellos'); } else ore += 30 * p.los; }
     if (p.packFrac) {
       if (isUnlocked(s, 'packs')) {
         const n = Math.max(1, Math.round(packCost(s.packsOpened + s.packs, g.st.packDiscount) * p.packFrac));
         g.addShards(n / Math.max(1e-9, g.st.shardMult * g.rewards.shardMult()), x, y); parts.push(oreTxt(n, 'Splitter'));
-      } else ore += 40;
+      } else ore += 130 * p.packFrac;
     }
     if (p.stein) { if (isUnlocked(s, 'dorf')) { s.mats.stein = (s.mats.stein || 0) + p.stein; parts.push(`${p.stein} Stein`); } else ore += 10; }
     if (p.balls) { g.rainBalls(p.balls, Math.max(1, g.px.avgBall) * p.balls); parts.push(`${p.balls} Kugeln`); }

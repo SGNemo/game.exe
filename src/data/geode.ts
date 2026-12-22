@@ -9,7 +9,9 @@ export const GEODE_AB = 72;
 export const GEODE_SEC = 600, GEODE_LAYERS = 2;
 export const KRISTALLE = 6, WAHL = 3;
 /** So lange wartet eine offene Geode auf Klicks, danach nehmen die Krümel die ersten besten (alle SELF_STEP s einen). */
-export const SELF_SEC = 60, SELF_STEP = 1.4;
+export const SELF_SEC = 120, SELF_STEP = 1.4;
+/** Ebene geschafft, Geode noch offen: So lange wartet die nächste Ebene auf deine Klicks, wenn du gerade da bist. */
+export const GNADE_SEC = 15;
 export const GEODE_W = 9, GEODE_H = 7;
 /** halbe Breite je Reihe */
 const HALB = [2, 3, 4, 4, 4, 3, 2];
@@ -53,8 +55,23 @@ export function selfOrder(seed: number): number[] {
 }
 
 export interface KristallLohn { oreSec?: number; balls?: number; packFrac?: number; stein?: number; los?: number }
-/** Was Kristall i bringt: Herz nach Art der Geode, die anderen bunt gemischt und klein. */
-export function lohn(k: Pick<Knolle, 'art' | 'seed'>, i: number): KristallLohn {
+/**
+ * Was Kristall i bringt: Herz nach Art der Geode, die anderen bunt gemischt. Runde 51 (Kritiker: Klicks lohnten sich
+ * kaum): Selbst genommen (`hand`) ist es rund dreimal so viel; was die Krümel nehmen, bleibt klein wie vorher.
+ */
+export function lohn(k: Pick<Knolle, 'art' | 'seed'>, i: number, hand = false): KristallLohn {
+  if (hand) {
+    if (i === herzOf(k.seed)) {
+      switch (k.art) {
+        case 'citrin': return { oreSec: 180 };
+        case 'tuerkis': return { balls: 42 };
+        case 'amethyst': return { packFrac: 1 };
+        case 'rosen': return { los: 2, oreSec: 30 };
+      }
+    }
+    const q = geodeHash(k.seed, 10 + i);
+    return q < 0.45 ? { oreSec: 30 } : q < 0.75 ? { balls: 9 } : { stein: 25 };
+  }
   if (i === herzOf(k.seed)) {
     switch (k.art) {
       case 'citrin': return { oreSec: 60 };

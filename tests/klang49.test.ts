@@ -14,7 +14,10 @@ describe('Runde 49: der Kern schlägt', () => {
   });
   it('Linie, Dreieck und Viereck treffen, was dazwischen liegt', () => {
     const all = () => true;
-    expect(klangCells([[2, 2], [6, 2]], 99, all).map(c => c[0]).sort()).toEqual([2, 3, 4, 5, 6]);
+    // seit Runde 51 ist die Linie eine drei Blöcke breite Bahn
+    const li = klangCells([[2, 2], [6, 2]], 99, all);
+    expect(li.filter(c => c[1] === 2).map(c => c[0]).sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(new Set(li.map(c => c[1]))).toEqual(new Set([1, 2, 3]));
     const dr = klangCells([[0, 0], [6, 0], [0, 6]], 99, all);
     expect(dr.some(c => c[0] === 2 && c[1] === 2)).toBe(true);
     expect(dr.some(c => c[0] === 5 && c[1] === 5)).toBe(false);

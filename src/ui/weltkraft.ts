@@ -23,7 +23,7 @@ export function updateWeltKraft(game: Game) {
     b.querySelector('.wk-ico')!.replaceChildren(copy(druseImage(art.id, 1)));
     b.querySelector('b')!.textContent = R.kraft;
     b.style.setProperty('--wk', art.color);
-    b.title = `Weltenkraft der ${art.name}: ${R.kraftText} Lädt in ${KRAFT_SEC / 60} Minuten, danach klicken. Nach ${KRAFT_WAIT} Sekunden löst sie von selbst aus.`;
+    b.title = `Weltenkraft der ${art.name}: ${R.kraftText} Lädt in ${KRAFT_SEC / 60} Minuten, danach klicken. Nach ${KRAFT_WAIT} Sekunden löst sie von selbst aus, dann aber viel schwächer.`;
   }
   const have = s.welt.kraft || 0, ready = kraftReady(s.welt);
   const left = Math.ceil(KRAFT_SEC - have);
