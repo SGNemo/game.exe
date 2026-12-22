@@ -345,12 +345,16 @@ export class UpgradePanel {
       box.hidden = s.totals.playSec < 600 && !sg;
       if (this.goalKey === key) return;
       this.goalKey = key;
+      // Runde 50 (Übersicht): leerer Kasten nur eine Zeile; die Erklärung steht im Schild beim Drüberfahren
+      // und nur noch, solange es keinen Vorschlag gibt
+      box.title = `Spar-Ziel: Tippe auf die Nadel an einem Upgrade (bis zu ${MAX_GOALS}). Erz und Material dafür werden zurückgelegt.`;
       box.innerHTML = `<div class="sg-hd">${PIN_SVG}<span>Spar-Ziel</span></div>`
-        + `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade (bis zu ${MAX_GOALS}): Erz und Material dafür werden zurückgelegt.</div>`
+        + (sg ? '' : `<div class="sg-hint">Tippe ${PIN_SVG} an einem Upgrade (bis zu ${MAX_GOALS}): Erz und Material dafür werden zurückgelegt.</div>`)
         + (sg ? `<button class="sg-sug" data-g="pin" data-id="${sg.u.id}" title="Als Spar-Ziel anpinnen">Vorschlag: <b>${sg.u.name}</b> <span class="sg-cost">· ${oreTxt(sg.cost)}</span></button>` : '');
       return;
     }
     box.hidden = false;
+    box.title = '';
     box.classList.remove('empty');
     const info = goals.map(u => ({ u, lvl: s.upgrades[u.id] || 0, ready: goalReadyFor(s, u), mats: matCost(s, u.id) as Partial<Record<Mat, number>> }));
     box.classList.toggle('ready', info.some(g => g.ready));
