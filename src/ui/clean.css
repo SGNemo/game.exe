@@ -256,3 +256,16 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #uparea button.hasgoal:not(.on) { box-shadow: inset 0 -3px 0 #d9a54a; }
 #uparea:not([hidden]) + #uptabs { padding-top: 6px; }
 #uptabs.solo { display: none; }
+
+/* Runde 50 (Übersicht): Feld-Aktionen (Geode, Herzschlag, Weltenkraft, Grabwurm) als ruhiger Stapel
+   in der Spalte über dem Kugel-Knopf, gleich breit, statt nebeneinander übers Spielbild. */
+#actdock { position: absolute; display: flex; flex-direction: column; gap: calc(4px * var(--ui)); pointer-events: none; z-index: 4; }
+#actdock > * { position: static !important; pointer-events: auto; width: 100%; box-sizing: border-box; }
+#actdock > [hidden] { display: none !important; }
+#actdock #wurmbox .wb-go { flex: 1; min-width: 0; }
+#actdock b, #actdock small { overflow: hidden; text-overflow: ellipsis; }
+/* Runde 50: Stellen, die gerade nicht zu den drei wichtigsten Rufen gehören, warten still: Zahl bleibt, kein Gold */
+.hush, .hush button { border-color: var(--line) !important; box-shadow: var(--bevel) !important; animation: none !important; }
+.hush > em, .hush em { background: #3b2363 !important; color: var(--dim) !important; box-shadow: none !important; }
+.hush .moredot { opacity: .45; }
+.hush small, .hush .wb-feed { color: var(--dim) !important; }
