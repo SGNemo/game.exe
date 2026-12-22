@@ -192,6 +192,8 @@ export interface Stats {
   packDiscount: number;
   cardsPerPack: number;
   luck: number;
+  /** Runde 48: Set „Weltensplitter“: Weltenkraft lädt so viel schneller (data/weltregel.ts deckelt) */
+  kraftRate: number;
   offlineEff: number;
   offlineCapH: number;
   oreMult: number;
@@ -426,6 +428,7 @@ export function computeStats(s: GameState): Stats {
     bounceBall: Math.min(0.5, 0.05 * C('springkugel')),
     packDiscount: Math.pow(0.93, L('packcost')),
     cardsPerPack: 3 + L('bigpack') + U('u_pack'),
+    kraftRate: SB.kraft,
     luck: 0.15 * L('luck') + 0.2 * C('klee') + 0.08 * R('wuerfel') + 0.15 * C('h_hexe') + SB.luck + BO.luck,
     offlineEff: Math.min(OFFLINE_MAX, OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule')),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH + BO.offH,

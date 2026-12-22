@@ -1,9 +1,10 @@
 // Booster-Karten. Doppelte Karten leveln die vorhandene auf. Seltenheit bestimmt Stärke und Max-Level.
 import { pct } from '../format';
 import { MAX_LEVEL } from './levels';
+import { echoPow, NATIVE_STEP } from './weltregel';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
-export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges' | 'Held';
+export type CardKind = 'Krümel-Art' | 'Werkzeug' | 'Nagel' | 'Kugel-Effekt' | 'Würfel-Block' | 'Sonstiges' | 'Held' | 'Weltsplitter';
 
 export const RARITY: Record<Rarity, { name: string; weight: number; maxLevel: number; color: string }> = {
   common: { name: 'Gewöhnlich', weight: 70, maxLevel: MAX_LEVEL, color: '#b9c3cf' },
@@ -31,6 +32,8 @@ export interface CardDef {
   icon: CardIcon;
   /** Tiefen-Karte (Runde 11): kommt erst in Packs, wenn der Tiefenrekord so tief ist (Meter). */
   minDepth?: number;
+  /** Runde 48: Weltkarte, kommt erst in Packs, wenn man so viele Weltenbrüche hinter sich hat (Welt schon besucht). */
+  minWelt?: number;
 }
 
 /** Arbeiter-Arten: Sprite-Datei (vom Grafik-Thread) und Farbe für Platzhalter. */
@@ -219,10 +222,24 @@ export const CARDS: CardDef[] = [
     effect: l => `seltene Karten +${pct(0.2 * l)} häufiger`, icon: { sheet: 'card_art', anim: 'klee', alt: { sheet: 'ore', anim: 'shard' } } },
   { id: 'schatz', name: 'Schatzkarte', rarity: 'legendary', kind: 'Sonstiges',
     effect: l => `alles Erz +${pct(0.5 * l)}`, icon: { sheet: 'card_art', anim: 'schatz', alt: { sheet: 'ore', anim: 'copper' } } },
+  // Runde 48: Weltkarten, eine je Welt nach dem Weltenbruch (Regeln in data/weltregel.ts)
+  { id: 'w_amethyst', name: 'Klangsplitter', rarity: 'epic', kind: 'Weltsplitter', minWelt: 1,
+    effect: l => `Klangkristalle in jeder Welt (${pct(echoPow(l))}), in der Amethystwelt +${pct(NATIVE_STEP * l)}`, icon: { sheet: 'card_art', anim: 'w_amethyst', alt: { sheet: 'block', anim: 'crystal' } } },
+  { id: 'w_gold', name: 'Goldfieber', rarity: 'epic', kind: 'Weltsplitter', minWelt: 2,
+    effect: l => `Gold steckt in jeder Welt an (${pct(echoPow(l))}), in der Goldwelt +${pct(NATIVE_STEP * l)}`, icon: { sheet: 'card_art', anim: 'w_gold', alt: { sheet: 'block', anim: 'gold' } } },
+  { id: 'w_tuerkis', name: 'Gezeitenmuschel', rarity: 'epic', kind: 'Weltsplitter', minWelt: 3,
+    effect: l => `Flut in jeder Welt (${pct(echoPow(l))}), in der Türkiswelt +${pct(NATIVE_STEP * l)}`, icon: { sheet: 'card_art', anim: 'w_tuerkis', alt: { sheet: 'ball', anim: 'gold' } } },
+  { id: 'w_rosen', name: 'Rosenranke', rarity: 'epic', kind: 'Weltsplitter', minWelt: 4,
+    effect: l => `Rosenranken in jeder Welt (${pct(echoPow(l))}), in der Rosenwelt +${pct(NATIVE_STEP * l)}`, icon: { sheet: 'card_art', anim: 'w_rosen', alt: { sheet: 'block', anim: 'gold' } } },
+  { id: 'w_glut', name: 'Glutherz', rarity: 'epic', kind: 'Weltsplitter', minWelt: 5,
+    effect: l => `Schwelbrand in jeder Welt (${pct(echoPow(l))}), in der Glutwelt +${pct(NATIVE_STEP * l)}`, icon: { sheet: 'card_art', anim: 'w_glut', alt: { sheet: 'block', anim: 'bomb' } } },
   // Helden: legendäre Arbeiter, die im Dorf herumlaufen und nur Boni geben (bleiben für immer, auch nach Kernbruch)
   ...HEROES.map(h => ({ id: h.id, name: h.name, rarity: 'legendary' as Rarity, kind: 'Held' as CardKind, effect: h.effect,
     icon: { sheet: 'hero', anim: h.anim + '_idle', alt: { sheet: 'krumel', anim: 'idle', tint: h.tint } } })),
 ];
+
+/** Karten ohne Weltkarten: zählen für „alle Karten“ (Erfolge, 100 %), Weltkarten sind Bonus für spät. */
+export const CORE_CARDS = CARDS.filter(c => !c.minWelt);
 
 export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map(c => [c.id, c]));
 
@@ -243,13 +260,13 @@ export function rollRarity(luck: number, rnd: () => number = Math.random): Rarit
 }
 
 /** Liegt die Karte bei diesem Tiefenrekord schon in Packs? */
-export const cardOpen = (c: CardDef, depth: number) => !c.minDepth || depth >= c.minDepth;
+export const cardOpen = (c: CardDef, depth: number, welt = 0) => (!c.minDepth || depth >= c.minDepth) && (!c.minWelt || welt >= c.minWelt);
 
-export function rollCard(luck: number, rnd: () => number = Math.random, depth = Infinity): CardDef {
+export function rollCard(luck: number, rnd: () => number = Math.random, depth = Infinity, welt = 0): CardDef {
   let rarity = rollRarity(luck, rnd);
-  let pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth));
+  let pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth, welt));
   // Runde 33: Mythisch gibt es erst ab Tiefe – vorher wird daraus eine legendäre Karte
-  if (!pool.length && rarity === 'mythic') { rarity = 'legendary'; pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth)); }
+  if (!pool.length && rarity === 'mythic') { rarity = 'legendary'; pool = CARDS.filter(c => c.rarity === rarity && cardOpen(c, depth, welt)); }
   return pool[Math.floor(rnd() * pool.length)];
 }
 

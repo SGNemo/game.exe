@@ -30,14 +30,14 @@ export function rollPackKind(luck: number, rnd: () => number = Math.random): Pac
 }
 
 /** Zieht die Karten eines Packs (ohne Spielstand anzufassen). */
-export function rollPackCards(kind: PackKind, n: number, luck: number, rnd: () => number = Math.random, depth = Infinity): { def: CardDef; holo: boolean }[] {
+export function rollPackCards(kind: PackKind, n: number, luck: number, rnd: () => number = Math.random, depth = Infinity, welt = 0): { def: CardDef; holo: boolean }[] {
   const pk = PACK_KINDS[kind];
   const out: { def: CardDef; holo: boolean }[] = [];
   for (let i = 0; i < n + pk.extraCards; i++) {
-    let def = rollCard(luck, rnd, depth);
+    let def = rollCard(luck, rnd, depth, welt);
     // Sonderpacks: die letzte Karte hat mindestens die garantierte Seltenheit
     if (i === n + pk.extraCards - 1 && RANK[def.rarity] < RANK[pk.minRarity] && !out.some(o => RANK[o.def.rarity] >= RANK[pk.minRarity])) {
-      const pool = CARDS.filter(c => RANK[c.rarity] >= RANK[pk.minRarity] && cardOpen(c, depth));
+      const pool = CARDS.filter(c => RANK[c.rarity] >= RANK[pk.minRarity] && cardOpen(c, depth, welt));
       def = pool[Math.floor(rnd() * pool.length)];
     }
     out.push({ def, holo: rnd() < HOLO_CHANCE * (kind === 'holo' || kind === 'regen' ? 4 : 1) });
@@ -67,9 +67,9 @@ export function pityDue(p: PackPity): Rarity | null {
 }
 
 /** Setzt die sichere Karte ein (ersetzt die schwächste Karte), falls das Pack sie nicht schon hat. */
-export function applyPity(cards: { def: CardDef; holo: boolean }[], due: Rarity | null, rnd: () => number = Math.random, keep = '', depth = Infinity): boolean {
+export function applyPity(cards: { def: CardDef; holo: boolean }[], due: Rarity | null, rnd: () => number = Math.random, keep = '', depth = Infinity, welt = 0): boolean {
   if (!due || !cards.length || cards.some(c => RANK[c.def.rarity] >= RANK[due])) return false;
-  const pool = CARDS.filter(c => c.rarity === due && cardOpen(c, depth));
+  const pool = CARDS.filter(c => c.rarity === due && cardOpen(c, depth, welt));
   let low = -1;
   cards.forEach((c, i) => { if (c.def.id !== keep && (low < 0 || RANK[c.def.rarity] < RANK[cards[low].def.rarity])) low = i; });
   if (low < 0) return false;
