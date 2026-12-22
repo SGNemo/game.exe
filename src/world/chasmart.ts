@@ -231,21 +231,40 @@ export function* veilJob(cols: number, rows: number, q: number, tint: [number, n
  * Bildzeile in Pixeln ab der Außenwand; `sway` wählt eine von zwei Schwaden-Ebenen, die sich im Spiel ablösen.
  */
 export function paintUnexplored(W: number, H: number, end: (y: number) => number, seed: number, layer: 'dark' | 'a' | 'b', flip = false): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(W * H * 4), soft = (v: number) => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
-  const sd = seed + (layer === 'b' ? 57 : 0);
+  return unexploredLayers(W, H, end, seed, flip)[layer === 'dark' ? 0 : layer === 'a' ? 1 : 2];
+}
+/** Alle drei Ebenen in einem Durchgang (Leistung: der Rand ist gleich, das Rauschen läuft zeilenweise). */
+export function unexploredLayers(W: number, H: number, end: (y: number) => number, seed: number, flip = false): Uint8ClampedArray[] {
+  const out = [0, 1, 2].map(() => new Uint8ClampedArray(W * H * 4)), soft = (v: number) => { const c = v < 0 ? 0 : v > 1 ? 1 : v; return c * c * (3 - 2 * c); };
+  const fr = new Float64Array(W), n = [0, 1, 2, 3].map(() => new Float64Array(W));
+  const [dark, A, B] = out;
   for (let y = 0; y < H; y++) {
-    const e = end(y);
+    const e = end(y), ey = soft((y + 2) / 5) * soft((H - y) / 8);
+    noiseRow(fr, 7, y / 7, seed + 3);
+    noiseRow(n[0], 22, y / 9, seed); noiseRow(n[1], 9, y / 5, seed + 11);
+    noiseRow(n[2], 22, y / 9, seed + 57); noiseRow(n[3], 9, y / 5, seed + 68);
     for (let x = 0; x < W; x++) {
-      const frag = vnoise(x / 7, y / 7, seed + 3) * 5;
-      const edge = soft((e - x - frag) / 9) * soft((x + 3 - frag) / 9) * soft((y + 2) / 5) * soft((H - y) / 8);
+      const frag = fr[x] * 5, edge = soft((e - x - frag) / 9) * soft((x + 3 - frag) / 9) * ey;
       if (edge <= 0) continue;
-      const o = (y * W + (flip ? W - 1 - x : x)) * 4;
-      if (layer === 'dark') { out[o] = 10; out[o + 1] = 6; out[o + 2] = 20; out[o + 3] = Math.round(140 * edge); continue; }
+      const o = (y * W + (flip ? W - 1 - x : x)) * 4, bay = BAYER[(y & 3) * 4 + (x & 3)];
+      dark[o] = 10; dark[o + 1] = 6; dark[o + 2] = 20; dark[o + 3] = Math.round(140 * edge);
       // Schwaden: breit gezogenes Rauschen in wenigen Stufen, der Übergang gerastert (Pixel-Look)
-      const n = vnoise(x / 22, y / 9, sd) * 0.6 + vnoise(x / 9, y / 5, sd + 11) * 0.4;
-      const step = Math.floor(soft((n - 0.3) / 0.45) * 4 + BAYER[(y & 3) * 4 + (x & 3)]) / 4;
-      out[o] = 40; out[o + 1] = 30; out[o + 2] = 64; out[o + 3] = Math.round(66 * edge * step);
+      const sa = Math.floor(soft((n[0][x] * 0.6 + n[1][x] * 0.4 - 0.3) / 0.45) * 4 + bay) / 4;
+      const sb = Math.floor(soft((n[2][x] * 0.6 + n[3][x] * 0.4 - 0.3) / 0.45) * 4 + bay) / 4;
+      A[o] = B[o] = 40; A[o + 1] = B[o + 1] = 30; A[o + 2] = B[o + 2] = 64;
+      A[o + 3] = Math.round(66 * edge * sa); B[o + 3] = Math.round(66 * edge * sb);
     }
   }
   return out;
+}
+/** `vnoise(x / sx, y, s)` für eine ganze Zeile: die vier Ecken werden je Feld nur einmal gewürfelt. */
+export function noiseRow(row: Float64Array, sx: number, y: number, s: number) {
+  const y0 = Math.floor(y), fy = y - y0, sy = fy * fy * (3 - 2 * fy);
+  let at = NaN, a = 0, b = 0, c = 0, d = 0;
+  for (let i = 0; i < row.length; i++) {
+    const x = i / sx, x0 = Math.floor(x), fx = x - x0, q = fx * fx * (3 - 2 * fx);
+    if (x0 !== at) { at = x0; a = h01(x0, y0, s); b = h01(x0 + 1, y0, s); c = h01(x0, y0 + 1, s); d = h01(x0 + 1, y0 + 1, s); }
+    const top = a + (b - a) * q, bot = c + (d - c) * q;
+    row[i] = top + (bot - top) * sy;
+  }
 }

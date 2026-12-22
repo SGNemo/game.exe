@@ -52,6 +52,18 @@ export function topProfile(sheet: string, anim: string): number[] | null {
   return out;
 }
 
+/** Schneedecke entlang der Oberkante eines Bilds (linke obere Bild-Ecke = 0): nur dort, wo die Kante flach genug ist. */
+function capPath(prof: number[], thick: number): Path2D {
+  const p = new Path2D();
+  for (let i = 0; i < prof.length; i++) {
+    if (prof[i] < 0) continue;
+    const l = prof[i - 1] ?? prof[i], r = prof[i + 1] ?? prof[i];
+    if (Math.abs(l - prof[i]) > 2 && Math.abs(r - prof[i]) > 2) continue;
+    p.rect(i, prof[i], 1, thick);
+  }
+  return p;
+}
+
 export class VillageFx {
   private parts: Part[] = [];
   private flyers: Flyer[] = [];
@@ -264,6 +276,7 @@ export class VillageFx {
     }
   }
 
+  private capPaths = new Map<string, Path2D>();
   /** Schnee bleibt auf Dächern, Bäumen und Gebäuden liegen (an der echten Kante des Sprites ausgemessen). */
   private renderSnowCaps(ctx: CanvasRenderingContext2D) {
     const g = this.g, s = g.weather.snowCover;
@@ -271,16 +284,13 @@ export class VillageFx {
     const v = g.view;
     const thick = s > 0.6 ? 2 : 1;
     ctx.fillStyle = `rgba(214,222,246,${Math.min(1, s * 1.3).toFixed(3)})`;
-    const cap = (prof: number[] | null, cx: number, top: number, w: number) => {
+    // je Dach-Bild ein gemerkter Pfad (vorher ein Zeichen-Aufruf je Pixel-Spalte, rund 1.500 je Bild)
+    const cap = (id: string, prof: number[] | null, cx: number, top: number, w: number) => {
       if (!prof) return;
-      const left = Math.round(cx - w / 2);
-      for (let i = 0; i < prof.length; i++) {
-        if (prof[i] < 0) continue;
-        // nur dort, wo die Kante flach genug ist, damit Schnee liegen bleibt
-        const l = prof[i - 1] ?? prof[i], r = prof[i + 1] ?? prof[i];
-        if (Math.abs(l - prof[i]) > 2 && Math.abs(r - prof[i]) > 2) continue;
-        ctx.fillRect(left + i, top + prof[i], 1, thick);
-      }
+      const left = Math.round(cx - w / 2), key = id + thick;
+      let path = this.capPaths.get(key);
+      if (!path) this.capPaths.set(key, path = capPath(prof, thick));
+      ctx.translate(left, top); ctx.fill(path); ctx.translate(-left, -top);
     };
     for (const p of g.envProps) {
       if (p.x < v.x0 - 30 || p.x > v.x1 + 30) continue;
@@ -288,14 +298,14 @@ export class VillageFx {
       if (p.kind.startsWith('house_')) {
         const st = p.kind.slice(-1), anim = 'house_roof_' + st, sheet = hasAnim('house_parts2', anim) ? 'house_parts2' : 'house_parts';
         if (!hasAnim(sheet, anim)) continue;
-        cap(topProfile(sheet, anim), p.x, GROUND_Y - 24 - 16 * (p.floors ?? 0) - sheets[sheet].frameH / 2, sheets[sheet].frameW);
+        cap(`${sheet}/${anim}`, topProfile(sheet, anim), p.x, GROUND_Y - 24 - 16 * (p.floors ?? 0) - sheets[sheet].frameH / 2, sheets[sheet].frameW);
       } else if (SNOWY_ENV.has(p.kind)) {
         const tree = TREE.test(p.kind) ? `${p.kind}_${Math.floor(hash01(p.x * 0.73 + 3) * 3)}` : '';
         const [sheet, anim, mid] = tree && hasAnim('env_tree', tree) ? ['env_tree', tree, 24]
           : hasAnim('env_grand', p.kind) ? ['env_grand', p.kind, 28] : hasAnim('env_detail', p.kind) ? ['env_detail', p.kind, 20] : ['env', p.kind, 16];
         if (!hasAnim(sheet, anim)) continue;
         const sh = sheets[sheet], flip = !!tree && hash01(p.x * 1.7 + 11) < 0.5, prof = topProfile(sheet, anim);
-        cap(prof && flip ? [...prof].reverse() : prof, p.x, GROUND_Y - mid - sh.frameH / 2, sh.frameW);
+        cap(`${sheet}/${anim}${flip ? '<' : ''}`, prof && flip ? [...prof].reverse() : prof, p.x, GROUND_Y - mid - sh.frameH / 2, sh.frameW);
       }
     }
   }

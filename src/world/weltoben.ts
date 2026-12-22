@@ -144,15 +144,23 @@ export class WeltOben {
 
   private get snow() { return this.id !== 'glut' && this.g.weather.snowCover > 0.35; }
 
+  /** Ferne Landschaft im Voraus malen, je Bild ein Teil (sonst stockt der erste Blick ins Dorf rund 60 ms). */
+  prepare() {
+    const id = this.id;
+    if (!id || this.far?.id === id) return;
+    const v = this.vor;
+    if (v?.id !== id) this.vor = { id, k: paintKulisse(id) };
+    else if (!v.tag) v.tag = bild(v.k, kulisseFarben(id, false), null, false);
+    else { this.far = { id, k: v.k, tag: v.tag, nacht: bild(v.k, kulisseFarben(id, true), null, false) }; this.vor = null; }
+  }
+  private vor: { id: string; k: Kulisse; tag?: HTMLCanvasElement } | null = null;
+
   /** Wahrzeichen am Horizont, hinter den Bergen. Boden = 0. */
   renderFar(ctx: Ctx, x0: number, x1: number, night: number) {
     const id = this.id, g = this.g;
     if (!id || g.view.y0 > GROUND_Y) return;
-    if (this.far?.id !== id) {
-      const k = paintKulisse(id);
-      this.far = { id, k, tag: bild(k, kulisseFarben(id, false), null, false), nacht: bild(k, kulisseFarben(id, true), null, false) };
-    }
-    const F = this.far, o = OBEN[id], off = g.camX * 0.92, t = g.time, n = Math.round(night * 20) / 20;
+    while (this.far?.id !== id) this.prepare();
+    const F = this.far!, o = OBEN[id], off = g.camX * 0.92, t = g.time, n = Math.round(night * 20) / 20;
     ctx.imageSmoothingEnabled = false;
     for (let i = Math.floor((x0 - off) / KULISSE_W); i * KULISSE_W + off < x1; i++) {
       const X = i * KULISSE_W + off, Y = -KULISSE_H;
@@ -191,10 +199,12 @@ export class WeltOben {
       const u = ((t / 34 + i / 9) % 1 + 1) % 1, r = 3 + u * 11, cx = x + u * u * 46 * wind + Math.sin(i * 2.3 + u * 4) * 4, cy = y - 2 - u * 66;
       ctx.globalAlpha = Math.min(1, u * 8) * (1 - u) * 0.6;
       ctx.fillStyle = u < 0.16 ? '#8a4438' : n > 0.5 ? '#3a2438' : '#6a4a5c';
+      const p = new Path2D(); // ein Pfad je Ballen: weit rausgezoomt stehen viele Vulkane im Bild
       for (let q = -Math.round(r / 2); q <= r / 2; q++) { // runder Ballen aus Zeilen
         const w = Math.round(Math.sqrt(Math.max(0, 1 - (q / (r / 2 + 0.5)) ** 2)) * r);
-        ctx.fillRect(Math.round(cx - w / 2), Math.round(cy + q), w, 1);
+        if (w > 0) p.rect(Math.round(cx - w / 2), Math.round(cy + q), w, 1);
       }
+      ctx.fill(p);
     }
     ctx.globalAlpha = 1;
   }
