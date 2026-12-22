@@ -9,7 +9,7 @@ import { sfx } from '../sfx';
 import { bump, fireworks, sparks, spent, tag } from './juice';
 import { isCrown, milestones, msCrossed, msLook, msNext, msProgress, msRank, placeGlanz } from '../data/upmilestones';
 import { msIcon } from './msicon';
-import { bedLimited, bulkCost, canSpend, capOf, costMult, goalBudget, goalList, goalReadyFor, hardMax, hasMatsFor, heldMats, isVisible, MAX_GOALS, memOf, nextCapDepth, nextLevelCost, OVERCAP, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { bedLimited, bulkCost, canSpend, capOf, costMult, goalBudget, goalList, goalReadyFor, hardMax, hasMatsFor, heldMats, isVisible, MAX_GOALS, memOf, nextCapDepth, nextSleepMat, nextLevelCost, OVERCAP, UPGRADE_BY_ID, UPGRADES, type UpgradeDef } from '../data/upgrades';
 import { etaText, goalEta, keyMarks, type KeyMarks } from '../data/savegoal';
 import { fmt } from '../format';
 import { effectStep } from './modal';
@@ -1151,7 +1151,7 @@ export class UpgradePanel {
       // Runde 14: Vorher/Nachher nur an den Stellen, die sich ändern („+34 → +35 Krümel im Schwarm“)
       // Runde 16: Krümel brauchen Betten
       const beds = atMax && r.def.id === 'more' && bedLimited(s);
-      const efT0 = beds ? `${r.def.effect(lvl)} · Betten voll: ${isUnlocked(s, 'dorf') ? 'bau ein Haus' : 'Häuser kommen mit dem Dorf'}` : lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
+      const efT0 = beds ? `${r.def.effect(lvl)} · Betten voll: ${isUnlocked(s, 'dorf') ? 'bau ein Haus' : nextSleepMat(s) ? `nächste Schlafmatte bei ${nextSleepMat(s)} m` : 'Häuser kommen mit dem Dorf'}` : lvl === 0 || atMax ? r.def.effect(lvl === 0 ? Math.max(1, n) : lvl) : effectStep(r.def.effect(lvl), r.def.effect(lvl + Math.max(1, n)));
       // Runde 30 (Wunsch der Person): ungebautes Gebäude sagt, wo man es nutzt
       const bh = lvl === 0 ? BUILD_HELP[r.def.id] : undefined;
       const efT = bh ? `${efT0}<span class="bh">${bh.nutzen}</span>` : efT0;
