@@ -2087,6 +2087,8 @@ def main():
     sprites_uiicons2.add_uiicons2(sheets)
     import sprites_gebaeude52  # Runde 52: Icons für Steinbruch, Sägewerk, Glücksrad & Co.
     sprites_gebaeude52.add_gebaeude52(sheets)
+    import sprites_pracht52  # Runde 52b: Prachtbau-Stufe der Gebäude (env_pracht, aus env_grand)
+    sprites_pracht52.add_pracht(sheets)
     import sprites_bloecke2  # Runde 31: Bombe und Kernsplitter-Blöcke neu
     sprites_bloecke2.add_bloecke2(sheets)
     import sprites_detail42  # Runde 42: glatte Flächen mit Volumen und Struktur (Wolken …)
