@@ -13,6 +13,12 @@
 .kartepanel .sk-node .gut { color: var(--ore); }
 .kartepanel .sk-node .p { color: #9fe3a0; }
 .kartepanel .sk-node .m { color: #e0a08a; }
+/* Runde 51: volle Schilder: Bild links oben, der Text läuft darum herum, damit das Schild flach bleibt und nichts überlappt */
+.kartepanel .sk-node.voll { display: block; width: 30.5%; translate: -50% -46%; padding: 6px 8px 6px 12px; }
+.kartepanel .sk-node.voll canvas { float: left; width: 44px; height: 44px; margin: 0 8px 0 -2px; }
+.kartepanel .sk-node.voll .sk-t { display: block; }
+.kartepanel .sk-node.voll b, .kartepanel .sk-node.voll small { display: block; }
+.kartepanel .sk-node.voll .p { clear: left; padding-top: 2px; }
 .kartepanel .sk-node.can { cursor: pointer; }
 .kartepanel .sk-node.can:hover { border-color: #a98ad8; background: #281a38; }
 .kartepanel .sk-node.on, .kartepanel .sk-node.here { border-color: var(--ore); }

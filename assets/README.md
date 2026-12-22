@@ -378,6 +378,8 @@ Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein 
 
 `wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
 
+`ortding` (Runde 51, `tools/sprites_ortding51.py`, 32×32): das eigene Ding jeder Gegend der Stollenkarte: Goldkäfer (sitzend, fliegend), Gelege, Sporenpilz, Runenstein, Pulverfass, Kristallblume, Teekessel (leer, voll), Runen-Truhe.
+
 `klangstein`, `klang_icon` (Runde 49, `tools/sprites_mitte49.py`): vier Klangsteine 16×24 (`idle0..3`, `ring0..3` beim Herzschlag, Boden unten) und das Bild für den Knopf.
 
 `geode` (Runde 49, `tools/sprites_geode49.py`): Riesen-Geode 144×112 (9×7 Blöcke), je Art `zu_<art>` (3 Bilder: heile, rissig, fast offen) und `auf_<art>`. `geode_kristall`: Kristalle 22×30 (`<art>0..2`, `<art>_herz`, Boden unten). Arten citrin, tuerkis, amethyst, rosen.

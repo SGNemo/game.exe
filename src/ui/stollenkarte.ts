@@ -17,7 +17,7 @@ function hash2(x: number, y: number, n: number): number {
 }
 
 /** Karte in Pixeln (×3 vergrößert): Breite, Höhe je Etappe, Kopf (Mund des Stollens) und Fuß (Kern). */
-const W = 300, ROW = 62, TOP = 4, FOOT = 30, DARK = 1;
+const W = 300, ROW = 64, TOP = 4, FOOT = 30, DARK = 1;
 const colX = (c: number) => 56 + c * 94;
 
 const rocks = new Map<number, HTMLCanvasElement>();
@@ -100,7 +100,7 @@ export function openKarte(game: Game) {
   let html = '';
   const first = game.field.layer - run.layers; // Ebenen-Nummer am Laufanfang (sonst 0)
   for (let e = now; e < now + rows; e++) {
-    const from = first + e * ETAPPE + 2, y = ((TOP + (e - now) * ROW + 4) / H * 100).toFixed(2);
+    const from = first + e * ETAPPE + 2, y = ((TOP + (e - now) * ROW + 1) / H * 100).toFixed(2);
     html += `<span class="sk-lab" style="top:${y}%">${e < 0 ? 'Ebene 1' : `Ebene ${from} bis ${from + ETAPPE - 1}`}</span>`;
     if (e < 0) { html += `<div class="sk-node here" style="${pos(e, 1)}"><b>Eingang</b><small>Hier bist du</small></div>`; continue; }
     if (e > now + SICHT) { for (let c = 0; c < SPALTEN; c++) html += `<div class="sk-node far" style="${pos(e, c)}" data-ico="frage"></div>`; continue; }
@@ -108,7 +108,7 @@ export function openKarte(game: Game) {
       const o = ORT_BY_ID[id], on = k.pick[e] === c, can = waehlbar(k, now, e, c);
       // Runde 51: das Eigene der Gegend und wofür sie gerade nützt
       const span = game.field.span, n = nutzen(game.s, o, game.field.depth0 + span * (e * ETAPPE + 1 - run.layers), game.st.packDiscount);
-      const cls = e === now ? (on ? 'here' : 'gone') : `${on ? 'on' : ''} ${can ? 'can' : 'off'}`;
+      const cls = e === now ? (on ? 'here' : 'gone') : `voll ${on ? 'on' : ''} ${can ? 'can' : 'off'}`;
       html += `<button class="sk-node ${cls}" style="${pos(e, c)};--c:${o.color}" data-e="${e}" data-c="${c}" data-ico="${id}" ${can ? '' : 'disabled'}>
         <span class="sk-t"><b>${o.name}</b>${e === now ? (on ? `<small>${DING[id].kurz}</small><small>Hier bist du</small>` : '') : `<small class="e">${DING[id].kurz}</small><small class="p">+ ${o.plus}</small><small class="m">− ${o.minus}</small><small class="${n.gut ? 'n gut' : 'n'}">${n.text}</small>`}</span></button>`;
     });
