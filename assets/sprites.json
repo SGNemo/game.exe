@@ -214407,8 +214407,8 @@
     },
     "scratch_cover": {
       "file": "sprites/scratch_cover.png",
-      "frameW": 14,
-      "frameH": 14,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 6,
       "animations": {
         "cover": {
@@ -229525,6 +229525,40 @@
         "unten": {
           "frames": [
             1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "los_papier": {
+      "file": "sprites/los_papier.png",
+      "frameW": 116,
+      "frameH": 116,
+      "frames": 2,
+      "animations": {
+        "normal": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "los_treffer": {
+      "file": "sprites/los_treffer.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
           ],
           "fps": 1
         }

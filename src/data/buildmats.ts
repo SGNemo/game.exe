@@ -32,7 +32,7 @@ export const BUILD_MATS: Record<string, Partial<Record<Mat, number>>> = {
   cardshop: { stein: 300, holz: 100 },
   observatory: { stein: 450, kristall: 2 },
   greenhouse: { stein: 300, holz: 150 },
-  wishwell: { stein: 550, glibber: 50, kristall: 3 },
+  wishwell: { stein: 220, glibber: 20, kristall: 1 },
   townhall: { stein: 900, holz: 250, zahnrad: 20 },
   gluecksrad: { stein: 400, holz: 120 },
   // Runde 34: die Werke selbst sind billig (sie sollen ja gegen Stein-Mangel helfen)

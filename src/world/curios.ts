@@ -427,7 +427,7 @@ export class Curios {
     this.chkCos = (this.chkCos || 0) - dt;
     if (this.chkCos > 0) return;
     this.chkCos = 5;
-    const d = this.readyAt('cosmos', completedCount(g.s.cosmos?.placed || 0));
+    const d = this.readyAt('cosmos', completedCount(g.s.cosmos));
     if (!d || !g.onScreen(g.cosmos.centerX(), SPACE_Y - 380)) return;
     this.cos = { t: 0, id: d.id, x: -1e6, y: -1e6, dir: rnd() < 0.5 ? 1 : -1, row: Math.round((rnd() - 0.5) * 120), chomp: 0 };
   }

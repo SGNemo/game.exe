@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { earthCanvas } from './earthart';
 import { beginSliceFrame } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
 import { boosted } from '../data/specialcap';
@@ -107,6 +108,8 @@ import { Cinema } from './cinema';
 import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Drusen } from './drusen';
+import { WeltLook } from './weltlook';
+import { WeltRegelWelt } from './weltregel';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
@@ -356,7 +359,7 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
   ctx.globalCompositeOperation = op;
 }
 /** Runde 25: Erd-Zungen nehmen ihr Muster so viele Pixel weiter oben (dort ist sicher Erde, nicht schon Feld-Gestein). */
-const LIP_SAMPLE = 10;
+const LIP_SAMPLE = 0; // Runde 47: das Erdreich reicht jetzt selbst unter die Feld-Oberkante (EARTH_MIN), Zungen schließen nahtlos an
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
 /** Runde 35 (Bewertung: Schwebe-Texte überladen das Feld): kleine Wörter höchstens 1 im Umkreis, mittlere (GIGA, LASER …)
@@ -567,6 +570,10 @@ export class Game {
   curios: Curios = new Curios(this);
   /** Runde 45: Urkristall-Drusen und Welt-Ziele, nur nach einem Weltenbruch (world/drusen.ts) */
   drusen: Drusen = new Drusen(this);
+  /** Runde 45: eigenes Aussehen je Welt nach einem Weltenbruch (nur Optik, world/weltlook.ts) */
+  weltLook: WeltLook = new WeltLook(this);
+  /** Runde 47: eigene Regel je Welt und die Weltenkraft (world/weltregel.ts) */
+  regel: WeltRegelWelt = new WeltRegelWelt(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
   build: Builder = new Builder(this);
   digPlans = new DigPlans(this);
@@ -641,6 +648,8 @@ export class Game {
   onScratch?: () => void;
   /** Runde 15: Glücksrad-Fenster öffnen */
   onWheel?: () => void;
+  /** Dorfbrett (Bitten und Dorfkiste) öffnen */
+  onBoard?: () => void;
   /** Runde 34: neues Boni-Angebot (HUD-Knopf, Fenster öffnet sich, wenn jemand zuschaut) */
   boonFresh = false;
   /** Runde 36: Schalter „Boni automatisch wählen“ (aus kb-boon-auto, nicht im Spielstand) */
@@ -1432,7 +1441,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult;
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult;
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
@@ -2282,7 +2291,7 @@ export class Game {
   private shooters: { x: number; y: number; tx: number; ty: number; t: number; max: number; i: number; p: number }[] = [];
 
   /** Glut-Krümel: Block brennt eine Weile; höchstens 60 Glutnester gleichzeitig. */
-  private ignite(i: number, power: number, k: Krumel | null, gen = 0) {
+  ignite(i: number, power: number, k: Krumel | null, gen = 0) {
     const f = this.field, st = this.st;
     if (!f.isAlive(i) || f.isLocked(i) || (k && this.tooHard(i, k))) return;
     const cur = this.burning.get(i);
@@ -3017,7 +3026,8 @@ export class Game {
     else this.zoo.onDig(x, y, false);
     if (special === 'curio') this.curios.onBreak(x, y);
     if (special === 'urdruse') this.drusen.onBreak(x, y, f.depth(i));
-    value *= this.zoo.valueMult();
+    value *= this.zoo.valueMult() * this.regel.valueMult(i);
+    this.regel.onBreak(i, special);
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
       const v = value * boosted(12, f.spBoost);
@@ -3691,7 +3701,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
-    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
+    if (this.weather.click(x, y) || this.cosmos.clickWish(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
@@ -3704,6 +3714,7 @@ export class Game {
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     // Runde 12: Bewohner anklicken = Karte mit Name, Job, Lieblingsort und Wunsch
     const vp = this.village.pickVillager(x, y);
+    if (vp && this.village.life.errands.click(vp)) { this.userActed(); return true; } // Geschenk vom Dorfbrett
     if (vp) { openVillagerCard(this, vp); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
@@ -4382,6 +4393,7 @@ export class Game {
     this.pets.update(dt);
     this.curios.update(dt);
     this.drusen.update(dt);
+    this.regel.update(dt);
     this.cosmos.update(dt);
     this.build.update(dt);
     this.rewards.update(dt);
@@ -4497,6 +4509,7 @@ export class Game {
     this.caveLife.render(ctx);
     this.deepDetail.renderFront(ctx);
     this.deepVista.renderFront(ctx);
+    this.weltLook.render(ctx);
     this.cozy.render(ctx);
     this.play.render(ctx); // Runde 34: Spielecken (Wippe, Ballkiste, Laterne)
     this.snug.renderAreal(ctx);
@@ -4716,6 +4729,7 @@ export class Game {
     this.zoo.render(ctx);
     this.curios.render(ctx);
     this.drusen.render(ctx);
+    this.regel.render(ctx);
 
     // Runde 31 (Wunsch der Person: keine glatten Vektor-Linien quer durchs Bild): Laser als kurzer Pixel-Strahl,
     // der aus dem Block ein paar Blöcke weit herausschießt und in Stufen verblasst (Schaden bleibt die ganze Reihe/Spalte)
@@ -5163,7 +5177,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+      fc.begin(`${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
@@ -5531,6 +5545,7 @@ export class Game {
         drawSprite(c, seamless('block'), r, this.time, x + dx * BLOCK, y + dy * BLOCK, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hj % ra.frames.length : undefined, flip: (hj & 64) > 0 });
       },
     } : undefined);
+    if (ore === false) this.weltLook.paintRock(ctx, x - BLOCK / 2, y - BLOCK / 2, f.xc(cx), this.globalRow(cy));
   }
   /** Reihe im ganzen Untergrund (für Muster, die über Ebenen-Grenzen weiterlaufen). */
   private globalRow(y: number): number {
@@ -5946,24 +5961,8 @@ export class Game {
         // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
         if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
-    // Runde 20: Kiesel und Wurzeln im Erdreich unter dem Dorf (nur Optik, fest aus der Lage)
-    if (!dark) for (let col = 0; col < PW; col++) for (let r = 1; r < SHAFT_ROWS; r++) {
-      const h = ((r * 92821 + col * 68917) >>> 0) % 1000;
-      const bx = col * BLOCK, by = r * BLOCK;
-      if (h < 220) { // Kiesel
-        const px = bx + 2 + (h % 11), py = by + 3 + ((h >> 3) % 10);
-        x.fillStyle = '#5c5070'; x.fillRect(px, py, 3, 2);
-        x.fillStyle = '#7d7094'; x.fillRect(px, py, 2, 1);
-        x.fillStyle = '#2c2238'; x.fillRect(px, py + 2, 3, 1);
-      }
-      if (r <= 2 && h > 700) { // Wurzel, die von oben ins Erdreich wächst
-        const px = bx + 3 + (h % 9);
-        let wx = px, len = 6 + (h % 9);
-        x.fillStyle = '#3e2a1c';
-        for (let k = 0; k < len; k++) { x.fillRect(wx, by + k - (r === 1 ? 2 : 0), 1, 1); if ((h + k * 7) % 5 === 0) wx += (h + k) % 2 ? 1 : -1; }
-        x.fillStyle = '#5a3d28'; x.fillRect(px, by - (r === 1 ? 2 : 0), 1, 2);
-      }
-    }
+    // Runde 47: Erdreich unter dem Dorf als ein durchgehendes Bild (vorher Kacheln mit sichtbarem Raster)
+    if (!dark) x.drawImage(earthCanvas(c.width, SHAFT_ROWS * BLOCK), 0, 0);
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
     const k = dark && sheet === 'block' ? 0.3 : 0;
@@ -6067,6 +6066,7 @@ export class Game {
     if (!this.lite) this.villageFx.render(ctx);
     if (!this.lite) this.winter.renderFlakes(ctx);
     this.weather.renderFront(ctx);
+    this.cosmos.renderWish(ctx); // Runde 47: Wunschstern der Nacht
   }
 
   /** Schacht unter dem Dorf: Holzstützen, Leiter, dunkle Rückwand. */

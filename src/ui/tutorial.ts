@@ -22,6 +22,10 @@ function setTipsOn(on: boolean) { try { localStorage.setItem(KEY, on ? '1' : '0'
 const AUTO_HIDE = 30;
 /** Pause nach einer Freischalt-Meldung, damit nicht alles gleichzeitig aufpoppt. */
 const GAP = 1.5;
+/** Runde 47 (Erster Eindruck): nach einer großen Neu-Karte etwas Ruhe, damit nicht zwei Karten direkt nacheinander kommen. */
+const CARD_GAP = 25;
+/** So lange wartet eine Neu-Karte höchstens darauf, dass ihr Ziel sichtbar wird. */
+const SRC_WAIT = 2;
 /** Sekunden, bis „Dein Ziel“ (letzter Start-Schritt) von selbst geht. */
 const ZIEL_HIDE = 15;
 /** Zeitlupe bei wichtigen ersten Momenten: Tempo, längste Dauer (echte Sekunden) und wie frisch der Moment sein muss. */
@@ -45,6 +49,7 @@ export class TutorialGuide {
   /** Zeitlupe läuft seit … Sekunden (-1 = aus). */
   private slowT = -1;
   private waitT = 3; // nach dem Laden kurz warten
+  private srcWait = 0;
   private scrolled = false;
   /** Neu-Fenster statt Blase (Freischaltungen und Hürden, nicht beim Nachschlagen). */
   private card = new NeuCard();
@@ -120,6 +125,9 @@ export class TutorialGuide {
     if (!tipsOn()) { s.tips![t.id] = 1; if (t.kind === 'start') s.tips!.start_done = 1; return; }
     // Neu-Fenster nur, wenn jemand da ist (sonst wartet es, bis die Person zurück ist)
     if (t.kind !== 'start' && this.game.awaySec > CARD_AWAY) return;
+    // Runde 47: das Ziel (z. B. ein neuer Reiter) erscheint oft erst ein Bild später; kurz warten, sonst zeigt die Karte nur ✦
+    if (t.kind !== 'start' && !this.srcOk(t) && (this.srcWait += dt) < SRC_WAIT) return;
+    this.srcWait = 0;
     this.show(t, false);
   }
 
@@ -181,6 +189,15 @@ export class TutorialGuide {
     sfx('unlock');
   }
 
+  /** Runde 47: hätte die Karte für Tipp t schon ein Bild (Welt-Ausschnitt im Bild oder sichtbaren Knopf)? */
+  private srcOk(t: TipDef): boolean {
+    const c = this.cur, sc = this.scrolled;
+    this.cur = t;
+    const ok = !!this.cardSource().rect;
+    this.cur = c; this.scrolled = sc;
+    return ok;
+  }
+
   private cardSource(): CardSource {
     // Im Neu-Fenster lieber die Welt zeigen (Brett, Dorf, Gebäude): ein Bild sagt mehr als ein Reiter
     const w = this.cur?.targets.find(x => x.startsWith('world:'));
@@ -227,11 +244,11 @@ export class TutorialGuide {
 
   close() {
     if (this.slowT >= 0) this.endSlow();
-    const t = this.cur;
-    if (t && !this.replay) this.game.s.tips![t.id] = 1;
+    const t = this.cur, rep = this.replay;
+    if (t && !rep) this.game.s.tips![t.id] = 1;
     this.cur = null;
     this.replay = false;
-    this.waitT = GAP;
+    this.waitT = t && t.kind !== 'start' && !rep ? CARD_GAP : GAP;
     this.ringT = -1;
     if (this.cardMode) { this.cardMode = false; this.card.hide(); }
     this.hideVisual();

@@ -48,50 +48,46 @@ const cellXY = (i: number): [number, number] => [PAD + (i % 3) * (CELL + GAP), P
 function drawBase(ctx: CanvasRenderingContext2D, cells: TicketSym[], win: TicketSym[], t: number, gold = false) {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, SIZE, SIZE);
-  // Los-Papier
-  ctx.fillStyle = gold ? '#cdb47a' : '#f3e6c4'; // Runde 31: Gold gedämpft (war grell)
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = gold ? '#a98a4e' : '#d9c49a';
-  for (let y = 0; y < SIZE; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < SIZE; x += 4) ctx.fillRect(x, y, 1, 1);
-  ctx.fillStyle = gold ? '#7a5424' : '#7a4a9a';
-  ctx.fillRect(0, 0, SIZE, 2); ctx.fillRect(0, SIZE - 2, SIZE, 2); ctx.fillRect(0, 0, 2, SIZE); ctx.fillRect(SIZE - 2, 0, 2, SIZE);
+  // Los-Papier mit Zierrand und neun vertieften Feldern (Runde 47: gemalt in tools/sprites_los47.py)
+  if (hasSheet('los_papier')) drawSprite(ctx, 'los_papier', gold ? 'gold' : 'normal', 0, SIZE / 2, SIZE / 2);
+  else { ctx.fillStyle = gold ? '#754a24' : '#5a3874'; ctx.fillRect(0, 0, SIZE, SIZE); }
   cells.forEach((sym, i) => {
     const [x, y] = cellXY(i);
-    const hit = win.includes(sym);
-    ctx.fillStyle = hit ? (Math.floor(t * 4) % 2 ? '#ffe066' : '#ffb347') : '#2a1a40';
-    ctx.fillRect(x, y, CELL, CELL);
-    ctx.fillStyle = hit ? '#3a1e10' : '#1a1026';
-    ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+    if (win.includes(sym)) {
+      if (hasSheet('los_treffer')) drawSprite(ctx, 'los_treffer', 'idle', 0, x + CELL / 2, y + CELL / 2);
+      // ein kleiner Glanz wandert ruhig um den Rahmen (kein Blinken)
+      const n = CELL - 5, p = Math.floor(t * 22 + i * 7) % (n * 4), side = Math.floor(p / n), k = p % n;
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillRect(x + 2 + [k, n, n - k, 0][side], y + 2 + [0, k, n, n - k][side], 1, 1);
+    } else if (!hasSheet('los_papier')) { ctx.fillStyle = '#1a1026'; ctx.fillRect(x, y, CELL, CELL); }
     drawSym(ctx, sym, x + CELL / 2, y + CELL / 2, t);
-    if (hit && hasAnim('scratch_symbols', 'win')) drawSprite(ctx, 'scratch_symbols', 'win', t, x + CELL / 2, y + CELL / 2, { scale: symScale() });
   });
 }
 
-/** Silberne Rubbel-Schicht mit kleinem Muster und Fragezeichen. */
+/** Rubbelschicht: je Feld eine Folie mit geprägtem Zeichen (Runde 47, 32x32 ohne Hochskalieren). */
 function drawCover(ctx: CanvasRenderingContext2D, gold = false) {
   ctx.globalCompositeOperation = 'source-over';
+  ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, SIZE, SIZE);
   for (let i = 0; i < 9; i++) {
     const [x, y] = cellXY(i);
-    ctx.fillStyle = '#a8a4b8';
-    ctx.fillRect(x - 1, y - 1, CELL + 2, CELL + 2);
-    ctx.fillStyle = '#c9c6d8';
-    for (let yy = 0; yy < CELL; yy += 3) for (let xx = (yy / 3) % 2 ? 1 : 0; xx < CELL; xx += 3) ctx.fillRect(x + xx, y + yy, 1, 1);
-    ctx.fillStyle = '#e8e6f2';
-    ctx.fillRect(x - 1, y - 1, CELL + 2, 1);
-    if (hasAnim('scratch_cover', 'cover')) { drawSprite(ctx, 'scratch_cover', gold ? 'cover_gold' : 'cover', 0, x + CELL / 2, y + CELL / 2, { scale: 2, frame: i % 3 }); continue; }
-    ctx.fillStyle = '#7d7990';
-    ctx.font = '16px Silkscreen, monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('?', x + CELL / 2, y + CELL / 2 + 1);
+    if (hasAnim('scratch_cover', 'cover')) { drawSprite(ctx, 'scratch_cover', gold ? 'cover_gold' : 'cover', 0, x + CELL / 2, y + CELL / 2, { frame: (i + Math.floor(i / 3)) % 3 }); continue; }
+    ctx.fillStyle = gold ? '#b07a2c' : '#79769a';
+    ctx.fillRect(x, y, CELL, CELL);
   }
-  // Runde 31 (Bewertung: Gold-Felder zu grell): goldene Rubbel-Schicht abdunkeln, Form bleibt
-  if (gold) {
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = 'rgba(46,24,64,0.38)';
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    ctx.globalCompositeOperation = 'source-over';
+}
+
+/** Pixel-Pinsel: runde Kratzspur in ganzen Pixeln mit krümeligem Rand (vorher weiche Linie). */
+const BRUSH_R = 4;
+function rubAway(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+  for (let k = 0; k <= n; k++) {
+    const cx = Math.round(x0 + ((x1 - x0) * k) / n), cy = Math.round(y0 + ((y1 - y0) * k) / n);
+    for (let y = -BRUSH_R; y <= BRUSH_R; y++) {
+      const w = Math.floor(Math.sqrt((BRUSH_R + 0.4) ** 2 - y * y));
+      const a = (cx * 7 + (cy + y) * 13) & 3 ? 0 : 1, b = (cx * 5 + (cy + y) * 11) & 3 ? 0 : 1;
+      ctx.clearRect(cx - w + a, cy + y, w * 2 + 1 - a - b, 1);
+    }
   }
 }
 
@@ -199,13 +195,7 @@ function showTicket(game: Game, st: HTMLElement) {
   const scratchAt = (e: PointerEvent) => {
     const r = coverC.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * SIZE, y = ((e.clientY - r.top) / r.height) * SIZE;
-    cover.globalCompositeOperation = 'destination-out';
-    cover.lineWidth = 9;
-    cover.lineCap = 'round';
-    cover.beginPath();
-    cover.moveTo(last ? last[0] : x, last ? last[1] : y);
-    cover.lineTo(x, y);
-    cover.stroke();
+    rubAway(cover, last ? last[0] : x, last ? last[1] : y, x, y);
     // Silber-Krümel fliegen weg (nur ein paar)
     last = [x, y];
     const now = performance.now();

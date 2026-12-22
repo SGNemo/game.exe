@@ -12,7 +12,7 @@ import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { CoinShower } from './coinshower';
 import { glowPx } from './glow';
-import { outlined } from './label';
+import { outlined, LABEL_NEAR } from './label';
 import type { Game } from './game';
 
 const S = STUBE_SCALE;
@@ -133,8 +133,9 @@ export class JackpotPot {
     const rows = Math.round(3 + full * (JH - 5));
     for (let r = 0; r < rows; r++) for (let c = 1; c < JW - 1; c++) {
       const top = r === rows - 1;
-      const k = (c + r * 2) % 4;
-      px(c, 1 + r, 1, 1, top ? (k < 2 ? '#ffd166' : '#c8902a') : k === 0 ? '#ffe29a' : k === 2 ? '#a86c1e' : '#e0a83a');
+      // Runde 47: liegende Münzen (Licht, Körper, Schattenfuge) je Reihe versetzt statt Schachbrett; zum Rand dunkler
+      const k = (c + [0, 2, 1, 3, 0, 1, 3, 2][r % 8]) % 4, dim = c > JW - 4;
+      px(c, 1 + r, 1, 1, top ? (k < 2 ? '#ffd98a' : '#d89a34') : k === 0 ? (dim ? '#e0a83a' : '#ffd98a') : k === 1 ? (dim ? '#b87a24' : '#e6b044') : k === 2 ? (dim ? '#96601c' : '#c8902a') : '#7a4a18');
     }
     if (this.bump > 0) px(5 + Math.round(Math.sin(t * 9)), Math.min(JH - 2, rows + 1 + Math.round(this.bump * 6)), 2, 2, '#ffd166');
     // Glanz-Streifen am Glas (hell-lila, kein Weiß) und Rand-Hals
@@ -145,10 +146,10 @@ export class JackpotPot {
     px(JW / 2 - 2, JH + 4, 4, 2, INK); px(JW / 2 - 1, JH + 4, 2, 1, '#ffd166');
     // Schrift: Name über dem Glas, Wert darunter (zwischen Brett und Tafel); bei Frage die Bestätigung
     ctx.textAlign = 'center';
-    ctx.font = '8px "Pixel", monospace'; ctx.fillStyle = '#ffd166';
-    outlined(ctx, this.askT > 0 ? `Goldwurf: ${GOLD_COST} Gems? Nochmal klicken` : 'Jackpot-Topf', p.x, yb - (JH + 9) * S);
-    ctx.font = '10px "Pixel", monospace'; ctx.fillStyle = this.winT > 0 ? '#ffb070' : '#ffe29a';
-    outlined(ctx, oreTxt(this.disp > 0 ? this.disp : this.value()), p.x, yb + 14 + Math.round(Math.sin(t * 1.4)));
+    ctx.font = '6px Silkscreen, monospace'; ctx.fillStyle = '#ffd166';
+    outlined(ctx, this.askT > 0 ? `Goldwurf: ${GOLD_COST} Gems? Nochmal klicken` : 'Jackpot-Topf', p.x, yb - (JH + 9) * S, 1.6, this.askT > 0 ? Infinity : LABEL_NEAR);
+    ctx.font = '7px Silkscreen, monospace'; ctx.fillStyle = this.winT > 0 ? '#ffb070' : '#ffe29a';
+    outlined(ctx, oreTxt(this.disp > 0 ? this.disp : this.value()), p.x, yb + 14 + Math.round(Math.sin(t * 1.4)), 1.6, this.winT > 0 ? Infinity : LABEL_NEAR);
     ctx.textAlign = 'left';
     this.shower.render(ctx);
   }

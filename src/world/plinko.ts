@@ -17,7 +17,7 @@ import { BIN_H } from './layout';
 import { PlinkoFun } from './plinkofun';
 import { SpecialPegs } from './spezialnaegel';
 import { Zielfach } from './zielfach';
-import { outlined } from './label';
+import { outlined, LABEL_NEAR } from './label';
 import { CoinShower } from './coinshower';
 import { glowPx } from './glow';
 import { coinBurst, guestPlays, LEAVE_COINS, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
@@ -663,7 +663,7 @@ export class PlinkoExtras {
     const gs = this.g.s.gamble;
     if (gs.tokens > 0 && !this.spin && !mayAutoPlay(this.g.s, 0, this.g.headless)) {
       glowPx(ctx, cx, cy, 46, 'warm', 0.35 + 0.12 * Math.sin(t * 1.6));
-      ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
+      ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
       outlined(ctx, 'Klick: drehen!', cx, cy - h / 2 - 20 + Math.round(Math.sin(t * 2) * 1.5));
       ctx.textAlign = 'left';
     }
@@ -746,7 +746,7 @@ export class PlinkoExtras {
     ctx.font = '5px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6);
+    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6, undefined, LABEL_NEAR);
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
     const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
     ctx.fillStyle = keys ? '#e0b060' : '#c8c0e0';
@@ -952,7 +952,7 @@ function slotText(ctx: CanvasRenderingContext2D, txt: string, x: number, y: numb
   ctx.font = `${px}px Silkscreen, monospace`;
   const w = ctx.measureText(txt).width;
   if (w > maxW) ctx.font = `${Math.max(3, px * maxW / w).toFixed(2)}px Silkscreen, monospace`;
-  outlined(ctx, txt, x, y, 0.9);
+  outlined(ctx, txt, x, y, 0.9, LABEL_NEAR);
 }
 
 const SYMS_ORDER: Sym[] = ['seven', 'ore', 'clover', 'ball', 'star', 'shard', 'ore', 'ball'];
