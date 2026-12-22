@@ -34,7 +34,7 @@ const DRIN: [number, number, string[]][] = [[2, -1, ['ggg', 'rgr']], [6, -2, ['b
 
 interface Lauf {
   weg: Halt[]; i: number; phase: 'geht' | 'tut' | 'freut'; t: number; dur: number; n: number;
-  x: number; from: number; dir: number; back: { x: number; y: number; z: number }; cam: boolean;
+  x: number; from: number; dir: number; back: { x: number; y: number; z: number } | null; cam: boolean;
   got: Partial<Record<HaltArt, number>>; beute: Beute; end: number;
 }
 
