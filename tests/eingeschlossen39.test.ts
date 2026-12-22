@@ -23,9 +23,24 @@ describe('Unerreichbare Blöcke im Seitenstollen (Runde 41)', () => {
       const pass = (i: number) => !f.solid[i] && !f.kindLocked(i);
       for (let x = 0; x < W; x++) if (pass(x)) { seen[x] = 1; q.push(x); }
       for (let h = 0; h < q.length; h++) for (const j of f.neighbors(q[h])) if (!seen[j] && pass(j)) { seen[j] = 1; q.push(j); }
-      for (let i = 0; i < N; i++) if (f.hp[i] > 0 && !f.solid[i] && f.counts(i) && f.link[i] < 0 && !(f.wing.goal?.cells || []).includes(i)) expect(seen[i]).toBe(1);
+      for (let i = 0; i < N; i++) if (f.hp[i] > 0 && !f.solid[i] && f.counts(i) && !(f.wing.goal?.cells || []).includes(i)) expect(seen[i]).toBe(1);
       expect(f.sealStuck()).toBe(0);
     }
+  });
+});
+
+describe('Eingeklemmter Riesenbrocken (Runde 49)', () => {
+  it('wird versiegelt und hält die Ebene nicht offen', () => {
+    const f = new Field(40, 20, 10, 56, { gold: 0, bomb: 0, shard: 0, laser: 0, coin: 0, treasure: 0, giga: 0, veins: 0, oreTiers: 1, zoneShare: 0, blocks: 0 } as any, undefined, 12);
+    const giga = [f.at(5, 8), f.at(6, 8), f.at(5, 9), f.at(6, 9)];
+    for (let y = 7; y <= 10; y++) for (let x = 4; x <= 7; x++) { const i = f.at(x, y); if (!giga.includes(i)) f.solid[i] = true; }
+    for (const c of giga) f.link[c] = giga[0];
+    f.countAlive();
+    const before = f.alive;
+    expect(f.sealStuck()).toBe(4);
+    expect(before - f.alive).toBe(4);
+    for (const c of giga) { expect(f.solid[c]).toBe(true); expect(f.link[c]).toBe(-1); }
+    expect(f.sealStuck()).toBe(0);
   });
 });
 
