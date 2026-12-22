@@ -120,9 +120,9 @@ export const VALUE_GROWTH = 1.03;
 /**
  * Härte-Wachstum pro Meter je Zone (Balancing Runde 3): tiefere Zonen werden pro Meter schneller härter.
  * So kann die Stärke, die tiefere Upgrade-Stufen freischalten, nicht davonlaufen (vorher: Schneeball ab ~75 m).
- * Grenzen wie oreAt: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte, Obsidian, Magma.
+ * Grenzen wie oreAt: Wurzelwerk, Lehmgrube, Tropfsteinhöhle, Kristallgrotte (ab Runde 51 bei 66 m geteilt), Obsidian, Magma.
  */
-export const HP_ZONE_DEPTH = [0, 10, 24, 40, 80, 130, 160];
+export const HP_ZONE_DEPTH = [0, 10, 24, 40, 66, 80, 130, 160];
 export const HP_ZONE_GROWTH: number[] = (() => {
   const env = (globalThis as { SIM_HPZ?: string }).SIM_HPZ;
   if (env) return String(env).split(',').map(Number);
@@ -134,7 +134,9 @@ export const HP_ZONE_GROWTH: number[] = (() => {
   // Runde 42: ab 130 m 1,17 statt 1,2 je Meter (Wand bei ~138 m vor dem 1. Kernbruch, Spielweise faul bis 117 min).
   // Runde 43: ab 160 m (erst nach dem 1. Kernbruch erreichbar) 1,13 statt 1,17 je Meter: Wände von 50–85 min nach dem
   // 5.–7. Kernbruch, die Kern-Kraft wuchs langsamer als die Härte (jeder Kernbruch legt den Kern 15–20 m tiefer).
-  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.15, 1.225, 1.17, 1.11];
+  // Runde 51: im ersten Lauf dauerten die drei Ebenen von 37 bis 67 m je 40–55 min, die danach nur noch 10. Jetzt 40-66 m
+  // 1,128 (vorher 1,15), 66-80 m 1,235 und 80-130 m 1,2129, sodass die Härte ab 130 m genau wie vorher ist.
+  return g ? HP_ZONE_DEPTH.map(() => g) : [1.2, 1.2, 1.2, 1.128, 1.235, 1.2129, 1.17, 1.11];
 })();
 const HP_LOG_AT: number[] = (() => {
   // log(Härte) am Anfang jeder Zone
