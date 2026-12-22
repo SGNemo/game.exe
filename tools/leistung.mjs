@@ -30,7 +30,7 @@ const server = createServer((req, res) => {
   res.end(readFileSync(f));
 });
 await new Promise(r => server.listen(0, r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/${arg("frage") ? "?" + arg("frage") : ""}`; // --frage=winterfest=0
 
 const save = JSON.parse(readFileSync(STAND, 'utf8'));
 save.lastSave = Date.now(); // kein Offline-Fortschritt beim Laden
@@ -117,6 +117,29 @@ if (arg('dauer')) {
 // --ruckler=N: N Minuten normal spielen (--tempo, Standard ×1, „spielt selbst“) und lange Bilder (Ruckler) finden.
 // Alle Methoden der Spiel-Teile (game.*, game.*.*) werden gemessen; bei einem Bild über --grenze ms (Standard 40)
 // steht in der Ausgabe, welche Funktionen darin so lange brauchten. Am Ende: Verteilung der Bild-Zeiten.
+// --muell=N: N Sekunden spielen und zeigen, wer am meisten kurzlebigen Speicher anlegt (Müll = Pausen fürs Aufräumen).
+if (arg('muell')) {
+  const sec = Number(arg('muell'));
+  await page.evaluate(() => { const d = window.dev.debug; d.speed = 1; d.auto = true; window.__n = 0; const f = () => { window.__n++; requestAnimationFrame(f); }; f(); });
+  await page.waitForTimeout(5000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  const n0 = await page.evaluate(() => window.__n);
+  await page.waitForTimeout(sec * 1000);
+  const n = await page.evaluate(() => window.__n) - n0;
+  const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  const self = new Map(); let all = 0;
+  const walk = (nd, up) => {
+    const key = `${nd.callFrame.functionName || '(ohne Namen)'}:${nd.callFrame.lineNumber + 1} < ${up}`;
+    self.set(key, (self.get(key) || 0) + nd.selfSize); all += nd.selfSize;
+    for (const c of nd.children) walk(c, `${nd.callFrame.functionName || '(ohne)'}:${nd.callFrame.lineNumber + 1}`);
+  };
+  walk(profile.head, '');
+  console.log(`Müll: ${(all / 1048576).toFixed(1)} MB in ${sec} s, ${n} Bilder = ${(all / 1024 / n).toFixed(0)} KB je Bild`);
+  for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 45)) console.log(`${(v / 1024 / n).toFixed(1).padStart(8)} KB/Bild  ${k}`);
+  await browser.close(); server.close(); process.exit(0);
+}
 if (arg('ruckler')) {
   const min = Number(arg('ruckler')), tempo = Number(arg('tempo', 1)), lim = Number(arg('grenze', 40));
   await page.evaluate(([t, lim]) => {

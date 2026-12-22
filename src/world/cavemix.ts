@@ -29,15 +29,57 @@ const POCKET_MAIN = 0.67, POCKET_WING = 0.44;
 /** Wie weit die Grenze zwischen zwei Seitenhöhlen-Regionen schwankt (Blöcke seitlich, Meter nach unten). */
 export const REGION_WARP_X = 4.5, REGION_WARP_D = 4;
 
+/** Runde 45: je Haupthöhle die Seitenhöhlen gleichen Gesteins und die Schwester-Höhle (einmal gerechnet). */
+const pocketOpts: { sides: number[]; sister: number }[] = [];
+function optsOf(base: number) {
+  const b = ALL_CAVES[base];
+  return pocketOpts[base] ??= {
+    // mehrere Seitenhöhlen je Gestein möglich (Runde 7: Schatzgrotte neben der Flüsterhalle)
+    sides: SIDE_CAVES.map((c, i) => c.rock === b.rock ? i : -1).filter(i => i >= 0),
+    sister: CAVES.findIndex((c, i) => c.rock === b.rock && i !== base),
+  };
+}
 /** Seitenhöhle einer Region: meist die eigene Seitenhöhle der Zone, manchmal die andere Höhle derselben Zone. */
 function pocketCave(base: number, rx: number, ry: number): number {
-  const b = ALL_CAVES[base];
-  const h = hash(rx, ry, 47);
-  // mehrere Seitenhöhlen je Gestein möglich (Runde 7: Schatzgrotte neben der Flüsterhalle)
-  const sides = SIDE_CAVES.map((c, i) => c.rock === b.rock ? i : -1).filter(i => i >= 0);
+  const h = hash(rx, ry, 47), { sides, sister } = optsOf(base);
   if (sides.length && h % 10 < 7) return CAVES.length + sides[Math.floor(h / 10) % sides.length];
-  const sister = CAVES.findIndex((c, i) => c.rock === b.rock && i !== base);
   return sister >= 0 ? sister : base;
+}
+
+/**
+ * Runde 45 (Leistung): `vnoise2` für viele feste Spalten und Reihe für Reihe. Gitterwerte und Spalten-Anteile werden
+ * gemerkt statt für jeden Punkt neu gerechnet; das Ergebnis ist genau dasselbe wie `vnoise2(xs[n], y, s)`.
+ */
+export class RowNoise {
+  private i0: Int32Array; private fx: Float64Array; private base: number;
+  private top: Float64Array; private bot: Float64Array;
+  private j = NaN; private y = NaN; private fy = 0;
+  constructor(xs: Float64Array, private s: number) {
+    const n = xs.length;
+    this.i0 = new Int32Array(n); this.fx = new Float64Array(n);
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < n; k++) { const i = Math.floor(xs[k]); this.i0[k] = i; this.fx[k] = fade(xs[k] - i); if (i < lo) lo = i; if (i > hi) hi = i; }
+    this.base = n ? lo : 0;
+    const w = n ? hi - lo + 2 : 0;
+    for (let k = 0; k < n; k++) this.i0[k] -= this.base;
+    this.top = new Float64Array(w); this.bot = new Float64Array(w);
+  }
+  private fill(a: Float64Array, j: number) { for (let k = 0; k < a.length; k++) a[k] = lat(k + this.base, j, this.s); }
+  row(y: number): this {
+    if (y === this.y) return this;
+    this.y = y;
+    const j = Math.floor(y);
+    this.fy = fade(y - j);
+    if (j === this.j) return this;
+    if (j === this.j + 1) { const t = this.top; this.top = this.bot; this.bot = t; } else this.fill(this.top, j);
+    this.fill(this.bot, j + 1);
+    this.j = j;
+    return this;
+  }
+  at(k: number): number {
+    const i = this.i0[k], fx = this.fx[k], fy = this.fy, a = this.top[i], b = this.top[i + 1], c = this.bot[i], d = this.bot[i + 1];
+    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+  }
 }
 
 /**
@@ -82,25 +124,55 @@ export class CaveMap {
   key = '';
   w = 0; h = 0;
   data = new Uint8Array(0);
+  private cols = -1; private rows = -1; private depth0 = NaN; private span = NaN; private ar0 = ''; private ar1 = '';
 
   /** Karte passend zum Feld halten (neu rechnen, wenn Feld wächst oder eine neue Ebene kommt). */
   sync(f: MixField): this {
-    const key = `${f.cols}|${f.rows}|${f.depth0}|${f.span}|${f.wing?.ar?.join(',') ?? ''}`;
-    if (key === this.key) return this;
-    this.key = key;
-    this.w = f.cols * SUB; this.h = f.rows * SUB;
-    this.data = new Uint8Array(this.w * this.h);
+    // schneller Vergleich ohne Text: wird je Bild für viele Zellen gefragt
+    const ar = f.wing?.ar, a0 = ar?.[0] ?? '', a1 = ar?.[1] ?? '';
+    if (f.cols === this.cols && f.rows === this.rows && f.depth0 === this.depth0 && f.span === this.span && a0 === this.ar0 && a1 === this.ar1) return this;
+    this.cols = f.cols; this.rows = f.rows; this.depth0 = f.depth0; this.span = f.span; this.ar0 = a0; this.ar1 = a1;
+    this.key = `${f.cols}|${f.rows}|${f.depth0}|${f.span}|${ar?.join(',') ?? ''}`;
+    this.build(f);
+    return this;
+  }
+  /**
+   * Runde 45 (Leistung): gleiche Werte wie `caveMix` je Teil (Test `leistung45`), aber Reihe für Reihe mit gemerktem
+   * Rauschen – das Neurechnen beim Feld-Wachsen war ein spürbarer Hänger.
+   */
+  private build(f: MixField) {
+    const w = this.w = f.cols * SUB, h = this.h = f.rows * SUB;
+    const data = this.data = new Uint8Array(w * h);
     const mPerRow = f.span / f.rows, vs = pocketSquash(1 / mPerRow);
-    for (let sy = 0; sy < this.h; sy++) {
-      const d = f.depth0 + ((sy + 0.5) / SUB) * mPerRow;
-      for (let sx = 0; sx < this.w; sx++) {
-        const x = Math.floor(sx / SUB), y = Math.floor(sy / SUB);
-        const ac = f.arealCave?.(x, y);
-        const ai = ac ? SIDE_CAVES.findIndex(c => c.id === ac) : -1;
-        this.data[sy * this.w + sx] = ai >= 0 ? CAVES.length + ai : caveMix((sx + 0.5) / SUB - f.cols / 2, d, f.side(x, y) !== 0, vs);
+    const col = (fn: (wx: number) => number) => { const a = new Float64Array(w); for (let sx = 0; sx < w; sx++) a[sx] = fn((sx + 0.5) / SUB - f.cols / 2); return a; };
+    const wxs = col(x => x), dithX = col(x => Math.floor(x * SUB));
+    const wave = col(x => vnoise1(x / 5, 31) - 0.5), wave2 = col(x => vnoise1(x / 1.6, 32) - 0.5);
+    const p1 = new RowNoise(col(x => x / 6.5), 33), p2 = new RowNoise(col(x => x / 2.2), 34);
+    const r1 = new RowNoise(col(x => x / 4.5), 35), r2 = new RowNoise(col(x => x / 5), 36);
+    const areal = new Int16Array(f.cols), wing = new Uint8Array(f.cols);
+    for (let sy = 0; sy < h; sy++) {
+      if (sy % SUB === 0) {
+        const y = sy / SUB;
+        for (let x = 0; x < f.cols; x++) {
+          const ac = f.arealCave?.(x, y);
+          areal[x] = ac ? SIDE_CAVES.findIndex(c => c.id === ac) : -1;
+          wing[x] = f.side(x, y) !== 0 ? 1 : 0;
+        }
+      }
+      const d = f.depth0 + ((sy + 0.5) / SUB) * mPerRow, dv = d * vs, d16 = Math.floor(d * 16);
+      const amp = Math.min(BLEND_M, 0.6 + d * 0.06), pockets = d >= POCKET_FROM;
+      if (pockets) { p1.row(dv / 5); p2.row(dv / 1.8); }
+      for (let sx = 0; sx < w; sx++) {
+        const x = (sx / SUB) | 0, o = sy * w + sx;
+        if (areal[x] >= 0) { data[o] = CAVES.length + areal[x]; continue; }
+        const dith = (hash(dithX[sx], d16, 91) % 1000) / 1000 - 0.5;
+        const base = caveIndex(Math.max(0, d + (wave[sx] * 2 * amp + wave2[sx] * 1.2 + dith * 0.9)));
+        if (!pockets || p1.at(sx) * 0.78 + p2.at(sx) * 0.22 + dith * 0.04 < (wing[x] ? POCKET_WING : POCKET_MAIN)) { data[o] = base; continue; }
+        const rx = wxs[sx] + (r1.row(dv / 4).at(sx) - 0.5) * 2 * REGION_WARP_X + dith * 1.3;
+        const ry = dv + (r2.row(dv / 3.5).at(sx) - 0.5) * 2 * REGION_WARP_D + dith * 1;
+        data[o] = pocketCave(base, Math.floor(rx / 14), Math.floor(ry / 12));
       }
     }
-    return this;
   }
   /** Höhlen-Art eines ganzen Blocks (Mitte). */
   cell(x: number, y: number): number {
@@ -117,23 +189,24 @@ export const BLEED_R = 4;
  * im Umkreis `BLEED_R` (Index, -1 = keine) und wie nah sie ist (1 = direkt daneben, gegen 0 = am Rand des Umkreises).
  */
 export function bleedMap(m: CaveMap, R = BLEED_R): { other: Int16Array; near: Float32Array } {
-  const n = m.w * m.h, other = new Int16Array(n).fill(-1), near = new Float32Array(n);
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-    const i = y * m.w + x, c = m.data[i];
-    let best = R + 1, bc = -1;
-    for (let dy = -R; dy <= R; dy++) {
-      const yy = y + dy;
-      if (yy < 0 || yy >= m.h) continue;
-      for (let dx = -R; dx <= R; dx++) {
-        const xx = x + dx;
-        if (xx < 0 || xx >= m.w) continue;
-        const c2 = m.data[yy * m.w + xx];
-        if (c2 === c) continue;
-        const dd = Math.sqrt(dx * dx + dy * dy);
-        if (dd < best) { best = dd; bc = c2; }
-      }
+  const w = m.w, h = m.h, data = m.data, n = w * h, other = new Int16Array(n).fill(-1), near = new Float32Array(n);
+  // Versätze nach Abstand sortiert: der erste andere Nachbar ist der nächste (Leistung, Runde 45)
+  const offs: { dx: number; dy: number; dd: number }[] = [];
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const dd = Math.sqrt(dx * dx + dy * dy);
+    if (dd > 0 && dd <= R) offs.push({ dx, dy, dd });
+  }
+  offs.sort((a, b) => a.dd - b.dd);
+  const N = offs.length, ox = new Int16Array(N), oy = new Int16Array(N), od = new Float64Array(N);
+  offs.forEach((o, k) => { ox[k] = o.dx; oy[k] = o.dy; od[k] = o.dd; });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, c = data[i];
+    for (let k = 0; k < N; k++) {
+      const xx = x + ox[k], yy = y + oy[k];
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const c2 = data[yy * w + xx];
+      if (c2 !== c) { other[i] = c2; near[i] = 1 - (od[k] - 0.5) / (R + 0.5); break; }
     }
-    if (bc >= 0 && best <= R) { other[i] = bc; near[i] = 1 - (best - 0.5) / (R + 0.5); }
   }
   return { other, near };
 }

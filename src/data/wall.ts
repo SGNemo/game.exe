@@ -3,7 +3,8 @@
 // 2) Steht man an einer Wand, zeigt es, wann der Wand-Brecher sie bricht.
 // Rein und testbar. Anzeige: ui/hint.ts (Kasten „Warum geht's nicht weiter?“) und Tipps in data/tutorial.ts.
 import type { GameState } from '../state';
-import { ADAPT_FROM, BREAKER_STEPS, BREAKER_WAIT, type Breaker } from './breaker';
+import { fmt } from '../format';
+import { adaptFrom, BREAKER_STEPS, BREAKER_WAIT, type Breaker } from './breaker';
 import { canKernbruch, kernGain, kernUpOpen, KERN_UPS } from './progress';
 
 /** Ab so vielen Sekunden Stillstand am offenen Kern zählt es als „Kern-Wand“ (wie der Kern-Tipp in hints.ts). */
@@ -76,16 +77,16 @@ export interface BreakerState {
 }
 
 /** Wo steht der Wand-Brecher? null = keine Wand. */
-export function breakerState(b: Breaker, stallSec: number): BreakerState | null {
+export function breakerState(b: Breaker, stallSec: number, kerns = 0): BreakerState | null {
   if (b.boost > 0) return { charging: false, left: 0, mult: b.mult, active: true, boostLeft: b.boost };
   if (stallSec < BREAKER_WAIT) return null;
   const step = BREAKER_STEPS[Math.min(b.lvl, BREAKER_STEPS.length - 1)];
-  return { charging: true, left: Math.max(0, step.charge - b.charge), mult: step.mult, active: false, boostLeft: 0, adapt: b.lvl + 1 >= ADAPT_FROM };
+  return { charging: true, left: Math.max(0, step.charge - b.charge), mult: step.mult, active: false, boostLeft: 0, adapt: b.lvl + 1 >= adaptFrom(kerns) };
 }
 
 /** Eine Zeile zum Wand-Brecher für den Tipp-Kasten. */
 export function breakerLine(st: BreakerState): string {
-  if (st.active) return `Wand-Brecher wirkt: Krümel ×${st.mult} stark, noch ${clock(st.boostLeft)}.`;
+  if (st.active) return `Wand-Brecher wirkt: Krümel ×${fmt(st.mult)} stark, noch ${clock(st.boostLeft)}.`;
   return `Wand-Brecher lädt: in ${clock(st.left)} sind deine Krümel ${st.adapt ? 'mindestens ' : ''}×${st.mult} so stark${st.adapt ? ' (so stark, wie die Wand es braucht)' : ''}.`;
 }
 

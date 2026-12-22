@@ -57,3 +57,21 @@ describe('Expeditions-Ziel ganz in Fels (Runde 42)', () => {
     expect(tested).toBeGreaterThan(0);
   });
 });
+
+describe('Lava-Kruste und Geröll in Seitenstollen ohne Brücke (Runde 45)', () => {
+  it('der laufende Zähler bleibt gleich der echten Zahl', () => {
+    const f = new Field(84, 31, 10, 56, { gold: 0.0015, bomb: 0.0015, shard: 0, laser: 0.001, coin: 0.002, treasure: 0.0005, giga: 0.008,
+      veins: 1.6, oreTiers: 7, zoneShare: 0.4, blocks: 1, structure: { rock: true, caves: 6, trees: 1 }, wing: 11 } as any, undefined, 12);
+    const find = (wing: boolean) => { for (let i = 0; i < f.hp.length; i++) if ((Math.abs(f.sideOf(i)) === 1) === wing && f.isMinable(i) && !f.solid[i] && f.link[i] < 0 && !f.isLocked(i) && f.formOf(i) < 0 && !f.build[i]) return i; return -1; };
+    for (const wing of [true, false]) {
+      const i = find(wing);
+      expect(i).toBeGreaterThanOrEqual(0);
+      f.kill(i);
+      const before = f.alive;
+      expect(f.revive(i, 5, 'crust')).toBe(true);
+      expect(f.alive).toBe(before + (wing ? 0 : 1));
+      const run = f.alive; f.countAlive();
+      expect(f.alive).toBe(run);
+    }
+  });
+});

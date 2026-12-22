@@ -131,7 +131,8 @@ export class Monsters {
       if (this.wardenFor !== due.type) { this.wardenFor = due.type; this.wardenBlocks = 0; }
       if (++this.wardenBlocks >= WARDEN_BLOCKS && walkable(f, i)) { this.spawn(MONSTER_BY_ID[due.type], i, true); return; }
     }
-    if (this.spawnT > 0 || this.list.length >= maxMonsters(depth) || rnd() >= spawnChance(depth)) return;
+    const mon = g.st.boon?.monster ?? 1; // Runde 46: Monster-Lauf
+    if (this.spawnT > 0 || this.list.length >= Math.round(maxMonsters(depth) * Math.min(2, mon)) || rnd() >= spawnChance(depth) * mon) return;
     const types = monstersAt(depth);
     if (!types.length || !walkable(f, i)) return;
     const boss = depth >= BOSS_DEPTH && !this.bossHere && rnd() < BOSS_CHANCE;
@@ -194,7 +195,7 @@ export class Monsters {
       const met = log.met || (log.met = {});
       if (!met[type.id]) {
         met[type.id] = 1;
-        g.rewards.toast({ text: `Neues Monster: ${type.name}`, sub: `Es ${QUIRK_TEXT[quirkOf(type.id)]}.`, life: 6, color: type.col[0], icon: 'monster', quiet: g.calmStart() });
+        g.rewards.toast({ text: `Neues Monster: ${type.name}`, sub: `Es ${QUIRK_TEXT[quirkOf(type.id)]}.`, life: 6, color: type.col[0], icon: 'monster', quiet: g.calmStart(), keep: true });
       }
     } else if (type) (log.met || (log.met = {}))[type.id] = 1;
     if (!log.seen) {
@@ -279,7 +280,7 @@ export class Monsters {
       this.bossHere = false;
       if (f.appear < 1) this.seedNests(f);
     }
-    this.spawnT -= dt;
+    this.spawnT -= dt * (this.g.st.boon?.monster ?? 1);
     this.updateNests(dt);
     this.updateTraps(dt);
     for (const m of this.list) {
@@ -721,8 +722,9 @@ export class Monsters {
   private defeat(m: Monster, by: Krumel | null) {
     const g = this.g, ms = g.st.monster, s = g.s;
     m.dying = 0;
+    if ((g.st.boon?.monster ?? 1) > 1) g.boonCount('monster', 1); // Runde 46: Monster-Lauf zählt mit
     if (m.boss) { this.defeatBoss(m, by); return; }
-    const n = m.type.glibber + ms.glibberBonus;
+    const n = Math.round((m.type.glibber + ms.glibberBonus) * (g.st.boon?.loot ?? 1));
     s.mats.glibber = (s.mats.glibber || 0) + n;
     s.monster.kills++;
     g.float(m.x, m.y - 14, `+${n} Glibber`, '#9af07a', 9);

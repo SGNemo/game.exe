@@ -151,11 +151,12 @@ export function paintChasm(cx: (row: number) => number, rows: number, B: number,
         const step = Math.min(4, base + (fr > BAYER[(py & 3) * 4 + (px & 3)] ? 1 : 0)) / 4;
         const strata = (vnoise(px / 9, py / 4, seed + 31) - 0.5) * 22 * (1 - step);
         const drip = (vnoise(px / 1.5, py / 22, seed + 41) > 0.72 ? 10 : 0) * (1 - step);
-        col = WALL.map((v, j) => v + (DEEP[j] - v) * step + strata + drip);
         // seltene ferne Glimmer tief unten
-        if (step >= 1 && h01(px, py, seed + 77) < 0.003) col = [110, 90, 150];
+        if (step >= 1 && h01(px, py, seed + 77) < 0.003) { data[o] = 110; data[o + 1] = 90; data[o + 2] = 150; }
+        else for (let j = 0; j < 3; j++) data[o + j] = WALL[j] + (DEEP[j] - WALL[j]) * step + strata + drip;
         data[o + 3] = 255;
         pit[py * w + px] = 1;
+        continue;
       }
       data[o] = col[0]; data[o + 1] = col[1]; data[o + 2] = col[2];
     }

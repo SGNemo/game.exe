@@ -396,6 +396,13 @@ export class ShadeLayer {
   reset() { this.key = ''; this.cells.clear(); }
 }
 
+/** Tiefe des Ausbruchs (0-2 Pixel) an Kanten-Pixel `k` der Seite `side`. */
+function openDepth(k: number, side: number, seed: number): number {
+  const w = h3(Math.floor(k / 4), side, seed + 31) % 5, w2 = h3(Math.floor(k / 4) + 1, side, seed + 31) % 5;
+  const u = (k % 4) / 4, a = (w < 2 ? 1 : 0) * (1 - u) + (w2 < 2 ? 1 : 0) * u;
+  return Math.round(a) + (h3(k, side, seed + 37) % 11 === 0 ? 1 : 0);
+}
+
 /**
  * Runde 30 (Wunsch der Person: weniger harte Schnitte zum offenen Raum): Tiefe (px), um die ein Block an einer
  * offenen Seite angeknabbert ist, je Pixel entlang der Kante (`k`), leise Welle 0–1 px, selten 2 px; an Ecken zwischen
@@ -403,15 +410,11 @@ export class ShadeLayer {
  */
 export const OPEN_ROUND = 4;
 export function openEdgeCut(x: number, y: number, mask: number, seed: number): boolean {
-  const depth = (k: number, side: number) => {
-    const w = h3(Math.floor(k / 4), side, seed + 31) % 5, w2 = h3(Math.floor(k / 4) + 1, side, seed + 31) % 5;
-    const u = (k % 4) / 4, a = (w < 2 ? 1 : 0) * (1 - u) + (w2 < 2 ? 1 : 0) * u;
-    return Math.round(a) + (h3(k, side, seed + 37) % 11 === 0 ? 1 : 0);
-  };
-  if ((mask & SIDE_L) && x < depth(y, 1)) return true;
-  if ((mask & SIDE_R) && B - 1 - x < depth(y, 2)) return true;
-  if ((mask & SIDE_U) && y < depth(x, 3)) return true;
-  if ((mask & SIDE_D) && B - 1 - y < depth(x, 4)) return true;
+  // nur die zwei äußersten Pixel können wegfallen, innen gar nicht erst rechnen
+  if ((mask & SIDE_L) && x < 2 && x < openDepth(y, 1, seed)) return true;
+  if ((mask & SIDE_R) && B - 1 - x < 2 && B - 1 - x < openDepth(y, 2, seed)) return true;
+  if ((mask & SIDE_U) && y < 2 && y < openDepth(x, 3, seed)) return true;
+  if ((mask & SIDE_D) && B - 1 - y < 2 && B - 1 - y < openDepth(x, 4, seed)) return true;
   const left = x < B / 2, top = y < B / 2;
   const sx = left ? SIDE_L : SIDE_R, sy = top ? SIDE_U : SIDE_D;
   if ((mask & sx) && (mask & sy)) {
