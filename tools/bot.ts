@@ -173,7 +173,7 @@ g.viewW = 1280; g.viewH = 800;
 // Ohne Bildschirm: Optik (Partikel, Schwebe-Texte, Kamera, Stimmen) aus. --optik schaltet sie zum Vergleichen wieder an.
 if (!flag('optik')) { g.headless = true; const { FX } = await import('../src/world/fx'); FX.cap = 0; FX.count = 0; }
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
-if (process.env.ORT) { const n = (g as any).nextOrt; const o = ORTE.find(q => q.id === process.env.ORT) ?? null; (g as any).nextOrt = function (this: any) { return n.call(this) ? o : null; }; } // Messen: immer dieselbe Gegend der Stollenkarte
+if (process.env.ORT) { const o = ORTE.find(q => q.id === process.env.ORT) ?? null; (g as any).nextOrt = () => o; } // Messen: immer dieselbe Gegend der Stollenkarte
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
 let t = 0;
 const OUT = arg('out', '');
