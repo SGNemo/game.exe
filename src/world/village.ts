@@ -1747,6 +1747,7 @@ export class Village {
       const i = p.n ?? 0, st = this.styleOf(i), own = s.home?.styles?.[i] !== undefined;
       lines.push(`${HOUSE_TIERS[Math.min(HOUSE_TIERS.length - 1, p.tier ?? 0)]} · Stil: ${HOUSE_STYLE_NAMES[st]}${own ? '' : ' (Zufall)'}`);
       return { title, lines, buttons: [
+        ...(this.g.onHouseView ? [{ label: 'Hineinschauen ⌂', act: () => this.g.onHouseView?.(i) }] : []),
         { label: '◀', act: () => this.setStyle(i, st - 1) },
         { label: 'Stil ▶', act: () => this.setStyle(i, st + 1) },
         ...(own ? [{ label: 'Zufall', act: () => this.setStyle(i, null) }] : []),
