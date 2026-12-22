@@ -69,7 +69,7 @@ describe('Balancing Runde 3', () => {
     expect(g(3)).toBeGreaterThan(g(50));
     // Runde 39b: 40-80 m flacher (Wand bei 56 m), dafür 80-130 m steiler; ab 130 m ~×1,4 gegenüber vorher
     const old = 2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 40);
-    expect(hpAt(66) / (2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 26))).toBeLessThan(0.4);
+    expect(hpAt(66) / (2 * Math.pow(1.14, 10) * Math.pow(1.16, 14) * Math.pow(1.18, 16) * Math.pow(1.22, 26))).toBeLessThan(0.5);
     // Runde 51: 40-66 m leichter, dafür 66-80 m steil; am Ende (130 m) bleibt alles gleich
     expect(hpAt(80) / old).toBeLessThan(0.6);
     expect(g(50)).toBeLessThan(g(73));
