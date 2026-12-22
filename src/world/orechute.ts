@@ -43,6 +43,50 @@ export function pileSlots(n: number): [number, number][] {
   return out;
 }
 
+/** Höhe des Rinnen-Musters: zwei Balken-Abstände, damit sich Äste und Bretter nicht bei jedem Balken wiederholen */
+const CHUTE_TILE = BEAM_EVERY * 2;
+const WOOD = ['#1a0e08', '#2a180f', '#3d2416', '#54331f', '#6e452a', '#8a5a36', '#a87244', '#c68e58'];
+const IRON = ['#34324c', '#54526e', '#7c7a96', '#a8a6be'];
+const chuteHash = (a: number, b: number) => { let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** Farbe je Pixel der Rinne (rein, Test): x = 0 … W + 11 (6 px Überstand links für die Querbalken), y im Muster. '' = frei. */
+export function chutePixel(x: number, y: number, W: number): string {
+  const X = x - 6, beam = y % BEAM_EVERY, wood = (i: number) => WOOD[Math.max(0, Math.min(WOOD.length - 1, Math.round(i)))];
+  // Querbalken mit Maserung, Bolzen und Schatten auf der Rinne
+  if (beam < 5) {
+    if (beam === 0 || beam === 4 || x === 0 || x === W + 11) return WOOD[0];
+    const bolt = x === 3 || x === W + 8;
+    if (bolt && beam < 4) return IRON[beam === 1 ? 3 : beam === 2 ? 2 : 0];
+    if (x === 1 || x === W + 10) return wood(beam === 1 ? 6 : 5); // Hirnholz
+    return wood((beam === 1 ? 6 : beam === 2 ? 4.4 : 3) + (chuteHash(x >> 2, y) - 0.5) * 1.8);
+  }
+  if (X === W || X === W + 1) return 'rgba(6,3,12,0.4)';
+  if (X < 0 || X > W + 1) return '';
+  if (X === 0 || X === W - 1) return WOOD[0];
+  const grain = (chuteHash(X * 5 + 1, y >> 2) - 0.5) * 1.5;
+  // Seitenleisten: links im Licht, rechts im Schatten, mit Kerben
+  if (X <= 2) return wood((X === 1 ? 6.4 : 4.6) + grain - (chuteHash(X + 40, y) > 0.94 ? 2 : 0));
+  if (X >= W - 3) return wood((X === W - 3 ? 4.2 : 3) + grain);
+  // Rückwand: einzelne Bretter (8 px) mit eigener Helligkeit, Fuge, Nägeln und selten einem Ast
+  const row = (y / 8) | 0, k = y % 8, inner = X - 3, w = W - 6;
+  if (k === 0) return WOOD[0];
+  const tone = 1.7 + (chuteHash(row, 7) - 0.5) * 1.1, ax = 1 + Math.floor(chuteHash(row, 9) * (w - 3)), knot = chuteHash(row, 11) > 0.7;
+  if (knot && k >= 3 && k <= 5 && Math.abs(inner - ax) + Math.abs(k - 4) <= 1) return k === 4 && inner === ax ? WOOD[0] : WOOD[3];
+  if (k === 4 && (inner === 0 || inner === w - 1)) return IRON[1];
+  let i = tone + (k === 1 ? 1.3 : k === 7 ? -0.7 : 0) + (chuteHash(inner >> 1, y) - 0.5) * 1.2;
+  if (beam < 8) i -= 1; // Schatten unter dem Balken
+  if (inner === 0) i -= 0.8; // Schatten der linken Leiste
+  return wood(i);
+}
+let chuteTile: HTMLCanvasElement | null = null;
+function paintChuteTile(W: number): HTMLCanvasElement {
+  if (chuteTile && chuteTile.width === W + 12) return chuteTile;
+  const c = document.createElement('canvas'); c.width = W + 12; c.height = CHUTE_TILE;
+  const x = c.getContext('2d')!;
+  for (let py = 0; py < CHUTE_TILE; py++) for (let px = 0; px < W + 12; px++) { const q = chutePixel(px, py, W); if (q) { x.fillStyle = q; x.fillRect(px, py, 1, 1); } }
+  return (chuteTile = c);
+}
+
+
 export class OreChute {
   on = true;
   private chunks: Chunk[] = [];
@@ -153,27 +197,14 @@ export class OreChute {
     const c = this.cache ?? document.createElement('canvas');
     // Ursprung: x - 6 (Querbalken ragen 6 heraus), y = top
     c.width = W + 12; c.height = Math.max(1, bottom - top);
-    const x = c.getContext('2d')!, X = 6;
+    const x = c.getContext('2d')!;
     x.clearRect(0, 0, c.width, c.height);
-    for (let ya = Math.floor(top / 16) * 16; ya < bottom; ya += 16) {
-      const a0 = Math.max(ya, top), b0 = Math.min(ya + 16, bottom), h = b0 - a0;
-      if (h <= 0) continue;
-      const a = a0 - top;
-      x.fillStyle = 'rgba(6,3,12,0.4)'; x.fillRect(X + W, a, 2, h);
-      x.fillStyle = '#1a0e08'; x.fillRect(X, a, W, h);
-      x.fillStyle = '#3a2214'; x.fillRect(X + 3, a, W - 6, h);
-      x.fillStyle = '#9a6a3c'; x.fillRect(X + 1, a, 2, h);
-      x.fillStyle = '#c99256'; x.fillRect(X + 1, a, 1, h);
-      x.fillStyle = '#6a4424'; x.fillRect(X + W - 3, a, 2, h);
-      for (let yy = Math.ceil(a0 / 8) * 8; yy < b0; yy += 8) { x.fillStyle = '#26160c'; x.fillRect(X + 3, yy - top, W - 6, 1); }
-      if (ya % BEAM_EVERY === 0 && ya >= top && ya + 4 <= bottom) {
-        const yb = ya - top;
-        x.fillStyle = '#1a0e08'; x.fillRect(X - 6, yb, W + 12, 5);
-        x.fillStyle = '#5c3a20'; x.fillRect(X - 5, yb + 1, W + 10, 3);
-        x.fillStyle = '#8a5a32'; x.fillRect(X - 5, yb + 1, W + 10, 1);
-        x.fillStyle = '#d8c8a8'; x.fillRect(X - 4, yb + 2, 1, 1); x.fillRect(X + W + 3, yb + 2, 1, 1);
-      }
-    }
+    // Runde 49: Holz mit Maserung, Ästen und Beschlägen statt glatter Streifen; ein Muster je CHUTE_TILE px, senkrecht gekachelt
+    const tile = paintChuteTile(W);
+    for (let ya = Math.floor(top / CHUTE_TILE) * CHUTE_TILE; ya < bottom; ya += CHUTE_TILE) x.drawImage(tile, 0, ya - top);
+    // angeschnittener Querbalken am oberen Rand: Überstand weg (dort sitzt schon der Einwurf-Rand)
+    const cut = ((top % BEAM_EVERY) + BEAM_EVERY) % BEAM_EVERY;
+    if (cut > 0 && cut < 5) { x.clearRect(0, 0, 6, 5 - cut); x.clearRect(W + 6, 0, 6, 5 - cut); }
     this.cache = c; this.cacheKey = key;
     return c;
   }
@@ -209,8 +240,7 @@ export class OreChute {
     if (this.top >= y0 - 2 && this.top <= y1) {
       const t = this.top;
       ctx.fillStyle = '#1a0e08'; ctx.fillRect(x - 3, t - 2, W + 6, 5);
-      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x - 2, t - 1, W + 4, 3);
-      ctx.fillStyle = '#c99256'; ctx.fillRect(x - 2, t - 1, W + 4, 1);
+      for (let k = 0; k < W + 4; k += 4) for (let r = 0; r < 3; r++) { ctx.fillStyle = WOOD[(r === 0 ? 6 : 5 - r) + (chuteHash(k, r) > 0.6 ? 1 : 0)]; ctx.fillRect(x - 2 + k, t - 1 + r, Math.min(4, W + 4 - k), 1); }
     }
   }
 

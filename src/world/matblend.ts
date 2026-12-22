@@ -35,11 +35,15 @@ const ZAEH_SOFT: RGBA = [16, 9, 26, 0.22];
 // Runde 31 (Bewertung: „graue Platte“ am Nebelrand): helle Bänder und Grauton schwächer, damit zäh nicht als helle Fläche heraussticht
 const ZAEH_HI: RGBA = [226, 216, 246, 0.11];
 const ZAEH_TINT: RGBA = [40, 30, 58, 0.14];
-const IRON_PAL: RGBA[] = [[96, 102, 124, 1], [146, 153, 176, 1], [192, 198, 218, 1], [234, 238, 248, 1]];
+// Runde 49: Eisen-Brocken mit Schlagflächen statt glatter Kugeln, sieben Töne (dunkel → hell)
+const IRON_PAL: RGBA[] = [[52, 52, 72, 1], [74, 76, 98, 1], [98, 102, 126, 1], [126, 132, 156, 1], [158, 165, 188, 1], [194, 200, 220, 1], [228, 233, 246, 1]];
 const IRON_EDGE: RGBA = [40, 34, 52, 0.95];
 const IRON_SHINE: RGBA = [250, 252, 255, 1];
 const IRON_SHEEN: RGBA = [170, 180, 210, 0.12];
 const RUST: RGBA = [156, 84, 52, 0.85];
+const RUST_DARK: RGBA = [104, 52, 40, 0.9];
+const IRON_SHADE: RGBA = [16, 9, 26, 0.34];
+const IRON_GRIT: RGBA = [150, 156, 180, 0.5];
 
 /** Farbe c (mit Deckkraft) über Pixel p des RGBA-Puffers legen. */
 function over(px: Uint8ClampedArray, p: number, c: RGBA) {
@@ -75,22 +79,34 @@ export function materialPixels(kind: string, gx: number, gy: number, mask: numbe
     for (let k = 0; k < n; k++) {
       const hk = h3(gx * 7 + k, gy * 13 - k, 29);
       const cx = 3.5 + (hk % 90) / 10, cy = 3.5 + ((hk >>> 8) % 90) / 10;
-      const r = 2.6 + ((hk >>> 16) % 15) / 10, sq = 0.75 + ((hk >>> 20) % 6) / 10; // leicht oval
-      for (let y = Math.max(0, Math.floor(cy - r - 1)); y <= Math.min(B - 1, Math.ceil(cy + r + 1)); y++)
+      const r = 2.7 + ((hk >>> 16) % 15) / 10, sq = 0.78 + ((hk >>> 20) % 6) / 12; // leicht oval
+      const turn = ((hk >>> 4) % 628) / 100, sides = 5 + ((hk >>> 12) % 3), step = (Math.PI * 2) / sides;
+      const rust = ((hk >>> 24) % 100) / 100 * Math.PI * 2;
+      for (let y = Math.max(0, Math.floor(cy - r - 1)); y <= Math.min(B - 1, Math.ceil(cy + r + 2)); y++)
         for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(B - 1, Math.ceil(cx + r + 1)); x++) {
-          const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sq, d = Math.hypot(dx, dy);
-          if (d > r) continue;
+          const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) / sq, a = Math.atan2(dy, dx);
+          // kantiger Umriss: Vieleck mit gebrochenen Ecken
+          const face = Math.round((a - turn) / step), fa = turn + face * step;
+          const d = Math.hypot(dx, dy), e = d * (0.35 + 0.65 * Math.cos(a - fa) / Math.cos(step / 2.6));
           const p = (y * B + x) * 4;
-          if (d > r - 0.9) { over(px, p, IRON_EDGE); continue; }
-          // Licht von oben links
-          const l = 0.62 - (dx + dy) / (r * 2.2) - d / (r * 5);
-          over(px, p, IRON_PAL[Math.max(0, Math.min(3, Math.floor(l * 4)))]);
+          if (e > r) { if (e < r + 1.1 && dy > 0) over(px, p, IRON_SHADE); continue; } // Schatten im Gestein darunter
+          if (e > r - 0.9) { over(px, p, IRON_EDGE); continue; }
+          // Schlagfläche oben (hell) und je Seite eine eigene Helligkeit, Licht von oben links
+          const top = Math.hypot(dx + r * 0.16, dy + r * 0.2) < r * 0.4, lit = -(Math.cos(fa) * 0.62 + Math.sin(fa) * 0.78);
+          let t = top ? 4.9 - (dx + dy) * 0.3 : 2.5 + lit * 2.1 + (h3(hk, face, 5) % 10) / 14;
+          if (h3(gx * B + x, gy * B + y, 31) % 9 === 0) t -= 1; // Narben im Guss
+          over(px, p, IRON_PAL[Math.max(0, Math.min(IRON_PAL.length - 1, Math.round(t)))]);
+          // Rost läuft von einer Kante herein
+          const da = Math.abs(((a - rust + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+          if (hk % 2 && e > r * 0.5 && da < 0.62) over(px, p, da < 0.25 ? RUST_DARK : RUST);
         }
-      const sx = Math.round(cx - r * 0.35 - 0.5), sy = Math.round(cy - r * 0.35 * sq - 0.5);
+      const sx = Math.round(cx - r * 0.3 - 0.5), sy = Math.round(cy - r * 0.35 * sq - 0.5);
       if (sx >= 0 && sy >= 0 && sx < B && sy < B) over(px, (sy * B + sx) * 4, IRON_SHINE);
-      // Rost am Rand der Knolle
-      const ang = ((hk >>> 4) % 628) / 100, rx = Math.round(cx + Math.cos(ang) * (r + 0.6) - 0.5), ry = Math.round(cy + Math.sin(ang) * (r + 0.6) * sq - 0.5);
-      if (rx >= 0 && ry >= 0 && rx < B && ry < B) over(px, (ry * B + rx) * 4, RUST);
+    }
+    // feine Erzkörner im Gestein dazwischen
+    for (let k = 0; k < 4; k++) {
+      const hk = h3(gx * 5 + k, gy * 11 + k, 47), x = hk % B, y = (hk >>> 8) % B, p = (y * B + x) * 4;
+      if (px[p + 3] < 60) over(px, p, IRON_GRIT);
     }
   }
   if (mask) for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) if (raggedCut(x, y, mask, seed)) px[(y * B + x) * 4 + 3] = 0;

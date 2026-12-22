@@ -173,8 +173,12 @@ export class BlockFx {
     const hh = ((i + f.depth0 * 977) * 2654435761) >>> 0;
     const locked = f.isLocked(i);
     const h = BLOCK / 2;
-    const rg = this.g.blend && hasAnim('block_kind', k) ? this.ragged(i, k, hh) : null;
-    if (rg) {
+    const rg = this.g.blend && k !== 'tresor' && hasAnim('block_kind', k) ? this.ragged(i, k, hh) : null;
+    if (k === 'tresor' && hasAnim('block_kind', k)) {
+      // Runde 49: der Tresor ist ein Ding im Gestein (Bild ohne Stein-Hintergrund), kein Material
+      this.g.paintHost(ctx, i, x, y, hh, null);
+      drawSprite(ctx, 'block_kind', k, t, x, y, { frame: hh % sheets.block_kind.animations[k].frames.length });
+    } else if (rg) {
       // Runde 22: Material im Gestein, ohne Fase, Kante zu anderen Nachbarn ausgefranst
       this.g.paintHost(ctx, i, x, y, hh, null);
       ctx.drawImage(rg, Math.round(x - h), Math.round(y - h));
