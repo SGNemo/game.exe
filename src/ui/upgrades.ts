@@ -85,8 +85,11 @@ const GROUP_ORDER = TABS.flatMap(t => t.groups);
 /** Reihenfolge der Kategorien im Reiter: erst Unterkategorien, dann Gruppen, Gebäude in Dorf-Reihenfolge. */
 const CAT_ORDER = [...SUB_ORDER, ...GROUP_ORDER, ...FUNCTION_BUILDINGS.map(b => 'b:' + b)];
 const catRank = (c: string) => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i; };
-/** Kurz-Bedingung für gesperrte Gebäude: nur die Tiefe („20 m“), sonst nichts (Text beim Anklicken). */
-export const lockShort = (id: string) => /(\d+) m tief/.exec(BUILD_REQ[id]?.text ?? '')?.[1] ?? '';
+/** Kurz-Bedingung für gesperrte Gebäude: nur Tiefe („20 m“) oder Lauf („Lauf 2“), sonst nichts (Text beim Anklicken). */
+export const lockShort = (id: string) => {
+  const text = BUILD_REQ[id]?.text ?? '', lauf = /Lauf \d+/.exec(text)?.[0], m = /(\d+) m tief/.exec(text)?.[1];
+  return lauf ?? (m ? `${m} m` : ''); // Runde 51: kommt es erst in einem späteren Lauf, steht das da
+};
 const groupRank = (g: string) => { const i = GROUP_ORDER.indexOf(g); return i < 0 ? GROUP_ORDER.length : i; };
 /** wie viele noch zu teure Upgrades pro Kategorie als „nächstes Ziel“ sichtbar bleiben */
 const TEASERS = 1;
@@ -510,7 +513,7 @@ export class UpgradePanel {
           const l = document.createElement('span');
           l.className = 'lk';
           const d = lockShort(k);
-          l.textContent = '🔒' + (d ? ` ${d} m` : '');
+          l.textContent = '🔒' + (d ? ` ${d}` : '');
           b.appendChild(l);
         } else if (!(this.game.s.upgrades[k] || 0) && !PLACE_NAME[k]) b.classList.add('todo');
       } else {
