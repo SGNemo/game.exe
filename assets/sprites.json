@@ -17870,29 +17870,31 @@
       "file": "sprites/slot_machine.png",
       "frameW": 64,
       "frameH": 48,
-      "frames": 7,
+      "frames": 5,
       "animations": {
         "idle": {
           "frames": [
             0,
-            1
+            1,
+            2,
+            3
           ],
-          "fps": 2
+          "fps": 1
         },
         "spin": {
           "frames": [
+            0,
+            1,
             2,
-            3,
-            4
+            3
           ],
-          "fps": 12
+          "fps": 5
         },
         "win": {
           "frames": [
-            5,
-            6
+            4
           ],
-          "fps": 8
+          "fps": 1
         }
       }
     },
@@ -216554,29 +216556,31 @@
       "file": "sprites/slot_reel4.png",
       "frameW": 22,
       "frameH": 48,
-      "frames": 7,
+      "frames": 5,
       "animations": {
         "idle": {
           "frames": [
             0,
-            1
+            1,
+            2,
+            3
           ],
-          "fps": 2
+          "fps": 1
         },
         "spin": {
           "frames": [
+            0,
+            1,
             2,
-            3,
-            4
+            3
           ],
-          "fps": 12
+          "fps": 5
         },
         "win": {
           "frames": [
-            5,
-            6
+            4
           ],
-          "fps": 8
+          "fps": 1
         }
       }
     },
@@ -229436,6 +229440,93 @@
             0
           ],
           "fps": 0
+        }
+      }
+    },
+    "kstatue": {
+      "file": "sprites/kstatue.png",
+      "frameW": 48,
+      "frameH": 56,
+      "frames": 3,
+      "animations": {
+        "stone": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "bronze": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "gold": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "slot_gross": {
+      "file": "sprites/slot_gross.png",
+      "frameW": 64,
+      "frameH": 80,
+      "frames": 9,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 1
+        },
+        "spin": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 5
+        },
+        "frei": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 2
+        },
+        "win": {
+          "frames": [
+            8
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "slot_hebel": {
+      "file": "sprites/slot_hebel.png",
+      "frameW": 12,
+      "frameH": 56,
+      "frames": 2,
+      "animations": {
+        "oben": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "unten": {
+          "frames": [
+            1
+          ],
+          "fps": 1
         }
       }
     }
