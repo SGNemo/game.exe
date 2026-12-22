@@ -33,7 +33,10 @@ import { computeStats } from './stats';
 import { closeModal, initModal, isModalOpen, openModal, tidySections } from './ui/modal';
 import { openOnePack, openPackMenu, unseenCards } from './ui/packs';
 import { openTreasureMenu, openUltraMenu } from './ui/treasure';
-import { openExpMap } from './ui/expmap';
+import { stepReise } from './data/reisen';
+import { rankOf } from './data/expquest';
+import { ausstellungBonus } from './data/ausstellung';
+import { openForscher, updateForscherHud } from './ui/forscher';
 import { FX, FX_LEVELS, setFxLevel, type FxLevel } from './world/fx';
 import { FpsMeter } from './ui/fpsmeter';
 import { AutoRes, CINEMA_DELAYS, getCinema, getFx, setFx, getGfx, getSideW, getSideLeft, setSideLeft, setCinema, getUiSize, GFX_MODES, setGfx, setSideW, setUiSize, SIDE_DEF, SIDE_MAX, SIDE_MIN, uiScaleFor, uiSizeLabel, UI_SIZE_MAX, UI_SIZE_MIN, UI_SIZE_STEP, type Gfx, AWAY_FPS, FPS_CAPS, FrameGate, getAwaySave, getFpsCap, setAwaySave, setFpsCap, getShowFps, setShowFps, getLite, setLite, getGpuLight, setGpuLight } from './ui/display';
@@ -123,12 +126,17 @@ function applyOffline(s: GameState, now: number) {
   if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
   if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); }
+  // Runde 49: Forscher-Trupps ziehen weiter, ihre Kisten warten danach im Forscherhaus
+  if (isUnlocked(s, 'expedition')) {
+    const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
+    s.expRank.done += heim;
+  }
   s.lastSave = now;
   // Runde 6: Weggehen lohnt sich: Willkommens-Kugelregen aufs Nagelbrett, Krümel kommen ausgeruht zurück
   if (r.rainBalls > 0) game?.rainBalls(r.rainBalls, r.rainValue);
   const capped = r.away > r.seconds;
   // Runde 34: schöne Zusammenfassung „Während du weg warst“ (Kacheln zählen hoch, Höhepunkte aus dem Verlauf)
-  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz });
+  showAwaySummary(r.away, { eff: st.offlineEff * 100, capH: capped ? st.offlineCapH : undefined, shards: r.shards, giftPacks: r.giftPacks, rainBalls: r.rainBalls, stein: r.stein, holz: r.holz, kisten: isUnlocked(s, 'expedition') ? s.reise.kisten.length : 0 });
 }
 
 /** Runde 43: FPS-Anzeige (Schalter in den Einstellungen). */
@@ -366,6 +374,7 @@ async function start() {
   musicProgress();
   window.setInterval(musicProgress, 3000);
   game.onJukebox = () => openJukebox();
+  game.onForscher = () => openForscher(game);
   game.onScratch = () => openScratch(game);
   // Runde 15: Glücksrad im Dorf
   game.onWheel = () => openWheel(game);
@@ -487,6 +496,7 @@ async function start() {
   game.onBrowse = p => { setTimeout(() => { openBuildingInfo(game, p); game.onPlace?.(p.kind); }, 0); };
   game.onPlace = kind => {
     if (kind === 'jukebox') { openJukebox(); return; }
+    if (kind === 'forscher') { openForscher(game); return; }
     // Runde 45: Automat/Würfel/Glas angeklickt -> Glücksspiel-Upgrades zeigen (Leiste klappt dafür nicht auf)
     if (kind === 'gamble') { panel.openPlace('board', undefined, panel.tab !== 'board', 'Glücksspiel'); return; }
     const t = kind === 'board' ? { tab: 'board' as const } : tabForProp(kind);
@@ -544,7 +554,7 @@ async function start() {
   canvas.addEventListener('wheel', e => { e.preventDefault(); game.userActed(); game.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - game.viewX, e.clientY); }, { passive: false });
   $('zin').addEventListener('click', () => { game.userActed(); game.zoomAt(1.4); });
   $('zout').addEventListener('click', () => { game.userActed(); game.zoomAt(1 / 1.4); });
-  $('expmap').addEventListener('click', () => { game.userActed(); openExpMap(game); });
+  $('expmap').addEventListener('click', () => { game.userActed(); openForscher(game, game.s.reise.kisten.length ? 'reisen' : 'karte'); });
   $('zall').addEventListener('click', () => { game.userActed(); game.showAll(); });
   $('full').addEventListener('click', () => toggleFullscreen());
   $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
@@ -661,6 +671,7 @@ async function start() {
     $('mat-kristall').hidden = !kr;
     txt('kristall', fmt(kr));
     $('expmap').hidden = !isUnlocked(s, 'expedition');
+    updateForscherHud(s);
     $('mat-holz').hidden = !holz && !game.st.build.ladder;
     $('mat-glibber').hidden = !gl;
     $('mat-zahnrad').hidden = !zr;

@@ -667,6 +667,7 @@ export class Game {
   hold = false;
   /** Runde 13: Musik-Box im Dorf öffnen */
   onJukebox?: () => void;
+  onForscher?: () => void;
   /** Runde 25: Klick auf die Los-Bude in der Spielstube öffnet die Rubbellose. */
   onScratch?: () => void;
   /** Runde 15: Glücksrad-Fenster öffnen */

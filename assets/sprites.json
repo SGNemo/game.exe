@@ -230273,6 +230273,143 @@
           "fps": 0
         }
       }
+    },
+    "forscher": {
+      "file": "sprites/forscher.png",
+      "frameW": 104,
+      "frameH": 60,
+      "frames": 4,
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "fps": 3
+        }
+      }
+    },
+    "forscher_ding": {
+      "file": "sprites/forscher_ding.png",
+      "frameW": 16,
+      "frameH": 16,
+      "frames": 3,
+      "animations": {
+        "kiste": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "kiste_gold": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "rucksack": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "reisekiste": {
+      "file": "sprites/reisekiste.png",
+      "frameW": 36,
+      "frameH": 32,
+      "frames": 4,
+      "animations": {
+        "zu": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "auf": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "gold_zu": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "gold_auf": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "reiseziel": {
+      "file": "sprites/reiseziel.png",
+      "frameW": 72,
+      "frameH": 44,
+      "frames": 9,
+      "animations": {
+        "pilzhain": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "werkstatt": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "nebelkueste": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "kristallsee": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "kugelbucht": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "markt": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        },
+        "glutberg": {
+          "frames": [
+            6
+          ],
+          "fps": 0
+        },
+        "sternenkrater": {
+          "frames": [
+            7
+          ],
+          "fps": 0
+        },
+        "kartenrand": {
+          "frames": [
+            8
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {

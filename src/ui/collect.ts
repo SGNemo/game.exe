@@ -91,7 +91,7 @@ export function openOreAlbum(g: Game) {
   const bk = p.querySelector('.ebook')!;
   if (hasAnim('album_book', 'turn')) bk.appendChild(loopCanvas('album_book', 'turn', 2));
   else if (hasAnim('album_book', 'open')) bk.appendChild(spriteCanvas('album_book', 'open', 2));
-  const cab = cabinetButton(s, () => openCabinet(s, () => openOreAlbum(g)));
+  const cab = cabinetButton(s, () => openCabinet(s, () => openOreAlbum(g), () => g.refreshStats()));
   if (cab) p.querySelector('.ealbumhead')!.after(cab);
   const gal = galleryButton(s, () => openGallery(s, () => openOreAlbum(g)));
   if (gal) (cab ?? p.querySelector('.ealbumhead')!).after(gal);

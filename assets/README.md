@@ -383,3 +383,5 @@ Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein 
 `geode` (Runde 49, `tools/sprites_geode49.py`): Riesen-Geode 144×112 (9×7 Blöcke), je Art `zu_<art>` (3 Bilder: heile, rissig, fast offen) und `auf_<art>`. `geode_kristall`: Kristalle 22×30 (`<art>0..2`, `<art>_herz`, Boden unten). Arten citrin, tuerkis, amethyst, rosen.
 
 Runde 49: `tools/sprites_mine49.py` (`camp` ganz, `expedition` lift_cabin/lift_wheel, `build` trampoline, `block_kind` tresor, `story_chest`): gleiche Namen und Größen, neu gemalt.
+
+Runde 49: `tools/sprites_forscher49.py`: `forscher` (Forscherhaus, 104×60), `forscher_ding` (Kiste, goldene Kiste, Rucksack, 16×16), `reisekiste` (36×32, zu/auf), `reiseziel` (72×44, ein Bild je Ziel). `tools/sprites_skins49.py`: Körperfarben der Sheets `krumel_skin_*`.

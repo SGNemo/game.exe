@@ -8,6 +8,7 @@ import { setBonuses } from './data/sets';
 import { shinyDmg } from './data/fusion';
 import { fameDmg } from './data/fame';
 import { curioDmg } from './data/curios';
+import { ausstellungBonus } from './data/ausstellung';
 import { wonderSpeed } from './data/wonders';
 import { cosmosBonus } from './data/cosmos';
 import { boonStats, type BoonStats } from './data/boons';
@@ -273,10 +274,11 @@ export function computeStats(s: GameState): Stats {
   const zn = zoneStats(s.zoneOre, 1, s.zoneGiga); // Zonen-Erz-Sammlung (Runde 3)
   const veteran = 1 + 0.04 * L('veteran') * Math.log10(1 + (s.totals?.blocks || 0));
 
+  const AUS = ausstellungBonus(s.curio); // Runde 49: ausgestellte Kuriositäten
   const BO = boonStats(s.run?.boon?.have, s.run?.boon?.theme); // Runde 34: Boni-Wahl für diesen Lauf
   ms.lootMult *= BO.loot; // Runde 46: Monster-Lauf
   const tw = s.kern && s.run ? tailwind(s) : 1; // Rückenwind am Laufstart nach einem Kernbruch
-  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s), cosmos: 1 + cosmosBonus(s).dmg, boon: BO.dmg };
+  const dmgParts = { pause: PAUSE_DMG, tw, teeth: Math.pow(1.15, L('teeth')), pick: Math.pow(1.3, L('pick')), smithy: 1 + 0.25 * L('smithy'), diamant: 1 + 0.15 * C('diamant'), swarm: 1 + 0.025 * L('swarm') * Math.sqrt(total), zahn: 1 + 0.1 * R('zahn'), ultra: Math.pow(1.5, U('u_dmg')), veteran, kern: ks.dmgMult, hero: heroDmg, zoo: zs.dmgMult, zone: zn.dmg, shiny: shinyDmg(s.fused), chal: ch?.dmgMult ?? 1, fame: fameDmg(s), curio: curioDmg(s) * (1 + AUS.kraft), cosmos: 1 + cosmosBonus(s).dmg, boon: BO.dmg };
   const dmg = Object.values(dmgParts).reduce((a, b) => a * b, 1);
   const biteInterval = Math.max(0.2, Math.pow(0.92, L('bite')) * BO.bite);
   const critChance = Math.min(0.6, BO.crit + 0.02 * L('critc') + 0.02 * C('gluecksbiss') + 0.01 * R('kleeblatt'));
@@ -378,7 +380,7 @@ export function computeStats(s: GameState): Stats {
     dmg,
     dmgParts,
     biteInterval,
-    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed) * BO.speed * weltFx(s).speed,
+    speed: 55 * Math.pow(1.12, L('wings')) * (1 + 0.05 * R('feder') + SB.speed) * zs.speedMult * zn.speed * wonderSpeed(s) * (1 + cosmosBonus(s).speed) * (1 + AUS.tempo) * BO.speed * weltFx(s).speed,
     critChance,
     critMult,
     valueMult: Math.pow(1.15, L('veins')) * (1 + SB.value),
@@ -408,7 +410,7 @@ export function computeStats(s: GameState): Stats {
     blitzCount: 5 + 2 * L('blitzzahl'),
     hammerEvery: 6 * Math.pow(0.85, L('hammertakt')),
     shinyChance: !on('shiny') ? 0 : 0.01 * Math.pow(2, U('u_shiny')) * (1 + 0.5 * L('glueckspilz')) * vs.shinyMult * (1 + 0.25 * R('krone')),
-    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * zs.shardMult * zn.shards,
+    shardMult: (1 + 0.1 * R('kompass')) * ks.shardMult * (1 + SB.shard) * (1 + AUS.karten) * zs.shardMult * zn.shards,
     zone: zn,
     zoneShare: zoneOreShare(L('zonenerz')),
     eventEvery: eventEvery(L('hoehlenkunde')),
@@ -433,7 +435,7 @@ export function computeStats(s: GameState): Stats {
     offlineEff: Math.min(OFFLINE_MAX, OFFLINE_BASE + OFFLINE_PER_NIGHT * L('night') + 0.1 * C('eule')),
     offlineCapH: 4 + 2 * L('dreams') + vs.offlineH + R('sanduhr') + cosmosBonus(s).offlineH + BO.offH,
     tailwind: tw,
-    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore) * BO.ore,
+    oreMult: tw * (1 + 0.2 * L('stall')) * (1 + 0.5 * C('schatz')) * (1 + 0.1 * R('muenze')) * Math.pow(1.5, U('u_val')) * vs.oreMult * ks.oreMult * heroOre * zs.oreMult * zn.ore * (1 + cosmosBonus(s).ore) * (1 + AUS.erz) * BO.ore,
     dps,
     build: buildStats(L, s.run?.layers || 0, C('goldhammer')),
     aoe: aoeStats(L),

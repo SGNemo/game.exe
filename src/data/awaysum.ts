@@ -64,7 +64,7 @@ export interface AwayTile {
   big?: boolean;
 }
 
-export interface OfflineExtra { shards?: number; giftPacks?: number; rainBalls?: number; stein?: number; holz?: number }
+export interface OfflineExtra { shards?: number; giftPacks?: number; rainBalls?: number; stein?: number; holz?: number; /** Runde 49: Kisten, die im Forscherhaus warten */ kisten?: number }
 
 /** Kacheln aus dem Vergleich: nur, was sich wirklich getan hat, wichtigstes zuerst. */
 export function awayTiles(a: AwaySnap, b: AwaySnap, off: OfflineExtra = {}): AwayTile[] {
@@ -83,6 +83,7 @@ export function awayTiles(a: AwaySnap, b: AwaySnap, off: OfflineExtra = {}): Awa
   add({ id: 'cards', icon: 'card', label: d('cards') === 1 ? 'neue Karte' : 'neue Karten', gain: d('cards'), color: '#c9a8ff', big: true });
   add({ id: 'packs', icon: 'pack', label: 'Packs geöffnet', gain: d('packs'), color: '#c9a8ff' });
   add({ id: 'gift', icon: 'gift', label: (off.giftPacks ?? 0) === 1 ? 'Geschenk-Pack' : 'Geschenk-Packs', gain: off.giftPacks ?? 0, sub: 'liegen bereit', color: '#c9a8ff' });
+  add({ id: 'kisten', icon: 'gift', label: (off.kisten ?? 0) === 1 ? 'Reise-Kiste' : 'Reise-Kisten', gain: off.kisten ?? 0, sub: 'im Forscherhaus', color: '#ffc870' });
   add({ id: 'rain', icon: 'ball', label: 'Willkommens-Kugeln', gain: off.rainBalls ?? 0, sub: 'warten im Trichter', color: 'var(--ore)' });
   add({ id: 'stein', icon: 'stone', label: 'Stein aus dem Steinbruch', gain: off.stein ?? 0, color: '#d8d0e8' });
   add({ id: 'holz', icon: 'wood', label: 'Holz aus dem Sägewerk', gain: off.holz ?? 0, color: '#e0a868' });

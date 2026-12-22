@@ -601,7 +601,7 @@ res.final = {
 };
 log(`Ende: ${line()} · Kernbrüche ${s.kern.count} · Teile ${JSON.stringify(res.final.parts)}`);
 if (process.env.PORTALS) console.log(`Portale: Stufe ${s.upgrades.portal || 0} · Ringe ${g.portals.cells.length} · Sprünge ${g.portals.jumps} · frei ${!!s.unlocked?.portal}`);
-if (process.env.EXPRANK) console.log(`Expedition: Ruf ${Math.floor(s.expRank.ruf)} · Aufträge ${s.expRank.done} · Ziele ${JSON.stringify(s.expLog)} · Brücken ${s.exp.bridges} · Fundstellen ${s.exp.finds} · Taschen ${s.exp.secured}`);
+if (process.env.EXPRANK) console.log(`Expedition: Ruf ${Math.floor(s.expRank.ruf)} · Reisen ${s.expRank.done} · Ziele ${JSON.stringify(s.expLog)} · Brücken ${s.exp.bridges} · Fundstellen ${s.exp.finds} · Taschen ${s.exp.secured}`);
 log(`${res.speed}× Echtzeit, ${((uhr() - t0) / 1000).toFixed(0)} s Rechenzeit`);
 if (process.env.PACKSRC) console.log('PACKSRC', JSON.stringify(packSrc), 'SHARDS(n)', JSON.stringify(shardSrc));
 console.log('GLUECK', JSON.stringify({ lose: s.gamble.scratched || 0, offen: s.gamble.tickets || 0, donWins: s.gamble.donWins || 0, donLost: s.gamble.donLost || 0, spins: s.gamble.spins, packsOpened: s.packsOpened }));

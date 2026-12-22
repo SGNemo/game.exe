@@ -2111,6 +2111,10 @@ def main():
     sprites_mine49.add_mine49(sheets)
     import sprites_kernlauf48  # Runde 48: Grabwurm und Bilder der Stollenkarte
     sprites_kernlauf48.add_kernlauf48(sheets)
+    import sprites_forscher49  # Runde 49: Forscherhaus, Reise-Kisten, Bilder der Reiseziele
+    sprites_forscher49.add_forscher49(sheets)
+    import sprites_skins49  # Runde 49: Körperfarben der Gem-Skins (seit der neuen Teig-Farbe verloren)
+    sprites_skins49.add_skins49(sheets)
     import sprites_mitte49  # Runde 49: Klangsteine
     sprites_mitte49.add_mitte49(sheets)
     import sprites_geode49  # Runde 49: Riesen-Geode und ihre Kristalle

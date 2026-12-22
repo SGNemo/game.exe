@@ -14,7 +14,7 @@ import {
   CABLE_COGS, CABLE_CRYSTAL, CABLE_WOOD, CAMP_COGS, CAMP_WOOD, DEEP_COGS, DEEP_CRYSTAL, GOAL_BY_ID, SECURE_TIME,
   cableLoot, cableMult, campRest, campShare, deepEvery, goalReward, pickGoal, pocketCost, pocketReward, pocketsFor, secureTimeMult, ultraExtra,
 } from '../data/expedition';
-import { MAX_RANK, RANKS, RUF, goalRuf, progressQuests, questText, rankOf, rankPerks, rewardText, rollQuest, type Quest, type QuestKind } from '../data/expquest';
+import { MAX_RANK, RANKS, RUF, goalRuf, rankOf, rankPerks } from '../data/expquest';
 import { BLOCK, type Field } from './field';
 import type { Pocket } from './expgen';
 import { glow, glowPx } from './glow';
@@ -46,13 +46,12 @@ export class ExpeditionPlus {
   private gondolaDir = 1;
   private needs: Need[] = [];
   private buildMsgT = 0;
-  private questT = 0;
   private perkRuf = -1;
   private perkCache = rankPerks(0);
 
   constructor(private g: Game) {}
 
-  // ---------------- Forscher-Ruf, Rang, Aufträge (Expedition 3) ----------------
+  // ---------------- Forscher-Ruf, Rang (Expedition 3) ----------------
   /** Rang-Vorteile (gecacht, ändern sich nur mit dem Ruf) */
   perks() {
     const ruf = this.g.s.expRank?.ruf || 0;
@@ -76,44 +75,6 @@ export class ExpeditionPlus {
       g.ring(cx, -10, '#f0c8ff', 50);
       sfx('epic');
       g.emit('stats');
-    }
-  }
-
-  /** Ereignis für Aufträge melden; fertige Aufträge zahlen sofort aus. */
-  note(kind: QuestKind, arg?: string, x?: number, y?: number) {
-    const g = this.g, e = g.s.expRank;
-    if (!e?.quests.length) return;
-    for (const q of progressQuests(e, kind, arg)) this.payQuest(q, x, y);
-  }
-
-  private payQuest(q: Quest, x?: number, y?: number) {
-    const g = this.g, s = g.s, e = s.expRank, r = q.reward;
-    e.done++;
-    if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
-    if (r.zahnrad) s.mats.zahnrad = (s.mats.zahnrad || 0) + r.zahnrad;
-    if (r.kristall) s.mats.kristall = (s.mats.kristall || 0) + r.kristall;
-    if (r.packs) { s.packs += r.packs; g.emitPack(); }
-    g.rewards.toast({ text: 'Auftrag erledigt: ' + questText(q), sub: `+${q.ruf} Ruf · ${rewardText(r)}`, color: '#f0c8ff' });
-    if (x !== undefined && y !== undefined) { g.confetti(x, y, 50); g.ring(x, y, '#f0c8ff', 28); }
-    sfx('win');
-    this.addRuf(q.ruf);
-    this.questT = 4; // kurz durchatmen, dann kommt der nächste Auftrag
-    g.emit('stats');
-  }
-
-  /** Freie Auftrags-Plätze auffüllen */
-  fillQuests() {
-    const g = this.g, s = g.s, e = s.expRank, ex = g.st.expedition;
-    if (!e || !isUnlocked(s, 'expedition')) return;
-    const ctx = {
-      depth: Math.max(s.run?.maxDepth || 0, g.field ? g.field.depth0 : 0),
-      wing: ex.wing > 0, scanner: ex.scanner > 0, goals: ex.goal > 0,
-    };
-    const slots = this.perks().slots;
-    while (e.quests.length < slots) {
-      const q = rollQuest(ctx, e.done, e.quests);
-      if (!q) break;
-      e.quests.push(q);
     }
   }
 
@@ -233,7 +194,6 @@ export class ExpeditionPlus {
       if (k.mode === 'sleep') k.rest -= dt * faster;
     }
     this.campUsed = used;
-    if ((this.questT -= dt) <= 0) { this.questT = 2; this.fillQuests(); }
     if (f.appear < 1) return;
     this.fxT -= dt;
     this.buildMsgT -= dt;
@@ -346,7 +306,6 @@ export class ExpeditionPlus {
       color: water ? '#7ac8ff' : '#a0f070',
     });
     this.addRuf(RUF.pocket, x, y);
-    this.note('secure', undefined, x, y);
     g.emit('field');
   }
 
@@ -407,8 +366,6 @@ export class ExpeditionPlus {
     sfx(first ? 'epic' : 'relic');
     g.banner = { text: (first ? 'Neu entdeckt: ' : '') + def.name + '!', sub: parts.join(' · '), life: 3.6, color: def.color, keep: first };
     this.addRuf(goalRuf(kind), x, y);
-    this.note('goal', kind, x, y);
-    this.note('anygoal', undefined, x, y);
     g.emit('stats');
   }
 

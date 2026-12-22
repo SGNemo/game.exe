@@ -20,6 +20,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.336)
+
+- [x] Forscher-Reisen statt Aufträgen, Forscherhaus im Dorf, Ausstellungs-Regal für Kuriositäten, Geschenk je 20 Erfolge, Farben der Gem-Skins repariert.
+- Ideen: kleine Begebenheit unterwegs (Postkarte vom Trupp), Andenken je Ziel fürs Regal.
+
 ## Runde 49: Mitte des Spiels (40 m bis zum 1. Kernbruch)
 
 Gemessen (Turbo, klug/oft): bis 70 m kommt oft etwas Neues, danach nur noch Sägewerk (75 m) und „Kern in Sicht“ (100 m), dann 50 bis 60 min nichts bis zum Kernbruch.

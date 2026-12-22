@@ -22,6 +22,7 @@ import { RectBatch } from './batch';
 import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
+import { Reisen } from './reisen';
 import { outlined } from './label';
 import { chasmCenter, chasmJob, paintUnexplored, veilJob, vnoise } from './chasmart';
 import { sliceValue, type Job } from './slicejob';
@@ -60,8 +61,9 @@ export class Expedition {
 
   /** Expedition 2 (Runde 6): Basislager, Seilbahn, Ziele, Tiefen-Scanner, Taschen */
   plus: ExpeditionPlus;
+  reisen: Reisen; // Runde 49
 
-  constructor(private g: Game) { this.plus = new ExpeditionPlus(g); }
+  constructor(private g: Game) { this.plus = new ExpeditionPlus(g); this.reisen = new Reisen(g); }
 
   /** Holz, das eine wartende Hängebrücke braucht: Leitern, Brücken und Fallen lassen so viel liegen. */
   woodReserve(): number {
@@ -183,14 +185,13 @@ export class Expedition {
     g.sparkle(x, y, found ? 16 : 6);
     if (g.onScreen(x, y)) sfx('relic', found ? 1.2 : 1);
     this.plus.addRuf(found ? RUF.found : RUF.find, x, y);
-    this.plus.note('finds', undefined, x, y);
-    if (found) this.plus.note('found', undefined, x, y);
     g.emit('stats');
   }
 
   // ---------------- Ablauf ----------------
   update(dt: number) {
     this.sync();
+    this.reisen.update(dt);
     const g = this.g, f = g.field;
     if (f.appear < 1) return;
     this.fxT -= dt;
@@ -260,7 +261,6 @@ export class Expedition {
     g.shake = Math.max(g.shake, 4);
     sfx('win');
     this.plus.addRuf(RUF.bridge, x, y);
-    this.plus.note('bridges', undefined, x, y);
     const ar = f.arealOf(k === 0 ? -1 : 1);
     g.banner = ar
       ? { text: `Areal offen: ${ar.name}`, sub: `${ar.text} · Loot dort ×${fmt(f.wing.loot)}`, life: 4, color: '#ffe08a' }
