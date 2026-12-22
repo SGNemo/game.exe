@@ -65,6 +65,7 @@ export class Surface {
     const st = Math.min(SURFACE_STAGES.length - 1, Math.floor(this.level + 1e-9));
     if (this.g.headless) { this.seenStage = st; this.seenBiome = this.biome.id; return; }
     // Runde 49: neue Welt nach einem Weltenbruch: die Karawane kommt in einer ganz anderen Gegend an
+    this.g.weltOben.prepare();
     const wid = this.g.weltOben.id, neu = this.seenWelt !== null && wid !== '' && wid !== this.seenWelt;
     this.seenWelt = wid;
     if (neu && wid) {
@@ -384,8 +385,10 @@ export class Surface {
         for (let r = r0; r <= r1; r++) {
           const al = auroraFall(((r + 0.5) * AURORA_PX + AURORA_Y - y) / h) * (0.3 + 0.7 * k) * 0.13;
           if (al <= 0) continue;
-          const o = (r * n + q) * 4, was = d[o + 3] / 255, sum = Math.min(1, was + al);
-          for (let e = 0; e < 3; e++) d[o + e] = (d[o + e] * was + col[band][e] * al) / sum;
+          const o = (r * n + q) * 4, C = col[band];
+          if (!d[o + 3]) { d[o] = C[0]; d[o + 1] = C[1]; d[o + 2] = C[2]; d[o + 3] = al * 255; continue; }
+          const was = d[o + 3] / 255, sum = Math.min(1, was + al);
+          d[o] = (d[o] * was + C[0] * al) / sum; d[o + 1] = (d[o + 1] * was + C[1] * al) / sum; d[o + 2] = (d[o + 2] * was + C[2] * al) / sum;
           d[o + 3] = sum * 255;
         }
       }

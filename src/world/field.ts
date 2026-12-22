@@ -429,11 +429,13 @@ export class Field {
    * der Platz kommt aus der Saat. Gibt false zurück, wenn kein Platz frei ist (dann eben in einer späteren Ebene).
    */
   plantGeode(art: GeodeArt): boolean {
+    const form = geodeCells(0, 0);
     let best = Infinity, bx = 0, by = 0;
     for (let y = 3; y + GEODE_H < this.rows; y++) for (let x = 1; x + GEODE_W < this.cols; x++) {
       let cost = geodeHash(this.seed, y * 211 + x) * 7 + Math.max(0, 6 - y) + Math.abs(x + 4 - Math.floor(this.cols / 2)) * 0.12;
-      for (const [cx, cy] of geodeCells(x, y)) {
-        const i = this.at(cx, cy), sp = this.special[i];
+      for (const [dx, dy] of form) {
+        if (cost >= best) break; // wird nur teurer
+        const cx = x + dx, cy = y + dy, i = this.at(cx, cy), sp = this.special[i];
         if (this.inShaft(cx) || this.sideOf(i) || this.isChasm(i) || this.edge[i] || this.link[i] >= 0 || this.build[i] || this.pocketLock[i]
           || (sp && !GEODE_OVER.has(sp))) { cost = Infinity; break; }
         if (this.solid[i] || !(this.hp[i] > 0)) cost += 0.9;
