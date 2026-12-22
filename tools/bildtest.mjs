@@ -26,7 +26,7 @@ const srv = createServer((q, r) => {
 });
 await new Promise(r => srv.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${srv.address().port}/`;
-const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const br = await chromium.launch({ executablePath: process.env.BROWSER_PFAD || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let schlecht = 0;
 /** Spielstand als .json oder gepackter Test-Stand aus tools/staende/. */
 const lies = p => { const o = JSON.parse(p.endsWith('.gz') ? gunzipSync(readFileSync(p)).toString() : readFileSync(p, 'utf8')); return o.save ?? o; };
