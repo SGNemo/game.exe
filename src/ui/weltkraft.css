@@ -1,0 +1,12 @@
+/* Runde 47: Weltenkraft neben dem Kugel-Knopf. Farbe der Welt nur als Streifen links und im Lade-Balken. */
+#weltkraft { position: absolute; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 10px; min-height: 0; padding: 5px 14px 5px 12px; overflow: hidden; text-align: left; background: rgba(30, 18, 51, .9); border-color: var(--line); box-shadow: inset 4px 0 0 var(--wk, #a78bff), var(--bevel); }
+#weltkraft[hidden] { display: none; }
+#weltkraft > span, #weltkraft > b, #weltkraft > small { position: relative; }
+#weltkraft .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--wk, #a78bff); opacity: .16; transition: width .4s; }
+#weltkraft .wk-ico { grid-row: 1 / 3; }
+#weltkraft canvas { width: calc(40px * var(--ui)); height: calc(36px * var(--ui)); image-rendering: pixelated; display: block; }
+#weltkraft b { font: calc(14px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
+#weltkraft small { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: var(--dim); white-space: nowrap; }
+#weltkraft.ready { border-color: var(--ore); }
+#weltkraft.ready small { color: var(--ore); }
+body.cine #weltkraft { display: none !important; }

@@ -7,6 +7,7 @@ import type { Game } from '../world/game';
 import { closeModal } from './modal';
 import { openWeltRaum, zieleHtml } from './weltraum';
 import { WELT_ARTEN, weltArt } from '../data/weltfx';
+import { regelOf } from '../data/weltregel';
 import { URSTAUB, weltZiele } from '../data/weltziele';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 
@@ -24,12 +25,14 @@ export function weltSectionHtml(game: Game): string {
       ? `<p><b style="color:#c9b8ff">Die Welt kann brechen!</b> Jetzt: <b>${fmt(gain)} Urkristalle</b>. Wartest du noch einen Kernbruch: ${fmt(next)}.</p>`
       : `<p><b style="color:#c9b8ff">Bereit.</b> Erreiche den Kern (wie beim Kernbruch), dann kannst du die Welt brechen: ${fmt(gain)} Urkristalle, einen Kernbruch später ${fmt(next)}.</p>`;
   const art = weltArt(s), after = WELT_ARTEN[w.n % WELT_ARTEN.length];
+  const rNext = regelOf(after.id)!, rNow = regelOf(art?.id);
   return `
     <p>Die große Stufe über dem Kernbruch. Ein Weltenbruch ist ein Kernbruch, bei dem <b>auch der Kern von vorn</b> anfängt. Dafür gibt es <b>Urkristalle</b> für Dauer-Upgrades in der Kristallgrotte. In der neuen Welt warten Urkristall-Drusen und vier eigene Ziele.</p>
     <div class="wb-prog">${prog}</div>
     ${status}
-    <p>Die nächste Welt: <b style="color:${after.color}">${after.name}</b>, ${after.perk}.</p>
-    ${art ? `<h3 style="color:${art.color}">Ziele der ${art.name}</h3><p>Vorteil: ${art.perk}. Drusen im Feld geben Urstaub (${w.staub} / ${URSTAUB} bis zum nächsten Urkristall).</p>${zieleHtml(game)}` : ''}
+    <p>Die nächste Welt: <b style="color:${after.color}">${after.name}</b>, ${after.perk}.<br><b>${rNext.name}:</b> ${rNext.text}</p>
+    ${w.n ? '' : '<p><b style="color:#c9b8ff">Neu ab dem ersten Weltenbruch:</b> die Weltenkraft. Ein Kristall neben den Kugeln lädt sich auf, ein Klick löst die Kraft deiner Welt aus.</p>'}
+    ${art ? `<h3 style="color:${art.color}">Ziele der ${art.name}</h3><p><b>${rNow!.name}:</b> ${rNow!.text}</p><p>Vorteil: ${art.perk}. Drusen im Feld geben Urstaub (${w.staub} / ${URSTAUB} bis zum nächsten Urkristall).</p>${zieleHtml(game)}` : ''}
     ${art && weltZiele(s).some(z => !z.done) ? '<p style="color:var(--dim)">Offene Ziele verfallen beim Weltenbruch, die nächste Welt bringt neue.</p>' : ''}
     <div class="wb-keep">
       <div><b style="color:#ff9a8a">Fängt von vorn an</b>alles vom Kernbruch, dazu Kern-Baum, Kernsplitter, Erinnerung, Rückenwind und die Kern-Tiefe.</div>
@@ -77,7 +80,7 @@ export function weltenbruch(game: Game) {
       if (!game.hold) return;
       game.hold = false;
       const a = weltArt(s);
-      game.banner = { text: a ? `Willkommen in der ${a.name}!` : 'Eine neue Welt!', sub: a ? `${a.perk}. Der Kern liegt wieder flach.` : 'Der Kern liegt wieder flach. Viel Glück!', life: 6, color: a?.color ?? '#c9b8ff' };
+      game.banner = { text: a ? `Willkommen in der ${a.name}!` : 'Eine neue Welt!', sub: a ? `${regelOf(a.id)!.name}: ${regelOf(a.id)!.text}` : 'Der Kern liegt wieder flach. Viel Glück!', life: 6, color: a?.color ?? '#c9b8ff' };
     }), (BREAK_END - BREAK_PEAK) * 1000 * 0.75);
   }, BREAK_PEAK * 1000);
 }
