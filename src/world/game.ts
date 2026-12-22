@@ -74,6 +74,7 @@ import { Fog } from './fog';
 import { RectBatch } from './batch';
 import { glow, glow as softGlow } from './glow';
 import { LuckSystem } from './luck';
+import { RaceGame } from './rennen';
 import { DiceGame } from './wuerfel';
 import { JackpotPot } from './jackpot';
 import { PlinkoExtras, type Ball, type Peg } from './plinko';
@@ -545,6 +546,8 @@ export class Game {
   luck: LuckSystem = new LuckSystem(this);
   /** Runde 40: Würfelbecher am Spieltisch der Spielstube (src/world/wuerfel.ts). */
   dice: DiceGame = new DiceGame(this);
+  /** Runde 50: Krümel-Rennen an der Wand der Spielstube (nur mit Grafik). */
+  race: RaceGame = new RaceGame(this);
   /** Runde 43b: Jackpot-Topf in der Spielstube (src/world/jackpot.ts). */
   pot: JackpotPot = new JackpotPot(this);
   /** Runde 9: Tiefbrett (zweites Plinko-Brett unter dem ersten, Endgame) */
@@ -3766,7 +3769,7 @@ export class Game {
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
-    if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk') this.onPlace?.('gamble'); this.userActed(); return true; }
+    if (this.boardHall.stube.click(x, y)) { if (sh === 'dice' || sh === 'pot' || sh === 'kiosk' || sh === 'race') this.onPlace?.('gamble'); this.userActed(); return true; }
     if (this.monsters.click(x, y)) return true;
     if (this.pets.click(x, y)) { this.userActed(); return true; }
     if (this.zoo.click(x, y)) { this.userActed(); return true; }
@@ -4503,6 +4506,7 @@ export class Game {
     this.deep.update(dt);
     this.luck.update(dt);
     this.dice.update(dt);
+    this.race.update(dt);
     this.pot.update(dt);
 
     this.chute.update(dt);
