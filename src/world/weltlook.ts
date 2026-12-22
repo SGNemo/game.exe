@@ -169,6 +169,10 @@ export function inlayAt(id: WeltId, x: number, y: number): number {
   return h3(x, y, 472) > 0.93 ? 2 : 1;
 }
 
+/** Höchstens so viele Gesteins-Leinwände (16×16 Zellen) im Speicher. */
+const MAX_PAGES = 48;
+const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+
 // ---------------- Welt ----------------
 interface Spot { x: number; y: number; img: HTMLCanvasElement; flip: boolean; top: boolean; lit: boolean; i: number }
 
@@ -190,31 +194,42 @@ export class WeltLook {
 
   get look(): Look | null { const id = this.id; return id ? LOOKS[id] : null; }
 
-  /** Gestein einer Zelle (x, y = linke obere Ecke im Bild; cx, cy = Zelle im ganzen Untergrund). */
+  /**
+   * Gestein einer Zelle (x, y = linke obere Ecke im Bild; cx, cy = Zelle im ganzen Untergrund). Das Bild je Zelle wird
+   * einmal gerechnet und liegt mit 16×16 Nachbarn in einer Leinwand: ein Zeichen-Aufruf je Zelle statt Hunderten.
+   */
   paintRock(ctx: Ctx, x: number, y: number, cx: number, cy: number) {
     const id = this.id;
     if (!id) return;
-    const L = LOOKS[id], X = cx * BLOCK, Y = cy * BLOCK;
-    const pa = ctx.globalAlpha;
-    let any = 0;
-    for (let j = 0; j < BLOCK; j += 4) for (let i = 0; i < BLOCK; i += 4) {
-      const p = 0.3 + 0.7 * patchAt(X + i + 2, Y + j + 2); // überall ein Hauch, in Flecken deutlich
-      any = Math.max(any, p);
-      if (p < 0.05) continue;
-      ctx.globalAlpha = pa * L.rockA * Math.round(p * 6) / 6;
-      ctx.fillStyle = L.rock;
-      ctx.fillRect(x + i, y + j, 4, 4);
+    if (this.pagesOf !== id) { this.pagesOf = id; this.pages.clear(); }
+    const px = cx >> 4, py = cy >> 4, key = px + ',' + py, sx = cx & 15, sy = cy & 15;
+    let pg = this.pages.get(key);
+    if (!pg) {
+      if (this.pages.size >= MAX_PAGES) this.pages.delete(this.pages.keys().next().value!);
+      const c = document.createElement('canvas');
+      c.width = c.height = 16 * BLOCK;
+      this.pages.set(key, pg = { c, x: c.getContext('2d')!, done: new Uint8Array(256) });
     }
-    if (any > 0.5) for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
-      const k = inlayAt(id, X + i, Y + j);
-      if (k < 0) continue;
-      const p = patchAt(X + i, Y + j);
-      if (p < 0.3) continue;
-      ctx.globalAlpha = pa * (k === 0 ? 0.45 : k === 1 ? 0.7 : 0.9) * Math.min(1, p * 1.2);
-      ctx.fillStyle = L.vein[k];
-      ctx.fillRect(x + i, y + j, 1, 1);
+    if (!pg.done[sy * 16 + sx]) { pg.done[sy * 16 + sx] = 1; this.paintCell(pg.x, id, sx * BLOCK, sy * BLOCK, cx * BLOCK, cy * BLOCK); }
+    ctx.drawImage(pg.c, sx * BLOCK, sy * BLOCK, BLOCK, BLOCK, x, y, BLOCK, BLOCK);
+  }
+  private pages = new Map<string, { c: HTMLCanvasElement; x: CanvasRenderingContext2D; done: Uint8Array }>();
+  private pagesOf = '';
+  private cellImg: ImageData | null = null;
+  private paintCell(c: CanvasRenderingContext2D, id: WeltId, x: number, y: number, X: number, Y: number) {
+    const L = LOOKS[id], rock = rgb(L.rock), vein = L.vein.map(rgb), im = (this.cellImg ??= c.createImageData(BLOCK, BLOCK)), d = im.data;
+    const row = [0, 0, 0, 0]; // Fleck-Stärke in 4er-Schritten
+    let p = 0;
+    for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
+      const o = (j * BLOCK + i) * 4;
+      if (!(i & 3)) p = (j & 3) ? row[i >> 2] : (row[i >> 2] = patchAt(X + i + 2, Y + j + 2));
+      const at = L.rockA * Math.round((0.3 + 0.7 * p) * 6) / 6; // überall ein Hauch, in Flecken deutlich
+      const k = p < 0.3 ? -1 : inlayAt(id, X + i, Y + j);
+      const av = k < 0 ? 0 : (k === 0 ? 0.45 : k === 1 ? 0.7 : 0.9) * Math.min(1, p * 1.2), A = av + at * (1 - av);
+      for (let q = 0; q < 3; q++) d[o + q] = Math.round(((k < 0 ? 0 : vein[k][q] * av) + rock[q] * at * (1 - av)) / A);
+      d[o + 3] = Math.round(A * 255);
     }
-    ctx.globalAlpha = pa;
+    c.putImageData(im, x, y);
   }
 
   /** Rückwand (einmal je Feld): Farbton bei gleicher Helligkeit, dazu ferne, dunkle Gruppen der Welt-Dinge. */
