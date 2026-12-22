@@ -20,7 +20,7 @@ import { Zielfach } from './zielfach';
 import { outlined } from './label';
 import { CoinShower } from './coinshower';
 import { glowPx } from './glow';
-import { coinBurst, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
+import { coinBurst, guestPlays, LEAVE_COINS, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
 
 export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet';
 export interface Ball {
@@ -445,7 +445,7 @@ export class PlinkoExtras {
     // Automat: Freispiele laufen von selbst. Münzen (Runde 43, Wunsch der Person): lange nur von Hand, ein Gast dreht
     // sie erst, wenn du länger weg bist; spät im Spiel (data/gamblehand.ts) wieder von selbst. Bot: immer sofort.
     if (!this.spin && this.freeLeft > 0 && this.slotOn()) { this.freeLeft--; this.startSpin(false, true); }
-    else if (!this.spin && s.gamble.tokens > 0 && this.slotOn() && mayAutoPlay(s, g.awaySec, g.headless)) { s.gamble.tokens--; this.startSpin(false); }
+    else if (!this.spin && s.gamble.tokens > 0 && this.slotOn() && guestPlays(s, g.awaySec, g.headless, s.gamble.tokens, MAX_TOKENS, LEAVE_COINS)) { s.gamble.tokens--; this.startSpin(false); }
     if (!g.headless) this.shower.update(dt);
     const sp = this.spin;
     if (sp) {
@@ -661,7 +661,7 @@ export class PlinkoExtras {
     const { cx, cy, h } = this.slotBox();
     // Runde 43: Münzen warten auf dich (lange nur von Hand): sanfter warmer Schein und ein Hinweis
     const gs = this.g.s.gamble;
-    if (gs.tokens > 0 && !this.spin && !mayAutoPlay(this.g.s, this.g.awaySec, this.g.headless)) {
+    if (gs.tokens > 0 && !this.spin && !mayAutoPlay(this.g.s, 0, this.g.headless)) {
       glowPx(ctx, cx, cy, 46, 'warm', 0.35 + 0.12 * Math.sin(t * 1.6));
       ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
       outlined(ctx, 'Klick: drehen!', cx, cy - h / 2 - 20 + Math.round(Math.sin(t * 2) * 1.5));
