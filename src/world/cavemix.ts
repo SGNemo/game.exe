@@ -117,22 +117,26 @@ export interface MixField {
   /** Runde 17: Höhlen-Art (Id) eines Areals hinter der Schlucht ('' = keins) */
   arealCave?(x: number, y: number): string;
   wing?: { ar?: [string, string] };
+  /** Runde 48: Gegend der Stollenkarte: diese Seitenhöhle füllt den größten Teil der Ebene ('' = keine) */
+  ortCave?: string;
 }
+/** Runde 48: ab diesem Rausch-Wert liegt die Gegend der Stollenkarte (darunter die normale Höhle der Tiefe). */
+const ORT_FROM = 0.36;
 
 /** Fertige Karte eines Feldes: je 4×4-Teil die Höhlen-Art. Wird je Feld nur einmal gerechnet. */
 export class CaveMap {
   key = '';
   w = 0; h = 0;
   data = new Uint8Array(0);
-  private cols = -1; private rows = -1; private depth0 = NaN; private span = NaN; private ar0 = ''; private ar1 = '';
+  private cols = -1; private rows = -1; private depth0 = NaN; private span = NaN; private ar0 = ''; private ar1 = ''; private ort = '';
 
   /** Karte passend zum Feld halten (neu rechnen, wenn Feld wächst oder eine neue Ebene kommt). */
   sync(f: MixField): this {
     // schneller Vergleich ohne Text: wird je Bild für viele Zellen gefragt
-    const ar = f.wing?.ar, a0 = ar?.[0] ?? '', a1 = ar?.[1] ?? '';
-    if (f.cols === this.cols && f.rows === this.rows && f.depth0 === this.depth0 && f.span === this.span && a0 === this.ar0 && a1 === this.ar1) return this;
-    this.cols = f.cols; this.rows = f.rows; this.depth0 = f.depth0; this.span = f.span; this.ar0 = a0; this.ar1 = a1;
-    this.key = `${f.cols}|${f.rows}|${f.depth0}|${f.span}|${ar?.join(',') ?? ''}`;
+    const ar = f.wing?.ar, a0 = ar?.[0] ?? '', a1 = ar?.[1] ?? '', ort = f.ortCave ?? '';
+    if (f.cols === this.cols && f.rows === this.rows && f.depth0 === this.depth0 && f.span === this.span && a0 === this.ar0 && a1 === this.ar1 && ort === this.ort) return this;
+    this.cols = f.cols; this.rows = f.rows; this.depth0 = f.depth0; this.span = f.span; this.ar0 = a0; this.ar1 = a1; this.ort = ort;
+    this.key = `${f.cols}|${f.rows}|${f.depth0}|${f.span}|${ar?.join(',') ?? ''}${ort ? '|' + ort : ''}`;
     this.build(f);
     return this;
   }
@@ -149,6 +153,7 @@ export class CaveMap {
     const wave = col(x => vnoise1(x / 5, 31) - 0.5), wave2 = col(x => vnoise1(x / 1.6, 32) - 0.5);
     const p1 = new RowNoise(col(x => x / 6.5), 33), p2 = new RowNoise(col(x => x / 2.2), 34);
     const r1 = new RowNoise(col(x => x / 4.5), 35), r2 = new RowNoise(col(x => x / 5), 36);
+    const ort = f.ortCave ? SIDE_CAVES.findIndex(c => c.id === f.ortCave) : -1;
     const areal = new Int16Array(f.cols), wing = new Uint8Array(f.cols);
     for (let sy = 0; sy < h; sy++) {
       if (sy % SUB === 0) {
@@ -167,7 +172,9 @@ export class CaveMap {
         if (areal[x] >= 0) { data[o] = CAVES.length + areal[x]; continue; }
         const dith = (hash(dithX[sx], d16, 91) % 1000) / 1000 - 0.5;
         const base = caveIndex(Math.max(0, d + (wave[sx] * 2 * amp + wave2[sx] * 1.2 + dith * 0.9)));
-        if (!pockets || p1.at(sx) * 0.78 + p2.at(sx) * 0.22 + dith * 0.04 < (wing[x] ? POCKET_WING : POCKET_MAIN)) { data[o] = base; continue; }
+        const pn = pockets ? p1.at(sx) * 0.78 + p2.at(sx) * 0.22 + dith * 0.04 : 0;
+        if (ort >= 0 && pn >= ORT_FROM) { data[o] = CAVES.length + ort; continue; }
+        if (!pockets || pn < (wing[x] ? POCKET_WING : POCKET_MAIN)) { data[o] = base; continue; }
         const rx = wxs[sx] + (r1.row(dv / 4).at(sx) - 0.5) * 2 * REGION_WARP_X + dith * 1.3;
         const ry = dv + (r2.row(dv / 3.5).at(sx) - 0.5) * 2 * REGION_WARP_D + dith * 1;
         data[o] = pocketCave(base, Math.floor(rx / 14), Math.floor(ry / 12));

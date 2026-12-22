@@ -17,6 +17,7 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-ultra': ['Ultra', 'Ultra-Punkte für dauerhafte Verbesserungen ausgeben'],
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
   'btn-more': ['Mehr', 'Aufgaben, Schätze, Album und Erfolge'],
+  'btn-karte': ['Karte', 'Stollenkarte: Such dir aus, durch welche Gegend es nach unten geht'],
   'btn-boon': ['Bonus', 'Thema und Boni für diesen Lauf. Gilt bis zum nächsten Kernbruch'],
 };
 

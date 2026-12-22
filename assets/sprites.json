@@ -229563,6 +229563,328 @@
           "fps": 1
         }
       }
+    },
+    "wurm": {
+      "file": "sprites/wurm.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 76,
+      "animations": {
+        "jung_side": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 9
+        },
+        "jung_down": {
+          "frames": [
+            2,
+            3
+          ],
+          "fps": 9
+        },
+        "jung_up": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "jung_idle": {
+          "frames": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 2
+        },
+        "jung_eat": {
+          "frames": [
+            11,
+            12,
+            13,
+            14
+          ],
+          "fps": 6
+        },
+        "jung_body": {
+          "frames": [
+            15,
+            16,
+            17
+          ],
+          "fps": 0
+        },
+        "jung_tail": {
+          "frames": [
+            18
+          ],
+          "fps": 0
+        },
+        "stein_side": {
+          "frames": [
+            19,
+            20
+          ],
+          "fps": 9
+        },
+        "stein_down": {
+          "frames": [
+            21,
+            22
+          ],
+          "fps": 9
+        },
+        "stein_up": {
+          "frames": [
+            23
+          ],
+          "fps": 0
+        },
+        "stein_idle": {
+          "frames": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "fps": 2
+        },
+        "stein_eat": {
+          "frames": [
+            30,
+            31,
+            32,
+            33
+          ],
+          "fps": 6
+        },
+        "stein_body": {
+          "frames": [
+            34,
+            35,
+            36
+          ],
+          "fps": 0
+        },
+        "stein_tail": {
+          "frames": [
+            37
+          ],
+          "fps": 0
+        },
+        "zahnrad_side": {
+          "frames": [
+            38,
+            39
+          ],
+          "fps": 9
+        },
+        "zahnrad_down": {
+          "frames": [
+            40,
+            41
+          ],
+          "fps": 9
+        },
+        "zahnrad_up": {
+          "frames": [
+            42
+          ],
+          "fps": 0
+        },
+        "zahnrad_idle": {
+          "frames": [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48
+          ],
+          "fps": 2
+        },
+        "zahnrad_eat": {
+          "frames": [
+            49,
+            50,
+            51,
+            52
+          ],
+          "fps": 6
+        },
+        "zahnrad_body": {
+          "frames": [
+            53,
+            54,
+            55
+          ],
+          "fps": 0
+        },
+        "zahnrad_tail": {
+          "frames": [
+            56
+          ],
+          "fps": 0
+        },
+        "glibber_side": {
+          "frames": [
+            57,
+            58
+          ],
+          "fps": 9
+        },
+        "glibber_down": {
+          "frames": [
+            59,
+            60
+          ],
+          "fps": 9
+        },
+        "glibber_up": {
+          "frames": [
+            61
+          ],
+          "fps": 0
+        },
+        "glibber_idle": {
+          "frames": [
+            62,
+            63,
+            64,
+            65,
+            66,
+            67
+          ],
+          "fps": 2
+        },
+        "glibber_eat": {
+          "frames": [
+            68,
+            69,
+            70,
+            71
+          ],
+          "fps": 6
+        },
+        "glibber_body": {
+          "frames": [
+            72,
+            73,
+            74
+          ],
+          "fps": 0
+        },
+        "glibber_tail": {
+          "frames": [
+            75
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "karte_icon": {
+      "file": "sprites/karte_icon.png",
+      "frameW": 26,
+      "frameH": 26,
+      "frames": 15,
+      "animations": {
+        "gold": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "nest": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "pilz": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "schatz": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "pulver": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "kristall": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        },
+        "rast": {
+          "frames": [
+            6
+          ],
+          "fps": 0
+        },
+        "holz": {
+          "frames": [
+            7
+          ],
+          "fps": 0
+        },
+        "frage": {
+          "frames": [
+            8
+          ],
+          "fps": 0
+        },
+        "karte": {
+          "frames": [
+            9
+          ],
+          "fps": 0
+        },
+        "thema": {
+          "frames": [
+            10
+          ],
+          "fps": 0
+        },
+        "brett": {
+          "frames": [
+            11
+          ],
+          "fps": 0
+        },
+        "welt": {
+          "frames": [
+            12
+          ],
+          "fps": 0
+        },
+        "kern": {
+          "frames": [
+            13
+          ],
+          "fps": 0
+        },
+        "wurm": {
+          "frames": [
+            14
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {

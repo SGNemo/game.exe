@@ -363,3 +363,5 @@ Neu gemalt mit gleichen Namen: `fame_statue`, `ruhmeshalle`, `fame_wing`, `slot_
 `stube` (Runde 47, `tools/sprites_stube47.py`): Bude, Lampe, Pflanze, Regal und Plakate mit gleichen Namen neu gemalt.
 
 `los_papier`, `los_treffer`, `scratch_cover` (Runde 47, `tools/sprites_los47.py`): Rubbellos neu gemalt.
+
+`wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
