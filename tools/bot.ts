@@ -324,6 +324,7 @@ const res = {
   depthAt: {} as Record<number, number>,
   pctAt: {} as Record<number, number>,
   kernAt: [] as number[],
+  layerLog: [] as [number, number, number, number][], // Runde 51: jede Ebene: Zeit, Kernbrüche, Ebene, Tiefe oben
   weltAt: [] as number[], // Weltenbrüche (nur mit --welt)
   lvlAt: {} as Record<number, number>,     // Spieler-Level -> Spielzeit (s)
   unlockAt: {} as Record<string, number>,  // Freischaltung -> Spielzeit (s)
@@ -400,7 +401,7 @@ function track() {
   const ph = P.phaseOf(s);
   if (ph !== lastPh) { lastPh = ph; log(`=== Phase: ${P.PHASES[ph].name}`); }
   if (g.field.layer !== lastLayer) {
-    lastLayer = g.field.layer; log(`Ebene ${g.field.layer + 1} (${g.field.depth0} m) · ${line()}`);
+    lastLayer = g.field.layer; res.layerLog.push([Math.round(t), s.kern.count, g.field.layer + 1, g.field.depth0]); log(`Ebene ${g.field.layer + 1} (${g.field.depth0} m) · ${line()}`);
     if (process.env.DIAG) {
       const st: any = g.st;
       log(`    dmg ${fmt(st.dmg)} biss ${fmt(st.biteInterval)} krit ${fmt(st.critMult)} reach ${fmt(st.hardReach)} val ${fmt(st.valueMult)} oreM ${fmt(st.oreMult)} bin ${fmt(st.binMult)} kern ${JSON.stringify(s.kern.ups)} zoo ${JSON.stringify(s.zoo.animals)}`);

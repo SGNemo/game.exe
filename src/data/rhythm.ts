@@ -6,11 +6,12 @@
 /** Bis hier bleibt jeder Laufstart leicht, ab RISE_TO wirkt der Verlauf ganz. */
 export const RISE_FROM = 10;
 export const RISE_TO = 60;
-/** Ab diesem Anteil des Rekords ist die Härte wie immer (die letzten Meter waren schon zäh genug). */
-export const EVEN_SHARE = 0.9;
+/** Ab diesem Anteil des Rekords ist die Härte wie immer. Runde 51: bis kurz hinter den Rekord (vorher 0,9), damit sich
+ * die Zeit auf die letzten Ebenen verteilt statt auf eine einzige. */
+export const EVEN_SHARE = 1.05;
 const env = Number((globalThis as { SIM_RH?: string }).SIM_RH);
 /** So stark wird der Abstand zur Härte am Rekord zusammengedrückt (0 = gar nicht, 1 = überall so hart wie dort). */
-export const FLATTEN = Number.isFinite(env) ? env : 0.5;
+export const FLATTEN = Number.isFinite(env) ? env : 0.75;
 
 /** Härte-Faktor in `depth` m, wenn der tiefste Kern bisher bei `best` m lag (0 = erster Lauf). `hp` = normale Härte. */
 export function rhythmHp(depth: number, best: number, hp: (d: number) => number): number {

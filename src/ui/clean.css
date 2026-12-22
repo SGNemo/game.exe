@@ -130,6 +130,10 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 13px; let
 #layerbar #lbname { flex: none; }
 #layerbar .lbtrack { flex: 1; min-width: calc(40px * var(--ui)); height: calc(8px * var(--ui)); background: #120b20; box-shadow: inset 0 0 0 calc(1px * var(--ui)) var(--line); position: relative; overflow: hidden; }
 #layerbar .lbtrack i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(90deg, #8f63e0 0 calc(6px * var(--ui)), #7a52c8 calc(6px * var(--ui)) calc(8px * var(--ui))); transition: width .4s; }
+/* Runde 51: Etappen bei 25/50/75 % */
+#layerbar .lbtrack u { position: absolute; top: 0; bottom: 0; width: calc(4px * var(--ui)); margin-left: calc(-2px * var(--ui)); background: #5a4a7a; box-shadow: 0 0 0 calc(1px * var(--ui)) #120b20; transition: background .4s; }
+#layerbar .lbtrack u.on { background: #ffd166; }
+#layerbar .lbtrack u[hidden] { display: none; }
 #layerbar b { flex: none; color: var(--ink); font-weight: normal; min-width: calc(64px * var(--ui)); text-align: right; }
 #layerbar.done b { color: var(--ore); }
 body.cine #layerbar, body.intro #layerbar { display: none !important; }

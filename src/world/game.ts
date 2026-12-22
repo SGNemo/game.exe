@@ -87,8 +87,10 @@ import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_ID, VEIN_SIZE, bestBoon, bestTheme, boonDue, boonStats, hardId, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
+import { oreTxt } from '../coins';
+import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../data/etappen';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
-import { breakerState, KERN_WALL_SEC } from '../data/wall';
+import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
@@ -4179,13 +4181,16 @@ export class Game {
     this.sinceBreak += dt;
     if (this.stallT > STALL_XP_AFTER) this.rewards.stallXp(dt);
     // Runde 22: Wand-Brecher lädt sich bei Stillstand auf und gibt dann einen Abbau-Schub + etwas Erz.
-    if (stepBreaker(this.breaker, dt, this.stallT)) {
+    if (stepBreaker(this.breaker, dt, this.stallT, this.s.kern.count)) {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
       b.mult = adaptMult(b.lvl, b.mult, this.wallNeed(), adaptFrom(this.s.kern.count));
       this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
-      this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${fmt(b.mult)} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
+      const text = b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub = `Krümel ×${fmt(b.mult)} so stark für ${clock(b.boost)} min.`;
+      // Runde 51: nach dem 1. Kernbruch kommt er alle paar Minuten, weitere Stufen stehen dann nur im Verlauf
+      if (this.s.kern.count > 0 && b.lvl > 1) this.rewards.toast({ text, sub, color: '#ffb36a', quiet: true });
+      else this.banner = { text, sub, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
     // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
@@ -4219,9 +4224,23 @@ export class Game {
       }
     } else this.stallCheckT = 0;
   }
+  /** Runde 51: Etappen großer Ebenen (25/50/75 %) mit etwas Bonus-Erz (data/etappen.ts). */
+  private updateEtappen(dt: number) {
+    const f = this.field;
+    if (!hatEtappen(f.depth0) || f.appear < 1 || !(f.peak > 0) || f.alive <= 0) return;
+    const e = (this.s.run.etappe ??= { l: -1, n: 0, t: 0 });
+    const sec = stepEtappen(e, f.layer, 1 - f.leftShare, dt);
+    if (!(sec > 0)) return;
+    const ore = Math.max(0, this.s.oreRate) * etappenLohn(sec);
+    if (ore > 0) { this.s.ore += ore; this.s.totals.ore += ore; this.s.run.ore += ore; }
+    if (sec < ETAPPE_FEIER || this.headless) return;
+    sfx('milestone');
+    this.rewards.toast({ text: `Etappe ${e.n} von ${ETAPPEN.length} geschafft!`, sub: `Ebene ${f.layer + 1} · +${oreTxt(ore)}`, color: '#c9a2ff' });
+  }
   /** Kugel-Quelle: Gratis-Kugeln, die immer ins Brett rollen (schneller, wenn es gerade nicht weitergeht). */
   private updateSpring(dt: number) {
     this.updateStall(dt);
+    this.updateEtappen(dt);
     const p = this.st.plinko;
     if (!(p.springEvery > 0)) return;
     const stalled = this.stallT > SPRING_STALL_SEC || this.sinceBreak > SPRING_STALL_SEC / 3;

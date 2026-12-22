@@ -1,5 +1,6 @@
 // Runde 30 (Wunsch der Person): kleine Ebenen-Leiste über dem Kugel-Knopf: wie viel Prozent der Ebene noch fehlen.
 // Nur Anzeige. Zahlen aus der Ebene (`Field.alive` / `Field.peak`), Aussehen in clean.css (#layerbar).
+import { ETAPPEN, hatEtappen } from '../data/etappen';
 
 /** Text für „noch X %“: nie 0 %, solange noch ein Block fehlt; nie 100 %, sobald einer weg ist. */
 export function leftText(alive: number, peak: number): string {
@@ -10,7 +11,7 @@ export function leftText(alive: number, peak: number): string {
   return `noch ${String(v).replace('.', ',')} %`;
 }
 
-interface LayerField { alive: number; peak: number; layer: number; appear: number }
+interface LayerField { depth0: number; alive: number; peak: number; layer: number; appear: number }
 
 export class LayerBar {
   private el = document.getElementById('layerbar') as HTMLElement;
@@ -20,11 +21,19 @@ export class LayerBar {
   private drop = document.getElementById('drop') as HTMLElement;
   /** Runde 50: Geode, Herzschlag, Weltenkraft und Grabwurm als Stapel in der Spalte über dem Kugel-Knopf (statt daneben übers Bild). */
   private dock = document.getElementById('actdock') as HTMLElement | null;
+  /** Runde 51: Marken bei 25/50/75 % (große Ebenen), hell sobald geschafft */
+  private marks: HTMLElement[] = [];
   private key = '';
   private posKey = '';
   private placedAt = -1e9;
 
   constructor() {
+    for (const m of ETAPPEN) {
+      const u = document.createElement('u');
+      u.style.left = `${m * 100}%`;
+      this.fill.parentElement!.append(u);
+      this.marks.push(u);
+    }
     const place = () => this.place();
     new ResizeObserver(place).observe(this.drop);
     window.addEventListener('resize', place);
@@ -63,6 +72,8 @@ export class LayerBar {
     this.name.textContent = `Ebene ${f.layer + 1}`;
     this.left.textContent = grow ? 'wächst …' : leftText(f.alive, f.peak);
     this.fill.style.width = grow ? '0%' : `${(done * 100).toFixed(1)}%`;
+    const et = hatEtappen(f.depth0);
+    this.marks.forEach((u, i) => { u.hidden = !et; u.className = !grow && done >= ETAPPEN[i] ? 'on' : ''; });
     this.el.classList.toggle('done', !grow && f.alive <= 0);
     // Leistung (Runde 43): Lage abfragen erzwingt ein Layout; Größe/Seite melden die Beobachter, sonst höchstens 1× je Sekunde
     const now = performance.now();

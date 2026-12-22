@@ -4,7 +4,7 @@
 // Rein und testbar. Anzeige: ui/hint.ts (Kasten „Warum geht's nicht weiter?“) und Tipps in data/tutorial.ts.
 import type { GameState } from '../state';
 import { fmt } from '../format';
-import { adaptFrom, BREAKER_STEPS, BREAKER_WAIT, type Breaker } from './breaker';
+import { adaptFrom, breakerStep, breakerWait, type Breaker } from './breaker';
 import { canKernbruch, kernGain, kernUpOpen, KERN_UPS } from './progress';
 
 /** Ab so vielen Sekunden Stillstand am offenen Kern zählt es als „Kern-Wand“ (wie der Kern-Tipp in hints.ts). */
@@ -79,8 +79,8 @@ export interface BreakerState {
 /** Wo steht der Wand-Brecher? null = keine Wand. */
 export function breakerState(b: Breaker, stallSec: number, kerns = 0): BreakerState | null {
   if (b.boost > 0) return { charging: false, left: 0, mult: b.mult, active: true, boostLeft: b.boost };
-  if (stallSec < BREAKER_WAIT) return null;
-  const step = BREAKER_STEPS[Math.min(b.lvl, BREAKER_STEPS.length - 1)];
+  if (stallSec < breakerWait(kerns)) return null;
+  const step = breakerStep(b.lvl, kerns);
   return { charging: true, left: Math.max(0, step.charge - b.charge), mult: step.mult, active: false, boostLeft: 0, adapt: b.lvl + 1 >= adaptFrom(kerns) };
 }
 
