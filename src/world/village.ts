@@ -645,7 +645,10 @@ export class Village {
   private drawStatue(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const x = Math.round(p.x), n = this.g.crewSize();
     const mat = n >= 15 ? 'gold' : n >= 5 ? 'bronze' : 'stone';
-    // Stufen und Sockel
+    // Runde 47: Statue und Sockel aus einem Bild (vorher das kleine Figürchen doppelt so groß gezogen)
+    const art = hasAnim('kstatue', mat);
+    if (art) drawSprite(ctx, 'kstatue', mat, 0, x, -28);
+    else {
     ctx.fillStyle = '#3a3450'; ctx.fillRect(x - 15, -3, 30, 3);
     ctx.fillStyle = '#5a5478'; ctx.fillRect(x - 15, -3, 30, 1);
     ctx.fillStyle = '#4a4466'; ctx.fillRect(x - 11, -13, 22, 10);
@@ -655,23 +658,25 @@ export class Village {
     ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 5, -9, 10, 2);
     if (hasAnim('fame_statue', mat)) drawSprite(ctx, 'fame_statue', mat, this.g.time, x, -13 - 22, { scale: 2 });
     else { ctx.fillStyle = mat === 'gold' ? '#ffd166' : mat === 'bronze' ? '#c8824a' : '#9a92b0'; ctx.fillRect(x - 8, -33, 16, 20); }
+    }
     // Runde 15: Arbeiter-Meilensteine sieht man an der Statue: Lorbeer am Schild (ab 3 Glanz-Sternen), Krone (ab 4)
     const gl = this.g.placeGlanz?.get('statue') ?? 0;
+    const ly = art ? -2 : 0; // das Schild sitzt am neuen Sockel etwas höher
     if (gl >= 3) {
-      ctx.fillStyle = '#2f6a3a'; ctx.fillRect(x - 9, -11, 2, 6); ctx.fillRect(x + 7, -11, 2, 6);
-      ctx.fillStyle = '#5fbf5a'; ctx.fillRect(x - 10, -10, 2, 1); ctx.fillRect(x - 9, -8, 2, 1); ctx.fillRect(x + 8, -10, 2, 1); ctx.fillRect(x + 7, -8, 2, 1);
-      ctx.fillStyle = '#9fe38a'; ctx.fillRect(x - 10, -10, 1, 1); ctx.fillRect(x + 9, -10, 1, 1);
+      ctx.fillStyle = '#2f6a3a'; ctx.fillRect(x - 9, ly - 11, 2, 6); ctx.fillRect(x + 7, ly - 11, 2, 6);
+      ctx.fillStyle = '#5fbf5a'; ctx.fillRect(x - 10, ly - 10, 2, 1); ctx.fillRect(x - 9, ly - 8, 2, 1); ctx.fillRect(x + 8, ly - 10, 2, 1); ctx.fillRect(x + 7, ly - 8, 2, 1);
+      ctx.fillStyle = '#9fe38a'; ctx.fillRect(x - 10, ly - 10, 1, 1); ctx.fillRect(x + 9, ly - 10, 1, 1);
     }
     if (gl >= 4) {
-      const cy = -42, c = gl >= 5 ? '#7ef0ff' : '#ffd166';
-      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(x - 5, cy - 3, 11, 5);
-      ctx.fillStyle = c; ctx.fillRect(x - 4, cy - 1, 9, 2); ctx.fillRect(x - 4, cy - 2, 1, 1); ctx.fillRect(x, cy - 2, 1, 1); ctx.fillRect(x + 4, cy - 2, 1, 1);
-      ctx.fillStyle = '#ff6fb4'; ctx.fillRect(x, cy - 1, 1, 1);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 4, cy - 1, 1, 1);
+      const cx = art ? x - 2 : x, cy = art ? -39 : -42, c = gl >= 5 ? '#7ef0ff' : '#ffd166';
+      ctx.fillStyle = '#1a0f2c'; ctx.fillRect(cx - 5, cy - 3, 11, 5);
+      ctx.fillStyle = c; ctx.fillRect(cx - 4, cy - 1, 9, 2); ctx.fillRect(cx - 4, cy - 2, 1, 1); ctx.fillRect(cx, cy - 2, 1, 1); ctx.fillRect(cx + 4, cy - 2, 1, 1);
+      ctx.fillStyle = '#ff6fb4'; ctx.fillRect(cx, cy - 1, 1, 1);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 4, cy - 1, 1, 1);
     }
     // sanfter Glanz (wird langsam hell und wieder dunkel, kein Aufblitzen)
     const sh = mat === 'gold' ? Math.pow(Math.max(0, Math.sin(this.g.time * 0.8)), 6) : 0;
-    if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, -34, 1, 1); ctx.fillRect(x + 4, -33, 3, 1); ctx.fillRect(x + 5, -32, 1, 1); ctx.globalAlpha = 1; }
+    if (sh > 0.02) { ctx.globalAlpha = sh; ctx.fillStyle = '#ffffff'; const gx = art ? x - 8 : x + 5, gy = art ? -36 : -33; ctx.fillRect(gx, gy - 1, 1, 1); ctx.fillRect(gx - 1, gy, 3, 1); ctx.fillRect(gx, gy + 1, 1, 1); ctx.globalAlpha = 1; }
   }
 
   /** Runde 13: Musik-Box (Platte dreht sich, solange Musik läuft; sonst gedimmt). */
