@@ -85,6 +85,8 @@ export interface RunState {
   /** Runde 48: Grabwurm (data/wurm.ts) und Stollenkarte (data/stollenkarte.ts), nur für diesen Lauf */
   wurm?: import('./wurm').WurmState;
   karte?: import('./stollenkarte').KarteState;
+  /** Runde 49: Herzschlag und Klangsteine (data/klang.ts) */
+  klang?: import('./klang').KlangState;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }

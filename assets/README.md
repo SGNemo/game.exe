@@ -376,3 +376,5 @@ Neu gemalt mit gleichen Namen: `zoo_deco`, `cage`.
 Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein Wurm/Krabbe) und `tools/sprites_mine48.py` (`cave_tree`, `rescue`, `expedition2`, `grave`, `grave_fresh`, `friedhof_props` Laterne, `monster_nest`, `trap`): gleiche Namen und Größen, neu gemalt.
 
 `wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
+
+`klangstein`, `klang_icon` (Runde 49, `tools/sprites_mitte49.py`): vier Klangsteine 16×24 (`idle0..3`, `ring0..3` beim Herzschlag, Boden unten) und das Bild für den Knopf.
