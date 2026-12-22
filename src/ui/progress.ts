@@ -5,7 +5,7 @@ import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, g
 import { bindDenkmalSection, bindMeisterSection, denkmalSectionHtml, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
 import { echoShare } from '../data/endgame';
-import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationOfKern, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, kernsToNextAutomation, MEMORY_COST, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
+import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOpen, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, MEMORY_COST, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { bindChronicle, chronicleHtml, openRecap } from './recap';
 import { loopCanvas } from './packs';
@@ -99,9 +99,14 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       <span class="al-tier" data-tier="${l}" style="border-color:${col};color:${col}">${l}/${AUTO_MAX} ${esc(AUTO_TIERS[l - 1])}</span>
       <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}<small>${esc(autoLevelText(a, l))}</small></span>${up}</label>`;
   };
-  const autoHtml = owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · mit Kernsplittern ausbauen</span></h3>
+  // Runde 45: welche Automatik der nächste Kernbruch für immer bringt, wählt man hier (vor dem Kernbruch)
+  const pickHtml = next ? `<h3>Nächster Kernbruch bringt</h3>
+    <p style="color:var(--dim)">Jeder Kernbruch schaltet eine Automatik für immer frei. Welche zuerst?</p>
+    <div class="autolist autopick">${automationsOpen(s).map(a => `<label class="auto${a.id === next.id ? ' on' : ''}"><input type="radio" name="autowish" data-wish="${a.id}" ${a.id === next.id ? 'checked' : ''}>
+      <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}</span></label>`).join('')}</div>` : '';
+  const autoHtml = (owned.length ? `<h3>Automatik <span style="color:var(--dim)">· ${owned.length} von ${AUTOMATIONS.length} · mit Kernsplittern ausbauen</span></h3>
     <div class="autolist">${owned.map(autoRow).join('')}</div>
-    <p style="color:var(--dim)">Weitere Automatiken: Reiter „Auto“, je Lauf.</p>` : '';
+    ` : '') + pickHtml;
   // Runde 43 (Person: Fenster verwirrend und überladen): oben immer nur Kern, Splitter und der eine Knopf,
   // darunter Reiter statt einer langen Seite. Nach einem Kernbruch wartet der neue Lauf, bis man fertig geskillt hat.
   const hold = game.hold;
@@ -111,7 +116,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const tabs: [KernTab, string, boolean][] = [
     ['baum', 'Kern-Baum', true],
     ['bruch', 'Kernbruch', !hold],
-    ['auto', 'Automatik', owned.length > 0],
+    ['auto', 'Automatik', true],
     ['regeln', 'Regeln', true],
     ['mehr', 'Chronik', true],
     ['siegel', 'Siegel', !!siegelHtml],
@@ -138,7 +143,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       <ul class="kernperks">
         <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ${MEMORY_COST === 0.5 ? 'die Hälfte' : Math.round(MEMORY_COST * 100) + ' %'}.</li>
         <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz am Laufstart, wird bis ${Math.round(100 * echoShare(s.kern.ups?.k_echo || 0))} % der Rekordtiefe schwächer${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * echoShare(s.kern.ups?.k_echo || 0))} m)` : ''}.</li>
-        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${kernsToNextAutomation(s) <= 1 ? `${esc(next.name)} ${esc(next.text)}` : `${esc(next.name)} nach ${kernsToNextAutomation(s)} weiteren Kernbrüchen (jeder zweite Kernbruch bringt eine)`}.</li>` : ''}
+        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}, für immer. <button class="linkbtn" id="kb-wish">Andere wählen</button></li>` : ''}
       </ul>
       ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`)}
     ${pane('baum', `<div id="kerntree"></div>`)}
@@ -195,6 +200,14 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   p.querySelector('#kb-fame')?.addEventListener('click', () => openFameHall(game, () => openKernMenu(game)));
   bindChronicle(game, p, () => openKernMenu(game));
   bindChalSection(p, game, () => openKernMenu(game));
+  for (const el of p.querySelectorAll<HTMLInputElement>('input[data-wish]')) {
+    el.addEventListener('change', () => {
+      s.kern.autoWish = el.dataset.wish;
+      sfx('toggle', 1.1);
+      openKernMenu(game, 'auto');
+    });
+  }
+  p.querySelector('#kb-wish')?.addEventListener('click', () => openKernMenu(game, 'auto'));
   for (const el of p.querySelectorAll<HTMLInputElement>('input[data-auto]')) {
     el.addEventListener('change', () => {
       const id = el.dataset.auto!;
@@ -209,11 +222,11 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     game.deepVista.startBreak();
     window.setTimeout(() => {
       if (!canKernbruch(s)) return;
+      const fresh = nextAutomation(s);
       const got = doKernbruch(s, { deep: game.deepestKrumel() });
       game.restartRun();
       game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
       sfx('ultra');
-      const fresh = automationOfKern(s.kern.count);
       game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum

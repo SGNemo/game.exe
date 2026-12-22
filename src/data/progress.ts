@@ -5,7 +5,7 @@ import type { GameState } from '../state';
 import { newExpedition } from './expedition';
 import { rankPerks } from './expquest';
 import { zoneStats } from './zones';
-import { automationOfKern, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
+import { earnAutomation, nextAutomation, autoKernMult, autoPackBonus, PACKS_DEPTH, rememberRun } from './unlocks';
 import { beginRun, finishRun, type Moment, type Recap, type RunSnap } from './recap';
 import { startChallengeRun } from './challenges';
 import { echoShare, sealKernMult } from './endgame';
@@ -69,6 +69,8 @@ export interface KernState {
   lastAreas?: string[];
   /** Runde 43: Lauf-Thema des letzten Laufs (kommt im nächsten nicht wieder) */
   lastTheme?: string;
+  /** Runde 45: verdiente Automatiken (je Kernbruch eine, für immer) und die gewählte nächste */
+  autos?: string[]; autoWish?: string;
 }
 export interface RunState {
   maxDepth: number; ore: number; sec: number; layers: number;
@@ -201,8 +203,10 @@ export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: n
   const gain = kernGain(s);
   if (gain <= 0) return 0;
   // Runde 8: Rückblick vor dem Zurücksetzen (landet in s.kern.hist)
-  finishRun(s, gain, { deep: opts.deep, auto: automationOfKern(s.kern.count + 1)?.name });
+  const auto = nextAutomation(s);
+  finishRun(s, gain, { deep: opts.deep, auto: auto?.name });
   s.kern.count++;
+  earnAutomation(s, auto);
   s.kern.shards += gain;
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);

@@ -42,19 +42,33 @@ describe('Freischalten Stück für Stück', () => {
 });
 
 describe('Reset ohne Frust', () => {
-  it('jeder zweite Kernbruch bringt eine neue Automatik (Runde 43)', () => {
+  it('jeder Kernbruch bringt eine neue Automatik (Runde 45)', () => {
     const s = newState();
     expect(automationsOwned(s)).toEqual([]);
     expect(nextAutomation(s)?.id).toBe(AUTOMATIONS[0].id);
     for (let n = 1; n <= 6; n++) {
       s.run.maxDepth = kernDepth(s);
       doKernbruch(s);
-      expect(automationsOwned(s).length).toBe(Math.floor(n / 2));
+      expect(automationsOwned(s).length).toBe(n);
     }
     expect(automationOn(s, 'a_dorf')).toBe(true);
     s.autoOff.a_dorf = 1;
     expect(automationOn(s, 'a_dorf')).toBe(false);
-    expect(automationOn(s, AUTOMATIONS[5].id)).toBe(false);
+    expect(automationOn(s, AUTOMATIONS[7].id)).toBe(false);
+  });
+  it('welche Automatik kommt, wählt man vorher; alte Spielstände behalten ihre', () => {
+    const s = newState();
+    s.kern.count = 2; // alter Stand ohne Liste
+    expect(automationsOwned(s).map(a => a.id).sort()).toEqual(['a_dorf', 'a_kruemel']);
+    s.kern.autoWish = 'a_wache';
+    expect(nextAutomation(s)?.id).toBe('a_wache');
+    s.run.maxDepth = kernDepth(s);
+    doKernbruch(s);
+    expect(automationsOwned(s).map(a => a.id).sort()).toEqual(['a_dorf', 'a_kruemel', 'a_wache']);
+    expect(nextAutomation(s)?.id).toBe('a_brett');
+    s.run.maxDepth = kernDepth(s);
+    doKernbruch(s);
+    expect(automationsOwned(s).map(a => a.id).sort()).toEqual(['a_brett', 'a_dorf', 'a_kruemel', 'a_wache']);
   });
   it('Automatik kauft nur in ihren Gruppen', () => {
     const s = newState();

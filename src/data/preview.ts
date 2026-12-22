@@ -5,7 +5,7 @@ import type { GameState } from '../state';
 import { canKernbruch, kernDepth } from './progress';
 import { levelPacks, POWERS } from './rewards';
 import { shopNews } from './shopnews';
-import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, DOPPELT_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, kernsToNextAutomation, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
+import { ALBUM_DEPTH, BAUEN_DEPTH, BAUEN_LEVEL, BRETT_BALLS, DAILY_DEPTH, DOPPELT_DEPTH, EXPEDITION_DEPTH, FELD_LAYERS, GAMBLE_DEPTH, KERNBLICK_DEPTH, POWERUPS_DEPTH, RUBBEL_DEPTH, SCHAETZE_DEPTH, SHINY_DEPTH, TIEFKRUEMEL_DEPTH, ZOO_AT, OFFLINE_PLAYSEC, PACKS_DEPTH, DORF_KRUMEL, DORF_LEVEL, ERFOLGE_DEPTH, isUnlocked, nextAutomation, UNLOCKS, type UnlockDef } from './unlocks';
 import { COSMOS_DEPTH } from './cosmos';
 import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
@@ -122,7 +122,7 @@ export function unlockSoon(s: GameState): UnlockSoon | null {
   }
   if (best) return best;
   const a = nextAutomation(s);
-  if (!a || kernsToNextAutomation(s) > 1) return null; // Runde 43: nur jeder zweite Kernbruch bringt eine
+  if (!a) return null;
   const kd = kernDepth(s), d = s.run?.maxDepth || 0;
   return {
     name: `${a.name} (Automatik)`,

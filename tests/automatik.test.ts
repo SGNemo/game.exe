@@ -38,12 +38,13 @@ describe('Automatik im Laden (Runde 9)', () => {
     expect(isVisible(s, UPGRADE_BY_ID.auto_takt)).toBe(false);
     s.upgrades.au_kruemel = 1;
     expect(isVisible(s, UPGRADE_BY_ID.auto_takt)).toBe(true);
-    // Runde 43: erst der zweite Kernbruch schenkt den Bautrupp dauerhaft, dann ist dessen Schalter weg
+    // Runde 45: Kauf-Schalter nur im ersten Lauf, danach bringt jeder Kernbruch eine Automatik für immer
     expect(isVisible(s, UPGRADE_BY_ID.au_dorf)).toBe(true);
     s.kern.count = 1;
-    expect(isVisible(s, UPGRADE_BY_ID.au_dorf)).toBe(true);
-    s.kern.count = 2;
     expect(isVisible(s, UPGRADE_BY_ID.au_dorf)).toBe(false);
+    expect(isVisible(s, UPGRADE_BY_ID.au_brett)).toBe(false);
+    s.upgrades.trichter = 0;
+    expect(isVisible(s, UPGRADE_BY_ID.trichter)).toBe(true);
   });
   it('gekaufte Automatik läuft, ist abschaltbar, hat keine Kern-Stufen', () => {
     const s = at(15);

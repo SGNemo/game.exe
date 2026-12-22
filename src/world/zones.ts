@@ -7,7 +7,7 @@ import { EVENT_DUR_BASE, RARITY_BY_ID, rollEventRarity, STICKERS, stickersOf, ZO
 import { fmt } from '../format';
 import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
-import { BLOCK, hpAt, zoneIndex } from './field';
+import { BLOCK, zoneIndex } from './field';
 import { glow } from './glow';
 import { FC } from './fc';
 import type { Game } from './game';
@@ -248,7 +248,7 @@ export class ZoneFx {
     const g = this.g, f = g.field;
     if (d.kind === 'rock') {
       // Geröll: leichter Block mit viel Loot
-      if (!this.occupied(d.cell) && f.revive(d.cell, hpAt(f.depth0) * 0.25, 'rubble')) { g.dirty(); f.exposed[d.cell] = f.calcExposed(d.cell); }
+      if (!this.occupied(d.cell) && f.revive(d.cell, f.hpOf(f.depth0) * 0.25, 'rubble')) { g.dirty(); f.exposed[d.cell] = f.calcExposed(d.cell); }
       g.boom(d.tx, d.ty, 10, 0.6);
       g.chips(d.tx, d.ty, '#b89a7a', 6);
       g.shake = Math.max(g.shake, 2);
@@ -269,7 +269,7 @@ export class ZoneFx {
     if (a.def.id === 'lava') {
       // die Lava erstarrt zu Basalt-Kruste: wertvoller Block
       let n = 0;
-      for (const c of a.cells) if (!this.occupied(c) && f.revive(c, hpAt(f.depth0) * 0.4, 'crust')) n++;
+      for (const c of a.cells) if (!this.occupied(c) && f.revive(c, f.hpOf(f.depth0) * 0.4, 'crust')) n++;
       if (n) { g.dirty(); g.float(...f.center(a.cells[0]), `${n}× Basalt-Kruste`, '#ff9a5a', 8); }
       this.lavaSet.clear();
     }

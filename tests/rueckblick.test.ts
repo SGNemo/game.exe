@@ -66,7 +66,7 @@ describe('Runde 8: Kernbruch-Rückblick', () => {
     expect(r.n).toBe(1);
     expect(r.depth).toBe(kernDepth({ ...s, kern: { ...s.kern, count: 0 } } as any) + 5);
     expect(r.blocks).toBe(500);
-    expect(r.auto).toBeUndefined(); // Runde 43: erst der zweite Kernbruch schenkt eine Automatik
+    expect(r.auto).toBe('Krümel-Werber'); // Runde 45: jeder Kernbruch bringt eine Automatik
     expect(r.records).toEqual([]); // erster Lauf: noch nichts zu schlagen
     expect(s.fame['normal#1'].why.held).toBe(1);
     expect(s.fame['jaeger#0'].why.kernbrecher).toBe(1);

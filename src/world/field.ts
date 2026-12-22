@@ -1,5 +1,6 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
+import { rhythmHp } from '../data/rhythm';
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
 import { placeGoal, placePockets, reachOk, type Goal, type Pocket } from './expgen';
@@ -59,6 +60,7 @@ export interface FieldSave {
   vein?: string[];   // Erz-Ader pro Zelle ('' = Gestein)
   torches?: number[];
   link?: number[];   // Giga-Blöcke: Index des Ankers (oben links), sonst -1
+  kn?: number;       // Runde 45: Kernbrüche beim Erzeugen (Härte-Verlauf, data/rhythm.ts)
   span?: number;     // so viele Meter ist die Ebene tief (ältere Stände: = rows)
   solid?: number[];  // unabbaubarer Fels (Zellen-Index)
   build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
@@ -175,6 +177,8 @@ export interface SpecialChances {
   goal?: string; pockets?: { wasser: number; gas: number }; ultraExtra?: number;
   /** Runde 17: Areal-Arten links/rechts hinter den Schluchten (data/areale.ts), je Lauf neu */
   areas?: [string, string];
+  /** Runde 45: Kernbrüche bisher (Härte-Verlauf späterer Läufe, data/rhythm.ts) */
+  kerns?: number;
 }
 
 export class Field {
@@ -223,9 +227,14 @@ export class Field {
    * „Größeres Feld“ gibt mehr Blöcke (Loot, AoE), macht aber keine Tiefen-Sprünge (Balancing Runde 3).
    */
   span: number;
+  /** Runde 45: Kernbrüche beim Erzeugen (bestimmt den Härte-Verlauf) */
+  kerns = 0;
+  /** Härte in dieser Tiefe, in diesem Lauf */
+  hpOf(depth: number): number { return hpAt(depth) * rhythmHp(depth, this.kerns); }
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
+    this.kerns = save ? save.kn ?? 0 : chances?.kerns ?? 0;
     this.seed = save ? save.seed ?? (depth0 * 7919 + 17) % 100000 : Math.floor(Math.random() * 100000);
     const n = cols * rows;
     this.shape = new Int32Array(n).fill(-1);
@@ -454,12 +463,12 @@ export class Field {
 
   private calcMax(i: number): number {
     if (this.solid[i]) return Infinity;
-    if (this.special[i] === 'tree') return hpAt(this.depth0) * TREE_HP;
+    if (this.special[i] === 'tree') return this.hpOf(this.depth0) * TREE_HP;
     const kind = this.special[i];
-    if (isBlockKind(kind)) return hpAt(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.sideOf(i) ? WING_HP_MULT : 1);
+    if (isBlockKind(kind)) return this.hpOf(this.rowDepth(this.y(i))) * BLOCK_KINDS[kind].hp * (this.sideOf(i) ? WING_HP_MULT : 1);
     const a = this.link[i];
     const j = a >= 0 ? a : i;
-    const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? hpAt(this.depth0) * rowRamp(this.y(j), this.rows) : hpAt(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
+    const h = ((globalThis as { SIM_LAYERHP?: number }).SIM_LAYERHP ? this.hpOf(this.depth0) * rowRamp(this.y(j), this.rows) : this.hpOf(this.rowDepth(this.y(j)))) * (this.vein[j] ? DENSITY_HP[this.density[j]] * (1 + ORE_VALUE[this.vein[j]] * 0.05) : 1)
       * (this.sideOf(j) ? WING_HP_MULT : 1);
     return a >= 0 ? h * 4 * GIGA_HP : h;
   }
@@ -1448,7 +1457,7 @@ export class Field {
 
   toSave(): FieldSave {
     return {
-      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span,
+      cols: this.cols, rows: this.rows, layer: this.layer, depth0: this.depth0, span: this.span, kn: this.kerns || undefined,
       hp: this.hp.map(h => (h > 0 ? Math.round(h * 100) / 100 : -1)), special: this.special,
       density: this.density, vein: this.vein, link: this.link, torches: this.torches,
       solid: this.solid.flatMap((v, i) => (v ? [i] : [])),

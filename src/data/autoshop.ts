@@ -5,8 +5,8 @@
 //   ein Klick auf den gekauften Schalter schaltet sie aus/an (s.autoOff, wie im Kern-Menü).
 //   Sie kommen einzeln über das Spieler-Level (SHOP_LEVEL) und brauchen ihre Freischaltung (needUnlock).
 // - Gruppe "Automatik-Ausbau": Verbesserungen (gedeckelt), sichtbar erst mit dem passenden Schalter.
-// - Dauerhaft: jeder zweite Kernbruch schenkt eine Lauf-Automatik (data/unlocks.ts AUTOMATIONS, Runde 43).
-//   Ist sie dauerhaft da, verschwindet ihr Schalter aus dem Laden (kein Doppel). Stufen Lehrling..Großmeister
+// - Dauerhaft: jeder Kernbruch bringt eine Lauf-Automatik nach Wahl (data/unlocks.ts, Runde 45). Die Kauf-Schalter
+//   gibt es deshalb nur im ersten Lauf (der Trichter bleibt immer im Laden). Stufen Lehrling..Großmeister
 //   gibt es weiter nur für dauerhafte Automatiken (Kernsplitter im Kern-Menü).
 import { fmt, pct } from '../format';
 import type { UpgradeDef } from './upgrades';

@@ -146,3 +146,8 @@
 .rc-delta.down { color: #ff7a7a; }
 .rc-delta.same { color: var(--dim); }
 .rc-honoree .rc-ped { animation: none; margin-top: -10px; }
+
+/* Runde 45: Wahl der nächsten Automatik (Kern-Menü) */
+.autolist.autopick .auto { grid-template-columns: auto 1fr; border-left: 3px solid var(--line2); padding-left: 8px; cursor: pointer; }
+.autolist.autopick .auto.on { border-left-color: #c9a0ff; }
+.kernperks .linkbtn { min-height: 28px; padding: 2px 8px; margin-left: 6px; }
