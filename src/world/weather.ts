@@ -17,6 +17,27 @@ import { dayPhase, daylight } from './sky';
 export const SKY_FLASH = 0.1;
 
 const rnd = Math.random;
+/** Runde 45: Schneedecke am Boden als Pixel-Bild (wellige Oberkante, Licht oben, Schatten unten) statt glattem Balken. */
+const SNOW_W = 256, SNOW_H = 6;
+let snowImg: HTMLCanvasElement | null = null;
+function snowTile(): HTMLCanvasElement | null {
+  if (snowImg || typeof document === 'undefined') return snowImg;
+  const cv = document.createElement('canvas');
+  cv.width = SNOW_W; cv.height = SNOW_H;
+  const c = cv.getContext('2d');
+  if (!c) return null;
+  const px = (col: string, x: number, y: number, hh = 1) => { c.fillStyle = col; c.fillRect(x, y, 1, hh); };
+  for (let x = 0, h = 3, left = 0; x < SNOW_W; x++, left--) {
+    if (left <= 0) { h = 2 + (hash(x * 1.3) < 0.6 ? 1 : 0) + (hash(x * 2.1 + 5) < 0.2 ? 1 : 0); left = 4 + Math.floor(hash(x + 9) * 9); }
+    const top = SNOW_H - h;
+    px('#8f98c4', x, top, h);
+    px('#d5dcf2', x, top);
+    if (h > 2 && hash(x * 3.7) < 0.72) px('#b4bde0', x, top + 1);
+    if (hash(x * 5.3 + 2) < 0.1) px('#6f77a6', x, SNOW_H - 1);
+  }
+  return snowImg = cv;
+}
+
 const hash = (n: number) => { const x = Math.sin(n * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
 
 interface Star { x: number; y: number; tx: number; ty: number; t: number; land: number; life: number; ph: number }
@@ -91,6 +112,7 @@ export class Weather {
         let w = nextWeather(this.id, night, rnd());
         // Runde 10: in den Schneebergen (Oberwelt-Biom nach dem 2. Kernbruch) schneit es statt zu regnen
         if (w === 'regen' && g.surface?.biome.id === 'winter' && this.id !== 'schnee') w = 'schnee';
+        else if (w === 'regen' && g.winter.on && this.id !== 'schnee') w = 'schnee'; // Runde 45: Winterfest
         // in der Wüste kommt statt Regen oft ein Sandsturm
         else if (w === 'regen' && g.surface?.biome.id === 'wueste' && this.id !== 'sturm' && rnd() < DESERT_SANDSTORM) w = 'sturm';
         this.set(w);
@@ -101,6 +123,7 @@ export class Weather {
     this.k = Math.max(0, Math.min(1, this.k + (fading ? -dt : dt) / WEATHER_FADE));
     if (this.id === 'sterne' && !this.night() && this.k <= 0) this.left = 0;
     this.snowCover = Math.max(0, Math.min(1, this.snowCover + (this.id === 'schnee' || this.look.style === 'blizzard' ? dt / 90 * this.k : -dt / 60)));
+    if (g.winter.on) this.snowCover = Math.max(this.snowCover, 0.8); // Runde 45: beim Winterfest liegt immer Schnee
     const rainy = this.id === 'regen' || this.id === 'gewitter';
     this.wet = Math.max(0, Math.min(1, this.wet + (rainy ? dt / 45 * this.k : -dt / 150)));
     // Wind: Grundwind je Wetter, dazu langsame Böen; die Richtung wechselt ab und zu mit dem Wetter
@@ -243,8 +266,12 @@ export class Weather {
     const style = this.look.style;
     if (this.snowCover > 0) {
       // liegender Schnee auf dem Boden
-      ctx.fillStyle = `rgba(240,244,255,${0.85 * this.snowCover})`;
-      ctx.fillRect(x0, GROUND_Y - 1 - Math.round(this.snowCover * 2), w, 1 + Math.round(this.snowCover * 2));
+      const tile = snowTile();
+      if (tile) {
+        ctx.globalAlpha = Math.min(1, this.snowCover * 1.15);
+        for (let x = Math.floor(x0 / SNOW_W) * SNOW_W; x < v.x1; x += SNOW_W) ctx.drawImage(tile, x, GROUND_Y - SNOW_H);
+        ctx.globalAlpha = 1;
+      }
     }
     if (k > 0 && (this.id === 'regen' || this.id === 'gewitter')) {
       const heavy = this.id === 'gewitter' ? 1.7 : 1;

@@ -262,7 +262,7 @@ export class VillageLife {
       if (!this.fest) {
         T.fest = (T.fest || 0) + dt;
         // Runde 16: das erste Fest nach einem Kernbruch ist die Kernbruch-Feier (einmal je Lauf)
-        if (T.fest >= T.festNext) this.startFest(g.s.kern.count > 0 && !T.kernFest ? FEST_BY_ID.kern : fests[Math.floor(rnd() * fests.length)]);
+        if (T.fest >= T.festNext) this.startFest(g.s.kern.count > 0 && !T.kernFest ? FEST_BY_ID.kern : this.winterFest() ?? fests[Math.floor(rnd() * fests.length)]);
       }
     }
     if (this.fest) {
@@ -402,17 +402,22 @@ export class VillageLife {
     if (this.fest) return true;
     const fests = possibleFests(id => this.L(id), this.night).filter(f => !f.special);
     if (!fests.length) return false;
-    this.startFest(fests[Math.floor(rnd() * fests.length)]);
+    this.startFest(this.winterFest() ?? fests[Math.floor(rnd() * fests.length)]);
     return true;
+  }
+
+  /** Runde 45: in der Winterfest-Zeit ist jedes zweite Fest ein Punschabend am Baum. */
+  private winterFest(): FestDef | null {
+    return this.g.winter.treeX !== null && (this.T.fests || 0) % 2 === 0 ? FEST_BY_ID.punsch : null;
   }
 
   private startFest(def: FestDef) {
     const g = this.g, T = this.T;
     T.fest = 0;
     T.festNext = festGap(rnd()) * (g.st.village.festGapMult || 1);
-    const x = this.festX();
+    const x = (def.deco === 'punsch' ? this.g.winter.treeX : null) ?? this.festX();
     this.fest = { def, left: def.dur, dur: def.dur, x, gift: 1, roles: new Map() };
-    if (def.special) T.kernFest = 1;
+    if (def.id === 'kern') T.kernFest = 1;
     this.flyaway = null;
     for (const p of this.v.villagers) if (!p.courier) { p.asleep = false; p.inside = 0; p.js = undefined; p.watch = false; }
     g.banner = { text: `Dorffest: ${def.name}!`, sub: def.sub, life: 3.2, color: def.color };
@@ -453,7 +458,7 @@ export class VillageLife {
   }
 
   /** Höhe des Festgeschenks (sanftes Schaukeln). */
-  private giftY(): number { return -48 + Math.round(Math.sin(this.g.time * 1.3) * 2); }
+  private giftY(): number { return (this.fest?.def.deco === 'punsch' ? -92 : -48) + Math.round(Math.sin(this.g.time * 1.3) * 2); }
 
   /** Runde 16: Liegt der Punkt auf dem Festgeschenk? */
   giftHit(x: number, y: number): boolean {

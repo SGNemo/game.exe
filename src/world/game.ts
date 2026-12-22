@@ -38,6 +38,7 @@ import { COSMOS_H, Cosmos, SPACE_Y } from './cosmos';
 import { Stories } from './stories';
 import { Weather } from './weather';
 import { VillageFx } from './villagefx';
+import { HAT_KINDS, Winterfest } from './winterfest';
 import { STONE_CHANCE } from '../data/buildmats';
 import { sprengMult } from '../data/werkhof';
 import { openBuildingInfo, openVillagerCard } from '../ui/buildinginfo';
@@ -543,6 +544,8 @@ export class Game {
   weather: Weather = new Weather(this);
   /** Bewegung im Dorf: Rauch, Funken, Blätter, Vögel, Fähnchen, Schnee auf Dächern (world/villagefx.ts) */
   villageFx: VillageFx = new VillageFx(this);
+  /** Runde 45: Winterfest rund um den Jahreswechsel (nur mit Grafik). */
+  winter: Winterfest = new Winterfest(this);
   /** Monster im Untergrund, Jäger-Krümel und der Friedhof */
   monsters: Monsters = new Monsters(this);
   /** Tiergarten: Käfige im Untergrund und Tiere im Dorf (Runde 4, world/zoo.ts) */
@@ -3496,7 +3499,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
-    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y)) { this.userActed(); return true; }
+    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
@@ -3535,7 +3538,7 @@ export class Game {
   /** Maus bewegt (ohne Taste): merkt sich den anklickbaren Ort darunter. Gibt zurück, ob dort etwas anklickbar ist. */
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
-    if (this.village.life.giftHit(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
     this.pets.hover = pet?.key ?? null;
@@ -4172,6 +4175,7 @@ export class Game {
     this.stories.update(dt);
     this.weather.update(dt);
     this.villageFx.update(dt);
+    this.winter.update(dt);
     this.ambience.update(dt);
     this.surface.update(dt);
     this.monsters.update(dt);
@@ -4506,6 +4510,8 @@ export class Game {
         drawSprite(ctx, name, va, animClock, 0, -fh / 2, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
         ctx.restore();
       } else drawSprite(ctx, name, va, animClock, k.x + wob + lungeX, dy, { flip: spinFlip, smooth: true, alpha, scale: ws.scale, tint });
+      // Runde 45: Bommelmütze beim Winterfest (nur Arten mit freiem Kopf, nicht über Skins)
+      if (HAT_KINDS.has(k.kind) && name !== skinSheet && ws.scale === 1 && ws.sx === 1 && sq <= 0 && this.winter.on) this.winter.hat(ctx, name, va, animClock, k.x + wob + lungeX, dy, spinFlip, Math.floor(k.phase * 100));
       if (tilted) ctx.restore();
       if (k.mode === 'carry') this.relicRun.draw(ctx, k, k.x + wob, dy - fh / 2, t); // Runde 20: Fundstück über dem Kopf
       // Runde 18 (nur Optik): am Feuer Hände wärmen oder eine Tasse halten
@@ -5849,6 +5855,7 @@ export class Game {
     const own = hasSheet('env');
     this.surface.renderGround(ctx, x0, x1);
     this.village.drawPath(ctx, x0, x1);
+    this.winter.renderGround(ctx, x0, x1);
     this.surface.renderAnimals(ctx, x0, x1);
     for (const p of this.envProps) {
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
@@ -5886,6 +5893,7 @@ export class Game {
     }
     ctx.restore();
     if (!this.lite) this.villageFx.render(ctx);
+    if (!this.lite) this.winter.renderFlakes(ctx);
     this.weather.renderFront(ctx);
   }
 

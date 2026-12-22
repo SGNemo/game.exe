@@ -64,7 +64,7 @@ export interface FestDef {
 }
 
 /** Runde 16: Fest-Aufbauten am Festplatz (nur Optik). */
-export type FestDeco = 'drum' | 'pumpkin' | 'cake' | 'lukas' | 'lantern' | 'scope' | 'core';
+export type FestDeco = 'drum' | 'pumpkin' | 'cake' | 'lukas' | 'lantern' | 'scope' | 'core' | 'punsch';
 
 /** Dorffeste als Zufallsereignis. Wirkung klein und kurz: ein Fest ist Stimmung, kein Pflicht-Termin. */
 export const FESTS: FestDef[] = [
@@ -75,6 +75,8 @@ export const FESTS: FestDef[] = [
   { id: 'laternen', name: 'Laternenfest', sub: 'Lichter und Feuerwerk · Erz ×1,2, Tempo ×1,15', need: 'lanterns', night: true, dur: 100, speed: 1.15, dmg: 1, ore: 1.2, color: '#9fe8ff', deco: 'lantern' },
   { id: 'sterne', name: 'Sternennacht', sub: 'alle schauen in den Himmel · Schaden ×1,25, Erz ×1,1', need: 'observatory', night: true, dur: 100, speed: 1, dmg: 1.25, ore: 1.1, color: '#c8b0ff', deco: 'scope' },
   { id: 'kern', name: 'Kernbruch-Feier', sub: 'das Dorf feiert den Kernbruch · ×1,15 Tempo und Schaden', need: 'campfire', dur: 120, speed: 1.15, dmg: 1.15, ore: 1, color: '#ffe08a', deco: 'core', special: true },
+  // Runde 45: nur in der Winterfest-Zeit (data/winterfest.ts), dann jedes zweite Fest, rund um den Baum
+  { id: 'punsch', name: 'Punschabend', sub: 'heißer Punsch am Winterbaum · ×1,15 Tempo und Schaden', need: 'campfire', dur: 90, speed: 1.15, dmg: 1.15, ore: 1, color: '#ff9a8a', deco: 'punsch', special: true },
 ];
 export const FEST_BY_ID: Record<string, FestDef> = Object.fromEntries(FESTS.map(f => [f.id, f]));
 
