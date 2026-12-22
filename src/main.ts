@@ -693,6 +693,12 @@ async function start() {
   let holdSeen = false;
   // Leistung: Bildrate begrenzen (Standard 60, auch auf 144-Hz-Bildschirmen) und sparen, wenn das Fenster nicht aktiv ist
   const gate = new FrameGate();
+  const crashes = new Map<string, number>();
+  function noteCrash(where: string, e: unknown) {
+    const key = where + ': ' + (e instanceof Error ? e.message : String(e)), n = (crashes.get(key) ?? 0) + 1;
+    crashes.set(key, n);
+    if (n <= 3) console.error(`[Krümelbruch] Fehler (${where})`, e);
+  }
   function frame(t: number) {
     requestAnimationFrame(frame);
     const away = awaySave.on && !document.hasFocus();
@@ -710,7 +716,8 @@ async function start() {
     } else if (dt > 0 && !debug?.run(dt)) {
       const sdt = dt * game.timeScale; // Erster Eindruck: Zeitlupe bei wichtigen ersten Momenten
       const steps = Math.max(1, Math.min(8, Math.ceil(sdt / STEP - 0.01)));
-      for (let i = 0; i < steps; i++) game.update(sdt / steps);
+      // Runde 47: ein Fehler in der Logik darf das Bild nicht anhalten (und umgekehrt)
+      try { for (let i = 0; i < steps; i++) game.update(sdt / steps); } catch (e) { noteCrash('logik', e); }
     }
     if (!game.parkOpen) { // Runde 25: im Tiergarten-Gebiet ist die Welt verdeckt
       // Runde 43c: Licht über die Grafikkarte (weicher, farbig); sonst und im Leistungs-Modus der alte Weg
@@ -720,7 +727,12 @@ async function start() {
       // Runde 44: farbige Lichtflecken der Licht-Ebene malt dann auch die Grafikkarte
       const lc = useGpu && game.layers.light ? game.layers.light.getContext('2d') : null;
       glowSink.ctx = lc; glowSink.list = lc ? [] : null;
-      try { game.render(ctx); } finally { glowSink.ctx = null; }
+      try { game.render(ctx); } catch (e) {
+        // Runde 47: Abbruch mitten im Zeichnen lässt Verschiebung/Ausschnitt offen, sonst malt jedes weitere Bild versetzt darüber.
+        // fit() setzt alle Leinwände frisch auf, Teilchen und Schwebe-Texte (häufigste Ursache) fallen weg.
+        noteCrash('bild', e);
+        game.dropEffects(); fit();
+      } finally { glowSink.ctx = null; }
       const glows = glowSink.list; glowSink.list = null;
       const rects = game.gpuRects; game.gpuRects = null;
       const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH, 1, glows, rects);

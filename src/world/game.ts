@@ -321,6 +321,8 @@ const ORE_COLOR: Record<string, string> = {
   gold: '#f0d070', bomb: '#e8925a', shard: '#e7a6c8', laser: '#ff5ad8', treasure: '#f0d070', ultra: '#ffffff',
   bernstein: '#ffb347', jade: '#5fd38a', saphir: '#5aa0ff', rubin: '#ff4f6d', leerkristall: '#b98cff', sonnenstein: '#ffd23f', rubble: '#b89a7a', crust: '#5a3a32',
 };
+/** Sonderblöcke, deren Bröckchen die Farbe des Gesteins haben */
+const NO_OWN_COLOR = new Set<string>(['treasure', 'ultra', 'cage', 'amber', 'burrow', 'curio', 'urdruse']);
 const rnd = Math.random;
 // Grafik-Runde 1: Funkeln auf Erz, Pflanzen an der Oberfläche, Höhlen-Deko je Tiefe
 /** Runde 14: Zwischenspeicher für ruhende Blöcke (zum Vergleichen im Browser abschaltbar: ?feldcache=0) */
@@ -2879,9 +2881,10 @@ export class Game {
   }
 
   // ---------------- Blöcke ----------------
-  private colorOf(i: number) {
-    const sp = this.field.special[i];
-    return ORE_COLOR[sp && sp !== 'treasure' && sp !== 'ultra' && sp !== 'cage' && sp !== 'amber' && sp !== 'burrow' && sp !== 'curio' && sp !== 'urdruse' ? sp : this.field.ore(i)];
+  private colorOf(i: number): string {
+    // Runde 47: nie ohne Farbe (Teilchen ohne Farbe ließen den Grafikkarten-Weg in jedem Bild abstürzen)
+    const sp = this.field.special[i], ore = this.field.ore(i);
+    return (sp && !NO_OWN_COLOR.has(sp) ? ORE_COLOR[sp] : undefined) ?? ORE_COLOR[ore] ?? BREAK_COLOR[ore] ?? '#a9a6b8';
   }
 
   private chainDepth = 0;
@@ -3797,6 +3800,12 @@ export class Game {
   }
 
   // ---------------- Effekte ----------------
+  /** Runde 47: nach einem Fehler beim Zeichnen: Teilchen weg und Ebenen frisch (offene Verschiebungen gelöscht). */
+  dropEffects() {
+    this.parts.length = 0; this.floaters.length = 0; this.bolts.length = 0;
+    this.partBatch = new RectBatch();
+    for (const c of [this.layers.dark, this.layers.light]) if (c) c.width = c.width;
+  }
   private push(p: Part) { if (this.parts.length < FX.cap) this.parts.push(p); }
   chips(x: number, y: number, color: string, n: number) {
     n = fxN(n);
