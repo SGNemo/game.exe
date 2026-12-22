@@ -2,11 +2,12 @@
 // Fenster „Sternenkarte“ mit allen Sternenbildern, ihren Boni und woher Sterne kommen. Logik: data/cosmos.ts.
 import './cosmos.css';
 import {
-  completedCount, CONSTELLATIONS, cosmosBonus, isComplete, litIn, MILESTONES, nextMilestone, STARDUST_PER_STAR, starDay, starSlot, TOTAL_STARS,
+  completedCount, CONSTELLATIONS, cosmosBonus, dustTotal, isComplete, litIn, MILESTONES, nextMilestone, nextSlot, pickFocus, STARDUST_PER_STAR, starDay, TOTAL_STARS, type CosmosState,
 } from '../data/cosmos';
 import { isUnlocked } from '../data/unlocks';
 import { SPACE_Y } from '../world/cosmos';
 import type { Game } from '../world/game';
+import { sfx } from '../sfx';
 import { closeModal, esc, openModal } from './modal';
 
 let game: Game;
@@ -52,7 +53,7 @@ export function updateCosmosHud(g: Game) {
 }
 
 /** Kleines Bild eines Sternenbilds (Pixel, gesetzte Sterne hell). */
-function miniCanvas(ci: number, placed: number): HTMLCanvasElement {
+function miniCanvas(ci: number, placed: CosmosState): HTMLCanvasElement {
   const c = CONSTELLATIONS[ci], S = 7, pad = 6;
   const w = Math.max(...c.pts.map(p => p[0])), h = Math.max(...c.pts.map(p => p[1]));
   const cv = document.createElement('canvas');
@@ -79,11 +80,11 @@ function miniCanvas(ci: number, placed: number): HTMLCanvasElement {
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 export function openStarMap() {
-  const s = game.s, c = s.cosmos, placed = c.placed;
-  const done = completedCount(placed), b = cosmosBonus(s);
-  const next = starSlot(placed), nm = nextMilestone(s);
+  const s = game.s, c = s.cosmos;
+  const done = completedCount(c), b = cosmosBonus({ cosmos: { ...c, night: -1 } }); // ohne den Bonus dieser Nacht
+  const next = nextSlot(c), nm = nextMilestone(s);
   const today = c.day === starDay();
-  const dustLeft = STARDUST_PER_STAR - ((s.wx?.stars || 0) - c.dust);
+  const dustLeft = STARDUST_PER_STAR - (dustTotal(s) - c.dust);
   const bon: string[] = [];
   if (b.dmg) bon.push(`+${pct(b.dmg)} Krümel-Kraft`);
   if (b.ore) bon.push(`+${pct(b.ore)} Erz`);
@@ -93,24 +94,27 @@ export function openStarMap() {
   const msDone = MILESTONES.filter(m => c.ms[m.id]).length;
   const p = openModal(`
     <h2 class="ctitle">Sternenkarte</h2>
-    <p class="cnote">${placed}/${TOTAL_STARS} Sterne · ${done}/${CONSTELLATIONS.length} Sternenbilder voll. Volle Sternenbilder geben einen kleinen Bonus für immer und lassen mehr im All erscheinen.</p>
+    <p class="cnote">${c.placed}/${TOTAL_STARS} Sterne · ${done}/${CONSTELLATIONS.length} Bilder voll. <b>Klick ein Bild an</b>, dann wächst es als Nächstes. Volle Bilder helfen für immer, und jede Nacht leuchtet eins über dem Dorf und wirkt viel stärker.</p>
+    ${c.night >= 0 ? `<p class="cnight">☾ Heute Nacht: ${esc(CONSTELLATIONS[c.night].name)} · ${esc(CONSTELLATIONS[c.night].nightText)}</p>` : ''}
     ${bon.length ? `<p class="cbonus">Dein Sternen-Bonus: ${bon.join(' · ')}</p>` : ''}
     <div class="csrc">
       <div><b>${today ? '✓' : '✦'} Stern des Tages</b><small>${today ? 'heute schon da · morgen wieder' : 'kommt gleich'} · keine Serie, verpasste Tage sind egal</small></div>
       <div><b>✦ Meilensteine ${msDone}/${MILESTONES.length}</b><small>${nm ? 'nächster: ' + esc(nm.text) : 'alle geschafft'}</small></div>
-      <div><b>✦ Sternenstaub</b><small>in klaren Nächten anklicken · noch ${Math.max(0, dustLeft)} bis zum nächsten Stern</small></div>
+      <div><b>✦ Sternenstaub</b><small>jede Nacht fällt ein Wunschstern ins Dorf, anklicken bringt mehr · noch ${Math.max(0, dustLeft)} bis zum nächsten Stern</small></div>
     </div>
     ${c.pending > 0 ? `<button id="cplace" class="big">Stern setzen (${c.pending} warten)</button>` : ''}
     <div class="cgrid" id="cgrid"></div>
     <button id="cgo">Zum Sternenhimmel schauen</button>`, true);
   const grid = p.querySelector('#cgrid')!;
   CONSTELLATIONS.forEach((d, ci) => {
-    const lit = litIn(placed, ci), full = isComplete(placed, ci), cur = next?.ci === ci;
-    const el = document.createElement('div');
+    const lit = litIn(c, ci), full = isComplete(c, ci), cur = next?.ci === ci;
+    const el = document.createElement('button');
     el.className = 'ccard' + (full ? ' full' : cur ? ' cur' : lit ? '' : ' far');
-    el.appendChild(miniCanvas(ci, placed));
+    el.disabled = full;
+    el.appendChild(miniCanvas(ci, c));
     const t = document.createElement('div');
-    t.innerHTML = `<b>${esc(d.name)}</b><small>${lit}/${d.pts.length} Sterne</small><small class="cbon">${full ? '✓ ' : ''}${esc(d.bonusText)}</small>`;
+    t.innerHTML = `<b>${esc(d.name)}</b><small>${lit}/${d.pts.length} Sterne</small><small class="cbon">${full ? '✓ ' : ''}${esc(d.bonusText)}</small><small class="cngt">☾ ${esc(d.nightText)}</small>${cur ? '<small class="ccur">wächst als Nächstes</small>' : ''}`;
+    el.addEventListener('click', () => { if (pickFocus(c, ci)) { sfx('click'); openStarMap(); } });
     el.appendChild(t);
     grid.appendChild(el);
   });

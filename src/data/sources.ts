@@ -36,7 +36,7 @@ export const RESOURCE_SOURCES: ResourceSource[] = [
     use: 'Für Gebäude und das Basislager.', known: s => mat(s, 'zahnrad') || isUnlocked(s, 'expedition') },
   { id: 'kristall', name: 'Leuchtkristalle', from: 'Tiefe Kisten ab 60 m und Kristallhöhlen.',
     use: 'Selten: für große Ausbauten.', known: s => mat(s, 'kristall') },
-  { id: 'gems', name: 'Gems', from: 'Erfolge, Tagesaufgaben und Herzen der Bewohner.',
+  { id: 'gems', name: 'Gems', from: 'Erfolge, Dorfkisten und Herzen der Bewohner.',
     use: 'Im Gem-Laden: Skins, Farben, Titel.', known: s => (s.gems || 0) > 0 || isUnlocked(s, 'erfolge') },
   { id: 'ultra', name: 'Ultra-Punkte', from: 'Seltene Ultra-Blöcke tief im Feld.',
     use: 'Starke Upgrades, die für immer bleiben.', known: s => (s.ultra || 0) > 0 || isUnlocked(s, 'ultra') },

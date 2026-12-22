@@ -24,7 +24,7 @@ const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).ver
 const browser = await chromium.launch();
 for (const placed of PLACED) {
   const save = JSON.parse(readFileSync('src/data/menudemo.json', 'utf8')); save.lastSave = Date.now();
-  save.cosmos.placed = placed;
+  save.cosmos.placed = placed; delete save.cosmos.lit;
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   await page.addInitScript(([sv, ver]) => {
     localStorage.clear(); localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', ver);
