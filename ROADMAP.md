@@ -20,6 +20,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 49: Basislager und Bauten in der Mine (fertig, v0.10.330)
+
+- [x] Basislager (alle Stufen), Förderkorb mit Seilrad, Trampolin, Tresor, Truhe, Eisen-Blöcke und Erz-Rutsche neu gemalt.
+- Alt geblieben, weil das Alte besser war: Leiter, Steg, Zahnrad. Noch offen: Pfützen, Zaun und Schild am Tiergarten im Dorf.
+
 ## Runde 48: Grafik in Mine, Monster, Tiergarten (fertig, v0.10.324)
 - [x] Tiergarten-Gebiet, Tiergarten-Deko und Käfige neu gemalt (v0.10.321)
 - [x] Bosse, Monster und Gräber mit mehr Tiefe
