@@ -130,6 +130,8 @@ export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 export const STUCK_SEAL_AFTER = 300;
 /** Ruhiger Anfang: so viele Spiel-Sekunden lang nur Wichtiges in der Meldungs-Spur (Runde 39). */
 export const CALM_START_SEC = 600;
+/** Sekunden nach dem Ende des Kino-Modus, in denen eine Kamera-Fahrt nicht an die alte Kino-Stelle zurückfährt (Klick beendet das Kino kurz vor dem Kauf). */
+export const CINE_RETURN_GAP = 1.5;
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
 import { HELD_BY_ID, HELD_IDS, heldDue, chainCells, type Held } from '../data/helden';
@@ -1096,7 +1098,9 @@ export class Game {
    */
   showOff(rect: () => [number, number, number, number] | null, hold = 3.2) {
     if (this.headless || this.cinema.forced || !this.tourOn) return;
-    const back = this.tour?.back ?? { x: this.camX, y: this.camY, z: this.userZoom };
+    // Wunsch der Person: kam die Kamera gerade aus dem Kino-Modus, bleibt sie danach am Ziel (kein Zurückspringen
+    // an die alte Kino-Stelle); der Kino-Modus wartet dann wieder die volle Zeit.
+    const back = this.tour ? this.tour.back : this.camSpot();
     this.tour = { rect, back, hold, t: 0 };
     this.cinema.stop();
     this.follow = null;
@@ -1129,7 +1133,7 @@ export class Game {
   tourOn = true;
   /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */
   autoShare = 1;
-  private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
+  private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number } | null; hold: number; t: number } | null = null;
   /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
   private rectGoal(r: [number, number, number, number]) {
     return this.freeGoal(r, 24, ZOOM_MIN, 4);
@@ -1145,8 +1149,10 @@ export class Game {
       if (!r) { this.tour = null; return; }
       this.camGoal = this.rectGoal(r);
     } else if (tr.t >= 1.4 + tr.hold) {
-      this.camGoal = { ...tr.back };
+      if (tr.back) this.camGoal = { ...tr.back };
       this.tour = null;
+      this.idleT = Math.min(this.idleT, 0);
+      return;
     }
     this.idleT = Math.min(this.idleT, -2);
   }
@@ -1161,8 +1167,12 @@ export class Game {
     this.camGoal = this.freeGoal(r, 0, ZOOM_MIN, 8);
     this.idleT = -6;
   }
-  camSpot() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
-  camBack(to: { x: number; y: number; z: number }) { this.camGoal = { ...to }; this.idleT = -6; }
+  /** Wohin eine Kamera-Fahrt danach zurückfährt; null, wenn die Kamera gerade dem Kino-Modus gehörte (dorthin zurück wäre ein Sprung). */
+  camSpot(): { x: number; y: number; z: number } | null {
+    if (this.cinema.active || this.follow || this.time - this.cinema.endedAt < CINE_RETURN_GAP) return null;
+    return { x: this.camX, y: this.camY, z: this.userZoom };
+  }
+  camBack(to: { x: number; y: number; z: number } | null) { if (to) this.camGoal = { ...to }; this.idleT = -6; }
   /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
   lookSky() {
     const [x, y] = this.cosmos.viewPoint();
