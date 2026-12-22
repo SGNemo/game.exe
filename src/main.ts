@@ -186,6 +186,8 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <div class="row seg" id="cinema">${CINEMA_DELAYS.map(o => `<button data-v="${o.v}" class="${o.v === game.idleDelay ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <p>Kauf, der die Welt verändert (Schacht, Stollen, Feld, Gebäude): Kamera fährt kurz hin und wieder zurück.</p>
     <div class="row seg" id="camtour"><button data-v="1" class="${game.tourOn ? 'on' : ''}">Hinfahren</button><button data-v="0" class="${game.tourOn ? '' : 'on'}">Aus</button></div>
+    <p>Winterfest im Dorf mit Baum, Geschenken und Mützen (automatisch vom 15. Dezember bis 6. Januar).</p>
+    <div class="row seg" id="winter">${([['auto', 'Automatisch'], ['an', 'Immer'], ['aus', 'Aus']] as const).map(([v, n]) => `<button data-v="${v}" class="${game.winter.mode === v ? 'on' : ''}">${n}</button>`).join('')}</div>
     <p>Upgrade-Leiste zeigt den Ort, an dem die Kamera gerade ist (Dorf oben, Mine in der Mitte, Plinko unten).</p>
     <div class="row seg" id="upfollow"><button data-v="1" class="${panel.follow ? 'on' : ''}">Mitgehen</button><button data-v="0" class="${panel.follow ? '' : 'on'}">Aus</button></div>
     <h3>Auto-Kauf</h3>
@@ -209,6 +211,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   });
   seg('cinema', v => { game.idleDelay = Number(v); setCinema(game.idleDelay); });
   seg('upfollow', v => { panel.follow = v === '1'; try { localStorage.setItem('kb-up-follow', v); } catch { /* egal */ } });
+  seg('winter', v => game.winter.setMode(v as 'auto' | 'an' | 'aus'));
   seg('camtour', v => { game.tourOn = v === '1'; try { localStorage.setItem('kb-cam-tour', v); } catch { /* egal */ } });
   seg('autoshare', v => { game.autoShare = Number(v); try { localStorage.setItem('kb-auto-share', v); } catch { /* egal */ } });
   seg('coins', v => setCoinsEnabled(v === '1'));
@@ -538,7 +541,23 @@ async function start() {
   $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
-  $('btn-stube').addEventListener('click', () => game.focusHall());
+  $('btn-stube').addEventListener('click', () => { game.userActed(); game.focusHall(); });
+  // Runde 46: Kamera-Ziele (Stube, Kamerafahrten) in den Teil des Bilds legen, den keine Leiste verdeckt
+  game.freeArea = () => {
+    const W = game.viewW, H = game.viewH;
+    let x0 = 0, x1 = W, y0 = 0;
+    for (const id of ['hud', 'drop', 'layerbar', 'camctl', 'topright']) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const a = r.left - game.viewX, b = r.right - game.viewX;
+      if (b <= 0 || a >= W) continue;
+      if (id === 'topright') { if (r.bottom < H * 0.2) y0 = Math.max(y0, r.bottom); continue; }
+      if ((a + b) / 2 > W / 2) x1 = Math.min(x1, a - 8); else x0 = Math.max(x0, b + 8);
+    }
+    return { x0, y0, x1, y1: H };
+  };
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res, { fps: fpsCap, away: awaySave }));

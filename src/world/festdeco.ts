@@ -21,15 +21,16 @@ const sag = (q: number) => Math.round(Math.sin(q * Math.PI) * 5);
 export function drawFestDeco(ctx: CanvasRenderingContext2D, def: FestDef, x: number, t: number, night: boolean) {
   x = Math.round(x);
   const P = FEST_SPOT.pole;
-  // zwei Fahnenstangen mit Wimpelbogen über dem Feuer
-  for (const sx of [-P, P]) {
+  // zwei Fahnenstangen mit Wimpelbogen über dem Feuer (Punschabend: dort steht der Baum)
+  const tree = def.deco === 'punsch';
+  if (!tree) for (const sx of [-P, P]) {
     px(ctx, '#3a2618', x + sx, -26, 1, 26);
     px(ctx, '#6a4a2a', x + sx - 1, -27, 3, 1);
     px(ctx, def.color, x + sx, -29, 1, 2);
   }
   const top = -25, n = 2 * P;
-  for (let i = 0; i <= n; i++) px(ctx, 'rgba(40,24,50,0.9)', x - P + i, top + sag(i / n));
-  for (let k = 0; k < 7; k++) {
+  if (!tree) for (let i = 0; i <= n; i++) px(ctx, 'rgba(40,24,50,0.9)', x - P + i, top + sag(i / n));
+  if (!tree) for (let k = 0; k < 7; k++) {
     const q = (k + 0.5) / 7, wx = x - P + Math.round(q * n), wy = top + sag(q) + 1;
     if (def.deco === 'lantern') {
       // Lampions statt Wimpel: rund, warm, schaukeln sanft
@@ -54,6 +55,7 @@ export function drawFestDeco(ctx: CanvasRenderingContext2D, def: FestDef, x: num
 
   const sx = x + FEST_SPOT.side;
   switch (def.deco) {
+    case 'punsch': return; // die Bude steht schon neben dem Baum (world/winterfest.ts)
     case 'pumpkin': table(ctx, sx, '#c8a050'); pumpkins(ctx, sx); break;
     case 'cake': table(ctx, sx, '#ffb0d8'); cake(ctx, sx, t); break;
     case 'lukas': lukas(ctx, sx, t); break;

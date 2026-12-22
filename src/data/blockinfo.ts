@@ -14,7 +14,7 @@ const VEIN_NAME: Record<string, string> = {
 const SPECIAL_NAME: Record<string, string> = {
   gold: 'Goldklumpen', bomb: 'Bombe', shard: 'Pack-Splitter', laser: 'Laser-Block', coin: 'Münzen', treasure: 'Schatz',
   ultra: 'Ultra-Block', tree: 'Baum: gibt Holz', cage: 'Käfig mit Tier', amber: 'Tier im Bernstein', burrow: 'Tierbau',
-  rubble: 'Geröll', crust: 'Kruste',
+  rubble: 'Geröll', crust: 'Kruste', urdruse: 'Urkristall-Druse',
 };
 
 /**
@@ -35,13 +35,14 @@ export const SPECIAL_HELP: Record<string, string> = {
   burrow: 'Ein Tierbau. Mit Tierfutter kommt das Tier schneller heraus.',
   rubble: 'Lockeres Geröll: dreimal so viel Erz.',
   crust: 'Harte Kruste: fünfmal so viel Erz.',
+  urdruse: 'Nur nach einem Weltenbruch. Gibt Urstaub für Urkristalle.',
 };
 /** Gesperrte Erz-Ader (Erz-Form ab 4 Blöcken): eigener Eintrag „form“ in s.seenBlocks. */
 export const FORM_INFO = { name: 'Erz-Ader', help: 'Erst rundherum freigraben, dann bricht sie am Stück.', color: '#ffd27a' };
 /** Farbe der Meldung je Sonderblock. */
 export const SPECIAL_COLOR: Record<string, string> = {
   gold: '#f0d070', bomb: '#ff7a5a', shard: '#b48cff', laser: '#ff7ae0', coin: '#ffd85a', treasure: '#ffcf6a', ultra: '#7af0ff',
-  tree: '#8fd06a', cage: '#ffe08a', amber: '#ffb04a', burrow: '#c8a070', rubble: '#c0a890', crust: '#d89060',
+  tree: '#8fd06a', cage: '#ffe08a', amber: '#ffb04a', burrow: '#c8a070', rubble: '#c0a890', crust: '#d89060', urdruse: '#c9b8ff',
 };
 export const specialName = (sp: string) => (SPECIAL_NAME[sp] ?? sp).replace(/:.*$/, '');
 

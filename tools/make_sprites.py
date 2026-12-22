@@ -2091,6 +2091,8 @@ def main():
     sprites_detail42.add_detail42(sheets)
     import sprites_kartenbilder  # Runde 42: eigene Kartenbilder in voller Fenstergröße
     sprites_kartenbilder.add_kartenbilder(sheets)
+    import sprites_winterfest  # Runde 45: Winterfest (Baum, Schmuck, Geschenke, Mützen, Punsch-Bude)
+    sprites_winterfest.add_winterfest(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}

@@ -9,7 +9,9 @@ import { drawSprite, hasAnim } from '../assets';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
 import { buyWeltUp, WELT_MAX, WELT_UPS, weltCost, weltLevel, weltUpOpen, welt, type WeltUpDef } from '../data/welt';
-import { WELT_STEP } from '../data/weltfx';
+import { SEAL_BONUS, SEAL_MAX, WELT_STEP, weltArt } from '../data/weltfx';
+import { claimWeltZiele, URSTAUB, weltZiele, type WeltZiel } from '../data/weltziele';
+import { DRUSEN_PAL } from '../world/drusen';
 import type { Game } from '../world/game';
 import { esc } from './modal';
 
@@ -268,7 +270,57 @@ function stationImage(u: WeltUpDef, lvl: number, open: boolean): HTMLCanvasEleme
   return open ? img : silhouette(img);
 }
 
+// ---------- Runde 45: Runenwand mit den vier Zielen dieser Welt ----------
+/** Zeichen je Ziel, 9×9, in den Stein gemeißelt; füllt sich mit dem Fortschritt von unten mit Kristallfarbe */
+const RUNES: Record<WeltZiel['rune'], string[]> = {
+  hacke: ['..#####..', '.#.....#.', '#...#...#', '....#....', '....#....', '....#....', '....#....', '...###...', '....#....'],
+  druse: ['....#....', '...###...', '..##.##..', '.#.#.#.#.', '.#..#..#.', '.#..#..#.', '..#.#.#..', '..#####..', '...###...'],
+  kern: ['...###...', '.##...##.', '.#..#..#.', '#..###..#', '#.##.##.#', '#..###..#', '.#..#..#.', '.##...##.', '...###...'],
+  monster: ['#.......#', '##.....##', '.#######.', '.#.###.#.', '.#######.', '.##...##.', '..#####..', '.#.#.#.#.', '.........'],
+  pack: ['.#######.', '.#.....#.', '.###.###.', '.#..#..#.', '.#.###.#.', '.#..#..#.', '.###.###.', '.#.....#.', '.#######.'],
+  nest: ['.........', '...##....', '..####.#.', '..#######', '#..##.###', '##.....##', '#########', '.#######.', '..#####..'],
+  krone: ['....#....', '#...#...#', '#..###..#', '##.###.##', '#########', '#.##.##.#', '#########', '.........', '.#######.'],
+};
+const SLAB_W = 72, SLAB_H = 36;
+/** Steinplatte: roh behauen, oben rund gebrochen, vier Nischen, Moos und Risse (ohne Umriss) */
+function paintSlab(p: Px) {
+  const CUT = ['#1a1222', '#241a2e', '#3d3049', '#51425c', '#6b5a76', '#8d7a98'];
+  const topAt = (x: number) => Math.round(5 - 4 * Math.sin((x / (SLAB_W - 1)) * Math.PI) + (noise(x, 3, 33, 5) - 0.5) * 3);
+  const l = (y: number) => Math.round(noise(2, y, 34, 5) * 2.4), r = (y: number) => SLAB_W - 1 - Math.round(noise(9, y, 35, 5) * 2.4);
+  for (let y = 0; y < SLAB_H; y++) for (let x = l(y); x <= r(y); x++) {
+    const t = topAt(x);
+    if (y < t) continue;
+    const edge = y - t < 1 || x === l(y);
+    const crack = Math.abs(noise(x, y, 36, 11) - 0.5) < 0.016;
+    p(x, y, edge ? CUT[5] : x >= r(y) - 1 || y > SLAB_H - 3 ? CUT[2] : crack ? CUT[1] : ramp(CUT.slice(2, 5), 0.62 - y / SLAB_H * 0.35 + (noise(x, y, 37, 4) - 0.5) * 0.55, x, y));
+  }
+  for (let i = 0; i < 4; i++) { // Nischen: oben Schatten, unten Lichtkante
+    const nx = 5 + i * 16;
+    for (let y = 9; y < 24; y++) for (let x = nx; x < nx + 14; x++) {
+      const c = (x === nx || x === nx + 13) && (y === 9 || y === 23);
+      if (c) continue;
+      p(x, y, y === 9 || x === nx ? CUT[0] : y === 23 || x === nx + 13 ? CUT[4] : (x * 3 + y * 5) % 17 === 0 ? CUT[2] : CUT[1]);
+    }
+  }
+  for (let x = 2; x < SLAB_W - 3; x++) { // Moos liegt oben auf und hängt an einer Ecke herunter
+    const m = noise(x, 1, 38, 6);
+    if (m < 0.52) continue;
+    const t = topAt(x);
+    p(x, t, '#7cb06a'); p(x, t + 1, '#5c8f5a');
+    if (m > 0.66) p(x, t + 2, '#3f6b4a');
+  }
+  for (let y = 26; y < 34; y++) if (y % 3) { p(3 + (y % 2), y, '#5c8f5a'); if (y < 31) p(SLAB_W - 5 - (y % 2), y, '#3f6b4a'); }
+}
+
 interface Station { u: WeltUpDef; art: StationArt; x: number; y: number; img: HTMLCanvasElement; key: string; hover: number; pop: number }
+
+/** Die vier Ziele der aktuellen Welt als Zeilen mit Balken (Runenwand-Karte und Weltenbruch-Reiter). */
+export function zieleHtml(game: Game): string {
+  const col = weltArt(game.s)?.color ?? '#c9b8ff';
+  return `<div class="wz">${weltZiele(game.s).map(z => `<div class="wz-r${z.done ? ' ok' : ''}">
+    <span>${esc(z.text)}</span><em>${z.done ? 'geschafft' : `${fmt(z.have)} / ${fmt(z.goal)}`}</em><b><i class="wr-k"></i>+${fmt(z.reward)}</b>
+    <u><i style="width:${Math.round((z.done ? 1 : z.have / z.goal) * 100)}%;background:${col}"></i></u></div>`).join('')}</div>`;
+}
 
 let cur: WeltRaum | null = null;
 export const weltRaumOpen = () => !!cur;
@@ -297,13 +349,17 @@ class WeltRaum {
   private fire = { x: 0, y: 0 };
   private iris = 0;
   private closing = -1;
+  /** Runenwand: Bild, linke obere Ecke, ausgewählt, unter der Maus */
+  private slab = bake(SLAB_W, SLAB_H, paintSlab);
+  private wall = { x: 0, y: 0, sel: false, hot: 0 };
 
   constructor(private game: Game, private onClose?: () => void) {
+    claimWeltZiele(game.s);
     this.root = document.createElement('div');
     this.root.id = 'weltraum';
     this.root.innerHTML = `
       <canvas class="wr-cv"></canvas>
-      <div class="wr-top"><div class="wr-lvl"><b>Weltenbruch ${roman(welt(game.s).n)}</b><span class="wr-gems"></span></div>
+      <div class="wr-top"><div class="wr-lvl"><b>Weltenbruch ${roman(welt(game.s).n)}</b><small class="wr-art"></small><span class="wr-gems"></span></div>
         <button class="wr-back">◀ Zurück</button>
         <div class="wr-kris"><i class="wr-k"></i><b></b><small>Urkristalle</small></div></div>
       <div class="wr-tag" hidden></div>
@@ -315,7 +371,7 @@ class WeltRaum {
     game.parkOpen = true; // Welt nicht malen, solange die Grotte offen ist
     this.root.querySelector('.wr-back')!.addEventListener('click', () => this.close());
     this.cv.addEventListener('pointermove', e => this.hover(e));
-    this.cv.addEventListener('pointerleave', () => { this.hot = null; this.showTag(); });
+    this.cv.addEventListener('pointerleave', () => { this.hot = null; this.wall.hot = 0; this.showTag(); });
     this.cv.addEventListener('click', e => this.click(e));
     addEventListener('keydown', this.onKey);
     addEventListener('resize', this.fit);
@@ -328,7 +384,7 @@ class WeltRaum {
   private onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
-    if (this.sel) { this.select(null); return; }
+    if (this.sel || this.wall.sel) { this.select(null); return; }
     this.close();
   };
 
@@ -368,6 +424,7 @@ class WeltRaum {
       return { u, art: STATIONS[u.icon], x, y, img: o?.img ?? document.createElement('canvas'), key: o?.key ?? '', hover: o?.hover ?? 0, pop: 0 };
     });
     this.fire = { x: Math.round(W / 2), y: Math.round(H * 0.72) };
+    this.wall.x = Math.round(W / 2 - this.slab.width / 2); this.wall.y = this.floorY(W / 2) - this.slab.height + 4; // steht im Boden, lehnt an der Rückwand
     this.refreshImages();
     let a = 99;
     const r = () => { a = (a * 1103515245 + 12345) & 0x7fffffff; return a / 0x7fffffff; };
@@ -626,6 +683,7 @@ class WeltRaum {
     const g = this.g, W = this.W, H = this.H, t = this.t, s = this.game.s;
     g.imageSmoothingEnabled = false;
     if (this.bg) g.drawImage(this.bg, 0, 0);
+    this.drawWall();
     // Lagerfeuer mit Krümeln, Becher und Katze
     const f = this.fire;
     drawSprite(g, 'cozy_big', 'campfire', t, f.x, f.y - 8);
@@ -659,6 +717,65 @@ class WeltRaum {
       const r = Math.max(0, k) * Math.hypot(W, H) * 0.6;
       g.beginPath(); g.rect(0, 0, W, H); g.arc(W / 2, H * 0.6, r, 0, Math.PI * 2, true); g.fill();
     }
+  }
+
+  /** Runenwand: Zeichen füllen sich mit dem Fortschritt, Weltsiegel als kleine Kristalle in der Fußleiste */
+  private drawWall() {
+    const g = this.g, w = this.wall, s = this.game.s, art = weltArt(s);
+    const pal = DRUSEN_PAL[art?.id ?? 'amethyst'];
+    // Fuß steckt in der Erde: Schatten daneben, Geröll und Gras davor
+    const fy = w.y + this.slab.height - 3, wd = this.slab.width;
+    g.globalAlpha = 0.4; g.fillStyle = '#05020a';
+    g.fillRect(w.x + wd, w.y + 8, 2, fy - w.y - 8); g.fillRect(w.x + 3, fy + 2, wd + 2, 3);
+    g.globalAlpha = 1;
+    g.drawImage(this.slab, w.x, w.y);
+    for (let x = 0; x < wd; x++) {
+      const h = 2 + Math.round(noise(x, 0, 41, 6) * 4);
+      for (let y = 0; y < h; y++) {
+        g.fillStyle = y === 0 ? (noise(x, 5, 42, 5) > 0.45 ? '#5c8f5a' : '#4a3340') : y === 1 && noise(x, 5, 42, 5) > 0.45 ? '#3f6b4a' : '#33212c';
+        g.fillRect(w.x + x, fy + 3 - h + y, 1, 1);
+      }
+      if (hash(x, 1, 43) > 0.86) { g.fillStyle = '#7cb06a'; g.fillRect(w.x + x, fy + 1 - h, 1, 2); }
+    }
+    for (const [dx, bw] of [[-5, 6], [wd - 3, 7], [6, 4]]) for (let y = 0; y < bw - 2; y++) for (let x = 0; x < bw; x++) { // Steinbrocken am Fuß
+      if (y === 0 && (x === 0 || x === bw - 1)) continue;
+      const e = x === 0 || x === bw - 1 || y === 0;
+      g.fillStyle = e ? OUT : y === 1 ? STONE[3] : STONE[x > bw / 2 ? 1 : 2];
+      g.fillRect(w.x + dx + x, fy + 5 - bw + y, 1, 1);
+    }
+    weltZiele(s).forEach((z, i) => {
+      const x0 = w.x + 1 + 5 + i * 16 + 2, y0 = w.y + 1 + 9 + 3, full = z.done ? 1 : z.have / z.goal;
+      RUNES[z.rune].forEach((row, y) => {
+        for (let x = 0; x < 9; x++) {
+          if (row[x] !== '#') continue;
+          const lit = 9 - y <= full * 9 + 0.001;
+          g.fillStyle = lit ? (z.done ? ((x + y) % 4 === 0 ? pal[0] : pal[1]) : pal[2]) : '#5a4a66';
+          g.fillRect(x0 + x, y0 + y, 1, 1);
+          if (!lit || row[x + 1] === '#' || x > 7) continue;
+          g.fillStyle = pal[3]; g.fillRect(x0 + x + 1, y0 + y, 1, 1);
+        }
+      });
+    });
+    // Siegel-Reihe: je voller Welt ein Kristall in einer kleinen Kerbe
+    const seals = Math.min(SEAL_MAX, welt(s).seals);
+    for (let i = 0; i < SEAL_MAX; i++) {
+      const x = w.x + 1 + 10 + Math.round(i * 5.6), y = w.y + 1 + 27;
+      g.fillStyle = OUT; g.fillRect(x - 1, y, 3, 4);
+      if (i >= seals) continue;
+      const q = Object.values(DRUSEN_PAL)[i % 5];
+      g.fillStyle = q[0]; g.fillRect(x, y - 1, 1, 2); g.fillStyle = q[1]; g.fillRect(x, y + 1, 1, 2); g.fillStyle = q[2]; g.fillRect(x + 1, y, 1, 3);
+    }
+    if (w.hot || w.sel) {
+      g.fillStyle = '#ffd25a';
+      const x0 = w.x - 2, y0 = w.y - 2, x1 = w.x + this.slab.width + 1, y1 = w.y + this.slab.height + 1;
+      for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]])
+        g.fillRect(Math.min(cx, cx + sx * 2), cy, 3, 1), g.fillRect(cx, Math.min(cy, cy + sy * 2), 1, 3);
+    }
+  }
+
+  private onWall(e: MouseEvent) {
+    const [mx, my] = this.toScene(e), w = this.wall;
+    return mx > w.x && mx < w.x + this.slab.width && my > w.y && my < w.y + this.slab.height;
   }
 
   private drawStation(c: Station) {
@@ -708,13 +825,23 @@ class WeltRaum {
     return best;
   }
   private hover(e: MouseEvent) {
-    const c = this.stationAt(e);
-    if (c !== this.hot) { this.hot = c; this.cv.style.cursor = c ? 'pointer' : 'default'; this.showTag(); }
+    const c = this.stationAt(e), wall = !c && this.onWall(e) ? 1 : 0;
+    if (c === this.hot && wall === this.wall.hot) return;
+    this.hot = c; this.wall.hot = wall;
+    this.cv.style.cursor = c || wall ? 'pointer' : 'default';
+    this.showTag();
   }
   /** Name über dem Ding beim Drüberfahren */
   private showTag() {
     const tag = this.root.querySelector<HTMLElement>('.wr-tag')!;
-    const c = this.hot;
+    const c = this.hot, wl = this.wall;
+    if (!c && wl.hot && !wl.sel) {
+      tag.textContent = 'Runenwand: Ziele dieser Welt';
+      tag.hidden = false;
+      tag.style.left = `${Math.round((wl.x + this.slab.width / 2) * this.scale - tag.offsetWidth / 2)}px`;
+      tag.style.top = `${Math.round((wl.y - 4) * this.scale - tag.offsetHeight)}px`;
+      return;
+    }
     if (!c || c === this.sel) { tag.hidden = true; return; }
     tag.textContent = weltUpOpen(this.game.s, c.u) ? c.u.name : '???';
     tag.hidden = false;
@@ -723,18 +850,32 @@ class WeltRaum {
   }
   private click(e: MouseEvent) {
     const c = this.stationAt(e);
-    this.select(c === this.sel ? null : c);
+    const wall = !c && this.onWall(e) && !this.wall.sel;
+    this.select(c === this.sel ? null : c, wall);
     this.showTag();
-    if (c) sfx('tab');
+    if (c || wall) sfx('tab');
   }
 
-  private select(c: Station | null) {
+  private select(c: Station | null, wall = false) {
     this.sel = c;
+    this.wall.sel = wall;
     const card = this.root.querySelector<HTMLElement>('.wr-card')!;
-    if (!c) { card.hidden = true; return; }
-    this.renderCard();
+    card.classList.toggle('ziele', wall);
+    if (!c && !wall) { card.hidden = true; return; }
+    if (wall) this.renderWallCard(); else this.renderCard();
     card.hidden = false;
     card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+  }
+
+  /** Karte der Runenwand: diese Welt, ihre vier Ziele, Urstaub und Weltsiegel */
+  private renderWallCard() {
+    const s = this.game.s, w = welt(s), art = weltArt(s), card = this.root.querySelector<HTMLElement>('.wr-card')!;
+    if (!art) return;
+    card.innerHTML = `
+      <div class="wr-ch"><div><b style="color:${art.color}">${esc(art.name)}</b><small>Vorteil dieser Welt: ${esc(art.perk)}</small></div></div>
+      ${zieleHtml(this.game)}
+      <p class="wr-foot">Alle vier geschafft = ein <b>Weltsiegel</b>: jeder Weltenbruch gibt für immer +${Math.round(SEAL_BONUS * 100)} % Urkristalle. Bisher ${w.seals} Siegel${w.seals >= SEAL_MAX ? ' (mehr zählen nicht)' : ''}.</p>
+      <p class="wr-foot">Urkristall-Drusen stecken ab 60 m im Feld. Urstaub: <b>${w.staub} / ${URSTAUB}</b> bis zum nächsten Urkristall.</p>`;
   }
 
   private renderCard() {
@@ -776,7 +917,8 @@ class WeltRaum {
 
   /** Karte neben dem gewählten Ding halten, nie unter der Leiste */
   private placeCard() {
-    const c = this.sel;
+    const wl = this.wall;
+    const c = this.sel ?? (wl.sel ? { x: wl.x + this.slab.width / 2, y: wl.y + this.slab.height, img: this.slab } : null);
     if (!c) return;
     const card = this.root.querySelector<HTMLElement>('.wr-card')!;
     const cw = card.offsetWidth, ch = card.offsetHeight;
@@ -791,7 +933,8 @@ class WeltRaum {
   }
 
   private renderHud() {
-    const s = this.game.s, w = welt(s);
+    const s = this.game.s, w = welt(s), art = weltArt(s);
+    this.root.querySelector('.wr-art')!.innerHTML = art ? `<span style="color:${art.color}">${esc(art.name)}</span>: ${esc(art.perk)}` : '';
     this.root.querySelector('.wr-kris b')!.textContent = fmt(w.kristall);
     this.root.querySelector('.wr-gems')!.innerHTML = Array.from({ length: Math.min(10, w.n) }, () => '<i class="wr-k"></i>').join('');
     const bar = this.root.querySelector<HTMLElement>('.wr-bar')!;

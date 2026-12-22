@@ -98,7 +98,7 @@ const DENKMAL_W = DENKMAL_GAP * 8 + 22;
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  statue: 34, jukebox: 30, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, steinbruch: 62, saegewerk: 62, signpost: 20,
+  statue: 34, jukebox: 30, winterbaum: 58, winterstand: 46, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, steinbruch: 62, saegewerk: 62, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26, hausgarten: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
@@ -175,7 +175,8 @@ export class Village {
   layout(): boolean {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
-    const key = `${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
+    const winter = this.g.winter.on && isUnlocked(s, 'dorf');
+    const key = `${winter ? 'w|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -186,6 +187,8 @@ export class Village {
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
     if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
+    // Runde 45: Winterfest-Baum und Punsch-Bude links neben dem Schacht
+    if (winter) for (const kind of ['winterbaum', ...(L('house') > 0 ? ['winterstand'] : [])]) { const w = WIDTH[kind]; this.props.push({ kind, x: Math.round(cur[0] - w / 2), light: true, w }); cur[0] -= w; }
     let d = 0, n = 0, houseN = 0;
     const tier = L('houselvl');
     const floors = houseFloors(L('house'), floorsBuilt(L));
@@ -369,7 +372,7 @@ export class Village {
     }
     if (!fresh) return;
     const name = UPGRADE_BY_ID[fresh]?.name ?? fresh;
-    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0' };
+    g.banner = { text: `Bauplan: ${name}`, sub: 'neu im Dorf freigeschaltet', life: 2.8, color: '#ffd9a0', keep: true };
     g.emit('stats');
   }
 
@@ -383,6 +386,7 @@ export class Village {
   topY(p: EnvProp): number {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
+    if (p.kind === 'winterbaum') return -82;
     if (p.kind === 'gluecksrad') return -56;
     if (grand(p.kind)) return -56;
     return -40 - (p.tier ? 14 : 0);
@@ -790,6 +794,7 @@ export class Village {
       if (hv) { drawWindows(ctx, hv); drawYardLife(ctx, hv); }
       return true;
     }
+    if (p.kind === 'winterbaum' || p.kind === 'winterstand') { this.g.winter.drawProp(ctx, p); return true; }
     if (p.kind === 'plot_locked') { this.drawLockedPlot(ctx, p); return true; }
     if (p.kind === 'gluecksrad') { this.wheel.draw(ctx, p, this.g.surface?.pal('building')); return true; }
     // Runde 11 (Polish): großer Förderturm über dem Schacht, Seilscheiben drehen sich
@@ -1155,6 +1160,7 @@ export class Village {
   /** Lichterketten, Bewohner, Glühwürmchen und Effekte. ctx steht auf Bodenhöhe. */
   renderLife(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const t = this.g.time;
+    this.g.winter.renderDecor(ctx, x0, x1);
     this.drawBuildingGlow(ctx, x0, x1);
     this.drawLanterns(ctx, t, x0, x1);
     this.drawWayLamps(ctx, x0, x1);
@@ -1174,6 +1180,7 @@ export class Village {
       if (job) drawSprite(ctx, 'villager_job', job, v.phase, v.x, -6 - lift, { flip: v.dir < 0 });
       else if (hasSheet('villager') && hasAnim('villager', anim)) drawSprite(ctx, 'villager', anim, v.phase, v.x, -6 - lift, { flip: v.dir < 0 });
       else this.drawVillager(ctx, v, moving, lift);
+      if (this.g.winter.on && !v.courier) this.g.winter.hat(ctx, job ? 'villager_job' : 'villager', job ?? anim, v.phase, v.x, -6 - lift, v.dir < 0, v.id ?? 0, true);
       if (!job) this.life.drawTool(ctx, v, -lift);
       if (v.carry && job !== 'carry' && !job?.startsWith('carry')) this.drawCarry(ctx, v.carry, v.x + v.dir * 3, -9 - (moving ? Math.abs(Math.sin(v.phase * 10)) : 0));
     }
@@ -1256,6 +1263,7 @@ export class Village {
   /** Zusätzliche Lichter (Welt-x, y relativ zum Boden, Radius). */
   lights(): [number, number, number][] {
     const out: [number, number, number][] = [];
+    this.g.winter.lights(out);
     const lan = this.L('lanterns');
     if (lan) this.lanternBulbs(0).forEach(([x, y], i) => { if (i % 3 === 1) out.push([x, y, 13]); }); // Runde 28: nur jede 3. Birne als Licht, sonst ein greller Streifen über dem Weg
     const b = this.find('bakery');
@@ -1704,6 +1712,7 @@ export class Village {
 
   info(p: EnvProp): { title: string; lines: string[]; timer?: { text: string; frac: number }; buttons?: InfoButton[] } | null {
     const g = this.g, s = g.s, vs = g.st.village, T = s.village;
+    if (p.kind === 'winterbaum' || p.kind === 'winterstand') return this.g.winter.info(p.kind);
     const lines: string[] = [];
     let timer: { text: string; frac: number } | undefined;
     const up = UPGRADE_BY_ID[p.kind];
@@ -2377,7 +2386,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'jukebox' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
+    || kind === 'statue' || kind === 'jukebox' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
 }
 
 /**
@@ -2404,7 +2413,7 @@ export function hallParts(s: Parameters<typeof hallStage>[0]) {
 }
 
 /** Fester Zufall 0..1 je Zahl (für Varianten, die bei jedem Bild gleich bleiben). */
-function hash01(n: number): number {
+export function hash01(n: number): number {
   const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return v - Math.floor(v);
 }

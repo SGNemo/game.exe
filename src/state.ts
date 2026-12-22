@@ -25,6 +25,7 @@ import { newNameSeed } from './data/names';
 import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
+import { newWinter, readWinter, type WinterState } from './data/winterfest';
 import { newErrands, readErrands, type ErrandState } from './data/errands';
 import { newCosmos, readCosmos, type CosmosState } from './data/cosmos';
 import type { MeisterState } from './data/endgame';
@@ -106,6 +107,7 @@ export interface GameState {
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
   chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
   daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
+  winter: WinterState; // Runde 45: Winterfest (Anhänger am Baum, wartende Geschenke), bleibt für immer
   errands: ErrandState; // Runde 18: Bitten der Dorfbewohner und Freundschaft (data/errands.ts), bleibt für immer
   cosmos: CosmosState; // Runde 12: Sternenhimmel (Sternenbilder, Tagesstern, Meilensteine), bleibt für immer
   /** Runde 9: Endgame (Meister-Siegel, Kern-Schichten, Tiefbrett- und Walzen-Zähler), bleibt für immer (data/endgame.ts) */
@@ -188,6 +190,7 @@ export function newState(): GameState {
     autoLvl: {},
     chal: newChal(),
     daily: newDaily(),
+    winter: newWinter(),
     errands: newErrands(),
     cosmos: newCosmos(),
     curio: newCurio(),
@@ -254,6 +257,7 @@ export function deserialize(raw: string): GameState | null {
     s.zoo = readZoo(data.zoo);
     s.chal = readChal(data.chal);
     s.daily = readDaily(data.daily);
+    s.winter = readWinter(data.winter);
     s.errands = readErrands(data.errands);
     s.cosmos = readCosmos(data.cosmos);
     s.curio = readCurio(data.curio);
@@ -261,7 +265,7 @@ export function deserialize(raw: string): GameState | null {
     const k = data.kern || {};
     s.kern = { ...newKern(), ...k, ups: { ...(k.ups || {}) }, mem: { ...(k.mem || {}) } };
     const w = data.welt || {};
-    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) } }; // Weltenbruch: alte Stände haben noch keinen
+    s.welt = { ...newWelt(), ...w, ups: { ...(w.ups || {}) }, done: { ...(w.done || {}) }, snap: { ...(w.snap || {}) } }; // Weltenbruch: alte Stände haben noch keinen
     // Runde 9: Kugel-Trichter ist jetzt Schalter (0/1) + „Trichter-Takt“; alte Stufen 2..6 wandern in den Takt
     for (const m of [s.upgrades, s.kern.mem]) {
       const l = Number(m.trichter) || 0;
