@@ -74,7 +74,10 @@ function showPhaseIntro(ph: number) {
 }
 
 export type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr' | 'siegel' | 'denkmal' | 'welt';
-let kernTab: KernTab = 'baum';
+/** Runde 46 (Kritiker: 7–8 Reiter in zwei Zeilen): nur noch Kern-Baum, Lauf, Chronik, Weltenbruch. Alte Namen zeigen auf den neuen Reiter. */
+type KernPane = 'baum' | 'lauf' | 'mehr' | 'welt';
+const PANE_OF: Record<KernTab, KernPane> = { baum: 'baum', bruch: 'lauf', auto: 'lauf', regeln: 'lauf', mehr: 'mehr', siegel: 'mehr', denkmal: 'mehr', welt: 'welt' };
+let kernTab: KernPane = 'baum';
 
 /** Runde 43: der nach dem Kernbruch angehaltene Lauf geht los (Fenster zu oder Knopf „Lauf starten“). */
 export function startHeldRun(game: Game) {
@@ -111,22 +114,18 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   // darunter Reiter statt einer langen Seite. Nach einem Kernbruch wartet der neue Lauf, bis man fertig geskillt hat.
   const hold = game.hold;
   // Runde 43: Chronik, Meister-Siegel und Denkmäler je ein eigener Reiter
-  const siegelHtml = meisterSectionHtml(game), denkHtml = denkmalSectionHtml(game);
+  const siegelHtml = meisterSectionHtml(game), denkHtml = denkmalSectionHtml(game), chalHtml = chalSectionHtml(game);
   const shardsLine = () => `${oreTxt(s.kern.shards, 'Kernsplitter')} zum Ausgeben · Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m`;
-  const tabs: [KernTab, string, boolean][] = [
+  const tabs: [KernPane, string, boolean][] = [
     ['baum', 'Kern-Baum', true],
-    ['bruch', 'Kernbruch', !hold],
-    ['auto', 'Automatik', true],
-    ['regeln', 'Regeln', true],
-    ['mehr', 'Chronik', true],
-    ['siegel', 'Siegel', !!siegelHtml],
-    ['denkmal', 'Denkmäler', !!denkHtml],
+    ['lauf', 'Lauf', !hold || !!autoHtml || !!chalHtml], // Kernbruch, Automatik und Regeln: alles, was den nächsten Lauf betrifft
+    ['mehr', 'Chronik', true], // Chronik, Meister-Siegel, Denkmäler
     ['welt', 'Weltenbruch', weltTabShown(game)], // Vorbild „It's Fine“: große Reset-Stufe ab 5 Kernbrüchen
   ];
-  if (tab) kernTab = tab;
-  if (hold && kernTab === 'bruch') kernTab = 'baum';
+  if (tab) kernTab = PANE_OF[tab];
   if (!tabs.some(t => t[0] === kernTab && t[2])) kernTab = 'baum';
-  const pane = (id: KernTab, html: string) => `<div class="kb-pane" data-pane="${id}"${id === kernTab ? '' : ' hidden'}>${html}</div>`;
+  const pane = (id: KernPane, html: string) => `<div class="kb-pane" data-pane="${id}"${id === kernTab ? '' : ' hidden'}>${html}</div>`;
+  const sec = (...parts: string[]) => parts.filter(Boolean).map(h => `<section class="kb-sec">${h}</section>`).join('');
   const head = hold
     ? `<div class="kb-head kb-wait"><div><b>Neuer Lauf wartet</b><small>Das Spiel steht still. Gib in Ruhe deine Kernsplitter aus und starte dann.</small></div>
         <button class="primary" id="kb-go">Lauf starten</button></div>`
@@ -138,24 +137,20 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
     ${head}
     <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
-    ${pane('bruch', `
+    ${pane('lauf', sec(hold ? '' : `<h3>Kernbruch</h3>
       <p>Neu starten: Erz, Erz-Upgrades, Dorf und Feld. <b>Alles andere bleibt</b> (Karten, Fundstücke, Ultra, Splitter, Packs, Level, Freischaltungen).</p>
       <ul class="kernperks">
         <li><b style="color:#9fe3a0">↺ Erinnerung:</b> Stufen, die du schon hattest, kosten nur ${MEMORY_COST === 0.5 ? 'die Hälfte' : Math.round(MEMORY_COST * 100) + ' %'}.</li>
         <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz am Laufstart, wird bis ${Math.round(100 * echoShare(s.kern.ups?.k_echo || 0))} % der Rekordtiefe schwächer${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * echoShare(s.kern.ups?.k_echo || 0))} m)` : ''}.</li>
-        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}, für immer. <button class="linkbtn" id="kb-wish">Andere wählen</button></li>` : ''}
+        ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${esc(next.name)} ${esc(next.text)}, für immer (Wahl unten).</li>` : ''}
       </ul>
-      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`)}
+      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`, autoHtml, chalHtml))}
     ${pane('baum', `<div id="kerntree"></div>`)}
-    ${pane('auto', autoHtml)}
-    ${pane('regeln', chalSectionHtml(game))}
-    ${pane('mehr', chronicleHtml(s))}
-    ${pane('siegel', siegelHtml)}
-    ${pane('denkmal', denkHtml)}
+    ${pane('mehr', sec(chronicleHtml(s), siegelHtml, denkHtml) || '<p style="color:var(--dim)">Noch kein Kernbruch. Hier stehen später deine Läufe, Siegel und Denkmäler.</p>')}
     ${pane('welt', weltTabShown(game) ? weltSectionHtml(game) : '')}`, true, hold ? () => startHeldRun(game) : undefined);
   for (const b of p.querySelectorAll<HTMLButtonElement>('[data-kt]')) {
     b.addEventListener('click', () => {
-      kernTab = b.dataset.kt as KernTab;
+      kernTab = b.dataset.kt as KernPane;
       sfx('tab');
       for (const x of p.querySelectorAll<HTMLElement>('[data-kt]')) x.classList.toggle('on', x === b);
       for (const x of p.querySelectorAll<HTMLElement>('.kb-pane')) x.hidden = x.dataset.pane !== kernTab;
@@ -207,7 +202,6 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       openKernMenu(game, 'auto');
     });
   }
-  p.querySelector('#kb-wish')?.addEventListener('click', () => openKernMenu(game, 'auto'));
   for (const el of p.querySelectorAll<HTMLInputElement>('input[data-auto]')) {
     el.addEventListener('change', () => {
       const id = el.dataset.auto!;
@@ -227,7 +221,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
       game.restartRun();
       game.hold = true; // Runde 43 (Wunsch der Person): erst skillen, dann geht der neue Lauf los
       sfx('ultra');
-      game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a' };
+      game.banner = { text: 'KERNBRUCH!', sub: `+${oreTxt(got, 'Kernsplitter')} · Rückenwind ×${TAILWIND_MAX} bis ${tailwindDepth(s)} m${fresh ? ' · neu: ' + fresh.name : ''}`, life: 5, color: '#ff9a5a', keep: true };
       window.setTimeout(() => {
         // Runde 8: erst der Rückblick, dann weiter zum Kern-Baum
         const rc = s.kern.hist?.[s.kern.hist.length - 1];

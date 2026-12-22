@@ -541,7 +541,23 @@ async function start() {
   $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
-  $('btn-stube').addEventListener('click', () => game.focusHall());
+  $('btn-stube').addEventListener('click', () => { game.userActed(); game.focusHall(); });
+  // Runde 46: Kamera-Ziele (Stube, Kamerafahrten) in den Teil des Bilds legen, den keine Leiste verdeckt
+  game.freeArea = () => {
+    const W = game.viewW, H = game.viewH;
+    let x0 = 0, x1 = W, y0 = 0;
+    for (const id of ['hud', 'drop', 'layerbar', 'camctl', 'topright']) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const a = r.left - game.viewX, b = r.right - game.viewX;
+      if (b <= 0 || a >= W) continue;
+      if (id === 'topright') { if (r.bottom < H * 0.2) y0 = Math.max(y0, r.bottom); continue; }
+      if ((a + b) / 2 > W / 2) x1 = Math.min(x1, a - 8); else x0 = Math.max(x0, b + 8);
+    }
+    return { x0, y0, x1, y1: H };
+  };
   $('btn-treasure').addEventListener('click', () => openTreasureMenu(game));
   $('btn-ultra').addEventListener('click', () => openUltraMenu(game));
   $('btn-settings').addEventListener('click', () => settings(fit, res, { fps: fpsCap, away: awaySave }));
