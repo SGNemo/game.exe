@@ -8,6 +8,7 @@
  * `bake` in den Bild-Zwischenspeicher der Brett-Halle gemalt, je Bild kommen nur Krümel, Lichter und Noten dazu.
  * Vergleich ohne Stube: `?stube=0` bzw. `game.boardHall.stube.on = false` (dann `game.boardHall.reset()`).
  */
+import { RACE_H } from './rennen';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { stubeGuests, stubeLayout, STUBE_SCALE, STUBE_W, type Placed } from '../data/spielstube';
 import { STUBE_BY_ID, STUBEN_KRUEMEL } from '../data/stubenkruemel';
@@ -210,7 +211,19 @@ export class Spielstube {
       if (Math.abs(px - mid) < 40) continue;
       this.wall.push({ id: posters[k], x: px, y: py - (k % 2) * 16 });
     }
-    if (piano && !this.items.some(p => p.id === 'piano' && p.x > g.boardRight)) this.wall.push({ id: 'poster_wuerfel', x: piano.x, y: F - 110 });
+    // Runde 50: links an der Wand über dem Klavier hängt die Rennbahn (Krümel-Rennen); passt sie, fällt das Würfel-Plakat weg
+    let race = false;
+    if (g.race.shown()) {
+      const pl0 = b.L - ox + POST_IN;
+      let bot = fy - 100;
+      // nicht in die Lichterketten: lieber etwas tiefer hängen
+      const minTop = 78;
+      if (bot - RACE_H - 10 < minTop) bot = Math.min(fy - 86, minTop + RACE_H + 10);
+      let l = pl0 + 8, r = leftEnd - 12;
+      for (let y = bot - RACE_H - 12; y <= bot + 12; y += 4) { const [l0, r0] = wallAt(y); l = Math.max(l, l0 + 6); r = Math.min(r, r0 - 6); }
+      if (bot - RACE_H - 10 >= minTop) race = g.race.bake(x, l, r, bot, ox, b.top);
+    } else g.race.box = null;
+    if (!race && piano && !this.items.some(p => p.id === 'piano' && p.x > g.boardRight)) this.wall.push({ id: 'poster_wuerfel', x: piano.x, y: F - 110 });
     for (const w of this.wall) {
       // Wandteile nur, wenn sie ganz vor der Rückwand hängen
       const half = (w.id === 'neon' ? 22 : w.id === 'shelf' ? 18 : 9) * S, hgt = (w.id === 'neon' ? 14 : w.id === 'shelf' ? 18 : 22) * S;
@@ -391,6 +404,7 @@ export class Spielstube {
     // Licht der Sitzecke
     if (sofa) lights.push([sofa.x, fy - 28, 90]);
     this.renderResidents(ctx, t, ticketsOn);
+    g.race.render(ctx, t);
   }
 
   /**
@@ -461,13 +475,15 @@ export class Spielstube {
     if (hit === 'piano') { this.g.onJukebox?.(); return true; }
     if (hit === 'dice') { this.g.dice.click(x, y); return true; }
     if (hit === 'pot') { this.g.pot.click(); return true; }
+    if (hit === 'race') { this.g.race.click(x, y); return true; }
     const r = this.resident(x, y), k = r && STUBE_BY_ID[r.id];
     if (r && k) { this.g.float(r.x, r.y - 26, `${k.name}: ${k.text}`, FC.mult, 8); return true; }
     return false;
   }
 
-  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | 'dice' | 'pot' | null {
+  hit(x: number, y: number): 'kiosk' | 'piano' | 'kruemel' | 'dice' | 'pot' | 'race' | null {
     if (!this.on) return null;
+    if (this.g.race.hit(x, y)) return 'race';
     if (this.resident(x, y)) return 'kruemel';
     if (this.g.dice.on() && this.g.pot.hit(x, y)) return 'pot';
     if (this.g.dice.ladderHit(x, y)) return 'dice';

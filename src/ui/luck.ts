@@ -290,7 +290,7 @@ export function updateLuckHud(game: Game) {
   if (sb) {
     const on = isUnlocked(s, 'rubbel');
     if (sb.hidden === on) sb.hidden = !on;
-    const n = (s.gamble.tokens || 0) + (s.gamble.diceN || 0);
+    const n = (s.gamble.tokens || 0) + (s.gamble.diceN || 0) + (s.gamble.raceN || 0);
     const em = document.getElementById('stubecount')!;
     if (em.textContent !== String(n)) em.textContent = String(n);
     em.hidden = n <= 0;

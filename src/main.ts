@@ -99,6 +99,7 @@ import { openSaveTransfer } from './ui/savexfer';
 import { openFameHall } from './ui/fame';
 import { showHeroFind } from './ui/helden';
 import { diceOffline } from './data/wuerfel';
+import { raceOffline } from './data/rennen';
 import { BUILD, reloadFresh, versionText, watchForUpdates } from './version';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -126,7 +127,7 @@ function applyOffline(s: GameState, now: number) {
   if (r.stein) s.mats.stein = (s.mats.stein || 0) + r.stein; // Runde 34: Steinbruch/Sägewerk liefen weiter
   if (r.holz) s.mats.holz = (s.mats.holz || 0) + r.holz;
   // Runde 40: der Würfelbecher lädt sich auch beim Weggehen auf (höchstens bis der Speicher voll ist)
-  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); }
+  if (isUnlocked(s, 'rubbel')) { Object.assign(s.gamble, diceOffline(s.gamble.diceT || 0, s.gamble.diceN || 0, r.seconds)); potTime(s, r.seconds); Object.assign(s.gamble, raceOffline(s.gamble.raceT || 0, s.gamble.raceN || 0, r.seconds)); }
   // Runde 49: Forscher-Trupps ziehen weiter, ihre Kisten warten danach im Forscherhaus
   if (isUnlocked(s, 'expedition')) {
     const heim = stepReise(s.reise, r.seconds, rankOf(s.expRank.ruf), 1 + ausstellungBonus(s.curio).reise, true).heim.length;
