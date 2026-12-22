@@ -10,7 +10,6 @@
 .feldbox.aim { border-color: var(--ore); }
 .feldbox.aim small, .feldbox.set small { color: var(--ore); }
 body.cine .feldbox { display: none !important; }
-.feldbox { min-width: calc(300px * var(--ui)); }
 #rundebox { box-shadow: inset 4px 0 0 #ffd166, var(--bevel); }
 #rundebox.ready { border-color: var(--ore); }
 #rundebox small { color: var(--ore); }

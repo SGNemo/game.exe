@@ -1139,7 +1139,7 @@ export class Game {
   /** Runde 51 (Dorfrunde): Kamera bleibt bei einem wandernden Rechteck, camSpot/camBack = vorher merken und zurück. */
   lookBox(r: [number, number, number, number]) {
     this.tour = null; this.follow = null;
-    this.camGoal = this.rectGoal(r);
+    this.camGoal = this.freeGoal(r, 0, ZOOM_MIN, 8);
     this.idleT = -6;
   }
   camSpot() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
@@ -4384,7 +4384,7 @@ export class Game {
     fadeAll(f.flash, dt * 6);
     for (const [i, v] of this.denyFx) { if (v - dt <= 0) this.denyFx.delete(i); else this.denyFx.set(i, v - dt); }
     if (this.clearT >= 0) {
-      this.clearT -= dt;
+      if (!this.geode.holds) this.clearT -= dt;
       if (this.clearT < 0) this.nextField();
     }
 

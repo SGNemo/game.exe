@@ -10,6 +10,8 @@ export const GEODE_SEC = 600, GEODE_LAYERS = 2;
 export const KRISTALLE = 6, WAHL = 3;
 /** So lange wartet eine offene Geode auf Klicks, danach nehmen die Krümel die ersten besten (alle SELF_STEP s einen). */
 export const SELF_SEC = 120, SELF_STEP = 1.4;
+/** Ebene geschafft, Geode noch offen: So lange wartet die nächste Ebene auf deine Klicks, wenn du gerade da bist. */
+export const GNADE_SEC = 15;
 export const GEODE_W = 9, GEODE_H = 7;
 /** halbe Breite je Reihe */
 const HALB = [2, 3, 4, 4, 4, 3, 2];

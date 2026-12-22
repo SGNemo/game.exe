@@ -14,7 +14,9 @@ export function updateDorfrunde(game: Game) {
   const b = el(), R = game.runde, L = R.lauf, now = performance.now();
   if (!L && now < next) return;
   next = now + 500;
-  const show = !!L && L.end < 0 || R.ready();
+  // im Stapel ist nur für vier Kästen Platz: Wichtigeres (Geode, Herzschlag) geht vor
+  const voll = [...b.parentElement!.children].filter(e => e !== b && !(e as HTMLElement).hidden).length > 3;
+  const show = !voll && (!!L && L.end < 0 || R.ready());
   if (show !== shown || b.hidden === show) { shown = show; b.hidden = !show; }
   if (!show) return;
   game.s.village.rundeDa ??= 1; // für den Tipp beim ersten Mal
