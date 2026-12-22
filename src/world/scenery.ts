@@ -587,8 +587,11 @@ export class Scenery {
         else tile(ctx, mid, snap(f.left + g.camX * PAR_MID), snap(g.camY * PAR_MID), bx0, by0, bx1 - bx0, by1 - by0, false);
       }
       // Runde 16: ferne Kulisse der tiefsten Höhlen (Aschefeld, Urfeuer, Leere)
-      if (!pocket) g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
+      const soft = baked ? this.wall.soft.get(ci) : undefined;
+      if (!pocket && !soft) g.deepVista.paint(ctx, cave.id, bx0, by0, bx1 - bx0, by1 - by0);
       ctx.restore();
+      // Runde 48: mit derselben weichen Kante wie die Rückwand statt an den 4-px-Teilen abgeschnitten (graue Klötze)
+      if (!pocket && soft) g.deepVista.paint(ctx, cave.id, bx0 - BLOCK, by0 - BLOCK, bx1 - bx0 + BLOCK * 2, by1 - by0 + BLOCK * 2, soft);
     }
     // die gemalte Rückwand hat schon weiche Grenzen; der Farbsaum gäbe dort nur helle Ränder
     // (auch nicht für die paar Bilder, bis die gemalte Rückwand einer neuen Ebene fertig ist: ~200 ms für nichts)

@@ -250,6 +250,12 @@ function paintPlanet(v: number): HTMLCanvasElement {
 /** Leuchtpunkte, die die Kulisse in die Licht-Ebene gibt (Welt-Koordinaten). */
 interface Lit { x: number; y: number; r: number; c: string; a: number }
 
+/** Weiche Mischung der vier Zellen um einen Punkt; ganz im Fels bleibt es sicher 0. Rein. */
+export function viewShare(ax: number, ay: number, a: number, b: number, c: number, d: number): number {
+  const v = (a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay;
+  return Math.max(0, (v - 0.5) * 2);
+}
+
 export class DeepVista {
   private tiles = new Map<VistaStyle, HTMLCanvasElement[]>();
   private planets: HTMLCanvasElement[] = [];
@@ -276,17 +282,32 @@ export class DeepVista {
   }
 
   /** Wird aus scenery.renderBack innerhalb des Clips einer Höhlen-Art aufgerufen (Rechteck = deren Umriss). */
-  paint(ctx: Ctx, caveId: string, bx: number, by: number, bw: number, bh: number) {
-    const g = this.g;
+  paint(out: Ctx, caveId: string, bx: number, by: number, bw: number, bh: number, soft?: HTMLCanvasElement) {
+    const g = this.g, f = g.field;
     if (g.headless || g.zoom < 0.5) return;
     const st = vistaStyleOf(caveId);
     if (!st) return;
     if (this.litT !== g.time) { this.lits.length = 0; this.litT = g.time; }
-    const v = g.view, x0 = Math.max(bx, v.x0), y0 = Math.max(by, v.y0), x1 = Math.min(bx + bw, v.x1), y1 = Math.min(by + bh, v.y1);
+    const v = g.view;
+    let x0 = Math.max(bx, v.x0), y0 = Math.max(by, v.y0), x1 = Math.min(bx + bw, v.x1), y1 = Math.min(by + bh, v.y1);
+    if (soft) { x0 = Math.floor(Math.max(x0, f.left)); y0 = Math.floor(Math.max(y0, 0)); x1 = Math.ceil(Math.min(x1, f.left + f.width)); y1 = Math.ceil(Math.min(y1, f.height)); }
     if (x1 <= x0 || y1 <= y0) return;
-    const t = g.time;
-    // Grund-Stimmung: Farbverlauf über den sichtbaren Teil (kräftigere Farben als die alte Rückwand)
-    const gr = ctx.createLinearGradient(0, y0, 0, y1);
+    const t = g.time, lit0 = this.lits.length;
+    // Runde 48: mit weicher Fläche entsteht die Kulisse erst auf einer Zwischen-Leinwand (1 Pixel = 1 Welt-Pixel, wiederverwendet)
+    let ctx = out;
+    if (soft) {
+      const W = x1 - x0, H = y1 - y0;
+      if (!this.tmp) this.tmp = canvas(W, H);
+      const [c, x] = this.tmp;
+      if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+      x.clearRect(0, 0, W, H);
+      x.setTransform(1, 0, 0, 1, -x0, -y0);
+      ctx = x;
+    }
+    // Grund-Stimmung: Farbverlauf über das Feld (Runde 48: vorher über den sichtbaren Teil, die Farben wanderten beim Scrollen mit)
+    const gr = ctx.createLinearGradient(0, 0, 0, f.height);
     // helle, dunstige Ferne hinter dunklen Umrissen: so wirkt die Kulisse groß und weit weg
     if (st === 'asche') { gr.addColorStop(0, 'rgba(190,170,180,0.3)'); gr.addColorStop(0.5, 'rgba(210,140,120,0.3)'); gr.addColorStop(1, 'rgba(255,120,40,0.42)'); }
     else if (st === 'urfeuer') { gr.addColorStop(0, 'rgba(200,40,30,0.3)'); gr.addColorStop(0.55, 'rgba(255,80,30,0.32)'); gr.addColorStop(1, 'rgba(255,170,60,0.42)'); }
@@ -315,6 +336,37 @@ export class DeepVista {
     // Schwebeteilchen über den sichtbaren Teil (fest je Index, wandern mit der Zeit)
     if (!g.fxLean) this.drift(st, x0, y0, x1, y1, t);
     BATCH.flush(ctx);
+    if (soft) {
+      const W = x1 - x0, H = y1 - y0, k = soft.width / f.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(soft, (x0 - f.left) * k, y0 * k, W * k, H * k, 0, 0, W, H);
+      out.imageSmoothingEnabled = false;
+      out.drawImage(this.tmp![0], 0, 0, W, H, x0, y0, W, H);
+      out.imageSmoothingEnabled = sm;
+    }
+    // Runde 48: die Kulisse liegt HINTER dem Fels, ihr Licht also auch: nur wo man wirklich in die offene, aufgedeckte
+    // Höhle dieser Art schaut (vorher wanderten orange Flecken beim Scrollen über dunklen Fels)
+    let n = lit0;
+    for (let i = lit0; i < this.lits.length; i++) {
+      const l = this.lits[i];
+      l.a *= this.seen(l.x, l.y, caveId);
+      if (l.a > 0.01) this.lits[n++] = l;
+    }
+    this.lits.length = n;
+  }
+  private tmp: [HTMLCanvasElement, Ctx] | null = null;
+
+  /** Wie frei man am Welt-Punkt auf die Kulisse schaut (0..1), weich über die Zellen gemischt, damit nichts aufspringt. */
+  private seen(x: number, y: number, caveId: string): number {
+    const g = this.g, f = g.field, fx = (x - f.left) / BLOCK - 0.5, fy = y / BLOCK - 0.5, c = Math.floor(fx), r = Math.floor(fy);
+    const at = (cc: number, rr: number) => {
+      if (cc < 0 || rr < 0 || cc >= f.cols || rr >= f.rows || !f.isOpen(f.at(cc, rr))) return 0;
+      const px = f.left + (cc + 0.5) * BLOCK, py = (rr + 0.5) * BLOCK;
+      return g.fogAt(px, py) || g.scenery.caveCell(cc, rr).id !== caveId ? 0 : 1;
+    };
+    return viewShare(fx - c, fy - r, at(c, r), at(c + 1, r), at(c, r + 1), at(c + 1, r + 1));
   }
 
   /** Bewegte Teile je Kachel: Flammensäulen im Urfeuer, Glut atmet im Aschefeld, helle Sterne in der Leere. */
