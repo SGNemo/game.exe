@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { drawCrack } from './blockcrack';
 import { earthCanvas } from './earthart';
 import { beginSliceFrame, runAll, sliceValue, type Job } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
@@ -129,6 +130,8 @@ export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 export const STUCK_SEAL_AFTER = 300;
 /** Ruhiger Anfang: so viele Spiel-Sekunden lang nur Wichtiges in der Meldungs-Spur (Runde 39). */
 export const CALM_START_SEC = 600;
+/** Sekunden nach dem Ende des Kino-Modus, in denen eine Kamera-Fahrt nicht an die alte Kino-Stelle zurückfährt (Klick beendet das Kino kurz vor dem Kauf). */
+export const CINE_RETURN_GAP = 1.5;
 import { noteMoment } from '../data/recap';
 import { addFame, displayName } from '../data/fame';
 import { HELD_BY_ID, HELD_IDS, heldDue, chainCells, type Held } from '../data/helden';
@@ -1095,11 +1098,44 @@ export class Game {
    */
   showOff(rect: () => [number, number, number, number] | null, hold = 3.2) {
     if (this.headless || this.cinema.forced || !this.tourOn) return;
-    const back = this.tour?.back ?? { x: this.camX, y: this.camY, z: this.userZoom };
+    // Wunsch der Person: kam die Kamera gerade aus dem Kino-Modus, bleibt sie danach am Ziel (kein Zurückspringen
+    // an die alte Kino-Stelle); der Kino-Modus wartet dann wieder die volle Zeit.
+    const back = this.tour ? this.tour.back : this.camSpot();
     this.tour = { rect, back, hold, t: 0 };
+    this.tourKey = '';
     this.cinema.stop();
     this.follow = null;
     this.idleT = Math.min(this.idleT, -8);
+  }
+  /**
+   * Runde 52 (Wunsch der Person): Klick auf ein Gebäude-Upgrade (Kauf oder Gebäude-Chip) zeigt das Gebäude.
+   * Nervt beim schnellen Kaufen nicht: steht das Gebäude schon gut sichtbar im Bild, bewegt sich nichts; läuft
+   * gerade die Fahrt zu genau diesem Gebäude, bleibt sie dort einfach länger stehen (kein Hin und Her).
+   * `stay` = dort bleiben statt zurückfahren (Chip angeklickt: man will hinschauen). Nur Optik.
+   */
+  showPlace(key: string, stay = false): boolean {
+    if (this.headless || this.cinema.forced || !this.tourOn) return false;
+    const rect = () => this.village.placeRect(key);
+    const r = rect();
+    if (!r) return false;
+    if (this.tour && this.tourKey === key) {
+      // schon unterwegs oder dort: Haltezeit verlängern, nicht neu anfahren
+      this.tour.t = Math.min(this.tour.t, 1.4);
+      return true;
+    }
+    if (this.placeInView(r)) return false;
+    if (stay) { this.focusRect(r); this.tourKey = ''; return true; }
+    this.showOff(rect, 3.2);
+    this.tourKey = key;
+    return true;
+  }
+  private tourKey = '';
+  /** Steht das Welt-Rechteck ganz im freien Teil des Bilds und ist groß genug zu erkennen? */
+  private placeInView(r: [number, number, number, number]): boolean {
+    const f = this.freeArea?.() ?? { x0: 0, y0: 0, x1: this.viewW, y1: this.viewH };
+    const [ax, ay] = this.toScreen(r[0], r[1]), [bx, by] = this.toScreen(r[2], r[3]);
+    const inside = ax >= f.x0 - 8 && bx <= f.x1 + 8 && ay >= f.y0 - 40 && by <= f.y1 + 8;
+    return inside && bx - ax >= Math.min(260, (f.x1 - f.x0) * 0.22);
   }
   /**
    * Runde 43c: Spannungsmoment am Glücksspiel – schaut man gerade in die Spielstube, fährt die Kamera sanft
@@ -1128,7 +1164,7 @@ export class Game {
   tourOn = true;
   /** Anteil des Erzes, den Auto-Käufe nutzen dürfen (Einstellung kb-auto-share, 1 = alles) */
   autoShare = 1;
-  private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
+  private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number } | null; hold: number; t: number } | null = null;
   /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
   private rectGoal(r: [number, number, number, number]) {
     return this.freeGoal(r, 24, ZOOM_MIN, 4);
@@ -1144,8 +1180,10 @@ export class Game {
       if (!r) { this.tour = null; return; }
       this.camGoal = this.rectGoal(r);
     } else if (tr.t >= 1.4 + tr.hold) {
-      this.camGoal = { ...tr.back };
+      if (tr.back) this.camGoal = { ...tr.back };
       this.tour = null;
+      this.idleT = Math.min(this.idleT, 0);
+      return;
     }
     this.idleT = Math.min(this.idleT, -2);
   }
@@ -1160,8 +1198,12 @@ export class Game {
     this.camGoal = this.freeGoal(r, 0, ZOOM_MIN, 8);
     this.idleT = -6;
   }
-  camSpot() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
-  camBack(to: { x: number; y: number; z: number }) { this.camGoal = { ...to }; this.idleT = -6; }
+  /** Wohin eine Kamera-Fahrt danach zurückfährt; null, wenn die Kamera gerade dem Kino-Modus gehörte (dorthin zurück wäre ein Sprung). */
+  camSpot(): { x: number; y: number; z: number } | null {
+    if (this.cinema.active || this.follow || this.time - this.cinema.endedAt < CINE_RETURN_GAP) return null;
+    return { x: this.camX, y: this.camY, z: this.userZoom };
+  }
+  camBack(to: { x: number; y: number; z: number } | null) { if (to) this.camGoal = { ...to }; this.idleT = -6; }
   /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
   lookSky() {
     const [x, y] = this.cosmos.viewPoint();
@@ -5331,7 +5373,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+      fc.begin(`${this.crackNew}|${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
@@ -5505,7 +5547,7 @@ export class Game {
         }
       }
       if (this.blend && !(sp === 'rubble' || sp === 'crust')) this.shadeLayer.cell(ctx, i, bx - BLOCK / 2, by - BLOCK / 2);
-      if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
+      if (crackFrame >= 0 && !(this.crackNew && drawCrack(ctx, hh, crackFrame, bx, by))) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
       if (rimOn) this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
       const dn = this.denyFx.get(i);
@@ -5823,7 +5865,7 @@ export class Game {
     }
     if (this.blend) this.shadeLayer.cell(ctx, i, x - BLOCK / 2, y - BLOCK / 2, true);
     const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
-    if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
+    if (crackFrame >= 0 && !(this.crackNew && drawCrack(ctx, hh, crackFrame, x, y))) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
     if (rimOn) this.rim(ctx, f, i);
     if (this.blend && this.openSoft) this.softOpenEdge(ctx, f, i, hh);
     if (!this.blend && !sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
@@ -5848,6 +5890,10 @@ export class Game {
   /** Runde 30 (Wunsch der Person: weniger harte Schnitte): Kanten zum offenen Raum leicht angeknabbert, Ecken rund. */
   openSoft = typeof location === 'undefined' || !/[?&]kanten=0/.test(location.search);
   /** Runde 42: frei stehende Blöcke (2+ offene Seiten) unten dunkler in 2-px-Stufen = Volumen statt blasser Fläche (`?volumen=0`). */
+  /** Runde 51: Erz-Guck-Kugel nur an manchen Blöcken und an wechselnder Stelle (`?guck=0` = alt). */
+  peekCalm = typeof location === 'undefined' || !/[?&]guck=0/.test(location.search);
+  /** Runde 51: eigene Riss-Form je Block statt überall dasselbe X (`?risse=0` = alt). */
+  crackNew = typeof location === 'undefined' || !/[?&]risse=0/.test(location.search);
   blockVolume = typeof location === 'undefined' || !/[?&]volumen=0/.test(location.search);
   private zoneInHost(seamB: string) { return this.blend && this.openSoft && seamB !== 'block'; }
   private softOpenEdge(ctx: CanvasRenderingContext2D, f: Field, i: number, hh: number) {

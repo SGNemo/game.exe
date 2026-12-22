@@ -42,7 +42,10 @@ export class Cinema {
 
   get active() { return !!this.shot; }
 
+  /** Spielzeit, zu der der Kino-Modus zuletzt endete (für game.camSpot: danach nicht dorthin zurückfahren). */
+  endedAt = -99;
   stop() {
+    if (this.shot) this.endedAt = this.g.time;
     this.shot = null;
     this.g.follow = null;
   }

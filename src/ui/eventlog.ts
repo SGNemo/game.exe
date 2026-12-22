@@ -37,7 +37,7 @@ const ICON = `<svg viewBox="0 0 9 9" width="18" height="18" shape-rendering="cri
 export function initEventLog(g: Game) {
   game = g;
   load();
-  g.rewards.onToast(t => logEvent(t.text, t.sub, t.color));
+  g.rewards.onToast(t => { if (!t.go) logEvent(t.text, t.sub, t.color); }); // Ankündigungen (go) gelten nur jetzt
   const full = document.getElementById('full');
   btn = document.createElement('button');
   btn.id = 'btn-log';

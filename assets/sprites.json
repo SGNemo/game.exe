@@ -23452,7 +23452,7 @@
       "file": "sprites/ui_icons.png",
       "frameW": 12,
       "frameH": 12,
-      "frames": 200,
+      "frames": 210,
       "animations": {
         "speed": {
           "frames": [
@@ -24629,6 +24629,66 @@
             199
           ],
           "fps": 1
+        },
+        "up_steinbruch": {
+          "frames": [
+            200
+          ],
+          "fps": 0
+        },
+        "up_saegewerk": {
+          "frames": [
+            201
+          ],
+          "fps": 0
+        },
+        "up_gluecksrad": {
+          "frames": [
+            202
+          ],
+          "fps": 0
+        },
+        "up_radspeicher": {
+          "frames": [
+            203
+          ],
+          "fps": 0
+        },
+        "up_radgold": {
+          "frames": [
+            204
+          ],
+          "fps": 0
+        },
+        "up_steinmetz": {
+          "frames": [
+            205
+          ],
+          "fps": 0
+        },
+        "up_foerster": {
+          "frames": [
+            206
+          ],
+          "fps": 0
+        },
+        "up_greenhouse": {
+          "frames": [
+            207
+          ],
+          "fps": 0
+        },
+        "up_wishwell": {
+          "frames": [
+            208
+          ],
+          "fps": 0
+        },
+        "up_townhall": {
+          "frames": [
+            209
+          ],
+          "fps": 0
         }
       }
     },

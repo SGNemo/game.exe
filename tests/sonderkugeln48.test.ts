@@ -50,3 +50,20 @@ describe('Sonderkugeln (Runde 48)', () => {
     expect(SHOP_LEVEL.igelkugel).toBeGreaterThan(0);
   });
 });
+
+import { leftText, SOON_SEC, timerView } from '../src/data/sonderkugeln';
+describe('Sonderkugel-Anzeige (Runde 52)', () => {
+  it('zeigt Rest, Anteil, bald und bereit', () => {
+    expect(timerView(0, 0)).toEqual({ left: 0, frac: 0, soon: false, ready: false });
+    const a = timerView(30, 60);
+    expect(a.left).toBe(30); expect(a.frac).toBe(0.5); expect(a.soon).toBe(false); expect(a.ready).toBe(false);
+    expect(timerView(60 - SOON_SEC + 1, 60).soon).toBe(true);
+    expect(timerView(60, 60).ready).toBe(true);
+    expect(timerView(99, 60).frac).toBe(1);
+  });
+  it('Text kurz', () => {
+    expect(leftText(42)).toBe('0:42');
+    expect(leftText(64.2)).toBe('1:05');
+    expect(leftText(0)).toBe('gleich');
+  });
+});
