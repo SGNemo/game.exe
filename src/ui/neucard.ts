@@ -175,6 +175,8 @@ export class NeuCard {
 }
 
 /** Kopie eines HUD-Teils ohne Ids (sonst fänden andere Teile die Kopie statt des echten Knopfs). */
+const LAYOUT_PROPS = ['display', 'flex-direction', 'align-items', 'justify-content', 'gap', 'padding', 'line-height',
+  'font-size', 'letter-spacing', 'white-space', 'position', 'top', 'right', 'bottom', 'left', 'width', 'height'];
 function cloneFor(el: HTMLElement): HTMLElement {
   const c = el.cloneNode(true) as HTMLElement;
   const strip = (n: Element) => { n.removeAttribute('id'); n.removeAttribute('data-tip'); n.removeAttribute('hidden'); };
@@ -182,6 +184,14 @@ function cloneFor(el: HTMLElement): HTMLElement {
   // Leinwände (Münz-Icons usw.) mit Inhalt übernehmen
   const src = el.querySelectorAll('canvas'), dst = c.querySelectorAll('canvas');
   dst.forEach((d, i) => { const s = src[i]; if (!s) return; d.width = s.width; d.height = s.height; d.getContext('2d')?.drawImage(s, 0, 0); });
+  // Runde 47: Regeln, die am Eltern-Element hängen (z. B. #uparea button), fehlen der Kopie: Aufbau übernehmen,
+  // sonst rutschte die Beschriftung der Bereichs-Knöpfe halb aus dem Bild.
+  const srcAll = [el, ...el.querySelectorAll<HTMLElement>('*')], dstAll = [c, ...c.querySelectorAll<HTMLElement>('*')];
+  dstAll.forEach((d, i) => {
+    const s = srcAll[i]; if (!s) return;
+    const k = getComputedStyle(s);
+    for (const p of LAYOUT_PROPS) d.style.setProperty(p, k.getPropertyValue(p));
+  });
   const cs = getComputedStyle(el);
   c.classList.add('nc-clone');
   c.style.width = `${el.offsetWidth}px`;
