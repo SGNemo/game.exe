@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { earthCanvas } from './earthart';
 import { beginSliceFrame } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
 import { boosted } from '../data/specialcap';
@@ -356,7 +357,7 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
   ctx.globalCompositeOperation = op;
 }
 /** Runde 25: Erd-Zungen nehmen ihr Muster so viele Pixel weiter oben (dort ist sicher Erde, nicht schon Feld-Gestein). */
-const LIP_SAMPLE = 10;
+const LIP_SAMPLE = 0; // Runde 47: das Erdreich reicht jetzt selbst unter die Feld-Oberkante (EARTH_MIN), Zungen schließen nahtlos an
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
 /** Runde 35 (Bewertung: Schwebe-Texte überladen das Feld): kleine Wörter höchstens 1 im Umkreis, mittlere (GIGA, LASER …)
@@ -5922,24 +5923,8 @@ export class Game {
         // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
         if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
-    // Runde 20: Kiesel und Wurzeln im Erdreich unter dem Dorf (nur Optik, fest aus der Lage)
-    if (!dark) for (let col = 0; col < PW; col++) for (let r = 1; r < SHAFT_ROWS; r++) {
-      const h = ((r * 92821 + col * 68917) >>> 0) % 1000;
-      const bx = col * BLOCK, by = r * BLOCK;
-      if (h < 220) { // Kiesel
-        const px = bx + 2 + (h % 11), py = by + 3 + ((h >> 3) % 10);
-        x.fillStyle = '#5c5070'; x.fillRect(px, py, 3, 2);
-        x.fillStyle = '#7d7094'; x.fillRect(px, py, 2, 1);
-        x.fillStyle = '#2c2238'; x.fillRect(px, py + 2, 3, 1);
-      }
-      if (r <= 2 && h > 700) { // Wurzel, die von oben ins Erdreich wächst
-        const px = bx + 3 + (h % 9);
-        let wx = px, len = 6 + (h % 9);
-        x.fillStyle = '#3e2a1c';
-        for (let k = 0; k < len; k++) { x.fillRect(wx, by + k - (r === 1 ? 2 : 0), 1, 1); if ((h + k * 7) % 5 === 0) wx += (h + k) % 2 ? 1 : -1; }
-        x.fillStyle = '#5a3d28'; x.fillRect(px, by - (r === 1 ? 2 : 0), 1, 2);
-      }
-    }
+    // Runde 47: Erdreich unter dem Dorf als ein durchgehendes Bild (vorher Kacheln mit sichtbarem Raster)
+    if (!dark) x.drawImage(earthCanvas(c.width, SHAFT_ROWS * BLOCK), 0, 0);
     x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(0, 0, 0, c.height);
     const k = dark && sheet === 'block' ? 0.3 : 0;

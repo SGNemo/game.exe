@@ -361,3 +361,5 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 Neu gemalt mit gleichen Namen: `fame_statue`, `ruhmeshalle`, `fame_wing`, `slot_machine`, `slot_reel4`.
 
 `stube` (Runde 47, `tools/sprites_stube47.py`): Bude, Lampe, Pflanze, Regal und Plakate mit gleichen Namen neu gemalt.
+
+`los_papier`, `los_treffer`, `scratch_cover` (Runde 47, `tools/sprites_los47.py`): Rubbellos neu gemalt.
