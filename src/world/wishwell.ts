@@ -1,7 +1,6 @@
 // Runde 47: Wunschbrunnen im Dorf. Regeln und Zahlen: data/wishwell.ts. Hier: aufladen, wünschen, auszahlen, zeichnen.
 import { oreTxt } from '../coins';
 import { packCost } from '../data/cards';
-import { slotShards } from '../data/plinko';
 import { TOWN_SPEED } from '../data/village';
 import { GOLD_WISH, idleWish, WISH_CAP, wishMin, WISHES, wishPrize, type WishKind, type WishPrize } from '../data/wishwell';
 import { isUnlocked } from '../data/unlocks';
@@ -63,12 +62,12 @@ export class WishWell {
 
   /** Was ein eigener Wunsch gerade bringt, als kurzer Text. */
   label(k: WishKind): string { return this.text(wishPrize(k, this.L('wishwell'), true)); }
-  private shardsOf(frac: number) { const s = this.g.s; return Math.max(1, Math.round(slotShards(packCost(s.packsOpened + s.packs, this.g.st.packDiscount), frac, 1))); }
+  private shardsOf(frac: number) { const s = this.g.s; return Math.max(1, Math.round(packCost(s.packsOpened + s.packs, this.g.st.packDiscount) * frac)); }
   private oreOf(sec: number) { return Math.max(50, Math.max(1, this.g.s.oreRate) * sec); }
   private text(p: WishPrize): string {
     if (p.oreSec) return `+${oreTxt(this.oreOf(p.oreSec))}`;
     if (p.balls) return `${fmt(p.balls)} Kugeln`;
-    if (p.packFrac) return `${fmt(this.shardsOf(p.packFrac))} Splitter`;
+    if (p.packFrac) return oreTxt(this.shardsOf(p.packFrac), 'Splitter');
     return `${fmt(p.rushSec || 0)} s doppeltes Tempo`;
   }
 
@@ -79,7 +78,8 @@ export class WishWell {
     f.text = this.text(p);
     if (p.oreSec) g.addOre(this.oreOf(p.oreSec), x, y, true);
     if (p.balls) g.rainBalls(p.balls, Math.max(1, g.px.avgBall) * p.balls);
-    if (p.packFrac) g.addShards(this.shardsOf(p.packFrac), x, y);
+    // Anteil am Pack-Preis wie angezeigt: die Splitter-Boni sind hier herausgerechnet (nur die Zeit bremst)
+    if (p.packFrac) g.addShards(this.shardsOf(p.packFrac) / Math.max(1e-9, g.st.shardMult * g.rewards.shardMult()), x, y);
     if (p.rushSec) g.village.rush(Math.max(p.rushSec, g.village.rushT));
     if (g.headless) return;
     const def = WISHES.find(w => w.id === f.k)!;

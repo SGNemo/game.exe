@@ -9,6 +9,7 @@ import {
 import { TITLE_BY_ID } from '../data/cosmetics';
 import { canSwap, CRATE_GEMS, CRATE_NEED, crateGifts, paySwap, SWAP_GEMS, type CrateGift } from '../data/daily';
 import { errandProg, heartRow, heartsOf, swapErrand, VILLAGE_V, type Errand } from '../data/errands';
+import { errandCanvas } from '../world/errands';
 import { isUnlocked } from '../data/unlocks';
 import { hasAnim, spriteCanvas } from '../assets';
 import { fmt } from '../format';
@@ -123,7 +124,7 @@ function rowHtml(e: Errand, i: number): string {
   const knob = ready ? `<button class="take" data-take="${i}">Annehmen</button>`
     : free || (s.gemsTotal || 0) > 0 ? `<button class="swap" data-swap="${i}" ${canSwap(s) ? '' : 'disabled'} title="${free ? 'Einmal am Tag frei' : `Noch einmal tauschen kostet ${SWAP_GEMS} Gems`}">Tauschen${free ? '' : ` · ${SWAP_GEMS} Gems`}</button>` : '';
   const what = ready ? 'Geschenk liegt bereit' : e.goal > 1 ? `${fmt(Math.floor(pr))} / ${fmt(e.goal)}` : 'noch offen';
-  return `<div class="dtask${ready ? ' done' : ''}"><span class="dchk"></span>
+  return `<div class="dtask${ready ? ' done' : ''}"><span class="dchk spr"></span>
     <b>${esc(er().nameFor(e))} ${h}</b><small class="dsay">${esc(er().text(e))}</small>
     <small>${what} · ${esc(oreTxt(er().oreFor(e, true)))}</small>
     <span class="bar"><i style="width:${ready ? 100 : Math.round((pr / e.goal) * 100)}%"></i></span>${knob}</div>`;
@@ -139,10 +140,7 @@ function renderDailyRows() {
   if (box.dataset.h !== html) {
     box.dataset.h = html;
     box.innerHTML = html;
-    box.querySelectorAll<HTMLElement>('.dchk').forEach((el, i) => {
-      const a = list[i]?.ready !== undefined ? 'gift' : 'daily';
-      if (hasAnim('ui_icons', a)) { el.classList.add('spr'); el.appendChild(spriteCanvas('ui_icons', a, 2)); }
-    });
+    box.querySelectorAll<HTMLElement>('.dchk').forEach((el, i) => el.appendChild(errandCanvas(list[i])));
     box.querySelectorAll<HTMLButtonElement>('[data-take]').forEach(b => {
       const e = list[Number(b.dataset.take)];
       b.addEventListener('click', () => { er().collect(e, true); renderDailyRows(); });

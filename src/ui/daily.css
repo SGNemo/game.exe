@@ -53,3 +53,5 @@
 .dpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 12px; }
 .dpick button { display: grid; justify-items: center; gap: 6px; padding: 12px 8px; }
 .dpick canvas { image-rendering: pixelated; display: block; }
+.dtask { grid-template-columns: 46px 1fr auto; }
+.dtask .dchk { width: 45px; height: 42px; }

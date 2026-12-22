@@ -1785,7 +1785,7 @@ export class Village {
     else if (p.kind === 'wishwell') {
       lines.push(...this.well.info().lines);
       if (this.well.nextIn() >= 0) next('Nächster Wunsch', this.well.nextIn(), this.well.everySec());
-      if (T.wishes) lines.push(`${fmt(T.wishes)} Wünsche erfüllt (in diesem Lauf)`);
+      if (T.wishes) lines.push(`Schon erfüllt: ${fmt(T.wishes)}`);
     } else if (p.kind === 'steinbruch' || p.kind === 'saegewerk') {
       // Runde 34: Werke
       const l = this.L(p.kind), stein = p.kind === 'steinbruch', on = werkOn(s, p.kind);

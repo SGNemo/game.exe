@@ -171,6 +171,15 @@ export class Errands {
   }
 }
 
+/** Bild einer Bitte (oder das Geschenk) für das Dorfbrett-Fenster. */
+export function errandCanvas(e: Errand, k = 3): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 15; c.height = 14;
+  c.style.width = 15 * k + 'px'; c.style.height = 14 * k + 'px';
+  bubble(c.getContext('2d')!, 7, 1, e.ready !== undefined ? ICON.gift : ERRAND_KINDS[e.kind].icon, 1, -1);
+  return c;
+}
+
 /** Blase 13×11 mit goldenem Rand, Bild in der Mitte, Fortschritts-Balken unten (f < 0 = ohne). */
 function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, icon: number, a: number, f: number) {
   ctx.globalAlpha = a;

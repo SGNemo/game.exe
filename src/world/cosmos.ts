@@ -644,21 +644,23 @@ export class Cosmos {
     const g = this.g, c = g.s.cosmos, d = CONSTELLATIONS[c?.night ?? -1];
     if (!d || !this.open || g.view.y0 >= GROUND_Y - 100) return;
     const w = g.weather, cloudy = w.id === 'klar' || w.id === 'sterne' ? 0 : w.k * 0.6;
-    const a = starsOut(dayPhase(g.time)) * (1 - cloudy);
+    // schaut man oben in die Sternenkarte, tritt es zurück (dort steht dasselbe Bild)
+    const low = Math.max(0, Math.min(1, (g.camY - GROUND_Y + 420) / 140));
+    const a = starsOut(dayPhase(g.time)) * (1 - cloudy) * low;
     if (a <= 0.02) return;
     const S = 11, ww = Math.max(...d.pts.map(q => q[0])), hh = Math.max(...d.pts.map(q => q[1]));
     const cx = Math.round((g.field.shaftX0 + g.field.shaftX1) / 2) - 130, top = GROUND_Y - 268;
     if (cx + 90 < g.view.x0 || cx - 90 > g.view.x1) return;
     const pos = d.pts.map(q => [Math.round(cx + (q[0] - ww / 2) * S), Math.round(top + q[1] * S)] as [number, number]);
     ctx.fillStyle = '#ffe3a0';
-    ctx.globalAlpha = 0.42 * a;
+    ctx.globalAlpha = 0.7 * a;
     for (const [i, j] of d.lines) {
       const [ax, ay] = pos[i], [bx, by] = pos[j], n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / 4));
       for (let k = 1; k < n; k++) ctx.fillRect(Math.round(ax + ((bx - ax) * k) / n), Math.round(ay + ((by - ay) * k) / n), 1, 1);
     }
     pos.forEach(([x, y], i) => {
       const tw = 0.85 + 0.15 * Math.sin(g.time * 0.6 + i * 1.7);
-      glow(ctx, x, y, 10, '255,226,150', 0.4 * tw * a);
+      glow(ctx, x, y, 14, '255,226,150', 0.6 * tw * a);
       ctx.globalAlpha = a; ctx.fillStyle = '#fff3c8';
       ctx.fillRect(x - 1, y - 1, 3, 3);
       ctx.globalAlpha = 0.45 * tw * a;
@@ -667,10 +669,9 @@ export class Cosmos {
     });
     ctx.globalAlpha = 0.9 * a; ctx.fillStyle = '#ffe08a';
     ctx.font = '8px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    outlined(ctx, d.name, cx, top + hh * S + 8, 1.4);
-    ctx.fillStyle = '#cfe0ff';
-    outlined(ctx, d.nightText, cx, top + hh * S + 18, 1.4);
-    this.lights.push([cx, top + (hh * S) / 2, 70, 0.45 * a], [cx, top + hh * S + 18, 60, 0.5 * a]);
+    // eine Zeile: weit herausgezoomt wächst die Schrift, zwei Zeilen würden sich überdecken
+    outlined(ctx, `${d.name}: ${d.nightText}`, cx, top + hh * S + 8, 1.4);
+    this.lights.push([cx, top + (hh * S) / 2, 90, 0.6 * a], [cx, top + hh * S + 12, 80, 0.55 * a]);
     ctx.globalAlpha = 1;
   }
 

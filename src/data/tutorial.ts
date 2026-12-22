@@ -103,7 +103,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste, Reiter Häuser', ['tab:homes', 'tab:bldg'], task('Kauf ein Nachtschicht-Upgrade', boughtIn('Offline'))),
   neu('ultra', 'Ultra-Punkte aus tiefen Blöcken: starke Dauer-Upgrades.', 'Knopf „Ultra“ oben', ['#btn-ultra'], task('Kauf ein Ultra-Upgrade', s => anyOf(s.ultraUps))),
   neu('lager', 'Bau das Basislager aus, vor allem mit Stein. Wer dort schläft, wird warm und satt.', 'Klick aufs Lager im Schacht, oder Reiter Welt', ['tab:welt', 'world:field']),
-  neu('sterne', 'Wähle ein Sternenbild. Ist es voll, leuchtet es nachts über dem Dorf und macht dich stärker.', 'Knopf ✦ bei den Zoom-Knöpfen, oder nach oben schieben', ['#skybtn']),
+  neu('sterne', 'Wähle ein Sternenbild. Ist es voll, leuchtet es nachts und macht dich stärker.', 'Knopf ✦ bei den Zoom-Knöpfen, oder nach oben schieben', ['#skybtn']),
   neu('daily', 'Bewohner hängen Bitten ans Dorfbrett. Fünf erfüllt: eine Kiste zum Aussuchen!', 'Knopf „Dorfbrett“', ['#btn-daily'], task('Erfüll eine Bitte', s => (s.daily?.doneTotal || 0) >= 1)),
   neu('chal', 'Freiwillige Regel für einen Lauf. Lohn: Splitter und Gems.', 'Knopf „Kern“', ['#btn-kern']),
   neu('doppelt', 'Gewinn verdoppeln oder alles verlieren. Nichts tun = behalten.', 'Erscheint nach Gewinnen', []),

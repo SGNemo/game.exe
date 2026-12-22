@@ -29,7 +29,7 @@ export function wishPrize(k: WishKind, l: number, manual: boolean, gold = false)
   switch (k) {
     case 'erz': return { oreSec: (100 + 12 * l) * m };
     case 'kugeln': return { balls: Math.round((36 + 6 * l) * m) };
-    case 'splitter': return { packFrac: (0.3 + 0.03 * l) * m };
+    case 'splitter': return { packFrac: (0.25 + 0.02 * l) * m };
     case 'tempo': return { rushSec: Math.round((30 + 5 * l) * m) };
   }
 }
