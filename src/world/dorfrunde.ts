@@ -10,6 +10,7 @@ import { sfx } from '../sfx';
 import { withOutline } from './dorfplatz';
 import { GROUND_Y } from './field';
 import type { Game } from './game';
+import { glow } from './glow';
 
 /** Laufzeit je Weg: kurz bleibt kurz, weite Wege werden gerannt (s). */
 const WEG_MIN = 0.7, WEG_MAX = 1.7, TEMPO = 95;
@@ -180,6 +181,7 @@ export class Dorfrunde {
     const x = Math.round(L.x), geht = L.phase === 'geht' && L.end < 0, froh = L.end >= 0 || L.phase === 'freut';
     const a = Math.min(1, L.i === 0 && geht ? L.t / 0.3 : 1, L.end >= 0 ? Math.max(0, (2.2 - L.end) / 0.4) : 1);
     ctx.globalAlpha = a;
+    glow(ctx, x + L.dir * 4, -9, 22, '255,205,130', 0.42 * a); // warmer Schein, damit man ihn im Gedränge findet
     ctx.fillStyle = 'rgba(4,1,10,0.34)'; ctx.fillRect(x - 5, 0, 10, 1);
     drawSprite(ctx, 'krumel', geht ? 'walk' : froh ? 'cheer' : 'idle', L.t * (geht ? 1.5 : 1), x, -8, { flip: L.dir < 0, alpha: a });
     const voll = Math.min(DRIN.length, Object.values(L.got).reduce((q, n) => q + (n || 0), 0));
