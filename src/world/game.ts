@@ -1,5 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
-import { beginSliceFrame } from './slicejob';
+import { beginSliceFrame, runAll, sliceValue, type Job } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
 import { boosted } from '../data/specialcap';
 import { WaterFlow } from './waterflow';
@@ -284,6 +284,7 @@ export interface Krumel {
 }
 type PartKind = 'dot' | 'ring' | 'flash' | 'smoke' | 'home' | 'sprite' | 'frag' | 'chunk' | 'twinkle';
 type HudTarget = 'ore' | 'shard' | 'store';
+interface RockPat { key: string; pat: CanvasPattern | null; rows: number; job: Job<HTMLCanvasElement> | null; jobKey: string }
 interface Part {
   k: PartKind; x: number; y: number; vx: number; vy: number; life: number; max: number;
   color: string; size: number; grav: number; sprite?: string; target?: HudTarget;
@@ -5876,6 +5877,24 @@ export class Game {
     const key = `${this.rockVariety.on}|${f.depth0}|${f.rows}|${f.seed}|${hasSheet('block')}|${seamless('block')}|${hasSheet('cave_wall')}|${hasSheet('shaft_wall')}|${dark}`;
     const cache = dark ? this.cavePatC : this.earthPatC;
     if (cache.key === key && cache.pat) return cache.pat;
+    // Runde 47 (Leistung): neue Ebene = neues Muster in Häppchen, bis dahin bleibt das alte stehen (reicht es nicht
+    // tief genug, wird es so lange ein wenig gestreckt)
+    if (cache.pat && cache.rows >= f.rows * 0.7 && typeof performance !== 'undefined') {
+      if (!cache.job || cache.jobKey !== key) { cache.jobKey = key; cache.job = this.rockPatternJob(dark); }
+      const c = sliceValue(cache.job);
+      if (!c) {
+        const k = Math.max(1, (SHAFT_ROWS + f.rows) / (SHAFT_ROWS + cache.rows));
+        cache.pat.setTransform(new DOMMatrix().translate(0, GROUND_Y).scale(1, k));
+        return cache.pat;
+      }
+      cache.pat = ctx.createPattern(c, 'repeat-x');
+    } else cache.pat = ctx.createPattern(runAll(this.rockPatternJob(dark)), 'repeat-x');
+    cache.pat?.setTransform(new DOMMatrix().translate(0, GROUND_Y));
+    cache.job = null; cache.key = key; cache.rows = f.rows;
+    return cache.pat;
+  }
+  private *rockPatternJob(dark: boolean): Job<HTMLCanvasElement> {
+    const f = this.field;
     const rows = SHAFT_ROWS + f.rows;
     const c = document.createElement('canvas');
     // Runde 11b: 24 statt 8 Spalten, damit sich das Gestein neben dem Feld nicht sichtbar wiederholt
@@ -5886,7 +5905,8 @@ export class Game {
     x.imageSmoothingEnabled = false;
     const sheet = dark && hasSheet('cave_wall') ? 'cave_wall' : 'block';
     const seamB = seamless('block');
-    for (let r = 0; r < rows; r++)
+    for (let r = 0; r < rows; r++) {
+      yield;
       for (let col = 0; col < PW; col++) {
         const fr0 = r - SHAFT_ROWS;
         // Zonen greifen auch hier in weichen Zungen ineinander (gleiches Rauschen wie im Feld)
@@ -5919,6 +5939,8 @@ export class Game {
         // Runde 17: Gesteins-Provinzen auch neben dem Feld (gleiche Spalten-Lage wie die Bänder)
         if (!bed && fr0 >= 0 && an !== 'grass') this.rockVariety.province(x, col * BLOCK, r * BLOCK, an, col + 60, this.globalRow(fr0));
       }
+    }
+    yield;
     // Runde 20: Kiesel und Wurzeln im Erdreich unter dem Dorf (nur Optik, fest aus der Lage)
     if (!dark) for (let col = 0; col < PW; col++) for (let r = 1; r < SHAFT_ROWS; r++) {
       const h = ((r * 92821 + col * 68917) >>> 0) % 1000;
@@ -5944,13 +5966,10 @@ export class Game {
     g.addColorStop(1, `rgba(8,4,18,${Math.min(0.92, 0.85 + k)})`);
     x.fillStyle = g;
     x.fillRect(0, 0, c.width, c.height);
-    const pat = ctx.createPattern(c, 'repeat-x');
-    pat?.setTransform(new DOMMatrix().translate(0, GROUND_Y));
-    cache.key = key; cache.pat = pat;
-    return pat;
+    return c;
   }
-  private earthPatC: { key: string; pat: CanvasPattern | null } = { key: '', pat: null };
-  private cavePatC: { key: string; pat: CanvasPattern | null } = { key: '', pat: null };
+  private earthPatC: RockPat = { key: '', pat: null, rows: 0, job: null, jobKey: '' };
+  private cavePatC: RockPat = { key: '', pat: null, rows: 0, job: null, jobKey: '' };
 
   /** Häuser (mit Betten) im Dorf, wer gerade darin schläft. */
   houses: { x: number; used: number }[] = [];

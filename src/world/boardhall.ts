@@ -17,7 +17,7 @@ import { SLOT_W, SLOT_H, BIG_H, SLOT_SCALE } from './plinko';
 import type { Game } from './game';
 import { Spielstube } from './spielstube';
 import { STUBE_PAD } from '../data/spielstube';
-import { ROCK_CELL, WALL_CELL, slabJob, underJob, paintSideChunk, keepSide, planSide, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
+import { ROCK_CELL, WALL_CELL, slabJob, underJob, sideJob, keepSide, planSide, SIDE_CHUNK, UNDER_SIDE, UNDER_BELOW } from './underrock';
 
 /** fester Pseudo-Zufall 0..1 aus ganzen Zahlen */
 export function hallHash(a: number, b = 0): number {
@@ -273,7 +273,8 @@ export class BoardHall {
     const pxo = g.px as unknown as { slotOn?: () => boolean };
     const key = `${sk}|${b.L}|${b.R}|${b.top}|${b.floor}|${!!sheets.shaft_wall}|${!!sheets.cave_deco}|${!!sheets.env_small}|${this.stube.on}|${!!sheets.stube}|${!!pxo.slotOn?.()}|${g.boardLeft}|${g.boardRight}`;
     // Runde 43: gleiche Breite (Feld wächst, neue Ebene): neue Halle in Häppchen, bis dahin die alte an neuer Stelle
-    const same = `${b.L}|${b.R}|${this.stube.on}|${g.boardLeft}|${g.boardRight}`;
+    // (Runde 47: auch wenn das Brett breiter wird, die alte Halle steht dann kurz in der Mitte)
+    const same = `${this.stube.on}`;
     if (key !== this.cacheKey || !this.cache) {
       if (this.cache && same === this.sameKey && typeof performance !== 'undefined') {
         if (this.jobKey !== key) { this.jobKey = key; this.job = this.bake(ctx, b, rock); }
@@ -286,7 +287,7 @@ export class BoardHall {
     }
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.cache, bx0, b.top);
+    ctx.drawImage(this.cache, bx0 + Math.round((bx1 - bx0 - this.cache.width) / 2), b.top);
     ctx.imageSmoothingEnabled = sm;
     this.renderLive(ctx, b);
     this.stube.render(ctx);
@@ -499,8 +500,7 @@ export class BoardHall {
     const key = `${sk}|${ux}|${uy}|${uw}|${uh}|${fl}|${fr}|${fh}`;
     const i0 = Math.floor((v.x0 - ux) / S), i1 = Math.floor((v.x1 - ux) / S);
     const j0 = Math.floor((Math.max(0, v.y0) - uy) / S), j1 = Math.floor((v.y1 - uy) / S);
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    let painted = 0;
+    let busy = false;
     const frame = (this.chunkFrame = (this.chunkFrame + 1) | 0);
     ctx.save();
     ctx.beginPath();
@@ -520,29 +520,37 @@ export class BoardHall {
         if (X > fl - 24 && X < fr + 24 && Y < fh + 24) return true; // Feld + Rand
         return X > ux && X < ux + uw && Y > uy && Y < uy + uh; // dort hat das Bild um die Halle die Deko
       };
-      // Runde 45: Das Bild hängt nur am Gestein, an der Muster-Lage und daran, welche Deko wegfällt. Wächst das
+      // Runde 45: Das Bild hängt nur am Gestein und daran, welche Deko wegfällt. Wächst das
       // Feld und ändert sich davon nichts, bleibt die Kachel (vorher wurden dann alle neu gemalt).
       let look = e?.look ?? '';
       if (!e || e.key !== key) {
-        look = `${sk}|${((ux % base.width) + base.width) % base.width}|${keepSide(planSide(i, j, SIDE_SEED, S), skip)}`;
+        look = `${sk}|${keepSide(planSide(i, j, SIDE_SEED, S), skip)}`;
         if (e && e.look === look) e.key = key;
       }
       const fresh = e && e.key === key;
-      // neu malen im Zeit-Budget (mindestens eine Kachel je Bild); bis dahin alte Kachel bzw. schlichter Fels
-      if (!fresh && (painted === 0 || (typeof performance !== 'undefined' && performance.now() - t0 < 6))) {
-        const cv = paintSideChunk(i, j, SIDE_SEED, x => {
-          const pat = x.createPattern(base, 'repeat');
-          if (!pat) return;
-          pat.setTransform(new DOMMatrix().translate(-wx, uy - wy));
-          x.fillStyle = pat; x.fillRect(0, 0, S, S);
-        }, skip, S);
-        e = { key, look, cv, used: frame };
-        this.chunks.set(id, e);
-        painted++;
+      // neu malen in Häppchen (Runde 47: eine Kachel nach der anderen, gemeinsames Budget je Bild); bis dahin alte
+      // Kachel bzw. schlichter Fels. Das Gestein-Muster liegt fest zur Halle, darum bleibt die Kachel gleich, wenn das Feld breiter wird
+      if (!fresh && !busy) {
+        const jk = `${id}|${look}`;
+        if (this.sideJobKey !== jk || !this.sideJob) {
+          this.sideJobKey = jk;
+          this.sideJob = sideJob(i, j, SIDE_SEED, x => {
+            const pat = x.createPattern(base, 'repeat');
+            if (!pat) return;
+            pat.setTransform(new DOMMatrix().translate(UNDER_SIDE - i * S, -j * S));
+            x.fillStyle = pat; x.fillRect(0, 0, S, S);
+          }, skip, S);
+        }
+        const cv = typeof performance !== 'undefined' ? sliceValue(this.sideJob) : runAll(this.sideJob);
+        if (cv) {
+          this.sideJob = null;
+          e = { key, look, cv, used: frame };
+          this.chunks.set(id, e);
+        } else busy = true;
       }
       if (e) { e.used = frame; ctx.drawImage(e.cv, wx, wy); }
       else if (this.solidPat) {
-        this.solidPat.setTransform(new DOMMatrix().translate(0, uy));
+        this.solidPat.setTransform(new DOMMatrix().translate(bx0, uy));
         ctx.fillStyle = this.solidPat; ctx.fillRect(wx, wy, S, S);
       }
     }
@@ -555,6 +563,8 @@ export class BoardHall {
     }
   }
   private chunkFrame = 0;
+  private sideJob: Job<HTMLCanvasElement> | null = null;
+  private sideJobKey = '';
 
   private renderLive(ctx: CanvasRenderingContext2D, b: HallBox) {
     const g = this.g, t = g.time;

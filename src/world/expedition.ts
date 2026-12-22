@@ -23,13 +23,18 @@ import { drawSprite, hasAnim } from '../assets';
 import type { Game } from './game';
 import { ExpeditionPlus } from './expedition2';
 import { outlined } from './label';
-import { paintChasm, paintVeil, vnoise } from './chasmart';
+import { chasmJob, veilJob, vnoise } from './chasmart';
+import { sliceValue, type Job } from './slicejob';
 import { SIDE_CAVES } from './scenery';
 
 const rnd = Math.random;
 
 interface Pulse { x: number; y: number; r: number; max: number }
 interface Need { row: number; holz: number; zahnrad: number }
+
+/** Runde 47: Sekunden, in denen der Areal-Schleier eines neuen Felds einblendet. */
+const VEIL_IN = 0.6;
+interface VeilArt { key: string; c: HTMLCanvasElement; t: number; seed: number; depth: number; cols: number; rows: number }
 
 /** Förderkorb-Optik: Grundtempo und Zuschlag je Ausbau-Faktor, in Pixeln pro Sekunde. */
 const LIFT_VIEW_SPEED = 14;
@@ -359,6 +364,7 @@ export class Expedition {
           }
           continue;
         }
+        if (!art && this.artOn && f.appear < 1) continue; // kommt gleich (Häppchen), das Feld baut sich noch auf
         if (!art) {
           ctx.fillStyle = '#040108';
           for (let y = rb; y <= r1; y++) ctx.fillRect(f.left + f.chasmX(k, y) * BLOCK, y * BLOCK, BLOCK * 2, BLOCK);
@@ -541,7 +547,11 @@ export class Expedition {
     if (veil) {
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(veil, f.left, 0, f.cols * BLOCK, f.rows * BLOCK);
+      // neues Feld: der Schleier blendet weich ein, statt plötzlich da zu sein
+      const a0 = ctx.globalAlpha, u = Math.max(0, Math.min(1, (this.g.time - veil.t) / VEIL_IN));
+      if (u < 1) ctx.globalAlpha = a0 * u;
+      ctx.drawImage(veil.c, f.left + (f.cols - veil.cols) * BLOCK / 2, 0, veil.cols * BLOCK, veil.rows * BLOCK);
+      ctx.globalAlpha = a0;
       ctx.imageSmoothingEnabled = sm;
     }
     // feste Felskante: mit der Felskulisse malt die Kulisse den Fels selbst (runde Kanten), hier nichts mehr drüber
@@ -579,22 +589,48 @@ export class Expedition {
   /** Runde 30 (Wunsch der Person: keine harten Schnitte): Schlucht-Fels im Gestein der Nachbar-Blöcke (Vergleich ?schluchtfels=0) */
   hostRock = typeof location === 'undefined' || !/[?&]schluchtfels=0/.test(location.search);
   /** Runde 22: gemalte Schlucht je Seite, neu nur wenn sich Feld oder Verlauf ändert. */
-  private chasmArt: [{ key: string; c: HTMLCanvasElement; x0: number } | null, { key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
+  private chasmArt: [{ base: string; key: string; c: HTMLCanvasElement; x0: number } | null, { base: string; key: string; c: HTMLCanvasElement; x0: number } | null] = [null, null];
   private chasmTmp: HTMLCanvasElement | null = null;
+  /**
+   * Runde 47 (Leistung): Schlucht und Schleier entstehen in Häppchen. Gehen nur Nachbarblöcke auf, bleibt das alte Bild
+   * so lange stehen; bei einem neuen Feld kommt das Bild, während sich das Feld noch von unten aufbaut. Ein laufender
+   * Neubau wird nur bei einem anderen Feld abgebrochen (sonst käme er bei schnellem Abbau nie zu Ende).
+   */
+  private chasmJobs: [{ base: string; key: string; job: Job<{ c: HTMLCanvasElement; x0: number }> } | null, { base: string; key: string; job: Job<{ c: HTMLCanvasElement; x0: number }> } | null] = [null, null];
+  /** Zweite Leinwand je Seite: darauf wird gemalt, während die andere noch zu sehen ist. */
+  private chasmSpare: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null];
   private chasmCanvas(k: 0 | 1) {
     const f = this.g.field;
     if (typeof document === 'undefined') return null;
-    let key = `${f.seed}|${f.rows}|${f.cols}|${this.edgeOpen}|${this.hostRock}|`;
+    let base = `${f.seed}|${f.depth0}|${f.rows}|${f.cols}|${this.edgeOpen}|${this.hostRock}|`, key = '';
     // offene Nachbarzellen (Höhle neben der Schlucht) ändern die Felskante: Bitmuster je Reihe im Schlüssel
     const open = (x: number, y: number) => this.edgeOpen && x >= 0 && x < f.cols && y >= 0 && y < f.rows && f.isOpen(f.at(x, y));
     for (let y = 0; y < f.rows; y++) {
       const cx = f.chasmX(k, y);
-      key += cx + (open(cx - 1, y) ? 'a' : '') + (open(cx + 2, y) ? 'b' : '') + ',';
+      base += cx + ',';
+      key += (open(cx - 1, y) ? 1 : 0) + (open(cx + 2, y) ? 2 : 0);
     }
     const old = this.chasmArt[k];
-    if (old && old.key === key) return old;
-    const art = paintChasm(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open, this.hostRock);
-    const c = old?.c ?? document.createElement('canvas'); // Leistung Runde 32: Leinwand weiterverwenden
+    const okOld = old && old.base === base ? old : null;
+    if (okOld && okOld.key === key) return okOld;
+    let j = this.chasmJobs[k];
+    if (!j || j.base !== base) j = this.chasmJobs[k] = { base, key, job: this.chasmPaint(k, open) };
+    const done = sliceValue(j.job);
+    if (!done) return okOld;
+    this.chasmJobs[k] = null;
+    this.chasmSpare[k] = old?.c ?? null;
+    return (this.chasmArt[k] = { base, key: j.key, c: done.c, x0: done.x0 });
+  }
+  private *chasmPaint(k: 0 | 1, now: (x: number, y: number) => boolean): Job<{ c: HTMLCanvasElement; x0: number }> {
+    const f = this.g.field;
+    // Stand der offenen Nachbarzellen zu Beginn festhalten (während der Häppchen wird weiter gegraben)
+    const seen = new Uint8Array(f.cols * f.rows);
+    for (let y = 0; y < f.rows; y++) { const cx = f.chasmX(k, y); for (const x of [cx - 1, cx + 2]) if (now(x, y)) seen[y * f.cols + x] = 1; }
+    const open = (x: number, y: number) => x >= 0 && x < f.cols && y >= 0 && y < f.rows && seen[y * f.cols + x] === 1;
+    const art = yield* chasmJob(y => f.chasmX(k, y), f.rows, BLOCK, (f.seed | 0) + k * 977, open, this.hostRock);
+    yield;
+    const c = this.chasmSpare[k] ?? document.createElement('canvas'); // Leistung Runde 32: Leinwand weiterverwenden
+    this.chasmSpare[k] = null;
     c.width = art.w; c.height = art.h;
     const cc = c.getContext('2d')!;
     if (art.rock) {
@@ -609,7 +645,7 @@ export class Expedition {
         this.g.paintHost(cc, i, f.left + x * BLOCK + BLOCK / 2, y * BLOCK + BLOCK / 2 + dy, ((i + f.depth0 * 977) * 2654435761) >>> 0, null);
       };
       const xs = (y: number) => { const c = f.chasmX(k, y); return [c - 1, c, c + 1, c + 2]; };
-      for (let y = 0; y < f.rows; y++) for (const x of xs(y)) hostAt(y, x);
+      for (let y = 0; y < f.rows; y++) { for (const x of xs(y)) hostAt(y, x); if (y % 4 === 3) yield; }
       // Runde 32: Gesteinswechsel zwischen zwei Reihen wellig statt waagerechter Naht
       const seed = (f.seed | 0) + k * 977;
       for (let y = 1; y < f.rows; y++) {
@@ -628,8 +664,10 @@ export class Expedition {
           else for (const x of xs(y)) hostAt(y, x, -BLOCK);
           cc.restore();
         }
+        if (y % 2) yield;
       }
       cc.restore();
+      yield;
       // Leistung Runde 32: Fels-Maske per destination-in statt getImageData (Rücklesen von der Grafikkarte ist langsam),
       // Maske ist 0 oder 255 → gleiches Ergebnis wie Alpha auf 0 setzen
       const mk = new ImageData(art.w, art.h), md = mk.data;
@@ -644,19 +682,31 @@ export class Expedition {
       tc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
       cc.drawImage(tmp, 0, 0);
     } else cc.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
-    return (this.chasmArt[k] = { key, c, x0: art.x0 });
+    return { c, x0: art.x0 };
   }
 
   /** Runde 22: Areal-Schleier je Seite (4 Teile je Zelle, weich hochskaliert). */
-  private veilArt: [{ key: string; c: HTMLCanvasElement } | null, { key: string; c: HTMLCanvasElement } | null] = [null, null];
+  private veilArt: [VeilArt | null, VeilArt | null] = [null, null];
+  private veilJobs: [{ key: string; job: Job<HTMLCanvasElement> } | null, { key: string; job: Job<HTMLCanvasElement> } | null] = [null, null];
   private veilCanvas(k: 0 | 1, tint: string) {
     const f = this.g.field;
     if (typeof document === 'undefined') return null;
     const sd = k === 0 ? -1 : 1;
-    let key = `${f.seed}|${f.rows}|${f.cols}|${tint}|`;
+    let key = `${f.seed}|${f.depth0}|${f.rows}|${f.cols}|${tint}|`;
     for (let y = 0; y < f.rows; y++) key += f.chasmX(k, y) + ',';
     const old = this.veilArt[k];
-    if (old && old.key === key) return old.c;
+    if (old && old.key === key) return old;
+    let j = this.veilJobs[k];
+    if (!j || j.key !== key) j = this.veilJobs[k] = { key, job: this.veilPaint(k, sd, tint) };
+    const done = sliceValue(j.job);
+    // Feld wächst: bis zum neuen Bild bleibt der alte Schleier in der Mitte stehen, dann ohne Einblenden wechseln
+    const same = old && old.seed === f.seed && old.depth === f.depth0 ? old : null;
+    if (!done) return same;
+    this.veilJobs[k] = null;
+    return (this.veilArt[k] = { key, c: done, t: same ? -9 : this.g.time, seed: f.seed, depth: f.depth0, cols: f.cols, rows: f.rows });
+  }
+  private *veilPaint(k: 0 | 1, sd: number, tint: string): Job<HTMLCanvasElement> {
+    const f = this.g.field;
     const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < f.cols && y < f.rows && f.side(x, y) === sd;
     // Wand = Außenrand des Areals (Felslinie oben/unten, Außenwand, ausgefranster Rand), nicht die Schlucht-Seite
     const walls: [number, number][] = [];
@@ -677,11 +727,11 @@ export class Expedition {
       return best;
     };
     const rgb = tint.split(',').map(Number) as [number, number, number];
-    const art = paintVeil(f.cols, f.rows, 4, rgb, (f.seed | 0) + 31 + k * 53, inside, wall);
+    yield;
+    const art = yield* veilJob(f.cols, f.rows, 4, rgb, (f.seed | 0) + 31 + k * 53, inside, wall);
     const c = document.createElement('canvas');
     c.width = art.w; c.height = art.h;
     c.getContext('2d')!.putImageData(new ImageData(art.data, art.w, art.h), 0, 0);
-    this.veilArt[k] = { key, c };
     return c;
   }
 

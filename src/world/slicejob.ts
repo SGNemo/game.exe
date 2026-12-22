@@ -7,6 +7,11 @@
 export const SLICE_MS = 4;
 /** Anteil eines (langen) Bilds, den ein Neubau höchstens nutzt. */
 export const SLICE_SHARE = 0.2;
+/**
+ * Obergrenze je Job und Bild (Runde 47): ein einzelnes langes Bild gab sonst allen Jobs gleich viel Zeit
+ * (450 ms → bis zu 135 ms), der erste Ruckler machte also den nächsten.
+ */
+export const SLICE_MAX = 12;
 const LAST = new WeakMap<Job, number>();
 /**
  * Gemeinsames Budget je Bild: Bei einer neuen Ebene laufen bis zu vier Jobs gleichzeitig (Rückwand, Fels-Kulisse,
@@ -34,7 +39,7 @@ function sliceStep<T>(job: Job<T>, ms: number): { value: T } | null {
   // langsamer Rechner (lange Bilder): etwas mehr je Bild, sonst dauert der Neubau dort sehr lange
   const gap = t0 - LAST.get(job)!;
   LAST.set(job, t0);
-  if (gap > 0 && gap < 1000) ms = Math.max(ms, gap * SLICE_SHARE);
+  if (gap > 0 && gap < 1000) ms = Math.max(ms, Math.min(SLICE_MAX, gap * SLICE_SHARE));
   // was andere Jobs in diesem Bild schon verbraucht haben, zählt mit (mindestens ein Schritt, damit jeder vorankommt)
   ms = Math.min(ms, ms * SLICE_TOTAL - usedMs);
   for (;;) {

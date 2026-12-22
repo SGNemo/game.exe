@@ -708,6 +708,9 @@ export class Cosmos {
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (let ci = 0; ci < CONSTELLATIONS.length; ci++) {
       const c = CONSTELLATIONS[ci];
+      // Runde 47 (Leistung): Bilder außerhalb des Ausschnitts auslassen (Rand für Schein und Name)
+      const bx = this.box(ci), vw = this.g.view;
+      if (bx.x - bx.hw - 90 > vw.x1 || bx.x + bx.hw + 90 < vw.x0 || bx.y - bx.hh - 40 > vw.y1 || bx.y + bx.hh + 60 < vw.y0) continue;
       let lit = litIn(placed, ci);
       // Sterne im Anflug leuchten erst bei Ankunft
       for (let si = 0; si < c.pts.length; si++) if (flying.has(ci * 100 + si)) lit = Math.min(lit, si);
@@ -755,7 +758,7 @@ export class Cosmos {
       }
       // Name: volle in Gold, aktuelles mit Zähler, Rest blass
       if (full || cur || ci <= (next?.ci ?? 99) + 1) {
-        const b = this.box(ci);
+        const b = bx;
         ctx.globalAlpha = full ? 0.9 : cur ? 0.75 : 0.3;
         ctx.fillStyle = full ? '#ffe08a' : '#cfe0ff';
         outlined(ctx, full ? c.name : cur ? `${c.name} ${lit}/${c.pts.length}` : c.name, b.x, b.y + b.hh - 2, 1.2);

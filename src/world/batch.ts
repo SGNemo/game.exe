@@ -12,7 +12,10 @@ export class RectBatch {
   private groups = new Map<string, Layer[]>();
 
   /** Rechteck zur Gruppe `style` (eine Farbe, z. B. 'rgba(…)' oder '#fff|0.5' für Farbe mit Deckkraft) hinzufügen. */
-  add(style: string, x: number, y: number, w: number, h: number) { this.addShape(style, [x, y, w, h]); }
+  add(style: string, x: number, y: number, w: number, h: number) {
+    if (!(w > 0) || !(h > 0)) return;
+    this.layer(style, x, y, x + w, y + h).path.rect(x, y, w, h);
+  }
 
   /** Mehrere Rechtecke (x, y, w, h, x, y, w, h, …) als ein Stück, das sich in sich nicht überlappt (z. B. Pixel-Kreis). */
   addShape(style: string, r: number[]) {
@@ -22,10 +25,15 @@ export class RectBatch {
       x = Math.min(x, r[k]); y = Math.min(y, r[k + 1]); x2 = Math.max(x2, r[k] + r[k + 2]); y2 = Math.max(y2, r[k + 1] + r[k + 3]);
     }
     if (!(x2 > x)) return;
-    const w = x2 - x, h = y2 - y;
+    const L = this.layer(style, x, y, x2, y2);
+    for (let k = 0; k < r.length; k += 4) if (r[k + 2] > 0 && r[k + 3] > 0) L.path.rect(r[k], r[k + 1], r[k + 2], r[k + 3]);
+  }
+
+  /** Erste Lage der Gruppe, in der dieser Kasten noch nichts berührt (sonst eine neue). */
+  private layer(style: string, x: number, y: number, x2: number, y2: number): Layer {
     let layers = this.groups.get(style);
     if (!layers) { layers = []; this.groups.set(style, layers); }
-    const cx0 = Math.floor(x / CELL), cx1 = Math.floor((x + w) / CELL), cy0 = Math.floor(y / CELL), cy1 = Math.floor((y + h) / CELL);
+    const cx0 = Math.floor(x / CELL), cx1 = Math.floor(x2 / CELL), cy0 = Math.floor(y / CELL), cy1 = Math.floor(y2 / CELL);
     let L: Layer | undefined;
     for (const l of layers) {
       let free = true;
@@ -34,7 +42,7 @@ export class RectBatch {
     }
     if (!L) { L = { path: new Path2D(), used: new Set() }; layers.push(L); }
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) L.used.add(cx * 131071 + cy);
-    for (let k = 0; k < r.length; k += 4) if (r[k + 2] > 0 && r[k + 3] > 0) L.path.rect(r[k], r[k + 1], r[k + 2], r[k + 3]);
+    return L;
   }
 
   /** Alles zeichnen. `apply(style)` setzt Farbe/Deckkraft für die Gruppe (Standard: fillStyle = style). */
