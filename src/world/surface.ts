@@ -1,5 +1,6 @@
 // Runde 10: Oberwelt wächst mit dem Fortschritt und wechselt nach jedem Kernbruch das Biom (das Dorf zieht weiter).
 // Regeln in data/surface.ts; hier nur Zeichnen und Meldungen. Reine Optik.
+import { wrapX } from './weather';
 import { drawSprite, hasAnim, hasSheet, registerRecolor, sheets } from '../assets';
 import { BIOME_ANIMALS, BIOME_LOOKS, CARAVAN_TIME, animalCount, SURFACE_STAGES, recolorPixel, stageAlpha, surfaceBiome, surfaceLevel, type BiomeLook, type SurfaceBiome } from '../data/surface';
 import { GROUND_Y } from './field';
@@ -179,6 +180,8 @@ export class Surface {
     // Runde 27: ganz hinten eine ferne Bergkette als Silhouette in Himmelsfarbe (Tiefe am Horizont)
     this.renderRidge(ctx, x0, x1);
     this.g.weltOben.renderFar(ctx, x0, x1, this.night()); // Runde 49: Wahrzeichen der Welt
+    // Runde 49: am Anfang sind die Berge blasser; erst eine deckende Fassung in Himmelsfarbe, sonst scheint der Mond durch
+    if (L < 1) tile(sheet, 'far', 0.88, 14, 1, this.ridgeTint);
     // weite Berge sind immer da, am Anfang etwas blasser
     const farA = 0.75 + 0.25 * Math.min(1, L);
     tile(sheet, 'far', 0.88, 14, farA);
@@ -188,6 +191,8 @@ export class Surface {
     tile(sheet, 'far', 0.88, 14, farA * 0.16 * day, '#b8a8dc');
     const wt = this.g.weltOben.look?.cloud; // Runde 49: Hauch der Welt auf den Bergen
     if (wt) tile(sheet, 'far', 0.88, 14, farA * (0.1 + 0.14 * day), wt);
+    const hz = this.g.weather.haze; // Runde 49: Wetter-Schleier liegt auch auf den Bergen
+    if (hz) tile(sheet, 'far', 0.88, 14, farA * hz.a * 0.8, `rgb(${hz.rgb.join(',')})`);
     if (b.id === 'kueste') this.renderSea(ctx, x0, x1);
     // ferne Siedlung: im Tal ab Stufe 3, nach einem Umzug schon ab Stufe 2 (dort ersetzt sie den alten Dorf-Hintergrund)
     const tal = b.id === 'tal';
@@ -225,10 +230,14 @@ export class Surface {
   private ridgePath: Path2D | null = null;
   private ridgeA = 0;
   private ridgeB = 0;
+  private ridgeTint = '#1c1234';
   private renderRidge(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const sky = this.g.sky, lo = sky.lo, hi = sky.hi;
     const k = 0.35, dark = 0.72 - 0.08 * this.night();
-    const c = [0, 1, 2].map(i => Math.round((lo[i] + (hi[i] - lo[i]) * k) * dark));
+    const c = [0, 1, 2].map(i => Math.round((lo[i] + (hi[i] - lo[i]) * k) * (dark * 0.9 + 0.1)));
+    // Runde 49: derselbe Wetter-Schleier wie auf dem Himmel, sonst leuchten die Berge vor dem trüben Himmel heraus
+    const hz = this.g.weather.haze;
+    if (hz) for (let i = 0; i < 3; i++) c[i] = Math.round(c[i] + (hz.rgb[i] * 0.8 - c[i]) * hz.a);
     const off = this.g.camX * 0.94, step = 3;
     // Leistung (Runde 27): Pfad in eigenen Koordinaten (ohne Parallaxe) zwischenspeichern, nur bei neuem Bereich neu bauen
     const CH = 384, a = Math.floor((x0 - off) / CH), b = Math.ceil((x1 - off) / CH);
@@ -249,7 +258,8 @@ export class Surface {
     ctx.save();
     ctx.translate(off, 0);
     ctx.fillStyle = `rgb(${c.join(',')})`;
-    ctx.globalAlpha = 0.9;
+    this.ridgeTint = `rgb(${c.map(q => Math.round(q / 24) * 24).join(',')})`; // grobe Stufen: jede Farbe legt ein gefärbtes Bild an
+    // Runde 49: deckend, sonst schimmern Mond, Sonne und Sterne durch den Berg
     ctx.fill(path);
     ctx.restore();
   }
@@ -268,10 +278,10 @@ export class Surface {
 
   /** Zeppelin (Stufe 7): zieht langsam in Gegenrichtung zum Ballon, hoch über dem Dorf. */
   private renderZeppelin(ctx: CanvasRenderingContext2D) {
-    const a = stageAlpha(this.level, PART_STAGE.zeppelin);
+    const g = this.g, t = g.time, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, span = 1800, gone = (t * 7 + 600) % span;
+    const a = stageAlpha(this.level, PART_STAGE.zeppelin) * inDistance(gone, span);
     if (a <= 0.05 || !hasSheet('sky_zeppelin')) return;
-    const g = this.g, t = g.time, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, span = 1800;
-    const x = cx + span / 2 - ((t * 7 + 600) % span), y = -235 + Math.sin(t * 0.17) * 8;
+    const x = cx + span / 2 - gone, y = -235 + Math.sin(t * 0.17) * 8;
     drawSprite(ctx, 'sky_zeppelin', 'zeppelin', t, Math.round(x), Math.round(y), { alpha: a, flip: true });
     glow(ctx, x, y + 11, 10, '255,200,120', 0.3 * a * (0.3 + 0.7 * this.night()));
   }
@@ -346,7 +356,9 @@ export class Surface {
   private night() { return 1 - daylight(dayPhase(this.g.time)); }
 
   /** Polarlicht (ab Stufe 4, nachts): weiche, wehende Bänder in Pixel-Streifen. */
-  private auroraPaths = new Map<number, Path2D>();
+  private auroraCv: HTMLCanvasElement | null = null;
+  private auroraImg: ImageData | null = null;
+  private auroraKey = '';
   private renderAurora(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
     const a = stageAlpha(this.level, PART_STAGE.aurora) * this.night();
     if (a <= 0.02 || FX.level === 'low') return;
@@ -354,34 +366,36 @@ export class Surface {
     const v = this.g.view;
     if (v.y1 < GROUND_Y - 300 || v.y0 > GROUND_Y - 90) return;
     x0 = Math.max(x0, v.x0 - 3); x1 = Math.min(x1, v.x1 + 3);
-    const t = this.g.time, par = this.g.camX * 0.9;
+    const par = this.g.camX * 0.9;
     const cols = this.g.weltOben.look?.aurora ?? (this.biome.id === 'kristall' ? ['120,240,230', '190,140,255'] : this.biome.id === 'wueste' ? ['255,150,190', '160,120,255'] : ['110,240,170', '150,120,255']);
-    const step = 3;
-    const op = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter'; // Licht addiert sich, dunkelt den Himmel nie ab
-    // Runde 14 (Leistung): Streifen gleicher Farbe als ein Pfad füllen. Bei „lighter“ ist die Reihenfolge egal und
-    // Streifen einer Farbe überlappen sich nie, darum sieht es genauso aus wie tausende einzelne Rechtecke.
-    const paths = this.auroraPaths;
-    paths.clear();
-    // Schlüssel = Band und Deckkraft in Tausendsteln als Zahl (kein Text je Streifen, Runde 45)
-    const add = (key: number, x: number, y: number, w: number, h: number) => {
-      let p = paths.get(key);
-      if (!p) { p = new Path2D(); paths.set(key, p); }
-      p.rect(x, y, w, h);
-    };
-    for (let band = 0; band < 2; band++) {
-      const base = -250 + band * 34, kb = band * 1000;
-      for (let x = Math.floor(x0 / step) * step; x < x1; x += step) {
-        const u = (x - par) * 0.004 + band * 2;
-        const y = base + Math.sin(u * 2 + t * 0.15) * 22 + Math.sin(u * 5.3 - t * 0.27) * 8;
-        const k = 0.5 + 0.5 * Math.sin(u * 3.1 + t * 0.4 + band);
-        const h = 26 + 22 * k;
-        add(kb + Math.round(a * 100 * (0.3 + 0.7 * k)), x, y, step, h);
-        add(kb + Math.round(a * 50 * k), x, y + h, step, h * 0.6);
+    // Runde 49: weiche Vorhänge als kleines Bild (vorher Streifen mit harten Kanten: geschwungene Linien quer über den
+    // Himmel). Das Bild hängt nicht an der Kamera und wird nur alle AURORA_DT Sekunden neu gerechnet, es bewegt sich ja kaum.
+    const n = Math.ceil((x1 - x0) / AURORA_W / 32) * 32 + 32, c0 = Math.floor((x0 - par) / AURORA_W / 32) * 32, rows = Math.ceil(AURORA_H / AURORA_PX);
+    const tick = Math.floor(this.g.time / AURORA_DT), key = `${n}|${c0}|${tick}|${cols}`;
+    const cv = this.auroraCv ??= document.createElement('canvas');
+    if (this.auroraKey !== key) {
+      this.auroraKey = key;
+      const c = cv.getContext('2d')!;
+      if (cv.width !== n || cv.height !== rows || !this.auroraImg) { cv.width = n; cv.height = rows; this.auroraImg = c.createImageData(n, rows); }
+      const d = this.auroraImg.data, t = tick * AURORA_DT, col = cols.map(q => q.split(',').map(Number));
+      d.fill(0);
+      for (let band = 0; band < 2; band++) for (let q = 0; q < n; q++) {
+        const [y, h, k] = auroraAt((c0 + q) * AURORA_W, band, t), r0 = Math.max(0, Math.floor((y - AURORA_Y) / AURORA_PX)), r1 = Math.min(rows - 1, Math.ceil((y + h - AURORA_Y) / AURORA_PX));
+        for (let r = r0; r <= r1; r++) {
+          const al = auroraFall(((r + 0.5) * AURORA_PX + AURORA_Y - y) / h) * (0.3 + 0.7 * k) * 0.13;
+          if (al <= 0) continue;
+          const o = (r * n + q) * 4, was = d[o + 3] / 255, sum = Math.min(1, was + al);
+          for (let e = 0; e < 3; e++) d[o + e] = (d[o + e] * was + col[band][e] * al) / sum;
+          d[o + 3] = sum * 255;
+        }
       }
+      c.putImageData(this.auroraImg, 0, 0);
     }
-    for (const [key, p] of paths) { ctx.fillStyle = `rgba(${cols[key >= 1000 ? 1 : 0]},${(key % 1000) / 1000})`; ctx.fill(p); }
-    paths.clear();
+    const op = ctx.globalCompositeOperation, sm = ctx.imageSmoothingEnabled, z = this.g.zoom;
+    ctx.globalCompositeOperation = 'lighter'; // Licht addiert sich, dunkelt den Himmel nie ab
+    ctx.imageSmoothingEnabled = true; ctx.globalAlpha = a;
+    ctx.drawImage(cv, Math.round((c0 * AURORA_W + par) * z) / z, AURORA_Y, n * AURORA_W, rows * AURORA_PX);
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = sm;
     ctx.globalCompositeOperation = op;
   }
 
@@ -407,7 +421,7 @@ export class Surface {
       const life = 260 / Math.abs(sp);
       const u = ((t / life + h1(i + 40)) % 1 + 1) % 1;
       const y = id === 'kristall' ? -10 - u * 220 : -230 + u * 230;
-      const x = x0 - 40 + ((h1(i + 7) * w + Math.sin(t * 0.8 + i) * 14 + t * (id === 'herbst' ? 6 : 2)) % w + w) % w;
+      const x = wrapX(h1(i + 7) * w + Math.sin(t * 0.8 + i) * 14 + t * (id === 'herbst' ? 6 : 2), w, x0 - 40);
       const fade = Math.min(1, u * 5, (1 - u) * 5);
       if (id === 'herbst') {
         ctx.fillStyle = ['#c0702a', '#a04a2a', '#d08a3a'][i % 3];
@@ -445,13 +459,33 @@ export class Surface {
 
   /** Heißluftballon (Stufe 5): zieht gemütlich über das Dorf. */
   private renderBalloon(ctx: CanvasRenderingContext2D) {
-    const a = stageAlpha(this.level, PART_STAGE.balloon);
+    const g = this.g, t = g.time, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, span = 1400, gone = (t * 5) % span;
+    const a = stageAlpha(this.level, PART_STAGE.balloon) * inDistance(gone, span);
     if (a <= 0.05 || !hasSheet('sky_extra')) return;
-    const g = this.g, t = g.time, f = g.field, cx = (f.shaftX0 + f.shaftX1) / 2, span = 1400;
-    const x = cx - span / 2 + ((t * 5) % span), y = -170 + Math.sin(t * 0.21) * 12;
+    const x = cx - span / 2 + gone, y = -170 + Math.sin(t * 0.21) * 12;
     drawSprite(ctx, 'sky_extra', 'balloon', t, x, y, { alpha: a });
     glow(ctx, x, y + 7, 8, '255,190,110', 0.35 * a * (0.4 + 0.6 * this.night()));
   }
+}
+
+/** Polarlicht-Bild: Breite/Höhe eines Bildpunkts in Welt-Pixeln, Oberkante und Höhe über dem Boden, Sekunden bis zum nächsten Bild. */
+const AURORA_W = 3, AURORA_PX = 3, AURORA_Y = -292, AURORA_H = 210, AURORA_DT = 0.12;
+/** Vorhang an der Stelle x (ohne Parallaxe): Oberkante, Länge und Helligkeit 0..1. Rein. */
+function auroraAt(x: number, band: number, t: number): [number, number, number] {
+  const u = x * 0.004 + band * 2, k = 0.5 + 0.5 * Math.sin(u * 3.1 + t * 0.4 + band);
+  const ray = Math.sin(x * 0.09 + band * 4 + t * 0.2) * Math.sin(x * 0.037 - t * 0.13); // feine Strahlen im Vorhang
+  return [-258 + band * 34 + Math.sin(u * 2 + t * 0.15) * 22 + Math.sin(u * 5.3 - t * 0.27) * 8, 62 + 36 * k + ray * 10, k * (0.85 + 0.15 * ray)];
+}
+/** Helligkeit eines Vorhangs von oben (0) bis unten (1): kommt weich, klingt lang aus. Rein. */
+export function auroraFall(q: number): number {
+  if (q <= 0 || q >= 1) return 0;
+  const up = Math.min(1, q / 0.3), dn = 1 - Math.max(0, (q - 0.3) / 0.7);
+  return up * up * (3 - 2 * up) * dn * dn;
+}
+
+/** Runde 49: Ballon, Zeppelin und Boot blenden an den Enden ihrer Bahn weich ein und aus (rausgezoomt sah man sie springen). Rein. */
+export function inDistance(gone: number, span: number): number {
+  return Math.max(0, Math.min(1, gone / 90, (span - gone) / 90));
 }
 
 function surfaceBiomeAt(i: number): SurfaceBiome {

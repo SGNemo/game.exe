@@ -62,17 +62,17 @@ export function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: num
 }
 
 /** Runde 14 (Leistung): viele Lichtflecken auf einmal, Zeichen-Zustand nur einmal setzen (gleiches Bild wie glow je Fleck). */
-export function glowMany(ctx: CanvasRenderingContext2D, list: [number, number, string, number, number?][], def = 0.55) {
+export function glowMany(ctx: CanvasRenderingContext2D, list: [number, number, string, number, number?][], def = 0.55, grow = 1) {
   if (!list.length) return;
   if (ctx === glowSink.ctx && glowSink.list) {
-    for (const [x, y, rgb, r, a0] of list) { const a = (a0 ?? def) * FX.glow; if (r > 0 && a > 0.003) sinkGlow(ctx, glowSink.list, x, y, r, rgb, a, 'soft'); }
+    for (const [x, y, rgb, r0, a0] of list) { const r = r0 * grow, a = (a0 ?? def) * FX.glow; if (r > 0 && a > 0.003) sinkGlow(ctx, glowSink.list, x, y, r, rgb, a, 'soft'); }
     return;
   }
   const pa = ctx.globalAlpha, op = ctx.globalCompositeOperation, sm = ctx.imageSmoothingEnabled;
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
-  for (const [x, y, rgb, r, a0] of list) {
-    const a = (a0 ?? def) * FX.glow;
+  for (const [x, y, rgb, r0, a0] of list) {
+    const r = r0 * grow, a = (a0 ?? def) * FX.glow;
     if (r <= 0 || a <= 0.003) continue;
     ctx.globalAlpha = pa * Math.min(1, a);
     ctx.drawImage(sprite(rgb, 'soft'), x - r, y - r, r * 2, r * 2);
