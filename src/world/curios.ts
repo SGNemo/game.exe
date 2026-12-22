@@ -154,7 +154,7 @@ export class Curios {
     const n = curioCount(g.s);
     g.rewards.toast({
       text: `Kuriosität gefunden: ${d.name}`,
-      sub: `${n === 1 ? 'Was ist das denn? Steht jetzt im Kuriositäten-Kabinett (Album).' : `Schon ${n} von ${CURIOS.length} im Kuriositäten-Kabinett (Album).`}`,
+      sub: `${n === 1 ? 'Was ist das denn? Steht jetzt im Regal am Forscherhaus im Dorf.' : `Schon ${n} von ${CURIOS.length} gefunden. Das Regal am Forscherhaus wirkt stärker.`}`,
       color: d.color, icon: 'special', life: 7,
     });
   }

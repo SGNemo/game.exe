@@ -59,6 +59,9 @@ import { zooBonusText } from '../data/zoo';
 import { isMusicOn } from '../sfx';
 import { currentTrack } from '../music';
 import { Wheel } from './wheel';
+import { ausgestellt } from '../data/ausstellung';
+import { curioCount } from '../data/curios';
+import { isGold } from '../data/reisen';
 import { WishWell } from './wishwell';
 import { denkmal, glanzTotal, MON_TIERS, MON_STAGES, MONUMENTS, monKernMult, rankOfStages, stagesDone } from '../data/denkmal';
 
@@ -99,7 +102,7 @@ const DENKMAL_W = DENKMAL_GAP * 8 + 22;
 const WIDTH: Record<string, number> = {
   // Runde 11: Gebäude aus env_detail sind breiter gezeichnet (bis 44 px) und brauchen etwas mehr Platz
   house: 36, tavern: 46, smithy: 46, stall: 46, plot: 36, library: 46, storehouse: 46, bakery: 46, windmill: 40,
-  statue: 34, jukebox: 30, winterbaum: 58, winterstand: 46, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, steinbruch: 62, saegewerk: 62, signpost: 20,
+  statue: 34, jukebox: 30, forscher: 108, winterbaum: 58, winterstand: 46, bank: 46, cardshop: 44, observatory: 42, belltower: 34, campfire: 42, well: 40, greenhouse: 38, wishwell: 30, townhall: 46, gluecksrad: 44, steinbruch: 62, saegewerk: 62, signpost: 20,
   friedhof: 64, tiergarten: 128, ruhmeshalle: 50, denkmal: DENKMAL_W, woodpile: 28, garden_patch: 30, notice_board: 18, maypole: 22, lamp: 16, sign: 16, barrel: 16, crate: 16, tree: 26, tree_round: 26, tree_blossom: 26, bench: 26, fence: 26, hausgarten: 26,
 };
 /** Runde 12: Abstand links und rechts eines Gebäudes mit Funktion (Platz für Pflaster und Schild). */
@@ -116,7 +119,9 @@ const SIGN_COLOR: Record<string, string> = {
   storehouse: '#c8a070', belltower: '#ffd166', library: '#9a8aff', windmill: '#f0f0d0', bank: '#ffd166', cardshop: '#ff9ad0',
   observatory: '#9fe0ff', greenhouse: '#7ae07a', wishwell: '#8ad0ff', townhall: '#ff6a6a', gluecksrad: '#ff5f6d', steinbruch: '#b8b0c8', saegewerk: '#d89a5a', friedhof: '#b9a7e8', tiergarten: '#7ad07a',
 };
-const LIT = /jukebox|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad|steinbruch|saegewerk/;
+/** Runde 49: linke obere Ecke der drei Regal-Fächer im Bild `forscher` */
+const REGAL_FACH: [number, number][] = [[15, 9], [4, 34], [25, 34]];
+const LIT = /jukebox|forscher|lamp|house|tavern|smithy|campfire|bakery|library|cardshop|observatory|bank|belltower|storehouse|stall|greenhouse|townhall|wishwell|gluecksrad|steinbruch|saegewerk/;
 /** Runde 39: Huhn (Blick nach rechts), Umriss kommt automatisch. w Körper, d Flügel, r Kamm, b Schnabel, e Auge, y Beine. */
 const HEN_ART: Record<string, string[]> = {
   walk: ['.....r.', '....web', 'ww.www.', 'wwddww.', '.wwww..', '..y.y..'],
@@ -178,7 +183,7 @@ export class Village {
     const f = this.g.field, L = (id: string) => this.L(id);
     const s = this.g.s;
     const winter = this.g.winter.on && isUnlocked(s, 'dorf');
-    const key = `${winter ? 'w|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
+    const key = `${winter ? 'w|' : ''}${this.hatForscher() ? 'f|' : ''}${f.cols}|${f.shaftX0}|${L('house')}|${L('houselvl')}|${floorsBuilt(L)}|${BUILDINGS.map(b => L(b) + (buildUnlocked(b, s) ? 'u' : '')).join(',')}|${this.g.monsters.hasGraveyard()}|${this.g.zoo.hasGarden()}|${isUnlocked(s, 'dorf')}|${(s.village.fests || 0) > 0}|${isUnlocked(s, 'ruhm')}|${hallStage(s)}|${Math.min(3, fameCount(s))}|${JSON.stringify(s.home?.styles ?? {})}|${s.kern.count > 0}|${isUnlocked(s, 'denkmal')}|${THEMES_ON.on ? this.g.surface?.biome?.id : '-'}`;
     if (key === this.key) return false;
     this.key = key;
     const used = this.g.houses.map(h => h.used);
@@ -189,6 +194,8 @@ export class Village {
     { const w = WIDTH.statue; this.props.push({ kind: 'statue', x: cur[1] + w / 2, light: true, w }); cur[1] += w; }
     // Runde 13: Musik-Box links neben dem Schacht, sobald es ein Dorf gibt (Stücke wählen, sperren, Zufall)
     if (isUnlocked(s, 'dorf')) { const w = WIDTH.jukebox; this.props.push({ kind: 'jukebox', x: cur[0] - w / 2, light: true, w }); cur[0] -= w; }
+    // Runde 49: Forscherhaus daneben, sobald es Reisen oder den ersten kuriosen Fund gibt
+    if (this.hatForscher()) { const w = WIDTH.forscher; this.props.push({ kind: 'forscher', x: Math.round(cur[0] - w / 2), light: true, w }); cur[0] -= w; }
     // Runde 45: Winterfest-Baum und Punsch-Bude links neben dem Schacht
     if (winter) for (const kind of ['winterbaum', ...(L('house') > 0 ? ['winterstand'] : [])]) { const w = WIDTH[kind]; this.props.push({ kind, x: Math.round(cur[0] - w / 2), light: true, w }); cur[0] -= w; }
     let d = 0, n = 0, houseN = 0;
@@ -384,6 +391,7 @@ export class Village {
     if (p.kind.startsWith('house_')) return -this.houseTop(p.kind, p.floors ?? 0) - this.roofExtraH(p) - 8;
     if (p.kind === 'statue') return -44;
     if (p.kind === 'winterbaum') return -82;
+    if (p.kind === 'forscher') return -64;
     if (p.kind === 'gluecksrad') return -56;
     if (grand(p.kind)) return -56;
     return -40 - (p.tier ? 14 : 0);
@@ -546,7 +554,8 @@ export class Village {
     if (fn) this.drawYard(ctx, p);
     if (p.kind === 'statue') this.drawStatue(ctx, p);
     if (p.kind === 'jukebox') this.drawJukebox(ctx, p);
-    const done = p.kind === 'statue' || p.kind === 'jukebox' || this.drawPropInner(ctx, p, dark);
+    if (p.kind === 'forscher') this.drawForscher(ctx, p);
+    const done = p.kind === 'statue' || p.kind === 'jukebox' || p.kind === 'forscher' || this.drawPropInner(ctx, p, dark);
     if (done) { this.drawGlanz(ctx, p); this.drawHint(ctx, p); }
     return done;
   }
@@ -680,6 +689,29 @@ export class Village {
   }
 
   /** Runde 13: Musik-Box (Platte dreht sich, solange Musik läuft; sonst gedimmt). */
+  /** Runde 49: steht das Forscherhaus schon? */
+  hatForscher() { const s = this.g.s; return isUnlocked(s, 'dorf') && (isUnlocked(s, 'expedition') || curioCount(s) > 0); }
+  forscherX(): number | null { return this.props.find(p => p.kind === 'forscher')?.x ?? null; }
+  /** Forscherhaus: Regal mit den ausgestellten Kuriositäten links, Haus rechts, wartende Kisten vor der Tür. */
+  private drawForscher(ctx: CanvasRenderingContext2D, p: EnvProp) {
+    const x = Math.round(p.x), s = this.g.s, t = this.g.time;
+    if (!hasSheet('forscher')) return;
+    drawSprite(ctx, 'forscher', 'idle', t, x, -30);
+    ausgestellt(s.curio).forEach((id, i) => {
+      const [fx, fy] = REGAL_FACH[i];
+      if (hasAnim('curio', id)) drawSprite(ctx, 'curio', id, t, x - 52 + fx + 8, -59 + fy + 8);
+    });
+    // wartende Kisten: höchstens vier sichtbar, dahinter die Zahl
+    const k = s.reise.kisten, n = Math.min(4, k.length);
+    for (let i = 0; i < n; i++) drawSprite(ctx, 'forscher_ding', isGold(k[i]) ? 'kiste_gold' : 'kiste', 0, x + [34, 46, 2, 40][i], i === 3 ? -19 : -8, { frame: 0 });
+    if (n) {
+      const gold = k.some(isGold), a = 0.16 + 0.08 * Math.sin(t * 1.6);
+      ctx.globalAlpha = a; ctx.fillStyle = gold ? '#ffd166' : '#ffb870';
+      ctx.fillRect(x + 27, -4, 27, 4); ctx.fillRect(x + 24, -2, 33, 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   private drawJukebox(ctx: CanvasRenderingContext2D, p: EnvProp) {
     const x = Math.round(p.x), on = isMusicOn() && !!currentTrack();
     if (hasAnim('jukebox', 'play')) { drawSprite(ctx, 'jukebox', on ? 'play' : 'off', this.g.time, x, -20); return; }
@@ -1150,6 +1182,7 @@ export class Village {
     this.drawWayLamps(ctx, x0, x1);
     this.drawHens(ctx, x0, x1);
     this.life.render(ctx, x0, x1);
+    { const fx = this.forscherX(); if (fx !== null) this.g.expedition.reisen.render(ctx, fx - 52); }
     for (const b of this.buildFx) this.drawScaffold(ctx, b.x, b.top, b.t);
     for (const v of this.villagers) {
       if (v.inside > 0 || v.x < x0 - 20 || v.x > x1 + 20) continue;
@@ -1731,6 +1764,12 @@ export class Village {
       const now = currentTrack();
       lines.push(now ? `Läuft: ${now}` : 'Gerade läuft keine Musik.', 'Stücke wählen, sperren oder mischen.');
       return { title, lines, buttons: [{ label: 'Öffnen ♪', act: () => this.g.onJukebox?.() }] };
+    } else if (p.kind === 'forscher') {
+      const n = s.reise.kisten.length;
+      title = 'Forscherhaus';
+      if (n) lines.push(n === 1 ? 'Eine Kiste wartet!' : `${n} Kisten warten!`);
+      lines.push('Trupps losschicken und kuriose Funde ausstellen.');
+      return { title, lines, buttons: [{ label: 'Betreten', act: () => this.g.onForscher?.() }] };
     } else if (p.kind === 'friedhof') {
       title = 'Friedhof'; lines.push('Hier ruhen Krümel, die ein Monster erwischt hat. Die Friedhof-Upgrades stehen links.');
       if (this.g.s.monster?.revived) lines.push(`Schon ${fmt(this.g.s.monster.revived)}-mal ist ein Krümel wieder aufgestanden.`);
@@ -2374,7 +2413,7 @@ function hashN(n: number): number {
 /** Kann man dieses Ding im Dorf anklicken? (Bäume, Lampen und Deko nicht) */
 function infoKind(kind: string): boolean {
   return kind.startsWith('house_') || BUILDINGS.includes(kind) || SPOT_KINDS.has(kind) || kind === 'plot' || kind === 'plot_locked'
-    || kind === 'statue' || kind === 'jukebox' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
+    || kind === 'statue' || kind === 'jukebox' || kind === 'forscher' || kind === 'winterbaum' || kind === 'winterstand' || kind === 'friedhof' || kind === 'tiergarten' || kind === 'denkmal';
 }
 
 /**

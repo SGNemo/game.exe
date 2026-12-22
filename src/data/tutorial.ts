@@ -97,7 +97,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('erfolge', 'Erfolge bringen Gems für Skins und Farben.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('vitrine', 'Deine Pokale stehen jetzt in der Vitrine.', 'Knopf „Erfolge“', ['#btn-ach']),
   neu('gamble', 'Jackpot-Fach, Walzen und Kugel-Fieber im Nagelbrett.', 'Upgrade-Leiste: Plinko', ['tab:board', 'world:board'], { ...task('Kauf ein Glücksspiel-Upgrade', boughtIn('Glücksspiel')), cam: 'board' }),
-  neu('expedition', 'Hinter Schluchten liegen Seitenstollen. Die Karte zeigt Ziele und Schätze.', 'Knopf ⌖ bei den Zoom-Knöpfen, Upgrade-Leiste: Mine, Reiter Welt', ['#expmap', 'tab:welt'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
+  neu('expedition', 'Schick vom Forscherhaus im Dorf Trupps auf Reisen. Hinter Schluchten liegen Seitenstollen.', 'Knopf ⌖ bei den Zoom-Knöpfen, Upgrade-Leiste: Mine, Reiter Welt', ['#expmap', 'tab:welt'], task('Kauf ein Expeditions-Upgrade', boughtIn('Expedition'))),
   neu('portal', 'Portale im Feld: Krümel springen hindurch statt weit zu laufen.', 'Upgrade-Leiste: Mine, Reiter Welt', ['up:portal', 'tab:welt'], task('Bau das erste Portal', s => lv(s, 'portal') >= 1)),
   neu('rubbel', 'Rubbellose freirubbeln: 3 gleiche Bilder gewinnen.', 'Knopf „Lose“ oben', ['#btn-rubbel'], task('Rubbel dein erstes Los frei', s => (s.gamble?.scratched || 0) >= 1)),
   neu('offline', 'Krümel arbeiten auch, wenn du weg bist. Hier wird es mehr.', 'Upgrade-Leiste: Dorf, Reiter Häuser', ['tab:homes', 'tab:bldg'], task('Kauf ein Nachtschicht-Upgrade', boughtIn('Offline'))),

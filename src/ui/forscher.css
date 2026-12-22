@@ -1,0 +1,77 @@
+/* Runde 49: Forscherhaus-Fenster (Reisen, Ausstellung, Karte) */
+#panel:has(.fsbody) { width: min(1120px, calc((100vw - 32px) / var(--ui))); }
+#panel canvas.fsziel, #panel .fsbody canvas, #panel .fsregal canvas { image-rendering: pixelated; display: block; }
+.fsbody { margin-top: 10px; }
+.fsbody h3 { margin: 16px 0 8px; }
+
+.fskisten { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; min-height: 60px; }
+#panel .fsleer { margin: 0; padding: 14px 16px; width: 100%; color: var(--dim); background: #170e28; border: 2px dashed #4a3364; }
+#panel .fskiste { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 150px; max-width: 250px; padding: 10px 14px; text-align: center;
+  background: #221538; border: 2px solid #c8902a; clip-path: var(--notch); }
+#panel .fskiste b { font: 13px Silkscreen, monospace; color: #fff; }
+#panel .fskiste small { font: 13px Silkscreen, monospace; color: var(--ore); }
+#panel button.fskiste:hover canvas { transform: translateY(-3px); }
+#panel .fskiste.gold { background: #38260f; }
+#panel .fskiste.gold b { color: #ffe08a; }
+#panel .fskiste.auf { border-color: #4a3364; cursor: default; }
+#panel .fskiste.auf.gold { border-color: #8a6420; }
+#panel .fskiste.neu canvas { animation: fsauf .35s ease-out 1; }
+#panel .fskiste.neu .fschips i { animation: fschip .3s ease-out both; }
+@keyframes fsauf { 0% { transform: translateY(6px) scale(1, .86); } 60% { transform: translateY(-6px) scale(1, 1.05); } }
+@keyframes fschip { from { opacity: 0; transform: translateY(-10px); } }
+#panel .fsalle { align-self: center; }
+
+.fschips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.fschips i { font: normal 13px/1.2 'Pixelify Sans', sans-serif; padding: 3px 7px; background: #120a20; border: 1px solid #4a3364; color: #ffe9b8; white-space: nowrap; }
+
+.fstrupps { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 10px; margin-top: 12px; }
+.fstrupp { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 8px 10px; background: #1c1130; border: 2px solid var(--line); border-left: 4px solid var(--c); clip-path: var(--notch); }
+.fstrupp.on { border-color: var(--line2); background: #26173f; }
+.fstrupp > div { display: grid; gap: 3px; justify-items: start; min-width: 0; }
+.fstrupp b { font: 16px Silkscreen, monospace; color: #fff; }
+.fstrupp .fszeit { color: var(--ore); font-size: 15px; }
+.fstrupp small { color: var(--dim); font-size: 14px; }
+.fstrupp .fsweg { width: 560px; max-width: 100%; height: auto; }
+
+.fsziele { display: grid; grid-template-columns: repeat(auto-fill, minmax(312px, 1fr)); gap: 12px; }
+#panel .fskarte { display: grid; gap: 6px; justify-items: stretch; align-content: start; padding: 10px; text-align: left; background: #1c1130; border: 2px solid var(--line); clip-path: var(--notch); color: var(--ink); }
+#panel .fskarte canvas { width: 100% !important; height: auto !important; border: 2px solid #120a20; }
+#panel .fskarte.on { border-color: var(--line2); background: #2a1a46; }
+#panel .fskarte:not(.zu):hover { border-color: var(--c); }
+#panel .fskarte.zu { opacity: 1; background: #150d24; }
+#panel .fskarte.zu canvas { filter: brightness(.22) saturate(.5); }
+.fskopf { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.fskopf b { font: 15px Silkscreen, monospace; color: var(--c); }
+.zu .fskopf b { color: var(--dim); }
+.fskopf em { font: normal 14px Silkscreen, monospace; color: #fff; white-space: nowrap; }
+#panel .fskarte small { font: 14px 'Pixelify Sans', sans-serif; color: var(--dim); }
+#panel .fskarte .fschips { justify-content: flex-start; }
+
+/* Regal */
+.fsregal { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; margin: 0 0 14px; padding: 14px; background: #1c1130; border: 2px solid var(--line); clip-path: var(--notch); }
+.fsregal .fsbild { cursor: pointer; }
+.fsplaetze { display: grid; gap: 8px; }
+#panel .fsplatz { display: grid; gap: 3px; padding: 8px 12px; text-align: left; background: #150d24; border: 2px solid var(--line); border-left: 4px solid var(--c, var(--line)); }
+#panel .fsplatz.on { border-color: #ffd166; }
+#panel .fsplatz b { font: 14px Silkscreen, monospace; color: #fff; }
+#panel .fsplatz span { font: 15px 'Pixelify Sans', sans-serif; color: var(--c); }
+#panel .fsplatz small { color: var(--dim); }
+#panel .fsplatz.leer { opacity: .7; }
+#panel .fsinfo { margin: 2px 0 0; color: var(--dim); }
+.fsinfo b { color: #ffd166; }
+.cabwirk { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; color: var(--c); }
+.cabwirk em { font: normal 13px Silkscreen, monospace; color: #ffd166; }
+.cab.steht { outline: 2px solid #ffd166; }
+
+/* Zahl der Kisten am Knopf ⌖ */
+#expmap { position: relative; }
+#expmap em { position: absolute; right: 1px; top: 1px; min-width: 14px; padding: 1px 3px; font: normal 11px/1.1 Silkscreen, monospace; background: #c8902a; color: #1a1020; }
+#camctl #expmap.waits { border-color: #c8902a; }
+
+/* Erfolgs-Geschenk (ui/achievements.ts) */
+.achgift { margin: 10px 0 4px; padding: 12px 14px; background: #2a1c10; border: 2px solid #c8902a; clip-path: var(--notch); }
+#panel .achgift h3 { margin: 0 0 8px; padding: 0; border: 0; color: #ffd166; }
+.achgift .shop { margin: 0; grid-template-columns: repeat(3, 1fr); }
+#panel .achgiftnext { margin: 6px 0 0; color: var(--dim); }
+#btn-ach.waits, #moremenu #btn-ach.waits { border-color: #c8902a; }
+#btn-ach.waits .lbl::after { content: ' · Geschenk!'; color: #ffd166; }

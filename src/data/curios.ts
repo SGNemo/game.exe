@@ -257,6 +257,8 @@ export interface CurioState {
   next: string;
   /** schon im Kabinett angesehen (für das „NEU“) */
   seen: Record<string, number>;
+  /** Runde 49: im Regal vor dem Forscherhaus ausgestellt (data/ausstellung.ts) */
+  show?: string[];
 }
 
 export const newCurio = (): CurioState => ({ found: {}, by: {}, last: -1e9, next: '', seen: {} });
@@ -267,6 +269,7 @@ export function readCurio(d: unknown): CurioState {
   for (const [k, v] of Object.entries(o.found || {})) if (CURIO_BY_ID[k] && Number(v) > 0) c.found[k] = Number(v);
   for (const [k, v] of Object.entries(o.by || {})) if (typeof v === 'string') c.by[k] = v.slice(0, 40);
   for (const [k, v] of Object.entries(o.seen || {})) if (Number(v) > 0) c.seen[k] = Number(v);
+  if (Array.isArray(o.show)) c.show = o.show.filter(id => typeof id === 'string' && !!c.found[id]).slice(0, 3);
   if (Number.isFinite(Number(o.last))) c.last = Number(o.last);
   if (typeof o.next === 'string' && CURIO_BY_ID[o.next] && !c.found[o.next]) c.next = o.next;
   return c;

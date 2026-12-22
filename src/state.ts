@@ -29,6 +29,7 @@ import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
 import { newWinter, readWinter, type WinterState } from './data/winterfest';
 import { isWish } from './data/wishwell';
+import { loadReise, newReise, type ReiseState } from './data/reisen';
 import { newErrands, readErrands, type ErrandState } from './data/errands';
 import { newCosmos, readCosmos, type CosmosState } from './data/cosmos';
 import type { MeisterState } from './data/endgame';
@@ -84,7 +85,8 @@ export interface GameState {
   crew: Record<string, number[]>; // Krümel-Erfahrung je Art und Platz im Schwarm (bleibt über Kernbruch)
   feats: Record<string, number>;  // erreichte Meilensteine (Blöcke, Tiefe, Ebenen ...): höchste Stufe
   exp: ExpeditionState; // Expedition: Förderkorb gebaut, Brücken, Fundstellen (Kernbruch setzt zurück)
-  expRank: ExpRank; // Forscher-Ruf, Rang und Expeditions-Aufträge (bleibt für immer)
+  expRank: ExpRank; // Forscher-Ruf und Rang (bleibt für immer)
+  reise: ReiseState; // Runde 49: Forscher-Reisen (data/reisen.ts), laufen über den Kernbruch weiter
   expLog: Record<string, number>; // entdeckte Expeditions-Ziele je Art (Ruinen, Kristallhöhlen …), bleibt für immer
   ach: Record<string, number>;    // freigeschaltete Erfolge: id -> Zeitpunkt (ms); bleibt für immer
   gems: number;                   // Gems aus Erfolgen (für den Gem-Laden); bleiben für immer
@@ -173,6 +175,7 @@ export function newState(): GameState {
     exp: newExpedition(),
     expLog: {},
     expRank: newExpRank(),
+    reise: newReise(),
     ach: {},
     gems: 0,
     gemsTotal: 0,
@@ -250,6 +253,7 @@ export function deserialize(raw: string): GameState | null {
     s.feats = { ...(data.feats || {}) };
     s.exp = { ...newExpedition(), ...(data.exp || {}) };
     s.expRank = loadExpRank(data.expRank);
+    s.reise = loadReise(data.reise);
     s.expLog = {};
     for (const [k, v] of Object.entries(data.expLog || {})) if (Number(v) > 0) s.expLog[k] = Number(v);
     s.ach = {};

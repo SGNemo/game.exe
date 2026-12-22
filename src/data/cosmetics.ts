@@ -15,8 +15,9 @@ export interface LookState {
   back: string;      // 0.10.x: Kartenrücken ('none' = normal)
   glow: string;      // 0.10.x: Krümel-Glanz ('none' = keiner)
   chests: number;    // 0.10.x: geöffnete Gem-Truhen (nur Statistik)
+  gifts?: number;    // Runde 49: genommene Erfolgs-Geschenke
 }
-export const newLook = (): LookState => ({ owned: [], skin: 'none', skinAll: false, theme: 'standard', title: '', trail: 'none', back: 'none', glow: 'none', chests: 0 });
+export const newLook = (): LookState => ({ owned: [], skin: 'none', skinAll: false, theme: 'standard', title: '', trail: 'none', back: 'none', glow: 'none', chests: 0, gifts: 0 });
 
 export interface SkinDef { id: string; name: string; cost: number; desc: string; tint?: string; tints?: string[] }
 export interface ThemeDef { id: string; name: string; cost: number; desc: string; vars: Record<string, string>; chest?: boolean }
@@ -234,6 +235,7 @@ export function loadLook(raw: unknown): LookState {
     back: typeof r.back === 'string' && BACK_BY_ID[r.back] ? r.back : 'none',
     glow: typeof r.glow === 'string' && GLOW_BY_ID[r.glow] ? r.glow : 'none',
     chests: Math.max(0, Number(r.chests) || 0),
+    gifts: Math.max(0, Math.floor(Number(r.gifts) || 0)),
   };
   return look;
 }

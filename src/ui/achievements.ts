@@ -1,5 +1,7 @@
 // Erfolge und Gem-Laden: HUD-Knopf, Freischalt-Moment (große Karte, Gems fliegen zum Knopf),
 // Erfolgs-Liste und Laden für Skins, UI-Themes und Titel. Alles hier erzeugt, index.html bleibt unverändert.
+import './forscher.css';
+import { bisGeschenk, geschenkeOffen, geschenkWahl, GESCHENK_GEMS, GESCHENK_JE, nimmGeschenk } from '../data/erfolgsgeschenk';
 import { logEvent } from './eventlog';
 import './achievements.css';
 import { isUnlocked } from '../data/unlocks';
@@ -30,6 +32,8 @@ const queue: { list: AchDef[]; summary: boolean }[] = [];
 let showing = false;
 let tab: 'ach' | 'shop' | 'vitrine' = 'ach';
 let first = true;
+/** offene Geschenke beim letzten Blick (-1 = noch nicht geschaut: alte Stände melden sich nur am Knopf) */
+let gifts = -1;
 
 const ctxOf = (): AchCtx => ({ s: game.s, krumel: game.crewSize() });
 
@@ -110,6 +114,10 @@ function tick() {
   if (!open) { first = true; return; }
   const got = checkAchievements(ctxOf());
   updateBtn();
+  const offen = geschenkeOffen(game.s);
+  btn.classList.toggle('waits', offen > 0);
+  if (offen > gifts && gifts >= 0 && !game.quiet) game.rewards.toast({ text: 'Geschenk verdient!', sub: `${GESCHENK_JE} weitere Erfolge geschafft. Such es dir im Erfolge-Fenster aus.`, color: '#ffd166', icon: 'feat', life: 7 });
+  gifts = offen;
   if (!got.length) { first = false; next(); return; }
   // alter Spielstand: was schon erreicht war, gesammelt in einer Karte nachreichen
   if (first && got.length > 1) queue.push({ list: got, summary: true });
@@ -217,11 +225,56 @@ export function openAchMenu(which = tab) {
       <div class="gembank">${gemIco(true)}<b>${fmt(s.gems)}</b><small>Gems</small></div>
     </div>
     <div class="achbar"><i style="width:${((done / ACHIEVEMENTS.length) * 100).toFixed(1)}%"></i></div>
+    <div id="achgift"></div>
     <nav class="achtabs"><button data-t="ach" class="${tab === 'ach' ? 'on' : ''}">Erfolge</button>${vit ? `<button data-t="vitrine" class="${tab === 'vitrine' ? 'on' : ''}">Vitrine</button>` : ''}<button data-t="shop" class="${tab === 'shop' ? 'on' : ''}">Gem-Laden</button></nav>
     <div id="achbody"></div>`);
   p.querySelectorAll<HTMLButtonElement>('.achtabs button').forEach(b => b.addEventListener('click', () => openAchMenu(b.dataset.t as 'ach' | 'shop' | 'vitrine')));
   const body = p.querySelector('#achbody') as HTMLElement;
+  renderGift(p.querySelector<HTMLElement>('#achgift')!);
   if (tab === 'ach') renderList(body, c); else if (tab === 'vitrine') renderVitrine(body, s, c); else renderShop(body);
+}
+
+const ART: Record<string, string> = { skin: 'Krümel-Skin', theme: 'Farben fürs Spiel', title: 'Titel', trail: 'Kugel-Schweif', back: 'Kartenrücken', glow: 'Krümel-Glanz' };
+/** Kleine Vorschau eines Laden-Dings (Geschenk-Karte) */
+function lookBild(key: string): HTMLElement {
+  const [kind, id] = key.split(':'), box = document.createElement('span');
+  box.className = 'pv';
+  if (kind === 'skin') {
+    const sk = SKINS.find(x => x.id === id)!;
+    box.appendChild(hasSheet('krumel_skin_' + id) ? spriteCanvas('krumel_skin_' + id, 'idle', 4) : spriteCanvas('krumel', 'idle', 4, sk.tint ?? sk.tints?.[0]));
+  } else if (kind === 'back' && hasSheet('card_back')) {
+    const b = BACKS.find(x => x.id === id)!;
+    box.appendChild(spriteCanvas('card_back', 'back', 1, b.tints?.[0] ?? (b.tint || undefined)));
+  } else if (kind === 'trail' || kind === 'glow') box.innerHTML = stripes((kind === 'trail' ? TRAILS : GLOWS).find(x => x.id === id)!.colors, kind === 'glow');
+  else if (kind === 'theme') { const v = { ...THEME_DEFAULTS, ...THEME_BY_ID[id].vars }; box.innerHTML = stripes([v['--panel2'], v['--neon'], v['--cyan']]); }
+  else if (kind === 'title') { const x = TITLE_BY_ID[id]; box.innerHTML = `<b style="color:${x.color}">„${esc(x.name)}“</b>`; }
+  return box;
+}
+
+/** Runde 49: je 20 Erfolge ein Geschenk, eins aus drei (data/erfolgsgeschenk.ts). */
+function renderGift(box: HTMLElement) {
+  const s = game.s, n = geschenkeOffen(s);
+  if (!n) { box.innerHTML = `<p class="achgiftnext">Noch ${bisGeschenk(s)} ${bisGeschenk(s) === 1 ? 'Erfolg' : 'Erfolge'}, dann darfst du dir ein Geschenk aussuchen.</p>`; return; }
+  const wahl = geschenkWahl(s);
+  box.innerHTML = `<div class="achgift"><h3>Such dir ein Geschenk aus!${n > 1 ? ` <small>(${n} warten)</small>` : ''}</h3><div class="shop"></div></div>`;
+  const shop = box.querySelector('.shop')!;
+  const karte = (key: string, name: string, art: string, bild: HTMLElement | null) => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    if (bild) el.appendChild(bild);
+    el.insertAdjacentHTML('beforeend', `<b>${esc(name)}</b><small>${esc(art)}</small><button>Nehmen</button>`);
+    el.querySelector('button')!.addEventListener('click', () => {
+      if (!nimmGeschenk(s, key)) return;
+      if (key !== 'gems') equipLook(s, key);
+      sfx('legendary');
+      const r = el.getBoundingClientRect();
+      try { const [cx, cy] = game.toWorld(r.left - game.viewX, r.top); game.confetti(cx, cy, 30); } catch { /* egal */ }
+      applyLook(); openAchMenu(tab); tick();
+    });
+    shop.appendChild(el);
+  };
+  for (const k of wahl) karte(k, LOOK_BY_ID[k].name, ART[k.split(':')[0]] ?? '', lookBild(k));
+  if (wahl.length < 3) karte('gems', `${GESCHENK_GEMS} Gems`, 'Fast alles hast du schon.', null);
 }
 
 function achRow(a: AchDef, c: AchCtx): string {
