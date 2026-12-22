@@ -150,6 +150,8 @@ interface FieldLike {
   solid: boolean[]; isChasm(i: number): boolean;
 }
 
+const NO_SAT = new Float32Array(0);
+
 export class BackWall {
   /** Vergleich ohne Relief: `?wand=0` oder `game.scenery.wall.on = false`. */
   on = typeof location === 'undefined' || !/[?&]wand=0/.test(location.search);
@@ -209,15 +211,18 @@ export class BackWall {
    */
   calmSat: Float32Array | null = null;
   calmTag = '';
+  /** Runde 45: Aussehen je Welt (weltlook.ts) malt einmal je Feld Farbton und ferne Dinge ins fertige Bild. */
+  toneTag = '';
+  toneFn: ((c: HTMLCanvasElement, w: number, h: number) => void) | null = null;
   private shown: HTMLCanvasElement | null = null;
   private shownKey = '';
   private calmed(): HTMLCanvasElement | null {
-    const sat = this.calmSat, cv = this.cv;
-    if (!sat || !cv || typeof document === 'undefined') return null;
+    const sat = this.calmSat ?? NO_SAT, cv = this.cv;
+    if (!cv || typeof document === 'undefined') return null;
     let any = false;
     for (let r = 0; r < sat.length; r++) if (sat[r] >= 0.01) { any = true; break; }
-    if (!any) return null;
-    const key = `${this.key}|${this.calmTag}`;
+    if (!any && !this.toneTag) return null;
+    const key = `${this.key}|${this.calmTag}|${this.toneTag}`;
     if (key === this.shownKey && this.shown) return this.shown;
     this.shownKey = key;
     const c = this.shown ?? document.createElement('canvas');
@@ -225,6 +230,7 @@ export class BackWall {
     const x = c.getContext('2d', { willReadFrequently: true })!;
     x.clearRect(0, 0, c.width, c.height);
     x.drawImage(cv, 0, 0);
+    if (!any) { this.toneFn?.(c, this.cvW, this.cvH); this.shown = c; return c; }
     const img = x.getImageData(0, 0, c.width, c.height), d = img.data, W = c.width;
     const sy = this.cvH / c.height, n = sat.length;
     for (let cy = 0; cy < c.height; cy++) {
@@ -239,6 +245,7 @@ export class BackWall {
       }
     }
     x.putImageData(img, 0, 0);
+    if (this.toneTag) this.toneFn?.(c, this.cvW, this.cvH);
     this.shown = c;
     return c;
   }
