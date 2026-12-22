@@ -41,6 +41,35 @@ function snowTile(): HTMLCanvasElement | null {
 const hash = (n: number) => { const x = Math.sin(n * 91.7 + 47.3) * 43758.5453; return x - Math.floor(x); };
 
 interface Star { x: number; y: number; tx: number; ty: number; t: number; land: number; life: number; ph: number }
+/** Runde 48: So hoch über dem Boden reicht das Wetter; ab VEIL_FULL läuft es weich aus, damit das All frei bleibt. */
+export const VEIL_TOP = 520, VEIL_FULL = 270;
+/** Regen und Schnee fallen jetzt über die ganze Wetter-Höhe (nicht nur den sichtbaren Teil): entsprechend mehr. */
+const FALL_N = 1.9;
+/** Wie stark das Wetter in Höhe `up` über dem Boden noch ist (1 unten, weich auf 0 bei VEIL_TOP). Rein. */
+export function veilAt(up: number): number {
+  const c = Math.max(0, Math.min(1, (VEIL_TOP - up) / (VEIL_TOP - VEIL_FULL)));
+  return c * c * (3 - 2 * c);
+}
+/** Flocke/Tropfen nicht zeichnen: über dem Bild oder oben, wo das Wetter ausdünnt (fest je Teilchen). */
+function hiddenFall(fy: number, viewTop: number, i: number): boolean {
+  return GROUND_Y - VEIL_TOP + fy < viewTop - 6 || hash(i + 17) >= veilAt(VEIL_TOP - fy);
+}
+/**
+ * Schleier über dem Himmel als EIN Verlauf, fest in der Welt. `alpha(q)`: q = 0 bei VEIL_FULL .. 1 am Boden
+ * (darüber negativ, zählt wie 0).
+ */
+function skyVeil(ctx: CanvasRenderingContext2D, x0: number, w: number, viewTop: number, rgb: string, alpha: (q: number) => number) {
+  const y0 = GROUND_Y - VEIL_TOP, gr = ctx.createLinearGradient(0, y0, 0, GROUND_Y);
+  for (let s = 0; s <= 12; s++) {
+    const up = VEIL_TOP * (1 - s / 12);
+    gr.addColorStop(s / 12, `rgba(${rgb},${(alpha(1 - up / VEIL_FULL) * veilAt(up)).toFixed(4)})`);
+  }
+  const top = Math.max(y0, viewTop);
+  if (top >= GROUND_Y) return;
+  ctx.fillStyle = gr;
+  ctx.fillRect(x0, top, w, GROUND_Y - top);
+}
+
 /** Ein Blitz: Zickzack-Linie vom Himmel bis zum Boden, mit einem Seitenast. */
 interface Bolt { x: number; pts: [number, number][]; branch: [number, number][]; t: number }
 
@@ -221,18 +250,16 @@ export class Weather {
   renderBack(ctx: CanvasRenderingContext2D) {
     const g = this.g, v = g.view;
     if (v.y0 >= GROUND_Y || this.k <= 0) return;
-    const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - 600);
+    const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - VEIL_TOP);
     const id = this.id;
     if (id === 'regen' || id === 'nebel' || id === 'schnee' || id === 'sturm' || id === 'gewitter') {
       // Wolkendecke: in Stufen grau-lila, oben dichter (Pixel-Look); beim Gewitter fast schwarz
       const st = this.look.style;
       const col = st === 'sand' ? '190,120,80' : st === 'blizzard' ? '200,210,240' : st === 'seafog' ? '150,175,210' : st === 'shimmer' ? '170,140,230' : st === 'glitter' ? '120,170,210' : id === 'schnee' ? '200,200,230' : id === 'nebel' ? '170,160,200' : id === 'sturm' ? '70,74,110' : id === 'gewitter' ? '22,18,44' : '60,60,90';
       const dense = id === 'gewitter' ? 2.5 : id === 'sturm' ? 1.7 : 1;
-      for (let b = 0; b < 6; b++) {
-        const y = top + (GROUND_Y - top) * b / 6;
-        ctx.fillStyle = `rgba(${col},${Math.min(0.68, (0.28 - b * 0.035) * dense) * this.k})`;
-        ctx.fillRect(x0, y, w, (GROUND_Y - top) / 6 + 1);
-      }
+      // Runde 48: ein weicher Verlauf, fest am Himmel statt an der Kamera (vorher sechs überlappende Streifen: Linien,
+      // die beim Scrollen wanderten), der nach oben ausläuft, bevor das All beginnt (vorher harte Kante)
+      skyVeil(ctx, x0, w, v.y0, col, y => Math.min(0.68, (0.28 - 0.175 * Math.max(0, y)) * dense) * this.k);
     }
     // dicke Wolken ziehen mit dem Wind über den Himmel (Regen, Sturm, Gewitter)
     if ((id === 'regen' || id === 'sturm' || id === 'gewitter') && hasSheet('sky_cloud')) {
@@ -261,7 +288,7 @@ export class Weather {
   renderFront(ctx: CanvasRenderingContext2D) {
     const g = this.g, v = g.view, t = g.time, k = this.k;
     if (v.y0 >= GROUND_Y) return;
-    const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - 600), h = GROUND_Y - top;
+    const x0 = v.x0, w = v.x1 - v.x0, top = Math.max(v.y0, GROUND_Y - VEIL_TOP), h = GROUND_Y - top;
     const many = FX.level === 'low' ? 0.4 : FX.level === 'high' ? 1.6 : 1;
     const style = this.look.style;
     if (this.snowCover > 0) {
@@ -275,16 +302,17 @@ export class Weather {
     }
     if (k > 0 && (this.id === 'regen' || this.id === 'gewitter')) {
       const heavy = this.id === 'gewitter' ? 1.7 : 1;
-      const n = Math.round(140 * many * k * heavy), span = w + 160;
+      const n = Math.round(140 * FALL_N * many * k * heavy), span = w + 160;
       // der Wind treibt den Regen schräg: Tropfen wandern seitlich mit, schräge Striche ab mittlerem Wind
       const drift = this.wind * 160, slant = Math.abs(this.wind) > 0.3 ? Math.sign(this.wind) : 0;
       ctx.fillStyle = this.flash > 0.3 ? 'rgba(180,190,250,0.62)' : 'rgba(160,190,255,0.55)';
       for (let i = 0; i < n; i++) {
         if (style === 'glitter') ctx.fillStyle = i % 3 === 0 ? 'rgba(200,150,255,0.7)' : 'rgba(120,240,230,0.6)';
         const sp = (260 + hash(i) * 120) * (heavy > 1 ? 1.25 : 1);
-        const fy = (hash(i + 7) * h + t * sp) % h;
+        const fy = (hash(i + 7) * VEIL_TOP + t * sp) % VEIL_TOP;
+        if (hiddenFall(fy, v.y0, i)) continue;
         const x = ((hash(i + 3) * span + t * 40 + fy / sp * drift - g.camX * 0.2) % span + span) % span + x0 - 80;
-        const y = fy + top;
+        const y = fy + GROUND_Y - VEIL_TOP;
         if (slant) { ctx.fillRect(Math.round(x), Math.round(y), 1, 3); ctx.fillRect(Math.round(x) + slant, Math.round(y) + 3, 1, 3); }
         else ctx.fillRect(Math.round(x), Math.round(y), 1, 5);
         if (y > GROUND_Y - 6 && i % 3 === 0) { ctx.fillRect(Math.round(x) - 1, GROUND_Y - 2, 1, 1); ctx.fillRect(Math.round(x) + 1, GROUND_Y - 2, 1, 1); }
@@ -303,12 +331,13 @@ export class Weather {
       }
     }
     if (k > 0 && this.id === 'schnee') {
-      const n = Math.round(110 * many * k * (style === 'heavysnow' ? 1.8 : style === 'frost' ? 0.5 : 1)), span = w + 80;
+      const n = Math.round(110 * FALL_N * many * k * (style === 'heavysnow' ? 1.8 : style === 'frost' ? 0.5 : 1)), span = w + 80;
       for (let i = 0; i < n; i++) {
         const sp = 18 + hash(i) * 18;
-        const fy = (hash(i + 7) * h + t * sp) % h;
+        const fy = (hash(i + 7) * VEIL_TOP + t * sp) % VEIL_TOP;
+        if (hiddenFall(fy, v.y0, i)) continue;
         const x = ((hash(i + 3) * span + Math.sin(t * 0.8 + i) * 10 + fy / sp * this.wind * 40 - g.camX * 0.1) % span + span) % span + x0 - 40;
-        const y = fy + top;
+        const y = fy + GROUND_Y - VEIL_TOP;
         ctx.fillStyle = i % 4 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(220,230,255,0.75)';
         if (style === 'glitter') {
           const tw = 0.5 + 0.5 * Math.sin(t * 5 + i * 1.7);
@@ -332,8 +361,8 @@ export class Weather {
         }
       }
     }
-    if (k > 0 && style) this.renderStyle(ctx, style, x0, w, top, h, many);
-    this.renderBolts(ctx, x0, w, top);
+    if (k > 0 && style) this.renderStyle(ctx, style, x0, w, h, many);
+    this.renderBolts(ctx, x0, w);
     for (const s of this.stars) {
       if (s.land < 0) {
         const q = Math.min(1, s.t / 1.2), x = s.x + (s.tx - s.x) * q, y = s.y + (s.ty - s.y) * q;
@@ -360,14 +389,14 @@ export class Weather {
   }
 
   /** Biom-Wetter: Sandsturm, Schneesturm, Laubwirbel, Gischt, Glitzern (nur Optik, Runde 10). */
-  private renderStyle(ctx: CanvasRenderingContext2D, style: string, x0: number, w: number, top: number, h: number, many: number) {
+  private renderStyle(ctx: CanvasRenderingContext2D, style: string, x0: number, w: number, h: number, many: number) {
     const g = this.g, t = g.time, k = this.k, dir = Math.sign(this.wind) || 1;
     if (style === 'sand') {
       // warmer Staubschleier, unten dichter, dazu fliegende Sandkörner
-      for (let b = 0; b < 5; b++) {
-        ctx.fillStyle = `rgba(215,140,85,${(0.07 + b * 0.05) * k})`;
-        ctx.fillRect(x0, GROUND_Y - 44 * (5 - b), w, 44);
-      }
+      const gr = ctx.createLinearGradient(0, GROUND_Y - 220, 0, GROUND_Y);
+      gr.addColorStop(0, 'rgba(215,140,85,0)'); gr.addColorStop(1, `rgba(215,140,85,${0.27 * k})`);
+      ctx.fillStyle = gr;
+      ctx.fillRect(x0, GROUND_Y - 220, w, 220);
       const n = Math.round(260 * many * k), span = w + 200;
       for (let i = 0; i < n; i++) {
         const sp = 160 + hash(i + 70) * 220;
@@ -377,15 +406,15 @@ export class Weather {
         ctx.fillRect(Math.round(x), Math.round(y), i % 4 ? 2 : 4, 1);
       }
     } else if (style === 'blizzard') {
-      ctx.fillStyle = `rgba(230,238,255,${0.18 * k})`;
-      ctx.fillRect(x0, top, w, h);
-      const n = Math.round(240 * many * k), span = w + 200;
+      skyVeil(ctx, x0, w, g.view.y0, '230,238,255', () => 0.18 * k);
+      const n = Math.round(240 * FALL_N * many * k), span = w + 200;
       for (let i = 0; i < n; i++) {
         const sp = 140 + hash(i + 80) * 160;
-        const fy = (hash(i + 81) * h + t * (30 + hash(i) * 30)) % h;
+        const fy = (hash(i + 81) * VEIL_TOP + t * (30 + hash(i) * 30)) % VEIL_TOP;
+        if (hiddenFall(fy, g.view.y0, i)) continue;
         const x = ((hash(i + 82) * span + t * sp * dir) % span + span) % span + x0 - 100;
         ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.85)' : 'rgba(210,225,255,0.7)';
-        ctx.fillRect(Math.round(x), Math.round(fy + top), i % 5 ? 3 : 5, i % 3 ? 1 : 2);
+        ctx.fillRect(Math.round(x), Math.round(fy + GROUND_Y - VEIL_TOP), i % 5 ? 3 : 5, i % 3 ? 1 : 2);
       }
     } else if (style === 'leaves') {
       // bunte Blätter wirbeln durchs Dorf (beim Herbststurm viele, beim Herbstregen ein paar)
@@ -426,11 +455,10 @@ export class Weather {
   }
 
   /** Blitze und das kurze Aufleuchten des ganzen Himmels. */
-  private renderBolts(ctx: CanvasRenderingContext2D, x0: number, w: number, top: number) {
+  private renderBolts(ctx: CanvasRenderingContext2D, x0: number, w: number) {
     if (this.flash > 0.02) {
       // Runde 27 (Wunsch der Person: keine „Flashbangs“): der Himmel leuchtet nur leise lila auf
-      ctx.fillStyle = `rgba(150,130,210,${(SKY_FLASH * this.flash).toFixed(3)})`;
-      ctx.fillRect(x0, top, w, GROUND_Y - top);
+      skyVeil(ctx, x0, w, this.g.view.y0, '150,130,210', () => SKY_FLASH * this.flash);
     }
     for (const b of this.bolts) {
       // flackert zweimal: an, kurz aus, wieder an, dann weg

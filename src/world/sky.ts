@@ -97,15 +97,19 @@ export class Sky {
     const rich = sf ? 0.75 + 0.25 * Math.min(1, sf.level / 2) : 1;
     this.hi = hi; this.lo = lo;
     ctx.globalAlpha = (0.55 + 0.4 * Math.max(de, hg * 0.8)) * rich;
+    // Runde 48: Stufen stoßen auf ganzen Bildschirm-Pixeln genau aneinander (der Himmel ist durchscheinend: jede
+    // Überlappung wäre eine helle Linie quer über den Himmel, jede Lücke eine dunkle)
+    const sc = ctx.getTransform().d || 1, edge = (y: number) => top + Math.round((y - top) * sc) / sc;
     const y1 = GROUND_Y, yTop = Math.max(top, GROUND_Y - SKY_H);
-    if (top < yTop) { ctx.fillStyle = `rgb(${hi.map(Math.round).join(',')})`; ctx.fillRect(x0, top, w, yTop - top); }
+    if (top < yTop) { ctx.fillStyle = `rgb(${hi.map(Math.round).join(',')})`; ctx.fillRect(x0, top, w, edge(yTop) - top); }
     const bh = SKY_H / BANDS;
     for (let b = 0; b < BANDS; b++) {
       const by = GROUND_Y - SKY_H + b * bh;
       if (by + bh < top) continue;
       const c = mixc(hi, lo, ((b + 1) / BANDS) ** 1.5);
       ctx.fillStyle = `rgb(${c.map(Math.round).join(',')})`;
-      ctx.fillRect(x0, by, w, Math.min(bh, y1 - by) + 0.5);
+      const e0 = edge(by), e1 = b === BANDS - 1 ? y1 + 0.5 : edge(by + bh);
+      ctx.fillRect(x0, e0, w, e1 - e0);
     }
     ctx.globalAlpha = 1;
 
