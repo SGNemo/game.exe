@@ -9,6 +9,8 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { dayPhase, daylight } from './sky';
+import { WELT_ARTEN } from '../data/weltfx';
+import { laubRegel, OBEN } from './weltoben';
 import { WILD_NAME } from './wildpets';
 
 /** Runde 27: Höhe der fernen Bergkette an Stelle x (rein): weiche Wellen aus zwei Rauschen, 60..150 Pixel. */
@@ -32,6 +34,7 @@ export class Surface {
   force: { level?: number; biome?: number } = {};
   private seenStage = -1;
   private seenBiome = '';
+  private seenWelt: string | null = null;
   private decoCount: Record<string, number> | null = null;
 
   /** Runde 13: Vögel, Schmetterlinge, Glühwürmchen, Steppenroller … je Biom (nur Optik) */
@@ -61,7 +64,14 @@ export class Surface {
     if (was !== this.biome.id && !this.g.headless) this.g.village?.layout?.();
     const st = Math.min(SURFACE_STAGES.length - 1, Math.floor(this.level + 1e-9));
     if (this.g.headless) { this.seenStage = st; this.seenBiome = this.biome.id; return; }
-    if (this.seenBiome && this.biome.id !== this.seenBiome) {
+    // Runde 49: neue Welt nach einem Weltenbruch: die Karawane kommt in einer ganz anderen Gegend an
+    const wid = this.g.weltOben.id, neu = this.seenWelt !== null && wid !== '' && wid !== this.seenWelt;
+    this.seenWelt = wid;
+    if (neu && wid) {
+      const A = WELT_ARTEN.find(a => a.id === wid)!;
+      this.startCaravan();
+      this.g.rewards?.toast({ text: `Eine neue Welt: ${A.name}`, sub: OBEN[wid].text, color: A.color, life: 8 });
+    } else if (this.seenBiome && this.biome.id !== this.seenBiome) {
       this.startCaravan();
       this.g.rewards?.toast({ text: `Das Dorf zieht weiter: ${this.biome.name}`, sub: this.biome.text, color: '#ffd36a', life: 7 });
     } else if (this.seenStage >= 0 && st > this.seenStage) {
@@ -74,9 +84,10 @@ export class Surface {
 
   /** Farbtausch-Schlüssel für Bäume/Dächer im Dorf im aktuellen Biom (undefined = Original, z. B. im Tal). */
   pal(part: keyof BiomeLook): string | undefined {
-    const id = this.biome.id, rules = BIOME_LOOKS[id]?.[part];
+    const id = this.biome.id, w = this.g.weltOben.id, laub = w ? laubRegel(w, part) : null; // Runde 49: Laub der Welt
+    const rules = laub ?? BIOME_LOOKS[id]?.[part];
     if (!rules?.length) return undefined;
-    const key = `biome_${id}_${part}`;
+    const key = laub ? `welt_${w}_${part}` : `biome_${id}_${part}`;
     if (!this.pals.has(key)) { this.pals.add(key); registerRecolor(key, (r, g, b) => recolorPixel(rules, r, g, b)); }
     return key;
   }
@@ -168,6 +179,7 @@ export class Surface {
     this.renderAurora(ctx, x0, x1);
     // Runde 27: ganz hinten eine ferne Bergkette als Silhouette in Himmelsfarbe (Tiefe am Horizont)
     this.renderRidge(ctx, x0, x1);
+    this.g.weltOben.renderFar(ctx, x0, x1, this.night()); // Runde 49: Wahrzeichen der Welt
     // Runde 49: am Anfang sind die Berge blasser; erst eine deckende Fassung in Himmelsfarbe, sonst scheint der Mond durch
     if (L < 1) tile(sheet, 'far', 0.88, 14, 1, this.ridgeTint);
     // weite Berge sind immer da, am Anfang etwas blasser
@@ -177,6 +189,8 @@ export class Surface {
     const nt = this.night(), day = 1 - nt;
     tile(sheet, 'far', 0.88, 14, farA * 0.55 * nt, '#1c1234');
     tile(sheet, 'far', 0.88, 14, farA * 0.16 * day, '#b8a8dc');
+    const wt = this.g.weltOben.look?.cloud; // Runde 49: Hauch der Welt auf den Bergen
+    if (wt) tile(sheet, 'far', 0.88, 14, farA * (0.1 + 0.14 * day), wt);
     const hz = this.g.weather.haze; // Runde 49: Wetter-Schleier liegt auch auf den Bergen
     if (hz) tile(sheet, 'far', 0.88, 14, farA * hz.a * 0.8, `rgb(${hz.rgb.join(',')})`);
     if (b.id === 'kueste') this.renderSea(ctx, x0, x1);
@@ -189,6 +203,7 @@ export class Surface {
     this.renderLandmark(ctx, 'observatory', PART_STAGE.observatory, -320, 0.8, 16);
     tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near));
     tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near) * 0.38 * nt, '#1c1234');
+    if (wt) tile(sheet, 'near', 0.75, 0, stageAlpha(L, PART_STAGE.near) * (0.05 + 0.09 * day), wt);
     // alter Dorf-Hintergrund (Hügel mit Häuschen) gehört zum lila Tal
     if (b.id === 'tal' && hasSheet('village')) {
       const sh = sheets.village, a = stageAlpha(L, PART_STAGE.backdrop) * 0.9;
@@ -352,11 +367,11 @@ export class Surface {
     if (v.y1 < GROUND_Y - 300 || v.y0 > GROUND_Y - 90) return;
     x0 = Math.max(x0, v.x0 - 3); x1 = Math.min(x1, v.x1 + 3);
     const par = this.g.camX * 0.9;
-    const cols = this.biome.id === 'kristall' ? ['120,240,230', '190,140,255'] : this.biome.id === 'wueste' ? ['255,150,190', '160,120,255'] : ['110,240,170', '150,120,255'];
+    const cols = this.g.weltOben.look?.aurora ?? (this.biome.id === 'kristall' ? ['120,240,230', '190,140,255'] : this.biome.id === 'wueste' ? ['255,150,190', '160,120,255'] : ['110,240,170', '150,120,255']);
     // Runde 49: weiche Vorhänge als kleines Bild (vorher Streifen mit harten Kanten: geschwungene Linien quer über den
     // Himmel). Das Bild hängt nicht an der Kamera und wird nur alle AURORA_DT Sekunden neu gerechnet, es bewegt sich ja kaum.
     const n = Math.ceil((x1 - x0) / AURORA_W / 32) * 32 + 32, c0 = Math.floor((x0 - par) / AURORA_W / 32) * 32, rows = Math.ceil(AURORA_H / AURORA_PX);
-    const tick = Math.floor(this.g.time / AURORA_DT), key = `${n}|${c0}|${tick}|${cols[0]}`;
+    const tick = Math.floor(this.g.time / AURORA_DT), key = `${n}|${c0}|${tick}|${cols}`;
     const cv = this.auroraCv ??= document.createElement('canvas');
     if (this.auroraKey !== key) {
       this.auroraKey = key;

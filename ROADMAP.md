@@ -20,11 +20,27 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 49: Mitte des Spiels (40 m bis zum 1. Kernbruch)
+
+Gemessen (Turbo, klug/oft): bis 70 m kommt oft etwas Neues, danach nur noch Sägewerk (75 m) und „Kern in Sicht“ (100 m), dann 50 bis 60 min nichts bis zum Kernbruch.
+- Fertig: **Der Kern schlägt** ab 32 m über dem Kern (108 m im 1. Lauf). Herzschlag alle 2 min, Klangsteine ins Feld stellen, beim Schlag bricht alles dazwischen; dritter Stein bei 120 m, vierter bei 131 m. In jedem Lauf.
+- Ideen dazu: besondere Klangsteine (z. B. Echo = schlägt zweimal), Muster der alten Bergleute nachstellen, Kern antwortet beim Kernbruch auf die Zahl der eigenen Schläge.
+
+## Runde 49: Basislager und Bauten in der Mine (fertig, v0.10.330)
+
+- [x] Basislager (alle Stufen), Förderkorb mit Seilrad, Trampolin, Tresor, Truhe, Eisen-Blöcke und Erz-Rutsche neu gemalt.
+- Alt geblieben, weil das Alte besser war: Leiter, Steg, Zahnrad. Noch offen: Pfützen, Zaun und Schild am Tiergarten im Dorf.
+
 ## Runde 48: Grafik in Mine, Monster, Tiergarten (fertig, v0.10.324)
 - [x] Tiergarten-Gebiet, Tiergarten-Deko und Käfige neu gemalt (v0.10.321)
 - [x] Bosse, Monster und Gräber mit mehr Tiefe
 - [x] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau, Expeditions-Ziele)
 - Kandidaten für später: Eisen- und Tresor-Blöcke, Förderkorb-Kabine, Trampolin, Teile des Basislagers.
+
+## Runde 49: Welten auch oben (fertig)
+
+- Himmel, ferne Landschaft, Dorfrand und Häuser sehen in jeder der fünf Welten anders aus, dazu eine Meldung beim Ankommen.
+- Ideen: eigene Tiere und Besucher je Welt oben, Gebäude-Farben je Welt, kleine Ankunfts-Szene nach dem Weltenbruch.
 
 ## Runde 48: Jeder Kernbruch bringt etwas zum Spielen (fertig)
 
@@ -49,6 +65,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.309).
 - Fertig: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube (v0.10.310).
 - Fertig: Rubbellos und Erdreich unter dem Dorf (v0.10.312).
+
+## Runde 49: Heiligabend und Silvester im Dorf (fertig, v0.10.331)
+
+- Bescherung am Winterfest-Baum (ab 24.12.) und ruhiges Feuerwerk mit Jahreszahl (ab 31.12.), beides bis 6.1. nachholbar.
+- Idee für später: weitere Jahreszeiten-Feste nach demselben Muster.
 
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
 

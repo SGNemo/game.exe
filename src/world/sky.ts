@@ -109,6 +109,9 @@ export class Sky {
     // Runde 10: Himmel-Tönung je Oberwelt-Biom (nach Kernbruch zieht das Dorf um)
     const sf = g.surface, tint = sf?.biome.tint;
     if (tint && tint.k > 0) { hi = mixc(hi, tint.hi, tint.k * (0.5 + 0.5 * d)); lo = mixc(lo, tint.lo, tint.k * (0.35 + 0.65 * Math.max(d, tw))); }
+    // Runde 49: Farbton der Welt nach einem Weltenbruch (nachts dunkler Ton, damit es Nacht bleibt)
+    const welt = g.weltOben?.look;
+    if (welt) { const m = 0.42 + 0.58 * Math.max(d, tw * 0.8); hi = mixc(hi, welt.hi.map(c => c * m), welt.k); lo = mixc(lo, welt.lo.map(c => c * m), welt.k * 0.9); }
     // Frühe Oberwelt-Stufen: Himmel ruhiger und blasser, wird mit dem Fortschritt satter
     const rich = sf ? 0.75 + 0.25 * Math.min(1, sf.level / 2) : 1;
     this.hi = hi; this.lo = lo;
@@ -223,8 +226,15 @@ export class Sky {
           const kind = ((i + L) % 3) + 1;
           const cov = this.covers(x, y, c.sc), an = 0.75 * (1 - de) * c.a, ad = (0.5 + 0.15 * tw) * de * c.a;
           if (warm > 0.03) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y + c.sc, { scale: c.sc, alpha: warm * 0.5 * c.a, tint: '#c47a86' });
-          if (d < 1) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y, { scale: c.sc, alpha: an + (1 - an) * cov });
-          if (d > 0) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: ad + (de - ad) * cov });
+          // vor Mond und Sonne: erst die Form in Himmelsfarbe (grob gerundet, je Farbe entsteht ein Bild), dann die Wolke wie
+          // überall. So scheint nichts durch, und sie wird trotzdem nicht heller als die anderen Wolken.
+          if (cov > 0) {
+            const u = Math.max(0, Math.min(1, (y - (GROUND_Y - SKY_H)) / SKY_H)) ** 1.5;
+            drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y, { scale: c.sc, alpha: cov, tint: '#' + mixc(hi, lo, u).map(v => (Math.min(15, Math.round(v * 0.9 / 16)) * 16).toString(16).padStart(2, '0')).join('') });
+          }
+          if (d < 1) drawSprite(ctx, 'sky_cloud', 'night_' + kind, 0, x, y, { scale: c.sc, alpha: an });
+          if (d > 0) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: ad });
+          if (welt) drawSprite(ctx, 'sky_cloud', 'day_' + kind, 0, x, y, { scale: c.sc, alpha: 0.2 * c.a, tint: welt.cloud });
         }
       }
     }

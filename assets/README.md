@@ -347,6 +347,7 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 | Sheet | Größe | Inhalt |
 |---|---|---|
 | `winter` | 16×16 | Varianten (fps 0, Boden unten): `orn_0`–`orn_11` Anhänger, `gift_0`–`3`, Mützen `hat_0`–`3` (Krümel) und `cap_0`–`3` (Bewohner), `wreath`, `bow`, `star`/`star_dim`, `drift_0`–`2`, `cane` |
+| `winter_moment` | 28×28 | Runde 49: `sack`, `kiste` (Raketen), `lok`, `wagen_0/1`, `schwein` |
 | `winter_tree` | 64×80 | `tree`: Winterfest-Baum mit Goldketten |
 | `winter_stand` | 44×32 | `stand`: Punsch-Bude |
 
@@ -376,3 +377,7 @@ Neu gemalt mit gleichen Namen: `zoo_deco`, `cage`.
 Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein Wurm/Krabbe) und `tools/sprites_mine48.py` (`cave_tree`, `rescue`, `expedition2`, `grave`, `grave_fresh`, `friedhof_props` Laterne, `monster_nest`, `trap`): gleiche Namen und Größen, neu gemalt.
 
 `wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
+
+`klangstein`, `klang_icon` (Runde 49, `tools/sprites_mitte49.py`): vier Klangsteine 16×24 (`idle0..3`, `ring0..3` beim Herzschlag, Boden unten) und das Bild für den Knopf.
+
+Runde 49: `tools/sprites_mine49.py` (`camp` ganz, `expedition` lift_cabin/lift_wheel, `build` trampoline, `block_kind` tresor, `story_chest`): gleiche Namen und Größen, neu gemalt.

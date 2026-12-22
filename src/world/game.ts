@@ -89,6 +89,7 @@ import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Wurm } from './wurm';
+import { Klang } from './klang';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -112,6 +113,7 @@ import { Zoo } from './zoo';
 import { Curios } from './curios';
 import { Drusen } from './drusen';
 import { WeltLook } from './weltlook';
+import { WeltOben } from './weltoben';
 import { WeltRegelWelt } from './weltregel';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
@@ -556,6 +558,8 @@ export class Game {
   karteFresh = false;
   /** Runde 48: Grabwurm (ab dem 2. Kernbruch) */
   wurm: Wurm = new Wurm(this);
+  /** Runde 49: Herzschlag und Klangsteine kurz vor dem Kern */
+  klang: Klang = new Klang(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
   get ort(): OrtDef | null { return this.field?.ort ? ORT_BY_ID[this.field.ort.id as OrtId] ?? null : null; }
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
@@ -584,6 +588,8 @@ export class Game {
   drusen: Drusen = new Drusen(this);
   /** Runde 45: eigenes Aussehen je Welt nach einem Weltenbruch (nur Optik, world/weltlook.ts) */
   weltLook: WeltLook = new WeltLook(this);
+  /** Runde 49: dieselbe Welt auch oben: Himmel, Horizont, Dorf (nur Optik, world/weltoben.ts) */
+  weltOben: WeltOben = new WeltOben(this);
   /** Runde 47: eigene Regel je Welt und die Weltenkraft (world/weltregel.ts) */
   regel: WeltRegelWelt = new WeltRegelWelt(this);
   /** Holz und Bauen: Bäume, Leitern, Brücken, Trampoline, Fels, Markierungen */
@@ -724,6 +730,7 @@ export class Game {
     this.bombs = [];
     this.meister.reset();
     this.wurm.reset();
+    this.klang.reset();
     this.monsters.reset();
     this.zones.reset();
     this.stories.reset();
@@ -3745,6 +3752,7 @@ export class Game {
    */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.klang.on && this.klang.takes()) { this.userActed(); return this.klang.click(x, y); }
     if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
@@ -3789,6 +3797,7 @@ export class Game {
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.klang.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
@@ -4441,6 +4450,7 @@ export class Game {
     this.aoe.update(dt);
     this.meister.update(dt);
     this.wurm.update(dt);
+    this.klang.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
     this.stories.update(dt);
@@ -4791,6 +4801,7 @@ export class Game {
     this.life.renderBees(ctx);
     this.life.renderSnow(ctx);
     this.monsters.render(ctx);
+    this.klang.render(ctx);
     this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
@@ -5211,13 +5222,13 @@ export class Game {
       const fog = this.fog, dt = this.fogT < 0 ? 0 : clamp(t - this.fogT, 0, 0.25);
       this.fogT = t;
       // Gitter ab dem Dorf-Boden: Erdreich-Reihen (Schacht, Seile, Lagerhöhle offen) + Feld
-      const S = SHAFT_ROWS, cols = f.cols, { portals, wurm } = this, lay = this.expedition.plus.campLayout();
+      const S = SHAFT_ROWS, cols = f.cols, { portals, wurm, klang } = this, lay = this.expedition.plus.campLayout();
       const earthOpen = (x: number, r: number) => f.isEntry(x) || (!!lay && r >= S - 2 && f.left + (x + 0.5) * BLOCK > lay.x0 && f.left + (x + 0.5) * BLOCK < lay.x1);
       fog.update({ cols, rows: f.rows + S,
         isOpen: j => { const r = Math.floor(j / cols); if (r < S) return earthOpen(j - r * cols, r); const i = j - S * cols; return !f.isAlive(i) && !f.solid[i]; },
         canSee: j => { if (j < S * cols) return true; const sd = f.sideOf(j - S * cols); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; },
         // erst beim Neurechnen des Nebels gelesen (die Gänge des Wurms werden lang, je Bild wäre das viel kurzlebiger Speicher)
-        get extra() { return portals.active || wurm.tunnel.length ? [...(portals.active ? portals.cells : []), ...wurm.tunnel].map(c => c + S * cols) : undefined; } },
+        get extra() { return portals.active || wurm.tunnel.length || klang.tunnel.length ? [...(portals.active ? portals.cells : []), ...wurm.tunnel, ...klang.tunnel].map(c => c + S * cols) : undefined; } },
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);
@@ -6111,6 +6122,7 @@ export class Game {
     ctx.save();
     ctx.translate(0, GROUND_Y);
     const own = hasSheet('env');
+    this.weltOben.renderGround(ctx, x0, x1);
     this.surface.renderGround(ctx, x0, x1);
     this.village.drawPath(ctx, x0, x1);
     this.winter.renderGround(ctx, x0, x1);
@@ -6123,7 +6135,7 @@ export class Game {
       if (iv < 1) { ctx.save(); ctx.beginPath(); ctx.rect(p.x - 80, -this.intro!.propH(p.kind) * iv, 160, 200); ctx.clip(); }
       const hs = /^house_/.test(p.kind) ? this.houses.find(h => h.x === p.x) : undefined;
       const kind = hs && hs.used <= 0 && own && hasAnim('env', p.kind + '_dark') ? p.kind + '_dark' : p.kind;
-      if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { /* Dorf zeichnet selbst */ }
+      if (this.village.drawProp(ctx, p, !!hs && hs.used <= 0)) { if (hs) this.weltOben.renderHaus(ctx, p.x, p.w, p.n ?? 0); /* Dorf zeichnet selbst */ }
       else if (p.kind.startsWith('tree') && this.village.drawTree(ctx, p)) { /* Runde 11: Dorfbäume mit Varianten */ }
       else if (hasSheet('env_small') && hasAnim('env_small', p.kind)) drawSprite(ctx, 'env_small', p.kind, t + p.x * 0.01, p.x, -16); // Runde 11: detailreichere Deko
       else if (own && hasAnim('env', kind)) drawSprite(ctx, 'env', kind, t + p.x * 0.01, p.x, -16, { pal: kind.startsWith('tree') ? this.surface.pal(kind as 'tree') : undefined });
@@ -6142,6 +6154,7 @@ export class Game {
     this.intro?.render(ctx);
     this.village.drawHover(ctx);
     this.surface.renderFront(ctx, x0, x1);
+    this.weltOben.renderMotes(ctx, x0, x1);
     this.heroes.draw(ctx, this.time, x0, x1);
     // schlafende Krümel: Fenster leuchtet, Zzz steigt auf
     for (const h of this.houses) if (h.used > 0) {
