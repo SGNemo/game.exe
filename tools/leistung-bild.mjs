@@ -50,17 +50,19 @@ async function shoot(dir, label) {
     // Hauptmenü verbraucht je nach Bildrate unterschiedlich viel Zufall: beim Klick auf „Weiterspielen“ neu säen
     document.addEventListener('click', e => { if (e.target?.closest?.('[data-a="continue"]')) seed = 4242; }, true);
     Math.random = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // Bilder der Spielschleife einzeln freigeben: `__frames` = wie viele noch laufen dürfen (null = unbegrenzt)
+    const raf = window.requestAnimationFrame.bind(window), wait = [];
+    window.__frames = null;
+    const pump = cb => raf(t => { if (window.__frames === null) cb(t); else if (window.__frames > 0) { window.__frames--; cb(t); } else wait.push(cb); });
+    window.requestAnimationFrame = pump;
+    window.__go = n => { window.__frames = n; for (const cb of wait.splice(0)) pump(cb); };
     // Spiel anhalten, sobald es da ist: keine Logik, Zeichnen nur auf Wunsch
     let G = null;
     Object.defineProperty(window, 'game', { configurable: true, get: () => G, set: g => {
       if (G === g) return; G = g;
       g.update = () => {};
       const r = g.render.bind(g);
-      g.render = ctx => { window.__ctx = ctx; if (window.__allow) r(ctx); };
-      // Die Spielschleife legt Dunkel/Licht nach jedem Bild in die Leinwand. Angehalten käme das immer wieder auf
-      // dasselbe Bild (alles schwarz bzw. überstrahlt), deshalb nur hier von Hand genau einmal (Runde 45).
-      const fl = g.flattenLayers.bind(g);
-      g.flattenLayers = (...a) => { if (window.__allow) fl(...a); };
+      g.render = ctx => { window.__ctx = ctx; if (window.__fix) { window.__fix(); window.__frames = 0; } if (window.__allow) r(ctx); };
     } });
     if (sessionStorage.getItem('kb-perf')) return;
     sessionStorage.setItem('kb-perf', '1');
@@ -92,12 +94,15 @@ async function shoot(dir, label) {
       else if (cam === 'deep') set(f.left + f.width / 2, f.height * 0.6, 4);
       else if (cam === 'sky') goal(() => g.lookSky());
       // Vorlauf: weich nachziehende Zustände (Licht, Stimmung) sollen in beiden Builds gleich eingeschwungen sein
+      window.__fix = null; window.__frames = 0; // Schleife steht, der Vorlauf läuft von Hand
       window.__allow = true;
       g.lastRenderT = time - 2;
       for (let k = 0; k <= 90; k++) { fix(time - (90 - k) / 60); window.__reseed(777 + k); g.render(window.__ctx); }
-      g.flattenLayers(window.__ctx);
-      window.__allow = false;
+      // das gezeigte Bild malt die echte Spielschleife genau einmal, samt Licht (auch über die Grafikkarte), dann steht alles
+      window.__fix = () => { fix(time); window.__reseed(999); };
+      window.__go(99);
     }, [cam, time]);
+    await page.waitForFunction(() => window.__frames === 0, null, { timeout: 60000, polling: 50 });
     await page.waitForTimeout(pass ? 300 : 600);
     if (!pass) continue;
     const p = join(OUT, `${label}-${name}.png`);

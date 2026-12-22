@@ -778,8 +778,8 @@ export class Rockscape {
     return `${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${f.span}|${n}|${h}|${hasSheet('block')}|${this.g.rockVariety.on}|${motifArt.on}`;
   }
 
-  /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). */
-  sync(): Cache {
+  /** Leinwand für das aktuelle Feld (neu, wenn sich der Fels ändert). null = neue Ebene, Bild noch im Bau. */
+  sync(): Cache | null {
     const f = this.g.field, key = this.key(f), dims = `${f.depth0}|${f.cols}|${f.seed}|${f.left}`; // Runde 43: ohne Reihen (Feld wächst nach unten)
     if (this.c && this.c.key === key) { this.job = null; this.jobKey = ''; this.refresh(f, this.c); return this.c; }
     // Runde 43: dasselbe Feld, nur Fels geändert: neues Bild in Häppchen, bis dahin bleibt das alte (kein Stocker)
@@ -787,6 +787,13 @@ export class Rockscape {
       if (this.jobKey !== key) { this.jobKey = key; this.job = this.build(f, key, dims); }
       if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; return this.c; }
       if (this.c.H === f.rows * BLOCK) this.refresh(f, this.c);
+      return this.c;
+    }
+    // Runde 46: neue Ebene wächst erst von unten herein (`appear`): Bild in Häppchen bauen (am Stück ~150 ms),
+    // bis dahin zeichnet `build.render` die einfachen Fels-Kacheln
+    if (typeof document !== 'undefined' && (f.appear < 1 || (this.job && this.jobKey === key))) {
+      if (this.jobKey !== key) { this.c = null; this.jobKey = key; this.job = this.build(f, key, dims); }
+      if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; }
       return this.c;
     }
     this.job = null; this.jobKey = '';
@@ -1031,8 +1038,15 @@ export class Rockscape {
   }
 
   /** Den Fels des sichtbaren Teils zeichnen (statt der alten Kacheln). */
-  render(ctx: CanvasRenderingContext2D) {
+  /** false = Bild der neuen Ebene ist noch im Bau (Fels muss anders gezeichnet werden). */
+  render(ctx: CanvasRenderingContext2D): boolean {
     const c = this.sync();
+    if (!c) return false;
+    this.draw(ctx, c);
+    return true;
+  }
+
+  private draw(ctx: CanvasRenderingContext2D, c: Cache) {
     if (!c.cv) return;
     const g = this.g, f = g.field, v = g.view;
     // während des Aufbaus nur die schon gewachsenen Reihen
@@ -1220,7 +1234,7 @@ export class Rockscape {
   setArt(on: boolean) { motifArt.on = on; }
 
   /** Für Tests/Bilder: Motive im aktuellen Feld. */
-  motifs(): Motif[] { return this.sync().motifs; }
+  motifs(): Motif[] { return this.sync()?.motifs ?? []; }
 }
 
 // Runde 31 (Wunsch der Person: keine lieblosen Grafiken): kleine Kanten-Deko als Pixel-Bilder mit dunklem Rand.

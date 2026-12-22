@@ -589,7 +589,8 @@ export class Scenery {
       ctx.restore();
     }
     // die gemalte Rückwand hat schon weiche Grenzen; der Farbsaum gäbe dort nur helle Ränder
-    if (!baked) this.renderBleed(ctx, map);
+    // (auch nicht für die paar Bilder, bis die gemalte Rückwand einer neuen Ebene fertig ist: ~200 ms für nichts)
+    if (!this.wall.on) this.renderBleed(ctx, map);
     this.renderHaze(ctx, v);
     if (!g.lite) this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
