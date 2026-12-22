@@ -1276,22 +1276,14 @@ export class Game {
     // Reihe 0 = Schachtboden direkt über dem Feld (nur im Schacht offen), darunter die Feldzellen
     // (hier ist das Feld immer fertig aufgebaut, siehe f.appear oben)
     const solid = f.solid, hp = f.hp, build = f.build;
-    const openE = (e: number): boolean => {
-      const v = og[e];
-      if (v) return v === 1;
-      const o = e < W ? f.isEntry(e) : !solid[e - W] && hp[e - W] <= 0;
-      og[e] = o ? 1 : 2;
-      return o;
+    // og: 1 = offen, 2 = zu, 0 = noch nicht nachgesehen. Runde 47: Reihe 0 gleich ganz, der Rest unten in der Suche
+    // direkt an Ort und Stelle statt über kleine Funktionen (die Wegsuche ist der größte Posten im Bot).
+    for (let e = 0; e < W; e++) og[e] = f.isEntry(e) ? 1 : 2;
+    const open = (ex: number, ey: number) => {
+      const e = ey * W + ex;
+      return (og[e] || (og[e] = !solid[e - W] && hp[e - W] <= 0 ? 1 : 2)) === 1;
     };
-    const open = (ex: number, ey: number) => openE(ey * W + ex);
-    // wie supportAt, nur über die gemerkten Zellen
-    const supOf = (ne: number, nx: number, ny: number): number => {
-      if (ny === 0) return 1;
-      const b = build[ne - W];
-      if (b === LADDER || b === BRIDGE) return 3;
-      if (ny === H - 1 || !openE(ne + W)) return 2;
-      return nx === 0 || nx === W - 1 || !openE(ne - 1) || !openE(ne + 1) ? 1 : 0;
-    };
+    const lastRow = N - W; // erste Zelle der untersten Reihe
     const sx = clamp(Math.floor((k.x - f.left) / BLOCK), 0, W - 1);
     const sy = k.y < 0 ? 0 : clamp(Math.floor(k.y / BLOCK) + 1, 0, H - 1);
     const fromTop = k.y < -BLOCK / 2;
@@ -1321,21 +1313,35 @@ export class Game {
       }
       if (!(qh < qt && found < want && qh < 4000)) break;
       const e = q[qh++];
-      const ex = e % W, ey = (e - ex) / W, d = dist[e];
+      const ex = e % W, d = dist[e], supE = sup[e];
       if (hopD === -1 && pOn && pmark[e]) { hopD = d + PORTAL_HOP; hopFrom = e; }
       for (let di = 0; di < 4; di++) {
-        const dx = DIR_X[di], dy = DIR_Y[di], nx = ex + dx, ny = ey + dy;
-        if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
-        const ne = ny * W + nx;
-        if (dist[ne] >= 0) {
+        const dx = DIR_X[di], dy = DIR_Y[di], nx = ex + dx, ne = e + dy * W + dx;
+        if (nx < 0 || nx >= W || ne < 0 || ne >= N) continue;
+        const dn = dist[ne];
+        if (dn >= 0) {
           // Runde 17: gleich lange Wege gibt es viele, lieber den am Boden, an der Wand oder über Leitern/Brücken
-          if (dist[ne] === d + 1 && prev[ne] >= 0 && sup[e] > sup[prev[ne]]) { sup[ne] += sup[e] - sup[prev[ne]]; prev[ne] = e; }
+          if (dn === d + 1) { const pn = prev[ne]; if (pn >= 0 && supE > sup[pn]) { sup[ne] += supE - sup[pn]; prev[ne] = e; } }
           continue;
         }
-        if (openE(ne)) { dist[ne] = d + 1; prev[ne] = e; sup[ne] = sup[e] + supOf(ne, nx, ny); q[qt++] = ne; continue; }
+        if ((og[ne] || (og[ne] = !solid[ne - W] && hp[ne - W] <= 0 ? 1 : 2)) === 1) {
+          // Halt der Zelle wie supportAt, nur über die gemerkten Zellen: Leiter/Brücke 3, Boden 2, Wand 1, Luft 0
+          let su = 1;
+          if (ne >= W) {
+            const b = build[ne - W];
+            if (b === LADDER || b === BRIDGE) su = 3;
+            else if (ne >= lastRow || (og[ne + W] || (og[ne + W] = !solid[ne] && hp[ne] <= 0 ? 1 : 2)) === 2) su = 2;
+            else if (nx > 0 && nx < W - 1
+              && (og[ne - 1] || (og[ne - 1] = !solid[ne - 1 - W] && hp[ne - 1 - W] <= 0 ? 1 : 2)) === 1
+              && (og[ne + 1] || (og[ne + 1] = !solid[ne + 1 - W] && hp[ne + 1 - W] <= 0 ? 1 : 2)) === 1) su = 0;
+          }
+          dist[ne] = d + 1; prev[ne] = e; sup[ne] = supE + su; q[qt++] = ne;
+          continue;
+        }
         // geschlossener Nachbar = Block, an dem man von e aus graben kann
-        if (ey === 0 && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
-        if (ny === 0) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
+        if (e < W && !f.inShaft(nx)) continue; // von oben nur durch den Schacht
+        if (ne < W) continue; // Reihe 0 ist Erdreich über dem Feld, kein Block (sonst Ziel -W.., Krümel stehen still)
+        const ny = (ne - nx) / W;
         const i = (ny - 1) * W + nx;
         if (f.solid[i] || f.isLocked(i) || f.effHp(i) >= k.hardLimit) continue; // Fels, gesperrt oder schon gemerkt: zu hart
         found++;
@@ -2082,9 +2088,21 @@ export class Game {
 
   /** Steht der Krümel im Licht einer Fackel? */
   private nearTorch(x: number, y: number) {
-    for (const [tx, ty] of this.torchSpots()) if (Math.abs(tx - x) + Math.abs(ty - y) < BLOCK * 4) return true;
+    // Runde 47: Fackeln einmal nach Höhe in Fächer sortiert, nur die nahen Fächer ansehen (spät sind es Hunderte)
+    const spots = this.torchSpots(), R = BLOCK * 4;
+    if (this.torchRowsOf !== spots) {
+      this.torchRowsOf = spots; this.torchRows = new Map();
+      for (const t of spots) { const r = Math.floor(t[1] / R), l = this.torchRows.get(r); if (l) l.push(t[0], t[1]); else this.torchRows.set(r, [t[0], t[1]]); }
+    }
+    const r0 = Math.floor(y / R);
+    for (let r = r0 - 1; r <= r0 + 1; r++) {
+      const l = this.torchRows.get(r);
+      if (l) for (let n = 0; n < l.length; n += 2) if (Math.abs(l[n] - x) + Math.abs(l[n + 1] - y) < R) return true;
+    }
     return false;
   }
+  private torchRowsOf: unknown = null;
+  private torchRows = new Map<number, number[]>();
 
   private bite(k: Krumel) {
     const st = this.st, f = this.field;
