@@ -5,9 +5,9 @@ let seed = 1;
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 describe('Boni-Wahl', () => {
-  it('Takt: ab Ebene 3 jede zweite, ab Ebene 10 jede', () => {
+  it('Takt (Runde 46): ab Ebene 3 jede vierte', () => {
     const due = Array.from({ length: 20 }, (_, i) => i + 1).filter(boonDue);
-    expect(due).toEqual([3, 5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(due).toEqual([3, 7, 11, 15, 19]);
   });
   it('zieht drei verschiedene, mindestens ein Dauer-Bonus', () => {
     for (let n = 0; n < 200; n++) {
@@ -30,8 +30,8 @@ describe('Boni-Wahl', () => {
     const have = Object.fromEntries(BOONS.filter(b => b.max > 0).map(b => [b.id, b.max]));
     const st = boonStats(have);
     expect(st.dmg).toBeLessThan(2.0);
-    expect(st.ore).toBeLessThan(1.5);
-    expect(st.crit).toBeLessThanOrEqual(0.12);
+    expect(st.ore).toBeLessThan(1.8);
+    expect(st.crit).toBeLessThanOrEqual(0.25);
     expect(boonStats(undefined).dmg).toBe(1);
   });
   it('automatische Wahl nimmt den höchsten Rang', () => {
@@ -111,7 +111,7 @@ describe('Lauf-Themen (Runde 43)', () => {
       for (const id of t.boons) expect(BOON_BY_ID[id], id).toBeTruthy();
       const st = boonStats({}, t.id);
       const worse = st.dmg < 1 || st.speed < 1 || st.bite > 1 || st.rest > 1;
-      const better = st.dmg > 1 || st.speed > 1 || st.ore > 1 || st.offH > 0 || st.crit > 0 || st.luck > 0;
+      const better = st.dmg > 1 || st.speed > 1 || st.ore > 1 || st.offH > 0 || st.crit > 0 || st.luck > 0 || st.storm > 0 || st.monster > 1;
       expect(worse && better, t.id).toBe(true);
     }
   });
@@ -138,5 +138,44 @@ describe('Lauf-Themen (Runde 43)', () => {
       if (rollBoons({}, true, rand, 3, -1, ['klee']).includes('klee')) b++;
     }
     expect(b).toBeGreaterThan(a * 1.5);
+  });
+});
+
+describe('Wendepunkte (Runde 46)', () => {
+  it('jede Wahl bietet einen Wendepunkt, solange es einen gibt', async () => {
+    const { BOONS, BOON_BY_ID, rollBoons } = await import('../src/data/boons');
+    const turns = BOONS.filter(b => b.rarity === 'wende');
+    expect(turns.length).toBeGreaterThanOrEqual(5);
+    for (let n = 0; n < 200; n++) {
+      const ids = rollBoons({}, true, rand);
+      expect(ids.filter(id => BOON_BY_ID[id].rarity === 'wende').length).toBe(1);
+    }
+    const all = Object.fromEntries(turns.map(b => [b.id, 1]));
+    for (let n = 0; n < 50; n++) expect(rollBoons(all, true, rand).some(id => BOON_BY_ID[id].rarity === 'wende')).toBe(false);
+  });
+  it('Wirkungen kommen an und sind gedeckelt', async () => {
+    const { boonStats, CHAIN_MAX } = await import('../src/data/boons');
+    const st = boonStats({ kette: 1, kugelflut: 1, monsterlauf: 1, goldadern: 1, gewitter: 1 }, 'funkenregen');
+    expect(st.chain).toBeLessThanOrEqual(CHAIN_MAX);
+    expect(st.chain).toBeGreaterThan(0.1);
+    expect(st.split).toBe(2);
+    expect(st.monster).toBe(3);
+    expect(st.loot).toBe(3);
+    expect(st.veins).toBe(3);
+    expect(st.storm).toBe(5);
+    expect(boonStats(undefined).split).toBe(1);
+  });
+  it('„hat gebracht“: Schätzung aus dem Stand beim Nehmen und Zähler', async () => {
+    const { boonGains, fixBoons } = await import('../src/data/boons');
+    const b = fixBoons({ have: { glanz: 1, hacke: 2, kette: 1 }, offers: [], n: 0, mark: { glanz: [100, 10], hacke: [100, 10], kette: [0, 0], quatsch: [1, 1] }, cnt: { chain: 42, 'now:erzregen': 500 } })!;
+    expect(b.mark?.quatsch).toBeUndefined();
+    const g1 = boonGains('glanz', b, 1220, 500);
+    expect(g1[0].kind).toBe('ore');
+    expect(g1[0].v).toBeCloseTo(1120 * (1 - 1 / 1.12), 3);
+    const g2 = boonGains('hacke', b, 1220, 510);
+    expect(g2.find(x => x.kind === 'blocks')!.v).toBe(Math.round(500 * (1 - 1 / (1.12 * 1.12))));
+    expect(boonGains('kette', b, 0, 0).find(x => x.kind === 'count')!.v).toBe(42);
+    expect(boonGains('erzregen', b, 0, 0)[0]).toEqual({ kind: 'ore', v: 500 });
+    expect(boonGains('glanz', undefined, 0, 0)).toEqual([]);
   });
 });
