@@ -12,7 +12,7 @@ import { BLOCK } from './field';
 import { vnoise2, SUB, type CaveMap } from './cavemix';
 import { ALL_CAVES, hash } from './scenery';
 import { paintAmber, paintAreal, AREAL_DETAIL_KINDS, type ArealDetailKind } from './arealdetail';
-import { runSlice, type Job } from './slicejob';
+import { runSlice, runAll, type Job } from './slicejob';
 
 /** Welt-Pixel je Bild-Pixel des Relief-Bilds. */
 export const WALL_PX = 2;
@@ -176,6 +176,14 @@ export class BackWall {
     const W = this.lastW, H = this.lastH;
     yield;
     yield* this.addRelief(c, f, map);
+    // Runde 47: Tiefen-Stimmung gleich mit in Häppchen (vorher am Stück beim ersten Zeichnen, samt neuer Leinwand)
+    if (this.calmNeeded()) {
+      yield;
+      const s = this.shownSpare ?? document.createElement('canvas'), sk = `${key}|${this.calmTag}|${this.toneTag}`;
+      this.shownSpare = null;
+      yield* this.calmPaint(s, c, W, H);
+      this.shownSpare = this.shown; this.shown = s; this.shownKey = sk; this.shownBase = key;
+    }
     this.spare = this.cv; this.cv = c; this.cvW = W; this.cvH = H; this.key = key; this.dims = dims; this.major = major;
   }
 
@@ -216,38 +224,50 @@ export class BackWall {
   toneFn: ((c: HTMLCanvasElement, w: number, h: number) => void) | null = null;
   private shown: HTMLCanvasElement | null = null;
   private shownKey = '';
+  private shownBase = '';
+  private shownSpare: HTMLCanvasElement | null = null;
+  private calmNeeded(): boolean { return !!this.toneTag || this.satAny(); }
+  private satAny(): boolean {
+    const sat = this.calmSat;
+    if (sat) for (let r = 0; r < sat.length; r++) if (sat[r] >= 0.01) return true;
+    return false;
+  }
   private calmed(): HTMLCanvasElement | null {
-    const sat = this.calmSat ?? NO_SAT, cv = this.cv;
-    if (!cv || typeof document === 'undefined') return null;
-    let any = false;
-    for (let r = 0; r < sat.length; r++) if (sat[r] >= 0.01) { any = true; break; }
-    if (!any && !this.toneTag) return null;
+    if (!this.cv || typeof document === 'undefined' || !this.calmNeeded()) return null;
     const key = `${this.key}|${this.calmTag}|${this.toneTag}`;
     if (key === this.shownKey && this.shown) return this.shown;
+    // läuft schon ein neues Bild (Feld gewachsen), bleibt das alte samt alter Stimmung stehen, statt es dafür umzurechnen
+    if (this.job && this.shown && this.shownBase === this.key) return this.shown;
+    this.shownBase = this.key;
     this.shownKey = key;
-    const c = this.shown ?? document.createElement('canvas');
+    this.shown ??= document.createElement('canvas');
+    runAll(this.calmPaint(this.shown, this.cv, this.cvW, this.cvH));
+    return this.shown;
+  }
+  private *calmPaint(c: HTMLCanvasElement, cv: HTMLCanvasElement, cvW: number, cvH: number): Job<void> {
+    const sat = this.calmSat ?? NO_SAT, any = this.satAny(), tone = this.toneTag ? this.toneFn : null;
     c.width = cv.width; c.height = cv.height;
     const x = c.getContext('2d', { willReadFrequently: true })!;
     x.clearRect(0, 0, c.width, c.height);
     x.drawImage(cv, 0, 0);
-    if (!any) { this.toneFn?.(c, this.cvW, this.cvH); this.shown = c; return c; }
-    const img = x.getImageData(0, 0, c.width, c.height), d = img.data, W = c.width;
-    const sy = this.cvH / c.height, n = sat.length;
-    for (let cy = 0; cy < c.height; cy++) {
-      // wie der senkrechte Verlauf: Werte in der Reihen-Mitte, dazwischen gerade gemischt
-      const rf = ((cy + 0.5) * sy) / BLOCK - 0.5, r = Math.floor(rf), t = rf - r;
-      const a = sat[Math.max(0, Math.min(n - 1, r))], b = sat[Math.max(0, Math.min(n - 1, r + 1))];
-      const s = a + (b - a) * t;
-      if (s < 0.001) continue;
-      for (let o = cy * W * 4, e = o + W * 4; o < e; o += 4) {
-        const R = d[o], G = d[o + 1], B = d[o + 2], L = 0.3 * R + 0.59 * G + 0.11 * B;
-        d[o] = R + (L - R) * s; d[o + 1] = G + (L - G) * s; d[o + 2] = B + (L - B) * s;
+    const W = c.width, sy = cvH / c.height, n = sat.length, STEP = 64;
+    if (any) for (let y0 = 0; y0 < c.height; y0 += STEP) {
+      yield;
+      const h = Math.min(STEP, c.height - y0), img = x.getImageData(0, y0, W, h), d = img.data;
+      for (let q = 0; q < h; q++) {
+        // wie der senkrechte Verlauf: Werte in der Reihen-Mitte, dazwischen gerade gemischt
+        const rf = ((y0 + q + 0.5) * sy) / BLOCK - 0.5, r = Math.floor(rf), t = rf - r;
+        const a = sat[Math.max(0, Math.min(n - 1, r))], b = sat[Math.max(0, Math.min(n - 1, r + 1))];
+        const s = a + (b - a) * t;
+        if (s < 0.001) continue;
+        for (let o = q * W * 4, e = o + W * 4; o < e; o += 4) {
+          const R = d[o], G = d[o + 1], B = d[o + 2], L = 0.3 * R + 0.59 * G + 0.11 * B;
+          d[o] = R + (L - R) * s; d[o + 1] = G + (L - G) * s; d[o + 2] = B + (L - B) * s;
+        }
       }
+      x.putImageData(img, 0, y0);
     }
-    x.putImageData(img, 0, 0);
-    if (this.toneTag) this.toneFn?.(c, this.cvW, this.cvH);
-    this.shown = c;
-    return c;
+    if (tone) { yield; tone(c, cvW, cvH); }
   }
 
   /** Höhlen-Arten mit großem Anteil am Feld (nur dort ferne Silhouetten/Kulisse, Taschen bleiben ruhig). */

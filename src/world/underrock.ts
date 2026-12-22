@@ -587,14 +587,19 @@ export function keepSide(p: { crystals: Crystal[]; grottos: Hole[] }, skip: (px:
  * Stellen, für die `skip` (Kachel-Koordinaten) wahr ist.
  */
 export function paintSideChunk(ci: number, cj: number, seed: number, base: (x: CanvasRenderingContext2D) => void,
-  skip?: (px: number, py: number) => boolean, S = SIDE_CHUNK): HTMLCanvasElement {
+  skip?: (px: number, py: number) => boolean, S = SIDE_CHUNK): HTMLCanvasElement { return runAll(sideJob(ci, cj, seed, base, skip, S)); }
+/** Wie `paintSideChunk`, aber in Häppchen (Runde 47). */
+export function* sideJob(ci: number, cj: number, seed: number, base: (x: CanvasRenderingContext2D) => void,
+  skip?: (px: number, py: number) => boolean, S = SIDE_CHUNK): Job<HTMLCanvasElement> {
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const x = c.getContext('2d', { willReadFrequently: true })!;
   x.imageSmoothingEnabled = false;
   base(x);
-  paintSlabs(x, S, S, ROCK_CELL, seed, 1, ci * S, cj * S);
+  yield* slabJob(x, S, S, ROCK_CELL, seed, 1, ci * S, cj * S);
+  yield;
   paintGrit(x, S, S, seed, ci * S, cj * S);
+  yield;
   const p = planSide(ci, cj, seed, S);
   if (skip) keepSide(p, skip);
   paintDeco(x, p);
