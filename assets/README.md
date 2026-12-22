@@ -349,3 +349,17 @@ Neues Monster: Maler-Funktion in `sprites_monster2.py` (20×18-Grundraster, `B` 
 | `winter` | 16×16 | Varianten (fps 0, Boden unten): `orn_0`–`orn_11` Anhänger, `gift_0`–`3`, Mützen `hat_0`–`3` (Krümel) und `cap_0`–`3` (Bewohner), `wreath`, `bow`, `star`/`star_dim`, `drift_0`–`2`, `cane` |
 | `winter_tree` | 64×80 | `tree`: Winterfest-Baum mit Goldketten |
 | `winter_stand` | 44×32 | `stand`: Punsch-Bude |
+
+## Runde 47 (`tools/sprites_statue47.py`, `sprites_halle47.py`, `sprites_automat47.py`)
+
+| Sheet | Größe | Inhalt |
+|---|---|---|
+| `kstatue` | 48×56 | Krümel-Denkmal mit Sockel: `stone`, `bronze`, `gold` (Boden unten) |
+| `slot_gross` | 64×80 | großer Automat: `idle`, `spin`, `frei`, `win` |
+| `slot_hebel` | 12×56 | Hebel dazu: `oben`, `unten` |
+
+Neu gemalt mit gleichen Namen: `fame_statue`, `ruhmeshalle`, `fame_wing`, `slot_machine`, `slot_reel4`.
+
+`stube` (Runde 47, `tools/sprites_stube47.py`): Bude, Lampe, Pflanze, Regal und Plakate mit gleichen Namen neu gemalt.
+
+`los_papier`, `los_treffer`, `scratch_cover` (Runde 47, `tools/sprites_los47.py`): Rubbellos neu gemalt.

@@ -17,7 +17,7 @@ import { BIN_H } from './layout';
 import { PlinkoFun } from './plinkofun';
 import { SpecialPegs } from './spezialnaegel';
 import { Zielfach } from './zielfach';
-import { outlined } from './label';
+import { outlined, LABEL_NEAR } from './label';
 import { CoinShower } from './coinshower';
 import { glowPx } from './glow';
 import { coinBurst, guestPlays, LEAVE_COINS, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
@@ -663,7 +663,7 @@ export class PlinkoExtras {
     const gs = this.g.s.gamble;
     if (gs.tokens > 0 && !this.spin && !mayAutoPlay(this.g.s, 0, this.g.headless)) {
       glowPx(ctx, cx, cy, 46, 'warm', 0.35 + 0.12 * Math.sin(t * 1.6));
-      ctx.font = '8px "Pixel", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
+      ctx.font = '6px Silkscreen, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd36a';
       outlined(ctx, 'Klick: drehen!', cx, cy - h / 2 - 20 + Math.round(Math.sin(t * 2) * 1.5));
       ctx.textAlign = 'left';
     }
@@ -728,8 +728,8 @@ export class PlinkoExtras {
         ctx.clip();
         this.drawSym(ctx, sym, rx + rw / 2, ry + off, t);
         ctx.restore();
-        if (win && sp && (sp.reels[i] === sp.reels[(i + 1) % 3] || sp.reels[i] === sp.reels[(i + 2) % 3]) && Math.floor(t * 6) % 2 === 0) {
-          ctx.strokeStyle = '#ffe066';
+        if (win && sp && (sp.reels[i] === sp.reels[(i + 1) % 3] || sp.reels[i] === sp.reels[(i + 2) % 3])) {
+          ctx.strokeStyle = '#ffd166';
           ctx.lineWidth = 1;
           ctx.strokeRect(rx - 0.5, ry - rh / 2 - 0.5, rw + 1, rh + 1);
         }
@@ -740,13 +740,13 @@ export class PlinkoExtras {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
-      slotText(ctx, s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9), art ? 40 : SLOT_W - 8, 5);
+      slotText(ctx, s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`, cx - (art ? 3 : 0), y0 + (art ? 37 : SLOT_H - 9), art ? 37 : SLOT_W - 8, 5);
     }
     ctx.fillStyle = '#ff9ad8';
     ctx.font = '5px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6);
+    outlined(ctx, this.build ? 'GROSSER AUTOMAT' : 'GLÜCKSAUTOMAT', cx, cy + SLOT_H / 2 - this.baseBox().h - 6, undefined, LABEL_NEAR);
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
     const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
     ctx.fillStyle = keys ? '#e0b060' : '#c8c0e0';
@@ -765,35 +765,22 @@ export class PlinkoExtras {
     const x0 = Math.round(cx - SLOT_W / 2), y0 = Math.round(cy - BIG_H / 2);
     const W = SLOT_W - 6, win = !!(sp?.done && sp.tier > 0);
     const freeOn = this.freeLeft > 0 || !!sp?.free;
-    // Gehäuse
-    ctx.fillStyle = '#1a1026'; ctx.fillRect(x0 + 1, y0 + 8, W + 2, BIG_H - 8);
-    ctx.fillStyle = freeOn ? '#8a4fd0' : '#7040b8'; ctx.fillRect(x0 + 2, y0 + 9, W, BIG_H - 10);
-    ctx.fillStyle = '#a070e8'; ctx.fillRect(x0 + 2, y0 + 9, 2, BIG_H - 10);
-    ctx.fillStyle = '#4a2a80'; ctx.fillRect(x0 + W - 1, y0 + 9, 2, BIG_H - 10);
-    // Lichterleiste oben
-    ctx.fillStyle = '#1a1026'; ctx.fillRect(x0, y0, W + 4, 9);
-    ctx.fillStyle = freeOn ? '#ffb347' : '#d0408a'; ctx.fillRect(x0 + 1, y0 + 1, W + 2, 7);
-    ctx.fillStyle = freeOn ? '#ffe066' : '#ff70b0'; ctx.fillRect(x0 + 1, y0 + 1, W + 2, 1);
-    for (let i = 0; i < 12; i++) {
-      const on = sp && !sp.done ? (Math.floor(t * 12) + i) % 2 === 0 : win || freeOn ? (Math.floor(t * 8) + i) % 3 === 0 : (Math.floor(t * 2) + i) % 4 === 0;
-      ctx.fillStyle = on ? (win || freeOn ? '#fff6c0' : '#ffe0a0') : '#7a1a50';
-      ctx.fillRect(x0 + 3 + i * 5, y0 + 3, 2, 2);
-    }
-    // Hebel
-    const pull = sp && sp.t < 0.4 ? 8 : 0, lx = x0 + W + 4;
-    ctx.fillStyle = '#1a1026'; ctx.fillRect(lx, y0 + 40, 4, 14);
-    ctx.fillStyle = '#9a90c0'; ctx.fillRect(lx + 1, y0 + 41, 2, 12);
-    ctx.fillStyle = '#9a90c0'; ctx.fillRect(lx + 4, y0 + 12 + pull, 2, 30 - pull);
-    ctx.fillStyle = '#ff5ab0'; ctx.fillRect(lx + 3, y0 + 8 + pull, 5, 5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(lx + 4, y0 + 9 + pull, 1, 1);
+    // Runde 47: Gehäuse, Walzen, Lichterleiste und Hebel als gemaltes Bild; der alte Code bleibt als Rückfall
+    const art = hasSheet('slot_gross'), turning = !!sp && !sp.done;
+    if (art) {
+      drawSprite(ctx, 'slot_gross', win ? 'win' : freeOn ? 'frei' : turning ? 'spin' : 'idle', t, x0 + 32, y0 + BIG_H / 2);
+      drawSprite(ctx, 'slot_hebel', sp && sp.t < 0.4 ? 'unten' : 'oben', 0, x0 + 67, y0 + 32);
+    } else this.bigCase(ctx, t, x0, y0, W, win, freeOn);
     // Fenster 3×3
     const wx = Math.round(cx - 1 - (3 * CELL + 2) / 2), wy = y0 + 13;
-    ctx.fillStyle = '#120a1e'; ctx.fillRect(wx - 2, wy - 2, 3 * CELL + 6, 3 * CELL + 6);
+    if (!art) { ctx.fillStyle = '#120a1e'; ctx.fillRect(wx - 2, wy - 2, 3 * CELL + 6, 3 * CELL + 6); }
     const n = linesFor(this.build);
     for (let c = 0; c < 3; c++) {
       const rx = wx + c * (CELL + 1);
-      ctx.fillStyle = '#efe8ff'; ctx.fillRect(rx, wy, CELL, 3 * CELL + 2);
-      ctx.fillStyle = '#d8d0f0'; ctx.fillRect(rx, wy + CELL, CELL, 1); ctx.fillRect(rx, wy + 2 * CELL + 1, CELL, 1);
+      if (!art) {
+        ctx.fillStyle = '#efe8ff'; ctx.fillRect(rx, wy, CELL, 3 * CELL + 2);
+        ctx.fillStyle = '#d8d0f0'; ctx.fillRect(rx, wy + CELL, CELL, 1); ctx.fillRect(rx, wy + 2 * CELL + 1, CELL, 1);
+      }
       ctx.save();
       ctx.beginPath(); ctx.rect(rx, wy, CELL, 3 * CELL + 2); ctx.clip();
       if (sp && !sp.done && sp.t < sp.stops[c]) {
@@ -818,8 +805,8 @@ export class PlinkoExtras {
       ctx.fillRect(wx - 5, ly, 2, 2);
       ctx.fillRect(wx + 3 * CELL + 5, ry, 2, 2);
     }
-    // Gewinnlinien blinken
-    if (sp?.done && sp.wins.length && Math.floor(t * 5) % 3 !== 2) {
+    // Gewinnlinien leuchten ruhig (Runde 47: kein Blinken mehr)
+    if (sp?.done && sp.wins.length) {
       ctx.lineWidth = 1;
       for (const w of sp.wins) {
         const L = LINES[w.line];
@@ -837,23 +824,48 @@ export class PlinkoExtras {
     }
     // Sterne der Bonus-Runde leuchten
     if (sp?.done && sp.bonus && sp.grid) {
-      ctx.strokeStyle = Math.floor(t * 8) % 2 ? '#ffe066' : '#ffffff';
+      ctx.strokeStyle = '#ffd166';
       for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (sp.grid[r][c] === 'star') ctx.strokeRect(wx + c * (CELL + 1) - 1.5, rowY(r) - CELL / 2 - 1.5, CELL + 3, CELL + 3);
     }
     // Bonus-Walze links am Gehäuse, auf Höhe der Mitte
     if (this.reel4On()) this.renderReel4(ctx, t, x0 - 24, Math.round(rowY(1)) - 21, 14);
     // Preis-Feld
     const py = y0 + BIG_H - 14;
-    ctx.fillStyle = '#120a1e'; ctx.fillRect(x0 + 6, py, W - 8, 10);
+    if (!art) { ctx.fillStyle = '#120a1e'; ctx.fillRect(x0 + 6, py, W - 8, 10); }
     ctx.font = '6px Silkscreen, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const txt = freeOn ? `${this.freeLeft + (sp?.free && !sp.done ? 1 : 0)} FREI · ×${freeSpinMult(this.build)}`
       : s.gamble.tokens > 0 ? s.gamble.tokens === 1 ? '1 Münze' : `${s.gamble.tokens} Münzen` : `Dreh: ${oreTxt(this.spinCost())}`;
     ctx.fillStyle = freeOn ? '#ffe066' : s.gamble.tokens > 0 ? '#ffe066' : '#c9c0e0';
-    slotText(ctx, txt, cx + 1, py + 5, W - 10, 5);
+    slotText(ctx, txt, cx - (art ? 1 : -1), py + (art ? 4 : 5), W - 10, 5);
     ctx.fillStyle = '#c9b0f0';
-    slotText(ctx, `${n} ${n === 1 ? 'LINIE' : 'LINIEN'}`, cx + 1, wy + 3 * CELL + 7, W - 10, 4.5);
+    slotText(ctx, `${n} ${n === 1 ? 'LINIE' : 'LINIEN'}`, cx - (art ? 1 : -1), wy + 3 * CELL + (art ? 8.5 : 7), art ? 30 : W - 10, 4.5);
+  }
+
+  /** Altes, im Code gezeichnetes Gehäuse (nur wenn das Bild `slot_gross` fehlt). */
+  private bigCase(ctx: CanvasRenderingContext2D, t: number, x0: number, y0: number, W: number, win: boolean, freeOn: boolean) {
+    const sp = this.spin;
+    ctx.fillStyle = '#1a1026'; ctx.fillRect(x0 + 1, y0 + 8, W + 2, BIG_H - 8);
+    ctx.fillStyle = freeOn ? '#8a4fd0' : '#7040b8'; ctx.fillRect(x0 + 2, y0 + 9, W, BIG_H - 10);
+    ctx.fillStyle = '#a070e8'; ctx.fillRect(x0 + 2, y0 + 9, 2, BIG_H - 10);
+    ctx.fillStyle = '#4a2a80'; ctx.fillRect(x0 + W - 1, y0 + 9, 2, BIG_H - 10);
+    // Lichterleiste oben
+    ctx.fillStyle = '#1a1026'; ctx.fillRect(x0, y0, W + 4, 9);
+    ctx.fillStyle = freeOn ? '#ffb347' : '#d0408a'; ctx.fillRect(x0 + 1, y0 + 1, W + 2, 7);
+    ctx.fillStyle = freeOn ? '#ffe066' : '#ff70b0'; ctx.fillRect(x0 + 1, y0 + 1, W + 2, 1);
+    for (let i = 0; i < 12; i++) {
+      const on = sp && !sp.done ? (Math.floor(t * 12) + i) % 2 === 0 : win || freeOn ? (Math.floor(t * 8) + i) % 3 === 0 : (Math.floor(t * 2) + i) % 4 === 0;
+      ctx.fillStyle = on ? (win || freeOn ? '#fff6c0' : '#ffe0a0') : '#7a1a50';
+      ctx.fillRect(x0 + 3 + i * 5, y0 + 3, 2, 2);
+    }
+    // Hebel
+    const pull = sp && sp.t < 0.4 ? 8 : 0, lx = x0 + W + 4;
+    ctx.fillStyle = '#1a1026'; ctx.fillRect(lx, y0 + 40, 4, 14);
+    ctx.fillStyle = '#9a90c0'; ctx.fillRect(lx + 1, y0 + 41, 2, 12);
+    ctx.fillStyle = '#9a90c0'; ctx.fillRect(lx + 4, y0 + 12 + pull, 2, 30 - pull);
+    ctx.fillStyle = '#ff5ab0'; ctx.fillRect(lx + 3, y0 + 8 + pull, 5, 5);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(lx + 4, y0 + 9 + pull, 1, 1);
   }
 
   /** Runde 9: vierte Walze als Anbau rechts neben dem Hebel (Sprite slot_reel4, sonst gezeichnet). */
@@ -883,7 +895,7 @@ export class PlinkoExtras {
     ctx.clip();
     this.drawSym4(ctx, sym, cx, wy + off, t);
     ctx.restore();
-    if (win && Math.floor(t * 6) % 2 === 0) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1; ctx.strokeRect(cx - ww / 2 - 0.5, wy - rh / 2 - 0.5, ww + 1, rh + 1); }
+    if (win) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1; ctx.strokeRect(cx - ww / 2 - 0.5, wy - rh / 2 - 0.5, ww + 1, rh + 1); }
   }
   private drawSym4(ctx: CanvasRenderingContext2D, sym: Sym4, x: number, y: number, t: number) {
     if (hasAnim('slot_symbols', sym)) { drawSprite(ctx, 'slot_symbols', sym, t, x, y, { smooth: true }); return; }
@@ -940,7 +952,7 @@ function slotText(ctx: CanvasRenderingContext2D, txt: string, x: number, y: numb
   ctx.font = `${px}px Silkscreen, monospace`;
   const w = ctx.measureText(txt).width;
   if (w > maxW) ctx.font = `${Math.max(3, px * maxW / w).toFixed(2)}px Silkscreen, monospace`;
-  outlined(ctx, txt, x, y, 0.9);
+  outlined(ctx, txt, x, y, 0.9, LABEL_NEAR);
 }
 
 const SYMS_ORDER: Sym[] = ['seven', 'ore', 'clover', 'ball', 'star', 'shard', 'ore', 'ball'];

@@ -139,7 +139,7 @@ function loadPrefs(): Prefs {
   } catch { return { shut: ['Bald (WIP)'], all: false, open: [] }; }
 }
 
-interface Row { nm: HTMLElement; pin?: HTMLElement; ms?: HTMLElement; mbar?: HTMLElement; lastLvl?: number; msKey?: string; mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; seenFor?: number; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
+interface Row { nm: HTMLElement; pin?: HTMLElement; ms?: HTMLElement; mbar?: HTMLElement; lastLvl?: number; msKey?: string; mc?: HTMLElement; def: UpgradeDef; el: HTMLButtonElement; nb?: HTMLElement; glow?: HTMLCanvasElement; lv: HTMLElement; ef: HTMLElement; ct: HTMLElement }
 interface Cat { group: string; el: HTMLElement; n: HTMLElement }
 interface Plan { group: string; rows: UpgradeDef[]; hidden: number; nextCost: number; maxed: number }
 
@@ -149,6 +149,8 @@ export class UpgradePanel {
   private shown = new Set<string>();
   /** einmal bezahlbar gewesen = bleibt sichtbar (Liste springt nicht hin und her) */
   private sticky = new Set<string>();
+  /** Seit wann eine „NEU“-Zeile zu sehen ist, je Upgrade (überlebt den Neuaufbau der Liste; spät baut sie sich alle paar Sekunden neu auf) */
+  private seenSince = new Map<string, number>();
   private root = document.getElementById('upgrades')!;
   private lastBuy = ''; // Runde 43: zuletzt gekaufte Zeile hält beim Neuaufbau ihre Lage
   private lastBuyT = 0;
@@ -1103,9 +1105,10 @@ export class UpgradePanel {
     for (const r of this.rows) {
       const vr = r.nb && open && r.el.offsetParent ? r.el.getBoundingClientRect() : null;
       if (vr && vr.bottom > 0 && vr.top < innerHeight - vr.height / 2) {
-        r.seenFor ??= now;
-        if (now - r.seenFor > FRESH_SECONDS) this.clearFresh(r);
-      } else if (r.nb) r.seenFor = undefined;
+        const t0 = this.seenSince.get(r.def.id) ?? now;
+        this.seenSince.set(r.def.id, t0);
+        if (now - t0 > FRESH_SECONDS) { this.seenSince.delete(r.def.id); this.clearFresh(r); }
+      } else if (r.nb) this.seenSince.delete(r.def.id);
     }
     for (const r of this.rows) {
       if (r.glow) { const x = r.glow.getContext('2d')!; x.clearRect(0, 0, 24, 24); x.imageSmoothingEnabled = false; drawSprite(x, 'tier_glow', 'glow', now, 12, 12, { scale: 1 }); }

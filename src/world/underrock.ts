@@ -20,6 +20,8 @@ function hh(a: number, b = 0): number {
 export const UNDER_SIDE = 760, UNDER_BELOW = 820;
 /** Wie stark die Kristall-/Glühwurm-Lichter scheinen (bewusst zart). */
 export const UNDER_GLOW = 0.2;
+/** Höhe eines Steins im Fels rund um die Halle bzw. an ihrer Rückwand (Welt-Pixel). */
+export const ROCK_CELL = 20, WALL_CELL = 28;
 
 export interface Hole { x: number; y: number; w: number; h: number }
 export interface Strata { y: number; amp: number; per: number; ph: number }
@@ -197,99 +199,151 @@ function drawCrystal(x: CanvasRenderingContext2D, cr: Crystal) {
 }
 
 /**
- * Runde 31 (Bewertung: Fels unter der Halle flach, Dinge schweben): Fels-Platten wie gestapelte Brocken
- * (Voronoi, waagerecht gestreckt). Je Pixel ein Code: Bits 0-1 Art (0 oben, 1 Fuge, 2 Licht-Kante unter einer
- * Fuge, 3 untere Hälfte im Schatten), Bits 2-3 Ton der Platte (0..2). Rein und getestet.
+ * Fels aus gestapelten Brocken. Runde 47 (Bewertung: riesige glatte Vielecke mit dünnen geraden Linien): kleinere
+ * Steine in gemischten Größen (manche wachsen zusammen), krumme Kanten über ein Verbiege-Rauschen, jeder Stein mit
+ * Licht oben links, Schatten unten rechts, Narben und Rissen. Gerechnet wird nur noch EIN Kachel-Bild je
+ * Stein-Größe (`rockTile`, läuft an allen vier Seiten nahtlos weiter), alle Bilder schlagen darin nach. Das ist auch
+ * schneller als vorher (jedes Bild rechnete alle Steine neu). Je Pixel: Bits 0-2 Stufe (`L_*`), Bits 3-4 Ton des Steins.
  */
+export const L_FUGE = 0, L_TIEF = 1, L_SCHATTEN = 2, L_GRUND = 3, L_LICHT = 4, L_KANTE = 5, L_MOOS = 6;
+interface RockTile { W: number; H: number; px: Uint8Array; ready: number }
+const TILES = new Map<string, RockTile>();
+/** Nachbarn, die mit einem Stein verwachsen: rechts bzw. unten. */
+const GROW_R = 0.2, GROW_D = 0.12;
+
+/** weiches Rauschen −1..1 auf einem umlaufenden Raster */
+function softGrid(n: number, m: number, step: number, seed: number, stepY = step) {
+  const v = new Float32Array(n * m);
+  for (let k = 0; k < v.length; k++) v[k] = hh(seed, k) * 2 - 1;
+  return (x: number, y: number) => {
+    const fx = x / step, fy = y / stepY, i = Math.floor(fx), j = Math.floor(fy);
+    let u = fx - i, w = fy - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w);
+    const i0 = ((i % n) + n) % n, i1 = (i0 + 1) % n, j0 = (((j % m) + m) % m) * n, j1 = ((((j + 1) % m) + m) % m) * n;
+    const a = v[j0 + i0], b = v[j0 + i1], c = v[j1 + i0], d = v[j1 + i1];
+    return (a + (b - a) * u) * (1 - w) + (c + (d - c) * u) * w;
+  };
+}
+
+/** Rechnet die Kachel in Häppchen (nur beim ersten Mal, danach sofort fertig). */
+function* rockTile(cell: number, seed: number): Job<RockTile> {
+  const key = cell + '|' + seed, cw = Math.round(cell * 1.5 / 4) * 4, ch = Math.round(cell / 4) * 4;
+  // Steine je Kachel: draußen groß genug, dass man keine Wiederholung sieht; an der Rückwand reicht weniger
+  const TILE_I = cell > 24 ? 16 : 26, TILE_J = cell > 24 ? 18 : 28, W = TILE_I * cw, H = TILE_J * ch;
+  let tile = TILES.get(key);
+  if (!tile) TILES.set(key, tile = { W, H, px: new Uint8Array(W * H), ready: 0 });
+  if (tile.ready >= H) return tile;
+  const N = TILE_I * TILE_J, sx = new Float32Array(N), sy = new Float32Array(N), grp = new Int32Array(N);
+  for (let k = 0; k < N; k++) {
+    sx[k] = ((k % TILE_I) + 0.1 + 0.8 * hh(seed + 40, k)) * cw;
+    sy[k] = (Math.floor(k / TILE_I) + 0.12 + 0.76 * hh(seed + 41, k)) * ch;
+    grp[k] = k;
+  }
+  // ruhige und kleinteilige Gegenden wechseln sich ab: in den ruhigen verwachsen viele Steine und die Kanten sind zarter
+  const cn = Math.round(W / 100), cm = Math.round(H / 90), calm = softGrid(cn, cm, W / cn, seed + 53, H / cm);
+  // manche Steine wachsen mit dem Nachbarn zusammen (rechts oder darunter): große neben kleinen
+  for (let k = 0; k < N; k++) {
+    const h = hh(seed + 43, k) / (calm(sx[k], sy[k]) > 0.05 ? 2.2 : 1), i = k % TILE_I, j = Math.floor(k / TILE_I);
+    const o = h < GROW_R ? j * TILE_I + (i + 1) % TILE_I : h < GROW_R + GROW_D ? ((j + 1) % TILE_J) * TILE_I + i : -1;
+    if (o >= 0 && grp[o] === o && grp[k] === k) grp[o] = k;
+  }
+  const warp = 8, wa = softGrid(W / warp, H / warp, warp, seed + 50), wb = softGrid(W / warp, H / warp, warp, seed + 51);
+  const lump = softGrid(W / 4, H / 4, 4, seed + 52);
+  const nk = new Int32Array(9), nx = new Float64Array(9), ny = new Float64Array(9);
+  const S = 1.5, bend = Math.min(5, cell * 0.17);
+  for (let y = tile.ready; y < H; y++) {
+    if (y % SLAB_ROWS === 0) { yield; if (tile.ready > y) { y = tile.ready - 1; continue; } }
+    for (let x = 0; x < W; x++) {
+      const px = x + wa(x, y) * bend, py = y + wb(x, y) * bend * 0.8;
+      const ci = Math.floor(px / cw), cj = Math.floor(py / ch);
+      let d1 = 1e9, a = 0, n = 0;
+      for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+        const I = (i + TILE_I) % TILE_I, J = (j + TILE_J) % TILE_J, k = J * TILE_I + I;
+        const X = sx[k] + (i - I) * cw, Y = sy[k] + (j - J) * ch, dx = (px - X) / S, dy = py - Y, d = dx * dx + dy * dy;
+        nk[n] = k; nx[n] = X; ny[n] = Y;
+        if (d < d1) { d1 = d; a = n; }
+        n++;
+      }
+      // nächster Rand zu einem anderen Stein (verwachsene zählen als einer)
+      const g = grp[nk[a]];
+      let e = 1e9, ex = 0, ey = 0;
+      for (let q = 0; q < n; q++) {
+        if (grp[nk[q]] === g) continue;
+        const bx = (nx[q] - nx[a]) / S, by = ny[q] - ny[a], dx = (px - nx[q]) / S, dy = py - ny[q];
+        const l = Math.sqrt(bx * bx + by * by) || 1, f = (dx * dx + dy * dy - d1) / (2 * l);
+        if (f < e) { e = f; ex = bx / l; ey = by / l; }
+      }
+      const r = hh(seed + 60, y * W + x), wide = 0.7 + 0.5 * (wa(x + 40, y + 90) + 1) * 0.5;
+      let L = L_GRUND;
+      if (e < wide) L = L_FUGE;
+      else {
+        // Rundung: zum Rand hin fällt der Stein ab. Seite zum Licht (oben links) hell, abgewandte Seite dunkel
+        const side = -(ex * 0.55 + ey * 0.85), slope = Math.max(0, 1 - e / (cell * 0.34));
+        const v = side * slope + lump(x, y) * 0.3 + (r - 0.5) * 0.12;
+        const still = calm(x, y) + (r - 0.5) * 0.3 > 0.1;
+        if (e < wide + 1 && side > 0.35) L = still ? L_LICHT : L_KANTE;
+        else L = v > 0.36 ? L_LICHT : v < (still ? -0.75 : -0.52) ? L_TIEF : v < -0.2 ? L_SCHATTEN : L_GRUND;
+        // Narben: dunkler Punkt mit Licht darunter
+        if (e > 3 && r < 0.006) L = L_TIEF;
+        else if (e > 3 && y && (tile.px[(y - 1) * W + x] & 7) === L_TIEF && hh(seed + 60, (y - 1) * W + x) < 0.006) L = L_LICHT;
+        // Moos wächst auf wenigen Steinen oben in der Fuge
+        if (e < wide + 2.2 && side > 0.55 && hh(seed + 47, g) < 0.08 && lump(x + 9, y) > -0.35) L = L_MOOS;
+      }
+      tile.px[y * W + x] = L | (Math.floor(hh(seed + 42, g) * 4) << 3);
+    }
+    tile.ready = y + 1;
+  }
+  return tile;
+}
+
+/** Codes eines Ausschnitts (für Tests): Ausschnitte derselben Lage passen nahtlos aneinander. */
 export function slabCodes(W: number, H: number, cell: number, seed: number, ox = 0, oy = 0): Uint8Array {
-  const out = new Uint8Array(W * H);
-  slabRows(out, slabGrid(W, H, cell, seed, ox, oy), W, 0, H);
+  const T = runAll(rockTile(cell, seed)), out = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = T.px[mod(y + oy, T.H) * T.W + mod(x + ox, T.W)];
   return out;
 }
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-interface SlabGrid { cw: number; ch: number; ox: number; oy: number; i0: number; j0: number; gx: number; gy: number; sx: Float32Array; sy: Float32Array; tone: Uint8Array }
-
-/** Platten-Mitten im Raster. Raster in Welt-Lage (ox/oy), damit zwei Bilder nebeneinander dieselben Platten zeigen. */
-function slabGrid(W: number, H: number, cell: number, seed: number, ox: number, oy: number): SlabGrid {
-  const cw = Math.round(cell * 1.6), ch = cell;
-  const i0 = Math.floor(ox / cw) - 1, j0 = Math.floor(oy / ch) - 1;
-  const gx = Math.ceil(W / cw) + 3, gy = Math.ceil(H / ch) + 3;
-  const sx = new Float32Array(gx * gy), sy = new Float32Array(gx * gy), tone = new Uint8Array(gx * gy);
-  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
-    const k = j * gx + i, I = i + i0, J = j + j0;
-    sx[k] = (I + 0.05 + 0.9 * hh(seed + 40, I * 131 + J)) * cw - ox;
-    sy[k] = (J + 0.1 + 0.8 * hh(seed + 41, I * 131 + J)) * ch - oy;
-    tone[k] = Math.floor(hh(seed + 42, I * 131 + J) * 3);
-  }
-  return { cw, ch, ox, oy, i0, j0, gx, gy, sx, sy, tone };
-}
-
-/** Rechnet die Zeilen ya…yb-1 (Runde 45: Nachbar-Mitten je Raster-Zelle nur einmal holen, nicht je Pixel). */
-function slabRows(out: Uint8Array, g: SlabGrid, W: number, ya: number, yb: number) {
-  const { cw, ch, ox, oy, i0, j0, gx, gy, sx, sy, tone } = g, S = 1.6;
-  const nk = new Int32Array(9), nx = new Float64Array(9), ny = new Float64Array(9);
-  for (let y = ya; y < yb; y++) {
-    const cj = Math.floor((y + oy) / ch) - j0;
-    let last = NaN, n = 0;
-    for (let x = 0; x < W; x++) {
-      const ci = Math.floor((x + ox) / cw) - i0;
-      if (ci !== last) {
-        last = ci; n = 0;
-        for (let j = cj - 1; j <= cj + 1; j++) {
-          if (j < 0 || j >= gy) continue;
-          for (let i = ci - 1; i <= ci + 1; i++) {
-            if (i < 0 || i >= gx) continue;
-            const k = j * gx + i, dy = y - sy[k];
-            nk[n] = k; nx[n] = sx[k]; ny[n] = dy * dy; n++;
-          }
-        }
-      }
-      let d1 = 1e9, d2 = 1e9, k1 = 0, k2 = 0;
-      for (let q = 0; q < n; q++) {
-        const dx = (x - nx[q]) / S, d = dx * dx + ny[q];
-        if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = nk[q]; } else if (d < d2) { d2 = d; k2 = nk[q]; }
-      }
-      // Abstand zur Grenze zwischen den zwei nächsten Platten (im gestreckten Raum)
-      const bx = (sx[k2] - sx[k1]) / S, by = sy[k2] - sy[k1], e = (d2 - d1) / (2 * Math.sqrt(bx * bx + by * by) || 1);
-      let kind = y > sy[k1] + ch * 0.3 ? 3 : 0;
-      if (e < 0.75) kind = 1;
-      else if (e < 1.9 && sy[k2] < sy[k1] - ch * 0.2) kind = 2;
-      out[y * W + x] = kind | (tone[k1] << 2);
-    }
-  }
-}
-
-/** Malt die Platten (`slabCodes`) mit Deckkraft `a` (1 = normal) in ein Bild. */
+/** Malt die Steine mit Deckkraft `a` (1 = normal) in ein Bild. */
 export function paintSlabs(x: CanvasRenderingContext2D, W: number, H: number, cell: number, seed: number, a = 1, ox = 0, oy = 0, mask?: (px: number, py: number) => boolean) {
   runAll(slabJob(x, W, H, cell, seed, a, ox, oy, mask));
 }
 
-/** Zeilen je Häppchen beim Malen der Platten. */
+/** Zeilen je Häppchen beim Malen der Steine. */
 const SLAB_ROWS = 24;
+
+/** [r, g, b, Deckkraft] je Stufe, dazu eine leichte Tönung je Stein (kühl, neutral, warm, dunkel). */
+const LEVEL: [number, number, number, number][] = [
+  [5, 3, 11, 0.62], [5, 3, 12, 0.4], [6, 4, 14, 0.2], [96, 80, 124, 0.05], [140, 116, 168, 0.14], [178, 148, 200, 0.25], [70, 116, 74, 0.42], [0, 0, 0, 0],
+];
+const TINT: [number, number, number, number][] = [[70, 74, 120, 0.09], [90, 74, 110, 0.04], [120, 84, 92, 0.08], [6, 4, 14, 0.12]];
 
 /** Wie `paintSlabs`, aber in Häppchen (Runde 45). Bis zum Ende darf niemand sonst in das Bild malen. */
 export function* slabJob(x: CanvasRenderingContext2D, W: number, H: number, cell: number, seed: number, a = 1, ox = 0, oy = 0, mask?: (px: number, py: number) => boolean): Job<void> {
-  const grid = slabGrid(W, H, cell, seed, ox, oy), codes = new Uint8Array(W * H);
+  const T = yield* rockTile(cell, seed);
   const img = x.getImageData(0, 0, W, H), d = img.data;
-  // [r, g, b, Deckkraft] je Art und Ton
-  const col = (kind: number, tone: number): [number, number, number, number] =>
-    kind === 1 ? [4, 2, 10, 0.5] : kind === 2 ? [190, 160, 214, 0.11] : kind === 3 ? [4, 2, 10, 0.07 + tone * 0.03] : tone === 2 ? [120, 100, 150, 0.06] : tone === 1 ? [70, 58, 96, 0.04] : [4, 2, 10, 0.05];
-  // flache Tabelle statt Listen je Pixel (Leistung: sonst Millionen kurzlebiger Objekte je Bild)
-  const lut = new Float64Array(16 * 4);
-  for (let c = 0; c < 16; c++) lut.set(col(c & 3, c >> 2), c * 4);
+  // flache Tabelle statt Listen je Pixel (Leistung: sonst Millionen kurzlebiger Objekte je Bild).
+  // Tönung und Stufe in einem Schritt: beide Schleier übereinander als ein vormultiplizierter Wert
+  const lut = new Float64Array(32 * 4);
+  for (let c = 0; c < 32; c++) {
+    const l = LEVEL[c & 7], t = TINT[c >> 3], la = l[3] * a, ta = t[3] * a;
+    for (let q = 0; q < 3; q++) lut[c * 4 + q] = l[q] * la + t[q] * ta * (1 - la);
+    lut[c * 4 + 3] = 1 - (1 - la) * (1 - ta);
+  }
   for (let ya = 0; ya < H; ya += SLAB_ROWS) {
     if (ya) yield;
     const yb = Math.min(H, ya + SLAB_ROWS);
-    slabRows(codes, grid, W, ya, yb);
-    for (let p = ya * W, q = p * 4; p < yb * W; p++, q += 4) {
-      if (mask && !mask(p % W, (p / W) | 0)) continue;
-      const l = codes[p] * 4, r = lut[l], g = lut[l + 1], b = lut[l + 2], al = Math.min(1, lut[l + 3] * a);
-      const da = d[q + 3] / 255, oa = al + da * (1 - al);
-      if (oa <= 0) continue;
-      d[q] = Math.round((r * al + d[q] * da * (1 - al)) / oa);
-      d[q + 1] = Math.round((g * al + d[q + 1] * da * (1 - al)) / oa);
-      d[q + 2] = Math.round((b * al + d[q + 2] * da * (1 - al)) / oa);
-      d[q + 3] = Math.round(oa * 255);
+    for (let y = ya; y < yb; y++) {
+      const row = mod(y + oy, T.H) * T.W;
+      let tx = mod(ox, T.W);
+      for (let px = 0, q = y * W * 4; px < W; px++, q += 4, tx = tx + 1 === T.W ? 0 : tx + 1) {
+        if (mask && !mask(px, y)) continue;
+        const l = T.px[row + tx] * 4, al = lut[l + 3], da = d[q + 3] / 255 * (1 - al), oa = al + da;
+        if (oa <= 0) continue;
+        d[q] = (lut[l] + d[q] * da) / oa + 0.5;
+        d[q + 1] = (lut[l + 1] + d[q + 1] * da) / oa + 0.5;
+        d[q + 2] = (lut[l + 2] + d[q + 2] * da) / oa + 0.5;
+        d[q + 3] = oa * 255 + 0.5;
+      }
     }
   }
   yield;
@@ -443,7 +497,7 @@ export function* underJob(W: number, H: number, hall: Hole, seed: number, fade =
   x.imageSmoothingEnabled = false;
   const p = planUnder(W, H, hall, seed);
   // Runde 31: gestapelte Fels-Platten statt flacher Fläche und Linien ins Nichts
-  yield* slabJob(x, W, H, 34, seed);
+  yield* slabJob(x, W, H, ROCK_CELL, seed);
   yield;
   // Runde 43: ohne Ausblenden geht die Fels-Kulisse ringsum nahtlos weiter, nur Deko nicht an der Bild-Kante
   if (!fade) {
@@ -539,7 +593,7 @@ export function paintSideChunk(ci: number, cj: number, seed: number, base: (x: C
   const x = c.getContext('2d', { willReadFrequently: true })!;
   x.imageSmoothingEnabled = false;
   base(x);
-  paintSlabs(x, S, S, 34, seed, 1, ci * S, cj * S);
+  paintSlabs(x, S, S, ROCK_CELL, seed, 1, ci * S, cj * S);
   paintGrit(x, S, S, seed, ci * S, cj * S);
   const p = planSide(ci, cj, seed, S);
   if (skip) keepSide(p, skip);

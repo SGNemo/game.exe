@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newState, serialize, deserialize } from '../src/state';
 import { buyLook, CHEST_COST, CHEST_POOL, CHEST_REFUND, chestLeft, equipLook, LOOK_BY_ID, openChest, SKINS, THEMES, TITLES, TRAILS, BACKS, GLOWS, trailTint } from '../src/data/cosmetics';
 import { TOTAL_GEMS } from '../src/data/achievements';
-import { refreshDaily, swapTask, SWAP_GEMS } from '../src/data/daily';
+import { paySwap, refreshDaily, SWAP_GEMS } from '../src/data/daily';
 
 describe('Gem-Senken (0.10.x)', () => {
   it('Schweif, Rücken und Glanz kaufen, anlegen und speichern', () => {
@@ -48,16 +48,13 @@ describe('Gem-Senken (0.10.x)', () => {
     expect(Object.keys(LOOK_BY_ID).length).toBeGreaterThan(60);
   });
 
-  it('Tagesaufgabe: zweiter Tausch kostet Gems', () => {
+  it('Dorfbrett: zweiter Tausch am Tag kostet Gems', () => {
     const s = newState();
-    s.unlocked = { ...(s.unlocked || {}), erfolge: 1 } as never;
     refreshDaily(s, new Date(2026, 11, 15, 12));
-    if (s.daily.tasks.length < 2) return; // ohne Aufgaben nichts zu prüfen
-    expect(swapTask(s, 0)).toBe(true);
-    expect(swapTask(s, 1)).toBe(false);
-    expect(swapTask(s, 1, true)).toBe(false); // keine Gems
+    expect(paySwap(s)).toBe(true);
+    expect(paySwap(s)).toBe(false); // keine Gems
     s.gems = 100;
-    const ok = swapTask(s, 1, true);
-    if (ok) expect(s.gems).toBe(100 - SWAP_GEMS);
+    expect(paySwap(s)).toBe(true);
+    expect(s.gems).toBe(100 - SWAP_GEMS);
   });
 });

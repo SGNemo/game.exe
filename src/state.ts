@@ -26,6 +26,7 @@ import { beginRun } from './data/recap';
 import { newChal, readChal, type ChalState } from './data/challenges';
 import { newDaily, readDaily, type DailyState } from './data/daily';
 import { newWinter, readWinter, type WinterState } from './data/winterfest';
+import { isWish } from './data/wishwell';
 import { newErrands, readErrands, type ErrandState } from './data/errands';
 import { newCosmos, readCosmos, type CosmosState } from './data/cosmos';
 import type { MeisterState } from './data/endgame';
@@ -106,7 +107,7 @@ export interface GameState {
   fame: Record<string, FameEntry>; // Runde 8: Ruhmeshalle (data/fame.ts), bleibt für immer
   autoLvl: Record<string, number>; // Runde 8: ausgebaute Automatik-Stufen (über Stufe 1), bleibt für immer
   chal: ChalState;   // Runde 8: Lauf-Herausforderungen (aktive Regel, beste Stufen), bleibt für immer
-  daily: DailyState; // Runde 8: Tagesaufgaben (3 pro Tag, Truhe), bleibt für immer
+  daily: DailyState; // Dorfkiste und Tauschen am Dorfbrett (früher Tagesaufgaben), bleibt für immer
   winter: WinterState; // Runde 45: Winterfest (Anhänger am Baum, wartende Geschenke), bleibt für immer
   errands: ErrandState; // Runde 18: Bitten der Dorfbewohner und Freundschaft (data/errands.ts), bleibt für immer
   cosmos: CosmosState; // Runde 12: Sternenhimmel (Sternenbilder, Tagesstern, Meilensteine), bleibt für immer
@@ -114,7 +115,7 @@ export interface GameState {
   meister?: MeisterState;
   curio: CurioState; // Kuriositäten (Easter Eggs, data/curios.ts), bleiben für immer
   /** Runde 10: selbst gewählte Haus-Stile (Hausnummer -> Stil) und festes Biom am Wegweiser; bleibt für immer */
-  home?: { styles?: Record<string, number>; biome?: number };
+  home?: { styles?: Record<string, number>; biome?: number; wish?: string }; // wish: letzter eigener Wunsch am Wunschbrunnen
   packPity: PackPity; // Runde 10: Packs seit der letzten epischen/legendären Karte (Glückszähler)
   packPromise: string; // Karten-ID, die das nächste Pack sicher enthält (z. B. Jäger beim ersten Monster), sonst ''
 }
@@ -394,11 +395,12 @@ export function wipeAll(store: Pick<Storage, 'length' | 'key' | 'removeItem'> = 
 export function readHome(d: unknown): GameState['home'] {
   const out: NonNullable<GameState['home']> = {};
   if (!d || typeof d !== 'object') return out;
-  const h = d as { styles?: Record<string, unknown>; biome?: unknown };
+  const h = d as { styles?: Record<string, unknown>; biome?: unknown; wish?: unknown };
   if (h.styles && typeof h.styles === 'object') {
     out.styles = {};
     for (const [k, v] of Object.entries(h.styles)) if (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < 8) out.styles[k] = Number(v);
   }
   if (Number.isInteger(h.biome) && (h.biome as number) >= 0) out.biome = h.biome as number;
+  if (isWish(h.wish)) out.wish = h.wish;
   return out;
 }
