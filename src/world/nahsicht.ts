@@ -101,7 +101,8 @@ export class Nahsicht {
   }
   /** Ziel-Kamera für ein Gerät: groß in die freie Fläche, höchstens NAH_PX_MAX Bild-Pixel je Welt-Pixel. */
   private view(id: Geraet) {
-    const r = this.rect(id);
+    // Rennen im Lauf: Ausschnitt um die Läufer statt der ganzen Bahn
+    const r = (id === 'race' && this.g.race.follow()) || this.rect(id);
     if (!r) return null;
     const g = this.g, f = this.free(), fit = g.fitZoom();
     // unten liegt die Leiste der Nahansicht (ui/nahsicht.ts): dort nichts Wichtiges hinlegen
@@ -168,7 +169,11 @@ export class Nahsicht {
     // selbst gezogen oder gezoomt: man ist fertig
     if (g.camTouched()) { this.close(); return; }
     const at = g.camAt();
-    if (!this.arrived) {
+    if (this.cur === 'race' && g.race.busy()) {
+      // Rennen: Kamera läuft mit den Läufern mit (Ziel wandert je Bild), danach zurück zur ganzen Bahn
+      if (!this.near(this.goal, v) || g.hasCamGoal() || !this.near(at, v)) { this.goal = v; g.lookGoal(v); }
+      this.arrived = false;
+    } else if (!this.arrived) {
       // noch auf dem Weg: Ziel nachführen (Leisten können sich verschieben, ein Klick unterwegs löscht das Ziel)
       if (!g.hasCamGoal() && this.near(at, this.goal)) this.arrived = true;
       else { this.goal = v; g.lookGoal(v); }

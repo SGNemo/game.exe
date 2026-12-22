@@ -10,6 +10,7 @@ import {
   type InnenStil, type Mitglied, type Szene, type Tageszeit, type Zimmer,
 } from '../data/hausblick';
 import { HOUSE_STYLE_NAMES } from '../data/village';
+import { VILLAGER_NAMES } from '../data/villagers';
 import { sfx } from '../sfx';
 import { GROUND_Y } from '../world/field';
 import type { Game } from '../world/game';
@@ -19,6 +20,8 @@ import { isModalOpen } from './modal';
 import { glowDisc } from './parkart';
 
 // ------------------------------------------------------------ Maße (Szenen-Pixel)
+/** Nummern der Familien in leeren Häusern (weit über allen echten Bewohnern, für Name und Wesen). */
+const FAMILY_ID = 9000;
 const SW = 264;
 const WALL = 6;
 const RW = 184;
@@ -52,6 +55,8 @@ const LOOK: Record<InnenStil, Look> = {
 };
 const CURTAIN = ['#8a3a52', '#3a5a8a', '#4a7a4a', '#8a6a2a', '#6a4a8a'];
 /** Himmel im Fenster je Tageszeit [oben, unten] */
+/** Raster für weiche Farb-Übergänge in Pixel-Art */
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const SKY: Record<Tageszeit, [string, string]> = {
   Morgen: ['#4a3a7a', '#d68a7a'], Tag: ['#3a4a8a', '#8a86c0'], Abend: ['#3e2868', '#c86a6a'], Nacht: ['#0e0a22', '#1e1640'],
 };
@@ -71,6 +76,10 @@ interface Fx { x: number; y: number; vx: number; vy: number; life: number; max: 
 
 let offen: HausBlick | null = null;
 
+/** Tupfen auf dem Pilz-Dach: Lage im Dach (−1…1, 0…1) und Radius */
+const TUPFEN: readonly (readonly [number, number, number])[] = [
+  [-0.86, 0.8, 4], [-0.72, 0.56, 2.5], [-0.58, 0.6, 1.6], [-0.5, 0.32, 4.5], [-0.3, 0.2, 2.4], [-0.14, 0.09, 3.4], [0.1, 0.13, 4.6], [0.3, 0.14, 2.2], [0.42, 0.33, 3.8], [0.6, 0.42, 2.4], [0.72, 0.62, 4.4], [0.9, 0.86, 3],
+];
 export function openHausBlick(g: Game, n: number) {
   if (offen) return;
   const p = g.village.props.find(q => q.kind.startsWith('house_') && q.n === n);
@@ -192,17 +201,55 @@ class HausBlick {
   private residents(): Villager[] {
     const vil = this.g.village;
     const all = vil.villagers.filter(v => !v.courier);
-    const awake = all.filter(v => !v.asleep);
     const own = all.filter(v => vil.life.homeX(v) === this.p.x).slice(0, 4);
     this.besuch = null;
-    if (own.length || !all.length || this.zeit === 'Nacht') return own;
-    // Wohnt hier (gerade) niemand, schaut ein Nachbar vorbei: fest je Haus und Stunde, damit es nicht springt.
-    if (!awake.length) return own;
+    // wer eingetragen wohnt, ist tagsüber oft bei der Arbeit: ein Familienmitglied hütet immer das Haus
+    if (own.length) return own.length < 4 ? [...own, this.familie()[0]] : own;
+    // Im Dorf wohnen weniger Bewohner, als es Häuser gibt. Ein Haus ohne eingetragene Bewohner hat
+    // trotzdem eine kleine Familie (nur Bild, nicht in der Dorf-Liste, keine Wirkung aufs Spiel).
+    const fam = this.familie();
+    if (this.zeit === 'Nacht') return fam;
+    // tagsüber schaut manchmal ein Nachbar vorbei (fest je Haus und fünf Minuten, damit es nicht springt)
+    const awake = all.filter(v => !v.asleep);
+    if (!awake.length || hashN((this.p.n ?? 0) * 11 + Math.floor(this.g.time / 300)) % 3 !== 0) return fam;
     const v = awake[hashN((this.p.n ?? 0) * 7 + Math.floor(this.g.time / 300)) % awake.length];
     this.besuch = v;
-    return [v];
+    return [...fam.slice(0, 3), v];
+  }
+  /** Familie eines Hauses ohne Bewohner: 1–3 Krümel, fest je Hausnummer (eigene Nummern ab FAMILY_ID). */
+  private fam: Villager[] | null = null;
+  private familie(): Villager[] {
+    if (this.fam) return this.fam;
+    const n = this.p.n ?? 0;
+    const size = 1 + hashN(n * 13 + 5) % 3;
+    const look = ['', '_b', '_c'];
+    this.fam = Array.from({ length: size }, (_, k) => ({
+      x: 0, tx: 0, wait: 0, inside: 1, v: 0, dir: 1, carry: '', phase: k,
+      variant: look[hashN(n * 5 + k * 3 + 1) % 3], id: FAMILY_ID + n * 4 + k,
+    } as Villager));
+    return this.fam;
   }
   private besuch: Villager | null = null;
+  /** Name für die Anzeige: Familienmitglieder bekommen eigene Namen ohne Nummer, nie doppelt im Haus. */
+  private famNames: Map<Villager, string> | null = null;
+  private nameOf(v: Villager): string {
+    if ((v.id ?? 0) < FAMILY_ID) return this.g.village.life.nameOf(v);
+    if (!this.famNames) {
+      this.famNames = new Map();
+      const life = this.g.village.life;
+      const used = new Set(this.g.village.villagers.filter(o => (o.id ?? 0) < FAMILY_ID && life.homeX(o) === this.p.x).map(o => life.nameOf(o)));
+      if (this.besuch) used.add(life.nameOf(this.besuch));
+      const n = this.p.n ?? 0, len = VILLAGER_NAMES.length;
+      let k = hashN(n * 17 + 3) % len;
+      for (const m of this.familie()) {
+        let tries = 0;
+        while (used.has(VILLAGER_NAMES[k % len]) && tries++ < len) k += 7;
+        const name = VILLAGER_NAMES[k % len];
+        used.add(name); this.famNames.set(m, name); k += 11;
+      }
+    }
+    return this.famNames.get(v) ?? this.g.village.life.nameOf(v);
+  }
 
   /** Wer ist daheim, was tut er, wo steht er. Alle paar Sekunden neu (die Tätigkeit wechselt langsam). */
   private plan() {
@@ -210,7 +257,7 @@ class HausBlick {
     const ph = dayPhase(g.time);
     this.zeit = skyPart(ph) as Tageszeit;
     const res = this.residents();
-    const mit: Mitglied[] = res.map((v, i) => ({ id: v.id ?? i, wesen: life.who(v)?.trait.id, job: v === this.besuch ? undefined : v.job?.name, schlaeft: v !== this.besuch && !!v.asleep, gast: v === this.besuch }));
+    const mit: Mitglied[] = res.map((v, i) => ({ id: v.id ?? i, wesen: life.who(v)?.trait.id, job: v === this.besuch ? undefined : v.job?.name, schlaeft: v !== this.besuch && !!v.asleep, gast: v === this.besuch, drin: v === this.fam?.[0] }));
     const szenen = planeHaus(this.p.n ?? 0, mit, this.zeit, g.time, this.zimmer, this.hat, this.betten);
     const old = new Map(this.leute.map(q => [q.v, q]));
     const used: Record<string, number> = {};
@@ -253,13 +300,12 @@ class HausBlick {
   }
 
   private renderList(sz: Szene[], res: Villager[]) {
-    const life = this.g.village.life;
     const esc = (t: string) => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
     this.head.textContent = `Haus ${(this.p.n ?? 0) + 1} · ${HOUSE_STYLE_NAMES[this.styleIdx] ?? ''} · ${this.zeit}`;
     const rows = res.map((v, i) => {
       const s = sz[i];
       const gast = v === this.besuch ? ' <i>(zu Besuch)</i>' : '';
-      return `<div class="hb-row${s?.tat ? '' : ' weg'}"><b>${esc(life.nameOf(v))}</b>${gast} ${esc(s?.tat ? s.tat.text : s?.weg ?? '')}</div>`;
+      return `<div class="hb-row${s?.tat ? '' : ' weg'}"><b>${esc(this.nameOf(v))}</b>${gast} ${esc(s?.tat ? s.tat.text : s?.weg ?? '')}</div>`;
     });
     if (this.workers.length) rows.push(`<div class="hb-row"><b>${this.workers.length === 1 ? 'Ein Arbeiter-Krümel' : `${this.workers.length} Arbeiter-Krümel`}</b> ${this.workers.length === 1 ? 'ruht sich aus' : 'ruhen sich aus'}</div>`);
     if (!rows.length) rows.push('<div class="hb-row weg">Gerade ist niemand daheim. Die Katze hütet das Haus.</div>');
@@ -303,10 +349,15 @@ class HausBlick {
     c.clearRect(0, 0, SW, this.sh);
     const L = LOOK[this.stil];
     const px = (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-    // Himmel hinter dem Haus (Bänder statt glattem Verlauf)
+    // Himmel hinter dem Haus: Stufen mit gerastertem Übergang (Runde 51, vorher harte Streifen)
     const [st, sb] = SKY[this.zeit];
     const sky = this.sh - GROUND;
-    for (let b = 0; b < 8; b++) { px(0, Math.floor((sky * b) / 8), SW, Math.ceil(sky / 8) + 1, mix(st, sb, b / 7)); }
+    const N = 14, stufen = Array.from({ length: N + 1 }, (_, b) => mix(st, sb, b / N));
+    for (let y = 0; y < sky; y++) {
+      const v = (y / sky) * N, b = Math.floor(v);
+      px(0, y, SW, 1, stufen[b]);
+      for (let k = 0; k < 4; k++) if (v - b > (BAYER4[(y & 3) * 4 + k] + 0.5) / 16) { c.fillStyle = stufen[b + 1]; for (let x = k; x < SW; x += 4) c.fillRect(x, y, 1, 1); }
+    }
     if (this.zeit === 'Nacht' || this.zeit === 'Abend') for (let i = 0; i < 40; i++) {
       const h = hashN(i * 7 + 3), x = h % SW, y = (h >>> 9) % Math.max(10, sky - 30);
       if (x > HX - 4 && x < HX + RW + 2 * WALL + 4) continue;
@@ -467,8 +518,18 @@ class HausBlick {
         const row = Math.floor((y - peak) / 3);
         const tile = ((x + (row % 2) * 3) % 6 === 0) || (y - peak) % 3 === 0;
         let col = edge ? L.dach[0] : tile ? L.dach[0] : x < mid ? L.dach[2] : L.dach[1];
-        if (pilz && !edge && hashN(Math.floor(x / 5) * 13 + Math.floor(y / 4) * 7) % 7 === 0) col = '#e8dcc8';
-        if (!edge && !tile && (y - peak) % 3 === 1 && x < mid - 2) col = L.dachHell;
+        if (pilz && !edge) {
+          // Pilz-Hut statt Ziegel: weiche Lamellen-Tönung und runde Tupfen mit Rand und Schatten
+          const n = Math.sin(x * 0.19 + y * 0.31) + Math.sin(x * 0.07 - y * 0.23), k = hashN(x * 11 + y * 37) % 21;
+          col = x < mid - w * 0.25 ? (n > 0.9 ? L.dachHell : L.dach[2]) : n > 0.7 ? L.dach[2] : L.dach[1];
+          if (k === 0) col = L.dach[0];
+          if (y > base) col = L.dach[0];
+          for (const [tx, ty, r] of TUPFEN) {
+            const dx = (x + 0.5 - (mid + tx * half)) / r, dy = (y + 0.5 - (peak + ty * (base - peak))) / (r * 0.75), q = dx * dx + dy * dy;
+            if (q > 1.35 || q > 1 && r < 2) continue;
+            col = q > 1 ? L.dach[0] : dx + dy > 0.65 ? '#a89a94' : dx + dy < -0.5 ? '#eadfcc' : '#cfc0b0';
+          }
+        } else if (!edge && !tile && (y - peak) % 3 === 1 && x < mid - 2) col = L.dachHell;
         px(x, y, 1, 1, col);
       }
     }
@@ -806,13 +867,12 @@ class HausBlick {
       c.strokeText(text, Math.round(x * k), Math.round(y * k));
       c.fillStyle = col; c.fillText(text, Math.round(x * k), Math.round(y * k));
     };
-    const life = this.g.village.life;
     for (const q of this.leute) {
       if (q.x < 0 || !q.s?.tat) continue;
       const hov = this.hover?.kind === 'p' && this.leute[this.hover.id as number] === q;
       const x = RX + q.x, y = q.y - (q.s.tat.liegt ? 15 : 15);
       if (q.sayT > 0) label(`„${q.say}“`, clampX(x), y - 6, 4.2, '#fff0f8');
-      if (hov) { label(life.nameOf(q.v), clampX(x), y - (q.sayT > 0 ? 12 : 4), 4.6, '#ffd166'); label(q.s.tat.text, clampX(x), y - (q.sayT > 0 ? 7 : -1) + (q.sayT > 0 ? 0 : 0), 3.6, '#e8d8f8'); }
+      if (hov) { label(this.nameOf(q.v), clampX(x), y - (q.sayT > 0 ? 12 : 4), 4.6, '#ffd166'); label(q.s.tat.text, clampX(x), y - (q.sayT > 0 ? 7 : -1) + (q.sayT > 0 ? 0 : 0), 3.6, '#e8d8f8'); }
     }
     if (this.hover?.kind === 'g' && !this.note) {
       const h = this.hover;
