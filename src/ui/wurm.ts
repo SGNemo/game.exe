@@ -9,7 +9,7 @@ import './wurm.css';
 
 const ICO: Record<Futter, string> = { stein: 'stone', zahnrad: 'cog', glibber: 'glibber' };
 const el = () => document.getElementById('wurmbox') as HTMLElement;
-let key = '', art = '', placedAt = -1e9;
+let key = '', art = '';
 
 /** Klick auf „Losschicken“: zielen, noch ein Klick bricht ab. Ist das Feld nicht im Bild, fährt die Kamera hin. */
 function aim(game: Game) {
@@ -53,16 +53,7 @@ export function updateWurmHud(game: Game) {
       : 'Nach dem Graben ruht der Wurm zweieinhalb Minuten.';
     b.querySelector<HTMLElement>('.wb-feed')!.title = hungry ? 'Er hat Hunger: Futter aussuchen' : 'Futter und Können ansehen';
   }
-  const now = performance.now();
-  if (now - placedAt < 1000) return;
-  placedAt = now;
-  const r = document.getElementById('drop')!.getBoundingClientRect(), wk = document.getElementById('weltkraft')!.getBoundingClientRect();
-  if (!r.width) { b.style.visibility = 'hidden'; return; }
-  b.style.visibility = '';
-  const right = r.left + r.width / 2 > innerWidth / 2, st = b.style;
-  st.left = right ? '' : `${Math.round(r.right + 8)}px`;
-  st.right = right ? `${Math.round(innerWidth - r.left + 8)}px` : '';
-  st.bottom = `${Math.round(innerHeight - (wk.height ? wk.top - 8 : r.bottom))}px`;
+  // Lage: im Stapel über dem Kugel-Knopf (#actdock, Runde 50), gesetzt in layerbar.ts
 }
 
 /** Der ganze Wurm, liegend: Schwanz, Ringe je Mahlzeit, Kopf. */

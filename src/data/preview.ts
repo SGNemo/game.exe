@@ -99,7 +99,8 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   },
   tiergarten: byDepth(ZOO_AT),
   kernblick: byDepth(KERNBLICK_DEPTH),
-  geode: byDepth(GEODE_AB),
+  // Runde 50: Tiefe erreicht = die Geode steckt im nächsten Feld (vorher stand dort „noch 0 m“)
+  geode: s => depth(s) >= GEODE_AB ? { text: 'steckt bald im Feld · grab weiter', prog: 1 } : byDepth(GEODE_AB)(s),
   klang: s => ({ text: `${KLANG_AB} m über dem Kern · noch ${Math.ceil(Math.max(0, toKern(s) - KLANG_AB))} m`, prog: clamp((s.run?.maxDepth || 0) / Math.max(1, kernDepth(s) - KLANG_AB)) }),
   ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
   // Runde 9: Endgame

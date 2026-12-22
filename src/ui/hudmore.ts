@@ -131,7 +131,9 @@ export function updateHudMore() {
   if (dot.hidden === fresh) dot.hidden = !fresh;
   // Hinweis-Chip: nur wenn gerade niemand von selbst spielt und man nicht schon dort ist
   const txt = game.headless ? null : gambleWaiting(game);
-  const on = !!txt && !game.cinema.active;
+  // Runde 50: der Knopf „Stube“ zeigt dieselbe Zahl schon; dann kein zweiter Hinweis darunter
+  const stube = document.getElementById('btn-stube');
+  const on = !!txt && !game.cinema.active && (!stube || stube.hidden);
   if (chip.hidden === on) chip.hidden = !on;
   if (on && txt !== lastChip) { lastChip = txt!; chip.innerHTML = `<i aria-hidden="true"></i><span>Spielstube: ${txt}</span><b>Hin ▸</b>`; }
 }
