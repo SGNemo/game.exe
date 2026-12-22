@@ -90,6 +90,7 @@ import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
+import { Geode } from './geode';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -560,6 +561,7 @@ export class Game {
   wurm: Wurm = new Wurm(this);
   /** Runde 49: Herzschlag und Klangsteine kurz vor dem Kern */
   klang: Klang = new Klang(this);
+  geode: Geode = new Geode(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
   get ort(): OrtDef | null { return this.field?.ort ? ORT_BY_ID[this.field.ort.id as OrtId] ?? null : null; }
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
@@ -2935,13 +2937,13 @@ export class Game {
    */
   private breakForm(fid: number, hitCell: number) {
     const f = this.field;
-    const [hx, hy] = f.center(hitCell);
+    const [hx, hy] = f.center(hitCell), knolle = fid === f.knolleForm;
     const cells = f.dissolveForm(fid).sort((a, b) => {
       const [ax, ay] = f.center(a), [bx, by] = f.center(b);
       return Math.hypot(ax - hx, ay - hy) - Math.hypot(bx - hx, by - hy);
     });
     if (!cells.length) return;
-    if (!this.headless) {
+    if (!this.headless && !knolle) {
       let cx = 0, cy = 0;
       for (const c of cells) { const [x, y] = f.center(c); cx += x; cy += y; }
       cx /= cells.length; cy /= cells.length;
@@ -2960,6 +2962,7 @@ export class Game {
     // einzelne „DICK ×3“-Schriften fallen weg, die Form hat ihre eigene
     this.inForm = true;
     try { for (const c of cells) if (this.field === f && f.isAlive(c)) this.breakBlock(c); } finally { this.inForm = false; }
+    if (knolle) this.geode.burst(f);
   }
   private inForm = false;
 
@@ -3346,6 +3349,7 @@ export class Game {
     this.field = new Field(this.fieldCols(), this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(ort), undefined, this.st.layerSpan);
     this.denyFx.clear();
     this.laterHits = [];
+    this.geode.plant(); // Runde 49: vor allem anderen, was sich im neuen Feld einen Platz sucht
     this.zones.onNewField();
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
@@ -3753,6 +3757,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.klang.on && this.klang.takes()) { this.userActed(); return this.klang.click(x, y); }
+    if (this.geode.click(x, y)) { this.userActed(); return true; }
     if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
@@ -3798,6 +3803,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
     if (this.klang.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.geode.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
@@ -4451,6 +4457,7 @@ export class Game {
     this.meister.update(dt);
     this.wurm.update(dt);
     this.klang.update(dt);
+    this.geode.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
     this.stories.update(dt);
@@ -4802,6 +4809,7 @@ export class Game {
     this.life.renderSnow(ctx);
     this.monsters.render(ctx);
     this.klang.render(ctx);
+    this.geode.renderFront(ctx);
     this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
@@ -5466,6 +5474,7 @@ export class Game {
     seams.draw(ctx, f.cols, f.rows, f.left, BLOCK);
     this.renderEarthLip(ctx);
     this.build.render(ctx);
+    this.geode.render(ctx); // Runde 49
     this.digPlans.render(ctx);
     this.expedition.render(ctx);
     // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)
