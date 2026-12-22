@@ -5624,7 +5624,7 @@ export class Game {
         }
       }
     }
-    if (this.blend) this.shadeLayer.cell(ctx, i, x - BLOCK / 2, y - BLOCK / 2);
+    if (this.blend) this.shadeLayer.cell(ctx, i, x - BLOCK / 2, y - BLOCK / 2, true);
     const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
     if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
     if (rimOn) this.rim(ctx, f, i);

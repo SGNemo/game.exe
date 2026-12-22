@@ -284,6 +284,13 @@ export function soften(v: Float32Array, cols: number, rows: number): Float32Arra
   return out;
 }
 
+const SHADE_RING = 32;
+function smallCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = SHADE_SUB; c.height = SHADE_SUB;
+  return c;
+}
+
 export class ShadeLayer {
   on = true;
   private key = '';
@@ -322,13 +329,13 @@ export class ShadeLayer {
    */
   private dropChanged(nd: Float32Array, nl: Float32Array, cols: number, rows: number) {
     const od = this.dv, ol = this.lv;
-    if (od.length !== nd.length || this.cellCols !== cols) { this.cells.clear(); this.cellCols = cols; return; }
+    if (od.length !== nd.length || this.cellCols !== cols) { this.dropAll(); this.cellCols = cols; return; }
     for (let i = 0; i < nd.length; i++) {
       if (od[i] === nd[i] && ol[i] === nl[i]) continue;
       const x = i % cols, y = (i - x) / cols;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const xx = x + dx, yy = y + dy;
-        if (xx >= 0 && xx < cols && yy >= 0 && yy < rows) this.cells.delete(yy * cols + xx);
+        if (xx >= 0 && xx < cols && yy >= 0 && yy < rows) this.drop(yy * cols + xx);
       }
     }
   }
@@ -338,12 +345,41 @@ export class ShadeLayer {
    */
   private cells = new Map<number, HTMLCanvasElement | null>();
   private cellCols = 0;
-  /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). */
-  cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number) {
+  /**
+   * Leistung (Runde 47): Hier entstanden im Late-Game ~170 neue Leinwände je Bild. Jede ist für den Browser ein
+   * schweres Objekt; alle paar Sekunden hielt er dafür 100-400 ms zum Aufräumen an. Darum: nie wegwerfen, sondern
+   * wiederverwenden. `free` = gerade nicht gebrauchte Block-Bilder, `ring` = Zwischenbilder beim Malen der Feld-Kacheln
+   * (die Kachel merkt sich das Ergebnis selbst, ein eigenes Bild je Block ist dort überflüssig).
+   */
+  private free: HTMLCanvasElement[] = [];
+  private ring: HTMLCanvasElement[] = [];
+  private ringAt = 0;
+  private img: ImageData | null = null;
+  private drop(i: number) {
+    const cv = this.cells.get(i);
+    if (cv) this.free.push(cv);
+    this.cells.delete(i);
+  }
+  private dropAll() {
+    for (const cv of this.cells.values()) if (cv) this.free.push(cv);
+    this.cells.clear();
+    if (this.free.length > 512) this.free.length = 512;
+  }
+  /** Block i weich abdunkeln/aufhellen, oben links bei (L, T). `once` = wird nur in eine Feld-Kachel gemalt (nicht merken). */
+  cell(ctx: CanvasRenderingContext2D, i: number, L: number, T: number, once = false) {
     if (i >= this.dv.length) return;
     if (typeof document === 'undefined') { this.paintCell(ctx, i, L, T); return; }
     let cv = this.cells.get(i);
-    if (cv === undefined) { cv = this.paintSmall(i); this.cells.set(i, cv); }
+    if (cv === undefined) {
+      if (once) {
+        const k = this.ringAt;
+        cv = this.paintSmall(i, () => this.ring[k] ?? (this.ring[k] = smallCanvas()));
+        if (cv) this.ringAt = (k + 1) % SHADE_RING;
+      } else {
+        cv = this.paintSmall(i, () => this.free.pop() ?? smallCanvas());
+        this.cells.set(i, cv);
+      }
+    }
     if (!cv) return;
     const sm = ctx.imageSmoothingEnabled;
     if (sm) ctx.imageSmoothingEnabled = false;
@@ -351,9 +387,10 @@ export class ShadeLayer {
     if (sm) ctx.imageSmoothingEnabled = true;
   }
   /** Gleiche Werte wie `paintCell` (2-%-Stufen), dunkel und hell übereinander gemischt, als S×S-Bild. null = nichts. */
-  private paintSmall(i: number): HTMLCanvasElement | null {
+  private paintSmall(i: number, take: () => HTMLCanvasElement): HTMLCanvasElement | null {
     const cols = this.cols, rows = this.rows, x = i % cols, y = (i - x) / cols, S = SHADE_SUB;
-    const img = new ImageData(S, S), d = img.data;
+    const img = this.img ?? (this.img = new ImageData(S, S)), d = img.data;
+    d.fill(0);
     let any = false;
     for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
       const fx = x + (sx + 0.5) / S - 0.5, fy = y + (sy + 0.5) / S - 0.5;
@@ -369,8 +406,7 @@ export class ShadeLayer {
       d[o + 3] = Math.round(A * 255);
     }
     if (!any) return null;
-    const c = document.createElement('canvas');
-    c.width = S; c.height = S;
+    const c = take();
     c.getContext('2d')!.putImageData(img, 0, 0);
     return c;
   }
@@ -393,7 +429,7 @@ export class ShadeLayer {
     }
     return any;
   }
-  reset() { this.key = ''; this.cells.clear(); }
+  reset() { this.key = ''; this.dropAll(); }
 }
 
 /** Tiefe des Ausbruchs (0-2 Pixel) an Kanten-Pixel `k` der Seite `side`. */
