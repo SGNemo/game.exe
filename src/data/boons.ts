@@ -3,12 +3,23 @@
 // Wer weg ist, verliert nichts: Angebote warten (höchstens BOON_QUEUE), danach wählt das Spiel beim ältesten selbst.
 // Rein und testbar; Welt-Teil in world/game.ts (offerBoon/takeBoon), Fenster in ui/boons.ts, Wirkung in stats.ts.
 
-export type BoonRarity = 'normal' | 'selten' | 'besonders';
+export type BoonRarity = 'normal' | 'selten' | 'besonders' | 'wende';
 
 /** Dauer-Wirkung für den Lauf (je Stufe; Faktoren werden je Stufe multipliziert, Plus-Werte addiert). */
 export interface BoonFx {
   dmg?: number; ore?: number; speed?: number; bite?: number; rest?: number; xp?: number; gold?: number;
   crit?: number; luck?: number; offH?: number; extraBall?: number;
+  // Runde 46 (Kritiker-Paket 2: Boni sichtbar machen): Wendepunkte, die das Spiel sichtbar ändern
+  /** Chance je abgebautem Block, dass er explodiert (3×3, kann weitere zünden) */
+  chain?: number;
+  /** so viele Kugeln je Block statt einer (Wert wird geteilt) */
+  split?: number;
+  /** Monster kommen so viel öfter, Beute ×loot */
+  monster?: number; loot?: number;
+  /** so viele dicke Adern des besten Erzes in jeder neuen Ebene */
+  veins?: number;
+  /** Blitze je Minute in den härtesten freien Block */
+  storm?: number;
 }
 export interface BoonDef {
   id: string; name: string; text: string; rarity: BoonRarity;
@@ -28,38 +39,45 @@ export interface BoonDef {
 }
 
 export const BOONS: BoonDef[] = [
-  { id: 'hacke', name: 'Scharfe Hacken', text: 'Krümel graben 5 % stärker.', rarity: 'normal', max: 3, fx: { dmg: 1.05 }, rank: 9 },
-  { id: 'glanz', name: 'Glänzendes Erz', text: 'Alles Erz ist 5 % mehr wert.', rarity: 'normal', max: 3, fx: { ore: 1.05 }, rank: 5 },
-  { id: 'fuesse', name: 'Flinke Füße', text: 'Krümel laufen 5 % schneller.', rarity: 'normal', max: 3, fx: { speed: 1.05 }, rank: 6 },
-  { id: 'brotzeit', name: 'Brotzeit-Korb', text: 'Pausen und Schlaf sind 8 % kürzer.', rarity: 'normal', max: 2, fx: { rest: 0.92 }, rank: 5 },
-  { id: 'erzregen', name: 'Erz-Regen', text: 'Sofort Erz wie 4 Minuten Einkommen.', rarity: 'normal', max: 0, now: { oreSec: 240 }, rank: 2 },
-  { id: 'kugelregen', name: 'Kugel-Regen', text: 'Sofort 40 Kugeln in den Trichter.', rarity: 'normal', max: 0, now: { balls: 40 }, rank: 2 },
-  { id: 'funken', name: 'Funkenflug', text: '+3 % Chance auf Volltreffer.', rarity: 'selten', max: 2, fx: { crit: 0.03 }, rank: 7 },
-  { id: 'takt', name: 'Schneller Takt', text: 'Krümel hauen 4 % schneller zu.', rarity: 'selten', max: 2, fx: { bite: 0.96 }, rank: 8 },
-  { id: 'lehrling', name: 'Fleißige Lehrlinge', text: '25 % mehr Erfahrung für dein Level.', rarity: 'selten', max: 2, fx: { xp: 1.25 }, rank: 3 },
-  { id: 'schatz', name: 'Schatzkarte', text: 'Gold- und Schatzblöcke 50 % öfter.', rarity: 'selten', max: 2, fx: { gold: 1.5 }, rank: 2 },
-  { id: 'pack', name: 'Booster-Fund', text: 'Sofort ein Booster-Pack.', rarity: 'selten', max: 0, now: { packs: 1 }, needPacks: true, rank: 3 },
-  { id: 'traum', name: 'Lange Träume', text: 'Während du weg bist, zählen 2 Stunden mehr.', rarity: 'selten', max: 2, fx: { offH: 2 }, rank: 1 },
-  { id: 'riese', name: 'Riesenschritt', text: 'Krümel 15 % stärker, aber 8 % langsamer.', rarity: 'besonders', max: 1, fx: { dmg: 1.15, speed: 0.92 }, rank: 10 },
+  // Runde 46 (Kritiker-Paket 2): weniger Wahlen, dafür größere Schritte (vorher 4-8 % je Wahl, das ging im Erz-Wachstum unter)
+  { id: 'hacke', name: 'Scharfe Hacken', text: 'Krümel graben 12 % stärker.', rarity: 'normal', max: 3, fx: { dmg: 1.12 }, rank: 9 },
+  { id: 'glanz', name: 'Glänzendes Erz', text: 'Alles Erz ist 12 % mehr wert.', rarity: 'normal', max: 3, fx: { ore: 1.12 }, rank: 5 },
+  { id: 'fuesse', name: 'Flinke Füße', text: 'Krümel laufen 12 % schneller.', rarity: 'normal', max: 3, fx: { speed: 1.12 }, rank: 6 },
+  { id: 'brotzeit', name: 'Brotzeit-Korb', text: 'Pausen und Schlaf sind 18 % kürzer.', rarity: 'normal', max: 2, fx: { rest: 0.82 }, rank: 5 },
+  { id: 'erzregen', name: 'Erz-Regen', text: 'Sofort Erz wie 10 Minuten Einkommen.', rarity: 'normal', max: 0, now: { oreSec: 600 }, rank: 2 },
+  { id: 'kugelregen', name: 'Kugel-Regen', text: 'Sofort 100 Kugeln in den Trichter.', rarity: 'normal', max: 0, now: { balls: 100 }, rank: 2 },
+  { id: 'funken', name: 'Funkenflug', text: '+7 % Chance auf Volltreffer.', rarity: 'selten', max: 2, fx: { crit: 0.07 }, rank: 7 },
+  { id: 'takt', name: 'Schneller Takt', text: 'Krümel hauen 10 % schneller zu.', rarity: 'selten', max: 2, fx: { bite: 0.9 }, rank: 8 },
+  { id: 'lehrling', name: 'Fleißige Lehrlinge', text: '60 % mehr Erfahrung für dein Level.', rarity: 'selten', max: 2, fx: { xp: 1.6 }, rank: 3 },
+  { id: 'schatz', name: 'Schatzkarte', text: 'Gold- und Schatzblöcke doppelt so oft.', rarity: 'selten', max: 2, fx: { gold: 2 }, rank: 2 },
+  { id: 'pack', name: 'Booster-Fund', text: 'Sofort zwei Booster-Packs.', rarity: 'selten', max: 0, now: { packs: 2 }, needPacks: true, rank: 3 },
+  { id: 'traum', name: 'Lange Träume', text: 'Während du weg bist, zählen 3 Stunden mehr.', rarity: 'selten', max: 2, fx: { offH: 3 }, rank: 1 },
+  { id: 'riese', name: 'Riesenschritt', text: 'Krümel 30 % stärker, aber 15 % langsamer.', rarity: 'besonders', max: 1, fx: { dmg: 1.3, speed: 0.85 }, rank: 10 },
   { id: 'muenze', name: 'Münzwurf', text: 'Kopf: zwei zufällige Boni. Zahl: einer.', rarity: 'besonders', max: 0, now: { coin: true }, rank: 4 },
-  { id: 'klee', name: 'Glücksklee', text: 'Seltene Karten kommen öfter aus Packs.', rarity: 'besonders', max: 1, fx: { luck: 0.2 }, needPacks: true, rank: 3 },
-  { id: 'zwilling', name: 'Zwillingskugeln', text: '+10 % Chance, dass eine Kugel doppelt fällt.', rarity: 'besonders', max: 1, fx: { extraBall: 0.1 }, rank: 4 },
+  { id: 'klee', name: 'Glücksklee', text: 'Seltene Karten kommen deutlich öfter aus Packs.', rarity: 'besonders', max: 1, fx: { luck: 0.35 }, needPacks: true, rank: 3 },
+  { id: 'zwilling', name: 'Zwillingskugeln', text: '+25 % Chance, dass eine Kugel doppelt fällt.', rarity: 'besonders', max: 1, fx: { extraBall: 0.25 }, rank: 4 },
   // Runde 37: Boni mit Haken (spannende Entscheidung, Plus und Minus etwa gleich groß)
-  { id: 'wackel', name: 'Wilde Hacken', text: 'Krümel graben 18 % stärker, aber ihre Pausen dauern 20 % länger.', rarity: 'besonders', max: 1, fx: { dmg: 1.18, rest: 1.2 }, haken: true, rank: 0 },
-  { id: 'goldrausch', name: 'Goldrausch', text: 'Goldblöcke und Schätze doppelt so oft, aber Krümel graben 5 % schwächer.', rarity: 'besonders', max: 1, fx: { gold: 2, dmg: 0.95 }, haken: true, rank: 0 },
-  { id: 'hetze', name: 'Hetzjagd', text: 'Krümel laufen 15 % schneller, aber hauen 6 % langsamer zu.', rarity: 'besonders', max: 1, fx: { speed: 1.15, bite: 1.06 }, haken: true, rank: 0 },
-  { id: 'nachtwache', name: 'Nachtwache', text: 'Während du weg bist, zählen 3 Stunden mehr, aber Pausen dauern 10 % länger.', rarity: 'besonders', max: 1, fx: { offH: 3, rest: 1.1 }, haken: true, rank: 0 },
+  { id: 'wackel', name: 'Wilde Hacken', text: 'Krümel graben 40 % stärker, aber ihre Pausen dauern 45 % länger.', rarity: 'besonders', max: 1, fx: { dmg: 1.4, rest: 1.45 }, haken: true, rank: 0 },
+  { id: 'goldrausch', name: 'Goldrausch', text: 'Goldblöcke und Schätze dreimal so oft, aber Krümel graben 12 % schwächer.', rarity: 'besonders', max: 1, fx: { gold: 3, dmg: 0.88 }, haken: true, rank: 0 },
+  { id: 'hetze', name: 'Hetzjagd', text: 'Krümel laufen 30 % schneller, aber hauen 12 % langsamer zu.', rarity: 'besonders', max: 1, fx: { speed: 1.3, bite: 1.12 }, haken: true, rank: 0 },
+  { id: 'nachtwache', name: 'Nachtwache', text: 'Während du weg bist, zählen 5 Stunden mehr, aber Pausen dauern 20 % länger.', rarity: 'besonders', max: 1, fx: { offH: 5, rest: 1.2 }, haken: true, rank: 0 },
   // Runde 37: Zonen-Boni, passend zur Zone, in der du gerade gräbst
-  { id: 'wurzelpfad', name: 'Wurzelpfade', text: 'Krümel kennen Abkürzungen durchs Wurzelwerk: 5 % schneller.', rarity: 'selten', max: 1, fx: { speed: 1.05 }, zone: 0, rank: 6 },
-  { id: 'lehmkrug', name: 'Lehmkrüge', text: 'Jade und alles andere Erz ist 5 % mehr wert.', rarity: 'selten', max: 1, fx: { ore: 1.05 }, zone: 1, rank: 5 },
-  { id: 'tropfquelle', name: 'Tropfquelle', text: 'Frisches Quellwasser: Pausen sind 8 % kürzer.', rarity: 'selten', max: 1, fx: { rest: 0.92 }, zone: 2, rank: 5 },
-  { id: 'kristallklang', name: 'Kristallklang', text: '+3 % Chance auf Volltreffer, der Kristall singt mit.', rarity: 'selten', max: 1, fx: { crit: 0.03 }, zone: 3, rank: 7 },
-  { id: 'obsidian', name: 'Obsidian-Klingen', text: 'Scharfe Klingen aus Obsidian: Krümel graben 5 % stärker.', rarity: 'selten', max: 1, fx: { dmg: 1.05 }, zone: 4, rank: 9 },
-  { id: 'glutherz', name: 'Glutherz', text: 'Die Hitze treibt an: Krümel hauen 4 % schneller zu.', rarity: 'selten', max: 1, fx: { bite: 0.96 }, zone: 5, rank: 8 },
+  { id: 'wurzelpfad', name: 'Wurzelpfade', text: 'Krümel kennen Abkürzungen durchs Wurzelwerk: 10 % schneller.', rarity: 'selten', max: 1, fx: { speed: 1.1 }, zone: 0, rank: 6 },
+  { id: 'lehmkrug', name: 'Lehmkrüge', text: 'Jade und alles andere Erz ist 10 % mehr wert.', rarity: 'selten', max: 1, fx: { ore: 1.1 }, zone: 1, rank: 5 },
+  { id: 'tropfquelle', name: 'Tropfquelle', text: 'Frisches Quellwasser: Pausen sind 15 % kürzer.', rarity: 'selten', max: 1, fx: { rest: 0.85 }, zone: 2, rank: 5 },
+  { id: 'kristallklang', name: 'Kristallklang', text: '+6 % Chance auf Volltreffer, der Kristall singt mit.', rarity: 'selten', max: 1, fx: { crit: 0.06 }, zone: 3, rank: 7 },
+  { id: 'obsidian', name: 'Obsidian-Klingen', text: 'Scharfe Klingen aus Obsidian: Krümel graben 10 % stärker.', rarity: 'selten', max: 1, fx: { dmg: 1.1 }, zone: 4, rank: 9 },
+  { id: 'glutherz', name: 'Glutherz', text: 'Die Hitze treibt an: Krümel hauen 8 % schneller zu.', rarity: 'selten', max: 1, fx: { bite: 0.92 }, zone: 5, rank: 8 },
+  // Runde 46: Wendepunkte. Jede Wahl bietet einen an (solange es noch einen gibt); sie ändern sichtbar, wie der Lauf aussieht.
+  { id: 'kette', name: 'Kettenreaktion', text: 'Jeder Block kann explodieren (12 %) und Nachbarn mitreißen. Krümel graben 15 % schwächer.', rarity: 'wende', max: 1, fx: { chain: 0.12, dmg: 0.85 }, rank: 8 },
+  { id: 'kugelflut', name: 'Kugelflut', text: 'Doppelt so viele Kugeln auf dem Nagelbrett, zusammen 10 % mehr Erz.', rarity: 'wende', max: 1, fx: { split: 2, ore: 1.1 }, rank: 5 },
+  { id: 'monsterlauf', name: 'Monster-Lauf', text: 'Dreimal so viele Monster mit dreifacher Beute. Krümel laufen 8 % langsamer.', rarity: 'wende', max: 1, fx: { monster: 3, loot: 3, speed: 0.92 }, rank: 3 },
+  { id: 'goldadern', name: 'Goldadern', text: 'Jede neue Ebene bekommt 3 dicke Adern des besten Erzes.', rarity: 'wende', max: 1, fx: { veins: 3 }, rank: 6 },
+  { id: 'gewitter', name: 'Gewitter', text: 'Alle 12 Sekunden schlägt ein Blitz in den härtesten freien Block. Krümel graben 8 % schwächer.', rarity: 'wende', max: 1, fx: { storm: 5, dmg: 0.92 }, rank: 7 },
 ];
 export const BOON_BY_ID: Record<string, BoonDef> = Object.fromEntries(BOONS.map(b => [b.id, b]));
-export const RARITY_WEIGHT: Record<BoonRarity, number> = { normal: 6, selten: 3, besonders: 1.2 };
-export const RARITY_NAME: Record<BoonRarity, string> = { normal: 'Gewöhnlich', selten: 'Selten', besonders: 'Besonders' };
+export const RARITY_WEIGHT: Record<BoonRarity, number> = { normal: 6, selten: 3, besonders: 1.2, wende: 1 };
+export const RARITY_NAME: Record<BoonRarity, string> = { normal: 'Gewöhnlich', selten: 'Selten', besonders: 'Besonders', wende: 'Wendepunkt' };
 
 /** So viele Angebote warten höchstens; ein weiteres lässt das Spiel beim ältesten selbst wählen. */
 export const BOON_QUEUE = 3;
@@ -70,6 +88,10 @@ export interface BoonState {
   have: Record<string, number>; offers: string[][]; n: number; auto?: number;
   /** Runde 43: Lauf-Thema (ab dem 1. Kernbruch) und die angebotenen Themen, solange noch nicht gewählt */
   theme?: string; themeOffer?: string[];
+  /** Runde 46: Stand von Erz/Blöcken beim Nehmen (Id -> [Erz, Blöcke]); daraus zeigt die Karte, was der Bonus gebracht hat */
+  mark?: Record<string, [number, number]>;
+  /** Runde 46: Zähler je Wirkung (chain/split/monster/veins/storm) und Sofort-Gewinne je Id */
+  cnt?: Record<string, number>;
 }
 export const newBoons = (): BoonState => ({ have: {}, offers: [], n: 0 });
 
@@ -82,6 +104,17 @@ export function fixBoons(b: unknown): BoonState | undefined {
   const offers = Array.isArray(o.offers) ? o.offers.filter(a => Array.isArray(a)).map(a => a.filter(id => BOON_BY_ID[id])).filter(a => a.length).slice(0, BOON_QUEUE) : [];
   const out: BoonState = { have, offers, n: Math.max(0, Number(o.n) || 0), auto: Math.max(0, Number(o.auto) || 0) };
   if (typeof o.theme === 'string' && THEME_BY_ID[o.theme]) out.theme = o.theme;
+  const num = (v: unknown) => Math.max(0, Number(v) || 0);
+  if (o.mark && typeof o.mark === 'object') {
+    const m: Record<string, [number, number]> = {};
+    for (const [k, v] of Object.entries(o.mark)) if (Array.isArray(v) && (BOON_BY_ID[k] || THEME_BY_ID[k])) m[k] = [num(v[0]), num(v[1])];
+    out.mark = m;
+  }
+  if (o.cnt && typeof o.cnt === 'object') {
+    const c: Record<string, number> = {};
+    for (const [k, v] of Object.entries(o.cnt)) if (num(v) > 0) c[k] = num(v);
+    out.cnt = c;
+  }
   if (!out.theme && Array.isArray(o.themeOffer)) {
     const t = o.themeOffer.filter(id => THEME_BY_ID[id]);
     if (t.length) out.themeOffer = t;
@@ -90,12 +123,12 @@ export function fixBoons(b: unknown): BoonState | undefined {
 }
 
 /**
- * Takt: nach der 3., 5., 7. und 9. geschafften Ebene, ab der 10. nach jeder (die späten Ebenen dauern viel länger).
- * Bis zum ersten Kernbruch (Ebene ~18) sind das etwa 13 Wahlen.
+ * Takt (Runde 46, Kritiker: lieber wenige, spürbare Wahlen): nach der 3. geschafften Ebene, dann jede 4. (3, 7, 11, 15, 19 …).
+ * Bis zum ersten Kernbruch (Ebene ~18) sind das 4 Wahlen (vorher etwa 13).
  */
+export const BOON_EVERY = 4;
 export function boonDue(layersDone: number): boolean {
-  if (layersDone < 3) return false;
-  return layersDone >= 10 || layersDone % 2 === 1;
+  return layersDone >= 3 && (layersDone - 3) % BOON_EVERY === 0;
 }
 
 /** Darf dieser Bonus noch kommen? */
@@ -105,9 +138,14 @@ export function boonOpen(b: BoonDef, have: Record<string, number>, packsOn: bool
   return b.max === 0 || (have[b.id] || 0) < b.max;
 }
 
-/** Zieht bis zu n verschiedene Boni nach Seltenheit. Ein Dauer-Bonus ist immer dabei, solange es einen gibt. */
+/**
+ * Zieht bis zu n verschiedene Boni nach Seltenheit. Ein Wendepunkt ist immer dabei, solange es noch einen gibt,
+ * dazu ein Dauer-Bonus; die übrigen Plätze kommen aus den normalen Boni.
+ */
 export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: () => number, n = BOON_CHOICES, zone = -1, fav?: string[]): string[] {
-  const pool = BOONS.filter(b => boonOpen(b, have, packsOn, zone));
+  const all = BOONS.filter(b => boonOpen(b, have, packsOn, zone));
+  const turns = all.filter(b => b.rarity === 'wende');
+  const pool = all.filter(b => b.rarity !== 'wende');
   const out: string[] = [];
   const w = (b: BoonDef) => RARITY_WEIGHT[b.rarity] * (fav?.includes(b.id) ? THEME_FAV_WEIGHT : 1);
   const take = (list: BoonDef[]) => {
@@ -117,8 +155,9 @@ export function rollBoons(have: Record<string, number>, packsOn: boolean, rand: 
     for (const b of list) { r -= w(b); if (r <= 0) return b; }
     return list[list.length - 1];
   };
+  if (turns.length && n > 1) out.push(take(turns).id);
   const lasting = pool.filter(b => b.max > 0);
-  if (lasting.length) { const b = take(lasting); out.push(b.id); }
+  if (lasting.length && out.length < n) { const b = take(lasting); out.push(b.id); }
   while (out.length < n) {
     const rest = pool.filter(b => !out.includes(b.id));
     if (!rest.length) break;
@@ -158,10 +197,24 @@ export const setsOf = (id: string): BoonSet[] => BOON_SETS.filter(t => t.ids.inc
 export const setCount = (t: BoonSet, have: Record<string, number> | undefined): number => t.ids.filter(id => (have?.[id] || 0) > 0).length;
 export const setDone = (t: BoonSet, have: Record<string, number> | undefined): boolean => setCount(t, have) >= t.ids.length;
 
-export interface BoonStats { dmg: number; ore: number; speed: number; bite: number; rest: number; xp: number; gold: number; crit: number; luck: number; offH: number; extraBall: number; choices: number; nowMult: number }
-export const NO_BOONS: BoonStats = { dmg: 1, ore: 1, speed: 1, bite: 1, rest: 1, xp: 1, gold: 1, crit: 0, luck: 0, offH: 0, extraBall: 0, choices: BOON_CHOICES, nowMult: 1 };
-const MULTS = ['dmg', 'ore', 'speed', 'bite', 'rest', 'xp', 'gold'] as const;
-const ADDS = ['crit', 'luck', 'offH', 'extraBall'] as const;
+export interface BoonStats {
+  dmg: number; ore: number; speed: number; bite: number; rest: number; xp: number; gold: number; crit: number; luck: number; offH: number; extraBall: number; choices: number; nowMult: number;
+  /** Runde 46: Wendepunkte */
+  chain: number; split: number; monster: number; loot: number; veins: number; storm: number;
+}
+export const NO_BOONS: BoonStats = { dmg: 1, ore: 1, speed: 1, bite: 1, rest: 1, xp: 1, gold: 1, crit: 0, luck: 0, offH: 0, extraBall: 0, choices: BOON_CHOICES, nowMult: 1, chain: 0, split: 1, monster: 1, loot: 1, veins: 0, storm: 0 };
+const MULTS = ['dmg', 'ore', 'speed', 'bite', 'rest', 'xp', 'gold', 'monster', 'loot'] as const;
+const ADDS = ['crit', 'luck', 'offH', 'extraBall', 'chain', 'veins', 'storm'] as const;
+/** Kettenreaktion gedeckelt, sonst sprengt sich ein Feld von selbst leer */
+export const CHAIN_MAX = 0.2;
+/** höchstens so viele Ketten-Explosionen warten gleichzeitig */
+export const CHAIN_PENDING = 6;
+/** Schaden einer Ketten-Explosion je Feld (× Krümel-Schaden; Bombe = 20) */
+export const CHAIN_DMG = 10;
+/** Schaden eines Blitzes (× Krümel-Schaden) */
+export const STORM_DMG = 25;
+/** Zellen je Goldader */
+export const VEIN_SIZE = 7;
 
 /** Alle Lauf-Boni zusammengerechnet. */
 export function boonStats(have: Record<string, number> | undefined, theme?: string): BoonStats {
@@ -170,14 +223,17 @@ export function boonStats(have: Record<string, number> | undefined, theme?: stri
   if (tfx) {
     for (const k of MULTS) if (tfx[k] !== undefined) st[k] *= tfx[k]!;
     for (const k of ADDS) if (tfx[k] !== undefined) st[k] += tfx[k]!;
+    if (tfx.split) st.split = Math.max(st.split, tfx.split);
   }
-  if (!have) return st;
+  if (!have) { st.chain = Math.min(CHAIN_MAX, st.chain); return st; }
   for (const [id, n] of Object.entries(have)) {
     const fx = BOON_BY_ID[id]?.fx;
     if (!fx || !(n > 0)) continue;
     for (const k of MULTS) if (fx[k] !== undefined) st[k] *= Math.pow(fx[k]!, n);
     for (const k of ADDS) if (fx[k] !== undefined) st[k] += fx[k]! * n;
+    if (fx.split) st.split = Math.max(st.split, fx.split);
   }
+  st.chain = Math.min(CHAIN_MAX, st.chain);
   for (const t of BOON_SETS) {
     if (!setDone(t, have)) continue;
     st.choices += t.fx.choices ?? 0;
@@ -207,12 +263,15 @@ export interface RunTheme {
   rank: number;
 }
 export const RUN_THEMES: RunTheme[] = [
-  { id: 'erzrausch', name: 'Erz-Rausch', text: 'Alles Erz ist 15 % mehr wert, aber Krümel graben 10 % schwächer.', fx: { ore: 1.15, dmg: 0.9 }, boons: ['glanz', 'schatz', 'lehmkrug', 'goldrausch', 'erzregen'], color: '#ffd36a', icon: 'glanz', rank: 3 },
-  { id: 'funkenregen', name: 'Funkenregen', text: '+5 % Chance auf Volltreffer, aber Krümel hauen 6 % langsamer zu.', fx: { crit: 0.05, bite: 1.06 }, boons: ['funken', 'takt', 'kristallklang', 'hacke'], color: '#ffb347', icon: 'funken', rank: 4 },
-  { id: 'glueckstag', name: 'Glückstag', text: 'Seltene Karten öfter und mehr doppelte Kugeln, aber Krümel graben 6 % schwächer.', fx: { luck: 0.15, extraBall: 0.05, dmg: 0.94 }, boons: ['klee', 'zwilling', 'muenze', 'pack', 'kugelregen'], color: '#8fd16a', icon: 'klee', rank: 2 },
-  { id: 'wanderjahr', name: 'Wanderjahr', text: 'Krümel laufen 12 % schneller, aber ihre Pausen dauern 10 % länger.', fx: { speed: 1.12, rest: 1.1 }, boons: ['fuesse', 'brotzeit', 'hetze', 'wurzelpfad'], color: '#7ad7ff', icon: 'fuesse', rank: 5 },
-  { id: 'riesenlauf', name: 'Riesen-Lauf', text: 'Krümel graben 10 % stärker, aber laufen 10 % langsamer.', fx: { dmg: 1.1, speed: 0.9 }, boons: ['hacke', 'riese', 'wackel', 'obsidian'], color: '#e0903a', icon: 'riese', rank: 6 },
-  { id: 'traumzeit', name: 'Traumzeit', text: 'Während du weg bist, zählen 2 Stunden mehr, aber Krümel graben 4 % schwächer.', fx: { offH: 2, dmg: 0.96 }, boons: ['traum', 'nachtwache', 'brotzeit', 'tropfquelle'], color: '#c58aff', icon: 'traum', rank: 1 },
+  // Runde 46 (Kritiker-Paket 2): Plus und Minus deutlich größer, dazu meist etwas, das man sieht
+  { id: 'erzrausch', name: 'Erz-Rausch', text: 'Alles Erz ist 30 % mehr wert und jede Ebene hat eine dicke Erzader, aber Krümel graben 20 % schwächer.', fx: { ore: 1.3, veins: 1, dmg: 0.8 }, boons: ['glanz', 'schatz', 'lehmkrug', 'goldrausch', 'erzregen', 'goldadern'], color: '#ffd36a', icon: 'glanz', rank: 3 },
+  { id: 'funkenregen', name: 'Funkenregen', text: '+10 % Volltreffer und manche Blöcke explodieren, aber Krümel hauen 12 % langsamer zu.', fx: { crit: 0.1, chain: 0.05, bite: 1.12 }, boons: ['funken', 'takt', 'kristallklang', 'hacke', 'kette'], color: '#ffb347', icon: 'funken', rank: 4 },
+  { id: 'glueckstag', name: 'Glückstag', text: 'Seltene Karten viel öfter und 15 % doppelte Kugeln, aber Krümel graben 12 % schwächer.', fx: { luck: 0.3, extraBall: 0.15, dmg: 0.88 }, boons: ['klee', 'zwilling', 'muenze', 'pack', 'kugelregen', 'kugelflut'], color: '#8fd16a', icon: 'klee', rank: 2 },
+  { id: 'wanderjahr', name: 'Wanderjahr', text: 'Krümel laufen 25 % schneller, aber ihre Pausen dauern 20 % länger.', fx: { speed: 1.25, rest: 1.2 }, boons: ['fuesse', 'brotzeit', 'hetze', 'wurzelpfad'], color: '#7ad7ff', icon: 'fuesse', rank: 5 },
+  { id: 'riesenlauf', name: 'Riesen-Lauf', text: 'Krümel graben 25 % stärker, aber laufen 20 % langsamer.', fx: { dmg: 1.25, speed: 0.8 }, boons: ['hacke', 'riese', 'wackel', 'obsidian'], color: '#e0903a', icon: 'riese', rank: 6 },
+  { id: 'traumzeit', name: 'Traumzeit', text: 'Während du weg bist, zählen 4 Stunden mehr, aber Krümel graben 8 % schwächer.', fx: { offH: 4, dmg: 0.92 }, boons: ['traum', 'nachtwache', 'brotzeit', 'tropfquelle'], color: '#c58aff', icon: 'traum', rank: 1 },
+  { id: 'sturmzeit', name: 'Sturmzeit', text: 'Alle 20 Sekunden schlägt ein Blitz in den härtesten Block, aber Krümel laufen 10 % langsamer.', fx: { storm: 3, speed: 0.9 }, boons: ['gewitter', 'takt', 'funken', 'glutherz'], color: '#9ad0ff', icon: 'gewitter', rank: 3.5 },
+  { id: 'jagdzeit', name: 'Jagdzeit', text: 'Doppelt so viele Monster mit doppelter Beute, aber Pausen dauern 10 % länger.', fx: { monster: 2, loot: 2, rest: 1.1 }, boons: ['monsterlauf', 'hacke', 'riese', 'schatz'], color: '#ff8a7a', icon: 'monsterlauf', rank: 1.5 },
 ];
 export const THEME_BY_ID: Record<string, RunTheme> = Object.fromEntries(RUN_THEMES.map(t => [t.id, t]));
 /** So viel öfter kommen die Boni des Themas */
@@ -235,4 +294,37 @@ export function bestTheme(ids: string[]): string {
   let best = ids[0], r = -Infinity;
   for (const id of ids) { const t = THEME_BY_ID[id]; if (t && t.rank > r) { r = t.rank; best = id; } }
   return best;
+}
+
+// ---------------- Runde 46: Was hat der Bonus gebracht? ----------------
+// Kritiker: „Auf der Karte steht danach, was der Bonus gebracht hat.“ Grobe, ehrliche Schätzung aus dem Stand beim Nehmen.
+export interface BoonGain { kind: 'ore' | 'blocks' | 'count'; v: number; what?: string }
+/** Wie stark wirkt eine Wirkung aufs Graben-Tempo (grob: Schaden, Takt, Volltreffer, Laufen, Pausen)? */
+export function tempoFactor(fx: BoonFx): number {
+  return (fx.dmg ?? 1) / (fx.bite ?? 1) * (1 + (fx.crit ?? 0)) * Math.pow(fx.speed ?? 1, 0.5) * Math.pow(fx.rest ?? 1, -0.3);
+}
+const COUNTS: [keyof BoonFx, string, string][] = [
+  ['chain', 'chain', 'Explosionen'], ['split', 'split', 'Kugeln mehr'], ['monster', 'monster', 'Monster besiegt'], ['veins', 'veins', 'Erzadern'], ['storm', 'storm', 'Blitze'],
+];
+/** Zeilen „hat gebracht“ für einen Bonus oder ein Thema (id), mit dem Erz/Blöcke-Stand jetzt. */
+export function boonGains(id: string, b: BoonState | undefined, oreNow: number, blocksNow: number): BoonGain[] {
+  const d = BOON_BY_ID[id], t = THEME_BY_ID[id];
+  const out: BoonGain[] = [];
+  const cnt = b?.cnt ?? {};
+  if (d?.now) {
+    if (cnt['now:' + id]) out.push(d.now.balls ? { kind: 'count', v: cnt['now:' + id], what: 'Kugeln' } : d.now.packs ? { kind: 'count', v: cnt['now:' + id], what: 'Packs' } : { kind: 'ore', v: cnt['now:' + id] });
+    return out;
+  }
+  const fx = d?.fx ?? t?.fx;
+  if (!fx) return out;
+  const n = d ? Math.max(1, b?.have[id] ?? 1) : 1;
+  const m = b?.mark?.[id];
+  if (m) {
+    const ore = Math.pow(fx.ore ?? 1, n), tf = Math.pow(tempoFactor(fx), n);
+    const dOre = Math.max(0, oreNow - m[0]), dBl = Math.max(0, blocksNow - m[1]);
+    if (ore !== 1 && dOre > 0) out.push({ kind: 'ore', v: dOre * (1 - 1 / ore) });
+    if (Math.abs(tf - 1) > 0.005 && dBl > 0) { const v = Math.round(dBl * (1 - 1 / tf)); if (v) out.push({ kind: 'blocks', v }); }
+  }
+  for (const [k, key, what] of COUNTS) if (fx[k] && cnt[key]) out.push({ kind: 'count', v: cnt[key], what });
+  return out;
 }
