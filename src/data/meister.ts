@@ -10,6 +10,12 @@ import type { UpgradeDef } from './upgrades';
 export const ZUENDSCHNUR_DEPTH = 62;
 export const WUENSCHEL_DEPTH = 75;
 export const GLOCKE_DEPTH = 95;
+// Runde 45 (Paket „Rhythmus ab Lauf 3“: mehr mittelgroße Käufe für die Zeit ab 180 m)
+export const GESTEIN_DEPTH = 165;
+export const DOPPELLUNTE_DEPTH = 185;
+export const ADERNETZ_DEPTH = 205;
+/** Gesteinskunde: Krümel schaffen so viel härtere Blöcke. */
+export const reachStep = (l: number) => 1 + 0.4 * l;
 
 /** Sekunden, die die Lunte brennt, bevor es knallt (nur Zeit, kein Zufall). */
 export const FUSE_SEC = 2.5;
@@ -41,19 +47,27 @@ export const MEISTER_UPGRADES: UpgradeDef[] = [
   { id: 'kugelglocke', name: 'Kugel-Glocke', group: 'Nagelbrett', baseCost: 5e10, growth: 5, max: 5, unlockOre: 0, needDepth: GLOCKE_DEPTH, depthStep: 0,
     effect: l => l ? `alle ${fmt(bellEvery(l))} s läutet die Glocke: ${bellBalls(l)} Kugeln warten im Trichter`
       : 'Eine Glocke am Trichter schüttet Kugeln aus' },
+  { id: 'gesteinskunde', name: 'Gesteinskunde', group: 'Feld', baseCost: 3e17, growth: 5, max: 8, unlockOre: 0, needDepth: GESTEIN_DEPTH, depthStep: 0,
+    effect: l => l ? `Krümel schaffen ×${fmt(reachStep(l))} härtere Blöcke` : 'Krümel lernen, tiefes Gestein zu knacken' },
+  { id: 'doppellunte', name: 'Doppelte Lunte', group: 'Feld', baseCost: 3e18, growth: 9, max: 3, unlockOre: 0, needDepth: DOPPELLUNTE_DEPTH, depthStep: 0, needUp: 'zuendschnur',
+    effect: l => l ? `Die Zündschnur zündet ${1 + l} Ladungen auf einmal` : 'Mehrere Dynamit-Ladungen auf einmal' },
+  { id: 'adernetz', name: 'Adern-Netz', group: 'Feld', baseCost: 1e19, growth: 9, max: 3, unlockOre: 0, needDepth: ADERNETZ_DEPTH, depthStep: 0, needUp: 'wuenschelrute',
+    effect: l => l ? `Die Wünschelrute findet ${1 + l} Adern auf einmal` : 'Die Wünschelrute findet mehrere Adern auf einmal' },
 ];
 
 export interface MeisterStats {
-  dynEvery: number; dynMult: number; dynR: number;
-  rodEvery: number; rodSize: number;
+  dynEvery: number; dynMult: number; dynR: number; dynN: number;
+  rodEvery: number; rodSize: number; rodN: number;
+  reach: number;
   bellEvery: number; bellBalls: number;
 }
 
 export function meisterStats(L: (id: string) => number): MeisterStats {
   const d = L('zuendschnur'), r = L('wuenschelrute'), b = L('kugelglocke');
   return {
-    dynEvery: dynEvery(d), dynMult: dynMult(d), dynR: dynR(d),
-    rodEvery: rodEvery(r), rodSize: rodSize(r),
+    dynEvery: dynEvery(d), dynMult: dynMult(d), dynR: dynR(d), dynN: 1 + L('doppellunte'),
+    rodEvery: rodEvery(r), rodSize: rodSize(r), rodN: 1 + L('adernetz'),
+    reach: reachStep(L('gesteinskunde')),
     bellEvery: bellEvery(b), bellBalls: bellBalls(b),
   };
 }
@@ -62,7 +76,7 @@ export function meisterStats(L: (id: string) => number): MeisterStats {
 export function dynDpsUnits(m: MeisterStats): number {
   if (!m.dynEvery) return 0;
   const cells = (m.dynR * 2 + 1) ** 2;
-  return (m.dynMult * cells * 0.5) / m.dynEvery;
+  return (m.dynMult * cells * 0.5 * m.dynN) / m.dynEvery;
 }
 
 /**
@@ -70,7 +84,7 @@ export function dynDpsUnits(m: MeisterStats): number {
  * Glocke: Kugeln je Sekunde im Verhältnis zu ballsPerSec. Gedeckelt, damit der Berater nicht übertreibt.
  */
 export function meisterOreShare(m: MeisterStats, ballsPerSec: number): number {
-  const rod = m.rodEvery ? Math.min(0.15, (m.rodSize * 0.6) / m.rodEvery) : 0;
+  const rod = m.rodEvery ? Math.min(0.15, (m.rodSize * m.rodN * 0.6) / m.rodEvery) : 0;
   const bell = m.bellEvery ? Math.min(0.15, m.bellBalls / m.bellEvery / Math.max(0.5, ballsPerSec)) : 0;
   return rod + bell;
 }

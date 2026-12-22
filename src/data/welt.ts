@@ -90,6 +90,7 @@ export function doWeltenbruch(s: GameState, opts: { deep?: { kind: string; slot:
   k.shards = weltFx(s).startShards;
   k.ups = {};
   k.mem = {};
+  w.tief = Math.max(w.tief || 0, k.best);
   k.best = 0;
   syncWelt(s); // Runde 45: Welt-Ziele beginnen neu
   startRun(s); // neu starten, damit der Lauf ohne die alten Kern-Startboni beginnt

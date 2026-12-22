@@ -30,7 +30,7 @@ export class Meister {
     const g = this.g, f = g.field, m = g.st.meister;
     if (m.dynEvery > 0 && f.appear >= 1) {
       this.dynT += dt;
-      if (this.dynT >= m.dynEvery) { this.dynT -= m.dynEvery; this.place(); }
+      if (this.dynT >= m.dynEvery) { this.dynT -= m.dynEvery; for (let n = 0; n < m.dynN; n++) this.place(); }
     }
     for (const c of this.charges) c.t += dt;
     for (const c of this.charges.filter(c => c.t >= THROW_SEC + FUSE_SEC)) this.blast(c);
@@ -89,7 +89,9 @@ export class Meister {
 
   /** Wünschelrute: eine dicke Ader des besten Erzes nahe den Krümeln. */
   private dowse() {
-    const g = this.g, n = g.blocks.luckyVein(g.st.meister.rodSize);
+    const g = this.g, m = g.st.meister;
+    let n = 0;
+    for (let k = 0; k < m.rodN; k++) n += g.blocks.luckyVein(m.rodSize) ? 1 : 0;
     if (!n || g.headless) return;
     // Rute über dem Schwarm (Mitte der Krümel im Feld), schlägt aus
     const ks = g.krumel.filter(k => k.y > 0);

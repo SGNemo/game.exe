@@ -17,7 +17,7 @@ import { packCost } from './data/cards';
 import { OFFLINE_BASE, OFFLINE_MAX, OFFLINE_PER_NIGHT } from './data/afk';
 import { FIELD_UP_COLS, FIELD_UP_ROWS, STORE_BASE, fieldColsFor, fieldRowsFor, layerSpanFor } from './data/upgrades';
 import { aoeStats, type AoeStats } from './data/aoe';
-import { meisterStats, type MeisterStats } from './data/meister';
+import { meisterStats, reachStep, type MeisterStats } from './data/meister';
 import { buildStats, type BuildStats } from './data/build';
 import { expeditionStats, type ExpeditionStats } from './data/expedition';
 import { computePlinkoStats, type PlinkoStats } from './data/plinko';
@@ -370,7 +370,7 @@ export function computeStats(s: GameState): Stats {
     sleepMult: 1.6 * PAUSE_REST * Math.pow(0.8, L('well')) * Math.pow(0.85, L('rest')) * vs.sleepMult * BO.rest, // Runde 5: am Anfang länger schlafen
     warmDur: L('campfire') ? 20 + 15 * L('campfire') : 0,
     restedMult,
-    hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult,
+    hardReach: HARD_REACH * (1 + 0.3 * L('smithy')) * ks.reachMult * reachStep(L('gesteinskunde')),
     comboMult,
     torchBonus: 0.15 + 0.05 * fackler + 0.1 * L('fackelhell') + vs.torchBonus + 0.05 * R('laterne'),
     dmg,

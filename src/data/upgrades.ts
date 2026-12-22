@@ -23,7 +23,7 @@ import { AUTO_UPGRADES } from './autoshop';
 import { BEDS_PER_FLOOR, buildUnlocked, floorsBuilt, FLOOR_UPGRADE, MAX_FLOORS, VILLAGE_UPGRADES, WERK_UPGRADES, WHEEL_UPGRADES } from './village';
 import { kernStats } from './progress';
 import type { GameState } from '../state';
-import { anyBuyerActive, autoDiscount, autoPermanent, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
+import { anyBuyerActive, autoDiscount, groupUnlocked, isUnlocked, MEMORY_COST, memoryLevel } from './unlocks';
 import { playerLevel, shopLevel, tierCap } from './shop';
 import { activeChallenge } from './challenges';
 
@@ -399,7 +399,8 @@ function autoVisible(s: GameState, u: UpgradeDef): boolean {
   if (u.needUp && !(s.upgrades[u.needUp] || 0)) return false;
   if (u.needCamp && !s.exp?.campBuilt && !(s.upgrades[u.id] || 0)) return false;
   if (u.needAnyAuto && !anyBuyerActive(s)) return false;
-  if (u.autoOf && !(s.upgrades[u.id] || 0) && autoPermanent(s, u.autoOf)) return false;
+  // Runde 45: Kauf-Schalter gibt es nur im ersten Lauf, danach bringt jeder Kernbruch eine Automatik für immer
+  if (u.autoOf && u.autoOf !== 'trichter' && !(s.upgrades[u.id] || 0) && (s.kern?.count || 0) > 0) return false;
   return true;
 }
 

@@ -13,6 +13,8 @@ export interface WeltState {
   ups: Record<string, number>;
   /** meiste Kernbrüche in einer Welt (für die Anzeige) */
   bestKerns: number;
+  /** tiefster Kern aller Welten in m: hält den Laufstart auch in einer neuen Welt zäh (data/rhythm.ts) */
+  tief?: number;
   /** Runde 45: Urstaub aus Drusen (URSTAUB = 1 Urkristall), Drusen in dieser Welt und insgesamt */
   staub: number;
   drusen: number;
