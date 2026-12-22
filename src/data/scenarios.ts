@@ -23,6 +23,7 @@ export const SCENARIOS: Scenario[] = [
   { id: 'late1', name: '1 Kernbruch, 60 m', kern: 1, depth: 60, maxHours: 12 },
   { id: 'late3', name: '3 Kernbrüche, 100 m', kern: 3, depth: 100, maxHours: 16 },
   { id: 'late10', name: '10 Kernbrüche, 120 m', kern: 10, depth: 120, maxHours: 20 },
+  { id: 'welt1', name: '1 Weltenbruch, 60 m', kern: 5, depth: 60, maxHours: 20 },
   { id: 'end', name: 'Endgame 200 m (Kern-Schichten)', kern: 0, depth: 200, maxHours: 22 },
 ];
 export const SCENARIO_BY_ID: Record<string, Scenario> = Object.fromEntries(SCENARIOS.map(x => [x.id, x]));
@@ -30,7 +31,8 @@ export const SCENARIO_BY_ID: Record<string, Scenario> = Object.fromEntries(SCENA
 /** Ist der Spielstand an der Stelle des Szenarios? (Endgame: ab 10 Kernbrüchen im Lauf auf 200 m, egal wie viele genau) */
 export function scenarioReached(s: GameState, sc: Scenario): boolean {
   if (sc.id === 'end') return s.kern.count >= 10 && s.run.maxDepth >= sc.depth;
-  if (s.kern.count !== sc.kern) return false;
+  if (sc.id === 'welt1') return s.welt?.n === 1 && s.run.maxDepth >= sc.depth; // Runde 45: nach dem ersten Weltenbruch
+  if (s.kern.count !== sc.kern || (s.welt?.n || 0) > 0) return false;
   return sc.depth > 0 ? s.run.maxDepth >= sc.depth : canKernbruch(s);
 }
 

@@ -30,6 +30,6 @@ describe('Runde 45: Tiefen-Käufe', () => {
     expect([none.dynN, none.rodN, reachStep(0)]).toEqual([1, 1, 1]);
     const m = meisterStats(() => 3);
     expect([m.dynN, m.rodN]).toEqual([4, 4]);
-    expect(reachStep(5)).toBeCloseTo(3);
+    expect(reachStep(8)).toBeCloseTo(4.2);
   });
 });

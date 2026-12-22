@@ -47,11 +47,11 @@ export const MEISTER_UPGRADES: UpgradeDef[] = [
   { id: 'kugelglocke', name: 'Kugel-Glocke', group: 'Nagelbrett', baseCost: 5e10, growth: 5, max: 5, unlockOre: 0, needDepth: GLOCKE_DEPTH, depthStep: 0,
     effect: l => l ? `alle ${fmt(bellEvery(l))} s läutet die Glocke: ${bellBalls(l)} Kugeln warten im Trichter`
       : 'Eine Glocke am Trichter schüttet Kugeln aus' },
-  { id: 'gesteinskunde', name: 'Gesteinskunde', group: 'Feld', baseCost: 1e15, growth: 7, max: 5, unlockOre: 0, needDepth: GESTEIN_DEPTH, depthStep: 0,
+  { id: 'gesteinskunde', name: 'Gesteinskunde', group: 'Feld', baseCost: 3e17, growth: 5, max: 8, unlockOre: 0, needDepth: GESTEIN_DEPTH, depthStep: 0,
     effect: l => l ? `Krümel schaffen ×${fmt(reachStep(l))} härtere Blöcke` : 'Krümel lernen, tiefes Gestein zu knacken' },
-  { id: 'doppellunte', name: 'Doppelte Lunte', group: 'Feld', baseCost: 5e15, growth: 9, max: 3, unlockOre: 0, needDepth: DOPPELLUNTE_DEPTH, depthStep: 0, needUp: 'zuendschnur',
+  { id: 'doppellunte', name: 'Doppelte Lunte', group: 'Feld', baseCost: 3e18, growth: 9, max: 3, unlockOre: 0, needDepth: DOPPELLUNTE_DEPTH, depthStep: 0, needUp: 'zuendschnur',
     effect: l => l ? `Die Zündschnur zündet ${1 + l} Ladungen auf einmal` : 'Mehrere Dynamit-Ladungen auf einmal' },
-  { id: 'adernetz', name: 'Adern-Netz', group: 'Feld', baseCost: 3e16, growth: 9, max: 3, unlockOre: 0, needDepth: ADERNETZ_DEPTH, depthStep: 0, needUp: 'wuenschelrute',
+  { id: 'adernetz', name: 'Adern-Netz', group: 'Feld', baseCost: 1e19, growth: 9, max: 3, unlockOre: 0, needDepth: ADERNETZ_DEPTH, depthStep: 0, needUp: 'wuenschelrute',
     effect: l => l ? `Die Wünschelrute findet ${1 + l} Adern auf einmal` : 'Die Wünschelrute findet mehrere Adern auf einmal' },
 ];
 

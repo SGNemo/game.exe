@@ -30,6 +30,7 @@ describe('Test-Szenarien (Balancing)', () => {
   });
 
   it('Szenarien kommen in Spiel-Reihenfolge (ein Bot-Lauf speichert sie nacheinander)', () => {
-    for (let i = 1; i < SCENARIOS.length - 1; i++) expect(SCENARIOS[i].kern).toBeGreaterThanOrEqual(SCENARIOS[i - 1].kern);
+    const L = SCENARIOS.filter(x => x.id !== 'welt1'); // eigener Lauf mit Weltenbruch, kommt zuletzt
+    for (let i = 1; i < L.length - 1; i++) expect(L[i].kern).toBeGreaterThanOrEqual(L[i - 1].kern);
   });
 });

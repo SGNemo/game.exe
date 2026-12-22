@@ -10,7 +10,7 @@ export const RISE_TO = 60;
 export const EVEN_SHARE = 0.9;
 const env = Number((globalThis as { SIM_RH?: string }).SIM_RH);
 /** So stark wird der Abstand zur Härte am Rekord zusammengedrückt (0 = gar nicht, 1 = überall so hart wie dort). */
-export const FLATTEN = Number.isFinite(env) ? env : 0.4;
+export const FLATTEN = Number.isFinite(env) ? env : 0.5;
 
 /** Härte-Faktor in `depth` m, wenn der tiefste Kern bisher bei `best` m lag (0 = erster Lauf). `hp` = normale Härte. */
 export function rhythmHp(depth: number, best: number, hp: (d: number) => number): number {

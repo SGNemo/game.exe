@@ -60,6 +60,7 @@ export class DebugPanel {
     r5.appendChild(btn('Zufall', () => { seed.value = String(1 + Math.floor(Math.random() * 4)); void this.loadScenario(sel.value, Number(seed.value), m => { msg.textContent = m; }); }));
     r5.appendChild(btn('Erspielen', () => {
       const sc = SCENARIO_BY_ID[sel.value];
+      if (sc.id === 'welt1') { msg.textContent = 'geht nur über „Laden“ (npm run szenario -- --bauen --profile=welt1)'; return; }
       this.jump({ label: sc.name, done: g => scenarioReached(g.s, sc) || (sc.id !== 'end' && g.s.kern.count > sc.kern), kern: g => sc.id === 'end' || g.s.kern.count < sc.kern });
     }));
     r5.appendChild(msg);

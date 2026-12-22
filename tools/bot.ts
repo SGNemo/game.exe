@@ -48,6 +48,7 @@ const { fuseAll } = await import('../src/data/fusion');
 const { isUnlocked, AUTOMATIONS, autoUpCost, buyAutoLevel } = await import('../src/data/unlocks');
 const { fmt, fmtTime } = await import('../src/format');
 const P = await import('../src/data/progress');
+const W = await import('../src/data/welt');
 const { ULTRAS } = await import('../src/data/treasure');
 const { rankUpgrades, nextCost, totalScore } = await import('../src/data/advisor');
 const { stuckHint } = await import('../src/data/hints');
@@ -258,11 +259,22 @@ function chalLog() {
   const r = checkChallenge(s);
   if (r.length) log(`Herausforderung ${s.chal.cur}: Stufe ${s.chal.tier} (${s.run.maxDepth} m)${r.some(x => x.first) ? ' – neue Belohnung' : ''}`);
 }
+const weltJetzt = () => (flag('welt') || SAVEAT.some(x => x.id === 'welt1')) && SAVEAT.every(x => x.id === 'welt1' || savedAt.has(x.id));
 function kernbruch(why: string) {
   chalLog();
   if (process.env.CHAL) s.chal.next = process.env.CHAL;
-  const got = P.doKernbruch(s);
+  // Runde 45: --welt = Weltenbruch, sobald er geht (sonst nie), Urkristalle gleich in die billigsten Welt-Upgrades
+  const world = weltJetzt() && W.canWeltenbruch(s);
+  const got = world ? W.doWeltenbruch(s) : P.doKernbruch(s);
   if (got <= 0) return;
+  if (world) {
+    for (;;) {
+      const u = W.WELT_UPS.filter(x => W.weltUpOpen(s, x)).sort((a, b) => W.weltCost(W.weltLevel(s, a.id)) - W.weltCost(W.weltLevel(s, b.id)))[0];
+      if (!u || !W.buyWeltUp(s, u.id)) break;
+    }
+    g.refreshStats();
+    log(`*** WELTENBRUCH #${s.welt?.n}: +${got} Urkristalle · Upgrades ${JSON.stringify(s.welt?.ups)}`);
+  }
   g.restartRun();
   rateHist.length = 0; catchHist.length = 0; rateNext = t + 600; // neue Erz-Rate nach dem Kernbruch (ab 0) ist keine Explosion: 10 min Anlauf
   dugRun = 0;
@@ -517,7 +529,7 @@ try {
           log(`=== Szenario ${sc.id} gespeichert (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})`);
         }
         // schon vorbei (z. B. zu früh Kernbruch): nicht mehr erreichbar
-        for (const sc of SAVEAT) if (!savedAt.has(sc.id) && sc.id !== 'end' && s.kern.count > sc.kern) savedAt.add(sc.id);
+        for (const sc of SAVEAT) if (!savedAt.has(sc.id) && sc.id !== 'end' && sc.id !== 'welt1' && s.kern.count > sc.kern) savedAt.add(sc.id);
         if (flag('stopsaved') && savedAt.size >= SAVEAT.length) break;
       }
       sampleRate();
