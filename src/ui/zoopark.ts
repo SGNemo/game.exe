@@ -10,15 +10,17 @@ import { fmt, pct } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { GROUND_Y } from '../world/field';
-import { dayPhase, daylight } from '../world/sky';
 import { drawAnimal, idleVariant, type Pet } from '../world/zoo';
 import { isModalOpen } from './modal';
+import { glowDisc, lightMap, paintPark, type ParkLight, type ParkPlan } from './parkart';
 import { openZooAlbum } from './zoo';
 
 /** Ziel-Höhe der Szene in Pixeln (die Szene wird ganzzahlig hochskaliert). */
 const SCENE_H = 270;
 /** Tiere, die schweben statt laufen (Höhe über dem Boden). */
 const FLY: Record<string, number> = { motte: 12, libelle: 14, leerqualle: 16, himmelswal: 20, phoenix: 0 };
+/** Bildhöhe der Sheets auf der Wiese (Boden = unterste Reihe) */
+const SHEET_H: Record<string, number> = { park: 60, park_small: 16, zoo_props: 24, zoo_deco: 40, env_tree: 48, env_small: 32, flora: 16 };
 /** Zusätzliche Tiere aus der Sammlung (nur Optik, Klick streichelt das „echte“ Tier dieser Art). */
 const EXTRA_MAX = 18;
 
@@ -52,12 +54,6 @@ function rng(seed: number) {
   };
 }
 
-function mixHex(a: string, b: string, k: number): string {
-  const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const A = p(a), B = p(b);
-  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-
 class ZooPark {
   private root: HTMLDivElement;
   private cv: HTMLCanvasElement;
@@ -68,8 +64,9 @@ class ZooPark {
   private bw = 480; private bh = SCENE_H; private k = 4;
   private bg: HTMLCanvasElement | null = null;
   private bgKey = '';
-  private bgNight: HTMLCanvasElement | null = null;
-  private bgNightKey = '';
+  /** Runde 48: Licht der Laternen für Dinge und Tiere (halbe Szenen-Pixel) und Ebene, auf der die Tiere gemalt werden */
+  private lm: HTMLCanvasElement | null = null;
+  private layer = document.createElement('canvas');
   private walkers: Walker[] = [];
   private fx: Fx[] = [];
   private t = 0;
@@ -121,7 +118,7 @@ class ZooPark {
     this.populate();
     g.zoo.onGrow = id => this.grow(id);
     { const b = this.barn; this.keeper = { x: b.x + b.w + 14, y: b.y + 14, tx: b.x + b.w + 14, ty: b.y + 14, dir: 1, step: 0, wait: 1, carry: false, target: null, walking: false }; }
-    for (let i = 0; i < 3; i++) this.clouds.push({ x: Math.random() * this.bw, y: 12 + Math.random() * this.bh * 0.18, w: 30 + Math.random() * 40, v: 2 + Math.random() * 3 });
+    for (let i = 0; i < 3; i++) this.clouds.push({ x: Math.random() * this.bw, y: 2 + Math.random() * 18, w: 30 + Math.random() * 40, v: 2 + Math.random() * 3 });
     setTimeout(() => {
       if (this.closing) return;
       root.classList.add('on');
@@ -170,7 +167,7 @@ class ZooPark {
   /** Horizont (Wiese beginnt) und Teich. */
   private get hor() { return Math.round(this.bh * 0.42); }
   private get pond() { return { x: this.bw * 0.73, y: this.bh * 0.66, rx: Math.max(34, this.bw * 0.11), ry: Math.max(14, this.bh * 0.075) }; }
-  private get barn() { return { x: Math.round(this.bw * 0.13), y: this.hor + 30, w: 64, h: 40 }; }
+  private get barn() { return { x: Math.round(this.bw * 0.13), y: this.hor + 40, w: 96, h: 60 }; }
   private get den() { return { x: Math.round(this.bw * 0.43), y: this.hor + 26 }; }
 
   private walkable(x: number, y: number): boolean {
@@ -259,12 +256,11 @@ class ZooPark {
     }
     this.fx = this.fx.filter(f => f.life > 0);
     for (const c of this.clouds) { c.x += c.v * dt; if (c.x - c.w > this.bw) c.x = -c.w; }
-    // Schmetterlinge (Tag) und Glühwürmchen (Nacht)
-    const night = this.night();
-    const want = night > 0.5 ? 16 : 6;
+    // Glühwürmchen
+    const want = 16;
     while (this.bugs.length < want) this.bugs.push({ x: Math.random() * this.bw, y: this.hor + 10 + Math.random() * (this.bh - this.hor - 20), a: Math.random() * 6, c: ['#ffd0f0', '#fff2a0', '#a8e0ff', '#ffb0a0'][Math.floor(Math.random() * 4)] });
     if (this.bugs.length > want) this.bugs.length = want;
-    for (const b of this.bugs) { b.a += dt * (night > 0.5 ? 0.6 : 1.4); b.x += Math.cos(b.a * 0.7) * 10 * dt; b.y += Math.sin(b.a * 1.3) * 6 * dt; if (b.x < 0) b.x = this.bw; if (b.x > this.bw) b.x = 0; }
+    for (const b of this.bugs) { b.a += dt * 0.6; b.x += Math.cos(b.a * 0.7) * 10 * dt; b.y += Math.sin(b.a * 1.3) * 6 * dt; if (b.x < 0) b.x = this.bw; if (b.x > this.bw) b.x = 0; }
     // Kopfzeile
     if (Math.floor(this.t * 4) !== Math.floor((this.t - dt) * 4)) {
       const z = this.g.s.zoo;
@@ -334,11 +330,6 @@ class ZooPark {
     for (let k = 0; k < 12; k++) this.fx.push({ kind: 'spark', x: w.x + (Math.random() - 0.5) * 24, y: w.y - 10 - Math.random() * 14, vx: (Math.random() - 0.5) * 8, vy: -8, life: 1, max: 1, color: '#ffe8a0' });
     this.text(w.x, w.y - 34, 'Groß geworden!', '#ffd8a8');
   }
-
-  /** Größe eines Babys im Gebiet: das älteste wächst sichtbar mit. */
-
-  /** Runde 26 (Wunsch der Person: gemütlich, Nacht-Look): immer Abend bis Nacht, nie heller Tag. */
-  private night(): number { return 0.82 + 0.18 * (1 - daylight(dayPhase(this.g.time))); }
 
   /** Laternen am Weg, am Teich und am Stall (x, y = Fuß des Pfahls). */
   private get lamps(): [number, number][] {
@@ -427,77 +418,85 @@ class ZooPark {
     c.globalAlpha = 1;
   }
 
+  /** Runde 48: Landschaft im Raster der Tiere, einmal je Fenstergröße gemalt; Licht steckt schon drin. */
+  private plan(): ParkPlan {
+    const h = (n: number) => n / 2, bw = this.bw, bh = this.bh, hor = this.hor, p = this.pond, b = this.barn, gate = this.gate;
+    const lights: ParkLight[] = this.lamps.map(([x, y]) => ({ x: h(x), y: h(y), rx: 24, ry: 10, a: 0.95 }));
+    lights.push({ x: h(b.x + b.w / 2), y: h(b.y + 6), rx: 34, ry: 11, a: 0.8 }, { x: h(gate), y: h(hor + 14), rx: 30, ry: 9, a: 0.8 });
+    return {
+      w: Math.ceil(bw / 2), h: Math.ceil(bh / 2), hor: Math.round(h(hor)), gate: h(gate), lights,
+      path: y => { const k = (y * 2 - hor) / (bh - hor); return [h(gate + Math.sin(k * 3.2) * bw * 0.06 - k * bw * 0.04), h(9 + k * 20)]; },
+      pond: { x: h(p.x), y: h(p.y), rx: h(p.rx), ry: h(p.ry) },
+    };
+  }
+  private get gate() { return Math.round(this.bw * 0.26) * 2; }
+
+  private bake() {
+    const plan = this.plan(), bg = paintPark(plan);
+    const heads: ParkLight[] = this.lamps.map(([x, y]) => ({ x: x / 2, y: y / 2 - 14, rx: 24, ry: 24, a: 0.85 }));
+    const b = this.barn;
+    heads.push({ x: (b.x + b.w / 2) / 2, y: b.y / 2 - 14, rx: 40, ry: 34, a: 0.55 }, { x: this.gate / 2, y: this.hor / 2 - 8, rx: 34, ry: 28, a: 0.7 });
+    this.lm = lightMap(plan, heads);
+    const cv = document.createElement('canvas');
+    cv.width = plan.w; cv.height = plan.h;
+    const c = cv.getContext('2d')!;
+    c.imageSmoothingEnabled = false;
+    this.paintThings(c);
+    this.shade(c, plan.w, plan.h);
+    bg.getContext('2d')!.drawImage(cv, 0, 0);
+    this.bg = bg;
+  }
+
+  /** Nacht und Laternenlicht auf alles legen, was auf dieser Ebene gemalt ist (Umrisse bleiben dunkel). */
+  private shade(c: CanvasRenderingContext2D, w: number, h: number) {
+    if (!this.lm) return;
+    c.globalCompositeOperation = 'source-atop';
+    c.drawImage(this.lm, 0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
+  }
+
   private draw() {
     const c = this.ctx, bw = this.bw, bh = this.bh, t = this.t;
     this.tctx.clearRect(0, 0, this.tcv.width, this.tcv.height);
-    const night = this.night();
-    this.sky(c, night);
     const key = `${bw}x${bh}|${this.g.st.zoo.cave}|${this.g.st.zoo.tree}|${this.g.st.zoo.toys}`;
-    if (key !== this.bgKey || !this.bg) { this.bgKey = key; this.bg = this.paintBg(); }
-    // Nacht-Tönung der Landschaft (Lila, wie im Spiel), einmal je Stufe in die Kopie gemalt
-    const nk = Math.round(night * 20);
-    if (!this.bgNight || this.bgNightKey !== key + '|' + nk) {
-      this.bgNightKey = key + '|' + nk;
-      const cv = this.bgNight ?? document.createElement('canvas');
-      cv.width = bw; cv.height = bh;
-      const nc = cv.getContext('2d')!;
-      nc.clearRect(0, 0, bw, bh);
-      nc.drawImage(this.bg, 0, 0);
-      nc.globalCompositeOperation = 'multiply';
-      nc.fillStyle = mixHex('#ffffff', '#4a4088', nk / 20);
-      nc.fillRect(0, 0, bw, bh);
-      nc.globalCompositeOperation = 'destination-in';
-      nc.drawImage(this.bg, 0, 0);
-      this.bgNight = cv;
-    }
-    c.drawImage(this.bgNight, 0, 0);
-    { const gate = Math.round(bw * 0.52), fy = this.hor + 6; this.tctx.font = `${Math.round(2.6 * this.k)}px Silkscreen, monospace`; this.tctx.textAlign = 'center'; this.tctx.fillStyle = mixHex('#5a3420', '#2a1a20', night); this.tctx.fillText('TIERGARTEN', Math.round(gate * this.k), Math.round((fy - 24.6) * this.k)); }
+    if (key !== this.bgKey || !this.bg) { this.bgKey = key; this.bake(); this.layer.width = bw; this.layer.height = bh; }
+    c.imageSmoothingEnabled = false;
+    c.drawImage(this.bg!, 0, 0, this.bg!.width * 2, this.bg!.height * 2);
+    this.sky(c);
+    { this.tctx.font = `${Math.round(8 * this.k)}px Silkscreen, monospace`; this.tctx.textAlign = 'center'; this.tctx.fillStyle = '#3a1f2c'; this.tctx.fillText('TIERGARTEN', Math.round(this.gate * this.k), Math.round((this.hor + 14 - 48) * this.k), 66 * this.k); }
     this.drawPond(c, t);
-    this.drawFood(c);
-    // Tiere nach Tiefe sortiert
+    // Tiere nach Tiefe sortiert auf eine eigene Ebene, damit Nacht und Laternenlicht nur sie treffen
     const list = [...this.walkers].sort((a, b) => a.y - b.y);
-    this.groundLight(c, night);
+    for (const w of list) this.drawShadow(c, w);
+    const l = this.layer.getContext('2d')!;
+    l.imageSmoothingEnabled = false;
+    l.clearRect(0, 0, bw, bh);
+    this.drawFood(l);
     const k = this.keeper;
     let keeperDrawn = !k;
     for (const w of list) {
-      if (!keeperDrawn && k && k.y < w.y) { this.drawKeeper(c, t); keeperDrawn = true; }
-      this.drawWalker(c, w, t, night);
+      if (!keeperDrawn && k && k.y < w.y) { this.drawKeeper(l, t); keeperDrawn = true; }
+      this.drawWalker(l, w, t);
     }
-    if (!keeperDrawn) this.drawKeeper(c, t);
-    this.drawBugs(c, t, night);
-    // Nacht: Tiere leicht abdunkeln (bleiben gut erkennbar), dann Lichter
-    c.globalCompositeOperation = 'multiply';
-    c.fillStyle = mixHex('#ffffff', '#a89cd8', night);
-    c.fillRect(0, 0, bw, bh);
-    c.globalCompositeOperation = 'source-over';
-    this.lights(c, t, night);
+    if (!keeperDrawn) this.drawKeeper(l, t);
+    this.shade(l, bw, bh);
+    this.lights(c, t);
+    c.drawImage(this.layer, 0, 0);
+    this.sparks(c, t);
     for (const w of list) this.drawOver(c, w, t);
     this.drawFx(c);
   }
 
-  private sky(c: CanvasRenderingContext2D, night: number) {
-    const hor = this.hor;
-    const top = mixHex('#7ab8ec', '#0e0a28', night), low = mixHex('#d8eef0', '#4a2e62', night);
-    const gr = c.createLinearGradient(0, 0, 0, hor);
-    gr.addColorStop(0, top); gr.addColorStop(1, low);
-    c.fillStyle = gr;
-    c.fillRect(0, 0, this.bw, hor + 2);
-    // Sonne bzw. Mond
-    if (night < 0.6) { c.fillStyle = `rgba(255,236,170,${0.9 * (1 - night)})`; this.disc(c, this.bw * 0.82, hor * 0.3, 10); c.fillStyle = `rgba(255,250,220,${1 - night})`; this.disc(c, this.bw * 0.82, hor * 0.3, 7); }
-    if (night > 0.3) {
-      c.fillStyle = `rgba(200,190,255,${0.08 * night})`; this.disc(c, this.bw * 0.2, hor * 0.28, 22);
-      c.fillStyle = `rgba(200,190,255,${0.1 * night})`; this.disc(c, this.bw * 0.2, hor * 0.28, 13);
-      c.fillStyle = `rgba(240,236,255,${night})`; this.disc(c, this.bw * 0.2, hor * 0.28, 7);
-      c.fillStyle = top; this.disc(c, this.bw * 0.2 + 3, hor * 0.28 - 2, 6);
-      const r = rng(7);
-      for (let i = 0; i < 70; i++) { const x = r() * this.bw, y = r() * hor * 0.9, tw = 0.5 + 0.5 * Math.sin(this.t * (1 + r()) + i); c.fillStyle = `rgba(255,255,255,${night * 0.8 * tw})`; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
+  /** Leben am Himmel: funkelnde Sterne und ziehende Wolken (Bilder wie über dem Dorf) */
+  private sky(c: CanvasRenderingContext2D) {
+    const r = rng(7), hor = this.hor;
+    for (let i = 0; i < 26; i++) {
+      const x = Math.round(r() * this.bw / 2) * 2, y = Math.round(r() * hor * 0.28) * 2, sp = 0.5 + r() * 0.7;
+      c.fillStyle = `rgba(236,226,255,${0.35 + 0.35 * Math.sin(this.t * sp + i)})`;
+      c.fillRect(x, y, 2, 2);
+      if (i % 6 === 0) { c.fillStyle = 'rgba(190,176,240,0.28)'; c.fillRect(x - 2, y, 6, 2); c.fillRect(x, y - 2, 2, 6); }
     }
-    // Wolken
-    for (const cl of this.clouds) {
-      c.fillStyle = night > 0.5 ? `rgba(90,70,140,${0.5 * night})` : `rgba(255,255,255,${0.75 - night * 0.55})`;
-      for (let k = 0; k < 4; k++) this.disc(c, cl.x + k * cl.w / 4 - cl.w / 2, cl.y + (k % 2 ? -2 : 1), cl.w / 6 + (k === 1 || k === 2 ? 3 : 0));
-      c.fillRect(Math.round(cl.x - cl.w / 2), Math.round(cl.y), Math.round(cl.w), 4);
-    }
+    this.clouds.forEach((cl, i) => drawSprite(c, 'sky_cloud', `night_${i % 3 + 1}`, 0, Math.round(cl.x / 2) * 2, Math.round(cl.y / 2) * 2 + 12, { scale: 2, alpha: 0.55 }));
   }
 
   private disc(c: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
@@ -507,260 +506,79 @@ class ZooPark {
     }
   }
 
-  private ellipse(c: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
-    for (let y = -Math.ceil(ry); y <= Math.ceil(ry); y++) {
-      const hw = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))));
-      if (hw > 0) c.fillRect(Math.round(cx - hw), Math.round(cy + y), hw * 2, 1);
-    }
-  }
-
-  /** Feste Landschaft: Hügel, Bäume, Zaun, Wiese, Weg, Stall, Deko. Einmal je Größe gemalt. */
-  private paintBg(): HTMLCanvasElement {
-    const bw = this.bw, bh = this.bh, hor = this.hor;
-    const cv = document.createElement('canvas');
-    cv.width = bw; cv.height = bh;
-    const c = cv.getContext('2d')!;
-    const r = rng(1234);
-    // ferne Hügel (zwei Reihen)
-    const hills = (base: number, amp: number, col: string, seed: number) => {
-      const rr = rng(seed);
-      const ph = [rr() * 6, rr() * 6, rr() * 6];
-      c.fillStyle = col;
-      for (let x = 0; x < bw; x++) {
-        const h = Math.sin(x / 47 + ph[0]) * amp + Math.sin(x / 19 + ph[1]) * amp * 0.35 + Math.sin(x / 113 + ph[2]) * amp * 0.8;
-        const y = Math.round(base - h);
-        c.fillRect(x, y, 1, bh - y);
-      }
+  /** Alles, was fest auf der Wiese steht: Sprites wie im Dorf, nach Tiefe sortiert (halbe Szenen-Pixel, x = Mitte, y = Boden). */
+  private paintThings(c: CanvasRenderingContext2D) {
+    const bw = this.bw, bh = this.bh, hor = this.hor, b = this.barn, p = this.pond, gate = this.gate, st = this.g.st.zoo;
+    const things: [number, () => void][] = [];
+    const put = (sheet: string, anim: string, x: number, y: number, w: number, flip = false) => {
+      if (!hasAnim(sheet, anim)) return;
+      const X = Math.round(x / 2), Y = Math.round(y / 2);
+      things.push([Y, () => {
+        // weicher Boden-Schatten aus Pixel-Reihen
+        c.fillStyle = 'rgba(10,8,30,0.42)';
+        c.fillRect(X - Math.round(w * 0.42), Y - 1, Math.round(w * 0.84), 2); c.fillRect(X - Math.round(w * 0.32), Y + 1, Math.round(w * 0.64), 1);
+        const fh = SHEET_H[sheet];
+        drawSprite(c, sheet, anim, 0, X, Y - fh / 2, { flip });
+      }]);
     };
-    hills(hor - 26, 10, '#9cc2c0', 3);
-    hills(hor - 10, 7, '#78a87a', 9);
-    // Baumreihe auf dem Hügel
-    for (let x = 4; x < bw; x += 9 + Math.floor(r() * 10)) {
-      const y = hor - 8 - Math.round(r() * 5), rad = 4 + r() * 3;
-      c.fillStyle = '#4a7a52'; this.disc(c, x, y, rad);
-      c.fillStyle = '#5e9060'; this.disc(c, x - 1, y - 1, rad - 1.5);
-    }
-    // Wiese mit Verlauf nach vorn
-    const gr = c.createLinearGradient(0, hor, 0, bh);
-    gr.addColorStop(0, '#5f9a4e'); gr.addColorStop(1, '#7cbc58');
-    c.fillStyle = gr;
-    c.fillRect(0, hor, bw, bh - hor);
-    // weiche Mähstreifen
-    for (let y = hor + 4; y < bh; y += 10 + Math.round((y - hor) / 12)) {
-      c.fillStyle = 'rgba(255,255,220,0.05)';
-      c.fillRect(0, y, bw, 2 + Math.round((y - hor) / 40));
-    }
-    // Weg vom Tor nach vorn
-    const gate = Math.round(bw * 0.52);
-    for (let y = hor + 4; y < bh; y++) {
-      const k = (y - hor) / (bh - hor);
-      const cx = gate + Math.sin(k * 3.2) * bw * 0.06 - k * bw * 0.04;
-      const hw = 5 + k * 16;
-      c.fillStyle = '#c8b080'; c.fillRect(Math.round(cx - hw), y, Math.round(hw * 2), 1);
-      c.fillStyle = '#b09868'; c.fillRect(Math.round(cx - hw), y, 1, 1); c.fillRect(Math.round(cx + hw), y, 1, 1);
-      if (r() < 0.25) { c.fillStyle = '#e0cc9c'; c.fillRect(Math.round(cx - hw + r() * hw * 2), y, 1, 1); }
-    }
-    // Grasbüschel und Blumen
-    for (let i = 0; i < bw * 1.6; i++) {
-      const x = Math.round(r() * bw), y = Math.round(hor + 6 + r() * (bh - hor - 6));
-      const near = (y - hor) / (bh - hor);
-      c.fillStyle = r() < 0.5 ? '#4a8a40' : '#96d070';
-      c.fillRect(x, y, 1, 1 + Math.round(near * 2));
-      c.fillRect(x + 1, y + 1, 1, 1 + Math.round(near));
-      if (r() < 0.12) {
-        c.fillStyle = ['#ffe36a', '#ff9ad0', '#ffffff', '#c89aff', '#ff7a6a'][Math.floor(r() * 5)];
-        c.fillRect(x + 2, y - 1, 2, 2);
-        c.fillStyle = '#ffffff'; if (near > 0.5) c.fillRect(x + 2, y - 1, 1, 1);
-      }
-    }
-    // Zaun mit Tor
-    const fy = hor + 6;
-    for (let x = 2; x < bw; x += 12) {
-      if (Math.abs(x - gate) < 16) continue;
-      c.fillStyle = '#7a5434'; c.fillRect(x, fy - 9, 3, 12);
-      c.fillStyle = '#a87a50'; c.fillRect(x, fy - 10, 3, 1); c.fillRect(x, fy - 9, 1, 11);
-    }
-    for (const ry of [fy - 7, fy - 2]) {
-      for (let x = 0; x < bw; x++) {
-        if (Math.abs(x - gate) < 15) continue;
-        c.fillStyle = '#9a6c44'; c.fillRect(x, ry, 1, 2);
-        c.fillStyle = '#c8986a'; c.fillRect(x, ry, 1, 1);
-      }
-    }
-    // Torbogen
-    c.fillStyle = '#6a4228'; c.fillRect(gate - 16, fy - 26, 4, 30); c.fillRect(gate + 12, fy - 26, 4, 30);
-    c.fillStyle = '#9a6c44'; c.fillRect(gate - 16, fy - 26, 1, 30); c.fillRect(gate + 12, fy - 26, 1, 30);
-    c.fillStyle = '#8a5a34'; c.fillRect(gate - 20, fy - 30, 40, 7);
-    c.fillStyle = '#c89a68'; c.fillRect(gate - 20, fy - 30, 40, 1);
-    c.fillStyle = '#e8d8b0'; c.fillRect(gate - 17, fy - 28, 34, 4);
-    // Ranken mit Blüten am Bogen
-    for (let i = 0; i < 9; i++) { c.fillStyle = i % 3 ? '#5aa050' : '#ff9ad0'; c.fillRect(gate - 16 + (i % 2) * 2 + Math.floor(i / 3), fy - 20 + i * 2, 2, 2); c.fillRect(gate + 12 + ((i + 1) % 2) * 2, fy - 20 + i * 2, 2, 2); }
-    // Stall
-    this.paintBarn(c);
+    // Zaun
+    const fy = hor + 12;
+    for (let x = 24; x < bw + 24; x += 48) for (const s of [-1, 1]) { const X = gate + s * (x + 22); if (X > -30 && X < bw + 30) put('park_small', 'fence', X, fy, 0); }
+    // Schnur der Lichterkette
+    things.push([Math.round(fy / 2) + 0.1, () => {
+      c.fillStyle = '#1a1230';
+      for (const s of [-1, 1]) for (let q = 0; q < bw / 2; q++) { const n = 1 + q / 4; c.fillRect(Math.round(gate / 2 + s * (21 + q + 4)), Math.round((hor - 14) / 2 + Math.sin((n % 6) / 6 * Math.PI) * 3) - 1, 1, 1); }
+    }]);
+    put('park', 'gate', gate, hor + 16, 0);
+    put('park', 'barn', b.x + b.w / 2, b.y + 4, 56);
+    put('zoo_props', 'hay', b.x + b.w + 34, b.y + 4, 24);
+    put('zoo_props', 'hay', b.x + b.w + 62, b.y + 14, 24, true);
+    put('env_small', 'barrel', b.x - 14, b.y + 10, 14);
     // Bäume
-    this.paintTree(c, Math.round(bw * 0.94), hor + 20, 1.1, 21);
-    this.paintTree(c, Math.round(bw * 0.33), hor + 12, 0.75, 22);
-    this.paintTree(c, Math.round(bw * 0.025), bh - 18, 1.5, 23);
-    // Heu und Krippe beim Stall
-    const b = this.barn;
-    this.hay(c, b.x + b.w + 8, b.y + 4);
-    this.hay(c, b.x + b.w + 20, b.y + 7);
-    this.trough(c, b.x + b.w / 2 - 4, b.y + 18);
-    // Runde 28: Futterstelle mit Näpfen und Futtersack, Schlafplätze
-    { const [fx, fy] = this.feedSpot;
-      for (const [dx, col] of [[-20, '#e07a5a'], [18, '#7ab8e0'], [26, '#e0b0e0']] as [number, string][]) {
-        c.fillStyle = '#3a2a2a'; this.ellipse(c, fx + dx, fy + 1, 4, 1.6);
-        c.fillStyle = col; this.ellipse(c, fx + dx, fy, 4, 1.4);
-        c.fillStyle = '#d8b070'; c.fillRect(fx + dx - 2, fy - 1, 4, 1);
-      }
-      c.fillStyle = '#9a7a50'; c.fillRect(fx - 32, fy - 9, 7, 9); c.fillStyle = '#b89a6a'; c.fillRect(fx - 32, fy - 9, 7, 1); c.fillRect(fx - 31, fy - 11, 5, 2);
-      c.fillStyle = '#e8c050'; c.fillRect(fx - 30, fy - 12, 3, 1); }
-    for (const [x, y] of this.beds) this.paintBed(c, x, y, r);
+    put('env_tree', 'tree_round_1', bw * 0.95, hor + 38, 30);
+    put('env_tree', 'tree_0', bw * 0.845, hor + 18, 26);
+    put('env_tree', 'tree_2', bw * 0.36, hor + 20, 26);
+    put('env_tree', 'tree_blossom_2', bw * 0.665, hor + 24, 28);
+    put('env_tree', 'tree_round_0', bw * 0.03, hor + 50, 30);
+    put('env_small', 'bench', p.x + 10, p.y - p.ry - 8, 24);
+    // Futterstelle
+    const [fx, fy2] = this.feedSpot;
+    put('zoo_props', 'trough', fx, fy2 + 6, 22);
+    put('park_small', 'bowls', fx + 62, fy2 + 8, 24);
+    put('park_small', 'sack', fx - 50, fy2 + 4, 14);
+    this.beds.forEach(([x, y], i) => put('park_small', `bed_${i % 3}`, x, y + 6, 24));
     // Deko-Upgrades
-    const st = this.g.st.zoo;
-    if (st.cave > 0) this.paintDen(c, st.cave);
-    if (st.tree > 0) this.paintClimb(c, st.tree);
-    if (st.toys > 0) this.paintToys(c);
-    // Steine am Teich
-    const p = this.pond;
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + r() * 0.3;
-      const x = p.x + Math.cos(a) * (p.rx + 3), y = p.y + Math.sin(a) * (p.ry + 2);
-      c.fillStyle = '#8a8a96'; this.ellipse(c, x, y + 1, 3 + r() * 2, 2);
-      c.fillStyle = '#b8b8c4'; c.fillRect(Math.round(x - 1), Math.round(y - 0.5), 2, 1);
-    }
-    // Laternenpfähle (Licht kommt in lights)
-    for (const [lx, ly] of this.lamps) {
-      c.fillStyle = '#3a2a2a'; c.fillRect(lx - 1, ly - 22, 2, 22); c.fillRect(lx - 2, ly - 1, 4, 1);
-      c.fillStyle = '#5a4436'; c.fillRect(lx - 1, ly - 22, 1, 21);
-      c.fillStyle = '#2a1e22'; c.fillRect(lx - 3, ly - 28, 6, 1); c.fillRect(lx - 2, ly - 29, 4, 1);
-      c.fillStyle = '#3a2a2a'; c.fillRect(lx - 3, ly - 27, 1, 5); c.fillRect(lx + 2, ly - 27, 1, 5); c.fillRect(lx - 3, ly - 22, 6, 1);
-    }
-    // Schilf links am Teich
-    for (let i = 0; i < 7; i++) {
-      const x = Math.round(p.x - p.rx + 2 + i * 2), y = Math.round(p.y - 2 + (i % 3));
-      c.fillStyle = '#4a7a3a'; c.fillRect(x, y - 10 - (i % 3) * 2, 1, 11 + (i % 3) * 2);
-      if (i % 2 === 0) { c.fillStyle = '#7a5234'; c.fillRect(x, y - 13 - (i % 3) * 2, 1, 4); }
-    }
-    return cv;
+    if (st.cave > 0) put('zoo_deco', `cave_${Math.min(3, st.cave)}`, this.den.x, this.den.y + 12, 30);
+    if (st.tree > 0) put('zoo_deco', `tree_${Math.min(3, st.tree)}`, bw * 0.93, hor + 96, 18);
+    if (st.toys > 0) put('zoo_deco', 'toybox', bw * 0.27, bh - 34, 20);
+    // Schilf und Stauden am Teich, Kleinkram im Gras
+    for (const [dx, dy, a] of [[-0.98, -0.25, 'reeds'], [-1.02, 0.2, 'reeds'], [0.98, 0.2, 'tuft_tall'], [-0.7, 0.86, 'flower_blue'], [0.55, -0.95, 'tuft_tall']] as [number, number, string][]) put('flora', a, p.x + dx * p.rx, p.y + dy * p.ry + 10, 0);
+    for (const [x, y, a] of [[0.05, 0.86, 'bush'], [0.965, 0.93, 'bush'], [0.44, 0.93, 'flower_pink'], [0.185, 0.97, 'shroom_red'], [0.56, 0.965, 'clover_patch'], [0.9, 0.6, 'flower_gold'], [0.37, 0.6, 'rock'], [0.8, 0.95, 'rock']] as [number, number, string][]) put('flora', a, bw * x, bh * y, 0);
+    for (const [lx, ly] of this.lamps) put('env_small', 'lamp', lx, ly, 8);
+    things.sort((a, z) => a[0] - z[0]);
+    for (const [, f] of things) f();
   }
 
-  private paintBarn(c: CanvasRenderingContext2D) {
-    const b = this.barn, x = b.x, y = b.y;
-    // Wand
-    c.fillStyle = '#a84a3a'; c.fillRect(x, y - 26, b.w, 26);
-    for (let i = 0; i < b.w; i += 4) { c.fillStyle = '#93402f'; c.fillRect(x + i, y - 26, 1, 26); }
-    c.fillStyle = '#c86a50'; c.fillRect(x, y - 26, b.w, 1);
-    // Dach
-    for (let i = 0; i < 16; i++) { c.fillStyle = i < 2 ? '#e8d8c0' : i % 4 === 0 ? '#5a3a30' : '#6a4638'; c.fillRect(x - 5 + i, y - 27 - i, b.w + 10 - i * 2, 1); }
-    // Tor mit weißem Kreuz
-    const dx = x + b.w / 2 - 10;
-    c.fillStyle = '#5a2a20'; c.fillRect(dx, y - 18, 20, 18);
-    c.fillStyle = '#f0e8d8'; c.fillRect(dx, y - 18, 20, 1); c.fillRect(dx, y - 18, 1, 18); c.fillRect(dx + 19, y - 18, 1, 18); c.fillRect(dx + 9, y - 18, 2, 18);
-    for (let i = 0; i < 9; i++) { c.fillRect(dx + 1 + i, y - 17 + i * 2, 1, 1); c.fillRect(dx + 18 - i, y - 17 + i * 2, 1, 1); }
-    // Seitenfenster (leuchten nachts, Licht in lights)
-    for (const wx of [x + 5, x + b.w - 13]) { c.fillStyle = '#3a2018'; c.fillRect(wx, y - 20, 8, 7); c.fillStyle = '#f0e8d8'; c.fillRect(wx, y - 21, 8, 1); }
-    // Fenster oben
-    c.fillStyle = '#3a2018'; c.fillRect(x + b.w / 2 - 4, y - 35, 8, 6);
-    c.fillStyle = '#ffd88a'; c.fillRect(x + b.w / 2 - 3, y - 34, 6, 4);
-    c.fillStyle = '#f0e8d8'; c.fillRect(x + b.w / 2 - 4, y - 36, 8, 1);
-    // Schatten am Boden
-    c.fillStyle = 'rgba(20,40,20,0.25)'; c.fillRect(x - 2, y, b.w + 6, 2);
-  }
-
-  private paintTree(c: CanvasRenderingContext2D, x: number, y: number, s: number, seed: number) {
-    const r = rng(seed);
-    c.fillStyle = 'rgba(20,40,20,0.25)'; this.ellipse(c, x + 2, y, 16 * s, 4 * s);
-    c.fillStyle = '#6a4a30'; c.fillRect(Math.round(x - 3 * s), Math.round(y - 20 * s), Math.round(6 * s), Math.round(20 * s));
-    c.fillStyle = '#8a6440'; c.fillRect(Math.round(x - 3 * s), Math.round(y - 20 * s), Math.max(1, Math.round(2 * s)), Math.round(20 * s));
-    const blobs: [number, number, number][] = [];
-    for (let i = 0; i < 9; i++) blobs.push([x + (r() - 0.5) * 30 * s, y - 28 * s - r() * 20 * s, (7 + r() * 6) * s]);
-    for (const [bx, by, br] of blobs) { c.fillStyle = '#3a6a3a'; this.disc(c, bx, by, br); }
-    for (const [bx, by, br] of blobs) { c.fillStyle = '#4e8a48'; this.disc(c, bx - 1, by - 1, br - 1.5); }
-    for (const [bx, by, br] of blobs) { c.fillStyle = '#6aa858'; this.disc(c, bx - br * 0.35, by - br * 0.4, br * 0.45); }
-    for (let i = 0; i < 6 * s; i++) { c.fillStyle = r() < 0.5 ? '#ff9ad0' : '#ffe36a'; const [bx, by, br] = blobs[Math.floor(r() * blobs.length)]; c.fillRect(Math.round(bx + (r() - 0.5) * br), Math.round(by + (r() - 0.5) * br), 2, 2); }
-  }
-
-  /** Runde 28: Strohnest mit Kissen und Decke. */
-  private paintBed(c: CanvasRenderingContext2D, x: number, y: number, r: () => number) {
-    c.fillStyle = '#6a4a20'; this.ellipse(c, x, y + 1, 12, 4);
-    c.fillStyle = '#b8902a'; this.ellipse(c, x, y, 11, 3.5);
-    c.fillStyle = '#d8b040'; this.ellipse(c, x - 1, y - 1, 8, 2);
-    for (let i = 0; i < 8; i++) { c.fillStyle = r() < 0.5 ? '#f0d070' : '#8a6420'; c.fillRect(Math.round(x - 11 + r() * 22), Math.round(y - 3 + r() * 5), 2, 1); }
-    const cols = [['#7a5aa8', '#a88ad8'], ['#a85a7a', '#e08ab0'], ['#4a7a9a', '#7ab0d0']][Math.floor(r() * 3)];
-    c.fillStyle = cols[0]; c.fillRect(x + 1, y - 2, 9, 4);
-    c.fillStyle = cols[1]; for (let i = 0; i < 9; i += 3) c.fillRect(x + 1 + i, y - 2, 1, 4); c.fillRect(x + 1, y, 9, 1);
-    c.fillStyle = '#f0e8f0'; c.fillRect(x - 9, y - 3, 5, 3); c.fillStyle = '#c8c0d8'; c.fillRect(x - 9, y - 1, 5, 1);
-  }
-
-  private hay(c: CanvasRenderingContext2D, x: number, y: number) {
-    c.fillStyle = '#b8902a'; c.fillRect(x - 7, y - 9, 14, 9);
-    c.fillStyle = '#e8c050'; c.fillRect(x - 7, y - 9, 14, 2); c.fillRect(x - 7, y - 9, 1, 9);
-    c.fillStyle = '#8a6420'; c.fillRect(x - 7, y - 5, 14, 1); c.fillRect(x + 6, y - 9, 1, 9);
-    c.fillStyle = '#f8e08a'; c.fillRect(x - 4, y - 10, 2, 1); c.fillRect(x + 2, y - 10, 1, 1);
-  }
-
-  private trough(c: CanvasRenderingContext2D, x: number, y: number) {
-    c.fillStyle = '#6a4228'; c.fillRect(x - 12, y - 6, 24, 6); c.fillRect(x - 11, y, 2, 3); c.fillRect(x + 9, y, 2, 3);
-    c.fillStyle = '#9a6c44'; c.fillRect(x - 12, y - 6, 24, 1);
-  }
-
-  private paintDen(c: CanvasRenderingContext2D, lv: number) {
-    const d = this.den, s = 0.8 + Math.min(3, lv) * 0.15;
-    c.fillStyle = '#7a6a5a'; this.ellipse(c, d.x, d.y, 20 * s, 12 * s);
-    c.fillStyle = '#9a8a76'; this.ellipse(c, d.x - 2, d.y - 2, 17 * s, 10 * s);
-    c.fillStyle = '#5aa050'; this.ellipse(c, d.x - 3, d.y - 9 * s, 14 * s, 4 * s);
-    c.fillStyle = '#7ac060'; this.ellipse(c, d.x - 5, d.y - 10 * s, 9 * s, 2.5 * s);
-    c.fillStyle = '#2a1e1a'; this.ellipse(c, d.x + 2, d.y + 2, 7 * s, 6 * s);
-    c.fillStyle = '#3a2a22'; c.fillRect(Math.round(d.x - 5 * s), Math.round(d.y + 7 * s), Math.round(14 * s), 2);
-    if (lv >= 3) { c.fillStyle = '#ffd88a'; c.fillRect(d.x + 10, d.y - 6, 2, 3); }
-  }
-
-  private paintClimb(c: CanvasRenderingContext2D, lv: number) {
-    const x = Math.round(this.bw * 0.6), y = this.hor + 34;
-    c.fillStyle = '#6a4a30'; c.fillRect(x - 2, y - 40, 5, 40);
-    c.fillStyle = '#8a6440'; c.fillRect(x - 2, y - 40, 2, 40);
-    for (let i = 0; i < Math.min(3, lv); i++) {
-      const py = y - 12 - i * 11, side = i % 2 ? 1 : -1;
-      c.fillStyle = '#a87a50'; c.fillRect(x + (side < 0 ? -14 : 2), py, 14, 3);
-      c.fillStyle = '#c89a68'; c.fillRect(x + (side < 0 ? -14 : 2), py, 14, 1);
-      c.fillStyle = '#d8c8a0'; for (let k = 0; k < 7; k++) c.fillRect(x + (side < 0 ? -13 : 3) + k * 2, py + 3, 1, 1);
-    }
-    c.fillStyle = '#4e8a48'; this.disc(c, x, y - 44, 9); c.fillStyle = '#6aa858'; this.disc(c, x - 2, y - 46, 5);
-  }
-
-  private paintToys(c: CanvasRenderingContext2D) {
-    const x = Math.round(this.bw * 0.27), y = this.bh - 34;
-    c.fillStyle = '#8a5a34'; c.fillRect(x - 9, y - 9, 18, 9);
-    c.fillStyle = '#c89a68'; c.fillRect(x - 9, y - 9, 18, 1); c.fillRect(x - 10, y - 11, 20, 2);
-    c.fillStyle = '#ff6a6a'; this.disc(c, x - 3, y - 12, 3); c.fillStyle = '#6ac8ff'; this.disc(c, x + 4, y - 12, 2.5);
-    c.fillStyle = '#ff5a5a'; this.disc(c, x + 16, y - 3, 3.5); c.fillStyle = '#ffffff'; c.fillRect(x + 13, y - 4, 7, 1);
-  }
-
+  /** Leben im Teich: Glitzer-Striche, Ringe und Seerosen (das Wasser selbst liegt im Bild) */
   private drawPond(c: CanvasRenderingContext2D, t: number) {
-    const p = this.pond, night = this.night();
-    c.fillStyle = mixHex('#3a6a8a', '#1a1a3a', night); this.ellipse(c, p.x, p.y, p.rx + 1, p.ry + 1);
-    c.fillStyle = mixHex('#5a9ac8', '#1e2450', night); this.ellipse(c, p.x, p.y, p.rx - 1, p.ry - 1);
-    c.fillStyle = mixHex('#7ab8e0', '#262e60', night); this.ellipse(c, p.x - 3, p.y - 2, p.rx * 0.7, p.ry * 0.55);
-    // Glitzern
-    for (let i = 0; i < 6; i++) {
-      const ph = (t * 0.4 + i * 0.37) % 1;
-      const x = p.x - p.rx * 0.6 + ((i * 37) % 100) / 100 * p.rx * 1.2, y = p.y - p.ry * 0.5 + ((i * 53) % 100) / 100 * p.ry;
-      c.fillStyle = `rgba(220,215,255,${(0.6 - 0.35 * night) * Math.sin(ph * Math.PI)})`;
-      c.fillRect(Math.round(x), Math.round(y), 3, 1);
+    const p = this.pond, e = (n: number) => Math.round(n / 2) * 2;
+    for (let i = 0; i < 12; i++) {
+      const ph = (t * 0.16 + i * 0.37) % 1, n = Math.floor(t * 0.16 + i * 0.37);
+      const a = ((i * 37 + n * 61) % 100) / 100, b = ((i * 53 + n * 29) % 100) / 100;
+      const y = e(p.y + (b - 0.5) * p.ry * 1.5), hw = p.rx * 0.8 * Math.sqrt(Math.max(0, 1 - ((y - p.y) / p.ry) ** 2));
+      c.fillStyle = `rgba(168,176,232,${0.34 * Math.sin(ph * Math.PI)})`;
+      c.fillRect(e(p.x + (a * 2 - 1) * hw) - 4, y, 6 + (i % 3) * 2, 2);
     }
-    // Seerosen
-    for (const [dx, dy] of [[0.35, 0.2], [-0.2, 0.35], [0.5, -0.25]]) {
-      const x = p.x + dx * p.rx + Math.sin(t * 0.5 + dx * 9) * 1, y = p.y + dy * p.ry;
-      c.fillStyle = mixHex('#4a9a4a', '#2a4a3a', night); this.ellipse(c, x, y, 4, 2);
-      c.fillStyle = mixHex('#6ac060', '#3a6a4a', night); c.fillRect(Math.round(x - 2), Math.round(y - 1), 3, 1);
-      if (dx > 0.3) { c.fillStyle = '#ffb0d8'; c.fillRect(Math.round(x), Math.round(y - 2), 2, 2); c.fillStyle = '#fff0f8'; c.fillRect(Math.round(x), Math.round(y - 2), 1, 1); }
+    // Ring, wo ein Fisch schnappt: vier Bögen aus Pixeln
+    const ph = (t * 0.3) % 1, rx = 3 + ph * 16, ry = 1 + ph * 6, qx = e(p.x + p.rx * 0.2), qy = e(p.y + 2);
+    c.fillStyle = `rgba(170,180,235,${0.4 * (1 - ph)})`;
+    for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; if (i % 5 === 4) continue; c.fillRect(e(qx + Math.cos(a) * rx), e(qy + Math.sin(a) * ry), 2, 2); }
+    for (const [dx, dy, f] of [[0.42, 0.3, 1], [-0.28, 0.42, 0], [0.56, -0.3, 0], [-0.52, -0.1, 1]]) {
+      const x = e(p.x + dx * p.rx + Math.sin(t * 0.5 + dx * 9)), y = e(p.y + dy * p.ry);
+      const px = (a: number, b: number, w: number, col: string) => { c.fillStyle = col; c.fillRect(x + a * 2, y + b * 2, w * 2, 2); };
+      px(-3, 0, 7, '#0d1c30'); px(-2, 1, 5, '#0d1c30'); px(-2, -1, 5, '#2f5e50'); px(-3, 0, 6, '#24493f'); px(-1, -1, 2, '#4a8062'); px(1, 0, 1, '#0d1c30');
+      if (f) { px(-1, -2, 3, '#9a5a88'); px(0, -3, 1, '#d892b4'); px(0, -2, 1, '#e8cc7c'); }
     }
-    // Ringe
-    const ph = (t * 0.35) % 1;
-    c.strokeStyle = `rgba(200,200,255,${0.3 * (1 - ph)})`;
-    c.lineWidth = 1;
-    c.beginPath(); c.ellipse(Math.round(p.x + p.rx * 0.2) + 0.5, Math.round(p.y) + 0.5, 2 + ph * 10, 1 + ph * 4, 0, 0, Math.PI * 2); c.stroke();
   }
 
   private drawFood(c: CanvasRenderingContext2D) {
@@ -771,7 +589,14 @@ class ZooPark {
     for (let k = 0; k < Math.min(9, z.food); k++) { c.fillStyle = cols[k % 3]; c.fillRect(Math.round(x - 10 + k * 2.3), y - 8 - (k % 2), 2, 2); }
   }
 
-  private drawWalker(c: CanvasRenderingContext2D, w: Walker, t: number, night: number) {
+  /** Schatten im Gras: drei Pixel-Reihen */
+  private drawShadow(c: CanvasRenderingContext2D, w: Walker) {
+    const r = Math.round((ANIMAL_BY_ID[w.id].shape === 'big' ? 9 : 7) * (w.baby ? 0.6 : 1) * (FLY[w.id] ? 0.7 : 1)), x = Math.round(w.x / 2) * 2, y = Math.round(w.y / 2) * 2;
+    c.fillStyle = 'rgba(8,8,28,0.4)';
+    c.fillRect(x - r * 2 + 2, y - 2, r * 4 - 4, 2); c.fillRect(x - r * 2, y, r * 4, 2); c.fillRect(x - r * 2 + 4, y + 2, r * 4 - 8, 2);
+  }
+
+  private drawWalker(c: CanvasRenderingContext2D, w: Walker, t: number) {
     const a = ANIMAL_BY_ID[w.id];
     const p = this.realPet(w);
     const sleep = (p?.sleep ?? 0) > 0.5;
@@ -780,11 +605,6 @@ class ZooPark {
     const s = w.baby ? 0.6 : 1;
     const bob = fly && !sleep ? Math.sin(t * 2 + w.phase) * 2 : 0;
     const fy = w.y - (sleep ? Math.min(fly, 4) : fly) + bob;
-    // Schatten
-    c.fillStyle = 'rgba(20,40,20,0.3)';
-    this.ellipse(c, w.x, w.y + 1, (a.shape === 'big' ? 10 : 7) * s * (fly ? 0.7 : 1), 2 * s);
-    const glowC = NIGHT_GLOW[w.id];
-    if (glowC && night > 0.3) { c.fillStyle = `rgba(${glowC},${0.18 * night})`; this.disc(c, w.x, fy - 10 * s, 16 * s); }
     const anim = sleep ? '_sleep' : happy ? '_happy' : w.speed > 0 ? '_walk' : w.eat > 0 ? '_sniff' : idleVariant(w.id, t + w.phase);
     const sheet = 'tier_' + w.id;
     const babyAnim = w.id + '_baby' + anim;
@@ -803,7 +623,7 @@ class ZooPark {
   private drawKeeper(c: CanvasRenderingContext2D, t: number) {
     const k = this.keeper!;
     const x = Math.round(k.x), y = Math.round(k.y);
-    c.fillStyle = 'rgba(20,40,20,0.3)'; this.ellipse(c, x, y + 1, 6, 1.5);
+    c.fillStyle = 'rgba(8,8,28,0.5)'; c.fillRect(x - 8, y, 16, 2); c.fillRect(x - 10, y - 2, 20, 2);
     const anim = k.carry ? 'carry_b' : k.walking ? 'walk_b' : k.target && k.wait > 0 ? 'idle_b' : 'lantern_b';
     const sheet = anim === 'carry_b' || anim === 'lantern_b' ? 'villager_job' : 'villager';
     if (hasAnim(sheet, anim)) drawSprite(c, sheet, anim, t, x, y - 12, { flip: k.dir < 0, scale: 2 });
@@ -848,92 +668,45 @@ class ZooPark {
     }
   }
 
-  private drawBugs(c: CanvasRenderingContext2D, t: number, night: number) {
-    for (const b of this.bugs) {
-      if (night > 0.5) continue;
-      const flap = Math.sin(t * 14 + b.a * 5) > 0;
-      c.fillStyle = b.c;
-      c.fillRect(Math.round(b.x) - 1, Math.round(b.y), 1, flap ? 2 : 1);
-      c.fillRect(Math.round(b.x) + 1, Math.round(b.y), 1, flap ? 2 : 1);
-      c.fillStyle = '#3a2a3a'; c.fillRect(Math.round(b.x), Math.round(b.y), 1, 2);
-    }
+  /** Weicher Schein in Pixeln (Radius in halben Szenen-Pixeln) */
+  private glow(c: CanvasRenderingContext2D, x: number, y: number, r: number, col: string, a: number) {
+    const g = glowDisc(r, col);
+    c.globalAlpha = a;
+    c.drawImage(g, Math.round(x / 2 - r) * 2, Math.round(y / 2 - r) * 2, g.width * 2, g.height * 2);
+    c.globalAlpha = 1;
   }
 
-  private lights(c: CanvasRenderingContext2D, t: number, night: number) {
-    const op = c.globalCompositeOperation;
+  /** Schein der Lampen hinter den Tieren (das Licht am Boden steckt schon im Bild) */
+  private lights(c: CanvasRenderingContext2D, t: number) {
     c.globalCompositeOperation = 'lighter';
-    // Glühwürmchen
-    for (const b of this.bugs) {
-      const a = 0.5 + 0.5 * Math.sin(t * 2 + b.a * 3);
-      c.fillStyle = `rgba(200,255,120,${0.12 * a * night})`; this.disc(c, b.x, b.y, 4);
-      c.fillStyle = `rgba(230,255,170,${0.9 * a * night})`; c.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
+    for (const [lx, ly] of this.lamps) this.glow(c, lx, ly - 52, 20, '255,176,96', 0.3 + 0.03 * Math.sin(t * 1.3 + lx));
+    const b = this.barn, m = b.x + b.w / 2;
+    this.glow(c, m, b.y - 88, 13, '255,176,96', 0.34);
+    for (const s of [-1, 1]) { this.glow(c, m + s * 36, b.y - 30, 11, '255,176,96', 0.32); this.glow(c, this.gate + s * 37, this.hor - 20, 13, '255,176,96', 0.34); }
+    // Lichterkette: hängt in Bögen am Zaun, die Birnchen atmen ruhig
+    const cols = ['255,140,170', '255,206,110', '150,200,255', '180,240,150'];
+    for (const s of [-1, 1]) for (let n = 1; ; n++) {
+      const x = this.gate + s * (42 + n * 8);
+      if (x < 0 || x > this.bw) break;
+      if (x > b.x - 20 && x < b.x + b.w + 20) continue;
+      const y = this.hor - 14 + Math.round(Math.sin((n % 6) / 6 * Math.PI) * 3) * 2, col = cols[n % 4], a = 0.8 + 0.2 * Math.sin(t * 0.9 + n * 1.7);
+      this.glow(c, x, y, 3, col, 0.3 * a);
+      c.fillStyle = `rgba(${col},${0.85 * a})`; c.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, 2, 2);
     }
-    // Laternen: Glas + Schein
-    for (const [lx, ly] of this.lamps) {
-      const fl = 0.92 + 0.08 * Math.sin(t * 3 + lx);
-      c.fillStyle = `rgba(255,170,90,${0.07 * night * fl})`; this.disc(c, lx, ly - 25, 20);
-      c.fillStyle = `rgba(255,200,120,${0.12 * night * fl})`; this.disc(c, lx, ly - 25, 10);
-      c.fillStyle = `rgba(255,226,150,${night})`; c.fillRect(lx - 2, ly - 27, 4, 5);
-      c.fillStyle = `rgba(255,250,220,${night})`; c.fillRect(lx - 1, ly - 26, 2, 2);
-    }
-    // Lichterkette am Zaun (durchhängend zwischen den Pfosten)
-    { const fy0 = this.hor + 6, gate0 = Math.round(this.bw * 0.52), cols = ['255,140,170', '255,214,110', '150,210,255', '190,255,150'];
-      for (let x = 2, n = 0; x < this.bw; x += 4, n++) {
-        if (Math.abs(x - gate0) < 18) continue;
-        const sag = Math.sin(((x - 2) % 12) / 12 * Math.PI) * 2;
-        const y = Math.round(fy0 - 9 + sag), col = cols[n % 4];
-        const tw = 0.75 + 0.25 * Math.sin(t * 1.5 + n * 1.7);
-        c.fillStyle = `rgba(${col},${0.16 * night * tw})`; this.disc(c, x, y + 1, 2.5);
-        c.fillStyle = `rgba(${col},${0.95 * night * tw})`; c.fillRect(x, y + 1, 1, 1);
-      } }
-    // Stallfenster, Laternen am Tor
-    const b = this.barn, gate = Math.round(this.bw * 0.52), fy = this.hor + 6;
-    const warm = (x: number, y: number, r: number, a: number) => {
-      c.fillStyle = `rgba(255,190,110,${a * 0.08 * night})`; this.disc(c, x, y, r);
-      c.fillStyle = `rgba(255,210,140,${a * 0.14 * night})`; this.disc(c, x, y, r * 0.55);
-    };
-    warm(b.x + b.w / 2, b.y - 32, 18, 1);
-    warm(gate - 14, fy - 30, 16, 1);
-    warm(gate + 14, fy - 30, 16, 1);
-    c.fillStyle = `rgba(255,230,160,${night})`;
-    c.fillRect(gate - 15, fy - 33, 2, 3); c.fillRect(gate + 13, fy - 33, 2, 3);
-    c.fillRect(b.x + b.w / 2 - 3, b.y - 34, 6, 4);
-    for (const wx of [b.x + 5, b.x + b.w - 13]) {
-      c.fillStyle = `rgba(255,190,110,${0.1 * night})`; this.disc(c, wx + 4, b.y - 17, 9);
-      c.fillStyle = `rgba(255,214,140,${night})`; c.fillRect(wx + 1, b.y - 19, 6, 5);
-      c.fillStyle = `rgba(120,60,40,${night})`; c.fillRect(wx + 4, b.y - 19, 1, 5); c.fillRect(wx + 1, b.y - 17, 6, 1);
-    }
-    // Laterne des Tierpflegers
-    if (this.keeper) {
-      const k = this.keeper, lx = k.x + (k.carry ? 0 : k.dir * 6), ly = k.y - 10;
-      c.fillStyle = `rgba(255,180,100,${0.08 * night})`; this.disc(c, lx, ly, 16);
-      c.fillStyle = `rgba(255,205,130,${0.12 * night})`; this.disc(c, lx, ly, 7);
-    }
-    // Leucht-Tiere
-    for (const w of this.walkers) {
-      const gl = NIGHT_GLOW[w.id];
-      if (!gl) continue;
-      const fy2 = w.y - (FLY[w.id] ?? 0) - 10;
-      c.fillStyle = `rgba(${gl},${0.12 * night})`; this.disc(c, w.x, fy2, 14);
-    }
-    c.globalCompositeOperation = op;
+    if (this.keeper) { const k = this.keeper; this.glow(c, k.x + (k.carry ? 0 : k.dir * 6), k.y - 10, 13, '255,180,100', 0.3); }
+    for (const w of this.walkers) { const gl = NIGHT_GLOW[w.id]; if (gl) this.glow(c, w.x, w.y - (FLY[w.id] ?? 0) - 10, 11, gl, 0.26); }
+    c.globalCompositeOperation = 'source-over';
   }
 
-  /** Warme Lichtflecken auf der Wiese unter den Laternen und vor dem Stall (unter den Tieren). */
-  private groundLight(c: CanvasRenderingContext2D, night: number) {
-    const op = c.globalCompositeOperation;
+  /** Glühwürmchen: kleine Lichter vor allem anderen */
+  private sparks(c: CanvasRenderingContext2D, t: number) {
     c.globalCompositeOperation = 'lighter';
-    const pool = (x: number, y: number, rx: number, ry: number) => {
-      c.fillStyle = `rgba(255,170,90,${0.06 * night})`; this.ellipse(c, x, y, rx, ry);
-      c.fillStyle = `rgba(255,190,110,${0.07 * night})`; this.ellipse(c, x, y, rx * 0.6, ry * 0.6);
-    };
-    for (const [lx, ly] of this.lamps) pool(lx, ly + 1, 22, 8);
-    const b = this.barn; pool(b.x + b.w / 2, b.y + 4, 30, 9);
-    // Mond im Teich
-    const p = this.pond;
-    c.fillStyle = `rgba(220,215,255,${0.25 * night})`; this.ellipse(c, p.x - p.rx * 0.35, p.y + 1, 5, 1.5);
-    c.fillStyle = `rgba(220,215,255,${0.12 * night})`; this.ellipse(c, p.x - p.rx * 0.35, p.y + 4, 3, 1);
-    c.globalCompositeOperation = op;
+    for (const b of this.bugs) {
+      const a = 0.5 + 0.5 * Math.sin(t * 1.4 + b.a * 3);
+      this.glow(c, b.x, b.y, 4, '190,240,110', 0.5 * a);
+      c.fillStyle = `rgba(226,250,160,${0.85 * a})`; c.fillRect(Math.round(b.x / 2) * 2, Math.round(b.y / 2) * 2, 2, 2);
+    }
+    c.globalCompositeOperation = 'source-over';
   }
 
   private drawFx(c: CanvasRenderingContext2D) {

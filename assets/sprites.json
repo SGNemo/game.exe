@@ -44794,7 +44794,7 @@
       "file": "sprites/cage.png",
       "frameW": 16,
       "frameH": 16,
-      "frames": 5,
+      "frames": 7,
       "animations": {
         "cage_block": {
           "frames": [
@@ -44806,20 +44806,20 @@
           "frames": [
             1,
             2,
-            1,
-            3
+            3,
+            4
           ],
           "fps": 12
         },
         "cage_still": {
           "frames": [
-            1
+            5
           ],
           "fps": 1
         },
         "cage_empty": {
           "frames": [
-            4
+            6
           ],
           "fps": 1
         }
@@ -229559,6 +229559,70 @@
         "idle": {
           "frames": [
             0
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "park": {
+      "file": "sprites/park.png",
+      "frameW": 72,
+      "frameH": 60,
+      "frames": 2,
+      "animations": {
+        "barn": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "gate": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        }
+      }
+    },
+    "park_small": {
+      "file": "sprites/park_small.png",
+      "frameW": 28,
+      "frameH": 16,
+      "frames": 6,
+      "animations": {
+        "fence": {
+          "frames": [
+            0
+          ],
+          "fps": 1
+        },
+        "bed_0": {
+          "frames": [
+            1
+          ],
+          "fps": 1
+        },
+        "bed_1": {
+          "frames": [
+            2
+          ],
+          "fps": 1
+        },
+        "bed_2": {
+          "frames": [
+            3
+          ],
+          "fps": 1
+        },
+        "bowls": {
+          "frames": [
+            4
+          ],
+          "fps": 1
+        },
+        "sack": {
+          "frames": [
+            5
           ],
           "fps": 1
         }
