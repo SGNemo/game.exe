@@ -4,7 +4,7 @@
 import { drawSprite, hasAnim } from '../assets';
 import { oreTxt } from '../coins';
 import { TOWN_SPEED } from '../data/village';
-import { doublePrize, radCap, radMin, segAngle, segAt, SPIN_SECS, wheelPrize, wheelSegments, type WheelPrize, type WheelSeg } from '../data/wheel';
+import { doublePrize, radCap, radMin, segAngle, segAt, QUICK_SECS, SPIN_SECS, wheelPrize, wheelSegments, type WheelPrize, type WheelSeg } from '../data/wheel';
 import { isUnlocked } from '../data/unlocks';
 import { fmt } from '../format';
 import { sfx } from '../sfx';
@@ -20,7 +20,7 @@ const HUB_Y = -34;
 /** Gemalte Räder je Drehwinkel (nur die kleinen im Dorf). */
 const ROT_STEPS = 120;
 
-export interface WheelSpin { from: number; to: number; t: number; seg: number; manual: boolean; lastSeg: number }
+export interface WheelSpin { secs: number; from: number; to: number; t: number; seg: number; manual: boolean; lastSeg: number }
 export interface WheelResult { seg: WheelSeg; text: string; doubled: boolean; big: boolean }
 
 /** Malt das Rad als Pixel-Bild (2R × 2R). rot = Drehung im Uhrzeigersinn (Bogenmaß). */
@@ -117,7 +117,7 @@ export class Wheel {
     const sp = this.spin;
     if (!sp) return;
     sp.t += dt;
-    const k = Math.min(1, sp.t / SPIN_SECS);
+    const k = Math.min(1, sp.t / sp.secs);
     // langsam auslaufen: am Ende tickt es immer zögerlicher (Spannung)
     const e = 1 - Math.pow(1 - k, 3.2);
     this.rot = sp.from + (sp.to - sp.from) * e;
@@ -126,11 +126,11 @@ export class Wheel {
       sp.lastSeg = now;
       if (sp.manual && !this.g.headless) sfx('tick', 0.8 + 0.4 * (1 - k));
     }
-    if (k >= 1) this.finish();
+    if (k >= 1) this.g.runde.zaehl(() => this.finish());
   }
 
   /** Startet eine Drehung (verbraucht eine gespeicherte). false = keine da oder dreht schon. */
-  start(manual: boolean): boolean {
+  start(manual: boolean, quick = false): boolean {
     const T = this.g.s.village;
     if (!this.built() || this.spin || (T.radN || 0) <= 0) return false;
     T.radN = (T.radN || 0) - 1;
@@ -141,7 +141,7 @@ export class Wheel {
     const base = segAngle(seg, n) + jitter;
     let to = this.rot + TAU * (4 + Math.floor(rnd() * 3));
     to += ((base - to) % TAU + TAU) % TAU;
-    this.spin = { from: this.rot, to, t: 0, seg, manual, lastSeg: segAt(this.rot, n) };
+    this.spin = { secs: quick ? QUICK_SECS : SPIN_SECS, from: this.rot, to, t: 0, seg, manual, lastSeg: segAt(this.rot, n) };
     // ohne Grafik (Bot) gleich auswerten
     if (this.g.headless) { this.rot = to % TAU; this.finish(); }
     else if (manual) sfx('riser', 0.8);

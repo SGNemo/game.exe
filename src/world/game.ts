@@ -93,6 +93,7 @@ import { Meister } from './meister';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
 import { Geode } from './geode';
+import { Dorfrunde } from './dorfrunde';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
@@ -568,6 +569,8 @@ export class Game {
   /** Runde 49: Herzschlag und Klangsteine kurz vor dem Kern */
   klang: Klang = new Klang(this);
   geode: Geode = new Geode(this);
+  /** Runde 51: ein Krümel holt im Dorf alles Wartende ab */
+  runde: Dorfrunde = new Dorfrunde(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
   get ort(): OrtDef | null { return this.field?.ort ? ORT_BY_ID[this.field.ort.id as OrtId] ?? null : null; }
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
@@ -982,6 +985,7 @@ export class Game {
     this.markActive();
     this.camGoal = null;
     this.tour = null;
+    this.runde.letGo();
     if (this.follow) { this.follow = null; }
     if (!this.cinema.forced) this.cinema.stop();
   }
@@ -1151,6 +1155,14 @@ export class Game {
     this.camGoal = { x, y, z: Math.max(this.userZoom, 2) };
     this.idleT = -6;
   }
+  /** Runde 51 (Dorfrunde): Kamera bleibt bei einem wandernden Rechteck, camSpot/camBack = vorher merken und zurück. */
+  lookBox(r: [number, number, number, number]) {
+    this.tour = null; this.follow = null;
+    this.camGoal = this.freeGoal(r, 0, ZOOM_MIN, 8);
+    this.idleT = -6;
+  }
+  camSpot() { return { x: this.camX, y: this.camY, z: this.userZoom }; }
+  camBack(to: { x: number; y: number; z: number }) { this.camGoal = { ...to }; this.idleT = -6; }
   /** Runde 12: Kamera gleitet hoch zum Sternenhimmel. */
   lookSky() {
     const [x, y] = this.cosmos.viewPoint();
@@ -4395,7 +4407,7 @@ export class Game {
     fadeAll(f.flash, dt * 6);
     for (const [i, v] of this.denyFx) { if (v - dt <= 0) this.denyFx.delete(i); else this.denyFx.set(i, v - dt); }
     if (this.clearT >= 0) {
-      this.clearT -= dt;
+      if (!this.geode.holds) this.clearT -= dt;
       if (this.clearT < 0) this.nextField();
     }
 
@@ -4487,6 +4499,7 @@ export class Game {
     this.wurm.update(dt);
     this.klang.update(dt);
     this.geode.update(dt);
+    this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
     this.stories.update(dt);

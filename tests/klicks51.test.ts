@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { loudCalls } from '../src/data/calmcalls';
+import { dazu, leer, RUNDE_AB, RUNDE_PAUSE, rundeReady, rundeText, rundeWeg, type Halt } from '../src/data/dorfrunde';
+import { GEODE_ARTEN, herzOf, KRISTALLE, lohn } from '../src/data/geode';
+import { klangCap } from '../src/data/klang';
+import { FLUT, KRAFT_HAND, kraftN } from '../src/data/weltregel';
+import { newWurm, wurmLen, wurmSide } from '../src/data/wurm';
+
+describe('Runde 51: eigene Klicks lohnen sich', () => {
+  it('jeder Geoden-Kristall bringt von Hand mindestens doppelt so viel', () => {
+    for (const a of GEODE_ARTEN) for (let seed = 1; seed < 40; seed++) for (let i = 0; i < KRISTALLE; i++) {
+      const von = lohn({ art: a.id, seed }, i), hand = lohn({ art: a.id, seed }, i, true);
+      expect(Object.keys(hand).sort()).toEqual(Object.keys(von).sort());
+      for (const k of Object.keys(von) as (keyof typeof von)[]) expect(hand[k]!).toBeGreaterThanOrEqual(2 * von[k]!);
+      if (i === herzOf(seed)) expect(hand.oreSec ?? 0).toBeLessThanOrEqual(300);
+    }
+  });
+  it('Klangsteine, Grabwurm und Weltenkraft sind von Hand deutlich stärker', () => {
+    for (const n of [2, 3, 4]) expect(klangCap(n, false)).toBeGreaterThanOrEqual(1.5 * klangCap(n, true));
+    const w = newWurm(); w.eat.stein = 2;
+    expect(wurmLen(w, true)).toBeGreaterThanOrEqual(1.5 * wurmLen(w));
+    expect(wurmSide(w, true)).toBeGreaterThanOrEqual(1.5 * wurmSide(w));
+    expect(kraftN(20, true)).toBe(20 * KRAFT_HAND); expect(kraftN(20, false)).toBe(20);
+    expect(FLUT.kraftHand).toBeGreaterThan(FLUT.kraftSoft); expect(FLUT.kraftHand).toBeLessThan(1);
+  });
+});
+
+describe('Dorfrunde', () => {
+  const h = (x: number): Halt => ({ art: 'dank', n: 1, x });
+  it('ruft nur, wenn genug wartet, und danach eine Weile nicht', () => {
+    expect(rundeReady(RUNDE_AB - 1, 1e6, undefined)).toBe(false);
+    expect(rundeReady(RUNDE_AB, 50, undefined)).toBe(true);
+    expect(rundeReady(9, 1000, 900)).toBe(false);
+    expect(rundeReady(9, 900 + RUNDE_PAUSE, 900)).toBe(true);
+  });
+  it('läuft ohne Hin und Her vom näheren Ende los', () => {
+    expect(rundeWeg([h(5), h(-80), h(200)], 180).map(q => q.x)).toEqual([200, 5, -80]);
+    expect(rundeWeg([h(5), h(-80), h(200)], -20).map(q => q.x)).toEqual([-80, 5, 200]);
+    expect(rundeWeg([], 0)).toEqual([]);
+  });
+  it('zählt nur Zuwachs und nennt alles beim Namen', () => {
+    const b = leer();
+    dazu(b, { ...leer(), ore: 10, shards: 5 }, { ...leer(), ore: 25, packs: 1 });
+    expect(b).toEqual({ ...leer(), ore: 15, packs: 1 });
+    expect(rundeText({ dank: 3, rad: 1, brunnen: 2 })).toBe('1 Drehung, 2 Wünsche, 3 Geschenke');
+  });
+  it('das Forscherhaus wartet still, solange die Runde ruft', () => {
+    expect(loudCalls(['expmap', 'rundebox']).has('expmap')).toBe(false);
+    expect(loudCalls(['expmap']).has('expmap')).toBe(true);
+  });
+});

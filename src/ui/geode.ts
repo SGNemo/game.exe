@@ -26,7 +26,7 @@ export function updateGeodeHud(game: Game) {
     key = txt;
     b.querySelector('small')!.textContent = txt;
     b.querySelector<HTMLElement>('.fill')!.style.width = `${((g.left / SELF_SEC) * 100).toFixed(1)}%`;
-    b.title = 'Klick hier: Die Kamera fährt zur Geode. Dann klick auf Kristalle. Einer ist der Herzkristall, er glimmt doppelt. Ohne dich nehmen die Krümel irgendwelche.';
+    b.title = 'Klick hier: Die Kamera fährt zur Geode. Dann klick auf Kristalle. Einer ist der Herzkristall, er glimmt doppelt. Von dir genommen bringen sie dreimal so viel wie von den Krümeln.';
   }
   // Lage: im Stapel über dem Kugel-Knopf (#actdock, Runde 50), gesetzt in layerbar.ts
 }
