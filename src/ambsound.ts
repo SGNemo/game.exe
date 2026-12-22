@@ -22,10 +22,12 @@ export interface AmbMix {
   chime?: number; water?: number; hollow?: number; tick?: number; owl?: number; smith?: number; mill?: number; bell?: number;
   /** Runde 27: leises Gemurmel mit Tassen-Klirren (Spielstube), Frösche (Tiergarten-Gebiet bei Nacht) */
   murmur?: number; frogs?: number;
+  /** Runde 48: Klangschalen (Welten nach dem Weltenbruch), Winter-Schellen (Winterfest) */
+  glass?: number; jingle?: number;
 }
 export const AMB_SILENT: AmbMix = { wind: 0, crickets: 0, birds: 0, fire: 0, drip: 0, hum: 0, lava: 0, rain: 0 };
 /** Runde 16: alle Geräusch-Namen (für Tests und Messung). */
-export const AMB_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs'] as const;
+export const AMB_KEYS = ['wind', 'crickets', 'birds', 'fire', 'drip', 'hum', 'lava', 'rain', 'chime', 'water', 'hollow', 'tick', 'owl', 'smith', 'mill', 'bell', 'murmur', 'frogs', 'glass', 'jingle'] as const;
 
 export function getAmbVolume() { return volAmb; }
 export function setAmbVolume(v: number) {
@@ -285,6 +287,19 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
     const t0 = at(), k = 2 + Math.floor(r() * 2), f = 190 + r() * 80;
     for (let i = 0; i < k; i++) blip(n, t0 + i * 0.16, f * 1.15, f * 0.85, 0.09, 0.07 * frogs, 'triangle');
   }
+  // ---- Runde 48: Welten und Winterfest ----
+  const glass = m.glass ?? 0, jingle = m.jingle ?? 0;
+  if (glass > 0.02 && ev(glass * 0.09)) {
+    // Klangschale: ein tiefer, langer Ton aus der Pentatonik schwillt an und klingt aus, darüber ein leiser Oberton
+    const t0 = at(), f = BOWL[Math.floor(r() * BOWL.length)], dur = 4 + r() * 2.5;
+    for (const d of [-3, 3]) swellTone(n, t0, f, f * 0.998, dur, 0.022 * glass, d);
+    swellTone(n, t0 + 0.3, f * 2.01, f * 2.0, dur * 0.7, 0.006 * glass, 0);
+  }
+  if (jingle > 0.02 && ev(jingle * 0.06)) {
+    // Schlitten in der Ferne: vier, fünf winzige Schellen, gedämpft, nie im Takt
+    const t0 = at(), k = 4 + Math.floor(r() * 2), f = 1568 + r() * 200;
+    for (let i = 0; i < k; i++) bell1(n, t0 + i * (0.07 + r() * 0.05), f * (i % 2 ? 1.125 : 1), 0.35, 0.007 * jingle * (1 - i * 0.12), n.echoIn);
+  }
   if (bell > 0.02 && ev(bell * 0.012)) {
     // Glockenturm in der Ferne: drei ruhige Schläge
     const t0 = at(), f = 392 + r() * 40;
@@ -294,6 +309,8 @@ function plan(n: Nodes, m: AmbMix, win: number, now: number) {
 
 /** Runde 16: Kristall-Töne (pentatonisch, damit es zur Musik passt) und Sprünge für die Folge-Glöckchen. */
 const CHIME = [1047, 1175, 1319, 1568, 1760];
+/** Runde 48: Klangschalen tief und ruhig (C-Pentatonik). */
+const BOWL = [196, 220, 262, 294, 330];
 const CHIME_STEP = [1.125, 1.25, 1.5, 0.75];
 
 /** Glocke/Glöckchen: Grundton + leiser, leicht unharmonischer Oberton, lange ausklingend. */

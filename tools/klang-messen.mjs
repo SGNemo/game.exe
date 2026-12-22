@@ -61,6 +61,13 @@ try {
       'Magmakammer': [{ hum: 1, lava: 1 }, {}],
       'Spielstube': [{ fire: 0.9, drip: 0.15, hum: 0.35 }, { murmur: 1 }],
       'Tiergarten-Gebiet': [{ wind: 0.35, crickets: 1 }, { water: 0.7, owl: 0.8, frogs: 0.8 }],
+      // Runde 48: Welten (Höhle + Welt-Klang, ungefähr wie WELT_MIX × WELT_AMB) und Winterfest im Dorf
+      'Amethystwelt': [{ drip: 0.6, hum: 0.6 }, { glass: 0.55, chime: 0.25, hollow: 0.2 }],
+      'Goldwelt': [{ drip: 0.6, hum: 0.6 }, { glass: 0.25, chime: 0.17, fire: 0.2 }],
+      'Türkiswelt (Flut)': [{ drip: 0.6, hum: 0.6 }, { water: 0.95, drip: 0.65 }],
+      'Rosenwelt': [{ drip: 0.6, hum: 0.6 }, { crickets: 0.25, water: 0.14, owl: 0.11 }],
+      'Glutwelt': [{ drip: 0.6, hum: 0.6 }, { fire: 0.33, lava: 0.25, hollow: 0.17 }],
+      'Winterfest Nacht': [{ wind: 0.5, crickets: 0, fire: 0.3, owl: 1 }, { jingle: 0.7 }],
     };
     const scenes = [];
     for (const [name, [old, add]] of Object.entries(NUR === 'musik' ? {} : SCENES)) {
