@@ -64,12 +64,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete desktop-develop --cleanup-tag --yes || true
+          # Ohne Lücke ersetzen (0.10.319): früher wurde das Release erst gelöscht und dann neu hochgeladen; in den
+          # Minuten dazwischen fand das Auto-Update im Spiel nichts (latest.yml 404). Jetzt: neue Dateien dazu,
+          # latest.yml zuletzt (erst dann sehen die Spiele die neue Version), danach alte Dateien weg.
           # latest.yml + .blockmap braucht das Auto-Update im Spiel (desktop/update.cjs)
-          gh release create desktop-develop desktop/release/*.exe desktop/release/latest.yml desktop/release/*.blockmap \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "Krümelbruch Desktop (neuester develop-Stand)" \
-            --notes "Automatisch gebaut aus develop (${GITHUB_SHA::7}). Setup.exe: installiert mit Startmenü-Eintrag und aktualisiert sich danach selbst. Portable .exe: einfach starten, lädt Updates in denselben Ordner. Spielstand liegt in %APPDATA%\\Krümelbruch und bleibt bei Updates erhalten."
+          NOTES="Automatisch gebaut aus develop (${GITHUB_SHA::7}). Setup.exe: installiert mit Startmenü-Eintrag und aktualisiert sich danach selbst. Portable .exe: einfach starten, lädt Updates in denselben Ordner. Spielstand liegt in %APPDATA%\\Krümelbruch und bleibt bei Updates erhalten."
+          if gh release view desktop-develop >/dev/null 2>&1; then
+            gh release upload desktop-develop desktop/release/*.exe desktop/release/*.blockmap --clobber
+            gh release upload desktop-develop desktop/release/latest.yml --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/desktop-develop" -f sha="$GITHUB_SHA" -F force=true >/dev/null || echo "Tag nicht verschoben"
+            gh release edit desktop-develop --notes "$NOTES"
+            for a in $(gh release view desktop-develop --json assets --jq '.assets[].name'); do
+              [ -e "desktop/release/$a" ] || gh release delete-asset desktop-develop "$a" --yes || true
+            done
+          else
+            gh release create desktop-develop desktop/release/*.exe desktop/release/latest.yml desktop/release/*.blockmap \
+              --target "$GITHUB_SHA" --prerelease \
+              --title "Krümelbruch Desktop (neuester develop-Stand)" --notes "$NOTES"
+          fi
 
       - name: Release für Tag
         if: startsWith(github.ref, 'refs/tags/v')

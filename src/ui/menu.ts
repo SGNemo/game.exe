@@ -1,6 +1,7 @@
 // Hauptmenü (Runde 9): gemütliche Pixel-Szene vor dem Spielstart.
 // Abend über dem Dorf: Sterne, Mond, Berge in Parallaxe, Lagerfeuer, Krümel, Glühwürmchen und
 // ein aufgeschnittener Würfel, in dem Krümel graben. Die Musik startet mit dem ersten Klick.
+import { openUpdateWindow } from './updatebox';
 import './menu.css';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
@@ -476,6 +477,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         <button data-a="news">Was ist neu?</button>
         <button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>
         <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
+        <button data-a="upd" class="mm-wide">Nach Updates suchen</button>
       </div>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}
@@ -579,6 +581,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
       else if (a === 'settings') menuSettings();
       else if (a === 'xfer') openSaveTransfer({ current: () => save });
       else if (a === 'news') openChangelog();
+      else if (a === 'upd') openUpdateWindow();
       else if (a === 'full') toggleFullscreen();
       else if (a === 'quit') quitGame();
       else if (a === 'restore') {

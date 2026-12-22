@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('kruemelDesktop', {
   onUpdate: (cb) => { ipcRenderer.on('kb:update', (_e, st) => cb(st)); return ipcRenderer.invoke('kb:update-state'); },
   /** Fertiges Update einspielen (Neustart). Bei Fehler: Download-Seite öffnen. */
   installUpdate: () => ipcRenderer.invoke('kb:update-install'),
+  /** Jetzt nach Updates suchen (Knopf). */
+  checkUpdate: () => ipcRenderer.invoke('kb:update-check'),
+  /** Download-Seite im Browser öffnen. */
+  openUpdatePage: () => ipcRenderer.invoke('kb:update-page'),
 });
