@@ -17,12 +17,13 @@ import { BIN_H } from './layout';
 import { PlinkoFun } from './plinkofun';
 import { SpecialPegs } from './spezialnaegel';
 import { Zielfach } from './zielfach';
+import { Sonderkugeln } from './sonderkugeln';
 import { outlined, LABEL_NEAR } from './label';
 import { CoinShower } from './coinshower';
 import { glowPx } from './glow';
 import { coinBurst, guestPlays, LEAVE_COINS, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
 
-export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet';
+export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet' | 'laterne' | 'igel';
 export interface Ball {
   x: number; y: number; px: number; py: number; vx: number; vy: number;
   value: number; ore: string; kind: BallKind; r: number;
@@ -38,6 +39,8 @@ export interface Ball {
   lvSum?: number;
   /** Willkommens-Regen nach Abwesenheit: Erz zählt als Bonus (nicht in die Erz-Rate) */
   bonus?: boolean;
+  /** Runde 48 Laternen-Kugel: angeklickt (heller) und Zuwachs bisher (Anteil des Grundwerts) */
+  hell?: boolean; lg?: number;
 }
 /** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen, 7 Stern, 8 Blitz (Runde 10), 9 Kette, 10 Drehkreuz, 11 Glocke (Runde 16) */
 export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
@@ -92,6 +95,8 @@ export class PlinkoExtras {
   readonly spec: SpecialPegs;
   /** Runde 39: Zielfach (Klick wählt ein Fach, Treffer-Leiste, Volltreffer) */
   readonly ziel: Zielfach;
+  /** Runde 48: Laternen- und Igel-Kugel (world/sonderkugeln.ts) */
+  readonly sonder: Sonderkugeln;
   private coinFly: { x: number; y: number; t: number }[] = [];
   /** Runde 43: Münzen springen bei Gewinnen aus dem Automaten; Gewinne hintereinander (nur Anzeige). */
   shower = new CoinShower();
@@ -101,7 +106,7 @@ export class PlinkoExtras {
   /** Runde 11: offene Freispiele der Bonus-Runde */
   freeLeft = 0;
 
-  constructor(private g: Game) { this.fun = new PlinkoFun(g, this); this.spec = new SpecialPegs(g); this.ziel = new Zielfach(g); }
+  constructor(private g: Game) { this.fun = new PlinkoFun(g, this); this.spec = new SpecialPegs(g); this.ziel = new Zielfach(g); this.sonder = new Sonderkugeln(g); }
 
   private get ps() { return this.g.st.plinko; }
 
@@ -138,6 +143,9 @@ export class PlinkoExtras {
     // wieder ein. Ohne Deckel schaukelt sich das hoch (Bot: Erz unendlich). Mit höchstens ×1,5 bleibt avgBall unter 2× Grundwert.
     this.avgBall += (Math.min(value, Math.max(1, this.avgBall) * 1.5) - this.avgBall) * 0.02;
     if (kind) return { kind, value, r: 3.5 };
+    // Runde 48: Sonderkugel nach Zeitgeber (ohne Upgrade kein Unterschied, auch nicht bei den Zufallszahlen)
+    const sk = this.sonder.take(value);
+    if (sk) return sk;
     const r = rnd();
     if (r < p.giantBall) return { kind: 'giant', value: value * 4, r: 6 };
     if (r < p.giantBall + p.rainbowBall) return { kind: 'rainbow', value, r: 3.5 };
@@ -265,7 +273,7 @@ export class PlinkoExtras {
   lastHit: 'ziel' | 'slot' | null = null;
   click(wx: number, wy: number): boolean {
     this.lastHit = 'ziel';
-    if (this.ziel.click(wx, wy)) return true;
+    if (this.sonder.click(wx, wy) || this.ziel.click(wx, wy)) return true;
     this.lastHit = null;
     if (!this.slotOn()) return false;
     const { cx: sx, cy: sy, h, w } = this.slotBox();
@@ -437,6 +445,7 @@ export class PlinkoExtras {
     this.fun.update(dt);
     this.spec.update(dt);
     this.ziel.update(dt);
+    this.sonder.update(dt);
     // Fieber
     if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); if (this.fever === 0) this.feverMult = 1; }
     // Münzen fliegen zum Automaten
@@ -564,6 +573,8 @@ export class PlinkoExtras {
     if (b.kind === 'rainbow') return { anim: 'rainbow', scale: 1, tint: hasAnim('ball', 'rainbow') ? undefined : RAINBOW[Math.floor(t * 8) % RAINBOW.length] };
     if (b.kind === 'lucky') return { anim: 'lucky', scale: 1, tint: hasAnim('ball', 'lucky') ? undefined : '#f4f0ff' };
     if (b.kind === 'mini') return { anim: b.ore, scale: 0.6, tint: '#6fe0ff' };
+    if (b.kind === 'laterne') return { anim: 'gold', scale: 1, tint: '#ffc86a' };
+    if (b.kind === 'igel') return { anim: b.ore, scale: 1.15, tint: '#b0845a' };
     if (b.kind === 'schatz') return { anim: hasAnim('ball', 'schatz') ? 'schatz' : 'gold', scale: 1.15, tint: hasAnim('ball', 'schatz') ? undefined : Math.floor(t * 5) % 2 ? '#ffd25a' : '#fff2b0' };
     if (b.kind === 'komet') return { anim: hasAnim('ball', 'komet') ? ((b.kHits || 0) >= 3 && hasAnim('ball', 'komet_hot') ? 'komet_hot' : 'komet') : b.ore, scale: 1.15, tint: hasAnim('ball', 'komet') ? undefined : (b.kHits || 0) >= 3 ? '#ffe066' : '#ff7a3c' };
     return { anim: b.kind || b.ore, scale: 1 };
@@ -579,6 +590,8 @@ export class PlinkoExtras {
       case 'bomb': return '#ff7a3c';
       case 'bounce': return '#7dff9a';
       case 'schatz': return '#ffd25a';
+      case 'laterne': return '#ffc86a';
+      case 'igel': return '#b0845a';
       case 'komet': return (b.kHits || 0) >= 3 ? '#ffe066' : '#ff6a2a';
       default: return BALL_COLOR[b.ore] ?? '#d8d0f0';
     }
@@ -590,6 +603,7 @@ export class PlinkoExtras {
     this.fun.render(ctx, t);
     this.spec.render(ctx, t);
     this.ziel.render(ctx, t);
+    this.sonder.render(ctx, t);
     for (const k of this.hot) {
       const x = this.binX(k), y = g.binTop;
       ctx.globalCompositeOperation = 'lighter';
@@ -943,6 +957,7 @@ export class PlinkoExtras {
     this.fun.lights(out);
     this.spec.lights(out);
     this.ziel.lights(out);
+    this.sonder.lights(out);
     return out;
   }
 }
