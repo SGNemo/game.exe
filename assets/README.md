@@ -378,3 +378,5 @@ Weiter in `tools/sprites_monster48.py` (alle `boss_*`, `monster_*` außer klein 
 `wurm`, `karte_icon` (Runde 48, `tools/sprites_kernlauf48.py`): Grabwurm in vier Arten (Kopf von der Seite, unten, oben, Ruhe, Fressen, Ringe, Schwanz) und Bilder für Stollenkarte und Kernbruch-Vorschau.
 
 `klangstein`, `klang_icon` (Runde 49, `tools/sprites_mitte49.py`): vier Klangsteine 16×24 (`idle0..3`, `ring0..3` beim Herzschlag, Boden unten) und das Bild für den Knopf.
+
+Runde 49: `tools/sprites_mine49.py` (`camp` ganz, `expedition` lift_cabin/lift_wheel, `build` trampoline, `block_kind` tresor, `story_chest`): gleiche Namen und Größen, neu gemalt.

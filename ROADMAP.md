@@ -26,6 +26,11 @@ Gemessen (Turbo, klug/oft): bis 70 m kommt oft etwas Neues, danach nur noch Säg
 - Fertig: **Der Kern schlägt** ab 32 m über dem Kern (108 m im 1. Lauf). Herzschlag alle 2 min, Klangsteine ins Feld stellen, beim Schlag bricht alles dazwischen; dritter Stein bei 120 m, vierter bei 131 m. In jedem Lauf.
 - Ideen dazu: besondere Klangsteine (z. B. Echo = schlägt zweimal), Muster der alten Bergleute nachstellen, Kern antwortet beim Kernbruch auf die Zahl der eigenen Schläge.
 
+## Runde 49: Basislager und Bauten in der Mine (fertig, v0.10.330)
+
+- [x] Basislager (alle Stufen), Förderkorb mit Seilrad, Trampolin, Tresor, Truhe, Eisen-Blöcke und Erz-Rutsche neu gemalt.
+- Alt geblieben, weil das Alte besser war: Leiter, Steg, Zahnrad. Noch offen: Pfützen, Zaun und Schild am Tiergarten im Dorf.
+
 ## Runde 48: Grafik in Mine, Monster, Tiergarten (fertig, v0.10.324)
 - [x] Tiergarten-Gebiet, Tiergarten-Deko und Käfige neu gemalt (v0.10.321)
 - [x] Bosse, Monster und Gräber mit mehr Tiefe
