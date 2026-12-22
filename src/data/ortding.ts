@@ -30,7 +30,7 @@ export const GELEGE = { n: 3, most: 7, glibber: 3, stun: 5, hp: 0.5, maxMonsters
 export const PILZ = { n: 3, grow: 63, ripe: 0.7, dur: 10, hand: 15, cap: 22, speed: 1.3 };
 export const RUNEN = { n: 3, sec: 45, hand: 1.6, wait: 14 };
 export const FASS = { chains: 2, most: 7, n: 4, gap: 0.55 };
-export const BLUME = { max: 8, every: 15, grow: 24, burst: 36, len: 2, hand: 4, reach: 6 };
+export const BLUME = { max: 6, every: 18, grow: 24, burst: 36, len: 1, hand: 3, reach: 6 };
 export const TEE = { every: 45, ready: 0.55, dur: 12, speed: 1.2, energy: 12 };
 export const WURZEL = { every: 13, max: 14, len: 90, woodEach: 5, hand: 3, pause: 25, most: 42 };
 
