@@ -19,7 +19,7 @@ import { worldView } from '../world/showoff';
 import { BUILD_HELP } from '../data/buildhelp';
 import { FUNCTION_BUILDINGS, PLACE_NAME, placeOf, SUB_ORDER, type Place, type PlaceTab } from '../data/places';
 import { hasMats, matCost, MAT_NAME, payMats, type Mat } from '../data/buildmats';
-import { BUILD_REQ, buildUnlocked } from '../data/village';
+import { BUILD_REQ, buildUnlocked, erstSpaeter } from '../data/village';
 import { isUnlocked } from '../data/unlocks';
 import { hasSheet } from '../assets';
 
@@ -622,7 +622,8 @@ export class UpgradePanel {
     this.catList = [...new Set(defs.map(catOf))].sort((a, b) => catRank(a) - catRank(b));
     // Gebäude: die nächsten gesperrten als Schloss dazu (Bedingung erst beim Anklicken)
     if (this.tab === 'bldg' && isUnlocked(this.game.s, 'dorf')) {
-      const locked = FUNCTION_BUILDINGS.filter(b => UPGRADES.some(u => u.id === b) && !buildUnlocked(b, this.game.s)).slice(0, 2);
+      const locked = FUNCTION_BUILDINGS.filter(b => UPGRADES.some(u => u.id === b) && !buildUnlocked(b, this.game.s))
+        .sort((a, b) => Number(erstSpaeter(a, this.game.s)) - Number(erstSpaeter(b, this.game.s))).slice(0, 2);
       this.catList.push(...locked.map(b => 'lock:' + b));
     }
     if (this.tab === 'bldg' && !this.live.has('bldg') && this.catList.length) this.live.add('bldg');

@@ -34,7 +34,7 @@ function bulbHalo(c: string): HTMLCanvasElement {
 }
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
-import { BUILD_REQ, BUILDINGS, buildUnlocked, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
+import { BUILD_REQ, BUILDINGS, buildUnlocked, erstSpaeter, floorsBuilt, HOUSE_STYLE_NAMES, HOUSE_STYLES, HOUSE_TIERS, houseFloors, houseStyle, houseStyleIn, NO_SLOT, SLOTS } from '../data/village';
 import { biomeChoices, SURFACE_BIOMES } from '../data/surface';
 import { fxN } from './fx';
 import { UPGRADE_BY_ID } from '../data/upgrades';
@@ -219,7 +219,7 @@ export class Village {
         const def = UPGRADE_BY_ID[b];
         const seen = b === 'house' ? houseN === L('house') && houseN < (def?.max ?? 99) : def && s.totals.ore >= def.unlockOre;
         // Baupläne: noch gesperrte Gebäude zeigen einen Bauplatz mit Schloss (nur das nächste)
-        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked) locked = b; continue; }
+        if (b !== 'house' && !buildUnlocked(b, s)) { if (!locked || (erstSpaeter(locked, s) && !erstSpaeter(b, s))) locked = b; continue; }
         if (seen && next.length < 2 && !next.includes(b)) next.push(b);
         if (b === 'house') houseN++;
         continue;

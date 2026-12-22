@@ -20,6 +20,12 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
+## Runde 51: Neues besser verteilt (fertig)
+
+- Stunde 1 bis 3 war zu voll. Sternenhimmel kommt kurz vor dem 1. Kernbruch, Portale, Glücksrad, Doppelt oder nichts, Wunschbrunnen, Meister-Siegel, Vitrine und Denkmäler in Lauf 2 bis 5.
+- Alte Spielstände behalten alles, was schon da war.
+- Ideen: im Kernbruch-Fenster zeigen, was im nächsten Lauf unterwegs dazukommt; Lauf 6 bis 8 brauchen noch eigene neue Dinge.
+
 ## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.336)
 
 - [x] Forscher-Reisen statt Aufträgen, Forscherhaus im Dorf, Ausstellungs-Regal für Kuriositäten, Geschenk je 20 Erfolge, Farben der Gem-Skins repariert.

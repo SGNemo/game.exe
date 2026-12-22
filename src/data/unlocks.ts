@@ -12,6 +12,7 @@ import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 import { WURM_KERN } from './wurm';
 import { klangOpen } from './klang';
 import { KARTE_KERN } from './stollenkarte';
+import { spaeterReif } from './spaeter';
 import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
 // ---------------- Freischaltungen ----------------
@@ -56,8 +57,7 @@ export const ALBUM_DEPTH = 30;
 export const SHINY_DEPTH = 33;
 export const GAMBLE_DEPTH = 42;
 export const EXPEDITION_DEPTH = 44;
-export const RUBBEL_DEPTH = 55;
-export const DOPPELT_DEPTH = 66;
+export const RUBBEL_DEPTH = 66; // Runde 51: vorher 55 m (Stunde 1 bis 3 war zu voll)
 /** Runde 17: reine Ankündigungen für Dinge, die es schon gab, aber still kamen (Tiefen-Krümel, Glücksrad, Tiergarten, Kern in Sicht). */
 export const TIEFKRUEMEL_DEPTH = 45;
 export const KERNBLICK_DEPTH = 100;
@@ -71,6 +71,7 @@ export const OFFLINE_PLAYSEC = 5400;
  * einen Krümel. Alles andere kommt Stück für Stück in dieser Reihenfolge dazu (grob nach Spielzeit):
  * Nagelbrett-Ausbau -> Feld -> Dorf -> Bauen -> Packs (spätestens mit dem ersten Monster) -> Monster ->
  * Schätze -> Powerups -> Shinys -> Erz-Album -> Karten-Fusion -> Erfolge (-> Vitrine) -> Glücksspiel -> Expedition -> Nachtschicht -> Ultra-Punkte.
+ * Runde 51: Portale, Glücksrad, Doppelt oder nichts, Wunschbrunnen, Meister-Siegel, Vitrine und Denkmäler erst in Lauf 2 bis 5 (data/spaeter.ts).
  * Wer eine Funktion schon benutzt hat (alter Spielstand), bekommt sie sofort.
  */
 export const UNLOCKS: UnlockDef[] = [
@@ -99,14 +100,14 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'erfolge', name: 'Erfolge', text: 'Erfolge bringen Gems. Im Gem-Laden gibt es Skins, Farben und Titel.',
     when: s => depth(s) >= ERFOLGE_DEPTH || (s.gemsTotal || 0) > 0 || kern(s) },
   { id: 'vitrine', name: 'Erfolgs-Vitrine', text: 'Deine Pokale stehen jetzt in der Vitrine (Erfolge).',
-    when: s => !!s.unlocked?.erfolge && Object.keys(s.ach || {}).length >= 8 },
+    when: s => !!s.unlocked?.erfolge && Object.keys(s.ach || {}).length >= 8 && spaeterReif(s, 'vitrine') },
   { id: 'gamble', name: 'Glücksspiel', text: 'Jackpot-Fach, Glücks-Walzen und Kugel-Fieber.',
     when: s => depth(s) >= GAMBLE_DEPTH || kern(s) },
   { id: 'expedition', name: 'Expedition', text: 'Schluchten, Seitenstollen und Zahnräder warten.',
     when: s => depth(s) >= EXPEDITION_DEPTH || kern(s) },
   // Runde 13 (Wunsch der Person): Portale erst, wenn das Feld wirklich groß ist (auch nach einem Kernbruch erst dann)
   { id: 'portal', name: 'Krümel-Portale', text: 'Das Feld ist riesig! Portale sparen den Krümeln lange Wege.',
-    when: s => plannedCells(s) >= PORTAL_MIN_CELLS || lv(s, 'portal') > 0 },
+    when: s => (plannedCells(s) >= PORTAL_MIN_CELLS && spaeterReif(s, 'portal')) || lv(s, 'portal') > 0 },
   // Runde 7 "Glück & Sammeln": erst Rubbellose, deutlich später Doppelt oder nichts
   { id: 'rubbel', name: 'Rubbellose', text: 'Rubbellose! 3 gleiche Bilder gewinnen. Lose gibt es bei Level-Ups und am Automaten.',
     when: s => depth(s) >= RUBBEL_DEPTH || (s.gamble?.scratched || 0) > 0 || kern(s) },
@@ -126,14 +127,14 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'chal', name: 'Lauf-Themen', text: 'Nach jedem Kernbruch wählst du ein Thema für den Lauf. Schwere Themen geben Kernsplitter, Gems und Titel.',
     when: s => kern(s) },
   { id: 'doppelt', name: 'Doppelt oder nichts', text: 'Gewinne verdoppeln: 50:50. Nichts tun = behalten.',
-    when: s => depth(s) >= DOPPELT_DEPTH || (s.gamble?.donWins || 0) > 0 || kern(s) },
+    when: s => spaeterReif(s, 'doppelt') || (s.gamble?.donWins || 0) > 0 },
   // Runde 17 „Takt“: Ankündigungen für Dinge, die es schon gab, aber still kamen. Füllen die ruhige Strecke
   // zwischen ~1 h und dem ersten Kernbruch (vorher ab 2,6 h nichts Neues mehr). Zahlen spiegeln die echten Regeln
   // (DEEP_KINDS.kristall, BUILD_REQ gluecksrad/wishwell, ZOO_DEPTH); ein Test prüft, dass sie gleich bleiben.
   { id: 'tiefkruemel', name: 'Tiefen-Krümel', text: 'Ab jetzt stecken neue Krümel-Arten in den Packs. Je tiefer, desto mehr.',
     when: s => (depth(s) >= TIEFKRUEMEL_DEPTH && !!s.unlocked?.packs) || kern(s) },
   { id: 'gluecksrad', name: 'Glücksrad', text: 'Im Dorf kann jetzt ein Glücksrad gebaut werden. Es lädt sich von selbst auf.',
-    when: s => (!!s.unlocked?.dorf && depth(s) >= 50 && lv(s, 'tavern') >= 3) || lv(s, 'gluecksrad') > 0 },
+    when: s => (!!s.unlocked?.dorf && spaeterReif(s, 'gluecksrad') && lv(s, 'tavern') >= 3) || lv(s, 'gluecksrad') > 0 },
   // Runde 34 (Wunsch der Person: Stein ist schwer zu bekommen): Werke im Dorf machen von selbst Baumaterial.
   // Gleiche Zahlen wie BUILD_REQ steinbruch/saegewerk (data/werkhof.ts).
   { id: 'steinbruch', name: 'Steinbruch', text: 'Im Dorf kann jetzt ein Steinbruch gebaut werden. Er macht von selbst Stein.',
@@ -141,7 +142,7 @@ export const UNLOCKS: UnlockDef[] = [
   { id: 'saegewerk', name: 'Sägewerk', text: 'Neben dem Steinbruch geht jetzt ein Sägewerk. Es macht von selbst Holz.',
     when: s => (lv(s, 'steinbruch') > 0 && depth(s) >= SAEGEWERK_DEPTH) || lv(s, 'saegewerk') > 0 },
   { id: 'wunsch', name: 'Wunschbrunnen', text: 'Der Brunnen ist groß genug: Jetzt geht der Wunschbrunnen.',
-    when: s => (lv(s, 'well') >= 4 && depth(s) >= 60) || lv(s, 'wishwell') > 0 },
+    when: s => (lv(s, 'well') >= 4 && spaeterReif(s, 'wunsch')) || lv(s, 'wishwell') > 0 },
   { id: 'tiergarten', name: 'Tiere befreien', text: 'Tief unten warten Tiere in Käfigen. Befreite Tiere ziehen ins Dorf.',
     when: s => depth(s) >= ZOO_AT || kern(s) },
   { id: 'kernblick', name: 'Der Kern in Sicht', text: 'Unten glüht der Kern. Brich ihn auf und starte stärker neu.',
@@ -162,12 +163,12 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => (s.kern?.count || 0) >= KARTE_KERN },
   // Runde 9: Endgame für Grinder (erst nach mehreren Kernbrüchen)
   { id: 'meister', name: 'Meister-Siegel', text: 'Lange Ziele über viele Läufe (Kern-Menü). Jedes Siegel bringt Kernsplitter.',
-    when: s => (s.kern?.count || 0) >= 2 },
+    when: s => spaeterReif(s, 'meister') },
   { id: 'tiefkern', name: 'Tiefer Kern', text: 'Das Tiefbrett ist da: ein zweites Nagelbrett unter dem ersten.',
     when: s => (s.kern?.count || 0) >= 3 },
   // Runde 14: Denkmäler im Dorf (Endgame-Ziele nach dem Tiefen Kern)
   { id: 'denkmal', name: 'Denkmal-Platz', text: 'Acht Denkmäler im Dorf wachsen mit langen Zielen: Bronze bis Sternen.',
-    when: s => (s.kern?.count || 0) >= 4 },
+    when: s => spaeterReif(s, 'denkmal') },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 
