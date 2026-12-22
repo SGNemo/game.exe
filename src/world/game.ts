@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { drawCrack } from './blockcrack';
 import { earthCanvas } from './earthart';
 import { beginSliceFrame, runAll, sliceValue, type Job } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
@@ -5331,7 +5332,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+      fc.begin(`${this.crackNew}|${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
@@ -5505,7 +5506,7 @@ export class Game {
         }
       }
       if (this.blend && !(sp === 'rubble' || sp === 'crust')) this.shadeLayer.cell(ctx, i, bx - BLOCK / 2, by - BLOCK / 2);
-      if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
+      if (crackFrame >= 0 && !(this.crackNew && drawCrack(ctx, hh, crackFrame, bx, by))) drawSprite(ctx, 'block_crack', 'crack', 0, bx, by, { frame: crackFrame });
       if (rimOn) this.rim(ctx, f, i);
       if (!hidden) selfGlow(i, x, y, sp === 'gold' ? 'gold_special' : sp ? sp : f.ore(i), hh, sp ? 2 : f.density[i], 1);
       const dn = this.denyFx.get(i);
@@ -5823,7 +5824,7 @@ export class Game {
     }
     if (this.blend) this.shadeLayer.cell(ctx, i, x - BLOCK / 2, y - BLOCK / 2, true);
     const crackFrame = crackOf(f.hp[i] / f.maxHp[i], nCrack);
-    if (crackFrame >= 0) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
+    if (crackFrame >= 0 && !(this.crackNew && drawCrack(ctx, hh, crackFrame, x, y))) drawSprite(ctx, 'block_crack', 'crack', 0, x, y, { frame: crackFrame });
     if (rimOn) this.rim(ctx, f, i);
     if (this.blend && this.openSoft) this.softOpenEdge(ctx, f, i, hh);
     if (!this.blend && !sp && f.density[i] === 0 && !hasAnim('block', f.ore(i) + '_poor')) {
@@ -5848,6 +5849,8 @@ export class Game {
   /** Runde 30 (Wunsch der Person: weniger harte Schnitte): Kanten zum offenen Raum leicht angeknabbert, Ecken rund. */
   openSoft = typeof location === 'undefined' || !/[?&]kanten=0/.test(location.search);
   /** Runde 42: frei stehende Blöcke (2+ offene Seiten) unten dunkler in 2-px-Stufen = Volumen statt blasser Fläche (`?volumen=0`). */
+  /** Runde 51: eigene Riss-Form je Block statt überall dasselbe X (`?risse=0` = alt). */
+  crackNew = typeof location === 'undefined' || !/[?&]risse=0/.test(location.search);
   blockVolume = typeof location === 'undefined' || !/[?&]volumen=0/.test(location.search);
   private zoneInHost(seamB: string) { return this.blend && this.openSoft && seamB !== 'block'; }
   private softOpenEdge(ctx: CanvasRenderingContext2D, f: Field, i: number, hh: number) {
