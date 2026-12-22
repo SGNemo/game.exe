@@ -74,6 +74,7 @@ const { stuckHint } = await import('../src/data/hints');
 const { completion, completionParts } = await import('../src/data/completion');
 const { computeOffline } = await import('../src/state');
 const { checkAchievements } = await import('../src/data/achievements');
+const { ORTE } = await import('../src/data/stollenkarte');
 
 type Game = InstanceType<typeof Game>;
 type S = ReturnType<typeof newState>;
@@ -211,6 +212,7 @@ if (HAND) {
   };
 }
 // NOSPRING=1: ohne Kugel-Quelle (zum Vergleichen)
+if (process.env.ORT) { const o = ORTE.find(q => q.id === process.env.ORT) ?? null; (g as any).nextOrt = () => o; } // Messen: immer dieselbe Gegend der Stollenkarte
 if (process.env.NOSPRING) (g as any).updateSpring = function (this: any, dt: number) { this.updateStall(dt); };
 let t = 0;
 const OUT = arg('out', '');

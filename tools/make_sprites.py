@@ -2125,6 +2125,8 @@ def main():
     sprites_weltbosse.add_weltbosse(sheets)
     import sprites_hausinnen50  # Runde 50: Möbel für den Blick in die Wohnhäuser
     sprites_hausinnen50.add_hausinnen50(sheets)
+    import sprites_ortding51  # Runde 51: das eigene Ding jeder Gegend der Stollenkarte
+    sprites_ortding51.add_ortding51(sheets)
     import sprites_explosion51  # Runde 51: Explosion als Wolken-Ballen statt glatter Scheibe
     sprites_explosion51.add_explosion51(sheets)
     import sprites_werkplatz  # Runde 52: Werkplätze von Steinbruch und Sägewerk am Dorfrand

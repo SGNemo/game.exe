@@ -85,6 +85,8 @@ export interface RunState {
   /** Runde 48: Grabwurm (data/wurm.ts) und Stollenkarte (data/stollenkarte.ts), nur für diesen Lauf */
   wurm?: import('./wurm').WurmState;
   karte?: import('./stollenkarte').KarteState;
+  /** Runde 51: das eigene Ding der Gegend in dieser Ebene (data/ortding.ts) */
+  ding?: import('./ortding').DingState;
   /** Runde 49: Herzschlag und Klangsteine (data/klang.ts) */
   klang?: import('./klang').KlangState;
   /** Runde 49: Riesen-Geoden dieses Laufs (data/geode.ts) */
