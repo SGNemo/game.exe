@@ -82,7 +82,7 @@ import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
 import { BOON_BY_ID, BOON_QUEUE, THEME_BY_ID, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
-import { adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
+import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
 import { Aoe } from './aoe';
@@ -3872,9 +3872,9 @@ export class Game {
       const ore = Math.max(0, this.s.oreRate) * BREAKER_ORE_SECS;
       if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true);
       const b = this.breaker;
-      b.mult = adaptMult(b.lvl, b.mult, this.wallNeed());
+      b.mult = adaptMult(b.lvl, b.mult, this.wallNeed(), adaptFrom(this.s.kern.count));
       this.s.totals.breaks = (this.s.totals.breaks || 0) + 1;
-      this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${b.mult} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
+      this.banner = { text: b.lvl > 1 ? `Wand-Brecher Stufe ${b.lvl}!` : 'Wand-Brecher geladen!', sub: `Krümel ×${fmt(b.mult)} so stark für ${Math.round(b.boost / 60)} Minuten.`, life: 4, color: '#ffb36a' };
     }
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
     // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
@@ -3883,7 +3883,9 @@ export class Game {
       this.stuckCheckT += dt;
       if (this.stuckCheckT >= 60) {
         this.stuckCheckT -= 60;
-        if (this.field.sealStuck() > 0) this.checkCleared();
+        this.field.sealStuck();
+        this.field.countAlive(); // Runde 45: falls der laufende Zähler je abweicht, endet die Ebene trotzdem
+        this.checkCleared();
       }
     } else this.stuckCheckT = 0;
     if (this.stallT > 1800) {
@@ -3942,7 +3944,7 @@ export class Game {
   }
   /** Was gerade über den Stillstand bekannt ist (für den Tipp „Warum geht's nicht weiter?“). */
   stallInfo(): StallInfo {
-    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT) };
+    return { stallSec: this.stallT, sinceBreak: this.sinceBreak, hardShare: this.hardShare(), store: this.s.store.n, storeCap: this.st.storeCap, breaker: breakerState(this.breaker, this.stallT, this.s.kern.count) };
   }
   /** Erz-Wert eines typischen Blocks hier unten (ohne Plinko-Fächer). */
   blockWorth(): number {
