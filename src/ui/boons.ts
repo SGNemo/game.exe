@@ -1,10 +1,12 @@
 // Runde 34: Fenster „Wähle einen Bonus“ (Boni-Wahl bei neuen Ebenen, Regeln in data/boons.ts).
 // Karten im Pixel-Stil mit eigenen kleinen Bildern (im Code gemalt, dunkler Rand automatisch), keine grellen Effekte.
-import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, THEME_BY_ID, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, BOON_SETS, RARITY_NAME, THEME_BY_ID, boonGains, boonLevelTxt, setCount, setDone, setsOf, type BoonDef } from '../data/boons';
 import type { Game } from '../world/game';
 import { ZONES } from '../data/zones';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { sfx } from '../sfx';
+import { oreTxt } from '../coins';
+import { fmt } from '../format';
 import './boons.css';
 
 // Runde 44 (Detail-Runde): je Farbe hell/mittel/dunkel, Licht oben links, Schatten unten rechts
@@ -44,6 +46,12 @@ const ICONS: Record<string, string[]> = {
   kristallklang: ['..........w.', '.....P...ww.', '....Pwq...w.', '....Pwq..ww.', '...Pwpqq....', '...Pwpqq....', '..Pwppqqq...', '..Pwppqqq...', '..ppppqqQ...', '...pqqQQ....', '....QQQ.....', '............'],
   obsidian: ['..........Ss', '.........SdD', '........SdD.', '.......SdD..', '......SdD...', '.....SdD....', '....SdD.....', '..ySdD......', '..yyD.......', '.Bbk........', 'Bk..........', '............'],
   glutherz: ['............', '.RR....Rx...', 'Roorr.rroox.', 'Royyorroyox.', 'roywyyoyyox.', '.royyyyyyx..', '..royyyyox..', '...royyox...', '....xoox....', '.....xX.....', '............', '............'],
+  // Runde 46: Wendepunkte
+  kette: ['............', '..Yy....Rr..', '.YwyO..Rwrx.', '..oO....xX..', '.....kk.....', '....k..Y....', '..DDDDD.w...', '.DSsDDDD....', 'DSsDDDDDD...', 'DDDDDDDDD...', '.DDDDDDD....', '..DDDDD.....'],
+  kugelflut: ['............', '.Pp....Cc...', 'Pwpq..Cwce..', 'ppqq..ccee..', '.qQ....ee...', '....Yy....Pp', '...Ywyo..Pwp', '...yyoo..ppq', 'Rr..oO....qQ', 'Rwrx....Cc..', 'rrxx...Cwce.', '.xX....ccee.'],
+  monsterlauf: ['............', '....GGgg....', '...Gggggn...', '..GgSgSggn..', '..ggDgDggn..', '.Ggggggggnn.', '.ggwgwgwggn.', '.ggggggggnn.', '.ggggggggnn.', '..gn.gn.gn..', '..N..N..N...', '............'],
+  goldadern: ['ddDDddDDddDD', 'dYyDddDDddDd', 'DyyoDdddDDdD', 'ddoyyDddddDD', 'dDdoyyoDdDdd', 'DddDoyyyoDdD', 'ddDddoYwyoDd', 'dDddDdoyyyoD', 'DddDddDdoyyo', 'ddDdDddDddoy', 'dDddDdDddDdo', 'DDddDDddDDdd'],
+  gewitter: ['...SSss.....', '.SSwwwsss...', 'SwwwwwwsssD.', 'swwsswsssDD.', '.DDDDDDDDD..', '.....Cc.....', '....Cwc.....', '...Cwc......', '..CwwwwC....', '....Cwc.....', '...Cc.......', '..c.........'],
 };
 
 /** Bild eines Bonus als kleine Leinwand (14×14 mit Rand), per CSS ganzzahlig hochskaliert. */
@@ -104,7 +112,7 @@ function cardHtml(d: BoonDef, have: number, i: number, all: Record<string, numbe
     <b>${esc(d.name)}</b>
     <span class="btxt">${esc(d.text).replace(/ %/g, '&nbsp;%')}</span>
     <small class="bkind">${kind === 'sofort' ? 'Sofort' : kind === 'stärker' ? `Stufe ${lv}` : lv ? `Stufe ${lv}` : 'Für diesen Lauf'}</small>
-    ${d.haken ? '<span class="btag haken" title="Stärker als sonst, aber mit Nachteil. Die automatische Wahl nimmt das nie.">Mit Haken</span>' : ''}${d.zone !== undefined ? `<span class="btag zone" title="Kommt nur in dieser Zone">Nur hier: ${esc(ZONES[d.zone]?.name ?? '')}</span>` : ''}
+    ${d.rarity === 'wende' ? '<span class="btag wende" title="Verändert sichtbar, wie dieser Lauf aussieht. Jede Wahl bietet einen an, solange es noch welche gibt.">Verändert den Lauf</span>' : ''}${d.haken ? '<span class="btag haken" title="Stärker als sonst, aber mit Nachteil. Die automatische Wahl nimmt das nie.">Mit Haken</span>' : ''}${d.zone !== undefined ? `<span class="btag zone" title="Kommt nur in dieser Zone">Nur hier: ${esc(ZONES[d.zone]?.name ?? '')}</span>` : ''}
     ${setTags(d.id, all)}
   </button>`;
 }
@@ -118,8 +126,16 @@ function haveList(game: Game): string {
   if (!list.length) return '<p class="bnone">Noch keine Boni in diesem Lauf.</p>';
   return `<div class="bhave">${list.map(([id, n]) => {
     const d = BOON_BY_ID[id];
-    return `<span class="bchip r-${d.rarity}" title="${esc(d.text)}"><span class="bpic sm" data-icon="${id}"></span>${esc(d.name)}${d.max > 1 ? ` <em>${boonLevelTxt(d, n)}</em>` : ''}</span>`;
+    return `<span class="bchip r-${d.rarity}" title="${esc(d.text)}"><span class="bpic sm" data-icon="${id}"></span><span class="bcn">${esc(d.name)}${d.max > 1 ? ` <em>${boonLevelTxt(d, n)}</em>` : ''}${gainHtml(game, id)}</span></span>`;
   }).join('')}</div>`;
+}
+
+/** Runde 46: „hat gebracht“ (grobe Schätzung seit der Wahl bzw. Zähler der Wendepunkte). */
+function gainHtml(game: Game, id: string): string {
+  const g = boonGains(id, game.s.run.boon, game.s.totals.ore, game.s.totals.blocks);
+  if (!g.length) return '';
+  const parts = g.map(x => x.kind === 'ore' ? `+${oreTxt(x.v)}` : x.kind === 'blocks' ? `${x.v > 0 ? '+' : '−'}${fmt(Math.abs(x.v))} Blöcke` : `${fmt(Math.round(x.v))} ${x.what}`);
+  return `<small class="bgain" title="Grob geschätzt seit der Wahl: so viel mehr (oder weniger) als ohne">brachte ≈ ${esc(parts.join(' · '))}</small>`;
 }
 
 function fillIcons(root: HTMLElement) {
@@ -130,7 +146,7 @@ function fillIcons(root: HTMLElement) {
 function themeHtml(game: Game): string {
   const t = THEME_BY_ID[game.boonState().theme ?? ''];
   if (!t) return '';
-  return `<div class="btheme" style="--tc:${t.color}"><span class="bpic sm" data-icon="${t.icon}"></span><b>Lauf-Thema: ${esc(t.name)}</b> <span>${esc(t.text).replace(/ %/g, '&nbsp;%')}</span></div>`;
+  return `<div class="btheme" style="--tc:${t.color}"><span class="bpic sm" data-icon="${t.icon}"></span><b>Lauf-Thema: ${esc(t.name)}</b> <span>${esc(t.text).replace(/ %/g, '&nbsp;%')}</span>${gainHtml(game, t.id)}</div>`;
 }
 
 /** Runde 43: Thema für den Lauf wählen (ab dem 1. Kernbruch, einmal je Lauf). */

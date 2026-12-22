@@ -1,6 +1,7 @@
 // Belohnungen zur Laufzeit: XP-Kugeln aus abgebauten Blöcken, Spieler-Level-Up (gibt Packs),
 // Krümel-Erfahrung und Ränge, Teamwork, Powerups im Feld, Glücksfunde, Meilensteine und
 // besser sichtbarer Loot in den Blöcken. Zahlen und Formeln: data/rewards.ts.
+import { CalmLane } from '../data/calmtoast';
 import { boosted, CAPPED_SPECIALS } from '../data/specialcap';
 import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
@@ -36,7 +37,8 @@ interface Burst { x: number; y: number; t: number; sheet: string; anim: string; 
 /** Anlass zum Feiern (nur Anzeige). step = Stufe des Meilensteins (0 = erste). */
 export interface Celebrate { kind: 'level' | 'feat'; lvl?: number; step?: number; last?: boolean }
 /** quiet: nur in den Verlauf, nicht in die Meldungs-Spur (ruhiger Anfang, Runde 39). */
-export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean }
+/** quiet = nur Verlauf; keep = immer in der Spur (große Funde, Jackpots, Freischaltungen), sonst entscheidet `CalmLane`. */
+export interface Toast { text: string; sub: string; color: string; icon?: string; life?: number; quiet?: boolean; keep?: boolean }
 
 /** Meilensteine: Kennzahl, Schwellen, Text. Belohnung: ein Stück XP bis zum nächsten Level. */
 const FEATS: { id: string; get: (g: Game) => number; steps: number[]; text: (v: number) => string }[] = [
@@ -78,7 +80,12 @@ export class Rewards {
   constructor(private g: Game) {}
 
   onToast(fn: (t: Toast) => void) { this.toastFns.push(fn); }
-  toast(t: Toast) { for (const fn of this.toastFns) fn(t); }
+  private calm = new CalmLane();
+  toast(t: Toast) {
+    // Runde 46: häufige/gleiche Meldungen nur in den Verlauf (Kritiker: 18-25 Meldungen in 20 s nach dem Laden)
+    if (!t.quiet && !this.calm.pass(t.text, performance.now() / 1000, t.keep)) t = { ...t, quiet: true };
+    for (const fn of this.toastFns) fn(t);
+  }
   /** Runde 8: Meldung, wenn ein Krümel in die Ruhmeshalle kommt (erst, wenn die Halle freigeschaltet ist). */
   fameToast(name: string, why: keyof typeof FAME_REASONS) {
     if (!isUnlocked(this.g.s, 'ruhm')) return;

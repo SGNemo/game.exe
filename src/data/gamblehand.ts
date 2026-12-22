@@ -1,15 +1,37 @@
 // Runde 43 (Wunsch der Person: Glücksspiel unten soll lange von Hand laufen, damit man mitfiebert, und erst spät
 // automatisch werden; mehr Dopamin). Rein und getestet (tests/gamblehand.test.ts).
 // Glücksautomat-Münzen und Würfelbecher spielen bis zum `HAND_UNTIL_KERN`-ten Kernbruch nur, wenn man selbst klickt.
-// Wer länger weg ist (`AWAY_PLAY_SEC` ohne Eingabe), dem spielt ein Gast die vollen Vorräte, damit nichts verfällt.
+// Wer länger weg ist (`AWAY_PLAY_SEC` ohne Eingabe) oder einen vollen Vorrat hat, dem spielt ein Gast (`guestPlays`),
+// lässt aber die letzten Münzen und Würfe liegen.
 // Ohne Grafik (Bot) spielt es immer sofort: der Bot steht für einen Spieler, der klickt (Balancing bleibt gleich).
 
 import type { GameState } from '../state';
 
 /** Ab so vielen Kernbrüchen spielen Stammgäste von selbst (Automatik spät im Spiel). */
 export const HAND_UNTIL_KERN = 3;
-/** So lange ohne Eingabe, dann spielt ein Gast für dich (Sekunden). */
-export const AWAY_PLAY_SEC = 120;
+/**
+ * So lange ohne Eingabe, dann spielt ein Gast für dich (Sekunden). Runde 46 (Kritiker-Bewertung, Wunsch der Person):
+ * vorher 2 Minuten, da verpasste man die spannenden Momente schon beim kurzen Wegschauen.
+ */
+export const AWAY_PLAY_SEC = 900;
+/** Ist der Vorrat voll, kommt der Gast schon nach so vielen Sekunden ohne Eingabe (damit nichts verfällt). */
+export const FULL_AWAY_SEC = 120;
+/** So viele Münzen lässt der Gast am Automaten für dich liegen. */
+export const LEAVE_COINS = 3;
+/** So viele Würfe lässt der Gast im Becher für dich liegen (Becher fasst `WURF_CAP`). */
+export const LEAVE_DICE = 2;
+
+/**
+ * Runde 46: Darf der Gast gerade einmal spielen? `stock` = wartende Münzen bzw. Würfe, `cap` = voller Vorrat.
+ * Bot und Stammgäste (spät im Spiel) spielen alles. Sonst nur nach `AWAY_PLAY_SEC` ohne Eingabe oder bei vollem
+ * Vorrat nach `FULL_AWAY_SEC`, und immer bleiben die letzten `leave` für dich liegen.
+ */
+export function guestPlays(s: GameState, awaySec: number, headless: boolean, stock: number, cap: number, leave: number): boolean {
+  if (stock <= 0) return false;
+  if (headless || gambleAutoOn(s)) return true;
+  if (stock <= leave) return false;
+  return awaySec >= AWAY_PLAY_SEC || (stock >= cap && awaySec >= FULL_AWAY_SEC);
+}
 
 export function gambleAutoOn(s: GameState): boolean { return (s.kern?.count || 0) >= HAND_UNTIL_KERN; }
 

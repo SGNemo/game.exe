@@ -81,7 +81,7 @@ import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC }
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
-import { BOON_BY_ID, BOON_QUEUE, THEME_BY_ID, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
+import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_ID, VEIN_SIZE, bestBoon, bestTheme, boonDue, boonStats, newBoons, rollBoons, rollThemes, setDone, setsOf, themeDue, type BoonState } from '../data/boons';
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
@@ -506,10 +506,10 @@ export class Game {
    * Meldung. Landet in der Meldungs-Spur rechts oben (src/ui/rewards.ts), stapelt sich dort sauber
    * und überdeckt weder HUD noch Feld-Mitte. `game.banner = {...}` bleibt als Schreibweise gültig.
    */
-  set banner(b: { text: string; sub: string; life: number; color: string } | null) {
-    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2 });
+  set banner(b: { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null) {
+    if (b) this.rewards?.toast({ text: b.text, sub: b.sub, color: b.color, life: b.life + 1.2, quiet: b.quiet, keep: b.keep });
   }
-  get banner(): { text: string; sub: string; life: number; color: string } | null { return null; }
+  get banner(): { text: string; sub: string; life: number; color: string; quiet?: boolean; keep?: boolean } | null { return null; }
   /**
    * Ruhiger Anfang (Runde 39): in den ersten Minuten eines neuen Spiels landen Stimmungs-Meldungen
    * (neue Höhle, Seitenhöhle, Oberwelt) nur im Verlauf, damit Tipps und Ziele nicht untergehen.
@@ -609,7 +609,10 @@ export class Game {
   private stallDepth = -1;
 
   private clearT = -1;
-  private bombs: { i: number; t: number; m: number }[] = [];
+  private bombs: { i: number; t: number; m: number; soft?: boolean }[] = [];
+  /** Runde 46: Gewitter-Wendepunkt (Rest bis zum nächsten Blitz) und fällige Goldadern der neuen Ebene */
+  private stormT = 0;
+  private veinsDue = 0;
   private rateAcc = { ore: 0, shards: 0, t: 0 };
   private exposedCache: number[] | null = null;
   private aliveCache: number[] | null = null;
@@ -965,10 +968,32 @@ export class Game {
   /** Runde 43b: Kamera fährt in die Spielstube (Brett-Halle unter dem Feld). */
   focusHall() {
     const b = this.boardHall.box();
-    const x0 = b.L - 20, x1 = b.R + 20, y0 = b.top - 10, y1 = b.floor + 30;
-    const z = Math.min(this.viewW / (x1 - x0), this.viewH / (y1 - y0));
-    this.camGoal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z / this.fitZoom(), 1, 8) };
+    this.tour = null;
+    this.follow = null;
+    this.camGoal = this.freeGoal([b.L - 20, b.top - 10, b.R + 20, b.floor + 30], 0, 1, 8);
     this.idleT = -6;
+  }
+  /**
+   * Runde 46 (Wunsch der Person: der Knopf „Stube“ zeigte den Würfeltisch hinter der rechten Leiste):
+   * freier Teil des Spielbilds in Bild-Koordinaten (ohne HUD, Kugel-Knopf, Zoom-Leiste). main.ts misst ihn.
+   */
+  freeArea: (() => { x0: number; y0: number; x1: number; y1: number } | null) | null = null;
+  /** Ziel-Ansicht, die das Welt-Rechteck in den freien Teil des Bilds legt (nicht unter die Leisten). */
+  private freeGoal(r: [number, number, number, number], pad: number, zMin: number, zMax: number) {
+    const [x0, y0, x1, y1] = r;
+    const W = this.viewW, H = this.viewH;
+    let f = this.headless ? null : this.freeArea?.() ?? null;
+    // nur nutzen, wenn genug Platz bleibt (sonst lieber ganz ins Bild)
+    if (f && (f.x1 - f.x0 < W * 0.45 || f.y1 - f.y0 < H * 0.45)) f = null;
+    const a = f ?? { x0: 0, y0: 0, x1: W, y1: H };
+    const fw = a.x1 - a.x0, fh = a.y1 - a.y0;
+    const fit = this.fitZoom();
+    const z = clamp(Math.min(fw / (x1 - x0 + 2 * pad), fh / (y1 - y0 + 2 * pad)) / fit, zMin, zMax);
+    const zoom = fit * z;
+    // Mitte des Rechtecks auf die Mitte der freien Fläche legen
+    const cx = (x0 + x1) / 2 - ((a.x0 + a.x1) / 2 - W / 2) / zoom;
+    const cy = (y0 + y1) / 2 - ((a.y0 + a.y1) / 2 - H / 2) / zoom;
+    return { x: cx, y: cy, z };
   }
   /** Kamera fährt zum Dorf, zum Feld oder zum Plinko-Brett. */
   focus(which: 'village' | 'field' | 'board') {
@@ -1034,9 +1059,7 @@ export class Game {
   private tour: { rect: () => [number, number, number, number] | null; back: { x: number; y: number; z: number }; hold: number; t: number } | null = null;
   /** Ziel-Ansicht für ein Welt-Rechteck (mit Rand, Zoom so, dass alles reinpasst, höchstens nah ×4). */
   private rectGoal(r: [number, number, number, number]) {
-    const [x0, y0, x1, y1] = r, pad = 24;
-    const z = Math.min(this.viewW / (x1 - x0 + 2 * pad), this.viewH / (y1 - y0 + 2 * pad)) / this.fitZoom();
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(z, ZOOM_MIN, 4) };
+    return this.freeGoal(r, 24, ZOOM_MIN, 4);
   }
   private updateTour(dt: number) {
     const tr = this.tour;
@@ -2947,8 +2970,16 @@ export class Game {
       this.ring(x, y, '#ffd166', 16);
       sfx('relic', 1.5);
     } else {
-      this.bundleBall(value, x, y, oreName);
+      // Runde 46: Kugelflut = mehr Kugeln, jede entsprechend weniger wert
+      const sp = st.boon.split;
+      if (sp > 1) { for (let n = 0; n < sp; n++) this.bundleBall(value / sp, x, y, oreName); this.boonCount('split', (sp - 1) / BALL_BUNDLE); }
+      else this.bundleBall(value, x, y, oreName);
       if (rnd() < st.extraBall) this.bundleBall(value, x, y, oreName);
+    }
+    // Runde 46: Kettenreaktion (Wendepunkt): der Block explodiert und kann Nachbarn mitreißen (gedeckelt über CHAIN_PENDING)
+    if (st.boon.chain > 0 && this.bombs.length < CHAIN_PENDING && rnd() < st.boon.chain) {
+      this.bombs.push({ i, t: 0.16, m: CHAIN_DMG / 20, soft: true });
+      this.boonCount('chain', 1);
     }
     if (this.chainDepth < 60 && rnd() < st.chainChance) {
       const nb = f.neighbors(i).filter(j => f.isMinable(j));
@@ -2981,7 +3012,9 @@ export class Game {
       sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
     }
     const head = before === 0 ? `${RARITY[r.rarity].name}es Fundstück!` : lvl > before ? `Fundstück Level ${lvl}!` : 'Fundstück!';
-    this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col };
+    // Runde 46: nur neue und große Fundstücke in der Spur, Wiederholungen nur im Verlauf (Schwebe-Text bleibt)
+    const news = before === 0 || big;
+    this.banner = { text: head, sub: `${r.name}: ${r.effect(Math.max(1, lvl))}`, life: big ? 3.6 : 2.6, color: col, keep: news, quiet: !news };
     this.st = computeStats(this.s);
     this.emit('relic', r.id);
   }
@@ -2995,8 +3028,9 @@ export class Game {
     const first = this.s.ultra === 1 && !Object.values(this.s.ultraUps || {}).some(v => v > 0);
     if (first) this.momentAt = { x, y, t: this.time };
     this.banner = first
-      ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff' }
-      : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff' };
+      ? { text: 'ERSTER ULTRA-PUNKT!', sub: 'Selten und wertvoll: im Ultra-Laden (Knopf „Ultra“ oben) gibt es starke Dauer-Upgrades', life: 6, color: '#b6f0ff', keep: true }
+      : { text: 'ULTRA-PUNKT!', sub: `noch ${this.field.ultraLeft} in diesem Feld`, life: 3, color: '#b6f0ff', quiet: true };
+    if (!first) this.float(x, y - 14, 'Ultra-Punkt!', '#b6f0ff', 9);
     this.shake = Math.max(this.shake, 8);
     this.emit('ultra');
   }
@@ -3024,15 +3058,49 @@ export class Game {
     }
   }
 
-  private explode(i: number, m = 1) {
+  private explode(i: number, m = 1, soft = false) {
     const f = this.field;
     const x0 = f.x(i), y0 = f.y(i);
     const [x, y] = f.center(i);
-    this.boom(x, y, 26, 1.5);
+    this.boom(x, y, soft ? 16 : 26, soft ? 0.7 : 1.5);
     const dmg = this.st.dmg * 20 * m;
     const r = this.st.aoe.bombR;
     if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
+    const b0 = this.s.totals.blocks;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
+    if (soft) this.boonCount('chainBlocks', this.s.totals.blocks - b0); // Runde 46: was die Kettenreaktion abgebaut hat
+  }
+
+  /** Runde 46: Gewitter-Wendepunkt: ein Blitz in den härtesten freien Block (Zickzack aus kurzen Pixel-Linien, kein Weiß). */
+  private lightning() {
+    const f = this.field;
+    if (f.appear < 1) return;
+    let best = -1, hp = -1;
+    for (let i = 0; i < f.exposed.length; i++) if (f.exposed[i] && f.isMinable(i) && f.hp[i] > hp) { hp = f.hp[i]; best = i; }
+    if (best < 0) return;
+    const [x, y] = f.center(f.anchor(best));
+    this.boonCount('storm', 1);
+    if (!this.headless && this.onScreen(x, y)) {
+      let px = x, py = y - 60;
+      for (let k = 0; k < 4; k++) {
+        const nx = k === 3 ? x : x + (rnd() - 0.5) * 14, ny = py + 15;
+        this.bolts.push({ x1: px, y1: py, x2: nx, y2: ny, life: 0.35, color: '170,205,255' });
+        px = nx; py = ny;
+      }
+      this.ring(x, y, '#9ad0ff', 14);
+      this.chips(x, y, '#bcd8ff', 4);
+      wsfx('break', 0.6);
+    }
+    const b0 = this.s.totals.blocks;
+    this.hit(best, this.st.dmg * STORM_DMG);
+    this.boonCount('stormBlocks', this.s.totals.blocks - b0);
+  }
+  /** Runde 46: Zähler für „Was hat der Bonus gebracht?“ */
+  boonCount(key: string, n: number) {
+    const b = this.s.run.boon;
+    if (!b) return;
+    const c = (b.cnt ??= {});
+    c[key] = (c[key] || 0) + n;
   }
 
   /** Nach-Ebenen-Prüfung, wenn sich ohne Abbau etwas ändert (z. B. Schlüssel verbraucht, Blöcke gesperrt). */
@@ -3102,6 +3170,7 @@ export class Game {
     const b = this.boonState();
     b.theme = id;
     delete b.themeOffer;
+    (b.mark ??= {})[id] = [this.s.totals.ore, this.s.totals.blocks]; // Runde 46: für „hat gebracht“
     this.s.kern.lastTheme = id;
     this.st = computeStats(this.s);
     this.emit('stats');
@@ -3133,12 +3202,13 @@ export class Game {
     let coin: 'kopf' | 'zahl' | undefined;
     const before = setsOf(id).filter(t => !setDone(t, b.have));
     if (d.max > 0) b.have[id] = Math.min(d.max, (b.have[id] || 0) + 1);
+    if (d.max > 0) { const m = (b.mark ??= {}); m[id] ??= [this.s.totals.ore, this.s.totals.blocks]; } // Runde 46: für „hat gebracht“
     const newSets = before.filter(t => setDone(t, b.have));
     const now = d.now;
     const nm = boonStats(b.have).nowMult; // Runde 36: Set „Händler“
-    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec * nm; if (ore > 0) this.addOre(ore, this.chuteX(), this.boardTop, true); }
-    if (now?.packs) { this.s.packs += now.packs * nm; this.emit('pack'); }
-    if (now?.balls) { const v = Math.max(1, this.px.avgBall); const n = Math.round(now.balls * nm); this.rainBalls(n, v * n); }
+    if (now?.oreSec) { const ore = Math.max(0, this.s.oreRate) * now.oreSec * nm; if (ore > 0) { this.addOre(ore, this.chuteX(), this.boardTop, true); this.boonCount('now:' + id, ore); } }
+    if (now?.packs) { this.s.packs += now.packs * nm; this.emit('pack'); this.boonCount('now:' + id, now.packs * nm); }
+    if (now?.balls) { const v = Math.max(1, this.px.avgBall); const n = Math.round(now.balls * nm); this.rainBalls(n, v * n); this.boonCount('now:' + id, n); }
     if (now?.coin && !inner) {
       coin = rnd() < 0.5 ? 'kopf' : 'zahl';
       const more = rollBoons(b.have, isUnlocked(this.s, 'packs'), rnd, 4, this.boonZone()).filter(x => x !== 'muenze' && !BOON_BY_ID[x]?.haken).slice(0, coin === 'kopf' ? 2 : 1);
@@ -3165,6 +3235,7 @@ export class Game {
     for (const k of this.krumel) { k.stubborn = false; k.stuckN = 0; k.hardLimit = Infinity; }
     this.frozen.clear();
     this.life.clear();
+    this.veinsDue = Math.round(this.st.boon.veins); // Runde 46: Goldadern, sobald die Ebene da ist
     // Krümel aus dem alten Bau kommen per Schacht nach oben
     const cx0 = (this.field.shaftX0 + this.field.shaftX1) / 2;
     for (const k of this.krumel) if (k.mode !== 'sleep' && k.y > GROUND_Y) { k.x = cx0 + (rnd() - 0.5) * 60; k.y = GROUND_Y - 8; k.target = -1; k.path = []; k.mining = false; }
@@ -4201,7 +4272,17 @@ export class Game {
     for (const b of this.bombs) b.t -= dt;
     const ready = this.bombs.filter(b => b.t <= 0);
     this.bombs = this.bombs.filter(b => b.t > 0);
-    for (const b of ready) this.explode(b.i, b.m);
+    for (const b of ready) this.explode(b.i, b.m, b.soft);
+    if (this.st.boon.storm > 0) { // Runde 46: Gewitter (Rest mitnehmen, damit auch dt = 0,2 s stimmt)
+      this.stormT += dt * this.st.boon.storm / 60;
+      while (this.stormT >= 1) { this.stormT -= 1; this.lightning(); }
+    }
+    if (this.veinsDue > 0 && this.field.appear >= 1) { // Runde 46: Goldadern in der neuen Ebene
+      let n = 0;
+      for (let k = 0; k < this.veinsDue; k++) if (this.blocks.luckyVein(VEIN_SIZE) > 0) n++;
+      this.veinsDue = 0;
+      if (n) { this.boonCount('veins', n); if (!this.headless) this.rewards.toast({ text: n > 1 ? `${n} Goldadern!` : 'Goldader!', sub: 'Dicke Adern des besten Erzes in dieser Ebene', color: '#ffd36a', quiet: true }); }
+    }
 
     // Kugeln: bei groben Schritten (Turbo-Sim) in Teilschritten von höchstens 1/30 s, sonst fliegen sie durch die Nägel
     { const n = Math.max(1, Math.ceil(dt * 30 - 1e-9)); for (let i = 0; i < n; i++) this.updateBalls(dt / n); }

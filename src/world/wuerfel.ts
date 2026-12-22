@@ -6,7 +6,7 @@
 import { oreTxt } from '../coins';
 import { isUnlocked } from '../data/unlocks';
 import { DICE_COLOR, dicePrize, pipGrid, rollDice, WURF_CAP, WURF_MIN, type DicePrize } from '../data/wuerfel';
-import { diceSecs, diceStops, gambleAutoOn, HAND_UNTIL_KERN, mayAutoPlay } from '../data/gamblehand';
+import { diceSecs, diceStops, gambleAutoOn, guestPlays, HAND_UNTIL_KERN, LEAVE_DICE, mayAutoPlay } from '../data/gamblehand';
 import { CoinShower } from './coinshower';
 import { goldDice, LADDER, LADDER_UP_MIN, LADDER_WAIT, ladderBonus, POT_DICE_PIP, POT_SHARE, potTime } from '../data/jackpot';
 import { duckMusic, sfx } from '../sfx';
@@ -65,7 +65,7 @@ export class DiceGame {
     // Runde 43 (Wunsch der Person: lange von Hand mitfiebern): voller Becher wartet auf dich; nur wenn du länger
     // weg bist, würfelt ein Gast. Ab dem HAND_UNTIL_KERN-ten Kernbruch würfeln Stammgäste wieder von selbst.
     const g = this.g;
-    if (!this.cur && (G.diceN || 0) >= WURF_CAP && mayAutoPlay(g.s, g.awaySec, g.headless)) this.start(false);
+    if (!this.cur && (G.diceN || 0) >= WURF_CAP && guestPlays(g.s, g.awaySec, g.headless, G.diceN || 0, WURF_CAP, LEAVE_DICE)) this.start(false);
     if (!g.headless && gambleAutoOn(g.s) && !G.handNote) {
       G.handNote = 1;
       g.rewards?.toast({ text: 'Stammgäste in der Spielstube', sub: `Nach ${HAND_UNTIL_KERN} Kernbrüchen drehen und würfeln die Gäste jetzt auch von selbst`, color: '#ffd166', life: 4 });
@@ -150,6 +150,8 @@ export class DiceGame {
         text: `Würfelbecher: ${p.name}`,
         sub: first ? `${parts.join(' · ')} · alle ${WURF_MIN} min ein Wurf, Klick auf den Spieltisch würfelt selbst` : `${parts.join(' · ')}${c.manual ? '' : ' · ein Gast hat gewürfelt'}`,
         color: col, life: 3.5,
+        // Runde 46: kleine Gast-Würfe nur im Verlauf
+        quiet: !c.manual && !first && !big, keep: first || big,
       });
     }
   }
@@ -210,7 +212,7 @@ export class DiceGame {
     const k = c ? c.t / c.secs : 1;
     // Becher: links auf dem Tisch; beim Wurf hoch, schütteln, dann kippen
     let bx = cx - 12 * S, by = top, tilt = 0;
-    if (!c && this.stock() > 0 && !mayAutoPlay(this.g.s, this.g.awaySec, this.g.headless) && Math.floor(t * 1.2) % 3 === 0) bx += (Math.floor(t * 8) % 2 ? 1 : 0) * S;
+    if (!c && this.stock() > 0 && !mayAutoPlay(this.g.s, 0, this.g.headless) && Math.floor(t * 1.2) % 3 === 0) bx += (Math.floor(t * 8) % 2 ? 1 : 0) * S;
     if (c && k < 0.3) { by -= Math.round(Math.min(1, k / 0.1) * 6) * S; bx += (Math.floor(c.t * 16) % 2 ? 1 : -1) * S; }
     else if (c && k < 0.45) { by -= 4 * S; tilt = 1; }
     this.drawCup(ctx, bx, by, tilt);

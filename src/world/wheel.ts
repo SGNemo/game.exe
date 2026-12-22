@@ -188,7 +188,7 @@ export class Wheel {
     g.village.burst(x, HUB_Y, big ? 26 : 12);
     g.float(x, y - WORLD_R - 6, seg.kind === 'jackpot' ? 'JACKPOT!' : seg.name, seg.color, seg.kind === 'jackpot' ? 10 : 8);
     if (sp.manual) sfx(seg.kind === 'jackpot' ? 'legendary' : big ? 'chime' : 'win');
-    else g.rewards?.toast({ text: `Glücksrad: ${seg.name}`, sub: `${text} · ein Bewohner hat gedreht`, color: seg.color, life: 3.5 });
+    else g.rewards?.toast({ text: `Glücksrad: ${seg.name}`, sub: `${text} · ein Bewohner hat gedreht`, color: seg.color, life: 3.5, quiet: !big, keep: big });
     this.onResult?.(this.last);
   }
 
