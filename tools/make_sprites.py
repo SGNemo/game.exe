@@ -2111,6 +2111,8 @@ def main():
     sprites_mine49.add_mine49(sheets)
     import sprites_kernlauf48  # Runde 48: Grabwurm und Bilder der Stollenkarte
     sprites_kernlauf48.add_kernlauf48(sheets)
+    import sprites_mitte49  # Runde 49: Klangsteine
+    sprites_mitte49.add_mitte49(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}

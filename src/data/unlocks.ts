@@ -10,6 +10,7 @@ import { AUTO_SWITCH, autoTaktMult } from './autoshop';
 import { cosmosOpen } from './cosmos';
 import { plannedCells, PORTAL_MIN_CELLS } from './portals';
 import { WURM_KERN } from './wurm';
+import { klangOpen } from './klang';
 import { KARTE_KERN } from './stollenkarte';
 import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
@@ -145,6 +146,9 @@ export const UNLOCKS: UnlockDef[] = [
     when: s => depth(s) >= ZOO_AT || kern(s) },
   { id: 'kernblick', name: 'Der Kern in Sicht', text: 'Unten glüht der Kern. Brich ihn auf und starte stärker neu.',
     when: s => depth(s) >= KERNBLICK_DEPTH || kern(s) },
+  // Runde 49: die letzten Meter vor dem Kern (data/klang.ts)
+  { id: 'klang', name: 'Klangsteine', text: 'Der Kern schlägt. Stell Klangsteine auf: Beim Schlag bricht alles dazwischen.',
+    when: s => klangOpen(s) },
   // Runde 8: Ruhmeshalle im Dorf, sobald es den ersten besonderen Krümel gibt (Meister, Boss besiegt, Held eines Laufs)
   { id: 'ruhm', name: 'Ruhmeshalle', text: 'Besondere Krümel bekommen einen Platz in der Halle im Dorf.',
     when: s => kern(s) || (s.fame ? Object.keys(s.fame).length : 0) > 0 },

@@ -230023,6 +230023,88 @@
           "fps": 0
         }
       }
+    },
+    "klangstein": {
+      "file": "sprites/klangstein.png",
+      "frameW": 16,
+      "frameH": 24,
+      "frames": 20,
+      "animations": {
+        "idle0": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "ring0": {
+          "frames": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "fps": 8
+        },
+        "idle1": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        },
+        "ring1": {
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
+          "fps": 8
+        },
+        "idle2": {
+          "frames": [
+            10
+          ],
+          "fps": 0
+        },
+        "ring2": {
+          "frames": [
+            11,
+            12,
+            13,
+            14
+          ],
+          "fps": 8
+        },
+        "idle3": {
+          "frames": [
+            15
+          ],
+          "fps": 0
+        },
+        "ring3": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 8
+        }
+      }
+    },
+    "klang_icon": {
+      "file": "sprites/klang_icon.png",
+      "frameW": 26,
+      "frameH": 26,
+      "frames": 1,
+      "animations": {
+        "idle": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {
