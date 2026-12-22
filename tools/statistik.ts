@@ -115,7 +115,7 @@ export function urteilText(v: Vergleich): string {
     case 'gleich': return '🟰 genau gleich';
     case 'echt': return `**✅ echt** (Zufall unter ${v.p < 0.001 ? '0,1' : (v.p * 100 + 0.05).toFixed(1).replace('.', ',')} %)`;
     case 'wahrscheinlich': return `🔶 wahrscheinlich echt (Zufall ${(v.p * 100).toFixed(0)} %), mit mehr Saaten nachprüfen`;
-    case 'zufall': return '🎲 kann Zufall sein';
+    case 'zufall': return v.diff === 0 && v.von === 0 && v.bis === 0 ? 'kein Unterschied' : '🎲 kann Zufall sein';
     case 'zuwenig': return `– zu wenige Paare (${v.n})`;
   }
 }
