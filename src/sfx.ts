@@ -212,6 +212,12 @@ function begin(name: string, weight = 1) {
 /** Hauptmenü: die Welt im Hintergrund läuft stumm (Effekte aus), Musik und Umgebung bleiben. Wird nicht gespeichert. */
 let hushed = false;
 export function hushSfx(on: boolean) { hushed = on; }
+/**
+ * Runde 47: Töne ganz aus (Balancing-Bot). Die Töne ziehen Zufallszahlen, aber nur, wenn seit dem letzten Ton genug
+ * echte Zeit vergangen ist: dadurch lief derselbe Bot-Lauf mit gleicher Saat jedes Mal anders, je nach Rechnertempo.
+ */
+let noSfx = false;
+export function disableSfx() { noSfx = true; }
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, slide = 0, delay = 0) {
   if (hushed) return;
   const a = ctx();
@@ -338,6 +344,7 @@ function matSound(m: Mat, big: boolean, p: number) {
 
 /** Geräusch aus der Welt (Krümel, Blöcke): nur hörbar, wenn man nah dran ist. `mat` = Gestein für dig/break. */
 export function wsfx(name: SfxName | 'pip' | 'dig' | 'yawn', pitch = 1, mat?: Mat) {
+  if (noSfx) return;
   routeWorld = true;
   try {
     const now = performance.now() / 1000;
@@ -369,6 +376,7 @@ const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'ul
 
 /** Spielt einen Sound, höchstens alle `gap` Sekunden pro Name. Für Nagel-Treffer und Fächer ist `pitch` ein Ton-Index (siehe unten). */
 export function sfx(name: SfxName, pitch = 1) {
+  if (noSfx) return;
   const now = performance.now() / 1000;
   const gap = GAP[name] ?? 0.02;
   if (now - (last[name] ?? 0) < gap) return;
@@ -528,6 +536,7 @@ export type PackSound = 'land' | 'rip' | 'ripdone' | 'fly' | 'common' | 'rare' |
 export type PackTearKind = 'normal' | 'moon' | 'gold' | 'holo';
 
 export function packSfx(name: PackSound, pitch = 1, kind: PackTearKind = 'normal') {
+  if (noSfx) return;
   const now = performance.now() / 1000;
   const gap = name === 'rip' ? 0.035 : name === 'fly' ? 0.05 : name === 'sparkle' || name === 'page' ? 0.12 : 0.02;
   if (now - (last['pk_' + name] ?? 0) < gap) return;

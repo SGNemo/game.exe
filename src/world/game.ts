@@ -3440,9 +3440,14 @@ export class Game {
       for (let r = r0 - 1; r <= r0 + 1; r++) {
         const row = this.pegRows[r];
         if (!row) continue;
-        for (const p of row) {
-          const dx = b.x - p.x, dy = b.y - p.y;
+        // Runde 47 (Leistung): Nägel einer Reihe stehen nach x geordnet im Abstand PEG_DX (±2,4 verwackelt), also nur die
+        // in Reichweite prüfen. Gleiche Reihenfolge und gleiche Treffer wie beim Durchgehen der ganzen Reihe.
+        if (!row.length) continue;
+        for (let c = Math.max(0, Math.floor((b.x - PEG_R - b.r - row[0].x - 6) / PEG_DX)); c < row.length; c++) {
+          const p = row[c];
           const min = PEG_R + b.r;
+          if (p.x >= b.x + min) break;
+          const dx = b.x - p.x, dy = b.y - p.y;
           const d2 = dx * dx + dy * dy;
           if (d2 < min * min) this.hitPeg(b, p, d2, min, add);
         }
@@ -4388,7 +4393,9 @@ export class Game {
 
     this.chute.update(dt);
     if (!this.headless) for (const p of this.parts) this.movePart(p, dt);
-    dropDead(this.parts);
+    // Ohne Grafik bewegt niemand die Teilchen (Splitter-Flug aus addShards), also laufen sie nie ab: Liste leeren.
+    // Vorher wuchs sie um ~17 000 je Spielstunde und bremste lange Bot-Läufe immer mehr aus.
+    if (this.headless) this.parts.length = 0; else dropDead(this.parts);
     this.breakPot = Math.min(BREAK_FX_BURST, this.breakPot + dt * BREAK_FX_PER_SEC);
     this.fadeFx(dt);
     this.shake = Math.max(0, this.shake - dt * 20);
