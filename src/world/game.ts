@@ -3043,7 +3043,9 @@ export class Game {
     const dmg = this.st.dmg * 20 * m;
     const r = this.st.aoe.bombR;
     if (r > 1) this.ring(x, y, '#ff9a5a', (r + 0.5) * BLOCK);
+    const b0 = this.s.totals.blocks;
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) this.hit(f.at(x0 + dx, y0 + dy), dmg);
+    if (soft) this.boonCount('chainBlocks', this.s.totals.blocks - b0); // Runde 46: was die Kettenreaktion abgebaut hat
   }
 
   /** Runde 46: Gewitter-Wendepunkt: ein Blitz in den härtesten freien Block (Zickzack aus kurzen Pixel-Linien, kein Weiß). */
@@ -3066,7 +3068,9 @@ export class Game {
       this.chips(x, y, '#bcd8ff', 4);
       wsfx('break', 0.6);
     }
+    const b0 = this.s.totals.blocks;
     this.hit(best, this.st.dmg * STORM_DMG);
+    this.boonCount('stormBlocks', this.s.totals.blocks - b0);
   }
   /** Runde 46: Zähler für „Was hat der Bonus gebracht?“ */
   boonCount(key: string, n: number) {

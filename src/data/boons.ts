@@ -319,12 +319,17 @@ export function boonGains(id: string, b: BoonState | undefined, oreNow: number, 
   if (!fx) return out;
   const n = d ? Math.max(1, b?.have[id] ?? 1) : 1;
   const m = b?.mark?.[id];
+  // Blöcke aus Ketten-Explosionen und Blitzen zählen anteilig dazu (Bonus und Thema können dieselbe Wirkung haben)
+  const all = boonStats(b?.have, b?.theme);
+  const extra = (fx.chain ? (cnt.chainBlocks ?? 0) * Math.min(1, fx.chain * n / Math.max(1e-9, all.chain)) : 0)
+    + (fx.storm ? (cnt.stormBlocks ?? 0) * Math.min(1, fx.storm * n / Math.max(1e-9, all.storm)) : 0);
   if (m) {
     const ore = Math.pow(fx.ore ?? 1, n), tf = Math.pow(tempoFactor(fx), n);
     const dOre = Math.max(0, oreNow - m[0]), dBl = Math.max(0, blocksNow - m[1]);
     if (ore !== 1 && dOre > 0) out.push({ kind: 'ore', v: dOre * (1 - 1 / ore) });
-    if (Math.abs(tf - 1) > 0.005 && dBl > 0) { const v = Math.round(dBl * (1 - 1 / tf)); if (v) out.push({ kind: 'blocks', v }); }
-  }
+    const v = Math.round((Math.abs(tf - 1) > 0.005 && dBl > 0 ? dBl * (1 - 1 / tf) : 0) + extra);
+    if (v) out.push({ kind: 'blocks', v });
+  } else if (extra >= 1) out.push({ kind: 'blocks', v: Math.round(extra) });
   for (const [k, key, what] of COUNTS) if (fx[k] && cnt[key]) out.push({ kind: 'count', v: cnt[key], what });
   return out;
 }
