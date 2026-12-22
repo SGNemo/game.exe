@@ -15,6 +15,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
+## Runde 47: Schwächste Grafiken neu gemalt (läuft)
+
+- Fertig: Krümel-Statue, kleine Statuen, Ruhmeshalle, kleiner und großer Glücksautomat (v0.10.308).
+- In Arbeit: Fels um die Spielstube, Beschriftungen und Kleinmöbel der Stube, Rubbellos, Erdreich unter dem Dorf.
+
 ## Runde 45: Winterfest im Dorf (fertig, v0.10.300)
 
 - Fertig: Baum mit zwölf Anhängern, Geschenke, Punsch-Bude, Lichterketten, Mützen, Punschabend; 15.12. bis 6.1. nach echtem Datum, in den Einstellungen auch immer an.
