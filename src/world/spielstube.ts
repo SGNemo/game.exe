@@ -421,9 +421,9 @@ export class Spielstube {
     const free = this.items.filter(p => p.id === 'floorlamp' || p.id === 'table' || p.id === 'plant' || p.id === 'piano')
       .sort((a, b) => Math.abs(a.x - g.boardRight) - Math.abs(b.x - g.boardRight));
     const xs: number[] = [];
-    for (const p of free) xs.push(p.id === 'table' ? p.x - 14 : p.id === 'piano' ? p.x - (p.x > g.boardRight ? 1 : -1) * 18 : p.x);
+    for (const p of free) xs.push(p.id === 'table' ? p.x - (TABLE_HALF + 4) * S : p.id === 'piano' ? p.x - (p.x > g.boardRight ? 1 : -1) * 18 : p.x);
     const table = this.at('table');
-    if (table) { xs.push(table.x + 14); }
+    if (table) { xs.push(table.x + (TABLE_HALF + 4) * S); } // Runde 51: neben dem Tisch, nicht davor (Nahansicht)
     const kiosk = this.at('kiosk');
     if (kiosk) xs.push(kiosk.x - 26);
     let n = 0;

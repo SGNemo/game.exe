@@ -9,6 +9,8 @@ import { openWeltRaum, zieleHtml } from './weltraum';
 import { WELT_ARTEN, weltArt } from '../data/weltfx';
 import { regelOf } from '../data/weltregel';
 import { URSTAUB, weltZiele } from '../data/weltziele';
+import { trophyPow, WB_DEPTH, WB_STAUB, WB_STAUB_FIRST, wbRun, weltBossOf, weltBossWins } from '../data/weltboss';
+import type { GameState } from '../state';
 import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 
 /** Reiter zeigen? Ab dem ersten Kernbruch (als Ausblick) bzw. sobald es den Raum gibt. */
@@ -32,7 +34,7 @@ export function weltSectionHtml(game: Game): string {
     ${status}
     <p>Die nächste Welt: <b style="color:${after.color}">${after.name}</b>, ${after.perk}.<br><b>${rNext.name}:</b> ${rNext.text}</p>
     ${w.n ? '' : '<p><b style="color:#c9b8ff">Neu ab dem ersten Weltenbruch:</b> die Weltenkraft. Ein Kristall neben den Kugeln lädt sich auf, ein Klick löst die Kraft deiner Welt aus.</p>'}
-    ${art ? `<h3 style="color:${art.color}">Ziele der ${art.name}</h3><p><b>${rNow!.name}:</b> ${rNow!.text}</p><p>Vorteil: ${art.perk}. Drusen im Feld geben Urstaub (${w.staub} / ${URSTAUB} bis zum nächsten Urkristall).</p>${zieleHtml(game)}` : ''}
+    ${art ? `<h3 style="color:${art.color}">Ziele der ${art.name}</h3><p><b>${rNow!.name}:</b> ${rNow!.text}</p><p>Vorteil: ${art.perk}. Drusen im Feld geben Urstaub (${w.staub} / ${URSTAUB} bis zum nächsten Urkristall).</p>${zieleHtml(game)}${bossHtml(s)}` : ''}
     ${art && weltZiele(s).some(z => !z.done) ? '<p style="color:var(--dim)">Offene Ziele verfallen beim Weltenbruch, die nächste Welt bringt neue.</p>' : ''}
     <div class="wb-keep">
       <div><b style="color:#ff9a8a">Fängt von vorn an</b>alles vom Kernbruch, dazu Kern-Baum, Kernsplitter, Erinnerung, Rückenwind und die Kern-Tiefe.</div>
@@ -83,4 +85,13 @@ export function weltenbruch(game: Game) {
       game.banner = { text: a ? `Willkommen in der ${a.name}!` : 'Eine neue Welt!', sub: a ? `${regelOf(a.id)!.name}: ${regelOf(a.id)!.text}` : 'Der Kern liegt wieder flach. Viel Glück!', life: 6, color: a?.color ?? '#c9b8ff' };
     }), (BREAK_END - BREAK_PEAK) * 1000 * 0.75);
   }, BREAK_PEAK * 1000);
+}
+
+/** Runde 50: der Boss dieser Welt, ob er in diesem Lauf schon besiegt ist, und seine Trophäe. */
+function bossHtml(s: GameState): string {
+  const def = weltBossOf(s);
+  if (!def) return '';
+  const r = wbRun(s), wins = weltBossWins(s, def.welt), first = !(s.welt.wbFirst || []).includes(s.welt.n);
+  const now = r.beaten ? 'In diesem Lauf schon besiegt.' : r.hp < 1 ? `Hat sich mit ${Math.round(r.hp * 100)} % Leben zurückgezogen und kommt wieder.` : `Wartet ab ${WB_DEPTH} m.`;
+  return `<p><b style="color:${def.color}">Welt-Boss: ${def.name}</b>, ${def.title}. ${def.actText} ${def.weakText} ${now}<br>Sieg: ${first ? WB_STAUB_FIRST : WB_STAUB} Urstaub${first ? ' (erster Sieg in dieser Welt)' : ''}, viel Erz, Packs. Trophäen: ${wins} (Regel dieser Welt +${Math.round((trophyPow(wins) - 1) * 100)} %).</p>`;
 }

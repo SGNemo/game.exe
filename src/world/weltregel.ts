@@ -6,6 +6,7 @@
  */
 import { weltArt } from '../data/weltfx';
 import { FLUT, flutLevel, GLUT, GOLD, KLANG, kraftN, KRAFT_SEC, kraftReady, RANKE, regelOf, regelPow, stepKraft, WELT_CARD } from '../data/weltregel';
+import { trophyPow, weltBossWins } from '../data/weltboss';
 import { sfx, type SfxName } from '../sfx';
 import { h3 } from './ambience';
 import { RectBatch } from './batch';
@@ -62,7 +63,8 @@ export class WeltRegelWelt {
     const s = this.g.s, cur = this.id;
     this.any = false;
     for (const rule in WELT_CARD) {
-      const p = cur ? regelPow(rule, cur, s.cards) : 0;
+      // Runde 50: jeder Sieg über den Boss dieser Welt macht ihre Regel etwas stärker (gedeckelt)
+      const p = cur ? regelPow(rule, cur, s.cards) * (rule === cur ? trophyPow(weltBossWins(s, rule)) : 1) : 0;
       this.pw[rule] = p;
       if (p > 0) this.any = true;
     }
@@ -108,6 +110,29 @@ export class WeltRegelWelt {
       if (byHand) sfx(`kraft_${id}` as SfxName);
     }
     return true;
+  }
+
+  // ---------------- Runde 50: Wirkungen des Welt-Bosses (world/weltboss.ts) ----------------
+  /** gewöhnlicher, freier Block ohne Sonderart */
+  isPlain(i: number): boolean { return this.plain(i); }
+  /** Block wird zu Gold (steckt wie üblich an). */
+  gildAt(i: number): boolean { if (!this.plain(i)) return false; this.toGold(i, 1); return true; }
+  /** Ranke auf einem Block (gräbt mit, doppelt Erz). */
+  vineAt(i: number): boolean {
+    if (!this.plain(i) || this.vines.has(i)) return false;
+    this.vines.set(i, { t: 0, hit: 0 });
+    return true;
+  }
+  /** Klangkristalle im Umkreis r (Zellen) um (cx, cy) klingen mit; gibt die Zahl zurück. */
+  ringNear(cx: number, cy: number, r: number): number {
+    const f = this.g.field;
+    let n = 0;
+    for (const i of this.klang) {
+      if (!f.isAlive(i) || Math.abs(f.x(i) - cx) > r || Math.abs(f.y(i) - cy) > r) continue;
+      this.ringAt(i, -0.15 * n++);
+      if (n >= 6) break;
+    }
+    return n;
   }
 
   /** Von Hand ausgelöst wirkt die Kraft möglichst dort, wo man hinschaut (im Bild, nicht im Nebel). */

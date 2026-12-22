@@ -15,7 +15,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
-## Runde 51: Klicks, die sich lohnen (fertig, v0.10.341)
+## Runde 51: Klicks, die sich lohnen (fertig, v0.10.344)
 - Fertig: Klangsteine, Grabwurm und Weltenkraft halb so oft, dafür doppelt so stark; von Hand noch einmal deutlich mehr. Geoden-Kristalle von Hand dreimal so viel, die Geode wartet kurz auf dich.
 - Fertig: Dorfrunde, ein Krümel mit Korb holt Drehungen, Wünsche, Geschenke und Kisten auf einen Klick ab.
 - Idee: Dorfrunde auch für das Festgeschenk am Ballon; eigener Korb-Krümel mit Namen, der mit jeder Runde Erfahrung sammelt.

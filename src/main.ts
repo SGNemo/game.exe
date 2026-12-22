@@ -90,6 +90,7 @@ import { initKarte, updateKarteHud } from './ui/stollenkarte';
 import { initWeltKraft, updateWeltKraft } from './ui/weltkraft';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
+import { initNahsicht } from './ui/nahsicht';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
 import { Game } from './world/game';
 import { DebugPanel, debugAllowed } from './ui/debug';
@@ -566,7 +567,8 @@ async function start() {
   $('btn-home').addEventListener('click', () => { game.userActed(); toMainMenu(); });
   $('btn-packs').addEventListener('click', () => openPackMenu(game));
   $('btn-rubbel').addEventListener('click', () => openScratch(game));
-  $('btn-stube').addEventListener('click', () => { game.userActed(); game.focusHall(); });
+  $('btn-stube').addEventListener('click', () => { game.userActed(); if (!game.nah.openBest()) game.focusHall(); });
+  initNahsicht(game); // Runde 51: Spielstube aus der Nähe
   // Runde 46: Kamera-Ziele (Stube, Kamerafahrten) in den Teil des Bilds legen, den keine Leiste verdeckt
   game.freeArea = () => {
     const W = game.viewW, H = game.viewH;
