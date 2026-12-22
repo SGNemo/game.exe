@@ -18,7 +18,7 @@
 .ccard.full { border-color: #ffe08a; }
 .ccard.far { opacity: .75; }
 button.ccard { text-align: left; font: inherit; color: inherit; cursor: pointer; }
-button.ccard:disabled { cursor: default; opacity: 1; }
+button.ccard:disabled { cursor: default; opacity: 1; filter: none; }
 button.ccard:not(:disabled):hover { border-color: #cfe0ff; }
 .cnote b { color: #cfe0ff; font-weight: normal; }
 .cnight { color: #ffe08a; background: #1a1230; border: 2px solid #5a4a30; padding: 6px 10px; clip-path: var(--notch); }
