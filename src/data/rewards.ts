@@ -4,9 +4,12 @@ import { fmt, pct } from '../format';
 import type { UpgradeDef } from './upgrades';
 
 // ---------------- Spieler-Level ----------------
-/** XP, die man von Level lvl auf lvl+1 braucht (lvl startet bei 1). Am Anfang schnell, dann langsamer. Runde 9: Basis 220 statt 150 (Laden kommt langsamer). Gesamt-Balancing Runde 34: 300 (viele neue Tempo-Systeme; Spieler-Level ist der Taktgeber, Härte gleicht Stillstands-XP aus). */
+/** XP, die man von Level lvl auf lvl+1 braucht (lvl startet bei 1). Am Anfang schnell, dann langsamer. Runde 9: Basis 220 statt 150 (Laden kommt langsamer). Gesamt-Balancing Runde 34: 300 (viele neue Tempo-Systeme; Spieler-Level ist der Taktgeber, Härte gleicht Stillstands-XP aus).
+ *  Runde 49: ab Level XP_LATE_LV ×XP_LATE, damit auch „immer das Billigste kaufen“ etwa 4 h bis zum ersten Kernbruch braucht (Anfang unverändert). */
+export const XP_LATE_LV = 8;
+export const XP_LATE = 1.2;
 export function xpNeed(lvl: number): number {
-  return Math.round(300 * Math.pow(1.5, lvl - 1));
+  return Math.round(300 * Math.pow(1.5, lvl - 1) * (lvl >= XP_LATE_LV ? XP_LATE : 1));
 }
 /** XP für einen abgebauten Block in dieser Tiefe (Meter). Tiefere Blöcke bringen mehr. */
 export function blockXp(depth: number): number {

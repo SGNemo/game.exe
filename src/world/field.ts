@@ -745,9 +745,11 @@ export class Field {
     if (lost.length && this.tunnelTo(lost, seen) > 0) return this.sealStuck();
     let n = 0;
     for (let i = 0; i < N; i++) {
-      if (seen[i] || keep[i] || this.solid[i] || !(this.hp[i] > 0) || !this.counts(i) || this.link[i] >= 0) continue;
+      if (seen[i] || keep[i] || this.solid[i] || !(this.hp[i] > 0) || !this.counts(i)) continue;
       const sd = this.sideOf(i);
       if (sd !== 0 && !this.wing.open[sd < 0 ? 0 : 1]) continue;
+      // Runde 49: auch Riesenbrocken (2x2) versiegeln, ein eingeklemmter hielt die Ebene 46 min offen (Bot, 78 m)
+      if (this.link[i] >= 0) for (const c of this.cellsOf(i)) this.link[c] = -1;
       this.solid[i] = true; this.special[i] = ''; this.vein[i] = ''; this.maxHp[i] = Infinity; n++;
     }
     if (n) { this.formDirty = true; this.refreshExposed(); this.countAlive(); }
