@@ -344,9 +344,9 @@ export class OrtDing {
       d.t -= BLUME.every / this.gr;
       if (d.n < BLUME.max * this.gr) {
         const all = g.exposed().filter(i => this.frei(i) && !this.blumen.some(b => b.i === i));
-        // lieber auf zähe Blöcke, die nicht gleich wegbrechen
+        // nicht auf die weichsten Blöcke, die brechen gleich weg
         all.sort((a, b) => f.hp[b] - f.hp[a]);
-        if (all.length) { d.n++; this.blumen.push({ i: all[Math.floor(rnd() * Math.ceil(all.length / 3))], t: 0, hand: false }); }
+        if (all.length) { d.n++; this.blumen.push({ i: all[Math.floor(rnd() * Math.ceil(all.length / 1.5))], t: 0, hand: false }); }
       }
     }
     for (const b of [...this.blumen]) {
@@ -369,7 +369,8 @@ export class OrtDing {
       for (q = 1; q <= BLUME.reach && n < len; q++) {
         const i = f.at(x + dx * q, y + dy * q);
         if (i < 0 || f.solid[i] || f.sideOf(i) !== 0) break;
-        if (f.isAlive(i) && !this.brich(i)) break;
+        // von selbst nur normale Blöcke: Riesenbrocken und Erz-Formen auf einen Schlag wären viel zu stark
+        if (f.isAlive(i) && ((!b.hand && !g.regel.isPlain(i)) || !this.brich(i))) break;
         else n++;
         if (g.field !== f || g.clearT >= 0) return;
       }
