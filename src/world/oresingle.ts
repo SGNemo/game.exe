@@ -123,3 +123,46 @@ export function singlePixels(ore: string, dens: number, v: number, big: boolean,
   }
   return px;
 }
+
+/**
+ * Runde 51b: zarte Fassung (Erz außerhalb der Adern bei viel Erz): `grains` 0–2 kleine Körner aus 1–3 Pixeln an einer
+ * unregelmäßigen Stelle (nie mittig, Abstand zum Rand) und ein paar halb durchsichtige Schimmer-Pixel daneben.
+ * Kein Weiß, kein Glanzpunkt.
+ */
+export function faintPixels(ore: string, grains: number, v: number, N = 16): Uint8ClampedArray | null {
+  const pal = ORE_PAL[ore];
+  if (!pal) return null;
+  const [HI, MD, LO, DK] = [hx(pal[0]), hx(pal[1]), hx(pal[2]), hx(pal[3])];
+  const px = new Uint8ClampedArray(N * N * 4);
+  const lo = SINGLE_MARGIN + 1, hi = N - 2 - SINGLE_MARGIN;
+  const set = (x: number, y: number, c: [number, number, number], a = 255) => {
+    if (x < lo || y < lo || x > hi || y > hi) return;
+    const o = (y * N + x) * 4;
+    if (px[o + 3] === 255) return;
+    px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = a;
+  };
+  // Stelle: auf einem Ring um die Mitte (Abstand 3–5 px), Winkel je Block
+  const H = (N - 1) / 2;
+  const ang = h2(v, 1) * Math.PI * 2, rad = 3 + h2(v, 2) * 2.2;
+  let cx = Math.round(H + Math.cos(ang) * rad), cy = Math.round(H + Math.sin(ang) * rad);
+  for (let g = 0; g < grains; g++) {
+    const big = h2(v, g + 5) > 0.5;
+    set(cx, cy, big ? MD : LO);
+    if (big) { set(cx + 1, cy, LO); set(cx, cy + 1, DK); set(cx + 1, cy + 1, DK); }
+    else set(cx + 1, cy, DK);
+    if (h2(v, g + 9) > 0.35) set(cx - (h2(v, g + 11) > 0.5 ? 1 : 0), cy - 1, HI, 210);
+    // zweites Korn ein Stück weiter, schräg
+    cx += Math.round((h2(v, g + 20) - 0.5) * 6) || 3; cy += Math.round((h2(v, g + 21) - 0.5) * 5) || -2;
+    cx = Math.max(lo, Math.min(hi - 1, cx)); cy = Math.max(lo, Math.min(hi - 1, cy));
+    // nie in die Mitte rutschen: dann vom Rand-Ring aus auf die andere Seite
+    if (Math.abs(cx + 0.5 - H) < 3 && Math.abs(cy - 0.5 - H) < 3) { cx = Math.round(H + Math.cos(ang + 2) * 4.5); cy = Math.round(H + Math.sin(ang + 2) * 4.5); }
+  }
+  // Schimmer: 3–5 einzelne Pixel, sehr zart, verstreut um die Stelle
+  const n = 3 + Math.floor(h2(v, 30) * 3);
+  for (let k = 0; k < n; k++) {
+    const x = Math.round(H + Math.cos(ang + (h2(v, k + 40) - 0.5) * 2.2) * (2 + h2(v, k + 50) * 4.5));
+    const y = Math.round(H + Math.sin(ang + (h2(v, k + 40) - 0.5) * 2.2) * (2 + h2(v, k + 50) * 4.5));
+    set(x, y, k % 2 ? MD : LO, 60 + Math.round(h2(v, k + 60) * 50));
+  }
+  return px;
+}

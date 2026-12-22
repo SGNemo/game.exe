@@ -1,5 +1,6 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
 import { drawCrack } from './blockcrack';
+import { aderAt, ROCK_SEED } from './orecalm';
 import { earthCanvas } from './earthart';
 import { beginSliceFrame, runAll, sliceValue, type Job } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
@@ -521,6 +522,49 @@ export class Game {
   private oreLights: number[] = [];
   /** Ab CALM_DEPTH: ruhigerer Untergrund (weniger Leuchten, zartere Kanten). */
   calm = false;
+  /** Runde 51b (nur Optik): bunte Gesteins-Varianten (orange Glut-Striche) in der ruhigen Tiefe nur in Bändern, ?gesteinsband=0 = aus */
+  rockBands = typeof location === 'undefined' || !/[?&]gesteinsband=0/.test(location.search);
+  private loudFr = new Map<string, Uint8Array | null>();
+  /** Welche Bilder einer Gesteins-Art haben grelle Merkmale (viele helle, satte Pixel)? Einmal je Art aus dem Sheet gemessen. */
+  private loudOf(rock: string): Uint8Array | null {
+    let m = this.loudFr.get(rock);
+    if (m !== undefined) return m;
+    m = null;
+    const sh = sheets.block, a = sh?.animations[rock];
+    if (sh && a && a.frames.length > 1 && typeof document !== 'undefined') {
+      try {
+        const c = document.createElement('canvas'); c.width = sh.frameW; c.height = sh.frameH;
+        const x = c.getContext('2d', { willReadFrequently: true })!;
+        const out = new Uint8Array(a.frames.length);
+        let any = 0;
+        a.frames.forEach((fr, k) => {
+          x.clearRect(0, 0, c.width, c.height);
+          x.drawImage(sh.img, (fr % sh.cols) * sh.frameW, Math.floor(fr / sh.cols) * sh.frameH, sh.frameW, sh.frameH, 0, 0, sh.frameW, sh.frameH);
+          const d = x.getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let o = 0; o < d.length; o += 4) {
+            const hi = Math.max(d[o], d[o + 1], d[o + 2]), lo = Math.min(d[o], d[o + 1], d[o + 2]);
+            if (hi > 170 && hi - lo > 110) n++;
+          }
+          if (n >= 5) { out[k] = 1; any++; }
+        });
+        if (any && any < a.frames.length) m = out;
+      } catch { m = null; }
+    }
+    this.loudFr.set(rock, m);
+    return m;
+  }
+  /** Bild-Nummer einer Gesteins-Variante: in der ruhigen Tiefe grelle Varianten nur in Bändern (sonst die nächste ruhige). */
+  rockFrame(rock: string, i: number, hh: number, n: number): number {
+    const fr = hh % n;
+    if (!this.calm || !this.rockBands) return fr;
+    const loud = this.loudOf(rock);
+    if (!loud || !loud[fr]) return fr;
+    const f = this.field;
+    if (aderAt(f.xc(f.x(i)), this.globalRow(f.y(i)), ROCK_SEED)) return fr;
+    for (let k = 1; k < n; k++) if (!loud[(fr + k) % n]) return (fr + k) % n;
+    return fr;
+  }
   /** Vergleich mit altem Aussehen: ?ruhig=0 oder game.calmOn = false. */
   calmOn = typeof location === 'undefined' || !/[?&]ruhig=0/.test(location.search);
   private lastRenderT = 0;
@@ -5373,7 +5417,7 @@ export class Game {
     this.rockVariety.prepare(`${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}|${this.rockVariety.on}`, f.seed, f.cols, f.rows, f.geo.vein,
       f.xc(0), this.globalRow(0), (cx, cy) => this.shownRock(cy * f.cols + cx));
     if (useCache) {
-      fc.begin(`${this.crackNew}|${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
+      fc.begin(`${this.crackNew}|${this.rockBands}|${this.oreBodies.aderOn}|${this.weltLook.id}|${this.rockVariety.on}|${this.blend}|${this.openSoft}|${this.blockVolume}|${this.calm}|${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.left}|${f.seed}|${f.ropeCols.join()}|${rimOn}|${seamB}|${seamZ}|${seamO}|${hasSheet('ore_rock')}|${nCrack}|${hasSheet('block')}${hasSheet('zone_ore')}${hasSheet('block_crack')}`, f.cols * f.rows,
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.left}|${f.seed}`);
       // Runde 22: der weiche Schatten hängt auch an den Nachbarn: 4-Bit-Fingerabdruck aus eigenem und Nachbar-Abstand
       const cols = f.cols, nC = cols * f.rows;
@@ -5522,7 +5566,7 @@ export class Game {
       } else {
         // Runde 11: gewöhnliches Gestein randlos, damit es wie gewachsener Fels wirkt (Sonderblöcke bleiben Kacheln)
         const smooth = (!sp || (this.blend && !isItemAnim(anim))) && seamB !== 'block' && !anim.startsWith('grass');
-        const vfr = va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined;
+        const vfr = va && va.fps === 0 && va.frames.length > 1 ? (sp ? hh % va.frames.length : this.rockFrame(anim, i, hh, va.frames.length)) : undefined;
         if (this.blend && sp && !hidden && isItemAnim(anim) && seamB !== 'block') {
           // Runde 22: Ding im Gestein der Umgebung statt auf eigener Fliese
           this.paintHost(ctx, i, bx, by, hh, seams, seamB);
@@ -5695,7 +5739,7 @@ export class Game {
   paintHost(ctx: CanvasRenderingContext2D, i: number, x: number, y: number, hh: number, seams: Seams | null, seamB = seamless('block')) {
     const rock = this.hostMat(i);
     const ra = sheets.block?.animations[rock];
-    drawSprite(ctx, seamB, rock, this.time, x, y, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hh % ra.frames.length : undefined, flip: (hh & 64) > 0 });
+    drawSprite(ctx, seamB, rock, this.time, x, y, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? this.rockFrame(rock, i, hh, ra.frames.length) : undefined, flip: (hh & 64) > 0 });
     seams?.note(i, rock);
     this.paintRockVariety(ctx, i, x, y, false, hh);
   }
@@ -5739,7 +5783,7 @@ export class Game {
         // Runde 22: Bild des Nachbar-Materials an seiner eigenen Stelle (Muster läuft nahtlos herein)
         const j = f.at(cx + dx, cy + dy), r = this.mixMat(j), ra = sheets.block?.animations[r];
         const hj = ((j + f.depth0 * 977) * 2654435761) >>> 0;
-        drawSprite(c, seamless('block'), r, this.time, x + dx * BLOCK, y + dy * BLOCK, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? hj % ra.frames.length : undefined, flip: (hj & 64) > 0 });
+        drawSprite(c, seamless('block'), r, this.time, x + dx * BLOCK, y + dy * BLOCK, { frame: ra && ra.fps === 0 && ra.frames.length > 1 ? this.rockFrame(r, j, hj, ra.frames.length) : undefined, flip: (hj & 64) > 0 });
       },
     } : undefined);
     if (ore === false) this.weltLook.paintRock(ctx, x - BLOCK / 2, y - BLOCK / 2, f.xc(cx), this.globalRow(cy));
@@ -5848,7 +5892,7 @@ export class Game {
       if (shz) { ctx.fillStyle = `rgba(8,3,20,${shz * 0.6})`; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
     } else {
       const smooth = seamB !== 'block' && !anim.startsWith('grass');
-      drawSprite(ctx, smooth ? seamB : 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? hh % va.frames.length : undefined, flip: (hh & 64) > 0 });
+      drawSprite(ctx, smooth ? seamB : 'block', anim, t, x, y, { frame: va && va.fps === 0 && va.frames.length > 1 ? this.rockFrame(anim, i, hh, va.frames.length) : undefined, flip: (hh & 64) > 0 });
       if (smooth) {
         seams.note(i, anim);
         this.paintRockVariety(ctx, i, x, y, false, hh);
