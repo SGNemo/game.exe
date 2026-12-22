@@ -2085,6 +2085,8 @@ def main():
     sprites_bewohner2.add_bewohner2(sheets)
     import sprites_uiicons2  # Runde 31: blasse UI-Icons neu
     sprites_uiicons2.add_uiicons2(sheets)
+    import sprites_gebaeude52  # Runde 52: Icons für Steinbruch, Sägewerk, Glücksrad & Co.
+    sprites_gebaeude52.add_gebaeude52(sheets)
     import sprites_bloecke2  # Runde 31: Bombe und Kernsplitter-Blöcke neu
     sprites_bloecke2.add_bloecke2(sheets)
     import sprites_detail42  # Runde 42: glatte Flächen mit Volumen und Struktur (Wolken …)
