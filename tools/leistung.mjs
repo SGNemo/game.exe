@@ -30,7 +30,7 @@ const server = createServer((req, res) => {
   res.end(readFileSync(f));
 });
 await new Promise(r => server.listen(0, r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/${arg("frage") ? "?" + arg("frage") : ""}`; // --frage=winterfest=0
 
 const save = JSON.parse(readFileSync(STAND, 'utf8'));
 save.lastSave = Date.now(); // kein Offline-Fortschritt beim Laden

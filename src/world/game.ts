@@ -1,4 +1,5 @@
 // Die laufende Spielwelt: Feld, Krümel, Nagelbrett, Kugeln, Effekte. Simuliert und zeichnet.
+import { beginSliceFrame } from './slicejob';
 import { pace, startDelay } from '../data/stagger';
 import { boosted } from '../data/specialcap';
 import { WaterFlow } from './waterflow';
@@ -4424,6 +4425,7 @@ export class Game {
   // ---------------- Zeichnen ----------------
   /** ctx ist auf CSS-Pixel skaliert (devicePixelRatio schon eingerechnet). */
   render(ctx: CanvasRenderingContext2D) {
+    beginSliceFrame();
     const t = this.time, W = this.viewW, H = this.viewH;
     const rdt = clamp(t - this.lastRenderT, 0, 0.1);
     this.lastRenderT = t;
