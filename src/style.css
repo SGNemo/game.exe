@@ -590,6 +590,7 @@ body:has(.packstage) #toasts { opacity: 0; }
 /* Meldungs-Spur: rechts oben unter den Knöpfen, neueste unten, nichts liegt übereinander */
 #lane { display: grid; gap: 6px; justify-items: end; width: 290px; margin: 4px 26px 0 0; pointer-events: none; transition: opacity .2s steps(3); }
 #lane.hold { opacity: 0; }
+.toast.go { pointer-events: auto; cursor: pointer; }
 #lane:empty { display: none; }
 body:has(.packstage) #lane { opacity: 0; }
 #toasts { display: grid; gap: 4px; justify-items: end; width: 100%; }

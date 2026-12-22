@@ -5,8 +5,9 @@
 
 import {
   IGEL_EXTRA, IGEL_HOP, IGEL_STEP_SEC, igelEvery, igelPath, igelPay, igelWalk, LATERNE_GRAV, LATERNE_VMAX,
-  laterneEvery, laterneGain, stepTimer,
+  laterneEvery, laterneGain, leftText, SOON_AWAY_MAX, stepTimer, timerView,
 } from '../data/sonderkugeln';
+import { outlined, LABEL_NEAR } from './label';
 import { sfx } from '../sfx';
 import { withOutline } from './dorfplatz';
 import { glowPx } from './glow';
@@ -84,6 +85,10 @@ interface Walker { x: number; tx: number; bins: number[]; i: number; t: number; 
 export class Sonderkugeln {
   /** laufende Igel nach dem Landen (nur mit Grafik). */
   private walkers: Walker[] = [];
+  /** Runde 52: Ankündigung je Art schon gezeigt (bis die Kugel kommt), nur Optik. */
+  private told: Record<'laterne' | 'igel', boolean> = { laterne: false, igel: false };
+  /** sanftes Aufglimmen des Schilds je Art (0–1, steigt/fällt langsam, kein Blinken). */
+  private warm: Record<'laterne' | 'igel', number> = { laterne: 0, igel: 0 };
 
   constructor(private g: Game) {}
 
@@ -97,6 +102,7 @@ export class Sonderkugeln {
     s.lt = stepTimer(s.lt, laterneEvery(this.lvL), dt).t;
     s.it = stepTimer(s.it, igelEvery(this.lvI), dt).t;
     if (this.g.headless) return;
+    this.watch(dt);
     // Igel laufen über die Fächer und sammeln ein
     for (const w of this.walkers) this.walk(w, dt);
     this.walkers = this.walkers.filter(w => w.i < w.bins.length || w.t < IGEL_STEP_SEC);
@@ -118,9 +124,35 @@ export class Sonderkugeln {
   take(value: number): { kind: BallKind; value: number; r: number } | null {
     const s = this.st;
     const le = laterneEvery(this.lvL), ie = igelEvery(this.lvI);
-    if (le > 0 && s.lt >= le) { s.lt = 0; s.n++; return { kind: 'laterne', value, r: 3.5 }; }
-    if (ie > 0 && s.it >= ie) { s.it = 0; s.n++; return { kind: 'igel', value, r: 4 }; }
+    if (le > 0 && s.lt >= le) { s.lt = 0; s.n++; this.told.laterne = false; return { kind: 'laterne', value, r: 3.5 }; }
+    if (ie > 0 && s.it >= ie) { s.it = 0; s.n++; this.told.igel = false; return { kind: 'igel', value, r: 4 }; }
     return null;
+  }
+
+  /** Runde 52: Zeitgeber je gekaufter Art für die Anzeige (Laterne zuerst). */
+  timers(): { kind: 'laterne' | 'igel'; left: number; frac: number; soon: boolean; ready: boolean }[] {
+    const s = this.st, out = [];
+    if (this.lvL > 0) out.push({ kind: 'laterne' as const, ...timerView(s.lt, laterneEvery(this.lvL)) });
+    if (this.lvI > 0) out.push({ kind: 'igel' as const, ...timerView(s.it, igelEvery(this.lvI)) });
+    return out;
+  }
+
+  /** Kurz vorher: Schild glimmt auf; wer gerade woanders hinschaut (Mine, Dorf), bekommt eine Meldung mit Klick zum Brett. */
+  private watch(dt: number) {
+    const g = this.g;
+    const boardSeen = g.inView(0, (g.boardTop + g.binTop) / 2, -20);
+    for (const v of this.timers()) {
+      const goal = v.soon ? 1 : 0;
+      this.warm[v.kind] += Math.sign(goal - this.warm[v.kind]) * Math.min(Math.abs(goal - this.warm[v.kind]), dt * 0.8);
+      if (!v.soon || this.told[v.kind]) continue;
+      this.told[v.kind] = true;
+      if (boardSeen || g.awaySec > SOON_AWAY_MAX) continue;
+      const name = v.kind === 'laterne' ? 'Laternen-Kugel' : 'Igel-Kugel';
+      g.rewards.toast({
+        text: `Gleich: ${name}`, sub: 'am Nagelbrett · Klick: hinsehen', color: v.kind === 'laterne' ? LATERNE_COL : IGEL_COL, life: 7, keep: true,
+        go: () => g.lookAt(0, (g.boardTop + g.binTop) / 2),
+      });
+    }
   }
 
   /** Gleich nach dem Einwurf: kurzer Name über der Kugel (nur Optik). */
@@ -240,8 +272,52 @@ export class Sonderkugeln {
     ctx.restore();
   }
 
-  /** Laufende Igel über den Fächern. */
+  /**
+   * Runde 52: Schild oben links am Brett: je gekaufter Sonderkugel ein Bild, ein Balken, der sich füllt, und die Restzeit.
+   * Kurz vorher glimmt das Bild warm auf (langsam, kein Blinken), bereit = voller Balken.
+   */
+  private renderSign(ctx: CanvasRenderingContext2D) {
+    const list = this.timers();
+    if (!list.length) return;
+    const g = this.g;
+    const W = 40, ROW = 14, H = list.length * ROW + 4;
+    const x0 = Math.round(g.boardLeft + 8), y0 = Math.round(g.boardTop - 9 - H);
+    // steht auf zwei Holzbeinen auf dem Brett-Rahmen
+    for (const lx of [x0 + 5, x0 + W - 7]) {
+      ctx.fillStyle = '#140c1e'; ctx.fillRect(lx - 1, y0 + H, 4, 6);
+      ctx.fillStyle = '#6a4a30'; ctx.fillRect(lx, y0 + H, 2, 5);
+      ctx.fillStyle = '#8a6a44'; ctx.fillRect(lx, y0 + H, 1, 5);
+    }
+    ctx.fillStyle = '#140c1e'; ctx.fillRect(x0 - 1, y0 - 1, W + 2, H + 2);
+    ctx.fillStyle = '#4a3226'; ctx.fillRect(x0, y0, W, H);
+    ctx.fillStyle = '#5e402e'; ctx.fillRect(x0, y0, W, 1); ctx.fillRect(x0, y0 + Math.floor(H / 2), W, 1);
+    ctx.fillStyle = '#32211a'; ctx.fillRect(x0, y0 + H - 1, W, 1);
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x0 + 1, y0 + 1, 1, 1); ctx.fillRect(x0 + W - 2, y0 + 1, 1, 1);
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    list.forEach((v, i) => {
+      const y = y0 + 2 + i * ROW, col = v.kind === 'laterne' ? LATERNE_COL : IGEL_COL;
+      const warm = this.warm[v.kind];
+      if (warm > 0.02) glowPx(ctx, x0 + 7, y + 6, 12, 'warm', 0.45 * warm);
+      const c = v.kind === 'laterne' ? art(warm > 0.5 ? 'lh' : 'l', warm > 0.5 ? LATERNE_HELL : LATERNE) : art('ib', IGEL_BALL);
+      ctx.drawImage(c, x0 + 7 - Math.floor(c.width / 2), y + 6 - Math.floor(c.height / 2));
+      // Balken: dunkle Rinne, warme Füllung (voll = bereit)
+      const bx = x0 + 14, bw = W - 17, by = y + 8;
+      ctx.fillStyle = '#140c1e'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+      ctx.fillStyle = '#2a1c22'; ctx.fillRect(bx, by, bw, 2);
+      const fw = Math.round(bw * v.frac);
+      if (fw > 0) { ctx.fillStyle = col; ctx.fillRect(bx, by, fw, 2); ctx.fillStyle = '#fff0bc'; ctx.globalAlpha = 0.35 + 0.4 * warm; ctx.fillRect(bx, by, fw, 1); ctx.globalAlpha = 1; }
+      ctx.font = '5px Silkscreen, monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = v.soon ? col : '#e8dcc8';
+      outlined(ctx, leftText(v.left), bx + bw / 2, y + 6, 1.2, LABEL_NEAR);
+    });
+    ctx.imageSmoothingEnabled = sm;
+  }
+
+  /** Laufende Igel über den Fächern (und das Schild mit der nächsten Sonderkugel). */
   render(ctx: CanvasRenderingContext2D, t: number) {
+    this.renderSign(ctx);
     if (!this.walkers.length) return;
     const g = this.g;
     const sm = ctx.imageSmoothingEnabled;
