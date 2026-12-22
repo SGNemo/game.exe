@@ -164,6 +164,7 @@ export class DeepDetail {
   private big(ctx: Ctx, st: DeepStyle, x: number, y: number, t: number, a: number, b: number) {
     const p = PAL[st];
     const px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
+    if (this.g.scenery.caveOnly && this.caveBig(ctx, st, x, y, t, a, b)) return;
     switch (st) {
       case 'eis': { // Eissäule: oben und unten spitz, linke Kante hell, Glanz steigt langsam auf
         const H = 22 + Math.floor(a * 14), W = 3 + Math.floor(b * 3);
@@ -313,7 +314,73 @@ export class DeepDetail {
   }
 
   // ---------------- Rückwand ----------------
+  /**
+   * Runde 51 (Wunsch der Person: keine Bäume und kein Himmel in der Mine): Höhlen-Fassungen statt totem Baum,
+   * Sternbild und Schwebe-Insel. Gibt true zurück, wenn gezeichnet.
+   */
+  private caveBig(ctx: Ctx, st: DeepStyle, x: number, y: number, t: number, a: number, b: number): boolean {
+    const p = PAL[st], px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
+    if (st === 'asche') { // Aschekegel: Tropfstein vom Boden, linke Kante hell, Glut im Fuß
+      const H = 14 + Math.floor(a * 10), W = 6 + Math.floor(b * 4);
+      for (let j = 0; j < H; j++) {
+        const w = Math.max(1, Math.round(W * (1 - j / H) ** 0.8));
+        px(-Math.floor(w / 2), H / 2 - j, w, 1, rgba(p.mid, 0.4));
+        px(-Math.floor(w / 2), H / 2 - j, 1, 1, rgba(p.hi, 0.3));
+        if (w > 2) px(Math.ceil(w / 2) - 1, H / 2 - j, 1, 1, rgba(p.lo, 0.5));
+      }
+      const s = breathe(t, 7, b);
+      px(-1, H / 2 - 2, 2, 1, rgba(p.lit, 0.2 + 0.4 * s));
+      if (FX.glow > 0.3) glow(ctx, x, y + H / 2 - 2, 5, p.lit, 0.14 * s);
+      return true;
+    }
+    if (st === 'stern') { // Goldader im Fels: schräger Gang mit Körnern, die nacheinander glimmen
+      const n = 12 + Math.floor(a * 10);
+      let yy = 0;
+      for (let k = 0; k < n; k++) {
+        yy += h3(k, a * 71, 3) < 0.35 ? 1 : h3(k, a * 71, 3) > 0.8 ? -1 : 0;
+        px(k - n / 2, yy, 1, 2, rgba(p.lo, 0.6));
+        if (k % 3 === 1) { const s = breathe(t, 8, a + k * 0.07); px(k - n / 2, yy, 1, 1, rgba(p.mid, 0.3 + 0.45 * s)); }
+      }
+      return true;
+    }
+    if (st === 'leere') { // hängender Kristall-Zapfen von einem Felsvorsprung, Glanz wandert hinab
+      const H = 12 + Math.floor(a * 10), W = 4 + Math.floor(b * 3);
+      px(-W, -H / 2 - 2, W * 2 + 1, 2, rgba(p.lo, 0.7));
+      for (let j = 0; j < H; j++) {
+        const w = Math.max(1, Math.round(W * (1 - j / H)));
+        px(-Math.floor(w / 2), j - H / 2, w, 1, rgba(p.mid, 0.34));
+        px(-Math.floor(w / 2), j - H / 2, 1, 1, rgba(p.hi, 0.3));
+      }
+      const u = (t * 0.1 + a) % 1, j = Math.floor(u * H);
+      px(0, j - H / 2, 1, 1, rgba(p.hi, 0.5 * Math.sin(u * Math.PI)));
+      return true;
+    }
+    return false;
+  }
+
+  /** Kleine Höhlen-Fassungen für Aschefeld, Sternenader und Leere (Runde 51). */
+  private caveBack(st: DeepStyle, x: number, y: number, t: number, a: number, b: number): boolean {
+    const p = PAL[st], px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
+    if (st === 'asche') { // kleiner Aschekegel
+      const h = 4 + Math.floor(a * 4);
+      for (let j = 0; j < h; j++) { const w = Math.max(1, Math.round(4 * (1 - j / h))); px(-Math.floor(w / 2), 3 - j, w, 1, rgba(p.mid, 0.38)); }
+      const s = breathe(t, 6 + b * 5, a);
+      px(0, 3, 1, 1, rgba(p.lit, 0.12 + 0.4 * s));
+      return true;
+    }
+    if (st === 'stern') { // Goldkörner im Fels
+      for (let k = 0; k < 3; k++) { const s = breathe(t, 7, a + k * 0.3); px(k * 2 - 2, (k * 5 + Math.floor(a * 7)) % 3 - 1, 1, 1, rgba(p.mid, 0.2 + 0.45 * s)); }
+      return true;
+    }
+    if (st === 'leere' && a < 0.45) { // Kristallsplitter in der Wand
+      px(0, -3, 1, 4, rgba(p.mid, 0.4)); px(1, -2, 1, 3, rgba(p.mid, 0.3)); px(0, -3, 1, 1, rgba(p.hi, 0.2 + 0.4 * breathe(t, 6, b)));
+      return true;
+    }
+    return false;
+  }
+
   private back(ctx: Ctx, st: DeepStyle, x: number, y: number, t: number, a: number, b: number) {
+    if (this.g.scenery.caveOnly && this.caveBack(st, x, y, t, a, b)) return;
     const p = PAL[st];
     const px = (dx: number, dy: number, w: number, h: number, c: string) => fill(c, x + dx, y + dy, w, h);
     switch (st) {
