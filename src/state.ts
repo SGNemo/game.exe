@@ -12,6 +12,7 @@ import { fixWurm } from './data/wurm';
 import { fixKlang } from './data/klang';
 import { fixGeode } from './data/geode';
 import { fixKarte } from './data/stollenkarte';
+import { fixDing } from './data/ortding';
 import { werkYield } from './data/werkhof';
 import { coinTierOf } from './coins';
 import type { FieldSave } from './world/field';
@@ -294,6 +295,7 @@ export function deserialize(raw: string): GameState | null {
     s.run.klang = fixKlang(s.run.klang); if (!s.run.klang) delete s.run.klang; // Runde 49
     s.run.geode = fixGeode(s.run.geode); if (!s.run.geode) delete s.run.geode;
     s.run.karte = fixKarte(s.run.karte); if (!s.run.karte) delete s.run.karte;
+    s.run.ding = fixDing(s.run.ding); if (!s.run.ding) delete s.run.ding;
     if (!s.run.t0) beginRun(s); // älterer Spielstand: Rückblick zählt ab jetzt
     for (const key of ['goal', 'phaseSeen'] as const) if (typeof s[key] !== 'number' || !isFinite(s[key])) s[key] = 0;
     s.goalAhead = Array.isArray(data.goalAhead) ? data.goalAhead.filter((n: unknown) => typeof n === 'number' && n > s.goal) : [];
