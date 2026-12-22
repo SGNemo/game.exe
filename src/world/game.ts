@@ -642,6 +642,8 @@ export class Game {
   onScratch?: () => void;
   /** Runde 15: Glücksrad-Fenster öffnen */
   onWheel?: () => void;
+  /** Dorfbrett (Bitten und Dorfkiste) öffnen */
+  onBoard?: () => void;
   /** Runde 34: neues Boni-Angebot (HUD-Knopf, Fenster öffnet sich, wenn jemand zuschaut) */
   boonFresh = false;
   /** Runde 36: Schalter „Boni automatisch wählen“ (aus kb-boon-auto, nicht im Spielstand) */
@@ -3669,7 +3671,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
-    if (this.weather.click(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
+    if (this.weather.click(x, y) || this.cosmos.clickWish(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
     // Runde 45 (Wunsch der Person: Upgrades dort, wo man spielt): Automat/Würfel/Glas/Kiosk öffnen die Glücksspiel-Upgrades
     if (this.px.click(x, y)) { if (this.px.lastHit === 'slot') this.onPlace?.('gamble'); return true; }
     const sh = this.boardHall.stube.hit(x, y);
@@ -3682,6 +3684,7 @@ export class Game {
     if (this.village.hallAt(x, y)) { openFameHall(this); this.userActed(); return true; }
     // Runde 12: Bewohner anklicken = Karte mit Name, Job, Lieblingsort und Wunsch
     const vp = this.village.pickVillager(x, y);
+    if (vp && this.village.life.errands.click(vp)) { this.userActed(); return true; } // Geschenk vom Dorfbrett
     if (vp) { openVillagerCard(this, vp); this.userActed(); return true; }
     const bp = this.village.pick(x, y);
     if (bp) { openBuildingInfo(this, bp); this.onPlace?.(bp.kind); this.userActed(); return true; }
@@ -6025,6 +6028,7 @@ export class Game {
     if (!this.lite) this.villageFx.render(ctx);
     if (!this.lite) this.winter.renderFlakes(ctx);
     this.weather.renderFront(ctx);
+    this.cosmos.renderWish(ctx); // Runde 47: Wunschstern der Nacht
   }
 
   /** Schacht unter dem Dorf: Holzstützen, Leiter, dunkle Rückwand. */

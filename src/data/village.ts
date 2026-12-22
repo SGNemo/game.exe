@@ -3,6 +3,7 @@
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import type { UpgradeDef } from './upgrades';
+import { wishMin } from './wishwell';
 import { GOLD_STEPS, radCap, radMin, SEG_LOOK } from './wheel';
 import { foersterMult, holzRate, SAEGEWERK_DEPTH, sprengMult, steinRate, STEINBRUCH_DEPTH } from './werkhof';
 
@@ -37,7 +38,7 @@ export const VILLAGE_UPGRADES: UpgradeDef[] = [
   { id: 'greenhouse', name: 'Gewächshaus', group: 'Dorf', baseCost: 15000, growth: 4.5, max: 6, unlockOre: 10000,
     effect: l => `Dorffeste ${pct(GH_POWER * l)} stärker und ${pct(1 - ghGap(l))} öfter` },
   { id: 'wishwell', name: 'Wunschbrunnen', group: 'Dorf', baseCost: 30000, growth: 4.5, max: 8, unlockOre: 20000,
-    effect: l => `alle ${fmt(wishMin(l))} min ein Münzwurf: Erz, Kugel-Regen, Splitter oder ein Pack` },
+    effect: l => `alle ${fmt(wishMin(l))} min ein Wunsch: du wählst Erz, Kugeln, Splitter oder Tempo` },
   { id: 'townhall', name: 'Rathaus', group: 'Dorf', baseCost: 80000, growth: 5, max: 5, unlockOre: 50000,
     effect: l => `Bäckerei, Glocke, Zinsen, Kartenladen, Brunnen und Glücksrad ${pct(TOWN_SPEED * l)} schneller` },
   // Runde 15: Glücksrad (Mid). Stufe = schneller aufladen und größere Gewinne; zwei kleine Upgrades im Gebäude.
@@ -70,19 +71,8 @@ export const WHEEL_UPGRADES: UpgradeDef[] = [
 /** Gewächshaus: Fest-Schub stärker (nur der Bonus-Anteil) und kürzere Pausen zwischen Festen. */
 export const GH_POWER = 0.05;
 export const ghGap = (l: number) => 1 - 0.04 * l;
-/** Wunschbrunnen: Minuten zwischen zwei Münzwürfen. */
-export const wishMin = (l: number) => Math.max(8, 20 - 1.5 * (l - 1));
 /** Rathaus: alle Dorf-Zeitgeber so viel schneller je Stufe. */
 export const TOWN_SPEED = 0.08;
-
-/** Was der Wunschbrunnen bringt: r = Zufall 0..1. Erz in Sekunden Erz-Rate (Bonus), Kugeln in Sekunden Erz-Rate Wert. */
-export type Wish = { kind: 'ore'; sec: number } | { kind: 'rain'; balls: number; sec: number } | { kind: 'shards'; n: number } | { kind: 'pack' };
-export function wishRoll(r: number, l: number): Wish {
-  if (r < 0.05) return { kind: 'pack' };
-  if (r < 0.2) return { kind: 'shards', n: 2 + Math.floor(l / 2) };
-  if (r < 0.45) return { kind: 'rain', balls: 20 + 3 * l, sec: 30 + 5 * l };
-  return { kind: 'ore', sec: 30 + 6 * l };
-}
 
 export const bakeryEvery = (l: number) => 120 * Math.pow(0.9, Math.max(0, l - 1));
 export const bakeryDur = (l: number) => 8 + 2 * l;
@@ -120,9 +110,8 @@ export interface VillageStats {
   bellEvery: number; bellMult: number;
   bankPct: number; bankCapSec: number;
   packEveryMin: number;
-  /** Runde 10: Bank-Takt (s), Wunschbrunnen (min), Fest-Stärke (×Bonus-Anteil) und Fest-Pausen (×) */
+  /** Runde 10: Bank-Takt (s), Fest-Stärke (×Bonus-Anteil) und Fest-Pausen (×) */
   bankEvery: number;
-  wishEveryMin: number;
   festPower: number;
   festGapMult: number;
 }
@@ -143,7 +132,6 @@ export function villageStats(L: (id: string) => number): VillageStats {
     bankPct: 0.01 * L('bank'), bankCapSec: 30 * L('bank'),
     packEveryMin: L('cardshop') ? cardshopMin(L('cardshop')) / tm : 0,
     bankEvery: 60 / tm,
-    wishEveryMin: L('wishwell') ? wishMin(L('wishwell')) / tm : 0,
     festPower: 1 + GH_POWER * L('greenhouse'),
     festGapMult: ghGap(L('greenhouse')),
   };
