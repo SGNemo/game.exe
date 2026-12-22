@@ -126,8 +126,9 @@ export function vergleichTabelle(gruppen: { name: string; paare: { alt: Record<s
   for (const g of gruppen) {
     if (!g.paare.length) continue;
     const alle = g.paare.every(p => p.gleich);
+    if (alle) { L.push(`| ${g.name} | alle | | | 0 | 🟰 genau gleich |`); continue; }
     for (const m of mess) {
-      const v = vergleiche(g.paare.map(p => [p.alt[m.id], p.neu[m.id]] as const), m, alle);
+      const v = vergleiche(g.paare.map(p => [p.alt[m.id], p.neu[m.id]] as const), m);
       if (!v.n) continue;
       const e = m.einheit ? ` ${m.einheit}` : '';
       const teil = v.n < g.paare.length ? ` (${v.n} von ${g.paare.length} Paaren)` : '';
