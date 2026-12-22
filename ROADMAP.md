@@ -26,6 +26,11 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - [x] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau, Expeditions-Ziele)
 - Kandidaten für später: Eisen- und Tresor-Blöcke, Förderkorb-Kabine, Trampolin, Teile des Basislagers.
 
+## Runde 48: Jeder Kernbruch bringt etwas zum Spielen (fertig)
+
+- Lauf 3: Grabwurm (losschicken, füttern). Lauf 4: Tiefbrett geschenkt. Lauf 5: Stollenkarte (Weg nach unten wählen). Vorschau im Kernbruch-Fenster.
+- Ideen: Wurm-Eier als Fundstück, besondere Gegenden nur in neuen Welten, Boss am Ende einer Etappe, Meister-Siegel und Denkmäler ähnlich spielbar machen.
+
 ## Runde 47: Jede Welt spielt sich anders (fertig, v0.10.313)
 
 - Kritiker-Paket 3: Feld sieht in jeder Welt anders aus, jede Welt hat eine eigene Regel, der erste Weltenbruch schaltet die Weltenkraft frei.

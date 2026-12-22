@@ -82,6 +82,9 @@ export interface RunState {
   areas?: [string, string];
   /** Runde 34: Boni-Wahl bei neuen Ebenen (data/boons.ts), nur für diesen Lauf */
   boon?: import('./boons').BoonState;
+  /** Runde 48: Grabwurm (data/wurm.ts) und Stollenkarte (data/stollenkarte.ts), nur für diesen Lauf */
+  wurm?: import('./wurm').WurmState;
+  karte?: import('./stollenkarte').KarteState;
 }
 
 export function newKern(): KernState { return { count: 0, shards: 0, total: 0, best: 0, ups: {}, mem: {} }; }
@@ -199,6 +202,7 @@ export function kernStats(s: GameState): KernStats {
 }
 
 /** Kernbruch: Erz, Erz-Upgrades, Dorf und Feld starten neu. Karten, Fundstücke, Ultra-Punkte, Splitter und Packs bleiben. */
+export const TIEFBRETT_KERN = 3;
 export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: number } } = {}): number {
   const gain = kernGain(s);
   if (gain <= 0) return 0;
@@ -207,6 +211,8 @@ export function doKernbruch(s: GameState, opts: { deep?: { kind: string; slot: n
   finishRun(s, gain, { deep: opts.deep, auto: auto?.name });
   s.kern.count++;
   earnAutomation(s, auto);
+  // Runde 48: der 3. Kernbruch schenkt das Tiefbrett (vorher 40 Splitter, viele Läufe 4 hatten deshalb nichts Neues)
+  if (kernsHere(s) >= TIEFBRETT_KERN && !s.kern.ups.k_board2) s.kern.ups.k_board2 = 1;
   s.kern.shards += gain;
   s.kern.total += gain;
   s.kern.best = Math.max(s.kern.best, s.run.maxDepth);

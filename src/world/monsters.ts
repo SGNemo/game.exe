@@ -131,7 +131,7 @@ export class Monsters {
       if (this.wardenFor !== due.type) { this.wardenFor = due.type; this.wardenBlocks = 0; }
       if (++this.wardenBlocks >= WARDEN_BLOCKS && walkable(f, i)) { this.spawn(MONSTER_BY_ID[due.type], i, true); return; }
     }
-    const mon = g.st.boon?.monster ?? 1; // Runde 46: Monster-Lauf
+    const mon = (g.st.boon?.monster ?? 1) * (g.ort?.monster ?? 1); // Runde 46: Monster-Lauf
     if (this.spawnT > 0 || this.list.length >= Math.round(maxMonsters(depth) * Math.min(2, mon)) || rnd() >= spawnChance(depth) * mon) return;
     const types = monstersAt(depth);
     if (!types.length || !walkable(f, i)) return;
@@ -280,7 +280,7 @@ export class Monsters {
       this.bossHere = false;
       if (f.appear < 1) this.seedNests(f);
     }
-    this.spawnT -= dt * (this.g.st.boon?.monster ?? 1);
+    this.spawnT -= dt * (this.g.st.boon?.monster ?? 1) * (this.g.ort?.monster ?? 1);
     this.updateNests(dt);
     this.updateTraps(dt);
     for (const m of this.list) {

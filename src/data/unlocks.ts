@@ -9,6 +9,8 @@ import { echoShare } from './endgame'; // nicht aus progress: Kreis-Import (prog
 import { AUTO_SWITCH, autoTaktMult } from './autoshop';
 import { cosmosOpen } from './cosmos';
 import { plannedCells, PORTAL_MIN_CELLS } from './portals';
+import { WURM_KERN } from './wurm';
+import { KARTE_KERN } from './stollenkarte';
 import { SAEGEWERK_DEPTH, STEINBRUCH_DEPTH } from './werkhof';
 
 // ---------------- Freischaltungen ----------------
@@ -146,10 +148,15 @@ export const UNLOCKS: UnlockDef[] = [
   // Runde 8: Ruhmeshalle im Dorf, sobald es den ersten besonderen Krümel gibt (Meister, Boss besiegt, Held eines Laufs)
   { id: 'ruhm', name: 'Ruhmeshalle', text: 'Besondere Krümel bekommen einen Platz in der Halle im Dorf.',
     when: s => kern(s) || (s.fame ? Object.keys(s.fame).length : 0) > 0 },
+  // Runde 48: jeder Kernbruch bringt etwas zum Spielen (2 = Grabwurm, 3 = Tiefbrett, 4 = Stollenkarte)
+  { id: 'grabwurm', name: 'Grabwurm', text: 'Ein Wurm zieht in deine Mine. Schick ihn los und füttere ihn groß.',
+    when: s => (s.kern?.count || 0) >= WURM_KERN },
+  { id: 'stollenkarte', name: 'Stollenkarte', text: 'Du wählst jetzt den Weg nach unten. Jede Gegend spielt sich anders.',
+    when: s => (s.kern?.count || 0) >= KARTE_KERN },
   // Runde 9: Endgame für Grinder (erst nach mehreren Kernbrüchen)
   { id: 'meister', name: 'Meister-Siegel', text: 'Lange Ziele über viele Läufe (Kern-Menü). Jedes Siegel bringt Kernsplitter.',
     when: s => (s.kern?.count || 0) >= 2 },
-  { id: 'tiefkern', name: 'Tiefer Kern', text: 'Kern-Baum Stufe 2: Tiefbrett, Tiefen-Echo, bald die 4. Walze.',
+  { id: 'tiefkern', name: 'Tiefer Kern', text: 'Das Tiefbrett ist da: ein zweites Nagelbrett unter dem ersten.',
     when: s => (s.kern?.count || 0) >= 3 },
   // Runde 14: Denkmäler im Dorf (Endgame-Ziele nach dem Tiefen Kern)
   { id: 'denkmal', name: 'Denkmal-Platz', text: 'Acht Denkmäler im Dorf wachsen mit langen Zielen: Bronze bis Sternen.',

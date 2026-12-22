@@ -66,6 +66,7 @@ export interface FieldSave {
   build?: number[];  // Aufbauten je Zelle (0 = nichts, 1 Leiter, 2 Brücke, 3 Trampolin)
   marks?: number[];  // markierte Blöcke
   exp?: WingSave;    // Expedition: Seitenstollen, Schluchten, Brücken, Fundstellen
+  ort?: { id: string; cave: string; hp: number }; // Runde 48: Gegend der Stollenkarte
   seed?: number;     // Zufalls-Saat für die Optik (welliger Gesteins-Übergang)
   shp?: number[];    // Runde 19: gesetzte Erz-Formen als Paare [Zelle, Form-Nummer, …] (nur diese verbinden sich)
   edge?: number[];   // Runde 11d: Zellen außerhalb der unregelmäßigen Feldform (Erdreich, wie Fels)
@@ -179,9 +180,13 @@ export interface SpecialChances {
   areas?: [string, string];
   /** Runde 45: tiefster Kern bisher (Härte-Verlauf späterer Läufe, data/rhythm.ts) */
   best?: number;
+  /** Runde 48: Gegend der Stollenkarte (data/stollenkarte.ts): Höhlen-Aussehen und Härte der ganzen Ebene */
+  ort?: { id: string; cave: string; hp: number };
 }
 
 export class Field {
+  /** Runde 48: Gegend der Stollenkarte (fehlt = keine) */
+  ort: { id: string; cave: string; hp: number } | undefined;
   /** Runde 36: Ding-Sonderblöcke wirken so viel stärker, wie ihr Anteil beim Erzeugen gedeckelt wurde. */
   spBoost = 1;
   hp: number[] = [];
@@ -235,6 +240,7 @@ export class Field {
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));
     this.best = save ? save.kb ?? 0 : chances?.best ?? 0;
+    this.ort = save ? save.ort : chances?.ort;
     this.seed = save ? save.seed ?? (depth0 * 7919 + 17) % 100000 : Math.floor(Math.random() * 100000);
     const n = cols * rows;
     this.shape = new Int32Array(n).fill(-1);
@@ -486,7 +492,8 @@ export class Field {
     return true;
   }
 
-  private calcMax(i: number): number {
+  private calcMax(i: number): number { return this.calcBase(i) * (this.ort?.hp ?? 1); }
+  private calcBase(i: number): number {
     if (this.solid[i]) return Infinity;
     if (this.special[i] === 'tree') return this.hpOf(this.depth0) * TREE_HP;
     const kind = this.special[i];
@@ -803,6 +810,8 @@ export class Field {
   /** Areal-Art (data/areale.ts) der Seite s (-1/1) */
   arealOf(s: number) { const a = this.wing.ar; return a && (s === -1 || s === 1) ? AREAL_BY_ID[a[s < 0 ? 0 : 1]] : undefined; }
   /** Höhlen-Art (Id) für die Optik einer Zelle im Areal, sonst '' */
+  /** Runde 48: Seitenhöhle, nach der die ganze Ebene aussieht ('' = keine) */
+  get ortCave(): string { return this.ort?.cave ?? ''; }
   arealCave(x: number, y: number): string { const sd = this.side(x, y); return this.arealOf(sd)?.cave ?? ''; }
   /** Seite, auf der ein Ziel landen soll: dort, wo die Areal-Art es bevorzugt (sonst zufällig) */
   private goalSide(kind: string): -1 | 1 | undefined {
@@ -1511,6 +1520,7 @@ export class Field {
       shp: this.shape.some(v => v >= 0) ? [...this.shape].flatMap((v, i) => (v >= 0 ? [i, v] : [])) : undefined,
       spb: this.spBoost > 1 ? Math.round(this.spBoost * 1000) / 1000 : undefined,
       pk: this.peak || undefined,
+      ort: this.ort,
     };
   }
 }
