@@ -117,11 +117,11 @@ export const GLOWS: GlowDef[] = [
   { id: 'irrlicht', name: 'Irrlicht', cost: Infinity, desc: 'Blaue Flämmchen, nur aus der Truhe', colors: ['#5ae0ff', '#a0f0ff', '#6a7aff'], rate: 0.6, rise: true, chest: true },
 ];
 
-/** Runde 8: Titel, die man nur verdienen kann (Lauf-Herausforderungen, Tagesaufgaben). Nicht im Gem-Laden kaufbar. */
+/** Runde 8: Titel, die man nur verdienen kann (Lauf-Herausforderungen, Dorfkisten). Nicht im Gem-Laden kaufbar. */
 export const EARN_TITLES: TitleDef[] = [
   { id: 'mutprobe', name: 'Mutprobe', cost: Infinity, color: '#7dffd0', earn: 'Schaffe die erste Stufe einer Lauf-Herausforderung' },
   { id: 'regelbrecher', name: 'Regelbrecher', cost: Infinity, color: '#ff8a4a', earn: 'Schaffe alle Lauf-Herausforderungen bis Stufe 3' },
-  { id: 'fleissbiene', name: 'Fleißbiene', cost: Infinity, color: '#ffe066', earn: 'Schaffe an 7 Tagen alle Tagesaufgaben (keine Serie nötig)' },
+  { id: 'fleissbiene', name: 'Fleißbiene', cost: Infinity, color: '#ffe066', earn: 'Öffne an 7 Tagen eine Dorfkiste (keine Serie nötig)' },
   // Runde 14: Denkmäler (Meister-Rang, data/denkmal.ts)
   { id: 'denkmalbauer', name: 'Denkmalbauer', cost: Infinity, color: '#d08a50', earn: 'Erreiche 10 Denkmal-Stufen' },
   { id: 'hueter', name: 'Hüter der Tiefe', cost: Infinity, color: '#7af0e0', earn: 'Erreiche 26 Denkmal-Stufen' },

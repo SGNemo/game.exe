@@ -703,7 +703,7 @@ export class Expedition {
     const same = old && old.seed === f.seed && old.depth === f.depth0 ? old : null;
     if (!done) return same;
     this.veilJobs[k] = null;
-    return (this.veilArt[k] = { key, c: done, t: same ? -9 : this.g.time, seed: f.seed, depth: f.depth0, cols: f.cols, rows: f.rows });
+    return (this.veilArt[k] = { key, c: done, t: same || !old ? -9 : this.g.time, seed: f.seed, depth: f.depth0, cols: f.cols, rows: f.rows });
   }
   private *veilPaint(k: 0 | 1, sd: number, tint: string): Job<HTMLCanvasElement> {
     const f = this.g.field;

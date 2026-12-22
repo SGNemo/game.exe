@@ -281,7 +281,8 @@ export class RockVariety {
     const pc = ore === 'ore' ? null : this.prov;
     const half = ore === true;
     if (pc) {
-      if (!this.provRow[cy]) this.fillProv(cy);
+      // samt Nachbar-Reihen: beim weichen Vergrößern zählt der Rand der Nachbar-Reihe ein wenig mit
+      for (let y = cy - 1; y <= cy + 1; y++) if (this.provRow[y] === 0) this.fillProv(y);
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = true;
       if (half) ctx.globalAlpha = 0.5;
