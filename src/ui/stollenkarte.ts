@@ -19,24 +19,43 @@ function hash2(x: number, y: number, n: number): number {
 const W = 300, ROW = 54, TOP = 4, FOOT = 30, DARK = 1;
 const colX = (c: number) => 56 + c * 94;
 
+const rocks = new Map<number, HTMLCanvasElement>();
+/** Gestein hinter der Karte: hängt nur von der Höhe ab, darum einmal gemalt und gemerkt (jede Wahl malt die Karte neu). */
+function rock(H: number): HTMLCanvasElement {
+  let c = rocks.get(H);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = W; c.height = H; rocks.set(H, c);
+  const g = c.getContext('2d')!, img = g.createImageData(W, H), px = new Uint32Array(img.data.buffer);
+  const abgr = (h: string) => { const v = parseInt(h.slice(1), 16); return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0; };
+  const FUGE = abgr('#1b1224'), HELL = abgr('#4a3454'), DUNKEL = abgr('#251830'), KORN = abgr('#281a30');
+  // Gestein: ungleich große Brocken (nächster Kern im versetzten Raster), Licht oben links, dunkle Fugen, Körnung
+  const TONE = ['#33233a', '#3a2840', '#2e1f36', '#372a44'].map(abgr), C = 15;
+  // Kerne der Brocken vorab (Raster mit einem Rand)
+  const nx = Math.floor((W - 1) / C) + 3, ny = Math.floor((H - 1) / C) + 3, KX = new Float64Array(nx * ny), KY = new Float64Array(nx * ny), KT = new Uint32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const n = j * nx + i;
+    KX[n] = (i - 1 + 0.1 + hash2(i - 1, j - 1, 5) * 0.8) * C; KY[n] = (j - 1 + 0.1 + hash2(i - 1, j - 1, 6) * 0.8) * C; KT[n] = TONE[Math.floor(hash2(i - 1, j - 1, 7) * 4)];
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let d1 = 1e9, d2 = 1e9, k = 0, ox = 0, oy = 0;
+    const gx = Math.floor(x / C), gy = Math.floor(y / C);
+    for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
+      const n = (j + 1) * nx + i + 1, dx = x - KX[n], dy = y - KY[n], d = Math.sqrt(dx * dx + dy * dy * 1.69);
+      if (d < d1) { d2 = d1; d1 = d; k = n; ox = dx; oy = dy; } else if (d < d2) d2 = d;
+    }
+    const edge = d2 - d1, grain = hash2(x, y, 9);
+    px[y * W + x] = edge < 1.3 ? FUGE : edge < 3 ? (ox + oy < 0 ? HELL : DUNKEL) : grain > 0.95 ? HELL : grain < 0.06 ? KORN : KT[k];
+  }
+  g.putImageData(img, 0, 0);
+  for (let y = 0; y < H; y++) { const a = Math.min(0.72, Math.max(0, (y - TOP - ROW) / H) * 0.95); g.fillStyle = `rgba(10,5,16,${(Math.round(a * 12) / 12).toFixed(2)})`; g.fillRect(0, y, W, 1); }
+  return c;
+}
+
 function paintMap(e0: number, rows: number, game: Game): HTMLCanvasElement {
   const k = game.s.run.karte!, H = TOP + rows * ROW + FOOT, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  // Gestein: ungleich große Brocken (nächster Kern im versetzten Raster), Licht oben links, dunkle Fugen, Körnung
-  const TONE = ['#33233a', '#3a2840', '#2e1f36', '#372a44'], C = 15;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let d1 = 1e9, d2 = 1e9, cx = 0, cy = 0, ox = 0, oy = 0;
-    const gx = Math.floor(x / C), gy = Math.floor(y / C);
-    for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
-      const px = (i + 0.1 + hash2(i, j, 5) * 0.8) * C, py = (j + 0.1 + hash2(i, j, 6) * 0.8) * C, d = Math.hypot(x - px, (y - py) * 1.3);
-      if (d < d1) { d2 = d1; d1 = d; cx = i; cy = j; ox = x - px; oy = y - py; } else if (d < d2) d2 = d;
-    }
-    const edge = d2 - d1, grain = hash2(x, y, 9);
-    g.fillStyle = edge < 1.3 ? '#1b1224' : edge < 3 ? (ox + oy < 0 ? '#4a3454' : '#251830') : grain > 0.95 ? '#4a3454' : grain < 0.06 ? '#281a30' : TONE[Math.floor(hash2(cx, cy, 7) * 4)];
-    g.fillRect(x, y, 1, 1);
-  }
-  for (let y = 0; y < H; y++) { const a = Math.min(0.72, Math.max(0, (y - TOP - ROW) / H) * 0.95); g.fillStyle = `rgba(10,5,16,${(Math.round(a * 12) / 12).toFixed(2)})`; g.fillRect(0, y, W, 1); }
+  g.drawImage(rock(H), 0, 0);
   // Gänge: Rand, Boden, dann der gewählte Weg als Fußspuren
   const at = (e: number, col: number) => [colX(col), TOP + (e - e0) * ROW + ROW / 2] as const;
   const tube = (a: readonly [number, number], b: readonly [number, number], r: number, color: string, seed: number) => {

@@ -258,7 +258,7 @@ export class WeltRegelWelt {
         if (this.inSight(i)) sfx('ranke', PENTA[i % PENTA.length]);
       }
     }
-    for (const [i, v] of [...this.vines]) {
+    for (const [i, v] of this.vines) { // Löschen beim Durchlaufen ist bei Map erlaubt
       if (g.field !== f) return;
       if (!f.isAlive(i)) { this.vines.delete(i); continue; }
       v.t += dt; v.hit += dt;
@@ -306,18 +306,19 @@ export class WeltRegelWelt {
         else ctx.drawImage(img, x - 8, y - 8);
       }
     }
-    if (this.on('tuerkis')) this.renderWater(t);
+    if (this.on('tuerkis')) this.renderWater(ctx, t);
     this.batch.flush(ctx);
   }
 
-  private renderWater(t: number) {
+  private renderWater(ctx: CanvasRenderingContext2D, t: number) {
     const g = this.g, f = g.field, v = g.view, y0 = this.waterY();
     const c0 = Math.max(0, Math.floor((v.x0 - f.left) / BLOCK)), c1 = Math.min(f.cols - 1, Math.floor((v.x1 - f.left) / BLOCK));
     const r0 = Math.max(0, Math.floor(v.y0 / BLOCK)), r1 = Math.min(f.rows - 1, Math.floor(v.y1 / BLOCK));
     if (c0 > c1 || r0 > r1) return;
     const open = (x: number, y: number) => { const i = f.at(x, y); return i >= 0 && !f.isAlive(i) && !f.solid[i] && !g.fog.hidden(i); };
     if (y0 !== null) {
-      const top = Math.floor(y0 / BLOCK);
+      // Wasser-Flächen überlappen sich nie: ein einziger Pfad statt RectBatch (dessen Überlappungs-Prüfung kostet hier viel)
+      const top = Math.floor(y0 / BLOCK), body = new Path2D(), foam = new Path2D();
       for (let y = Math.max(r0, top); y <= r1; y++) {
         const T = y * BLOCK, surf = y === top;
         // je Reihe zusammenhängende offene Stücke: ruhiges, dunkles Türkis, tiefer etwas dichter
@@ -326,13 +327,13 @@ export class WeltRegelWelt {
           let e = x;
           while (e < c1 && open(e + 1, y)) e++;
           const X = Math.round(f.left + x * BLOCK), W = (e - x + 1) * BLOCK;
-          if (!surf) this.batch.add('rgba(22,96,104,0.34)', X, T, W, BLOCK);
+          if (!surf) body.rect(X, T, W, BLOCK);
           else for (let px = 0; px < W; px += 4) {
             const yy = Math.round(y0 + Math.sin((X + px) * 0.09 + t * 1.6) * 1.4);
             const h = T + BLOCK - yy;
             if (h <= 0) continue;
-            this.batch.add('rgba(22,96,104,0.34)', X + px, yy, 4, h);
-            this.batch.add('rgba(122,220,206,0.55)', X + px, yy, 4, 1);
+            body.rect(X + px, yy, 4, h);
+            foam.rect(X + px, yy, 4, 1);
           }
           // Luftblasen steigen auf
           for (let q = x; q <= e; q++) {
@@ -344,6 +345,8 @@ export class WeltRegelWelt {
           x = e;
         }
       }
+      ctx.fillStyle = 'rgba(22,96,104,0.34)'; ctx.fill(body);
+      ctx.fillStyle = 'rgba(122,220,206,0.55)'; ctx.fill(foam);
     }
     // nach der Flut tropft es noch von den nassen Blöcken
     if (this.wet > 0 && g.zoom >= 0.9) for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {

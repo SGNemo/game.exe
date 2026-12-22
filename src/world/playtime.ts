@@ -50,6 +50,9 @@ export class Playground {
   /** Spielecke an Zelle (x, y)? (mit Lager in der Nähe fast immer) */
   spotAt(x: number, y: number): boolean {
     const f = this.g.field, base = this.base(y);
+    // Leistung: zuerst, was fast jede Zelle ausschließt (Bedingungen aus playSpotAt: drei freie Zellen mit Boden, Luft darüber)
+    for (let d = -1; d <= 1; d++) if (!this.free(x + d, y) || (y < f.rows - 1 && this.free(x + d, y + 1))) return false;
+    if (!this.free(x, y - 1)) return false;
     if (this.g.rockscape?.sceneNear(x, y)) return false; // Runde 36: Szenen-Vorlage hat den Platz
     let camp = false;
     for (let d = -3; d <= 2 && !camp; d++) camp = !!campAt(x + d, y, base, this.free, f.rows);
