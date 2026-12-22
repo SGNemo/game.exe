@@ -8,7 +8,7 @@ import { FX } from './fx';
 import type { Game } from './game';
 import { glow } from './glow';
 import { daylight, dayPhase } from './sky';
-import type { EnvProp } from './village';
+import { hash01, type EnvProp } from './village';
 
 const rnd = Math.random;
 const hash = (n: number) => { const x = Math.sin(n * 53.13 + 11.7) * 43758.5453; return x - Math.floor(x); };
@@ -28,7 +28,7 @@ const BFLY = ['#ffd36a', '#ff9ad0', '#9fe8ff', '#ffffff'];
 
 /** Oberkante je Pixel-Spalte eines Sprites (für Schnee auf Dächern), einmal ausgemessen. */
 const profiles = new Map<string, number[] | null>();
-function topProfile(sheet: string, anim: string): number[] | null {
+export function topProfile(sheet: string, anim: string): number[] | null {
   const key = sheet + '/' + anim;
   if (profiles.has(key)) return profiles.get(key)!;
   let out: number[] | null = null;
@@ -270,7 +270,7 @@ export class VillageFx {
     if (s < 0.05) return;
     const v = g.view;
     const thick = s > 0.6 ? 2 : 1;
-    ctx.fillStyle = `rgba(242,246,255,${Math.min(1, s * 1.3).toFixed(3)})`;
+    ctx.fillStyle = `rgba(214,222,246,${Math.min(1, s * 1.3).toFixed(3)})`;
     const cap = (prof: number[] | null, cx: number, top: number, w: number) => {
       if (!prof) return;
       const left = Math.round(cx - w / 2);
@@ -284,14 +284,18 @@ export class VillageFx {
     };
     for (const p of g.envProps) {
       if (p.x < v.x0 - 30 || p.x > v.x1 + 30) continue;
-      if (p.kind.startsWith('house_') && hasSheet('house_parts')) {
-        const st = p.kind.slice(-1), anim = 'house_roof_' + st;
-        if (!hasAnim('house_parts', anim)) continue;
-        const fl = p.floors ?? 0, sh = sheets.house_parts;
-        cap(topProfile('house_parts', anim), p.x, GROUND_Y - 24 - 16 * fl - sh.frameH / 2, sh.frameW);
-      } else if (SNOWY_ENV.has(p.kind) && hasSheet('env') && hasAnim('env', p.kind)) {
-        const sh = sheets.env;
-        cap(topProfile('env', p.kind), p.x, GROUND_Y - 16 - sh.frameH / 2, sh.frameW);
+      // Runde 45: Profil des Sheets, das village.drawProp wirklich zeichnet (sonst schwebt der Schnee neben dem Dach)
+      if (p.kind.startsWith('house_')) {
+        const st = p.kind.slice(-1), anim = 'house_roof_' + st, sheet = hasAnim('house_parts2', anim) ? 'house_parts2' : 'house_parts';
+        if (!hasAnim(sheet, anim)) continue;
+        cap(topProfile(sheet, anim), p.x, GROUND_Y - 24 - 16 * (p.floors ?? 0) - sheets[sheet].frameH / 2, sheets[sheet].frameW);
+      } else if (SNOWY_ENV.has(p.kind)) {
+        const tree = TREE.test(p.kind) ? `${p.kind}_${Math.floor(hash01(p.x * 0.73 + 3) * 3)}` : '';
+        const [sheet, anim, mid] = tree && hasAnim('env_tree', tree) ? ['env_tree', tree, 24]
+          : hasAnim('env_grand', p.kind) ? ['env_grand', p.kind, 28] : hasAnim('env_detail', p.kind) ? ['env_detail', p.kind, 20] : ['env', p.kind, 16];
+        if (!hasAnim(sheet, anim)) continue;
+        const sh = sheets[sheet], flip = !!tree && hash01(p.x * 1.7 + 11) < 0.5, prof = topProfile(sheet, anim);
+        cap(prof && flip ? [...prof].reverse() : prof, p.x, GROUND_Y - mid - sh.frameH / 2, sh.frameW);
       }
     }
   }
