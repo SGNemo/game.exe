@@ -99,6 +99,9 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   kernblick: byDepth(KERNBLICK_DEPTH),
   ruhm: s => ({ text: 'nach dem ersten Kernbruch oder wenn ein Krümel Meister wird (Level 20)', prog: clamp(Math.max(s.run.maxDepth / 140, 0) * 0.9) }),
   // Runde 9: Endgame
+  // Runde 48
+  grabwurm: s => ({ text: `nach dem 2. Kernbruch · noch ${Math.max(0, 2 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 2) }),
+  stollenkarte: s => ({ text: `nach dem 4. Kernbruch · noch ${Math.max(0, 4 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 4) }),
   meister: s => ({ text: `nach dem 2. Kernbruch · noch ${Math.max(0, 2 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 2) }),
   tiefkern: s => ({ text: `nach dem 3. Kernbruch · noch ${Math.max(0, 3 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 3) }),
   denkmal: s => ({ text: `nach dem 4. Kernbruch · noch ${Math.max(0, 4 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 4) }),

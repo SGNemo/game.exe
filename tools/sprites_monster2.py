@@ -58,6 +58,7 @@ def ramp(c0, c1, c2):
 
 class Z:
     """Pic im 20x18-Grundraster, mit Faktor S gemalt (Boden unten, mittig)."""
+    fein = False    # Runde 48: Bosse laufen über den Maler in sprites_monster48.py
 
     def __init__(self, S, w, h, seed):
         self.S = S
@@ -248,8 +249,8 @@ def fledermaus(z, mode, k, B, cols):
         pts = [(cx + side * 1.4, cy - 1.4), mid, tip, low, (cx + side * span * .45, cy + wy * .4 + 1.2), (cx + side * 1.4, cy + 2)]
         pid = z.add(z.poly(pts), W, base=3, grad=.2)
         # Finger-Knochen
-        z.mark(z.line([(cx + side * 1.4, cy - 1), mid, tip], .8), 1, pid)
-        z.mark(z.line([mid, low], .8), 1, pid)
+        z.mark(z.line([(cx + side * 1.4, cy - 1), mid, tip], .8), 2 if z.fein else 1, pid)
+        z.mark(z.line([mid, low], .8), 2 if z.fein else 1, pid)
         if B:  # zerfetzte Flügelkante
             z.cut(z.circ(low[0] - side * 1.2, low[1] + .4, .9))
             z.cut(z.circ(tip[0] - side * .6, tip[1] + 2.2, .7))
@@ -298,10 +299,13 @@ def krabbe(z, mode, k, B, cols):
     shine = (k % 6) / 6
     z.fpx(cx - .4, by - 4.6 - B, "#ffffff", 220 if mode != "idle" or k in (1, 2) else 120)
     # Augen auf Stielen
-    for j, ex in enumerate((cx + 3.2, cx + 4.9)):
+    for j, ex in enumerate((cx + 3.2, cx + 4.9) if not z.fein else (cx + 3.0, cx + 5.8)):
         eh = 2.6 + (osc(k, 6, j) * .5 if mode == "idle" else 0)
         z.add(z.rect(ex, by - 2.6 - eh + 1, ex + .9, by - 1.6), ramp("#3a8ab0", "#123a5a", "#7ae8ff"), base=3, grad=0)
         ey = by - 3.4 - eh + 1
+        if z.fein:
+            eye(z, ex - .1, ey + .4, closed=mode == "idle" and blink(k))
+            continue
         z.glow(z.rect(ex - .6, ey - .6, ex + 1.5, ey + 1.4), "#ffffff")
         if not (mode == "idle" and blink(k)):
             z.glow(z.rect(ex + .4, ey - .1, ex + 1.4, ey + 1), EYE_DK)
@@ -375,7 +379,7 @@ def schnecke(z, mode, k, B, cols):
     hy = by - 3.2 - (osc(k, 6) * .3 if mode == "idle" else 0) - (lunge * .3)
     z.add(z.taper([(hx_ - 1.6, by), (hx_ - .4, by - 1.6), (hx_, hy)], 2.6, 2.2, 20), body, base=3, grad=.2)
     # Fühler mit Leucht-Augen
-    for j, (dx, h) in enumerate(((-.6, 3.6), (1, 3.0))):
+    for j, (dx, h) in enumerate(((-.6, 3.6), (1, 3.0)) if not z.fein else ((-1.3, 3.7), (1.7, 3.1))):
         wob = osc(k, 6, j * 1.7) * .5
         tip = (hx_ + dx + wob + .6, hy - h)
         z.add(z.line([(hx_ + dx * .5, hy - .6), tip], .9), body, base=2, grad=0)

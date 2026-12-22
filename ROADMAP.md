@@ -20,10 +20,16 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Fertig: jeder Kernbruch schaltet eine Automatik für immer frei (Wahl im Kernbruch-Fenster), oben zäher und unten leichter (`data/rhythm.ts`), drei neue Tiefen-Käufe ab 165 m, Bremse auch nach dem Weltenbruch.
 - Ideen: Rückenwind an den neuen Verlauf anpassen, weitere Tiefen-Käufe ab 250 m.
 
-## Runde 48: Grafik in Mine, Monster, Tiergarten (läuft)
+## Runde 48: Grafik in Mine, Monster, Tiergarten (fertig, v0.10.324)
 - [x] Tiergarten-Gebiet, Tiergarten-Deko und Käfige neu gemalt (v0.10.321)
-- [ ] Bosse, Monster und Gräber mit mehr Tiefe
-- [ ] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau)
+- [x] Bosse, Monster und Gräber mit mehr Tiefe
+- [x] Schwache Dinge in der Mine (Höhlenbäume, Wasser-/Gastaschen, Bernstein, Tierbau, Expeditions-Ziele)
+- Kandidaten für später: Eisen- und Tresor-Blöcke, Förderkorb-Kabine, Trampolin, Teile des Basislagers.
+
+## Runde 48: Jeder Kernbruch bringt etwas zum Spielen (fertig)
+
+- Lauf 3: Grabwurm (losschicken, füttern). Lauf 4: Tiefbrett geschenkt. Lauf 5: Stollenkarte (Weg nach unten wählen). Vorschau im Kernbruch-Fenster.
+- Ideen: Wurm-Eier als Fundstück, besondere Gegenden nur in neuen Welten, Boss am Ende einer Etappe, Meister-Siegel und Denkmäler ähnlich spielbar machen.
 
 ## Runde 47: Jede Welt spielt sich anders (fertig, v0.10.313)
 

@@ -88,6 +88,8 @@ import { BOON_BY_ID, BOON_QUEUE, CHAIN_DMG, CHAIN_PENDING, STORM_DMG, THEME_BY_I
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
+import { Wurm } from './wurm';
+import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
 import { Aoe } from './aoe';
 import { LifeKinds } from './lifekinds';
 import { TOOL_KINDS, TOOL_TIERS, swingFrame, toolTier } from '../data/tooltiers';
@@ -550,6 +552,12 @@ export class Game {
   aoe: Aoe = new Aoe(this);
   /** Runde 39: Zündschnur, Wünschelrute, Kugel-Glocke */
   meister: Meister = new Meister(this);
+  /** Runde 48: neue Stollenkarte am Laufanfang (ui/stollenkarte.ts öffnet sie einmal) */
+  karteFresh = false;
+  /** Runde 48: Grabwurm (ab dem 2. Kernbruch) */
+  wurm: Wurm = new Wurm(this);
+  /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
+  get ort(): OrtDef | null { return this.field?.ort ? ORT_BY_ID[this.field.ort.id as OrtId] ?? null : null; }
   /** Runde 15: Pilz-, Imker- und Spiegel-Krümel (Pilze, Bienen, Spiegeln) */
   life: LifeKinds = new LifeKinds(this);
   /** Stärke, solange ein Spiegel-Krümel eine fremde Fähigkeit nachmacht (sonst 1) */
@@ -632,7 +640,7 @@ export class Game {
   sinceBreak = 0;
   private stallDepth = -1;
 
-  private clearT = -1;
+  clearT = -1;
   private bombs: { i: number; t: number; m: number; soft?: boolean }[] = [];
   /** Runde 46: Gewitter-Wendepunkt (Rest bis zum nächsten Blitz) und fällige Goldadern der neuen Ebene */
   private stormT = 0;
@@ -678,7 +686,7 @@ export class Game {
     this.field = f ? new Field(f.cols, f.rows, f.layer, f.depth0, undefined, f) : new Field(this.fieldCols(), this.st.fieldRows, broken?.layer ?? 0, broken?.depth0 ?? 0, this.chances(), undefined, this.st.layerSpan);
     if (!f) this.field.appear = 0.6;
     if (this.field.alive === 0) this.nextField();
-    this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
+    this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances(this.ort));
     for (let i = 0; i < 70; i++) this.stars.push({ x: rnd(), y: rnd(), p: rnd() * 6 });
     this.village = new Village(this);
     this.village.layout();
@@ -715,6 +723,7 @@ export class Game {
     this.luck.resetRun();
     this.bombs = [];
     this.meister.reset();
+    this.wurm.reset();
     this.monsters.reset();
     this.zones.reset();
     this.stories.reset();
@@ -734,15 +743,15 @@ export class Game {
   on(fn: (e: GameEvent, info?: string) => void) { this.listeners.push(fn); }
   emit(e: GameEvent, info?: string) { for (const fn of this.listeners) fn(e, info); }
 
-  private chances(): SpecialChances {
-    return { gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), best: rhythmBest(this.s), ...this.expedition.chances() };
+  private chances(ort: OrtDef | null = null): SpecialChances {
+    return ortChances({ gold: this.st.goldChance, bomb: this.st.bombChance, shard: this.st.shardChance, laser: this.st.laserChance, coin: this.st.coinChance, treasure: this.st.treasureChance, giga: this.st.gigaChance, veins: this.st.veins, oreTiers: this.st.oreTiers, zoneShare: this.st.zoneShare, blocks: 1, structure: { rock: this.st.build.rock, caves: this.st.build.caves, trees: this.st.build.trees }, ultra: isUnlocked(this.s, 'ultra'), best: rhythmBest(this.s), ...this.expedition.chances() }, ort);
   }
 
   refreshStats() {
     this.st = computeStats(this.s);
     // Mit Seitenstollen wächst nur die Tiefe (Reihen); breiter wird erst die nächste Ebene (sonst wuchsen die Stollen endlos)
     if (this.field.appear >= 1 && ((!this.field.wing.wl && this.field.mainCols < this.st.fieldCols) || this.field.rows < this.st.fieldRows)) {
-      this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances());
+      this.field.resize(this.fieldCols(this.field), this.st.fieldRows, this.chances(this.ort));
       this.dirty();
       this.ring(0, this.field.height / 2, '#ffffff', this.field.width / 2);
     }
@@ -1448,7 +1457,7 @@ export class Game {
 
   private updateKrumel(dt: number) {
     const st = this.st, f = this.field;
-    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult;
+    const sp = st.speed * (1 + f.cols / 48) * this.village.speedMult * this.zones.speedMult * this.regel.speedMult * (this.ort?.speed ?? 1);
     this.retargetBudget = Math.max(40, Math.ceil(2400 * dt)); // 40 je 1/60-s-Schritt; grobe Schritte (Turbo-Sim) bekommen gleich viel pro Sekunde
     this.countClaims();
     let sleeping = 0;
@@ -3037,7 +3046,7 @@ export class Game {
     else this.zoo.onDig(x, y, false);
     if (special === 'curio') this.curios.onBreak(x, y);
     if (special === 'urdruse') this.drusen.onBreak(x, y, f.depth(i));
-    value *= this.zoo.valueMult() * this.regel.valueMult(i);
+    value *= this.zoo.valueMult() * this.regel.valueMult(i) * this.wurm.oreMult * (this.ort?.ore ?? 1);
     this.regel.onBreak(i, special);
     if (special === 'coin') {
       // Münz-Block: Erz sofort, mit Münzregen
@@ -3315,9 +3324,19 @@ export class Game {
     return { got, coin };
   }
 
+  /** Runde 48: Gegend der nächsten Ebene laut Stollenkarte. Am Anfang einer Etappe wird sie groß angesagt. */
+  private nextOrt(): OrtDef | null {
+    if (!karteOpen(this.s)) return null;
+    const run = this.s.run, e = etappeVon(run.layers);
+    run.karte ??= newKarte(rnd() * 1e6);
+    const o = betrete(run.karte, e, this.headless);
+    if (o && (run.layers - 1) % ETAPPE === 0) this.splash = { label: `Etappe ${e + 1}`, text: o.name, sub: `${o.plus}, ${o.minus}`, color: o.color, life: 3.6, max: 3.6 };
+    return o;
+  }
+
   private nextField() {
-    const f = this.field;
-    this.field = new Field(this.fieldCols(), this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(), undefined, this.st.layerSpan);
+    const f = this.field, ort = this.nextOrt();
+    this.field = new Field(this.fieldCols(), this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(ort), undefined, this.st.layerSpan);
     this.denyFx.clear();
     this.laterHits = [];
     this.zones.onNewField();
@@ -3726,6 +3745,7 @@ export class Game {
    */
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
+    if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
     if (this.weather.click(x, y) || this.cosmos.clickWish(x, y) || this.stories.click(x, y) || this.village.life.click(x, y) || this.winter.click(x, y)) { this.userActed(); return true; }
@@ -3769,6 +3789,7 @@ export class Game {
   hoverAt(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
     this.pets.hover = pet?.key ?? null;
@@ -4419,6 +4440,8 @@ export class Game {
     this.water.update(dt);
     this.aoe.update(dt);
     this.meister.update(dt);
+    this.wurm.update(dt);
+    if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
     this.stories.update(dt);
     this.weather.update(dt);
@@ -4767,6 +4790,7 @@ export class Game {
     this.life.renderBees(ctx);
     this.life.renderSnow(ctx);
     this.monsters.render(ctx);
+    this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
     this.drusen.render(ctx);
@@ -5189,7 +5213,7 @@ export class Game {
       fog.update({ cols, rows: f.rows + S,
         isOpen: j => { const r = Math.floor(j / cols); if (r < S) return earthOpen(j - r * cols, r); const i = j - S * cols; return !f.isAlive(i) && !f.solid[i]; },
         canSee: j => { if (j < S * cols) return true; const sd = f.sideOf(j - S * cols); return sd === 0 || f.wing.open[sd < 0 ? 0 : 1]; },
-        extra: this.portals.active ? this.portals.cells.map(c => c + S * cols) : undefined },
+        extra: this.portals.active || this.wurm.tunnel.length ? [...(this.portals.active ? this.portals.cells : []), ...this.wurm.tunnel].map(c => c + S * cols) : undefined },
         `${fieldId(f)}|${f.depth0}|${f.cols}|${f.rows}|${f.seed}`, this.shadeVer, t, dt, S);
     }
     const fogged = (i: number) => this.fog.hidden(i);

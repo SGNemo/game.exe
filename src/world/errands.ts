@@ -5,6 +5,7 @@ import { oreTxt } from '../coins';
 import {
   boardOn, dropErrand, errandOf, errandOreSecs, errandProg, errandText, ERRAND_KINDS, HEART_GEMS, HEART_NAMES, heartRow, heartsOf, ICON, MAX_HEARTS,
   stepErrands, takeErrand, VILLAGE_V, type Errand,
+  errandProgText,
 } from '../data/errands';
 import { TITLE_BY_ID } from '../data/cosmetics';
 import { CRATE_ORE_SECS, CRATE_TICKETS, crateGifts, fillCrate, openCrate, refreshDaily, type CrateGift } from '../data/daily';
@@ -141,7 +142,7 @@ export class Errands {
     const e = this.of(p);
     if (e?.ready !== undefined) out.push('Hält ein Geschenk für dich bereit!');
     else if (e) {
-      const prog = e.goal > 1 ? ` (${Math.min(e.goal, Math.floor(errandProg(this.g.s, e)))} / ${e.goal})` : '';
+      const prog = e.goal > 1 ? ` (${errandProgText(this.g.s, e)})` : '';
       out.push(`Bitte: ${this.text(e)}${prog}`);
       out.push(`Dank: ${oreTxt(this.oreFor(e, true))}`);
     }
