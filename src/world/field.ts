@@ -428,6 +428,31 @@ export class Field {
       if (closed && closed >= this.alive) for (let id = 0; id < this.forms.length; id++) if (!this.forms[id].open) { this.forms[id].open = true; this.formsFreed.push(id); }
     }
   }
+  /**
+   * Runde 47: Eine geschlossene Form kann quer im Schacht liegen (Bot: 2 h fest bei 12 m). Freigraben ging dann nicht,
+   * weil man nur an die Form selbst herankam. Kommt vom Eingang aus kein einziger abbaubarer Block mehr in Reichweite,
+   * gehen die Formen auf, an denen man steht. Gibt true zurück, wenn sich etwas geöffnet hat.
+   */
+  openBlockingForms(): boolean {
+    if (this.formDirty) this.buildForms();
+    const seen = new Uint8Array(this.cols * this.rows), q: number[] = [], hit = new Set<number>();
+    /** true = hier kann man graben */
+    const look = (i: number): boolean => {
+      if (seen[i]) return false;
+      seen[i] = 1;
+      if (this.isOpen(i)) { q.push(i); return false; }
+      if (!this.isAlive(i) || this.solid[i]) return false;
+      if (!this.isLocked(i)) return true;
+      if (this.formClosed(i) && !this.kindLocked(i)) hit.add(this.form[i]);
+      return false;
+    };
+    for (let x = 0; x < this.cols; x++) {
+      if (this.inShaft(x) ? look(x) : this.isEntry(x) && this.isOpen(x) && look(x)) return false;
+    }
+    for (let h = 0; h < q.length; h++) for (const j of this.neighbors(q[h])) if (look(j)) return false;
+    for (const id of hit) { this.forms[id].open = true; this.formsFreed.push(id); }
+    return hit.size > 0;
+  }
   /** Form löst sich auf (sie zersplittert): gibt ihre lebenden Zellen zurück, die danach einzeln brechen */
   dissolveForm(id: number): number[] {
     const fm = this.forms[id];

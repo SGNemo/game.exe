@@ -19,7 +19,7 @@ import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
 import { rhythmBest } from '../data/rhythm';
-import { PACK_METERS, UPGRADE_BY_ID } from '../data/upgrades';
+import { PACK_METERS, sleepMats, UPGRADE_BY_ID } from '../data/upgrades';
 import { AUTO_STAR_STALL, autoBuyIn } from '../data/autobuy';
 const NO_STARS: ReadonlySet<string> = new Set();
 import { keyMarks } from '../data/savegoal';
@@ -623,6 +623,9 @@ export class Game {
   breaker: Breaker = newBreaker();
   private stallCheckT = 0;
   private stuckCheckT = 0;
+  /** ein Krümel fand gar kein Ziel (auch keinen harten Block): nachsehen, ob eine Erz-Form den Weg versperrt */
+  private noWay = false;
+  private noWayT = 0;
   /** wie oft das Sicherheitsnetz die letzten Blöcke einstürzen ließ (für den Bot) */
   collapses = 0;
   /** Sekunden seit dem letzten abgebauten Block */
@@ -2197,6 +2200,7 @@ export class Game {
   private stuck(k: Krumel) {
     k.retryT = 1 + rnd();
     k.stuckN = (k.stuckN || 0) + 1;
+    if (k.hardLimit === Infinity) this.noWay = true;
     if (k.stuckN >= 3 && !k.stubborn) {
       k.stubborn = true;
       k.hardLimit = Infinity;
@@ -2981,7 +2985,9 @@ export class Game {
     this.s.totals.blocks++;
     // Runde 12: Bruchstein zum Bauen von Gebäuden (ab der Dorf-Freischaltung)
     if (rnd() < STONE_CHANCE * sprengMult(this.s.upgrades.steinmetz || 0) && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
+    const mats0 = sleepMats(this.s);
     this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
+    if (sleepMats(this.s) > mats0) this.rewards.toast({ text: 'Schlafmatte gefunden', sub: 'Platz für einen Krümel mehr', color: '#9fe3a0', icon: 'feat' });
     const runDeep = f.depth(i) + (giga ? 2 : 1), newDeep = runDeep > this.s.run.maxDepth;
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, runDeep);
     // Runde 26: Stuben-Krümel tauchen auf, wenn man zum ersten Mal in ihre Tiefe gräbt (höchstens einer je neuer Tiefe)
@@ -4102,6 +4108,12 @@ export class Game {
     // Runde 10: Sicherheitsnetz gegen Hänger (Bot: selten 12 h fest bei 46-58 m). Ab 30 min Stillstand jede Minute
     // unerreichbare Blöcke versiegeln; ab COLLAPSE_AFTER stürzen die letzten wenigen Blöcke einer Ebene ein.
     // Runde 41: ab 5 min Stillstand jede Minute Blöcke versiegeln, an die Krümel gar nicht herankommen (Field.sealStuck)
+    this.noWayT += dt;
+    if (this.noWayT >= 3) {
+      this.noWayT = 0;
+      if (this.noWay && this.field.appear >= 1 && this.clearT < 0) this.field.openBlockingForms();
+      this.noWay = false;
+    }
     if (this.stallT > STUCK_SEAL_AFTER) {
       this.stuckCheckT += dt;
       if (this.stuckCheckT >= 60) {

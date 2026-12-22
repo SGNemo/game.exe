@@ -148,3 +148,22 @@ describe('Erz-Formen (Runde 19)', () => {
     expect(width[0]).toBeLessThan(width[2]);
   });
 });
+
+describe('Form versperrt den Schacht (Runde 47)', () => {
+  const quer: [number, number][] = [[4, 0], [5, 0], [6, 0], [7, 0], [8, 0]];
+  it('geht auf, wenn man sonst nirgends graben kann', () => {
+    const f = withForm(quer), i = f.at(6, 0);
+    if (f.solid.some((v, j) => v && j < f.cols)) f.solid.fill(0 as never);
+    f.forms[f.formOf(i)].open = false;
+    expect(f.formClosed(i)).toBe(true);
+    expect(f.openBlockingForms()).toBe(true);
+    expect(f.formClosed(i)).toBe(false);
+  });
+  it('bleibt zu, solange daneben ein Block frei ist', () => {
+    const f = withForm(quer.slice(0, 4)), i = f.at(6, 0);
+    f.forms[f.formOf(i)].open = false;
+    expect(f.isAlive(f.at(8, 0)) && !f.solid[f.at(8, 0)]).toBe(true);
+    expect(f.openBlockingForms()).toBe(false);
+    expect(f.formClosed(i)).toBe(true);
+  });
+});

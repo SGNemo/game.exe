@@ -50,6 +50,8 @@ describe('Laden Stück für Stück (Runde 6)', () => {
     expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(8);
     s.upgrades.house = 3;
     expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(14);
+    s.totals.maxDepth = 20; // Runde 47: zwei Schlafmatten (14 und 20 m)
+    expect(hardMax(s, UPGRADE_BY_ID.more)).toBe(16);
   });
   it('meldet beim Level-Up, was neu im Laden ist', () => {
     const n = newAtLevel(5);

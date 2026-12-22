@@ -309,8 +309,13 @@ export function bedCount(s: GameState): number {
   const L = (id: string) => s.upgrades[id] || 0;
   return L('house') * (2 + L('beds') + 2 * L('houselvl')) + BEDS_PER_FLOOR * floorsBuilt(L);
 }
-/** Höchstzahl „Mehr Krümel“: freie Plätze plus Betten. */
-export const krumelBedCap = (s: GameState) => FREE_KRUMEL + bedCount(s);
+/** Runde 47: Schlafmatten im Schacht. In diesen Tiefen (Rekord in m) kommt je ein Platz dazu, damit die Zeit bis zum Dorf nicht stillsteht. */
+export const SLEEP_MATS = [14, 20, 26];
+export const sleepMats = (s: GameState) => SLEEP_MATS.filter(d => (s.totals?.maxDepth || 0) >= d).length;
+/** Tiefe der nächsten Schlafmatte (0 = alle gefunden). */
+export const nextSleepMat = (s: GameState) => SLEEP_MATS[sleepMats(s)] ?? 0;
+/** Höchstzahl „Mehr Krümel“: freie Plätze, Schlafmatten und Betten. */
+export const krumelBedCap = (s: GameState) => FREE_KRUMEL + sleepMats(s) + bedCount(s);
 /** Steht „Mehr Krümel“ gerade an der Betten-Grenze (und nicht an einer anderen)? */
 export function bedLimited(s: GameState): boolean {
   const u = UPGRADE_BY_ID.more;
