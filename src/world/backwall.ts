@@ -29,6 +29,14 @@ export function aoAlpha(dist: number): number {
   return AO_MAX * t * Math.sqrt(t);
 }
 
+/**
+ * Relief (+ dunkel, - hell) und Schatten am Fels zusammen. Helle Stellen laufen in den Schatten hinein aus;
+ * vorher endete das Licht dort, wo der Schatten anfing, in einer geraden Kante (Runde 52). Rein.
+ */
+export function wandTon(relief: number, ao: number): number {
+  return relief < 0 ? relief * (1 - ao / AO_MAX) + ao : Math.max(relief, ao);
+}
+
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /** Großes Relief 0..1 an Welt-Pixel (x, y) relativ zum Feld: drei Lagen weiches Rauschen, große Formen zuerst. Rein. */
@@ -433,18 +441,17 @@ export class BackWall {
         const gx = px >> 1, gy = py >> 1, qx = (px & 1) * 0.5, qy = (py & 1) * 0.5, gi = gy * gw + gx;
         const rv = (rg[gi] * (1 - qx) + rg[gi + 1] * qx) * (1 - qy) + (rg[gi + gw] * (1 - qx) + rg[gi + gw + 1] * qx) * qy;
         const rs = reliefShade(rv);
-        let shade = Math.max(0, rs) * qf;
         // weich zwischen den 4-px-Teilen gemischt, sonst sähe man Treppen
         const fx = Math.max(0, Math.min(map.w - 1.001, wx / PS - 0.5)), fy = Math.max(0, Math.min(map.h - 1.001, wy / PS - 0.5));
         const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, r0 = iy * map.w + ix, r1 = r0 + (iy + 1 < map.h ? map.w : 0), dx1 = ix + 1 < map.w ? 1 : 0;
         const ao = (aoD[r0] * (1 - ax) + aoD[r0 + dx1] * ax) * (1 - ay) + (aoD[r1] * (1 - ax) + aoD[r1 + dx1] * ax) * ay;
-        shade = Math.max(shade, ao);
-        if (shade > 0) {
-          d[o] = 6; d[o + 1] = 3; d[o + 2] = 14; d[o + 3] = Math.round(shade * 255);
-        } else if (rs < 0) {
+        const ton = wandTon(rs * qf, ao);
+        if (ton > 0) {
+          d[o] = 6; d[o + 1] = 3; d[o + 2] = 14; d[o + 3] = Math.round(ton * 255);
+        } else if (ton < 0) {
           const t = tints[ci];
           d[o] = Math.min(255, t[0] + 60); d[o + 1] = Math.min(255, t[1] + 60); d[o + 2] = Math.min(255, t[2] + 60);
-          d[o + 3] = Math.round(-rs * qf * 255);
+          d[o + 3] = Math.round(-ton * 255);
         }
       }
     }
@@ -495,15 +502,19 @@ export class BackWall {
       for (let px = 0; px < w; px++) {
         const wx = px * WALL_PX;
         // Lücken: Schichten laufen aus und setzen neu ein
-        if (vnoise2(wx / 70, k * 3.1, 423 + seed % 50) < 0.46) continue;
+        const v = vnoise2(wx / 70, k * 3.1, 423 + seed % 50);
+        if (v < 0.46) continue;
+        const end = Math.min(1, Math.ceil((v - 0.46) / 0.02) / 4); // Runde 52: Enden laufen in vier Stufen aus
         const y = Math.round(y0 + px * slope + (vnoise2(wx / 40, k, 424) - 0.5) * 6);
         if (y < 0 || y >= h - 1) continue;
         const sx = Math.min(map.w - 1, Math.floor((wx / BLOCK) * SUB)), sy = Math.min(map.h - 1, Math.floor(((y * WALL_PX) / BLOCK) * SUB));
         const q = quietOf[map.sub(sx, sy)];
         // helle Kante nur, wo kein Schatten liegt; dunkle Fuge verstärkt den Schatten
         const o = (y * w + px) * 4, o2 = o + w * 4;
-        if (d[o + 3] === 0) { d[o] = 255; d[o + 1] = 240; d[o + 2] = 230; d[o + 3] = Math.round(0.05 * q * 255); }
-        d[o2] = 4; d[o2 + 1] = 2; d[o2 + 2] = 10; d[o2 + 3] = Math.max(d[o2 + 3], Math.round(0.16 * q * 255));
+        if (d[o + 3] === 0) { d[o] = 255; d[o + 1] = 240; d[o + 2] = 230; d[o + 3] = Math.round(0.05 * q * end * 255); }
+        const fuge = Math.round(0.16 * q * end * 255), licht = d[o2] > 6 ? d[o2 + 3] : 0;
+        if (licht > fuge) { d[o2 + 3] = licht - fuge; continue; } // auf hellem Fels nur das Licht wegnehmen, nicht die ganze Helligkeit in Dunkel drehen
+        d[o2] = 4; d[o2 + 1] = 2; d[o2 + 2] = 10; d[o2 + 3] = licht ? fuge - licht : Math.max(d[o2 + 3], fuge);
       }
     }
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aoAlpha, AO_MAX, AO_R, caveSoft, maskAt, planDrips, reliefAt, reliefStep } from '../src/world/backwall';
+import { aoAlpha, AO_MAX, AO_R, caveSoft, maskAt, planDrips, reliefAt, reliefStep, wandTon } from '../src/world/backwall';
 
 /** Kleine Höhlen-Karte zum Prüfen: ein Rechteck aus Art 1 in Art 0. */
 function rectMap(w: number, h: number, x0: number, y0: number, x1: number, y1: number) {
@@ -13,6 +13,20 @@ describe('Höhlen-Rückwand (Runde 22)', () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(1);
       expect(reliefAt(i * 37, i * 11, 5)).toBe(v);
+    }
+  });
+
+  it('Runde 52: Licht läuft in den Schatten am Fels aus, ohne harte Kante', () => {
+    for (const relief of [-0.12, -0.06, 0, 0.1]) {
+      expect(wandTon(relief, 0)).toBeCloseTo(relief, 6);
+      let vor = wandTon(relief, 0);
+      for (let ao = 0; ao <= AO_MAX; ao += 0.005) {
+        const v = wandTon(relief, ao);
+        expect(v - vor).toBeGreaterThanOrEqual(-1e-9);
+        expect(v - vor).toBeLessThan(0.01);
+        vor = v;
+      }
+      expect(wandTon(relief, AO_MAX)).toBeCloseTo(AO_MAX, 6);
     }
   });
 

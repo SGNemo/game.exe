@@ -9,6 +9,8 @@ import { isUnlocked } from '../data/unlocks';
 import { sfx } from '../sfx';
 import { BLOCK, zoneIndex } from './field';
 import { glow } from './glow';
+import { N, O, S, W, NO, SO, SW, NW, paintLavaCell } from './lavaart';
+import { drawTile, TileStore } from './tilestore';
 import { FC } from './fc';
 import type { Game } from './game';
 
@@ -305,11 +307,11 @@ export class ZoneFx {
       if (rnd() < 0.3) g.chips(cx + (rnd() - 0.5) * 30, cy + (rnd() - 0.5) * 30, '#8fd3ff', 1);
     }
     if (this.lavaSet.size) {
+      this.drawLava(ctx);
       for (const c of this.lavaSet) {
+        if (c % 3) continue;
         const [cx, cy] = f.center(c);
-        if (hasAnim('lava_flow', 'flow')) drawSprite(ctx, 'lava_flow', 'flow', t + c * 0.07, cx, cy);
-        else { ctx.fillStyle = '#ff7a2a'; ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK); }
-        if (c % 3 === 0) glow(ctx, cx, cy, 16 + 2 * Math.sin(t * 1.5 + c), '255,120,40', 0.45);
+        glow(ctx, cx, cy, 16 + 2 * Math.sin(t * 1.5 + c), '255,120,40', 0.4);
       }
     }
     for (const d of this.drops) {
@@ -330,11 +332,41 @@ export class ZoneFx {
     }
   }
 
-  /** Geröll und Basalt-Kruste: eigener Block-Sprite. */
-  static drawBlock(ctx: CanvasRenderingContext2D, sp: string, i: number, x: number, y: number) {
-    const v = ['_a', '_b', '_c'][i % 3];
-    const anim = (sp === 'crust' ? 'lava_cool' : 'rubble') + v;
+  /** Welche Nachbarn einer Zelle gehören mit zur Masse? */
+  private mask(i: number, da: (j: number) => boolean): number {
+    const f = this.g.field, x = f.x(i), y = f.y(i), q = (dx: number, dy: number, bit: number) => { const j = f.at(x + dx, y + dy); return j >= 0 && da(j) ? bit : 0; };
+    return q(0, -1, N) | q(1, 0, O) | q(0, 1, S) | q(-1, 0, W) | q(1, -1, NO) | q(1, 1, SO) | q(-1, 1, SW) | q(-1, -1, NW);
+  }
+  private lava: { cv: HTMLCanvasElement; key: string; x: number; y: number; w: number; h: number } | null = null;
+  /** Runde 52: Lava-Fluss als eine Masse (ein Bild, viermal je Sekunde neu) statt lauter gleicher Kacheln. */
+  private drawLava(ctx: CanvasRenderingContext2D) {
+    const f = this.g.field, frame = Math.floor(this.g.time * 4), key = `${f.layer}|${f.cols}|${this.lavaSet.size}|${frame}`;
+    if (this.lava?.key !== key) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (const c of this.lavaSet) { const x = f.x(c), y = f.y(c); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const w = (x1 - x0 + 1) * BLOCK, h = (y1 - y0 + 1) * BLOCK, l = this.lava ??= { cv: document.createElement('canvas'), key, x: 0, y: 0, w, h };
+      if (l.cv.width < w) l.cv.width = w;
+      if (l.cv.height < h) l.cv.height = h;
+      const c2 = l.cv.getContext('2d')!, img = c2.createImageData(l.cv.width, l.cv.height);
+      for (const c of this.lavaSet) paintLavaCell(img.data, l.cv.width, (f.x(c) - x0) * BLOCK, (f.y(c) - y0) * BLOCK, f.xc(f.x(c)) * BLOCK, f.y(c) * BLOCK, this.mask(c, j => this.lavaSet.has(j)), frame, 'lava');
+      c2.putImageData(img, 0, 0);
+      l.key = key; l.w = w; l.h = h; l.x = f.left + x0 * BLOCK; l.y = y0 * BLOCK;
+    }
+    const l = this.lava!;
+    ctx.drawImage(l.cv, 0, 0, l.w, l.h, l.x, l.y, l.w, l.h);
+  }
+  private kruste = new TileStore<string>(BLOCK, 256);
+  /** Geröll: eigener Block-Sprite. Basalt-Kruste: zusammenhängend wie die Lava davor (Runde 52). */
+  drawBlock(ctx: CanvasRenderingContext2D, sp: string, i: number, x: number, y: number) {
+    if (sp === 'crust' && typeof document !== 'undefined') {
+      const f = this.g.field, m = this.mask(i, j => f.special[j] === 'crust' && f.isAlive(j)), wx = f.xc(f.x(i)) * BLOCK, wy = f.y(i) * BLOCK, key = `${wx}|${wy}|${m}`;
+      let t = this.kruste.get(key);
+      if (!t) { const img = new ImageData(BLOCK, BLOCK); paintLavaCell(img.data, BLOCK, 0, 0, wx, wy, m, 0, 'kruste'); t = this.kruste.put(key, img); }
+      drawTile(ctx, t, Math.round(x - BLOCK / 2), Math.round(y - BLOCK / 2));
+      return;
+    }
+    const anim = 'rubble' + ['_a', '_b', '_c'][i % 3];
     if (hasAnim('fx_event', anim)) drawSprite(ctx, 'fx_event', anim, 0, x, y);
-    else { ctx.fillStyle = sp === 'crust' ? '#3a2a2a' : '#7a6a5a'; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
+    else { ctx.fillStyle = '#7a6a5a'; ctx.fillRect(x - BLOCK / 2, y - BLOCK / 2, BLOCK, BLOCK); }
   }
 }
