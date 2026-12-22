@@ -3,6 +3,7 @@
 // Deko ist kontrollierter Zufall: das Feld ist in Regionen geteilt, jede Region hat ein Thema
 // (z. B. „Alte Mine“ oder „Kristallnest“) und eine Dichte; Dinge hängen nur an Decken,
 // stehen nur auf Böden und kleben nur an Wänden.
+import { cavePiece } from './hoehlewand';
 import { cutFade, tilePieces, planStamps } from './bgclusters';
 import { areaDensity, campShare, familyOf, keeps, lampShare, themeIndex, type Family } from './decotheme';
 import { drawFish } from './cavelife';
@@ -606,12 +607,14 @@ export class Scenery {
 
   /** Runde 35: Silhouetten in Gruppen mit Lücken statt Kachel-Takt (`?gruppen=0` oder `game.scenery.groupsOn = false` zum Vergleich). */
   groupsOn = typeof location === 'undefined' || !/[?&]gruppen=0/.test(location.search);
+  /** Runde 51: Rückwand überall Höhle (keine Hügel, Horizonte, Bäume, Himmel). Vergleich `?hoehle=0`. */
+  caveOnly = typeof location === 'undefined' || !/[?&]hoehle=0/.test(location.search);
   private pieces = new Map<string, { c: HTMLCanvasElement[]; sizes: [number, number][] }>();
   private midTmp: HTMLCanvasElement | null = null;
 
   /** Teile einer Silhouetten-Kachel (Brustkorb, Eisnadel-Bündel …) einzeln ausgeschnitten, einmal je Kachel und Welt. */
   private piecesOf(mid: HTMLCanvasElement, ci: number) {
-    const look = this.g.weltLook.look, key = ci + '|' + this.g.weltLook.id;
+    const look = this.g.weltLook.look, key = ci + '|' + this.g.weltLook.id + '|' + this.caveOnly;
     let P = this.pieces.get(key);
     if (P) return P;
     const w = mid.width, h = mid.height, d = mid.getContext('2d')!.getImageData(0, 0, w, h).data;
@@ -619,6 +622,7 @@ export class Scenery {
     for (let i = 0; i < w * h; i++) alpha[i] = d[i * 4 + 3];
     P = { c: [], sizes: [] };
     for (const p of tilePieces(alpha, w, h)) {
+      if (this.caveOnly && !cavePiece(ALL_CAVES[ci].mid, p, w)) continue;
       const c = document.createElement('canvas');
       c.width = p.w; c.height = p.h;
       const x = c.getContext('2d', { willReadFrequently: true })!;
