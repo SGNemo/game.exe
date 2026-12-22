@@ -17,7 +17,7 @@ export const HUD_TIPS: Record<string, [string, string]> = {
   'btn-ultra': ['Ultra', 'Ultra-Punkte für dauerhafte Verbesserungen ausgeben'],
   'btn-kern': ['Kern', 'Kernbruch und Kern-Baum'],
   'btn-more': ['Mehr', 'Aufgaben, Schätze, Album und Erfolge'],
-  'btn-boon': ['Bonus', 'Nach neuen Ebenen einen Bonus wählen. Gilt bis zum nächsten Kernbruch'],
+  'btn-boon': ['Bonus', 'Thema und Boni für diesen Lauf. Gilt bis zum nächsten Kernbruch'],
 };
 
 /** Bis zu so vielen Knöpfen eine Reihe; mehr = Raster mit Namen (Runde 41). */

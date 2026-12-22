@@ -105,7 +105,7 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('lager', 'Bau das Basislager aus, vor allem mit Stein. Wer dort schläft, wird warm und satt.', 'Klick aufs Lager im Schacht, oder Reiter Welt', ['tab:welt', 'world:field']),
   neu('sterne', 'Wähle ein Sternenbild. Ist es voll, leuchtet es nachts und macht dich stärker.', 'Knopf ✦ bei den Zoom-Knöpfen, oder nach oben schieben', ['#skybtn']),
   neu('daily', 'Bewohner hängen Bitten ans Dorfbrett. Fünf erfüllt: eine Kiste zum Aussuchen!', 'Knopf „Dorfbrett“', ['#btn-daily'], task('Erfüll eine Bitte', s => (s.daily?.doneTotal || 0) >= 1)),
-  neu('chal', 'Freiwillige Regel für einen Lauf. Lohn: Splitter und Gems.', 'Knopf „Kern“', ['#btn-kern']),
+  neu('chal', 'Jeder neue Lauf bekommt ein Thema. Schwere Themen bringen Splitter und Gems.', 'Knopf „Bonus“', ['#btn-boon']),
   neu('doppelt', 'Gewinn verdoppeln oder alles verlieren. Nichts tun = behalten.', 'Erscheint nach Gewinnen', []),
   // Runde 17: Ankündigungen für Dinge, die vorher still kamen
   neu('tiefkruemel', 'Neue Krümel-Arten mit eigenen Kräften. Sie kommen aus Packs, tiefer gibt es mehr.', 'Knopf „Packs“, dann „Karten“', ['#btn-packs']),

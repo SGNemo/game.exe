@@ -380,7 +380,7 @@ async function start() {
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
   initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
-  initDaily(game); // Runde 8: Tagesaufgaben und Lauf-Herausforderung
+  initDaily(game); // Dorfbrett und HUD-Zeile des schweren Themas
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
   initAwaySummary(game); // Runde 34: Vergleichsstand für „Während du weg warst“ (vor dem Offline-Erz)
   crewHud = new CrewHud(game);

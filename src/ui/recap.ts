@@ -162,7 +162,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
   if (chips) {
     const ch: [string, string][] = [['shard', `+${oreTxt(r.shards, 'Kernsplitter')}`]];
     if (r.auto) ch.push(['record', `Neue Automatik: ${r.auto}`]);
-    if (r.chal) ch.push(['record', `Herausforderung: ${r.chal}`]);
+    if (r.chal) ch.push(['record', `Schweres Thema: ${r.chal}`]);
     ch.push(['pack', `${Object.values(s.cards).filter(v => v > 0).length} Karten${r.cards ? ` (+${r.cards} neu)` : ''}`]);
     ch.push(['level', `Spieler-Level ${s.xp.lvl}`]);
     ch.push(['hero', 'Krümel-Erfahrung und Namen']);

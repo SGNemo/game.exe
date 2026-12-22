@@ -21,7 +21,7 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - **Wunschbrunnen**: selbst Erz, Kugeln, Splitter oder Tempo wünschen (vorher stiller Zufall alle 20 min), früher und billiger zu bauen.
 - **Sternenbilder**: Reihenfolge wählen, jede Nacht leuchtet ein volles Bild über dem Dorf mit starkem Bonus, Wunschstern zum Anklicken.
 - Angesehen und gut gelassen: Expedition, Portale, Basislager, Kuriositäten, Sammelalbum, Glücksrad.
-- Vorschlag (noch nicht gemacht): **Lauf-Herausforderungen** lohnen sich kaum (einmalig 1–6 Kernsplitter). Idee: mit den Lauf-Themen zusammenlegen, sodass ein schweres Thema dauerhaft belohnt.
+- Lauf-Herausforderungen sind jetzt **schwere Lauf-Themen** (fertig): eine einzige Wahl nach dem Kernbruch, vierte Karte mit Regel, je geschaffter Stufe +10 % Kernsplitter in diesem Lauf. Alte Sterne, Titel und laufende Regeln bleiben.
 
 ## Runde 47: Schwächste Grafiken neu gemalt (läuft)
 
@@ -248,7 +248,7 @@ Wunsch der Person: „Automatisierungs-Upgrades Stück für Stück freischalten,
 ## Runde 8: Jeder Lauf anders – Lauf-Herausforderungen und Tagesaufgaben (fertig, v0.8.0)
 
 - Tagesaufgaben ab 34 m (Freischaltung `daily`, Knopf „Aufgaben“): 3 Ziele pro Tag (Ortszeit), gemessen als Zuwachs eines Zählers (Blöcke, Kugeln, Ebenen, Erz, Spielzeit, Markierungen, Monster, Streicheln, Lose, Packs). Tempo-Ziele richten sich nach dem eigenen Schnitt (ca. 15 Min Spielen). Belohnung sofort (Erz, Pack, Los oder Gems, höchstens 1 Pack pro Tag aus Aufgaben), alle drei = Tages-Truhe. Keine Serie, keine Strafe; einmal am Tag tauschen. Code: `data/daily.ts`, `ui/daily.ts`.
-- Lauf-Herausforderungen nach dem 1. Kernbruch (Freischaltung `chal`, Abschnitt im Kern-Menü): 6 Regeln (Kleiner Trupp, Steinhart, Magere Adern, Nacktes Brett, Zeltlager, Handarbeit). Wahl im frischen Lauf sofort, sonst für den nächsten Lauf. Stufen bei 60/100/140/170/200 m, ohne Rückenwind, je Stufe einmalig Kernsplitter (1–6) und Gems (5–30), gesamt gedeckelt. Titel „Mutprobe“, „Regelbrecher“ (nur verdienbar, `EARN_TITLES`), „Fleißbiene“ für 7 volle Tage. Code: `data/challenges.ts`, HUD-Zeile und Kern-Abschnitt in `ui/daily.ts`. Bot: `CHAL=stein npm run bot -- …` spielt jeden Lauf nach dem 1. Kernbruch mit der Regel.
+- (seit Runde 47 schwere Lauf-Themen) Lauf-Herausforderungen nach dem 1. Kernbruch (Freischaltung `chal`, früher im Kern-Menü): 6 Regeln (Kleiner Trupp, Steinhart, Magere Adern, Nacktes Brett, Zeltlager, Handarbeit). Wahl im frischen Lauf sofort, sonst für den nächsten Lauf. Stufen bei 60/100/140/170/200 m, ohne Rückenwind, je Stufe einmalig Kernsplitter (1–6) und Gems (5–30), gesamt gedeckelt. Titel „Mutprobe“, „Regelbrecher“ (nur verdienbar, `EARN_TITLES`), „Fleißbiene“ für 7 volle Tage. Code: `data/challenges.ts`, HUD-Zeile und Kern-Abschnitt in `ui/daily.ts`. Bot: `CHAL=stein npm run bot -- …` spielt jeden Lauf nach dem 1. Kernbruch mit der Regel.
 - Ideen: wöchentliche Herausforderung mit wechselnder Regel-Kombination; Regeln kombinieren (zwei Regeln = doppelte Belohnung); eigene Rangliste je Regel (beste Tiefe); Tagesaufgaben-Kalender mit Stempeln (rein optisch); Aufgabe des Tages passend zur Zone; Herausforderungs-Abzeichen am Krümel-Hut (Grafik).
 
 ## Runde 7: Vorfreude & Belohnungsgefühl (fertig, v0.7.0)

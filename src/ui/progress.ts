@@ -15,7 +15,6 @@ import { BREAK_END, BREAK_PEAK } from '../world/deepvista';
 import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
-import { bindChalSection, chalSectionHtml } from './daily';
 import { mountKernTree } from './kerntree';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -73,10 +72,10 @@ function showPhaseIntro(ph: number) {
   $('ok').addEventListener('click', closeModal);
 }
 
-export type KernTab = 'bruch' | 'baum' | 'auto' | 'regeln' | 'mehr' | 'siegel' | 'denkmal' | 'welt';
+export type KernTab = 'bruch' | 'baum' | 'auto' | 'mehr' | 'siegel' | 'denkmal' | 'welt';
 /** Runde 46 (Kritiker: 7–8 Reiter in zwei Zeilen): nur noch Kern-Baum, Lauf, Chronik, Weltenbruch. Alte Namen zeigen auf den neuen Reiter. */
 type KernPane = 'baum' | 'lauf' | 'mehr' | 'welt';
-const PANE_OF: Record<KernTab, KernPane> = { baum: 'baum', bruch: 'lauf', auto: 'lauf', regeln: 'lauf', mehr: 'mehr', siegel: 'mehr', denkmal: 'mehr', welt: 'welt' };
+const PANE_OF: Record<KernTab, KernPane> = { baum: 'baum', bruch: 'lauf', auto: 'lauf', mehr: 'mehr', siegel: 'mehr', denkmal: 'mehr', welt: 'welt' };
 let kernTab: KernPane = 'baum';
 
 /** Runde 43: der nach dem Kernbruch angehaltene Lauf geht los (Fenster zu oder Knopf „Lauf starten“). */
@@ -109,11 +108,11 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   // darunter Reiter statt einer langen Seite. Nach einem Kernbruch wartet der neue Lauf, bis man fertig geskillt hat.
   const hold = game.hold;
   // Runde 43: Chronik, Meister-Siegel und Denkmäler je ein eigener Reiter
-  const siegelHtml = meisterSectionHtml(game), denkHtml = denkmalSectionHtml(game), chalHtml = chalSectionHtml(game);
+  const siegelHtml = meisterSectionHtml(game), denkHtml = denkmalSectionHtml(game);
   const shardsLine = () => `${oreTxt(s.kern.shards, 'Kernsplitter')} zum Ausgeben · Kernbrüche bisher: ${s.kern.count} · tiefster Kern: ${s.kern.best} m`;
   const tabs: [KernPane, string, boolean][] = [
     ['baum', 'Kern-Baum', true],
-    ['lauf', 'Lauf', !hold || !!autoHtml || !!chalHtml], // Kernbruch, Automatik und Regeln: alles, was den nächsten Lauf betrifft
+    ['lauf', 'Lauf', !hold || !!autoHtml], // Kernbruch und Automatik
     ['mehr', 'Chronik', true], // Chronik, Meister-Siegel, Denkmäler
     ['welt', 'Weltenbruch', weltTabShown(game)], // Vorbild „It's Fine“: große Reset-Stufe ab 5 Kernbrüchen
   ];
@@ -139,7 +138,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
         <li><b style="color:#8fd3ff">Rückenwind:</b> ×${TAILWIND_MAX} Schaden und Erz am Laufstart, wird bis ${Math.round(100 * echoShare(s.kern.ups?.k_echo || 0))} % der Rekordtiefe schwächer${s.kern.best || can ? ` (${Math.floor(Math.max(s.kern.best, s.run.maxDepth) * echoShare(s.kern.ups?.k_echo || 0))} m)` : ''}.</li>
         ${next ? `<li><b style="color:#ffe08a">Neue Automatik:</b> ${kernsToNextAutomation(s) <= 1 ? `${esc(next.name)} ${esc(next.text)}` : `${esc(next.name)} nach ${kernsToNextAutomation(s)} weiteren Kernbrüchen (jeder zweite Kernbruch bringt eine)`}.</li>` : ''}
       </ul>
-      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`, autoHtml, chalHtml))}
+      ${isUnlocked(s, 'ruhm') ? '<div class="row"><button id="kb-fame">Ruhmeshalle</button></div>' : ''}`, autoHtml))}
     ${pane('baum', `<div id="kerntree"></div>`)}
     ${pane('mehr', sec(chronicleHtml(s), siegelHtml, denkHtml) || '<p style="color:var(--dim)">Noch kein Kernbruch. Hier stehen später deine Läufe, Siegel und Denkmäler.</p>')}
     ${pane('welt', weltTabShown(game) ? weltSectionHtml(game) : '')}`, true, hold ? () => startHeldRun(game) : undefined);
@@ -189,7 +188,6 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   }
   p.querySelector('#kb-fame')?.addEventListener('click', () => openFameHall(game, () => openKernMenu(game)));
   bindChronicle(game, p, () => openKernMenu(game));
-  bindChalSection(p, game, () => openKernMenu(game));
   for (const el of p.querySelectorAll<HTMLInputElement>('input[data-auto]')) {
     el.addEventListener('change', () => {
       const id = el.dataset.auto!;
