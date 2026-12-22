@@ -9,7 +9,7 @@
  * Vergleich `?weltlook=0` bzw. `game.weltLook.on = false`; Test-Ansicht `?weltart=gold` (nur Aussehen).
  */
 import { WELT_ARTEN, weltArt } from '../data/weltfx';
-import { h3 } from './ambience';
+import { h3, restAt } from './ambience';
 import { RectBatch } from './batch';
 import { decoAt } from './scenery';
 import { campAt } from './cavelife';
@@ -25,16 +25,18 @@ interface Look {
   wall: string; wallA: number; rock: string; rockA: number;
   /** Einlagerungen im Gestein: dunkel, mittel, Lichtpunkt */
   vein: [string, string, string];
+  /** Bewuchs auf dem festen Fels: Fläche, Lichtpunkte */
+  moss: [string, string];
   glow: GlowTone;
   /** Schwebeteilchen: Farben, Steigen (+) oder Fallen (-) in px/s */
   motes: [string, string]; rise: number;
 }
 export const LOOKS: Record<WeltId, Look> = {
-  amethyst: { wall: '#6a4cc4', wallA: 0.42, rock: '#5a3ca8', rockA: 0.2, vein: ['#2a1a52', '#6a4cc4', '#a78bff'], glow: 'void', motes: ['#a78bff', '#e8e0ff'], rise: 1.5 },
-  gold: { wall: '#a8742a', wallA: 0.4, rock: '#94661e', rockA: 0.17, vein: ['#3e2a10', '#8a6420', '#c79a3a'], glow: 'warm', motes: ['#c79a3a', '#ffe9a8'], rise: -2 },
-  tuerkis: { wall: '#1f8a86', wallA: 0.42, rock: '#1c7a78', rockA: 0.2, vein: ['#0e3a40', '#22767a', '#5fe0c8'], glow: 'cool', motes: ['#5fe0c8', '#d4fff4'], rise: 3 },
-  rosen: { wall: '#a8447e', wallA: 0.36, rock: '#94386e', rockA: 0.18, vein: ['#421a38', '#8a3a72', '#ff8adf'], glow: 'pink', motes: ['#d870b8', '#ffd6f5'], rise: -7 },
-  glut: { wall: '#a8401e', wallA: 0.36, rock: '#7a2a18', rockA: 0.18, vein: ['#24100c', '#8a3418', '#ff9a5a'], glow: 'core', motes: ['#e0683a', '#ffc890'], rise: 9 },
+  amethyst: { wall: '#6a4cc4', wallA: 0.6, rock: '#5a3ca8', rockA: 0.4, vein: ['#2a1a52', '#6a4cc4', '#a78bff'], moss: ['#6a4cc4', '#b8a0ff'], glow: 'void', motes: ['#a78bff', '#e8e0ff'], rise: 1.5 },
+  gold: { wall: '#a8742a', wallA: 0.6, rock: '#94661e', rockA: 0.36, vein: ['#3e2a10', '#8a6420', '#c79a3a'], moss: ['#8a6420', '#d8a848'], glow: 'warm', motes: ['#c79a3a', '#ffe9a8'], rise: -2 },
+  tuerkis: { wall: '#1f8a86', wallA: 0.6, rock: '#1c7a78', rockA: 0.4, vein: ['#0e3a40', '#22767a', '#5fe0c8'], moss: ['#1f7a72', '#5fe0c8'], glow: 'cool', motes: ['#5fe0c8', '#d4fff4'], rise: 3 },
+  rosen: { wall: '#a8447e', wallA: 0.52, rock: '#94386e', rockA: 0.38, vein: ['#421a38', '#8a3a72', '#ff8adf'], moss: ['#8a3a72', '#e888c8'], glow: 'pink', motes: ['#d870b8', '#ffd6f5'], rise: -7 },
+  glut: { wall: '#a8401e', wallA: 0.52, rock: '#7a2a18', rockA: 0.38, vein: ['#24100c', '#8a3418', '#ff9a5a'], moss: ['#5a2a20', '#d0683a'], glow: 'core', motes: ['#e0683a', '#ffc890'], rise: 9 },
 };
 
 // ---------------- Bilder ----------------
@@ -122,11 +124,13 @@ export function decoPixels(id: WeltId, rows: string[]): { w: number; h: number; 
   }
   return { w, h, px };
 }
-function decoImage(id: WeltId, top: boolean, v: number): HTMLCanvasElement {
-  const key = `${id}${top}${v}`;
+const decoImage = (id: WeltId, top: boolean, v: number) => rasterImage(id, `${top}${v}`, DECO[id][top ? 'top' : 'floor'][v]);
+/** Raster als fertiges Bild (einmal gemalt, `name` = Schlüssel je Welt). */
+export function rasterImage(id: WeltId, name: string, rows: string[]): HTMLCanvasElement {
+  const key = id + name;
   let c = imgs.get(key);
   if (!c) {
-    const { w, h, px } = decoPixels(id, DECO[id][top ? 'top' : 'floor'][v]);
+    const { w, h, px } = decoPixels(id, rows);
     c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d')!;
@@ -146,7 +150,7 @@ function soft(x: number, y: number, s: number, cell: number): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 /** Wo die Welt im Gestein durchkommt: 0 = normales Gestein, 1 = Mitte eines Flecks (Welt-Pixel). */
-export const patchAt = (x: number, y: number) => Math.max(0, Math.min(1, (soft(x, y, 451, 84) * 0.75 + soft(x, y, 452, 30) * 0.25 - 0.4) / 0.22));
+export const patchAt = (x: number, y: number) => Math.max(0, Math.min(1, (soft(x, y, 451, 84) * 0.75 + soft(x, y, 452, 30) * 0.25 - 0.36) / 0.2));
 /**
  * Einlagerung im Gestein an einem Welt-Pixel: -1 keine, sonst 0 dunkel, 1 mittel, 2 Lichtpunkt. Jede Welt hat eine
  * eigene Zeichnung: Quarzfäden schräg, Goldadern waagerecht, Malachit-Ringe, Ranken, eckige Glutrisse. Rein.
@@ -184,6 +188,8 @@ export class WeltLook {
     return (weltArt(this.g.s)?.id as WeltId | undefined) ?? '';
   }
 
+  get look(): Look | null { const id = this.id; return id ? LOOKS[id] : null; }
+
   /** Gestein einer Zelle (x, y = linke obere Ecke im Bild; cx, cy = Zelle im ganzen Untergrund). */
   paintRock(ctx: Ctx, x: number, y: number, cx: number, cy: number) {
     const id = this.id;
@@ -192,18 +198,18 @@ export class WeltLook {
     const pa = ctx.globalAlpha;
     let any = 0;
     for (let j = 0; j < BLOCK; j += 4) for (let i = 0; i < BLOCK; i += 4) {
-      const p = patchAt(X + i + 2, Y + j + 2);
+      const p = 0.3 + 0.7 * patchAt(X + i + 2, Y + j + 2); // überall ein Hauch, in Flecken deutlich
       any = Math.max(any, p);
       if (p < 0.05) continue;
       ctx.globalAlpha = pa * L.rockA * Math.round(p * 6) / 6;
       ctx.fillStyle = L.rock;
       ctx.fillRect(x + i, y + j, 4, 4);
     }
-    if (any > 0.35) for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
+    if (any > 0.5) for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) {
       const k = inlayAt(id, X + i, Y + j);
       if (k < 0) continue;
       const p = patchAt(X + i, Y + j);
-      if (p < 0.4) continue;
+      if (p < 0.3) continue;
       ctx.globalAlpha = pa * (k === 0 ? 0.45 : k === 1 ? 0.7 : 0.9) * Math.min(1, p * 1.2);
       ctx.fillStyle = L.vein[k];
       ctx.fillRect(x + i, y + j, 1, 1);
@@ -227,7 +233,7 @@ export class WeltLook {
       const n = 2 + Math.floor(h3(rx, ry, 485) * 3);
       for (let q = 0; q < n; q++) {
         const img = decoImage(id, top, Math.floor(h3(rx * 7 + q, ry, 486) * 3)), s = q === 0 ? 2 : 1;
-        x.globalAlpha = q === 0 ? 0.13 : 0.2;
+        x.globalAlpha = q === 0 ? 0.34 : 0.42;
         const px = Math.round(bx + q * 17), py = Math.round(top ? by : by + 24 - img.height * s);
         x.drawImage(img, px, py, img.width * s, img.height * s);
       }
@@ -243,16 +249,19 @@ export class WeltLook {
   private findSpots(id: WeltId, c0: number, c1: number, r0: number, r1: number) {
     const g = this.g, f = g.field, sc = g.scenery;
     this.spots = [];
+    const torch = new Set<number>(); // an Fackeln wächst nichts
+    for (const [tx, ty] of g.shownTorches()) { const cx = Math.floor((tx - f.left) / BLOCK), cy = Math.floor((ty - 2) / BLOCK); for (let d = -1; d <= 1; d++) torch.add(f.at(cx, cy + d)); }
     const free = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && !f.isAlive(j) && !f.solid[j]; };
+    const freeR = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && !f.isAlive(j); };
     const alive = (x: number, y: number) => { const j = f.at(x, y); return j >= 0 && f.hp[j] > 0; };
     const pick = (x: number, y: number, top: boolean) => {
       const G = f.layer * 13 + (top ? 7 : 0);
-      if (h3(x >> 3, (y >> 2) + G, 491) > 0.68) return false; // in Gruppen, dazwischen Ruhe
-      return h3(x, y + G, 492) < 0.46;
+      if (h3(x >> 3, (y >> 2) + G, 491) > 0.8) return false; // in Gruppen, dazwischen Ruhe
+      return h3(x, y + G, 492) < 0.6;
     };
     for (let y = Math.max(1, r0); y <= r1; y++) for (let x = c0; x <= c1; x++) {
       const i = f.at(x, y);
-      if (!free(x, y) || f.build[i] || g.fog.hidden(i)) continue;
+      if (!free(x, y) || f.build[i] || torch.has(i) || g.fog.hidden(i)) continue;
       const L = f.left + x * BLOCK, T = y * BLOCK;
       for (const top of [true, false]) {
         const j = f.at(x, y + (top ? -1 : 1));
@@ -260,6 +269,7 @@ export class WeltLook {
         if (!pick(x, y, top) || (x > 0 && pick(x - 1, y, top))) continue;
         if (g.rockscape.sceneNear(x, y)) continue;
         const dk = f.rowDepth(y) * 1000 + f.layer * 37;
+        if (restAt(x, y, dk + y, freeR, f.rows)) continue; // hier steht schon eine Tasse/Kerze
         if (decoAt(f.cols, f.rows, f.depth0, x, y, alive, sc.has, yy => f.rowDepth(yy), (xx, yy) => sc.caveCell(xx, yy))) continue;
         if (!top && (campAt(x, y, dk, free, f.rows) || campAt(x - 1, y, dk, free, f.rows))) continue;
         const v = Math.floor(h3(x, y + f.layer * 13, top ? 493 : 494) * 3);
@@ -286,10 +296,10 @@ export class WeltLook {
     for (const s of this.spots) {
       if (s.flip) { ctx.save(); ctx.translate(s.x + s.img.width, s.y); ctx.scale(-1, 1); ctx.drawImage(s.img, 0, 0); ctx.restore(); }
       else ctx.drawImage(s.img, s.x, s.y);
-      if (s.lit && !g.lite && lights++ < 24) {
+      if (s.lit && !g.lite && lights++ < 28) {
         const cx = s.x + s.img.width / 2, cy = s.y + s.img.height / 2;
-        glowPx(ctx, cx, cy, 13, L.glow, 0.2 + 0.04 * Math.sin(t * 0.7 + s.i));
-        g.ambience.lights.push([cx, cy, 15]);
+        glowPx(ctx, cx, cy, 24, L.glow, 0.24 + 0.04 * Math.sin(t * 0.7 + s.i));
+        g.ambience.lights.push([cx, cy, 30]);
       }
     }
     ctx.imageSmoothingEnabled = op;

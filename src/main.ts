@@ -77,6 +77,7 @@ import './ui/awaysum.css';
 import { updateUnlockHud } from './ui/unlocks';
 import { openScratch, updateLuckHud } from './ui/luck';
 import { initBoonHud, updateBoonHud } from './ui/boons';
+import { initWeltKraft, updateWeltKraft } from './ui/weltkraft';
 import { CrewHud } from './ui/status';
 import { LayerBar } from './ui/layerbar';
 import { openChangelog, showChangelogIfNew } from './ui/changelog';
@@ -364,6 +365,7 @@ async function start() {
   game.onWheel = () => openWheel(game);
   game.onHero = h => showHeroFind(game, h); // Runde 38: Helden-Krümel
   initBoonHud(game); // Runde 34: Boni-Wahl
+  initWeltKraft(game); // Runde 47: Weltenkraft
   // Runde 25: Klick in den Tiergarten = Kamera zoomt hinein, dann das eigene Tiergarten-Gebiet
   game.onZooPark = () => openZooPark(game);
   // Runde 14: Denkmal-Platz im Dorf -> Kern-Menü bei den Denkmälern
@@ -664,6 +666,7 @@ async function start() {
     updateUnlockHud(game, 0.1);
     updateLuckHud(game);
     updateBoonHud(game, 0.1);
+    updateWeltKraft(game);
     updateCollectHud(game);
     updateCosmosHud(game);
     updateDaily(game);
