@@ -1,5 +1,6 @@
 // Fortschritt: Phasen (Early / Mid / Late), Ziel-Leiste und Kernbruch (erstes Prestige) mit Kern-Baum.
 import { oreTxt } from '../coins';
+import { DEMO, DEMO_DEPTH } from './demo';
 import { fmt, pct } from '../format';
 import type { GameState } from '../state';
 import { newExpedition } from './expedition';
@@ -36,7 +37,7 @@ export const PHASES: PhaseDef[] = [
     intro: [
       'Ab hier wird das Gestein zu Hartstein. Gesteinsgrenzen sind deutlich härter: Schmiede, Spitzhacken und Spezial-Krümel helfen durch.',
       'Klicken wird zur Nebensache. Jetzt zählen Dorf, Plinko-Taktik und starke Karten.',
-      `Ziel: den Kern in ${KERN_DEPTH} m Tiefe erreichen.`,
+      DEMO ? `Die Demo geht bis ${DEMO_DEPTH} m. Im vollen Spiel wartet der Kern in ${KERN_DEPTH} m Tiefe.` : `Ziel: den Kern in ${KERN_DEPTH} m Tiefe erreichen.`,
     ],
   },
   {
@@ -265,6 +266,8 @@ export interface GoalDef {
   lock?: (s: GameState) => string | null;
   /** Was noch fehlt, obwohl das Ziel machbar ist (z. B. Baumaterial); steht statt der Belohnung im HUD. */
   need?: (s: GameState) => string | null;
+  /** So tief muss man dafür (Demo: tiefer als ihr Ende bleibt gesperrt). */
+  tief?: number;
 }
 const lvl = (s: GameState, id: string) => s.upgrades[id] || 0;
 const frac = (v: number, goal: number) => Math.min(1, v / goal);
@@ -295,7 +298,7 @@ const needKrumel = (n: number) => (s: GameState) => {
  */
 const needBeds = (n: number) => (s: GameState) =>
   lvl(s, 'more') >= n ? null : krumelBedCap(s) >= n || s.kern?.count > 0 ? needKrumel(n)(s) : 'braucht Betten: erst Häuser im Dorf';
-const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs } });
+const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs }, tief: m });
 
 /** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
 /** Runde 55: so lange wartet das Ziel „Klick ins Feld“ auf einen Klick, dann geht es ohne weiter. */
@@ -325,7 +328,7 @@ export const GOALS: GoalDef[] = [
   { text: 'Schaffe 7 Ebenen', prog: s => frac(s.totals.layers, 7), reward: { packs: 1 } },
   depthGoal(MID_DEPTH, 2),
   { text: 'Öffne 10 Packs', prog: s => frac(s.packsOpened, 10), reward: { shards: 25 }, lock: needUnlock('packs', 'Booster-Packs') },
-  depthGoal(60),
+  depthGoal(DEMO ? DEMO_DEPTH : 60), // Demo: letztes Tiefen-Ziel
   { text: 'Baue die Schmiede', prog: s => lvl(s, 'smithy') ? 1 : 0.95 * matsFrac(s, 'smithy'), reward: { oreSec: 120 }, lock: needUp('smithy'), need: needMats('smithy') },
   { text: 'Finde ein Fundstück', prog: s => frac(Object.values(s.relics).reduce((a, b) => a + b, 0), 1), reward: { packs: 1 }, lock: needUnlock('schaetze', 'Schätze') },
   depthGoal(80, 2),
@@ -334,7 +337,7 @@ export const GOALS: GoalDef[] = [
   { text: 'Öffne 25 Packs', prog: s => frac(s.packsOpened, 25), reward: { packs: 2 }, lock: needUnlock('packs', 'Booster-Packs') },
   depthGoal(120),
   depthGoal(KERN_DEPTH, 3),
-  { text: 'Kernbruch!', prog: s => frac(s.kern.count, 1), reward: { packs: 3 } },
+  { text: 'Kernbruch!', prog: s => frac(s.kern.count, 1), reward: { packs: 3 }, tief: KERN_DEPTH },
 ];
 
 /** Ziel Nr. i: erst die festen, dann endlos weitere (Kernbrüche und neue Rekordtiefen). */
@@ -343,7 +346,7 @@ export function goalAt(i: number): GoalDef {
   const n = i - GOALS.length;
   if (n % 2 === 0) {
     const k = 2 + n / 2;
-    return { text: `${k}. Kernbruch`, prog: s => frac(s.kern.count, k), reward: { packs: 3 } };
+    return { text: `${k}. Kernbruch`, prog: s => frac(s.kern.count, k), reward: { packs: 3 }, tief: KERN_DEPTH };
   }
   const m = KERN_DEPTH + 20 * (Math.floor(n / 2) + 1);
   return depthGoal(m, 2);
@@ -363,6 +366,7 @@ const GOAL_LOOKAHEAD = 8;
 
 /** Warum Ziel g gerade nicht machbar ist (null = machbar). */
 export function goalLock(s: GameState, g: GoalDef): string | null {
+  if (DEMO && (g.tief || 0) > DEMO_DEPTH) return 'kommt im vollen Spiel';
   return g.lock?.(s) ?? null;
 }
 

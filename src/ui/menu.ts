@@ -8,6 +8,7 @@ import { drawSprite, hasAnim, sheets } from '../assets';
 import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
 import { MenuWorld } from './menuworld';
 import { openSaveTransfer } from './savexfer';
+import { DEMO, DEMO_DEPTH, DEMO_END_KEY } from '../data/demo';
 import { makeCode } from '../savefile';
 import { fmtTime } from '../format';
 import { fameCount } from '../data/fame';
@@ -28,7 +29,7 @@ export type MenuChoice = 'continue' | 'new' | 'fame';
 
 export { BACKUP_KEY };
 /** Spielstand-nahe Einstellungen, die ein neues Spiel mit löscht (Ton, Anzeige usw. bleiben). */
-const NEW_GAME_KEYS = [SAVE_KEY, 'kb-shop-seen'];
+const NEW_GAME_KEYS = [SAVE_KEY, 'kb-shop-seen', DEMO_END_KEY];
 
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const store = {
@@ -469,7 +470,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
   ui.className = 'mm-ui';
   ui.innerHTML = `
     <h1 class="mm-title" aria-label="Krümelbruch">${titleWord('Krümel')}${titleWord('bruch', 6, '<canvas class="mm-mascot" aria-hidden="true"></canvas>')}</h1>
-    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>
+    <p class="mm-sub">Ein gemütliches Idle-Spiel unter dem Dorf</p>${DEMO ? `<p class="mm-demo">Demo · bis ${DEMO_DEPTH} m Tiefe</p>` : ''}
     <nav class="mm-box" aria-label="Hauptmenü">
       ${save ? saveCard(save) : ''}
       <button class="primary mm-main" data-a="continue">${save ? 'Weiterspielen' : 'Spiel starten'}</button>
@@ -480,7 +481,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         <button data-a="news">Was ist neu?</button>
         <button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>
         <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
-        ${isSteam() ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
+        ${isSteam() || DEMO ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
       </div>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}

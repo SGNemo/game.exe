@@ -1,6 +1,7 @@
 // Fenster „Spielstand übertragen“: zwischen Test-Website und Desktop-Version (oder zwei Geräten) umziehen.
 // Mitnehmen als Datei oder Code, Holen per Datei, Code oder Zwischenablage. Vor dem Überschreiben
 // fragt das Spiel nach und hebt den alten Stand als Sicherung auf (Hauptmenü → „Alten Spielstand zurückholen“).
+import { DEMO } from '../data/demo';
 import { BACKUP_KEY, SAVE_KEY, serialize, type GameState } from '../state';
 import { fileName, makeCode, makeFile, readTransfer, whyText, FILE_EXT, type TransferInfo } from '../savefile';
 import { fmtTime } from '../format';
@@ -56,7 +57,7 @@ export function openSaveTransfer(o: TransferOpts) {
   const cur = o.current();
   const p = openModal(`
     <h2>Spielstand übertragen</h2>
-    <p>So ziehst du zwischen Test-Website und Desktop-Version um (oder auf einen anderen PC): Auf dem alten Gerät <b>mitnehmen</b>, auf dem neuen <b>holen</b>. Einstellungen wie Lautstärke bleiben je Gerät.</p>
+    ${DEMO ? '<p>Mit dem Code oder der Datei nimmst du dein Dorf auf einen anderen PC oder später ins volle Spiel mit.</p>' : `<p>So ziehst du zwischen Test-Website und Desktop-Version um (oder auf einen anderen PC): Auf dem alten Gerät <b>mitnehmen</b>, auf dem neuen <b>holen</b>. Einstellungen wie Lautstärke bleiben je Gerät.</p>`}
     <h3>Mitnehmen</h3>
     ${cur ? `<p>Dein Dorf: ${esc(describe(cur))}</p>
     <div class="row"><button class="primary" id="sx-file">Als Datei speichern</button><button id="sx-copy">Code kopieren</button><span id="sx-outmsg" style="color:var(--ok)"></span></div>` : '<p>Hier gibt es noch keinen Spielstand zum Mitnehmen.</p>'}

@@ -8,6 +8,15 @@ Stand 23.12.2026. Bei Steam ist nichts angemeldet. Alles unter „Erst mit Steam
 - Auf GitHub: Actions → „Desktop-Version (Windows)“ → Run workflow, danach Artefakt `Kruemelbruch-Steam-Windows` (14 Tage).
 - Setup, Portable und ihr Updater sind davon getrennt.
 
+## Demo (bis 45 m)
+
+- Bauen: `npm run build:demo`, dann `cd desktop && npm ci && npm run dist:demo`. Ergebnis: `desktop/release-demo/win-unpacked` mit `KruemelbruchDemo.exe`. Kein automatischer Build, nichts wird veröffentlicht.
+- Im Browser ansehen: `npx vite --mode demo`. Regeln: `src/data/demo.ts`, Ende: `src/ui/demoende.ts`.
+- Eigener Spielstand: `%APPDATA%\KruemelbruchDemo\spielstand.json`. Startet das volle Spiel zum ersten Mal auf demselben PC, übernimmt es diesen Stand von selbst. Auf einem anderen PC geht es über „Spielstand übertragen“.
+- Kein Test-Menü, keine Stände aus dem vollen Spiel, kein F12. In den Dateien steckt trotzdem das ganze Spiel: Wer den Code umbaut, käme weiter.
+- Für den Steam-Eintrag der Demo: eigene App-Nummer, Auto-Cloud mit Ordner `KruemelbruchDemo`.
+- Noch ohne Link zur Wunschliste, die Steam-Seite gibt es noch nicht. Ist sie da, kommt der Knopf in `src/ui/demoende.ts` (Kasten `.de-box`).
+
 ## Fertig
 
 | Punkt | Lösung |

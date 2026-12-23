@@ -1,6 +1,6 @@
 {
   "name": "kruemelbruch",
-  "version": "0.10.421",
+  "version": "0.10.422",
   "private": true,
   "type": "module",
   "description": "Krümelbruch: Idle-Spiel mit Würfel, Krümel-Schwarm, Nagelbrett und Booster-Packs",
@@ -8,6 +8,7 @@
     "start": "node tools/start.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/spielpaket.mjs",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
     "preview": "vite preview",
     "test": "vitest run",
     "check": "tsc --noEmit",

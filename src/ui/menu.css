@@ -65,3 +65,5 @@ body.inmenu #stage { visibility: hidden; }
 .mm-more { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .mm-more button { font: 12px Silkscreen, monospace; padding: 8px 6px; justify-content: center; text-align: center; }
 .mm-more .mm-wide { grid-column: 1 / -1; }
+/* Demo-Fassung: Zeile unter dem Untertitel */
+.mm-demo { margin: -12px 0 20px; font: 16px Silkscreen, monospace; color: #ffd25a; text-shadow: 2px 2px 0 #000; }

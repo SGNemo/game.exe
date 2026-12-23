@@ -1,13 +1,14 @@
 // Spielstand: alles, was gespeichert wird. Laufzeit-Objekte (Krümel, Kugeln) stehen in world/.
 
-export const SAVE_KEY = 'kruemelbruch-save';
+export const SAVE_KEY = DEMO ? 'kruemelbruch-demo-save' : 'kruemelbruch-save';
 export const SAVE_VERSION = 3;
 /** Sicherung des letzten Spielstands vor „Neues Spiel“ oder dem Laden eines anderen Stands (fällt beim vollständigen Reset mit weg). */
-export const BACKUP_KEY = 'kruemelbruch-backup';
+export const BACKUP_KEY = DEMO ? 'kruemelbruch-demo-backup' : 'kruemelbruch-backup';
 /** true, wenn beim Laden ein Spielstand mit alter Balance neu gestartet wurde (Karten und Schätze bleiben). */
 export let migratedOldBalance = false;
 
 import { fixBoons, mergeRule } from './data/boons';
+import { DEMO, fitsDemo } from './data/demo';
 import { fixWurm } from './data/wurm';
 import { fixKlang } from './data/klang';
 import { fixGeode } from './data/geode';
@@ -338,7 +339,9 @@ export function deserialize(raw: string): GameState | null {
 export function loadLocal(): GameState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    return raw ? deserialize(raw) : null;
+    const s = raw ? deserialize(raw) : null;
+    if (DEMO && s && !fitsDemo(s)) { localStorage.setItem('kruemelbruch-demo-fremd', raw!); return null; } // nicht in der Demo spielbar, aber aufheben
+    return s;
   } catch {
     return null;
   }

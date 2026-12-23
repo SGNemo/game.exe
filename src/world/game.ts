@@ -20,6 +20,7 @@ import { matOf, setCloseness, sfx, wsfx } from '../sfx';
 import type { GameState } from '../state';
 import { computeStats, currentPackCost, type Stats } from '../stats';
 import { buyCheapestKern, canKernbruch, kernStats } from '../data/progress';
+import { DEMO, DEMO_DEPTH, demoHard, demoDone, demoNext, demoRepeat, setDemoHard } from '../data/demo';
 import { rhythmBest } from '../data/rhythm';
 import { PACK_METERS, sleepMats, UPGRADE_BY_ID } from '../data/upgrades';
 import { AUTO_STAR_STALL, autoBuyIn } from '../data/autobuy';
@@ -796,6 +797,8 @@ export class Game {
 
   constructor(public s: GameState) {
     this.st = computeStats(s);
+    demoHard.m = 0;
+    if (s.field && demoRepeat(s, s.field.layer)) setDemoHard(s);
     // kaputte Spielstände (Seitenstollen waren endlos gewachsen): Ebene neu anlegen
     const broken = s.field && (s.field.cols > 200 || s.field.rows > 200) ? s.field : null;
     const f = broken ? null : s.field;
@@ -3190,9 +3193,9 @@ export class Game {
     // Runde 12: Bruchstein zum Bauen von Gebäuden (ab der Dorf-Freischaltung)
     if (rnd() < STONE_CHANCE * sprengMult(this.s.upgrades.steinmetz || 0) && isUnlocked(this.s, 'dorf')) this.s.mats.stein = (this.s.mats.stein || 0) + 1;
     const mats0 = sleepMats(this.s);
-    this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, f.depth(i) + (giga ? 2 : 1));
+    const runDeep = Math.min(f.depth(i) + (giga ? 2 : 1), DEMO ? DEMO_DEPTH : Infinity), newDeep = runDeep > this.s.run.maxDepth;
+    this.s.totals.maxDepth = Math.max(this.s.totals.maxDepth, runDeep);
     if (sleepMats(this.s) > mats0) this.rewards.toast({ text: 'Schlafmatte gefunden', sub: 'Platz für einen Krümel mehr', color: '#9fe3a0', icon: 'feat' });
-    const runDeep = f.depth(i) + (giga ? 2 : 1), newDeep = runDeep > this.s.run.maxDepth;
     this.s.run.maxDepth = Math.max(this.s.run.maxDepth, runDeep);
     // Runde 26: Stuben-Krümel tauchen auf, wenn man zum ersten Mal in ihre Tiefe gräbt (höchstens einer je neuer Tiefe)
     if (newDeep) this.findStubeKruemel(x, y);
@@ -3390,10 +3393,11 @@ export class Game {
   forgetHard() { for (const k of this.krumel) { k.hardLimit = Infinity; k.retryT = 0; k.stuckN = 0; } }
 
   private fieldCleared() {
+    const again = demoRepeat(this.s, this.field.layer), bottom = DEMO && this.field.depth0 + this.field.span >= DEMO_DEPTH;
     this.s.totals.layers++;
-    this.s.run.layers++;
+    if (!again) this.s.run.layers++;
     // Runde 5: vor der Freischaltung "Packs" gibt es für eine Ebene noch kein Pack (der Start bleibt ruhig)
-    const packsOn = isUnlocked(this.s, 'packs');
+    const packsOn = !again && isUnlocked(this.s, 'packs');
     const kp = packsOn ? kernStats(this.s).packsPerLayer : 0;
     // Gratis-Pack nur in neuem Gebiet (tiefer als der Rekord früherer Läufe), sonst Pack-Flut nach jedem Kernbruch
     // Runde 9: Gebiets-Pack je PACK_METERS Meter statt je Ebene (die ersten Ebenen sind klein und kurz), Kern-Packs erst ab großen Ebenen
@@ -3403,12 +3407,12 @@ export class Game {
     this.s.packs += gain;
     this.st = computeStats(this.s);
     if (themeDue(this.s.kern.count, this.s.run.boon)) this.offerTheme(); // Runde 43: Lauf-Thema
-    if (boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
+    if (!again && boonDue(this.s.run.layers)) this.offerBoon(); // Runde 34: Boni-Wahl
     const f = this.field;
     this.shake = 10;
     for (let n = 0; n < 6; n++) this.boom(f.left + rnd() * f.width, rnd() * f.height, 30, 1);
     this.confetti(0, f.height / 2, 120);
-    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: gain ? `+${gain} Booster-${gain > 1 ? 'Packs' : 'Pack'} · die nächste Ebene ist tiefer` : 'Die nächste Ebene ist tiefer und härter', life: 3.2, color: '#ffe08a' };
+    this.banner = { text: `Ebene ${f.layer + 1} geschafft!`, sub: bottom ? 'Hier unten wächst neues Gestein nach' : gain ? `+${gain} Booster-${gain > 1 ? 'Packs' : 'Pack'} · die nächste Ebene ist tiefer` : 'Die nächste Ebene ist tiefer und härter', life: 3.2, color: '#ffe08a' };
     this.clearT = 1.6;
     this.emit('pack');
     this.emit('field');
@@ -3530,7 +3534,13 @@ export class Game {
 
   private nextField() {
     const f = this.field, ort = this.nextOrt();
-    this.field = new Field(this.fieldCols(), this.st.fieldRows, f.layer + 1, f.depth0 + f.span, this.chances(ort), undefined, this.st.layerSpan);
+    let layer = f.layer + 1, depth0 = f.depth0 + f.span, span = this.st.layerSpan;
+    if (DEMO) { // Demo: nie tiefer als 45 m, danach wächst das letzte Stück nach (Nummer bleibt)
+      if (depth0 >= DEMO_DEPTH) layer = f.layer;
+      ({ depth0, span } = demoNext(depth0, span));
+      setDemoHard(this.s);
+    }
+    this.field = new Field(this.fieldCols(), this.st.fieldRows, layer, depth0, this.chances(ort), undefined, span);
     this.denyFx.clear();
     this.laterHits = [];
     this.geode.plant(); // Runde 49: vor allem anderen, was sich im neuen Feld einen Platz sucht
@@ -4344,7 +4354,8 @@ export class Game {
   // ---------------- Kugel-Quelle und Stillstand ----------------
   /** Steht der Fortschritt? stallT zählt Sekunden ohne neuen Tiefenrekord (Kernbruch setzt zurück). */
   private updateStall(dt: number) {
-    const d = this.s.run.maxDepth;
+    // am Demo-Ende gibt es keinen neuen Rekord mehr: dort zählt jede geschaffte Ebene als Fortschritt
+    const d = demoDone(this.s) ? -1 - this.s.totals.layers : this.s.run.maxDepth;
     if (d !== this.stallDepth) { this.stallDepth = d; this.stallT = 0; }
     else {
       const was = this.stallT;

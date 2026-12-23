@@ -1,5 +1,6 @@
 // Das Abbau-Feld: ein Block-Raster, das von oben (und von den Seiten) abgebaut wird.
 // Je tiefer eine Reihe, desto härter und wertvoller. Ist alles weg, wächst eine neue, tiefere Ebene von unten nach.
+import { DEMO, demoHard } from '../data/demo';
 import { rhythmHp } from '../data/rhythm';
 import { ZONES, type ZoneOre } from '../data/zones';
 import { BLOCK_KINDS, BLOCK_KIND_IDS, isBlockKind, nestCount, type BlockKind } from '../data/blocks';
@@ -244,7 +245,7 @@ export class Field {
   /** Runde 45: tiefster Kern bisher beim Erzeugen (bestimmt den Härte-Verlauf, data/rhythm.ts) */
   best = 0;
   /** Härte in dieser Tiefe, in diesem Lauf */
-  hpOf(depth: number): number { return hpAt(depth) * rhythmHp(depth, this.best, hpAt); }
+  hpOf(depth: number): number { if (DEMO) depth += demoHard.m; return hpAt(depth) * rhythmHp(depth, this.best, hpAt); }
 
   constructor(public cols: number, public rows: number, public layer: number, public depth0: number, chances?: SpecialChances, save?: FieldSave, span?: number) {
     this.span = Math.max(1, Math.min(rows, save?.span ?? span ?? rows));

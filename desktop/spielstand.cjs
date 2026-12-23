@@ -14,6 +14,10 @@ const crypto = require('node:crypto');
 const SAVE_KEY = 'kruemelbruch-save';
 const BACKUP_KEY = 'kruemelbruch-backup';
 const DIR = 'Kruemelbruch';
+// Die Demo hat eigene Namen (src/state.ts) und einen eigenen Ordner; das volle Spiel übernimmt ihren Stand einmal,
+// wenn es selbst noch keinen hat.
+const DEMO_SAVE_KEY = 'kruemelbruch-demo-save';
+const DEMO_DIR = 'KruemelbruchDemo';
 const FILE = 'spielstand.json';
 
 /** Einstellungen, die zum Gerät gehören (Bildschirm, Leistung, Lautstärke): nie von einem anderen PC übernehmen. */
@@ -33,7 +37,7 @@ function pick(all) {
 /** Wann zuletzt gespeichert wurde (0 = kein lesbarer Spielstand). */
 function savedAt(data) {
   try {
-    const at = Number(JSON.parse(data[SAVE_KEY]).lastSave);
+    const at = Number(JSON.parse(data[SAVE_KEY] ?? data[DEMO_SAVE_KEY]).lastSave);
     return isFinite(at) && at > 0 ? at : 1;
   } catch { return 0; }
 }
@@ -68,9 +72,20 @@ function writeSafe(file, text) {
   fs.renameSync(tmp, file);
 }
 
-function createStore(appData, version) {
-  const file = path.join(appData, DIR, FILE);
-  const before = path.join(appData, DIR, 'vorher.json');
+/** Stand der Demo als Stand des vollen Spiels: nur Spielstand und Einstellungen, keine Demo-Merker. null = keiner da. */
+function fromDemo(f) {
+  const save = f && f.data[DEMO_SAVE_KEY];
+  if (!save || !savedAt({ [SAVE_KEY]: save })) return null;
+  const set = {};
+  for (const [k, v] of Object.entries(f.data)) if (!k.startsWith('kruemelbruch-demo') && !k.startsWith('kb-demo')) set[k] = v;
+  set[SAVE_KEY] = save;
+  return set;
+}
+
+function createStore(appData, version, demo = false) {
+  const dir = path.join(appData, demo ? DEMO_DIR : DIR);
+  const file = path.join(dir, FILE);
+  const before = path.join(dir, 'vorher.json');
   const read = () => { try { return parseFile(fs.readFileSync(file, 'utf8')); } catch { return null; } };
   const pack = (id, data) => JSON.stringify({ v: 1, id, version, time: new Date().toISOString(), data });
 
@@ -88,6 +103,12 @@ function createStore(appData, version) {
   function start(all, mark) {
     const local = pick(all);
     const f = read();
+    if (!demo && !savedAt(local) && !(f && savedAt(f.data)) && !local[BACKUP_KEY]) {
+      // ganz neu hier: Stand der Demo mitnehmen (die Demo-Datei bleibt liegen)
+      let d = null;
+      try { d = fromDemo(parseFile(fs.readFileSync(path.join(appData, DEMO_DIR, FILE), 'utf8'))); } catch { /* keine Demo gespielt */ }
+      if (d) return { set: d, remove: [], mark: null };
+    }
     const { use, conflict } = decide(local, mark, f);
     const lost = use === 'file' ? local : conflict ? f.data : null;
     if (lost && savedAt(lost)) {
@@ -95,7 +116,7 @@ function createStore(appData, version) {
       try { writeSafe(before, pack('vorher', lost)); } catch { return null; }
     }
     const set = use === 'file' ? { ...f.data } : {};
-    if (conflict) set[BACKUP_KEY] = lost[SAVE_KEY];
+    if (conflict) set[demo ? 'kruemelbruch-demo-backup' : BACKUP_KEY] = lost[demo ? DEMO_SAVE_KEY : SAVE_KEY];
     if (use === 'file') {
       return { set, remove: Object.keys(local).filter((k) => !(k in set)), mark: { id: f.id, at: savedAt(f.data) } };
     }
@@ -105,4 +126,4 @@ function createStore(appData, version) {
   return { file, start, write };
 }
 
-module.exports = { createStore, decide, pick, savedAt, parseFile, DEVICE_KEYS, SAVE_KEY, BACKUP_KEY };
+module.exports = { createStore, fromDemo, DEMO_SAVE_KEY, decide, pick, savedAt, parseFile, DEVICE_KEYS, SAVE_KEY, BACKUP_KEY };

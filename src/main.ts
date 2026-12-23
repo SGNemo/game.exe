@@ -2,6 +2,9 @@ import { langRow, wireLang } from './ui/langpick';
 import { openUpdateWindow } from './ui/updatebox';
 import { updateCalmCalls } from './ui/calmcalls';
 import { kernDepth } from './data/progress';
+import { DEMO } from './data/demo';
+import { initDemoEnde } from './ui/demoende';
+import './ui/demoende.css';
 import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
 import { initHudMore, updateHudMore } from './ui/hudmore';
@@ -159,7 +162,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button>${isSteam() ? '' : '<button id="updcheck">Nach Updates suchen</button>'}<button id="tomenu">Hauptmenü</button></div>${langRow()}
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button>${isSteam() || DEMO ? '' : '<button id="updcheck">Nach Updates suchen</button>'}<button id="tomenu">Hauptmenü</button></div>${langRow()}
     <h3>Anzeige</h3>
     <p>UI-Größe (Schrift, Knöpfe, Leisten)</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
@@ -301,7 +304,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
-  if (!isSteam()) $('updcheck').addEventListener('click', () => openUpdateWindow({ save }));
+  if (!isSteam() && !DEMO) $('updcheck').addEventListener('click', () => openUpdateWindow({ save }));
   $('tipslex').addEventListener('click', () => openLexicon(game, guide));
   $('tomenu').addEventListener('click', toMainMenu);
 }
@@ -406,6 +409,7 @@ async function start() {
   guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine
+  if (DEMO) initDemoEnde(game); // Demo-Fassung: Schluss bei 45 m
   initCosmos(game); // Runde 12: Sternenhimmel (Knopf ✦, Sternenkarte)
   initDaily(game); // Dorfbrett und HUD-Zeile des schweren Themas
   initEventLog(game); // Runde 25: Verlauf zum Nachlesen aller Meldungen (Knopf oben, Taste V)
@@ -810,7 +814,7 @@ async function start() {
       b.onclick = () => openUpdateWindow({ save });
     }
   });
-  if (!desktopUpd && !isSteam()) watchForUpdates(r => {
+  if (!desktopUpd && !isSteam() && !DEMO) watchForUpdates(r => {
     const b = updateBar();
     b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} <span class="have">(du hast v${BUILD.version})</span> · Klicken zum Neuladen (dein Spielstand bleibt)`;
     b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
@@ -819,7 +823,7 @@ async function start() {
   const showFame = () => { if (isModalOpen()) setTimeout(showFame, 500); else openFameHall(game); };
   if (choice === 'fame') setTimeout(showFame, 900);
   // zum Testen in der Konsole und für automatische Tests
-  Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug, gpu, autoPlay } });
+  if (!DEMO || import.meta.env.DEV) Object.assign(window, { game, dev: { UPGRADES, bulkCost, upgradeCost, openOnePack, panel, debug, gpu, autoPlay } });
 }
 
 start();

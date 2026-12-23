@@ -40,10 +40,11 @@ function versionFiles(): Plugin {
 
 // assets/ (Pixel-Art vom Grafik-Thread) wird unverändert neben index.html kopiert:
 // assets/sprites.json -> ./sprites.json, assets/sprites/x.png -> ./sprites/x.png
-export default defineConfig({
+// `--mode demo` (npm run build:demo): Demo-Fassung bis 45 m (src/data/demo.ts), eigener Ordner dist-demo
+export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: process.env.ASSETS_DIR || 'assets',
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo') },
   plugins: [langPlugin(), versionFiles()],
-  build: { outDir: 'dist', assetsDir: 'js', target: 'es2022' },
-});
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', assetsDir: 'js', target: 'es2022' },
+}));

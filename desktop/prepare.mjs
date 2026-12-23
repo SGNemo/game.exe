@@ -2,10 +2,12 @@
 // Vorher im Hauptordner `npm run build` ausführen.
 import { cpSync, existsSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 
-const dist = new URL('../dist/', import.meta.url);
+// `node prepare.mjs demo` nimmt die Demo-Fassung (../dist-demo, npm run build:demo).
+const demo = process.argv.includes('demo');
+const dist = new URL(demo ? '../dist-demo/' : '../dist/', import.meta.url);
 const app = new URL('./app/', import.meta.url);
 if (!existsSync(new URL('index.html', dist))) {
-  console.error('../dist/index.html fehlt. Erst im Hauptordner "npm run build" ausführen.');
+  console.error(demo ? '../dist-demo/index.html fehlt. Erst im Hauptordner "npm run build:demo" ausführen.' : '../dist/index.html fehlt. Erst im Hauptordner "npm run build" ausführen.');
   process.exit(1);
 }
 rmSync(app, { recursive: true, force: true });
@@ -22,4 +24,4 @@ if (pkg.version !== root.version) {
   pkg.version = root.version;
   writeFileSync(pkgUrl, JSON.stringify(pkg, null, 2) + '\n');
 }
-console.log(`Spiel ${root.version} nach desktop/app kopiert.`);
+console.log(`${demo ? 'Demo' : 'Spiel'} ${root.version} nach desktop/app kopiert.`);
