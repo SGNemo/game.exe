@@ -1,103 +1,121 @@
 """Runde 53 (Paket Mine): Schachbrett-Flecken aus allen Höhlen-Rückwänden.
 
 `sprites_round2.biome_base` legt in jede Rückwand-Kachel (`biome_bg`) weiche
-Flecken als 1-Pixel-Schachbrett. Im Spiel wirkt das wie ein Raster. Hier wird
-das Schachbrett in jedem Bild gesucht und durch die Mitte beider Farben mit
-dunklen und hellen Klumpen ersetzt: gleiche Farben, gleiche Fläche, kein Detail
-weg, nur ohne Raster. Alles andere (Wurzeln, Adern, Steine) bleibt unberührt.
+Flecken als 1-Pixel-Schachbrett aus Grundfarbe und Fleckfarbe. Im Spiel wirkt
+das wie ein Raster. Hier werden genau diese zwei Farben gesucht und die Flecken
+als Stein-Stellen neu gemalt: fleckig, mit ausgefranstem Rand, Licht oben links
+und Schatten unten rechts, im Mittel so hell wie vorher. Alles, was darüber
+gemalt ist (Wurzeln, Adern, Funken, Ketten), bleibt Pixel für Pixel gleich.
 
 Aufruf: `python3 tools/sprites_rueckwand53.py --schreiben` erneuert nur
-`biome_bg.png`. Läuft in `make_sprites.py` nach `sprites_jade53`.
+`biome_bg.png` (ein zweiter Lauf ändert nichts mehr). Läuft in
+`make_sprites.py` nach `sprites_jade53`.
 """
 import json
-import math
 import os
+import random
 import sys
+from collections import Counter
 
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+MIN_CHECKER = 100  # weniger = gewollte weiche Ränder (Kern-Glut), kein Fleck
+ORTHO = ((1, 0), (-1, 0), (0, 1), (0, -1))
+DIAG = ((1, 1), (-1, 1), (1, -1), (-1, -1))
 
 
-def _noise(fw, fh, seed):
-    """Weiches, kachelbares Rauschen 0..1 (Summe von Sinus-Wellen, ganze Perioden)."""
-    waves = []
-    s = seed
-    for k in range(5):
-        s = (s * 1103515245 + 12345) & 0x7FFFFFFF
-        fx = 1 + s % 5
-        s = (s * 1103515245 + 12345) & 0x7FFFFFFF
-        fy = 1 + s % 5
-        s = (s * 1103515245 + 12345) & 0x7FFFFFFF
-        ph = (s % 6283) / 1000
-        waves.append((fx + k, fy + (k * 2) % 5, ph, 1 / (1 + k * .5)))
-    tot = sum(w[3] for w in waves)
+def _mix(a, b, t):
+    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(4))
+
+
+def _noise(size, cells, rng):
+    """Kachelbares Wert-Rauschen 0..1, in alle Richtungen gleich (keine Streifen)."""
+    g = [[rng.random() for _ in range(cells)] for _ in range(cells)]
     out = []
-    for y in range(fh):
+    for y in range(size):
+        fy = y * cells / size
+        y0, ty = int(fy), fy % 1
+        ty = ty * ty * (3 - 2 * ty)
         row = []
-        for x in range(fw):
-            v = sum(a * math.sin(6.2832 * (fx * x / fw + fy * y / fh) + ph) for fx, fy, ph, a in waves)
-            row.append(.5 + .5 * v / tot)
+        for x in range(size):
+            fx = x * cells / size
+            x0, tx = int(fx), fx % 1
+            tx = tx * tx * (3 - 2 * tx)
+            a, b = g[y0][x0], g[y0][(x0 + 1) % cells]
+            c, d = g[(y0 + 1) % cells][x0], g[(y0 + 1) % cells][(x0 + 1) % cells]
+            row.append((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty)
         out.append(row)
     return out
 
 
-def _mix(a, b, t=.5):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(4))
+def _find(img):
+    """(Fleck-Pixel, Grundfarbe, Fleckfarbe) oder None."""
+    w, h = img.size
+    p = img.load()
+
+    def at(x, y):
+        return p[x % w, y % h]
+
+    base = Counter(p[x, y] for y in range(h) for x in range(w)).most_common(1)[0][0]
+    hits = Counter()
+    for y in range(h):
+        for x in range(w):
+            a = p[x, y]
+            if a != base and all(at(x + dx, y + dy) == base for dx, dy in ORTHO) \
+                    and sum(at(x + dx, y + dy) == a for dx, dy in DIAG) >= 2:
+                hits[a] += 1
+    if not hits:
+        return None
+    hi, n = hits.most_common(1)[0]
+    if n < MIN_CHECKER:
+        return None
+    dots = {(x, y) for y in range(h) for x in range(w) if p[x, y] == hi
+            and not any(at(x + dx, y + dy) == hi for dx, dy in ORTHO)
+            and any(at(x + dx, y + dy) == hi for dx, dy in DIAG)}
+    gaps = {(x, y) for y in range(h) for x in range(w) if p[x, y] == base
+            and sum(((x + dx) % w, (y + dy) % h) in dots for dx, dy in ORTHO) >= 2}
+    return dots | gaps, base, hi
 
 
 def fix_checker(img, seed=1):
-    """Ersetzt Schachbrett-Stellen in einem kachelbaren Bild durch Klumpen."""
-    fw, fh = img.size
-    p = img.load()
-    mask = set()
-    for y in range(fh):
-        for x in range(fw):
-            a = p[x, y]
-            l, r = p[(x - 1) % fw, y], p[(x + 1) % fw, y]
-            u, d = p[x, (y - 1) % fh], p[x, (y + 1) % fh]
-            if a[3] and l == r == u == d and l != a and p[(x + 1) % fw, (y + 1) % fh] == a:
-                mask.add((x, y))
-                for q in ((x - 1) % fw, y), ((x + 1) % fw, y), (x, (y - 1) % fh), (x, (y + 1) % fh):
-                    mask.add(q)
-    if not mask:
+    """Malt die Schachbrett-Flecken eines kachelbaren Bilds als Stein-Stellen neu."""
+    found = _find(img)
+    if not found:
         return 0
-    n = _noise(fw, fh, seed)
-    # Partner-Farbe je Stelle: die vier Nachbarn der Fleck-Mitte
-    pair = {}
-    for (x, y) in mask:
-        a = p[x, y]
-        b = p[(x + 1) % fw, y]
-        if b == a:
-            b = p[x, (y + 1) % fh]
-        pair[(x, y)] = (a, b)
-    new = {}
-    for (x, y), (a, b) in pair.items():
-        # dunklere Farbe = Grund, hellere = Fleck
-        lo, hi = (a, b) if sum(a[:3]) <= sum(b[:3]) else (b, a)
-        # meist die Mitte beider Farben (so hell wie das Schachbrett wirkte),
-        # dazu dunkle und helle Klumpen, damit die Fläche Struktur behält
-        v = n[y][x]
-        new[(x, y)] = lo if v < .36 else _mix(lo, hi) if v < .66 else hi
-    for q, c in new.items():
-        p[q] = c
-    return len(mask)
+    area, base, hi = found
+    w, h = img.size
+    p = img.load()
+    rng = random.Random(seed)
+    coarse, fine = _noise(w, 11, rng), _noise(w, 26, rng)
 
+    def inside(x, y):
+        return (x % w, y % h) in area
 
-def add_rueckwand53(sheets, skip=("bg_jade_",)):
-    img, fw, fh, anims = sheets["biome_bg"]
-    done = set()
-    for name, a in anims.items():
-        if any(name.startswith(s) for s in skip):
+    # Rand ausfransen: Rand-Pixel fallen je nach Rauschen weg
+    keep = {(x, y) for x, y in area
+            if all(inside(x + dx, y + dy) for dx, dy in ORTHO) or fine[y][x] > .42}
+    for x, y in area:
+        if (x, y) not in keep:
+            p[x, y] = base
             continue
-        for f in a["frames"]:
-            if f in done:
-                continue
-            done.add(f)
-            ox = f * fw
-            tile = img.crop((ox, 0, ox + fw, fh))
-            if fix_checker(tile, seed=17 + f * 31):
-                img.paste(tile, (ox, 0))
+        v = .65 * coarse[y][x] + .35 * fine[y][x]
+        t = .34 if v < .42 else .5 if v < .58 else .68
+        if ((x - 1) % w, y) not in keep or (x, (y - 1) % h) not in keep:
+            t += .16
+        elif ((x + 1) % w, y) not in keep or (x, (y + 1) % h) not in keep:
+            t -= .14
+        p[x, y] = _mix(base, hi, t)
+    return len(area)
+
+
+def add_rueckwand53(sheets):
+    img, fw, fh, anims = sheets["biome_bg"]
+    for f in sorted({f for a in anims.values() for f in a["frames"]}):
+        box = (f * fw, 0, f * fw + fw, fh)
+        tile = img.crop(box)
+        if fix_checker(tile, seed=17 + f * 31):
+            img.paste(tile, box)
 
 
 def write_only():

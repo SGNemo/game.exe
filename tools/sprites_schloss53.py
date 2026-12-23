@@ -4,7 +4,7 @@ Trifft ein Krümel einen Block, der zu hart ist, zeigte das Spiel bisher einen
 roten Kachelrahmen mit einem flachen weißen Schloss (`make_lock` in
 `make_sprites.py`). Bei vielen Krümeln standen überall rote Quadrate im Feld.
 Jetzt: ein kleines Vorhängeschloss in Pixel-Art mit dunklem Rand, Licht und
-Schatten, dazu kurze Abprall-Funken an den Ecken. Gleiches Sheet `block_lock`,
+Schatten, dazu im ersten Moment kurze Abprall-Funken am Bügel. Gleiches Sheet `block_lock`,
 16x16, 3 Bilder, Animation `deny` unverändert.
 
 Aufruf: `python3 tools/sprites_schloss53.py --schreiben` erneuert nur
@@ -44,8 +44,9 @@ LOCK = [
     "kkkkkkkkk",
 ]
 
-# kurze Abprall-Funken an den Ecken (zwei Pixel schräg nach außen)
-SPARK = [((2, 2), (1, 1)), ((13, 2), (14, 1)), ((2, 13), (1, 14)), ((13, 13), (14, 14))]
+# kurze Abprall-Funken neben dem Bügel. Nie an den Kachel-Ecken: bei mehreren
+# Blöcken nebeneinander ergeben die Punkte sonst wieder ein Quadrat-Raster.
+SPARK = [((3, 4), (2, 3)), ((13, 3), (14, 2)), ((14, 6), (15, 6))]
 SPARK_COL = [(255, 150, 130), (220, 80, 96)]
 
 
@@ -66,8 +67,6 @@ def make_lock53():
         f0.putpixel(a, SPARK_COL[0] + (255,))
         f0.putpixel(b, SPARK_COL[1] + (200,))
     f1 = _lock(1.0, 0)
-    for (a, _b) in SPARK:
-        f1.putpixel(a, SPARK_COL[1] + (150,))
     f2 = _lock(.55, 0)                     # verblasst
     strip = Image.new("RGBA", (48, 16), (0, 0, 0, 0))
     for i, f in enumerate((f0, f1, f2)):
