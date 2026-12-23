@@ -19,6 +19,7 @@ import { SpecialPegs } from './spezialnaegel';
 import { Zielfach } from './zielfach';
 import { Sonderkugeln } from './sonderkugeln';
 import { outlined, LABEL_NEAR } from './label';
+import { drawPlate } from './bubble';
 import { CoinShower } from './coinshower';
 import { drawPixelArc, drawPixelPath, pixelFrame } from './marks';
 import { glowPx } from './glow';
@@ -769,9 +770,12 @@ export class PlinkoExtras {
     // Schlüssel (für Tresore) und Werkzeug-Fieber: wofür der Automat gut ist
     const keys = s.gamble.keys || 0, tool = this.g.blocks?.toolT ?? 0;
     ctx.fillStyle = keys ? '#e0b060' : '#c8c0e0';
-    slotText(ctx, keys === 1 ? '1 Schlüssel' : `${keys} Schlüssel`, cx, y0 + SLOT_H + 6, SLOT_W + 8, 5);
-    if (tool > 0) { ctx.fillStyle = '#7dff9a'; slotText(ctx, `Werkzeug ${Math.ceil(tool)} s`, cx, y0 + SLOT_H + 12, SLOT_W + 8, 5); }
-    else { ctx.fillStyle = '#b4aad0'; slotText(ctx, 'Zwei 7 = Schlüssel · Klee = Werkzeug', cx, y0 + SLOT_H + 12, SLOT_W + 8, 4.5); }
+    // Runde 53b: beide Zeilen auf einem Holzschild unter dem Automaten (vorher lagen sie quer über Teppich und Fels)
+    drawPlate(ctx, cx, y0 + SLOT_H + 9.5, SLOT_W - 2, 13);
+    ctx.fillStyle = keys ? '#ffd27a' : '#d8cce8';
+    slotText(ctx, keys === 1 ? '1 Schlüssel' : `${keys} Schlüssel`, cx, y0 + SLOT_H + 6.5, SLOT_W - 10, 5, 1.15);
+    if (tool > 0) { ctx.fillStyle = '#7dff9a'; slotText(ctx, `Werkzeug ${Math.ceil(tool)} s`, cx, y0 + SLOT_H + 12.5, SLOT_W - 10, 5, 1.15); }
+    else { ctx.fillStyle = '#c4b8dc'; slotText(ctx, 'Klee = Werkzeug', cx, y0 + SLOT_H + 12.5, SLOT_W - 10, 5, 1.15); }
   }
 
   /**
@@ -974,11 +978,11 @@ export class PlinkoExtras {
 }
 
 /** Text im Automaten: lesbar mit Umriss, schrumpft, wenn er nicht ins Feld passt (Schrift in Automaten-Pixeln). */
-function slotText(ctx: CanvasRenderingContext2D, txt: string, x: number, y: number, maxW: number, px: number) {
+function slotText(ctx: CanvasRenderingContext2D, txt: string, x: number, y: number, maxW: number, px: number, grow = LABEL_NEAR) {
   ctx.font = `${px}px Silkscreen, monospace`;
   const w = ctx.measureText(txt).width;
   if (w > maxW) ctx.font = `${Math.max(3, px * maxW / w).toFixed(2)}px Silkscreen, monospace`;
-  outlined(ctx, txt, x, y, 0.9, LABEL_NEAR);
+  outlined(ctx, txt, x, y, 0.9, grow);
 }
 
 const SYMS_ORDER: Sym[] = ['seven', 'ore', 'clover', 'ball', 'star', 'shard', 'ore', 'ball'];

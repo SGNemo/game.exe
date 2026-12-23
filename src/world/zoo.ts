@@ -6,7 +6,7 @@
 // ein Bläschen über dem Tor, ob jemand gestreichelt werden will (Klick = hinein).
 // Streicheln: Herzen, Ton und „Streichel-Glück“ (alles Erz eine Weile mehr). Ein Tierpfleger macht das später von selbst.
 // Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde, Namen siehe ROADMAP.md).
-import { drawBubbleBox } from './bubble';
+import { drawPlate, drawBubbleBox } from './bubble';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
@@ -930,9 +930,13 @@ export class Zoo {
     const zb = this.pets.length && !this.greet.length ? zooBonusShort(this.z) : '';
     if (zb) {
       ctx.textAlign = 'center';
-      ctx.font = '6px Silkscreen, monospace';
+      ctx.font = '5px Silkscreen, monospace';
+      const txt = zb.replace(/ \(\+\d+\)$/, '');   // alle Boni stehen im Tiergarten, hier nur der stärkste
+      drawPlate(ctx, x, -34, Math.ceil(ctx.measureText(txt).width) + 8, 8);
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffd166';
-      outlined(ctx, 'Tiere: ' + zb, x, -30, 1.6, 1.6);
+      outlined(ctx, txt, x, -33.5, 0.9, 1.15);
+      ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
     }
     this.g.village.places.zooFront(ctx, x);
@@ -966,7 +970,7 @@ export class Zoo {
     const wish = this.pets.find(p => p.wish)?.wish;
     const ready = !wish && this.pets.some(p => p.ready <= 0 && p.love <= 0 && !p.baby && p.sleep <= 0.5);
     if (!wish && !ready) return;
-    const by = Math.round(-42 + Math.sin(t * 2.2) * 1.2);
+    const by = Math.round(-47 + Math.sin(t * 2.2) * 1.2);
     if (wish && hasAnim('zoo_care', 'wish_' + wish)) { drawSprite(ctx, 'zoo_care', 'wish_' + wish, 0, x, by); return; }
     drawBubbleBox(ctx, x - 4, by - 1, 9, 6);
     if (wish) { ctx.fillStyle = wish === 'ball' ? '#ff5a7a' : wish === 'brush' ? '#b07a50' : '#e0a070'; ctx.fillRect(x - 1, by + 1, 3, 3); }

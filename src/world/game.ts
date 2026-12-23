@@ -4992,14 +4992,6 @@ export class Game {
         this.snug.drawAtFire(ctx, k, k.x + wob, dy, fh, t);
       // Werkzeug: ausgeholt hinter dem Körper (Gesicht bleibt frei), beim Aufschlag vorne
       if (swingT && TOOL_KINDS.has(k.kind) && va.startsWith('mine')) this.drawTool(ctx, k, tool, k.x + wob + lungeX, dy, fh, spinFlip, alpha, true);
-      if (k.weight > 1 && this.zoom >= 3.2 && k.stare <= 0) {
-        // Runde 31 (Wunsch der Person: kein „×2“-Schild über jedem Bündel): kleine Pixel-Punkte über dem Kopf, je Krümel einer (höchstens 4)
-        const n = Math.min(4, k.weight), px0 = Math.round(k.x + wob - n), py0 = Math.round(dy - fh / 2 - 3);
-        ctx.fillStyle = 'rgba(18,13,28,0.75)';
-        ctx.fillRect(px0 - 1, py0 - 1, n * 2 + 1, 3);
-        ctx.fillStyle = mergeColor(k.weight);
-        for (let d = 0; d < n; d++) ctx.fillRect(px0 + d * 2, py0, 1, 1);
-      }
       if (k.rage > 0 && rnd() < 0.15) this.parts.length < FX.cap && this.parts.push({ k: 'dot', x: k.x + (rnd() - 0.5) * 8, y: k.y - 10, vx: (rnd() - 0.5) * 15, vy: -25, life: 0.35, max: 0.35, color: '#ff5a5a', size: 1.5, grav: 0 });
       if (k.drum > 0 && rnd() < 0.03) this.float(k.x + (rnd() - 0.5) * 6, k.y - 10, '♪', FC.talk, 5);
       if (k.rested > 0 && rnd() < 0.02) this.sparkle(k.x, k.y - 8, 1);
