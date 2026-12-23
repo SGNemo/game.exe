@@ -57,7 +57,7 @@ describe('Bewohner-Bitten (Runde 18)', () => {
     expect(takeErrand(s, e)).toBeNull();
     expect(s.errands.done[String(e.v)]).toBe(1);
     expect(errandOreSecs(5)).toBeLessThanOrEqual(90);
-    expect(errandOreSecs(5, true)).toBeLessThanOrEqual(150);
+    expect(errandOreSecs(5, true)).toBeLessThanOrEqual(270); // Runde 53: von Hand lohnt sich deutlich mehr
     expect(hearts(HEARTS[HEARTS.length - 1])).toBe(5);
     expect(hearts(100)).toBe(5);
   });

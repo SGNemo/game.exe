@@ -7,7 +7,7 @@ import { oreTxt } from '../coins';
 import { drawSprite, hasAnim, hasSheet, sheets } from '../assets';
 import {
   addXp, blockXp, krumelLevel, krumelLvlMult, krumelXpFor, levelPacks, POWER_BY_ID, POWERS, powerValue, RANKS, rankOf,
-  SPECIAL_XP, xpNeed, type PowerKind,
+  SPECIAL_XP, xpNeed, type PowerKind, PU_HAND,
 } from '../data/rewards';
 import { isUnlocked } from '../data/unlocks';
 import { addFame, FAME_LEVELS, FAME_REASONS, fameDig, fameKey } from '../data/fame';
@@ -296,12 +296,12 @@ export class Rewards {
   private collect(p: Power, by: Krumel | null) {
     const g = this.g, rs = g.st.rewards, def = POWER_BY_ID[p.kind];
     const strength = rs.puPower * (p.mega ? 2 : 1);
-    const dur = rs.puDur;
+    const dur = rs.puDur * (by ? 1 : PU_HAND);
     const a = this.active.get(p.kind);
     const value = powerValue(p.kind, strength);
     if (a) {
       // gleiches Powerup nochmal: verlängern (bis dreifache Dauer) und das stärkere behalten
-      a.t = Math.min(dur * 3, a.t + dur);
+      a.t = Math.min(rs.puDur * 4, a.t + dur);
       a.max = Math.max(a.max, a.t);
       a.value = Math.max(a.value, value);
       a.mega ||= p.mega;

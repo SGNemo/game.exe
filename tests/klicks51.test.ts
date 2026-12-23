@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { afkMult } from '../src/data/afk';
+import { MARK_DMG } from '../src/data/build';
 import { loudCalls } from '../src/data/calmcalls';
 import { dazu, leer, RUNDE_AB, RUNDE_PAUSE, rundeReady, rundeText, rundeWeg, type Halt } from '../src/data/dorfrunde';
+import { ERRAND_HAND_SECS, ERRAND_ORE_SECS } from '../src/data/errands';
 import { GEODE_ARTEN, herzOf, KRISTALLE, lohn } from '../src/data/geode';
 import { klangCap } from '../src/data/klang';
+import { PU_HAND } from '../src/data/rewards';
 import { FLUT, KRAFT_HAND, kraftN } from '../src/data/weltregel';
 import { newWurm, wurmLen, wurmSide } from '../src/data/wurm';
 
@@ -14,6 +18,13 @@ describe('Runde 51: eigene Klicks lohnen sich', () => {
       for (const k of Object.keys(von) as (keyof typeof von)[]) expect(hand[k]!).toBeGreaterThanOrEqual(2 * von[k]!);
       if (i === herzOf(seed)) expect(hand.oreSec ?? 0).toBeLessThanOrEqual(300);
     }
+  });
+  it('Runde 53: Markieren, Powerups und Geschenke lohnen sich von Hand, erst langes Wegsein bremst', () => {
+    expect(MARK_DMG).toBeGreaterThanOrEqual(1.5);
+    expect(PU_HAND).toBeGreaterThanOrEqual(1.5);
+    expect(ERRAND_HAND_SECS).toBeGreaterThanOrEqual(1.5 * ERRAND_ORE_SECS);
+    expect(afkMult(15 * 60)).toBe(1); // alle 15 Minuten reinschauen ist normales Nebenbei-Spielen
+    expect(afkMult(60 * 60)).toBeLessThan(1);
   });
   it('Klangsteine, Grabwurm und Weltenkraft sind von Hand deutlich stärker', () => {
     for (const n of [2, 3, 4]) expect(klangCap(n, false)).toBeGreaterThanOrEqual(1.5 * klangCap(n, true));

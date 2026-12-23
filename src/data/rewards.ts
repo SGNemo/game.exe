@@ -98,6 +98,9 @@ export function powerValue(id: PowerKind, p: number): number {
 export const puEvery = (l: number) => 60 * Math.pow(0.92, l);
 export const puDur = (l: number) => 15 * (1 + 0.1 * l);
 
+/** Runde 53: selbst geschnappte Powerups halten länger (Faktor auf die Dauer). */
+export const PU_HAND = 2;
+
 export interface RewardStats {
   puEvery: number;   // Sekunden zwischen zwei Powerups im Feld
   puDur: number;     // Wirkdauer in s
