@@ -1,0 +1,14 @@
+{
+  "stand": "Person, 23.12.2026, acht Filme in 0.10.361",
+  "grenzen": { "bewegt": 3.5, "texte": 7 },
+  "bewertung": [
+    { "stand": "early-1", "ort": "feld", "urteil": "klar", "bewegt": 2, "texte": 0.8 },
+    { "stand": "mid-1", "ort": "dorf", "urteil": "klar", "bewegt": 1.2, "texte": 2 },
+    { "stand": "mid-1", "ort": "feld", "urteil": "klar", "bewegt": 0.8, "texte": 3.5 },
+    { "stand": "late1-1", "ort": "feld", "urteil": "klar", "bewegt": 3, "texte": 4.5 },
+    { "stand": "late1-1", "ort": "brett", "urteil": "geht so", "bewegt": 9.4, "texte": 11.3 },
+    { "stand": "late3-1", "ort": "dorf", "urteil": "klar", "bewegt": 1.3, "texte": 2.5 },
+    { "stand": "late3-1", "ort": "feld", "urteil": "geht so", "bewegt": 4, "texte": 9.8 },
+    { "stand": "late3-1", "ort": "brett", "urteil": "zu voll", "bewegt": 10.9, "texte": 11.3, "wort": "weniger Kugeln mit mehr Wirkung, Kugeln viel langsamer mehr werden lassen" }
+  ]
+}

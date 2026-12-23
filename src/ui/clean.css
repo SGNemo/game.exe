@@ -273,3 +273,6 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 .hush > em, .hush em { background: #3b2363 !important; color: var(--dim) !important; box-shadow: none !important; }
 .hush .moredot { opacity: .45; }
 .hush small, .hush .wb-feed { color: var(--dim) !important; }
+/* Runde 50: Zahlen der Krümel-Leiste mit fester Breite, damit „59 → 60“ die Wörter daneben nicht verschiebt */
+.res.crew .cs b { min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.res.crew { box-sizing: border-box; align-content: flex-start; }
