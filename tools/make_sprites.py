@@ -2133,6 +2133,8 @@ def main():
     sprites_explosion51.add_explosion51(sheets)
     import sprites_werkplatz  # Runde 52: Werkplätze von Steinbruch und Sägewerk am Dorfrand
     sprites_werkplatz.add_werkplatz(sheets)
+    import sprites_jade53  # Runde 53: Jadegarten-Rückwand ohne Schachbrett, Kristalle mit Facetten
+    sprites_jade53.add_jade53(sheets)
     import sprites_kleinkram53  # Runde 53: Käfig, Flügel, Powerups, Seil, Fach-Feuer mit dunklem Rand, altes Tier-Sheet
     sprites_kleinkram53.add_kleinkram53(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
