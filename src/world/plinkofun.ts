@@ -14,8 +14,7 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from './game';
 import { BIN_H } from './layout';
-import { drawPixelArc, pixelDisc, pixelFrame } from './marks';
-import { drawPixelLine } from './pixelfx';
+import { drawPixelArc, drawPixelPath, pixelDisc, pixelFrame } from './marks';
 import type { Ball, Peg, PlinkoExtras } from './plinko';
 
 const rnd = Math.random;
@@ -274,7 +273,7 @@ export class PlinkoFun {
           // Runde 11 Grafik: leuchtender Stern funkelt, verbrauchter Stern bleibt ruhig (Sprite 'peg/star')
           if (lit) {
             ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 8);
+            ctx.globalAlpha = 0.3 + 0.08 * Math.sin(t * 2);
             ctx.fillStyle = STAR_COL;
             pixelDisc(ctx, p.x, p.y, 5); // Runde 53 (Stil): Pixel-Scheibe statt glatter Kreis
             ctx.globalCompositeOperation = 'source-over';
@@ -284,13 +283,13 @@ export class PlinkoFun {
           continue;
         }
         ctx.fillStyle = lit ? STAR_COL : '#c8b45a';
-        const r = lit ? 4 + Math.sin(t * 12) : 3;
+        const r = lit ? 4 : 3;
         ctx.globalAlpha = lit ? 1 : 0.75;
         ctx.fillRect(Math.round(p.x - r), Math.round(p.y), Math.round(2 * r) + 1, 1);
         ctx.fillRect(Math.round(p.x), Math.round(p.y - r), 1, Math.round(2 * r) + 1);
         if (lit) {
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 8);
+          ctx.globalAlpha = 0.35 + 0.08 * Math.sin(t * 2);
           pixelDisc(ctx, p.x, p.y, 4);
           ctx.globalCompositeOperation = 'source-over';
         }
@@ -300,7 +299,7 @@ export class PlinkoFun {
         // Runde 53 (Stil): Lade-Bogen aus Pixeln
         ctx.fillStyle = BLITZ_COL;
         ctx.globalAlpha = 0.35 + 0.65 * c;
-        drawPixelArc(ctx, p.x, p.y, 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, c));
+        drawPixelArc(ctx, p.x, p.y, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, c));
         ctx.globalAlpha = 1;
       }
     }
@@ -310,19 +309,19 @@ export class PlinkoFun {
       ctx.fillStyle = BLITZ_COL;
       for (const z of this.zaps) {
         ctx.globalAlpha = Math.min(ZAP_ALPHA, z.t * 2);
+        const zug: [number, number][] = [z.pts[0]];
         for (let i = 1; i < z.pts.length; i++) {
           const [ax, ay] = z.pts[i - 1], [bx, by] = z.pts[i];
           // Runde 29: mehr kleine Knicke je Länge, damit lange Blitze nicht als gerade Linie quer übers Brett laufen
           const n = Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) / 10));
-          let px = ax, py = ay;
           for (let k = 1; k <= n; k++) {
             const h = Math.sin((ax * 12.9898 + by * 78.233 + k * 37.719 + i * 11.13) * 43758.5453);
             const j = (h - Math.floor(h)) - 0.5, j2 = ((h * 7.31) - Math.floor(h * 7.31)) - 0.5;
             const qx = ax + (bx - ax) * k / n + (k < n ? j * 6 : 0), qy = ay + (by - ay) * k / n + (k < n ? j2 * 6 : 0);
-            drawPixelLine(ctx, px, py, qx, qy, 0, 1);
-            px = qx; py = qy;
+            zug.push([qx, qy]);
           }
         }
+        drawPixelPath(ctx, zug);
       }
       ctx.globalAlpha = 1;
     }
@@ -330,7 +329,7 @@ export class PlinkoFun {
     if (this.glut.t > 0 && this.glut.bin < g.binCount) {
       const x = this.px.binX(this.glut.bin), a = Math.min(1, this.glut.t / 2);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = `rgba(255,90,30,${(0.25 + 0.15 * Math.sin(t * 7)) * a})`;
+      ctx.fillStyle = `rgba(255,90,30,${(0.25 + 0.08 * Math.sin(t * 2)) * a})`;
       ctx.fillRect(x - g.binW / 2 + 1, g.binTop, g.binW - 2, BIN_H);
       ctx.globalCompositeOperation = 'source-over';
     }
