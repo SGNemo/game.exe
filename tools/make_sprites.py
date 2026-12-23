@@ -2133,6 +2133,8 @@ def main():
     sprites_explosion51.add_explosion51(sheets)
     import sprites_werkplatz  # Runde 52: Werkplätze von Steinbruch und Sägewerk am Dorfrand
     sprites_werkplatz.add_werkplatz(sheets)
+    import sprites_nagelbrett53  # Runde 53: Nagelbrett im gemeinsamen Stil (dunkler Rand an allen Nägeln)
+    sprites_nagelbrett53.add_nagelbrett53(sheets)
     import sprites_dorf53  # Runde 53: Dorf und Tiergarten im gleichen Stil (ruhigere Farben, Rand, Vogelscheuche, Maibaum)
     sprites_dorf53.add_dorf53(sheets)
     import sprites_zeichen53  # Runde 53: Pixel-Zeichen statt Schriftzeichen, Glücksrad-Felder, Ultra-Laden

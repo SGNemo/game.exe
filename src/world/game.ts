@@ -113,7 +113,7 @@ import { EXP_START_WOOD } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
 import { Village, type EnvProp } from './village';
-import { goldArrow, hoverFrame } from './marks';
+import { goldArrow, hoverFrame, pixelDisc, shadeHex } from './marks';
 import { WildPets } from './wildpets';
 import { Surface } from './surface';
 import { Ambience, h3 } from './ambience';
@@ -495,6 +495,8 @@ const PEG_DISC: [number, number, number][] = (() => {
   }
   return out;
 })();
+/** Runde 53: Helligkeit der Schweif-Tupfen je Abstand zur Kugel (Index 1 = direkt dahinter), voll deckend; gekaufte Schweife bleiben heller */
+const TRAIL_SHADE = [1, 0.8, 0.62, 0.46];
 const PEG_RAINBOW = ['#ff6b6b', '#ffb36a', '#ffe66a', '#7dff9a', '#6fc8ff', '#c08aff'];
 
 export class Game {
@@ -6692,7 +6694,7 @@ export class Game {
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = lv >= 5 ? 0.12 : 0.08; // Runde 27: leises, ruhiges Glimmen statt Pulsieren
           ctx.fillStyle = col;
-          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+          pixelDisc(ctx, p.x, p.y, 4); // Runde 53 (Stil): Pixel-Scheibe statt glatter Kreis
           ctx.globalAlpha = 1;
           ctx.globalCompositeOperation = 'source-over';
         }
@@ -6745,10 +6747,9 @@ export class Game {
     this.px.renderSlot(ctx, t);
     this.deep.renderTraps(ctx, t);
     this.art.renderBallShadows(ctx);
-    // Schweif in der Farbe der Kugel: drei kleiner werdende Pixel-Quadrate gegen die Flugrichtung
+    // Schweif in der Farbe der Kugel: drei kleiner werdende Pixel-Tupfen gegen die Flugrichtung.
+    // Runde 53 (Stil): im Welt-Raster, Ecken abgeschnitten, dunklere Töne der Kugel statt Durchsichtigkeit (vorher graue, halb durchsichtige Kästchen)
     const segs = this.fxLean ? 2 : 3;
-    ctx.globalCompositeOperation = 'lighter';
-    // Runde 14 (Leistung): Schweife gleicher Farbe und Stärke als ein Pfad (additiv, ohne Überlappung im Pfad = gleiches Bild)
     const tb = this.trailBatch;
     for (const b of this.balls) {
       if (b.vx * b.vx + b.vy * b.vy < 900 || !this.inView(b.x, b.y, 16)) continue;
@@ -6756,13 +6757,13 @@ export class Game {
       const own = !b.kind && this.s.look.trail !== 'none'; // Kugel-Schweif aus dem Gem-Laden (nur normale Kugeln)
       for (let k = 1; k <= segs; k++) {
         if (own) col = trailTint(this.s.look, k, t, b.x * 0.01) ?? col;
-        const s = b.r * (1.9 - 0.4 * k);
-        tb.add(`${col}|${k}`, b.x - b.vx * 0.026 * k - s / 2, b.y - b.vy * 0.026 * k - s / 2, s, s);
+        const n = Math.max(1, Math.round(b.r * (1.75 - 0.5 * k)));
+        const X = Math.round(b.x - b.vx * 0.026 * k - n / 2), Y = Math.round(b.y - b.vy * 0.026 * k - n / 2);
+        // ab 4 Pixel Breite ohne Ecken (bei 3 gäbe das ein Kreuzchen)
+        tb.addShape(shadeHex(col, own ? 1.12 - 0.12 * k : TRAIL_SHADE[k]), n >= 4 ? [X, Y + 1, n, n - 2, X + 1, Y, n - 2, 1, X + 1, Y + n - 1, n - 2, 1] : [X, Y, n, n]);
       }
     }
-    tb.flush(ctx, st => { const p = st.lastIndexOf('|'); ctx.fillStyle = st.slice(0, p); ctx.globalAlpha = 0.72 - 0.2 * Number(st.slice(p + 1)); });
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
+    tb.flush(ctx, st => { ctx.fillStyle = st; });
     for (const b of this.balls) {
       if (!this.inView(b.x, b.y, 16)) continue;
       if (b.kind === 'laterne' || b.kind === 'igel') continue;
