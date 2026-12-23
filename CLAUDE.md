@@ -192,6 +192,7 @@ Vor jedem PR: `npm run check && npm test`. Bei sichtbaren Änderungen kurz im Br
 - Dorf-Kleinkram (Runde 31, Wunsch der Person: keine lieblosen Grafiken): `tools/sprites_dorfdeko2.py` läuft nach `sprites_hoehlendeko` und ersetzt `house_deco` (Blumenkasten, Wäscheleine, Katze …, gleiche Namen/Bildzahl/Lage, Tabelle `DRAW`) und die kleinen Boden-Bilder 1–5/6 je Biom in `surface_deco` (`surface()`); die großen 6–10 aus `sprites_biomdeko.py` bleiben.
 - Bewohner (Runde 31, Wunsch der Person: keine lieblosen Grafiken): `tools/sprites_bewohner2.py` baut `villager`/`villager_job` (12×12) aus einer Figur mit Pose-Werten (`fig`: Arme, Beine, Augen, Mund, Hut) plus Dingen in der Hand; Stile `''`/`b`/`c` in `STYLES`. **Neue Bewohner-Pose = Fall in `villager_frames`** (gleiche Bildzahl wie im Sheet).
 - UI-Icons und Sonderblöcke (Runde 31, Wunsch der Person: keine lieblosen Grafiken): `tools/sprites_uiicons2.py` ersetzt die blassesten `ui_icons` (Tabelle `DRAW`, Leuchtrand `GLOW`), `tools/sprites_bloecke2.py` Bombe und Kernsplitter im Sheet `block` (Bombe bleibt im runden Fenster `ROUND_ANIMS`, Splitter behalten den alten Stein-Hintergrund, damit `findBackground` ihn findet).
+- **Stil-Leitfaden: [STIL.md](STIL.md)** (Runde 53). Vor jeder Grafik-, Fenster- oder Effekt-Änderung lesen: Vorbilder, Rand, Licht, Farben, ein Aussehen für „ausgewählt“ und Balken, Prüfliste.
 - Pixel-Regeln: ganzzahlig skalieren, `imageSmoothingEnabled = false`, keine runden Ecken in der UI (`--notch`, `.px-box`).
 
 ## Balancing-Regeln
