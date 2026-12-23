@@ -3,7 +3,24 @@
 // Neues Stück = Eintrag in TRACKS mit passenden Schildchen in `tags` (Höhlen-Ids aus world/scenery.ts CAVES,
 // Biom-Ids aus data/surface.ts, Wetter-Ids aus data/stories.ts, dazu dorf/hoehle, tag/abend/nacht, tief).
 
-export interface Track {
+/** Ein Stück der Musik-Box: aus Noten live erzeugt oder ein fertiger Song der Person. */
+export type Track = NoteTrack | SongTrack;
+
+/** Fertiger Song als Datei in src/songs (abgemischt mit tools/song-mischen.mjs). */
+export interface SongTrack {
+  name: string;
+  /** Dateiname in src/songs ohne Endung */
+  song: string;
+  /** Wo er hingehört (songFits); die Schildchen sind für Anzeige und den Vergleich mit den erzeugten Stücken */
+  ort: 'dorf-tag' | 'dorf-nacht' | 'hoehle' | 'stube' | 'tiergarten';
+  /** läuft an seinem Ort so viel öfter als die anderen Songs (Standard 1) */
+  oft?: number;
+  tags: string[];
+  need?: TrackNeed;
+}
+export const isSong = (t: Track): t is SongTrack => 'song' in t;
+
+export interface NoteTrack {
   name: string;
   bpm: number;
   /** ein Akkord pro Takt (MIDI-Noten, tiefste zuerst), C4 = 60 */
@@ -32,6 +49,10 @@ export interface TrackNeed { depth?: number; kern?: number; text: string }
 /** Was die Musik vom Fortschritt wissen muss. */
 export interface MusicProgress { depth: number; kern: number }
 
+
+const SONG_OBEN = ['hoehle', 'dirt', 'pilz', 'loam', 'knochen', 'stone', 'see', 'moos', 'stube'];
+const SONG_EIS = ['hoehle', 'hardstone', 'eis', 'jade'];
+const SONG_TIEF = ['hoehle', 'tief', 'obsidian', 'riss', 'magma', 'asche', 'kern', 'stern', 'leere', 'urfeuer', 'herz', 'jenseits'];
 
 export const TRACKS: Track[] = [
   // ---- die ersten sieben Stücke (Runde 3) ----
@@ -199,6 +220,28 @@ export const TRACKS: Track[] = [
   { name: 'Kerzenschein', bpm: 60, chords: [[48, 52, 55, 59], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 53, 59]],
     scale: [60, 62, 64, 67, 69, 72, 74, 76], pad: 'choir', lead: 'bell', drums: 'none', swing: 0.05, tone: 1700,
     tags: ['winterfest', 'dorf', 'nacht', 'schnee'] },
+
+  // ---- fertige Songs der Person (Dateien in src/songs), laufen an ihren Orten bevorzugt (SONG_WEIGHT).
+  // `oft: 2` = Songs, die von Haus aus lo-fi klingen; die ersten sechs sind mit tools/song-mischen.mjs nachgemischt.
+  { name: 'Village Dawn', song: 'village-dawn', ort: 'dorf-tag', tags: ['dorf', 'tag', 'tal', 'klar'] },
+  { name: 'Tiny Village Morning', song: 'tiny-village-morning', ort: 'dorf-tag', oft: 2, tags: ['dorf', 'tag', 'tal', 'klar'] },
+  { name: 'Warm Crust', song: 'warm-crust', ort: 'dorf-tag', oft: 2, tags: ['dorf', 'tag', 'abend', 'klar'] },
+  { name: 'Nightfall Over Town', song: 'nightfall-over-town', ort: 'dorf-nacht', tags: ['dorf', 'nacht', 'abend', 'sterne'] },
+  { name: 'Last Window', song: 'last-window', ort: 'dorf-nacht', oft: 2, tags: ['dorf', 'nacht', 'abend', 'sterne'] },
+  { name: 'Starlit Slumber', song: 'starlit-slumber', ort: 'dorf-nacht', oft: 2, tags: ['dorf', 'nacht', 'abend', 'sterne'] },
+  { name: 'Torchlight Hollow', song: 'torchlight-hollow', ort: 'hoehle', tags: SONG_OBEN },
+  { name: 'Dusty Cassette', song: 'dusty-cassette', ort: 'hoehle', oft: 2, tags: SONG_OBEN },
+  { name: 'Lantern Dig', song: 'lantern-dig', ort: 'hoehle', oft: 2, tags: SONG_OBEN },
+  { name: 'Crystal Caverns', song: 'crystal-caverns', ort: 'hoehle', tags: SONG_EIS },
+  { name: 'Crystal Wonder', song: 'crystal-wonder', ort: 'hoehle', oft: 2, tags: SONG_EIS },
+  { name: 'Frosty Cave', song: 'frosty-cave', ort: 'hoehle', oft: 2, tags: SONG_EIS },
+  { name: 'Abyssal Hearth', song: 'abyssal-hearth', ort: 'hoehle', tags: SONG_TIEF },
+  { name: 'Glowing Embers', song: 'glowing-embers', ort: 'hoehle', oft: 2, tags: SONG_TIEF },
+  { name: 'Earth Chamber', song: 'earth-chamber', ort: 'hoehle', oft: 2, tags: SONG_TIEF },
+  { name: 'Tiny Tavern', song: 'tiny-tavern', ort: 'stube', tags: ['spielstube'] },
+  { name: 'Tiny Tavern 2', song: 'tiny-tavern-2', ort: 'stube', oft: 2, tags: ['spielstube'] },
+  { name: 'Royal Flush', song: 'royal-flush', ort: 'stube', oft: 2, tags: ['spielstube'] },
+  { name: 'Cozy Burrow', song: 'cozy-burrow', ort: 'tiergarten', oft: 2, tags: ['tiergarten'] },
 ];
 
 /** Runde 13: Ist ein Stück schon freigeschaltet? (Ohne `need` immer.) */
@@ -309,6 +352,31 @@ export function trackScore(tr: Track, m: MusicMood): number {
   return s;
 }
 
+/** Fertige Songs an ihrem Ort: Gewicht gegenüber dem best passenden erzeugten Stück … */
+export const SONG_WEIGHT = 2;
+/** … und sie dürfen schon nach so vielen anderen Stücken wiederkommen (sonst nach 6). */
+export const SONG_GAP = 2;
+
+/** Gehört der Song gerade hierher? `zeit` = auch Tag und Nacht prüfen (ein laufender Song darf in den Abend hineinspielen). */
+export function songFits(t: SongTrack, m: MusicMood, zeit = true): boolean {
+  if (m.park || t.ort === 'tiergarten') return !!m.park && t.ort === 'tiergarten';
+  if (t.ort === 'stube') return m.place === 'hoehle' && !!m.hall;
+  if (t.ort === 'hoehle') return m.place === 'hoehle' && !m.hall && ((!!m.cave && t.tags.includes(m.cave)) || (t.tags.includes('tief') && m.depth >= DEEP_M));
+  if (m.place !== 'dorf' || m.fest) return false;
+  return !zeit || (t.ort === 'dorf-tag' ? m.night <= 0.6 : m.night >= 0.3 || m.dusk > 0.5);
+}
+
+/** Gewicht eines Stücks bei der Wahl nach Ort. Songs zählen an ihrem Ort immer mehr als das beste erzeugte Stück, woanders kaum. */
+function weightAt(tr: Track, m: MusicMood, best: number): number {
+  if (!isSong(tr)) return Math.pow(trackScore(tr, m), 3);
+  return songFits(tr, m) ? Math.pow(best, 3) * SONG_WEIGHT * (tr.oft ?? 1) : 0.05 * Math.pow(trackScore(tr, m), 3);
+}
+
+/** Passt das laufende Stück noch zum Ort (`share` = Anteil am besten Stück)? */
+export function stillFits(tr: Track, m: MusicMood, share: number): boolean {
+  return isSong(tr) ? songFits(tr, m, false) : trackScore(tr, m) >= bestScore(m) * share;
+}
+
 /** Runde 13: Lieblingsstücke kommen so viel öfter. */
 export const FAV_WEIGHT = 3;
 /** Runde 13: nur diese Stücke (frei und nicht gesperrt), Lieblingsstücke öfter. */
@@ -324,7 +392,9 @@ export function pickTrack(m: MusicMood, recent: number[], follow: boolean, r: ()
   if (n === 0) return 0;
   const keep = Math.min(6, Math.max(0, n - 2));
   const block = new Set(keep > 0 ? recent.slice(-keep) : []);
-  const w = TRACKS.map((tr, i) => !ok[i] || block.has(i) ? 0 : (follow ? Math.pow(trackScore(tr, m), 3) : 1) * (opt.fav?.[i] ? FAV_WEIGHT : 1));
+  const near = new Set(keep > 0 ? recent.slice(-Math.min(keep, SONG_GAP)) : []);
+  const best = follow ? bestScore(m) : 0;
+  const w = TRACKS.map((tr, i) => !ok[i] || (isSong(tr) ? near : block).has(i) ? 0 : (follow ? weightAt(tr, m, best) : 1) * (opt.fav?.[i] ? FAV_WEIGHT : 1));
   const sum = w.reduce((a, b) => a + b, 0);
   let x = r() * sum;
   for (let i = 0; i < w.length; i++) { x -= w[i]; if (w[i] > 0 && x <= 0) return i; }

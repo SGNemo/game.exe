@@ -18,7 +18,8 @@ const updates = STEAM ? null : require('./update.cjs');
 
 const SCHEME = 'app';
 const HOST = 'kruemel';
-let appDir = path.join(__dirname, 'app'); // mitgeliefertes Spiel oder ein geladenes Paket (spielpaket.cjs)
+const BUNDLED = path.join(__dirname, 'app');
+let appDir = BUNDLED; // mitgeliefertes Spiel oder ein geladenes Paket (spielpaket.cjs)
 
 // Ton sofort erlauben: im Browser braucht Musik erst einen Klick, im Desktop-Spiel startet sie gleich im Hauptmenü.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -185,6 +186,12 @@ if (!app.requestSingleInstanceLock()) {
       const file = path.normalize(path.join(appDir, rel));
       if (url.host !== HOST || !file.startsWith(appDir + path.sep)) {
         return new Response('nicht gefunden', { status: 404 });
+      }
+      // Geladene Pakete enthalten keine Songs (zu groß): die mitgelieferten nehmen, wenn es sie gibt
+      if (rel.startsWith('/songs/') && !fs.existsSync(file)) {
+        const own = path.join(BUNDLED, 'songs', path.basename(rel));
+        if (!fs.existsSync(own)) return new Response('nicht gefunden', { status: 404 });
+        return net.fetch(pathToFileURL(own).toString());
       }
       return net.fetch(pathToFileURL(file).toString());
     });

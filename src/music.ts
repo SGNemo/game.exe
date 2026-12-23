@@ -1,10 +1,12 @@
-// Lo-Fi-Musik, live erzeugt (keine Dateien, keine Lizenzfragen): viele Stücke mit eigener
+// Lo-Fi-Musik: fertige Songs der Person (Dateien in src/songs, Abspielen siehe „Fertige Songs“ unten) und
+// live erzeugte Stücke. Die erzeugten: viele Stücke mit eigener
 // Tonart, eigenem Tempo und eigenen Instrumenten. Sie laufen endlos und gehen nahtlos ineinander
 // über: Das nächste Stück setzt auf einen Taktanfang ein, blendet über einige Takte ein, während das
 // alte ohne Schlagzeug ausklingt. Jede Runde variiert (Tonart, Tempo, Akkord-Start, Melodie, Füllungen).
 // Runde 10: Die Musik folgt dem Ort (Höhlen-Art, Oberwelt-Biom, Tageszeit, Wetter): Die Stücke und
 // Auswahl-Regeln stehen in data/music.ts, world/ambience.ts meldet den Ort über setMusicMood().
-import { MOOD_DEFAULT, TRACKS, bestScore, moodKey, pickTrack, trackOpen, trackScore, type MusicMood, type MusicProgress, type Track } from './data/music';
+import { MOOD_DEFAULT, TRACKS, isSong, moodKey, pickTrack, stillFits, trackOpen, type MusicMood, type MusicProgress, type NoteTrack, type SongTrack } from './data/music';
+import { fetchSong } from './songs';
 export { TRACKS, type Track } from './data/music';
 
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -13,10 +15,14 @@ const rnd = Math.random;
 const BARS_MIN = 24, BARS_MAX = 40;
 /** so viele Takte überlappen sich zwei Stücke */
 const XFADE = 4;
+/** so viele Takte vor dem Übergang steht das nächste Stück fest */
+const AHEAD_BARS = 4;
 
-interface Player {
+type Player = NotePlayer | SongPlayer;
+interface NotePlayer {
+  song?: undefined;
   idx: number;        // Nummer in TRACKS
-  tr: Track;          // abgewandelte Kopie (Tonart, Tempo, Akkord-Start)
+  tr: NoteTrack;          // abgewandelte Kopie (Tonart, Tempo, Akkord-Start)
   out: GainNode;
   filt: BiquadFilterNode;
   step: number;       // Achtel seit Start
@@ -28,8 +34,23 @@ interface Player {
   endAt: number;      // ab hier stoppen (0 = läuft)
 }
 
+/** Ein fertiger Song. Er läuft einmal ganz durch und gibt kurz vor seinem Ende weiter. */
+interface SongPlayer {
+  song: Loaded;
+  idx: number;
+  out: GainNode;
+  src: MediaElementAudioSourceNode;
+  startAt: number;    // AudioContext-Zeit des Einsatzes
+  started: boolean;
+  cut: boolean;       // früher aufhören (Ort gewechselt, „Nächstes Stück“)
+  handed: boolean;
+  endAt: number;
+}
+
 let ac: AudioContext | null = null;
 let bus: AudioNode | null = null;
+/** Ausgang für fertige Songs (ohne die Filter der erzeugten Stücke) */
+let songBus: AudioNode | null = null;
 let players: Player[] = [];
 let timer = 0;
 let current = -1;
@@ -171,19 +192,19 @@ function applyShade(tc: number) {
 }
 /** Passt das laufende Stück zum Ort? (für die Einstellungen) */
 export function fitsMood(): boolean {
-  return current >= 0 && trackScore(TRACKS[current], mood) >= bestScore(mood) * 0.5;
+  return current >= 0 && stillFits(TRACKS[current], mood, 0.5);
 }
 
 function pickNext(): number {
-  if (queued >= 0) { const q = queued; queued = -1; recent.push(q); return q; }
+  if (queued >= 0) { const q = queued; queued = -1; if (!isBroken(q)) { recent.push(q); return q; } }
   const mode = musicMode();
   if (mode === 'eins') {
     const one = TRACKS.findIndex(t => t.name === oneTrack());
-    if (one >= 0 && isTrackOpen(TRACKS[one].name)) return one;
+    if (one >= 0 && isTrackOpen(TRACKS[one].name) && !isBroken(one)) return one;
   }
   const ban = new Set(bannedTracks()), fav = new Set(favTracks());
-  let allowed = TRACKS.map(t => isTrackOpen(t.name) && !ban.has(t.name));
-  if (!allowed.some(Boolean)) allowed = TRACKS.map(t => isTrackOpen(t.name));
+  let allowed = TRACKS.map((t, i) => isTrackOpen(t.name) && !ban.has(t.name) && !isBroken(i));
+  if (!allowed.some(Boolean)) allowed = TRACKS.map((t, i) => isTrackOpen(t.name) && !isBroken(i));
   const i = pickTrack(mood, recent, mode === 'ort', Math.random, { allowed, fav: TRACKS.map(t => fav.has(t.name)) });
   recent.push(i);
   if (recent.length > 12) recent.shift();
@@ -191,14 +212,14 @@ function pickNext(): number {
 }
 
 /** Jede Runde etwas anders: Tonart ±2, Tempo ±4 %, Akkordfolge beginnt woanders. */
-function vary(tr: Track): Track {
+function vary(tr: NoteTrack): NoteTrack {
   const tp = Math.floor(rnd() * 5) - 2;
   const rot = Math.floor(rnd() * tr.chords.length);
   const chords = tr.chords.map((_, i) => tr.chords[(i + rot) % tr.chords.length].map(n => n + tp));
   return { ...tr, bpm: tr.bpm * (0.96 + rnd() * 0.08), chords, scale: tr.scale.map(n => n + tp) };
 }
 
-function newMotif(tr: Track): number[] {
+function newMotif(tr: NoteTrack): number[] {
   const n = tr.lead === 'arp' ? 8 : 6;
   const m: number[] = [];
   let p = Math.floor(rnd() * 4) + 2;
@@ -206,8 +227,115 @@ function newMotif(tr: Track): number[] {
   return m;
 }
 
+function announce(idx: number, at: number) {
+  current = idx;
+  startedAt = at;
+  for (const fn of listeners) fn(TRACKS[idx].name);
+  noteHeard(TRACKS[idx].name);
+}
+
+// ---------------- Fertige Songs ----------------
+/** Lautstärke der Songs: die Dateien liegen bei -18 LUFS, die erzeugten Stücke bei etwa -30 dB (tools/klang-messen.mjs). */
+export const SONG_GAIN = 0.25;
+/** so lange blendet ein Song am Ende bzw. beim frühen Wechsel aus (Sekunden) */
+const SONG_FADE = 6;
+/** so viele Sekunden vor dem Ende wird das nächste Stück ausgesucht und geladen */
+const SONG_AHEAD = 25;
+/** ein Song läuft mindestens so lange, bevor der Ort ihn ablösen darf, und der Ort muss so lange gleich bleiben */
+const SONG_MIN_PLAY = 75, SONG_MOOD_HOLD = 25;
+/** lädt ein Song nicht, wird er so lange ausgelassen */
+const BROKEN_MS = 5 * 60_000;
+const LOAD_MS = 20_000;
+/** läuft noch gar nichts, wartet die Musik höchstens so lange auf einen Song (langsames Internet) */
+const FIRST_WAIT_MS = 5000;
+
+interface Loaded { idx: number; el: HTMLAudioElement; url: string; ready: boolean; dead: boolean; since: number }
+const broken = new Map<number, number>();
+const isBroken = (i: number) => (broken.get(i) ?? 0) > Date.now();
+/** ausgesuchtes nächstes Stück; bei Songs wartet es hier, bis die Datei da ist */
+let pending = -1;
+let loading: Loaded | null = null;
+
+/** Die ganze (gepackte) Datei holen und dann abspielen: so stockt nichts, und es braucht kaum Speicher. */
+function loadSong(idx: number): Loaded {
+  const l: Loaded = { idx, el: new Audio(), url: '', ready: false, dead: false, since: Date.now() };
+  l.el.preload = 'auto';
+  const fail = () => { if (!l.dead) { broken.set(idx, Date.now() + BROKEN_MS); dropSong(l); } };
+  l.el.addEventListener('canplaythrough', () => { l.ready = true; }, { once: true });
+  l.el.addEventListener('error', fail);
+  fetchSong((TRACKS[idx] as SongTrack).song, AbortSignal.timeout(LOAD_MS))
+    .then(b => { if (l.dead) return; l.url = URL.createObjectURL(b); l.el.src = l.url; l.el.load(); })
+    .catch(fail);
+  return l;
+}
+function dropSong(l: Loaded) {
+  if (l.dead) return;
+  l.dead = true;
+  l.el.pause();
+  if (l.url) { l.el.removeAttribute('src'); l.el.load(); URL.revokeObjectURL(l.url); }
+}
+
+/** Nächstes Stück aussuchen und bereithalten. Gibt seine Nummer zurück, oder -1, solange ein Song noch lädt. */
+function readyNext(): number {
+  if (queued >= 0) pending = -1; // Wunsch-Stück geht vor
+  if (pending >= 0 && isBroken(pending)) pending = -1;
+  if (pending < 0) pending = pickNext();
+  if (loading && (loading.idx !== pending || loading.dead)) { dropSong(loading); loading = null; }
+  if (!isSong(TRACKS[pending])) return pending;
+  loading ??= loadSong(pending);
+  if (loading.ready) return pending;
+  if (!players.length && Date.now() - loading.since > FIRST_WAIT_MS) {
+    // noch ganz still: lieber gleich ein erzeugtes Stück, der Song kommt später
+    pending = pickTrack(mood, recent, isFollowing(), rnd, { allowed: TRACKS.map(t => !isSong(t) && isTrackOpen(t.name)) });
+    return pending;
+  }
+  return -1;
+}
+
+function startNext(idx: number, at: number, fadeIn: number) {
+  pending = -1;
+  const l = loading;
+  loading = null;
+  if (l && l.idx === idx && l.ready) startSong(l, at);
+  else { if (l) dropSong(l); startPlayer(idx, at, fadeIn); }
+}
+
+function startSong(l: Loaded, at: number) {
+  const a = ac!;
+  const out = a.createGain(), src = a.createMediaElementSource(l.el);
+  // Songs haben ihren eigenen Anfang: nur kurz einblenden
+  out.gain.setValueAtTime(0, at);
+  out.gain.linearRampToValueAtTime(SONG_GAIN, at + 1.5);
+  src.connect(out).connect(songBus!);
+  players.push({ song: l, idx: l.idx, out, src, startAt: at, started: false, cut: false, handed: false, endAt: 0 });
+  announce(l.idx, at);
+}
+
+function stepSong(p: SongPlayer, now: number) {
+  const el = p.song.el;
+  if (!p.endAt && el.paused && !el.ended && now >= p.startAt - 0.05) {
+    p.started = true;
+    el.play().catch(() => { if (!p.song.dead && ac?.state === 'running' && !paused) { broken.set(p.idx, Date.now() + BROKEN_MS); p.endAt = ac.currentTime; } });
+  }
+  const left = p.started ? el.duration - el.currentTime : Infinity;
+  if (!p.handed && (p.cut || left < SONG_AHEAD || p.endAt || p.song.dead || el.ended)) {
+    const n = readyNext();
+    if (n >= 0 && (p.cut || left < SONG_FADE || p.endAt || p.song.dead || el.ended)) {
+      p.handed = true;
+      const fade = Math.max(0.1, Math.min(SONG_FADE, left || 0));
+      const vol = p.out.gain.value;
+      p.out.gain.cancelScheduledValues(now);
+      p.out.gain.setValueAtTime(vol, now);
+      p.out.gain.setTargetAtTime(0, now, fade / 4);
+      if (!p.endAt) p.endAt = now + fade;
+      startNext(n, now + 0.2, fade * 0.75);
+    }
+  }
+}
+function pauseSongs() { for (const p of players) if (p.song && !p.song.el.paused) p.song.el.pause(); }
+
 function startPlayer(idx: number, at: number, fadeIn: number) {
-  const a = ac!, tr = vary(TRACKS[idx]);
+  const a = ac!, tr = vary(TRACKS[idx] as NoteTrack);
   const out = a.createGain();
   const filt = a.createBiquadFilter();
   filt.type = 'lowpass';
@@ -220,11 +348,8 @@ function startPlayer(idx: number, at: number, fadeIn: number) {
     filt.frequency.setValueAtTime(tr.tone * 0.35, at);
     filt.frequency.exponentialRampToValueAtTime(tr.tone, at + fadeIn * 1.2);
   } else out.gain.value = 1;
-  current = idx;
-  startedAt = at;
   players.push({ idx, tr, out, filt, step: 0, next: at, bars: BARS_MIN + Math.floor(rnd() * (BARS_MAX - BARS_MIN + 1)), motif: newMotif(tr), fill: false, handed: false, endAt: 0 });
-  for (const fn of listeners) fn(tr.name);
-  noteHeard(tr.name);
+  announce(idx, at);
 }
 
 // ---------------- Instrumente ----------------
@@ -285,7 +410,7 @@ function kick(dest: AudioNode, t: number, vol: number) {
   o.start(t); o.stop(t + 0.32);
 }
 
-function chordStab(p: Player, t: number, chord: number[], len: number) {
+function chordStab(p: NotePlayer, t: number, chord: number[], len: number) {
   const d = p.out;
   switch (p.tr.pad) {
     case 'warm':
@@ -331,7 +456,7 @@ function flute(dest: AudioNode, t: number, f: number, len: number, vol: number) 
   noise(dest, t, 0.08, vol * 0.08, f * 2, 'bandpass', 3);
 }
 
-function leadNote(p: Player, t: number, n: number, len: number, vol = 1) {
+function leadNote(p: NotePlayer, t: number, n: number, len: number, vol = 1) {
   const d = p.out;
   const f = hz(n);
   if (p.tr.lead === 'flute') { flute(d, t, f, len, 0.04 * vol); return; }
@@ -343,7 +468,7 @@ function leadNote(p: Player, t: number, n: number, len: number, vol = 1) {
 }
 
 /** spielt ein Achtel eines Stücks */
-function play(p: Player, t0: number, eighth: number, drums: boolean) {
+function play(p: NotePlayer, t0: number, eighth: number, drums: boolean) {
   const tr = p.tr, d = p.out;
   const bar = Math.floor(p.step / 8), pos = p.step % 8;
   const t = t0 + (p.step % 2 ? eighth * tr.swing : 0);
@@ -423,26 +548,37 @@ function play(p: Player, t0: number, eighth: number, drums: boolean) {
 }
 
 /** Runde 50: Musik in den Einstellungen aus = auch keine stummen Töne mehr erzeugen. */
-export function pauseTracks(on: boolean) { paused = on; }
+export function pauseTracks(on: boolean) { paused = on; if (on) pauseSongs(); }
 let paused = false;
 
 function schedule() {
   const a = ac;
   if (!a || !bus) return;
-  if (a.state !== 'running' || paused) { for (const p of players) p.next = a.currentTime + 0.1; return; }
+  if (a.state !== 'running' || paused) { for (const p of players) if (!p.song) p.next = a.currentTime + 0.1; pauseSongs(); return; }
   const horizon = a.currentTime + 0.35;
   moodSwitch(a.currentTime);
+  if (!players.length) { const n = readyNext(); if (n >= 0) startNext(n, a.currentTime + 0.2, 4); }
   for (const p of [...players]) {
+    if (p.song) {
+      stepSong(p, a.currentTime);
+      if (p.handed && a.currentTime > p.endAt + 0.5) {
+        dropSong(p.song); p.src.disconnect(); p.out.disconnect();
+        players.splice(players.indexOf(p), 1);
+      }
+      continue;
+    }
     const eighth = 60 / p.tr.bpm / 2;
     // Runde 50: war der Zeitgeber lange gebremst (verdecktes Fenster, langer Ruckler), nicht alle verpassten Töne auf einmal nachholen
     if (p.next < a.currentTime - 0.25) p.next = a.currentTime + 0.05;
     while (p.next < horizon && (!p.endAt || p.next < p.endAt)) {
       const bar = Math.floor(p.step / 8);
       // Übergang: einige Takte vor Schluss setzt das nächste Stück auf einen Taktanfang ein
-      if (!p.handed && p.step % 8 === 0 && bar === p.bars - XFADE) {
+      // (schon etwas früher aussuchen, damit ein fertiger Song geladen ist; lädt er noch, spielt dieses Stück weiter)
+      const next = !p.handed && p.step % 8 === 0 && bar >= p.bars - XFADE - AHEAD_BARS ? readyNext() : -1;
+      if (next >= 0 && bar >= p.bars - XFADE) {
         p.handed = true;
         const fade = XFADE * 8 * eighth;
-        startPlayer(pickNext(), p.next, fade * 0.75);
+        startNext(next, p.next, fade * 0.75);
         p.out.gain.setValueAtTime(1, p.next);
         p.out.gain.exponentialRampToValueAtTime(0.0001, p.next + fade);
         p.filt.frequency.setValueAtTime(p.tr.tone, p.next);
@@ -470,18 +606,20 @@ function schedule() {
  */
 function moodSwitch(now: number) {
   if (!isFollowing() || players.length !== 1 || current < 0) return;
-  if (now - moodSince < MOOD_HOLD || now - startedAt < MIN_PLAY) return;
   const p = players[0];
-  if (p.handed) return;
-  if (trackScore(TRACKS[current], mood) >= bestScore(mood) * 0.4) return;
+  if (now - moodSince < (p.song ? SONG_MOOD_HOLD : MOOD_HOLD) || now - startedAt < (p.song ? SONG_MIN_PLAY : MIN_PLAY)) return;
+  if (p.handed || (p.song && p.cut)) return;
+  if (stillFits(TRACKS[current], mood, 0.4)) return;
+  if (p.song) { p.cut = true; return; }
   const bar = Math.floor(p.step / 8);
   p.bars = Math.min(p.bars, bar + 2 + XFADE);
 }
 
 /** startet die Musik auf dem Bus (einmalig) */
-export function startTracks(a: AudioContext, dest: AudioNode) {
+export function startTracks(a: AudioContext, dest: AudioNode, songDest: AudioNode) {
   if (timer) return;
   ac = a;
+  songBus = songDest;
   // Stimmungs-Filter zwischen den Stücken und dem Musik-Bus
   moodFilt = a.createBiquadFilter();
   moodFilt.type = 'lowpass';
@@ -490,7 +628,7 @@ export function startTracks(a: AudioContext, dest: AudioNode) {
   bus = moodFilt;
   moodSince = a.currentTime;
   applyShade(0.01);
-  startPlayer(pickNext(), a.currentTime + 0.2, 4);
+  readyNext();
   timer = window.setInterval(schedule, 100);
 }
 
@@ -499,6 +637,7 @@ export function skipTrack() {
   const a = ac;
   if (!a || !players.length) return;
   const p = players[players.length - 1];
+  if (p.song) { p.cut = true; return; }
   const bar = Math.floor(p.step / 8);
   p.bars = Math.min(p.bars, bar + 1 + XFADE);
 }
@@ -511,7 +650,7 @@ export function renderTrack(a: BaseAudioContext, dest: AudioNode, idx: number, s
   const keepAc = ac, keepBus = bus, keepPlayers = players, keepCur = current;
   ac = a as AudioContext; bus = dest; players = [];
   startPlayer(idx, 0.05, 0);
-  const p = players[0];
+  const p = players[0] as NotePlayer;
   const eighth = 60 / p.tr.bpm / 2;
   while (p.next < sec) { play(p, p.next, eighth, true); p.next += eighth; p.step++; }
   ac = keepAc; bus = keepBus; players = keepPlayers; current = keepCur;

@@ -1,5 +1,5 @@
 // Runde 16: Lautstärke von Musik-Stücken und Umgebungs-Klängen messen (offline, ohne Lautsprecher).
-// Start: node tools/klang-messen.mjs [--sek=40] [--nur=musik|umgebung]   (startet selbst einen Vite-Server auf Port 5179)
+// Start: node tools/klang-messen.mjs [--sek=40] [--nur=musik|songs|umgebung]   (startet selbst einen Vite-Server auf Port 5179)
 // Ausgabe: RMS (Durchschnitt) und lautestes 0,4-s-Fenster in dBFS je Stück bzw. je Ort.
 // Regel der Person: Umgebung leiser als Musik, nichts lauter als bisher.
 import { spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright'); // vorinstall
 
 const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 const SEK = Number(arg('sek') ?? 40);
-const NUR = arg('nur') ?? ''; // musik | umgebung
+const NUR = arg('nur') ?? ''; // musik | songs | umgebung
 const PORT = 5179;
 
 const vite = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
@@ -39,11 +39,18 @@ try {
       }
       return { rms: Math.sqrt(sum / d.length), max, peak };
     }
-    const mus = await import('/src/music.ts'), data = await import('/src/data/music.ts'), amb = await import('/src/ambsound.ts');
+    const mus = await import('/src/music.ts'), data = await import('/src/data/music.ts'), songs = await import('/src/songs/index.ts'), amb = await import('/src/ambsound.ts');
     const tracks = [];
-    for (let i = 0; i < (NUR === 'umgebung' ? 0 : data.TRACKS.length); i++) {
+    for (let i = NUR === 'songs' ? data.TRACKS.findIndex(data.isSong) : 0; i < (NUR === 'umgebung' ? 0 : data.TRACKS.length); i++) {
       seed = 777 + i;
-      const r = await measure((ac, dst) => mus.renderTrack(ac, dst, i, 130), 130);
+      // fertige Songs: Datei entpacken und mit der Spiel-Lautstärke abspielen
+      const song = data.isSong(data.TRACKS[i]);
+      const buf = song && await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await (await fetch(songs.songUrl(data.TRACKS[i].song))).arrayBuffer());
+      const r = await measure((ac, dst) => {
+        if (!song) return mus.renderTrack(ac, dst, i, 130);
+        const src = ac.createBufferSource(), g = ac.createGain();
+        src.buffer = buf; g.gain.value = mus.SONG_GAIN; src.connect(g).connect(dst); src.start();
+      }, 130);
       tracks.push({ name: data.TRACKS[i].name, neu: !!data.TRACKS[i].need, rms: db(r.rms), max: db(r.max), peak: db(r.peak) });
     }
     const S = amb.AMB_SILENT;

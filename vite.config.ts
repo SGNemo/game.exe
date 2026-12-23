@@ -12,6 +12,8 @@ function gitSha(): string {
   if (env) return env.slice(0, 7);
   try { return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'lokal'; }
 }
+/** Hier liegen die Songs im Netz, für Desktop-Fassungen, die über das kleine Paket aktualisiert wurden. */
+const SONGS = new URL('/songs/', (JSON.parse(readFileSync(new URL('./desktop/ablage.json', import.meta.url), 'utf8')) as { adresse: string }).adresse).href;
 const now = new Date();
 const BUILD = {
   version: pkg.version,
@@ -32,6 +34,8 @@ function versionFiles(): Plugin {
           '# von vite.config.ts erzeugt: alles ohne Hash im Namen immer beim Server nachfragen (ETag, kostet fast nichts)',
           '/*', '  Cache-Control: no-cache', '',
           '/js/*', '  ! Cache-Control', '  Cache-Control: public, max-age=31536000, immutable', '',
+          // Songs holt sich auch die Desktop-Version von hier (src/songs/index.ts), daher für andere Herkunft erlaubt
+          '/songs/*', '  ! Cache-Control', '  Cache-Control: public, max-age=31536000, immutable', '  Access-Control-Allow-Origin: *', '',
         ].join('\n'),
       });
     },
@@ -44,7 +48,8 @@ function versionFiles(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: process.env.ASSETS_DIR || 'assets',
-  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo') },
+  define: { __BUILD__: JSON.stringify(BUILD), __DEMO__: String(mode === 'demo'), __SONGS__: JSON.stringify(SONGS) },
   plugins: [langPlugin(), versionFiles()],
-  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', assetsDir: 'js', target: 'es2022' },
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', assetsDir: 'js', target: 'es2022',
+    rollupOptions: { output: { assetFileNames: (a) => (a.names?.[0]?.endsWith('.webm') ? 'songs' : 'js') + '/[name]-[hash][extname]' } } },
 }));

@@ -59,6 +59,7 @@ function createUpdater(send, showGame) {
   let readyPack = ''; // fertig geladenes Spiel-Paket
   const portableFile = process.env.PORTABLE_EXECUTABLE_FILE || '';
   const kind = portableFile ? 'portable' : 'setup';
+  let page = ABLAGE.seite || PAGE; // muss vor state stehen, sonst stürzt die Hülle beim Start ab
   // state: idle | checking | uptodate | downloading | ready | error (reason = kurzer Grund auf Deutsch)
   let state = { state: 'idle', current, kind, version: '', percent: 0, reason: '', checked: 0, page };
   const set = (patch) => { state = { ...state, ...patch }; send(state); };
@@ -67,7 +68,6 @@ function createUpdater(send, showGame) {
   let nsisReady = false;
   let readyFile = ''; // portable: fertig geladene neue .exe
   let busy = null;
-  let page = ABLAGE.seite || PAGE;
 
   // Kleines Protokoll in %APPDATA%\Krümelbruch\update.log (zum Nachsehen, wenn etwas hakt)
   const logFile = () => path.join(app.getPath('userData'), 'update.log');
