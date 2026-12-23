@@ -32,10 +32,10 @@ Vor dem Zeichnen ansehen und danebenlegen. Neues muss daneben gleich gut aussehe
 
 - **Farben nur über Variablen** aus `:root` in `src/style.css` (`--panel`, `--panel2`, `--line`, `--line2`, `--ink`, `--dim`, `--neon`, `--ore`, `--ok` …). So passen auch die Farbthemen aus dem Gem-Laden.
 - **Bedeutung der Farben:** Lila = ausgewählt. Gold = kaufbar, lohnt sich oder Hauptknopf. Grün = geschafft oder an. Grau = geht gerade nicht. Seltenheits- und Erzfarben nur für genau diese.
-- **Ausgewählt sieht überall gleich aus:** Rahmen `--neon`, Grund `#2a1748`, Schrift `--ink`. Das gilt für Reiter, Filter, Mengen-Knöpfe und Unterkategorien.
-- **Balken:** ein Stil, Vorbild ist die Ebenen-Leiste (`#layerbar .lbtrack`): eckig, dunkle Rinne, Füllung in Streifen. Nur die Farbe wechselt.
+- **Ausgewählt sieht überall gleich aus:** Rahmen `--neon`, Grund `--sel`, Schatten `--sel-shadow`. Das gilt für Reiter, Filter, Mengen-Knöpfe und Unterkategorien.
+- **Balken:** ein Stil, `background: var(--stripe) <Farbe>` in einer Rinne `--track`. Farben: `--c-prog` läuft, `--c-goal` Ziel, `--c-full` Sammeln oder voll.
 - **Kästen:** `--notch` und `--bevel`, Rahmen `--line`, Farbe höchstens als Streifen links. Kein `border-radius`, keine weichen Scheine (`box-shadow: 0 0 …`) außer sehr dezent an einem goldenen Ruf.
-- **Schrift:** Silkscreen für Titel und Knöpfe, Pixelify Sans für Fließtext, Tiny5 für Ziffern. Größen: 12, 14, 16, 18, 22, 26 px (× `--ui`), nichts kleiner als 12.
+- **Schrift:** Silkscreen für Titel und Knöpfe, Pixelify Sans für Fließtext, Tiny5 für Ziffern. Silkscreen nur in 12, 16, 24 oder 32 px (× `--ui`): nur dann ist jeder Schrift-Pixel auf 2560×1440 gleich groß, 13 oder 18 px wirken krumm. Fließtext 12, 14, 16, 18, 22 px. Nichts kleiner als 12.
 - **Zeichen:** Pixel-Icons statt Emoji oder Schriftzeichen (★ ✕ ♪ 🔒 …). Icons haben einen dunklen Rand und Licht oben links.
 - **Abstände:** 4, 8, 12 oder 16 px (× `--ui`).
 

@@ -6,9 +6,9 @@
 #panel .whres b { display: block; font-size: 26px; text-shadow: 2px 2px 0 #000; margin-bottom: 4px; }
 #panel .whres span { color: var(--ink); font-size: 15px; }
 .whres.show { animation: whpop .45s ease-out; }
-.whres.big { border-color: #ffd166; box-shadow: 0 0 18px rgba(255, 209, 102, .35); }
+.whres.big { border-color: #ffd166; }
 .whres .whwait { font-size: 26px; color: #ffe9a8; }
-.whspin { font-size: 22px; padding: 10px 14px; }
+.whspin { font-size: 24px; padding: 10px 14px; }
 .whstock { color: var(--dim); font-size: 14px; }
 .whlegend { display: grid; gap: 4px; }
 .whl { display: grid; grid-template-columns: 14px auto 1fr; gap: 8px; align-items: center; font-size: 14px; }
