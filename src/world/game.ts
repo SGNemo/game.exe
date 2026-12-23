@@ -3618,10 +3618,13 @@ export class Game {
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
     const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
     const sp = this.px.special(kind, value, wt);
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0, wt: wt > 1 ? wt : undefined,
+    const w0 = wt;
+    if (sp.rest) { this.s.totals.balls -= w0 - 1; wt = 1; } // Sonderkugel trägt eine, der Rest rollt gleich hinterher
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0: sp.rest ? sp.value : v0, wt: wt > 1 ? wt : undefined,
       // Runde 45 (Leistung): alle Felder gleich anlegen, sonst hat jede Kugel eine andere innere Form und jeder Zugriff ist langsam
       star: undefined, zap: undefined, kHits: undefined, chainMask: undefined, chainN: undefined, chainFull: undefined, spun: undefined, lvSum: undefined, bonus: bonus ? true : undefined, hell: undefined, lg: undefined });
     if (sp.kind === 'laterne' || sp.kind === 'igel') this.px.sonder.announce(this.balls[this.balls.length - 1]);
+    if (sp.rest) this.spawnBall(x, y, sp.rest, ore, forceNew, bonus, w0 - 1);
   }
 
   private updateBalls(dt: number) {

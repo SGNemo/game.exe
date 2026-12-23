@@ -139,7 +139,7 @@ export class PlinkoExtras {
 
   // ---------------- Kugeln ----------------
   /** Würfelt eine Spezial-Kugel (nur wenn die Kugel noch keine Karten-Art hat). */
-  special(kind: BallKind, value: number, wt = 1): { kind: BallKind; value: number; r: number } {
+  special(kind: BallKind, value: number, wt = 1): { kind: BallKind; value: number; r: number; rest?: number } {
     const p = this.ps;
     // Runde 52: Kugel-Schnitt je einzelner Kugel (schwere Kugeln tragen mehrere), sonst würden Kugel-Preise mitwachsen
     // Runde 10: Bonus-Kugeln (Glockenschlag, Kugelschauer, Gold) zahlen ein Vielfaches von avgBall und fließen selbst
@@ -147,8 +147,9 @@ export class PlinkoExtras {
     this.avgBall += (Math.min(value / wt, Math.max(1, this.avgBall) * 1.5) - this.avgBall) * 0.02;
     if (kind) return { kind, value, r: 3.5 };
     // Runde 48: Sonderkugel nach Zeitgeber (ohne Upgrade kein Unterschied, auch nicht bei den Zufallszahlen)
-    const sk = this.sonder.take(value);
-    if (sk) return sk;
+    // Runde 52: die Sonderkugel kommt nach Zeit und trägt nur eine Kugel, der Rest rollt als normale Kugel (`rest`)
+    const sk = this.sonder.take(value / wt);
+    if (sk) return wt > 1 ? { ...sk, rest: value - value / wt } : sk;
     const r = rnd();
     if (r < p.giantBall) return { kind: 'giant', value: value * 4, r: 6 };
     if (r < p.giantBall + p.rainbowBall) return { kind: 'rainbow', value, r: 3.5 };
