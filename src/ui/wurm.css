@@ -7,7 +7,7 @@
 #wurmbox .wb-go .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #d98a5a; opacity: .16; transition: width .4s; }
 #wurmbox .wb-ico { grid-row: 1 / 3; }
 #wurmbox canvas { width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); image-rendering: pixelated; display: block; }
-#wurmbox b { font: calc(14px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
+#wurmbox b { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
 #wurmbox small { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: var(--dim); white-space: nowrap; }
 #wurmbox .wb-feed { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; padding: 0 10px; color: var(--dim); }
 #wurmbox.ready .wb-go, #wurmbox.aim .wb-go, #wurmbox.hungry .wb-feed { border-color: var(--ore); }

@@ -7,12 +7,12 @@
 .zoopark.on .zp-cv { transform: scale(1); }
 .zp-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; zoom: var(--ui); pointer-events: none; }
 .zp-title { display: grid; gap: 4px; background: rgba(20,10,34,.78); padding: 8px 14px; border: 2px solid #4a2e6a; }
-.zp-title b { font: 22px/1 Silkscreen, monospace; color: #9af07a; text-shadow: 2px 2px 0 #000; }
-.zp-stats { font: 13px Silkscreen, monospace; color: var(--dim); }
+.zp-title b { font: 24px/1 Silkscreen, monospace; color: #9af07a; text-shadow: 2px 2px 0 #000; }
+.zp-stats { font: 12px Silkscreen, monospace; color: var(--dim); }
 .zp-btns { display: flex; gap: 8px; pointer-events: auto; }
-.zp-btns button { font: 15px Silkscreen, monospace; padding: 8px 14px; }
-.zp-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); zoom: var(--ui); font: 13px Silkscreen, monospace; color: #fff0f8; background: rgba(20,10,34,.7); padding: 6px 12px; pointer-events: none; white-space: nowrap; }
+.zp-btns button { font: 16px Silkscreen, monospace; padding: 8px 14px; }
+.zp-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); zoom: var(--ui); font: 12px Silkscreen, monospace; color: #fff0f8; background: rgba(20,10,34,.7); padding: 6px 12px; pointer-events: none; white-space: nowrap; }
 /* Runde 38: was die Tiere bringen */
-.zp-bonus { font: 15px Silkscreen, monospace; color: #ffd166; text-shadow: 1px 1px 0 #000; }
-.zp-buff { font: 13px Silkscreen, monospace; color: #c8a0c0; }
+.zp-bonus { font: 16px Silkscreen, monospace; color: #ffd166; text-shadow: 1px 1px 0 #000; }
+.zp-buff { font: 12px Silkscreen, monospace; color: #c8a0c0; }
 .zp-buff.on { color: #ff9ad0; text-shadow: 1px 1px 0 #000; }
