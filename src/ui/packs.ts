@@ -2,6 +2,7 @@
 // Ablauf beim Öffnen: Pack fällt groß ins Bild -> man reißt es auf (wischen oder tippen, sonst reißt es von selbst)
 // -> Lasche fliegt weg, Licht schießt raus -> Karten fliegen einzeln heraus und landen verdeckt
 // -> seltene Karten zittern, Herzschlag, Enthüllung mit nach Seltenheit gestaffeltem Sound und Effekten.
+import { __T } from '../lang/t';
 import { numHtml } from './coinart';
 import { drawSprite, hasAnim, hasSheet, sheets, spriteCanvas } from '../assets';
 import { backTint } from '../data/cosmetics';
@@ -205,7 +206,7 @@ function albumCard(def: CardDef, copies: number, level: number, game?: Game, fre
     el.querySelector('.pc')!.textContent = '';
     // Runde 33 (Wunsch der Person): fehlende Karte = schwarzer Schattenriss mit „?“ in der Mitte
     el.querySelector('.pi')!.insertAdjacentHTML('beforeend', '<i class="qmark">?</i>');
-    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(def.kind)}</b>${def.minDepth && game && Math.max(game.s.totals.maxDepth || 0, game.s.run?.maxDepth || 0) < def.minDepth ? `Tiefen-Karte: erst ab ${def.minDepth} m in Packs` : 'Noch nicht gefunden'}`;
+    el.querySelector('.pe')!.innerHTML = `<b style="color:${RARITY[def.rarity].color}">${esc(__T(def.kind))}</b>${def.minDepth && game && Math.max(game.s.totals.maxDepth || 0, game.s.run?.maxDepth || 0) < def.minDepth ? `Tiefen-Karte: erst ab ${def.minDepth} m in Packs` : 'Noch nicht gefunden'}`;
   } else {
     const pr = levelProgress(copies);
     el.title = pr.next ? `${pr.have} von ${pr.next} Kopien bis Level ${level + 1}` : 'höchstes Level';
@@ -262,7 +263,7 @@ export function bigCard(def: CardDef, copies: number, level: number, u: number, 
   const fx = def.effect(lvl);
   const fxFs = Math.max(1.9, Math.min(3.2, Math.sqrt(430 / Math.max(1, fx.length))));
   // Seltenheit zeigt schon die Rahmenfarbe; im Textfeld steht nur die Art (passt auch bei kleinen Karten ganz rein)
-  const kind = def.kind;
+  const kind = __T(def.kind);
   const kindFs = Math.min(2, 28 / (kind.length * 0.8));
   el.innerHTML = `<span class="pl">Lv ${lvl}</span><span class="pc">${pr.next ? `${pr.have}/${pr.next}` : 'MAX'}</span>
     <span class="pi"></span>

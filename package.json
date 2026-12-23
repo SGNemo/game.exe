@@ -1,6 +1,6 @@
 {
   "name": "kruemelbruch",
-  "version": "0.10.417",
+  "version": "0.10.418",
   "private": true,
   "type": "module",
   "description": "Krümelbruch: Idle-Spiel mit Würfel, Krümel-Schwarm, Nagelbrett und Booster-Packs",
@@ -12,6 +12,7 @@
     "test": "vitest run",
     "check": "tsc --noEmit",
     "bildtest": "node tools/bildtest.mjs",
+    "texte": "node tools/texte.mjs",
     "klarheit": "node tools/klarheit.mjs",
     "bot": "tsx tools/bot.ts",
     "bot:alle": "tsx tools/bot-all.ts",
