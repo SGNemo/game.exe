@@ -13,7 +13,8 @@ Vor dem Zeichnen ansehen und danebenlegen. Neues muss daneben gleich gut aussehe
 | Innenraum | Kiosk der Spielstube, Hausblick (`haus_innen`) |
 | Mine | Felskulisse mit Ofen und Kristallen (`motifart.ts`, `topart.ts`) |
 | Figuren | Krümel, Tiere `tier_<id>`, Bosse `boss_<id>` und `weltboss_<welt>` |
-| Icons | Karten-Icons der Stollenkarte (`karte_icon`, 26×26) |
+| Große Icons (Karten, Fenster) | Karten-Icons der Stollenkarte (`karte_icon`, 26×26) |
+| Kleine Icons (Kaufmenü, Leisten) | die einfachen 12×12-Icons im Sheet `ui_icons` |
 
 ## 2. Sprites und Welt
 
@@ -37,6 +38,7 @@ Vor dem Zeichnen ansehen und danebenlegen. Neues muss daneben gleich gut aussehe
 - **Kästen:** `--notch` und `--bevel`, Rahmen `--line`, Farbe höchstens als Streifen links. Kein `border-radius`, keine weichen Scheine (`box-shadow: 0 0 …`) außer sehr dezent an einem goldenen Ruf.
 - **Schrift:** Silkscreen für Titel und Knöpfe, Pixelify Sans für Fließtext, Tiny5 für Ziffern. Silkscreen nur in 12, 16, 24 oder 32 px (× `--ui`): nur dann ist jeder Schrift-Pixel auf 2560×1440 gleich groß, 13 oder 18 px wirken krumm. Fließtext 12, 14, 16, 18, 22 px. Nichts kleiner als 12.
 - **Zeichen:** Pixel-Icons statt Emoji oder Schriftzeichen (★ ✕ ♪ 🔒 …). Icons haben einen dunklen Rand und Licht oben links.
+- **Kleine Icons bleiben simpel** (Wunsch der Person, 23.12.: feine 24×24-Icons im Kaufmenü „sehen schrecklich aus“): ein Ding, klare Form, 12×12 im normalen Raster, wenige Farben, dunkler Rand. „Mehr Detail“ gilt für Sprites in der Welt und große Bilder, nicht für kleine Icons im Kaufmenü.
 - **Abstände:** 4, 8, 12 oder 16 px (× `--ui`).
 
 ## 4. Prüfen vor dem Merge

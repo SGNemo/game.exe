@@ -144,7 +144,8 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
     hb.appendChild(card);
     if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
-      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep"> Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.querySelector('.rc-deep')!.prepend(recapIcon('depth')); // als Element: ein Canvas im HTML-Text wäre leer
     }
   } else hb.innerHTML = `<h3>Held des Laufs</h3><p class="rc-dim">Diesmal hat niemand besonders herausgeragt.</p>`;
   // Runde 9: Ehrungs-Szene – wer in diesem Lauf in die Ruhmeshalle kam, verbeugt sich (Konfetti)

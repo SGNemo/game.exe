@@ -20,6 +20,7 @@ import { Zielfach } from './zielfach';
 import { Sonderkugeln } from './sonderkugeln';
 import { outlined, LABEL_NEAR } from './label';
 import { CoinShower } from './coinshower';
+import { drawPixelArc, drawPixelPath, pixelFrame } from './marks';
 import { glowPx } from './glow';
 import { coinBurst, guestPlays, LEAVE_COINS, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
 
@@ -558,12 +559,10 @@ export class PlinkoExtras {
     if (p.type < 3) return;
     const col = PEG_COLOR[p.type];
     if (p.type === 5) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1;
+      // Runde 53 (Stil): kreisender Bogen aus Pixeln statt glatter Linie
+      ctx.fillStyle = col;
       ctx.globalAlpha = 0.7;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 5 + Math.sin(t * 6 + p.x) * 1, t * 4, t * 4 + Math.PI * 1.3);
-      ctx.stroke();
+      drawPixelArc(ctx, p.x, p.y, 6, t * 2, t * 2 + Math.PI * 1.3);
       ctx.globalAlpha = 1;
     } else if (!hasAnim('peg', PEG_ANIM[p.type])) {
       ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 3 + p.x);
@@ -588,9 +587,9 @@ export class PlinkoExtras {
   trailColor(b: Ball, t: number): string {
     switch (b.kind) {
       case 'gold': return '#f0d070';
-      case 'rainbow': return RAINBOW[Math.floor(t * 8 + b.x) % RAINBOW.length];
+      case 'rainbow': return RAINBOW[((Math.floor(t * 4 + b.x * 0.05) % RAINBOW.length) + RAINBOW.length) % RAINBOW.length]; // links der Mitte ist x negativ
       case 'giant': return '#ffb36a';
-      case 'lucky': return '#ffffff';
+      case 'lucky': return '#e8a8ff';
       case 'mini': return '#6fe0ff';
       case 'bomb': return '#ff7a3c';
       case 'bounce': return '#7dff9a';
@@ -613,7 +612,7 @@ export class PlinkoExtras {
       const x = this.binX(k), y = g.binTop;
       ctx.globalCompositeOperation = 'lighter';
       const gr = ctx.createLinearGradient(0, y + BIN_H, 0, y - 18);
-      gr.addColorStop(0, `rgba(255,120,40,${0.5 + 0.2 * Math.sin(t * 9 + k)})`);
+      gr.addColorStop(0, `rgba(255,120,40,${0.5 + 0.08 * Math.sin(t * 2 + k)})`);
       gr.addColorStop(1, 'rgba(255,120,40,0)');
       ctx.fillStyle = gr;
       ctx.fillRect(x - g.binW / 2 + 1, y - 18, g.binW - 2, BIN_H + 18);
@@ -628,9 +627,11 @@ export class PlinkoExtras {
     const jb = this.jackBin();
     if (jb >= 0) {
       const x = g.boardLeft + (this.jackPos + 0.5) * g.binW, y = g.binTop;
-      ctx.strokeStyle = `rgba(255,224,102,${0.7 + 0.3 * Math.sin(t * 6)})`;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(Math.round(x - g.binW / 2) + 1.5, y + 0.5, g.binW - 3, BIN_H - 1);
+      // Runde 53 (Stil): Pixel-Rahmen, atmet langsam statt zu flackern
+      ctx.fillStyle = '#ffe066';
+      ctx.globalAlpha = 0.75 + 0.15 * Math.sin(t * 2);
+      pixelFrame(ctx, Math.round(x - g.binW / 2) + 1, y, g.binW - 2, BIN_H);
+      ctx.globalAlpha = 1;
       if (hasSheet('bin_jackpot')) drawSprite(ctx, 'bin_jackpot', 'glow', t, x, y - 9);
       else {
         ctx.fillStyle = '#ffe066';
@@ -648,7 +649,7 @@ export class PlinkoExtras {
     if (this.fever <= 0) return;
     const g = this.g;
     const L = g.boardLeft, R = g.boardRight, T = g.boardTop - 4, B = g.binTop + BIN_H + 4;
-    const a = 0.5 + 0.4 * Math.sin(t * 10);
+    const a = 0.65 + 0.12 * Math.sin(t * 2); // Runde 53: atmet, statt zu flackern
     ctx.fillStyle = `rgba(255,140,40,${a})`;
     ctx.fillRect(L - 5, T, R - L + 10, 2);
     ctx.fillRect(L - 5, B, R - L + 10, 2);
@@ -665,7 +666,7 @@ export class PlinkoExtras {
     const pot = g.luck.pot;
     if (pot > 0) {
       ctx.fillStyle = '#ffe066';
-      outlined(ctx, `TOPF ${oreTxt(pot)}`, 54, T - 26 + Math.round(Math.sin(t * 6)));
+      outlined(ctx, `TOPF ${oreTxt(pot)}`, 54, T - 26);
     }
   }
 
@@ -748,9 +749,8 @@ export class PlinkoExtras {
         this.drawSym(ctx, sym, rx + rw / 2, ry + off, t);
         ctx.restore();
         if (win && sp && (sp.reels[i] === sp.reels[(i + 1) % 3] || sp.reels[i] === sp.reels[(i + 2) % 3])) {
-          ctx.strokeStyle = '#ffd166';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(rx - 0.5, ry - rh / 2 - 0.5, rw + 1, rh + 1);
+          ctx.fillStyle = '#ffd166';
+          pixelFrame(ctx, rx - 1, ry - rh / 2 - 1, rw + 2, rh + 2);
         }
       }
       if (this.reel4On()) this.renderReel4(ctx, t, x0 - 24, y0, art ? rh : 16); // links am Automaten (rechts sitzt der Hebel, dahinter das Brett)
@@ -826,25 +826,31 @@ export class PlinkoExtras {
     }
     // Gewinnlinien leuchten ruhig (Runde 47: kein Blinken mehr)
     if (sp?.done && sp.wins.length) {
-      ctx.lineWidth = 1;
+      // Runde 53 (Stil): Linien aus Pixeln mit dunklem Saum, vom Marker links bis zum Marker rechts
+      for (const w of sp.wins) {
+        const L = LINES[w.line], off = w.line === 3 ? -4 : w.line === 4 ? 4 : 0; // schräge Linien haben eigene Marker
+        const pts: [number, number][] = [[wx - 3, rowY(L.rows[0]) + off]];
+        for (let c = 0; c < 3; c++) pts.push([wx + c * (CELL + 1) + CELL / 2, rowY(L.rows[c])]);
+        pts.push([wx + 3 * CELL + 4, rowY(L.rows[2]) - off]);
+        ctx.fillStyle = '#120c1c'; drawPixelPath(ctx, pts, true);
+        ctx.fillStyle = LINE_COLOR[w.line]; drawPixelPath(ctx, pts);
+      }
       for (const w of sp.wins) {
         const L = LINES[w.line];
-        ctx.strokeStyle = LINE_COLOR[w.line];
-        ctx.beginPath();
-        ctx.moveTo(wx - 3, rowY(L.rows[0]));
-        for (let c = 0; c < 3; c++) ctx.lineTo(wx + c * (CELL + 1) + CELL / 2, rowY(L.rows[c]));
-        ctx.lineTo(wx + 3 * CELL + 5, rowY(L.rows[2]));
-        ctx.stroke();
+        ctx.fillStyle = LINE_COLOR[w.line];
         for (let c = 0; c < 3; c++) {
           const same = w.syms[c] === w.syms[(c + 1) % 3] || w.syms[c] === w.syms[(c + 2) % 3];
-          if (same) ctx.strokeRect(wx + c * (CELL + 1) - 0.5, rowY(L.rows[c]) - CELL / 2 - 0.5, CELL + 1, CELL + 1);
+          if (same) pixelFrame(ctx, wx + c * (CELL + 1) - 1, rowY(L.rows[c]) - CELL / 2 - 1, CELL + 2, CELL + 2);
         }
       }
+      // Symbole noch einmal obenauf: die Linie verbindet sie von hinten und streicht sie nicht durch
+      const grid = sp.grid ?? this.lastGrid;
+      for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) this.drawSym(ctx, grid[r][c], wx + c * (CELL + 1) + CELL / 2, rowY(r), t);
     }
     // Sterne der Bonus-Runde leuchten
     if (sp?.done && sp.bonus && sp.grid) {
-      ctx.strokeStyle = '#ffd166';
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (sp.grid[r][c] === 'star') ctx.strokeRect(wx + c * (CELL + 1) - 1.5, rowY(r) - CELL / 2 - 1.5, CELL + 3, CELL + 3);
+      ctx.fillStyle = '#ffd166';
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (sp.grid[r][c] === 'star') pixelFrame(ctx, wx + c * (CELL + 1) - 2, rowY(r) - CELL / 2 - 2, CELL + 4, CELL + 4);
     }
     // Bonus-Walze links am Gehäuse, auf Höhe der Mitte
     if (this.reel4On()) this.renderReel4(ctx, t, x0 - 24, Math.round(rowY(1)) - 21, 14);
@@ -914,7 +920,7 @@ export class PlinkoExtras {
     ctx.clip();
     this.drawSym4(ctx, sym, cx, wy + off, t);
     ctx.restore();
-    if (win) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 1; ctx.strokeRect(cx - ww / 2 - 0.5, wy - rh / 2 - 0.5, ww + 1, rh + 1); }
+    if (win) { ctx.fillStyle = '#ffe066'; pixelFrame(ctx, cx - ww / 2 - 1, wy - rh / 2 - 1, ww + 2, rh + 2); }
   }
   private drawSym4(ctx: CanvasRenderingContext2D, sym: Sym4, x: number, y: number, t: number) {
     if (hasAnim('slot_symbols', sym)) { drawSprite(ctx, 'slot_symbols', sym, t, x, y, { smooth: true }); return; }
