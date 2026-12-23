@@ -35,6 +35,8 @@ export class CrewHud {
   private box: HTMLElement;
   private cells = new Map<CrewState, { el: HTMLElement; b: HTMLElement }>();
   private last = '';
+  /** Runde 50 (Person: „das mit den Arbeitern lässt UI springen“): Höhe wächst nur, schrumpft nie zurück. */
+  private tallest = 0;
   constructor(private game: Game) {
     this.box = document.createElement('div');
     this.box.className = 'res crew';
@@ -51,6 +53,7 @@ export class CrewHud {
     const hud = document.getElementById('hud')!;
     // schmale Zeile unter der Ziel-Leiste (ohne eigenen Kasten)
     hud.appendChild(this.box);
+    addEventListener('resize', () => { this.tallest = 0; this.box.style.minHeight = ''; });
   }
   update() {
     const n = countCrew(this.game.krumel);
@@ -62,5 +65,8 @@ export class CrewHud {
       c.b.textContent = String(n[s.id]);
       c.el.hidden = s.id !== 'work' && n[s.id] === 0;
     }
+    // kommt kurz eine zweite Zeile (z. B. „1 warten“), bleibt ihr Platz frei, statt dass alles darunter hüpft
+    const h = this.box.offsetHeight;
+    if (h > this.tallest) { this.tallest = h; this.box.style.minHeight = h + 'px'; }
   }
 }
