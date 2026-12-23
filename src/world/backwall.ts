@@ -158,6 +158,33 @@ interface FieldLike {
   solid: boolean[]; isChasm(i: number): boolean;
 }
 
+/** Dauer des Einblendens einer frisch gemalten Rückwand (ms) und ihr weicher Verlauf 0..1. Rein. */
+export const FADE_MS = 700;
+export function fadeIn(ms: number): number {
+  const t = Math.max(0, Math.min(1, ms / FADE_MS));
+  return t * t * (3 - 2 * t);
+}
+
+/** Größte Höhlen-Art eines Felds (= Grundfläche des fertigen Bilds). Rein. */
+export function mainCave(map: Pick<CaveMap, 'w' | 'h' | 'sub'>): number {
+  const n = new Map<number, number>();
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const ci = map.sub(x, y); n.set(ci, (n.get(ci) ?? 0) + 1); }
+  let best = 0, top = -1;
+  for (const [ci, k] of n) if (k > top) { top = k; best = ci; }
+  return best;
+}
+
+/** Fläche mit dem Muster einer Höhlen-Art (Koordinaten ab Feld-Ecke). */
+function wallFill(g: CanvasRenderingContext2D, ci: number, far: HTMLCanvasElement | null, x: number, y: number, w: number, h: number) {
+  if (far) {
+    const pat = g.createPattern(far, 'repeat')!;
+    // jede Höhlen-Art mit eigenem Versatz, damit die Muster an Grenzen nicht weiterlaufen
+    pat.setTransform?.(new DOMMatrix().translate((hash(ci, 1, 430) % 512), (hash(ci, 2, 431) % 256)));
+    g.fillStyle = pat;
+  } else g.fillStyle = `rgba(${ALL_CAVES[ci].tint},${ALL_CAVES[ci].tintA})`;
+  g.fillRect(x, y, w, h);
+}
+
 const NO_SAT = new Float32Array(0);
 
 export class BackWall {
@@ -176,6 +203,31 @@ export class BackWall {
   private cvH = 0;
   private job: Job | null = null;
   private jobKey = '';
+  /**
+   * Runde 54: Bis die Rückwand einer neuen Ebene gemalt ist, zeigt `quick` nur die größte Höhlen-Art als ruhige Fläche
+   * (vorher alle Höhlen-Arten in 4-px-Treppen, auf langsamen PCs sekundenlang); danach blendet das fertige Bild ein.
+   * Echte Uhr statt Spielzeit, weil es nur Optik ist und auch in Pausen fertig werden soll.
+   */
+  fade = 1;
+  private waited = false;
+  private fadeT0 = 0;
+  toneCol: { wall: string; wallA: number } | null = null;
+  private mainKey = '';
+  private mainCi = 0;
+  quick(ctx: CanvasRenderingContext2D, f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, X: number, Y: number, w: number, h: number) {
+    if (this.mainKey !== map.key) { this.mainKey = map.key; this.mainCi = mainCave(map); }
+    const sm = ctx.imageSmoothingEnabled;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(f.left, 0);
+    wallFill(ctx, this.mainCi, farOf(this.mainCi), X - f.left, Y, w, h);
+    if (this.toneCol) {
+      ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = this.toneCol.wallA; ctx.fillStyle = this.toneCol.wall;
+      ctx.fillRect(X - f.left, Y, w, h);
+    }
+    ctx.restore();
+    ctx.imageSmoothingEnabled = sm;
+  }
 
   /** Runde 43: neues Bild im Hintergrund (Häppchen), dann austauschen. */
   private *rebuild(f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null, key: string, dims: string): Job<void> {
@@ -200,7 +252,7 @@ export class BackWall {
    * Zeichnet die ferne Rückwand des Feldes (ein drawImage). `farOf(ci)` liefert das Kachel-Bild einer Höhlen-Art
    * (ruhige Fassung, `null` = noch nicht geladen → nur Farbe). Gibt false zurück, wenn aus (`?wand=0`).
    */
-  render(ctx: CanvasRenderingContext2D, f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null): boolean {
+  render(f: FieldLike, map: CaveMap, farOf: (ci: number) => HTMLCanvasElement | null): boolean {
     if (!this.on || typeof document === 'undefined') return false;
     let solidN = 0;
     for (let i = 0; i < f.solid.length; i++) if (f.solid[i]) solidN += i;
@@ -212,13 +264,19 @@ export class BackWall {
     if (key !== this.key || !this.cv) {
       if (this.jobKey !== key) { this.jobKey = key; this.job = this.rebuild(f, map, farOf, key, dims); }
       if (this.job && runSlice(this.job)) { this.job = null; this.jobKey = ''; }
-      if (!this.cv || (this.key !== key && this.dims !== dims)) return false;
+      if (!this.cv || (this.key !== key && this.dims !== dims)) { this.waited = true; return false; }
     }
+    if (this.waited) { this.waited = false; this.fadeT0 = performance.now(); }
+    this.fade = fadeIn(performance.now() - this.fadeT0);
+    return true;
+  }
+
+  /** Legt das fertige Bild hin (nur nach `render` = true). */
+  draw(ctx: CanvasRenderingContext2D, f: FieldLike) {
     const sm = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.calmed() ?? this.cv!, f.left, 0, this.cvW, this.cvH);
     ctx.imageSmoothingEnabled = sm;
-    return true;
   }
 
   /**
@@ -340,16 +398,7 @@ export class BackWall {
     for (let i = 0; i < map.w * map.h; i++) { const ci = map.sub(i % map.w, (i / map.w) | 0); count.set(ci, (count.get(ci) ?? 0) + 1); }
     const order = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!);
     const major = new Set(order.filter(ci => count.get(ci)! >= map.w * map.h * MAJOR_SHARE));
-    const fill = (g: CanvasRenderingContext2D, ci: number, fx = 0, fy = 0, fw = W, fh = H) => {
-      const far = farOf(ci);
-      if (far) {
-        const pat = g.createPattern(far, 'repeat')!;
-        // jede Höhlen-Art mit eigenem Versatz, damit die Muster an Grenzen nicht weiterlaufen
-        pat.setTransform?.(new DOMMatrix().translate((hash(ci, 1, 430) % 512), (hash(ci, 2, 431) % 256)));
-        g.fillStyle = pat;
-      } else g.fillStyle = `rgba(${ALL_CAVES[ci].tint},${ALL_CAVES[ci].tintA})`;
-      g.fillRect(fx, fy, fw, fh);
-    };
+    const fill = (g: CanvasRenderingContext2D, ci: number, fx = 0, fy = 0, fw = W, fh = H) => wallFill(g, ci, farOf(ci), fx, fy, fw, fh);
     x.imageSmoothingEnabled = false;
     fill(x, order[0]);
     // Runde 48: gleiche weiche Fläche auch für die ferne Kulisse und (Runde 49) die Silhouetten, die jedes Bild live gemalt werden

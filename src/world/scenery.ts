@@ -565,7 +565,19 @@ export class Scenery {
     this.wall.calmSat = !g.headless && this.calmOn && this.calmRows ? this.calmRows.sat : null;
     this.wall.toneTag = g.weltLook.id; // Runde 47: Aussehen je Welt
     this.wall.toneFn ??= (c, w, h) => g.weltLook.paintWall(c, w, h);
-    const baked = !g.headless && this.wall.render(ctx, f, map, ci => this.layer(ALL_CAVES[ci], 'far', true));
+    this.wall.toneCol = g.weltLook.look;
+    const farOf = (ci: number) => this.layer(ALL_CAVES[ci], 'far', true);
+    const baked = !g.headless && this.wall.render(f, map, farOf);
+    // Runde 54: neue Ebene, Bild noch nicht fertig → ruhige Fläche ohne Treppen; danach blendet das Bild samt Ferne ein
+    const wait = !g.headless && this.wall.on && !baked, fade = baked ? this.wall.fade : 1;
+    if (wait || fade < 1) {
+      this.wall.quick(ctx, f, map, farOf, f.left + v.c0 * BLOCK, v.r0 * BLOCK, (v.c1 - v.c0 + 1) * BLOCK, (v.r1 - v.r0 + 1) * BLOCK);
+      if (this.calmOn) this.renderCalm(ctx, v, 'sat');
+    }
+    const ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * fade;
+    if (baked) this.wall.draw(ctx, f);
+    if (wait) rects.clear();
     for (const [ci, list] of rects) {
       const cave = ALL_CAVES[ci];
       const far = baked ? null : this.layer(cave, 'far');
@@ -595,13 +607,14 @@ export class Scenery {
       // Runde 48: mit derselben weichen Kante wie die Rückwand statt an den 4-px-Teilen abgeschnitten (graue Klötze)
       if (!pocket && soft) g.deepVista.paint(ctx, cave.id, bx0 - BLOCK, by0 - BLOCK, bx1 - bx0 + BLOCK * 2, by1 - by0 + BLOCK * 2, soft);
     }
+    ctx.globalAlpha = ga;
     // die gemalte Rückwand hat schon weiche Grenzen; der Farbsaum gäbe dort nur helle Ränder
     // (auch nicht für die paar Bilder, bis die gemalte Rückwand einer neuen Ebene fertig ist: ~200 ms für nichts)
     if (!this.wall.on) this.renderBleed(ctx, map);
     this.renderHaze(ctx, v);
     if (!g.lite) this.g.deepDetail.renderBack(ctx);
     this.wonders.render(ctx, this.colLights, this.lights);
-    if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked);
+    if (!g.headless && this.calmOn) this.renderCalm(ctx, v, baked || wait ? 'dim' : 'all');
     this.renderDeco(ctx, v);
   }
 
@@ -685,8 +698,8 @@ export class Scenery {
       this.wall.calmTag = map.key;
     }
   }
-  /** `baked`: die Entsättigung steckt schon im Rückwand-Bild (Leistung), dann hier nur noch das Abdunkeln (`multiply`, billig). */
-  private renderCalm(ctx: CanvasRenderingContext2D, v: { c0: number; c1: number; r0: number; r1: number }, baked: boolean) {
+  /** `dim`: die Entsättigung steckt schon im Rückwand-Bild (Leistung), dann hier nur noch das Abdunkeln (`multiply`, billig). */
+  private renderCalm(ctx: CanvasRenderingContext2D, v: { c0: number; c1: number; r0: number; r1: number }, part: 'all' | 'sat' | 'dim') {
     const f = this.g.field;
     if (!this.calmRows) return;
     const { sat, dim } = this.calmRows;
@@ -701,14 +714,16 @@ export class Scenery {
       return gr;
     };
     const op = ctx.globalCompositeOperation;
-    if (!baked) {
+    if (part !== 'dim') {
       ctx.globalCompositeOperation = 'saturation';
       ctx.fillStyle = grad(sat, '128,128,128');
       ctx.fillRect(x0, y0, w, y1 - y0);
     }
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = grad(dim, CALM_TONE);
-    ctx.fillRect(x0, y0, w, y1 - y0);
+    if (part !== 'sat') {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = grad(dim, CALM_TONE);
+      ctx.fillRect(x0, y0, w, y1 - y0);
+    }
     ctx.globalCompositeOperation = op;
   }
 
