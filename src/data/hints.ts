@@ -6,6 +6,7 @@ import type { Stats } from '../stats';
 import { fmt } from '../format';
 import { bestUpgrade, rankUpgrades, dmgScore, reachScore, totalScore } from './advisor';
 import { canKernbruch, kernGain } from './progress';
+import { canSpend } from './upgrades';
 import { breakerLine, kernPayoff, kernPayoffText, type BreakerState } from './wall';
 
 /** Was das Spiel gerade über den Stillstand weiß (kommt aus der Game-Laufzeit). */
@@ -23,7 +24,7 @@ export interface StallInfo {
   breaker?: BreakerState | null;
 }
 
-export type HintKind = 'packs' | 'kern' | 'hard' | 'store' | 'slow';
+export type HintKind = 'packs' | 'kern' | 'hard' | 'store' | 'slow' | 'spare';
 export interface Hint { kind: HintKind; text: string; upgrade?: string; /** zweite Zeile: Wand-Brecher */ sub?: string }
 
 /** Ab so vielen Sekunden ohne Fortschritt zeigt das Spiel einen Tipp. */
@@ -67,4 +68,32 @@ function baseHint(s: GameState, st: Stats, info: StallInfo): Hint | null {
       text: `${why} Spar auf „${later.u.name}“ (noch ${oreTxt(Math.max(0, later.cost - s.ore))}).` };
   }
   return { kind: hard ? 'hard' : 'slow', text: `${why} Einfach weiterlaufen lassen: Gratis-Kugeln und Level-Packs helfen.` };
+}
+
+/**
+ * Runde 55 (erste zwei Stunden): Neulinge kaufen oft lange nichts, obwohl das Erz reicht, oder lassen Packs liegen.
+ * Dann geht es zwar weiter (kein Stillstand), aber viel langsamer als nötig. Nach so vielen Sekunden ohne Kauf
+ * bzw. mit ungeöffneten Packs zeigt der Tipp-Kasten, was jetzt hilft.
+ */
+export const SPARE_AFTER_SEC = 90;
+export const PACKS_AFTER_SEC = 120;
+/** Erst ab so viel Spielzeit (das Start-Tutorial führt vorher selbst). */
+export const SPARE_FROM_SEC = 180;
+
+export function spareHint(s: GameState, sinceBuy: number, packsWait: number): Hint | null {
+  if ((s.totals?.playSec || 0) < SPARE_FROM_SEC) return null;
+  if (s.packs > 0 && packsWait >= PACKS_AFTER_SEC) {
+    return { kind: 'packs', text: `${s.packs} ${s.packs === 1 ? 'Pack wartet' : 'Packs warten'} auf dich: öffnen macht die Krümel stärker!` };
+  }
+  if (sinceBuy < SPARE_AFTER_SEC) return null;
+  const now = bestUpgrade(s, totalScore, true);
+  if (!now || !canSpend(s, now.cost, now.u.id)) return null;
+  return { kind: 'spare', upgrade: now.u.id, text: `Dein Erz reicht für „${now.u.name}“. Das hilft jetzt am meisten.` };
+}
+
+/** Überschrift des Tipp-Kastens je Art. */
+export function hintTitle(h: Hint): string {
+  if (h.kind === 'spare') return 'Tipp: Erz übrig';
+  if (h.kind === 'packs') return 'Tipp: Packs warten';
+  return 'Tipp: Warum geht\'s nicht weiter?';
 }
