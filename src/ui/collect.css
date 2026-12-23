@@ -31,9 +31,9 @@
 .pcard .fusebtn canvas { height: calc(5 * var(--u)); width: auto; image-rendering: pixelated; }
 @keyframes fzpulse { 50% { box-shadow: 0 0 calc(2 * var(--u)) rgba(255,255,255,.9); } }
 .pcard .fusemeter { position: absolute; left: calc(10 * var(--u)); right: calc(10 * var(--u)); bottom: calc(-2 * var(--u)); height: calc(1 * var(--u)); background: #120c1c; outline: 1px solid #3a2a55; }
-.pcard .fusemeter i { display: block; height: 100%; background: linear-gradient(90deg, #ff4fb4, #3ff0dc); }
+.pcard .fusemeter i { display: block; height: 100%; background: var(--stripe) #d85aa8; }
 .setrow .cards .pcard { margin-bottom: calc(5 * var(--u)); margin-top: calc(3 * var(--u)); }
-.setrow.shinyset { border-image: linear-gradient(90deg, #ff4fb4, #ffd04d, #5cf07a, #3ff0dc, #bd6bff) 1; box-shadow: 0 0 16px rgba(255,79,180,.3); }
+.setrow.shinyset { border-image: linear-gradient(90deg, #ff4fb4, #ffd04d, #5cf07a, #3ff0dc, #bd6bff) 1; }
 .fusionbox { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 10px 0; padding: 10px; border: 2px solid #bd6bff; background: linear-gradient(90deg, #1c0d30, #120822); }
 .fusionbox p { margin: 4px 0; }
 .fusionbox .fz-ico { font-size: 2.4em; color: #ffd04d; text-shadow: 0 0 10px #ff4fb4; animation: huecycle 3s linear infinite; }
@@ -52,10 +52,10 @@
   background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.22) 0 8deg, transparent 8deg 22deg); animation: spin 6s linear infinite, huecycle 3s linear infinite; }
 .packstage.fzall .fzgrid { display: flex; flex-wrap: wrap; gap: 3vh 2vh; justify-content: center; align-content: flex-start; max-width: 92vw; max-height: 70vh; overflow-y: auto; padding: 4vh 2vh 2vh; }
 .packstage.fzall .fzcell { position: relative; }
-.packstage.fzall .fzn { position: absolute; right: -6px; bottom: -6px; font: 18px Silkscreen, monospace; background: #ffd04d; color: #120c1c; padding: 2px 6px; font-style: normal; z-index: 3; }
+.packstage.fzall .fzn { position: absolute; right: -6px; bottom: -6px; font: 16px Silkscreen, monospace; background: #ffd04d; color: #120c1c; padding: 2px 6px; font-style: normal; z-index: 3; }
 
 /* ---------- HUD: Fusion bereit ---------- */
-#btn-packs .fzbadge { position: absolute; right: -6px; top: -8px; font: 14px/1 Silkscreen, monospace; padding: 3px 5px; color: #120c1c;
+#btn-packs .fzbadge { position: absolute; right: -6px; top: -8px; font: 12px/1 Silkscreen, monospace; padding: 3px 5px; color: #120c1c;
   background: linear-gradient(90deg, #ff4fb4, #ffd04d, #3ff0dc); animation: fzpulse 1s ease-in-out infinite; pointer-events: none; }
 #btn-packs { position: relative; }
 
@@ -63,8 +63,8 @@
 .ealbum { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 14px; }
 .epage { border: 3px solid var(--zc); background: linear-gradient(180deg, color-mix(in srgb, var(--zc) 6%, #1c1030), #130a24); padding: 10px; position: relative; }
 .epage.locked { border-color: #3a2a55; filter: saturate(.2) brightness(.7); }
-.epage.done { box-shadow: 0 0 18px color-mix(in srgb, var(--zc) 60%, transparent); }
-.epage.done::after { content: 'SEITE VOLL'; position: absolute; right: 8px; top: 8px; font: 13px Silkscreen, monospace; background: var(--zc); color: #120c1c; padding: 2px 6px; }
+.epage.done { border-color: var(--zc); }
+.epage.done::after { content: 'SEITE VOLL'; position: absolute; right: 8px; top: 8px; font: 12px Silkscreen, monospace; background: var(--zc); color: #120c1c; padding: 2px 6px; }
 .epage header { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
 .epage header .big { width: 64px; height: 64px; display: grid; place-items: center; }
 .epage header canvas { image-rendering: pixelated; }
@@ -72,7 +72,7 @@
 .epage .ezinfo { font-size: .92em; color: var(--ink); }
 .epage .ezinfo small { color: var(--dim); display: block; }
 .epage .bar { display: block; height: 10px; background: #120c1c; outline: 1px solid #3a2a55; margin: 6px 0; }
-.epage .bar i { display: block; height: 100%; background: var(--zc); }
+.epage .bar i { display: block; height: 100%; background: var(--stripe) var(--zc); }
 .stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
 .sticker { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; text-align: center; font-size: .8em; line-height: 1.15; position: relative;
   border: 2px dashed #3a2a55; background: rgba(20,10,36,.55); }
@@ -81,13 +81,13 @@
 @keyframes stickerin { from { transform: scale(0) rotate(-30deg); } }
 .sticker .sic { height: 44px; display: grid; place-items: center; }
 .sticker:not(.got) .sic canvas { filter: brightness(0) opacity(.5); }
-.sticker b { font-family: Silkscreen, monospace; font-weight: normal; font-size: .95em; }
+.sticker b { font-family: Silkscreen, monospace; font-weight: normal; font-size: 12px; }
 .sticker small { color: var(--dim); font-size: .85em; }
 .sticker .sbar { width: 80%; height: 4px; background: #120c1c; }
-.sticker .sbar i { display: block; height: 100%; background: var(--zc); }
+.sticker .sbar i { display: block; height: 100%; background: var(--stripe) var(--zc); }
 .ealbumhead { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .ealbumhead .bar { flex: 1; min-width: 160px; height: 12px; background: #120c1c; outline: 1px solid #3a2a55; }
-.ealbumhead .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb347, #5fd38a, #5aa0ff, #ff4f6d, #b98cff, #ffd23f); }
+.ealbumhead .bar i { display: block; height: 100%; background: var(--stripe) var(--c-full); }
 
 /* ---------- Erfolgs-Vitrine ---------- */
 .vitrine { position: relative; padding: 14px 14px 6px; border: 6px solid #5a3a22; outline: 2px solid #2a160a; background:
@@ -121,7 +121,7 @@
 .vrow small { display: block; color: var(--dim); }
 .vrow canvas { image-rendering: pixelated; }
 .vbar { display: block; height: 5px; margin-top: 3px; background: #0a0612; outline: 1px solid #3a2a55; }
-.vbar i { display: block; height: 100%; background: var(--c); }
+.vbar i { display: block; height: 100%; background: var(--stripe) var(--c); }
 .trophy canvas { image-rendering: pixelated; filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)); }
 .trophy.t3 canvas, .trophy.t4 canvas { animation: trophyshine 2.2s ease-in-out infinite; }
 @keyframes trophyshine { 50% { filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)) drop-shadow(0 0 8px var(--c)) brightness(1.2); } }

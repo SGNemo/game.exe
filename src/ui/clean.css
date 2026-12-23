@@ -10,7 +10,7 @@
 
 /* ---------- Fenster ---------- */
 #panel { padding: 20px 22px 22px; scrollbar-width: thin; scrollbar-color: #7a5bb8 transparent; overscroll-behavior: contain; }
-#panel > .close { right: 12px; top: 12px; width: 40px; min-height: 40px; font-size: 18px; z-index: 2; }
+#panel > .close { right: 12px; top: 12px; width: 40px; min-height: 40px; font-size: 16px; z-index: 2; }
 /* Kopfzeile: Titel immer gleich (weiß, groß), darunter eine ruhige Trennlinie */
 #panel > .close + h2,
 #panel > h2:first-child {
@@ -18,7 +18,7 @@
   font: 24px/1.15 Silkscreen, monospace; color: var(--ink); letter-spacing: .02em;
 }
 #panel > .close + h2 + p { margin-top: -4px; }
-#panel h3 { margin: 20px 0 8px; font: 15px Silkscreen, monospace; color: var(--neon); letter-spacing: .04em; }
+#panel h3 { margin: 20px 0 8px; font: 16px Silkscreen, monospace; color: var(--neon); letter-spacing: .04em; }
 #panel p { line-height: 1.45; }
 /* Knöpfe in Fenstern: eine Höhe, eine Schrift */
 #panel button:not(.close) { min-height: 38px; padding: 4px 14px; }
@@ -65,7 +65,7 @@ body .fusionbox { border: 2px solid var(--line); border-left: var(--strip) solid
 /* ---------- Info-Blase an Gebäuden und Bewohnern ---------- */
 /* Platz rechnet buildinginfo.ts aus (bleibt im Bild, nie über dem HUD) */
 #bldtip { transform: none; width: max-content; max-width: calc(320px * var(--ui)); padding: calc(8px * var(--ui)) calc(12px * var(--ui)); border-color: var(--line2); background: rgba(21,13,36,.97); }
-#bldtip b { font: calc(14px * var(--ui)) Silkscreen, monospace; color: var(--ore); margin-bottom: calc(4px * var(--ui)); padding-bottom: calc(4px * var(--ui)); border-bottom: calc(2px * var(--ui)) solid var(--line); }
+#bldtip b { font: calc(12px * var(--ui)) Silkscreen, monospace; color: var(--ore); margin-bottom: calc(4px * var(--ui)); padding-bottom: calc(4px * var(--ui)); border-bottom: calc(2px * var(--ui)) solid var(--line); }
 #bldtip .bt-btns button { min-height: calc(28px * var(--ui)); padding: calc(2px * var(--ui)) calc(10px * var(--ui)); border-width: calc(2px * var(--ui)); }
 
 /* ---------- Krümel-Status unter dem HUD: eigener ruhiger Kasten statt freier Schrift über der Welt ---------- */
@@ -90,7 +90,7 @@ body .fusionbox { border: 2px solid var(--line); border-left: var(--strip) solid
 #panel .srow .slider input[type=range] { flex: 1 1 100px; min-width: 80px; }
 #panel .srow .slider button { flex: none; }
 #panel:has(.sbox) { width: min(880px, calc((100vw - 32px) / var(--ui))); }
-#panel .srow .slider b { min-width: 0; white-space: nowrap; font-size: 13px; }
+#panel .srow .slider b { min-width: 0; white-space: nowrap; font-size: 12px; }
 
 /* ---------- Erfolge: Zahlen im Balken lesbar (vorher 10 px) ---------- */
 #panel .ach .pbar { height: 16px; }
@@ -104,8 +104,8 @@ body .setchip.done { box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
 /* ---------- Runde 26: eine Knopf-Schrift ----------
    Alle reinen Text-Knöpfe (ohne Bild/Kinder) schreiben in Silkscreen wie Reiter, Schalter und Hauptmenü.
    Gleiche Spezifität wie „button“, also gewinnen Knöpfe mit eigener Größe (Zoom, Schließen, Reiter …). */
-button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 13px; letter-spacing: .03em; line-height: 1.2; }
-.primary { font: 15px Silkscreen, monospace; letter-spacing: .03em; padding: 8px 18px; }
+button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 12px; letter-spacing: .03em; line-height: 1.2; }
+.primary { font: 16px Silkscreen, monospace; letter-spacing: .03em; padding: 8px 18px; }
 #bldtip .bt-btns button, #tipbox .trow button { font-family: Silkscreen, monospace; letter-spacing: .03em; }
 .sc-card button, #donbox button, .packstage .after button { font-family: Silkscreen, monospace; font-size: .85em; letter-spacing: .03em; }
 
@@ -129,7 +129,7 @@ button:not(:has(> *)) { font-family: Silkscreen, monospace; font-size: 13px; let
 #layerbar[hidden] { display: none; }
 #layerbar #lbname { flex: none; }
 #layerbar .lbtrack { flex: 1; min-width: calc(40px * var(--ui)); height: calc(8px * var(--ui)); background: #120b20; box-shadow: inset 0 0 0 calc(1px * var(--ui)) var(--line); position: relative; overflow: hidden; }
-#layerbar .lbtrack i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(90deg, #8f63e0 0 calc(6px * var(--ui)), #7a52c8 calc(6px * var(--ui)) calc(8px * var(--ui))); transition: width .4s; }
+#layerbar .lbtrack i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(rgba(255,255,255,.22) 0 calc(1px * var(--ui)), transparent calc(1px * var(--ui))), repeating-linear-gradient(90deg, transparent 0 calc(6px * var(--ui)), rgba(10,4,24,.3) calc(6px * var(--ui)) calc(8px * var(--ui))) var(--c-prog); transition: width .4s; }
 /* Runde 51: Etappen bei 25/50/75 % */
 #layerbar .lbtrack u { position: absolute; top: 0; bottom: 0; width: calc(4px * var(--ui)); margin-left: calc(-2px * var(--ui)); background: #5a4a7a; box-shadow: 0 0 0 calc(1px * var(--ui)) #120b20; transition: background .4s; }
 #layerbar .lbtrack u.on { background: #ffd166; }
@@ -150,7 +150,7 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 /* Runde 31 (Bewertung: Kugel-Knopf und Ebenen-Leiste verdecken Feld und Brett): Kugel-Knopf schmal,
    lange Zusatzzeile mit „…“ (ganzer Text als Hinweis beim Drüberfahren), etwas durchscheinend. */
 #drop { width: 280px; min-width: 0; max-width: 280px; min-height: 0; padding: 4px 12px 5px; background: rgba(30,18,51,.86); }
-#drop .lbl { font-size: 14px; white-space: nowrap; }
+#drop .lbl { font-size: 12px; white-space: nowrap; }
 #drop small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 
 /* Runde 33: Gem-Abzeichen am Erfolge-Knopf mittig unter dem Knopf, kurz und über den Nachbarn (verschob sich bei großen Zahlen) */
@@ -160,11 +160,11 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 
 /* Runde 37: eine Knopf-Schrift. Schriften liegen jetzt im Spiel (src/fonts.css), damit nie eine
    Ersatz-Schrift auftaucht; die letzten Knöpfe mit Fließtext-Schrift bekommen Silkscreen. */
-.mm-box button.mm-small { font: 13px Silkscreen, monospace; letter-spacing: .03em; }
-.cabbtn b { font: 13px Silkscreen, monospace; letter-spacing: .03em; }
+.mm-box button.mm-small { font: 12px Silkscreen, monospace; letter-spacing: .03em; }
+.cabbtn b { font: 12px Silkscreen, monospace; letter-spacing: .03em; }
 .cabbtn.fresh { animation: none; box-shadow: inset 0 -3px 0 var(--ore), var(--bevel); }
 #savegoal .sg-cost { white-space: nowrap; }
-.awaytile .matico.big { width: 30px; height: 30px; margin: 0; border-width: 4px; box-shadow: inset 0 -6px 0 rgba(0,0,0,.35); }
+.awaytile .matico.big { width: 36px; height: 36px; margin: 0; padding: 0; border: 0; background-color: transparent; background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
 
 /* Runde 43: die Leiste hält ihre Lage nach einem Kauf selbst (anchorRow); der Browser soll nicht zusätzlich verschieben. */
 #upgrades, #panel { overflow-anchor: none; }
@@ -174,7 +174,7 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kb-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; padding: 10px 12px; background: #1e1233;
   border: 2px solid var(--line); border-left: 4px solid var(--line2); clip-path: var(--notch); }
 #panel .kb-head > div { flex: 1; display: grid; gap: 2px; }
-#panel .kb-head b { font: 15px Silkscreen, monospace; letter-spacing: .03em; color: var(--ink); }
+#panel .kb-head b { font: 16px Silkscreen, monospace; letter-spacing: .03em; color: var(--ink); }
 #panel .kb-head small { color: var(--dim); font-size: 14px; }
 #panel .kb-head.kb-ready, #panel .kb-head.kb-wait { border-left-color: #ff9a5a; background: #2a1a2a; }
 #panel .kb-head.kb-ready b, #panel .kb-head.kb-wait b { color: #ffb27a; }
@@ -182,7 +182,7 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kb-shards { color: var(--dim); font-size: 14px; margin: 0 2px 8px; }
 #panel .kb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
 #panel .kb-tabs button { min-height: 34px; padding: 3px 9px; letter-spacing: 0; }
-#panel .kb-tabs button.on { border-color: var(--neon); background: #2a1748; color: #fff; box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
+#panel .kb-tabs button.on { border-color: var(--neon); background: var(--sel); color: #fff; box-shadow: inset 0 -3px 0 var(--neon), var(--bevel); }
 #panel .kb-pane > h3:first-child { margin-top: 2px; }
 /* Runde 46: mehrere Teile in einem Reiter, ruhig getrennt */
 #panel .kb-sec + .kb-sec { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--line); }
@@ -190,13 +190,13 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kb-note { color: var(--dim); margin: 0 0 8px; }
 
 /* Runde 43b: Abkürzung zur Spielstube – ruhiger goldener Schein, wenn Münzen oder Würfe warten (kein Blinken) */
-#btn-stube.waits { border-color: #c8902a; box-shadow: 0 0 8px rgba(255, 209, 102, 0.35); }
+#btn-stube.waits { border-color: #c8902a; }
 #btn-stube.waits em { background: #c8902a; color: #1a1020; }
 /* Runde 44: HUD entrümpelt – seltene Knöpfe im Menü „Mehr“ */
 #btn-more { position: relative; }
 #btn-more .moreico { display: inline-flex; gap: 3px; align-items: center; justify-content: center; height: 20px; }
 #btn-more .moreico i { width: 4px; height: 4px; background: currentColor; box-shadow: 1px 1px 0 #000; }
-#btn-more.on { border-color: var(--accent, #c77dff); background: #2c1a4a; }
+#btn-more.on { border-color: var(--neon); background: var(--sel); }
 #btn-more em.moredot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; min-width: 0; padding: 0; background: #ffe066; border: 2px solid #1b0f30; box-shadow: none; animation: none; }
 #btn-more em.moredot[hidden] { display: none; }
 #moremenu { position: absolute; z-index: 45; width: 230px; padding: 4px; display: grid; gap: 3px; background: #1b0f30; border: 2px solid var(--line); box-shadow: 3px 3px 0 #000; }
@@ -214,13 +214,13 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 /* Hinweis: in der Spielstube wartet etwas (sanft, ohne Blinken) */
 #gamblehint { display: flex; align-items: center; gap: 6px; width: 100%; margin: 3px 0 0; padding: 3px 6px; font: 12px 'Pixelify Sans', sans-serif; text-align: left; color: var(--ink); background: #1b0f30; border: 2px solid var(--line); border-left: 4px solid #ffe066; }
 #gamblehint[hidden] { display: none; }
-#gamblehint i { width: 6px; height: 6px; background: #ffe066; box-shadow: 0 0 4px #ffe06688; flex: 0 0 auto; }
+#gamblehint i { width: 6px; height: 6px; background: #ffe066; flex: 0 0 auto; }
 #gamblehint span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#gamblehint b { font: 11px Silkscreen, monospace; color: #ffe066; }
+#gamblehint b { font: 12px Silkscreen, monospace; color: #ffe066; }
 #gamblehint:hover { border-color: #ffe066; }
 
 /* Runde 44: Erklär-Absätze zeigen nur den ersten Satz, Rest über „mehr“ */
-#panel button.morep { display: inline; margin: 0 0 0 4px; padding: 0 5px; min-height: 0; font: 11px Silkscreen, monospace; color: var(--dim); background: none; border: 1px solid var(--line); box-shadow: none; vertical-align: baseline; }
+#panel button.morep { display: inline; margin: 0 0 0 4px; padding: 0 5px; min-height: 0; font: 12px Silkscreen, monospace; color: var(--dim); background: none; border: 1px solid var(--line); box-shadow: none; vertical-align: baseline; }
 #panel button.morep:hover { color: #ffe066; border-color: #ffe066; }
 #panel button.morep[hidden], #panel .restp[hidden] { display: none; }
 /* Runde 43: Kern-Baum als Pixel-Szene (src/ui/kerntree.ts) */
@@ -241,12 +241,12 @@ body.cine #layerbar, body.intro #layerbar { display: none !important; }
 #panel .kt-ihead small { color: var(--dim); }
 #panel .kt-eff { grid-column: 1; }
 #panel .kt-info .ck-need { grid-column: 1; }
-#panel .kt-info > button { grid-column: 2; grid-row: 1 / span 3; min-width: 150px; }
+#panel .kt-info > button { grid-column: 2; grid-row: 1 / span 3; min-width: 150px; padding-inline: 10px; white-space: nowrap; }
 
 /* ---------- Runde 45: Bereiche der Upgrade-Leiste (Dorf / Mine / Plinko) ---------- */
 #uparea { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 8px 8px 0; border: 2px solid var(--line); background: #140b24; }
 #uparea[hidden] { display: none; }
-#uparea button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 3px 4px; font: 14px Silkscreen, monospace; border: 0; border-right: 2px solid var(--line-soft); background: transparent; color: var(--dim); box-shadow: none; }
+#uparea button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 3px 4px; font: 12px Silkscreen, monospace; border: 0; border-right: 2px solid var(--line-soft); background: transparent; color: var(--dim); box-shadow: none; }
 #uparea button:last-child { border-right: 0; }
 #uparea button[hidden] { display: none; }
 #uparea button .ic12 { width: 20px; height: 20px; opacity: .75; }

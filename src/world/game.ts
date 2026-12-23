@@ -347,6 +347,8 @@ const rnd = Math.random;
  * (viele graben gleichzeitig → vorher lauter flache helle Kacheln). Textur bleibt sichtbar, Kante 1 px weicher.
  */
 const hitTiles = new Map<number, HTMLCanvasElement>();
+/** Runde 53: Stärke des Treffer-Lichts je Pixel-Abstand zum Blockrand (Rand 0, Mitte am hellsten, kein Weiß). */
+const HIT_EDGE = [0, 0.04, 0.08, 0.12, 0.15, 0.17, 0.18];
 /** Leistung: Rand (0,16) und Mitte (0,16 + 0,14) einmal je Größe als Bild, je Treffer 1 Aufruf statt 2. */
 function hitTile(size: number): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
@@ -354,9 +356,18 @@ function hitTile(size: number): HTMLCanvasElement | null {
   if (!c) {
     c = document.createElement('canvas'); c.width = c.height = size;
     const x = c.getContext('2d')!;
-    x.fillStyle = '#fff0d8';
-    x.globalAlpha = 0.16; x.fillRect(0, 0, size, size);
-    x.globalAlpha = 0.30; x.clearRect(1, 1, size - 2, size - 2); x.fillRect(1, 1, size - 2, size - 2);
+    // Runde 53 (Paket Mine: helle Kachelrahmen um grabende Krümel): früher ein volles helles Quadrat mit harter Kante.
+    // Da Krümel ständig zuschlagen, blieb der Block dauerhaft als helle Kachel stehen. Jetzt warmes Licht, das zur Mitte
+    // in Pixel-Stufen zunimmt; Rand und Ecken bleiben unberührt, also kein Rahmen.
+    const id = x.createImageData(size, size), px = id.data, edge = HIT_EDGE.length - 1;
+    for (let yy = 0; yy < size; yy++) for (let xx = 0; xx < size; xx++) {
+      const ex = Math.min(xx, size - 1 - xx), ey = Math.min(yy, size - 1 - yy);
+      const d = Math.min(ex, ey, Math.max(0, ex + ey - 2)) * (16 / size);
+      const a = HIT_EDGE[Math.min(edge, Math.floor(d))];
+      const k = (yy * size + xx) * 4;
+      px[k] = 255; px[k + 1] = 222; px[k + 2] = 170; px[k + 3] = Math.round(a * 255);
+    }
+    x.putImageData(id, 0, 0);
     hitTiles.set(size, c);
   }
   return c;
@@ -369,11 +380,9 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
     ctx.globalAlpha = Math.min(1, fl);
     ctx.drawImage(tile, L, T);
   } else {
-    ctx.fillStyle = '#fff0d8';
-    ctx.globalAlpha = fl * 0.16;
-    ctx.fillRect(L, T, size, size);
-    ctx.globalAlpha = fl * 0.14;
-    ctx.fillRect(L + 1, T + 1, size - 2, size - 2);
+    ctx.fillStyle = '#ffdeaa';
+    ctx.globalAlpha = fl * 0.12;
+    ctx.fillRect(L + 3, T + 3, size - 6, size - 6);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = op;
@@ -5713,14 +5722,8 @@ export class Game {
     const f = this.field, v = this.view;
     if (this.fog.on) this.fog.setLights(this.fogLights());
     if (v.y1 >= GROUND_Y && v.y0 <= f.height) this.fog.draw(ctx, f.left, BLOCK, v.x0, v.x1, f.height);
-    // Tiefen-Markierungen
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.font = '8px Silkscreen, monospace';
-    for (let r = 0; r < f.rows; r += 5) {
-      ctx.fillStyle = '#a08ac8';
-      ctx.fillText(`${f.rowDepth(r)}m`, f.left - 12, r * BLOCK + BLOCK / 2);
-    }
+    // Runde 53 (Stil: jede Angabe nur einmal im Bild): die Tiefe zeigen die Holzschilder am Feldrand
+    // (ambience.renderMine); der alte Text „140M“ lag genau darüber und fällt weg.
     this.expedition.renderUnexplored(ctx);
     this.build.renderMarks(ctx);
   }
