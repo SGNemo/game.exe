@@ -5,7 +5,7 @@
 #weltkraft .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--wk, #a78bff); opacity: .16; transition: width .4s; }
 #weltkraft .wk-ico { grid-row: 1 / 3; }
 #weltkraft canvas { width: calc(40px * var(--ui)); height: calc(36px * var(--ui)); image-rendering: pixelated; display: block; }
-#weltkraft b { font: calc(14px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
+#weltkraft b { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: #fff; white-space: nowrap; }
 #weltkraft small { font: calc(12px * var(--ui))/1.2 Silkscreen, monospace; color: var(--dim); white-space: nowrap; }
 #weltkraft.ready { border-color: var(--ore); }
 #weltkraft.ready small { color: var(--ore); }
