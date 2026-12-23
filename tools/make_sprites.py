@@ -2139,6 +2139,10 @@ def main():
     sprites_zeichen53.add_zeichen53(sheets)
     import sprites_jade53  # Runde 53: Jadegarten-Rückwand ohne Schachbrett, Kristalle mit Facetten
     sprites_jade53.add_jade53(sheets)
+    import sprites_rueckwand53  # Runde 53: Schachbrett-Flecken aus allen Rückwänden
+    sprites_rueckwand53.add_rueckwand53(sheets)
+    import sprites_schloss53  # Runde 53: „zu hart!“ als Schloss statt rotem Quadrat
+    sprites_schloss53.add_schloss53(sheets)
     import sprites_kleinkram53  # Runde 53: Käfig, Flügel, Powerups, Seil, Fach-Feuer mit dunklem Rand, altes Tier-Sheet
     sprites_kleinkram53.add_kleinkram53(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
