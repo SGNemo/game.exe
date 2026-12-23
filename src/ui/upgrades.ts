@@ -2,6 +2,7 @@
 // Damit man den Überblick behält, zeigt jede Kategorie nur, was gerade zählt:
 // gekaufte und bezahlbare Upgrades plus das nächste Ziel. Der Rest steckt in einer „+N weitere“-Zeile,
 // fertige (MAX) Upgrades in einer „N fertig“-Zeile. „Alle“ oben zeigt wieder alles.
+import { __T } from '../lang/t';
 import { coinSplit, oreTxt } from '../coins';
 import { nextTierLevel, roman, shopLevel, tierIndex } from '../data/shop';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
@@ -524,7 +525,7 @@ export class UpgradePanel {
       } else {
         b.appendChild(kindIcon(CATS[c]?.icon ?? 'krumel'));
         const t = document.createElement('span');
-        t.textContent = CATS[c]?.label ?? c;
+        t.textContent = __T(CATS[c]?.label ?? c);
         b.appendChild(t);
       }
       const dot = document.createElement('i');
@@ -714,7 +715,7 @@ export class UpgradePanel {
     if (cur.startsWith('lock:')) this.lockInfo(cur.slice(5));
     for (const c of plan) {
       const bk = c.group.startsWith('b:') ? c.group.slice(2) : '';
-      const body = bk ? this.section(c.group, this.bldName(bk), 'building') : this.section(c.group, CATS[c.group]?.label ?? c.group, CATS[c.group]?.icon ?? 'krumel');
+      const body = bk ? this.section(c.group, this.bldName(bk), 'building') : this.section(c.group, __T(CATS[c.group]?.label ?? c.group), CATS[c.group]?.icon ?? 'krumel');
       for (const def of c.rows) body.appendChild(this.row(def, initial));
       if (c.hidden > 0) {
         const m = document.createElement('button');

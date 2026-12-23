@@ -3,6 +3,7 @@
 // ein aufgeschnittener Würfel, in dem Krümel graben. Die Musik startet mit dem ersten Klick.
 import { openUpdateWindow } from './updatebox';
 import './menu.css';
+import { langRow, wireLang } from './langpick';
 import { drawSprite, hasAnim, sheets } from '../assets';
 import { BACKUP_KEY, loadLocal, SAVE_KEY, type GameState } from '../state';
 import { MenuWorld } from './menuworld';
@@ -325,7 +326,7 @@ function applyUi() {
 function menuSettings() {
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <p>Alles Weitere (Grafik, Kino-Modus, Spielstand-Code) findest du im Spiel unter ${zeichen('zahnrad')}.</p>
+    <p>Alles Weitere (Grafik, Kino-Modus, Spielstand-Code) findest du im Spiel unter ${zeichen('zahnrad')}.</p>${langRow()}
     <h3>Ton</h3>
     <div class="row"><button id="m-mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="m-music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Lautstärke Musik</p>
@@ -341,6 +342,7 @@ function menuSettings() {
     <div class="row seg" id="m-fx">${FX_LEVELS.map(o => `<button data-v="${o.v}" title="${o.hint}" class="${o.v === FX.level ? 'on' : ''}">${o.label}</button>`).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="primary" id="m-ok">Fertig</button></div>`);
   tidySections(p);
+  wireLang(p);
   const okRow = p.querySelector('#m-ok')?.parentElement; if (okRow) p.appendChild(okRow); // Fertig unter die Kästen
   const $ = <T extends HTMLElement>(id: string) => p.querySelector<T>('#' + id)!;
   $('m-mute').addEventListener('click', () => { setMuted(!isMuted()); $('m-mute').textContent = isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'; });
