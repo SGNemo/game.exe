@@ -5,7 +5,8 @@
 // und mehreren Zoomstufen) und Hintergrund-Lichter (dürfen nie auf Fels oder im Nebel leuchten).
 // Runde 49 dazu: Lichter häufen sich bei stehender Zeit nicht an und gehen beim Scrollen nicht an und aus.
 //
-//   npm run build && npm run bildtest [-- --stand=a.json,b.json --dauer=20 --dist=dist --bilder=<ordner>]
+//   npm run build && npm run bildtest [-- --stand=a.json,b.json --dauer=20 --dist=dist --bilder=<ordner> --licht=schoen]
+// BROWSER_PFAD=<datei>: anderer Browser als der von Playwright (auf GitHub: das vorhandene Chrome)
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -106,7 +107,8 @@ function scrollPruefung() {
   [g.camX, g.camY, g.zoom] = alt;
   return [...aus];
 }
-for (const stand of STAENDE) for (const licht of ['schoen', 'einfach']) {
+for (const stand of STAENDE) for (const licht of arg('licht', 'schoen,einfach').split(',')) {
+  const start = Date.now();
   const save = lies(stand); save.lastSave = Date.now(); // ohne Weg-Zeit, sonst liegt ein Fenster über dem Spiel
   const pg = await br.newPage({ viewport: { width: 1600, height: 950 } });
   const fehler = new Map();
@@ -160,7 +162,7 @@ for (const stand of STAENDE) for (const licht of ['schoen', 'einfach']) {
     await zu(); await pg.keyboard.press(taste); await pg.waitForTimeout(2500);
     await pg.screenshot({ path: join(OUT, `${basename(stand, '.json')}-${licht}-${ort}.png`) });
   }
-  console.log(`${fehler.size ? '✗' : '✓'} ${basename(stand)} · Licht ${licht}`);
+  console.log(`${fehler.size ? '✗' : '✓'} ${basename(stand)} · Licht ${licht} · ${Math.round((Date.now() - start) / 1000)} s`);
   for (const [t, n] of fehler) { schlecht++; console.log(`  ${n}× ${t}`); }
   await pg.close();
 }

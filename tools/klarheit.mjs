@@ -2,6 +2,7 @@
 // Spielt feste Test-Spielstände im Browser mit angehaltener Uhr (jedes Bild = 16 ms Spielzeit, egal wie schnell der PC ist)
 // und festem Zufall. Je Stand und Ort: 4 Bilder im Abstand von 1 s und Zahlen. Dazu Bilder direkt vor und nach drei
 // Handgriffen (kaufen, Kugeln einwerfen, Block markieren): sieht man, dass etwas passiert ist?
+// Zwei Läufe mit demselben Build weichen etwa 10 % ab, bei Teilchen und Blitzen auch mehr: kleinere Unterschiede sagen nichts.
 // Die Zahlen allein urteilen nicht (ein ruhiges Bild kann trotzdem zu voll sein). Deshalb entsteht der Ordner
 // `blind/`: gemischte Bildserien ohne Namen, samt Auftrag für einen Agenten, der die Änderung nicht kennt.
 //
@@ -93,9 +94,13 @@ for (const [bau, dir] of BAUTEN) {
     }, JSON.stringify(s));
     await pg.clock.install({ time: JETZT });
     await pg.goto(url);
+    await pg.waitForSelector('[data-a="continue"]');
+    // Uhr schon vor dem Spielstart anhalten: sonst spielt es je nach Tempo des PCs verschieden weit vor, und die Zahlen schwanken stark
+    await pg.clock.pauseAt(await pg.evaluate(() => Date.now()) + 1000);
     await pg.click('[data-a="continue"]');
-    await pg.waitForFunction(() => !!window.game);
-    await pg.waitForTimeout(1500);
+    // window.game ist zuerst die Leinwand mit id="game", deshalb render prüfen
+    for (const bis = performance.now() + 60000; !await pg.evaluate(() => !!window.game?.render);) { if (performance.now() > bis) throw new Error('Spiel startet nicht'); await pg.clock.runFor(16); await new Promise(r => setTimeout(r, 20)); }
+    await pg.evaluate(() => window.__saat(4242));
     // Ab hier läuft die Zeit nur noch auf Befehl. Gezeichnet wird nur, was auch angesehen wird (sonst dauert es ewig).
     await pg.evaluate(() => {
       const g = window.game, echt = g.render.bind(g);
@@ -103,7 +108,6 @@ for (const [bau, dir] of BAUTEN) {
       g.render = c => { if (malen) echt(c); };
       window.__malen = an => { malen = an; };
     });
-    await pg.clock.pauseAt(await pg.evaluate(() => Date.now()) + 1000);
     /** ms Spielzeit weiter; davon nur die letzten Bilder wirklich malen */
     const weiter = async ms => {
       const nah = ms > 100 ? 64 : Math.min(ms, 32);

@@ -32,6 +32,11 @@ jobs:
     name: Bild-Test im Browser
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: # vier Rechner nebeneinander, dort gibt es keine Grafikkarte und das Malen dauert
+        stand: [src/data/menudemo.json, tools/staende/end-2.json.gz]
+        licht: [schoen, einfach]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -40,11 +45,11 @@ jobs:
       # Playwright steht absichtlich nicht in package.json (in der Cloud ist es fest eingebaut); den Browser bringt GitHub mit
       - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
       - run: npx vite build
-      - run: npm run bildtest -- --dauer=8 --bilder=bildtest-bilder
+      - run: npm run bildtest -- --stand=${{ matrix.stand }} --licht=${{ matrix.licht }} --dauer=8 --bilder=bildtest-bilder
         env: { BROWSER_PFAD: /usr/bin/google-chrome }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: bildtest-bilder, path: bildtest-bilder, if-no-files-found: ignore }
+        with: { name: 'bildtest-${{ strategy.job-index }}', path: bildtest-bilder, if-no-files-found: ignore }
 
   version:
     name: Versionsnummer (Hinweis)
