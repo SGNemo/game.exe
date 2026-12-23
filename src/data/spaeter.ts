@@ -1,5 +1,5 @@
 // Runde 51 (Kritiker-Paket 2, Wunsch der Person: Neues besser verteilen). In Stunde 1 bis 3 kamen alle 5 bis 8 Minuten
-// neue Dinge, danach stundenlang kaum etwas. Diese hier kommen darum erst in Lauf 2 bis 5, mitten im Lauf und nicht
+// neue Dinge, danach stundenlang kaum etwas. Diese hier kommen darum erst in Lauf 2 bis 8, mitten im Lauf und nicht
 // zusammen mit dem Geschenk des Kernbruchs. Rein und ohne Importe (nur Typ), damit alle Regeln sie nutzen können.
 // Was ein Spielstand schon hat, bleibt: geprüft wird immer zuerst `s.unlocked`.
 import type { GameState } from '../state';
@@ -16,6 +16,11 @@ export const SPAETER = {
   meister: { kern: 2, tief: 188 },
   vitrine: { kern: 3, tief: 200 },
   denkmal: { kern: 4, tief: 215 },
+  // Runde 54: Lauf 6 bis 8 (data/gaeste.ts). Früh im Lauf, damit man den Rest des Laufs etwas davon hat; und nach einem
+  // Weltenbruch liegt der Kern wieder bei 140 m, tiefer käme man in diesem Lauf nicht mehr hin.
+  kreuz: { kern: 5, tief: 100 },
+  knackkugel: { kern: 6, tief: 110 },
+  echo: { kern: 7, tief: 120 },
 } as const satisfies Record<string, SpaeterDef>;
 export type SpaeterId = keyof typeof SPAETER;
 
@@ -35,4 +40,9 @@ export function spaeterProg(s: GameState, id: SpaeterId): number {
   if (spaeterReif(s, id)) return 1;
   const d = SPAETER[id], n = s.kern?.count || 0;
   return n < d.kern ? 0.5 * (n / d.kern) : Math.min(1, (s.run?.maxDepth || 0) / d.tief);
+}
+/** Runde 54: was in Lauf n (1 = erster) unterwegs dazukommt und noch nicht da ist, flachstes zuerst (Kernbruch-Fenster). */
+export function unterwegs(s: GameState, lauf: number): SpaeterId[] {
+  return (Object.keys(SPAETER) as SpaeterId[]).filter(id => SPAETER[id].kern === lauf - 1 && !s.unlocked?.[id])
+    .sort((a, b) => SPAETER[a].tief - SPAETER[b].tief);
 }

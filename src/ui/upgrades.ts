@@ -945,6 +945,12 @@ export class UpgradePanel {
     // Runde 15: Meilenstein (Stern/Krone) gleich hier feiern, nicht erst beim nächsten update()
     this.msCheck(def, lvl, lvl + n, row);
     if (row) row.lastLvl = lvl + n;
+    // Runde 54 (Wunsch der Person: mehr Wirkung): der Kauf läuft als Welle durch die Mine bzw. das Nagelbrett
+    if (!def.autoOf) {
+      const tab = this.placeOf(def).tab, stark = lvl === 0 || lvl + n >= hardMax(s, def) || msCrossed(lvl, lvl + n, def.max).length > 0;
+      if (tab === 'board') this.game.wucht.kauf('brett', stark);
+      else if (tab === 'krumel' || tab === 'feld' || tab === 'kampf' || this.placeOf(def).cat === 'b:smithy') this.game.wucht.kauf('mine', stark);
+    }
     // Runde 15: Gebäude neu gebaut: Konfetti am Gebäude im Dorf und Meldung
     if (lvl === 0 && FUNCTION_BUILDINGS.includes(def.id)) {
       this.game.village.placeParty(def.id, '#ffd166', true);
@@ -989,7 +995,7 @@ export class UpgradePanel {
   /** Runde 15: Stern/Krone und Fortschrittsbalken einer Zeile; merkt Stufen-Sprünge (auch durch Automatik). */
   private msShow(r: Row, lvl: number) {
     const max = r.def.max;
-    if (r.lastLvl !== undefined && lvl > r.lastLvl) this.msCheck(r.def, r.lastLvl, lvl, r);
+    if (r.lastLvl !== undefined && lvl > r.lastLvl) this.msCheck(r.def, r.lastLvl, lvl, r, true);
     r.lastLvl = lvl;
     if (r.def.autoOf || r.def.group === 'Automatik') { if (r.mbar) r.mbar.hidden = true; return; }
     const rank = msRank(lvl, max);
@@ -1022,11 +1028,16 @@ export class UpgradePanel {
   }
 
   /** Runde 15: Meilenstein erreicht? Funken und Schriftzug an der Zeile, Konfetti am Ort im Dorf, eine gesammelte Meldung. */
-  private msCheck(def: UpgradeDef, before: number, after: number, row?: Row) {
+  private msCheck(def: UpgradeDef, before: number, after: number, row?: Row, auto = false) {
     if (def.autoOf || def.group === 'Automatik') return;
     const hit = msCrossed(before, after, def.max);
     if (!hit.length) return;
     const rank = msRank(after, def.max), crown = isCrown(rank, def.max), look = msLook(rank, def.max);
+    // Runde 54: Sterne aus Automatik-Käufen stehen nur im Verlauf, gefeiert wird erst die Krone
+    if (auto && !crown) {
+      this.game.rewards.toast({ text: `${def.name}: ${look.name}-Stern`, sub: `Meilenstein Lv ${hit[hit.length - 1]}`, color: look.color, icon: 'feat', quiet: true });
+      return;
+    }
     if (row && row.el.offsetParent) {
       sparks(row.el, crown ? 30 : 22, [look.color, look.glow, '#ffffff']);
       bump(row.el, 'msup');

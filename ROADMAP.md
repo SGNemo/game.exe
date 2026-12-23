@@ -15,6 +15,10 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
+## Runde 54: Lauf 6 bis 8 mit Eigenem (fertig, v0.10.413)
+- Schatzkreuz (Lauf 6), Knackkugel (Lauf 7), Echo-Krümel (Lauf 8): klein, von selbst, Klick bringt mehr. Kernbruch-Fenster zeigt, was im nächsten Lauf unterwegs kommt.
+- Ideen: Lauf 9 und 10, seltene goldene Knackkugel, Echo mit den Lieblings-Krümeln des alten Laufs.
+
 ## Runde 51: Stollenkarte, jede Gegend mit Eigenem (fertig)
 - Fertig: Goldkäfer, Monster-Eier, Sporenpilze, Runen-Truhe, Pulverfässer mit Lunte, Kristallblumen, Teekessel und Riesenwurzel. Alles läuft von selbst, ein Klick bringt mehr. Auf der Karte steht, wofür die Gegend gerade gut ist.
 - Ideen: seltene Doppel-Gegend mit zwei Dingen, ein Andenken je Gegend, Gegenden nur in neuen Welten.
@@ -33,7 +37,6 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 
 - Stunde 1 bis 3 war zu voll. Sternenhimmel kommt kurz vor dem 1. Kernbruch, Portale, Glücksrad, Doppelt oder nichts, Wunschbrunnen, Meister-Siegel, Vitrine und Denkmäler in Lauf 2 bis 5.
 - Alte Spielstände behalten alles, was schon da war.
-- Ideen: im Kernbruch-Fenster zeigen, was im nächsten Lauf unterwegs dazukommt; Lauf 6 bis 8 brauchen noch eigene neue Dinge.
 
 ## Runde 49: Expedition, Kuriositäten, Erfolge (fertig, v0.10.336)
 

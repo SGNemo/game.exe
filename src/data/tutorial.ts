@@ -123,6 +123,9 @@ export const UNLOCK_TIPS: TipDef[] = [
   neu('meister', 'Lange Ziele über viele Läufe. Jedes Siegel bringt Splitter.', 'Knopf „Kern“', ['#btn-kern']),
   neu('tiefkern', 'Unter dem Nagelbrett liegt jetzt ein zweites, geschenkt. Im Kern-Baum gibt es neue Äste.', 'Unter dem Nagelbrett', ['world:board', '#btn-kern'], { cam: 'board' }),
   neu('denkmal', 'Denkmäler wachsen mit langen Zielen. Jede Stufe bringt Splitter.', 'Im Dorf, oder Knopf „Kern“', ['world:village', '#btn-kern']),
+  neu('kreuz', 'Unter dem roten Kreuz steckt eine Kiste. Dein Klick holt dreimal so viel heraus.', 'Im Feld, am roten Kreuz', ['world:field']),
+  neu('knackkugel', 'Klick auf die Steinkugel, wenn sie fällt. Jeder Riss bringt mehr Gold.', 'Am Nagelbrett', ['world:board'], { cam: 'board' }),
+  neu('echo', 'Feuere die Echo-Krümel mit einem Klick an, dann graben sie dreimal so stark.', 'Im Feld', ['world:field']),
 ];
 
 /** Neue Hürden: etwas hält auf, der Tipp sagt in einem Satz, was hilft. */

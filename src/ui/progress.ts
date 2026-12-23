@@ -5,7 +5,7 @@ import { canKernbruch, claimGoals, currentGoal, doKernbruch, goalAt, goalLock, g
 import { bindDenkmalSection, bindMeisterSection, denkmalSectionHtml, meisterSectionHtml } from './endgame';
 import { fmt } from '../format';
 import { echoShare } from '../data/endgame';
-import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOpen, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, MEMORY_COST, nextAutomation, TAILWIND_MAX, tailwindDepth } from '../data/unlocks';
+import { AUTO_MAX, AUTO_TIER_COLORS, AUTO_TIERS, autoLevel, autoLevelText, AUTOMATIONS, automationsOpen, automationsOwned, autoUpCost, buyAutoLevel, isUnlocked, MEMORY_COST, nextAutomation, TAILWIND_MAX, tailwindDepth, UNLOCK_BY_ID } from '../data/unlocks';
 import { drawSprite, hasAnim, spriteCanvas } from '../assets';
 import { bindChronicle, chronicleHtml, openRecap } from './recap';
 import { loopCanvas } from './packs';
@@ -16,7 +16,9 @@ import { bindWeltSection, weltSectionHtml, weltTabShown } from './weltbruch';
 import type { Game } from '../world/game';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
-import { KERN_WEG } from '../data/kernweg';
+import type { GameState } from '../state';
+import { KERN_WEG, UNTERWEGS } from '../data/kernweg';
+import { SPAETER, unterwegs, type SpaeterId } from '../data/spaeter';
 import './stollenkarte.css';
 import { zeichen } from './zeichen';
 
@@ -98,6 +100,14 @@ function kernWegHtml(count: number): string {
   }).join('')}</div>`;
 }
 
+/** Runde 54: was in diesem (wartenden) oder im nächsten Lauf unterwegs dazukommt. Steht über den Reitern, damit man es immer sieht. */
+function unterwegsHtml(s: GameState, hold: boolean): string {
+  const lauf = s.kern.count + (hold ? 1 : 2), ids = unterwegs(s, lauf);
+  if (!ids.length || (!hold && !s.unlocked?.kernblick)) return '';
+  return `<div class="kb-unterwegs"><i>${hold ? 'In diesem Lauf' : 'Im nächsten Lauf'} unterwegs</i>${ids.map(id =>
+    `<div><span data-uw="${id}"></span><p><b>${esc(UNLOCK_BY_ID[id].name)}</b> <em>ab ${SPAETER[id].tief} m</em><small>${esc(UNTERWEGS[id].text)}</small></p></div>`).join('')}</div>`;
+}
+
 export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const s = game.s;
   const gain = kernGain(s);
@@ -146,6 +156,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const p = openModal(`
     <h2>Kernbruch</h2>
     ${head}
+    ${unterwegsHtml(s, hold)}
     <div class="kb-shards">${shardsLine()}</div>
     <nav class="kb-tabs">${tabs.filter(t => t[2]).map(([id, name]) => `<button data-kt="${id}" class="${id === kernTab ? 'on' : ''}">${name}</button>`).join('')}</nav>
     ${pane('lauf', sec(kernWegHtml(s.kern.count), hold ? '' : `<h3>Kernbruch</h3>
@@ -172,6 +183,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const tree = p.querySelector<HTMLElement>('#kerntree');
   if (tree) mountKernTree(game, tree, () => { if (kshards) kshards.textContent = shardsLine(); });
   for (const x of p.querySelectorAll<HTMLElement>('[data-kw]')) x.appendChild(spriteCanvas('karte_icon', x.dataset.kw!, 2));
+  for (const x of p.querySelectorAll<HTMLElement>('[data-uw]')) x.appendChild(spriteCanvas(...UNTERWEGS[x.dataset.uw as SpaeterId].icon));
   bindMeisterSection(p);
   bindDenkmalSection(p);
   bindWeltSection(game, p, () => openKernMenu(game, 'welt'));

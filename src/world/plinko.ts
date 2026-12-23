@@ -25,7 +25,7 @@ import { drawPixelArc, drawPixelPath, pixelFrame } from './marks';
 import { glowPx } from './glow';
 import { coinBurst, guestPlays, LEAVE_COINS, mayAutoPlay, slotNearMiss, streakText } from '../data/gamblehand';
 
-export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet' | 'laterne' | 'igel';
+export type BallKind = '' | 'gold' | 'bomb' | 'bounce' | 'giant' | 'rainbow' | 'lucky' | 'mini' | 'schatz' | 'komet' | 'laterne' | 'igel' | 'knack';
 export interface Ball {
   x: number; y: number; px: number; py: number; vx: number; vy: number;
   value: number; ore: string; kind: BallKind; r: number;
@@ -45,6 +45,8 @@ export interface Ball {
   bonus?: boolean;
   /** Runde 48 Laternen-Kugel: angeklickt (heller) und Zuwachs bisher (Anteil des Grundwerts) */
   hell?: boolean; lg?: number;
+  /** Runde 54 Knackkugel: Risse (3 = offen) und davon von Hand geklickt */
+  riss?: number; rissHand?: number;
 }
 /** 0 normal, 1 Gold, 2 Teiler, 3 Sprung, 4 Klee, 5 Portal, 6 Kugelregen, 7 Stern, 8 Blitz (Runde 10), 9 Kette, 10 Drehkreuz, 11 Glocke (Runde 16) */
 export type PegType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
@@ -280,7 +282,7 @@ export class PlinkoExtras {
   lastHit: 'ziel' | 'slot' | null = null;
   click(wx: number, wy: number): boolean {
     this.lastHit = 'ziel';
-    if (this.sonder.click(wx, wy) || this.ziel.click(wx, wy)) return true;
+    if (this.g.gaeste.clickBall(wx, wy) || this.sonder.click(wx, wy) || this.ziel.click(wx, wy)) return true;
     this.lastHit = null;
     if (!this.slotOn()) return false;
     const { cx: sx, cy: sy, h, w } = this.slotBox();
@@ -579,6 +581,7 @@ export class PlinkoExtras {
     if (b.kind === 'lucky') return { anim: 'lucky', scale: 1, tint: hasAnim('ball', 'lucky') ? undefined : '#f4f0ff' };
     if (b.kind === 'mini') return { anim: b.ore, scale: 0.6, tint: '#6fe0ff' };
     if (b.kind === 'laterne') return { anim: 'gold', scale: 1, tint: '#ffc86a' };
+    if (b.kind === 'knack') return { anim: 'gold', scale: 1.4, tint: '#a898a8' };
     if (b.kind === 'igel') return { anim: b.ore, scale: 1.15, tint: '#b0845a' };
     if (b.kind === 'schatz') return { anim: hasAnim('ball', 'schatz') ? 'schatz' : 'gold', scale: 1.15, tint: hasAnim('ball', 'schatz') ? undefined : Math.floor(t * 5) % 2 ? '#ffd25a' : '#fff2b0' };
     if (b.kind === 'komet') return { anim: hasAnim('ball', 'komet') ? ((b.kHits || 0) >= 3 && hasAnim('ball', 'komet_hot') ? 'komet_hot' : 'komet') : b.ore, scale: 1.15, tint: hasAnim('ball', 'komet') ? undefined : (b.kHits || 0) >= 3 ? '#ffe066' : '#ff7a3c' };
@@ -597,6 +600,7 @@ export class PlinkoExtras {
       case 'schatz': return '#ffd25a';
       case 'laterne': return '#ffc86a';
       case 'igel': return '#b0845a';
+      case 'knack': return (b.riss ?? 0) >= 3 ? '#ffc850' : '#8c7a90';
       case 'komet': return (b.kHits || 0) >= 3 ? '#ffe066' : '#ff6a2a';
       default: return BALL_COLOR[b.ore] ?? '#d8d0f0';
     }

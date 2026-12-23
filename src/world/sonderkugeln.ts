@@ -122,6 +122,8 @@ export class Sonderkugeln {
 
   /** Nächste eingeworfene Kugel wird zur Sonderkugel, wenn ein Zeitgeber voll ist (Laterne zuerst). */
   take(value: number): { kind: BallKind; value: number; r: number } | null {
+    const knack = this.g.gaeste.takeBall(value); // Runde 54
+    if (knack) return knack;
     const s = this.st;
     const le = laterneEvery(this.lvL), ie = igelEvery(this.lvI);
     if (le > 0 && s.lt >= le) { s.lt = 0; s.n++; this.told.laterne = false; return { kind: 'laterne', value, r: 3.5 }; }
