@@ -7,8 +7,8 @@ describe('Weniger Kugeln, mehr Wirkung (Runde 52)', () => {
       expect(ballRate(rate)).toBeLessThanOrEqual(BALL_RATE_MAX);
       expect(ballRate(rate) * ballLoad(rate)).toBeGreaterThanOrEqual(rate - 1e-9);
     }
-    expect(ballLoad(5)).toBe(1);
-    expect(ballLoad(75)).toBe(13);
+    expect(ballLoad(4)).toBe(1);
+    expect(ballLoad(75)).toBe(15);
   });
   it('schwere Kugel würfelt wie mehrere (gleicher Erwartungswert)', () => {
     const N = 20000;

@@ -151,7 +151,7 @@ export const BALL_BUNDLE = 3;
  * höchstens so viele Kugeln je Sekunde rollen neu aufs Brett. Kommt mehr, trägt eine Kugel mehrere (Gewicht `wt`),
  * der Wert bleibt gleich. Mid kommen ~3 je Sekunde (unverändert), spät waren es 25 und mehr.
  */
-export const BALL_RATE_MAX = Number((globalThis as { SIM_BALLRATE?: number }).SIM_BALLRATE) || 6;
+export const BALL_RATE_MAX = Number((globalThis as { SIM_BALLRATE?: number }).SIM_BALLRATE) || 5;
 /** Wie viele Kugel-Einheiten eine neue Kugel höchstens trägt: so viele, dass das Einwurf-Tempo erhalten bleibt. */
 export const ballLoad = (dropRate: number) => Math.max(1, Math.ceil(dropRate / BALL_RATE_MAX - 1e-9));
 /** Neue Kugeln je Sekunde beim Einwerfen. */
