@@ -358,7 +358,8 @@ textarea { width: 100%; min-height: 80px; background: #120e1c; color: var(--ink)
 #goal { border-radius: 0; clip-path: var(--notch); box-shadow: var(--bevel); background: rgba(12,7,22,.9); }
 #goal .bar { border-radius: 0; border: 2px solid #000; box-sizing: content-box; }
 #goal .bar i { background: var(--stripe) var(--c-goal); }
-.kernico { border-radius: 0; clip-path: polygon(0 6px, 2px 6px, 2px 4px, 4px 4px, 4px 2px, 6px 2px, 6px 0, 10px 0, 10px 2px, 12px 2px, 12px 4px, 14px 4px, 14px 6px, 16px 6px, 16px 10px, 14px 10px, 14px 12px, 12px 12px, 12px 14px, 10px 14px, 10px 16px, 6px 16px, 6px 14px, 4px 14px, 4px 12px, 2px 12px, 2px 10px, 0 10px); }
+.kernico { border-radius: 0; clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, 12px 0, 12px 2px, 14px 2px, 14px 4px, 16px 4px, 16px 12px, 14px 12px, 14px 14px, 12px 14px, 12px 16px, 4px 16px, 4px 14px, 2px 14px, 2px 12px, 0 12px); }
+#hudbtns #btn-ultra > :first-child { margin: 2px 0; }
 #uptabs .ic12 { width: 20px; height: 20px; }
 .cat > .hd .ic12 { width: 20px; height: 20px; }
 /* ---------- Packs Runde 2: Öffnen ohne Fenster, große Drops ---------- */
