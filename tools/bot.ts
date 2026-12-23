@@ -48,7 +48,7 @@ if (process.env.BOT_DATUM !== 'echt') {
 const mem: Record<string, string> = {};
 (globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? '1', setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, key: () => null, length: 0 };
 (globalThis as any).window = globalThis;
-for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP', 'PW', 'PR', 'PD', 'KSTEP', 'RH']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
+for (const k of ['STEP', 'OVERCAP', 'REACH', 'HPG', 'HPZ', 'OREEXP', 'PW', 'PR', 'PD', 'KSTEP', 'RH', 'BALLRATE']) if (process.env[k]) (globalThis as any)['SIM_' + k] = k === 'HPZ' ? process.env[k] : Number(process.env[k]);
 
 const { newState, serialize } = await import('../src/state');
 const { writeFileSync, readFileSync, existsSync, mkdirSync } = await import('node:fs');
@@ -456,6 +456,7 @@ const line = () => `Tiefe ${s.run.maxDepth} m · Erz ${fmt(s.ore)} · Rate ${fmt
 
 // ---------- Klumpen-Messung (CLUMP=1): wie dicht arbeiten die Krümel beieinander? ----------
 const CLUMP = !!process.env.CLUMP;
+let kugelE = 0, kugelNext = 0, kugelN = 0, kugelSp = 0, kugelSum = 0, kugelCnt = 0, kugelMax = 0;
 let kcountNext = 0;
 let clumpNext = 600;
 const stackKinds: Record<string, number> = {};
@@ -539,6 +540,12 @@ try {
     g.update(DT);
     t += DT;
     if (CLUMP && t >= clumpNext) { clumpNext = t + 30; sampleClump(); }
+    if (process.env.KUGELN) { kugelSum += g.balls.length; kugelCnt++; kugelMax = Math.max(kugelMax, g.balls.length); }
+    if (process.env.KUGELN && t >= kugelNext) { // Runde 52: wie voll ist das Nagelbrett (Kugeln je s, auf dem Brett, Gewicht)
+      const n = s.totals.balls, sp = g.spawnCount;
+      if (kugelNext > 0) console.log(`KUGELN ${fmtTime(t)} t ${s.run.maxDepth}m kern ${s.kern.count} rollen/s ${((n - kugelN) / 300).toFixed(1)} erz ${fmt(s.totals.ore - kugelE)} neu/s ${((sp - kugelSp) / 300).toFixed(1)} brett ⌀${(kugelSum / Math.max(1, kugelCnt)).toFixed(0)} max ${kugelMax} rate ${fmt(s.oreRate)} splitter ${fmt(s.shards)}`);
+      kugelNext = t + 300; kugelN = n; kugelSp = sp; kugelE = s.totals.ore; kugelSum = 0; kugelCnt = 0; kugelMax = 0;
+    }
     if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
     if (!away) activeT += DT;
     if (!away) handTick(DT);
