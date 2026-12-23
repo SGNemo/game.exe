@@ -146,6 +146,28 @@ export const SPRING_STALL_BOOST = 4;
  */
 export const BALL_BUNDLE = 3;
 
+/**
+ * Runde 52 (Wunsch der Person: Brett im Late zu voll, „weniger Kugeln mit mehr Impact, viel langsamer hochskalieren“):
+ * höchstens so viele Kugeln je Sekunde rollen neu aufs Brett. Kommt mehr, trägt eine Kugel mehrere (Gewicht `wt`),
+ * der Wert bleibt gleich. Mid kommen ~3 je Sekunde (unverändert), spät waren es 25 und mehr.
+ */
+export const BALL_RATE_MAX = Number((globalThis as { SIM_BALLRATE?: number }).SIM_BALLRATE) || 5;
+/** Wie viele Kugel-Einheiten eine neue Kugel höchstens trägt: so viele, dass das Einwurf-Tempo erhalten bleibt. */
+export const ballLoad = (dropRate: number) => Math.max(1, Math.ceil(dropRate / BALL_RATE_MAX - 1e-9));
+/** Neue Kugeln je Sekunde beim Einwerfen. */
+export const ballRate = (dropRate: number) => Math.min(dropRate, BALL_RATE_MAX);
+/**
+ * Zufall je Kugel bei schweren Kugeln: zählt wie `wt` einzelne Würfe mit Chance `p` (gleicher Erwartungswert),
+ * mit nur einer Zufallszahl `r`. Gibt die Zahl der Treffer zurück.
+ */
+export function wroll(p: number, wt: number, r: number): number {
+  const e = Math.max(0, p) * Math.max(1, wt);
+  const n = Math.floor(e);
+  return n + (r < e - n ? 1 : 0);
+}
+/** Wie groß eine schwere Kugel aussieht (nur Bild, die Physik bleibt gleich). */
+export const ballLook = (wt = 1) => wt >= 6 ? 1.3 : wt >= 3 ? 1.15 : 1;
+
 /** Kugel-Trichter: Abstand zwischen zwei automatischen Einwürfen. */
 export { autoDropEvery };
 
