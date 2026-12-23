@@ -6,6 +6,7 @@ const panel = () => document.getElementById('panel')!;
 let onClose: (() => void) | null = null;
 
 import { sfx } from '../sfx';
+import { zeichen } from './zeichen';
 
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -28,7 +29,7 @@ export function openModal(html: string, closable = true, closeCb?: () => void): 
   // Runde 33 (Fehler der Person „Wundergalerie lässt sich nicht scrollen“): Sonder-Klassen eines vorigen Fensters
   // (z. B. Verlauf `logpanel` mit overflow: hidden) blieben am Fenster hängen, danach scrollte kein Fenster mehr.
   p.className = '';
-  p.innerHTML = (closable ? '<button class="close" aria-label="Schließen">✕</button>' : '') + html;
+  p.innerHTML = (closable ? '<button class="close" aria-label="Schließen">' + zeichen('kreuz', 1, 2) + '</button>' : '') + html;
   overlay().hidden = false;
   // Neues Fenster immer oben anfangen: sonst behält das Fenster die Scroll-Stelle des vorigen (z. B. Packs öffnete unten im Album)
   p.scrollTop = keep;

@@ -14,6 +14,7 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { esc, isModalOpen, openModal } from './modal';
+import { zeichen } from './zeichen';
 
 let game: Game;
 let btn: HTMLButtonElement | null = null;
@@ -92,11 +93,11 @@ function updateChalHud(g: Game) {
   const nx = nextChalTier(s);
   const d = s.run.maxDepth;
   let html: string;
-  if (!nx) html = `<b>★ ${esc(c.name)}</b><span>alle Stufen geschafft!</span>`;
+  if (!nx) html = `<b>${zeichen('stern')} ${esc(c.name)}</b><span>alle Stufen geschafft!</span>`;
   else {
     const from = nx.tier > 1 ? CHAL_TIERS[nx.tier - 2] : 0;
     const prog = Math.max(0, Math.min(1, (d - from) / (nx.depth - from)));
-    html = `<b>★ ${esc(c.name)}</b><span>Stufe ${nx.tier}: ${nx.depth} m (${d} m)</span><span class="bar"><i style="width:${Math.round(prog * 100)}%"></i></span>`;
+    html = `<b>${zeichen('stern')} ${esc(c.name)}</b><span>Stufe ${nx.tier}: ${nx.depth} m (${d} m)</span><span class="bar"><i style="width:${Math.round(prog * 100)}%"></i></span>`;
   }
   if (chalBox.innerHTML !== html) chalBox.innerHTML = html;
   chalBox.hidden = false;

@@ -11,6 +11,7 @@ import { sfx } from '../sfx';
 import { oreTxt } from '../coins';
 import { fmt } from '../format';
 import './boons.css';
+import { zeichen } from './zeichen';
 
 // Runde 44 (Detail-Runde): je Farbe hell/mittel/dunkel, Licht oben links, Schatten unten rechts
 const PAL: Record<string, string> = {
@@ -79,7 +80,7 @@ function setTags(id: string, have: Record<string, number>): string {
   return setsOf(id).map(t => {
     const done = setDone(t, have);
     const n = setCount(t, { ...have, [id]: 1 });
-    return `<span class="bset${done ? ' done' : n >= t.ids.length ? ' full' : ''}" title="${esc(t.text)}">Set ${esc(t.name)} ${done ? '✓' : `${n}/${t.ids.length}`}</span>`;
+    return `<span class="bset${done ? ' done' : n >= t.ids.length ? ' full' : ''}" title="${esc(t.text)}">Set ${esc(t.name)} ${done ? zeichen('haken') : `${n}/${t.ids.length}`}</span>`;
   }).join('');
 }
 
@@ -154,7 +155,7 @@ function fillIcons(root: HTMLElement) {
 const BADGE: Record<string, string> = { trupp: 'solo', stein: 'hart', mager: 'dunkel', brett: 'chain', zelt: 'flag', hand: 'tempo' };
 const themePic = (t: { icon: string; rule?: string }, sm = '') => `<span class="bpic${sm}" ${t.rule ? `data-badge="${BADGE[t.rule] ?? 'flag'}"` : `data-icon="${t.icon}"`}></span>`;
 const pctKern = Math.round(HARD_KERN * 100);
-const starsHtml = (n: number) => `<span class="hstars" title="${n} von ${CHAL_TIERS.length} Stufen geschafft"><i>${'★'.repeat(n)}</i>${'★'.repeat(CHAL_TIERS.length - n)}</span>`;
+const starsHtml = (n: number) => `<span class="hstars" title="${n} von ${CHAL_TIERS.length} Stufen geschafft"><i>${zeichen('stern', n)}</i>${zeichen('stern_leer', CHAL_TIERS.length - n)}</span>`;
 /** Was die nächste noch nie geschaffte Stufe einmalig bringt. */
 function firstReward(best: number): string {
   return best < CHAL_TIERS.length ? `Bei ${CHAL_TIERS[best]} m: +${CHAL_SHARDS[best]} Kernsplitter, +${CHAL_GEMS[best]} Gems` : 'Alle Stufen geschafft';
@@ -170,8 +171,8 @@ function hardCardInner(game: Game, rule: string): string {
 function hardListHtml(game: Game): string {
   const s = game.s;
   if (s.kern.count < 1) return '';
-  const titles = CHAL_TITLES.map(x => `${TITLE_BY_ID[x.id]?.name ?? x.id} (${x.need} ★)`).join(', ');
-  return `<h3>Schwere Themen <span class="hsum">${chalStars(s)} von ${HARD_THEMES.length * CHAL_TIERS.length} ★</span></h3>
+  const titles = CHAL_TITLES.map(x => `${TITLE_BY_ID[x.id]?.name ?? x.id} (${x.need} ${zeichen('stern')})`).join(', ');
+  return `<h3>Schwere Themen <span class="hsum">${chalStars(s)} von ${HARD_THEMES.length * CHAL_TIERS.length} ${zeichen('stern')}</span></h3>
     <div class="hlist">${HARD_THEMES.map(t => {
       const best = s.chal.best[t.rule!] || 0;
       return `<div class="hrow${s.chal.cur === t.rule ? ' on' : ''}" title="${esc(t.text)}">${themePic(t, ' sm')}<b>${esc(t.name)}</b>${starsHtml(best)}<small>${firstReward(best)}</small></div>`;

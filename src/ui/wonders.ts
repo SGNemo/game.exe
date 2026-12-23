@@ -7,6 +7,7 @@ import { pct } from '../format';
 import type { GameState } from '../state';
 import { wonderAnim, wonderImage } from '../world/wonders';
 import { esc, openModal } from './modal';
+import { zeichen } from './zeichen';
 
 const SEEN_KEY = 'kb-wonders-seen';
 const seenCount = () => { try { return Number(localStorage.getItem(SEEN_KEY)) || 0; } catch { return 0; } };
@@ -22,7 +23,7 @@ export function galleryButton(s: GameState, onOpen: () => void): HTMLElement | n
   const fresh = wondersFresh(s);
   const b = document.createElement('button');
   b.className = 'cabbtn wonbtn' + (fresh ? ' fresh' : '');
-  b.innerHTML = `<span class="cico">✦</span>Wunder-Galerie <b>${n} / ${WONDERS.length}</b>${fresh ? '<em>NEU</em>' : ''}`;
+  b.innerHTML = `<span class="cico">${zeichen('funke', 1, 2)}</span>Wunder-Galerie <b>${n} / ${WONDERS.length}</b>${fresh ? '<em>NEU</em>' : ''}`;
   b.addEventListener('click', onOpen);
   return b;
 }
@@ -57,7 +58,7 @@ export function openGallery(s: GameState, back?: () => void) {
     el.style.setProperty('--cc', gold ? '#ffd04d' : d.color);
     el.style.setProperty('--tilt', `${(((i * 7) % 5) - 2) * 0.4}deg`);
     el.innerHTML = `<div class="cpic"></div><div class="ctext">
-      <h3>${found ? esc(d.name) : '???'}${gold ? ' <span class="wgold">★ golden</span>' : ''}</h3>
+      <h3>${found ? esc(d.name) : '???'}${gold ? ` <span class="wgold">${zeichen('stern')} golden</span>` : ''}</h3>
       <p>${found ? esc(d.sub) : `Schläft irgendwo ab ${d.from} m Tiefe.`}</p>
     </div>`;
     const cv = picture(d.id, gold, found);
