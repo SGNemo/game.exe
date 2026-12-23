@@ -57,7 +57,7 @@ export const CURIOS: CurioDef[] = [
   // Super-Mario-Fragezeichenblock
   { id: 'frageblock', name: '?-Block', where: 'dig', minDepth: 25, color: '#ffd04d', shout: 'PLING!',
     hint: 'Steckt irgendwo in den oberen Stollen.',
-    text: 'Ein Block mit einem Fragezeichen drauf. {name} hüpfte von unten dagegen, und eine einzelne Münze sprang heraus. Seitdem hüpft {name} gegen jede Decke.' },
+    text: 'Ein goldener Block mit einem Fragezeichen drauf. Eine Ecke ist abgebissen. {name} hüpfte von unten dagegen, und eine einzelne Münze sprang heraus. Seitdem hüpft {name} gegen jede Decke.' },
   // Zelda: „It's dangerous to go alone“
   { id: 'holzschwert', name: 'Holzschwert vom Alten', where: 'dig', minDepth: 30, color: '#e0a060',
     hint: 'Jemand wartet in einer stillen Nische auf Besuch.',
@@ -65,7 +65,7 @@ export const CURIOS: CurioDef[] = [
   // Minecraft-Creeper
   { id: 'zischblock', name: 'Zischender Block', where: 'dig', minDepth: 35, color: '#5cf07a', shout: 'Sssss…',
     hint: 'Ein grüner Block, der Geräusche macht?',
-    text: 'Ein grüner Block mit traurigem Gesicht. Er machte „Sssss…“ und alle Krümel rannten weg. Dann passierte nichts. Er wollte nur reden. {name} besucht ihn jetzt jeden Abend.' },
+    text: 'Ein grüner Block mit traurigem Gesicht und einer dicken Träne. Er machte „Sssss…“ und alle Krümel rannten weg. Dann passierte nichts. Er wollte nur reden. {name} besucht ihn jetzt jeden Abend.' },
   // Per Anhalter durch die Galaxis: 42, Handtuch, „Keine Panik“
   { id: 'handtuch', name: 'Ordentliches Handtuch', where: 'dig', at: 42, color: '#5aa2ff',
     hint: 'Auf einer ganz bestimmten Tiefe. Die Antwort auf alles.',
@@ -119,7 +119,7 @@ export const CURIOS: CurioDef[] = [
   // Pokémon: rot-weißer Fangball, wackelt dreimal
   { id: 'fangkugel', name: 'Rot-weiße Kugel', where: 'dig', minDepth: 120, color: '#ff5a5a', shout: 'wackel … wackel … klick!',
     hint: 'Eine Kugel, die wackelt. Zweifarbig.',
-    text: 'Eine rot-weiße Kugel mit Pilztupfen und einem Knopf in der Mitte. Der Knopf ist ein Keks. Sie wackelte dreimal, dann machte es „klick“. Drin war ein Glühwurm. Der Tierpfleger hat ihn freigelassen und {name} erklärt, dass man Tiere nicht in Kugeln steckt. Auch nicht, um sie zu sammeln.' },
+    text: 'Eine rot-weiße Kugel mit einem Knopf in der Mitte. Der Knopf ist ein Keks, und durch den Spalt schaut jemand heraus. Sie wackelte dreimal, dann machte es „klick“. Drin war ein Glühwurm. Der Tierpfleger hat ihn freigelassen und {name} erklärt, dass man Tiere nicht in Kugeln steckt. Auch nicht, um sie zu sammeln.' },
   // Tetris: das lange gerade Teil
   { id: 'viererstein', name: 'Langer Viererstein', where: 'dig', minDepth: 150, color: '#4ae0ff', shout: 'REIHE!',
     hint: 'Vier Blöcke in einer Reihe. Endlich.',
@@ -129,9 +129,9 @@ export const CURIOS: CurioDef[] = [
     hint: 'Ganz glatt, ganz schwarz, ganz still. Im glühenden Kern.',
     text: 'Eine glatte schwarze Platte, viel zu gerade für einen Stein. Die Krümel standen lange davor und kreischten ein bisschen. Dann nahm {name} eine Spitzhacke und warf sie hoch in die Luft. Seitdem graben alle irgendwie schlauer.' },
   // Pac-Man: gelber Kreis frisst Punkte
-  { id: 'mampfkreis', name: 'Gefräßiger Kreis', where: 'plinko', need: 90, color: '#ffe14a',
+  { id: 'mampfkreis', name: 'Gefräßiger Keks', where: 'plinko', need: 90, color: '#ffe14a',
     hint: 'Rollt manchmal quer über das Nagelbrett und hat Hunger.',
-    text: 'Ein gelber Kreis mit großem Mund rollte quer über das Nagelbrett und machte „mampf, mampf, mampf“. Er hielt die Nägel für Punkte. Vier bunte Gespenster haben ihn gesucht, aber er war schon weg. {name} hat ihn dabei gesehen.' },
+    text: 'Ein runder Keks mit großem Mund rollte quer über das Nagelbrett und machte „mampf, mampf, mampf“. Er hielt die Nägel für Punkte. Vier bunte Gespenster haben ihn gesucht, aber er war schon weg. {name} hat ihn dabei gesehen.' },
   // E.T.: Fahrrad vor dem Mond
   { id: 'mondrad', name: 'Fahrrad vor dem Mond', where: 'sky', need: 110, color: '#fff2b0',
     hint: 'Nachts, wenn der Mond groß ist, fliegt manchmal etwas vorbei.',
@@ -149,7 +149,7 @@ export const CURIOS: CurioDef[] = [
   // Star Wars: schwarzer Helm mit Atemgeräusch, „Ich bin dein Vater“
   { id: 'atemhelm', name: 'Schwarzer Atemhelm', where: 'dig', minDepth: 150, after: 'leuchtstab', color: '#ff4a5a', shout: 'Kchhh … Pfff …',
     hint: 'Zum grünen Leuchtstab gibt es auch einen roten. Und jemanden, der schwer atmet.',
-    text: 'Ein schwarzer Helm, der sehr laut atmet, und daneben ein roter Leuchtstab. Eine tiefe Stimme sagte zu {name}: „Ich bin dein Bäcker.“ {name} war erst geschockt und dann sehr gerührt. Krümel kommen nämlich wirklich vom Bäcker.' },
+    text: 'Ein schwarzer Helm mit Bäckermütze, der sehr laut atmet, und daneben ein roter Leuchtstab. Eine tiefe Stimme sagte zu {name}: „Ich bin dein Bäcker.“ {name} war erst geschockt und dann sehr gerührt. Krümel kommen nämlich wirklich vom Bäcker.' },
   // Herr der Ringe: Ring ins Feuer
   { id: 'schicksalsglut', name: 'Ring in der Glut', where: 'dig', minDepth: 130, after: 'ring', color: '#ff7a3c', shout: 'Zisch!',
     hint: 'Der schlichte Ring muss irgendwohin, wo es sehr heiß ist.',
@@ -165,7 +165,7 @@ export const CURIOS: CurioDef[] = [
   // Runde 14 – Portal: der Begleiter-Würfel mit Herz (den man nicht verbrennen will)
   { id: 'gefaehrtenwuerfel', name: 'Würfel mit Herz', where: 'portal', need: 90, color: '#ff8ac8', shout: '♥',
     hint: 'Wer oft durch die Ringe springt, bringt irgendwann etwas mit.',
-    text: '{name} kam aus einem Ring und trug plötzlich einen Würfel mit einem Herz drauf. Er sagt nichts, hört aber sehr gut zu. Jemand meinte, man müsse ihn am Ende verbrennen. {name} hat ihn seitdem nicht mehr losgelassen.' },
+    text: '{name} kam aus einem Ring und trug plötzlich einen Würfel mit einem Herz drauf. Eine Ecke ist ein Keks. Er sagt nichts, hört aber sehr gut zu. Jemand meinte, man müsse ihn am Ende verbrennen. {name} hat ihn seitdem nicht mehr losgelassen.' },
   // Cast Away: der Volleyball mit dem gemalten Gesicht
   { id: 'ballgesicht', name: 'Ball mit Gesicht', where: 'camp', need: 60, color: '#ffe8c8', shout: 'Hallo, Freund!',
     hint: 'Im ausgebauten Basislager wird es nachts manchmal einsam.',
