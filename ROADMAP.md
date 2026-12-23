@@ -15,6 +15,12 @@ Lebende Liste. **Jede Iterationsrunde pflegt sie**: Erledigtes nach „Erledigt�
 - Tiergarten: mehr Tiere, neue Befreiungs-Arten, mehr zum Anschauen und Streicheln
 - **Leistung / flüssig** (seit 16.12., Wunsch der Person, eigener Dauer-Thread „Spiel flüssiger laufen lassen“): jede Runde messen (`tools/leistung.mjs --wer`, späte Stände `late3`), die größten Zeichen-Brocken zusammenfassen oder zwischenspeichern. Stand 0.10.103: Bildrate-Regler (Standard 60), Sparen bei inaktivem Fenster, Partikel/Nagel-Blitze/Kreide-Markierungen gebündelt, Rinne und Stollen-Nebel zwischengespeichert. Offen (nach Größe): Kugeln bei sehr vielen Kugeln (je eine Bild-Kopie, >800 im Late), Dorf-Kleinkram (Fenster, Glanz-Sterne, Ausbaustufen, je Haus viele Rechtecke → stempeln), Licht-Ebene (viele Lichtpunkte), Fächer am Nagelbrett, Schwebe-Zahlen als fertige Bildchen, Kachel-Neubau beim Kamera-Sprung.
 
+## Runde 55: Desktop-Version für Steam vorbereitet (v0.10.416)
+
+- Fertig: eigene Steam-Fassung ohne Updater, Spielstand als Datei für Steam Cloud, läuft ganz ohne Internet, passt auf 1280×800. Stand und offene Punkte: `desktop/STEAM.md`
+- Ohne Konto noch möglich: Steuerung mit Controller (wichtigster Punkt für das Steam Deck)
+- Erst mit Steam-Konto und „los“ der Person: Hochladen, Cloud, Overlay, Steam-Erfolge, Test auf dem Steam Deck
+
 ## Runde 54: Lauf 6 bis 8 mit Eigenem (fertig, v0.10.413)
 - Schatzkreuz (Lauf 6), Knackkugel (Lauf 7), Echo-Krümel (Lauf 8): klein, von selbst, Klick bringt mehr. Kernbruch-Fenster zeigt, was im nächsten Lauf unterwegs kommt.
 - Ideen: Lauf 9 und 10, seltene goldene Knackkugel, Echo mit den Lieblings-Krümeln des alten Laufs.
@@ -394,7 +400,7 @@ Das Pixel-Art-/Game-Design-Review (Dezember 2026) ist mit Teil 1 und den Phasen 
 - Welt: Parallax-Höhlenebenen, Boni je Zone
 - Monster: Monster-Sammelalbum (gesehene Arten und Bosse mit Trophäen im Dorf), Friedhof-Geister, die nachts spuken und helfen, Boss-Angriffe mit kleinen Mustern (Stampfen, Schleim-Pfützen, die nur bremsen), Fallen-Arten (Netz, Wippe, Glibber-Kanone), Nest-Eier ausbrüten zu zahmen Monstern
 - Expedition: Basislager-Plattform (Krümel schlafen unten statt im Dorf), Seilbahn zwischen den Stollen, besondere Expeditions-Ziele (Ruinen, Kristallhöhle, alter Bohrturm) mit eigener Karte, Tiefen-Scanner für Ultra-Punkte, Wasser/Gas-Taschen, die man erst sichern muss
-- Desktop: Auto-Update über GitHub Releases, Mac/Linux-Build, Steam-Version, Spielstand exportieren/importieren
+- Desktop: Auto-Update über GitHub Releases, Mac/Linux-Build
 
 ## Erledigt
 

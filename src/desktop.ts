@@ -1,5 +1,6 @@
 // Brücke zur Desktop-Hülle (desktop/preload.cjs). Im Browser gibt es sie nicht: dann gilt die normale Vollbild-API.
 interface DesktopBridge {
+  steam?: boolean;
   toggleFullscreen(): Promise<boolean>;
   onFullscreen(cb: (on: boolean) => void): Promise<boolean>;
   quit(): Promise<void>;
@@ -30,6 +31,9 @@ function bridge(): DesktopBridge | null {
 
 /** Läuft das Spiel als Desktop-Version (Electron)? */
 export const isDesktop = () => !!bridge();
+
+/** Steam-Fassung? Dann aktualisiert Steam, das Spiel sucht und zeigt keine Updates. */
+export const isSteam = () => !!bridge()?.steam;
 
 let fsOn = false;
 const fsListeners = new Set<(on: boolean) => void>();

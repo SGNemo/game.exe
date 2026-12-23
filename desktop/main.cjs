@@ -3,11 +3,15 @@
 //   in %APPDATA%\Krümelbruch erhalten, auch nach Updates).
 // - F11 oder Alt+Enter: Vollbild <-> Fenster. Fenstergröße/-modus wird gemerkt.
 // - Nur eine Instanz gleichzeitig (zwei Fenster würden sich den Spielstand überschreiben).
-const { app, BrowserWindow, protocol, net, shell, Menu, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, protocol, net, session, shell, Menu, screen, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
-const { createUpdater, cleanupOld, waitForPid } = require('./update.cjs');
+const { createStore } = require('./spielstand.cjs');
+
+// Steam-Fassung (desktop/steam.config.cjs): kein eingebauter Updater, dafür Spielstand auch als Datei (Steam Cloud).
+const STEAM = require('./package.json').kanal === 'steam';
+const updates = STEAM ? null : require('./update.cjs');
 
 const SCHEME = 'app';
 const HOST = 'kruemel';
@@ -15,6 +19,12 @@ const APP_DIR = path.join(__dirname, 'app');
 
 // Ton sofort erlauben: im Browser braucht Musik erst einen Klick, im Desktop-Spiel startet sie gleich im Hauptmenü.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Steam-Overlay braucht bei Electron diese zwei Schalter. Erst mit Steam-Konto testbar, deshalb nur über die
+// Start-Option --kb-overlay.
+if (STEAM && process.argv.includes('--kb-overlay')) {
+  app.commandLine.appendSwitch('in-process-gpu');
+  app.commandLine.appendSwitch('disable-direct-composition');
+}
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -24,7 +34,7 @@ protocol.registerSchemesAsPrivileged([
 // (sonst ist der Spielstand noch gesperrt), dann normal starten.
 const waitArg = process.argv.find((a) => a.startsWith('--kb-wait='));
 const waitPid = waitArg ? parseInt(waitArg.slice('--kb-wait='.length), 10) : 0;
-if (waitPid > 0) waitForPid(waitPid).then(boot);
+if (updates && waitPid > 0) updates.waitForPid(waitPid).then(boot);
 else boot();
 
 function boot() {
@@ -32,7 +42,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   let win = null;
-  const updater = createUpdater((st) => { if (win && !win.isDestroyed()) win.webContents.send('kb:update', st); });
+  const updater = updates && updates.createUpdater((st) => { if (win && !win.isDestroyed()) win.webContents.send('kb:update', st); });
 
   app.on('second-instance', () => {
     if (!win) return;
@@ -61,11 +71,17 @@ if (!app.requestSingleInstanceLock()) {
     });
   }
 
+  /** Erste Fenstergröße: 1600x900, auf kleinen Bildschirmen (Steam Deck 1280x800) passend kleiner. */
+  function firstSize() {
+    const a = screen.getPrimaryDisplay().workAreaSize;
+    return { width: Math.min(1600, a.width), height: Math.min(900, a.height) };
+  }
+
   function createWindow() {
     const s = readState();
     const b = boundsVisible(s.bounds) ? s.bounds : null;
     win = new BrowserWindow({
-      ...(b || { width: 1600, height: 900 }),
+      ...(b || firstSize()),
       minWidth: 960,
       minHeight: 540,
       show: false,
@@ -78,6 +94,7 @@ if (!app.requestSingleInstanceLock()) {
         sandbox: true,
         spellcheck: false,
         preload: path.join(__dirname, 'preload.cjs'),
+        additionalArguments: STEAM ? ['--kb-steam'] : [],
       },
     });
     Menu.setApplicationMenu(null);
@@ -98,15 +115,16 @@ if (!app.requestSingleInstanceLock()) {
       win.on(ev, () => { if (!win.isDestroyed()) win.webContents.send('kb:fullscreen', win.isFullScreen()); });
     }
     win.on('close', writeState);
-    win.on('focus', () => updater.focused());
+    if (updater) win.on('focus', () => updater.focused());
 
-    // Tasten: F11 / Alt+Enter = Vollbild umschalten. F12 = Entwicklerwerkzeuge (zum Fehlersuchen).
+    // Tasten: F11 / Alt+Enter = Vollbild umschalten. F12 = Entwicklerwerkzeuge (zum Fehlersuchen,
+    // nicht bei Steam: dort macht F12 ein Bildschirmfoto).
     win.webContents.on('before-input-event', (e, input) => {
       if (input.type !== 'keyDown') return;
       if (input.key === 'F11' || (input.key === 'Enter' && input.alt)) {
         e.preventDefault();
         win.setFullScreen(!win.isFullScreen());
-      } else if (input.key === 'F12') {
+      } else if (input.key === 'F12' && !STEAM) {
         e.preventDefault();
         win.webContents.toggleDevTools();
       }
@@ -137,10 +155,18 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('kb:toggle-fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); return win ? win.isFullScreen() : false; });
   ipcMain.handle('kb:is-fullscreen', () => (win ? win.isFullScreen() : false));
   ipcMain.handle('kb:quit', () => { if (win) win.close(); });
-  ipcMain.handle('kb:update-state', () => updater.state());
-  ipcMain.handle('kb:update-install', () => updater.install());
-  ipcMain.handle('kb:update-check', () => updater.check());
-  ipcMain.handle('kb:update-page', () => updater.openPage());
+  if (updater) {
+    ipcMain.handle('kb:update-state', () => updater.state());
+    ipcMain.handle('kb:update-install', () => updater.install());
+    ipcMain.handle('kb:update-check', () => updater.check());
+    ipcMain.handle('kb:update-page', () => updater.openPage());
+  }
+  if (STEAM) {
+    const store = createStore(app.getPath('appData'), app.getVersion());
+    ipcMain.on('kb:stand-start', (e, all, mark) => { e.returnValue = store.start(all, mark); });
+    ipcMain.on('kb:stand-ende', (e, all) => { e.returnValue = store.write(all); });
+    ipcMain.handle('kb:stand', (_e, all) => store.write(all));
+  }
 
   app.whenReady().then(() => {
     // app://kruemel/<pfad> -> Datei in app/ (Pfad-Ausbruch wird abgewiesen)
@@ -154,9 +180,13 @@ if (!app.requestSingleInstanceLock()) {
       }
       return net.fetch(pathToFileURL(file).toString());
     });
+    // Chromium lädt sonst beim Start ein Wörterbuch aus dem Netz; das Spiel soll ganz ohne Internet auskommen
+    session.defaultSession.setSpellCheckerEnabled(false);
     createWindow();
-    updater.start();
-    cleanupOld(process.argv);
+    if (updater) {
+      updater.start();
+      updates.cleanupOld(process.argv);
+    }
   });
 
   app.on('window-all-closed', () => app.quit());

@@ -6,7 +6,7 @@ import { potTime } from './data/jackpot';
 import { initHudTips } from './ui/hudtip';
 import { initHudMore, updateHudMore } from './ui/hudmore';
 import { AMB_DEF, getAmbVolume, setAmbVolume } from './ambsound';
-import { installDesktopUpdate, onDesktopUpdate, toggleFullscreen } from './desktop';
+import { installDesktopUpdate, isSteam, onDesktopUpdate, toggleFullscreen } from './desktop';
 import { getVolumes, isCrackleOn, isMuted, isMusicOn, setMuted, setCrackle, setMusic, setVolumes, unlockAudio, VOL_DEF } from './sfx';
 import { currentTrack, fitsMood, isFollowing, onNewRecord, onNewTrack, setMusicProgress, skipTrack, TRACKS } from './music';
 import { jukeboxCount, onWish, openJukebox } from './ui/jukebox';
@@ -159,7 +159,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button><button id="updcheck">Nach Updates suchen</button><button id="tomenu">Hauptmenü</button></div>${langRow()}
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button>${isSteam() ? '' : '<button id="updcheck">Nach Updates suchen</button>'}<button id="tomenu">Hauptmenü</button></div>${langRow()}
     <h3>Anzeige</h3>
     <p>UI-Größe (Schrift, Knöpfe, Leisten)</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
@@ -301,7 +301,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   });
   $('reset').addEventListener('click', () => confirmReset());
   $('news').addEventListener('click', () => openChangelog());
-  $('updcheck').addEventListener('click', () => openUpdateWindow({ save }));
+  if (!isSteam()) $('updcheck').addEventListener('click', () => openUpdateWindow({ save }));
   $('tipslex').addEventListener('click', () => openLexicon(game, guide));
   $('tomenu').addEventListener('click', toMainMenu);
 }
@@ -810,7 +810,7 @@ async function start() {
       b.onclick = () => openUpdateWindow({ save });
     }
   });
-  if (!desktopUpd) watchForUpdates(r => {
+  if (!desktopUpd && !isSteam()) watchForUpdates(r => {
     const b = updateBar();
     b.innerHTML = `<b>Neue Version da!</b> v${r.version}${r.time ? ' · ' + r.time : ''} <span class="have">(du hast v${BUILD.version})</span> · Klicken zum Neuladen (dein Spielstand bleibt)`;
     b.addEventListener('click', () => { save(); resetting = true; reloadFresh(); });
