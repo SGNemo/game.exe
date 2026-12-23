@@ -87,6 +87,8 @@ export interface RunState {
   karte?: import('./stollenkarte').KarteState;
   /** Runde 51: das eigene Ding der Gegend in dieser Ebene (data/ortding.ts) */
   ding?: import('./ortding').DingState;
+  /** Runde 54: Schatzkreuz, Knackkugel, Echo (data/gaeste.ts) */
+  gast?: import('./gaeste').GastState;
   /** Runde 49: Herzschlag und Klangsteine (data/klang.ts) */
   klang?: import('./klang').KlangState;
   /** Runde 49: Riesen-Geoden dieses Laufs (data/geode.ts) */

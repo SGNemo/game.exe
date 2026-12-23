@@ -103,6 +103,9 @@ export const UNLOCK_NEED: Record<string, (s: GameState) => { text: string; prog:
   meister: later('meister'),
   tiefkern: s => ({ text: `nach dem 3. Kernbruch · noch ${Math.max(0, 3 - (s.kern?.count || 0))}`, prog: clamp((s.kern?.count || 0) / 3) }),
   denkmal: later('denkmal'),
+  kreuz: later('kreuz'),
+  knackkugel: later('knackkugel'),
+  echo: later('echo'),
 };
 
 export interface UnlockSoon { name: string; text: string; prog: number; def?: UnlockDef }

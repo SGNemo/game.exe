@@ -389,3 +389,5 @@ Runde 49: `tools/sprites_mine49.py` (`camp` ganz, `expedition` lift_cabin/lift_w
 Runde 49: `tools/sprites_forscher49.py`: `forscher` (Forscherhaus, 104×60), `forscher_ding` (Kiste, goldene Kiste, Rucksack, 16×16), `reisekiste` (36×32, zu/auf), `reiseziel` (72×44, ein Bild je Ziel). `tools/sprites_skins49.py`: Körperfarben der Sheets `krumel_skin_*`.
 
 Runde 53: `tools/sprites_kleinkram53.py` (`cage` 18×18, `kwings` 28×14, `powerup` 18×18, `rope` 5×16, `bin_fire` 18×18, `animal` 32×36 aus `tier_<id>`): gleiche Namen, dunkler Rand, mehr Licht und Schatten.
+
+Runde 54: `tools/sprites_gaeste54.py`: `gast54` (32×32: Schatzkreuz, Fundkiste zu/auf, Knackkugel in 4 Stufen), `gast_icon` (26×26: Bilder für das Kernbruch-Fenster).

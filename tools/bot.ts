@@ -200,6 +200,7 @@ if (HAND) {
     force(G.regel, 'kraft', 0);
     force(G.expedition.reisen, 'zahle', 1);
     G.regel.inSight = () => true;
+    G.gaeste.vonHand = true; // Runde 54: Schatzkiste, Knackkugel, Echo
     const place = G.klang.selfPlace.bind(G.klang);
     G.klang.selfPlace = () => { place(); G.klang.self = false; };
   }

@@ -231185,6 +231185,63 @@
           "fps": 0
         }
       }
+    },
+    "gast54": {
+      "file": "sprites/gast54.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 8,
+      "animations": {
+        "kreuz": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 0
+        },
+        "kiste": {
+          "frames": [
+            2,
+            3
+          ],
+          "fps": 0
+        },
+        "knack": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "gast_icon": {
+      "file": "sprites/gast_icon.png",
+      "frameW": 26,
+      "frameH": 26,
+      "frames": 3,
+      "animations": {
+        "kreuz": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "knack": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "echo": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {
