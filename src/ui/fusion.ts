@@ -11,6 +11,7 @@ import type { GameState } from '../state';
 import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { esc } from './modal';
+import { zeichen } from './zeichen';
 import {
   banner, bigCard, cardUnit, closeStage, confetti, fitCard, flashScreen, loopCanvas, makeStage, openPackMenu, shake,
 } from './packs';
@@ -40,7 +41,7 @@ export function addShinyLook(el: HTMLElement, stars: number, u: number) {
   }
   const b = document.createElement('span');
   b.className = 'pstars';
-  b.textContent = starLine(stars);
+  b.innerHTML = zeichen('stern', stars, 'calc(4 * var(--u))') + zeichen('stern_leer', Math.max(0, SHINY_MAX - stars), 'calc(4 * var(--u))');
   b.title = `Shiny ${stars} von ${SHINY_MAX} Sternen`;
   el.appendChild(b);
 }
@@ -67,7 +68,7 @@ export function addFuseButton(el: HTMLElement, game: Game, def: CardDef) {
   b.className = 'fusebtn';
   b.innerHTML = `Fusion${n > 1 ? ` ×${n}` : ''}`;
   if (hasAnim('card_fusion', 'ready')) b.prepend(loopCanvas('card_fusion', 'ready', 1));
-  else b.prepend('✦ ');
+  else b.insertAdjacentHTML('afterbegin', zeichen('funke') + ' ');
   b.title = `Alte Doppelte: 3 gleiche Karten verschmelzen zu Glanz (${n}× möglich). Neue Doppelte verschmelzen von selbst.`;
   b.addEventListener('click', e => { e.stopPropagation(); fuseScene(game, def.id); });
   el.appendChild(b);
@@ -172,7 +173,7 @@ function finish(game: Game, scene: HTMLElement, def: CardDef, res: FuseResult) {
   const more = fusable(s, def.id), any = fusableCount(s);
   const pr = shinyProgress(res.after);
   const after = scene.querySelector('.after')!;
-  after.innerHTML = `<div class="packsum"><span class="tag fz">${esc(def.name)} · Shiny ${starLine(res.starsAfter)}</span>
+  after.innerHTML = `<div class="packsum"><span class="tag fz">${esc(def.name)} · Shiny ${zeichen('stern', res.starsAfter)}</span>
       <span class="tag">${pr.next ? `${res.after} / ${pr.next} Fusionen bis Stern ${pr.stars + 1}` : 'alle Sterne!'}</span>
       <span class="tag up2">${esc(shinyText(s.fused))}</span></div>
     <div class="row">${more ? `<button class="primary" id="fz-again">Nochmal (${more})</button>` : ''}

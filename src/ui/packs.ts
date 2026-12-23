@@ -24,6 +24,7 @@ import { addFullArt, fullArtOf, fullArtOwned, isFullArtPull } from '../data/full
 import { fullArtCard } from './fullart';
 import { WELT_ARTEN, weltArt } from '../data/weltfx';
 import { WELT_CARD, WELT_OF_CARD, WELT_PULL } from '../data/weltregel';
+import { zeichen } from './zeichen';
 
 export interface Pull {
   def: CardDef;
@@ -384,7 +385,7 @@ export function luckStrip(s: Game['s'], big = false): string {
   return `<div class="luckstrip${big ? ' big' : ''}">
     ${bar(ep, RGB.epic, 'Episch-Glück', PITY_EPIC - p.epic)}
     ${bar(lg, RGB.legendary, 'Legendär-Glück', PITY_LEG - p.leg)}
-    <span class="giftnext" style="--rc:${gk.color}">🎁 ${g.left <= 1 ? 'Nächstes Pack' : `In ${g.left} Packs`}: <b>${esc(gk.name)}</b></span>
+    <span class="giftnext" style="--rc:${gk.color}">${zeichen('geschenk')} ${g.left <= 1 ? 'Nächstes Pack' : `In ${g.left} Packs`}: <b>${esc(gk.name)}</b></span>
   </div>`;
 }
 
@@ -469,7 +470,7 @@ export function openPackMenu(game: Game) {
   }).join('');
   const chip = (id: string, name: string, n: number, total: number, tier: number) =>
     `<button class="setchip${tier ? ' done' : n === total ? ' full' : ''}" data-set="${id}" title="${esc(name)}: ${n} von ${total}${tier ? ` · Stufe ${tier}` : ''}">
-      <b>${esc(name)}</b><span class="mbar"><i style="width:${Math.round((n / Math.max(1, total)) * 100)}%"></i></span><em>${tier ? `★${tier}` : `${n}/${total}`}</em></button>`;
+      <b>${esc(name)}</b><span class="mbar"><i style="width:${Math.round((n / Math.max(1, total)) * 100)}%"></i></span><em>${tier ? `${zeichen('stern')}${tier}` : `${n}/${total}`}</em></button>`;
   const p = openModal(`
     <h2>Booster-Packs</h2>
     <div class="packhead">
@@ -484,7 +485,7 @@ export function openPackMenu(game: Game) {
       ${luckStrip(s, true)}
     </div>
     <details class="packinfo"><summary>Wie funktionieren Packs?</summary>
-      <p>Pack-Splitter kommen aus den ★-Fächern im Nagelbrett, aus Splitter-Blöcken und aus jedem geschafften Würfel.</p>
+      <p>Pack-Splitter kommen aus den Stern-Fächern im Nagelbrett, aus Splitter-Blöcken und aus jedem geschafften Würfel.</p>
       <div class="packodds">Mit Glück wird ein Pack zum <b style="color:rgb(${PACK_KINDS.moon.color})">Mond-Pack</b> (+1 Karte),
       <b style="color:rgb(${PACK_KINDS.gold.color})">Gold-Pack</b> (+1, mind. selten) oder
       <b class="rainbow">Holo-Pack</b> (+2, mind. episch), ganz selten sogar zum <b class="rainbow">Regenbogen-Pack</b> (+2, mind. legendär). Jede Karte kann <b class="rainbow">Holo</b> sein und zählt dann doppelt.</div>
@@ -516,7 +517,7 @@ export function openPackMenu(game: Game) {
     row.className = 'setrow' + (tier ? ' done' : '') + (allShiny ? ' shinyset' : '') + (n === 0 ? ' empty' : '');
     row.dataset.set = st.id;
     row.innerHTML = `<header><b>${esc(st.name)}</b><span class="setbar"><i style="width:${Math.round((n / st.cards.length) * 100)}%"></i></span><span class="setn">${n}/${st.cards.length}</span>
-      <span class="setstar">${tier ? `★ Stufe ${tier}` : 'unvollständig'}${allShiny ? ' <b class="rainbow">✦ Shiny-Set +20 %</b>' : ''}</span>
+      <span class="setstar">${tier ? `${zeichen('stern')} Stufe ${tier}` : 'unvollständig'}${allShiny ? ' <b class="rainbow">' + zeichen('funke') + ' Shiny-Set +20 %</b>' : ''}</span>
       <span class="setfx">${tier ? esc(st.text(tier)) + ` · nächste Stufe (alle Lv ${tier + 1}): ${esc(st.text(tier + 1))}` : `Volle Reihe: ${esc(st.text(1))}`}</span></header>
       <div class="cards"></div>`;
     const box = row.querySelector('.cards')!;
@@ -668,7 +669,7 @@ function openingScene(game: Game) {
   const scene = makeStage(`k-${kind}`);
   scene.innerHTML = `<div class="dim"></div>
     <div class="hint">${kind === 'normal' ? 'Klicken oder über das Pack wischen!' : esc(pk0.name) + '!'}</div>
-    <div class="packno"><span>Pack Nr. ${fmt(res.no)}</span>${gift ? `<span class="gifttag" style="--rc:${pk0.color}">🎁 Sammel-Geschenk</span>` : ''}${pity ? `<span class="gifttag pity" style="--rc:${RGB[pity]}">★ Glück voll: ${esc(RARITY[pity].name)} sicher</span>` : ''}</div>
+    <div class="packno"><span>Pack Nr. ${fmt(res.no)}</span>${gift ? `<span class="gifttag" style="--rc:${pk0.color}">${zeichen('geschenk')} Sammel-Geschenk</span>` : ''}${pity ? `<span class="gifttag pity" style="--rc:${RGB[pity]}">${zeichen('stern')} Glück voll: ${esc(RARITY[pity].name)} sicher</span>` : ''}</div>
     <div class="stagepk">
       <div class="rays" style="--rc:${best >= 2 ? RGB[RARITIES[best]] : pk0.color}"></div>
       <div class="beam" style="--rc:${RGB[RARITIES[best]]}"></div>
@@ -1130,7 +1131,7 @@ function openAll(game: Game) {
     const tag = (pl.before === 0 ? '<span class="tag">NEU!</span>' : pl.after > pl.before ? `<span class="tag up2">Lv ${pl.before} → ${pl.after}</span>` : '') +
       (pl.holo ? '<span class="tag holo">HOLO</span>' : '') + (pl.full ? `<span class="tag fa">${pl.fullFirst && pl.before > 0 ? 'NEU: ' : ''}FULL ART</span>` : '') +
       (pl.refund ? `<span class="tag dup">+${pl.refund} Splitter</span>` : '') + (pl.count > 1 ? ` <span class="tag dup">×${pl.count}</span>` : '') +
-      (pl.fuse && pl.fuse.starsAfter > pl.fuse.starsBefore ? `<span class="tag fz">SHINY ${'★'.repeat(pl.fuse.starsAfter)}</span>` : pl.fuse?.n ? `<span class="tag fz">+${pl.fuse.n} Glanz</span>` : '');
+      (pl.fuse && pl.fuse.starsAfter > pl.fuse.starsBefore ? `<span class="tag fz">SHINY ${zeichen('stern', pl.fuse.starsAfter)}</span>` : pl.fuse?.n ? `<span class="tag fz">+${pl.fuse.n} Glanz</span>` : '');
     const el = document.createElement('div');
     el.className = `pslot r-${pl.def.rarity}`;
     el.appendChild(pl.full ? fullArtCard(pl.def, pl.after, u) : bigCard(pl.def, pl.copiesAfter, pl.after, u, pl.holo, shinyStars(fusedOf(game.s, pl.def.id))));

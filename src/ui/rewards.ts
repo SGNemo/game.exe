@@ -7,6 +7,7 @@ import { POWER_BY_ID, xpNeed, type PowerKind } from '../data/rewards';
 import type { Game } from '../world/game';
 import { pct } from '../format';
 import type { Toast } from '../world/rewards';
+import { setZeichen } from './zeichen';
 
 /** So viele Meldungen sind gleichzeitig zu sehen, der Rest wartet (höchstens MAX_QUEUE, die ältesten fallen weg). */
 const MAX_TOASTS = 3, MAX_QUEUE = 8; // Runde 14: 3 statt 4, die Liste verdeckt sonst das Bild
@@ -120,7 +121,7 @@ export class RewardHud {
     }
     if (left > c.last + 0.5) c.max = left; // neu gestreichelt: Balken wieder voll
     c.max = Math.max(c.max, left); c.last = left;
-    c.nm.textContent = `♥ Tiere: Erz +${pct(g.st.zoo.petBuff)}`;
+    setZeichen(c.nm as HTMLElement, 'herz', `Tiere: Erz +${pct(g.st.zoo.petBuff)}`);
     c.t.textContent = Math.ceil(left) + ' s';
     c.fill.style.width = ((left / c.max) * 100).toFixed(1) + '%';
     c.el.classList.toggle('ending', left < 4);
