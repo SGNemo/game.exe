@@ -72,12 +72,28 @@ describe('Feld-Struktur', () => {
   });
 
   it('Vergrößern behält Struktur und bleibt erreichbar', () => {
-    const f = new Field(40, 24, 3, 60, chances());
-    const rocks = f.solid.filter(Boolean).length;
-    f.resize(46, 27, chances());
-    expect(f.solid.filter(Boolean).length).toBeGreaterThanOrEqual(rocks - 10);
-    expect(f.solid.length).toBe(46 * 27);
-    expect(f.build.length).toBe(46 * 27);
+    // Fester Zufall: mit freiem Zufall schlug der alte Vergleich der Fels-Anzahl in etwa 1 von 100 Läufen fehl. Der alte
+    // Feldrand wird beim Wachsen mit Absicht neu gebildet, gezählt wird deshalb nur der Fels im Inneren.
+    const echt = Math.random;
+    let vorher = 0, behalten = 0;
+    try {
+      let z = 20251222;
+      Math.random = () => { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; return z / 4294967296; };
+      for (let n = 0; n < 40; n++) {
+        const f = new Field(40, 24, 3, 60, chances());
+        const alt = f.solid.slice(), rand = Array.from(f.edge);
+        f.resize(46, 27, chances());
+        expect(f.solid.length).toBe(46 * 27);
+        expect(f.build.length).toBe(46 * 27);
+        expect(reachable(f)).toBe(true);
+        for (let i = 0; i < alt.length; i++) if (alt[i] && !rand[i]) {
+          vorher++;
+          if (f.solid[Math.floor(i / 40) * 46 + (i % 40) + 3]) behalten++; // 3 neue Spalten links
+        }
+      }
+    } finally { Math.random = echt; }
+    expect(vorher).toBeGreaterThan(500);
+    expect(behalten / vorher).toBeGreaterThan(0.9);
   });
 });
 

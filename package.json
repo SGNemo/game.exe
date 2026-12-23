@@ -12,6 +12,7 @@
     "test": "vitest run",
     "check": "tsc --noEmit",
     "bildtest": "node tools/bildtest.mjs",
+    "klarheit": "node tools/klarheit.mjs",
     "bot": "tsx tools/bot.ts",
     "bot:alle": "tsx tools/bot-all.ts",
     "turbo": "tsx tools/turbo.ts",
