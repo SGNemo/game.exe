@@ -635,6 +635,7 @@ export class Zoo {
       glow(ctx, c.x, c.y, 18 + Math.sin(t * 4) * 2, c.rare ? '255,209,102' : '255,224,138', 0.4);
       // Runde 42 (Wunsch der Person: lange Tiere ragten aus dem Käfig): Tier mittig, Käfig so groß wie das Tier
       const dir = Math.sin(t * 1.3) > 0 ? 1 : -1, box = animalBox(a.id);
+      if (box.w > 0) drawCageBack(ctx, Math.round(c.x + sx), Math.round(c.y + 8), box.w, box.h);
       drawAnimal(ctx, a, c.x + sx - box.dx * dir, c.y + 6, t, dir, 0, 0.9);
       const spr = hasAnim('cage', 'cage_open');
       if (box.w > 0) drawCageFit(ctx, Math.round(c.x + sx), Math.round(c.y + 8), box.w, box.h);
@@ -1039,28 +1040,44 @@ export function animalBox(id: string): { w: number; h: number; dx: number } {
 /** Käfig-Breite: wie das Sprite (16 px, Stäbe alle 3 px), um je 3 px breiter, bis das Tier mit Luft hineinpasst. */
 export function cageW(w: number): number { return 16 + 3 * Math.max(0, Math.ceil((w + 4 - 16) / 3)); }
 export function cageH(h: number): number { return Math.max(16, h + 6); }
-const CAGE_COL = { gold: '#ffd04d', wood: '#8a5a3a', woodDark: '#5a3a2a', cap: '#fff0d0', bar: '#c8b090', barDark: '#8a7458', key: '#120c1c', lock: '#d08a2a' };
-/** Käfig im Stil des Sprites `cage`, unten mittig bei (cx, bottom), passend zur Tiergröße. */
+// Farben wie das Sprite `cage` (tools/sprites_tiergarten48.py): Stahl-Stäbe, Holz-Balken, Gold-Ecken, dunkler Rand
+const CAGE_COL = { out: '#120c1c', woodHi: '#c8935c', wood: '#a86f47', woodDark: '#653a31', gold: '#ffd968', goldMid: '#e6a83a', goldDark: '#b97427', cap: '#cfc5da', bar: '#aa9dbc', barLow: '#87789e', barDark: '#4d3f68', back: '#352a4e' };
+/** Linke Kante der Stäbe: Eckpfosten außen, dazwischen etwa alle 6 px einer, damit das Tier gut zu sehen bleibt. */
+export function cageBars(W: number): number[] {
+  const n = Math.max(2, Math.floor((W - 4) / 6));
+  return Array.from({ length: n + 1 }, (_, i) => 1 + Math.round(i * (W - 4) / n));
+}
+/** Rückseite des Käfigs, VOR dem Tier gemalt: schattiges Inneres und die hinteren Stäbe. */
+export function drawCageBack(ctx: CanvasRenderingContext2D, cx: number, bottom: number, aw: number, ah: number) {
+  const W = cageW(aw), H = cageH(ah), x0 = cx - (W >> 1), y0 = bottom - H, b = cageBars(W);
+  ctx.fillStyle = 'rgba(18,12,28,0.62)'; ctx.fillRect(x0, y0 + 2, W, H - 4);
+  ctx.fillStyle = CAGE_COL.back;
+  for (let i = 1; i < b.length; i++) ctx.fillRect(x0 + ((b[i - 1] + b[i]) >> 1) + 1, y0 + 2, 1, H - 4);
+}
+/** Vorderseite im Stil des Sprites `cage`, unten mittig bei (cx, bottom), passend zur Tiergröße. */
 export function drawCageFit(ctx: CanvasRenderingContext2D, cx: number, bottom: number, aw: number, ah: number) {
-  const W = cageW(aw), H = cageH(ah), x0 = cx - (W >> 1), y0 = bottom - H;
+  const W = cageW(aw), H = cageH(ah), x0 = cx - (W >> 1), y0 = bottom - H, C = CAGE_COL;
   const r = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x0 + x, y0 + y, w, h); };
-  // Stäbe: helle Kappe oben, Stab, dunkle Kante rechts unten (etwas Rundung statt flacher Striche)
-  for (let x = 1; x < W - 1; x += 3) {
-    r(x, 2, 1, 1, CAGE_COL.cap);
-    r(x, 3, 1, H - 5, CAGE_COL.bar);
-    r(x, H - 5, 1, 3, CAGE_COL.barDark);
+  // Eckpfosten mit Licht, Schatten und Rand; dazwischen schmale Stäbe, damit das Tier gut zu sehen bleibt
+  for (const x of cageBars(W)) {
+    const eck = x === 1 || x === W - 3;
+    if (eck) r(x - 1, 2, 4, H - 4, C.out);
+    r(x, 2, 1, H - 4, C.bar); r(x + 1, 2, 1, H - 4, eck ? C.barDark : C.out);
+    r(x, 3, 1, 2, C.cap); r(x, H - 5, 1, 3, C.barLow);
   }
-  // Balken oben/unten mit goldenen Ecken
-  r(1, 0, W - 2, 1, CAGE_COL.wood); r(0, 1, W, 1, CAGE_COL.woodDark);
-  r(0, 0, 1, 1, CAGE_COL.gold); r(W - 1, 0, 1, 1, CAGE_COL.gold);
-  r(0, H - 2, W, 1, CAGE_COL.wood); r(1, H - 1, W - 2, 1, CAGE_COL.woodDark);
-  r(0, H - 1, 1, 1, CAGE_COL.gold); r(W - 1, H - 1, 1, 1, CAGE_COL.gold);
-  // Vorhängeschloss in der Mitte
-  const lx = (W >> 1) - 2, ly = H - 9;
-  r(lx + 1, ly, 2, 1, CAGE_COL.key);
-  r(lx + 1, ly + 1, 2, 1, CAGE_COL.gold);
-  r(lx, ly + 2, 4, 2, CAGE_COL.gold);
-  r(lx + 1, ly + 3, 1, 1, CAGE_COL.lock);
+  // Balken oben/unten: dunkler Rand, Maserung, goldene Ecken
+  for (const y of [0, H - 2]) {
+    r(-1, y, W + 2, 2, C.out); r(0, y - 1, W, 4, C.out);
+    r(0, y, W, 1, C.woodHi); r(0, y + 1, W, 1, C.woodDark);
+    for (let x = 3; x < W - 3; x += 7) r(x, y, 2, 1, C.wood);
+    for (const x of [0, W - 1]) { r(x, y, 1, 1, C.gold); r(x, y + 1, 1, 1, C.goldDark); }
+  }
+  // Vorhängeschloss auf dem unteren Balken
+  const lx = (W >> 1) - 2, ly = H - 5;
+  r(lx, ly - 1, 4, 2, C.out); r(lx - 1, ly + 1, 6, 5, C.out);
+  r(lx + 1, ly, 2, 1, C.cap);
+  r(lx, ly + 1, 4, 4, C.goldMid); r(lx, ly + 1, 2, 1, C.gold); r(lx, ly + 2, 1, 1, C.gold); r(lx + 3, ly + 2, 1, 3, C.goldDark);
+  r(lx + 1, ly + 2, 1, 2, C.out);
 }
 
 export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: number, y: number, t: number, dir: number, happy: number, s: number, opts: { moving?: boolean; shadow?: boolean; shiny?: boolean; sleep?: boolean; drink?: boolean; baby?: boolean } = {}) {
