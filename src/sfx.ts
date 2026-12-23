@@ -131,6 +131,7 @@ function applyCaveMood(tc: number) {
   const [w, e, tone] = caveMood, now = ac.currentTime;
   caveNodes.wet.gain.setTargetAtTime(w * 0.5, now, tc);
   caveNodes.dry.gain.setTargetAtTime(1 - w * 0.3, now, tc);
+  hallGain?.gain.setTargetAtTime(hallMix(w), now, tc);
   caveNodes.echo.gain.setTargetAtTime(e * 0.3, now, tc);
   caveNodes.lp.frequency.setTargetAtTime(Math.max(900, Math.min(5000, 3200 * tone)), now, tc);
 }
@@ -194,6 +195,25 @@ export function unlockAudio() {
 
 let routeWorld = false;
 /**
+ * Runde 56: Höhlenhall für den Bruch (nicht für jeden Treffer). Wie viel, bestimmt der Ort (`caveMood`): enge Gänge
+ * trocken, große Höhlen weit. Der Hall geht über den Welt-Bus, bleibt also unter Musik und Effekt-Regler.
+ */
+let hallBus: GainNode | null = null, hallGain: GainNode | null = null, mitHall = false;
+export const HALL_MAX = 0.35;
+export const hallMix = (nass: number) => Math.min(HALL_MAX, 0.03 + Math.max(0, nass) * 0.5);
+function hall(a: AudioContext): GainNode | null {
+  if (!hallBus && worldBus) {
+    const len = Math.floor(a.sampleRate * 1.1), ir = a.createBuffer(1, len, a.sampleRate), d = ir.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5);
+    const rev = a.createConvolver(), lp = a.createBiquadFilter();
+    rev.buffer = ir; lp.type = 'lowpass'; lp.frequency.value = 2200;
+    hallBus = a.createGain(); hallGain = a.createGain();
+    hallGain.gain.value = hallMix(caveMood[0]);
+    hallBus.connect(rev).connect(lp).connect(hallGain).connect(worldBus);
+  }
+  return hallBus;
+}
+/**
  * Runde 27 (gemütlicher Klang): Dichte-Bremse. Jeder Effekt-Anlass erhöht eine Last, die in ~0,6 s abklingt.
  * Viele Töne kurz hintereinander werden dadurch weicher statt lauter; derselbe Effekt mehrfach hintereinander
  * wird zusätzlich etwas leiser und leicht anders gestimmt (keine Maschinengewehr-Wiederholung).
@@ -239,6 +259,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g).connect(out);
+  if (mitHall) { const b = hall(a); if (b) g.connect(b); }
   o.start(t0);
   o.stop(t0 + dur + 0.02);
 }
@@ -268,6 +289,7 @@ function noise(dur: number, vol: number, freq = 400, type: BiquadFilterType = 'h
   g.gain.setValueAtTime(Math.max(0.0002, vol * evMul), t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f).connect(g).connect(routeWorld && worldBus ? worldBus : sfxBus!);
+  if (mitHall) { const b = hall(a); if (b) g.connect(b); }
   src.start(t0, Math.random() * 0.5);
   src.stop(t0 + dur + 0.02);
 }
@@ -305,11 +327,26 @@ export function matOf(ore: string | undefined, special?: string | null): Mat {
   return MAT_OF[ore] ?? 'gem';
 }
 
+/** Tiefer Anteil beim Bruch (Hz) je Material; Glas und Kristall bleiben hell. */
+export const TIEF_HZ: Partial<Record<Mat, number>> = { soft: 82, stone: 74, magma: 62, metal: 88, wood: 96 };
+function bruchSchichten(m: Mat, v: number) {
+  const hz = TIEF_HZ[m];
+  if (hz) tone(hz * (0.96 + Math.random() * 0.08), 0.13, 'sine', (m === 'metal' ? 0.07 : 0.09) * v, 0.7, 0.012);
+  // Rieseln: ein paar Krümel oder Steinchen fallen nach, nie zweimal im selben Takt
+  if (m === 'soft') noise(0.18, 0.035 * v, 1100, 'bandpass', 0.07, 1);
+  else if (m === 'stone') for (let k = 0, t = 0.08; k < 2 + (Math.random() < 0.5 ? 1 : 0); k++, t += 0.05 + Math.random() * 0.06) noise(0.03, (0.034 - k * 0.008) * v, 1500 + Math.random() * 700, 'bandpass', t, 2.5);
+}
+
+/** Runde 56: je mehr Risse, desto höher der Klick, höchstens drei Halbtöne: man hört, dass der Block gleich bricht. */
+export const rissTon = (riss: number) => Math.pow(2, Math.max(0, Math.min(1, riss)) * 3 / 12);
+
 /** Ein Biss (klein) oder Bruch (groß) in einem Material. */
 function matSound(m: Mat, big: boolean, p: number) {
   // Runde 27: jeder Biss etwas anders (Tonhöhe und Stärke), damit langes Graben nicht hämmert
   p *= begin(big ? 'mat_big' : 'mat', big ? 0.6 : 0.35);
-  const v = (big ? 0.85 : 0.6) * (0.8 + Math.random() * 0.3);
+  // Runde 56: der Bruch hat jetzt drei Schichten (Knacks, tiefer Anteil, Rieseln), die sich die alte Lautstärke teilen
+  const v = (big ? 0.58 : 0.6) * (0.8 + Math.random() * 0.3);
+  if (big) bruchSchichten(m, v);
   switch (m) {
     case 'soft': // Erde: dumpfes Pochen, krümelig
       noise(big ? 0.14 : 0.07, 0.2 * v, 650 * p, 'lowpass');
@@ -349,14 +386,14 @@ function matSound(m: Mat, big: boolean, p: number) {
 }
 
 /** Geräusch aus der Welt (Krümel, Blöcke): nur hörbar, wenn man nah dran ist. `mat` = Gestein für dig/break. */
-export function wsfx(name: SfxName | 'pip' | 'dig' | 'yawn', pitch = 1, mat?: Mat) {
+export function wsfx(name: SfxName | 'pip' | 'dig' | 'yawn', pitch = 1, mat?: Mat, riss = 0) {
   if (noSfx) return;
   routeWorld = true;
   try {
     const now = performance.now() / 1000;
     if (name === 'pip') { if (now - (last.pip ?? 0) < 0.12) return; last.pip = now; tone(900 * pitch, 0.07, 'sine', 0.06, 1.6); tone(1350 * pitch, 0.05, 'sine', 0.025, 1.2, 0.05); return; }
-    if (name === 'dig') { if (now - (last.dig ?? 0) < 0.09) return; last.dig = now; matSound(mat ?? 'stone', false, pitch); return; }
-    if (name === 'break' && mat) { if (now - (last.break ?? 0) < 0.07) return; last.break = now; matSound(mat, true, pitch); return; }
+    if (name === 'dig') { if (now - (last.dig ?? 0) < 0.09) return; last.dig = now; matSound(mat ?? 'stone', false, pitch * rissTon(riss)); return; }
+    if (name === 'break' && mat) { if (now - (last.break ?? 0) < 0.07) return; last.break = now; mitHall = true; try { matSound(mat, true, pitch); } finally { mitHall = false; } return; }
     if (name === 'yawn') { if (now - (last.yawn ?? 0) < 0.8) return; last.yawn = now; tone(500 * pitch, 0.5, 'sine', 0.05, 0.6); return; }
     sfx(name, pitch);
   } finally { routeWorld = false; }
