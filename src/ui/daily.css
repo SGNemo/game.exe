@@ -7,7 +7,7 @@
 #chalinfo b { color: #ff8a4a; font-weight: normal; }
 #chalinfo span { color: var(--dim); font-size: 12px; }
 #chalinfo .bar { grid-column: 1 / -1; width: auto; height: 6px; background: #20152e; border: 2px solid #000; box-sizing: content-box; display: block; }
-#chalinfo .bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #ff8a4a 0 6px, #ffd0a0 6px 8px); }
+#chalinfo .bar i { display: block; height: 100%; background: var(--stripe) #e8804a; }
 .dailynote { color: var(--dim); }
 #dailybox { display: grid; gap: 8px; margin: 10px 0; }
 .dtask { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 10px; align-items: center; background: var(--panel2); border: 2px solid var(--line2); padding: 8px 10px; clip-path: var(--notch); }
@@ -15,7 +15,7 @@
 .dtask b { font-size: 16px; }
 .dtask small { grid-column: 2; color: var(--dim); }
 .dtask .bar { grid-column: 2; width: auto; height: 8px; background: #20152e; border: 2px solid #000; display: block; }
-.dtask .bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #ffd04d 0 6px, #fff0a8 6px 8px); transition: width .3s; }
+.dtask .bar i { display: block; height: 100%; background: var(--stripe) var(--c-full); transition: width .3s; }
 .dtask .swap { grid-column: 3; grid-row: 1 / span 3; }
 .dtask.done { border-color: #ffe066; }
 .dtask.done b { color: #ffe066; }

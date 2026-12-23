@@ -2,6 +2,7 @@
 //   npm run build && node tools/ui-bilder.mjs --out=<ordner> [--w=2560 --h=1440] [--stand=src/data/menudemo.json] [--dist=dist]
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -21,14 +22,17 @@ const server = createServer((req, res) => {
 });
 await new Promise(r => server.listen(0, r));
 const url = `http://127.0.0.1:${server.address().port}/?intro=0`;
-const save = JSON.parse(readFileSync(STAND, 'utf8')); save.lastSave = Date.now();
+const roh = readFileSync(STAND);
+const save = JSON.parse((STAND.endsWith('.gz') ? gunzipSync(roh) : roh).toString('utf8')); save.lastSave = Date.now();
 const version = JSON.parse(readFileSync(join(DIST, 'version.json'), 'utf8')).version;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 await page.addInitScript(([sv, ver]) => {
   if (sessionStorage.getItem('kb-ui')) return; sessionStorage.setItem('kb-ui', '1');
   localStorage.clear(); localStorage.setItem('kruemelbruch-save', sv); localStorage.setItem('kb-seen-version', ver);
-  localStorage.setItem('kb-tips', '0'); localStorage.setItem('kb-cinema', '0'); localStorage.setItem('kb-cam-tour', '0');
+  localStorage.setItem('kb-tips', '0');
+  localStorage.setItem('kb-boon-auto', '1'); // Boni und Themen von selbst wählen, sonst liegt deren Fenster über allen Bildern
+  localStorage.setItem('kb-cinema', '0'); localStorage.setItem('kb-cam-tour', '0');
 }, [JSON.stringify(save), version]);
 page.on('pageerror', e => console.error('Seitenfehler:', e.message));
 await page.goto(url);
@@ -45,9 +49,18 @@ await page.evaluate(() => { const d = document.querySelector('#debug, .debugpane
 const shot = async (name) => { if (ONLY && !ONLY.split(',').includes(name)) return; if (SCROLL) await page.evaluate(y => { const p = document.getElementById('panel'); if (p) p.scrollTop = y; }, SCROLL); await page.waitForTimeout(700); await page.screenshot({ path: join(OUT, name + '.png') }); console.log('bild', name); };
 const click = async (sel) => { const el = await page.$(sel); if (!el) { console.log('fehlt', sel); return false; } await el.click({ force: true }).catch(() => el.evaluate(e => e.click())); return true; };
 await shot('00_start');
-// Reiter der Leiste
-const tabs = await page.$$eval('#uptabs button', bs => bs.map((b, i) => i));
-for (const i of tabs.slice(0, 8)) { await page.evaluate(i => document.querySelectorAll('#uptabs button')[i]?.click(), i); await shot(`01_reiter_${i}`); }
+// Reiter der Leiste, je Bereich (Dorf / Mine / Plinko)
+await page.evaluate(() => localStorage.setItem('kb-up-follow', '0'));
+const areas = await page.$$eval('#uparea button', bs => bs.map((b, i) => (b.hidden ? -1 : i)).filter(i => i >= 0));
+for (const a of areas.length ? areas : [-1]) {
+  if (a >= 0) await page.evaluate(i => document.querySelectorAll('#uparea button')[i].click(), a);
+  await page.waitForTimeout(200);
+  const tabs = await page.$$eval('#uptabs button', bs => bs.map((b, i) => (b.offsetParent ? i : -1)).filter(i => i >= 0));
+  for (const i of tabs.length ? tabs : [-1]) {
+    if (i >= 0) await page.evaluate(i => document.querySelectorAll('#uptabs button')[i]?.click(), i);
+    await shot(`01_reiter_${a}_${i}`);
+  }
+}
 for (const [n, sel] of [['02_packs', '#btn-packs'], ['03_schaetze', '#btn-treasure'], ['04_ultra', '#btn-ultra'], ['05_kern', '#btn-kern'], ['06_einstellungen', '#btn-settings'], ['07_album', '#btn-album'], ['08_erfolge', '#btn-ach'], ['09_tages', '#btn-daily'], ['10_hilfe', '#btn-help'], ['11_lose', '#btn-rubbel'], ['14_verlauf', '#btn-log'], ['15_himmel', '#skybtn']]) {
   if (await click(sel)) { await shot(n); await esc(); }
 }

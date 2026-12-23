@@ -6,10 +6,10 @@
 .hausblick.on .hb-cv, .hausblick.on .hb-tx { transform: scale(1); }
 .hb-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 18px; zoom: var(--ui); pointer-events: none; }
 .hb-box { display: grid; gap: 4px; background: rgba(20,10,34,.82); padding: 8px 14px; border: 2px solid var(--line, #4a2e6a); max-width: 460px; }
-.hb-title { font: 18px/1.1 Silkscreen, monospace; color: #ffd166; text-shadow: 2px 2px 0 #000; }
-.hb-row { font: 13px/1.35 Silkscreen, monospace; color: #e8dcf4; }
+.hb-title { font: 16px/1.1 Silkscreen, monospace; color: #ffd166; text-shadow: 2px 2px 0 #000; }
+.hb-row { font: 12px/1.35 Silkscreen, monospace; color: #e8dcf4; }
 .hb-row b { color: #fff; font-weight: normal; }
 .hb-row.weg { color: var(--dim, #a898c0); }
 .hb-btns { display: flex; gap: 8px; pointer-events: auto; }
-.hb-btns button { font: 15px Silkscreen, monospace; padding: 8px 14px; }
-.hb-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); zoom: var(--ui); font: 13px Silkscreen, monospace; color: #fff0f8; background: rgba(20,10,34,.72); padding: 6px 12px; pointer-events: none; white-space: nowrap; }
+.hb-btns button { font: 16px Silkscreen, monospace; padding: 8px 14px; }
+.hb-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); zoom: var(--ui); font: 12px Silkscreen, monospace; color: #fff0f8; background: rgba(20,10,34,.72); padding: 6px 12px; pointer-events: none; white-space: nowrap; }
