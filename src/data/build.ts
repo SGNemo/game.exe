@@ -17,7 +17,7 @@ export const BUILD_UPGRADES: UpgradeDef[] = [
   { id: 'zimmerei', name: 'Zimmerei', group: 'Bauen', baseCost: 900, growth: 2.6, max: 8, unlockOre: 400,
     effect: l => `Krümel bauen ${'×' + fmt(buildRate(l))} so oft und ${pct(1 - buildTimeMult(l))} schneller` },
   { id: 'markieren', name: 'Markier-Fähnchen', group: 'Bauen', baseCost: 300, growth: 3, max: 5, unlockOre: 150,
-    effect: l => `Klick markiert bis zu ${markCount(l)} Blöcke: ${pct(markShare(l))} der Krümel graben dorthin, Loot ${'×' + fmt(markLoot(l))}` },
+    effect: l => `Klick markiert bis zu ${markCount(l)} Blöcke: ${pct(markShare(l))} der Krümel graben dorthin, sie brechen ×${fmt(MARK_DMG)} so schnell und geben Loot ×${fmt(markLoot(l))}` },
 ];
 
 export const LADDER_COST = 1;
@@ -44,6 +44,8 @@ export const buildTimeMult = (l: number) => Math.pow(0.9, l);
 // Runde 5: Klicken markiert nur noch. Eine Markierung geht immer, das Upgrade bringt mehr davon.
 export const markCount = (l: number) => 1 + l;
 export const markShare = (l: number) => Math.min(0.85, 0.3 + 0.1 * l);
+/** Runde 53: markierte Blöcke brechen schneller (Schaden ×), damit sich eigenes Hinschauen auch im Tempo lohnt. */
+export const MARK_DMG = 1.8;
 export const markLoot = (l: number, goldhammer = 0) => (1.5 + l) * (1 + 0.25 * goldhammer);
 
 export interface BuildStats {

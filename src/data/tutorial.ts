@@ -62,7 +62,7 @@ const anyOf = (r: Record<string, number> | undefined) => !!r && Object.values(r)
 export const START_TIPS: TipDef[] = [
   { id: 'start_kruemel', kind: 'start', title: 'Willkommen!', text: 'Hol dir deinen ersten Krümel. Er gräbt ganz von allein.',
     where: 'Upgrade-Leiste: Mine, Reiter Arbeiter (oder Klick auf die Statue)', targets: ['up:more', 'tab:krumel'], when: () => true, done: s => lv(s, 'more') >= 1 },
-  { id: 'start_feld', kind: 'start', title: 'Das Feld', text: 'Jeder Block wird zu einer Kugel. Klick in das Feld: dort graben die Krümel zuerst.',
+  { id: 'start_feld', kind: 'start', title: 'Das Feld', text: 'Jeder Block wird zu einer Kugel. Klick ins Feld: dort graben alle zuerst und schneller.',
     where: 'Mitte: das Block-Feld', targets: ['world:field'], when: () => true, done: s => (s.totals.clicks || 0) >= 1 },
   { id: 'start_drop', kind: 'start', title: 'Kugeln', text: 'Kugeln sammeln sich hier. Wirf sie ins Nagelbrett, sie werden zu Erz.',
     // Erster Eindruck: erst zeigen, wenn wirklich Kugeln da sind (sonst „0 Kugeln einwerfen“ und der Klick tut nichts)

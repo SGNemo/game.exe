@@ -94,7 +94,9 @@ interface Strat {
   kernTree: boolean;       // kauft Kern-Upgrades
   ultra: boolean;          // gibt Ultra-Punkte aus
   /** Spiel-Sitzungen: so viele Sekunden aktiv, dann so lange weg (Spiel läuft weiter oder ist zu = offline) */
-  session?: { active: number; away: number; offline: boolean };
+  session?: { active: number; away: number; offline: boolean; /** erste Sitzung länger (s) */ first?: number };
+  /** Runde 53: '1' löst von Hand aus, was man selbst auslösen kann, '0' klickt nie (wie HAND, das geht vor) */
+  hand?: '0' | '1';
 }
 const KRUMEL_TAB = ['Krümel', 'Spezial-Krümel', 'Bauen', 'Monster', 'Klicken', 'Feld', 'Powerups'];
 const PLINKO_TAB = ['Nagelbrett', 'Glücksspiel'];
@@ -114,6 +116,13 @@ const STRATS: Record<string, Strat> = {
   feierabend: { desc: '45 Min aktiv, dann 8 h zu (offline)', every: () => 60, clicks: () => 0, drop: true, packs: true, buy: 'billig', kern: 'klug', kernTree: true, ultra: true, session: { active: 2700, away: 28800, offline: true } },
   nopacks: { desc: 'öffnet nie Packs', every: early(15, 120), clicks: early(1, 0), drop: true, packs: false, buy: 'billig', kern: 'klug', kernTree: true, ultra: true },
 };
+// Runde 53 (Wunsch der Person: aktiv etwas schneller als nebenbei, nur wer fast nie da ist, deutlich langsamer).
+// Alle drei kaufen gleich gut, damit nur das Dabeisein zählt.
+Object.assign(STRATS, {
+  aktiv: { desc: 'sitzt davor: schaut jede Minute rein und löst alles von Hand aus', every: early(10, 60), clicks: early(2, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '1' },
+  nebenbei: { desc: 'Spiel läuft nebenher, schaut alle 15 Minuten kurz rein, löst nichts von Hand aus', every: early(20, 900), clicks: early(1, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '0' },
+  selten: { desc: 'Spiel läuft, schaut nur alle 3 Stunden für 5 Minuten rein', every: early(20, 60), clicks: early(1, 0), drop: true, packs: true, buy: 'klug', kern: 'klug', kernTree: true, ultra: true, hand: '0', session: { active: 300, away: 10500, offline: false, first: 1800 } },
+} satisfies Record<string, Strat>);
 const strat = STRATS[STRAT];
 if (!strat) { console.error(`Unbekannte Strategie ${STRAT}. Möglich: ${Object.keys(STRATS).join(', ')}`); process.exit(2); }
 
@@ -176,7 +185,7 @@ if (!flag('optik')) { g.headless = true; const { FX } = await import('../src/wor
 // Grabwurm, Weltenkraft, Reise-Kisten, Wunschbrunnen, Powerups, Sternenstaub, Festgeschenk, Monster, Bitten).
 // CPS=0: ohne das Markieren von Blöcken (sonst 1 Klick je Sekunde auf einen zufälligen Block).
 // HAND=0: niemand klickt, nur die Bitten zahlen sich von selbst aus (im Bot laufen sie sonst gar nicht). Ohne HAND bleibt der Bot, wie er ist.
-const HAND = process.env.HAND ?? '';
+const HAND = process.env.HAND ?? strat.hand ?? '';
 let handTick: (dt: number) => void = () => {};
 if (HAND) {
   const { GAP_MIN, GAP_MAX, ERRAND_HAND_SECS, ERRAND_ORE_SECS } = await import('../src/data/errands');
@@ -194,7 +203,7 @@ if (HAND) {
     const place = G.klang.selfPlace.bind(G.klang);
     G.klang.selfPlace = () => { place(); G.klang.self = false; };
   }
-  let bitte = 0, sek = 0;
+  let bitte = 0, sek = 0, klick = 0;
   handTick = dt => {
     if (isUnlocked(s, 'dorf') && (bitte += dt) >= (GAP_MIN + GAP_MAX) / 2) {
       bitte -= (GAP_MIN + GAP_MAX) / 2;
@@ -202,6 +211,15 @@ if (HAND) {
     }
     if (!own || (sek += dt) < 1) return;
     sek -= 1;
+    // Runde 53: alle 5 s ein sinnvoller Klick ins Feld: der härteste freie Block, den ein Krümel schafft
+    if (strat.hand && ++klick % 5 === 0 && g.field.marks.length < g.st.build.marks) {
+      let best = -1, hp = 0;
+      for (const i of g.exposed()) {
+        const h = g.field.effHp(i);
+        if (h > hp && !g.field.marks.includes(g.field.anchor(i)) && g.krumel.some(k => !g.tooHard(i, k))) { best = i; hp = h; }
+      }
+      if (best >= 0) { G.build.toggleMark(best); s.totals.clicks++; }
+    }
     for (const p of G.rewards.powers) if (p.life > 0) G.rewards.click(p.x, p.y);
     for (const q of [...G.weather.stars]) if (q.land >= 0 && q.life > 0) G.weather.click(q.x, q.y);
     for (const m of G.monsters.awake().slice(0, 2)) G.monsters.click(m.x, m.y - (m.welt ? 8 : 0));
@@ -517,13 +535,14 @@ function sampleRate() {
   }
 }
 const t0 = uhr();
+let hing = 0; // Runde 53: längster Stillstand seit dem letzten Reinschauen (wer selten schaut, trifft sonst fast nie den Moment)
 let next = 0, clickAcc = 0, activeT = 0, sessStart = 0, awayUntil = -1;
 let away = false, lastDiag = 0;
 log(`Bot „${STRAT}“ (${strat.desc}), ${HOURS} h, Seed ${SEED}${START ? `, Start ${START} (${s.run.maxDepth} m, Kernbrüche ${s.kern.count}, Lv ${s.xp.lvl})` : ''}`);
 try {
   while (t < HOURS * 3600) {
     const S = strat.session;
-    if (S && !away && t >= sessStart + S.active) {
+    if (S && !away && t >= sessStart + (sessStart === 0 ? S.first ?? S.active : S.active)) {
       if (S.offline) {
         // Spiel zu: Offline-Fortschritt wie beim Wiederkommen (main.ts applyOffline), Feld steht still
         s.lastSave = 0;
@@ -547,9 +566,10 @@ try {
       kugelNext = t + 300; kugelN = n; kugelSp = sp; kugelE = s.totals.ore; kugelSum = 0; kugelCnt = 0; kugelMax = 0;
     }
     if (process.env.KCOUNT && t >= kcountNext) { kcountNext = t + 1800; console.log(`KCOUNT ${fmtTime(t)} sichtbar ${g.krumel.length} zählt ${Math.round(g.krumel.reduce((a, k) => a + k.weight, 0))} tiefe ${s.run.maxDepth} kern ${s.kern.count}`); }
+    hing = Math.max(hing, g.stallT);
     if (!away) activeT += DT;
     if (!away) handTick(DT);
-    const cps = away || HAND === '0' ? 0 : HAND === '1' ? Number(process.env.CPS ?? 1) : strat.clicks(t);
+    const cps = away || HAND === '0' ? 0 : HAND === '1' ? Number(process.env.CPS ?? (strat.hand ? 0 : 1)) : strat.clicks(t);
     if (cps > 0) {
       clickAcc += cps * DT;
       while (clickAcc >= 1) {
@@ -594,7 +614,7 @@ try {
         const gain = P.kernGain(s);
         if (WELT && strat.kern !== 'nie' && W.canWeltenbruch(s)) weltenbruch();
         else if (strat.kern === 'sofort' && s.run.sec > 600) kernbruch('sofort');
-        else if (strat.kern === 'klug' && (s.run.sec > 1800 || gain > 2 * Math.max(5, s.kern.total)) && g.stallT > 120) kernbruch('klug');
+        else if (strat.kern === 'klug' && (s.run.sec > 1800 || gain > 2 * Math.max(5, s.kern.total)) && (strat.hand ? hing : g.stallT) > 120) kernbruch('klug');
         else if (strat.kern === 'tipp' && hint?.kind === 'kern') kernbruch('Tipp');
       }
       if (DETAIL) {
@@ -603,6 +623,7 @@ try {
         for (const k in bought) delete bought[k];
         if (hint) log(`    Tipp im Spiel: ${hint.text}`);
       }
+      hing = 0;
       chalLog();
       checkNumbers();
       trackStall();

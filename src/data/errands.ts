@@ -71,7 +71,7 @@ export const ERRAND_LIFE = 2700;
 /** so lange wartet ein Geschenk auf den Klick, danach kommt es von selbst (Sekunden Spielzeit) */
 export const GIFT_WAIT = 900; // Runde 51: lange genug, dass sich eine Dorfrunde lohnt
 /** Belohnung: so viele Sekunden Erz-Einkommen (von selbst / von Hand abgeholt), +10 % je Herz */
-export const ERRAND_ORE_SECS = 60, ERRAND_HAND_SECS = 100, HEART_BONUS = 0.1;
+export const ERRAND_ORE_SECS = 60, ERRAND_HAND_SECS = 180, HEART_BONUS = 0.1;
 /** Gems, wenn ein neues Herz dazukommt (nur mit Erfolgen) */
 export const HEART_GEMS = 2;
 /** geschaffte Bitten für 1..5 Herzen */
