@@ -2137,6 +2137,8 @@ def main():
     sprites_dorf53.add_dorf53(sheets)
     import sprites_jade53  # Runde 53: Jadegarten-Rückwand ohne Schachbrett, Kristalle mit Facetten
     sprites_jade53.add_jade53(sheets)
+    import sprites_kleinkram53  # Runde 53: Käfig, Flügel, Powerups, Seil, Fach-Feuer mit dunklem Rand, altes Tier-Sheet
+    sprites_kleinkram53.add_kleinkram53(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}
