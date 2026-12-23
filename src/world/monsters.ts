@@ -849,8 +849,7 @@ export class Monsters {
     g.float(m.x, m.y - 22, `+${n} Glibber`, '#9af07a', 10);
     g.confetti(m.x, m.y, 70);
     g.sparkle(m.x, m.y, 30);
-    g.ring(m.x, m.y, '#ffd166', 50);
-    g.ring(m.x, m.y, '#ffe9a0', 80);
+    if (!g.wucht.schlag(m.x, m.y, '#ffd166', 2)) g.ring(m.x, m.y, '#ffd166', 50);
     g.boom(m.x, m.y, 30, 1);
     g.shake = Math.max(g.shake, 7);
     if (by) by.party = 2.5;

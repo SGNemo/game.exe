@@ -292,8 +292,7 @@ export class WeltBoss {
     }
     g.confetti(m.x, m.y, 80);
     g.sparkle(m.x, m.y, 36);
-    g.ring(m.x, m.y, def.color, 90);
-    g.ring(m.x, m.y, '#ffe9a0', 60);
+    if (!g.wucht.schlag(m.x, m.y, def.color, 2)) g.ring(m.x, m.y, def.color, 90);
     if (g.onScreen(m.x, m.y)) g.shake = Math.max(g.shake, 6);
     for (const k of g.krumel) if (k.mode === 'work' && Math.abs(k.x - m.x) < BLOCK * 9 && Math.abs(k.y - m.y) < BLOCK * 9) k.party = 2.2;
     if (by && 'party' in by) (by as { party?: number }).party = 2.8;
