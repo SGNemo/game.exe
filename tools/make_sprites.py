@@ -2149,6 +2149,8 @@ def main():
     sprites_kleinkram53.add_kleinkram53(sheets)
     import sprites_gaeste54  # Runde 54: Schatzkreuz, Knackkugel und Icons für Lauf 6 bis 8
     sprites_gaeste54.add_gaeste54(sheets)
+    import sprites_welten54  # Runde 54: Sporen mit Flaum und Rand, Eis als Reif statt Glas-Kästchen
+    sprites_welten54.add_welten54(sheets)
     # sprites_kruemel_rund.add_rund(sheets, RES)  # Runde 28 rund, Runde 29b auf Wunsch der Person wieder aus (klarer Pixel-Stil)
     manifest = {"scale_hint": 3, "smoothing": False, "sprites": {}, "workers": {
         w: {"sprite": "krumel" if w == "knabber" else f"krumel_{w}", "rarity": r, "ability": a}

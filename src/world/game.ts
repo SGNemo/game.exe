@@ -417,7 +417,9 @@ const FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
 export const FLOAT_SMALL_CROWD = 1, FLOAT_MID_CROWD = 1, FLOAT_MID_R = 360, FLOAT_SCREEN_WORDS = 4, FLOAT_BIG = 11, FLOAT_NUM_ZOOM = 3, FLOAT_NUM_R = 110;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
 /** Runde 29: Frost-Schleier über Blöcken ruhiger. */
-export const FROST_ALPHA = 0.35;
+export const FROST_ALPHA = 0.7;
+/** So breit (px) ist der Reif an jeder Kante im Bild fx_frost höchstens (tools/sprites_welten54.py). */
+const FROST_RIM = 5;
 /** Runde 29: Deckkraft des Laser-Kreuzes. */
 export const LASER_ALPHA = 0.55;
 export const FLASH_ALPHA = 0.5, BOLT_ALPHA = 0.8, BOOM_ALPHA = 0.8, SPLASH_TINT = 0.12;
@@ -2003,10 +2005,20 @@ export class Game {
     if (!this.frozen.size) return;
     const f = this.field, t = this.time, own = hasSheet('fx_frost') && hasAnim('fx_frost', 'ice');
     for (const [i, v] of this.frozen) {
+      if (!f.isAlive(i)) continue; // Block schon weg: kein Eis in der Luft
       const [cx, cy] = f.center(i);
       if (!this.onScreen(cx, cy)) continue;
       const a = Math.min(1, v * 2);
-      if (own) { drawSprite(ctx, 'fx_frost', 'ice', t + i * 0.13, cx, cy, { alpha: FROST_ALPHA * a }); continue; }
+      if (own) {
+        // Reif nur am Rand der ganzen vereisten Stelle, zwischen zwei vereisten Blöcken keiner (sonst Kachel-Muster)
+        const cold = (dx: number, dy: number) => { const j = f.at(f.x(i) + dx, f.y(i) + dy); return j >= 0 && this.frozen.has(j) && f.isAlive(j) ? FROST_RIM : 0; };
+        const l = cold(-1, 0), r = cold(1, 0), o = cold(0, -1), u = cold(0, 1);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(cx - BLOCK / 2 + l, cy - BLOCK / 2 + o, BLOCK - l - r, BLOCK - o - u); ctx.clip();
+        drawSprite(ctx, 'fx_frost', 'ice', t * 0.25 + i * 0.13, cx, cy, { alpha: FROST_ALPHA * a });
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle = `rgba(150,225,255,${0.28 * a})`;
       ctx.fillRect(cx - BLOCK / 2, cy - BLOCK / 2, BLOCK, BLOCK);
       ctx.fillStyle = `rgba(230,250,255,${0.7 * a})`;
@@ -3195,7 +3207,7 @@ export class Game {
       value /= 4;
     } else if (dens === 2 && !this.inForm) {
       this.sparkle(x, y, 6);
-      this.float(x, y - 8, 'DICK ×3', FC.mult, 7);
+      this.float(x, y - 8, 'FETT ×3', FC.mult, 7);
     }
     // Runde 36: seltener, dafür stärker (Anteil gedeckelt, f.spBoost gleicht im Schnitt aus)
     const spb = f.spBoost;
