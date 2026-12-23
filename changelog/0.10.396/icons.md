@@ -1,4 +1,3 @@
-# Letzte grobe Bilder erneuert
-- Kern-Baum, Dorfkiste, Vorschau, „Während du weg warst“ und der Rückblick nach dem Kernbruch haben jetzt die gleichen feinen Bilder wie die Upgrade-Leiste.
-- Splitter, Gems, Reise-Kisten und Stein haben in der Zusammenfassung ein eigenes Bild.
-- Im Rückblick fehlte ein Bild beim tiefsten Krümel, jetzt ist es da.
+# Kaufmenü wieder schlicht
+- Die Bilder in der Upgrade-Leiste sind wieder die einfachen von vorher.
+- Im Rückblick nach dem Kernbruch fehlte ein Bild beim tiefsten Krümel, jetzt ist es da.

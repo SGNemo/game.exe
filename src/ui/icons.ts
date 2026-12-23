@@ -1,27 +1,16 @@
 // Kleine Pixel-Icons für die Upgrade-Leiste: ein Icon pro Art von Upgrade.
-// Reihenfolge: feines Sheet "ui_fein" (24x24, Runde 53) > Grafik-Sheet "ui_icons" (12x12) > passendes Spiel-Sprite > eingebaute 8x8-Pixelkarte.
-import { hasAnim, hasSheet, sheets, drawSprite, spriteCanvas } from '../assets';
+// Reihenfolge: Grafik-Sheet "ui_icons" (vom Grafik-Thread) > passendes Spiel-Sprite > eingebaute 8x8-Pixelkarte.
+import { hasAnim, hasSheet, sheets, drawSprite } from '../assets';
 import { WORKERS } from '../data/cards';
 import type { UpgradeDef } from '../data/upgrades';
 
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
   | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot'
-  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup' | 'gear' | 'sword';
+  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup' | 'gear';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
-
-/** Runde 53: feines Icon (Sheet `ui_fein`, 24x24) als Canvas in etwa `css` px, immer in ganzen Bildschirm-Pixeln je Icon-Pixel. */
-export function feinIcon(name: string, css = 24): HTMLCanvasElement | null {
-  if (!hasAnim('ui_fein', name)) return null;
-  const c = spriteCanvas('ui_fein', name, 1);
-  const ui = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1) * (window.devicePixelRatio || 1);
-  const px = 24 * Math.max(1, Math.floor(css * ui / 24 + 0.01)) / ui;
-  c.style.width = c.style.height = `${px}px`;
-  c.style.imageRendering = 'pixelated';
-  return c;
-}
 
 const BY_ID: Record<string, IconKind> = {
   more: 'krumel', swarm: 'krumel', veteran: 'krumel',
@@ -42,7 +31,7 @@ const BY_ID: Record<string, IconKind> = {
   night: 'offline', dreams: 'offline',
   teamgeist: 'krumel', lehrmeister: 'xp', wissbegier: 'xp', puoft: 'powerup', pudauer: 'powerup', pustark: 'powerup', pumega: 'powerup',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot', slotbau: 'slot',
-  jaegerheuer: 'monster', schwert: 'sword', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
+  jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
   friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
   lager_werkbank: 'axe', lager_betten: 'sleep',
   axt: 'axe', gaertner: 'wood', leiterbau: 'ladder', brueckenbau: 'bridge', trampolin: 'trampoline', zimmerei: 'wood', markieren: 'mark',
@@ -138,7 +127,6 @@ function mapInto(x: CanvasRenderingContext2D, map: string[]) {
 /** Icon für eine Icon-Art (für Kategorie-Köpfe und Reiter). */
 export function kindIcon(kind: IconKind): HTMLCanvasElement {
   const [c, x] = box();
-  if (hasSheet('ui_fein') && hasAnim('ui_fein', kind)) { spriteInto(x, 'ui_fein', kind); return c; }
   if (hasSheet('ui_icons') && hasAnim('ui_icons', kind)) { spriteInto(x, 'ui_icons', kind); return c; }
   const m = MAPS[kind];
   const sp = SPRITE_KIND[kind];

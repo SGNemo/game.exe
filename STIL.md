@@ -13,7 +13,7 @@ Vor dem Zeichnen ansehen und danebenlegen. Neues muss daneben gleich gut aussehe
 | Innenraum | Kiosk der Spielstube, Hausblick (`haus_innen`) |
 | Mine | Felskulisse mit Ofen und Kristallen (`motifart.ts`, `topart.ts`) |
 | Figuren | Krümel, Tiere `tier_<id>`, Bosse `boss_<id>` und `weltboss_<welt>` |
-| Icons | Karten-Icons der Stollenkarte (`karte_icon`, 26×26) |
+| Icons | Karten-Icons der Stollenkarte (`karte_icon`, 26×26); in der Upgrade-Leiste aber schlicht (`ui_icons`, 12×12, Wunsch der Person) |
 
 ## 2. Sprites und Welt
 

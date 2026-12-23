@@ -9,7 +9,6 @@ import { fmt, fmtTime } from '../format';
 import type { Game } from '../world/game';
 import { numHtml } from './coinart';
 import { logEntries, openLog } from './eventlog';
-import { feinIcon } from './icons';
 import { closeModal, esc, isModalOpen, openModal } from './modal';
 
 let game: Game | null = null;
@@ -48,6 +47,12 @@ export function noteBack() {
   setTimeout(show, 250);
 }
 
+function icon(id: string, scale: number): HTMLCanvasElement | null {
+  const [sheet, anim] = id.startsWith('r:') ? ['recap_icons', id.slice(2)] : ['ui_icons', id];
+  if (!hasAnim(sheet, anim)) return null;
+  return spriteCanvas(sheet, anim, sheet === 'recap_icons' ? Math.max(2, scale - 1) : scale);
+}
+
 /** Zeigt die Zusammenfassung seit dem letzten Vergleichsstand. */
 export function showAwaySummary(awaySec: number, off?: OfflineInfo) {
   const g = game;
@@ -81,8 +86,9 @@ export function showAwaySummary(awaySec: number, off?: OfflineInfo) {
   const k = hasAnim('krumel', 'cheer') ? spriteCanvas('krumel', 'cheer', 4) : null;
   if (pic && k) pic.appendChild(k);
   p.querySelectorAll<HTMLElement>('.awaytile').forEach(el => {
-    const c = feinIcon(el.dataset.icon!, 36);
+    const c = icon(el.dataset.icon!, 3);
     if (c) el.querySelector('.ai')!.appendChild(c);
+    else if (el.dataset.icon === 'stone') el.querySelector('.ai')!.innerHTML = '<span class="matico stone big"></span>'; // Runde 37: Stein hat kein Sprite
   });
   p.querySelector('#away-ok')!.addEventListener('click', () => { g.userActed(); closeModal(); });
   p.querySelector('#away-log')!.addEventListener('click', () => { g.userActed(); closeModal(); openLog(); });

@@ -19,26 +19,26 @@ export const BRANCHES: Record<BranchId, { name: string; col: string; hi: string;
   glueck: { name: 'Glück', col: '#e86ad8', hi: '#ffc0f4', dark: '#6a1e62', mid: '#b044a4' },
 };
 
-export interface TreeNode { id: string; x: number; y: number; branch: BranchId; parent: string | null; icon: [string, string, number]; /** Bild in `ui_fein` (24x24), wenn der Baum in doppelter Auflösung gemalt wird */ fein: string }
+export interface TreeNode { id: string; x: number; y: number; branch: BranchId; parent: string | null; icon: [string, string, number] }
 /** Lage jedes Kern-Upgrades im Baum; parent = Knoten näher am Kern (nur Optik, außer needUp, das gilt wie bisher). */
 export const TREE_NODES: TreeNode[] = [
   // Graben: Wurzeln nach unten
-  { id: 'k_power', x: 120, y: 136, branch: 'graben', parent: null, icon: ['ui_icons', 'power', 1], fein: 'power' },
-  { id: 'k_reach', x: 92, y: 156, branch: 'graben', parent: 'k_power', icon: ['ui_icons', 'axe', 1], fein: 'axe' },
-  { id: 'k_start', x: 148, y: 156, branch: 'graben', parent: 'k_power', icon: ['ui_icons', 'time', 1], fein: 'time' },
-  { id: 'k_echo', x: 120, y: 170, branch: 'graben', parent: 'k_power', icon: ['endgame_icons', 'ascend', 1], fein: 'ascend' },
+  { id: 'k_power', x: 120, y: 136, branch: 'graben', parent: null, icon: ['ui_icons', 'power', 1] },
+  { id: 'k_reach', x: 92, y: 156, branch: 'graben', parent: 'k_power', icon: ['ui_icons', 'axe', 1] },
+  { id: 'k_start', x: 148, y: 156, branch: 'graben', parent: 'k_power', icon: ['ui_icons', 'time', 1] },
+  { id: 'k_echo', x: 120, y: 170, branch: 'graben', parent: 'k_power', icon: ['endgame_icons', 'ascend', 1] },
   // Erz & Brett: Ast nach links oben
-  { id: 'k_value', x: 92, y: 90, branch: 'brett', parent: null, icon: ['ui_icons', 'ore', 1], fein: 'ore' },
-  { id: 'k_cheap', x: 64, y: 76, branch: 'brett', parent: 'k_value', icon: ['ui_icons', 'coin', 1], fein: 'coin' },
-  { id: 'k_buyer', x: 34, y: 92, branch: 'brett', parent: 'k_cheap', icon: ['ui_icons', 'auto', 1], fein: 'gear' },
-  { id: 'k_board2', x: 66, y: 50, branch: 'brett', parent: 'k_cheap', icon: ['endgame_icons', 'board2', 1], fein: 'board2' },
-  { id: 'k_trap', x: 36, y: 36, branch: 'brett', parent: 'k_board2', icon: ['ui_icons', 'drop', 1], fein: 'drop' },
-  { id: 'k_bell', x: 94, y: 28, branch: 'brett', parent: 'k_board2', icon: ['peg', 'bell', 2], fein: 'bell' },
+  { id: 'k_value', x: 92, y: 90, branch: 'brett', parent: null, icon: ['ui_icons', 'ore', 1] },
+  { id: 'k_cheap', x: 64, y: 76, branch: 'brett', parent: 'k_value', icon: ['ui_icons', 'coin', 1] },
+  { id: 'k_buyer', x: 34, y: 92, branch: 'brett', parent: 'k_cheap', icon: ['ui_icons', 'auto', 1] },
+  { id: 'k_board2', x: 66, y: 50, branch: 'brett', parent: 'k_cheap', icon: ['endgame_icons', 'board2', 1] },
+  { id: 'k_trap', x: 36, y: 36, branch: 'brett', parent: 'k_board2', icon: ['ui_icons', 'drop', 1] },
+  { id: 'k_bell', x: 94, y: 28, branch: 'brett', parent: 'k_board2', icon: ['peg', 'bell', 2] },
   // Glück: Ast nach rechts oben
-  { id: 'k_shards', x: 148, y: 90, branch: 'glueck', parent: null, icon: ['ui_icons', 'card', 1], fein: 'card' },
-  { id: 'k_packs', x: 176, y: 76, branch: 'glueck', parent: 'k_shards', icon: ['ui_icons', 'pack', 1], fein: 'pack' },
-  { id: 'k_gain', x: 206, y: 92, branch: 'glueck', parent: 'k_packs', icon: ['ui_icons', 'core', 1], fein: 'core' },
-  { id: 'k_reel4', x: 174, y: 50, branch: 'glueck', parent: 'k_packs', icon: ['ui_icons', 'slot', 1], fein: 'slot' },
+  { id: 'k_shards', x: 148, y: 90, branch: 'glueck', parent: null, icon: ['ui_icons', 'card', 1] },
+  { id: 'k_packs', x: 176, y: 76, branch: 'glueck', parent: 'k_shards', icon: ['ui_icons', 'pack', 1] },
+  { id: 'k_gain', x: 206, y: 92, branch: 'glueck', parent: 'k_packs', icon: ['ui_icons', 'core', 1] },
+  { id: 'k_reel4', x: 174, y: 50, branch: 'glueck', parent: 'k_packs', icon: ['ui_icons', 'slot', 1] },
 ];
 export const NODE_BY_ID: Record<string, TreeNode> = Object.fromEntries(TREE_NODES.map(n => [n.id, n]));
 const R = 10; // Knoten-Radius in Bild-Pixeln
@@ -170,8 +170,8 @@ function background(): HTMLCanvasElement {
   return cv;
 }
 
-/** Zeichnet den ganzen Baum in ein Bild in Bild-Pixeln. fein: Leinwand ist doppelt aufgelöst (ctx.scale(2, 2)), Icons aus `ui_fein`. grow: Knoten-Id + 0..1 für die Wachs-Animation nach einem Kauf. */
-export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: string | null, hover: string | null, grow?: { id: string; t: number }, fein = false) {
+/** Zeichnet den ganzen Baum in ein Bild in Bild-Pixeln. grow: Knoten-Id + 0..1 für die Wachs-Animation nach einem Kauf. */
+export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: string | null, hover: string | null, grow?: { id: string; t: number }) {
   c.imageSmoothingEnabled = false;
   c.drawImage(background(), 0, 0);
   // Lichtschein um den Kern (ruhige Stufen, kein Blinken)
@@ -239,8 +239,7 @@ export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: strin
     const a = k / 8 * Math.PI * 2 + 0.3;
     px(c, CORE.x + Math.cos(a) * 11.5, CORE.y + Math.sin(a) * 11.5, k % 2 ? '#ff9a5a' : '#ffd08a');
   }
-  if (fein && hasAnim('ui_fein', 'kernherz')) drawSprite(c, 'ui_fein', 'kernherz', 0, CORE.x, CORE.y, { scale: 0.5 });
-  else if (hasAnim('endgame_icons', 'core_heart')) drawSprite(c, 'endgame_icons', total > 0 ? 'core_heart_glow' : 'core_heart', 0, CORE.x, CORE.y, { scale: 1 });
+  if (hasAnim('endgame_icons', 'core_heart')) drawSprite(c, 'endgame_icons', total > 0 ? 'core_heart_glow' : 'core_heart', 0, CORE.x, CORE.y, { scale: 1 });
   else disc(c, CORE.x, CORE.y, 5, '#ff7a3a');
 
   // 6) Knoten
@@ -271,9 +270,7 @@ export function paintTree(c: CanvasRenderingContext2D, st: TreeState, sel: strin
     if (lv) px(c, n.x - (deep ? 3 : 4), n.y - (deep ? 5 : 6), b.hi, deep ? 2 : 3, 1); // Lichtkante oben links
     const [sh, anim, sc] = n.icon;
     const glow = lv > 0 && hasAnim(sh, anim + '_glow') ? anim + '_glow' : anim;
-    const alpha = !open ? 0.35 : far ? 0.6 : 1;
-    if (fein && hasAnim('ui_fein', n.fein)) drawSprite(c, 'ui_fein', n.fein, 0, n.x, n.y, { scale: 0.5, alpha });
-    else drawSprite(c, sh, glow, 0, n.x, n.y, { scale: sc, alpha });
+    drawSprite(c, sh, glow, 0, n.x, n.y, { scale: sc, alpha: !open ? 0.35 : far ? 0.6 : 1 });
     // kaufbar: kleines goldenes Plus oben rechts
     if (open && !mx && st.afford(n.id)) {
       const bx = n.x + rr - 2, by = n.y - rr - 1;
@@ -344,15 +341,12 @@ export function mountKernTree(game: Game, host: HTMLElement, onChange: () => voi
   const cv = host.querySelector('canvas')!;
   const ctx = cv.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  // gerade Vergrößerung: doppelt aufgelöst malen, dann passen die feinen Icons genau aufs Bildschirm-Raster
-  const fein = S % 2 === 0, k = fein ? 2 : 1;
-  const buf = document.createElement('canvas'); buf.width = TREE_W * k; buf.height = TREE_H * k;
+  const buf = document.createElement('canvas'); buf.width = TREE_W; buf.height = TREE_H;
   const bctx = buf.getContext('2d')!;
-  bctx.scale(k, k);
   const info = host.querySelector<HTMLElement>('.kt-info')!;
 
   const draw = () => {
-    paintTree(bctx, st, sel, hover, grow, fein);
+    paintTree(bctx, st, sel, hover, grow);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buf, 0, 0, TREE_W * S, TREE_H * S);
     for (const el of host.querySelectorAll<HTMLElement>('[data-klv]')) {
