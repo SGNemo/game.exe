@@ -10,7 +10,7 @@ import math
 from PIL import Image, ImageDraw
 
 from mal47 import Bild, hsh, ramp, streifen
-from sprites_zeichen53 import BLAU, CREME, GOLD, GRUEN, HOLZ, LILA, METALL, ORANGE, ROSA, ROT, STEIN, TUERKIS
+from sprites_zeichen53 import BLAU, CREME, GOLD, GRUEN, HOLZ, LILA, METALL, ORANGE, PAPIER, ROSA, ROT, STEIN, TUERKIS
 
 TEIG = ramp("#3e2212", "#74461f", "#a06a36", "#c89456", "#e0b274", "#f6d8a0")
 NACHT = ramp("#0e0a1a", "#1a1430", "#2a2048", "#3c3064", "#54468a", "#7466b0")
@@ -576,6 +576,336 @@ def level():
     return b.im
 
 
+# ------------------------------------------------------------------ Kern-Baum, Dorfkiste, Vorschau, Zusammenfassung, Rückblick
+def time():
+    b = Bild(24, 24)
+    relief(b, maske([(6, 4), (17, 4), (17, 7), (13, 11), (13, 12), (17, 16), (17, 19), (6, 19), (6, 16), (10, 12), (10, 11), (6, 7)]), BLAU, base=2, tex=0)
+    for y, x0, x1 in ((7, 8, 15), (8, 9, 14), (9, 10, 13), (10, 11, 12), (11, 11, 12), (13, 12, 12), (15, 11, 12), (16, 10, 13), (17, 8, 15), (18, 7, 16)):
+        for x in range(x0, x1 + 1):                                    # Sand
+            b.px(x, y, GOLD[5 if x == x0 else 4 if x < x1 - 1 else 2])
+    b.px(7, 5, BLAU[5]); b.px(7, 6, BLAU[5]); b.px(8, 16, BLAU[5])
+    for y in (1, 20):
+        b.rect(4, y, 19, y, HOLZ[5]); b.rect(4, y + 1, 19, y + 1, HOLZ[3]); b.rect(4, y + 2, 19, y + 2, HOLZ[1])
+        b.rect(4, y, 5, y + 2, GOLD[4]); b.rect(18, y, 19, y + 2, GOLD[2])
+    b.umriss()
+    return b.im
+
+
+def uhr():
+    b = Bild(24, 24)
+    b.rect(10, 1, 13, 3, GOLD[3]); b.rect(10, 1, 11, 2, GOLD[5])
+    relief(b, kreis(12, 13, 9.2), GOLD, base=3)
+    for x, y in kreis(12, 13, 6.9):
+        b.px(x, y, CREME[5 if x + y < 23 else 4 if x + y < 29 else 3])
+    for x, y in ((11, 7), (11, 18), (6, 12), (17, 12)):
+        b.rect(x, y, x + (y in (7, 18)), y + (y == 12), HOLZ[2])
+    b.rect(11, 9, 12, 13, LILA[0]); b.rect(12, 13, 15, 14, LILA[0]); b.px(11, 13, ROT[3])
+    b.umriss()
+    return b.im
+
+
+def coin():
+    b = Bild(24, 24)
+    b.blob(13.5, 13.5, 8.8, 8.8, GOLD, spec=False)                     # zweite Münze dahinter
+    b.umriss()
+    v = Bild(24, 24)
+    v.blob(10.5, 10.5, 9.2, 9.2, GOLD)
+    relief(v, kreis(10.5, 10.5, 9.2, 7.4), GOLD, base=3.4, tex=0)
+    for x, y in kreis(10.5, 10.5, 7.4, 6.5):
+        v.px(x, y, GOLD[2 if x + y < 21 else 4])
+    relief(v, maske([(10, 5), (14, 10), (10, 15), (6, 10)]), TUERKIS, base=3.4, tex=0)   # Erz-Prägung
+    for x, y in ((10, 4), (15, 10), (10, 16), (5, 10)):
+        v.px(x, y, GOLD[1])
+    v.umriss(); b.drauf(v, 0, 0)
+    return b.im
+
+
+def karte_bild(b, x0, y0, rand, grund, zeichen_r):
+    b.quader(x0, y0, x0 + 12, y0 + 17, rand, base=4, seed=x0, tex=.03)
+    b.rect(x0 + 2, y0 + 2, x0 + 10, y0 + 10, grund[1]); b.rect(x0 + 2, y0 + 2, x0 + 10, y0 + 2, grund[0])
+    b.rect(x0 + 2, y0 + 9, x0 + 10, y0 + 10, grund[2])
+    relief(b, maske([(x0 + 6, y0 + 3), (x0 + 9, y0 + 6), (x0 + 6, y0 + 9), (x0 + 3, y0 + 6)]), zeichen_r, base=3.6, tex=0)
+    for y, w in ((12, 8), (14, 6)):
+        b.rect(x0 + 2, y0 + y, x0 + 2 + w, y0 + y, rand[1])
+
+
+def card():
+    b = Bild(24, 24)
+    karte_bild(b, 9, 2, LILA, NACHT, ROSA)                              # hintere Karte schaut rechts heraus
+    b.umriss()
+    v = Bild(24, 24)
+    karte_bild(v, 2, 4, PAPIER, BLAU, GOLD)
+    v.umriss(); b.drauf(v, 0, 0)
+    return b.im
+
+
+def kristall(b, m, r, mitte):
+    """geschliffener Stein: links hell, rechts dunkel, helle Kante in der Mitte"""
+    xs = [x for x, _ in m]
+    x0, x1 = min(xs), max(xs)
+    oben = min(y for _, y in m)
+    for x, y in m:
+        i = 4 if x < mitte - (x1 - x0) * .18 else 3 if x < mitte + (x1 - x0) * .16 else 2
+        if (x - 1, y) not in m and y < oben + 12:
+            i = 5
+        elif (x + 1, y) not in m or (x, y + 1) not in m:
+            i = 1
+        elif x == mitte:
+            i = 5
+        b.px(x, y, r[i])
+
+
+def core():
+    b = Bild(24, 24)                                                    # Kern-Splitter: glühendes Bruchstück
+    kristall(b, maske([(13, 1), (19, 6), (21, 12), (17, 20), (10, 22), (3, 16), (4, 7)]), ORANGE, 11)
+    relief(b, maske([(12, 7), (16, 11), (14, 16), (10, 17), (7, 12)]), GOLD, base=3.8, tex=0)
+    for x, y in ((8, 5), (9, 6), (18, 13), (17, 14), (7, 17), (8, 18)):
+        b.px(x, y, ORANGE[1])
+    b.umriss()
+    return b.im
+
+
+def splitter():
+    b = Bild(24, 24)
+    kristall(b, maske([(17, 9), (21, 14), (18, 21), (14, 20), (13, 14)]), ROSA, 17)
+    b.umriss()
+    v = Bild(24, 24)
+    kristall(v, maske([(9, 1), (14, 7), (13, 18), (9, 22), (4, 17), (3, 8)]), ROSA, 9)
+    v.umriss(); b.drauf(v, 0, 0)
+    glanz(b, 18, 4, ROSA)
+    return b.im
+
+
+def gem():
+    b = Bild(24, 24)
+    m = maske([(6, 3), (17, 3), (22, 9), (12, 21), (11, 21), (1, 9)])
+    for x, y in m:
+        dx = x + .5 - 12
+        half = 10.5 * (21.5 - y) / 12.5 if y >= 9 else 5.5 + (y - 3) * .8
+        if y < 9:
+            i = 5 if dx < -half * .5 else 4 if dx < half * .2 else 3
+        else:
+            i = 4 if dx < -half * .4 else 3 if dx < half * .35 else 2
+            if abs(abs(dx) - half * .38) < .55:
+                i = 5 if dx < 0 else 1
+        b.px(x, y, BLAU[i])
+    b.rect(3, 8, 20, 8, BLAU[2]); b.rect(3, 8, 9, 8, BLAU[3])
+    b.umriss()
+    return b.im
+
+
+def ascend():
+    b = Bild(24, 24)                                                    # Doppelpfeil mit Schweif
+    relief(b, maske([(11, 9), (12, 9), (19, 16), (15, 16), (15, 21), (8, 21), (8, 16), (4, 16)]), ORANGE, base=3)
+    b.umriss()
+    v = Bild(24, 24)
+    relief(v, maske([(11, 1), (12, 1), (20, 9), (16, 9), (16, 12), (12, 8), (11, 8), (7, 12), (7, 9), (3, 9)]), GOLD, base=3.6)
+    v.umriss(); b.drauf(v, 0, 0)
+    return b.im
+
+
+def board2():
+    b = Bild(24, 24)
+    b.quader(2, 2, 21, 21, HOLZ, base=3, seed=2, tex=.12)
+    b.rect(4, 4, 19, 19, NACHT[1]); b.rect(4, 4, 19, 4, NACHT[0]); b.rect(4, 4, 4, 19, NACHT[0])
+    for y, xs in ((6, (7, 12, 17)), (9, (9, 14)), (12, (7, 12, 17)), (15, (9, 14))):
+        for x in xs:
+            b.px(x, y, METALL[5]); b.px(x + 1, y, METALL[3]); b.px(x, y + 1, METALL[3]); b.px(x + 1, y + 1, METALL[1])
+    for x, r in ((5, TUERKIS), (9, GOLD), (13, ROSA), (17, TUERKIS)):
+        b.rect(x, 18, x + 2, 19, r[3]); b.rect(x, 18, x + 1, 18, r[4])
+    b.umriss()
+    k = Bild(24, 24)
+    k.blob(11.5, 9, 2.6, 2.6, ROSA); k.umriss(); b.drauf(k, 0, 0)
+    return b.im
+
+
+def bell():
+    b = Bild(24, 24)
+    b.blob(11.5, 20, 2.4, 2.2, HOLZ)
+    b.zyl(10, 1, 13, 4, HOLZ)
+    m = maske([(9, 4), (14, 4), (17, 8), (18, 14), (21, 18), (2, 18), (5, 14), (6, 8)])
+    xs = {}
+    for x, y in m:
+        xs.setdefault(y, []).append(x)
+    for x, y in m:
+        t = (x - min(xs[y])) / max(1, max(xs[y]) - min(xs[y]))
+        i = 3 if t < .1 else 5 if t < .24 else 4 if t < .45 else 3 if t < .72 else 2 if t < .92 else 1
+        b.px(x, y, GOLD[i - (1 if y in (8, 15) and i > 1 else 0)])
+    b.rect(2, 18, 21, 18, GOLD[1])
+    b.umriss()
+    return b.im
+
+
+def unlock():
+    b = Bild(24, 24)
+    for x, y in ((5, 9), (5, 8), (5, 7), (5, 6), (6, 5), (6, 4), (7, 3), (8, 2), (9, 2), (10, 2), (11, 2), (12, 3), (13, 4), (13, 5), (14, 6)):
+        b.rect(x, y, x + 1, y + 1, METALL[3]); b.px(x, y, METALL[5])     # offener Bügel
+    b.quader(3, 10, 20, 21, GOLD, base=3, seed=5, tex=.05)
+    b.rect(3, 13, 20, 13, GOLD[2])
+    b.rect(10, 14, 13, 16, HOLZ[0]); b.rect(11, 17, 12, 19, HOLZ[0])
+    for x, y in ((5, 12), (18, 12), (5, 19), (18, 19)):
+        b.px(x, y, GOLD[5]); b.px(x + 1, y, GOLD[1])
+    b.umriss()
+    return b.im
+
+
+def scratch():
+    b = Bild(24, 24)
+    b.quader(1, 5, 22, 19, GOLD, base=3, seed=3, tex=.04)
+    for y in range(6, 19, 3):                                          # Lochrand
+        b.px(1, y, None); b.p[1, y] = (0, 0, 0, 0); b.p[22, y] = (0, 0, 0, 0)
+    b.rect(4, 7, 19, 8, ROT[2]); b.rect(4, 7, 12, 7, ROT[3])
+    for x in (4, 10, 16):
+        b.rect(x, 10, x + 3, 16, METALL[3]); b.rect(x, 10, x + 3, 10, METALL[5]); b.rect(x + 3, 11, x + 3, 16, METALL[1])
+        for y in range(11, 16, 2):
+            b.px(x + (y // 2) % 2, y, METALL[4])
+    b.rect(10, 11, 12, 16, CREME[5])                                    # Mitte schon frei gerubbelt
+    b.rows(10, 11, ["###", "..#", ".#.", ".#."], {"#": ROT[2]})
+    b.umriss()
+    return b.im
+
+
+def gift():
+    b = Bild(24, 24)
+    b.quader(3, 11, 20, 21, LILA, base=3, seed=6, tex=.06)
+    b.rect(10, 11, 13, 21, GOLD[3]); b.rect(10, 11, 10, 21, GOLD[5]); b.rect(13, 11, 13, 21, GOLD[2])
+    b.quader(2, 7, 21, 11, LILA, base=4, seed=2, tex=.04)
+    b.rect(10, 7, 13, 11, GOLD[4]); b.rect(10, 7, 10, 11, GOLD[5]); b.rect(13, 7, 13, 11, GOLD[2]); b.rect(3, 12, 20, 12, LILA[1])
+    b.umriss()
+    s = Bild(24, 24)                                                    # Schleife
+    relief(s, maske([(11, 6), (5, 7), (3, 4), (5, 1), (9, 2)]), GOLD, base=3.4); relief(s, maske([(12, 6), (18, 7), (20, 4), (18, 1), (14, 2)]), GOLD, base=3)
+    s.rect(6, 4, 7, 5, GOLD[1]); s.rect(16, 4, 17, 5, GOLD[1]); s.rect(10, 4, 13, 7, GOLD[4]); s.rect(13, 5, 13, 7, GOLD[2])
+    s.umriss(); b.drauf(s, 0, 0)
+    return b.im
+
+
+def kiste():
+    b = Bild(24, 24)
+    b.quader(2, 11, 21, 21, HOLZ, base=3, seed=6, tex=.14)
+    relief(b, maske([(2, 10), (3, 6), (6, 4), (17, 4), (20, 6), (21, 10)]), HOLZ, base=3.6, tex=.14)
+    b.rect(2, 15, 21, 15, HOLZ[1]); b.rect(3, 7, 20, 7, HOLZ[2])
+    b.rect(2, 10, 21, 11, METALL[2]); b.rect(2, 10, 21, 10, METALL[4])
+    for x in (5, 17):
+        b.rect(x, 4, x + 1, 21, METALL[2]); b.rect(x, 4, x, 21, METALL[4])
+    b.rect(10, 9, 13, 14, GOLD[3]); b.rect(10, 9, 12, 9, GOLD[5]); b.rect(13, 10, 13, 14, GOLD[1]); b.rect(11, 11, 12, 13, HOLZ[0])
+    b.umriss()
+    return b.im
+
+
+def depth():
+    b = Bild(24, 24)
+    b.zyl(2, 1, 6, 22, HOLZ)                                            # Messlatte
+    for y in range(3, 22, 3):
+        b.rect(4 if y % 2 else 3, y, 6, y, CREME[5])
+    b.umriss()
+    v = Bild(24, 24)
+    relief(v, maske([(12, 1), (17, 1), (17, 11), (22, 11), (15, 21), (14, 21), (8, 11), (12, 11)]), BLAU, base=3.4)
+    v.umriss(); b.drauf(v, 0, 0)
+    return b.im
+
+
+def shiny():
+    b = Bild(24, 24)
+    relief(b, stern5(10.5, 13.4, 9.6, 4.6), GOLD, base=3.6, tex=0)
+    b.umriss()
+    glanz(b, 19, 4, CREME); glanz(b, 21, 17, GOLD); b.px(4, 3, GOLD[5]); b.px(14, 1, CREME[4])
+    return b.im
+
+
+def mystery():
+    b = Bild(24, 24)
+    b.blob(12, 12, 10, 10, LILA)
+    frage = [".#####.", "###.###", "##...##", "....###", "...###.", "..###..", "..##...", ".......", "..###..", "..###.."]
+    b.rows(10, 8, frage, {"#": LILA[0]}); b.rows(9, 7, frage, {"#": CREME[5]})
+    b.umriss()
+    return b.im
+
+
+def pokal():
+    b = Bild(24, 24)
+    relief(b, kreis(5, 7, 4.2, 2.3) | kreis(19, 7, 4.2, 2.3), GOLD, base=2.6, tex=0)
+    m = maske([(5, 2), (18, 2), (18, 8), (15, 13), (13, 14), (10, 14), (8, 13), (5, 8)])
+    for x, y in m:
+        t = (x - 5) / 13
+        b.px(x, y, GOLD[4 if t < .12 else 5 if t < .27 else 4 if t < .5 else 3 if t < .78 else 2])
+    b.rect(5, 2, 18, 2, GOLD[5]); b.rect(6, 3, 17, 3, GOLD[2])
+    b.rect(10, 14, 13, 17, GOLD[3]); b.rect(10, 14, 10, 17, GOLD[5]); b.rect(13, 14, 13, 17, GOLD[1])
+    b.quader(6, 18, 17, 21, HOLZ, base=3, seed=2)
+    b.rect(9, 19, 14, 20, GOLD[4])
+    relief(b, stern5(11.5, 8, 3.6, 1.6), ROT, base=3.4, tex=0)
+    b.umriss()
+    return b.im
+
+
+def stein():
+    b = Bild(24, 24)
+    relief(b, maske([(14, 9), (20, 11), (22, 16), (21, 21), (12, 21)]), STEIN, base=2, tex=.14, seed=4)
+    b.umriss()
+    v = Bild(24, 24)
+    relief(v, maske([(6, 5), (12, 3), (16, 7), (17, 14), (15, 21), (3, 21), (1, 14), (3, 8)]), STEIN, base=3.4, tex=.14, seed=2)
+    relief(v, maske([(6, 5), (12, 4), (14, 8), (9, 11), (4, 9)]), STEIN, base=4.4, tex=.06)
+    for x, y in ((9, 12), (9, 13), (10, 14), (10, 15), (11, 16)):
+        v.px(x, y, STEIN[1])
+    v.umriss(); b.drauf(v, 0, 0)
+    return b.im
+
+
+def boss():
+    b = Bild(24, 24)
+    b.blob(11.5, 14.5, 9.4, 7.8, ROT, e=2.6, spec=False)
+    for x in (6, 14):                                                  # böse Augen
+        b.rect(x, 12, x + 3, 15, GOLD[5]); b.rect(x + 1, 13, x + 2, 15, HOLZ[0])
+    b.rows(5, 10, ["##.........##", ".###.....###.", "...##...##..."], {"#": ROT[0]})
+    b.rows(6, 17, ["###########", ".#o##o##o#.", "..#######.."], {"#": ROT[0], "o": CREME[5]})
+    b.umriss()
+    k = Bild(24, 24)                                                    # Krone
+    relief(k, maske([(4, 1), (8, 4), (11, 0), (12, 0), (15, 4), (19, 1), (18, 8), (5, 8)]), GOLD, base=3.4)
+    k.rect(5, 7, 18, 8, GOLD[2]); k.rect(11, 5, 12, 6, TUERKIS[4])
+    k.umriss(); b.drauf(k, 0, 0)
+    return b.im
+
+
+def held():
+    b = Bild(24, 24)
+    relief(b, maske([(6, 15), (17, 15), (22, 22), (1, 22)]), ROT, base=3)  # Umhang
+    b.umriss()
+    v = Bild(24, 24)
+    koerper(v, cx=11.5, cy=12.5, rx=8.6, ry=7.2)
+    v.umriss(); b.drauf(v, 0, 0)
+    k = Bild(24, 24)
+    relief(k, maske([(6, 1), (9, 3), (11, 0), (12, 0), (14, 3), (17, 1), (16, 6), (7, 6)]), GOLD, base=3.6)
+    k.umriss(); b.drauf(k, 0, 0)
+    return b.im
+
+
+def herz_maske(cx, cy, s):
+    m = set()
+    for y in range(24):
+        for x in range(24):
+            X, Y = (x + .5 - cx) / s, -(y + .5 - cy) / s
+            if (X * X + Y * Y - 1) ** 3 - X * X * Y ** 3 <= 0:
+                m.add((x, y))
+    return m
+
+
+def herz():
+    b = Bild(24, 24)
+    relief(b, herz_maske(12, 12.6, 8.6), ROSA, base=3, tex=.03)
+    b.rect(6, 6, 7, 7, ROSA[5]); b.px(5, 8, ROSA[5])
+    b.umriss()
+    return b.im
+
+
+def kernherz():
+    b = Bild(24, 24)
+    relief(b, herz_maske(12, 12.6, 8.2), ORANGE, base=2.8, tex=.05)
+    relief(b, herz_maske(11.6, 12, 4.6), GOLD, base=3.8, tex=0)
+    for x, y in ((15, 6), (16, 7), (16, 8), (17, 9), (7, 15), (8, 16), (9, 16)):
+        b.px(x, y, ORANGE[1])
+    b.umriss()
+    return b.im
+
+
 ICONS = {
     "krumel": krumel, "special": special, "damage": damage, "power": power, "sword": sword, "speed": speed, "crit": crit, "luck": luck,
     "sleep": sleep, "house": house, "building": building, "wood": wood, "ladder": ladder, "bridge": bridge,
@@ -583,6 +913,9 @@ ICONS = {
     "aoe": aoe, "light": light, "store": store, "drop": drop, "peg": peg, "ball": ball, "bin": bin_, "pack": pack,
     "gamble": gamble, "slot": slot, "offline": offline, "monster": monster, "friedhof": friedhof, "xp": xp,
     "powerup": powerup, "level": level,
+    "time": time, "uhr": uhr, "coin": coin, "card": card, "core": core, "splitter": splitter, "gem": gem, "ascend": ascend,
+    "board2": board2, "bell": bell, "unlock": unlock, "scratch": scratch, "gift": gift, "kiste": kiste, "depth": depth,
+    "shiny": shiny, "mystery": mystery, "pokal": pokal, "stein": stein, "boss": boss, "held": held, "herz": herz, "kernherz": kernherz,
 }
 
 
@@ -615,7 +948,9 @@ if __name__ == "__main__":
         c = Image.new("RGBA", (C * (S * 48 + 24), -(-n // C) * (S * 24 + 14)), (38, 28, 58, 255))
         for i, k in enumerate(ICONS):
             x, y = i % C * (S * 48 + 24) + 8, i // C * (S * 24 + 14) + 6
-            f = man["sprites"]["ui_icons"]["animations"][k]["frames"][0]
-            c.alpha_composite(alt.crop((f * 12, 0, f * 12 + 12, 12)).resize((S * 24, S * 24), Image.NEAREST), (x, y))
+            a = man["sprites"]["ui_icons"]["animations"].get(k)
+            f = a["frames"][0] if a else 0
+            if a:
+                c.alpha_composite(alt.crop((f * 12, 0, f * 12 + 12, 12)).resize((S * 24, S * 24), Image.NEAREST), (x, y))
             c.alpha_composite(img.crop((i * 24, 0, i * 24 + 24, 24)).resize((S * 24, S * 24), Image.NEAREST), (x + S * 24 + 4, y))
         c.save(sys.argv[1] if len(sys.argv) > 1 else "/tmp/iconsfein53.png")

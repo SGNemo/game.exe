@@ -3,7 +3,7 @@
 import { oreTxt } from '../coins';
 import { nextLevelPreview, unlockSoon, type LevelPreview } from '../data/preview';
 import { xpNeed } from '../data/rewards';
-import { hasAnim, spriteCanvas } from '../assets';
+import { feinIcon } from './icons';
 import type { Game } from '../world/game';
 
 /** Ab so viel Anteil an der XP-Leiste glänzt die Level-Zeile („gleich!“). */
@@ -40,9 +40,9 @@ export class PeekBox {
     this.unT = un.querySelector('.pt')!;
     this.unBar = un.querySelector('i')!;
     // Grafik Runde 7: kleine Icons vor den Zeilen (fehlt das Sheet, bleibt es beim Text)
-    for (const [row, icon] of [[lv, 'next_level'], [un, 'unlock_soon']] as const) {
-      if (!hasAnim('ui_icons', icon)) continue;
-      const c = spriteCanvas('ui_icons', icon, 2);
+    for (const [row, icon] of [[lv, 'level'], [un, 'unlock']] as const) {
+      const c = feinIcon(icon, 12);
+      if (!c) continue;
       c.className = 'pi';
       row.querySelector('.pl')!.prepend(c);
     }

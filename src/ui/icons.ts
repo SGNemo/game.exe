@@ -1,6 +1,6 @@
 // Kleine Pixel-Icons für die Upgrade-Leiste: ein Icon pro Art von Upgrade.
 // Reihenfolge: feines Sheet "ui_fein" (24x24, Runde 53) > Grafik-Sheet "ui_icons" (12x12) > passendes Spiel-Sprite > eingebaute 8x8-Pixelkarte.
-import { hasAnim, hasSheet, sheets, drawSprite } from '../assets';
+import { hasAnim, hasSheet, sheets, drawSprite, spriteCanvas } from '../assets';
 import { WORKERS } from '../data/cards';
 import type { UpgradeDef } from '../data/upgrades';
 
@@ -11,6 +11,17 @@ export type IconKind =
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
+
+/** Runde 53: feines Icon (Sheet `ui_fein`, 24x24) als Canvas in etwa `css` px, immer in ganzen Bildschirm-Pixeln je Icon-Pixel. */
+export function feinIcon(name: string, css = 24): HTMLCanvasElement | null {
+  if (!hasAnim('ui_fein', name)) return null;
+  const c = spriteCanvas('ui_fein', name, 1);
+  const ui = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1) * (window.devicePixelRatio || 1);
+  const px = 24 * Math.max(1, Math.floor(css * ui / 24 + 0.01)) / ui;
+  c.style.width = c.style.height = `${px}px`;
+  c.style.imageRendering = 'pixelated';
+  return c;
+}
 
 const BY_ID: Record<string, IconKind> = {
   more: 'krumel', swarm: 'krumel', veteran: 'krumel',

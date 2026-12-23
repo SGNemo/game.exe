@@ -1,6 +1,6 @@
 // Runde 8: Kernbruch-Rückblick (nach jedem Kernbruch) und Lauf-Chronik (alle bisherigen Läufe im Kern-Menü).
 // Aussehen: recap.css (wird in main.ts geladen).
-// Daten: data/recap.ts. Symbole: Sheet 'recap_icons' (Grafik-Thread), sonst kleine Text-Zeichen.
+// Daten: data/recap.ts. Symbole: Sheet 'ui_fein' über feinIcon.
 import { numHtml } from './coinart';
 import { oreTxt } from '../coins';
 import { hasAnim, hasSheet, spriteCanvas } from '../assets';
@@ -12,28 +12,20 @@ import { sfx } from '../sfx';
 import type { GameState } from '../state';
 import { KIND_NAME, type Game, type KKind } from '../world/game';
 import { esc, openModal } from './modal';
+import { feinIcon } from './icons';
 import { loopCanvas } from './packs';
 import { zeichen } from './zeichen';
 
-const GLYPH: Record<string, [string, string]> = {
-  depth: ['▼', '#8fd3ff'], time: ['◷', '#c8c0e0'], ore: ['◆', '#ffd166'], blocks: ['■', '#b08a6a'], layers: ['≡', '#9fe3a0'],
-  boss: ['♛', '#ff7a7a'], monster: ['✸', '#9af07a'], pack: ['▣', '#c77dff'], jackpot: ['7', '#ff5f6d'], record: ['★', '#ffd166'],
-  hero: ['♥', '#ff9ad0'], shiny: ['✦', '#ffe9a0'], level: ['▲', '#7aff9a'], shard: ['✧', '#ff9a5a'], animal: ['♣', '#ff9ad0'],
+/** Symbol-Name (auch aus gespeicherten Momenten) → Bild in `ui_fein`; hier nur die, die dort anders heißen. */
+const FEIN: Record<string, string> = {
+  time: 'uhr', blocks: 'block', layers: 'field', jackpot: 'slot', vier: 'slot', bonusrunde: 'slot', record: 'pokal', hero: 'held', shard: 'core',
+  animal: 'herz', stern: 'shiny', chime: 'bell', relic: 'kiste', ballon: 'gift',
 };
-/** Symbol als Sprite (recap_icons) oder Text-Zeichen. */
-export function recapIcon(name: string, scale = 2): HTMLElement {
-  const sheetName = name === 'animal' ? 'hero' : name === 'monster' ? 'boss' : name;
-  if (hasAnim('recap_icons', sheetName)) {
-    const c = spriteCanvas('recap_icons', sheetName, scale);
-    c.className = 'rc-ico';
-    return c;
-  }
-  const [g, col] = GLYPH[name] ?? ['•', '#efe6ff'];
-  const sp = document.createElement('span');
-  sp.className = 'rc-ico rc-glyph';
-  sp.textContent = g;
-  sp.style.color = col;
-  return sp;
+/** Symbol für Rückblick und Chronik, etwa `css` px groß. */
+export function recapIcon(name: string, css = 24): HTMLElement {
+  const c = feinIcon(FEIN[name] ?? name, css) ?? feinIcon('shiny', css) ?? document.createElement('span');
+  c.className = 'rc-ico';
+  return c;
 }
 
 /** Bild eines Krümels (Art) für Rückblick und Ruhmeshalle. */
@@ -127,7 +119,7 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     el.className = 'rc-tile' + (rec ? ' rec' : '');
     el.dataset.v = String(tl.value);
     el.dataset.kind = tl.id;
-    el.appendChild(recapIcon(tl.icon));
+    el.appendChild(recapIcon(tl.icon, 36));
     el.insertAdjacentHTML('beforeend', `<b>0</b><small>${esc(tl.label)}</small>${rec ? '<i class="rc-stamp">REKORD!</i>' : ''}`);
     const pv = prevTiles?.get(tl.id);
     if (pv !== undefined && prevR) el.insertAdjacentHTML('beforeend', deltaHtml(tl.id, tl.value, pv, r.sec, prevR.sec));
@@ -144,7 +136,8 @@ export function openRecap(game: Game, r: Recap, fresh: boolean, after?: () => vo
     card.insertAdjacentHTML('beforeend', `<div><b>${esc(name)}</b><small>${esc(kindName(r.hero.kind))} · +${oreTxt(r.hero.xp, 'Erfahrung')}</small><small style="color:${FAME_REASONS.held.color}">kommt in die Ruhmeshalle</small></div>`);
     hb.appendChild(card);
     if (r.deep && (r.deep.kind !== r.hero.kind || r.deep.slot !== r.hero.slot)) {
-      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep">${recapIcon('depth').outerHTML} Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.insertAdjacentHTML('beforeend', `<p class="rc-deep"> Am tiefsten war <b>${esc(displayName(s, r.deep.kind, r.deep.slot))}</b> (Kernbrecher)</p>`);
+      hb.querySelector('.rc-deep')!.prepend(recapIcon('depth')); // als Element: ein Canvas im HTML-Text wäre leer
     }
   } else hb.innerHTML = `<h3>Held des Laufs</h3><p class="rc-dim">Diesmal hat niemand besonders herausgeragt.</p>`;
   // Runde 9: Ehrungs-Szene – wer in diesem Lauf in die Ruhmeshalle kam, verbeugt sich (Konfetti)

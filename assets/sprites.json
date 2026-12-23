@@ -231190,7 +231190,7 @@
       "file": "sprites/ui_fein.png",
       "frameW": 24,
       "frameH": 24,
-      "frames": 37,
+      "frames": 60,
       "animations": {
         "krumel": {
           "frames": [
@@ -231411,6 +231411,144 @@
         "level": {
           "frames": [
             36
+          ],
+          "fps": 0
+        },
+        "time": {
+          "frames": [
+            37
+          ],
+          "fps": 0
+        },
+        "uhr": {
+          "frames": [
+            38
+          ],
+          "fps": 0
+        },
+        "coin": {
+          "frames": [
+            39
+          ],
+          "fps": 0
+        },
+        "card": {
+          "frames": [
+            40
+          ],
+          "fps": 0
+        },
+        "core": {
+          "frames": [
+            41
+          ],
+          "fps": 0
+        },
+        "splitter": {
+          "frames": [
+            42
+          ],
+          "fps": 0
+        },
+        "gem": {
+          "frames": [
+            43
+          ],
+          "fps": 0
+        },
+        "ascend": {
+          "frames": [
+            44
+          ],
+          "fps": 0
+        },
+        "board2": {
+          "frames": [
+            45
+          ],
+          "fps": 0
+        },
+        "bell": {
+          "frames": [
+            46
+          ],
+          "fps": 0
+        },
+        "unlock": {
+          "frames": [
+            47
+          ],
+          "fps": 0
+        },
+        "scratch": {
+          "frames": [
+            48
+          ],
+          "fps": 0
+        },
+        "gift": {
+          "frames": [
+            49
+          ],
+          "fps": 0
+        },
+        "kiste": {
+          "frames": [
+            50
+          ],
+          "fps": 0
+        },
+        "depth": {
+          "frames": [
+            51
+          ],
+          "fps": 0
+        },
+        "shiny": {
+          "frames": [
+            52
+          ],
+          "fps": 0
+        },
+        "mystery": {
+          "frames": [
+            53
+          ],
+          "fps": 0
+        },
+        "pokal": {
+          "frames": [
+            54
+          ],
+          "fps": 0
+        },
+        "stein": {
+          "frames": [
+            55
+          ],
+          "fps": 0
+        },
+        "boss": {
+          "frames": [
+            56
+          ],
+          "fps": 0
+        },
+        "held": {
+          "frames": [
+            57
+          ],
+          "fps": 0
+        },
+        "herz": {
+          "frames": [
+            58
+          ],
+          "fps": 0
+        },
+        "kernherz": {
+          "frames": [
+            59
           ],
           "fps": 0
         }

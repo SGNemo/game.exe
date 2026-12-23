@@ -15,6 +15,7 @@ import { sfx } from '../sfx';
 import type { Game } from '../world/game';
 import { esc, isModalOpen, openModal } from './modal';
 import { zeichen } from './zeichen';
+import { feinIcon } from './icons';
 
 let game: Game;
 let btn: HTMLButtonElement | null = null;
@@ -129,7 +130,7 @@ function rowHtml(e: Errand, i: number): string {
     <span class="bar"><i style="width:${ready ? 100 : Math.round((pr / e.goal) * 100)}%"></i></span>${knob}</div>`;
 }
 
-const CRATE_ICON: Record<CrateGift, [string, string]> = { ore: ['ui_icons', 'ore'], pack: ['ui_icons', 'pack'], ticket: ['ui_icons', 'scratch'] };
+const CRATE_ICON: Record<CrateGift, string> = { ore: 'ore', pack: 'pack', ticket: 'scratch' };
 
 function renderDailyRows() {
   const s = game.s, box = document.getElementById('dailybox'), cr = document.getElementById('dcrate');
@@ -166,8 +167,8 @@ function renderDailyRows() {
     const a = full ? 'open' : 'closed';
     if (hasAnim('daily_chest', a)) cr.querySelector('#dchestimg')!.appendChild(spriteCanvas('daily_chest', a, 2));
     cr.querySelectorAll<HTMLButtonElement>('[data-crate]').forEach(b => {
-      const c = b.dataset.crate as CrateGift, [sh, an] = CRATE_ICON[c];
-      if (hasAnim(sh, an)) b.querySelector('.dico')!.appendChild(spriteCanvas(sh, an, 2));
+      const c = b.dataset.crate as CrateGift, ic = feinIcon(CRATE_ICON[c], 36);
+      if (ic) b.querySelector('.dico')!.appendChild(ic);
       b.addEventListener('click', () => { er().crate(c, true); renderDailyRows(); });
     });
   }

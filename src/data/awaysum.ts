@@ -48,7 +48,7 @@ export function takeSnap(s: GameState, crew: number, t = Date.now()): AwaySnap {
   };
 }
 
-/** Bild aus dem Sheet `ui_icons` (bzw. `recap_icons` mit `r:`). */
+/** Bild aus dem Sheet `ui_fein` (24x24). */
 export type AwayIcon = string;
 export interface AwayTile {
   id: string; icon: AwayIcon; label: string;
@@ -71,28 +71,28 @@ export function awayTiles(a: AwaySnap, b: AwaySnap, off: OfflineExtra = {}): Awa
   const d = (k: keyof AwaySnap) => Math.max(0, (b[k] as number) - (a[k] as number));
   const out: AwayTile[] = [];
   const add = (t: AwayTile) => { if (t.gain > 0) out.push(t); };
-  add({ id: 'kern', icon: 'r:record', label: d('kern') === 1 ? 'Kernbruch!' : 'Kernbrüche!', gain: d('kern'), color: '#ff9ad5', big: true });
+  add({ id: 'kern', icon: 'core', label: d('kern') === 1 ? 'Kernbruch!' : 'Kernbrüche!', gain: d('kern'), color: '#ff9ad5', big: true });
   add({ id: 'ore', icon: 'ore', label: 'Erz', gain: d('ore'), ore: true, color: 'var(--ore)' });
   add({ id: 'depth', icon: 'depth', label: 'Meter tiefer', gain: d('depth'), sub: `Rekord jetzt ${b.depth} m`, color: '#8ae8ff', big: d('depth') >= 10 });
   add({ id: 'layers', icon: 'field', label: d('layers') === 1 ? 'Ebene geschafft' : 'Ebenen geschafft', gain: d('layers'), color: '#b8f28a' });
   add({ id: 'blocks', icon: 'block', label: 'Blöcke abgebaut', gain: d('blocks'), color: '#e8dcc0' });
-  add({ id: 'shards', icon: 'r:jackpot', label: 'Splitter', gain: Math.floor(off.shards ?? 0), color: 'var(--shard)' });
+  add({ id: 'shards', icon: 'splitter', label: 'Splitter', gain: Math.floor(off.shards ?? 0), color: 'var(--shard)' });
   add({ id: 'lvl', icon: 'level', label: 'Level aufgestiegen', gain: d('lvl'), sub: `jetzt Level ${b.lvl}`, color: '#ffd166', big: true });
   add({ id: 'klvl', icon: 'krumel', label: 'Krümel-Level', gain: d('klvl'), color: '#ffb877' });
-  add({ id: 'crew', icon: 'worker', label: d('crew') === 1 ? 'neuer Krümel' : 'neue Krümel', gain: d('crew'), sub: `jetzt ${b.crew}`, color: '#ffe08a' });
+  add({ id: 'crew', icon: 'special', label: d('crew') === 1 ? 'neuer Krümel' : 'neue Krümel', gain: d('crew'), sub: `jetzt ${b.crew}`, color: '#ffe08a' });
   add({ id: 'cards', icon: 'card', label: d('cards') === 1 ? 'neue Karte' : 'neue Karten', gain: d('cards'), color: '#c9a8ff', big: true });
   add({ id: 'packs', icon: 'pack', label: 'Packs geöffnet', gain: d('packs'), color: '#c9a8ff' });
   add({ id: 'gift', icon: 'gift', label: (off.giftPacks ?? 0) === 1 ? 'Geschenk-Pack' : 'Geschenk-Packs', gain: off.giftPacks ?? 0, sub: 'liegen bereit', color: '#c9a8ff' });
-  add({ id: 'kisten', icon: 'gift', label: (off.kisten ?? 0) === 1 ? 'Reise-Kiste' : 'Reise-Kisten', gain: off.kisten ?? 0, sub: 'im Forscherhaus', color: '#ffc870' });
+  add({ id: 'kisten', icon: 'kiste', label: (off.kisten ?? 0) === 1 ? 'Reise-Kiste' : 'Reise-Kisten', gain: off.kisten ?? 0, sub: 'im Forscherhaus', color: '#ffc870' });
   add({ id: 'rain', icon: 'ball', label: 'Willkommens-Kugeln', gain: off.rainBalls ?? 0, sub: 'warten im Trichter', color: 'var(--ore)' });
-  add({ id: 'stein', icon: 'stone', label: 'Stein aus dem Steinbruch', gain: off.stein ?? 0, color: '#d8d0e8' });
+  add({ id: 'stein', icon: 'stein', label: 'Stein aus dem Steinbruch', gain: off.stein ?? 0, color: '#d8d0e8' });
   add({ id: 'holz', icon: 'wood', label: 'Holz aus dem Sägewerk', gain: off.holz ?? 0, color: '#e0a868' });
   add({ id: 'shiny', icon: 'shiny', label: 'Shinys', gain: d('shinies'), color: '#fff3a8', big: true });
   add({ id: 'kills', icon: 'sword', label: 'Monster besiegt', gain: d('kills'), color: '#ff9a8a' });
-  add({ id: 'bosses', icon: 'r:boss', label: d('bosses') === 1 ? 'Boss besiegt' : 'Bosse besiegt', gain: d('bosses'), color: '#ff7a6a', big: true });
+  add({ id: 'bosses', icon: 'boss', label: d('bosses') === 1 ? 'Boss besiegt' : 'Bosse besiegt', gain: d('bosses'), color: '#ff7a6a', big: true });
   add({ id: 'wonders', icon: 'mystery', label: d('wonders') === 1 ? 'Wunder entdeckt' : 'Wunder entdeckt', gain: d('wonders'), color: '#8ae8ff', big: true });
-  add({ id: 'ach', icon: 'fame', label: d('ach') === 1 ? 'Erfolg' : 'Erfolge', gain: d('ach'), color: '#ffd166' });
-  add({ id: 'gems', icon: 'r:hero', label: 'Gems', gain: d('gems'), color: '#8af0c8' });
+  add({ id: 'ach', icon: 'pokal', label: d('ach') === 1 ? 'Erfolg' : 'Erfolge', gain: d('ach'), color: '#ffd166' });
+  add({ id: 'gems', icon: 'gem', label: 'Gems', gain: d('gems'), color: '#8af0c8' });
   return out;
 }
 
