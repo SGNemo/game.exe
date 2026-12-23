@@ -99,8 +99,6 @@ export class WeltBoss {
     g.ring(x, y, '#ffe9c0', 40);
     g.sparkle(x, y - 10, 20);
     if (g.onScreen(x, y)) { g.shake = Math.max(g.shake, 5); sfx('epic', 0.6); }
-    g.float(x, y - 48, def.name.toUpperCase(), def.color, 12);
-    g.float(x, y - 36, def.title, '#ffffff', 8);
     const wins = g.s.welt.wbWins?.[def.welt] || 0;
     g.rewards.toast({
       text: `Welt-Boss: ${def.name}!`,
@@ -145,7 +143,7 @@ export class WeltBoss {
     }
     if (!g.headless) {
       if (def.act === 'glocke') this.mon.fx.warn(m.x, m.y + 6, WB_RING_R * BLOCK, WB_WARN, def.color);
-      if (g.onScreen(m.x, m.y) && rnd() < 0.6) g.float(m.x, m.y - 44, def.actName + ' ...', def.color, 7);
+      if (g.onScreen(m.x, m.y) && rnd() < 0.6) g.float(m.x, m.y - 70, def.actName + ' ...', def.color, 7);
     }
   }
 
@@ -220,7 +218,7 @@ export class WeltBoss {
     }
     if (!g.headless) {
       const words = ACT_WORD[def.act];
-      g.float(m.x, m.y - 44, words[Math.floor(rnd() * words.length)], def.color, 9);
+      g.float(m.x, m.y - 70, words[Math.floor(rnd() * words.length)], def.color, 9);
       if (on) g.shake = Math.max(g.shake, 2);
     }
     // Schwäche beginnt

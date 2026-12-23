@@ -383,7 +383,7 @@ export class Builder {
       if (!b || f.hp[i] > 0 || this.grow.has(i)) continue;
       if (b === LADDER) this.drawLadder(ctx, x, y, f.build[i - 1] === LADDER || f.build[i + 1] === LADDER);
       else if (b === BRIDGE) this.drawBridge(ctx, x, y, f.isOpen(f.at(f.x(i) - 1, f.y(i))) && f.build[i - 1] === BRIDGE, f.x(i) < f.cols - 1 && f.build[i + 1] === BRIDGE);
-      else if (b === TRAMPOLINE) this.drawTramp(ctx, x, y, this.bounce.get(i) ?? 0, t);
+      else if (b === TRAMPOLINE) this.drawTrampAt(ctx, f, i, x, y, t);
       else if (b === STUMP) this.drawStump(ctx, x, y);
     }
     for (const ft of this.falling) this.drawFalling(ctx, ft);
@@ -495,6 +495,37 @@ export class Builder {
     ctx.fillStyle = '#8a5a3c'; ctx.fillRect(L + 1, by - 9, 1, 6); ctx.fillRect(L + BLOCK - 2, by - 9, 1, 6);
   }
 
+  /**
+   * Runde 54 (STIL.md: nichts schwebt): Wird der Boden unter einem Trampolin abgebaut, steht es auf Stelzen oder
+   * hängt an Seilen. Ist weder Boden noch Decke nah, sieht man es nur, solange ein Krümel darauf springt.
+   */
+  private drawTrampAt(ctx: CanvasRenderingContext2D, f: Field, i: number, x: number, y: number, t: number) {
+    const b = this.bounce.get(i) ?? 0, h = trampHalt(d => { const j = f.at(f.x(i), f.y(i) + d); return j >= 0 && f.isOpen(j); });
+    if (h.art === 'frei' && b <= 0) return;
+    const T = y - BLOCK / 2, B = y + BLOCK / 2;
+    if (h.art === 'stelzen') {
+      for (const lx of [x - 6, x + 4]) {
+        ctx.fillStyle = '#120c1c'; ctx.fillRect(lx - 1, B - 2, 4, h.n * BLOCK + 2);
+        ctx.fillStyle = '#6e4230'; ctx.fillRect(lx, B - 2, 2, h.n * BLOCK + 1);
+        ctx.fillStyle = '#9a6844'; ctx.fillRect(lx, B - 2, 1, h.n * BLOCK + 1);
+      }
+      for (let k = 0; k < h.n; k++) { // Querholz je Block
+        const q = B + k * BLOCK + 7;
+        ctx.fillStyle = '#120c1c'; ctx.fillRect(x - 7, q - 1, 14, 4);
+        ctx.fillStyle = '#6e4230'; ctx.fillRect(x - 6, q, 12, 2);
+        ctx.fillStyle = '#9a6844'; ctx.fillRect(x - 6, q, 12, 1);
+      }
+    } else if (h.art === 'seile') {
+      const top = T - (h.n - 1) * BLOCK, len = B - 5 - top;
+      for (const lx of [x - 6, x + 5]) {
+        ctx.fillStyle = '#120c1c'; ctx.fillRect(lx - 1, top, 3, len);
+        ctx.fillStyle = '#8a6a48'; ctx.fillRect(lx, top, 1, len);
+        ctx.fillStyle = '#c09a68'; for (let r = 1; r < len; r += 3) ctx.fillRect(lx, top + r, 1, 1);
+      }
+    }
+    this.drawTramp(ctx, x, y, b, t);
+  }
+
   private drawTramp(ctx: CanvasRenderingContext2D, x: number, y: number, b: number, t: number) {
     if (hasSheet('build') && hasAnim('build', 'trampoline')) {
       if (b > 0 && hasAnim('build', 'trampoline_bounce')) drawSprite(ctx, 'build', 'trampoline_bounce', 0, x, y, { frame: Math.floor((0.5 - b) * 8) });
@@ -509,3 +540,14 @@ export class Builder {
     glow(ctx, x, by - 4, 8 + Math.sin(t * 3) * 1.5, '140,240,120', 0.3);
   }
 }
+
+/** Woran ein Trampolin hält (nur Optik). `offen(d)` = Zelle d Reihen tiefer (negativ: höher) ist offen; n = Länge in Blöcken. */
+export function trampHalt(offen: (d: number) => boolean): { art: 'boden' | 'stelzen' | 'seile' | 'frei'; n: number } {
+  let u = 0, o = 0;
+  while (u <= TRAMP_STELZEN && offen(u + 1)) u++;
+  if (!u) return { art: 'boden', n: 0 };
+  if (u <= TRAMP_STELZEN) return { art: 'stelzen', n: u };
+  while (o <= TRAMP_SEILE && offen(-o - 1)) o++;
+  return o <= TRAMP_SEILE ? { art: 'seile', n: o + 1 } : { art: 'frei', n: 0 };
+}
+const TRAMP_STELZEN = 2, TRAMP_SEILE = 4;

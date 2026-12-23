@@ -319,7 +319,7 @@ export function zieleHtml(game: Game): string {
   const col = weltArt(game.s)?.color ?? '#c9b8ff';
   return `<div class="wz">${weltZiele(game.s).map(z => `<div class="wz-r${z.done ? ' ok' : ''}">
     <span>${esc(z.text)}</span><em>${z.done ? 'geschafft' : `${fmt(z.have)} / ${fmt(z.goal)}`}</em><b><i class="wr-k"></i>+${fmt(z.reward)}</b>
-    <u><i style="width:${Math.round((z.done ? 1 : z.have / z.goal) * 100)}%;background:${col}"></i></u></div>`).join('')}</div>`;
+    <u><i style="width:${Math.round((z.done ? 1 : z.have / z.goal) * 100)}%;background:var(--stripe) ${col}"></i></u></div>`).join('')}</div>`;
 }
 
 let cur: WeltRaum | null = null;
