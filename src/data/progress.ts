@@ -298,10 +298,15 @@ const needBeds = (n: number) => (s: GameState) =>
 const depthGoal = (m: number, packs = 1): GoalDef => ({ text: `Grabe ${m} m tief`, prog: s => frac(s.run.maxDepth, m), reward: { packs } });
 
 /** Feste Ziele, in Reihenfolge. Danach geht es mit Tiefen-Zielen weiter. */
+/** Runde 55: so lange wartet das Ziel „Klick ins Feld“ auf einen Klick, dann geht es ohne weiter. */
+export const CLICK_GOAL_SEC = 150;
+
 export const GOALS: GoalDef[] = [
   // Runde 5: die ersten Ziele führen ins Spiel ein (ein Schritt nach dem anderen)
   { text: 'Hol deinen ersten Krümel', prog: s => frac(lvl(s, 'more'), 1), reward: { oreSec: 12 } },
-  { text: 'Klick ins Feld: markiere einen Block', prog: s => frac(s.totals.clicks, 1), reward: { oreSec: 15 } },
+  // Runde 55: wer nie ins Feld klickt (Tutorial nur weitergeklickt), blieb hier hängen und bekam bis zu 40 min
+  // kein weiteres Ziel. Nach CLICK_GOAL_SEC Spielzeit gilt es als geschafft (die Krümel graben ja trotzdem).
+  { text: 'Klick ins Feld: markiere einen Block', prog: s => (s.totals.playSec || 0) >= CLICK_GOAL_SEC ? 1 : frac(s.totals.clicks, 1), reward: { oreSec: 15 } },
   { text: 'Habe 3 Krümel', prog: s => frac(lvl(s, 'more'), 3), reward: { oreSec: 20 } },
   { text: 'Lass 20 Kugeln durchs Nagelbrett rollen', prog: s => frac(s.totals.balls, 20), reward: { oreSec: 30 } },
   { text: 'Schaffe die erste Ebene', prog: s => frac(s.totals.layers, 1), reward: { oreSec: 45 } },

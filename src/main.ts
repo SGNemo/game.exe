@@ -1,3 +1,4 @@
+import { langRow, wireLang } from './ui/langpick';
 import { openUpdateWindow } from './ui/updatebox';
 import { updateCalmCalls } from './ui/calmcalls';
 import { kernDepth } from './data/progress';
@@ -158,7 +159,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
   const t = game.s.totals;
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button>${isSteam() ? '' : '<button id="updcheck">Nach Updates suchen</button>'}<button id="tomenu">Hauptmenü</button></div>
+    <div class="row"><span>Krümelbruch ${versionText()}</span><button id="news">Was ist neu?</button>${isSteam() ? '' : '<button id="updcheck">Nach Updates suchen</button>'}<button id="tomenu">Hauptmenü</button></div>${langRow()}
     <h3>Anzeige</h3>
     <p>UI-Größe (Schrift, Knöpfe, Leisten)</p>
     <div class="slider"><input type="range" id="uisize" min="${UI_SIZE_MIN}" max="${UI_SIZE_MAX}" step="${UI_SIZE_STEP}" value="${getUiSize()}" aria-label="UI-Größe"><b id="uisizev">${uiSizeLabel(innerWidth, innerHeight, getUiSize())}</b><button id="uisize0">Automatisch</button></div>
@@ -223,6 +224,7 @@ function settings(refit: () => void, res: AutoRes, perf: { fps: { v: number }; a
     <p>Löscht alles: Spielstand, Karten, Einstellungen. Danach wie beim ersten Start. Tipp: vorher den Code sichern.</p>
     <div class="row"><button id="reset" class="danger">Alles zurücksetzen</button></div>`);
   tidySections(p);
+  wireLang(p, () => { save(); resetting = true; });
   const seg = (id: string, on: (v: string) => void) => $(id).addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]');
     if (!b) return;
@@ -400,7 +402,7 @@ async function start() {
   setFxLevel(getFx());
   panel = new UpgradePanel(game);
   rewardHud = new RewardHud(game);
-  hintBox = new HintBox(game);
+  hintBox = new HintBox(game, { show: id => panel.showUpgrade(id), packs: () => openPackMenu(game) }); // Runde 55: Klick führt hin
   guide = new TutorialGuide(game); // Start-Tutorial und Erklär-Tipps bei Freischaltungen
   initAchievements(game); // Erfolge, Gems, Gem-Laden
   initCollect(game); // Runde 7: Erz-Album, Fusion-Hinweis, Vitrine

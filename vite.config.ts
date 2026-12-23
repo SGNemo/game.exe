@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { langPlugin } from './tools/i18n-core.mjs';
 declare const process: { env: Record<string, string | undefined> };
 
 // Versionsnummer + Build-Kennung: steht klein im Spiel (unten links) und in dist/version.json.
@@ -43,6 +44,6 @@ export default defineConfig({
   base: './',
   publicDir: process.env.ASSETS_DIR || 'assets',
   define: { __BUILD__: JSON.stringify(BUILD) },
-  plugins: [versionFiles()],
+  plugins: [langPlugin(), versionFiles()],
   build: { outDir: 'dist', assetsDir: 'js', target: 'es2022' },
 });
