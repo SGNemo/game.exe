@@ -14,6 +14,8 @@ import { fmt } from '../format';
 import { sfx } from '../sfx';
 import type { Game } from './game';
 import { BIN_H } from './layout';
+import { drawPixelArc, pixelDisc, pixelFrame } from './marks';
+import { drawPixelLine } from './pixelfx';
 import type { Ball, Peg, PlinkoExtras } from './plinko';
 
 const rnd = Math.random;
@@ -274,7 +276,7 @@ export class PlinkoFun {
             ctx.globalCompositeOperation = 'lighter';
             ctx.globalAlpha = 0.3 + 0.15 * Math.sin(t * 8);
             ctx.fillStyle = STAR_COL;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+            pixelDisc(ctx, p.x, p.y, 5); // Runde 53 (Stil): Pixel-Scheibe statt glatter Kreis
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = 1;
             drawSprite(ctx, 'sparkle', 'twinkle', t + p.x * 0.1, p.x, p.y);
@@ -289,36 +291,38 @@ export class PlinkoFun {
         if (lit) {
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = 0.35 + 0.2 * Math.sin(t * 8);
-          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+          pixelDisc(ctx, p.x, p.y, 4);
           ctx.globalCompositeOperation = 'source-over';
         }
         ctx.globalAlpha = 1;
       } else if (p.type === 8) {
         const c = (this.charge.get(p) || 0) / BLITZ_CHARGE;
-        ctx.strokeStyle = BLITZ_COL;
+        // Runde 53 (Stil): Lade-Bogen aus Pixeln
+        ctx.fillStyle = BLITZ_COL;
         ctx.globalAlpha = 0.35 + 0.65 * c;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, c));
-        ctx.stroke();
+        drawPixelArc(ctx, p.x, p.y, 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, c));
         ctx.globalAlpha = 1;
       }
     }
     // Blitze: Zickzack-Linien vom Nagel zu den Kugeln
     if (this.zaps.length) {
-      ctx.strokeStyle = BLITZ_COL;
-      ctx.lineWidth = 1;
+      // Runde 53 (Stil): Zickzack aus Pixel-Linien; Knicke fest je Blitz (vorher je Bild neu = Flackern)
+      ctx.fillStyle = BLITZ_COL;
       for (const z of this.zaps) {
         ctx.globalAlpha = Math.min(ZAP_ALPHA, z.t * 2);
-        ctx.beginPath();
         for (let i = 1; i < z.pts.length; i++) {
           const [ax, ay] = z.pts[i - 1], [bx, by] = z.pts[i];
           // Runde 29: mehr kleine Knicke je Länge, damit lange Blitze nicht als gerade Linie quer übers Brett laufen
           const n = Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) / 10));
-          ctx.moveTo(ax, ay);
-          for (let k = 1; k <= n; k++) ctx.lineTo(ax + (bx - ax) * k / n + (k < n ? (Math.random() - 0.5) * 6 : 0), ay + (by - ay) * k / n + (k < n ? (Math.random() - 0.5) * 6 : 0));
+          let px = ax, py = ay;
+          for (let k = 1; k <= n; k++) {
+            const h = Math.sin((ax * 12.9898 + by * 78.233 + k * 37.719 + i * 11.13) * 43758.5453);
+            const j = (h - Math.floor(h)) - 0.5, j2 = ((h * 7.31) - Math.floor(h * 7.31)) - 0.5;
+            const qx = ax + (bx - ax) * k / n + (k < n ? j * 6 : 0), qy = ay + (by - ay) * k / n + (k < n ? j2 * 6 : 0);
+            drawPixelLine(ctx, px, py, qx, qy, 0, 1);
+            px = qx; py = qy;
+          }
         }
-        ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
@@ -344,9 +348,9 @@ export class PlinkoFun {
       ctx.fillStyle = gr;
       ctx.fillRect(x - w / 2, y - 22, w, BIN_H + 22);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1;
-      if (Math.floor(t * 4) % 2 === 0 || ev.t > 3) ctx.strokeRect(Math.round(x - w / 2) + 0.5, y + 0.5, w - 1, BIN_H - 1);
+      // Runde 53 (Stil): Pixel-Rahmen, ruhig statt Blinken
+      ctx.fillStyle = col;
+      pixelFrame(ctx, Math.round(x - w / 2), y, w, BIN_H);
       const by = Math.round(y - 12 + Math.sin(t * 4) * 1.5);
       if (hasAnim('bin_bonus', ev.kind)) {
         // Runde 11 Grafik: Münzstapel über dem Goldfach, Geschenk über dem ?-Fach
