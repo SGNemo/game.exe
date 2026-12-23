@@ -84,7 +84,7 @@ import { PlinkoExtras, type Ball, type Peg } from './plinko';
 import { DeepBoard } from './deepboard';
 import { checkStrata, claimSeals, noteKernReached } from '../data/endgame';
 import { claimMonuments, MON_TIERS } from '../data/denkmal';
-import { BALL_BUNDLE, computePlinkoStats, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
+import { BALL_BUNDLE, ballLoad, ballRate, computePlinkoStats, wroll, SPRING_STALL_BOOST, SPRING_STALL_SEC } from '../data/plinko';
 import { stubeBonus, stubeDue } from '../data/stubenkruemel';
 import { AFK_AFTER, afkMult } from '../data/afk';
 import type { StallInfo } from '../data/hints';
@@ -3606,15 +3606,19 @@ export class Game {
   }
   emitPack() { this.emit('pack'); }
 
-  private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false, bonus = false) {
+  /** Runde 52: wie viele Kugeln wirklich neu aufs Brett kamen (Bot `KUGELN=1`). */
+  spawnCount = 0;
+  private spawnBall(x: number, y: number, value: number, ore: string, forceNew = false, bonus = false, wt = 1) {
     const st = this.st;
-    this.s.totals.balls++;
+    this.s.totals.balls += wt; // Runde 52: eine schwere Kugel zählt wie so viele, wie sie trägt
     if (this.balls.length >= (forceNew ? MAX_BALLS * 4 : MAX_BALLS)) { // auch eingeworfene: nie mehr als 4× (sonst ruckelt es)
       const o = this.balls[Math.floor(rnd() * this.balls.length)];
       o.v0 = (o.v0 ?? o.value) + value;
       o.value += value;
+      o.wt = (o.wt ?? 1) + wt;
       return;
     }
+    this.spawnCount++;
     let kind: Ball['kind'] = '';
     const v0 = value;
     const r = rnd();
@@ -3622,11 +3626,14 @@ export class Game {
     else if (r < st.goldBall + st.bombBall) kind = 'bomb';
     else if (r < st.goldBall + st.bombBall + st.bounceBall) kind = 'bounce';
     const bx = clamp(x, this.boardLeft + 6, this.boardRight - 6);
-    const sp = this.px.special(kind, value);
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0,
+    const sp = this.px.special(kind, value, wt);
+    const w0 = wt;
+    if (sp.rest) { this.s.totals.balls -= w0 - 1; wt = 1; } // Sonderkugel trägt eine, der Rest rollt gleich hinterher
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0: sp.rest ? sp.value : v0, wt: wt > 1 ? wt : undefined,
       // Runde 45 (Leistung): alle Felder gleich anlegen, sonst hat jede Kugel eine andere innere Form und jeder Zugriff ist langsam
       star: undefined, zap: undefined, kHits: undefined, chainMask: undefined, chainN: undefined, chainFull: undefined, spun: undefined, lvSum: undefined, bonus: bonus ? true : undefined, hell: undefined, lg: undefined });
     if (sp.kind === 'laterne' || sp.kind === 'igel') this.px.sonder.announce(this.balls[this.balls.length - 1]);
+    if (sp.rest) this.spawnBall(x, y, sp.rest, ore, forceNew, bonus, w0 - 1);
   }
 
   private updateBalls(dt: number) {
@@ -3782,7 +3789,7 @@ export class Game {
     if (!p.key || !isUnlocked(this.s, 'brett')) return;
     if (p.lv) b.lvSum = (b.lvSum || 0) + p.lv;
     if (b.kind === 'mini' || (p.lv || 0) >= PEG_LV_MAX) return;
-    p.xp = (p.xp || 0) + this.pegXpStep;
+    p.xp = (p.xp || 0) + this.pegXpStep * (b.wt ?? 1); // Runde 52: schwere Kugel zählt wie mehrere
     (this.s.run.pegXp ??= {})[p.key] = p.xp;
     const lv = pegLevel(p.xp);
     if (lv === p.lv) return;
@@ -3833,14 +3840,15 @@ export class Game {
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
     // Runde 27 (ruhiges Brett): kleiner Ring, Funken nur bei großen Fächern
     if (b.kind !== 'mini' && this.inView(b.x, this.binTop, 30)) {
-      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), big ? 11 : 7);
-      if (big) this.sparkle(b.x, this.binTop - 4, 2);
+      const heavy = (b.wt ?? 1) >= 3; // Runde 52: schwere Kugeln landen spürbarer
+      this.ring(b.x, this.binTop - 2, this.px.trailColor(b, this.time), (big ? 11 : 7) + (heavy ? 3 : 0));
+      if (big || heavy) this.sparkle(b.x, this.binTop - 4, heavy && big ? 4 : 2);
     }
     // Zahlen je drei Fächer gesammelt (eine Zahl statt vieler), etwas kleiner
     const grp = Math.floor(bin / BIN_FLOAT_GROUP) * BIN_FLOAT_GROUP;
     const fx = this.boardLeft + (Math.min(this.binCount, grp + BIN_FLOAT_GROUP) + grp) / 2 * this.binW;
     this.floatNum(fx, this.binTop - 8, gain, FC.ore, big ? 8 : 7, '+', '', BIN_FLOAT_GROW);
-    if ((bin === 1 || bin === this.binCount - 2) && rnd() < 0.2) this.addShards(st.shardBin, b.x, this.binTop);
+    if (bin === 1 || bin === this.binCount - 2) { const n = wroll(0.2, b.wt ?? 1, rnd()); if (n) this.addShards(st.shardBin * n, b.x, this.binTop); } // Runde 52: schwere Kugel zählt wie mehrere
     if (this.bins[bin] >= 8) this.confetti(b.x, this.binTop, 8);
     if (b.kind === 'bounce' && !b.bounced) {
       b.bounced = true;
@@ -4593,15 +4601,18 @@ export class Game {
       if (st0.n <= 0) this.autoDropT = Math.min(this.autoDropT, 1);
     } else this.autoDropT = Math.min(this.autoDropT, 1);
     this.updateSpring(dt);
-    // Einwurf
+    // Einwurf. Runde 52 (Wunsch der Person: Brett zu voll): höchstens BALL_RATE_MAX neue Kugeln je Sekunde;
+    // kommt mehr, trägt eine Kugel mehrere (gleicher Wert, gleiches Einwurf-Tempo)
     if (this.dropQueue > 0) {
-      this.dropT += dt * this.st.dropRate;
+      const rate = this.st.dropRate, load = ballLoad(rate);
+      this.dropT += dt * ballRate(rate);
       while (this.dropT >= 1 && this.dropQueue > 0) {
         this.dropT -= 1;
-        this.dropQueue--;
+        const n = Math.min(this.dropQueue, load);
+        this.dropQueue -= n;
         const bonus = this.dropBonusN > 0;
-        if (bonus) this.dropBonusN--;
-        this.spawnBall(this.chuteX(), this.boardTop + 5, this.dropEach, this.ballOre(), true, bonus);
+        if (bonus) this.dropBonusN = Math.max(0, this.dropBonusN - n);
+        this.spawnBall(this.chuteX(), this.boardTop + 5, this.dropEach * n, this.ballOre(), true, bonus, n);
       }
     } else this.dropT = 0;
 
