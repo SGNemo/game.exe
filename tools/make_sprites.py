@@ -2133,6 +2133,8 @@ def main():
     sprites_explosion51.add_explosion51(sheets)
     import sprites_werkplatz  # Runde 52: Werkplätze von Steinbruch und Sägewerk am Dorfrand
     sprites_werkplatz.add_werkplatz(sheets)
+    import sprites_dorf53  # Runde 53: Dorf und Tiergarten im gleichen Stil (ruhigere Farben, Rand, Vogelscheuche, Maibaum)
+    sprites_dorf53.add_dorf53(sheets)
     import sprites_jade53  # Runde 53: Jadegarten-Rückwand ohne Schachbrett, Kristalle mit Facetten
     sprites_jade53.add_jade53(sheets)
     import sprites_rueckwand53  # Runde 53: Schachbrett-Flecken aus allen Rückwänden

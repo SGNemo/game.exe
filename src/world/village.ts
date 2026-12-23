@@ -1,5 +1,6 @@
 // Dorf: Anordnung der Gebäude, Leben im Dorf (Bewohner, Glühwürmchen, Lichterketten)
 // und die Gebäude-Effekte (Kuchen-Rausch, Weckruf, Zinsen, Gratis-Packs).
+import { drawBubbleBox } from './bubble';
 import { THEMES_ON } from './scenery';
 import { DORF_RANG, PLATZ_RANK, RANK_DECO, decoShown, dorfRang, FLOWER_SHARE, henCount, lampEvery, pathKind } from '../data/dorfrang';
 import { PLATZ_OUTLINE, PLATZ_W, withOutline, platzArt, platzColor, platzFor, type PlatzId } from './dorfplatz';
@@ -420,6 +421,7 @@ export class Village {
     if (p.kind === 'statue') return -44;
     if (p.kind === 'winterbaum') return -82;
     if (p.kind === 'forscher') return -64;
+    if (p.kind === 'tiergarten') return -54; // Runde 53: Sterne und Pfeil über Bläschen und Bonus-Zeile
     if (p.kind === 'gluecksrad') return -56;
     const bb = this.bauBild(p);
     if (bb) return bb[2] * 2;
@@ -685,11 +687,7 @@ export class Village {
       const sx = x0 + i * 6;
       // sanftes Wippen nacheinander, kein Aufblitzen
       const sy = y + Math.round(Math.sin(this.g.time * 1.6 + i * 0.7) * 0.6);
-      ctx.fillStyle = '#1a0f2c';
-      ctx.fillRect(sx + 1, sy - 1, 3, 5); ctx.fillRect(sx - 1, sy + 1, 7, 2);
-      ctx.fillStyle = col;
-      ctx.fillRect(sx + 2, sy - 1, 1, 5); ctx.fillRect(sx, sy + 1, 5, 1); ctx.fillRect(sx + 1, sy + 2, 3, 1);
-      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.7; ctx.fillRect(sx + 2, sy, 1, 1); ctx.globalAlpha = 1;
+      drawGlanzStar(ctx, sx, sy, col);
     }
     if (gl > 0) {
       ctx.globalAlpha = Math.min(0.5, gl * 0.25);
@@ -976,8 +974,7 @@ export class Village {
 
   private drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, icon: number, a: number) {
     ctx.globalAlpha = a;
-    ctx.fillStyle = '#1d1530'; ctx.fillRect(x - 5, y - 1, 11, 8); ctx.fillRect(x - 1, y + 7, 3, 1); ctx.fillRect(x, y + 8, 1, 1);
-    ctx.fillStyle = '#f6ecff'; ctx.fillRect(x - 4, y, 9, 6); ctx.fillRect(x, y + 6, 1, 1);
+    drawBubbleBox(ctx, x - 4, y, 9, 6);
     const P = (dx: number, dy: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + dy, 1, 1); };
     if (icon === 0) { for (const [dx, dy] of [[-2, 1], [-1, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [-1, 3], [0, 3], [1, 3], [0, 4]]) P(dx, dy, '#ff4fb4'); }
     else if (icon === 1) { for (const [dx, dy] of [[1, 1], [1, 2], [1, 3], [2, 1], [-1, 3], [0, 3], [-1, 4], [0, 4]]) P(dx, dy, '#7d3cd0'); }
@@ -2281,14 +2278,35 @@ export class Village {
       ctx.fillRect(x - 17, -2, 35, 1);
     }
     if (tier >= 4) { // Balkon am obersten Stockwerk (Runde 32: ohne Fahnenmast)
-      if (fl >= 1) {
-        const by = eave + 12, bx = side > 0 ? x - half - 5 : x + half - 1;
-        ctx.fillStyle = '#3a2a3a'; ctx.fillRect(bx, by, 7, 1);
-        ctx.fillStyle = '#d0b8a8';
-        ctx.fillRect(bx, by - 4, 7, 1);
-        for (let k = 0; k < 7; k += 2) ctx.fillRect(bx + k, by - 3, 1, 3);
-      }
+      if (fl >= 1) this.drawBalcony(ctx, side > 0 ? x - half - 5 : x + half - 1, eave + 12, side);
     }
+  }
+
+  /**
+   * Runde 53 (Stil: Balkon hing ohne Rand in der Luft): Holzbalkon mit dunklem Rand, Bohlen, Geländer mit Handlauf
+   * und zwei schrägen Streben bis an die Hauswand. bx = linke Kante (7 breit), by = Boden-Zeile, side wie drawTier.
+   */
+  private drawBalcony(ctx: CanvasRenderingContext2D, bx: number, by: number, side: number) {
+    const wall = side > 0 ? 1 : -1; // Hauswand liegt rechts (1) bzw. links (-1) vom Balkon
+    const px: [number, number, string][] = [];
+    const P = (dx: number, dy: number, c: string) => px.push([bx + dx, by + dy, c]);
+    // Handlauf, Pfosten, Boden aus Bohlen, Stirnbrett
+    for (let k = 0; k < 7; k++) P(k, -4, k === 0 || k === 6 ? '#8a5a3a' : '#d8a868');
+    for (let k = 0; k < 7; k += 2) for (let r = -3; r <= -1; r++) P(k, r, r === -3 ? '#b07a48' : '#8a5a3a');
+    for (let k = 0; k < 7; k++) { P(k, 0, k % 3 === 1 ? '#c08850' : '#a06a40'); P(k, 1, '#6a3e2a'); }
+    // Streben vom äußeren Ende schräg zur Wand
+    const ox = wall > 0 ? 1 : 5;
+    for (let r = 0; r < 4; r++) P(ox + wall * r, 2 + r, r === 0 ? '#7a4a30' : '#8a5a3a');
+    const own = new Set(px.map(([x, y]) => x * 4096 + y));
+    ctx.fillStyle = '#120c1c';
+    for (const [x, y] of px) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (own.has(nx * 4096 + ny)) continue;
+      // zur Hauswand hin kein Rand (der Balkon steckt in der Wand)
+      if ((wall > 0 && nx >= bx + 6 && dx > 0) || (wall < 0 && nx <= bx && dx < 0)) continue;
+      ctx.fillRect(nx, ny, 1, 1);
+    }
+    for (const [x, y, c] of px) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
   }
 
   /** Runde 36: Szenen-Platz zwischen zwei Häusern (von Hand gesetztes Pixel-Bild je Biom, einmal gemalt, dann gestempelt). */
@@ -2546,4 +2564,33 @@ export function hash01(n: number): number {
 function hexA(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+}
+
+/**
+ * Runde 53 (Stil): Glanz-Stern über einem Ort, 5×5 mit dunklem Rand #120c1c, Licht oben links (Creme statt Weiß),
+ * Schatten unten rechts. sx/sy wie vorher (linke Kante, Mittelzeile - 1).
+ */
+const STAR_ROWS = ['..a..', '.aab.', 'aabbc', '.bbc.', '..c..'];
+function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16), f = (v: number) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
+  const r = f(n >> 16 & 255), g = f(n >> 8 & 255), b = f(n & 255);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+const starTone = new Map<string, string[]>();
+function drawGlanzStar(ctx: CanvasRenderingContext2D, sx: number, sy: number, col: string) {
+  let t = starTone.get(col);
+  if (!t) { t = [shade(col, 0.45), col, shade(col, -0.3)]; starTone.set(col, t); }
+  const y0 = sy - 1;
+  ctx.fillStyle = '#120c1c';
+  for (let r = 0; r < 5; r++) {
+    const row = STAR_ROWS[r], a = row.search(/[abc]/), b = row.length - 1 - [...row].reverse().join('').search(/[abc]/);
+    ctx.fillRect(sx + a - 1, y0 + r, b - a + 3, 1);
+  }
+  ctx.fillRect(sx + 1, y0 - 1, 3, 1); ctx.fillRect(sx + 1, y0 + 5, 3, 1);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+    const ch = STAR_ROWS[r][c];
+    if (ch === '.') continue;
+    ctx.fillStyle = t[ch === 'a' ? 0 : ch === 'b' ? 1 : 2];
+    ctx.fillRect(sx + c, y0 + r, 1, 1);
+  }
 }
