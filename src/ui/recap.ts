@@ -13,6 +13,7 @@ import type { GameState } from '../state';
 import { KIND_NAME, type Game, type KKind } from '../world/game';
 import { esc, openModal } from './modal';
 import { loopCanvas } from './packs';
+import { zeichen } from './zeichen';
 
 const GLYPH: Record<string, [string, string]> = {
   depth: ['▼', '#8fd3ff'], time: ['◷', '#c8c0e0'], ore: ['◆', '#ffd166'], blocks: ['■', '#b08a6a'], layers: ['≡', '#9fe3a0'],
@@ -239,7 +240,7 @@ export function chronicleHtml(s: GameState): string {
   const h = s.kern.hist || [];
   if (!h.length) return '';
   const rows = h.slice().reverse().slice(0, 12).map(r => `<button class="rc-row" data-recap="${r.n}">
-    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${numHtml(r.shards)} ✧</span>${r.records.length ? '<span class="rc-mini">★ Rekord</span>' : '<span></span>'}</button>`).join('');
+    <b>#${r.n}</b><span>${r.depth} m</span><span>${esc(fmtDur(r.sec))}</span><span style="color:#ff9a5a">+${numHtml(r.shards)} ${zeichen('splitter')}</span>${r.records.length ? '<span class="rc-mini">' + zeichen('stern') + ' Rekord</span>' : '<span></span>'}</button>`).join('');
   const rec = s.kern.rec || {};
   const best = [
     rec.depth !== undefined ? `tiefster Lauf ${rec.depth} m` : '',

@@ -14,6 +14,7 @@ import { drawAnimal, idleVariant, type Pet } from '../world/zoo';
 import { isModalOpen } from './modal';
 import { glowDisc, lightMap, paintPark, type ParkLight, type ParkPlan } from './parkart';
 import { openZooAlbum } from './zoo';
+import { drawZeichen, setZeichen, zeichen } from './zeichen';
 
 /** Ziel-Höhe der Szene in Pixeln (die Szene wird ganzzahlig hochskaliert). */
 const SCENE_H = 270;
@@ -97,7 +98,7 @@ class ZooPark {
       <canvas class="zp-cv"></canvas><canvas class="zp-tx"></canvas>
       <div class="zp-top">
         <div class="zp-title"><b>Tiergarten</b><span class="zp-bonus"></span><span class="zp-buff"></span><span class="zp-stats"></span></div>
-        <div class="zp-btns"><button class="px-btn zp-album">Sammlung</button><button class="px-btn zp-close">Zurück ✕</button></div>
+        <div class="zp-btns"><button class="px-btn zp-album">Sammlung</button><button class="px-btn zp-close">Zurück ${zeichen('kreuz')}</button></div>
       </div>
       <div class="zp-hint">Tier anklicken = streicheln · Bläschen = Wunsch erfüllen · Sammlung zeigt, was Tiere bringen</div>`;
     this.cv = root.querySelector('.zp-cv')!;
@@ -272,7 +273,8 @@ class ZooPark {
       const zb = zooBonusText(z);
       this.bonusEl.textContent = zb ? `Für immer: ${zb}` : 'Jedes Tier gibt dir für immer einen Bonus';
       const left = this.g.zoo.buff;
-      this.buffEl.textContent = left > 0 ? `♥ Streichel-Glück: Erz +${pct(this.g.st.zoo.petBuff)} · noch ${Math.ceil(left)} s` : '♥ Streicheln = kurz mehr Erz';
+      const bt = left > 0 ? `Streichel-Glück: Erz +${pct(this.g.st.zoo.petBuff)} · noch ${Math.ceil(left)} s` : 'Streicheln = kurz mehr Erz';
+      if (this.buffEl.dataset.t !== bt) { this.buffEl.dataset.t = bt; setZeichen(this.buffEl as HTMLElement, 'herz', bt); }
       this.buffEl.classList.toggle('on', left > 0);
     }
   }
@@ -382,13 +384,13 @@ class ZooPark {
       this.text(w.x, top - 6, `Wunsch erfüllt: ${kind === 'ball' ? 'Ball!' : kind === 'brush' ? 'Bürsten!' : 'Leckerli!'}`, '#ff9ad0');
       // Runde 38: zeigen, wohin die Pflege führt (mehr Freundschaft = mehr Bonus für immer)
       const after = friendLevel(friendPoints(z, w.id));
-      if (after > before) this.text(w.x, top - 15, `Freundschaft ♥${after}: ${animalBonusText(z, w.id)} für immer!`, '#ffd166');
+      if (after > before) this.text(w.x, top - 15, `Freundschaft Stufe ${after}: ${animalBonusText(z, w.id)} für immer!`, '#ffd166');
       else this.text(w.x, top - 15, `Pflege ${(z.care[w.id] % CARE_PER) || CARE_PER}/${CARE_PER} bis mehr Bonus · Erz +${pct(this.g.st.zoo.petBuff)} kurz`, '#ffd166');
     } else {
       const ready = p.ready <= 0;
       this.g.zoo.pet(p);
       // Runde 30 (Wunsch der Person): was das Tier für immer bringt, und was Streicheln kurz bringt
-      this.text(w.x, top - 6, `♥ ${a.name} · gibt dir ${animalBonusText(this.g.s.zoo, w.id)}`, '#ff9ad0');
+      this.text(w.x, top - 6, `${a.name} · gibt dir ${animalBonusText(this.g.s.zoo, w.id)}`, '#ff9ad0');
       if (ready) this.text(w.x, top - 15, `Streicheln: Erz +${pct(this.g.st.zoo.petBuff)} kurz`, '#ffd166');
     }
     w.hearts = 1.3; w.wait = Math.max(w.wait, 1.3);
@@ -661,7 +663,10 @@ class ZooPark {
       const name = `${a.name}${w.baby ? ' (Baby)' : ''}`;
       const y = top - (p?.wish && w.pet ? 16 : 6);
       this.txt(name, w.x, y - 4, RARITY_COLOR[a.rarity], 3.4, 1, 'rgba(20,10,34,0.85)');
-      this.txt('♥'.repeat(lvl) || '·', w.x, y + 1, '#ff9ad0', 3);
+      // Runde 53: Herzen als Pixel-Zeichen statt Schriftzeichen (Silkscreen hat kein ♥)
+      if (lvl) { const sc = Math.max(1, Math.round(this.k / 2)), step = 8 * sc, x0 = Math.round(w.x * this.k - ((lvl - 1) * step) / 2);
+        for (let i = 0; i < lvl; i++) drawZeichen(this.tctx, 'herz', x0 + i * step, Math.round((y - 1) * this.k), sc); }
+      else this.txt('·', w.x, y + 1, '#ff9ad0', 3);
       // Runde 30 (Wunsch der Person): was das Tier für immer bringt
       if (!w.baby) this.txt(`gibt dir ${animalBonusText(this.g.s.zoo, w.id)}`, w.x, y + 6, '#ffd166', 3, 1, 'rgba(20,10,34,0.85)');
       if (p?.wish && w.pet) this.txt(WISH_NAME[p.wish], w.x, w.y + 8, '#ffe0f0', 3, 1, 'rgba(20,10,34,0.75)');

@@ -21,6 +21,7 @@ import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
 import { swingFrame, TOOL_TIERS, toolTier } from '../data/tooltiers';
 import { isDesktop, isFullscreen, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
+import { setZeichen, zeichen } from './zeichen';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
 
@@ -324,7 +325,7 @@ function applyUi() {
 function menuSettings() {
   const p = openModal(`
     <h2>Einstellungen</h2>
-    <p>Alles Weitere (Grafik, Kino-Modus, Spielstand-Code) findest du im Spiel unter ⚙.</p>
+    <p>Alles Weitere (Grafik, Kino-Modus, Spielstand-Code) findest du im Spiel unter ${zeichen('zahnrad')}.</p>
     <h3>Ton</h3>
     <div class="row"><button id="m-mute">${isMuted() ? 'Ton ist aus: einschalten' : 'Ton ist an: ausschalten'}</button><button id="m-music">${isMusicOn() ? 'Musik ist an: ausschalten' : 'Musik ist aus: einschalten'}</button></div>
     <p>Lautstärke Musik</p>
@@ -484,7 +485,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
     </nav>`;
   const foot = document.createElement('div');
   foot.className = 'mm-foot';
-  foot.innerHTML = `<span class="mm-ver">${esc(versionText())}</span><span class="mm-track" id="mm-track">♪ Klick irgendwo, dann spielt die Musik</span>`;
+  foot.innerHTML = `<span class="mm-ver">${esc(versionText())}</span><span class="mm-track" id="mm-track">${zeichen('note')} Klick irgendwo, dann spielt die Musik</span>`;
   root.appendChild(ui);
   root.appendChild(foot);
   const fullBtn = ui.querySelector<HTMLButtonElement>('button[data-a="full"]')!;
@@ -542,11 +543,11 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
 
   // Musik startet schon im Menü, sobald der Browser Ton erlaubt (erster Klick oder Taste)
   const track = foot.querySelector<HTMLElement>('#mm-track')!;
-  const showTrack = (name = currentTrack()) => { if (name) track.textContent = '♪ ' + name; };
+  const showTrack = (name = currentTrack()) => { if (name) setZeichen(track, 'note', ' ' + name); };
   const offTrack = onTrackChange(n => { if (alive) showTrack(n); });
   const wake = () => {
     unlockAudio();
-    if (!isMusicOn() || isMuted()) track.textContent = isMuted() ? '♪ Ton ist aus' : '♪ Musik ist aus';
+    if (!isMusicOn() || isMuted()) setZeichen(track, 'note', isMuted() ? ' Ton ist aus' : ' Musik ist aus');
     else setTimeout(() => showTrack(), 300);
   };
   root.addEventListener('pointerdown', wake);

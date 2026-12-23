@@ -7,6 +7,7 @@ import { drawSprite, hasAnim } from '../assets';
 import type { Game } from '../world/game';
 import { esc } from './modal';
 import { denkmal, denkmalOn, GLANZ_GEMS, glanzTotal, MON_GEMS, MON_KERN, MON_SHARDS, MON_STAGES, MON_TIERS, MONUMENTS, monKernMult, monProgress, nextGoal, rankOfStages, stagesDone } from '../data/denkmal';
+import { zeichen } from './zeichen';
 
 const pctOf = (cur: number, goal: number) => Math.max(0, Math.min(100, Math.round((cur / goal) * 100)));
 
@@ -29,7 +30,7 @@ export function meisterSectionHtml(game: Game): string {
       <span class="ms-ico" data-icon="${d.icon}"></span>
       <span class="ms-txt"><b>${esc(d.name)}</b><small>${esc(d.text)}</small>
         <span class="ms-bar"><i style="width:${p}%"></i></span></span>
-      <span class="ms-rew">${got ? '✓' : `+${numHtml(d.shards)} ✧`}</span></div>`;
+      <span class="ms-rew">${got ? zeichen('haken') : `+${numHtml(d.shards)} ${zeichen('splitter')}`}</span></div>`;
   }).join('');
   return `<h3>Meister-Siegel <span style="color:#ffd25a">· ${n} von ${SEALS.length}</span>
       <span style="color:var(--dim)">· jedes Siegel +${Math.round(SEAL_KERN * 100)} % Kernsplitter (jetzt +${Math.round((sealKernMult(s) - 1) * 100)} %)</span></h3>
@@ -71,9 +72,9 @@ export function denkmalSectionHtml(game: Game): string {
     const pips = MON_TIERS.map((t, i) => `<i title="${t.name}" style="${i < tier ? `background:${t.color};border-color:${t.color}` : ''}"></i>`).join('');
     const p = Math.round(monProgress(m, v, tier, glanz) * 100);
     const goal = next ? (m.less ? `unter ${show(next.goal)}` : show(next.goal)) : '';
-    const rew = !next ? 'alles geschafft ✓' : next.glanz ? `Glanz-Stern: +${GLANZ_GEMS} Gems` : `${MON_TIERS[tier].name}: +${numHtml(MON_SHARDS[tier])} ✧ +${MON_GEMS[tier]} Gems`;
+    const rew = !next ? 'alles geschafft ' + zeichen('haken') : next.glanz ? `Glanz-Stern: +${GLANZ_GEMS} Gems` : `${MON_TIERS[tier].name}: +${numHtml(MON_SHARDS[tier])} ${zeichen('splitter')} +${MON_GEMS[tier]} Gems`;
     return `<div class="dm-card"><span class="dm-ico" data-mon="${m.id}" data-tier="${tier}"></span>
-      <span><b style="color:${tier ? MON_TIERS[tier - 1].color : 'var(--ink)'}">${esc(m.name)}${glanz ? ` <span style="color:#fffbe0">${'★'.repeat(Math.min(5, glanz))}${glanz > 5 ? '+' + (glanz - 5) : ''}</span>` : ''}</b>
+      <span><b style="color:${tier ? MON_TIERS[tier - 1].color : 'var(--ink)'}">${esc(m.name)}${glanz ? ` <span style="color:#fffbe0">${zeichen('stern', Math.min(5, glanz))}${glanz > 5 ? '+' + (glanz - 5) : ''}</span>` : ''}</b>
         <small>${esc(m.what)}</small>
         <span class="dm-pips">${pips}</span>
         <span class="dm-val">${esc(show(v))}${goal ? ` / ${esc(goal)}` : ''}</span>

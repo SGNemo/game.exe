@@ -55,9 +55,11 @@ export function openUltraMenu(game: Game) {
     const cost = u.cost(lvl);
     const el = document.createElement('div');
     el.className = 'card r-epic';
-    el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl : ''}</span><span class="cn">${esc(u.name)}</span>
+    el.innerHTML = `<span class="cl">${lvl ? 'Lv ' + lvl : ''}</span><span class="ic"></span><span class="cn">${esc(u.name)}</span>
       <span class="ce">${!lvl ? esc(u.effect(1)) : max ? esc(u.effect(lvl)) : effectStep(u.effect(lvl), u.effect(lvl + 1))}</span>
       <button ${max || s.ultra < cost ? 'disabled' : ''}>${max ? 'MAX' : `${cost} Ultra`}</button>`;
+    // Runde 53: eigenes Bild je Ultra-Upgrade (Sheet `ultra_icons`, 26×26)
+    if (hasAnim('ultra_icons', u.id)) el.querySelector('.ic')!.appendChild(spriteCanvas('ultra_icons', u.id, 2));
     el.querySelector('button')!.addEventListener('click', () => {
       if (s.ultra < cost || max) return;
       s.ultra -= cost;

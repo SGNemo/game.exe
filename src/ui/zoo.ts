@@ -7,6 +7,7 @@ import type { Game } from '../world/game';
 import { drawAnimal } from '../world/zoo';
 import { drawSprite, hasAnim } from '../assets';
 import { esc, openModal } from './modal';
+import { zeichen } from './zeichen';
 
 /** Tier als kleines Bild (Platzhalter-Grafik, 4-fach vergrößert). */
 function animalCanvas(id: string, known: boolean): HTMLCanvasElement {
@@ -33,7 +34,7 @@ export function openZooAlbum(game: Game) {
   const zb = zooBonusText(z);
   const p = openModal(`
     <h2>Tiergarten</h2>
-    <div class="zoo-sum">${zb ? `Deine Tiere geben dir für immer: <b>${esc(zb)}</b>` : 'Jedes befreite Tier gibt dir für immer einen Bonus.'}<br><span>Mehr Tiere einer Art = mehr Freundschaft (♥) = mehr Bonus. Streicheln gibt kurz mehr Erz.</span></div>
+    <div class="zoo-sum">${zb ? `Deine Tiere geben dir für immer: <b>${esc(zb)}</b>` : 'Jedes befreite Tier gibt dir für immer einen Bonus.'}<br><span>Mehr Tiere einer Art = mehr Freundschaft (${zeichen('herz')}) = mehr Bonus. Streicheln gibt kurz mehr Erz.</span></div>
     <p>Ab ${ZOO_DEPTH} m warten Tiere in Käfigen. Befreit bleiben sie für immer und geben einen Bonus, der mit der Freundschaft wächst (${FRIEND_STEPS.join(', ')} Punkte).</p>
     <p>Herz-Bläschen = streicheln (${pct(st.petBuff)} Erz). Futter an der Krippe: alle ${FEED_PER} Mal +1 Freundschaft. Ab ${BABY_LEVEL} Babys, selten golden (${SHINY_POINTS}-fach).</p>
     <p>Nachts schlafen die meisten Tiere, Nachteulen am Tag. Lieblingstiere im Biom hüpfen vor Freude, Streicheln wirkt länger.${favs.length ? ` Gerade: ${favs.map(id => esc(ANIMAL_BY_ID[id].name)).join(', ')}.` : ''} Tief unten bewachen Wächter seltene Tiere.</p>
@@ -48,7 +49,7 @@ export function openZooAlbum(game: Game) {
     const lvl = friendLevel(n);
     const extra = [
       z.babies[a.id] ? `${z.babies[a.id]} Baby` : '',
-      z.shiny[a.id] ? `${z.shiny[a.id]}× Shiny ✦` : '',
+      z.shiny[a.id] ? `${z.shiny[a.id]}× Shiny` : '',
       z.care?.[a.id] ? `${z.care[a.id]}× gepflegt` : '',
       HELPER_BY_ID[a.id] ? `Helfer: ${HELPER_BY_ID[a.id].text}` : '',
     ].filter(Boolean).join(' · ');
@@ -57,10 +58,10 @@ export function openZooAlbum(game: Game) {
     const frac = next ? (n - lo) / (next - lo) : 1;
     const el = document.createElement('div');
     el.className = `card relic r-${a.rarity}` + (have ? '' : ' unknown');
-    el.innerHTML = `<span class="cl">${n ? '♥ ' + lvl : ''}</span><span class="ic"></span>
-      <span class="cn">${esc(have ? a.name : '???')}${z.shiny[a.id] ? ' ✦' : ''}</span>
+    el.innerHTML = `<span class="cl">${n ? zeichen('herz') + ' ' + lvl : ''}</span><span class="ic"></span>
+      <span class="cn">${esc(have ? a.name : '???')}${z.shiny[a.id] ? ' ' + zeichen('funke') : ''}</span>
       <span class="cr" style="color:${RARITY_COLOR[a.rarity]}">${RARITY_NAME[a.rarity]}</span>
-      ${have ? `<span class="zb">gibt dir ${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)}</span>` : `<span class="zb dim">bringt ${BONUS_NAME[a.bonus]} +${pct(a.per)} je ♥</span>`}<span class="ce">${esc(have ? `${a.desc}. Je ♥ +${pct(a.per)} ${BONUS_NAME[a.bonus]}${extra ? ' · ' + extra : ''}` : a.deep ? `ab ${a.from} m im Käfig, ein Wächter bewacht es` : a.via === 'amber' ? `ab ${a.from} m im Bernstein` : a.via === 'burrow' ? `ab ${a.from} m scheu in einem Bau` : `ab ${a.from} m im Käfig`)}</span>
+      ${have ? `<span class="zb">gibt dir ${BONUS_NAME[a.bonus]} +${pct(a.per * lvl)}</span>` : `<span class="zb dim">bringt ${BONUS_NAME[a.bonus]} +${pct(a.per)} je ${zeichen('herz')}</span>`}<span class="ce">${esc(have ? `${a.desc}. Je Herz +${pct(a.per)} ${BONUS_NAME[a.bonus]}${extra ? ' · ' + extra : ''}` : a.deep ? `ab ${a.from} m im Käfig, ein Wächter bewacht es` : a.via === 'amber' ? `ab ${a.from} m im Bernstein` : a.via === 'burrow' ? `ab ${a.from} m scheu in einem Bau` : `ab ${a.from} m im Käfig`)}</span>
       ${have ? `<span class="cbar${next ? '' : ' max'}"><i style="width:${Math.round(frac * 100)}%"></i><b>${next ? `${n}/${next}` : 'MAX'}</b></span>` : ''}`;
     el.querySelector('.ic')!.appendChild(animalCanvas(a.id, have > 0));
     box.appendChild(el);
