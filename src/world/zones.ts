@@ -40,6 +40,9 @@ interface Active {
   acc: number;
 }
 
+/** Runde 54: sichtbarer Anteil der Sporen im Sporen-Ereignis (nur Optik; vorher wirkte der Schwarm wie ein Störbild). */
+const SPORE_SHOWN = 0.4;
+
 export class ZoneFx {
   active: Active | null = null;
   /** Sekunden bis zum nächsten Ereignis */
@@ -325,10 +328,11 @@ export class ZoneFx {
       }
     }
     for (const p of this.spores) {
+      if (p.ph > SPORE_SHOWN * 9 || g.fogAt(p.x, p.y)) continue; // Runde 54: nur ein Teil ist zu sehen, nie im Dunkeln
       const al = Math.min(1, p.life);
       if (hasAnim('fx_event', 'spore')) drawSprite(ctx, 'fx_event', 'spore', t + p.ph, p.x, p.y, { alpha: al });
       else { ctx.fillStyle = `rgba(200,255,138,${al})`; ctx.fillRect(p.x - 1, p.y - 1, 2, 2); }
-      glow(ctx, p.x, p.y, 6, '200,255,138', 0.3 * al);
+      glow(ctx, p.x, p.y, 6, '160,210,120', 0.14 * al);
     }
   }
 

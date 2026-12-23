@@ -21,7 +21,7 @@
 #weltraum .wr-ic { width: calc(48px * var(--ui)); height: calc(48px * var(--ui)); object-fit: contain; image-rendering: pixelated; flex: none; }
 #weltraum .wr-ch b { display: block; font: calc(16px * var(--ui)) Silkscreen, monospace; color: #ffd25a; }
 #weltraum .wr-ch small { font: calc(12px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--dim, #b9a9d6); }
-#weltraum .wr-card p { margin: 0 0 calc(8px * var(--ui)); font: calc(16px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--ink, #eee); }
+#weltraum .wr-card p { margin: 0 0 calc(8px * var(--ui)); font: calc(14px * var(--ui)) 'Pixelify Sans', sans-serif; color: var(--ink, #eee); }
 #weltraum .wr-bonus { background: #1d0f3a; padding: calc(6px * var(--ui)); font: calc(12px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: #e8e0ff; margin-bottom: calc(8px * var(--ui)); }
 #weltraum .wr-bonus span { color: #ffd25a; }
 #weltraum .wr-cost { display: flex; align-items: center; justify-content: center; gap: calc(6px * var(--ui)); font: calc(16px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: #fff; margin-bottom: calc(8px * var(--ui)); }
@@ -49,10 +49,13 @@
 #weltraum .wr-card.ziele { width: calc(400px * var(--ui)); text-align: left; }
 #weltraum .wr-card .wr-foot { margin: calc(8px * var(--ui)) 0 0; font-size: calc(14px * var(--ui)); color: var(--dim, #b9a9d6); }
 #weltraum .wr-card .wr-foot b { color: #ffd25a; font-weight: normal; }
+/* Das Fenster #panel ist schon als Ganzes vergrößert: dort nicht noch einmal mit --ui rechnen */
+#panel .wz { --ui: 1; }
 .wz { display: grid; gap: calc(9px * var(--ui)); margin: calc(6px * var(--ui)) 0; }
 .wz-r { display: grid; grid-template-columns: 1fr auto calc(52px * var(--ui)); gap: calc(4px * var(--ui)) calc(10px * var(--ui)); align-items: center; font: calc(16px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; color: var(--ink, #eee); }
+.wz-r em, .wz-r b { font-family: Tiny5, 'Pixelify Sans', sans-serif; font-size: calc(12px * var(--ui)); }
 .wz-r em { font-style: normal; color: var(--dim, #b9a9d6); }
 .wz-r b { display: flex; align-items: center; justify-content: flex-end; gap: calc(5px * var(--ui)); color: #ffd25a; font-weight: normal; }
-.wz-r u { grid-column: 1 / -1; height: calc(6px * var(--ui)); background: #1d0f3a; box-shadow: 0 0 0 calc(2px * var(--ui)) #0b0616; text-decoration: none; }
+.wz-r u { grid-column: 1 / -1; height: calc(6px * var(--ui)); background: var(--track, #1d0f3a); box-shadow: 0 0 0 calc(2px * var(--ui)) #0b0616; text-decoration: none; }
 .wz-r u i { display: block; height: 100%; box-shadow: inset 0 calc(-2px * var(--ui)) 0 rgba(0,0,0,.3); }
 .wz-r.ok span, .wz-r.ok em { color: #9fe3a0; }
