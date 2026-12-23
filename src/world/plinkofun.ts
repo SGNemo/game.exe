@@ -120,7 +120,7 @@ export class PlinkoFun {
     }
     if (b.kind === 'schatz') {
       const t = rollTreasure();
-      const label = this.payTreasure(t, x, y - 10, TREASURE_ORE_BALLS * Math.max(1, this.px.avgBall) * g.st.binMult);
+      const label = this.payTreasure(t, x, y - 10, TREASURE_ORE_BALLS * Math.max(1, this.px.avgBall) * g.st.binMult * (b.wt ?? 1)); // Runde 52: schwere Kugel = mehr Schatz
       g.s.gamble.treasures = (g.s.gamble.treasures || 0) + 1;
       g.float(x, y - 24, 'SCHATZ: ' + label, GOLD_COL, 8);
       g.confetti(x, y - 4, 16);

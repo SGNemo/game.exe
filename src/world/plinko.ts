@@ -6,7 +6,7 @@ import { noteMoment } from '../data/recap';
 import { isUnlocked } from '../data/unlocks';
 import { drawSprite, hasAnim, hasSheet } from '../assets';
 import type { Payout } from '../data/luck';
-import { JACKPOT_KEYS, MAX_TOKENS, prizeFor, prizeFor4, rollReels, rollSym4, slotShards, spinCost, VIER_KERN, VIER_PACKS, type Prize, type Sym, type Sym4 } from '../data/plinko';
+import { ballLook, JACKPOT_KEYS, MAX_TOKENS, prizeFor, prizeFor4, rollReels, rollSym4, slotShards, spinCost, VIER_KERN, VIER_PACKS, wroll, type Prize, type Sym, type Sym4 } from '../data/plinko';
 import { meister } from '../data/endgame';
 import { EXTRA_LINE_PAY, freeSpinMult, freeSpinsFor, LINES, lineWins, linesFor, rollGrid, scatterHit, sideLinePrize, spinCostMult, type LineWin } from '../data/slots';
 import { duckMusic, sfx } from '../sfx';
@@ -31,6 +31,8 @@ export interface Ball {
   bumps: number; luckyHits: number; portals: number; rain: number;
   /** Grundwert beim Einwurf (für den Deckel der Plinko-Multiplikatoren) */
   v0?: number;
+  /** Runde 52: so viele Kugeln trägt diese eine (weniger Kugeln, gleicher Wert). Fehlt = 1. */
+  wt?: number;
   /** Runde 10 Plinko-Spaß: schon einen Stern getroffen / vom Blitz getroffen / Kometen-Treffer */
   star?: boolean; zap?: boolean; kHits?: number;
   /** Runde 16: Ketten-Glieder (Bits je Kette und Platz), Anzahl, ganze Kette geschafft; Drehkreuz schon gewirbelt */
@@ -137,11 +139,12 @@ export class PlinkoExtras {
 
   // ---------------- Kugeln ----------------
   /** Würfelt eine Spezial-Kugel (nur wenn die Kugel noch keine Karten-Art hat). */
-  special(kind: BallKind, value: number): { kind: BallKind; value: number; r: number } {
+  special(kind: BallKind, value: number, wt = 1): { kind: BallKind; value: number; r: number } {
     const p = this.ps;
+    // Runde 52: Kugel-Schnitt je einzelner Kugel (schwere Kugeln tragen mehrere), sonst würden Kugel-Preise mitwachsen
     // Runde 10: Bonus-Kugeln (Glockenschlag, Kugelschauer, Gold) zahlen ein Vielfaches von avgBall und fließen selbst
     // wieder ein. Ohne Deckel schaukelt sich das hoch (Bot: Erz unendlich). Mit höchstens ×1,5 bleibt avgBall unter 2× Grundwert.
-    this.avgBall += (Math.min(value, Math.max(1, this.avgBall) * 1.5) - this.avgBall) * 0.02;
+    this.avgBall += (Math.min(value / wt, Math.max(1, this.avgBall) * 1.5) - this.avgBall) * 0.02;
     if (kind) return { kind, value, r: 3.5 };
     // Runde 48: Sonderkugel nach Zeitgeber (ohne Upgrade kein Unterschied, auch nicht bei den Zufallszahlen)
     const sk = this.sonder.take(value);
@@ -152,7 +155,7 @@ export class PlinkoExtras {
     if (r < p.giantBall + p.rainbowBall + p.luckyBall) return { kind: 'lucky', value, r: 3.5 };
     const r2 = rnd();
     if (r2 < p.schatzBall) return { kind: 'schatz', value, r: 4 };
-    if (r2 < p.schatzBall + p.kometBall) return { kind: 'komet', value, r: 4 };
+    if (r2 < p.schatzBall + p.kometBall * wt) return { kind: 'komet', value, r: 4 }; // Glut-Fach: so oft wie mit einzelnen Kugeln
     return { kind: '', value, r: 3.5 };
   }
 
@@ -227,13 +230,14 @@ export class PlinkoExtras {
     if (bin === this.jackBin()) {
       f *= 2;
       g.sparkle(b.x, g.binTop, 5);
-      if (rnd() < this.ps.tokenChance && this.g.s.gamble.tokens < MAX_TOKENS && this.slotOn()) {
-        this.g.s.gamble.tokens++;
+      const nt = wroll(this.ps.tokenChance, b.wt ?? 1, rnd()); // Runde 52: schwere Kugel zählt wie mehrere
+      if (nt > 0 && this.g.s.gamble.tokens < MAX_TOKENS && this.slotOn()) {
+        this.g.s.gamble.tokens = Math.min(MAX_TOKENS, this.g.s.gamble.tokens + nt);
         this.coinFly.push({ x: b.x, y: g.binTop, t: 0 });
         g.float(b.x, g.binTop - 14, '+1 Münze', '#ffe066', 8);
         sfx('coin');
       }
-      this.g.luck.jackpotBinHit(b.x, g.binTop);
+      this.g.luck.jackpotBinHit(b.x, g.binTop, b.wt ?? 1);
     }
     return f * this.fun.onLand(b, bin);
   }
@@ -577,7 +581,7 @@ export class PlinkoExtras {
     if (b.kind === 'igel') return { anim: b.ore, scale: 1.15, tint: '#b0845a' };
     if (b.kind === 'schatz') return { anim: hasAnim('ball', 'schatz') ? 'schatz' : 'gold', scale: 1.15, tint: hasAnim('ball', 'schatz') ? undefined : Math.floor(t * 5) % 2 ? '#ffd25a' : '#fff2b0' };
     if (b.kind === 'komet') return { anim: hasAnim('ball', 'komet') ? ((b.kHits || 0) >= 3 && hasAnim('ball', 'komet_hot') ? 'komet_hot' : 'komet') : b.ore, scale: 1.15, tint: hasAnim('ball', 'komet') ? undefined : (b.kHits || 0) >= 3 ? '#ffe066' : '#ff7a3c' };
-    return { anim: b.kind || b.ore, scale: 1 };
+    return { anim: b.kind || b.ore, scale: b.kind ? 1 : ballLook(b.wt) };
   }
   /** Farbe von Schweif und Nagel-Blitz: Spezial-Kugeln haben ihre eigene, sonst die des Erzes. */
   trailColor(b: Ball, t: number): string {
