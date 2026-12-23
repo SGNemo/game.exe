@@ -82,6 +82,7 @@ export class Meister {
     if (g.headless) return;
     const [cx, cy] = f.center(c.cell);
     g.boom(cx, cy, 14 + c.r * 10, 1.2);
+    g.wucht.schlag(cx, cy, '#ffb070');
     g.chips(cx, cy, '#c8a070', 6);
     if (g.onScreen(cx, cy)) { g.shake = Math.max(g.shake, 2); sfx('boom'); }
     if (rnd() < 0.5) g.float(cx, cy - 14, 'KAWUMM!', '#ff9a5a', 8);
