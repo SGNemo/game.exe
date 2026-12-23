@@ -6,6 +6,7 @@
 // ein Bläschen über dem Tor, ob jemand gestreichelt werden will (Klick = hinein).
 // Streicheln: Herzen, Ton und „Streichel-Glück“ (alles Erz eine Weile mehr). Ein Tierpfleger macht das später von selbst.
 // Grafik: Platzhalter aus Rechtecken (Tier-Sprites kommen in der Grafik-Runde, Namen siehe ROADMAP.md).
+import { drawBubbleBox } from './bubble';
 import { noteMoment } from '../data/recap';
 import { sfx } from '../sfx';
 import { pct } from '../format';
@@ -877,11 +878,16 @@ export class Zoo {
       r(x - 13, -27, 26, 7, '#c89a6a');
       r(x - 12, -26, 24, 5, '#e8c890');
     }
-    ctx.fillStyle = '#5a3a2a';
-    ctx.font = '6px Silkscreen, monospace';
-    ctx.textAlign = 'center';
-    outlined(ctx, 'TIERGARTEN', x, -22);
-    ctx.textAlign = 'left';
+    // Runde 53 (Stil): kein dunkler Schriftzug auf dem Torbogen mehr (war dunkel auf dunkel und lag unter Bonus und
+    // Sternen). Das Brett am Bogen trägt Pfote und Herz als Pixel-Bild, der Name steht in der Info-Blase.
+    if (bg) zooPlank(ctx, x);
+    else {
+      ctx.fillStyle = '#ffe8b0';
+      ctx.font = '6px Silkscreen, monospace';
+      ctx.textAlign = 'center';
+      outlined(ctx, 'TIERGARTEN', x, -22, 1.6, 1.6);
+      ctx.textAlign = 'left';
+    }
     if (!this.pets.length) {
       // Vorgeschmack: leer, mit Hinweis
       ctx.fillStyle = 'rgba(255,240,210,0.8)';
@@ -899,7 +905,7 @@ export class Zoo {
       for (let k = 0; k < Math.min(5, this.z.food); k++) r(x - half + 30 + k * 2, -12 - (k % 2), 2, 2, FOOD_COL[FOOD_KINDS[k % 3]]);
       ctx.fillStyle = '#e0ffd0';
       ctx.font = '6px Silkscreen, monospace';
-      outlined(ctx, fmt(this.z.food), x - half + 28, -16);
+      outlined(ctx, fmt(this.z.food), x - half + 28, -16, 1.6, 1.3);
     }
     // Runde 31 (Wunsch der Person): keine Tiere mehr im Dorf (wirkte zu voll). Sie leben im eigenen
     // Tiergarten-Gebiet; hier zeigt nur ein Bläschen über dem Tor, ob jemand gestreichelt werden will.
@@ -925,7 +931,7 @@ export class Zoo {
       ctx.textAlign = 'center';
       ctx.font = '6px Silkscreen, monospace';
       ctx.fillStyle = '#ffd166';
-      outlined(ctx, '♥ ' + zb, x, -30);
+      outlined(ctx, 'Tiere: ' + zb, x, -30, 1.6, 1.6);
       ctx.textAlign = 'left';
     }
     this.g.village.places.zooFront(ctx, x);
@@ -959,11 +965,9 @@ export class Zoo {
     const wish = this.pets.find(p => p.wish)?.wish;
     const ready = !wish && this.pets.some(p => p.ready <= 0 && p.love <= 0 && !p.baby && p.sleep <= 0.5);
     if (!wish && !ready) return;
-    const by = Math.round(-46 + Math.sin(t * 2.2) * 1.2);
+    const by = Math.round(-42 + Math.sin(t * 2.2) * 1.2);
     if (wish && hasAnim('zoo_care', 'wish_' + wish)) { drawSprite(ctx, 'zoo_care', 'wish_' + wish, 0, x, by); return; }
-    ctx.fillStyle = '#120a18'; ctx.fillRect(x - 5, by - 2, 11, 8);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 4, by - 1, 9, 6);
-    ctx.fillRect(x - 1, by + 5, 2, 1);
+    drawBubbleBox(ctx, x - 4, by - 1, 9, 6);
     if (wish) { ctx.fillStyle = wish === 'ball' ? '#ff5a7a' : wish === 'brush' ? '#b07a50' : '#e0a070'; ctx.fillRect(x - 1, by + 1, 3, 3); }
     else drawHeart(ctx, x, by + 2, '#ff5a9a');
   }
@@ -1130,5 +1134,25 @@ export function drawAnimal(ctx: CanvasRenderingContext2D, a: AnimalDef, x: numbe
       else { r(4, -15, 1, 3, acc); r(-9, -8, 3, 5, acc); r(2, -13, 3, 1, acc); }
       r(6, -10, 1, 1, eye);
       break;
+  }
+}
+
+/** Runde 53: Pfote und Herz auf dem Brett des Torbogens (Pixel-Bild statt dunkler Schrift). */
+const PLANK = [
+  '..d......d.....',
+  '.dpd....dhd.dhd',
+  'dpdpd..dhhhdhhhd',
+  '.dpd...dhHhhhhhd',
+  'dpppd...dhhhhhd.',
+  'dpppd....dhhhd..',
+  '.ddd......dhd...',
+  '...........d....',
+];
+const PLANK_C: Record<string, string> = { d: '#3a1e1a', p: '#8a5a3a', h: '#e0507a', H: '#ffb0c8' };
+function zooPlank(ctx: CanvasRenderingContext2D, x: number) {
+  const x0 = Math.round(x) - 8, y0 = -29;
+  for (let r = 0; r < PLANK.length; r++) for (let c = 0; c < PLANK[r].length; c++) {
+    const col = PLANK_C[PLANK[r][c]];
+    if (col) { ctx.fillStyle = col; ctx.fillRect(x0 + c, y0 + r, 1, 1); }
   }
 }
