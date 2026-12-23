@@ -629,6 +629,9 @@ export class Ambience {
     }
   }
 
+  private rayField: unknown = null;
+  private rayBot = 0;
+  private rayT = 0;
   /** Lichtstrahlen von oben durch den Schacht-Eingang ins Feld (Tag: golden, Nacht: kühl und schwach). */
   private renderRays(d: CanvasRenderingContext2D, t: number) {
     const g = this.g, f = g.field, v = g.view;
@@ -638,8 +641,16 @@ export class Ambience {
     if (str < 0.005) return;
     const col = mix(mix([150, 170, 255], [255, 226, 160], day), [255, 160, 120], dusk * 0.8);
     const c = `${Math.round(col[0])},${Math.round(col[1])},${Math.round(col[2])}`;
-    const S0 = f.shaftX0, S1 = f.shaftX1, top = GROUND_Y - 30, bot = Math.min(f.height, BLOCK * 14);
+    const S0 = f.shaftX0, S1 = f.shaftX1, top = GROUND_Y - 30;
     const slant = 0.22; // Strahlen fallen leicht schräg
+    // Runde 52: nur so tief, wie der Schacht aufgedeckt ist (sonst lagen schräge Bänder auf dem dunklen Nebel); wächst weich mit
+    const end = Math.min(f.height, BLOCK * 14);
+    let goal = BLOCK;
+    while (goal < end && !g.fogAt((S0 + S1) / 2 + (goal - top) * slant, goal)) goal += BLOCK;
+    goal = Math.min(goal, end);
+    if (this.rayField !== f) { this.rayField = f; this.rayBot = goal; } else this.rayBot += (goal - this.rayBot) * Math.min(1, Math.abs(t - this.rayT) * 1.5);
+    this.rayT = t;
+    const bot = this.rayBot;
     for (let k = 0; k < 3; k++) {
       const u0 = (k + 0.15) / 3, u1 = (k + 0.7) / 3;
       const a = str * (0.6 + 0.4 * Math.sin(t * 0.4 + k * 2.2));

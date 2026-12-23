@@ -647,10 +647,10 @@ export class DeepVista {
     const y = r * BLOCK, v = g.view;
     if (y < v.y0 - 160 || y > v.y1 + 160) return;
     const reached = canKernbruch(g.s), b = breathe(t, 3.4, 0);
-    const step = 72;
+    const step = 36; // Runde 52: eng genug, sonst sieht man eine Reihe Lichtflecken statt eines Bandes
     for (let X = f.left + step / 2; X < f.left + f.width; X += step) {
       if (X < v.x0 - step || X > v.x1 + step) continue;
-      glow(d, X, y + 10, 90, '255,120,50', (reached ? 0.2 : 0.12) + 0.06 * b);
+      glow(d, X, y + 10, 90, '255,120,50', ((reached ? 0.2 : 0.12) + 0.06 * b) * 0.5);
     }
     if (reached) {
       glow(d, f.left + f.width / 2, y, 80, '255,170,90', 0.25 + 0.1 * b);
