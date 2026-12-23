@@ -5,8 +5,8 @@
   Mauerwerk statt glatter Fläche.
 - `zoo_rand`: dunkler Rand um Hintergrund-Bild, Zaun, Tor und Schild des Tiergartens; Wunsch-Bläschen in Creme statt Weiß.
 - `spot`: Vogelscheuche am Hochbeet (`garden_patch`) und Maibaum (`maypole`) im Sheet `env_spot` neu gemalt.
-- `kurios`: zwei Fundstücke im Sheet `curio` als eigene Parodie (`frageblock` = Keks-Block mit Schoko-Fragezeichen,
-  `fangkugel` = Fliegenpilz-Kugel mit Holzknopf) statt fast 1:1-Kopien.
+- `kurios`: zwei Fundstücke im Sheet `curio` als eigene Parodie (`frageblock` = goldener Honigkeks-Block mit „?“,
+  `fangkugel` = rot-helle Pilzkugel mit Band und Keks-Knopf) statt fast 1:1-Kopien.
 
 Läuft in `make_sprites.py` ganz am Schluss. Ohne Argument erneuert es nur die eigenen Sheets in assets/.
 Mit Bild-Pfad als Argument: Vergleich alt/neu.
@@ -364,43 +364,69 @@ PILZ = ramp('#4a0e1a', '#7a1a26', '#a82a30', '#cc4a3e', '#e2705a')
 CREMEL = ramp('#7a6a5a', '#a8967a', '#cfbe9a', '#ecdcb8', '#fff2c8')
 
 
+GOLDL = ramp('#6a3c14', '#96601c', '#c48a2a', '#e2b040', '#f4cf6c', '#fff2c8')
+
+
 def keksblock():
-    """Keks-Block: Mürbeteig-Würfel mit Krümelkante, Fragezeichen aus Schokotropfen."""
+    """Hommage Fragezeichen-Block: goldener Block mit Nieten und hellem „?“. Eigener Dreh: es ist ein Honigkeks
+    mit angebissener Ecke, Krümeln und einem Schokotropfen als Punkt."""
     b = Bild(16, 16)
     for y in range(1, 15):
         for x in range(1, 15):
-            t = 3
-            if x < 3 or y < 3:
-                t = 4
-            if x > 12 or y > 12:
-                t = 2
-            if (x in (1, 14) or y in (1, 14)) and hsh(x, y, 4) < .3:
-                continue                        # angebissene Krümelkante
-            if hsh(x, y, 8) < .08:
-                t = max(1, t - 1)               # Poren im Teig
-            b.px(x, y, KEKS[t])
-    b.px(2, 2, KEKS[5]); b.px(3, 2, KEKS[5]); b.px(2, 3, KEKS[5])
-    q = ['.xxx.', 'x...x', '....x', '...x.', '..x..', '.....', '..x..']
-    for j, row in enumerate(q):
-        for i, ch in enumerate(row):
-            if ch == 'x':
-                b.px(5 + i, 4 + j, SCHOKO[1]); b.px(6 + i, 4 + j, SCHOKO[0]) if row[i + 1:i + 2] != 'x' else None
-                b.px(5 + i, 4 + j - 1, SCHOKO[2]) if j == 0 or q[j - 1][i] != 'x' else None
-    for (x, y) in ((3, 12), (12, 4), (11, 11)):
-        b.px(x, y, SCHOKO[1]); b.px(x, y - 1, SCHOKO[2])
+            t = 4 if x == 1 or y == 1 else 1 if x == 14 or y == 14 else 3
+            if t == 3 and x + y > 19:
+                t = 2                                   # Schatten unten rechts
+            if t == 3 and hsh(x, y, 8) < .10:
+                t = 2                                   # Poren im Teig
+            b.px(x, y, GOLDL[t])
+    for (x, y) in ((3, 3), (3, 12), (12, 12)):          # Nieten (die vierte Ecke ist abgebissen)
+        b.px(x, y, GOLDL[0]); b.px(x - 1, y - 1, GOLDL[5])
+    q = ['.xxxx.', 'xx..xx', '....xx', '...xx.', '..xx..']
+    pts = [(5 + i, 3 + j) for j, r in enumerate(q) for i, ch in enumerate(r) if ch == 'x']
+    for (x, y) in pts:                                  # Schlagschatten, dann Zeichen
+        b.px(x + 1, y + 1, GOLDL[0])
+    for (x, y) in pts:
+        b.px(x, y, CREMEL[4] if y < 6 else CREMEL[3])
+    for (x, y, c) in ((7, 10, SCHOKO[2]), (8, 10, SCHOKO[1]), (7, 11, SCHOKO[1]), (8, 11, SCHOKO[0])):
+        b.px(x, y, c)                                   # Punkt = Schokotropfen
+    for (x, y) in ((14, 1), (13, 1), (12, 1), (14, 2), (13, 2), (14, 3), (14, 4)):
+        b.p[x, y] = (0, 0, 0, 0)                        # Biss
+    for (x, y) in ((11, 1), (12, 2), (12, 3), (13, 3), (13, 4)):
+        b.px(x, y, GOLDL[1])                            # Bruchkante
     b.umriss()
+    b.px(14, 1, GOLDL[3])                               # Krümel fliegt davon
     return b.im
 
 
 def pilzkugel():
-    """Fliegenpilz-Kugel: ganz rote Kugel mit Creme-Tupfen und kleinem Holzstöpsel oben (keine Zweiteilung, kein Knopf)."""
+    """Hommage Fangkugel: oben rot, unten hell, dunkles Band mit Knopf. Eigener Dreh: oben eine Fliegenpilz-Kappe
+    mit Tupfen, das Band aus Leder, der Knopf ein kleiner Messing-Keks."""
     b = Bild(16, 16)
-    b.blob(7.5, 9.5, 6.2, 5.8, PILZ, e=2.0)
-    for (x, y, r) in ((4, 7, 1), (9, 6, 1), (11, 10, 0), (6, 11, 1), (9, 13, 0), (3, 10, 0)):
-        b.px(x, y, CREMEL[4]); b.px(x + 1, y, CREMEL[3]) if r else None
-        b.px(x, y + 1, CREMEL[2]) if r else None
-    for (x, y, c) in ((7, 3, '#c69458'), (8, 3, '#a8743e'), (7, 2, '#d8b070'), (8, 2, '#8a5a34'), (6, 3, '#8a5a34'), (9, 3, '#6a4028')):
-        b.px(x, y, c)
+    b.blob(8, 8, 6.9, 6.9, PILZ, e=2.0, spec=False)
+    kugel = [(x, y) for y in range(16) for x in range(16) if b.has(x, y)]
+    for (x, y) in kugel:
+        if y >= 9:                                      # helle Unterseite mit Lamellen
+            t = 3 if x < 7 else 2
+            if y >= 13 or x >= 13:
+                t = 1
+            elif x % 3 == 0:
+                t -= 1
+            b.px(x, y, CREMEL[t])
+        if y in (8, 9):                                 # Lederband
+            b.px(x, y, '#5a3422' if y == 8 else '#2e1a16')
+    for (x, y, gross) in ((4, 4, 1), (9, 2, 1), (11, 5, 1), (2, 7, 0), (7, 5, 0)):
+        b.px(x, y, CREMEL[4])
+        if gross:
+            b.px(x + 1, y, CREMEL[3]); b.px(x, y + 1, CREMEL[3]); b.px(x + 1, y + 1, CREMEL[2])
+    for y in range(7, 11):                              # Messing-Keks als Knopf
+        for x in range(6, 10):
+            ecke = x in (6, 9) and y in (7, 10)
+            b.px(x, y, '#120c1c' if ecke else GOLDL[4 if x + y < 15 else 3 if x + y < 17 else 2])
+    b.px(7, 8, GOLDL[5]); b.px(8, 9, SCHOKO[1])
+    for x in (7, 8):
+        b.px(x, 6, '#120c1c'); b.px(x, 11, '#120c1c')
+    for y in (8, 9):
+        b.px(5, y, '#120c1c'); b.px(10, y, '#120c1c')
     b.umriss()
     return b.im
 
@@ -417,7 +443,7 @@ def twinkle(img, x, y):
 def kurios(sheets):
     if 'curio' not in sheets:
         return
-    for anim, fn, sp in (('frageblock', keksblock, (12, 3)), ('fangkugel', pilzkugel, (4, 7))):
+    for anim, fn, sp in (('frageblock', keksblock, (2, 2)), ('fangkugel', pilzkugel, (4, 4))):
         fr = frames_of(sheets, 'curio', anim)
         if not fr:
             continue

@@ -8,20 +8,22 @@ export type WheelKind =
   | 'ore' | 'orebig' | 'rain' | 'shards' | 'key' | 'rush'
   | 'coins' | 'again' | 'jackpot' | 'double' | 'pack';
 
-export interface WheelSeg { kind: WheelKind; name: string; color: string; dark: string }
+export interface WheelSeg { kind: WheelKind; name: string; color: string; face: string; dark: string }
 
-export const SEG_LOOK: Record<WheelKind, { name: string; color: string; dark: string }> = {
-  ore: { name: 'Erz', color: '#e0a040', dark: '#a86e2a' },
-  orebig: { name: 'Erz-Haufen', color: '#ff8a4c', dark: '#c4503a' },
-  rain: { name: 'Kugel-Regen', color: '#6ab8ff', dark: '#3a78c0' },
-  shards: { name: 'Splitter', color: '#ff8fd0', dark: '#c0508a' },
-  key: { name: 'Schlüssel', color: '#b9a7e8', dark: '#7a68b0' },
-  rush: { name: 'Kuchen-Rausch', color: '#7ae07a', dark: '#3a9c4a' },
-  coins: { name: 'Automaten-Münzen', color: '#c8f07a', dark: '#7aa040' },
-  again: { name: 'Nochmal!', color: '#4fd0c0', dark: '#2a8a80' },
-  jackpot: { name: 'JACKPOT', color: '#ffd166', dark: '#c89a38' },
-  double: { name: '×2', color: '#ff5f6d', dark: '#b0303e' },
-  pack: { name: 'Pack', color: '#9a8aff', dark: '#5a4ac0' },
+// Runde 53 (Stil, Wunsch der Person: nichts Bonbonhaftes): Felder in ruhigen, satten Tönen (`face`, Rand `dark`),
+// damit die Bilder darauf gut zu sehen sind. `color` bleibt die helle Schriftfarbe für Meldungen und Ergebnis.
+export const SEG_LOOK: Record<WheelKind, { name: string; color: string; face: string; dark: string }> = {
+  ore: { name: 'Erz', color: '#e0a040', face: '#a8702e', dark: '#62401e' },
+  orebig: { name: 'Erz-Haufen', color: '#ff9a5a', face: '#a84e34', dark: '#622c20' },
+  rain: { name: 'Kugel-Regen', color: '#8cc0ec', face: '#36639a', dark: '#203c64' },
+  shards: { name: 'Splitter', color: '#f294c4', face: '#8e4474', dark: '#542646' },
+  key: { name: 'Schlüssel', color: '#c8b4f0', face: '#45367a', dark: '#271e4c' },
+  rush: { name: 'Kuchen-Rausch', color: '#8cd07a', face: '#3a7844', dark: '#204a2a' },
+  coins: { name: 'Automaten-Münzen', color: '#c8e07a', face: '#62742e', dark: '#3a461e' },
+  again: { name: 'Nochmal!', color: '#62ccb4', face: '#553668', dark: '#311d40' },
+  jackpot: { name: 'JACKPOT', color: '#ffd166', face: '#b8842e', dark: '#704a1c' },
+  double: { name: '×2', color: '#ff8a94', face: '#92303e', dark: '#561a26' },
+  pack: { name: 'Pack', color: '#9fdce8', face: '#2c5a66', dark: '#18363e' },
 };
 
 /** Grundrad: acht Felder, Nachbarn haben nie dieselbe Farbe. */

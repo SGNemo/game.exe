@@ -18,6 +18,7 @@ import { dayPhase, daylight, skyPart } from '../world/sky';
 import type { EnvProp, Villager } from '../world/village';
 import { isModalOpen } from './modal';
 import { glowDisc } from './parkart';
+import { zeichen } from './zeichen';
 
 // ------------------------------------------------------------ Maße (Szenen-Pixel)
 /** Nummern der Familien in leeren Häusern (weit über allen echten Bewohnern, für Name und Wesen). */
@@ -133,7 +134,7 @@ class HausBlick {
       <canvas class="hb-cv"></canvas><canvas class="hb-tx"></canvas>
       <div class="hb-top">
         <div class="hb-box"><b class="hb-title"></b><div class="hb-list"></div></div>
-        <div class="hb-btns"><button class="px-btn hb-close">Zurück ✕</button></div>
+        <div class="hb-btns"><button class="px-btn hb-close">Zurück ${zeichen('kreuz')}</button></div>
       </div>
       <div class="hb-hint"></div>`;
     this.cv = root.querySelector('.hb-cv')!;

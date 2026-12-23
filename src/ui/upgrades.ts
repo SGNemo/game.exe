@@ -24,6 +24,7 @@ import { hasMats, matCost, MAT_NAME, payMats, type Mat } from '../data/buildmats
 import { BUILD_REQ, buildUnlocked, erstSpaeter } from '../data/village';
 import { isUnlocked } from '../data/unlocks';
 import { hasSheet } from '../assets';
+import { setZeichen, zeichen } from './zeichen';
 
 export type Tab = PlaceTab;
 /** Kamera-Bereiche (Dorf oben, Feld in der Mitte, Plinko unten) und welche Reiter dazu gehören. */
@@ -285,7 +286,7 @@ export class UpgradePanel {
       sfx('toggle', 0.7);
     } else {
       if (list.length >= MAX_GOALS) {
-        this.game.rewards.toast({ text: `Höchstens ${MAX_GOALS} Spar-Ziele`, sub: 'Löse erst ein anderes (✕ im Kasten oben)', color: '#ffb36a', icon: 'feat' });
+        this.game.rewards.toast({ text: `Höchstens ${MAX_GOALS} Spar-Ziele`, sub: 'Löse erst ein anderes (Kreuz im Kasten oben)', color: '#ffb36a', icon: 'feat' });
         bump(this.goalBox, 'jbump');
         sfx('deny');
         return;
@@ -371,7 +372,7 @@ export class UpgradePanel {
         h += `<div class="sg-goal${g.ready ? ' ready' : ''}" data-i="${i}">`
           + `<div class="sg-top"><button class="sg-name" data-g="show" data-id="${g.u.id}" title="Zum Upgrade springen"><span class="sg-ico"></span><b>${g.u.name}</b>${g.lvl ? `<i>→ Lv ${g.lvl + 1}</i>` : ''}</button>`
           + (i > 0 ? `<button class="sg-x" data-g="up" data-id="${g.u.id}" title="Nach vorn: bekommt sein Erz zuerst">▲</button>` : '')
-          + `<button class="sg-x" data-g="clear" data-id="${g.u.id}" title="Dieses Spar-Ziel lösen">✕</button></div>`
+          + `<button class="sg-x" data-g="clear" data-id="${g.u.id}" title="Dieses Spar-Ziel lösen">${zeichen('kreuz')}</button></div>`
           + `<div class="sg-bar"><i></i></div>`
           + `<div class="sg-row"><span class="sg-num"></span><span class="sg-eta"></span></div>`
           + (Object.keys(g.mats).length ? `<div class="sg-mats"></div>` : '')
@@ -517,7 +518,7 @@ export class UpgradePanel {
           const l = document.createElement('span');
           l.className = 'lk';
           const d = lockShort(k);
-          l.textContent = '🔒' + (d ? ` ${d}` : '');
+          setZeichen(l, 'schloss', d ? String(d) : '');
           b.appendChild(l);
         } else if (!(this.game.s.upgrades[k] || 0) && !PLACE_NAME[k]) b.classList.add('todo');
       } else {
@@ -833,7 +834,7 @@ export class UpgradePanel {
       el.classList.add(sw ? 'auto-sw' : 'auto-up');
       const ab = document.createElement('span');
       ab.className = 'ab';
-      ab.textContent = sw ? '⚙ AUTO' : '⚙ AUSBAU';
+      setZeichen(ab, 'zahnrad', sw ? 'AUTO' : 'AUSBAU');
       nm.insertBefore(ab, lv);
     }
     if (!initial && !this.shown.has(def.id)) el.classList.add('new');
@@ -1029,7 +1030,7 @@ export class UpgradePanel {
     if (row && row.el.offsetParent) {
       sparks(row.el, crown ? 30 : 22, [look.color, look.glow, '#ffffff']);
       bump(row.el, 'msup');
-      if (!crown) tag(row.ms ?? row.lv, `★ Lv ${hit[hit.length - 1]}!`, look.color);
+      if (!crown) tag(row.ms ?? row.lv, `Lv ${hit[hit.length - 1]}!`, look.color);
     }
     const key = this.worldKey(def);
     if (key === 'board') this.game.art.party(look.color, crown || rank >= 3);
@@ -1160,7 +1161,7 @@ export class UpgradePanel {
         if (mk) {
           const b = document.createElement('span');
           b.className = 'kmark ' + mk;
-          b.textContent = mk === 'top' ? '★ lohnt' : '◆ öffnet';
+          setZeichen(b, mk === 'top' ? 'stern' : 'raute', mk === 'top' ? 'lohnt' : 'öffnet');
           b.title = mk === 'top' ? 'Bringt gerade am meisten Fortschritt für sein Erz' : 'Erste Stufe öffnet Neues (Gebäude oder weitere Upgrades)';
           r.nm.insertBefore(b, r.lv);
         }

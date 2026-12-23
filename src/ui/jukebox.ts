@@ -11,6 +11,7 @@ import {
 } from '../music';
 import { isMusicOn, setMusic } from '../sfx';
 import { esc, openModal } from './modal';
+import { setZeichen, zeichen } from './zeichen';
 
 const MODES: { id: MusicMode; label: string; sub: string }[] = [
   { id: 'ort', label: 'Passend zum Ort', sub: 'Musik folgt Höhle, Wetter und Tageszeit' },
@@ -57,7 +58,7 @@ function render() {
       <canvas class="jbpic" width="128" height="160"></canvas>
       <div class="jbnow">
         <small>Läuft gerade</small>
-        <b class="jbname">${now ? '♪ ' + esc(now) : isMusicOn() ? 'Musik startet nach dem ersten Klick' : 'Musik ist aus'}</b>
+        <b class="jbname">${now ? zeichen('note') + ' ' + esc(now) : isMusicOn() ? 'Musik startet nach dem ersten Klick' : 'Musik ist aus'}</b>
         <div class="jbrow">
           <button class="jbskip">Nächstes Stück</button>
           <button class="jbpower">${isMusicOn() ? 'Musik aus' : 'Musik an'}</button>
@@ -66,7 +67,7 @@ function render() {
       </div>
     </div>
     <div class="jbmodes">${MODES.map(m => `<button data-mode="${m.id}" class="${m.id === mode ? 'on' : ''}" title="${m.sub}">${m.label}</button>`).join('')}</div>
-    <p class="jbsub">${MODES.find(m => m.id === mode)!.sub}${mode === 'eins' && one ? `: <b>${esc(one)}</b>` : ''}. ★ = kommt öfter, ⊘ = kommt nie.</p>
+    <p class="jbsub">${MODES.find(m => m.id === mode)!.sub}${mode === 'eins' && one ? `: <b>${esc(one)}</b>` : ''}. ${zeichen('stern')} = kommt öfter, ${zeichen('verbot')} = kommt nie.</p>
     <div class="jblist"></div>`, true, () => { open = false; rerender = null; });
   rerender = render;
   const list = p.querySelector('.jblist')!;
@@ -78,14 +79,14 @@ function render() {
     row.className = 'jbt' + (got ? '' : ' locked') + (playing ? ' playing' : '') + (ban.has(t.name) ? ' banned' : '') + (fav.has(t.name) ? ' fav' : '');
     if (got) {
       row.innerHTML = `<span class="jbdisc"></span><span class="jbtn">${esc(t.name)}${playing ? ' <em>läuft</em>' : ''}</span>
-        <button class="jbplay" title="Jetzt spielen">▶</button>
-        <button class="jbfav" title="Lieblingsstück: kommt öfter">★</button>
-        <button class="jbban" title="Sperren: kommt nie">⊘</button>`;
+        <button class="jbplay" title="Jetzt spielen">${zeichen('pfeil_r', 1, 2)}</button>
+        <button class="jbfav" title="Lieblingsstück: kommt öfter">${zeichen(fav.has(t.name) ? 'stern' : 'stern_leer', 1, 2)}</button>
+        <button class="jbban" title="Sperren: kommt nie">${zeichen('verbot', 1, 2)}</button>`;
       row.querySelector('.jbplay')!.addEventListener('click', () => {
         if (!isMusicOn()) setMusic(true);
         playTrack(t.name); render();
         for (const fn of wishers) fn(jukeboxCount().have);
-        const nm = p.querySelector('.jbname'); if (nm) nm.textContent = '♪ wechselt zu ' + t.name + ' …';
+        const nm = p.querySelector<HTMLElement>('.jbname'); if (nm) setZeichen(nm, 'note', ' wechselt zu ' + t.name + ' …');
       });
       row.querySelector('.jbfav')!.addEventListener('click', () => { toggleFav(t.name); render(); });
       row.querySelector('.jbban')!.addEventListener('click', () => { toggleBan(t.name); render(); });
