@@ -373,7 +373,6 @@ export class Builder {
     const r0 = Math.max(0, Math.floor(v.y0 / BLOCK) - 2), r1 = Math.min(f.rows - 1, Math.ceil(v.y1 / BLOCK) + 1);
     // Runde 20: fester Fels als Kulisse (rockscape.ts), sonst die alten Kacheln
     const scape = g.rockscape.on && g.rockscape.render(ctx);
-    if (g.rockscape.on) g.renderSideLip(ctx);
     for (let row = r0; row <= r1; row++) for (let i = row * f.cols + c0, ie = row * f.cols + c1; i <= ie; i++) {
       if (!f.built(i)) continue;
       const x = f.left + f.x(i) * BLOCK + BLOCK / 2, y = f.y(i) * BLOCK + BLOCK / 2;

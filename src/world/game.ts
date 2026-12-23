@@ -127,6 +127,7 @@ import { WeltOben } from './weltoben';
 import { WeltRegelWelt } from './weltregel';
 import { Rewards, STALL_XP_AFTER } from './rewards';
 import { drawPixelLine, drawPixelRing, pulseSpan } from './pixelfx';
+import { WORD_CREW, WORD_MAX_SEC, WORD_REST, nameFits, thinCrowd } from './crowd';
 /** Sicherheitsnetz (Runde 10): nach so vielen Sekunden ohne neue Tiefe stürzen die letzten paar Blöcke einer Ebene ein. */
 export const COLLAPSE_AFTER = 2700, COLLAPSE_MAX = 8;
 /** Runde 41: ab so vielen Sekunden Stillstand werden unerreichbare Blöcke versiegelt (Field.sealStuck). */
@@ -387,8 +388,25 @@ function hitGlow(ctx: CanvasRenderingContext2D, fl: number, L: number, T: number
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = op;
 }
+/**
+ * Runde 53 (nur Optik): Die Tiefen-Dunkelheit des Felds läuft daneben in `DIM_STEPS` Streifen aus. Vorher endete sie genau
+ * am Feldrand, das gab weit unten eine schnurgerade senkrechte Kante zur Fels-Kulisse. Nutzt den gesetzten `fillStyle`.
+ */
+const DIM_STEPS = 20, DIM_W = 6;
+function dimBeside(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, h: number, w: number) {
+  const a0 = ctx.globalAlpha;
+  for (let n = 0; n < DIM_STEPS; n++) {
+    const k = 1 - (n + 0.5) / DIM_STEPS;
+    ctx.globalAlpha = a0 * k * k * (3 - 2 * k);
+    ctx.fillRect(x0 - (n + 1) * w, y, w, h);
+    ctx.fillRect(x1 + n * w, y, w, h);
+  }
+  ctx.globalAlpha = a0;
+}
 /** Runde 25: Erd-Zungen nehmen ihr Muster so viele Pixel weiter oben (dort ist sicher Erde, nicht schon Feld-Gestein). */
 const LIP_SAMPLE = 0; // Runde 47: das Erdreich reicht jetzt selbst unter die Feld-Oberkante (EARTH_MIN), Zungen schließen nahtlos an
+/** Wörter, die bei jedem Treffer kommen können (Runde 53: mit großer Mannschaft mit Pausen). */
+const BATTLE_WORDS = new Set(['KRIT!', 'COMBO!', 'GRRR!']);
 /** Runde 25: höchstens so viele kleine Wort-Schwebetexte im Umkreis (Bildschirm-Pixel). */
 const FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
 /** Runde 35 (Bewertung: Schwebe-Texte überladen das Feld): kleine Wörter höchstens 1 im Umkreis, mittlere (GIGA, LASER …)
@@ -516,6 +534,12 @@ export class Game {
   pegs: Peg[] = [];
   pegRows: Peg[][] = [];
   parts: Part[] = [];
+  /** Runde 53: Zähler je Kachel und Ruhezeit je Kampf-Wort gegen Gedränge (`crowd.ts`, nur Optik; Vergleich ?gedraenge=0). */
+  crowdOn = typeof location === 'undefined' || !/[?&]gedraenge=0/.test(location.search);
+  /** Teilchen davor gab es schon im letzten Schritt. */
+  private partsOld = 0;
+  private crowdSeen = new Map<number, number>();
+  private wordAt = new Map<string, number>();
   floaters: Floater[] = [];
   /**
    * Ohne Bildschirm (Bot/Turbo-Simulation, tools/turbo.ts): Schwebe-Texte, Kamera, Stimmen und reine Optik-Partikel
@@ -2887,6 +2911,7 @@ export class Game {
       if (this.zoom < 1.2) continue;
       // Namen nicht übereinander (z. B. mehrere Helden am Lagerfeuer): wer zu nah an einem schon gezeigten steht, bleibt ohne Namen
       if (labels.some(([lx, ly]) => Math.abs(lx - x) < 34 && Math.abs(ly - top) < 8)) continue;
+      if (this.crowdOn && !nameFits(k.x, k.y, this.krumel)) continue; // Runde 53: im Gedränge zeigt nur das Fähnchen, wer es ist
       labels.push([x, top]);
       ctx.save();
       ctx.font = '5px "Pixelify Sans", monospace';
@@ -4202,6 +4227,13 @@ export class Game {
     if (this.headless || this.quiet) return;
     const board = this.onBoardText(x, y);
     if (board) size = Math.min(size, BOARD_WORD_SIZE);
+    // Runde 53: mit großer Mannschaft hielten Dauer-Treffer „KRIT! ×19“ endlos im Bild; jetzt kurz zeigen, dann Pause
+    const busy = this.crowdOn && !board && size >= 7 && size <= 8 && BATTLE_WORDS.has(text) && this.krumel.length >= WORD_CREW;
+    if (busy) {
+      const since = this.time - (this.wordAt.get(text) ?? -1e9);
+      if (since >= 0 && since < WORD_MAX_SEC + WORD_REST && since > WORD_MAX_SEC) return;
+      if (since < 0 || since > WORD_MAX_SEC) this.wordAt.set(text, this.time);
+    }
     const o = this.nearFloater(x, y, color, text);
     if (o) {
       // Gemurmel (z, ♪, …) wird nicht gezählt, nur ausgedünnt
@@ -4679,10 +4711,10 @@ export class Game {
     this.pot.update(dt);
 
     this.chute.update(dt);
-    if (!this.headless) for (const p of this.parts) this.movePart(p, dt);
+    if (!this.headless) { for (const p of this.parts) this.movePart(p, dt); if (this.crowdOn) thinCrowd(this.parts, this.partsOld, 0, this.field.height, this.crowdSeen); }
     // Ohne Grafik bewegt niemand die Teilchen (Splitter-Flug aus addShards), also laufen sie nie ab: Liste leeren.
     // Vorher wuchs sie um ~17 000 je Spielstunde und bremste lange Bot-Läufe immer mehr aus.
-    if (this.headless) this.parts.length = 0; else dropDead(this.parts);
+    if (this.headless) this.parts.length = 0; else { dropDead(this.parts); this.partsOld = this.parts.length; }
     this.breakPot = Math.min(BREAK_FX_BURST, this.breakPot + dt * BREAK_FX_PER_SEC);
     this.fadeFx(dt);
     this.shake = Math.max(0, this.shake - dt * 20);
@@ -5300,7 +5332,9 @@ export class Game {
         if (i < 0 || f.isChasm(i)) continue;
         const k = Math.floor((y + side * 7919) / 6), u = (y % 6) / 6, s = u * u * (3 - 2 * u);
         const m = Math.floor((y + side * 4973) / 22), mu = (y % 22) / 22, sm = mu * mu * (3 - 2 * mu);
-        let w = Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 8);
+        // Runde 53: dazu große, langsame Buchten, damit der Rand auch rausgezoomt nicht gerade wirkt
+        const g = Math.floor((y + side * 3301) / 70), gu = (y % 70) / 70, sg = gu * gu * (3 - 2 * gu);
+        let w = Math.min(BLOCK, Math.round(1 + (h1(k) * (1 - s) + h1(k + 1) * s) * 3 + (h1(m + 500) * (1 - sm) + h1(m + 501) * sm) * 6 + (h1(g + 900) * (1 - sg) + h1(g + 901) * sg) * 9));
         // Runde 49: auch über Blöcke und offene Höhle, sonst steht am kleinen Feld eine schnurgerade Wand; Blöcke nur am Saum
         if (!(f.solid[i] || f.edge[i]) && f.hp[i] > 0) w = Math.min(9, Math.ceil(w * 0.85));
         const x = side === 0 ? ex : ex - w;
@@ -5659,12 +5693,14 @@ export class Game {
     this.ding.render(ctx); // Runde 51
     this.digPlans.render(ctx);
     this.expedition.render(ctx);
+    if (this.rockscape.on) this.renderSideLip(ctx); // Runde 53: erst nach dem Areal-Schleier, der deckte die Zungen zu (gerade Kante)
     // oben etwas heller, unten dunkler (die eigentliche Dunkelheit kommt im Licht-Pass, damit Fackeln sie aufhellen)
     const dg = ctx.createLinearGradient(0, 0, 0, f.height);
     dg.addColorStop(0, 'rgba(6,2,14,0)');
     dg.addColorStop(1, `rgba(6,2,14,${Math.min(0.35, 0.15 + f.depth0 / 400)})`);
     ctx.fillStyle = dg;
     ctx.fillRect(f.left, 0, f.width, f.height);
+    if (this.boardHall.sideFill()) dimBeside(ctx, f.left, f.left + f.width, 0, f.height, DIM_W);
     // Runde 20: leuchtende Funde im Fels (Pilze, Kristalle, Meteorit, Glut)
     this.funde.glows(f, (gx, gy, c, r, a) => glows.push([gx, gy, c, r, a]), fogged, t);
     // Leuchten (additiv)
@@ -6074,7 +6110,9 @@ export class Game {
       g.addColorStop(0.25, 'rgba(6,2,16,0.2)');
       g.addColorStop(1, `rgba(6,2,16,${Math.min(0.7, 0.45 + f.depth0 / 600)})`);
       d.fillStyle = g;
-      d.fillRect(lx / 2, ty / 2, (rx - lx) / 2, (by - ty) / 2);
+      const x0 = Math.round(lx / 2), x1 = Math.round(rx / 2);
+      d.fillRect(x0, ty / 2, x1 - x0, (by - ty) / 2);
+      if (this.boardHall.sideFill()) dimBeside(d, x0, x1, ty / 2, (by - ty) / 2, Math.max(1, Math.round(DIM_W * this.zoom / 2)));
     }
     {
       // Runde 28: abends/nachts liegt über dem Dorf ein tiefer, kühler Schleier (oben weich auslaufend, der Himmel bleibt wie er ist),
