@@ -2,13 +2,13 @@
 .cabbtn { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; padding: 6px 12px; cursor: pointer;
   border: 2px solid #bd6bff; background: linear-gradient(90deg, #22123a, #160c26); color: #ecc4ff; font: inherit; }
 .cabbtn b { color: #fff; }
-.cabbtn em { font-style: normal; font: 14px/1 Silkscreen, monospace; background: #ffd04d; color: #120c1c; padding: 3px 5px; }
+.cabbtn em { font-style: normal; font: 12px/1 Silkscreen, monospace; background: #ffd04d; color: #120c1c; padding: 3px 5px; }
 .cabbtn.fresh { animation: cabpulse 1.2s ease-in-out infinite; }
 .cabbtn canvas { image-rendering: pixelated; display: block; }
 @keyframes cabpulse { 50% { box-shadow: 0 0 14px rgba(189,107,255,.8); } }
 .cabhead { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
 .cabhead .bar { flex: 1; height: 10px; background: #120c1c; outline: 1px solid #3a2a55; }
-.cabhead .bar i { display: block; height: 100%; background: linear-gradient(90deg, #bd6bff, #ffd04d); }
+.cabhead .bar i { display: block; height: 100%; background: var(--stripe) var(--c-full); }
 .cabgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
 .cab { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 10px 12px;
   border: 2px solid color-mix(in srgb, var(--cc) 70%, #120c1c); background: linear-gradient(135deg, #1f1534, #140c22);
@@ -34,12 +34,12 @@
 #panel .cab.locked h3 { color: var(--dim); }
 /* Wunder-Galerie (ui/wonders.ts) */
 .wonbtn { border-color: #ffd04d; color: #ffe9a8; }
-.wonbtn .cico { font: 18px/1 Silkscreen, monospace; color: #ffd04d; }
+.wonbtn .cico { font: 16px/1 Silkscreen, monospace; color: #ffd04d; }
 .wongrid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
 .cab.won { grid-template-columns: 1fr; }
 .cab.won .cpic { width: 100%; height: auto; aspect-ratio: 5 / 3; }
 .cab.won .cpic canvas { width: 100%; height: 100%; }
-.cab.won.gold { box-shadow: 0 0 16px rgba(255, 208, 77, .55); }
+.cab.won.gold { border-color: var(--ore); }
 .wgold { font: 12px Silkscreen, monospace; color: #ffd04d; }
 /* Runde 38: Kalender-Funde */
 #panel .cabcal { margin: 18px 0 2px; color: #ffe9a8; }

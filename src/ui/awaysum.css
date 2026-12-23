@@ -17,21 +17,21 @@
 .awaytile .at { display: grid; min-width: 0; }
 .awaytile b { font: 24px/1.1 Silkscreen, monospace; color: var(--c); text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 .awaytile b .coin { vertical-align: -2px; margin-left: 4px; }
-.awaytile span { font: 14px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: #e6def4; }
-.awaytile small { font: 13px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); }
+.awaytile span { font: 12px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: #e6def4; }
+.awaytile small { font: 12px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); }
 /* Besonderes glimmt sanft nach, wenn die Zahl steht (kein Blinken) */
 .awaytile.big.done { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, var(--panel2)), var(--panel2) 75%); transition: background .8s ease; }
 .awaytile.done b { animation: awaypop .35s ease-out; }
 @keyframes awaypop { 50% { transform: scale(1.08); } }
 
 .awayquiet { padding: 18px 12px; text-align: center; color: var(--dim); font-size: 15px; background: var(--panel2); box-shadow: var(--bevel); }
-.awayh3 { margin: 16px 0 6px; font: 14px Silkscreen, monospace; color: var(--dim); letter-spacing: .5px; }
+.awayh3 { margin: 16px 0 6px; font: 12px Silkscreen, monospace; color: var(--dim); letter-spacing: .5px; }
 .awayhigh { display: grid; gap: 4px; }
 .awayrow { display: grid; grid-template-columns: 52px 1fr; column-gap: 10px; padding: 6px 10px 7px 0; background: var(--panel2); border-left: 4px solid var(--c); box-shadow: var(--bevel); }
 .awayrow span { grid-row: span 2; font: 13px/20px Tiny5, monospace; color: var(--dim); text-align: right; }
-.awayrow b { font: 15px/1.3 Silkscreen, monospace; color: var(--c); text-shadow: 1px 1px 0 #000; }
+.awayrow b { font: 16px/1.3 Silkscreen, monospace; color: var(--c); text-shadow: 1px 1px 0 #000; }
 .awayrow b em { font: 12px Tiny5, monospace; font-style: normal; color: #fff; }
-.awayrow small { font: 13px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: #ddd5ec; }
+.awayrow small { font: 12px/1.3 Tiny5, "Pixelify Sans", sans-serif; color: #ddd5ec; }
 .awaynote { font-size: 13px; color: var(--dim); margin-top: 10px; }
 .awaybtns { margin-top: 16px; justify-content: flex-end; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .awaytile { animation: none; opacity: 1; transform: none; } .awaypic canvas, .awaytile.done b { animation: none; } }
