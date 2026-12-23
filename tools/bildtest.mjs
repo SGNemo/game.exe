@@ -81,6 +81,12 @@ function scrollPruefung() {
   // 3. Runde 49: steht die Spielzeit still (Fenster offen, Kernbruch), darf kein Bild mehr Lichter haben als das davor
   const zahl = () => [dv.lits.length, g.ambience.lights.length, g.scenery.colLights.length, g.scenery.lights.length].join('/');
   for (const y of [f.height * 0.3, f.height * 0.8]) {
+    // Bei einer frischen Ebene entsteht die Rückwand in Häppchen; ist sie fertig, wechseln die Kulissen-Lichter einmal.
+    // Erst dieses Ende abwarten (5 gleiche Bilder). Was sich wirklich anhäuft, wird nie ruhig und fällt unten auf.
+    for (let n = 0, ruhig = 0, vor = ''; n < 200 && ruhig < 5; n++) {
+      mal(-20.6, y, 1.9); const jetzt = zahl();
+      ruhig = jetzt === vor && !g.scenery.wall.job ? ruhig + 1 : 0; vor = jetzt;
+    }
     mal(-20.6, y, 1.9); const eins = zahl();
     mal(-20.6, y, 1.9); mal(-20.6, y, 1.9);
     if (zahl() !== eins) aus.add(`Lichter häufen sich bei stehender Zeit (${eins} wird ${zahl()})`);

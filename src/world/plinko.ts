@@ -77,7 +77,7 @@ interface Spin {
 /** Großer Automat (Runde 11): Maße des Gehäuses. */
 export const BIG_H = 80;
 const CELL = 13;
-const LINE_COLOR = ['#ffe066', '#ff7ad0', '#6fc8ff', '#7dff9a', '#ff9a3c'];
+const LINE_COLOR = ['#e0b458', '#c87aa6', '#7ba6cc', '#86b886', '#cc8850']; // gedeckt (Runde 53: vorher Neon)
 
 export class PlinkoExtras {
   hot: number[] = [];
@@ -822,7 +822,8 @@ export class PlinkoExtras {
     const rowY = (r: number) => wy + CELL / 2 + r * (CELL + 0.5) + 0.5;
     for (let i = 0; i < LINES.length; i++) {
       const L = LINES[i], on = i < n;
-      ctx.fillStyle = on ? LINE_COLOR[i] : '#4a2a80';
+      const still = !!sp?.done && sp.wins.length > 0 && !sp.wins.some(w => w.line === i); // beim Gewinn leuchten nur Gewinner
+      ctx.fillStyle = !on ? '#4a2a80' : still ? '#6a4a96' : LINE_COLOR[i];
       const ly = Math.round(rowY(L.rows[0])) - 1 + (i >= 3 ? (i === 3 ? -4 : 4) : 0);
       const ry = Math.round(rowY(L.rows[2])) - 1 + (i >= 3 ? (i === 3 ? 4 : -4) : 0);
       ctx.fillRect(wx - 5, ly, 2, 2);
@@ -830,8 +831,10 @@ export class PlinkoExtras {
     }
     // Gewinnlinien leuchten ruhig (Runde 47: kein Blinken mehr)
     if (sp?.done && sp.wins.length) {
-      // Runde 53 (Stil): Linien aus Pixeln mit dunklem Saum, vom Marker links bis zum Marker rechts
-      for (const w of sp.wins) {
+      // Runde 53 (Stil): Linien aus Pixeln mit dunklem Saum, vom Marker links bis zum Marker rechts.
+      // Nur die beste Linie wird gezeigt (wins[0]), weitere Gewinne zeigen ihre Marker am Rand
+      const best = sp.wins.slice(0, 1);
+      for (const w of best) {
         const L = LINES[w.line], off = w.line === 3 ? -4 : w.line === 4 ? 4 : 0; // schräge Linien haben eigene Marker
         const pts: [number, number][] = [[wx - 3, rowY(L.rows[0]) + off]];
         for (let c = 0; c < 3; c++) pts.push([wx + c * (CELL + 1) + CELL / 2, rowY(L.rows[c])]);
@@ -839,7 +842,7 @@ export class PlinkoExtras {
         ctx.fillStyle = '#120c1c'; drawPixelPath(ctx, pts, true);
         ctx.fillStyle = LINE_COLOR[w.line]; drawPixelPath(ctx, pts);
       }
-      for (const w of sp.wins) {
+      for (const w of best) {
         const L = LINES[w.line];
         ctx.fillStyle = LINE_COLOR[w.line];
         for (let c = 0; c < 3; c++) {
@@ -853,7 +856,7 @@ export class PlinkoExtras {
     }
     // Sterne der Bonus-Runde leuchten
     if (sp?.done && sp.bonus && sp.grid) {
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = '#e0b458';
       for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (sp.grid[r][c] === 'star') pixelFrame(ctx, wx + c * (CELL + 1) - 2, rowY(r) - CELL / 2 - 2, CELL + 4, CELL + 4);
     }
     // Bonus-Walze links am Gehäuse, auf Höhe der Mitte
