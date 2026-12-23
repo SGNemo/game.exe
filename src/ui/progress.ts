@@ -18,6 +18,7 @@ import { closeModal, esc, isModalOpen, openModal } from './modal';
 import { mountKernTree } from './kerntree';
 import { KERN_WEG } from '../data/kernweg';
 import './stollenkarte.css';
+import { zeichen } from './zeichen';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -93,7 +94,7 @@ function kernWegHtml(count: number): string {
   if (count >= KERN_WEG.length) return '';
   return `<h3>Das bringt jeder Kernbruch</h3><div class="kernweg">${KERN_WEG.map(k => {
     const st = k.n <= count ? 'done' : k.n === count + 1 ? 'next' : 'later';
-    return `<div class="${st}"><i>${st === 'done' ? '✓ hast du' : st === 'next' ? 'als Nächstes' : `${k.n}. Kernbruch`}</i><span data-kw="${k.icon}"></span><b>${esc(k.name)}</b><small>${esc(k.text)}</small></div>`;
+    return `<div class="${st}"><i>${st === 'done' ? zeichen('haken') + ' hast du' : st === 'next' ? 'als Nächstes' : `${k.n}. Kernbruch`}</i><span data-kw="${k.icon}"></span><b>${esc(k.name)}</b><small>${esc(k.text)}</small></div>`;
   }).join('')}</div>`;
 }
 
@@ -107,7 +108,7 @@ export function openKernMenu(game: Game, tab?: KernTab): HTMLElement {
   const autoRow = (a: (typeof AUTOMATIONS)[number]) => {
     const l = autoLevel(s, a.id), c = autoUpCost(s, a.id), col = AUTO_TIER_COLORS[l - 1];
     const up = l >= AUTO_MAX ? '<button class="al-up max" disabled>MAX</button>'
-      : `<button class="al-up" data-autoup="${a.id}" ${s.kern.shards < c ? 'disabled' : ''} title="Stufe ${l + 1}: ${esc(autoLevelText(a, l + 1))}">↑ ${numHtml(c)} ✧</button>`;
+      : `<button class="al-up" data-autoup="${a.id}" ${s.kern.shards < c ? 'disabled' : ''} title="Stufe ${l + 1}: ${esc(autoLevelText(a, l + 1))}">↑ ${numHtml(c)} ${zeichen('splitter')}</button>`;
     return `<label class="auto"><input type="checkbox" data-auto="${a.id}" ${s.autoOff[a.id] ? '' : 'checked'}>
       <span class="al-tier" data-tier="${l}" style="border-color:${col};color:${col}">${l}/${AUTO_MAX} ${esc(AUTO_TIERS[l - 1])}</span>
       <span class="al-txt"><b>${esc(a.name)}</b> ${esc(a.text)}<small>${esc(autoLevelText(a, l))}</small></span>${up}</label>`;

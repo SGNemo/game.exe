@@ -19,6 +19,7 @@ import type { Game } from '../world/game';
 import { kindIcon, type IconKind } from './icons';
 import { esc, isModalOpen, openModal } from './modal';
 import { renderVitrine } from './collect';
+import { zeichen } from './zeichen';
 
 const CAT_BY_ID = Object.fromEntries(ACH_CATS.map(c => [c.id, c]));
 const THEME_VARS = ['--bg', '--panel', '--panel2', '--line', '--line2', '--ink', '--neon', '--cyan', '--dim'];
@@ -288,7 +289,7 @@ function achRow(a: AchDef, c: AchCtx): string {
     <span class="tier">${tier.name}</span>
     <b>${esc(hide ? '???' : a.name)}</b>
     <small>${esc(hide ? 'Geheimer Erfolg' : a.desc)}</small>
-    ${got ? `<span class="ok">✓ ${new Date(s.ach[a.id]).toLocaleDateString('de-DE')}</span>`
+    ${got ? `<span class="ok">${zeichen('haken')} ${new Date(s.ach[a.id]).toLocaleDateString('de-DE')}</span>`
       : hide ? '' : `<span class="pbar"><i style="width:${(p * 100).toFixed(1)}%"></i><em>${esc(show(Math.min(v, a.goal)))} / ${esc(show(a.goal))}</em></span>`}
     <span class="rw">${gemIco()}${achGems(a)}</span>
   </div>`;

@@ -8,6 +8,7 @@ import { BUILD_COSTS } from '../world/expedition2';
 import { ORE_VALUE } from '../world/field';
 import { esc, isModalOpen } from './modal';
 import { RANKS } from '../data/expquest';
+import { zeichen } from './zeichen';
 
 const CELL = 4;
 
@@ -121,7 +122,7 @@ export function renderMap(game: Game, p: HTMLElement) {
       <span class="ce">${esc(n || g.minDepth === 0 ? g.text : `ab ${g.minDepth} m`)}</span></div>`;
   }).join('');
   const ri = game.expedition.plus.rankInfo();
-  const perkHtml = RANKS.slice(1).map((r, n) => `<li class="${ri.rank > n ? 'got' : 'off'}">${ri.rank > n ? '✔' : '·'} <b>${esc(r.name)}</b> (${fmt(r.ruf)} Ruf): ${esc(r.perk)}</li>`).join('');
+  const perkHtml = RANKS.slice(1).map((r, n) => `<li class="${ri.rank > n ? 'got' : 'off'}">${ri.rank > n ? zeichen('haken') : '·'} <b>${esc(r.name)}</b> (${fmt(r.ruf)} Ruf): ${esc(r.perk)}</li>`).join('');
   p.innerHTML = `
     <h3>Ebene ${f.layer + 1} (${f.depth0}–${f.depth0 + f.span} m)</h3>
     <div class="expmap" id="expmap-box"></div>

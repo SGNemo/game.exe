@@ -2135,6 +2135,8 @@ def main():
     sprites_werkplatz.add_werkplatz(sheets)
     import sprites_dorf53  # Runde 53: Dorf und Tiergarten im gleichen Stil (ruhigere Farben, Rand, Vogelscheuche, Maibaum)
     sprites_dorf53.add_dorf53(sheets)
+    import sprites_zeichen53  # Runde 53: Pixel-Zeichen statt Schriftzeichen, Glücksrad-Felder, Ultra-Laden
+    sprites_zeichen53.add_zeichen53(sheets)
     import sprites_jade53  # Runde 53: Jadegarten-Rückwand ohne Schachbrett, Kristalle mit Facetten
     sprites_jade53.add_jade53(sheets)
     import sprites_rueckwand53  # Runde 53: Schachbrett-Flecken aus allen Rückwänden

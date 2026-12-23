@@ -231011,6 +231011,180 @@
           "fps": 1
         }
       }
+    },
+    "zeichen": {
+      "file": "sprites/zeichen.png",
+      "frameW": 9,
+      "frameH": 9,
+      "frames": 16,
+      "animations": {
+        "stern": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "stern_leer": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "herz": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "note": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "schloss": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        },
+        "kreuz": {
+          "frames": [
+            5
+          ],
+          "fps": 0
+        },
+        "haken": {
+          "frames": [
+            6
+          ],
+          "fps": 0
+        },
+        "funke": {
+          "frames": [
+            7
+          ],
+          "fps": 0
+        },
+        "splitter": {
+          "frames": [
+            8
+          ],
+          "fps": 0
+        },
+        "zahnrad": {
+          "frames": [
+            9
+          ],
+          "fps": 0
+        },
+        "mond": {
+          "frames": [
+            10
+          ],
+          "fps": 0
+        },
+        "raute": {
+          "frames": [
+            11
+          ],
+          "fps": 0
+        },
+        "geschenk": {
+          "frames": [
+            12
+          ],
+          "fps": 0
+        },
+        "verbot": {
+          "frames": [
+            13
+          ],
+          "fps": 0
+        },
+        "pfeil_r": {
+          "frames": [
+            14
+          ],
+          "fps": 0
+        },
+        "pfeil_l": {
+          "frames": [
+            15
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "rad_zeichen": {
+      "file": "sprites/rad_zeichen.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 5,
+      "animations": {
+        "again": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "double": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "rush": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "coins": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        },
+        "key": {
+          "frames": [
+            4
+          ],
+          "fps": 0
+        }
+      }
+    },
+    "ultra_icons": {
+      "file": "sprites/ultra_icons.png",
+      "frameW": 26,
+      "frameH": 26,
+      "frames": 4,
+      "animations": {
+        "u_dmg": {
+          "frames": [
+            0
+          ],
+          "fps": 0
+        },
+        "u_val": {
+          "frames": [
+            1
+          ],
+          "fps": 0
+        },
+        "u_shiny": {
+          "frames": [
+            2
+          ],
+          "fps": 0
+        },
+        "u_pack": {
+          "frames": [
+            3
+          ],
+          "fps": 0
+        }
+      }
     }
   },
   "workers": {
