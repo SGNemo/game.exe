@@ -25,7 +25,7 @@ Vor dem Zeichnen ansehen und danebenlegen. Neues muss daneben gleich gut aussehe
 - **Farben:** Grund dunkles Lila, dazu warmes Licht (Laterne, Fenster). Kräftige Farben nur klein: Erz, Kristall, Magie. Kein reines Weiß und keine hellen Bonbon-Flächen; hellster Ton ist ein warmes Creme (`#fff2c8`).
 - **Halt:** nichts schwebt. Anbauten brauchen Stützen, Dinge am Boden einen Schatten oder Kontakt.
 - **Linien, Ringe, Blitze:** über `drawPixelLine` und `drawPixelRing` aus `src/world/pixelfx.ts`, nie `lineTo`, `arc` oder `strokeRect`.
-- **Leuchten:** ruhig und klein, ohne Blinken und ohne weiße Blitze.
+- **Leuchten:** ruhig und klein, ohne Blinken und ohne weiße Blitze. Ausnahme (Wunsch der Person, Runde 56): kleine, warme Treffer-Blitze beim Hacken (`src/world/blitz.ts`), jeder geht nur einmal an und klingt aus.
 - **Text in der Welt:** Silkscreen über `outlined()` aus `src/world/label.ts`. Nichts darf darüberliegen, und jede Angabe steht nur einmal im Bild.
 - **Anspielungen:** nur als eigene Parodie, nie eine fremde Figur oder ein fremdes Ding fast 1:1.
 

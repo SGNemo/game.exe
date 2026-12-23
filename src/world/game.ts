@@ -117,6 +117,9 @@ import { handLate } from '../data/hand';
 import { EXP_START_WOOD, MARK_DMG } from '../data/build';
 import { Expedition } from './expedition';
 import { Scenery, deepRock } from './scenery';
+import { ReliefKarte, artVon } from './relief';
+import type { ReliefLage } from './gpulight';
+import { Blitze, funkt } from './blitz';
 import { Village, type EnvProp } from './village';
 import { goldArrow, hoverFrame, pixelDisc, shadeHex } from './marks';
 import { WildPets } from './wildpets';
@@ -2260,10 +2263,10 @@ export class Game {
   private voiced = new Set<Krumel>();
   private voiceT = 0;
   private closeness = 0;
-  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn', cell = -1) {
+  private voice(k: Krumel, ev: 'bite' | 'step' | 'yawn', cell = -1, riss = 0) {
     if (!this.voiced.has(k)) return;
     const p = VOICE[k.kind];
-    if (ev === 'bite') { wsfx('dig', (0.6 + 0.4 * p) * (0.9 + rnd() * 0.2), cell >= 0 ? matOf(this.field.ore(cell), this.field.special[cell]) : undefined); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
+    if (ev === 'bite') { wsfx('dig', (0.6 + 0.4 * p) * (0.9 + rnd() * 0.2), cell >= 0 ? matOf(this.field.ore(cell), this.field.special[cell]) : undefined, riss); if (rnd() < 0.12) wsfx('pip', p * (0.8 + rnd() * 0.5)); }
     else if (ev === 'step') wsfx('pip', p * (0.9 + rnd() * 0.3));
     else wsfx('yawn', p);
   }
@@ -2349,6 +2352,11 @@ export class Game {
     if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
     this.wucht.biss(cx, cy, this.colorOf(t));
+    if (!this.headless) {
+      const bx = cx + (k.x < cx - 4 ? -7 : k.x > cx + 4 ? 7 : 0), by = cy + (k.y < cy - 6 ? -7 : k.y > cy + 6 ? 7 : 0);
+      this.blitze.neu(crit && st.critChance <= KRIT_WORT_BIS ? 'gross' : 'treffer', bx, by);
+      if (funkt(matOf(f.ore(t), f.special[t]), f.ore(t))) this.blitze.spruehen(bx, by, 1);
+    }
     if (crit) { if (st.critChance <= KRIT_WORT_BIS) this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#ffd8a0', 6); }
     this.hitter = k;
     // Runde 12: Abbau-Klang je Gestein (vor dem Treffer merken, danach kann der Block weg sein)
@@ -2356,7 +2364,7 @@ export class Game {
     this.hit(t, dmg);
     this.hitter = null;
     this.aoe.onBite(t, dmg);
-    this.voice(k, 'bite', anc);
+    this.voice(k, 'bite', anc, f.isAlive(anc) ? 1 - f.hp[anc] / f.maxHp[anc] : 1);
     this.maybeTorch(k);
     const x0 = f.x(t), y0 = f.y(t);
     if (k.kind === 'saeger') {
@@ -3200,13 +3208,14 @@ export class Game {
     // Runde 26: Stuben-Krümel tauchen auf, wenn man zum ersten Mal in ihre Tiefe gräbt (höchstens einer je neuer Tiefe)
     if (newDeep) this.findStubeKruemel(x, y);
     if (newDeep) this.findHeld(x, y);
-    if (look) this.breakFx(x, y, look, dens, floor);
+    if (look) { this.breakFx(x, y, look, dens, floor); this.blitze.neu('bruch', x, y); if (funkt(look.mat, look.ore)) this.blitze.spruehen(x, y, 3); }
     else this.debris(x, y, this.colorOf(i));
     if (this.onScreen(x, y)) wsfx('break', 0.85 + rnd() * 0.3, matOf(f.ore(i), special));
     if (giga) {
       for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
       this.boom(x, y, 34, 1.3);
       this.sparkle(x, y, 20);
+      this.blitze.neu('gross', x, y);
       if (!this.wucht.schlag(x, y, '#ff7ae0', 2)) this.ring(x, y, '#ff7ae0', 30);
       this.float(x, y - 14, 'GIGA ×8', FC.mult, 10);
       if (this.onScreen(x, y)) sfx('giga');
@@ -4056,6 +4065,7 @@ export class Game {
   // ---------------- Effekte ----------------
   /** Runde 47: nach einem Fehler beim Zeichnen: Teilchen weg und Ebenen frisch (offene Verschiebungen gelöscht). */
   dropEffects() {
+    this.blitze.leeren();
     this.parts.length = 0; this.floaters.length = 0; this.bolts.length = 0;
     this.partBatch = new RectBatch();
     for (const c of [this.layers.dark, this.layers.light]) if (c) c.width = c.width;
@@ -4722,6 +4732,7 @@ export class Game {
     this.aoe.update(dt);
     this.meister.update(dt);
     this.wucht.update(dt);
+    this.blitze.update(dt);
     this.wurm.update(dt);
     this.klang.update(dt);
     this.geode.update(dt);
@@ -4818,6 +4829,43 @@ export class Game {
   /** ctx ist auf CSS-Pixel skaliert (devicePixelRatio schon eingerechnet). */
   /** Runde 50: die Welt läuft, wird aber nicht gemalt (Tiergarten-Gebiet offen): Listen leeren, die sonst nur das Zeichnen abräumt. */
   unseen() { this.moonBeams.length = 0; this.ambience.lights.length = 0; }
+  /** Runde 56: Treffer-Blitze und Funken (world/blitz.ts) */
+  blitze = new Blitze(this);
+  private wackel: [number, number] = [0, 0];
+  private reliefKarte = new ReliefKarte();
+  /** Zum Vergleichen im Browser: ?relief=0 (nur Farbverlauf), ?verlauf=0 (Licht wie vor Runde 56) */
+  reliefOn = typeof location === 'undefined' || new URLSearchParams(location.search).get('relief') !== '0';
+  verlaufOn = typeof location === 'undefined' || new URLSearchParams(location.search).get('verlauf') !== '0';
+  /** Runde 56: Relief-Karte nachführen und ihre Lage im gerade gemalten Bild (nur für das Licht der Grafikkarte, nach render()). */
+  reliefLage(): ReliefLage | null {
+    if (!this.verlaufOn) return null;
+    const f = this.field, k = this.reliefKarte, v = this.view, z = this.zoom;
+    if (this.reliefOn) {
+      const ein = (x: number) => Math.max(0, Math.min(f.cols - 1, x));
+      k.sync({
+        key: `${fieldId(f)}|${f.depth0}|${f.cols}|${f.seed}`, cols: f.cols, rows: f.rows, ox: f.xc(0), oy: this.globalRow(0),
+        zelle: (x, y) => {
+          if (x < 0 || x >= f.cols) return 1;
+          const i = y * f.cols + x;
+          if (f.solid[i]) return f.isChasm(i) || f.edge[i] ? 0 : 2;
+          return f.isAlive(i) && f.built(i) && f.special[i] !== 'tree' ? 1 : 0;
+        },
+        gestein: (x, y) => this.shownRock(y * f.cols + ein(x)),
+        art: (x, y) => {
+          if (x < 0 || x >= f.cols) return 1;
+          const i = y * f.cols + x;
+          return f.solid[i] ? 1 : artVon(f.special[i] ? '' : f.vein[f.anchor(i)], this.shownRock(i));
+        },
+      }, {
+        x0: Math.floor((v.x0 - f.left) / BLOCK), x1: Math.ceil((v.x1 - f.left) / BLOCK),
+        y0: Math.floor(v.y0 / BLOCK), y1: Math.ceil(v.y1 / BLOCK),
+      });
+    }
+    const sx = this.viewW / 2 + this.wackel[0] - this.camX * z, sy = this.viewH / 2 + this.wackel[1] - this.camY * z;
+    // Glut-Höhlen sind selbst warm: dort wird das Licht cremefarben statt orange
+    const m = f.depth0 + Math.max(0, Math.min(1, this.camY / Math.max(1, f.height))) * f.span;
+    return { karte: this.reliefOn && k.w ? k : null, x: sx + (f.left - k.rand) * z, y: sy, zoom: z, boden: sy + GROUND_Y * z, heiss: Math.max(0, Math.min(1, (m - 115) / 25)) * (m > 250 ? 0.6 : 1) };
+  }
   render(ctx: CanvasRenderingContext2D) {
     beginSliceFrame();
     const t = this.time, W = this.viewW, H = this.viewH;
@@ -4846,7 +4894,8 @@ export class Game {
 
     ctx.save();
     const sh = this.shake >= FX.shakeMin ? this.shake * FX.shake : 0;
-    ctx.translate(W / 2 + (sh ? (rnd() - 0.5) * sh : 0), H / 2 + (sh ? (rnd() - 0.5) * sh : 0));
+    this.wackel[0] = sh ? (rnd() - 0.5) * sh : 0; this.wackel[1] = sh ? (rnd() - 0.5) * sh : 0;
+    ctx.translate(W / 2 + this.wackel[0], H / 2 + this.wackel[1]);
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
 
@@ -5228,6 +5277,7 @@ export class Game {
     ctx.globalAlpha = 1;
     this.pets.render(ctx);
     this.rewards.render(ctx);
+    this.blitze.render(ctx);
     ctx.restore();
     this.renderDark(ctx);
     this.ambience.renderLight(this.layers.light ?? null, this.fxLean);
@@ -6218,7 +6268,7 @@ export class Game {
       d.drawImage(this.lightCv!, (sx - R) / 2, (sy - R) / 2, R, R);
     };
     const t = this.time;
-    for (const [x, y] of this.shownTorches()) if (!this.intro?.hidesTorch(x, y)) light(x, y - 4, 78 + Math.sin(t * 9 + x) * 4 + Math.sin(t * 23.7 + y) * 2);
+    for (const [x, y] of this.shownTorches()) if (!this.intro?.hidesTorch(x, y)) light(x, y - 4, 82, 0.96 + 0.04 * Math.sin(t * 1.7 + x)); // Runde 56: Fackeln atmen ruhig, der Lichtkreis bleibt gleich groß
     // leuchtende Blöcke und Höhlen-Deko (Kristalle, Pilze, Lava) scheinen durch die Dunkelheit
     const ol = this.oreLights;
     for (let n = 0; n < ol.length; n += 4) light(ol[n], ol[n + 1], ol[n + 2], ol[n + 3]);
@@ -6259,6 +6309,7 @@ export class Game {
     for (const [x, y, r, a] of this.px.lights()) light(x, y, r, a);
     for (const [x, y, r, a] of this.deep.lights()) light(x, y, r, a);
     for (const [x, y, r, a] of this.wucht.lights()) light(x, y, r, a);
+    for (const [x, y, r, a] of this.blitze.lights()) light(x, y, r, a);
     for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));
     light(0, (this.boardTop + this.binTop) / 2, Math.max(120, (this.boardRight - this.boardLeft) * 0.6), 0.6);
     for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));

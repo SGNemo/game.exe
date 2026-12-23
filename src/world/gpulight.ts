@@ -6,6 +6,9 @@
 // - feines Rauschen gegen Farbstufen in den dunklen Verläufen
 // Fällt still auf den alten Weg zurück: kein WebGL2, Software-Grafik, Leistungs-Modus oder verlorener Kontext.
 
+import { BLOCK } from './field';
+import type { ReliefKarte } from './relief';
+
 /** Licht als 4 Zahlen je Eintrag: Mitte x, y und Radius in CSS-Pixeln der Spielfläche, Stärke 0..1. */
 export type LightList = number[];
 
@@ -75,10 +78,25 @@ void main(){ vec3 c = texture(src, uv).rgb * 0.227;
   c += (texture(src, uv + dir * 3.231).rgb + texture(src, uv - dir * 3.231).rgb) * 0.070;
   o = vec4(c, 1.0); }`;
 
+// Runde 56: Richtung des Lichts. Alle Lichter addieren ihren Vektor (zum Licht hin, z = Höhe über dem Fels) mal Stärke
+// in eine gemeinsame Karte; der Stein wird im letzten Schritt nur einmal beleuchtet, egal wie viele Lichter brennen.
+const FS_DIR = `#version 300 es
+precision highp float; in vec2 q; in float a; out vec4 o;
+void main(){ float r2 = dot(q, q); if (r2 >= 1.0) discard;
+  float f = a * pow(1.0 - r2, 1.7);
+  o = vec4(normalize(vec3(-q, 0.3)) * f, f); }`;
+
 const FS_FINAL = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D world, dark, mask, light, bloom;
 uniform vec2 size; uniform float tint, bloomK, darkAlpha, seed, vf;
+// Runde 56: Relief-Karte des Feldes (relief.ts), Lage in CSS-Pixeln: org = linke obere Ecke, zo = CSS-Pixel je Welt-Pixel
+uniform highp sampler2D relief, dirs; uniform vec2 org, css; uniform float zo, rel, boden, heiss;
+// Farbverlauf nach Helligkeit: kaltes Lila, Mauve, warmes Orange (in Glut-Höhlen Creme statt Orange)
+vec3 verlauf(float k){
+  vec3 kalt = vec3(1.0, 0.92, 1.5), mitte = vec3(1.22, 1.0, 1.14), warm = mix(vec3(1.28, 1.08, 0.84), vec3(1.18, 1.1, 0.98), heiss);
+  return k < 0.55 ? mix(kalt, mitte, smoothstep(0.15, 0.55, k)) : mix(mitte, warm, smoothstep(0.55, 0.95, k)); }
+float hell(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423) + seed); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
 void main(){
   vec4 w4 = texture(world, uv);
@@ -89,8 +107,43 @@ void main(){
   // Dunkel/Licht decken nur die Spielfläche ab (Leiste rechts: Leinwand ist breiter)
   vec2 du = vec2(uv.x / vf, uv.y); float inV = du.x > 1.0 ? 0.0 : 1.0;
   // Dunkelheit (vormultipliziert) mal Lichtinseln
-  vec4 d = texture(dark, du) * texture(mask, du).r * darkAlpha * inV;
-  vec3 c = w * (1.0 - d.a) + d.rgb;
+  float mk = texture(mask, du).r, glut = 0.0, glanz = 0.0;
+  vec2 cp = vec2(uv.x * css.x, gy * css.y);
+  if (rel > 0.0) {
+    vec2 m = floor((cp - org) / zo); ivec2 ts = textureSize(relief, 0);
+    if (m.x >= 0.0 && m.y >= 0.0 && m.x < float(ts.x) && m.y < float(ts.y)) {
+      vec4 r = texelFetch(relief, ivec2(m), 0);
+      float ar = floor(r.a * 255.0 + 0.5), art = floor(ar / 64.0);
+      if (art > 0.0) {
+        // Licht in der Mitte des Welt-Pixels abfragen: jeder Pixel hat genau eine Helligkeit
+        vec2 tc = (m + 0.5) * zo + org, tu = vec2(tc.x / css.x, 1.0 - tc.y / css.y), td = vec2(tu.x / vf, tu.y);
+        vec3 n = vec3((r.rg * 255.0 - 128.0) / 127.0, 1.0);
+        vec3 px = texture(world, tu).rgb; float hi = max(px.r, max(px.g, px.b)), satt = hi - min(px.r, min(px.g, px.b));
+        if (art > 1.0 && satt > 0.28) {
+          // Erz: eigenes kleines Relief aus seinem Bild
+          vec2 e = zo / css;
+          n.x += (hell(texture(world, tu - vec2(e.x, 0.0)).rgb) - hell(texture(world, tu + vec2(e.x, 0.0)).rgb)) * -0.7;
+          n.y += (hell(texture(world, tu + vec2(0.0, e.y)).rgb) - hell(texture(world, tu - vec2(0.0, e.y)).rgb)) * -0.7;
+          if (art > 2.0) glut = smoothstep(0.68, 0.86, hi) * smoothstep(0.3, 0.5, satt) * smoothstep(0.55, 0.95, r.b);
+          else glanz = smoothstep(0.75, 0.95, hi);
+        }
+        n = normalize(n);
+        vec4 D = texture(dirs, td);
+        float L = 1.0 - texture(mask, td).r, k = 1.0;
+        if (D.w > 0.004) { float nl = max(dot(n, D.xyz) / D.w, 0.0), ebene = max(D.z / D.w, 0.45); k = clamp(nl / ebene - 0.05, 0.25, 1.6); }
+        L = clamp(L * mix(1.0, k, rel) * r.b, 0.0, 1.0);
+        // Stufen, deren Kanten den Brocken folgen
+        float korn = mod(ar, 64.0) / 63.0;
+        L = clamp(floor(L * 6.0 + 0.5 + (korn - 0.5) * 0.9) / 6.0, 0.0, 1.0);
+        glanz *= smoothstep(0.45, 0.9, L) * smoothstep(1.0, 1.35, k);
+        mk = 1.0 - L;
+      }
+    }
+  }
+  vec4 d = texture(dark, du) * mk * darkAlpha * inV;
+  float unten = smoothstep(boden - 6.0 * zo, boden + 10.0 * zo, cp.y) * inV * step(0.0, heiss);
+  vec3 c = w * (1.0 - d.a) * mix(vec3(1.0), verlauf(1.0 - d.a), unten) + d.rgb;
+  c = max(c, w * glut * 0.62 * inV); c += vec3(1.0, 0.86, 0.6) * glanz * 0.16;
   // Vignette wie früher (Rand leicht lila-dunkel)
   vec2 sp = uv * size; vec2 vs = vec2(size.x * vf, size.y); vec2 m = vs * 0.5;
   float rr = length(sp - m), r0 = min(vs.x, vs.y) * 0.35, r1 = max(vs.x, vs.y) * 0.75;
@@ -114,6 +167,9 @@ function isSoftware(gl: WebGL2RenderingContext): boolean {
   return /swiftshader|llvmpipe|software|basic render|softpipe|mesa offscreen/.test(r);
 }
 
+/** Wo die Relief-Karte im Bild liegt (CSS-Pixel). boden = Höhe der Erdoberfläche, heiss = 0..1 Glut-Höhle. karte null = nur Farbverlauf. */
+export interface ReliefLage { karte: ReliefKarte | null; x: number; y: number; zoom: number; boden: number; heiss: number }
+
 interface Target { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }
 
 export class GpuLight {
@@ -128,6 +184,10 @@ export class GpuLight {
   private b1: Target | null = null;
   private b2: Target | null = null;
   private lit: Target | null = null;
+  private dir: Target | null = null;
+  private relTex: WebGLTexture | null = null;
+  private leer: WebGLTexture | null = null;
+  private relKarte: ReliefKarte | null = null;
   private glowVao!: WebGLVertexArrayObject;
   private glowBuf!: WebGLBuffer;
   private glowData = new Float32Array(8 * 256);
@@ -177,7 +237,7 @@ export class GpuLight {
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
         return p;
       };
-      this.progs = { light: mk(VS_LIGHT, FS_LIGHT), bright: mk(VS_QUAD, FS_BRIGHT), blur: mk(VS_QUAD, FS_BLUR), final: mk(VS_QUAD, FS_FINAL), glow: mk(VS_GLOW, FS_GLOW), copy: mk(VS_QUAD, FS_COPY), rect: mk(VS_RECT, FS_RECT) };
+      this.progs = { light: mk(VS_LIGHT, FS_LIGHT), bright: mk(VS_QUAD, FS_BRIGHT), blur: mk(VS_QUAD, FS_BLUR), final: mk(VS_QUAD, FS_FINAL), glow: mk(VS_GLOW, FS_GLOW), copy: mk(VS_QUAD, FS_COPY), dir: mk(VS_LIGHT, FS_DIR), rect: mk(VS_RECT, FS_RECT) };
       this.floatLit = !!gl.getExtension('EXT_color_buffer_float');
       const quadBuf = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
@@ -217,7 +277,7 @@ export class GpuLight {
       gl.bindTexture(gl.TEXTURE_2D, this.tex.world);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      this.mask = this.b1 = this.b2 = this.lit = this.wp = null;
+      this.mask = this.b1 = this.b2 = this.lit = this.wp = this.dir = null; this.relTex = this.leer = null; this.relKarte = null;
       this.gl = gl;
     } catch (e) {
       console.warn('Licht auf der Grafikkarte nicht möglich:', e);
@@ -269,7 +329,7 @@ export class GpuLight {
    * vormultipliziert), light = farbiges Licht (halbe Auflösung), lights = Lichtinseln, viewW/H = Spielfläche in CSS-Pixeln.
    * Gibt false zurück, wenn es nicht ging (dann malt der Aufrufer den alten Weg).
    */
-  render(world: HTMLCanvasElement, cssW: number, dark: HTMLCanvasElement, light: HTMLCanvasElement | null, lights: LightList, viewW: number, viewH: number, darkAlpha = 1, glows: number[] | null = null, rects: number[] | null = null): boolean {
+  render(world: HTMLCanvasElement, cssW: number, dark: HTMLCanvasElement, light: HTMLCanvasElement | null, lights: LightList, viewW: number, viewH: number, darkAlpha = 1, glows: number[] | null = null, rects: number[] | null = null, relief: ReliefLage | null = null): boolean {
     const gl = this.gl;
     if (!gl || this.lost || gl.isContextLost()) return false;
     const W = world.width, H = world.height;
@@ -306,6 +366,25 @@ export class GpuLight {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       gl.disable(gl.BLEND);
     }
+    // 1a) Runde 56: Licht-Richtung für das Relief (gleiche Lichter noch einmal, addiert; braucht Gleitkomma-Bilder)
+    const mitRelief = !!relief?.karte && this.floatLit && relief.karte.w > 0;
+    if (mitRelief) {
+      const dt = this.dir = this.target(this.dir, Math.ceil(mw / 2), Math.ceil(mh / 2), true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dt.fb);
+      gl.viewport(0, 0, dt.w, dt.h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (n > 0) {
+        gl.useProgram(this.progs.dir);
+        gl.uniform2f(gl.getUniformLocation(this.progs.dir, 'view'), viewW, viewH);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        gl.disable(gl.BLEND);
+      }
+      this.ladeRelief(relief!.karte!);
+    }
+    if (!this.leer) this.leer = this.newTex(gl);
     gl.bindVertexArray(this.quad);
     const bind = (p: WebGLProgram, unit: number, name: string, t: WebGLTexture) => {
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -410,8 +489,41 @@ export class GpuLight {
     gl.uniform1f(gl.getUniformLocation(p, 'darkAlpha'), darkAlpha);
     gl.uniform1f(gl.getUniformLocation(p, 'seed'), 0);
     gl.uniform1f(gl.getUniformLocation(p, 'vf'), vf);
+    bind(p, 5, 'relief', mitRelief ? this.relTex! : this.leer!); bind(p, 6, 'dirs', mitRelief ? this.dir!.tex : this.leer!);
+    gl.uniform2f(gl.getUniformLocation(p, 'css'), cssW, H * cssW / W);
+    gl.uniform2f(gl.getUniformLocation(p, 'org'), relief?.x ?? 0, relief?.y ?? 0);
+    gl.uniform1f(gl.getUniformLocation(p, 'zo'), relief?.zoom ?? 1);
+    gl.uniform1f(gl.getUniformLocation(p, 'rel'), mitRelief ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(p, 'boden'), relief?.boden ?? 0);
+    gl.uniform1f(gl.getUniformLocation(p, 'heiss'), relief ? relief.heiss : -1); // -1 = kein Farbverlauf
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(null);
     return true;
+  }
+
+  /** Relief-Karte hochladen: ganz (neues Feld) oder nur die geänderten Blöcke. */
+  private ladeRelief(k: ReliefKarte) {
+    const gl = this.gl!;
+    if (!this.relTex) { this.relTex = this.newTex(gl); this.relKarte = null; }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.relTex);
+    if (!k.frisch && this.relKarte === k && !k.neu.length) return;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (k.frisch || this.relKarte !== k) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, k.w, k.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, k.daten);
+      this.relKarte = k; k.frisch = false;
+    } else {
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, k.w);
+      for (let i = 0; i < k.neu.length; i += 2) {
+        const x = k.neu[i] * BLOCK, y = k.neu[i + 1] * BLOCK;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, BLOCK, BLOCK, gl.RGBA, gl.UNSIGNED_BYTE, k.daten, (y * k.w + x) * 4);
+      }
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    }
+    k.neu.length = 0;
   }
 }

@@ -771,7 +771,7 @@ async function start() {
       } finally { glowSink.ctx = null; }
       const glows = glowSink.list; glowSink.list = null;
       const rects = game.gpuRects; game.gpuRects = null;
-      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH, 1, glows, rects);
+      const ok = useGpu && gpu!.render(canvas, parseFloat(canvas.style.width) || canvas.clientWidth, game.layers.dark!, game.layers.light ?? null, game.gpuLights!, game.viewW, game.viewH, 1, glows, rects, game.reliefLage());
       game.gpuLights = null;
       if (!ok && rects?.length) drawRects(ctx, rects); // Grafikkarte ging doch nicht: Teilchen in die Leinwand
       if (!ok) game.flattenLayers(ctx); // Dunkel/Licht in die Leinwand statt CSS-Überblendung (Leistung)
