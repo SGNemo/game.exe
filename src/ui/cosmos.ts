@@ -9,6 +9,7 @@ import { SPACE_Y } from '../world/cosmos';
 import type { Game } from '../world/game';
 import { sfx } from '../sfx';
 import { closeModal, esc, openModal } from './modal';
+import { zeichen } from './zeichen';
 
 let game: Game;
 let btn: HTMLButtonElement | null = null;
@@ -21,7 +22,7 @@ export function initCosmos(g: Game) {
   btn.hidden = true;
   btn.title = 'Sternenhimmel: hoch ins All schauen (nochmal klicken: Sternenkarte)';
   btn.setAttribute('aria-label', 'Sternenhimmel');
-  btn.innerHTML = '✦<em hidden></em>';
+  btn.innerHTML = zeichen('funke', 1, 2) + '<em hidden></em>';
   badge = btn.querySelector('em');
   const box = document.getElementById('camctl');
   const ref = document.getElementById('expmap');
@@ -95,12 +96,12 @@ export function openStarMap() {
   const p = openModal(`
     <h2 class="ctitle">Sternenkarte</h2>
     <p class="cnote">${c.placed}/${TOTAL_STARS} Sterne · ${done}/${CONSTELLATIONS.length} Bilder voll. <b>Klick ein Bild an</b>, dann wächst es als Nächstes. Volle Bilder helfen für immer, und jede Nacht leuchtet eins über dem Dorf und wirkt viel stärker.</p>
-    ${c.night >= 0 ? `<p class="cnight">☾ Heute Nacht: ${esc(CONSTELLATIONS[c.night].name)} · ${esc(CONSTELLATIONS[c.night].nightText)}</p>` : ''}
+    ${c.night >= 0 ? `<p class="cnight">${zeichen('mond')} Heute Nacht: ${esc(CONSTELLATIONS[c.night].name)} · ${esc(CONSTELLATIONS[c.night].nightText)}</p>` : ''}
     ${bon.length ? `<p class="cbonus">Dein Sternen-Bonus: ${bon.join(' · ')}</p>` : ''}
     <div class="csrc">
-      <div><b>${today ? '✓' : '✦'} Stern des Tages</b><small>${today ? 'heute schon da · morgen wieder' : 'kommt gleich'} · keine Serie, verpasste Tage sind egal</small></div>
-      <div><b>✦ Meilensteine ${msDone}/${MILESTONES.length}</b><small>${nm ? 'nächster: ' + esc(nm.text) : 'alle geschafft'}</small></div>
-      <div><b>✦ Sternenstaub</b><small>jede Nacht fällt ein Wunschstern ins Dorf, anklicken bringt mehr · noch ${Math.max(0, dustLeft)} bis zum nächsten Stern</small></div>
+      <div><b>${zeichen(today ? 'haken' : 'funke')} Stern des Tages</b><small>${today ? 'heute schon da · morgen wieder' : 'kommt gleich'} · keine Serie, verpasste Tage sind egal</small></div>
+      <div><b>${zeichen('funke')} Meilensteine ${msDone}/${MILESTONES.length}</b><small>${nm ? 'nächster: ' + esc(nm.text) : 'alle geschafft'}</small></div>
+      <div><b>${zeichen('funke')} Sternenstaub</b><small>jede Nacht fällt ein Wunschstern ins Dorf, anklicken bringt mehr · noch ${Math.max(0, dustLeft)} bis zum nächsten Stern</small></div>
     </div>
     ${c.pending > 0 ? `<button id="cplace" class="big">Stern setzen (${c.pending} warten)</button>` : ''}
     <div class="cgrid" id="cgrid"></div>
@@ -113,7 +114,7 @@ export function openStarMap() {
     el.disabled = full;
     el.appendChild(miniCanvas(ci, c));
     const t = document.createElement('div');
-    t.innerHTML = `<b>${esc(d.name)}</b><small>${lit}/${d.pts.length} Sterne</small><small class="cbon">${full ? '✓ ' : ''}${esc(d.bonusText)}</small><small class="cngt">☾ ${esc(d.nightText)}</small>${cur ? '<small class="ccur">wächst als Nächstes</small>' : ''}`;
+    t.innerHTML = `<b>${esc(d.name)}</b><small>${lit}/${d.pts.length} Sterne</small><small class="cbon">${full ? zeichen('haken') + ' ' : ''}${esc(d.bonusText)}</small><small class="cngt">${zeichen('mond')} ${esc(d.nightText)}</small>${cur ? '<small class="ccur">wächst als Nächstes</small>' : ''}`;
     el.addEventListener('click', () => { if (pickFocus(c, ci)) { sfx('click'); openStarMap(); } });
     el.appendChild(t);
     grid.appendChild(el);

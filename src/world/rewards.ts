@@ -19,6 +19,7 @@ import { BLOCK, GROUND_Y } from './field';
 import { FC } from './fc';
 import type { Game, Krumel } from './game';
 import { glow } from './glow';
+import { ringPixels } from './pixelfx';
 import { peekOk, peekSpot } from './orecalm';
 
 const rnd = Math.random;
@@ -533,13 +534,15 @@ export class Rewards {
       if (p.mega) glow(ctx, p.x, p.y + bob, 30, '255,255,255', 0.12 + 0.08 * Math.sin(t * 8));
       if (hasAnim('powerup', p.kind)) drawSprite(ctx, 'powerup', p.kind, t, p.x, p.y + bob, { smooth: true, scale: sc });
       else this.drawPowerIcon(ctx, p.kind, p.x, p.y + bob, sc);
-      // Restzeit als kleiner Bogen
-      ctx.strokeStyle = def.color;
-      ctx.globalAlpha = 0.7;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y + bob, 11 * sc, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * p.life) / p.max);
-      ctx.stroke();
+      // Restzeit als Ring aus Pixeln: dunkle Rinne, farbig ist, was noch übrig ist (ab oben im Uhrzeigersinn)
+      const rx = Math.round(p.x), ry = Math.round(p.y + bob), left = p.life / p.max;
+      const ring = ringPixels(11 * sc);
+      ctx.fillStyle = '#120c1c'; ctx.globalAlpha = 0.6; ctx.beginPath();
+      for (const [x, y] of ring) ctx.rect(rx + x, ry + y, 1, 1);
+      ctx.fill();
+      ctx.fillStyle = def.color; ctx.globalAlpha = 0.85; ctx.beginPath();
+      for (const [x, y] of ring) if ((Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1 < left) ctx.rect(rx + x, ry + y, 1, 1);
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
     // XP-Kugeln

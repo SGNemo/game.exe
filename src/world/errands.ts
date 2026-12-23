@@ -1,6 +1,7 @@
 // Dorfbrett: Bitten der Dorfbewohner (Welt-Teil). Regeln und Zahlen in data/errands.ts und data/daily.ts.
 // Hier: einmal pro Sekunde abhaken/verteilen, Geschenke und Dorfkisten auszahlen, Freude zeigen, Sprechblasen malen.
 // Läuft nur mit Grafik (nicht im Bot): Bot und Balancing bleiben gleich.
+import { drawBubbleBox } from './bubble';
 import { oreTxt } from '../coins';
 import {
   boardOn, dropErrand, errandOf, errandOreSecs, errandProg, errandText, ERRAND_KINDS, HEART_GEMS, HEART_NAMES, heartRow, heartsOf, ICON, MAX_HEARTS,
@@ -185,17 +186,12 @@ export function errandCanvas(e: Errand, k = 3): HTMLCanvasElement {
 function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, icon: number, a: number, f: number) {
   ctx.globalAlpha = a;
   // Rand und Spitze
-  ctx.fillStyle = '#1d1530';
-  ctx.fillRect(x - 7, y - 1, 15, 12); ctx.fillRect(x - 1, y + 11, 3, 1); ctx.fillRect(x, y + 12, 1, 1);
-  ctx.fillStyle = '#ffd166';
-  ctx.fillRect(x - 6, y, 13, 10); ctx.fillRect(x, y + 10, 1, 1);
-  ctx.fillStyle = '#fff6e4';
-  ctx.fillRect(x - 5, y + 1, 11, 8);
+  drawBubbleBox(ctx, x - 6, y, 13, 10, '#e0a83a');
   const P = (dx: number, dy: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + 2 + dy, 1, 1); };
   const R = (pts: number[][], c: string) => { for (const [dx, dy] of pts) P(dx, dy, c); };
   switch (icon) {
     case ICON.stone: R([[-1, 1], [0, 1], [1, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [-2, 3], [-1, 3], [0, 3], [1, 3], [2, 3]], '#8a7a9a'); R([[-1, 2], [0, 1]], '#b8a8c8'); break;
-    case ICON.ball: R([[-1, 0], [0, 0], [1, 0], [-2, 1], [2, 1], [-2, 2], [2, 2], [-2, 3], [2, 3], [-1, 4], [0, 4], [1, 4]], '#3a7ad0'); R([[-1, 1], [0, 1], [1, 1], [-1, 2], [0, 2], [1, 2], [-1, 3], [0, 3], [1, 3]], '#6ad0ff'); P(-1, 1, '#ffffff'); break;
+    case ICON.ball: R([[-1, 0], [0, 0], [1, 0], [-2, 1], [2, 1], [-2, 2], [2, 2], [-2, 3], [2, 3], [-1, 4], [0, 4], [1, 4]], '#3a7ad0'); R([[-1, 1], [0, 1], [1, 1], [-1, 2], [0, 2], [1, 2], [-1, 3], [0, 3], [1, 3]], '#6ad0ff'); P(-1, 1, '#fff2c8'); break;
     case ICON.coin: R([[-1, 0], [0, 0], [1, 0], [-2, 1], [2, 1], [-2, 2], [2, 2], [-2, 3], [2, 3], [-1, 4], [0, 4], [1, 4]], '#c07a1a'); R([[-1, 1], [0, 1], [1, 1], [-1, 2], [1, 2], [-1, 3], [0, 3], [1, 3]], '#ffd04d'); P(0, 2, '#fff3a8'); break;
     case ICON.pick: R([[-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-3, 1], [3, 1]], '#9aa8c0'); R([[0, 1], [0, 2], [0, 3], [0, 4]], '#a0622a'); break;
     case ICON.sword: R([[2, 0], [1, 1], [0, 2]], '#d8e0f0'); R([[-1, 2], [0, 3], [1, 3]], '#c8a050'); P(-1, 4, '#8a5a2a'); break;
@@ -208,7 +204,7 @@ function bubble(ctx: CanvasRenderingContext2D, x: number, y: number, icon: numbe
     case ICON.heart: R([[-2, 0], [-1, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-1, 2], [0, 2], [1, 2], [0, 3]], HEART_C); P(-1, 0, '#ffd0e8'); break;
   }
   if (f >= 0) {
-    ctx.fillStyle = '#d8c8a8'; ctx.fillRect(x - 4, y + 7, 9, 1);
+    ctx.fillStyle = '#a89070'; ctx.fillRect(x - 4, y + 7, 9, 1);
     ctx.fillStyle = '#5ac87a'; ctx.fillRect(x - 4, y + 7, Math.round(9 * f), 1);
   }
   ctx.globalAlpha = 1;

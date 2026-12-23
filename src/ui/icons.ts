@@ -1,5 +1,5 @@
 // Kleine Pixel-Icons für die Upgrade-Leiste: ein Icon pro Art von Upgrade.
-// Reihenfolge: Grafik-Sheet "ui_icons" (vom Grafik-Thread) > passendes Spiel-Sprite > eingebaute 8x8-Pixelkarte.
+// Reihenfolge: feines Sheet "ui_fein" (24x24, Runde 53) > Grafik-Sheet "ui_icons" (12x12) > passendes Spiel-Sprite > eingebaute 8x8-Pixelkarte.
 import { hasAnim, hasSheet, sheets, drawSprite } from '../assets';
 import { WORKERS } from '../data/cards';
 import type { UpgradeDef } from '../data/upgrades';
@@ -7,7 +7,7 @@ import type { UpgradeDef } from '../data/upgrades';
 export type IconKind =
   | 'krumel' | 'damage' | 'speed' | 'sleep' | 'crit' | 'luck' | 'house' | 'building' | 'click' | 'ore' | 'field'
   | 'block' | 'aoe' | 'special' | 'light' | 'store' | 'drop' | 'peg' | 'ball' | 'bin' | 'pack' | 'offline' | 'gamble' | 'slot'
-  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup' | 'gear';
+  | 'wood' | 'ladder' | 'bridge' | 'trampoline' | 'mark' | 'axe' | 'monster' | 'friedhof' | 'xp' | 'powerup' | 'gear' | 'sword';
 
 /** Größe der Icon-Fläche in CSS-Pixeln (wird mit der UI mitskaliert). */
 const BOX = 24;
@@ -31,7 +31,7 @@ const BY_ID: Record<string, IconKind> = {
   night: 'offline', dreams: 'offline',
   teamgeist: 'krumel', lehrmeister: 'xp', wissbegier: 'xp', puoft: 'powerup', pudauer: 'powerup', pustark: 'powerup', pumega: 'powerup',
   fever: 'gamble', slotpay: 'slot', slotluck: 'slot', slotbau: 'slot',
-  jaegerheuer: 'monster', schwert: 'damage', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
+  jaegerheuer: 'monster', schwert: 'sword', mut: 'monster', kopfgeld: 'ore', glibberbeutel: 'store',
   friedhof: 'friedhof', schutzengel: 'friedhof', wiederkehr: 'speed', grabblumen: 'friedhof',
   lager_werkbank: 'axe', lager_betten: 'sleep',
   axt: 'axe', gaertner: 'wood', leiterbau: 'ladder', brueckenbau: 'bridge', trampolin: 'trampoline', zimmerei: 'wood', markieren: 'mark',
@@ -127,6 +127,7 @@ function mapInto(x: CanvasRenderingContext2D, map: string[]) {
 /** Icon für eine Icon-Art (für Kategorie-Köpfe und Reiter). */
 export function kindIcon(kind: IconKind): HTMLCanvasElement {
   const [c, x] = box();
+  if (hasSheet('ui_fein') && hasAnim('ui_fein', kind)) { spriteInto(x, 'ui_fein', kind); return c; }
   if (hasSheet('ui_icons') && hasAnim('ui_icons', kind)) { spriteInto(x, 'ui_icons', kind); return c; }
   const m = MAPS[kind];
   const sp = SPRITE_KIND[kind];

@@ -9,7 +9,7 @@
 #intro.off { pointer-events: none; }
 #intro.off .ibar { height: 0; transition-duration: .8s; }
 #intro.off .iskip, #intro.off .ibubble { opacity: 0; }
-#intro .iskip { position: absolute; top: calc(2.2vh); right: calc(18px * var(--ui)); z-index: 2; font: calc(14px * var(--ui)) Silkscreen, monospace; padding: calc(8px * var(--ui)) calc(14px * var(--ui)); color: #e9e0ff; background: rgba(30,20,52,.85); border: calc(2px * var(--ui)) solid #7a64b8; opacity: .85; transition: opacity .3s, border-color .3s; }
+#intro .iskip { position: absolute; top: calc(2.2vh); right: calc(18px * var(--ui)); z-index: 2; font: calc(12px * var(--ui)) Silkscreen, monospace; padding: calc(8px * var(--ui)) calc(14px * var(--ui)); color: #e9e0ff; background: rgba(30,20,52,.85); border: calc(2px * var(--ui)) solid #7a64b8; opacity: .85; transition: opacity .3s, border-color .3s; }
 #intro .iskip:hover { opacity: 1; border-color: #ffd25a; color: #fff; }
 #intro .ibubble { position: absolute; transform: translate(-50%, calc(-100% - 6px)); padding: calc(6px * var(--ui)) calc(11px * var(--ui)); background: #fff7e6; color: #2a1a3a; border: calc(2px * var(--ui)) solid #2a1a3a; box-shadow: 0 calc(2px * var(--ui)) 0 rgba(0,0,0,.35); font: calc(16px * var(--ui)) Tiny5, 'Pixelify Sans', sans-serif; white-space: nowrap; pointer-events: none; transition: opacity .3s; }
 #intro .ibubble[hidden] { display: none; }

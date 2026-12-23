@@ -28,8 +28,8 @@ export function paintWheel(ctx: CanvasRenderingContext2D, R: number, rot: number
   const n = segs.length, step = TAU / n, size = R * 2;
   const img = ctx.createImageData(size, size);
   const rgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const cols = segs.map(s => [rgb(s.color), rgb(s.dark)]);
-  const cream = rgb('#fff3c8'), gold = rgb('#ffd166'), goldDk = rgb('#a8742a'), ink = rgb('#2a1a30'), white = rgb('#ffffff');
+  const cols = segs.map(s => [rgb(s.face), rgb(s.dark)]);
+  const cream = rgb('#fff3c8'), gold = rgb('#ffd166'), goldDk = rgb('#a8742a'), ink = rgb('#2a1a30'), white = rgb('#fff2c8'); // Runde 53: hellster Ton warmes Creme, kein Weiß
   const big = R >= 30;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const dx = px + 0.5 - R, dy = py + 0.5 - R, d = Math.hypot(dx, dy);
@@ -47,6 +47,11 @@ export function paintWheel(ctx: CanvasRenderingContext2D, R: number, rot: number
       else if (d > R - (big ? 3 : 1.6)) c = lo; // dunkler Rand: wirkt wie eine Scheibe
       else {
         c = hi;
+        // Runde 53: Licht oben links als heller Saum innen am Rand, Schatten unten rechts, feine Körnung
+        const lit = -(dx + dy) / (d * 1.4142);
+        const k = big && d > R - 6 && lit > 0.25 ? 1.14 : big && d > R - 6 && lit < -0.45 ? 0.88 : 1;
+        const grain = big && ((px * 13 + py * 7) % 17 === 0) ? 0.92 : 1;
+        if (k !== 1 || grain !== 1) c = [Math.min(255, Math.round(hi[0] * k * grain)), Math.min(255, Math.round(hi[1] * k * grain)), Math.min(255, Math.round(hi[2] * k * grain))];
         // Jackpot glitzert (ein paar wandernde helle Pünktchen, sanft)
         if (segs[i].kind === 'jackpot' && ((px * 7 + py * 3 + Math.floor(t * 3)) % 11 === 0)) c = white;
         // leichte Schattierung: Felder werden zur Mitte hin etwas dunkler

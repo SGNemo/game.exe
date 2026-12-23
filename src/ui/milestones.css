@@ -9,9 +9,9 @@
 /* dünner Balken unten an der Zeile: wie weit es bis zum nächsten Meilenstein ist */
 .up .mbar { position: absolute; left: 8px; right: 8px; bottom: 1px; height: 3px; background: rgba(10,6,20,.7); pointer-events: auto; font-style: normal; }
 .up .mbar[hidden] { display: none; }
-.up .mbar b { display: block; height: 100%; width: 0; background: #e09a5a; box-shadow: 0 0 4px currentColor; transition: width .5s ease-out; opacity: .9; }
+.up .mbar b { display: block; height: 100%; width: 0; background: var(--stripe) #c8824e; transition: width .5s ease-out; opacity: .9; }
 /* aufsteigende Zahl beim Kauf (Vorher → Nachher, nur das Neue) */
-.jdelta { position: fixed; pointer-events: none; z-index: 22; font: calc(18px * var(--ui)) Tiny5, Silkscreen, monospace; color: #8fff9a; text-shadow: 2px 2px 0 #000, 0 0 6px rgba(120,255,140,.45); white-space: nowrap; }
+.jdelta { position: fixed; pointer-events: none; z-index: 22; font: calc(16px * var(--ui)) Tiny5, Silkscreen, monospace; color: #8fff9a; text-shadow: 2px 2px 0 #000, 0 0 6px rgba(120,255,140,.45); white-space: nowrap; }
 /* Meilenstein erreicht: die Zeile leuchtet warm auf und klingt langsam ab */
 .up.msup { animation: kbMsUp 1.6s ease-out; }
 @keyframes kbMsUp {

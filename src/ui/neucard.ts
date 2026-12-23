@@ -4,6 +4,7 @@
 // Nur Anzeige: Inhalt kommt aus den Tipps (data/tutorial.ts), die Blasen bleiben fürs Start-Tutorial.
 import type { TipDef } from '../data/tutorial';
 import { esc } from './modal';
+import { zeichen } from './zeichen';
 
 export type Rect = { l: number; t: number; r: number; b: number };
 
@@ -95,7 +96,7 @@ export class NeuCard {
       shotBox.classList.add('dom');
     } else {
       shotBox.classList.add('empty');
-      shotBox.innerHTML = '<span class="nc-star">✦</span>';
+      shotBox.innerHTML = '<span class="nc-star">' + zeichen('funke', 1, 2) + '</span>';
     }
     this.arrow = document.createElement('div');
     this.arrow.className = 'nc-arrow';
