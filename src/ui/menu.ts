@@ -20,7 +20,7 @@ import { closeModal, isModalOpen, openModal, tidySections } from './modal';
 import { openChangelog } from './changelog';
 import { glow } from '../world/glow';
 import { swingFrame, TOOL_TIERS, toolTier } from '../data/tooltiers';
-import { isDesktop, isFullscreen, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
+import { isDesktop, isFullscreen, isSteam, onFullscreen, quitGame, toggleFullscreen } from '../desktop';
 import { setZeichen, zeichen } from './zeichen';
 
 export type MenuChoice = 'continue' | 'new' | 'fame';
@@ -478,7 +478,7 @@ export function showMainMenu(save: GameState | null): Promise<MenuChoice> {
         <button data-a="news">Was ist neu?</button>
         <button data-a="xfer" title="Spielstand übertragen (Datei oder Code)">Übertragen</button>
         <button data-a="full">${isFullscreen() ? 'Fenster' : 'Vollbild'}</button>
-        <button data-a="upd" class="mm-wide">Nach Updates suchen</button>
+        ${isSteam() ? '' : '<button data-a="upd" class="mm-wide">Nach Updates suchen</button>'}
       </div>
       ${hasBackup ? '<button data-a="restore" class="mm-small">Alten Spielstand zurückholen</button>' : ''}
       ${isDesktop() ? '<button data-a="quit" class="mm-small">Beenden</button>' : ''}

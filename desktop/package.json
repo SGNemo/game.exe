@@ -9,7 +9,8 @@
   "scripts": {
     "prepare-app": "node prepare.mjs",
     "start": "node prepare.mjs && electron .",
-    "dist:win": "node prepare.mjs && electron-builder --win --publish never"
+    "dist:win": "node prepare.mjs && electron-builder --win --publish never",
+    "dist:steam": "node prepare.mjs && electron-builder --config steam.config.cjs --win --publish never"
   },
   "devDependencies": {
     "electron": "^45.7.0",
@@ -26,6 +27,7 @@
       "main.cjs",
       "preload.cjs",
       "update.cjs",
+      "spielstand.cjs",
       "app/**/*",
       "package.json"
     ],
