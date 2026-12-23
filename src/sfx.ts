@@ -368,6 +368,8 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   | 'buy' | 'buymax' | 'deny' | 'toggle' | 'levelup' | 'peg' | 'open' | 'close' | 'tab'
   // Runde 15: Upgrade-Meilenstein (Stern/Krone) und „Neues Upgrade freigeschaltet“
   | 'milestone' | 'unlock'
+  // Runde 54: großer Treffer / wichtiger Kauf (tief, weich)
+  | 'wucht'
   // Runde 19: Tier streicheln (weiches Schnurren + zwei helle Töne)
   | 'pet'
   // Runde 43: Glücksspiel unten – Beinahe-Treffer (zwei fallende Töne) und Würfel auf Filz (dumpfes Klacken)
@@ -377,9 +379,9 @@ export type SfxName = 'tick' | 'break' | 'boom' | 'laser' | 'giga' | 'ultra' | '
   | 'kraft_amethyst' | 'kraft_gold' | 'kraft_tuerkis' | 'kraft_rosen' | 'kraft_glut';
 
 /** Mindestabstand je Sound (s): sonst stapeln sich gleiche Töne zu Lärm. */
-const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2, klang: 0.14, gild: 0.12, flut: 4, ranke: 1.2, glimm: 0.5 };
+const GAP: Partial<Record<SfxName, number>> = { pet: 0.1, tick: 0.07, break: 0.07, bin: 0.06, peg: 0.06, tab: 0.06, open: 0.12, close: 0.12, buy: 0.04, coin: 0.06, win: 0.12, relic: 0.15, click: 0.04, bumper: 0.06, pop: 0.05, heartbeat: 0.25, epic: 0.3, legendary: 0.5, boom: 0.15, giga: 0.2, wucht: 0.5, klang: 0.14, gild: 0.12, flut: 4, ranke: 1.2, glimm: 0.5 };
 /** Große Momente zählen doppelt für die Dichte-Bremse (danach klingen kleine Töne kurz weicher). */
-const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'ultra', 'chime', 'holo', 'kraft_amethyst', 'kraft_gold', 'kraft_tuerkis', 'kraft_rosen', 'kraft_glut']);
+const BIG = new Set<string>(['legendary', 'epic', 'levelup', 'giga', 'boom', 'wucht', 'ultra', 'chime', 'holo', 'kraft_amethyst', 'kraft_gold', 'kraft_tuerkis', 'kraft_rosen', 'kraft_glut']);
 
 /** Spielt einen Sound, höchstens alle `gap` Sekunden pro Name. Für Nagel-Treffer und Fächer ist `pitch` ein Ton-Index (siehe unten). */
 export function sfx(name: SfxName, pitch = 1) {
@@ -452,6 +454,9 @@ export function sfx(name: SfxName, pitch = 1) {
     case 'pet': // Schnurren (tiefes, gefiltertes Rauschen) und zwei ruhige Töne aus der Pentatonik, leiser als 'card'
       noise(0.32, 0.03, 260, 'lowpass', 0, 1.2);
       pluck(784 * p, 0.14, 0.04, 0.02); if (pitch >= 1) pluck(1047 * p, 0.18, 0.035, 0.1); break;
+    case 'wucht': // ein Ton je großem Moment: ersetzt Knall und Giga-Ton, die gleich danach kämen (leiser als beide)
+      last.giga = last.boom = now;
+      noise(0.3, 0.14, 300, 'lowpass'); tone(92 * pitch, 0.45, 'sine', 0.25, 0.55); tone(196 * pitch, 0.3, 'triangle', 0.035, 0.75, 0.02); break;
     case 'unlock': [784, 988, 1319].forEach((f, i) => pluck(f, 0.18, 0.05, i * 0.05)); break;
     case 'deny': tone(196, 0.08, 'triangle', 0.08, 0.85); tone(165, 0.1, 'triangle', 0.07, 0.85, 0.09); break;
     case 'toggle': tone(pitch >= 1 ? 660 : 440, 0.06, 'triangle', 0.06, pitch >= 1 ? 1.3 : 0.75); break;

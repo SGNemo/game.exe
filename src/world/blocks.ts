@@ -112,6 +112,7 @@ export class BlockFx {
     g.sparkle(x, y, sp === 'urgestein' ? 24 : 8);
     g.ring(x, y, def.color, sp === 'urgestein' ? 34 : 16);
     g.float(x, y - 10, `${def.name.toUpperCase()} ×${def.value}`, FC.mult, sp === 'urgestein' ? 10 : 8);
+    if (sp === 'urgestein' || sp === 'tresor') g.wucht.schlag(x, y, def.color, 2);
     if (sp === 'urgestein') { g.boom(x, y, 30, 1.2); g.shake = Math.max(g.shake, 6); if (g.onScreen(x, y)) sfx('giga'); }
     else if (sp === 'zaeh') g.shake = Math.max(g.shake, 2);
     if (sp === 'tresor') {

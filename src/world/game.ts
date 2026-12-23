@@ -94,6 +94,7 @@ import { ETAPPEN, ETAPPE_FEIER, etappenLohn, hatEtappen, stepEtappen } from '../
 import { adaptFrom, adaptMult, newBreaker, stepBreaker, breakerMult, BREAKER_ORE_SECS, BREAKER_WAIT, type Breaker } from '../data/breaker';
 import { breakerState, clock, KERN_WALL_SEC } from '../data/wall';
 import { Meister } from './meister';
+import { KLEIN_LICHT, KLEIN_RING, KRIT_WORT_BIS, Wucht } from './wucht';
 import { Wurm } from './wurm';
 import { Klang } from './klang';
 import { Geode } from './geode';
@@ -412,7 +413,7 @@ const FLOAT_CROWD_R = 240, FLOAT_SAME_R = 220, FLOAT_WORD_GROW = 1.5;
 /** Runde 35 (Bewertung: Schwebe-Texte überladen das Feld): kleine Wörter höchstens 1 im Umkreis, mittlere (GIGA, LASER …)
  *  höchstens FLOAT_MID_CROWD im Umkreis FLOAT_MID_R, im ganzen Bild höchstens FLOAT_SCREEN_WORDS frische Wörter.
  *  Große Momente (ab FLOAT_BIG) zeigen sich immer. Zahlen erst ab Zoom FLOAT_NUM_ZOOM (nah dran), große Summen ab FLOAT_BIG immer. */
-export const FLOAT_SMALL_CROWD = 1, FLOAT_MID_CROWD = 1, FLOAT_MID_R = 360, FLOAT_SCREEN_WORDS = 4, FLOAT_BIG = 11, FLOAT_NUM_ZOOM = 3, FLOAT_NUM_R = 110;
+export const FLOAT_SMALL_CROWD = 1, FLOAT_MID_CROWD = 1, FLOAT_MID_R = 360, FLOAT_SCREEN_WORDS = 3, FLOAT_BIG = 11, FLOAT_NUM_ZOOM = 3, FLOAT_NUM_R = 110;
 /** Runde 27 (Wunsch der Person: „gemütlich und dunkel, keine Flashbangs“): Deckkraft kurzer Lichtblitze, Linien-Blitze und Explosions-Bild. */
 /** Runde 29: Frost-Schleier über Blöcken ruhiger. */
 export const FROST_ALPHA = 0.35;
@@ -432,6 +433,7 @@ export function cozyRgb(hex: string): string {
   return `${mix(r, 214)},${mix(g, 176)},${mix(b, 206)}`;
 }
 /** Runde 27 (ruhiges Brett): Wörter wie „WÜRFEL ×4!“ höchstens so viele gleichzeitig auf dem Brett und höchstens so groß */
+export const FACH_ZAHLEN = 2;
 export const BOARD_WORDS = 2, BOARD_WORD_SIZE = 7;
 const FIELD_CACHE = typeof location === 'undefined' || !/[?&]feldcache=0/.test(location.search);
 /** Runde 22: Blöcke ohne Kachel-Raster (`?bloecke=0` = altes Aussehen zum Vergleich) */
@@ -645,6 +647,8 @@ export class Game {
   aoe: Aoe = new Aoe(this);
   /** Runde 39: Zündschnur, Wünschelrute, Kugel-Glocke */
   meister: Meister = new Meister(this);
+  /** Runde 54: große Treffer und Käufe herausheben, Kleinkram leiser (nur Optik) */
+  wucht = new Wucht(this);
   /** Runde 48: neue Stollenkarte am Laufanfang (ui/stollenkarte.ts öffnet sie einmal) */
   karteFresh = false;
   /** Runde 48: Grabwurm (ab dem 2. Kernbruch) */
@@ -1959,8 +1963,7 @@ export class Game {
     if ((r -= mega) < 0) {
       this.float(cx, cy - 16, 'MEGA-JACKPOT ×50', FC.mult, 11);
       this.sparkle(cx, cy, 30);
-      this.ring(cx, cy, '#ffe066', 34);
-      this.ring(cx, cy, '#8af07a', 22);
+      if (!this.wucht.schlag(cx, cy, '#ffe066', 2)) this.ring(cx, cy, '#ffe066', 34);
       this.shake = Math.max(this.shake, 5);
       if (this.onScreen(cx, cy)) sfx('relic', 1.2);
       const v = f.value(t) * st.valueMult * st.oreMult * 5;
@@ -2325,7 +2328,8 @@ export class Game {
     if (k.kind === 'glut') this.ignite(t, this.power(k), k);
     if (k.y > BLOCK * 3 && this.nearTorch(k.x, k.y)) dmg *= 1 + st.torchBonus;
     this.chips(cx + k.tx * 0.5, cy + k.ty * 0.5, this.colorOf(t), crit ? 6 : 2);
-    if (crit) { this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#ffd8a0', 6); }
+    this.wucht.biss(cx, cy, this.colorOf(t));
+    if (crit) { if (st.critChance <= KRIT_WORT_BIS) this.float(cx, cy - 8, 'KRIT!', FC.crit, 7); if (this.onScreen(cx, cy)) this.flash(cx, cy, '#ffd8a0', 6); }
     this.hitter = k;
     // Runde 12: Abbau-Klang je Gestein (vor dem Treffer merken, danach kann der Block weg sein)
     const anc = f.anchor(t);
@@ -3059,8 +3063,8 @@ export class Game {
     const [cx, cy] = f.center(t);
     this.hit(t, this.power(k) * 40);
     for (const j of f.neighbors(t)) this.hit(j, this.power(k) * 10);
-    this.ring(cx, cy, '#ffffff', 26);
-    this.chips(cx, cy, '#ffffff', 14);
+    if (!this.wucht.schlag(cx, cy, '#ffd98a')) this.ring(cx, cy, '#ffd98a', 26);
+    this.chips(cx, cy, '#ffe8c0', 14);
     this.float(cx, cy - 12, 'BUMM!', '#ffd98a', 10);
     this.shake = Math.max(this.shake, 4);
   }
@@ -3117,7 +3121,7 @@ export class Game {
         const [ax, ay] = f.center(cells[k - 1]), [bx, by] = f.center(cells[k]);
         this.bolts.push({ x1: ax, y1: ay, x2: bx, y2: by, life: 0.25, color: '255,246,220' });
       }
-      this.ring(cx, cy, col, 14 + cells.length * 3);
+      if (cells.length < 6 || !this.wucht.schlag(cx, cy, col, cells.length >= 9 ? 2 : 1)) this.ring(cx, cy, col, 14 + cells.length * 3);
       this.sparkle(cx, cy, 6 + cells.length * 2);
       this.float(cx, cy - 14, `ADER ×${cells.length}`, FC.mult, 9);
       this.shake = Math.max(this.shake, Math.min(5, 1.5 + cells.length * 0.35));
@@ -3183,7 +3187,7 @@ export class Game {
       for (const [dx, dy] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) this.debris(x + dx, y + dy, this.colorOf(i));
       this.boom(x, y, 34, 1.3);
       this.sparkle(x, y, 20);
-      this.ring(x, y, '#ff7ae0', 30);
+      if (!this.wucht.schlag(x, y, '#ff7ae0', 2)) this.ring(x, y, '#ff7ae0', 30);
       this.float(x, y - 14, 'GIGA ×8', FC.mult, 10);
       if (this.onScreen(x, y)) sfx('giga');
       this.shake = Math.max(this.shake, 6);
@@ -3268,8 +3272,7 @@ export class Game {
     const big = r.rarity === 'epic' || r.rarity === 'legendary';
     if (fx) {
       this.sparkle(x, y, big ? 60 : 24);
-      this.ring(x, y, col, big ? 40 : 22);
-      if (big) this.ring(x, y, '#ffffff', 60);
+      if (!big || !this.wucht.schlag(x, y, col, 2)) this.ring(x, y, col, big ? 40 : 22);
       sfx(r.rarity === 'legendary' ? 'legendary' : r.rarity === 'epic' ? 'epic' : 'relic');
     }
     const head = before === 0 ? `${RARITY[r.rarity].name}es Fundstück!` : lvl > before ? `Fundstück Level ${lvl}!` : 'Fundstück!';
@@ -3284,7 +3287,7 @@ export class Game {
     this.s.ultra++;
     this.boom(x, y, 40, 2);
     this.sparkle(x, y, 40);
-    for (let n = 0; n < 3; n++) this.ring(x, y, ['#ffffff', '#b6f0ff', '#ffd6f0'][n], 30 + n * 20);
+    if (!this.wucht.schlag(x, y, '#b6f0ff', 2)) this.ring(x, y, '#b6f0ff', 50);
     sfx('ultra');
     const first = this.s.ultra === 1 && !Object.values(this.s.ultraUps || {}).some(v => v > 0);
     if (first) this.momentAt = { x, y, t: this.time };
@@ -4028,7 +4031,7 @@ export class Game {
     this.partBatch = new RectBatch();
     for (const c of [this.layers.dark, this.layers.light]) if (c) c.width = c.width;
   }
-  private push(p: Part) { if (this.parts.length < FX.cap) this.parts.push(p); }
+  push(p: Part) { if (this.parts.length < FX.cap) this.parts.push(p); }
   chips(x: number, y: number, color: string, n: number) {
     n = fxN(n);
     if (this.headless) { for (let k = 4 * n; k > 0; k--) rnd(); return; } // ohne Grafik nur die gleichen Zufallszahlen ziehen
@@ -4214,10 +4217,13 @@ export class Game {
       this.push({ k: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1 + rnd(), max: 2, color: cols[k % cols.length], size: 2, grav: 170 });
     }
   }
-  ring(x: number, y: number, color: string, r: number) {
+  /** Kleine Ringe haben ein Budget (Runde 54), damit große auffallen. `immer` = Antwort auf einen Klick. */
+  ring(x: number, y: number, color: string, r: number, immer = false) {
+    if (this.headless || (!immer && r < KLEIN_RING && !this.wucht.klein('ring', x, y))) return;
     this.push({ k: 'ring', x, y, vx: 0, vy: 0, life: 0.35, max: 0.35, color, size: r, grav: 0 });
   }
   flash(x: number, y: number, color: string, r: number) {
+    if (this.headless || (r <= KLEIN_LICHT && !this.wucht.klein('licht', x, y))) return;
     this.push({ k: 'flash', x, y, vx: 0, vy: 0, life: 0.15, max: 0.15, color, size: r, grav: 0 });
   }
   /**
@@ -4226,6 +4232,7 @@ export class Game {
   float(x: number, y: number, text: string, color: string, size: number) {
     if (this.headless || this.quiet) return;
     const board = this.onBoardText(x, y);
+    if (size <= 8 && !board && this.wucht.ruhe) return; // Runde 54: neben einem großen Treffer schweigt der Kleinkram
     if (board) size = Math.min(size, BOARD_WORD_SIZE);
     // Runde 53: mit großer Mannschaft hielten Dauer-Treffer „KRIT! ×19“ endlos im Bild; jetzt kurz zeigen, dann Pause
     const busy = this.crowdOn && !board && size >= 7 && size <= 8 && BATTLE_WORDS.has(text) && this.krumel.length >= WORD_CREW;
@@ -4263,7 +4270,7 @@ export class Game {
    */
   floatNum(x: number, y: number, val: number, color: string, size: number, pre = '+', suf = '', grow = 5) {
     if (this.headless || this.quiet) return;
-    const o = this.nearFloater(x, y, color, undefined, pre + suf);
+    const o = this.nearFloater(x, y, color, undefined, pre + suf) ?? this.fachZahl(x, y, color, pre + suf);
     if (o) {
       o.val! += val; o.n++; o.life = Math.max(o.life, 0.85); o.pop = 1;
       o.size = Math.min(size + grow, Math.max(o.size, size) + 0.5);
@@ -4288,6 +4295,17 @@ export class Game {
     return n;
   }
   /** Ein frischer Schwebe-Text derselben Art in der Nähe (Abstand in Bildschirm-Pixeln, also zoom-abhängig). */
+  /** Runde 54: über den Fächern stehen höchstens FACH_ZAHLEN Zahlen; weitere Gewinne zählen in die nächste hinein (wenige große statt vieler kleiner). */
+  private fachZahl(x: number, y: number, color: string, key: string): Floater | null {
+    if (!this.onBoardText(x, y)) return null;
+    let n = 0, best: Floater | null = null;
+    for (const f of this.floaters) {
+      if (f.val === undefined || f.life < 0.3 || !this.onBoardText(f.x, f.y)) continue;
+      n++;
+      if (f.color === color && (f.pre || '') + (f.suf || '') === key && (!best || Math.abs(f.x - x) < Math.abs(best.x - x))) best = f;
+    }
+    return n >= FACH_ZAHLEN ? best : null;
+  }
   private nearFloater(x: number, y: number, color: string, text?: string, numKey?: string): Floater | null {
     // Runde 31 (Wunsch der Person: kein doppeltes JACKPOT, kein Wortsalat): gleiche Wörter bündeln auch bei anderer Farbe,
     // große Wörter in weiterem Umkreis
@@ -4433,6 +4451,22 @@ export class Game {
 
   // ---------------- Kern-Automatik (Late Game) ----------------
   private autoBuyT = 0;
+  /**
+   * Runde 54: Automatik-Käufe schrieben spät alle ein bis zwei Sekunden einen Text über das Dorf. Jetzt steht jede
+   * Minute eine Zeile im Verlauf (welche Upgrades, wie viele), im Bild nichts.
+   */
+  private autoKauf(id: string) {
+    const u = UPGRADE_BY_ID[id];
+    if (this.headless || !u) return;
+    if (!this.autoListe.length) this.autoSeit = this.time;
+    this.autoListe.push(u.name);
+    if (this.time - this.autoSeit < 60) return;
+    const n = this.autoListe.length, namen = [...new Set(this.autoListe)];
+    this.autoListe = [];
+    this.rewards.toast({ text: 'Automatik hat eingekauft', sub: `${n} Stufen · ${namen.slice(0, 4).join(' · ')}${namen.length > 4 ? ` · +${namen.length - 4}` : ''}`, color: '#9fe3a0', quiet: true });
+  }
+  private autoListe: string[] = [];
+  private autoSeit = 0;
   /** Kern-Upgrade Vorarbeiter: kauft regelmäßig das günstigste Upgrade. */
   private automate(dt: number) {
     const ks = kernStats(this.s);
@@ -4441,7 +4475,7 @@ export class Game {
       if (this.autoBuyT >= ks.autoBuyEvery) {
         this.autoBuyT = 0;
         const id = autoBuyIn(this.s, undefined, this.autoShare, this.autoStars(dt));
-        if (id) { this.refreshStats(); const u = UPGRADE_BY_ID[id]; if (u) this.float(0, -BLOCK * 2, 'Vorarbeiter: ' + u.name, '#ff9a5a', 7); }
+        if (id) { this.refreshStats(); this.autoKauf(id); }
       }
     }
     // Runde 4: Lauf-Automatiken (eine neue je Kernbruch), Freischaltungen, Rückenwind
@@ -4455,8 +4489,8 @@ export class Game {
       const id = autoBuyIn(this.s, a.groups, this.autoShare, this.autoStars(0));
       if (!id) continue;
       changed = true;
-      const u = UPGRADE_BY_ID[id];
-      if (u) this.float((rnd() - 0.5) * BLOCK * 6, -BLOCK * 2, a.name + ': ' + u.name, '#9fe3a0', 6);
+      rnd(); // hier hing früher ein Schwebe-Text: Zufallsfolge des Bots bleibt gleich
+      this.autoKauf(id);
     }
     this.runAutoT += dt;
     if (this.runAutoT >= AUTOMATION_EVERY) {
@@ -4657,6 +4691,7 @@ export class Game {
     this.water.update(dt);
     this.aoe.update(dt);
     this.meister.update(dt);
+    this.wucht.update(dt);
     this.wurm.update(dt);
     this.klang.update(dt);
     this.geode.update(dt);
@@ -5172,11 +5207,17 @@ export class Game {
     const W = this.viewW, H = this.viewH;
     const ctx = this.layers.fx ?? main;
     if (ctx !== main) {
-      if (!this.floaters.length && !this.splash && !this.fxDirty && !this.deepVista.breaking) return;
+      if (!this.floaters.length && !this.splash && !this.fxDirty && !this.deepVista.breaking && !this.wucht.aktiv) return;
       ctx.clearRect(0, 0, W, H);
-      this.fxDirty = this.floaters.length > 0 || !!this.splash || this.deepVista.breaking;
+      this.fxDirty = this.floaters.length > 0 || !!this.splash || this.deepVista.breaking || this.wucht.aktiv;
       // leere Ebene gar nicht erst zusammensetzen lassen
       ctx.canvas.style.visibility = this.fxDirty ? 'visible' : 'hidden';
+    }
+    if (this.wucht.aktiv) {
+      const [ox, oy] = this.toScreen(0, 0);
+      ctx.save(); ctx.translate(Math.round(ox), Math.round(oy)); ctx.scale(this.zoom, this.zoom);
+      this.wucht.render(ctx);
+      ctx.restore();
     }
     const ui = this.uiScale;
     ctx.textAlign = 'center';
@@ -6184,6 +6225,7 @@ export class Game {
     for (const b of this.balls) { if (!this.inView(b.x, b.y, 12)) continue; if (nb++ > (gl ? 600 : 160)) break; light(b.x, b.y, 12, 0.6); }
     for (const [x, y, r, a] of this.px.lights()) light(x, y, r, a);
     for (const [x, y, r, a] of this.deep.lights()) light(x, y, r, a);
+    for (const [x, y, r, a] of this.wucht.lights()) light(x, y, r, a);
     for (let k = 0; k < this.binCount; k++) light(this.boardLeft + (k + 0.5) * this.binW, this.binTop + BIN_H / 2, this.binW * 1.2, 0.5 + 0.5 * Math.min(1, this.binFlash[k] || 0));
     light(0, (this.boardTop + this.binTop) / 2, Math.max(120, (this.boardRight - this.boardLeft) * 0.6), 0.6);
     for (const p of this.parts) if (p.k === 'flash' || p.k === 'sprite') light(p.x, p.y, 40, Math.min(1, p.life / p.max * 2));

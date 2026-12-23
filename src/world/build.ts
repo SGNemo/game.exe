@@ -325,10 +325,10 @@ export class Builder {
     const a = f.anchor(i);
     const [x, y] = f.center(a);
     const at = f.marks.indexOf(a);
-    if (at >= 0) { f.marks.splice(at, 1); g.ring(x, y, '#ff7ab0', 8); sfx('click', 0.8); return 'Markierung entfernt'; }
+    if (at >= 0) { f.marks.splice(at, 1); g.ring(x, y, '#ff7ab0', 8, true); sfx('click', 0.8); return 'Markierung entfernt'; }
     f.marks.push(a);
     while (f.marks.length > max) f.marks.shift();
-    g.ring(x, y, '#ff7ab0', 18);
+    g.ring(x, y, '#ff7ab0', 18, true);
     g.sparkle(x, y, 8);
     sfx('coin', 0.8);
     return '';
@@ -341,7 +341,7 @@ export class Builder {
     if (at < 0) return 1;
     f.marks.splice(at, 1);
     g.confetti(x, y, 40);
-    g.ring(x, y, '#ff7ab0', 26);
+    g.ring(x, y, '#ff7ab0', 26, true);
     g.float(x, y - 14, 'ZIEL! ×' + fmt(g.st.build.markLoot), '#ff9ad0', 10);
     if (g.onScreen(x, y)) sfx('win', 1);
     g.shake = Math.max(g.shake, 3);
