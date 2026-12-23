@@ -63,7 +63,7 @@ export class PlinkoFun {
       const st = this.star(p);
       if (st.lit <= 0 || b.star || b.kind === 'mini') return;
       b.star = true;
-      b.value *= STAR_MULT;
+      b.value *= 1 + (STAR_MULT - 1) / (b.wt ?? 1); // Runde 52: der Stern kommt nach Zeit, eine schwere Kugel bekommt so viel dazu wie eine einzelne
       st.lit = 0;
       const [a, c] = starGap(g.s.upgrades.sternpeg || 0);
       st.gap = a + rnd() * (c - a);
@@ -76,7 +76,7 @@ export class PlinkoFun {
       sfx('epic', 1.3);
       if ((g.s.gamble.stars || 0) === 1) noteMoment(g.s, 'stern', 'Erster Sterntreffer', 12, STAR_COL);
     } else if (p.type === 8) {
-      const n = (this.charge.get(p) || 0) + 1;
+      const n = (this.charge.get(p) || 0) + (b.wt ?? 1); // Runde 52: schwere Kugel lädt wie mehrere
       if (n < BLITZ_CHARGE) { this.charge.set(p, n); return; }
       this.charge.set(p, 0);
       // Blitz springt auf die nächsten Kugeln (die treffende zuerst), jede nur einmal
@@ -84,7 +84,7 @@ export class PlinkoFun {
         .sort((u, v) => (u === b ? -1 : v === b ? 1 : Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y)))
         .slice(0, blitzTargets(this.ps.blitzLvl));
       const pts: [number, number][] = [[p.x, p.y]];
-      for (const o of targets) { o.zap = true; o.value *= BLITZ_MULT; pts.push([o.x, o.y]); g.sparkle(o.x, o.y, 4); }
+      for (const o of targets) { o.zap = true; o.value *= 1 + (BLITZ_MULT - 1) / (o.wt ?? 1); pts.push([o.x, o.y]); g.sparkle(o.x, o.y, 4); }
       if (g.headless) return;
       this.zaps.push({ pts, t: 0.45 });
       g.ring(p.x, p.y, BLITZ_COL, 16);
@@ -120,7 +120,7 @@ export class PlinkoFun {
     }
     if (b.kind === 'schatz') {
       const t = rollTreasure();
-      const label = this.payTreasure(t, x, y - 10, TREASURE_ORE_BALLS * Math.max(1, this.px.avgBall) * g.st.binMult);
+      const label = this.payTreasure(t, x, y - 10, TREASURE_ORE_BALLS * Math.max(1, this.px.avgBall) * g.st.binMult * (b.wt ?? 1)); // Runde 52: schwere Kugel = mehr Schatz
       g.s.gamble.treasures = (g.s.gamble.treasures || 0) + 1;
       g.float(x, y - 24, 'SCHATZ: ' + label, GOLD_COL, 8);
       g.confetti(x, y - 4, 16);

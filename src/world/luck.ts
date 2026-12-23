@@ -80,10 +80,11 @@ export class LuckSystem {
   /** Spieler-Level-Up: ein Los dazu. */
   onLevelUp() { this.addTicket(1); }
   /** Treffer im Jackpot-Fach: mit dem Los-Fach ab und zu ein Los (mit Pause dazwischen). */
-  jackpotBinHit(x: number, y: number) {
+  jackpotBinHit(x: number, y: number, wt = 1) {
     const l = this.g.st.plinko.losfach;
     if (!l || !this.ticketsOn() || this.losT < losCooldown(l) / stubeBonus(this.g.s.stubeKr ?? [], 'los')) return;
-    if (Math.random() < losChance(l) * stubeBonus(this.g.s.stubeKr ?? [], 'los')) { this.losT = 0; this.addTicket(1, x, y - 6); }
+    // Runde 52: eine schwere Kugel zählt wie `wt` Kugeln (höchstens ein Los, die Pause bleibt)
+    if (Math.random() < Math.min(1, losChance(l) * stubeBonus(this.g.s.stubeKr ?? [], 'los') * wt)) { this.losT = 0; this.addTicket(1, x, y - 6); }
   }
 
   /** Nimmt ein Los aus dem Vorrat und legt das Feld fest (der Gewinn steht schon vorher fest). */
