@@ -169,6 +169,13 @@ export const UNLOCKS: UnlockDef[] = [
   // Runde 14: Denkmäler im Dorf (Endgame-Ziele nach dem Tiefen Kern)
   { id: 'denkmal', name: 'Denkmal-Platz', text: 'Acht Denkmäler im Dorf wachsen mit langen Zielen: Bronze bis Sternen.',
     when: s => spaeterReif(s, 'denkmal') },
+  // Runde 54: je eine kleine Sache für Lauf 6, 7 und 8
+  { id: 'kreuz', name: 'Schatzkreuz', text: 'Rote Kreuze im Fels. Darunter steckt eine Kiste.',
+    when: s => spaeterReif(s, 'kreuz') },
+  { id: 'knackkugel', name: 'Knackkugel', text: 'Eine dicke Steinkugel fällt durchs Nagelbrett. Innen steckt Gold.',
+    when: s => spaeterReif(s, 'knackkugel') },
+  { id: 'echo', name: 'Echo-Krümel', text: 'Krümel aus deinen alten Läufen kommen zurück und graben kurz mit.',
+    when: s => spaeterReif(s, 'echo') },
 ];
 export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries(UNLOCKS.map(u => [u.id, u]));
 

@@ -535,6 +535,7 @@ export class Ambience {
     g.klang.light(d); // Runde 49
     g.geode.light(d);
     g.ding.light(d);
+    g.gaeste.light(d);
     // Fackeln: warmer Schein, Kern flackert
     for (const [x, y] of g.shownTorches()) {
       if (!vis(x, y, 60)) continue;

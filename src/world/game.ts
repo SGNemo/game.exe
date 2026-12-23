@@ -99,6 +99,8 @@ import { Wurm } from './wurm';
 import { Klang } from './klang';
 import { Geode } from './geode';
 import { OrtDing } from './ortding';
+import { Gaeste } from './gaeste';
+import { KNACK } from '../data/gaeste';
 import { DING } from '../data/ortding';
 import { Dorfrunde } from './dorfrunde';
 import { betrete, ETAPPE, etappeVon, karteOpen, newKarte, ORT_BY_ID, ortChances, type OrtDef, type OrtId } from '../data/stollenkarte';
@@ -660,6 +662,8 @@ export class Game {
   geode: Geode = new Geode(this);
   /** Runde 51: das eigene Ding der Gegend (Goldkäfer, Runen-Truhe, Riesenwurzel …) */
   ding: OrtDing = new OrtDing(this);
+  /** Runde 54: Schatzkreuz, Knackkugel, Echo-Krümel (Lauf 6 bis 8) */
+  gaeste: Gaeste = new Gaeste(this);
   /** Runde 51: ein Krümel holt im Dorf alles Wartende ab */
   runde: Dorfrunde = new Dorfrunde(this);
   /** Runde 48: Gegend der Stollenkarte, in der die laufende Ebene liegt (null = keine) */
@@ -3672,9 +3676,9 @@ export class Game {
     const sp = this.px.special(kind, value, wt);
     const w0 = wt;
     if (sp.rest) { this.s.totals.balls -= w0 - 1; wt = 1; } // Sonderkugel trägt eine, der Rest rollt gleich hinterher
-    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0: sp.rest ? sp.value : v0, wt: wt > 1 ? wt : undefined,
+    this.balls.push({ x: bx, y, px: bx, py: y, vx: (rnd() - 0.5) * 60, vy: 20 + rnd() * 30, value: sp.value, ore, kind: sp.kind, r: sp.r, canSplit: sp.kind !== 'laterne' && sp.kind !== 'igel' && sp.kind !== 'knack', goldHits: 0, bounced: false, hits: 0, bumps: 0, luckyHits: 0, portals: 0, rain: 0, v0: sp.rest ? sp.value : v0, wt: wt > 1 ? wt : undefined,
       // Runde 45 (Leistung): alle Felder gleich anlegen, sonst hat jede Kugel eine andere innere Form und jeder Zugriff ist langsam
-      star: undefined, zap: undefined, kHits: undefined, chainMask: undefined, chainN: undefined, chainFull: undefined, spun: undefined, lvSum: undefined, bonus: bonus ? true : undefined, hell: undefined, lg: undefined });
+      star: undefined, zap: undefined, kHits: undefined, chainMask: undefined, chainN: undefined, chainFull: undefined, spun: undefined, lvSum: undefined, bonus: bonus ? true : undefined, hell: undefined, lg: undefined, riss: undefined, rissHand: undefined });
     if (sp.kind === 'laterne' || sp.kind === 'igel') this.px.sonder.announce(this.balls[this.balls.length - 1]);
     if (sp.rest) this.spawnBall(x, y, sp.rest, ore, forceNew, bonus, w0 - 1);
   }
@@ -3694,17 +3698,17 @@ export class Game {
   private moveBall(b: Ball, dt: number, add: Ball[]) {
     const st = this.st, pegTop = this.boardTop + 12;
     b.px = b.x; b.py = b.y;
-    const sk = b.kind === 'laterne' || b.kind === 'igel';
-    b.vy += (sk ? this.px.sonder.grav(b) : 380) * dt;
+    const sk = b.kind === 'laterne' || b.kind === 'igel', kn = b.kind === 'knack';
+    b.vy += (sk ? this.px.sonder.grav(b) : kn && b.vy > 0 ? KNACK.grav : 380) * dt;
     if (sk) this.px.sonder.sway(b, dt);
     if (b.y > this.boardTop && st.magnet) b.vx += Math.sign(b.x) * 22 * st.magnet * dt;
     b.vx = clamp(b.vx, -180, 180);
-    b.vy = Math.min(b.vy, sk ? this.px.sonder.vmax(b) : 420);
+    b.vy = Math.min(b.vy, sk ? this.px.sonder.vmax(b) : kn ? KNACK.vmax : 420);
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     if (b.x < this.boardLeft + b.r) { b.x = this.boardLeft + b.r; b.vx = Math.abs(b.vx) * 0.6; }
     if (b.x > this.boardRight - b.r) { b.x = this.boardRight - b.r; b.vx = -Math.abs(b.vx) * 0.6; }
-    if (b.y > pegTop - 10 && b.y < this.binTop) {
+    if (b.y > pegTop - 10 && b.y < this.binTop && !(kn && (b.kHits ?? 0) > KNACK.frei)) {
       const r0 = Math.round((b.y - pegTop) / PEG_DY);
       for (let r = r0 - 1; r <= r0 + 1; r++) {
         const row = this.pegRows[r];
@@ -3743,6 +3747,7 @@ export class Game {
       if (!this.headless && this.onScreen(p.x, p.y)) sfx('peg', Math.round(p.x / 9) + Math.round(p.y / 9) * 2);
       if (b.kind === 'komet') this.px.fun.kometHit(b, p);
       else if (b.kind === 'laterne' || b.kind === 'igel') this.px.sonder.pegHit(b, p);
+      else if (b.kind === 'knack') this.gaeste.pegHit(b);
       this.pegLevelHit(b, p);
       if (p.type === 1 && b.goldHits < 3) {
         b.goldHits++;
@@ -3879,6 +3884,7 @@ export class Game {
     this.addOre(this.luck.feverCut(gain), b.x, this.binTop - 2, !!b.bonus);
     this.px.ziel.onLand(b, bin);
     this.px.sonder.onLand(b, bin);
+    if (b.kind === 'knack') this.gaeste.landBall(b);
     const big = this.bins[bin] >= 3 || this.px.isHot(bin);
     // Runde 9: jede Kugel soll spürbar landen (weniger Kugeln, dafür mit Wumms): Ring in Kugel-Farbe und kleine Funken
     // Runde 27 (ruhiges Brett): kleiner Ring, Funken nur bei großen Fächern
@@ -3944,7 +3950,7 @@ export class Game {
   click(sx: number, sy: number): boolean {
     const [x, y] = this.toWorld(sx, sy);
     if (this.klang.on && this.klang.takes()) { this.userActed(); return this.klang.click(x, y); }
-    if (this.geode.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
+    if (this.geode.click(x, y) || this.gaeste.click(x, y) || this.ding.click(x, y)) { this.userActed(); return true; }
     if (this.wurm.on && this.wurm.takes(x, y)) { this.userActed(); return this.wurm.click(x, y); }
     this.curios.poke(x, y); // Runde 38: versteckte Klick-Reaktionen (nimmt den Klick nicht weg)
     if (this.rewards.click(x, y)) return true;
@@ -3993,7 +3999,7 @@ export class Game {
     const [x, y] = this.toWorld(sx, sy);
     if (this.village.life.giftHit(x, y) || this.winter.giftAt(x, y) >= 0) { this.hover = null; this.pets.hover = null; return true; }
     if (this.klang.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
-    if (this.geode.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
+    if (this.geode.hover(x, y) || this.gaeste.hover(x, y) || this.ding.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     if (this.wurm.hover(x, y)) { this.hover = null; this.pets.hover = null; return true; }
     // Runde 19: Tier unter der Maus = streichelbar (eigener Umriss um das Tier)
     const pet = this.pets.at(x, y);
@@ -4708,6 +4714,7 @@ export class Game {
     this.klang.update(dt);
     this.geode.update(dt);
     this.ding.update(dt);
+    this.gaeste.update(dt);
     this.runde.update(dt);
     if (!this.s.run.karte && karteOpen(this.s)) { this.s.run.karte = newKarte(rnd() * 1e6); this.karteFresh = true; }
     this.zones.update(dt);
@@ -5058,6 +5065,7 @@ export class Game {
     this.klang.render(ctx);
     this.geode.renderFront(ctx);
     this.ding.renderFront(ctx);
+    this.gaeste.renderFront(ctx);
     this.wurm.render(ctx);
     this.zoo.render(ctx);
     this.curios.render(ctx);
@@ -5736,6 +5744,7 @@ export class Game {
     this.build.render(ctx);
     this.geode.render(ctx); // Runde 49
     this.ding.render(ctx); // Runde 51
+    this.gaeste.render(ctx);
     this.digPlans.render(ctx);
     this.expedition.render(ctx);
     if (this.rockscape.on) this.renderSideLip(ctx); // Runde 53: erst nach dem Areal-Schleier, der deckte die Zungen zu (gerade Kante)
@@ -6851,12 +6860,13 @@ export class Game {
     tb.flush(ctx, st => { ctx.fillStyle = st; });
     for (const b of this.balls) {
       if (!this.inView(b.x, b.y, 16)) continue;
-      if (b.kind === 'laterne' || b.kind === 'igel') continue;
+      if (b.kind === 'laterne' || b.kind === 'igel' || b.kind === 'knack') continue;
       const d = this.px.ballDraw(b, t);
       drawSprite(ctx, 'ball', d.anim, t, b.x, b.y, { smooth: true, scale: d.scale, tint: d.tint });
     }
     // Runde 48: Sonderkugeln zuletzt, damit sie im Gewimmel sichtbar bleiben
     for (const b of this.balls) if ((b.kind === 'laterne' || b.kind === 'igel') && this.inView(b.x, b.y, 16)) this.px.sonder.drawBall(ctx, b);
+    this.gaeste.drawBalls(ctx);
     this.art.renderRail(ctx, t);
     this.chute.renderPile(ctx);
     this.art.renderFunnel(ctx, t);

@@ -40,3 +40,11 @@
 .kernweg .next i { color: var(--ore); }
 .kernweg .done i { color: #9fe3a0; }
 .kernweg .later canvas { opacity: .6; }
+/* Runde 54: Kernbruch-Fenster, was im nächsten Lauf unterwegs dazukommt */
+.kb-unterwegs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; padding: 8px 12px; background: var(--panel2); border: 2px solid var(--line); border-left: 4px solid var(--neon); }
+.kb-unterwegs > i { flex: 1 0 100%; font: 12px/1.2 Silkscreen, monospace; color: var(--dim); }
+.kb-unterwegs > div { display: flex; align-items: center; gap: 8px; }
+.kb-unterwegs canvas { display: block; image-rendering: pixelated; }
+.kb-unterwegs p { margin: 0; text-align: left; line-height: 1.25; }
+.kb-unterwegs em { font-style: normal; color: var(--dim); }
+.kb-unterwegs small { display: block; color: var(--dim); }
