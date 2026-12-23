@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { powerEnd } from '../src/world/rewards';
 import { cageBars, cageH, cageW } from '../src/world/zoo';
 
 const S = JSON.parse(readFileSync('assets/sprites.json', 'utf8')).sprites;
@@ -25,4 +26,16 @@ test('Kleine Dinge: alle Namen und Bilder sind da', () => {
     expect(a, n).toBeTruthy();
     for (const f of a.frames) expect(f).toBeLessThan(S.animal.frames);
   }
+});
+
+test('Powerup endet ohne Blinken: von Bild zu Bild nur kleine Schritte, immer sichtbar', () => {
+  let a = powerEnd(8);
+  expect(a).toEqual({ warm: 0, breath: 0, show: 1 });
+  for (let l = 8; l > 0; l -= 1 / 60) {
+    const b = powerEnd(l);
+    for (const k of ['warm', 'breath', 'show'] as const) expect(Math.abs(b[k] - a[k])).toBeLessThan(0.05);
+    expect(b.show).toBeGreaterThanOrEqual(0.3);
+    a = b;
+  }
+  expect(powerEnd(3).warm).toBe(1);
 });

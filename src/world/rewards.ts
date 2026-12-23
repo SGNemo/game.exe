@@ -29,6 +29,15 @@ const BADGE_SEC = 8;
 const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 
 interface Orb { x: number; y: number; vx: number; vy: number; t: number; n: number; big: boolean }
+/** Letzte Sekunden eines Powerups: Dauer, Farbe des warmen Scheins. */
+const END_SEC = 6, END_RGB = '255,150,70', END_COLOR = '#ff9646';
+/** Ende eines Powerups ohne Blinken: `warm` 0→1 (weich), `breath` langsames Atmen (alle 1,5 s), `show` blendet nur die letzte Sekunde aus. */
+export function powerEnd(life: number): { warm: number; breath: number; show: number } {
+  if (life >= END_SEC) return { warm: 0, breath: 0, show: 1 };
+  const u = Math.min(1, (END_SEC - life) / 1.5);
+  return { warm: u * u * (3 - 2 * u), breath: 0.5 - 0.5 * Math.cos((life / 1.5) * Math.PI * 2), show: 0.3 + 0.7 * Math.max(0, Math.min(1, life)) };
+}
+
 interface Power { kind: PowerKind; x: number; y: number; life: number; max: number; mega: boolean; ph: number; pop: number }
 interface Active { t: number; max: number; value: number; mega: boolean }
 /** badge = Spielzeit, bis zu der das Rang-Abzeichen nach einem Aufstieg über dem Kopf steht (nur Optik). */
@@ -523,24 +532,31 @@ export class Rewards {
 
   render(ctx: CanvasRenderingContext2D) {
     const g = this.g, t = g.time, z = g.zoom;
-    // Powerups: schweben, leuchten, blinken kurz vor dem Verschwinden
+    // Powerups: schweben und leuchten; kurz vor dem Ende warmer, langsam atmender Schein (kein Blinken)
     for (const p of this.powers) {
       if (!g.inView(p.x, p.y, 30)) continue;
       const def = POWER_BY_ID[p.kind];
-      if (p.life < 6 && Math.floor(p.life * 6) % 2 === 0) continue;
+      const end = powerEnd(p.life);
       const bob = Math.sin(t * 3 + p.ph) * 2;
       const sc = (p.mega ? 1.4 : 1) * (1 + p.pop * 1.2);
-      glow(ctx, p.x, p.y + bob, (p.mega ? 26 : 18) + 3 * Math.sin(t * 5 + p.ph), def.rgb, 0.7);
-      if (p.mega) glow(ctx, p.x, p.y + bob, 30, '255,255,255', 0.12 + 0.08 * Math.sin(t * 8));
+      glow(ctx, p.x, p.y + bob, (p.mega ? 26 : 18) + 3 * Math.sin(t * 5 + p.ph), def.rgb, 0.7 * (1 - 0.75 * end.warm) * end.show);
+      if (end.warm > 0) glow(ctx, p.x, p.y + bob, (p.mega ? 34 : 25) + 4 * end.breath, END_RGB, end.warm * (0.35 + 0.5 * end.breath) * end.show);
+      if (p.mega) glow(ctx, p.x, p.y + bob, 30, '255,255,255', (0.12 + 0.08 * Math.sin(t * 8)) * end.show);
+      ctx.globalAlpha = end.show;
       if (hasAnim('powerup', p.kind)) drawSprite(ctx, 'powerup', p.kind, t, p.x, p.y + bob, { smooth: true, scale: sc });
       else this.drawPowerIcon(ctx, p.kind, p.x, p.y + bob, sc);
       // Restzeit als Ring aus Pixeln: dunkle Rinne, farbig ist, was noch übrig ist (ab oben im Uhrzeigersinn)
       const rx = Math.round(p.x), ry = Math.round(p.y + bob), left = p.life / p.max;
       const ring = ringPixels(11 * sc);
-      ctx.fillStyle = '#120c1c'; ctx.globalAlpha = 0.6; ctx.beginPath();
+      ctx.fillStyle = '#120c1c'; ctx.globalAlpha = 0.6 * end.show; ctx.beginPath();
       for (const [x, y] of ring) ctx.rect(rx + x, ry + y, 1, 1);
       ctx.fill();
-      ctx.fillStyle = def.color; ctx.globalAlpha = 0.85; ctx.beginPath();
+      if (end.warm > 0) { // gleich vorbei: der ganze Ring glimmt warm auf und ab
+        ctx.fillStyle = END_COLOR; ctx.globalAlpha = end.warm * (0.25 + 0.6 * end.breath) * end.show; ctx.beginPath();
+        for (const [x, y] of ring) ctx.rect(rx + x, ry + y, 1, 1);
+        ctx.fill();
+      }
+      ctx.fillStyle = def.color; ctx.globalAlpha = 0.85 * end.show; ctx.beginPath();
       for (const [x, y] of ring) if ((Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1 < left) ctx.rect(rx + x, ry + y, 1, 1);
       ctx.fill();
       ctx.globalAlpha = 1;
