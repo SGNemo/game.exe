@@ -32,11 +32,12 @@ export class Zielfach {
   onLand(b: Ball, bin: number) {
     if (bin !== this.bin() || b.kind === 'mini') return;
     const g = this.g, z = (g.s.ziel ??= { bin: -1, n: 0 });
-    const r = zielHit(z.n, this.level);
-    z.n = r.n;
+    // Runde 52: eine schwere Kugel füllt die Leiste wie so viele Kugeln, wie sie trägt
+    let full = 0;
+    for (let k = Math.max(1, Math.round(b.wt ?? 1)); k > 0; k--) { const r = zielHit(z.n, this.level); z.n = r.n; if (r.full) full++; }
     this.hitT = 1;
-    if (!r.full) return;
-    const ore = zielBurstOre(this.level, g.px.avgBall, g.binMult(bin));
+    if (!full) return;
+    const ore = zielBurstOre(this.level, g.px.avgBall, g.binMult(bin)) * full;
     g.addOre(ore, b.x, g.binTop - 2, true);
     this.fullT = 1;
     if (g.headless) return;
