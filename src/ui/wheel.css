@@ -19,3 +19,5 @@
 @keyframes whpop { from { transform: scale(.94); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .whres.show { animation: none; } }
 @media (max-width: 1100px) { .whwrap { grid-template-columns: 1fr; } .whpic { width: 256px; height: 272px; } }
+/* Runde 53b: vor der ersten Drehung kein leerer Kasten */
+.whres:empty { display: none; }

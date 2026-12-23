@@ -13,6 +13,33 @@ import { hash01, type EnvProp } from './village';
 const rnd = Math.random;
 const hash = (n: number) => { const x = Math.sin(n * 53.13 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
+/** Runde 53b: Rauch als kleine Pixel-Wolken mit Licht oben links, Schatten unten rechts und dunklerem Rand (vorher flache Kästchen). */
+const PUFF_R = 6;
+const puffs = new Map<string, HTMLCanvasElement>();
+/** Ein Wölkchen mit Radius r. Höchstens 2 × 2 × PUFF_R Bilder, einmal gemalt und gemerkt. */
+function puffSprite(r: number, day: boolean, flip: boolean): HTMLCanvasElement {
+  const key = `${r}${day}${flip}`;
+  const old = puffs.get(key);
+  if (old) return old;
+  const c = document.createElement('canvas'), n = PUFF_R * 2 + 2;
+  c.width = c.height = n;
+  const x = c.getContext('2d')!;
+  const [rim, dark, mid, light] = day ? ['#6c6484', '#928aa8', '#b4adc4', '#d2ccda'] : ['#3a3150', '#544a6c', '#71668a', '#8d82a4'];
+  // drei Bäusche: ein großer und zwei kleine
+  const s = flip ? -1 : 1, B = [[0, 0, r * 0.78], [-s * r * 0.45, r * 0.25, r * 0.55], [s * r * 0.45, -r * 0.3, r * 0.52]];
+  const inside = (px: number, py: number) => B.some(([bx, by, br]) => (px - bx) ** 2 + (py - by) ** 2 <= br * br + 0.3);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const px = i - PUFF_R - 0.5, py = j - PUFF_R - 0.5;
+    if (!inside(px, py)) continue;
+    const edge = !inside(px + 1, py) || !inside(px, py + 1) || !inside(px - 1, py) || !inside(px, py - 1);
+    const l = -(px + py) / Math.max(1, r);
+    x.fillStyle = edge && r > 1 ? (l > 0.4 ? mid : rim) : l > 0.35 ? light : l > -0.35 ? mid : dark;
+    x.fillRect(i, j, 1, 1);
+  }
+  puffs.set(key, c);
+  return c;
+}
+
 type PK = 'smoke' | 'ember' | 'leaf' | 'petal';
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; k: PK; v: number; rest: number }
 interface Flyer { x: number; y: number; vx: number; t: number; bat: boolean; offs: [number, number, number][] }
@@ -201,11 +228,11 @@ export class VillageFx {
     for (const p of this.parts) {
       if (p.k !== 'smoke' || p.x < v.x0 - 20 || p.x > v.x1 + 20) continue;
       const q = 1 - p.life / p.max, r = Math.round(1 + q * 4 + p.v);
-      const a = Math.min(1, (p.max - p.life) * 2) * (1 - q) * 0.4;
-      const c = day > 0.5 ? '200,196,214' : '120,110,140';
-      ctx.fillStyle = `rgba(${c},${a.toFixed(3)})`;
-      ctx.fillRect(Math.round(p.x - r), Math.round(p.y - r + 1), r * 2, r * 2 - 2);
-      ctx.fillRect(Math.round(p.x - r + 1), Math.round(p.y - r), r * 2 - 2, r * 2);
+      const a = Math.min(1, (p.max - p.life) * 2) * (1 - q) * 0.75;
+      const im = puffSprite(Math.min(PUFF_R, r), day > 0.5, p.v > 0.5);
+      ctx.globalAlpha = a;
+      ctx.drawImage(im, Math.round(p.x) - PUFF_R - 1, Math.round(p.y) - PUFF_R - 1);
+      ctx.globalAlpha = 1;
     }
     // Blätter und Blüten
     const leafSprite = hasAnim('weather', 'leaf_green');
