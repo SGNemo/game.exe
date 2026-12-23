@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aoAlpha, AO_MAX, AO_R, caveSoft, maskAt, planDrips, reliefAt, reliefStep, wandTon } from '../src/world/backwall';
+import { aoAlpha, AO_MAX, AO_R, caveSoft, fadeIn, FADE_MS, mainCave, maskAt, planDrips, reliefAt, reliefStep, wandTon } from '../src/world/backwall';
 
 /** Kleine Höhlen-Karte zum Prüfen: ein Rechteck aus Art 1 in Art 0. */
 function rectMap(w: number, h: number, x0: number, y0: number, x1: number, y1: number) {
@@ -7,6 +7,14 @@ function rectMap(w: number, h: number, x0: number, y0: number, x1: number, y1: n
 }
 
 describe('Höhlen-Rückwand (Runde 22)', () => {
+  it('Runde 54: neue Rückwand blendet weich ein, vorher zeigt sie die größte Höhle', () => {
+    expect(fadeIn(0)).toBe(0);
+    expect(fadeIn(FADE_MS)).toBe(1);
+    for (let t = 0; t < FADE_MS; t += 16) expect(fadeIn(t + 16) - fadeIn(t)).toBeLessThan(0.05);
+    expect(mainCave(rectMap(20, 20, 0, 0, 5, 5))).toBe(0);
+    expect(mainCave(rectMap(20, 20, 0, 0, 18, 18))).toBe(1);
+  });
+
   it('Relief liegt zwischen 0 und 1 und ist fest je Saat', () => {
     for (let i = 0; i < 200; i++) {
       const v = reliefAt(i * 37, i * 11, 5);
