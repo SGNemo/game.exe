@@ -218,7 +218,7 @@ function makeShapes(): Shape[] {
   const kern = silhouette(96, 90, '#a8623a', g => {
     PLANET(g, 48, 42, 36, () => true);
     g.fillStyle = '#403050';
-    for (let x = 4; x < 92; x++) { const h = Math.round((7 + noise(x, 0, 51, 9) * 9) * smooth((44 - Math.abs(x - 48)) / 20)); g.fillRect(x, 90 - h, 1, h); } // Geröll, auf dem er liegt
+    for (let x = 4; x < 92; x++) { const h = Math.round((13 + noise(x, 0, 51, 9) * 7) * smooth((44 - Math.abs(x - 48)) / 20)); g.fillRect(x, 90 - h, 1, h); } // Geröll, auf dem er liegt
   });
   const welt = silhouette(120, 100, '#8a6ac8', g => {
     PLANET(g, 46, 40, 30, (x, y) => x + Math.round(noise(0, y, 61, 6) * 7) < -1);                 // linke Hälfte

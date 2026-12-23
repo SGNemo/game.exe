@@ -13,6 +13,7 @@ const { createStore } = require('./spielstand.cjs');
 const STEAM = require('./package.json').kanal === 'steam';
 // Demo (desktop/demo.config.cjs): eigener Name, eigener Ordner, eigener Spielstand.
 const DEMO = !!require('./package.json').demo;
+if (DEMO) app.setPath('userData', path.join(app.getPath('appData'), 'KruemelbruchDemo'));
 const updates = STEAM ? null : require('./update.cjs');
 
 const SCHEME = 'app';
