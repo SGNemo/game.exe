@@ -70,7 +70,7 @@
 .packhead .luckstrip.big { flex-direction: column; align-items: stretch; font-size: 13px; margin: 0; justify-self: end; }
 .packhead .luckbar { min-width: 13em; }
 .packinfo { margin: 8px 0; color: var(--dim); font-size: 14px; }
-.packinfo summary { cursor: pointer; font: 13px Silkscreen, monospace; color: var(--ink); padding: 4px 0; }
+.packinfo summary { cursor: pointer; font: 12px Silkscreen, monospace; color: var(--ink); padding: 4px 0; }
 .packinfo summary:hover { color: var(--ore); }
 .packinfo p, .packinfo .packodds { margin: 6px 0; }
 
@@ -78,10 +78,10 @@
 .albumtop { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .albumtop h3 { margin: 0; }
 .colbar { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 170px; height: 22px; background: #120c1c; box-shadow: inset 0 0 0 2px var(--line2); }
-.colbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #8f4fd0, #ffd166); }
-.colbar > b { position: relative; font: 13px Silkscreen, monospace; color: #fff; text-shadow: 1px 1px 0 #120c1c; }
-.rarchip { display: inline-flex; align-items: center; gap: 5px; font: 13px Silkscreen, monospace; color: rgb(var(--rc)); }
-.rarchip i { width: 10px; height: 10px; background: rgb(var(--rc)); box-shadow: 0 0 6px rgba(var(--rc), .7); }
+.colbar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--stripe) var(--c-full); }
+.colbar > b { position: relative; font: 12px Silkscreen, monospace; color: #fff; text-shadow: 1px 1px 0 #120c1c; }
+.rarchip { display: inline-flex; align-items: center; gap: 5px; font: 12px Silkscreen, monospace; color: rgb(var(--rc)); }
+.rarchip i { width: 10px; height: 10px; background: rgb(var(--rc)); }
 .colstat { color: var(--dim); font-size: 13px; margin-left: auto; }
 .albumtools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
 .albumnav h3 { font-size: 15px; }
@@ -92,16 +92,16 @@
 .setchip b { font: 12px Silkscreen, monospace; white-space: nowrap; }
 .setchip em { font-style: normal; font-size: 12px; color: var(--dim); }
 .setchip .mbar { grid-column: 1 / -1; grid-row: 2; display: block; height: 4px; background: #120c1c; }
-.setchip .mbar i { display: block; height: 100%; background: var(--neon); }
-.setchip.full .mbar i { background: #8fe3a8; }
+.setchip .mbar i { display: block; height: 100%; background: var(--stripe) var(--c-prog); }
+.setchip.full .mbar i { background: var(--stripe) var(--c-goal); }
 .setchip.done { box-shadow: inset 0 0 0 2px var(--ore); }
 .setchip.done em { color: var(--ore); }
-.setchip.done .mbar i { background: var(--ore); }
+.setchip.done .mbar i { background: var(--stripe) var(--c-full); }
 .setchip:hover { background: #2a1a48; }
 
 .setrow header .setbar { display: inline-block; width: 90px; height: 8px; background: #120c1c; box-shadow: inset 0 0 0 1px var(--line2); align-self: center; }
-.setrow header .setbar i { display: block; height: 100%; background: var(--neon); }
-.setrow.done header .setbar i { background: var(--ore); }
+.setrow header .setbar i { display: block; height: 100%; background: var(--stripe) var(--c-prog); }
+.setrow.done header .setbar i { background: var(--stripe) var(--c-full); }
 .setrow.empty { opacity: .8; }
 .setrow.jump { animation: setjump 1.4s ease-out; }
 @keyframes setjump { 0% { box-shadow: 0 0 0 0 rgba(255,209,102,.9); } 100% { box-shadow: 0 0 0 14px rgba(255,209,102,0); } }
@@ -154,7 +154,7 @@
 .cardwrap .glanz { position: relative; margin: calc(.6 * var(--u)) auto 0; width: 70%; height: calc(3.2 * var(--u)); min-height: 18px; background: #120c1c;
   outline: 2px solid #3a2a55; opacity: 0; transition: opacity .3s; }
 .cardwrap .glanz.on { opacity: 1; }
-.cardwrap .glanz i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff4fb4, #ffd04d, #3ff0dc); transition: width .45s ease-out; }
+.cardwrap .glanz i { display: block; height: 100%; width: 0; background: var(--stripe) #d85aa8; transition: width .45s ease-out; }
 .cardwrap .glanz b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: max(12px, calc(2 * var(--u))) Silkscreen, monospace;
   color: #fff; text-shadow: 1px 1px 0 #120c1c, -1px 1px 0 #120c1c; font-weight: normal; }
 .cardwrap .glanz.pop { animation: glanzpop .5s ease-out; }
@@ -169,7 +169,7 @@
 }
 
 /* ---------- Runde 33: Mythisch (rosa-lila, ruhig leuchtend, nie grell) ---------- */
-.card.r-mythic { border-color: #ff6fae; box-shadow: 0 0 10px rgba(255,111,174,.35); }
+.card.r-mythic { border-color: #ff6fae; }
 .pcard.r-mythic { --rc0: 255,111,174; }
 .cardwrap.r-mythic .cardrays { background: repeating-conic-gradient(rgba(255,111,174,.45) 0 8deg, transparent 8deg 18deg); inset: -90px; }
 .packstage .cardwrap.r-mythic .cardrays { inset: calc(var(--cw) * -.7); }
@@ -208,7 +208,7 @@
 .tag.fa { background: #7fe8d8; color: #0c0812; }
 /* Album-Seite */
 .albumfilter .fabtn { color: #7fe8d8; }
-.albumfilter .fabtn.on { background: #1f4a46; color: #dffcf6; }
+.albumfilter .fabtn.on { border-color: var(--neon); background: var(--sel); color: #fff; box-shadow: var(--sel-shadow); }
 .farow .cards .pcard { margin-bottom: calc(3 * var(--u)); }
 .acard.fullart.unknown .faart { filter: brightness(.12) saturate(0); }
 .acard.fullart.unknown .fashine, .acard.fullart.unknown .fatag { display: none; }

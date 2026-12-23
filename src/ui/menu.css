@@ -23,15 +23,15 @@ body.inmenu #stage { visibility: hidden; }
 
 .mm-box { display: flex; flex-direction: column; gap: 10px; width: 330px; padding: 16px; background: rgba(21,13,36,.88);
   border: 2px solid var(--line2); clip-path: var(--notch); box-shadow: var(--bevel); }
-.mm-box button { font: 18px Silkscreen, monospace; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between; }
+.mm-box button { font: 16px Silkscreen, monospace; padding: 10px 14px; text-align: left; display: flex; align-items: center; justify-content: space-between; }
 .mm-box button.mm-main { font-size: 22px; padding: 14px; }
-.mm-box button.mm-small { font: 14px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); }
+.mm-box button.mm-small { font: 12px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); }
 .mm-box button em { font-style: normal; background: var(--ore); color: #1a1226; padding: 0 6px; font-size: 14px; box-shadow: 2px 2px 0 #000; }
-.mm-save { display: grid; gap: 2px; padding: 8px 10px; background: #0f0a1a; border: 2px solid var(--line); font: 15px Tiny5, "Pixelify Sans", sans-serif; color: var(--ink); }
-.mm-save b { font: 14px Silkscreen, monospace; color: var(--ore); }
+.mm-save { display: grid; gap: 2px; padding: 8px 10px; background: #0f0a1a; border: 2px solid var(--line); font: 16px Tiny5, "Pixelify Sans", sans-serif; color: var(--ink); }
+.mm-save b { font: 12px Silkscreen, monospace; color: var(--ore); }
 .mm-save small { color: var(--dim); font-size: 13px; }
 
-.mm-foot { position: absolute; right: 16px; bottom: 10px; zoom: var(--ui); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font: 13px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); text-shadow: 2px 2px 0 #000; }
+.mm-foot { position: absolute; right: 16px; bottom: 10px; zoom: var(--ui); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font: 12px Tiny5, "Pixelify Sans", sans-serif; color: var(--dim); text-shadow: 2px 2px 0 #000; }
 .mm-track { color: #c9b6ee; }
 
 @media (prefers-reduced-motion: reduce) { .mm-title i, .mm-title::before { animation: none; } }
@@ -63,5 +63,5 @@ body.inmenu #stage { visibility: hidden; }
 .mm-box { width: 300px; gap: 10px; padding: 14px; background: rgba(21,13,36,.82); }
 .mm-box button.mm-main { font-size: 24px; padding: 16px 14px; justify-content: center; }
 .mm-more { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.mm-more button { font: 13px Silkscreen, monospace; padding: 8px 6px; justify-content: center; text-align: center; }
+.mm-more button { font: 12px Silkscreen, monospace; padding: 8px 6px; justify-content: center; text-align: center; }
 .mm-more .mm-wide { grid-column: 1 / -1; }
